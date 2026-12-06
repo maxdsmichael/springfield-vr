@@ -40,7 +40,7 @@ The game's counters and cupboards are about twice as wide as real ones for their
 
 ## Interactive
 
-The fridge and cupboard doors swing. The lamp and the fruit basket swing when struck. The plates and cup in the dish rack and the salt and pepper on the stove can be carried and thrown. The curtains and the rag on the oven door are cloth. A light switch by the dining room arch darkens the room. Still planned: food in the fridge, things in the cupboards, a working sink and stove knobs.
+The fridge and cupboard doors swing. The lamp and the fruit basket swing when struck. The plates and cup in the dish rack and the salt and pepper on the stove can be carried and thrown. The curtains and the rag on the oven door are cloth. A light switch by the dining room arch darkens the room. The sink's two taps run water: it fills the basins, which drain, and the glass from the rack, which pours when tipped. The stove's dials turn, the microwave door opens, and the toaster's lever goes down and pops up. The glass and the plates break when thrown hard. Still planned: food in the fridge, things in the cupboards.
 
 ## Checks
 

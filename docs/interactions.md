@@ -221,7 +221,7 @@ Check these in the headset after changing anything about grabbing. They describe
 - `python tools/test_godot.py` runs two tests in Godot, and `python -m unittest discover tools` runs them too when Godot is set up:
   - `godot/tests/test_interact.gd` checks each shared part alone, with fake hands in real physics. Add a check there for every new kind of holdable.
   - `godot/tests/test_house.gd` drives the built house: it lifts the record lid, pulls a sleeve from the album and a disc from the sleeve, plays it, opens the fridge, lifts a chair and turns a TV knob. Add to it when a behaviour gains something a hand does.
-- **The gym** (`rooms/gym/`) is a small test room with one of each part. It isn't part of the house and loads alone:
+- **The gym** (`rooms/gym/`) is a small test room: two cupboards (hinges), a block and a brick to carry and throw, and three steps up to a platform. It should have one of each shared part, and still lacks a button, a knob, a swinging thing, cloth and a tap. It isn't part of the house and loads alone:
   - on a PC: `godot --path godot -- --gym`
   - on the Quest: put an empty file called `gym` in the app's folder on the headset, beside `episodes` and `music`. Remove it to get the house back.
 

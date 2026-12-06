@@ -151,6 +151,7 @@ Work that isn't a room:
 - [x] Openings wider than an arch (`"type": "square"`), and holes in floors and ceilings for stairwells
 - [ ] Stairs down to the basement, from the kitchen hallway
 - [ ] Handrails and banisters; stairs with a turn or a landing
+- [ ] The gym gets the parts it lacks: a button, a knob, a swinging thing, cloth and a tap ([interactions.md](docs/interactions.md))
 - [ ] Colours for rooms that are not pink: sampled from the show into [docs/style.md](docs/style.md)
 - [ ] Tested and tuned on PC VR
 - [x] Show clips for easter eggs, cut from the player's own episodes (`tools/media.py clips`). The repo holds only a cue: the episode, how long to play, and an audio fingerprint of the clip's start that finds it in any copy, including PAL ones. A fingerprint can't be played back.
