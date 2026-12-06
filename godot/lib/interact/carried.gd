@@ -76,7 +76,7 @@ func reach(point: Vector3) -> float:
 
 
 func can_take(_hand: XRController3D) -> bool:   # also out of the other hand
-	return enabled
+	return true
 
 
 func tidy() -> void:
@@ -98,7 +98,7 @@ func _on_released(_c: XRController3D) -> void:
 
 
 func _on_hit(_by: Node3D, _at: Vector3, _how_fast: float) -> void:
-	body.freeze = false   # knocked loose: from here physics carries it
+	body.set_deferred("freeze", false)   # knocked loose: from here physics carries it (deferred: we are inside the physics step)
 
 
 func _on_touch(other: Node) -> void:

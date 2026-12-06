@@ -27,6 +27,13 @@ class GodotTests(unittest.TestCase):
     def setUpClass(cls):
         run_godot('--import')   # so Godot knows about scripts added since it last ran
 
+    @unittest.skipUnless((GODOT / 'generated' / 'house.json').exists(), 'no built house (tools/build.py)')
+    def test_house(self):
+        """The real house, driven by fake hands: the record player, the fridge, loose things, a TV knob."""
+        result = run_godot('--quit-after', '8000', 'res://tests/test_house.tscn', '--', '--media', str(GODOT / 'tests' / 'media'))
+        self.assertIn('HOUSE TEST ok', result.stdout, result.stdout[-3000:] + result.stderr[-3000:])
+        self.assertNotIn('SCRIPT ERROR', result.stdout + result.stderr)
+
     def test_interact(self):
         result = run_godot('--quit-after', '4000', 'res://tests/test_interact.tscn')   # the limit ends a test that broke before it could quit
         self.assertIn('INTERACT ok', result.stdout, result.stdout[-3000:] + result.stderr[-3000:])

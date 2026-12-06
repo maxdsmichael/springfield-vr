@@ -18,7 +18,7 @@
 
 ## Layout
 
-Counters run along the north wall, from 0.7 m in (so the TV room arch opens onto clear floor) to the north-east corner, then down the east wall to the fridge. The sink is under the window, the dishwasher to its left, the stove to its right. The table stands in the middle with four chairs and the high chair. The display cabinet is on the south wall, the clock on the west wall.
+Counters run along the north wall, from 0.7 m in (so the TV room arch opens onto clear floor) to the north-east corner, then down the east wall to the fridge. The sink is under the window, the dishwasher to its left, the stove to its right. The table stands a little west of the middle with four chairs and the high chair, so the fridge door swings clear of the east chair: doors are solid, and a chair in the way would stop it. The display cabinet is on the south wall, the clock on the west wall.
 
 ## Props
 

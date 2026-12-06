@@ -24,7 +24,9 @@ Behaviours              what is special about one prop: "needle down, play the t
 
 Everything about how grabbing *feels* is in this one file: how hard to squeeze, how near, how forgiving. Tune it there, never in a behaviour.
 
-A behaviour can pass a hand from one thing to another with `app.grabber.take(hand, thing)` and `app.grabber.release(hand)`.
+A behaviour can pass a hand from one thing to another with `app.grabber.take(hand, thing)` and `app.grabber.release(hand)`. A sleeve sliding out of the album does this: the hand holds the sleeve-in-its-pocket, and when it comes free, the loose sleeve.
+
+An open, empty hand feels a small tick when something comes within reach. A hand pointing at the menu takes nothing.
 
 ## Holdables
 
@@ -35,6 +37,8 @@ A behaviour can pass a hand from one thing to another with `app.grabber.take(han
 | `part` | what moves, and what the hand locks onto. Default: the node it was added to |
 | `within` | how near a hand must be to take it, in metres. Default 0.08 |
 | `enabled` | switch it off and hands pass it over |
+| `priority` | where several things are in reach, the highest is taken; then the nearest |
+| `measure`, `allowed` | a behaviour's own reach and rule for it, as functions: "this far from the tone arm", "only while the lid is up" |
 | `holder` | the hand holding it, or nothing. Only the Grabber sets this |
 | `reach(point)` | how far a point is from it. Default: from the box around the part |
 | `can_take(hand)` | may this hand take it now? Override for rules like "only while the lid is up" |
@@ -42,7 +46,7 @@ A behaviour can pass a hand from one thing to another with `app.grabber.take(han
 | It sends | When |
 |---|---|
 | `taken(hand)` | a hand took hold |
-| `released(hand)` | the hand let go |
+| `released(hand)` | the hand let go. Not sent when it passes to the other hand: then `taken` comes again |
 | `hit(by, at, speed)` | something struck it: a thrown thing, a shot |
 
 These names are a promise to everyone's behaviours. Changing one is a project decision (see [decisions.md](decisions.md)), not a tidy-up.
@@ -54,7 +58,8 @@ Each kind of holdable extends the base and moves its part while `holder` is set.
 | Hinge | swings about a line, between limits, on a real physics joint. Nearly shut, it closes itself and latches | `"hinge"` on a moving part in the spec; every cupboard door has one | `opened`, `shut` |
 | Carried | a loose thing, pushed toward the hand by physics (R5), keeps its speed when thrown. Frozen where the room put it until first taken or struck | the tag `grabbable` on a prop or a box; a behaviour adds one to a body it makes itself | sends `hit` to what it strikes |
 | Knob | twists against a spring and clicks to the next position | `"knob"` on a moving part in the spec | `turned(steps)` |
-| Slide | moves along a line | a behaviour | `moved` |
+
+A behaviour with a motion nobody else has uses a plain `Holdable` with its own `measure` and `allowed`, and moves the part itself while it is held. The record player's tone arm, the album's opening edge and things sliding in pockets work this way (`_grip` in `record_player.gd`). If a second prop needs the same motion, it becomes a kind of its own.
 
 `godot/house.gd` gives parts their holdable from what the spec says (`_add_interactions`). So a cupboard door works because the spec says it is one. Nobody writes code for it. The format is in [room-spec.md](room-spec.md).
 
@@ -72,6 +77,8 @@ Physics layers, in `godot/lib/layers.gd`:
 | 13 `ITEMS` | loose things | `WORLD`, `HAND_WORLD`, `ITEMS`, `MOVING` |
 | 14 `MOVING` | doors and other things on a joint | `ITEMS`, `HANDS` |
 | 18 `HANDS` | the hands you see (XR Tools' own layer) | `HAND_WORLD`, `MOVING` |
+
+A door knocks loose whatever it swings into, and pushes it: a chair left in front of the fridge is shoved aside. A hand that has just let go of a door passes through it until it is clear, so drawing your hand back doesn't drag the door along.
 
 A door doesn't bump into walls or other doors: its joint's limits stop it, which is cheaper and can't jam. A latched door is frozen: it costs nothing and only a hand opens it.
 
@@ -99,20 +106,20 @@ func setup(prop: Node3D, main: Node) -> void:
 
 If two props need the same motion, it belongs in a holdable, not in both behaviours.
 
-## Moving the old behaviours over
+## How the old behaviours were moved over
 
-The fridge, the TV and the record player were written before this. Each still reads the squeeze itself. They move over one at a time, so the app keeps working and each change can be checked on its own:
+The fridge, the TV and the record player were written before this, and each read the squeeze itself. They moved over one at a time:
 
 1. Hinge: the fridge doors and the kitchen cupboards. *(done)*
 2. Carried: every `grabbable` prop in the house. *(done; the record player's own copy goes in step 4)*
 3. Knob: lifted out of the TV. *(done)*
-4. The record player's lid, tone arm, album and pockets.
+4. The record player: its lid is a Hinge, the album, sleeves and discs are Carried, and the tone arm and pockets are plain Holdables. *(done)*
 
-Until a prop has moved, leave its grabbing as it is. Don't write a new behaviour the old way.
+No behaviour reads the squeeze any more. Don't write a new one that does.
 
-### What must still work after each step
+### What must still work
 
-Check these in the headset. They describe the app before the move.
+Check these in the headset after changing anything about grabbing. They describe how the props felt before the move, and `godot/tests/test_house.gd` walks through most of them with fake hands.
 
 **Fridge**
 - Take either door anywhere and swing it. It turns on the side away from the handle, up to about 115°.
@@ -134,7 +141,9 @@ Check these in the headset. They describe the app before the move.
 
 ## Testing without a headset
 
-- `python tools/test_godot.py` moves fake hands and checks what the Grabber takes. `python -m unittest discover tools` runs it too, when Godot is set up. Add a check there for every new kind of holdable.
+- `python tools/test_godot.py` runs two tests in Godot, and `python -m unittest discover tools` runs them too when Godot is set up:
+  - `godot/tests/test_interact.gd` checks each shared part alone, with fake hands in real physics. Add a check there for every new kind of holdable.
+  - `godot/tests/test_house.gd` drives the built house: it lifts the record lid, pulls a sleeve from the album and a disc from the sleeve, plays it, opens the fridge, lifts a chair and turns a TV knob. Add to it when a behaviour gains something a hand does.
 - **The gym** (`rooms/gym/`) is a small test room with one of each part. It isn't part of the house and loads alone:
   - on a PC: `godot --path godot -- --gym`
   - on the Quest: put an empty file called `gym` in the app's folder on the headset, beside `episodes` and `music`. Remove it to get the house back.
