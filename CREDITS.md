@@ -18,10 +18,14 @@ These are checked and cleared for use, but not used yet:
 | [Simpsons Radio](https://sketchfab.com/3d-models/440b14e81d294f9ab1520c46d1d77536) | Bjarne Stokhof | CC BY 4.0 |
 | [The Simpson's TV](https://sketchfab.com/3d-models/97bf00ffd982411ba3e2a60d67e828ba) | Drawnah | CC BY 4.0 |
 
+## Sounds in this repo
+
+Every sound in `godot/sounds/` is listed in [its README](godot/sounds/README.md). The landing sounds are from [Impact Sounds](https://kenney.nl/assets/impact-sounds) by Kenney, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The rest are made from scratch by `tools/make_sounds.py`.
+
 ## Made for this project
 
 - `rooms/tv-room/textures/sailboat.png`: the sailboat painting, redrawn from plain shapes by `tools/draw_sailboat.py`.
-- `godot/sounds/*.wav`: knob clicks, TV static, the dial tone and the key tones, made from scratch by `tools/make_sounds.py`.
+- `godot/sounds/*.wav`: clicks, TV static, the phone's tones, the toaster, running water and breaking glass, made from scratch by `tools/make_sounds.py`.
 - `godot/textures/phone_keypad.png`: the phone's keypad, drawn from scratch by `tools/draw_keypad.py`.
 
 ## Not in this repo: you supply these

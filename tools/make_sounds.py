@@ -102,13 +102,7 @@ if __name__ == '__main__':
     write('dial_tone.wav', [s for s in tones(1.0, 350, 440)])   # North American dial tone; 1 s loops cleanly
     write('toaster_down.wav', click(0.1, 300, 50, 0.6, rng))                                  # the lever catches
     write('toaster_pop.wav', after(click(0.12, 520, 40, 0.8, rng), bell(0.9, 2093, 5), 0.03))   # the spring, then the ding
-    # How each material sounds when it lands (godot/lib/matter.gd), and breaks.
-    write('land_wood.wav', click(0.12, 240, 45, 0.5, rng))
-    write('land_metal.wav', after(click(0.05, 1500, 90, 0.5, rng), bell(0.5, 880, 12), 0.0))
-    write('land_glass.wav', after(click(0.03, 3000, 200, 0.3, rng), bell(0.3, 2700, 20), 0.0))
-    write('land_plastic.wav', click(0.07, 700, 80, 0.5, rng))
-    write('land_soft.wav', click(0.15, 90, 35, 0.2, rng))
-    write('break_glass.wav', crash(rng))
+    write('break_glass.wav', crash(rng))   # the landing sounds are recordings: godot/sounds/README.md
     write('water_run.wav', running(2.0, rng))
     for key, pitches in KEY_PITCHES.items():
         write(f'key_{key}.wav', tones(0.15, *pitches))
