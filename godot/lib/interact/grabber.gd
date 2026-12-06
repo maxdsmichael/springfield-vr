@@ -58,6 +58,8 @@ func take(c: XRController3D, thing: Holdable) -> void:
 	if thing == null:
 		return
 	release(c)
+	if thing.holder:   # taken out of the other hand
+		release(thing.holder)
 	var anchor: Node3D = null
 	if Hands.collision_hand(c):   # no hand model in headless tests
 		anchor = Hands.hold_on(c, thing.part, self)

@@ -69,6 +69,7 @@ func _load_room(room: String, app: Node) -> void:
 			var script: Node3D = load("res://behaviours/%s.gd" % behaviour).new()
 			script.name = "%s (%s)" % [behaviour, node.name]
 			add_child(script)
+			node.set_meta("behaviour", script)
 			script.setup(node, app)
 			behaviours.append(script)
 
@@ -82,6 +83,14 @@ func _add_interactions(node: Node3D) -> void:
 		var hinge := Hinge.new()
 		node.add_child(hinge)
 		hinge.build(Vector3(h[0], h[2], -h[1]), Vector3(h[3], h[5], -h[4]), info.swing, _solids)
+	elif _loose(info):
+		# Big loose things still stop the body while it walks, like other furniture.
+		Carried.make(node as MeshInstance3D, _solids, Layers.FURNITURE if info.get("solid", true) else 0)
+
+
+# A whole prop tagged "grabbable": it gets a body of its own in place of the fixed collision.
+static func _loose(info: Dictionary) -> bool:
+	return info.get("tag", "") == "grabbable" and info.get("kind", "prop") == "prop"
 
 
 static func extras(node: Node) -> Dictionary:
@@ -90,7 +99,7 @@ static func extras(node: Node) -> Dictionary:
 
 func _moving_parts(scene: Node) -> Array:
 	return scene.find_children("*", "MeshInstance3D", true, false).filter(
-		func(mi): return extras(mi).get("tag", "") == "moves")
+		func(mi): return extras(mi).get("tag", "") == "moves" or _loose(extras(mi)))
 
 
 # The cartoon look: no gloss, no transparency sorting problems, pixel-sharp palette colours.
@@ -128,7 +137,7 @@ func _add_collision(mi: MeshInstance3D) -> void:
 	var kind: String = info.get("kind", "prop")
 	if kind == "sky":
 		return
-	if info.has("hinge"):   # a door: its Hinge gives it a body that swings
+	if info.has("hinge") or _loose(info):   # a door or a loose thing: its holdable gives it a body of its own
 		return
 	if info.get("tag", "") == "moves":   # a knob or button: solid to hands, and it carries its shape as it moves
 		var moving := _static_body(mi, Layers.HAND_WORLD, false)
@@ -152,6 +161,7 @@ func _static_body(mi: MeshInstance3D, layer: int, in_solids: bool) -> StaticBody
 	var b := StaticBody3D.new()
 	b.collision_layer = layer
 	b.collision_mask = 0
+	b.set_meta("prop", mi)   # so a thing that strikes it can tell its behaviour (Holdable.strike)
 	if in_solids:
 		_solids.add_child(b)
 		b.global_transform = mi.global_transform

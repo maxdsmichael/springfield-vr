@@ -49,6 +49,8 @@ func _ready() -> void:
 	await _hinge_checks(0.0)
 	await _hinge_checks(PI / 2)   # the same door on a prop turned a quarter: nothing may depend on which way it faces
 
+	await _carried_checks()
+
 	print("INTERACT %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
 	get_tree().quit(1 if failed else 0)
 
@@ -117,6 +119,84 @@ func _hinge_checks(turn: float) -> void:
 	get_tree().call_group(Holdable.GROUP, "tidy")
 	check("tidying shuts it" + label, absf(hinge.angle()) < 0.001)
 	prop.queue_free()
+
+
+# A cube to carry, a wall to stop it, a second cube to knock loose, and a fixed prop that hears a hit.
+func _carried_checks() -> void:
+	var origin := Vector3(-5, 1, -5)
+	var cube := _loose_cube(origin)
+	var thing: Carried = cube.get_meta("holdable")
+	var wall := _fixed_box(origin + Vector3(0.5, 0, 0), Vector3(0.1, 2, 2), Layers.HAND_WORLD)
+	await _frames(20)
+	check("a loose thing stays put until touched, though nothing is under it", cube.global_position.distance_to(origin) < 0.001)
+
+	await _hold(origin, true, 2)
+	check("a hand takes it", thing.holder == left_hand)
+	await _hold(origin + Vector3(0, 0.3, -0.3), true, 30)
+	check("it is carried to where the hand goes", cube.global_position.distance_to(origin + Vector3(0, 0.3, -0.3)) < 0.03)
+	for i in 20:   # the hand goes on, 3 cm a frame, until it is 20 cm through the wall
+		await _hold(origin + Vector3(0.03 * (i + 1), 0.3, -0.3), true, 1)
+	await _frames(20)
+	check("a wall stops it, at x %.2f" % (cube.global_position.x - origin.x), cube.global_position.x - origin.x < 0.42)
+	await _hold(origin + Vector3(0, 0.3, -0.3), true, 30)
+
+	# Thrown at a second cube, which is still frozen, and at a fixed prop behind that.
+	var second := _loose_cube(origin + Vector3(0, 0.25, -1.2))
+	var heard := []
+	(second.get_meta("holdable") as Carried).hit.connect(func(_by, _at, how_fast: float): heard.append(how_fast))
+	for i in 8:   # the hand sweeps toward it, 6 cm a frame (about 4 metres a second), and lets go
+		await _hold(origin + Vector3(0, 0.3, -0.3 - 0.06 * i), true, 1)
+	await _hold(origin + Vector3(0, 0.3, -0.8), false, 40)
+	check("let go while moving, it flies on and falls", cube.global_position.y < origin.y + 0.25 and cube.global_position.z < origin.z - 0.75)
+	check("what it struck was told: %s" % [heard], heard.size() >= 1 and heard[0] > 1.0)
+	check("and was knocked loose", not second.freeze and second.global_position.distance_to(origin + Vector3(0, 0.25, -1.2)) > 0.02)
+
+	var listener := HitListener.new()
+	var prop := Node3D.new()
+	add_child(prop)
+	prop.set_meta("behaviour", listener)
+	var part := Node3D.new()   # a part passes a hit up to its prop
+	prop.add_child(part)
+	wall.set_meta("prop", part)
+	Holdable.strike(wall, cube, Vector3.ZERO, 3.0)
+	check("a fixed prop's behaviour hears a hit on one of its parts", listener.hits == [3.0])
+
+	get_tree().call_group(Holdable.GROUP, "tidy")
+	await _frames(3)
+	check("tidying puts it back", cube.global_position.distance_to(origin) < 0.001 and cube.freeze)
+	listener.free()
+
+
+class HitListener extends Node:
+	var hits := []
+	func hit(_by: Node3D, _at: Vector3, how_fast: float) -> void:
+		hits.append(how_fast)
+
+
+func _loose_cube(at: Vector3) -> RigidBody3D:
+	var b := RigidBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3.ONE * 0.1
+	b.add_child(shape)
+	add_child(b)
+	b.global_position = at
+	var carried := Carried.new()
+	carried.box = AABB(Vector3.ONE * -0.05, Vector3.ONE * 0.1)
+	b.add_child(carried)
+	return b
+
+
+func _fixed_box(at: Vector3, size: Vector3, layer: int) -> StaticBody3D:
+	var b := StaticBody3D.new()
+	b.collision_layer = layer
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = size
+	b.add_child(shape)
+	add_child(b)
+	b.global_position = at
+	return b
 
 
 var left_hand: XRController3D
