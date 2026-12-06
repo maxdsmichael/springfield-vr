@@ -15,7 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import MODELS, ROOMS, ROOT  # noqa: E402
 
 WALLS = ('north', 'south', 'east', 'west')
-TAGS = ('fixed', 'opens', 'grabbable')
+TAGS = ('fixed', 'opens', 'grabbable', 'moves')
+MATERIALS = re.findall(r'^\t"(\w+)":', (ROOT / 'godot' / 'lib' / 'matter.gd').read_text(encoding='utf-8'), re.M)
 BEHAVIOURS = [p.stem for p in (ROOT / 'godot' / 'behaviours').glob('*.gd')]
 NAME = re.compile(r'^[a-z0-9][a-z0-9 \-]*$')   # also valid as a Godot node name
 HEX = re.compile(r'^#[0-9A-Fa-f]{6}$')
@@ -60,9 +61,15 @@ def check_models(p: Problems) -> None:
         p.need(m.get('licence') in LICENCES, where, f'licence must be one of {LICENCES}')
 
 
+def check_matter(p: Problems, where: str, thing: dict) -> None:
+    p.need(thing.get('material', MATERIALS[0]) in MATERIALS, where, f'material must be one of {MATERIALS} (godot/lib/matter.gd)')
+    p.need('mass' not in thing or (is_number(thing['mass']) and thing['mass'] > 0), where, '"mass" is kilograms')
+
+
 def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) -> None:
     check_keys(p, where, prop, {'name', 'tag', 'source', 'fit', 'at'},
-               {'rot', 'colour', 'solid', 'closed', 'grow', 'split', 'behaviour', 'note', 'swings'})
+               {'rot', 'colour', 'solid', 'closed', 'grow', 'split', 'behaviour', 'note', 'swings', 'material', 'mass'})
+    check_matter(p, where, prop)
     p.need(prop.get('swings', 'down') in ('down', 'up'), where, '"swings" must be "down" (it hangs) or "up" (it stands)')
     p.need(NAME.match(str(prop.get('name', ''))), where, 'name must be lower case letters, digits, spaces or dashes')
     p.need(prop.get('tag') in TAGS, where, f'tag must be one of {TAGS}')
@@ -97,7 +104,14 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
                where, 'grow needs "box", "about" and "by"')
     for part in prop.get('split', []):
         pw = f'{where} split "{part.get("name")}"'
-        check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'pieces', 'project', 'colour', 'hinge', 'knob', 'loose', 'swings', 'cloth'})
+        check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'pieces', 'project', 'colour', 'hinge', 'knob', 'loose', 'swings', 'cloth',
+                                           'material', 'mass', 'pivot', 'on', 'span'})
+        check_matter(p, pw, part)
+        p.need(all(key not in part for key in ('pivot', 'on', 'span')) or 'swings' in part, pw, '"pivot", "on" and "span" go with "swings"')
+        p.need('pivot' not in part or is_point(part['pivot']), pw, '"pivot" is a point [x,y,z]')
+        p.need('span' not in part or is_number(part['span']), pw, '"span" is degrees')
+        p.need('on' not in part or part['on'] in [q.get('name') for q in prop['split'] if 'swings' in q and q is not part], pw,
+               '"on" names another part of this prop that swings')
         p.need(part.get('swings', 'down') in ('down', 'up'), pw, '"swings" must be "down" (it hangs) or "up" (it stands)')
         p.need(part.get('cloth', 'curtain') in ('curtain', 'rag'), pw, '"cloth" must be "curtain" (it stays hung) or "rag" (it comes off)')
         p.need(sum(key in part for key in ('hinge', 'knob', 'loose', 'swings', 'cloth')) <= 1, pw,
@@ -116,8 +130,9 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
                    pw, 'hinge needs "line" [[x,y,z],[x,y,z]] and "max" degrees ("min" is optional)')
             p.need(str(part.get('name', '')).startswith('moving '), pw, 'a part with a hinge must be a "moving " part')
         p.need(NAME.match(str(part.get('name', ''))), pw, 'name must be lower case letters, digits, spaces or dashes')
-        p.need(not part.get('pieces') or (is_box(part.get('box')) and 'any' not in part), pw,
-               '"pieces" works with one "box"')
+        p.need(part.get('pieces', True) in (True, 'whole'), pw, '"pieces" is true (centre inside) or "whole" (wholly inside)')
+        p.need(not part.get('pieces') or all(set(c) == {'box'} for c in part.get('any', [{'box': part.get('box')}])), pw,
+               '"pieces" works with boxes only')
         picks = part.get('any', [part])
         p.need(all(('box' in c and is_box(c['box'])) or ('swatch' in c and is_point(c['swatch'], 2)) for c in picks),
                pw, 'each choice needs a "box" or a "swatch"')

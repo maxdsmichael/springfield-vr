@@ -43,7 +43,7 @@ func _init(size: Vector2, letters := 16, colour := Color(0.45, 1.0, 0.9)) -> voi
 	_label.double_sided = false
 	# Monospace letters are about 0.6 of their height wide: fit `letters` of them across the strip, and one line in its height.
 	_label.pixel_size = minf(size.x * 0.94 / (letters * 0.6), size.y * 1.1) / 64.0
-	_label.position.z = 0.001
+	_label.position.z = 0.0003   # on the glass, not in front of it
 	add_child(_label)
 
 

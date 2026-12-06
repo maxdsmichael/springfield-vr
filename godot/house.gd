@@ -93,11 +93,18 @@ func _add_interactions(node: Node3D) -> void:
 		node.add_child(knob)
 	elif info.has("cloth"):
 		Cloth.make(node as MeshInstance3D, info.cloth)
-	elif info.has("swings"):
-		Swinging.make(node as MeshInstance3D, _solids, info.swings == "up")
+	elif info.has("swings") and not node.has_meta("swinging"):
+		var on: RigidBody3D = null
+		if info.has("on"):   # it grows on another swinging part (a leaf on its stem): that one first
+			var other := node.get_parent().find_child(info.on, false, false) as Node3D
+			_add_interactions(other)
+			on = other.get_meta("swinging").body
+		node.set_meta("swinging", Swinging.make(node as MeshInstance3D, _solids, info.swings == "up", info, on))
 	elif _loose(info):
-		# Big loose things still stop the body while it walks, like other furniture.
-		Carried.make(node as MeshInstance3D, _solids, Layers.FURNITURE if info.get("solid", true) else 0)
+		var carried := Carried.make(node as MeshInstance3D, _solids, info)
+		node.set_meta("carried", carried)
+		if node.get_parent().has_meta("carried"):   # a loose part of a loose prop sits on it
+			carried.sit_on(node.get_parent().get_meta("carried"))
 
 
 # A whole prop tagged "grabbable", or a part split off as "loose": it gets a body of its own in place
@@ -110,9 +117,14 @@ static func extras(node: Node) -> Dictionary:
 	return node.get_meta("extras", {})
 
 
+# What the app moves has its own outline, hung under it (tools/blender/bake_ink.py): a thing that
+# turns, swings or is carried, and the parts that ride on one.
 func _moving_parts(scene: Node) -> Array:
+	var moves := func(node: Node) -> bool:
+		var info := extras(node)
+		return info.get("tag", "") == "moves" or info.has("swings") or _loose(info)
 	return scene.find_children("*", "MeshInstance3D", true, false).filter(
-		func(mi): return extras(mi).get("tag", "") == "moves" or extras(mi).has("swings") or _loose(extras(mi)))
+		func(mi): return moves.call(mi) or moves.call(mi.get_parent()))
 
 
 # The cartoon look: no gloss, no transparency sorting problems, pixel-sharp palette colours.
@@ -233,6 +245,8 @@ func _add_lines(parent: Node3D, folder: String, prefix: String) -> void:
 	var pos := FileAccess.get_file_as_bytes(folder + "lines_%spos.bin" % prefix).to_float32_array()
 	var other := FileAccess.get_file_as_bytes(folder + "lines_%sother.bin" % prefix).to_float32_array()
 	var idx := FileAccess.get_file_as_bytes(folder + "lines_%sidx.bin" % prefix).to_int32_array()
+	if pos.is_empty():   # a part with no sharp edges of its own
+		return
 	var verts := PackedVector3Array()
 	verts.resize(pos.size() / 3)
 	for i in verts.size():

@@ -275,8 +275,9 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
     properties = {'kind': 'prop', 'tag': prop['tag'], 'solid': prop.get('solid', True), 'closed': prop.get('closed', False)}
     if 'behaviour' in prop:
         properties['behaviour'] = prop['behaviour']
-    if 'swings' in prop:
-        properties['swings'] = prop['swings']
+    for key in ('swings', 'material', 'mass'):
+        if key in prop:
+            properties[key] = prop[key]
     ob = link(scene, prop['name'], me, origin, **properties)
     report['props'][prop['name']] = {'tag': prop['tag'], 'size': [round(v, 3) for v in size],
                                      'at': [round(v, 3) for v in origin], 'parts': count, 'faces': len(g['faces'])}
@@ -306,7 +307,8 @@ def split_off(scene, ob, piece: dict, prop: dict) -> None:
     with "moving ") or repaints (the TV screen). Faces are chosen by a box (room metres; faces wholly
     inside), a swatch (the UV spot of the palette colour they use), both, or "any" of several choices.
     With "pieces": true, a box takes whole loose pieces whose centre is inside it instead, for a part
-    that sits among others, like a handset between the prongs of its cradle."""
+    that sits among others, like a handset between the prongs of its cradle. "pieces": "whole" takes
+    only pieces that lie wholly inside."""
     me = ob.data
     origin = ob.location
     uvs = me.uv_layers.active.data
@@ -321,11 +323,13 @@ def split_off(scene, ob, piece: dict, prop: dict) -> None:
         return False
 
     if piece.get('pieces'):
+        whole = piece['pieces'] == 'whole'   # the piece must lie wholly in a box, not only its centre
         selected = set()
         for faces in loose_pieces(me):
             lo, hi = bounds([me.vertices[v].co for f in faces for v in me.polygons[f].vertices])
-            if inside(origin + (lo + hi) / 2, piece['box']):
-                selected |= faces
+            for pick in piece.get('any', [piece]):
+                if (inside(origin + lo, pick['box']) and inside(origin + hi, pick['box'])) if whole else inside(origin + (lo + hi) / 2, pick['box']):
+                    selected |= faces
     else:
         selected = {p.index for p in me.polygons if chosen(p)}
     if not selected:
@@ -355,9 +359,11 @@ def split_off(scene, ob, piece: dict, prop: dict) -> None:
     tag = 'grabbable' if piece.get('loose') else 'moves' if moves else prop['tag']   # loose: a thing of its own you can carry off
     child = link(scene, piece['name'], part, centre, kind='part', tag=tag, solid=True)
     child.parent = ob
-    for key in ('swings', 'cloth'):  # godot/lib/interact/swinging.gd and cloth.gd
+    for key in ('swings', 'cloth', 'material', 'mass', 'on', 'span'):  # godot/lib/interact/swinging.gd, cloth.gd and matter.gd
         if key in piece:
             child[key] = piece[key]
+    if 'pivot' in piece:             # the point it swings about, in the part's own frame
+        child['pivot'] = list(Vector(piece['pivot']) - origin - centre)
     if 'knob' in piece:              # the axis it turns about, and the degrees between positions (godot/lib/interact/knob.gd)
         child['knob'] = [*piece['knob']['axis'], piece['knob'].get('detent', 30)]
     if 'hinge' in piece:             # the line it swings about, in the part's own frame (see godot/lib/interact/hinge.gd)

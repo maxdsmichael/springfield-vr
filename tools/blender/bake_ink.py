@@ -80,8 +80,11 @@ def main() -> None:
     shutil.copy(os.path.join(os.path.dirname(bpy.data.filepath), 'room.glb'), os.path.join(out, 'room.glb'))
 
     meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
-    def own_outline(o) -> bool:   # things the app moves: parts that turn or swing, and whole props you can carry
+    def moves(o) -> bool:   # things the app moves: parts that turn or swing, and whole props you can carry
         return o.get('tag') == 'moves' or 'swings' in o or (o.get('tag') == 'grabbable' and o.get('kind') in ('prop', 'part'))
+
+    def own_outline(o) -> bool:   # and the parts that ride on one (a swinging lamp's shade)
+        return moves(o) or (o.parent is not None and moves(o.parent))
 
     inks = [bake([o for o in meshes if not own_outline(o)], '', True, out)]
     inks += [bake([o], o.name, False, out) for o in meshes if own_outline(o)]

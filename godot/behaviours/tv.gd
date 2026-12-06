@@ -371,8 +371,10 @@ func _menu_choices() -> void:
 # Two lines on the dark strips of the box that sits on the set: the season, and the episode.
 func _readouts() -> void:
 	# Measured on the game's set, in its own frame: the box's front is turned a little to the south.
-	for strip in [[0.7485, 0.024, 0.1775], [0.707, 0.029, 0.186]]:   # height of its middle, how tall, how far forward
-		var line := Readout.new(Vector2(0.186, strip[1]), 12)
+	# The upper strip is a window set 1 cm into the box; the lower one is the face of a raised block. Each
+	# readout lies on that surface itself (0.4 mm proud, so the two don't flicker), not in front of it.
+	for strip in [[0.74875, 0.0251, 0.1658, 0.1915], [0.7071, 0.0296, 0.184, 0.19]]:   # height of its middle, how tall, how far forward, how wide
+		var line := Readout.new(Vector2(strip[3], strip[1]), 12)
 		add_child(line)
 		line.global_transform = tv.global_transform * Transform3D(Basis(Vector3.UP, PI / 2.0 - 0.077), Vector3(strip[2], strip[0], 0.182))
 		lines.append(line)
