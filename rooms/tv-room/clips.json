@@ -1,0 +1,9 @@
+{
+  "about": "Show clips for this room's easter eggs. Each is cut from the player's own episode by tools/media.py clips; the repo holds only a fingerprint of the clip's start. Slot numbers follow the list order.",
+  "phone": [
+    {"episode": "S01E03", "seconds": 17.0, "fingerprint": "3yiqrU9o6q8PaCq+Dewqugz0KvoM8Gr6DEB6+uxQ+fnsM9j4rTLZ/K8m2/yOKtv8njrZ9L46WfWueFj3rsj49o6E6POOoajhT6Lo4BSCaOA0gijwIIYosCC/KbAg7yuxMD8qsjAW6rIwBuq2cQKrvuIzqL7iJay+piSovqZMqL7ezKm5zvjouA+4OLgMuTi4DKo7mAyqOZgMajm5DD4p+gw2K9osMeraLDCq2g==", "note": "Moe's prank call, season 1"},
+    {"episode": "S01E06", "seconds": 29.0, "fingerprint": "FEjv0gRMadIEBCjSDTUo0x8haFAuMWpQbhX6UO4F+lS+BXpUnhdZVJ4eDFWOVkRfjubAXpregFa6v4NW67+CVmnnwk98Z0FMDCZATAQzR0wUNUZMIGVHTGDEHEzh7AjMwrxLRIK0SkeCkcpGgoOKxrKCi8aykovGpr6Jxqe/2Matq3jG7ak4xs2ZOsaNnWrWjY3q15yE6NesoGjRrKAo0eyQKdFkkCrxFIQq8Q==", "note": "Moe's prank call, season 1"},
+    {"episode": "S01E13", "seconds": 24.0, "fingerprint": "BZiplQW4qJcFuKmWFZzrljed+p4WxXqeFsF6njZB7t9iMO3d5iR03KckNPylJDT8pAUe/bRGDv6UVk7+xN7J+kT6yN4E6tjeBGl43hRYe90QOOrcEDmqjDAPqoRgD7qE4A64hKB2mISQ9tiAgbZYgKPiSICjsliA4oJZgOKzWoDikzqAwsc6w8JLPtLCaz7WUsk/1iLIXdYi2NzXMtz81QJg/dQCYH3UFvE/xQ==", "note": "Moe's prank call, season 1"},
+    {"episode": "S01E13", "seconds": 15.0, "fingerprint": "jutAfI7pQH2PWQJ5z31GeU0Hxt0sR97dLE643yzvqN4E/ajeBG343gRseN4EdHlOFRFaTiES2s4jMtre4xLa3pICW96CwhvdgsYbXIKPGVyCiUhcspjIXKK4zHyiqMx84qhM/uOtTP7DtA3+wZAX/tCDFv7w4jb88GIW/PASFvzkAnf85Qbl/G0IpPQvCKT0Hgig9Q4oovcGLLL1BiTy3BYRUNwmARDcZhEB3A==", "note": "Moe's prank call, season 1"}
+  ]
+}

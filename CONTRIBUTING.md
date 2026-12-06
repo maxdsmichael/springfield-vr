@@ -51,7 +51,7 @@ What fits:
 - **A few per room.** The house should feel lived in, not covered in references.
 - **It's made of things the repo can hold**: modelled, drawn or recorded by you, or CC BY / CC0. Nothing taken from the show or the game. Don't record impressions of the cast's voices either; those voices belong to the actors.
 
-An egg that needs a moment from the show itself, like a line of dialogue or a song, can't be added yet. Pitch it anyway: those pitches will shape how show clips get supported.
+An egg that needs a moment from the show itself, like a line of dialogue, uses a **clip cue** instead of the clip. `python tools/media.py cue S01E03 8:51.2 17` makes one from your own copy of the episode: its code, how many seconds to play, and an audio fingerprint of the first few seconds, which finds the start in anyone's copy. Cues go in the room's `clips.json` (see "Show clips" in [docs/room-spec.md](docs/room-spec.md)). The repo holds the cue, never the clip.
 
 ## Code style
 

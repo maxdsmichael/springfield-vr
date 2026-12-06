@@ -75,4 +75,4 @@ Work that isn't a room:
 - [ ] Time-of-day palettes: day, twilight, night ([decision L2](docs/decisions.md))
 - [ ] Doors between rooms that open and close
 - [ ] Tested and tuned on PC VR
-- [ ] Show clips for easter eggs, cut from the player's own episodes. The repo holds only a cue (episode, start, end) and a short audio fingerprint that finds the spot in any copy, since DVD, streaming and PAL copies are timed differently. A fingerprint can't be played back. Missing episode: no clip, and the egg falls back quietly.
+- [x] Show clips for easter eggs, cut from the player's own episodes (`tools/media.py clips`). The repo holds only a cue: the episode, how long to play, and an audio fingerprint of the clip's start that finds it in any copy, including PAL ones. A fingerprint can't be played back.

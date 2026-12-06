@@ -94,5 +94,26 @@ class Validate(unittest.TestCase):
         self.assertTrue(any('unknown key "colur"' in p for p in problems))
 
 
+class ClipCues(unittest.TestCase):
+    def test_cue_is_found_in_a_noisy_copy(self):
+        import random
+        import media
+        rng = random.Random(7)
+        episode = [rng.getrandbits(32) for _ in range(2000)]
+        cue = episode[700:743]
+        noisy = [value ^ (1 << rng.randrange(32)) for value in episode]   # one bit off in every value
+        start, differ = media.find_start(cue, noisy)
+        self.assertAlmostEqual(start, 700 * media.STEP)
+        self.assertLessEqual(differ, media.MATCH)
+
+    def test_unrelated_audio_is_rejected(self):
+        import random
+        import media
+        rng = random.Random(8)
+        _, differ = media.find_start([rng.getrandbits(32) for _ in range(43)],
+                                     [rng.getrandbits(32) for _ in range(2000)])
+        self.assertGreater(differ, media.MATCH)
+
+
 if __name__ == '__main__':
     unittest.main()

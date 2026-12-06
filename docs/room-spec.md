@@ -86,6 +86,21 @@ Open `out/game.blend` (made by the first build) in Blender. Click a piece of the
 
 This replaces every game texture whose name contains the key with a file from the room folder. Use it for blurry game pictures. Redraw them yourself, ideally with a script like `tools/draw_sailboat.py`. Never commit the game's own texture.
 
+## Show clips
+
+Clips from the show for a room's easter eggs live next to its spec, in `rooms/<room>/clips.json`, as cues:
+
+```json
+{
+  "about": "what these are for",
+  "phone": [
+    {"episode": "S01E03", "seconds": 17.0, "fingerprint": "3yiq...", "note": "Moe's prank call, season 1"}
+  ]
+}
+```
+
+Each list is one group, named for the behaviour that plays it. A cue's place in the list is its slot number, starting at 1. Make a cue with `python tools/media.py cue <episode> <start> <seconds>`, from your own copy. `python tools/media.py clips` finds every cue's start in the player's own episode, cuts the clip, and copies it to the headset as `clips/<room>/<group>/<slot>.ogg`. A player without that episode simply doesn't get that clip, so a behaviour must cope with missing slots.
+
 ## Built-in furniture
 
 ```json
