@@ -1,0 +1,24 @@
+{
+  "room": "upstairs-hall",
+  "about": "Upstairs hall: the shell only, so the house can be walked. Doors to the four bedrooms and the bathroom. Over the front hall and the half bath.",
+  "size": [2.4, 7.2],
+  "offset": [4.44, -5.24, 2.74],
+  "ceiling": 2.44,
+  "wall_thickness": 0.12,
+  "skirting": {"height": 0.1, "depth": 0.015},
+  "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A"},
+  "openings": [
+    {"name": "barts door", "wall": "west", "type": "arch", "from": 2.5, "width": 0.9, "height": 2.03, "open": true},
+    {"name": "parents door", "wall": "west", "type": "arch", "from": 5.74, "width": 0.9, "height": 2.03, "open": true},
+    {"name": "maggies door", "wall": "east", "type": "arch", "from": 2.3, "width": 0.9, "height": 2.03, "open": true},
+    {"name": "lisas door", "wall": "east", "type": "arch", "from": 5.94, "width": 0.9, "height": 2.03, "open": true},
+    {"name": "bathroom door", "wall": "north", "type": "arch", "from": 0.75, "width": 0.9, "height": 2.03, "open": true},
+    {"name": "window", "wall": "south", "type": "window", "from": 0.6, "width": 1.2, "sill": 0.9, "height": 1.2}
+  ],
+  "props": [],
+  "cameras": [
+    {"name": "1-south-west-corner", "eye": [0.25, 0.25, 1.6], "look": [1.92, 5.76, 1.0]},
+    {"name": "2-north-east-corner", "eye": [2.15, 6.95, 1.6], "look": [0.48, 1.44, 1.0]}
+  ],
+  "checks": {"ceiling": [2.4, 2.5]}
+}

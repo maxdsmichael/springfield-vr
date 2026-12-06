@@ -1,0 +1,21 @@
+{
+  "room": "rumpus-room",
+  "about": "Rumpus room: the shell only, so the house can be walked. West to the kitchen hallway.",
+  "size": [4.4, 4.4],
+  "offset": [10.52, 2.44],
+  "ceiling": 2.44,
+  "wall_thickness": 0.12,
+  "skirting": {"height": 0.1, "depth": 0.015},
+  "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A"},
+  "openings": [
+    {"name": "hallway arch", "wall": "west", "type": "arch", "from": 0.76, "width": 1.0, "height": 2.1, "open": true},
+    {"name": "window", "wall": "north", "type": "window", "from": 1.4, "width": 1.6, "sill": 0.9, "height": 1.2},
+    {"name": "side window", "wall": "east", "type": "window", "from": 1.4, "width": 1.6, "sill": 0.9, "height": 1.2}
+  ],
+  "props": [],
+  "cameras": [
+    {"name": "1-south-west-corner", "eye": [0.25, 0.25, 1.6], "look": [3.52, 3.52, 1.0]},
+    {"name": "2-north-east-corner", "eye": [4.15, 4.15, 1.6], "look": [0.88, 0.88, 1.0]}
+  ],
+  "checks": {"ceiling": [2.4, 2.5]}
+}

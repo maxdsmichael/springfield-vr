@@ -47,7 +47,7 @@ A behaviour is a script in `godot/behaviours/<name>.gd` that brings one prop to 
 What fits:
 
 - **You find it by doing something ordinary**: answering the phone, opening a drawer, looking under the couch. Not by hunting for a glowing object.
-- **It's something the family would really own, where it would really be.**
+- **It's something the family has in the show, even if only once, kept where they would really keep it.** Everyday things are out in the open. The rest is put away: Homer's revolver is in a drawer, not on the coffee table.
 - **A few per room.** The house should feel lived in, not covered in references.
 - **It's made of things the repo can hold**: modelled, drawn or recorded by you, or CC BY / CC0. Nothing taken from the show or the game. Don't record impressions of the cast's voices either; those voices belong to the actors.
 

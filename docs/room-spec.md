@@ -16,7 +16,7 @@ Metres. The origin is the room's **inside south-west corner at floor level**. **
 | `ceiling` | yes | ceiling height |
 | `wall_thickness` | yes | usually `0.12` |
 | `skirting` | yes | `{"height": 0.10, "depth": 0.015}` |
-| `offset` | | `[x, y]`: where the room's south-west corner is in the house. Default `[0, 0]` |
+| `offset` | | `[x, y]`: where the room's south-west corner is in the house. Default `[0, 0]`. A third number is the height of its floor, for a room on another floor: upstairs is `2.74`, the basement `-2.74` |
 | `colours` | yes | `wall`, `skirting`, `floor`, `ceiling`, `sky` (through windows), `beyond` (the placeholder behind arches), as `#RRGGBB`. Add `floor2` with `floor_tiles` and `cabinet`, `kick`, `door`, `knob` with `cupboards` |
 | `floor_tiles` | | tile size for a chequered floor in `floor` and `floor2` |
 | `openings` | yes | windows and arches, below |

@@ -11,8 +11,8 @@
   "openings": [
     {"name": "tv room arch", "wall": "west", "type": "arch", "from": 3.3, "width": 1.2, "height": 2.1, "open": true},
     {"name": "window", "wall": "north", "type": "window", "from": 1.32, "width": 1.2, "sill": 1.05, "height": 1.0},
-    {"name": "hallway arch", "wall": "east", "type": "arch", "from": 0.25, "width": 1.0, "height": 2.1},
-    {"name": "dining room arch", "wall": "south", "type": "arch", "from": 2.9, "width": 1.2, "height": 2.1}
+    {"name": "hallway arch", "wall": "east", "type": "arch", "from": 0.25, "width": 1.0, "height": 2.1, "open": true},
+    {"name": "dining room arch", "wall": "south", "type": "arch", "from": 2.9, "width": 1.2, "height": 2.1, "open": true}
   ],
   "boxes": [
     {"name": "counter over dishwasher", "colour": "counter", "box": [[0.7, 3.96, 0.87], [1.53, 4.6, 0.91]]},

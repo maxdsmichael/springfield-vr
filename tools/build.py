@@ -43,9 +43,9 @@ def write_house_manifest(house: dict) -> None:
     """What the app needs to know: which rooms to load and where you start, in Godot coordinates."""
     def start(spawn: dict) -> dict:
         spec = json.loads((ROOMS / spawn['room'] / 'spec.json').read_text(encoding='utf-8'))
-        ox, oy = spec.get('offset', [0, 0])
+        ox, oy, oz = (list(spec.get('offset', [0, 0])) + [0])[:3]
         x, y = spawn['at']
-        return {'spawn': [ox + x, 0.0, -(oy + y)], 'spawn_yaw': FACING_YAW[spawn['facing']]}
+        return {'spawn': [ox + x, oz, -(oy + y)], 'spawn_yaw': FACING_YAW[spawn['facing']]}
 
     manifest = {'rooms': house['rooms'], **start(house['spawn'])}
     if (GENERATED / house['gym']['room'] / 'room.glb').exists():   # the app can load it alone: see godot/house.gd
