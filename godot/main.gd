@@ -61,8 +61,8 @@ func _ready() -> void:
 
 # Looking at the app without a headset: a picture from any spot, then quit. Points are in house
 # coordinates (x east, y north, z up), like a room spec's cameras.
-#   godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 [--open] [--after 2]
-# --open swings every hinged thing to 60 degrees first. --after waits that many seconds.
+#   godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 [--open] [--taps] [--after 2]
+# --open swings every hinged thing to 60 degrees first. --taps turns every tap on. --after waits that many seconds.
 func _dev_shot() -> void:
 	var args := OS.get_cmdline_user_args()
 	if not "--shot" in args:
@@ -75,6 +75,10 @@ func _dev_shot() -> void:
 		for h in get_tree().get_nodes_in_group(Holdable.GROUP):
 			if h is Hinge:
 				h.set_angle(deg_to_rad(60.0))
+	if "--taps" in args:
+		for b in house.behaviours:
+			if b.has_method("run"):
+				b.run(true)
 	var camera := Camera3D.new()
 	add_child(camera)
 	camera.look_at_from_position(point.call("--eye"), point.call("--look"))

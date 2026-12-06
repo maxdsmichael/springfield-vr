@@ -57,7 +57,7 @@ func _record_player() -> void:
 	await _grip(left, true)
 	check("a hand takes the album off the stand", rp.held.has(left) and rp.held[left].kind == "item" and album.carried.holder == left)
 	await _go(left, start + Vector3(0, 0.15, 0.4), 40)
-	check("the album comes with the hand", album.body.global_position.distance_to(start + Vector3(0, 0.15, 0.35)) < 0.05)
+	check("the album comes with the hand (%.2f m from where it should be)" % album.body.global_position.distance_to(start + Vector3(0, 0.15, 0.35)), album.body.global_position.distance_to(start + Vector3(0, 0.15, 0.35)) < 0.05)
 
 	# The other hand at the cover's open edge: a pull along the cover slides a sleeve out, then free.
 	var edge: Vector3 = rp.cover.global_transform * Vector3(rp.JACKET, 0, 0)
@@ -358,12 +358,10 @@ func _kitchen_things() -> void:
 
 	# Water: the tap runs into the basin, which drains. A glass under it fills, and pours out when tipped.
 	var tap := _behaviour("tap")
-	var hot: Knob = tap.handles[0]
 	var basin: Vessel = tap.basins[0]
 	var vessel: Vessel = tumbler.looks.find_children("*", "Vessel", false, false)[0]
 	check("a glass upside down in the rack catches nothing", vessel.catches(vessel.global_position + Vector3(0, 0.3, 0)) == -INF)
-	hot.turn_to(hot.high)
-	hot.turned.emit(3)
+	tap.run(true)
 	await _frames(72)
 	check("the tap on, water runs into the basin (%.2f l)" % basin.water, tap.water.flow == 1.0 and basin.water > 0.05 and basin._surface.visible)
 	tumbler.seat = null
@@ -375,8 +373,7 @@ func _kitchen_things() -> void:
 	await _frames(72 * 3)
 	check("a glass under the tap fills to the brim (%.2f of %.2f l)" % [vessel.water, vessel.holds], vessel.water > vessel.holds * 0.9 and vessel._surface.visible)
 	check("and what runs over goes into the basin (%.2f l)" % basin.water, basin.water > 0.05)
-	hot.turn_to(0.0)
-	hot.turned.emit(-3)
+	tap.run(false)
 	await _frames(72 * 5)
 	check("the tap off, the basin drains (%.3f l)" % basin.water, tap.water.flow == 0.0 and basin.water < 0.01)
 	var full := vessel.water

@@ -34,8 +34,13 @@ func _set_flow() -> void:
 	water.flow = clampf(open, 0.0, 1.0)
 
 
+# Without a hand: the first handle full on, or every handle shut. For tests and dev shots.
+func run(on: bool) -> void:
+	for knob in handles:
+		knob.turn_to(knob.high if on and knob == handles[0] else 0.0)
+	_set_flow()
+
+
 # "Tidy the room": the tap is shut.
 func tidy() -> void:
-	for knob in handles:
-		knob.turn_to(0.0)
-	_set_flow()
+	run(false)

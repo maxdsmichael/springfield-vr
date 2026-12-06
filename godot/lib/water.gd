@@ -11,7 +11,7 @@
 class_name Water
 extends Node3D
 
-const COLOUR := Color("#7cc8f2")
+const COLOUR := Color("#bfe8fb")   # paler than the kitchen counter, so a pool reads as water
 const FULL := 0.15      # litres a second at flow 1
 const THIN := 0.003     # metres: the stream's radius at a trickle...
 const THICK := 0.008    # ...and full on

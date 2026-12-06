@@ -61,7 +61,8 @@ const DISC := 0.302
 const PANEL := 0.003                # thickness of one panel of the gatefold
 const DECIDE := 0.02                # how far a hand on the album's edge moves before it is a pull or a lift
 const FREE_AT := 0.85               # how far out of its pocket a thing is when it comes free
-const PEEKS := 0.03                 # how far a sleeve shows out of the album, so you can see which pocket it is in
+const PEEKS := 0.1                  # the share of a sleeve that shows out of the album (3 cm), so you can see which pocket it is in and take it
+const SOLID_TO := Layers.HAND_WORLD | Layers.ITEMS | Layers.WORLD   # what a loose record, sleeve or album lands on
 const TAKE_AT := 0.75               # how far in a lined-up thing is when a pocket takes it
 const COVER_COLOUR := Color(0.95, 0.8, 0.2)
 const SLEEVE_COLOUR := Color(0.93, 0.91, 0.86)
@@ -350,7 +351,7 @@ func _make_album(folder: String, disc_tracks: Array) -> void:
 func _item(item_name: String, kind: String, size: float, thick: float, pictures: Array, colour: Color) -> Dictionary:
 	var body := RigidBody3D.new()
 	body.name = item_name
-	body.collision_mask = Layers.HAND_WORLD | Layers.ITEMS | Layers.WORLD
+	body.collision_mask = SOLID_TO
 	body.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	body.freeze = true
 	body.continuous_cd = true
@@ -458,6 +459,7 @@ func _enter(it: Dictionary, pocket: Dictionary, slide: float) -> void:
 	it.slide = slide
 	it.body.freeze = true
 	it.body.collision_layer = 0
+	it.body.collision_mask = 0   # in a pocket it touches nothing: where it peeks out, it would block the very album it is in
 
 
 func _leave(it: Dictionary) -> void:   # out of its pocket, loose where it is
@@ -466,6 +468,7 @@ func _leave(it: Dictionary) -> void:   # out of its pocket, loose where it is
 	it.pocket = null
 	it.body.visible = true
 	it.body.collision_layer = Layers.ITEMS
+	it.body.collision_mask = SOLID_TO
 
 
 # Prop a thing on the stand, leaning back, in front of whatever is there already.
@@ -561,6 +564,14 @@ func _reach(it: Dictionary, p: Vector3) -> float:   # how far a point is from a 
 	return local.distance_to(on)
 
 
+# How far a point is from the part of a thing that shows out of its pocket (it slides out along its own +x).
+func _showing_reach(it: Dictionary, p: Vector3) -> float:
+	var shows: float = maxf(it.slide * it.half * 2.0 - (it.pocket.owner.half - it.half), 0.0)
+	var local: Vector3 = it.body.global_transform.affine_inverse() * p
+	var on := Vector3(clampf(local.x, it.half - shows, it.half), 0.0, clampf(local.z, -it.half, it.half))
+	return local.distance_to(on)
+
+
 func _to_segment(p: Vector3, a: Vector3, b: Vector3) -> float:
 	return p.distance_to(a + (b - a) * clampf((p - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0))
 
@@ -630,8 +641,11 @@ func _grip(part: Node3D, priority: int, reach: Callable, allowed: Callable) -> H
 func _slider_reach(p: Vector3, it: Dictionary) -> float:
 	if it.pocket == null:
 		return INF
-	var d := _reach(it, p) if it.body.visible and it.slide > 0.05 else INF
 	var owner: Dictionary = it.pocket.owner
+	# A sleeve at rest peeks out of the album. With the album in the other hand, that edge is the cover's
+	# (pull it or lift it); standing on its stand, the sleeve can be taken by what shows.
+	var peeks := 0.05 + (PEEKS if is_same(owner, album) and _in_hand("item", album) else 0.0)
+	var d := _showing_reach(it, p) if it.body.visible and it.slide > peeks else INF
 	if is_same(owner, album):
 		if is_same(it.pocket, album.pockets[1]) and cover_open > 0.5:
 			d = minf(d, _to_edge(album.body, JACKET / 2.0, p))
@@ -721,7 +735,7 @@ func _grip_released(c: XRController3D) -> void:
 				cover_open = 0.0 if cover_open < 0.3 else PI
 				click.play()
 		"slide":
-			if h.item.slide < 0.08:   # as good as in: all the way in
+			if h.item.slide < PEEKS + 0.05:   # as good as in: all the way in
 				h.item.slide = PEEKS if h.item.kind == "sleeve" else 0.0
 				click.play()
 
