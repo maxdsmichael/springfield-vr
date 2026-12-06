@@ -9,7 +9,7 @@ if the two disagree, fix whichever is wrong.
 import json
 import re
 import sys
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import MODELS, ROOMS, ROOT  # noqa: E402
@@ -42,6 +42,21 @@ def is_box(v) -> bool:
     return isinstance(v, list) and len(v) == 2 and all(is_point(p) for p in v) and all(v[0][i] <= v[1][i] for i in range(3))
 
 
+def safe_name(value) -> bool:
+    return (isinstance(value, str) and NAME.fullmatch(value) is not None and not value.endswith(' ')
+            and not PureWindowsPath(value).is_reserved())
+
+
+def local_asset(folder: Path, value, extensions: set) -> bool:
+    if not isinstance(value, str) or not value or '\\' in value:
+        return False
+    parts = value.split('/')
+    if any(part in ('', '.', '..') or ':' in part or PureWindowsPath(part).is_reserved() for part in parts):
+        return False
+    path = (folder / value).resolve()
+    return path.is_relative_to(folder.resolve()) and path.suffix.lower() in extensions and path.is_file()
+
+
 def check_keys(p: Problems, where: str, d: dict, required: set, optional: set) -> None:
     for k in required - d.keys():
         p.append(f'{where}: missing "{k}"')
@@ -54,11 +69,18 @@ def load_models() -> dict:
 
 
 def check_models(p: Problems) -> None:
+    listed = set()
     for name, m in load_models().items():
         where = f'models/models.json "{name}"'
         check_keys(p, where, m, {'file', 'title', 'creator', 'url', 'licence'}, {'notes'})
-        p.need((MODELS / m.get('file', '')).is_file(), where, f'file models/{m.get("file")} is missing')
+        if p.need(local_asset(MODELS, m.get('file'), {'.glb'}), where, 'file must be a GLB inside models/'):
+            listed.add((MODELS / m['file']).resolve())
+        p.need(isinstance(m.get('creator'), str) and m['creator'].strip(), where, 'name the model creator')
+        p.need(isinstance(m.get('url'), str) and m['url'].startswith(('https://', 'http://')), where, 'link to the model source')
         p.need(m.get('licence') in LICENCES, where, f'licence must be one of {LICENCES}')
+    for path in MODELS.rglob('*'):
+        if path.suffix.lower() == '.glb' and path.resolve() not in listed:
+            p.append(f'{path.relative_to(ROOT)}: missing model credit in models/models.json')
 
 
 def check_matter(p: Problems, where: str, thing: dict) -> None:
@@ -71,7 +93,7 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
                {'rot', 'colour', 'solid', 'closed', 'grow', 'split', 'behaviour', 'note', 'swings', 'material', 'mass'})
     check_matter(p, where, prop)
     p.need(prop.get('swings', 'down') in ('down', 'up'), where, '"swings" must be "down" (it hangs) or "up" (it stands)')
-    p.need(NAME.match(str(prop.get('name', ''))), where, 'name must be lower case letters, digits, spaces or dashes')
+    p.need(safe_name(prop.get('name')), where, 'name must be lower case letters, digits, spaces or dashes')
     p.need(prop.get('tag') in TAGS, where, f'tag must be one of {TAGS}')
     src = prop.get('source', {})
     if 'game' in src:
@@ -129,7 +151,7 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
                    and isinstance(h.get('line'), list) and len(h['line']) == 2 and all(is_point(q) for q in h['line']),
                    pw, 'hinge needs "line" [[x,y,z],[x,y,z]] and "max" degrees ("min" is optional)')
             p.need(str(part.get('name', '')).startswith('moving '), pw, 'a part with a hinge must be a "moving " part')
-        p.need(NAME.match(str(part.get('name', ''))), pw, 'name must be lower case letters, digits, spaces or dashes')
+        p.need(safe_name(part.get('name')), pw, 'name must be lower case letters, digits, spaces or dashes')
         p.need(part.get('pieces', True) in (True, 'whole'), pw, '"pieces" is true (centre inside) or "whole" (wholly inside)')
         p.need(not part.get('pieces') or all(set(c) == {'box'} for c in part.get('any', [{'box': part.get('box')}])), pw,
                '"pieces" works with boxes only')
@@ -140,6 +162,8 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
 
 def check_room(name: str, models: dict) -> Problems:
     p = Problems()
+    if not p.need(safe_name(name), 'room', 'use a room folder name with letters, digits, spaces or dashes'):
+        return p
     path = ROOMS / name / 'spec.json'
     try:
         spec = json.loads(path.read_text(encoding='utf-8'))
@@ -166,13 +190,27 @@ def check_room(name: str, models: dict) -> Problems:
         p.need(op.get('type') in ('window', 'arch'), ow, 'type is "window" or "arch"')
         p.need(op.get('type') != 'window' or 'sill' in op, ow, 'a window needs a "sill" height')
     for tex, file in spec.get('textures', {}).items():
-        p.need((ROOMS / name / file).is_file(), where, f'texture file rooms/{name}/{file} is missing')
-    names = [x.get('name') for x in spec.get('props', [])]
+        p.need(local_asset(ROOMS / name, file, {'.png', '.jpg', '.jpeg', '.webp'}), where,
+               f'texture "{tex}" must be an image file inside its room')
+    for key in ('boxes', 'cupboards'):
+        for fitted in spec.get(key, []):
+            fw = f'{where} {key} "{fitted.get("name")}"'
+            p.need(safe_name(fitted.get('name')), fw, 'use a portable object name')
+            p.need(is_box(fitted.get('box')), fw, 'provide two ordered corners')
+            if key == 'boxes':
+                p.need(fitted.get('colour') in colours, fw, 'name a colour in this room')
+                p.need(fitted.get('tag', 'fixed') in TAGS, fw, 'unknown object tag')
+            else:
+                p.need(fitted.get('face') in WALLS, fw, 'face must name a wall direction')
+                doors = fitted.get('doors', 0)
+                p.need(type(doors) is int and doors >= 0, fw, 'doors must be a non-negative count')
+    names = [x.get('name') for key in ('props', 'boxes', 'cupboards') for x in spec.get(key, [])]
     for n in {n for n in names if names.count(n) > 1}:
         p.append(f'{where}: two props are called "{n}"')
     for prop in spec.get('props', []):
         check_prop(p, f'{where} prop "{prop.get("name")}"', prop, models, spec)
     for cam in spec.get('cameras', []):
+        p.need(safe_name(cam.get('name')), where, 'a camera name must be a portable filename')
         p.need(set(cam) == {'name', 'eye', 'look'} and is_point(cam['eye']) and is_point(cam['look']),
                f'{where} camera "{cam.get("name")}"', 'needs "name", "eye" [x,y,z] and "look" [x,y,z]')
     checks = spec.get('checks', {})

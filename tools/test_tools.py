@@ -7,6 +7,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 import game_files
 import validate
@@ -84,6 +85,15 @@ class Roadmap(unittest.TestCase):
         self.assertEqual(roadmap.main(check=True), 0, 'run: python tools/roadmap.py')
 
 
+class PublicShots(unittest.TestCase):
+    def test_approved_pngs_have_only_image_chunks(self):
+        import check
+        for path in validate.ROOMS.glob('*/shots/*.png'):
+            with self.subTest(shot=path.relative_to(validate.ROOMS)):
+                data = path.read_bytes()
+                self.assertTrue(check.public_png(data) == data, 'strip private PNG metadata before committing')
+
+
 class Validate(unittest.TestCase):
     def test_example_room_is_valid(self):
         self.assertEqual(validate.check_room('tv-room', validate.load_models()), [])
@@ -98,6 +108,39 @@ class Validate(unittest.TestCase):
             validate.check_prop(problems, prop['name'], prop, validate.load_models(), spec)
         self.assertTrue(any('tag must be' in p for p in problems))
         self.assertTrue(any('unknown key "colur"' in p for p in problems))
+
+    def test_public_asset_paths_and_camera_names(self):
+        self.assertTrue(validate.safe_name('1-front-door'))
+        self.assertFalse(validate.safe_name('shots/front-door'))
+        self.assertFalse(validate.safe_name('con'))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'model.glb').touch()
+            self.assertTrue(validate.local_asset(root, 'model.glb', {'.glb'}))
+            self.assertFalse(validate.local_asset(root, str(root / 'model.glb'), {'.glb'}))
+            self.assertFalse(validate.local_asset(root, 'model.glb', {'.png'}))
+
+
+class PartialBuild(unittest.TestCase):
+    def test_manifest_only_loads_rooms_built_in_this_checkout(self):
+        import build
+        house = json.loads((validate.ROOT / 'house.json').read_text())
+        with tempfile.TemporaryDirectory() as directory, patch.object(build, 'GENERATED', Path(directory)):
+            for room in ('gym', 'living-room', 'tv-room'):
+                folder = build.GENERATED / room
+                folder.mkdir()
+                for asset in ('room.glb', 'ink.glb'):
+                    (folder / asset).touch()
+                build.write_house_manifest(house)
+                manifest = json.loads((build.GENERATED / 'house.json').read_text())
+                self.assertEqual(manifest['gym']['room'], 'gym')
+                if room == 'gym':
+                    self.assertEqual(manifest['rooms'], ['gym'])
+                    self.assertEqual(manifest['spawn'], manifest['gym']['spawn'])
+                elif room == 'living-room':
+                    self.assertEqual(manifest['rooms'], ['living-room'])
+                else:
+                    self.assertEqual(manifest['rooms'], ['tv-room', 'living-room'])
 
 
 class ClipCues(unittest.TestCase):

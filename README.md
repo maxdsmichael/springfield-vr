@@ -2,7 +2,7 @@
 
 Walk around the Simpson family's house in VR, drawn the way the classic show looks: flat colours and ink outlines. You can switch on the TV and flip through your own episodes, or take a record out of its sleeve and play it on the record player.
 
-It runs standalone on a Meta Quest 3, or on a PC with a VR headset. Built with [Godot](https://godotengine.org) and [Godot XR Tools](https://github.com/GodotVR/godot-xr-tools).
+This is a source project for Quest 3 and PC VR. The furnished house requires a compatible FBX exported from your own PS3 game. A copy of the game alone is insufficient today. Downloads contain the project source. Each player builds locally. You can also try the small practice room or contribute a room design without owning the game. [Quick start](#quick-start)
 
 <p align="center">
   <img src="rooms/tv-room/shots/1-couch-to-tv.png" width="49%" alt="The TV room seen from the couch: the TV with rabbit ears, a plant, and the stereo shelf under the window">
@@ -20,7 +20,7 @@ It runs standalone on a Meta Quest 3, or on a PC with a VR headset. Built with [
 - **Everything works.** The bar is like *Half-Life: Alyx*. If something looks like you could pick it up, open it or switch it on, you should be able to, and it should feel right in your hands. Gravity of it, all of that.
 - **The show's house, at real size.** The classic look of seasons 3 to 8, laid out like the show's floor plan and built at the size of a real house, so it feels like standing in it. The PS3 game is built to be a video game, so just putting the game world into VR feels really off scale wise.
 - **Easter eggs!** You find them by doing ordinary things: picking up the phone, opening a drawer, looking under the couch. A few per room, each one something the family really has in the show. Not a house covered in references ala the Flanders' vacation house covered in little easter egg post-it notes.
-- **Nothing copyrighted in the repo.** Everything contributed is your own work, or under a license that allows it (CC BY or CC0). Anything from the show or the game comes from the player's own copy.
+- **Share only assets you have permission to contribute.** Use your own work or models under CC BY 4.0 or CC0. Game files, episode clips and music stay on the player's machine.
 - **Comfortable on a Quest 3.** Standalone, at a steady frame rate, and easy to spend an hour in.
 - **Free forever.** No "buy me a cup of coffee" link when you boot it up, I don't have a patreon or anything. This is just for fun!
 
@@ -160,7 +160,7 @@ I have some coding experience, but not game dev, and certainly not VR. So I look
 
 ## What you need
 
-- Your own copy of *The Simpsons Game* (2007) and the house exported from it (see [docs/game-files.md](docs/game-files.md))
+- For the furnished house, your own copy of *The Simpsons Game* (2007, PS3) and a compatible one-mesh house FBX. The archive reader is unfinished. [Game file requirements](docs/game-files.md)
 - [Python](https://www.python.org) 3.10 or newer, with Pillow (`pip install pillow`)
 - [Blender](https://www.blender.org) 4.2 or newer
 - [Godot](https://godotengine.org/download) 4.7
@@ -173,13 +173,15 @@ git clone https://github.com/maxdsmichael/springfield-vr
 cd springfield-vr
 python tools/get_addons.py      # downloads Godot XR Tools and the OpenXR vendor plugin
 python tools/setup.py           # asks where your game files, Blender and Godot are
-python tools/build.py           # builds the house from your game files
+python tools/build.py           # builds the furnished house from your house FBX
 ```
 
 Then open `godot/project.godot` in Godot:
 
 - **PC VR:** press Play with your headset connected (SteamVR or Meta Link).
 - **Quest:** use Project → Export → Quest. Plug in the headset and install with `adb install out/springfield-vr.apk`.
+
+**First build without game files.** Follow the same setup, skip the game and FBX prompts, then run `python tools/build.py gym` in place of the full build. On a fresh checkout, Play opens a practice room with working cupboards and loose blocks. With a furnished house already built, start Godot with `--path godot -- --gym` to enter it. Empty room shells can also be built individually.
 
 ### Your episodes and music
 

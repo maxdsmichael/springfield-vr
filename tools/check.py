@@ -7,7 +7,7 @@
 2. Shots: each fixed-camera picture is compared with the approved one in rooms/<room>/shots.
 """
 import json
-import shutil
+import struct
 import sys
 from pathlib import Path
 
@@ -45,6 +45,27 @@ def changed_share(a: Path, b: Path) -> float:
     return sum(1 for p in changed.tobytes() if p) / (diff.width * diff.height)
 
 
+def public_png(data: bytes) -> bytes:
+    """Keep the original pixels and colour information. Blender also writes the local blend path."""
+    signature = b'\x89PNG\r\n\x1a\n'
+    if not data.startswith(signature):
+        raise ValueError('expected a PNG shot')
+    keep = {b'IHDR', b'PLTE', b'IDAT', b'IEND', b'tRNS', b'sRGB', b'gAMA', b'cHRM', b'pHYs'}
+    clean = bytearray(signature)
+    offset = len(signature)
+    while offset + 12 <= len(data):
+        size, kind = struct.unpack_from('>I4s', data, offset)
+        end = offset + size + 12
+        if end > len(data):
+            break
+        if kind in keep:
+            clean.extend(data[offset:end])
+        if kind == b'IEND':
+            return bytes(clean)
+        offset = end
+    raise ValueError('incomplete PNG shot')
+
+
 def check_shots(built: Path, approved: Path) -> list[str]:
     if not approved.is_dir() or not any(approved.iterdir()):
         print('SHOTS none approved yet (a new room): look at them in', built, 'then run with --approve')
@@ -71,7 +92,7 @@ def main(room: str, approve: bool) -> int:
     if approve:
         approved.mkdir(exist_ok=True)
         for shot in built.glob('*.png'):
-            shutil.copy(shot, approved)
+            (approved / shot.name).write_bytes(public_png(shot.read_bytes()))
         print('APPROVED the new shots of', room)
     else:
         problems += check_shots(built, approved)

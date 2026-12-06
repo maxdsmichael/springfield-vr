@@ -24,6 +24,8 @@ Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md). To report a sec
 
 ## Adding a room
 
+For a first contribution, pick a draft sheet in the house section of [the roadmap](ROADMAP.md). Search open room issues and name the room in your proposal. A sheet with measurements, references and the neighbouring doorways can be reviewed without Blender, a headset or game files. To try the build tools first, follow the [practice room quick start](README.md#quick-start).
+
 1. **Write a sheet.** Copy [docs/room-sheet-template.md](docs/room-sheet-template.md) to `rooms/<room>/sheet.md`. It lists the room's size, openings, layout, props and anything interactive, with links to references. Open a draft PR with just the sheet if you'd like feedback before building.
 2. **Write the spec.** `rooms/<room>/spec.json`, in the format in [docs/room-spec.md](docs/room-spec.md). `rooms/tv-room/spec.json` is a complete example. Use real-world sizes: 2.44 m ceilings, 2.03 m doors, 0.45 m seats.
 3. **Find the props in the game house.** Each game prop is picked by boxes in the game's own coordinates. Open `out/game.blend` in Blender to find them (see "Finding a prop" in docs/room-spec.md).

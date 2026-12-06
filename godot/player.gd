@@ -121,7 +121,7 @@ func find_floor(dt: float, settings: Settings) -> void:
 	settings.reset("floor")
 	settings.reset("floor_fine")
 	floor_found.emit("Floor found: moved you %+d cm. Fine tune above if needed." % roundi(correction * 100.0))
-	print("FLOOR lowest_controller=%.3f correction=%.3f" % [_lowest_controller, correction])
+	Media.detail("FLOOR lowest_controller=%.3f correction=%.3f" % [_lowest_controller, correction])
 
 
 # Leaning: furniture blocks the body only while the stick is walking you. Moving your real body (leaning

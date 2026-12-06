@@ -81,7 +81,7 @@ func _scan(folder: String) -> void:
 		for f in DirAccess.get_files_at(folder):
 			if f.get_extension() == "ogg" and f.get_basename().is_valid_int():
 				slots[int(f.get_basename())] = folder + "/" + f
-	print("PHONE found %d clips in %s" % [slots.size(), folder])
+	Media.detail("PHONE found %d clips in %s" % [slots.size(), folder])
 
 
 func _process(_delta: float) -> void:

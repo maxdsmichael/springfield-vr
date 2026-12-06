@@ -87,7 +87,7 @@ func tidy() -> void:   # optional: "Tidy the room" in the menu puts things back
 - `house.light(room, on)` darkens or lights a whole room (the light switch uses it).
 - Outlines for things a behaviour makes itself: give them `app.house.ink_material` and add them to `app.house.ink_nodes`, so the Outlines setting covers them.
 
-`tv.gd` (push buttons and spring-loaded knobs) and `record_player.gd` (picking things up, pockets, hinges) are the worked examples. Both were written before the shared parts and still do their own grabbing; they are being moved over (see interactions.md). Don't copy that part.
+`tv.gd` is the worked example for fingertip buttons and shared knobs. `record_player.gd` shows how a behaviour passes a sleeve or disc from a pocket to the shared Grabber. The interaction tests exercise both behaviours.
 
 ## Coordinates
 
@@ -103,4 +103,4 @@ A room point (x, y, z) is Godot (x, z, -y).
 - `python tools/test_godot.py` checks the Grabber with fake hands.
 - `godot --headless --xr-mode off --path godot --quit-after 300` runs the app for a few seconds and prints its log: script errors, what the TV and record player found, and frame times.
 - Putting a file called `autostart` in the episodes or music folder switches the TV on, or puts a record on, at launch. The log then shows them playing.
-- On the Quest, `adb logcat -s godot` shows the same log. A `POSE` line every second gives head height, hand heights and frame rate.
+- To log pose heights, frame times and media filenames, pass `-- --diagnostics` on PC or put an empty file named `diagnostics` beside the Quest's episodes folder and restart. On Quest, read the log with `adb logcat -s godot`. Remove the marker and restart when finished. Review logs for personal details before sharing them.

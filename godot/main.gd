@@ -162,7 +162,8 @@ func _process(dt: float) -> void:
 		_reset_held = -INF   # once per hold
 		_spawn()
 	player.find_floor(dt, settings)
-	_log_performance(dt)
+	if Media.diagnostics:
+		_log_performance(dt)
 
 
 # Once a second in the log (adb logcat on the Quest): tracked heights, frame rate, slowest frame, physics cost.

@@ -1,6 +1,6 @@
 # Room sheet: kitchen
 
-**Status:** built (first pass: the room and its furniture; nothing opens yet)
+**Status:** furnished and partly working. The fridge and cupboard doors open. The interactive section lists what works and what still needs building.
 
 ## References
 

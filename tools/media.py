@@ -32,6 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import OUT, ROOMS, adb, load_local  # noqa: E402
+from validate import safe_name  # noqa: E402
 
 QUEST = '/sdcard/Android/data/org.springfieldvr.app/files'   # must match godot/lib/media.gd
 EPISODE_CODE = re.compile(r'S(\d\d)E(\d\d)', re.I)
@@ -155,6 +156,8 @@ def clips(args: list[str]) -> None:
         for group, cues in json.loads(cue_file.read_text(encoding='utf-8')).items():
             if not isinstance(cues, list):
                 continue   # "about" and other notes
+            if not safe_name(room) or not safe_name(group):
+                sys.exit('Clip room and group names must be plain folder names.')
             target = OUT / 'clips' / room / group
             target.mkdir(parents=True, exist_ok=True)
             for number, item in enumerate(cues, 1):
@@ -182,7 +185,7 @@ def clips(args: list[str]) -> None:
                           f'({differ:.0%} differs)')
                 pushed += 1
             if '--no-push' not in args:
-                run_adb('shell', 'mkdir', '-p', f'{QUEST}/clips/{room}')
+                run_adb('shell', 'mkdir', '-p', f"'{QUEST}/clips/{room}'")
                 run_adb('push', '--sync', str(target), f'{QUEST}/clips/{room}/')
     print(f'{pushed} clips ready' + ('' if '--no-push' in args else ', on the headset'))
 
