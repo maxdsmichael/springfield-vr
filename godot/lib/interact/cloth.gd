@@ -3,8 +3,9 @@
 #
 # Two sorts:
 #   "curtain"  hangs by its top edge for good. Pull it and let go, and it falls back.
-#   "rag"      hangs by its top edge until a hand takes it or something knocks it; from then on it is
-#              loose, and lies where it lands.
+#   "rag"      is folded over a rail until a hand takes it or something knocks it; from then on it is
+#              loose, and lies where it lands. The spec says where the rail is ("rail"), and the rag
+#              lies on top of it, a flap behind and the rest in front.
 #
 # A room spec switches one on by giving a moving part "cloth" (docs/room-spec.md). The part itself is
 # only the pattern: the cloth takes its place, size and colour, and the part is hidden.
@@ -22,7 +23,7 @@ const INK := Color(0.08, 0.06, 0.08)
 const LINE := 0.006          # metres: its drawn edge and fold lines
 const DROPS := 0.3           # seconds a rag falls before it can catch on furniture again
 const BEHIND := 0.45         # how much of a rag hangs behind its rail, as a share of what hangs in front
-const RAIL := 0.05           # metres: how thick the rail it is folded over is, front to back
+const CLEAR := 0.005         # metres: how far a folded rag stands off its rail, front and back
 const LIFT := 0.006          # metres: it is drawn this far above its points, clear of what it lies on
 const LIGHTEST := 0.1        # kilograms: a lighter cloth than this flutters about
 
@@ -41,6 +42,7 @@ var _point := -1             # the point a hand holds
 var _in_hand: Vector3        # where that point is, in the hand's own frame
 var _foot := 0               # a point on the bottom edge, to notice a rag being knocked
 var _flap := 0               # rows of a rag that hang behind its rail
+var _fold := 0.03            # metres: how far apart the two sides of a folded rag hang
 var _total := 2              # all its rows: for a rag, the flap, the two on the rail, and the front
 var _pins: Array[int] = []   # the points it hangs by
 var _on: Node3D              # the moving part it hangs on, or null: the room
@@ -51,7 +53,8 @@ var _foot_rest: Vector3
 
 
 # `on` is the part it hangs on, when that part moves (a rag on an oven door's bar): its pins go along.
-static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null) -> Cloth:
+# `rail` is the bar a rag is folded over, in the world. None: it is folded where the pattern's top is.
+static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null, rail := AABB()) -> Cloth:
 	var cloth := Cloth.new()
 	cloth._on = on
 	cloth.rag = sort == "rag"
@@ -67,40 +70,25 @@ static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null) -> Cl
 	cloth._across[wide] = box.size[wide]
 	cloth._down = Vector3(0, -box.size.y, 0)
 	cloth._corner = Vector3(box.position.x, box.end.y, box.position.z) + cloth._out * box.size[thin] / 2.0
-	if cloth.rag:   # the pattern hangs under its rail: the cloth is folded over the top of it
-		cloth._corner += (Vector3.UP + cloth._out) * RAIL * 0.6
+	if cloth.rag:   # folded over its rail: it lies on the rail's top and hangs just clear of its front and back
+		var over := rail if rail.has_volume() else box
+		cloth._fold = over.size[thin] + 2.0 * CLEAR
+		cloth._corner.y = over.end.y
+		cloth._corner[thin] = over.get_center()[thin] + cloth._out[thin] * cloth._fold / 2.0
+		cloth._down.y = box.position.y - over.end.y   # its hem stays where the pattern's is
 	cloth._columns = maxi(2, roundi(box.size[wide] / WEAVE)) + 1
-	cloth._rows = maxi(2, roundi(box.size.y / WEAVE)) + 1
+	cloth._rows = maxi(2, roundi(-cloth._down.y / WEAVE)) + 1
 	cloth._paint = ShaderMaterial.new()
 	cloth._paint.shader = load("res://shaders/cloth.gdshader")
 	cloth._flap = maxi(1, roundi((cloth._rows - 1) * BEHIND)) if cloth.rag else 0
 	cloth._total = cloth._rows + (cloth._flap + 1 if cloth.rag else 0)
-	var drop := box.size.y * (cloth._total - 1.0) / (cloth._rows - 1.0)   # the whole sheet, both sides of the rail
+	var drop := -cloth._down.y * (cloth._total - 1.0) / (cloth._rows - 1.0)   # the whole sheet, both sides of the rail
 	cloth._paint.set_shader_parameter("tint", Color.WHITE)
 	cloth._paint.set_shader_parameter("lift", LIFT)
-	cloth._paint.set_shader_parameter("picture", _drawing(_colour_of(pattern), Vector2(box.size[wide], drop), 1 if cloth.rag else roundi(box.size[wide] / 0.08)))
+	cloth._paint.set_shader_parameter("picture", _drawing(Matter.colour_of(pattern), Vector2(box.size[wide], drop), 0 if cloth.rag else roundi(box.size[wide] / 0.08)))   # no fold strokes on a rag: one would run over the rail and look like a slit
 	pattern.visible = false
 	pattern.add_child(cloth)
 	return cloth
-
-
-# The colour the pattern is mostly painted in: its palette picture, at the spot most of its corners use.
-static func _colour_of(pattern: MeshInstance3D) -> Color:
-	var paint := pattern.get_active_material(0) as BaseMaterial3D
-	if paint == null or paint.albedo_texture == null:
-		return paint.albedo_color if paint else Color.WHITE
-	var picture := paint.albedo_texture.get_image()
-	if picture.is_compressed():
-		picture.decompress()
-	var votes := {}
-	for uv: Vector2 in pattern.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]:
-		var spot := Vector2i(posmod(int(uv.x * picture.get_width()), picture.get_width()), posmod(int(uv.y * picture.get_height()), picture.get_height()))
-		votes[spot] = votes.get(spot, 0) + 1
-	var most: Vector2i = votes.keys()[0]
-	for spot: Vector2i in votes:
-		if votes[spot] > votes[most]:
-			most = spot
-	return picture.get_pixelv(most)
 
 
 # The cartoon look, drawn on the cloth so it bends with it: an inked edge all round, and a few strokes
@@ -148,9 +136,11 @@ func _hang() -> void:
 		var below := float(_flap - row if behind else row - (_flap + 1 if rag else 0))   # rows below the rail
 		for column in _columns:
 			var pleat := _out * (PLEAT if column % 2 == 0 else -PLEAT) * minf(below, 1.0)
+			if rag:   # a rag's folds stand out from its rail on both sides, never into it
+				pleat = _out * (PLEAT if column % 2 == 0 else 0.0) * minf(below, 1.0) * (-1.0 if behind else 1.0)
 			st.set_normal(_out)
 			st.set_uv(Vector2(column / (_columns - 1.0), row / (rows - 1.0)))
-			st.add_vertex(_corner + _across * column / (_columns - 1.0) + _down * below / (_rows - 1.0) + pleat - (_out * RAIL if behind else Vector3.ZERO))
+			st.add_vertex(_corner + _across * column / (_columns - 1.0) + _down * below / (_rows - 1.0) + pleat - (_out * _fold if behind else Vector3.ZERO))
 	for row in rows - 1:
 		for column in _columns - 1:
 			var i := row * _columns + column

@@ -90,6 +90,9 @@ func _add_interactions(node: Node3D) -> void:
 		var knob := Knob.new()
 		knob.axis = Vector3(k[0], k[2], -k[1])
 		knob.detent = deg_to_rad(k[3])
+		if k.size() > 4:   # it turns between two stops
+			knob.low = deg_to_rad(k[4])
+			knob.high = deg_to_rad(k[5])
 		node.add_child(knob)
 	elif info.has("button"):
 		var b: Array = info.button
@@ -97,7 +100,12 @@ func _add_interactions(node: Node3D) -> void:
 		node.add_child(button)
 		button.build(Vector3(b[0], b[2], -b[1]), b[3])
 	elif info.has("cloth"):
-		Cloth.make(node as MeshInstance3D, info.cloth, node.get_parent().find_child(info.on, false, false) if info.has("on") else null)
+		var rail := AABB()
+		if info.has("rail"):   # the bar a rag is folded over: two corners in the part's frame, Blender's axes
+			var r: Array = info.rail
+			var low := Vector3(r[0], r[2], -r[4])
+			rail = node.global_transform * AABB(low, Vector3(r[3], r[5], -r[1]) - low)
+		Cloth.make(node as MeshInstance3D, info.cloth, node.get_parent().find_child(info.on, false, false) if info.has("on") else null, rail)
 	elif info.has("swings") and not node.has_meta("swinging"):
 		var on: RigidBody3D = null
 		if info.has("on"):   # it grows on another swinging part (a leaf on its stem): that one first
@@ -110,6 +118,9 @@ func _add_interactions(node: Node3D) -> void:
 		node.set_meta("carried", carried)
 		if node.get_parent().has_meta("carried"):   # a loose part of a loose prop sits on it
 			carried.sit_on(node.get_parent().get_meta("carried"))
+	if info.has("vessel"):   # it holds water, whatever else it is
+		var way: Array = info.vessel
+		Vessel.of(node as MeshInstance3D, Vector3(way[0], way[2], -way[1]))
 
 
 # A whole prop tagged "grabbable", or a part split off as "loose": it gets a body of its own in place
@@ -340,6 +351,8 @@ func light(room: Node3D, on: bool) -> void:
 
 func tidy() -> void:
 	get_tree().call_group(Holdable.GROUP, "tidy")
+	get_tree().call_group(Vessel.GROUP, "tidy")
+	get_tree().call_group(Water.PUDDLES, "queue_free")
 	for b in behaviours:
 		if b.has_method("tidy"):
 			b.tidy()

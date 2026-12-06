@@ -7,8 +7,10 @@
 # Until something first takes or strikes it, it is frozen where the room put it: a kitchen full of
 # loose things costs nothing, and nothing slides off a shelf by itself.
 #
-# What it is made of sets its weight, bounce and grip (lib/matter.gd). A heavy thing lags behind the
-# hand; a light one keeps up.
+# What it is made of sets its weight, bounce and grip, how it sounds when it lands, and whether it
+# breaks (lib/matter.gd). A heavy thing lags behind the hand; a light one keeps up. Glass and china that
+# land too hard, or are struck too hard, shatter: the thing is gone and its pieces lie there until the
+# room is tidied.
 #
 # A loose thing can sit on another (a pot in its coffee maker): it rides along until a hand takes it
 # or its seat strikes something.
@@ -22,6 +24,7 @@ class_name Carried
 extends Holdable
 
 signal put_back              # let go at its place, it went back into it
+signal broke                 # it shattered
 
 const PLACE_NEAR := 0.07     # metres: a loose part let go this near its place goes back into it
 const TOP_SPEED := 12.0      # metres a second: the fastest it chases the hand
@@ -41,9 +44,13 @@ var _on_seat: Transform3D
 
 var body: RigidBody3D
 var box := AABB()            # its size in its own frame, for measuring reach
+var kind: Dictionary = Matter.KINDS.wood   # what it is made of (lib/matter.gd)
+var looks: Node3D            # what is seen of it, where that is not under its body: a room's mesh
+var broken := false
+var _shards: Shards
 var _grip: Transform3D       # where it sits in the hand
 var _home: Transform3D
-var _speed := 0.0            # last step's, since a collision has already slowed it when we hear of it
+var _moving := Vector3.ZERO  # last step's speed, since a collision has already slowed it when we hear of it
 
 
 # For a prop from a room: a body the shape of its mesh, which the mesh then follows.
@@ -64,6 +71,8 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 	follow.remote_path = follow.get_path_to(mesh)
 	var carried := Carried.new()
 	carried.box = size
+	carried.kind = Matter.of(info)
+	carried.looks = mesh
 	carried.has_place = info.get("kind", "prop") == "part"
 	b.add_child(carried)
 	if info.get("solid", true) and size.size.y > BIG:   # a chair still stops the body while it walks, like other furniture
@@ -131,6 +140,13 @@ func grip_at(hand: Transform3D) -> Transform3D:
 
 
 func tidy() -> void:
+	if broken:   # whole again
+		broken = false
+		enabled = true
+		body.process_mode = Node.PROCESS_MODE_INHERIT
+		(looks if looks else body).visible = true
+		if is_instance_valid(_shards):
+			_shards.queue_free()
 	seat = _seat_home
 	body.freeze = true
 	body.global_transform = _home
@@ -147,6 +163,8 @@ func _on_taken(c: XRController3D) -> void:
 
 func _on_released(c: XRController3D) -> void:
 	body.gravity_scale = 1.0
+	if broken:
+		return
 	var place := _seat_home.body.global_transform * _on_seat if _seat_home else _home   # on its seat, wherever that has gone
 	# Measured to where your real hand has it: the thing itself may be held off by the very cradle it sits in.
 	if has_place and (c.global_transform * _grip).origin.distance_to(place.origin) < PLACE_NEAR:
@@ -158,23 +176,49 @@ func _on_released(c: XRController3D) -> void:
 		put_back.emit()
 
 
-func _on_hit(_by: Node3D, _at: Vector3, _how_fast: float) -> void:
+func _on_hit(_by: Node3D, _at: Vector3, how_fast: float) -> void:
 	body.set_deferred("freeze", false)   # knocked loose: from here physics carries it (deferred: we are inside the physics step)
 	if seat:
 		body.set_deferred("linear_velocity", seat.body.linear_velocity)
 		seat = null
+	if how_fast > kind.get("breaks", INF):
+		shatter.call_deferred()
 
 
 func _on_touch(other: Node) -> void:
-	if _speed > HIT_SPEED:
-		Holdable.strike(other, body, body.global_position, _speed)
-		for rider in riders:   # what sat on it is thrown off by a hard knock, not by being put down
-			if rider.seat == self and _speed > THROWS_OFF:
-				rider.hit.emit(body, body.global_position, _speed)
+	var speed := _moving.length()
+	if speed <= HIT_SPEED:
+		return
+	# Louder the harder it lands, and higher the smaller it is.
+	Sounds.play("land_" + kind.sound, body.global_position, linear_to_db(clampf(speed / 4.0, 0.1, 1.0)),
+			clampf(0.3 / maxf(box.size.length(), 0.01), 0.7, 1.5) * randf_range(0.94, 1.06))
+	Holdable.strike(other, body, body.global_position, speed)
+	for rider in riders:   # what sat on it is thrown off by a hard knock, not by being put down
+		if rider.seat == self and speed > THROWS_OFF:
+			rider.hit.emit(body, body.global_position, speed)
+	if speed > kind.get("breaks", INF):
+		shatter.call_deferred()   # deferred: we are inside the physics step
+
+
+# It breaks: it is gone from the hand and the room, and its pieces lie where they fall.
+func shatter() -> void:
+	if broken:
+		return
+	broken = true
+	enabled = false   # the Grabber lets go of it
+	seat = null
+	for rider in riders:   # what sat on it falls
+		if rider.seat == self:
+			rider.hit.emit(body, body.global_position, 0.0)
+	Sounds.play("break_" + kind.sound, body.global_position)
+	_shards = Shards.burst(body.get_parent(), body.global_transform, box, Matter.colour_of(looks as MeshInstance3D), _moving)
+	(looks if looks else body).visible = false
+	body.process_mode = Node.PROCESS_MODE_DISABLED   # out of the physics world, until the room is tidied
+	broke.emit()
 
 
 func _physics_process(dt: float) -> void:
-	_speed = body.linear_velocity.length()
+	_moving = body.linear_velocity
 	if seat:
 		body.global_transform = seat.body.global_transform * _on_seat
 	if holder == null:

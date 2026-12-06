@@ -33,6 +33,8 @@ func _process(dt: float) -> void:
 	for c in hands:
 		if holding.has(c) and not is_instance_valid(holding[c].thing):   # the thing was removed while held
 			holding.erase(c)
+		elif holding.has(c) and not holding[c].thing.enabled:   # it was switched off in the hand: a glass that broke
+			release(c)
 		var on: bool = squeeze.call(c, KEEP if holding.has(c) else TAKE) and not c in resting
 		if on and not _was.get(c, false):
 			_until[c] = _clock + WINDOW

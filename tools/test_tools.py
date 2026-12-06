@@ -84,6 +84,15 @@ class Roadmap(unittest.TestCase):
         self.assertEqual(roadmap.main(check=True), 0, 'run: python tools/roadmap.py')
 
 
+class SoundCredits(unittest.TestCase):
+    def test_every_sound_is_listed_with_its_source(self):
+        sounds = Path(__file__).resolve().parent.parent / 'godot' / 'sounds'
+        listed = (sounds / 'README.md').read_text(encoding='utf-8')
+        missing = [f.stem for f in sounds.iterdir() if f.suffix in ('.wav', '.ogg') and f'`{f.stem}`' not in listed
+                   and not f.stem.startswith('key_')]
+        self.assertEqual(missing, [], 'add a row to godot/sounds/README.md saying where each came from')
+
+
 class Validate(unittest.TestCase):
     def test_example_room_is_valid(self):
         self.assertEqual(validate.check_room('tv-room', validate.load_models()), [])

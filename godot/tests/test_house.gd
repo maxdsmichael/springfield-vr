@@ -295,7 +295,7 @@ func _kitchen_things() -> void:
 	# A cup on the floor is nothing the walking body can climb, and it is made of something.
 	var cup: Carried = _holdable("Loose cup")
 	check("a loose cup is not ground the body stands on", cup.body.collision_layer & (Layers.WORLD | Layers.FURNITURE) == 0)
-	check("a cup is ceramic: it lands dead (%.2f kg)" % cup.body.mass, cup.body.physics_material_override.bounce < 0.2 and cup.body.mass >= 0.05)
+	check("a cup is glass: it lands dead (%.2f kg)" % cup.body.mass, cup.body.physics_material_override.bounce < 0.2 and cup.body.mass >= 0.05)
 	check("a chair still stops the walking body", _holdable("Loose chair south").body.collision_layer & Layers.FURNITURE != 0)
 
 	# The pot sits in the coffee maker and goes where it goes, until a hand takes it.
@@ -339,6 +339,55 @@ func _kitchen_things() -> void:
 	check("the microwave has a door on a hinge", _holdable("moving microwave door") is Hinge)
 	check("the stove has six dials that turn", get_tree().get_nodes_in_group(Holdable.GROUP).filter(func(h): return h is Knob and String(h.part.name).begins_with("moving stove dial")).size() == 6)
 
+	# Glass breaks when it lands hard, and is whole again when the room is tidied.
+	var tumbler: Carried = _holdable("Loose cup")
+	tumbler.tidy()
+	await _frames(2)
+	var rack := tumbler.body.global_position
+	var floor_spot := Vector3(rack.x, 1.3, rack.z + 1.0)
+	check("set down gently, a glass stays whole", not tumbler.broken)
+	tumbler.seat = null   # off the rack, as a hand would take it
+	tumbler.body.freeze = false
+	tumbler.body.global_position = floor_spot
+	tumbler.body.linear_velocity = Vector3(0, -4, 0)
+	await _frames(40)
+	check("a glass that lands hard breaks", tumbler.broken and not tumbler.looks.visible and is_instance_valid(tumbler._shards))
+	tumbler.tidy()
+	await _frames(2)
+	check("tidying makes it whole, back in the rack", not tumbler.broken and tumbler.looks.visible and tumbler.body.global_position.distance_to(rack) < 0.01)
+
+	# Water: the tap runs into the basin, which drains. A glass under it fills, and pours out when tipped.
+	var tap := _behaviour("tap")
+	var hot: Knob = tap.handles[0]
+	var basin: Vessel = tap.basins[0]
+	var vessel: Vessel = tumbler.looks.find_children("*", "Vessel", false, false)[0]
+	check("a glass upside down in the rack catches nothing", vessel.catches(vessel.global_position + Vector3(0, 0.3, 0)) == -INF)
+	hot.turn_to(hot.high)
+	hot.turned.emit(3)
+	await _frames(72)
+	check("the tap on, water runs into the basin (%.2f l)" % basin.water, tap.water.flow == 1.0 and basin.water > 0.05 and basin._surface.visible)
+	tumbler.seat = null
+	var stands := basin.global_position + Vector3(0, vessel.deep / 2.0 + 0.002, 0)   # on the basin's floor...
+	stands.x = tap.water.global_position.x                                           # ...under the spout, mouth up
+	stands.z = tap.water.global_position.z
+	tumbler.body.global_transform = Transform3D(Basis(Vector3.RIGHT, PI), stands)
+	check("a glass stands under the spout with room to spare (%.3f m)" % (tap.water.global_position.y - stands.y - vessel.deep / 2.0), tap.water.global_position.y - stands.y - vessel.deep / 2.0 > 0.015)
+	await _frames(72 * 3)
+	check("a glass under the tap fills to the brim (%.2f of %.2f l)" % [vessel.water, vessel.holds], vessel.water > vessel.holds * 0.9 and vessel._surface.visible)
+	check("and what runs over goes into the basin (%.2f l)" % basin.water, basin.water > 0.05)
+	hot.turn_to(0.0)
+	hot.turned.emit(-3)
+	await _frames(72 * 5)
+	check("the tap off, the basin drains (%.3f l)" % basin.water, tap.water.flow == 0.0 and basin.water < 0.01)
+	var full := vessel.water
+	tumbler.body.global_transform = Transform3D(Basis(Vector3.RIGHT, PI) * Basis(Vector3.FORWARD, deg_to_rad(110)), floor_spot)
+	await _frames(108)
+	check("tipped, the glass pours out (%.2f l left of %.2f)" % [vessel.water, full], vessel.water < 0.02 and full > 0.15)
+	check("and leaves a puddle on the floor", not get_tree().get_nodes_in_group(Water.PUDDLES).is_empty())
+	await _frames(72 * 8)
+	check("which dries", get_tree().get_nodes_in_group(Water.PUDDLES).is_empty())
+	tumbler.tidy()
+
 	# The phone: lifting the handset picks up, putting it back hangs up.
 	var phone := _behaviour("phone")
 	var handset: Carried = _holdable("Loose moving phone handset")
@@ -363,6 +412,14 @@ func _kitchen_things() -> void:
 	var rag: Cloth = _holdable("moving oven rag")
 	var hem: Vector3 = rag.soft.get_point_transform(rag._foot)
 	check("the rag hangs on the oven door", not rag.loose and rag.out_of_place() < 0.05)
+	# It is folded over the door's bar itself: one row just behind the bar's top, the next just in front. (The bar, from the kitchen's spec.)
+	var bar_box := AABB(Vector3(4.44 + 2.626, 0.693, -3.961), Vector3(0.538, 0.024, 0.013))
+	var back_row: Vector3 = rag.soft.get_point_transform(rag._pins[0])
+	var front_row: Vector3 = rag.soft.get_point_transform(rag._pins[rag._columns])
+	check("the rag lies on top of the bar (%.3f m above it)" % (front_row.y - bar_box.end.y), absf(front_row.y - bar_box.end.y) < 0.005 and absf(back_row.y - bar_box.end.y) < 0.005)
+	check("and hangs down both sides of it (%.3f m in front, %.3f m behind)" % [front_row.z - bar_box.end.z, bar_box.position.z - back_row.z],
+			front_row.z - bar_box.end.z > 0.0 and front_row.z - bar_box.end.z < 0.01 and bar_box.position.z - back_row.z > 0.0 and bar_box.position.z - back_row.z < 0.01)
+	check("in line with the bar's length", front_row.x > bar_box.position.x and front_row.x < bar_box.end.x)
 	# The oven door drops open, and the rag on its bar goes with it.
 	var oven: Hinge = _holdable("moving oven door")
 	for i in 72:

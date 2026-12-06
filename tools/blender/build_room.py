@@ -278,6 +278,11 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
     for key in ('swings', 'material', 'mass'):
         if key in prop:
             properties[key] = prop[key]
+    if 'vessel' in prop:             # the way its mouth faces (godot/lib/vessel.gd)
+        properties['vessel'] = prop['vessel'].get('mouth', [0, 0, 1])
+    if 'tap' in prop:                # the spout, then each basin's two corners, in the prop's frame (godot/behaviours/tap.gd)
+        points = [prop['tap']['spout']] + [corner for box in prop['tap'].get('basins', []) for corner in box]
+        properties['tap'] = [c for point in points for c in Vector(point) - origin]
     ob = link(scene, prop['name'], me, origin, **properties)
     report['props'][prop['name']] = {'tag': prop['tag'], 'size': [round(v, 3) for v in size],
                                      'at': [round(v, 3) for v in origin], 'parts': count, 'faces': len(g['faces'])}
@@ -407,10 +412,14 @@ def link_part(scene, ob, piece: dict, prop: dict, part) -> None:
     for key in ('swings', 'cloth', 'material', 'mass', 'on', 'span'):  # godot/lib/interact/swinging.gd, cloth.gd and matter.gd
         if key in piece:
             child[key] = piece[key]
+    if 'rail' in piece:              # the bar a rag is folded over, in the part's own frame (godot/lib/interact/cloth.gd)
+        child['rail'] = [c for p in piece['rail'] for c in Vector(p) - origin - centre]
     if 'pivot' in piece:             # the point it swings about, in the part's own frame
         child['pivot'] = list(Vector(piece['pivot']) - origin - centre)
     if 'knob' in piece:              # the axis it turns about, and the degrees between positions (godot/lib/interact/knob.gd)
-        child['knob'] = [*piece['knob']['axis'], piece['knob'].get('detent', 30)]
+        child['knob'] = [*piece['knob']['axis'], piece['knob'].get('detent', 30), *piece['knob'].get('turns', [])]
+    if 'vessel' in piece:            # it holds water: the way its mouth faces (godot/lib/vessel.gd)
+        child['vessel'] = piece['vessel'].get('mouth', [0, 0, 1])
     if 'button' in piece:            # the way it is pushed in, and how far (godot/lib/interact/push_button.gd)
         child['button'] = [*piece['button']['push'], piece['button'].get('travel', 0.012)]
     if 'hinge' in piece:             # the line it swings about, in the part's own frame (see godot/lib/interact/hinge.gd)

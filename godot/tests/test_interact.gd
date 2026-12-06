@@ -314,6 +314,17 @@ func _knob_checks() -> void:
 	roll.call(10)
 	_squeeze(left_hand, at, false)
 	check("let go early, it springs back", absf(part.rotation.x) < 0.01)
+	knob.high = deg_to_rad(30)   # a tap: it turns between two stops
+	knob.low = 0.0
+	left_hand.global_basis = Basis.IDENTITY
+	_squeeze(left_hand, at, true)
+	roll.call(-25)
+	check("a knob at its stop strains and stays", clicks == [1, -1] and knob.angle == 0.0)
+	roll.call(0)
+	roll.call(25)
+	roll.call(50)
+	check("it turns as far as its other stop and no further", clicks == [1, -1, 1] and is_equal_approx(knob.angle, knob.high))
+	_squeeze(left_hand, at, false)
 	left_hand.global_basis = Basis.IDENTITY
 	part.queue_free()
 

@@ -66,10 +66,26 @@ def check_matter(p: Problems, where: str, thing: dict) -> None:
     p.need('mass' not in thing or (is_number(thing['mass']) and thing['mass'] > 0), where, '"mass" is kilograms')
 
 
+def check_vessel(p: Problems, where: str, thing: dict) -> None:
+    if 'vessel' in thing:
+        w = thing['vessel']
+        p.need(isinstance(w, dict) and set(w) <= {'mouth'} and is_point(w.get('mouth', [0, 0, 1])), where,
+               '"vessel" is {} for a mouth that faces up, or {"mouth": [x,y,z]}, the way it faces')
+
+
 def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) -> None:
     check_keys(p, where, prop, {'name', 'tag', 'source', 'fit', 'at'},
-               {'rot', 'colour', 'solid', 'closed', 'grow', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'mass'})
+               {'rot', 'colour', 'solid', 'closed', 'grow', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'mass', 'vessel', 'tap'})
     check_matter(p, where, prop)
+    check_vessel(p, where, prop)
+    if 'tap' in prop or prop.get('behaviour') == 'tap':
+        t = prop.get('tap')
+        p.need(isinstance(t, dict) and set(t) <= {'spout', 'basins'} and is_point(t.get('spout')) and isinstance(t.get('basins', []), list)
+               and all(is_box(box) for box in t.get('basins', [])), where,
+               'a tap needs "tap": {"spout": [x,y,z], "basins": [[[x,y,z],[x,y,z]], ...]} ("basins" is optional)')
+        p.need(prop.get('behaviour') == 'tap', where, '"tap" goes with "behaviour": "tap"')
+        p.need(any(str(q.get('name', '')).startswith('moving tap') and 'turns' in q.get('knob', {}) for q in prop.get('split', []) + prop.get('add', [])),
+               where, 'a tap needs a part named "moving tap ..." with a "knob" that has "turns"')
     p.need(prop.get('swings', 'down') in ('down', 'up'), where, '"swings" must be "down" (it hangs) or "up" (it stands)')
     p.need(NAME.match(str(prop.get('name', ''))), where, 'name must be lower case letters, digits, spaces or dashes')
     p.need(prop.get('tag') in TAGS, where, f'tag must be one of {TAGS}')
@@ -107,7 +123,7 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
     for part in prop.get('add', []):
         pw = f'{where} add "{part.get("name")}"'
         check_keys(p, pw, part, {'name', 'shape', 'box', 'colour'}, {'axis', 'mark', 'hinge', 'knob', 'button', 'loose', 'swings', 'cloth',
-                                                                     'material', 'mass', 'pivot', 'on', 'span'})
+                                                                     'material', 'mass', 'pivot', 'on', 'span', 'vessel', 'rail'})
         p.need(part.get('shape') in ('box', 'round', 'ball'), pw, 'shape must be "box", "round" or "ball"')
         p.need(HEX.match(str(part.get('colour'))), pw, 'colour must look like #A1B2C3')
         p.need(('axis' in part) == (part.get('shape') == 'round') and ('axis' not in part or is_point(part['axis'])), pw,
@@ -118,13 +134,16 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         pw = f'{where} {"add" if added else "split"} "{part.get("name")}"'
         if not added:
             check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'pieces', 'project', 'colour', 'hinge', 'knob', 'button', 'loose', 'swings', 'cloth',
-                                               'material', 'mass', 'pivot', 'on', 'span', 'remove'})
+                                               'material', 'mass', 'pivot', 'on', 'span', 'remove', 'vessel', 'rail'})
             p.need(part.get('remove', True) is True and not ('remove' in part and set(part) & {'hinge', 'knob', 'button', 'loose', 'swings', 'cloth', 'colour', 'project'}),
                    pw, '"remove": true takes the faces away, and goes with nothing but how to choose them')
         check_matter(p, pw, part)
+        check_vessel(p, pw, part)
         p.need(all(key not in part for key in ('pivot', 'span')) or 'swings' in part, pw, '"pivot" and "span" go with "swings"')
         p.need('on' not in part or 'swings' in part or 'cloth' in part, pw, '"on" goes with "swings" or "cloth"')
         p.need('pivot' not in part or is_point(part['pivot']), pw, '"pivot" is a point [x,y,z]')
+        p.need('rail' not in part or (part.get('cloth') == 'rag' and is_box(part['rail'])), pw,
+               '"rail" is the box of the bar a "cloth": "rag" is folded over: [[x,y,z],[x,y,z]]')
         p.need('span' not in part or is_number(part['span']), pw, '"span" is degrees')
         p.need('on' not in part or part['on'] in [q.get('name') for q in prop.get('split', []) + prop.get('add', [])
                                                   if q is not part and ('swings' in q or 'cloth' in part)], pw,
@@ -142,8 +161,11 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
                'a part that swings or is cloth must be a "moving " part')
         if 'knob' in part:
             k = part['knob']
-            p.need(isinstance(k, dict) and set(k) <= {'axis', 'detent'} and is_point(k.get('axis')) and is_number(k.get('detent', 30)),
-                   pw, 'knob needs "axis" [x,y,z] ("detent" degrees is optional)')
+            p.need(isinstance(k, dict) and set(k) <= {'axis', 'detent', 'turns'} and is_point(k.get('axis')) and is_number(k.get('detent', 30)),
+                   pw, 'knob needs "axis" [x,y,z] ("detent" degrees and "turns" are optional)')
+            turns = k.get('turns', [0, 0]) if isinstance(k, dict) else None
+            p.need(isinstance(turns, list) and len(turns) == 2 and all(is_number(t) for t in turns) and turns[0] <= 0 <= turns[1], pw,
+                   '"turns" is the two stops it turns between, in degrees, either side of where it starts: [0, 90]')
             p.need(str(part.get('name', '')).startswith('moving '), pw, 'a part with a knob must be a "moving " part')
         if 'hinge' in part:
             h = part['hinge']

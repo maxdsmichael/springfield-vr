@@ -18,6 +18,8 @@ const STRAIN := 0.35             # how much of that twist the knob shows while i
 var axis := Vector3.RIGHT        # what it turns about, in the part's own frame
 var detent := deg_to_rad(30.0)   # one position
 var angle := 0.0                 # where it rests, radians
+var low := -INF                  # radians: the stops it turns between ("turns" in the room spec). A tap has them;
+var high := INF                  # a channel selector has none, and goes round and round
 var _rest: Basis
 var _wrist := 0.0                # the hand's twist when it took hold, or when the knob last clicked
 
@@ -41,6 +43,12 @@ func _twist(c: XRController3D) -> float:
 	return atan2(along.dot(across.cross(up)), across.dot(up))
 
 
+# For a behaviour: put it at a position without a hand.
+func turn_to(radians: float) -> void:
+	angle = radians
+	_show(angle)
+
+
 func _show(radians: float) -> void:
 	part.transform.basis = _rest * Basis(axis, radians)
 
@@ -53,6 +61,9 @@ func _process(_dt: float) -> void:
 		_show(angle + twist * STRAIN)
 		return
 	var step := int(signf(twist))
+	if angle + step * detent < low - 0.001 or angle + step * detent > high + 0.001:   # against its stop: it strains, and stays
+		_show(angle + step * GIVE * STRAIN)
+		return
 	angle += step * detent
 	_wrist = _twist(holder)   # the next position needs a fresh twist
 	_show(angle)
