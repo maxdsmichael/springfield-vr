@@ -1,0 +1,32 @@
+name: Take a room
+description: Say which room you'd like to build, so two people don't build the same one.
+title: "Room: "
+labels: [room]
+body:
+  - type: input
+    id: room
+    attributes:
+      label: Which room?
+      description: As it's named in ROADMAP.md.
+      placeholder: Living room
+    validations:
+      required: true
+  - type: textarea
+    id: plan
+    attributes:
+      label: What you have in mind
+      description: A few lines on the layout, the main props, and anything that should work. The full design goes in the room sheet (docs/room-sheet-template.md).
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: Links, or episode names and timestamps. No pasted screenshots of the show or game.
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Ground rules
+      options:
+        - label: I'll only add my own work or CC BY / CC0 models, and nothing from the show or the game.
+          required: true

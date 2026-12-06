@@ -32,6 +32,10 @@ Where the main pieces go, in a few lines.
 
 What, if anything, can be used. One short card per thing, saying how it feels to use. Name the behaviour script it needs.
 
+## Easter eggs
+
+Each accepted easter egg, with a link to its issue: where it is and how you find it. A few per room.
+
 ## Checks
 
 - Sizes that must stay true (seat heights, counter heights, door heights).

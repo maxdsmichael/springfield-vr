@@ -12,6 +12,7 @@ Choices the project has made, one line each, newest at the bottom of each sectio
 - D6. **Layout canon:** Josh Weinstein's staff floor plan for which rooms go where. Sizes come from real-world references, since that plan isn't to scale.
 - D7. **First complete house:** every room on that plan on both floors, including the rumpus room (the classic pink version) and the kitchen hallway, plus the garage, the basement (stairs at the end of the kitchen hallway) and a downstairs half bath.
 - D8. **Order:** the house, then the back and front yards, then the rest of Springfield.
+- D9. **Ideas before PRs.** Rooms and easter eggs start as an issue and get a yes first. Accepted easter eggs are listed in their room's sheet, a few per room, each found by doing something ordinary.
 
 ## Look
 
