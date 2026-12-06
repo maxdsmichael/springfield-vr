@@ -106,7 +106,12 @@
 
     {"name": "patio door", "tag": "opens",
      "source": {"game": [[[-11.9, 7.25, -0.3], [-9.6, 7.85, 3.0]]]},
-     "fit": {"x": 1.25, "y": 0.1, "z": 2.3}, "at": {"x": 3.45, "flush": "north", "z": {"bottom": -0.15}}},
+     "fit": {"x": 1.25, "y": 0.1, "z": 2.3}, "at": {"x": 3.45, "flush": "north", "z": {"bottom": -0.15}},
+     "note": "The game's doorknob is a flat disc. It is taken off, and a round knob on a neck added.",
+     "split": [{"name": "game doorknob", "remove": true, "pieces": true, "box": [[3.04, 4.49, 0.79], [3.15, 4.54, 0.92]]}],
+     "add": [
+       {"name": "doorknob neck", "shape": "round", "axis": [0, -1, 0], "box": [[3.082, 4.495, 0.843], [3.110, 4.537, 0.871]], "colour": "#D9A066"},
+       {"name": "doorknob", "shape": "ball", "box": [[3.063, 4.452, 0.824], [3.129, 4.512, 0.890]], "colour": "#F5C49A"}]},
 
     {"name": "doormat", "tag": "fixed", "solid": false,
      "source": {"game": [[[-11.55, 5.75, 0.0], [-9.95, 6.9, 0.1]]]},

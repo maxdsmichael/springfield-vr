@@ -185,7 +185,7 @@ func _deck() -> void:
 	deck.material_override = paint
 	add_child(deck)
 	deck.global_position = _at(DECK) - Vector3(0, 0.004, 0)
-	_outline(deck, deck.mesh)
+	app.house.outline(deck)
 	var floor_of_deck := StaticBody3D.new()   # so neither a record nor a hand can get inside the player
 	floor_of_deck.collision_layer = Layers.HAND_WORLD
 	floor_of_deck.collision_mask = 0
@@ -247,20 +247,12 @@ func _stand() -> void:
 		mesh.rotation.x = board[2]
 		mesh.material_override = wood
 		stand.add_child(mesh)
-		_outline(mesh, mesh.mesh)
+		app.house.outline(mesh)
 		var solid := CollisionShape3D.new()
 		solid.shape = BoxShape3D.new()
 		solid.shape.size = board[0]
 		solid.transform = mesh.transform
 		stand.add_child(solid)
-
-
-func _outline(parent: Node3D, mesh: Mesh) -> void:
-	var outline := MeshInstance3D.new()
-	outline.mesh = mesh
-	outline.material_override = app.house.ink_material
-	parent.add_child(outline)
-	app.house.ink_nodes.append(outline)
 
 
 # Where the arm must be for the needle to sit at the record's edge and at its label.
@@ -394,7 +386,7 @@ func _slab(parent: Node3D, kind: String, size: float, thick: float, pictures: Ar
 		hull.mesh.size = Vector3(size, thick, size)
 	hull.position = at
 	parent.add_child(hull)
-	_outline(hull, hull.mesh)
+	app.house.outline(hull)
 	hull.material_override = _paint(VINYL_COLOUR if kind == "disc" else colour, null)
 	for i in 2:
 		var height := thick / 2.0 + 0.0002 if i == 0 else -thick / 2.0 - 0.0002

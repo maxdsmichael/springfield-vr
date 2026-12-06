@@ -256,6 +256,39 @@ func _add_lines(parent: Node3D, folder: String, prefix: String) -> void:
 	verts.resize(pos.size() / 3)
 	for i in verts.size():
 		verts[i] = Vector3(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2])
+	_line_mesh(parent, verts, other, idx)
+
+
+# Ink for what a behaviour makes itself (a stand, a fridge's shelves), so it is drawn like the built
+# house. `outline` gives a mesh its dark silhouette. `box_lines` draws the twelve edges of a box, given
+# in `parent`'s own frame.
+func outline(mi: MeshInstance3D) -> void:
+	var hull := MeshInstance3D.new()
+	hull.mesh = mi.mesh
+	hull.material_override = ink_material
+	mi.add_child(hull)
+	ink_nodes.append(hull)
+
+
+func box_lines(parent: Node3D, box: AABB) -> void:
+	var verts := PackedVector3Array()
+	var other := PackedFloat32Array()
+	var idx := PackedInt32Array()
+	for i in 8:
+		for axis in 3:   # each corner starts the edges that leave it along +x, +y, +z
+			if i & (1 << axis):
+				continue
+			var a := box.position + box.size * Vector3(i & 1, (i >> 1) & 1, (i >> 2) & 1)
+			var b := a + box.size * Vector3(int(axis == 0), int(axis == 1), int(axis == 2))
+			var n := verts.size()
+			for corner in [[a, b, 1.0], [a, b, -1.0], [b, a, -1.0], [b, a, 1.0]]:   # as tools/blender/bake_ink.py lays them
+				verts.append(corner[0])
+				other.append_array([corner[1].x, corner[1].y, corner[1].z, corner[2]])
+			idx.append_array([n, n + 1, n + 2, n + 1, n + 3, n + 2])
+	_line_mesh(parent, verts, other, idx)
+
+
+func _line_mesh(parent: Node3D, verts: PackedVector3Array, other: PackedFloat32Array, idx: PackedInt32Array) -> void:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
