@@ -70,7 +70,10 @@ func take(c: XRController3D, thing: Holdable) -> void:
 		_unlock(thing.holder)
 	var anchor: Node3D = null
 	if Hands.collision_hand(c):   # no hand model in headless tests
-		anchor = Hands.hold_on(c, thing.part, self)
+		if thing.locks_hand:
+			anchor = Hands.hold_on(c, thing.part, self)
+		else:   # the hand stays your own, shut on the thing
+			Hands.set_pose(c, self, Hands.HOLDING)
 		Hands.buzz(c, 0.3, 0.04)
 	holding[c] = {"thing": thing, "anchor": anchor}
 	thing.holder = c
@@ -96,4 +99,6 @@ func _unlock(c: XRController3D) -> Holdable:
 	holding.erase(c)
 	if h.anchor:
 		Hands.let_go(c, h.anchor, self)
+	elif Hands.collision_hand(c):
+		Hands.clear_pose(c, self)
 	return h.thing

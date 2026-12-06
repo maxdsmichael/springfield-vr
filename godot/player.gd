@@ -69,6 +69,7 @@ func build(ink: ShaderMaterial) -> void:
 		solid.add_child(hand)
 		solid.hand_skeleton = hand.find_child("Skeleton3D", true, false)   # every finger joint gets its own shape
 		solid.hand_skeleton.add_child(FourFingers.new())
+		Hands.add_pusher(solid)
 
 
 func _controller(node_name: String, tracker_name: String) -> XRController3D:

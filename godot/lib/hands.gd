@@ -8,6 +8,9 @@ extends RefCounted
 
 const POSES := "res://addons/godot-xr-tools/hands/animations/%s/%s.res"
 const FINGER := Vector3(0, 0, -0.08)  # where a fingertip is relative to a controller with no hand model
+const HOLDING := "Pinch Large"        # the shape of a hand shut on something
+const PALM := Vector3(0, -0.03, 0.04) # the middle of the palm, in the frame of the hand you see
+const PALM_SIZE := 0.045              # metres: the ball in the palm that pushes cloth
 
 
 static func collision_hand(c: XRController3D) -> XRToolsCollisionHand:
@@ -81,8 +84,23 @@ static func hold_on(c: XRController3D, part: Node3D, owner: Object) -> Node3D:
 	anchor.global_transform = hand.global_transform
 	hand.mode = XRToolsCollisionHand.CollisionHandMode.TELEPORT  # held on the part, not pushed off it
 	hand.add_target_override(anchor, 10)
-	set_pose(c, owner, "Pinch Large")
+	set_pose(c, owner, HOLDING)
 	return anchor
+
+
+# A ball in the palm of the hand you see, for cloth to feel: cloth is a net of points, and fingers
+# alone go between them.
+static func add_pusher(seen: Node3D) -> void:
+	var ball := AnimatableBody3D.new()
+	ball.name = "Pusher"
+	ball.collision_layer = Layers.PUSHERS
+	ball.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	shape.shape = SphereShape3D.new()
+	shape.shape.radius = PALM_SIZE
+	ball.add_child(shape)
+	seen.add_child(ball)
+	ball.position = PALM
 
 
 static func let_go(c: XRController3D, anchor: Node3D, owner: Object) -> void:

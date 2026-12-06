@@ -322,8 +322,11 @@ func _kitchen_things() -> void:
 	await _grip(left, false)
 	await _frames(72 * 2)
 	var lies := 0.0
-	for i in rag._columns * rag._rows:
+	var lowest := INF
+	for i in rag._columns * rag._total:
 		lies = maxf(lies, rag.soft.get_point_transform(i).y)
+		lowest = minf(lowest, rag.soft.get_point_transform(i).y)
+	check("and is drawn clear of the floor, so the two don't flicker (lowest point %.3f m)" % lowest, lowest + rag._paint.get_shader_parameter("lift") > 0.004)
 	check("let go, it lies on the floor (highest point %.2f m)" % lies, lies < 0.15 and lies > -0.02)
 	await _go(left, Vector3(6, 1.5, -2), 30)
 

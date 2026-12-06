@@ -291,6 +291,8 @@ func light(room: Node3D, on: bool) -> void:
 		for i in mi.get_surface_override_material_count():
 			paints.append(mi.get_surface_override_material(i))
 		for paint in paints:
+			if paint is ShaderMaterial and paint.get_shader_parameter("tint") != null:   # a shader of ours that takes the room's light (cloth)
+				paint.set_shader_parameter("tint", Color.WHITE if on else LIGHTS_OFF)
 			if not paint is BaseMaterial3D:
 				continue
 			if not paint.has_meta("lit"):

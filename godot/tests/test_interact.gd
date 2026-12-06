@@ -50,6 +50,7 @@ func _ready() -> void:
 	await _hinge_checks(PI / 2)   # the same door on a prop turned a quarter: nothing may depend on which way it faces
 
 	await _carried_checks()
+	await _cloth_checks()
 	_knob_checks()
 
 	print("INTERACT %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
@@ -166,6 +167,61 @@ func _carried_checks() -> void:
 	await _frames(3)
 	check("tidying puts it back", cube.global_position.distance_to(origin) < 0.001 and cube.freeze)
 	listener.free()
+
+
+# A curtain 0.5 m wide and 1.2 m long, facing +z, with a wall 10 cm behind it.
+func _cloth_checks() -> void:
+	var origin := Vector3(10, 2, 10)
+	var pattern := MeshInstance3D.new()
+	pattern.mesh = BoxMesh.new()
+	pattern.mesh.size = Vector3(0.5, 1.2, 0.01)
+	add_child(pattern)
+	pattern.global_position = origin
+	var cloth := Cloth.make(pattern, "curtain")
+	_fixed_box(origin + Vector3(0, 0, -0.15), Vector3(2, 3, 0.1), Layers.WORLD)   # its face is 10 cm behind the curtain
+	await _frames(72)
+	var hem := func() -> Vector3: return cloth.soft.get_point_transform(cloth._foot)
+	var rest: Vector3 = hem.call()
+	check("a curtain hangs still (hem %.3f m from straight down)" % rest.distance_to(cloth._foot_rest), rest.distance_to(cloth._foot_rest) < 0.05)
+
+	# A palm (the ball in a hand you see) comes at it from the front, at knee height, and pushes it back.
+	var palm := AnimatableBody3D.new()
+	palm.collision_layer = Layers.PUSHERS
+	palm.collision_mask = 0
+	var ball := CollisionShape3D.new()
+	ball.shape = SphereShape3D.new()
+	ball.shape.radius = Hands.PALM_SIZE
+	palm.add_child(ball)
+	add_child(palm)
+	var low := origin + Vector3(0, -0.5, 0)
+	for i in 30:   # 1 cm a frame, from 20 cm in front to 10 cm behind where the cloth hangs
+		palm.global_position = low + Vector3(0, 0, 0.2 - 0.01 * i)
+		await _frames(1)
+	var pushed := 0.0
+	for i in cloth._columns * cloth._rows:
+		pushed = minf(pushed, cloth.soft.get_point_transform(i).z - origin.z)
+	check("a palm pushes the curtain back, not through it (%.2f m)" % pushed, pushed < -0.04)
+	check("and the wall behind stops it (%.2f m)" % pushed, pushed > -0.13)
+	# From behind, it is pulled forward.
+	palm.global_position = low + Vector3(0.6, 0, -0.05)   # round the side
+	await _frames(40)
+	for i in 30:
+		palm.global_position = low + Vector3(0, 0, -0.05 + 0.01 * i)
+		await _frames(1)
+	var pulled := 0.0
+	for i in cloth._columns * cloth._rows:
+		pulled = maxf(pulled, cloth.soft.get_point_transform(i).z - origin.z)
+	check("a palm behind it brings it forward (%.2f m)" % pulled, pulled > 0.1)
+	palm.queue_free()
+	var swing := []
+	for i in 72 * 3:
+		await _frames(1)
+		swing.append(hem.call().distance_to(rest))
+	var late: float = swing.slice(72 * 2).max() - swing.slice(72 * 2).min()   # it may come to rest a little creased: what counts is that it has stopped
+	print("CLOTH hem from rest after 0.5 s %.3f, 1 s %.3f, 2 s %.3f; it moves %.3f in the third second" % [swing[36], swing[72], swing[143], late])
+	check("let go, it is still again within two seconds (moves %.3f m after)" % late, late < 0.01)
+	cloth.soft.queue_free()
+	pattern.queue_free()
 
 
 # A knob facing +x, twisted by rolling the hand about that axis.

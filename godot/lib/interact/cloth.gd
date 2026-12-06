@@ -11,7 +11,8 @@
 class_name Cloth
 extends Holdable
 
-const WEAVE := 0.08          # metres between the points of the cloth: finer looks better and costs more
+const WEAVE := 0.06          # metres between the points of the cloth: finer looks better and costs more.
+                             # It must stay near the size of the ball in a palm (Hands.PALM_SIZE), or hands slip through
 const PLEAT := 0.012         # how far alternate columns stand out, so a hanging cloth shows folds
 const KNOCKED := 0.12        # a rag pushed this far out of place comes off its rail
 const NEAR := 0.3            # hands further than this from where it hangs aren't measured point by point
@@ -19,6 +20,10 @@ const DRAWN := 400.0         # dots to the metre of the picture drawn on it
 const INK := Color(0.08, 0.06, 0.08)
 const LINE := 0.006          # metres: its drawn edge and fold lines
 const DROPS := 0.3           # seconds a rag falls before it can catch on furniture again
+const BEHIND := 0.45         # how much of a rag hangs behind its rail, as a share of what hangs in front
+const RAIL := 0.05           # metres: how thick the rail it is folded over is, front to back
+const LIFT := 0.006          # metres: it is drawn this far above its points, clear of what it lies on
+const LIGHTEST := 0.1        # kilograms: a lighter cloth than this flutters about
 
 var soft: SoftBody3D
 var rag := false
@@ -29,11 +34,14 @@ var _down: Vector3           # down its side, the full drop
 var _out: Vector3            # the way it faces
 var _columns := 2
 var _rows := 2
-var _paint: StandardMaterial3D
+var _paint: ShaderMaterial
 var _pattern: MeshInstance3D
 var _point := -1             # the point a hand holds
 var _in_hand: Vector3        # where that point is, in the hand's own frame
 var _foot := 0               # a point on the bottom edge, to notice a rag being knocked
+var _flap := 0               # rows of a rag that hang behind its rail
+var _total := 2              # all its rows: for a rag, the flap, the two on the rail, and the front
+var _pins: Array[int] = []   # the points it hangs by
 var _foot_rest: Vector3
 
 
@@ -46,17 +54,24 @@ static func make(pattern: MeshInstance3D, sort: String) -> Cloth:
 	var thin := Vector3(box.size.x, INF, box.size.z).min_axis_index()
 	var wide := 2 if thin == 0 else 0
 	cloth._out[thin] = 1.0
+	var prop := pattern.get_parent() as MeshInstance3D   # it faces away from what it hangs on
+	if prop and (box.get_center() - prop.global_transform * prop.mesh.get_aabb().get_center())[thin] < 0.0:
+		cloth._out[thin] = -1.0
 	cloth._across[wide] = box.size[wide]
 	cloth._down = Vector3(0, -box.size.y, 0)
 	cloth._corner = Vector3(box.position.x, box.end.y, box.position.z) + cloth._out * box.size[thin] / 2.0
+	if cloth.rag:   # the pattern hangs under its rail: the cloth is folded over the top of it
+		cloth._corner += (Vector3.UP + cloth._out) * RAIL * 0.6
 	cloth._columns = maxi(2, roundi(box.size[wide] / WEAVE)) + 1
 	cloth._rows = maxi(2, roundi(box.size.y / WEAVE)) + 1
-	cloth._paint = StandardMaterial3D.new()
-	cloth._paint.cull_mode = BaseMaterial3D.CULL_DISABLED
-	cloth._paint.albedo_texture = _drawing(_colour_of(pattern), Vector2(box.size[wide], box.size.y), 1 if cloth.rag else roundi(box.size[wide] / 0.08))
-	cloth._paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	cloth._paint.roughness = 1.0
-	cloth._paint.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	cloth._paint = ShaderMaterial.new()
+	cloth._paint.shader = load("res://shaders/cloth.gdshader")
+	cloth._flap = maxi(1, roundi((cloth._rows - 1) * BEHIND)) if cloth.rag else 0
+	cloth._total = cloth._rows + (cloth._flap + 1 if cloth.rag else 0)
+	var drop := box.size.y * (cloth._total - 1.0) / (cloth._rows - 1.0)   # the whole sheet, both sides of the rail
+	cloth._paint.set_shader_parameter("tint", Color.WHITE)
+	cloth._paint.set_shader_parameter("lift", LIFT)
+	cloth._paint.set_shader_parameter("picture", _drawing(_colour_of(pattern), Vector2(box.size[wide], drop), 1 if cloth.rag else roundi(box.size[wide] / 0.08)))
 	pattern.visible = false
 	pattern.add_child(cloth)
 	return cloth
@@ -102,6 +117,7 @@ static func _drawing(colour: Color, size: Vector2, folds: int) -> ImageTexture:
 func _ready() -> void:
 	part = _pattern
 	within = 0.07
+	locks_hand = false   # the cloth comes with the hand, not the hand with the cloth
 	taken.connect(_on_taken)
 	released.connect(_on_released)
 	_hang()
@@ -113,15 +129,21 @@ func _hang() -> void:
 		soft.queue_free()
 	_point = -1
 	loose = false
+	# A curtain hangs from its top row. A rag is folded over its rail: a flap behind, the rest in front,
+	# held by a row on each side of the rail's top (hung from one row, the two halves would hang as one
+	# sheet). Rows run from the flap's hem up to the rail, across it, and down the front.
+	var rows := _total
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for row in _rows:
+	for row in rows:
+		var behind := rag and row <= _flap
+		var below := float(_flap - row if behind else row - (_flap + 1 if rag else 0))   # rows below the rail
 		for column in _columns:
-			var pleat := _out * (PLEAT if column % 2 == 0 else -PLEAT) * minf(row, 1.0)
+			var pleat := _out * (PLEAT if column % 2 == 0 else -PLEAT) * minf(below, 1.0)
 			st.set_normal(_out)
-			st.set_uv(Vector2(column / (_columns - 1.0), row / (_rows - 1.0)))
-			st.add_vertex(_corner + _across * column / (_columns - 1.0) + _down * row / (_rows - 1.0) + pleat)
-	for row in _rows - 1:
+			st.set_uv(Vector2(column / (_columns - 1.0), row / (rows - 1.0)))
+			st.add_vertex(_corner + _across * column / (_columns - 1.0) + _down * below / (_rows - 1.0) + pleat - (_out * RAIL if behind else Vector3.ZERO))
+	for row in rows - 1:
 		for column in _columns - 1:
 			var i := row * _columns + column
 			for corner in [i, i + 1, i + _columns, i + 1, i + _columns + 1, i + _columns]:
@@ -132,18 +154,24 @@ func _hang() -> void:
 	soft.material_override = _paint
 	soft.top_level = true   # its points live in the world, wherever the prop it belongs to stands
 	soft.collision_layer = Layers.MOVING
-	# A curtain hangs free and gives to hands and thrown things. A rag also lies on the floor and the furniture.
-	soft.collision_mask = Layers.HANDS | Layers.ITEMS
-	soft.total_mass = 0.15 if rag else 0.5
-	soft.linear_stiffness = 0.8
-	soft.damping_coefficient = 0.08
+	# Hands push it from either side, and so do thrown things. A curtain stops at the walls. A rag, once
+	# off its rail, also lies on the floor and the furniture.
+	soft.collision_mask = Layers.PUSHERS | Layers.ITEMS | (0 if rag else Layers.WORLD)
+	var kind: Dictionary = Matter.KINDS.cloth   # how all cloth hangs is one line there
+	soft.total_mass = maxf(_across.length() * _down.length() * rows / _rows * kind.sheet, LIGHTEST)
+	soft.linear_stiffness = kind.stiff
+	soft.damping_coefficient = kind.settles
+	soft.drag_coefficient = kind.drag
 	soft.simulation_precision = 4
 	soft.set_meta("holdable", self)
 	_pattern.get_parent().add_child(soft)
 	soft.global_transform = Transform3D.IDENTITY
-	for column in _columns:
-		soft.set_point_pinned(column, true)
-	_foot = (_rows - 1) * _columns + _columns / 2
+	_pins.clear()
+	for pinned_row in ([_flap, _flap + 1] if rag else [0]):
+		for column in _columns:
+			_pins.append(pinned_row * _columns + column)
+			soft.set_point_pinned(_pins.back(), true)
+	_foot = (rows - 1) * _columns + _columns / 2
 	_foot_rest = _corner + _across * (_columns / 2) / (_columns - 1.0) + _down
 
 
@@ -167,7 +195,7 @@ func can_take(_hand: XRController3D) -> bool:   # also out of the other hand
 func _nearest(point: Vector3) -> int:
 	var best := _columns
 	var best_distance := INF
-	for i in range(0 if rag else _columns, _columns * _rows):   # a curtain's top edge stays on its rail
+	for i in range(0 if rag else _columns, _columns * _total):   # a curtain's top edge stays on its rail
 		var d := point.distance_squared_to(soft.get_point_transform(i))
 		if d < best_distance:
 			best_distance = d
@@ -200,8 +228,8 @@ func _come_off() -> void:
 		return
 	loose = true
 	soft.collision_mask |= Layers.WORLD   # the floor and the walls
-	for column in _columns:
-		soft.set_point_pinned(column, false)
+	for pin in _pins:
+		soft.set_point_pinned(pin, false)
 	# It hung through its rail, and would catch on it: it drops clear first.
 	var falling := soft
 	get_tree().create_timer(DROPS).timeout.connect(func():

@@ -18,6 +18,7 @@ var part: Node3D             # what moves, and what the hand you see locks onto.
 var within := 0.08           # how near a hand must be to take it, metres
 var enabled := true
 var priority := 0            # where several things are in reach, the highest is taken; then the nearest
+var locks_hand := true       # the hand you see locks onto the part. False for what the hand carries along instead (cloth)
 var measure: Callable        # optional: a behaviour's own reach, (point) -> metres, used in place of reach()
 var allowed: Callable        # optional: a behaviour's own rule, (hand) -> bool, on top of can_take()
 var holder: XRController3D   # the hand holding it, or null. Only the Grabber sets this
