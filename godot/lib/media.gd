@@ -7,7 +7,7 @@ extends RefCounted
 const QUEST_DIR := "/sdcard/Android/data/org.springfieldvr.app/files/"
 
 
-# "episodes" or "music".
+# "episodes", "music", or a clips folder like "clips/tv-room/phone".
 static func folder(kind: String) -> String:
 	var quest := QUEST_DIR + kind
 	return quest if DirAccess.dir_exists_absolute(quest) else OS.get_user_data_dir() + "/" + kind

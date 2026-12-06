@@ -44,9 +44,25 @@ def snow(seconds: float, rng: random.Random) -> list[float]:
     return out
 
 
+def tones(seconds: float, *pitches: float) -> list[float]:
+    """Steady sine tones mixed together, with short fades so they start and stop without a click.
+    A whole number of cycles of each, so a looped dial tone has no seam."""
+    n = int(RATE * seconds)
+    return [0.35 * min(1.0, i / 200, (n - i) / 200) * sum(math.sin(2 * math.pi * p * i / RATE) for p in pitches)
+            for i in range(n)]
+
+
+# Touch-tone keys: each is a low and a high pitch together (the standard telephone pairs).
+KEY_PITCHES = {'1': (697, 1209), '2': (697, 1336), '3': (697, 1477), '4': (770, 1209), '5': (770, 1336),
+               '6': (770, 1477), '7': (852, 1209), '8': (852, 1336), '9': (852, 1477), 'star': (941, 1209),
+               '0': (941, 1336), 'hash': (941, 1477)}
+
 if __name__ == '__main__':
     rng = random.Random(742)
     write('knob_click.wav', click(0.04, 1800, 160, 0.5, rng))
     write('knob_chunk.wav', click(0.12, 420, 45, 0.7, rng))
     write('tv_static.wav', snow(1.0, rng))
+    write('dial_tone.wav', [s for s in tones(1.0, 350, 440)])   # North American dial tone; 1 s loops cleanly
+    for key, pitches in KEY_PITCHES.items():
+        write(f'key_{key}.wav', tones(0.15, *pitches))
     print('wrote', ', '.join(p.name for p in sorted(OUT.glob('*.wav'))))

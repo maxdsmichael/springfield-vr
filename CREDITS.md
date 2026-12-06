@@ -21,7 +21,8 @@ These are checked and cleared for use, but not used yet:
 ## Made for this project
 
 - `rooms/tv-room/textures/sailboat.png`: the sailboat painting, redrawn from plain shapes by `tools/draw_sailboat.py`.
-- `godot/sounds/*.wav`: knob clicks and TV static, made from scratch by `tools/make_sounds.py`.
+- `godot/sounds/*.wav`: knob clicks, TV static, the dial tone and the key tones, made from scratch by `tools/make_sounds.py`.
+- `godot/textures/phone_keypad.png`: the phone's keypad, drawn from scratch by `tools/draw_keypad.py`.
 
 ## Not in this repo: you supply these
 
