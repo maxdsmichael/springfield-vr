@@ -17,12 +17,14 @@ Using Claude, Codex or another coding agent is welcome. Point it at [AGENTS.md](
 2. **Models need a licence that allows sharing and changing them** (CC BY 4.0 or CC0), listed in `models/models.json` with creator and URL. `tools/validate.py` rejects anything else.
 3. **Free forever.** No paid builds, no early access, no donation-locked features. That is what keeps a fan project alive.
 4. **Specs are the source of truth.** Change `rooms/<room>/spec.json` and rebuild. Never hand-edit anything in `out/` or `godot/generated/`.
-5. **One room per PR.** It keeps reviews readable.
+5. **One room per PR.** When a shared doorway moves, include the matching opening in the neighbouring room in the same PR. Name both rooms and check the passage from both sides.
 6. **Never share a built app.** The `.apk` or PC build holds the game's models and textures from your own copy. Don't attach one to an issue, a PR or a release, here or anywhere else. Everyone builds their own.
 
 Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md). To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## Adding a room
+
+For a first contribution, pick a draft sheet in the house section of [the roadmap](ROADMAP.md). Search open room issues and name the room in your proposal. A sheet with measurements, references and the neighbouring doorways can be reviewed without Blender, a headset or game files. To try the build tools first, follow the [practice room quick start](README.md#quick-start).
 
 1. **Write a sheet.** Copy [docs/room-sheet-template.md](docs/room-sheet-template.md) to `rooms/<room>/sheet.md`. It lists the room's size, openings, layout, props and anything interactive, with links to references. Open a draft PR with just the sheet if you'd like feedback before building.
 2. **Write the spec.** `rooms/<room>/spec.json`, in the format in [docs/room-spec.md](docs/room-spec.md). `rooms/tv-room/spec.json` is a complete example. Use real-world sizes: 2.44 m ceilings, 2.03 m doors, 0.45 m seats.

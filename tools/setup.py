@@ -5,7 +5,7 @@
 Asks for:
     game        your own copy of the game: its zip, its folder, or the folder you downloaded it to.
                 The house's archive (zone13.str) is found and copied to out/game/ (docs/game-files.md)
-    house_fbx   an FBX export of the house, optional: used until reading the game's files is finished
+    house_fbx   an FBX export of the house, required for rooms with game props
     blender     Blender 4.2 or newer
     godot       Godot 4.7 (optional: only needed to run or export the app)
     adb         Android's adb (optional: only needed to put the app and media on a Quest)
@@ -22,7 +22,7 @@ import game_files  # noqa: E402
 from config import GAME_DIR, load_local, save_local  # noqa: E402
 
 QUESTIONS = [
-    ('house_fbx', 'An FBX export of the house, optional (see docs/game-files.md)', ['']),
+    ('house_fbx', 'House FBX for furnished rooms (skip for the practice room or an empty shell)', ['']),
     ('blender', 'Blender (blender.exe on Windows)', ['blender']),
     ('godot', 'Godot 4.7, optional', ['godot', 'godot4']),
     ('adb', 'adb from the Android platform tools, optional', ['adb']),
@@ -48,7 +48,7 @@ def ask_for_game(settings: dict) -> None:
         answer = input('Your copy of The Simpsons Game (PS3): its zip, its folder, or your download folder\n'
                        f'  [{current}] ').strip().strip('"') or current
         if not answer:
-            print('  skipped; builds need the game or an FBX export')
+            print('  skipped; the practice room and empty shells can be built without game files')
             return
         try:
             found = game_files.find(answer)

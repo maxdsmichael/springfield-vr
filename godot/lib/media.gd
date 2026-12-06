@@ -6,6 +6,14 @@ extends RefCounted
 
 const QUEST_DIR := "/sdcard/Android/data/org.springfieldvr.app/files/"
 
+# Detailed local logs help with headset reports. The player chooses when they include tracking or media details.
+static var diagnostics := "--diagnostics" in OS.get_cmdline_user_args() or FileAccess.file_exists(QUEST_DIR + "diagnostics")
+
+
+static func detail(message: String) -> void:
+	if diagnostics:
+		print(message)
+
 
 # "episodes", "music", or a clips folder like "clips/tv-room/phone". Starting with "-- --media <folder>" looks
 # in that folder instead (tests do).

@@ -289,7 +289,7 @@ func _album_folder() -> String:
 # The tracks of each disc, at most two.
 func _discs(folder: String) -> Array:
 	if folder == "":
-		print("RECORDS no album in ", Media.folder("music"))
+		Media.detail("RECORDS no album in " + Media.folder("music"))
 		return []
 	var result := []
 	var subfolders := Array(DirAccess.get_directories_at(folder))
@@ -314,7 +314,7 @@ func _discs(folder: String) -> Array:
 	if result.size() > 2:
 		push_warning("RECORDS the album has %d discs; the gatefold holds two" % result.size())
 		result.resize(2)
-	print("RECORDS %s: %s tracks" % [folder.get_file(), "+".join(result.map(func(t): return str(t.size())))])
+	Media.detail("RECORDS %s: %s tracks" % [folder.get_file(), "+".join(result.map(func(t): return str(t.size())))])
 	return result
 
 
@@ -549,7 +549,7 @@ func _play() -> void:
 	# "1-first.mp3", "03 Second Song.ogg": the display drops the numbering and says which track it is.
 	var title := RegEx.create_from_string("^[\\d\\s._-]*").sub(path.get_file().get_basename(), "").replace("_", " ")
 	readout.text = "%d %s" % [track + 1, title]
-	print("RECORDS playing %s" % path.get_file())
+	Media.detail("RECORDS playing %s" % path.get_file())
 
 
 func _track_ended() -> void:   # the next track, or the end of the disc

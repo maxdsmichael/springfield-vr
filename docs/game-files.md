@@ -28,7 +28,7 @@ It checks that the archive really holds the house (by a texture only the house h
 - **Disc images (`.iso`).** PS3 disc images are encrypted, and this project does not decrypt them. Use a game folder (one with `PS3_GAME/USRDIR` inside), or a zip of one.
 - **7z and RAR archives.** Unpack them first with [7-Zip](https://www.7-zip.org), then point setup at the folder.
 
-Different regions of the game (the European `BLES00142`, the American release) have the same folder layout. If yours doesn't work, open an issue with what `python tools/game_files.py` prints. Don't upload any game files.
+Different regions of the game (the European `BLES00142`, the American release) have the same folder layout. If yours doesn't work, open an issue with the region, file type and error message. Replace personal folder names and network addresses before posting.
 
 ## Reading the archive: work in progress
 

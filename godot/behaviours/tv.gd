@@ -120,7 +120,7 @@ func _part(part_name: String) -> Node3D:
 
 func _scan(folder: String) -> void:
 	if not DirAccess.dir_exists_absolute(folder):
-		print("TV no episodes folder at ", folder)
+		Media.detail("TV no episodes folder at " + folder)
 		return
 	var pattern := RegEx.create_from_string(EPISODE)
 	for f in DirAccess.get_files_at(folder):
@@ -133,7 +133,7 @@ func _scan(folder: String) -> void:
 	for s in seasons:
 		seasons[s].sort()
 	var count: int = seasons.values().reduce(func(n, files): return n + files.size(), 0)
-	print("TV found %d episodes in %d seasons in %s" % [count, seasons.size(), folder])
+	Media.detail("TV found %d episodes in %d seasons in %s" % [count, seasons.size(), folder])
 
 
 # The game's picture tube is a 16-sided patch, and its outline flickers where it meets the cabinet. A
@@ -244,7 +244,7 @@ func _start_episode() -> void:
 		video.stream_position = SKIP_INTRO
 	picture.set_shader_parameter("tex", video.get_video_texture())
 	picture.set_shader_parameter("mode", 1)
-	print("TV playing %s" % stream.file.get_file())
+	Media.detail("TV playing %s" % stream.file.get_file())
 
 
 # ---------- buttons ----------
