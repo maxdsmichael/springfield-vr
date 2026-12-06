@@ -1,0 +1,154 @@
+# You: the headset, two hands and a body, built from Godot XR Tools.
+#
+# Left stick walks, right stick turns. Walking around your real room is tracked as it is. The hands
+# are XR Tools' collision hands: the hand you see stops at walls and furniture while your real hand
+# carries on. Furniture only blocks the body while you walk with the stick, so you can lean over things.
+class_name Player
+extends XROrigin3D
+
+signal floor_found(message: String)
+
+const XRT := "res://addons/godot-xr-tools/"
+const HAND_COLOR := Color(1.0, 0.85, 0.06)   # cartoon yellow
+const HAND_INK_SCALE := 3.0                  # hands' outlines are drawn heavier: at arm's length the room's width vanishes
+const FIND_FLOOR_SECONDS := 6.0
+const HAND_SNAP := 0.25                      # a seen hand left this far behind its real hand is stuck: it jumps to it
+const CONTROLLER_REST := 0.03                # a Quest controller lying on the floor tracks about 3 cm above it
+
+var head: XRCamera3D
+var left: XRController3D
+var right: XRController3D
+var hands: Array[XRController3D]
+var body: XRToolsPlayerBody
+var walker: XRToolsMovementDirect
+var turner: XRToolsMovementTurn
+var pointer: XRToolsFunctionPointer
+var hand_ink: ShaderMaterial
+
+var _find_floor_left := 0.0   # seconds left of "Find my floor"
+var _lowest_controller := INF
+
+
+func build(ink: ShaderMaterial) -> void:
+	name = "XROrigin3D"
+	head = XRCamera3D.new()
+	head.name = "Camera"   # XR Tools finds these nodes by name
+	head.position.y = 1.6
+	add_child(head)
+	left = _controller("LeftHand", "left_hand")
+	right = _controller("RightHand", "right_hand")
+	hands = [left, right]
+
+	walker = load(XRT + "functions/movement_direct.tscn").instantiate()
+	walker.strafe = true
+	left.add_child(walker)
+	turner = load(XRT + "functions/movement_turn.tscn").instantiate()
+	right.add_child(turner)
+	pointer = load(XRT + "functions/function_pointer.tscn").instantiate()
+	pointer.enabled = false   # only while the settings panel is open
+	right.add_child(pointer)
+
+	body = load(XRT + "player/player_body.tscn").instantiate()
+	body.player_calibrate_height = false   # the body follows your tracked height, sitting or standing
+	body.body_forward_mix = 0.0            # facing comes from the head alone; hands cross over when handling things
+	body.player_radius = 0.12              # how near a wall your eyes can get
+	body.head_behavior_mode = 2            # no fade or push when your head goes into a wall
+	add_child(body)
+
+	var skin := StandardMaterial3D.new()
+	skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	skin.albedo_color = HAND_COLOR
+	hand_ink = ink.duplicate()
+	skin.next_pass = hand_ink
+	for c in hands:   # added after the body so the hands follow it
+		var solid: XRToolsCollisionHand = load(XRT + "hands/scenes/collision/collision_hand_%s.tscn" % Hands.side(c)).instantiate()
+		solid.collision_mask = Layers.HAND_WORLD
+		c.add_child(solid)
+		var hand: XRToolsHand = load(XRT + "hands/scenes/lowpoly/%s_hand_low.tscn" % Hands.side(c)).instantiate()
+		hand.hand_material_override = skin
+		solid.add_child(hand)
+		solid.hand_skeleton = hand.find_child("Skeleton3D", true, false)   # every finger joint gets its own shape
+		solid.hand_skeleton.add_child(FourFingers.new())
+
+
+func _controller(node_name: String, tracker_name: String) -> XRController3D:
+	var c := XRController3D.new()
+	c.name = node_name
+	c.tracker = tracker_name
+	add_child(c)
+	return c
+
+
+func apply(settings: Settings, ink_width: float) -> void:
+	walker.max_speed = float(settings.value("speed"))
+	var mode: String = settings.value("turn")
+	turner.turn_mode = XRToolsMovementTurn.TurnMode.SMOOTH if mode == "smooth" else XRToolsMovementTurn.TurnMode.SNAP
+	turner.step_turn_angle = 45.0 if mode == "snap45" else 30.0
+	turner.smooth_turn_speed = deg_to_rad(float(settings.value("turn_speed")))
+	# XR Tools' height offset shortens (or lengthens) the body and moves your eyes with it, so what you
+	# see and what you bump into agree.
+	body.player_height_offset = settings.height_offset()
+	hand_ink.set_shader_parameter("ink", ink_width * HAND_INK_SCALE)
+
+
+# Feet at `at`, facing `yaw` (radians, counter-clockwise from north), wherever you stand in your real room.
+func spawn(at: Vector3, yaw: float) -> void:
+	body.teleport(Transform3D(Basis(Vector3.UP, yaw), at))
+
+
+# "Find my floor": for a few seconds, remember the lowest point either controller reaches. Resting on the
+# real floor, that is where the floor truly is, whatever the headset believes.
+func start_finding_floor() -> void:
+	_find_floor_left = FIND_FLOOR_SECONDS
+	_lowest_controller = INF
+
+
+func find_floor(dt: float, settings: Settings) -> void:
+	if _find_floor_left <= 0.0:
+		return
+	_find_floor_left -= dt
+	for c in hands:
+		if c.get_has_tracking_data():
+			_lowest_controller = minf(_lowest_controller, c.position.y)
+	if _find_floor_left > 0.0:
+		floor_found.emit("Rest a controller on the floor...  %d" % ceili(_find_floor_left))
+		return
+	var correction := -(_lowest_controller - CONTROLLER_REST)   # floor 65 cm too low -> controller reads 0.65 -> lower you 65 cm
+	if absf(correction) > Settings.FLOOR_LIMIT:   # nothing tracked, or nonsense: change nothing
+		floor_found.emit("Couldn't see a controller. Try again.")
+		return
+	settings.floor_measured = correction
+	settings.reset("floor")
+	settings.reset("floor_fine")
+	floor_found.emit("Floor found: moved you %+d cm. Fine tune above if needed." % roundi(correction * 100.0))
+	print("FLOOR lowest_controller=%.3f correction=%.3f" % [_lowest_controller, correction])
+
+
+# Leaning: furniture blocks the body only while the stick is walking you. Moving your real body (leaning
+# over the TV, bending down to a shelf) goes through it. Walls always block. If you start walking while
+# leaning inside something, it stays passable until you are clear, so nothing shoves you out.
+func _physics_process(_dt: float) -> void:
+	if body == null:
+		return
+	for c in hands:   # a hand wedged in a shelf or behind an edge would otherwise crawl or hang there
+		var seen := Hands.collision_hand(c)
+		if seen and seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE and seen.global_position.distance_to(c.global_position) > HAND_SNAP:
+			seen.global_transform = c.global_transform
+	var walking := left.get_vector2("primary").length() > 0.1
+	if not walking:
+		body.collision_mask &= ~Layers.FURNITURE
+		return
+	if body.collision_mask & Layers.FURNITURE:
+		return
+	var capsule: CollisionShape3D = null   # XR Tools adds it as an internal child
+	for n in body.get_children(true):
+		if n is CollisionShape3D:
+			capsule = n
+	if capsule == null:
+		return
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = capsule.shape
+	query.transform = capsule.global_transform
+	query.collision_mask = Layers.FURNITURE
+	if get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
+		body.collision_mask |= Layers.FURNITURE

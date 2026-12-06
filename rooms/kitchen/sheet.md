@@ -1,0 +1,51 @@
+# Room sheet: kitchen
+
+**Status:** built (first pass: the room and its furniture; nothing opens yet)
+
+## References
+
+- Josh Weinstein's staff floor plan (downstairs, top right) for where the room sits.
+- The show, seasons 3 to 8: lavender walls, a yellow and green chequered floor, orange cupboards with purple doors and blue counters, the round table with a blue cloth, the green fridge, the corn-cob curtains over the sink.
+- The game's own kitchen, which supplies the loose furniture.
+
+## Size and shell
+
+- **Room:** 4.4 m west to east by 4.6 m south to north, a common size for an eat-in kitchen, and the same depth as the TV room beside it.
+- **Ceiling:** 2.44 m.
+- **Walls, floor, skirting:** lavender walls, 0.3 m floor tiles in yellow and green.
+- **Openings:** the TV room arch on the west wall (3.3 m along, 1.2 m wide); the window over the sink on the north wall (1.32 m along, 1.2 m wide, sill at 1.05 m); the hallway arch on the east wall (0.25 m along, 1.0 m wide); the dining room arch on the south wall (2.9 m along, 1.2 m wide).
+- **Where it sits in the house:** offset `[4.44, 0]`, east of the TV room.
+
+## Layout
+
+Counters run along the north wall, from 0.7 m in (so the TV room arch opens onto clear floor) to the north-east corner, then down the east wall to the fridge. The sink is under the window, the dishwasher to its left, the stove to its right. The table stands in the middle with four chairs and the high chair. The display cabinet is on the south wall, the clock on the west wall.
+
+## Props
+
+| Prop | Real size | Tag | From |
+|---|---|---|---|
+| counters, base and wall cupboards | counter top at 0.91 m, 0.62 m deep | fixed | built from sizes |
+| table | 1.2 × 1.2 × 0.75 | fixed | game |
+| four chairs, high chair | seat about 0.45 | grabbable | game |
+| fridge | 0.8 × 0.82 × 2.05 | opens | game |
+| dishwasher, stove | 0.87 and 1.3 high | opens | game |
+| range hood, window frame and curtains, clock, paper towel | | fixed | game |
+| sink and tap | 0.8 wide | opens | game |
+| display cabinet | 0.9 × 0.4 × 1.9 | fixed | game |
+| hanging lamp, hanging fruit basket | | fixed | game |
+| toaster, dish rack, jar, bread box, kettle | | grabbable | game |
+
+The game's counters and cupboards are about twice as wide as real ones for their height, so they are drawn from sizes instead. Things on a counter sit 5 mm above it, so their bases don't flicker through the top.
+
+## Interactive
+
+Nothing yet. Planned, each needing its own behaviour: the fridge door (with food inside), cupboard doors (each is already hinged), the hanging lamp and fruit basket swinging when touched, picking up the small things.
+
+## Checks
+
+- Counter tops between 0.89 and 0.93 m. Table 0.73 to 0.77 m high. Fridge 1.9 to 2.2 m.
+- Four cameras: from the TV room arch looking east, from the hallway arch to the sink, from the sink to the table, from the dining room arch to the stove.
+
+## Open questions
+
+- The wall phone and the corn-cob pattern on the curtains are missing: the game's kitchen has neither.

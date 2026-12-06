@@ -1,0 +1,20 @@
+# Runs the checks that need no game files or Blender: spec validation and the tool tests.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow
+      - run: python -m py_compile tools/*.py tools/blender/*.py
+      - run: python tools/validate.py
+      - run: python -m unittest discover tools -v

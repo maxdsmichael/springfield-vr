@@ -1,0 +1,74 @@
+# The player's settings: what the settings panel shows, and saving them between launches.
+# Each option steps through its `values`; what is saved is the chosen index.
+class_name Settings
+extends RefCounted
+
+const FILE := "user://settings.cfg"
+const OPTIONS := [
+	{"key": "turn", "label": "Turning", "values": ["snap30", "snap45", "smooth"],
+	 "names": ["Snap 30", "Snap 45", "Smooth"], "default": 0},
+	{"key": "turn_speed", "label": "Smooth turn speed", "values": [60, 90, 120, 180],
+	 "names": ["60 deg/s", "90 deg/s", "120 deg/s", "180 deg/s"], "default": 1},
+	{"key": "speed", "label": "Walk speed", "values": [1.0, 1.6, 2.2, 3.0],
+	 "names": ["Slow", "Normal", "Fast", "Very fast"], "default": 1},
+	# [silhouette growth per metre of distance, crease line width in pixels]
+	{"key": "ink", "label": "Outlines", "values": [[0.0, 0.0], [0.002, 1.5], [0.0035, 2.0], [0.005, 3.0]],
+	 "names": ["Off", "Thin", "Medium", "Thick"], "default": 2},
+	# For when the headset's own floor level is off: metres to raise (+) or lower (-) you.
+	{"key": "floor", "label": "My height", "values": [0.3, 0.2, 0.1, 0.0, -0.1, -0.2, -0.3, -0.4, -0.5, -0.6, -0.7, -0.8, -0.9, -1.0],
+	 "names": ["+30 cm", "+20 cm", "+10 cm", "As tracked", "-10 cm", "-20 cm", "-30 cm", "-40 cm", "-50 cm", "-60 cm", "-70 cm", "-80 cm", "-90 cm", "-100 cm"], "default": 3},
+	{"key": "floor_fine", "label": "Height fine tune", "values": [0.05, 0.04, 0.03, 0.02, 0.01, 0.0, -0.01, -0.02, -0.03, -0.04, -0.05],
+	 "names": ["+5 cm", "+4 cm", "+3 cm", "+2 cm", "+1 cm", "0", "-1 cm", "-2 cm", "-3 cm", "-4 cm", "-5 cm"], "default": 5},
+]
+const FLOOR_LIMIT := 1.5   # metres: a measured floor correction beyond this is treated as a mistake
+
+var chosen := {}           # option key -> index into its values
+var floor_measured := 0.0  # metres, from "Find my floor"
+
+
+func _init() -> void:
+	for o: Dictionary in OPTIONS:
+		chosen[o.key] = o.default
+	var f := ConfigFile.new()
+	if f.load(FILE) != OK:
+		return
+	for o: Dictionary in OPTIONS:
+		chosen[o.key] = clampi(f.get_value("settings", o.key, o.default), 0, o.values.size() - 1)
+	floor_measured = clampf(float(f.get_value("settings", "floor_measured", 0.0)), -FLOOR_LIMIT, FLOOR_LIMIT)
+
+
+func save() -> void:
+	var f := ConfigFile.new()
+	for key in chosen:
+		f.set_value("settings", key, chosen[key])
+	f.set_value("settings", "floor_measured", floor_measured)
+	f.save(FILE)
+
+
+func value(key: String) -> Variant:
+	return _option(key).values[chosen[key]]
+
+
+func shown(key: String) -> String:
+	return _option(key).names[chosen[key]]
+
+
+func step(key: String, by: int) -> void:
+	chosen[key] = wrapi(chosen[key] + by, 0, _option(key).values.size())
+
+
+func reset(key: String) -> void:
+	chosen[key] = _option(key).default
+
+
+# How far to move you up or down: the measured floor plus the two knobs.
+func height_offset() -> float:
+	return floor_measured + float(value("floor")) + float(value("floor_fine"))
+
+
+func _option(key: String) -> Dictionary:
+	for o: Dictionary in OPTIONS:
+		if o.key == key:
+			return o
+	push_error("no setting called " + key)
+	return {}

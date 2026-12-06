@@ -1,0 +1,98 @@
+"""Checks for the parts of the pipeline that run without Blender or game files. CI runs these:
+
+    python -m unittest discover tools
+"""
+import json
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+import game_files
+import validate
+
+HOUSE = b'...RW chunks...picture_bartboat...more...'
+GAME_PATH = 'BLES00142/PS3_GAME/USRDIR/spr_hub/spr_hub/zone13.str'
+
+
+class GameFiles(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+
+    def make_zip(self, name='BLES00142.zip', member=GAME_PATH, data=HOUSE) -> Path:
+        path = self.dir / name
+        with zipfile.ZipFile(path, 'w') as z:
+            z.writestr(member, data)
+            z.writestr('BLES00142/PS3_GAME/PARAM.SFO', b'sfo')
+        return path
+
+    def make_folder(self, member=GAME_PATH) -> Path:
+        f = self.dir / 'unzipped' / member
+        f.parent.mkdir(parents=True)
+        f.write_bytes(HOUSE)
+        return f
+
+    def test_zip(self):
+        found = game_files.find(self.make_zip())
+        self.assertEqual(found.kind, 'ps3')
+        self.assertEqual(found.read(), HOUSE)
+
+    def test_download_folder_with_zip_and_extras(self):
+        self.make_zip()
+        (self.dir / 'cover.jpg').write_bytes(b'jpg')
+        self.assertEqual(game_files.find(self.dir).member, GAME_PATH)
+
+    def test_unzipped_folder_at_any_level(self):
+        f = self.make_folder()
+        for level in (self.dir / 'unzipped', f.parents[3], f.parents[1], f):   # BLES00142's parent, PS3_GAME, spr_hub, the file
+            self.assertEqual(game_files.find(level).read(), HOUSE, level)
+
+    def test_gamehub_copy_is_the_fallback(self):
+        self.make_folder('BLES00142/PS3_GAME/USRDIR/gamehub/gamehub/zone13.str')
+        self.assertIn('gamehub', game_files.find(self.dir).where)
+
+    def test_copy_out_of_zip(self):
+        dest = game_files.find(self.make_zip()).copy_to(self.dir / 'out' / 'zone13.str')
+        self.assertEqual(dest.read_bytes(), HOUSE)
+
+    def test_wrong_file_with_right_name(self):
+        with self.assertRaises(game_files.NotFound):
+            game_files.find(self.make_zip(data=b'some other level'))
+
+    def test_unfinished_download(self):
+        broken = self.dir / 'half.zip'
+        broken.write_bytes(self.make_zip().read_bytes()[:20])
+        with self.assertRaisesRegex(game_files.NotFound, 'still downloading'):
+            game_files.find(broken)
+
+    def test_disc_image_is_explained(self):
+        (self.dir / 'game.iso').write_bytes(b'iso')
+        with self.assertRaisesRegex(game_files.NotFound, 'encrypted'):
+            game_files.find(self.dir / 'game.iso')
+        with self.assertRaisesRegex(game_files.NotFound, 'encrypted'):
+            game_files.find(self.dir)
+
+    def test_fbx_export(self):
+        fbx = self.dir / 'Interior.fbx'
+        fbx.write_bytes(b'fbx')
+        self.assertEqual(game_files.find(fbx).kind, 'fbx')
+
+
+class Validate(unittest.TestCase):
+    def test_example_room_is_valid(self):
+        self.assertEqual(validate.check_room('tv-room', validate.load_models()), [])
+
+    def test_mistakes_are_reported(self):
+        spec = json.loads((validate.ROOMS / 'tv-room' / 'spec.json').read_text(encoding='utf-8'))
+        spec['props'][0]['tag'] = 'wobbly'
+        spec['props'][1]['colur'] = '#FFFFFF'
+        spec['openings'][0]['wall'] = 'up'
+        problems = validate.Problems()
+        for prop in spec['props'][:2]:
+            validate.check_prop(problems, prop['name'], prop, validate.load_models(), spec)
+        self.assertTrue(any('tag must be' in p for p in problems))
+        self.assertTrue(any('unknown key "colur"' in p for p in problems))
+
+
+if __name__ == '__main__':
+    unittest.main()

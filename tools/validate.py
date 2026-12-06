@@ -1,0 +1,162 @@
+"""Checks every room spec and the model list without Blender or game files. CI runs this on every PR.
+
+    python tools/validate.py              all rooms
+    python tools/validate.py tv-room      one room
+
+The format is described in docs/room-spec.md. This file is the strict version of that description:
+if the two disagree, fix whichever is wrong.
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from config import MODELS, ROOMS, ROOT  # noqa: E402
+
+WALLS = ('north', 'south', 'east', 'west')
+TAGS = ('fixed', 'opens', 'grabbable')
+BEHAVIOURS = [p.stem for p in (ROOT / 'godot' / 'behaviours').glob('*.gd')]
+NAME = re.compile(r'^[a-z0-9][a-z0-9 \-]*$')   # also valid as a Godot node name
+HEX = re.compile(r'^#[0-9A-Fa-f]{6}$')
+LICENCES = ('CC-BY-4.0', 'CC0-1.0')            # licences that allow sharing and changing a model
+
+
+class Problems(list):
+    def need(self, ok: bool, where: str, message: str) -> bool:
+        if not ok:
+            self.append(f'{where}: {message}')
+        return ok
+
+
+def is_number(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def is_point(v, n=3) -> bool:
+    return isinstance(v, list) and len(v) == n and all(is_number(x) for x in v)
+
+
+def is_box(v) -> bool:
+    return isinstance(v, list) and len(v) == 2 and all(is_point(p) for p in v) and all(v[0][i] <= v[1][i] for i in range(3))
+
+
+def check_keys(p: Problems, where: str, d: dict, required: set, optional: set) -> None:
+    for k in required - d.keys():
+        p.append(f'{where}: missing "{k}"')
+    for k in d.keys() - required - optional:
+        p.append(f'{where}: unknown key "{k}" (typo? see docs/room-spec.md)')
+
+
+def load_models() -> dict:
+    return json.loads((MODELS / 'models.json').read_text(encoding='utf-8'))
+
+
+def check_models(p: Problems) -> None:
+    for name, m in load_models().items():
+        where = f'models/models.json "{name}"'
+        check_keys(p, where, m, {'file', 'title', 'creator', 'url', 'licence'}, {'notes'})
+        p.need((MODELS / m.get('file', '')).is_file(), where, f'file models/{m.get("file")} is missing')
+        p.need(m.get('licence') in LICENCES, where, f'licence must be one of {LICENCES}')
+
+
+def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) -> None:
+    check_keys(p, where, prop, {'name', 'tag', 'source', 'fit', 'at'},
+               {'rot', 'colour', 'solid', 'closed', 'grow', 'split', 'behaviour', 'note'})
+    p.need(NAME.match(str(prop.get('name', ''))), where, 'name must be lower case letters, digits, spaces or dashes')
+    p.need(prop.get('tag') in TAGS, where, f'tag must be one of {TAGS}')
+    src = prop.get('source', {})
+    if 'game' in src:
+        check_keys(p, where + ' source', src, {'game'}, {'min_span'})
+        p.need(isinstance(src['game'], list) and src['game'] and all(is_box(b) for b in src['game']),
+               where, 'source.game must be a list of [[x,y,z],[x,y,z]] boxes, low corner first')
+    elif 'model' in src:
+        check_keys(p, where + ' source', src, {'model'}, {'keep'})
+        p.need(src['model'] in models, where, f'model "{src["model"]}" is not listed in models/models.json')
+        p.need('colour' in prop, where, 'a model prop needs a "colour" (models are painted one flat colour)')
+    else:
+        p.append(f'{where}: source needs "game" or "model"')
+    fit = prop.get('fit', {})
+    p.need(isinstance(fit, dict) and fit and set(fit) <= set('xyz') and all(is_number(v) and v > 0 for v in fit.values()),
+           where, 'fit maps x, y and/or z to sizes in metres')
+    at = prop.get('at', {})
+    if isinstance(at, dict):
+        check_keys(p, where + ' at', at, set(), {'x', 'y', 'z', 'flush'})
+        p.need(at.get('flush') in (None,) + WALLS, where, f'at.flush must be one of {WALLS}')
+        z = at.get('z', 'floor')
+        p.need(z in ('floor', 'ceiling') or (isinstance(z, dict) and len(z) == 1 and next(iter(z)) in ('bottom', 'centre')),
+               where, 'at.z is "floor", "ceiling", {"bottom": metres} or {"centre": metres}')
+    if 'colour' in prop:
+        p.need(HEX.match(str(prop['colour'])), where, 'colour must look like #A1B2C3')
+    if 'behaviour' in prop:
+        p.need(prop['behaviour'] in BEHAVIOURS, where, f'behaviour must be one of {BEHAVIOURS} (godot/behaviours/*.gd)')
+    if 'grow' in prop:
+        g = prop['grow']
+        p.need(isinstance(g, dict) and is_box(g.get('box')) and is_point(g.get('about')) and is_number(g.get('by')),
+               where, 'grow needs "box", "about" and "by"')
+    for part in prop.get('split', []):
+        pw = f'{where} split "{part.get("name")}"'
+        check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'project', 'colour'})
+        p.need(NAME.match(str(part.get('name', ''))), pw, 'name must be lower case letters, digits, spaces or dashes')
+        picks = part.get('any', [part])
+        p.need(all(('box' in c and is_box(c['box'])) or ('swatch' in c and is_point(c['swatch'], 2)) for c in picks),
+               pw, 'each choice needs a "box" or a "swatch"')
+
+
+def check_room(name: str, models: dict) -> Problems:
+    p = Problems()
+    path = ROOMS / name / 'spec.json'
+    try:
+        spec = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError) as e:
+        p.append(f'{path}: {e}')
+        return p
+    where = f'rooms/{name}/spec.json'
+    check_keys(p, where, spec, {'room', 'size', 'ceiling', 'wall_thickness', 'skirting', 'colours', 'openings', 'props', 'cameras', 'checks'},
+               {'about', 'offset', 'floor_tiles', 'textures', 'boxes', 'cupboards'})
+    p.need(spec.get('room') == name, where, f'"room" must be "{name}", the folder name')
+    p.need(is_point(spec.get('size'), 2), where, 'size is [width east-west, depth north-south] in metres')
+    p.need(is_number(spec.get('ceiling')), where, 'ceiling is a height in metres')
+    if 'offset' in spec:
+        p.need(is_point(spec['offset'], 2), where, 'offset is [x, y] in metres')
+    colours = spec.get('colours', {})
+    for key in ('wall', 'skirting', 'floor', 'ceiling', 'sky', 'beyond'):
+        p.need(key in colours, where, f'colours needs "{key}"')
+    for k, v in colours.items():
+        p.need(HEX.match(str(v)), where, f'colour "{k}" must look like #A1B2C3')
+    for op in spec.get('openings', []):
+        ow = f'{where} opening "{op.get("name")}"'
+        check_keys(p, ow, op, {'name', 'wall', 'type', 'from', 'width', 'height'}, {'sill', 'open'})
+        p.need(op.get('wall') in WALLS, ow, f'wall must be one of {WALLS}')
+        p.need(op.get('type') in ('window', 'arch'), ow, 'type is "window" or "arch"')
+        p.need(op.get('type') != 'window' or 'sill' in op, ow, 'a window needs a "sill" height')
+    for tex, file in spec.get('textures', {}).items():
+        p.need((ROOMS / name / file).is_file(), where, f'texture file rooms/{name}/{file} is missing')
+    names = [x.get('name') for x in spec.get('props', [])]
+    for n in {n for n in names if names.count(n) > 1}:
+        p.append(f'{where}: two props are called "{n}"')
+    for prop in spec.get('props', []):
+        check_prop(p, f'{where} prop "{prop.get("name")}"', prop, models, spec)
+    for cam in spec.get('cameras', []):
+        p.need(set(cam) == {'name', 'eye', 'look'} and is_point(cam['eye']) and is_point(cam['look']),
+               f'{where} camera "{cam.get("name")}"', 'needs "name", "eye" [x,y,z] and "look" [x,y,z]')
+    checks = spec.get('checks', {})
+    for prop_name in checks.get('sizes', {}):
+        p.need(prop_name in names, where, f'checks.sizes names "{prop_name}", which is not a prop')
+    return p
+
+
+def main(rooms: list[str]) -> int:
+    problems = Problems()
+    check_models(problems)
+    models = load_models()
+    for room in rooms or sorted(d.name for d in ROOMS.iterdir() if (d / 'spec.json').exists()):
+        problems += check_room(room, models)
+    for line in problems:
+        print('PROBLEM', line)
+    print('specs ok' if not problems else f'{len(problems)} problem(s)')
+    return 1 if problems else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

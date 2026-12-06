@@ -1,0 +1,222 @@
+# The house: every room built by tools/build.py (godot/generated/<room>/), with its collision, its ink
+# outlines and the behaviours of its props.
+#
+# Rooms are built at real size (1 unit = 1 metre) and already in their place in the house. Every object
+# carries glTF extras written by tools/blender/build_room.py: kind, tag, solid and behaviour.
+class_name House
+extends Node3D
+
+const GENERATED := "res://generated/"
+
+var spawn_at := Vector3.ZERO
+var spawn_yaw := 0.0
+var ink_material: ShaderMaterial
+var line_material: ShaderMaterial
+var ink_nodes: Array[Node3D] = []
+var line_nodes: Array[Node3D] = []
+var behaviours: Array[Node] = []
+var _solids: Node3D             # collision, kept apart from what you see
+
+
+func _init() -> void:
+	name = "House"
+	ink_material = ShaderMaterial.new()
+	ink_material.shader = load("res://shaders/ink.gdshader")
+	line_material = ShaderMaterial.new()
+	line_material.shader = load("res://shaders/line.gdshader")
+
+
+# `app` is main.gd: behaviours read the player's hands and head from it.
+func build(app: Node) -> void:
+	_solids = Node3D.new()
+	_solids.name = "Solids"
+	add_child(_solids)
+	var manifest_file := GENERATED + "house.json"
+	if not FileAccess.file_exists(manifest_file):
+		push_error("No built house. Run: python tools/build.py")
+		return
+	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(manifest_file))
+	spawn_at = Vector3(manifest.spawn[0], manifest.spawn[1], manifest.spawn[2])
+	spawn_yaw = deg_to_rad(manifest.spawn_yaw)
+	for room: String in manifest.rooms:
+		_load_room(room, app)
+	_ground()
+
+
+func _load_room(room: String, app: Node) -> void:
+	var folder := GENERATED + room + "/"
+	var scene: Node3D = load(folder + "room.glb").instantiate()
+	scene.name = room
+	add_child(scene)
+	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		_flatten_materials(mi)
+		_add_collision(mi)
+	_add_ink(scene, folder)
+	_add_lines(scene, folder, "")
+	for part: MeshInstance3D in _moving_parts(scene):
+		_add_lines(part, folder, String(part.name) + "_")
+	for node: Node3D in scene.find_children("*", "Node3D", true, false):
+		var behaviour: String = extras(node).get("behaviour", "")
+		if behaviour:
+			var script: Node3D = load("res://behaviours/%s.gd" % behaviour).new()
+			script.name = "%s (%s)" % [behaviour, node.name]
+			add_child(script)
+			script.setup(node, app)
+			behaviours.append(script)
+
+
+static func extras(node: Node) -> Dictionary:
+	return node.get_meta("extras", {})
+
+
+func _moving_parts(scene: Node) -> Array:
+	return scene.find_children("*", "MeshInstance3D", true, false).filter(
+		func(mi): return extras(mi).get("tag", "") == "moves")
+
+
+# The cartoon look: no gloss, no transparency sorting problems, pixel-sharp palette colours.
+func _flatten_materials(mi: MeshInstance3D) -> void:
+	var mesh := mi.mesh
+	for i in mesh.get_surface_count():
+		var mat := mesh.surface_get_material(i) as BaseMaterial3D
+		if mat == null:
+			continue
+		mat = mat.duplicate()
+		var texture := mat.albedo_texture
+		# The game colours its structure from a 64x64 palette: keep it pixel-sharp so swatches don't blend.
+		# Pictures get smooth, mipmapped filtering so they don't shimmer from afar.
+		if texture and texture.get_width() <= 64:
+			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		else:
+			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		# Alpha-blended surfaces sort badly (see-through furniture, ghost shadows): make everything solid,
+		# cutting out only clearly transparent pixels (plant leaves).
+		if mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			mat.alpha_scissor_threshold = 0.5
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		mat.metallic = 0.0
+		mat.roughness = 1.0
+		mi.set_surface_override_material(i, mat)
+
+
+# Two kinds of collision. Hands feel the exact shape of everything (layer HAND_WORLD). The body is kept
+# cheap: walls, floors and ceilings keep their exact shape, each piece of furniture is one box on the
+# FURNITURE layer (see Player's leaning), and flat things you walk over get nothing.
+func _add_collision(mi: MeshInstance3D) -> void:
+	var info := extras(mi)
+	var kind: String = info.get("kind", "prop")
+	if kind == "sky":
+		return
+	if info.get("tag", "") == "moves":   # a knob or button: solid to hands, and it carries its shape as it moves
+		var moving := _static_body(mi, Layers.HAND_WORLD, false)
+		moving.add_child(_shape(mi.mesh.create_convex_shape()))
+		return
+	if info.get("closed", false):   # a shut box: a hand that got inside its hollow shell would be trapped there
+		_static_body(mi, Layers.HAND_WORLD, true).add_child(_box(mi))
+	else:
+		var exact := mi.mesh.create_trimesh_shape()
+		exact.backface_collision = true
+		_static_body(mi, Layers.HAND_WORLD, true).add_child(_shape(exact))
+	if kind == "part" or kind == "trim" or not info.get("solid", true):
+		return
+	if kind in ["wall", "floor", "ceiling", "beyond"]:
+		_static_body(mi, Layers.WORLD, true).add_child(_shape(mi.mesh.create_trimesh_shape()))
+	else:
+		_static_body(mi, Layers.FURNITURE, true).add_child(_box(mi))
+
+
+func _static_body(mi: MeshInstance3D, layer: int, in_solids: bool) -> StaticBody3D:
+	var b := StaticBody3D.new()
+	b.collision_layer = layer
+	b.collision_mask = 0
+	if in_solids:
+		_solids.add_child(b)
+		b.global_transform = mi.global_transform
+	else:
+		mi.add_child(b)
+	return b
+
+
+func _box(mi: MeshInstance3D) -> CollisionShape3D:   # one box around the whole mesh
+	var box := BoxShape3D.new()
+	box.size = mi.mesh.get_aabb().size
+	var shape := _shape(box)
+	shape.position = mi.mesh.get_aabb().get_center()
+	return shape
+
+
+func _shape(shape: Shape3D) -> CollisionShape3D:
+	var c := CollisionShape3D.new()
+	c.shape = shape
+	return c
+
+
+# Solid ground under the whole house, level with the floor: if tracking jumps or you walk through a
+# wall, you stand outside instead of falling forever.
+func _ground() -> void:
+	var ground := StaticBody3D.new()
+	ground.collision_layer = Layers.WORLD
+	_solids.add_child(ground)
+	var slab := BoxShape3D.new()
+	slab.size = Vector3(60, 1, 60)
+	var shape := _shape(slab)
+	shape.position.y = -0.5
+	ground.add_child(shape)
+
+
+# Silhouette outlines, baked by tools/blender/bake_ink.py: one hull for the fixed room, and one per
+# moving part, which is hung under that part so it turns and travels with it.
+func _add_ink(scene: Node3D, folder: String) -> void:
+	var ink: Node3D = load(folder + "ink.glb").instantiate()
+	add_child(ink)
+	for mi: MeshInstance3D in ink.find_children("*", "MeshInstance3D", true, false):
+		mi.material_override = ink_material
+		ink_nodes.append(mi)
+		var part_name := String(mi.name).trim_prefix("Ink ")
+		if part_name != "Ink":
+			var part := scene.find_child(part_name, true, false)
+			if part:
+				mi.reparent(part, false)
+				mi.transform = Transform3D.IDENTITY
+
+
+# Crease and border lines, baked as quads that the line shader widens on screen.
+func _add_lines(parent: Node3D, folder: String, prefix: String) -> void:
+	var pos := FileAccess.get_file_as_bytes(folder + "lines_%spos.bin" % prefix).to_float32_array()
+	var other := FileAccess.get_file_as_bytes(folder + "lines_%sother.bin" % prefix).to_float32_array()
+	var idx := FileAccess.get_file_as_bytes(folder + "lines_%sidx.bin" % prefix).to_int32_array()
+	var verts := PackedVector3Array()
+	verts.resize(pos.size() / 3)
+	for i in verts.size():
+		verts[i] = Vector3(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_CUSTOM0] = other
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
+			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = line_material
+	node.extra_cull_margin = 1.0
+	parent.add_child(node)
+	line_nodes.append(node)
+
+
+func show_ink(silhouette: float, line_width: float) -> void:
+	for n in ink_nodes:
+		n.visible = silhouette > 0.0
+	for n in line_nodes:
+		n.visible = line_width > 0.0
+	ink_material.set_shader_parameter("ink", silhouette)
+	line_material.set_shader_parameter("width_px", line_width)
+
+
+func tidy() -> void:
+	for b in behaviours:
+		if b.has_method("tidy"):
+			b.tidy()

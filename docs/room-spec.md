@@ -1,0 +1,105 @@
+# Room spec format
+
+Each room is one file, `rooms/<room>/spec.json`. The build reads only this file, so everything about a room lives here. `tools/validate.py` enforces this format strictly and names any unknown key. `rooms/tv-room/spec.json` is a complete example.
+
+## Coordinates
+
+Metres. The origin is the room's **inside south-west corner at floor level**. **x runs east, y north, z up.** Walls are named by the side they're on: `north`, `south`, `east`, `west`.
+
+## Top level
+
+| Key | Required | Meaning |
+|---|---|---|
+| `room` | yes | the folder name, e.g. `"tv-room"` |
+| `about` | | a sentence for readers |
+| `size` | yes | `[width east-west, depth north-south]` of the inside of the room |
+| `ceiling` | yes | ceiling height |
+| `wall_thickness` | yes | usually `0.12` |
+| `skirting` | yes | `{"height": 0.10, "depth": 0.015}` |
+| `offset` | | `[x, y]`: where the room's south-west corner is in the house. Default `[0, 0]` |
+| `colours` | yes | `wall`, `skirting`, `floor`, `ceiling`, `sky` (through windows), `beyond` (the placeholder behind arches), as `#RRGGBB`. Add `floor2` with `floor_tiles` and `cabinet`, `kick`, `door`, `knob` with `cupboards` |
+| `floor_tiles` | | tile size for a chequered floor in `floor` and `floor2` |
+| `openings` | yes | windows and arches, below |
+| `textures` | | redrawn pictures, below |
+| `props` | yes | furniture and everything else, below |
+| `boxes`, `cupboards` | | built-in furniture drawn from sizes, below |
+| `cameras` | yes | the fixed comparison shots, below |
+| `checks` | yes | real-world size ranges, below |
+
+Colours come from [style.md](style.md). Don't invent new ones for a single room.
+
+## Openings
+
+```json
+{"name": "window", "wall": "north", "type": "window", "from": 0.9, "width": 1.7, "sill": 0.8, "height": 1.4}
+{"name": "kitchen arch", "wall": "east", "type": "arch", "from": 3.3, "width": 1.2, "height": 2.1, "open": true}
+```
+
+`from` is the distance along the wall from its west end (north and south walls) or its south end (east and west walls). A window shows sky behind it. An arch has a half-round top. Until the room beyond it is built, an arch shows a plain alcove; set `"open": true` once the next room exists.
+
+## Props
+
+```json
+{"name": "floor lamp", "tag": "fixed",
+ "source": {"game": [[[-10.45, -3.25, 0.9], [-8.98, -2.2, 2.85]]]},
+ "fit": {"z": 1.6}, "rot": 301, "at": {"x": 3.45, "y": 0.48}}
+```
+
+| Key | Meaning |
+|---|---|
+| `name` | lower case, digits, spaces and dashes; unique in the room. Becomes the object's name in Blender and Godot |
+| `tag` | `fixed` (never moves), `opens` (has moving parts), or `grabbable` (can be picked up) |
+| `source` | where the geometry comes from. `{"game": [boxes], "min_span": m}`: every loose part of the game house whose centre is inside one of the boxes (game coordinates, `[[low x, y, z], [high x, y, z]]`); `min_span` skips parts smaller than that. Or `{"model": "sofa", "keep": ratio}`: a model from `models/models.json`, optionally thinned to that share of its faces |
+| `fit` | target size in metres along `x`, `y` and/or `z`, measured before `rot`. One axis keeps proportions; several stretch to each, and any axis not given takes their average scale |
+| `rot` | degrees anticlockwise, seen from above |
+| `at` | placement of the prop's bottom centre. `x`, `y` in room metres; `"flush": "<wall>"` pushes it against that wall instead (2 cm short of it for floor-standing things). `z` is `"floor"` (default), `"ceiling"`, `{"bottom": m}` or `{"centre": m}` |
+| `colour` | paint the whole prop one colour. Required for models, which have no textures |
+| `solid` | `false` for flat things you walk over, like rugs: no body collision |
+| `closed` | `true` for a shut, box-like thing (fridge, stove, speaker): hands meet it as one solid box. The exact shape is a hollow shell, and a hand that gets inside one is trapped. Leave it out for anything you reach into. Boxes and cupboard carcasses are always closed |
+| `behaviour` | the script in `godot/behaviours/` that runs this prop |
+| `grow` | `{"box": [[...],[...]], "about": [x,y,z], "by": 1.15}`: enlarge the part of the prop inside the box (room metres, as placed), away from the point `about` |
+| `split` | parts of the prop that become their own objects, below |
+| `note` | a sentence explaining something unusual about this prop |
+
+### Split parts
+
+A behaviour often needs part of a prop as its own object: a knob that turns, a lid that lifts, a screen to draw on. Parts become children of the prop.
+
+```json
+"split": [
+  {"name": "tv screen", "swatch": [0.38, 0.43], "project": true, "colour": "#28332F"},
+  {"name": "moving tv knob top", "box": [[0.565, 2.60, 0.505], [0.635, 2.71, 0.605]]}
+]
+```
+
+A part takes the faces that match: `box` (room metres, faces wholly inside), `swatch` (the UV spot of the palette colour the faces use), or both. `"any": [{...}, {...}]` takes faces matching any one of several such choices. **A part whose name starts with `moving ` is something the app moves**: it gets its own outline, which travels with it, and its own collision for hands. Its origin is its centre, which is the axis a knob turns on. `project` lays a picture flat across the part (used for the TV screen), and `colour` repaints it.
+
+### Finding a prop in the game house
+
+Open `out/game.blend` (made by the first build) in Blender. Click a piece of the prop and read its location. Turn on Edit Mode and select the prop's vertices to see their range. The box only needs to contain each wanted part's **centre**, so be generous, but don't swallow parts of neighbouring props. If a box catches too much, `tools/build.py` will show it in the shots and the size checks.
+
+## Redrawn textures
+
+```json
+"textures": {"picture_bartboat": "textures/sailboat.png"}
+```
+
+This replaces every game texture whose name contains the key with a file from the room folder. Use it for blurry game pictures. Redraw them yourself, ideally with a script like `tools/draw_sailboat.py`. Never commit the game's own texture.
+
+## Built-in furniture
+
+```json
+"boxes": [{"name": "counter top", "box": [[0, 0, 0.88], [2.4, 0.62, 0.92]], "colour": "counter"}],
+"cupboards": [{"name": "sink unit", "box": [[0, 0, 0], [1.2, 0.6, 0.88]], "face": "north", "doors": 2}]
+```
+
+`boxes` are plain blocks in a colour from `colours`. `cupboards` get a carcass, a recessed kick board if they stand on the floor, and `doors` across their `face` side. Each door is hinged so a behaviour can swing it.
+
+## Cameras and checks
+
+```json
+"cameras": [{"name": "1-couch-to-tv", "eye": [3.4, 1.75, 1.15], "look": [0.3, 2.3, 0.8]}],
+"checks": {"ceiling": [2.4, 2.5], "sizes": {"tv": {"z": [1.0, 1.5]}}, "tops": {"counter top": [0.88, 0.94]}}
+```
+
+Each camera renders a shot on every build, compared with the approved one in `rooms/<room>/shots/`. Use about four, covering the room from different sides. `checks` lists real-world ranges the build must stay inside: `sizes` per prop and axis, and `tops` for how high a thing's top is off the floor.

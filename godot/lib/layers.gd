@@ -1,0 +1,8 @@
+# Physics layers, as bit masks. Godot numbers layers from 1; layer N is the bit 1 << (N - 1).
+class_name Layers
+extends RefCounted
+
+const WORLD := 1 << 0        # 1: walls, floors, ceilings: what the body always stands on and bumps into
+const FURNITURE := 1 << 1    # 2: what the body bumps into while walking with the stick, but not when leaning
+const HAND_WORLD := 1 << 11  # 12: the exact shape of everything, felt only by hands
+const ITEMS := 1 << 12       # 13: loose things you can pick up and drop

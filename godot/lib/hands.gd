@@ -1,0 +1,101 @@
+# Helpers for the player's hands, shared by every behaviour.
+#
+# Each hand is an XRController3D (the tracked controller) carrying an XR Tools collision hand (the hand
+# you see, which stops at walls and furniture) and inside that a hand model (fingers and poses).
+# "Real" positions follow the controller; "seen" positions follow the hand you see.
+class_name Hands
+extends RefCounted
+
+const POSES := "res://addons/godot-xr-tools/hands/animations/%s/%s.res"
+const FINGER := Vector3(0, 0, -0.08)  # where a fingertip is relative to a controller with no hand model
+
+
+static func collision_hand(c: XRController3D) -> XRToolsCollisionHand:
+	for n in c.get_children():
+		if n is XRToolsCollisionHand:
+			return n
+	return null
+
+
+static func model(c: XRController3D) -> XRToolsHand:
+	for n in c.find_children("*", "", true, false):
+		if n is XRToolsHand:
+			return n
+	return null
+
+
+static func side(c: XRController3D) -> String:
+	return "left" if c.tracker == "left_hand" else "right"
+
+
+# Where a bone of your real hand is, e.g. "Index_Tip" or "Index_Proximal" (the knuckle). The hand you see
+# may have stopped at a surface while the controller carried on, so the bone is measured on the seen hand
+# and moved back onto the controller: buttons respond to how far you really push.
+static func real_bone(c: XRController3D, bone: String) -> Vector3:
+	var skeleton := c.find_child("Skeleton3D", true, false) as Skeleton3D
+	if skeleton:
+		for suffix in ["L", "R"]:
+			var b := skeleton.find_bone(bone + "_" + suffix)
+			if b >= 0:
+				var at := skeleton.global_transform * skeleton.get_bone_global_pose(b).origin
+				var stopped := XRToolsCollisionHand.find_ancestor(skeleton)
+				return c.global_transform * (stopped.global_transform.affine_inverse() * at) if stopped else at
+	return c.global_transform * FINGER
+
+
+static func fingertip(c: XRController3D) -> Vector3:
+	return real_bone(c, "Index_Tip")
+
+
+# Where a bone is on the hand you see.
+static func seen_bone(c: XRController3D, bone: String) -> Vector3:
+	var skeleton := c.find_child("Skeleton3D", true, false) as Skeleton3D
+	if skeleton:
+		for suffix in ["L", "R"]:
+			var b := skeleton.find_bone(bone + "_" + suffix)
+			if b >= 0:
+				return skeleton.global_transform * skeleton.get_bone_global_pose(b).origin
+	return c.global_transform * FINGER
+
+
+# Holds the hand in one of XR Tools' poses ("Pinch Large", "Sign 1", ...) on behalf of `owner`, until
+# clear_pose is called with the same owner. `open_animation` is the shape when nothing is squeezed.
+static func set_pose(c: XRController3D, owner: Object, animation: String, open_animation := "") -> void:
+	var settings := XRToolsHandPoseSettings.new()
+	settings.closed_pose = load(POSES % [side(c), animation])
+	settings.open_pose = load(POSES % [side(c), open_animation]) if open_animation else settings.closed_pose
+	model(c).add_pose_override(owner, 10, settings)
+
+
+static func clear_pose(c: XRController3D, owner: Object) -> void:
+	model(c).remove_pose_override(owner)
+
+
+# The hand you see takes hold of `part` exactly where it is now, closes around it, and from then on moves
+# with the part instead of the controller (the way hands lock onto things in most VR games). Returns the
+# anchor, which let_go needs.
+static func hold_on(c: XRController3D, part: Node3D, owner: Object) -> Node3D:
+	var hand := collision_hand(c)
+	var anchor := Node3D.new()
+	part.add_child(anchor)
+	anchor.global_transform = hand.global_transform
+	hand.mode = XRToolsCollisionHand.CollisionHandMode.TELEPORT  # held on the part, not pushed off it
+	hand.add_target_override(anchor, 10)
+	set_pose(c, owner, "Pinch Large")
+	return anchor
+
+
+static func let_go(c: XRController3D, anchor: Node3D, owner: Object) -> void:
+	var hand := collision_hand(c)
+	hand.remove_target_override(anchor)
+	hand.mode = XRToolsCollisionHand.CollisionHandMode.COLLIDE
+	anchor.queue_free()
+	clear_pose(c, owner)
+
+
+static func squeezing(c: XRController3D, threshold := 0.5) -> bool:
+	return c.get_has_tracking_data() and maxf(c.get_float("grip"), c.get_float("trigger")) > threshold
+
+
+static func buzz(c: XRController3D, strength: float, seconds: float) -> void:
+	c.trigger_haptic_pulse("haptic", 0.0, strength, seconds, 0.0)
