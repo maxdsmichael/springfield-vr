@@ -318,19 +318,42 @@ func _knob_checks() -> void:
 	roll.call(10)
 	_squeeze(left_hand, at, false)
 	check("let go early, it springs back", absf(part.rotation.x) < 0.01)
-	knob.high = deg_to_rad(30)   # a tap: it turns between two stops
+	knob.high = deg_to_rad(90)   # a tap: between two stops it turns with the hand, half as far again
 	knob.low = 0.0
 	left_hand.global_basis = Basis.IDENTITY
 	_squeeze(left_hand, at, true)
 	roll.call(-25)
-	check("a knob at its stop strains and stays", clicks == [1, -1] and knob.angle == 0.0)
-	roll.call(0)
-	roll.call(25)
-	roll.call(50)
-	check("it turns as far as its other stop and no further", clicks == [1, -1, 1] and is_equal_approx(knob.angle, knob.high))
+	check("a knob at its stop stays", clicks == [1, -1] and knob.angle == 0.0)
+	roll.call(20)
+	check("between its stops a knob turns with the hand", absf(knob.angle - deg_to_rad(30)) < 0.01 and clicks.back() == 1)
+	roll.call(80)
+	check("it turns as far as its other stop and no further", is_equal_approx(knob.angle, knob.high))
+	roll.call(40)
+	check("and back the way it came", absf(knob.angle - deg_to_rad(60)) < 0.01 and clicks.back() == -1)
 	_squeeze(left_hand, at, false)
+	check("it stays where it is left", absf(part.rotation.x - deg_to_rad(60)) < 0.01)
 	left_hand.global_basis = Basis.IDENTITY
 	part.queue_free()
+
+	# An upright tap handle, taken with a level hand. The hand's own up is along the handle's axis,
+	# so only the turn of the whole hand can say how far it has turned.
+	var handle := Node3D.new()
+	add_child(handle)
+	handle.global_position = at + Vector3(0, 0, 1)   # clear of the knob above, which is still there this frame
+	var tap := Knob.new()
+	tap.axis = Vector3.UP
+	tap.low = 0.0
+	tap.high = deg_to_rad(90)
+	handle.add_child(tap)
+	_squeeze(left_hand, handle.global_position, true)
+	check("a hand takes the handle", tap.holder == left_hand)
+	for degrees in [40, 0]:
+		left_hand.global_basis = Basis(Vector3.UP, deg_to_rad(degrees))
+		tap._process(0.0)
+		check("an upright handle under a level hand turns to %d" % (degrees * 1.5), absf(tap.angle - deg_to_rad(degrees * 1.5)) < 0.01)
+	_squeeze(left_hand, handle.global_position, false)
+	left_hand.global_basis = Basis.IDENTITY
+	handle.queue_free()
 
 
 class HitListener extends Node:

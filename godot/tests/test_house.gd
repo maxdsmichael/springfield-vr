@@ -377,6 +377,15 @@ func _kitchen_things() -> void:
 	tap.run(false)
 	await _frames(72 * 5)
 	check("the tap off, the basin drains (%.3f l)" % basin.water, tap.water.flow == 0.0 and basin.water < 0.01)
+	var spout: Hinge = _holdable("moving spout")   # it swings across, and takes the water with it
+	spout.set_angle(deg_to_rad(50))
+	tap.run(true)
+	await _frames(72)
+	check("the spout swung across, water runs into the other basin (%.2f l)" % tap.basins[1].water, tap.basins[1].water > 0.05 and basin.water < 0.01)
+	tap.run(false)
+	spout.tidy()
+	await _frames(10)
+	check("tidied, the spout is back over the first basin", basin.catches(tap.water.global_position) > -INF)
 	var full := vessel.water
 	tumbler.body.global_transform = Transform3D(Basis(Vector3.RIGHT, PI) * Basis(Vector3.FORWARD, deg_to_rad(110)), floor_spot)
 	await _frames(108)

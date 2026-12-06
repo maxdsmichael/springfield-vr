@@ -51,8 +51,6 @@ The fridge and cupboard doors swing. The lamp and the fruit basket swing when st
 
 From a headset walkthrough (2026-12-06):
 
-- The tap turns on but its handles would not turn it off again. "Tidy the room" shut it.
-- The spout should swing from one basin to the other when pushed or held.
 - A glass is held with a flat hand beside it. The fingers should wrap round it (the roadmap has this for every held thing).
 
 - The wall phone and the corn-cob pattern on the curtains are missing: the game's kitchen has neither.
