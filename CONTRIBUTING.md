@@ -36,7 +36,7 @@ Build it, then check it. If the shots change, the check fails and tells you whic
 
 ## Adding a behaviour
 
-A behaviour is a script in `godot/behaviours/<name>.gd` that brings one prop to life. A prop gets it with `"behaviour": "<name>"` in its spec. See "Behaviours" in [docs/architecture.md](docs/architecture.md). Shared hand helpers are in `godot/lib/hands.gd`. Reuse Godot XR Tools before writing your own movement, grabbing or menus.
+A behaviour is a script in `godot/behaviours/<name>.gd` that brings one prop to life. A prop gets it with `"behaviour": "<name>"` in its spec. See "Behaviours" in [docs/architecture.md](docs/architecture.md). Grabbing, doors and carrying are shared parts, so a behaviour doesn't write its own: see [docs/interactions.md](docs/interactions.md). Shared hand helpers are in `godot/lib/hands.gd`. Reuse Godot XR Tools before writing your own movement, grabbing or menus.
 
 ## Easter eggs
 

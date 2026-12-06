@@ -33,6 +33,7 @@ house.json ──────────build.py──▶ godot/generated/house
 ```
 main.gd ── Settings (settings.gd) ── the menu (menu.gd)
    ├── House (house.gd) ── rooms, collision, ink, behaviours (behaviours/*.gd)
+   ├── Grabber (lib/interact/grabber.gd) ── what each hand holds
    └── Player (player.gd) ── head, hands, body (Godot XR Tools)
 ```
 
@@ -51,14 +52,18 @@ Defined in `godot/lib/layers.gd`:
 | 12 `HAND_WORLD` | the exact shape of everything (one box for `closed` things) | hands, and things you carry |
 | 13 `ITEMS` | loose things (records, sleeves) | other items |
 
+Two more layers are named for doors on joints and the hands you see; see "Things are physical" in [interactions.md](interactions.md).
+
 ## Behaviours
+
+Grabbing, hinges and carrying are shared parts, described in [interactions.md](interactions.md). Read that first: a behaviour adds only what is special about its prop.
 
 A behaviour is a script that brings one prop to life. Put it in `godot/behaviours/<name>.gd`, and give the prop `"behaviour": "<name>"` in its spec:
 
 ```gdscript
 extends Node3D
 
-var app: Node      # main.gd: app.hands, app.head, app.house
+var app: Node      # main.gd: app.hands, app.head, app.house, app.grabber
 var prop: Node3D   # the prop, with its split parts as children
 
 
@@ -78,7 +83,7 @@ func tidy() -> void:   # optional: "Tidy the room" in the menu puts things back
 - Use `godot/lib/hands.gd` for anything a hand does: fingertips, poses, taking hold of a part. `godot/lib/touch_points.gd` handles simple touch buttons, and `godot/lib/media.gd` finds the user's own files.
 - Outlines for things a behaviour makes itself: give them `app.house.ink_material` and add them to `app.house.ink_nodes`, so the Outlines setting covers them.
 
-`tv.gd` (push buttons and spring-loaded knobs) and `record_player.gd` (picking things up, pockets, hinges) are the worked examples.
+`tv.gd` (push buttons and spring-loaded knobs) and `record_player.gd` (picking things up, pockets, hinges) are the worked examples. Both were written before the shared parts and still do their own grabbing; they are being moved over (see interactions.md). Don't copy that part.
 
 ## Coordinates
 
@@ -91,6 +96,7 @@ A room point (x, y, z) is Godot (x, z, -y).
 
 ## Testing without a headset
 
+- `python tools/test_godot.py` checks the Grabber with fake hands.
 - `godot --headless --xr-mode off --path godot --quit-after 300` runs the app for a few seconds and prints its log: script errors, what the TV and record player found, and frame times.
 - Putting a file called `autostart` in the episodes or music folder switches the TV on, or puts a record on, at launch. The log then shows them playing.
 - On the Quest, `adb logcat -s godot` shows the same log. A `POSE` line every second gives head height, hand heights and frame rate.

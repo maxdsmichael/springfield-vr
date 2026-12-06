@@ -6,3 +6,5 @@ const WORLD := 1 << 0        # 1: walls, floors, ceilings: what the body always 
 const FURNITURE := 1 << 1    # 2: what the body bumps into while walking with the stick, but not when leaning
 const HAND_WORLD := 1 << 11  # 12: the exact shape of everything, felt only by hands
 const ITEMS := 1 << 12       # 13: loose things you can pick up and drop
+const MOVING := 1 << 13      # 14: doors and other things that hang on a joint (docs/interactions.md)
+const HANDS := 1 << 17       # 18: the hands you see. XR Tools puts them here itself

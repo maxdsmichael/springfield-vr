@@ -28,6 +28,16 @@ Choices the project has made, one line each, newest at the bottom of each sectio
 - R5. **Things in the hand aren't glued to it.** Physics pushes a held thing toward your hand, so it stops at furniture and walls, and the hand you see stays on it. Dropped or thrown things keep their speed and spin.
 - R6. **Hands take hold of what they grab.** On a knob, a lid or a record, the hand you see locks onto the part where it was and moves with it until you let go.
 
+## Interactions
+
+How this works is in [interactions.md](interactions.md).
+
+- I1. **One Grabber decides what each hand holds.** Behaviours never read the squeeze themselves. How grabbing feels is tuned in that one place.
+- I2. **Shared parts, switched on by the spec.** A hinge, a carried thing, a knob and a slide are each written once. A part gets one from its tag; a behaviour adds only what is special about its prop.
+- I3. **Things are physical: anything can push anything.** Doors hang on real hinges, so a thrown thing can swing one. Anything struck gets a `hit`.
+- I4. **XR Tools' pickable is not used for holding.** It freezes a thing while it is held, which breaks R5. R2 still stands for walking, turning, hands and the menu.
+- I5. **The names holdables send (`taken`, `released`, `hit` and each kind's own) are a promise.** Renaming or removing one is a decision, with a new line here.
+
 ## Media and rights
 
 - M1. **Your own files only.** The house is built from your own copy of the game; the TV and record player play your own media from the headset's storage. The repo holds none of it.

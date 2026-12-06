@@ -1,5 +1,6 @@
 {
-  "about": "The rooms the app loads, and where you start. Each room's own spec.json says where it sits (its offset).",
+  "about": "The rooms the app loads, and where you start. Each room's own spec.json says where it sits (its offset). The gym is the test room for interactions: it is built with the rest but loads alone (docs/interactions.md).",
   "rooms": ["tv-room", "kitchen"],
-  "spawn": {"room": "tv-room", "at": [2.1, 0.8], "facing": "north"}
+  "spawn": {"room": "tv-room", "at": [2.1, 0.8], "facing": "north"},
+  "gym": {"room": "gym", "at": [1.5, 0.6], "facing": "north"}
 }

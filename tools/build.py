@@ -1,6 +1,6 @@
 """Builds the house: the one command to run after changing a room spec.
 
-    python tools/build.py              every room in house.json
+    python tools/build.py              every room in house.json, and its test room (the gym)
     python tools/build.py tv-room      one room
 
 Steps: check the specs, import the game house from your own game files (once, or when the file
@@ -41,11 +41,15 @@ def build_room(room: str) -> bool:
 
 def write_house_manifest(house: dict) -> None:
     """What the app needs to know: which rooms to load and where you start, in Godot coordinates."""
-    spawn = house['spawn']
-    spec = json.loads((ROOMS / spawn['room'] / 'spec.json').read_text(encoding='utf-8'))
-    ox, oy = spec.get('offset', [0, 0])
-    x, y = spawn['at']
-    manifest = {'rooms': house['rooms'], 'spawn': [ox + x, 0.0, -(oy + y)], 'spawn_yaw': FACING_YAW[spawn['facing']]}
+    def start(spawn: dict) -> dict:
+        spec = json.loads((ROOMS / spawn['room'] / 'spec.json').read_text(encoding='utf-8'))
+        ox, oy = spec.get('offset', [0, 0])
+        x, y = spawn['at']
+        return {'spawn': [ox + x, 0.0, -(oy + y)], 'spawn_yaw': FACING_YAW[spawn['facing']]}
+
+    manifest = {'rooms': house['rooms'], **start(house['spawn'])}
+    if (GENERATED / house['gym']['room'] / 'room.glb').exists():   # the app can load it alone: see godot/house.gd
+        manifest['gym'] = {'room': house['gym']['room'], **start(house['gym'])}
     (GENERATED / 'house.json').write_text(json.dumps(manifest, indent=1), encoding='utf-8')
 
 
@@ -60,7 +64,7 @@ def import_into_godot() -> None:
 
 def main(rooms: list[str]) -> int:
     house = json.loads((ROOT / 'house.json').read_text(encoding='utf-8'))
-    rooms = rooms or house['rooms']
+    rooms = rooms or house['rooms'] + [house['gym']['room']]
     if validate.main(rooms) != 0:
         return 1
     import_game()
