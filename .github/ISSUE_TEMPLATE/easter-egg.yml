@@ -1,0 +1,40 @@
+name: Pitch an easter egg
+description: An idea for something to find in the house. It gets a yes here before anyone builds it.
+title: "Easter egg: "
+labels: [easter egg]
+body:
+  - type: input
+    id: room
+    attributes:
+      label: Where is it?
+      placeholder: Kitchen, the drawer left of the sink
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and how do you find it?
+      description: The ordinary thing you do (open, pick up, answer, look under), and what you get.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Where it's from
+      description: The episode it comes from, if any, with a timestamp. Links only.
+  - type: textarea
+    id: needs
+    attributes:
+      label: What it needs
+      description: New models, drawings or sounds, and who would make them. If it needs a line or a song from the show itself, say so.
+    validations:
+      required: true
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Ground rules
+      options:
+        - label: It's something the family would really own, in a place it would really be.
+          required: true
+        - label: Anything added to the repo for it will be my own work or CC BY / CC0, with no voice impressions of the cast.
+          required: true

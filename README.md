@@ -15,12 +15,21 @@ It runs standalone on a Meta Quest 3, or on a PC with a VR headset. Built with [
 >
 > **This repo contains no game files and no episodes.** The house is built on your computer from **your own copy** of *The Simpsons Game* (2007). The TV and record player play **your own** media files. See [docs/game-files.md](docs/game-files.md).
 
+## Goals
+
+- **Everything works.** The bar is *Half-Life: Alyx*. If something looks like you could pick it up, open it or switch it on, you should be able to, and it should feel right in your hands.
+- **The show's house, at real size.** The classic look of seasons 3 to 8, laid out like the show's floor plan and built at the size of a real house, so it feels like standing in it.
+- **Easter eggs, but not too many.** You find them by doing ordinary things: picking up the phone, opening a drawer, looking under the couch. A few per room, each one something the family would really have. Not a house covered in references.
+- **Nothing copyrighted in the repo.** Everything contributed is your own work, or under a licence that allows it (CC BY or CC0). Anything from the show or the game comes from the player's own copy.
+- **Comfortable on a Quest 3.** Standalone, at a steady frame rate, and easy to spend an hour in.
+- **Free forever.**
+
 ## Status
 
-- **TV room:** finished, with a working TV and record player.
+- **TV room:** done, with a working TV and record player.
 - **Kitchen:** first pass. The room and its furniture are in; nothing opens yet.
 
-The rest of the house is built room by room, and contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+The rest of the house, the yards, and then more of Springfield are in [ROADMAP.md](ROADMAP.md), with what each room is waiting on. Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## What you need
 

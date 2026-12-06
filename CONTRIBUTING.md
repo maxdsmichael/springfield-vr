@@ -4,7 +4,10 @@ Thanks for helping build the house. Most changes are one of these:
 
 - **A new room**, or more props in an existing one: a spec and a design sheet. No code needed.
 - **A new behaviour**: something a prop does, like the TV or the record player. One GDScript file.
+- **An easter egg**: pitched first, then built like any other behaviour.
 - **A fix** to the pipeline or the app.
+
+Rooms and easter eggs start as an issue ([room](../../issues/new?template=room.yml), [easter egg](../../issues/new?template=easter-egg.yml)), so ideas get a yes before anyone spends a weekend building them. [ROADMAP.md](ROADMAP.md) shows which rooms are open.
 
 Using Claude, Codex or another coding agent is welcome. Point it at [AGENTS.md](AGENTS.md) first, and review what it made the same way you'd review your own work.
 
@@ -34,6 +37,21 @@ Build it, then check it. If the shots change, the check fails and tells you whic
 ## Adding a behaviour
 
 A behaviour is a script in `godot/behaviours/<name>.gd` that brings one prop to life. A prop gets it with `"behaviour": "<name>"` in its spec. See "Behaviours" in [docs/architecture.md](docs/architecture.md). Shared hand helpers are in `godot/lib/hands.gd`. Reuse Godot XR Tools before writing your own movement, grabbing or menus.
+
+## Easter eggs
+
+1. **Pitch it** with the [easter egg issue form](../../issues/new?template=easter-egg.yml): where it is, how you find it, and what it needs.
+2. **If it fits**, it goes into the room's sheet, under "Easter eggs". The sheet is the list, so anyone can see when a room is getting crowded.
+3. **Then build it** like any behaviour, and link the issue in the PR.
+
+What fits:
+
+- **You find it by doing something ordinary**: answering the phone, opening a drawer, looking under the couch. Not by hunting for a glowing object.
+- **It's something the family would really own, where it would really be.**
+- **A few per room.** The house should feel lived in, not covered in references.
+- **It's made of things the repo can hold**: modelled, drawn or recorded by you, or CC BY / CC0. Nothing taken from the show or the game. Don't record impressions of the cast's voices either; those voices belong to the actors.
+
+An egg that needs a moment from the show itself, like a line of dialogue or a song, can't be added yet. Pitch it anyway: those pitches will shape how show clips get supported.
 
 ## Code style
 
