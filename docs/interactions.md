@@ -53,7 +53,7 @@ Each kind of holdable extends the base and moves its part while `holder` is set.
 |---|---|---|---|
 | Hinge | swings about a line, between limits, on a real physics joint. Nearly shut, it closes itself and latches | `"hinge"` on a moving part in the spec; every cupboard door has one | `opened`, `shut` |
 | Carried | a loose thing, pushed toward the hand by physics (R5), keeps its speed when thrown. Frozen where the room put it until first taken or struck | the tag `grabbable` on a prop or a box; a behaviour adds one to a body it makes itself | sends `hit` to what it strikes |
-| Knob | twists, with clicks | a `moving` part named in the spec | `turned` |
+| Knob | twists against a spring and clicks to the next position | `"knob"` on a moving part in the spec | `turned(steps)` |
 | Slide | moves along a line | a behaviour | `moved` |
 
 `godot/house.gd` gives parts their holdable from what the spec says (`_add_interactions`). So a cupboard door works because the spec says it is one. Nobody writes code for it. The format is in [room-spec.md](room-spec.md).
@@ -105,7 +105,7 @@ The fridge, the TV and the record player were written before this. Each still re
 
 1. Hinge: the fridge doors and the kitchen cupboards. *(done)*
 2. Carried: every `grabbable` prop in the house. *(done; the record player's own copy goes in step 4)*
-3. Knob: lifted out of the TV.
+3. Knob: lifted out of the TV. *(done)*
 4. The record player's lid, tone arm, album and pockets.
 
 Until a prop has moved, leave its grabbing as it is. Don't write a new behaviour the old way.

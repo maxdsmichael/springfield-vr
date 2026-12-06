@@ -28,8 +28,8 @@
      "fit": {"y": 0.9}, "at": {"y": 2.3, "flush": "west"},
      "split": [
        {"name": "tv screen", "swatch": [0.38, 0.43], "project": true, "colour": "#28332F"},
-       {"name": "moving tv knob top", "box": [[0.565, 2.60, 0.505], [0.635, 2.71, 0.605]]},
-       {"name": "moving tv knob bottom", "box": [[0.565, 2.60, 0.395], [0.635, 2.71, 0.485]]},
+       {"name": "moving tv knob top", "box": [[0.565, 2.60, 0.505], [0.635, 2.71, 0.605]], "knob": {"axis": [1, 0, 0]}},
+       {"name": "moving tv knob bottom", "box": [[0.565, 2.60, 0.395], [0.635, 2.71, 0.485]], "knob": {"axis": [1, 0, 0]}},
        {"name": "moving tv button left", "box": [[0.50, 2.29, 0.70], [0.56, 2.36, 0.76]]},
        {"name": "moving tv button right", "box": [[0.51, 2.37, 0.70], [0.57, 2.44, 0.76]]}
      ]},

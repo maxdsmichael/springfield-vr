@@ -83,6 +83,12 @@ func _add_interactions(node: Node3D) -> void:
 		var hinge := Hinge.new()
 		node.add_child(hinge)
 		hinge.build(Vector3(h[0], h[2], -h[1]), Vector3(h[3], h[5], -h[4]), info.swing, _solids)
+	elif info.has("knob"):
+		var k: Array = info.knob
+		var knob := Knob.new()
+		knob.axis = Vector3(k[0], k[2], -k[1])
+		knob.detent = deg_to_rad(k[3])
+		node.add_child(knob)
 	elif _loose(info):
 		# Big loose things still stop the body while it walks, like other furniture.
 		Carried.make(node as MeshInstance3D, _solids, Layers.FURNITURE if info.get("solid", true) else 0)
