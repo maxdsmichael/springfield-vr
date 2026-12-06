@@ -68,27 +68,6 @@ def after(first: list[float], second: list[float], gap: float) -> list[float]:
     return out
 
 
-def crash(rng: random.Random) -> list[float]:
-    """Glass breaking: a burst of noise, then a scatter of small high bells as the pieces land."""
-    out = [0.8 * math.exp(-i / RATE * 60) * rng.uniform(-1, 1) for i in range(int(RATE * 0.7))]
-    for _ in range(12):
-        out = after(out, [0.5 * s for s in bell(0.3, rng.uniform(2400, 6500), rng.uniform(18, 40))], rng.uniform(0.0, 0.3))
-    return out
-
-
-def running(seconds: float, rng: random.Random) -> list[float]:
-    """Running water: hiss with a wandering gurgle under it. The end is blended into the start, so it loops with no seam."""
-    n, blend = int(RATE * seconds), int(RATE * 0.2)
-    out, slow, fast = [], 0.0, 0.0
-    for i in range(n + blend):
-        white = rng.uniform(-1, 1)
-        fast = 0.5 * fast + 0.5 * white        # the hiss: noise with the top taken off...
-        slow = 0.97 * slow + 0.03 * white      # ...and with the bottom taken off too
-        gurgle = 0.6 + 0.4 * math.sin(2 * math.pi * 7 * i / RATE + 3 * math.sin(2 * math.pi * 1.3 * i / RATE))
-        out.append(0.6 * (fast - slow) * gurgle)
-    return [out[i] if i >= blend else (out[i] * i + out[n + i] * (blend - i)) / blend for i in range(n)]
-
-
 # Touch-tone keys: each is a low and a high pitch together (the standard telephone pairs).
 KEY_PITCHES = {'1': (697, 1209), '2': (697, 1336), '3': (697, 1477), '4': (770, 1209), '5': (770, 1336),
                '6': (770, 1477), '7': (852, 1209), '8': (852, 1336), '9': (852, 1477), 'star': (941, 1209),
@@ -102,8 +81,7 @@ if __name__ == '__main__':
     write('dial_tone.wav', [s for s in tones(1.0, 350, 440)])   # North American dial tone; 1 s loops cleanly
     write('toaster_down.wav', click(0.1, 300, 50, 0.6, rng))                                  # the lever catches
     write('toaster_pop.wav', after(click(0.12, 520, 40, 0.8, rng), bell(0.9, 2093, 5), 0.03))   # the spring, then the ding
-    write('break_glass.wav', crash(rng))   # the landing sounds are recordings: godot/sounds/README.md
-    write('water_run.wav', running(2.0, rng))
+    # Landing, breaking and running water are recordings: godot/sounds/README.md
     for key, pitches in KEY_PITCHES.items():
         write(f'key_{key}.wav', tones(0.15, *pitches))
     print('wrote', ', '.join(p.name for p in sorted(OUT.glob('*.wav'))))

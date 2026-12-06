@@ -20,12 +20,12 @@ These are checked and cleared for use, but not used yet:
 
 ## Sounds in this repo
 
-Every sound in `godot/sounds/` is listed in [its README](godot/sounds/README.md). The landing sounds are from [Impact Sounds](https://kenney.nl/assets/impact-sounds) by Kenney, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The rest are made from scratch by `tools/make_sounds.py`.
+Every sound in `godot/sounds/` is listed in [its README](godot/sounds/README.md). The landing sounds are from [Impact Sounds](https://kenney.nl/assets/impact-sounds) by Kenney ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)), breaking glass is [Glass Break](https://opengameart.org/content/glass-break) by Till Behrend (CC0), and running water is [Faucet water into sink](https://commons.wikimedia.org/wiki/File:Faucet_water_into_sink.ogg) by stephan (public domain). The rest are made from scratch by `tools/make_sounds.py`.
 
 ## Made for this project
 
 - `rooms/tv-room/textures/sailboat.png`: the sailboat painting, redrawn from plain shapes by `tools/draw_sailboat.py`.
-- `godot/sounds/*.wav`: clicks, TV static, the phone's tones, the toaster, running water and breaking glass, made from scratch by `tools/make_sounds.py`.
+- `godot/sounds/*.wav`: clicks, TV static, the phone's tones and the toaster, made from scratch by `tools/make_sounds.py`.
 - `godot/textures/phone_keypad.png`: the phone's keypad, drawn from scratch by `tools/draw_keypad.py`.
 
 ## Not in this repo: you supply these

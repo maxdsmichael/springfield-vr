@@ -80,6 +80,8 @@ func _ready() -> void:
 	if _sound.stream is AudioStreamWAV:   # it runs for as long as the water does
 		_sound.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		_sound.stream.loop_end = int(_sound.stream.get_length() * _sound.stream.mix_rate)
+	elif _sound.stream is AudioStreamOggVorbis:
+		_sound.stream.loop = true
 	_sound.unit_size = 1.5
 	for made: Node3D in [_column, _splash, _sound]:
 		made.top_level = true   # placed in the world, whichever way the spout or cup is turned

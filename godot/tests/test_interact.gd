@@ -55,6 +55,10 @@ func _ready() -> void:
 	_grip_checks()
 	_knob_checks()
 
+	for file in DirAccess.get_files_at("res://sounds"):   # a recording that will not load is silent, so nobody would notice
+		if file.get_extension() in ["ogg", "wav"]:
+			check("the sound %s loads" % file, Sounds.stream(file.get_basename()) != null)
+	check("running water is a recording that loops", Sounds.stream("water_run") is AudioStreamOggVorbis)
 	print("INTERACT %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
 	get_tree().quit(1 if failed else 0)
 
