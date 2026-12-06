@@ -1,5 +1,5 @@
 # Drives the real house with fake hands, without a headset: the record player, the fridge, a chair,
-# the kettle and a TV knob. Needs a built house (tools/build.py). Run by tools/test_godot.py, or:
+# the coffee maker and a TV knob. Needs a built house (tools/build.py). Run by tools/test_godot.py, or:
 #   godot --headless --xr-mode off --path godot res://tests/test_house.tscn -- --media <this folder>/media
 # The hands are the player's own controllers, which stay wherever the test puts them when nothing tracks them.
 extends Node3D
@@ -166,8 +166,8 @@ func _loose_things() -> void:
 	var rests := chair.body.global_transform * chair.box.get_center()
 	check("let go, it lands on the floor (its middle is %.2f m up)" % rests.y, rests.y > 0.15 and rests.y < 0.7)
 
-	# The kettle lifted off the counter and put back stays on the counter.
-	var kettle: Carried = _holdable("Loose kettle")
+	# The coffee maker lifted off the counter and put back stays on the counter.
+	var kettle: Carried = _holdable("Loose coffee maker")
 	var home := kettle.body.global_position
 	var body_middle := kettle.body.global_transform * kettle.box.get_center()
 	await _go(left, body_middle + Vector3(-0.3, 0.3, 0))
@@ -176,7 +176,7 @@ func _loose_things() -> void:
 	await _go(left, body_middle + Vector3(0, 0.1, 0), 15)
 	await _grip(left, false)
 	await _frames(60)
-	check("the kettle put down stays on the counter (%.2f m, was %.2f)" % [kettle.body.global_position.y, home.y], absf(kettle.body.global_position.y - home.y) < 0.05)
+	check("the coffee maker put down stays on the counter (%.2f m, was %.2f)" % [kettle.body.global_position.y, home.y], absf(kettle.body.global_position.y - home.y) < 0.05)
 	await _go(left, Vector3(2, 1.5, -2))
 
 
@@ -268,6 +268,45 @@ func _kitchen_things() -> void:
 		check("let go, it falls and comes to rest above the floor (%.2f m up)" % thing.body.global_position.y, thing.body.global_position.y > 0.0 and thing.body.global_position.y < 1.2)
 	await _go(left, Vector3(6, 1.5, -2), 30)
 
+	# A cup on the floor is nothing the walking body can climb, and it is made of something.
+	var cup: Carried = _holdable("Loose cup")
+	check("a loose cup is not ground the body stands on", cup.body.collision_layer & (Layers.WORLD | Layers.FURNITURE) == 0)
+	check("a cup is ceramic: it lands dead (%.2f kg)" % cup.body.mass, cup.body.physics_material_override.bounce < 0.2 and cup.body.mass >= 0.05)
+	check("a chair still stops the walking body", _holdable("Loose chair south").body.collision_layer & Layers.FURNITURE != 0)
+
+	# The pot sits in the coffee maker and goes where it goes, until a hand takes it.
+	var maker: Carried = _holdable("Loose coffee maker")
+	var pot: Carried = _holdable("Loose coffee pot")
+	maker.tidy()
+	pot.tidy()
+	await _frames(5)
+	var apart := pot.body.global_position - maker.body.global_position
+	var top := maker.body.global_transform * (maker.box.get_center() + Vector3(0, maker.box.size.y * 0.5, 0))
+	await _go(left, top + Vector3(0, 0.3, 0), 30)
+	await _go(left, top)
+	await _grip(left, true)
+	await _go(left, top + Vector3(0, 0.2, 0), 20)
+	await _frames(10)
+	check("a hand lifts the coffee maker by its top", maker.holder == left)
+	check("the pot rides in it", (pot.body.global_position - maker.body.global_position).distance_to(apart) < 0.02)
+	await _go(left, top + Vector3(0, 0.02, 0), 40)
+	await _grip(left, false)
+	await _frames(60)
+	var glass := pot.body.global_transform * pot.box.get_center()
+	await _go(left, glass + Vector3(-0.3, 0, 0), 30)
+	await _go(left, glass)
+	await _grip(left, true)
+	await _go(left, glass + Vector3(-0.3, 0.1, 0), 20)
+	check("a hand takes the pot out of the coffee maker", pot.holder == left and pot.seat == null and pot.body.global_position.distance_to(maker.body.global_position) > 0.2)
+	await _grip(left, false)
+	await _frames(30)
+	await _go(left, Vector3(6, 1.5, -2), 30)
+
+	# What moves carries its own outline: none is left behind on the wall or in the air.
+	for part_name in ["lamp shade", "light switch"]:
+		var part: Node = app.house.get_node("kitchen").find_child(part_name, true, false)
+		check("the %s carries its own outline" % part_name, part.find_children("Ink*", "MeshInstance3D", false, false).size() == 1)
+
 	# Cloth. The rag on the oven door comes away in the hand, and dropped it lies on the floor.
 	var rag: Cloth = _holdable("moving oven rag")
 	var hem: Vector3 = rag.soft.get_point_transform(rag._foot)
@@ -303,7 +342,7 @@ func _kitchen_things() -> void:
 	check("let go, it hangs straight again (%.2f m off)" % curtain.soft.get_point_transform(curtain._foot).distance_to(hem), curtain.soft.get_point_transform(curtain._foot).distance_to(hem) < 0.06)
 
 	# Things that swing: knocked, they move; left alone, they come back to rest where they were.
-	for body_name in ["Swinging hanging lamp", "Swinging hanging fruit basket", "Swinging moving plant leaves"]:
+	for body_name in ["Swinging hanging lamp", "Swinging hanging fruit basket", "Swinging moving plant stem", "Swinging moving plant leaf top"]:
 		var body := app.house.find_child(body_name, true, false) as RigidBody3D
 		check("%s is there" % body_name, body != null)
 		if body == null:

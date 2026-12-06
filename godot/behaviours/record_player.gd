@@ -45,10 +45,13 @@ const STYLUS := Vector3(0.0289, 0.915, 0.1072)      # the needle, with the arm a
 const DECK := Vector3(-0.1315, 0.898, -0.0045)      # the game's player is hollow under its lid: a deck goes here
 const DECK_SIZE := Vector2(0.49, 0.34)
 const BODY_HEIGHT := 0.098   # the player's body, shelf top to deck
+const DISPLAY := Vector3(-0.0075, 0.863, 0.1693)     # the middle of the window in the front panel, a hair in front of the panel
+const DISPLAY_SIZE := Vector2(0.183, 0.024)
 const STAND := Vector3(0.35, 0.799, -0.06)          # the "now playing" stand, middle of its base
 
 const GRAB := 0.09                  # how near a hand must be to take something
 const LID_OPEN := deg_to_rad(40.0)  # the lid must be up this far to reach the platter
+const LID_CLEAR := 0.45               # how solid the lid looks: 0 is not there, 1 hides the record
 const RPM := 33.33
 const RECORD_EDGE := 0.145          # needle this far from the spindle: start of the record
 const RECORD_LABEL := 0.062         # and this far: the label
@@ -99,21 +102,14 @@ func setup(prop: Node3D, main: Node) -> void:
 	assert(shelf.global_basis.is_equal_approx(Basis.IDENTITY), "record_player: the shelf must not be rotated for now")
 	lid = _part("moving record lid")
 	lid_hinge = lid.find_children("*", "Hinge", false, false)[0]
-	# The lid is an open shell: paint its inside too, or you would see through it from underneath.
+	# The lid is a dust cover of smoked clear plastic: you see the record turning under it.
 	var shell := lid as MeshInstance3D
 	for i in shell.mesh.get_surface_count():
-		var both_sides: BaseMaterial3D = shell.get_active_material(i).duplicate()
-		both_sides.cull_mode = BaseMaterial3D.CULL_DISABLED
-		shell.set_surface_override_material(i, both_sides)
-	# Its top is pale glass from above. Underneath it gets a lining in the player's own colour.
-	var lining := MeshInstance3D.new()
-	lining.mesh = PlaneMesh.new()
-	var shell_box := shell.mesh.get_aabb()
-	lining.mesh.size = Vector2(shell_box.size.x - 0.012, shell_box.size.z - 0.03)
-	lining.mesh.flip_faces = true
-	lining.position = Vector3(shell_box.get_center().x, shell_box.end.y - 0.006, shell_box.get_center().z)
-	lining.material_override = _paint(Color(0.17, 0.45, 0.52), null)
-	shell.add_child(lining)
+		var smoked: BaseMaterial3D = shell.get_active_material(i).duplicate()
+		smoked.cull_mode = BaseMaterial3D.CULL_DISABLED
+		smoked.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smoked.albedo_color.a = LID_CLEAR
+		shell.set_surface_override_material(i, smoked)
 	arm = _part("moving tone arm")
 	arm_rest = arm.global_transform
 	var points := {}
@@ -171,10 +167,10 @@ func _speakers() -> void:
 	add_child(p)
 	players.append(p)
 	players[0].finished.connect(_track_ended)
-	# The track's name glows on the long strip on the player's front, over the four buttons.
-	readout = Readout.new(Vector2(0.2, 0.024), 18)
+	# The track's name glows in the window of the front panel, over the four buttons: in the panel, not in front of it.
+	readout = Readout.new(DISPLAY_SIZE, 18)
 	add_child(readout)
-	readout.global_position = _at(Vector3((BUTTONS.previous.x + BUTTONS.next.x) / 2.0, BUTTONS.play.y + 0.042, BUTTONS.play.z + 0.001))
+	readout.global_position = _at(DISPLAY)
 	readout.global_basis = shelf.global_basis
 
 

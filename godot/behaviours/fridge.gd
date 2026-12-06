@@ -5,8 +5,9 @@
 #   "fridge front"                                 the game's solid wall behind the doors, which is hidden
 #
 # The doors swing on hinges given in the spec (lib/interact/hinge.gd): this script never touches the
-# hands. It adds what is the fridge's own: a pale liner with shelves inside, and the click as a door
-# shuts. Nothing in there can be picked up yet.
+# hands. It adds what is the fridge's own: a pale liner with shelves inside, the cabinet's front face
+# round the two openings (so nothing shows through the gaps round the shut doors), and the click as a
+# door shuts. Nothing in there can be picked up yet.
 extends Node3D
 
 const WALL := 0.035                  # thickness of the cabinet around the liner
@@ -26,6 +27,8 @@ func setup(prop: Node3D, main: Node) -> void:
 	if front:
 		front.visible = false
 	var cabinet: AABB = fridge.global_transform * (fridge as MeshInstance3D).mesh.get_aabb()
+	var face: AABB = front.global_transform * (front as MeshInstance3D).mesh.get_aabb()
+	var openings := []
 	click = AudioStreamPlayer3D.new()
 	click.stream = load("res://sounds/knob_click.wav")
 	add_child(click)
@@ -33,16 +36,35 @@ func setup(prop: Node3D, main: Node) -> void:
 		var node := fridge.find_child(spec[0], true, false) as MeshInstance3D
 		assert(node != null, "fridge: the prop has no part called \"%s\"" % spec[0])
 		var box: AABB = node.global_transform * node.mesh.get_aabb()
-		_inside(box, cabinet, spec[1])
+		face = face.merge(box.grow(-0.004))
+		openings.append(_inside(box, cabinet, spec[1]))
 		var hinge: Hinge = node.find_children("*", "Hinge", false, false)[0]
 		hinge.shut.connect(click.play)
 		if FileAccess.file_exists(Media.QUEST_DIR + "fridge_open"):   # test hook, like the TV's autostart: both doors start open
 			hinge.set_angle(deg_to_rad(80.0))
 	click.global_position = fridge.global_position + Vector3(0, 1.0, 0)
+	# The front face: bands across, under, between and over the openings, and a strip down each side of each.
+	var x: float = openings[0][0].x
+	var up := face.position.y
+	for opening in openings + [[Vector3(0, face.end.y, 0)]]:
+		_slab(Vector3(x, up, face.position.z), Vector3(x, opening[0].y, face.end.z))
+		if opening.size() == 2:
+			_slab(Vector3(x, opening[0].y, face.position.z), Vector3(x, opening[1].y, opening[0].z))
+			_slab(Vector3(x, opening[0].y, opening[1].z), Vector3(x, opening[1].y, face.end.z))
+			up = opening[1].y
 
 
-# The compartment behind a door: a pale box seen from inside, with shelves.
-func _inside(door: AABB, cabinet: AABB, shelves: int) -> void:
+func _slab(low: Vector3, high: Vector3) -> void:
+	var slab := MeshInstance3D.new()
+	slab.mesh = BoxMesh.new()
+	slab.mesh.size = high - low + Vector3(0.004, 0, 0)
+	slab.material_override = _paint(LINER)
+	add_child(slab)
+	slab.global_position = (low + high) / 2.0
+
+
+# The compartment behind a door: a pale box seen from inside, with shelves. Returns its low and high corners.
+func _inside(door: AABB, cabinet: AABB, shelves: int) -> Array:
 	var low := Vector3(door.end.x + 0.002, door.position.y + WALL, door.position.z + WALL + 0.02)
 	var high := Vector3(cabinet.end.x - WALL, door.end.y - WALL, door.end.z - WALL)
 	var liner := MeshInstance3D.new()
@@ -64,6 +86,7 @@ func _inside(door: AABB, cabinet: AABB, shelves: int) -> void:
 		outline.material_override = app.house.ink_material
 		shelf.add_child(outline)
 		app.house.ink_nodes.append(outline)
+	return [low, high]
 
 
 func _paint(colour: Color) -> StandardMaterial3D:

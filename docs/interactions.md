@@ -64,6 +64,10 @@ One more part is not held at all. **Swinging** (`godot/lib/interact/swinging.gd`
 
 A piece of a prop becomes a Carried thing of its own with `"loose": true` in its split (plates in a rack, shakers on the stove).
 
+**What things are made of.** Every Carried thing has a material (`"material"` in the spec, `godot/lib/matter.gd`): it sets how heavy it is, how much it bounces and how it slides. A thing over 1.5 kg lags behind the hand, more the heavier it is. Only loose things taller than 40 cm stop the walking body; smaller ones on the floor are walked through, so nothing trips or lifts you.
+
+**A thing in a thing.** A loose part of a loose prop sits in it (the pot in the coffee maker). It rides along until a hand takes it, or until its seat strikes something hard. A hand right on it takes it; anywhere else takes the prop.
+
 A behaviour with a motion nobody else has uses a plain `Holdable` with its own `measure` and `allowed`, and moves the part itself while it is held. The record player's tone arm, the album's opening edge and things sliding in pockets work this way (`_grip` in `record_player.gd`). If a second prop needs the same motion, it becomes a kind of its own.
 
 `godot/house.gd` gives parts their holdable from what the spec says (`_add_interactions`). So a cupboard door works because the spec says it is one. Nobody writes code for it. The format is in [room-spec.md](room-spec.md).
@@ -143,12 +147,16 @@ Check these in the headset after changing anything about grabbing. They describe
 
 **Kitchen**
 - The plates and the cup come out of the dish rack, and the salt and pepper off the stove. They can be thrown.
-- Bat the hanging lamp or the fruit basket: it swings, and settles in about ten seconds. The plant's leaves in the TV room spring back.
+- Bat the hanging lamp or the fruit basket: it swings, and settles in about ten seconds. Its black outlines swing with it.
+- The plant in the TV room: each leaf moves by itself and springs back, and the whole plant sways a little.
+- The pot comes out of the coffee maker. Take the coffee maker by its top and the pot rides along; throw it and the pot flies out.
+- A cup dropped on the floor lands dead; walk over it and nothing lifts you. A chair is heavy in the hand and lags a little.
+- The fridge, doors shut: no gap shows the inside or the wall behind.
 - The curtains give when a hand goes through them. Take one, pull it aside, let go: it falls back.
 - Take the rag off the oven door, or knock it: it comes off and lies where it lands. "Tidy the room" hangs it back.
 
 **Light switches**
-- Touch one with a fingertip, or throw something at it: the room goes dark, or light again. The TV picture stays bright.
+- Touch one with a fingertip, or throw something at it: the room goes dark, or light again. The TV picture stays bright. The plate turns over, outline and all.
 
 **Record player**
 - Take the album off its stand. Hold it, take its open edge with the other hand: pull and a sleeve slides out, lift and the cover opens like a book.
