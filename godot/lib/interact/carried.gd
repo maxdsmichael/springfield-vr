@@ -30,6 +30,7 @@ const LEFT_BEHIND := 0.25    # caught on something, this far behind the hand, it
 const HIT_SPEED := 0.6       # metres a second: slower touches are not a hit
 const THROWS_OFF := 1.5     # metres a second: striking something this fast, it loses what sits on it
 const KEEPS_UP := 1.5        # kilograms: up to this it follows the hand at once; heavier things lag
+const PALM_OUT := 0.08      # metres: a palm this far inside a thing or less is put on its outside. Further in, it is a big hollow thing (a chair)
 const BIG := 0.4             # metres: taller loose things stop the walking body. Smaller ones would trip it
 
 var has_place := false       # it goes back into its place when let go near it: loose parts of a prop
@@ -113,6 +114,22 @@ func can_take(_hand: XRController3D) -> bool:   # also out of the other hand
 	return true
 
 
+# The palm goes on the outside of the thing, on the side the hand came from: a cup is held round its
+# side, not with the fingers inside it.
+func grip_at(hand: Transform3D) -> Transform3D:
+	var to_body := body.global_transform.affine_inverse()
+	var palm := to_body * (hand * Hands.PALM) - box.get_center()
+	var wrist := to_body * hand.origin - box.get_center()
+	var half := box.size / 2.0
+	var side := (wrist.abs() / half.max(Vector3.ONE * 0.001)).max_axis_index()   # the face the hand is nearest
+	var out := half[side] + 0.005 - absf(palm[side])
+	if out <= 0.0 or out > PALM_OUT:
+		return hand
+	var shift := Vector3.ZERO
+	shift[side] = out * signf(wrist[side])
+	return hand.translated(body.global_basis * shift)
+
+
 func tidy() -> void:
 	seat = _seat_home
 	body.freeze = true
@@ -122,17 +139,17 @@ func tidy() -> void:
 
 
 func _on_taken(c: XRController3D) -> void:
-	var seen := Hands.collision_hand(c)
-	_grip = (seen if seen else c).global_transform.affine_inverse() * body.global_transform
+	_grip = c.global_transform.affine_inverse() * body.global_transform   # from your real hand: taken, it stays just where it is, however far the hand you see was held back
 	seat = null
 	body.freeze = false
 	body.gravity_scale = 0.0
 
 
-func _on_released(_c: XRController3D) -> void:
+func _on_released(c: XRController3D) -> void:
 	body.gravity_scale = 1.0
 	var place := _seat_home.body.global_transform * _on_seat if _seat_home else _home   # on its seat, wherever that has gone
-	if has_place and body.global_position.distance_to(place.origin) < PLACE_NEAR:
+	# Measured to where your real hand has it: the thing itself may be held off by the very cradle it sits in.
+	if has_place and (c.global_transform * _grip).origin.distance_to(place.origin) < PLACE_NEAR:
 		seat = _seat_home
 		body.freeze = true
 		body.global_transform = place

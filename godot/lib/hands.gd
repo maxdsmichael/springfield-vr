@@ -77,11 +77,11 @@ static func clear_pose(c: XRController3D, owner: Object) -> void:
 # The hand you see takes hold of `part` exactly where it is now, closes around it, and from then on moves
 # with the part instead of the controller (the way hands lock onto things in most VR games). Returns the
 # anchor, which let_go needs.
-static func hold_on(c: XRController3D, part: Node3D, owner: Object) -> Node3D:
+static func hold_on(c: XRController3D, part: Node3D, owner: Object, at := Transform3D.IDENTITY) -> Node3D:
 	var hand := collision_hand(c)
 	var anchor := Node3D.new()
 	part.add_child(anchor)
-	anchor.global_transform = hand.global_transform
+	anchor.global_transform = hand.global_transform if at == Transform3D.IDENTITY else at   # `at`: somewhere a little off, chosen by the thing
 	hand.mode = XRToolsCollisionHand.CollisionHandMode.TELEPORT  # held on the part, not pushed off it
 	hand.add_target_override(anchor, 10)
 	set_pose(c, owner, HOLDING)

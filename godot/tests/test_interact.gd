@@ -52,6 +52,7 @@ func _ready() -> void:
 	await _carried_checks()
 	await _cloth_checks()
 	await _button_checks()
+	_grip_checks()
 	_knob_checks()
 
 	print("INTERACT %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
@@ -171,6 +172,20 @@ func _carried_checks() -> void:
 
 
 # A curtain 0.5 m wide and 1.2 m long, facing +z, with a wall 10 cm behind it.
+# The hand you see takes hold of a small thing from outside it.
+func _grip_checks() -> void:
+	var cup := _loose_cube(Vector3(8, 1, 0))   # a 10 cm cube
+	var carried: Carried = cup.get_meta("holdable")
+	var hand := Transform3D(Basis.IDENTITY, Vector3(8.03, 1, 0) - Hands.PALM)   # its palm is 2 cm inside the cube's east face
+	var placed := carried.grip_at(hand)
+	var palm := placed * Hands.PALM - cup.global_position
+	check("a hand reaching into a cup holds it from outside (palm %.3f m from its middle)" % palm.length(),
+			maxf(absf(palm.x), maxf(absf(palm.y), absf(palm.z))) > 0.05 and placed.origin.distance_to(hand.origin) < 0.08)
+	var far := Transform3D(Basis.IDENTITY, Vector3(8.3, 1, 0))
+	check("a hand not in it is left where it is", carried.grip_at(far) == far)
+	cup.free()
+
+
 func _cloth_checks() -> void:
 	var origin := Vector3(10, 2, 10)
 	var pattern := MeshInstance3D.new()

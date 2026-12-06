@@ -57,6 +57,12 @@ static func strike(collider: Node, by: Node3D, at: Vector3, speed: float) -> voi
 		prop = prop.get_parent()
 
 
+# Where the hand you see sits on this thing when it takes it, given where the hand is now. Loose
+# things put it on their outside (a cup is held, not worn). The default: just where it is.
+func grip_at(hand: Transform3D) -> Transform3D:
+	return hand
+
+
 # The hand you see is locked onto the thing it holds, so it must not also push it: a kind whose body
 # hands can push (a door, a leaf) calls this when taken...
 func let_pass(c: XRController3D, body: PhysicsBody3D) -> void:
