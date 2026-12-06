@@ -87,4 +87,4 @@ Every room is a JSON spec: its size, walls, openings, colours, and which props g
 
 ## Credits and licence
 
-Code: [MIT](LICENSE). Third-party models and software: [CREDITS.md](CREDITS.md).
+The code and docs written for this project are [MIT](LICENSE). That doesn't cover *The Simpsons*, the game files or media you supply, or the third-party models and software in [CREDITS.md](CREDITS.md), which keep their own licences.
