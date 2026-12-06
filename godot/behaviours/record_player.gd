@@ -8,7 +8,7 @@
 # Music plays from props called "speaker left" and "speaker right" in the same room, if there are any.
 #
 # Everything is done by hand, with grip or trigger, the way a real gatefold album works:
-#   - the album stands in the shelf's bottom right compartment: take it out
+#   - the album stands on the "now playing" stand beside the player: take it off
 #   - it has two pockets, in the front cover (disc one) and the back (disc two), open at the edge opposite
 #     the spine. Hold the album and take that edge with the other hand: pull outward and a sleeve slides
 #     out (from the side your hand is on), lift and the cover swings open like a book. Open, the two
@@ -41,11 +41,9 @@ const DECK := Vector3(-0.1315, 0.898, -0.0045)      # the game's player is hollo
 const DECK_SIZE := Vector2(0.49, 0.34)
 const LEFT_BEHIND := 0.25     # a held thing this far from the hand is caught on something
 const BODY_HEIGHT := 0.098   # the player's body, shelf top to deck
-const HOME := Vector3(0.213, 0.212, -0.01)          # the album's place: upright in the bottom right compartment
-const HOME_BASIS := Basis(Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, -1, 0))   # spine toward the room
 const STAND := Vector3(0.35, 0.799, -0.06)          # the "now playing" stand, middle of its base
 
-const GRAB := 0.06                  # how near a hand must be to take something
+const GRAB := 0.09                  # how near a hand must be to take something
 const LID_OPEN := deg_to_rad(40.0)  # the lid must be up this far to reach the platter
 const LID_MAX := deg_to_rad(75.0)   # as far as it goes before its back touches the window frame
 const RPM := 33.33
@@ -89,6 +87,8 @@ var paused := false
 var track := 0               # within the disc on the platter
 var held := {}               # controller -> {kind: "item" / "slide" / "edge" / "cover" / "lid" / "arm", ...}
 var was_squeezing := {}
+var grab_window := {}        # see Hands.wants_to_grab
+var in_reach := {}           # controller -> whether a loose thing is within reach
 
 
 func setup(prop: Node3D, main: Node) -> void:
@@ -97,6 +97,21 @@ func setup(prop: Node3D, main: Node) -> void:
 	assert(shelf.global_basis.is_equal_approx(Basis.IDENTITY), "record_player: the shelf must not be rotated for now")
 	lid = _part("moving record lid")
 	lid_rest = lid.global_transform
+	# The lid is an open shell: paint its inside too, or you would see through it from underneath.
+	var shell := lid as MeshInstance3D
+	for i in shell.mesh.get_surface_count():
+		var both_sides: BaseMaterial3D = shell.get_active_material(i).duplicate()
+		both_sides.cull_mode = BaseMaterial3D.CULL_DISABLED
+		shell.set_surface_override_material(i, both_sides)
+	# Its top is pale glass from above. Underneath it gets a lining in the player's own colour.
+	var lining := MeshInstance3D.new()
+	lining.mesh = PlaneMesh.new()
+	var shell_box := shell.mesh.get_aabb()
+	lining.mesh.size = Vector2(shell_box.size.x - 0.012, shell_box.size.z - 0.03)
+	lining.mesh.flip_faces = true
+	lining.position = Vector3(shell_box.get_center().x, shell_box.end.y - 0.006, shell_box.get_center().z)
+	lining.material_override = _paint(Color(0.17, 0.45, 0.52), null)
+	shell.add_child(lining)
 	arm = _part("moving tone arm")
 	arm_rest = arm.global_transform
 	var points := {}
@@ -430,8 +445,9 @@ func tidy() -> void:
 	for it: Dictionary in items:
 		_leave(it)
 		it.body.gravity_scale = 1.0
-	album.body.freeze = true
-	album.body.global_transform = Transform3D(HOME_BASIS, _at(HOME))
+	album.body.freeze = true   # its place is on the stand, at hand height: down in the shelf it was hard to reach and to take
+	on_stand.append(album)
+	_restack()
 	for i in discs.size():
 		_enter(sleeves[i], album.pockets[i], 0.0)
 		_enter(discs[i], sleeves[i].pockets[0], 0.0)
@@ -572,8 +588,7 @@ func _let_go(c: XRController3D) -> void:   # the hand you see goes back to follo
 # Squeezed: take, in this order, the tone arm, the lid, something peeking out of a pocket, the opening
 # edge of an album or sleeve the other hand holds, or the nearest loose thing. Tested at the palm and the fingertip.
 func _grab(c: XRController3D) -> void:
-	var pts := [c.global_position, Hands.fingertip(c)]
-	var near := func(dist: Callable) -> float: return minf(dist.call(pts[0]), dist.call(pts[1]))
+	var near := func(dist: Callable) -> float: return Hands.reach(c, dist)
 	var lid_up := lid_angle > LID_OPEN
 	# The disc on the platter comes first, unless the hand is right on the arm.
 	if lid_up and on_platter != null and near.call(func(p): return _reach(on_platter, p)) < 0.035 \
@@ -763,11 +778,16 @@ func _physics_process(dt: float) -> void:
 func _process(dt: float) -> void:
 	for c: XRController3D in app.hands:
 		var squeeze := Hands.squeezing(c, 0.4 if held.has(c) else 0.6)
-		if squeeze and not held.has(c) and not was_squeezing.get(c, false):
+		if not held.has(c) and Hands.wants_to_grab(c, squeeze, was_squeezing.get(c, false), grab_window):
 			_grab(c)
 		elif not squeeze and held.has(c):
 			_release(c)
 		was_squeezing[c] = squeeze
+		if not squeeze and not held.has(c):   # a small tick when an open hand comes within reach of a loose thing
+			var reachable := items.any(func(it): return it.pocket == null and it != on_platter and Hands.reach(c, func(p): return _reach(it, p)) < GRAB)
+			if reachable and not in_reach.get(c, false):
+				Hands.buzz(c, 0.15, 0.02)
+			in_reach[c] = reachable
 		if held.has(c):
 			_handle(c, held[c])
 	if needle and not paused:
