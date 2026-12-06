@@ -112,18 +112,6 @@ static func reach(c: XRController3D, distance: Callable) -> float:
 	return nearest
 
 
-# Squeezing a moment before the hand arrives still takes hold: for GRAB_WINDOW seconds after a squeeze
-# starts, the hand keeps trying. `memory` is a dictionary the caller keeps.
-const GRAB_WINDOW := 0.5
-
-
-static func wants_to_grab(c: XRController3D, squeeze: bool, was_squeezing: bool, memory: Dictionary) -> bool:
-	var now := Time.get_ticks_msec() / 1000.0
-	if squeeze and not was_squeezing:
-		memory[c] = now + GRAB_WINDOW
-	return squeeze and now < memory.get(c, 0.0)
-
-
 static func squeezing(c: XRController3D, threshold := 0.5) -> bool:
 	return c.get_has_tracking_data() and maxf(c.get_float("grip"), c.get_float("trigger")) > threshold
 

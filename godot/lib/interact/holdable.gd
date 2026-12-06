@@ -17,6 +17,9 @@ const GROUP := "holdables"   # the Grabber looks here
 var part: Node3D             # what moves, and what the hand you see locks onto. Default: this node's parent
 var within := 0.08           # how near a hand must be to take it, metres
 var enabled := true
+var priority := 0            # where several things are in reach, the highest is taken; then the nearest
+var measure: Callable        # optional: a behaviour's own reach, (point) -> metres, used in place of reach()
+var allowed: Callable        # optional: a behaviour's own rule, (hand) -> bool, on top of can_take()
 var holder: XRController3D   # the hand holding it, or null. Only the Grabber sets this
 
 
@@ -57,6 +60,16 @@ func tidy() -> void:
 	pass
 
 
-# May this hand take it now? Override to add rules ("only while the lid is up").
+# May this hand take it now? A kind of holdable overrides this; a behaviour sets `allowed` for rules
+# of its own ("only while the lid is up").
 func can_take(_hand: XRController3D) -> bool:
-	return enabled and holder == null
+	return holder == null
+
+
+# What the Grabber asks: reach and rules, with the behaviour's own in place.
+func distance(point: Vector3) -> float:
+	return measure.call(point) if measure.is_valid() else reach(point)
+
+
+func takeable(hand: XRController3D) -> bool:
+	return enabled and can_take(hand) and (not allowed.is_valid() or allowed.call(hand))

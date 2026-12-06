@@ -36,6 +36,7 @@ How this works is in [interactions.md](interactions.md).
 - I2. **Shared parts, switched on by the spec.** A hinge, a carried thing, a knob and a slide are each written once. A part gets one from its tag; a behaviour adds only what is special about its prop.
 - I3. **Things are physical: anything can push anything.** Doors hang on real hinges, so a thrown thing can swing one. Anything struck gets a `hit`.
 - I4. **XR Tools' pickable is not used for holding.** It freezes a thing while it is held, which breaks R5. R2 still stands for walking, turning, hands and the menu.
+- I6. **Hands pass through loose things and take them; they don't shove them.** Small things stay easy to pick up. Doors do feel hands.
 - I5. **The names holdables send (`taken`, `released`, `hit` and each kind's own) are a promise.** Renaming or removing one is a decision, with a new line here.
 
 ## Media and rights

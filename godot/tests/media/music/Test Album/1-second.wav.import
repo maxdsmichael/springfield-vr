@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://l1kxdnupuywo"
+path="res://.godot/imported/1-second.wav-c381d86bff0cd691a528f2851be53ab0.sample"
+
+[deps]
+
+source_file="res://tests/media/music/Test Album/1-second.wav"
+dest_files=["res://.godot/imported/1-second.wav-c381d86bff0cd691a528f2851be53ab0.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

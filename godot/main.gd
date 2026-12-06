@@ -129,7 +129,9 @@ func _build_menu() -> void:
 		_apply_settings())
 	panel.back_to_start.connect(_spawn)
 	panel.find_floor.connect(player.start_finding_floor)
-	panel.tidy.connect(house.tidy)
+	panel.tidy.connect(func():
+		grabber.release_all()
+		house.tidy())
 	panel.closed.connect(_show_menu.bind(false))
 	_show_menu(false)
 
@@ -139,6 +141,7 @@ func _show_menu(on: bool) -> void:
 	menu.enabled = on
 	player.pointer.enabled = on
 	player.pointer.visible = on   # its laser line otherwise stays drawn
+	grabber.resting.assign([player.right] if on else [])   # its trigger is choosing in the menu, not grabbing
 	if on:   # a metre in front of you, a little below your eyes, facing you
 		var eyes := player.head.global_position
 		var facing := player.head.global_transform.basis

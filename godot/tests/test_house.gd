@@ -1,0 +1,240 @@
+# Drives the real house with fake hands, without a headset: the record player, the fridge, a chair,
+# the kettle and a TV knob. Needs a built house (tools/build.py). Run by tools/test_godot.py, or:
+#   godot --headless --xr-mode off --path godot res://tests/test_house.tscn -- --media <this folder>/media
+# The hands are the player's own controllers, which stay wherever the test puts them when nothing tracks them.
+extends Node3D
+
+var app: Node
+var failed := 0
+var squeezing := {}
+var left: XRController3D
+var right: XRController3D
+
+
+func _ready() -> void:
+	app = load("res://main.tscn").instantiate()
+	add_child(app)
+	await get_tree().create_timer(2.0).timeout
+	app.grabber.squeeze = func(c: XRController3D, _threshold: float) -> bool: return squeezing.get(c, false)
+	left = app.hands[0]
+	right = app.hands[1]
+	for c in app.hands:
+		c.global_position = Vector3(2, 1.5, -2)
+	await _record_player()
+	await _fridge()
+	await _loose_things()
+	await _tv()
+	print("HOUSE TEST %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
+	get_tree().quit(1 if failed else 0)
+
+
+func _record_player() -> void:
+	var rp: Node = _behaviour("record_player")
+	check("the test album has two discs", rp.discs.size() == 2 and rp.sleeves.size() == 2)
+	if rp.discs.size() != 2:
+		return
+
+	# The lid, by its front edge, up to 60 degrees.
+	var hinge: Hinge = rp.lid_hinge
+	var lid_box: AABB = rp.lid.mesh.get_aabb()
+	var front: Vector3 = rp.lid.global_transform * Vector3(lid_box.get_center().x, lid_box.end.y, lid_box.end.z)
+	await _go(left, front)
+	await _grip(left, true)
+	check("a hand takes the lid", hinge.holder == left)
+	await _swing(left, hinge, front, 72)
+	check("the lid lifts with the hand, to %.0f degrees" % rad_to_deg(hinge.angle()), absf(rad_to_deg(hinge.angle()) - 72) < 6)
+	await _grip(left, false)
+	await _frames(30)
+	check("and stays up when let go, at %.0f" % rad_to_deg(hinge.angle()), rad_to_deg(hinge.angle()) > 62)
+	await _go(left, front + Vector3(0, 0.1, 0.5))   # away to the front: a hand going through the lid would push it shut
+
+	# The album off its stand, carried a little way.
+	var album: Dictionary = rp.album
+	var start: Vector3 = album.body.global_position
+	await _go(left, start + Vector3(0, 0, 0.05))
+	await _grip(left, true)
+	check("a hand takes the album off the stand", rp.held.has(left) and rp.held[left].kind == "item" and album.carried.holder == left)
+	await _go(left, start + Vector3(0, 0.15, 0.4), 40)
+	check("the album comes with the hand", album.body.global_position.distance_to(start + Vector3(0, 0.15, 0.35)) < 0.05)
+
+	# The other hand at the cover's open edge: a pull along the cover slides a sleeve out, then free.
+	var edge: Vector3 = rp.cover.global_transform * Vector3(rp.JACKET, 0, 0)
+	var out: Vector3 = rp.cover.global_basis.x
+	await _go(right, edge)
+	await _grip(right, true)
+	check("the other hand takes the album's open edge, not the album", rp.held.has(right) and rp.held[right].kind == "edge" and album.carried.holder == left)
+	await _go(right, edge + out * 0.06, 10)
+	check("a pull along the cover starts a sleeve sliding", rp.held.has(right) and rp.held[right].kind == "slide")
+	await _go(right, edge + out * 0.42, 50)
+	var sleeve = rp.held[right].get("item") if rp.held.has(right) else null
+	check("pulled most of the way, the sleeve is free in the hand", sleeve != null and rp.held[right].kind == "item" and sleeve.kind == "sleeve" and sleeve.pocket == null)
+	if sleeve == null:
+		return
+	await _grip(left, false)   # the album drops
+	await _frames(10)
+
+	# The disc out of the sleeve the right hand holds.
+	var mouth: Vector3 = sleeve.body.global_transform * Vector3(sleeve.half, 0, 0)
+	var along: Vector3 = sleeve.body.global_basis.x
+	await _go(left, mouth)
+	await _grip(left, true)
+	check("the free hand takes the disc at the sleeve's mouth", rp.held.has(left) and rp.held[left].kind == "slide")
+	await _go(left, mouth + along * 0.4, 50)
+	var disc = rp.held[left].get("item") if rp.held.has(left) else null
+	check("the disc comes out of its sleeve", disc != null and rp.held[left].kind == "item" and disc.kind == "disc")
+	if disc == null:
+		return
+	await _grip(right, false)
+	await _frames(5)
+
+	# Brought in level from the front, under the open lid, it drops onto the platter over the spindle.
+	var platter: Vector3 = rp._at(rp.PLATTER)
+	var grip: Transform3D = disc.carried._grip
+	left.global_transform = Transform3D(Basis.IDENTITY, platter + Vector3(0, 0.3, 0.5)) * grip.affine_inverse()
+	await _frames(20)
+	await _go(left, (Transform3D(Basis.IDENTITY, platter + Vector3(0, 0.04, 0.4)) * grip.affine_inverse()).origin, 30)
+	await _go(left, (Transform3D(Basis.IDENTITY, platter + Vector3(0, 0.03, 0)) * grip.affine_inverse()).origin, 40)
+	await _frames(10)
+	check("a disc held level over the spindle sits on the platter (it is %s from it, lid at %.0f)" % [disc.body.global_position - platter, rad_to_deg(hinge.angle())],
+			rp.on_platter != null and is_same(rp.on_platter, disc) and not rp.held.has(left))
+	await _grip(left, false)
+
+	# The tone arm, swung in over the record and let go: the needle drops and it plays.
+	var pivot: Vector3 = rp._at(rp.PIVOT)
+	var stylus: Vector3 = rp._stylus(rp.swing)
+	await _go(left, stylus + Vector3(0, 0.3, 0.3))
+	await _go(left, stylus)
+	await _grip(left, true)
+	check("a hand takes the tone arm", rp.held.has(left) and rp.held[left].kind == "arm")
+	var over: Vector3 = pivot + Basis(Vector3.UP, -(rp.swing_first + 0.1)) * (stylus - pivot)
+	await _go(left, over, 30)
+	await _grip(left, false)
+	check("let go over the record, the needle is down and a track plays", rp.needle and rp.players[0].playing)
+
+	# With the lid up, the disc comes off the platter, and the music stops.
+	var on_disc := platter + Vector3(-0.1, 0.005, 0.05)
+	await _go(left, on_disc + Vector3(0, 0.3, 0.3))
+	await _go(left, on_disc)
+	await _grip(left, true)
+	check("the disc comes off the platter and the music stops", rp.on_platter == null and not rp.needle and rp.held.has(left) and rp.held[left].kind == "item")
+	await _go(left, on_disc + Vector3(0, 0.3, 0.3))
+	await _grip(left, false)
+
+	app.grabber.release_all()
+	app.house.tidy()
+	await _frames(5)
+	check("tidying puts every disc back in its sleeve, the album on the stand and the lid down",
+			rp.discs.all(func(d): return d.pocket != null) and rp.sleeves.all(func(s): return s.pocket != null)
+			and album.body.global_position.distance_to(start) < 0.01 and absf(hinge.angle()) < 0.01)
+
+
+func _fridge() -> void:
+	var hinge: Hinge = _holdable("moving fridge door")
+	var door := hinge.part as MeshInstance3D
+	var middle: Vector3 = door.global_transform * door.mesh.get_aabb().get_center()
+	var heard := []
+	hinge.shut.connect(func(): heard.append("shut"))
+	await _go(left, middle + Vector3(-0.3, 0, 0))
+	await _go(left, middle)
+	await _grip(left, true)
+	check("a hand takes the fridge door", hinge.holder == left)
+	await _swing(left, hinge, middle, 70)
+	check("the fridge door swings to %.0f degrees" % rad_to_deg(hinge.angle()), absf(rad_to_deg(hinge.angle()) - 70) < 6)
+	await _swing(left, hinge, middle, 3, 70)
+	await _grip(left, false)
+	await _frames(40)
+	check("let go nearly shut, it closes itself", absf(hinge.angle()) < 0.01 and heard == ["shut"])
+
+
+func _loose_things() -> void:
+	# A chair lifted and let go lands back on the floor, and stays in the room.
+	var chair: Carried = _holdable("Loose chair south")
+	var seat := chair.body.global_transform * chair.box.get_center()
+	await _go(left, seat + Vector3(0, 0.6, 0))
+	await _go(left, seat)
+	await _grip(left, true)
+	check("a hand takes a chair", chair.holder == left)
+	await _go(left, seat + Vector3(0, 0.4, 0), 30)
+	check("the chair lifts", chair.body.global_position.y > 0.3)
+	await _grip(left, false)
+	await _frames(90)
+	var rests := chair.body.global_transform * chair.box.get_center()
+	check("let go, it lands on the floor (its middle is %.2f m up)" % rests.y, rests.y > 0.15 and rests.y < 0.7)
+
+	# The kettle lifted off the counter and put back stays on the counter.
+	var kettle: Carried = _holdable("Loose kettle")
+	var home := kettle.body.global_position
+	var body_middle := kettle.body.global_transform * kettle.box.get_center()
+	await _go(left, body_middle + Vector3(-0.3, 0.3, 0))
+	await _go(left, body_middle)
+	await _grip(left, true)
+	await _go(left, body_middle + Vector3(0, 0.1, 0), 15)
+	await _grip(left, false)
+	await _frames(60)
+	check("the kettle put down stays on the counter (%.2f m, was %.2f)" % [kettle.body.global_position.y, home.y], absf(kettle.body.global_position.y - home.y) < 0.05)
+	await _go(left, Vector3(2, 1.5, -2))
+
+
+func _tv() -> void:
+	var knob: Knob = _holdable("moving tv knob top")
+	var tv: Node = _behaviour("tv")
+	await _go(left, knob.part.global_position + Vector3(0.3, 0, 0))
+	await _go(left, knob.part.global_position + Vector3(0.03, 0, 0))
+	await _grip(left, true)
+	check("a hand takes a TV knob", knob.holder == left)
+	left.global_basis = Basis(Vector3.RIGHT, deg_to_rad(-25))
+	await _frames(5)
+	check("twisting it clicks it on and switches the set on", absf(knob.angle) > 0.1 and tv.on)
+	left.global_basis = Basis.IDENTITY
+	await _grip(left, false)
+
+
+func check(what: String, ok: bool) -> void:
+	if not ok:
+		failed += 1
+		print("FAILED: ", what)
+
+
+func _behaviour(script_name: String) -> Node:
+	for b: Node in app.house.behaviours:
+		if String(b.name).begins_with(script_name):
+			return b
+	return null
+
+
+# The holdable on the part or body with this name.
+func _holdable(part_name: String) -> Holdable:
+	for h: Holdable in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if h.part.name == part_name:
+			return h
+	return null
+
+
+# The hand moves in a straight line, a little each physics frame, as a real one does.
+func _go(c: XRController3D, to: Vector3, frames := 15) -> void:
+	var from := c.global_position
+	for i in frames:
+		c.global_position = from.lerp(to, float(i + 1) / frames)
+		await get_tree().physics_frame
+	await get_tree().process_frame
+
+
+func _grip(c: XRController3D, on: bool) -> void:
+	squeezing[c] = on
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await get_tree().physics_frame
+	await get_tree().process_frame
+
+
+# The hand goes round a hinge, from where it holds the part at `from_degrees` open to `degrees` open.
+func _swing(c: XRController3D, hinge: Hinge, shut_point: Vector3, degrees: float, from_degrees := 0.0) -> void:
+	for i in 30:
+		var a := deg_to_rad(lerpf(from_degrees, degrees, (i + 1) / 30.0))
+		c.global_position = hinge._pivot + Basis(hinge._axis, a) * (shut_point - hinge._pivot)
+		await get_tree().physics_frame
+	await _frames(15)

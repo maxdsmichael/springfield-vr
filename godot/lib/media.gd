@@ -7,8 +7,11 @@ extends RefCounted
 const QUEST_DIR := "/sdcard/Android/data/org.springfieldvr.app/files/"
 
 
-# "episodes" or "music".
+# "episodes" or "music". Starting with "-- --media <folder>" looks in that folder instead (tests do).
 static func folder(kind: String) -> String:
+	var args := OS.get_cmdline_user_args()
+	if "--media" in args:
+		return args[args.find("--media") + 1] + "/" + kind
 	var quest := QUEST_DIR + kind
 	return quest if DirAccess.dir_exists_absolute(quest) else OS.get_user_data_dir() + "/" + kind
 

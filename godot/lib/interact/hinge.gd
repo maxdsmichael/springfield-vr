@@ -30,6 +30,7 @@ var _axis: Vector3                    # along the line: a positive angle turns c
 var _across: Vector3                  # any direction square to the axis, to measure angles from
 var _offset := 0.0                    # the hand's angle minus the door's, when it was taken
 var _open := false
+var _passing := []                    # hands you see that hold it, or let go and are not yet clear: they don't push it
 
 
 # `from` and `to` are two points on the hinge line, in the part's own frame. It opens by turning
@@ -62,6 +63,9 @@ func build(from: Vector3, to: Vector3, swing: Array, solids: Node3D) -> void:
 	solids.add_child(body)
 	body.global_transform = _rest
 	body.set_meta("holdable", self)
+	body.contact_monitor = true       # what it swings into is struck: a chair in its way is knocked loose and pushed
+	body.max_contacts_reported = 4
+	body.body_entered.connect(func(other: Node): Holdable.strike(other, body, other.global_position if other is Node3D else _pivot, body.angular_velocity.length() * 0.4))
 
 	var follow := RemoteTransform3D.new()   # the part you see goes where the body goes
 	follow.update_scale = false
@@ -108,10 +112,29 @@ func _hand_angle(c: XRController3D) -> float:
 func _on_taken(c: XRController3D) -> void:
 	body.freeze = false
 	_offset = _hand_angle(c) - angle()
+	var seen := Hands.collision_hand(c)
+	if seen and not seen in _passing:   # the hand you see is locked onto the door: it must not also push it
+		_passing.append(seen)
+		body.add_collision_exception_with(seen)
+		seen.add_collision_exception_with(body)
+
+
+# A hand that has let go is still touching the door. It goes on passing through until it is clear, or
+# drawing the hand back would drag the door with it.
+func _clear_hands() -> void:
+	for seen: XRToolsCollisionHand in _passing.duplicate():
+		var c := seen.get_parent() as XRController3D
+		if c != holder and reach(seen.global_position) > 0.08 and reach(c.global_position) > 0.08:
+			_passing.erase(seen)
+			body.remove_collision_exception_with(seen)
+			seen.remove_collision_exception_with(body)
 
 
 func _physics_process(_dt: float) -> void:
-	if body == null or body.freeze:
+	if body == null:
+		return
+	_clear_hands()
+	if body.freeze:
 		return
 	var a := angle()
 	if holder:

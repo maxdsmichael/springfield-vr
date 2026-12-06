@@ -7,6 +7,7 @@
 #     touches, it touches
 #   - squeezing a moment before the hand arrives still takes hold, for WINDOW seconds. After that a shut
 #     hand takes nothing, so walking into a door with a fist doesn't grab it
+#   - an open, empty hand feels a small tick when something comes within reach
 #
 # Behaviours never read the squeeze themselves. They listen to a Holdable's `taken` and `released`, or
 # call take() and release() to pass a hand from one thing to another.
@@ -23,6 +24,8 @@ var squeeze: Callable = Hands.squeezing     # (hand, threshold) -> bool. Tests s
 var _was := {}                              # hand -> was squeezing last frame
 var _until := {}                            # hand -> when its squeeze stops trying (on _clock)
 var _clock := 0.0
+var resting: Array[XRController3D] = []     # hands busy with something else (the menu's pointer): they take nothing
+var _near := {}                             # hand -> the thing an open hand is within reach of
 
 
 func _process(dt: float) -> void:
@@ -30,7 +33,7 @@ func _process(dt: float) -> void:
 	for c in hands:
 		if holding.has(c) and not is_instance_valid(holding[c].thing):   # the thing was removed while held
 			holding.erase(c)
-		var on: bool = squeeze.call(c, KEEP if holding.has(c) else TAKE)
+		var on: bool = squeeze.call(c, KEEP if holding.has(c) else TAKE) and not c in resting
 		if on and not _was.get(c, false):
 			_until[c] = _clock + WINDOW
 		if on and not holding.has(c) and _clock < _until.get(c, 0.0):
@@ -38,17 +41,22 @@ func _process(dt: float) -> void:
 		elif not on and holding.has(c):
 			release(c)
 		_was[c] = on
+		if not on and not holding.has(c):
+			var in_reach := nearest(c)
+			if in_reach and in_reach != _near.get(c) and Hands.collision_hand(c):
+				Hands.buzz(c, 0.15, 0.02)
+			_near[c] = in_reach
 
 
-# The nearest thing this hand could take, or null.
+# What this hand would take: of the things within reach, the highest priority, then the nearest.
 func nearest(c: XRController3D) -> Holdable:
 	var best: Holdable = null
 	var best_distance := INF
 	for thing: Holdable in get_tree().get_nodes_in_group(Holdable.GROUP):
-		if not thing.can_take(c):
+		if (best and thing.priority < best.priority) or not thing.takeable(c):
 			continue
-		var d := Hands.reach(c, thing.reach)
-		if d < thing.within and d < best_distance:
+		var d := Hands.reach(c, thing.distance)
+		if d < thing.within and (d < best_distance or thing.priority > best.priority):
 			best_distance = d
 			best = thing
 	return best
@@ -58,8 +66,8 @@ func take(c: XRController3D, thing: Holdable) -> void:
 	if thing == null:
 		return
 	release(c)
-	if thing.holder:   # taken out of the other hand
-		release(thing.holder)
+	if thing.holder:   # passed from the other hand: it was never let go, so no `released`
+		_unlock(thing.holder)
 	var anchor: Node3D = null
 	if Hands.collision_hand(c):   # no hand model in headless tests
 		anchor = Hands.hold_on(c, thing.part, self)
@@ -72,9 +80,20 @@ func take(c: XRController3D, thing: Holdable) -> void:
 func release(c: XRController3D) -> void:
 	if not holding.has(c):
 		return
+	var thing: Holdable = _unlock(c)
+	thing.holder = null
+	thing.released.emit(c)
+
+
+func release_all() -> void:
+	for c in holding.keys():
+		release(c)
+
+
+# The hand you see goes back to following the real one.
+func _unlock(c: XRController3D) -> Holdable:
 	var h: Dictionary = holding[c]
 	holding.erase(c)
 	if h.anchor:
 		Hands.let_go(c, h.anchor, self)
-	h.thing.holder = null
-	h.thing.released.emit(c)
+	return h.thing
