@@ -72,7 +72,7 @@ A behaviour often needs part of a prop as its own object: a knob that turns, a l
 ]
 ```
 
-A part takes the faces that match: `box` (room metres, faces wholly inside), `swatch` (the UV spot of the palette colour the faces use), or both. `"any": [{...}, {...}]` takes faces matching any one of several such choices. **A part whose name starts with `moving ` is something the app moves**: it gets its own outline, which travels with it, and its own collision for hands. Its origin is its centre, which is the axis a knob turns on. `project` lays a picture flat across the part (used for the TV screen), and `colour` repaints it.
+A part takes the faces that match: `box` (room metres, faces wholly inside), `swatch` (the UV spot of the palette colour the faces use), or both. `"any": [{...}, {...}]` takes faces matching any one of several such choices. **A part whose name starts with `moving ` is something the app moves**: it gets its own outline, which travels with it, and its own collision for hands. Its origin is its centre, which is the axis a knob turns on. **`hinge` makes a moving part a door or a lid** that hands and thrown things can swing: `"hinge": {"line": [[x,y,z],[x,y,z]], "max": 115}`. `line` is two points on the hinge, in room metres. The part opens by turning counter-clockwise about the line, looking from the second point back to the first (so for a line going up: counter-clockwise seen from above). To open the other way, swap the two points. `max` is how far it opens, in degrees; `min` (default 0) lets it go the other way too. `project` lays a picture flat across the part (used for the TV screen), and `colour` repaints it.
 
 ### Finding a prop in the game house
 
@@ -108,7 +108,7 @@ Each list is one group, named for the behaviour that plays it. A cue's place in 
 "cupboards": [{"name": "sink unit", "box": [[0, 0, 0], [1.2, 0.6, 0.88]], "face": "north", "doors": 2}]
 ```
 
-`boxes` are plain blocks in a colour from `colours`. `cupboards` get a carcass, a recessed kick board if they stand on the floor, and `doors` across their `face` side. Each door is hinged so a behaviour can swing it.
+`boxes` are plain blocks in a colour from `colours`. `cupboards` get a carcass, a recessed kick board if they stand on the floor, and `doors` across their `face` side. Each door swings on its own hinge, with no behaviour needed (see [interactions.md](interactions.md)).
 
 ## Cameras and checks
 

@@ -51,12 +51,12 @@ Each kind of holdable extends the base and moves its part while `holder` is set.
 
 | Kind | What it does | Switched on by | Adds |
 |---|---|---|---|
-| Hinge | swings about an edge, between limits, on a real physics joint | the tag `opens` on a part | `opened`, `shut` |
+| Hinge | swings about a line, between limits, on a real physics joint. Nearly shut, it closes itself and latches | `"hinge"` on a moving part in the spec; every cupboard door has one | `opened`, `shut` |
 | Carried | a loose thing, pushed toward the hand by physics (R5), keeps its speed when thrown | the tag `grabbable` | sends `hit` to what it strikes |
 | Knob | twists, with clicks | a `moving` part named in the spec | `turned` |
 | Slide | moves along a line | a behaviour | `moved` |
 
-`godot/house.gd` gives parts their holdable from the tag (`HOLDABLES`). So a cupboard door works because the spec says it is one. Nobody writes code for it.
+`godot/house.gd` gives parts their holdable from what the spec says (`_add_interactions`). So a cupboard door works because the spec says it is one. Nobody writes code for it. The format is in [room-spec.md](room-spec.md).
 
 ## Things are physical
 
@@ -73,7 +73,7 @@ Physics layers, in `godot/lib/layers.gd`:
 | 14 `MOVING` | doors and other things on a joint | `ITEMS`, `HANDS` |
 | 18 `HANDS` | the hands you see (XR Tools' own layer) | `HAND_WORLD`, `MOVING` |
 
-A door doesn't bump into walls or other doors: its joint's limits stop it, which is cheaper and can't jam. Layers 14 and 18 are named but not yet used. The first hinge will prove this table in the headset; if it has to change, change it here too.
+A door doesn't bump into walls or other doors: its joint's limits stop it, which is cheaper and can't jam. A latched door is frozen: it costs nothing and only a hand opens it.
 
 ## What a behaviour still does
 
@@ -82,8 +82,8 @@ Only what no other prop does. It listens to signals and never reads the squeeze:
 ```gdscript
 func setup(prop: Node3D, main: Node) -> void:
 	var door := prop.find_child("moving fridge door", true, false)
-	var hinge: Holdable = door.find_children("*", "Holdable", false, false)[0]
-	hinge.released.connect(func(_hand): click.play())
+	var hinge: Hinge = door.find_children("*", "Hinge", false, false)[0]
+	hinge.shut.connect(click.play)
 ```
 
 If two props need the same motion, it belongs in a holdable, not in both behaviours.
@@ -92,7 +92,7 @@ If two props need the same motion, it belongs in a holdable, not in both behavio
 
 The fridge, the TV and the record player were written before this. Each still reads the squeeze itself. They move over one at a time, so the app keeps working and each change can be checked on its own:
 
-1. Hinge: the fridge doors and the kitchen cupboards.
+1. Hinge: the fridge doors and the kitchen cupboards. *(done)*
 2. Carried: lifted out of the record player.
 3. Knob: lifted out of the TV.
 4. The record player's lid, tone arm, album and pockets.
@@ -129,3 +129,4 @@ Check these in the headset. They describe the app before the move.
   - on the Quest: put an empty file called `gym` in the app's folder on the headset, beside `episodes` and `music`. Remove it to get the house back.
 
   When you add a kind of holdable, add one to the gym.
+- **A picture from any spot**, with every door swung open if you like: `godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 --open`. Points are in house coordinates, like a spec's cameras. Add `--gym` for the gym.

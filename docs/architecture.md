@@ -50,9 +50,10 @@ Defined in `godot/lib/layers.gd`:
 | 1 `WORLD` | walls, floors, ceilings (exact), the ground slab | the body, always |
 | 2 `FURNITURE` | one box per prop | the body, only while walking with the stick |
 | 12 `HAND_WORLD` | the exact shape of everything (one box for `closed` things) | hands, and things you carry |
-| 13 `ITEMS` | loose things (records, sleeves) | other items |
+| 13 `ITEMS` | loose things (records, sleeves) | other items, doors |
+| 14 `MOVING` | doors and lids on hinges | hands, loose things |
 
-Two more layers are named for doors on joints and the hands you see; see "Things are physical" in [interactions.md](interactions.md).
+See "Things are physical" in [interactions.md](interactions.md).
 
 ## Behaviours
 

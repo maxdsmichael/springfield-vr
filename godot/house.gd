@@ -7,9 +7,6 @@ class_name House
 extends Node3D
 
 const GENERATED := "res://generated/"
-# Shared interactions (docs/interactions.md): the tag a part or prop carries -> the Holdable it is given.
-# Empty until the first kind exists; a hinge for "opens" comes first.
-const HOLDABLES := {}
 
 var spawn_at := Vector3.ZERO
 var spawn_yaw := 0.0
@@ -62,10 +59,11 @@ func _load_room(room: String, app: Node) -> void:
 	_add_lines(scene, folder, "")
 	for part: MeshInstance3D in _moving_parts(scene):
 		_add_lines(part, folder, String(part.name) + "_")
-	for node: Node3D in scene.find_children("*", "Node3D", true, false):
-		var holdable: Script = HOLDABLES.get(extras(node).get("tag", ""))
-		if holdable:
-			node.add_child(holdable.new())
+	var nodes := scene.find_children("*", "Node3D", true, false)
+	for node: Node3D in nodes:   # first, so a behaviour finds its parts' hinges ready
+		_add_interactions(node)
+	print("HOUSE %s: %d things to hold" % [room, get_tree().get_nodes_in_group(Holdable.GROUP).size()])
+	for node: Node3D in nodes:
 		var behaviour: String = extras(node).get("behaviour", "")
 		if behaviour:
 			var script: Node3D = load("res://behaviours/%s.gd" % behaviour).new()
@@ -73,6 +71,17 @@ func _load_room(room: String, app: Node) -> void:
 			add_child(script)
 			script.setup(node, app)
 			behaviours.append(script)
+
+
+# The shared parts a room's spec asks for (docs/interactions.md). The build writes what the spec says
+# into the part's extras, in the part's own frame and Blender's axes (z up).
+func _add_interactions(node: Node3D) -> void:
+	var info := extras(node)
+	if info.has("hinge"):
+		var h: Array = info.hinge
+		var hinge := Hinge.new()
+		node.add_child(hinge)
+		hinge.build(Vector3(h[0], h[2], -h[1]), Vector3(h[3], h[5], -h[4]), info.swing, _solids)
 
 
 static func extras(node: Node) -> Dictionary:
@@ -118,6 +127,8 @@ func _add_collision(mi: MeshInstance3D) -> void:
 	var info := extras(mi)
 	var kind: String = info.get("kind", "prop")
 	if kind == "sky":
+		return
+	if info.has("hinge"):   # a door: its Hinge gives it a body that swings
 		return
 	if info.get("tag", "") == "moves":   # a knob or button: solid to hands, and it carries its shape as it moves
 		var moving := _static_body(mi, Layers.HAND_WORLD, false)
@@ -227,6 +238,7 @@ func show_ink(silhouette: float, line_width: float) -> void:
 
 
 func tidy() -> void:
+	get_tree().call_group(Holdable.GROUP, "tidy")
 	for b in behaviours:
 		if b.has_method("tidy"):
 			b.tidy()

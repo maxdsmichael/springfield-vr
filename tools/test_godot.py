@@ -28,7 +28,7 @@ class GodotTests(unittest.TestCase):
         run_godot('--import')   # so Godot knows about scripts added since it last ran
 
     def test_interact(self):
-        result = run_godot('res://tests/test_interact.tscn')
+        result = run_godot('--quit-after', '4000', 'res://tests/test_interact.tscn')   # the limit ends a test that broke before it could quit
         self.assertIn('INTERACT ok', result.stdout, result.stdout[-3000:] + result.stderr[-3000:])
         self.assertNotIn('SCRIPT ERROR', result.stdout + result.stderr)
 

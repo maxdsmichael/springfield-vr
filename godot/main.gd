@@ -54,6 +54,32 @@ func _ready() -> void:
 		xr.pose_recentered.connect(_spawn)   # holding the Meta button to recentre also puts you back at the start
 	await get_tree().create_timer(1.0).timeout
 	_spawn()
+	_dev_shot()
+
+
+# Looking at the app without a headset: a picture from any spot, then quit. Points are in house
+# coordinates (x east, y north, z up), like a room spec's cameras.
+#   godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 [--open] [--after 2]
+# --open swings every hinged thing to 60 degrees first. --after waits that many seconds.
+func _dev_shot() -> void:
+	var args := OS.get_cmdline_user_args()
+	if not "--shot" in args:
+		return
+	var value := func(key: String) -> String: return args[args.find(key) + 1]
+	var point := func(key: String) -> Vector3:
+		var v: PackedFloat64Array = value.call(key).split_floats(",")
+		return Vector3(v[0], v[2], -v[1])
+	if "--open" in args:
+		for h in get_tree().get_nodes_in_group(Holdable.GROUP):
+			if h is Hinge:
+				h.set_angle(deg_to_rad(60.0))
+	var camera := Camera3D.new()
+	add_child(camera)
+	camera.look_at_from_position(point.call("--eye"), point.call("--look"))
+	camera.make_current()
+	await get_tree().create_timer(float(value.call("--after")) if "--after" in args else 0.5).timeout
+	get_viewport().get_texture().get_image().save_png(value.call("--shot"))
+	get_tree().quit()
 
 
 func _spawn() -> void:

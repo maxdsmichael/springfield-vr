@@ -96,7 +96,13 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
                where, 'grow needs "box", "about" and "by"')
     for part in prop.get('split', []):
         pw = f'{where} split "{part.get("name")}"'
-        check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'project', 'colour'})
+        check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'project', 'colour', 'hinge'})
+        if 'hinge' in part:
+            h = part['hinge']
+            p.need(isinstance(h, dict) and set(h) <= {'line', 'min', 'max'} and is_number(h.get('max')) and is_number(h.get('min', 0))
+                   and isinstance(h.get('line'), list) and len(h['line']) == 2 and all(is_point(q) for q in h['line']),
+                   pw, 'hinge needs "line" [[x,y,z],[x,y,z]] and "max" degrees ("min" is optional)')
+            p.need(str(part.get('name', '')).startswith('moving '), pw, 'a part with a hinge must be a "moving " part')
         p.need(NAME.match(str(part.get('name', ''))), pw, 'name must be lower case letters, digits, spaces or dashes')
         picks = part.get('any', [part])
         p.need(all(('box' in c and is_box(c['box'])) or ('swatch' in c and is_point(c['swatch'], 2)) for c in picks),
