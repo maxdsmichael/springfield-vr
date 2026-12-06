@@ -32,14 +32,14 @@ Counters run along the north wall, from 0.7 m in (so the TV room arch opens onto
 | range hood, window frame and curtains, clock, paper towel | | fixed | game |
 | sink and tap | 0.8 wide | opens | game |
 | display cabinet | 0.9 × 0.4 × 1.9 | fixed | game |
-| hanging lamp, hanging fruit basket | | fixed | game |
+| hanging lamp (the orange dome over the table), hanging fruit basket | | fixed, swing when struck | game, shade recoloured |
 | toaster, dish rack, jar, bread box, kettle | | grabbable | game |
 
 The game's counters and cupboards are about twice as wide as real ones for their height, so they are drawn from sizes instead. Things on a counter sit 5 mm above it, so their bases don't flicker through the top.
 
 ## Interactive
 
-Nothing yet. Planned, each needing its own behaviour: the fridge door (with food inside), cupboard doors (each is already hinged), the hanging lamp and fruit basket swinging when touched, picking up the small things.
+The fridge and cupboard doors swing. The lamp and the fruit basket swing when struck. The plates and cup in the dish rack and the salt and pepper on the stove can be carried and thrown. The curtains and the rag on the oven door are cloth. A light switch by the dining room arch darkens the room. Still planned: food in the fridge, things in the cupboards, a working sink and stove knobs.
 
 ## Checks
 
