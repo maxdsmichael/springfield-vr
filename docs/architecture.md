@@ -15,7 +15,7 @@ house.json ──────────build.py──▶ godot/generated/house
 
 `python tools/build.py` runs all of it. The Blender steps run in the background (`blender -b`). Then `tools/check.py` compares the result with the spec's size ranges and the approved shots.
 
-- **import_game.py** reads the house from your game file into one mesh, coloured from the game's 64×64 palette texture.
+- **ps3_stream.py** reads the player's SToc archives. **ps3_house.py** reads the terrain geometry and maps it into the coordinates used by the room specs. **ps3_textures.py** decodes the palette and picture textures with Pillow. **blender/import_game.py** packs the result into one local Blender mesh. Builds reuse it while the archives and reader are unchanged.
 - **build_room.py** makes the room: a new shell (walls with openings, floor, ceiling, skirting) at real sizes, and each prop cut out of the game mesh (or loaded from `models/`), resized, turned and placed. It writes custom properties on every object, which travel into the GLB as glTF extras:
 
   | Extra | Values | Used by |

@@ -3,9 +3,7 @@
     python tools/setup.py
 
 Asks for:
-    game        your own copy of the game: its zip, its folder, or the folder you downloaded it to.
-                The house's archive (zone13.str) is found and copied to out/game/ (docs/game-files.md)
-    house_fbx   an FBX export of the house, required for rooms with game props
+    game        your PS3 game folder, its ZIP, or a previously prepared house FBX
     blender     Blender 4.2 or newer
     godot       Godot 4.7 (optional: only needed to run or export the app)
     adb         Android's adb (optional: only needed to put the app and media on a Quest)
@@ -13,16 +11,17 @@ Asks for:
     music       a folder of your own album folders (optional, for the record player)
 Press Enter to keep the value shown in brackets.
 """
+import argparse
+import os
 import shutil
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import game_files  # noqa: E402
-from config import GAME_DIR, load_local, save_local  # noqa: E402
+from config import load_local, save_local  # noqa: E402
 
 QUESTIONS = [
-    ('house_fbx', 'House FBX for furnished rooms (skip for the practice room or an empty shell)', ['']),
     ('blender', 'Blender (blender.exe on Windows)', ['blender']),
     ('godot', 'Godot 4.7, optional', ['godot', 'godot4']),
     ('adb', 'adb from the Android platform tools, optional', ['adb']),
@@ -32,6 +31,8 @@ QUESTIONS = [
 
 
 def guess(key: str, names: list[str]) -> str:
+    if key in ('blender', 'godot') and os.environ.get(key.upper()):
+        return os.environ[key.upper()]
     found = next((shutil.which(n) for n in names if n and shutil.which(n)), None)
     if found:
         return found
@@ -39,6 +40,16 @@ def guess(key: str, names: list[str]) -> str:
         installs = sorted(Path('C:/Program Files/Blender Foundation').glob('Blender */blender.exe'))
         return str(installs[-1]) if installs else ''
     return ''
+
+
+def select_source(settings: dict, source: str):
+    found = game_files.find(source)
+    if found.kind == 'ps3':
+        found.palette_archive()
+    settings['game_source'] = str(Path(source).expanduser().resolve())
+    settings.pop('game', None)
+    settings.pop('house_fbx', None)
+    return found
 
 
 def ask_for_game(settings: dict) -> None:
@@ -51,18 +62,40 @@ def ask_for_game(settings: dict) -> None:
             print('  skipped; the practice room and empty shells can be built without game files')
             return
         try:
-            found = game_files.find(answer)
+            found = select_source(settings, answer)
         except game_files.NotFound as e:
             print('  !', e)
             current = ''
             continue
         print('  found the house:', found.where)
-        settings['game_source'] = answer
-        if found.kind == 'fbx':
-            settings['house_fbx'] = str(found.path)
-        else:
-            settings['game'] = str(found.copy_to(GAME_DIR / 'zone13.str'))
         return
+
+
+def build_house(args):
+    """The same entry point for the desktop button and unattended setup."""
+    import get_addons
+
+    settings = load_local()
+    select_source(settings, args.build_house)
+    for key, names in [('blender', ['blender']), ('godot', ['godot', 'godot4'])]:
+        path = getattr(args, key) or settings.get(key) or guess(key, names)
+        if path and not Path(path).is_file():
+            sys.exit(f'Choose a valid {key} executable.')
+        if key == 'blender' and not path:
+            sys.exit('Install Blender and select its executable in Build house.')
+        if path:
+            settings[key] = str(Path(path).resolve())
+    try:
+        import build
+    except ModuleNotFoundError as exc:
+        if exc.name == 'PIL':
+            sys.exit('Install Pillow for this Python with "python -m pip install pillow", then click Build house.')
+        raise
+    save_local(settings)
+    for name, marker in [('godot-xr-tools', 'plugin.cfg'), ('godotopenxrvendors', 'plugin.gdextension')]:
+        if not (get_addons.ADDONS / name / marker).is_file():
+            get_addons.install(name, *get_addons.DOWNLOADS[name])
+    return build.main([])
 
 
 def main() -> None:
@@ -81,4 +114,14 @@ def main() -> None:
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--build-house', metavar='FOLDER-OR-ZIP')
+    parser.add_argument('--blender')
+    parser.add_argument('--godot')
+    args = parser.parse_args()
+    if args.build_house:
+        try:
+            sys.exit(build_house(args))
+        except (game_files.NotFound, OSError) as exc:
+            sys.exit(str(exc))
     main()

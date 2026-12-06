@@ -59,7 +59,7 @@ def adb() -> str:
 
 def run_blender(script: str, *args, blend: Path | None = None) -> None:
     """Run one of the scripts in tools/blender in the background, stopping the build if it fails."""
-    command = [blender(), '-b']
+    command = [blender(), '-b', '--factory-startup']
     if blend:
         command.append(str(blend))
     command += ['--python-exit-code', '1', '--python', str(ROOT / 'tools' / 'blender' / script), '--']

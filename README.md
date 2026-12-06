@@ -2,7 +2,7 @@
 
 Walk around the Simpson family's house in VR, drawn the way the classic show looks: flat colours and ink outlines. You can switch on the TV and flip through your own episodes, or take a record out of its sleeve and play it on the record player.
 
-This is a source project for Quest 3 and PC VR. The furnished house requires a compatible FBX exported from your own PS3 game. A copy of the game alone is insufficient today. Downloads contain the project source. Each player builds locally. You can also try the small practice room or contribute a room design without owning the game. [Quick start](#quick-start)
+This is a source project for Quest 3 and PC VR. Choose your own PS3 game folder or ZIP and build the furnished rooms on your computer. You can also try the practice room or contribute a room design without owning the game. [Quick start](#quick-start)
 
 <p align="center">
   <img src="rooms/tv-room/shots/1-couch-to-tv.png" width="49%" alt="The TV room seen from the couch: the TV with rabbit ears, a plant, and the stereo shelf under the window">
@@ -160,7 +160,7 @@ I have some coding experience, but not game dev, and certainly not VR. So I look
 
 ## What you need
 
-- For the furnished house, your own copy of *The Simpsons Game* (2007, PS3) and a compatible one-mesh house FBX. The archive reader is unfinished. [Game file requirements](docs/game-files.md)
+- For the furnished house, your own copy of *The Simpsons Game* (2007, PS3), as a readable game folder or a ZIP of that folder. [Game file requirements](docs/game-files.md)
 - [Python](https://www.python.org) 3.10 or newer, with Pillow (`pip install pillow`)
 - [Blender](https://www.blender.org) 4.2 or newer
 - [Godot](https://godotengine.org/download) 4.7
@@ -171,17 +171,18 @@ I have some coding experience, but not game dev, and certainly not VR. So I look
 ```
 git clone https://github.com/maxdsmichael/springfield-vr
 cd springfield-vr
-python tools/get_addons.py      # downloads Godot XR Tools and the OpenXR vendor plugin
-python tools/setup.py           # asks where your game files, Blender and Godot are
-python tools/build.py           # builds the furnished house from your house FBX
+python -m pip install pillow
+python "Build house.pyw"
 ```
 
-Then open `godot/project.godot` in Godot:
+On Windows you can also double-click **Build house.pyw** after installing the tools above. Click **Folder…** or **ZIP…**, choose your PS3 game files, and click **Build house**. If Blender or Godot was not found, use **Browse…** to select its executable. The first build downloads two Godot add-ons. The furniture and textures are read locally.
+
+When the build finishes, open `godot/project.godot` in Godot:
 
 - **PC VR:** press Play with your headset connected (SteamVR or Meta Link).
 - **Quest:** use Project → Export → Quest. Plug in the headset and install with `adb install out/springfield-vr.apk`.
 
-**First build without game files.** Follow the same setup, skip the game and FBX prompts, then run `python tools/build.py gym` in place of the full build. On a fresh checkout, Play opens a practice room with working cupboards and loose blocks. With a furnished house already built, start Godot with `--path godot -- --gym` to enter it. Empty room shells can also be built individually.
+**First build without game files.** Run `python tools/get_addons.py`, then `python tools/setup.py`. Skip the game prompt and run `python tools/build.py gym`. On a fresh checkout, Play opens a practice room with working cupboards and loose blocks. With a furnished house already built, start Godot with `--path godot -- --gym` to enter it. Empty room shells can also be built individually.
 
 ### Your episodes and music
 
