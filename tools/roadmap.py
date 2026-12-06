@@ -17,10 +17,11 @@ def summary(old: str, body: str) -> str:
     """The place's name in bold, kept as written, then what its tables add up to."""
     name = re.match(r'<b>.*?</b>', old).group(0)
     rows = [[cell.strip() for cell in line.split('|')[2:]] for line in body.splitlines()
-            if line.startswith('| ') and not line.startswith('| Room')]
+            if line.startswith('| ') and not line.startswith(('| Room', '| Place'))]
     counts = [sum(row[i] == '✅' for row in rows) for i in range(len(STEPS))]
     done = ', '.join('%d %s' % (n, step) for n, step in zip(counts, STEPS) if n)
-    return '%s — %d rooms: %s' % (name, len(rows), done or 'not started')
+    what = 'places' if '| Place |' in body else 'rooms'   # the table's own first heading says which
+    return '%s — %d %s: %s' % (name, len(rows), what, done or 'not started')
 
 
 def main(check: bool = False) -> int:
