@@ -45,7 +45,13 @@ The record player is enlarged 15% (spec `grow`), because as cut from the game a 
 - **TV** (`behaviours/tv.gd`). The left button on the set-top box turns the set on and stays in; the right one turns it off. The top knob changes season and the bottom one changes episode: hold and twist, and the knob strains, then gives way with a chunk. Turning on plays a random episode of yours, starting after the opening titles, with a moment of snow between channels.
 - **Record player** (`behaviours/record_player.gd`). The album is a gatefold standing in the shelf's bottom right compartment. Take it out, open it, and slide a sleeve out of its pocket, then the disc out of the sleeve. Lift the lid, put the disc on the platter and swing the tone arm onto it. Where the needle lands picks the track. Three touch buttons on the front step and pause. A "now playing" stand on the shelf top holds whatever you prop on it. "Tidy the room" in the settings puts it all back.
 
-Later: rabbit ears that detune the picture, phone easter eggs from the show, curtains that open, and a "These Things I Believe" sleeve to find.
+- **Phone** (`behaviours/phone.gd`). The green desk phone on the side table. Touch the handset to pick up and hear the next show clip in turn, or a dial tone if you have none; press a key for a particular one (1 is the first). Touch the handset again to hang up. The keypad is drawn from scratch (`tools/draw_keypad.py`), since the game's phone has a plain panel there. Once carried things exist, lifting the handset will pick up instead.
+
+Later: rabbit ears that detune the picture, curtains that open, and a "These Things I Believe" sleeve to find.
+
+## Easter eggs
+
+- **Moe's prank calls** on the phone, slots 1 to 4: four calls from season 1, cut from your own episodes (`clips.json`).
 
 ## Checks
 

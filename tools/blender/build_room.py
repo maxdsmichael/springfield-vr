@@ -65,6 +65,28 @@ def inside(point, box) -> bool:
     return all(box[0][i] <= point[i] <= box[1][i] for i in range(3))
 
 
+def loose_pieces(mesh) -> list[set[int]]:
+    """The mesh's face indices, grouped into pieces that share no edge with each other."""
+    b = bmesh.new()
+    b.from_mesh(mesh)
+    seen, pieces = set(), []
+    for face in b.faces:
+        if face.index in seen:
+            continue
+        piece, stack = set(), [face]
+        seen.add(face.index)
+        while stack:
+            f = stack.pop()
+            piece.add(f.index)
+            for other in (o for e in f.edges for o in e.link_faces):
+                if other.index not in seen:
+                    seen.add(other.index)
+                    stack.append(other)
+        pieces.append(piece)
+    b.free()
+    return pieces
+
+
 def link(scene, name: str, mesh, location=(0, 0, 0), **properties) -> bpy.types.Object:
     ob = bpy.data.objects.new(name, mesh)
     ob.location = location
@@ -280,7 +302,9 @@ def grow(me, origin: Vector, prop: dict) -> None:
 def split_off(scene, ob, piece: dict, prop: dict) -> None:
     """Make part of a prop its own object, parented to the prop: something the app moves (name starts
     with "moving ") or repaints (the TV screen). Faces are chosen by a box (room metres; faces wholly
-    inside), a swatch (the UV spot of the palette colour they use), both, or "any" of several choices."""
+    inside), a swatch (the UV spot of the palette colour they use), both, or "any" of several choices.
+    With "pieces": true, a box takes whole loose pieces whose centre is inside it instead, for a part
+    that sits among others, like a handset between the prongs of its cradle."""
     me = ob.data
     origin = ob.location
     uvs = me.uv_layers.active.data
@@ -294,7 +318,14 @@ def split_off(scene, ob, piece: dict, prop: dict) -> None:
             return True
         return False
 
-    selected = {p.index for p in me.polygons if chosen(p)}
+    if piece.get('pieces'):
+        selected = set()
+        for faces in loose_pieces(me):
+            lo, hi = bounds([me.vertices[v].co for f in faces for v in me.polygons[f].vertices])
+            if inside(origin + (lo + hi) / 2, piece['box']):
+                selected |= faces
+    else:
+        selected = {p.index for p in me.polygons if chosen(p)}
     if not selected:
         fail('prop "%s": split "%s" chose no faces' % (prop['name'], piece['name']))
     part = me.copy()

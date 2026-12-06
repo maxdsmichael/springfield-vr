@@ -42,9 +42,14 @@
      "source": {"game": [[[-9.05, -1.3, 1.8], [-8.85, 0.1, 3.0]]]},
      "fit": {"y": 0.9}, "at": {"y": 1.75, "flush": "east", "z": {"centre": 1.6}}},
 
-    {"name": "side table with lamp and phone", "tag": "fixed",
+    {"name": "side table with lamp and phone", "tag": "opens",
      "source": {"game": [[[-9.98, 1.4, 0.0], [-8.98, 2.25, 2.0]]]},
-     "fit": {"x": 0.5}, "at": {"y": 0.33, "flush": "east"}},
+     "fit": {"x": 0.5}, "at": {"y": 0.33, "flush": "east"},
+     "behaviour": "phone",
+     "split": [
+       {"name": "moving phone handset", "box": [[3.87, 0.24, 0.555], [3.895, 0.265, 0.575]], "pieces": true},
+       {"name": "phone keypad", "box": [[3.76, 0.24, 0.525], [3.79, 0.26, 0.545]], "pieces": true, "project": true}
+     ]},
 
     {"name": "magazine rack", "tag": "fixed",
      "source": {"game": [[[-10.62, -3.4, 0.0], [-9.62, -2.7, 0.9]]]},

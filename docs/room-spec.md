@@ -72,7 +72,7 @@ A behaviour often needs part of a prop as its own object: a knob that turns, a l
 ]
 ```
 
-A part takes the faces that match: `box` (room metres, faces wholly inside), `swatch` (the UV spot of the palette colour the faces use), or both. `"any": [{...}, {...}]` takes faces matching any one of several such choices. **A part whose name starts with `moving ` is something the app moves**: it gets its own outline, which travels with it, and its own collision for hands. Its origin is its centre, which is the axis a knob turns on. `project` lays a picture flat across the part (used for the TV screen), and `colour` repaints it.
+A part takes the faces that match: `box` (room metres, faces wholly inside), `swatch` (the UV spot of the palette colour the faces use), or both. `"any": [{...}, {...}]` takes faces matching any one of several such choices. `"pieces": true` makes the box take whole loose pieces whose centre is inside it instead, for a part that sits among others (the phone's handset lies between the prongs of its cradle). **A part whose name starts with `moving ` is something the app moves**: it gets its own outline, which travels with it, and its own collision for hands. Its origin is its centre, which is the axis a knob turns on. `project` lays a picture flat across the part (used for the TV screen), and `colour` repaints it.
 
 ### Finding a prop in the game house
 
