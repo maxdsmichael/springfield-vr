@@ -48,7 +48,7 @@ Colours come from [style.md](style.md). Don't invent new ones for a single room.
 | Key | Meaning |
 |---|---|
 | `name` | lower case, digits, spaces and dashes; unique in the room. Becomes the object's name in Blender and Godot |
-| `tag` | `fixed` (never moves), `opens` (has moving parts), or `grabbable` (can be picked up) |
+| `tag` | `fixed` (never moves), `opens` (has moving parts), or `grabbable` (can be picked up, carried and thrown: see [interactions.md](interactions.md)). A `boxes` entry can be `grabbable` too |
 | `source` | where the geometry comes from. `{"game": [boxes], "min_span": m}`: every loose part of the game house whose centre is inside one of the boxes (game coordinates, `[[low x, y, z], [high x, y, z]]`); `min_span` skips parts smaller than that. Or `{"model": "sofa", "keep": ratio}`: a model from `models/models.json`, optionally thinned to that share of its faces |
 | `fit` | target size in metres along `x`, `y` and/or `z`, measured before `rot`. One axis keeps proportions; several stretch to each, and any axis not given takes their average scale |
 | `rot` | degrees anticlockwise, seen from above |

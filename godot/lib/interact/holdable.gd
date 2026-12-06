@@ -9,9 +9,7 @@ extends Node
 
 signal taken(hand: XRController3D)
 signal released(hand: XRController3D)
-# Something struck it: a thrown thing, a shot. Reserved here so every holdable has the same name for it;
-# what sends it arrives with the first thing that can be thrown (docs/interactions.md).
-@warning_ignore("unused_signal")
+# Something struck it: a thrown thing, a shot. Sent through Holdable.strike.
 signal hit(by: Node3D, at: Vector3, speed: float)
 
 const GROUP := "holdables"   # the Grabber looks here
@@ -34,6 +32,24 @@ func reach(point: Vector3) -> float:
 	var local := part.global_transform.affine_inverse() * point
 	var box := (part as MeshInstance3D).mesh.get_aabb() if part is MeshInstance3D else AABB()
 	return local.distance_to(local.clamp(box.position, box.end))
+
+
+# Tell whatever owns a physics body that it was struck: `by` what, where in the world, how fast in
+# metres a second. Anything that throws, shoots or swings calls this with the body it touched.
+#   - a holdable's body (a door, a loose thing): the holdable sends `hit`
+#   - a fixed prop: its behaviour's hit(by, at, speed) is called, if it has one
+static func strike(collider: Node, by: Node3D, at: Vector3, speed: float) -> void:
+	if collider.has_meta("holdable"):
+		collider.get_meta("holdable").hit.emit(by, at, speed)
+		return
+	var prop: Node = collider.get_meta("prop") if collider.has_meta("prop") else null
+	while prop:   # a part passes it up to its prop
+		if prop.has_meta("behaviour"):
+			var behaviour: Node = prop.get_meta("behaviour")
+			if behaviour.has_method("hit"):
+				behaviour.hit(by, at, speed)
+			return
+		prop = prop.get_parent()
 
 
 # "Tidy the room" in the menu: back to where it started. Each kind says how.

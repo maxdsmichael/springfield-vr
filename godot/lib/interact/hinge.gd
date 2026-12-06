@@ -61,6 +61,7 @@ func build(from: Vector3, to: Vector3, swing: Array, solids: Node3D) -> void:
 	body.add_child(shape)
 	solids.add_child(body)
 	body.global_transform = _rest
+	body.set_meta("holdable", self)
 
 	var follow := RemoteTransform3D.new()   # the part you see goes where the body goes
 	follow.update_scale = false

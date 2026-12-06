@@ -52,7 +52,7 @@ Each kind of holdable extends the base and moves its part while `holder` is set.
 | Kind | What it does | Switched on by | Adds |
 |---|---|---|---|
 | Hinge | swings about a line, between limits, on a real physics joint. Nearly shut, it closes itself and latches | `"hinge"` on a moving part in the spec; every cupboard door has one | `opened`, `shut` |
-| Carried | a loose thing, pushed toward the hand by physics (R5), keeps its speed when thrown | the tag `grabbable` | sends `hit` to what it strikes |
+| Carried | a loose thing, pushed toward the hand by physics (R5), keeps its speed when thrown. Frozen where the room put it until first taken or struck | the tag `grabbable` on a prop or a box; a behaviour adds one to a body it makes itself | sends `hit` to what it strikes |
 | Knob | twists, with clicks | a `moving` part named in the spec | `turned` |
 | Slide | moves along a line | a behaviour | `moved` |
 
@@ -75,6 +75,17 @@ Physics layers, in `godot/lib/layers.gd`:
 
 A door doesn't bump into walls or other doors: its joint's limits stop it, which is cheaper and can't jam. A latched door is frozen: it costs nothing and only a hand opens it.
 
+### Hits
+
+Anything that strikes something calls `Holdable.strike(body, by, at, speed)` with the physics body it touched. A carried thing does this by itself when it lands faster than a gentle touch. A shot would do the same.
+
+- If the body belongs to a holdable (a door, a loose thing), that holdable sends `hit`.
+- If it belongs to a fixed prop, the prop's behaviour is told, if it has a `hit(by, at, speed)` function. A hit on a part goes to its prop.
+
+So a TV that changes channel when shot is one small function in `tv.gd`, with no knowledge of guns.
+
+Hands don't shove loose things about: they pass through them and take them. That keeps small things easy to pick up. Doors do feel hands.
+
 ## What a behaviour still does
 
 Only what no other prop does. It listens to signals and never reads the squeeze:
@@ -93,7 +104,7 @@ If two props need the same motion, it belongs in a holdable, not in both behavio
 The fridge, the TV and the record player were written before this. Each still reads the squeeze itself. They move over one at a time, so the app keeps working and each change can be checked on its own:
 
 1. Hinge: the fridge doors and the kitchen cupboards. *(done)*
-2. Carried: lifted out of the record player.
+2. Carried: every `grabbable` prop in the house. *(done; the record player's own copy goes in step 4)*
 3. Knob: lifted out of the TV.
 4. The record player's lid, tone arm, album and pockets.
 

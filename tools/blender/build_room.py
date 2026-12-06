@@ -462,7 +462,9 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
                                  'at': [round(v, 3) for v in ((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z)], 'parts': 1, 'faces': 6}
 
     for b in spec.get('boxes', []):
-        link(scene, b['name'], box_mesh(b['name'], b['box'][0], b['box'][1], M[b['colour']]), kind='prop', tag=b.get('tag', 'fixed'), solid=True, closed=True)
+        lo, hi = Vector(b['box'][0]), Vector(b['box'][1])
+        foot = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))   # its own origin, so a "grabbable" box turns about itself
+        link(scene, b['name'], box_mesh(b['name'], lo - foot, hi - foot, M[b['colour']]), foot, kind='prop', tag=b.get('tag', 'fixed'), solid=True, closed=True)
         note(b['name'], b['box'][0], b['box'][1], b.get('tag', 'fixed'))
 
     faces = {'south': (Vector((1, 0, 0)), Vector((0, -1, 0))), 'north': (Vector((1, 0, 0)), Vector((0, 1, 0))),
