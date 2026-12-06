@@ -1,14 +1,20 @@
 # Roadmap
 
-Where the project stands, place by place. Each room goes through five steps:
+Where the project stands, place by place.
 
-1. **Open:** nobody has started it.
-2. **Shell:** its walls, floor and openings are built from a draft sheet, so the house can be walked through. Nothing is in it.
-3. **Sheet:** designed in `rooms/<room>/sheet.md` (size, layout, props, what works), and the sheet is approved.
-4. **First pass:** the furniture is in, but little or nothing works yet.
-5. **Done:** everything on the sheet works, and its checks pass.
+Every room climbs the same five steps. A room is never "done": it is as far up as its sheet has been built and checked. A new idea for a room is a new line on its sheet, and the room drops back to the step that line needs.
 
-To take a room, open a [room issue](../../issues/new?template=room.yml) so two people don't build the same one. When a room changes step, its PR updates this file.
+| Step | It means |
+|---|---|
+| **Shell** | Its walls, floor and openings are built at real size, so you can walk through it. Nothing is in it. |
+| **Designed** | Its sheet (`rooms/<room>/sheet.md`) says what goes in it and what works, and the sheet is approved. |
+| **Furnished** | Everything on the sheet is in the room, at the right size and in the right place. Little or nothing works yet. |
+| **Working** | Everything the sheet says you can use, you can: it opens, switches on, picks up, and feels right in the hand. |
+| **Headset-checked** | Someone has been through the sheet's checklist wearing a headset since the last change, and its checks pass. |
+
+✅ the step is finished. 🔶 part of it is. Blank: not started.
+
+To take a room, open a [room issue](../../issues/new?template=room.yml) so two people don't build the same one. When a room changes step, its PR updates this file and the table in the [README](README.md).
 
 The order is the house first, then its yards, then the rest of Springfield ([decision D8](docs/decisions.md)).
 
@@ -18,38 +24,40 @@ Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)
 
 ### Downstairs
 
-| Room | Step | Waiting on |
-|---|---|---|
-| [TV room](rooms/tv-room/sheet.md) | Done | Later: other records and books on the shelf |
-| [Kitchen](rooms/kitchen/sheet.md) | First pass | Sink, dishwasher, stove knobs, insides of the cupboards and the fridge; its check pictures approved |
-| [Living room](rooms/living-room/sheet.md) | Shell | A sheet |
-| [Dining room](rooms/dining-room/sheet.md) | Shell | A sheet |
-| [Front hall and stairs](rooms/front-hall/sheet.md) | Shell | A sheet; the stairs (see below) |
-| [Kitchen hallway](rooms/kitchen-hallway/sheet.md) | Shell | A sheet; the basement stairs |
-| [Half bath](rooms/half-bath/sheet.md) | Shell | A sheet |
-| [Rumpus room](rooms/rumpus-room/sheet.md) | Shell | A sheet. The classic pink version |
-| [Garage](rooms/garage/sheet.md) | Shell | A sheet; the big door; its own colours |
-| [Basement](rooms/basement/sheet.md) | Shell | A sheet; stairs to reach it; its own colours |
+| Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
+|---|:-:|:-:|:-:|:-:|:-:|---|
+| [TV room](rooms/tv-room/sheet.md) | ✅ | ✅ | ✅ | ✅ | 🔶 | Other records and books on the shelf |
+| [Kitchen](rooms/kitchen/sheet.md) | ✅ | ✅ | ✅ | 🔶 | 🔶 | Sink, dishwasher, stove knobs, insides of the cupboards and the fridge |
+| [Living room](rooms/living-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
+| [Dining room](rooms/dining-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
+| [Front hall and stairs](rooms/front-hall/sheet.md) | ✅ |  |  |  |  | A design sheet; the stairs |
+| [Kitchen hallway](rooms/kitchen-hallway/sheet.md) | ✅ |  |  |  |  | A design sheet; the basement stairs |
+| [Half bath](rooms/half-bath/sheet.md) | ✅ |  |  |  |  | A design sheet |
+| [Rumpus room](rooms/rumpus-room/sheet.md) | ✅ |  |  |  |  | A design sheet. The classic pink version |
+| [Garage](rooms/garage/sheet.md) | ✅ |  |  |  |  | A design sheet; the big door; its own colours |
+| [Basement](rooms/basement/sheet.md) | ✅ |  |  |  |  | A design sheet; stairs to reach it; its own colours |
 
 ### Upstairs
 
 The upstairs rooms are built in place, 2.74 m up, but nothing leads to them until the stairs exist.
 
-| Room | Step | Waiting on |
-|---|---|---|
-| [Upstairs hall](rooms/upstairs-hall/sheet.md) | Shell | A sheet; the stairs |
-| [Homer and Marge's bedroom](rooms/parents-bedroom/sheet.md) | Shell | A sheet |
-| [Bart's room](rooms/barts-room/sheet.md) | Shell | A sheet |
-| [Lisa's room](rooms/lisas-room/sheet.md) | Shell | A sheet |
-| [Maggie's room](rooms/maggies-room/sheet.md) | Shell | A sheet |
-| [Bathroom](rooms/bathroom/sheet.md) | Shell | A sheet |
+| Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
+|---|:-:|:-:|:-:|:-:|:-:|---|
+| [Upstairs hall](rooms/upstairs-hall/sheet.md) | ✅ |  |  |  |  | A design sheet; the stairs |
+| [Homer and Marge's bedroom](rooms/parents-bedroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
+| [Bart's room](rooms/barts-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
+| [Lisa's room](rooms/lisas-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
+| [Maggie's room](rooms/maggies-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
+| [Bathroom](rooms/bathroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
 
 ### Outside
 
-| Place | Step | Waiting on |
-|---|---|---|
-| Front yard and driveway | Open | |
-| Back yard | Open | Includes the treehouse |
+Not started.
+
+| Place | Next |
+|---|---|
+| Front yard and driveway | A design sheet |
+| Back yard | A design sheet. Includes the treehouse |
 
 ## Later: more of Springfield
 
@@ -57,18 +65,11 @@ Each place gets its full room list when someone writes its first sheet.
 
 ### The Flanders' house
 
-| Room | Step |
-|---|---|
-| Living room | Open |
-| Kitchen | Open |
-| Rumpus room | Open |
+Not started: living room, kitchen, rumpus room.
 
 ### Moe's Tavern
 
-| Room | Step |
-|---|---|
-| The bar | Open |
-| The back room | Open |
+Not started: the bar, the back room.
 
 ## The app itself
 
