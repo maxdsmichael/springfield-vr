@@ -275,6 +275,8 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
     properties = {'kind': 'prop', 'tag': prop['tag'], 'solid': prop.get('solid', True), 'closed': prop.get('closed', False)}
     if 'behaviour' in prop:
         properties['behaviour'] = prop['behaviour']
+    if 'swings' in prop:
+        properties['swings'] = prop['swings']
     ob = link(scene, prop['name'], me, origin, **properties)
     report['props'][prop['name']] = {'tag': prop['tag'], 'size': [round(v, 3) for v in size],
                                      'at': [round(v, 3) for v in origin], 'parts': count, 'faces': len(g['faces'])}
@@ -350,8 +352,12 @@ def split_off(scene, ob, piece: dict, prop: dict) -> None:
         for p in part.polygons:
             p.material_index = 0
     moves = piece['name'].startswith('moving ')
-    child = link(scene, piece['name'], part, centre, kind='part', tag='moves' if moves else prop['tag'], solid=True)
+    tag = 'grabbable' if piece.get('loose') else 'moves' if moves else prop['tag']   # loose: a thing of its own you can carry off
+    child = link(scene, piece['name'], part, centre, kind='part', tag=tag, solid=True)
     child.parent = ob
+    for key in ('swings', 'cloth'):  # godot/lib/interact/swinging.gd and cloth.gd
+        if key in piece:
+            child[key] = piece[key]
     if 'knob' in piece:              # the axis it turns about, and the degrees between positions (godot/lib/interact/knob.gd)
         child['knob'] = [*piece['knob']['axis'], piece['knob'].get('detent', 30)]
     if 'hinge' in piece:             # the line it swings about, in the part's own frame (see godot/lib/interact/hinge.gd)

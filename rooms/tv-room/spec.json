@@ -95,7 +95,10 @@
 
     {"name": "window frame and curtains", "tag": "opens",
      "source": {"game": [[[-16.15, 7.2, 1.0], [-11.95, 7.85, 3.35]]]},
-     "fit": {"x": 2.5, "y": 0.14, "z": 1.68}, "at": {"x": 1.75, "flush": "north", "z": {"centre": 1.52}}},
+     "fit": {"x": 2.5, "y": 0.14, "z": 1.68}, "at": {"x": 1.75, "flush": "north", "z": {"centre": 1.52}},
+     "split": [
+       {"name": "moving curtain west", "pieces": true, "cloth": "curtain", "box": [[0.58, 4.44, 0.67], [1.03, 4.5, 2.37]]},
+       {"name": "moving curtain east", "pieces": true, "cloth": "curtain", "box": [[2.49, 4.44, 0.67], [2.94, 4.5, 2.37]]}]},
 
     {"name": "patio door", "tag": "opens",
      "source": {"game": [[[-11.9, 7.25, -0.3], [-9.6, 7.85, 3.0]]]},
@@ -107,7 +110,8 @@
 
     {"name": "plant", "tag": "fixed",
      "source": {"game": [[[-16.48, -3.52, 0.0], [-15.2, -2.38, 2.12]]]},
-     "fit": {"z": 1.1}, "at": {"x": 0.37, "y": 3.78}},
+     "fit": {"z": 1.1}, "at": {"x": 0.37, "y": 3.78},
+     "split": [{"name": "moving plant leaves", "pieces": true, "swings": "up", "box": [[0.0, 3.45, 0.3], [0.72, 4.1, 1.15]]}]},
 
     {"name": "walker", "tag": "grabbable",
      "source": {"game": [[[-14.25, -2.55, 0.0], [-13.05, -1.3, 1.1]]]},

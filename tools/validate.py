@@ -62,7 +62,8 @@ def check_models(p: Problems) -> None:
 
 def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) -> None:
     check_keys(p, where, prop, {'name', 'tag', 'source', 'fit', 'at'},
-               {'rot', 'colour', 'solid', 'closed', 'grow', 'split', 'behaviour', 'note'})
+               {'rot', 'colour', 'solid', 'closed', 'grow', 'split', 'behaviour', 'note', 'swings'})
+    p.need(prop.get('swings', 'down') in ('down', 'up'), where, '"swings" must be "down" (it hangs) or "up" (it stands)')
     p.need(NAME.match(str(prop.get('name', ''))), where, 'name must be lower case letters, digits, spaces or dashes')
     p.need(prop.get('tag') in TAGS, where, f'tag must be one of {TAGS}')
     src = prop.get('source', {})
@@ -96,7 +97,13 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
                where, 'grow needs "box", "about" and "by"')
     for part in prop.get('split', []):
         pw = f'{where} split "{part.get("name")}"'
-        check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'pieces', 'project', 'colour', 'hinge', 'knob'})
+        check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'pieces', 'project', 'colour', 'hinge', 'knob', 'loose', 'swings', 'cloth'})
+        p.need(part.get('swings', 'down') in ('down', 'up'), pw, '"swings" must be "down" (it hangs) or "up" (it stands)')
+        p.need(part.get('cloth', 'curtain') in ('curtain', 'rag'), pw, '"cloth" must be "curtain" (it stays hung) or "rag" (it comes off)')
+        p.need(sum(key in part for key in ('hinge', 'knob', 'loose', 'swings', 'cloth')) <= 1, pw,
+               'a part is one of: hinge, knob, loose, swings, cloth')
+        p.need(not ('swings' in part or 'cloth' in part) or str(part.get('name', '')).startswith('moving '), pw,
+               'a part that swings or is cloth must be a "moving " part')
         if 'knob' in part:
             k = part['knob']
             p.need(isinstance(k, dict) and set(k) <= {'axis', 'detent'} and is_point(k.get('axis')) and is_number(k.get('detent', 30)),
