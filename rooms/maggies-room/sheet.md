@@ -14,9 +14,9 @@ None yet. Add an episode name and timestamp for a clean view of the room.
 - **Ceiling:** 2.44 m.
 - **Walls, floor, skirting:** the house's pink walls and teal carpet from docs/style.md, until this room's own colours are sampled from the show.
 - **Openings:**
-  - door: a doorway in the north wall, 0.78 m along, 0.90 m wide, 2.03 m high
+  - door: a doorway in the north wall, 0.22 m along, 0.90 m wide, 2.03 m high
   - window: a window in the south wall, 0.50 m along, 1.60 m wide, sill at 0.90 m, 1.20 m high
-- **Where it sits in the house:** offset `[7.72, -4.44, 2.74]` (upstairs, 2.74 m up). North to the upstairs hall. The front right, over the dining room.
+- **Where it sits in the house:** offset `[8.92, -4.44, 2.74]` (upstairs, 2.74 m up). North to the upstairs hall. The front right, over the dining room. It reaches 1.2 m past the east end of the hall, over the garage: the stairwell took that much room at the west end.
 
 ## Layout
 

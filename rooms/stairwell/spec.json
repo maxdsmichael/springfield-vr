@@ -1,0 +1,24 @@
+{
+  "room": "stairwell",
+  "about": "Stairwell and landing: where the stairs from the front hall come up. The flight rises through the hole along the east wall, and the landing beside it looks over it. North to the upstairs hall.",
+  "size": [2.4, 2.88],
+  "offset": [4.44, -4.16, 2.74],
+  "ceiling": 2.44,
+  "wall_thickness": 0.12,
+  "skirting": {"height": 0.1, "depth": 0.015},
+  "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A"},
+  "floor_holes": [[[1.2, 0], [2.4, 2.88]]],
+  "openings": [
+    {"name": "hall opening", "wall": "north", "type": "square", "from": 0.0, "width": 2.4, "height": 2.3, "open": true},
+    {"name": "window", "wall": "south", "type": "window", "from": 0.6, "width": 1.2, "sill": 0.9, "height": 1.2}
+  ],
+  "boxes": [
+    {"name": "overlook wall", "box": [[1.1, 0, 0], [1.2, 2.88, 0.9]], "colour": "wall", "wall": true}
+  ],
+  "props": [],
+  "cameras": [
+    {"name": "1-landing", "eye": [0.25, 0.25, 1.6], "look": [2.0, 2.6, 0.2]},
+    {"name": "2-top-of-the-stairs", "eye": [1.8, 2.8, 1.6], "look": [1.8, 0.2, -1.2]}
+  ],
+  "checks": {"ceiling": [2.4, 2.5]}
+}

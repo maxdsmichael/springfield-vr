@@ -17,13 +17,14 @@ None yet. Add an episode name and timestamp for a clean view of the room.
   - parents door: a doorway in the west wall, 0.25 m along, 0.90 m wide, 2.03 m high
   - lisas door: a doorway in the north wall, 0.96 m along, 0.90 m wide, 2.03 m high
   - barts door: a doorway in the north wall, 3.96 m along, 0.90 m wide, 2.03 m high
-  - bathroom door: a doorway in the south wall, 1.81 m along, 0.90 m wide, 2.03 m high
-  - maggies door: a doorway in the south wall, 4.06 m along, 0.90 m wide, 2.03 m high
+  - stairs: a square opening in the south wall, at its west end, 2.40 m wide, 2.30 m high, to the stairwell and its landing
+  - bathroom door: a doorway in the south wall, 3.01 m along, 0.90 m wide, 2.03 m high
+  - maggies door: a doorway in the south wall, 4.70 m along, 0.90 m wide, 2.03 m high
 - **Where it sits in the house:** offset `[4.44, -1.04, 2.74]` (upstairs, 2.74 m up). Runs west to east through the middle of the floor. West to Homer and Marge's bedroom, north to Lisa's and Bart's rooms, south to the bathroom and Maggie's room.
 
 ## Layout
 
-The stairs come up at its west end, on the south side, with a railing over the stairwell. Not built yet: that stretch of the south wall is solid and nothing is built over the front hall. Framed pictures and a side table along the wall.
+The stairs come up at its west end, on the south side, through the [stairwell](../stairwell/sheet.md), which has the landing that looks over them. Framed pictures and a side table along the wall.
 
 ## Props
 
@@ -47,4 +48,4 @@ None yet.
 
 ## Open questions
 
-- Stairs, as in the front hall's sheet.
+- None about the shell. The stairwell's sheet has the railing.

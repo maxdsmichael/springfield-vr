@@ -11,8 +11,9 @@
     {"name": "parents door", "wall": "west", "type": "arch", "from": 0.25, "width": 0.9, "height": 2.03, "open": true},
     {"name": "lisas door", "wall": "north", "type": "arch", "from": 0.96, "width": 0.9, "height": 2.03, "open": true},
     {"name": "barts door", "wall": "north", "type": "arch", "from": 3.96, "width": 0.9, "height": 2.03, "open": true},
-    {"name": "bathroom door", "wall": "south", "type": "arch", "from": 1.81, "width": 0.9, "height": 2.03, "open": true},
-    {"name": "maggies door", "wall": "south", "type": "arch", "from": 4.06, "width": 0.9, "height": 2.03, "open": true}
+    {"name": "stairs", "wall": "south", "type": "square", "from": 0.0, "width": 2.4, "height": 2.3, "open": true},
+    {"name": "bathroom door", "wall": "south", "type": "arch", "from": 3.01, "width": 0.9, "height": 2.03, "open": true},
+    {"name": "maggies door", "wall": "south", "type": "arch", "from": 4.7, "width": 0.9, "height": 2.03, "open": true}
   ],
   "props": [],
   "cameras": [

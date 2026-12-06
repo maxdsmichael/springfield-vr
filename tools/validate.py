@@ -193,7 +193,7 @@ def check_room(name: str, models: dict) -> Problems:
         return p
     where = f'rooms/{name}/spec.json'
     check_keys(p, where, spec, {'room', 'size', 'ceiling', 'wall_thickness', 'skirting', 'colours', 'openings', 'props', 'cameras', 'checks'},
-               {'about', 'offset', 'floor_tiles', 'textures', 'boxes', 'cupboards'})
+               {'about', 'offset', 'floor_tiles', 'textures', 'boxes', 'cupboards', 'stairs', 'floor_holes'})
     p.need(spec.get('room') == name, where, f'"room" must be "{name}", the folder name')
     p.need(is_point(spec.get('size'), 2), where, 'size is [width east-west, depth north-south] in metres')
     p.need(is_number(spec.get('ceiling')), where, 'ceiling is a height in metres')
@@ -208,8 +208,24 @@ def check_room(name: str, models: dict) -> Problems:
         ow = f'{where} opening "{op.get("name")}"'
         check_keys(p, ow, op, {'name', 'wall', 'type', 'from', 'width', 'height'}, {'sill', 'open'})
         p.need(op.get('wall') in WALLS, ow, f'wall must be one of {WALLS}')
-        p.need(op.get('type') in ('window', 'arch'), ow, 'type is "window" or "arch"')
+        p.need(op.get('type') in ('window', 'arch', 'square'), ow, 'type is "window", "arch" or "square"')
         p.need(op.get('type') != 'window' or 'sill' in op, ow, 'a window needs a "sill" height')
+    def on_floor(v) -> bool:   # [[x, y], [x, y]], low corner first, inside the room
+        return (isinstance(v, list) and len(v) == 2 and all(is_point(c, 2) for c in v) and is_point(spec.get('size'), 2)
+                and all(0 <= v[0][i] < v[1][i] <= spec['size'][i] for i in range(2)))
+    for hole in spec.get('floor_holes', []) if isinstance(spec.get('floor_holes', []), list) else [None]:
+        p.need(on_floor(hole), where, 'each of floor_holes is [[x, y], [x, y]], low corner first, inside the room')
+    for s in spec.get('stairs', []):
+        sw = f'{where} stairs "{s.get("name")}"'
+        check_keys(p, sw, s, {'name', 'box', 'up', 'rise', 'steps'}, set())
+        ok = p.need(on_floor(s.get('box')), sw, 'box is the flight\'s footprint on the floor: [[x, y], [x, y]], low corner first, inside the room')
+        ok &= p.need(s.get('up') in WALLS, sw, f'"up" is the wall it climbs toward: one of {WALLS}')
+        ok &= p.need(is_number(s.get('rise')) and s['rise'] > 0, sw, 'rise is how high it climbs, in metres: 2.74 to the floor above')
+        ok &= p.need(isinstance(s.get('steps'), int) and s['steps'] >= 2, sw, 'steps is how many risers it has: about one for every 0.2 m of rise')
+        if ok:
+            run = s['box'][1][1 if s['up'] in ('north', 'south') else 0] - s['box'][0][1 if s['up'] in ('north', 'south') else 0]
+            p.need(s['rise'] / s['steps'] <= 0.9 * run / (s['steps'] - 1), sw,
+                   'too steep: the body walks up slopes of up to 42 degrees. Give the flight more length, or more steps')
     for tex, file in spec.get('textures', {}).items():
         p.need((ROOMS / name / file).is_file(), where, f'texture file rooms/{name}/{file} is missing')
     names = [x.get('name') for x in spec.get('props', [])]

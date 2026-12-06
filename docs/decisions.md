@@ -27,6 +27,7 @@ Choices the project has made, one line each, newest at the bottom of each sectio
 - R4. **Leaning:** furniture blocks your body only while you walk with the stick, so you can lean over things. Walls always block.
 - R5. **Things in the hand aren't glued to it.** Physics pushes a held thing toward your hand, so it stops at furniture and walls, and the hand you see stays on it. Dropped or thrown things keep their speed and spin.
 - R6. **Hands take hold of what they grab.** On a knob, a lid or a record, the hand you see locks onto the part where it was and moves with it until you let go.
+- R7. **Stairs are the one place the app moves you up and down.** Push the stick at a flight and your view glides up a smooth slope over the steps, at walking speed, with no jolt at each step and no teleport. Everywhere else R3 holds: furniture never lifts you. (2026-12-06. This narrows R3; it does not replace it.)
 
 ## Interactions
 

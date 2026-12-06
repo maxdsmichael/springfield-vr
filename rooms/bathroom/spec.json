@@ -2,7 +2,7 @@
   "room": "bathroom",
   "about": "Bathroom: the shell only, so the house can be walked. North to the upstairs hall. The front middle, beside the stairwell.",
   "size": [1.6, 3.16],
-  "offset": [5.88, -4.44, 2.74],
+  "offset": [7.08, -4.44, 2.74],
   "ceiling": 2.44,
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},

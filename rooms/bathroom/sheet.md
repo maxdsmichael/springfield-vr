@@ -16,7 +16,7 @@ None yet. Add an episode name and timestamp for a clean view of the room.
 - **Openings:**
   - door: a doorway in the north wall, 0.37 m along, 0.90 m wide, 2.03 m high
   - window: a window in the south wall, 0.40 m along, 0.80 m wide, sill at 1.20 m, 0.80 m high
-- **Where it sits in the house:** offset `[5.88, -4.44, 2.74]` (upstairs, 2.74 m up). North to the upstairs hall. The front middle, beside the stairwell.
+- **Where it sits in the house:** offset `[7.08, -4.44, 2.74]` (upstairs, 2.74 m up). North to the upstairs hall. The front middle, beside the stairwell.
 
 ## Layout
 

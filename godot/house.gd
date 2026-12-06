@@ -186,6 +186,15 @@ func _add_collision(mi: MeshInstance3D) -> void:
 		var moving := _static_body(mi, Layers.HAND_WORLD, false)
 		moving.add_child(_shape(mi.mesh.create_convex_shape()))
 		return
+	if info.has("ramp"):   # a flight of stairs: the body walks up a slope over the steps' noses. Hands and things feel the steps
+		var c: Array[Vector3] = []   # four corners of one side (foot, top, the end of the level stretch, under the top), then of the other
+		for i in range(0, info.ramp.size(), 3):
+			c.append(Vector3(info.ramp[i], info.ramp[i + 2], -info.ramp[i + 1]))   # Blender's axes (z up) to Godot's
+		var slope := ConcavePolygonShape3D.new()   # exact faces: a convex shape's rounded edges catch the feet
+		slope.backface_collision = true
+		slope.set_faces(PackedVector3Array([c[0], c[1], c[5], c[0], c[5], c[4], c[1], c[2], c[6], c[1], c[6], c[5],   # the slope, the level stretch
+				c[0], c[1], c[3], c[4], c[5], c[7], c[3], c[1], c[5], c[3], c[5], c[7]]))                             # its two sides, its back
+		_static_body(mi, Layers.STEPS, true).add_child(_shape(slope))
 	if info.get("closed", false):   # a shut box: a hand that got inside its hollow shell would be trapped there
 		_static_body(mi, Layers.HAND_WORLD, true).add_child(_box(mi))
 	else:

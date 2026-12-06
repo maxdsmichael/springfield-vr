@@ -463,10 +463,12 @@ def build_shell(scene, spec: dict, report: dict) -> None:
         return link(scene, name, me, kind=kind) if kind else bpy.data.objects.new(name, me)
 
     floor_mesh(scene, spec, M)
-    ceiling = bpy.data.meshes.new('ceiling')
-    ceiling.from_pydata([(0, 0, height), (0, depth, height), (width, depth, height), (width, 0, height)], [], [[0, 1, 2, 3]])
+    wells = [s['box'] for s in spec.get('stairs', [])]   # a flight goes up through a hole in the ceiling
+    ceiling, _ = flat('ceiling', cuts(width, wells, 0), cuts(depth, wells, 1), height, wells, up=False)
     ceiling.materials.append(M['ceiling'])
     link(scene, 'ceiling', ceiling, kind='ceiling')
+    for s in spec.get('stairs', []):
+        build_stairs(scene, s, height, M)
 
     for wall, w in walls.items():
         cover_corners = thick if wall in ('south', 'north') else 0.0   # south and north walls cover the outside corners
@@ -478,10 +480,12 @@ def build_shell(scene, spec: dict, report: dict) -> None:
                 cutters = [on_wall('cut', wall, a0, a1, op['sill'], op['sill'] + op['height'], -0.05, thick + 0.05, M['wall'])]
                 on_wall('sky ' + op['name'], wall, a0 - 0.8, a1 + 0.8, op['sill'] - 0.8, op['sill'] + op['height'] + 0.8,
                         thick + 0.3, thick + 0.31, M['sky'], 'sky')
-            else:   # arch: straight sides, half-round top
-                r = op['width'] / 2
+            else:   # an arch (straight sides, half-round top) or a square opening (flat top, any width)
+                r = op['width'] / 2 if op['type'] == 'arch' else 0.0
                 spring = op['height'] - r
-                cutters = [on_wall('cut', wall, a0, a1, -0.05, spring, -0.05, thick + 0.05, M['wall']), arch_top(w, wall, a0 + r, spring, r, thick)]
+                cutters = [on_wall('cut', wall, a0, a1, -0.05, spring, -0.05, thick + 0.05, M['wall'])]
+                if r:
+                    cutters.append(arch_top(w, wall, a0 + r, spring, r, thick))
                 no_skirting.append((a0, a1))
                 if op.get('open'):       # the floor runs on through the wall's thickness, to meet the next room's
                     on_wall('threshold ' + op['name'], wall, a0, a1, -0.02, 0.0, 0.0, thick, M['floor'], 'floor')
@@ -510,22 +514,93 @@ def build_shell(scene, spec: dict, report: dict) -> None:
             start = max(start, g1)
 
 
+def cuts(length: float, holes, axis: int) -> list[float]:
+    """The grid lines a sheet needs along one axis, so that every hole's edges fall on one."""
+    return sorted({0.0, length} | {min(max(corner[axis], 0.0), length) for box in holes for corner in box})
+
+
+def flat(name: str, xs, ys, z: float, holes, up=True):
+    """A level sheet on the grid lines xs and ys, less the squares whose middle is in a hole (each hole
+    [[x, y], [x, y]]). Returns the mesh, and each face's (column, row)."""
+    cells = [(i, j) for j in range(len(ys) - 1) for i in range(len(xs) - 1)
+             if not any(lo[0] < (xs[i] + xs[i + 1]) / 2 < hi[0] and lo[1] < (ys[j] + ys[j + 1]) / 2 < hi[1] for lo, hi in holes)]
+    n = len(xs)
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([(x, y, z) for y in ys for x in xs], [],
+                   [[j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i][::1 if up else -1] for i, j in cells])
+    return me, cells
+
+
 def floor_mesh(scene, spec: dict, M: dict) -> None:
     width, depth = spec['size']
-    me = bpy.data.meshes.new('floor')
+    holes = spec.get('floor_holes', [])   # a stairwell: the flight comes up from the room below
     if 'floor_tiles' in spec:   # chequered: tiles of about this size, stretched a little so whole tiles fit
         nx, ny = round(width / spec['floor_tiles']), round(depth / spec['floor_tiles'])
-        me.from_pydata([(width * i / nx, depth * j / ny, 0) for j in range(ny + 1) for i in range(nx + 1)], [],
-                       [[j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i]
-                        for j in range(ny) for i in range(nx)])
+        me, cells = flat('floor', [width * i / nx for i in range(nx + 1)], [depth * j / ny for j in range(ny + 1)], 0, holes)
         me.materials.append(M['floor'])
         me.materials.append(M['floor2'])
-        for k, poly in enumerate(me.polygons):
-            poly.material_index = (k % nx + k // nx) % 2
+        for poly, (i, j) in zip(me.polygons, cells):
+            poly.material_index = (i + j) % 2
     else:
-        me.from_pydata([(0, 0, 0), (width, 0, 0), (width, depth, 0), (0, depth, 0)], [], [[0, 1, 2, 3]])
+        me, _ = flat('floor', cuts(width, holes, 0), cuts(depth, holes, 1), 0, holes)
         me.materials.append(M['floor'])
     link(scene, 'floor', me, kind='floor')
+
+
+def build_stairs(scene, s: dict, ceiling: float, M: dict) -> None:
+    """One straight flight (docs/room-spec.md, "Stairs"): a solid block of steps, which you see and
+    your hands feel; the slope over their noses that the body walks up, carried as "ramp" for
+    godot/house.gd to make solid; and the lining of the hole it goes up through."""
+    (x0, y0), (x1, y1) = s['box']
+    steps, rise = s['steps'], s['rise']
+    run = (y1 - y0) if s['up'] in ('north', 'south') else (x1 - x0)
+    tread, riser = run / (steps - 1), rise / steps   # the last riser lands on the floor above
+
+    def point(across: int, along: float, z: float) -> Vector:   # across: 0 or 1, its two sides. along: metres from its foot
+        if s['up'] == 'north':
+            return Vector(((x0, x1)[across], y0 + along, z))
+        if s['up'] == 'south':
+            return Vector(((x0, x1)[across], y1 - along, z))
+        if s['up'] == 'east':
+            return Vector((x0 + along, (y0, y1)[across], z))
+        return Vector((x1 - along, (y0, y1)[across], z))
+
+    profile = [(0.0, 0.0)] + [p for k in range(1, steps) for p in (((k - 1) * tread, k * riser), (k * tread, k * riser))] + [(run, 0.0)]
+    b = bmesh.new()
+    sides = [[b.verts.new(point(across, along, z)) for along, z in profile] for across in (0, 1)]
+    for side in sides:
+        b.faces.new(side).material_index = 2
+    for i, (along, z) in enumerate(profile):
+        j = (i + 1) % len(profile)
+        face = b.faces.new([sides[0][i], sides[0][j], sides[1][j], sides[1][i]])
+        tread_top = z == profile[j][1] and z > 0
+        riser_front = along == profile[j][0] and z < profile[j][1]
+        face.material_index = 0 if tread_top else 1 if riser_front else 2
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    me = bpy.data.meshes.new(s['name'])
+    b.to_mesh(me)
+    b.free()
+    for colour in ('floor', 'skirting', 'wall'):   # treads, risers, the sides
+        me.materials.append(M[colour])
+    # The slope, from the side: it starts under this floor and ends in a level stretch under the floor
+    # above, so the body meets flat faces at both ends, never an edge. Four corners for each side.
+    under, over = 0.25, 0.3
+    ramp = [c for across in (0, 1) for along, z in ((-tread - under * tread / riser, -under), (run, rise), (run + over, rise), (run, -under))
+            for c in point(across, along, z)]
+    link(scene, s['name'], me, kind='trim', tag='fixed', solid=True, ramp=ramp)
+
+    if rise > ceiling:   # the hole in the ceiling is lined, up to the floor above
+        b = bmesh.new()
+        ring = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        low = [b.verts.new((x, y, ceiling)) for x, y in ring]
+        high = [b.verts.new((x, y, rise)) for x, y in ring]
+        for i in range(4):
+            b.faces.new([low[i], high[i], high[i - 3], low[i - 3]])   # facing into the hole
+        me = bpy.data.meshes.new(s['name'] + ' well')
+        b.to_mesh(me)
+        b.free()
+        me.materials.append(M['wall'])
+        link(scene, s['name'] + ' well', me, kind='wall')
 
 
 def arch_top(w: dict, wall: str, middle: float, spring: float, r: float, thick: float):
@@ -566,7 +641,8 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
     for b in spec.get('boxes', []):
         lo, hi = Vector(b['box'][0]), Vector(b['box'][1])
         foot = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))   # its own origin, so a "grabbable" box turns about itself
-        link(scene, b['name'], box_mesh(b['name'], lo - foot, hi - foot, M[b['colour']]), foot, kind='prop', tag=b.get('tag', 'fixed'), solid=True, closed=True)
+        link(scene, b['name'], box_mesh(b['name'], lo - foot, hi - foot, M[b['colour']]), foot,
+             kind='wall' if b.get('wall') else 'prop', tag=b.get('tag', 'fixed'), solid=True, closed=True)
         note(b['name'], b['box'][0], b['box'][1], b.get('tag', 'fixed'))
 
     faces = {'south': (Vector((1, 0, 0)), Vector((0, -1, 0))), 'north': (Vector((1, 0, 0)), Vector((0, 1, 0))),

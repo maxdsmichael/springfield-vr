@@ -31,7 +31,7 @@ Click a place to open or close it.
 <!-- status:start -->
 
 <details open>
-<summary><b>The Simpsons' house</b> — 17 rooms: 17 shells, 2 designed, 2 furnished, 1 working</summary>
+<summary><b>The Simpsons' house</b> — 18 rooms: 18 shells, 2 designed, 2 furnished, 1 working</summary>
 
 Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)), which settles the final list. Every room's name links to its sheet.
 
@@ -43,7 +43,7 @@ Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)
 | [Kitchen](rooms/kitchen/sheet.md) | ✅ | ✅ | ✅ | 🔶 | 🔶 | Sink, dishwasher, stove knobs, insides of the cupboards and the fridge |
 | [Living room](rooms/living-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Dining room](rooms/dining-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Front hall and stairs](rooms/front-hall/sheet.md) | ✅ |  |  |  |  | A design sheet; the stairs |
+| [Front hall and stairs](rooms/front-hall/sheet.md) | ✅ |  |  |  |  | A design sheet; a banister |
 | [Kitchen hallway](rooms/kitchen-hallway/sheet.md) | ✅ |  |  |  |  | A design sheet; the basement stairs |
 | [Half bath](rooms/half-bath/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Rumpus room](rooms/rumpus-room/sheet.md) | ✅ |  |  |  |  | A design sheet. The classic pink version |
@@ -52,11 +52,12 @@ Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)
 
 **Upstairs**
 
-The upstairs rooms are built in place, 2.74 m up, but nothing leads to them until the stairs exist.
+The stairs in the front hall lead up to them.
 
 | Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
 |---|:-:|:-:|:-:|:-:|:-:|---|
-| [Upstairs hall](rooms/upstairs-hall/sheet.md) | ✅ |  |  |  |  | A design sheet; the stairs |
+| [Upstairs hall](rooms/upstairs-hall/sheet.md) | ✅ |  |  |  |  | A design sheet |
+| [Stairwell and landing](rooms/stairwell/sheet.md) | ✅ |  |  |  |  | A design sheet; a railing in place of the half wall |
 | [Homer and Marge's bedroom](rooms/parents-bedroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Homer and Marge's bathroom](rooms/parents-bathroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Bart's room](rooms/barts-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
@@ -149,7 +150,7 @@ Places are added here as people propose them. Each gets its own block once it ha
 
 <!-- status:end -->
 
-✅ the step is finished. 🔶 part of it is. Blank: not started. Nothing leads upstairs or to the basement until the stairs exist.
+✅ the step is finished. 🔶 part of it is. Blank: not started. Nothing leads to the basement until its stairs exist.
 
 A room is never "done". It is as far up these steps as its sheet has been built and checked, and a new idea for it is a new line on its sheet. What each step means, and the yards and the rest of Springfield, are in [ROADMAP.md](ROADMAP.md). To help, see [CONTRIBUTING.md](CONTRIBUTING.md).
 

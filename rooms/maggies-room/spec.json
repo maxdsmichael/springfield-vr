@@ -2,13 +2,13 @@
   "room": "maggies-room",
   "about": "Maggie's room: the shell only, so the house can be walked. North to the upstairs hall. The front right, over the dining room.",
   "size": [2.56, 3.16],
-  "offset": [7.72, -4.44, 2.74],
+  "offset": [8.92, -4.44, 2.74],
   "ceiling": 2.44,
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
   "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A"},
   "openings": [
-    {"name": "door", "wall": "north", "type": "arch", "from": 0.78, "width": 0.9, "height": 2.03, "open": true},
+    {"name": "door", "wall": "north", "type": "arch", "from": 0.22, "width": 0.9, "height": 2.03, "open": true},
     {"name": "window", "wall": "south", "type": "window", "from": 0.5, "width": 1.6, "sill": 0.9, "height": 1.2}
   ],
   "props": [],

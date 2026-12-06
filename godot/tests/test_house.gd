@@ -26,6 +26,7 @@ func _ready() -> void:
 	await _tv()
 	await _lights()
 	await _kitchen_things()
+	await _stairs()   # last: it moves the body, and the hands with it
 	print("HOUSE TEST %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
 	get_tree().quit(1 if failed else 0)
 
@@ -511,6 +512,52 @@ func _kitchen_things() -> void:
 	app.house.tidy()
 	await _frames(30)
 	check("tidying hangs the rag back on the oven door", not rag.loose and rag.out_of_place() < 0.05)
+
+
+# The stick, held forward or back: what XR Tools' own walker hands the body each step.
+class Stick extends XRToolsMovementProvider:
+	var push := Vector2.ZERO
+
+	func physics_movement(_dt: float, body: XRToolsPlayerBody, _exclusive: bool) -> bool:
+		body.ground_control_velocity = push
+		return false
+
+
+# The stairs: the stick walks the body from the front hall up to the upstairs hall, and back down.
+func _stairs() -> void:
+	var body: XRToolsPlayerBody = app.player.body
+	var stick := Stick.new()
+	body._movement_providers.append(stick)
+	app.player.spawn(Vector3(6.24, 0, 4.7), 0)   # in the front hall, facing north up the flight
+	await _frames(20)
+	stick.push = Vector2(0, app.player.walker.max_speed)
+	for i in 700:
+		await get_tree().physics_frame
+		if body.global_position.z < 0.8:   # in the upstairs hall
+			break
+	var at := body.global_position
+	check("the stick walks you up the stairs to the floor above (you are at %s)" % at, at.z < 0.8 and absf(at.y - 2.74) < 0.05)
+	stick.push = Vector2(0, -app.player.walker.max_speed)
+	for i in 700:
+		await get_tree().physics_frame
+		if body.global_position.z > 4.6:
+			break
+	at = body.global_position
+	check("and back down them to the front hall (you are at %s)" % at, at.z > 4.6 and absf(at.y) < 0.05)
+	app.player.spawn(Vector3(6.24, 0, 0.6), PI)   # behind the flight, facing south into its back
+	await _frames(20)
+	stick.push = Vector2(0, app.player.walker.max_speed)
+	await _frames(150)
+	at = body.global_position
+	check("the back of the stairs is solid to the body (you are at %s)" % at, at.z > 1.0 and at.z < 1.2 and absf(at.y) < 0.05)
+	app.player.spawn(Vector3(5.0, 0, 2.6), -PI / 2)   # beside it, facing east into its side
+	await _frames(20)
+	await _frames(150)
+	at = body.global_position
+	check("and so is its side (you are at %s)" % at, at.x > 5.3 and at.x < 5.6 and absf(at.y) < 0.05)
+	body._movement_providers.erase(stick)
+	stick.free()
+	app.player.spawn(app.house.spawn_at, app.house.spawn_yaw)
 
 
 func check(what: String, ok: bool) -> void:

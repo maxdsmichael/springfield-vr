@@ -82,6 +82,7 @@ Physics layers, in `godot/lib/layers.gd`:
 |---|---|---|
 | 1 `WORLD` | walls, floors, ceilings, the ground | (nothing: it stands still) |
 | 2 `FURNITURE` | one box per prop | (nothing) |
+| 3 `STEPS` | the slope over a flight of stairs, for the body | (nothing) |
 | 12 `HAND_WORLD` | the exact shape of everything fixed | (nothing) |
 | 13 `ITEMS` | loose things | `WORLD`, `HAND_WORLD`, `ITEMS`, `MOVING` |
 | 14 `MOVING` | doors and other things on a joint | `ITEMS`, `HANDS` |

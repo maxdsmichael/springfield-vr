@@ -7,6 +7,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 import game_files
 import validate
@@ -107,6 +108,15 @@ class Validate(unittest.TestCase):
             validate.check_prop(problems, prop['name'], prop, validate.load_models(), spec)
         self.assertTrue(any('tag must be' in p for p in problems))
         self.assertTrue(any('unknown key "colur"' in p for p in problems))
+
+    def test_stairs_too_steep_to_walk_are_reported(self):
+        spec = json.loads((validate.ROOMS / 'front-hall' / 'spec.json').read_text(encoding='utf-8'))
+        self.assertEqual(validate.check_room('front-hall', {}), [])
+        spec['stairs'][0]['box'][0][1] += 1.0   # the same climb in a metre less
+        with tempfile.TemporaryDirectory() as rooms, mock.patch.object(validate, 'ROOMS', Path(rooms)):
+            (Path(rooms) / 'front-hall').mkdir()
+            (Path(rooms) / 'front-hall' / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
+            self.assertTrue(any('too steep' in p for p in validate.check_room('front-hall', {})))
 
 
 class ClipCues(unittest.TestCase):

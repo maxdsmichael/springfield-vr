@@ -19,7 +19,9 @@ Metres. The origin is the room's **inside south-west corner at floor level**. **
 | `offset` | | `[x, y]`: where the room's south-west corner is in the house. Default `[0, 0]`. A third number is the height of its floor, for a room on another floor: upstairs is `2.74`, the basement `-2.74` |
 | `colours` | yes | `wall`, `skirting`, `floor`, `ceiling`, `sky` (through windows), `beyond` (the placeholder behind arches), as `#RRGGBB`. Add `floor2` with `floor_tiles` and `cabinet`, `kick`, `door`, `knob` with `cupboards` |
 | `floor_tiles` | | tile size for a chequered floor in `floor` and `floor2` |
-| `openings` | yes | windows and arches, below |
+| `openings` | yes | windows, arches and square openings, below |
+| `stairs` | | flights of stairs going up from this room, below |
+| `floor_holes` | | `[[[x, y], [x, y]], ...]`: rectangles left out of the floor, where stairs come up from the room below |
 | `textures` | | redrawn pictures, below |
 | `props` | yes | furniture and everything else, below |
 | `boxes`, `cupboards` | | built-in furniture drawn from sizes, below |
@@ -35,7 +37,25 @@ Colours come from [style.md](style.md). Don't invent new ones for a single room.
 {"name": "kitchen arch", "wall": "east", "type": "arch", "from": 3.3, "width": 1.2, "height": 2.1, "open": true}
 ```
 
-`from` is the distance along the wall from its west end (north and south walls) or its south end (east and west walls). A window shows sky behind it. An arch has a half-round top. Until the room beyond it is built, an arch shows a plain alcove; set `"open": true` once the next room exists.
+`from` is the distance along the wall from its west end (north and south walls) or its south end (east and west walls). A window shows sky behind it. An arch has a half-round top. `"type": "square"` is an opening with a flat top, as wide as you like: a stairwell, a garage door. Until the room beyond it is built, an arch or a square opening shows a plain alcove; set `"open": true` once the next room exists.
+
+## Stairs
+
+```json
+"stairs": [{"name": "stairs", "box": [[1.2, 1.08], [2.4, 3.96]], "up": "north", "rise": 2.74, "steps": 13}]
+```
+
+One straight flight. `box` is its footprint on this room's floor, `[[x, y], [x, y]]`. `up` is the wall it climbs toward. `rise` is how high it climbs: `2.74` reaches the floor above. `steps` is how many risers it has, about one for every 0.2 m of rise. The last riser lands on the floor above, so a flight of 13 has 12 treads.
+
+The build makes three things from this:
+
+- **The steps**: a solid block you see, and that hands and dropped things feel. Treads in the `floor` colour, risers in `skirting`, the sides in `wall`.
+- **The slope**: an unseen ramp over the noses of the steps, which only the body feels. Push the stick at the flight and you glide up it ([decision R7](decisions.md)). It may be no steeper than 42 degrees; `tools/validate.py` says so if it is.
+- **The hole**: this room's ceiling is left open over the whole footprint, and lined up to the floor above.
+
+The room above needs the same rectangle in its own `floor_holes`, in its own coordinates, and an opening to walk out through at the top. `rooms/front-hall` and `rooms/stairwell` are the worked example. For stairs down to a basement, put the flight in the basement's spec and the hole in the floor of the room above it.
+
+Not built yet: handrails and banisters, a turn or a landing part way up, and steps you can see between.
 
 ## Props
 
@@ -116,7 +136,7 @@ Each list is one group, named for the behaviour that plays it. A cue's place in 
 "cupboards": [{"name": "sink unit", "box": [[0, 0, 0], [1.2, 0.6, 0.88]], "face": "north", "doors": 2}]
 ```
 
-`boxes` are plain blocks in a colour from `colours`. `cupboards` get a carcass, a recessed kick board if they stand on the floor, and `doors` across their `face` side. Each door swings on its own hinge, with no behaviour needed (see [interactions.md](interactions.md)).
+`boxes` are plain blocks in a colour from `colours`. A box with `"wall": true` is part of the building: a half wall, a pillar. The body can't lean through it, as it can over furniture. `cupboards` get a carcass, a recessed kick board if they stand on the floor, and `doors` across their `face` side. Each door swings on its own hinge, with no behaviour needed (see [interactions.md](interactions.md)).
 
 ## Cameras and checks
 

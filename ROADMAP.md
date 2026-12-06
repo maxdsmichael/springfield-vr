@@ -23,7 +23,7 @@ The order is the house first, then its yards, then the rest of Springfield ([dec
 Click a place to open or close it. The line beside each name is what its tables add up to; `python tools/roadmap.py` rewrites those lines and the copy in the README.
 
 <details open>
-<summary><b>The Simpsons' house</b> — 17 rooms: 17 shells, 2 designed, 2 furnished, 1 working</summary>
+<summary><b>The Simpsons' house</b> — 18 rooms: 18 shells, 2 designed, 2 furnished, 1 working</summary>
 
 Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)), which settles the final list. Every room's name links to its sheet.
 
@@ -35,7 +35,7 @@ Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)
 | [Kitchen](rooms/kitchen/sheet.md) | ✅ | ✅ | ✅ | 🔶 | 🔶 | Sink, dishwasher, stove knobs, insides of the cupboards and the fridge |
 | [Living room](rooms/living-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Dining room](rooms/dining-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Front hall and stairs](rooms/front-hall/sheet.md) | ✅ |  |  |  |  | A design sheet; the stairs |
+| [Front hall and stairs](rooms/front-hall/sheet.md) | ✅ |  |  |  |  | A design sheet; a banister |
 | [Kitchen hallway](rooms/kitchen-hallway/sheet.md) | ✅ |  |  |  |  | A design sheet; the basement stairs |
 | [Half bath](rooms/half-bath/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Rumpus room](rooms/rumpus-room/sheet.md) | ✅ |  |  |  |  | A design sheet. The classic pink version |
@@ -44,11 +44,12 @@ Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)
 
 **Upstairs**
 
-The upstairs rooms are built in place, 2.74 m up, but nothing leads to them until the stairs exist.
+The stairs in the front hall lead up to them.
 
 | Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
 |---|:-:|:-:|:-:|:-:|:-:|---|
-| [Upstairs hall](rooms/upstairs-hall/sheet.md) | ✅ |  |  |  |  | A design sheet; the stairs |
+| [Upstairs hall](rooms/upstairs-hall/sheet.md) | ✅ |  |  |  |  | A design sheet |
+| [Stairwell and landing](rooms/stairwell/sheet.md) | ✅ |  |  |  |  | A design sheet; a railing in place of the half wall |
 | [Homer and Marge's bedroom](rooms/parents-bedroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Homer and Marge's bathroom](rooms/parents-bathroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Bart's room](rooms/barts-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
@@ -146,8 +147,10 @@ Work that isn't a room:
 - [ ] Build the house straight from the game's `zone13.str`, so nobody needs to export an FBX first
 - [ ] Time-of-day palettes: day, twilight, night ([decision L2](docs/decisions.md))
 - [ ] Doors between rooms that open and close
-- [ ] Stairs between floors: where they run, how they are built from a spec, and how the body climbs them ([decision R3](docs/decisions.md) says the app never lifts you, so this needs a decision first)
-- [ ] Openings wider than an arch (the garage door), and openings in floors and ceilings (stairwells)
+- [x] Stairs between floors, built from a room spec ([room-spec.md](docs/room-spec.md#stairs)). The stick walks you up them ([decision R7](docs/decisions.md)). The front hall has the first flight
+- [x] Openings wider than an arch (`"type": "square"`), and holes in floors and ceilings for stairwells
+- [ ] Stairs down to the basement, from the kitchen hallway
+- [ ] Handrails and banisters; stairs with a turn or a landing
 - [ ] Colours for rooms that are not pink: sampled from the show into [docs/style.md](docs/style.md)
 - [ ] Tested and tuned on PC VR
 - [x] Show clips for easter eggs, cut from the player's own episodes (`tools/media.py clips`). The repo holds only a cue: the episode, how long to play, and an audio fingerprint of the clip's start that finds it in any copy, including PAL ones. A fingerprint can't be played back.
