@@ -33,7 +33,8 @@ Counters run along the north wall, from 0.7 m in (so the TV room arch opens onto
 | sink and tap | 0.8 wide | opens | game |
 | display cabinet | 0.9 × 0.4 × 1.9 | fixed | game |
 | hanging lamp (the orange dome over the table), hanging fruit basket | | fixed, swing when struck | game, shade recoloured |
-| toaster, dish rack, jar, bread box, coffee maker and its pot | | grabbable | game |
+| toaster, dish rack, blender, coffee maker and its pot | | grabbable | game |
+| microwave | its door | opens | game |
 
 The game's counters and cupboards are about twice as wide as real ones for their height, so they are drawn from sizes instead. Things on a counter sit 5 mm above it, so their bases don't flicker through the top.
 

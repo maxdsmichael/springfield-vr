@@ -78,8 +78,8 @@ func setup(prop: Node3D, main: Node) -> void:
 	for which: Array in [["season", "moving tv knob top"], ["episode", "moving tv knob bottom"]]:
 		var knob: Knob = _part(which[1]).find_children("*", "Knob", false, false)[0]
 		knob.turned.connect(_knob_turned.bind(which[0]))
-	on_button = _part("moving tv button left").find_children("*", "PushButton", false, false)[0]
-	off_button = _part("moving tv button right").find_children("*", "PushButton", false, false)[0]
+	on_button = PushButton.on(_part("moving tv button left"))
+	off_button = PushButton.on(_part("moving tv button right"))
 	on_button.pressed.connect(func(_hand):   # ON while off, or OFF while on; other presses do nothing
 		if not on:
 			_power())

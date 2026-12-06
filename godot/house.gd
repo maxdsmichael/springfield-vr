@@ -97,7 +97,7 @@ func _add_interactions(node: Node3D) -> void:
 		node.add_child(button)
 		button.build(Vector3(b[0], b[2], -b[1]), b[3])
 	elif info.has("cloth"):
-		Cloth.make(node as MeshInstance3D, info.cloth)
+		Cloth.make(node as MeshInstance3D, info.cloth, node.get_parent().find_child(info.on, false, false) if info.has("on") else null)
 	elif info.has("swings") and not node.has_meta("swinging"):
 		var on: RigidBody3D = null
 		if info.has("on"):   # it grows on another swinging part (a leaf on its stem): that one first

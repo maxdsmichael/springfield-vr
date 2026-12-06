@@ -33,14 +33,22 @@ static var fake_tips := []                     # tests: [[real fingertip, seen f
 
 var part: Node3D             # what goes in. Default: this node's parent
 var travel := 0.012          # metres it goes in
-var radius := 0.03           # metres: how near its middle a fingertip must be
+var radius := 0.03           # metres: how near its middle a fingertip must be. `build` sets it from the part's size
 var stays := false           # held in, until its behaviour lets it out
 var down := false            # pushed home and not yet let up
 var depth := 0.0             # how far in it is now, metres
 var _rest: Vector3           # where the part is when out, in its parent's frame
-var _into: Vector3           # the way it goes in, in the world
+var _into: Vector3           # the way it goes in, in the world, now
+var _push: Vector3           # the same in its parent's frame: the thing it is on may be carried about
 var _face := 0.0             # how far its face is from its middle, against `_into`
 var _gap := 0.004            # how far the seen fingertip rests from its face
+
+
+# The button on a part, for a behaviour: PushButton.on(prop.find_child("moving toaster lever")).
+static func on(of_part: Node) -> PushButton:
+	var found := of_part.find_children("*", "PushButton", false, false) if of_part else []
+	assert(not found.is_empty(), "%s has no button: give the part a \"button\" in the room spec" % (of_part.name if of_part else "a missing part"))
+	return found[0]
 
 
 # `into` is the way it is pushed, in the part's parent's frame.
@@ -48,11 +56,16 @@ func build(into: Vector3, how_far := 0.012) -> void:
 	part = get_parent() as Node3D
 	travel = how_far
 	_rest = part.position
-	_into = ((part.get_parent() as Node3D).global_basis * into).normalized()
+	_push = into.normalized()
+	_into = ((part.get_parent() as Node3D).global_basis * _push).normalized()
 	if part is MeshInstance3D:
 		var box: AABB = (part as MeshInstance3D).mesh.get_aabb()
+		var across := 0.0
 		for i in 8:
-			_face = maxf(_face, (part.global_basis * box.get_endpoint(i)).dot(-_into))
+			var corner := part.basis * box.get_endpoint(i)
+			_face = maxf(_face, corner.dot(-_push))
+			across = maxf(across, (corner - _push * corner.dot(_push)).length())
+		radius = clampf(across * 0.75, 0.02, 0.04)
 	add_to_group(GROUP)
 
 
@@ -70,6 +83,7 @@ func _process(dt: float) -> void:
 	if get_tree().get_first_node_in_group(GROUP) == self:   # once a frame, for every button
 		_point_fingers(dt)
 	var out := _out_at()
+	_into = ((part.get_parent() as Node3D).global_basis * _push).normalized()
 	var deepest := 0.0
 	var presser: XRController3D
 	var tips := fake_tips.duplicate()
@@ -91,7 +105,7 @@ func _process(dt: float) -> void:
 			presser = c
 	deepest = minf(deepest, travel)
 	depth = maxf(deepest, travel * HELD_IN if stays else 0.0)
-	part.position = _rest + (part.get_parent() as Node3D).global_basis.inverse() * _into * depth
+	part.position = _rest + _push * depth
 	if deepest >= travel * HOME and not down:
 		if presser:
 			Hands.buzz(presser, 0.6, 0.05)

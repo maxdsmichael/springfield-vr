@@ -285,6 +285,8 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
         grow(me, origin, prop)
     for piece in prop.get('split', []):
         split_off(scene, ob, piece, prop)
+    for piece in prop.get('add', []):
+        link_part(scene, ob, piece, prop, shape_mesh(piece, origin))
     print('PROP', prop['name'], 'parts', count, 'size', [round(v, 2) for v in size], 'at', [round(v, 2) for v in origin])
 
 
@@ -342,6 +344,49 @@ def split_off(scene, ob, piece: dict, prop: dict) -> None:
         bmesh.ops.delete(b, geom=[f for f in b.faces if drop(f.index)], context='FACES')
         b.to_mesh(mesh)
         b.free()
+    print('PART', piece['name'], len(selected), 'faces')
+    if piece.get('remove'):          # the game's version of something the spec builds better with "add"
+        bpy.data.meshes.remove(part)
+        return
+    link_part(scene, ob, piece, prop, part)
+
+
+def shape_mesh(piece: dict, origin: Vector) -> bpy.types.Mesh:
+    """New geometry for a part a spec adds to a prop, filling "box" (room metres, as placed): a "box",
+    a "ball", or a "round": a short cylinder whose flat face looks along "axis". A round can carry a
+    "mark", a stripe from its middle to its rim, so you can see a dial turn."""
+    lo, hi = Vector(piece['box'][0]) - origin, Vector(piece['box'][1]) - origin
+    b = bmesh.new()
+    if piece['shape'] == 'box':
+        bmesh.ops.create_cube(b, size=1.0)
+    elif piece['shape'] == 'ball':
+        bmesh.ops.create_uvsphere(b, u_segments=16, v_segments=8, radius=0.5)
+    else:
+        bmesh.ops.create_cone(b, cap_ends=True, segments=20, radius1=0.5, radius2=0.5, depth=1.0)
+        if 'mark' in piece:
+            stripe = bmesh.ops.create_cube(b, size=1.0, matrix=Matrix.Translation((0, 0.24, 0.5)) @ Matrix.Diagonal((0.14, 0.46, 0.06, 1)))['verts']
+            for f in {f for v in stripe for f in v.link_faces}:
+                f.material_index = 1
+        turn = Vector((0, 0, 1)).rotation_difference(Vector(piece['axis']).normalized()).to_matrix()
+        bmesh.ops.rotate(b, cent=(0, 0, 0), matrix=turn, verts=b.verts)
+    bmesh.ops.scale(b, vec=hi - lo, verts=b.verts)
+    bmesh.ops.translate(b, vec=(lo + hi) / 2, verts=b.verts)
+    me = bpy.data.meshes.new(piece['name'])
+    b.to_mesh(me)
+    b.free()
+    me.materials.append(flat_material('part ' + piece['name'], piece['colour']))
+    if 'mark' in piece:
+        me.materials.append(flat_material('mark ' + piece['name'], piece['mark']))
+    if piece['shape'] != 'box':
+        me.shade_smooth()
+        me.set_sharp_from_angle(angle=math.radians(CREASE))
+    print('PART', piece['name'], 'added')
+    return me
+
+
+def link_part(scene, ob, piece: dict, prop: dict, part) -> None:
+    """Hang a part's mesh (in the prop's frame) under its prop, with what the spec says it is."""
+    origin = ob.location
     lo, hi = bounds([v.co for v in part.vertices])
     centre = (lo + hi) / 2           # the part's own origin is its middle: the axis a knob turns on
     part.transform(Matrix.Translation(-centre))
@@ -350,7 +395,7 @@ def split_off(scene, ob, piece: dict, prop: dict) -> None:
         for loop, d in zip(part.loops, part.uv_layers.active.data):
             c = part.vertices[loop.vertex_index].co
             d.uv = (c.y / size.y + 0.5, c.z / size.z + 0.5)
-    if 'colour' in piece:
+    if 'colour' in piece and 'shape' not in piece:
         part.materials.clear()
         part.materials.append(flat_material('part ' + piece['name'], piece['colour']))
         for p in part.polygons:
@@ -372,7 +417,6 @@ def split_off(scene, ob, piece: dict, prop: dict) -> None:
         h = piece['hinge']
         child['hinge'] = [c for p in h['line'] for c in Vector(p) - origin - centre]
         child['swing'] = [h.get('min', 0), h['max']]
-    print('PART', piece['name'], len(selected), 'faces')
 
 
 def swap_textures(spec: dict, room_dir: str) -> None:

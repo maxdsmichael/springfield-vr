@@ -125,6 +125,14 @@ func _record_player() -> void:
 	await _go(left, on_disc + Vector3(0, 0.3, 0.3))
 	await _grip(left, false)
 
+	# The four buttons on the front: stop lifts the needle, play puts it back at the start.
+	await _go(left, stylus + Vector3(0, 0.3, 0.3))
+	rp._put_on_platter(disc)
+	PushButton.on(rp._part("moving record button play")).press()
+	check("the play button starts the record", rp.needle and rp.players[0].playing)
+	PushButton.on(rp._part("moving record button stop")).press()
+	check("the stop button lifts the needle", not rp.needle)
+
 	app.grabber.release_all()
 	app.house.tidy()
 	await _frames(5)
@@ -298,8 +306,36 @@ func _kitchen_things() -> void:
 	await _grip(left, true)
 	await _go(left, glass + Vector3(-0.3, 0.1, 0), 20)
 	check("a hand takes the pot out of the coffee maker", pot.holder == left and pot.seat == null and pot.body.global_position.distance_to(maker.body.global_position) > 0.2)
+	var back := [false]
+	pot.put_back.connect(func(): back[0] = true, CONNECT_ONE_SHOT)
+	await _go(left, glass + Vector3(-0.03, 0.02, 0), 30)
 	await _grip(left, false)
 	await _frames(30)
+	check("let go at its place, the pot goes back into the coffee maker", back[0] and pot.seat == maker and (pot.body.global_position - maker.body.global_position).distance_to(apart) < 0.02)
+
+	# The toaster: the lever goes down and stays, then pops up by itself.
+	var lever := PushButton.on(app.house.find_child("moving toaster lever", true, false))
+	lever.press()
+	await _frames(10)
+	check("the toaster's lever stays down (%.3f m)" % lever.depth, lever.stays and lever.depth > 0.03)
+	await _frames(72 * 2 + 20)
+	check("and two seconds later pops up", not lever.stays and is_zero_approx(lever.depth))
+	check("the microwave has a door on a hinge", _holdable("moving microwave door") is Hinge)
+	check("the stove has six dials that turn", get_tree().get_nodes_in_group(Holdable.GROUP).filter(func(h): return h is Knob and String(h.part.name).begins_with("moving stove dial")).size() == 6)
+
+	# The phone: lifting the handset picks up, putting it back hangs up.
+	var phone := _behaviour("phone")
+	var handset: Carried = _holdable("Loose moving phone handset")
+	var cradle := handset.body.global_transform * handset.box.get_center()
+	await _go(left, cradle + Vector3(0, 0.3, 0), 30)
+	await _go(left, cradle)
+	await _grip(left, true)
+	await _go(left, cradle + Vector3(0, 0.25, 0), 20)
+	check("lifting the handset picks up the phone", handset.holder == left and phone.off_hook and phone.voice.playing)
+	await _go(left, cradle + Vector3(0, 0.03, 0), 20)
+	await _grip(left, false)
+	await _frames(10)
+	check("putting it back hangs up", not phone.off_hook and not phone.voice.playing and handset.body.freeze)
 	await _go(left, Vector3(6, 1.5, -2), 30)
 
 	# What moves carries its own outline: none is left behind on the wall or in the air.
@@ -310,7 +346,23 @@ func _kitchen_things() -> void:
 	# Cloth. The rag on the oven door comes away in the hand, and dropped it lies on the floor.
 	var rag: Cloth = _holdable("moving oven rag")
 	var hem: Vector3 = rag.soft.get_point_transform(rag._foot)
-	check("the rag hangs on the oven door", not rag.loose and hem.distance_to(rag._foot_rest) < 0.05)
+	check("the rag hangs on the oven door", not rag.loose and rag.out_of_place() < 0.05)
+	# The oven door drops open, and the rag on its bar goes with it.
+	var oven: Hinge = _holdable("moving oven door")
+	for i in 72:
+		oven.set_angle(deg_to_rad(85.0 * (i + 1) / 72.0))
+		await get_tree().physics_frame
+	await _frames(72)
+	var bar: Vector3 = rag.soft.get_point_transform(rag._pins[0])
+	var hangs: Vector3 = rag.soft.get_point_transform(rag._foot)
+	check("the oven door opens downward (its bar is %.2f m off the floor)" % bar.y, bar.y < 0.4 and bar.y > 0.15)
+	check("the rag stays on the bar and hangs from it (hem %.2f m below)" % (bar.y - hangs.y), not rag.loose and bar.y - hangs.y > 0.1)
+	for i in 72:
+		oven.set_angle(deg_to_rad(85.0 * (71 - i) / 72.0))
+		await get_tree().physics_frame
+	await _frames(72 * 2)
+	check("shut again, the rag hangs as it did (%.2f m off)" % rag.out_of_place(), not rag.loose and rag.out_of_place() < 0.06)
+	hem = rag.soft.get_point_transform(rag._foot)
 	await _go(left, hem + Vector3(0, 0.1, 0.4), 30)
 	await _go(left, hem + Vector3(0, 0.05, 0.02))
 	await _grip(left, true)
@@ -361,7 +413,7 @@ func _kitchen_things() -> void:
 		check("and settles back (%.1f degrees off)" % rad_to_deg(left_over), left_over < deg_to_rad(3.0))
 	app.house.tidy()
 	await _frames(30)
-	check("tidying hangs the rag back on the oven door", not rag.loose and rag.soft.get_point_transform(rag._foot).distance_to(rag._foot_rest) < 0.05)
+	check("tidying hangs the rag back on the oven door", not rag.loose and rag.out_of_place() < 0.05)
 
 
 func check(what: String, ok: bool) -> void:

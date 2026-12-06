@@ -14,6 +14,7 @@ extends Holdable
 const WEAVE := 0.06          # metres between the points of the cloth: finer looks better and costs more.
                              # It must stay near the size of the ball in a palm (Hands.PALM_SIZE), or hands slip through
 const PLEAT := 0.012         # how far alternate columns stand out, so a hanging cloth shows folds
+const SWINGS := 1.5          # seconds a rag swings after the door it hangs on has stopped
 const KNOCKED := 0.12        # a rag pushed this far out of place comes off its rail
 const NEAR := 0.3            # hands further than this from where it hangs aren't measured point by point
 const DRAWN := 400.0         # dots to the metre of the picture drawn on it
@@ -42,11 +43,17 @@ var _foot := 0               # a point on the bottom edge, to notice a rag being
 var _flap := 0               # rows of a rag that hang behind its rail
 var _total := 2              # all its rows: for a rag, the flap, the two on the rail, and the front
 var _pins: Array[int] = []   # the points it hangs by
+var _on: Node3D              # the moving part it hangs on, or null: the room
+var _on_part := []           # where each pin is on that part, in the part's frame
+var _on_was: Transform3D     # where that part was last step
+var _swung := 0.0            # seconds since that part last moved: a rag swinging on an opening door has not been knocked
 var _foot_rest: Vector3
 
 
-static func make(pattern: MeshInstance3D, sort: String) -> Cloth:
+# `on` is the part it hangs on, when that part moves (a rag on an oven door's bar): its pins go along.
+static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null) -> Cloth:
 	var cloth := Cloth.new()
+	cloth._on = on
 	cloth.rag = sort == "rag"
 	cloth._pattern = pattern
 	# The pattern is a thin upright sheet: its thin side is the way it faces, its height is the drop.
@@ -118,6 +125,7 @@ func _ready() -> void:
 	part = _pattern
 	within = 0.07
 	locks_hand = false   # the cloth comes with the hand, not the hand with the cloth
+	priority = 1         # a hand on a rag takes the rag, not the door it hangs on
 	taken.connect(_on_taken)
 	released.connect(_on_released)
 	_hang()
@@ -171,11 +179,16 @@ func _hang() -> void:
 		for column in _columns:
 			_pins.append(pinned_row * _columns + column)
 			soft.set_point_pinned(_pins.back(), true)
+	_on_part = _pins.map(func(pin): return _on.global_transform.affine_inverse() * soft.get_point_transform(pin)) if _on else []
 	_foot = (rows - 1) * _columns + _columns / 2
 	_foot_rest = _corner + _across * (_columns / 2) / (_columns - 1.0) + _down
+	_foot_rest -= soft.get_point_transform(_pins[0])   # measured from a pin: what it hangs on may move (an oven door)
 
 
 func tidy() -> void:
+	if _on:   # what it hangs on goes back first, or the rag would be hung where a shut door isn't
+		for other: Holdable in _on.find_children("*", "Holdable", false, false):
+			other.tidy()
 	_hang()
 
 
@@ -240,5 +253,15 @@ func _come_off() -> void:
 func _physics_process(_dt: float) -> void:
 	if _point >= 0 and holder:   # the held point goes where the hand goes; the rest of the cloth follows it
 		PhysicsServer3D.soft_body_move_point(soft.get_physics_rid(), _point, holder.global_transform * _in_hand)
-	if rag and not loose and soft.get_point_transform(_foot).distance_to(_foot_rest) > KNOCKED:
+	if _on and not loose:   # its pins go with what it hangs on
+		_swung = _swung + _dt if _on.global_transform.is_equal_approx(_on_was) else 0.0
+		_on_was = _on.global_transform
+		for i in _pins.size():
+			PhysicsServer3D.soft_body_move_point(soft.get_physics_rid(), _pins[i], _on.global_transform * _on_part[i])
+	if rag and not loose and (_on == null or _swung > SWINGS) and out_of_place() > KNOCKED:
 		_come_off()
+
+
+# How far its hem is from where it hangs at rest, metres.
+func out_of_place() -> float:
+	return (soft.get_point_transform(_foot) - soft.get_point_transform(_pins[0])).distance_to(_foot_rest)

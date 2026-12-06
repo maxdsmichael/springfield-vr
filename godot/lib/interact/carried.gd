@@ -13,11 +13,17 @@
 # A loose thing can sit on another (a pot in its coffee maker): it rides along until a hand takes it
 # or its seat strikes something.
 #
+# A loose part of a prop has a place: the pot in its maker, a handset on its cradle, a plate in the
+# rack. Let go within a few centimetres of that place, it goes back into it and says `put_back`.
+#
 # A prop tagged "grabbable" in a room spec gets one from House. A behaviour that makes its own loose
 # things (records) adds a Carried as a child of each RigidBody3D.
 class_name Carried
 extends Holdable
 
+signal put_back              # let go at its place, it went back into it
+
+const PLACE_NEAR := 0.07     # metres: a loose part let go this near its place goes back into it
 const TOP_SPEED := 12.0      # metres a second: the fastest it chases the hand
 const TOP_SPIN := 30.0       # radians a second
 const LEFT_BEHIND := 0.25    # caught on something, this far behind the hand, it comes to the hand
@@ -26,6 +32,7 @@ const THROWS_OFF := 1.5     # metres a second: striking something this fast, it 
 const KEEPS_UP := 1.5        # kilograms: up to this it follows the hand at once; heavier things lag
 const BIG := 0.4             # metres: taller loose things stop the walking body. Smaller ones would trip it
 
+var has_place := false       # it goes back into its place when let go near it: loose parts of a prop
 var seat: Carried            # the loose thing it sits on, until first taken or knocked
 var riders: Array[Carried] = []
 var _seat_home: Carried
@@ -56,6 +63,7 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 	follow.remote_path = follow.get_path_to(mesh)
 	var carried := Carried.new()
 	carried.box = size
+	carried.has_place = info.get("kind", "prop") == "part"
 	b.add_child(carried)
 	if info.get("solid", true) and size.size.y > BIG:   # a chair still stops the body while it walks, like other furniture
 		b.collision_layer |= Layers.FURNITURE
@@ -123,6 +131,14 @@ func _on_taken(c: XRController3D) -> void:
 
 func _on_released(_c: XRController3D) -> void:
 	body.gravity_scale = 1.0
+	var place := _seat_home.body.global_transform * _on_seat if _seat_home else _home   # on its seat, wherever that has gone
+	if has_place and body.global_position.distance_to(place.origin) < PLACE_NEAR:
+		seat = _seat_home
+		body.freeze = true
+		body.global_transform = place
+		body.linear_velocity = Vector3.ZERO
+		body.angular_velocity = Vector3.ZERO
+		put_back.emit()
 
 
 func _on_hit(_by: Node3D, _at: Vector3, _how_fast: float) -> void:

@@ -72,7 +72,6 @@ var shelf: Node3D
 var players := []            # what plays the record: one player, heard through the speakers (lib/speaker_feed.gd)
 var feed: SpeakerFeed
 var readout: Readout         # the track's name, on the front of the player
-var touch: TouchPoints
 var click: AudioStreamPlayer3D
 var items := []              # {body, kind, half, pocket, slide, pockets, tracks}; containers before their contents
 var album: Dictionary
@@ -112,10 +111,8 @@ func setup(prop: Node3D, main: Node) -> void:
 		shell.set_surface_override_material(i, smoked)
 	arm = _part("moving tone arm")
 	arm_rest = arm.global_transform
-	var points := {}
-	for key in BUTTONS:
-		points[key] = _at(BUTTONS[key])
-	touch = TouchPoints.new(points, 0.02)
+	for key: String in BUTTONS:
+		PushButton.on(_part("moving record button " + key)).pressed.connect(func(_hand): _pressed(key))
 	_speakers()
 	click = AudioStreamPlayer3D.new()
 	click.stream = load("res://sounds/knob_click.wav")
@@ -210,7 +207,7 @@ func _button_symbols() -> void:
 			"next": [[[-0.002, right]], [[0.005, 0.002]]]}
 	for key: String in symbols:
 		var face := Node3D.new()
-		add_child(face)
+		_part("moving record button " + key).add_child(face)   # it goes in with its button
 		face.global_position = _at(BUTTONS[key]) + Vector3(0, 0, 0.0006)
 		for tri in symbols[key][0]:
 			var arrow := MeshInstance3D.new()
@@ -785,24 +782,27 @@ func _process(dt: float) -> void:
 		swing = move_toward(swing, 0.0, dt * 1.5)   # let go off the record: back to its rest
 	_place_parts()
 	readout.shown = app.settings.value("readouts") in ["both", "records"]
-	for pressed in touch.poll(app.hands):
-		click.play()
-		match pressed:
-			"play":   # playing: pause or carry on. Not playing: the arm goes to the start of the record by itself
-				if needle:
-					paused = not paused
-					for p: AudioStreamPlayer in players:
-						p.stream_paused = paused
-				elif on_platter and not _in_hand("arm"):
-					swing = swing_first
-					_drop_needle()
-			"stop":
-				if needle:
-					_lift_needle()
-			_:
-				if needle:
-					track = clampi(track + (-1 if pressed == "previous" else 1), 0, on_platter.tracks.size() - 1)
-					_play()
+
+
+# One of the four buttons on the front was pushed home (lib/interact/push_button.gd).
+func _pressed(key: String) -> void:
+	click.play()
+	match key:
+		"play":   # playing: pause or carry on. Not playing: the arm goes to the start of the record by itself
+			if needle:
+				paused = not paused
+				for p: AudioStreamPlayer in players:
+					p.stream_paused = paused
+			elif on_platter and not _in_hand("arm"):
+				swing = swing_first
+				_drop_needle()
+		"stop":
+			if needle:
+				_lift_needle()
+		_:
+			if needle:
+				track = clampi(track + (-1 if key == "previous" else 1), 0, on_platter.tracks.size() - 1)
+				_play()
 
 
 # What a hand that holds something here does this frame.

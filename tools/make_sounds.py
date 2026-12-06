@@ -52,6 +52,22 @@ def tones(seconds: float, *pitches: float) -> list[float]:
             for i in range(n)]
 
 
+def bell(seconds: float, pitch: float, decay: float) -> list[float]:
+    """A struck bell: a clear tone with two higher partials, ringing away."""
+    return [0.5 * math.exp(-i / RATE * decay) * min(1.0, i / 20)
+            * (math.sin(2 * math.pi * pitch * i / RATE) + 0.4 * math.sin(2 * math.pi * pitch * 2.76 * i / RATE)
+               + 0.2 * math.sin(2 * math.pi * pitch * 5.4 * i / RATE)) for i in range(int(RATE * seconds))]
+
+
+def after(first: list[float], second: list[float], gap: float) -> list[float]:
+    """One sound, then another starting `gap` seconds in, mixed."""
+    start = int(RATE * gap)
+    out = first + [0.0] * max(0, start + len(second) - len(first))
+    for i, s in enumerate(second):
+        out[start + i] += s
+    return out
+
+
 # Touch-tone keys: each is a low and a high pitch together (the standard telephone pairs).
 KEY_PITCHES = {'1': (697, 1209), '2': (697, 1336), '3': (697, 1477), '4': (770, 1209), '5': (770, 1336),
                '6': (770, 1477), '7': (852, 1209), '8': (852, 1336), '9': (852, 1477), 'star': (941, 1209),
@@ -63,6 +79,8 @@ if __name__ == '__main__':
     write('knob_chunk.wav', click(0.12, 420, 45, 0.7, rng))
     write('tv_static.wav', snow(1.0, rng))
     write('dial_tone.wav', [s for s in tones(1.0, 350, 440)])   # North American dial tone; 1 s loops cleanly
+    write('toaster_down.wav', click(0.1, 300, 50, 0.6, rng))                                  # the lever catches
+    write('toaster_pop.wav', after(click(0.12, 520, 40, 0.8, rng), bell(0.9, 2093, 5), 0.03))   # the spring, then the ding
     for key, pitches in KEY_PITCHES.items():
         write(f'key_{key}.wav', tones(0.15, *pitches))
     print('wrote', ', '.join(p.name for p in sorted(OUT.glob('*.wav'))))

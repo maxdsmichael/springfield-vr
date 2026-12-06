@@ -183,7 +183,7 @@ func _cloth_checks() -> void:
 	await _frames(72)
 	var hem := func() -> Vector3: return cloth.soft.get_point_transform(cloth._foot)
 	var rest: Vector3 = hem.call()
-	check("a curtain hangs still (hem %.3f m from straight down)" % rest.distance_to(cloth._foot_rest), rest.distance_to(cloth._foot_rest) < 0.05)
+	check("a curtain hangs still (hem %.3f m from straight down)" % cloth.out_of_place(), cloth.out_of_place() < 0.05)
 
 	# A palm (the ball in a hand you see) comes at it from the front, at knee height, and pushes it back.
 	var palm := AnimatableBody3D.new()

@@ -68,7 +68,7 @@ def check_matter(p: Problems, where: str, thing: dict) -> None:
 
 def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) -> None:
     check_keys(p, where, prop, {'name', 'tag', 'source', 'fit', 'at'},
-               {'rot', 'colour', 'solid', 'closed', 'grow', 'split', 'behaviour', 'note', 'swings', 'material', 'mass'})
+               {'rot', 'colour', 'solid', 'closed', 'grow', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'mass'})
     check_matter(p, where, prop)
     p.need(prop.get('swings', 'down') in ('down', 'up'), where, '"swings" must be "down" (it hangs) or "up" (it stands)')
     p.need(NAME.match(str(prop.get('name', ''))), where, 'name must be lower case letters, digits, spaces or dashes')
@@ -102,16 +102,33 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         g = prop['grow']
         p.need(isinstance(g, dict) and is_box(g.get('box')) and is_point(g.get('about')) and is_number(g.get('by')),
                where, 'grow needs "box", "about" and "by"')
-    for part in prop.get('split', []):
-        pw = f'{where} split "{part.get("name")}"'
-        check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'pieces', 'project', 'colour', 'hinge', 'knob', 'button', 'loose', 'swings', 'cloth',
-                                           'material', 'mass', 'pivot', 'on', 'span'})
+    names = [q.get('name') for q in prop.get('split', []) + prop.get('add', [])]
+    p.need(len(names) == len(set(names)), where, 'two parts have the same name')
+    for part in prop.get('add', []):
+        pw = f'{where} add "{part.get("name")}"'
+        check_keys(p, pw, part, {'name', 'shape', 'box', 'colour'}, {'axis', 'mark', 'hinge', 'knob', 'button', 'loose', 'swings', 'cloth',
+                                                                     'material', 'mass', 'pivot', 'on', 'span'})
+        p.need(part.get('shape') in ('box', 'round', 'ball'), pw, 'shape must be "box", "round" or "ball"')
+        p.need(HEX.match(str(part.get('colour'))), pw, 'colour must look like #A1B2C3')
+        p.need(('axis' in part) == (part.get('shape') == 'round') and ('axis' not in part or is_point(part['axis'])), pw,
+               'a "round" needs "axis" [x,y,z], the way its flat face looks; other shapes take none')
+        p.need('mark' not in part or (part.get('shape') == 'round' and HEX.match(str(part['mark']))), pw, '"mark" is a colour, on a "round"')
+    for part in prop.get('split', []) + prop.get('add', []):
+        added = 'shape' in part
+        pw = f'{where} {"add" if added else "split"} "{part.get("name")}"'
+        if not added:
+            check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'pieces', 'project', 'colour', 'hinge', 'knob', 'button', 'loose', 'swings', 'cloth',
+                                               'material', 'mass', 'pivot', 'on', 'span', 'remove'})
+            p.need(part.get('remove', True) is True and not ('remove' in part and set(part) & {'hinge', 'knob', 'button', 'loose', 'swings', 'cloth', 'colour', 'project'}),
+                   pw, '"remove": true takes the faces away, and goes with nothing but how to choose them')
         check_matter(p, pw, part)
-        p.need(all(key not in part for key in ('pivot', 'on', 'span')) or 'swings' in part, pw, '"pivot", "on" and "span" go with "swings"')
+        p.need(all(key not in part for key in ('pivot', 'span')) or 'swings' in part, pw, '"pivot" and "span" go with "swings"')
+        p.need('on' not in part or 'swings' in part or 'cloth' in part, pw, '"on" goes with "swings" or "cloth"')
         p.need('pivot' not in part or is_point(part['pivot']), pw, '"pivot" is a point [x,y,z]')
         p.need('span' not in part or is_number(part['span']), pw, '"span" is degrees')
-        p.need('on' not in part or part['on'] in [q.get('name') for q in prop['split'] if 'swings' in q and q is not part], pw,
-               '"on" names another part of this prop that swings')
+        p.need('on' not in part or part['on'] in [q.get('name') for q in prop.get('split', []) + prop.get('add', [])
+                                                  if q is not part and ('swings' in q or 'cloth' in part)], pw,
+               '"on" names another part of this prop (for a part that swings: one that swings too)')
         p.need(part.get('swings', 'down') in ('down', 'up'), pw, '"swings" must be "down" (it hangs) or "up" (it stands)')
         p.need(part.get('cloth', 'curtain') in ('curtain', 'rag'), pw, '"cloth" must be "curtain" (it stays hung) or "rag" (it comes off)')
         p.need(sum(key in part for key in ('hinge', 'knob', 'button', 'loose', 'swings', 'cloth')) <= 1, pw,
@@ -141,6 +158,7 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         picks = part.get('any', [part])
         p.need(all(('box' in c and is_box(c['box'])) or ('swatch' in c and is_point(c['swatch'], 2)) for c in picks),
                pw, 'each choice needs a "box" or a "swatch"')
+        p.need(not added or is_box(part.get('box')), pw, 'an added part needs a "box" [[x,y,z],[x,y,z]] to fill')
 
 
 def check_room(name: str, models: dict) -> Problems:
