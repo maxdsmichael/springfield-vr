@@ -7,13 +7,16 @@ Steps: check the specs, import the game house from your own game files (once, or
 changes), build each room, bake its ink outlines into godot/generated, check sizes and shots, and
 write godot/generated/house.json for the app. Run tools/setup.py first to say where things are.
 """
+import hashlib
 import json
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check  # noqa: E402
+import game_files
 import validate  # noqa: E402
 from config import GAME_BLEND, GENERATED, OUT, ROOMS, ROOT, godot, load_local, run_blender  # noqa: E402
 
@@ -22,15 +25,45 @@ FACING_YAW = {'north': 0, 'west': 90, 'south': 180, 'east': -90}   # Godot's yaw
 
 def import_game() -> None:
     local = load_local()
-    game = local.get('house_fbx')
-    if not game or not Path(game).is_file():
-        sys.exit('This room uses game props. Set the house FBX with "python tools/setup.py". '
-                 'The PS3 archive alone cannot build it yet (docs/game-files.md). '
-                 'You can build the practice room with "python tools/build.py gym".')
-    if GAME_BLEND.exists() and GAME_BLEND.stat().st_mtime > Path(game).stat().st_mtime:
-        return
-    print('importing the game house from', game)
-    run_blender('import_game.py', game, GAME_BLEND)
+    source = local.get('game_source') or local.get('house_fbx') or local.get('game')
+    if not source:
+        sys.exit('Choose your PS3 folder or ZIP in Build house, or run "python tools/setup.py". '
+                 'You can also build the practice room with "python tools/build.py gym".')
+    from ps3_stream import FormatError
+    from ps3_textures import export
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    try:
+        found = game_files.find(source)
+        with TemporaryDirectory(dir=OUT) as temp:
+            stage = Path(temp)
+            staged_blend = stage / 'game.blend'
+            stamp = OUT / 'game-source.sha256'
+            if found.kind == 'fbx':
+                # FBX textures can live beside the export and change independently.
+                run_blender('import_game.py', found.path, staged_blend)
+                stamp.unlink(missing_ok=True)
+            else:
+                zone, hub = stage / 'zone13.str', stage / 'hub.str'
+                zone.write_bytes(found.read())
+                hub.write_bytes(found.palette_archive().read())
+                digest = hashlib.sha256()
+                scripts = Path(__file__).resolve().parent
+                for path in (zone, hub, scripts / 'ps3_stream.py', scripts / 'ps3_house.py',
+                             scripts / 'ps3_textures.py', scripts / 'blender/import_game.py'):
+                    digest.update(hashlib.sha256(path.read_bytes()).digest())
+                key = digest.hexdigest()
+                if GAME_BLEND.is_file() and stamp.is_file() and stamp.read_text() == key:
+                    return
+                print('Importing furniture and textures from the PS3 archives.', flush=True)
+                export(zone, hub, stage)
+                run_blender('import_game.py', zone, staged_blend, stage)
+                stamp.unlink(missing_ok=True)
+            staged_blend.replace(GAME_BLEND)
+            if found.kind == 'ps3':
+                stamp.write_text(key)
+    except (game_files.NotFound, FormatError) as exc:
+        sys.exit(str(exc))
 
 
 def build_room(room: str, needs_game: bool) -> bool:

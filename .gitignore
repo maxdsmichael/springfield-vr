@@ -15,6 +15,9 @@ godot/generated/
 *.pck
 *.fbx
 *.str
+*.zip
+PS3_GAME/
+PS3_DISC.SFB
 *.blend
 
 # Godot add-ons (tools/get_addons.py), editor cache and Android build template

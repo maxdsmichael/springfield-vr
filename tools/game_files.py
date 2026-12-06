@@ -7,9 +7,9 @@ It is the only archive holding the house's own picture textures, which is how fi
 
 You can point at any of these, and find() works out the rest:
     - the folder your download landed in (it may hold a zip and some extra files)
-    - the game's zip itself (read in place; only the one file is copied out)
+    - the game's zip itself (read in place)
     - the unzipped game folder, at any level: BLES00142/, PS3_GAME/, USRDIR/, spr_hub/ ...
-    - zone13.str itself
+    - zone13.str in its original folder, with its shared hub archive in place
     - an FBX export of the house (the older way, still supported)
 
 Disc images (.iso) and 7z/rar archives are not read: see docs/game-files.md.
@@ -20,7 +20,7 @@ import shutil
 import sys
 import zipfile
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 HOUSE_ARCHIVES = ('spr_hub/spr_hub/zone13.str', 'gamehub/gamehub/zone13.str')   # in order of preference
 HOUSE_MARKER = b'picture_bartboat'    # a texture only the house's archive contains
@@ -38,7 +38,11 @@ class Found:
     def read(self) -> bytes:
         if self.zip_path:
             with zipfile.ZipFile(self.zip_path) as z:
+                if z.getinfo(self.member).file_size > 64 * 1024 * 1024:
+                    raise NotFound('Selected game archive exceeds the supported size.')
                 return z.read(self.member)
+        if self.path.stat().st_size > 64 * 1024 * 1024:
+            raise NotFound('Selected game archive exceeds the supported size.')
         return self.path.read_bytes()
 
     def copy_to(self, dest: Path) -> Path:
@@ -50,6 +54,24 @@ class Found:
         else:
             shutil.copyfile(self.path, dest)
         return dest
+
+    def palette_archive(self):
+        """The hub dictionary lives one directory above the zone directory."""
+        if self.zip_path:
+            zone = PurePosixPath(self.member.replace('\\', '/'))
+            hub = zone.parent.parent
+            wanted = str(hub / (hub.name + '.str')).casefold()
+            with zipfile.ZipFile(self.zip_path) as archive:
+                for name in archive.namelist():
+                    if name.replace('\\', '/').casefold() == wanted:
+                        return Found('ps3', name, zip_path=self.zip_path, member=name)
+        else:
+            hub = self.path.parent.parent
+            wanted = (hub.name + '.str').casefold()
+            for path in hub.iterdir():
+                if path.name.casefold() == wanted and path.is_file():
+                    return Found('ps3', str(path), path=path)
+        raise NotFound('The house needs its shared colour palette. Select the full PS3 game folder or ZIP.')
 
 
 class NotFound(Exception):

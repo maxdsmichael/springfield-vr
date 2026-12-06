@@ -3,28 +3,63 @@
 Run by tools/build.py:
     blender -b --python tools/blender/import_game.py -- <game file> out/game.blend
 
-What it reads today: an FBX export of the house interior, as one mesh with the game's 64x64 colour
-palette and picture textures. Reading the game's own house archive (zone13.str, found and copied by
-tools/setup.py) is the next step, see docs/game-files.md. When that lands, this script grows a second
-reader and the room specs stay the same.
 """
+import json
 import os
 import sys
+from pathlib import Path
 
 import bpy
 
 
+def import_ps3(source, folder):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from ps3_house import Mesh, house_geometries, read_geometry
+
+    source_mesh = Mesh()
+    for geometry in house_geometries(source):
+        read_geometry(source_mesh, geometry)
+    # Discard vertices used only by game lighting decals. Loose points would
+    # otherwise look like selectable furniture parts to the room builder.
+    used = sorted({v for face in source_mesh.faces for v in face})
+    index = {old: new for new, old in enumerate(used)}
+    mesh = bpy.data.meshes.new('Game props')
+    mesh.from_pydata([source_mesh.vertices[v] for v in used], [],
+                     [tuple(index[v] for v in face) for face in source_mesh.faces])
+    image_files = json.loads((folder / 'images.json').read_text(encoding='utf-8'))
+    for name in source_mesh.slots:
+        mat = bpy.data.materials.new(name or 'Plain')
+        mat.use_nodes = True
+        if name:
+            texture = image_files[name]
+            image = bpy.data.images.load(str(folder / texture['file']))
+            image.name = name
+            image.pack()
+            node = mat.node_tree.nodes.new('ShaderNodeTexImage')
+            node.image = image
+            shader = mat.node_tree.nodes.get('Principled BSDF')
+            mat.node_tree.links.new(node.outputs['Color'], shader.inputs['Base Color'])
+            if texture['alpha']:
+                mat.node_tree.links.new(node.outputs['Alpha'], shader.inputs['Alpha'])
+        mesh.materials.append(mat)
+    mesh.polygons.foreach_set('material_index', source_mesh.materials)
+    uv = mesh.uv_layers.new(name='UVMap')
+    uv.data.foreach_set('uv', [n for face in source_mesh.faces for vert in face for n in source_mesh.uv[vert]])
+    mesh.update()
+    bpy.context.collection.objects.link(bpy.data.objects.new('Game props', mesh))
+
+
 def main() -> None:
-    source, out = map(os.path.abspath, sys.argv[sys.argv.index('--') + 1:][:2])
-    if source.lower().endswith('.str'):
-        print("ERROR reading the game's zone13.str is not finished yet (docs/game-files.md)."
-              ' Until it is, set an FBX export of the house with tools/setup.py.')
-        sys.exit(1)
-    if not source.lower().endswith('.fbx'):
+    args = sys.argv[sys.argv.index('--') + 1:]
+    source, out = map(os.path.abspath, args[:2])
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    if source.lower().endswith('.str') and len(args) == 3:
+        import_ps3(source, Path(args[2]))
+    elif source.lower().endswith('.fbx'):
+        bpy.ops.import_scene.fbx(filepath=source)
+    else:
         print('ERROR not a file this importer knows:', source)
         sys.exit(1)
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.fbx(filepath=source)
 
     # The structure is coloured by UVs pointing into a 64x64 palette. Smooth filtering would bleed
     # neighbouring swatches into each other, so every texture is read pixel-sharp.

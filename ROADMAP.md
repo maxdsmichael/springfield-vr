@@ -142,7 +142,7 @@ Places are added here as people propose them. Each gets its own block once it ha
 
 Work that isn't a room:
 
-- [ ] Build the house straight from the game's `zone13.str`, so nobody needs to export an FBX first
+- [x] Build the furnished rooms locally from the player's PS3 game folder or ZIP
 - [ ] Time-of-day palettes: day, twilight, night ([decision L2](docs/decisions.md))
 - [ ] Doors between rooms that open and close
 - [ ] Stairs between floors: where they run, how they are built from a spec, and how the body climbs them ([decision R3](docs/decisions.md) says the app never lifts you, so this needs a decision first)
