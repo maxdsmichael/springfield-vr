@@ -18,6 +18,9 @@ Using Claude, Codex or another coding agent is welcome. Point it at [AGENTS.md](
 3. **Free forever.** No paid builds, no early access, no donation-locked features. That is what keeps a fan project alive.
 4. **Specs are the source of truth.** Change `rooms/<room>/spec.json` and rebuild. Never hand-edit anything in `out/` or `godot/generated/`.
 5. **One room per PR.** It keeps reviews readable.
+6. **Never share a built app.** The `.apk` or PC build holds the game's models and textures from your own copy. Don't attach one to an issue, a PR or a release, here or anywhere else. Everyone builds their own.
+
+Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md). To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## Adding a room
 

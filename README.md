@@ -68,7 +68,7 @@ The upstairs rooms are built in place, 2.74 m up, but nothing leads to them unti
 <details>
 <summary><b>The Simpsons' yards</b> — 2 places: not started</summary>
 
-| Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
+| Place | Shell | Designed | Furnished | Working | Headset-checked | Next |
 |---|:-:|:-:|:-:|:-:|:-:|---|
 | Front yard and driveway |  |  |  |  |  | A design sheet |
 | Back yard |  |  |  |  |  | A design sheet. Includes the treehouse |
