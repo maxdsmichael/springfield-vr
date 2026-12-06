@@ -78,6 +78,12 @@ class GameFiles(unittest.TestCase):
         self.assertEqual(game_files.find(fbx).kind, 'fbx')
 
 
+class Roadmap(unittest.TestCase):
+    def test_summaries_and_readme_match_the_tables(self):
+        import roadmap
+        self.assertEqual(roadmap.main(check=True), 0, 'run: python tools/roadmap.py')
+
+
 class Validate(unittest.TestCase):
     def test_example_room_is_valid(self):
         self.assertEqual(validate.check_room('tv-room', validate.load_models()), [])

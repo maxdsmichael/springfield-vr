@@ -26,7 +26,16 @@ It runs standalone on a Meta Quest 3, or on a PC with a VR headset. Built with [
 
 ## Where it stands
 
-**The Simpsons' house: 16 rooms.** 16 are walkable shells or better, 2 are designed, 2 are furnished, 1 work.
+Click a place to open or close it.
+
+<!-- status:start -->
+
+<details open>
+<summary><b>The Simpsons' house</b> — 16 rooms: 16 shells, 2 designed, 2 furnished, 1 working</summary>
+
+Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)), which settles the final list. Every room's name links to its sheet.
+
+**Downstairs**
 
 | Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
 |---|:-:|:-:|:-:|:-:|:-:|---|
@@ -40,12 +49,104 @@ It runs standalone on a Meta Quest 3, or on a PC with a VR headset. Built with [
 | [Rumpus room](rooms/rumpus-room/sheet.md) | ✅ |  |  |  |  | A design sheet. The classic pink version |
 | [Garage](rooms/garage/sheet.md) | ✅ |  |  |  |  | A design sheet; the big door; its own colours |
 | [Basement](rooms/basement/sheet.md) | ✅ |  |  |  |  | A design sheet; stairs to reach it; its own colours |
+
+**Upstairs**
+
+The upstairs rooms are built in place, 2.74 m up, but nothing leads to them until the stairs exist.
+
+| Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
+|---|:-:|:-:|:-:|:-:|:-:|---|
 | [Upstairs hall](rooms/upstairs-hall/sheet.md) | ✅ |  |  |  |  | A design sheet; the stairs |
 | [Homer and Marge's bedroom](rooms/parents-bedroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Bart's room](rooms/barts-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Lisa's room](rooms/lisas-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Maggie's room](rooms/maggies-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Bathroom](rooms/bathroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
+
+</details>
+
+<details>
+<summary><b>The Simpsons' yards</b> — 2 rooms: not started</summary>
+
+| Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
+|---|:-:|:-:|:-:|:-:|:-:|---|
+| Front yard and driveway |  |  |  |  |  | A design sheet |
+| Back yard |  |  |  |  |  | A design sheet. Includes the treehouse |
+
+</details>
+
+<details>
+<summary><b>The Flanders' house</b> — 3 rooms: not started</summary>
+
+Next door. It gets its full room list when someone writes its first sheet.
+
+| Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
+|---|:-:|:-:|:-:|:-:|:-:|---|
+| Living room |  |  |  |  |  |  |
+| Kitchen |  |  |  |  |  |  |
+| Rumpus room |  |  |  |  |  |  |
+
+</details>
+
+<details>
+<summary><b>Moe's Tavern</b> — 2 rooms: not started</summary>
+
+| Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
+|---|:-:|:-:|:-:|:-:|:-:|---|
+| The bar |  |  |  |  |  |  |
+| The back room |  |  |  |  |  |  |
+
+</details>
+
+<details>
+<summary><b>Kwik-E-Mart</b> — 2 rooms: not started</summary>
+
+| Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
+|---|:-:|:-:|:-:|:-:|:-:|---|
+| The shop |  |  |  |  |  |  |
+| The back room and the roof |  |  |  |  |  |  |
+
+</details>
+
+<details>
+<summary><b>Springfield Elementary</b> — 5 rooms: not started</summary>
+
+| Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
+|---|:-:|:-:|:-:|:-:|:-:|---|
+| Bart's classroom |  |  |  |  |  |  |
+| Lisa's classroom |  |  |  |  |  |  |
+| Principal Skinner's office |  |  |  |  |  |  |
+| The cafeteria |  |  |  |  |  |  |
+| The playground |  |  |  |  |  |  |
+
+</details>
+
+<details>
+<summary><b>The power plant</b> — 3 rooms: not started</summary>
+
+| Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
+|---|:-:|:-:|:-:|:-:|:-:|---|
+| Sector 7-G |  |  |  |  |  |  |
+| Mr Burns's office |  |  |  |  |  |  |
+| The break room |  |  |  |  |  |  |
+
+</details>
+
+<details>
+<summary><b>The rest of Springfield</b> — 4 rooms: not started</summary>
+
+Places are added here as people propose them. Each gets its own block once it has a sheet.
+
+| Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
+|---|:-:|:-:|:-:|:-:|:-:|---|
+| Evergreen Terrace, the street |  |  |  |  |  |  |
+| Krusty Burger |  |  |  |  |  |  |
+| The Android's Dungeon |  |  |  |  |  |  |
+| Town hall and the square |  |  |  |  |  |  |
+
+</details>
+
+<!-- status:end -->
 
 ✅ the step is finished. 🔶 part of it is. Blank: not started. Nothing leads upstairs or to the basement until the stairs exist.
 
