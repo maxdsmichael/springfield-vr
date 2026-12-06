@@ -7,6 +7,9 @@ class_name House
 extends Node3D
 
 const GENERATED := "res://generated/"
+# Shared interactions (docs/interactions.md): the tag a part or prop carries -> the Holdable it is given.
+# Empty until the first kind exists; a hinge for "opens" comes first.
+const HOLDABLES := {}
 
 var spawn_at := Vector3.ZERO
 var spawn_yaw := 0.0
@@ -36,9 +39,13 @@ func build(app: Node) -> void:
 		push_error("No built house. Run: python tools/build.py")
 		return
 	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(manifest_file))
-	spawn_at = Vector3(manifest.spawn[0], manifest.spawn[1], manifest.spawn[2])
-	spawn_yaw = deg_to_rad(manifest.spawn_yaw)
-	for room: String in manifest.rooms:
+	# The test room for interactions loads alone, in place of the house: start with "-- --gym" on a PC,
+	# or put a file called "gym" in the app's folder on the headset (like the TV's "autostart").
+	var gym: bool = manifest.has("gym") and ("--gym" in OS.get_cmdline_user_args() or FileAccess.file_exists(Media.QUEST_DIR + "gym"))
+	var start: Dictionary = manifest.gym if gym else manifest
+	spawn_at = Vector3(start.spawn[0], start.spawn[1], start.spawn[2])
+	spawn_yaw = deg_to_rad(start.spawn_yaw)
+	for room: String in ([manifest.gym.room] if gym else manifest.rooms):
 		_load_room(room, app)
 	_ground()
 
@@ -56,6 +63,9 @@ func _load_room(room: String, app: Node) -> void:
 	for part: MeshInstance3D in _moving_parts(scene):
 		_add_lines(part, folder, String(part.name) + "_")
 	for node: Node3D in scene.find_children("*", "Node3D", true, false):
+		var holdable: Script = HOLDABLES.get(extras(node).get("tag", ""))
+		if holdable:
+			node.add_child(holdable.new())
 		var behaviour: String = extras(node).get("behaviour", "")
 		if behaviour:
 			var script: Node3D = load("res://behaviours/%s.gd" % behaviour).new()

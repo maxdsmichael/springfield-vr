@@ -1,14 +1,14 @@
 # Notes for coding agents
 
-You're working on Springfield VR, a free fan-made VR walkthrough of the Simpsons' house. People send pull requests here, often written with an agent. Read this, then [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/architecture.md](docs/architecture.md), before changing anything.
+You're working on Springfield VR, a free fan-made VR walkthrough of the Simpsons' house. People send pull requests here, often written with an agent. Read this, then [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/architecture.md](docs/architecture.md), before changing anything. Before touching anything a hand does, read [docs/interactions.md](docs/interactions.md).
 
 ## Rules
 
 1. **Never add game files, episodes, music, or images of the show or game to the repo.** That includes extracted textures, renders with game textures, and screenshots. The build's own comparison shots are plain clay and are fine. If a task seems to need any of these, stop and say so.
 2. **Specs are the source of truth.** A room is `rooms/<room>/spec.json`. To change a room, change its spec and run `python tools/build.py <room>`. Never edit `out/` or `godot/generated/`.
-3. **Check what you change.** Run `python tools/validate.py` and `python -m unittest discover tools`. If you have Blender and the user's game files (`local.json` exists), also run `python tools/build.py`. Report any failure as it is; never approve shots (`--approve`) to make a check pass unless the user asked for the visual change.
+3. **Check what you change.** Run `python tools/validate.py` and `python -m unittest discover tools`. If Godot is set up, the second also runs the app's own tests (`godot/tests/`). If you have Blender and the user's game files (`local.json` exists), also run `python tools/build.py`. Report any failure as it is; never approve shots (`--approve`) to make a check pass unless the user asked for the visual change.
 4. **Keep decisions.** [docs/decisions.md](docs/decisions.md) lists choices the project has made. Don't undo one as a side effect. If a task conflicts with one, say so.
-5. **Reuse before writing.** Godot XR Tools handles movement, turning, pointing and hand poses. `godot/lib/hands.gd` has the shared hand helpers. Use them instead of copying hand code into a behaviour.
+5. **Reuse before writing.** Godot XR Tools handles movement, turning, pointing and hand poses. `godot/lib/hands.gd` has the shared hand helpers, and `godot/lib/interact/` has grabbing itself. A behaviour never reads the squeeze or decides what a hand takes: the Grabber does (docs/interactions.md).
 6. **Models need a licence.** A new model goes in `models/` with an entry in `models/models.json` (creator, URL, CC BY 4.0 or CC0). No licence, no model.
 7. **Nothing personal.** No local paths, server addresses, usernames or personal notes in code, comments or docs. Machine-specific settings go in `local.json` (git-ignored) through `tools/setup.py`.
 
@@ -22,7 +22,8 @@ You're working on Springfield VR, a free fan-made VR walkthrough of the Simpsons
 | Collision, loading rooms, starting behaviours | `godot/house.gd` |
 | The player, hands, leaning, floor height | `godot/player.gd` |
 | Settings panel | `godot/settings.gd`, `godot/menu.gd` |
-| TV, record player | `godot/behaviours/` |
+| Grabbing, hinges, carrying | `godot/lib/interact/`, described in `docs/interactions.md` |
+| TV, record player, fridge | `godot/behaviours/` |
 | Colours and line weights | `docs/style.md` |
 
 ## Coordinates

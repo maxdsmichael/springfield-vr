@@ -12,13 +12,14 @@ const RESET_HOLD := 1.0   # seconds Y must be held, so a stray press doesn't sen
 var settings := Settings.new()
 var house := House.new()
 var player := Player.new()
+var grabber := HandGrabber.new()   # decides what each hand holds (docs/interactions.md)
 var menu: XRToolsViewport2DIn3D
 var panel: Control        # the menu.tscn instance inside `menu`
 var _reset_held := 0.0
 var _menu_was_down := false
 var _slowest_frame := 0.0
 
-# Behaviours read these.
+# Behaviours read these, and `grabber`.
 var head: XRCamera3D:
 	get: return player.head
 var hands: Array[XRController3D]:
@@ -36,6 +37,8 @@ func _ready() -> void:
 	add_child(house)
 	player.build(house.ink_material)
 	add_child(player)
+	grabber.hands = player.hands
+	add_child(grabber)
 	house.build(self)
 	_build_menu()
 	_apply_settings()
