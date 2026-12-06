@@ -13,6 +13,15 @@
 # clicks to the next position. Clockwise goes forward. Turning on plays a random episode, and another
 # starts when one ends.
 #
+# Around the set:
+#   - sound comes from its one small speaker, in mono (lib/speaker_feed.gd); the menu picks how it sounds
+#   - the box on top shows the season and the episode (lib/readout.gd); the menu can switch that off
+#   - its power cord goes to the nearest wall outlet. Pull the plug and the set is dead; push it back
+#     into the outlet and it works again. The cord is only so long.
+#   - the two antennas ("moving tv antenna south" / "north", hinges in the spec) swing. Out of their
+#     middle position the picture tears and fills with snow, and stays so until you put them back.
+#   - switching off, the picture collapses to a line and then a dot, as old tubes do.
+#
 # Episodes are Ogg Theora files named like S03E02.ogv in your episodes folder (lib/media.gd), put there
 # by tools/media.py. A file named "autostart" in that folder switches the set on at launch, for testing
 # without wearing the headset.
@@ -26,7 +35,15 @@ const PRESS_RADIUS := 0.03              # how near a button's middle the fingert
 const SKIP_INTRO := 90.0                # seconds: episodes start after the opening titles
 const STATIC_SECONDS := 0.45
 const STATIC_VOLUME := -14.0            # dB
-const EPISODE := "(?i)S(\\d+)E(\\d+).*\\.ogv$"
+const EPISODE := "(?i)S(\\d+)E(\\d+)(.*)\\.ogv$"
+const OFF_SECONDS := 0.7                # the picture collapsing
+const DETUNED := deg_to_rad(25.0)       # an antenna this far out of place: nothing but snow
+const CORD := 1.4                       # metres of power cord
+const CORD_BITS := 10
+const PLUG := Vector3(0.03, 0.028, 0.028)   # deep, high, wide
+const PLUG_IN := 0.05                   # the plug this near the outlet goes in
+const PLUG_CLEAR := 0.12                # pulled out, it must come this far away before it can go in again
+const SOUNDS := {"small": [250.0, 5000.0], "old": [500.0, 2600.0]}   # the speaker passes these frequencies, Hz
 
 var app: Node
 var tv: Node3D
@@ -43,6 +60,19 @@ var hiss: AudioStreamPlayer3D
 var buttons := []            # {node, rest, down, gap}: rest is its position out; gap is how far the seen fingertip rests from its face
 var pointing := {}           # controller -> how far its finger has come out to point, 0 to 1
 var static_left := 0.0
+var off_left := 0.0          # seconds of the switching-off collapse still to go
+var feed: SpeakerFeed
+var sound := ""              # the menu's choice the speaker is set up for
+var lines: Array[Readout] = []   # season, episode
+var antennas: Array[Hinge] = []
+var detune := 0.0            # 0 tuned in, 1 lost
+var plug: Carried            # null when the room has no outlet
+var plugged := true
+var socket: Vector3          # where the plug sits when it is in
+var cord_from: Vector3       # where the cord leaves the set
+var cord := []               # the pieces of cord you see
+var _plug_clear := false
+var _cord_to := Vector3.INF
 
 
 func setup(prop: Node3D, main: Node) -> void:
@@ -57,9 +87,19 @@ func setup(prop: Node3D, main: Node) -> void:
 		var b := _part(part_name) as MeshInstance3D
 		buttons.append({"node": b, "rest": b.global_position, "down": false, "gap": 0.004})
 	_scan(Media.folder("episodes"))
+	for part_name in ["moving tv antenna south", "moving tv antenna north"]:
+		var part := tv.find_child(part_name, true, false)
+		if part:
+			antennas.append(part.find_children("*", "Hinge", false, false)[0])
+	# The speaker grille is under the knobs.
+	feed = SpeakerFeed.new("TV", [_part("moving tv knob bottom").global_position + Vector3(0, -0.17, 0)], 1.5)
+	add_child(feed)
 	video = VideoStreamPlayer.new()
+	video.bus = feed.bus
 	video.finished.connect(_random_episode)
 	add_child(video)
+	_readouts()
+	_cord()
 	picture = ShaderMaterial.new()
 	picture.shader = load("res://shaders/tv_screen.gdshader")
 	screen.material_override = picture
@@ -136,15 +176,30 @@ func _sound(path: String) -> AudioStreamPlayer3D:
 
 func _power() -> void:
 	click.play()
+	if not on and not plugged:   # the button clicks, and that is all
+		return
 	on = not on
-	if on and not seasons.is_empty():
+	if not on:
+		_switch_off()
+		return
+	off_left = 0.0
+	video.stop()
+	video.paused = false
+	picture.set_shader_parameter("collapse", 0.0)
+	if not seasons.is_empty():
 		_random_episode()
 		return
-	video.stop()
+	picture.set_shader_parameter("mode", 3)   # on with nothing to play: snow
+	print("TV on, but no episodes on this device")
+
+
+# The picture stands still and collapses; _process finishes the job.
+func _switch_off() -> void:
+	video.paused = true
 	static_left = 0.0
-	hiss.stop()
-	picture.set_shader_parameter("mode", 3 if on else 0)   # on with nothing to play: snow
-	print("TV off" if not on else "TV on, but no episodes on this device")
+	off_left = OFF_SECONDS
+	_say("", "")
+	print("TV off")
 
 
 func _random_episode() -> void:
@@ -168,8 +223,16 @@ func _step(knob: String, by: int) -> void:
 func _tune() -> void:   # a moment of snow, then the episode
 	video.stop()
 	static_left = STATIC_SECONDS
-	hiss.play()
 	picture.set_shader_parameter("mode", 3)
+	var file: String = seasons[season][episode].get_file()
+	var found := RegEx.create_from_string(EPISODE).search(file)
+	var title := found.get_string(3).replace("_", " ").replace(".", " ").strip_edges().trim_prefix("-").strip_edges()
+	_say("SEASON %d" % season, title if title else "EPISODE %d" % int(found.get_string(2)))
+
+
+func _say(top: String, bottom: String) -> void:
+	lines[0].text = top
+	lines[1].text = bottom
 
 
 func _start_episode() -> void:
@@ -259,9 +322,176 @@ func _process(dt: float) -> void:
 	if static_left > 0.0:
 		static_left -= dt
 		if static_left <= 0.0:
-			hiss.stop()
 			_start_episode()
-	# Godot's video sound isn't positional, so it fades with distance from the set instead.
-	var distance: float = app.head.global_position.distance_to(screen.global_position)
-	video.volume_db = linear_to_db(clampf(1.5 / maxf(distance, 0.1), 0.05, 1.0))
+	if off_left > 0.0:
+		off_left -= dt
+		picture.set_shader_parameter("collapse", (1.0 - off_left / OFF_SECONDS) * 3.0)
+		if off_left <= 0.0:
+			video.stop()
+			video.paused = false
+			picture.set_shader_parameter("mode", 0)
+			picture.set_shader_parameter("collapse", 0.0)
+	# The antennas: the further either one is from its middle, the worse the picture and the louder the hiss.
+	detune = 0.0
+	for a in antennas:
+		detune = maxf(detune, clampf(absf(a.angle()) / DETUNED, 0.0, 1.0))
+	picture.set_shader_parameter("detune", detune)
+	video.volume_db = linear_to_db(1.0 - 0.8 * detune)
+	var hissing := on and (static_left > 0.0 or detune > 0.02)
+	hiss.volume_db = STATIC_VOLUME + (0.0 if static_left > 0.0 else linear_to_db(maxf(detune, 0.02)))
+	if hissing != hiss.playing:
+		hiss.playing = hissing
+	_menu_choices()
+	_plug_and_cord()
 	_push_buttons(dt)
+
+
+# ---------- what the menu chooses ----------
+
+func _menu_choices() -> void:
+	var show: String = app.settings.value("readouts")
+	for line in lines:
+		line.shown = show in ["both", "tv"]
+	var choice: String = app.settings.value("tv_sound")
+	if choice == sound:
+		return
+	sound = choice
+	var effects := []
+	if SOUNDS.has(choice):
+		var low_cut := AudioEffectHighPassFilter.new()
+		low_cut.cutoff_hz = SOUNDS[choice][0]
+		var high_cut := AudioEffectLowPassFilter.new()
+		high_cut.cutoff_hz = SOUNDS[choice][1]
+		effects = [low_cut, high_cut]
+	feed.colour(effects)
+
+
+# ---------- the readout ----------
+
+# Two lines on the dark strips of the box that sits on the set: the season, and the episode.
+func _readouts() -> void:
+	# Measured on the game's set, in its own frame: the box's front is turned a little to the south.
+	for strip in [[0.7485, 0.024, 0.1775], [0.707, 0.029, 0.186]]:   # height of its middle, how tall, how far forward
+		var line := Readout.new(Vector2(0.186, strip[1]), 12)
+		add_child(line)
+		line.global_transform = tv.global_transform * Transform3D(Basis(Vector3.UP, PI / 2.0 - 0.077), Vector3(strip[2], strip[0], 0.182))
+		lines.append(line)
+
+
+# ---------- the power cord ----------
+
+# From the back of the set to the nearest wall outlet (a prop whose name starts with "outlet").
+func _cord() -> void:
+	var outlet: MeshInstance3D
+	for prop in tv.get_parent().get_children():
+		if prop is MeshInstance3D and String(prop.name).begins_with("outlet"):
+			if outlet == null or prop.global_position.distance_to(tv.global_position) < outlet.global_position.distance_to(tv.global_position):
+				outlet = prop
+	if outlet == null:
+		return
+	# The outlet is a thin plate on its wall: its thin side points into the room, toward the set's side of it.
+	var plate := outlet.global_transform * outlet.mesh.get_aabb()
+	var out := Vector3.ZERO
+	out[plate.size.min_axis_index()] = 1.0
+	if out.dot(tv.global_transform * (tv as MeshInstance3D).mesh.get_aabb().get_center() - plate.get_center()) < 0.0:
+		out = -out
+	socket = plate.get_center() + out * (plate.size[plate.size.min_axis_index()] + PLUG.x) / 2.0 + Vector3(0, 0.02, 0)
+	var set_box := tv.global_transform * (tv as MeshInstance3D).mesh.get_aabb()
+	cord_from = Vector3(set_box.position.x + 0.05, 0.25, clampf(socket.z, set_box.position.z + 0.05, set_box.end.z - 0.05))
+
+	var body := RigidBody3D.new()
+	body.name = "tv plug"
+	body.mass = 0.05
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = PLUG
+	body.add_child(shape)
+	var look := MeshInstance3D.new()
+	look.mesh = BoxMesh.new()
+	look.mesh.size = PLUG
+	look.material_override = _cord_paint()
+	body.add_child(look)
+	add_child(body)
+	body.global_transform = Transform3D(Basis(Quaternion(Vector3.RIGHT, out)), socket)
+	plug = Carried.new()
+	plug.box = AABB(-PLUG / 2.0, PLUG)
+	body.add_child(plug)
+	plug.taken.connect(func(_c: XRController3D): _unplug())
+	plug.hit.connect(func(_by: Node3D, _at: Vector3, _speed: float): _unplug())   # knocked out by something thrown
+
+	var piece := CylinderMesh.new()
+	piece.top_radius = 0.004
+	piece.bottom_radius = 0.004
+	piece.height = 1.0
+	piece.radial_segments = 6
+	piece.rings = 0
+	for i in CORD_BITS:
+		var bit := MeshInstance3D.new()
+		bit.mesh = piece
+		bit.material_override = look.material_override
+		add_child(bit)
+		cord.append(bit)
+
+
+func _cord_paint() -> StandardMaterial3D:
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.albedo_color = Color(0.16, 0.1, 0.2)
+	return paint
+
+
+func _unplug() -> void:
+	if not plugged:
+		return
+	plugged = false
+	_plug_clear = false
+	print("TV unplugged")
+	if on:
+		on = false
+		_switch_off()
+
+
+func _plug_and_cord() -> void:
+	if plug == null:
+		return
+	var at := plug.body.global_position
+	# The cord is only so long: at its end the plug is pulled out of your hand.
+	var pull := at - cord_from
+	if pull.length() > CORD:
+		if plug.holder:
+			app.grabber.release(plug.holder)
+		at = cord_from + pull.normalized() * CORD
+		plug.body.global_position = at
+		plug.body.linear_velocity -= pull.normalized() * maxf(plug.body.linear_velocity.dot(pull.normalized()), 0.0)
+	var away := at.distance_to(socket)
+	if not plugged and away > PLUG_CLEAR:
+		_plug_clear = true
+	elif not plugged and _plug_clear and away < PLUG_IN:
+		if plug.holder:
+			Hands.buzz(plug.holder, 0.8, 0.08)
+			app.grabber.release(plug.holder)
+		plug.tidy()
+		plugged = true
+		click.play()
+		print("TV plugged in")
+	if at.is_equal_approx(_cord_to):
+		return
+	_cord_to = at
+	# The cord hangs in a curve between the set and the plug: the more slack, the deeper.
+	var sag := sqrt(maxf(CORD * CORD - pull.length_squared(), 0.0)) * 0.5
+	var points := []
+	for i in CORD_BITS + 1:
+		var t := float(i) / CORD_BITS
+		var p := cord_from.lerp(at, t) - Vector3(0, sag * 4.0 * t * (1.0 - t), 0)
+		p.y = maxf(p.y, 0.012)   # it lies on the floor
+		points.append(p)
+	for i in CORD_BITS:
+		var along: Vector3 = points[i + 1] - points[i]
+		if along.length() < 0.001:
+			continue
+		cord[i].global_transform = Transform3D(Basis(Quaternion(Vector3.UP, along.normalized())).scaled_local(Vector3(1, along.length(), 1)), (points[i] + points[i + 1]) / 2.0)
+
+
+func tidy() -> void:   # the plug has gone home with everything else
+	plugged = true
+	_plug_clear = false

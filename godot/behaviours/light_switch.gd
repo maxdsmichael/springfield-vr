@@ -1,0 +1,54 @@
+# Behaviour "light_switch": a wall switch. It turns the lights of its own room off and on.
+#
+# How it feels: touch it with a fingertip and it clicks over. Anything thrown at it flips it too.
+# The room does not get real lamps (House.light explains): with the lights off, everything in the room
+# is drawn darker, and what glows by itself, like the TV picture, stands out.
+extends Node3D
+
+var app: Node
+var plate: MeshInstance3D
+var room: Node3D
+var on := true
+var touch: TouchPoints
+var click := AudioStreamPlayer3D.new()
+var _middle: Vector3
+
+
+func setup(prop: Node3D, main: Node) -> void:
+	app = main
+	plate = prop as MeshInstance3D
+	room = plate
+	while room.get_parent() != app.house:
+		room = room.get_parent()
+	_middle = plate.global_transform * plate.mesh.get_aabb().get_center()
+	touch = TouchPoints.new({"switch": _middle}, 0.045)
+	click.stream = load("res://sounds/knob_click.wav")
+	add_child(click)
+	click.global_position = _middle
+
+
+func _process(_dt: float) -> void:
+	if not touch.poll(app.hands).is_empty():
+		flip()
+
+
+func hit(_by: Node3D, _at: Vector3, _speed: float) -> void:
+	flip()
+
+
+func flip() -> void:
+	on = not on
+	click.play()
+	# The little lever points the other way: the plate turns upside down about its own middle, flat on its wall.
+	var size := (plate.global_transform * plate.mesh.get_aabb()).size
+	var out := Vector3.ZERO
+	out[size.min_axis_index()] = 1.0
+	var over := Basis(out, PI)
+	plate.global_transform = Transform3D(over, _middle - over * _middle) * plate.global_transform
+	app.house.light(room, on)
+	print("LIGHTS %s %s" % [room.name, "on" if on else "off"])
+
+
+func tidy() -> void:
+	if not on:
+		flip()

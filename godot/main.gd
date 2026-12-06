@@ -113,8 +113,8 @@ func _apply_settings() -> void:
 
 func _build_menu() -> void:
 	menu = load(Player.XRT + "objects/viewport_2d_in_3d.tscn").instantiate()
-	menu.screen_size = Vector2(0.8, 0.8625)
-	menu.viewport_size = Vector2(640, 690)
+	menu.screen_size = Vector2(0.8, 1.0275)   # each row of the panel is 66 pixels
+	menu.viewport_size = Vector2(640, 822)
 	menu.scene = load("res://menu.tscn")
 	var on_top := StandardMaterial3D.new()   # the panel is drawn over the room, so furniture never cuts through it
 	on_top.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

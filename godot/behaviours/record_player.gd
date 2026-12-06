@@ -66,7 +66,9 @@ const LABEL_COLOURS := [Color(0.95, 0.85, 0.1), Color(0.95, 0.5, 0.65)]
 
 var app: Node
 var shelf: Node3D
-var players := []            # one audio player per speaker
+var players := []            # what plays the record: one player, heard through the speakers (lib/speaker_feed.gd)
+var feed: SpeakerFeed
+var readout: Readout         # the track's name, on the front of the player
 var touch: TouchPoints
 var click: AudioStreamPlayer3D
 var items := []              # {body, kind, half, pocket, slide, pockets, tracks}; containers before their contents
@@ -161,13 +163,19 @@ func _speakers() -> void:
 			spots.append(s.global_transform * s.mesh.get_aabb().get_center())
 	if spots.is_empty():
 		spots.append(_at(PLATTER))
-	for at: Vector3 in spots:
-		var p := AudioStreamPlayer3D.new()
-		p.unit_size = 3.0   # room-filling: still clear from across the room
-		add_child(p)
-		p.global_position = at
-		players.append(p)
+	# Left channel from the left speaker, right from the right. Room-filling: still clear from across the room.
+	feed = SpeakerFeed.new("Records", spots, 3.0)
+	add_child(feed)
+	var p := AudioStreamPlayer.new()
+	p.bus = feed.bus
+	add_child(p)
+	players.append(p)
 	players[0].finished.connect(_track_ended)
+	# The track's name glows on the long strip on the player's front, over the four buttons.
+	readout = Readout.new(Vector2(0.2, 0.024), 18)
+	add_child(readout)
+	readout.global_position = _at(Vector3((BUTTONS.previous.x + BUTTONS.next.x) / 2.0, BUTTONS.play.y + 0.042, BUTTONS.play.z + 0.001))
+	readout.global_basis = shelf.global_basis
 
 
 # The game's player is an open box. The deck is a slab that sits over its rim like a lid on a tin, a
@@ -529,7 +537,8 @@ func _lift_needle() -> void:
 		print("RECORDS needle up")
 	needle = false
 	paused = false
-	for p: AudioStreamPlayer3D in players:
+	readout.text = ""
+	for p: AudioStreamPlayer in players:
 		p.stop()
 
 
@@ -537,10 +546,13 @@ func _play() -> void:
 	var path: String = on_platter.tracks[track]
 	var stream := Media.audio(path)
 	paused = false
-	for p: AudioStreamPlayer3D in players:
+	for p: AudioStreamPlayer in players:
 		p.stream = stream
 		p.stream_paused = false
 		p.play()
+	# "1-first.mp3", "03 Second Song.ogg": the display drops the numbering and says which track it is.
+	var title := RegEx.create_from_string("^[\\d\\s._-]*").sub(path.get_file().get_basename(), "").replace("_", " ")
+	readout.text = "%d %s" % [track + 1, title]
 	print("RECORDS playing %s" % path.get_file())
 
 
@@ -776,13 +788,14 @@ func _process(dt: float) -> void:
 	elif not needle and not _in_hand("arm"):
 		swing = move_toward(swing, 0.0, dt * 1.5)   # let go off the record: back to its rest
 	_place_parts()
+	readout.shown = app.settings.value("readouts") in ["both", "records"]
 	for pressed in touch.poll(app.hands):
 		click.play()
 		match pressed:
 			"play":   # playing: pause or carry on. Not playing: the arm goes to the start of the record by itself
 				if needle:
 					paused = not paused
-					for p: AudioStreamPlayer3D in players:
+					for p: AudioStreamPlayer in players:
 						p.stream_paused = paused
 				elif on_platter and not _in_hand("arm"):
 					swing = swing_first

@@ -31,7 +31,11 @@
        {"name": "moving tv knob top", "box": [[0.565, 2.60, 0.505], [0.635, 2.71, 0.605]], "knob": {"axis": [1, 0, 0]}},
        {"name": "moving tv knob bottom", "box": [[0.565, 2.60, 0.395], [0.635, 2.71, 0.485]], "knob": {"axis": [1, 0, 0]}},
        {"name": "moving tv button left", "box": [[0.50, 2.29, 0.70], [0.56, 2.36, 0.76]]},
-       {"name": "moving tv button right", "box": [[0.51, 2.37, 0.70], [0.57, 2.44, 0.76]]}
+       {"name": "moving tv button right", "box": [[0.51, 2.37, 0.70], [0.57, 2.44, 0.76]]},
+       {"name": "moving tv antenna south", "box": [[0.2, 1.85, 0.95], [0.36, 2.19, 1.25]],
+        "hinge": {"line": [[0.33, 2.18, 0.97], [0.43, 2.18, 0.97]], "min": -40, "max": 40}},
+       {"name": "moving tv antenna north", "box": [[0.38, 2.46, 0.93], [0.56, 2.75, 1.2]],
+        "hinge": {"line": [[0.42, 2.47, 0.95], [0.52, 2.47, 0.95]], "min": -40, "max": 40}}
      ]},
 
     {"name": "couch", "tag": "fixed", "colour": "#7A3A1C",
@@ -120,7 +124,7 @@
      "source": {"game": [[[-9.0, -3.15, 2.95], [-8.85, -2.3, 3.3]]]},
      "fit": {"y": 0.3}, "at": {"y": 0.45, "flush": "east", "z": {"centre": 2.2}}},
 
-    {"name": "light switch", "tag": "opens",
+    {"name": "light switch", "tag": "opens", "behaviour": "light_switch",
      "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]},
      "fit": {"z": 0.115}, "at": {"x": 2.98, "flush": "south", "z": {"centre": 1.2}}},
 

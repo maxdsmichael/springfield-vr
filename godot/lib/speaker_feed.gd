@@ -1,0 +1,88 @@
+# Sound that comes out of real spots in the room: the two stereo speakers, the television's one small
+# speaker.
+#
+# Play anything on `bus` (an AudioStreamPlayer or a VideoStreamPlayer with its bus set to it). That bus is
+# silent by itself. Every frame, what went into it is copied to a sound source at each spot:
+#   two spots:  the left channel comes from the first, the right channel from the second
+#   one spot, or `mono`:  both channels mixed, the same from every spot
+# So a stereo record really has its left side in the left speaker, wherever you stand or face, and a
+# mono record sounds the same from both.
+#
+# Effects that colour the sound (a small tinny speaker) go on `out_bus`.
+class_name SpeakerFeed
+extends Node
+
+var bus: String              # play your sound here
+var out_bus: String          # what you hear goes through this one
+var mono := false
+var outs: Array[AudioStreamPlayer3D] = []
+var frames_fed := 0          # for tests
+var _capture := AudioEffectCapture.new()
+var _spots: Array
+
+
+# `spots` are points in the world. `reach` is how far it carries (AudioStreamPlayer3D.unit_size).
+func _init(feed_name: String, spots: Array, reach := 3.0) -> void:
+	name = feed_name
+	_spots = spots
+	bus = feed_name + " in"
+	out_bus = feed_name + " out"
+	for b in [bus, out_bus]:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
+	var i := AudioServer.get_bus_index(bus)
+	AudioServer.add_bus_effect(i, _capture)
+	var hush := AudioEffectAmplify.new()   # after the copy is taken, nothing goes on to your ears from here
+	hush.volume_db = -80.0
+	AudioServer.add_bus_effect(i, hush)
+	for at: Vector3 in spots:
+		var p := AudioStreamPlayer3D.new()
+		var live := AudioStreamGenerator.new()
+		live.mix_rate = AudioServer.get_mix_rate()
+		live.buffer_length = 0.1
+		p.stream = live
+		p.unit_size = reach
+		p.bus = out_bus
+		add_child(p)
+		outs.append(p)
+
+
+func _ready() -> void:
+	for i in outs.size():
+		outs[i].global_position = _spots[i]
+		outs[i].play()
+
+
+func _process(_dt: float) -> void:
+	var count := _capture.get_frames_available()
+	for p in outs:
+		count = mini(count, (p.get_stream_playback() as AudioStreamGeneratorPlayback).get_frames_available())
+	if count <= 0:
+		return
+	var heard := _capture.get_buffer(count)
+	frames_fed += count
+	var split := outs.size() == 2 and not mono
+	var first := PackedVector2Array()
+	var second := PackedVector2Array()
+	first.resize(count)
+	second.resize(count)
+	# ponytail: one small loop per sound frame, in script. If it ever shows up in the frame time, move it to a GDExtension.
+	for i in count:
+		var f := heard[i]
+		if split:
+			first[i] = Vector2(f.x, f.x)
+			second[i] = Vector2(f.y, f.y)
+		else:
+			var m := (f.x + f.y) * 0.5
+			first[i] = Vector2(m, m)
+	for i in outs.size():
+		(outs[i].get_stream_playback() as AudioStreamGeneratorPlayback).push_buffer(second if split and i == 1 else first)
+
+
+# Swap the effects on what you hear (a list of AudioEffect, in order).
+func colour(effects: Array) -> void:
+	var i := AudioServer.get_bus_index(out_bus)
+	while AudioServer.get_bus_effect_count(i) > 0:
+		AudioServer.remove_bus_effect(i, 0)
+	for e: AudioEffect in effects:
+		AudioServer.add_bus_effect(i, e)
