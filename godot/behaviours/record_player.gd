@@ -1,0 +1,835 @@
+# Behaviour "record_player": a record player on a shelf, and a gatefold album of your own music.
+#
+# The prop needs these split parts (see the stereo shelf in rooms/tv-room/spec.json):
+#   "moving record lid"   hinged at its back edge
+#   "moving tone arm"     turns about its pivot
+# The positions below (platter, hinge, pivot, ...) are measured on that model in the prop's own frame;
+# a different record player model needs its own numbers. The prop must not be rotated (rot 0) for now.
+# Music plays from props called "speaker left" and "speaker right" in the same room, if there are any.
+#
+# Everything is done by hand, with grip or trigger, the way a real gatefold album works:
+#   - the album stands in the shelf's bottom right compartment: take it out
+#   - it has two pockets, in the front cover (disc one) and the back (disc two), open at the edge opposite
+#     the spine. Hold the album and take that edge with the other hand: pull outward and a sleeve slides
+#     out (from the side your hand is on), lift and the cover swings open like a book. Open, the two
+#     pockets are at the two outer edges: left is disc one, right is disc two.
+#   - things in pockets only slide; they come free most of the way out, and stay peeking out if let go
+#     earlier. A disc comes out of its sleeve the same way. Line a thing up with an empty pocket's
+#     opening and the pocket takes it back.
+#   - lift the lid, let a disc go over the platter, take the tone arm and let it go over the record.
+#     Where the needle lands picks the track (outer edge = first); the arm creeps inward as it plays.
+#   - the eight round knobs on the front are the game's own. The four on the right are push buttons:
+#     previous track, play / pause, stop, next track. The four on the left do nothing.
+#   - a "now playing" stand on the shelf top: let a thing go near it and it is propped there
+#
+# Music: the first album folder (by name) in your music folder (lib/media.gd), put there by
+# tools/media.py. Its audio files play in name order. Two discs: either subfolders (one per disc), or
+# file names starting "1-" and "2-". Otherwise everything is on disc one. Optional pictures in the album
+# folder, as .jpg or .png: front, back, inside-left, inside-right, sleeve1-a, sleeve1-b, sleeve2-a,
+# sleeve2-b, and disc1 / disc2 (round labels, transparent outside the circle). Missing pictures are
+# drawn in plain colours. A file named "autostart" in the music folder puts disc one on and plays it.
+extends Node3D
+
+# Measured on the game's record player, in the shelf prop's own frame (Godot axes: y up, -z north).
+# The middles of the faces of the four right-hand knobs, left to right.
+const BUTTONS := {"previous": Vector3(-0.089, 0.823, 0.181), "play": Vector3(-0.034, 0.823, 0.181), "stop": Vector3(0.0215, 0.823, 0.181), "next": Vector3(0.079, 0.823, 0.181)}
+const PLATTER := Vector3(-0.1643, 0.914, -0.0055)   # where a disc sits
+const HINGE := Vector3(-0.1298, 0.8955, -0.1723)    # the lid's back edge
+const PIVOT := Vector3(0.0681, 0.915, -0.1113)      # the tone arm turns about this
+const STYLUS := Vector3(0.0289, 0.915, 0.1072)      # the needle, with the arm at rest
+const DECK := Vector3(-0.1315, 0.898, -0.0045)      # the game's player is hollow under its lid: a deck goes here
+const DECK_SIZE := Vector2(0.49, 0.34)
+const LEFT_BEHIND := 0.25     # a held thing this far from the hand is caught on something
+const BODY_HEIGHT := 0.098   # the player's body, shelf top to deck
+const HOME := Vector3(0.213, 0.212, -0.01)          # the album's place: upright in the bottom right compartment
+const HOME_BASIS := Basis(Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, -1, 0))   # spine toward the room
+const STAND := Vector3(0.35, 0.799, -0.06)          # the "now playing" stand, middle of its base
+
+const GRAB := 0.06                  # how near a hand must be to take something
+const LID_OPEN := deg_to_rad(40.0)  # the lid must be up this far to reach the platter
+const LID_MAX := deg_to_rad(75.0)   # as far as it goes before its back touches the window frame
+const RPM := 33.33
+const RECORD_EDGE := 0.145          # needle this far from the spindle: start of the record
+const RECORD_LABEL := 0.062         # and this far: the label
+const JACKET := 0.315               # the album's side
+const SLEEVE := 0.305
+const DISC := 0.302
+const PANEL := 0.003                # thickness of one panel of the gatefold
+const DECIDE := 0.02                # how far a hand on the album's edge moves before it is a pull or a lift
+const FREE_AT := 0.85               # how far out of its pocket a thing is when it comes free
+const TAKE_AT := 0.75               # how far in a lined-up thing is when a pocket takes it
+const COVER_COLOUR := Color(0.95, 0.8, 0.2)
+const SLEEVE_COLOUR := Color(0.93, 0.91, 0.86)
+const VINYL_COLOUR := Color(0.06, 0.06, 0.07)
+const LABEL_COLOURS := [Color(0.95, 0.85, 0.1), Color(0.95, 0.5, 0.65)]
+
+var app: Node
+var shelf: Node3D
+var players := []            # one audio player per speaker
+var touch: TouchPoints
+var click: AudioStreamPlayer3D
+var items := []              # {body, kind, half, pocket, slide, pockets, tracks}; containers before their contents
+var album: Dictionary
+var sleeves := []
+var discs := []
+var cover: Node3D            # the album's front panel, hinged on the spine
+var cover_open := 0.0        # 0 = shut, PI = lying open flat
+var lid: Node3D
+var lid_rest: Transform3D
+var lid_angle := 0.0
+var arm: Node3D
+var arm_rest: Transform3D
+var swing := 0.0             # how far the arm has swung in toward the record, radians
+var swing_first := 0.0       # needle at the start of the record
+var swing_last := 0.0        # needle at the label
+var on_platter = null        # the disc on the platter
+var on_stand := []           # what is propped on the stand, back to front
+var needle := false          # down on the record
+var paused := false
+var track := 0               # within the disc on the platter
+var held := {}               # controller -> {kind: "item" / "slide" / "edge" / "cover" / "lid" / "arm", ...}
+var was_squeezing := {}
+
+
+func setup(prop: Node3D, main: Node) -> void:
+	app = main
+	shelf = prop
+	assert(shelf.global_basis.is_equal_approx(Basis.IDENTITY), "record_player: the shelf must not be rotated for now")
+	lid = _part("moving record lid")
+	lid_rest = lid.global_transform
+	arm = _part("moving tone arm")
+	arm_rest = arm.global_transform
+	var points := {}
+	for key in BUTTONS:
+		points[key] = _at(BUTTONS[key])
+	touch = TouchPoints.new(points, 0.02)
+	_speakers()
+	click = AudioStreamPlayer3D.new()
+	click.stream = load("res://sounds/knob_click.wav")
+	add_child(click)
+	click.global_position = _at(BUTTONS.play)
+	_button_symbols()
+	_deck()
+	_stand()
+	_measure_arm()
+	var folder := _album_folder()
+	_make_album(folder, _discs(folder))
+	tidy()
+	if FileAccess.file_exists(Media.folder("music") + "/autostart") and not discs.is_empty():
+		_leave(discs[0])
+		_put_on_platter(discs[0])
+		lid_angle = LID_MAX
+		swing = swing_first
+		_drop_needle()
+		_leave(sleeves[0])
+		_prop(sleeves[0])
+		_prop(album)
+
+
+func _at(local: Vector3) -> Vector3:
+	return shelf.global_transform * local
+
+
+func _part(part_name: String) -> Node3D:
+	var n := shelf.find_child(part_name, true, false) as Node3D
+	assert(n != null, "record_player: the prop has no part called \"%s\"" % part_name)
+	return n
+
+
+func _speakers() -> void:
+	var room := shelf.get_parent()
+	var spots := []
+	for speaker_name in ["speaker left", "speaker right"]:
+		var s := room.find_child(speaker_name, true, false) as MeshInstance3D
+		if s:
+			spots.append(s.global_transform * s.mesh.get_aabb().get_center())
+	if spots.is_empty():
+		spots.append(_at(PLATTER))
+	for at: Vector3 in spots:
+		var p := AudioStreamPlayer3D.new()
+		p.unit_size = 3.0   # room-filling: still clear from across the room
+		add_child(p)
+		p.global_position = at
+		players.append(p)
+	players[0].finished.connect(_track_ended)
+
+
+# The game's player is an open box. The deck is a slab that sits over its rim like a lid on a tin, a
+# touch wider than the box, so there is no slit to see inside through. The whole body is solid to hands.
+func _deck() -> void:
+	var deck := MeshInstance3D.new()
+	deck.mesh = BoxMesh.new()
+	deck.mesh.size = Vector3(DECK_SIZE.x + 0.009, 0.008, DECK_SIZE.y + 0.011)
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color(0.09, 0.27, 0.31)
+	paint.roughness = 1.0
+	deck.material_override = paint
+	add_child(deck)
+	deck.global_position = _at(DECK) - Vector3(0, 0.004, 0)
+	_outline(deck, deck.mesh)
+	var floor_of_deck := StaticBody3D.new()   # so neither a record nor a hand can get inside the player
+	floor_of_deck.collision_layer = Layers.HAND_WORLD
+	floor_of_deck.collision_mask = 0
+	var slab := CollisionShape3D.new()
+	slab.shape = BoxShape3D.new()
+	slab.shape.size = Vector3(DECK_SIZE.x + 0.005, BODY_HEIGHT, DECK_SIZE.y + 0.007)
+	floor_of_deck.add_child(slab)
+	add_child(floor_of_deck)
+	floor_of_deck.global_position = _at(DECK) - Vector3(0, BODY_HEIGHT / 2, 0)
+
+
+# Small dark symbols on the faces of the four working knobs, so you can tell them apart.
+func _button_symbols() -> void:
+	var dark := _paint(Color(0.16, 0.1, 0.3), null)
+	var right := Basis(Vector3.BACK, -PI / 2)   # a triangle pointing right, seen from the room
+	var left := Basis(Vector3.BACK, PI / 2)
+	# triangles [x, which way], bars [x, width]
+	var symbols := {"previous": [[[0.002, left]], [[-0.005, 0.002]]],
+			"play": [[[-0.004, right]], [[0.003, 0.002], [0.007, 0.002]]],
+			"stop": [[], [[0.0, 0.009]]],
+			"next": [[[-0.002, right]], [[0.005, 0.002]]]}
+	for key: String in symbols:
+		var face := Node3D.new()
+		add_child(face)
+		face.global_position = _at(BUTTONS[key]) + Vector3(0, 0, 0.0006)
+		for tri in symbols[key][0]:
+			var arrow := MeshInstance3D.new()
+			arrow.mesh = PrismMesh.new()
+			arrow.mesh.size = Vector3(0.008, 0.007, 0.001)
+			arrow.transform = Transform3D(tri[1], Vector3(tri[0], 0, 0))
+			arrow.material_override = dark
+			face.add_child(arrow)
+		for bar in symbols[key][1]:
+			var stroke := MeshInstance3D.new()
+			stroke.mesh = BoxMesh.new()
+			stroke.mesh.size = Vector3(bar[1], 0.009 if bar[1] > 0.005 else 0.008, 0.001)
+			stroke.position.x = bar[0]
+			stroke.material_override = dark
+			face.add_child(stroke)
+
+
+# The "now playing" stand: a base, a back to lean on and a lip at the front. Solid, like the room.
+func _stand() -> void:
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.45, 0.2, 0.5)
+	wood.roughness = 1.0
+	var stand := StaticBody3D.new()
+	stand.collision_layer = Layers.HAND_WORLD
+	stand.collision_mask = 0
+	add_child(stand)
+	stand.global_position = _at(STAND)
+	for board in [[Vector3(0.34, 0.015, 0.11), Vector3(0, 0.0075, 0), 0.0],     # base
+				  [Vector3(0.34, 0.13, 0.008), Vector3(0, 0.075, -0.045), -0.26],  # back, leaning
+				  [Vector3(0.34, 0.03, 0.008), Vector3(0, 0.015, 0.051), 0.0]]:    # lip
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = BoxMesh.new()
+		mesh.mesh.size = board[0]
+		mesh.position = board[1]
+		mesh.rotation.x = board[2]
+		mesh.material_override = wood
+		stand.add_child(mesh)
+		_outline(mesh, mesh.mesh)
+		var solid := CollisionShape3D.new()
+		solid.shape = BoxShape3D.new()
+		solid.shape.size = board[0]
+		solid.transform = mesh.transform
+		stand.add_child(solid)
+
+
+func _outline(parent: Node3D, mesh: Mesh) -> void:
+	var outline := MeshInstance3D.new()
+	outline.mesh = mesh
+	outline.material_override = app.house.ink_material
+	parent.add_child(outline)
+	app.house.ink_nodes.append(outline)
+
+
+# Where the arm must be for the needle to sit at the record's edge and at its label.
+func _measure_arm() -> void:
+	var centre := _flat(_at(PLATTER))
+	for i in 500:
+		var d := _flat(_stylus(i * 0.002)).distance_to(centre)
+		if swing_first == 0.0 and d < RECORD_EDGE:
+			swing_first = i * 0.002
+		if swing_last == 0.0 and d < RECORD_LABEL:
+			swing_last = i * 0.002
+
+
+# ---------- your music ----------
+
+func _album_folder() -> String:
+	var music := Media.folder("music")
+	if not DirAccess.dir_exists_absolute(music):
+		return ""
+	var albums := Array(DirAccess.get_directories_at(music))
+	albums.sort()
+	return music + "/" + albums[0] if not albums.is_empty() else ""
+
+
+# The tracks of each disc, at most two.
+func _discs(folder: String) -> Array:
+	if folder == "":
+		print("RECORDS no album in ", Media.folder("music"))
+		return []
+	var result := []
+	var subfolders := Array(DirAccess.get_directories_at(folder))
+	subfolders.sort()
+	for sub: String in subfolders:
+		var tracks := _audio_files(folder + "/" + sub)
+		if not tracks.is_empty():
+			result.append(tracks)
+	if result.is_empty():
+		var by_disc := {}
+		var numbered := RegEx.create_from_string("^(\\d)-")
+		for path: String in _audio_files(folder):
+			var m := numbered.search(path.get_file())
+			var disc := int(m.get_string(1)) if m else 1
+			if not by_disc.has(disc):
+				by_disc[disc] = []
+			by_disc[disc].append(path)
+		var keys := by_disc.keys()
+		keys.sort()
+		for k in keys:
+			result.append(by_disc[k])
+	if result.size() > 2:
+		push_warning("RECORDS the album has %d discs; the gatefold holds two" % result.size())
+		result.resize(2)
+	print("RECORDS %s: %s tracks" % [folder.get_file(), "+".join(result.map(func(t): return str(t.size())))])
+	return result
+
+
+func _audio_files(folder: String) -> Array:
+	var files := Array(DirAccess.get_files_at(folder)).filter(func(f): return f.get_extension().to_lower() in Media.AUDIO_EXTENSIONS)
+	files.sort()
+	return files.map(func(f): return folder + "/" + f)
+
+
+func _picture(folder: String, picture_name: String) -> Texture2D:
+	for extension in ["jpg", "jpeg", "png", "webp"]:
+		var texture := Media.picture("%s/%s.%s" % [folder, picture_name, extension])
+		if texture:
+			return texture
+	return null
+
+
+# ---------- the album, sleeves and discs ----------
+
+func _make_album(folder: String, disc_tracks: Array) -> void:
+	# Its body is the back panel; the front cover is a second panel hinged on the spine (the -x edge).
+	album = _item("album", "jacket", JACKET, PANEL, [_picture(folder, "inside-right"), _picture(folder, "back")], COVER_COLOUR)
+	cover = Node3D.new()
+	cover.position = Vector3(-JACKET / 2.0, PANEL / 2.0 + 0.0002, 0)
+	album.body.add_child(cover)
+	_slab(cover, "jacket", JACKET, PANEL, [_picture(folder, "front"), _picture(folder, "inside-left")], COVER_COLOUR,
+			Vector3(JACKET / 2.0, PANEL / 2.0, 0))
+	album.pockets = [_pocket(album, cover, Vector3(JACKET / 2.0, PANEL / 2.0, 0), "sleeve"), _pocket(album, album.body, Vector3.ZERO, "sleeve")]
+	for i in disc_tracks.size():
+		var n := i + 1
+		var sleeve := _item("sleeve %d" % n, "sleeve", SLEEVE, 0.002,
+				[_picture(folder, "sleeve%d-a" % n), _picture(folder, "sleeve%d-b" % n)], SLEEVE_COLOUR)
+		sleeve.pockets = [_pocket(sleeve, sleeve.body, Vector3.ZERO, "disc")]
+		sleeves.append(sleeve)
+		var label := _picture(folder, "disc%d" % n)
+		var disc := _item("disc %d" % n, "disc", DISC, 0.0012, [label, label], LABEL_COLOURS[i])
+		disc.tracks = disc_tracks[i]
+		discs.append(disc)
+
+
+# One flat thing you can hold: a square jacket or sleeve, or a round disc, lying in its own x-z plane.
+func _item(item_name: String, kind: String, size: float, thick: float, pictures: Array, colour: Color) -> Dictionary:
+	var body := RigidBody3D.new()
+	body.name = item_name
+	body.collision_mask = Layers.HAND_WORLD | Layers.ITEMS | Layers.WORLD
+	body.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	body.freeze = true
+	body.continuous_cd = true
+	body.mass = 0.15
+	var shape := CollisionShape3D.new()
+	if kind == "disc":
+		shape.shape = CylinderShape3D.new()
+		shape.shape.radius = size / 2.0
+		shape.shape.height = 0.006
+	else:
+		shape.shape = BoxShape3D.new()
+		shape.shape.size = Vector3(size, 0.006, size)
+	body.add_child(shape)
+	_slab(body, kind, size, thick, pictures, colour, Vector3.ZERO)
+	add_child(body)
+	var item := {"body": body, "kind": kind, "half": size / 2.0, "pocket": null, "slide": 0.0, "pockets": [], "tracks": []}
+	items.append(item)
+	return item
+
+
+# The look of a flat thing: an ink outline, and a picture (or plain colour) on each side.
+func _slab(parent: Node3D, kind: String, size: float, thick: float, pictures: Array, colour: Color, at: Vector3) -> void:
+	var hull := MeshInstance3D.new()
+	if kind == "disc":
+		hull.mesh = _cylinder(size / 2.0, thick)
+	else:
+		hull.mesh = BoxMesh.new()
+		hull.mesh.size = Vector3(size, thick, size)
+	hull.position = at
+	parent.add_child(hull)
+	_outline(hull, hull.mesh)
+	hull.material_override = _paint(VINYL_COLOUR if kind == "disc" else colour, null)
+	for i in 2:
+		var height := thick / 2.0 + 0.0002 if i == 0 else -thick / 2.0 - 0.0002
+		var face := MeshInstance3D.new()
+		if kind == "disc" and pictures[i] == null:   # no label picture: a plain round label
+			face.mesh = _cylinder(0.05, 0.0002)
+		else:
+			face.mesh = PlaneMesh.new()
+			face.mesh.size = Vector2(size, size)
+			face.rotation.z = 0.0 if i == 0 else PI
+		face.position = at + Vector3(0, height, 0)
+		face.material_override = _paint(colour, pictures[i], kind == "disc")
+		parent.add_child(face)
+
+
+func _cylinder(radius: float, height: float) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.top_radius = radius
+	c.bottom_radius = radius
+	c.height = height
+	c.radial_segments = 48
+	c.rings = 1
+	return c
+
+
+func _paint(colour: Color, picture: Texture2D, see_through := false) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	mat.roughness = 1.0
+	if picture:
+		mat.albedo_texture = picture
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		if see_through:   # a disc label is transparent outside its circle
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			mat.alpha_scissor_threshold = 0.5
+	else:
+		mat.albedo_color = colour
+	return mat
+
+
+# A pocket holds one thing of a kind. The thing lies at `rest` in the frame's space and slides out along +x.
+func _pocket(owner_item: Dictionary, frame: Node3D, rest: Vector3, takes: String) -> Dictionary:
+	return {"owner": owner_item, "frame": frame, "rest": rest, "takes": takes, "item": null}
+
+
+# Everything back where it started: discs in their sleeves, sleeves in the album, album on the shelf, lid shut.
+func tidy() -> void:
+	_lift_needle()
+	for c: XRController3D in held.keys():
+		_let_go(c)
+	held.clear()
+	on_platter = null
+	on_stand.clear()
+	lid_angle = 0.0
+	swing = 0.0
+	cover_open = 0.0
+	for it: Dictionary in items:
+		_leave(it)
+		it.body.gravity_scale = 1.0
+	album.body.freeze = true
+	album.body.global_transform = Transform3D(HOME_BASIS, _at(HOME))
+	for i in discs.size():
+		_enter(sleeves[i], album.pockets[i], 0.0)
+		_enter(discs[i], sleeves[i].pockets[0], 0.0)
+	_place_parts()
+
+
+func _enter(it: Dictionary, pocket: Dictionary, slide: float) -> void:
+	it.pocket = pocket
+	pocket.item = it
+	it.slide = slide
+	it.body.freeze = true
+	it.body.collision_layer = 0
+
+
+func _leave(it: Dictionary) -> void:   # out of its pocket, loose where it is
+	if it.pocket != null:
+		it.pocket.item = null
+	it.pocket = null
+	it.body.visible = true
+	it.body.collision_layer = Layers.ITEMS
+
+
+# Prop a thing on the stand, leaning back, in front of whatever is there already.
+func _prop(it: Dictionary) -> void:
+	on_stand.erase(it)
+	on_stand.append(it)
+	it.body.freeze = true
+	if it == album:
+		cover_open = 0.0
+	_restack()
+	click.play()
+
+
+func _restack() -> void:
+	var lean := Basis(Vector3.RIGHT, Vector3(0, sin(0.26), cos(0.26)), Vector3(0, -cos(0.26), sin(0.26)))   # picture toward the room, top leaning back
+	var z := -0.03
+	for it: Dictionary in on_stand:
+		var thick := 0.012 if it == album else 0.004
+		z += thick / 2.0
+		it.body.global_transform = Transform3D(lean, _at(STAND) + Vector3(0, 0.016, z) - lean.z * it.half)
+		z += thick / 2.0
+
+
+func _put_on_platter(disc: Dictionary) -> void:
+	on_platter = disc
+	disc.body.freeze = true
+	disc.body.global_transform = Transform3D(Basis.IDENTITY, _at(PLATTER))
+	click.play()
+
+
+# ---------- the needle and the music ----------
+
+func _stylus(s: float) -> Vector3:
+	return _at(PIVOT) + Basis(Vector3.UP, -s) * (STYLUS - PIVOT)
+
+
+func _flat(v: Vector3) -> Vector2:
+	return Vector2(v.x, v.z)
+
+
+func _drop_needle() -> void:
+	if on_platter == null or on_platter.tracks.is_empty():
+		return
+	needle = true
+	swing = clampf(swing, swing_first, swing_last)
+	var count: int = on_platter.tracks.size()
+	track = mini(int((swing - swing_first) / (swing_last - swing_first) * count), count - 1)
+	_play()
+
+
+func _lift_needle() -> void:
+	if needle:
+		print("RECORDS needle up")
+	needle = false
+	paused = false
+	for p: AudioStreamPlayer3D in players:
+		p.stop()
+
+
+func _play() -> void:
+	var path: String = on_platter.tracks[track]
+	var stream := Media.audio(path)
+	paused = false
+	for p: AudioStreamPlayer3D in players:
+		p.stream = stream
+		p.stream_paused = false
+		p.play()
+	print("RECORDS playing %s" % path.get_file())
+
+
+func _track_ended() -> void:   # the next track, or the end of the disc
+	if not needle:
+		return
+	track += 1
+	if track >= on_platter.tracks.size():
+		_lift_needle()
+	else:
+		_play()
+
+
+# ---------- hands ----------
+
+func _reach(it: Dictionary, p: Vector3) -> float:   # how far a point is from a flat item
+	var local: Vector3 = it.body.global_transform.affine_inverse() * p
+	var on := Vector3(clampf(local.x, -it.half, it.half), 0.0, clampf(local.z, -it.half, it.half))
+	return local.distance_to(on)
+
+
+func _to_segment(p: Vector3, a: Vector3, b: Vector3) -> float:
+	return p.distance_to(a + (b - a) * clampf((p - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0))
+
+
+func _to_edge(frame: Node3D, x: float, p: Vector3) -> float:   # how far a point is from a panel's edge at local x
+	var f := frame.global_transform
+	return _to_segment(p, f * Vector3(x, 0, -JACKET / 2.0), f * Vector3(x, 0, JACKET / 2.0))
+
+
+func _in_hand(kind: String, item = null) -> bool:
+	return held.values().any(func(h): return h.kind == kind and (item == null or h.item == item))
+
+
+func _along(pocket: Dictionary, c: XRController3D) -> float:   # where the hand is along a pocket's slide
+	return (pocket.frame.global_transform.affine_inverse() * c.global_position).x
+
+
+func _slide(c: XRController3D, it: Dictionary, lead := 0.0) -> void:   # take hold of something in a pocket
+	_let_go(c)
+	held[c] = {"kind": "slide", "item": it, "ref": _along(it.pocket, c) - it.slide * it.half * 2.0 - lead, "anchor": Hands.hold_on(c, it.body, self)}
+	Hands.buzz(c, 0.3, 0.04)
+
+
+func _let_go(c: XRController3D) -> void:   # the hand you see goes back to following the real one
+	if held.has(c) and held[c].has("anchor"):
+		Hands.let_go(c, held[c].anchor, self)
+		held[c].erase("anchor")
+
+
+# Squeezed: take, in this order, the tone arm, the lid, something peeking out of a pocket, the opening
+# edge of an album or sleeve the other hand holds, or the nearest loose thing. Tested at the palm and the fingertip.
+func _grab(c: XRController3D) -> void:
+	var pts := [c.global_position, Hands.fingertip(c)]
+	var near := func(dist: Callable) -> float: return minf(dist.call(pts[0]), dist.call(pts[1]))
+	var lid_up := lid_angle > LID_OPEN
+	# The disc on the platter comes first, unless the hand is right on the arm.
+	if lid_up and on_platter != null and near.call(func(p): return _reach(on_platter, p)) < 0.035 \
+			and near.call(func(p): return _to_segment(p, _at(PIVOT), _stylus(swing))) > 0.03:
+		var disc: Dictionary = on_platter
+		_lift_needle()
+		on_platter = null
+		_hold(c, disc)
+		print("RECORDS disc taken off the platter")
+		return
+	if lid_up and not _in_hand("arm") and near.call(func(p): return _to_segment(p, _at(PIVOT), _stylus(swing))) < GRAB:
+		_lift_needle()
+		held[c] = {"kind": "arm", "offset": _arm_hand(c) + swing, "anchor": Hands.hold_on(c, arm, self)}
+		return
+	var lid_box: AABB = (lid as MeshInstance3D).mesh.get_aabb()
+	if not _in_hand("lid") and near.call(func(p): var l: Vector3 = lid.global_transform.affine_inverse() * p; return l.distance_to(l.clamp(lid_box.position, lid_box.end))) < GRAB:
+		held[c] = {"kind": "lid", "offset": _lid_hand(c) - lid_angle, "anchor": Hands.hold_on(c, lid, self)}
+		return
+	for it: Dictionary in items:   # peeking out of its pocket: slide it further out or back in
+		if it.pocket != null and it.body.visible and it.slide > 0.05 and not _in_hand("slide", it) and near.call(func(p): return _reach(it, p)) < GRAB:
+			_slide(c, it)
+			return
+	var lying_open := cover_open > 0.5
+	if _in_hand("item", album) or lying_open:
+		# The front cover's free edge: a pull takes a sleeve out, a lift swings the cover.
+		if not _in_hand("edge") and not _in_hand("cover") and near.call(func(p): return _to_edge(cover, JACKET, p)) < GRAB:
+			var choice = album.pockets[0].item
+			if not lying_open:   # shut: both pockets open here; the side of the album the hand is on picks one
+				var above: bool = (album.body.global_transform.affine_inverse() * c.global_position).y > PANEL
+				choice = album.pockets[0 if above else 1].item
+				if choice == null:
+					choice = album.pockets[1 if above else 0].item
+			held[c] = {"kind": "edge", "start": cover.global_transform.affine_inverse() * c.global_position, "choice": choice, "anchor": Hands.hold_on(c, cover, self)}
+			return
+		if lying_open and album.pockets[1].item != null and near.call(func(p): return _to_edge(album.body, JACKET / 2.0, p)) < GRAB:
+			_slide(c, album.pockets[1].item)
+			return
+	for it: Dictionary in sleeves:   # the disc in a sleeve the other hand holds
+		if it.pockets[0].item != null and _in_hand("item", it) and near.call(func(p): return _to_edge(it.body, it.half, p)) < GRAB:
+			_slide(c, it.pockets[0].item)
+			return
+	var best = null
+	var best_distance := GRAB
+	for it: Dictionary in items:
+		if it.pocket != null or (it == on_platter and not lid_up):
+			continue
+		var d: float = near.call(func(p): return _reach(it, p))
+		if d < best_distance:
+			best_distance = d
+			best = it
+	if best == null:
+		return
+	if best == on_platter:
+		_lift_needle()
+		on_platter = null
+	for other: XRController3D in held.keys():   # taken out of the other hand
+		if held[other].kind == "item" and held[other].item == best:
+			_let_go(other)
+			held.erase(other)
+	_hold(c, best)
+
+
+# A loose thing in the hand. It is not glued to the hand: every physics step it is pushed toward where
+# the real hand has it (_physics_process), so it stops at the shelf or the wall, and the hand you see
+# stays on it. It passes only through a sleeve or album with an empty pocket for it.
+func _hold(c: XRController3D, it: Dictionary) -> void:
+	_let_go(c)
+	if on_stand.has(it):
+		on_stand.erase(it)
+		_restack()
+	var b: RigidBody3D = it.body
+	b.freeze = false
+	b.gravity_scale = 0.0
+	for other: Dictionary in items:
+		if other == it:
+			continue
+		if other.pockets.any(func(k): return k.item == null and k.takes == it.kind):
+			b.add_collision_exception_with(other.body)
+		else:
+			b.remove_collision_exception_with(other.body)
+	var grip := Hands.collision_hand(c).global_transform.affine_inverse() * b.global_transform
+	held[c] = {"kind": "item", "item": it, "grip": grip, "anchor": Hands.hold_on(c, b, self)}
+	Hands.buzz(c, 0.3, 0.04)
+
+
+func _lid_hand(c: XRController3D) -> float:   # the hand's angle about the lid's hinge
+	var hinge := _at(HINGE)
+	return atan2(c.global_position.y - hinge.y, c.global_position.z - hinge.z)
+
+
+func _arm_hand(c: XRController3D) -> float:   # the hand's angle about the arm's pivot
+	var pivot := _at(PIVOT)
+	return atan2(c.global_position.x - pivot.x, c.global_position.z - pivot.z)
+
+
+func _cover_hand(c: XRController3D) -> float:   # the hand's angle about the album's spine
+	var l: Vector3 = album.body.global_transform.affine_inverse() * c.global_position
+	return atan2(l.y - cover.position.y, l.x - cover.position.x)
+
+
+func _release(c: XRController3D) -> void:
+	_let_go(c)
+	var h: Dictionary = held[c]
+	held.erase(c)
+	match h.kind:
+		"lid":
+			if lid_angle < deg_to_rad(10.0):
+				lid_angle = 0.0
+				click.play()
+		"arm":
+			if swing > swing_first - 0.04:
+				_drop_needle()
+		"cover":   # nearly shut or nearly flat: all the way
+			if cover_open < 0.3 or cover_open > PI - 0.3:
+				cover_open = 0.0 if cover_open < 0.3 else PI
+				click.play()
+		"slide":
+			if h.item.slide < 0.08:   # as good as in: all the way in
+				h.item.slide = 0.0
+				click.play()
+		"item":
+			var it: Dictionary = h.item
+			var at: Vector3 = it.body.global_position
+			var platter := _at(PLATTER)
+			it.body.gravity_scale = 1.0
+			if it.kind == "disc" and on_platter == null and lid_angle > LID_OPEN and _flat(at - platter).length() < 0.09 and absf(at.y - platter.y) < 0.12:
+				_put_on_platter(it)
+				return
+			if at.distance_to(_at(STAND) + Vector3(0, 0.17, 0)) < 0.2:   # let go at the stand: propped on it
+				_prop(it)
+				return
+			for other: Dictionary in items:   # dropped or tossed: it keeps the speed and spin the hand gave it
+				it.body.remove_collision_exception_with(other.body)
+
+
+# A loose thing lined up with an empty pocket's opening (flat to it, level with it, part-way in) is
+# taken by the pocket: from then on it slides.
+func _offer(c: XRController3D, it: Dictionary) -> void:
+	for box: Dictionary in items:
+		if box == it or box.pocket != null or not box.body.visible:
+			continue
+		for pocket: Dictionary in box.pockets:
+			if pocket.item != null or pocket.takes != it.kind:
+				continue
+			var frame: Transform3D = pocket.frame.global_transform
+			var l: Vector3 = frame.affine_inverse() * it.body.global_position - pocket.rest
+			var out: float = l.x / (it.half * 2.0)
+			if out > 0.3 and out < TAKE_AT and absf(l.y) < 0.04 and absf(l.z) < 0.05 and absf(frame.basis.y.dot(it.body.global_basis.y)) > 0.8:
+				_enter(it, pocket, out)
+				_slide(c, it)
+				return
+
+
+func _place_parts() -> void:
+	var hinge := _at(HINGE)
+	var pivot := _at(PIVOT)
+	lid.global_transform = Transform3D(Basis(Vector3.RIGHT, -lid_angle), hinge) * Transform3D(Basis.IDENTITY, -hinge) * lid_rest
+	var lift := Vector3(0, 0.0 if needle else 0.006 * minf(swing / 0.05, 1.0), 0)   # off the record the arm rides a little higher
+	arm.global_transform = Transform3D(Basis(Vector3.UP, -swing), pivot + lift) * Transform3D(Basis.IDENTITY, -pivot) * arm_rest
+	cover.rotation.z = cover_open
+	for it: Dictionary in items:   # things in pockets follow their pocket; containers come first in the list
+		if it.pocket != null:
+			it.body.visible = it.pocket.owner.body.visible and it.slide > 0.01
+			it.body.global_transform = it.pocket.frame.global_transform * Transform3D(Basis.IDENTITY, it.pocket.rest + Vector3(it.slide * it.half * 2.0, 0, 0))
+
+
+func _physics_process(dt: float) -> void:
+	for c: XRController3D in held:
+		var h: Dictionary = held[c]
+		if h.kind != "item":
+			continue
+		var b: RigidBody3D = h.item.body
+		var want: Transform3D = c.global_transform * h.grip
+		if want.origin.distance_to(b.global_position) > LEFT_BEHIND:   # caught on something: it comes to the hand
+			b.global_transform = want.orthonormalized()
+			b.linear_velocity = Vector3.ZERO
+			b.angular_velocity = Vector3.ZERO
+			continue
+		b.linear_velocity = ((want.origin - b.global_position) / dt).limit_length(12.0)
+		var turn := (want.basis.orthonormalized() * b.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
+		var angle := turn.get_angle()
+		if angle > PI:
+			angle -= TAU
+		b.angular_velocity = (turn.get_axis() * angle / dt).limit_length(30.0) if absf(angle) > 0.001 else Vector3.ZERO
+
+
+func _process(dt: float) -> void:
+	for c: XRController3D in app.hands:
+		var squeeze := Hands.squeezing(c, 0.4 if held.has(c) else 0.6)
+		if squeeze and not held.has(c) and not was_squeezing.get(c, false):
+			_grab(c)
+		elif not squeeze and held.has(c):
+			_release(c)
+		was_squeezing[c] = squeeze
+		if held.has(c):
+			_handle(c, held[c])
+	if needle and not paused:
+		var length: float = players[0].stream.get_length()
+		var done: float = track + (players[0].get_playback_position() / length if length > 0.0 else 0.0)
+		swing = lerpf(swing_first, swing_last, done / on_platter.tracks.size())
+		on_platter.body.rotate_y(-dt * TAU * RPM / 60.0)
+	elif not needle and not _in_hand("arm"):
+		swing = move_toward(swing, 0.0, dt * 1.5)   # let go off the record: back to its rest
+	_place_parts()
+	for hit in touch.poll(app.hands):
+		click.play()
+		match hit:
+			"play":   # playing: pause or carry on. Not playing: the arm goes to the start of the record by itself
+				if needle:
+					paused = not paused
+					for p: AudioStreamPlayer3D in players:
+						p.stream_paused = paused
+				elif on_platter and not _in_hand("arm"):
+					swing = swing_first
+					_drop_needle()
+			"stop":
+				if needle:
+					_lift_needle()
+			_:
+				if needle:
+					track = clampi(track + (-1 if hit == "previous" else 1), 0, on_platter.tracks.size() - 1)
+					_play()
+
+
+# What a held hand does this frame.
+func _handle(c: XRController3D, h: Dictionary) -> void:
+	match h.kind:
+		"item":
+			var loose: Dictionary = h.item
+			var at: Vector3 = loose.body.global_position
+			var platter := _at(PLATTER)
+			# A disc brought level over the spindle drops onto it.
+			if loose.kind == "disc" and on_platter == null and lid_angle > LID_OPEN and _flat(at - platter).length() < 0.03 and at.y - platter.y < 0.05 and absf(loose.body.global_basis.y.y) > 0.9:
+				_let_go(c)
+				held.erase(c)
+				loose.body.gravity_scale = 1.0
+				_put_on_platter(loose)
+				Hands.buzz(c, 0.5, 0.06)
+			else:
+				_offer(c, loose)
+		"slide":
+			var it: Dictionary = h.item
+			it.slide = clampf((_along(it.pocket, c) - h.ref) / (it.half * 2.0), 0.0, 1.0)
+			if it.slide > FREE_AT:   # clear of the pocket: it is in your hand
+				_place_parts()
+				_leave(it)
+				_hold(c, it)
+		"edge":   # which way is the hand going: out along the cover (a sleeve) or up off it (the cover)?
+			var d: Vector3 = cover.global_transform.affine_inverse() * c.global_position - h.start
+			if h.choice != null and d.x > DECIDE and d.x > absf(d.y):
+				_slide(c, h.choice, DECIDE)
+			elif absf(d.y) > DECIDE or d.x < -DECIDE:
+				held[c] = {"kind": "cover", "offset": _cover_hand(c) - cover_open, "anchor": h.anchor}
+		"cover":
+			cover_open = clampf(_cover_hand(c) - h.offset, 0.0, PI)
+		"lid":
+			lid_angle = clampf(_lid_hand(c) - h.offset, 0.0, LID_MAX)
+		"arm":
+			swing = clampf(h.offset - _arm_hand(c), 0.0, swing_last + 0.05)

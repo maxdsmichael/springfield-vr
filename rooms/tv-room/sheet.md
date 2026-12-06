@@ -1,0 +1,53 @@
+# Room sheet: TV room
+
+**Status:** built. The first room, which set the quality bar and proved the pipeline.
+
+## References
+
+- Josh Weinstein's staff floor plan (downstairs, top left) for where the room sits.
+- The show, seasons 3 to 8: brown couch facing the TV, the sailboat picture above the couch, a floor lamp with an orange shade, pink walls, teal-green carpet, an oval rug, a purple TV with rabbit ears and a set-top box.
+- The game's own TV room, which supplies the props.
+
+## Size and shell
+
+- **Room:** 4.2 m west to east by 4.6 m south to north, about 19 m², the size of a real family room.
+- **Ceiling:** 2.44 m.
+- **North wall (backyard side):** a window 1.7 m wide and 1.4 m tall, sill at 0.8 m, with the game's frame and yellow curtains. East of it, the patio door (closed until the backyard exists).
+- **East wall:** an arch to the kitchen, 1.2 m wide and 2.1 m tall, at its north end.
+- **South wall:** a wide arch to the living room, 1.8 m by 2.1 m, in the middle.
+- **West wall:** solid.
+- **Offset:** `[0, 0]`. This room is the origin of the house.
+
+## Layout
+
+The TV stands against the west wall, facing east, with the couch on the east side facing it and the oval rug between them. The stereo shelf with the record player is under the north window, between the two speakers. The floor lamp and the side table with the phone are at the couch's south end, and the magazine rack at its north end. The plant is in the north-west corner and the walker near the rug. The two oval portraits hang on the west wall north of the TV, because the window, curtains and patio door fill the north wall.
+
+## Props
+
+All from the game except the couch, which is [AiCherry's sofa](https://sketchfab.com/3d-models/30b0f334fc47410586018026ec1d2c49) (CC BY 4.0): it matches the show (round back, three buttons, three cushions) and is painted the style guide's brown.
+
+| Prop | Real size | Tag |
+|---|---|---|
+| TV with rabbit ears and set-top box | 0.9 m wide, about 1.2 m tall with the ears | opens |
+| Couch | 2.1 m long, 0.8 m deep, 0.83 m tall | fixed |
+| Sailboat picture, redrawn (`textures/sailboat.png`) | 0.9 m wide, centre 1.6 m up | grabbable |
+| Oval rug | 2.6 m by 1.8 m | fixed |
+| Stereo shelf with record player, books and records | 1.4 m wide | fixed |
+| Two speakers | 0.55 m tall | fixed |
+| Floor lamp | 1.6 m tall | fixed |
+| Side table with lamp and phone | 0.5 m wide | fixed |
+| Magazine rack, plant, walker, portraits, ceiling light, vent, switch, outlets, doormat | real sizes | fixed / grabbable |
+
+The record player is enlarged 15% (spec `grow`), because as cut from the game a real 30 cm record overhung it.
+
+## Interactive
+
+- **TV** (`behaviours/tv.gd`). The left button on the set-top box turns the set on and stays in; the right one turns it off. The top knob changes season and the bottom one changes episode: hold and twist, and the knob strains, then gives way with a chunk. Turning on plays a random episode of yours, starting after the opening titles, with a moment of snow between channels.
+- **Record player** (`behaviours/record_player.gd`). The album is a gatefold standing in the shelf's bottom right compartment. Take it out, open it, and slide a sleeve out of its pocket, then the disc out of the sleeve. Lift the lid, put the disc on the platter and swing the tone arm onto it. Where the needle lands picks the track. Three touch buttons on the front step and pause. A "now playing" stand on the shelf top holds whatever you prop on it. "Tidy the room" in the settings puts it all back.
+
+Later: rabbit ears that detune the picture, phone easter eggs from the show, curtains that open, and a "These Things I Believe" sleeve to find.
+
+## Checks
+
+- Ceiling 2.4–2.5 m. TV 0.85–0.95 m wide. Couch 2.0–2.2 m long and 0.75–1.05 m tall. Patio door 2.2–2.4 m. Floor lamp 1.5–1.7 m. Plant 1.0–1.2 m. Light switch plate 10–13 cm.
+- Shots: from the couch to the TV, from the TV to the couch, from the living-room arch to the window, and from the patio door to the kitchen arch.

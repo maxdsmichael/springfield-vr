@@ -1,0 +1,34 @@
+# Decisions
+
+Choices the project has made, one line each, newest at the bottom of each section. A decision changes only through a new line that names the one it replaces, after an issue discussing it. Room-specific choices live in that room's sheet.
+
+## How rooms are made
+
+- D1. **Specs are the source of truth.** Each room is one spec file. Scripts rebuild it; nobody hand-edits generated output.
+- D2. **New shell, game props.** Walls, floors, openings and trim are built fresh at real human sizes. Furniture and objects come from the game, each resized on its own.
+- D3. **A sheet before a room.** A room is designed in a one-page sheet (size, openings, layout, props, interactions, references) before it's built.
+- D4. **Regression checks on every build:** real-world size ranges per room, and fixed-camera shots compared with the approved set. Shots are clay renders with no game textures, so they can be committed.
+- D5. **Every prop is its own named object with a tag** (fixed, opens, grabbable) from the start, even before it does anything.
+- D6. **Layout canon:** Josh Weinstein's staff floor plan for which rooms go where. Sizes come from real-world references, since that plan isn't to scale.
+- D7. **First complete house:** every room on that plan on both floors, including the rumpus room (the classic pink version) and the kitchen hallway, plus the garage, the basement (stairs at the end of the kitchen hallway) and a downstairs half bath.
+- D8. **Order:** the house, then the back and front yards, then the rest of Springfield.
+
+## Look
+
+- L1. **The classic show, seasons 3 to 8:** flat colours and even ink lines, written down in [style.md](style.md).
+- L2. **Lighting: cartoon palettes first.** Unlit flat colours, with a palette per time of day (day, twilight, night) blended between. Local glows still read as light on the walls: the TV flicker at night, the fridge light in a dark kitchen. Compare palettes against real lights before this is final.
+
+## Running it
+
+- R1. **Two targets from one project:** standalone Quest 3 (no network needed, at least 72 frames a second) and PC VR.
+- R2. **Controls are Godot XR Tools**, the standard community kit: stick walking, snap or smooth turning, collision hands, a laser-pointer settings panel.
+- R3. **Your real floor is the floor.** The app never lifts or lowers you to follow furniture. "Find my floor" and a height knob correct a headset whose floor level is off.
+- R4. **Leaning:** furniture blocks your body only while you walk with the stick, so you can lean over things. Walls always block.
+- R5. **Things in the hand aren't glued to it.** Physics pushes a held thing toward your hand, so it stops at furniture and walls, and the hand you see stays on it. Dropped or thrown things keep their speed and spin.
+- R6. **Hands take hold of what they grab.** On a knob, a lid or a record, the hand you see locks onto the part where it was and moves with it until you let go.
+
+## Media and rights
+
+- M1. **Your own files only.** The house is built from your own copy of the game; the TV and record player play your own media from the headset's storage. The repo holds none of it.
+- M2. **TV:** episodes copied onto the headset (Ogg Theora), a random one when switched on, knobs for season and episode.
+- M3. **Free forever.** No paid builds, early access or donation-locked features.

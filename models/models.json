@@ -1,0 +1,10 @@
+{
+  "sofa": {
+    "file": "sofa.glb",
+    "title": "Sofa, from 'The Simpsons'",
+    "creator": "AiCherry",
+    "url": "https://sketchfab.com/3d-models/30b0f334fc47410586018026ec1d2c49",
+    "licence": "CC-BY-4.0",
+    "notes": "Converted from the original OBJ to GLB (geometry only, 74,000 faces). Room specs resize it and paint it one colour."
+  }
+}

@@ -1,0 +1,144 @@
+# Springfield VR: walk around the house in VR. This scene wires the pieces together:
+#   player.gd    you (headset, hands, body), from Godot XR Tools
+#   house.gd     the rooms built by tools/build.py, their collision, outlines and prop behaviours
+#   settings.gd  what the settings panel changes, saved between launches
+#   menu.gd      the settings panel itself
+# Controls: left stick walks, right stick turns, the left menu button opens the settings panel (point
+# with the right hand, pull the trigger), hold Y for one second to go back to the start.
+extends Node3D
+
+const RESET_HOLD := 1.0   # seconds Y must be held, so a stray press doesn't send you back
+
+var settings := Settings.new()
+var house := House.new()
+var player := Player.new()
+var menu: XRToolsViewport2DIn3D
+var panel: Control        # the menu.tscn instance inside `menu`
+var _reset_held := 0.0
+var _menu_was_down := false
+var _slowest_frame := 0.0
+
+# Behaviours read these.
+var head: XRCamera3D:
+	get: return player.head
+var hands: Array[XRController3D]:
+	get: return player.hands
+
+
+func _ready() -> void:
+	var xr := XRServer.find_interface("OpenXR")
+	if xr and xr.is_initialized():
+		get_viewport().use_xr = true
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # the headset paces frames
+	else:
+		push_warning("OpenXR not initialised; running flat")
+	_lights()
+	add_child(house)
+	player.build(house.ink_material)
+	add_child(player)
+	house.build(self)
+	_build_menu()
+	_apply_settings()
+	player.floor_found.connect(func(message: String):
+		panel.say(message)
+		_apply_settings()
+		settings.save())
+	# Head tracking isn't live on the first frames, so place the player now and again a second later.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_spawn()
+	if xr:
+		xr.pose_recentered.connect(_spawn)   # holding the Meta button to recentre also puts you back at the start
+	await get_tree().create_timer(1.0).timeout
+	_spawn()
+
+
+func _spawn() -> void:
+	player.spawn(house.spawn_at, house.spawn_yaw)
+
+
+# Mostly ambient light so colours stay flat, and a weak sun so walls differ slightly in shade.
+func _lights() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.56, 0.79, 0.94)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color.WHITE
+	env.ambient_light_energy = 0.8
+	var world := WorldEnvironment.new()
+	world.environment = env
+	add_child(world)
+	var sun := DirectionalLight3D.new()
+	sun.light_energy = 0.35
+	sun.rotation = Vector3(deg_to_rad(-60), deg_to_rad(30), 0)
+	add_child(sun)
+
+
+func _apply_settings() -> void:
+	var ink: Array = settings.value("ink")
+	house.show_ink(ink[0], ink[1])
+	player.apply(settings, ink[0])
+	for o: Dictionary in Settings.OPTIONS:
+		panel.show_value(o.key, settings.shown(o.key))
+
+
+func _build_menu() -> void:
+	menu = load(Player.XRT + "objects/viewport_2d_in_3d.tscn").instantiate()
+	menu.screen_size = Vector2(0.8, 0.8625)
+	menu.viewport_size = Vector2(640, 690)
+	menu.scene = load("res://menu.tscn")
+	var on_top := StandardMaterial3D.new()   # the panel is drawn over the room, so furniture never cuts through it
+	on_top.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	on_top.no_depth_test = true
+	on_top.render_priority = 10
+	menu.material = on_top
+	add_child(menu)
+	panel = menu.get_scene_instance()
+	panel.setup(Settings.OPTIONS)
+	panel.changed.connect(func(key: String, by: int):
+		settings.step(key, by)
+		_apply_settings())
+	panel.back_to_start.connect(_spawn)
+	panel.find_floor.connect(player.start_finding_floor)
+	panel.tidy.connect(house.tidy)
+	panel.closed.connect(_show_menu.bind(false))
+	_show_menu(false)
+
+
+func _show_menu(on: bool) -> void:
+	menu.visible = on
+	menu.enabled = on
+	player.pointer.enabled = on
+	player.pointer.visible = on   # its laser line otherwise stays drawn
+	if on:   # a metre in front of you, a little below your eyes, facing you
+		var eyes := player.head.global_position
+		var facing := player.head.global_transform.basis
+		var ahead := Vector3(-facing.z.x, 0, -facing.z.z).normalized()
+		menu.global_position = eyes + ahead - Vector3(0, 0.15, 0)
+		menu.look_at(eyes, Vector3.UP, true)
+	else:
+		settings.save()
+
+
+func _process(dt: float) -> void:
+	var menu_down := player.left.is_button_pressed("menu_button")
+	if menu_down and not _menu_was_down:
+		_show_menu(not menu.visible)
+	_menu_was_down = menu_down
+	_reset_held = _reset_held + dt if player.left.is_button_pressed("by_button") else 0.0
+	if _reset_held >= RESET_HOLD:
+		_reset_held = -INF   # once per hold
+		_spawn()
+	player.find_floor(dt, settings)
+	_log_performance(dt)
+
+
+# Once a second in the log (adb logcat on the Quest): tracked heights, frame rate, slowest frame, physics cost.
+func _log_performance(dt: float) -> void:
+	_slowest_frame = maxf(_slowest_frame, dt)
+	if Engine.get_process_frames() % 90 != 0:
+		return
+	print("POSE head=%.2f left_hand=%.2f right_hand=%.2f fps=%d slowest_ms=%.0f physics_ms=%.1f" % [
+		player.head.position.y, player.left.position.y, player.right.position.y, Engine.get_frames_per_second(),
+		_slowest_frame * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
+	_slowest_frame = 0.0

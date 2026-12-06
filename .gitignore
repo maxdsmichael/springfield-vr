@@ -1,0 +1,18 @@
+# One person's computer: paths to their game files, Blender, Godot and media
+local.json
+
+# Build output (rebuilt by tools/build.py) and anything made from the game's files
+out/
+godot/generated/
+
+# Godot add-ons (tools/get_addons.py), editor cache and Android build template
+godot/addons/
+godot/.godot/
+godot/android/
+*.apk
+*.apk.idsig
+*.keystore
+
+# Blender backups, Python caches
+*.blend1
+__pycache__/

@@ -1,0 +1,48 @@
+# Contributing
+
+Thanks for helping build the house. Most changes are one of these:
+
+- **A new room**, or more props in an existing one: a spec and a design sheet. No code needed.
+- **A new behaviour**: something a prop does, like the TV or the record player. One GDScript file.
+- **A fix** to the pipeline or the app.
+
+Using Claude, Codex or another coding agent is welcome. Point it at [AGENTS.md](AGENTS.md) first, and review what it made the same way you'd review your own work.
+
+## Ground rules
+
+1. **No game files, episodes, music or screenshots of the show or game in the repo.** Not in commits, not in PR descriptions. The house is built from each person's own copy. The comparison shots the build makes are plain clay with no game textures, so they're fine to commit. Link to reference pictures in your room sheet instead of adding them.
+2. **Models need a licence that allows sharing and changing them** (CC BY 4.0 or CC0), listed in `models/models.json` with creator and URL. `tools/validate.py` rejects anything else.
+3. **Free forever.** No paid builds, no early access, no donation-locked features. That is what keeps a fan project alive.
+4. **Specs are the source of truth.** Change `rooms/<room>/spec.json` and rebuild. Never hand-edit anything in `out/` or `godot/generated/`.
+5. **One room per PR.** It keeps reviews readable.
+
+## Adding a room
+
+1. **Write a sheet.** Copy [docs/room-sheet-template.md](docs/room-sheet-template.md) to `rooms/<room>/sheet.md`. It lists the room's size, openings, layout, props and anything interactive, with links to references. Open a draft PR with just the sheet if you'd like feedback before building.
+2. **Write the spec.** `rooms/<room>/spec.json`, in the format in [docs/room-spec.md](docs/room-spec.md). `rooms/tv-room/spec.json` is a complete example. Use real-world sizes: 2.44 m ceilings, 2.03 m doors, 0.45 m seats.
+3. **Find the props in the game house.** Each game prop is picked by boxes in the game's own coordinates. Open `out/game.blend` in Blender to find them (see "Finding a prop" in docs/room-spec.md).
+4. **Add the room to `house.json`** and give it an `offset` that puts it in its place in the house.
+5. **Build:** `python tools/build.py <room>`. It checks the spec, builds, and checks sizes. Fix whatever it reports.
+6. **Look at it**, both in the shots in `out/rooms/<room>/shots/` and in the headset if you can.
+7. **Approve the shots:** `python tools/check.py <room> --approve` copies them into `rooms/<room>/shots/`. Commit them with the spec.
+8. **Open the PR** using the template.
+
+## Changing an existing room
+
+Build it, then check it. If the shots change, the check fails and tells you which ones. If the change was intended, approve the new shots and say so in the PR, so reviewers can compare the old and new pictures in the diff.
+
+## Adding a behaviour
+
+A behaviour is a script in `godot/behaviours/<name>.gd` that brings one prop to life. A prop gets it with `"behaviour": "<name>"` in its spec. See "Behaviours" in [docs/architecture.md](docs/architecture.md). Shared hand helpers are in `godot/lib/hands.gd`. Reuse Godot XR Tools before writing your own movement, grabbing or menus.
+
+## Code style
+
+- Write for the next reader, who may be a person or an agent. Names say what things are. Comments say why, and what isn't obvious from the code.
+- Python: standard library first; Pillow is the only extra. Blender scripts use only `bpy`, `bmesh` and `mathutils`.
+- GDScript: typed where Godot can infer it, tabs for indentation, one class per file.
+- Nothing about one person's computer goes in the repo: no paths, server addresses, or names. Those belong in `local.json`, which git ignores.
+- Every PR must pass `python tools/validate.py` and `python -m unittest discover tools`. CI runs both.
+
+## Decisions
+
+Project-wide choices (the look, the controls, how rooms are made) are logged in [docs/decisions.md](docs/decisions.md). To change one, open an issue first. A change that quietly undoes a logged decision will be asked to go back.

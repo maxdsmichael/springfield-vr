@@ -1,0 +1,38 @@
+# Where the app finds your own media. On the Quest that is the app's folder on the headset's storage,
+# which tools/media.py fills over USB. On a PC it is the app's user folder
+# (on Windows: %APPDATA%\Godot\app_userdata\Springfield VR\).
+class_name Media
+extends RefCounted
+
+const QUEST_DIR := "/sdcard/Android/data/org.springfieldvr.app/files/"
+
+
+# "episodes" or "music".
+static func folder(kind: String) -> String:
+	var quest := QUEST_DIR + kind
+	return quest if DirAccess.dir_exists_absolute(quest) else OS.get_user_data_dir() + "/" + kind
+
+
+# A picture from your own files, or null if it isn't there.
+static func picture(path: String) -> Texture2D:
+	if not FileAccess.file_exists(path):
+		return null
+	var image := Image.load_from_file(path)
+	if image == null:
+		return null
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
+static func audio(path: String) -> AudioStream:
+	match path.get_extension().to_lower():
+		"mp3":
+			return AudioStreamMP3.load_from_file(path)
+		"ogg":
+			return AudioStreamOggVorbis.load_from_file(path)
+		"wav":
+			return AudioStreamWAV.load_from_file(path)
+	return null
+
+
+const AUDIO_EXTENSIONS := ["mp3", "ogg", "wav"]
