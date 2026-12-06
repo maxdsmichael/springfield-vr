@@ -96,7 +96,12 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
                where, 'grow needs "box", "about" and "by"')
     for part in prop.get('split', []):
         pw = f'{where} split "{part.get("name")}"'
-        check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'project', 'colour', 'hinge'})
+        check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'project', 'colour', 'hinge', 'knob'})
+        if 'knob' in part:
+            k = part['knob']
+            p.need(isinstance(k, dict) and set(k) <= {'axis', 'detent'} and is_point(k.get('axis')) and is_number(k.get('detent', 30)),
+                   pw, 'knob needs "axis" [x,y,z] ("detent" degrees is optional)')
+            p.need(str(part.get('name', '')).startswith('moving '), pw, 'a part with a knob must be a "moving " part')
         if 'hinge' in part:
             h = part['hinge']
             p.need(isinstance(h, dict) and set(h) <= {'line', 'min', 'max'} and is_number(h.get('max')) and is_number(h.get('min', 0))

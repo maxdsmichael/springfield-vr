@@ -9,19 +9,15 @@
 # The set faces east in its own frame (+x), and its knobs turn about that axis.
 #
 # How it feels: buttons are pushed with a fingertip; a hand coming near them points its index finger by
-# itself. Knobs are spring-loaded: hold grip or trigger at a knob and twist your wrist; the knob strains
-# against you, then gives way with a chunk to the next position. Clockwise goes forward. Turning on plays a
-# random episode, and another starts when one ends.
+# itself. The knobs are shared Knobs (lib/interact/knob.gd), switched on in the spec: twist one and it
+# clicks to the next position. Clockwise goes forward. Turning on plays a random episode, and another
+# starts when one ends.
 #
 # Episodes are Ogg Theora files named like S03E02.ogv in your episodes folder (lib/media.gd), put there
 # by tools/media.py. A file named "autostart" in that folder switches the set on at launch, for testing
 # without wearing the headset.
 extends Node3D
 
-const REACH := 0.10                     # how near a hand must be to take hold of a knob
-const DETENT := deg_to_rad(30.0)        # one position of a knob
-const GIVE := deg_to_rad(22.0)          # how far the wrist twists before the spring gives way
-const STRAIN := 0.35                    # how much of that twist the knob shows while it resists
 const PRESS_TRAVEL := 0.012             # metres a button goes in
 const POINT_START := 0.17               # knuckle this near a button: the finger starts to come out
 const POINT_FULL := 0.11                # and this near: fully pointing
@@ -45,9 +41,7 @@ var click: AudioStreamPlayer3D
 var chunk: AudioStreamPlayer3D
 var hiss: AudioStreamPlayer3D
 var buttons := []            # {node, rest, down, gap}: rest is its position out; gap is how far the seen fingertip rests from its face
-var knobs := {}              # "season" / "episode" -> knob node
 var pointing := {}           # controller -> how far its finger has come out to point, 0 to 1
-var holds := {}              # controller -> {knob, wrist, angle, anchor}, or {knob: ""} for a squeeze in mid-air
 var static_left := 0.0
 
 
@@ -56,7 +50,9 @@ func setup(prop: Node3D, main: Node) -> void:
 	tv = prop
 	assert(tv.global_basis.is_equal_approx(Basis.IDENTITY), "tv: the set must face east (rot 0) for now")
 	screen = _part("tv screen")
-	knobs = {"season": _part("moving tv knob top"), "episode": _part("moving tv knob bottom")}
+	for which: Array in [["season", "moving tv knob top"], ["episode", "moving tv knob bottom"]]:
+		var knob: Knob = _part(which[1]).find_children("*", "Knob", false, false)[0]
+		knob.turned.connect(_knob_turned.bind(which[0]))
 	for part_name in ["moving tv button left", "moving tv button right"]:
 		var b := _part(part_name) as MeshInstance3D
 		buttons.append({"node": b, "rest": b.global_position, "down": false, "gap": 0.004})
@@ -232,7 +228,7 @@ func _push_buttons(dt: float) -> void:
 # pointing a little nearer, blending from the hand's own shape, never faster than a real finger moves.
 func _point_finger(c: XRController3D, dt: float) -> void:
 	var want := 0.0
-	if c.get_has_tracking_data() and holds.get(c, {}).get("knob", "") == "":
+	if c.get_has_tracking_data() and not app.grabber.holding.has(c):
 		var knuckle := Hands.real_bone(c, "Index_Proximal")
 		var d := minf(knuckle.distance_to(buttons[0].rest), knuckle.distance_to(buttons[1].rest))
 		want = clampf((POINT_START - d) / (POINT_START - POINT_FULL), 0.0, 1.0)
@@ -250,47 +246,13 @@ func _point_finger(c: XRController3D, dt: float) -> void:
 
 # ---------- knobs ----------
 
-# Squeeze at a knob and the hand you see takes hold of it where it is. The twist of your wrist about the
-# knob's axis (east, out of the set) winds it against its spring: the knob shows a third of the twist
-# until the twist reaches GIVE, then lands on the next position. Letting go early lets it spring back.
-func _turn_knobs() -> void:
-	for c: XRController3D in app.hands:
-		var up := c.global_basis.y
-		var wrist := atan2(up.z, up.y)
-		if not Hands.squeezing(c):
-			if holds.get(c, {}).get("knob", "") != "":
-				knobs[holds[c].knob].rotation.x = holds[c].angle
-				Hands.let_go(c, holds[c].anchor, self)
-			holds.erase(c)
-			continue
-		if not holds.has(c):
-			holds[c] = _take_knob(c, wrist)
-		var h: Dictionary = holds[c]
-		if h.knob == "":
-			continue
-		var twist := wrapf(wrist - h.wrist, -PI, PI)
-		if absf(twist) < GIVE:
-			knobs[h.knob].rotation.x = h.angle + twist * STRAIN
-			continue
-		h.angle += signf(twist) * DETENT
-		h.wrist = wrist   # the next position needs a fresh twist
-		knobs[h.knob].rotation.x = h.angle
-		Hands.buzz(c, 1.0, 0.09)
-		chunk.play()
-		if not on:
-			_power()
-		elif not seasons.is_empty():
-			_step(h.knob, -int(signf(twist)))   # seen from the front, clockwise is a negative turn about the axis
-
-
-func _take_knob(c: XRController3D, wrist: float) -> Dictionary:
-	for knob_name: String in knobs:
-		var knob: Node3D = knobs[knob_name]
-		var near := minf(c.global_position.distance_to(knob.global_position), Hands.fingertip(c).distance_to(knob.global_position))
-		var taken := holds.values().any(func(h): return h.knob == knob_name)
-		if near < REACH and not taken:
-			return {"knob": knob_name, "wrist": wrist, "angle": snappedf(knob.rotation.x, DETENT), "anchor": Hands.hold_on(c, knob, self)}
-	return {"knob": ""}   # squeezed in mid-air: walking into a knob while squeezing doesn't grab it
+# A knob clicked one position. Seen from the front, clockwise is a negative turn about its axis.
+func _knob_turned(steps: int, which: String) -> void:
+	chunk.play()
+	if not on:
+		_power()
+	elif not seasons.is_empty():
+		_step(which, -steps)
 
 
 func _process(dt: float) -> void:
@@ -303,4 +265,3 @@ func _process(dt: float) -> void:
 	var distance: float = app.head.global_position.distance_to(screen.global_position)
 	video.volume_db = linear_to_db(clampf(1.5 / maxf(distance, 0.1), 0.05, 1.0))
 	_push_buttons(dt)
-	_turn_knobs()

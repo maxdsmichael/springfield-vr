@@ -50,6 +50,7 @@ func _ready() -> void:
 	await _hinge_checks(PI / 2)   # the same door on a prop turned a quarter: nothing may depend on which way it faces
 
 	await _carried_checks()
+	_knob_checks()
 
 	print("INTERACT %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
 	get_tree().quit(1 if failed else 0)
@@ -165,6 +166,37 @@ func _carried_checks() -> void:
 	await _frames(3)
 	check("tidying puts it back", cube.global_position.distance_to(origin) < 0.001 and cube.freeze)
 	listener.free()
+
+
+# A knob facing +x, twisted by rolling the hand about that axis.
+func _knob_checks() -> void:
+	var at := Vector3(9, 1, 9)
+	var part := Node3D.new()
+	add_child(part)
+	part.global_position = at
+	var knob := Knob.new()
+	part.add_child(knob)
+	var clicks := []
+	knob.turned.connect(func(steps: int): clicks.append(steps))
+	var roll := func(degrees: float) -> void:
+		left_hand.global_basis = Basis(Vector3.RIGHT, deg_to_rad(degrees))
+		grabber._process(0.0)
+		knob._process(0.0)
+	_squeeze(left_hand, at, true)
+	check("a hand takes a knob", knob.holder == left_hand)
+	roll.call(10)
+	check("a small twist strains it without a click", clicks == [] and absf(part.rotation.x - deg_to_rad(3.5)) < 0.01)
+	roll.call(25)
+	check("a full twist clicks it one position on", clicks == [1] and absf(part.rotation.x - deg_to_rad(30)) < 0.01)
+	roll.call(35)
+	check("the next click needs a fresh twist", clicks == [1])
+	roll.call(0)
+	check("twisting back clicks it back", clicks == [1, -1] and absf(part.rotation.x) < 0.01)
+	roll.call(10)
+	_squeeze(left_hand, at, false)
+	check("let go early, it springs back", absf(part.rotation.x) < 0.01)
+	left_hand.global_basis = Basis.IDENTITY
+	part.queue_free()
 
 
 class HitListener extends Node:

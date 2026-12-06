@@ -321,6 +321,8 @@ def split_off(scene, ob, piece: dict, prop: dict) -> None:
     moves = piece['name'].startswith('moving ')
     child = link(scene, piece['name'], part, centre, kind='part', tag='moves' if moves else prop['tag'], solid=True)
     child.parent = ob
+    if 'knob' in piece:              # the axis it turns about, and the degrees between positions (godot/lib/interact/knob.gd)
+        child['knob'] = [*piece['knob']['axis'], piece['knob'].get('detent', 30)]
     if 'hinge' in piece:             # the line it swings about, in the part's own frame (see godot/lib/interact/hinge.gd)
         h = piece['hinge']
         child['hinge'] = [c for p in h['line'] for c in Vector(p) - origin - centre]
