@@ -17,20 +17,45 @@ It runs standalone on a Meta Quest 3, or on a PC with a VR headset. Built with [
 
 ## Goals
 
-- **Everything works.** The bar is *Half-Life: Alyx*. If something looks like you could pick it up, open it or switch it on, you should be able to, and it should feel right in your hands.
-- **The show's house, at real size.** The classic look of seasons 3 to 8, laid out like the show's floor plan and built at the size of a real house, so it feels like standing in it.
-- **Easter eggs, but not too many.** You find them by doing ordinary things: picking up the phone, opening a drawer, looking under the couch. A few per room, each one something the family has in the show, kept where they would keep it. Not a house covered in references.
-- **Nothing copyrighted in the repo.** Everything contributed is your own work, or under a licence that allows it (CC BY or CC0). Anything from the show or the game comes from the player's own copy.
+- **Everything works.** The bar is like *Half-Life: Alyx*. If something looks like you could pick it up, open it or switch it on, you should be able to, and it should feel right in your hands. Gravity of it, all of that.
+- **The show's house, at real size.** The classic look of seasons 3 to 8, laid out like the show's floor plan and built at the size of a real house, so it feels like standing in it. The PS3 game is built to be a video game, so just putting the game world into VR feels really off scale wise.
+- **Easter eggs!** You find them by doing ordinary things: picking up the phone, opening a drawer, looking under the couch. A few per room, each one something the family really has in the show. Not a house covered in references ala the Flanders' vacation house covered in little easter egg post-it notes.
+- **Nothing copyrighted in the repo.** Everything contributed is your own work, or under a license that allows it (CC BY or CC0). Anything from the show or the game comes from the player's own copy.
 - **Comfortable on a Quest 3.** Standalone, at a steady frame rate, and easy to spend an hour in.
-- **Free forever.**
+- **Free forever.** No "buy me a cup of coffee" link when you boot it up, I don't have a patreon or anything. This is just for fun!
 
-## Status
+## Where it stands
 
-- **TV room:** done, with a working TV, record player, phone and light switch.
-- **Kitchen:** first pass. The fridge and cupboards open, and the small things can be picked up and thrown.
-- **Every other room of the house:** a shell. The walls, floors and openings are built, so you can walk the whole ground floor. Nothing is in them yet.
+**The Simpsons' house: 16 rooms.** 16 are walkable shells or better, 2 are designed, 2 are furnished, 1 work.
 
-The rest of the house, the yards, and then more of Springfield are in [ROADMAP.md](ROADMAP.md), with what each room is waiting on. Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+| Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
+|---|:-:|:-:|:-:|:-:|:-:|---|
+| [TV room](rooms/tv-room/sheet.md) | ✅ | ✅ | ✅ | ✅ | 🔶 | Other records and books on the shelf |
+| [Kitchen](rooms/kitchen/sheet.md) | ✅ | ✅ | ✅ | 🔶 | 🔶 | Sink, dishwasher, stove knobs, insides of the cupboards and the fridge |
+| [Living room](rooms/living-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
+| [Dining room](rooms/dining-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
+| [Front hall and stairs](rooms/front-hall/sheet.md) | ✅ |  |  |  |  | A design sheet; the stairs |
+| [Kitchen hallway](rooms/kitchen-hallway/sheet.md) | ✅ |  |  |  |  | A design sheet; the basement stairs |
+| [Half bath](rooms/half-bath/sheet.md) | ✅ |  |  |  |  | A design sheet |
+| [Rumpus room](rooms/rumpus-room/sheet.md) | ✅ |  |  |  |  | A design sheet. The classic pink version |
+| [Garage](rooms/garage/sheet.md) | ✅ |  |  |  |  | A design sheet; the big door; its own colours |
+| [Basement](rooms/basement/sheet.md) | ✅ |  |  |  |  | A design sheet; stairs to reach it; its own colours |
+| [Upstairs hall](rooms/upstairs-hall/sheet.md) | ✅ |  |  |  |  | A design sheet; the stairs |
+| [Homer and Marge's bedroom](rooms/parents-bedroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
+| [Bart's room](rooms/barts-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
+| [Lisa's room](rooms/lisas-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
+| [Maggie's room](rooms/maggies-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
+| [Bathroom](rooms/bathroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
+
+✅ the step is finished. 🔶 part of it is. Blank: not started. Nothing leads upstairs or to the basement until the stairs exist.
+
+A room is never "done". It is as far up these steps as its sheet has been built and checked, and a new idea for it is a new line on its sheet. What each step means, and the yards and the rest of Springfield, are in [ROADMAP.md](ROADMAP.md). To help, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## How this is being built
+
+I expect most will use an LLM coding assistant, or, just vibe code it. That is fine, however, I am still trying to approach it intelligently. I looked heavily toward how *Half-Life: Alyx* has their world set up. That game, and others, set the bar imo for what a living, interactable world feels like, including some smart ways to set up how physics, and object interaction work. So monkey see, monkey do.
+
+I have some coding experience, but not game dev, and certainly not VR. So I look toward those with wisdom. If you have a legitimate better way to approach things, make an issue, or a fork, or what-have-you. If you're a real VR dev, with many lessons learned, and you want to contribute to this, I will certainly listen to feedback or better ways to do anything!
 
 ## What you need
 
