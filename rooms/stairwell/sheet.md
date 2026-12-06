@@ -47,3 +47,4 @@ None yet.
 
 - On the show the landing has a railing with balusters, not a half wall. It needs to stay solid to the body (a box with `"wall": true`), or leaning over it drops you down the stairwell.
 - Skirting runs along the walls over the hole, where there is no floor.
+- The top of the stairs does not look like the show yet (headset walkthrough, 2026-12-06): compare it with a still before the banister is built.

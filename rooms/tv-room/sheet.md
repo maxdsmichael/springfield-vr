@@ -57,3 +57,14 @@ Later: rabbit ears that detune the picture, curtains that open, and a "These Thi
 
 - Ceiling 2.4–2.5 m. TV 0.85–0.95 m wide. Couch 2.0–2.2 m long and 0.75–1.05 m tall. Patio door 2.2–2.4 m. Floor lamp 1.5–1.7 m. Plant 1.0–1.2 m. Light switch plate 10–13 cm.
 - Shots: from the couch to the TV, from the TV to the couch, from the living-room arch to the window, and from the patio door to the kitchen arch.
+
+## Open questions
+
+From a headset walkthrough (2026-12-06):
+
+- Curtains: an open hand goes through them. Putting a hand behind one and pulling it toward you does nothing. Only grabbing works. A hand should push cloth from either side.
+- Curtains: let go, the cloth swings through the wall and the window. Cloth must stay on the room's side of the wall.
+- Phone: the clip plays at full loudness from the moment the handset is lifted. It should be faint at arm's length and clear only when the handset is at your ear.
+- Phone: the drawing of the keypad is bigger than the phone's face and hangs over its edges.
+- Phone: it has no cord. A curly one from the handset to the body.
+- Plant: something about taking hold of a leaf was not right, and was left for later. What was wrong is not yet known.

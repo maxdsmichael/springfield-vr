@@ -48,4 +48,5 @@ None yet.
 
 - A banister and a handrail down the open side of the stairs.
 - The side of the stairs is a plain wall. On the show there is a closet door in it.
+- A closet door at the far end of the hall as you walk in from the front door (headset walkthrough, 2026-12-06). Check it against the layout notes: is it this one, the one in the side of the stairs, or both?
 - The dining room arch is only 0.8 m wide, because the flight has to top out at the upstairs hall. A wider arch needs the upstairs hall to move north, or a shorter, steeper flight.
