@@ -130,6 +130,14 @@ Check these in the headset after changing anything about grabbing. They describe
 - The ON button goes in and stays in. OFF pops it back out. A button moves by as far as your real finger pushes.
 - Your finger points by itself as it nears a button.
 - Squeeze at a knob and twist your wrist: the knob strains, then clicks to the next position. Letting go early springs it back.
+- Sound comes from the set's small speaker, quieter as you walk away. The menu's "TV speaker" changes how it sounds.
+- The box on top shows the season and the episode. The menu's "Track and episode displays" switches it off.
+- Switched off, the picture collapses to a line, then a dot.
+- Take the plug from the wall outlet: the set goes off and ON does nothing. Push the plug back into the outlet and it works again. The cord pulls the plug from your hand at its full length.
+- Swing an antenna: the picture tears and fills with snow, and stays so. Near its middle the antenna catches there and the picture is clear.
+
+**Light switches**
+- Touch one with a fingertip, or throw something at it: the room goes dark, or light again. The TV picture stays bright.
 
 **Record player**
 - Take the album off its stand. Hold it, take its open edge with the other hand: pull and a sleeve slides out, lift and the cover opens like a book.
@@ -137,6 +145,8 @@ Check these in the headset after changing anything about grabbing. They describe
 - A carried thing stops at the shelf and the wall, and the hand you see stays on it. Let go while moving and it flies on.
 - Lift the lid. A disc let go over the platter sits on it. The tone arm let go over the record plays from where the needle lands.
 - The four right-hand buttons: previous, play / pause, stop, next.
+- The left speaker plays the record's left side and the right speaker its right side. Stand between them, then walk up to one.
+- The strip over the buttons shows the track's number and name, and rolls a long name past.
 - "Tidy the room" in the menu puts everything back.
 
 ## Testing without a headset

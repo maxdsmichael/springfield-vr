@@ -7,6 +7,7 @@ class_name House
 extends Node3D
 
 const GENERATED := "res://generated/"
+const LIGHTS_OFF := Color(0.42, 0.45, 0.6)   # what a room's colours are multiplied by with its lights off
 
 var spawn_at := Vector3.ZERO
 var spawn_yaw := 0.0
@@ -70,6 +71,7 @@ func _load_room(room: String, app: Node) -> void:
 			script.name = "%s (%s)" % [behaviour, node.name]
 			add_child(script)
 			node.set_meta("behaviour", script)
+			script.set_meta("room", scene)
 			script.setup(node, app)
 			behaviours.append(script)
 
@@ -251,6 +253,28 @@ func show_ink(silhouette: float, line_width: float) -> void:
 		n.visible = line_width > 0.0
 	ink_material.set_shader_parameter("ink", silhouette)
 	line_material.set_shader_parameter("width_px", line_width)
+
+
+# A room's lights, off or on. No lamps are simulated: the house is drawn in flat colours, and lamps
+# would shade it. With the lights off everything in the room is painted darker and a little blue, as
+# rooms look by day with the lights out. Things that glow by themselves (the TV picture) are left alone.
+func light(room: Node3D, on: bool) -> void:
+	var things := room.find_children("*", "MeshInstance3D", true, false)
+	for b in behaviours:   # and what the room's behaviours made themselves: records, a power cord
+		if b.get_meta("room") == room:
+			things += b.find_children("*", "MeshInstance3D", true, false)
+	for mi: MeshInstance3D in things:
+		if extras(mi).get("kind", "") == "sky":
+			continue
+		var paints := [mi.material_override]
+		for i in mi.get_surface_override_material_count():
+			paints.append(mi.get_surface_override_material(i))
+		for paint in paints:
+			if not paint is BaseMaterial3D:
+				continue
+			if not paint.has_meta("lit"):
+				paint.set_meta("lit", paint.albedo_color)
+			paint.albedo_color = paint.get_meta("lit") * (Color.WHITE if on else LIGHTS_OFF)
 
 
 func tidy() -> void:

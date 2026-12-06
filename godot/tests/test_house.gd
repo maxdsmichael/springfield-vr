@@ -24,6 +24,7 @@ func _ready() -> void:
 	await _fridge()
 	await _loose_things()
 	await _tv()
+	await _lights()
 	print("HOUSE TEST %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
 	get_tree().quit(1 if failed else 0)
 
@@ -110,6 +111,9 @@ func _record_player() -> void:
 	await _go(left, over, 30)
 	await _grip(left, false)
 	check("let go over the record, the needle is down and a track plays", rp.needle and rp.players[0].playing)
+	check("the display on its front names the track: \"%s\"" % rp.readout.text, rp.readout.text.begins_with("1 ") and rp.feed.outs.size() == 2)
+	await _frames(12)
+	check("and its sound reaches the speakers (%d frames)" % rp.feed.frames_fed, rp.feed.frames_fed > 0)
 
 	# With the lid up, the disc comes off the platter, and the music stops.
 	var on_disc := platter + Vector3(-0.1, 0.005, 0.05)
@@ -187,6 +191,65 @@ func _tv() -> void:
 	check("twisting it clicks it on and switches the set on", absf(knob.angle) > 0.1 and tv.on)
 	left.global_basis = Basis.IDENTITY
 	await _grip(left, false)
+	check("its sound goes to its one speaker, and the readout names a season or stays dark without episodes",
+			tv.video.bus == tv.feed.bus and tv.feed.outs.size() == 1 and (tv.seasons.is_empty() or tv.lines[0].text.begins_with("SEASON")))
+
+	# An antenna swung out of its middle spoils the picture, and stays where it is left.
+	var ear: Hinge = _holdable("moving tv antenna north")
+	var tip: Vector3 = ear.part.global_transform * (ear.part as MeshInstance3D).mesh.get_aabb().get_center()
+	await _go(left, tip + Vector3(0.3, 0.1, 0))
+	await _go(left, tip)
+	await _grip(left, true)
+	check("a hand takes an antenna", ear.holder == left)
+	await _swing(left, ear, tip, 30)
+	await _grip(left, false)
+	await _go(left, tip + Vector3(0.4, 0.3, 0))
+	await _frames(20)
+	check("an antenna left out of place detunes the picture (%.0f degrees, detune %.2f)" % [rad_to_deg(ear.angle()), tv.detune], tv.detune > 0.9 and absf(rad_to_deg(ear.angle()) - 30) < 6)
+	ear.set_angle(deg_to_rad(4.0))
+	ear.body.freeze = false
+	await _frames(40)
+	check("near its middle it catches there, and the picture is clear", absf(ear.angle()) < 0.01 and tv.detune < 0.01)
+
+	# The plug pulled from the wall: the set goes off and stays dead until it is back in.
+	check("the set is on and plugged in", tv.on and tv.plugged)
+	await _go(left, tv.socket + Vector3(0.3, 0.2, 0.3))
+	await _go(left, tv.socket)
+	await _grip(left, true)
+	check("a hand takes the plug, and the set goes off", tv.plug.holder == left and not tv.plugged and not tv.on)
+	await _go(left, tv.socket + Vector3(0.3, 0.1, 0.2), 30)
+	tv._power()
+	check("unplugged, the ON button does nothing", not tv.on)
+	await _go(left, tv.socket + Vector3(3, 0.5, 0), 120)
+	check("the cord is only so long: the plug leaves the hand (%.2f m from the set)" % tv.plug.body.global_position.distance_to(tv.cord_from), tv.plug.holder == null and tv.plug.body.global_position.distance_to(tv.cord_from) < tv.CORD + 0.05)
+	await _grip(left, false)
+	await _frames(40)
+	await _go(left, tv.plug.body.global_position + Vector3(0, 0.3, 0), 60)
+	await _go(left, tv.plug.body.global_position)
+	await _grip(left, true)
+	check("picked up off the floor", tv.plug.holder == left)
+	await _go(left, tv.socket + Vector3(0.2, 0, 0), 60)
+	await _go(left, tv.socket + Vector3(0.01, 0, 0), 20)
+	await _frames(5)
+	check("pushed back into the outlet it stays there", tv.plugged and tv.plug.holder == null and tv.plug.body.global_position.distance_to(tv.socket) < 0.01)
+	await _grip(left, false)
+	tv._power()
+	check("and the set switches on again", tv.on)
+	tv._power()
+	await _frames(60)
+	check("switched off, the picture has collapsed and gone dark", not tv.on and tv.off_left <= 0.0 and tv.picture.get_shader_parameter("mode") == 0)
+	await _go(left, Vector3(2, 1.5, -2), 40)
+
+
+func _lights() -> void:
+	var switch: Node = _behaviour("light_switch")
+	var wall: MeshInstance3D = switch.room.find_child("wall*", true, false)
+	var paint := wall.get_surface_override_material(0) as BaseMaterial3D
+	var lit := paint.albedo_color
+	switch.hit(null, Vector3.ZERO, 1.0)
+	check("a light switch that is hit darkens its room", not switch.on and paint.albedo_color.v < lit.v * 0.7)
+	app.house.tidy()
+	check("tidying switches the lights back on", switch.on and paint.albedo_color.is_equal_approx(lit))
 
 
 func check(what: String, ok: bool) -> void:

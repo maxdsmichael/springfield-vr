@@ -34,7 +34,7 @@ func setup(options: Array) -> void:
 		row.add_child(name)
 		row.add_child(_button("<", func(): changed.emit(o.key, -1), 64))
 		var value := _label("", 26)
-		value.custom_minimum_size.x = 170
+		value.custom_minimum_size.x = 190
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		row.add_child(value)
 		values[o.key] = value

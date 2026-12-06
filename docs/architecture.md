@@ -82,6 +82,9 @@ func tidy() -> void:   # optional: "Tidy the room" in the menu puts things back
 - Find parts by name with `find_child`. They are the `split` parts in the spec.
 - Keep measured points in the prop's own frame, and turn them into world positions with `prop.global_transform * point`.
 - Use `godot/lib/hands.gd` for anything a hand does: fingertips, poses, taking hold of a part. `godot/lib/touch_points.gd` handles simple touch buttons, and `godot/lib/media.gd` finds the user's own files.
+- For sound that comes out of a thing, use `godot/lib/speaker_feed.gd`: play on its bus and it is heard from the spots you gave it, split left and right between two. For glowing text on a thing, use `godot/lib/readout.gd`.
+- A behaviour with a `hit(by, at, speed)` function is told when something thrown strikes its prop. A behaviour with `tidy()` is told when the player tidies the room.
+- `house.light(room, on)` darkens or lights a whole room (the light switch uses it).
 - Outlines for things a behaviour makes itself: give them `app.house.ink_material` and add them to `app.house.ink_nodes`, so the Outlines setting covers them.
 
 `tv.gd` (push buttons and spring-loaded knobs) and `record_player.gd` (picking things up, pockets, hinges) are the worked examples. Both were written before the shared parts and still do their own grabbing; they are being moved over (see interactions.md). Don't copy that part.

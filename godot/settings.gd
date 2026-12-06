@@ -19,6 +19,12 @@ const OPTIONS := [
 	 "names": ["+30 cm", "+20 cm", "+10 cm", "As tracked", "-10 cm", "-20 cm", "-30 cm", "-40 cm", "-50 cm", "-60 cm", "-70 cm", "-80 cm", "-90 cm", "-100 cm"], "default": 3},
 	{"key": "floor_fine", "label": "Height fine tune", "values": [0.05, 0.04, 0.03, 0.02, 0.01, 0.0, -0.01, -0.02, -0.03, -0.04, -0.05],
 	 "names": ["+5 cm", "+4 cm", "+3 cm", "+2 cm", "+1 cm", "0", "-1 cm", "-2 cm", "-3 cm", "-4 cm", "-5 cm"], "default": 5},
+	# The glowing text on the record player (track) and on the box on the TV (season, episode).
+	{"key": "readouts", "label": "Track and episode displays", "values": ["both", "records", "tv", "off"],
+	 "names": ["Both on", "Records only", "TV only", "Off"], "default": 0},
+	# How the TV's one speaker sounds (behaviours/tv.gd).
+	{"key": "tv_sound", "label": "TV speaker", "values": ["clear", "small", "old"],
+	 "names": ["Clear", "Small", "Old and tinny"], "default": 1},
 ]
 const FLOOR_LIMIT := 1.5   # metres: a measured floor correction beyond this is treated as a mistake
 
