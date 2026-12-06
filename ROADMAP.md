@@ -14,15 +14,20 @@ Every room climbs the same five steps. A room is never "done": it is as far up a
 
 ✅ the step is finished. 🔶 part of it is. Blank: not started.
 
-To take a room, open a [room issue](../../issues/new?template=room.yml) so two people don't build the same one. When a room changes step, its PR updates this file and the table in the [README](README.md).
+To take a room, open a [room issue](../../issues/new?template=room.yml) so two people don't build the same one. When a room changes step, its PR changes the tick in this file and runs `python tools/roadmap.py`, which updates the counts here and the copy in the [README](README.md).
 
 The order is the house first, then its yards, then the rest of Springfield ([decision D8](docs/decisions.md)).
 
-## The Simpsons' house
+## Every place
+
+Click a place to open or close it. The line beside each name is what its tables add up to; `python tools/roadmap.py` rewrites those lines and the copy in the README.
+
+<details open>
+<summary><b>The Simpsons' house</b> — 16 rooms: 16 shells, 2 designed, 2 furnished, 1 working</summary>
 
 Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)), which settles the final list. Every room's name links to its sheet.
 
-### Downstairs
+**Downstairs**
 
 | Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
 |---|:-:|:-:|:-:|:-:|:-:|---|
@@ -37,7 +42,7 @@ Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)
 | [Garage](rooms/garage/sheet.md) | ✅ |  |  |  |  | A design sheet; the big door; its own colours |
 | [Basement](rooms/basement/sheet.md) | ✅ |  |  |  |  | A design sheet; stairs to reach it; its own colours |
 
-### Upstairs
+**Upstairs**
 
 The upstairs rooms are built in place, 2.74 m up, but nothing leads to them until the stairs exist.
 
@@ -50,26 +55,88 @@ The upstairs rooms are built in place, 2.74 m up, but nothing leads to them unti
 | [Maggie's room](rooms/maggies-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Bathroom](rooms/bathroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
 
-### Outside
+</details>
 
-Not started.
+<details>
+<summary><b>The Simpsons' yards</b> — 2 rooms: not started</summary>
 
-| Place | Next |
-|---|---|
-| Front yard and driveway | A design sheet |
-| Back yard | A design sheet. Includes the treehouse |
+| Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
+|---|:-:|:-:|:-:|:-:|:-:|---|
+| Front yard and driveway |  |  |  |  |  | A design sheet |
+| Back yard |  |  |  |  |  | A design sheet. Includes the treehouse |
 
-## Later: more of Springfield
+</details>
 
-Each place gets its full room list when someone writes its first sheet.
+<details>
+<summary><b>The Flanders' house</b> — 3 rooms: not started</summary>
 
-### The Flanders' house
+Next door. It gets its full room list when someone writes its first sheet.
 
-Not started: living room, kitchen, rumpus room.
+| Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
+|---|:-:|:-:|:-:|:-:|:-:|---|
+| Living room |  |  |  |  |  |  |
+| Kitchen |  |  |  |  |  |  |
+| Rumpus room |  |  |  |  |  |  |
 
-### Moe's Tavern
+</details>
 
-Not started: the bar, the back room.
+<details>
+<summary><b>Moe's Tavern</b> — 2 rooms: not started</summary>
+
+| Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
+|---|:-:|:-:|:-:|:-:|:-:|---|
+| The bar |  |  |  |  |  |  |
+| The back room |  |  |  |  |  |  |
+
+</details>
+
+<details>
+<summary><b>Kwik-E-Mart</b> — 2 rooms: not started</summary>
+
+| Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
+|---|:-:|:-:|:-:|:-:|:-:|---|
+| The shop |  |  |  |  |  |  |
+| The back room and the roof |  |  |  |  |  |  |
+
+</details>
+
+<details>
+<summary><b>Springfield Elementary</b> — 5 rooms: not started</summary>
+
+| Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
+|---|:-:|:-:|:-:|:-:|:-:|---|
+| Bart's classroom |  |  |  |  |  |  |
+| Lisa's classroom |  |  |  |  |  |  |
+| Principal Skinner's office |  |  |  |  |  |  |
+| The cafeteria |  |  |  |  |  |  |
+| The playground |  |  |  |  |  |  |
+
+</details>
+
+<details>
+<summary><b>The power plant</b> — 3 rooms: not started</summary>
+
+| Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
+|---|:-:|:-:|:-:|:-:|:-:|---|
+| Sector 7-G |  |  |  |  |  |  |
+| Mr Burns's office |  |  |  |  |  |  |
+| The break room |  |  |  |  |  |  |
+
+</details>
+
+<details>
+<summary><b>The rest of Springfield</b> — 4 rooms: not started</summary>
+
+Places are added here as people propose them. Each gets its own block once it has a sheet.
+
+| Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
+|---|:-:|:-:|:-:|:-:|:-:|---|
+| Evergreen Terrace, the street |  |  |  |  |  |  |
+| Krusty Burger |  |  |  |  |  |  |
+| The Android's Dungeon |  |  |  |  |  |  |
+| Town hall and the square |  |  |  |  |  |  |
+
+</details>
 
 ## The app itself
 
