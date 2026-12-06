@@ -19,7 +19,7 @@ Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)
 
 | Room | Step | Waiting on |
 |---|---|---|
-| TV room | Done | Later: detuning rabbit ears, phone, curtains that open |
+| TV room | Done | Later: detuning rabbit ears, curtains that open, lifting the phone handset |
 | Kitchen | First pass | Fridge, cupboard doors, sink, small things to pick up |
 | Living room | Open | |
 | Dining room | Open | |

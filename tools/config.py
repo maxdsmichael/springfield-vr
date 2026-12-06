@@ -52,7 +52,8 @@ def godot() -> str:
 
 
 def adb() -> str:
-    return find_program('adb', 'ADB', ['adb'],
+    android_studio = Path(os.environ.get('LOCALAPPDATA', '~')).expanduser() / 'Android/Sdk/platform-tools/adb'
+    return find_program('adb', 'ADB', ['adb', str(android_studio)],   # Android Studio's default place on Windows
                         'Install the Android platform tools, then run "python tools/setup.py".')
 
 

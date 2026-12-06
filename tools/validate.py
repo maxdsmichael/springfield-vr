@@ -96,7 +96,7 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
                where, 'grow needs "box", "about" and "by"')
     for part in prop.get('split', []):
         pw = f'{where} split "{part.get("name")}"'
-        check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'project', 'colour', 'hinge', 'knob'})
+        check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'pieces', 'project', 'colour', 'hinge', 'knob'})
         if 'knob' in part:
             k = part['knob']
             p.need(isinstance(k, dict) and set(k) <= {'axis', 'detent'} and is_point(k.get('axis')) and is_number(k.get('detent', 30)),
@@ -109,6 +109,8 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
                    pw, 'hinge needs "line" [[x,y,z],[x,y,z]] and "max" degrees ("min" is optional)')
             p.need(str(part.get('name', '')).startswith('moving '), pw, 'a part with a hinge must be a "moving " part')
         p.need(NAME.match(str(part.get('name', ''))), pw, 'name must be lower case letters, digits, spaces or dashes')
+        p.need(not part.get('pieces') or (is_box(part.get('box')) and 'any' not in part), pw,
+               '"pieces" works with one "box"')
         picks = part.get('any', [part])
         p.need(all(('box' in c and is_box(c['box'])) or ('swatch' in c and is_point(c['swatch'], 2)) for c in picks),
                pw, 'each choice needs a "box" or a "swatch"')
