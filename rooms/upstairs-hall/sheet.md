@@ -10,21 +10,20 @@ None yet. Add an episode name and timestamp for a clean view of the room.
 
 ## Size and shell
 
-- **Room:** 2.4 m west to east by 7.2 m south to north. A first guess that fits the rooms round it; change it with its neighbours.
+- **Room:** 5.84 m west to east by 1.4 m south to north. A first guess that fits the rooms round it; change it with its neighbours.
 - **Ceiling:** 2.44 m.
 - **Walls, floor, skirting:** the house's pink walls and teal carpet from docs/style.md, until this room's own colours are sampled from the show.
 - **Openings:**
-  - barts door: a doorway in the west wall, 2.50 m along, 0.90 m wide, 2.03 m high
-  - parents door: a doorway in the west wall, 5.74 m along, 0.90 m wide, 2.03 m high
-  - maggies door: a doorway in the east wall, 2.30 m along, 0.90 m wide, 2.03 m high
-  - lisas door: a doorway in the east wall, 5.94 m along, 0.90 m wide, 2.03 m high
-  - bathroom door: a doorway in the north wall, 0.75 m along, 0.90 m wide, 2.03 m high
-  - window: a window in the south wall, 0.60 m along, 1.20 m wide, sill at 0.90 m, 1.20 m high
-- **Where it sits in the house:** offset `[4.44, -5.24, 2.74]` (upstairs, 2.74 m up). Doors to the four bedrooms and the bathroom. Over the front hall and the half bath.
+  - parents door: a doorway in the west wall, 0.25 m along, 0.90 m wide, 2.03 m high
+  - lisas door: a doorway in the north wall, 0.96 m along, 0.90 m wide, 2.03 m high
+  - barts door: a doorway in the north wall, 3.96 m along, 0.90 m wide, 2.03 m high
+  - bathroom door: a doorway in the south wall, 1.81 m along, 0.90 m wide, 2.03 m high
+  - maggies door: a doorway in the south wall, 4.06 m along, 0.90 m wide, 2.03 m high
+- **Where it sits in the house:** offset `[4.44, -1.04, 2.74]` (upstairs, 2.74 m up). Runs west to east through the middle of the floor. West to Homer and Marge's bedroom, north to Lisa's and Bart's rooms, south to the bathroom and Maggie's room.
 
 ## Layout
 
-The stairs from the front hall come up at its south end. Not built yet, and the floor has no opening for them.
+The stairs come up at its west end, on the south side, with a railing over the stairwell. Not built yet: that stretch of the south wall is solid and nothing is built over the front hall. Framed pictures and a side table along the wall.
 
 ## Props
 

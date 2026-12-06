@@ -1,6 +1,6 @@
 {
   "room": "kitchen-hallway",
-  "about": "Kitchen hallway: the shell only, so the house can be walked. West to the kitchen, east to the garage and to the rumpus room.",
+  "about": "Kitchen hallway: the shell only, so the house can be walked. West to the kitchen, east to the garage and to the rumpus room, north to the half bath.",
   "size": [1.2, 4.6],
   "offset": [9.08, 0],
   "ceiling": 2.44,
@@ -10,7 +10,8 @@
   "openings": [
     {"name": "kitchen arch", "wall": "west", "type": "arch", "from": 0.25, "width": 1.0, "height": 2.1, "open": true},
     {"name": "garage door", "wall": "east", "type": "arch", "from": 0.4, "width": 0.9, "height": 2.03, "open": true},
-    {"name": "rumpus room arch", "wall": "east", "type": "arch", "from": 3.2, "width": 1.0, "height": 2.1, "open": true}
+    {"name": "rumpus room arch", "wall": "east", "type": "arch", "from": 3.2, "width": 1.0, "height": 2.1, "open": true},
+    {"name": "half bath door", "wall": "north", "type": "arch", "from": 0.2, "width": 0.8, "height": 2.03, "open": true}
   ],
   "props": [],
   "cameras": [

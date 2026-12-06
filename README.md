@@ -31,7 +31,7 @@ Click a place to open or close it.
 <!-- status:start -->
 
 <details open>
-<summary><b>The Simpsons' house</b> — 16 rooms: 16 shells, 2 designed, 2 furnished, 1 working</summary>
+<summary><b>The Simpsons' house</b> — 17 rooms: 17 shells, 2 designed, 2 furnished, 1 working</summary>
 
 Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)), which settles the final list. Every room's name links to its sheet.
 
@@ -58,6 +58,7 @@ The upstairs rooms are built in place, 2.74 m up, but nothing leads to them unti
 |---|:-:|:-:|:-:|:-:|:-:|---|
 | [Upstairs hall](rooms/upstairs-hall/sheet.md) | ✅ |  |  |  |  | A design sheet; the stairs |
 | [Homer and Marge's bedroom](rooms/parents-bedroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
+| [Homer and Marge's bathroom](rooms/parents-bathroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Bart's room](rooms/barts-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Lisa's room](rooms/lisas-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Maggie's room](rooms/maggies-room/sheet.md) | ✅ |  |  |  |  | A design sheet |

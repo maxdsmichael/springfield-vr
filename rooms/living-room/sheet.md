@@ -17,12 +17,12 @@ None yet. Add an episode name and timestamp for a clean view of the room.
   - tv room arch: an arch in the north wall, 1.00 m along, 1.80 m wide, 2.10 m high
   - front hall arch: an arch in the east wall, 1.20 m along, 1.80 m wide, 2.10 m high
   - bay window: a window in the south wall, 1.00 m along, 2.20 m wide, sill at 0.60 m, 1.50 m high
-  - side window: a window in the west wall, 1.80 m along, 1.40 m wide, sill at 0.90 m, 1.20 m high
+  - side window: a window in the west wall, 3.20 m along, 1.20 m wide, sill at 0.90 m, 1.20 m high
 - **Where it sits in the house:** offset `[0, -5.24]` (ground floor). North to the TV room, east to the front hall.
 
 ## Layout
 
-The front room with the bay window. Couch, armchair, piano and fireplace still to place.
+The front room with the bay window. The fireplace is on the west wall, with the piano in the front left corner beside it (Weinstein's plan). Couch and armchair still to place.
 
 ## Props
 
@@ -46,5 +46,4 @@ None yet.
 
 ## Open questions
 
-- Is the fireplace on the west wall?
 - The bay window is flat for now: should it bow out?

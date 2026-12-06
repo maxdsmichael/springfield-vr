@@ -17,11 +17,12 @@ None yet. Add an episode name and timestamp for a clean view of the room.
   - kitchen arch: an arch in the west wall, 0.25 m along, 1.00 m wide, 2.10 m high
   - garage door: a doorway in the east wall, 0.40 m along, 0.90 m wide, 2.03 m high
   - rumpus room arch: an arch in the east wall, 3.20 m along, 1.00 m wide, 2.10 m high
-- **Where it sits in the house:** offset `[9.08, 0]` (ground floor). West to the kitchen, east to the garage and to the rumpus room.
+  - half bath door: a doorway in the north wall, 0.20 m along, 0.80 m wide, 2.03 m high
+- **Where it sits in the house:** offset `[9.08, 0]` (ground floor). West to the kitchen, east to the garage and to the rumpus room, north to the half bath.
 
 ## Layout
 
-The stairs down to the basement go at its north end (decision D7). Not built yet.
+The stairs down to the basement go here (decision D7). Not built yet.
 
 ## Props
 
@@ -45,4 +46,4 @@ None yet.
 
 ## Open questions
 
-- Basement stairs: the same question as the front hall's.
+- Basement stairs: the same question as the front hall's, and where their door goes now the half bath is at the north end.
