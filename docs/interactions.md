@@ -60,11 +60,25 @@ Each kind of holdable extends the base and moves its part while `holder` is set.
 | Knob | twists against a spring and clicks to the next position | `"knob"` on a moving part in the spec | `turned(steps)` |
 | Cloth | real cloth (a soft body): hangs in folds, gives to hands and thrown things, can be taken by any spot. A `curtain` stays on its rail; a `rag` comes off when taken or knocked | `"cloth"` on a moving part in the spec | |
 
-One more part is not held at all. **Swinging** (`godot/lib/interact/swinging.gd`) is a body on a joint that hangs from its top or stands on its foot: a ceiling lamp, a hanging basket, the leaves of a plant. Hands and thrown things set it swinging and it settles back by itself. A spec switches it on with `"swings"`.
+| Swinging | a body on a joint that hangs from its top or stands on its foot: a ceiling lamp, a hanging basket, the leaves of a plant. Hands and thrown things set it swinging, a hand can take it and bend it aside, and it settles back by itself | `"swings"` on a prop or a moving part in the spec | |
+
+Three more things a kind of holdable can say about itself (`holdable.gd`):
+
+- `locks_hand`: the hand you see locks onto the part. Cloth sets it false: the hand carries the cloth along instead.
+- `grip_at(hand)`: where the hand you see sits when it takes hold. A Carried thing puts it on its outside, so a cup is held, not worn.
+- `let_pass(hand, body)` and `clear_passed(body)`: for a kind whose body hands can push (a door, a leaf). The hand that holds it must not also push it, and goes on passing through until it is clear.
+
+If a thing is switched off (`enabled = false`) while a hand holds it, the Grabber lets go of it. A glass that breaks in your hand does this.
+
+**Buttons** are not held, so they are not holdables. `PushButton` (`godot/lib/interact/push_button.gd`) is a part a fingertip pushes in: a hand coming near points its finger by itself, the button goes in as far as your real finger pushes, and it clicks once when nearly home. A spec switches one on with `"button"`. A behaviour finds it with `PushButton.on(part)`, listens to `pressed` and `let_up`, and sets `stays` for one that stays in (the TV's ON, the toaster's lever). A thrown thing can press one too.
 
 A piece of a prop becomes a Carried thing of its own with `"loose": true` in its split (plates in a rack, shakers on the stove).
 
-**What things are made of.** Every Carried thing has a material (`"material"` in the spec, `godot/lib/matter.gd`): it sets how heavy it is, how much it bounces and how it slides. A thing over 1.5 kg lags behind the hand, more the heavier it is. Only loose things taller than 40 cm stop the walking body; smaller ones on the floor are walked through, so nothing trips or lifts you.
+**What things are made of.** Every Carried thing has a material (`"material"` in the spec, `godot/lib/matter.gd`): it sets how heavy it is, how much it bounces, how it slides, what it sounds like when it lands, and whether it breaks. The table there is one line for each material; to change how every glass in the house feels, change the glass line. A thing over 1.5 kg lags behind the hand, more the heavier it is.
+
+**Breaking.** A material with `breaks` (glass, ceramic) shatters when it lands, or is struck, faster than that many metres a second. The thing vanishes, chips of its colour fly on and lie where they land (`godot/lib/interact/shards.gd`), and it sends `broke`. "Tidy the room" makes it whole again.
+
+**Going back.** A loose part of a prop (`has_place`) goes back into its place when let go near it, and sends `put_back`: the pot into the coffee maker, a plate into the rack. Only loose things taller than 40 cm stop the walking body; smaller ones on the floor are walked through, so nothing trips or lifts you.
 
 **A thing in a thing.** A loose part of a loose prop sits in it (the pot in the coffee maker). It rides along until a hand takes it, or until its seat strikes something hard. A hand right on it takes it; anywhere else takes the prop.
 
@@ -92,6 +106,20 @@ A door knocks loose whatever it swings into, and pushes it: a chair left in fron
 
 A door doesn't bump into walls or other doors: its joint's limits stop it, which is cheaper and can't jam. A latched door is frozen: it costs nothing and only a hand opens it.
 
+### Water
+
+Three small parts, none of them a simulation. Water is counted in litres and drawn as flat shapes.
+
+- **`Water`** (`godot/lib/water.gd`) is a stream that falls straight down from where the node is. Set its `flow` from 0 to 1. What it lands on decides the rest: a vessel fills, anything else gets a puddle, which dries.
+- **`Vessel`** (`godot/lib/vessel.gd`) holds water. You see its surface rise. Tip it and what it can no longer hold pours from the low side of its rim as a stream of its own. A spec makes one with `"vessel"`; `Vessel.basin(prop, box)` makes a box-shaped one that drains.
+- **Behaviour `tap`** (`godot/behaviours/tap.gd`) joins them: knobs with stops set the flow from a spout, over basins. A sink, a bath or a garden tap is the same few lines of spec ([room-spec.md](room-spec.md)).
+
+A stream that could fall into several vessels falls into the smallest: the cup standing in the sink, not the sink.
+
+### Sounds
+
+`Sounds.play("toaster_ding", at)` (`godot/lib/sounds.gd`) plays `godot/sounds/toaster_ding.ogg` or `.wav` once, at that place. A name with no file is silent, so a behaviour can ask for a sound before anyone has made one. Landing and breaking sounds are named for the material: `land_glass`, `break_glass`. Every file, where it came from and how to replace one with a better recording is in [godot/sounds/README.md](../godot/sounds/README.md).
+
 ### Hits
 
 Anything that strikes something calls `Holdable.strike(body, by, at, speed)` with the physics body it touched. A carried thing does this by itself when it lands faster than a gentle touch. A shot would do the same.
@@ -115,6 +143,18 @@ func setup(prop: Node3D, main: Node) -> void:
 ```
 
 If two props need the same motion, it belongs in a holdable, not in both behaviours.
+
+What a behaviour draws itself (a stand, shelves) gets the house's ink with `app.house.outline(mesh)` and `app.house.box_lines(parent, box)`.
+
+A behaviour with a `tidy()` function is told when the menu's "Tidy the room" is used. One with `hit(by, at, speed)` is told when something strikes its prop.
+
+### Adding something new: a checklist
+
+1. Can the spec already say it? A door is a `hinge`, a tap handle is a `knob` with `turns`, a lever is a `button` with a long `travel`. Then there is no code to write.
+2. If it needs a behaviour, it listens to signals and never reads the squeeze.
+3. If it is a motion a second prop will want, make it a kind of holdable in `godot/lib/interact/`, with a check in `godot/tests/test_interact.gd` and one in the gym.
+4. Add what a hand does with it to `godot/tests/test_house.gd`, and a line under "What must still work" below.
+5. Look at it from where a player would stand (`--shot`, below), then in the headset. A test that passes is not a look.
 
 ## How the old behaviours were moved over
 
@@ -154,7 +194,14 @@ Check these in the headset after changing anything about grabbing. They describe
 - A cup dropped on the floor lands dead; walk over it and nothing lifts you. A chair is heavy in the hand and lags a little.
 - The fridge, doors shut: no gap shows the inside or the wall behind.
 - The curtains give when a hand goes through them. Take one, pull it aside, let go: it falls back.
-- Take the rag off the oven door, or knock it: it comes off and lies where it lands. "Tidy the room" hangs it back.
+- The rag lies over the oven door's bar and hangs down both sides of it. Take it, or knock it: it comes off and lies where it lands. "Tidy the room" hangs it back.
+- Turn a tap handle: water runs, more the further you turn. It fills the sink, which drains. A glass under it fills, and pours when tipped. Water on the floor dries.
+- A glass or a plate thrown hard breaks into chips. Set down gently it doesn't. "Tidy the room" makes it whole.
+- Push the toaster's lever down: it stays down, then pops up with a ding. The stove's dials and the microwave's door turn and swing.
+
+**Stairs**
+- Push the stick at the foot of the front hall's stairs: you glide up to the upstairs hall, with no jolts, and back down the same way. The side and the back of the stairs stop you like a wall.
+- Upstairs, the half wall of the landing stops you: you can't walk or lean off it into the stairwell.
 
 **Light switches**
 - Touch one with a fingertip, or throw something at it: the room goes dark, or light again. The TV picture stays bright. The plate turns over, outline and all.
@@ -179,4 +226,4 @@ Check these in the headset after changing anything about grabbing. They describe
   - on the Quest: put an empty file called `gym` in the app's folder on the headset, beside `episodes` and `music`. Remove it to get the house back.
 
   When you add a kind of holdable, add one to the gym.
-- **A picture from any spot**, with every door swung open if you like: `godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 --open`. Points are in house coordinates, like a spec's cameras. Add `--gym` for the gym.
+- **A picture from any spot**, with every door swung open if you like: `godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 --open`. Points are in house coordinates, like a spec's cameras; for upstairs, add 2.74 to the heights. `--taps` turns every tap on, `--after 2` waits two seconds first, and `--gym` shows the gym.

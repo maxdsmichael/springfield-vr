@@ -79,8 +79,11 @@ Not built yet: handrails and banisters, a turn or a landing part way up, and ste
 | `solid` | `false` for flat things you walk over, like rugs: no body collision |
 | `closed` | `true` for a shut, box-like thing (fridge, stove, speaker): hands meet it as one solid box. The exact shape is a hollow shell, and a hand that gets inside one is trapped. Leave it out for anything you reach into. Boxes and cupboard carcasses are always closed |
 | `behaviour` | the script in `godot/behaviours/` that runs this prop |
-| `grow` | `{"box": [[...],[...]], "about": [x,y,z], "by": 1.15}`: enlarge the part of the prop inside the box (room metres, as placed), away from the point `about` |
+| `grow` | `{"box": [[...],[...]], "about": [x,y,z], "by": 1.15}`: enlarge the part of the prop inside the box (room metres, as placed), away from the point `about`. A `by` under 1 shrinks it toward that point |
 | `split` | parts of the prop that become their own objects, below |
+| `add` | parts made new, where the game's shape won't do, below |
+| `vessel` | it holds water, below. On a prop or on a part |
+| `tap` | for a prop whose behaviour is `tap`: where its water comes out and collects, below |
 | `note` | a sentence explaining something unusual about this prop |
 
 ### Split parts
@@ -101,6 +104,34 @@ Three more things a part can be (one of them, or a hinge, or a knob):
 - **`"loose": true`** makes it a thing of its own that can be picked up and thrown, like a `grabbable` prop: a plate in the dish rack, a shaker on the stove. Use it with `pieces`. It takes `material` and `mass` like a prop. A loose part of a `grabbable` prop sits in it and rides along until a hand takes it (the pot in the coffee maker).
 - **`"swings": "down"`** hangs it from the middle of its top, to swing when a hand or a thrown thing strikes it. **`"swings": "up"`** stands it on the middle of its foot, to spring back upright (the plant's leaves). The part must be a `moving ` part. A whole prop can have `swings` too (a ceiling lamp). Three optional keys go with it: `"pivot": [x, y, z]` is the point it turns about, in room metres (a leaf turns where its stalk meets the stem); `"span"` is how far it swings, in degrees (default 70); `"on": "<part name>"` fixes it to another swinging part of the same prop instead of to the room, so the leaves ride on a stem that sways a little itself.
 - **`"cloth": "curtain"`** or **`"cloth": "rag"`** replaces it with real cloth of the same size and colour, hung by its top edge. A curtain stays hung. A rag comes off when a hand takes it or something knocks it. The part must be a `moving ` part and a flat upright sheet; its drawn folds are redrawn on the cloth.
+
+Smaller things a part can have:
+
+- **`"button": {"push": [x, y, z]}`** makes a moving part a button a fingertip pushes in. `push` is the way it goes in, in room axes; `travel` is how far, in metres (default 0.012). A long travel makes a lever (the toaster's is 0.04). The prop's behaviour says what a press does.
+- **`"turns": [0, 90]`** inside a `knob` gives it two stops, in degrees either side of where it starts: a tap handle. It stays where you leave it between them. Without `turns` a knob clicks round from position to position.
+- **`"on": "<part name>"`** on cloth hangs it on another moving part of the prop, so it goes where that part goes: the rag on the oven door.
+- **`"rail": [[x, y, z], [x, y, z]]`** on a rag is the bar it lies over, as a box in room metres. The rag is folded over the top of that bar and hangs down both sides. Without it, it hangs from its own top edge.
+- **`"vessel": {}`** makes a part or a prop hold water: a cup, a bowl. Its shape is measured from its mesh. If its mouth doesn't face up as the game has it, say which way it faces, in room axes: `{"mouth": [0, 0, -1]}` for a glass standing upside down in a rack.
+- **`"remove": true`** throws the matching faces away: the game's own version of something the spec makes better with `add`.
+
+### Added parts
+
+```json
+"add": [{"name": "moving stove dial 1", "shape": "round", "axis": [0, -1, 0], "box": [[2.607, 3.990, 0.862], [2.653, 4.018, 0.908]],
+         "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [0, 1, 0]}}]
+```
+
+A part the game never had, or drew too roughly to use. `shape` is `box`, `ball`, or `round` (a short cylinder whose flat face looks along `axis`). It fills `box`, in room metres, in `colour`. A `round` can have a `mark`: a stripe from its middle to its rim in that colour, so a dial is seen to turn. An added part can be anything a split part can: a `knob`, a `button`, a `hinge`, `loose`.
+
+### Taps
+
+```json
+{"name": "sink", "behaviour": "tap",
+ "tap": {"spout": [1.875, 4.268, 0.945], "basins": [[[1.547, 4.176, 0.826], [1.919, 4.374, 0.916]]]},
+ "split": [{"name": "moving tap hot", "box": [[1.86, 4.38, 0.93], [1.92, 4.43, 0.96]], "knob": {"axis": [0, 0, 1], "turns": [0, 90]}}]}
+```
+
+`spout` is the point the water falls from. Each of `basins` is a box-shaped hollow that catches it and drains. The handles are the parts named `moving tap ...`, each a knob with `turns`. Turn one and water runs into whatever is under the spout: a `vessel`, a basin, or the floor, where it leaves a puddle that dries. All in room metres. How the water works is in [interactions.md](interactions.md).
 
 ### Finding a prop in the game house
 
