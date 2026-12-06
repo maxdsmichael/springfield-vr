@@ -625,13 +625,18 @@ def main() -> None:
         models = json.load(f)
     os.makedirs(out, exist_ok=True)
 
-    game = GameParts()   # read from the game scene before switching to a new, empty one
+    game = None
+    if spec.get('textures') or any('game' in p['source'] for p in spec['props']):
+        game = GameParts()   # read before switching to the room scene
+    else:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.data.scenes.new('room')
     bpy.context.window.scene = scene
     report = {'room': spec['room'], 'size': spec['size'], 'ceiling': spec['ceiling'], 'props': {}}
     for prop in spec['props']:
         build_prop(scene, prop, game, models, spec, report)
-    game.bm.free()
+    if game:
+        game.bm.free()
     swap_textures(spec, os.path.dirname(spec_path))
     build_shell(scene, spec, report)
     build_fitted(scene, spec, report)

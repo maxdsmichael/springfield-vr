@@ -10,7 +10,7 @@ Each model in `models/` is listed in `models/models.json` with its creator, page
 |---|---|---|---|
 | [Sofa, from 'The Simpsons'](https://sketchfab.com/3d-models/30b0f334fc47410586018026ec1d2c49) | AiCherry | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | the TV room couch, resized and painted brown |
 
-These are checked and cleared for use, but not used yet:
+These candidates are outside the build. Check the source, creator and current licence before adding one.
 
 | Model | Creator | Licence |
 |---|---|---|

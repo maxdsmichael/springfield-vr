@@ -41,6 +41,12 @@ Each accepted easter egg, with a link to its issue: where it is and how you find
 - Sizes that must stay true (seat heights, counter heights, door heights).
 - About four camera spots for the comparison shots: where each stands and what it looks at.
 
+## Headset walkthrough
+
+- Enter from each connected room and walk back through the same doorway.
+- Try each interaction listed above, including letting go and resetting the room.
+- Record the headset, build or commit, what passed and anything still untested. Include a frame-rate reading if you measured one.
+
 ## Open questions
 
 Anything a reviewer should decide.
