@@ -25,6 +25,7 @@ func _ready() -> void:
 	await _loose_things()
 	await _tv()
 	await _lights()
+	await _kitchen_things()
 	print("HOUSE TEST %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
 	get_tree().quit(1 if failed else 0)
 
@@ -250,6 +251,75 @@ func _lights() -> void:
 	check("a light switch that is hit darkens its room", not switch.on and paint.albedo_color.v < lit.v * 0.7)
 	app.house.tidy()
 	check("tidying switches the lights back on", switch.on and paint.albedo_color.is_equal_approx(lit))
+
+
+func _kitchen_things() -> void:
+	# A plate out of the dish rack, and a shaker off the stove.
+	for part_name in ["Loose cup", "Loose salt shaker"]:
+		var thing: Carried = _holdable(part_name)
+		var middle := thing.body.global_transform * thing.box.get_center()
+		await _go(left, middle + Vector3(0, 0.3, 0.3), 30)
+		await _go(left, middle)
+		await _grip(left, true)
+		await _go(left, middle + Vector3(0, 0.2, 0.2), 20)
+		check("a hand lifts the %s" % part_name, thing.holder == left and thing.body.global_position.distance_to(middle + Vector3(0, 0.2, 0.2)) < 0.12)
+		await _grip(left, false)
+		await _frames(60)
+		check("let go, it falls and comes to rest above the floor (%.2f m up)" % thing.body.global_position.y, thing.body.global_position.y > 0.0 and thing.body.global_position.y < 1.2)
+	await _go(left, Vector3(6, 1.5, -2), 30)
+
+	# Cloth. The rag on the oven door comes away in the hand, and dropped it lies on the floor.
+	var rag: Cloth = _holdable("moving oven rag")
+	var hem: Vector3 = rag.soft.get_point_transform(rag._foot)
+	check("the rag hangs on the oven door", not rag.loose and hem.distance_to(rag._foot_rest) < 0.05)
+	await _go(left, hem + Vector3(0, 0.1, 0.4), 30)
+	await _go(left, hem + Vector3(0, 0.05, 0.02))
+	await _grip(left, true)
+	check("a hand takes the rag, and it comes off its rail", rag.holder == left and rag.loose)
+	await _go(left, hem + Vector3(0, 0.6, 0.5), 40)
+	await _frames(20)
+	var in_hand: Vector3 = rag.soft.get_point_transform(rag._point)
+	check("it comes with the hand (%.2f m from it)" % in_hand.distance_to(left.global_position), in_hand.distance_to(left.global_position) < 0.1)
+	await _grip(left, false)
+	await _frames(72 * 2)
+	var lies := 0.0
+	for i in rag._columns * rag._rows:
+		lies = maxf(lies, rag.soft.get_point_transform(i).y)
+	check("let go, it lies on the floor (highest point %.2f m)" % lies, lies < 0.15 and lies > -0.02)
+	await _go(left, Vector3(6, 1.5, -2), 30)
+
+	# A curtain pulled aside falls back when let go.
+	var curtain: Cloth = _holdable("moving curtain east")
+	hem = curtain.soft.get_point_transform(curtain._foot)
+	await _go(left, hem + Vector3(0, 0.3, 0.3), 30)
+	await _go(left, hem + Vector3(0, 0.1, 0.02))
+	await _grip(left, true)
+	check("a hand takes a curtain", curtain.holder == left)
+	await _go(left, hem + Vector3(-0.25, 0.2, 0.25), 30)
+	check("the curtain is pulled aside (%.2f m)" % curtain.soft.get_point_transform(curtain._foot).distance_to(hem), curtain.soft.get_point_transform(curtain._foot).distance_to(hem) > 0.1)
+	await _grip(left, false)
+	await _go(left, Vector3(6, 1.5, -2), 30)
+	await _frames(72 * 4)
+	check("let go, it hangs straight again (%.2f m off)" % curtain.soft.get_point_transform(curtain._foot).distance_to(hem), curtain.soft.get_point_transform(curtain._foot).distance_to(hem) < 0.06)
+
+	# Things that swing: knocked, they move; left alone, they come back to rest where they were.
+	for body_name in ["Swinging hanging lamp", "Swinging hanging fruit basket", "Swinging moving plant leaves"]:
+		var body := app.house.find_child(body_name, true, false) as RigidBody3D
+		check("%s is there" % body_name, body != null)
+		if body == null:
+			continue
+		var rest := body.global_transform
+		check("%s hangs still" % body_name, body.global_position.distance_to(rest.origin) < 0.005 and body.linear_velocity.length() < 0.05)
+		body.apply_impulse(Vector3(0.6, 0, 0.3), Vector3(0, -0.2 * body.gravity_scale, 0))
+		await _frames(15)
+		var swung := body.global_basis.get_rotation_quaternion().angle_to(rest.basis.get_rotation_quaternion())
+		check("knocked, it swings (%.0f degrees)" % rad_to_deg(swung), swung > deg_to_rad(2.0))
+		await _frames(72 * 12)
+		var left_over := body.global_basis.y.angle_to(rest.basis.y)
+		check("and settles back (%.1f degrees off)" % rad_to_deg(left_over), left_over < deg_to_rad(3.0))
+	app.house.tidy()
+	await _frames(30)
+	check("tidying hangs the rag back on the oven door", not rag.loose and rag.soft.get_point_transform(rag._foot).distance_to(rag._foot_rest) < 0.05)
 
 
 func check(what: String, ok: bool) -> void:

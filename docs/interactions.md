@@ -58,6 +58,11 @@ Each kind of holdable extends the base and moves its part while `holder` is set.
 | Hinge | swings about a line, between limits, on a real physics joint. Nearly shut, it closes itself and latches | `"hinge"` on a moving part in the spec; every cupboard door has one | `opened`, `shut` |
 | Carried | a loose thing, pushed toward the hand by physics (R5), keeps its speed when thrown. Frozen where the room put it until first taken or struck | the tag `grabbable` on a prop or a box; a behaviour adds one to a body it makes itself | sends `hit` to what it strikes |
 | Knob | twists against a spring and clicks to the next position | `"knob"` on a moving part in the spec | `turned(steps)` |
+| Cloth | real cloth (a soft body): hangs in folds, gives to hands and thrown things, can be taken by any spot. A `curtain` stays on its rail; a `rag` comes off when taken or knocked | `"cloth"` on a moving part in the spec | |
+
+One more part is not held at all. **Swinging** (`godot/lib/interact/swinging.gd`) is a body on a joint that hangs from its top or stands on its foot: a ceiling lamp, a hanging basket, the leaves of a plant. Hands and thrown things set it swinging and it settles back by itself. A spec switches it on with `"swings"`.
+
+A piece of a prop becomes a Carried thing of its own with `"loose": true` in its split (plates in a rack, shakers on the stove).
 
 A behaviour with a motion nobody else has uses a plain `Holdable` with its own `measure` and `allowed`, and moves the part itself while it is held. The record player's tone arm, the album's opening edge and things sliding in pockets work this way (`_grip` in `record_player.gd`). If a second prop needs the same motion, it becomes a kind of its own.
 
@@ -135,6 +140,12 @@ Check these in the headset after changing anything about grabbing. They describe
 - Switched off, the picture collapses to a line, then a dot.
 - Take the plug from the wall outlet: the set goes off and ON does nothing. Push the plug back into the outlet and it works again. The cord pulls the plug from your hand at its full length.
 - Swing an antenna: the picture tears and fills with snow, and stays so. Near its middle the antenna catches there and the picture is clear.
+
+**Kitchen**
+- The plates and the cup come out of the dish rack, and the salt and pepper off the stove. They can be thrown.
+- Bat the hanging lamp or the fruit basket: it swings, and settles in about ten seconds. The plant's leaves in the TV room spring back.
+- The curtains give when a hand goes through them. Take one, pull it aside, let go: it falls back.
+- Take the rag off the oven door, or knock it: it comes off and lies where it lands. "Tidy the room" hangs it back.
 
 **Light switches**
 - Touch one with a fingertip, or throw something at it: the room goes dark, or light again. The TV picture stays bright.

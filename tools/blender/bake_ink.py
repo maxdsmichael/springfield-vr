@@ -81,7 +81,7 @@ def main() -> None:
 
     meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
     def own_outline(o) -> bool:   # things the app moves: parts that turn or swing, and whole props you can carry
-        return o.get('tag') == 'moves' or (o.get('tag') == 'grabbable' and o.get('kind') == 'prop')
+        return o.get('tag') == 'moves' or 'swings' in o or (o.get('tag') == 'grabbable' and o.get('kind') in ('prop', 'part'))
 
     inks = [bake([o for o in meshes if not own_outline(o)], '', True, out)]
     inks += [bake([o], o.name, False, out) for o in meshes if own_outline(o)]

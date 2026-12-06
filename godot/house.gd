@@ -91,14 +91,19 @@ func _add_interactions(node: Node3D) -> void:
 		knob.axis = Vector3(k[0], k[2], -k[1])
 		knob.detent = deg_to_rad(k[3])
 		node.add_child(knob)
+	elif info.has("cloth"):
+		Cloth.make(node as MeshInstance3D, info.cloth)
+	elif info.has("swings"):
+		Swinging.make(node as MeshInstance3D, _solids, info.swings == "up")
 	elif _loose(info):
 		# Big loose things still stop the body while it walks, like other furniture.
 		Carried.make(node as MeshInstance3D, _solids, Layers.FURNITURE if info.get("solid", true) else 0)
 
 
-# A whole prop tagged "grabbable": it gets a body of its own in place of the fixed collision.
+# A whole prop tagged "grabbable", or a part split off as "loose": it gets a body of its own in place
+# of the fixed collision.
 static func _loose(info: Dictionary) -> bool:
-	return info.get("tag", "") == "grabbable" and info.get("kind", "prop") == "prop"
+	return info.get("tag", "") == "grabbable" and info.get("kind", "prop") in ["prop", "part"]
 
 
 static func extras(node: Node) -> Dictionary:
@@ -107,7 +112,7 @@ static func extras(node: Node) -> Dictionary:
 
 func _moving_parts(scene: Node) -> Array:
 	return scene.find_children("*", "MeshInstance3D", true, false).filter(
-		func(mi): return extras(mi).get("tag", "") == "moves" or _loose(extras(mi)))
+		func(mi): return extras(mi).get("tag", "") == "moves" or extras(mi).has("swings") or _loose(extras(mi)))
 
 
 # The cartoon look: no gloss, no transparency sorting problems, pixel-sharp palette colours.
@@ -145,7 +150,7 @@ func _add_collision(mi: MeshInstance3D) -> void:
 	var kind: String = info.get("kind", "prop")
 	if kind == "sky":
 		return
-	if info.has("hinge") or _loose(info):   # a door or a loose thing: its holdable gives it a body of its own
+	if info.has("hinge") or info.has("swings") or info.has("cloth") or _loose(info):   # a door, a hanging lamp, a curtain or a loose thing has a body of its own
 		return
 	if info.get("tag", "") == "moves":   # a knob or button: solid to hands, and it carries its shape as it moves
 		var moving := _static_body(mi, Layers.HAND_WORLD, false)
@@ -279,6 +284,7 @@ func light(room: Node3D, on: bool) -> void:
 
 func tidy() -> void:
 	get_tree().call_group(Holdable.GROUP, "tidy")
+	get_tree().call_group(Swinging.GROUP, "tidy")
 	for b in behaviours:
 		if b.has_method("tidy"):
 			b.tidy()
