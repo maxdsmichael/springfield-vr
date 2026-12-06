@@ -61,6 +61,7 @@ const DISC := 0.302
 const PANEL := 0.003                # thickness of one panel of the gatefold
 const DECIDE := 0.02                # how far a hand on the album's edge moves before it is a pull or a lift
 const FREE_AT := 0.85               # how far out of its pocket a thing is when it comes free
+const PEEKS := 0.03                 # how far a sleeve shows out of the album, so you can see which pocket it is in
 const TAKE_AT := 0.75               # how far in a lined-up thing is when a pocket takes it
 const COVER_COLOUR := Color(0.95, 0.8, 0.2)
 const SLEEVE_COLOUR := Color(0.93, 0.91, 0.86)
@@ -91,6 +92,7 @@ var on_stand := []           # what is propped on the stand, back to front
 var needle := false          # down on the record
 var paused := false
 var track := 0               # within the disc on the platter
+var stand: StaticBody3D      # the "now playing" stand
 var held := {}               # controller -> {kind: "item" / "slide" / "edge" / "cover" / "arm", ...}: what its hand is doing here
 var _lead := 0.0             # a head start for the next thing taken out of a pocket, metres
 
@@ -230,7 +232,7 @@ func _stand() -> void:
 	var wood := StandardMaterial3D.new()
 	wood.albedo_color = Color(0.45, 0.2, 0.5)
 	wood.roughness = 1.0
-	var stand := StaticBody3D.new()
+	stand = StaticBody3D.new()
 	stand.collision_layer = Layers.HAND_WORLD
 	stand.collision_mask = 0
 	add_child(stand)
@@ -453,7 +455,7 @@ func tidy() -> void:
 	on_stand.append(album)
 	_restack()
 	for i in discs.size():
-		_enter(sleeves[i], album.pockets[i], 0.0)
+		_enter(sleeves[i], album.pockets[i], PEEKS)
 		_enter(discs[i], sleeves[i].pockets[0], 0.0)
 	_place_parts()
 
@@ -677,6 +679,7 @@ func _item_taken(c: XRController3D, it: Dictionary) -> void:
 	it.carried.priority = 0
 	it.carried.within = GRAB
 	it.body.collision_layer = Layers.ITEMS
+	it.body.add_collision_exception_with(stand)   # in the hand it is going onto the stand or coming off it: it never catches on its lip
 	if on_stand.any(func(o): return is_same(o, it)):
 		on_stand = on_stand.filter(func(o): return not is_same(o, it))
 		_restack()
@@ -702,6 +705,7 @@ func _item_released(c: XRController3D, it: Dictionary) -> void:
 	if at.distance_to(_at(STAND) + Vector3(0, 0.17, 0)) < 0.2:   # let go at the stand: propped on it
 		_prop(it)
 		return
+	it.body.remove_collision_exception_with(stand)
 	for other: Dictionary in items:   # dropped or tossed: it keeps the speed and spin the hand gave it
 		it.body.remove_collision_exception_with(other.body)
 
@@ -726,7 +730,7 @@ func _grip_released(c: XRController3D) -> void:
 				click.play()
 		"slide":
 			if h.item.slide < 0.08:   # as good as in: all the way in
-				h.item.slide = 0.0
+				h.item.slide = PEEKS if h.item.kind == "sleeve" else 0.0
 				click.play()
 
 

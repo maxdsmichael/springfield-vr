@@ -307,7 +307,6 @@ func light(room: Node3D, on: bool) -> void:
 
 func tidy() -> void:
 	get_tree().call_group(Holdable.GROUP, "tidy")
-	get_tree().call_group(Swinging.GROUP, "tidy")
 	for b in behaviours:
 		if b.has_method("tidy"):
 			b.tidy()

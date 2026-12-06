@@ -139,6 +139,22 @@ func _record_player() -> void:
 	check("tidying puts every disc back in its sleeve, the album on the stand and the lid down",
 			rp.discs.all(func(d): return d.pocket != null) and rp.sleeves.all(func(s): return s.pocket != null)
 			and album.body.global_position.distance_to(start) < 0.01 and absf(hinge.angle()) < 0.01)
+	check("each sleeve shows a little at its pocket, so you can see where it is", rp.sleeves.all(func(s): return s.body.visible and s.slide > 0.0))
+
+	# Lifted slowly off the stand, the album comes with the hand from the start: it doesn't catch on the lip.
+	await _go(left, start + Vector3(0, 0, 0.05))
+	await _grip(left, true)
+	await _frames(10)
+	var behind := 0.0
+	var before: Vector3 = album.body.global_position - left.global_position
+	for i in 144:
+		left.global_position += Vector3(0, 0.0005, 0.001)
+		await get_tree().physics_frame
+		behind = maxf(behind, (album.body.global_position - left.global_position).distance_to(before))
+	check("the album lifted slowly off its stand stays in the hand (at most %.3f m behind)" % behind, behind < 0.01)
+	await _grip(left, false)
+	app.house.tidy()
+	await _frames(5)
 
 
 func _fridge() -> void:
@@ -407,10 +423,37 @@ func _kitchen_things() -> void:
 		body.apply_impulse(Vector3(0.6, 0, 0.3), Vector3(0, -0.2 * body.gravity_scale, 0))
 		await _frames(15)
 		var swung := body.global_basis.get_rotation_quaternion().angle_to(rest.basis.get_rotation_quaternion())
-		check("knocked, it swings (%.0f degrees)" % rad_to_deg(swung), swung > deg_to_rad(2.0))
+		check("knocked, %s swings (%.0f degrees)" % [body_name, rad_to_deg(swung)], swung > deg_to_rad(2.0))
 		await _frames(72 * 12)
 		var left_over := body.global_basis.y.angle_to(rest.basis.y)
-		check("and settles back (%.1f degrees off)" % rad_to_deg(left_over), left_over < deg_to_rad(3.0))
+		check("%s settles back (%.1f degrees off)" % [body_name, rad_to_deg(left_over)], left_over < deg_to_rad(3.0))
+	# A hanging thing knocked at a wall stops at it.
+	var basket := app.house.find_child("Swinging hanging fruit basket", true, false) as RigidBody3D
+	var wall: float = basket.global_position.x - 0.32   # the kitchen's west wall: the basket hangs 32 cm from it
+	var nearest := INF
+	basket.apply_impulse(Vector3(-3, 0, 0), Vector3(0, -0.5, 0))
+	for i in 72:
+		await get_tree().physics_frame
+		nearest = minf(nearest, basket.global_position.x - wall)
+	check("the fruit basket knocked at the wall stops at it (its foot comes within %.2f m)" % nearest, nearest > 0.0 and nearest < 0.25)
+
+	# A leaf of the plant bends in the hand and springs back.
+	var leaf: Swinging = _holdable("Swinging moving plant leaf east")
+	var upright := leaf.body.global_basis
+	var tip := leaf.body.global_transform * (leaf.box.get_center() + Vector3(leaf.box.size.x * 0.4, 0, 0))
+	await _go(left, tip + Vector3(0, 0.3, 0.3), 30)
+	await _go(left, tip)
+	await _grip(left, true)
+	check("a hand takes a leaf of the plant", leaf.holder == left)
+	await _go(left, tip + Vector3(0, -0.12, 0), 30)
+	await _frames(20)
+	var bent := leaf.body.global_basis.get_rotation_quaternion().angle_to(upright.get_rotation_quaternion())
+	check("the leaf bends with the hand (%.0f degrees)" % rad_to_deg(bent), bent > deg_to_rad(8.0))
+	await _grip(left, false)
+	await _go(left, Vector3(2, 1.5, -2), 30)
+	await _frames(72 * 8)
+	bent = leaf.body.global_basis.y.angle_to(upright.y)
+	check("let go, it springs back (%.1f degrees off)" % rad_to_deg(bent), bent < deg_to_rad(3.0))
 	app.house.tidy()
 	await _frames(30)
 	check("tidying hangs the rag back on the oven door", not rag.loose and rag.out_of_place() < 0.05)

@@ -22,6 +22,7 @@ var locks_hand := true       # the hand you see locks onto the part. False for w
 var measure: Callable        # optional: a behaviour's own reach, (point) -> metres, used in place of reach()
 var allowed: Callable        # optional: a behaviour's own rule, (hand) -> bool, on top of can_take()
 var holder: XRController3D   # the hand holding it, or null. Only the Grabber sets this
+var _passing := []           # hands you see that hold it, or let go and are not yet clear: they don't push it
 
 
 func _enter_tree() -> void:
@@ -54,6 +55,27 @@ static func strike(collider: Node, by: Node3D, at: Vector3, speed: float) -> voi
 				behaviour.hit(by, at, speed)
 			return
 		prop = prop.get_parent()
+
+
+# The hand you see is locked onto the thing it holds, so it must not also push it: a kind whose body
+# hands can push (a door, a leaf) calls this when taken...
+func let_pass(c: XRController3D, body: PhysicsBody3D) -> void:
+	var seen := Hands.collision_hand(c)
+	if seen and not seen in _passing:
+		_passing.append(seen)
+		body.add_collision_exception_with(seen)
+		seen.add_collision_exception_with(body)
+
+
+# ...and this every physics step. A hand that has let go is still touching the thing: it goes on
+# passing through until it is clear, or drawing the hand back would drag the thing with it.
+func clear_passed(body: PhysicsBody3D) -> void:
+	for seen: XRToolsCollisionHand in _passing.duplicate():
+		var c := seen.get_parent() as XRController3D
+		if c != holder and reach(seen.global_position) > 0.08 and reach(c.global_position) > 0.08:
+			_passing.erase(seen)
+			body.remove_collision_exception_with(seen)
+			seen.remove_collision_exception_with(body)
 
 
 # "Tidy the room" in the menu: back to where it started. Each kind says how.
