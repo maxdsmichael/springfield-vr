@@ -321,6 +321,10 @@ def split_off(scene, ob, piece: dict, prop: dict) -> None:
     moves = piece['name'].startswith('moving ')
     child = link(scene, piece['name'], part, centre, kind='part', tag='moves' if moves else prop['tag'], solid=True)
     child.parent = ob
+    if 'hinge' in piece:             # the line it swings about, in the part's own frame (see godot/lib/interact/hinge.gd)
+        h = piece['hinge']
+        child['hinge'] = [c for p in h['line'] for c in Vector(p) - origin - centre]
+        child['swing'] = [h.get('min', 0), h['max']]
     print('PART', piece['name'], len(selected), 'faces')
 
 
@@ -502,7 +506,12 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
             b.free()
             me.materials.append(M['door'])
             me.materials.append(M['knob'])
-            link(scene, '%s door %d' % (c['name'], i + 1), me, hinge_point, kind='part', tag='opens', solid=True)
+            # It swings about its hinge edge, outward. Seen from above, a door that lies along `away` from
+            # its hinge opens counter-clockwise when `out` is to its left; otherwise the line points down.
+            away = along if hinge_low else -along
+            up = 1.0 if away.cross(out).z > 0 else -1.0
+            link(scene, '%s door %d' % (c['name'], i + 1), me, hinge_point, kind='part', tag='moves', solid=True,
+                 hinge=[0.0, 0.0, 0.0, 0.0, 0.0, up], swing=[0, 110])
 
 
 # ---------- output ----------

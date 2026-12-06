@@ -36,6 +36,11 @@ func reach(point: Vector3) -> float:
 	return local.distance_to(local.clamp(box.position, box.end))
 
 
+# "Tidy the room" in the menu: back to where it started. Each kind says how.
+func tidy() -> void:
+	pass
+
+
 # May this hand take it now? Override to add rules ("only while the lid is up").
 func can_take(_hand: XRController3D) -> bool:
 	return enabled and holder == null

@@ -62,7 +62,7 @@ func build(ink: ShaderMaterial) -> void:
 	skin.next_pass = hand_ink
 	for c in hands:   # added after the body so the hands follow it
 		var solid: XRToolsCollisionHand = load(XRT + "hands/scenes/collision/collision_hand_%s.tscn" % Hands.side(c)).instantiate()
-		solid.collision_mask = Layers.HAND_WORLD
+		solid.collision_mask = Layers.HAND_WORLD | Layers.MOVING   # doors stop the hand, and the hand pushes them
 		c.add_child(solid)
 		var hand: XRToolsHand = load(XRT + "hands/scenes/lowpoly/%s_hand_low.tscn" % Hands.side(c)).instantiate()
 		hand.hand_material_override = skin
