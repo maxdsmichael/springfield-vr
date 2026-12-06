@@ -104,7 +104,7 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
                where, 'grow needs "box", "about" and "by"')
     for part in prop.get('split', []):
         pw = f'{where} split "{part.get("name")}"'
-        check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'pieces', 'project', 'colour', 'hinge', 'knob', 'loose', 'swings', 'cloth',
+        check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'pieces', 'project', 'colour', 'hinge', 'knob', 'button', 'loose', 'swings', 'cloth',
                                            'material', 'mass', 'pivot', 'on', 'span'})
         check_matter(p, pw, part)
         p.need(all(key not in part for key in ('pivot', 'on', 'span')) or 'swings' in part, pw, '"pivot", "on" and "span" go with "swings"')
@@ -114,8 +114,13 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
                '"on" names another part of this prop that swings')
         p.need(part.get('swings', 'down') in ('down', 'up'), pw, '"swings" must be "down" (it hangs) or "up" (it stands)')
         p.need(part.get('cloth', 'curtain') in ('curtain', 'rag'), pw, '"cloth" must be "curtain" (it stays hung) or "rag" (it comes off)')
-        p.need(sum(key in part for key in ('hinge', 'knob', 'loose', 'swings', 'cloth')) <= 1, pw,
-               'a part is one of: hinge, knob, loose, swings, cloth')
+        p.need(sum(key in part for key in ('hinge', 'knob', 'button', 'loose', 'swings', 'cloth')) <= 1, pw,
+               'a part is one of: hinge, knob, button, loose, swings, cloth')
+        if 'button' in part:
+            k = part['button']
+            p.need(isinstance(k, dict) and set(k) <= {'push', 'travel'} and is_point(k.get('push')) and is_number(k.get('travel', 0.012)),
+                   pw, 'button needs "push" [x,y,z], the way it goes in ("travel" in metres is optional)')
+            p.need(str(part.get('name', '')).startswith('moving '), pw, 'a part with a button must be a "moving " part')
         p.need(not ('swings' in part or 'cloth' in part) or str(part.get('name', '')).startswith('moving '), pw,
                'a part that swings or is cloth must be a "moving " part')
         if 'knob' in part:

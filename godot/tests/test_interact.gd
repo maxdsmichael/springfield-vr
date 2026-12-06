@@ -51,6 +51,7 @@ func _ready() -> void:
 
 	await _carried_checks()
 	await _cloth_checks()
+	await _button_checks()
 	_knob_checks()
 
 	print("INTERACT %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
@@ -225,6 +226,53 @@ func _cloth_checks() -> void:
 
 
 # A knob facing +x, twisted by rolling the hand about that axis.
+# A button on the front of a prop turned a third of a turn, pushed in along the prop's own -z.
+func _button_checks() -> void:
+	var prop := Node3D.new()
+	prop.position = Vector3(5, 1, 0)
+	prop.rotation.y = TAU / 3
+	add_child(prop)
+	var part := MeshInstance3D.new()
+	part.mesh = BoxMesh.new()
+	(part.mesh as BoxMesh).size = Vector3.ONE * 0.04
+	prop.add_child(part)
+	var button := PushButton.new()
+	part.add_child(button)
+	button.build(Vector3(0, 0, -1))
+	var clicks := [0, 0]
+	button.pressed.connect(func(_hand): clicks[0] += 1)
+	button.let_up.connect(func(): clicks[1] += 1)
+	var out := prop.global_basis.z          # the way out of the button, in the world
+	var face := prop.global_position + out * 0.02
+	var tip := func(at: Vector3) -> void:
+		PushButton.fake_tips = [[at, at]]
+		await _frames(3)
+
+	await tip.call(face + out * 0.05)
+	check("a finger near a button doesn't move it", clicks[0] == 0 and is_zero_approx(button.depth))
+	await tip.call(face + out * 0.001)
+	check("a finger brushing a button moves it a little and doesn't click", clicks[0] == 0 and button.depth > 0.001 and button.depth < 0.008)
+	await tip.call(face - out * 0.02)
+	check("pushed home, it clicks once and stops at the end of its travel", clicks[0] == 1 and is_equal_approx(button.depth, button.travel))
+	check("the part itself went in", part.global_position.distance_to(prop.global_position - out * button.travel) < 0.0005)
+	await tip.call(face - out * 0.002)
+	await tip.call(face - out * 0.02)
+	check("half let out and pushed again, it doesn't click twice", clicks[0] == 1 and clicks[1] == 0)
+	await tip.call(face + out * 0.05)
+	check("let out, it comes back and says so", clicks[1] == 1 and is_zero_approx(button.depth))
+	await tip.call(face - out * 0.02)
+	check("and can be clicked again", clicks[0] == 2)
+	await tip.call(face - out * 0.02 + Vector3.UP * 0.05)
+	check("a finger beside it does nothing", is_zero_approx(button.depth))
+	await tip.call(face - out * 0.2)
+	check("nor does a hand reaching through from behind", is_zero_approx(button.depth))
+	button.stays = true
+	await tip.call(face + out * 0.05)
+	check("a button told to stay in, stays in", button.depth > button.travel * 0.8)
+	PushButton.fake_tips = []
+	prop.free()
+
+
 func _knob_checks() -> void:
 	var at := Vector3(9, 1, 9)
 	var part := Node3D.new()

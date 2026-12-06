@@ -27,11 +27,6 @@
 # without wearing the headset.
 extends Node3D
 
-const PRESS_TRAVEL := 0.012             # metres a button goes in
-const POINT_START := 0.17               # knuckle this near a button: the finger starts to come out
-const POINT_FULL := 0.11                # and this near: fully pointing
-const POINT_SPEED := 5.0                # how fast the finger comes out (full pose in a fifth of a second)
-const PRESS_RADIUS := 0.03              # how near a button's middle the fingertip must be
 const SKIP_INTRO := 90.0                # seconds: episodes start after the opening titles
 const STATIC_SECONDS := 0.45
 const STATIC_VOLUME := -14.0            # dB
@@ -57,8 +52,8 @@ var picture: ShaderMaterial
 var click: AudioStreamPlayer3D
 var chunk: AudioStreamPlayer3D
 var hiss: AudioStreamPlayer3D
-var buttons := []            # {node, rest, down, gap}: rest is its position out; gap is how far the seen fingertip rests from its face
-var pointing := {}           # controller -> how far its finger has come out to point, 0 to 1
+var on_button: PushButton    # goes in and stays in while the set is on
+var off_button: PushButton   # switches off, and pops ON back out
 var static_left := 0.0
 var off_left := 0.0          # seconds of the switching-off collapse still to go
 var feed: SpeakerFeed
@@ -83,9 +78,14 @@ func setup(prop: Node3D, main: Node) -> void:
 	for which: Array in [["season", "moving tv knob top"], ["episode", "moving tv knob bottom"]]:
 		var knob: Knob = _part(which[1]).find_children("*", "Knob", false, false)[0]
 		knob.turned.connect(_knob_turned.bind(which[0]))
-	for part_name in ["moving tv button left", "moving tv button right"]:
-		var b := _part(part_name) as MeshInstance3D
-		buttons.append({"node": b, "rest": b.global_position, "down": false, "gap": 0.004})
+	on_button = _part("moving tv button left").find_children("*", "PushButton", false, false)[0]
+	off_button = _part("moving tv button right").find_children("*", "PushButton", false, false)[0]
+	on_button.pressed.connect(func(_hand):   # ON while off, or OFF while on; other presses do nothing
+		if not on:
+			_power())
+	off_button.pressed.connect(func(_hand):
+		if on:
+			_power())
 	_scan(Media.folder("episodes"))
 	for part_name in ["moving tv antenna south", "moving tv antenna north"]:
 		var part := tv.find_child(part_name, true, false)
@@ -247,66 +247,6 @@ func _start_episode() -> void:
 	print("TV playing %s" % stream.file.get_file())
 
 
-# ---------- buttons ----------
-
-# The left button is ON: it goes in and stays in while the set is on. The right one is OFF: pressing it
-# switches off and pops ON back out. Buttons are solid to the hand you see, so its finger rests on a
-# button's face; the button goes in by however far your real finger pushes past that.
-func _push_buttons(dt: float) -> void:
-	for c: XRController3D in app.hands:
-		_point_finger(c, dt)
-	for i in buttons.size():
-		var b: Dictionary = buttons[i]
-		var held_in := i == 0 and on
-		var pushed_now: float = b.rest.x - b.node.global_position.x
-		var face: float = b.rest.x + b.node.mesh.get_aabb().end.x - pushed_now
-		var depth := 0.0
-		var presser: XRController3D
-		for c: XRController3D in app.hands:
-			if not c.get_has_tracking_data():
-				continue
-			var tip := Hands.fingertip(c)
-			var seen := Hands.seen_bone(c, "Index_Tip")
-			var off: Vector3 = tip - b.rest
-			if Vector2(off.y, off.z).length() > PRESS_RADIUS:
-				continue
-			if seen.x - tip.x > 0.002:   # the seen hand is held back by the button: learn how far its fingertip rests from the face
-				b.gap = lerpf(b.gap, clampf(seen.x - face, 0.0, 0.02), 0.3)
-			var d: float = face + pushed_now - tip.x + b.gap
-			if d > depth and d < 0.07:   # not from behind or inside the set
-				depth = d
-				presser = c
-		depth = minf(depth, PRESS_TRAVEL)
-		b.node.global_position = b.rest - Vector3(maxf(depth, PRESS_TRAVEL * 0.85 if held_in else 0.0), 0, 0)
-		if depth >= PRESS_TRAVEL * 0.8 and not b.down:
-			b.down = true
-			Hands.buzz(presser, 0.6, 0.05)
-			if (i == 0) != on:   # ON while off, or OFF while on; other presses do nothing
-				_power()
-		elif depth < PRESS_TRAVEL * 0.3:
-			b.down = false
-
-
-# The finger comes out the way a real one does: starting when the knuckle is near a button, fully
-# pointing a little nearer, blending from the hand's own shape, never faster than a real finger moves.
-func _point_finger(c: XRController3D, dt: float) -> void:
-	var want := 0.0
-	if c.get_has_tracking_data() and not app.grabber.holding.has(c):
-		var knuckle := Hands.real_bone(c, "Index_Proximal")
-		var d := minf(knuckle.distance_to(buttons[0].rest), knuckle.distance_to(buttons[1].rest))
-		want = clampf((POINT_START - d) / (POINT_START - POINT_FULL), 0.0, 1.0)
-	var was: float = pointing.get(c, 0.0)
-	var now := move_toward(was, want, dt * POINT_SPEED)
-	pointing[c] = now
-	if now > 0.0 and was == 0.0:
-		Hands.set_pose(c, video, "Sign 1", "Grip 5")
-	if now > 0.0:
-		Hands.model(c).force_grip_trigger(maxf(c.get_float("grip"), now), 0.0)
-	elif was > 0.0:
-		Hands.model(c).force_grip_trigger()
-		Hands.clear_pose(c, video)
-
-
 # ---------- knobs ----------
 
 # A knob clicked one position. Seen from the front, clockwise is a negative turn about its axis.
@@ -343,7 +283,7 @@ func _process(dt: float) -> void:
 		hiss.playing = hissing
 	_menu_choices()
 	_plug_and_cord()
-	_push_buttons(dt)
+	on_button.stays = on
 
 
 # ---------- what the menu chooses ----------

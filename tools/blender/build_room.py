@@ -366,6 +366,8 @@ def split_off(scene, ob, piece: dict, prop: dict) -> None:
         child['pivot'] = list(Vector(piece['pivot']) - origin - centre)
     if 'knob' in piece:              # the axis it turns about, and the degrees between positions (godot/lib/interact/knob.gd)
         child['knob'] = [*piece['knob']['axis'], piece['knob'].get('detent', 30)]
+    if 'button' in piece:            # the way it is pushed in, and how far (godot/lib/interact/push_button.gd)
+        child['button'] = [*piece['button']['push'], piece['button'].get('travel', 0.012)]
     if 'hinge' in piece:             # the line it swings about, in the part's own frame (see godot/lib/interact/hinge.gd)
         h = piece['hinge']
         child['hinge'] = [c for p in h['line'] for c in Vector(p) - origin - centre]

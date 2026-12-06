@@ -91,6 +91,11 @@ func _add_interactions(node: Node3D) -> void:
 		knob.axis = Vector3(k[0], k[2], -k[1])
 		knob.detent = deg_to_rad(k[3])
 		node.add_child(knob)
+	elif info.has("button"):
+		var b: Array = info.button
+		var button := PushButton.new()
+		node.add_child(button)
+		button.build(Vector3(b[0], b[2], -b[1]), b[3])
 	elif info.has("cloth"):
 		Cloth.make(node as MeshInstance3D, info.cloth)
 	elif info.has("swings") and not node.has_meta("swinging"):
