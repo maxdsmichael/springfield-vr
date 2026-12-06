@@ -1,0 +1,19 @@
+{
+  "room": "garage",
+  "about": "Garage: the shell only, so the house can be walked. West to the kitchen hallway.",
+  "size": [5.6, 5.84],
+  "offset": [10.52, -3.64],
+  "ceiling": 2.44,
+  "wall_thickness": 0.12,
+  "skirting": {"height": 0.1, "depth": 0.015},
+  "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A"},
+  "openings": [
+    {"name": "house door", "wall": "west", "type": "arch", "from": 4.04, "width": 0.9, "height": 2.03, "open": true}
+  ],
+  "props": [],
+  "cameras": [
+    {"name": "1-south-west-corner", "eye": [0.25, 0.25, 1.6], "look": [4.48, 4.67, 1.0]},
+    {"name": "2-north-east-corner", "eye": [5.35, 5.59, 1.6], "look": [1.12, 1.17, 1.0]}
+  ],
+  "checks": {"ceiling": [2.4, 2.5]}
+}

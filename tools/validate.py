@@ -153,7 +153,7 @@ def check_room(name: str, models: dict) -> Problems:
     p.need(is_point(spec.get('size'), 2), where, 'size is [width east-west, depth north-south] in metres')
     p.need(is_number(spec.get('ceiling')), where, 'ceiling is a height in metres')
     if 'offset' in spec:
-        p.need(is_point(spec['offset'], 2), where, 'offset is [x, y] in metres')
+        p.need(is_point(spec['offset'], 2) or is_point(spec['offset'], 3), where, 'offset is [x, y] in metres, or [x, y, z] for a room on another floor')
     colours = spec.get('colours', {})
     for key in ('wall', 'skirting', 'floor', 'ceiling', 'sky', 'beyond'):
         p.need(key in colours, where, f'colours needs "{key}"')

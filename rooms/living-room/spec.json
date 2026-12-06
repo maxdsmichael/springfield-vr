@@ -1,0 +1,22 @@
+{
+  "room": "living-room",
+  "about": "Living room: the shell only, so the house can be walked. North to the TV room, east to the front hall.",
+  "size": [4.2, 5.0],
+  "offset": [0, -5.24],
+  "ceiling": 2.44,
+  "wall_thickness": 0.12,
+  "skirting": {"height": 0.1, "depth": 0.015},
+  "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A"},
+  "openings": [
+    {"name": "tv room arch", "wall": "north", "type": "arch", "from": 1.0, "width": 1.8, "height": 2.1, "open": true},
+    {"name": "front hall arch", "wall": "east", "type": "arch", "from": 1.2, "width": 1.8, "height": 2.1, "open": true},
+    {"name": "bay window", "wall": "south", "type": "window", "from": 1.0, "width": 2.2, "sill": 0.6, "height": 1.5},
+    {"name": "side window", "wall": "west", "type": "window", "from": 1.8, "width": 1.4, "sill": 0.9, "height": 1.2}
+  ],
+  "props": [],
+  "cameras": [
+    {"name": "1-south-west-corner", "eye": [0.25, 0.25, 1.6], "look": [3.36, 4.0, 1.0]},
+    {"name": "2-north-east-corner", "eye": [3.95, 4.75, 1.6], "look": [0.84, 1.0, 1.0]}
+  ],
+  "checks": {"ceiling": [2.4, 2.5]}
+}

@@ -428,7 +428,9 @@ def build_shell(scene, spec: dict, report: dict) -> None:
                 spring = op['height'] - r
                 cutters = [on_wall('cut', wall, a0, a1, -0.05, spring, -0.05, thick + 0.05, M['wall']), arch_top(w, wall, a0 + r, spring, r, thick)]
                 no_skirting.append((a0, a1))
-                if not op.get('open'):   # until the room beyond exists, the arch shows a plain alcove
+                if op.get('open'):       # the floor runs on through the wall's thickness, to meet the next room's
+                    on_wall('threshold ' + op['name'], wall, a0, a1, -0.02, 0.0, 0.0, thick, M['floor'], 'floor')
+                else:                    # until the room beyond exists, the arch shows a plain alcove
                     for part, (b0, b1, z0, z1, d0, d1) in (('floor', (a0 - 0.6, a1 + 0.6, -0.02, 0.0, 0.0, thick + 1.5)),
                                                          ('back', (a0 - 0.6, a1 + 0.6, 0.0, height, thick + 1.5, thick + 1.52)),
                                                          ('left', (a0 - 0.62, a0 - 0.6, 0.0, height, thick, thick + 1.5)),
@@ -600,7 +602,7 @@ def render_shots(scene, spec: dict, out: str) -> None:
     scene.render.image_settings.file_format = 'PNG'
     scene.view_settings.view_transform = 'Standard'
     os.makedirs(os.path.join(out, 'shots'), exist_ok=True)
-    offset = Vector(list(spec.get('offset', [0, 0])) + [0])
+    offset = Vector((list(spec.get('offset', [0, 0])) + [0])[:3])   # [x, y], or [x, y, z] for a room on another floor
     for c in spec['cameras']:
         cam = bpy.data.objects.new(c['name'], bpy.data.cameras.new(c['name']))
         scene.collection.objects.link(cam)
@@ -634,7 +636,7 @@ def main() -> None:
     build_shell(scene, spec, report)
     build_fitted(scene, spec, report)
 
-    offset = Vector(list(spec.get('offset', [0, 0])) + [0])
+    offset = Vector((list(spec.get('offset', [0, 0])) + [0])[:3])   # [x, y], or [x, y, z] for a room on another floor
     for ob in scene.objects:
         if ob.parent is None:
             ob.location += offset

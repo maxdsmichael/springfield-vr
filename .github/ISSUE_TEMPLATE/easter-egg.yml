@@ -34,7 +34,7 @@ body:
     attributes:
       label: Ground rules
       options:
-        - label: It's something the family would really own, in a place it would really be.
+        - label: It's something the family has in the show, even if only once, kept where they would really keep it. Everyday things are out in the open; the rest is put away, in a drawer, a closet or under a bed.
           required: true
-        - label: Anything added to the repo for it will be my own work or CC BY / CC0, with no voice impressions of the cast.
+        - label: Anything added to the repo for it will be my own work or CC BY / CC0, with no voice impressions of the cast. A moment from the show itself is a clip cue, never a file.
           required: true
