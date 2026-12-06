@@ -29,9 +29,17 @@ static func make(mesh: MeshInstance3D, solids: Node3D, up: bool) -> Swinging:
 	b.gravity_scale = -1.0 if up else 1.0   # a standing thing is a hanging thing upside down: "gravity" pulls it upright
 	b.angular_damp = SETTLES
 	b.can_sleep = false   # or it dozes off at the top of a slow swing and hangs there, crooked
-	var shape := CollisionShape3D.new()
-	shape.shape = mesh.mesh.create_convex_shape(true, true)
-	b.add_child(shape)
+	# Its shape and size are its own mesh and those of the parts split off it (a lamp's shade).
+	var box := mesh.mesh.get_aabb()
+	for piece: MeshInstance3D in [mesh] + mesh.find_children("*", "MeshInstance3D", false, false):
+		if piece.mesh.get_surface_count() == 0 or piece.material_override is ShaderMaterial:   # not its outlines
+			continue
+		var shape := CollisionShape3D.new()
+		shape.shape = piece.mesh.create_convex_shape(true, true)
+		if piece != mesh:
+			shape.transform = piece.transform
+			box = box.merge(piece.transform * piece.mesh.get_aabb())
+		b.add_child(shape)
 	solids.add_child(b)
 	b.global_transform = mesh.global_transform
 	var follow := RemoteTransform3D.new()
@@ -39,7 +47,6 @@ static func make(mesh: MeshInstance3D, solids: Node3D, up: bool) -> Swinging:
 	b.add_child(follow)
 	follow.remote_path = follow.get_path_to(mesh)
 	# Its weight is put at its middle, straight under (or over) the joint, so it rests just as the room was built.
-	var box := mesh.mesh.get_aabb()
 	b.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	b.center_of_mass = box.get_center()
 	var joint := ConeTwistJoint3D.new()   # it turns about its own x: that points straight up, and is the way it may not spin

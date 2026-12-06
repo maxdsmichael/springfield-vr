@@ -18,7 +18,8 @@
     {"name": "kitchen arch", "wall": "east", "type": "arch", "from": 3.3, "width": 1.2, "height": 2.1, "open": true},
     {"name": "living room arch", "wall": "south", "type": "arch", "from": 1.0, "width": 1.8, "height": 2.1}
   ],
-  "textures": {"picture_bartboat": "textures/sailboat.png"},
+  "textures": {"picture_bartboat": "textures/sailboat.png", "sim_pic_homer": "textures/portrait_homer.png",
+               "picture_marge_ro": "textures/portrait_marge.png"},
   "props": [
     {"name": "rug", "tag": "fixed", "solid": false,
      "source": {"game": [[[-13.9, -2.5, -0.05], [-11.3, 2.4, 0.2]]], "min_span": 1.5},
