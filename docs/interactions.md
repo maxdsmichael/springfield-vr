@@ -252,6 +252,11 @@ Check these in the headset after changing anything about grabbing. They describe
 - A glass or a plate thrown hard breaks into chips. Set down gently it doesn't, and neither does one that bumps the counter in your hand. "Tidy the room" makes it whole.
 - Push the toaster's lever down: it stays down, then pops up with a ding. The stove's dials and the microwave's door turn and swing.
 
+**Half bath**
+- Lift the toilet's lid by its front: it stays up. Only then can the seat be taken; lift it, lower it, then the lid. Each clacks shut.
+- Push the flush handle down: a rush, the water swirls and sinks, then fills again with a hiss. Pressing again mid-flush does nothing.
+- Take the end of the paper and pull gently: it comes out and the roll turns. Tug sharply: it tears and the hand holds a loose piece. Spin the roll: paper unrolls.
+
 **Stairs**
 - Push the stick at the foot of the front hall's stairs: you glide up to the upstairs hall, with no jolts, and back down the same way. The side and the back of the stairs stop you like a wall.
 - Upstairs, the banister of the landing stops you: you can't walk or lean off it into the stairwell. A hand rests on its rail and feels each baluster.
