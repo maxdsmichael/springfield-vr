@@ -1,6 +1,6 @@
 # Room sheet: Dining room
 
-**Status:** built (first pass, 2026-12-06): the table and six chairs, the china hutch, the chandelier and the candlesticks are in, and everything the approved bullets name works.
+**Status:** built (first pass, 2026-12-06; checker fixes 2026-12-07): the table and six chairs, the china hutch, the chandelier and the candlesticks are in, and everything the approved bullets name works. The tablecloth is redrawn sharp, the carafe is a square decanter, and the candles are cream.
 
 ## References
 
@@ -27,29 +27,31 @@ The table runs north to south down the middle (centre at x 1.6, y 2.35), on the 
 
 | Prop | Real size | Tag | From |
 |---|---|---|---|
-| table, with its cloth | 0.95 × 1.8 × 0.75 | fixed | game, drawn at a real six-seat size (the game's is 3.8 m long) |
+| table, with its cloth | 0.95 × 1.8 × 0.75 | fixed | game, drawn at a real six-seat size (the game's is 3.8 m long). The cloth's picture is redrawn by `tools/draw_tablecloth.py`, with wider waves in its hem so they look right on the shorter table |
 | six chairs | 0.44 × 0.46, 0.95 tall | grabbable (wood) | game, widened: the game's are tall and thin |
 | rug | 2.1 × 3.2 | fixed, walked over | game |
 | china hutch, top | 1.15 wide, 0.38 deep, 1.3 tall | opens | game: the top of the glass-fronted display cabinet (the kitchen uses the whole one), repainted purple and blue |
 | china hutch, cupboard below | 1.15 × 0.47 × 0.8, one drawer, two doors | opens | built from sizes (`cupboards`), in the game sideboard's purple and blue |
-| plates (three standing, three stacked), four glasses, a carafe, a vase, a bowl | real sizes | grabbable (ceramic, glass) | game (the stacked plates are drawn) |
-| two candlesticks | 0.33 tall with the candle | grabbable (metal) | game |
+| plates (three standing, three stacked), four glasses, a vase, a bowl | real sizes | grabbable (ceramic, glass) | game (the stacked plates are drawn) |
+| carafe | 0.1 × 0.1 body, 0.24 tall with its stopper | grabbable (glass) | the game's square bottle from the cabinet, with a neck and a round stopper drawn on: a square decanter |
+| two candlesticks | 0.33 tall with the candle | grabbable (metal) | game; the game's dark purple candles are drawn again in cream, so they read across the room |
 | chandelier | 0.5 across, hangs to 1.64 m | fixed, swings | built from sizes round the game's small ceiling cup |
 | dimmer | 8 × 11 cm plate, 4 cm knob | fixed, knob turns | the game's switch plate, its toggle replaced by a knob |
 
-The game's cabinet held a radio, jars, a tin and a bottle; they are taken out, so the hutch holds only china and glass.
+The game's cabinet held a radio, jars and a tin; they are taken out, so the hutch holds only china and glass. Its square bottle became the carafe.
 
 ## Interactive
 
 - **Chairs.** Grabbable, like the kitchen's: take one by the seat or the back and pull it out from the table, or lift and carry it. It is heavy and lags a little. Tidying puts them back.
 - **China hutch** (`behaviours/hutch.gd`, sounds only). The two glass doors swing out on their hinges (up to 110°), and the drawer and the two cupboard doors below open too. The plates, glasses, carafe, vase, bowl and stacked plates inside can be taken out and carried; thrown hard, or dropped from high up, the china and glass break into chips. Let go near its place, a piece goes back. A glass door shuts with a knock and a chink of glass, a cupboard door with a dull knock. Tidying shuts everything and makes the china whole.
-- **Chandelier** (`behaviours/chandelier.gd`, built on `lamp.gd`). It is the room's light, lit at the start, its four candle bulbs glowing. Bat it with a hand or throw something at it and it swings on its chain with a jingle of glass, then settles.
+- **Chandelier** (`behaviours/chandelier.gd`, built on `lamp.gd`). It is the room's light, lit at the start, its four candle bulbs glowing. Bat it with a hand or throw something at it (the room test throws a candlestick) and it swings on its chain with a jingle of glass, then settles.
 - **Dimmer** (`behaviours/dimmer.gd`). A round knob on the wall. Twist it anticlockwise: it turns with the hand and stays where left, and every quarter of its half turn ticks and darkens the room a step (`House.dim`). At the far stop the lights and the chandelier are off. Back clockwise, they come up again. Tidying turns it back to full.
 - **Candlesticks.** Grabbable brass: lift one, carry it, set it down.
 
 ## Checks
 
-- Ceiling 2.4 to 2.5 m. Table 0.73 to 0.77 m high, 0.9 to 1.0 m wide, 1.7 to 1.9 m long. Chair 0.9 to 1.0 m tall. Hutch top 1.1 to 1.3 m wide and 1.2 to 1.4 m tall, the whole hutch 2.05 to 2.2 m high, its counter at 0.82 to 0.85 m. Candlestick 0.28 to 0.38 m.
+- Ceiling 2.4 to 2.5 m. Table 0.73 to 0.77 m high, 0.9 to 1.0 m wide, 1.7 to 1.9 m long. Chair 0.9 to 1.0 m tall. Hutch top 1.1 to 1.3 m wide and 1.2 to 1.4 m tall, the whole hutch 2.05 to 2.2 m high, its counter at 0.82 to 0.85 m. Candlestick 0.28 to 0.38 m. Carafe 0.15 to 0.2 m (its body). Dimmer plate 0.1 to 0.13 m tall.
+- The chandelier is checked by the room test, since the build's size check sees only the game's ceiling cup: its arms 0.45 to 0.6 m across, its foot 1.55 to 1.75 m off the floor (0.9 m over the cloth).
 - Five cameras: from the front hall arch to the kitchen arch, from the kitchen arch to the window, from the window to the hutch, from the north-east corner to the front hall arch, and close on the hutch.
 
 ## Open questions

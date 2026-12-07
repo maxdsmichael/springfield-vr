@@ -184,7 +184,7 @@ A prop with `"behaviour": "lamp"` lights up and goes out. No new keys: it is all
 - **What glows:** every part with `shade` or `bulb` in its name (`lamp shade`, `moving bulb`). With none, the whole prop glows.
 - **A ceiling lamp:** a lamp with `ceiling` in its name is the room's light. It starts on, and switches the whole room's lights, as a light switch does. The room's light switch, if it has one, switches the lamp too, and each follows the other. Any other lamp starts off, and stays as it is when the room goes dark.
 
-How it works is in [interactions.md](interactions.md). The gym has one of each.
+How it works is in [interactions.md](interactions.md). The gym has a floor lamp with a push button and a ceiling lamp with a pull chain. It has no dimmer: the dining room's is the example below.
 
 **A dimmer** in place of a light switch is a prop with `"behaviour": "dimmer"` and one part with a `knob` that has `turns`: `"knob": {"axis": [1, 0, 0], "turns": [0, 180]}`. At 0, where it starts, the lights are full; turned to the other stop, they are off, in four steps between. The dining room has one, on the game's switch plate.
 
