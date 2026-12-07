@@ -6,7 +6,7 @@
   "ceiling": 2.44,
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
-  "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A", "hall door": "#9B80CB", "hall knob": "#A85FA0"},
+  "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A", "hall door": "#8E63B8", "hall knob": "#F2C230"},
   "openings": [
     {"name": "upstairs hall", "wall": "north", "type": "arch", "from": 0.22, "width": 0.9, "height": 2.03, "open": true,
      "door": {"hinge": "east", "opens": "in", "max": 100, "colour": "hall door", "knob": "hall knob"}},

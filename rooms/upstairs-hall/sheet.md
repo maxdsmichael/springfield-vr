@@ -60,4 +60,8 @@ None yet.
 ## Open questions
 
 - None about the shell. The stairwell's sheet has the railing, and the empty strip of the upper floor over the front door.
-- The doors swing into the rooms, so the hall stays clear. All five hall doors are the same lavender; on the show the kids' doors may differ. Sample them from a still.
+- The doors swing into the rooms, so the hall stays clear. All six upstairs doors are the same purple with yellow knobs (changed from lavender with mauve knobs after a check: the knobs did not show). On the show the kids' doors may differ. Sample them from a still.
+
+## Shared files
+
+- `tools/test_godot.py`: the house test's frame limit goes from 40,000 to 150,000 and its time limit from 600 s to 1500 s (a new `timeout` argument to `run_godot`, 600 s by default for the other tests). With every merged room's own test it now runs about ten minutes, longer than the old limits. Nothing else changes; the lead should keep the larger numbers when merging other branches.

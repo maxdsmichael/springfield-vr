@@ -8,7 +8,7 @@
   "skirting": {"height": 0.1, "depth": 0.015},
   "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A",
               "bed": "#E8822A", "bedstead": "#7B4FA6", "pillow": "#F2EFE6", "desk": "#9C6B3F", "dresser": "#5F6FD9", "drawer": "#F2C230",
-              "cabinet": "#2B2530", "door": "#8E63B8", "knob": "#F2C230", "hall door": "#9B80CB", "hall knob": "#A85FA0"},
+              "cabinet": "#2B2530", "door": "#8E63B8", "knob": "#F2C230", "hall door": "#8E63B8", "hall knob": "#F2C230"},
   "openings": [
     {"name": "upstairs hall", "wall": "south", "type": "arch", "from": 1.42, "width": 0.9, "height": 2.03, "open": true,
      "door": {"hinge": "west", "opens": "in", "max": 100, "colour": "hall door", "knob": "hall knob"}},
