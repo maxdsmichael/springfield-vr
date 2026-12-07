@@ -270,6 +270,23 @@ class Validate(unittest.TestCase):
         self.assertTrue(any('"nope"' in p for p in problems), problems)
 
 
+class HouseLayout(unittest.TestCase):
+    """The rooms and openings the app uses to draw only what can be seen (godot/lib/room_view.gd)."""
+    def test_rooms_and_openings(self):
+        import build
+        rooms = json.loads((validate.ROOT / 'house.json').read_text(encoding='utf-8'))['rooms']
+        layout = build.house_layout(rooms)
+        self.assertEqual(sorted(layout['rooms']), sorted(rooms))
+        joined = {tuple(sorted(p['rooms'])): p for p in layout['portals']}
+        self.assertIn(('kitchen', 'tv-room'), joined)                              # an arch
+        self.assertEqual(joined[('barts-room', 'upstairs-hall')]['door'], ['barts-room', 'upstairs hall door'])   # a doorway, with its door
+        self.assertIn(('front-hall', 'stairwell'), joined)                         # up the front stairs, through the floor hole
+        self.assertIn(('basement', 'kitchen-hallway'), joined)                     # down to the basement
+        for p in layout['portals']:   # every opening is a real box, between two rooms
+            low, high = p['box']
+            self.assertTrue(all(h > l for l, h in zip(low, high)), p)
+
+
 class ApprovedShots(unittest.TestCase):
     def test_an_approved_shot_keeps_no_local_path(self):
         import check
