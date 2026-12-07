@@ -53,7 +53,8 @@ Defined in `godot/lib/layers.gd`:
 | 4 `DOORS` | doors in doorways | the body, always: a shut one stops it like a wall |
 | 12 `HAND_WORLD` | the exact shape of everything (one box for `closed` things) | hands, and things you carry |
 | 13 `ITEMS` | loose things (records, sleeves) | other items, doors |
-| 14 `MOVING` | doors and lids on hinges, drawers | hands, loose things |
+| 14 `MOVING` | drawers, wheels, hanging lamps, pictures on their nails | hands, loose things |
+| 16 `HINGED` | doors, lids and cupboard doors on hinges | loose things. Not hands: a door turns out of a hand's way itself. A latched one is on `HAND_WORLD` too |
 
 See "Things are physical" in [interactions.md](interactions.md).
 

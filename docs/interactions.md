@@ -76,7 +76,7 @@ Four more things a kind of holdable can say about itself (`holdable.gd`):
 - `locks_hand`: the hand you see locks onto the part. Cloth sets it false: the hand carries the cloth along instead.
 - `grip_at(hand)`: where the hand you see sits when it takes hold. A Carried thing puts its palm on its outside, whether the hand was inside it or a little off it, so a cup is held, not worn, and never floats beside the hand.
 - `touches(point, near)`: whether the thing is within `near` metres of a point. The fingers shut until this says yes. The default is the box round the part. A Carried thing uses its real shape.
-- `let_pass(hand, body)` and `clear_passed(body)`: for a kind whose body hands can push (a door, a leaf). The hand that holds it must not also push it, and goes on passing through until it is clear.
+- `let_pass(hand, body)` and `clear_passed(body)`: for a kind whose body hands can bump (a drawer, a leaf, a latched door). The hand that holds it must not also push it, and goes on passing through until it is clear of the whole part.
 
 A Carried thing also tells a behaviour `moving()`: how fast it was going one physics step ago, which is how hard it struck whatever it has just touched (the physics has already slowed it by then). The `squeaky` behaviour squeaks louder for a harder landing with it.
 
@@ -111,13 +111,27 @@ Physics layers, in `godot/lib/layers.gd`:
 | 1 `WORLD` | walls, floors, ceilings, the ground | (nothing: it stands still) |
 | 2 `FURNITURE` | one box per prop | (nothing) |
 | 3 `STEPS` | the slope over a flight of stairs, for the body | (nothing) |
-| 4 `DOORS` | doors in doorways, for the body (they are on `MOVING` too) | (nothing) |
+| 4 `DOORS` | doors in doorways, for the body (they are on `HINGED` too) | (nothing) |
 | 12 `HAND_WORLD` | the exact shape of everything fixed | (nothing) |
-| 13 `ITEMS` | loose things | `WORLD`, `HAND_WORLD`, `ITEMS`, `MOVING` |
-| 14 `MOVING` | doors and other things on a joint | `ITEMS`, `HANDS` |
+| 13 `ITEMS` | loose things | `WORLD`, `HAND_WORLD`, `ITEMS`, `MOVING`, `HINGED` |
+| 14 `MOVING` | drawers, wheels, hanging lamps, pictures on their nails: things on a joint that hands bump | `ITEMS`, `HANDS` |
+| 16 `HINGED` | doors, lids and cupboard doors on a hinge. Latched, also `HAND_WORLD` | `ITEMS` |
 | 18 `HANDS` | the hands you see (XR Tools' own layer) | `HAND_WORLD`, `MOVING` |
 
-A door knocks loose whatever it swings into, and pushes it: a chair left in front of the fridge is shoved aside. It strikes the thing as fast as its face moves there: slowly by the hinge, fast at the free edge. So a glass standing just behind a cupboard's glass door is nudged as the door opens, and stays whole. A hand that has just let go of a door passes through it until it is clear, so drawing your hand back doesn't drag the door along.
+A door knocks loose whatever it swings into, and pushes it: a chair left in front of the fridge is shoved aside. It strikes the thing as fast as its face moves there: slowly by the hinge, fast at the free edge. So a glass standing just behind a cupboard's glass door is nudged as the door opens, and stays whole.
+
+**Hands and doors** (decision I7). The hand you see never bumps into a door, a lid or a cupboard door as a physics body. It used to, and a light door hit by a hand that had jumped into it (letting go, or catching up with your real hand) was flung open and slammed back. Now:
+
+- **A latched door is a wall** to hands. It is on `HAND_WORLD` while it is frozen, and only then.
+- **Held, it follows your hand round its hinge**, as before. The hand you see stays on it.
+- **An open hand pushes it.** Each step a door near a hand looks at the hand's three balls (the ones cloth feels, `Hands.add_pusher`) and turns just far enough to keep them out of it, at the speed your real hand goes round the hinge. So a gentle palm nudges a door gently. A push by the hinge counts as if it were 35 cm out, so it can't fling the door.
+- **A hand that has just let go pushes nothing** until it is back out on the side it held the door from. Pushed past its stop, your hand may be right through the door; drawing it back doesn't drag the door shut. A ball that jumps into the door (more than 10 cm in one step) is the same.
+- **Let go, a door swings on no faster than your hand was going.** A hand that stopped and let go leaves the door where it is.
+- **Through a shut door, the hand you see stays on your side** of it, against it, until your real hand comes back (`Player`, `THROUGH_DOOR`).
+- **What rides on a door** (its knobs, the lock, a cupboard's handle, a dryer's window) is part of its body, so it moves and is solid with the door.
+- **Costs nothing at rest.** Each step the player looks for doors within 30 cm of each hand you see (`Player._feel_hinges`) and tells them (`Hinge.feel`). Only those wake to watch the balls.
+
+A picture on its nail turns about a line that runs out of its face, not along it. It can't be flung, so hands still bump it the old way, on `MOVING`.
 
 A door doesn't bump into walls or other doors: its joint's limits stop it, which is cheaper and can't jam. A latched door is frozen: it costs nothing and only a hand opens it. A hinge that is latched, or standing open at rest, does no work each frame: its body sleeps, and a hand or a thrown thing that pushes it wakes it. A drawer is the same: it doesn't bump into its own cupboard, its joint stops it, and shut or at rest it does no work.
 
@@ -125,8 +139,8 @@ A door doesn't bump into walls or other doors: its joint's limits stop it, which
 
 A door in a doorway is a `Door` (`godot/lib/interact/door.gd`): a Hinge with a few things more, all from the spec ([room-spec.md](room-spec.md), "Doors"). A door that isn't in a room's wall (one across the head of a flight, a closet built from boxes) is a part with `"door"` in its hinge, and its knobs ride on it ([room-spec.md](room-spec.md), "Split parts"): it is the same `Door`.
 
-- **Taken by its knob.** A hand within reach of either knob takes it. While it stands open, its free edge is a handle too. A hand on the thumb-turn takes the thumb-turn.
-- **It and the body.** The door is also on the `DOORS` layer, which the walking body always feels. Shut and latched, it stops you like a wall, and you can't lean through it. Open, it is a body on a joint, so walking into it pushes it aside (XR Tools pushes what it bumps), and swung into you it stops at you. You are never shut in: it can't latch while you stand in its way.
+- **Taken by its knob.** A hand within reach of either knob takes it, and the hand you see goes onto the knob, where your real hand is (`Door.grip_at`); reaching for a shut door, its fingers met the face 7 cm short. While it stands open, its free edge is a handle too. A hand on the thumb-turn takes the thumb-turn.
+- **It and the body.** The door is also on the `DOORS` layer, which the walking body always feels. Shut and latched, it stops you like a wall, and you can't lean through it. Open, it is a body on a joint, so walking into it pushes it aside (XR Tools pushes what it bumps), and swung into you it stops at you. You are never shut in: it can't latch while you stand in its way. Pulled toward where you stand, a held door stops at you: it never shoves you, which would slide your view.
 - **Sounds.** `door_latch` when it latches, `door_creak` once each time it swings faster than about 70 degrees a second, `door_rattle` when the knob of a locked door is tried, and `knob_chunk` when the thumb-turn reaches either stop.
 - **The lock** is a `Knob` with two stops, `[0, 90]`, riding on the door. Turned past halfway, `locked()` is true, and a shut door won't open: the hand holds the knob and nothing moves. Unlocked while the hand is still on it, the door comes with the hand at once.
 - **Tidy the room** puts it back at its `start` angle, unlocked.
@@ -184,7 +198,7 @@ Anything that strikes something calls `Holdable.strike(body, by, at, speed)` wit
 
 So a TV that changes channel when shot is one small function in `tv.gd`, with no knowledge of guns.
 
-Hands don't shove loose things about: they pass through them and take them. That keeps small things easy to pick up. Doors do feel hands.
+Hands don't shove loose things about: they pass through them and take them. That keeps small things easy to pick up. Doors do feel hands: they turn out of their way (above).
 
 ## What a behaviour still does
 
@@ -301,6 +315,11 @@ Check these in the headset after changing anything about grabbing. They describe
 - Swing it hard: it creaks once. Throw something at an open door: it swings.
 - Walk into a shut door: it stops you. Walk into an open one: it gives way.
 - Turn the thumb-turn a quarter: the shut door won't open, and its knob rattles. Turn it back and it opens. "Tidy the room" shuts and unlocks it.
+- Reach for a knob: the hand you see closes on the knob itself, not on the door's face short of it.
+- Pull a door toward you, push it away, walk it round, let go mid-swing: it never kicks, slams back into your hand, or flies off faster than your hand moved it. Draw your hand back after letting go: the door stays.
+- Push an open door with an open hand: it swings away at the speed of your hand. Push a shut one: the hand you see stops at it and stays on your side.
+- Pull a door toward where you stand: it stops at you, and your view doesn't slide.
+- The same for a cupboard door, the fridge, a mirror cabinet and a toy box lid.
 
 **Drawers**
 - Take a drawer by its front and pull: it comes out with the hand, along its line only, and stops at its end with a soft knock. Let go while pulling and it runs on a little.
@@ -353,7 +372,7 @@ Check these in the headset after changing anything about grabbing. They describe
 
 - `python tools/test_godot.py` runs two tests in Godot, and `python -m unittest discover tools` runs them too when Godot is set up:
   - `godot/tests/test_interact.gd` checks each shared part alone, with fake hands in real physics. Add a check there for every new kind of holdable.
-  - `godot/tests/test_house.gd` drives the built house: it lifts the record lid, pulls a sleeve from the album and a disc from the sleeve, plays it, opens the fridge, lifts a chair and turns a TV knob. Add to it when a behaviour gains something a hand does. Then it runs each room's own test, `godot/tests/rooms/<room>.gd` ([how to write one](../godot/tests/rooms/README.md)): that is where a room's own doors, drawers and buttons are walked through.
+  - `godot/tests/test_house.gd` drives the built house: it lifts the record lid, pulls a sleeve from the album and a disc from the sleeve, plays it, opens the fridge, lifts a chair and turns a TV knob. Add to it when a behaviour gains something a hand does. Then it runs each room's own test, `godot/tests/rooms/<room>.gd` ([how to write one](../godot/tests/rooms/README.md)): that is where a room's own doors, drawers and buttons are walked through. `door-hands.gd` there is not a room: it pushes and pulls a few doors, a cupboard and a lid with the player's real hands, and checks nothing kicks or snags (`--room door-hands` runs it alone).
 - **The gym** (`rooms/gym/`) is a small test room: two cupboards (hinges), a block and a brick to carry and throw, three steps up to a platform, a floor lamp with a push button, a ceiling lamp with a pull chain, a chest of three drawers (slides) with a block in the top one, a wheel on the west wall that spins, and a door with a lock in its south wall, which opens outward onto an alcove. `test_interact.gd` loads the built gym to check its door, its drawers and its wheel, so build the gym (`python tools/build.py gym`) after changing how doors, drawers or spinning parts are built. It should have one of each shared part, and still lacks a knob, a swinging thing, cloth and a tap. It isn't part of the house and loads alone:
   - on a PC: `godot --path godot -- --gym`
   - on the Quest: put an empty file called `gym` in the app's folder on the headset, beside `episodes` and `music`. Remove it to get the house back.
