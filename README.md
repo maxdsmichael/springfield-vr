@@ -31,7 +31,7 @@ Click a place to open or close it.
 <!-- status:start -->
 
 <details open>
-<summary><b>The Simpsons' house</b> — 18 rooms: 18 shells, 2 designed, 2 furnished, 1 working</summary>
+<summary><b>The Simpsons' house</b> — 18 rooms: 18 shells, 17 designed, 17 furnished, 16 working</summary>
 
 Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)), which settles the final list. Every room's name links to its sheet.
 
@@ -41,14 +41,14 @@ Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)
 |---|:-:|:-:|:-:|:-:|:-:|---|
 | [TV room](rooms/tv-room/sheet.md) | ✅ | ✅ | ✅ | ✅ | 🔶 | Other records and books on the shelf |
 | [Kitchen](rooms/kitchen/sheet.md) | ✅ | ✅ | ✅ | 🔶 | 🔶 | Sink, dishwasher, stove knobs, insides of the cupboards and the fridge |
-| [Living room](rooms/living-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Dining room](rooms/dining-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Front hall and stairs](rooms/front-hall/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Kitchen hallway](rooms/kitchen-hallway/sheet.md) | ✅ |  |  |  |  | A design sheet; the basement stairs |
-| [Half bath](rooms/half-bath/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Rumpus room](rooms/rumpus-room/sheet.md) | ✅ |  |  |  |  | A design sheet. The classic pink version |
-| [Garage](rooms/garage/sheet.md) | ✅ |  |  |  |  | A design sheet; the big door; its own colours |
-| [Basement](rooms/basement/sheet.md) | ✅ |  |  |  |  | A design sheet; stairs to reach it; its own colours |
+| [Living room](rooms/living-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: piano height, a sofa |
+| [Dining room](rooms/dining-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: the bare east wall, rug |
+| [Front hall and stairs](rooms/front-hall/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: coats read as flat sheets |
+| [Kitchen hallway](rooms/kitchen-hallway/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: the hall is too narrow for the basement stairs |
+| [Half bath](rooms/half-bath/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: a real toilet model |
+| [Rumpus room](rooms/rumpus-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: carpet X's, one arch |
+| [Garage](rooms/garage/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: bring it forward under Maggie's room |
+| [Basement](rooms/basement/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: sampled concrete colours |
 
 **Upstairs**
 
@@ -56,14 +56,14 @@ The stairs in the front hall lead up to them.
 
 | Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
 |---|:-:|:-:|:-:|:-:|:-:|---|
-| [Upstairs hall](rooms/upstairs-hall/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Stairwell and landing](rooms/stairwell/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Homer and Marge's bedroom](rooms/parents-bedroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Homer and Marge's bathroom](rooms/parents-bathroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Bart's room](rooms/barts-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Lisa's room](rooms/lisas-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Maggie's room](rooms/maggies-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Bathroom](rooms/bathroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
+| [Upstairs hall](rooms/upstairs-hall/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: redrawn pictures |
+| [Stairwell and landing](rooms/stairwell/sheet.md) | ✅ |  | 🔶 |  |  | Banisters are in. A sheet; the unused strip over the front door |
+| [Homer and Marge's bedroom](rooms/parents-bedroom/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: armchair, ceiling light |
+| [Homer and Marge's bathroom](rooms/parents-bathroom/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: a washbasin |
+| [Bart's room](rooms/barts-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: curtains, ceiling light |
+| [Lisa's room](rooms/lisas-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: her own colours, cloth curtains |
+| [Maggie's room](rooms/maggies-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: toy shelves, nursery colours |
+| [Bathroom](rooms/bathroom/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough |
 
 </details>
 
