@@ -22,8 +22,8 @@ extends RefCounted
 const KINDS := {
 	"wood": {"density": 40.0, "bounce": 0.2, "friction": 0.6, "sound": "wood"},
 	"metal": {"density": 150.0, "bounce": 0.15, "friction": 0.4, "sound": "metal"},
-	"glass": {"density": 400.0, "bounce": 0.1, "friction": 0.4, "sound": "glass", "breaks": 3.0},
-	"ceramic": {"density": 500.0, "bounce": 0.1, "friction": 0.5, "sound": "glass", "breaks": 3.5},
+	"glass": {"density": 400.0, "bounce": 0.1, "friction": 0.4, "sound": "glass", "breaks": 4.5},
+	"ceramic": {"density": 500.0, "bounce": 0.1, "friction": 0.5, "sound": "glass", "breaks": 5.0},
 	"plastic": {"density": 80.0, "bounce": 0.35, "friction": 0.5, "sound": "plastic"},
 	"rubber": {"density": 300.0, "bounce": 0.8, "friction": 0.9, "sound": "soft"},
 	"paper": {"density": 100.0, "bounce": 0.05, "friction": 0.6, "sound": "soft"},

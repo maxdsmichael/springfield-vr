@@ -1,9 +1,16 @@
 # A piece of cloth: a curtain, a rag. It is real cloth physics (a soft body), so it hangs in folds,
-# gives when a hand or a thrown thing goes through it, and can be taken by any spot and carried.
+# gives when a thrown thing goes through it, and can be taken by any spot and carried.
+#
+# Hands push it with three balls each, solid only to cloth (lib/pusher.gd): cloth is a net of
+# points, and a hand's own thin shapes go between them. A curtain hangs a little off its wall or
+# window, so a hand knocks it back. It is solid to hands just behind (its backing), so the hand
+# rests on it and does not go on into the window. And it keeps a hand's balls from pinning it
+# against what is behind it, which would squeeze it out past the hand (_keep_off).
 #
 # Two sorts:
-#   "curtain"  hangs by its top edge for good. Pull it and let go, and it falls back. It never goes
-#              further back than the back of its pattern: what it hangs in front of (a wall, a window).
+#   "curtain"  hangs by its top edge for good, on rings that slide along its rail: push or pull it
+#              aside and it gathers there and stays. It never goes further back than the back of its
+#              pattern: what it hangs in front of (a wall, a window).
 #   "rag"      is folded over a rail until a hand takes it or something knocks it; from then on it is
 #              loose, and lies where it lands. The spec says where the rail is ("rail"), and the rag
 #              lies on top of it, a flap behind and the rest in front.
@@ -14,7 +21,7 @@ class_name Cloth
 extends Holdable
 
 const WEAVE := 0.06          # metres between the points of the cloth: finer looks better and costs more.
-                             # It must stay near the size of the ball in a palm (Hands.PALM_SIZE), or hands slip through
+                             # It must stay under 1.4 times the size of a hand's balls (Hands.PUSH), or hands slip through
 const PLEAT := 0.012         # how far alternate columns stand out, so a hanging cloth shows folds
 const SWINGS := 1.5          # seconds a rag swings after the door it hangs on has stopped
 const KNOCKED := 0.12        # a rag pushed this far out of place comes off its rail
@@ -27,7 +34,15 @@ const BEHIND := 0.45         # how much of a rag hangs behind its rail, as a sha
 const CLEAR := 0.005         # metres: how far a folded rag stands off its rail, front and back
 const LIFT := 0.006          # metres: it is drawn this far above its points, clear of what it lies on
 const LIGHTEST := 0.1        # kilograms: a lighter cloth than this flutters about
+const BRUSHES := 0.002       # metres a step: a hand moving along the wall faster than this draws the curtain it touches
+const SLACK := 0.02          # metres: a curtain's ring slides once the cloth under it hangs this far to one side
+const GATHERS := 0.02        # metres: how close together its rings bunch up
 const BACKSTOP := 0.4        # metres: how thick the block behind a curtain is. Thick, so no point swings through in one step
+const HANGS_OFF := 0.05      # metres: how far a curtain hangs in front of what is behind it: its room to be knocked back
+const GAP := 0.01            # metres: the room a hand's ball leaves the cloth, between itself and what is behind a curtain.
+                             # With a ball's size it must come to more than HANGS_OFF + PLEAT, or a fast hand's ball gets behind the cloth
+const IN_WALL := 0.2         # metres: a ball this far behind a curtain is not a hand pressing on it: it is out of the window
+const BACKING := 0.1         # metres: how thick the slab behind a curtain that stops hands is
 
 var soft: SoftBody3D
 var rag := false
@@ -52,6 +67,11 @@ var _on_part := []           # where each pin is on that part, in the part's fra
 var _on_was: Transform3D     # where that part was last step
 var _swung := 0.0            # seconds since that part last moved: a rag swinging on an opening door has not been knocked
 var _foot_rest: Vector3
+var _wall: Vector3           # a point on the back of the pattern: a curtain goes no further back
+var _pushed := {}            # a hand's ball near a curtain, by id -> where it was last step
+var _rings: Array[float] = []   # how far along the rail each of a curtain's pins is, metres
+var _slid := false           # a ring has moved this step
+var _backing: CollisionShape3D   # what stops a hand behind a curtain: as wide as the curtain is drawn
 
 
 # `on` is the part it hangs on, when that part moves (a rag on an oven door's bar): its pins go along.
@@ -72,6 +92,9 @@ static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null, rail 
 	cloth._across[wide] = box.size[wide]
 	cloth._down = Vector3(0, -box.size.y, 0)
 	cloth._corner = Vector3(box.position.x, box.end.y, box.position.z) + cloth._out * box.size[thin] / 2.0
+	cloth._wall = box.get_center() - cloth._out * box.size[thin] / 2.0
+	if not cloth.rag:
+		cloth._corner[thin] = cloth._wall[thin] + cloth._out[thin] * HANGS_OFF
 	if cloth.rag:   # folded over its rail: it lies on the rail's top and hangs just clear of its front and back
 		var over := rail if rail.has_volume() else box
 		cloth._fold = over.size[thin] + 2.0 * CLEAR
@@ -89,7 +112,6 @@ static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null, rail 
 	cloth._paint.set_shader_parameter("lift", LIFT)
 	cloth._paint.set_shader_parameter("picture", _drawing(Matter.colour_of(pattern), Vector2(box.size[wide], drop), 0 if cloth.rag else roundi(box.size[wide] / 0.08)))   # no fold strokes on a rag: one would run over the rail and look like a slit
 	pattern.visible = false
-	pattern.add_child(cloth)
 	if not cloth.rag:   # a window has no wall in it, and a swinging cloth's points go through a thin one: a thick block, felt only by cloth
 		var stop := StaticBody3D.new()
 		stop.collision_layer = Layers.PUSHERS
@@ -100,6 +122,15 @@ static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null, rail 
 		stop.add_child(block)
 		pattern.add_child(stop)
 		stop.global_transform = Transform3D(Basis.IDENTITY, box.get_center() - cloth._out * (box.size[thin] + BACKSTOP) / 2.0)
+		var back := StaticBody3D.new()   # and a slab that stops hands, or one would go on into the window and leave the cloth behind
+		back.collision_layer = Layers.HAND_WORLD
+		back.collision_mask = 0
+		cloth._backing = CollisionShape3D.new()
+		cloth._backing.shape = BoxShape3D.new()
+		back.add_child(cloth._backing)
+		pattern.add_child(back)
+		back.global_transform = Transform3D.IDENTITY
+	pattern.add_child(cloth)   # last: in the tree it hangs itself at once, and puts its backing in place
 	return cloth
 
 
@@ -163,9 +194,10 @@ func _hang() -> void:
 	soft.mesh = st.commit()
 	soft.material_override = _paint
 	soft.top_level = true   # its points live in the world, wherever the prop it belongs to stands
-	soft.collision_layer = Layers.MOVING
-	# Hands push it from either side, and so do thrown things. A curtain stops at the walls. A rag, once
-	# off its rail, also lies on the floor and the furniture.
+	soft.collision_layer = 0   # nothing looks for it. On MOVING, the solid hand would press it against the wall, and squeeze it out past itself
+	# A hand's balls and thrown things push it from either side, and it stops at the block behind it
+	# (both PUSHERS). A curtain stops at the walls. A rag, once off its rail, also lies on the floor
+	# and the furniture.
 	soft.collision_mask = Layers.PUSHERS | Layers.ITEMS | (0 if rag else Layers.WORLD)
 	var kind: Dictionary = Matter.KINDS.cloth   # how all cloth hangs is one line there
 	soft.total_mass = maxf(_across.length() * _down.length() * rows / _rows * kind.sheet, LIGHTEST)
@@ -181,6 +213,8 @@ func _hang() -> void:
 		for column in _columns:
 			_pins.append(pinned_row * _columns + column)
 			soft.set_point_pinned(_pins.back(), true)
+	_rings.assign(range(_columns).map(func(column: int) -> float: return _across.length() * column / (_columns - 1.0)))
+	_back()
 	_on_part = _pins.map(func(pin): return _on.global_transform.affine_inverse() * soft.get_point_transform(pin)) if _on else []
 	_foot = (rows - 1) * _columns + _columns / 2
 	_foot_rest = _corner + _across * (_columns / 2) / (_columns - 1.0) + _down
@@ -195,11 +229,8 @@ func tidy() -> void:
 
 
 func reach(point: Vector3) -> float:
-	if not loose:   # cheap first: how far from the sheet as it hangs
-		var from_corner := point - _corner
-		var on_sheet := _corner + _across * clampf(from_corner.dot(_across) / _across.length_squared(), 0.0, 1.0) + _down * clampf(from_corner.dot(_down) / _down.length_squared(), 0.0, 1.0)
-		if point.distance_to(on_sheet) > NEAR:
-			return point.distance_to(on_sheet)
+	if not loose and _off_sheet(point) > NEAR:   # cheap first
+		return _off_sheet(point)
 	return point.distance_to(soft.get_point_transform(_nearest(point)))
 
 
@@ -260,8 +291,91 @@ func _physics_process(_dt: float) -> void:
 		_on_was = _on.global_transform
 		for i in _pins.size():
 			PhysicsServer3D.soft_body_move_point(soft.get_physics_rid(), _pins[i], _on.global_transform * _on_part[i])
+	if not rag:
+		_keep_off()
+	if _point >= 0 and not rag and _on == null:
+		_follow()
+	if _slid:   # its pins go where its rings went
+		_slid = false
+		_back()
+		for column in _columns:
+			PhysicsServer3D.soft_body_move_point(soft.get_physics_rid(), _pins[column], _corner + _across.normalized() * _rings[column])
 	if rag and not loose and (_on == null or _swung > SWINGS) and out_of_place() > KNOCKED:
 		_come_off()
+
+
+# A hand's balls (lib/pusher.gd) near a curtain. They are solid to cloth, and one that pinned cloth
+# against the block behind the curtain would squeeze it out past the hand. So a ball is kept far
+# enough in front of that block for the cloth to lie between them, however far into the wall or the
+# window the hand you see has gone. And a ball that touches the curtain while it moves along the
+# wall shoves the rings ahead of it along the rail: a hand run along the wall draws the curtain.
+func _keep_off() -> void:
+	var holding: Node3D = Hands.collision_hand(holder) if holder else null
+	var along := _across.normalized()
+	for ball: Pusher in get_tree().get_nodes_in_group(Hands.PUSHERS):
+		var id := ball.get_instance_id()
+		var now := ball.global_position
+		if _off_sheet(now) > NEAR:
+			_pushed.erase(id)
+			continue
+		var depth := (now - _wall).dot(_out)
+		if depth > -IN_WALL and depth < Hands.PUSH + GAP:
+			now += _out * (Hands.PUSH + GAP - depth)
+			ball.global_position = now
+		var from: Vector3 = _pushed.get(id, now)
+		_pushed[id] = now
+		var moved := (now - from).dot(along)
+		if _on or (holding and holding.is_ancestor_of(ball.spot)) or (now - _corner).dot(_out) > Hands.PUSH + 0.03:   # the hand that holds it draws it by _follow
+			continue
+		if absf(moved) > BRUSHES and absf(moved) < NEAR and absf(moved) > absf((now - from).dot(_out)):
+			var middle := (now - _corner).dot(along)
+			for column in _columns:
+				var ahead := (_rings[column] - middle) * signf(moved)
+				if ahead > 0.0 and ahead < Hands.PUSH:
+					_shove(column, middle + Hands.PUSH * signf(moved))
+
+
+# What stops a hand behind a curtain reaches as far along the rail as the curtain's rings do.
+func _back() -> void:
+	if _backing:
+		var along := _across.normalized()
+		var from: float = _rings.min()
+		var to: float = _rings.max()
+		_backing.shape.size = (along * maxf(to - from, 0.01) + _down + _out * BACKING).abs()
+		_backing.global_position = _corner + along * (from + to) / 2.0 + _down / 2.0 - _out * (HANGS_OFF + BACKING / 2.0)
+
+
+# Held by a hand, a curtain's ring slides along the rail to above where the cloth is taken, and
+# shoves or draws the others as it goes.
+func _follow() -> void:
+	var column := _point % _columns
+	var hangs := (soft.get_point_transform(_point) - _corner).dot(_across.normalized()) - _rings[column]
+	if absf(hangs) > SLACK:
+		_shove(column, _rings[column] + (hangs - signf(hangs) * SLACK) * 0.5)
+
+
+# One ring goes to a place on the rail. The rings ahead of it are pushed along, no closer together
+# than GATHERS, and the end of the rail stops them. Those behind are drawn after it, when the cloth
+# between them is at full stretch.
+func _shove(column: int, to: float) -> void:
+	var way := 1 if to > _rings[column] else -1
+	var spread := _across.length() / (_columns - 1.0)
+	var last := _columns - 1 if way > 0 else 0
+	var stop := (_across.length() if way > 0 else 0.0) - GATHERS * (last - column)   # with every ring ahead bunched at the end
+	_rings[column] = minf(to, stop) if way > 0 else maxf(to, stop)
+	_slid = true
+	for ahead in range(column + way, last + way, way):
+		if (_rings[ahead] - _rings[ahead - way]) * way < GATHERS:
+			_rings[ahead] = _rings[ahead - way] + GATHERS * way
+	for behind in range(column - way, _columns - 1 - last - way, -way):
+		if (_rings[behind + way] - _rings[behind]) * way > spread:
+			_rings[behind] = _rings[behind + way] - spread * way
+
+
+# How far a point is from the sheet as it hangs.
+func _off_sheet(point: Vector3) -> float:
+	var from_corner := point - _corner
+	return point.distance_to(_corner + _across * clampf(from_corner.dot(_across) / _across.length_squared(), 0.0, 1.0) + _down * clampf(from_corner.dot(_down) / _down.length_squared(), 0.0, 1.0))
 
 
 # How far its hem is from where it hangs at rest, metres.
