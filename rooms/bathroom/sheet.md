@@ -70,7 +70,7 @@ None.
 
 ## Sounds
 
-All made by `tools/sounds/bathroom.py`. The toilet's (`toilet_flush`, `toilet_refill`, `toilet_clack`) are the half bath's, the running water is the shared `water_run`, and the door's are the doors part's.
+All three are now Kenney recordings (`godot/sounds/CREDITS.md`). The toilet's (`toilet_flush`, `toilet_refill`, `toilet_clack`) are the half bath's, the running water is the shared `water_run`, and the door's are the doors part's.
 
 | Sound | What it is |
 |---|---|

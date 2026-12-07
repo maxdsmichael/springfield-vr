@@ -68,6 +68,6 @@ None. (The bag's scribbled face is from the show's own drawing of it.)
 
 ## Sounds
 
-- `punching_bag_thump`: a fist on the heavy bag, a deep dull boom with a leather slap. Made by tools/sounds/rumpus-room.py.
-- `toy_box_creak`: the toy box lid's hinge, a short dry creak. Made by tools/sounds/rumpus-room.py.
-- `toy_box_shut`: the lid coming down, a hollow wooden thud and a rattle of toys. Made by tools/sounds/rumpus-room.py.
+- `punching_bag_thump`: a fist on the heavy bag, a deep dull boom with a leather slap. Now a Kenney recording (`godot/sounds/CREDITS.md`), in three takes.
+- `toy_box_creak`: the toy box lid's hinge, a short dry creak. Now a Kenney recording (`godot/sounds/CREDITS.md`).
+- `toy_box_shut`: the lid coming down, a hollow wooden thud and a rattle of toys. Now a Kenney recording (`godot/sounds/CREDITS.md`).

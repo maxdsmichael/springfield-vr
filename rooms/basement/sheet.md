@@ -77,7 +77,7 @@ None.
 
 ## Sounds
 
-All made by `tools/sounds/basement.py`.
+Made by `tools/sounds/basement.py`, except `laundry_shut` and `laundry_drum`, which are now Kenney recordings (`godot/sounds/CREDITS.md`).
 
 | Sound | What it is |
 |---|---|
