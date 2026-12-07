@@ -933,8 +933,11 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
     for b in spec.get('boxes', []):
         lo, hi = Vector(b['box'][0]), Vector(b['box'][1])
         foot = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))   # its own origin, so a "grabbable" box turns about itself
-        link(scene, b['name'], box_mesh(b['name'], lo - foot, hi - foot, M[b['colour']]), foot,
-             kind='wall' if b.get('wall') else 'prop', tag=b.get('tag', 'fixed'), solid=True, closed=True)
+        ob = link(scene, b['name'], box_mesh(b['name'], lo - foot, hi - foot, M[b['colour']]), foot,
+                  kind='wall' if b.get('wall') else 'prop', tag=b.get('tag', 'fixed'), solid=True, closed=True)
+        for key in ('material', 'mass'):   # a grabbable box made of something other than wood: a folded towel is cloth
+            if key in b:
+                ob[key] = b[key]
         note(b['name'], b['box'][0], b['box'][1], b.get('tag', 'fixed'))
 
     faces = {'south': (Vector((1, 0, 0)), Vector((0, -1, 0))), 'north': (Vector((1, 0, 0)), Vector((0, 1, 0))),
