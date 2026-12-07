@@ -27,6 +27,8 @@ Everything about how grabbing *feels* is in this one file: how hard to squeeze, 
 
 A behaviour can pass a hand from one thing to another with `app.grabber.take(hand, thing)` and `app.grabber.release(hand)`. A sleeve sliding out of the album does this: the hand holds the sleeve-in-its-pocket, and when it comes free, the loose sleeve.
 
+A held thing that does something when you pull the trigger asks `app.grabber.pulling_trigger(hand)`, so no behaviour reads a controller itself. Lisa's saxophone plays this way. A hand holding the thing by its trigger alone has it pulled all the time. Tests swap in a fake with `app.grabber.trigger`, as they do the squeeze.
+
 An open, empty hand feels a small tick when something comes within reach. A hand pointing at the menu takes nothing.
 
 ## Holdables
@@ -303,6 +305,11 @@ Check these in the headset after changing anything about grabbing. They describe
 **Garage**
 - Press the red button by the house door: the opener hums and the big door goes up its tracks, bending round onto the ceiling, and stops flat overhead with a clunk. Press again: it comes down and stops with a thud. Pressed while it moves, it stops; the next press sends it back. Throw something at the button: it presses it. "Tidy the room" shuts the door.
 - The tools come off the pegboard and the bench's backboard in the hand; "Tidy the room" hangs them back.
+
+**Lisa's room**
+- Take a book on the top shelf by its spine and pull: it slides out toward you and stops; push it back and it closes itself. Take a book from the bottom shelf: it comes right out; let it go at its gap and it goes back in.
+- Turn the globe: it ticks round and spins on.
+- Take the saxophone, lift its mouthpiece to your mouth and pull the trigger: a note, and more while you keep pulling. Let go of the trigger, or lower it, and it stops. Away from your mouth the trigger does nothing.
 
 **Light switches**
 - Touch one with a fingertip, or throw something at it: the room goes dark, or light again. The TV picture stays bright. The plate turns over, outline and all.

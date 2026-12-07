@@ -73,6 +73,13 @@ Provisional: picked from the game's garage and real concrete, not yet sampled fr
 
 Sampled from clean frames of the episodes named (the median of a patch of flat colour, no lines): S08E18 "Homer vs. the Eighteenth Amendment", where Homer brews beer in the basement, and S02E09 "Itchy & Scratchy & Marge", the one clear look at his workbench and pegboard. Season 2 is outside the 3-8 range and drawn a little dimmer, but no later episode in the search showed the bench. Neither episode shows the laundry or the furnace clearly, so those stay picked.
 
+### Lisa's room
+
+| Where | Colour | Note |
+|---|---|---|
+| Rug | `#C9779F` | a dusty rose; the game's hot pink outshone everything in the room |
+| Chest of drawers | `#C77BD0` and `#8E63B8` | lilac with purple drawers, the door's purple |
+
 Props keep the game palette's colours unless a spec repaints them. These picks are provisional. Samples from clean season 3–8 frames should replace them, and a PR doing that is welcome.
 
 ## Lines
