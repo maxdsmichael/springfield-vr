@@ -17,7 +17,7 @@ const CASES := [   # part, room
 	["moving basement door", "kitchen-hallway"],
 	["moving fridge door", "kitchen"],
 	["moving cabinet door", "bathroom"],
-	["moving toy box lid", "barts-room"],
+	["moving toy box lid", "rumpus-room"],   # not Bart's: his lid falls shut by itself (toy_chest.gd)
 ]
 const SLACK := 0.6   # radians a second: how much faster than the hand a door may turn, let go
 const STRETCH := 1.25
@@ -35,21 +35,31 @@ class Watch extends Node:
 	var h: Hinge
 	var c: XRController3D
 	var fastest_free := 0.0    # radians a second: the fastest the door turned while no hand held it
-	var fastest_hand := 0.0    # radians a second: the fastest the hand went round the hinge
-	var _hand_was := NAN
+	var fastest_hand := 0.0    # radians a second: the fastest any part of the hand went round the hinge
+	var _was := {}             # where each part of the hand was round the hinge last step
 
 	func reset() -> void:
 		fastest_free = 0.0
 		fastest_hand = 0.0
-		_hand_was = NAN
+		_was.clear()
+
+	# The hand's own middle, and the balls it pushes with (the palm, knuckles and fingers), on your real hand.
+	func _parts() -> Dictionary:
+		var at := {c: c.global_position}
+		for ball in Hands.collision_hand(c).get_children():
+			if ball is Pusher:
+				at[ball] = h._real(ball)
+		return at
 
 	func _physics_process(dt: float) -> void:
 		if h == null:
 			return
-		var a: float = h._hand_angle(c)
-		if not is_nan(_hand_was):
-			fastest_hand = maxf(fastest_hand, absf(wrapf(a - _hand_was, -PI, PI)) / dt)
-		_hand_was = a
+		var now := _parts()
+		for part in now:
+			var turn: float = h._turn_of(now[part])
+			if _was.has(part):
+				fastest_hand = maxf(fastest_hand, absf(wrapf(turn - _was[part], -PI, PI)) / dt)
+			_was[part] = turn
 		if h.holder == null and not h.body.freeze:
 			fastest_free = maxf(fastest_free, absf(h.body.angular_velocity.dot(h._axis)))
 
@@ -72,7 +82,7 @@ func run(tt: Node) -> void:
 			continue
 		label = "%s %s" % [case[1], case[0]]
 		watch.h = h
-		await _stand(_grab(_pull_side()) + _out(_pull_side()) * 1.2)
+		await _stand_clear()
 		await _pull_back()
 		await _pull_and_slide()
 		await _walk_round()
@@ -179,9 +189,10 @@ func _palm_shut() -> void:
 	var s := _pull_side()
 	var at := _face_point(s)
 	var n := _out_now(s)
-	c.global_basis = Basis.looking_at(-n, _up(n))
-	c.global_position = at + n * 0.3
-	await t._frames(15)
+	var back := 0.3   # as far out as there is room for a hand (a lid's face, open, leans toward the wall behind it)
+	while back > 0.1 and not _room_for_hand(at + n * back):
+		back -= 0.04
+	await _put(at + n * back, n)
 	var before := h.angle()
 	watch.reset()
 	await t._go(c, at - n * 0.15, 30)
@@ -218,9 +229,7 @@ func _palm_push() -> void:
 	var s := _push_side()
 	var at := _face_point(s)
 	var n := _out_now(s)
-	c.global_basis = Basis.looking_at(-n, _up(n))
-	c.global_position = at + n * 0.3
-	await t._frames(15)
+	await _put(at + n * 0.3, n)
 	watch.reset()
 	await t._go(c, at - n * 0.25, 40)
 	await t._frames(30)
@@ -255,9 +264,7 @@ func _palm_into_shut() -> void:
 	var s := _push_side()
 	var n := _out(s)
 	var at := _mid() + n * _half() + Vector3(0, 0.1, 0)
-	c.global_basis = Basis.looking_at(-n, _up(n))
-	c.global_position = at + n * 0.3
-	await t._frames(15)
+	await _put(at + n * 0.3, n)
 	var through := 0
 	for i in 30:
 		c.global_position = (at + n * 0.3).lerp(at - n * 0.35, (i + 1) / 30.0)
@@ -278,7 +285,12 @@ func _body_in_the_way() -> void:
 	var knob := _grab(s)
 	var n := _out(s)
 	var body: Node3D = t.app.player.body
-	await _stand(knob + n * 0.55 + _to_hinge() * 0.1)
+	var spot := knob + n * 0.55 + _to_hinge() * 0.1
+	var leaf := h.part.global_transform * _box()
+	if absf(_floor_under(spot) - leaf.position.y) > 0.1:   # no floor to stand on there (down the basement stairs)
+		print("%s: nowhere to stand in its swing, so no pull into you" % label)
+		return
+	await _stand(spot)
 	var was := body.global_position
 	await _take(s)
 	var start := c.global_position
@@ -290,7 +302,7 @@ func _body_in_the_way() -> void:
 	t.check("%s: pulled toward where you stand, it doesn't shove you (%.3f m)" % [label, moved], moved < 0.03)
 	await t._grip(c, false)
 	await _away(s)
-	await _stand(_grab(_pull_side()) + _out(_pull_side()) * 1.2)
+	await _stand_clear()
 
 
 # ---- helpers ----
@@ -300,14 +312,31 @@ func _no_fling(what: String) -> void:
 			watch.fastest_free < watch.fastest_hand * STRETCH + SLACK)
 
 
+# The hand is put there at once, facing into the face `n` points out of. So is the hand you see, which
+# would otherwise stay behind a shut door the real hand went through.
+func _put(at: Vector3, n: Vector3) -> void:
+	c.global_basis = Basis.looking_at(-n, _up(n))
+	c.global_position = at
+	seen.global_transform = c.global_transform
+	h._balls.clear()   # as if it came from far away: a hand that jumps across a door pushes nothing until it has gone
+	await t._frames(15)
+
+
+func _room_for_hand(p: Vector3) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = SphereShape3D.new()
+	q.shape.radius = 0.1
+	q.transform = Transform3D(Basis.IDENTITY, p)
+	q.collision_mask = Layers.HAND_WORLD
+	return t.app.player.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
 # Shut, the hand comes at the grab point from 30 cm out of its face, and squeezes.
 func _take(s: float) -> void:
 	await _reset()
 	var at := _grab(s)
 	var n := _out(s)
-	c.global_basis = Basis.looking_at(-n, _up(n))
-	c.global_position = at + n * 0.3
-	await t._frames(15)
+	await _put(at + n * 0.3, n)
 	await t._go(c, at, 15)
 	await t._grip(c, true)
 	t.check("%s: a hand takes it" % label, h.holder == c)
@@ -326,7 +355,27 @@ func _reset() -> void:
 	await t._frames(3)
 
 
-# The body stands on the floor under a point, out of the door's way.
+# The body stands 1.2 m out from one face or the other, out of the door's way: on whichever side has
+# the higher floor (not down the basement stairs).
+func _stand_clear() -> void:
+	var best := Vector3.ZERO
+	var best_floor := -INF
+	for s: float in [1.0, -1.0]:
+		var p := _grab(s) + _out(s) * 1.2
+		var hit := _floor_under(p)
+		if hit > best_floor:
+			best_floor = hit
+			best = p
+	await _stand(best)
+
+
+func _floor_under(p: Vector3) -> float:
+	var space: PhysicsDirectSpaceState3D = t.app.player.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3.DOWN * 3.0, Layers.WORLD))
+	return hit.position.y if hit else -INF
+
+
+# The body stands on the floor under a point.
 func _stand(p: Vector3) -> void:
 	var space: PhysicsDirectSpaceState3D = t.app.player.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3.DOWN * 3.0, Layers.WORLD))
