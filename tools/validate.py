@@ -329,7 +329,10 @@ def check_room(name: str, models: dict) -> Problems:
         p.need((ROOMS / name / file).is_file(), where, f'texture file rooms/{name}/{file} is missing')
     for c in spec.get('cupboards', []):
         cw = f'{where} cupboard "{c.get("name")}"'
-        check_keys(p, cw, c, {'name', 'box', 'face'}, {'doors', 'drawers', 'closet'})
+        check_keys(p, cw, c, {'name', 'box', 'face'}, {'doors', 'drawers', 'closet', 'colours'})
+        for k, v in c.get('colours', {}).items():
+            p.need(k in ('cabinet', 'kick', 'door', 'knob') and v in colours, cw,
+                   f'"colours" repaints its "cabinet", "kick", "door" or "knob" in another of the room\'s colours; "{k}": "{v}" is not one')
         p.need(is_box(c.get('box')) and c.get('face') in WALLS, cw, 'a cupboard needs a "box" [[x,y,z],[x,y,z]] and a "face": the side its doors are on')
         for key in ('doors', 'drawers'):
             p.need(isinstance(c.get(key, 0), int) and c.get(key, 0) >= 0, cw, f'"{key}" is how many: 0, 1, 2...')

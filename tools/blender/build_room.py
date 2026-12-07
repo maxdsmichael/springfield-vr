@@ -939,7 +939,10 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
 
     faces = {'south': (Vector((1, 0, 0)), Vector((0, -1, 0))), 'north': (Vector((1, 0, 0)), Vector((0, 1, 0))),
              'west': (Vector((0, 1, 0)), Vector((-1, 0, 0))), 'east': (Vector((0, 1, 0)), Vector((1, 0, 0)))}
+    fitted = M
     for c in spec.get('cupboards', []):
+        # A cupboard can be painted in other colours of the room's than the rest: a desk beside a closet.
+        M = {**fitted, **{k: fitted[v] for k, v in c.get('colours', {}).items()}}
         lo, hi = Vector(c['box'][0]), Vector(c['box'][1])
         along, out = faces[c['face']]
         closet = c.get('closet', False)
@@ -993,6 +996,7 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
             link(scene, '%s door %d' % (c['name'], i + 1), me, hinge_point, kind='part', tag='moves', solid=True,
                  hinge=[0.0, 0.0, 0.0, 0.0, 0.0, up], swing=[0, 110])
 
+    M = fitted
     for r in spec.get('railings', []):   # solid to the body like a wall, or leaning on one drops you down the stairwell
         me = railing_mesh(r, spec['ceiling'], M['railing'])
         link(scene, r['name'], me, kind='wall', tag='fixed', solid=True)

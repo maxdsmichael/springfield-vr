@@ -238,6 +238,8 @@ For one up a flight of stairs, start the foot at the floor where the flight star
 {"name": "desk pedestal", "box": [[2.0, 0.1, 0.0], [2.4, 0.7, 0.72]], "face": "east", "drawers": 1, "doors": 1}
 ```
 
+A cupboard is painted in the room's `cabinet`, `kick`, `door` and `knob` colours. `"colours"` repaints any of those four in other colours of the room's, for furniture that isn't the kitchen units: `"colours": {"cabinet": "desk", "door": "desk drawer", "knob": "desk knob"}` makes a desk beside a closet.
+
 To put something in a drawer, make it a `grabbable` box or prop and place it on the drawer's bottom, inside the carcass: it rides out with the drawer. The gym's chest has a block in its top drawer.
 
 ## Cameras and checks
