@@ -146,7 +146,7 @@ Three small parts, none of them a simulation. Water is counted in litres and dra
 
 - **`Water`** (`godot/lib/water.gd`) is a stream that falls straight down from where the node is. Set its `flow` from 0 to 1. What it lands on decides the rest: a vessel fills, anything else gets a puddle, which dries.
 - **`Vessel`** (`godot/lib/vessel.gd`) holds water. You see its surface rise. Tip it and what it can no longer hold pours from the low side of its rim as a stream of its own. A spec makes one with `"vessel"`; `Vessel.basin(prop, box)` makes a box-shaped one that drains.
-- **Behaviour `tap`** (`godot/behaviours/tap.gd`) joins them: knobs with stops set the flow from a spout, over basins. A sink, a bath or a garden tap is the same few lines of spec ([room-spec.md](room-spec.md)).
+- **Behaviour `tap`** (`godot/behaviours/tap.gd`) joins them: knobs with stops set the flow from a spout, over basins. A sink, a bath or a garden tap is the same few lines of spec ([room-spec.md](room-spec.md)). A bath runs faster (`litres`) and has a drain lever: shut, its basin keeps its water and fills; turned over, it clunks (`drain_lever`), gurgles (`drain_gurgle`) and empties.
 
 A stream that could fall into several vessels falls into the smallest: the cup standing in the sink, not the sink.
 
@@ -260,6 +260,12 @@ Check these in the headset after changing anything about grabbing. They describe
 - Lift the toilet's lid by its front: it stays up. Only then can the seat be taken; lift it, lower it, then the lid. Each clacks shut.
 - Push the flush handle down: a rush, the water swirls and sinks, then fills again with a hiss. Pressing again mid-flush does nothing.
 - Take the end of the paper and pull gently: it comes out and the roll turns. Tug sharply: it tears and the hand holds a loose piece. Spin the roll: paper unrolls.
+
+**Homer and Marge's bathroom**
+- Draw the shower curtain along its rail by its hem, or brush it aside: its rings scrape and it gathers at the wall.
+- Turn a bath tap: water runs into the tub, which fills and keeps it. Turn the drain lever on the tub's end: a clunk, a gurgle, and it empties.
+- Open the mirror cabinet over the toilet: it clicks off its catch; the hairspray, pills and toothpaste come off the shelves. Swing it back: it clicks shut.
+- Take the rubber duck off the tub's rim: it squeaks. Throw it: it squeaks as it lands. Drop it in the bath water: it bobs up and floats, upright, and goes down with the water as it drains.
 
 **Stairs**
 - Push the stick at the foot of the front hall's stairs: you glide up to the upstairs hall, with no jolts, and back down the same way. The side and the back of the stairs stop you like a wall.
