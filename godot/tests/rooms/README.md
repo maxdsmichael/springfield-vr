@@ -5,8 +5,14 @@ Each room can have its own test here, `<room>.gd`. `tests/test_house.gd` runs ev
 A room test is a script with one function, `run(t)`. `t` is the house test, so you can use what it uses:
 
 - `t.check("what should be true", ok)` counts a failure when `ok` is false.
-- `t._holdable("moving oven door")` and `t._behaviour("toaster")` find a part's holdable and a prop's behaviour.
-- `t._go(t.left, point)` moves a hand there, `t._grip(t.left, true)` squeezes it, `t._frames(30)` waits; `await` each one.
+- `t._holdable("moving oven door", "kitchen")` finds a part's holdable (a Hinge, Door, Slide, Spin, Knob or Carried thing) in that room. The room is optional, but give it: two rooms may have parts of the same name. A loose box or prop is found by its body's name, `"Loose " + name`.
+- `t._button("moving toaster lever", "kitchen")` finds a part's push button, and `await t._press(button)` pushes it home with a fingertip and lifts off.
+- `t._behaviour("lamp (desk lamp)")` finds a prop's behaviour: its name is the behaviour, then the prop's name in brackets.
+- `t._go(t.left, point)` moves a hand there, `t._grip(t.left, true)` squeezes it, `t._frames(30)` waits.
+- `t._swing(t.left, door, at, 60)` takes the hand, holding a hinge or a spin at `at` (where it held it shut), round its line to 60 degrees open. `t._pull(t.left, drawer, at, 0.2)` moves the hand holding a drawer at `at` 20 cm along its line.
+- `await` each of those that moves or waits.
 - `t.app` is the app (`t.app.house`, `t.app.grabber`), and `t.left`, `t.right` are the two hands.
+
+Points are in Godot's axes, not a spec's: x east, y up, and north is -z, in house metres (your room's `offset` is already added). Take them from the parts rather than typing them: `door.knobs[0].global_position`, `drawer.part.global_position`, `lamp_part.global_position`.
 
 Afterwards the house test lets go of everything, brings the hands back and tidies the house. `kitchen.gd` is a short example.

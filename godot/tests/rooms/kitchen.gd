@@ -5,7 +5,7 @@ extends RefCounted
 
 func run(t: Node) -> void:
 	# The microwave door, taken by a hand and swung open, stays open where it is left.
-	var door: Hinge = t._holdable("moving microwave door")
+	var door: Hinge = t._holdable("moving microwave door", "kitchen")
 	t.check("the microwave has a door on a hinge", door != null)
 	if door:
 		var middle: Vector3 = door.part.global_transform * (door.part as MeshInstance3D).mesh.get_aabb().get_center()
@@ -20,7 +20,7 @@ func run(t: Node) -> void:
 		await t._go(t.left, t.left.global_position + Vector3(-0.4, 0.3, 0))
 
 	# A stove dial, twisted by the hand that holds it, clicks round one position and stays there.
-	var dial: Knob = t._holdable("moving stove dial 1")
+	var dial: Knob = t._holdable("moving stove dial 1", "kitchen")
 	t.check("the stove has a dial", dial != null)
 	if dial:
 		var front: Vector3 = dial.part.global_position
@@ -37,3 +37,10 @@ func run(t: Node) -> void:
 		t.check("twisted, the dial clicks one position round (%s, %.0f degrees)" % [clicks, rad_to_deg(dial.angle)],
 				clicks.size() == 1 and absf(absf(rad_to_deg(dial.angle)) - 30) < 1)
 		await t._go(t.left, front + Vector3(0, 0.2, 0.4))
+
+	# The toaster's lever, pushed down by a fingertip, stays down while it toasts.
+	var lever: PushButton = t._button("moving toaster lever", "kitchen")
+	t.check("the toaster has a lever", lever != null)
+	if lever:
+		await t._press(lever)
+		t.check("pushed down by a fingertip, the toaster's lever stays down (%.3f m)" % lever.depth, lever.stays and lever.depth > 0.03)

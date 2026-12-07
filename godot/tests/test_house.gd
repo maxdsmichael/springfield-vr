@@ -626,12 +626,38 @@ func _behaviour(script_name: String) -> Node:
 	return null
 
 
-# The holdable on the part or body with this name.
-func _holdable(part_name: String) -> Holdable:
+# The holdable on the part or body with this name; with a room, only that room's (two rooms may both
+# have a "closet door").
+func _holdable(part_name: String, room := "") -> Holdable:
 	for h: Holdable in get_tree().get_nodes_in_group(Holdable.GROUP):
-		if h.part.name == part_name:
+		if h.part.name == part_name and _in_room(h.part, room):
 			return h
 	return null
+
+
+# The push button on the part with this name, and a room as for _holdable.
+func _button(part_name: String, room := "") -> PushButton:
+	for b: PushButton in get_tree().get_nodes_in_group(PushButton.GROUP):
+		if b.part.name == part_name and _in_room(b.part, room):
+			return b
+	return null
+
+
+func _in_room(node: Node, room: String) -> bool:
+	return room == "" or app.house.get_node_or_null(room) != null and app.house.get_node(room).is_ancestor_of(node)
+
+
+# A fingertip pushes a button home and lifts off again. Nothing tracks the fake hands, so the buttons are
+# told where the fingertip is (PushButton.fake_tips).
+func _press(button: PushButton) -> void:
+	var out := button._out_at()
+	var home := out - button._into * (button._face - button.travel - 0.002)
+	var off := out - button._into * (button._face + 0.05)
+	PushButton.fake_tips = [[home, home]]
+	await _frames(3)
+	PushButton.fake_tips = [[off, off]]
+	await _frames(3)
+	PushButton.fake_tips = []
 
 
 # The hand moves in a straight line, a little each physics frame, as a real one does.
@@ -655,10 +681,22 @@ func _frames(count: int) -> void:
 	await get_tree().process_frame
 
 
-# The hand goes round a hinge, from where it holds the part at `from_degrees` open to `degrees` open.
-func _swing(c: XRController3D, hinge: Hinge, shut_point: Vector3, degrees: float, from_degrees := 0.0) -> void:
+# The hand goes round a hinge (a door, a lid) or a spin (a wheel), from where it holds the part at
+# `from_degrees` open to `degrees` open. `shut_point` is where the hand held it at 0 degrees.
+func _swing(c: XRController3D, hinge: Holdable, shut_point: Vector3, degrees: float, from_degrees := 0.0) -> void:
+	var pivot: Vector3 = hinge.get("_pivot")
+	var axis: Vector3 = hinge.get("_axis")
 	for i in 30:
 		var a := deg_to_rad(lerpf(from_degrees, degrees, (i + 1) / 30.0))
-		c.global_position = hinge._pivot + Basis(hinge._axis, a) * (shut_point - hinge._pivot)
+		c.global_position = pivot + Basis(axis, a) * (shut_point - pivot)
+		await get_tree().physics_frame
+	await _frames(15)
+
+
+# The hand, holding a drawer or a sliding door at `at`, moves `metres` along its line (back toward shut
+# when less than 0).
+func _pull(c: XRController3D, slide: Slide, at: Vector3, metres: float) -> void:
+	for i in 20:
+		c.global_position = at + slide._axis * metres * (i + 1) / 20.0
 		await get_tree().physics_frame
 	await _frames(15)
