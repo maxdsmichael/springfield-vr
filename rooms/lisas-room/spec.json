@@ -7,9 +7,10 @@
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
   "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A",
-              "bed": "#3F5FC4", "bedstead": "#B5458F", "pillow": "#F2EFE6", "vanity": "#A56BD6", "dresser": "#C77BD0", "drawer": "#8E63B8"},
+              "bed": "#3F5FC4", "bedstead": "#B5458F", "pillow": "#F2EFE6", "vanity": "#A56BD6", "dresser": "#C77BD0", "drawer": "#8E63B8", "hall door": "#9B80CB", "hall knob": "#A85FA0"},
   "openings": [
-    {"name": "door", "wall": "south", "type": "arch", "from": 1.96, "width": 0.9, "height": 2.03, "open": true},
+    {"name": "upstairs hall", "wall": "south", "type": "arch", "from": 1.96, "width": 0.9, "height": 2.03, "open": true,
+     "door": {"hinge": "east", "opens": "in", "max": 100, "colour": "hall door", "knob": "hall knob"}},
     {"name": "window", "wall": "north", "type": "window", "from": 0.85, "width": 1.6, "sill": 0.9, "height": 1.2}
   ],
   "boxes": [
