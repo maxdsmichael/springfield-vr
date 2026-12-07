@@ -3,7 +3,8 @@
 # limits, so a hand, an elbow or a thrown thing can all set it going.
 #
 # A room spec switches one on by giving a moving part a "spin" (docs/room-spec.md). House adds the
-# Spin; a behaviour listens to `spun` and `stopped`, and reads angle() and speed().
+# Spin; a behaviour listens to `spun` and `stopped`, and reads angle() and speed(). Parts that ride on
+# it ("on" in the spec: the things hanging from a mobile's arms) turn with it and are part of it.
 #
 # How it feels: take it anywhere and move the hand round its line: it turns with the hand. Let go while
 # turning and it spins on at the speed the hand gave it, slowing by its drag until it stops. A hand or
@@ -66,6 +67,13 @@ func build(axis: Vector3, pivot: Vector3, solids: Node3D) -> void:
 	var shape := CollisionShape3D.new()
 	shape.shape = mesh.mesh.create_convex_shape(true, true)
 	body.add_child(shape)
+	for rider: Node in mesh.get_children():   # parts riding on it ("on" in the spec) are part of it: hands take it and push it by them too
+		if rider is MeshInstance3D:
+			var more := CollisionShape3D.new()
+			more.shape = (rider as MeshInstance3D).mesh.create_convex_shape(true, true)
+			more.transform = (rider as MeshInstance3D).transform
+			body.add_child(more)
+			_box = _box.merge((rider as MeshInstance3D).transform * (rider as MeshInstance3D).mesh.get_aabb())
 	solids.add_child(body)
 	body.global_transform = _rest
 	body.set_meta("holdable", self)   # a thrown thing that strikes it tells it so

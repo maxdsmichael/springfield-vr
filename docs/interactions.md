@@ -78,6 +78,8 @@ Four more things a kind of holdable can say about itself (`holdable.gd`):
 - `touches(point, near)`: whether the thing is within `near` metres of a point. The fingers shut until this says yes. The default is the box round the part. A Carried thing uses its real shape.
 - `let_pass(hand, body)` and `clear_passed(body)`: for a kind whose body hands can push (a door, a leaf). The hand that holds it must not also push it, and goes on passing through until it is clear.
 
+A Carried thing also tells a behaviour `moving()`: how fast it was going one physics step ago, which is how hard it struck whatever it has just touched (the physics has already slowed it by then). The `squeaky` behaviour squeaks louder for a harder landing with it.
+
 If a thing is switched off (`enabled = false`) while a hand holds it, the Grabber lets go of it. A glass that breaks in your hand does this.
 
 **Buttons** are not held, so they are not holdables. `PushButton` (`godot/lib/interact/push_button.gd`) is a part a fingertip pushes in: a hand coming near points its finger by itself, the button goes in as far as your real finger pushes, and it clicks once when nearly home. A spec switches one on with `"button"`. A behaviour finds it with `PushButton.on(part)`, listens to `pressed` and `let_up`, and sets `stays` for one that stays in (the TV's ON, the toaster's lever). A thrown thing can press one too.
@@ -140,6 +142,7 @@ A part with `"spin"` in the spec is a `Spin` (`godot/lib/interact/spin.gd`): a b
 - **What it tells a behaviour.** `spun(speed)` each time it is set spinning (let go turning, or pushed while still), in radians a second, plus for counter-clockwise about its axis. `stopped` when it comes to rest. `angle()` is how far it has turned since the room was built, counting whole turns (a paper roll that has unrolled three turns says three times `TAU`), and `speed()` how fast it turns now. A music box that plays while the mobile turns listens to `spun` and `stopped`; a paper roll reads `angle()` while it turns. `spin_at(speed)` sets it going without a hand, as a motor would.
 - **Sound.** With a `click`, it plays that sound at each of twelve ratchet teeth in a turn: tick-tick slowly, a buzz when fast (`spin_click` is the shared one).
 - **Costs nothing at rest.** Stopped, its body sleeps and it does no work each frame. Anything that pushes it wakes it.
+- **Parts riding on it** (`"on"` in the spec) turn with it and are part of its body: a hand takes the mobile by the sun hanging from its arm, or brushes it round by it.
 - **Tidy the room** puts it back as it was built, still.
 
 ### Water
@@ -297,6 +300,12 @@ Check these in the headset after changing anything about grabbing. They describe
 - Take the gym's wheel by its rim and move the hand round: it turns with the hand, and ticks. Let go while turning and it spins on, then slows and stops.
 - Slap it, or throw something at it: it spins. A hand held on its middle holds it still.
 - "Tidy the room" puts it back still, its stripe where it started.
+
+**Maggie's room**
+- Take the mobile over the crib by anything hanging from it and turn it, or slap it round: a lullaby plays on a music box, as fast as it turns, and slows and stops with it.
+- Tap a xylophone bar with a fingertip, or strike it with the little mallet: it rings, the long bar lowest.
+- Set a block on top of the little tower: it stays. Swing another through the tower: it falls.
+- Take the pacifier: it squeaks. Drop it: it squeaks as it lands.
 
 **Front hall**
 - Push the doorbell by the front door: the chime above it rings "ding" as the button goes in and "dong" as it comes out.

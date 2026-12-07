@@ -156,6 +156,12 @@ func _ready() -> void:
 	_home = body.global_transform
 
 
+# How fast it was going one physics step ago: when it strikes something, that is the speed it struck at,
+# since by the time anyone hears of the strike, the physics has already slowed it (a squeaky toy landing).
+func moving() -> Vector3:
+	return _moving
+
+
 func reach(point: Vector3) -> float:
 	var local := body.global_transform.affine_inverse() * point
 	return local.distance_to(local.clamp(box.position, box.end))
