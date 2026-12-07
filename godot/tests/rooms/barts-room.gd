@@ -1,0 +1,293 @@
+# Bart's room's own test, run by tests/test_house.gd (see README.md here): the desk's drawers and the comic
+# in one, the toy box's lid that falls shut and the toys in it, the skateboard that rolls on its wheels,
+# the bat, the desk lamp's button and the closet door, then "Tidy the room" puts it all back.
+# (The door from the upstairs hall is opened by tests/rooms/upstairs-hall.gd.)
+extends RefCounted
+
+const ROOM := "barts-room"
+const OFFSET := Vector3(6.98, 0.6, 2.74)   # the room's offset in the house (x east, y north, z up)
+
+
+# A point in the room's own metres (x east, y north, z up), in Godot's axes.
+static func at(x: float, y: float, z: float) -> Vector3:
+	return Vector3(x + OFFSET.x, z + OFFSET.z, -(y + OFFSET.y))
+
+
+func run(t: Node) -> void:
+	await _drawers(t)
+	await _toy_box(t)
+	await _toys(t)
+	await _skateboard(t)
+	await _bat(t)
+	await _lamp(t)
+	await _closet(t)
+	await _tidy(t)
+
+
+# Every drawer of the desk slides out along its line. The comic in the top drawer of the north pedestal
+# comes out with its drawer, and a hand takes it out.
+func _drawers(t: Node) -> void:
+	var names := []
+	for pedestal in ["south", "north"]:
+		for i in 3:
+			names.append("desk pedestal %s drawer %d" % [pedestal, i + 1])
+	names.append("desk middle drawer 1")
+	var found := names.filter(func(n: String) -> bool: return t._holdable(n, ROOM) is Slide)
+	t.check("the desk has seven drawers, three in each pedestal and one in the middle (%d found)" % found.size(), found.size() == 7)
+	var comic: Carried = t._holdable("Loose comic book")
+	t.check("there is a comic book lying in the north pedestal's top drawer",
+			comic != null and comic.seat == t._holdable("desk pedestal north drawer 1", ROOM))
+	for n in ["desk pedestal north drawer 1", "desk pedestal south drawer 3", "desk middle drawer 1"]:
+		var drawer: Slide = t._holdable(n, ROOM)
+		if drawer == null:
+			continue
+		var box: AABB = drawer.part.global_transform * (drawer.part as MeshInstance3D).mesh.get_aabb()
+		var front := box.get_center()
+		front.x = box.position.x + 0.01   # its front faces west, into the room
+		var comic_was := comic.body.global_position if comic else Vector3.ZERO
+		await t._go(t.left, front + Vector3(-0.3, 0, 0))
+		await t._go(t.left, front)
+		await t._grip(t.left, true)
+		t.check("a hand takes the %s by its front" % n, drawer.holder == t.left)
+		await t._pull(t.left, drawer, front, 0.25)
+		await t._grip(t.left, false)
+		await t._frames(20)
+		t.check("the %s slides out toward the room (%.2f m)" % [n, drawer.offset()], drawer.offset() > 0.2 and drawer._axis.dot(Vector3.LEFT) > 0.99)
+		if comic and n == "desk pedestal north drawer 1":
+			var moved := comic_was.x - comic.body.global_position.x
+			t.check("the comic comes out with its drawer (%.2f m)" % moved, moved > 0.2)
+			var middle := comic.body.global_transform * comic.box.get_center()
+			await t._go(t.left, middle + Vector3(-0.1, 0.25, 0))
+			await t._go(t.left, middle)
+			await t._grip(t.left, true)
+			t.check("a hand takes the comic out of the drawer", comic.holder == t.left)
+			await t._go(t.left, middle + Vector3(-0.4, 0.3, 0), 30)
+			t.check("and lifts it out (%.2f m up)" % (comic.body.global_position.y - middle.y), comic.body.global_position.y - middle.y > 0.2)
+			await t._grip(t.left, false)
+			await t._frames(40)
+		await t._go(t.left, t.left.global_position + Vector3(-0.3, 0.3, 0))
+
+
+# The toy box's lid: lifted part way and let go, it falls shut with a thud; pushed back past upright, it
+# stays open; knocked while part open, it falls.
+func _toy_box(t: Node) -> void:
+	var chest: Node = _mine(t, "toy_chest")
+	var lid: Hinge = t._holdable("moving toy box lid", ROOM)
+	t.check("the toy box has its behaviour and a lid on a hinge, shut", chest != null and lid != null and absf(lid.angle()) < 0.01)
+	if chest == null or lid == null:
+		return
+	t.check("shut, the toy box does no work each frame", not chest.is_physics_processing())
+	var edge := at(2.6, 3.47, 0.475)   # the middle of its front edge, away from the hinge by the bed
+	await t._go(t.right, edge + Vector3(0.3, 0.1, 0))
+	await t._go(t.right, edge)
+	await t._grip(t.right, true)
+	t.check("a hand takes the toy box lid by its front edge", lid.holder == t.right)
+	await t._swing(t.right, lid, edge, 50)
+	t.check("the lid lifts with the hand (%.0f degrees), and creaks as it opens" % rad_to_deg(lid.angle()),
+			absf(rad_to_deg(lid.angle()) - 50) < 6 and chest.creaks == 1)
+	await t._grip(t.right, false)
+	await t._go(t.right, t.right.global_position + Vector3(0.4, 0.2, 0), 5)
+	await t._frames(90)
+	t.check("let go part way up, it falls shut and latches with a thud (%.1f degrees, %d fall, %d thud)" % [rad_to_deg(lid.angle()), chest.falls, chest.thuds],
+			absf(lid.angle()) < deg_to_rad(1) and lid.body.freeze and chest.falls == 1 and chest.thuds == 1)
+	t.check("shut again, it does no work each frame", not chest.is_physics_processing())
+
+	# Pushed right back past upright, it rests open.
+	await t._go(t.right, edge + Vector3(0.3, 0.1, 0))
+	await t._go(t.right, edge)
+	await t._grip(t.right, true)
+	await t._swing(t.right, lid, edge, 96)
+	await t._grip(t.right, false)
+	await t._go(t.right, t.right.global_position + Vector3(-0.3, 0.3, 0), 10)   # up and back over the hinge, off the lid's face
+	await t._frames(60)
+	t.check("pushed back past upright and let go, it stays open (%.0f degrees)" % rad_to_deg(lid.angle()), rad_to_deg(lid.angle()) > 97 and chest.thuds == 1 and chest.falls == 1 and not chest.is_physics_processing())
+
+	# Knocked while it stands part open, it falls.
+	lid.set_angle(deg_to_rad(60))
+	await t._frames(5)
+	lid.hit.emit(null, lid.part.global_position, 2.0)
+	await t._frames(90)
+	t.check("knocked part open, it falls shut (%.1f degrees, %d thuds)" % [rad_to_deg(lid.angle()), chest.thuds], absf(lid.angle()) < deg_to_rad(1) and chest.thuds == 2)
+	lid.set_angle(deg_to_rad(96))   # open, for the toys
+	await t._frames(5)
+
+
+# The toys in the box: the tank, the slingshot and the ball are each taken out and carried.
+func _toys(t: Node) -> void:
+	for n in ["Loose tank", "Loose slingshot", "Loose toy ball"]:
+		var toy: Carried = t._holdable(n)
+		t.check("the %s is a loose thing in the toy box" % n.trim_prefix("Loose "), toy != null)
+		if toy == null:
+			continue
+		var middle := toy.body.global_transform * toy.box.get_center()
+		var inside := Rect2(at(2.16, 3.86, 0).x, at(2.16, 3.86, 0).z, 0.42, 0.78)   # the box's inside, from above (x, Godot z)
+		t.check("the %s starts inside the toy box" % n.trim_prefix("Loose "), inside.has_point(Vector2(middle.x, middle.z)) and middle.y < at(0, 0, 0.46).y)
+		await t._go(t.right, middle + Vector3(0.1, 0.4, 0))
+		await t._go(t.right, middle)
+		await t._grip(t.right, true)
+		t.check("a hand takes the %s" % n.trim_prefix("Loose "), toy.holder == t.right)
+		await t._go(t.right, middle + Vector3(0.6, 0.6, 0.3), 30)
+		await t._frames(10)
+		t.check("and lifts it out of the box (it rose %.2f m)" % (toy.body.global_position.y - middle.y), toy.body.global_position.y - middle.y > 0.4)
+		await t._grip(t.right, false)
+		await t._frames(60)
+		await t._go(t.right, t.right.global_position + Vector3(0, 0.3, 0))
+
+
+# The skateboard: carried like anything else; set rolling along its length on its wheels it rolls on and
+# rumbles, slowing to a stop; pushed across its length it hardly moves; upside down it slides like a plank.
+func _skateboard(t: Node) -> void:
+	var board: Carried = t._holdable("Loose skateboard")
+	var sk: Node = _mine(t, "skateboard")
+	t.check("the skateboard is a loose thing, wood, with its behaviour", board != null and sk != null and board.kind == Matter.KINDS.wood)
+	if board == null or sk == null:
+		return
+	t.check("a real board's size (%s)" % board.box.size, absf(board.box.size.x - 0.8) < 0.03 and absf(board.box.size.z - 0.2) < 0.02)
+	t.check("lying still, it does no work each frame", not sk.is_physics_processing())
+
+	# Carried.
+	var middle := board.body.global_transform * board.box.get_center()
+	await t._go(t.left, middle + Vector3(0, 0.4, 0))
+	await t._go(t.left, middle)
+	await t._grip(t.left, true)
+	t.check("a hand takes the skateboard", board.holder == t.left)
+	await t._go(t.left, middle + Vector3(0, 0.5, 0), 20)
+	t.check("and lifts it (%.2f m)" % (board.body.global_position.y - middle.y), board.body.global_position.y - middle.y > 0.35)
+	await t._go(t.left, middle + Vector3(0, 0.05, 0), 20)
+	await t._grip(t.left, false)
+	await t._go(t.left, middle + Vector3(0, 0.6, 0.4), 10)
+	await t._frames(60)
+	t.check("let go just above the floor, it lands on its wheels and comes to rest (%.2f m/s)" % board.body.linear_velocity.length(),
+			board.body.global_basis.y.dot(Vector3.UP) > 0.95 and board.body.linear_velocity.length() < 0.05)
+
+	# Set rolling west along its length: it rolls on, rumbling, and slows to a stop.
+	var start := _put_down(board, at(1.6, 1.95, 0.0), false)
+	await t._frames(10)
+	_push(board, Vector3(-0.8, 0, 0))
+	await t._frames(20)
+	t.check("set rolling along its length on its wheels, it rolls and its wheels rumble", sk.on_wheels() and sk._rumble.playing)
+	await t._frames(300)
+	var rolled := start.distance_to(board.body.global_position)
+	var off_line := absf(board.body.global_position.z - start.z)
+	t.check("it rolls on along its length (%.2f m), keeps to its line (%.2f m off it) and stops quietly" % [rolled, off_line],
+			rolled > 0.6 and off_line < 0.05 and board.body.linear_velocity.length() < 0.02 and not sk._rumble.playing)
+	t.check("come to rest, it does no work each frame", not sk.is_physics_processing())
+
+	# Pushed across its length just as hard, its wheels grip and it hardly moves.
+	start = _put_down(board, at(1.6, 1.95, 0.0), false)
+	await t._frames(10)
+	_push(board, Vector3(0, 0, -0.8))
+	await t._frames(120)
+	var slid := start.distance_to(board.body.global_position)
+	t.check("pushed across its length, its wheels grip and it moves only %.2f m" % slid, slid < 0.12)
+
+	# Upside down it is a plank of wood: pushed along its length, it slides only a little.
+	start = _put_down(board, at(1.6, 1.95, 0.0), true)
+	await t._frames(20)
+	_push(board, Vector3(-0.8, 0, 0))
+	await t._frames(120)
+	slid = start.distance_to(board.body.global_position)
+	t.check("upside down, it is off its wheels and slides only %.2f m like wood" % slid, not sk.on_wheels() and slid < 0.25)
+
+
+# A knock that sets the board moving: a foot, a thrown ball.
+func _push(board: Carried, velocity: Vector3) -> void:
+	board.hit.emit(null, board.body.global_position, velocity.length())
+	board.body.sleeping = false
+	board.body.linear_velocity = velocity
+
+
+# Put the board on the floor at a point, the right way up or upside down, still. Gives back where it is.
+func _put_down(board: Carried, floor_point: Vector3, upside_down: bool) -> Vector3:
+	board.body.freeze = false
+	var turn := Basis(Vector3.RIGHT, PI) if upside_down else Basis.IDENTITY
+	var lift := (board.box.size.y if upside_down else 0.0) + 0.005
+	board.body.global_transform = Transform3D(turn, floor_point + Vector3(0, lift, 0) - turn * Vector3(board.box.get_center().x, board.box.position.y, board.box.get_center().z))
+	board.body.linear_velocity = Vector3.ZERO
+	board.body.angular_velocity = Vector3.ZERO
+	return board.body.global_position
+
+
+# The bat leaning in the corner is picked up.
+func _bat(t: Node) -> void:
+	var bat: Carried = t._holdable("Loose bat")
+	t.check("the bat is a loose thing, wood", bat != null and bat.kind == Matter.KINDS.wood)
+	if bat == null:
+		return
+	var grip := bat.body.global_transform * bat.box.get_center()
+	await t._go(t.left, grip + Vector3(-0.3, 0.1, 0))
+	await t._go(t.left, grip)
+	await t._grip(t.left, true)
+	t.check("a hand takes the bat", bat.holder == t.left)
+	await t._go(t.left, grip + Vector3(-0.5, 0.5, 0), 30)
+	await t._frames(10)
+	t.check("and lifts it (%.2f m)" % (bat.body.global_position.y - grip.y), bat.body.global_position.y - grip.y > 0.3)
+	await t._grip(t.left, false)
+	await t._frames(60)
+	await t._go(t.left, t.left.global_position + Vector3(-0.3, 0.3, 0))
+
+
+func _lamp(t: Node) -> void:
+	var lamp: Node = _mine(t, "lamp", "desk lamp")
+	var button: PushButton = t._button("moving lamp button", ROOM)
+	t.check("the desk lamp has a button, and starts off", lamp != null and button != null and not lamp.on)
+	if lamp == null or button == null:
+		return
+	await t._press(button)
+	t.check("pressing its button lights it", lamp.on)
+	await t._press(button)
+	t.check("pressing it again puts it out", not lamp.on)
+	await t._press(button)   # left on, for tidying to put out
+
+
+func _closet(t: Node) -> void:
+	var door: Hinge = t._holdable("closet door 1", ROOM)
+	t.check("the closet has a door on a hinge", door != null)
+	if door == null:
+		return
+	var box: AABB = door.part.global_transform * (door.part as MeshInstance3D).mesh.get_aabb()
+	var hinge_x: float = door.get("_pivot").x
+	var handle := Vector3(box.end.x - 0.06 if absf(box.end.x - hinge_x) > absf(box.position.x - hinge_x) else box.position.x + 0.06, at(0, 0, 1.0).y, box.position.z)
+	await t._go(t.left, handle + Vector3(0, 0, -0.3))
+	await t._go(t.left, handle)
+	await t._grip(t.left, true)
+	t.check("a hand takes the closet door", door.holder == t.left)
+	await t._swing(t.left, door, handle, 70)
+	await t._grip(t.left, false)
+	await t._frames(20)
+	t.check("the closet door swings open (%.0f degrees)" % rad_to_deg(door.angle()), rad_to_deg(door.angle()) > 55)
+	await t._go(t.left, t.left.global_position + Vector3(0, 0.3, -0.3))
+
+
+# "Tidy the room" puts back what the tests above left about.
+func _tidy(t: Node) -> void:
+	t.app.house.tidy()
+	await t._frames(30)
+	for n in ["Loose tank", "Loose slingshot", "Loose toy ball", "Loose bat", "Loose skateboard", "Loose comic book"]:
+		var thing: Carried = t._holdable(n)
+		if thing:
+			t.check("tidying puts the %s back" % n.trim_prefix("Loose "),
+					thing.body.freeze and thing.body.global_transform.origin.distance_to(thing.get("_home").origin) < 0.001)
+	var lid: Hinge = t._holdable("moving toy box lid", ROOM)
+	if lid:
+		t.check("tidying shuts the toy box", absf(lid.angle()) < 0.001)
+	var drawer: Slide = t._holdable("desk pedestal north drawer 1", ROOM)
+	if drawer:
+		t.check("tidying shuts the desk drawers", drawer.offset() < 0.001)
+	var lamp: Node = _mine(t, "lamp", "desk lamp")
+	if lamp:
+		t.check("tidying puts the desk lamp out", not lamp.on)
+	var sk: Node = _mine(t, "skateboard")
+	var chest: Node = _mine(t, "toy_chest")
+	if sk and chest:
+		t.check("tidied, the skateboard and the toy box do no work each frame", not sk.is_physics_processing() and not chest.is_physics_processing())
+
+
+# This room's behaviour of that script, and on that prop if it says which prop it runs.
+func _mine(t: Node, script: String, prop_name := "") -> Node:
+	for b: Node in t.app.house.behaviours:
+		var prop = b.get("prop")
+		if b.get_script().resource_path == "res://behaviours/%s.gd" % script and b.get_meta("room").name == ROOM \
+				and (prop_name == "" or (prop is Node and prop.name == prop_name)):
+			return b
+	return null
