@@ -295,6 +295,10 @@ Check these in the headset after changing anything about grabbing. They describe
 - Push the doorbell by the front door: the chime above it rings "ding" as the button goes in and "dong" as it comes out.
 - Take a jacket off its peg by the front door: it comes away in the hand and drops to the floor. "Tidy the room" hangs it back.
 
+**Upstairs hall**
+- Take a linen closet door by its knob: it swings out into the hall and stays; nearly shut, it clicks shut. The top towels come off the shelves and drop softly.
+- Knock a picture on the wall, or throw something at it: it knocks and hangs crooked. Take its frame and turn it level: it stays level. "Tidy the room" hangs every picture straight (behaviour `wall_picture`).
+
 **Light switches**
 - Touch one with a fingertip, or throw something at it: the room goes dark, or light again. The TV picture stays bright. The plate turns over, outline and all.
 
