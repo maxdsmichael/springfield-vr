@@ -303,6 +303,8 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
     if 'tap' in prop:                # the spout, then each basin's two corners, in the prop's frame (godot/behaviours/tap.gd)
         points = [prop['tap']['spout']] + [corner for box in prop['tap'].get('basins', []) for corner in box]
         properties['tap'] = [c for point in points for c in Vector(point) - origin]
+        if prop['tap'].get('round'):  # its basins are oval, not square
+            properties['tap_round'] = True
     ob = link(scene, prop['name'], me, origin, **properties)
     report['props'][prop['name']] = {'tag': prop['tag'], 'size': [round(v, 3) for v in size],
                                      'at': [round(v, 3) for v in origin], 'parts': count, 'faces': len(g['faces'])}

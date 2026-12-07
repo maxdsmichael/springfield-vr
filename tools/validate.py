@@ -80,9 +80,9 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
     check_vessel(p, where, prop)
     if 'tap' in prop or prop.get('behaviour') == 'tap':
         t = prop.get('tap')
-        p.need(isinstance(t, dict) and set(t) <= {'spout', 'basins'} and is_point(t.get('spout')) and isinstance(t.get('basins', []), list)
-               and all(is_box(box) for box in t.get('basins', [])), where,
-               'a tap needs "tap": {"spout": [x,y,z], "basins": [[[x,y,z],[x,y,z]], ...]} ("basins" is optional)')
+        p.need(isinstance(t, dict) and set(t) <= {'spout', 'basins', 'round'} and is_point(t.get('spout')) and isinstance(t.get('basins', []), list)
+               and all(is_box(box) for box in t.get('basins', [])) and isinstance(t.get('round', False), bool), where,
+               'a tap needs "tap": {"spout": [x,y,z], "basins": [[[x,y,z],[x,y,z]], ...]} ("basins" is optional, and "round": true makes them oval)')
         p.need(prop.get('behaviour') == 'tap', where, '"tap" goes with "behaviour": "tap"')
         p.need(any(str(q.get('name', '')).startswith('moving tap') and 'turns' in q.get('knob', {}) for q in prop.get('split', []) + prop.get('add', [])),
                where, 'a tap needs a part named "moving tap ..." with a "knob" that has "turns"')

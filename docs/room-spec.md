@@ -167,7 +167,7 @@ A part the game never had, or drew too roughly to use. `shape` is `box`, `ball`,
  "split": [{"name": "moving tap hot", "box": [[1.86, 4.38, 0.93], [1.92, 4.43, 0.96]], "knob": {"axis": [0, 0, 1], "turns": [0, 90]}}]}
 ```
 
-`spout` is the point the water falls from. Each of `basins` is a box-shaped hollow that catches it and drains. The handles are the parts named `moving tap ...`, each a knob with `turns`. A part named `moving spout` with a `hinge` is a spout that swings, and the water comes from wherever it points: give it a `min` below 0 and a `max` above, so it goes both ways from where the game drew it. Turn a handle and water runs into whatever is under the spout: a `vessel`, a basin, or the floor, where it leaves a puddle that dries. All in room metres. How the water works is in [interactions.md](interactions.md).
+`spout` is the point the water falls from. Each of `basins` is a box-shaped hollow that catches it and drains; add `"round": true` and they are oval instead, the oval that fits the box (a washbasin), and their water is drawn oval. The handles are the parts named `moving tap ...`, each a knob with `turns`. A part named `moving spout` with a `hinge` is a spout that swings, and the water comes from wherever it points: give it a `min` below 0 and a `max` above, so it goes both ways from where the game drew it. Turn a handle and water runs into whatever is under the spout: a `vessel`, a basin, or the floor, where it leaves a puddle that dries. All in room metres. How the water works is in [interactions.md](interactions.md).
 
 ### Lamps
 

@@ -53,10 +53,11 @@ static func of(part: MeshInstance3D, way: Vector3) -> Vessel:
 	return vessel
 
 
-# For a sink: a box-shaped hollow in `prop`'s frame, open at the top, which drains.
-static func basin(prop: Node3D, box: AABB) -> Vessel:
+# For a sink: a box-shaped hollow in `prop`'s frame, open at the top, which drains. `oval`: the oval that
+# fits in the box instead (a washbasin), so its water is drawn oval too.
+static func basin(prop: Node3D, box: AABB, oval := false) -> Vessel:
 	var vessel := Vessel.new()
-	vessel.round = false
+	vessel.round = oval
 	vessel.deep = box.size.y
 	vessel.bottom = Vector2(box.size.x, box.size.z) / 2.0
 	vessel.mouth = vessel.bottom
@@ -102,7 +103,7 @@ func catches(from: Vector3) -> float:
 	if down.y > -0.5 or start.y < deep or not is_visible_in_tree():
 		return -INF
 	var enters := start + down * ((deep - start.y) / down.y)
-	var inside := Vector2(enters.x, enters.z).length() < mouth.x if round else absf(enters.x) < mouth.x and absf(enters.z) < mouth.y
+	var inside := Vector2(enters.x / mouth.x, enters.z / mouth.y).length() < 1.0 if round else absf(enters.x) < mouth.x and absf(enters.z) < mouth.y
 	return (global_transform * enters).y if inside else -INF
 
 
