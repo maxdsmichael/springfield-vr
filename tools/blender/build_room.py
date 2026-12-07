@@ -506,7 +506,7 @@ def build_shell(scene, spec: dict, report: dict) -> None:
         return link(scene, name, me, kind=kind) if kind else bpy.data.objects.new(name, me)
 
     floor_mesh(scene, spec, M)
-    wells = [s['box'] for s in spec.get('stairs', [])]   # a flight goes up through a hole in the ceiling
+    wells = [s['box'] for s in spec.get('stairs', []) if s['rise'] > height]   # a flight to the floor above goes up through a hole in the ceiling
     ceiling, _ = flat('ceiling', cuts(width, wells, 0), cuts(depth, wells, 1), height, wells, up=False)
     ceiling.materials.append(M['ceiling'])
     link(scene, 'ceiling', ceiling, kind='ceiling')

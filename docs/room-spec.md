@@ -78,7 +78,7 @@ The build makes three things from this:
 
 - **The steps**: a solid block you see, and that hands and dropped things feel. Treads in the `floor` colour, risers in `skirting`, the sides in `wall`.
 - **The slope**: an unseen ramp over the noses of the steps, which only the body feels. Push the stick at the flight and you glide up it ([decision R7](decisions.md)). It may be no steeper than 42 degrees; `tools/validate.py` says so if it is.
-- **The hole**: this room's ceiling is left open over the whole footprint, and lined up to the floor above.
+- **The hole**: for a flight that rises higher than the ceiling, this room's ceiling is left open over the whole footprint, and lined up to the floor above. A few steps up to a platform (the gym's) leave the ceiling whole.
 
 The room above needs the same rectangle in its own `floor_holes`, in its own coordinates, and an opening to walk out through at the top. `rooms/front-hall` and `rooms/stairwell` are the worked example. For stairs down to a basement, put the flight in the basement's spec and the hole in the floor of the room above it.
 
