@@ -151,12 +151,10 @@ func _hutch(t: Node) -> void:
 	# The carafe, taken by its neck, comes out whole: its stopper stays in it.
 	var carafe: Carried = t._holdable("Loose hutch carafe")
 	t.check("the hutch has a carafe", carafe != null)
-	t.check("its neck and stopper are fixed to it, not things of their own", t._holdable("Loose hutch carafe stopper") == null and t._holdable("Loose hutch carafe neck") == null)
+	t.check("its neck and stopper are joined into it, not things of their own", t._holdable("Loose hutch carafe stopper") == null and t._holdable("Loose hutch carafe neck") == null)
 	if carafe:
-		var stopper := carafe.looks.find_child("hutch carafe stopper", false, false) as Node3D
-		var neck := carafe.looks.find_child("hutch carafe neck", false, false) as Node3D
-		var fixed: Vector3 = carafe.body.global_transform.affine_inverse() * stopper.global_position
-		var at: Vector3 = neck.global_position
+		var top: Vector3 = carafe.body.global_transform * (carafe.box.get_center() + Vector3(0, carafe.box.size.y / 2, 0))
+		var at: Vector3 = top - Vector3(0, 0.06, 0)   # the neck, just under the stopper
 		var home: Vector3 = carafe.body.global_position
 		await t._go(t.right, at + Vector3(0, 0, 0.45))
 		await t._go(t.right, at)
@@ -164,9 +162,7 @@ func _hutch(t: Node) -> void:
 		t.check("a hand takes the carafe by its neck", carafe.holder == t.right)
 		await t._go(t.right, at + Vector3(0, 0.02, 0.5), 40)
 		var out: Vector3 = carafe.body.global_position - home
-		var still: float = (carafe.body.global_transform.affine_inverse() * stopper.global_position).distance_to(fixed)
 		t.check("the whole carafe comes out in the hand (%.2f m out)" % out.z, out.z > 0.4)
-		t.check("with its stopper in it (%.3f m off)" % still, still < 0.002)
 		await t._go(t.right, at + Vector3(0, 0.02, 0), 40)   # back on its shelf
 		await t._grip(t.right, false)
 		await t._frames(30)
@@ -196,8 +192,7 @@ func _candlestick(t: Node) -> void:
 
 	# Taken by the top of its candle, the whole candlestick comes up: the candle is fixed in it.
 	t.check("the candle is fixed in the candlestick, not a thing of its own", t._holdable("Loose dining candle south") == null)
-	var candle := stick.looks.find_child("dining candle south", false, false) as MeshInstance3D
-	var top: Vector3 = candle.global_transform * candle.mesh.get_aabb().get_center() + Vector3(0, 0.07, 0)
+	var top: Vector3 = stick.body.global_transform * (stick.box.get_center() + Vector3(0, stick.box.size.y / 2 - 0.03, 0))   # the candle's top, joined into the stick
 	var low: float = stick.body.global_position.y
 	await t._go(t.left, top + Vector3(0, 0.3, 0))
 	await t._go(t.left, top)
