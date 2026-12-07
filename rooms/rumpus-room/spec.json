@@ -51,8 +51,7 @@
        {"name": "bag rope", "shape": "round", "axis": [0, 0, 1], "box": [[2.582, 1.282, 1.6], [2.618, 1.318, 2.37]], "colour": "#8C221E"},
        {"name": "bag rope ring", "shape": "ring", "axis": [0, 0, 1], "box": [[2.57, 1.27, 1.74], [2.63, 1.33, 1.78]], "colour": "#8C221E", "hole": 0.6},
        {"name": "bag strap plate", "shape": "round", "axis": [0, 0, 1], "box": [[2.5, 1.2, 1.55], [2.7, 1.4, 1.6]], "colour": "#8C221E"},
-       {"name": "bag strap east west", "shape": "box", "box": [[2.402, 1.285, 1.47], [2.798, 1.315, 1.565]], "colour": "#8C221E"},
-       {"name": "bag strap north south", "shape": "box", "box": [[2.585, 1.102, 1.47], [2.615, 1.498, 1.565]], "colour": "#8C221E"},
+       {"name": "bag top band", "shape": "round", "axis": [0, 0, 1], "box": [[2.404, 1.104, 1.47], [2.796, 1.496, 1.556]], "colour": "#8C221E"},
        {"name": "bag", "shape": "round", "axis": [0, 0, 1], "box": [[2.41, 1.11, 0.55], [2.79, 1.49, 1.55]], "colour": "#94CAB7"},
        {"name": "bag eye south", "shape": "round", "axis": [-1, 0, 0], "box": [[2.408, 1.245, 1.22], [2.416, 1.285, 1.26]], "colour": "#F4F1E6"},
        {"name": "bag eye north", "shape": "round", "axis": [-1, 0, 0], "box": [[2.408, 1.315, 1.22], [2.416, 1.355, 1.26]], "colour": "#F4F1E6"},
@@ -81,10 +80,10 @@
      ]}
   ],
   "cameras": [
-    {"name": "1-from-the-hallway-arch", "eye": [0.3, 1.26, 1.6], "look": [4.2, 1.4, 0.9]},
+    {"name": "1-from-the-hallway-arch", "eye": [0.3, 1.26, 1.6], "look": [4.2, 1.4, 0.8]},
     {"name": "2-from-the-north-east-corner", "eye": [4.1, 3.7, 1.6], "look": [0.6, 0.9, 1.0]},
     {"name": "3-from-the-south-west-corner-to-the-window", "eye": [0.3, 0.3, 1.6], "look": [2.6, 4.4, 1.2]},
-    {"name": "4-across-the-bag-to-the-toy-box", "eye": [1.5, 2.9, 1.55], "look": [4.1, 0.7, 0.5]}
+    {"name": "4-across-the-bag-to-the-toy-box", "eye": [1.5, 2.9, 1.55], "look": [4.2, 0.9, 0.5]}
   ],
   "checks": {"ceiling": [2.4, 2.5],
              "sizes": {"window frame and curtains": {"x": [2.4, 2.6]},
