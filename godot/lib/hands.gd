@@ -153,5 +153,10 @@ static func squeezing(c: XRController3D, threshold := 0.5) -> bool:
 	return c.get_has_tracking_data() and maxf(c.get_float("grip"), c.get_float("trigger")) > threshold
 
 
+# The trigger on its own, pulled most of the way (HandGrabber.pulling_trigger asks this).
+static func trigger_pulled(c: XRController3D) -> bool:
+	return c.get_has_tracking_data() and c.get_float("trigger") > 0.6
+
+
 static func buzz(c: XRController3D, strength: float, seconds: float) -> void:
 	c.trigger_haptic_pulse("haptic", 0.0, strength, seconds, 0.0)

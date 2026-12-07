@@ -10,7 +10,8 @@
 #   - an open, empty hand feels a small tick when something comes within reach
 #
 # Behaviours never read the squeeze themselves. They listen to a Holdable's `taken` and `released`, or
-# call take() and release() to pass a hand from one thing to another.
+# call take() and release() to pass a hand from one thing to another. A held thing that answers the
+# trigger asks pulling_trigger().
 class_name HandGrabber   # XR Tools already has a class called Grabber
 extends Node
 
@@ -21,6 +22,7 @@ const WINDOW := 0.5 # seconds a squeeze keeps trying to take something
 var hands: Array[XRController3D] = []
 var holding := {}                           # hand -> {thing: Holdable, anchor: Node3D or null}
 var squeeze: Callable = Hands.squeezing     # (hand, threshold) -> bool. Tests swap in a fake
+var trigger: Callable = Hands.trigger_pulled  # (hand) -> bool. Tests swap in a fake
 var _was := {}                              # hand -> was squeezing last frame
 var _until := {}                            # hand -> when its squeeze stops trying (on _clock)
 var _clock := 0.0
@@ -48,6 +50,13 @@ func _process(dt: float) -> void:
 			if in_reach and in_reach != _near.get(c) and Hands.collision_hand(c):
 				Hands.buzz(c, 0.15, 0.02)
 			_near[c] = in_reach
+
+
+# Whether this hand's trigger is pulled: for a thing that does something on the trigger while it is
+# held (Lisa's saxophone plays a note), so no behaviour reads a controller itself. A hand holding the
+# thing by its trigger alone has it pulled all the time.
+func pulling_trigger(c: XRController3D) -> bool:
+	return trigger.call(c)
 
 
 # What this hand would take: of the things within reach, the highest priority, then the nearest.
