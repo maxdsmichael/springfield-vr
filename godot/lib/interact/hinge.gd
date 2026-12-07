@@ -82,6 +82,10 @@ func build(from: Vector3, to: Vector3, swing: Array, solids: Node3D) -> void:
 	joint.set_param(HingeJoint3D.PARAM_LIMIT_UPPER, high)
 
 	taken.connect(_on_taken)
+	# A hand or a thrown thing that pushes it while it stands open wakes its body, and that wakes this too.
+	body.sleeping_state_changed.connect(func():
+		if not body.sleeping:
+			set_physics_process(true))
 
 
 # How far it is open, in radians.
@@ -126,7 +130,8 @@ func _physics_process(_dt: float) -> void:
 		if holder == null and _passing.is_empty():   # latched and left alone: nothing to do until a hand takes it
 			set_physics_process(false)
 		return
-	if holder == null and body.sleeping and _passing.is_empty():   # standing open, at rest: costs nothing
+	if holder == null and body.sleeping and _passing.is_empty():   # standing open, at rest: nothing to do until something wakes it
+		set_physics_process(false)
 		return
 	var a := angle()
 	if holder:

@@ -115,7 +115,7 @@ Physics layers, in `godot/lib/layers.gd`:
 
 A door knocks loose whatever it swings into, and pushes it: a chair left in front of the fridge is shoved aside. A hand that has just let go of a door passes through it until it is clear, so drawing your hand back doesn't drag the door along.
 
-A door doesn't bump into walls or other doors: its joint's limits stop it, which is cheaper and can't jam. A latched door is frozen: it costs nothing and only a hand opens it. A hinge that is latched, or standing open at rest, does no work each frame. A drawer is the same: it doesn't bump into its own cupboard, its joint stops it, and shut or at rest it does no work.
+A door doesn't bump into walls or other doors: its joint's limits stop it, which is cheaper and can't jam. A latched door is frozen: it costs nothing and only a hand opens it. A hinge that is latched, or standing open at rest, does no work each frame: its body sleeps, and a hand or a thrown thing that pushes it wakes it. A drawer is the same: it doesn't bump into its own cupboard, its joint stops it, and shut or at rest it does no work.
 
 ### Doors
 

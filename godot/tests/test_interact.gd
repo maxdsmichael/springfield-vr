@@ -516,6 +516,14 @@ func _door_checks() -> void:
 	await _frames(10)
 	check("and the door opens again (%.0f degrees)" % rad_to_deg(door.angle()), rad_to_deg(door.angle()) > 30)
 	await _hold(round_to.call(40), false, 2)
+	await _frames(200)   # let go swinging, it slows, and once still for half a second its body sleeps
+	check("left standing open, at rest, it does no work each frame (asleep %s, working %s, %d hands passing, turning %.4f)" % [door.body.sleeping, door.is_physics_processing(), door._passing.size(), door.body.angular_velocity.length()],
+			door.body.sleeping and not door.is_physics_processing())
+	var resting := door.angle()
+	door.body.apply_torque_impulse(door._axis * 0.3)   # a push
+	await _frames(5)
+	check("a push wakes it and it swings on (%.0f to %.0f degrees)" % [rad_to_deg(resting), rad_to_deg(door.angle())],
+			door.is_physics_processing() and door.angle() > resting + 0.02)
 	await twist.call(0)
 	lock.turn_to(lock.high)
 	door.tidy()
@@ -564,6 +572,9 @@ func _drawer_checks(house: House) -> void:
 	check("the block is still in it", (block.body.global_position - home).distance_to(axis * drawer.offset()) < 0.01 and block.body.freeze)
 	await _hold(pull + axis * 0.7, false, 2)
 	check("opened was sent", heard == ["opened"])
+	await _frames(60)
+	check("left standing open, at rest, it does no work each frame (asleep %s, working %s, moving %.4f)" % [drawer.body.sleeping, drawer.is_physics_processing(), drawer.body.linear_velocity.length()],
+			drawer.body.sleeping and not drawer.is_physics_processing())
 
 	# Taken out of the drawer, and dropped back in: it lies in the drawer and rides along again.
 	var block_at := block.body.global_position
