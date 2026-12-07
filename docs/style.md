@@ -80,6 +80,19 @@ Sampled from clean frames of the episodes named (the median of a patch of flat c
 | Rug | `#C9779F` | a dusty rose; the game's hot pink outshone everything in the room |
 | Chest of drawers | `#C77BD0` and `#8E63B8` | lilac with purple drawers, the door's purple |
 
+### Kids' bathroom
+
+| Where | Colour | Note |
+|---|---|---|
+| Wall tile | `#6CC6BE` | teal, to 1.2 m round the room and 1.9 m round the tub; the walls above are the house's pink |
+| Tile cap and cove | `#3E9E98` | a darker teal: the bullnose row on top of the tiles, and the cove along the floor |
+| Floor tiles | `#F4F1E6` and `#5FB8B0` | off-white and teal, 0.15 m |
+| Tub, toilet, sink, cabinet | `#F4F1E6` | off-white; the inside of the tub `#E4E0D3` |
+| Shower curtain | `#F2D45C` | yellow |
+| Taps, rod, shower head | `#C9D1D6` | chrome, as the half bath's |
+
+Provisional too: picked to the show's look (teal tile, a pedestal sink), not sampled from frames yet.
+
 Props keep the game palette's colours unless a spec repaints them. These picks are provisional. Samples from clean season 3–8 frames should replace them, and a PR doing that is welcome.
 
 ## Lines

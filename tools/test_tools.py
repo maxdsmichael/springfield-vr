@@ -220,6 +220,17 @@ class Validate(unittest.TestCase):
             problems = list(validate.check_room('basement', validate.load_models()))
         self.assertTrue(any('"dots" is' in p for p in problems), problems)
 
+    def test_a_bath_tap_is_checked(self):
+        spec = json.loads((validate.ROOMS / 'bathroom' / 'spec.json').read_text(encoding='utf-8'))
+        taps = next(prop for prop in spec['props'] if prop['name'] == 'bath taps')
+        problems = validate.Problems()
+        validate.check_prop(problems, 'bath taps', taps, validate.load_models(), spec)
+        self.assertEqual(list(problems), [])     # "fills": 45, a plug in
+        for wrong in (0, -5, True, '45'):        # not a number of seconds over 0
+            problems = validate.Problems()
+            validate.check_prop(problems, 'bath taps', dict(taps, tap=dict(taps['tap'], fills=wrong)), validate.load_models(), spec)
+            self.assertTrue(any('"fills": seconds' in p for p in problems), (wrong, problems))
+
     def test_stairs_too_steep_to_walk_are_reported(self):
         spec = json.loads((validate.ROOMS / 'front-hall' / 'spec.json').read_text(encoding='utf-8'))
         self.assertEqual(validate.check_room('front-hall', {}), [])

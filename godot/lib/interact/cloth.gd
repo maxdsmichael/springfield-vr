@@ -20,6 +20,8 @@
 class_name Cloth
 extends Holdable
 
+signal drawn   # a curtain's rings slid along its rail this step: a hand drew it or pushed it aside
+
 const WEAVE := 0.06          # metres between the points of the cloth: finer looks better and costs more.
                              # It must stay under 1.4 times the size of a hand's balls (Hands.PUSH), or hands slip through
 const PLEAT := 0.012         # how far alternate columns stand out, so a hanging cloth shows folds
@@ -341,6 +343,7 @@ func _physics_process(_dt: float) -> void:
 		_follow()
 	if _slid:   # its pins go where its rings went
 		_slid = false
+		drawn.emit()
 		_back()
 		for column in _columns:
 			PhysicsServer3D.soft_body_move_point(soft.get_physics_rid(), _pins[column], _corner + _across.normalized() * _rings[column])
