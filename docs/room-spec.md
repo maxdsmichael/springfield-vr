@@ -133,6 +133,23 @@ A part the game never had, or drew too roughly to use. `shape` is `box`, `ball`,
 
 `spout` is the point the water falls from. Each of `basins` is a box-shaped hollow that catches it and drains. The handles are the parts named `moving tap ...`, each a knob with `turns`. A part named `moving spout` with a `hinge` is a spout that swings, and the water comes from wherever it points: give it a `min` below 0 and a `max` above, so it goes both ways from where the game drew it. Turn a handle and water runs into whatever is under the spout: a `vessel`, a basin, or the floor, where it leaves a puddle that dries. All in room metres. How the water works is in [interactions.md](interactions.md).
 
+### Lamps
+
+```json
+{"name": "ceiling lamp", "tag": "fixed", "behaviour": "lamp", "source": {"game": [[[-13.8, -0.3, 3.3], [-12.8, 0.7, 3.75]]]}, "fit": {"x": 0.4}, "at": {"x": 1.5, "y": 1.4, "z": "ceiling"},
+ "add": [{"name": "moving pull chain", "shape": "ball", "box": [[1.4875, 1.3875, 1.95], [1.5125, 1.4125, 1.975]], "colour": "#C9A43A", "button": {"push": [0, 0, -1], "travel": 0.045}},
+         {"name": "moving pull chain cord", "shape": "box", "box": [[1.4985, 1.3985, 1.975], [1.5015, 1.4015, 2.3]], "colour": "#C9A43A"}]}
+```
+
+A prop with `"behaviour": "lamp"` lights up and goes out. No new keys: it is all in the part names.
+
+- **What switches it:** every part with a `button`. A push button is an ordinary one. A **pull chain** is a little `ball` with a button pushed down, `"push": [0, 0, -1]`, and a long `travel`, about 0.045: a finger hooked over it pulls it down, and it springs back.
+- **The chain above the ball** is a part named like the button with ` cord` after it (`moving pull chain` and `moving pull chain cord`), a thin `box` up to the lamp. It goes down with the ball.
+- **What glows:** every part with `shade` or `bulb` in its name (`lamp shade`, `moving bulb`). With none, the whole prop glows.
+- **A ceiling lamp:** a lamp with `ceiling` in its name is the room's light. It starts on, and switches the whole room's lights, as a light switch does. Any other lamp starts off.
+
+How it works is in [interactions.md](interactions.md). The gym has one of each.
+
 ### Finding a prop in the game house
 
 Open `out/game.blend` (made by the first build) in Blender. Click a piece of the prop and read its location. Turn on Edit Mode and select the prop's vertices to see their range. The box only needs to contain each wanted part's **centre**, so be generous, but don't swallow parts of neighbouring props. If a box catches too much, `tools/build.py` will show it in the shots and the size checks.

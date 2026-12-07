@@ -118,6 +118,10 @@ Three small parts, none of them a simulation. Water is counted in litres and dra
 
 A stream that could fall into several vessels falls into the smallest: the cup standing in the sink, not the sink.
 
+### Lamps
+
+**Behaviour `lamp`** (`godot/behaviours/lamp.gd`) is a lamp any room can have, from its spec alone ([room-spec.md](room-spec.md), "Lamps"). Each press of one of its buttons switches it. A pull chain is a button too, one pushed down a long way that springs back, with its cord riding on its ball. Lit, its shade and bulb are drawn with `godot/shaders/glow.gdshader`: unshaded, their own colour pushed toward warm lamplight, so they stay bright when the room goes dark, like the TV picture. Nothing is lit for real (House.light explains why). A lamp with `ceiling` in its name also switches its room's lights with `house.light(room, on)`. It does nothing between presses: no work each frame.
+
 ### Cords
 
 `Cord` (`godot/lib/cord.gd`) draws a curly cord between two things: a tight coil at rest that stretches and sags as its ends part. `cord.join(phone, point, handset, point, colour)`, each point in that node's own frame. It is drawn, not simulated: it pulls on nothing.
@@ -219,6 +223,11 @@ Check these in the headset after changing anything about grabbing. They describe
 - Push the stick at the foot of the front hall's stairs: you glide up to the upstairs hall, with no jolts, and back down the same way. The side and the back of the stairs stop you like a wall.
 - Upstairs, the half wall of the landing stops you: you can't walk or lean off it into the stairwell.
 
+**Lamps**
+- Press a lamp's button, or hook a finger over its pull chain's ball and pull down: it clicks, and its shade and bulb glow. The chain springs back. Press or pull again and it goes out.
+- A ceiling lamp's chain darkens and lights the whole room, as a light switch does. A lit lamp stays bright in a dark room.
+- Throw something at the chain or the button: it works it. At the shade: nothing. "Tidy the room" puts each lamp back as it started.
+
 **Light switches**
 - Touch one with a fingertip, or throw something at it: the room goes dark, or light again. The TV picture stays bright. The plate turns over, outline and all.
 
@@ -236,10 +245,10 @@ Check these in the headset after changing anything about grabbing. They describe
 
 - `python tools/test_godot.py` runs two tests in Godot, and `python -m unittest discover tools` runs them too when Godot is set up:
   - `godot/tests/test_interact.gd` checks each shared part alone, with fake hands in real physics. Add a check there for every new kind of holdable.
-  - `godot/tests/test_house.gd` drives the built house: it lifts the record lid, pulls a sleeve from the album and a disc from the sleeve, plays it, opens the fridge, lifts a chair and turns a TV knob. Add to it when a behaviour gains something a hand does.
-- **The gym** (`rooms/gym/`) is a small test room: two cupboards (hinges), a block and a brick to carry and throw, and three steps up to a platform. It should have one of each shared part, and still lacks a button, a knob, a swinging thing, cloth and a tap. It isn't part of the house and loads alone:
+  - `godot/tests/test_house.gd` drives the built house: it lifts the record lid, pulls a sleeve from the album and a disc from the sleeve, plays it, opens the fridge, lifts a chair and turns a TV knob. Add to it when a behaviour gains something a hand does. Then it runs each room's own test, `godot/tests/rooms/<room>.gd` ([how to write one](../godot/tests/rooms/README.md)): that is where a room's own doors, drawers and buttons are walked through.
+- **The gym** (`rooms/gym/`) is a small test room: two cupboards (hinges), a block and a brick to carry and throw, three steps up to a platform, a floor lamp with a push button and a ceiling lamp with a pull chain. It should have one of each shared part, and still lacks a knob, a swinging thing, cloth and a tap. It isn't part of the house and loads alone:
   - on a PC: `godot --path godot -- --gym`
   - on the Quest: put an empty file called `gym` in the app's folder on the headset, beside `episodes` and `music`. Remove it to get the house back.
 
   When you add a kind of holdable, add one to the gym.
-- **A picture from any spot**, with every door swung open if you like: `godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 --open`. Points are in house coordinates, like a spec's cameras; for upstairs, add 2.74 to the heights. `--taps` turns every tap on, `--after 2` waits two seconds first, and `--gym` shows the gym. `--hold 5.63,4.3,0.97` puts the right hand at that point and squeezes, so you see how it holds what is there; `--turn 90,0,0` turns the hand first.
+- **A picture from any spot**, with every door swung open if you like: `godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 --open`. Points are in house coordinates, like a spec's cameras; for upstairs, add 2.74 to the heights. `--taps` turns every tap on, `--after 2` waits two seconds first, and `--gym` shows the gym. `--hold 5.63,4.3,0.97` puts the right hand at that point and squeezes, so you see how it holds what is there; `--turn 90,0,0` turns the hand first. `--hand 1.5,1.4,1.93` puts it there open instead, with its index fingertip on the point: a button or a pull chain the fingertip is in is pushed, and stays pushed for the picture.

@@ -52,6 +52,7 @@ func _ready() -> void:
 	await _carried_checks()
 	await _cloth_checks()
 	await _button_checks()
+	await _lamp_checks()
 	_grip_checks()
 	_knob_checks()
 
@@ -300,6 +301,109 @@ func _button_checks() -> void:
 	check("a button told to stay in, stays in", button.depth > button.travel * 0.8)
 	PushButton.fake_tips = []
 	prop.free()
+
+
+# What a lamp's behaviour reads from the app: the house, for House.light.
+class FakeApp extends Node:
+	var house := House.new()
+
+
+# A box mesh in a colour, as the house paints what it loads.
+func _painted(parent: Node, part_name: String, size: Vector3, at: Vector3, colour: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = part_name
+	mi.mesh = BoxMesh.new()
+	(mi.mesh as BoxMesh).size = size
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = colour
+	mi.set_surface_override_material(0, paint)
+	parent.add_child(mi)
+	mi.position = at
+	return mi
+
+
+# Behaviour "lamp", on two lamps built as a room's spec would make them: a ceiling lamp with a pull chain,
+# and a floor lamp with a push button and a shade. Fingertips are fake, as in the button checks.
+func _lamp_checks() -> void:
+	var app := FakeApp.new()
+	add_child(app)
+	var room := Node3D.new()
+	room.position = Vector3(8, 0, 0)
+	add_child(room)
+	var wall := _painted(room, "wall", Vector3(3, 2.4, 0.1), Vector3(0, 1.2, -2), Color(0.7, 0.6, 0.9))
+	var lit_wall := (wall.get_surface_override_material(0) as BaseMaterial3D).albedo_color
+
+	var ceiling := _painted(room, "ceiling lamp", Vector3(0.4, 0.14, 0.4), Vector3(0, 2.37, 0), Color(0.8, 0.8, 0.8))
+	var ball := _painted(ceiling, "moving pull chain", Vector3.ONE * 0.025, Vector3(0, -0.41, 0), Color(0.8, 0.65, 0.2))
+	var cord := _painted(ceiling, "moving pull chain cord", Vector3(0.003, 0.33, 0.003), Vector3(0, -0.23, 0), Color(0.8, 0.65, 0.2))
+	var chain := PushButton.new()
+	ball.add_child(chain)
+	chain.build(Vector3.DOWN, 0.045)
+	var lamp: Node3D = load("res://behaviours/lamp.gd").new()
+	lamp.set_meta("room", room)
+	add_child(lamp)
+	lamp.setup(ceiling, app)
+	check("a ceiling lamp starts on, and glows", lamp.on and lamp.lights_room and ceiling.material_override is ShaderMaterial)
+	check("its cord rides on the chain's ball", cord.get_parent() == ball)
+
+	var top := ball.global_position + Vector3.UP * 0.0125   # the top of the ball
+	var cord_was := cord.global_position
+	PushButton.fake_tips = [[top + Vector3.UP * 0.03, top + Vector3.UP * 0.03]]
+	await _frames(3)
+	check("a finger above the chain doesn't pull it", lamp.on and is_zero_approx(chain.depth))
+	PushButton.fake_tips = [[top + Vector3.DOWN * 0.045, top + Vector3.DOWN * 0.045]]
+	await _frames(3)
+	var dark := (wall.get_surface_override_material(0) as BaseMaterial3D).albedo_color
+	check("pulled down, the chain switches the lamp off and darkens the room", not lamp.on and ceiling.material_override == null and dark.v < lit_wall.v * 0.7)
+	check("and the chain goes down, cord and all (%.3f m)" % (cord_was.y - cord.global_position.y), cord_was.y - cord.global_position.y > 0.035)
+	PushButton.fake_tips = [[top + Vector3.UP * 0.05, top + Vector3.UP * 0.05]]
+	await _frames(3)
+	check("let go, it springs back up", is_zero_approx(chain.depth) and cord.global_position.is_equal_approx(cord_was) and not lamp.on)
+	PushButton.fake_tips = [[top + Vector3.DOWN * 0.045, top + Vector3.DOWN * 0.045]]
+	await _frames(3)
+	PushButton.fake_tips = []
+	await _frames(3)
+	check("pulled again, the lamp and the room light up", lamp.on and (wall.get_surface_override_material(0) as BaseMaterial3D).albedo_color.is_equal_approx(lit_wall))
+	lamp.hit(null, ceiling.global_position + Vector3(0.15, 0, 0), 3.0)
+	check("a thing thrown at the shade doesn't switch it", lamp.on)
+	lamp.hit(null, cord.global_position + Vector3(0.01, 0.1, 0), 3.0)
+	await _frames(3)
+	check("one thrown at the chain pulls it (%.3f m down)" % chain.depth, not lamp.on and chain.depth > 0.03)
+	lamp.hit(null, cord.global_position, 3.0)
+	check("and the same throw striking again doesn't pull it twice", not lamp.on)
+	await get_tree().create_timer(lamp.PULLED + 0.1).timeout
+	check("and the chain comes back up", is_zero_approx(chain.depth))
+	lamp.tidy()
+	check("tidied, the lamp is on and the room lit again", lamp.on and (wall.get_surface_override_material(0) as BaseMaterial3D).albedo_color.is_equal_approx(lit_wall))
+
+	var floor_lamp := _painted(room, "floor lamp", Vector3(0.05, 1.4, 0.05), Vector3(1, 0.7, 0), Color(0.4, 0.2, 0.4))
+	var shade := _painted(floor_lamp, "lamp shade", Vector3(0.4, 0.3, 0.4), Vector3(0, 0.6, 0), Color(0.6, 0.2, 0.1))
+	var knob := _painted(floor_lamp, "moving lamp button", Vector3(0.014, 0.024, 0.024), Vector3(0.032, 0.3, 0), Color(0.9, 0.3, 0.2))
+	var button := PushButton.new()
+	knob.add_child(button)
+	button.build(Vector3.LEFT, 0.008)
+	var other: Node3D = load("res://behaviours/lamp.gd").new()
+	other.set_meta("room", room)
+	add_child(other)
+	other.setup(floor_lamp, app)
+	check("a floor lamp starts off, and its shade is what glows", not other.on and other.glows == [shade])
+	var face := knob.global_position + Vector3.RIGHT * 0.007
+	PushButton.fake_tips = [[face + Vector3.LEFT * 0.008, face + Vector3.LEFT * 0.008]]
+	await _frames(3)
+	check("its button pressed, the shade glows and the stem doesn't", other.on and shade.material_override is ShaderMaterial and floor_lamp.material_override == null)
+	check("and the room's lights are left alone", lamp.on and (wall.get_surface_override_material(0) as BaseMaterial3D).albedo_color.is_equal_approx(lit_wall))
+	var glow := shade.material_override as ShaderMaterial
+	check("it glows in its own colour pushed toward lamplight", (glow.get_shader_parameter("colour") as Color).is_equal_approx(Color(0.6, 0.2, 0.1)))
+	PushButton.fake_tips = []
+	await _frames(3)
+	check("let go, it stays on", other.on)
+	other.tidy()
+	check("tidied, it is off again", not other.on and shade.material_override == null)
+	room.free()
+	lamp.free()
+	other.free()
+	app.house.free()
+	app.free()
 
 
 func _knob_checks() -> void:
