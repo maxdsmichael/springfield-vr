@@ -124,10 +124,10 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         pw = f'{where} add "{part.get("name")}"'
         check_keys(p, pw, part, {'name', 'shape', 'box', 'colour'}, {'axis', 'mark', 'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth',
                                                                      'material', 'mass', 'pivot', 'on', 'span', 'vessel', 'rail', 'look', 'hole'})
-        p.need(part.get('shape') in ('box', 'round', 'ball', 'ring'), pw, 'shape must be "box", "round", "ball" or "ring"')
+        p.need(part.get('shape') in ('box', 'round', 'ball', 'ring', 'star'), pw, 'shape must be "box", "round", "ball", "ring" or "star"')
         p.need(HEX.match(str(part.get('colour'))), pw, 'colour must look like #A1B2C3')
-        p.need(('axis' in part) == (part.get('shape') in ('round', 'ring')) and ('axis' not in part or is_point(part['axis'])), pw,
-               'a "round" or a "ring" needs "axis" [x,y,z], the way its flat face looks; other shapes take none')
+        p.need(('axis' in part) == (part.get('shape') in ('round', 'ring', 'star')) and ('axis' not in part or is_point(part['axis'])), pw,
+               'a "round", a "ring" or a "star" needs "axis" [x,y,z], the way its flat face looks; other shapes take none')
         p.need('hole' not in part or (part.get('shape') == 'ring' and is_number(part['hole']) and 0 < part['hole'] < 1), pw,
                '"hole" is how much of the width of a "ring" its hole takes, between 0 and 1')
         p.need('mark' not in part or (part.get('shape') == 'round' and HEX.match(str(part['mark']))), pw, '"mark" is a colour, on a "round"')
@@ -335,7 +335,10 @@ def check_room(name: str, models: dict) -> Problems:
         p.need((ROOMS / name / file).is_file(), where, f'texture file rooms/{name}/{file} is missing')
     for c in spec.get('cupboards', []):
         cw = f'{where} cupboard "{c.get("name")}"'
-        check_keys(p, cw, c, {'name', 'box', 'face'}, {'doors', 'drawers', 'closet'})
+        check_keys(p, cw, c, {'name', 'box', 'face'}, {'doors', 'drawers', 'closet', 'colours'})
+        for k, v in c.get('colours', {}).items():
+            p.need(k in ('cabinet', 'kick', 'door', 'knob') and v in colours, cw,
+                   f'"colours" repaints its "cabinet", "kick", "door" or "knob" in another of the room\'s colours; "{k}": "{v}" is not one')
         p.need(is_box(c.get('box')) and c.get('face') in WALLS, cw, 'a cupboard needs a "box" [[x,y,z],[x,y,z]] and a "face": the side its doors are on')
         for key in ('doors', 'drawers'):
             p.need(isinstance(c.get(key, 0), int) and c.get(key, 0) >= 0, cw, f'"{key}" is how many: 0, 1, 2...')

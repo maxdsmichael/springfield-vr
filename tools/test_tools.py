@@ -4,6 +4,7 @@
 """
 import json
 import runpy
+import shutil
 import tempfile
 import unittest
 import zipfile
@@ -193,7 +194,20 @@ class Validate(unittest.TestCase):
         wheel['add'] = [dict(ring, hole=1.5), {k: v for k, v in ring.items() if k != 'axis'} | {'name': 'other'}]
         validate.check_prop(problems, 'wheel', wheel, validate.load_models(), spec)
         self.assertTrue(any('"hole" is how much' in p for p in problems), problems)
-        self.assertTrue(any('a "round" or a "ring" needs "axis"' in p for p in problems), problems)
+        self.assertTrue(any('needs "axis"' in p for p in problems), problems)
+
+    def test_a_star_is_checked(self):
+        spec = json.loads((validate.ROOMS / 'gym' / 'spec.json').read_text(encoding='utf-8'))
+        wheel = json.loads(json.dumps(next(prop for prop in spec['props'] if prop['name'] == 'wheel')))
+        star = {'name': 'star', 'shape': 'star', 'axis': [0, 0, 1], 'box': [[0.1, 1, 1], [0.2, 1.1, 1.005]], 'colour': '#F2C230'}
+        wheel['add'] = [star]
+        problems = validate.Problems()
+        validate.check_prop(problems, 'wheel', wheel, validate.load_models(), spec)
+        self.assertEqual(list(problems), [])
+        wheel['add'] = [{k: v for k, v in star.items() if k != 'axis'}, dict(star, name='holed', hole=0.5)]
+        validate.check_prop(problems, 'wheel', wheel, validate.load_models(), spec)
+        self.assertTrue(any('a "round", a "ring" or a "star" needs "axis"' in p for p in problems), problems)
+        self.assertTrue(any('"hole" is how much' in p for p in problems), problems)
 
     def test_dots_on_a_box_are_checked(self):
         spec = json.loads((validate.ROOMS / 'basement' / 'spec.json').read_text(encoding='utf-8'))
@@ -214,6 +228,38 @@ class Validate(unittest.TestCase):
             (Path(rooms) / 'front-hall').mkdir()
             (Path(rooms) / 'front-hall' / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
             self.assertTrue(any('too steep' in p for p in validate.check_room('front-hall', {})))
+
+    def test_cupboard_colours_are_checked(self):
+        # Bart's desk repaints its cupboard in the room's desk colours; a part or a colour the room hasn't is reported.
+        self.assertEqual(validate.check_room('barts-room', {}), [])
+        spec = json.loads((validate.ROOMS / 'barts-room' / 'spec.json').read_text(encoding='utf-8'))
+        desk = next(c for c in spec['cupboards'] if 'colours' in c)
+        desk['colours'] = {'shelf': next(iter(desk['colours'].values())), 'door': 'nope'}
+        with tempfile.TemporaryDirectory() as rooms:
+            shutil.copytree(validate.ROOMS / 'barts-room', Path(rooms) / 'barts-room')
+            (Path(rooms) / 'barts-room' / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
+            with mock.patch.object(validate, 'ROOMS', Path(rooms)):
+                problems = [p for p in validate.check_room('barts-room', {}) if '"colours" repaints' in p]
+        self.assertTrue(any('"shelf"' in p for p in problems), problems)
+        self.assertTrue(any('"nope"' in p for p in problems), problems)
+
+
+class ApprovedShots(unittest.TestCase):
+    def test_an_approved_shot_keeps_no_local_path(self):
+        import check
+        from PIL import Image, PngImagePlugin
+        with tempfile.TemporaryDirectory() as folder:
+            built, approved = Path(folder) / 'built', Path(folder) / 'approved'
+            built.mkdir()
+            approved.mkdir()
+            notes = PngImagePlugin.PngInfo()
+            notes.add_text('File', 'C:\\Somewhere\\room.blend')
+            Image.new('RGB', (4, 3), (200, 100, 50)).save(built / 'shot.png', pnginfo=notes)
+            check.approve_shot(built / 'shot.png', approved)
+            with Image.open(approved / 'shot.png') as shot:
+                self.assertNotIn('File', shot.info)
+                self.assertEqual(shot.getpixel((1, 1)), (200, 100, 50))
+            self.assertNotIn(b'room.blend', (approved / 'shot.png').read_bytes())
 
 
 class ClipCues(unittest.TestCase):
