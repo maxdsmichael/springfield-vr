@@ -61,7 +61,7 @@ Each kind of holdable extends the base and moves its part while `holder` is set.
 | Knob | twists against a spring and clicks to the next position. One with two stops (a tap handle) turns with the hand instead | `"knob"` on a moving part in the spec | `turned(steps)` |
 | Cloth | real cloth (a soft body): hangs in folds, gives to hands and thrown things, can be taken by any spot. A `curtain` stays on its rail and never swings back through what it hangs in front of; a `rag` comes off when taken or knocked | `"cloth"` on a moving part in the spec | |
 
-| Door | a Hinge in a doorway, taken by a knob or by its free edge while open. It clicks when it latches, creaks when swung fast, stops the walking body while shut, and is pushed aside by it while open. A thumb-turn lock keeps it shut (`godot/lib/interact/door.gd`) | `"door"` on an opening in the spec | `locked()` |
+| Door | a Hinge in a doorway, taken by a knob or by its free edge while open. It clicks when it latches, creaks when swung fast, stops the walking body while shut, and is pushed aside by it while open. A thumb-turn lock keeps it shut (`godot/lib/interact/door.gd`) | `"door"` on an opening in the spec | `opened`, `shut`, `locked()` |
 
 | Slide | runs in a straight line on a real physics joint: a drawer, a sliding closet door. Taken anywhere that shows, it follows the hand along its line only, keeps a little speed when let go, and stops at either end with a soft knock. Nearly shut, it closes itself and stays. Loose things lying in it ride along (`godot/lib/interact/slide.gd`) | `"slide"` on a moving part in the spec; every cupboard drawer has one | `opened`, `shut` |
 
@@ -126,6 +126,7 @@ A door in a doorway is a `Door` (`godot/lib/interact/door.gd`): a Hinge with a f
 - **Sounds.** `door_latch` when it latches, `door_creak` once each time it swings faster than about 70 degrees a second, `door_rattle` when the knob of a locked door is tried, and `knob_chunk` when the thumb-turn reaches either stop.
 - **The lock** is a `Knob` with two stops, `[0, 90]`, riding on the door. Turned past halfway, `locked()` is true, and a shut door won't open: the hand holds the knob and nothing moves. Unlocked while the hand is still on it, the door comes with the hand at once.
 - **Tidy the room** puts it back at its `start` angle, unlocked.
+- **What it tells a behaviour or a room test.** `opened` and `shut`, as every hinge. `angle()` is how far open it is, in radians, and `set_angle(radians)` puts it there at once. `locked()` says whether the lock holds it, `lock` is the thumb-turn (a `Knob`, or null), and `knobs` are its two knobs. A room test finds it with `t._holdable("<opening> door", "<room>")`.
 
 ### Things that spin
 

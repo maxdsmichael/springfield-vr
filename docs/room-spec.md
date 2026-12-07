@@ -42,7 +42,7 @@ Colours come from [style.md](style.md). Don't invent new ones for a single room.
 ### Doors
 
 ```json
-{"name": "bathroom door", "wall": "south", "type": "square", "from": 1.0, "width": 0.82, "height": 2.03, "open": true,
+{"name": "bathroom", "wall": "south", "type": "square", "from": 1.0, "width": 0.82, "height": 2.03, "open": true,
  "door": {"hinge": "west", "opens": "in", "max": 100, "start": 0, "lock": true}}
 ```
 
@@ -64,7 +64,7 @@ Colours come from [style.md](style.md). Don't invent new ones for a single room.
 
 The door belongs to the room whose spec declares it, and "this room's side" is that room's. The room beyond keeps a plain opening of the same size, without a `door`; `tools/validate.py` checks the two match. A door that opens `out` swings into the room beyond, so keep the floor there clear of props. The doorway runs through both rooms' walls, which stand back to back, and the frame lines all of it. Until the room beyond is built, the door opens onto the plain alcove, and `open` means what it always does: the door doesn't change it.
 
-Names: an opening called `bathroom door` makes `bathroom door frame`, the door itself `bathroom door door`, its knobs `bathroom door knob` and `bathroom door knob beyond`, and `bathroom door lock`. So call the opening for the room beyond (`bathroom`), not `door`. The gym's is called `gym`.
+Names: an opening called `bathroom` makes `bathroom frame`, the door itself `bathroom door`, its knobs `bathroom knob` and `bathroom knob beyond`, and `bathroom lock`. So call the opening for the room beyond, as the example does: an opening called `bathroom door` would make a door called `bathroom door door`. The gym's is called `gym`, so its door is `gym door`. A room test finds it with `t._holdable("bathroom door", "<your room>")`; it is a `Door` (docs/interactions.md, "Doors").
 
 ## Stairs
 
