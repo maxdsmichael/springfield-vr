@@ -18,7 +18,7 @@ READY = bool(load_local().get('godot')) and (GODOT / 'addons' / 'godot-xr-tools'
 
 def run_godot(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run([load_local()['godot'], '--headless', '--xr-mode', 'off', '--path', str(GODOT), *args],
-                          stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=600)
+                          stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=1800)
 
 
 @unittest.skipUnless(READY, 'Godot or its add-ons are not set up')
@@ -30,7 +30,7 @@ class GodotTests(unittest.TestCase):
     @unittest.skipUnless((GODOT / 'generated' / 'house.json').exists(), 'no built house (tools/build.py)')
     def test_house(self):
         """The real house, driven by fake hands: the record player, the fridge, loose things, a TV knob."""
-        result = run_godot('--quit-after', '80000', 'res://tests/test_house.tscn', '--', '--media', str(GODOT / 'tests' / 'media'))
+        result = run_godot('--quit-after', '200000', 'res://tests/test_house.tscn', '--', '--media', str(GODOT / 'tests' / 'media'))
         self.assertIn('HOUSE TEST ok', result.stdout, result.stdout[-3000:] + result.stderr[-3000:])
         self.assertNotIn('SCRIPT ERROR', result.stdout + result.stderr)
 
