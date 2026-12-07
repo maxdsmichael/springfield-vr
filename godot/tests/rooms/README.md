@@ -20,4 +20,4 @@ Points are in Godot's axes, not a spec's: x east, y up, and north is -z, in hous
 
 Afterwards the house test lets go of everything, brings the hands back and tidies the house. `kitchen.gd` is a short example.
 
-To run just your room's test (about a minute): `godot --headless --xr-mode off --path godot res://tests/test_house.tscn -- --media <full path>/godot/tests/media --room <room>`.
+To run just your room's test (about a minute): `godot --headless --xr-mode off --path godot res://tests/test_house.tscn -- --media <full path>/godot/tests/media --room <room>`. Give a few with commas, `--room tv-room,upstairs-hall`, to run them one after another in name order, as the whole house test does. Leave the player standing at the start when your test is done: the next room's test expects it.

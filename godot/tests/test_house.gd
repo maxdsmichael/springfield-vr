@@ -1,7 +1,7 @@
 # Drives the real house with fake hands, without a headset: the record player, the fridge, a chair,
 # the coffee maker and a TV knob, then each room's own test in tests/rooms/. Needs a built house (tools/build.py). Run by tools/test_godot.py, or:
 #   godot --headless --xr-mode off --path godot res://tests/test_house.tscn -- --media <this folder>/media
-# Add --room garage to run only that room's own test.
+# Add --room garage to run only that room's own test, or --room tv-room,upstairs-hall for a few.
 # The hands are the player's own controllers, which stay wherever the test puts them when nothing tracks them.
 extends Node3D
 
@@ -616,7 +616,7 @@ func _rooms(only := "") -> void:
 	var files := Array(DirAccess.get_files_at(FOLDER)).filter(func(f: String) -> bool: return f.ends_with(".gd"))
 	files.sort()
 	if only != "":
-		files = files.filter(func(f: String) -> bool: return f.get_basename() == only)
+		files = files.filter(func(f: String) -> bool: return f.get_basename() in only.split(","))   # --room a,b: those, in name order
 	for file: String in files:
 		var before := failed
 		var test = load(FOLDER + file).new()   # untyped, so `run` is found when called
