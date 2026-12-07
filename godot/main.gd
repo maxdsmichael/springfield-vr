@@ -65,6 +65,8 @@ func _ready() -> void:
 # --open swings every hinged thing to 60 degrees first. --taps turns every tap on. --after waits that many seconds.
 # --hold 5.6,4.3,1 puts the right hand at that point and squeezes, so it takes what is there. Its fingers point
 # north and its palm faces west; --turn 90,0,0 turns it first (degrees: to its left, nose up, rolled).
+# --hand 1.5,1.4,1.93 puts the right hand there open instead, its index fingertip on that point: a button or a
+# pull chain the fingertip is in is pushed, and stays pushed for the picture. --turn turns it too.
 func _dev_shot() -> void:
 	var args := OS.get_cmdline_user_args()
 	if not "--shot" in args:
@@ -81,11 +83,19 @@ func _dev_shot() -> void:
 		for b in house.behaviours:
 			if b.has_method("run"):
 				b.run(true)
+	var turn: PackedFloat64Array = value.call("--turn").split_floats(",") if "--turn" in args else PackedFloat64Array([0, 0, 0])
+	var turned := Basis.from_euler(Vector3(deg_to_rad(turn[1]), deg_to_rad(turn[0]), deg_to_rad(turn[2])))
 	if "--hold" in args:
-		var turn: PackedFloat64Array = value.call("--turn").split_floats(",") if "--turn" in args else PackedFloat64Array([0, 0, 0])
-		player.right.global_transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(turn[1]), deg_to_rad(turn[0]), deg_to_rad(turn[2]))), point.call("--hold"))
+		player.right.global_transform = Transform3D(turned, point.call("--hold"))
 		await get_tree().create_timer(0.3).timeout   # the hand you see gets there
 		grabber.squeeze = func(c: XRController3D, _threshold: float) -> bool: return c == player.right
+	if "--hand" in args:
+		var tip: Vector3 = point.call("--hand")
+		player.right.global_transform = Transform3D(turned, tip)
+		await get_tree().create_timer(0.3).timeout
+		player.right.global_position += tip - Hands.fingertip(player.right)   # the fingertip, not the palm, on the point
+		await get_tree().create_timer(0.3).timeout
+		PushButton.fake_tips = [[tip, Hands.seen_bone(player.right, "Index_Tip")]]   # nothing tracks the hand, so tell the buttons
 	var camera := Camera3D.new()
 	add_child(camera)
 	camera.look_at_from_position(point.call("--eye"), point.call("--look"))
