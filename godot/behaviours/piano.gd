@@ -12,7 +12,8 @@
 #
 # Why its own keys: a key is about 2.5 cm wide and long, and a push button is round and can't be that
 # narrow. The keys are one mesh, so they cost one draw, and a key that goes down moves only its own corners.
-# Nothing is done each frame unless a fingertip is near the keys.
+# Each frame it only asks how far the two hands are from the piano: unless one is within a metre of the
+# keys, it does nothing more.
 extends Node3D
 
 const WHITE := 52
@@ -25,6 +26,7 @@ const BLACK_HIGH := 0.0135        # how far a black key stands above the white o
 const PRESS := 0.004              # a fingertip this far below a key's top presses it...
 const LIFT := 0.0015              # ...and must come back up to this far below it to let it go
 const NEAR := 0.35                # metres: a fingertip further from the keys than this is ignored
+const AWAKE := 1.0                # metres: with no hand this near the keys, the piano does no work
 const POINT_NEAR := 0.14          # a knuckle this near the keys points its finger
 const OPEN_ENOUGH := deg_to_rad(60.0)   # the lid must be open this far for the keys to play
 const BALANCE := deg_to_rad(82.0)       # let go below this, the lid falls shut
@@ -46,6 +48,7 @@ var midi: Array[int] = []         # each key's note, whites first then blacks
 var spans: Array[Vector2] = []    # each key's left and right, along the keyboard
 var black := []                   # black key index by the white key boundary it sits on, or -1
 var down: Array[int] = []         # how many fingertips hold each key down
+var _centre := Vector3()         # the middle of the keyboard's top, in the world
 var _frame := Transform3D()       # the keyboard's frame: x along it (low to high), y up, z toward the player; origin at the front left of the white keys' tops
 var _verts := PackedVector3Array()
 var _normals := PackedVector3Array()
@@ -100,6 +103,7 @@ func _build_keys() -> void:
 		front = -front
 	var along := up.cross(front).normalized()   # facing the piano, to your right: low notes on the left
 	_frame = Transform3D(Basis(along, up, front), middle - along * length / 2.0 + up * high / 2.0 + front * depth / 2.0)
+	_centre = _frame * Vector3(length / 2.0, 0, -depth / 2.0)
 	keys_part.visible = false
 
 	white_wide = length / WHITE
@@ -279,9 +283,9 @@ func _tips() -> Array:
 
 
 func _process(_dt: float) -> void:
-	if keys == null:
+	if keys == null or not _awake():
 		return
-	var centre := _frame * Vector3(length / 2.0, 0, -depth / 2.0)
+	var centre := _centre
 	var still := {}
 	var playing := lid_open()
 	for tip: Array in _tips():
@@ -312,6 +316,17 @@ func _process(_dt: float) -> void:
 			_let_go(_held[who])
 			_held.erase(who)
 	_point_fingers()
+
+
+# Is there anything to do? Only while a hand is near (a test's fingertip counts), a key is held down,
+# or a finger still points. Two distances a frame, from where the hands are, not their finger bones.
+func _awake() -> bool:
+	if not PushButton.fake_tips.is_empty() or not _held.is_empty() or _pointing.values().has(true):
+		return true
+	for c: XRController3D in app.hands:
+		if c.global_position.distance_to(_centre) < length / 2.0 + AWAKE:
+			return true
+	return false
 
 
 # A hand over the keys points its index finger, as at a button, so it plays with a fingertip.
