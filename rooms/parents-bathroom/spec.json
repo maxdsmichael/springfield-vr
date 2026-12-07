@@ -1,8 +1,8 @@
 {
   "room": "parents-bathroom",
   "about": "Homer and Marge's bathroom: the shell only, so the house can be walked. South to Homer and Marge's bedroom. The back left corner, over the TV room.",
-  "size": [4.2, 3.2],
-  "offset": [0, 1.4, 2.74],
+  "size": [3.2, 4.0],
+  "offset": [0, 0.6, 2.74],
   "ceiling": 2.44,
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
@@ -13,8 +13,8 @@
   ],
   "props": [],
   "cameras": [
-    {"name": "1-south-west-corner", "eye": [0.25, 0.25, 1.6], "look": [3.36, 2.56, 1.0]},
-    {"name": "2-north-east-corner", "eye": [3.95, 2.95, 1.6], "look": [0.84, 0.64, 1.0]}
+    {"name": "1-south-west-corner", "eye": [0.25, 0.25, 1.6], "look": [2.56, 3.2, 1.0]},
+    {"name": "2-north-east-corner", "eye": [2.95, 3.75, 1.6], "look": [0.64, 0.8, 1.0]}
   ],
   "checks": {"ceiling": [2.4, 2.5]}
 }

@@ -207,11 +207,18 @@ func _grip_checks() -> void:
 	cup.free()
 
 
+func _go_to(thing: Node3D, to: Vector3, frames: int) -> void:
+	var from := thing.global_position
+	for i in frames:
+		thing.global_position = from.lerp(to, float(i + 1) / frames)
+		await _frames(1)
+
+
 func _cloth_checks() -> void:
 	var origin := Vector3(10, 2, 10)
 	var pattern := MeshInstance3D.new()
 	pattern.mesh = BoxMesh.new()
-	pattern.mesh.size = Vector3(0.5, 1.2, 0.08)   # the cloth hangs at its front face, and may go back as far as its back: 8 cm
+	pattern.mesh.size = Vector3(0.5, 1.2, 0.08)   # the cloth hangs 5 cm in front of its back (Cloth.HANGS_OFF), and may go back that far
 	add_child(pattern)
 	pattern.global_position = origin + Vector3(0, 0, -0.04)
 	var cloth := Cloth.make(pattern, "curtain")
@@ -220,30 +227,60 @@ func _cloth_checks() -> void:
 	var rest: Vector3 = hem.call()
 	check("a curtain hangs still (hem %.3f m from straight down)" % cloth.out_of_place(), cloth.out_of_place() < 0.05)
 
-	# A palm comes at it from the front, at knee height, and pushes it back. It is the ball a hand you
-	# see carries (Hands.add_pusher), on a stand-in for that hand: the ball must go where the hand goes.
+	# A hand comes at it from the front, at knee height, and pushes it back. It is the balls a hand you
+	# see carries (Hands.add_pusher), on a stand-in for that hand.
 	var palm := Node3D.new()
 	add_child(palm)
 	Hands.add_pusher(palm)
-	var low := origin + Vector3(0, -0.5, 0) - Hands.PALM
-	for i in 30:   # 1 cm a frame, from 20 cm in front to 10 cm behind where the cloth hangs
-		palm.global_position = low + Vector3(0, 0, 0.2 - 0.01 * i)
-		await _frames(1)
-	var pushed := 0.0
+	var low := origin + Vector3(0, -0.5, 0) - Hands.FINGERS
+	var hung := []
 	for i in cloth._columns * cloth._rows:
-		pushed = minf(pushed, cloth.soft.get_point_transform(i).z - origin.z)
-	check("a palm pushes the curtain back, not through it (%.2f m)" % pushed, pushed < -0.04)
-	check("and no further back than what it hangs in front of (%.2f m)" % pushed, pushed > -0.10)
-	# From behind, it is pulled forward.
-	palm.global_position = low + Vector3(0.6, 0, -0.05)   # round the side
+		hung.append(cloth.soft.get_point_transform(i))
+	var moved := func() -> Array:   # how far back the point furthest back has gone, and how far forward the one furthest forward
+		var back := 0.0
+		var forward := 0.0
+		for i in hung.size():
+			var by: float = cloth.soft.get_point_transform(i).z - hung[i].z
+			back = minf(back, by)
+			forward = maxf(forward, by)
+		return [back, forward]
+	var through := func() -> int:   # points of the cloth in front of the fingers' ball, where that ball is
+		var ball := palm.global_position + Hands.FINGERS
+		var count := 0
+		for i in hung.size():
+			var at: Vector3 = cloth.soft.get_point_transform(i)
+			if at.z > ball.z and Vector2(at.x - ball.x, at.y - ball.y).length() < 0.04:
+				count += 1
+		return count
+	for i in 22:   # 1 cm a frame, from 20 cm in front to 2 cm behind where the cloth hangs: as far as a hand on a wall gets
+		palm.global_position = low + Vector3(0, 0, 0.2 - 0.01 * (i + 1))
+		await _frames(1)
+	await _frames(20)
+	var pressed: Array = moved.call()
+	check("a hand pressed on a curtain pushes it back to what it hangs in front of (%.3f m)" % pressed[0], pressed[0] < -0.02 and pressed[0] > -0.06)
+	check("and the cloth stays behind the hand (%d points in front of it)" % through.call(), through.call() == 0)
+	# A fast hand, 6 cm a frame, takes it along just the same.
+	palm.global_position = low + Vector3(0, 0, 0.34)
+	await _frames(60)
+	for i in 6:
+		palm.global_position = low + Vector3(0, 0, 0.34 - 0.06 * (i + 1))
+		await _frames(1)
+	await _frames(20)
+	check("a fast hand does not go through it either (%d points in front of it)" % through.call(), through.call() == 0 and moved.call()[0] < -0.02)
+	# Out through the window behind it, the hand leaves the curtain hanging where it was.
+	for i in 20:
+		palm.global_position = low + Vector3(0, 0, -0.02 - 0.01 * (i + 1))
+		await _frames(1)
+	await _frames(144)
+	pressed = moved.call()
+	check("a hand gone through the wall behind it leaves the curtain there (%.3f m back, %.3f m forward)" % pressed, pressed[0] > -0.07 and pressed[1] < 0.08)
+	# And back in through it, the hand comes out in front of the curtain: there is no room behind one for a hand.
+	for i in 40:
+		palm.global_position = low + Vector3(0, 0, -0.22 + 0.01 * (i + 1))
+		await _frames(1)
 	await _frames(40)
-	for i in 30:
-		palm.global_position = low + Vector3(0, 0, -0.05 + 0.01 * i)
-		await _frames(1)
-	var pulled := 0.0
-	for i in cloth._columns * cloth._rows:
-		pulled = maxf(pulled, cloth.soft.get_point_transform(i).z - origin.z)
-	check("a palm behind it brings it forward (%.2f m)" % pulled, pulled > 0.06)
+	pressed = moved.call()
+	check("a hand come back in through the wall does not whip the curtain out (%.3f m forward)" % pressed[1], pressed[1] < 0.08)
 	palm.queue_free()
 	var swing := []
 	var furthest_back := 0.0
@@ -258,6 +295,36 @@ func _cloth_checks() -> void:
 	check("let go, it is still again within two seconds (moves %.3f m after)" % late, late < 0.01)
 	cloth.soft.queue_free()
 	pattern.queue_free()
+
+	# A curtain on a thin pattern, as the house has them. A hand laid on it and swept along the wall
+	# takes the curtain with it, as a hand rubbing cloth does.
+	var thin := MeshInstance3D.new()
+	thin.mesh = BoxMesh.new()
+	thin.mesh.size = Vector3(0.5, 1.2, 0.02)
+	add_child(thin)
+	thin.global_position = origin + Vector3(3, 0, -0.01)
+	cloth = Cloth.make(thin, "curtain")
+	await _frames(144)
+	var edge := (cloth._rows - 1) * cloth._columns   # the corner of the hem on the side the hand comes from
+	var edge_was := cloth.soft.get_point_transform(edge)
+	palm = Node3D.new()
+	add_child(palm)
+	palm.global_transform = Transform3D(Basis(Vector3.UP, -PI / 2.0), edge_was + Vector3(-0.3, 0.1, 0.5))   # its fingers point along the wall
+	Hands.add_pusher(palm)
+	await _go_to(palm, edge_was + Vector3(-0.3, 0.3, 0.02), 40)   # down onto the wall beside the curtain: 2 cm off the cloth
+	await _go_to(palm, edge_was + Vector3(0.1, 0.3, 0.02), 40)    # and along it
+	await _frames(10)
+	var out := 0.0
+	for i in cloth._columns * cloth._rows:
+		out = maxf(out, cloth.soft.get_point_transform(i).z - origin.z)
+	check("a hand run along the wall into a curtain gathers it, in folds by the wall (%.3f m out)" % out, out < 0.12)
+	await _go_to(palm, edge_was + Vector3(0.1, 0.3, 0.6), 20)   # and away
+	await _frames(144)
+	var aside := cloth.soft.get_point_transform(edge).x - edge_was.x
+	check("and takes it along: left there, its edge stays aside (%.2f m), its rings gathered (%.2f m)" % [aside, cloth._rings[0]], aside > 0.1 and cloth._rings[0] > 0.1)
+	palm.queue_free()
+	cloth.soft.queue_free()
+	thin.queue_free()
 
 
 # A knob facing +x, twisted by rolling the hand about that axis.

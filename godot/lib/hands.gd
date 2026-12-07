@@ -11,9 +11,10 @@ const FINGER := Vector3(0, 0, -0.08)  # where a fingertip is relative to a contr
 const HOLDING := "Pinch Large"        # the shape of a hand shut on something
 const GRIP := Vector3(0, 0, -0.01)    # where a held thing rests in the hand, in the frame of the hand you see: against the palm, just behind the knuckles
 const PALM := Vector3(0, -0.03, 0.04) # the heel of the palm, in the same frame
-const PALM_SIZE := 0.045              # metres: the ball in the palm that pushes cloth
-const FINGERS := Vector3(0, -0.015, -0.045)   # the middle of the four fingers held straight, in the same frame
-const FINGERS_SIZE := 0.035           # and the ball there
+const PUSHERS := "pushers"            # the group of balls that push cloth (lib/pusher.gd)
+const PUSH := 0.06                    # metres: the size of one. Over 0.7 of the cloth's weave, or it slips between the points
+const KNUCKLES := Vector3(0, 0, -0.03)        # the row of knuckles, in the same frame
+const FINGERS := Vector3(0, 0, -0.075)        # the middle of the fingers held straight
 
 
 static func collision_hand(c: XRController3D) -> XRToolsCollisionHand:
@@ -100,22 +101,23 @@ static func fingers(c: XRController3D) -> FingerWrap:
 	return null
 
 
-# A ball in the palm of the hand you see and one over its fingers, for cloth to feel: cloth is a net
-# of points, and a hand's own thin shapes go between them.
-# ponytail: the fingers' ball stays where straight fingers are. Follow the finger bones if a fist should push differently.
-static func add_pusher(seen: Node3D) -> void:
-	var pusher := AnimatableBody3D.new()
-	pusher.name = "Pusher"
-	pusher.sync_to_physics = false   # or it stays behind in the physics world when the hand it is on moves
-	pusher.collision_layer = Layers.PUSHERS
-	pusher.collision_mask = 0
-	for ball in [[PALM, PALM_SIZE], [FINGERS, FINGERS_SIZE]]:
-		var shape := CollisionShape3D.new()
-		shape.shape = SphereShape3D.new()
-		shape.shape.radius = ball[1]
-		shape.position = ball[0]
-		pusher.add_child(shape)
-	seen.add_child(pusher)
+# Three balls on the hand you see, for cloth to feel (lib/pusher.gd): at the heel of the palm, the
+# knuckles and the fingers. Cloth is a net of points, and a hand's own thin shapes go between them.
+# Given the hand's skeleton, the fingers' ball goes where the fingers go, so a fist pushes as a fist.
+static func add_pusher(seen: Node3D, skeleton: Skeleton3D = null) -> void:
+	for at: Vector3 in [PALM, KNUCKLES, FINGERS]:
+		var ball := Pusher.new()
+		ball.spot = Node3D.new()
+		var bone := skeleton.find_bone("Middle_Intermediate_" + ("L" if skeleton.find_bone("Wrist_L") >= 0 else "R")) if skeleton and at == FINGERS else -1
+		if bone >= 0:
+			var finger := BoneAttachment3D.new()
+			finger.bone_idx = bone
+			skeleton.add_child(finger)
+			finger.add_child(ball.spot)
+		else:
+			seen.add_child(ball.spot)
+			ball.spot.position = at
+		seen.add_child(ball)
 
 
 static func let_go(c: XRController3D, anchor: Node3D, owner: Object) -> void:

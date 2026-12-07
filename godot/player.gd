@@ -76,7 +76,7 @@ func build(ink: ShaderMaterial) -> void:
 		thumb.hand = c
 		solid.hand_skeleton.add_child(thumb)
 		FingerTips.add(solid, solid.hand_skeleton)   # fingertips stop at walls too
-		Hands.add_pusher(solid)
+		Hands.add_pusher(solid, solid.hand_skeleton)
 
 
 func _controller(node_name: String, tracker_name: String) -> XRController3D:

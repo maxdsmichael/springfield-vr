@@ -17,14 +17,14 @@ Metres. The origin is the room's **inside south-west corner at floor level**. **
 | `wall_thickness` | yes | usually `0.12` |
 | `skirting` | yes | `{"height": 0.10, "depth": 0.015}` |
 | `offset` | | `[x, y]`: where the room's south-west corner is in the house. Default `[0, 0]`. A third number is the height of its floor, for a room on another floor: upstairs is `2.74`, the basement `-2.74` |
-| `colours` | yes | `wall`, `skirting`, `floor`, `ceiling`, `sky` (through windows), `beyond` (the placeholder behind arches), as `#RRGGBB`. Add `floor2` with `floor_tiles`, `cabinet`, `kick`, `door`, `knob` with `cupboards`, and `door`, `knob` with a door in a doorway |
+| `colours` | yes | `wall`, `skirting`, `floor`, `ceiling`, `sky` (through windows), `beyond` (the placeholder behind arches), as `#RRGGBB`. Add `floor2` with `floor_tiles`, `cabinet`, `kick`, `door`, `knob` with `cupboards`, `door`, `knob` with a door in a doorway, and `railing` with `railings` |
 | `floor_tiles` | | tile size for a chequered floor in `floor` and `floor2` |
 | `openings` | yes | windows, arches and square openings, and doors in them, below |
 | `stairs` | | flights of stairs going up from this room, below |
 | `floor_holes` | | `[[[x, y], [x, y]], ...]`: rectangles left out of the floor, where stairs come up from the room below |
 | `textures` | | redrawn pictures, below |
 | `props` | yes | furniture and everything else, below |
-| `boxes`, `cupboards` | | built-in furniture drawn from sizes, below |
+| `boxes`, `cupboards`, `railings` | | built-in furniture drawn from sizes, below |
 | `cameras` | yes | the fixed comparison shots, below |
 | `checks` | yes | real-world size ranges, below |
 
@@ -217,10 +217,15 @@ Each list is one group, named for the behaviour that plays it. A cue's place in 
 
 ```json
 "boxes": [{"name": "counter top", "box": [[0, 0, 0.88], [2.4, 0.62, 0.92]], "colour": "counter"}],
-"cupboards": [{"name": "sink unit", "box": [[0, 0, 0], [1.2, 0.6, 0.88]], "face": "north", "doors": 2}]
+"cupboards": [{"name": "sink unit", "box": [[0, 0, 0], [1.2, 0.6, 0.88]], "face": "north", "doors": 2}],
+"railings": [{"name": "banister", "from": [1.15, 0.05, 0], "to": [1.15, 2.83, 0], "height": 0.9}]
 ```
 
-`boxes` are plain blocks in a colour from `colours`. A box with `"wall": true` is part of the building: a half wall, a pillar. The body can't lean through it, as it can over furniture. `cupboards` get a carcass, a recessed kick board if they stand on the floor, and `doors` across their `face` side. Each door swings on its own hinge, with no behaviour needed (see [interactions.md](interactions.md)).
+`boxes` are plain blocks in a colour from `colours`. A box with `"wall": true` is part of the building: a half wall, a pillar. The body can't lean through it, as it can over furniture. `cupboards` get a carcass, a recessed kick board if they stand on the floor, and `doors` across their `face` side. Each door swings on its own hinge, with no behaviour needed (see [interactions.md](interactions.md)). A cupboard with `"closet": true` is a closet in a wall: no kick board, and its knob at hand height. Build the wall round it from boxes with `"wall": true`.
+
+`railings` are banisters: a handrail on square balusters, between two newel posts with a ball on top, in the colour `railing`. `from` and `to` are the two ends of its foot, `[x, y, z]`. `height` is how far the rail's top is above the foot, 0.9 m if you leave it out. A banister is solid to the body like a wall, and hands feel each baluster.
+
+For one up a flight of stairs, start the foot at the floor where the flight starts and end it one riser below the floor above, so the balusters stand in the treads. Give it 0.9 m plus one riser as its height. Where the rail would pass the room's ceiling it is cut off, and the balusters beyond run up to the ceiling.
 
 `"drawers": n` gives a cupboard that many drawers, stacked from the top. Alone, they fill the face: a chest of drawers, a bedside table. With `doors` too, each drawer is 16 cm tall and the doors fill the rest below them: a kitchen unit, a desk's pedestal. `tools/validate.py` says so if they don't fit. Each drawer is a front in the `door` colour with a pull in `knob`, and an open box behind it in `cabinet`, as deep as the carcass allows (up to 50 cm). It slides out three quarters of its depth, and closes itself when pushed nearly shut (a `slide`, above). They are called `<cupboard> drawer 1` (the top one), `drawer 2`, and so on.
 

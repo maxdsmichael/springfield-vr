@@ -23,6 +23,7 @@ const LATCHED := deg_to_rad(0.7)
 var low := 0.0                        # radians: as far as it goes the other way (usually 0, shut)
 var high := deg_to_rad(110.0)         # radians: fully open
 var shut_within := deg_to_rad(6.0)    # nearer than this to shut, it closes itself. 0: it never latches
+var stays := false                    # it moves only in a hand, and stands still wherever it is let go: a tap's spout
 var body: RigidBody3D
 var _rest: Transform3D                # the body when shut
 var _pivot: Vector3                   # a point on the hinge line, in the world
@@ -99,7 +100,7 @@ func set_angle(radians: float) -> void:
 	body.global_transform = Transform3D(Basis(_axis, radians), _pivot) * Transform3D(Basis.IDENTITY, -_pivot) * _rest
 	body.linear_velocity = Vector3.ZERO
 	body.angular_velocity = Vector3.ZERO
-	body.freeze = shut_within > 0.0 and absf(radians) < LATCHED
+	body.freeze = stays or (shut_within > 0.0 and absf(radians) < LATCHED)
 	_open = absf(radians) > LATCHED
 	if not body.freeze:
 		body.sleeping = false
@@ -126,6 +127,8 @@ func _physics_process(_dt: float) -> void:
 	if body == null:
 		return
 	clear_passed(body)
+	if stays and holder == null:
+		body.freeze = true
 	if body.freeze:
 		if holder == null and _passing.is_empty():   # latched and left alone: nothing to do until a hand takes it
 			set_physics_process(false)

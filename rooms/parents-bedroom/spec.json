@@ -1,7 +1,7 @@
 {
   "room": "parents-bedroom",
   "about": "Homer and Marge's bedroom: the shell only, so the house can be walked. East to the upstairs hall, north to their bathroom. The west end of the floor, at the front, over the living room.",
-  "size": [4.2, 6.4],
+  "size": [4.2, 5.6],
   "offset": [0, -5.24, 2.74],
   "ceiling": 2.44,
   "wall_thickness": 0.12,
@@ -15,8 +15,8 @@
   ],
   "props": [],
   "cameras": [
-    {"name": "1-south-west-corner", "eye": [0.25, 0.25, 1.6], "look": [3.36, 5.12, 1.0]},
-    {"name": "2-north-east-corner", "eye": [3.95, 6.15, 1.6], "look": [0.84, 1.28, 1.0]}
+    {"name": "1-south-west-corner", "eye": [0.25, 0.25, 1.6], "look": [3.36, 4.48, 1.0]},
+    {"name": "2-north-east-corner", "eye": [3.95, 5.35, 1.6], "look": [0.84, 1.12, 1.0]}
   ],
   "checks": {"ceiling": [2.4, 2.5]}
 }

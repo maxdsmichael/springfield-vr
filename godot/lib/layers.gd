@@ -9,5 +9,5 @@ const DOORS := 1 << 3        # 4: doors in doorways, felt by the body: a shut do
 const HAND_WORLD := 1 << 11  # 12: the exact shape of everything, felt only by hands
 const ITEMS := 1 << 12       # 13: loose things you can pick up and drop
 const MOVING := 1 << 13      # 14: doors and other things that hang on a joint (docs/interactions.md)
-const PUSHERS := 1 << 14     # 15: a ball in each palm, felt only by cloth, which would slip between the fingers
+const PUSHERS := 1 << 14     # 15: felt only by cloth: the block behind a curtain, which keeps it out of the wall
 const HANDS := 1 << 17       # 18: the hands you see. XR Tools puts them here itself

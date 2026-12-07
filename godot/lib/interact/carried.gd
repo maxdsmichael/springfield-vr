@@ -53,6 +53,8 @@ var _shards: Shards
 var _grip: Transform3D       # where it sits in the hand
 var _home: Transform3D
 var _moving := Vector3.ZERO  # last step's speed, since a collision has already slowed it when we hear of it
+var _wanted: Vector3         # where the hand had it last step
+var _hand_speed := 0.0       # metres a second: how fast the hand that holds it is moving it
 static var _probe := PhysicsShapeQueryParameters3D.new()   # a ball that asks the physics what is at a point (touches)
 
 
@@ -242,7 +244,8 @@ func _on_hit(_by: Node3D, _at: Vector3, how_fast: float) -> void:
 func _on_touch(other: Node) -> void:
 	if _lie_in(other):
 		return
-	var speed := _moving.length()
+	# In a hand it lands no harder than the hand moves: caught on a rack and coming free, it flies to catch up.
+	var speed := minf(_moving.length(), _hand_speed) if holder else _moving.length()
 	if speed <= HIT_SPEED:
 		return
 	# Louder the harder it lands, and higher the smaller it is.
@@ -280,6 +283,8 @@ func _physics_process(dt: float) -> void:
 	if holder == null:
 		return
 	var want := holder.global_transform * _grip
+	_hand_speed = want.origin.distance_to(_wanted) / dt
+	_wanted = want.origin
 	if want.origin.distance_to(body.global_position) > LEFT_BEHIND:
 		body.global_transform = want.orthonormalized()
 		body.linear_velocity = Vector3.ZERO

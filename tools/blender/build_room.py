@@ -805,11 +805,52 @@ def build_doors(scene, spec: dict, report: dict) -> None:
 
 # ---------- built-in furniture drawn from sizes ----------
 
+def railing_mesh(r: dict, ceiling: float, material) -> bpy.types.Mesh:
+    """A banister: a handrail on square balusters, between two newel posts with a ball on top. "from"
+    and "to" are the two ends of its foot, so one that climbs a flight slopes. What would pass the
+    ceiling is cut off there: a flight's rail runs into the ceiling it climbs through."""
+    post, rail, bar, gap = 0.09, 0.06, 0.03, 0.12
+    a, c = Vector(r['from']), Vector(r['to'])
+    height = r.get('height', 0.9)
+    b = bmesh.new()
+
+    def upright(foot: Vector, top: float, width: float) -> None:
+        made = bmesh.ops.create_cube(b, size=1.0)['verts']
+        bmesh.ops.scale(b, vec=(width, width, top - foot.z), verts=made)
+        bmesh.ops.translate(b, vec=(foot.x, foot.y, (foot.z + top) / 2), verts=made)
+
+    # How far along it gets before its rail meets the ceiling: 1 is all the way.
+    reach = 1.0 if c.z + height <= ceiling else max(0.0, (ceiling - a.z - height) / (c.z - a.z))
+    for end, at in ((a, 0.0), (c, 1.0)):
+        if at <= reach:
+            upright(end, end.z + height + 0.04, post)
+            bmesh.ops.create_uvsphere(b, u_segments=10, v_segments=6, radius=post * 0.6,
+                                      matrix=Matrix.Translation(end + Vector((0, 0, height + 0.04 + post * 0.4))))
+    steps = max(1, round((c - a).length / gap))
+    for i in range(1, steps):
+        foot = a.lerp(c, i / steps)
+        top = min(foot.z + height - rail / 2, ceiling)
+        if top - foot.z > 0.25:   # on a flight the foot is inside the steps, a riser down. Less than this never shows
+            upright(foot, top, bar)
+    run = a.lerp(c, reach) - a
+    if run.length > 0.01:
+        middle = a + run / 2 + Vector((0, 0, height - rail / 2))
+        bmesh.ops.create_cube(b, size=1.0, matrix=Matrix.Translation(middle) @ run.to_track_quat('Y', 'Z').to_matrix().to_4x4()
+                              @ Matrix.Diagonal((rail, run.length, rail, 1.0)))
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    me = bpy.data.meshes.new(r['name'])
+    b.to_mesh(me)
+    b.free()
+    me.materials.append(material)
+    return me
+
+
 def build_fitted(scene, spec: dict, report: dict) -> None:
-    """Plain boxes ("boxes") and cupboards with doors ("cupboards"). A cupboard is a carcass, a recessed
-    kick board if it stands on the floor, and doors across its "face" side, with drawers above them or
-    drawers alone. Each door has its origin on
-    its hinge edge so the app can swing it. Doors pair up: hinges outside, knobs where they meet."""
+    """Plain boxes ("boxes"), cupboards with doors ("cupboards") and banisters ("railings"). A cupboard
+    is a carcass, a recessed kick board if it stands on the floor, and doors across its "face" side, with
+    drawers above them or drawers alone. Each door has its origin on its hinge edge so the app can swing it.
+    Doors pair up: hinges outside, knobs where they meet. A "closet" is a cupboard with a room's door on it:
+    no kick board, and its knob at hand height."""
     M = {k: flat_material('fitted ' + k, v) for k, v in spec['colours'].items()}
 
     def note(name, lo, hi, tag):
@@ -829,7 +870,8 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
     for c in spec.get('cupboards', []):
         lo, hi = Vector(c['box'][0]), Vector(c['box'][1])
         along, out = faces[c['face']]
-        kick = 0.10 if lo.z < 0.05 else 0.0
+        closet = c.get('closet', False)
+        kick = 0.10 if lo.z < 0.05 and not closet else 0.0
         link(scene, c['name'], box_mesh(c['name'], lo + Vector((0, 0, kick)), hi, M['cabinet']), kind='prop', tag='fixed', solid=True, closed=True)
         note(c['name'], lo, hi, 'fixed')
         positive = out.x + out.y > 0
@@ -854,7 +896,7 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
             hinge_low = i % 2 == 0 or (i == n - 1 and n % 2 == 1)
             hinge = d0 if hinge_low else d1
             knob = d1 - 0.05 if hinge_low else d0 + 0.05
-            kz = z1 - 0.10 if kick else z0 + 0.10
+            kz = lo.z + 1.0 if closet else z1 - 0.10 if kick else z0 + 0.10
             door = (bounds([front + along * d0 + Vector((0, 0, z0)), front + along * d1 + out * 0.018 + Vector((0, 0, z1))]), 0)
             handle = (bounds([front + along * (knob - 0.015) + out * 0.018 + Vector((0, 0, kz - 0.015)),
                               front + along * (knob + 0.015) + out * 0.04 + Vector((0, 0, kz + 0.015))]), 1)
@@ -878,6 +920,11 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
             up = 1.0 if away.cross(out).z > 0 else -1.0
             link(scene, '%s door %d' % (c['name'], i + 1), me, hinge_point, kind='part', tag='moves', solid=True,
                  hinge=[0.0, 0.0, 0.0, 0.0, 0.0, up], swing=[0, 110])
+
+    for r in spec.get('railings', []):   # solid to the body like a wall, or leaning on one drops you down the stairwell
+        me = railing_mesh(r, spec['ceiling'], M['railing'])
+        link(scene, r['name'], me, kind='wall', tag='fixed', solid=True)
+        note(r['name'], *bounds([v.co for v in me.vertices]), 'fixed')
 
 
 def build_drawer(scene, name: str, M: dict, front: Vector, along: Vector, out: Vector,

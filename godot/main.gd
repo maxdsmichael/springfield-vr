@@ -67,6 +67,7 @@ func _ready() -> void:
 # north and its palm faces west; --turn 90,0,0 turns it first (degrees: to its left, nose up, rolled).
 # --hand 1.5,1.4,1.93 puts the right hand there open instead, its index fingertip on that point: a button or a
 # pull chain the fingertip is in is pushed, and stays pushed for the picture. --turn turns it too.
+# --to 5.6,4.6,1 then moves the hand there over a second: a hand through a curtain.
 func _dev_shot() -> void:
 	var args := OS.get_cmdline_user_args()
 	if not "--shot" in args:
@@ -100,6 +101,8 @@ func _dev_shot() -> void:
 		player.right.global_position += tip - Hands.fingertip(player.right)   # the fingertip, not the palm, on the point
 		await get_tree().create_timer(0.3).timeout
 		PushButton.fake_tips = [[tip, Hands.seen_bone(player.right, "Index_Tip")]]   # nothing tracks the hand, so tell the buttons
+	if "--to" in args:
+		create_tween().tween_property(player.right, "global_position", point.call("--to"), 1.0)
 	var camera := Camera3D.new()
 	add_child(camera)
 	camera.look_at_from_position(point.call("--eye"), point.call("--look"))

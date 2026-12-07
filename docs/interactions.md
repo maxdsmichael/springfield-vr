@@ -56,10 +56,10 @@ Each kind of holdable extends the base and moves its part while `holder` is set.
 
 | Kind | What it does | Switched on by | Adds |
 |---|---|---|---|
-| Hinge | swings about a line, between limits, on a real physics joint. Nearly shut, it closes itself and latches | `"hinge"` on a moving part in the spec; every cupboard door has one | `opened`, `shut` |
+| Hinge | swings about a line, between limits, on a real physics joint. Nearly shut, it closes itself and latches. One with `stays` set moves only in a hand, and a knock does nothing to it: a tap's spout | `"hinge"` on a moving part in the spec; every cupboard door has one | `opened`, `shut` |
 | Carried | a loose thing, pushed toward the hand by physics (R5), keeps its speed when thrown. Frozen where the room put it until first taken or struck | the tag `grabbable` on a prop or a box; a behaviour adds one to a body it makes itself | sends `hit` to what it strikes |
 | Knob | twists against a spring and clicks to the next position. One with two stops (a tap handle) turns with the hand instead | `"knob"` on a moving part in the spec | `turned(steps)` |
-| Cloth | real cloth (a soft body): hangs in folds, gives to hands and thrown things, can be taken by any spot. A `curtain` stays on its rail and never swings back through what it hangs in front of; a `rag` comes off when taken or knocked | `"cloth"` on a moving part in the spec | |
+| Cloth | real cloth (a soft body): hangs in folds, gives to hands and thrown things, can be taken by any spot. A `curtain` hangs on rings that slide along its rail: pushed or pulled aside it gathers there and stays. It hangs 5 cm off what is behind it, so a hand knocks it back, and it stops the hand there. A `rag` comes off when taken or knocked | `"cloth"` on a moving part in the spec | |
 
 | Door | a Hinge in a doorway, taken by a knob or by its free edge while open. It clicks when it latches, creaks when swung fast, stops the walking body while shut, and is pushed aside by it while open. A thumb-turn lock keeps it shut (`godot/lib/interact/door.gd`) | `"door"` on an opening in the spec | `opened`, `shut`, `locked()` |
 
@@ -84,7 +84,7 @@ A piece of a prop becomes a Carried thing of its own with `"loose": true` in its
 
 **What things are made of.** Every Carried thing has a material (`"material"` in the spec, `godot/lib/matter.gd`): it sets how heavy it is, how much it bounces, how it slides, what it sounds like when it lands, and whether it breaks. The table there is one line for each material; to change how every glass in the house feels, change the glass line. A thing over 1.5 kg lags behind the hand, more the heavier it is.
 
-**Breaking.** A material with `breaks` (glass, ceramic) shatters when it lands, or is struck, faster than that many metres a second. The thing vanishes, chips of its colour fly on and lie where they land (`godot/lib/interact/shards.gd`), and it sends `broke`. "Tidy the room" makes it whole again.
+**Breaking.** A material with `breaks` (glass, ceramic) shatters when it lands, or is struck, faster than that many metres a second. The thing vanishes, chips of its colour fly on and lie where they land (`godot/lib/interact/shards.gd`), and it sends `broke`. A thing in your hand lands no harder than the hand moves: catching up with the hand does not break it. "Tidy the room" makes it whole again.
 
 **Going back.** A loose part of a prop (`has_place`) goes back into its place when let go near it, and sends `put_back`: the pot into the coffee maker, a plate into the rack. Only loose things taller than 40 cm stop the walking body; smaller ones on the floor are walked through, so nothing trips or lifts you.
 
@@ -244,16 +244,18 @@ Check these in the headset after changing anything about grabbing. They describe
 - The pot comes out of the coffee maker. Take the coffee maker by its top and the pot rides along; throw it and the pot flies out.
 - A cup dropped on the floor lands dead; walk over it and nothing lifts you. A chair is heavy in the hand and lags a little.
 - The fridge, doors shut: no gap shows the inside or the wall behind.
-- An open hand pushes a curtain, from the front or from behind it: the palm and the fingers each carry a ball that cloth feels (`Hands.add_pusher`). Take one, pull it aside, let go: it falls back, and never swings through the wall or the window.
+- Press a hand on a curtain, open or as a fist: the curtain is knocked back and the hand rests on it. No cloth comes out in front of the hand, and the hand does not go through. The hand carries three balls that only cloth feels (`godot/lib/pusher.gd`), and a curtain keeps them from pinning it against the wall, which would squeeze it out past the hand (`Cloth._keep_off`).
+- Brush a hand along a curtain, or take it and pull: it draws along its rail, gathers, and stays there. "Tidy the room" spreads it again. It never swings through the wall or the window.
 - The rag lies over the oven door's bar and hangs down both sides of it. Take it, or knock it: it comes off and lies where it lands. "Tidy the room" hangs it back.
-- Turn a tap handle, with your hand held any way: water runs, more the further you turn, and turning it back shuts it off. Push or swing the spout across and the water goes with it, into the other basin. It fills the sink, which drains. A glass under it fills, and pours when tipped. Water on the floor dries.
+- Turn a tap handle, with your hand held any way: water runs, more the further you turn, and turning it back shuts it off. Take the spout and swing it across: the water goes with it, into the other basin, and the spout stays where you leave it. Knocking the spout does not move it. It fills the sink, which drains. A glass under it fills, and pours when tipped. Water on the floor dries.
 - Take the glass out of the dish rack: the hand is on the glass, with its fingers round it. A shaker is held tighter than a glass.
-- A glass or a plate thrown hard breaks into chips. Set down gently it doesn't. "Tidy the room" makes it whole.
+- A glass or a plate thrown hard breaks into chips. Set down gently it doesn't, and neither does one that bumps the counter in your hand. "Tidy the room" makes it whole.
 - Push the toaster's lever down: it stays down, then pops up with a ding. The stove's dials and the microwave's door turn and swing.
 
 **Stairs**
 - Push the stick at the foot of the front hall's stairs: you glide up to the upstairs hall, with no jolts, and back down the same way. The side and the back of the stairs stop you like a wall.
-- Upstairs, the half wall of the landing stops you: you can't walk or lean off it into the stairwell.
+- Upstairs, the banister of the landing stops you: you can't walk or lean off it into the stairwell. A hand rests on its rail and feels each baluster.
+- The closet door at the far end of the front hall swings open like a cupboard's.
 
 **Lamps**
 - Press a lamp's button, or hook a finger over its pull chain's ball and pull down: it clicks, and its shade and bulb glow. The chain springs back. Press or pull again and it goes out.
@@ -300,4 +302,4 @@ Check these in the headset after changing anything about grabbing. They describe
   - on the Quest: put an empty file called `gym` in the app's folder on the headset, beside `episodes` and `music`. Remove it to get the house back.
 
   When you add a kind of holdable, add one to the gym.
-- **A picture from any spot**, with every door swung open if you like: `godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 --open`. Points are in house coordinates, like a spec's cameras; for upstairs, add 2.74 to the heights. `--open` also pulls every drawer most of the way out, and sets everything that spins turning. `--taps` turns every tap on, `--after 2` waits two seconds first, and `--gym` shows the gym. `--hold 5.63,4.3,0.97` puts the right hand at that point and squeezes, so you see how it holds what is there; `--turn 90,0,0` turns the hand first. `--hand 1.5,1.4,1.93` puts it there open instead, with its index fingertip on the point: a button or a pull chain the fingertip is in is pushed, and stays pushed for the picture.
+- **A picture from any spot**, with every door swung open if you like: `godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 --open`. Points are in house coordinates, like a spec's cameras; for upstairs, add 2.74 to the heights. `--open` also pulls every drawer most of the way out, and sets everything that spins turning. `--taps` turns every tap on, `--after 2` waits two seconds first, and `--gym` shows the gym. `--hold 5.63,4.3,0.97` puts the right hand at that point and squeezes, so you see how it holds what is there; `--turn 90,0,0` turns the hand first. `--hand 1.5,1.4,1.93` puts it there open instead, with its index fingertip on the point: a button or a pull chain the fingertip is in is pushed, and stays pushed for the picture. With `--to 5,1.3,0` the hand then moves there over a second: how a hand pushes a curtain.

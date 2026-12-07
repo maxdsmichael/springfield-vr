@@ -20,6 +20,7 @@ func _ready() -> void:
 	right = app.hands[1]
 	for c in app.hands:
 		c.global_position = Vector3(2, 1.5, -2)
+	await _curtains()
 	await _record_player()
 	await _fridge()
 	await _loose_things()
@@ -283,6 +284,52 @@ func _lights() -> void:
 	check("tidying switches the lights back on", switch.on and paint.albedo_color.is_equal_approx(lit))
 
 
+# The player's own hand on the house's own curtains.
+func _curtains() -> void:
+	await _frames(72 * 3)   # just hung, they are still swinging
+	for cloth: Cloth in get_tree().get_nodes_in_group(Holdable.GROUP).filter(func(h): return h is Cloth and not h.rag):
+		var middle := cloth._corner + cloth._across / 2.0 + cloth._down * 0.6
+		var hung := []
+		for i in cloth._columns * cloth._rows:
+			hung.append(cloth.soft.get_point_transform(i))
+		var down := Vector3.DOWN   # the left palm (its +X) to the curtain, fingers (its -Z) up
+		left.global_basis = Basis(-cloth._out, down.cross(-cloth._out), down)
+		await _go(left, middle + cloth._out * 0.3, 30)
+		await _frames(20)   # the hand you see has come round the furniture
+		await _go(left, middle - cloth._out * 0.15, 45)   # an open hand, flat onto it and on into the wall
+		await _frames(20)
+		var forward := 0.0   # how far any of it has come out from where it hung: beside the hand it puckers a little
+		var through := 0     # points in front of one of the hand's balls
+		for i in hung.size():
+			var point: Vector3 = cloth.soft.get_point_transform(i)
+			forward = maxf(forward, (point - hung[i]).dot(cloth._out))
+			for ball: Node3D in get_tree().get_nodes_in_group(Hands.PUSHERS):
+				var off := point - ball.global_position
+				if off.dot(cloth._out) > 0.0 and (off - cloth._out * off.dot(cloth._out)).length() < Hands.PUSH * 0.8 and off.length() < 0.3:
+					through += 1
+		check("an open hand pressed on the %s does not go through it: no cloth is in front of the hand (%d points), and none whips out (%.3f m forward)" % [cloth._pattern.name, through, forward], through == 0 and forward < 0.08)
+		var seen := Hands.collision_hand(left).global_position
+		check("and the hand rests on it: it stops where the curtain hangs (%.3f m past the wall)" % -(seen - cloth._wall).dot(cloth._out), (seen - cloth._wall).dot(cloth._out) > 0.01)
+		await _go(left, middle + cloth._out * 0.3, 30)
+	left.global_basis = Basis.IDENTITY
+	# Taken by its hem and pulled along the wall, a curtain is drawn: its rings slide, and it stays.
+	var curtain: Cloth = get_tree().get_nodes_in_group(Holdable.GROUP).filter(func(h): return h is Cloth and not h.rag)[0]
+	var hem := curtain._corner + curtain._across * 0.1 + curtain._down * 0.8
+	await _go(left, hem + curtain._out * 0.3, 30)
+	await _go(left, hem + curtain._out * 0.03, 20)
+	await _grip(left, true)
+	check("a hand takes the curtain", curtain.holder == left)
+	await _go(left, hem + curtain._across.normalized() * 0.3 + curtain._out * 0.1, 60)
+	await _grip(left, false)
+	await _go(left, hem + curtain._out * 0.5, 20)
+	await _frames(144)
+	var drawn: float = (curtain.soft.get_point_transform((curtain._rows - 1) * curtain._columns) - curtain._corner).dot(curtain._across.normalized())
+	check("pulled aside and let go, the curtain stays drawn (its edge %.2f m along, its first ring %.2f m)" % [drawn, curtain._rings[0]], drawn > 0.08 and curtain._rings[0] > 0.08)
+	curtain.tidy()
+	await _frames(72)
+	check("tidied, it hangs across its rail again", curtain._rings[0] < 0.001)
+
+
 func _kitchen_things() -> void:
 	# A plate out of the dish rack, and a shaker off the stove.
 	for part_name in ["Loose cup", "Loose salt shaker"]:
@@ -395,6 +442,18 @@ func _kitchen_things() -> void:
 	await _frames(72 * 5)
 	check("the tap off, the basin drains (%.3f l)" % basin.water, tap.water.flow == 0.0 and basin.water < 0.01)
 	var spout: Hinge = _holdable("moving spout")   # it swings across, and takes the water with it
+	var spout_end: Vector3 = tap.water.global_position
+	await _go(left, spout_end + Vector3(-0.3, 0.02, 0), 30)
+	await _go(left, spout_end + Vector3(0.3, 0.02, 0), 40)   # an open hand knocks through it
+	await _go(left, spout_end + Vector3(-0.3, 0.02, 0), 40)
+	check("a knock does not swing the spout (%.1f degrees)" % rad_to_deg(spout.angle()), absf(spout.angle()) < deg_to_rad(1.0))
+	await _go(left, spout_end + Vector3(0, 0.02, 0), 20)
+	await _grip(left, true)
+	await _swing(left, spout, spout_end + Vector3(0, 0.02, 0), 40.0)
+	await _grip(left, false)
+	await _go(left, spout_end + Vector3(0, 0.3, 0.3), 20)
+	await _frames(30)
+	check("taken in a hand it swings, and stays where it is left (%.1f degrees)" % rad_to_deg(spout.angle()), absf(rad_to_deg(spout.angle()) - 40.0) < 8.0)
 	spout.set_angle(deg_to_rad(50))
 	tap.run(true)
 	await _frames(72)
@@ -479,7 +538,7 @@ func _kitchen_things() -> void:
 	check("let go, it lies on the floor (highest point %.2f m)" % lies, lies < 0.15 and lies > -0.02)
 	await _go(left, Vector3(6, 1.5, -2), 30)
 
-	# A curtain pulled aside falls back when let go.
+	# A curtain pulled aside is put back by tidying (that it stays drawn until then is in _curtains).
 	var curtain: Cloth = _holdable("moving curtain east")
 	hem = curtain.soft.get_point_transform(curtain._foot)
 	await _go(left, hem + Vector3(0, 0.3, 0.3), 30)
@@ -490,8 +549,9 @@ func _kitchen_things() -> void:
 	check("the curtain is pulled aside (%.2f m)" % curtain.soft.get_point_transform(curtain._foot).distance_to(hem), curtain.soft.get_point_transform(curtain._foot).distance_to(hem) > 0.1)
 	await _grip(left, false)
 	await _go(left, Vector3(6, 1.5, -2), 30)
+	curtain.tidy()
 	await _frames(72 * 4)
-	check("let go, it hangs straight again (%.2f m off)" % curtain.soft.get_point_transform(curtain._foot).distance_to(hem), curtain.soft.get_point_transform(curtain._foot).distance_to(hem) < 0.06)
+	check("let go and tidied, it hangs straight again (%.2f m off)" % curtain.soft.get_point_transform(curtain._foot).distance_to(hem), curtain.soft.get_point_transform(curtain._foot).distance_to(hem) < 0.06)
 
 	# Things that swing: knocked, they move; left alone, they come back to rest where they were.
 	for body_name in ["Swinging hanging lamp", "Swinging hanging fruit basket", "Swinging moving plant stem", "Swinging moving plant leaf top"]:

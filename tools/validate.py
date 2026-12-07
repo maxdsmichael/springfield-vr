@@ -276,7 +276,7 @@ def check_room(name: str, models: dict) -> Problems:
         return p
     where = f'rooms/{name}/spec.json'
     check_keys(p, where, spec, {'room', 'size', 'ceiling', 'wall_thickness', 'skirting', 'colours', 'openings', 'props', 'cameras', 'checks'},
-               {'about', 'offset', 'floor_tiles', 'textures', 'boxes', 'cupboards', 'stairs', 'floor_holes'})
+               {'about', 'offset', 'floor_tiles', 'textures', 'boxes', 'cupboards', 'railings', 'stairs', 'floor_holes'})
     p.need(spec.get('room') == name, where, f'"room" must be "{name}", the folder name')
     p.need(is_point(spec.get('size'), 2), where, 'size is [width east-west, depth north-south] in metres')
     p.need(is_number(spec.get('ceiling')), where, 'ceiling is a height in metres')
@@ -311,11 +311,16 @@ def check_room(name: str, models: dict) -> Problems:
             run = s['box'][1][1 if s['up'] in ('north', 'south') else 0] - s['box'][0][1 if s['up'] in ('north', 'south') else 0]
             p.need(s['rise'] / s['steps'] <= 0.9 * run / (s['steps'] - 1), sw,
                    'too steep: the body walks up slopes of up to 42 degrees. Give the flight more length, or more steps')
+    for r in spec.get('railings', []):
+        rw = f'{where} railing "{r.get("name")}"'
+        check_keys(p, rw, r, {'name', 'from', 'to'}, {'height'})
+        p.need(is_point(r.get('from'), 3) and is_point(r.get('to'), 3), rw, '"from" and "to" are the two ends of its foot: [x, y, z] in metres')
+        p.need('railing' in colours, rw, 'colours needs "railing"')
     for tex, file in spec.get('textures', {}).items():
         p.need((ROOMS / name / file).is_file(), where, f'texture file rooms/{name}/{file} is missing')
     for c in spec.get('cupboards', []):
         cw = f'{where} cupboard "{c.get("name")}"'
-        check_keys(p, cw, c, {'name', 'box', 'face'}, {'doors', 'drawers'})
+        check_keys(p, cw, c, {'name', 'box', 'face'}, {'doors', 'drawers', 'closet'})
         p.need(is_box(c.get('box')) and c.get('face') in WALLS, cw, 'a cupboard needs a "box" [[x,y,z],[x,y,z]] and a "face": the side its doors are on')
         for key in ('doors', 'drawers'):
             p.need(isinstance(c.get(key, 0), int) and c.get(key, 0) >= 0, cw, f'"{key}" is how many: 0, 1, 2...')

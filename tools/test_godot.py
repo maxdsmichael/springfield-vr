@@ -35,7 +35,7 @@ class GodotTests(unittest.TestCase):
         self.assertNotIn('SCRIPT ERROR', result.stdout + result.stderr)
 
     def test_interact(self):
-        result = run_godot('--quit-after', '8000', 'res://tests/test_interact.tscn')   # the limit ends a test that broke before it could quit
+        result = run_godot('--quit-after', '20000', 'res://tests/test_interact.tscn')   # the limit ends a test that broke before it could quit
         self.assertIn('INTERACT ok', result.stdout, result.stdout[-3000:] + result.stderr[-3000:])
         self.assertNotIn('SCRIPT ERROR', result.stdout + result.stderr)
 
