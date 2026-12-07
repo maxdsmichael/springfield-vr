@@ -148,7 +148,7 @@ func _toy_box(t: Node) -> void:
 	# Each toy comes out in the hand, and is set down on the carpet in front of the box.
 	var spot := 0
 	for toy in ["block red", "block yellow", "block blue", "block orange", "toy ball"]:
-		var thing: Carried = t._holdable("Loose " + toy)
+		var thing: Carried = t._holdable("Loose " + toy, ROOM)
 		t.check("the %s is a loose thing in the toy box" % toy, thing != null)
 		if thing == null:
 			continue
@@ -168,7 +168,7 @@ func _toy_box(t: Node) -> void:
 		await t._go(t.right, down + Vector3(0, 0.5, 0))
 		await t._frames(40)
 		spot += 1
-	var red: Carried = t._holdable("Loose block red")
+	var red: Carried = t._holdable("Loose block red", ROOM)
 	if red:
 		t.check("a block set down lies on the carpet (%.2f m up)" % red.body.global_position.y, red.body.global_position.y < 0.1)
 
@@ -189,7 +189,7 @@ func _toy_box(t: Node) -> void:
 # A block thrown at the bag strikes it: the bag thumps and moves a little.
 func _bag_hit_by_a_block(t: Node) -> void:
 	var bag: Node = t._behaviour("punching_bag (punching bag)")
-	var block: Carried = t._holdable("Loose block yellow")
+	var block: Carried = t._holdable("Loose block yellow", ROOM)
 	var swinging: Swinging = t._holdable("Swinging punching bag")
 	if bag == null or block == null or swinging == null:
 		return
@@ -214,7 +214,7 @@ func _bag_hit_by_a_block(t: Node) -> void:
 
 # The rubber ball bounces: dropped from a metre, it comes back up off the carpet.
 func _ball_bounces(t: Node) -> void:
-	var ball: Carried = t._holdable("Loose toy ball")
+	var ball: Carried = t._holdable("Loose toy ball", ROOM)
 	if ball == null:
 		return
 	var at: Vector3 = ball.body.global_transform * ball.box.get_center()
@@ -306,7 +306,7 @@ func _tidy(t: Node) -> void:
 	t.app.house.tidy()
 	await t._frames(30)
 	for toy in ["block red", "block yellow", "block blue", "block orange", "toy ball"]:
-		var thing: Carried = t._holdable("Loose " + toy)
+		var thing: Carried = t._holdable("Loose " + toy, ROOM)
 		if thing:
 			t.check("tidying puts the %s back in the toy box" % toy, thing.body.global_transform.origin.distance_to(thing.get("_home").origin) < 0.001)
 	if lid:

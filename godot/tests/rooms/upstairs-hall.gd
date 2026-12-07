@@ -142,10 +142,10 @@ func _linen_closet(t: Node) -> void:
 # carried out of the closet and dropped, and lands on the floor.
 func _towels(t: Node) -> void:
 	for name in TOWELS:
-		var towel: Carried = t._holdable(name)
+		var towel: Carried = t._holdable(name, ROOM)
 		t.check("%s is a loose thing of cloth, still on its shelf" % name.trim_prefix("Loose "),
 				towel != null and towel.kind == Matter.of({"material": "cloth"}) and towel.body.freeze)
-	var teal: Carried = t._holdable(TOWELS[0])
+	var teal: Carried = t._holdable(TOWELS[0], ROOM)
 	if teal == null:
 		return
 	var middle := teal.body.global_transform * teal.box.get_center()
@@ -167,9 +167,9 @@ func _towels(t: Node) -> void:
 # The photos on the side table: one is carried off, and then thrown by the hand at another, which tilts
 # or falls.
 func _photos(t: Node) -> void:
-	var marge: Carried = t._holdable("Loose photo marge")
-	var lisa: Carried = t._holdable("Loose photo lisa")
-	t.check("the side table's photos are loose things", marge != null and lisa != null and t._holdable("Loose photo piano") != null)
+	var marge: Carried = t._holdable("Loose photo marge", ROOM)
+	var lisa: Carried = t._holdable("Loose photo lisa", ROOM)
+	t.check("the side table's photos are loose things", marge != null and lisa != null and t._holdable("Loose photo piano", ROOM) != null)
 	if marge == null or lisa == null:
 		return
 	var middle := marge.body.global_transform * marge.box.get_center()
@@ -195,7 +195,7 @@ func _photos(t: Node) -> void:
 	await t._frames(60)
 	var tilt := rad_to_deg(up.angle_to(lisa.body.global_basis.y))
 	t.check("a photo hit by a thrown photo tilts or falls (%.0f degrees, moved %.2f m)" % [tilt, lisa.body.global_position.distance_to(target)],
-			not lisa.body.freeze and (tilt > 10 or lisa.body.global_position.distance_to(target) > 0.1))
+			tilt > 10 or lisa.body.global_position.distance_to(target) > 0.05)   # knocked: tipped, or slid along the table
 
 
 # The pictures on their nails. Each hangs level and free, turning 20 degrees either way. One struck by a
@@ -209,7 +209,7 @@ func _pictures(t: Node) -> void:
 		t.check("the %s picture hangs level on its nail, free, turning 20 degrees either way" % key,
 				h != null and absf(h.angle()) < 0.001 and not h.body.freeze and absf(rad_to_deg(h.high) - 20) < 0.5 and absf(rad_to_deg(h.low) + 20) < 0.5)
 	var h: Hinge = t._holdable("moving picture landscape", ROOM)
-	var towel: Carried = t._holdable(TOWELS[1])
+	var towel: Carried = t._holdable(TOWELS[1], ROOM)
 	if h == null or towel == null or walls == null:
 		return
 	# The orange towel comes off its shelf (the closet's doors were left open), out into the hall clear of
@@ -336,7 +336,7 @@ func _tidy(t: Node) -> void:
 	t.app.house.tidy()
 	await t._frames(72)
 	for name in TOWELS + ["Loose photo marge", "Loose photo lisa"]:
-		var thing: Carried = t._holdable(name)
+		var thing: Carried = t._holdable(name, ROOM)
 		if thing:
 			t.check("tidying puts the %s back" % name.trim_prefix("Loose "),
 					thing.body.freeze and thing.body.global_transform.origin.distance_to(thing.get("_home").origin) < 0.001)

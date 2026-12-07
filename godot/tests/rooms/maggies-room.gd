@@ -13,7 +13,7 @@ var _homes := {}   # each loose thing's name -> where the room put it, to check 
 
 func run(t: Node) -> void:
 	for n: String in LOOSE:
-		var thing: Carried = t._holdable("Loose " + n)
+		var thing: Carried = t._holdable("Loose " + n, ROOM)
 		if thing:
 			_homes[n] = thing.body.global_position
 	await _mobile(t)
@@ -90,7 +90,7 @@ func _xylophone(t: Node) -> void:
 	t.check("the notes climb a C major scale", xylo.NOTES == [0, 2, 4, 5, 7, 9])
 
 	# The mallet, taken by its handle, comes down on the fourth bar.
-	var mallet: Carried = t._holdable("Loose xylophone mallet")
+	var mallet: Carried = t._holdable("Loose xylophone mallet", ROOM)
 	t.check("the xylophone has a mallet beside it", mallet != null)
 	if mallet == null:
 		return
@@ -116,7 +116,7 @@ func _xylophone(t: Node) -> void:
 	await t._frames(40)
 
 	# A block thrown down onto a bar from a hand plays it too: the physics delivers the strike.
-	var block: Carried = t._holdable("Loose block purple")
+	var block: Carried = t._holdable("Loose block purple", ROOM)
 	if block == null:
 		t.check("there is a purple block to throw", false)
 		return
@@ -149,7 +149,7 @@ func _mallet_head(mallet: Carried) -> Vector3:
 # The blocks: light, small wooden cubes. One set on top of the little tower stays there; one swung
 # through the tower knocks it down.
 func _blocks(t: Node) -> void:
-	var found := BLOCKS.map(func(n: String) -> Carried: return t._holdable("Loose " + n))
+	var found := BLOCKS.map(func(n: String) -> Carried: return t._holdable("Loose " + n, ROOM))
 	t.check("there are six blocks to play with", found.all(func(b) -> bool: return b != null))
 	if not found.all(func(b) -> bool: return b != null):
 		return
@@ -201,7 +201,7 @@ func _blocks(t: Node) -> void:
 # The pacifier: rubber, small, and it squeaks when taken (squeezed) and when it lands.
 func _pacifier(t: Node) -> void:
 	var squeaky: Node = t._behaviour("squeaky (pacifier)")
-	var dummy: Carried = t._holdable("Loose pacifier")
+	var dummy: Carried = t._holdable("Loose pacifier", ROOM)
 	t.check("the pacifier is a rubber thing that squeaks", squeaky != null and dummy != null and dummy.kind == Matter.KINDS.rubber and squeaky.sound == "pacifier_squeak")
 	if squeaky == null or dummy == null:
 		return
@@ -252,9 +252,9 @@ func _tidy(t: Node) -> void:
 		t.check("tidied, the mobile is still and its tune starts again from the top", absf(spin.angle()) < 0.01 and mobile.played == 0)
 	var away := BLOCKS.filter(func(n: String) -> bool: return not _home(t, n))
 	t.check("tidied, the blocks are back in their places (%s)" % ", ".join(away), away.is_empty())
-	var red: Carried = t._holdable("Loose block red")
-	var yellow: Carried = t._holdable("Loose block yellow")
-	var blue: Carried = t._holdable("Loose block blue")
+	var red: Carried = t._holdable("Loose block red", ROOM)
+	var yellow: Carried = t._holdable("Loose block yellow", ROOM)
+	var blue: Carried = t._holdable("Loose block blue", ROOM)
 	if red and yellow and blue:
 		var r := red.body.global_position
 		var y := yellow.body.global_position
@@ -268,7 +268,7 @@ func _tidy(t: Node) -> void:
 
 # Whether a loose thing is back where the room put it, and lies still there.
 func _home(t: Node, n: String) -> bool:
-	var thing: Carried = t._holdable("Loose " + n)
+	var thing: Carried = t._holdable("Loose " + n, ROOM)
 	return thing != null and _homes.has(n) and thing.body.freeze and thing.body.global_position.distance_to(_homes[n]) < 0.002
 
 

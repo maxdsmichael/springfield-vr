@@ -95,8 +95,8 @@ func _sliding_book(t: Node) -> void:
 
 # A book on the bottom shelf comes right out; let go near its gap, it goes back in.
 func _loose_book(t: Node) -> void:
-	var book: Carried = t._holdable("Loose loose book 3")
-	t.check("the bottom shelf has books that come out", book != null and t._holdable("Loose loose book 7") != null)
+	var book: Carried = t._holdable("Loose loose book 3", ROOM)
+	t.check("the bottom shelf has books that come out", book != null and t._holdable("Loose loose book 7", ROOM) != null)
 	if book == null:
 		return
 	var home: Transform3D = book.body.global_transform
@@ -181,7 +181,7 @@ func _lamp(t: Node) -> void:
 # The saxophone: carried to the mouth, it plays while the trigger is pulled, and stops when it isn't,
 # or when it leaves the mouth.
 func _saxophone(t: Node) -> void:
-	var sax: Carried = t._holdable("Loose saxophone")
+	var sax: Carried = t._holdable("Loose saxophone", ROOM)
 	var player: Node = t._behaviour("saxophone")
 	t.check("Lisa's saxophone is there to pick up, with its behaviour", sax != null and player != null)
 	if sax == null or player == null:
@@ -243,10 +243,10 @@ func _saxophone(t: Node) -> void:
 # Tidy the room: the books, the globe, the drawer, the lamp and the saxophone go back.
 func _tidy(t: Node) -> void:
 	var slide: Slide = t._holdable("moving book 2", ROOM)
-	var book: Carried = t._holdable("Loose loose book 5")
+	var book: Carried = t._holdable("Loose loose book 5", ROOM)
 	var globe: Spin = t._holdable("moving globe", ROOM)
 	var drawer: Slide = t._holdable("chest drawer 2", ROOM)
-	var sax: Carried = t._holdable("Loose saxophone")
+	var sax: Carried = t._holdable("Loose saxophone", ROOM)
 	var lamp: Node = t._behaviour("lamp (bedside lamp)")
 	var door: Door = t._holdable("upstairs hall door", ROOM)
 	if slide == null or book == null or globe == null or drawer == null or sax == null or lamp == null or door == null:

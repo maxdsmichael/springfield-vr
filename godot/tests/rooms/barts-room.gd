@@ -34,7 +34,7 @@ func _drawers(t: Node) -> void:
 	names.append("desk middle drawer 1")
 	var found := names.filter(func(n: String) -> bool: return t._holdable(n, ROOM) is Slide)
 	t.check("the desk has seven drawers, three in each pedestal and one in the middle (%d found)" % found.size(), found.size() == 7)
-	var comic: Carried = t._holdable("Loose comic book")
+	var comic: Carried = t._holdable("Loose comic book", ROOM)
 	t.check("there is a comic book lying in the north pedestal's top drawer",
 			comic != null and comic.seat == t._holdable("desk pedestal north drawer 1", ROOM))
 	for n in ["desk pedestal north drawer 1", "desk pedestal south drawer 3", "desk middle drawer 1"]:
@@ -115,7 +115,7 @@ func _toy_box(t: Node) -> void:
 # The toys in the box: the tank, the slingshot and the ball are each taken out and carried.
 func _toys(t: Node) -> void:
 	for n in ["Loose tank", "Loose slingshot", "Loose toy ball"]:
-		var toy: Carried = t._holdable(n)
+		var toy: Carried = t._holdable(n, ROOM)
 		t.check("the %s is a loose thing in the toy box" % n.trim_prefix("Loose "), toy != null)
 		if toy == null:
 			continue
@@ -137,7 +137,7 @@ func _toys(t: Node) -> void:
 # The skateboard: carried like anything else; set rolling along its length on its wheels it rolls on and
 # rumbles, slowing to a stop; pushed across its length it hardly moves; upside down it slides like a plank.
 func _skateboard(t: Node) -> void:
-	var board: Carried = t._holdable("Loose skateboard")
+	var board: Carried = t._holdable("Loose skateboard", ROOM)
 	var sk: Node = _mine(t, "skateboard")
 	t.check("the skateboard is a loose thing, wood, with its behaviour", board != null and sk != null and board.kind == Matter.KINDS.wood)
 	if board == null or sk == null:
@@ -237,7 +237,7 @@ func _put_down(board: Carried, floor_point: Vector3, upside_down: bool) -> Vecto
 
 # The bat leaning in the corner is picked up.
 func _bat(t: Node) -> void:
-	var bat: Carried = t._holdable("Loose bat")
+	var bat: Carried = t._holdable("Loose bat", ROOM)
 	t.check("the bat is a loose thing, wood", bat != null and bat.kind == Matter.KINDS.wood)
 	if bat == null:
 		return
@@ -291,7 +291,7 @@ func _tidy(t: Node) -> void:
 	t.app.house.tidy()
 	await t._frames(30)
 	for n in ["Loose tank", "Loose slingshot", "Loose toy ball", "Loose bat", "Loose skateboard", "Loose comic book"]:
-		var thing: Carried = t._holdable(n)
+		var thing: Carried = t._holdable(n, ROOM)
 		if thing:
 			t.check("tidying puts the %s back" % n.trim_prefix("Loose "),
 					thing.body.freeze and thing.body.global_transform.origin.distance_to(thing.get("_home").origin) < 0.001)
