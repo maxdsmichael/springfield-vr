@@ -101,17 +101,9 @@ func _machine(t: Node, name: String, door_name: String, drum_name: String, dial_
 	t.check("the %s's %s is still open" % [name, door_name.trim_prefix("moving ")], rad_to_deg(door.angle()) > 60)
 
 	# Shut by the hand: it latches with a clunk.
-	await t._go(t.left, _turned(door, edge) + (away if lid else Vector3(-0.1, 0, 0.1)))
-	await t._go(t.left, _turned(door, edge))   # where its edge is now: it may have settled a little
-	await t._grip(t.left, true)
 	since = heard.size()
-	var held := rad_to_deg(door.angle())
-	await t._swing(t.left, door, edge, -15, held)   # the hand pushes on past shut: the hinge stops it at shut
-	await t._frames(45)
-	await t._grip(t.left, false)
-	await t._frames(40)
+	await _shut(t, door, edge, lid, away)
 	t.check("brought back and let go, it shuts with a clunk (%.1f degrees)" % rad_to_deg(door.angle()), absf(door.angle()) < 0.01 and _played("laundry_shut", since) == 1)
-	await t._go(t.left, t.left.global_position + away)
 
 	# Shut, the button runs it: the drum turns by itself and it rumbles.
 	since = heard.size()
@@ -120,13 +112,24 @@ func _machine(t: Node, name: String, door_name: String, drum_name: String, dial_
 	t.check("pressed with it shut, the %s runs: the drum turns by itself (%.1f rad/s), rumbling" % [name, drum.speed()],
 		machine.running and absf(drum.speed()) > 2.0 and _played("%s_run" % name, since) == 1)
 
-	# Opened mid-run, it stops.
-	door.set_angle(deg_to_rad(40))
-	door.opened.emit()   # set_angle moves it; a hand would have sent this as it left its latch
-	await t._frames(5)
-	t.check("opened mid-run, the %s stops" % name, not machine.running)
-	door.set_angle(0.0)
-	await t._frames(5)
+	# Opened mid-run by a hand at its free edge: it leaves its latch, says so, and the machine stops.
+	var opened := [0]
+	var count := func(): opened[0] += 1
+	door.opened.connect(count)
+	await t._go(t.left, edge + away)
+	await t._go(t.left, edge)
+	await t._grip(t.left, true)
+	t.check("mid-run, a hand takes the %s's %s" % [name, door_name.trim_prefix("moving ")], door.holder == t.left and machine.running)
+	await t._swing(t.left, door, edge, 40)
+	await t._frames(30)
+	await t._grip(t.left, false)
+	await t._frames(10)
+	door.opened.disconnect(count)
+	t.check("opened mid-run by the hand (%.0f degrees), the %s stops" % [rad_to_deg(door.angle()), name],
+		opened[0] >= 1 and not machine.running and rad_to_deg(door.angle()) > 20)
+	await t._go(t.left, t.left.global_position + clear)
+	await _shut(t, door, edge, lid, away)
+	t.check("shut again by the hand, the %s may run" % name, machine.is_shut())
 
 	# The end of a run, to the buzzer. The washer is left to run its whole six seconds; the dryer's run is
 	# cut to its last half second, to keep the house test short.
@@ -136,6 +139,19 @@ func _machine(t: Node, name: String, door_name: String, drum_name: String, dial_
 		machine._left = 0.5
 	await t.get_tree().create_timer((machine.RUN if name == "washer" else 0.5) + 0.6).timeout
 	t.check("left to run, the %s stops by itself after its run, with the buzzer" % name, not machine.running and _played("laundry_done", since) == 1 and machine.runs >= 2)
+
+
+# A hand takes the open lid or door where its free edge is now, pushes it on past shut (the hinge stops it
+# there), lets go and moves away.
+func _shut(t: Node, door: Hinge, edge: Vector3, lid: bool, away: Vector3) -> void:
+	await t._go(t.left, _turned(door, edge) + (away if lid else Vector3(-0.1, 0, 0.1)))
+	await t._go(t.left, _turned(door, edge))   # where its edge is now: it may have settled a little
+	await t._grip(t.left, true)
+	await t._swing(t.left, door, edge, -15, rad_to_deg(door.angle()))
+	await t._frames(45)
+	await t._grip(t.left, false)
+	await t._frames(40)
+	await t._go(t.left, t.left.global_position + away)
 
 
 # Where a hand takes a shut lid or door: its free edge. The lid's is its front (south, +z); the dryer
