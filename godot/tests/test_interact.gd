@@ -54,6 +54,8 @@ func _ready() -> void:
 	await _button_checks()
 	await _lamp_checks()
 	await _door_checks()
+	await _slide_checks(0.0)
+	await _slide_checks(PI / 2)   # on a turned prop too
 	_grip_checks()
 	_knob_checks()
 
@@ -516,8 +518,114 @@ func _door_checks() -> void:
 	lock.turn_to(lock.high)
 	door.tidy()
 	check("tidying shuts it and unlocks it", absf(door.angle()) < 0.001 and not door.locked())
+	await _drawer_checks(house)
 	house.queue_free()
 	app.queue_free()
+
+# The gym's chest of drawers, as the build makes it, with a block lying in its top drawer. A hand pulls
+# the drawer out by its front: the block rides along, and the drawer stops at its end. The block taken
+# out and dropped back in lies in it again, and the drawer pushed nearly shut closes and stays shut.
+func _drawer_checks(house: House) -> void:
+	var drawer: Slide = null
+	var block: Carried = null
+	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if h is Slide and h.part.name == "chest drawer 1":
+			drawer = h
+		elif h is Carried and h.looks and h.looks.name == "drawer block":
+			block = h
+	check("the gym has a chest of drawers with a block in the top one", drawer != null and block != null and block.seat == drawer)
+	if drawer == null or block == null:
+		return
+	check("a drawer starts shut and costs nothing standing so", absf(drawer.offset()) < 0.001 and drawer.body.freeze and not drawer.is_physics_processing())
+	check("it runs out most of the chest's depth (%.2f m)" % drawer.high, drawer.high > 0.25 and drawer.high < 0.4)
+	var heard := []
+	drawer.opened.connect(func(): heard.append("opened"))
+	drawer.shut.connect(func(): heard.append("shut"))
+	var axis: Vector3 = drawer._axis
+	var pull: Vector3 = drawer.part.global_position + axis * 0.03   # on its pull
+	var home := block.body.global_position
+	check("a hand on the chest's top, back from the drawer's front, doesn't take it", drawer.reach(pull - axis * 0.15 + Vector3(0, 0.12, 0)) > drawer.within)
+
+	await _hold(pull, true, 2)
+	check("a hand takes the drawer by its front", drawer.holder == left_hand)
+	for i in 20:
+		await _hold(pull + axis * 0.01 * (i + 1), true, 1)
+	await _frames(15)
+	check("the drawer follows the hand out, to %.2f m" % drawer.offset(), absf(drawer.offset() - 0.2) < 0.02)
+	check("the block in it rode along (%.2f m)" % (block.body.global_position - home).dot(axis), (block.body.global_position - home).distance_to(axis * drawer.offset()) < 0.01)
+	for i in 10:
+		await _hold(pull + axis * (0.2 + 0.05 * (i + 1)), true, 1)
+	await _frames(15)
+	check("it stops at its end, at %.3f m" % drawer.offset(), absf(drawer.offset() - drawer.high) < 0.01)
+	check("and knocked there", drawer._knocked)
+	check("the block is still in it", (block.body.global_position - home).distance_to(axis * drawer.offset()) < 0.01 and block.body.freeze)
+	await _hold(pull + axis * 0.7, false, 2)
+	check("opened was sent", heard == ["opened"])
+
+	# Taken out of the drawer, and dropped back in: it lies in the drawer and rides along again.
+	var block_at := block.body.global_position
+	left_hand.global_position = block_at
+	check("a hand on the block takes the block, not the drawer", grabber.nearest(left_hand) == block)
+	await _hold(block_at, true, 2)
+	await _hold(block_at + Vector3(0, 0.15, 0), true, 20)
+	check("the block comes out of the drawer", block.seat == null and block.body.global_position.y > block_at.y + 0.1)
+	await _hold(block_at + Vector3(0, 0.1, 0), false, 60)
+	check("dropped back in, it lies in the drawer (%.3f m above where it was)" % (block.body.global_position.y - block_at.y), block.seat == drawer and absf(block.body.global_position.y - block_at.y) < 0.02)
+	var in_drawer := block.body.global_position - drawer.body.global_position
+	await _hold(pull + axis * drawer.offset() + Vector3(0, 0.3, 0), false, 2)
+
+	var front: Vector3 = drawer.part.global_position + axis * 0.03
+	await _hold(front, true, 2)
+	check("a hand takes the open drawer", drawer.holder == left_hand)
+	for i in 15:
+		await _hold(front - axis * (drawer.high - 0.01) * (i + 1) / 15.0, true, 1)
+	await _frames(20)
+	await _hold(front - axis * (drawer.high - 0.01), false, 60)
+	check("pushed nearly shut and let go, it shuts and stays (%.3f m)" % drawer.offset(), absf(drawer.offset()) < 0.001 and drawer.body.freeze and heard.back() == "shut")
+	check("the block went in with it, without jamming", (block.body.global_position - drawer.body.global_position).distance_to(in_drawer) < 0.01)
+	check("shut, it does no work each frame", not drawer.is_physics_processing())
+	drawer.set_offset(0.2)
+	get_tree().call_group(Holdable.GROUP, "tidy")
+	await _frames(2)
+	check("tidying shuts it and puts the block back", absf(drawer.offset()) < 0.001 and block.body.global_position.distance_to(home) < 0.001 and block.seat == drawer)
+	await _hold(pull + Vector3(0, 0.5, 0), false, 2)
+
+
+# A sliding panel 60 cm wide, as a closet door: it runs 50 cm sideways, on a prop turned by `turn`.
+func _slide_checks(turn: float) -> void:
+	var prop := Node3D.new()
+	add_child(prop)
+	prop.global_transform = Transform3D(Basis(Vector3.UP, turn), Vector3(-8, 1, 8))
+	var panel := MeshInstance3D.new()
+	panel.mesh = BoxMesh.new()
+	panel.mesh.size = Vector3(0.6, 1.0, 0.03)
+	prop.add_child(panel)
+	var slide := Slide.new()
+	panel.add_child(slide)
+	slide.build(Vector3.RIGHT, 0.5, 0.0, [], self)
+	var side: Vector3 = prop.global_basis * Vector3.RIGHT
+	var at := prop.global_position + prop.global_basis * Vector3(0, 0, 0.03)   # on its face
+	var label := " (prop turned %d)" % roundi(rad_to_deg(turn))
+	await _hold(at, true, 2)
+	check("a hand takes a sliding door anywhere on its face" + label, slide.holder == left_hand)
+	await _hold(at + side * 0.3 + prop.global_basis * Vector3(0, 0.2, 0.2), true, 40)   # off its line: only the part along it counts
+	check("it follows the hand along its line only, to %.2f m" % slide.offset() + label,
+			absf(slide.offset() - 0.3) < 0.02 and slide.body.global_position.distance_to(prop.global_position + side * slide.offset()) < 0.005)
+	check("the part you see went with it" + label, panel.global_position.distance_to(slide.body.global_position) < 0.005)
+	await _hold(at + side * 0.9, true, 40)
+	check("it runs no further than its end, is at %.3f" % slide.offset() + label, absf(slide.offset() - 0.5) < 0.01)
+	await _hold(at - side * 0.4, true, 40)
+	check("nor back past shut, is at %.3f" % slide.offset() + label, slide.offset() > -0.005)
+	await _hold(at + side * 0.25, true, 40)
+	for i in 4:   # a push at about 0.7 m/s, and let go: it runs on a little
+		await _hold(at + side * (0.25 + 0.01 * (i + 1)), true, 1)
+	await _hold(at + side * 0.29, false, 60)
+	check("let go moving, it runs on a little and stops, at %.2f" % slide.offset() + label, slide.offset() > 0.31 and slide.offset() < 0.45 and slide.body.linear_velocity.length() < 0.01)
+	slide.set_offset(0.02)
+	await _frames(40)
+	check("left nearly shut, it closes itself and stays" + label, absf(slide.offset()) < 0.001 and slide.body.freeze)
+	prop.queue_free()
+
 
 func _knob_checks() -> void:
 	var at := Vector3(9, 1, 9)
