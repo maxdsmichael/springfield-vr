@@ -159,7 +159,7 @@ Smaller things a part can have:
          "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [0, 1, 0]}}]
 ```
 
-A part the game never had, or drew too roughly to use. On a `grabbable` prop, a plain added part (not a `moving ` part, and nothing a hand or water uses) is joined into the prop itself, so it is carried, lands and is felt as one thing: the kitchen hallway's broom is a game pole with an added head. `shape` is `box`, `ball`, or `round` (a short cylinder whose flat face looks along `axis`). It fills `box`, in room metres, in `colour`. A `round` can have a `mark`: a stripe from its middle to its rim in that colour, so a dial is seen to turn. An added part can be anything a split part can: a `knob`, a `button`, a `hinge`, `loose`.
+A part the game never had, or drew too roughly to use. On a `grabbable` prop, a plain added part (not a `moving ` part, and nothing a hand or water uses) is joined into the prop itself, so it is carried, lands and is felt as one thing: the kitchen hallway's broom is a game pole with an added head. `shape` is `box`, `ball`, `round` (a short cylinder whose flat face looks along `axis`), or `ring` (a round with a hole through it, also looking along `axis`: a towel ring, a toilet seat). A ring's `hole` is how much of its width the hole takes, 0.6 if you leave it out. It fills `box`, in room metres, in `colour`. A `round` can have a `mark`: a stripe from its middle to its rim in that colour, so a dial is seen to turn. An added part can be anything a split part can: a `knob`, a `button`, a `hinge`, `loose`.
 
 ### Taps
 
@@ -169,7 +169,7 @@ A part the game never had, or drew too roughly to use. On a `grabbable` prop, a 
  "split": [{"name": "moving tap hot", "box": [[1.86, 4.38, 0.93], [1.92, 4.43, 0.96]], "knob": {"axis": [0, 0, 1], "turns": [0, 90]}}]}
 ```
 
-`spout` is the point the water falls from. Each of `basins` is a box-shaped hollow that catches it and drains. The handles are the parts named `moving tap ...`, each a knob with `turns`. A part named `moving spout` with a `hinge` is a spout that swings, and the water comes from wherever it points: give it a `min` below 0 and a `max` above, so it goes both ways from where the game drew it. Turn a handle and water runs into whatever is under the spout: a `vessel`, a basin, or the floor, where it leaves a puddle that dries. All in room metres. How the water works is in [interactions.md](interactions.md).
+`spout` is the point the water falls from. Each of `basins` is a box-shaped hollow that catches it and drains; add `"round": true` and they are oval instead, the oval that fits the box (a washbasin), and their water is drawn oval. The handles are the parts named `moving tap ...`, each a knob with `turns`. A part named `moving spout` with a `hinge` is a spout that swings, and the water comes from wherever it points: give it a `min` below 0 and a `max` above, so it goes both ways from where the game drew it. Turn a handle and water runs into whatever is under the spout: a `vessel`, a basin, or the floor, where it leaves a puddle that dries. All in room metres. How the water works is in [interactions.md](interactions.md).
 
 ### Lamps
 

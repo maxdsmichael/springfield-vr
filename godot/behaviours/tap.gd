@@ -3,6 +3,7 @@
 #
 # The prop needs, in the room spec (rooms/kitchen/spec.json has one):
 #   "tap": {"spout": [x,y,z], "basins": [[[x,y,z],[x,y,z]], ...]}   where the water comes out, and the hollows that catch it
+#                                                                   ("round": true as well, and the hollows are oval: a washbasin)
 #   one or more parts named "moving tap ..." with a "knob" that has "turns": [0, degrees]: the handles
 #   optionally a part named "moving spout" with a "hinge": the water comes from wherever it is swung to
 # The water itself is lib/water.gd, the basins are lib/vessel.gd.
@@ -26,7 +27,7 @@ func setup(prop: Node3D, _main: Node) -> void:
 		hinge.stays = true
 	for i in range(3, t.size(), 6):
 		var low := Vector3(t[i], t[i + 2], -t[i + 4])
-		basins.append(Vessel.basin(prop, AABB(low, Vector3(t[i + 3], t[i + 5], -t[i + 1]) - low)))
+		basins.append(Vessel.basin(prop, AABB(low, Vector3(t[i + 3], t[i + 5], -t[i + 1]) - low), House.extras(prop).get("tap_round", false)))
 	for part in prop.find_children("moving tap*", "", true, false):
 		var knob: Knob = part.find_children("*", "Knob", false, false)[0]
 		handles.append(knob)

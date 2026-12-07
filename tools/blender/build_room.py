@@ -303,6 +303,8 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
     if 'tap' in prop:                # the spout, then each basin's two corners, in the prop's frame (godot/behaviours/tap.gd)
         points = [prop['tap']['spout']] + [corner for box in prop['tap'].get('basins', []) for corner in box]
         properties['tap'] = [c for point in points for c in Vector(point) - origin]
+        if prop['tap'].get('round'):  # its basins are oval, not square
+            properties['tap_round'] = True
     ob = link(scene, prop['name'], me, origin, **properties)
     report['props'][prop['name']] = {'tag': prop['tag'], 'size': [round(v, 3) for v in size],
                                      'at': [round(v, 3) for v in origin], 'parts': count, 'faces': len(g['faces'])}
@@ -411,7 +413,8 @@ def split_off(scene, ob, piece: dict, prop: dict) -> None:
 
 def shape_mesh(piece: dict, origin: Vector) -> bpy.types.Mesh:
     """New geometry for a part a spec adds to a prop, filling "box" (room metres, as placed): a "box",
-    a "ball", or a "round": a short cylinder whose flat face looks along "axis". A round can carry a
+    a "ball", a "round": a short cylinder whose flat face looks along "axis", or a "ring": a round with
+    a hole through it, "hole" its share of the width (a towel ring, a toilet seat). A round can carry a
     "mark", a stripe from its middle to its rim, so you can see a dial turn."""
     lo, hi = Vector(piece['box'][0]) - origin, Vector(piece['box'][1]) - origin
     b = bmesh.new()
@@ -419,6 +422,10 @@ def shape_mesh(piece: dict, origin: Vector) -> bpy.types.Mesh:
         bmesh.ops.create_cube(b, size=1.0)
     elif piece['shape'] == 'ball':
         bmesh.ops.create_uvsphere(b, u_segments=16, v_segments=8, radius=0.5)
+    elif piece['shape'] == 'ring':
+        ring_mesh(b, piece.get('hole', 0.6))
+        turn = Vector((0, 0, 1)).rotation_difference(Vector(piece['axis']).normalized()).to_matrix()
+        bmesh.ops.rotate(b, cent=(0, 0, 0), matrix=turn, verts=b.verts)
     else:
         bmesh.ops.create_cone(b, cap_ends=True, segments=20, radius1=0.5, radius2=0.5, depth=1.0)
         if 'mark' in piece:
@@ -440,6 +447,20 @@ def shape_mesh(piece: dict, origin: Vector) -> bpy.types.Mesh:
         me.set_sharp_from_angle(angle=math.radians(CREASE))
     print('PART', piece['name'], 'added')
     return me
+
+
+def ring_mesh(b, hole: float, segments: int = 24) -> None:
+    """A flat ring a unit across and a unit thick, its hole looking along z: four faces between each
+    pair of spokes (outside, inside, top, bottom)."""
+    rings = []
+    for i in range(segments):
+        a = 2 * math.pi * i / segments
+        rings.append([b.verts.new((r * math.cos(a), r * math.sin(a), z)) for r in (0.5, 0.5 * hole) for z in (-0.5, 0.5)])
+    for i in range(segments):
+        (ob, ot, ib, it), (ob2, ot2, ib2, it2) = rings[i], rings[(i + 1) % segments]
+        for face in ((ob, ob2, ot2, ot), (ib, it, it2, ib2), (ot, ot2, it2, it), (ob, ib, ib2, ob2)):
+            b.faces.new(face)
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)   # outward, for the ink hull
 
 
 def link_part(scene, ob, piece: dict, prop: dict, part) -> None:

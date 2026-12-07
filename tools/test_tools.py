@@ -182,6 +182,19 @@ class Validate(unittest.TestCase):
         self.assertTrue(any('hinge needs' in p for p in problems), problems)
         self.assertTrue(any('"on" names' in p for p in problems), problems)
 
+    def test_a_ring_is_checked(self):
+        spec = json.loads((validate.ROOMS / 'gym' / 'spec.json').read_text(encoding='utf-8'))
+        wheel = json.loads(json.dumps(next(prop for prop in spec['props'] if prop['name'] == 'wheel')))
+        ring = {'name': 'towel ring', 'shape': 'ring', 'axis': [1, 0, 0], 'hole': 0.8, 'box': [[0.1, 1, 1], [0.12, 1.2, 1.2]], 'colour': '#D9E2E8'}
+        wheel['add'] = [ring]
+        problems = validate.Problems()
+        validate.check_prop(problems, 'wheel', wheel, validate.load_models(), spec)
+        self.assertEqual(list(problems), [])
+        wheel['add'] = [dict(ring, hole=1.5), {k: v for k, v in ring.items() if k != 'axis'} | {'name': 'other'}]
+        validate.check_prop(problems, 'wheel', wheel, validate.load_models(), spec)
+        self.assertTrue(any('"hole" is how much' in p for p in problems), problems)
+        self.assertTrue(any('a "round" or a "ring" needs "axis"' in p for p in problems), problems)
+
     def test_stairs_too_steep_to_walk_are_reported(self):
         spec = json.loads((validate.ROOMS / 'front-hall' / 'spec.json').read_text(encoding='utf-8'))
         self.assertEqual(validate.check_room('front-hall', {}), [])
