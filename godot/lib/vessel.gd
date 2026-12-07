@@ -107,8 +107,10 @@ func catches(from: Vector3) -> float:
 	return (global_transform * enters).y if inside else -INF
 
 
+# Water poured into it. A full one keeps no more than it holds, and a moment's spill over its brim: a tub
+# with its tap left on spills a trickle onto the floor, not all the tap gives.
 func add(litres: float) -> void:
-	water += litres
+	water = minf(water + litres, maxf(water, holds + POURS))
 
 
 # The middle of its water's surface, in the world.
