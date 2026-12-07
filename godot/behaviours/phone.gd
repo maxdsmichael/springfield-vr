@@ -6,7 +6,8 @@
 #                            tools/draw_keypad.py). It faces west in the prop's frame, tilted up.
 #
 # How it feels: lift the handset and you hear the next clip in turn, from the handset, or a dial tone if
-# you have no clips. Press a key and you hear that clip instead: 1 is the first, 0 the tenth. Put the
+# you have no clips. It is faint until the handset is at your ear. A curly cord joins the handset to
+# the phone and stretches as far as you carry it. Press a key and you hear that clip instead: 1 is the first, 0 the tenth. Put the
 # handset back on its cradle to hang up. Pressing a key also picks up, like a speakerphone.
 # The handset is a loose part (lib/interact/carried.gd): dropped on the floor, the call goes on.
 #
@@ -25,6 +26,12 @@ const BOTTOM_LEFT := Vector3(-0.1995, 0.5087, 0.0365)
 const FACING := Vector3(-0.592, 0.806, 0.0)
 const KEY_RADIUS := 0.012                 # keys are 2.6 to 2.9 cm apart
 const DIAL_DELAY := 0.4                   # seconds between a key's tone and its clip
+const EAR := 0.12                         # metres from the middle of your head: the voice is at full loudness this near,
+                                          # a quarter as loud at twice as far, and next to nothing at arm's length
+# The cord's two ends, in the prop's own frame: the free end of the stub of cord the game's phone has,
+# and the end of the handset over it.
+const CORD_STUB := Vector3(-0.036, 0.492, 0.200)
+const CORD_HANDSET := Vector3(-0.050, 0.535, 0.205)
 
 var app: Node
 var handset: Node3D
@@ -43,8 +50,13 @@ func setup(prop: Node3D, main: Node) -> void:
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.albedo_texture = load("res://textures/phone_keypad.png")
-	paint.uv1_scale = Vector3(-1, 1, 1)   # the build lays pictures as seen from the east; this one is seen from the west
+	# The build lays a picture over the whole part as seen from the side, and this part is a slab: its
+	# lower end would get the bottom row of keys. Stretched by this much, the picture ends where the
+	# slab's sloping top does, and the end shows the picture's dark edge.
+	var whole := keypad.mesh.get_aabb().size.y / (TOP_LEFT.y - BOTTOM_LEFT.y)
+	paint.uv1_scale = Vector3(-1, whole, 1)   # -1: pictures are laid as seen from the east; this one is seen from the west
 	paint.uv1_offset = Vector3(1, 0, 0)
+	paint.texture_repeat = false
 	keypad.material_override = paint
 	var spots := {}
 	for i in KEYS.size():
@@ -59,7 +71,14 @@ func setup(prop: Node3D, main: Node) -> void:
 			_pick_up())
 	loose.put_back.connect(_hang_up)
 	voice = _player()
+	voice.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
+	voice.unit_size = EAR
+	voice.max_db = 0.0
 	beep = _player()
+	var cord := Cord.new()
+	add_child(cord)
+	cord.join(prop, CORD_STUB, handset, handset.to_local(prop.to_global(CORD_HANDSET)), Matter.colour_of(handset as MeshInstance3D).darkened(0.55))
+	app.house.outline(cord)
 	_scan(Media.folder(CLIPS))
 	if FileAccess.file_exists(Media.folder(CLIPS) + "/autostart"):
 		_pick_up()

@@ -45,7 +45,7 @@ The record player is enlarged 15% (spec `grow`), because as cut from the game a 
 - **TV** (`behaviours/tv.gd`). The left button on the set-top box turns the set on and stays in; the right one turns it off. The top knob changes season and the bottom one changes episode: hold and twist, and the knob strains, then gives way with a chunk. Turning on plays a random episode of yours, starting after the opening titles, with a moment of snow between channels.
 - **Record player** (`behaviours/record_player.gd`). The album is a gatefold standing in the shelf's bottom right compartment. Take it out, open it, and slide a sleeve out of its pocket, then the disc out of the sleeve. Lift the lid, put the disc on the platter and swing the tone arm onto it. Where the needle lands picks the track. Three touch buttons on the front step and pause. A "now playing" stand on the shelf top holds whatever you prop on it. "Tidy the room" in the settings puts it all back.
 
-- **Phone** (`behaviours/phone.gd`). The green desk phone on the side table. Touch the handset to pick up and hear the next show clip in turn, or a dial tone if you have none; press a key for a particular one (1 is the first). Touch the handset again to hang up. The keypad is drawn from scratch (`tools/draw_keypad.py`), since the game's phone has a plain panel there. Once carried things exist, lifting the handset will pick up instead.
+- **Phone** (`behaviours/phone.gd`). The green desk phone on the side table. Lift the handset to pick up and hear the next show clip in turn, or a dial tone if you have none; press a key for a particular one (1 is the first). The voice is faint until the handset is at your ear. Put the handset back to hang up. A curly cord joins the handset to the phone. The keypad is drawn from scratch (`tools/draw_keypad.py`), since the game's phone has a plain panel there.
 
 Later: rabbit ears that detune the picture, curtains that open, and a "These Things I Believe" sleeve to find.
 
@@ -64,7 +64,4 @@ From a headset walkthrough (2026-12-06):
 
 - Curtains: an open hand goes through them. Putting a hand behind one and pulling it toward you does nothing. Only grabbing works. A hand should push cloth from either side.
 - Curtains: let go, the cloth swings through the wall and the window. Cloth must stay on the room's side of the wall.
-- Phone: the clip plays at full loudness from the moment the handset is lifted. It should be faint at arm's length and clear only when the handset is at your ear.
-- Phone: the drawing of the keypad is bigger than the phone's face and hangs over its edges.
-- Phone: it has no cord. A curly one from the handset to the body.
 - Plant: something about taking hold of a leaf was not right, and was left for later. What was wrong is not yet known.

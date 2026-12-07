@@ -116,6 +116,10 @@ Three small parts, none of them a simulation. Water is counted in litres and dra
 
 A stream that could fall into several vessels falls into the smallest: the cup standing in the sink, not the sink.
 
+### Cords
+
+`Cord` (`godot/lib/cord.gd`) draws a curly cord between two things: a tight coil at rest that stretches and sags as its ends part. `cord.join(phone, point, handset, point, colour)`, each point in that node's own frame. It is drawn, not simulated: it pulls on nothing.
+
 ### Sounds
 
 `Sounds.play("toaster_ding", at)` (`godot/lib/sounds.gd`) plays `godot/sounds/toaster_ding.ogg` or `.wav` once, at that place. A name with no file is silent, so a behaviour can ask for a sound before anyone has made one. Landing and breaking sounds are named for the material: `land_glass`, `break_glass`. Every file, where it came from and how to replace one with a better recording is in [godot/sounds/README.md](../godot/sounds/README.md).
@@ -185,6 +189,11 @@ Check these in the headset after changing anything about grabbing. They describe
 - Switched off, the picture collapses to a line, then a dot.
 - Take the plug from the wall outlet: the set goes off and ON does nothing. Push the plug back into the outlet and it works again. The cord pulls the plug from your hand at its full length.
 - Swing an antenna: the picture tears and fills with snow, and stays so. Near its middle the antenna catches there and the picture is clear.
+
+**Phone**
+- Lift the handset: a clip or the dial tone plays from it, faint at arm's length and clear at your ear. Put it back and it hangs up.
+- All twelve keys are on the phone's face. Press one: its tone, then its clip.
+- A curly cord joins the handset to the phone, and stretches wherever you carry it.
 
 **Kitchen**
 - The plates and the cup come out of the dish rack, and the salt and pepper off the stove. They can be thrown.

@@ -55,6 +55,10 @@ func _ready() -> void:
 	_grip_checks()
 	_knob_checks()
 
+	var hung := Cord.coil(Vector3.ZERO, Vector3(0.5, 0, 0), 0.6, 60)
+	check("a slack cord runs from one end to the other and hangs between", hung[0].is_zero_approx() and hung[60].is_equal_approx(Vector3(0.5, 0, 0)) and hung[30].y < -0.05)
+	hung = Cord.coil(Vector3.ZERO, Vector3(0.5, 0, 0), 0.1, 60)
+	check("stretched, it still sags a little", hung[30].y < -0.01 and hung[30].y > -0.1)
 	for file in DirAccess.get_files_at("res://sounds"):   # a recording that will not load is silent, so nobody would notice
 		if file.get_extension() in ["ogg", "wav"]:
 			check("the sound %s loads" % file, Sounds.stream(file.get_basename()) != null)
