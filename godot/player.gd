@@ -69,6 +69,9 @@ func build(ink: ShaderMaterial) -> void:
 		solid.add_child(hand)
 		solid.hand_skeleton = hand.find_child("Skeleton3D", true, false)   # every finger joint gets its own shape
 		solid.hand_skeleton.add_child(FourFingers.new())
+		var wrap := FingerWrap.new()   # the fingers close round what the hand holds
+		wrap.hand = c
+		solid.hand_skeleton.add_child(wrap)   # before the thumb, which still lifts when yours does
 		var thumb := Thumb.new()   # it lifts when yours does
 		thumb.hand = c
 		solid.hand_skeleton.add_child(thumb)

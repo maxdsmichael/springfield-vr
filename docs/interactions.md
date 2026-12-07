@@ -19,6 +19,7 @@ Behaviours              what is special about one prop: "needle down, play the t
 - When a hand squeezes (grip or trigger), it takes the **nearest holdable within reach**.
 - A hand holds one thing. A thing is held by one hand.
 - The hand you see locks onto the thing and moves with it until you let go (decision R6).
+- Its fingers close round the thing: each one shuts until it touches it (`godot/lib/finger_wrap.gd`). Tight round a thin handle, loose round a wide glass. No thing needs a pose of its own.
 - Reach is measured from your real hand and from the hand you see. If it looks like it touches, it touches.
 - Squeezing a moment early still takes hold, for half a second. After that a shut hand takes nothing, so walking into a door with a fist doesn't grab it.
 
@@ -62,10 +63,11 @@ Each kind of holdable extends the base and moves its part while `holder` is set.
 
 | Swinging | a body on a joint that hangs from its top or stands on its foot: a ceiling lamp, a hanging basket, the leaves of a plant. Hands and thrown things set it swinging, a hand can take it and bend it aside, and it settles back by itself | `"swings"` on a prop or a moving part in the spec | |
 
-Three more things a kind of holdable can say about itself (`holdable.gd`):
+Four more things a kind of holdable can say about itself (`holdable.gd`):
 
 - `locks_hand`: the hand you see locks onto the part. Cloth sets it false: the hand carries the cloth along instead.
-- `grip_at(hand)`: where the hand you see sits when it takes hold. A Carried thing puts it on its outside, so a cup is held, not worn.
+- `grip_at(hand)`: where the hand you see sits when it takes hold. A Carried thing puts its palm on its outside, whether the hand was inside it or a little off it, so a cup is held, not worn, and never floats beside the hand.
+- `touches(point, near)`: whether the thing is within `near` metres of a point. The fingers shut until this says yes. The default is the box round the part. A Carried thing uses its real shape.
 - `let_pass(hand, body)` and `clear_passed(body)`: for a kind whose body hands can push (a door, a leaf). The hand that holds it must not also push it, and goes on passing through until it is clear.
 
 If a thing is switched off (`enabled = false`) while a hand holds it, the Grabber lets go of it. A glass that breaks in your hand does this.
@@ -205,6 +207,7 @@ Check these in the headset after changing anything about grabbing. They describe
 - An open hand pushes a curtain, from the front or from behind it: the palm and the fingers each carry a ball that cloth feels (`Hands.add_pusher`). Take one, pull it aside, let go: it falls back, and never swings through the wall or the window.
 - The rag lies over the oven door's bar and hangs down both sides of it. Take it, or knock it: it comes off and lies where it lands. "Tidy the room" hangs it back.
 - Turn a tap handle, with your hand held any way: water runs, more the further you turn, and turning it back shuts it off. Push or swing the spout across and the water goes with it, into the other basin. It fills the sink, which drains. A glass under it fills, and pours when tipped. Water on the floor dries.
+- Take the glass out of the dish rack: the hand is on the glass, with its fingers round it. A shaker is held tighter than a glass.
 - A glass or a plate thrown hard breaks into chips. Set down gently it doesn't. "Tidy the room" makes it whole.
 - Push the toaster's lever down: it stays down, then pops up with a ding. The stove's dials and the microwave's door turn and swing.
 
@@ -235,4 +238,4 @@ Check these in the headset after changing anything about grabbing. They describe
   - on the Quest: put an empty file called `gym` in the app's folder on the headset, beside `episodes` and `music`. Remove it to get the house back.
 
   When you add a kind of holdable, add one to the gym.
-- **A picture from any spot**, with every door swung open if you like: `godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 --open`. Points are in house coordinates, like a spec's cameras; for upstairs, add 2.74 to the heights. `--taps` turns every tap on, `--after 2` waits two seconds first, and `--gym` shows the gym.
+- **A picture from any spot**, with every door swung open if you like: `godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 --open`. Points are in house coordinates, like a spec's cameras; for upstairs, add 2.74 to the heights. `--taps` turns every tap on, `--after 2` waits two seconds first, and `--gym` shows the gym. `--hold 5.63,4.3,0.97` puts the right hand at that point and squeezes, so you see how it holds what is there; `--turn 90,0,0` turns the hand first.

@@ -9,7 +9,8 @@ extends RefCounted
 const POSES := "res://addons/godot-xr-tools/hands/animations/%s/%s.res"
 const FINGER := Vector3(0, 0, -0.08)  # where a fingertip is relative to a controller with no hand model
 const HOLDING := "Pinch Large"        # the shape of a hand shut on something
-const PALM := Vector3(0, -0.03, 0.04) # the middle of the palm, in the frame of the hand you see
+const GRIP := Vector3(0, 0, -0.01)    # where a held thing rests in the hand, in the frame of the hand you see: against the palm, just behind the knuckles
+const PALM := Vector3(0, -0.03, 0.04) # the heel of the palm, in the same frame
 const PALM_SIZE := 0.045              # metres: the ball in the palm that pushes cloth
 const FINGERS := Vector3(0, -0.015, -0.045)   # the middle of the four fingers held straight, in the same frame
 const FINGERS_SIZE := 0.035           # and the ball there
@@ -78,8 +79,9 @@ static func clear_pose(c: XRController3D, owner: Object) -> void:
 
 # The hand you see takes hold of `part` exactly where it is now, closes around it, and from then on moves
 # with the part instead of the controller (the way hands lock onto things in most VR games). Returns the
-# anchor, which let_go needs.
-static func hold_on(c: XRController3D, part: Node3D, owner: Object, at := Transform3D.IDENTITY) -> Node3D:
+# anchor, which let_go needs. `touches` (a point in the world, how near counts) says where the thing
+# is, and the fingers shut until they touch it (lib/finger_wrap.gd).
+static func hold_on(c: XRController3D, part: Node3D, owner: Object, at := Transform3D.IDENTITY, touches := Callable()) -> Node3D:
 	var hand := collision_hand(c)
 	var anchor := Node3D.new()
 	part.add_child(anchor)
@@ -87,7 +89,15 @@ static func hold_on(c: XRController3D, part: Node3D, owner: Object, at := Transf
 	hand.mode = XRToolsCollisionHand.CollisionHandMode.TELEPORT  # held on the part, not pushed off it
 	hand.add_target_override(anchor, 10)
 	set_pose(c, owner, HOLDING)
+	if touches.is_valid() and fingers(c):
+		fingers(c).close_round(touches, anchor.global_transform)
 	return anchor
+
+
+static func fingers(c: XRController3D) -> FingerWrap:
+	for n in c.find_children("*", "FingerWrap", true, false):
+		return n
+	return null
 
 
 # A ball in the palm of the hand you see and one over its fingers, for cloth to feel: cloth is a net
@@ -114,6 +124,8 @@ static func let_go(c: XRController3D, anchor: Node3D, owner: Object) -> void:
 	hand.mode = XRToolsCollisionHand.CollisionHandMode.COLLIDE
 	anchor.queue_free()
 	clear_pose(c, owner)
+	if fingers(c):
+		fingers(c).open()
 
 
 # Where a grab is measured from: your real hand and fingertip, and the hand you see, which may have

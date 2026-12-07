@@ -39,6 +39,12 @@ func reach(point: Vector3) -> float:
 	return local.distance_to(local.clamp(box.position, box.end))
 
 
+# Whether the thing is within `near` of a point in the world: what the fingers of the hand that
+# holds it shut on (lib/finger_wrap.gd). The default is that same box.
+func touches(point: Vector3, near: float) -> bool:
+	return reach(point) < near
+
+
 # Tell whatever owns a physics body that it was struck: `by` what, where in the world, how fast in
 # metres a second. Anything that throws, shoots or swings calls this with the body it touched.
 #   - a holdable's body (a door, a loose thing): the holdable sends `hit`

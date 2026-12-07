@@ -283,12 +283,24 @@ func _kitchen_things() -> void:
 	for part_name in ["Loose cup", "Loose salt shaker"]:
 		var thing: Carried = _holdable(part_name)
 		var middle := thing.body.global_transform * thing.box.get_center()
-		await _go(left, middle + Vector3(0, 0.3, 0.3), 30)
-		await _go(left, middle)
+		var beside := middle + Vector3(-0.04, 0.03, -0.04)   # the left palm is on its west side, facing it
+		left.global_basis = Basis.IDENTITY
+		await _go(left, beside + Vector3(0, 0.3, 0.3), 30)
+		await _go(left, beside)
 		await _grip(left, true)
-		await _go(left, middle + Vector3(0, 0.2, 0.2), 20)
+		await _go(left, beside + Vector3(0, 0.2, 0.2), 20)
 		check("a hand lifts the %s" % part_name, thing.holder == left and thing.body.global_position.distance_to(middle + Vector3(0, 0.2, 0.2)) < 0.12)
+		var fingers := Hands.fingers(left)
+		var shut: float = fingers.curl.get("Middle", 0.0)
+		check("its fingers have shut on the %s, not into a fist (%.2f of the way)" % [part_name, shut], shut > 0.1 and shut < 1.0)
+		await _frames(10)   # it has caught the hand up, and the fingers have closed
+		var on_it := [false]   # read as the fingers are drawn: afterwards the skeleton gives the pose without them
+		fingers.modification_processed.connect(func() -> void: on_it[0] = ["Middle_Intermediate", "Middle_Distal", "Middle_Tip"].any(
+				func(bone: String) -> bool: return thing.touches(Hands.seen_bone(left, bone), 0.015)), CONNECT_ONE_SHOT)
+		await _frames(2)
+		check("and the middle finger you see is on it", on_it[0])
 		await _grip(left, false)
+		check("let go, the hand is its own again", fingers.curl.is_empty())
 		await _frames(60)
 		check("let go, it falls and comes to rest above the floor (%.2f m up)" % thing.body.global_position.y, thing.body.global_position.y > 0.0 and thing.body.global_position.y < 1.2)
 	await _go(left, Vector3(6, 1.5, -2), 30)

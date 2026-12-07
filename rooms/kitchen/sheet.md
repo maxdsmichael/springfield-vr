@@ -49,8 +49,4 @@ The fridge and cupboard doors swing. The lamp and the fruit basket swing when st
 
 ## Open questions
 
-From a headset walkthrough (2026-12-06):
-
-- A glass is held with a flat hand beside it. The fingers should wrap round it (the roadmap has this for every held thing).
-
 - The wall phone and the corn-cob pattern on the curtains are missing: the game's kitchen has neither.

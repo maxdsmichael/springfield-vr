@@ -184,11 +184,13 @@ func _carried_checks() -> void:
 func _grip_checks() -> void:
 	var cup := _loose_cube(Vector3(8, 1, 0))   # a 10 cm cube
 	var carried: Carried = cup.get_meta("holdable")
-	var hand := Transform3D(Basis.IDENTITY, Vector3(8.03, 1, 0) - Hands.PALM)   # its palm is 2 cm inside the cube's east face
+	var hand := Transform3D(Basis.IDENTITY, Vector3(8.03, 1, 0) - Hands.GRIP)   # its palm is 2 cm inside the cube's east face
 	var placed := carried.grip_at(hand)
-	var palm := placed * Hands.PALM - cup.global_position
+	var palm := placed * Hands.GRIP - cup.global_position
 	check("a hand reaching into a cup holds it from outside (palm %.3f m from its middle)" % palm.length(),
-			maxf(absf(palm.x), maxf(absf(palm.y), absf(palm.z))) > 0.05 and placed.origin.distance_to(hand.origin) < 0.08)
+			maxf(absf(palm.x), maxf(absf(palm.y), absf(palm.z))) > 0.049 and placed.origin.distance_to(hand.origin) < 0.08)
+	var off := Transform3D(Basis.IDENTITY, Vector3(8.09, 1.02, 0) - Hands.GRIP)   # 4 cm off that face: held back by a shelf
+	check("a hand a little off it is put on it", (carried.grip_at(off) * Hands.GRIP).is_equal_approx(Vector3(8.05, 1.02, 0)))
 	var far := Transform3D(Basis.IDENTITY, Vector3(8.3, 1, 0))
 	check("a hand not in it is left where it is", carried.grip_at(far) == far)
 	cup.free()

@@ -151,7 +151,8 @@ Work that isn't a room:
 - [x] Openings wider than an arch (`"type": "square"`), and holes in floors and ceilings for stairwells
 - [ ] Stairs down to the basement, from the kitchen hallway
 - [ ] Handrails and banisters; stairs with a turn or a landing
-- [ ] Fingers that wrap round whatever is held, as far as its width lets them: a glass, a handset, a sleeve ([interactions.md](docs/interactions.md))
+- [x] Fingers that wrap round whatever is held, as far as its width lets them: a glass, a handset ([interactions.md](docs/interactions.md))
+- [ ] The hand turns to suit what it takes (fingers round a glass, not along it), and settles onto doors and handles as it does onto loose things
 - [ ] The upstairs rooms feel small in the headset: check their sizes against the show, then give each its basic furniture
 - [ ] The gym gets the parts it lacks: a button, a knob, a swinging thing, cloth and a tap ([interactions.md](docs/interactions.md))
 - [ ] Colours for rooms that are not pink: sampled from the show into [docs/style.md](docs/style.md)

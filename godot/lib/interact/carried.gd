@@ -33,7 +33,7 @@ const LEFT_BEHIND := 0.25    # caught on something, this far behind the hand, it
 const HIT_SPEED := 0.6       # metres a second: slower touches are not a hit
 const THROWS_OFF := 1.5     # metres a second: striking something this fast, it loses what sits on it
 const KEEPS_UP := 1.5        # kilograms: up to this it follows the hand at once; heavier things lag
-const PALM_OUT := 0.08      # metres: a palm this far inside a thing or less is put on its outside. Further in, it is a big hollow thing (a chair)
+const PALM_OUT := 0.08      # metres: a palm this far from the outside of a thing or less is put on it. Further inside, it is a big hollow thing (a chair)
 const BIG := 0.4             # metres: taller loose things stop the walking body. Smaller ones would trip it
 
 var has_place := false       # it goes back into its place when let go near it: loose parts of a prop
@@ -51,6 +51,7 @@ var _shards: Shards
 var _grip: Transform3D       # where it sits in the hand
 var _home: Transform3D
 var _moving := Vector3.ZERO  # last step's speed, since a collision has already slowed it when we hear of it
+static var _probe := PhysicsShapeQueryParameters3D.new()   # a ball that asks the physics what is at a point (touches)
 
 
 # For a prop from a room: a body the shape of its mesh, which the mesh then follows.
@@ -123,19 +124,33 @@ func can_take(_hand: XRController3D) -> bool:   # also out of the other hand
 	return true
 
 
-# The palm goes on the outside of the thing, on the side the hand came from: a cup is held round its
-# side, not with the fingers inside it.
+# Its real shape, not its box: fingers go round a glass.
+# ponytail: that shape is the hull of its mesh, so a chair is solid between its legs. A hand in there keeps the plain holding pose.
+func touches(point: Vector3, near: float) -> bool:
+	if _probe.shape == null:
+		_probe.shape = SphereShape3D.new()
+	_probe.shape.radius = near
+	_probe.transform.origin = point
+	_probe.collision_mask = body.collision_layer
+	return body.get_world_3d().direct_space_state.intersect_shape(_probe).any(func(found: Dictionary) -> bool: return found.collider == body)
+
+
+# The palm goes onto the outside of the thing. From inside it, it comes out on the side the hand came
+# from: a cup is held round its side, not with the fingers inside it. From a little off it, it closes
+# the gap: the hand you see may have been held back by the rack the cup stands in.
 func grip_at(hand: Transform3D) -> Transform3D:
 	var to_body := body.global_transform.affine_inverse()
-	var palm := to_body * (hand * Hands.PALM) - box.get_center()
-	var wrist := to_body * hand.origin - box.get_center()
+	var palm := to_body * (hand * Hands.GRIP) - box.get_center()
 	var half := box.size / 2.0
-	var side := (wrist.abs() / half.max(Vector3.ONE * 0.001)).max_axis_index()   # the face the hand is nearest
-	var out := half[side] + 0.005 - absf(palm[side])
-	if out <= 0.0 or out > PALM_OUT:
+	var on := palm.clamp(-half, half)   # the nearest point of the thing to the palm
+	var shift := on - palm
+	if on == palm:   # inside it
+		var wrist := to_body * (hand * Hands.PALM) - box.get_center()
+		var side := (wrist.abs() / half.max(Vector3.ONE * 0.001)).max_axis_index()   # the face the hand is nearest
+		shift = Vector3.ZERO
+		shift[side] = (half[side] - absf(palm[side])) * (1.0 if wrist[side] >= 0.0 else -1.0)
+	if shift.length() > PALM_OUT:
 		return hand
-	var shift := Vector3.ZERO
-	shift[side] = out * signf(wrist[side])
 	return hand.translated(body.global_basis * shift)
 
 
