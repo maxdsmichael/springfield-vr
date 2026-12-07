@@ -19,6 +19,7 @@ var ink_nodes: Array[Node3D] = []
 var line_nodes: Array[Node3D] = []
 var behaviours: Array[Node] = []
 var _solids: Node3D             # collision, kept apart from what you see
+var _wells: Array[Rect2] = []   # where a flight goes down from the ground floor (x and z): the ground leaves them open
 
 
 func _init() -> void:
@@ -233,6 +234,14 @@ func _add_collision(mi: MeshInstance3D) -> void:
 		slope.set_faces(PackedVector3Array([c[0], c[1], c[5], c[0], c[5], c[4], c[1], c[2], c[6], c[1], c[6], c[5],   # the slope, the level stretch
 				c[0], c[1], c[3], c[4], c[5], c[7], c[3], c[1], c[5], c[3], c[5], c[7]]))                             # its two sides, its back
 		_static_body(mi, Layers.STEPS, true).add_child(_shape(slope))
+		var foot := mi.global_transform * c[0]
+		var top := mi.global_transform * c[1]
+		if absf(top.y) < 0.05 and foot.y < -1.0:   # it comes up to the ground floor from below: a basement's stairs
+			var well := Rect2(Vector2(top.x, top.z), Vector2.ZERO)
+			for i in [0, 1, 4, 5]:
+				var corner := mi.global_transform * c[i]
+				well = well.expand(Vector2(corner.x, corner.z))
+			_wells.append(well)
 	if info.get("closed", false):   # a shut box: a hand that got inside its hollow shell would be trapped there
 		_static_body(mi, Layers.HAND_WORLD, true).add_child(_box(mi))
 	else:
@@ -275,16 +284,29 @@ func _shape(shape: Shape3D) -> CollisionShape3D:
 
 
 # Solid ground under the whole house, level with the floor: if tracking jumps or you walk through a
-# wall, you stand outside instead of falling forever.
+# wall, you stand outside instead of falling forever. Where stairs go down to a basement it is left
+# open, so you can walk down them: the slab is cut into pieces round each well.
 func _ground() -> void:
 	var ground := StaticBody3D.new()
 	ground.collision_layer = Layers.WORLD
 	_solids.add_child(ground)
-	var slab := BoxShape3D.new()
-	slab.size = Vector3(60, 1, 60)
-	var shape := _shape(slab)
-	shape.position.y = -0.5
-	ground.add_child(shape)
+	var xs := [-30.0, 30.0]
+	var zs := [-30.0, 30.0]
+	for well in _wells:
+		xs.append_array([well.position.x, well.end.x])
+		zs.append_array([well.position.y, well.end.y])
+	xs.sort()
+	zs.sort()
+	for i in xs.size() - 1:
+		for j in zs.size() - 1:
+			var cell := Rect2(Vector2(xs[i], zs[j]), Vector2(xs[i + 1] - xs[i], zs[j + 1] - zs[j]))
+			if cell.size.x < 0.001 or cell.size.y < 0.001 or _wells.any(func(w: Rect2) -> bool: return w.has_point(cell.get_center())):
+				continue
+			var slab := BoxShape3D.new()
+			slab.size = Vector3(cell.size.x, 1, cell.size.y)
+			var shape := _shape(slab)
+			shape.position = Vector3(cell.get_center().x, -0.5, cell.get_center().y)
+			ground.add_child(shape)
 
 
 # Silhouette outlines, baked by tools/blender/bake_ink.py: one hull for the fixed room, and one per
