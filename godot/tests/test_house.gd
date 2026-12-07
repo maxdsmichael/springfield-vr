@@ -690,6 +690,14 @@ func _room_view() -> void:
 	camera.look_at_from_position(at.call(14.6, 5.2, 1.6), at.call(15.6, 2.3, 1.0))
 	await _frames(3)
 	check("and out of the rumpus room's east window, the garage's", view.drawn.has("room garage") and not "garage" in view.neighbours("rumpus-room"))
+	# But a room over or under the one beyond a window does not show through it: only the part of its box
+	# out past the window's wall counts, and it must line up with the window's opening.
+	camera.look_at_from_position(at.call(5.6, -3.0, 1.6), at.call(2.0, -3.1, 1.2))
+	await _frames(3)
+	check("from the front hall, looking out of the living room's windows, the bedroom over it isn't drawn", view.drawn.has("room living-room") and not view.drawn.has("room parents-bedroom"))
+	camera.look_at_from_position(at.call(8.4, 0.5, 1.6), at.call(6.3, 4.8, 1.4))
+	await _frames(3)
+	check("nor the half bath, from the kitchen out of its window", view.drawn.has("room kitchen") and not view.drawn.has("room half-bath"))
 
 	# A room that comes into view is awake in the frame it is first drawn. From the garage, everything
 	# upstairs rests. Then from the foot of the front stairs the upstairs hall is drawn, though it is not

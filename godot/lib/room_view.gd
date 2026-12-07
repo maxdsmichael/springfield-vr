@@ -10,7 +10,7 @@
 #
 # Windows look out. Where the house bends round, another room's outside wall can be seen through a
 # window. So when a window is in view, every room whose box is in the view through that window, and
-# out beyond its wall, is drawn too. The view does not go on into those rooms through their own
+# out beyond its wall, is drawn too. Only the part of the box past the wall is measured. The view does not go on into those rooms through their own
 # windows: each window has a sky panel just outside it, so you can't see in.
 #
 # When the view changes, what comes into view is drawn that same frame. What goes out of view stays
@@ -37,6 +37,7 @@ const XR_TAN := Vector2(2.48, 2.05)   # the headset's view to each side and up a
 const ROOMS_DEEP := 8       # the most openings looked through, one behind another
 const SHUT := 0.02          # radians: a door nearer shut than this hides what is behind it
 const WALLS := 0.35         # metres: a room's outside walls stand this far out from its box, at most
+const EYES := 0.06          # metres: a window's opening counts this much bigger all round, for either eye (3 cm to the side) and a head moving during the frame
 const HIDE_PER_FRAME := 200 # things put away each frame, at most, after they go out of view
 const HIDE_AFTER := 36      # frames (half a second) a thing stays drawn after it goes out of view: a head
                             # moving back and forth at the edge of a doorway costs nothing
@@ -45,12 +46,13 @@ var on := false             # false: everything is drawn and nothing rests (no l
 var app: Node               # main.gd: the head and hands
 var rooms := {}             # room name -> AABB, from its floor to the floor above
 var portals := []           # {rooms: [a, b], box: AABB, corners: [8 points], door: Door or null}
-var windows := []           # {room, corners: [8 points], axis: 0 x or 2 z, out: +1 or -1, face: where its wall's outside face is}
+var windows := []           # {room, corners: [8 points], axis: 0 x or 2 z, out: +1 or -1, face: where its wall's outside face is,
+                            #  across: the other two axes, low and high: the opening's corners along them}
 var drawn := {}             # what was drawn last frame: room name -> true for a whole room, and "door <i> <room>" for a doorway
 var awake := {}             # room name -> true while its things are working
 var _of := {}               # room name -> indices of its portals
 var _windows_of := {}       # room name -> indices of its windows
-var _outer := {}            # room name -> the 8 corners of its box with its outside walls: what a window can see of it
+var _outer := {}            # room name -> its box with its outside walls: what a window can see of it
 var _nodes: Array[VisualInstance3D] = []   # everything a room draws, each switched on and off by its render layers
 var _layers := PackedInt32Array()          # each one's own layers, to give back when it is drawn
 var _wants := PackedInt32Array()           # how many of the things being drawn now (rooms, doorways) want it
@@ -65,6 +67,7 @@ var _scenes := {}           # room name -> the nodes it draws (its scene, its ou
 var _seen := {}             # this frame's look: room -> true
 var _doorways := {}         # this frame's look: "door <i> <room>" -> true
 var _explored := {}         # room (or "window <i>") -> the views already looked through into it (or out of it) this frame
+var _eye := Vector3.ZERO    # this frame's eye
 
 
 # A room's nodes, as House loads it: everything under them that draws belongs to the room.
@@ -84,7 +87,7 @@ func begin(layout: Dictionary, main: Node) -> void:
 		rooms[room] = AABB(_point(b[0]), _point(b[1]) - _point(b[0]))
 		_of[room] = []
 		_windows_of[room] = []
-		_outer[room] = _corners(rooms[room].grow(WALLS))
+		_outer[room] = rooms[room].grow(WALLS)
 	for p: Dictionary in layout.portals:
 		if not (rooms.has(p.rooms[0]) and rooms.has(p.rooms[1])):
 			continue
@@ -104,8 +107,11 @@ func begin(layout: Dictionary, main: Node) -> void:
 		var axis := 0 if box.size.x < box.size.z else 2   # the thin way: through the wall
 		var out := 1 if box.get_center()[axis] > rooms[w.room].get_center()[axis] else -1
 		var face: float = box.end[axis] if out > 0 else box.position[axis]
+		var across := Vector2i(1, 2) if axis == 0 else Vector2i(0, 1)
+		var low := Vector2(box.position[across.x], box.position[across.y]) - Vector2.ONE * EYES
+		var high := Vector2(box.end[across.x], box.end[across.y]) + Vector2.ONE * EYES
 		_windows_of[w.room].append(windows.size())
-		windows.append({"room": w.room, "corners": _corners(box), "axis": axis, "out": out, "face": face})
+		windows.append({"room": w.room, "corners": _corners(box), "axis": axis, "out": out, "face": face, "across": across, "low": low, "high": high})
 	_sort_nodes()
 	on = true
 
@@ -241,6 +247,7 @@ func look(camera: Camera3D) -> void:
 	_doorways.clear()
 	_explored.clear()
 	var eye := camera.global_transform
+	_eye = eye.origin
 	var start := rooms_at(eye.origin)
 	if start.is_empty():
 		for room: String in rooms:
@@ -287,7 +294,8 @@ func _look_through(room: String, view: Rect2, came: int, deep: int, to_view: Tra
 
 
 # Out through a window: the rooms whose outside walls are in this view, out beyond the window's wall,
-# are drawn.
+# are drawn. Only the part of each room's box beyond the plane of that wall is measured, and only if
+# it lines up with the window's opening as the eye sees it (_lines_up).
 func _look_out(i: int, view: Rect2, to_view: Transform3D) -> void:
 	var window: Dictionary = windows[i]
 	var tried: Array = _explored.get("window %d" % i, [])
@@ -299,10 +307,40 @@ func _look_out(i: int, view: Rect2, to_view: Transform3D) -> void:
 	for room: String in rooms:
 		if _seen.has(room) or room == window.room:
 			continue
-		var outer: AABB = rooms[room].grow(WALLS)
-		var beyond: bool = outer.end[axis] > window.face if window.out > 0 else outer.position[axis] < window.face
-		if beyond and _through(_outer[room], view, to_view).size.x >= 0.0:
+		# Only the part of the room's box out beyond the window's wall can be seen through the window.
+		# The rest is cut off before it is measured: a box reaching under or over the eye, or round
+		# beside it, would otherwise cover most of the view, and draw rooms that can't be seen.
+		var outer: AABB = _outer[room]
+		var near: float = maxf(outer.position[axis], window.face) if window.out > 0 else outer.position[axis]
+		var far: float = outer.end[axis] if window.out > 0 else minf(outer.end[axis], window.face)
+		if far <= near:   # none of it is out beyond the wall
+			continue
+		outer.position[axis] = near
+		outer.size[axis] = far - near
+		if _lines_up(window, outer) and _through(_corners(outer), view, to_view).size.x >= 0.0:
 			_seen[room] = true
+
+
+# Whether any of `box` (all of it out beyond the window's wall) can be seen from the eye through the
+# window's opening. Each corner is brought straight in toward the eye until it meets the wall's
+# outside face; if the patch they cover there misses the opening, none of the box shows through it.
+# An eye out at the wall or past it (leaning out) sees everything.
+func _lines_up(window: Dictionary, box: AABB) -> bool:
+	var axis: int = window.axis
+	var face: float = window.face
+	var behind: float = (face - _eye[axis]) * window.out   # how far the eye is inside the wall's outside face
+	if behind <= 0.0:
+		return true
+	var across: Vector2i = window.across
+	var low := Vector2(INF, INF)
+	var high := -low
+	for i in 8:
+		var corner := box.get_endpoint(i)
+		var at := _eye + (corner - _eye) * ((face - _eye[axis]) / (corner[axis] - _eye[axis]))
+		var flat := Vector2(at[across.x], at[across.y])
+		low = low.min(flat)
+		high = high.max(flat)
+	return low.x < window.high.x and high.x > window.low.x and low.y < window.high.y and high.y > window.low.y
 
 
 # How much of `view` a box covers, in the camera's view (as tangents). A size below zero: none.
