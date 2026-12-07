@@ -29,7 +29,10 @@ static var hands: Array[XRController3D] = []   # main.gd sets these two
 static var grabber: HandGrabber                # a hand that holds something doesn't point
 static var _pointing := {}                     # hand -> how far its finger has come out to point, 0 to 1
 static var _pose_owner := RefCounted.new()
+static var _fingers_frame := -1
 static var fake_tips := []                     # tests: [[real fingertip, seen fingertip], ...] in place of hands
+static var _tips := []                         # this frame's fingertips, worked out once for every button (tips())
+static var _tips_frame := -1
 
 var part: Node3D             # what goes in. Default: this node's parent
 var travel := 0.012          # metres it goes in
@@ -79,19 +82,39 @@ func press(hand: XRController3D = null) -> void:
 	pressed.emit(hand)
 
 
+# The fingertips that can press things this frame: [real fingertip, seen fingertip, who], where who is
+# the hand, or "test 0", "test 1"... for a test's fingertips (fake_tips). Worked out once a frame and
+# shared by every button and touch point (lib/touch_points.gd), instead of each one asking the hands.
+static func tips() -> Array:
+	var frame := Engine.get_process_frames()
+	if frame != _tips_frame:
+		_tips_frame = frame
+		_tips = []
+		for i in fake_tips.size():
+			_tips.append([fake_tips[i][0], fake_tips[i][1], "test %d" % i])
+		for c in hands:
+			if is_instance_valid(c) and c.get_has_tracking_data():
+				_tips.append([Hands.fingertip(c), Hands.seen_bone(c, "Index_Tip"), c])
+	return _tips
+
+
 func _process(dt: float) -> void:
-	if get_tree().get_first_node_in_group(GROUP) == self:   # once a frame, for every button
+	var frame := Engine.get_process_frames()
+	if _fingers_frame != frame:   # once a frame, by whichever button goes first: buttons in a resting room don't run
+		_fingers_frame = frame
 		_point_fingers(dt)
 	var out := _out_at()
+	var all := tips()
+	# Nothing near and nothing to do: most buttons, most frames. A fingertip further than this can't press it.
+	if depth == (travel * HELD_IN if stays else 0.0) and not down:
+		var near := radius + absf(_face) + REACH + 0.05
+		if not all.any(func(t: Array) -> bool: return (t[0] as Vector3).distance_squared_to(out) < near * near):
+			return
 	_into = ((part.get_parent() as Node3D).global_basis * _push).normalized()
 	var deepest := 0.0
 	var presser: XRController3D
-	var tips := fake_tips.duplicate()
-	for c in hands:
-		if c.get_has_tracking_data():
-			tips.append([Hands.fingertip(c), Hands.seen_bone(c, "Index_Tip"), c])
-	for t: Array in tips:
-		var c: XRController3D = t[2] if t.size() > 2 else null
+	for t: Array in all:
+		var c: XRController3D = t[2] if t[2] is XRController3D else null
 		var tip: Vector3 = t[0] - out
 		var along := tip.dot(-_into)   # how far in front of its middle the real fingertip is
 		if (tip + _into * along).length() > radius:
