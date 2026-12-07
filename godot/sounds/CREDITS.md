@@ -1,6 +1,6 @@
 # Where the recorded sounds came from
 
-Most of the house's clicks, knocks, thuds and creaks are real recordings, cut from three free sound packs by [Kenney](https://kenney.nl):
+Most of the house's clicks, knocks, thuds and creaks are cut from three free sound packs by [Kenney](https://kenney.nl). RPG Audio and Impact Sounds are recordings. Interface Sounds is a pack of sounds for menus and buttons: we use only its switch clicks and glass chimes, which are very short and clean and may be made rather than recorded, so they are listed as "could be better" in [docs/sound-gaps.md](../../docs/sound-gaps.md). (Its `click_` sounds are plainly made blips, so none is used.)
 
 | Pack | Page |
 |---|---|
@@ -18,8 +18,10 @@ All three are [CC0](https://creativecommons.org/publicdomain/zero/1.0/): anyone 
 - plays it slower or faster where a speed is given (0.9 is a little lower and longer, as a tape played slow);
 - fades it in and out, so it starts and stops without a click, and cuts off the silence before and after;
 - mixes the layers of a sound, each starting where given and that many dB under the first, each first brought to its own peak;
-- sets the result's loudness against the landing sounds (the `land_*` files, as Kenney recorded them), so a door shutting is no louder than a plate landing. "Level" below is that difference, in dB. The game turns some down again as it plays them. No peak goes above -1 dBFS, so a few very sharp clicks end up a little quieter than their level;
-- saves it as a 16-bit mono .wav at 44.1 kHz (the landing takes as Ogg Vorbis).
+- sets the result's loudness against the landing sounds (the `land_*` files, as Kenney recorded them), so a door shutting is no louder than a plate landing. "Level" below is that difference, in dB. The game turns some down again as it plays them. No peak goes above -1 dBFS, measured in the saved file and between its samples (true peak), so nothing clips however it is played; a sharp sound is turned down until it fits, so it ends up a little quieter than its level;
+- saves it as a 16-bit mono .wav at 44.1 kHz.
+
+The landing sounds themselves (`land_*.ogg`) are Kenney's recordings as they are, only mixed down to mono (Ogg Vorbis, 44.1 kHz) and turned down as far as the loudest peak among each material's takes needs, all of that material's takes alike. "Level" for them is how far that was.
 
 A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` picks one at random each time ([lib/sounds.gd](../lib/sounds.gd)), so a door doesn't make exactly the same noise every time.
 
@@ -36,32 +38,32 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 | `knob_chunk.wav` | Interface Sounds `switch_003.ogg` (0 to 0.1 s) | -4 dB |
 | `knob_click.wav` | Interface Sounds `switch_002.ogg` (0 to 0.09 s) | -6 dB |
 | `lamp_click.wav` | Interface Sounds `switch_002.ogg` (0 to 0.22 s) | -6 dB |
-| `spin_click.wav` | Interface Sounds `click_003.ogg` | -8 dB |
+| `spin_click.wav` | RPG Audio `metalClick.ogg` (0.266 to 0.31 s: its second, bright clack) | -8 dB |
 | `slide_knock.wav` | Impact Sounds `impactWood_light_002.ogg` (0 to 0.15 s) | -4 dB |
 | `slide_knock_take2.wav` | Impact Sounds `impactWood_light_004.ogg` (0 to 0.15 s) | -4 dB |
-| `slide_shut.wav` | Impact Sounds `impactWood_medium_002.ogg` + Interface Sounds `click_003.ogg` (20 ms in, -8 dB) | -2 dB |
-| `slide_shut_take2.wav` | Impact Sounds `impactWood_medium_004.ogg` + Interface Sounds `click_003.ogg` (at 0.9 speed, 25 ms in, -8 dB) | -2 dB |
+| `slide_shut.wav` | Impact Sounds `impactWood_medium_002.ogg` + RPG Audio `metalLatch.ogg` (0.038 to 0.08 s, 20 ms in, -8 dB) | -2 dB |
+| `slide_shut_take2.wav` | Impact Sounds `impactWood_medium_004.ogg` + RPG Audio `metalLatch.ogg` (0.038 to 0.08 s, at 0.9 speed, 25 ms in, -8 dB) | -2 dB |
 | `toaster_down.wav` | Impact Sounds `impactTin_medium_002.ogg` + RPG Audio `metalClick.ogg` (0.07 to 0.2 s, -4 dB) | -4 dB |
 | `toaster_pop.wav` | RPG Audio `metalLatch.ogg` (0.03 to 0.26 s) + Impact Sounds `impactMetal_light_003.ogg` (30 ms in, -4 dB) | -2 dB |
 | `laundry_shut.wav` | Impact Sounds `impactTin_medium_000.ogg` + RPG Audio `metalLatch.ogg` (15 ms in, -10 dB) | +0 dB |
-| `laundry_drum.wav` | Interface Sounds `click_002.ogg` | -14 dB |
+| `laundry_drum.wav` | RPG Audio `metalClick.ogg` (0.084 to 0.15 s: its first clack, at 0.9 speed) | -14 dB |
 | `mirror_cabinet_open.wav` | Interface Sounds `switch_006.ogg` (0 to 0.08 s) | -10 dB |
 | `mirror_cabinet_shut.wav` | Impact Sounds `impactWood_light_000.ogg` + RPG Audio `metalLatch.ogg` (-8 dB) + Interface Sounds `glass_002.ogg` (25 ms in, -16 dB) + Interface Sounds `glass_006.ogg` (60 ms in, -16 dB) | -4 dB |
 | `shower_curtain_rings.wav` | RPG Audio `drawKnife3.ogg` (0.08 to 0.38 s) + RPG Audio `beltHandle1.ogg` (-8 dB) | -6 dB |
-| `dimmer_click.wav` | Interface Sounds `click_004.ogg` | -10 dB |
+| `dimmer_click.wav` | RPG Audio `metalClick.ogg` (0.266 to 0.3 s, at 1.3 speed) | -10 dB |
 | `chandelier_jingle.wav` | Interface Sounds `glass_001.ogg` + Interface Sounds `glass_002.ogg` (at 1.2 speed, 60 ms in, -2.5 dB) + Interface Sounds `glass_003.ogg` (at 1.35 speed, 140 ms in, -5 dB) + Interface Sounds `glass_005.ogg` (at 1.1 speed, 230 ms in, -7.5 dB) + Interface Sounds `glass_006.ogg` (at 1.5 speed, 360 ms in, -10 dB) | -4 dB |
 | `chandelier_jingle_take2.wav` | Interface Sounds `glass_003.ogg` + Interface Sounds `glass_006.ogg` (at 1.3 speed, 50 ms in, -2.5 dB) + Interface Sounds `glass_001.ogg` (at 1.45 speed, 120 ms in, -5 dB) + Interface Sounds `glass_002.ogg` (at 1.15 speed, 210 ms in, -7.5 dB) + Interface Sounds `glass_005.ogg` (at 1.25 speed, 330 ms in, -10 dB) | -4 dB |
 | `hutch_glass_shut.wav` | Impact Sounds `impactWood_light_002.ogg` + Interface Sounds `glass_002.ogg` (12 ms in, -8 dB) | -3 dB |
-| `hutch_door_shut.wav` | Impact Sounds `impactWood_medium_003.ogg` + Interface Sounds `click_003.ogg` (30 ms in, -8 dB) | -3 dB |
+| `hutch_door_shut.wav` | Impact Sounds `impactWood_medium_003.ogg` + RPG Audio `metalClick.ogg` (0.266 to 0.31 s, 30 ms in, -8 dB) | -3 dB |
 | `garage_door_thud.wav` | Impact Sounds `impactPlank_medium_001.ogg` (0 to 0.3 s) + Impact Sounds `impactMetal_heavy_001.ogg` (10 ms in, -4 dB) | +2 dB |
 | `garage_door_clunk.wav` | Impact Sounds `impactMetal_heavy_002.ogg` + RPG Audio `metalLatch.ogg` (250 ms in, -12 dB) | +0 dB |
 | `toilet_clack.wav` | Impact Sounds `impactGeneric_light_001.ogg` + Impact Sounds `impactGlass_heavy_000.ogg` (-8 dB) | -2 dB |
 | `paper_rustle.wav` | RPG Audio `bookFlip3.ogg` | -10 dB |
 | `lisa_book_slide.wav` | RPG Audio `cloth4.ogg` (0 to 0.25 s, at 0.9 speed) | -8 dB |
 | `lisa_book_shelve.wav` | RPG Audio `bookPlace2.ogg` | -4 dB |
-| `lisa_globe_tick.wav` | Interface Sounds `click_002.ogg` | -12 dB |
+| `lisa_globe_tick.wav` | Impact Sounds `impactGeneric_light_001.ogg` (0 to 0.04 s, at 1.3 speed) | -12 dB |
 | `piano_lid_shut.wav` | Impact Sounds `impactWood_heavy_003.ogg` + a low string chord made from scratch (as before) | +0 dB |
-| `mantel_clock_tick.wav` | Interface Sounds `click_003.ogg` | -4 dB |
+| `mantel_clock_tick.wav` | RPG Audio `metalLatch.ogg` (0.038 to 0.07 s, at 1.15 speed) | -4 dB |
 | `alarm_clock_click.wav` | Interface Sounds `switch_007.ogg` (0 to 0.09 s) | -4 dB |
 | `punching_bag_thump.wav` | Impact Sounds `impactPunch_heavy_002.ogg` | -1 dB |
 | `punching_bag_thump_take2.wav` | Impact Sounds `impactPunch_heavy_000.ogg` | -1 dB |
@@ -72,17 +74,21 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 | `toy_chest_thud.wav` | Impact Sounds `impactWood_heavy_002.ogg` + Impact Sounds `impactWood_light_001.ogg` (40 ms in, -8 dB) + Impact Sounds `impactGeneric_light_002.ogg` (90 ms in, -8 dB) | +0 dB |
 | `picture_knock.wav` | Impact Sounds `impactWood_light_000.ogg` + Impact Sounds `impactWood_light_003.ogg` (70 ms in, -7 dB) | -2 dB |
 | `drain_lever.wav` | Impact Sounds `impactMetal_medium_001.ogg` + RPG Audio `metalClick.ogg` (0.07 to 0.2 s, -6 dB) | -3 dB |
-| `land_glass_take2.ogg` | Impact Sounds `impactGlass_light_001.ogg` | as recorded |
-| `land_glass_take3.ogg` | Impact Sounds `impactGlass_light_002.ogg` | as recorded |
-| `land_metal_take2.ogg` | Impact Sounds `impactMetal_light_001.ogg` | as recorded |
-| `land_metal_take3.ogg` | Impact Sounds `impactMetal_light_004.ogg` | as recorded |
-| `land_plastic_take2.ogg` | Impact Sounds `impactGeneric_light_003.ogg` | as recorded |
-| `land_plastic_take3.ogg` | Impact Sounds `impactGeneric_light_004.ogg` | as recorded |
+| `land_glass.ogg` | Impact Sounds `impactGlass_light_000.ogg` | as recorded, -2.7 dB for its peaks |
+| `land_glass_take2.ogg` | Impact Sounds `impactGlass_light_001.ogg` | as recorded, -2.7 dB |
+| `land_glass_take3.ogg` | Impact Sounds `impactGlass_light_002.ogg` | as recorded, -2.7 dB |
+| `land_metal.ogg` | Impact Sounds `impactMetal_light_002.ogg` | as recorded, -3 dB for its peaks |
+| `land_metal_take2.ogg` | Impact Sounds `impactMetal_light_001.ogg` | as recorded, -3 dB |
+| `land_metal_take3.ogg` | Impact Sounds `impactMetal_light_004.ogg` | as recorded, -3 dB |
+| `land_plastic.ogg` | Impact Sounds `impactGeneric_light_000.ogg` | as recorded, -0.2 dB for its peaks |
+| `land_plastic_take2.ogg` | Impact Sounds `impactGeneric_light_003.ogg` | as recorded, -0.2 dB |
+| `land_plastic_take3.ogg` | Impact Sounds `impactGeneric_light_004.ogg` | as recorded, -0.2 dB |
+| `land_soft.ogg` | Impact Sounds `impactSoft_medium_000.ogg` | as recorded, -6 dB (a soft thing lands quietly) |
 | `land_soft_take2.ogg` | Impact Sounds `impactSoft_medium_002.ogg` | as recorded, -6 dB |
 | `land_soft_take3.ogg` | Impact Sounds `impactSoft_medium_003.ogg` | as recorded, -6 dB |
-| `land_wood_take2.ogg` | Impact Sounds `impactWood_medium_001.ogg` | as recorded |
-| `land_wood_take3.ogg` | Impact Sounds `impactWood_medium_003.ogg` | as recorded |
-| `land_glass.ogg`, `land_metal.ogg`, `land_plastic.ogg`, `land_soft.ogg`, `land_wood.ogg` | Impact Sounds `impactGlass_light_000.ogg`, `impactMetal_light_002.ogg`, `impactGeneric_light_000.ogg`, `impactSoft_medium_000.ogg` (-6 dB), `impactWood_medium_000.ogg`, each mixed down to mono | as recorded |
+| `land_wood.ogg` | Impact Sounds `impactWood_medium_000.ogg` | as recorded, -0.7 dB for its peaks |
+| `land_wood_take2.ogg` | Impact Sounds `impactWood_medium_001.ogg` | as recorded, -0.7 dB |
+| `land_wood_take3.ogg` | Impact Sounds `impactWood_medium_003.ogg` | as recorded, -0.7 dB |
 
 ## Other recordings
 

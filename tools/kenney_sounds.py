@@ -14,7 +14,13 @@ What it does to each sound, so you can change one and run it again:
 - The layers of a take are mixed, each starting `at` seconds in. Silence before and after is trimmed.
 - The whole take is set to a loudness `level` decibels above or below the landing sounds (land_wood and
   the rest, as Kenney recorded them), so a door shutting is no louder than a plate landing. Loudness here
-  is the loudest 50 ms, weighted as the ear hears it (ITU-R BS.1770). No peak goes above -1 dBFS.
+  is the loudest 50 ms, weighted as the ear hears it (ITU-R BS.1770).
+- No peak goes above -1 dBFS, measured in the saved file and between its samples too (true peak), so
+  nothing clips however it is decoded. A very sharp sound is turned down until it fits, so it ends up a
+  little quieter than its level.
+- The landing sounds themselves (land_wood.ogg and the rest, and their other takes) are Kenney's
+  recordings as they are, only mixed down to mono and turned down as far as their peaks need: all of a
+  material's takes by the same amount, so they stay as loud as each other as recorded.
 - A sound with more than one take gets <name>.wav, then <name>_take2.wav and so on. Sounds.play picks one
   at random each time (godot/lib/sounds.gd), so a door doesn't make exactly the same noise every time.
 
@@ -36,7 +42,7 @@ RATE = 48000          # worked on at this rate
 OUT_RATE = 44100      # and saved at this one
 SOUNDS = Path(__file__).resolve().parent.parent / 'godot' / 'sounds'
 PACKS = {'rpg': 'rpg-audio', 'impact': 'impact-sounds', 'ui': 'interface-sounds'}
-PEAK = 10 ** (-1 / 20)   # -1 dBFS, room for the resampling to 44.1 kHz
+PEAK = 10 ** (-1.1 / 20)   # just under -1 dBFS: no file's true peak may go above this
 
 
 @dataclass
@@ -83,7 +89,9 @@ RECIPES = {
     # A small switch or knob: wall switches, the record player, the TV's power knob, the fridge door.
     'knob_click': (-6, [[Layer('ui/switch_002', 0.0, 0.09, fade_out=0.01)]]),
     'lamp_click': (-6, [[Layer('ui/switch_002', 0.0, 0.22, fade_out=0.01)]]),   # click-clack
-    'spin_click': (-8, [[Layer('ui/click_003')]]),   # the gym wheel's ratchet tick
+    # Ticks are cut from RPG Audio's metalClick (a real latch: a dull clack at 0.09 s, a bright one at 0.27 s)
+    # and metalLatch (one bright snap at 0.04 s). Interface Sounds' click_002 to click_004 are made blips.
+    'spin_click': (-8, [[Layer('rpg/metalClick', 0.266, 0.31, fade_in=0.001, fade_out=0.015)]]),   # the gym wheel's ratchet
     # Drawers and sliding doors (lib/interact/slide.gd): a soft knock at the end of the run, and a wooden
     # bump with a small catch going home.
     'slide_knock': (-4, [
@@ -91,15 +99,15 @@ RECIPES = {
         [Layer('impact/impactWood_light_004', 0.0, 0.15)],
     ]),
     'slide_shut': (-2, [
-        [Layer('impact/impactWood_medium_002'), Layer('ui/click_003', at=0.02, db=-8)],
-        [Layer('impact/impactWood_medium_004'), Layer('ui/click_003', at=0.025, db=-8, pitch=0.9)],
+        [Layer('impact/impactWood_medium_002'), Layer('rpg/metalLatch', 0.038, 0.08, at=0.02, db=-8, fade_in=0.001, fade_out=0.015)],
+        [Layer('impact/impactWood_medium_004'), Layer('rpg/metalLatch', 0.038, 0.08, at=0.025, db=-8, pitch=0.9, fade_in=0.001, fade_out=0.015)],
     ]),
     # The toaster: a sheet-metal lever clacking into its catch; then a spring snap and a ding.
     'toaster_down': (-4, [[Layer('impact/impactTin_medium_002'), Layer('rpg/metalClick', 0.07, 0.20, db=-4)]]),
     'toaster_pop': (-2, [[Layer('rpg/metalLatch', 0.03, 0.26), Layer('impact/impactMetal_light_003', at=0.03, db=-4)]]),
     # The basement: the washer lid or dryer door shutting (sheet metal and a catch), a drum's soft tick.
     'laundry_shut': (0, [[Layer('impact/impactTin_medium_000'), Layer('rpg/metalLatch', at=0.015, db=-10)]]),
-    'laundry_drum': (-14, [[Layer('ui/click_002')]]),
+    'laundry_drum': (-14, [[Layer('rpg/metalClick', 0.084, 0.15, pitch=0.9, fade_in=0.001, fade_out=0.03)]]),
     # The bathrooms' mirror cabinet: the magnet catch letting go, and the door caught shut with the
     # bottles inside chinking.
     'mirror_cabinet_open': (-10, [[Layer('ui/switch_006', 0.0, 0.08)]]),
@@ -108,7 +116,7 @@ RECIPES = {
     # Metal rings sliding along the shower rod, played about three times a second while they move.
     'shower_curtain_rings': (-6, [[Layer('rpg/drawKnife3', 0.08, 0.38, fade_out=0.05), Layer('rpg/beltHandle1', db=-8)]]),
     # The dining room: the dimmer's detent, the chandelier's glass drops, the hutch doors shutting.
-    'dimmer_click': (-10, [[Layer('ui/click_004')]]),
+    'dimmer_click': (-10, [[Layer('rpg/metalClick', 0.266, 0.30, pitch=1.3, fade_in=0.001, fade_out=0.012)]]),
     'chandelier_jingle': (-4, [
         [Layer('ui/glass_001'), Layer('ui/glass_002', at=0.06, db=-2.5, pitch=1.2),
          Layer('ui/glass_003', at=0.14, db=-5, pitch=1.35), Layer('ui/glass_005', at=0.23, db=-7.5, pitch=1.1),
@@ -118,7 +126,8 @@ RECIPES = {
          Layer('ui/glass_005', at=0.33, db=-10, pitch=1.25)],
     ]),
     'hutch_glass_shut': (-3, [[Layer('impact/impactWood_light_002'), Layer('ui/glass_002', at=0.012, db=-8)]]),
-    'hutch_door_shut': (-3, [[Layer('impact/impactWood_medium_003'), Layer('ui/click_003', at=0.03, db=-8)]]),
+    'hutch_door_shut': (-3, [[Layer('impact/impactWood_medium_003'),
+                              Layer('rpg/metalClick', 0.266, 0.31, at=0.03, db=-8, fade_in=0.001, fade_out=0.015)]]),
     # The garage door landing on the floor (a deep thud, the panels clanking), and stopping at the top.
     'garage_door_thud': (2, [[Layer('impact/impactPlank_medium_001', 0.0, 0.30, fade_out=0.06),
                               Layer('impact/impactMetal_heavy_001', at=0.01, db=-4)]]),
@@ -129,10 +138,10 @@ RECIPES = {
     # Lisa's room: a book slid out of the shelf (a soft rub, the nearest Kenney has), pushed home, the globe.
     'lisa_book_slide': (-8, [[Layer('rpg/cloth4', 0.0, 0.25, pitch=0.9, fade_out=0.05)]]),
     'lisa_book_shelve': (-4, [[Layer('rpg/bookPlace2')]]),
-    'lisa_globe_tick': (-12, [[Layer('ui/click_002')]]),
+    'lisa_globe_tick': (-12, [[Layer('impact/impactGeneric_light_001', 0.0, 0.04, pitch=1.3, fade_in=0.001, fade_out=0.015)]]),
     # The living room: the piano's lid slamming (a real wooden knock, the strings still made), the clock.
     'piano_lid_shut': (0, [[Layer('impact/impactWood_heavy_003'), Layer('strings', at=0.005, db=-10, fade_out=0.3)]]),
-    'mantel_clock_tick': (-4, [[Layer('ui/click_003')]]),
+    'mantel_clock_tick': (-4, [[Layer('rpg/metalLatch', 0.038, 0.07, pitch=1.15, fade_in=0.001, fade_out=0.012)]]),
     # The bedroom's clock radio: its plastic snooze bar clicking down.
     'alarm_clock_click': (-4, [[Layer('ui/switch_007', 0.0, 0.09, fade_out=0.01)]]),
     # The rumpus room: the punching bag (three takes: it is hit again and again), the toy box.
@@ -153,15 +162,18 @@ RECIPES = {
     'drain_lever': (-3, [[Layer('impact/impactMetal_medium_001'), Layer('rpg/metalClick', 0.07, 0.20, db=-6)]]),
 }
 
-# More takes of the landing sounds, kept as Kenney recorded them (only mixed down to mono), as the first
-# takes always were. Each name's first take, <name>.ogg, is left as it is.
-LANDING_TAKES = {
-    'land_glass': (0, ['impactGlass_light_001', 'impactGlass_light_002']),
-    'land_metal': (0, ['impactMetal_light_001', 'impactMetal_light_004']),
-    'land_plastic': (0, ['impactGeneric_light_003', 'impactGeneric_light_004']),
-    'land_soft': (-6, ['impactSoft_medium_002', 'impactSoft_medium_003']),
-    'land_wood': (0, ['impactWood_medium_001', 'impactWood_medium_003']),
+# The landing sounds (lib/matter.gd), kept as Kenney recorded them: only mixed down to mono, and turned down
+# as far as the loudest peak among a material's takes needs, all its takes alike. The first recording is
+# <name>.ogg, the others <name>_take2.ogg and so on. Everything above is levelled against the first takes
+# of glass, metal, plastic and wood as recorded, before that turning down.
+LANDINGS = {
+    'land_glass': (0, ['impactGlass_light_000', 'impactGlass_light_001', 'impactGlass_light_002']),
+    'land_metal': (0, ['impactMetal_light_002', 'impactMetal_light_001', 'impactMetal_light_004']),
+    'land_plastic': (0, ['impactGeneric_light_000', 'impactGeneric_light_003', 'impactGeneric_light_004']),
+    'land_soft': (-6, ['impactSoft_medium_000', 'impactSoft_medium_002', 'impactSoft_medium_003']),
+    'land_wood': (0, ['impactWood_medium_000', 'impactWood_medium_001', 'impactWood_medium_003']),
 }
+REFERENCE = ('land_glass', 'land_metal', 'land_plastic', 'land_wood')
 
 
 def decode(path: Path, start=0.0, end=0.0, pitch=1.0) -> np.ndarray:
@@ -241,30 +253,55 @@ def save(x: np.ndarray, path: Path) -> None:
                     '-flags:a', '+bitexact', str(path)], input=x.astype(np.float32).tobytes(), check=True)
 
 
+def true_peak(path: Path) -> float:
+    """A saved file's peak, read at 192 kHz so the peaks between its samples count too (as ITU-R BS.1770's
+    true peak does), and after the codec, which can add a little."""
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(path), '-ac', '1', '-af', 'aresample=192000',
+                          '-f', 'f32le', '-'], capture_output=True, check=True).stdout
+    return float(np.max(np.abs(np.frombuffer(raw, dtype=np.float32))))
+
+
+def save_under_peak(x: np.ndarray, path: Path) -> float:
+    """Saves x, turned down as far as needed for the file's true peak to stay under PEAK. Returns how far
+    it was turned down (1.0: not at all)."""
+    gain = min(1.0, PEAK / max(np.max(np.abs(x)), 1e-9))
+    for _ in range(5):
+        save(x * gain, path)
+        peak = true_peak(path)
+        if peak <= PEAK:
+            return gain
+        gain *= PEAK / peak * 0.995   # a hair more, so the codec's own rounding can't tip it back over
+    sys.exit(f'{path.name}: its peak would not stay under -1 dBFS')
+
+
+def name_of(name: str, n: int, suffix: str) -> str:
+    return f'{name}{suffix}' if n == 1 else f'{name}_take{n}{suffix}'
+
+
 def main(packs: Path) -> None:
     if np is None:
         sys.exit('needs numpy: pip install numpy')
     missing = [p for p in PACKS.values() if not (packs / p / 'Audio').is_dir()]
     if missing:
         sys.exit(f'{packs} should hold the unzipped packs {", ".join(missing)}, each with an Audio folder')
-    # The level everything is set against: the landing sounds, as Kenney recorded them.
-    ref = np.mean([loudness(decode(SOUNDS / f'land_{m}.ogg')) for m in ('glass', 'metal', 'plastic', 'wood')])
+    landings = {name: [decode(packs / PACKS['impact'] / 'Audio' / f'{file}.ogg') * 10 ** (db / 20) for file in files]
+                for name, (db, files) in LANDINGS.items()}
+    # The level everything is set against: the landing sounds' first takes, as Kenney recorded them.
+    ref = np.mean([loudness(landings[name][0]) for name in REFERENCE])
     print(f'landing sounds: {ref:.1f} dB')
+    for name, takes in landings.items():
+        # Each take on its own first, to find how far the loudest needs turning down; then all by that much.
+        gain = min(save_under_peak(x, SOUNDS / name_of(name, n, '.ogg')) for n, x in enumerate(takes, 1))
+        for n, x in enumerate(takes, 1):
+            got = gain * save_under_peak(x * gain, SOUNDS / name_of(name, n, '.ogg'))
+            print(f'{name_of(name, n, ".ogg"):28s} {len(x) / RATE:5.2f} s  {loudness(x * got) - ref:+5.1f} dB  ({20 * math.log10(got):+.1f} dB for its peak)')
     for name, (level, takes) in RECIPES.items():
         for n, layers in enumerate(takes, 1):
             x = take(packs, layers)
             x *= 10 ** ((ref + level - loudness(x)) / 20)
-            capped = np.max(np.abs(x)) > PEAK
-            if capped:
-                x *= PEAK / np.max(np.abs(x))
-            path = SOUNDS / (f'{name}.wav' if n == 1 else f'{name}_take{n}.wav')
-            save(x, path)
-            print(f'{path.name:28s} {len(x) / RATE:5.2f} s  {loudness(x) - ref:+5.1f} dB' + ('  (held to -1 dBFS peak)' if capped else ''))
-    for name, (db, files) in LANDING_TAKES.items():
-        for n, file in enumerate(files, 2):
-            x = decode(packs / PACKS['impact'] / 'Audio' / f'{file}.ogg') * 10 ** (db / 20)
-            save(x, SOUNDS / f'{name}_take{n}.ogg')
-            print(f'{name}_take{n}.ogg')
+            got = save_under_peak(x, SOUNDS / name_of(name, n, '.wav'))
+            print(f'{name_of(name, n, ".wav"):28s} {len(x) / RATE:5.2f} s  {loudness(x * got) - ref:+5.1f} dB'
+                  + (f'  (turned down {-20 * math.log10(got):.1f} dB for its peak)' if got < 1 else ''))
 
 
 if __name__ == '__main__':

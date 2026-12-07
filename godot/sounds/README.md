@@ -5,10 +5,13 @@ Every sound effect in the app, and where it came from. Code asks for a sound by 
 A sound can have more takes, `<name>_take2`, `<name>_take3` and so on: `Sounds.play` picks one at random each time, so a
 door shut again and again doesn't make exactly the same noise.
 
-Most are real recordings: Kenney's free [CC0](https://creativecommons.org/publicdomain/zero/1.0/) sound packs, cut and
-levelled by [tools/kenney_sounds.py](../../tools/kenney_sounds.py), and two other CC0 or public-domain recordings. Exactly
-which recording, which part of it and what was done to it is in [CREDITS.md](CREDITS.md). The rest are made from scratch by
-[tools/make_sounds.py](../../tools/make_sounds.py) or a room's script in [tools/sounds/](../../tools/sounds/README.md), so
+Most are cut from Kenney's free [CC0](https://creativecommons.org/publicdomain/zero/1.0/) sound packs and levelled by
+[tools/kenney_sounds.py](../../tools/kenney_sounds.py), and two are other CC0 or public-domain recordings. Exactly which
+recording, which part of it and what was done to it is in [CREDITS.md](CREDITS.md). Kenney's RPG Audio and Impact Sounds
+are real recordings. The few clicks and chimes from his Interface Sounds (a pack for menus and buttons) may be made
+rather than recorded, and some recordings are stand-ins for the real thing (a cloth rub for a book sliding out, a knife's
+draw for curtain rings): those are listed under "could be better" in [docs/sound-gaps.md](../../docs/sound-gaps.md). The
+rest are made from scratch by [tools/make_sounds.py](../../tools/make_sounds.py) or a room's script in [tools/sounds/](../../tools/sounds/README.md), so
 they are ours, under the repo's MIT licence.
 
 ## Recordings
@@ -21,20 +24,20 @@ they are ours, under the repo's MIT licence.
 | `knob_chunk` | A chunky click: a door's thumb-turn reaching its stop, the TV's channel knob, the phone's cradle | Kenney, Interface Sounds |
 | `knob_click` | A small switch or knob: wall switches, the record player, the TV's power and volume, the fridge door, the hutch doors opening | Kenney, Interface Sounds |
 | `lamp_click` | A lamp's switch or pull chain: click-clack (`behaviours/lamp.gd`) | Kenney, Interface Sounds |
-| `spin_click` | A ratchet's tick as something that spins passes each of its teeth ([lib/interact/spin.gd](../lib/interact/spin.gd)) | Kenney, Interface Sounds |
-| `slide_knock`, `slide_knock_take2`, `slide_shut`, `slide_shut_take2` | A drawer or a sliding door knocking softly at the end of its run, and bumping home with a little catch ([lib/interact/slide.gd](../lib/interact/slide.gd)) | Kenney, Impact and Interface Sounds |
+| `spin_click` | A ratchet's tick as something that spins passes each of its teeth ([lib/interact/spin.gd](../lib/interact/spin.gd)) | Kenney, RPG Audio |
+| `slide_knock`, `slide_knock_take2`, `slide_shut`, `slide_shut_take2` | A drawer or a sliding door knocking softly at the end of its run, and bumping home with a little catch ([lib/interact/slide.gd](../lib/interact/slide.gd)) | Kenney, Impact Sounds and RPG Audio |
 | `toaster_down`, `toaster_pop` | The toaster's lever catching, then popping up with a ding | Kenney, RPG Audio and Impact Sounds |
 | `land_glass`, `land_metal`, `land_plastic`, `land_soft`, `land_wood`, and each one's `_take2` and `_take3` (`land_glass_take2`, `land_glass_take3`, `land_metal_take2`, `land_metal_take3`, `land_plastic_take2`, `land_plastic_take3`, `land_soft_take2`, `land_soft_take3`, `land_wood_take2`, `land_wood_take3`) | Something of that material landing ([lib/matter.gd](../lib/matter.gd)) | Kenney, Impact Sounds |
 | `break_glass` | Glass or china shattering | [Glass Break](https://opengameart.org/content/glass-break) by Till Behrend, CC0 |
 | `water_run` | Running water. It loops | [Faucet water into sink](https://commons.wikimedia.org/wiki/File:Faucet_water_into_sink.ogg) by stephan, public domain |
 | `toy_chest_creak`, `toy_chest_thud` | Bart's toy chest: its lid's hinge creaking, and the lid landing with the toys rattling ([sheet](../../rooms/barts-room/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
-| `laundry_shut`, `laundry_drum` | The basement: the washer lid or dryer door shutting, a drum's soft tick ([sheet](../../rooms/basement/sheet.md)) | Kenney, all three packs |
+| `laundry_shut`, `laundry_drum` | The basement: the washer lid or dryer door shutting, a drum's soft tick ([sheet](../../rooms/basement/sheet.md)) | Kenney, Impact Sounds and RPG Audio |
 | `mirror_cabinet_open`, `mirror_cabinet_shut`, `shower_curtain_rings` | The bathrooms: the mirror cabinet's catch letting go and its door caught shut, the shower curtain's rings ([sheet](../../rooms/bathroom/sheet.md)) | Kenney, all three packs |
-| `chandelier_jingle`, `chandelier_jingle_take2`, `dimmer_click`, `hutch_door_shut`, `hutch_glass_shut` | The dining room: the chandelier knocked, the dimmer, the hutch doors shutting ([sheet](../../rooms/dining-room/sheet.md)) | Kenney, Impact and Interface Sounds |
+| `chandelier_jingle`, `chandelier_jingle_take2`, `dimmer_click`, `hutch_door_shut`, `hutch_glass_shut` | The dining room: the chandelier knocked, the dimmer, the hutch doors shutting ([sheet](../../rooms/dining-room/sheet.md)) | Kenney, all three packs |
 | `garage_door_clunk`, `garage_door_thud` | The garage door stopping at the top, and landing on the floor ([sheet](../../rooms/garage/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
 | `paper_rustle`, `toilet_clack` | The half bath: the paper roll pulled, a toilet seat or lid clacking down ([sheet](../../rooms/half-bath/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
-| `lisa_book_shelve`, `lisa_book_slide`, `lisa_globe_tick` | Lisa's room: a book pushed home and slid out, the globe ticking round ([sheet](../../rooms/lisas-room/sheet.md)) | Kenney, RPG Audio and Interface Sounds |
-| `mantel_clock_tick`, `piano_lid_shut` | The living room: the clock's tick, the piano's lid slamming. The strings humming after the slam are still made from scratch ([sheet](../../rooms/living-room/sheet.md)) | Kenney, Impact and Interface Sounds |
+| `lisa_book_shelve`, `lisa_book_slide`, `lisa_globe_tick` | Lisa's room: a book pushed home and slid out, the globe ticking round ([sheet](../../rooms/lisas-room/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
+| `mantel_clock_tick`, `piano_lid_shut` | The living room: the clock's tick, the piano's lid slamming. The strings humming after the slam are still made from scratch ([sheet](../../rooms/living-room/sheet.md)) | Kenney, Impact Sounds and RPG Audio |
 | `drain_lever` | The big bathroom: the bath's drain lever ([sheet](../../rooms/parents-bathroom/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
 | `alarm_clock_click` | The bedroom: the clock radio's snooze bar ([sheet](../../rooms/parents-bedroom/sheet.md)) | Kenney, Interface Sounds |
 | `punching_bag_thump`, `punching_bag_thump_take2`, `punching_bag_thump_take3`, `toy_box_creak`, `toy_box_shut` | The rumpus room: the punching bag hit, the toy box lid ([sheet](../../rooms/rumpus-room/sheet.md)) | Kenney, RPG Audio and Impact Sounds |

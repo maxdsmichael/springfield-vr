@@ -22,4 +22,19 @@ When one is found, it goes in as `godot/sounds/<name>.ogg` (or, for the two that
 | `sax_note` | One sustained alto saxophone note at C4 (middle C), clean, with no backing. The game plays it higher and lower for Lisa's blues line, so one clear note at that pitch is what matters | 1.5 to 2 s | `alto saxophone single note` |
 | `doorbell_ding`, `doorbell_dong` | A two-tone door chime: a small hammer striking a high metal bar ("ding", as the button goes in), then a lower one ("dong", as it comes out). Best both from one recording, cut in two | each about 2 s of ring | `doorbell ding dong chime` |
 
-Not gaps, but could be better: the piano's three sample notes (`note_piano`, `piano_c2`, `piano_c6`) are made from plain sine waves. A real, soft upright piano recorded at C2, C4 and C6 would sound far better. Search `piano single note c4` (and c2, c6), CC0; a pack of single notes from one piano, by one recordist, is ideal. The phone's tones, the TV's static, the alarm clock's beep, the laundry buzzer, the music box and the xylophone are made on purpose: those are electronic or nearly pure tones in real life too.
+## Could be better
+
+These have a sound, but not the right one yet. The same rules apply to a replacement; a sound cut from Kenney's packs now is
+made by `tools/kenney_sounds.py`, so to swap one, save the recording as `godot/sounds/<name>.ogg`, take its recipe out of
+that script, delete its `.wav`, and move its row in `godot/sounds/CREDITS.md` to "Other recordings".
+
+| Sound | What it is now | What it should sound like | Search for |
+|---|---|---|---|
+| `piano_lid_shut` | A real wooden knock, with the strings humming after it still made from scratch (plain sine waves) | A piano's lid or fallboard slammed: a heavy wooden thud, then the strings ringing softly | `piano lid slam` or `piano fallboard close` |
+| `lisa_book_slide` | RPG Audio's `cloth4`: a cloth rub, the nearest Kenney has | A hardback book drawn out along a wooden shelf: a short, soft papery scrape | `book slide shelf` |
+| `shower_curtain_rings` | Mostly RPG Audio's `drawKnife3`: a knife drawn from a sheath, with a buckle's chink. Played about three times a second while the curtain moves | Metal curtain rings sliding along a rod: a light scrape with small chinks, under 0.4 s | `shower curtain rings` or `curtain rod rings slide` |
+| `knob_click`, `knob_chunk`, `lamp_click`, `mirror_cabinet_open`, `alarm_clock_click` | Interface Sounds' `switch_` clicks: very short and clean, from a pack for menus and buttons, so perhaps made rather than recorded | A real wall switch, knob, lamp pull chain, magnet catch and plastic snooze bar | `light switch click`, `rotary knob click`, `lamp pull chain`, `cabinet magnet catch` |
+| `chandelier_jingle`, `chandelier_jingle_take2`, and the glass in `mirror_cabinet_shut` and `hutch_glass_shut` | Interface Sounds' `glass_` chimes, nearly pure tones: perhaps made rather than recorded | Crystal drops knocking together; bottles chinking in a cabinet; a glass door pane rattling as it shuts | `crystal chandelier tinkle`, `glass bottles clink` |
+| `spin_click`, `dimmer_click`, `mantel_clock_tick`, `laundry_drum` | Real recordings, but all cut from one door latch's clacks (RPG Audio `metalClick` and `metalLatch`) | A ratchet's tick, a dimmer's soft detent, a mantel clock's tick and tock, a washer drum's tick | `ratchet click`, `clock tick tock`, `dimmer switch` |
+
+Also not a gap, but could be better: the piano's three sample notes (`note_piano`, `piano_c2`, `piano_c6`) are made from plain sine waves. A real, soft upright piano recorded at C2, C4 and C6 would sound far better. Search `piano single note c4` (and c2, c6), CC0; a pack of single notes from one piano, by one recordist, is ideal. The phone's tones, the TV's static, the alarm clock's beep, the laundry buzzer, the music box and the xylophone are made on purpose: those are electronic or nearly pure tones in real life too.

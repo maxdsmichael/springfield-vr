@@ -16,10 +16,12 @@ from pathlib import Path
 
 RATE = 22050
 OUT = Path(__file__).resolve().parent.parent / 'godot' / 'sounds'
+WRITTEN: list[str] = []   # what this run wrote, for its last line; the recordings are never in it
 
 
 def write(name: str, samples: list[float]) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
+    WRITTEN.append(name)
     with wave.open(str(OUT / name), 'wb') as w:
         w.setnchannels(1)
         w.setsampwidth(2)
@@ -145,7 +147,11 @@ if __name__ == '__main__':
     # A thing that spins freely ticks past a ratchet's teeth: a short, dry, bright tick. Its own random numbers too.
     ratchet = random.Random(1907)
     replaced('spin_click.wav', click(0.025, 2900, 240, 0.55, ratchet))
+    # The room scripts `from make_sounds import write`: let that be this very module, not a second copy
+    # with its own WRITTEN, so the list below has their sounds too.
+    sys.modules.setdefault('make_sounds', sys.modules[__name__])
     for script in sorted((Path(__file__).resolve().parent / 'sounds').glob('*.py')):   # each room's own sounds
         print('running', script.name)
         runpy.run_path(str(script), run_name='__main__')
-    print('wrote', ', '.join(p.name for p in sorted(OUT.glob('*.wav'))))
+    print('wrote', ', '.join(sorted(WRITTEN)))
+    print('left alone, as recordings:', len([p for p in OUT.glob('*.wav') if p.name not in WRITTEN]), 'other .wav files')
