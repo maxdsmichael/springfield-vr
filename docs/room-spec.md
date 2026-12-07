@@ -147,6 +147,7 @@ Smaller things a part can have:
 - **`"turns": [0, 90]`** inside a `knob` gives it two stops, in degrees either side of where it starts: a tap handle. Between them it turns with the hand, and stays where you leave it. Without `turns` a knob clicks round from position to position.
 - **`"on": "<part name>"`** on cloth hangs it on another moving part of the prop, so it goes where that part goes: the rag on the oven door.
 - **`"rail": [[x, y, z], [x, y, z]]`** on a rag is the bar it lies over, as a box in room metres. The rag is folded over the top of that bar and hangs down both sides. Without it, it hangs from its own top edge.
+- **`"look": "coat"`** on a rag draws a coat on the side that hangs in front of its rail: a collar, lapels, a row of buttons, a sleeve at each side and two pockets, in ink and a darker shade of its colour. A rag over a peg then reads as a jacket on a hook.
 - **`"vessel": {}`** makes a part or a prop hold water: a cup, a bowl. Its shape is measured from its mesh. If its mouth doesn't face up as the game has it, say which way it faces, in room axes: `{"mouth": [0, 0, -1]}` for a glass standing upside down in a rack.
 - **`"remove": true`** throws the matching faces away: the game's own version of something the spec makes better with `add`.
 

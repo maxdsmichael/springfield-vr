@@ -441,7 +441,7 @@ def link_part(scene, ob, piece: dict, prop: dict, part) -> None:
         tag = prop['tag']
     child = link(scene, piece['name'], part, centre, kind='part', tag=tag, solid=True)
     child.parent = ob
-    for key in ('swings', 'cloth', 'material', 'mass', 'on', 'span'):  # godot/lib/interact/swinging.gd, cloth.gd and matter.gd
+    for key in ('swings', 'cloth', 'look', 'material', 'mass', 'on', 'span'):  # godot/lib/interact/swinging.gd, cloth.gd and matter.gd
         if key in piece:
             child[key] = piece[key]
     if 'rail' in piece:              # the bar a rag is folded over, in the part's own frame (godot/lib/interact/cloth.gd)

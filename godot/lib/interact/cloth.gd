@@ -76,7 +76,8 @@ var _backing: CollisionShape3D   # what stops a hand behind a curtain: as wide a
 
 # `on` is the part it hangs on, when that part moves (a rag on an oven door's bar): its pins go along.
 # `rail` is the bar a rag is folded over, in the world. None: it is folded where the pattern's top is.
-static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null, rail := AABB()) -> Cloth:
+# `look` "coat" draws a coat on a rag's front: a collar, a row of buttons, sleeves and pockets.
+static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null, rail := AABB(), look := "") -> Cloth:
 	var cloth := Cloth.new()
 	cloth._on = on
 	cloth.rag = sort == "rag"
@@ -116,7 +117,11 @@ static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null, rail 
 	var drop := -cloth._down.y * (cloth._total - 1.0) / (cloth._rows - 1.0)   # the whole sheet, both sides of the rail
 	cloth._paint.set_shader_parameter("tint", Color.WHITE)
 	cloth._paint.set_shader_parameter("lift", LIFT)
-	cloth._paint.set_shader_parameter("picture", _drawing(Matter.colour_of(pattern), Vector2(box.size[wide], drop), 0 if cloth.rag else roundi(box.size[wide] / 0.08)))   # no fold strokes on a rag: one would run over the rail and look like a slit
+	var picture := _drawing(Matter.colour_of(pattern), Vector2(box.size[wide], drop), 0 if cloth.rag else roundi(box.size[wide] / 0.08))   # no fold strokes on a rag: one would run over the rail and look like a slit
+	if look == "coat" and cloth.rag:   # the front starts at the row just past the rail
+		_coat(picture, Matter.colour_of(pattern), (cloth._flap + 1.0) / (cloth._total - 1.0))
+	picture.generate_mipmaps()
+	cloth._paint.set_shader_parameter("picture", ImageTexture.create_from_image(picture))
 	pattern.visible = false
 	if not cloth.rag:   # a window has no wall in it, and a swinging cloth's points go through a thin one: a thick block, felt only by cloth
 		var stop := StaticBody3D.new()
@@ -142,7 +147,7 @@ static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null, rail 
 
 # The cartoon look, drawn on the cloth so it bends with it: an inked edge all round, and a few strokes
 # down it for folds.
-static func _drawing(colour: Color, size: Vector2, folds: int) -> ImageTexture:
+static func _drawing(colour: Color, size: Vector2, folds: int) -> Image:
 	var picture := Image.create_empty(maxi(8, int(size.x * DRAWN)), maxi(8, int(size.y * DRAWN)), true, Image.FORMAT_RGB8)
 	picture.fill(colour)
 	var line := maxi(2, int(LINE * DRAWN))
@@ -154,8 +159,41 @@ static func _drawing(colour: Color, size: Vector2, folds: int) -> ImageTexture:
 		var top := 0.05 + 0.12 * ((fold * 37) % 5) / 5.0
 		var bottom := 0.45 + 0.45 * ((fold * 53) % 7) / 7.0
 		picture.fill_rect(Rect2i(int(w * (fold + 0.5) / folds), int(h * top), line, int(h * (bottom - top))), INK)
-	picture.generate_mipmaps()
-	return ImageTexture.create_from_image(picture)
+	return picture
+
+
+# A coat, drawn on the part of a rag that hangs in front of its rail (from `front`, a share of the
+# picture's height, to its foot): a collar turned down over the rail, lapels in a V, a row of buttons
+# down the middle, a sleeve hanging at each side and two pockets. Places are shares of the front.
+static func _coat(picture: Image, colour: Color, front: float) -> void:
+	var w := picture.get_width()
+	var h := picture.get_height()
+	var line := maxi(2, int(LINE * DRAWN))
+	var at := func(u: float, t: float) -> Vector2i: return Vector2i(int(u * (w - line)), int((front + t * (1.0 - front)) * (h - line)))
+	var stroke := func(from: Vector2, to: Vector2) -> void:
+		var a: Vector2i = at.call(from.x, from.y)
+		var b: Vector2i = at.call(to.x, to.y)
+		var steps := maxi(1, maxi(absi(b.x - a.x), absi(b.y - a.y)))
+		for s in steps + 1:
+			var p := Vector2(a).lerp(Vector2(b), float(s) / steps)
+			picture.fill_rect(Rect2i(int(p.x), int(p.y), line, line), INK)
+	var shade := colour.darkened(0.3)
+	var top: Vector2i = at.call(0.0, 0.0)
+	var band: Vector2i = at.call(1.0, 0.1)
+	picture.fill_rect(Rect2i(top.x, top.y, band.x - top.x + line, band.y - top.y), shade)   # the collar
+	var v: Vector2i = at.call(0.5, 0.34)
+	for y in range(band.y, v.y):   # the opening between the lapels, in the collar's shade
+		var half := int((v.y - y) / float(v.y - top.y) * (at.call(0.72, 0.0).x - v.x))
+		picture.fill_rect(Rect2i(v.x - half, y, 2 * half + line, 1), shade)
+	for edge: Array in [[Vector2(0, 0.1), Vector2(1, 0.1)], [Vector2(0.28, 0), Vector2(0.5, 0.34)], [Vector2(0.72, 0), Vector2(0.5, 0.34)],
+			[Vector2(0.5, 0.34), Vector2(0.5, 1)], [Vector2(0.17, 0.12), Vector2(0.17, 0.9)], [Vector2(0.83, 0.12), Vector2(0.83, 0.9)],
+			[Vector2(0, 0.9), Vector2(0.17, 0.9)], [Vector2(0.83, 0.9), Vector2(1, 0.9)],
+			[Vector2(0.24, 0.66), Vector2(0.42, 0.66)], [Vector2(0.58, 0.66), Vector2(0.76, 0.66)]]:
+		stroke.call(edge[0], edge[1])
+	var button := maxi(4, int(0.022 * DRAWN))
+	for t in [0.42, 0.6, 0.78]:
+		var c: Vector2i = at.call(0.56, t)
+		picture.fill_rect(Rect2i(c.x, c.y - button / 2, button, button), INK)
 
 
 func _ready() -> void:

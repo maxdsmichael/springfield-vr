@@ -128,7 +128,7 @@ func _add_interactions(node: Node3D) -> void:
 			var r: Array = info.rail
 			var low := Vector3(r[0], r[2], -r[4])
 			rail = node.global_transform * AABB(low, Vector3(r[3], r[5], -r[1]) - low)
-		Cloth.make(node as MeshInstance3D, info.cloth, node.get_parent().find_child(info.on, false, false) if info.has("on") else null, rail)
+		Cloth.make(node as MeshInstance3D, info.cloth, node.get_parent().find_child(info.on, false, false) if info.has("on") else null, rail, info.get("look", ""))
 	elif info.has("swings") and not node.has_meta("swinging"):
 		var on: RigidBody3D = null
 		if info.has("on"):   # it grows on another swinging part (a leaf on its stem): that one first
