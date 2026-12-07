@@ -62,7 +62,7 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 | `lisa_book_slide.wav` | RPG Audio `cloth4.ogg` (0 to 0.25 s, at 0.9 speed) | -8 dB |
 | `lisa_book_shelve.wav` | RPG Audio `bookPlace2.ogg` | -4 dB |
 | `lisa_globe_tick.wav` | Impact Sounds `impactGeneric_light_001.ogg` (0 to 0.04 s, at 1.3 speed) | -12 dB |
-| `piano_lid_shut.wav` | Impact Sounds `impactWood_heavy_003.ogg` + a low string chord made from scratch (as before) | +0 dB |
+| `piano_lid_shut.wav` | Impact Sounds `impactWood_heavy_003.ogg` + the strings humming (5 ms in, -7 dB): the tails of our piano notes `piano_a2.ogg`, `piano_ds3.ogg` and `piano_fs3.ogg` from 0.4 s in, past the hammers, mixed and faded (Salamander Grand Piano, below) | +0 dB |
 | `mantel_clock_tick.wav` | RPG Audio `metalLatch.ogg` (0.038 to 0.07 s, at 1.15 speed) | -4 dB |
 | `alarm_clock_click.wav` | Interface Sounds `switch_007.ogg` (0 to 0.09 s) | -4 dB |
 | `punching_bag_thump.wav` | Impact Sounds `impactPunch_heavy_002.ogg` | -1 dB |

@@ -30,7 +30,7 @@ that script, delete its `.wav`, and move its row in `godot/sounds/CREDITS.md` to
 
 | Sound | What it is now | What it should sound like | Search for |
 |---|---|---|---|
-| `piano_lid_shut` | A real wooden knock, with the strings humming after it still made from scratch (plain sine waves) | A piano's lid or fallboard slammed: a heavy wooden thud, then the strings ringing softly | `piano lid slam` or `piano fallboard close` |
+| `piano_lid_shut` | A real wooden knock, with the strings humming after it: the tails of three real piano notes, laid over the knock | A piano's lid or fallboard slammed: a heavy wooden thud, then the strings ringing softly | `piano lid slam` or `piano fallboard close` |
 | `lisa_book_slide` | RPG Audio's `cloth4`: a cloth rub, the nearest Kenney has | A hardback book drawn out along a wooden shelf: a short, soft papery scrape | `book slide shelf` |
 | `shower_curtain_rings` | Mostly RPG Audio's `drawKnife3`: a knife drawn from a sheath, with a buckle's chink. Played about three times a second while the curtain moves | Metal curtain rings sliding along a rod: a light scrape with small chinks, under 0.4 s | `shower curtain rings` or `curtain rod rings slide` |
 | `knob_click`, `knob_chunk`, `lamp_click`, `mirror_cabinet_open`, `alarm_clock_click` | Interface Sounds' `switch_` clicks: very short and clean, from a pack for menus and buttons, so perhaps made rather than recorded | A real wall switch, knob, lamp pull chain, magnet catch and plastic snooze bar | `light switch click`, `rotary knob click`, `lamp pull chain`, `cabinet magnet catch` |

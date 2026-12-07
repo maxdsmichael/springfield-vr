@@ -27,6 +27,8 @@ What it does to each of the 30 notes, so you can change it and run it again:
 - Saves Ogg Vorbis, mono, 48 kHz.
 
 The game plays each key with the nearest note, at most one semitone up or down (behaviours/piano.gd).
+tools/kenney_sounds.py takes the tails of three low notes for the strings' hum when the lid slams
+(piano_lid_shut), so run this one first.
 """
 import math
 import struct
