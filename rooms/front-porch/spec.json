@@ -73,7 +73,7 @@
        {"name": "moving doorbell button", "shape": "round", "axis": [0, 1, 0], "box": [[6.383, 7.974, 1.523], [6.417, 7.988, 1.557]], "colour": "#F4F1E6", "button": {"push": [0, 1, 0], "travel": 0.008}}]}
   ],
   "cameras": [
-    {"name": "1-start", "eye": [5.9, 6.8, 1.94], "look": [5.64, 8.0, 1.5]},
+    {"name": "1-start", "eye": [6.0, 7.0, 1.94], "look": [5.64, 8.0, 1.5]},
     {"name": "2-street", "eye": [5.64, 0.6, 1.6], "look": [5.64, 8.0, 2.6]},
     {"name": "3-doorbell", "eye": [6.0, 7.2, 1.9], "look": [6.4, 8.0, 1.5]},
     {"name": "4-west-lawn", "eye": [1.6, 3.0, 1.6], "look": [6.4, 8.0, 2.4]}

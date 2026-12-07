@@ -14,6 +14,7 @@ const HAND_INK_SCALE := 3.0                  # hands' outlines are drawn heavier
 const FIND_FLOOR_SECONDS := 6.0
 const HAND_SNAP := 0.25                      # a seen hand left this far behind its real hand is stuck: it jumps to it
 const THROUGH_DOOR := 0.6                    # ...but not through a shut door it is pressed on, unless the real hand is further off than this
+const EYE_HEIGHT := 1.6                       # metres: a standing eye, before the headset tracks one
 const CONTROLLER_REST := 0.03                # a Quest controller lying on the floor tracks about 3 cm above it
 
 var head: XRCamera3D
@@ -35,7 +36,7 @@ func build(ink: ShaderMaterial) -> void:
 	name = "XROrigin3D"
 	head = XRCamera3D.new()
 	head.name = "Camera"   # XR Tools finds these nodes by name
-	head.position.y = 1.6
+	head.position.y = EYE_HEIGHT
 	add_child(head)
 	left = _controller("LeftHand", "left_hand")
 	right = _controller("RightHand", "right_hand")

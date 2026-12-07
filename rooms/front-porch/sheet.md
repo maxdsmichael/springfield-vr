@@ -34,7 +34,7 @@ The front step is 2.4 m wide and 1.8 m deep, at the door. Two steps go down from
 
 - **Doorbell** (`behaviours/doorbell.gd`). Push the button with a fingertip: the chime box inside the front hall rings "ding" as it goes in and "dong" as it comes out. You hear it through the door. A thing thrown at the button rings it too.
 - **Front door** (the front hall's door). It is not locked at the start. Take it by its outside knob and push: it swings into the hall. It is the house's entrance (`Door.entrance`), so a setting that opens every door leaves this one for you.
-- **Start.** You start on the front step, about 1.3 m from the door, facing it. "Back to start" brings you here.
+- **Start.** You start on the front step, 1.2 m from the door (a metre from the wall), a little to the bell's side, facing the door. The bell push is about 1.06 m off: a lean or a half step. "Back to start" brings you here. A dev shot with no `--eye` is taken from here.
 
 ## Easter eggs
 
@@ -52,7 +52,8 @@ None.
 - The garage and Maggie's overhang are drawn from outside as fronts only. Nothing is behind them.
 - From inside Maggie's room, her window shows the porch's sky-coloured glass, as before.
 - From outside, the door frame's lining is white, not the hall's pink.
-- The bell is about 1.2 m from the start. A short step or a lean reaches it.
+- The bell is about 1.06 m from the start: a lean or a half step. To have it right at hand, start closer (house.json, "spawn"), but then the door fills the view.
 - The menu's "open all doors" should skip `Door.entrance`.
-- No trees, no neighbours' houses, no cars. The yard is closed only by the lip of the ground under the house.
+- No trees, no neighbours' houses, no cars. The yard is closed only by the lip of the ground under the house: you stop at the kerb, and at the yard's sides, and can't walk into the street.
+- The porch's box for what is drawn (`outdoors.view`) reaches across the street and 1.5 m past each side of the yard. A head leaning out past that, under Maggie's overhang by the garage, is outside every room, and the app draws every room for that moment.
 - The front door has no window. On the show it has a small one near the top.

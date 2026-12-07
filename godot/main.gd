@@ -62,6 +62,7 @@ func _ready() -> void:
 # Looking at the app without a headset: a picture from any spot, then quit. Points are in house
 # coordinates (x east, y north, z up), like a room spec's cameras.
 #   godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 [--open] [--taps] [--after 2]
+# With no --eye, the eye is at the start, at standing eye height. With no --look, it looks ahead the way you start facing.
 # --open swings every hinged thing to 60 degrees first, and pulls every drawer most of the way out. --taps turns every tap on. --after waits that many seconds.
 # --hold 5.6,4.3,1 puts the right hand at that point and squeezes, so it takes what is there. Its fingers point
 # north and its palm faces west; --turn 90,0,0 turns it first (degrees: to its left, nose up, rolled).
@@ -105,7 +106,9 @@ func _dev_shot() -> void:
 		create_tween().tween_property(player.right, "global_position", point.call("--to"), 1.0)
 	var camera := Camera3D.new()
 	add_child(camera)
-	camera.look_at_from_position(point.call("--eye"), point.call("--look"))
+	var eye: Vector3 = point.call("--eye") if "--eye" in args else house.spawn_at + Vector3(0, Player.EYE_HEIGHT, 0)   # the start, what you see first
+	var ahead := Basis(Vector3.UP, house.spawn_yaw) * Vector3(0, -0.35, -1.0)
+	camera.look_at_from_position(eye, point.call("--look") if "--look" in args else eye + ahead)
 	camera.make_current()
 	await get_tree().create_timer(float(value.call("--after")) if "--after" in args else 0.5).timeout
 	get_viewport().get_texture().get_image().save_png(value.call("--shot"))

@@ -33,7 +33,7 @@ Open questions:
 
 ### Front porch (where you start)
 
-- [ ] **Start.** You stand on the front step, facing the front door, about 1.3 m from it. "Back to start" brings you here.
+- [ ] **Start.** You stand on the front step, facing the front door, 1.2 m from it, the bell push a lean away. "Back to start" brings you here.
 - [ ] **Doorbell.** The push is outside, east of the door. Push it with a fingertip: the chime inside rings "ding" as it goes in and "dong" as it comes out. You hear it through the door.
 - [ ] **Front door.** Take the outside knob and push: the door swings into the hall. Walk in, and walk back out onto the step.
 - [ ] **Front steps.** Walk down the two steps to the walk and the lawn, and back up.

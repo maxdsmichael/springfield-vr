@@ -5,6 +5,6 @@
             "kitchen-hallway", "rumpus-room", "garage", "basement",
             "upstairs-hall", "stairwell", "parents-bedroom", "parents-bathroom", "lisas-room",
             "barts-room", "bathroom", "maggies-room"],
-  "spawn": {"room": "front-porch", "at": [5.9, 6.8, 0.34], "facing": "north"},
+  "spawn": {"room": "front-porch", "at": [6.0, 7.0, 0.34], "facing": "north"},
   "gym": {"room": "gym", "at": [1.5, 0.6], "facing": "north"}
 }
