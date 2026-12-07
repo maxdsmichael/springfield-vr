@@ -23,7 +23,7 @@
 # It does no work each frame while the door stands still.
 extends Node3D
 
-const SECONDS := 8.0        # bottom to top, or top to bottom
+var seconds := 8.0          # bottom to top, or top to bottom (a test may make it quicker)
 const CORNER := 0.2         # metres: the radius of the bend where the side tracks meet the ceiling tracks
 const HUM_LOUD := -4.0      # decibels
 
@@ -91,7 +91,7 @@ func press() -> void:
 
 
 func _physics_process(dt: float) -> void:
-	opening = clampf(opening + heading * dt / SECONDS, 0.0, 1.0)
+	opening = clampf(opening + heading * dt / seconds, 0.0, 1.0)
 	_place()
 	if opening >= 1.0:
 		_stop("garage_door_clunk")

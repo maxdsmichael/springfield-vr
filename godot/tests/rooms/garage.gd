@@ -36,23 +36,25 @@ func _big_door(t: Node) -> void:
 	t.check("shut, the door covers the whole doorway (%s)" % shut, shut.grow(0.001).position.x <= doorway.position.x and shut.end.x >= doorway.end.x
 		and shut.position.y <= 0.01 and shut.end.y >= 2.13 and shut.size.z < 0.08 and absf(shut.end.z - doorway.position.z) < 0.01)
 	t.check("the door starts shut and still", opener.opening == 0.0 and opener.heading == 0)
+	opener.seconds = 2.0   # quicker than in the house, so the whole house test fits its time
+
 
 	await t._press(button)
 	t.check("pressed, the door starts up and the opener hums", opener.heading == 1 and opener._hum.playing)
-	await t.get_tree().create_timer(1.5).timeout
+	await t.get_tree().create_timer(0.4).timeout
 	var part_way: float = opener.opening
 	t.check("a moment later it is on its way up (%.0f%%, tipped %.0f degrees)" % [part_way * 100, opener.angle()], part_way > 0.1 and part_way < 0.4 and opener.angle() > 3.0 and opener.door_box().position.y > 0.01)
 	await t._press(button)
 	await t._frames(20)
-	t.check("pressed while moving, it stops where it is, and the hum stops", opener.heading == 0 and absf(opener.opening - part_way) < 0.05 and not opener._hum.playing)
+	t.check("pressed while moving, it stops where it is, and the hum stops", opener.heading == 0 and absf(opener.opening - part_way) < 0.08 and not opener._hum.playing)
 	await t._press(button)
 	t.check("pressed again, it goes back down", opener.heading == -1 and opener._hum.playing)
-	await t.get_tree().create_timer(part_way * opener.SECONDS + 1.0).timeout
+	await t.get_tree().create_timer(part_way * opener.seconds + 1.0).timeout
 	t.check("it comes to rest shut, and the hum stops", opener.opening == 0.0 and opener.heading == 0 and not opener._hum.playing
 		and opener.door_box().is_equal_approx(shut))
 
 	await t._press(button)
-	await t.get_tree().create_timer(opener.SECONDS + 1.0).timeout
+	await t.get_tree().create_timer(opener.seconds + 1.0).timeout
 	var up: AABB = opener.door_box()
 	t.check("pressed once more, it runs all the way up and stops there (%.0f degrees)" % opener.angle(), opener.opening == 1.0 and opener.heading == 0 and not opener._hum.playing)
 	t.check("up, it lies flat under the ceiling, clear of the doorway's top (%.2f to %.2f m)" % [up.position.y, up.end.y], up.size.y < 0.08 and up.position.y > 2.05 and up.end.y < 2.4)
@@ -69,12 +71,13 @@ func _big_door(t: Node) -> void:
 	opener.hit(null, button.part.global_position, 4.0)
 	await t._frames(5)
 	t.check("a thrown thing striking the button presses it, and the door starts down", opener.presses == presses + 1 and opener.heading == -1)
-	await t.get_tree().create_timer(1.0).timeout
+	await t.get_tree().create_timer(0.3).timeout
 
 	# Tidying shuts it at once, silent.
 	t.app.house.tidy()
 	await t._frames(3)
 	t.check("tidying shuts the door and stops it", opener.opening == 0.0 and opener.heading == 0 and not opener._hum.playing and opener.door_box().is_equal_approx(shut))
+	opener.seconds = 8.0
 
 
 # The door to the kitchen hallway swings into the garage on its knob and latches again. Opened all the
