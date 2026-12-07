@@ -67,7 +67,7 @@ have nothing like them; each of those needs a real recording, listed with what t
 | `garage_door_hum` | The garage door opener's motor. It loops ([sheet](../../rooms/garage/sheet.md)) | [garage.py](../../tools/sounds/garage.py) | Gap: Kenney has no motors |
 | `toilet_flush`, `toilet_refill`, `paper_tear` | The toilet flushing and its tank refilling, a sheet of paper torn off ([sheet](../../rooms/half-bath/sheet.md)) | [half-bath.py](../../tools/sounds/half-bath.py) | Gap: Kenney has no water, and no tearing |
 | `pacifier_squeak` | Maggie's pacifier squeezed ([sheet](../../rooms/maggies-room/sheet.md)) | [maggies-room.py](../../tools/sounds/maggies-room.py) | Gap: Kenney has no rubber squeaks |
-| `duck_squeak`, `duck_plop`, `drain_gurgle` | The rubber duck squeaking and dropping into the bath, the bath draining ([sheet](../../rooms/parents-bathroom/sheet.md)) | [parents-bathroom.py](../../tools/sounds/parents-bathroom.py) | Gap: Kenney has no rubber squeaks and no water |
+| `duck_squeak`, `duck_squeak_take2`, `duck_squeak_take3`, `duck_release`, `duck_plop`, `drain_gurgle` | The rubber duck squeezed (three takes: a rising, then falling squeak through its reed, with breath in it), let go (its air rushing back in, softer), and dropping into the bath; the bath draining ([sheet](../../rooms/parents-bathroom/sheet.md)) | [parents-bathroom.py](../../tools/sounds/parents-bathroom.py) | Gap: Kenney has no rubber squeaks and no water |
 
 ## Replacing one with a recording
 

@@ -6,14 +6,15 @@ extends RefCounted
 
 const ROOM := "parents-bathroom"
 
-var heard: Array[String] = []   # the sounds played, by name, newest last
+var heard: Array[String] = []   # the sounds played, by name, newest last (a sound's second or third take counts as it)
 var _listen: Callable
+var _take := RegEx.create_from_string("_take\\d+$")
 
 
 func run(t: Node) -> void:
 	_listen = func(node: Node):
 		if node is AudioStreamPlayer3D and node.stream:
-			heard.append(node.stream.resource_path.get_file().get_basename())
+			heard.append(_take.sub(node.stream.resource_path.get_file().get_basename(), ""))
 	t.get_tree().node_added.connect(_listen)
 	await _door(t)
 	await _toilet(t)

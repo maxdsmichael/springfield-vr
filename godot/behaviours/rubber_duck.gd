@@ -2,7 +2,8 @@
 #
 # The duck itself is a carried thing from the spec (tag "grabbable", material "rubber"): a hand picks it
 # up and throws it, and that is shared. This only adds:
-#   - a squeak when a hand takes it (the squeeze), when it lands hard, or when something strikes it;
+#   - a squeak when a hand takes it (the squeeze), when it lands hard, or when something strikes it,
+#     and a softer, breathy one when the hand lets go (its air rushing back in);
 #   - floating. Lying in water (a bath, a basin: any lib/vessel.gd), it bobs up to sit on the surface,
 #     turns itself upright and drifts slowly to a stop; as the water drains it goes down with it.
 #
@@ -44,7 +45,9 @@ func setup(prop: Node3D, _main: Node) -> void:
 	body.body_entered.connect(func(_other):
 		if carried.holder == null and carried._moving.length() >= SQUEAKS_AT:
 			squeak())
-	carried.released.connect(func(_hand): _wake())
+	carried.released.connect(func(_hand):
+		Sounds.play("duck_release", body.global_position, 0.0, randf_range(0.95, 1.08))
+		_wake())
 	carried.hit.connect(func(_by, _at, _speed):
 		if water:
 			_stir()
