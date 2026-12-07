@@ -6,7 +6,8 @@ A sound can have more takes, `<name>_take2`, `<name>_take3` and so on: `Sounds.p
 door shut again and again doesn't make exactly the same noise.
 
 Most are cut from Kenney's free [CC0](https://creativecommons.org/publicdomain/zero/1.0/) sound packs and levelled by
-[tools/kenney_sounds.py](../../tools/kenney_sounds.py), and two are other CC0 or public-domain recordings. Exactly which
+[tools/kenney_sounds.py](../../tools/kenney_sounds.py), and two are other CC0 or public-domain recordings. The piano's notes are a real
+grand piano, the Salamander Grand Piano by Alexander Holm (CC BY 3.0), cut by [tools/salamander_notes.py](../../tools/salamander_notes.py). Exactly which
 recording, which part of it and what was done to it is in [CREDITS.md](CREDITS.md). Kenney's RPG Audio and Impact Sounds
 are real recordings. The few clicks and chimes from his Interface Sounds (a pack for menus and buttons) may be made
 rather than recorded, and some recordings are stand-ins for the real thing (a cloth rub for a book sliding out, a knife's
@@ -38,6 +39,7 @@ they are ours, under the repo's MIT licence.
 | `paper_rustle`, `toilet_clack` | The half bath: the paper roll pulled, a toilet seat or lid clacking down ([sheet](../../rooms/half-bath/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
 | `lisa_book_shelve`, `lisa_book_slide`, `lisa_globe_tick` | Lisa's room: a book pushed home and slid out, the globe ticking round ([sheet](../../rooms/lisas-room/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
 | `mantel_clock_tick`, `piano_lid_shut` | The living room: the clock's tick, the piano's lid slamming. The strings humming after the slam are still made from scratch ([sheet](../../rooms/living-room/sheet.md)) | Kenney, Impact Sounds and RPG Audio |
+| `piano_a0`, `piano_c1`, `piano_ds1`, `piano_fs1`, `piano_a1`, `piano_c2`, `piano_ds2`, `piano_fs2`, `piano_a2`, `piano_c3`, `piano_ds3`, `piano_fs3`, `piano_a3`, `piano_c4`, `piano_ds4`, `piano_fs4`, `piano_a4`, `piano_c5`, `piano_ds5`, `piano_fs5`, `piano_a5`, `piano_c6`, `piano_ds6`, `piano_fs6`, `piano_a6`, `piano_c7`, `piano_ds7`, `piano_fs7`, `piano_a7`, `piano_c8` | The living-room piano: every third key from A0 to C8. Each key plays the nearest, pitched up or down a semitone at most ([behaviours/piano.gd](../behaviours/piano.gd)) | [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, CC BY 3.0, through ScoreMux's SoundFont ([CREDITS.md](CREDITS.md)) |
 | `drain_lever` | The big bathroom: the bath's drain lever ([sheet](../../rooms/parents-bathroom/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
 | `alarm_clock_click` | The bedroom: the clock radio's snooze bar ([sheet](../../rooms/parents-bedroom/sheet.md)) | Kenney, Interface Sounds |
 | `punching_bag_thump`, `punching_bag_thump_take2`, `punching_bag_thump_take3`, `toy_box_creak`, `toy_box_shut` | The rumpus room: the punching bag hit, the toy box lid ([sheet](../../rooms/rumpus-room/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
@@ -54,8 +56,6 @@ have nothing like them; each of those needs a real recording, listed with what t
 | `dial_tone` | The phone's dial tone. It loops | make_sounds.py | The real thing is two exact tones (350 + 440 Hz) |
 | `key_0` … `key_9`, `key_star`, `key_hash` | The phone's touch-tone keys | make_sounds.py | The real thing is two exact tones per key |
 | `tv_static` | Snow on the television | make_sounds.py | TV static is noise, so made noise is right |
-| `note_piano` | One soft piano note, middle C (C4). Played higher or lower for the other notes (`Sounds.note`) | make_sounds.py | A musical note; Kenney has no instruments. A real piano sample would be better (gap) |
-| `piano_c2`, `piano_c6` | The piano's low and high notes ([sheet](../../rooms/living-room/sheet.md)) | [living-room.py](../../tools/sounds/living-room.py) | As `note_piano` (gap) |
 | `note_music_box` | One note of a music box, C5 | make_sounds.py | A music box's tine is nearly pure tones anyway |
 | `xylophone_c5` | Maggie's toy xylophone ([sheet](../../rooms/maggies-room/sheet.md)) | [maggies-room.py](../../tools/sounds/maggies-room.py) | Built from a real bar's partials; Kenney has no mallet instruments |
 | `alarm_clock_buzz` | The clock radio's alarm beeping ([sheet](../../rooms/parents-bedroom/sheet.md)) | [parents-bedroom.py](../../tools/sounds/parents-bedroom.py) | A clock radio's alarm really is an electronic beep |

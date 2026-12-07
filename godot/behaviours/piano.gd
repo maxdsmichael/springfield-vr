@@ -14,6 +14,9 @@
 # narrow. The keys are one mesh, so they cost one draw, and a key that goes down moves only its own corners.
 # Each frame it only asks how far the two hands are from the piano: unless one is within a metre of the
 # keys, it does nothing more.
+#
+# The notes are a real grand piano, the Salamander Grand Piano (sounds/CREDITS.md): every third key is
+# recorded, and a key plays the nearest, pitched a semitone up or down at most, so it still sounds natural.
 extends Node3D
 
 const WHITE := 52
@@ -32,8 +35,13 @@ const OPEN_ENOUGH := deg_to_rad(60.0)   # the lid must be open this far for the 
 const BALANCE := deg_to_rad(82.0)       # let go below this, the lid falls shut
 const START := deg_to_rad(92.0)         # the lid stands open at the start and after "Tidy the room"
 const FALL := 30.0                # radians a second, each second: how fast the falling lid speeds up
-# Recorded notes and the MIDI note each is: a key plays the nearest, pitched up or down (Sounds.note).
-const SAMPLES := [["piano_c2", 36], ["note_piano", 60], ["piano_c6", 84]]
+# The recorded notes, as MIDI note numbers: A0 to C8, every third key (tools/salamander_notes.py makes them).
+# Each is sounds/piano_<name><octave>.ogg: piano_c4 is middle C, piano_ds4 the D sharp above it.
+const LOWEST_NOTE := 21
+const HIGHEST_NOTE := 108
+const NOTE_STEP := 3
+const NOTE_NAMES := ["c", "cs", "d", "ds", "e", "f", "fs", "g", "gs", "a", "as", "b"]
+const RESTRIKE_FADE := 0.08       # seconds: a key struck again while its note rings fades the old note out this fast
 
 var app: Node
 var prop: Node3D
@@ -62,6 +70,7 @@ var _line_arrays := []
 var _held := {}                   # a fingertip (its hand, or a test's tip) -> the key it holds down
 var _pointing := {}               # hand -> true while its finger points over the keys
 var last_note := -1              # the MIDI note last played, for the room's test
+var _ringing := {}                # key -> the player still sounding its last note
 var _falling := false
 var _fall_speed := 0.0
 var _slam := 0.0                  # how fast the lid was falling when it shut
@@ -245,17 +254,25 @@ func _key_at(p: Vector3) -> Array:
 	return [clampi(int(p.x / white_wide), 0, WHITE - 1), -p.y]
 
 
-# The note for a key: the nearest recorded one, pitched to it.
+# The recorded note for a MIDI note, and how many semitones to pitch it: [sound name, semitones].
+static func sample_for(note: int) -> Array:
+	var root := clampi(LOWEST_NOTE + NOTE_STEP * roundi((note - LOWEST_NOTE) / float(NOTE_STEP)), LOWEST_NOTE, HIGHEST_NOTE)
+	return ["piano_%s%d" % [NOTE_NAMES[root % 12], int(root / 12.0) - 1], note - root]
+
+
+# The note for a key: the nearest recorded one, pitched to it. Different keys ring on together, as on a
+# piano with its sustain pedal down. The same key struck again strikes the same string: its old note
+# fades out quickly under the new one, so quick repeats don't pile up into a roar.
 func play(k: int, loud := 0.0) -> void:
-	var best := ""
-	var base := 0
-	for s: Array in SAMPLES:
-		if Sounds.stream(s[0]) and (best == "" or absi(midi[k] - s[1]) < absi(midi[k] - base)):
-			best = s[0]
-			base = s[1]
+	var s := sample_for(midi[k])
 	last_note = midi[k]
+	var old = _ringing.get(k)
+	if is_instance_valid(old) and old.playing:
+		var fade := (old as Node).create_tween()
+		fade.tween_property(old, "volume_db", old.volume_db - 30.0, RESTRIKE_FADE)
+		fade.tween_callback(old.queue_free)
 	var x := (spans[k].x + spans[k].y) / 2.0
-	Sounds.note(best, _frame * Vector3(x, 0, -depth / 2.0), midi[k] - base, loud)
+	_ringing[k] = Sounds.note(s[0], _frame * Vector3(x, 0, -depth / 2.0), s[1], loud)
 
 
 func _press(k: int, loud: float) -> void:

@@ -59,8 +59,8 @@ static func play(sound: String, at: Vector3, loud := 0.0, pitch := 1.0) -> Audio
 	return player
 
 
-# One recorded note played as another, so a piano, a xylophone or a music box needs one sample:
-# Sounds.note("note_piano", key.global_position, 4) plays the piano's C4 four semitones up, an E4.
+# One recorded note played as another, so a xylophone or a music box needs one sample:
+# Sounds.note("piano_c4", key.global_position, 4) plays the piano's C4 four semitones up, an E4.
 # Twelve semitones is an octave. The note is shorter as it goes higher, as a real one is.
 static func note(sound: String, at: Vector3, semitones := 0.0, loud := 0.0) -> AudioStreamPlayer3D:
 	return play(sound, at, loud, pow(2.0, semitones / 12.0))
