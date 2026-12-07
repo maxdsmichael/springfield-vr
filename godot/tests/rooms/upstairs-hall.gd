@@ -304,8 +304,8 @@ func _throw(t: Node, c: XRController3D, to: Vector3) -> void:
 	await t._frames(2)
 
 
-# The light switch at the top of the stairs: a fingertip darkens the hall and both its ceiling lamps,
-# and lights them again.
+# The light switch at the top of the stairs, on the side of the stair opening: it lies flat on that wall,
+# facing west, and a fingertip darkens the hall and both its ceiling lamps, and lights them again.
 func _switch(t: Node) -> void:
 	var switch: Node = _mine(t, "light_switch")
 	var lamps := [_mine(t, "lamp", "ceiling lamp west"), _mine(t, "lamp", "ceiling lamp east")]
@@ -313,7 +313,14 @@ func _switch(t: Node) -> void:
 	if switch == null or lamps.has(null):
 		return
 	var plate: Vector3 = switch._middle
-	var out := Vector3(0, 0, -1)   # the plate is on the south wall: out of it is north
+	var out := Vector3(-1, 0, 0)   # the plate is on the east side of the stair opening: out of it is west
+	# Flat on its wall: thin from front to back, and its back on the wall, which a ray from in front of it
+	# meets right behind it. (It once stood out of the wall edge-on, and seemed to float.)
+	var box: AABB = switch.plate.global_transform * switch.plate.mesh.get_aabb()
+	var space: PhysicsDirectSpaceState3D = t.app.player.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(plate + out * 0.3, plate - out * 0.1, Layers.WORLD))
+	t.check("the switch lies flat on a wall, facing west (%.3f thick, %s cm from the wall)" % [box.size.x, "%.1f" % ((hit.position.x - box.end.x) * 100.0) if hit else "no wall"],
+			box.size.x < box.size.z and box.size.x < 0.07 and not hit.is_empty() and absf(hit.position.x - box.end.x) < 0.005)
 	var touch := func(on: bool) -> void:
 		PushButton.fake_tips = [[plate + out * 0.01, plate + out * 0.01]] if on else [[plate + out * 0.2, plate + out * 0.2]]
 		await t._frames(3)

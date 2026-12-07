@@ -29,7 +29,7 @@
   "props": [
     {"name": "light switch", "tag": "moves", "behaviour": "light_switch",
      "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]},
-     "fit": {"z": 0.115}, "at": {"y": 1.95, "flush": "west", "z": {"centre": 1.2}}},
+     "fit": {"z": 0.115}, "rot": 270, "at": {"y": 1.95, "flush": "west", "z": {"centre": 1.2}}},
 
     {"name": "ceiling lamp", "tag": "fixed", "behaviour": "lamp", "note": "The room's light. It has \"ceiling\" in its name, so it follows the light switch.",
      "source": {"game": [[[-13.8, -0.3, 3.3], [-12.8, 0.7, 3.75]]]}, "fit": {"x": 0.4}, "at": {"x": 2.2, "y": 2.7, "z": "ceiling"}},

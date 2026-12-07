@@ -35,7 +35,7 @@
   "props": [
     {"name": "light switch", "tag": "moves", "behaviour": "light_switch",
      "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]},
-     "fit": {"z": 0.115}, "at": {"y": 1.31, "flush": "west", "z": {"centre": 1.2}}},
+     "fit": {"z": 0.115}, "rot": 270, "at": {"y": 1.31, "flush": "west", "z": {"centre": 1.2}}},
 
     {"name": "outlet", "tag": "fixed",
      "note": "A wall outlet low on the east wall. The broom closet's door hangs from it in the spec: the closet is built from boxes in the south-west corner, and its door is a door like a doorway's (\"door\" in its hinge).",

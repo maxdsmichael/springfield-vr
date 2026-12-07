@@ -30,6 +30,7 @@ func _ready() -> void:
 		await _loose_things()
 		await _tv()
 		await _lights()
+		_switches_flat()
 		await _kitchen_things()
 	if only == "" or only == "view":   # --room view: just this
 		await _room_view()
@@ -291,7 +292,22 @@ func _lights() -> void:
 	check("tidying switches the lights back on", switch.on and paint.albedo_color.is_equal_approx(lit))
 
 
-# The player's own hand on the house's own curtains.
+# Every light switch lies flat on a wall: thin from front to back, with a wall right behind its back.
+# One turned the wrong way stands out of the wall edge-on, and seems to float.
+func _switches_flat() -> void:
+	var space: PhysicsDirectSpaceState3D = app.player.get_world_3d().direct_space_state
+	for switch: Node in app.house.behaviours.filter(func(b): return b.get_script().resource_path.ends_with("/light_switch.gd")):
+		var box: AABB = switch.plate.global_transform * switch.plate.mesh.get_aabb()
+		var thin := box.size.min_axis_index()
+		var flat := false
+		for side in [-1.0, 1.0]:   # its front faces one way or the other along its thin side
+			var out := Vector3.ZERO
+			out[thin] = side
+			var middle: Vector3 = switch._middle
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(middle + out * 0.3, middle - out * 0.1, Layers.WORLD))
+			var back := box.position[thin] if side > 0.0 else box.end[thin]   # the face away from the front
+			flat = flat or (not hit.is_empty() and absf(hit.position[thin] - back) < 0.005)
+		check("the light switch in %s lies flat on its wall" % switch.room.name, thin != Vector3.AXIS_Y and flat)
 func _curtains() -> void:
 	await _frames(72 * 3)   # just hung, they are still swinging
 	for cloth: Cloth in get_tree().get_nodes_in_group(Holdable.GROUP).filter(func(h): return h is Cloth and not h.rag):
@@ -619,7 +635,12 @@ func _rooms(only := "") -> void:
 		files = files.filter(func(f: String) -> bool: return f.get_basename() == only)
 	for file: String in files:
 		var before := failed
-		var test = load(FOLDER + file).new()   # untyped, so `run` is found when called
+		var script := load(FOLDER + file) as GDScript
+		if script == null or not script.can_instantiate():   # a room test that doesn't even load must not pass
+			check("the room test %s loads (a script error?)" % file, false)
+			print("ROOM TEST %s FAILED: it does not load" % file.get_basename())
+			continue
+		var test = script.new()   # untyped, so `run` is found when called
 		if test is Node:
 			add_child(test)
 		await test.run(self)
