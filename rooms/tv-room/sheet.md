@@ -61,7 +61,7 @@ Later: rabbit ears that detune the picture, curtains that open, and a "These Thi
 ## Checks
 
 - Ceiling 2.4–2.5 m. TV 0.85–0.95 m wide. Couch 2.0–2.2 m long and 0.75–1.05 m tall. Patio door 2.2–2.4 m. Floor lamp 1.5–1.7 m. Plant 1.0–1.2 m. Light switch plate 10–13 cm.
-- Seated on the south cushion: eyes 1.15 m up, the whole TV in view, the remote in reach. `godot/tests/rooms/tv-room.gd` checks this.
+- Seated on the south cushion: eyes 1.15 m up, the whole TV in view, the remote in reach. Sitting down for real afterwards puts the eyes back at 1.15 m. The remote picked up first comes with you onto the middle cushion and still works. `godot/tests/rooms/tv-room.gd` checks this.
 - Shots: from the couch to the TV, from the TV to the couch, from the living-room arch to the window, and from the patio door to the kitchen arch.
 
 ## Open questions
