@@ -8,6 +8,7 @@
 #   - the hand you see takes a knob where the knob is, not 10 cm short of it
 #   - the hand you see never jumps through a shut door
 #   - a door pulled toward where you stand doesn't shove you
+#   - ...but a body on the floor below, under its swing, doesn't stop it
 # Each part is taken through the cases that make sense for it: a door is pushed and pulled from both
 # sides, a cupboard or a lid only pulled open and pushed shut.
 extends RefCounted
@@ -94,6 +95,7 @@ func run(tt: Node) -> void:
 			await _past_the_stop()
 			await _palm_into_shut()
 			await _body_in_the_way()
+			await _body_below()
 		await _reset()
 	watch.queue_free()
 	c.global_basis = Basis.IDENTITY
@@ -300,6 +302,29 @@ func _body_in_the_way() -> void:
 	await t._frames(15)
 	var moved := Vector2(body.global_position.x - was.x, body.global_position.z - was.z).length()
 	t.check("%s: pulled toward where you stand, it doesn't shove you (%.3f m)" % [label, moved], moved < 0.03)
+	await t._grip(c, false)
+	await _away(s)
+	await _stand_clear()
+
+
+# An upstairs door, with the body on the floor below, right under where it swings: it opens with the
+# hand. The body is only in the way on the door's own floor.
+func _body_below() -> void:
+	var s := _pull_side()
+	var spot := _grab(s) + _out(s) * 0.55 + _to_hinge() * 0.1
+	var leaf := h.part.global_transform * _box()
+	var under := Vector3(spot.x, leaf.position.y - 0.2, spot.z)
+	if _floor_under(under) > leaf.position.y - 2.0:   # no floor a storey down
+		return
+	await _stand(under)
+	await _take(s)
+	var start := c.global_position
+	for i in 40:
+		c.global_position = _round(start, deg_to_rad(70.0) * (i + 1) / 40.0)
+		await t.get_tree().physics_frame
+	await t._frames(15)
+	t.check("%s: with the body on the floor below, under its swing, it still opens with the hand (%.0f degrees)" % [label, rad_to_deg(absf(h.angle()))],
+			absf(rad_to_deg(absf(h.angle())) - 70.0) < 5.0)
 	await t._grip(c, false)
 	await _away(s)
 	await _stand_clear()
