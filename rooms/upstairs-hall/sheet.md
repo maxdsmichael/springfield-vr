@@ -91,6 +91,6 @@ None.
 
 ## Sounds
 
-- `picture_knock`: a framed picture knocking against the wall when struck, a dull wooden tap and a softer one as it bounces back. Made by tools/sounds/upstairs-hall.py.
+- `picture_knock`: a framed picture knocking against the wall when struck, a dull wooden tap and a softer one as it bounces back. Now a Kenney recording (`godot/sounds/CREDITS.md`).
 
 The closet doors use the shared door sounds (`door_latch`, `door_creak`), the towels `land_soft`, the photos `land_wood`, and the switch `knob_click`.

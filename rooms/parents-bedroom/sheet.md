@@ -79,6 +79,6 @@ None: the bullets name none.
 | Name | What it is | Made by |
 |---|---|---|
 | `alarm_clock_buzz` | the alarm's beeper: four short beeps and a pause, one second, looped while it rings | tools/sounds/parents-bedroom.py |
-| `alarm_clock_click` | the snooze bar's plastic click | tools/sounds/parents-bedroom.py |
+| `alarm_clock_click` | the snooze bar's plastic click | Kenney recording (godot/sounds/CREDITS.md) |
 
 The lamps use the shared `lamp_click`, the drawers and closet doors the shared `slide_knock` and `slide_shut`, and the perfume the shared `break_glass`.

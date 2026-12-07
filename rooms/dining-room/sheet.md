@@ -65,9 +65,9 @@ The game's cabinet held a radio, jars and a tin; they are taken out, so the hutc
 
 | Sound | What it is | Made by |
 |---|---|---|
-| `dimmer_click` | the dimmer knob passing a step: a small soft tick | tools/sounds/dining-room.py |
-| `chandelier_jingle` | the chandelier knocked: its glass drops jingling | tools/sounds/dining-room.py |
-| `hutch_glass_shut` | a glass door of the hutch shutting: a light knock and a chink of glass | tools/sounds/dining-room.py |
-| `hutch_door_shut` | a cupboard door of the hutch shutting: a dull knock and its catch | tools/sounds/dining-room.py |
+| `dimmer_click` | the dimmer knob passing a step: a small soft tick | Kenney recording (godot/sounds/CREDITS.md) |
+| `chandelier_jingle` | the chandelier knocked: its glass drops jingling | Kenney recording (godot/sounds/CREDITS.md) |
+| `hutch_glass_shut` | a glass door of the hutch shutting: a light knock and a chink of glass | Kenney recording (godot/sounds/CREDITS.md) |
+| `hutch_door_shut` | a cupboard door of the hutch shutting: a dull knock and its catch | Kenney recording (godot/sounds/CREDITS.md) |
 
 Reused: `knob_click` (a hutch door's catch as it opens), `slide_knock` and `slide_shut` (the drawer), `land_wood`, `land_metal`, `land_glass` and `break_glass` (chairs, candlesticks and china).

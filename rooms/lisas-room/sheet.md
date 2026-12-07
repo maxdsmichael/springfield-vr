@@ -81,7 +81,7 @@ None.
 
 ## Sounds
 
-New sounds, all made by `tools/sounds/lisas-room.py`:
+New sounds. `sax_note` is made by `tools/sounds/lisas-room.py`; the other three are now Kenney recordings (`godot/sounds/CREDITS.md`):
 
 | Sound | What it is |
 |---|---|

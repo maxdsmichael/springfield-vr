@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from make_sounds import RATE, after, click, creak, write  # noqa: E402
+from make_sounds import RATE, after, click, creak, replaced  # noqa: E402
 
 
 def thump(seconds: float, rng: random.Random) -> list[float]:
@@ -27,8 +27,8 @@ def thump(seconds: float, rng: random.Random) -> list[float]:
 if __name__ == '__main__':
     rng = random.Random(1989)
     # The punching bag hit: a dull, heavy thump.
-    write('punching_bag_thump.wav', thump(0.4, rng))
+    replaced('punching_bag_thump.wav', thump(0.4, rng))
     # The toy box lid lifting: a short, dry creak of its hinge.
-    write('toy_box_creak.wav', creak(0.35, rng))
+    replaced('toy_box_creak.wav', creak(0.35, rng))
     # The toy box lid coming down: a hollow wooden thud and a small rattle of the toys inside.
-    write('toy_box_shut.wav', after(click(0.16, 140, 30, 0.35, rng), click(0.05, 900, 90, 0.4, rng), 0.03))
+    replaced('toy_box_shut.wav', after(click(0.16, 140, 30, 0.35, rng), click(0.05, 900, 90, 0.4, rng), 0.03))

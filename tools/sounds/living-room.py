@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from make_sounds import RATE, after, click, note, write  # noqa: E402
+from make_sounds import RATE, after, click, note, replaced, write  # noqa: E402
 
 # The same soft piano as note_piano (C4), two octaves down and two up, so no key is played more than
 # about an octave and a half from a recorded note: pitched far, a note sounds thin and short.
@@ -29,6 +29,6 @@ def thud(seconds: float, rng: random.Random) -> list[float]:
 
 
 rng = random.Random(1990)
-write('piano_lid_shut.wav', thud(1.4, rng))
+replaced('piano_lid_shut.wav', thud(1.4, rng))
 # The mantel clock: a small, dry tick, quiet. The clock plays it once a second.
-write('mantel_clock_tick.wav', click(0.03, 3400, 260, 0.35, rng))
+replaced('mantel_clock_tick.wav', click(0.03, 3400, 260, 0.35, rng))

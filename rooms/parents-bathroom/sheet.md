@@ -72,7 +72,7 @@ None.
 
 ## Sounds
 
-All made by `tools/sounds/parents-bathroom.py`. The mirror cabinet's (`mirror_cabinet_open`, `mirror_cabinet_shut`) and the shower curtain's (`shower_curtain_rings`) are the kids' bathroom's (`tools/sounds/bathroom.py`); the toilet's are the half bath's.
+Made by `tools/sounds/parents-bathroom.py`, except `drain_lever`, now a Kenney recording (`godot/sounds/CREDITS.md`). The mirror cabinet's (`mirror_cabinet_open`, `mirror_cabinet_shut`) and the shower curtain's (`shower_curtain_rings`) are the kids' bathroom's; the toilet's are the half bath's.
 
 | Sound | What it is |
 |---|---|

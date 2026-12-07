@@ -1,5 +1,6 @@
-"""Writes the app's small sound effects into godot/sounds. They are made from scratch here, so the repo
-holds no recorded audio of unknown origin. Run again after changing one; the output is the same every time.
+"""Writes the app's small sound effects that are made from scratch into godot/sounds. Run again after
+changing one; the output is the same every time. Many that started here are now cut from real recordings
+by tools/kenney_sounds.py instead: each is marked `replaced(...)` below, and not written.
 
     python tools/make_sounds.py
 
@@ -15,15 +16,24 @@ from pathlib import Path
 
 RATE = 22050
 OUT = Path(__file__).resolve().parent.parent / 'godot' / 'sounds'
+WRITTEN: list[str] = []   # what this run wrote, for its last line; the recordings are never in it
 
 
 def write(name: str, samples: list[float]) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
+    WRITTEN.append(name)
     with wave.open(str(OUT / name), 'wb') as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(RATE)
         w.writeframes(b''.join(struct.pack('<h', int(max(-1.0, min(1.0, s)) * 32000)) for s in samples))
+
+
+def replaced(name: str, samples: list[float]) -> None:
+    """A sound that used to be made here and is now cut from a real recording by tools/kenney_sounds.py
+    (where it came from: godot/sounds/CREDITS.md). It is not written, so running this can't overwrite the
+    recording. It is still made, and thrown away, so the random numbers the sounds after it use, and so
+    those sounds, come out exactly as before."""
 
 
 def click(seconds: float, pitch: float, decay: float, noise: float, rng: random.Random) -> list[float]:
@@ -109,34 +119,39 @@ KEY_PITCHES = {'1': (697, 1209), '2': (697, 1336), '3': (697, 1477), '4': (770, 
 
 if __name__ == '__main__':
     rng = random.Random(742)
-    write('knob_click.wav', click(0.04, 1800, 160, 0.5, rng))
-    write('knob_chunk.wav', click(0.12, 420, 45, 0.7, rng))
+    replaced('knob_click.wav', click(0.04, 1800, 160, 0.5, rng))
+    replaced('knob_chunk.wav', click(0.12, 420, 45, 0.7, rng))
     write('tv_static.wav', snow(1.0, rng))
     write('dial_tone.wav', [s for s in tones(1.0, 350, 440)])   # North American dial tone; 1 s loops cleanly
-    write('toaster_down.wav', click(0.1, 300, 50, 0.6, rng))                                  # the lever catches
-    write('toaster_pop.wav', after(click(0.12, 520, 40, 0.8, rng), bell(0.9, 2093, 5), 0.03))   # the spring, then the ding
-    # Landing, breaking and running water are recordings: godot/sounds/README.md
+    replaced('toaster_down.wav', click(0.1, 300, 50, 0.6, rng))                                  # the lever catches
+    replaced('toaster_pop.wav', after(click(0.12, 520, 40, 0.8, rng), bell(0.9, 2093, 5), 0.03))   # the spring, then the ding
+    # Landing, breaking and running water are recordings, and so are the clicks, knocks and creaks marked
+    # replaced(): godot/sounds/README.md
     for key, pitches in KEY_PITCHES.items():
         write(f'key_{key}.wav', tones(0.15, *pitches))
-    write('lamp_click.wav', after(click(0.03, 2600, 180, 0.5, rng), click(0.04, 1900, 150, 0.4, rng), 0.03))   # a lamp's switch: click-clack
+    replaced('lamp_click.wav', after(click(0.03, 2600, 180, 0.5, rng), click(0.04, 1900, 150, 0.4, rng), 0.03))   # a lamp's switch: click-clack
     # One note each, played higher or lower for the others: Sounds.note("note_piano", at, semitones).
     # A soft piano, middle C (C4): a felt hammer, the low partials ringing on, the high ones gone fast.
     write('note_piano.wav', note(2.0, 261.63, [(1, 1.0, 1.6), (2, 0.5, 2.4), (3, 0.25, 3.5), (4, 0.12, 5), (5, 0.06, 7)], attack=0.006))
     # A music box's tine, C5: bright and bell-like, its partials not quite in tune with each other.
     write('note_music_box.wav', note(1.5, 523.25, [(1, 1.0, 3.0), (2.98, 0.3, 7), (5.6, 0.15, 12)], attack=0.001))
     # A door: its latch clicks home (the bolt slides, then snaps), its hinge creaks, a locked one rattles.
-    write('door_latch.wav', after(click(0.04, 1500, 120, 0.4, rng), click(0.06, 2400, 150, 0.6, rng), 0.05))
-    write('door_creak.wav', creak(0.7, rng))
-    write('door_rattle.wav', after(click(0.05, 700, 90, 0.7, rng), click(0.05, 650, 90, 0.7, rng), 0.07))
+    replaced('door_latch.wav', after(click(0.04, 1500, 120, 0.4, rng), click(0.06, 2400, 150, 0.6, rng), 0.05))
+    replaced('door_creak.wav', creak(0.7, rng))
+    replaced('door_rattle.wav', after(click(0.05, 700, 90, 0.7, rng), click(0.05, 650, 90, 0.7, rng), 0.07))
     # A drawer or a sliding door: a soft, dull knock at the end of its run, and a bump with a little catch
     # when it goes home. Its own random numbers, so the sounds above stay as they were.
     wood = random.Random(1989)
-    write('slide_knock.wav', click(0.1, 190, 55, 0.25, wood))
-    write('slide_shut.wav', after(click(0.09, 230, 50, 0.3, wood), click(0.03, 1250, 170, 0.25, wood), 0.02))
+    replaced('slide_knock.wav', click(0.1, 190, 55, 0.25, wood))
+    replaced('slide_shut.wav', after(click(0.09, 230, 50, 0.3, wood), click(0.03, 1250, 170, 0.25, wood), 0.02))
     # A thing that spins freely ticks past a ratchet's teeth: a short, dry, bright tick. Its own random numbers too.
     ratchet = random.Random(1907)
-    write('spin_click.wav', click(0.025, 2900, 240, 0.55, ratchet))
+    replaced('spin_click.wav', click(0.025, 2900, 240, 0.55, ratchet))
+    # The room scripts `from make_sounds import write`: let that be this very module, not a second copy
+    # with its own WRITTEN, so the list below has their sounds too.
+    sys.modules.setdefault('make_sounds', sys.modules[__name__])
     for script in sorted((Path(__file__).resolve().parent / 'sounds').glob('*.py')):   # each room's own sounds
         print('running', script.name)
         runpy.run_path(str(script), run_name='__main__')
-    print('wrote', ', '.join(p.name for p in sorted(OUT.glob('*.wav'))))
+    print('wrote', ', '.join(sorted(WRITTEN)))
+    print('left alone, as recordings:', len([p for p in OUT.glob('*.wav') if p.name not in WRITTEN]), 'other .wav files')

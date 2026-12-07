@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from make_sounds import RATE, after, click, write  # noqa: E402
+from make_sounds import RATE, after, click, replaced, write  # noqa: E402
 
 rng = random.Random(1989)
 
@@ -29,5 +29,5 @@ def hum(seconds: float) -> list[float]:
 
 
 write('garage_door_hum.wav', hum(1.0))
-write('garage_door_thud.wav', after(click(0.35, 85, 12, 0.45, rng), click(0.18, 420, 40, 0.5, rng), 0.06))
-write('garage_door_clunk.wav', after(click(0.2, 260, 30, 0.6, rng), click(0.04, 2200, 160, 0.4, rng), 0.25))
+replaced('garage_door_thud.wav', after(click(0.35, 85, 12, 0.45, rng), click(0.18, 420, 40, 0.5, rng), 0.06))
+replaced('garage_door_clunk.wav', after(click(0.2, 260, 30, 0.6, rng), click(0.04, 2200, 160, 0.4, rng), 0.25))

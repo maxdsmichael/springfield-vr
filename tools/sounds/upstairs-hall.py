@@ -9,9 +9,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from make_sounds import after, click, write  # noqa: E402
+from make_sounds import after, click, replaced  # noqa: E402
 
 rng = random.Random(1990)
 first = click(0.06, 420, 70, 0.35, rng)
 second = [s * 0.45 for s in click(0.05, 470, 90, 0.3, rng)]
-write('picture_knock.wav', after(first, second, 0.07))
+replaced('picture_knock.wav', after(first, second, 0.07))

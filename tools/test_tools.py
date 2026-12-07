@@ -3,6 +3,7 @@
     python -m unittest discover tools
 """
 import json
+import math
 import runpy
 import shutil
 import tempfile
@@ -96,6 +97,38 @@ class SoundCredits(unittest.TestCase):
         missing = [f.stem for f in sounds.iterdir() if f.suffix in ('.wav', '.ogg') and f'`{f.stem}`' not in listed
                    and f"'{f.stem}.wav'" not in made and not f.stem.startswith('key_')]
         self.assertEqual(missing, [], 'add a row to godot/sounds/README.md saying where each came from')
+
+
+
+class RecordedSounds(unittest.TestCase):
+    """The sounds cut from Kenney's recordings by tools/kenney_sounds.py: every take is there and credited,
+    and no script that makes sounds from scratch writes over one."""
+    def setUp(self):
+        import kenney_sounds
+        self.sounds = Path(__file__).resolve().parent.parent / 'godot' / 'sounds'
+        self.files = [f'{name}.wav' if n == 1 else f'{name}_take{n}.wav'
+                      for name, (_, takes) in kenney_sounds.RECIPES.items() for n in range(1, len(takes) + 1)]
+        self.files += [f'{name}.ogg' if n == 1 else f'{name}_take{n}.ogg'
+                       for name, (_, files) in kenney_sounds.LANDINGS.items() for n in range(1, len(files) + 1)]
+
+    def test_every_take_is_there_and_credited(self):
+        credits = (self.sounds / 'CREDITS.md').read_text(encoding='utf-8')
+        self.assertEqual([f for f in self.files if not (self.sounds / f).exists()], [], 'run tools/kenney_sounds.py')
+        self.assertEqual([f for f in self.files if f'`{f}`' not in credits], [], 'list it in godot/sounds/CREDITS.md')
+        self.assertTrue((self.sounds / 'kenney-license.txt').exists())
+        stray = [f.name for f in self.sounds.glob('*_take*.*') if f.suffix != '.import' and f.name not in self.files]
+        self.assertEqual(stray, [], 'a take that tools/kenney_sounds.py no longer makes')
+
+    def test_scripts_dont_overwrite_recordings(self):
+        made = ''.join(f.read_text(encoding='utf-8') for f in [ROOM_SOUNDS.parent / 'make_sounds.py', *ROOM_SOUNDS.glob('*.py')])
+        self.assertEqual([f for f in self.files if f"write('{f}'" in made], [], "mark it replaced('<name>.wav', ...)")
+
+    def test_no_peak_above_minus_1_dbfs(self):
+        import kenney_sounds
+        if kenney_sounds.np is None or not shutil.which('ffmpeg'):
+            self.skipTest('needs numpy and ffmpeg')
+        loud = {f: round(20 * math.log10(kenney_sounds.true_peak(self.sounds / f)), 2) for f in self.files}
+        self.assertEqual({f: db for f, db in loud.items() if db >= -1.0}, {}, 'true peak in dBFS: run tools/kenney_sounds.py')
 
 
 class RoomSounds(unittest.TestCase):

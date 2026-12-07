@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from make_sounds import RATE, after, bell, click, write  # noqa: E402
+from make_sounds import RATE, after, bell, click, replaced  # noqa: E402
 
 
 def jingle(seconds: float, rng: random.Random) -> list[float]:
@@ -29,10 +29,10 @@ def jingle(seconds: float, rng: random.Random) -> list[float]:
 if __name__ == '__main__':
     rng = random.Random(1990)
     # The dimmer knob passing a step: a small, soft tick.
-    write('dimmer_click.wav', click(0.03, 2200, 200, 0.3, rng))
+    replaced('dimmer_click.wav', click(0.03, 2200, 200, 0.3, rng))
     # The chandelier knocked: its glass drops jingle.
-    write('chandelier_jingle.wav', jingle(0.9, rng))
+    replaced('chandelier_jingle.wav', jingle(0.9, rng))
     # A glass door of the china hutch swinging shut: a light wooden knock, then its pane chinks.
-    write('hutch_glass_shut.wav', after(click(0.07, 330, 60, 0.3, rng), bell(0.35, 3100, 16), 0.012))
+    replaced('hutch_glass_shut.wav', after(click(0.07, 330, 60, 0.3, rng), bell(0.35, 3100, 16), 0.012))
     # A wooden cupboard door of the hutch shutting: a dull knock and the catch.
-    write('hutch_door_shut.wav', after(click(0.09, 210, 50, 0.3, rng), click(0.03, 1400, 170, 0.3, rng), 0.03))
+    replaced('hutch_door_shut.wav', after(click(0.09, 210, 50, 0.3, rng), click(0.03, 1400, 170, 0.3, rng), 0.03))

@@ -81,7 +81,7 @@ None.
 
 ## Sounds
 
-All made by `tools/sounds/half-bath.py`.
+Made by `tools/sounds/half-bath.py`, except `toilet_clack` and `paper_rustle`, which are now Kenney recordings (`godot/sounds/CREDITS.md`).
 
 | Sound | What it is |
 |---|---|
