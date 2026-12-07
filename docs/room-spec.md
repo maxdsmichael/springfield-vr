@@ -157,7 +157,7 @@ Smaller things a part can have:
          "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [0, 1, 0]}}]
 ```
 
-A part the game never had, or drew too roughly to use. `shape` is `box`, `ball`, or `round` (a short cylinder whose flat face looks along `axis`). It fills `box`, in room metres, in `colour`. A `round` can have a `mark`: a stripe from its middle to its rim in that colour, so a dial is seen to turn. An added part can be anything a split part can: a `knob`, a `button`, a `hinge`, `loose`.
+A part the game never had, or drew too roughly to use. `shape` is `box`, `ball`, `round` (a short cylinder whose flat face looks along `axis`), or `ring` (a round with a hole through it, also looking along `axis`: a towel ring, a toilet seat). A ring's `hole` is how much of its width the hole takes, 0.6 if you leave it out. It fills `box`, in room metres, in `colour`. A `round` can have a `mark`: a stripe from its middle to its rim in that colour, so a dial is seen to turn. An added part can be anything a split part can: a `knob`, a `button`, a `hinge`, `loose`.
 
 ### Taps
 

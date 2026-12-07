@@ -123,11 +123,13 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
     for part in prop.get('add', []):
         pw = f'{where} add "{part.get("name")}"'
         check_keys(p, pw, part, {'name', 'shape', 'box', 'colour'}, {'axis', 'mark', 'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth',
-                                                                     'material', 'mass', 'pivot', 'on', 'span', 'vessel', 'rail'})
-        p.need(part.get('shape') in ('box', 'round', 'ball'), pw, 'shape must be "box", "round" or "ball"')
+                                                                     'material', 'mass', 'pivot', 'on', 'span', 'vessel', 'rail', 'hole'})
+        p.need(part.get('shape') in ('box', 'round', 'ball', 'ring'), pw, 'shape must be "box", "round", "ball" or "ring"')
         p.need(HEX.match(str(part.get('colour'))), pw, 'colour must look like #A1B2C3')
-        p.need(('axis' in part) == (part.get('shape') == 'round') and ('axis' not in part or is_point(part['axis'])), pw,
-               'a "round" needs "axis" [x,y,z], the way its flat face looks; other shapes take none')
+        p.need(('axis' in part) == (part.get('shape') in ('round', 'ring')) and ('axis' not in part or is_point(part['axis'])), pw,
+               'a "round" or a "ring" needs "axis" [x,y,z], the way its flat face looks; other shapes take none')
+        p.need('hole' not in part or (part.get('shape') == 'ring' and is_number(part['hole']) and 0 < part['hole'] < 1), pw,
+               '"hole" is how much of the width of a "ring" its hole takes, between 0 and 1')
         p.need('mark' not in part or (part.get('shape') == 'round' and HEX.match(str(part['mark']))), pw, '"mark" is a colour, on a "round"')
     for part in prop.get('split', []) + prop.get('add', []):
         added = 'shape' in part
