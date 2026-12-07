@@ -319,6 +319,13 @@ def check_room(name: str, models: dict) -> Problems:
         p.need(is_box(c.get('box')) and c.get('face') in WALLS, cw, 'a cupboard needs a "box" [[x,y,z],[x,y,z]] and a "face": the side its doors are on')
         for key in ('doors', 'drawers'):
             p.need(isinstance(c.get(key, 0), int) and c.get(key, 0) >= 0, cw, f'"{key}" is how many: 0, 1, 2...')
+        if is_box(c.get('box')) and isinstance(c.get('doors', 0), int) and isinstance(c.get('drawers', 0), int) and c.get('drawers', 0) > 0:
+            (_, _, z0), (_, _, z1) = c['box']
+            face = z1 - z0 - 0.05 - (0.10 if z0 < 0.05 else 0.0)   # the front, inside its margins and above a kick board
+            if c.get('doors', 0):
+                p.need(face - 0.16 * c['drawers'] >= 0.15, cw, f'{c["drawers"]} drawers of 16 cm leave no room for the doors below them: make it taller, or have fewer drawers')
+            else:
+                p.need(face / c['drawers'] >= 0.08, cw, f'{c["drawers"]} drawers are each under 8 cm tall: make it taller, or have fewer drawers')
     names = [x.get('name') for x in spec.get('props', [])]
     for n in {n for n in names if names.count(n) > 1}:
         p.append(f'{where}: two props are called "{n}"')

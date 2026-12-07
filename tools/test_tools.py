@@ -126,6 +126,22 @@ class Validate(unittest.TestCase):
         self.assertTrue(any('tag must be' in p for p in problems))
         self.assertTrue(any('unknown key "colur"' in p for p in problems))
 
+    def test_too_many_drawers_are_reported(self):
+        spec = json.loads((validate.ROOMS / 'gym' / 'spec.json').read_text(encoding='utf-8'))
+        with tempfile.TemporaryDirectory() as rooms, mock.patch.object(validate, 'ROOMS', Path(rooms)):
+            (Path(rooms) / 'gym').mkdir()
+            self.assertEqual(self.check(spec, rooms), [])
+            spec['cupboards'][0]['drawers'] = 4   # a base unit with doors: 64 cm of drawers in 87 cm
+            spec['cupboards'][2]['drawers'] = 9   # the chest: drawers 7 cm tall
+            problems = self.check(spec, rooms)
+        self.assertTrue(any('base' in p and 'no room for the doors' in p for p in problems), problems)
+        self.assertTrue(any('chest' in p and 'under 8 cm' in p for p in problems), problems)
+
+    @staticmethod
+    def check(spec: dict, rooms: str) -> list:
+        (Path(rooms) / 'gym' / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
+        return list(validate.check_room('gym', validate.load_models()))
+
     def test_a_spin_is_checked(self):
         spec = json.loads((validate.ROOMS / 'gym' / 'spec.json').read_text(encoding='utf-8'))
         wheel = next(prop for prop in spec['props'] if prop['name'] == 'wheel')
