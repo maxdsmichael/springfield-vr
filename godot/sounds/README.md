@@ -21,6 +21,20 @@ Most are made from scratch by [tools/make_sounds.py](../../tools/make_sounds.py)
 | `spin_click` | A ratchet's tick as something that spins passes each of its teeth: a tick-tick turning slowly, a buzz turning fast ([lib/interact/spin.gd](../lib/interact/spin.gd)) | make_sounds.py |
 | `tv_static` | Snow on the television | make_sounds.py |
 | `water_run` | Running water. It loops | [Faucet water into sink](https://commons.wikimedia.org/wiki/File:Faucet_water_into_sink.ogg) by stephan, from PDSounds, public domain: three seconds of it, its end faded into its start so it loops, mono |
+| `skateboard_roll`, `toy_chest_creak`, `toy_chest_thud` | Bart's room's sounds: see the Sounds list on [its sheet](../../rooms/barts-room/sheet.md) | [tools/sounds/barts-room.py](../../tools/sounds/barts-room.py) |
+| `dryer_run`, `laundry_done`, `laundry_drum`, `laundry_shut`, `washer_run` | The basement's sounds: see the Sounds list on [its sheet](../../rooms/basement/sheet.md) | [tools/sounds/basement.py](../../tools/sounds/basement.py) |
+| `mirror_cabinet_open`, `mirror_cabinet_shut`, `shower_curtain_rings` | The kids' bathroom's sounds: see the Sounds list on [its sheet](../../rooms/bathroom/sheet.md) | [tools/sounds/bathroom.py](../../tools/sounds/bathroom.py) |
+| `chandelier_jingle`, `dimmer_click`, `hutch_door_shut`, `hutch_glass_shut` | The dining room's sounds: see the Sounds list on [its sheet](../../rooms/dining-room/sheet.md) | [tools/sounds/dining-room.py](../../tools/sounds/dining-room.py) |
+| `doorbell_ding`, `doorbell_dong` | The front hall's sounds: see the Sounds list on [its sheet](../../rooms/front-hall/sheet.md) | [tools/sounds/front-hall.py](../../tools/sounds/front-hall.py) |
+| `garage_door_clunk`, `garage_door_hum`, `garage_door_thud` | The garage's sounds: see the Sounds list on [its sheet](../../rooms/garage/sheet.md) | [tools/sounds/garage.py](../../tools/sounds/garage.py) |
+| `paper_rustle`, `paper_tear`, `toilet_clack`, `toilet_flush`, `toilet_refill` | The half bath's sounds: see the Sounds list on [its sheet](../../rooms/half-bath/sheet.md) | [tools/sounds/half-bath.py](../../tools/sounds/half-bath.py) |
+| `lisa_book_shelve`, `lisa_book_slide`, `lisa_globe_tick`, `sax_note` | Lisa's room's sounds: see the Sounds list on [its sheet](../../rooms/lisas-room/sheet.md) | [tools/sounds/lisas-room.py](../../tools/sounds/lisas-room.py) |
+| `mantel_clock_tick`, `piano_c2`, `piano_c6`, `piano_lid_shut` | The living room's sounds: see the Sounds list on [its sheet](../../rooms/living-room/sheet.md) | [tools/sounds/living-room.py](../../tools/sounds/living-room.py) |
+| `pacifier_squeak`, `xylophone_c5` | Maggie's room's sounds: see the Sounds list on [its sheet](../../rooms/maggies-room/sheet.md) | [tools/sounds/maggies-room.py](../../tools/sounds/maggies-room.py) |
+| `drain_gurgle`, `drain_lever`, `duck_plop`, `duck_squeak` | Homer and Marge's bathroom's sounds: see the Sounds list on [its sheet](../../rooms/parents-bathroom/sheet.md) | [tools/sounds/parents-bathroom.py](../../tools/sounds/parents-bathroom.py) |
+| `alarm_clock_buzz`, `alarm_clock_click` | Homer and Marge's bedroom's sounds: see the Sounds list on [its sheet](../../rooms/parents-bedroom/sheet.md) | [tools/sounds/parents-bedroom.py](../../tools/sounds/parents-bedroom.py) |
+| `punching_bag_thump`, `toy_box_creak`, `toy_box_shut` | The rumpus room's sounds: see the Sounds list on [its sheet](../../rooms/rumpus-room/sheet.md) | [tools/sounds/rumpus-room.py](../../tools/sounds/rumpus-room.py) |
+| `picture_knock` | The upstairs hall's sounds: see the Sounds list on [its sheet](../../rooms/upstairs-hall/sheet.md) | [tools/sounds/upstairs-hall.py](../../tools/sounds/upstairs-hall.py) |
 
 ## Replacing one with a recording
 
