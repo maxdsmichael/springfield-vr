@@ -69,7 +69,7 @@ func _machine(t: Node, name: String, door_name: String, drum_name: String, dial_
 	var edge := _free_edge(door)
 	var away := Vector3(0, 0.15, 0.25)   # up and south, out in front of the machine
 	var lid := door.part.name.ends_with("lid")
-	var clear := Vector3(0, 0.3, 0.2) if lid else Vector3(-0.3, 0.1, 0.35)   # off its face, not across it: west of the open door
+	var clear := Vector3(0, 0.3, 0) if lid else Vector3(-0.3, 0.1, 0.35)   # off its face, not across it: straight up off a lid's top, west of an open door
 	await t._go(t.left, edge + away)
 	await t._go(t.left, edge)
 	await t._grip(t.left, true)

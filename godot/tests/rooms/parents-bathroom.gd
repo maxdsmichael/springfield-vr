@@ -274,7 +274,8 @@ func _cabinet(t: Node) -> void:
 	await t._frames(20)
 	t.check("it swings open into the room and stays (%.0f degrees), with a click" % rad_to_deg(door.angle()),
 			absf(rad_to_deg(door.angle()) - 95) < 8 and _played("mirror_cabinet_open", since) == 1)
-	await t._go(t.left, t.left.global_position + Vector3(-0.2, 0, 0.35))   # back out to the south, clear of the open door
+	await t._go(t.left, t.left.global_position + Vector3(-0.2, 0, 0))   # off the open door's free edge, to the west...
+	await t._go(t.left, t.left.global_position + Vector3(0, 0, 0.35))   # ...then out to the south. Straight there would cut the door's edge and push it
 	t.check("the hand let go, the door stays open (%.0f degrees)" % rad_to_deg(door.angle()), rad_to_deg(door.angle()) > 85)
 
 	var home := spray.body.global_position

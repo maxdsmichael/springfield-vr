@@ -131,9 +131,10 @@ func _toy_box(t: Node) -> void:
 	await t._go(t.left, front)
 	await t._grip(t.left, true)
 	t.check("a hand takes the lid by its front edge", lid.holder == t.left)
+	var creaks: int = box.creaks   # counted from here: another test (door-hands) may have lifted it already
 	await t._swing(t.left, lid, front, 80)
 	t.check("the lid lifts with the hand (%.0f degrees)" % rad_to_deg(lid.angle()), absf(rad_to_deg(lid.angle()) - 80) < 8)
-	t.check("with a creak", box.creaks == 1)
+	t.check("with a creak", box.creaks - creaks == 1)
 	await t._swing(t.left, lid, front, 120, 80)
 	t.check("it opens no further than its stop, upright by the wall (%.0f degrees)" % rad_to_deg(lid.angle()), rad_to_deg(lid.angle()) < 88)
 	var top: AABB = lid.part.global_transform * (lid.part as MeshInstance3D).get_aabb()
@@ -178,12 +179,13 @@ func _toy_box(t: Node) -> void:
 	await t._go(t.left, open_front)
 	await t._grip(t.left, true)
 	t.check("a hand takes the open lid", lid.holder == t.left)
+	var thuds: int = box.thuds
 	await t._swing(t.left, lid, front, 0, rad_to_deg(lid.angle()))   # down to shut: it stops a little short, on the hand
 	await t._grip(t.left, false)
 	await t._go(t.left, front + Vector3(-0.3, 0, 0))   # straight out from its front edge
 	await t._frames(60)
 	t.check("let go nearly shut, the lid closes (%.1f degrees)" % rad_to_deg(lid.angle()), absf(lid.angle()) < 0.01)
-	t.check("with a thud", box.thuds == 1)
+	t.check("with a thud", box.thuds - thuds == 1)
 
 
 # A block thrown at the bag strikes it: the bag thumps and moves a little.
