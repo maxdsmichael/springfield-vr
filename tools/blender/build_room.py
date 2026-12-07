@@ -16,6 +16,7 @@ Every object carries custom properties that end up as glTF extras, which the app
     solid      false for flat things you walk over (rugs); the app gives them no body collision
     closed     true for shut boxes (a fridge, a cupboard): hands meet one solid box, not the exact shell
     hinge, swing, door, handle   a door in a doorway: its hinge line, how far it opens, where it starts, its knobs
+    slide, shapes   a drawer or a sliding door: the way it runs, how far, how much is hidden when shut; the boxes it is made of
     behaviour  the godot/behaviours/<name>.gd script that runs this prop, if any
 """
 import json
@@ -40,6 +41,12 @@ KNOB_HEIGHT = 0.95   # the middle of a knob, off the floor
 BACKSET = 0.065      # from the door's free edge to the middle of its knob
 LOCK_ABOVE = 0.15    # the thumb-turn sits this far above the knob
 ARC = 16             # pieces in a round top's half circle
+# A cupboard's drawers (docs/room-spec.md, "Built-in furniture"), in metres
+DRAWER_ROW = 0.16    # how tall each drawer is, above a cupboard's doors
+DRAWER_WALL = 0.012  # its sides, back and bottom
+DRAWER_DEEP = 0.5    # its box is as deep as the carcass allows, up to this
+DRAWER_OUT = 0.75    # it runs out this share of its depth
+SLIDE_SHAPES = 12    # a sliding part of up to this many loose pieces is felt piece by piece (a drawer is open at the top)
 CREASE = 30          # degrees: on model props, edges sharper than this stay sharp, the rest are smoothed
 
 
@@ -438,6 +445,20 @@ def link_part(scene, ob, piece: dict, prop: dict, part) -> None:
         h = piece['hinge']
         child['hinge'] = [c for p in h['line'] for c in Vector(p) - origin - centre]
         child['swing'] = [h.get('min', 0), h['max']]
+    if 'slide' in piece:
+        slide_extras(child, piece['slide'])
+
+
+def slide_extras(ob, s: dict) -> None:
+    """A part that runs in a straight line (godot/lib/interact/slide.gd): the way it opens, how far, and
+    how much of it is hidden in the furniture when shut. Hands and loose things feel the box round each
+    of its loose pieces, so a drawer made of a front, sides and a bottom is open at the top and things
+    can lie in it. With too many pieces, one box round it all."""
+    ob['slide'] = [*s['axis'], s['max'], s.get('inside', 0.0)]
+    pieces = loose_pieces(ob.data)
+    if 1 < len(pieces) <= SLIDE_SHAPES:
+        boxes = [bounds([ob.data.vertices[v].co for f in faces for v in ob.data.polygons[f].vertices]) for faces in pieces]
+        ob['shapes'] = [round(c, 4) for lo, hi in boxes for c in (*lo, *hi)]
 
 
 def swap_textures(spec: dict, room_dir: str) -> None:
@@ -781,7 +802,8 @@ def build_doors(scene, spec: dict, report: dict) -> None:
 
 def build_fitted(scene, spec: dict, report: dict) -> None:
     """Plain boxes ("boxes") and cupboards with doors ("cupboards"). A cupboard is a carcass, a recessed
-    kick board if it stands on the floor, and doors across its "face" side. Each door has its origin on
+    kick board if it stands on the floor, and doors across its "face" side, with drawers above them or
+    drawers alone. Each door has its origin on
     its hinge edge so the app can swing it. Doors pair up: hinges outside, knobs where they meet."""
     M = {k: flat_material('fitted ' + k, v) for k, v in spec['colours'].items()}
 
@@ -812,11 +834,18 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
             k0 = front - out * 0.05 + along * a0
             k1 = (lo if positive else hi).dot(out) * out + along * a1 + Vector((0, 0, kick))
             link(scene, c['name'] + ' kick', box_mesh('kick', *bounds([k0, k1]), M['kick']), kind='trim', tag='fixed', solid=True)
+        rows = c.get('drawers', 0)
         n = c.get('doors', 0)
+        z_top = hi.z - 0.025
+        row = DRAWER_ROW if n else (z_top - lo.z - kick - 0.025) / max(rows, 1)   # alone, drawers fill the face
+        depth = min(abs((hi - lo).dot(out)) - 0.04, DRAWER_DEEP)
+        for r in range(rows):   # from the top down
+            build_drawer(scene, '%s drawer %d' % (c['name'], r + 1), M, front, along, out,
+                         a0 + 0.012, a1 - 0.012, z_top - (r + 1) * row + 0.006, z_top - r * row - 0.006, depth)
         for i in range(n):
             w = (a1 - a0) / n
             d0, d1 = a0 + i * w + 0.012, a0 + (i + 1) * w - 0.012
-            z0, z1 = lo.z + kick + 0.025, hi.z - 0.025
+            z0, z1 = lo.z + kick + 0.025, z_top - rows * row
             hinge_low = i % 2 == 0 or (i == n - 1 and n % 2 == 1)
             hinge = d0 if hinge_low else d1
             knob = d1 - 0.05 if hinge_low else d0 + 0.05
@@ -844,6 +873,40 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
             up = 1.0 if away.cross(out).z > 0 else -1.0
             link(scene, '%s door %d' % (c['name'], i + 1), me, hinge_point, kind='part', tag='moves', solid=True,
                  hinge=[0.0, 0.0, 0.0, 0.0, 0.0, up], swing=[0, 110])
+
+
+def build_drawer(scene, name: str, M: dict, front: Vector, along: Vector, out: Vector,
+                 d0: float, d1: float, z0: float, z1: float, depth: float) -> None:
+    """One drawer of a cupboard: a front with a pull on it, and an open box behind the front that slides
+    out of the carcass along `out`. `front` is on the carcass's face; d0, d1 are along it, z0, z1 up."""
+    def at(a, o, z):   # along the face, out from it, up
+        return front + along * a + out * o + Vector((0, 0, z))
+    mid, middle = (d0 + d1) / 2, (z0 + z1) / 2
+    pull = min(0.05, (d1 - d0) / 4)
+    t = DRAWER_WALL
+    s0, s1 = d0 + 0.02, d1 - 0.02           # its box's sides, just inside the carcass's
+    b0, b1 = z0 + 0.015, z1 - 0.025         # its bottom, and the tops of its sides
+    pieces = [((d0, 0, z0), (d1, 0.018, z1), 0),                                       # the front
+              ((mid - pull, 0.018, middle - 0.01), (mid + pull, 0.04, middle + 0.01), 1),   # its pull
+              ((s0, -depth, b0), (s0 + t, 0, b1), 2), ((s1 - t, -depth, b0), (s1, 0, b1), 2),   # its sides
+              ((s0 + t, -depth + t, b0), (s1 - t, 0, b0 + t), 2),                     # its bottom
+              ((s0 + t, -depth, b0), (s1 - t, -depth + t, b1), 2)]                    # its back
+    origin = at(mid, 0, middle)
+    b = bmesh.new()
+    for p0, p1, material_index in pieces:
+        lo, hi = bounds([at(*p0) - origin, at(*p1) - origin])
+        made = bmesh.ops.create_cube(b, size=1.0)['verts']
+        bmesh.ops.scale(b, vec=hi - lo, verts=made)
+        bmesh.ops.translate(b, vec=(lo + hi) / 2, verts=made)
+        for f in {f for v in made for f in v.link_faces}:
+            f.material_index = material_index
+    me = bpy.data.meshes.new(name)
+    b.to_mesh(me)
+    b.free()
+    for key in ('door', 'knob', 'cabinet'):
+        me.materials.append(M[key])
+    ob = link(scene, name, me, origin, kind='part', tag='moves', solid=True)
+    slide_extras(ob, {'axis': list(out), 'max': round(DRAWER_OUT * depth, 3), 'inside': depth})
 
 
 # ---------- output ----------
