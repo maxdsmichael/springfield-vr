@@ -42,6 +42,15 @@ main.gd ── Settings (settings.gd) ── the menu (menu.gd)
 - **lib/room_view.gd** draws only the rooms you can see, and lets the rooms nobody is near rest (below).
 - **player.gd** builds the XR Tools rig. Collision hands stop at surfaces. Leaning lets your real body pass through furniture but not walls. It also does "Find my floor".
 
+### The settings panel
+
+- **settings.gd** lists the settings: each has a name, its choices, a default and a `group`. The choices are saved between launches. To add a setting, add it there with a group; main.gd's `_apply_settings` (or the setting's own code) makes it do something.
+- **menu.gd** draws the panel. It is an ordinary 2D screen, 1440 by 1040 pixels, which Godot XR Tools shows in the room (Viewport2Din3D): 1.2 m wide, a metre in front of you and a little below your eyes, drawn over the room so furniture never cuts through it. You point with the right hand's laser and pull the trigger. The laser stops where it meets the panel and is drawn over it, and a ring marks the spot.
+- The look is the cartoon's, drawn in code with no pictures: a blue sky with soft clouds (`shaders/menu_sky.gdshader`), the title in chunky yellow letters, and boxes, tags and buttons with thick ink outlines and round corners, in the house's colours ([style.md](style.md), "Settings panel"). A button the laser is on turns orange and swells a little; clicked, it sinks into its shadow.
+- The settings come in boxes by group, the first half of the boxes in the left column. Values too long for their box are written smaller. Names wrap onto a second line.
+- **The font** is one setting, `FONT` at the top of menu.gd. It is empty for now, which means Godot's own font, made bolder. To use a cartoon font, put its file (OFL or CC0, with its licence beside it) in `godot/fonts/` and give its path there.
+- `godot/tests/rooms/menu.gd` checks that every button is whole on the panel with room to spare, every value fits its box and every name fits on two lines. Add a setting and run it: `--room menu`.
+
 ### Drawing only what can be seen
 
 The whole house is loaded at once, but the headset draws only what you could see. This is the "rooms and portals" way games do it.

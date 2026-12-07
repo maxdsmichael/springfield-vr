@@ -68,6 +68,10 @@ func _ready() -> void:
 # --hand 1.5,1.4,1.93 puts the right hand there open instead, its index fingertip on that point: a button or a
 # pull chain the fingertip is in is pushed, and stays pushed for the picture. --turn turns it too.
 # --to 5.6,4.6,1 then moves the hand there over a second: a hand through a curtain.
+# --menu opens the settings panel where the headset would put it for an eye at --eye looking toward --look.
+# --hover 0.9,0.3 points the right hand's laser at that spot on it (0 to 1 across, 0 to 1 down), so the
+# shot shows the laser and what it lights up. --near 0.5 takes the picture from that many metres in front of
+# the panel, straight on. --panel C:/somewhere/panel.png also saves the panel's own flat picture.
 func _dev_shot() -> void:
 	var args := OS.get_cmdline_user_args()
 	if not "--shot" in args:
@@ -107,8 +111,22 @@ func _dev_shot() -> void:
 	add_child(camera)
 	camera.look_at_from_position(point.call("--eye"), point.call("--look"))
 	camera.make_current()
+	if "--menu" in args:
+		_show_menu(true)
+		_place_menu(camera.global_transform)
+		if "--hover" in args:   # the right hand below and to the right of the eye, its laser on that spot
+			var f: PackedFloat64Array = value.call("--hover").split_floats(",")
+			var spot := menu.global_transform * Vector3((f[0] - 0.5) * menu.screen_size.x, (0.5 - f[1]) * menu.screen_size.y, 0)
+			var hand := camera.global_transform * Vector3(0.18, -0.3, -0.3)
+			var aim := Transform3D(Basis.looking_at(spot - hand), hand)   # where the laser's own ray should be
+			var ray: Node3D = player.pointer.get_node("RayCast")
+			player.right.global_transform = aim * (player.right.global_transform.affine_inverse() * ray.global_transform).affine_inverse()
+		if "--near" in args:
+			camera.look_at_from_position(menu.global_transform * Vector3(0, 0, float(value.call("--near"))), menu.global_position)
 	await get_tree().create_timer(float(value.call("--after")) if "--after" in args else 0.5).timeout
 	get_viewport().get_texture().get_image().save_png(value.call("--shot"))
+	if "--panel" in args:
+		menu.get_node("Viewport").get_texture().get_image().save_png(value.call("--panel"))
 	get_tree().quit()
 
 
@@ -143,11 +161,14 @@ func _apply_settings() -> void:
 
 func _build_menu() -> void:
 	menu = load(Player.XRT + "objects/viewport_2d_in_3d.tscn").instantiate()
-	menu.screen_size = Vector2(0.8, 1.0275)   # each row of the panel is 66 pixels
-	menu.viewport_size = Vector2(640, 822)
+	# 1.2 m wide, a metre away: about 62 degrees of your view across, so all of it is in sight at once,
+	# and its text is big. 1200 pixels a metre is about as sharp as the headset shows at that distance.
+	menu.viewport_size = Menu.SIZE
+	menu.screen_size = Vector2(1.2, 1.2 * Menu.SIZE.y / Menu.SIZE.x)
 	menu.scene = load("res://menu.tscn")
 	var on_top := StandardMaterial3D.new()   # the panel is drawn over the room, so furniture never cuts through it
 	on_top.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	on_top.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # its corners are round: outside them is clear
 	on_top.no_depth_test = true
 	on_top.render_priority = 10
 	menu.material = on_top
@@ -162,6 +183,9 @@ func _build_menu() -> void:
 	panel.tidy.connect(func():
 		grabber.release_all()
 		house.tidy())
+	menu.pointer_event.connect(func(event: XRToolsPointerEvent):
+		if event.event_type == XRToolsPointerEvent.Type.EXITED:
+			panel.pointer_left())
 	panel.closed.connect(_show_menu.bind(false))
 	_show_menu(false)
 
@@ -172,14 +196,17 @@ func _show_menu(on: bool) -> void:
 	player.pointer.enabled = on
 	player.pointer.visible = on   # its laser line otherwise stays drawn
 	grabber.resting.assign([player.right] if on else [])   # its trigger is choosing in the menu, not grabbing
-	if on:   # a metre in front of you, a little below your eyes, facing you
-		var eyes := player.head.global_position
-		var facing := player.head.global_transform.basis
-		var ahead := Vector3(-facing.z.x, 0, -facing.z.z).normalized()
-		menu.global_position = eyes + ahead - Vector3(0, 0.15, 0)
-		menu.look_at(eyes, Vector3.UP, true)
+	if on:
+		_place_menu(player.head.global_transform)
 	else:
 		settings.save()
+
+
+# A metre in front of the eye, a little below it, facing it.
+func _place_menu(eye: Transform3D) -> void:
+	var ahead := Vector3(-eye.basis.z.x, 0, -eye.basis.z.z).normalized()
+	menu.global_position = eye.origin + ahead - Vector3(0, 0.15, 0)
+	menu.look_at(eye.origin, Vector3.UP, true)
 
 
 func _process(dt: float) -> void:
