@@ -295,6 +295,10 @@ Check these in the headset after changing anything about grabbing. They describe
 - Push the doorbell by the front door: the chime above it rings "ding" as the button goes in and "dong" as it comes out.
 - Take a jacket off its peg by the front door: it comes away in the hand and drops to the floor. "Tidy the room" hangs it back.
 
+**Garage**
+- Press the red button by the house door: the opener hums and the big door goes up its tracks, bending round onto the ceiling, and stops flat overhead with a clunk. Press again: it comes down and stops with a thud. Pressed while it moves, it stops; the next press sends it back. Throw something at the button: it presses it. "Tidy the room" shuts the door.
+- The tools come off the pegboard and the bench's backboard in the hand; "Tidy the room" hangs them back.
+
 **Light switches**
 - Touch one with a fingertip, or throw something at it: the room goes dark, or light again. The TV picture stays bright. The plate turns over, outline and all.
 
