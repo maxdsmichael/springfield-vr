@@ -53,6 +53,7 @@ func _ready() -> void:
 	await _cloth_checks()
 	await _button_checks()
 	await _lamp_checks()
+	await _door_checks()
 	_grip_checks()
 	_knob_checks()
 
@@ -405,6 +406,118 @@ func _lamp_checks() -> void:
 	app.house.free()
 	app.free()
 
+
+# A door in a doorway, as the build makes it: the gym's, loaded from the built gym (tools/build.py gym)
+# well away from everything else. A hand opens it by its knob, it latches when pushed shut, a shut door
+# stops a walking body and an open one lets it through, and its lock keeps it shut.
+func _door_checks() -> void:
+	if not ResourceLoader.exists("res://generated/gym/room.glb"):
+		print("DOOR checks skipped: the gym isn't built (python tools/build.py gym)")
+		return
+	var app := FakeApp.new()
+	add_child(app)
+	var house := app.house
+	house.position = Vector3(20, 0, 20)
+	add_child(house)
+	house._solids = Node3D.new()
+	house.add_child(house._solids)
+	house._load_room("gym", app)
+	await _frames(2)
+	var door: Door = null
+	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if h is Door:
+			door = h
+	check("the gym has a door with two knobs and a lock", door != null and door.knobs.size() == 2 and door.lock != null)
+	if door == null or door.lock == null:
+		return
+	check("it stops the body and is pushed by hands and thrown things", door.body.collision_layer & Layers.DOORS != 0 and door.body.collision_layer & Layers.MOVING != 0)
+	check("it starts shut and latched, and costs nothing standing so", absf(door.angle()) < 0.001 and door.body.freeze and not door.is_physics_processing())
+	var knob: Node3D = door.knobs.filter(func(k: Node3D) -> bool: return String(k.name).ends_with("knob"))[0]
+	var at: Vector3 = knob.global_position
+	var heard := []
+	door.shut.connect(func(): heard.append("shut"))
+	var round_to := func(degrees: float) -> Vector3:   # where the hand on the knob is with the door open that far
+		return door._pivot + Basis(door._axis, deg_to_rad(degrees)) * (at - door._pivot)
+
+	await _hold(at + Vector3(0, 0.3, 0), false, 2)
+	await _hold(at + Vector3(0, 0, -0.2), false, 2)
+	check("a hand beside the shut door, off its knob, doesn't take it", door.reach(at + Vector3(-0.3, 0, -0.05)) > door.within)
+	await _hold(at, true, 2)
+	check("a hand takes the door by its knob", door.holder == left_hand)
+	for i in 30:
+		await _hold(round_to.call(2.0 * (i + 1)), true, 1)
+	await _frames(15)
+	check("the door swings open with the hand, to %.0f degrees" % rad_to_deg(door.angle()), absf(rad_to_deg(door.angle()) - 60) < 5)
+	await _hold(round_to.call(170), true, 40)
+	check("it opens no further than its stop, is at %.0f" % rad_to_deg(door.angle()), rad_to_deg(door.angle()) < 103 and rad_to_deg(door.angle()) > 95)
+	await _hold(round_to.call(3), true, 50)
+	await _hold(round_to.call(3), false, 60)
+	check("pushed nearly shut and let go, it latches, is at %.1f" % rad_to_deg(door.angle()), absf(door.angle()) < 0.001 and door.body.freeze and heard == ["shut"])
+	await _hold(at + Vector3(0, 0, -0.4), false, 2)
+
+	# A body walking south at the doorway: the shut door stops it; open, it walks on into the alcove.
+	var walker := CharacterBody3D.new()
+	walker.collision_layer = 1 << 19   # the player's body, as XR Tools has it
+	walker.collision_mask = 1023
+	var capsule := CollisionShape3D.new()
+	capsule.shape = CapsuleShape3D.new()
+	capsule.shape.radius = 0.12
+	capsule.shape.height = 1.6
+	walker.add_child(capsule)
+	add_child(walker)
+	var start := Vector3(at.x - 0.3, 0.85, at.z - 0.6)
+	var walk := func(frames: int) -> void:
+		for i in frames:
+			await get_tree().physics_frame
+			walker.velocity = Vector3(0, 0, 1.2)
+			walker.move_and_slide()
+	walker.global_position = start
+	await walk.call(80)
+	var face := door.body.global_position.z   # the door's face toward the gym... and its hinge
+	check("a shut door stops the walking body (it is %.2f m short of the doorway's far side)" % (at.z + 0.1 - walker.global_position.z), walker.global_position.z < at.z + 0.05)
+	door.set_angle(deg_to_rad(95.0))
+	walker.global_position = start
+	await walk.call(80)
+	check("through an open one it walks on (%.2f m past the door)" % (walker.global_position.z - face), walker.global_position.z > face + 0.5)
+	walker.queue_free()
+
+	# The lock: a thumb-turn above the knob. Turned, it keeps the shut door shut; turned back, it opens.
+	door.set_angle(0.0)
+	await _frames(2)
+	var lock := door.lock
+	var turn_axis: Vector3 = ((lock.part.get_parent() as Node3D).global_basis * (lock._rest * lock.axis)).normalized()
+	var twist := func(degrees: float) -> void:
+		left_hand.global_basis = Basis.IDENTITY
+		await _hold(lock.part.global_position, true, 3)
+		left_hand.global_basis = Basis(turn_axis, deg_to_rad(degrees))
+		await _frames(3)
+		await _hold(lock.part.global_position, false, 2)
+		left_hand.global_basis = Basis.IDENTITY
+	left_hand.global_position = lock.part.global_position
+	check("a hand at the thumb-turn takes the thumb-turn, not the door", grabber.nearest(left_hand) == lock)
+	await twist.call(70)
+	check("the thumb-turn turns to locked (%.0f degrees)" % rad_to_deg(lock.angle), door.locked() and is_equal_approx(lock.angle, lock.high))
+	await _hold(at, true, 2)
+	check("the locked door's knob is still taken", door.holder == left_hand)
+	for i in 30:
+		await _hold(round_to.call(2.0 * (i + 1)), true, 1)
+	check("but the door stays shut (%.1f degrees)" % rad_to_deg(door.angle()), absf(door.angle()) < 0.001 and door.body.freeze)
+	await _hold(round_to.call(60), false, 2)
+	await _hold(at + Vector3(0, 0, -0.4), false, 2)
+	await twist.call(-70)
+	check("turned back, it is unlocked (%.0f degrees)" % rad_to_deg(lock.angle), not door.locked())
+	await _hold(at, true, 2)
+	for i in 20:
+		await _hold(round_to.call(2.0 * (i + 1)), true, 1)
+	await _frames(10)
+	check("and the door opens again (%.0f degrees)" % rad_to_deg(door.angle()), rad_to_deg(door.angle()) > 30)
+	await _hold(round_to.call(40), false, 2)
+	await twist.call(0)
+	lock.turn_to(lock.high)
+	door.tidy()
+	check("tidying shuts it and unlocks it", absf(door.angle()) < 0.001 and not door.locked())
+	house.queue_free()
+	app.queue_free()
 
 func _knob_checks() -> void:
 	var at := Vector3(9, 1, 9)
