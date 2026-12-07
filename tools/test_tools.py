@@ -155,6 +155,23 @@ class Validate(unittest.TestCase):
         self.assertTrue(any('spin needs "axis"' in p for p in problems))
         self.assertTrue(any('a part that spins must be a "moving " part' in p for p in problems))
 
+    def test_backdrops_and_doors_on_parts_are_checked(self):
+        spec = json.loads((validate.ROOMS / 'kitchen-hallway' / 'spec.json').read_text(encoding='utf-8'))
+        self.assertEqual(validate.check_room('kitchen-hallway', validate.load_models()), [])
+        back = next(op for op in spec['openings'] if 'backdrop' in op)
+        back['open'] = True                      # a backdrop is for an opening into nothing yet
+        door = next(prop for prop in spec['props'] if prop['name'] == 'basement door')
+        leaf, knob = door['add'][0], door['add'][1]
+        leaf['hinge']['door'] = 200              # further open than it can go
+        knob['on'] = 'moving basement door knob beyond'   # a part that doesn't move
+        with tempfile.TemporaryDirectory() as rooms, mock.patch.object(validate, 'ROOMS', Path(rooms)):
+            (Path(rooms) / 'kitchen-hallway').mkdir()
+            (Path(rooms) / 'kitchen-hallway' / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
+            problems = list(validate.check_room('kitchen-hallway', validate.load_models()))
+        self.assertTrue(any('"backdrop"' in p for p in problems), problems)
+        self.assertTrue(any('hinge needs' in p for p in problems), problems)
+        self.assertTrue(any('"on" names' in p for p in problems), problems)
+
     def test_stairs_too_steep_to_walk_are_reported(self):
         spec = json.loads((validate.ROOMS / 'front-hall' / 'spec.json').read_text(encoding='utf-8'))
         self.assertEqual(validate.check_room('front-hall', {}), [])

@@ -119,7 +119,7 @@ A door doesn't bump into walls or other doors: its joint's limits stop it, which
 
 ### Doors
 
-A door in a doorway is a `Door` (`godot/lib/interact/door.gd`): a Hinge with a few things more, all from the spec ([room-spec.md](room-spec.md), "Doors").
+A door in a doorway is a `Door` (`godot/lib/interact/door.gd`): a Hinge with a few things more, all from the spec ([room-spec.md](room-spec.md), "Doors"). A door that isn't in a room's wall (one across the head of a flight, a closet built from boxes) is a part with `"door"` in its hinge, and its knobs ride on it ([room-spec.md](room-spec.md), "Split parts"): it is the same `Door`.
 
 - **Taken by its knob.** A hand within reach of either knob takes it. While it stands open, its free edge is a handle too. A hand on the thumb-turn takes the thumb-turn.
 - **It and the body.** The door is also on the `DOORS` layer, which the walking body always feels. Shut and latched, it stops you like a wall, and you can't lean through it. Open, it is a body on a joint, so walking into it pushes it aside (XR Tools pushes what it bumps), and swung into you it stops at you. You are never shut in: it can't latch while you stand in its way.

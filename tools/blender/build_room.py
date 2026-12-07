@@ -311,8 +311,36 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
     for piece in prop.get('split', []):
         split_off(scene, ob, piece, prop)
     for piece in prop.get('add', []):
-        link_part(scene, ob, piece, prop, shape_mesh(piece, origin))
+        if prop['tag'] == 'grabbable' and plain(piece):   # joined in, so it is carried, and felt, as one thing
+            join(me, shape_mesh(piece, origin))
+            lo, hi = bounds([v.co for v in me.vertices])
+            report['props'][prop['name']]['size'] = [round(v, 3) for v in hi - lo]
+            report['props'][prop['name']]['at'] = [round(v, 3) for v in origin + Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))]
+        else:
+            link_part(scene, ob, piece, prop, shape_mesh(piece, origin))
     print('PROP', prop['name'], 'parts', count, 'size', [round(v, 2) for v in size], 'at', [round(v, 2) for v in origin])
+
+
+def plain(piece: dict) -> bool:
+    """An added part that does nothing of its own: not moving, not loose, nothing a hand or water uses."""
+    return not piece['name'].startswith('moving ') and not set(piece) & {'loose', 'hinge', 'slide', 'spin', 'knob', 'button', 'swings', 'cloth', 'vessel'}
+
+
+def join(me, part) -> None:
+    """Add a part's faces and colours to a prop's own mesh: a broom's head to the handle the game gave."""
+    first = len(me.materials)
+    for m in part.materials:
+        me.materials.append(m)
+    b = bmesh.new()
+    b.from_mesh(me)
+    old = len(b.faces)
+    b.from_mesh(part)
+    b.faces.ensure_lookup_table()
+    for f in b.faces[old:]:
+        f.material_index += first
+    b.to_mesh(me)
+    b.free()
+    bpy.data.meshes.remove(part)
 
 
 def grow(me, origin: Vector, prop: dict) -> None:
@@ -446,6 +474,14 @@ def link_part(scene, ob, piece: dict, prop: dict, part) -> None:
         h = piece['hinge']
         child['hinge'] = [c for p in h['line'] for c in Vector(p) - origin - centre]
         child['swing'] = [h.get('min', 0), h['max']]
+        if 'door' in h:              # a door of the room's own (godot/lib/interact/door.gd): how far open it starts
+            child['door'] = h['door']
+    if 'on' in piece and not ('swings' in piece or 'cloth' in piece):   # it rides on a part that moves: a knob on a door
+        carrier = next(c for c in ob.children if c.name == piece['on'])
+        child.parent = carrier
+        child.location = centre - carrier.location   # both were placed in the prop's frame, and props don't turn
+        if 'door' in carrier:        # a hand takes the door by it
+            child['handle'] = True
     if 'slide' in piece:
         slide_extras(child, piece['slide'])
     if 'spin' in piece:              # the axis it turns freely about, how quickly it slows, its ratchet's click (godot/lib/interact/spin.gd)
@@ -532,6 +568,9 @@ def build_shell(scene, spec: dict, report: dict) -> None:
                 no_skirting.append((a0 - CASING, a1 + CASING) if 'door' in op else (a0, a1))   # a door's frame stands on the floor
                 if op.get('open'):       # the floor runs on through the wall's thickness, to meet the next room's
                     on_wall('threshold ' + op['name'], wall, a0, a1, -0.02, 0.0, 0.0, thick, M['floor'], 'floor')
+                elif 'backdrop' in op:   # behind the wall is another room's wall, or a yard not built yet: a flat panel in the doorway
+                    on_wall('threshold ' + op['name'], wall, a0, a1, -0.02, 0.0, 0.0, thick, M['floor'], 'floor')
+                    on_wall('beyond %s back' % op['name'], wall, a0, a1, 0.0, op['height'], thick - 0.03, thick - 0.01, M[op['backdrop']], 'beyond')
                 else:                    # until the room beyond exists, the arch shows a plain alcove
                     for part, (b0, b1, z0, z1, d0, d1) in (('floor', (a0 - 0.6, a1 + 0.6, -0.02, 0.0, 0.0, thick + 1.5)),
                                                          ('back', (a0 - 0.6, a1 + 0.6, 0.0, height, thick + 1.5, thick + 1.52)),
