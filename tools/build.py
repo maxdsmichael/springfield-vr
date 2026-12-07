@@ -51,7 +51,8 @@ def house_layout(rooms: list[str]) -> dict:
     A room is a box from its floor up to the floor above it, so a head on the stairs is always in one.
     A portal is a box round an opening that two rooms share, through both walls: an arch, a square
     opening or a doorway (with the door that can shut it), or a floor hole over a flight of stairs,
-    from the ceiling below to the floor above."""
+    from the ceiling below to the floor above. A window is a box round a window, through its wall:
+    looking out through it, the outside walls of other rooms can be seen."""
     specs = {room: json.loads((ROOMS / room / 'spec.json').read_text(encoding='utf-8')) for room in rooms}
     floor = {}
     for room, spec in specs.items():
@@ -61,14 +62,21 @@ def house_layout(rooms: list[str]) -> dict:
     def overlaps(a, b) -> bool:   # two [x0, y0, x1, y1] footprints share some floor
         return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
 
-    layout = {'rooms': {}, 'portals': []}
+    layout = {'rooms': {}, 'portals': [], 'windows': []}
     for room, spec in specs.items():
         ox, oy, oz, x1, y1 = floor[room]
         above = [f[2] for other, f in floor.items() if f[2] > oz + 0.5 and overlaps((ox, oy, x1, y1), (f[0], f[1], f[3], f[4]))]
         layout['rooms'][room] = godot_box((ox, oy, oz), (x1, y1, min(above) if above else oz + spec['ceiling']))
     for room, spec in specs.items():
         for op in spec['openings']:
-            if op['type'] == 'window' or not op.get('open'):
+            if op['type'] == 'window':   # a window looks out, so the outside walls of other rooms can show through it
+                axis, face, b0, b1, z, way = validate.wall_line(spec, op)
+                through = sorted([face, face + way * spec['wall_thickness']])
+                z0 = z + op['sill']
+                low, high = ([through[0], b0, z0], [through[1], b1, z0 + op['height']]) if axis == 'x' else ([b0, through[0], z0], [b1, through[1], z0 + op['height']])
+                layout['windows'].append({'room': room, 'box': godot_box(low, high)})
+                continue
+            if not op.get('open'):
                 continue
             for other, q in validate.meeting(room, spec, op, specs):
                 if other < room:   # each shared opening once, from the room whose name sorts first

@@ -8,6 +8,16 @@
 # shut door stops the view: of the room beyond it, only what is in the doorway is drawn (the door, its
 # frame, the walls round it), since that is all that shows.
 #
+# Windows look out. Where the house bends round, another room's outside wall can be seen through a
+# window. So when a window is in view, every room whose box is in the view through that window, and
+# out beyond its wall, is drawn too. The view does not go on into those rooms through their own
+# windows: each window has a sky panel just outside it, so you can't see in.
+#
+# When the view changes, what comes into view is drawn that same frame. What goes out of view stays
+# drawn for half a second, then is put away a few hundred things a frame. So one big change does not
+# make one slow frame, and a head moving back and forth at the edge of a doorway costs nothing. In the
+# same way, a room wakes the moment it is wanted, but rooms go to rest one a frame.
+#
 # Not drawn means only that: the room is still there. Its things still work, its collision is the
 # same, and what is hidden is the same frame it was. Nothing is unloaded or changed.
 #
@@ -26,24 +36,35 @@ const BEHIND := 0.1         # metres: the view is worked out from this far behin
 const XR_TAN := Vector2(2.48, 2.05)   # the headset's view to each side and up and down, as tangents: 68 and 64 degrees, wider than a Quest 3 sees, for a head turning during the frame
 const ROOMS_DEEP := 8       # the most openings looked through, one behind another
 const SHUT := 0.02          # radians: a door nearer shut than this hides what is behind it
+const WALLS := 0.35         # metres: a room's outside walls stand this far out from its box, at most
+const HIDE_PER_FRAME := 200 # things put away each frame, at most, after they go out of view
+const HIDE_AFTER := 36      # frames (half a second) a thing stays drawn after it goes out of view: a head
+                            # moving back and forth at the edge of a doorway costs nothing
 
 var on := false             # false: everything is drawn and nothing rests (no layout, or the test room)
 var app: Node               # main.gd: the head and hands
 var rooms := {}             # room name -> AABB, from its floor to the floor above
 var portals := []           # {rooms: [a, b], box: AABB, corners: [8 points], door: Door or null}
+var windows := []           # {room, corners: [8 points], axis: 0 x or 2 z, out: +1 or -1, face: where its wall's outside face is}
 var drawn := {}             # what was drawn last frame: room name -> true for a whole room, and "door <i> <room>" for a doorway
 var awake := {}             # room name -> true while its things are working
 var _of := {}               # room name -> indices of its portals
+var _windows_of := {}       # room name -> indices of its windows
+var _outer := {}            # room name -> the 8 corners of its box with its outside walls: what a window can see of it
 var _nodes: Array[VisualInstance3D] = []   # everything a room draws, each switched on and off by its render layers
 var _layers := PackedInt32Array()          # each one's own layers, to give back when it is drawn
 var _wants := PackedInt32Array()           # how many of the things being drawn now (rooms, doorways) want it
+var _shown := PackedByteArray()            # 1 while it is on its layers: it may still be, a little after nothing wants it
+var _to_hide := PackedInt32Array()         # what nothing wants any more, to put away a few hundred a frame
+var _hide_from := PackedInt32Array()       # the frame each of those went out of view
+var _hide_at := 0                          # how far along _to_hide the putting away has got
 var _groups := {}           # "room <name>" or "door <i> <room>" -> indices into _nodes
-var _loose := []            # things you can carry: {carried, nodes, home, at, moved, doors}. They are drawn by where they are now
+var _loose := []            # things you can carry: {carried, nodes, home, at, moved, doors, shown}. They are drawn by where they are now
 var _workers := {}          # room name -> its holdables and buttons, which rest with it
 var _scenes := {}           # room name -> the nodes it draws (its scene, its outlines, its behaviours)
 var _seen := {}             # this frame's look: room -> true
 var _doorways := {}         # this frame's look: "door <i> <room>" -> true
-var _explored := {}         # room -> the views already looked through into it this frame
+var _explored := {}         # room (or "window <i>") -> the views already looked through into it (or out of it) this frame
 
 
 # A room's nodes, as House loads it: everything under them that draws belongs to the room.
@@ -62,6 +83,8 @@ func begin(layout: Dictionary, main: Node) -> void:
 		var b: Array = layout.rooms[room]
 		rooms[room] = AABB(_point(b[0]), _point(b[1]) - _point(b[0]))
 		_of[room] = []
+		_windows_of[room] = []
+		_outer[room] = _corners(rooms[room].grow(WALLS))
 	for p: Dictionary in layout.portals:
 		if not (rooms.has(p.rooms[0]) and rooms.has(p.rooms[1])):
 			continue
@@ -71,18 +94,31 @@ func begin(layout: Dictionary, main: Node) -> void:
 			var leaf: Node = _scenes[p.door[0]][0].find_child(p.door[1], true, false)
 			var found := leaf.find_children("*", "Door", false, false) if leaf else []
 			door = found[0] if found else null
-		var corners := []
-		for i in 8:
-			corners.append(box.get_endpoint(i))
 		_of[p.rooms[0]].append(portals.size())
 		_of[p.rooms[1]].append(portals.size())
-		portals.append({"rooms": p.rooms, "box": box, "corners": corners, "door": door})
+		portals.append({"rooms": p.rooms, "box": box, "corners": _corners(box), "door": door})
+	for w: Dictionary in layout.get("windows", []):
+		if not rooms.has(w.room):
+			continue
+		var box := AABB(_point(w.box[0]), _point(w.box[1]) - _point(w.box[0]))
+		var axis := 0 if box.size.x < box.size.z else 2   # the thin way: through the wall
+		var out := 1 if box.get_center()[axis] > rooms[w.room].get_center()[axis] else -1
+		var face: float = box.end[axis] if out > 0 else box.position[axis]
+		_windows_of[w.room].append(windows.size())
+		windows.append({"room": w.room, "corners": _corners(box), "axis": axis, "out": out, "face": face})
 	_sort_nodes()
 	on = true
 
 
 static func _point(v: Array) -> Vector3:
 	return Vector3(v[0], v[1], v[2])
+
+
+static func _corners(box: AABB) -> Array:
+	var corners := []
+	for i in 8:
+		corners.append(box.get_endpoint(i))
+	return corners
 
 
 # Who draws what. Each room draws what is under its nodes. A door is drawn with either room it opens
@@ -99,7 +135,7 @@ func _sort_nodes() -> void:
 		for room: String in rooms:
 			if h.looks and _scenes[room][0].is_ancestor_of(h.looks):
 				home = room
-		var entry := {"carried": h, "nodes": PackedInt32Array(), "home": home, "at": home, "moved": false, "doors": []} if home else {}
+		var entry := {"carried": h, "nodes": PackedInt32Array(), "home": home, "at": home, "moved": false, "doors": [], "shown": true} if home else {}
 		for vi in _visuals(looks):
 			carried_looks[vi.get_instance_id()] = entry
 			if entry:
@@ -144,6 +180,8 @@ func _sort_nodes() -> void:
 					entry.doors.append("door %d %s" % [i, room])
 	_wants.resize(_nodes.size())
 	_wants.fill(0)
+	_shown.resize(_nodes.size())
+	_shown.fill(1)
 	for g: String in _groups:   # at first every room is drawn
 		if g.begins_with("room "):
 			drawn[g] = true
@@ -229,7 +267,7 @@ func _look_through(room: String, view: Rect2, came: int, deep: int, to_view: Tra
 			continue
 		var p: Dictionary = portals[i]
 		var beyond: String = p.rooms[1] if p.rooms[0] == room else p.rooms[0]
-		var through := _through(p, view, to_view)
+		var through := _through(p.corners, view, to_view)
 		if through.size.x < 0.0:   # not in view
 			continue
 		if p.door and absf(p.door.angle()) < SHUT:   # a shut door: only its doorway shows
@@ -242,31 +280,70 @@ func _look_through(room: String, view: Rect2, came: int, deep: int, to_view: Tra
 		tried.append(through)
 		_explored[beyond] = tried
 		_look_through(beyond, through, i, deep + 1, to_view)
+	for i: int in _windows_of[room]:
+		var through := _through(windows[i].corners, view, to_view)
+		if through.size.x >= 0.0:
+			_look_out(i, through, to_view)
 
 
-# How much of `view` a portal covers, in the camera's view (as tangents). A size below zero: none.
-# A portal reaching behind the eye covers the whole view: it is right beside or around the eye.
-func _through(p: Dictionary, view: Rect2, to_view: Transform3D) -> Rect2:
+# Out through a window: the rooms whose outside walls are in this view, out beyond the window's wall,
+# are drawn.
+func _look_out(i: int, view: Rect2, to_view: Transform3D) -> void:
+	var window: Dictionary = windows[i]
+	var tried: Array = _explored.get("window %d" % i, [])
+	if tried.any(func(r: Rect2) -> bool: return r.encloses(view)):   # looked out through it as much already
+		return
+	tried.append(view)
+	_explored["window %d" % i] = tried
+	var axis: int = window.axis
+	for room: String in rooms:
+		if _seen.has(room) or room == window.room:
+			continue
+		var outer: AABB = rooms[room].grow(WALLS)
+		var beyond: bool = outer.end[axis] > window.face if window.out > 0 else outer.position[axis] < window.face
+		if beyond and _through(_outer[room], view, to_view).size.x >= 0.0:
+			_seen[room] = true
+
+
+# How much of `view` a box covers, in the camera's view (as tangents). A size below zero: none.
+# `corners` are the box's 8 corners, as AABB.get_endpoint numbers them. Where the box reaches behind
+# the eye, only the part in front of it counts: each edge that crosses is cut where it crosses.
+func _through(corners: Array, view: Rect2, to_view: Transform3D) -> Rect2:
+	const NEAR_Z := -0.01
 	var low := Vector2(INF, INF)
 	var high := -low
+	var v: Array[Vector3] = []
 	var behind := 0
-	for corner: Vector3 in p.corners:
-		var v := to_view * corner
-		if v.z > -0.01:
+	for corner: Vector3 in corners:
+		var c := to_view * corner
+		v.append(c)
+		if c.z > NEAR_Z:
 			behind += 1
 			continue
-		var t := Vector2(v.x, v.y) / -v.z
+		var t := Vector2(c.x, c.y) / -c.z
 		low = low.min(t)
 		high = high.max(t)
 	if behind == 8:
 		return Rect2(0, 0, -1, -1)
-	if behind > 0:
-		return view
+	if behind > 0:   # cut the edges that cross from in front to behind
+		for i in 8:
+			for bit: int in [1, 2, 4]:
+				if i & bit:
+					continue
+				var a := v[i]
+				var b := v[i | bit]
+				if (a.z > NEAR_Z) == (b.z > NEAR_Z):
+					continue
+				var c := a.lerp(b, (NEAR_Z - a.z) / (b.z - a.z))
+				var t := Vector2(c.x, c.y) / -NEAR_Z
+				low = low.min(t)
+				high = high.max(t)
 	var r := Rect2(low, high - low)
 	return view.intersection(r) if view.intersects(r, true) else Rect2(0, 0, -1, -1)
 
 
-# Draw what this frame's look found, and stop drawing the rest. Only what changed is touched.
+# Draw what this frame's look found, and stop drawing the rest. Only what changed is touched. What
+# comes into view is drawn now; what goes out of view is put away a few hundred a frame (_put_away).
 func _draw() -> void:
 	var now := {}
 	for room: String in _seen:
@@ -286,24 +363,60 @@ func _draw() -> void:
 	if changed:
 		for entry: Dictionary in _loose:
 			_show_loose(entry)
+	_put_away(HIDE_PER_FRAME)
 
 
 func _want(group: PackedInt32Array, by: int) -> void:
 	for n in group:
 		var was := _wants[n]
 		_wants[n] = was + by
-		if not is_instance_valid(_nodes[n]):   # gone: a cloth made afresh when the room was tidied
-			continue
 		if was == 0 and by > 0:
-			_nodes[n].layers = _layers[n]
+			if _shown[n] == 0 and is_instance_valid(_nodes[n]):   # not still on from a moment ago
+				_nodes[n].layers = _layers[n]
+			_shown[n] = 1
 		elif was + by == 0:
-			_nodes[n].layers = 0   # on no layer: no camera draws it
+			_to_hide.append(n)
+			_hide_from.append(Engine.get_process_frames())
+
+
+# Put away up to `most` things that nothing has wanted for `wait` frames: on no layer, no camera draws
+# them. A thing wanted again before its turn is left as it is, so it costs nothing to draw it again.
+func _put_away(most: int, wait := HIDE_AFTER) -> void:
+	var stop := mini(_hide_at + most, _to_hide.size())
+	var before := Engine.get_process_frames() - wait
+	while _hide_at < stop and _hide_from[_hide_at] <= before:
+		var n := _to_hide[_hide_at]
+		_hide_at += 1
+		if _wants[n] == 0 and _shown[n] == 1:
+			_shown[n] = 0
+			if is_instance_valid(_nodes[n]):   # gone: a cloth made afresh when the room was tidied
+				_nodes[n].layers = 0
+	if _hide_at >= _to_hide.size():
+		_to_hide.clear()
+		_hide_from.clear()
+		_hide_at = 0
+	elif _hide_at > 4096:   # keep the list short while it never quite runs out
+		_to_hide = _to_hide.slice(_hide_at)
+		_hide_from = _hide_from.slice(_hide_at)
+		_hide_at = 0
+
+
+# Put away everything that nothing wants now, and rest every room that should, at once. The tests
+# use it, to count what is drawn and what rests.
+func settle() -> void:
+	_put_away(_to_hide.size(), 0)
+	var camera := get_viewport().get_camera_3d()
+	if on and camera:
+		_rest(camera, rooms.size())
 
 
 # A thing you can carry is drawn with the room it lies in: its own room until it is first moved. In a
 # hand, flying or rolling, it is always drawn, and so is anything riding on it.
 func _show_loose(entry: Dictionary) -> void:
 	var show: bool = entry.at == "" or drawn.has("room " + entry.at) or (not entry.moved and entry.doors.any(func(d: String) -> bool: return drawn.has(d)))
+	if show == entry.shown:   # as it is already
+		return
+	entry.shown = show
 	for n in entry.nodes:
 		if is_instance_valid(_nodes[n]):
 			_nodes[n].layers = _layers[n] if show else 0
@@ -358,16 +471,19 @@ func _adopt() -> void:
 				continue
 			var n := _index(vi)
 			_wants.append(0)
+			_shown.append(1)
 			_groups["room " + room].append(n)
 			if drawn.has("room " + room):
 				_wants[n] = 1
 			else:
 				vi.layers = 0
+				_shown[n] = 0
 
 
 # The rooms that are drawn, that the eye or a hand is in, and those next to them, are awake; the rest
-# rest. A test's fingertips (PushButton.fake_tips) count as a hand.
-func _rest(camera: Camera3D) -> void:
+# rest, at most `most_resting` of them this frame. A test's fingertips (PushButton.fake_tips) count as
+# a hand.
+func _rest(camera: Camera3D, most_resting := 1) -> void:
 	var points := [camera.global_position]
 	if app:
 		points.append(app.head.global_position)
@@ -383,20 +499,27 @@ func _rest(camera: Camera3D) -> void:
 			want[room] = true
 			for other: String in neighbours(room):
 				want[other] = true
+	var moved := {}   # things that have been moved never rest
 	for room: String in rooms:
-		if want.has(room) != awake.has(room):
-			wake(room, want.has(room))
+		var up := want.has(room) and not awake.has(room)   # all that should be awake wakes now
+		var down := most_resting > 0 and awake.has(room) and not want.has(room)   # but rooms go to rest one a frame
+		if not (up or down):
+			continue
+		if moved.is_empty():
+			moved[null] = true
+			for entry: Dictionary in _loose:
+				if entry.moved:
+					moved[entry.carried] = true
+		_wake(room, up, moved)
+		if down:
+			most_resting -= 1
 
 
-func wake(room: String, up: bool) -> void:
+func _wake(room: String, up: bool, moved: Dictionary) -> void:
 	if up:
 		awake[room] = true
 	else:
 		awake.erase(room)
-	var moved := {}
-	for entry: Dictionary in _loose:
-		if entry.moved:
-			moved[entry.carried] = true
 	for worker: Node in _workers[room]:
 		if not moved.has(worker):
 			worker.process_mode = Node.PROCESS_MODE_INHERIT if up else Node.PROCESS_MODE_DISABLED

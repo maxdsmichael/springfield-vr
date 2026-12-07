@@ -74,6 +74,8 @@ func _big_door(t: Node) -> void:
 	t.check("the tape measure is there to throw", tape != null)
 	if tape:
 		var aim: Vector3 = button.part.global_position
+		PushButton.fake_tips = [[aim + Vector3(1.5, 0, 0), aim + Vector3(1.5, 0, 0)]]   # the thrower's hand, in the garage: its things are awake
+		await t._frames(1)
 		tape.body.freeze = false
 		tape.body.global_transform = Transform3D(Basis.IDENTITY, aim + Vector3(0.5, 0, 0))
 		tape.body.linear_velocity = Vector3(-5.0, 0.4, 0)   # thrown west at the button, a touch upward against falling
@@ -83,6 +85,7 @@ func _big_door(t: Node) -> void:
 			if opener.presses > presses:
 				break
 		t.check("a thrown tape measure striking the button presses it, and the door starts down", opener.presses == presses + 1 and opener.heading == -1)
+		PushButton.fake_tips = []
 	await t.get_tree().create_timer(0.3).timeout
 
 	# Tidying shuts it at once, silent.

@@ -285,6 +285,14 @@ class HouseLayout(unittest.TestCase):
         for p in layout['portals']:   # every opening is a real box, between two rooms
             low, high = p['box']
             self.assertTrue(all(h > l for l, h in zip(low, high)), p)
+        windows = [w for w in layout['windows'] if w['room'] == 'stairwell']   # a window, through its wall
+        self.assertEqual(len(windows), 1)
+        low, high = windows[0]['box']   # Godot (x, z, -y): the stairwell's south wall runs from house y -4.16 out to -4.28
+        self.assertAlmostEqual(low[1], 2.74 + 0.9)   # the sill, 0.9 above the upstairs floor
+        self.assertAlmostEqual(high[1], 2.74 + 0.9 + 1.2)
+        self.assertAlmostEqual(-low[2], -4.16)
+        self.assertAlmostEqual(-high[2], -4.28)
+        self.assertEqual(sum(1 for w in layout['windows'] if w['room'] == 'living-room'), 2)
 
 
 class ApprovedShots(unittest.TestCase):
