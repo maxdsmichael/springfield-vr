@@ -68,14 +68,17 @@ func _big_door(t: Node) -> void:
 
 	# Something thrown at the button presses it too: the tape measure, thrown west at it from half a metre
 	# off the wall, strikes it (the path a real throw takes: Carried strikes, Holdable.strike, the
-	# behaviour's hit) and the door comes down.
+	# behaviour's hit) and the door comes down. Nobody is in the garage, so it rests until the tape
+	# flies: the flying tape wakes itself and the room it is in, so the button works.
 	var presses: int = opener.presses
 	var tape: Carried = t._holdable("Loose tape measure", ROOM)
 	t.check("the tape measure is there to throw", tape != null)
+	var view: RoomView = t.app.house.view
 	if tape:
 		var aim: Vector3 = button.part.global_position
-		PushButton.fake_tips = [[aim + Vector3(1.5, 0, 0), aim + Vector3(1.5, 0, 0)]]   # the thrower's hand, in the garage: its things are awake
-		await t._frames(1)
+		await t._frames(2)
+		view.settle()
+		t.check("before the throw, nobody is near the garage, so it rests", not view.on or (not view.awake.has(ROOM) and not tape.can_process() and not button.can_process()))
 		tape.body.freeze = false
 		tape.body.global_transform = Transform3D(Basis.IDENTITY, aim + Vector3(0.5, 0, 0))
 		tape.body.linear_velocity = Vector3(-5.0, 0.4, 0)   # thrown west at the button, a touch upward against falling
@@ -85,7 +88,9 @@ func _big_door(t: Node) -> void:
 			if opener.presses > presses:
 				break
 		t.check("a thrown tape measure striking the button presses it, and the door starts down", opener.presses == presses + 1 and opener.heading == -1)
-		PushButton.fake_tips = []
+		t.check("the flying tape woke the garage", not view.on or (view.awake.has(ROOM) and button.can_process()))
+		await t.get_tree().create_timer(0.5).timeout
+		t.check("and the button comes back out", not button.down)
 	await t.get_tree().create_timer(0.3).timeout
 
 	# Tidying shuts it at once, silent.
