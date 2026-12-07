@@ -1,0 +1,312 @@
+# The kids' bathroom's own test, run by tests/test_house.gd (see README.md here): its door and lock, the
+# toilet's lid, seat and flush, the sink's taps, the shower curtain, the tub's taps filling the tub, and
+# the mirror cabinet, each worked by a hand; then "Tidy the room" puts it all back.
+extends RefCounted
+
+const ROOM := "bathroom"
+
+var heard: Array[String] = []   # the sounds played, by name, newest last
+var _listen: Callable
+
+
+func run(t: Node) -> void:
+	_listen = func(node: Node):
+		if node is AudioStreamPlayer3D and node.stream:
+			heard.append(node.stream.resource_path.get_file().get_basename())
+	t.get_tree().node_added.connect(_listen)
+	await _door(t)
+	await _toilet(t)
+	await _sink(t)
+	await _curtain(t)
+	await _tub(t)
+	await _cabinet(t)
+	await _tidy(t)
+	t.get_tree().node_added.disconnect(_listen)
+
+
+# How many times that sound has played since `since` sounds were heard.
+func _played(sound: String, since: int) -> int:
+	return heard.slice(since).count(sound)
+
+
+# This room's behaviour of that script, picked by `which` if there are several. Not by the node's name:
+# the half bath has a "toilet (toilet)" and a "tap (sink)" too, so Godot renames ours.
+func _mine(t: Node, script: String, which := Callable()) -> Node:
+	for b: Node in t.app.house.behaviours:
+		if b.get_script().resource_path == "res://behaviours/%s.gd" % script and b.get_meta("room").name == ROOM \
+				and (not which.is_valid() or which.call(b)):
+			return b
+	return null
+
+
+func _bath(t: Node) -> Node:
+	return _mine(t, "tap", func(b): return b.handles.size() > 0 and String(b.handles[0].part.name).contains("bath"))
+
+
+func _sink_tap(t: Node) -> Node:
+	return _mine(t, "tap", func(b): return b.handles.size() > 0 and not String(b.handles[0].part.name).contains("bath"))
+
+
+# The door from the upstairs hall swings into the room, and its thumb-turn locks it.
+func _door(t: Node) -> void:
+	var door: Door = t._holdable("upstairs hall door", ROOM)
+	t.check("the bathroom has a door with two knobs and a lock", door != null and door.knobs.size() == 2 and door.lock != null)
+	if door == null or door.lock == null:
+		return
+	var inside: Node3D = door.knobs[0] if door.knobs[0].global_position.z > door.knobs[1].global_position.z else door.knobs[1]   # the room is south of it: +z
+	var at: Vector3 = inside.global_position
+	await t._go(t.left, at + Vector3(0, 0.1, 0.3))
+	await t._go(t.left, at)
+	await t._grip(t.left, true)
+	t.check("a hand takes the bathroom door by its inside knob", door.holder == t.left)
+	await t._swing(t.left, door, at, 80)
+	await t._grip(t.left, false)
+	await t._frames(20)
+	t.check("the door swings open into the bathroom (%.0f degrees)" % rad_to_deg(door.angle()), absf(rad_to_deg(door.angle()) - 80) < 8)
+	await t._go(t.left, t.left.global_position + Vector3(0.3, 0.3, 0.3))
+	door.set_angle(0.0)
+	await t._frames(2)
+	door.lock.turn_to(door.lock.high)
+	t.check("its thumb-turn locks it", door.locked())
+	await t._go(t.left, at + Vector3(0, 0.1, 0.3))
+	await t._go(t.left, at)
+	await t._grip(t.left, true)
+	await t._swing(t.left, door, at, 40)
+	t.check("locked, it stays shut in the hand (%.1f degrees)" % rad_to_deg(door.angle()), absf(door.angle()) < 0.01)
+	await t._grip(t.left, false)
+	await t._go(t.left, at + Vector3(0, 0.3, 0.4))
+	door.lock.turn_to(0.0)
+	t.check("turned back, it is unlocked", not door.locked())
+
+
+# The toilet is the half bath's, facing east: lid up, seat up, seat down, lid down; then a flush.
+func _toilet(t: Node) -> void:
+	var toilet: Node = _mine(t, "toilet")
+	var lid: Hinge = t._holdable("moving toilet lid", ROOM)
+	var seat: Hinge = t._holdable("moving toilet seat", ROOM)
+	t.check("the bathroom's toilet has a lid and a seat on hinges, and its behaviour", toilet != null and lid != null and seat != null)
+	if toilet == null or lid == null or seat == null:
+		return
+	t.check("with the lid down, a hand can't get at the seat", not seat.takeable(t.left))
+	var lid_front := _front_of(lid)
+	await t._go(t.left, lid_front + Vector3(0.2, 0.3, 0))
+	await t._go(t.left, lid_front)
+	await t._grip(t.left, true)
+	t.check("a hand takes the lid by its front edge", lid.holder == t.left)
+	await t._swing(t.left, lid, lid_front, 100)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + Vector3(0.3, 0.2, 0))
+	t.check("the lid lifts and stays up, leaning back toward the west wall (%.0f degrees)" % rad_to_deg(lid.angle()), rad_to_deg(lid.angle()) > 90)
+	t.check("lid up, the seat can be taken", seat.takeable(t.left))
+
+	var seat_front := _front_of(seat)
+	await t._go(t.left, seat_front + Vector3(0.2, 0.2, 0))
+	await t._go(t.left, seat_front)
+	await t._grip(t.left, true)
+	t.check("a hand takes the seat by its front", seat.holder == t.left)
+	await t._swing(t.left, seat, seat_front, 90)
+	t.check("the seat lifts (%.0f degrees)" % rad_to_deg(seat.angle()), rad_to_deg(seat.angle()) > 80)
+	var since := heard.size()
+	await t._swing(t.left, seat, seat_front, 2, rad_to_deg(seat.angle()))
+	await t._grip(t.left, false)
+	await t._frames(40)
+	t.check("brought down and let go, the seat closes onto the bowl, with a clack (%.1f degrees, %d clacks)" % [rad_to_deg(seat.angle()), _played("toilet_clack", since)],
+			absf(seat.angle()) < 0.01 and _played("toilet_clack", since) == 1)
+	await t._go(t.left, t.left.global_position + Vector3(0.3, 0.2, 0))
+
+	var lifted := _turned(lid, lid_front)
+	await t._go(t.left, lifted + Vector3(0.2, 0.1, 0))
+	await t._go(t.left, lifted)
+	await t._grip(t.left, true)
+	t.check("a hand takes the lifted lid", lid.holder == t.left)
+	since = heard.size()
+	await t._swing(t.left, lid, lid_front, -4, rad_to_deg(lid.angle()))   # a little past shut: the hand took it a few degrees off its front edge
+	await t._grip(t.left, false)
+	await t._frames(40)
+	t.check("brought down and let go, the lid closes onto the seat, with a clack (%.1f degrees, %d clacks)" % [rad_to_deg(lid.angle()), _played("toilet_clack", since)],
+			absf(lid.angle()) < 0.01 and _played("toilet_clack", since) == 1)
+	await t._go(t.left, t.left.global_position + Vector3(0.3, 0.3, 0))
+
+	var handle: PushButton = t._button("moving toilet handle", ROOM)
+	t.check("the toilet has a flush handle", handle != null)
+	if handle == null:
+		return
+	var water: Node3D = toilet.water
+	var full: Vector3 = water.position
+	since = heard.size()
+	await t._press(handle)
+	t.check("pushed down by a fingertip, the handle flushes it, with a rush", toilet.flushing() and toilet.flushes == 1 and _played("toilet_flush", since) == 1)
+	await t._frames(72)
+	t.check("the water swirls round and goes down a whirlpool (%.3f m down)" % (full.y - water.position.y),
+			water.position.y < full.y - 0.01 and toilet.whirl.visible)
+	await t._frames(int(72 * (toilet.SWIRL + toilet.REFILL)))
+	t.check("then the bowl fills again, with a hiss, and lies still", not toilet.flushing() and water.position.is_equal_approx(full)
+			and not toilet.whirl.visible and _played("toilet_refill", since) == 1)
+
+
+# Where a hand takes a lid or seat that is shut: the middle of its front edge. This toilet faces east (+x).
+func _front_of(hinge: Hinge) -> Vector3:
+	var box: AABB = hinge.part.global_transform * (hinge.part as MeshInstance3D).mesh.get_aabb()
+	return Vector3(box.end.x - 0.02, box.end.y, box.get_center().z)
+
+
+# Where a point on a shut hinge's part is, with the part turned open as it is now.
+func _turned(hinge: Hinge, shut_point: Vector3) -> Vector3:
+	var pivot: Vector3 = hinge.get("_pivot")
+	return pivot + Basis(hinge.get("_axis"), hinge.angle()) * (shut_point - pivot)
+
+
+# A hand takes a tap, twists it that many degrees about `axis` (in the world) and lets go. `from` is
+# the side the hand comes from.
+func _twist(t: Node, knob: Knob, degrees: float, axis: Vector3, from: Vector3) -> void:
+	var at: Vector3 = knob.part.global_position
+	await t._go(t.left, at + from * 0.3 + Vector3(0, 0.1, 0))
+	await t._go(t.left, at + from * 0.03)
+	await t._grip(t.left, true)
+	t.check("a hand takes the tap %s" % knob.part.name, knob.holder == t.left)
+	t.left.global_basis = Basis(axis, deg_to_rad(degrees))
+	await t._frames(5)
+	await t._grip(t.left, false)
+	t.left.global_basis = Basis.IDENTITY
+	await t._go(t.left, at + from * 0.3 + Vector3(0, 0.2, 0))
+
+
+# The pedestal sink's taps, turned by a hand, run water into its basin; turned back, it stops and drains.
+func _sink(t: Node) -> void:
+	var tap: Node = _sink_tap(t)
+	var hot: Knob = t._holdable("moving tap hot", ROOM)
+	var cold: Knob = t._holdable("moving tap cold", ROOM)
+	t.check("the sink has a tap behaviour and hot and cold taps", tap != null and hot != null and cold != null)
+	if tap == null or hot == null or cold == null:
+		return
+	var basin: Vessel = tap.basins[0]
+	t.check("its basin is oval, and drains", basin.round and basin.drains == 1.0)
+	for knob: Knob in [hot, cold]:
+		var which := "hot" if knob == hot else "cold"
+		var on := 80.0 if knob == hot else -80.0   # the hot tap turns one way, the cold the other
+		await _twist(t, knob, on, Vector3.UP, Vector3.RIGHT)
+		await t._frames(72)
+		t.check("turned, the sink's %s tap runs water into its basin (flow %.2f, %.2f l)" % [which, tap.water.flow, basin.water], tap.water.flow > 0.5 and basin.water > 0.02)
+		await _twist(t, knob, -on, Vector3.UP, Vector3.RIGHT)
+		t.check("turned back by the hand, the sink's %s tap is off" % which, knob.angle == 0.0 and tap.water.flow == 0.0)
+		await t._frames(360)
+		t.check("shut, the sink's basin drains (%.3f l)" % basin.water, basin.water < 0.01)
+
+
+# The shower curtain: cloth across the front of the tub, facing into the room (north). Taken by its hem
+# and pulled toward the east end, it draws along its rod, and its rings rattle.
+func _curtain(t: Node) -> void:
+	var cloth = t._holdable("moving shower curtain", ROOM)
+	var curtain: Node = _mine(t, "shower_curtain")
+	t.check("the tub has a cloth shower curtain, and its behaviour", cloth is Cloth and not cloth.rag and curtain != null)
+	if not cloth is Cloth or curtain == null:
+		return
+	t.check("the curtain faces into the room, north (%s)" % cloth._out, cloth._out.dot(Vector3.FORWARD) > 0.9)
+	var hem: Vector3 = cloth._corner + cloth._across * 0.1 + cloth._down * 0.8
+	await t._go(t.left, hem + cloth._out * 0.3, 30)
+	await t._go(t.left, hem + cloth._out * 0.03, 20)
+	await t._grip(t.left, true)
+	t.check("a hand takes the shower curtain by its hem", cloth.holder == t.left)
+	var rings_before: Array = cloth._rings.duplicate()
+	var since := heard.size()
+	await t._go(t.left, hem + cloth._across.normalized() * 1.0 + cloth._out * 0.1, 90)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + cloth._out * 0.5, 20)
+	await t._frames(144)
+	var moved := 0.0
+	for i in rings_before.size():
+		moved = maxf(moved, absf(cloth._rings[i] - rings_before[i]))
+	t.check("pulled toward the east end and let go, the curtain stays drawn (its rings moved up to %.2f m)" % moved, moved > 0.5)
+	t.check("its rings rattle along the rod as it goes (%d times)" % _played("shower_curtain_rings", since), _played("shower_curtain_rings", since) >= 2)
+	t.check("drawn aside, the hand can reach into the tub behind it", cloth._rings.min() > 0.4)
+
+
+# The tub's taps, turned by a hand (they face out of the west wall, so the hand turns about east-west),
+# run water into the tub. The tub has a plug in: it fills, and keeps its water when the taps are shut,
+# letting a little away by its overflow.
+func _tub(t: Node) -> void:
+	var tap: Node = _bath(t)
+	var hot: Knob = t._holdable("moving tap bath hot", ROOM)
+	var cold: Knob = t._holdable("moving tap bath cold", ROOM)
+	t.check("the tub has a tap behaviour and hot and cold taps", tap != null and hot != null and cold != null)
+	if tap == null or hot == null or cold == null:
+		return
+	var tub: Vessel = tap.basins[0]
+	t.check("the tub is square, and has a plug in (drains %.3f a second, each litre counts %.0f)" % [tub.drains, tub.gain], not tub.round and tub.drains < 0.1 and tub.gain > 10.0)
+	await _twist(t, hot, 80.0, Vector3.RIGHT, Vector3.RIGHT)
+	t.check("turned, the tub's hot tap runs (flow %.2f)" % tap.water.flow, tap.water.flow > 0.5)
+	await _twist(t, cold, -80.0, Vector3.RIGHT, Vector3.RIGHT)
+	t.check("and the cold one too: full on (flow %.2f)" % tap.water.flow, tap.water.flow > 0.99)
+	await t._frames(72 * 5)
+	var level: float = tub.water / tub.holds
+	t.check("in five seconds the tub fills a good way (%.0f%% full, %.0f litres)" % [level * 100, tub.water], level > 0.15 and level < tub.holds)
+	t.check("the water falls into the tub, not the sink", _sink_tap(t) == null or _sink_tap(t).basins[0].water < 0.01)
+	await _twist(t, hot, -80.0, Vector3.RIGHT, Vector3.RIGHT)
+	await _twist(t, cold, 80.0, Vector3.RIGHT, Vector3.RIGHT)
+	t.check("turned back, the tub's taps are off", hot.angle == 0.0 and cold.angle == 0.0 and tap.water.flow == 0.0)
+	var shut_at: float = tub.water
+	await t._frames(72)
+	t.check("shut, the tub keeps its water, draining only slowly (%.0f then %.0f litres)" % [shut_at, tub.water], tub.water > shut_at * 0.9 and tub.water < shut_at)
+
+
+# The mirror cabinet's door: taken by its free edge, it swings open off its catch with a click; brought
+# back nearly shut and let go, it closes itself and the catch snaps it home.
+func _cabinet(t: Node) -> void:
+	var door: Hinge = t._holdable("moving cabinet door", ROOM)
+	var cabinet: Node = _mine(t, "mirror_cabinet")
+	t.check("the mirror cabinet has a door on a hinge, and its behaviour", door != null and cabinet != null and cabinet.doors.has(door))
+	if door == null or cabinet == null:
+		return
+	var box: AABB = door.part.global_transform * (door.part as MeshInstance3D).mesh.get_aabb()
+	var edge := Vector3(box.end.x + 0.01, box.get_center().y, box.position.z + 0.03)   # its free edge is north: -z
+	await t._go(t.left, edge + Vector3(0.3, 0, 0))
+	await t._go(t.left, edge)
+	await t._grip(t.left, true)
+	t.check("a hand takes the cabinet door by its free edge", door.holder == t.left)
+	var since := heard.size()
+	await t._swing(t.left, door, edge, 95)
+	t.check("it swings open (%.0f degrees), with the click of its catch" % rad_to_deg(door.angle()), rad_to_deg(door.angle()) > 85 and _played("mirror_cabinet_open", since) == 1)
+	var mirror := door.part.find_child("moving cabinet mirror", false, false) as Node3D
+	t.check("the mirror rides on the door", mirror != null and mirror.global_position.x > box.end.x + 0.1)
+	since = heard.size()
+	await t._swing(t.left, door, edge, 2, rad_to_deg(door.angle()))
+	await t._grip(t.left, false)
+	await t._frames(40)
+	t.check("brought back and let go, it shuts with the snap of its catch", absf(door.angle()) < 0.01 and _played("mirror_cabinet_shut", since) == 1)
+	await t._go(t.left, t.left.global_position + Vector3(0.4, 0.2, 0))
+
+
+# "Tidy the room": everything a hand moved here goes back.
+func _tidy(t: Node) -> void:
+	var door: Door = t._holdable("upstairs hall door", ROOM)
+	var toilet: Node = _mine(t, "toilet")
+	var bath: Node = _bath(t)
+	var sink: Node = _sink_tap(t)
+	var cloth = t._holdable("moving shower curtain", ROOM)
+	var cabinet: Hinge = t._holdable("moving cabinet door", ROOM)
+	if door == null or toilet == null or bath == null or sink == null or not cloth is Cloth or cabinet == null:
+		t.check("the bathroom has everything to tidy", false)
+		return
+	door.set_angle(deg_to_rad(50))
+	toilet.lid.set_angle(deg_to_rad(100))
+	toilet.seat.set_angle(deg_to_rad(90))
+	toilet.flush()
+	bath.run(true)
+	sink.run(true)
+	cabinet.set_angle(deg_to_rad(90))
+	cloth._shove(0, 1.2)
+	await t._frames(60)
+	t.check("before tidying: the door open, the lid and seat up, a flush, the taps running, the tub filling, the cabinet open, the curtain drawn",
+			door.angle() > 0.5 and toilet.flushing() and bath.water.flow > 0.5 and sink.water.flow > 0.5 and bath.basins[0].water > 1.0
+			and cabinet.angle() > 1.0 and cloth._rings.min() > 0.5)
+	t.app.house.tidy()
+	await t._frames(40)
+	t.check("tidied, the door is shut (%.1f degrees)" % rad_to_deg(door.angle()), absf(door.angle()) < 0.01)
+	t.check("the lid and seat are down", absf(toilet.lid.angle()) < 0.01 and absf(toilet.seat.angle()) < 0.01)
+	t.check("the toilet's water is still", not toilet.flushing() and not toilet.whirl.visible)
+	t.check("the taps are off, and the tub is empty", bath.water.flow == 0.0 and sink.water.flow == 0.0 and bath.basins[0].water < 0.01)
+	t.check("the cabinet is shut", absf(cabinet.angle()) < 0.01)
+	var off := 0.0   # how far any ring is from where it hangs, evenly along the rod
+	for i in cloth._rings.size():
+		off = maxf(off, absf(cloth._rings[i] - cloth._across.length() * i / (cloth._rings.size() - 1.0)))
+	t.check("the shower curtain hangs across the tub again (rings %.3f m from home)" % off, off < 0.001)
