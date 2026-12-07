@@ -106,7 +106,7 @@ Not built yet: handrails and banisters, a turn or a landing part way up, and ste
 | `solid` | `false` for flat things you walk over, like rugs: no body collision |
 | `closed` | `true` for a shut, box-like thing (fridge, stove, speaker): hands meet it as one solid box. The exact shape is a hollow shell, and a hand that gets inside one is trapped. Leave it out for anything you reach into. Boxes and cupboard carcasses are always closed |
 | `behaviour` | the script in `godot/behaviours/` that runs this prop |
-| `grow` | `{"box": [[...],[...]], "about": [x,y,z], "by": 1.15}`: enlarge the part of the prop inside the box (room metres, as placed), away from the point `about`. A `by` under 1 shrinks it toward that point |
+| `grow` | `{"box": [[...],[...]], "about": [x,y,z], "by": 1.15}`: enlarge the part of the prop inside the box (room metres, as placed), away from the point `about`. A `by` under 1 shrinks it toward that point. `by` can be `[x, y, z]`, one factor along each axis: `[1, 1, 0.45]` squashes the top of the living room's piano down to a real upright's height and keeps its width. The size checks measure the prop as grown |
 | `split` | parts of the prop that become their own objects, below |
 | `add` | parts made new, where the game's shape won't do, below |
 | `vessel` | it holds water, below. On a prop or on a part |
