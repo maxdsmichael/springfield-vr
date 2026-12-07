@@ -84,6 +84,24 @@ def note(seconds: float, pitch: float, partials: list[tuple[float, float, float]
     return out
 
 
+def creak(seconds: float, rng: random.Random) -> list[float]:
+    """A door's hinge creaking: stick and slip. A train of tiny knocks that speeds up and slows again,
+    each ringing a little in the wood, so it sounds like a groan rather than a buzz. Soft."""
+    n = int(RATE * seconds)
+    out = [0.0] * n
+    t, ring = 0.0, int(RATE * 0.012)
+    while t < seconds:
+        start = int(t * RATE)
+        x = t / seconds
+        loud = math.sin(math.pi * x) ** 1.5           # swells and fades over the swing
+        pitch = 520 + 260 * x + rng.uniform(-25, 25)  # the wood's ring rises as the door speeds up
+        for i in range(min(ring, n - start)):
+            u = i / RATE
+            out[start + i] += 0.35 * loud * math.exp(-u * 380) * (math.sin(2 * math.pi * pitch * u) + 0.5 * math.sin(2 * math.pi * pitch * 2.1 * u))
+        t += 1 / (55 + 45 * math.sin(math.pi * x)) * rng.uniform(0.85, 1.15)   # 55 to 100 knocks a second
+    return out
+
+
 # Touch-tone keys: each is a low and a high pitch together (the standard telephone pairs).
 KEY_PITCHES = {'1': (697, 1209), '2': (697, 1336), '3': (697, 1477), '4': (770, 1209), '5': (770, 1336),
                '6': (770, 1477), '7': (852, 1209), '8': (852, 1336), '9': (852, 1477), 'star': (941, 1209),
@@ -106,6 +124,10 @@ if __name__ == '__main__':
     write('note_piano.wav', note(2.0, 261.63, [(1, 1.0, 1.6), (2, 0.5, 2.4), (3, 0.25, 3.5), (4, 0.12, 5), (5, 0.06, 7)], attack=0.006))
     # A music box's tine, C5: bright and bell-like, its partials not quite in tune with each other.
     write('note_music_box.wav', note(1.5, 523.25, [(1, 1.0, 3.0), (2.98, 0.3, 7), (5.6, 0.15, 12)], attack=0.001))
+    # A door: its latch clicks home (the bolt slides, then snaps), its hinge creaks, a locked one rattles.
+    write('door_latch.wav', after(click(0.04, 1500, 120, 0.4, rng), click(0.06, 2400, 150, 0.6, rng), 0.05))
+    write('door_creak.wav', creak(0.7, rng))
+    write('door_rattle.wav', after(click(0.05, 700, 90, 0.7, rng), click(0.05, 650, 90, 0.7, rng), 0.07))
     for script in sorted((Path(__file__).resolve().parent / 'sounds').glob('*.py')):   # each room's own sounds
         print('running', script.name)
         runpy.run_path(str(script), run_name='__main__')

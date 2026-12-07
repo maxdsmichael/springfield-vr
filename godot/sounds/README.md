@@ -9,6 +9,7 @@ Most are made from scratch by [tools/make_sounds.py](../../tools/make_sounds.py)
 |---|---|---|
 | `break_glass` | Glass or china shattering | [Glass Break](https://opengameart.org/content/glass-break) by Till Behrend, CC0: its first second, mixed down to mono |
 | `dial_tone` | The phone's dial tone | make_sounds.py |
+| `door_creak`, `door_latch`, `door_rattle` | A door's hinge creaking as it swings fast, its latch clicking shut, and a locked door's knob being tried ([lib/interact/door.gd](../lib/interact/door.gd)) | make_sounds.py |
 | `key_0` … `key_9`, `key_star`, `key_hash` | The phone's touch-tone keys | make_sounds.py |
 | `knob_click`, `knob_chunk` | A switch, a door catch, a knob clicking round | make_sounds.py |
 | `lamp_click` | A lamp's switch or pull chain: click-clack (`behaviours/lamp.gd`) | make_sounds.py |
