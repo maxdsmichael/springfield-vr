@@ -68,6 +68,8 @@ func _ready() -> void:
 # --hand 1.5,1.4,1.93 puts the right hand there open instead, its index fingertip on that point: a button or a
 # pull chain the fingertip is in is pushed, and stays pushed for the picture. --turn turns it too.
 # --to 5.6,4.6,1 then moves the hand there over a second: a hand through a curtain.
+# --sit 3.7,1.25,0.3 sits you on the seat nearest that point (behaviours/couch.gd), and the picture is from your
+# eyes there, looking at --look if given. Leave out --eye, and give --after 2 or more for the fade.
 func _dev_shot() -> void:
 	var args := OS.get_cmdline_user_args()
 	if not "--shot" in args:
@@ -88,6 +90,14 @@ func _dev_shot() -> void:
 		for b in house.behaviours:
 			if b.has_method("run"):
 				b.run(true)
+	if "--sit" in args:   # take the seat nearest that point (behaviours/couch.gd), as a hand patting it would
+		var near: Vector3 = point.call("--sit")
+		var seats := get_tree().get_nodes_in_group("seats")
+		seats.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_to(near) < b.global_position.distance_to(near))
+		if not seats.is_empty():
+			grabber.take(player.left, seats[0].get_meta("seat").holdable)
+			grabber.release(player.left)
+			await get_tree().create_timer(Player.SIT_FADE * 2.0 + 0.2).timeout   # sat, and the view faded in again
 	var turn: PackedFloat64Array = value.call("--turn").split_floats(",") if "--turn" in args else PackedFloat64Array([0, 0, 0])
 	var turned := Basis.from_euler(Vector3(deg_to_rad(turn[1]), deg_to_rad(turn[0]), deg_to_rad(turn[2])))
 	if "--hold" in args:
@@ -105,9 +115,15 @@ func _dev_shot() -> void:
 		create_tween().tween_property(player.right, "global_position", point.call("--to"), 1.0)
 	var camera := Camera3D.new()
 	add_child(camera)
-	camera.look_at_from_position(point.call("--eye"), point.call("--look"))
+	if "--eye" in args:
+		camera.look_at_from_position(point.call("--eye"), point.call("--look"))
 	camera.make_current()
 	await get_tree().create_timer(float(value.call("--after")) if "--after" in args else 0.5).timeout
+	if "--sit" in args:   # from your eyes, wherever sitting put them: looking at --look, or straight ahead
+		camera.global_transform = player.head.global_transform
+		if "--look" in args:
+			camera.look_at(point.call("--look"))
+		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(value.call("--shot"))
 	get_tree().quit()
 

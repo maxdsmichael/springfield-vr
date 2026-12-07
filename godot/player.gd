@@ -15,6 +15,9 @@ const FIND_FLOOR_SECONDS := 6.0
 const HAND_SNAP := 0.25                      # a seen hand left this far behind its real hand is stuck: it jumps to it
 const THROUGH_DOOR := 0.6                    # ...but not through a shut door it is pressed on, unless the real hand is further off than this
 const CONTROLLER_REST := 0.03                # a Quest controller lying on the floor tracks about 3 cm above it
+const SIT_FADE := 0.3                        # seconds the view takes to fade out as you sit or stand, and again to fade in
+const STAND_STICK := 0.5                     # sitting, the stick pushed this far stands you up
+const STAND_WALKED := 0.65                   # sitting, your head this far (across the floor) from where you sat: you walked off, so you stand
 
 var head: XRCamera3D
 var left: XRController3D
@@ -25,6 +28,16 @@ var walker: XRToolsMovementDirect
 var turner: XRToolsMovementTurn
 var pointer: XRToolsFunctionPointer
 var hand_ink: ShaderMaterial
+
+var stick: Callable = func() -> Vector2: return left.get_vector2("primary")   # the walking stick. Tests swap in a fake
+var seated := false           # sitting on a seat (sit()): the body is switched off and your view is lowered
+var seat_eye := Vector3.INF   # where your eyes went when you sat
+var _seat_stand: Vector3      # where you stand up to
+var _stand_height := 0.0      # the height you were at, standing, before you sat
+var _changing := false        # fading to sit or stand
+var _fade := 0.0              # how dark the view is, 0 to 1
+var _fading: Tween
+var _turn := 0                # counts sits, stands and resets: a fade that finds it changed gives up
 
 var _find_floor_left := 0.0   # seconds left of "Find my floor"
 var _lowest_controller := INF
@@ -56,6 +69,7 @@ func build(ink: ShaderMaterial) -> void:
 	body.player_radius = 0.12              # how near a wall your eyes can get
 	body.head_behavior_mode = 2            # no fade or push when your head goes into a wall
 	add_child(body)
+	head.add_child(load(XRT + "effects/fade.tscn").instantiate())   # sitting down and standing up fade the view (XRToolsFade)
 
 	var skin := StandardMaterial3D.new()
 	skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -103,7 +117,93 @@ func apply(settings: Settings, ink_width: float) -> void:
 
 # Feet at `at`, facing `yaw` (radians, counter-clockwise from north), wherever you stand in your real room.
 func spawn(at: Vector3, yaw: float) -> void:
+	if seated or _changing:   # back to the start: up off the seat at once, no fade
+		_turn += 1   # a sit or stand still fading gives up
+		_changing = false
+		seated = false
+		seat_eye = Vector3.INF
+		body.enabled = true
+		if _fading:
+			_fading.kill()
+		_set_fade(0.0)
 	body.teleport(Transform3D(Basis(Vector3.UP, yaw), at))
+
+
+# Sitting down (a couch: behaviours/couch.gd), decision R8. The view fades out, and fades in with your
+# eyes at `eye`, facing `yaw` (radians, counter-clockwise from north). Your eyes go there however you
+# are really holding your head: standing in your real room, or sitting on a real chair. It is measured
+# once, as you sit, from how high the headset is: the seat lowers a standing player's view, and hardly
+# moves a sitting one's. While you sit, the body is switched off, so the seat and the furniture round it
+# can't push you about; your real head still moves the view, so you can lean to a side table. Push the
+# stick, or walk away from the seat in your real room, and you stand up at `stand_at`, on the floor.
+func sit(eye: Vector3, yaw: float, stand_at: Vector3) -> void:
+	if _changing or eye.is_equal_approx(seat_eye):
+		return
+	if not seated:
+		_stand_height = global_position.y   # standing, the body keeps this at the floor plus the height setting
+	_changing = true
+	var mine := _turn
+	await _fade_to(1.0)
+	if mine != _turn:
+		return
+	seated = true
+	seat_eye = eye
+	_seat_stand = stand_at
+	body.enabled = false
+	var ahead := -head.transform.basis.z   # which way your head faces in your real room
+	var turn := yaw - atan2(-ahead.x, -ahead.z)
+	global_transform = Transform3D(Basis(Vector3.UP, turn), eye - Basis(Vector3.UP, turn) * head.position)
+	await _fade_to(0.0)
+	if mine != _turn:
+		return
+	_changing = false
+	print("SIT eye=%s yaw=%.0f head_was=%.2f" % [eye, rad_to_deg(yaw), head.position.y])
+
+
+# Up off the seat: the view fades out, and in again with you standing on the floor at the place the
+# seat gave, facing the way you faced.
+func stand() -> void:
+	if _changing or not seated:
+		return
+	_changing = true
+	var mine := _turn
+	await _fade_to(1.0)
+	if mine != _turn:
+		return
+	seated = false
+	seat_eye = Vector3.INF
+	var head_at := global_transform * head.position
+	global_position += Vector3(_seat_stand.x - head_at.x, 0.0, _seat_stand.z - head_at.z)
+	global_position.y = _stand_height
+	body.velocity = Vector3.ZERO
+	body.enabled = true
+	await _fade_to(0.0)
+	if mine != _turn:
+		return
+	_changing = false
+	print("STAND at %s" % global_position)
+
+
+func _fade_to(level: float) -> void:
+	if _fading:
+		_fading.kill()
+	_fading = create_tween()
+	_fading.tween_method(_set_fade, _fade, level, maxf(SIT_FADE * absf(level - _fade), 0.01))
+	await _fading.finished
+
+
+func _set_fade(level: float) -> void:
+	_fade = level
+	XRToolsFade.set_fade(self, Color(0, 0, 0, level))
+
+
+# Sitting: the stick, or walking away from the seat in your real room, stands you up.
+func _seated_step() -> void:
+	if _changing:
+		return
+	var head_at := global_transform * head.position
+	if stick.call().length() > STAND_STICK or Vector2(head_at.x - seat_eye.x, head_at.z - seat_eye.z).length() > STAND_WALKED:
+		stand()
 
 
 # "Find my floor": for a few seconds, remember the lowest point either controller reaches. Resting on the
@@ -173,7 +273,10 @@ func _physics_process(_dt: float) -> void:
 		if seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE and off > HAND_SNAP and not _pressed_on_door(space, seen, c, off):
 			seen.global_transform = c.global_transform
 		_feel_hinges(space, seen)
-	var walking := left.get_vector2("primary").length() > 0.1
+	if seated:
+		_seated_step()
+		return
+	var walking: bool = stick.call().length() > 0.1
 	if not walking:
 		body.collision_mask &= ~Layers.FURNITURE
 		return
