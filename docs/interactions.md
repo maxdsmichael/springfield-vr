@@ -65,6 +65,8 @@ Each kind of holdable extends the base and moves its part while `holder` is set.
 
 | Slide | runs in a straight line on a real physics joint: a drawer, a sliding closet door. Taken anywhere that shows, it follows the hand along its line only, keeps a little speed when let go, and stops at either end with a soft knock. Nearly shut, it closes itself and stays. Loose things lying in it ride along (`godot/lib/interact/slide.gd`) | `"slide"` on a moving part in the spec; every cupboard drawer has one | `opened`, `shut` |
 
+| Spin | turns freely about one line, round and round, on a real physics joint: a mobile, a paper roll, a drum, a globe, a fan. A hand turns it, and let go it spins on at the hand's speed, slowing by its drag. A brush of a hand or a thrown thing pushes it. Stopped, it sleeps and costs nothing (`godot/lib/interact/spin.gd`) | `"spin"` on a moving part in the spec | `spun(speed)`, `stopped`, `angle()`, `speed()` |
+
 | Swinging | a body on a joint that hangs from its top or stands on its foot: a ceiling lamp, a hanging basket, the leaves of a plant. Hands and thrown things set it swinging, a hand can take it and bend it aside, and it settles back by itself | `"swings"` on a prop or a moving part in the spec | |
 
 Four more things a kind of holdable can say about itself (`holdable.gd`):
@@ -125,6 +127,18 @@ A door in a doorway is a `Door` (`godot/lib/interact/door.gd`): a Hinge with a f
 - **The lock** is a `Knob` with two stops, `[0, 90]`, riding on the door. Turned past halfway, `locked()` is true, and a shut door won't open: the hand holds the knob and nothing moves. Unlocked while the hand is still on it, the door comes with the hand at once.
 - **Tidy the room** puts it back at its `start` angle, unlocked.
 
+### Things that spin
+
+A part with `"spin"` in the spec is a `Spin` (`godot/lib/interact/spin.gd`): a body on a hinge joint with no limits, so it turns round and round about one line ([room-spec.md](room-spec.md)).
+
+- **A hand turns it.** Taken anywhere, it turns so the place the hand took follows the hand round the line. A hand right on the line (within 3 cm) holds it still. The hand you see rides round with it.
+- **Let go, it spins on** at the speed the hand was turning it, up to five turns a second, and slows by its `drag` and a little friction until it stops.
+- **Pushed.** A hand brushing it or a thrown thing striking it pushes it round, as it would push a door. It doesn't bump into walls or its own prop: its joint holds it in place.
+- **What it tells a behaviour.** `spun(speed)` each time it is set spinning (let go turning, or pushed while still), in radians a second, plus for counter-clockwise about its axis. `stopped` when it comes to rest. `angle()` is how far it has turned since the room was built, counting whole turns (a paper roll that has unrolled three turns says three times `TAU`), and `speed()` how fast it turns now. A music box that plays while the mobile turns listens to `spun` and `stopped`; a paper roll reads `angle()` while it turns. `spin_at(speed)` sets it going without a hand, as a motor would.
+- **Sound.** With a `click`, it plays that sound at each of twelve ratchet teeth in a turn: tick-tick slowly, a buzz when fast (`spin_click` is the shared one).
+- **Costs nothing at rest.** Stopped, its body sleeps and it does no work each frame. Anything that pushes it wakes it.
+- **Tidy the room** puts it back as it was built, still.
+
 ### Water
 
 Three small parts, none of them a simulation. Water is counted in litres and drawn as flat shapes.
@@ -181,7 +195,7 @@ A behaviour with a `tidy()` function is told when the menu's "Tidy the room" is 
 
 ### Adding something new: a checklist
 
-1. Can the spec already say it? A door is a `hinge`, a drawer is a `slide` (or a cupboard's `drawers`), a tap handle is a `knob` with `turns`, a lever is a `button` with a long `travel`. Then there is no code to write.
+1. Can the spec already say it? A door is a `hinge`, a drawer is a `slide` (or a cupboard's `drawers`), a tap handle is a `knob` with `turns`, a lever is a `button` with a long `travel`, a wheel or a fan is a `spin`. Then there is no code to write.
 2. If it needs a behaviour, it listens to signals and never reads the squeeze.
 3. If it is a motion a second prop will want, make it a kind of holdable in `godot/lib/interact/`, with a check in `godot/tests/test_interact.gd` and one in the gym.
 4. Add what a hand does with it to `godot/tests/test_house.gd`, and a line under "What must still work" below.
@@ -257,6 +271,11 @@ Check these in the headset after changing anything about grabbing. They describe
 - Push it nearly shut and let go: it closes itself with a bump. A hand resting on top of the chest doesn't take the drawer under it.
 - "Tidy the room" shuts every drawer and puts back what was in it.
 
+**Things that spin**
+- Take the gym's wheel by its rim and move the hand round: it turns with the hand, and ticks. Let go while turning and it spins on, then slows and stops.
+- Slap it, or throw something at it: it spins. A hand held on its middle holds it still.
+- "Tidy the room" puts it back still, its stripe where it started.
+
 **Light switches**
 - Touch one with a fingertip, or throw something at it: the room goes dark, or light again. The TV picture stays bright. The plate turns over, outline and all.
 
@@ -275,9 +294,9 @@ Check these in the headset after changing anything about grabbing. They describe
 - `python tools/test_godot.py` runs two tests in Godot, and `python -m unittest discover tools` runs them too when Godot is set up:
   - `godot/tests/test_interact.gd` checks each shared part alone, with fake hands in real physics. Add a check there for every new kind of holdable.
   - `godot/tests/test_house.gd` drives the built house: it lifts the record lid, pulls a sleeve from the album and a disc from the sleeve, plays it, opens the fridge, lifts a chair and turns a TV knob. Add to it when a behaviour gains something a hand does. Then it runs each room's own test, `godot/tests/rooms/<room>.gd` ([how to write one](../godot/tests/rooms/README.md)): that is where a room's own doors, drawers and buttons are walked through.
-- **The gym** (`rooms/gym/`) is a small test room: two cupboards (hinges), a block and a brick to carry and throw, three steps up to a platform, a floor lamp with a push button, a ceiling lamp with a pull chain, a chest of three drawers (slides) with a block in the top one, and a door with a lock in its south wall, which opens outward onto an alcove. `test_interact.gd` loads the built gym to check its door and its drawers, so build the gym (`python tools/build.py gym`) after changing how doors or drawers are built. It should have one of each shared part, and still lacks a knob, a swinging thing, cloth and a tap. It isn't part of the house and loads alone:
+- **The gym** (`rooms/gym/`) is a small test room: two cupboards (hinges), a block and a brick to carry and throw, three steps up to a platform, a floor lamp with a push button, a ceiling lamp with a pull chain, a chest of three drawers (slides) with a block in the top one, a wheel on the west wall that spins, and a door with a lock in its south wall, which opens outward onto an alcove. `test_interact.gd` loads the built gym to check its door, its drawers and its wheel, so build the gym (`python tools/build.py gym`) after changing how doors, drawers or spinning parts are built. It should have one of each shared part, and still lacks a knob, a swinging thing, cloth and a tap. It isn't part of the house and loads alone:
   - on a PC: `godot --path godot -- --gym`
   - on the Quest: put an empty file called `gym` in the app's folder on the headset, beside `episodes` and `music`. Remove it to get the house back.
 
   When you add a kind of holdable, add one to the gym.
-- **A picture from any spot**, with every door swung open if you like: `godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 --open`. Points are in house coordinates, like a spec's cameras; for upstairs, add 2.74 to the heights. `--open` also pulls every drawer most of the way out. `--taps` turns every tap on, `--after 2` waits two seconds first, and `--gym` shows the gym. `--hold 5.63,4.3,0.97` puts the right hand at that point and squeezes, so you see how it holds what is there; `--turn 90,0,0` turns the hand first. `--hand 1.5,1.4,1.93` puts it there open instead, with its index fingertip on the point: a button or a pull chain the fingertip is in is pushed, and stays pushed for the picture.
+- **A picture from any spot**, with every door swung open if you like: `godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 --open`. Points are in house coordinates, like a spec's cameras; for upstairs, add 2.74 to the heights. `--open` also pulls every drawer most of the way out, and sets everything that spins turning. `--taps` turns every tap on, `--after 2` waits two seconds first, and `--gym` shows the gym. `--hold 5.63,4.3,0.97` puts the right hand at that point and squeezes, so you see how it holds what is there; `--turn 90,0,0` turns the hand first. `--hand 1.5,1.4,1.93` puts it there open instead, with its index fingertip on the point: a button or a pull chain the fingertip is in is pushed, and stays pushed for the picture.
