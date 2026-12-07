@@ -97,4 +97,24 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 | `break_glass.ogg` | [Glass Break](https://opengameart.org/content/glass-break) by Till Behrend: its first second, mixed down to mono | CC0 |
 | `water_run.ogg` | [Faucet water into sink](https://commons.wikimedia.org/wiki/File:Faucet_water_into_sink.ogg) by stephan, from PDSounds: three seconds of it, its end faded into its start so it loops, mono | public domain |
 
+## The piano
+
+The living-room piano's 30 notes, `piano_a0.ogg`, `piano_c1.ogg`, `piano_ds1.ogg` and so on up to `piano_c8.ogg` (every third key from A0 to C8), are from the [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm: a Yamaha C5 grand, recorded note by note. It is licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), so it may be shared and changed, as long as he is credited and the changes are said. The licence text is in [salamander-license.txt](salamander-license.txt).
+
+How it got here:
+
+1. Alexander Holm recorded it, and released it with 16 strengths of each note, as 24-bit FLAC files.
+2. kinwie mapped it as an SFZ instrument: [sfzinstruments/SalamanderGrandPiano](https://github.com/sfzinstruments/SalamanderGrandPiano), commit `3382bf9496bba2486f5ab0de55a264d1dfc38404`.
+3. ScoreMux converted that to a SoundFont (`SalamanderGrand.sf2`): 16-bit, 48 kHz stereo. It kept 4 of the 16 strengths, looped each note's tail under a fitted fading envelope, and left out the release sounds.
+4. [tools/salamander_notes.py](../../tools/salamander_notes.py) cut our notes from that SoundFont. The SoundFont is not in the repo. For each note, the script:
+   - takes the medium-loud strength (the third of the four: velocity 73 to 100);
+   - plays it as a SoundFont player would, its looped tail and fading envelope included, so a note can last longer than its recording;
+   - mixes it to mono;
+   - cuts the silence before the hammer strikes, and fades the end out gently. A note lasts 3.5 s up to A2, 3 s up to A4, 2.5 s up to D#6 and 2 s above;
+   - evens out the loudness: a few recordings were struck harder than their neighbours (up to about 6 dB), so each note is set onto a smooth curve across the keyboard;
+   - sets them all, by one amount, so middle C is about as loud as the landing sounds (the loudest note peak stays under -1 dBFS);
+   - saves it as Ogg Vorbis, mono, 48 kHz.
+
+The game plays each of the 88 keys with the nearest of these notes, pitched at most one semitone up or down ([behaviours/piano.gd](../behaviours/piano.gd)).
+
 Every other sound in this folder is made from scratch by [tools/make_sounds.py](../../tools/make_sounds.py) or a room's script in [tools/sounds/](../../tools/sounds/README.md). Which ones, and why they are still made, is in [README.md](README.md).
