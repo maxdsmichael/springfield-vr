@@ -1,6 +1,7 @@
 # The dining room's own test, run by tests/test_house.gd (see README.md here): a chair pulled out, the
-# hutch's glass door, a plate carried and thrown, the drawer and a cupboard door below, a candlestick
-# carried, the chandelier knocked, and the dimmer turned down step by step and back up.
+# hutch's glass door, a plate and a glass carried and thrown, the drawer and a cupboard door below, a
+# candlestick carried, the chandelier knocked by a hand and by a thrown candlestick, and the dimmer turned
+# down step by step and back up.
 extends RefCounted
 
 const ROOM := "dining-room"
@@ -36,7 +37,7 @@ func _chair(t: Node) -> void:
 
 
 # The hutch: a glass door swings open; a plate comes out in the hand and breaks when thrown down hard;
-# a glass is carried out whole. Below, the drawer slides and a cupboard door swings.
+# a glass is carried out whole, then thrown down and breaks. Below, the drawer slides and a cupboard door swings.
 func _hutch(t: Node) -> void:
 	t.check("the hutch has its sounds", t._behaviour("hutch (hutch)") != null)
 	var door: Hinge = t._holdable("moving hutch door west", ROOM)
@@ -90,6 +91,17 @@ func _hutch(t: Node) -> void:
 		var now: Vector3 = glass.body.global_transform * glass.box.get_center()
 		t.check("carried out and let go gently, the glass is whole (%.2f m out)" % (now.z - at.z), now.z - at.z > 0.3 and not glass.broken)
 		await t._go(t.right, Vector3(now.x, 1.5, now.z + 0.5))
+		# Taken up again where it came to rest and flung at the floor, it breaks too.
+		now = glass.body.global_transform * glass.box.get_center()
+		await t._go(t.right, now + Vector3(0, 0.4, 0))
+		await t._go(t.right, now)
+		await t._grip(t.right, true)
+		t.check("a hand takes the glass up again (it lay %.2f m up)" % now.y, glass.holder == t.right)
+		await t._go(t.right, Vector3(now.x, 1.4, now.z + 0.3), 30)
+		await _throw(t, t.right, Vector3(now.x, -0.3, now.z + 0.6))
+		await t._frames(60)
+		t.check("thrown down hard, the glass breaks", glass.broken)
+		await t._go(t.right, Vector3(now.x, 1.5, now.z + 0.8))
 
 	var drawer: Slide = t._holdable("hutch base drawer 1", ROOM)
 	t.check("the hutch has a drawer", drawer != null)
@@ -145,7 +157,9 @@ func _candlestick(t: Node) -> void:
 	await t._go(t.left, t.left.global_position + Vector3(0, 0.5, 0))
 
 
-# The chandelier: a hand batting it sets it swinging, with a jingle. It is the room's light.
+# The chandelier: a hand batting it sets it swinging, with a jingle, and so does a candlestick thrown at
+# it. It is the room's light, and hangs at a real size: arms half a metre across, its foot about 0.9 m
+# over the cloth, out of the way of heads by the table.
 func _chandelier(t: Node) -> void:
 	var lamp: Node = t._behaviour("chandelier (ceiling chandelier)")
 	t.check("the chandelier is a lamp, lit at the start", lamp != null and lamp.on)
@@ -153,19 +167,59 @@ func _chandelier(t: Node) -> void:
 	t.check("the chandelier swings", body != null)
 	if lamp == null or body == null:
 		return
+	var arm := lamp.prop.find_child("chandelier arm east west", true, false) as MeshInstance3D
+	var foot := lamp.prop.find_child("chandelier finial", true, false) as MeshInstance3D
+	var floor_y: float = lamp.room.global_position.y
+	if arm and foot:
+		var span := (arm.global_transform * arm.mesh.get_aabb()).size.x
+		var low := (foot.global_transform * foot.mesh.get_aabb()).position.y - floor_y
+		t.check("the chandelier's arms are %.2f m across (0.45-0.6)" % span, span > 0.45 and span < 0.6)
+		t.check("and it hangs to %.2f m off the floor (1.55-1.75)" % low, low > 1.55 and low < 1.75)
+	else:
+		t.check("the chandelier has its arms and foot", false)
+	var middle := (lamp.prop.find_child("chandelier body", true, false) as Node3D).global_position
+	var west := middle + Vector3(-0.6, 0, 0)   # level with its brass ball, clear of the west candle
+	await t._go(t.right, Vector3(west.x, 1.2, west.z))   # in under it, low, then up beside it
+	await t._go(t.right, west)
+	await t._frames(72 * 2)
 	var rest := body.global_transform
 	var before: int = lamp.jingles
-	var bulb := (lamp.prop.find_child("chandelier bulb 1", true, false) as Node3D).global_position
-	await t._go(t.right, bulb + Vector3(-0.4, -0.02, 0))
-	await t._go(t.right, bulb + Vector3(0.4, -0.02, 0), 4)   # a quick swipe through it
+	await t._go(t.right, middle + Vector3(0.6, 0, 0), 8)   # a quick swipe through a candle and the ball
 	await t._frames(10)
 	var swung := body.global_basis.get_rotation_quaternion().angle_to(rest.basis.get_rotation_quaternion())
 	t.check("batted by a hand, the chandelier swings (%.0f degrees)" % rad_to_deg(swung), swung > deg_to_rad(2.0))
 	t.check("and jingles", lamp.jingles > before)
-	await t._go(t.right, Vector3(bulb.x + 0.6, 1.2, bulb.z + 0.6))
+	await t._go(t.right, Vector3(middle.x + 0.6, 1.2, middle.z + 0.6))
 	await t._frames(72 * 10)
 	var off := body.global_basis.y.angle_to(rest.basis.y)
 	t.check("then settles back (%.1f degrees off)" % rad_to_deg(off), off < deg_to_rad(3.0))
+
+	# A candlestick thrown at it from the south-west, between two arms, strikes it and sets it swinging.
+	var stick: Carried = t._holdable("Loose dining candlestick north")
+	t.check("the table has a second candlestick", stick != null)
+	if stick == null:
+		return
+	var struck_by: Array = []
+	var swinging: Swinging = lamp.get("_swinging")
+	swinging.hit.connect(func(by: Node3D, _at: Vector3, _speed: float): struck_by.append(by))
+	var at: Vector3 = stick.body.global_transform * stick.box.get_center()
+	await t._go(t.left, at + Vector3(0, 0.4, 0))
+	await t._go(t.left, at)
+	await t._grip(t.left, true)
+	t.check("a hand takes the other candlestick", stick.holder == t.left)
+	await t._go(t.left, at + Vector3(-0.6, 0.3, 0.6), 30)
+	var start := middle + Vector3(-0.6, -0.15, 0.6)
+	await t._go(t.left, start, 30)
+	rest = body.global_transform
+	before = lamp.jingles
+	await _throw(t, t.left, middle + Vector3(-0.3, -0.075, 0.3))   # the hand stops short; the candlestick flies on
+	await t._frames(12)
+	swung = body.global_basis.get_rotation_quaternion().angle_to(rest.basis.get_rotation_quaternion())
+	t.check("struck by the thrown candlestick", struck_by.has(stick.body))
+	t.check("the chandelier swings (%.0f degrees)" % rad_to_deg(swung), swung > deg_to_rad(2.0))
+	t.check("and jingles again", lamp.jingles > before)
+	await t._go(t.left, start + Vector3(0, -0.4, 0.3))
+	await t._frames(72 * 10)
 
 
 # The dimmer: twisted anticlockwise it darkens the room step by step; right round, the lights and the
@@ -221,6 +275,12 @@ func _tidy(t: Node) -> void:
 		t.check("tidying puts the chair back at the table", chair.body.global_transform.origin.distance_to(chair._home.origin) < 0.01)
 	if plate:
 		t.check("tidying makes the plate whole, back in the hutch", not plate.broken and plate.body.global_transform.origin.distance_to(plate._home.origin) < 0.01)
+	var glass: Carried = t._holdable("Loose hutch glass 1")
+	if glass:
+		t.check("and the glass", not glass.broken and glass.body.global_transform.origin.distance_to(glass._home.origin) < 0.01)
+	var stick: Carried = t._holdable("Loose dining candlestick north")
+	if stick:
+		t.check("and puts the thrown candlestick back on the table", stick.body.global_transform.origin.distance_to(stick._home.origin) < 0.01)
 	if door:
 		t.check("tidying shuts the glass door", absf(door.angle()) < 0.02)
 	if dimmer:
