@@ -5,7 +5,6 @@
 extends RefCounted
 
 const ROOM := "parents-bathroom"
-const FACING := Basis(Vector3.UP, -PI / 2.0)   # the half bath's toilet faces south, this one west: a quarter turn
 
 var heard: Array[String] = []   # the sounds played, by name, newest last
 var _listen: Callable
@@ -86,7 +85,6 @@ func _toilet(t: Node) -> void:
 	if toilet == null or lid == null or seat == null:
 		return
 	t.check("with the lid down, a hand can't get at the seat", not seat.takeable(t.left))
-	t.left.global_basis = FACING   # held to the toilet as a hand held to the half bath's is
 	var lid_front := _front_of(lid)
 	await t._go(t.left, lid_front + Vector3(-0.2, 0.3, 0))
 	await t._go(t.left, lid_front)
@@ -112,10 +110,7 @@ func _toilet(t: Node) -> void:
 	t.check("brought down and let go, the seat closes onto the bowl, with a clack", absf(seat.angle()) < 0.01 and _played("toilet_clack", since) == 1)
 	await t._go(t.left, t.left.global_position + Vector3(-0.3, 0.2, 0))
 
-	var lifted := _turned(lid, lid_front)
-	await t._go(t.left, lifted + Vector3(-0.2, 0.1, 0))
-	await t._go(t.left, lifted)
-	await t._grip(t.left, true)
+	await _take_open(t, lid, lid_front)
 	t.check("a hand takes the lifted lid", lid.holder == t.left)
 	since = heard.size()
 	await t._swing(t.left, lid, lid_front, 2, rad_to_deg(lid.angle()))
@@ -124,7 +119,6 @@ func _toilet(t: Node) -> void:
 	t.check("brought down and let go, the lid closes onto the seat, with a clack (%.1f degrees, %d clacks)" % [rad_to_deg(lid.angle()), _played("toilet_clack", since)],
 			absf(lid.angle()) < 0.01 and _played("toilet_clack", since) == 1)
 	await t._go(t.left, t.left.global_position + Vector3(-0.3, 0.3, 0))
-	t.left.global_basis = Basis.IDENTITY
 
 	var handle: PushButton = t._button("moving toilet handle", ROOM)
 	t.check("the toilet has a flush handle", handle != null)
@@ -145,6 +139,17 @@ func _toilet(t: Node) -> void:
 func _front_of(hinge: Hinge) -> Vector3:
 	var box: AABB = hinge.part.global_transform * (hinge.part as MeshInstance3D).mesh.get_aabb()
 	return Vector3(box.position.x + 0.02, box.end.y, box.get_center().z)
+
+
+# A hand takes an open lid or door by the point that was `shut_point` when it was shut. It comes at it
+# edge on, from beyond that point, so it doesn't push the thing further open on the way: a hand that
+# did would take it further round than the test then swings it back.
+func _take_open(t: Node, hinge: Hinge, shut_point: Vector3) -> void:
+	var at := _turned(hinge, shut_point)
+	var outward: Vector3 = (at - hinge.get("_pivot")).slide(hinge.get("_axis")).normalized()
+	await t._go(t.left, at + outward * 0.2)
+	await t._go(t.left, _turned(hinge, shut_point))
+	await t._grip(t.left, true)
 
 
 # Where a point on a shut hinge's part is, with the part turned open as it is now.
@@ -219,6 +224,16 @@ func _bath(t: Node) -> void:
 	await _twist(t, lever, -80.0)
 	t.check("turned back, the drain is shut again, with a clunk", not tap.draining() and _played("drain_lever", since) == 1)
 
+	# Full to the brim with a tap left on, it spills only a trickle, and stops once the tap is shut.
+	bath.water = bath.holds
+	tap.run(true)
+	await t._frames(144)
+	t.check("full with a tap on, the bath takes no more than it holds (%.1f of %.0f litres)" % [bath.water, bath.holds], bath.water <= bath.holds + Vessel.POURS + 0.01)
+	tap.run(false)
+	await t._frames(144)
+	t.check("the tap shut, it stops spilling (%.2f litres over)" % (bath.water - bath.holds), bath.water <= bath.holds + 0.01)
+	bath.water = 0.0
+
 
 # A hand takes a handle on the tub's end wall from the room's side, twists it that many degrees about
 # its east-west line and lets go.
@@ -257,7 +272,8 @@ func _cabinet(t: Node) -> void:
 	await t._frames(20)
 	t.check("it swings open into the room and stays (%.0f degrees), with a click" % rad_to_deg(door.angle()),
 			absf(rad_to_deg(door.angle()) - 95) < 8 and _played("cabinet_open", since) == 1)
-	await t._go(t.left, t.left.global_position + Vector3(-0.3, 0, 0))
+	await t._go(t.left, t.left.global_position + Vector3(-0.2, 0, 0.35))   # back out to the south, clear of the open door
+	t.check("the hand let go, the door stays open (%.0f degrees)" % rad_to_deg(door.angle()), rad_to_deg(door.angle()) > 85)
 
 	var home := spray.body.global_position
 	await t._go(t.left, home + Vector3(-0.3, 0.05, 0))
@@ -269,10 +285,7 @@ func _cabinet(t: Node) -> void:
 	await t._grip(t.left, false)
 	await t._frames(60)
 
-	var open := _turned(door, edge)
-	await t._go(t.left, open + Vector3(0, 0, 0.2))
-	await t._go(t.left, open)
-	await t._grip(t.left, true)
+	await _take_open(t, door, edge)
 	t.check("a hand takes the open door", door.holder == t.left)
 	since = heard.size()
 	await t._swing(t.left, door, edge, 3, rad_to_deg(door.angle()))
@@ -304,7 +317,13 @@ func _duck(t: Node) -> void:
 	await t._go(t.left, throw_from + Vector3(0.1, -0.35, 0.1), 4)
 	await t._grip(t.left, false)
 	await t._frames(72 * 3)   # rubber: it bounces a while
-	t.check("thrown at the floor, it lands with a squeak (%d squeaks)" % duck.squeaks, duck.squeaks >= 2)
+	t.check("thrown at the floor, it lands with a squeak (%d heard)" % _played("duck_squeak", since), _played("duck_squeak", since) >= 2)
+	for i in 72 * 6:   # until it lies still on the floor
+		if held.body.sleeping:
+			break
+		await t._frames(1)
+	await t._frames(36)
+	t.check("come to rest on the floor, away from any water, it stops looking for some", held.body.sleeping and not duck.watching())
 	await t._go(t.left, t.left.global_position + Vector3(0, 0.4, 0))
 
 	# The bath half full: let go above it, the duck drops in and floats.
@@ -330,6 +349,12 @@ func _duck(t: Node) -> void:
 	bath.water = bath.holds * 0.2
 	await t._frames(72 * 3)
 	t.check("as the water goes down, so does the duck (%.3f m)" % (high - held.body.global_position.y), high - held.body.global_position.y > 0.05 and duck.floating())
+	bath.water = 0.0
+	await t._frames(72 * 3)
+	t.check("the bath empty, it lies on the bottom, still watching for water", not duck.floating() and duck.watching())
+	bath.water = bath.holds * 0.3
+	await t._frames(72 * 3)
+	t.check("and the bath filled round it, it floats up again", duck.floating())
 
 
 # "Tidy the room": everything a hand moved here goes back.
@@ -342,7 +367,9 @@ func _tidy(t: Node) -> void:
 	var spray: Carried = t._holdable("Loose hairspray")
 	var duck: Node = _mine(t, "rubber_duck")
 	var held: Carried = t._holdable("Loose rubber duck")
-	if door == null or toilet == null or tap == null or curtain == null or cabinet == null or spray == null or duck == null:
+	var pills: Carried = t._holdable("Loose pill bottle")
+	var paste: Carried = t._holdable("Loose toothpaste")
+	if door == null or toilet == null or tap == null or curtain == null or cabinet == null or spray == null or duck == null or pills == null or paste == null:
 		t.check("the bathroom has everything to tidy", false)
 		return
 	door.set_angle(deg_to_rad(50))
@@ -352,10 +379,14 @@ func _tidy(t: Node) -> void:
 	tap.run(true)
 	tap.drain.turn_to(tap.drain.high)
 	cabinet.set_angle(deg_to_rad(80))
+	for thing: Carried in [pills, paste]:   # knocked off the shelves onto the floor
+		thing.body.freeze = false
+		thing.body.global_position = thing.body.global_position + Vector3(-0.8, -1.0, 0)
 	await t._frames(30)
-	t.check("before tidying: the door and cabinet open, the lid and seat up, a flush, a tap running, the duck and hairspray out",
+	t.check("before tidying: the door and cabinet open, the lid and seat up, a flush, a tap running, the duck, hairspray, pills and toothpaste out",
 			door.angle() > 0.5 and cabinet.angle() > 0.5 and toilet.flushing() and tap.water.flow > 0.5
-			and held.body.global_position.distance_to(held._home.origin) > 0.1 and spray.body.global_position.distance_to(spray._home.origin) > 0.1)
+			and held.body.global_position.distance_to(held._home.origin) > 0.1 and spray.body.global_position.distance_to(spray._home.origin) > 0.1
+			and pills.body.global_position.distance_to(pills._home.origin) > 0.1 and paste.body.global_position.distance_to(paste._home.origin) > 0.1)
 	t.app.house.tidy()
 	await t._frames(40)
 	t.check("tidied, the door is shut (%.1f degrees)" % rad_to_deg(door.angle()), absf(door.angle()) < 0.01)
@@ -363,4 +394,7 @@ func _tidy(t: Node) -> void:
 	t.check("the taps are off, the drain shut and the bath empty", tap.water.flow == 0.0 and not tap.draining() and tap.basins[0].water == 0.0)
 	t.check("the curtain hangs across the bath again", curtain._rings[0] < 0.001)
 	t.check("the cabinet is shut, the hairspray back on its shelf", absf(cabinet.angle()) < 0.01 and spray.body.global_position.distance_to(spray._home.origin) < 0.01)
-	t.check("the duck is back on the corner of the bath, floating on nothing", held.body.global_position.distance_to(held._home.origin) < 0.01 and not duck.floating())
+	t.check("the pill bottle and the toothpaste are back on the top shelf",
+			pills.body.global_position.distance_to(pills._home.origin) < 0.01 and paste.body.global_position.distance_to(paste._home.origin) < 0.01)
+	t.check("the duck is back on the rim of the bath, floating on nothing and not looking for water",
+			held.body.global_position.distance_to(held._home.origin) < 0.01 and not duck.floating() and not duck.watching())
