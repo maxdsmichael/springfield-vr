@@ -1,54 +1,66 @@
 # Room sheet: Front hall and stairs
 
-**Status:** draft (the shell, the stairs, their banister and the closet door are built; nothing else is in it yet)
-
-This sheet is a starting point. The size and the openings are what the shell is built with, so the whole house can be walked. Everything else is for whoever takes the room.
+**Status:** built (first furnished pass). The front door opens on its hinge and its deadbolt turns, the doorbell rings ding-dong, and the jackets come off their pegs. The banister and the closet come from the house-shell branch.
 
 ## References
 
-None yet. Add an episode name and timestamp for a clean view of the room.
+- Josh Weinstein's staff floor plan (downstairs) for where the hall and its stairs sit: one straight flight along the east wall, climbing from the front door toward the kitchen.
+- The show, seasons 3 to 8: pink walls, a lilac banister, an arched front door, coats by the door, the mystery closet at the far end.
+- The game's own front hall (game x -9 to -3, y -13 to -2): its little wooden table beside the front door, a sideboard, a grandfather clock and a green rug. Only the table is used (see Open questions).
 
 ## Size and shell
 
-- **Room:** 2.4 m west to east by 5.0 m south to north. A first guess that fits the rooms round it; change it with its neighbours.
-- **Ceiling:** 2.44 m.
-- **Walls, floor, skirting:** the house's pink walls and teal carpet from docs/style.md, until this room's own colours are sampled from the show.
+- **Room:** 2.4 m west to east by 5.0 m south to north. It fits the rooms round it.
+- **Ceiling:** 2.44 m, open over the flight.
+- **Walls, floor, skirting:** the house's pink walls and teal carpet from docs/style.md.
 - **Openings:**
-  - living room arch: an arch in the west wall, 1.20 m along, 1.80 m wide, 2.10 m high
-  - dining room arch: an arch in the east wall, 0.05 m along, 0.80 m wide, 2.10 m high (narrow, to fit between the front wall and the foot of the stairs)
-  - front door: an arch in the south wall, 0.70 m along, 1.00 m wide, 2.10 m high (shut for now: an alcove)
-- **Stairs:** one straight flight along the east wall, 1.2 m wide, from 1.08 m to 3.96 m along the room, climbing north. 13 risers of 21 cm, 12 treads of 24 cm, up 2.74 m to the stairwell's landing. The ceiling is open over the flight.
-- **Banister:** down the open side of the flight, from a newel post at its foot. Its rail runs into the ceiling where the flight goes up through it. Lilac, as on the show.
-- **Closet:** the mystery door, at the far end of the hall as you walk in. A wall 0.6 m in front of the north wall, in the west half only, with the door in it. The door opens, on nothing yet.
-- **Where it sits in the house:** offset `[4.44, -5.24]` (ground floor). West to the living room, east to the dining room. The front door is in the south wall. It runs back to the kitchen wall.
+  - living room arch: west wall, 1.20 m along, 1.80 m wide, 2.10 m high
+  - dining room arch: east wall, 0.05 m along, 0.80 m wide, 2.10 m high
+  - front door: south wall, 0.70 m along, 1.00 m wide, 2.10 m high, round-topped. The opening is called `front`, so its door is `front door`. Nothing is built beyond it yet, so it opens onto an alcove painted the sky colour.
+- **Stairs:** one straight flight along the east wall, 1.2 m wide, from 1.08 m to 3.96 m along the room, climbing north. 13 risers of 21 cm, up 2.74 m to the stairwell's landing.
+- **Banister and closet:** from the house-shell branch, not this pass. The banister runs down the open side of the flight from a newel post at its foot. The closet is the mystery door in the north-west corner (x 0 to 1.2, y 4.4 to 5.0), kept clear.
+- **Where it sits in the house:** offset `[4.44, -5.24]` (ground floor). West to the living room, east to the dining room, north to the kitchen wall.
 
 ## Layout
 
-On Weinstein's plan the stairs are one straight flight along the east wall, climbing from the front door towards the kitchen, and they come up at the west end of the upstairs hall. That is how they are built: on your right as you walk in. A chest and a rug by the stairs, the mystery door (a closet) in the north-west corner, a china cabinet at the north end.
+Coming in the front door, the stairs are on your right. The door hangs on its west side and swings into the hall, toward the west wall. On that wall, between the door and the living room arch, is a board of three coat pegs with a jacket on each. The doorbell's push is on the south wall just east of the door (by its latch, at 1.15 m), and the chime box hangs above it at 2 m. The side table stands against the west wall between the living room arch and the closet: it is only 42 cm wide, because the closet door sweeps the wall from 3.5 m on.
 
 ## Props
 
-None yet.
-
 | Prop | Real size | Tag | From |
 |---|---|---|---|
+| front door | leaf 1.0 × 2.1, round top, brown, brass knobs and a thumb-turn deadbolt | opens | the shared doors part |
+| coat rack | board 1.0 m long, 10 cm tall, at 1.62 m; pegs 6.5 cm long, 34 cm apart | fixed | built from sizes (a game picture frame, painted wood, is the board) |
+| brown jacket, green coat, red jacket | 32 cm wide; hems at 1.0, 0.86 and 1.2 m | cloth (rags) | built from sizes |
+| side table | 0.42 × 0.32 × 0.74 | fixed | game (the little table by its front door), painted wood |
+| doorbell: bell push and chime box | plate 7 × 11 cm at 1.15 m; chime 28 × 15 cm with two brass tubes | opens | built from sizes (a game picture frame, painted brass, is the plate) |
+| banister, closet | | fixed / opens | house-shell branch |
 
 ## Interactive
 
-Nothing yet.
+- **Front door** (shared doors part, no behaviour). Take it by its knob and swing it: it opens into the hall up to 100 degrees, which stops it short of the coats. Nearly shut, it latches with a click; swung hard, it creaks. Turn the thumb-turn above the knob a quarter and the shut door stays shut: the knob rattles. "Tidy the room" shuts and unlocks it.
+- **Doorbell** (`behaviours/doorbell.gd`). Push the button with a fingertip: the chime rings "ding" as it goes in and "dong" as it comes back out, like a real two-note chime. Hold it in and you hear only the ding. A thing thrown at the button rings it; one thrown at the chime box doesn't. The sound comes from the chime box. The behaviour does nothing between presses.
+- **Jackets** (shared cloth, `"cloth": "rag"` with a `"rail"`). Each hangs folded over its peg. Take one anywhere and it comes off with the hand; let go, it drops to the floor. Knocked hard, it falls off. "Tidy the room" hangs them back.
 
 ## Easter eggs
 
-None yet.
+None.
 
 ## Checks
 
-- Ceiling 2.4 to 2.5 m.
-- Two camera spots for now: from the south-west corner and from the north-west corner. Add two more once there is furniture.
+- Ceiling 2.4 to 2.5 m. Side table 0.68 to 0.80 m high. Doorbell plate 8 to 14 cm tall. Coat rack 0.9 to 1.1 m long.
+- Four cameras: from the south-west corner up the hall; from the far end of the hall back to the front door; from the living room arch to the coats and the door; from the middle of the hall to the front door, the doorbell and the chime.
 
 ## Open questions
 
-- The side of the stairs is a plain wall. On the show there is a closet door in it.
-- The closet door is square and has no inside. On the show it is arched, and what is behind it changes: a closet, or the basement stairs.
-- The alcove beside the closet, behind the top of the flight, is empty. It is where the china cabinet could stand.
-- The dining room arch is only 0.8 m wide, because the flight has to top out at the upstairs hall. A wider arch needs the upstairs hall to move north, or a shorter, steeper flight.
+- The jackets are plain coloured sheets: the cloth part draws a sheet in one colour with an inked edge. A jacket's look (collar, buttons down the front) would need the cloth part to draw a pattern, a shared change. Whose jackets they are (Homer's brown, Marge's green, Bart's red) is a guess.
+- The doorbell's push is inside, because the front yard isn't built. When the yard is, it should move to the outside of the door frame.
+- The open front door shows a sky-coloured alcove until the front yard exists.
+- The closet door (house-shell) opens to 110 degrees about its west edge, which swings its free edge into the west wall past about 100 degrees. A cupboard door's swing is fixed at 110 in the build; a closet in a corner may want less.
+- The game's hall also has an orange sideboard with blue doors, a grandfather clock, a potted plant and a green rug on an orange floor. None of them fits beside the closet door's swing, and the bullets didn't ask for them. The floor stays the house's teal carpet; the game's is orange.
+- The front door has no window. On the show it has a small one near the top.
+
+## Sounds
+
+- `doorbell_ding`: the chime's high note, E5, as the button goes in. Made by `tools/sounds/front-hall.py`.
+- `doorbell_dong`: the chime's low note, C5, as the button comes out. Made by `tools/sounds/front-hall.py`.

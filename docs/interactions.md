@@ -279,6 +279,10 @@ Check these in the headset after changing anything about grabbing. They describe
 - Slap it, or throw something at it: it spins. A hand held on its middle holds it still.
 - "Tidy the room" puts it back still, its stripe where it started.
 
+**Front hall**
+- Push the doorbell by the front door: the chime above it rings "ding" as the button goes in and "dong" as it comes out.
+- Take a jacket off its peg by the front door: it comes away in the hand and drops to the floor. "Tidy the room" hangs it back.
+
 **Light switches**
 - Touch one with a fingertip, or throw something at it: the room goes dark, or light again. The TV picture stays bright. The plate turns over, outline and all.
 
