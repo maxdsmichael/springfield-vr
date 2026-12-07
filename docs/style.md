@@ -40,6 +40,19 @@ Sampled from a season 1 to 5 frame of the room (the punching bag in front of the
 | Toy box | `#75BF1B`, base `#579121` | `#63A217`, `#4A7B1C` | lime green |
 | Toy box spots | `#496136` | `#3E522E` | dark olive |
 
+### Garage
+
+| Where | Colour | Note |
+|---|---|---|
+| Walls | `#B9B6C8` | plain pale grey with a little lavender, after the game's garage; no pink here |
+| Skirting | `#9C99AD` | a darker step of the wall colour |
+| Concrete floor | `#A9A69C` and `#A19E94` | two greys a step apart in 1.4 m squares, so it reads as poured slabs |
+| Ceiling | `#CFCDD8` | a lighter step of the wall colour |
+| Big door | `#EAE3CF` | off-white sections, ribs `#D3CAB1`; tracks and opener rail `#7E848A`, opener `#5A6066` |
+| Steel shelves, boxes | `#8E9499`, `#C49A62` | grey steel, cardboard |
+
+Provisional: picked from the game's garage and real concrete, not yet sampled from clean frames of the show.
+
 Props keep the game palette's colours unless a spec repaints them. These picks are provisional. Samples from clean season 3–8 frames should replace them, and a PR doing that is welcome.
 
 ## Lines
