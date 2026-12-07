@@ -126,7 +126,9 @@ A behaviour often needs part of a prop as its own object: a knob that turns, a l
 
 A part takes the faces that match: `box` (room metres, faces wholly inside), `swatch` (the UV spot of the palette colour the faces use), or both. `"any": [{...}, {...}]` takes faces matching any one of several such choices. `"pieces": true` makes the box take whole loose pieces whose centre is inside it instead, for a part that sits among others (the phone's handset lies between the prongs of its cradle). `"pieces": "whole"` takes only pieces that lie wholly inside, and both work with `any` of several boxes. **A part whose name starts with `moving ` is something the app moves**: it gets its own outline, which travels with it, and its own collision for hands. Its origin is its centre, which is the axis a knob turns on. **`hinge` makes a moving part a door or a lid** that hands and thrown things can swing: `"hinge": {"line": [[x,y,z],[x,y,z]], "max": 115}`. `line` is two points on the hinge, in room metres. The part opens by turning counter-clockwise about the line, looking from the second point back to the first (so for a line going up: counter-clockwise seen from above). To open the other way, swap the two points. `max` is how far it opens, in degrees; `min` (default 0) lets it go the other way too. **`knob` makes a moving part a knob** that clicks from position to position when a hand twists it: `"knob": {"axis": [1, 0, 0]}`. `axis` is the direction it turns about, in room axes; `detent` (default 30) is the degrees between positions. `project` lays a picture flat across the part (used for the TV screen), and `colour` repaints it.
 
-Three more things a part can be (one of them, or a hinge, or a knob):
+**`slide` makes a moving part a drawer or a sliding door** that runs in a straight line: `"slide": {"axis": [0, -1, 0], "max": 0.3}`. `axis` is the way it opens, in room axes; `max` is how far, in metres. A hand takes it anywhere on it and it follows the hand along that line only; nearly shut, it closes itself. `inside` (default 0) is how many metres of it, along the axis, are hidden in the furniture while it is shut: hands take only what shows, so a hand on top of a dresser doesn't grab the drawer under it. Hands and loose things feel each loose piece of the part as a box of its own (up to 12 pieces; more, and one box round it all), so a drawer made of a front, two sides, a back and a bottom is open at the top and things can lie in it. A loose thing lying in it when the room loads rides along until a hand takes it out. A sliding closet door is a flat part with a sideways `axis` and `max` about its own width. For drawers in built-in furniture, use `drawers` on a cupboard instead (below).
+
+Three more things a part can be (one of them, or a hinge, a slide, or a knob):
 
 - **`"loose": true`** makes it a thing of its own that can be picked up and thrown, like a `grabbable` prop: a plate in the dish rack, a shaker on the stove. Use it with `pieces`. It takes `material` and `mass` like a prop. A loose part of a `grabbable` prop sits in it and rides along until a hand takes it (the pot in the coffee maker).
 - **`"swings": "down"`** hangs it from the middle of its top, to swing when a hand or a thrown thing strikes it. **`"swings": "up"`** stands it on the middle of its foot, to spring back upright (the plant's leaves). The part must be a `moving ` part. A whole prop can have `swings` too (a ceiling lamp). Three optional keys go with it: `"pivot": [x, y, z]` is the point it turns about, in room metres (a leaf turns where its stalk meets the stem); `"span"` is how far it swings, in degrees (default 70); `"on": "<part name>"` fixes it to another swinging part of the same prop instead of to the room, so the leaves ride on a stem that sways a little itself.
@@ -212,6 +214,15 @@ Each list is one group, named for the behaviour that plays it. A cue's place in 
 ```
 
 `boxes` are plain blocks in a colour from `colours`. A box with `"wall": true` is part of the building: a half wall, a pillar. The body can't lean through it, as it can over furniture. `cupboards` get a carcass, a recessed kick board if they stand on the floor, and `doors` across their `face` side. Each door swings on its own hinge, with no behaviour needed (see [interactions.md](interactions.md)).
+
+`"drawers": n` gives a cupboard that many drawers, stacked from the top. Alone, they fill the face: a chest of drawers, a bedside table. With `doors` too, each drawer is 16 cm tall and the doors fill the rest below them: a kitchen unit, a desk's pedestal. Each drawer is a front in the `door` colour with a pull in `knob`, and an open box behind it in `cabinet`, as deep as the carcass allows (up to 50 cm). It slides out three quarters of its depth, and closes itself when pushed nearly shut (a `slide`, above). They are called `<cupboard> drawer 1` (the top one), `drawer 2`, and so on.
+
+```json
+{"name": "dresser", "box": [[0.2, 2.5, 0.0], [1.2, 3.0, 0.8]], "face": "south", "drawers": 3}
+{"name": "desk pedestal", "box": [[2.0, 0.1, 0.0], [2.4, 0.7, 0.72]], "face": "east", "drawers": 1, "doors": 1}
+```
+
+To put something in a drawer, make it a `grabbable` box or prop and place it on the drawer's bottom, inside the carcass: it rides out with the drawer. The gym's chest has a block in its top drawer.
 
 ## Cameras and checks
 
