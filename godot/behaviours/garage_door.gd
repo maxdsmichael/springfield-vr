@@ -148,10 +148,14 @@ func door_box() -> AABB:
 	return box
 
 
-# A thrown thing that strikes the button presses it: the button is seen to go in and come back out.
+# A thrown thing that strikes the button or its plate presses it: the button is seen to go in and come
+# back out. `at` is the middle of the thing that struck, not the point it touched, so a thing a few
+# centimetres thick lands its middle that far off the wall: anything whose middle comes within NEAR of
+# the button counts. Strikes on the door, its tracks or the opener (also this prop's parts) are further off.
+const NEAR := 0.1   # metres
 func hit(_by: Node3D, at: Vector3, _speed: float) -> void:
 	var mi := button.part as MeshInstance3D
-	if button.down or not (mi.global_transform * mi.mesh.get_aabb()).grow(0.03).has_point(at):
+	if button.down or not (mi.global_transform * mi.mesh.get_aabb()).grow(NEAR).has_point(at):
 		return
 	button.stays = true
 	button.press()

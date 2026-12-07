@@ -66,11 +66,23 @@ func _big_door(t: Node) -> void:
 	var motor_box := motor.global_transform * motor.mesh.get_aabb()
 	t.check("and it stops short of the opener on the ceiling", up.position.z > motor_box.end.z)
 
-	# Something thrown at the button presses it too: the door comes down.
+	# Something thrown at the button presses it too: the tape measure, thrown west at it from half a metre
+	# off the wall, strikes it (the path a real throw takes: Carried strikes, Holdable.strike, the
+	# behaviour's hit) and the door comes down.
 	var presses: int = opener.presses
-	opener.hit(null, button.part.global_position, 4.0)
-	await t._frames(5)
-	t.check("a thrown thing striking the button presses it, and the door starts down", opener.presses == presses + 1 and opener.heading == -1)
+	var tape: Carried = t._holdable("Loose tape measure")
+	t.check("the tape measure is there to throw", tape != null)
+	if tape:
+		var aim: Vector3 = button.part.global_position
+		tape.body.freeze = false
+		tape.body.global_transform = Transform3D(Basis.IDENTITY, aim + Vector3(0.5, 0, 0))
+		tape.body.linear_velocity = Vector3(-5.0, 0.4, 0)   # thrown west at the button, a touch upward against falling
+		tape.body.angular_velocity = Vector3.ZERO
+		for i in 60:
+			await t._frames(1)
+			if opener.presses > presses:
+				break
+		t.check("a thrown tape measure striking the button presses it, and the door starts down", opener.presses == presses + 1 and opener.heading == -1)
 	await t.get_tree().create_timer(0.3).timeout
 
 	# Tidying shuts it at once, silent.
