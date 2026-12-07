@@ -6,7 +6,7 @@ render_mode cull_disabled, specular_disabled;
 
 uniform sampler2D picture : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 tint : source_color = vec3(1.0);   // House.light darkens it with the room
-uniform float lift = 0.006;                      // metres
+uniform float lift = 0.008;                      // metres
 
 void vertex() {
 	VERTEX.y += lift;
