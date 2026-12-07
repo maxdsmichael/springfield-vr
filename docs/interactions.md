@@ -275,7 +275,7 @@ Check these in the headset after changing anything about grabbing. They describe
 - Press a hand on a curtain, open or as a fist: the curtain is knocked back and the hand rests on it. No cloth comes out in front of the hand, and the hand does not go through. The hand carries three balls that only cloth feels (`godot/lib/pusher.gd`), and a curtain keeps them from pinning it against the wall, which would squeeze it out past the hand (`Cloth._keep_off`).
 - Brush a hand along a curtain, or take it and pull: it draws along its rail, gathers, and stays there. "Tidy the room" spreads it again. It never swings through the wall or the window.
 - The rag lies over the oven door's bar and hangs down both sides of it. Take it, or knock it: it comes off and lies where it lands. "Tidy the room" hangs it back.
-- Turn a tap handle, with your hand held any way: water runs, more the further you turn, and turning it back shuts it off. Take the spout and swing it across: the water goes with it, into the other basin, and the spout stays where you leave it. Knocking the spout does not move it. It fills the sink, which drains. A glass under it fills, and pours when tipped. Water on the floor dries.
+- Turn a tap handle, with your hand held any way: water runs, more the further you turn, and turning it back shuts it off. In the kitchen the handles are big bars well to each side of a tall spout: a hand on one takes it, never the spout, and a glass fits under the spout with room to spare. Take the spout and swing it across: the water goes with it, into the other basin, and the spout stays where you leave it. Knocking the spout does not move it. It fills the sink, which drains. A glass under it fills, and pours when tipped. Water on the floor dries.
 - Take the glass out of the dish rack: the hand is on the glass, with its fingers round it. A shaker is held tighter than a glass.
 - A glass or a plate thrown hard breaks into chips. Set down gently it doesn't, and neither does one that bumps the counter in your hand. "Tidy the room" makes it whole.
 - Push the toaster's lever down: it stays down, then pops up with a ding. The stove's dials and the microwave's door turn and swing.
@@ -300,7 +300,7 @@ Check these in the headset after changing anything about grabbing. They describe
 - Draw the shower curtain along its rail by its hem, or brush it aside: its rings rattle and it gathers at the wall. A hand by the duck on the rim takes the duck, not the curtain.
 - Turn a bath tap: water runs into the tub, which fills, settles just under the brim and keeps its water. Turn the drain lever on the tub's end: a clunk, a gurgle, and it empties.
 - Open the mirror cabinet over the toilet: it clicks off its catch; the hairspray, pills and toothpaste come off the shelves. Swing it back: it clicks shut.
-- Take the rubber duck off the tub's rim: it squeaks. Throw it: it squeaks as it lands. Drop it in the bath water: it bobs up and floats, upright, and goes down with the water as it drains.
+- Take the rubber duck off the tub's rim: it squeaks (one of three takes). Let go of it: a softer squeak as its air comes back in. Throw it: it squeaks as it lands. Drop it in the bath water: it bobs up and floats, upright, and goes down with the water as it drains.
 
 **Stairs**
 - Push the stick at the foot of the front hall's stairs: you glide up to the upstairs hall, with no jolts, and back down the same way. The side and the back of the stairs stop you like a wall.

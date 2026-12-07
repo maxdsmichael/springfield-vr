@@ -457,7 +457,7 @@ func _kitchen_things() -> void:
 	stands.x = tap.water.global_position.x                                           # ...under the spout, mouth up
 	stands.z = tap.water.global_position.z
 	tumbler.body.global_transform = Transform3D(Basis(Vector3.RIGHT, PI), stands)
-	check("a glass stands under the spout with room to spare (%.3f m)" % (tap.water.global_position.y - stands.y - vessel.deep / 2.0), tap.water.global_position.y - stands.y - vessel.deep / 2.0 > 0.015)
+	check("a glass stands under the spout with room to spare (%.3f m)" % (tap.water.global_position.y - stands.y - vessel.deep / 2.0), tap.water.global_position.y - stands.y - vessel.deep / 2.0 > 0.1)
 	await _frames(72 * 3)
 	check("a glass under the tap fills to the brim (%.2f of %.2f l)" % [vessel.water, vessel.holds], vessel.water > vessel.holds * 0.9 and vessel._surface.visible)
 	check("and what runs over goes into the basin (%.2f l)" % basin.water, basin.water > 0.05)
@@ -485,6 +485,29 @@ func _kitchen_things() -> void:
 	spout.tidy()
 	await _frames(10)
 	check("tidied, the spout is back over the first basin", basin.catches(tap.water.global_position) > -INF)
+	# Room under the spout: a tall glass or a pot fits. The handles stand well apart from the spout, so a
+	# hand on a handle takes the handle, never the spout, and turns it.
+	var under: float = tap.water.global_position.y - basin.global_position.y
+	check("the spout is high over the basin's floor (%.2f m)" % under, under >= 0.2)
+	var spout_box: AABB = spout.part.global_transform * (spout.part as MeshInstance3D).mesh.get_aabb()
+	for knob: Knob in tap.handles:
+		var handle_box: AABB = knob.part.global_transform * (knob.part as MeshInstance3D).mesh.get_aabb()
+		var clearance := maxf(handle_box.position.x - spout_box.end.x, spout_box.position.x - handle_box.end.x)
+		check("the %s handle stands clear of the spout (%.2f m)" % [knob.part.name, clearance], clearance >= 0.1)
+		left.global_basis = Basis.IDENTITY
+		await _go(left, handle_box.get_center() + Vector3(0, 0.15, 0.15), 15)
+		await _go(left, handle_box.get_center(), 15)
+		await _grip(left, true)
+		check("a hand on the %s handle takes it, not the spout" % knob.part.name, knob.holder == left and spout.holder == null)
+		for i in 20:   # the hand turns, as on a tap
+			left.global_basis = Basis(knob.part.global_basis * knob.axis.normalized(), deg_to_rad(40.0) * (i + 1) / 20.0)
+			await _frames(1)
+		check("turned, it runs the water (%.2f)" % tap.water.flow, tap.water.flow > 0.3)
+		await _grip(left, false)
+		left.global_basis = Basis.IDENTITY
+		await _go(left, handle_box.get_center() + Vector3(0, 0.3, 0.3), 15)
+		tap.run(false)
+		await _frames(2)
 	var full := vessel.water
 	tumbler.body.global_transform = Transform3D(Basis(Vector3.RIGHT, PI) * Basis(Vector3.FORWARD, deg_to_rad(110)), floor_spot)
 	await _frames(108)

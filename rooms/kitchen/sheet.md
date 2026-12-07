@@ -30,7 +30,7 @@ Counters run along the north wall, from 0.7 m in (so the TV room arch opens onto
 | fridge | 0.8 × 0.82 × 2.05 | opens | game |
 | dishwasher, stove | 0.87 and 1.3 high | opens | game |
 | range hood, window frame and curtains, clock, paper towel | | fixed | game |
-| sink and tap | 0.8 wide | opens | game |
+| sink and tap | 0.8 wide; basins 30 cm front to back and 20 cm deep; spout 38 cm over their floor | opens | game sink, made deeper; spout and handles drawn from sizes |
 | display cabinet | 0.9 × 0.4 × 1.9 | fixed | game |
 | hanging lamp (the orange dome over the table), hanging fruit basket | | fixed, swing when struck | game, shade recoloured |
 | toaster, dish rack, blender, coffee maker and its pot | | grabbable | game |
@@ -40,7 +40,7 @@ The game's counters and cupboards are about twice as wide as real ones for their
 
 ## Interactive
 
-The fridge and cupboard doors swing. The lamp and the fruit basket swing when struck. The plates and cup in the dish rack and the salt and pepper on the stove can be carried and thrown. The curtains and the rag on the oven door are cloth. A light switch by the dining room arch darkens the room. The sink's two taps run water: it fills the basins, which drain, and the glass from the rack, which pours when tipped. The stove's dials turn, the microwave door opens, and the toaster's lever goes down and pops up. The glass and the plates break when thrown hard. Still planned: food in the fridge, things in the cupboards.
+The fridge and cupboard doors swing. The lamp and the fruit basket swing when struck. The plates and cup in the dish rack and the salt and pepper on the stove can be carried and thrown. The curtains and the rag on the oven door are cloth. A light switch by the dining room arch darkens the room. The sink's two taps run water: it fills the basins, which drain, and the glass from the rack, which pours when tipped. The spout is tall, so a glass or a pot fits under it, and it swings across to the other basin. The hot (red) and cold (blue) handles are big bars, 18 cm to each side of the spout, so a hand reaching for one takes it, not the spout. The stove's dials turn, the microwave door opens, and the toaster's lever goes down and pops up. The glass and the plates break when thrown hard. Still planned: food in the fridge, things in the cupboards.
 
 ## Checks
 

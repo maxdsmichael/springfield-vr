@@ -105,9 +105,11 @@ func catches(from: Vector3) -> float:
 	var to_own := global_transform.affine_inverse()
 	var start := to_own * from
 	var down := to_own.basis * Vector3.DOWN
-	if down.y > -0.5 or start.y < deep or not is_visible_in_tree():
+	if down.y > -0.5 or start.y < 0.0 or not is_visible_in_tree():
 		return -INF
-	var enters := start + down * ((deep - start.y) / down.y)
+	# Water that starts already inside it, below its brim, falls in from where it starts: a glass standing
+	# in a deep sink runs over into the sink.
+	var enters := start + down * ((deep - start.y) / down.y) if start.y > deep else start
 	var inside := Vector2(enters.x / mouth.x, enters.z / mouth.y).length() < 1.0 if round else absf(enters.x) < mouth.x and absf(enters.z) < mouth.y
 	return (global_transform * enters).y if inside else -INF
 
