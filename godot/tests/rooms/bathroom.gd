@@ -202,6 +202,13 @@ func _curtain(t: Node) -> void:
 	if not cloth is Cloth or curtain == null:
 		return
 	t.check("the curtain faces into the room, north (%s)" % cloth._out, cloth._out.dot(Vector3.FORWARD) > 0.9)
+	var tub: AABB = _tub_inside(t)
+	t.check("it hangs inside the tub, its hem below the rim (%.2f m in from the front wall, hem %.2f m below the rim)" % [cloth._corner.z - tub.position.z, tub.end.y - (cloth._corner + cloth._down).y],
+			cloth._corner.z > tub.position.z + 0.01 and cloth._corner.z < tub.end.z - 0.3 and (cloth._corner + cloth._down).y < tub.end.y - 0.05)
+	await t._frames(72 * 2)   # just hung, it is still swinging
+	var spot: Vector3 = cloth._corner + cloth._across.normalized() * 0.25 + cloth._down * 0.55   # near the taps' end, a little over the rim
+	var reach := await _reach(t, cloth, spot)
+	t.check("drawn across, the curtain stops a hand reaching into the tub (the hand rests %.3f m in front of where it hangs off)" % reach, reach > 0.01)
 	var hem: Vector3 = cloth._corner + cloth._across * 0.1 + cloth._down * 0.8
 	await t._go(t.left, hem + cloth._out * 0.3, 30)
 	await t._go(t.left, hem + cloth._out * 0.03, 20)
@@ -218,7 +225,29 @@ func _curtain(t: Node) -> void:
 		moved = maxf(moved, absf(cloth._rings[i] - rings_before[i]))
 	t.check("pulled toward the east end and let go, the curtain stays drawn (its rings moved up to %.2f m)" % moved, moved > 0.5)
 	t.check("its rings rattle along the rod as it goes (%d times)" % _played("shower_curtain_rings", since), _played("shower_curtain_rings", since) >= 2)
-	t.check("drawn aside, the hand can reach into the tub behind it", cloth._rings.min() > 0.4)
+	t.check("drawn aside, its rings are gathered off the taps' end (from %.2f m along)" % cloth._rings.min(), cloth._rings.min() > 0.4)
+	reach = await _reach(t, cloth, spot)
+	t.check("and now a hand reaches into the tub where it hung (%.2f m past it)" % -reach, reach < -0.08)
+
+
+# A hand reaches into the tub, flat, toward the back wall, through `spot` on the curtain. Where the
+# hand you see ends up: how far in front of the curtain's back (+) or past it, into the tub (-).
+func _reach(t: Node, cloth: Cloth, spot: Vector3) -> float:
+	t.left.global_basis = Basis(-cloth._out, Vector3.DOWN.cross(-cloth._out), Vector3.DOWN)   # palm to the curtain, fingers up
+	await t._go(t.left, spot + cloth._out * 0.3, 30)
+	await t._frames(20)
+	await t._go(t.left, spot - cloth._out * 0.15, 45)   # no further: a hand left 0.25 m behind the real one jumps to it (player.gd)
+	await t._frames(20)
+	var seen := Hands.collision_hand(t.left).global_position
+	await t._go(t.left, spot + cloth._out * 0.3, 30)
+	t.left.global_basis = Basis.IDENTITY
+	return (seen - cloth._wall).dot(cloth._out)
+
+
+# The hollow inside the tub, in the world (Godot's axes), from the bath taps' basin.
+func _tub_inside(t: Node) -> AABB:
+	var tap: Node = _bath(t)
+	return tap.basins[0].global_transform * AABB(Vector3(-tap.basins[0].mouth.x, 0, -tap.basins[0].mouth.y), Vector3(tap.basins[0].mouth.x * 2, tap.basins[0].deep, tap.basins[0].mouth.y * 2))
 
 
 # The tub's taps, turned by a hand (they face out of the west wall, so the hand turns about east-west),
@@ -232,7 +261,7 @@ func _tub(t: Node) -> void:
 	if tap == null or hot == null or cold == null:
 		return
 	var tub: Vessel = tap.basins[0]
-	t.check("the tub is square, and has a plug in (drains %.3f a second, each litre counts %.0f)" % [tub.drains, tub.gain], not tub.round and tub.drains < 0.1 and tub.gain > 10.0)
+	t.check("the tub is square, and has a plug in (drains %.4f a second, each litre counts %.0f)" % [tub.drains, tub.gain], not tub.round and tub.drains < 0.002 and tub.gain > 10.0)
 	await _twist(t, hot, 80.0, Vector3.RIGHT, Vector3.RIGHT)
 	t.check("turned, the tub's hot tap runs (flow %.2f)" % tap.water.flow, tap.water.flow > 0.5)
 	await _twist(t, cold, -80.0, Vector3.RIGHT, Vector3.RIGHT)
@@ -245,8 +274,35 @@ func _tub(t: Node) -> void:
 	await _twist(t, cold, 80.0, Vector3.RIGHT, Vector3.RIGHT)
 	t.check("turned back, the tub's taps are off", hot.angle == 0.0 and cold.angle == 0.0 and tap.water.flow == 0.0)
 	var shut_at: float = tub.water
-	await t._frames(72)
-	t.check("shut, the tub keeps its water, draining only slowly (%.0f then %.0f litres)" % [shut_at, tub.water], tub.water > shut_at * 0.9 and tub.water < shut_at)
+	await t._frames(72 * 3)
+	t.check("shut, the tub keeps its water, seeping away only very slowly (%.1f then %.1f litres in 3 s)" % [shut_at, tub.water], tub.water > shut_at * 0.99 and tub.water < shut_at)
+	# Seeping that slowly, it would take hours to see, so: what a minute shut would leave (half in about 12 minutes).
+	t.check("a minute after, nearly all of it is still there (%.0f%%)" % (100.0 * exp(-tub.drains * 60.0)), exp(-tub.drains * 60.0) > 0.9)
+
+	# Left full on, it settles just under the brim. Waiting the 45 seconds it takes would make the test
+	# slow, so the tub is filled to the brim by hand and left running: it goes down, and spills nothing.
+	tub.water = tub.holds * 0.98
+	tap.run(true)
+	var spilt := 0.0
+	for i in 72 * 3:
+		await t._frames(1)
+		spilt = maxf(spilt, tub._pour.flow)
+	t.check("brim-full and running, the tub's overflow brings it down, and nothing spills (%.0f%% full, %.3f spilt)" % [tub.water / tub.holds * 100, spilt],
+			tub.water < tub.holds * 0.97 and spilt == 0.0)
+	tub.water = tub.holds * tap.BRIM
+	await t._frames(72 * 2)
+	t.check("just under the brim and running, it stays there (%.1f%% full)" % (tub.water / tub.holds * 100), absf(tub.water / tub.holds - tap.BRIM) < 0.01)
+	tap.handles[0].turn_to(tap.handles[0].high * 0.5)   # the one run() turned full on
+	tap._set_flow()
+	await t._frames(72 * 2)
+	t.check("half on, it stays there too: it only fills slower (flow %.2f, %.1f%% full)" % [tap.water.flow, tub.water / tub.holds * 100],
+			tap.water.flow < 0.6 and absf(tub.water / tub.holds - tap.BRIM) < 0.01)
+	var settles: float = tub.gain * Water.FULL / tap.overflows / tub.holds   # where the water comes to rest, running: in = out
+	var after: float = settles * (1.0 - exp(-tap.overflows * 45.0))
+	t.check("full on from empty, it would be %.0f%% full after its 45 seconds and settle at %.0f%%, under the brim" % [after * 100, settles * 100],
+			after > 0.7 and settles < 0.9)
+	tap.run(false)
+	tub.water = 0.0
 
 
 # The mirror cabinet's door: taken by its free edge, it swings open off its catch with a click; brought

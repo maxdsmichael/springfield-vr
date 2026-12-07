@@ -22,7 +22,7 @@
 
 ## Layout
 
-The tub runs wall to wall across the south end, under the window, with the shower curtain on a rod along its front. Its taps, spout and shower head are on the west end wall. Along the west wall, going north: the toilet (facing east, its centre 1.25 m from the south wall, 0.48 m clear of the tub), then the pedestal sink (centre 2.3 m) with the mirror cabinet over it. The door swings in along the north end of the west side (it sweeps the floor north of y 3.06 and east of x 0.2): nothing stands there, and the east side of the room is clear floor.
+The tub runs wall to wall across the south end, under the window, with the shower curtain on a rod just inside its front wall, its hem hanging into the tub below the rim, so water stays in. Its taps, spout and shower head are on the west end wall. Along the west wall, going north: the toilet (facing east, its centre 1.25 m from the south wall, 0.48 m clear of the tub), then the pedestal sink (centre 2.3 m) with the mirror cabinet over it. The door swings in along the north end of the west side (it sweeps the floor north of y 3.06 and east of x 0.2): nothing stands there, and the east side of the room is clear floor.
 
 ## Props
 
@@ -30,7 +30,7 @@ The tub runs wall to wall across the south end, under the window, with the showe
 |---|---|---|---|
 | tub (front, back, ends, bottom, drain) | 1.58 × 0.76 × 0.43; inside 1.42 × 0.60, 0.37 deep | fixed | built from sizes (`boxes`) |
 | bath taps: spout, hot and cold handles, shower arm and head | handles 6.6 cm across at 0.7 m, spout at 0.5 m, shower head at 1.9 m | knobs | game wall plate (a kitchen tap handle); the rest built from sizes (`add`) |
-| shower curtain and rod | curtain 1.54 wide, from 0.5 to 1.96 m; rod at 2.0 m | cloth (curtain) | game flange (the doorbell's plate); rod and curtain built from sizes |
+| shower curtain and rod | curtain 1.54 wide, from 0.3 to 1.96 m, hanging 3 cm in from the inside of the tub's front wall; rod at 2.0 m | cloth (curtain) | game flange (the doorbell's plate); rod and curtain built from sizes |
 | toilet: bowl, pedestal, tank, seat, lid, handle, water | bowl 0.37 wide, seat top 0.41, tank top 0.79 | opens | the half bath's toilet, turned to face east (game nappy pail and sizes) |
 | sink: pedestal, oval basin, ledge, taps, spout | 0.48 × 0.40, rim at 0.85 | opens | the half bath's sink, against the west wall (game waste bin and sizes) |
 | mirror cabinet: box, two shelves' worth of things, door, mirror, pull | 0.50 wide × 0.65 high × 0.15 deep, from 1.15 to 1.80 m | opens | built from sizes; the pill bottle on its bottom shelf is the game's carafe, small and amber |
@@ -41,8 +41,8 @@ The toilet and the sink are the half bath's own props, moved and turned by a scr
 ## Interactive
 
 - **Door** (shared doors part). Take the inside knob and swing it into the room; it latches shut with a click. Turn the thumb-turn a quarter and the shut door won't open.
-- **Tub taps** (behaviour `tap`, with a plug in). Turn the hot (red) or cold (blue) handle on the west wall over the tub: water runs from the spout into the tub, more the further you turn, and the tub fills, rising a good way in a few seconds and nearly full in about 45 (full on). It settles just under the brim instead of spilling. Shut the taps and the water stays, going down only slowly, by the overflow. This is the shared tap with one new spec key, `"fills"` (docs/room-spec.md, "Taps").
-- **Shower curtain** (cloth, a curtain on rings; behaviour `shower_curtain`). It hangs across the front of the tub, facing into the room. Take it by its hem and pull, or push it with a hand: it slides along the rod and gathers there, and its rings rattle as they go. Drawn aside, a hand reaches into the tub; drawn across, the curtain stops it.
+- **Tub taps** (behaviour `tap`, with a plug in). Turn the hot (red) or cold (blue) handle on the west wall over the tub: water runs from the spout into the tub, more the further you turn, and the tub fills, rising a good way in a few seconds and nearly full in about 45 (full on). It settles just under the brim instead of spilling. Half on, it fills slower to the same level. Shut the taps and the water stays, seeping past the plug only very slowly (half in about 12 minutes). This is the shared tap with one new spec key, `"fills"` (docs/room-spec.md, "Taps").
+- **Shower curtain** (cloth, a curtain on rings; behaviour `shower_curtain`). It hangs across the tub just inside its front wall, the hem below the rim, facing into the room. Take it by its hem and pull, or push it with a hand: it slides along the rod and gathers there, and its rings rattle as they go. Drawn aside, a hand reaches into the tub; drawn across, the curtain stops it.
 - **Toilet** (hinges and behaviour `toilet`, as the half bath's). Lift the lid, then the seat; lower them, each clacks; push the handle down and it flushes, swirls and refills.
 - **Sink taps** (behaviour `tap`, as the half bath's). Turn the hot or cold handle: water runs into the oval basin, which drains when you shut it.
 - **Mirror cabinet** (a hinge and behaviour `mirror_cabinet`). Take the door by its edge or its pull: it comes off its magnet catch with a soft click and swings open on its south side, up to 110°, showing two shelves with toothpaste, a cold cream jar, a bottle of mouthwash and a pill bottle (all fixed). Bring it back nearly shut: it closes itself and the catch snaps it home with a click and a little rattle of the bottles.
