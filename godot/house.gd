@@ -18,6 +18,7 @@ var line_material: ShaderMaterial
 var ink_nodes: Array[Node3D] = []
 var line_nodes: Array[Node3D] = []
 var behaviours: Array[Node] = []
+var view := RoomView.new()      # draws only the rooms that can be seen, and lets far rooms rest (lib/room_view.gd)
 var _solids: Node3D             # collision, kept apart from what you see
 var _wells: Array[Rect2] = []   # where a flight goes down from the ground floor (x and z): the ground leaves them open
 
@@ -35,6 +36,8 @@ func build(app: Node) -> void:
 	_solids = Node3D.new()
 	_solids.name = "Solids"
 	add_child(_solids)
+	view.name = "RoomView"
+	add_child(view)
 	var manifest_file := GENERATED + "house.json"
 	if not FileAccess.file_exists(manifest_file):
 		push_error("No built house. Run: python tools/build.py")
@@ -49,6 +52,7 @@ func build(app: Node) -> void:
 	for room: String in ([manifest.gym.room] if gym else manifest.rooms):
 		_load_room(room, app)
 	_ground()
+	view.begin({} if gym else manifest.get("layout", {}), app)
 
 
 func _load_room(room: String, app: Node) -> void:
@@ -59,7 +63,7 @@ func _load_room(room: String, app: Node) -> void:
 	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		_flatten_materials(mi)
 		_add_collision(mi)
-	_add_ink(scene, folder)
+	var ink := _add_ink(scene, folder)
 	_add_lines(scene, folder, "")
 	for part: MeshInstance3D in _moving_parts(scene):
 		_add_lines(part, folder, String(part.name) + "_")
@@ -78,6 +82,7 @@ func _load_room(room: String, app: Node) -> void:
 			script.set_meta("room", scene)
 			script.setup(node, app)
 			behaviours.append(script)
+	view.add_room(room, [scene, ink] + behaviours.filter(func(b: Node) -> bool: return b.get_meta("room") == scene))
 
 
 # The shared parts a room's spec asks for (docs/interactions.md). The build writes what the spec says
@@ -311,8 +316,9 @@ func _ground() -> void:
 
 # Silhouette outlines, baked by tools/blender/bake_ink.py: one hull for the fixed room, and one per
 # moving part, which is hung under that part so it turns and travels with it.
-func _add_ink(scene: Node3D, folder: String) -> void:
+func _add_ink(scene: Node3D, folder: String) -> Node3D:
 	var ink: Node3D = load(folder + "ink.glb").instantiate()
+	ink.name = "Ink " + scene.name
 	add_child(ink)
 	for mi: MeshInstance3D in ink.find_children("*", "MeshInstance3D", true, false):
 		mi.material_override = ink_material
@@ -323,6 +329,7 @@ func _add_ink(scene: Node3D, folder: String) -> void:
 			if part:
 				mi.reparent(part, false)
 				mi.transform = Transform3D.IDENTITY
+	return ink
 
 
 # Crease and border lines, baked as quads that the line shader widens on screen.
@@ -432,6 +439,7 @@ func _paint(room: Node3D, tint: Color) -> void:
 
 
 func tidy() -> void:
+	view.tidy()
 	get_tree().call_group(Holdable.GROUP, "tidy")
 	get_tree().call_group(Vessel.GROUP, "tidy")
 	get_tree().call_group(Water.PUDDLES, "queue_free")
