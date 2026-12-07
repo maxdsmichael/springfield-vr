@@ -237,6 +237,21 @@ def wall_line(spec: dict, op: dict):
     return 'x', ox + (0 if op['wall'] == 'west' else width), oy + a0, oy + a0 + op['width'], oz, -1 if op['wall'] == 'west' else 1
 
 
+def meeting(name: str, spec: dict, op: dict, specs: dict) -> list:
+    """The openings in other rooms that this one meets, through the two walls back to back: [(room, opening), ...]."""
+    axis, face, b0, b1, z, way = wall_line(spec, op)
+    found = []
+    for other, o in specs.items():
+        for q in o.get('openings', []) if other != name else []:
+            if q.get('type') == 'window':
+                continue
+            axis2, face2, c0, c1, z2, way2 = wall_line(o, q)
+            apart = (face2 - face) * way - spec['wall_thickness'] - o['wall_thickness']
+            if axis2 == axis and way2 == -way and abs(z2 - z) < 0.01 and abs(apart) < 0.02 and min(b1, c1) > max(b0, c0):
+                found.append((other, q))
+    return found
+
+
 def check_neighbours(rooms: list[str]) -> Problems:
     """An opening into a built room ("open") must meet one of the same shape and size in that room, through
     the two walls back to back. A door's opening must have one at all: the door is built in the doorway."""
@@ -256,16 +271,7 @@ def check_neighbours(rooms: list[str]) -> Problems:
             for op in spec['openings']:
                 if op['type'] == 'window' or not op.get('open'):
                     continue
-                axis, face, b0, b1, z, way = wall_line(spec, op)
-                found = []
-                for other, o in specs.items():
-                    for q in o.get('openings', []) if other != name else []:
-                        if q.get('type') == 'window':
-                            continue
-                        axis2, face2, c0, c1, z2, way2 = wall_line(o, q)
-                        apart = (face2 - face) * way - spec['wall_thickness'] - o['wall_thickness']
-                        if axis2 == axis and way2 == -way and abs(z2 - z) < 0.01 and abs(apart) < 0.02 and min(b1, c1) > max(b0, c0):
-                            found.append((other, q))
+                found = meeting(name, spec, op, specs)
                 where = f'rooms/{name}/spec.json opening "{op["name"]}"'
                 for other, q in found:
                     p.need('door' not in op or 'door' not in q, where, f'{other} has a door in this doorway too ("{q["name"]}"): only one room declares it')

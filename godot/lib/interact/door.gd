@@ -118,6 +118,14 @@ func _held_limit(want: float, a: float) -> float:
 	return stop if absf(stop - a) < absf(want - a) else want
 
 
+func _reach_box() -> AABB:   # the leaf and its knobs, which ride on it (Holdable.far_from)
+	var box := super()
+	for k in knobs:
+		var at := part.global_transform.affine_inverse() * k.global_position
+		box = box.merge(AABB(at - Vector3.ONE * KNOB, Vector3.ONE * KNOB * 2.0))
+	return box
+
+
 func _on_taken(c: XRController3D) -> void:
 	if locked() and body.freeze:   # locked shut: the knob rattles and the door stays
 		let_pass(c, body)

@@ -29,18 +29,14 @@ func _init(named_points: Dictionary, touch_radius := 0.06) -> void:
 func poll(hands: Array) -> Array:
 	var now := Time.get_ticks_msec() / 1000.0
 	var hits := []
-	var tips := []   # [who, fingertip]
 	for who in _resting.keys():   # a test's fingertip that is gone has let go
 		if who is String and int(who.get_slice(" ", 1)) >= PushButton.fake_tips.size():
 			_resting.erase(who)
-	for c: XRController3D in hands:
-		if c.get_has_tracking_data():
-			tips.append([c, Hands.fingertip(c)])
-	for i in PushButton.fake_tips.size():
-		tips.append(["test %d" % i, PushButton.fake_tips[i][0]])
-	for t: Array in tips:
-		var who = t[0]
-		var tip: Vector3 = t[1]
+	for t: Array in PushButton.tips():   # this frame's fingertips, shared with the buttons
+		var who = t[2]
+		if who is XRController3D and not who in hands:
+			continue
+		var tip: Vector3 = t[0]
 		var on: String = _resting.get(who, "")
 		if on != "":   # still on a button until well clear of it
 			if tip.distance_to(points[on]) > radius * RELEASE:

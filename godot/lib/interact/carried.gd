@@ -167,6 +167,14 @@ func reach(point: Vector3) -> float:
 	return local.distance_to(local.clamp(box.position, box.end))
 
 
+func _reach_frame() -> Node3D:   # what reach() measures to, for the Grabber's quick first test (Holdable.far_from)
+	return body
+
+
+func _reach_box() -> AABB:
+	return box
+
+
 func can_take(_hand: XRController3D) -> bool:   # also out of the other hand
 	return true
 
