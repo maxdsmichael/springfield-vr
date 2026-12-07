@@ -11,6 +11,8 @@ const FINGER := Vector3(0, 0, -0.08)  # where a fingertip is relative to a contr
 const HOLDING := "Pinch Large"        # the shape of a hand shut on something
 const PALM := Vector3(0, -0.03, 0.04) # the middle of the palm, in the frame of the hand you see
 const PALM_SIZE := 0.045              # metres: the ball in the palm that pushes cloth
+const FINGERS := Vector3(0, -0.015, -0.045)   # the middle of the four fingers held straight, in the same frame
+const FINGERS_SIZE := 0.035           # and the ball there
 
 
 static func collision_hand(c: XRController3D) -> XRToolsCollisionHand:
@@ -88,19 +90,22 @@ static func hold_on(c: XRController3D, part: Node3D, owner: Object, at := Transf
 	return anchor
 
 
-# A ball in the palm of the hand you see, for cloth to feel: cloth is a net of points, and fingers
-# alone go between them.
+# A ball in the palm of the hand you see and one over its fingers, for cloth to feel: cloth is a net
+# of points, and a hand's own thin shapes go between them.
+# ponytail: the fingers' ball stays where straight fingers are. Follow the finger bones if a fist should push differently.
 static func add_pusher(seen: Node3D) -> void:
-	var ball := AnimatableBody3D.new()
-	ball.name = "Pusher"
-	ball.collision_layer = Layers.PUSHERS
-	ball.collision_mask = 0
-	var shape := CollisionShape3D.new()
-	shape.shape = SphereShape3D.new()
-	shape.shape.radius = PALM_SIZE
-	ball.add_child(shape)
-	seen.add_child(ball)
-	ball.position = PALM
+	var pusher := AnimatableBody3D.new()
+	pusher.name = "Pusher"
+	pusher.sync_to_physics = false   # or it stays behind in the physics world when the hand it is on moves
+	pusher.collision_layer = Layers.PUSHERS
+	pusher.collision_mask = 0
+	for ball in [[PALM, PALM_SIZE], [FINGERS, FINGERS_SIZE]]:
+		var shape := CollisionShape3D.new()
+		shape.shape = SphereShape3D.new()
+		shape.shape.radius = ball[1]
+		shape.position = ball[0]
+		pusher.add_child(shape)
+	seen.add_child(pusher)
 
 
 static func let_go(c: XRController3D, anchor: Node3D, owner: Object) -> void:

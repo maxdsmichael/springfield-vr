@@ -58,7 +58,7 @@ Each kind of holdable extends the base and moves its part while `holder` is set.
 | Hinge | swings about a line, between limits, on a real physics joint. Nearly shut, it closes itself and latches | `"hinge"` on a moving part in the spec; every cupboard door has one | `opened`, `shut` |
 | Carried | a loose thing, pushed toward the hand by physics (R5), keeps its speed when thrown. Frozen where the room put it until first taken or struck | the tag `grabbable` on a prop or a box; a behaviour adds one to a body it makes itself | sends `hit` to what it strikes |
 | Knob | twists against a spring and clicks to the next position. One with two stops (a tap handle) turns with the hand instead | `"knob"` on a moving part in the spec | `turned(steps)` |
-| Cloth | real cloth (a soft body): hangs in folds, gives to hands and thrown things, can be taken by any spot. A `curtain` stays on its rail; a `rag` comes off when taken or knocked | `"cloth"` on a moving part in the spec | |
+| Cloth | real cloth (a soft body): hangs in folds, gives to hands and thrown things, can be taken by any spot. A `curtain` stays on its rail and never swings back through what it hangs in front of; a `rag` comes off when taken or knocked | `"cloth"` on a moving part in the spec | |
 
 | Swinging | a body on a joint that hangs from its top or stands on its foot: a ceiling lamp, a hanging basket, the leaves of a plant. Hands and thrown things set it swinging, a hand can take it and bend it aside, and it settles back by itself | `"swings"` on a prop or a moving part in the spec | |
 
@@ -202,7 +202,7 @@ Check these in the headset after changing anything about grabbing. They describe
 - The pot comes out of the coffee maker. Take the coffee maker by its top and the pot rides along; throw it and the pot flies out.
 - A cup dropped on the floor lands dead; walk over it and nothing lifts you. A chair is heavy in the hand and lags a little.
 - The fridge, doors shut: no gap shows the inside or the wall behind.
-- The curtains give when a hand goes through them. Take one, pull it aside, let go: it falls back.
+- An open hand pushes a curtain, from the front or from behind it: the palm and the fingers each carry a ball that cloth feels (`Hands.add_pusher`). Take one, pull it aside, let go: it falls back, and never swings through the wall or the window.
 - The rag lies over the oven door's bar and hangs down both sides of it. Take it, or knock it: it comes off and lies where it lands. "Tidy the room" hangs it back.
 - Turn a tap handle, with your hand held any way: water runs, more the further you turn, and turning it back shuts it off. Push or swing the spout across and the water goes with it, into the other basin. It fills the sink, which drains. A glass under it fills, and pours when tipped. Water on the floor dries.
 - A glass or a plate thrown hard breaks into chips. Set down gently it doesn't. "Tidy the room" makes it whole.

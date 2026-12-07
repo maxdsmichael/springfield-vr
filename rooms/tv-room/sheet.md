@@ -62,6 +62,4 @@ Later: rabbit ears that detune the picture, curtains that open, and a "These Thi
 
 From a headset walkthrough (2026-12-06):
 
-- Curtains: an open hand goes through them. Putting a hand behind one and pulling it toward you does nothing. Only grabbing works. A hand should push cloth from either side.
-- Curtains: let go, the cloth swings through the wall and the window. Cloth must stay on the room's side of the wall.
 - Plant: something about taking hold of a leaf was not right, and was left for later. What was wrong is not yet known.

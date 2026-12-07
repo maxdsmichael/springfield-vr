@@ -2,7 +2,8 @@
 # gives when a hand or a thrown thing goes through it, and can be taken by any spot and carried.
 #
 # Two sorts:
-#   "curtain"  hangs by its top edge for good. Pull it and let go, and it falls back.
+#   "curtain"  hangs by its top edge for good. Pull it and let go, and it falls back. It never goes
+#              further back than the back of its pattern: what it hangs in front of (a wall, a window).
 #   "rag"      is folded over a rail until a hand takes it or something knocks it; from then on it is
 #              loose, and lies where it lands. The spec says where the rail is ("rail"), and the rag
 #              lies on top of it, a flap behind and the rest in front.
@@ -26,6 +27,7 @@ const BEHIND := 0.45         # how much of a rag hangs behind its rail, as a sha
 const CLEAR := 0.005         # metres: how far a folded rag stands off its rail, front and back
 const LIFT := 0.006          # metres: it is drawn this far above its points, clear of what it lies on
 const LIGHTEST := 0.1        # kilograms: a lighter cloth than this flutters about
+const BACKSTOP := 0.4        # metres: how thick the block behind a curtain is. Thick, so no point swings through in one step
 
 var soft: SoftBody3D
 var rag := false
@@ -88,6 +90,16 @@ static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null, rail 
 	cloth._paint.set_shader_parameter("picture", _drawing(Matter.colour_of(pattern), Vector2(box.size[wide], drop), 0 if cloth.rag else roundi(box.size[wide] / 0.08)))   # no fold strokes on a rag: one would run over the rail and look like a slit
 	pattern.visible = false
 	pattern.add_child(cloth)
+	if not cloth.rag:   # a window has no wall in it, and a swinging cloth's points go through a thin one: a thick block, felt only by cloth
+		var stop := StaticBody3D.new()
+		stop.collision_layer = Layers.PUSHERS
+		stop.collision_mask = 0
+		var block := CollisionShape3D.new()
+		block.shape = BoxShape3D.new()
+		block.shape.size = (cloth._across.abs() + Vector3(0, box.size.y, 0) + cloth._out.abs() * BACKSTOP) + Vector3.ONE * 0.2 - cloth._out.abs() * 0.2
+		stop.add_child(block)
+		pattern.add_child(stop)
+		stop.global_transform = Transform3D(Basis.IDENTITY, box.get_center() - cloth._out * (box.size[thin] + BACKSTOP) / 2.0)
 	return cloth
 
 
