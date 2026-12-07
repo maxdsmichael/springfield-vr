@@ -79,7 +79,9 @@ def main() -> None:
             os.remove(os.path.join(out, f))
     shutil.copy(os.path.join(os.path.dirname(bpy.data.filepath), 'room.glb'), os.path.join(out, 'room.glb'))
 
-    meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH' and not o.get('dome')]   # an outdoor room's sky has no outline
+    # The sky has no outline: an outdoor room's dome, and the flat sky out of a window, whose edges are
+    # behind the wall. A window's sky panel the app hides (a yard is out there: house.gd) leaves no ink behind.
+    meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH' and not o.get('dome') and o.get('kind') != 'sky']
     def moves(o) -> bool:   # things the app moves: parts that turn or swing, and whole props you can carry
         return o.get('tag') == 'moves' or 'swings' in o or (o.get('tag') == 'grabbable' and o.get('kind') in ('prop', 'part'))
 

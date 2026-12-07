@@ -93,6 +93,7 @@ Not built yet: handrails and banisters, a turn or a landing part way up, and ste
 
 ```json
 "outdoors": {"walls": ["north"], "sky": "textures/sky.png", "radius": 25,
+             "view": [[-1.5, -8.4], [11.78, 8.0]],
              "house": [[[-0.24, 8.0], [10.52, 20.5]]],
              "roofs": [{"name": "roof", "box": [[-0.64, 7.6], [12.12, 16.4]], "eave": 5.64, "ridge": 9.4, "colour": "roof"}]}
 ```
@@ -101,7 +102,8 @@ A room outside the house: a porch, a yard. `rooms/front-porch` is the example. I
 
 - **The ground** is the room's `floor` colour, out to the sky all round, except where the house stands: `house` lists those rectangles, in this room's metres. It has one edge, round the house, so no ink lines cross the lawn.
 - **The sky** is half a ball, `radius` metres round the room's middle, painted inside with the picture `sky` (in the room's folder; `tools/draw_sky.py` draws the porch's). It is drawn unlit, has no outline and no collision. Put the picture's sky colour the same as the app's background, `#8FC9F0`, and no seam shows.
-- **Windows** in its walls are the house's windows seen from outside: a white frame and sill in the room's `trim` colour, and glass in its `sky` colour at the back of the hole. The glass stands where the room behind has its own window, so from inside it looks just like that room's sky panel. They are not looked through: from outside you don't see into the house.
+- **Windows** in its walls are the house's windows seen from outside: a white frame and sill in the room's `trim` colour, and glass in its `sky` colour at the back of the hole. The glass stands where the room behind has its own window, so from inside it looks just like that room's sky panel. They are not looked through: from outside you don't see into the house. The rooms' own sky panels out there would stand in the yard, so the app hides them; the glass is the view out.
+- **View**: where an eye can be, `[[x, y], [x, y]]` in this room's metres: the room and more, but not past the house walls in `walls`. You walk only on the room's own floor, but a head leans out over its edge, and a dev shot stands in the street. This is the room's box for drawing only what can be seen (godot/lib/room_view.gd): from outside every room's box, every room is drawn. Leave it out and it is the room itself.
 - **Roofs**: each is a gable roof over `box`, `[[x, y], [x, y]]`: two slopes from `eave` height at its south and north edges up to a ridge along its middle at `ridge` height, closed at both ends. In `colour`; the ends are the room's `wall` colour, or `ends`.
 - Everything else is the same: `boxes` for steps, walks and hedges (a box with `"wall": true` is solid to the body), `stairs` up to a front step, props, openings.
 - An outdoor room a step or two below the house floor (a third number in `offset` between 0 and -1) has its own ground: the app leaves its safety ground under the house open over it, so you stand on the lawn. The edge of that safety ground, a step high, keeps you in the yard. The porch is `[0, -13.48, -0.34]`: two steps of 17 cm down from the hall.

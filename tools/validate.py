@@ -343,7 +343,14 @@ def check_room(name: str, models: dict) -> Problems:
         o = spec['outdoors']
         ow = f'{where} outdoors'
         if p.need(isinstance(o, dict), ow, 'is {"walls": [...], "sky": "<picture>", "radius": metres} (docs/room-spec.md, "Outdoors")'):
-            check_keys(p, ow, o, {'walls', 'sky', 'radius'}, {'house', 'roofs'})
+            check_keys(p, ow, o, {'walls', 'sky', 'radius'}, {'house', 'roofs', 'view'})
+            if 'view' in o:
+                v, (w, d) = o['view'], spec.get('size', [0, 0])
+                ok = isinstance(v, list) and len(v) == 2 and all(is_point(c, 2) for c in v)
+                ok = ok and v[0][0] <= 0 and v[0][1] <= 0 and v[1][0] >= w and v[1][1] >= d
+                past = {'west': ok and v[0][0] < 0, 'south': ok and v[0][1] < 0, 'east': ok and v[1][0] > w, 'north': ok and v[1][1] > d}
+                p.need(ok and not any(past[wall] for wall in o.get('walls', []) if wall in past), ow,
+                       '"view" is where an eye can be, [[x, y], [x, y]], low corner first: the room and more, but not past the house walls in "walls"')
             p.need(isinstance(o.get('walls'), list) and all(w in WALLS for w in o.get('walls', [])), ow, f'"walls" lists the house walls seen from here: some of {WALLS}')
             p.need(isinstance(o.get('sky'), str) and (ROOMS / name / str(o.get('sky'))).is_file(), ow, f'"sky" is a picture in rooms/{name}/')
             p.need(is_number(o.get('radius')) and o.get('radius', 0) > max(spec.get('size', [0, 0])), ow, '"radius" is how far off the sky is, in metres: more than the room is wide')

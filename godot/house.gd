@@ -53,6 +53,7 @@ func build(app: Node) -> void:
 		_load_room(room, app)
 	if not gym:
 		_step_down(manifest.get("layout", {}))
+		_no_skies_in_yards(manifest.get("layout", {}))
 	_ground()
 	view.begin({} if gym else manifest.get("layout", {}), app)
 
@@ -298,10 +299,28 @@ func _shape(shape: Shape3D) -> CollisionShape3D:
 # own ground. The slab under the house is left open over it, as over a basement's stairs, so you stand
 # on that ground and not on the slab. The slab's edge round it, a step high, keeps you in the yard.
 func _step_down(layout: Dictionary) -> void:
-	for room: String in layout.get("rooms", {}):
-		var b: Array = layout.rooms[room]   # Godot's low and high corners: [x, floor, z]
+	var grounds: Dictionary = layout.get("yards", layout.get("rooms", {}))   # a yard's own ground; its room box reaches further, for the eye
+	for room: String in grounds:
+		var b: Array = grounds[room]   # Godot's low and high corners: [x, floor, z]
 		if b[0][1] < -0.05 and b[0][1] > -1.0:
 			_wells.append(Rect2(Vector2(b[0][0], b[0][2]), Vector2(b[1][0] - b[0][0], b[1][2] - b[0][2])))
+
+
+# A window's sky panel stands just outside the house wall, so you can't see out past it. Where a yard
+# is out there (the front porch), the yard's own glass in that wall is the view out, and the panel would
+# stand in the yard: a blue slab on the lawn in front of the wall, whenever its room is drawn. So it is
+# hidden. Only the indoor rooms' panels: the yard's glass and its sky dome stay.
+func _no_skies_in_yards(layout: Dictionary) -> void:
+	for yard: String in layout.get("yards", {}):
+		var b: Array = layout.rooms[yard]
+		var box := AABB(Vector3(b[0][0], b[0][1], b[0][2]), Vector3(b[1][0] - b[0][0], b[1][1] - b[0][1], b[1][2] - b[0][2]))
+		for other: String in layout.rooms:
+			var room := get_node_or_null(NodePath(other))
+			if other == yard or room == null:
+				continue
+			for mi: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
+				if extras(mi).get("kind", "") == "sky" and box.has_point(mi.global_transform * mi.get_aabb().get_center()):
+					mi.visible = false
 
 
 # Solid ground under the whole house, level with the floor: if tracking jumps or you walk through a

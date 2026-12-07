@@ -52,7 +52,11 @@ def house_layout(rooms: list[str]) -> dict:
     A portal is a box round an opening that two rooms share, through both walls: an arch, a square
     opening or a doorway (with the door that can shut it), or a floor hole over a flight of stairs,
     from the ceiling below to the floor above. A window is a box round a window, through its wall:
-    looking out through it, the outside walls of other rooms can be seen."""
+    looking out through it, the outside walls of other rooms can be seen.
+
+    An outdoor room's box is its "view" box (docs/room-spec.md, "Outdoors"): wherever an eye can be,
+    a head leaning out over the yard's edge or a camera in the street. From outside every box, the app
+    draws everything. Its "yards" entry is the ground you walk on, where the app opens the slab."""
     specs = {room: json.loads((ROOMS / room / 'spec.json').read_text(encoding='utf-8')) for room in rooms}
     floor = {}
     for room, spec in specs.items():
@@ -62,11 +66,16 @@ def house_layout(rooms: list[str]) -> dict:
     def overlaps(a, b) -> bool:   # two [x0, y0, x1, y1] footprints share some floor
         return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
 
-    layout = {'rooms': {}, 'portals': [], 'windows': []}
+    layout = {'rooms': {}, 'portals': [], 'windows': [], 'yards': {}}
     for room, spec in specs.items():
         ox, oy, oz, x1, y1 = floor[room]
         above = [f[2] for other, f in floor.items() if f[2] > oz + 0.5 and overlaps((ox, oy, x1, y1), (f[0], f[1], f[3], f[4]))]
-        layout['rooms'][room] = godot_box((ox, oy, oz), (x1, y1, min(above) if above else oz + spec['ceiling']))
+        top = min(above) if above else oz + spec['ceiling']
+        layout['rooms'][room] = godot_box((ox, oy, oz), (x1, y1, top))
+        if 'outdoors' in spec:   # a yard: you walk on the room's own floor, but an eye can be anywhere in its "view" box
+            layout['yards'][room] = godot_box((ox, oy, oz), (x1, y1, oz))
+            (vx0, vy0), (vx1, vy1) = spec['outdoors'].get('view', [[0, 0], spec['size']])
+            layout['rooms'][room] = godot_box((ox + vx0, oy + vy0, oz), (ox + vx1, oy + vy1, top))
     for room, spec in specs.items():
         for op in spec['openings']:
             if op['type'] == 'window' and 'outdoors' in spec:   # the house's window seen from outside: it looks in, at glass
