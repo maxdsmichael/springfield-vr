@@ -235,6 +235,8 @@ func _tidy(t: Node) -> void:
 	t.check("tidied, the blocks are back in their places", home)
 	var dummy: Carried = t._holdable("Loose pacifier")
 	t.check("tidied, the pacifier is back on the changing table", dummy != null and dummy.body.freeze)
+	var mallet: Carried = t._holdable("Loose xylophone mallet")
+	t.check("tidied, the mallet lies by the xylophone again", mallet != null and mallet.body.freeze)
 
 
 func _room(t: Node) -> Node3D:
