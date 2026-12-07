@@ -228,11 +228,17 @@ func _angle_for(p: Vector3, gap: float, near: float) -> float:
 
 # Whether a point lies over the leaf, seen square to its face, within `grow` of its edges.
 func _over_leaf(p: Vector3, grow: float) -> bool:
+	return _past_edge(p) <= grow
+
+
+# How far a point lies beyond the leaf's edges, seen square to its face: 0 when it is over the leaf.
+func _past_edge(p: Vector3) -> float:
 	var local := body.global_transform.affine_inverse() * p
+	var past := Vector3.ZERO
 	for i in 3:
-		if i != _thin and (local[i] < _box.position[i] - grow or local[i] > _box.end[i] + grow):
-			return false
-	return true
+		if i != _thin:
+			past[i] = maxf(maxf(_box.position[i] - local[i], local[i] - _box.end[i]), 0.0)
+	return past.length()
 
 
 # The balls on the hands you see, other than the holding hand's.
@@ -349,7 +355,7 @@ func _rest_now() -> void:
 # coming in from a side (it jumped, its hand let go there, or the door is at its stop and can't give
 # way) is "through": it pushes nothing until it is back out on its own side, or has left the door.
 func _push(a: float, dt: float) -> void:
-	var gap := _box.size[_thin] * 0.5 + Hands.PUSH
+	var half := _box.size[_thin] * 0.5
 	var best := NAN       # the angular speed the most pressing ball asks for
 	for ball: Node3D in _pushers():
 		var p := ball.global_position
@@ -364,10 +370,12 @@ func _push(a: float, dt: float) -> void:
 		was.wait = maxi(was.wait - 1, 0)
 		_balls[ball] = was
 		var out := _out_of_face(p, a)
-		if absf(out) > FORGET or not _over_leaf(p, Hands.PUSH):   # away from it: forget it
+		var past := _past_edge(p)
+		if absf(out) > FORGET or past > Hands.PUSH:   # away from it: forget it
 			was.side = 0.0
 			was.through = false
 			continue
+		var gap := half + sqrt(Hands.PUSH * Hands.PUSH - past * past)   # beyond an edge, a ball only reaches round its corner
 		if absf(out) >= gap:   # clear of the leaf, on one side
 			if was.wait > 0 or (was.through and was.side != 0.0 and signf(out) != was.side):   # still settling, or gone right through: still through
 				continue
