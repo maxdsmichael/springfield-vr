@@ -108,6 +108,9 @@ func _dev_shot() -> void:
 	camera.look_at_from_position(point.call("--eye"), point.call("--look"))
 	camera.make_current()
 	await get_tree().create_timer(float(value.call("--after")) if "--after" in args else 0.5).timeout
+	# How much this view costs to draw: draw calls in the last frame, and the rooms drawn.
+	print("SHOT draws=%d rooms=%s" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		",".join(house.view.drawn.keys().filter(func(k: String) -> bool: return k.begins_with("room ")).map(func(k: String) -> String: return k.trim_prefix("room ")))])
 	get_viewport().get_texture().get_image().save_png(value.call("--shot"))
 	get_tree().quit()
 
