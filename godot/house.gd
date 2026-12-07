@@ -82,9 +82,11 @@ func _add_interactions(node: Node3D) -> void:
 	var info := extras(node)
 	if info.has("hinge"):
 		var h: Array = info.hinge
-		var hinge := Hinge.new()
+		var hinge := Door.new() if info.has("door") else Hinge.new()   # a door in a doorway: "door" is how far open it starts
 		node.add_child(hinge)
 		hinge.build(Vector3(h[0], h[2], -h[1]), Vector3(h[3], h[5], -h[4]), info.swing, _solids)
+		if hinge is Door:
+			hinge.setup(info.door)
 	elif info.has("knob"):
 		var k: Array = info.knob
 		var knob := Knob.new()

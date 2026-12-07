@@ -183,6 +183,76 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         p.need(not added or is_box(part.get('box')), pw, 'an added part needs a "box" [[x,y,z],[x,y,z]] to fill')
 
 
+def check_door(p: Problems, where: str, op: dict, colours: dict) -> None:
+    d = op['door']
+    if not p.need(isinstance(d, dict), where, '"door" is {"hinge": ...} (docs/room-spec.md, "Doors")'):
+        return
+    check_keys(p, where + ' door', d, {'hinge'}, {'opens', 'max', 'start', 'lock', 'colour', 'knob', 'frame'})
+    p.need(op.get('type') in ('square', 'arch'), where, 'a door goes in a "square" opening (flat top) or an "arch" (round top)')
+    along = ('west', 'east') if op.get('wall') in ('north', 'south') else ('south', 'north')
+    p.need(d.get('hinge') in along, where, f'on this wall the hinge is at one end: one of {along}')
+    p.need(d.get('opens', 'in') in ('in', 'out'), where, '"opens" is "in" (into this room) or "out" (into the room beyond)')
+    most = d.get('max', 100)
+    p.need(is_number(most) and 0 < most <= 160, where, '"max" is how far it opens, in degrees, up to 160: further and it would go through the wall')
+    p.need(is_number(d.get('start', 0)) and 0 <= d.get('start', 0) <= (most if is_number(most) else 160), where, '"start" is how far open it stands at the start, between 0 and "max"')
+    p.need(isinstance(d.get('lock', False), bool), where, '"lock" is true or false')
+    for key, default in (('colour', 'door'), ('knob', 'knob'), ('frame', 'skirting')):
+        p.need(d.get(key, default) in colours, where, f'the door\'s "{key}" is "{d.get(key, default)}", which is not one of the room\'s "colours" (add it, or name another)')
+    p.need(is_number(op.get('width')) and 0.6 <= op['width'] <= 1.2 and is_number(op.get('height')) and op['height'] >= 1.9, where,
+           'a doorway with a door is 0.6 to 1.2 m wide and at least 1.9 m high')
+
+
+def wall_line(spec: dict, op: dict):
+    """Where an opening is in the house: the axis its wall runs across, the wall's inside face, its two ends
+    along the wall, the floor height, and which way is out of the room."""
+    ox, oy, oz = (list(spec.get('offset', [0, 0])) + [0])[:3]
+    width, depth = spec['size']
+    a0 = op['from']
+    if op['wall'] in ('south', 'north'):
+        return 'y', oy + (0 if op['wall'] == 'south' else depth), ox + a0, ox + a0 + op['width'], oz, -1 if op['wall'] == 'south' else 1
+    return 'x', ox + (0 if op['wall'] == 'west' else width), oy + a0, oy + a0 + op['width'], oz, -1 if op['wall'] == 'west' else 1
+
+
+def check_neighbours(rooms: list[str]) -> Problems:
+    """An opening into a built room ("open") must meet one of the same shape and size in that room, through
+    the two walls back to back. A door's opening must have one at all: the door is built in the doorway."""
+    p = Problems()
+    specs = {}
+    house = json.loads((ROOT / 'house.json').read_text(encoding='utf-8'))['rooms']   # the gym stands alone, apart from the house
+    for d in (ROOMS / room for room in house):
+        try:
+            specs[d.name] = json.loads((d / 'spec.json').read_text(encoding='utf-8'))
+        except (OSError, json.JSONDecodeError):
+            continue
+    for name in rooms:
+        spec = specs.get(name)
+        if not spec:
+            continue
+        try:
+            for op in spec['openings']:
+                if op['type'] == 'window' or not op.get('open'):
+                    continue
+                axis, face, b0, b1, z, way = wall_line(spec, op)
+                found = []
+                for other, o in specs.items():
+                    for q in o.get('openings', []) if other != name else []:
+                        if q.get('type') == 'window':
+                            continue
+                        axis2, face2, c0, c1, z2, way2 = wall_line(o, q)
+                        apart = (face2 - face) * way - spec['wall_thickness'] - o['wall_thickness']
+                        if axis2 == axis and way2 == -way and abs(z2 - z) < 0.01 and abs(apart) < 0.02 and min(b1, c1) > max(b0, c0):
+                            found.append((other, q))
+                where = f'rooms/{name}/spec.json opening "{op["name"]}"'
+                for other, q in found:
+                    p.need('door' not in op or 'door' not in q, where, f'{other} has a door in this doorway too ("{q["name"]}"): only one room declares it')
+                    p.need(abs(q['width'] - op['width']) < 0.005 and abs(q['height'] - op['height']) < 0.005 and q['type'] == op['type'], where,
+                           f'its match in {other}, "{q["name"]}", is a {q["width"]} x {q["height"]} {q["type"]}; this is a {op["width"]} x {op["height"]} {op["type"]}')
+                p.need(found or 'door' not in op, where, 'a door into a built room needs a matching opening in that room\'s wall')
+        except (KeyError, TypeError, ValueError):
+            continue   # check_room has said what is wrong with it
+    return p
+
+
 def check_room(name: str, models: dict) -> Problems:
     p = Problems()
     path = ROOMS / name / 'spec.json'
@@ -206,10 +276,12 @@ def check_room(name: str, models: dict) -> Problems:
         p.need(HEX.match(str(v)), where, f'colour "{k}" must look like #A1B2C3')
     for op in spec.get('openings', []):
         ow = f'{where} opening "{op.get("name")}"'
-        check_keys(p, ow, op, {'name', 'wall', 'type', 'from', 'width', 'height'}, {'sill', 'open'})
+        check_keys(p, ow, op, {'name', 'wall', 'type', 'from', 'width', 'height'}, {'sill', 'open', 'door'})
         p.need(op.get('wall') in WALLS, ow, f'wall must be one of {WALLS}')
         p.need(op.get('type') in ('window', 'arch', 'square'), ow, 'type is "window", "arch" or "square"')
         p.need(op.get('type') != 'window' or 'sill' in op, ow, 'a window needs a "sill" height')
+        if 'door' in op:
+            check_door(p, ow, op, colours)
     def on_floor(v) -> bool:   # [[x, y], [x, y]], low corner first, inside the room
         return (isinstance(v, list) and len(v) == 2 and all(is_point(c, 2) for c in v) and is_point(spec.get('size'), 2)
                 and all(0 <= v[0][i] < v[1][i] <= spec['size'][i] for i in range(2)))
@@ -246,8 +318,10 @@ def main(rooms: list[str]) -> int:
     problems = Problems()
     check_models(problems)
     models = load_models()
-    for room in rooms or sorted(d.name for d in ROOMS.iterdir() if (d / 'spec.json').exists()):
+    rooms = rooms or sorted(d.name for d in ROOMS.iterdir() if (d / 'spec.json').exists())
+    for room in rooms:
         problems += check_room(room, models)
+    problems += check_neighbours(rooms)
     for line in problems:
         print('PROBLEM', line)
     print('specs ok' if not problems else f'{len(problems)} problem(s)')

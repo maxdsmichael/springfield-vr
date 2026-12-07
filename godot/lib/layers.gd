@@ -5,6 +5,7 @@ extends RefCounted
 const WORLD := 1 << 0        # 1: walls, floors, ceilings: what the body always stands on and bumps into
 const FURNITURE := 1 << 1    # 2: what the body bumps into while walking with the stick, but not when leaning
 const STEPS := 1 << 2        # 3: the slope over a flight of stairs, felt only by the body (it walks up it)
+const DOORS := 1 << 3        # 4: doors in doorways, felt by the body: a shut door stops you like a wall, an open one you push
 const HAND_WORLD := 1 << 11  # 12: the exact shape of everything, felt only by hands
 const ITEMS := 1 << 12       # 13: loose things you can pick up and drop
 const MOVING := 1 << 13      # 14: doors and other things that hang on a joint (docs/interactions.md)

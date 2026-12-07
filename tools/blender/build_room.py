@@ -15,6 +15,7 @@ Every object carries custom properties that end up as glTF extras, which the app
     tag        fixed, opens, grabbable, or moves (a part the app turns or slides)
     solid      false for flat things you walk over (rugs); the app gives them no body collision
     closed     true for shut boxes (a fridge, a cupboard): hands meet one solid box, not the exact shell
+    hinge, swing, door, handle   a door in a doorway: its hinge line, how far it opens, where it starts, its knobs
     behaviour  the godot/behaviours/<name>.gd script that runs this prop, if any
 """
 import json
@@ -28,6 +29,17 @@ from mathutils import Matrix, Vector
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 GAP = 0.02           # floor-standing props stop this far short of a wall they are flush to
+# A door in a doorway (docs/room-spec.md, "Doors"), in metres
+CASING = 0.07        # the frame's moulding round the opening, on each face of the wall: how wide...
+CASING_DEPTH = 0.02  # ...and how far it stands off the wall
+LINING = 0.015       # the boards lining the opening's sides and top
+LEAF = 0.04          # the door's own thickness
+LEAF_GAP = 0.003     # between the door and its lining
+FLOOR_GAP = 0.01     # under the door
+KNOB_HEIGHT = 0.95   # the middle of a knob, off the floor
+BACKSET = 0.065      # from the door's free edge to the middle of its knob
+LOCK_ABOVE = 0.15    # the thumb-turn sits this far above the knob
+ARC = 16             # pieces in a round top's half circle
 CREASE = 30          # degrees: on model props, edges sharper than this stay sharp, the rest are smoothed
 
 
@@ -442,17 +454,22 @@ def swap_textures(spec: dict, room_dir: str) -> None:
 
 # ---------- the shell: walls, openings, floor, ceiling, skirting ----------
 
-def build_shell(scene, spec: dict, report: dict) -> None:
+def wall_frames(spec: dict) -> dict:
+    """Each wall's frame: "o" its start corner, "a" along it, "out" away from the room."""
     width, depth = spec['size']
-    height, thick = spec['ceiling'], spec['wall_thickness']
-    M = {k: flat_material('shell ' + k, v) for k, v in spec['colours'].items()}
-    # Each wall's frame: "o" its start corner, "a" along it, "out" away from the room.
-    walls = {
+    return {
         'south': {'o': Vector((0, 0, 0)), 'a': Vector((1, 0, 0)), 'out': Vector((0, -1, 0)), 'len': width},
         'north': {'o': Vector((0, depth, 0)), 'a': Vector((1, 0, 0)), 'out': Vector((0, 1, 0)), 'len': width},
         'west': {'o': Vector((0, 0, 0)), 'a': Vector((0, 1, 0)), 'out': Vector((-1, 0, 0)), 'len': depth},
         'east': {'o': Vector((width, 0, 0)), 'a': Vector((0, 1, 0)), 'out': Vector((1, 0, 0)), 'len': depth},
     }
+
+
+def build_shell(scene, spec: dict, report: dict) -> None:
+    width, depth = spec['size']
+    height, thick = spec['ceiling'], spec['wall_thickness']
+    M = {k: flat_material('shell ' + k, v) for k, v in spec['colours'].items()}
+    walls = wall_frames(spec)
 
     def on_wall(name, wall, a0, a1, z0, z1, d0, d1, material, kind=None):
         """A box on a wall: a0..a1 along it, z0..z1 up, d0..d1 outwards (negative = into the room).
@@ -486,7 +503,7 @@ def build_shell(scene, spec: dict, report: dict) -> None:
                 cutters = [on_wall('cut', wall, a0, a1, -0.05, spring, -0.05, thick + 0.05, M['wall'])]
                 if r:
                     cutters.append(arch_top(w, wall, a0 + r, spring, r, thick))
-                no_skirting.append((a0, a1))
+                no_skirting.append((a0 - CASING, a1 + CASING) if 'door' in op else (a0, a1))   # a door's frame stands on the floor
                 if op.get('open'):       # the floor runs on through the wall's thickness, to meet the next room's
                     on_wall('threshold ' + op['name'], wall, a0, a1, -0.02, 0.0, 0.0, thick, M['floor'], 'floor')
                 else:                    # until the room beyond exists, the arch shows a plain alcove
@@ -623,6 +640,141 @@ def cut(ob, cutter) -> None:
     bpy.context.view_layer.objects.active = ob
     bpy.ops.object.modifier_apply(modifier=mod.name)
     bpy.data.objects.remove(cutter)
+
+
+# ---------- doors in doorways ----------
+
+def door_outline(a0: float, a1: float, height: float, round_top: bool, grow: float, bottom: float = 0.0) -> list:
+    """The edge of a doorway, as (along the wall, up) points from the foot of one side, over the top, to the
+    foot of the other. `grow` moves it outward all round (negative: inward), keeping a round top round
+    about the same middle, so outlines of one doorway nest inside each other with matching points."""
+    middle, half = (a0 + a1) / 2, (a1 - a0) / 2 + grow
+    if round_top:
+        spring = height - (a1 - a0) / 2   # where the half circle starts
+        top = [(middle - half * math.cos(math.pi * i / ARC), spring + half * math.sin(math.pi * i / ARC)) for i in range(ARC + 1)]
+    else:
+        top = [(middle - half, height + grow), (middle + half, height + grow)]
+    return [(middle - half, bottom)] + top + [(middle + half, bottom)]
+
+
+def door_ring(b, place, inner: list, outer: list, d0: float, d1: float, material: int) -> None:
+    """A band between two nested outlines, d0 to d1 through the wall: a casing, or the lining."""
+    rows = [[b.verts.new(place(a, z, d)) for a, z in line] for line in (inner, outer) for d in (d0, d1)]
+    i0, i1, o0, o1 = rows
+    faces = []
+    for k in range(len(inner) - 1):
+        faces += [(i0[k], i0[k + 1], o0[k + 1], o0[k]), (i1[k], o1[k], o1[k + 1], i1[k + 1]),
+                  (i0[k], i1[k], i1[k + 1], i0[k + 1]), (o0[k], o0[k + 1], o1[k + 1], o1[k])]
+    faces += [(i0[0], o0[0], o1[0], i1[0]), (i0[-1], i1[-1], o1[-1], o0[-1])]   # its two feet
+    for f in faces:
+        b.faces.new(f).material_index = material
+
+
+def door_slab(b, place, outline: list, d0: float, d1: float, material: int) -> None:
+    """A solid shape with that outline (which must bulge outward everywhere), d0 to d1 thick: the leaf."""
+    front = [b.verts.new(place(a, z, d0)) for a, z in outline]
+    back = [b.verts.new(place(a, z, d1)) for a, z in outline]
+    for face in [front, back[::-1]] + [(front[k], back[k], back[k - 1], front[k - 1]) for k in range(len(outline))]:
+        b.faces.new(face).material_index = material
+
+
+def door_mesh(name: str, b, origin: Vector, materials: list) -> bpy.types.Mesh:
+    bmesh.ops.translate(b, vec=-origin, verts=b.verts)
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    me = bpy.data.meshes.new(name)
+    b.to_mesh(me)
+    b.free()
+    for m in materials:
+        me.materials.append(m)
+    return me
+
+
+def build_doors(scene, spec: dict, report: dict) -> None:
+    """Every opening with a "door": a frame round it on both faces of the wall and lining it, and a door
+    on a hinge, with a round knob on each face and perhaps a thumb-turn lock on this room's side.
+
+    The doorway runs through this room's wall and, when the room beyond is built ("open"), through that
+    room's wall too, which stands back to back with this one and is taken to be as thick. The door sits
+    flush with the face it opens toward, hinged at its corner there, so it swings clear of its frame."""
+    M = {k: flat_material('door ' + k, v) for k, v in spec['colours'].items()}
+    walls = wall_frames(spec)
+    thick = spec['wall_thickness']
+    for op in (o for o in spec['openings'] if 'door' in o):
+        d = op['door']
+        w = walls[op['wall']]
+        a0, a1, height, round_top = op['from'], op['from'] + op['width'], op['height'], op['type'] == 'arch'
+        far = 2 * thick if op.get('open') else thick   # the other face of the doorway
+
+        def place(a, z, depth):   # along the wall, up, and outward from this room's face of the wall
+            return w['o'] + w['a'] * a + w['out'] * depth + Vector((0, 0, z))
+
+        # The frame: a casing on each face and the lining between, one fixed object.
+        b = bmesh.new()
+        opening = door_outline(a0, a1, height, round_top, 0.0)
+        door_ring(b, place, opening, door_outline(a0, a1, height, round_top, CASING), -CASING_DEPTH, 0.0, 0)
+        door_ring(b, place, opening, door_outline(a0, a1, height, round_top, CASING), far, far + CASING_DEPTH, 0)
+        door_ring(b, place, door_outline(a0, a1, height, round_top, -LINING), door_outline(a0, a1, height, round_top, -0.001), 0.0, far, 0)   # a hair inside the wall's cut, so the two never flicker
+        link(scene, op['name'] + ' frame', door_mesh(op['name'] + ' frame', b, Vector(), [M[d.get('frame', 'skirting')]]),
+             kind='trim', tag='fixed', solid=True)
+
+        # The door. It opens toward this room ("in") or the room beyond ("out"), flush with that face.
+        inward = d.get('opens', 'in') == 'in'
+        hinge_low = d['hinge'] in ('west', 'south')        # at the start of the wall's run, where "from" counts from
+        l0, l1 = a0 + LINING + LEAF_GAP, a1 - LINING - LEAF_GAP
+        face = 0.0 if inward else far                     # the face it opens toward
+        back = LEAF if inward else -LEAF                  # how far into the doorway it reaches from there
+        hinge_point = place(l0 if hinge_low else l1, FLOOR_GAP, face)
+        b = bmesh.new()
+        door_slab(b, place, door_outline(a0, a1, height, round_top, -LINING - LEAF_GAP, FLOOR_GAP), face, face + back, 0)
+        leaf = link(scene, op['name'] + ' door', door_mesh(op['name'] + ' door', b, hinge_point, [M[d.get('colour', 'door')]]), hinge_point)
+        # It swings counter-clockwise about the hinge line seen from above when, from the hinge, the door
+        # lies along `away` with the way it opens to the left of that; otherwise the line points down.
+        away = w['a'] if hinge_low else -w['a']
+        opens_to = -w['out'] if inward else w['out']
+        up = 1.0 if away.cross(opens_to).z > 0 else -1.0
+        for key, value in {'kind': 'part', 'tag': 'moves', 'solid': True, 'hinge': [0.0, 0.0, 0.0, 0.0, 0.0, up],
+                           'swing': [0, d.get('max', 100)], 'door': d.get('start', 0)}.items():
+            leaf[key] = value
+        report['props'][op['name'] + ' door'] = {'tag': 'moves', 'size': [round(v, 3) for v in (l1 - l0, LEAF, height - LINING - LEAF_GAP - FLOOR_GAP)],
+                                                 'at': [round(v, 3) for v in hinge_point], 'parts': 1, 'faces': len(leaf.data.polygons)}
+
+        # A round knob on each face, near the free edge. They ride on the door; a hand takes the door by them.
+        knob_along = l1 - BACKSET if hinge_low else l0 + BACKSET
+        sides = [('knob', face + (0.0 if inward else -LEAF), -1.0), ('knob beyond', face + (LEAF if inward else 0.0), 1.0)]
+        for suffix, surface, outward in sides:
+            centre = place(knob_along, KNOB_HEIGHT, surface + outward * 0.045)
+            b = bmesh.new()
+            facing = w['out'] * outward
+            turn = Vector((0, 0, 1)).rotation_difference(facing).to_matrix().to_4x4()
+            at_face = place(knob_along, KNOB_HEIGHT, surface)
+            for radius, depth, middle in ((0.026, 0.008, 0.004), (0.009, 0.03, 0.02)):   # the round plate on the door, the neck
+                bmesh.ops.create_cone(b, cap_ends=True, segments=16, radius1=radius, radius2=radius, depth=depth,
+                                      matrix=Matrix.Translation(at_face + facing * middle) @ turn)
+            bmesh.ops.create_uvsphere(b, u_segments=16, v_segments=8, radius=0.028, matrix=Matrix.Translation(centre))
+            me = door_mesh(op['name'] + ' ' + suffix, b, centre, [M[d.get('knob', 'knob')]])
+            me.shade_smooth()
+            me.set_sharp_from_angle(angle=math.radians(CREASE))
+            knob = link(scene, op['name'] + ' ' + suffix, me, centre - hinge_point, kind='part', tag='moves', solid=True, handle=True)
+            knob.parent = leaf
+
+        if d.get('lock'):   # a thumb-turn above the knob on this room's side: upright is open, turned a quarter is locked
+            surface = sides[0][1]
+            middle = place(knob_along, KNOB_HEIGHT + LOCK_ABOVE, surface)
+            b = bmesh.new()
+            facing = -w['out']
+            turn = Vector((0, 0, 1)).rotation_difference(facing).to_matrix().to_4x4()
+            bmesh.ops.create_cone(b, cap_ends=True, segments=16, radius1=0.024, radius2=0.024, depth=0.006,
+                                  matrix=Matrix.Translation(middle + facing * 0.003) @ turn)
+            lo, hi = bounds([middle - w['a'] * 0.006 - Vector((0, 0, 0.021)) + facing * 0.006,
+                             middle + w['a'] * 0.006 + Vector((0, 0, 0.021)) + facing * 0.022])
+            bar = bmesh.ops.create_cube(b, size=1.0)['verts']   # the bar a thumb and finger turn
+            bmesh.ops.scale(b, vec=hi - lo, verts=bar)
+            bmesh.ops.translate(b, vec=(lo + hi) / 2, verts=bar)
+            me = door_mesh(op['name'] + ' lock', b, middle, [M[d.get('knob', 'knob')]])
+            lock = link(scene, op['name'] + ' lock', me, middle - hinge_point, kind='part', tag='moves', solid=True,
+                        knob=[*facing, 30, 0, 90])
+            lock.parent = leaf
+        print('DOOR', op['name'], 'opens', d.get('opens', 'in'), 'hinged', d['hinge'], 'lock' if d.get('lock') else '')
 
 
 # ---------- built-in furniture drawn from sizes ----------
@@ -765,6 +917,7 @@ def main() -> None:
     game.bm.free()
     swap_textures(spec, os.path.dirname(spec_path))
     build_shell(scene, spec, report)
+    build_doors(scene, spec, report)
     build_fitted(scene, spec, report)
 
     offset = Vector((list(spec.get('offset', [0, 0])) + [0])[:3])   # [x, y], or [x, y, z] for a room on another floor
