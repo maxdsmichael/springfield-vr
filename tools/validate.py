@@ -211,7 +211,7 @@ def check_door(p: Problems, where: str, op: dict, colours: dict) -> None:
     d = op['door']
     if not p.need(isinstance(d, dict), where, '"door" is {"hinge": ...} (docs/room-spec.md, "Doors")'):
         return
-    check_keys(p, where + ' door', d, {'hinge'}, {'opens', 'max', 'start', 'lock', 'colour', 'knob', 'frame'})
+    check_keys(p, where + ' door', d, {'hinge'}, {'opens', 'max', 'start', 'lock', 'colour', 'knob', 'frame', 'frame_beyond', 'entrance'})
     p.need(op.get('type') in ('square', 'arch'), where, 'a door goes in a "square" opening (flat top) or an "arch" (round top)')
     along = ('west', 'east') if op.get('wall') in ('north', 'south') else ('south', 'north')
     p.need(d.get('hinge') in along, where, f'on this wall the hinge is at one end: one of {along}')
@@ -220,7 +220,9 @@ def check_door(p: Problems, where: str, op: dict, colours: dict) -> None:
     p.need(is_number(most) and 0 < most <= 160, where, '"max" is how far it opens, in degrees, up to 160: further and it would go through the wall')
     p.need(is_number(d.get('start', 0)) and 0 <= d.get('start', 0) <= (most if is_number(most) else 160), where, '"start" is how far open it stands at the start, between 0 and "max"')
     p.need(isinstance(d.get('lock', False), bool), where, '"lock" is true or false')
-    for key, default in (('colour', 'door'), ('knob', 'knob'), ('frame', 'skirting')):
+    p.need(isinstance(d.get('entrance', False), bool), where, '"entrance" is true for the way into the house (the front door), or left out')
+    p.need('sill' not in op, where, 'a door hangs in a doorway at floor level: no "sill"')
+    for key, default in (('colour', 'door'), ('knob', 'knob'), ('frame', 'skirting'), ('frame_beyond', d.get('frame', 'skirting'))):
         p.need(d.get(key, default) in colours, where, f'the door\'s "{key}" is "{d.get(key, default)}", which is not one of the room\'s "colours" (add it, or name another)')
     p.need(is_number(op.get('width')) and 0.6 <= op['width'] <= 1.2 and is_number(op.get('height')) and op['height'] >= 1.9, where,
            'a doorway with a door is 0.6 to 1.2 m wide and at least 1.9 m high')
@@ -228,8 +230,10 @@ def check_door(p: Problems, where: str, op: dict, colours: dict) -> None:
 
 def wall_line(spec: dict, op: dict):
     """Where an opening is in the house: the axis its wall runs across, the wall's inside face, its two ends
-    along the wall, the floor height, and which way is out of the room."""
+    along the wall, the height of its bottom (the floor, or a doorway's sill up a step), and which way is out of the room."""
     ox, oy, oz = (list(spec.get('offset', [0, 0])) + [0])[:3]
+    if op.get('type') != 'window':   # a window's sill is its own business: it is not a way through
+        oz += op.get('sill', 0)
     width, depth = spec['size']
     a0 = op['from']
     if op['wall'] in ('south', 'north'):
@@ -293,7 +297,7 @@ def check_room(name: str, models: dict) -> Problems:
         return p
     where = f'rooms/{name}/spec.json'
     check_keys(p, where, spec, {'room', 'size', 'ceiling', 'wall_thickness', 'skirting', 'colours', 'openings', 'props', 'cameras', 'checks'},
-               {'about', 'offset', 'floor_tiles', 'textures', 'boxes', 'cupboards', 'railings', 'stairs', 'floor_holes'})
+               {'about', 'offset', 'floor_tiles', 'textures', 'boxes', 'cupboards', 'railings', 'stairs', 'floor_holes', 'outdoors'})
     p.need(spec.get('room') == name, where, f'"room" must be "{name}", the folder name')
     p.need(is_point(spec.get('size'), 2), where, 'size is [width east-west, depth north-south] in metres')
     p.need(is_number(spec.get('ceiling')), where, 'ceiling is a height in metres')
@@ -315,6 +319,9 @@ def check_room(name: str, models: dict) -> Problems:
         if 'backdrop' in op:
             p.need(op['backdrop'] in colours and op.get('type') in ('arch', 'square') and not op.get('open'), ow,
                    '"backdrop" is one of the room\'s "colours", for an arch or square opening into nothing yet: not with "open"')
+        p.need(is_number(op.get('sill', 0)) and op.get('sill', 0) >= 0, ow, '"sill" is a height in metres: for a window, its bottom; for a doorway up a step, how high its floor is')
+        if 'outdoors' in spec and op.get('type') == 'window':
+            p.need('trim' in colours, ow, 'an outdoor room\'s windows have white frames: colours needs "trim"')
     def on_floor(v) -> bool:   # [[x, y], [x, y]], low corner first, inside the room
         return (isinstance(v, list) and len(v) == 2 and all(is_point(c, 2) for c in v) and is_point(spec.get('size'), 2)
                 and all(0 <= v[0][i] < v[1][i] <= spec['size'][i] for i in range(2)))
@@ -322,7 +329,8 @@ def check_room(name: str, models: dict) -> Problems:
         p.need(on_floor(hole), where, 'each of floor_holes is [[x, y], [x, y]], low corner first, inside the room')
     for s in spec.get('stairs', []):
         sw = f'{where} stairs "{s.get("name")}"'
-        check_keys(p, sw, s, {'name', 'box', 'up', 'rise', 'steps'}, set())
+        check_keys(p, sw, s, {'name', 'box', 'up', 'rise', 'steps'}, {'colour'})
+        p.need(s.get('colour', 'floor') in colours, sw, '"colour" paints the whole flight in one of the room\'s colours')
         ok = p.need(on_floor(s.get('box')), sw, 'box is the flight\'s footprint on the floor: [[x, y], [x, y]], low corner first, inside the room')
         ok &= p.need(s.get('up') in WALLS, sw, f'"up" is the wall it climbs toward: one of {WALLS}')
         ok &= p.need(is_number(s.get('rise')) and s['rise'] > 0, sw, 'rise is how high it climbs, in metres: 2.74 to the floor above')
@@ -331,6 +339,24 @@ def check_room(name: str, models: dict) -> Problems:
             run = s['box'][1][1 if s['up'] in ('north', 'south') else 0] - s['box'][0][1 if s['up'] in ('north', 'south') else 0]
             p.need(s['rise'] / s['steps'] <= 0.9 * run / (s['steps'] - 1), sw,
                    'too steep: the body walks up slopes of up to 42 degrees. Give the flight more length, or more steps')
+    if 'outdoors' in spec:
+        o = spec['outdoors']
+        ow = f'{where} outdoors'
+        if p.need(isinstance(o, dict), ow, 'is {"walls": [...], "sky": "<picture>", "radius": metres} (docs/room-spec.md, "Outdoors")'):
+            check_keys(p, ow, o, {'walls', 'sky', 'radius'}, {'house', 'roofs'})
+            p.need(isinstance(o.get('walls'), list) and all(w in WALLS for w in o.get('walls', [])), ow, f'"walls" lists the house walls seen from here: some of {WALLS}')
+            p.need(isinstance(o.get('sky'), str) and (ROOMS / name / str(o.get('sky'))).is_file(), ow, f'"sky" is a picture in rooms/{name}/')
+            p.need(is_number(o.get('radius')) and o.get('radius', 0) > max(spec.get('size', [0, 0])), ow, '"radius" is how far off the sky is, in metres: more than the room is wide')
+            p.need(isinstance(o.get('house', []), list) and all(isinstance(h, list) and len(h) == 2 and all(is_point(c, 2) for c in h) and h[0][0] < h[1][0] and h[0][1] < h[1][1]
+                                                               for h in o.get('house', [])), ow, '"house" is where the house stands, with no ground: [[[x, y], [x, y]], ...], low corner first')
+            for r in o.get('roofs', []) if isinstance(o.get('roofs', []), list) else [None]:
+                ok = isinstance(r, dict)
+                if ok:
+                    check_keys(p, ow + ' roof', r, {'name', 'box', 'eave', 'ridge', 'colour'}, {'ends'})
+                    ok = (NAME.match(str(r.get('name', ''))) and is_point(r.get('box', [None])[0], 2) and is_point(r.get('box', [None, None])[-1], 2) and len(r.get('box', [])) == 2
+                          and is_number(r.get('eave')) and is_number(r.get('ridge')) and r.get('ridge', 0) > r.get('eave', 0)
+                          and r.get('colour') in colours and r.get('ends', 'wall') in colours)
+                p.need(ok, ow, 'each roof is {"name", "box": [[x, y], [x, y]], "eave": height, "ridge": a higher height, "colour"} ("ends" is the gables\' colour)')
     for r in spec.get('railings', []):
         rw = f'{where} railing "{r.get("name")}"'
         check_keys(p, rw, r, {'name', 'from', 'to'}, {'height'})

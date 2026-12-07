@@ -69,6 +69,8 @@ def house_layout(rooms: list[str]) -> dict:
         layout['rooms'][room] = godot_box((ox, oy, oz), (x1, y1, min(above) if above else oz + spec['ceiling']))
     for room, spec in specs.items():
         for op in spec['openings']:
+            if op['type'] == 'window' and 'outdoors' in spec:   # the house's window seen from outside: it looks in, at glass
+                continue
             if op['type'] == 'window':   # a window looks out, so the outside walls of other rooms can show through it
                 axis, face, b0, b1, z, way = validate.wall_line(spec, op)
                 through = sorted([face, face + way * spec['wall_thickness']])
@@ -103,11 +105,11 @@ def house_layout(rooms: list[str]) -> dict:
 def write_house_manifest(house: dict) -> None:
     """What the app needs to know: which rooms to load and where you start, in Godot coordinates, and
     where the rooms are and what can be seen from one into another (house_layout)."""
-    def start(spawn: dict) -> dict:
+    def start(spawn: dict) -> dict:   # "at" is [x, y] on the room's floor, or [x, y, z] standing on something z high (a front step)
         spec = json.loads((ROOMS / spawn['room'] / 'spec.json').read_text(encoding='utf-8'))
         ox, oy, oz = (list(spec.get('offset', [0, 0])) + [0])[:3]
-        x, y = spawn['at']
-        return {'spawn': [ox + x, oz, -(oy + y)], 'spawn_yaw': FACING_YAW[spawn['facing']]}
+        x, y, z = (list(spawn['at']) + [0])[:3]
+        return {'spawn': [ox + x, oz + z, -(oy + y)], 'spawn_yaw': FACING_YAW[spawn['facing']]}
 
     manifest = {'rooms': house['rooms'], **start(house['spawn']), 'layout': house_layout(house['rooms'])}
     if (GENERATED / house['gym']['room'] / 'room.glb').exists():   # the app can load it alone: see godot/house.gd

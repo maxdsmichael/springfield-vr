@@ -17,7 +17,7 @@ Metres. The origin is the room's **inside south-west corner at floor level**. **
 | `wall_thickness` | yes | usually `0.12` |
 | `skirting` | yes | `{"height": 0.10, "depth": 0.015}` |
 | `offset` | | `[x, y]`: where the room's south-west corner is in the house. Default `[0, 0]`. A third number is the height of its floor, for a room on another floor: upstairs is `2.74`, the basement `-2.74` |
-| `colours` | yes | `wall`, `skirting`, `floor`, `ceiling`, `sky` (through windows), `beyond` (the placeholder behind arches), as `#RRGGBB`. Add `floor2` with `floor_tiles`, `cabinet`, `kick`, `door`, `knob` with `cupboards`, `door`, `knob` with a door in a doorway, and `railing` with `railings` |
+| `colours` | yes | `wall`, `skirting`, `floor`, `ceiling`, `sky` (through windows), `beyond` (the placeholder behind arches), as `#RRGGBB`. Add `floor2` with `floor_tiles`, `cabinet`, `kick`, `door`, `knob` with `cupboards`, `door`, `knob` with a door in a doorway, and `railing` with `railings`. `threshold` paints the floor through the wall of an open opening (default `floor`). An outdoor room's windows need `trim` |
 | `floor_tiles` | | tile size for a chequered floor in `floor` and `floor2` |
 | `openings` | yes | windows, arches and square openings, and doors in them, below |
 | `stairs` | | flights of stairs going up from this room, below |
@@ -25,6 +25,7 @@ Metres. The origin is the room's **inside south-west corner at floor level**. **
 | `textures` | | redrawn pictures, below |
 | `props` | yes | furniture and everything else, below |
 | `boxes`, `cupboards`, `railings` | | built-in furniture drawn from sizes, below |
+| `outdoors` | | the room is outside: a porch or a yard, below |
 | `cameras` | yes | the fixed comparison shots, below |
 | `checks` | yes | real-world size ranges, below |
 
@@ -38,6 +39,8 @@ Colours come from [style.md](style.md). Don't invent new ones for a single room.
 ```
 
 `from` is the distance along the wall from its west end (north and south walls) or its south end (east and west walls). A window shows sky behind it. An arch has a half-round top. `"type": "square"` is an opening with a flat top, as wide as you like: a stairwell, a garage door. Until the room beyond it is built, an arch or a square opening shows a plain alcove; set `"open": true` once the next room exists. The alcove reaches 1.5 m past the wall, so where another room's wall stands right behind it, or for a door to a yard that isn't built, give the opening `"backdrop": "<colour>"` instead: a flat panel in that colour (`"sky"`, say) just inside this room's own wall, with nothing beyond. An open opening must meet one of the same type, width and height in the room beyond, through the two walls; `tools/validate.py` says so if it doesn't.
+
+An arch or a square opening can have a `sill` too: a doorway up a step, its floor that far above this room's floor. The wall below it stays, and the floor through the wall is at the sill. It must meet the room beyond at that room's floor. The front porch's front door has one: the porch's lawn is two steps below the hall.
 
 ### Doors
 
@@ -61,6 +64,8 @@ Colours come from [style.md](style.md). Don't invent new ones for a single room.
 | `start` | how far open it stands at the start and after "Tidy the room", in degrees. Default 0, shut |
 | `lock` | `true` for a thumb-turn lock on this room's side |
 | `colour`, `knob`, `frame` | which of the room's `colours` to paint the door, its knobs and its frame. Default `door`, `knob`, `skirting` |
+| `frame_beyond` | the colour of the frame's casing on the other face of the wall, if not the same: the front door's is white outside |
+| `entrance` | `true` for the way into the house: the front door. The player opens it himself, so a setting that swings every door open leaves it shut (`Door.entrance`). Its frame's lining is in `frame_beyond`, and it gets a sill board across the doorway on the outside |
 
 The door belongs to the room whose spec declares it, and "this room's side" is that room's. The room beyond keeps a plain opening of the same size, without a `door`; `tools/validate.py` checks the two match. A door that opens `out` swings into the room beyond, so keep the floor there clear of props. The doorway runs through both rooms' walls, which stand back to back, and the frame lines all of it. Until the room beyond is built, the door opens onto the plain alcove, and `open` means what it always does: the door doesn't change it.
 
@@ -72,7 +77,7 @@ Names: an opening called `bathroom` makes `bathroom frame`, the door itself `bat
 "stairs": [{"name": "stairs", "box": [[1.2, 1.08], [2.4, 3.96]], "up": "north", "rise": 2.74, "steps": 13}]
 ```
 
-One straight flight. `box` is its footprint on this room's floor, `[[x, y], [x, y]]`. `up` is the wall it climbs toward. `rise` is how high it climbs: `2.74` reaches the floor above. `steps` is how many risers it has, about one for every 0.2 m of rise. The last riser lands on the floor above, so a flight of 13 has 12 treads.
+One straight flight. `box` is its footprint on this room's floor, `[[x, y], [x, y]]`. `up` is the wall it climbs toward. `rise` is how high it climbs: `2.74` reaches the floor above. `steps` is how many risers it has, about one for every 0.2 m of rise. The last riser lands on the floor above, so a flight of 13 has 12 treads. `colour` paints the whole flight in one of the room's colours: the porch's concrete front steps.
 
 The build makes three things from this:
 
@@ -83,6 +88,23 @@ The build makes three things from this:
 The room above needs the same rectangle in its own `floor_holes`, in its own coordinates, and an opening to walk out through at the top. `rooms/front-hall` and `rooms/stairwell` are the worked example. For stairs down to a basement, put the flight in the basement's spec and the hole in the floor of the room above it. The ground the app lays under the whole house, level with the ground floor, is left open over such a flight, so the body can walk down it. `rooms/kitchen-hallway` and `rooms/basement` are the worked example. The hole needs to be long enough for a head: about 2.7 m of a flight that drops 2.74 m.
 
 Not built yet: handrails and banisters, a turn or a landing part way up, and steps you can see between.
+
+## Outdoors
+
+```json
+"outdoors": {"walls": ["north"], "sky": "textures/sky.png", "radius": 25,
+             "house": [[[-0.24, 8.0], [10.52, 20.5]]],
+             "roofs": [{"name": "roof", "box": [[-0.64, 7.6], [12.12, 16.4]], "eave": 5.64, "ridge": 9.4, "colour": "roof"}]}
+```
+
+A room outside the house: a porch, a yard. `rooms/front-porch` is the example. It has no ceiling and no skirting. Of its four walls only those in `walls` are built: the house's own walls, seen from outside. `ceiling` is how high they stand.
+
+- **The ground** is the room's `floor` colour, out to the sky all round, except where the house stands: `house` lists those rectangles, in this room's metres. It has one edge, round the house, so no ink lines cross the lawn.
+- **The sky** is half a ball, `radius` metres round the room's middle, painted inside with the picture `sky` (in the room's folder; `tools/draw_sky.py` draws the porch's). It is drawn unlit, has no outline and no collision. Put the picture's sky colour the same as the app's background, `#8FC9F0`, and no seam shows.
+- **Windows** in its walls are the house's windows seen from outside: a white frame and sill in the room's `trim` colour, and glass in its `sky` colour at the back of the hole. The glass stands where the room behind has its own window, so from inside it looks just like that room's sky panel. They are not looked through: from outside you don't see into the house.
+- **Roofs**: each is a gable roof over `box`, `[[x, y], [x, y]]`: two slopes from `eave` height at its south and north edges up to a ridge along its middle at `ridge` height, closed at both ends. In `colour`; the ends are the room's `wall` colour, or `ends`.
+- Everything else is the same: `boxes` for steps, walks and hedges (a box with `"wall": true` is solid to the body), `stairs` up to a front step, props, openings.
+- An outdoor room a step or two below the house floor (a third number in `offset` between 0 and -1) has its own ground: the app leaves its safety ground under the house open over it, so you stand on the lawn. The edge of that safety ground, a step high, keeps you in the yard. The porch is `[0, -13.48, -0.34]`: two steps of 17 cm down from the hall.
 
 ## Props
 

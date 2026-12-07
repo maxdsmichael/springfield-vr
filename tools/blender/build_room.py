@@ -16,6 +16,8 @@ Every object carries custom properties that end up as glTF extras, which the app
     solid      false for flat things you walk over (rugs); the app gives them no body collision
     closed     true for shut boxes (a fridge, a cupboard): hands meet one solid box, not the exact shell
     hinge, swing, door, handle   a door in a doorway: its hinge line, how far it opens, where it starts, its knobs
+    entrance   true on the front door: the way into the house, which the player opens himself
+    dome       true on an outdoor room's sky dome: drawn unlit, and left out of the ink outlines
     slide, shapes   a drawer or a sliding door: the way it runs, how far, how much is hidden when shut; the boxes it is made of
     spin, click, pivot   a part that turns freely: its axis and drag, its ratchet's sound, a point on its axle
     behaviour  the godot/behaviours/<name>.gd script that runs this prop, if any
@@ -38,6 +40,7 @@ LINING = 0.015       # the boards lining the opening's sides and top
 LEAF = 0.04          # the door's own thickness
 LEAF_GAP = 0.003     # between the door and its lining
 FLOOR_GAP = 0.01     # under the door
+SILL = 0.008         # how high a front door's sill board stands, on the outside of the door (under the body's notice)
 KNOB_HEIGHT = 0.95   # the middle of a knob, off the floor
 BACKSET = 0.065      # from the door's free edge to the middle of its knob
 LOCK_ABOVE = 0.15    # the thumb-turn sits this far above the knob
@@ -632,6 +635,7 @@ def build_shell(scene, spec: dict, report: dict) -> None:
     height, thick = spec['ceiling'], spec['wall_thickness']
     M = {k: flat_material('shell ' + k, v) for k, v in spec['colours'].items()}
     walls = wall_frames(spec)
+    outdoors = spec.get('outdoors')   # a porch or a yard: open sky, and only the house's own walls (build_outdoors)
 
     def on_wall(name, wall, a0, a1, z0, z1, d0, d1, material, kind=None):
         """A box on a wall: a0..a1 along it, z0..z1 up, d0..d1 outwards (negative = into the room).
@@ -641,33 +645,48 @@ def build_shell(scene, spec: dict, report: dict) -> None:
         me = box_mesh(name, *bounds(corners), material)
         return link(scene, name, me, kind=kind) if kind else bpy.data.objects.new(name, me)
 
-    floor_mesh(scene, spec, M)
-    wells = [s['box'] for s in spec.get('stairs', []) if s['rise'] > height]   # a flight to the floor above goes up through a hole in the ceiling
-    ceiling, _ = flat('ceiling', cuts(width, wells, 0), cuts(depth, wells, 1), height, wells, up=False)
-    ceiling.materials.append(M['ceiling'])
-    link(scene, 'ceiling', ceiling, kind='ceiling')
+    if outdoors:
+        build_outdoors(scene, spec, M)
+    else:
+        floor_mesh(scene, spec, M)
+        wells = [s['box'] for s in spec.get('stairs', []) if s['rise'] > height]   # a flight to the floor above goes up through a hole in the ceiling
+        ceiling, _ = flat('ceiling', cuts(width, wells, 0), cuts(depth, wells, 1), height, wells, up=False)
+        ceiling.materials.append(M['ceiling'])
+        link(scene, 'ceiling', ceiling, kind='ceiling')
     for s in spec.get('stairs', []):
-        build_stairs(scene, s, height, M)
+        build_stairs(scene, s, height, {**M, **{k: M[s['colour']] for k in ('floor', 'skirting', 'wall')}} if 'colour' in s else M)
 
     for wall, w in walls.items():
+        if outdoors and wall not in outdoors['walls']:
+            continue
         cover_corners = thick if wall in ('south', 'north') else 0.0   # south and north walls cover the outside corners
         ob = on_wall('wall ' + wall, wall, -cover_corners, w['len'] + cover_corners, 0, height, 0, thick, M['wall'], 'wall')
         no_skirting = []
         for op in (o for o in spec['openings'] if o['wall'] == wall):
             a0, a1 = op['from'], op['from'] + op['width']
-            if op['type'] == 'window':
+            if op['type'] == 'window' and outdoors:   # the house's window seen from outside: glass the colour of the sky, in a white frame
+                z0, z1 = op['sill'], op['sill'] + op['height']
+                cutters = [on_wall('cut', wall, a0, a1, z0, z1, -0.05, thick + 0.05, M['wall'])]
+                # The glass is at the back of the hole, where the room behind's own wall begins. From inside,
+                # it is the same flat sky that room's own window shows (its sky panel), so nothing changes there.
+                on_wall('glass ' + op['name'], wall, a0, a1, z0, z1, thick - 0.02, thick - 0.01, M['sky'], 'sky')
+                for part, (b0, b1, c0, c1) in (('left', (a0 - 0.08, a0, z0, z1)), ('right', (a1, a1 + 0.08, z0, z1)),
+                                               ('top', (a0 - 0.08, a1 + 0.08, z1, z1 + 0.08)), ('sill', (a0 - 0.12, a1 + 0.12, z0 - 0.06, z0))):
+                    on_wall('%s frame %s' % (op['name'], part), wall, b0, b1, c0, c1, -0.05 if part == 'sill' else -0.025, 0.0, M['trim'], 'trim')
+            elif op['type'] == 'window':
                 cutters = [on_wall('cut', wall, a0, a1, op['sill'], op['sill'] + op['height'], -0.05, thick + 0.05, M['wall'])]
                 on_wall('sky ' + op['name'], wall, a0 - 0.8, a1 + 0.8, op['sill'] - 0.8, op['sill'] + op['height'] + 0.8,
                         thick + 0.3, thick + 0.31, M['sky'], 'sky')
             else:   # an arch (straight sides, half-round top) or a square opening (flat top, any width)
+                sill = op.get('sill', 0.0)   # a doorway up a step: its bottom is this far above this room's floor
                 r = op['width'] / 2 if op['type'] == 'arch' else 0.0
-                spring = op['height'] - r
-                cutters = [on_wall('cut', wall, a0, a1, -0.05, spring, -0.05, thick + 0.05, M['wall'])]
+                spring = sill + op['height'] - r
+                cutters = [on_wall('cut', wall, a0, a1, sill if sill else -0.05, spring, -0.05, thick + 0.05, M['wall'])]
                 if r:
                     cutters.append(arch_top(w, wall, a0 + r, spring, r, thick))
                 no_skirting.append((a0 - CASING, a1 + CASING) if 'door' in op else (a0, a1))   # a door's frame stands on the floor
                 if op.get('open'):       # the floor runs on through the wall's thickness, to meet the next room's
-                    on_wall('threshold ' + op['name'], wall, a0, a1, -0.02, 0.0, 0.0, thick, M['floor'], 'floor')
+                    on_wall('threshold ' + op['name'], wall, a0, a1, sill - 0.02, sill, 0.0, thick, M.get('threshold', M['floor']), 'floor')
                 elif 'backdrop' in op:   # behind the wall is another room's wall, or a yard not built yet: a flat panel in the doorway
                     on_wall('threshold ' + op['name'], wall, a0, a1, -0.02, 0.0, 0.0, thick, M['floor'], 'floor')
                     on_wall('beyond %s back' % op['name'], wall, a0, a1, 0.0, op['height'], thick - 0.03, thick - 0.01, M[op['backdrop']], 'beyond')
@@ -687,6 +706,8 @@ def build_shell(scene, spec: dict, report: dict) -> None:
                 along = r['at'][0] if wall in ('south', 'north') else r['at'][1]
                 half = (r['size'][0] if wall in ('south', 'north') else r['size'][1]) / 2
                 no_skirting.append((along - half, along + half))
+        if outdoors:   # an outside wall has no skirting board
+            continue
         skirting = spec['skirting']
         start, piece = 0.0, 1
         for g0, g1 in sorted(no_skirting) + [(w['len'], w['len'])]:
@@ -727,6 +748,75 @@ def floor_mesh(scene, spec: dict, M: dict) -> None:
         me, _ = flat('floor', cuts(width, holes, 0), cuts(depth, holes, 1), 0, holes)
         me.materials.append(M['floor'])
     link(scene, 'floor', me, kind='floor')
+
+
+def build_outdoors(scene, spec: dict, M: dict) -> None:
+    """An outdoor room (docs/room-spec.md, "Outdoors"): ground out to the sky, except where the house
+    stands; a sky dome over it all; and the roofs seen from here. No ceiling. The walls it lists are the
+    house's own, seen from outside: build_shell makes them.
+
+    The ground is one level sheet, so it has no edges for the app to ink except round the house, where
+    walls stand on them. The dome is half a ball round the room's middle, painted with the room's sky
+    picture: it is "sky" (no collision, never darkened), and "dome" keeps it out of the ink outlines and
+    tells the app to draw it unlit, so the picture's colours are the sky's."""
+    o = spec['outdoors']
+    width, depth = spec['size']
+    cx, cy, radius = width / 2, depth / 2, o['radius']
+    holes = o.get('house', [])
+    edge = radius * 1.05   # the ground reaches a little past the dome all round, so no gap shows at its foot
+    xs = sorted({cx - edge, cx + edge} | {c[0] for box in holes for c in box})
+    ys = sorted({cy - edge, cy + edge} | {c[1] for box in holes for c in box})
+    ground, _ = flat('ground', xs, ys, 0.0, holes)
+    ground.materials.append(M['floor'])
+    link(scene, 'ground', ground, kind='floor')
+
+    b = bmesh.new()
+    segments, rings = 48, 12
+    uv = b.loops.layers.uv.new('UVMap')
+    rows = []
+    for j in range(rings + 1):   # from the horizon up; the last row is the top, all one point
+        up = (math.pi / 2) * j / rings
+        rows.append([b.verts.new((cx + radius * math.cos(up) * math.cos(2 * math.pi * i / segments),
+                                  cy + radius * math.cos(up) * math.sin(2 * math.pi * i / segments), radius * math.sin(up)))
+                     for i in range(segments + 1)])   # one extra on the seam, so the picture wraps round once
+    for j in range(rings):
+        for i in range(segments):
+            corners = [(rows[j][i], i, j), (rows[j][i + 1], i + 1, j), (rows[j + 1][i + 1], i + 1, j + 1), (rows[j + 1][i], i, j + 1)]
+            if j == rings - 1:   # at the top two corners are the same point
+                corners = corners[:3]
+            f = b.faces.new([c[0] for c in corners])
+            for loop, (_, u, v) in zip(f.loops, corners):
+                loop[uv].uv = (u / segments, v / rings)
+    bmesh.ops.remove_doubles(b, verts=rows[-1], dist=0.0001)
+    me = bpy.data.meshes.new('sky dome')
+    b.to_mesh(me)
+    b.free()
+    sky = bpy.data.materials.new('sky dome')
+    sky.use_nodes = True
+    shader = next(n for n in sky.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+    picture = sky.node_tree.nodes.new('ShaderNodeTexImage')
+    picture.image = bpy.data.images.load(os.path.join(ROOT, 'rooms', spec['room'], o['sky']))
+    picture.image.pack()
+    sky.node_tree.links.new(picture.outputs['Color'], shader.inputs['Base Color'])
+    shader.inputs['Roughness'].default_value = 1.0
+    me.materials.append(sky)
+    link(scene, 'sky dome', me, kind='sky', dome=True)
+
+    for r in o.get('roofs', []):   # a gable roof: two slopes up to a ridge running east to west, closed at both ends
+        (x0, y0), (x1, y1) = r['box']
+        mid = (y0 + y1) / 2
+        b = bmesh.new()
+        ends = [[b.verts.new((x, y, z)) for y, z in ((y0, r['eave']), (mid, r['ridge']), (y1, r['eave']))] for x in (x0, x1)]
+        (a0, a1, a2), (b0, b1, b2) = ends
+        for face, colour in (((a0, b0, b1, a1), 0), ((a1, b1, b2, a2), 0), ((a0, a1, a2), 1), ((b0, b2, b1), 1), ((a0, a2, b2, b0), 1)):
+            b.faces.new(face).material_index = colour
+        bmesh.ops.recalc_face_normals(b, faces=b.faces)
+        me = bpy.data.meshes.new(r['name'])
+        b.to_mesh(me)
+        b.free()
+        me.materials.append(M[r['colour']])
+        me.materials.append(M[r.get('ends', 'wall')])   # the gable ends and the underside: the walls' colour
+        link(scene, r['name'], me, kind='trim', tag='fixed', solid=True)
 
 
 def build_stairs(scene, s: dict, ceiling: float, M: dict) -> None:
@@ -873,17 +963,26 @@ def build_doors(scene, spec: dict, report: dict) -> None:
         def place(a, z, depth):   # along the wall, up, and outward from this room's face of the wall
             return w['o'] + w['a'] * a + w['out'] * depth + Vector((0, 0, z))
 
+        inward = d.get('opens', 'in') == 'in'
         # The frame: a casing on each face and the lining between, one fixed object.
         b = bmesh.new()
         opening = door_outline(a0, a1, height, round_top, 0.0)
         door_ring(b, place, opening, door_outline(a0, a1, height, round_top, CASING), -CASING_DEPTH, 0.0, 0)
-        door_ring(b, place, opening, door_outline(a0, a1, height, round_top, CASING), far, far + CASING_DEPTH, 0)
-        door_ring(b, place, door_outline(a0, a1, height, round_top, -LINING), door_outline(a0, a1, height, round_top, -0.001), 0.0, far, 0)   # a hair inside the wall's cut, so the two never flicker
-        link(scene, op['name'] + ' frame', door_mesh(op['name'] + ' frame', b, Vector(), [M[d.get('frame', 'skirting')]]),
+        door_ring(b, place, opening, door_outline(a0, a1, height, round_top, CASING), far, far + CASING_DEPTH, 1)   # the far face's casing: outdoors, a front door's is white
+        door_ring(b, place, door_outline(a0, a1, height, round_top, -LINING), door_outline(a0, a1, height, round_top, -0.001), 0.0, far,
+                  1 if d.get('entrance') else 0)   # a hair inside the wall's cut, so the two never flicker. A front door's is the outside's colour
+        if d.get('entrance'):   # a sill board across the doorway's floor, in front of the shut door on the outside
+            sill = bmesh.ops.create_cube(b, size=1.0)['verts']
+            lo, hi = bounds([place(a0, 0.0, (LEAF if inward else 0.0) + LEAF_GAP), place(a1, SILL, far if inward else far - LEAF - LEAF_GAP)])
+            bmesh.ops.scale(b, vec=hi - lo, verts=sill)
+            bmesh.ops.translate(b, vec=(lo + hi) / 2, verts=sill)
+            for f in {f for v in sill for f in v.link_faces}:
+                f.material_index = 1
+        frame = d.get('frame', 'skirting')
+        link(scene, op['name'] + ' frame', door_mesh(op['name'] + ' frame', b, Vector(), [M[frame], M[d.get('frame_beyond', frame)]]),
              kind='trim', tag='fixed', solid=True)
 
         # The door. It opens toward this room ("in") or the room beyond ("out"), flush with that face.
-        inward = d.get('opens', 'in') == 'in'
         hinge_low = d['hinge'] in ('west', 'south')        # at the start of the wall's run, where "from" counts from
         l0, l1 = a0 + LINING + LEAF_GAP, a1 - LINING - LEAF_GAP
         face = 0.0 if inward else far                     # the face it opens toward
@@ -900,6 +999,8 @@ def build_doors(scene, spec: dict, report: dict) -> None:
         for key, value in {'kind': 'part', 'tag': 'moves', 'solid': True, 'hinge': [0.0, 0.0, 0.0, 0.0, 0.0, up],
                            'swing': [0, d.get('max', 100)], 'door': d.get('start', 0)}.items():
             leaf[key] = value
+        if d.get('entrance'):   # the way into the house: one the player opens himself (godot/lib/interact/door.gd, Door.entrance)
+            leaf['entrance'] = True
         report['props'][op['name'] + ' door'] = {'tag': 'moves', 'size': [round(v, 3) for v in (l1 - l0, LEAF, height - LINING - LEAF_GAP - FLOOR_GAP)],
                                                  'at': [round(v, 3) for v in hinge_point], 'parts': 1, 'faces': len(leaf.data.polygons)}
 
