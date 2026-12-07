@@ -25,6 +25,74 @@ The look is the classic show, seasons 3 to 8: flat colours and even ink lines. E
 
 Provisional, like the rest: the show never shows this room clearly.
 
+### Rumpus room
+
+Sampled from a season 1 to 5 frame of the room (the punching bag in front of the toy box), then brightened by the same step that takes that frame's pink to the house's own pink (×1.18), because video frames come out darker than the show's paint.
+
+| Where | Colour | Sampled | Note |
+|---|---|---|---|
+| Walls | `#E889B8` | `#C5749C` | a little more violet than the house's pink |
+| Skirting | `#CE748F` | `#AF6279` | |
+| Carpet | `#077240` | `#066136` | green, not the house's teal |
+| Ceiling | `#F2BED8` | | a lighter step of the walls |
+| Punching bag | `#94CAB7` | `#7DAB9B` | pale grey-green |
+| Its rope and straps | `#8C221E` | `#771D19` | dark red |
+| Toy box | `#75BF1B`, base `#579121` | `#63A217`, `#4A7B1C` | lime green |
+| Toy box spots | `#496136` | `#3E522E` | dark olive |
+
+### Garage
+
+| Where | Colour | Note |
+|---|---|---|
+| Walls | `#B9B6C8` | plain pale grey with a little lavender, after the game's garage; no pink here |
+| Skirting | `#9C99AD` | a darker step of the wall colour |
+| Concrete floor | `#A9A69C` and `#A19E94` | two greys a step apart in 1.4 m squares, so it reads as poured slabs |
+| Ceiling | `#CFCDD8` | a lighter step of the wall colour |
+| Big door | `#EAE3CF` | off-white sections, ribs `#D3CAB1`; tracks and opener rail `#7E848A`, opener `#5A6066` |
+| Steel shelves, boxes | `#8E9499`, `#C49A62` | grey steel, cardboard |
+
+Provisional: picked from the game's garage and real concrete, not yet sampled from clean frames of the show.
+
+### Basement
+
+| Where | Colour | Note |
+|---|---|---|
+| Walls | `#607B98` | slate blue: sampled, S08E18 (Homer's brewery under the house); `#5C6E91` in another shot of it |
+| Skirting | `#4E6380` | a darker step of the wall (the show's basement has none) |
+| Floor, stair treads | `#5F535F` | grey-mauve concrete: sampled, S08E18; the cellar steps there are `#57505B` |
+| Ceiling | `#17393C` | dark teal boards between the joists: sampled, S08E18 |
+| Beam | `#D07B1E` | the orange wooden joist: sampled, S08E18 (`#8C3D00` on its shaded underside) |
+| Posts | `#422A01` | dark wooden post: sampled, S08E18 |
+| Banister | `#934E04` | the wooden stairs: sampled, S08E18 |
+| Workbench top | `#54260A` | sampled, S02E09 (Homer's spice rack) |
+| Workbench legs, drawers | `#762017` | the red table frame: sampled, S02E09 |
+| Pegboard | `#782A15` | sampled, S02E09, with dark holes (`#2A100A`) |
+| Washer, dryer | `#F2F0E8` | appliance white, with `#4C5A61` control panels: picked, not sampled |
+| Furnace | `#7D8B86` | grey-green, with `#B4BCC0` galvanised ducts: picked, not sampled |
+| Cardboard boxes | `#C49A5A`, `#B88D4F` | two shades, with `#E0C27E` tape: picked, not sampled |
+
+Sampled from clean frames of the episodes named (the median of a patch of flat colour, no lines): S08E18 "Homer vs. the Eighteenth Amendment", where Homer brews beer in the basement, and S02E09 "Itchy & Scratchy & Marge", the one clear look at his workbench and pegboard. Season 2 is outside the 3-8 range and drawn a little dimmer, but no later episode in the search showed the bench. Neither episode shows the laundry or the furnace clearly, so those stay picked.
+
+### Lisa's room
+
+| Where | Colour | Note |
+|---|---|---|
+| Rug | `#C9779F` | a dusty rose; the game's hot pink outshone everything in the room |
+| Chest of drawers | `#C77BD0` and `#8E63B8` | lilac with purple drawers, the door's purple |
+
+### Kids' bathroom
+
+| Where | Colour | Note |
+|---|---|---|
+| Wall tile | `#6CC6BE` | teal, to 1.2 m round the room and 1.9 m round the tub; the walls above are the house's pink |
+| Tile cap and cove | `#3E9E98` | a darker teal: the bullnose row on top of the tiles, and the cove along the floor |
+| Floor tiles | `#F4F1E6` and `#5FB8B0` | off-white and teal, 0.15 m |
+| Tub, toilet, sink, cabinet | `#F4F1E6` | off-white; the inside of the tub `#E4E0D3` |
+| Shower curtain | `#F2D45C` | yellow |
+| Taps, rod, shower head | `#C9D1D6` | chrome, as the half bath's |
+
+Provisional too: picked to the show's look (teal tile, a pedestal sink), not sampled from frames yet.
+
 Props keep the game palette's colours unless a spec repaints them. These picks are provisional. Samples from clean season 3–8 frames should replace them, and a PR doing that is welcome.
 
 ## Lines

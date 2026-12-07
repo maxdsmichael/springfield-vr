@@ -131,7 +131,7 @@ func _lamp(t: Node) -> void:
 
 func _poker_and_photos(t: Node) -> void:
 	# The poker lifts out of its stand and is carried.
-	var poker: Carried = t._holdable("Loose poker")
+	var poker: Carried = t._holdable("Loose poker", ROOM)
 	t.check("the poker is a loose thing, metal", poker != null and poker.kind == Matter.of({"material": "metal"}))
 	if poker:
 		var handle := poker.body.global_transform * Vector3(poker.box.get_center().x, poker.box.end.y - 0.05, poker.box.get_center().z)
@@ -147,7 +147,7 @@ func _poker_and_photos(t: Node) -> void:
 		await t._frames(40)
 
 	# A photo on the mantel is carried off it.
-	var aunts: Carried = t._holdable("Loose photo aunts")
+	var aunts: Carried = t._holdable("Loose photo aunts", ROOM)
 	t.check("the photos on the mantel are loose things", aunts != null)
 	if aunts:
 		var middle := aunts.body.global_transform * aunts.box.get_center()
@@ -162,7 +162,7 @@ func _poker_and_photos(t: Node) -> void:
 		await t._frames(10)
 
 	# A photo struck by something thrown is knocked loose: it tilts, and topples.
-	var lisa: Carried = t._holdable("Loose photo lisa")
+	var lisa: Carried = t._holdable("Loose photo lisa", ROOM)
 	if lisa and poker:
 		var up := lisa.body.global_basis.y
 		var target := lisa.body.global_transform * lisa.box.get_center()
@@ -277,7 +277,7 @@ func _tidy(t: Node) -> void:
 	t.app.house.tidy()
 	await t._frames(72)
 	for part_name in ["Loose photo aunts", "Loose photo lisa", "Loose poker"]:
-		var thing: Carried = t._holdable(part_name)
+		var thing: Carried = t._holdable(part_name, ROOM)
 		if thing:
 			t.check("tidying puts the %s back" % part_name.trim_prefix("Loose "),
 					thing.body.freeze and thing.body.global_transform.origin.distance_to(thing.get("_home").origin) < 0.001)

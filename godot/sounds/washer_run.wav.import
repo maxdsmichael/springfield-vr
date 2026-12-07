@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://bd1w3m1lst1q1"
-path="res://.godot/imported/cabinet_shut.wav-8f4ce183d06361665353f328f6cf79af.sample"
+uid="uid://0bl5lkwxn8wp"
+path="res://.godot/imported/washer_run.wav-9047b23a48149231614d5e7036a6d917.sample"
 
 [deps]
 
-source_file="res://sounds/cabinet_shut.wav"
-dest_files=["res://.godot/imported/cabinet_shut.wav-8f4ce183d06361665353f328f6cf79af.sample"]
+source_file="res://sounds/washer_run.wav"
+dest_files=["res://.godot/imported/washer_run.wav-9047b23a48149231614d5e7036a6d917.sample"]
 
 [params]
 

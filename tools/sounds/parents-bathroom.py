@@ -1,5 +1,6 @@
-"""Homer and Marge's bathroom's own sounds: the rubber duck, the mirror cabinet, the shower curtain's rings
-and the bath's drain. Made from scratch, the same every time (tools/sounds/README.md).
+"""Homer and Marge's bathroom's own sounds: the rubber duck and the bath's drain. Made from scratch, the
+same every time (tools/sounds/README.md). The mirror cabinet's catch and the shower curtain's rings are
+the kids' bathroom's (tools/sounds/bathroom.py).
 
     python tools/sounds/parents-bathroom.py
 """
@@ -9,7 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from make_sounds import RATE, after, bell, click, write  # noqa: E402
+from make_sounds import RATE, after, click, write  # noqa: E402
 
 
 def squeak(seconds: float, low: float, high: float, rng: random.Random) -> list[float]:
@@ -23,21 +24,6 @@ def squeak(seconds: float, low: float, high: float, rng: random.Random) -> list[
         tone = math.sin(phase) + 0.5 * math.sin(2 * phase) + 0.3 * math.sin(3 * phase) + 0.15 * math.sin(5 * phase)
         swell = min(1.0, t / 0.012) * (1 - t / seconds) ** 0.7
         out.append(0.42 * swell * (tone + 0.25 * rng.uniform(-1, 1)))
-    return out
-
-
-def rings(seconds: float, rng: random.Random) -> list[float]:
-    """Curtain rings sliding along a metal rail: a run of little scrapes and ticks, each ring a moment
-    after the last, with a faint ring of the metal."""
-    out = [0.0] * int(RATE * seconds)
-    t = 0.01
-    while t < seconds - 0.08:
-        tick = after(click(0.05, rng.uniform(2400, 3400), 120, 0.7, rng), bell(0.08, rng.uniform(3800, 4600), 40), 0.002)
-        start = int(t * RATE)
-        loud = rng.uniform(0.25, 0.5)
-        for j, s in enumerate(tick[:len(out) - start]):
-            out[start + j] += loud * s
-        t += rng.uniform(0.02, 0.05)
     return out
 
 
@@ -67,12 +53,6 @@ rng = random.Random(1989)
 write('duck_squeak.wav', after(squeak(0.22, 900, 1500, rng), [s * 0.5 for s in squeak(0.12, 700, 950, rng)], 0.2))
 # The duck dropped into the bath: a small plop.
 write('duck_plop.wav', after(click(0.06, 520, 45, 0.2, rng), [s * 0.4 for s in gurgle(0.25, rng)], 0.02))
-# The mirror cabinet's door pulled off its magnetic catch: a soft click.
-write('cabinet_open.wav', click(0.04, 1700, 150, 0.35, rng))
-# The door swinging shut on its catch: a click, and the mirror and the bottles inside give a little rattle.
-write('cabinet_shut.wav', after(click(0.07, 900, 70, 0.4, rng), bell(0.25, 2900, 22), 0.01))
-# The shower curtain drawn along its rail.
-write('shower_curtain_rings.wav', rings(0.45, rng))
 # A bath's drain lever turned over: a metal clunk.
 write('drain_lever.wav', after(click(0.05, 1300, 90, 0.4, rng), click(0.08, 420, 50, 0.25, rng), 0.03))
 # The bath's water going down the drain.

@@ -18,7 +18,7 @@ func run(t: Node) -> void:
 
 # A chair, taken by its seat and pulled back from the table, comes out with the hand and stays on the floor.
 func _chair(t: Node) -> void:
-	var chair: Carried = t._holdable("Loose dining chair west south")
+	var chair: Carried = t._holdable("Loose dining chair west south", ROOM)
 	t.check("the dining room has its chairs", chair != null)
 	if chair == null:
 		return
@@ -54,11 +54,11 @@ func _hutch(t: Node) -> void:
 	await t._grip(t.left, false)
 	await t._frames(30)
 	t.check("the glass door swings open and stays (%.0f degrees)" % rad_to_deg(door.angle()), absf(rad_to_deg(door.angle()) - 95) < 10)
-	var whole := ["Loose hutch glass 1", "Loose hutch glass 2"].all(func(n): return t._holdable(n) and not t._holdable(n).broken)
+	var whole := ["Loose hutch glass 1", "Loose hutch glass 2"].all(func(n): return t._holdable(n, ROOM) and not t._holdable(n, ROOM).broken)
 	t.check("the glasses just behind it stay whole as it opens", whole)
 	await t._go(t.left, t.left.global_position + Vector3(0, 0, 0.4))
 
-	var plate: Carried = t._holdable("Loose hutch plate west")
+	var plate: Carried = t._holdable("Loose hutch plate west", ROOM)
 	t.check("the hutch has plates", plate != null)
 	if plate:
 		var at: Vector3 = plate.body.global_transform * plate.box.get_center()
@@ -76,7 +76,7 @@ func _hutch(t: Node) -> void:
 		t.check("thrown down hard, the plate breaks", plate.broken)
 		await t._go(t.right, Vector3(out.x, 1.5, out.z + 0.5))
 
-	var glass: Carried = t._holdable("Loose hutch glass 1")
+	var glass: Carried = t._holdable("Loose hutch glass 1", ROOM)
 	t.check("the hutch has glasses", glass != null)
 	if glass:
 		var at: Vector3 = glass.body.global_transform * glass.box.get_center()
@@ -149,9 +149,9 @@ func _hutch(t: Node) -> void:
 		await t._frames(10)
 
 	# The carafe, taken by its neck, comes out whole: its stopper stays in it.
-	var carafe: Carried = t._holdable("Loose hutch carafe")
+	var carafe: Carried = t._holdable("Loose hutch carafe", ROOM)
 	t.check("the hutch has a carafe", carafe != null)
-	t.check("its neck and stopper are joined into it, not things of their own", t._holdable("Loose hutch carafe stopper") == null and t._holdable("Loose hutch carafe neck") == null)
+	t.check("its neck and stopper are joined into it, not things of their own", t._holdable("Loose hutch carafe stopper", ROOM) == null and t._holdable("Loose hutch carafe neck", ROOM) == null)
 	if carafe:
 		var top: Vector3 = carafe.body.global_transform * (carafe.box.get_center() + Vector3(0, carafe.box.size.y / 2, 0))
 		var at: Vector3 = top - Vector3(0, 0.06, 0)   # the neck, just under the stopper
@@ -172,7 +172,7 @@ func _hutch(t: Node) -> void:
 
 # A candlestick lifted off the table and set down again stays on the table.
 func _candlestick(t: Node) -> void:
-	var stick: Carried = t._holdable("Loose dining candlestick south")
+	var stick: Carried = t._holdable("Loose dining candlestick south", ROOM)
 	t.check("the table has candlesticks", stick != null)
 	if stick == null:
 		return
@@ -191,7 +191,7 @@ func _candlestick(t: Node) -> void:
 	await t._go(t.left, t.left.global_position + Vector3(0, 0.5, 0))
 
 	# Taken by the top of its candle, the whole candlestick comes up: the candle is fixed in it.
-	t.check("the candle is fixed in the candlestick, not a thing of its own", t._holdable("Loose dining candle south") == null)
+	t.check("the candle is fixed in the candlestick, not a thing of its own", t._holdable("Loose dining candle south", ROOM) == null)
 	var top: Vector3 = stick.body.global_transform * (stick.box.get_center() + Vector3(0, stick.box.size.y / 2 - 0.03, 0))   # the candle's top, joined into the stick
 	var low: float = stick.body.global_position.y
 	await t._go(t.left, top + Vector3(0, 0.3, 0))
@@ -246,7 +246,7 @@ func _chandelier(t: Node) -> void:
 	t.check("then settles back (%.1f degrees off)" % rad_to_deg(off), off < deg_to_rad(3.0))
 
 	# A candlestick thrown at it from the south-west, between two arms, strikes it and sets it swinging.
-	var stick: Carried = t._holdable("Loose dining candlestick north")
+	var stick: Carried = t._holdable("Loose dining candlestick north", ROOM)
 	t.check("the table has a second candlestick", stick != null)
 	if stick == null:
 		return
@@ -315,8 +315,8 @@ func _dimmer(t: Node) -> void:
 
 # "Tidy the room" puts the room's loose things back, shuts the doors and turns the lights up.
 func _tidy(t: Node) -> void:
-	var chair: Carried = t._holdable("Loose dining chair west south")
-	var plate: Carried = t._holdable("Loose hutch plate west")
+	var chair: Carried = t._holdable("Loose dining chair west south", ROOM)
+	var plate: Carried = t._holdable("Loose hutch plate west", ROOM)
 	var door: Hinge = t._holdable("moving hutch door west", ROOM)
 	var dimmer: Node = t._behaviour("dimmer (dimmer)")
 	var lamp: Node = t._behaviour("chandelier (ceiling chandelier)")
@@ -326,10 +326,10 @@ func _tidy(t: Node) -> void:
 		t.check("tidying puts the chair back at the table", chair.body.global_transform.origin.distance_to(chair._home.origin) < 0.01)
 	if plate:
 		t.check("tidying makes the plate whole, back in the hutch", not plate.broken and plate.body.global_transform.origin.distance_to(plate._home.origin) < 0.01)
-	var glass: Carried = t._holdable("Loose hutch glass 1")
+	var glass: Carried = t._holdable("Loose hutch glass 1", ROOM)
 	if glass:
 		t.check("and the glass", not glass.broken and glass.body.global_transform.origin.distance_to(glass._home.origin) < 0.01)
-	var stick: Carried = t._holdable("Loose dining candlestick north")
+	var stick: Carried = t._holdable("Loose dining candlestick north", ROOM)
 	if stick:
 		t.check("and puts the thrown candlestick back on the table", stick.body.global_transform.origin.distance_to(stick._home.origin) < 0.01)
 	if door:

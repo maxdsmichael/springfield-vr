@@ -1,12 +1,12 @@
 # Room sheet: Bart's room
 
-**Status:** draft (the shell and its door are built; its first furniture is blocked out from sizes)
-
-This sheet is a starting point. The size and the openings are what the shell is built with, so the whole house can be walked. Everything else is for whoever takes the room.
+**Status:** furnished (2026-12-07). Bed, desk with drawers, toy box with a falling lid, posters and a skateboard that rolls.
 
 ## References
 
-None yet. Add an episode name and timestamp for a clean view of the room.
+- Josh Weinstein's staff floor plan for where the room sits.
+- The show: a kid's room with a red-and-wood bed under the window, a desk, posters (Krusty above all), a skateboard on the floor.
+- The game's own Bart's room, which supplies most of the props (bed, bedside table, bookshelf, chair, desk lamp, corkboard, Krusty poster, poster frames, bat, tank, slingshot).
 
 ## Size and shell
 
@@ -20,20 +20,49 @@ None yet. Add an episode name and timestamp for a clean view of the room.
 
 ## Layout
 
-Bed, desk, dresser, the closet in the south-east corner.
+Room coordinates, metres from the inside south-west corner.
 
-Blocked out so far, as plain boxes in the spec (`boxes`): the bed in the north-west corner with an orange cover, its head to the window wall; a desk under the window; a blue dresser with yellow drawers on the east wall. The closet is a `cupboards` entry with `"closet": true`: its door opens, on nothing yet. They give the room its scale. Each is to be replaced by a real prop.
+- **North wall:** the bed under the window, head to the west, 2.05 m long. The toy box stands at the bed's foot (x 2.14 to 2.6), its lid hinged along the bed side.
+- **West wall:** the bedside table by the bed's head, the Krusty poster south of it, the rocket poster above the bed's head.
+- **South wall:** the bookshelf west of the hall door, clear of the door's 100° swing. The closet in the south-east corner, as before.
+- **East wall:** the desk (y 1.48 to 2.78), north of the closet door's swing, with the chair in front of it, the desk lamp on it, the corkboard above it. The RAD poster above the toy-box corner, the bat leaning in the north-east corner.
+- **Floor:** the skateboard in the middle, lying east to west, on its wheels.
+
+The middle of the room, between the hall door and the window, stays open to walk.
 
 ## Props
 
-None yet.
-
 | Prop | Real size | Tag | From |
 |---|---|---|---|
+| Bed | 2.05 m long, 1.05 m wide, 0.95 m tall at the head | fixed | game |
+| Bedside table, with what stands on it | 0.53 m wide | fixed | game |
+| Bookshelf, with its books and toys | 1.12 m wide, 0.36 m deep | fixed | game (its tank, slingshot and bat taken off it) |
+| Desk: two pedestals of three drawers and a middle drawer, a wooden top | 0.65 m deep, 1.34 m long, top 0.755 m | built in | spec `cupboards` with `colours` |
+| Comic book, in the north pedestal's top drawer | 26 x 17 cm | grabbable | spec box |
+| Chair | 0.5 m deep, 0.48 m wide, 0.86 m tall | fixed | game, narrowed to a kid's chair |
+| Desk lamp, with a push button on its base | 0.5 m tall | lamp | game, button added |
+| Corkboard | 1.1 m wide | fixed | game |
+| Krusty poster | 0.95 m tall | fixed | game |
+| Rocket poster, drawn from scratch (`textures/poster_rocket.png`) | 0.7 m tall | fixed | game frame, `tools/draw_barts_posters.py` |
+| RAD poster, drawn from scratch (`textures/poster_rad.png`) | 0.9 m wide | fixed | game frame, `tools/draw_barts_posters.py` |
+| Toy box, red with a blue lid and yellow stars (`star` parts) | 0.46 x 0.82 m, 0.49 m tall shut | opens | spec parts |
+| Tank, slingshot, rubber ball, in the toy box | 0.3 m, 0.24 m, 15 cm | grabbable | game, game, spec |
+| Bat | 0.62 m | grabbable | game |
+| Skateboard, red with a yellow stripe, white wheels | 0.8 x 0.2 m | grabbable | spec parts |
+
+The game's toy car (a flat cut-out) and football (half a ball) were left out. Its dresser, curtains and ceiling lamp are not built.
 
 ## Interactive
 
-Nothing yet.
+- **Desk drawers.** Each of the seven drawers slides out three quarters of its depth and pulls itself shut when pushed nearly closed (built-in cupboard drawers). The comic book in the north pedestal's top drawer rides out with it and can be taken out and read.
+- **Toy box** (`behaviours/toy_chest.gd`). Lift the lid by its front edge: it creaks. Push it back past upright (86°) and it tips back to rest against its stop at 100°, leaning a little over the bed's foot, clear of the footboard (seen in a dev shot, 2026-12-07). Let go lower, or knock it, and it falls shut, faster and faster, with a hollow thud and a rattle of toys, louder the further it fell. It works only while the lid falls.
+- **Toys.** The tank, the slingshot and the rubber ball lie loose in the box and can be taken out, carried and thrown.
+- **Skateboard** (`behaviours/skateboard.gd`). Pick it up and carry it like anything. Set it down moving, or let go of it low as your hand swings along its length, and it rolls on along its length, rumbling, slowing gently until it stops or hits something. Its wheels grip sideways, so pushed across it barely moves. Upside down or on its edge it is a plank of wood and slides to a stop. It does nothing while it lies still. The wheels don't visibly spin.
+- **Desk lamp.** Press the red button on its base: the shade glows. Press again: off. It doesn't light the room.
+- **Bat.** Grabbable, leaning in the corner.
+- **Closet.** Its door swings, as before.
+
+The room test is `godot/tests/rooms/barts-room.gd`: it pulls the drawers and takes the comic, lifts and drops the lid, pushes it open, knocks it shut, takes out each toy, carries, drops, swings and lets go of, rolls, pushes and flips the skateboard, takes the bat, switches the lamp and opens the closet, then tidies the room and checks it all went home.
 
 ## Easter eggs
 
@@ -41,10 +70,20 @@ None yet.
 
 ## Checks
 
-- Ceiling 2.4 to 2.5 m.
-- Two camera spots for now: from the south-west corner and from the north-east corner. Add two more once there is furniture.
+- Ceiling 2.4 to 2.5 m. Bed 1.9 to 2.15 m long and 0.95 to 1.15 m wide. Bookshelf 1.0 to 1.2 m wide and 1.8 to 2.3 m tall. Bedside table 0.7 to 1.0 m tall. Chair 0.42 to 0.58 m deep and wide, 0.8 to 0.95 m tall. Skateboard 0.75 to 0.85 m long, 18 to 23 cm wide, 7 to 11 cm tall. Bat 0.55 to 0.7 m. Slingshot 20 to 30 cm. Tank 25 to 35 cm.
+- Desk top 0.72 to 0.78 m up; toy box top 0.44 to 0.5 m.
+- Shots: from the door, from the north-east corner, from the south-west corner, and from the window to the door.
 
 ## Open questions
 
-- The colours of the furniture are from memory of the show. Sample them from a still.
-- The closet has no inside. The rug, the chair and the toys are missing.
+- Curtains, a ceiling light and a wall switch are not built yet.
+- The skateboard's wheels don't turn as it rolls. Spinning them is cheap but adds per-frame work while rolling.
+- The game's dresser is not built: there is no wall left for it without crowding the door.
+- The colours of the desk and toy box are from memory of the show. Sample them from a still.
+- The rumpus room has its own toy box behaviour (`toy_box.gd`, a lid that stays open, with creak and thud). This room's `toy_chest.gd` adds a lid that falls. The two could become one behaviour with a "falls" switch.
+
+## Sounds
+
+- `toy_chest_creak`: the toy box lid's old hinge creaking as it lifts. Made by `tools/sounds/barts-room.py`.
+- `toy_chest_thud`: the lid landing shut, a hollow wooden thud and toys rattling inside. Made by `tools/sounds/barts-room.py`.
+- `skateboard_roll`: a short loop of hard little wheels rumbling over the floor, played over and over while the board rolls. Made by `tools/sounds/barts-room.py`.

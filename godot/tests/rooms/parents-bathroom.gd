@@ -158,7 +158,7 @@ func _turned(hinge: Hinge, shut_point: Vector3) -> Vector3:
 	return pivot + Basis(hinge.get("_axis"), hinge.angle()) * (shut_point - pivot)
 
 
-# The shower curtain, taken by its hem and drawn along its rail, slides on its rings with a scrape, and
+# The shower curtain, taken by its hem and drawn along its rail, slides on its rings with a rattle, and
 # stays drawn back: the bath behind it is open to the hands.
 func _curtain(t: Node) -> void:
 	var rail: Node = _mine(t, "shower_curtain")
@@ -184,10 +184,10 @@ func _curtain(t: Node) -> void:
 	var rings: Array[float] = curtain._rings
 	var gathered: float = rings.max() if far == 0.0 else curtain._across.length() - rings.min()
 	t.check("drawn along the rail and let go, the curtain gathers at the wall and stays (its rings within %.2f m of the end)" % gathered, gathered < 0.6)
-	t.check("its rings scrape along the rail (%d scrapes)" % rail.scrapes, rail.scrapes >= 2 and _played("shower_curtain_rings", since) >= 2)
+	t.check("its rings rattle along the rail (%d rattles)" % rail.rattles, rail.rattles >= 2 and _played("shower_curtain_rings", since) >= 2)
 
 
-# Each tap, turned by a hand, runs water into the bath, which keeps it: its drain lever is shut. Turned
+# Each tap, turned by a hand, runs water into the bath, which keeps it: its plug is in. Turned
 # off, the water stays. The drain lever turned over, it clunks, gurgles, and the bath empties.
 func _bath(t: Node) -> void:
 	var tap: Node = _mine(t, "tap")
@@ -199,7 +199,7 @@ func _bath(t: Node) -> void:
 		return
 	var bath: Vessel = tap.basins[0]
 	t.check("the bath holds about 300 litres to its brim (%.0f)" % bath.holds, bath.holds > 250 and bath.holds < 350)
-	t.check("its drain starts shut: it keeps its water", not tap.draining() and bath.drains == 0.0)
+	t.check("its drain starts shut: the plug is in, and it keeps its water (drains %.4f a second)" % bath.drains, not tap.draining() and bath.drains < 0.002)
 	var before := bath.water
 	for knob: Knob in [hot, cold]:
 		var which := "hot" if knob == hot else "cold"
@@ -224,14 +224,16 @@ func _bath(t: Node) -> void:
 	await _twist(t, lever, -80.0)
 	t.check("turned back, the drain is shut again, with a clunk", not tap.draining() and _played("drain_lever", since) == 1)
 
-	# Full to the brim with a tap left on, it spills only a trickle, and stops once the tap is shut.
+	# Full to the brim with a tap left on, its overflow takes the extra: it spills nothing, and goes down.
 	bath.water = bath.holds
 	tap.run(true)
-	await t._frames(144)
-	t.check("full with a tap on, the bath takes no more than it holds (%.1f of %.0f litres)" % [bath.water, bath.holds], bath.water <= bath.holds + Vessel.POURS + 0.01)
+	var spilt := 0.0
+	for i in 144:
+		await t._frames(1)
+		spilt = maxf(spilt, bath._pour.flow)
+	t.check("full with a tap on, the bath's overflow brings it down, and nothing spills (%.0f%% full, %.3f spilt)" % [bath.water / bath.holds * 100, spilt],
+			bath.water < bath.holds and spilt == 0.0)
 	tap.run(false)
-	await t._frames(144)
-	t.check("the tap shut, it stops spilling (%.2f litres over)" % (bath.water - bath.holds), bath.water <= bath.holds + 0.01)
 	bath.water = 0.0
 
 
@@ -271,7 +273,7 @@ func _cabinet(t: Node) -> void:
 	await t._grip(t.left, false)
 	await t._frames(20)
 	t.check("it swings open into the room and stays (%.0f degrees), with a click" % rad_to_deg(door.angle()),
-			absf(rad_to_deg(door.angle()) - 95) < 8 and _played("cabinet_open", since) == 1)
+			absf(rad_to_deg(door.angle()) - 95) < 8 and _played("mirror_cabinet_open", since) == 1)
 	await t._go(t.left, t.left.global_position + Vector3(-0.2, 0, 0.35))   # back out to the south, clear of the open door
 	t.check("the hand let go, the door stays open (%.0f degrees)" % rad_to_deg(door.angle()), rad_to_deg(door.angle()) > 85)
 
@@ -292,7 +294,7 @@ func _cabinet(t: Node) -> void:
 	await t._grip(t.left, false)
 	await t._frames(40)
 	t.check("swung back and let go, it shuts on its catch, with a click and a rattle (%.1f degrees)" % rad_to_deg(door.angle()),
-			absf(door.angle()) < 0.01 and _played("cabinet_shut", since) == 1)
+			absf(door.angle()) < 0.01 and _played("mirror_cabinet_shut", since) == 1)
 	await t._go(t.left, t.left.global_position + Vector3(-0.4, 0, 0))
 
 

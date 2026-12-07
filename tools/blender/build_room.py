@@ -129,6 +129,37 @@ def box_mesh(name: str, lo, hi, material) -> bpy.types.Mesh:
     return me
 
 
+def add_dots(me, name: str, lo, hi, dots: dict) -> None:
+    """Holes in a board (a pegboard): a grid of little squares, "size" across and "step" apart, in
+    "colour", just proud of the box's two broad faces. One mesh with the box, so it costs no more to draw.
+    Each square's edges are open, so the app inks them too and they read as holes from across the room."""
+    lo, hi = Vector(lo), Vector(hi)
+    size = hi - lo
+    thin = min(range(3), key=lambda i: size[i])
+    a, c = [i for i in range(3) if i != thin]
+    step, half = dots['step'], dots['size'] / 2
+    counts = [max(1, int(size[i] / step)) for i in (a, c)]
+    starts = [lo[i] + (size[i] - (n - 1) * step) / 2 for i, n in zip((a, c), counts)]
+    b = bmesh.new()
+    b.from_mesh(me)
+    for depth, out in ((lo[thin] - 0.0005, -1), (hi[thin] + 0.0005, 1)):
+        for i in range(counts[0]):
+            for j in range(counts[1]):
+                verts = []
+                for da, dc in ((-half, -half), (half, -half), (half, half), (-half, half)):
+                    v = Vector((0.0, 0.0, 0.0))
+                    v[thin], v[a], v[c] = depth, starts[0] + i * step + da, starts[1] + j * step + dc
+                    verts.append(b.verts.new(v))
+                f = b.faces.new(verts)
+                f.material_index = len(me.materials)
+                f.normal_update()
+                if f.normal[thin] * out < 0:
+                    f.normal_flip()
+    b.to_mesh(me)
+    b.free()
+    me.materials.append(flat_material('dots ' + name, dots['colour']))
+
+
 # ---------- the game house, taken apart ----------
 
 class GameParts:
@@ -305,7 +336,7 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
         properties['tap'] = [c for point in points for c in Vector(point) - origin]
         if prop['tap'].get('round'):  # its basins are oval, not square
             properties['tap_round'] = True
-        for key in ('litres', 'drain'):   # how fast it runs, and how fast its basins drain
+        for key in ('fills', 'drain'):   # a plug in its basins, filled in about that many seconds (a bath); how fast a drain lever empties them
             if key in prop['tap']:
                 properties['tap_' + key] = prop['tap'][key]
     ob = link(scene, prop['name'], me, origin, **properties)
@@ -423,8 +454,9 @@ def split_off(scene, ob, piece: dict, prop: dict) -> None:
 def shape_mesh(piece: dict, origin: Vector) -> bpy.types.Mesh:
     """New geometry for a part a spec adds to a prop, filling "box" (room metres, as placed): a "box",
     a "ball", a "round": a short cylinder whose flat face looks along "axis", or a "ring": a round with
-    a hole through it, "hole" its share of the width (a towel ring, a toilet seat). A round can carry a
-    "mark", a stripe from its middle to its rim, so you can see a dial turn."""
+    a hole through it, "hole" its share of the width (a towel ring, a toilet seat), or a "star": a flat
+    five-pointed star whose face looks along "axis", one point up (north if it lies flat). A round can
+    carry a "mark", a stripe from its middle to its rim, so you can see a dial turn."""
     lo, hi = Vector(piece['box'][0]) - origin, Vector(piece['box'][1]) - origin
     b = bmesh.new()
     if piece['shape'] == 'box':
@@ -435,6 +467,8 @@ def shape_mesh(piece: dict, origin: Vector) -> bpy.types.Mesh:
         ring_mesh(b, piece.get('hole', 0.6))
         turn = Vector((0, 0, 1)).rotation_difference(Vector(piece['axis']).normalized()).to_matrix()
         bmesh.ops.rotate(b, cent=(0, 0, 0), matrix=turn, verts=b.verts)
+    elif piece['shape'] == 'star':
+        star_mesh(b, Vector(piece['axis']).normalized())
     else:
         bmesh.ops.create_cone(b, cap_ends=True, segments=20, radius1=0.5, radius2=0.5, depth=1.0)
         if 'mark' in piece:
@@ -469,6 +503,30 @@ def ring_mesh(b, hole: float, segments: int = 24) -> None:
         (ob, ot, ib, it), (ob2, ot2, ib2, it2) = rings[i], rings[(i + 1) % segments]
         for face in ((ob, ob2, ot2, ot), (ib, it, it2, ib2), (ot, ot2, it2, it), (ob, ib, ib2, ob2)):
             b.faces.new(face)
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)   # outward, for the ink hull
+
+
+def star_mesh(b, face: Vector, points: int = 5, inner: float = 0.4) -> None:
+    """A flat star a unit across and a unit thick, its face looking along `face`, one point up (or north
+    when it lies flat). Its top and bottom are fans of triangles from the middle, so the points stay sharp."""
+    up = Vector((0, 0, 1)) if abs(face.z) < 0.9 else Vector((0, 1, 0))
+    right = up.cross(face).normalized()
+    up = face.cross(right).normalized()
+    rims, middles = [], []
+    for w in (-0.5, 0.5):
+        rim = []
+        for i in range(2 * points):
+            a = math.pi * i / points
+            r = 0.5 if i % 2 == 0 else 0.5 * inner
+            rim.append(b.verts.new(right * (r * math.sin(a)) + up * (r * math.cos(a)) + face * w))
+        rims.append(rim)
+        middles.append(b.verts.new(face * w))
+    n = 2 * points
+    for i in range(n):
+        j = (i + 1) % n
+        b.faces.new((middles[1], rims[1][i], rims[1][j]))
+        b.faces.new((middles[0], rims[0][j], rims[0][i]))
+        b.faces.new((rims[0][i], rims[0][j], rims[1][j], rims[1][i]))
     bmesh.ops.recalc_face_normals(b, faces=b.faces)   # outward, for the ink hull
 
 
@@ -942,13 +1000,22 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
     for b in spec.get('boxes', []):
         lo, hi = Vector(b['box'][0]), Vector(b['box'][1])
         foot = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))   # its own origin, so a "grabbable" box turns about itself
-        link(scene, b['name'], box_mesh(b['name'], lo - foot, hi - foot, M[b['colour']]), foot,
-             kind='wall' if b.get('wall') else 'prop', tag=b.get('tag', 'fixed'), solid=True, closed=True)
+        me = box_mesh(b['name'], lo - foot, hi - foot, M[b['colour']])
+        if 'dots' in b:
+            add_dots(me, b['name'], lo - foot, hi - foot, b['dots'])
+        ob = link(scene, b['name'], me, foot,
+                  kind='wall' if b.get('wall') else 'prop', tag=b.get('tag', 'fixed'), solid=True, closed=True)
+        for key in ('material', 'mass'):   # a grabbable box made of something other than wood: a folded towel is cloth
+            if key in b:
+                ob[key] = b[key]
         note(b['name'], b['box'][0], b['box'][1], b.get('tag', 'fixed'))
 
     faces = {'south': (Vector((1, 0, 0)), Vector((0, -1, 0))), 'north': (Vector((1, 0, 0)), Vector((0, 1, 0))),
              'west': (Vector((0, 1, 0)), Vector((-1, 0, 0))), 'east': (Vector((0, 1, 0)), Vector((1, 0, 0)))}
+    fitted = M
     for c in spec.get('cupboards', []):
+        # A cupboard can be painted in other colours of the room's than the rest: a desk beside a closet.
+        M = {**fitted, **{k: fitted[v] for k, v in c.get('colours', {}).items()}}
         lo, hi = Vector(c['box'][0]), Vector(c['box'][1])
         along, out = faces[c['face']]
         closet = c.get('closet', False)
@@ -1002,6 +1069,7 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
             link(scene, '%s door %d' % (c['name'], i + 1), me, hinge_point, kind='part', tag='moves', solid=True,
                  hinge=[0.0, 0.0, 0.0, 0.0, 0.0, up], swing=[0, 110])
 
+    M = fitted
     for r in spec.get('railings', []):   # solid to the body like a wall, or leaning on one drops you down the stairwell
         me = railing_mesh(r, spec['ceiling'], M['railing'])
         link(scene, r['name'], me, kind='wall', tag='fixed', solid=True)
@@ -1080,8 +1148,14 @@ def render_shots(scene, spec: dict, out: str) -> None:
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = 'PNG'
     scene.view_settings.view_transform = 'Standard'
+    # Blender writes where the .blend is (a local path), the date and the render time into each picture: leave them out.
+    scene.render.use_stamp_filename = scene.render.use_stamp_date = scene.render.use_stamp_time = False
+    scene.render.use_stamp_render_time = scene.render.use_stamp_memory = scene.render.use_stamp_hostname = False
     os.makedirs(os.path.join(out, 'shots'), exist_ok=True)
     offset = Vector((list(spec.get('offset', [0, 0])) + [0])[:3])   # [x, y], or [x, y, z] for a room on another floor
+    for key in dir(scene.render):    # no file path, date or anything else written into the pictures
+        if key.startswith('use_stamp'):
+            setattr(scene.render, key, False)
     for c in spec['cameras']:
         cam = bpy.data.objects.new(c['name'], bpy.data.cameras.new(c['name']))
         scene.collection.objects.link(cam)

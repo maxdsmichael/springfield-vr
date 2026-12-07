@@ -17,3 +17,5 @@ A room test is a script with one function, `run(t)`. `t` is the house test, so y
 Points are in Godot's axes, not a spec's: x east, y up, and north is -z, in house metres (your room's `offset` is already added). Take them from the parts rather than typing them: `door.knobs[0].global_position`, `drawer.part.global_position`, `lamp_part.global_position`.
 
 Afterwards the house test lets go of everything, brings the hands back and tidies the house. `kitchen.gd` is a short example.
+
+To run just your room's test (about a minute): `godot --headless --xr-mode off --path godot res://tests/test_house.tscn -- --media <full path>/godot/tests/media --room <room>`.

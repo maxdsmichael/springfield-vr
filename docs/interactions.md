@@ -27,6 +27,8 @@ Everything about how grabbing *feels* is in this one file: how hard to squeeze, 
 
 A behaviour can pass a hand from one thing to another with `app.grabber.take(hand, thing)` and `app.grabber.release(hand)`. A sleeve sliding out of the album does this: the hand holds the sleeve-in-its-pocket, and when it comes free, the loose sleeve.
 
+A held thing that does something when you pull the trigger asks `app.grabber.pulling_trigger(hand)`, so no behaviour reads a controller itself. Lisa's saxophone plays this way. A hand holding the thing by its trigger alone has it pulled all the time. Tests swap in a fake with `app.grabber.trigger`, as they do the squeeze.
+
 An open, empty hand feels a small tick when something comes within reach. A hand pointing at the menu takes nothing.
 
 ## Holdables
@@ -59,7 +61,7 @@ Each kind of holdable extends the base and moves its part while `holder` is set.
 | Hinge | swings about a line, between limits, on a real physics joint. Nearly shut, it closes itself and latches. One with `stays` set moves only in a hand, and a knock does nothing to it: a tap's spout | `"hinge"` on a moving part in the spec; every cupboard door has one | `opened`, `shut` |
 | Carried | a loose thing, pushed toward the hand by physics (R5), keeps its speed when thrown. Frozen where the room put it until first taken or struck | the tag `grabbable` on a prop or a box; a behaviour adds one to a body it makes itself | sends `hit` to what it strikes |
 | Knob | twists against a spring and clicks to the next position. One with two stops (a tap handle) turns with the hand instead | `"knob"` on a moving part in the spec | `turned(steps)` |
-| Cloth | real cloth (a soft body): hangs in folds, gives to hands and thrown things, can be taken by any spot. A `curtain` hangs on rings that slide along its rail: pushed or pulled aside it gathers there and stays. It hangs 5 cm off what is behind it, so a hand knocks it back, and it stops the hand there. It faces into its room, toward the middle of the room's floor, so a curtain hung behind a deep pelmet (the living room's bay) still knows which side the room is. A `rag` comes off when taken or knocked | `"cloth"` on a moving part in the spec | |
+| Cloth | real cloth (a soft body): hangs in folds, gives to hands and thrown things, can be taken by any spot. A `curtain` hangs on rings that slide along its rail: pushed or pulled aside it gathers there and stays. It hangs 5 cm off what is behind it, so a hand knocks it back, and it stops the hand there. It faces into its room, toward the middle of the room's floor, so a curtain hung behind a deep pelmet (the living room's bay) still knows which side the room is. A `rag` comes off when taken or knocked | `"cloth"` on a moving part in the spec | `drawn`: a curtain's rings slid along its rail (the shower curtain rattles them) |
 
 | Door | a Hinge in a doorway, taken by a knob or by its free edge while open. It clicks when it latches, creaks when swung fast, stops the walking body while shut, and is pushed aside by it while open. A thumb-turn lock keeps it shut (`godot/lib/interact/door.gd`) | `"door"` on an opening in the spec | `opened`, `shut`, `locked()` |
 
@@ -75,6 +77,8 @@ Four more things a kind of holdable can say about itself (`holdable.gd`):
 - `grip_at(hand)`: where the hand you see sits when it takes hold. A Carried thing puts its palm on its outside, whether the hand was inside it or a little off it, so a cup is held, not worn, and never floats beside the hand.
 - `touches(point, near)`: whether the thing is within `near` metres of a point. The fingers shut until this says yes. The default is the box round the part. A Carried thing uses its real shape.
 - `let_pass(hand, body)` and `clear_passed(body)`: for a kind whose body hands can push (a door, a leaf). The hand that holds it must not also push it, and goes on passing through until it is clear.
+
+A Carried thing also tells a behaviour `moving()`: how fast it was going one physics step ago, which is how hard it struck whatever it has just touched (the physics has already slowed it by then). The `squeaky` behaviour squeaks louder for a harder landing with it.
 
 If a thing is switched off (`enabled = false`) while a hand holds it, the Grabber lets go of it. A glass that breaks in your hand does this.
 
@@ -138,6 +142,7 @@ A part with `"spin"` in the spec is a `Spin` (`godot/lib/interact/spin.gd`): a b
 - **What it tells a behaviour.** `spun(speed)` each time it is set spinning (let go turning, or pushed while still), in radians a second, plus for counter-clockwise about its axis. `stopped` when it comes to rest. `angle()` is how far it has turned since the room was built, counting whole turns (a paper roll that has unrolled three turns says three times `TAU`), and `speed()` how fast it turns now. A music box that plays while the mobile turns listens to `spun` and `stopped`; a paper roll reads `angle()` while it turns. `spin_at(speed)` sets it going without a hand, as a motor would.
 - **Sound.** With a `click`, it plays that sound at each of twelve ratchet teeth in a turn: tick-tick slowly, a buzz when fast (`spin_click` is the shared one).
 - **Costs nothing at rest.** Stopped, its body sleeps and it does no work each frame. Anything that pushes it wakes it.
+- **Parts riding on it** (`"on"` in the spec) turn with it and are part of its body: a hand takes the mobile by the sun hanging from its arm, or brushes it round by it.
 - **Tidy the room** puts it back as it was built, still.
 
 ### Water
@@ -146,7 +151,7 @@ Three small parts, none of them a simulation. Water is counted in litres and dra
 
 - **`Water`** (`godot/lib/water.gd`) is a stream that falls straight down from where the node is. Set its `flow` from 0 to 1. What it lands on decides the rest: a vessel fills, anything else gets a puddle, which dries.
 - **`Vessel`** (`godot/lib/vessel.gd`) holds water. You see its surface rise. Tip it and what it can no longer hold pours from the low side of its rim as a stream of its own. Full, it takes no more: water still pouring in spills over the brim as a trickle, and stops a moment after the pouring does. Each time its water rises or falls a centimetre it says `level_changed`, so a thing that floats on it (the rubber duck) can lie still and wait. An empty one does no work each frame. A spec makes one with `"vessel"`; `Vessel.basin(prop, box)` makes a box-shaped one that drains.
-- **Behaviour `tap`** (`godot/behaviours/tap.gd`) joins them: knobs with stops set the flow from a spout, over basins. A sink, a bath or a garden tap is the same few lines of spec ([room-spec.md](room-spec.md)). A bath runs faster (`litres`) and has a drain lever: shut, its basin keeps its water and fills; turned over, it clunks (`drain_lever`), gurgles (`drain_gurgle`) and empties.
+- **Behaviour `tap`** (`godot/behaviours/tap.gd`) joins them: knobs with stops set the flow from a spout, over basins. A sink, a bath or a garden tap is the same few lines of spec ([room-spec.md](room-spec.md)). A bath's basin has a plug in (`"fills"`): each litre that falls in counts for many (`Vessel.gain`), so it fills in under a minute. While the taps run, its overflow takes more away the fuller it is, so it settles just under the brim; once they are shut the water stays, seeping past the plug only very slowly (`tap.SEEPS`: half in about 12 minutes). A bath may have a drain lever too: turned over, it pulls the plug with a clunk (`drain_lever`) and a gurgle (`drain_gurgle`), and the bath empties (`"drain"`); turned back, the plug is in again.
 
 A stream that could fall into several vessels falls into the smallest: the cup standing in the sink, not the sink.
 
@@ -261,9 +266,20 @@ Check these in the headset after changing anything about grabbing. They describe
 - Push the flush handle down: a rush, the water swirls and sinks, then fills again with a hiss. Pressing again mid-flush does nothing.
 - Take the end of the paper and pull gently: it comes out and the roll turns. Tug sharply: it tears and the hand holds a loose piece. Spin the roll: paper unrolls.
 
+**Basement**
+- Lift the washer's lid by its front, or swing the dryer's round door open: each stays where you leave it, and shuts with a clunk.
+- Take a drum by its rim and move the hand round: it turns, ticking, and runs on a little when let go.
+- Twist a dial: it clicks round. Press the red button with the lid or door shut: the drum turns by itself and rumbles for six seconds, then the buzzer. Open up mid-run and it stops; press it while open and it only buzzes.
+
+**Kids' bathroom**
+- Turn the tub's hot or cold handle (on the west wall over the tub): water runs from the spout and the tub fills, rising a good way in a few seconds and settling just under the brim. Shut it off: the water stays, going down only slowly.
+- Take the shower curtain by its hem and pull it along, or push it aside with a hand: it slides on its rod and its rings rattle. Drawn aside, a hand reaches into the tub.
+- Take the mirror cabinet's door by its edge: it comes off its catch with a click and swings open on the shelves. Bring it back nearly shut: it closes itself and snaps home.
+- The toilet and the sink work as the half bath's.
+
 **Homer and Marge's bathroom**
-- Draw the shower curtain along its rail by its hem, or brush it aside: its rings scrape and it gathers at the wall.
-- Turn a bath tap: water runs into the tub, which fills and keeps it. Turn the drain lever on the tub's end: a clunk, a gurgle, and it empties.
+- Draw the shower curtain along its rail by its hem, or brush it aside: its rings rattle and it gathers at the wall. A hand by the duck on the rim takes the duck, not the curtain.
+- Turn a bath tap: water runs into the tub, which fills, settles just under the brim and keeps its water. Turn the drain lever on the tub's end: a clunk, a gurgle, and it empties.
 - Open the mirror cabinet over the toilet: it clicks off its catch; the hairspray, pills and toothpaste come off the shelves. Swing it back: it clicks shut.
 - Take the rubber duck off the tub's rim: it squeaks. Throw it: it squeaks as it lands. Drop it in the bath water: it bobs up and floats, upright, and goes down with the water as it drains.
 
@@ -297,9 +313,28 @@ Check these in the headset after changing anything about grabbing. They describe
 - Slap it, or throw something at it: it spins. A hand held on its middle holds it still.
 - "Tidy the room" puts it back still, its stripe where it started.
 
+**Maggie's room**
+- Take the mobile over the crib by anything hanging from it and turn it, or slap it round: a lullaby plays on a music box, as fast as it turns, and slows and stops with it.
+- Tap a xylophone bar with a fingertip, or strike it with the little mallet: it rings, the long bar lowest.
+- Set a block on top of the little tower: it stays. Swing another through the tower: it falls.
+- Take the pacifier: it squeaks. Drop it: it squeaks as it lands.
+
 **Front hall**
 - Push the doorbell by the front door: the chime above it rings "ding" as the button goes in and "dong" as it comes out.
 - Take a jacket off its peg by the front door: it comes away in the hand and drops to the floor. "Tidy the room" hangs it back.
+
+**Garage**
+- Press the red button by the house door: the opener hums and the big door goes up its tracks, bending round onto the ceiling, and stops flat overhead with a clunk. Press again: it comes down and stops with a thud. Pressed while it moves, it stops; the next press sends it back. Throw something at the button: it presses it. "Tidy the room" shuts the door.
+- The tools come off the pegboard and the bench's backboard in the hand; "Tidy the room" hangs them back.
+
+**Lisa's room**
+- Take a book on the top shelf by its spine and pull: it slides out toward you and stops; push it back and it closes itself. Take a book from the bottom shelf: it comes right out; let it go at its gap and it goes back in.
+- Turn the globe: it ticks round and spins on.
+- Take the saxophone, lift its mouthpiece to your mouth and pull the trigger: a note, and more while you keep pulling. Let go of the trigger, or lower it, and it stops. Away from your mouth the trigger does nothing.
+
+**Upstairs hall**
+- Take a linen closet door by its knob: it swings out into the hall and stays; nearly shut, it clicks shut. The top towels come off the shelves and drop softly.
+- Knock a picture on the wall, or throw something at it: it knocks and hangs crooked. Take its frame and turn it level: it stays level. "Tidy the room" hangs every picture straight (behaviour `wall_picture`).
 
 **Light switches**
 - Touch one with a fingertip, or throw something at it: the room goes dark, or light again. The TV picture stays bright. The plate turns over, outline and all.

@@ -89,7 +89,7 @@ func _broom_and_mop(t: Node) -> void:
 		closet.set_angle(closet.high)
 		await t._frames(5)
 	for name in ["broom", "mop"]:
-		var thing: Carried = t._holdable("Loose " + name)   # a loose thing's body is kept apart from its room
+		var thing: Carried = t._holdable("Loose " + name, ROOM)   # a loose thing's body is kept apart from its room
 		t.check("the %s is a thing to carry" % name, thing != null)
 		if thing == null:
 			continue
@@ -114,7 +114,7 @@ func _broom_and_mop(t: Node) -> void:
 	t.app.house.tidy()
 	await t._frames(2)
 	for name in ["broom", "mop"]:
-		var thing: Carried = t._holdable("Loose " + name)
+		var thing: Carried = t._holdable("Loose " + name, ROOM)
 		if thing == null:
 			continue
 		var home := thing.body.global_transform * thing.box.get_center()

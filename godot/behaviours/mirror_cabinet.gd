@@ -1,14 +1,22 @@
-# Behaviour "mirror_cabinet": the sounds of a mirror cabinet's door. The door swings on its hinge and the
-# things on the shelves are loose (both from the spec); this only adds what you hear: a soft click as the
-# door comes off its magnetic catch, and a click with a little rattle of the mirror as it swings shut.
+# Behaviour "mirror_cabinet": a medicine cabinet's sounds. Its door is a shared hinge from the spec, and
+# the mirror on it rides along ("on"), and the things on its shelves may be loose (Homer and Marge's
+# bathroom); this only adds what you hear.
 #
-# The prop needs a part named "moving cabinet door" with a "hinge".
+# How it sounds: opening the door pulls its magnet catch off with a soft click; swung back nearly shut,
+# it closes itself (every hinge does) and the catch snaps it home with a click and a little rattle of
+# the bottles inside.
+#
+# Every part of the prop with a hinge is a door of the cabinet, so a cabinet with two doors works too.
 extends Node3D
 
-var door: Hinge
+var prop: Node3D
+var doors: Array[Hinge] = []
 
 
-func setup(prop: Node3D, _main: Node) -> void:
-	door = prop.find_child("moving cabinet door", true, false).find_children("*", "Hinge", false, false)[0]
-	door.opened.connect(func(): Sounds.play("cabinet_open", door.part.global_position, -4.0))
-	door.shut.connect(func(): Sounds.play("cabinet_shut", door.part.global_position))
+func setup(the_prop: Node3D, _main: Node) -> void:
+	prop = the_prop
+	for hinge: Hinge in prop.find_children("*", "Hinge", true, false):
+		doors.append(hinge)
+		hinge.shut.connect(func(): Sounds.play("mirror_cabinet_shut", hinge.part.global_position))
+		hinge.opened.connect(func(): Sounds.play("mirror_cabinet_open", hinge.part.global_position, -4.0))
+	print("MIRROR CABINET %s: %d doors" % [prop.name, doors.size()])

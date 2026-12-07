@@ -80,11 +80,14 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
     check_vessel(p, where, prop)
     if 'tap' in prop or prop.get('behaviour') == 'tap':
         t = prop.get('tap')
-        p.need(isinstance(t, dict) and set(t) <= {'spout', 'basins', 'round', 'litres', 'drain'} and is_point(t.get('spout')) and isinstance(t.get('basins', []), list)
+        p.need(isinstance(t, dict) and set(t) <= {'spout', 'basins', 'round', 'fills', 'drain'} and is_point(t.get('spout')) and isinstance(t.get('basins', []), list)
                and all(is_box(box) for box in t.get('basins', [])) and isinstance(t.get('round', False), bool)
-               and all(is_number(t.get(k, 1)) and t.get(k, 1) > 0 for k in ('litres', 'drain')), where,
+               and all(is_number(t.get(k, 1)) and t.get(k, 1) > 0 for k in ('fills', 'drain')), where,
                'a tap needs "tap": {"spout": [x,y,z], "basins": [[[x,y,z],[x,y,z]], ...]} ("basins" is optional, "round": true makes them oval, '
-               '"litres" is how many a second it runs full on, "drain" the share of the water that runs away each second)')
+               '"fills": seconds puts a plug in them, and "drain" is the share of their water that runs away each second with a drain lever turned over)')
+        lever = any(str(q.get('name', '')).startswith('moving drain') for q in prop.get('split', []) + prop.get('add', []))
+        p.need(not lever or (isinstance(t, dict) and 'fills' in t), where, 'a drain lever ("moving drain ...") pulls a plug: the tap needs "fills"')
+        p.need(not (isinstance(t, dict) and 'drain' in t) or lever, where, '"drain" is how fast a drain lever empties the basins: add a part named "moving drain ..." with a "knob"')
         p.need(prop.get('behaviour') == 'tap', where, '"tap" goes with "behaviour": "tap"')
         p.need(any(str(q.get('name', '')).startswith('moving tap') and 'turns' in q.get('knob', {}) for q in prop.get('split', []) + prop.get('add', [])),
                where, 'a tap needs a part named "moving tap ..." with a "knob" that has "turns"')
@@ -126,10 +129,10 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         pw = f'{where} add "{part.get("name")}"'
         check_keys(p, pw, part, {'name', 'shape', 'box', 'colour'}, {'axis', 'mark', 'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth',
                                                                      'material', 'mass', 'pivot', 'on', 'span', 'vessel', 'rail', 'look', 'hole'})
-        p.need(part.get('shape') in ('box', 'round', 'ball', 'ring'), pw, 'shape must be "box", "round", "ball" or "ring"')
+        p.need(part.get('shape') in ('box', 'round', 'ball', 'ring', 'star'), pw, 'shape must be "box", "round", "ball", "ring" or "star"')
         p.need(HEX.match(str(part.get('colour'))), pw, 'colour must look like #A1B2C3')
-        p.need(('axis' in part) == (part.get('shape') in ('round', 'ring')) and ('axis' not in part or is_point(part['axis'])), pw,
-               'a "round" or a "ring" needs "axis" [x,y,z], the way its flat face looks; other shapes take none')
+        p.need(('axis' in part) == (part.get('shape') in ('round', 'ring', 'star')) and ('axis' not in part or is_point(part['axis'])), pw,
+               'a "round", a "ring" or a "star" needs "axis" [x,y,z], the way its flat face looks; other shapes take none')
         p.need('hole' not in part or (part.get('shape') == 'ring' and is_number(part['hole']) and 0 < part['hole'] < 1), pw,
                '"hole" is how much of the width of a "ring" its hole takes, between 0 and 1')
         p.need('mark' not in part or (part.get('shape') == 'round' and HEX.match(str(part['mark']))), pw, '"mark" is a colour, on a "round"')
@@ -327,11 +330,20 @@ def check_room(name: str, models: dict) -> Problems:
         check_keys(p, rw, r, {'name', 'from', 'to'}, {'height'})
         p.need(is_point(r.get('from'), 3) and is_point(r.get('to'), 3), rw, '"from" and "to" are the two ends of its foot: [x, y, z] in metres')
         p.need('railing' in colours, rw, 'colours needs "railing"')
+    for b in spec.get('boxes', []):
+        if 'dots' in b:
+            d = b['dots']
+            p.need(isinstance(d, dict) and set(d) == {'step', 'size', 'colour'} and is_number(d['step']) and is_number(d['size'])
+                   and 0 < d['size'] < d['step'] and HEX.match(str(d['colour'])), f'{where} box "{b.get("name")}"',
+                   '"dots" is {"step": m, "size": m, "colour": "#A1B2C3"}, each dot smaller than the step between them')
     for tex, file in spec.get('textures', {}).items():
         p.need((ROOMS / name / file).is_file(), where, f'texture file rooms/{name}/{file} is missing')
     for c in spec.get('cupboards', []):
         cw = f'{where} cupboard "{c.get("name")}"'
-        check_keys(p, cw, c, {'name', 'box', 'face'}, {'doors', 'drawers', 'closet'})
+        check_keys(p, cw, c, {'name', 'box', 'face'}, {'doors', 'drawers', 'closet', 'colours'})
+        for k, v in c.get('colours', {}).items():
+            p.need(k in ('cabinet', 'kick', 'door', 'knob') and v in colours, cw,
+                   f'"colours" repaints its "cabinet", "kick", "door" or "knob" in another of the room\'s colours; "{k}": "{v}" is not one')
         p.need(is_box(c.get('box')) and c.get('face') in WALLS, cw, 'a cupboard needs a "box" [[x,y,z],[x,y,z]] and a "face": the side its doors are on')
         for key in ('doors', 'drawers'):
             p.need(isinstance(c.get(key, 0), int) and c.get(key, 0) >= 0, cw, f'"{key}" is how many: 0, 1, 2...')

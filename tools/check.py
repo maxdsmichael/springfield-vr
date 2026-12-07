@@ -7,7 +7,6 @@
 2. Shots: each fixed-camera picture is compared with the approved one in rooms/<room>/shots.
 """
 import json
-import shutil
 import sys
 from pathlib import Path
 
@@ -68,6 +67,15 @@ def check_shots(built: Path, approved: Path) -> list[str]:
     return problems
 
 
+def approve_shot(shot: Path, approved: Path) -> None:
+    """Copy a shot into the approved set as its pixels only, without the notes a renderer writes into a
+    PNG (an older build put the local path of the .blend there)."""
+    with Image.open(shot) as picture:
+        picture.load()
+        clean = Image.frombytes(picture.mode, picture.size, picture.tobytes())
+    clean.save(approved / shot.name)
+
+
 def main(room: str, approve: bool) -> int:
     spec = json.loads((ROOMS / room / 'spec.json').read_text(encoding='utf-8'))
     report = json.loads((OUT / 'rooms' / room / 'report.json').read_text(encoding='utf-8'))
@@ -77,7 +85,7 @@ def main(room: str, approve: bool) -> int:
     if approve:
         approved.mkdir(exist_ok=True)
         for shot in built.glob('*.png'):
-            shutil.copy(shot, approved)
+            approve_shot(shot, approved)
         print('APPROVED the new shots of', room)
     else:
         problems += check_shots(built, approved)

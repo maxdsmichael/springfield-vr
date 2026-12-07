@@ -21,6 +21,7 @@ signal level_changed  # its water rose or fell by TELLS since it last said so, o
 var holds := 0.5      # litres, full to the brim
 var water := 0.0      # litres in it now
 var drains := 0.0     # the share of its water that runs away each second (a basin with no plug). 0: it keeps it
+var gain := 1.0       # each litre that falls in counts as this many: a bath fills in a minute, not half an hour
 var round := true     # a disc of water, or a rectangle
 var deep := 0.1       # metres from its bottom to its mouth
 var bottom := Vector2(0.03, 0.03)   # half its width and length inside, at the bottom...
@@ -111,10 +112,10 @@ func catches(from: Vector3) -> float:
 	return (global_transform * enters).y if inside else -INF
 
 
-# Water poured into it. A full one keeps no more than it holds, and a moment's spill over its brim: a tub
-# with its tap left on spills a trickle onto the floor, not all the tap gives.
+# Water poured into it, each litre counting `gain` litres. A full one keeps no more than it holds, and a
+# moment's spill over its brim: a cup under a tap left on spills a trickle onto the floor, not all the tap gives.
 func add(litres: float) -> void:
-	water = minf(water + litres, maxf(water, holds + POURS))
+	water = minf(water + litres * gain, maxf(water, holds + POURS))
 
 
 # The middle of its water's surface, in the world.

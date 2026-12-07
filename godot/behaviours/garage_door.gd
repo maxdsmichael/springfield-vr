@@ -1,0 +1,174 @@
+# Behaviour "garage_door": the garage's big door, run by a button on the wall.
+#
+# How it feels: press the button by the house door and the opener on the ceiling starts to hum. The
+# door rises in its tracks: its sections climb straight up beside the doorway, turn the corner at the
+# top one after another, and run back under the ceiling, so the door ends lying flat overhead, as a
+# real sectional garage door does. At the top it stops with a clunk and the hum stops. Press again and
+# it comes back down, and settles on the floor with a thud. Press while it is moving and it stops where
+# it is; the next press sends it the other way. A thrown thing that strikes the button presses it too.
+# Nothing stops the door: a hand or a thing in its way is passed through.
+#
+# Why sections: a door in one piece, its foot in the side tracks and its top in the ceiling tracks,
+# sweeps a long way into the garage as it tips (a ladder sliding down a wall), through the back of the
+# car. Sections bend round the corner of the track and stay close to it.
+#
+# What the spec gives the prop (rooms/garage/spec.json, "garage door opener"):
+#   "moving garage door button"      a part with a "button": the wall button
+#   "moving garage door section 1"   the door's sections, from the bottom up: flat boxes standing just
+#   ... "section 4"                  inside the doorway, one on top of the other
+#   "moving garage door section N ..."  anything else named so rides on that section: a rib, the handle
+#   "garage door opener motor"       where the hum comes from
+# The tracks are drawn by the spec; the path the door follows is worked out here: straight up as high
+# as the door's top when shut, round a corner of radius CORNER, then straight back under the ceiling.
+# It does no work each frame while the door stands still.
+extends Node3D
+
+var seconds := 8.0          # bottom to top, or top to bottom (a test may make it quicker)
+const CORNER := 0.2         # metres: the radius of the bend where the side tracks meet the ceiling tracks
+const HUM_LOUD := -4.0      # decibels
+
+var app: Node
+var prop: Node3D
+var button: PushButton
+var sections: Array[MeshInstance3D] = []   # from the bottom up
+var opening := 0.0          # 0 shut, 1 all the way up: how far along its run the door is
+var heading := 0            # +1 going up, -1 coming down, 0 standing still
+var presses := 0            # how many times the button was pressed: for the room's test
+var _last := -1             # the way it last moved, so a press after a stop sends it back
+var _shut: Array[Transform3D] = []   # each section's place when shut, in the prop's frame
+var _feet: Array[Vector3] = []       # the middle of each section's bottom edge on the doorway side, shut, in the prop's frame
+var _height := 0.0          # metres, the whole door's height
+var _hum: AudioStreamPlayer3D
+
+
+func setup(the_prop: Node3D, main: Node) -> void:
+	prop = the_prop
+	app = main
+	button = PushButton.on(prop.find_child("moving garage door button", false, false))
+	button.pressed.connect(func(_hand): press())
+	for i in range(1, 10):
+		var section := prop.find_child("moving garage door section %d" % i, false, false) as MeshInstance3D
+		if section == null:
+			break
+		sections.append(section)
+	for section in sections:
+		for part: Node in prop.get_children():   # its rib and handle ride on it
+			if String(part.name).begins_with(String(section.name) + " "):
+				part.reparent(section)
+		var box := section.mesh.get_aabb()
+		_shut.append(section.transform)
+		_feet.append(section.transform * Vector3(box.get_center().x, box.position.y, box.end.z))   # +z is south: the doorway side
+		_height += box.size.y
+	_hum = AudioStreamPlayer3D.new()
+	_hum.stream = Sounds.stream("garage_door_hum")
+	if _hum.stream is AudioStreamWAV:   # it hums for as long as the door moves
+		_hum.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		_hum.stream.loop_end = int(_hum.stream.get_length() * _hum.stream.mix_rate)
+	_hum.volume_db = HUM_LOUD
+	_hum.unit_size = 3.0
+	add_child(_hum)
+	var motor := prop.find_child("garage door opener motor", false, false) as MeshInstance3D
+	_hum.global_position = motor.global_transform * motor.mesh.get_aabb().get_center() if motor else prop.global_position
+	set_physics_process(false)
+	print("GARAGE DOOR: %d sections, %.2f m high" % [sections.size(), _height])
+
+
+# The button was pressed: start, stop, or turn round.
+func press() -> void:
+	presses += 1
+	if heading != 0:   # moving: stop where it is
+		_stop("")
+		return
+	if opening <= 0.0:
+		heading = 1
+	elif opening >= 1.0:
+		heading = -1
+	else:
+		heading = -_last
+	_last = heading
+	_hum.play()
+	set_physics_process(true)
+
+
+func _physics_process(dt: float) -> void:
+	opening = clampf(opening + heading * dt / seconds, 0.0, 1.0)
+	_place()
+	if opening >= 1.0:
+		_stop("garage_door_clunk")
+	elif opening <= 0.0:
+		_stop("garage_door_thud")
+
+
+func _stop(sound: String) -> void:
+	heading = 0
+	_hum.stop()
+	set_physics_process(false)
+	if sound:
+		Sounds.play(sound, door_box().get_center())
+
+
+# A point on the track, `along` metres from where the door's foot stands when shut, as metres back
+# into the garage (north) and metres up from that foot.
+func _track(along: float) -> Vector2:
+	var corner := PI / 2 * CORNER
+	if along <= _height:   # the side tracks: straight up
+		return Vector2(0, along)
+	if along <= _height + corner:   # the bend
+		var a := (along - _height) / CORNER
+		return Vector2(CORNER * (1.0 - cos(a)), _height + CORNER * sin(a))
+	return Vector2(CORNER + along - _height - corner, _height + CORNER)   # the ceiling tracks: straight back
+
+
+# Each section between two points on the track, its bottom edge on the first. All the way up, the
+# bottom section has come round the bend onto the ceiling tracks. The run eases in and out.
+func _place() -> void:
+	var run := (_height + PI / 2 * CORNER) * smoothstep(0.0, 1.0, opening)
+	var along := run
+	for i in sections.size():
+		var tall := _feet[i + 1].y - _feet[i].y if i + 1 < sections.size() else _height - (_feet[i].y - _feet[0].y)
+		var low := _track(along)
+		var high := _track(along + tall)
+		var tip := atan2(high.x - low.x, high.y - low.y)   # 0 standing, a quarter turn lying flat
+		var foot := _feet[0] + Vector3(0, low.y, -low.x)   # north is -z
+		sections[i].transform = Transform3D(Basis(Vector3.RIGHT, -tip), foot) * Transform3D(Basis(), -_feet[i]) * _shut[i]
+		along += tall
+
+
+# How far the door has tipped at its top, in degrees: 0 standing in the doorway, 90 lying flat overhead.
+func angle() -> float:
+	var top := sections[-1]
+	return rad_to_deg(top.transform.basis.y.angle_to(_shut[-1].basis.y))
+
+
+# The box round the whole door as it is now, in the world.
+func door_box() -> AABB:
+	var box := sections[0].global_transform * sections[0].mesh.get_aabb()
+	for section in sections:
+		box = box.merge(section.global_transform * section.mesh.get_aabb())
+	return box
+
+
+# A thrown thing that strikes the button or its plate presses it: the button is seen to go in and come
+# back out. `at` is the middle of the thing that struck, not the point it touched, so a thing a few
+# centimetres thick lands its middle that far off the wall: anything whose middle comes within NEAR of
+# the button counts. Strikes on the door, its tracks or the opener (also this prop's parts) are further off.
+const NEAR := 0.1   # metres
+func hit(_by: Node3D, at: Vector3, _speed: float) -> void:
+	var mi := button.part as MeshInstance3D
+	if button.down or not (mi.global_transform * mi.mesh.get_aabb()).grow(NEAR).has_point(at):
+		return
+	button.stays = true
+	button.press()
+	await get_tree().create_timer(0.2).timeout
+	button.stays = false
+
+
+# "Tidy the room": the door shut and still, the button out.
+func tidy() -> void:
+	heading = 0
+	_last = -1
+	opening = 0.0
+	_hum.stop()
+	set_physics_process(false)
+	button.stays = false
+	_place()
