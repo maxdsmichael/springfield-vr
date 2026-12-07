@@ -9,6 +9,8 @@ extends Node3D
 const GENERATED := "res://generated/"
 const LIGHTS_OFF := Color(0.42, 0.45, 0.6)   # what a room's colours are multiplied by with its lights off
 
+signal lit(room: Node3D, on: bool)   # a room's lights went off or on (light()): its switches and ceiling lamps follow
+
 var spawn_at := Vector3.ZERO
 var spawn_yaw := 0.0
 var ink_material: ShaderMaterial
@@ -392,6 +394,7 @@ func light(room: Node3D, on: bool) -> void:
 			if not paint.has_meta("lit"):
 				paint.set_meta("lit", paint.albedo_color)
 			paint.albedo_color = paint.get_meta("lit") * (Color.WHITE if on else LIGHTS_OFF)
+	lit.emit(room, on)
 
 
 func tidy() -> void:

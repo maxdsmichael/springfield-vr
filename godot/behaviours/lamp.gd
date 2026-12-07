@@ -12,7 +12,7 @@
 #     button goes: the chain above its ball.
 #   - the parts that glow: every part with "shade" or "bulb" in its name. With none, the whole prop glows.
 # A lamp with "ceiling" in its name is the room's light: it starts on, and switches the whole room's
-# lights (House.light) as a light switch does. Any other lamp starts off.
+# lights (House.light) as a light switch does, and the room's light switch switches it. Any other lamp starts off.
 extends Node3D
 
 const QUIET := 0.4    # seconds after a thrown thing works it, before another can: one throw is one pull
@@ -51,6 +51,10 @@ func setup(the_prop: Node3D, main: Node) -> void:
 			cord.reparent(button.part)
 	_starts_on = lights_room
 	_show(_starts_on)
+	if lights_room:   # the room's light switch switches it too: off with the room, on with it
+		app.house.lit.connect(func(where: Node3D, lights_on: bool):
+			if where == room and lights_on != on:
+				_show(lights_on))
 	print("LAMP %s: %d switches, %d parts glow%s" % [prop.name, switches.size(), glows.size(), ", lights the room" if lights_room else ""])
 
 

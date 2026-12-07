@@ -151,7 +151,7 @@ A stream that could fall into several vessels falls into the smallest: the cup s
 
 ### Lamps
 
-**Behaviour `lamp`** (`godot/behaviours/lamp.gd`) is a lamp any room can have, from its spec alone ([room-spec.md](room-spec.md), "Lamps"). Each press of one of its buttons switches it. A pull chain is a button too, one pushed down a long way that springs back, with its cord riding on its ball. Lit, its shade and bulb are drawn with `godot/shaders/glow.gdshader`: unshaded, their own colour pushed toward warm lamplight, so they stay bright when the room goes dark, like the TV picture. Nothing is lit for real (House.light explains why). A lamp with `ceiling` in its name also switches its room's lights with `house.light(room, on)`. It does nothing between presses: no work each frame.
+**Behaviour `lamp`** (`godot/behaviours/lamp.gd`) is a lamp any room can have, from its spec alone ([room-spec.md](room-spec.md), "Lamps"). Each press of one of its buttons switches it. A pull chain is a button too, one pushed down a long way that springs back, with its cord riding on its ball. Lit, its shade and bulb are drawn with `godot/shaders/glow.gdshader`: unshaded, their own colour pushed toward warm lamplight, so they stay bright when the room goes dark, like the TV picture. Nothing is lit for real (House.light explains why). A lamp with `ceiling` in its name also switches its room's lights with `house.light(room, on)`, and follows them: House sends `lit(room, on)` whenever a room's lights change, so the room's light switch puts the lamp out and the lamp's chain turns the switch over. Other lamps ignore the room's lights. The lamp does nothing between presses: no work each frame (its buttons watch for fingertips, as every button does).
 
 ### Cords
 

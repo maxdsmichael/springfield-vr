@@ -25,6 +25,10 @@ func setup(prop: Node3D, main: Node) -> void:
 	click.stream = load("res://sounds/knob_click.wav")
 	add_child(click)
 	click.global_position = _middle
+	app.house.lit.connect(func(where: Node3D, lights_on: bool):   # a ceiling lamp's chain switched the room: the switch follows
+		if where == room and lights_on != on:
+			on = lights_on
+			_turn_plate())
 
 
 func _process(_dt: float) -> void:
@@ -39,14 +43,18 @@ func hit(_by: Node3D, _at: Vector3, _speed: float) -> void:
 func flip() -> void:
 	on = not on
 	click.play()
-	# The little lever points the other way: the plate turns upside down about its own middle, flat on its wall.
+	_turn_plate()
+	app.house.light(room, on)
+	print("LIGHTS %s %s" % [room.name, "on" if on else "off"])
+
+
+# The little lever points the other way: the plate turns upside down about its own middle, flat on its wall.
+func _turn_plate() -> void:
 	var size := (plate.global_transform * plate.mesh.get_aabb()).size
 	var out := Vector3.ZERO
 	out[size.min_axis_index()] = 1.0
 	var over := Basis(out, PI)
 	plate.global_transform = Transform3D(over, _middle - over * _middle) * plate.global_transform
-	app.house.light(room, on)
-	print("LIGHTS %s %s" % [room.name, "on" if on else "off"])
 
 
 func tidy() -> void:

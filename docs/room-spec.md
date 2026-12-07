@@ -182,7 +182,7 @@ A prop with `"behaviour": "lamp"` lights up and goes out. No new keys: it is all
 - **What switches it:** every part with a `button`. A push button is an ordinary one. A **pull chain** is a little `ball` with a button pushed down, `"push": [0, 0, -1]`, and a long `travel`, about 0.045: a finger hooked over it pulls it down, and it springs back.
 - **The chain above the ball** is a part named like the button with ` cord` after it (`moving pull chain` and `moving pull chain cord`), a thin `box` up to the lamp. It goes down with the ball.
 - **What glows:** every part with `shade` or `bulb` in its name (`lamp shade`, `moving bulb`). With none, the whole prop glows.
-- **A ceiling lamp:** a lamp with `ceiling` in its name is the room's light. It starts on, and switches the whole room's lights, as a light switch does. Any other lamp starts off.
+- **A ceiling lamp:** a lamp with `ceiling` in its name is the room's light. It starts on, and switches the whole room's lights, as a light switch does. The room's light switch, if it has one, switches the lamp too, and each follows the other. Any other lamp starts off, and stays as it is when the room goes dark.
 
 How it works is in [interactions.md](interactions.md). The gym has one of each.
 

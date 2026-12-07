@@ -275,6 +275,10 @@ func _lights() -> void:
 	var lit := paint.albedo_color
 	switch.hit(null, Vector3.ZERO, 1.0)
 	check("a light switch that is hit darkens its room", not switch.on and paint.albedo_color.v < lit.v * 0.7)
+	app.house.light(switch.room, true)   # as a ceiling lamp's pull chain does
+	check("the lights switched on by something else, the switch follows", switch.on and paint.albedo_color.is_equal_approx(lit))
+	switch.hit(null, Vector3.ZERO, 1.0)
+	check("and its next touch switches them off", not switch.on and paint.albedo_color.v < lit.v * 0.7)
 	app.house.tidy()
 	check("tidying switches the lights back on", switch.on and paint.albedo_color.is_equal_approx(lit))
 

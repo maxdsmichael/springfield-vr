@@ -369,6 +369,10 @@ func _lamp_checks() -> void:
 	PushButton.fake_tips = []
 	await _frames(3)
 	check("pulled again, the lamp and the room light up", lamp.on and (wall.get_surface_override_material(0) as BaseMaterial3D).albedo_color.is_equal_approx(lit_wall))
+	app.house.light(room, false)   # as the room's light switch does
+	check("the room's lights switched off elsewhere put the ceiling lamp out too", not lamp.on and ceiling.material_override == null)
+	app.house.light(room, true)
+	check("and switched on, light it again", lamp.on and ceiling.material_override is ShaderMaterial)
 	lamp.hit(null, ceiling.global_position + Vector3(0.15, 0, 0), 3.0)
 	check("a thing thrown at the shade doesn't switch it", lamp.on)
 	lamp.hit(null, cord.global_position + Vector3(0.01, 0.1, 0), 3.0)
@@ -397,6 +401,9 @@ func _lamp_checks() -> void:
 	await _frames(3)
 	check("its button pressed, the shade glows and the stem doesn't", other.on and shade.material_override is ShaderMaterial and floor_lamp.material_override == null)
 	check("and the room's lights are left alone", lamp.on and (wall.get_surface_override_material(0) as BaseMaterial3D).albedo_color.is_equal_approx(lit_wall))
+	app.house.light(room, false)
+	check("the room going dark leaves a floor lamp lit", other.on and shade.material_override is ShaderMaterial)
+	app.house.light(room, true)
 	var glow := shade.material_override as ShaderMaterial
 	check("it glows in its own colour pushed toward lamplight", (glow.get_shader_parameter("colour") as Color).is_equal_approx(Color(0.6, 0.2, 0.1)))
 	PushButton.fake_tips = []
