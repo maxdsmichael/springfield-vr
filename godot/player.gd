@@ -18,6 +18,10 @@ const CONTROLLER_REST := 0.03                # a Quest controller lying on the f
 const SIT_FADE := 0.3                        # seconds the view takes to fade out as you sit or stand, and again to fade in
 const STAND_STICK := 0.5                     # sitting, the stick pushed this far stands you up
 const STAND_WALKED := 0.65                   # sitting, your head this far (across the floor) from where you sat: you walked off, so you stand
+const RESEAT_DROP := 0.25                    # sitting, your eyes this much lower or higher than the seat's...
+const RESEAT_NEAR := 0.3                     # ...with your head no further than this across the floor from them (not leaning out to reach)...
+const RESEAT_STILL := 1.5                    # ...and held at one height this long (seconds): you sat down or got up for real, so the view is set again
+const STILL := 0.04                          # metres: a head that moves up or down less than this is held still
 
 var head: XRCamera3D
 var left: XRController3D
@@ -38,6 +42,8 @@ var _changing := false        # fading to sit or stand
 var _fade := 0.0              # how dark the view is, 0 to 1
 var _fading: Tween
 var _turn := 0                # counts sits, stands and resets: a fade that finds it changed gives up
+var _held_y := 0.0            # sitting: the height your head is being held at (in your real room), and...
+var _held_for := 0.0          # ...for how long, while it is far from the seat's eyes (RESEAT_DROP)
 
 var _find_floor_left := 0.0   # seconds left of "Find my floor"
 var _lowest_controller := INF
@@ -132,8 +138,11 @@ func spawn(at: Vector3, yaw: float) -> void:
 # Sitting down (a couch: behaviours/couch.gd), decision R8. The view fades out, and fades in with your
 # eyes at `eye`, facing `yaw` (radians, counter-clockwise from north). Your eyes go there however you
 # are really holding your head: standing in your real room, or sitting on a real chair. It is measured
-# once, as you sit, from how high the headset is: the seat lowers a standing player's view, and hardly
-# moves a sitting one's. While you sit, the body is switched off, so the seat and the furniture round it
+# as you sit, from how high the headset is: the seat lowers a standing player's view, and hardly moves
+# a sitting one's. If you then sit down (or get up) for real, your head ends up well below (or above)
+# the seat's eyes and stays there: after RESEAT_STILL seconds of that, with your head still over the
+# seat, the view fades and is set again (_reseat). Leaning out to the arm or a table doesn't count, nor
+# does a quick duck. While you sit, the body is switched off, so the seat and the furniture round it
 # can't push you about; your real head still moves the view, so you can lean to a side table. Push the
 # stick, or walk away from the seat in your real room, and you stand up at `stand_at`, on the floor.
 func sit(eye: Vector3, yaw: float, stand_at: Vector3) -> void:
@@ -149,6 +158,7 @@ func sit(eye: Vector3, yaw: float, stand_at: Vector3) -> void:
 	seated = true
 	seat_eye = eye
 	_seat_stand = stand_at
+	_held_for = 0.0
 	body.enabled = false
 	var ahead := -head.transform.basis.z   # which way your head faces in your real room
 	var turn := yaw - atan2(-ahead.x, -ahead.z)
@@ -197,13 +207,43 @@ func _set_fade(level: float) -> void:
 	XRToolsFade.set_fade(self, Color(0, 0, 0, level))
 
 
-# Sitting: the stick, or walking away from the seat in your real room, stands you up.
-func _seated_step() -> void:
+# Sitting: the stick, or walking away from the seat in your real room, stands you up. Your head held
+# well above or below the seat's eyes, right over the seat, sets the view again.
+func _seated_step(dt: float) -> void:
 	if _changing:
 		return
 	var head_at := global_transform * head.position
-	if stick.call().length() > STAND_STICK or Vector2(head_at.x - seat_eye.x, head_at.z - seat_eye.z).length() > STAND_WALKED:
+	var across := Vector2(head_at.x - seat_eye.x, head_at.z - seat_eye.z).length()
+	if stick.call().length() > STAND_STICK or across > STAND_WALKED:
 		stand()
+		return
+	if absf(head_at.y - seat_eye.y) < RESEAT_DROP or across > RESEAT_NEAR:
+		_held_for = 0.0
+		return
+	if absf(head.position.y - _held_y) > STILL:
+		_held_y = head.position.y
+		_held_for = 0.0
+		return
+	_held_for += dt
+	if _held_for >= RESEAT_STILL:
+		_reseat()
+
+
+# Sitting, you sat down or got up for real: the view fades, and in again with your eyes back at the
+# seat's, facing the way you face.
+func _reseat() -> void:
+	_changing = true
+	_held_for = 0.0
+	var mine := _turn
+	await _fade_to(1.0)
+	if mine != _turn:
+		return
+	global_position += seat_eye - global_transform * head.position
+	await _fade_to(0.0)
+	if mine != _turn:
+		return
+	_changing = false
+	print("RESEAT eye=%s head_now=%.2f" % [seat_eye, head.position.y])
 
 
 # "Find my floor": for a few seconds, remember the lowest point either controller reaches. Resting on the
@@ -261,7 +301,7 @@ func _feel_hinges(space: PhysicsDirectSpaceState3D, seen: Node3D) -> void:
 # Leaning: furniture blocks the body only while the stick is walking you. Moving your real body (leaning
 # over the TV, bending down to a shelf) goes through it. Walls always block. If you start walking while
 # leaning inside something, it stays passable until you are clear, so nothing shoves you out.
-func _physics_process(_dt: float) -> void:
+func _physics_process(dt: float) -> void:
 	if body == null:
 		return
 	var space := get_world_3d().direct_space_state
@@ -274,7 +314,7 @@ func _physics_process(_dt: float) -> void:
 			seen.global_transform = c.global_transform
 		_feel_hinges(space, seen)
 	if seated:
-		_seated_step()
+		_seated_step(dt)
 		return
 	var walking: bool = stick.call().length() > 0.1
 	if not walking:
