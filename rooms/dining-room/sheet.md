@@ -1,6 +1,6 @@
 # Room sheet: Dining room
 
-**Status:** built (first pass, 2026-12-06; checker fixes 2026-12-07): the table and six chairs, the china hutch, the chandelier and the candlesticks are in, and everything the approved bullets name works. The tablecloth is redrawn sharp, the carafe is a square decanter, and the candles are cream.
+**Status:** built (first pass, 2026-12-06; checker fixes 2026-12-07, two rounds): the table and six chairs, the china hutch, the chandelier and the candlesticks are in, and everything the approved bullets name works. The tablecloth is redrawn sharp, the carafe is a square decanter, and the candles are cream. The carafe's stopper and the candles are fixed in place: taken by them, the whole thing comes up.
 
 ## References
 
@@ -27,7 +27,7 @@ The table runs north to south down the middle (centre at x 1.6, y 2.35), on the 
 
 | Prop | Real size | Tag | From |
 |---|---|---|---|
-| table, with its cloth | 0.95 × 1.8 × 0.75 | fixed | game, drawn at a real six-seat size (the game's is 3.8 m long). The cloth's picture is redrawn by `tools/draw_tablecloth.py`, with wider waves in its hem so they look right on the shorter table |
+| table, with its cloth | 0.95 × 1.8 × 0.75 | fixed | game, drawn at a real six-seat size (the game's is 3.8 m long). The cloth's picture is redrawn by `tools/draw_tablecloth.py`, with fewer, wider and bolder waves in its hem, on a square picture, so they stay sharp on the shorter table and its short ends |
 | six chairs | 0.44 × 0.46, 0.95 tall | grabbable (wood) | game, widened: the game's are tall and thin |
 | rug | 2.1 × 3.2 | fixed, walked over | game |
 | china hutch, top | 1.15 wide, 0.38 deep, 1.3 tall | opens | game: the top of the glass-fronted display cabinet (the kitchen uses the whole one), repainted purple and blue |
@@ -43,10 +43,10 @@ The game's cabinet held a radio, jars and a tin; they are taken out, so the hutc
 ## Interactive
 
 - **Chairs.** Grabbable, like the kitchen's: take one by the seat or the back and pull it out from the table, or lift and carry it. It is heavy and lags a little. Tidying puts them back.
-- **China hutch** (`behaviours/hutch.gd`, sounds only). The two glass doors swing out on their hinges (up to 110°), and the drawer and the two cupboard doors below open too. The plates, glasses, carafe, vase, bowl and stacked plates inside can be taken out and carried; thrown hard, or dropped from high up, the china and glass break into chips. Let go near its place, a piece goes back. A glass door shuts with a knock and a chink of glass, a cupboard door with a dull knock. Tidying shuts everything and makes the china whole.
+- **China hutch** (`behaviours/hutch.gd`, sounds only). The two glass doors swing out on their hinges (up to 100°, so the east one stops short of the east wall), and the drawer and the two cupboard doors below open too. The plates, glasses, carafe (by its body, neck or stopper), vase, bowl and stacked plates inside can be taken out and carried; thrown hard, or dropped from high up, the china and glass break into chips. Let go near its place, a piece goes back. A glass door shuts with a knock and a chink of glass, a cupboard door with a dull knock. Tidying shuts everything and makes the china whole.
 - **Chandelier** (`behaviours/chandelier.gd`, built on `lamp.gd`). It is the room's light, lit at the start, its four candle bulbs glowing. Bat it with a hand or throw something at it (the room test throws a candlestick) and it swings on its chain with a jingle of glass, then settles.
 - **Dimmer** (`behaviours/dimmer.gd`). A round knob on the wall. Twist it anticlockwise: it turns with the hand and stays where left, and every quarter of its half turn ticks and darkens the room a step (`House.dim`). At the far stop the lights and the chandelier are off. Back clockwise, they come up again. Tidying turns it back to full.
-- **Candlesticks.** Grabbable brass: lift one, carry it, set it down.
+- **Candlesticks.** Grabbable brass: lift one, carry it, set it down. Taken by the candle, the whole candlestick comes up; the candle is fixed in it.
 
 ## Checks
 
@@ -56,7 +56,7 @@ The game's cabinet held a radio, jars and a tin; they are taken out, so the hutc
 
 ## Open questions
 
-- The hutch reuses the top of the game's display cabinet, which also stands whole in the kitchen. Repainted, it reads as a different piece, but it is the same shape. A different cabinet could be drawn from sizes if Max would rather.
+- The hutch reuses the top of the game's display cabinet, which also stands whole in the kitchen. Repainted, it reads as a different piece, but it is the same shape. A different cabinet could be drawn from sizes instead.
 - The rug is not in the bullets; it is the game's own rug from under its dining table, and is kept. Remove it if unwanted.
 - Not built, beyond the bullets: the game's still-life painting with its picture light, and its sideboard with the vase of flowers and the tea set, would fill the long east wall. Curtains on the window.
 - The chandelier's bulbs stay at full glow while the dimmer turns the room down (they only go out at off). Dimming the glow too would be a small change to the lamp.
