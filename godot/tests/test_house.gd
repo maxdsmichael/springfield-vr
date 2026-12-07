@@ -641,7 +641,7 @@ func _rooms(only := "") -> void:
 func _room_view() -> void:
 	var view: RoomView = app.house.view
 	var at := func(x: float, y: float, z: float) -> Vector3: return Vector3(x, z, -y)
-	check("the house knows its rooms and the openings between them", view.on and view.rooms.size() == 18 and view.portals.size() >= 18)
+	check("the house knows its rooms and the openings between them", view.on and view.rooms.size() == 19 and view.portals.size() >= 19)
 	var camera := Camera3D.new()
 	camera.fov = 90.0
 	add_child(camera)
@@ -693,7 +693,7 @@ func _room_view() -> void:
 
 	# A room that comes into view is awake in the frame it is first drawn. From the garage, everything
 	# upstairs rests. Then from the foot of the front stairs the upstairs hall is drawn, though it is not
-	# next to the front hall, nor near the head or hands (in the TV room).
+	# next to the front hall, nor near the head (on the front porch) or the hands (in the TV room).
 	camera.look_at_from_position(at.call(13.0, 0.5, 1.6), at.call(15.0, 0.5, 1.2))
 	await _frames(3)
 	view.settle()
@@ -707,7 +707,7 @@ func _room_view() -> void:
 			asleep.append(room)
 	check("the first frame the upstairs hall is drawn, it is awake (not next to the front hall)", view.drawn.has("room upstairs-hall") and not "upstairs-hall" in view.neighbours("front-hall") and not view._workers["upstairs-hall"].is_empty() and asleep.is_empty())
 
-	# Resting: the garage is far from the player (head and hands in the TV room) and out of sight.
+	# Resting: the garage is far from the player (head on the front porch, hands in the TV room) and out of sight.
 	camera.look_at_from_position(at.call(5.0, -0.35, 4.3), at.call(9.5, 0.4, 4.0))
 	await _frames(3)
 	view.settle()   # rooms go to rest one a frame: all of them, now

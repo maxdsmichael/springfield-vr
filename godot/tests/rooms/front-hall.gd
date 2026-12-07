@@ -1,5 +1,6 @@
 # The front hall's own test, run by tests/test_house.gd (see README.md here): the front door and its
-# deadbolt, the doorbell, the jackets on their pegs, and the side table clear of the closet door.
+# deadbolt, the doorbell's chime box, the jackets on their pegs, and the side table clear of the closet
+# door. The bell push is outside, on the porch: tests/rooms/front-porch.gd rings it.
 extends RefCounted
 
 const ROOM := "front-hall"
@@ -7,7 +8,7 @@ const ROOM := "front-hall"
 
 func run(t: Node) -> void:
 	await _front_door(t)
-	await _doorbell(t)
+	_chime(t)
 	_coats_look(t)
 	for jacket in ["moving jacket brown", "moving coat green", "moving jacket red"]:
 		await _jacket(t, jacket)
@@ -74,27 +75,15 @@ func _front_door(t: Node) -> void:
 	t.check("tidying shuts it and unlocks it", absf(door.angle()) < 0.001 and not door.locked())
 
 
-# The doorbell: a fingertip pushes the button and the chime rings ding, then dong as it comes back out.
-# Something thrown at the button rings it too.
-func _doorbell(t: Node) -> void:
-	var bell: Node = t._behaviour("doorbell (doorbell)")
-	var button: PushButton = t._button("moving doorbell button", ROOM)
-	t.check("there is a doorbell with a button", bell != null and button != null)
-	if bell == null or button == null:
-		return
-	var at := button.part.global_position
-	t.check("the bell push is by the front door at hand height (%.2f m up)" % at.y, at.y > 1.0 and at.y < 1.3)
-	t.check("its sounds have been made", Sounds.stream("doorbell_ding") != null and Sounds.stream("doorbell_dong") != null)
-	await t._press(button)
-	t.check("pushed in, it rings ding (%d)" % bell.rang, bell.rang == 1)
-	await t._frames(40)
-	t.check("let out, it rings dong after it (%d)" % bell.donged, bell.donged == 1)
-	bell.hit(null, at, 4.0)
-	await t._frames(40)
-	t.check("something thrown at the button rings it too (%d, %d)" % [bell.rang, bell.donged], bell.rang == 2 and bell.donged == 2)
-	bell.hit(null, at + Vector3(0, 0.9, 0), 4.0)
-	await t._frames(10)
-	t.check("but not something thrown at the chime box", bell.rang == 2)
+# The doorbell's chime box hangs high above the front door's latch side. Its bell push is outside the
+# front door now, on the porch, so there is none in the hall.
+func _chime(t: Node) -> void:
+	var chimes: Array = t.app.house.find_children("doorbell chime", "MeshInstance3D", true, false).filter(func(n: Node) -> bool: return t._in_room(n, ROOM))
+	t.check("the doorbell's chime box is in the hall", chimes.size() == 1)
+	if chimes.size() == 1:
+		var at: Vector3 = (chimes[0] as Node3D).global_position
+		t.check("high on the wall over the door's latch side (%.2f m up)" % at.y, at.y > 1.8 and at.y < 2.3 and at.z > 5.1)
+	t.check("and no bell push inside: it is on the porch", t._button("moving doorbell button", ROOM) == null and t._button("moving doorbell button", "front-porch") != null)
 
 
 # A jacket hangs folded over its peg. A hand takes it off, it comes with the hand, and let go it lies on
