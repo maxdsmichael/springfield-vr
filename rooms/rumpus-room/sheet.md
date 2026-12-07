@@ -18,19 +18,19 @@ The classic pink version (decision D7), from the bullets Max approved on 2026-12
 - **Openings:**
   - hallway arch: west wall, 0.76 m along, 1.00 m wide, 2.10 m high (matches the kitchen hallway's "rumpus room arch")
   - window: north wall, 1.35 m along, 1.70 m wide, sill at 0.80 m, 1.40 m high. The same size and height as the TV room's, so the three back windows match. (The shell had it 1.6 m wide with the sill at 0.9 m.)
-  - The shell's east window is taken out: the show's room has one window, and the bullets ask for one.
+  - side window: east wall, 1.40 m along, 1.60 m wide, sill at 0.90 m, 1.20 m high. The shell's window, kept as it was: bare, without curtains (the bullets dress one window).
 - **Where it sits in the house:** offset `[10.52, 2.44]` (ground floor). West to the kitchen hallway, south to the garage (solid wall), north and east are outside.
 
 ## Layout
 
-Walk in through the arch from the hallway, facing east: the punching bag hangs straight ahead in the middle of the room's south half (centre 2.6 m east, 1.3 m north), its scribbled face looking at you. Behind it, against the east wall, is the toy box, as in the show. The window with its yellow curtains is in the middle of the north wall. The light switch is on the west wall just north of the arch, at 1.2 m; the ceiling lamp is in the middle of the ceiling's north half, clear of the bag's rope.
+Walk in through the arch from the hallway, facing east: the punching bag hangs straight ahead in the middle of the room's south half (centre 2.6 m east, 1.3 m north), its scribbled face looking at you. Behind it, against the east wall, is the toy box, as in the show. The window with its yellow curtains is in the middle of the north wall. A second window, bare, is in the east wall north of the toy box. The light switch is on the west wall just north of the arch, at 1.2 m; the ceiling lamp is in the middle of the ceiling's north half, clear of the bag's rope.
 
 ## Props
 
 | Prop | Real size | Tag | From |
 |---|---|---|---|
-| punching bag | bag 0.38 across × 1.0 long, foot 0.55 off the floor; red rope to the ceiling | fixed, swings | built from sizes round a game pole (its rope) |
-| toy box | 0.48 deep × 0.86 long × 0.52 high with its lid; walls 2 cm, floor 0.2 m up | opens (lid) | built from sizes: walls are `boxes`, the lid and spots added to a hidden game outlet behind it |
+| punching bag | bag 0.38 across × 1.0 long, foot 0.55 off the floor; a red rope 3.6 cm thick, 0.77 m long, tied to an eye bolt in a 9 cm plate on the ceiling | fixed, swings | built from sizes round a game pole (the eye bolt's shank); the plate is a box and stays still |
+| toy box | 0.48 deep × 0.86 long × 0.52 high with its lid; walls 2 cm, floor 0.2 m up | opens (lid) | built from sizes: walls are `boxes`, the lid and spots added to a game outlet, squashed thin and hidden in the 2 cm gap behind the box |
 | four wooden blocks | 8 cm cubes, red, yellow, blue, orange | grabbable, wood | built from sizes (`boxes`) |
 | rubber ball | 16 cm, red | grabbable, rubber | built from sizes (an added loose part) |
 | window frame and yellow curtains | 2.5 wide, 1.68 tall | opens (cloth) | game, as in the TV room |
@@ -53,7 +53,7 @@ None. (The bag's scribbled face is from the show's own drawing of it.)
 
 ## Checks
 
-- Ceiling 2.4 to 2.5 m. Bag rope 0.8 to 0.9 m (the prop's own measured part; the room test checks the bag itself: 0.3 to 0.45 m across, 0.9 to 1.2 m long, foot 0.4 to 0.7 m up). Window and curtains 2.4 to 2.6 m wide. Ceiling lamp 0.3 to 0.5 m. Light switch 0.10 to 0.13 m. Toy box sides' top 0.44 to 0.52 m.
+- Ceiling 2.4 to 2.5 m. The bag's ceiling plate's top 2.43 to 2.45 m. The room test checks the bag itself (0.3 to 0.45 m across, 0.9 to 1.2 m long, foot 0.4 to 0.7 m up) and its rope (0.7 to 0.85 m long, 2.5 to 5 cm thick, its top in the eye bolt, the eye under the plate). Window and curtains 2.4 to 2.6 m wide. Ceiling lamp 0.3 to 0.5 m. Light switch 0.10 to 0.13 m. Toy box sides' top 0.44 to 0.52 m.
 - Four cameras: from the hallway arch looking east at the bag; from the north-east corner back to the arch; from the south-west corner to the window; across the bag to the toy box.
 - Test: `godot/tests/rooms/rumpus-room.gd`. Fake hands punch the bag hard (it swings 5 to 40 degrees, thumps, settles), take it and pull it aside (it swings back), lift the toy box lid (creak, stops at 85 degrees off the wall, stays up), take each toy out and set it on the carpet, let the lid down (it shuts with a thud), throw a block at the bag (it is struck and thumps), drop the ball (it bounces), draw both curtains, work the light switch, and tidy the room.
 - Dev shots in the app, looked at and right (not in git): from the arch; the toy box open with its toys; a hand on the bag; a fingertip on the light switch with the room dark; the window and curtains.
@@ -61,9 +61,10 @@ None. (The bag's scribbled face is from the show's own drawing of it.)
 ## Open questions
 
 - **The carpet.** The season 1 to 5 still shows a plain green carpet, which is built. The teal carpet with red X's in a navy grid is from a later season (the `03-16` still). Want the X's? They would need a drawn floor or a rug.
-- **More arches.** The show's room opens through arches to other spaces; here the only arch is the hallway's, because the garage is south and the yard north and east. Fine?
+- **More arches.** The show's room opens through arches to other spaces; here the only arch is the hallway's, because the garage is south (a solid wall in the garage's spec) and the yard north and east. A second arch would mean a matching opening in the kitchen hallway or the garage, which this branch may not change. Want one (say a second arch into the hallway further north)?
 - **The room is bare, as the bullets are.** The same still also shows a framed Marge portrait, a wall planter with a plant, and a block left on the floor. Add them?
-- The east window was removed to match the show. Put it back?
+- **The east window.** The shell's east window is kept, bare. The show's room seems to have one window. Take it out, or dress it with curtains too? (The TV room uses the game's only window of that kind; the game's other curtained window, on the west wall of its TV room, is a different style, with tie-backs.)
+- **The north window's size.** It was made 1.7 m wide with its sill at 0.8 m (the shell had 1.6 m and 0.9 m), the same as the TV room's, so the three back windows match. It is an outside wall, so no neighbour changes. Fine?
 
 ## Sounds
 
