@@ -64,7 +64,9 @@ func setup(prop: Node3D, main: Node) -> void:
 	paint.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	strip.material_override = paint
 	add_child(strip)
-	app.house.outline(strip)
+	# Its ink: the box's edges as screen-width lines. A silhouette hull would be stretched as thin as the
+	# strip itself is, and not show.
+	app.house.box_lines(strip, AABB(-Vector3.ONE / 2.0, Vector3.ONE))
 	var tail := Node3D.new()   # the strip's free end, which the hand takes
 	tail.name = "paper end"
 	add_child(tail)
@@ -108,13 +110,16 @@ func _hang(tip: Vector3) -> void:
 	end.part.global_position = tip
 
 
-# A hand anywhere on the lowest few centimetres of the strip is on its end.
+# A hand anywhere on the lowest few centimetres of the strip is on its end. Measured to the strip as it
+# is, a flat band as wide as the paper, so a hand on the roll above it takes the roll and spins it.
 func _reach(point: Vector3) -> float:
 	var tip := end.part.global_position
 	var top := _top()
 	var up := (top - tip).limit_length(0.08)
 	var t := clampf((point - tip).dot(up) / maxf(up.length_squared(), 0.0001), 0.0, 1.0)
-	return maxf(point.distance_to(tip + up * t) - WIDE / 2.0, 0.0)
+	var off := point - (tip + up * t)
+	var sideways := off.dot(_axis)
+	return Vector2(maxf(absf(sideways) - WIDE / 2.0, 0.0), (off - _axis * sideways).length()).length()
 
 
 func _on_taken(hand: XRController3D) -> void:
@@ -190,7 +195,7 @@ func _piece(top: Vector3, tip: Vector3) -> Carried:
 	looks.mesh.size = size
 	looks.material_override = strip.material_override
 	body.add_child(looks)
-	app.house.outline(looks)
+	app.house.box_lines(looks, AABB(-size / 2.0, size))
 	var box := AABB(-size / 2.0, size)
 	Matter.apply(body, box, {"material": "paper"})
 	add_child(body)
@@ -203,20 +208,25 @@ func _piece(top: Vector3, tip: Vector3) -> Carried:
 	body.add_child(carried)
 	pieces.append(carried)
 	if pieces.size() > KEEP:
-		var oldest: Carried = pieces.pop_front()
-		if oldest.holder:
-			app.grabber.release(oldest.holder)
-		oldest.body.queue_free()
+		_throw_away(pieces.pop_front())
 	return carried
+
+
+# A torn piece gone for good. The house forgets its ink lines too, so the outline setting never
+# reaches for a piece that isn't there.
+func _throw_away(piece: Carried) -> void:
+	if piece.holder:
+		app.grabber.release(piece.holder)
+	for lines in piece.body.find_children("*", "MeshInstance3D", true, false):
+		app.house.line_nodes.erase(lines)
+	piece.body.queue_free()
 
 
 # "Tidy the room": the torn pieces are gone and a short end hangs from the roll again. The roll
 # itself goes back as it was built (every Spin does).
 func tidy() -> void:
 	for piece in pieces:
-		if piece.holder:
-			app.grabber.release(piece.holder)
-		piece.body.queue_free()
+		_throw_away(piece)
 	pieces.clear()
 	length = END
 	_rustled = END
