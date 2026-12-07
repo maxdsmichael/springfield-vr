@@ -248,7 +248,8 @@ func _bat(t: Node) -> void:
 	t.check("a hand takes the bat", bat.holder == t.left)
 	await t._go(t.left, grip + Vector3(-0.5, 0.5, 0), 30)
 	await t._frames(10)
-	t.check("and lifts it (%.2f m)" % (bat.body.global_position.y - grip.y), bat.body.global_position.y - grip.y > 0.3)
+	var held := bat.body.global_transform * bat.box.get_center()   # where the hand took it: its foot rises less, the more upright it hangs
+	t.check("and lifts it (%.2f m)" % (held.y - grip.y), held.y - grip.y > 0.3)
 	await t._grip(t.left, false)
 	await t._frames(60)
 	await t._go(t.left, t.left.global_position + Vector3(-0.3, 0.3, 0))
