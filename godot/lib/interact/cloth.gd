@@ -345,8 +345,12 @@ func _physics_process(_dt: float) -> void:
 	if _on and not loose:   # its pins go with what it hangs on
 		_swung = _swung + _dt if _on.global_transform.is_equal_approx(_on_was) else 0.0
 		_on_was = _on.global_transform
-		for i in _pins.size():
-			PhysicsServer3D.soft_body_move_point(soft.get_physics_rid(), _pins[i], _on.global_transform * _on_part[i])
+		# Only while that moves, and one step after it stops. Moving the pins wakes the cloth, so moving
+		# them every step kept a rag on a shut oven door simulating for ever. Left alone, it falls asleep
+		# like every other cloth and costs nothing.
+		if _swung < _dt * 1.5:
+			for i in _pins.size():
+				PhysicsServer3D.soft_body_move_point(soft.get_physics_rid(), _pins[i], _on.global_transform * _on_part[i])
 	if not rag:
 		_keep_off()
 	if _point >= 0 and not rag and _on == null:
