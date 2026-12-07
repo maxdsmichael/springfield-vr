@@ -195,6 +195,21 @@ class Validate(unittest.TestCase):
         self.assertTrue(any('"hole" is how much' in p for p in problems), problems)
         self.assertTrue(any('a "round" or a "ring" needs "axis"' in p for p in problems), problems)
 
+    def test_a_prop_is_checked_whole_with_its_parts(self):
+        import check
+        spec = {'checks': {'ceiling': [2.4, 2.5], 'whole': {'tub': {'x': [1.45, 1.6]}}}}
+        report = {'ceiling': 2.44, 'props': {'tub': {'size': [0.05, 0.05, 0.05], 'whole': [1.52, 0.76, 0.5], 'at': [0, 0, 0]}}}
+        self.assertEqual(check.check_sizes(spec, report), [])
+        report['props']['tub']['whole'][0] = 0.9
+        self.assertTrue(any('tub with its parts is 0.90 m along x' in p for p in check.check_sizes(spec, report)))
+        spec['checks']['whole'] = {'bath': {'x': [1.45, 1.6]}}
+        problems = validate.Problems()
+        with tempfile.TemporaryDirectory() as rooms, mock.patch.object(validate, 'ROOMS', Path(rooms)):
+            (Path(rooms) / 'r').mkdir()
+            (Path(rooms) / 'r' / 'spec.json').write_text(json.dumps(dict(spec, room='r', props=[])), encoding='utf-8')
+            problems = validate.check_room('r', {})
+        self.assertTrue(any('checks.whole names "bath"' in p for p in problems), problems)
+
     def test_stairs_too_steep_to_walk_are_reported(self):
         spec = json.loads((validate.ROOMS / 'front-hall' / 'spec.json').read_text(encoding='utf-8'))
         self.assertEqual(validate.check_room('front-hall', {}), [])

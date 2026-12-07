@@ -318,14 +318,20 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
         size = hi - lo
     for piece in prop.get('split', []):
         split_off(scene, ob, piece, prop)
+    whole = [v.co.copy() for v in me.vertices]   # the prop with every part added to it, for checks.whole
     for piece in prop.get('add', []):
+        part = shape_mesh(piece, origin)
+        whole += [v.co.copy() for v in part.vertices]
         if prop['tag'] == 'grabbable' and plain(piece):   # joined in, so it is carried, and felt, as one thing
-            join(me, shape_mesh(piece, origin))
+            join(me, part)
             lo, hi = bounds([v.co for v in me.vertices])
             report['props'][prop['name']]['size'] = [round(v, 3) for v in hi - lo]
             report['props'][prop['name']]['at'] = [round(v, 3) for v in origin + Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))]
         else:
-            link_part(scene, ob, piece, prop, shape_mesh(piece, origin))
+            link_part(scene, ob, piece, prop, part)
+    if prop.get('add') and whole:
+        lo, hi = bounds(whole)
+        report['props'][prop['name']]['whole'] = [round(v, 3) for v in hi - lo]
     print('PROP', prop['name'], 'parts', count, 'size', [round(v, 2) for v in size], 'at', [round(v, 2) for v in origin])
 
 

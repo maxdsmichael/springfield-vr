@@ -255,4 +255,4 @@ To put something in a drawer, make it a `grabbable` box or prop and place it on 
 "checks": {"ceiling": [2.4, 2.5], "sizes": {"tv": {"z": [1.0, 1.5]}}, "tops": {"counter top": [0.88, 0.94]}}
 ```
 
-Each camera renders a shot on every build, compared with the approved one in `rooms/<room>/shots/`. Use about four, covering the room from different sides. `checks` lists real-world ranges the build must stay inside: `sizes` per prop and axis, and `tops` for how high a thing's top is off the floor.
+Each camera renders a shot on every build, compared with the approved one in `rooms/<room>/shots/`. Use about four, covering the room from different sides. `checks` lists real-world ranges the build must stay inside: `sizes` per prop and axis, and `tops` for how high a thing's top is off the floor. `sizes` measures the prop itself (a carried thing with the parts joined into it). A prop that is mostly `add` parts round a small game piece, like a tub drawn round a tap's wall rose, is measured with all its parts by `whole`: `"whole": {"tub": {"x": [1.45, 1.6]}}`.

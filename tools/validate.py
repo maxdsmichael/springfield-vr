@@ -351,8 +351,9 @@ def check_room(name: str, models: dict) -> Problems:
         p.need(set(cam) == {'name', 'eye', 'look'} and is_point(cam['eye']) and is_point(cam['look']),
                f'{where} camera "{cam.get("name")}"', 'needs "name", "eye" [x,y,z] and "look" [x,y,z]')
     checks = spec.get('checks', {})
-    for prop_name in checks.get('sizes', {}):
-        p.need(prop_name in names, where, f'checks.sizes names "{prop_name}", which is not a prop')
+    for key in ('sizes', 'whole'):
+        for prop_name in checks.get(key, {}):
+            p.need(prop_name in names, where, f'checks.{key} names "{prop_name}", which is not a prop')
     return p
 
 
