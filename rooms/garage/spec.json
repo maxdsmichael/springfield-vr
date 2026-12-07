@@ -64,9 +64,10 @@
      ]},
 
     {"name": "ceiling bulb", "tag": "fixed", "behaviour": "lamp",
-     "note": "A bare bulb in a porcelain socket, with a pull chain. It has \"ceiling\" in its name, so it is the garage's light: the chain switches the room. The socket is the game's ceiling lamp, made small.",
-     "source": {"game": [[[-13.8, -0.3, 3.3], [-12.8, 0.7, 3.75]]]}, "colour": "#EFE9DA", "fit": {"x": 0.1}, "at": {"x": 3.8, "y": 3.0, "z": "ceiling"},
+     "note": "A bare bulb in a porcelain socket, with a pull chain. It has \"ceiling\" in its name, so it is the garage's light: the chain switches the room. The square plate on the ceiling is a small game block made flat (the game's ceiling lamp, made this small, was 400 faces); the porcelain socket, brass, bulb and chain are added.",
+     "source": {"game": [[[-2.98, -1.55, 0.88], [-2.93, -1.52, 0.93]]]}, "colour": "#EFE9DA", "fit": {"x": 0.1, "y": 0.1, "z": 0.015}, "at": {"x": 3.8, "y": 3.0, "z": "ceiling"},
      "add": [
+       {"name": "lamp socket porcelain", "shape": "round", "axis": [0, 0, 1], "box": [[3.77, 2.97, 2.365], [3.83, 3.03, 2.386]], "colour": "#EFE9DA"},
        {"name": "lamp socket brass", "shape": "round", "axis": [0, 0, 1], "box": [[3.784, 2.984, 2.36], [3.816, 3.016, 2.4]], "colour": "#C9A43A"},
        {"name": "ceiling bulb glass", "shape": "ball", "box": [[3.765, 2.965, 2.27], [3.835, 3.035, 2.37]], "colour": "#FFF4C8"},
        {"name": "moving pull chain", "shape": "ball", "box": [[3.8375, 2.9875, 1.93], [3.8625, 3.0125, 1.955]], "colour": "#C9A43A", "button": {"push": [0, 0, -1], "travel": 0.045}},
@@ -98,13 +99,13 @@
      ]},
 
     {"name": "wrench", "tag": "grabbable", "material": "metal", "mass": 0.3, "colour": "#B8C0C6",
-     "note": "A spanner hanging on the pegboard: a ring at the top, an open jaw at the bottom. The game has none, so the handle is a game pole made flat and thin, and the ends are added and joined to it.",
-     "source": {"game": [[[-15.9, -2.92, 0.6], [-15.8, -2.82, 1.5]]], "min_span": 0.5}, "fit": {"x": 0.016, "y": 0.006, "z": 0.14}, "at": {"x": 3.62, "y": 5.799, "z": {"bottom": 1.37}},
+     "note": "A combination spanner hanging on the pegboard: a ring at the top, an open jaw at the bottom, a flat straight handle between. The game has none, so the handle is a small game block made flat, and the ends are added and joined to it.",
+     "source": {"game": [[[-2.35, 7.49, 1.26], [-2.26, 7.53, 1.3]]]}, "fit": {"x": 0.022, "y": 0.006, "z": 0.11}, "at": {"x": 3.62, "y": 5.799, "z": {"bottom": 1.4}},
      "add": [
-       {"name": "wrench ring", "shape": "ring", "axis": [0, 1, 0], "hole": 0.55, "box": [[3.595, 5.795, 1.5], [3.645, 5.803, 1.55]], "colour": "#B8C0C6"},
-       {"name": "wrench jaw west", "shape": "box", "box": [[3.598, 5.795, 1.33], [3.61, 5.803, 1.375]], "colour": "#B8C0C6"},
-       {"name": "wrench jaw east", "shape": "box", "box": [[3.63, 5.795, 1.33], [3.642, 5.803, 1.375]], "colour": "#B8C0C6"},
-       {"name": "wrench jaw back", "shape": "box", "box": [[3.598, 5.795, 1.362], [3.642, 5.803, 1.378]], "colour": "#B8C0C6"}
+       {"name": "wrench ring", "shape": "ring", "axis": [0, 1, 0], "hole": 0.5, "box": [[3.596, 5.795, 1.505], [3.644, 5.803, 1.553]], "colour": "#B8C0C6"},
+       {"name": "wrench head", "shape": "round", "axis": [0, 1, 0], "box": [[3.592, 5.795, 1.352], [3.648, 5.803, 1.408]], "colour": "#B8C0C6"},
+       {"name": "wrench jaw west", "shape": "box", "box": [[3.592, 5.795, 1.33], [3.608, 5.803, 1.38]], "colour": "#B8C0C6"},
+       {"name": "wrench jaw east", "shape": "box", "box": [[3.632, 5.795, 1.33], [3.648, 5.803, 1.38]], "colour": "#B8C0C6"}
      ]},
 
     {"name": "garden tool rack", "tag": "fixed",
@@ -116,8 +117,8 @@
      "source": {"game": [[[16.95, -9.0, -0.15], [18.2, -7.5, 0.9]]]}, "fit": {"z": 0.95}, "at": {"y": 5.2, "flush": "east"}},
 
     {"name": "garden hose", "tag": "fixed",
-     "note": "The game's coiled hose on its tap.",
-     "source": {"game": [[[17.7, -7.4, 1.2], [18.25, -6.4, 2.4]]]}, "fit": {"z": 0.8}, "at": {"y": 1.2, "flush": "east", "z": {"centre": 1.5}}}
+     "note": "The game's coiled hose on its tap, less its middle loop of three (576 faces nobody sees between the other two).",
+     "source": {"game": [[[17.7, -7.4, 1.2], [17.97, -6.4, 2.4]], [[18.02, -7.4, 1.2], [18.25, -6.4, 2.4]], [[17.97, -7.4, 2.2], [18.02, -6.4, 2.4]]]}, "fit": {"z": 0.8}, "at": {"y": 1.2, "flush": "east", "z": {"centre": 1.5}}}
   ],
   "cameras": [
     {"name": "1-from-the-house-door", "eye": [0.7, 4.6, 1.6], "look": [3.6, 0.3, 0.9]},
