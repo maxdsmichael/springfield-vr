@@ -312,6 +312,9 @@ func _switches_flat() -> void:
 			var back := box.position[thin] if side > 0.0 else box.end[thin]   # the face away from the front
 			flat = flat or (not hit.is_empty() and absf(hit.position[thin] - back) < 0.005)
 		check("the light switch in %s lies flat on its wall" % switch.room.name, thin != Vector3.AXIS_Y and flat)
+
+
+# The player's own hand on the house's own curtains.
 func _curtains() -> void:
 	await _frames(72 * 3)   # just hung, they are still swinging
 	for cloth: Cloth in get_tree().get_nodes_in_group(Holdable.GROUP).filter(func(h): return h is Cloth and not h.rag):
