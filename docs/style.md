@@ -25,6 +25,21 @@ The look is the classic show, seasons 3 to 8: flat colours and even ink lines. E
 
 Provisional, like the rest: the show never shows this room clearly.
 
+### Rumpus room
+
+Sampled from a season 1 to 5 frame of the room (the punching bag in front of the toy box), then brightened by the same step that takes that frame's pink to the house's own pink (×1.18), because video frames come out darker than the show's paint.
+
+| Where | Colour | Sampled | Note |
+|---|---|---|---|
+| Walls | `#E889B8` | `#C5749C` | a little more violet than the house's pink |
+| Skirting | `#CE748F` | `#AF6279` | |
+| Carpet | `#077240` | `#066136` | green, not the house's teal |
+| Ceiling | `#F2BED8` | | a lighter step of the walls |
+| Punching bag | `#94CAB7` | `#7DAB9B` | pale grey-green |
+| Its rope and straps | `#8C221E` | `#771D19` | dark red |
+| Toy box | `#75BF1B`, base `#579121` | `#63A217`, `#4A7B1C` | lime green |
+| Toy box spots | `#496136` | `#3E522E` | dark olive |
+
 Props keep the game palette's colours unless a spec repaints them. These picks are provisional. Samples from clean season 3–8 frames should replace them, and a PR doing that is welcome.
 
 ## Lines
