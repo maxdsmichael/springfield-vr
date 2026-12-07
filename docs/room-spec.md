@@ -17,9 +17,9 @@ Metres. The origin is the room's **inside south-west corner at floor level**. **
 | `wall_thickness` | yes | usually `0.12` |
 | `skirting` | yes | `{"height": 0.10, "depth": 0.015}` |
 | `offset` | | `[x, y]`: where the room's south-west corner is in the house. Default `[0, 0]`. A third number is the height of its floor, for a room on another floor: upstairs is `2.74`, the basement `-2.74` |
-| `colours` | yes | `wall`, `skirting`, `floor`, `ceiling`, `sky` (through windows), `beyond` (the placeholder behind arches), as `#RRGGBB`. Add `floor2` with `floor_tiles` and `cabinet`, `kick`, `door`, `knob` with `cupboards` |
+| `colours` | yes | `wall`, `skirting`, `floor`, `ceiling`, `sky` (through windows), `beyond` (the placeholder behind arches), as `#RRGGBB`. Add `floor2` with `floor_tiles`, `cabinet`, `kick`, `door`, `knob` with `cupboards`, and `door`, `knob` with a door in a doorway |
 | `floor_tiles` | | tile size for a chequered floor in `floor` and `floor2` |
-| `openings` | yes | windows, arches and square openings, below |
+| `openings` | yes | windows, arches and square openings, and doors in them, below |
 | `stairs` | | flights of stairs going up from this room, below |
 | `floor_holes` | | `[[[x, y], [x, y]], ...]`: rectangles left out of the floor, where stairs come up from the room below |
 | `textures` | | redrawn pictures, below |
@@ -37,7 +37,34 @@ Colours come from [style.md](style.md). Don't invent new ones for a single room.
 {"name": "kitchen arch", "wall": "east", "type": "arch", "from": 3.3, "width": 1.2, "height": 2.1, "open": true}
 ```
 
-`from` is the distance along the wall from its west end (north and south walls) or its south end (east and west walls). A window shows sky behind it. An arch has a half-round top. `"type": "square"` is an opening with a flat top, as wide as you like: a stairwell, a garage door. Until the room beyond it is built, an arch or a square opening shows a plain alcove; set `"open": true` once the next room exists.
+`from` is the distance along the wall from its west end (north and south walls) or its south end (east and west walls). A window shows sky behind it. An arch has a half-round top. `"type": "square"` is an opening with a flat top, as wide as you like: a stairwell, a garage door. Until the room beyond it is built, an arch or a square opening shows a plain alcove; set `"open": true` once the next room exists. An open opening must meet one of the same type, width and height in the room beyond, through the two walls; `tools/validate.py` says so if it doesn't.
+
+### Doors
+
+```json
+{"name": "bathroom door", "wall": "south", "type": "square", "from": 1.0, "width": 0.82, "height": 2.03, "open": true,
+ "door": {"hinge": "west", "opens": "in", "max": 100, "start": 0, "lock": true}}
+```
+
+`"door"` on a `square` or an `arch` opening hangs a real door in it. A square opening gets a flat-topped door, an arch a round-topped one. The build makes:
+
+- **A frame**: a casing 7 cm wide round the opening on both faces of the wall, and a lining inside it, in the room's `skirting` colour.
+- **The door**, on a hinge (docs/interactions.md, "Doors"), in the `door` colour. It sits flush with the face it opens toward, so it swings clear of its frame.
+- **A round knob on each face**, 0.95 m up, 6.5 cm from its free edge, in the `knob` colour. A hand takes the door by a knob, or by its free edge while it stands open.
+- **With `"lock": true`, a thumb-turn** 15 cm above the knob on this room's side: upright is open, a quarter turn is locked. A locked door that is shut stays shut. Use it for the front door's deadbolt and the bathrooms.
+
+| Key | Meaning |
+|---|---|
+| `hinge` | the end of the opening it hangs from: `west` or `east` on a north or south wall, `south` or `north` on an east or west wall |
+| `opens` | `in` (default): it swings into this room. `out`: into the room beyond |
+| `max` | how far it opens, in degrees. Default 100, at most 160, where it would meet the wall |
+| `start` | how far open it stands at the start and after "Tidy the room", in degrees. Default 0, shut |
+| `lock` | `true` for a thumb-turn lock on this room's side |
+| `colour`, `knob`, `frame` | which of the room's `colours` to paint the door, its knobs and its frame. Default `door`, `knob`, `skirting` |
+
+The door belongs to the room whose spec declares it, and "this room's side" is that room's. The room beyond keeps a plain opening of the same size, without a `door`; `tools/validate.py` checks the two match. A door that opens `out` swings into the room beyond, so keep the floor there clear of props. The doorway runs through both rooms' walls, which stand back to back, and the frame lines all of it. Until the room beyond is built, the door opens onto the plain alcove, and `open` means what it always does: the door doesn't change it.
+
+Names: an opening called `bathroom door` makes `bathroom door frame`, the door itself `bathroom door door`, its knobs `bathroom door knob` and `bathroom door knob beyond`, and `bathroom door lock`. So call the opening for the room beyond (`bathroom`), not `door`. The gym's is called `gym`.
 
 ## Stairs
 

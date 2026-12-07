@@ -61,6 +61,8 @@ Each kind of holdable extends the base and moves its part while `holder` is set.
 | Knob | twists against a spring and clicks to the next position. One with two stops (a tap handle) turns with the hand instead | `"knob"` on a moving part in the spec | `turned(steps)` |
 | Cloth | real cloth (a soft body): hangs in folds, gives to hands and thrown things, can be taken by any spot. A `curtain` stays on its rail and never swings back through what it hangs in front of; a `rag` comes off when taken or knocked | `"cloth"` on a moving part in the spec | |
 
+| Door | a Hinge in a doorway, taken by a knob or by its free edge while open. It clicks when it latches, creaks when swung fast, stops the walking body while shut, and is pushed aside by it while open. A thumb-turn lock keeps it shut (`godot/lib/interact/door.gd`) | `"door"` on an opening in the spec | `locked()` |
+
 | Swinging | a body on a joint that hangs from its top or stands on its foot: a ceiling lamp, a hanging basket, the leaves of a plant. Hands and thrown things set it swinging, a hand can take it and bend it aside, and it settles back by itself | `"swings"` on a prop or a moving part in the spec | |
 
 Four more things a kind of holdable can say about itself (`holdable.gd`):
@@ -99,6 +101,7 @@ Physics layers, in `godot/lib/layers.gd`:
 | 1 `WORLD` | walls, floors, ceilings, the ground | (nothing: it stands still) |
 | 2 `FURNITURE` | one box per prop | (nothing) |
 | 3 `STEPS` | the slope over a flight of stairs, for the body | (nothing) |
+| 4 `DOORS` | doors in doorways, for the body (they are on `MOVING` too) | (nothing) |
 | 12 `HAND_WORLD` | the exact shape of everything fixed | (nothing) |
 | 13 `ITEMS` | loose things | `WORLD`, `HAND_WORLD`, `ITEMS`, `MOVING` |
 | 14 `MOVING` | doors and other things on a joint | `ITEMS`, `HANDS` |
@@ -106,7 +109,17 @@ Physics layers, in `godot/lib/layers.gd`:
 
 A door knocks loose whatever it swings into, and pushes it: a chair left in front of the fridge is shoved aside. A hand that has just let go of a door passes through it until it is clear, so drawing your hand back doesn't drag the door along.
 
-A door doesn't bump into walls or other doors: its joint's limits stop it, which is cheaper and can't jam. A latched door is frozen: it costs nothing and only a hand opens it.
+A door doesn't bump into walls or other doors: its joint's limits stop it, which is cheaper and can't jam. A latched door is frozen: it costs nothing and only a hand opens it. A hinge that is latched, or standing open at rest, does no work each frame.
+
+### Doors
+
+A door in a doorway is a `Door` (`godot/lib/interact/door.gd`): a Hinge with a few things more, all from the spec ([room-spec.md](room-spec.md), "Doors").
+
+- **Taken by its knob.** A hand within reach of either knob takes it. While it stands open, its free edge is a handle too. A hand on the thumb-turn takes the thumb-turn.
+- **It and the body.** The door is also on the `DOORS` layer, which the walking body always feels. Shut and latched, it stops you like a wall, and you can't lean through it. Open, it is a body on a joint, so walking into it pushes it aside (XR Tools pushes what it bumps), and swung into you it stops at you. You are never shut in: it can't latch while you stand in its way.
+- **Sounds.** `door_latch` when it latches, `door_creak` once each time it swings faster than about 70 degrees a second, `door_rattle` when the knob of a locked door is tried, and `knob_chunk` when the thumb-turn reaches either stop.
+- **The lock** is a `Knob` with two stops, `[0, 90]`, riding on the door. Turned past halfway, `locked()` is true, and a shut door won't open: the hand holds the knob and nothing moves. Unlocked while the hand is still on it, the door comes with the hand at once.
+- **Tidy the room** puts it back at its `start` angle, unlocked.
 
 ### Water
 
@@ -228,6 +241,12 @@ Check these in the headset after changing anything about grabbing. They describe
 - A ceiling lamp's chain darkens and lights the whole room, as a light switch does. A lit lamp stays bright in a dark room.
 - Throw something at the chain or the button: it works it. At the shade: nothing. "Tidy the room" puts each lamp back as it started.
 
+**Doors**
+- Take a door by its knob and swing it: it follows the hand and stops at its `max`. Let go nearly shut and it closes itself with a click.
+- Swing it hard: it creaks once. Throw something at an open door: it swings.
+- Walk into a shut door: it stops you. Walk into an open one: it gives way.
+- Turn the thumb-turn a quarter: the shut door won't open, and its knob rattles. Turn it back and it opens. "Tidy the room" shuts and unlocks it.
+
 **Light switches**
 - Touch one with a fingertip, or throw something at it: the room goes dark, or light again. The TV picture stays bright. The plate turns over, outline and all.
 
@@ -246,7 +265,7 @@ Check these in the headset after changing anything about grabbing. They describe
 - `python tools/test_godot.py` runs two tests in Godot, and `python -m unittest discover tools` runs them too when Godot is set up:
   - `godot/tests/test_interact.gd` checks each shared part alone, with fake hands in real physics. Add a check there for every new kind of holdable.
   - `godot/tests/test_house.gd` drives the built house: it lifts the record lid, pulls a sleeve from the album and a disc from the sleeve, plays it, opens the fridge, lifts a chair and turns a TV knob. Add to it when a behaviour gains something a hand does. Then it runs each room's own test, `godot/tests/rooms/<room>.gd` ([how to write one](../godot/tests/rooms/README.md)): that is where a room's own doors, drawers and buttons are walked through.
-- **The gym** (`rooms/gym/`) is a small test room: two cupboards (hinges), a block and a brick to carry and throw, three steps up to a platform, a floor lamp with a push button and a ceiling lamp with a pull chain. It should have one of each shared part, and still lacks a knob, a swinging thing, cloth and a tap. It isn't part of the house and loads alone:
+- **The gym** (`rooms/gym/`) is a small test room: two cupboards (hinges), a block and a brick to carry and throw, three steps up to a platform, a floor lamp with a push button, a ceiling lamp with a pull chain, and a door with a lock in its south wall, which opens outward onto an alcove. `test_interact.gd` loads the built gym to check its door, so build the gym (`python tools/build.py gym`) after changing how doors are built. It should have one of each shared part, and still lacks a knob, a swinging thing, cloth and a tap. It isn't part of the house and loads alone:
   - on a PC: `godot --path godot -- --gym`
   - on the Quest: put an empty file called `gym` in the app's folder on the headset, beside `episodes` and `music`. Remove it to get the house back.
 
