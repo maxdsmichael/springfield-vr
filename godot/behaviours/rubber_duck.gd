@@ -6,8 +6,9 @@
 #   - floating. Lying in water (a bath, a basin: any lib/vessel.gd), it bobs up to sit on the surface,
 #     turns itself upright and drifts slowly to a stop; as the water drains it goes down with it.
 #
-# It costs nothing while the duck is dry: four times a second it asks whether it is in some water, and
-# only while it is does it work each physics step.
+# It costs nothing while the duck lies dry anywhere but in a tub or a basin. Let go, knocked, or lying in
+# an empty tub (which may fill round it), four times a second it asks whether it is in some water; come
+# to rest anywhere else, it stops asking. Only while it floats does it work each physics step.
 extends Node3D
 
 const DRAFT := 0.03        # metres of the duck under the water as it floats
@@ -23,6 +24,7 @@ var body: RigidBody3D
 var water: Vessel           # the water it floats on, or null
 var squeaks := 0            # for the room's test
 var _quiet_until := 0.0
+var _look: Timer           # asks four times a second whether it is in water, only while it might be
 
 
 func setup(prop: Node3D, _main: Node) -> void:
@@ -35,12 +37,28 @@ func setup(prop: Node3D, _main: Node) -> void:
 	body.body_entered.connect(func(_other):
 		if carried.holder == null and carried._moving.length() >= SQUEAKS_AT:
 			squeak())
-	var look := Timer.new()
-	look.wait_time = 0.25
-	look.autostart = true
-	look.timeout.connect(_look_for_water)
-	add_child(look)
+	carried.released.connect(func(_hand): _wake())
+	carried.hit.connect(func(_by, _at, _speed): _wake())
+	body.sleeping_state_changed.connect(func():
+		if not body.sleeping:
+			_wake())
+	_look = Timer.new()
+	_look.wait_time = 0.25
+	_look.timeout.connect(_look_for_water)
+	add_child(_look)
 	set_physics_process(false)
+
+
+# Start asking whether it is in water: it was let go, knocked, or stirred.
+func _wake() -> void:
+	if _look.is_inside_tree() and _look.is_stopped() and water == null:
+		_look.start()
+
+
+# Whether it is watching for water now (for the room's test). It isn't while held, broken or floating,
+# nor once it has come to rest away from every tub and basin.
+func watching() -> bool:
+	return not _look.is_stopped()
 
 
 func squeak() -> void:
@@ -60,11 +78,18 @@ func _bottom() -> float:
 # Is it over some water, low enough to be in it? Then it floats.
 func _look_for_water() -> void:
 	if water or carried.holder or carried.broken:
+		_look.stop()
 		return
+	var in_one := false   # lying in a tub or basin, wet or dry
 	for vessel: Vessel in get_tree().get_nodes_in_group(Vessel.GROUP):
-		if vessel.water > 0.5 and _over(vessel) and _bottom() < vessel.surface().y + 0.01:
-			_float_on(vessel)
-			return
+		if _over(vessel):
+			in_one = true
+			if vessel.water > 0.5 and _bottom() < vessel.surface().y + 0.01:
+				_look.stop()
+				_float_on(vessel)
+				return
+	if not in_one and (body.sleeping or body.freeze):
+		_look.stop()
 
 
 func _over(vessel: Vessel) -> bool:
@@ -89,6 +114,7 @@ func _physics_process(dt: float) -> void:
 	if carried.holder or carried.broken or water.water <= 0.5 or not _over(water):
 		water = null
 		set_physics_process(false)
+		_wake()   # left in the empty tub, or lifted out: watch until it comes to rest
 		return
 	var under := water.surface().y - _bottom()   # how deep its bottom is under the surface
 	if under <= 0.0:
@@ -108,3 +134,4 @@ func _physics_process(dt: float) -> void:
 func tidy() -> void:
 	water = null
 	set_physics_process(false)
+	_look.stop()
