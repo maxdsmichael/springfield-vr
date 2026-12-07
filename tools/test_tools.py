@@ -126,6 +126,19 @@ class Validate(unittest.TestCase):
         self.assertTrue(any('tag must be' in p for p in problems))
         self.assertTrue(any('unknown key "colur"' in p for p in problems))
 
+    def test_a_spin_is_checked(self):
+        spec = json.loads((validate.ROOMS / 'gym' / 'spec.json').read_text(encoding='utf-8'))
+        wheel = next(prop for prop in spec['props'] if prop['name'] == 'wheel')
+        problems = validate.Problems()
+        validate.check_prop(problems, 'wheel', wheel, validate.load_models(), spec)
+        self.assertEqual(list(problems), [])
+        part = next(q for q in wheel['add'] if 'spin' in q)
+        part['spin'] = {'axis': [0, 0, 0], 'speed': 2}
+        part['name'] = 'wheel'
+        validate.check_prop(problems, 'wheel', wheel, validate.load_models(), spec)
+        self.assertTrue(any('spin needs "axis"' in p for p in problems))
+        self.assertTrue(any('a part that spins must be a "moving " part' in p for p in problems))
+
     def test_stairs_too_steep_to_walk_are_reported(self):
         spec = json.loads((validate.ROOMS / 'front-hall' / 'spec.json').read_text(encoding='utf-8'))
         self.assertEqual(validate.check_room('front-hall', {}), [])

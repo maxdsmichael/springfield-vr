@@ -122,7 +122,7 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
     p.need(len(names) == len(set(names)), where, 'two parts have the same name')
     for part in prop.get('add', []):
         pw = f'{where} add "{part.get("name")}"'
-        check_keys(p, pw, part, {'name', 'shape', 'box', 'colour'}, {'axis', 'mark', 'hinge', 'slide', 'knob', 'button', 'loose', 'swings', 'cloth',
+        check_keys(p, pw, part, {'name', 'shape', 'box', 'colour'}, {'axis', 'mark', 'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth',
                                                                      'material', 'mass', 'pivot', 'on', 'span', 'vessel', 'rail'})
         p.need(part.get('shape') in ('box', 'round', 'ball'), pw, 'shape must be "box", "round" or "ball"')
         p.need(HEX.match(str(part.get('colour'))), pw, 'colour must look like #A1B2C3')
@@ -133,13 +133,14 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         added = 'shape' in part
         pw = f'{where} {"add" if added else "split"} "{part.get("name")}"'
         if not added:
-            check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'pieces', 'project', 'colour', 'hinge', 'slide', 'knob', 'button', 'loose', 'swings', 'cloth',
+            check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'pieces', 'project', 'colour', 'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth',
                                                'material', 'mass', 'pivot', 'on', 'span', 'remove', 'vessel', 'rail'})
-            p.need(part.get('remove', True) is True and not ('remove' in part and set(part) & {'hinge', 'slide', 'knob', 'button', 'loose', 'swings', 'cloth', 'colour', 'project'}),
+            p.need(part.get('remove', True) is True and not ('remove' in part and set(part) & {'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth', 'colour', 'project'}),
                    pw, '"remove": true takes the faces away, and goes with nothing but how to choose them')
         check_matter(p, pw, part)
         check_vessel(p, pw, part)
-        p.need(all(key not in part for key in ('pivot', 'span')) or 'swings' in part, pw, '"pivot" and "span" go with "swings"')
+        p.need('span' not in part or 'swings' in part, pw, '"span" goes with "swings"')
+        p.need('pivot' not in part or 'swings' in part or 'spin' in part, pw, '"pivot" goes with "swings" or "spin"')
         p.need('on' not in part or 'swings' in part or 'cloth' in part, pw, '"on" goes with "swings" or "cloth"')
         p.need('pivot' not in part or is_point(part['pivot']), pw, '"pivot" is a point [x,y,z]')
         p.need('rail' not in part or (part.get('cloth') == 'rag' and is_box(part['rail'])), pw,
@@ -150,8 +151,8 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
                '"on" names another part of this prop (for a part that swings: one that swings too)')
         p.need(part.get('swings', 'down') in ('down', 'up'), pw, '"swings" must be "down" (it hangs) or "up" (it stands)')
         p.need(part.get('cloth', 'curtain') in ('curtain', 'rag'), pw, '"cloth" must be "curtain" (it stays hung) or "rag" (it comes off)')
-        p.need(sum(key in part for key in ('hinge', 'slide', 'knob', 'button', 'loose', 'swings', 'cloth')) <= 1, pw,
-               'a part is one of: hinge, slide, knob, button, loose, swings, cloth')
+        p.need(sum(key in part for key in ('hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth')) <= 1, pw,
+               'a part is one of: hinge, slide, spin, knob, button, loose, swings, cloth')
         if 'button' in part:
             k = part['button']
             p.need(isinstance(k, dict) and set(k) <= {'push', 'travel'} and is_point(k.get('push')) and is_number(k.get('travel', 0.012)),
@@ -179,6 +180,12 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
                    and is_number(k.get('max')) and k['max'] > 0 and is_number(k.get('inside', 0)) and k.get('inside', 0) >= 0,
                    pw, 'slide needs "axis" [x,y,z], the way it opens, and "max", how far in metres ("inside" in metres is optional)')
             p.need(str(part.get('name', '')).startswith('moving '), pw, 'a part with a slide must be a "moving " part')
+        if 'spin' in part:
+            k = part['spin']
+            p.need(isinstance(k, dict) and set(k) <= {'axis', 'drag', 'click'} and is_point(k.get('axis')) and any(k['axis'])
+                   and is_number(k.get('drag', 0.5)) and k.get('drag', 0.5) >= 0 and isinstance(k.get('click', ''), str),
+                   pw, 'spin needs "axis" [x,y,z], the line it turns about ("drag", how quickly it slows, and "click", a sound name, are optional)')
+            p.need(str(part.get('name', '')).startswith('moving '), pw, 'a part that spins must be a "moving " part')
         p.need(NAME.match(str(part.get('name', ''))), pw, 'name must be lower case letters, digits, spaces or dashes')
         p.need(part.get('pieces', True) in (True, 'whole'), pw, '"pieces" is true (centre inside) or "whole" (wholly inside)')
         p.need(not part.get('pieces') or all(set(c) == {'box'} for c in part.get('any', [{'box': part.get('box')}])), pw,

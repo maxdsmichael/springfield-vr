@@ -98,6 +98,14 @@ func _add_interactions(node: Node3D) -> void:
 			var low := Vector3(b[i], b[i + 2], -b[i + 4])
 			boxes.append(AABB(low, Vector3(b[i + 3], b[i + 5], -b[i + 1]) - low))
 		slide.build(Vector3(s[0], s[2], -s[1]), s[3], s[4], boxes, _solids)
+	elif info.has("spin"):
+		var s: Array = info.spin   # the axis it turns about, and its drag
+		var spin := Spin.new()
+		spin.drag = s[3]
+		spin.click = info.get("click", "")
+		node.add_child(spin)
+		var p: Array = info.get("pivot", [0.0, 0.0, 0.0])   # a point on its axle, in the part's frame; default its middle
+		spin.build(Vector3(s[0], s[2], -s[1]), Vector3(p[0], p[2], -p[1]), _solids)
 	elif info.has("knob"):
 		var k: Array = info.knob
 		var knob := Knob.new()
@@ -206,7 +214,7 @@ func _add_collision(mi: MeshInstance3D) -> void:
 	var kind: String = info.get("kind", "prop")
 	if kind == "sky":
 		return
-	if info.has("hinge") or info.has("slide") or info.has("swings") or info.has("cloth") or _loose(info):   # a door, a drawer, a hanging lamp, a curtain or a loose thing has a body of its own
+	if info.has("hinge") or info.has("slide") or info.has("spin") or info.has("swings") or info.has("cloth") or _loose(info):   # a door, a drawer, a wheel, a hanging lamp, a curtain or a loose thing has a body of its own
 		return
 	if kind == "part" and (extras(mi.get_parent()).has("swings") or _loose(extras(mi.get_parent()))):   # it rides on a thing that moves
 		return

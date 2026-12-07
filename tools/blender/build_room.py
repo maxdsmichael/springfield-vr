@@ -17,6 +17,7 @@ Every object carries custom properties that end up as glTF extras, which the app
     closed     true for shut boxes (a fridge, a cupboard): hands meet one solid box, not the exact shell
     hinge, swing, door, handle   a door in a doorway: its hinge line, how far it opens, where it starts, its knobs
     slide, shapes   a drawer or a sliding door: the way it runs, how far, how much is hidden when shut; the boxes it is made of
+    spin, click, pivot   a part that turns freely: its axis and drag, its ratchet's sound, a point on its axle
     behaviour  the godot/behaviours/<name>.gd script that runs this prop, if any
 """
 import json
@@ -433,7 +434,7 @@ def link_part(scene, ob, piece: dict, prop: dict, part) -> None:
             child[key] = piece[key]
     if 'rail' in piece:              # the bar a rag is folded over, in the part's own frame (godot/lib/interact/cloth.gd)
         child['rail'] = [c for p in piece['rail'] for c in Vector(p) - origin - centre]
-    if 'pivot' in piece:             # the point it swings about, in the part's own frame
+    if 'pivot' in piece:             # the point it swings or spins about, in the part's own frame
         child['pivot'] = list(Vector(piece['pivot']) - origin - centre)
     if 'knob' in piece:              # the axis it turns about, and the degrees between positions (godot/lib/interact/knob.gd)
         child['knob'] = [*piece['knob']['axis'], piece['knob'].get('detent', 30), *piece['knob'].get('turns', [])]
@@ -447,6 +448,10 @@ def link_part(scene, ob, piece: dict, prop: dict, part) -> None:
         child['swing'] = [h.get('min', 0), h['max']]
     if 'slide' in piece:
         slide_extras(child, piece['slide'])
+    if 'spin' in piece:              # the axis it turns freely about, how quickly it slows, its ratchet's click (godot/lib/interact/spin.gd)
+        child['spin'] = [*piece['spin']['axis'], piece['spin'].get('drag', 0.5)]
+        if 'click' in piece['spin']:
+            child['click'] = piece['spin']['click']
 
 
 def slide_extras(ob, s: dict) -> None:
