@@ -376,6 +376,19 @@ func show_ink(silhouette: float, line_width: float) -> void:
 # would shade it. With the lights off everything in the room is painted darker and a little blue, as
 # rooms look by day with the lights out. Things that glow by themselves (the TV picture) are left alone.
 func light(room: Node3D, on: bool) -> void:
+	_paint(room, Color.WHITE if on else LIGHTS_OFF)
+	lit.emit(room, on)
+
+
+# A room's lights turned down: `level` 1 is full, 0 as dark as off, and between is part way. A dimmer
+# knob uses it (behaviour "dimmer"). Any level above 0 counts as on, for the room's switches and lamps.
+func dim(room: Node3D, level: float) -> void:
+	_paint(room, LIGHTS_OFF.lerp(Color.WHITE, clampf(level, 0.0, 1.0)))
+	lit.emit(room, level > 0.0)
+
+
+# Every colour in the room, times `tint`.
+func _paint(room: Node3D, tint: Color) -> void:
 	var things := room.find_children("*", "MeshInstance3D", true, false)
 	for b in behaviours:   # and what the room's behaviours made themselves: records, a power cord
 		if b.get_meta("room") == room:
@@ -388,13 +401,12 @@ func light(room: Node3D, on: bool) -> void:
 			paints.append(mi.get_surface_override_material(i))
 		for paint in paints:
 			if paint is ShaderMaterial and paint.get_shader_parameter("tint") != null:   # a shader of ours that takes the room's light (cloth)
-				paint.set_shader_parameter("tint", Color.WHITE if on else LIGHTS_OFF)
+				paint.set_shader_parameter("tint", tint)
 			if not paint is BaseMaterial3D:
 				continue
 			if not paint.has_meta("lit"):
 				paint.set_meta("lit", paint.albedo_color)
-			paint.albedo_color = paint.get_meta("lit") * (Color.WHITE if on else LIGHTS_OFF)
-	lit.emit(room, on)
+			paint.albedo_color = paint.get_meta("lit") * tint
 
 
 func tidy() -> void:
