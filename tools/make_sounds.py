@@ -133,6 +133,9 @@ if __name__ == '__main__':
     wood = random.Random(1989)
     write('slide_knock.wav', click(0.1, 190, 55, 0.25, wood))
     write('slide_shut.wav', after(click(0.09, 230, 50, 0.3, wood), click(0.03, 1250, 170, 0.25, wood), 0.02))
+    # A thing that spins freely ticks past a ratchet's teeth: a short, dry, bright tick. Its own random numbers too.
+    ratchet = random.Random(1907)
+    write('spin_click.wav', click(0.025, 2900, 240, 0.55, ratchet))
     for script in sorted((Path(__file__).resolve().parent / 'sounds').glob('*.py')):   # each room's own sounds
         print('running', script.name)
         runpy.run_path(str(script), run_name='__main__')
