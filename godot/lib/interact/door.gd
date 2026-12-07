@@ -7,6 +7,9 @@
 # shut it pulls itself closed and latches with a click; swung fast it creaks. Shut, it stops the body
 # like a wall; open, the body pushes it aside. Turn the thumb-turn and a shut door stays shut: the
 # knob rattles in the hand and nothing moves.
+#
+# Taken by a knob, the hand you see goes onto the knob, where your real hand is, not where the face of
+# the door stopped it. Pulled toward where you stand, it stops at you: it never shoves you.
 class_name Door
 extends Hinge
 
@@ -14,12 +17,15 @@ const KNOB := 0.028         # metres: the radius of a knob's ball. A hand that c
 const EDGE := 0.05          # metres: the strip along the free edge a hand can take an open door by
 const CREAK_SPEED := 1.2    # radians a second: a door swinging faster than this creaks...
 const QUIET_SPEED := 0.4    # ...once, until it has slowed below this
+const KNOB_GRIP := 0.15     # metres: a hand whose grip is this near a knob as it takes the door goes onto the knob
 
 var start := 0.0            # radians: how far open it stands at the start, and after tidying
 var knobs: Array[Node3D] = []   # the round knobs on its faces, which ride on the leaf
 var lock: Knob              # the thumb-turn on this room's side, or null
 var _edge := AABB()         # the free edge, in the leaf's own frame
 var _creaks := true
+var _you: XRToolsPlayerBody # the walking body of the person holding it, once found (Player.body)
+var _you_side := 0.0        # which face of the door you are on: +1 or -1, 0 if not in its swing
 
 
 # After build(): `open_degrees` is how far open it starts. The knobs are the leaf's children marked
@@ -69,6 +75,47 @@ func reach(point: Vector3) -> float:
 	for k in knobs:
 		nearest = minf(nearest, maxf(0.0, point.distance_to(k.global_position) - KNOB))
 	return nearest
+
+
+# Taken near a knob, the hand you see sits on it: its grip (Hands.GRIP) on the knob's ball. Reaching
+# for a shut door, the hand you see stops where its fingers meet the face, short of the knob.
+func grip_at(hand: Transform3D) -> Transform3D:
+	var grip := hand * Hands.GRIP
+	var nearest: Node3D = null
+	for k in knobs:
+		if nearest == null or k.global_position.distance_to(grip) < nearest.global_position.distance_to(grip):
+			nearest = k
+	if nearest == null or nearest.global_position.distance_to(grip) > KNOB_GRIP:
+		return hand
+	return hand.translated(nearest.global_position - grip)
+
+
+# Held, it stops at the body of whoever holds it rather than shoving them: XR Tools would move the
+# body out of the door's way, and your view with it. You are treated as a post as wide as your body,
+# standing where you stand, at the height of the door's middle.
+func _held_limit(want: float, a: float) -> float:
+	if _you == null and holder.get_parent() is Player:
+		_you = (holder.get_parent() as Player).body
+	if _you == null:
+		return want
+	var mid := body.global_transform * _box.get_center()
+	var p := Vector3(_you.global_position.x, mid.y, _you.global_position.z)
+	var gap := _box.size[_thin] * 0.5 + _you.player_radius + 0.03
+	if not _over_leaf(p, _you.player_radius):
+		_you_side = 0.0
+		return want
+	var now := _out_of_face(p, a)
+	if absf(now) >= gap:
+		_you_side = signf(now)
+	if _you_side == 0.0:
+		return want
+	var then := _out_of_face(p, want)
+	if _you_side * then >= gap or _you_side * then >= _you_side * now:   # clear of you there, or no nearer
+		return want
+	var stop := _angle_for(p, _you_side * gap, a)
+	if is_nan(stop) or (stop - a) * (want - a) <= 0.0:
+		return a
+	return stop if absf(stop - a) < absf(want - a) else want
 
 
 func _on_taken(c: XRController3D) -> void:
