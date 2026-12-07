@@ -12,10 +12,12 @@ extends Node3D
 
 const BRIM := 0.85    # a bath full on settles at this share of full: its overflow keeps it from spilling
 const NEARLY := 0.75  # ...and is this full after its "fills" seconds
+const SEEPS := 0.001  # with its taps shut, a bath's plug lets this share of its water away each second: half in about 12 minutes
 
 var water: Water
 var handles: Array[Knob] = []
 var basins: Array[Vessel] = []
+var overflows := 0.0   # a bath full on: the share of its water its overflow takes away each second. 0: no plug
 
 
 func setup(prop: Node3D, _main: Node) -> void:
@@ -43,12 +45,14 @@ func setup(prop: Node3D, _main: Node) -> void:
 
 
 # A bath has a plug in, but a real tap would take half an hour to fill one. So the water that falls in
-# counts for more, enough that a full stream brings it NEARLY full in `fills` seconds. Its overflow lets
-# a little away all the time, so it settles just under the brim instead of spilling, and once the taps
-# are shut it slowly empties again.
+# counts for more, enough that a full stream brings it NEARLY full in `fills` seconds. While the taps
+# run, its overflow takes away more the more there is, so it settles just under the brim instead of
+# spilling: full on or half on, half on only fills it slower. Once the taps are shut the water stays,
+# and the plug lets it away only very slowly (SEEPS).
 func _plug(basin: Vessel, fills: float) -> void:
-	basin.drains = -log(1.0 - NEARLY / BRIM) / fills
-	basin.gain = BRIM * basin.holds * basin.drains / Water.FULL
+	overflows = -log(1.0 - NEARLY / BRIM) / fills
+	basin.gain = BRIM * basin.holds * overflows / Water.FULL
+	basin.drains = SEEPS
 
 
 # Each handle full on gives a full stream; two half on, the same.
@@ -57,6 +61,9 @@ func _set_flow() -> void:
 	for knob in handles:
 		open += knob.angle / knob.high
 	water.flow = clampf(open, 0.0, 1.0)
+	if overflows > 0.0:   # a bath: the overflow takes as much as runs in once it is near the brim
+		for basin in basins:
+			basin.drains = maxf(SEEPS, overflows * water.flow)
 
 
 # Without a hand: the first handle full on, or every handle shut. For tests and dev shots.
