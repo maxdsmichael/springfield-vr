@@ -93,6 +93,16 @@ Sampled from clean frames of the episodes named (the median of a patch of flat c
 
 Provisional too: picked to the show's look (teal tile, a pedestal sink), not sampled from frames yet.
 
+### TV room additions
+
+| Where | Colour | Note |
+|---|---|---|
+| TV volume knob | `#3F8FD9` | blue, with an off-white mark `#F4F1E6` |
+| TV remote | `#3B3640` | dark plum plastic |
+| Remote buttons | `#E0402B`, `#F2D45C`, `#80C4C9` | power red, channel yellow, volume teal (the shower curtain's yellow, the tiles' teal) |
+
+Picked, not sampled.
+
 Props keep the game palette's colours unless a spec repaints them. These picks are provisional. Samples from clean season 3–8 frames should replace them, and a PR doing that is welcome.
 
 ## Lines

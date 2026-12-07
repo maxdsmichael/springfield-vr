@@ -63,7 +63,7 @@ Each kind of holdable extends the base and moves its part while `holder` is set.
 |---|---|---|---|
 | Hinge | swings about a line, between limits, on a real physics joint. Nearly shut, it closes itself and latches. One with `stays` set moves only in a hand, and a knock does nothing to it: a tap's spout | `"hinge"` on a moving part in the spec; every cupboard door has one | `opened`, `shut` |
 | Carried | a loose thing, pushed toward the hand by physics (R5), keeps its speed when thrown. Frozen where the room put it until first taken or struck | the tag `grabbable` on a prop or a box; a behaviour adds one to a body it makes itself | sends `hit` to what it strikes |
-| Knob | twists against a spring and clicks to the next position. One with two stops (a tap handle) turns with the hand instead | `"knob"` on a moving part in the spec | `turned(steps)` |
+| Knob | twists against a spring and clicks to the next position. One with two stops (a tap handle) turns with the hand instead. One with stops and `ticks` ticks softly (`knob_click`) and buzzes the hand at each of that many even steps, and still turns smoothly: a volume knob. `share()` is how far it is from its first stop to its second, 0 to 1 | `"knob"` on a moving part in the spec | `turned(steps)` |
 | Cloth | real cloth (a soft body): hangs in folds, gives to hands and thrown things, can be taken by any spot. A `curtain` hangs on rings that slide along its rail: pushed or pulled aside it gathers there and stays. It hangs 5 cm off what is behind it, so a hand knocks it back, and it stops the hand there. It faces into its room, toward the middle of the room's floor, so a curtain hung behind a deep pelmet (the living room's bay) still knows which side the room is. A `rag` comes off when taken or knocked | `"cloth"` on a moving part in the spec | `drawn`: a curtain's rings slid along its rail (the shower curtain rattles them) |
 
 | Door | a Hinge in a doorway, taken by a knob or by its free edge while open. It clicks when it latches, creaks when swung fast, stops the walking body while shut, and is pushed aside by it while open. A thumb-turn lock keeps it shut (`godot/lib/interact/door.gd`) | `"door"` on an opening in the spec | `opened`, `shut`, `locked()` |
@@ -182,6 +182,27 @@ A stream that could fall into several vessels falls into the smallest: the cup s
 
 **Behaviour `dimmer`** (`godot/behaviours/dimmer.gd`) is a round knob on the wall that turns a room's lights down in steps ([room-spec.md](room-spec.md), "Lamps"). The knob is a `Knob` with two stops: it turns with the hand and stays where it is left. The turn between the stops is shared into four steps; each step it passes ticks (`dimmer_click`) and paints the room darker with `house.dim`. At the far stop the lights are off, and the room's ceiling lamp goes out. "Tidy the room" turns it back to full. It does no work each frame: it listens to the knob's `turned`.
 
+### Volume
+
+A TV and a record player each have a volume knob: a Knob with two stops and `ticks`. Each `SpeakerFeed` has a volume on its out bus (`feed.loudness(db)`); at or below `SpeakerFeed.SILENT` (-60 dB) it is muted. `SpeakerFeed.volume_from(knob)` turns a knob into decibels: as the room starts it plays as recorded (0 dB), clockwise to its stop is 6 dB louder, and anticlockwise it fades evenly to silent at its other stop. "Tidy the room" puts it back as recorded.
+
+### The TV's remote
+
+`RemoteControl` (`godot/lib/remote_control.gd`) puts buttons on a Carried thing: `RemoteControl.make(thing, layout, house)`. Each button is a `PushButton` riding on it, pressed by a fingertip of the other hand. The trigger of the hand holding it presses the first button (power), once per pull, through `app.grabber.pulling_trigger`. Each press clicks and sends `pressed(key)`. The TV makes one on the `tv remote` lying in its room, with power, channel up and down, and volume up and down. It answers from up to 6 m away, as its own knobs do: a channel button switches it on, or steps the episode; a volume button turns its volume knob by one tick's worth.
+
+Its buttons are drawn under the remote, so they move with it. Like every button in a room, they rest while nobody is near the TV room: carry the remote far from it and its buttons do nothing until you come back.
+
+### Sitting
+
+**Behaviour `couch`** (`godot/behaviours/couch.gd`) lets you sit (decision R8). From the couch's own shape it finds the seat (the low, flat part along its front) and shares it into cushions about 0.5 m wide. Each cushion is a plain Holdable that never locks the hand, at priority -1, so a remote lying on the arm is taken first. Taking one calls `app.player.sit(eye, facing, stand)`:
+
+- The view fades out (`Player.SIT_FADE`, 0.3 s), the walking body is switched off, so the couch can't push you, and you are moved so your eyes are at the seat's eye point, 1.15 m over the floor and 0.2 m in front of where the back rises. You face the room's TV if it has one in front of you (`screen_middle()`), or straight out of the couch. Then it fades in.
+- Your real head still moves the view, so you can lean to the arm.
+- Push the stick, or move your head 0.65 m across the floor from where you sat, and you stand up: a fade, and you are on the floor 0.35 m in front of the seat, at the height you stood at before.
+- Snap turning does nothing while you sit.
+
+The seated height is the same however tall you are and whether you sit or stand in your real room. Sit down for real first: then the view moves no more than your head does.
+
 ### Cords
 
 `Cord` (`godot/lib/cord.gd`) draws a curly cord between two things: a tight coil at rest that stretches and sags as its ends part. `cord.join(phone, point, handset, point, colour)`, each point in that node's own frame. It is drawn, not simulated: it pulls on nothing.
@@ -244,6 +265,11 @@ No behaviour reads the squeeze any more. Don't write a new one that does.
 ### What must still work
 
 Check these in the headset after changing anything about grabbing. They describe how the props felt before the move, and `godot/tests/test_house.gd` walks through most of them with fake hands.
+
+**TV room** (`godot/tests/rooms/tv-room.gd`)
+- Take the TV's volume knob and twist your wrist clockwise: louder. Anticlockwise it ticks down to silent at its stop. It stays where you leave it. The record player's volume knob works the same on the records.
+- The remote lies on the couch's south arm. Pick it up. Press its buttons with a fingertip of the other hand: power, channel up and down, volume up and down. Each clicks, and the set's volume knob turns with the volume buttons. Pull the trigger of the hand holding it: power. Drop it: it lands and lies still.
+- Squeeze a hand on a couch cushion: the view fades and you sit there, eyes 1.15 m up, facing the TV, the remote's place in reach. Push the stick, or walk away in your real room: you stand up in front of the couch.
 
 **Fridge**
 - Take either door anywhere and swing it. It turns on the side away from the handle, up to about 115°.
@@ -383,4 +409,4 @@ Check these in the headset after changing anything about grabbing. They describe
   - on the Quest: put an empty file called `gym` in the app's folder on the headset, beside `episodes` and `music`. Remove it to get the house back.
 
   When you add a kind of holdable, add one to the gym.
-- **A picture from any spot**, with every door swung open if you like: `godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 --open`. Points are in house coordinates, like a spec's cameras; for upstairs, add 2.74 to the heights. `--open` also pulls every drawer most of the way out, and sets everything that spins turning. `--taps` turns every tap on, `--after 2` waits two seconds first, and `--gym` shows the gym. `--hold 5.63,4.3,0.97` puts the right hand at that point and squeezes, so you see how it holds what is there; `--turn 90,0,0` turns the hand first. `--hand 1.5,1.4,1.93` puts it there open instead, with its index fingertip on the point: a button, a pull chain or a light switch the fingertip is in is pushed, and stays pushed for the picture. With `--to 5,1.3,0` the hand then moves there over a second: how a hand pushes a curtain.
+- **A picture from any spot**, with every door swung open if you like: `godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 --open`. Points are in house coordinates, like a spec's cameras; for upstairs, add 2.74 to the heights. `--open` also pulls every drawer most of the way out, and sets everything that spins turning. `--taps` turns every tap on, `--after 2` waits two seconds first, and `--gym` shows the gym. `--hold 5.63,4.3,0.97` puts the right hand at that point and squeezes, so you see how it holds what is there; `--turn 90,0,0` turns the hand first. `--hand 1.5,1.4,1.93` puts it there open instead, with its index fingertip on the point: a button, a pull chain or a light switch the fingertip is in is pushed, and stays pushed for the picture. With `--to 5,1.3,0` the hand then moves there over a second: how a hand pushes a curtain. `--sit 3.7,1.25,0.3` sits you on the couch seat nearest that point, and the picture is from your eyes there (leave out `--eye`, give `--after 2`, and `--look` to aim it).

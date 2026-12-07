@@ -145,6 +145,7 @@ Smaller things a part can have:
 
 - **`"button": {"push": [x, y, z]}`** makes a moving part a button a fingertip pushes in. `push` is the way it goes in, in room axes; `travel` is how far, in metres (default 0.012). A long travel makes a lever (the toaster's is 0.04). The prop's behaviour says what a press does.
 - **`"turns": [0, 90]`** inside a `knob` gives it two stops, in degrees either side of where it starts: a tap handle. Between them it turns with the hand, and stays where you leave it. Without `turns` a knob clicks round from position to position.
+- **`"ticks": 10`** inside a `knob` with `turns` makes it tick softly each time it passes one of that many even steps between its stops, and buzz the hand a little. It still turns smoothly in between. A volume knob has it.
 - **`"on": "<part name>"`** on cloth hangs it on another moving part of the prop, so it goes where that part goes: the rag on the oven door. On any other part (not one that swings) it names a part with a `hinge`, a `slide` or a `spin` listed before it, and the part rides on that one: a knob on a door, a handle on a drawer.
 - **`"door"` in a `hinge`** (`"hinge": {"line": ..., "max": 100, "door": 0}`) makes the part a door like a doorway's (`godot/lib/interact/door.gd`): it stops the walking body while shut, latches with a click, creaks when swung fast, and a hand takes it by a knob or by its free edge while it stands open. Its knobs are parts riding on it with `"on"`. The number is how far open it stands at the start, in degrees. Use it for a door that isn't in a room's wall: the kitchen hallway's basement door stands across the head of the stairs, and its broom closet is built from boxes.
 - **`"rail": [[x, y, z], [x, y, z]]`** on a rag is the bar it lies over, as a box in room metres. The rag is folded over the top of that bar and hangs down both sides. Without it, it hangs from its own top edge.
@@ -197,6 +198,21 @@ A prop with `"behaviour": "lamp"` lights up and goes out. No new keys: it is all
 How it works is in [interactions.md](interactions.md). The gym has a floor lamp with a push button and a ceiling lamp with a pull chain. It has no dimmer: the dining room's is the example below.
 
 **A dimmer** in place of a light switch is a prop with `"behaviour": "dimmer"` and one part with a `knob` that has `turns`: `"knob": {"axis": [1, 0, 0], "turns": [0, 180]}`. At 0, where it starts, the lights are full; turned to the other stop, they are off, in four steps between. The dining room has one, on the game's switch plate.
+
+### Couches and TVs
+
+A prop with `"behaviour": "couch"` can be sat on. Nothing else goes in the spec: the seats are found from its shape (the low part along its front is the seat). Squeeze a hand on a cushion to sit there. How it works is in [interactions.md](interactions.md), "Sitting".
+
+A TV (`"behaviour": "tv"`) takes two more parts, both optional:
+
+- **`moving tv knob volume`**, a part with a `knob` that has `turns` (and `ticks`): its volume. As the room starts, it plays as recorded. Clockwise to its stop is louder; anticlockwise to its other stop is silent. A record player's `moving record knob volume` is the same.
+- **`tv remote`**, a `loose` part anywhere in the same room (an `add` box on the couch, say): its remote control. The buttons are drawn on it by the TV.
+
+```json
+{"name": "moving tv knob volume", "shape": "round", "axis": [1, 0, 0], "box": [[0.573, 2.623, 0.314], [0.598, 2.688, 0.379]],
+ "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [1, 0, 0], "turns": [-45, 225], "ticks": 10}}
+{"name": "tv remote", "shape": "box", "box": [[3.56, 0.812, 0.522], [3.76, 0.866, 0.545]], "colour": "#3B3640", "loose": true, "material": "plastic"}
+```
 
 ### Finding a prop in the game house
 
