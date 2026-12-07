@@ -171,6 +171,14 @@ A part the game never had, or drew too roughly to use. On a `grabbable` prop, a 
 
 `spout` is the point the water falls from. Each of `basins` is a box-shaped hollow that catches it and drains; add `"round": true` and they are oval instead, the oval that fits the box (a washbasin), and their water is drawn oval. Add `"fills": 45` and the basins have a plug in, as a bath does: a full stream fills them nearly to the brim in about that many seconds (a real tap would take half an hour), they settle just under the brim instead of spilling (half on, they fill slower to the same level), and once the taps are shut the water stays, seeping away only very slowly. The kids' bathroom's tub is the example. The handles are the parts named `moving tap ...`, each a knob with `turns`. A part named `moving spout` with a `hinge` is a spout that swings, and the water comes from wherever it points: give it a `min` below 0 and a `max` above, so it goes both ways from where the game drew it. Turn a handle and water runs into whatever is under the spout: a `vessel`, a basin, or the floor, where it leaves a puddle that dries. All in room metres. How the water works is in [interactions.md](interactions.md).
 
+A bath can also have a drain lever (`rooms/parents-bathroom` has one):
+
+```json
+"tap": {"spout": [1.345, 3.62, 0.585], "basins": [[[0.1, 3.32, 0.1], [1.4, 3.92, 0.495]]], "fills": 60, "drain": 0.2}
+```
+
+A part named `moving drain ...` with a `knob` that has `turns` is the drain lever, and it needs `fills`: shut, as it starts, the plug is in; turned past halfway, it clunks, gurgles if there is water, and the basins drain, `drain` of their water each second (1 if you leave it out; 0.2 empties a bath in about half a minute). `drain` goes only with a drain lever. Without one, a bath's plug is always in.
+
 ### Lamps
 
 ```json
@@ -249,4 +257,4 @@ To put something in a drawer, make it a `grabbable` box or prop and place it on 
 "checks": {"ceiling": [2.4, 2.5], "sizes": {"tv": {"z": [1.0, 1.5]}}, "tops": {"counter top": [0.88, 0.94]}}
 ```
 
-Each camera renders a shot on every build, compared with the approved one in `rooms/<room>/shots/`. Use about four, covering the room from different sides. `checks` lists real-world ranges the build must stay inside: `sizes` per prop and axis, and `tops` for how high a thing's top is off the floor.
+Each camera renders a shot on every build, compared with the approved one in `rooms/<room>/shots/`. Use about four, covering the room from different sides. `checks` lists real-world ranges the build must stay inside: `sizes` per prop and axis, and `tops` for how high a thing's top is off the floor. `sizes` measures the prop itself (a carried thing with the parts joined into it). A prop that is mostly `add` parts round a small game piece, like a tub drawn round a tap's wall rose, is measured with all its parts by `whole`: `"whole": {"tub": {"x": [1.45, 1.6]}}`.

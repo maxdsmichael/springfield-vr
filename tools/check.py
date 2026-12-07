@@ -30,6 +30,12 @@ def check_sizes(spec: dict, report: dict) -> list[str]:
             v = size['xyz'.index(axis)]
             if not lo <= v <= hi:
                 problems.append('%s is %.2f m along %s, should be %.2f-%.2f' % (name, v, axis, lo, hi))
+    for name, axes in spec['checks'].get('whole', {}).items():   # a prop with all its added parts: a tub drawn round a tap rose
+        size = report['props'][name].get('whole', report['props'][name]['size'])
+        for axis, (lo, hi) in axes.items():
+            v = size['xyz'.index(axis)]
+            if not lo <= v <= hi:
+                problems.append('%s with its parts is %.2f m along %s, should be %.2f-%.2f' % (name, v, axis, lo, hi))
     for name, (lo, hi) in spec['checks'].get('tops', {}).items():   # how high a thing's top is off the floor
         r = report['props'][name]
         top = r['at'][2] + r['size'][2]

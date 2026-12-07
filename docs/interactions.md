@@ -150,8 +150,8 @@ A part with `"spin"` in the spec is a `Spin` (`godot/lib/interact/spin.gd`): a b
 Three small parts, none of them a simulation. Water is counted in litres and drawn as flat shapes.
 
 - **`Water`** (`godot/lib/water.gd`) is a stream that falls straight down from where the node is. Set its `flow` from 0 to 1. What it lands on decides the rest: a vessel fills, anything else gets a puddle, which dries.
-- **`Vessel`** (`godot/lib/vessel.gd`) holds water. You see its surface rise. Tip it and what it can no longer hold pours from the low side of its rim as a stream of its own. A spec makes one with `"vessel"`; `Vessel.basin(prop, box)` makes a box-shaped one that drains.
-- **Behaviour `tap`** (`godot/behaviours/tap.gd`) joins them: knobs with stops set the flow from a spout, over basins. A sink, a bath or a garden tap is the same few lines of spec ([room-spec.md](room-spec.md)). A bath's basin has a plug in (`"fills"`): each litre that falls in counts for many (`Vessel.gain`), so it fills in under a minute. While the taps run, its overflow takes more away the fuller it is, so it settles just under the brim; once they are shut the water stays, seeping past the plug only very slowly (`tap.SEEPS`: half in about 12 minutes).
+- **`Vessel`** (`godot/lib/vessel.gd`) holds water. You see its surface rise. Tip it and what it can no longer hold pours from the low side of its rim as a stream of its own. Full, it takes no more: water still pouring in spills over the brim as a trickle, and stops a moment after the pouring does. Each time its water rises or falls a centimetre it says `level_changed`, so a thing that floats on it (the rubber duck) can lie still and wait. An empty one does no work each frame. A spec makes one with `"vessel"`; `Vessel.basin(prop, box)` makes a box-shaped one that drains.
+- **Behaviour `tap`** (`godot/behaviours/tap.gd`) joins them: knobs with stops set the flow from a spout, over basins. A sink, a bath or a garden tap is the same few lines of spec ([room-spec.md](room-spec.md)). A bath's basin has a plug in (`"fills"`): each litre that falls in counts for many (`Vessel.gain`), so it fills in under a minute. While the taps run, its overflow takes more away the fuller it is, so it settles just under the brim; once they are shut the water stays, seeping past the plug only very slowly (`tap.SEEPS`: half in about 12 minutes). A bath may have a drain lever too: turned over, it pulls the plug with a clunk (`drain_lever`) and a gurgle (`drain_gurgle`), and the bath empties (`"drain"`); turned back, the plug is in again.
 
 A stream that could fall into several vessels falls into the smallest: the cup standing in the sink, not the sink.
 
@@ -276,6 +276,12 @@ Check these in the headset after changing anything about grabbing. They describe
 - Take the shower curtain by its hem and pull it along, or push it aside with a hand: it slides on its rod and its rings rattle. Drawn aside, a hand reaches into the tub.
 - Take the mirror cabinet's door by its edge: it comes off its catch with a click and swings open on the shelves. Bring it back nearly shut: it closes itself and snaps home.
 - The toilet and the sink work as the half bath's.
+
+**Homer and Marge's bathroom**
+- Draw the shower curtain along its rail by its hem, or brush it aside: its rings rattle and it gathers at the wall. A hand by the duck on the rim takes the duck, not the curtain.
+- Turn a bath tap: water runs into the tub, which fills, settles just under the brim and keeps its water. Turn the drain lever on the tub's end: a clunk, a gurgle, and it empties.
+- Open the mirror cabinet over the toilet: it clicks off its catch; the hairspray, pills and toothpaste come off the shelves. Swing it back: it clicks shut.
+- Take the rubber duck off the tub's rim: it squeaks. Throw it: it squeaks as it lands. Drop it in the bath water: it bobs up and floats, upright, and goes down with the water as it drains.
 
 **Stairs**
 - Push the stick at the foot of the front hall's stairs: you glide up to the upstairs hall, with no jolts, and back down the same way. The side and the back of the stairs stop you like a wall.

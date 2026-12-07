@@ -1,5 +1,6 @@
 # Behaviour "mirror_cabinet": a medicine cabinet's sounds. Its door is a shared hinge from the spec, and
-# the mirror on it rides along ("on"); this only adds what you hear.
+# the mirror on it rides along ("on"), and the things on its shelves may be loose (Homer and Marge's
+# bathroom); this only adds what you hear.
 #
 # How it sounds: opening the door pulls its magnet catch off with a soft click; swung back nearly shut,
 # it closes itself (every hinge does) and the catch snaps it home with a click and a little rattle of

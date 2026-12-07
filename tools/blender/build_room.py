@@ -336,8 +336,9 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
         properties['tap'] = [c for point in points for c in Vector(point) - origin]
         if prop['tap'].get('round'):  # its basins are oval, not square
             properties['tap_round'] = True
-        if 'fills' in prop['tap']:    # its basins have a plug in: a full stream fills them in about that many seconds (a bath)
-            properties['tap_fills'] = prop['tap']['fills']
+        for key in ('fills', 'drain'):   # a plug in its basins, filled in about that many seconds (a bath); how fast a drain lever empties them
+            if key in prop['tap']:
+                properties['tap_' + key] = prop['tap'][key]
     ob = link(scene, prop['name'], me, origin, **properties)
     report['props'][prop['name']] = {'tag': prop['tag'], 'size': [round(v, 3) for v in size],
                                      'at': [round(v, 3) for v in origin], 'parts': count, 'faces': len(g['faces'])}
@@ -348,14 +349,20 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
         size = hi - lo
     for piece in prop.get('split', []):
         split_off(scene, ob, piece, prop)
+    whole = [v.co.copy() for v in me.vertices]   # the prop with every part added to it, for checks.whole
     for piece in prop.get('add', []):
+        part = shape_mesh(piece, origin)
+        whole += [v.co.copy() for v in part.vertices]
         if prop['tag'] == 'grabbable' and plain(piece):   # joined in, so it is carried, and felt, as one thing
-            join(me, shape_mesh(piece, origin))
+            join(me, part)
             lo, hi = bounds([v.co for v in me.vertices])
             report['props'][prop['name']]['size'] = [round(v, 3) for v in hi - lo]
             report['props'][prop['name']]['at'] = [round(v, 3) for v in origin + Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))]
         else:
-            link_part(scene, ob, piece, prop, shape_mesh(piece, origin))
+            link_part(scene, ob, piece, prop, part)
+    if prop.get('add') and whole:
+        lo, hi = bounds(whole)
+        report['props'][prop['name']]['whole'] = [round(v, 3) for v in hi - lo]
     print('PROP', prop['name'], 'parts', count, 'size', [round(v, 2) for v in size], 'at', [round(v, 2) for v in origin])
 
 

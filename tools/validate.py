@@ -80,11 +80,14 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
     check_vessel(p, where, prop)
     if 'tap' in prop or prop.get('behaviour') == 'tap':
         t = prop.get('tap')
-        p.need(isinstance(t, dict) and set(t) <= {'spout', 'basins', 'round', 'fills'} and is_point(t.get('spout')) and isinstance(t.get('basins', []), list)
+        p.need(isinstance(t, dict) and set(t) <= {'spout', 'basins', 'round', 'fills', 'drain'} and is_point(t.get('spout')) and isinstance(t.get('basins', []), list)
                and all(is_box(box) for box in t.get('basins', [])) and isinstance(t.get('round', False), bool)
-               and (is_number(t.get('fills', 1)) and t.get('fills', 1) > 0), where,
+               and all(is_number(t.get(k, 1)) and t.get(k, 1) > 0 for k in ('fills', 'drain')), where,
                'a tap needs "tap": {"spout": [x,y,z], "basins": [[[x,y,z],[x,y,z]], ...]} ("basins" is optional, "round": true makes them oval, '
-               'and "fills": seconds puts a plug in them)')
+               '"fills": seconds puts a plug in them, and "drain" is the share of their water that runs away each second with a drain lever turned over)')
+        lever = any(str(q.get('name', '')).startswith('moving drain') for q in prop.get('split', []) + prop.get('add', []))
+        p.need(not lever or (isinstance(t, dict) and 'fills' in t), where, 'a drain lever ("moving drain ...") pulls a plug: the tap needs "fills"')
+        p.need(not (isinstance(t, dict) and 'drain' in t) or lever, where, '"drain" is how fast a drain lever empties the basins: add a part named "moving drain ..." with a "knob"')
         p.need(prop.get('behaviour') == 'tap', where, '"tap" goes with "behaviour": "tap"')
         p.need(any(str(q.get('name', '')).startswith('moving tap') and 'turns' in q.get('knob', {}) for q in prop.get('split', []) + prop.get('add', [])),
                where, 'a tap needs a part named "moving tap ..." with a "knob" that has "turns"')
@@ -360,8 +363,9 @@ def check_room(name: str, models: dict) -> Problems:
         p.need(set(cam) == {'name', 'eye', 'look'} and is_point(cam['eye']) and is_point(cam['look']),
                f'{where} camera "{cam.get("name")}"', 'needs "name", "eye" [x,y,z] and "look" [x,y,z]')
     checks = spec.get('checks', {})
-    for prop_name in checks.get('sizes', {}):
-        p.need(prop_name in names, where, f'checks.sizes names "{prop_name}", which is not a prop')
+    for key in ('sizes', 'whole'):
+        for prop_name in checks.get(key, {}):
+            p.need(prop_name in names, where, f'checks.{key} names "{prop_name}", which is not a prop')
     return p
 
 
