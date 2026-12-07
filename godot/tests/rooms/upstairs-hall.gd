@@ -164,7 +164,8 @@ func _towels(t: Node) -> void:
 	await t._go(t.right, t.right.global_position + Vector3(0, 0.4, 0))
 
 
-# The photos on the side table: one is carried off, and one struck by a thrown photo tilts or falls.
+# The photos on the side table: one is carried off, and then thrown by the hand at another, which tilts
+# or falls.
 func _photos(t: Node) -> void:
 	var marge: Carried = t._holdable("Loose photo marge")
 	var lisa: Carried = t._holdable("Loose photo lisa")
@@ -179,17 +180,18 @@ func _photos(t: Node) -> void:
 	await t._go(t.left, middle + Vector3(-0.5, 0.1, 0), 30)
 	await t._frames(10)
 	t.check("and carries it (%.2f m)" % marge.body.global_position.distance_to(middle), marge.body.global_position.distance_to(middle) > 0.3)
-	await t._grip(t.left, false)
-	await t._go(t.left, t.left.global_position + Vector3(-0.2, 0.3, 0))
-	await t._frames(30)
 
-	# Thrown south along the table top at the photo of Lisa.
+	# Still in the hand, it is taken round to the north of the photo of Lisa and thrown south along the
+	# table top at it: the hand stops short, and the photo flies on.
 	var up := lisa.body.global_basis.y
 	var target := lisa.body.global_transform * lisa.box.get_center()
-	marge.body.freeze = false
-	marge.body.global_transform = Transform3D(Basis.IDENTITY, target + Vector3(0, 0.02, -0.25))
-	marge.body.linear_velocity = Vector3(0, 0, 4.0)
-	marge.body.angular_velocity = Vector3.ZERO
+	var north := Vector3(0, 0, -1)
+	await t._go(t.left, target + north * 0.45 + Vector3(-0.15, 0.04, 0), 30)
+	await t._go(t.left, target + north * 0.45 + Vector3(0, 0.04, 0), 20)
+	await t._frames(10)
+	await _throw(t, t.left, target + north * 0.22 + Vector3(0, 0.04, 0))
+	t.check("the hand lets the photo go as it throws", marge.holder == null)
+	await t._go(t.left, t.left.global_position + north * 0.2 + Vector3(-0.2, 0.3, 0))
 	await t._frames(60)
 	var tilt := rad_to_deg(up.angle_to(lisa.body.global_basis.y))
 	t.check("a photo hit by a thrown photo tilts or falls (%.0f degrees, moved %.2f m)" % [tilt, lisa.body.global_position.distance_to(target)],
@@ -197,7 +199,8 @@ func _photos(t: Node) -> void:
 
 
 # The pictures on their nails. Each hangs level and free, turning 20 degrees either way. One struck by a
-# thrown towel tilts and stays crooked, with a knock; a hand straightens it, and a hand can tilt it too.
+# towel thrown by a hand tilts and stays crooked, with a knock; a hand straightens it, and a hand can tilt
+# it too. Another, brushed by an open hand, tilts with a knock.
 func _pictures(t: Node) -> void:
 	var walls: Node = _mine(t, "wall_picture")
 	t.check("the hall's pictures have their behaviour, with %d pictures" % (walls.pictures.size() if walls else 0), walls != null and walls.pictures.size() == PICTURES.size())
@@ -209,15 +212,24 @@ func _pictures(t: Node) -> void:
 	var towel: Carried = t._holdable(TOWELS[1])
 	if h == null or towel == null or walls == null:
 		return
-	# The landscape is on the south wall, so out of it is north: Godot's -z. Thrown at it from the hall,
-	# a little east of its middle.
+	# The orange towel comes off its shelf (the closet's doors were left open), out into the hall clear of
+	# the east door, and over to the landscape on the south wall. Out of that wall is north: Godot's -z.
+	# There the hand throws it at the picture, a little east of its middle.
 	var out := Vector3(0, 0, -1)
 	var middle: Vector3 = h.part.global_position
+	var fold := towel.body.global_transform * towel.box.get_center()
+	await t._go(t.right, fold + Vector3(0, 0.05, 0.35))
+	await t._go(t.right, fold)
+	await t._grip(t.right, true)
+	t.check("a hand takes the orange towel off its shelf", towel.holder == t.right)
+	await t._go(t.right, Vector3(fold.x, middle.y, middle.z + out.z * 0.62), 30)
+	var start := middle + out * 0.62 + Vector3(0.08, 0, 0)
+	await t._go(t.right, start, 30)
+	await t._frames(10)
 	var knocks: int = walls.knocks
-	towel.body.freeze = false
-	towel.body.global_transform = Transform3D(Basis.IDENTITY, middle + out * 0.6 + Vector3(0.08, 0.0, 0))
-	towel.body.linear_velocity = -out * 5.0
-	towel.body.angular_velocity = Vector3.ZERO
+	await _throw(t, t.right, middle + out * 0.3 + Vector3(0.08, 0, 0))
+	t.check("the hand lets the towel go as it throws", towel.holder == null)
+	await t._go(t.right, start + Vector3(0, -0.3, 0))
 	await t._frames(90)
 	var tilted := rad_to_deg(h.angle())
 	t.check("struck by a thrown towel, the picture tilts (%.1f degrees) with a knock (%d)" % [tilted, walls.knocks - knocks], absf(tilted) > 3 and walls.knocks > knocks)
@@ -248,6 +260,48 @@ func _pictures(t: Node) -> void:
 	await t._go(t.right, t.right.global_position + out * 0.3)
 	await t._frames(60)
 	t.check("tilted by hand and let go, it stays tilted (%.1f degrees)" % rad_to_deg(h.angle()), absf(rad_to_deg(h.angle()) + 12) < 2.5)
+
+	await _brush(t, walls)
+
+
+# Maggie's picture, on the north wall, brushed by an open hand: the hand comes in from the east, low on
+# the frame, and sweeps west across it without gripping. The picture tilts, with a knock, and stays
+# crooked; the hand never holds it.
+func _brush(t: Node, walls: Node) -> void:
+	var h: Hinge = t._holdable("moving picture maggie", ROOM)
+	if h == null:
+		return
+	var out := Vector3(0, 0, 1)   # out of the north wall is south: Godot's +z
+	var box := h.part.global_transform * (h.part as MeshInstance3D).mesh.get_aabb()
+	var low := box.position.y + box.size.y * 0.25
+	var depth := box.end.z - 0.01   # level with the frame's face
+	var east := Vector3(box.end.x + 0.15, low, depth)
+	var west := Vector3(box.position.x + 0.03, low, depth)
+	await t._go(t.right, east + out * 0.3)
+	await t._go(t.right, east)
+	await t._frames(10)
+	var knocks: int = walls.knocks
+	await t._go(t.right, west, 8)   # a quick sweep, a third of a metre in a ninth of a second
+	t.check("an open hand brushing Maggie's picture does not take it", h.holder == null)
+	await t._go(t.right, west + out * 0.3)
+	await t._frames(60)
+	var tilted := rad_to_deg(h.angle())
+	t.check("brushed by an open hand, the picture tilts (%.1f degrees) with one knock (%d)" % [tilted, walls.knocks - knocks], absf(tilted) > 3 and walls.knocks == knocks + 1)
+	await t._frames(60)
+	t.check("and stays crooked (%.1f degrees now)" % rad_to_deg(h.angle()), absf(rad_to_deg(h.angle()) - tilted) < 1 and not h.body.freeze)
+
+
+# A throw: the hand moves fast (7 m a second) to `to` and opens three physics frames before it gets
+# there, so what it holds flies on with the hand's speed. As the dining room's test throws.
+func _throw(t: Node, c: XRController3D, to: Vector3) -> void:
+	var from := c.global_position
+	var frames := maxi(4, roundi(from.distance_to(to) / 7.0 * Engine.physics_ticks_per_second))
+	for i in frames:
+		c.global_position = from.lerp(to, float(i + 1) / frames)
+		if i == frames - 3:
+			t.squeezing[c] = false
+		await t.get_tree().physics_frame
+	await t._frames(2)
 
 
 # The light switch at the top of the stairs: a fingertip darkens the hall and both its ceiling lamps,

@@ -51,7 +51,7 @@ The stairs come up at the west end, on the south side, through the [stairwell](.
 | Green rug | 1.3 × 0.9 m | fixed, walked over | the game's doormat, made rug-sized and painted green |
 | Family photos, three | 0.18 to 0.20 m tall | grabbable | the game's living room photos (Marge, Lisa twice) |
 | Family picture | 0.50 × 0.40 m | opens (tilts) | drawn from sizes: Homer, Marge, Bart, Lisa and Maggie on a blue ground |
-| Landscape, sailboat, Maggie pictures | 0.40 × 0.30, 0.30 × 0.38, 0.26 × 0.32 m | opens (tilts) | drawn from sizes |
+| Landscape, sailboat, Maggie pictures | 0.40 × 0.30, 0.30 × 0.38, 0.26 × 0.32 m | opens (tilts) | drawn from sizes; the sailboat a red hull on a dark sea, a mast with a flag and a stepped white sail, a sun |
 | Ceiling lamps, two | 0.32 m across | fixed | the game's ceiling lamps |
 | Light switch | 11.5 cm plate | moves | the game's house |
 
@@ -60,7 +60,7 @@ The stairs come up at the west end, on the south side, through the [stairwell](.
 - **Linen closet doors.** Take either by its knob and swing it out into the hall, up to 110°. It stays where you leave it; brought back nearly shut, it closes itself with a click, and swung hard it creaks (the shared doors part, `godot/lib/interact/door.gd`). Shut, it stops you walking into it.
 - **Towels.** The top towel of each bath towel stack and the top hand towel come off the shelves: loose things made of cloth, light and soft, that land with a soft thump (`land_soft`). The rest of the linen is fixed.
 - **Family photos.** All three photos on the side table can be picked up and carried. A photo hit by something thrown tilts or falls. As in the living room.
-- **Pictures on nails** (`godot/behaviours/wall_picture.gd`). Each picture hangs on a nail: a hinge whose line runs out of the wall through the nail, 20° either side of level. Knock one with a hand or hit it with something thrown, and it knocks on the wall (`picture_knock`) and tilts, and stays crooked. Take its frame and turn it, and it stays where you leave it: straighten it, or tilt it on purpose. It never latches, so it is never frozen and anything can knock it; at rest it sleeps and costs nothing. The pictures can't be taken off the wall: the photos on the table are the ones to carry.
+- **Pictures on nails** (`godot/behaviours/wall_picture.gd`). Each picture hangs on a nail: a hinge whose line runs out of the wall through the nail, 20° either side of level. Knock one with a hand or hit it with something thrown, and it knocks on the wall (`picture_knock`) and tilts, and stays crooked. A hand's bump knocks once, however long the hand slides across the frame. Take its frame and turn it, and it stays where you leave it: straighten it, or tilt it on purpose. It never latches, so it is never frozen and anything can knock it; at rest it sleeps and costs nothing. The pictures can't be taken off the wall: the photos on the table are the ones to carry.
 - **Light switch** at the top of the stairs: a fingertip on the plate darkens the hall and both ceiling lamps, and lights them again.
 
 "Tidy the room" in the settings shuts the closet doors, puts the towels back on their stacks and the photos on the table, hangs every picture level, and switches the lights on.
@@ -73,20 +73,20 @@ None.
 
 - Ceiling 2.4 to 2.5 m. Side table 0.68 to 0.78 m tall and 0.35 to 0.6 m deep, its top 0.68 to 0.78 m up. Linen shelves: the second's top 0.8 to 0.9 m up, the top one's 1.6 to 1.7 m. Photos 0.16 to 0.26 m tall. Rug 1.1 to 1.5 m by 0.7 to 1.0 m. Light switch plate 10 to 13 cm. Ceiling lamps 0.25 to 0.45 m across.
 - Shots: from the top of the stairs down the hall to the side table; from the east end back to the stairs; the linen closet; the side table and the family picture; the west end with the sailboat.
-- Test: `godot/tests/rooms/upstairs-hall.gd` opens every upstairs door by its knob, then swings both closet doors open and shut (they latch, and opened wide they stay in the hall), checks the three towels are loose cloth, carries one out of the closet and drops it on the floor, carries a photo and knocks another over with a thrown one, throws a towel at the landscape (it tilts with a knock, and stays crooked), straightens it by hand and tilts it by hand, touches the light switch, and checks "Tidy the room" puts it all back.
+- Test: `godot/tests/rooms/upstairs-hall.gd` opens every upstairs door by its knob, then swings both closet doors open and shut (they latch, and opened wide they stay in the hall), checks the three towels are loose cloth, carries one out of the closet and drops it on the floor, carries a photo and throws it from the hand at another, which tilts or falls, takes a towel off its shelf and throws it from the hand at the landscape (it tilts with a knock, and stays crooked), straightens it by hand and tilts it by hand, brushes Maggie's picture with an open hand (it tilts with one knock, and the hand never takes it), touches the light switch, and checks "Tidy the room" puts it all back.
 
 ## Open questions
 
 - The family photos on the table are the game's Marge photo and two of its Lisa photos (its other photos are too wide for the table). Swap one for a redrawn Bart or Homer?
-- The pictures are drawn from coloured blocks, not the show's pictures. Should they be redrawn pictures (a script that draws them, as `tools/draw_sailboat.py` does) instead?
+- The pictures are drawn from coloured blocks, not the show's pictures (a redrawn texture only replaces a game texture, and these are new parts). The sailboat was redrawn in blocks to read as a boat: clear up close and from the middle of the hall, small from the far end. Worth a way to put a drawn picture on an added part?
 - The linen closet stands out from the north wall, as a built-in cupboard. A real one would be set into the wall, which would take 0.42 m out of Lisa's or Bart's room. Keep it standing out?
 - On the show the kids' doors may differ from the hall's purple. Sample them from a still. (From the size pass.)
 
 ## Shared files
 
 - `tools/test_godot.py`: the house test's frame limit goes from 40,000 to 150,000 and its time limit from 600 s to 1500 s (a new `timeout` argument to `run_godot`, 600 s by default for the other tests). From the size pass; this pass leaves it alone.
-- `tools/blender/build_room.py` and `docs/room-spec.md`: a `grabbable` box takes `material` and `mass` like a prop (it used to be wood whatever the spec said). The folded towels are cloth boxes. Two lines in the build, one sentence in the doc; boxes without them are built as before. This room's test checks the towels are cloth.
-- `godot/behaviours/wall_picture.gd`: new, for pictures on nails. Any room can use it: a prop with `"behaviour": "wall_picture"` whose pictures are `moving ` parts with a hinge out of the wall.
+- `tools/blender/build_room.py` and `docs/room-spec.md`: a `grabbable` box takes `material` and `mass` like a prop (it used to be wood whatever the spec said). The folded towels are cloth boxes. A small change in the build (the box's object is kept, and a loop copies the two keys onto it: 5 lines in, 2 out), one sentence in the doc; boxes without them are built as before. This room's test checks the towels are cloth.
+- `godot/behaviours/wall_picture.gd`: new, for pictures on nails. Any room can use it: a prop with `"behaviour": "wall_picture"` whose pictures are `moving ` parts with a hinge out of the wall. A hand you see that bumps a frame knocks it once (the hand itself pushes it round).
 - `docs/interactions.md`: an "Upstairs hall" list under "What must still work".
 
 ## Sounds
