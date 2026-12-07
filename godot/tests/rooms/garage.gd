@@ -70,7 +70,7 @@ func _big_door(t: Node) -> void:
 	# off the wall, strikes it (the path a real throw takes: Carried strikes, Holdable.strike, the
 	# behaviour's hit) and the door comes down.
 	var presses: int = opener.presses
-	var tape: Carried = t._holdable("Loose tape measure")
+	var tape: Carried = t._holdable("Loose tape measure", ROOM)
 	t.check("the tape measure is there to throw", tape != null)
 	if tape:
 		var aim: Vector3 = button.part.global_position
@@ -134,7 +134,9 @@ func _house_door(t: Node) -> void:
 func _tools(t: Node) -> void:
 	var homes := {}
 	for name: String in TOOLS:
-		var thing: Carried = t._holdable("Loose " + name)
+		t.app.house.tidy()   # a tool dropped just before, or the tape measure thrown earlier, can knock this one off the pegboard
+		await t._frames(2)
+		var thing: Carried = t._holdable("Loose " + name, ROOM)
 		t.check("the %s is a thing to carry" % name, thing != null)
 		if thing == null:
 			continue
@@ -153,14 +155,14 @@ func _tools(t: Node) -> void:
 		await t._grip(t.left, false)
 		await t._frames(120)
 		var rests := thing.body.global_transform * thing.box.get_center()
-		t.check("let go, the %s falls and comes to rest (%.2f m up)" % [name, rests.y], rests.y < now.y - 0.3 and thing.body.linear_velocity.length() < 0.2)
+		t.check("let go, the %s falls and comes to rest (%.2f m up, %.2f m/s)" % [name, rests.y, thing.body.linear_velocity.length()], rests.y < now.y - 0.3 and thing.body.linear_velocity.length() < 0.2)
 		await t._go(t.left, t.left.global_position + out + Vector3(0, 0.3, 0))
 	t.app.house.tidy()
 	await t._frames(2)
 	for name: String in homes:
-		var thing: Carried = t._holdable("Loose " + name)
+		var thing: Carried = t._holdable("Loose " + name, ROOM)
 		var home := thing.body.global_transform * thing.box.get_center()
-		t.check("tidying puts the %s back where it hung or lay" % name, home.distance_to(homes[name]) < 0.01 and thing.body.freeze)
+		t.check("tidying puts the %s back where it hung or lay (%.3f m off, frozen %s)" % [name, home.distance_to(homes[name]), thing.body.freeze], home.distance_to(homes[name]) < 0.01 and thing.body.freeze)
 
 
 # The bare bulb is the garage's light: its pull chain puts the room's lights out, and on again.

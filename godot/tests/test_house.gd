@@ -1,6 +1,7 @@
 # Drives the real house with fake hands, without a headset: the record player, the fridge, a chair,
 # the coffee maker and a TV knob, then each room's own test in tests/rooms/. Needs a built house (tools/build.py). Run by tools/test_godot.py, or:
 #   godot --headless --xr-mode off --path godot res://tests/test_house.tscn -- --media <this folder>/media
+# Add --room garage to run only that room's own test.
 # The hands are the player's own controllers, which stay wherever the test puts them when nothing tracks them.
 extends Node3D
 
@@ -20,15 +21,19 @@ func _ready() -> void:
 	right = app.hands[1]
 	for c in app.hands:
 		c.global_position = Vector3(2, 1.5, -2)
-	await _curtains()
-	await _record_player()
-	await _fridge()
-	await _loose_things()
-	await _tv()
-	await _lights()
-	await _kitchen_things()
-	await _rooms()
-	await _stairs()   # last: it moves the body, and the hands with it
+	var args := OS.get_cmdline_user_args()
+	var only := args[args.find("--room") + 1] if "--room" in args else ""   # --room garage: just that room's own test, quickly
+	if only == "":
+		await _curtains()
+		await _record_player()
+		await _fridge()
+		await _loose_things()
+		await _tv()
+		await _lights()
+		await _kitchen_things()
+	await _rooms(only)
+	if only == "":
+		await _stairs()   # last: it moves the body, and the hands with it
 	print("HOUSE TEST %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
 	get_tree().quit(1 if failed else 0)
 
@@ -602,12 +607,14 @@ func _kitchen_things() -> void:
 
 # Each room's own test, if it has one: every script in tests/rooms/, in name order (tests/rooms/README.md).
 # Each gets this node, so it can use check, _go, _grip, _frames, _holdable, _behaviour, app, left and right.
-func _rooms() -> void:
+func _rooms(only := "") -> void:
 	const FOLDER := "res://tests/rooms/"
 	if not DirAccess.dir_exists_absolute(FOLDER):
 		return
 	var files := Array(DirAccess.get_files_at(FOLDER)).filter(func(f: String) -> bool: return f.ends_with(".gd"))
 	files.sort()
+	if only != "":
+		files = files.filter(func(f: String) -> bool: return f.get_basename() == only)
 	for file: String in files:
 		var before := failed
 		var test = load(FOLDER + file).new()   # untyped, so `run` is found when called
@@ -690,7 +697,9 @@ func _behaviour(script_name: String) -> Node:
 # have a "closet door").
 func _holdable(part_name: String, room := "") -> Holdable:
 	for h: Holdable in get_tree().get_nodes_in_group(Holdable.GROUP):
-		if h.part.name == part_name and _in_room(h.part, room):
+		var seen: Node = (h as Carried).looks if h is Carried and (h as Carried).looks else h.part   # a loose thing's body lives outside its room, and two of the same name get renamed; what you see stays in its room, named as in the spec
+		var name_is: String = "Loose " + seen.name if seen != h.part else String(h.part.name)
+		if name_is == part_name and _in_room(seen, room):
 			return h
 	return null
 

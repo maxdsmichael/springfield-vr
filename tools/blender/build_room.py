@@ -1107,6 +1107,9 @@ def render_shots(scene, spec: dict, out: str) -> None:
     scene.view_settings.view_transform = 'Standard'
     os.makedirs(os.path.join(out, 'shots'), exist_ok=True)
     offset = Vector((list(spec.get('offset', [0, 0])) + [0])[:3])   # [x, y], or [x, y, z] for a room on another floor
+    for key in dir(scene.render):    # no file path, date or anything else written into the pictures
+        if key.startswith('use_stamp'):
+            setattr(scene.render, key, False)
     for c in spec['cameras']:
         cam = bpy.data.objects.new(c['name'], bpy.data.cameras.new(c['name']))
         scene.collection.objects.link(cam)

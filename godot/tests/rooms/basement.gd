@@ -195,7 +195,7 @@ func _bulb(t: Node) -> void:
 # The workbench's top drawer, pulled by a hand, brings the tape measure out with it.
 func _drawer(t: Node) -> void:
 	var drawer: Slide = t._holdable("workbench drawers drawer 1", ROOM)
-	var tape: Carried = t._holdable("Loose tape measure")
+	var tape: Carried = t._holdable("Loose tape measure", ROOM)
 	t.check("the workbench has a top drawer with a tape measure in it", drawer != null and tape != null)
 	if drawer == null or tape == null:
 		return
@@ -218,7 +218,7 @@ func _drawer(t: Node) -> void:
 # their materials.
 func _carry(t: Node) -> void:
 	for name in ["bench hammer", "box big"]:
-		var thing: Carried = t._holdable("Loose " + name)
+		var thing: Carried = t._holdable("Loose " + name, ROOM)
 		t.check("the %s is a thing to carry" % name, thing != null)
 		if thing == null:
 			continue
@@ -237,17 +237,17 @@ func _carry(t: Node) -> void:
 		var rests := thing.body.global_transform * thing.box.get_center()
 		t.check("let go, the %s falls and comes to rest (%.2f m up)" % [name, rests.y + 2.74], rests.y < out.y - 0.2 and thing.body.linear_velocity.length() < 0.2)
 		await t._go(t.left, t.left.global_position + Vector3(0, 0.4, -0.2))
-	var hammer: Carried = t._holdable("Loose bench hammer")
-	var box: Carried = t._holdable("Loose box big")
+	var hammer: Carried = t._holdable("Loose bench hammer", ROOM)
+	var box: Carried = t._holdable("Loose box big", ROOM)
 	if hammer and box:
 		t.check("the hammer is metal, the box paper", hammer.kind == Matter.KINDS["metal"] and box.kind == Matter.KINDS["paper"])
 
 
 # "Tidy the room": lid and door shut, drums still, the drawer in, the hammer on its peg, the box back.
 func _tidy(t: Node) -> void:
-	var hammer: Carried = t._holdable("Loose bench hammer")
-	var box: Carried = t._holdable("Loose box big")
-	var tape: Carried = t._holdable("Loose tape measure")
+	var hammer: Carried = t._holdable("Loose bench hammer", ROOM)
+	var box: Carried = t._holdable("Loose box big", ROOM)
+	var tape: Carried = t._holdable("Loose tape measure", ROOM)
 	var home := Vector3.ZERO
 	var chain: PushButton = t._button("moving pull chain", ROOM)
 	if chain:
