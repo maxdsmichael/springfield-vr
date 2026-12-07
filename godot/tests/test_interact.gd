@@ -74,6 +74,17 @@ func _ready() -> void:
 	check("one piano note plays as another: four semitones up (pitch %.3f)" % (e4.pitch_scale if e4 else 0.0), e4 != null and e4.playing and absf(e4.pitch_scale - 1.26) < 0.001)
 	check("and the music box an octave down", c5 != null and is_equal_approx(c5.pitch_scale, 0.5))
 	check("a note with no sound is silent, not an error", Sounds.note("no_such_note", Vector3.ZERO, 2) == null)
+	# A sound with takes (door_creak, door_creak_take2, ...): each play picks one, and over many plays all are heard.
+	var creaks := Sounds.takes("door_creak")
+	var heard := {}
+	for i in 60:
+		var creak := Sounds.play("door_creak", Vector3.ZERO, -80.0)
+		if creak:
+			heard[creak.stream.resource_path] = true
+			creak.queue_free()
+	check("a door's creak has several takes (%d), and playing it picks among them (%d heard)" % [creaks.size(), heard.size()],
+		creaks.size() >= 2 and heard.size() == creaks.size() and Sounds.stream("door_creak") == creaks[0])
+	check("a sound with one take has just that one", Sounds.takes("knob_click").size() == 1 and Sounds.takes("no_such_sound").is_empty())
 	print("INTERACT %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
 	get_tree().quit(1 if failed else 0)
 
