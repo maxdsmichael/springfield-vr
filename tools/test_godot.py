@@ -16,9 +16,9 @@ from config import GODOT, load_local  # noqa: E402
 READY = bool(load_local().get('godot')) and (GODOT / 'addons' / 'godot-xr-tools').is_dir()
 
 
-def run_godot(*args: str) -> subprocess.CompletedProcess:
+def run_godot(*args: str, timeout: int = 600) -> subprocess.CompletedProcess:
     return subprocess.run([load_local()['godot'], '--headless', '--xr-mode', 'off', '--path', str(GODOT), *args],
-                          stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=1800)
+                          stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
 
 
 @unittest.skipUnless(READY, 'Godot or its add-ons are not set up')
@@ -30,7 +30,9 @@ class GodotTests(unittest.TestCase):
     @unittest.skipUnless((GODOT / 'generated' / 'house.json').exists(), 'no built house (tools/build.py)')
     def test_house(self):
         """The real house, driven by fake hands: the record player, the fridge, loose things, a TV knob."""
-        result = run_godot('--quit-after', '200000', 'res://tests/test_house.tscn', '--', '--media', str(GODOT / 'tests' / 'media'))
+        # The house test now runs for about ten minutes, every room's own test in turn. The frame limit only
+        # ends a test that broke before it could quit; headless Godot draws about 145 frames a second.
+        result = run_godot('--quit-after', '300000', 'res://tests/test_house.tscn', '--', '--media', str(GODOT / 'tests' / 'media'), timeout=2400)
         self.assertIn('HOUSE TEST ok', result.stdout, result.stdout[-3000:] + result.stderr[-3000:])
         self.assertNotIn('SCRIPT ERROR', result.stdout + result.stderr)
 

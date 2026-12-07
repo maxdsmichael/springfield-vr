@@ -8,7 +8,7 @@
   "skirting": {"height": 0.1, "depth": 0.015},
   "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A"},
   "openings": [
-    {"name": "parents door", "wall": "west", "type": "arch", "from": 0.25, "width": 0.9, "height": 2.03, "open": true},
+    {"name": "parents door", "wall": "west", "type": "arch", "from": 0.24, "width": 0.9, "height": 2.03, "open": true},
     {"name": "lisas door", "wall": "north", "type": "arch", "from": 0.96, "width": 0.9, "height": 2.03, "open": true},
     {"name": "barts door", "wall": "north", "type": "arch", "from": 3.96, "width": 0.9, "height": 2.03, "open": true},
     {"name": "stairs", "wall": "south", "type": "square", "from": 0.0, "width": 2.4, "height": 2.3, "open": true},

@@ -47,3 +47,4 @@ None yet.
 
 - Skirting runs along the walls over the hole, where there is no floor.
 - On the show the flight's own banister comes up to meet the landing's at one newel post. Here the flight's rail ends at the ceiling below.
+- The size pass (2026-12-07) left this room as it is: the flight's hole and the banister stay put. Its south wall stands 1.08 m short of the front of the house, where the bathroom and Maggie's room now reach. So over the front door there is an empty strip of the upper floor, 2.4 m wide and about 0.84 m deep inside, that no room uses. Nothing inside shows it. Stretching this room south to the front (offset y -5.24, depth 3.96, the hole and banister moved 1.08 m north in its own coordinates, and a second banister along the south end of the hole) would make the front one straight wall and give the landing room for the china cabinet. Worth doing once the banister work has settled?

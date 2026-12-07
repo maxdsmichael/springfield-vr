@@ -1,20 +1,21 @@
 {
   "room": "maggies-room",
   "about": "Maggie's room: the shell only, so the house can be walked. North to the upstairs hall. The front right, over the dining room.",
-  "size": [2.56, 3.16],
-  "offset": [8.92, -4.44, 2.74],
+  "size": [2.56, 3.96],
+  "offset": [8.92, -5.24, 2.74],
   "ceiling": 2.44,
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
-  "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A"},
+  "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A", "hall door": "#8E63B8", "hall knob": "#F2C230"},
   "openings": [
-    {"name": "door", "wall": "north", "type": "arch", "from": 0.22, "width": 0.9, "height": 2.03, "open": true},
+    {"name": "upstairs hall", "wall": "north", "type": "arch", "from": 0.22, "width": 0.9, "height": 2.03, "open": true,
+     "door": {"hinge": "east", "opens": "in", "max": 100, "colour": "hall door", "knob": "hall knob"}},
     {"name": "window", "wall": "south", "type": "window", "from": 0.5, "width": 1.6, "sill": 0.9, "height": 1.2}
   ],
   "props": [],
   "cameras": [
-    {"name": "1-south-west-corner", "eye": [0.25, 0.25, 1.6], "look": [2.05, 2.53, 1.0]},
-    {"name": "2-north-east-corner", "eye": [2.31, 2.91, 1.6], "look": [0.51, 0.63, 1.0]}
+    {"name": "1-south-west-corner", "eye": [0.25, 0.25, 1.6], "look": [2.05, 3.17, 1.0]},
+    {"name": "2-north-east-corner", "eye": [2.31, 3.71, 1.6], "look": [0.51, 0.79, 1.0]}
   ],
   "checks": {"ceiling": [2.4, 2.5]}
 }
