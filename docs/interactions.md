@@ -80,7 +80,7 @@ If a thing is switched off (`enabled = false`) while a hand holds it, the Grabbe
 
 **Buttons** are not held, so they are not holdables. `PushButton` (`godot/lib/interact/push_button.gd`) is a part a fingertip pushes in: a hand coming near points its finger by itself, the button goes in as far as your real finger pushes, and it clicks once when nearly home. A spec switches one on with `"button"`. A behaviour finds it with `PushButton.on(part)`, listens to `pressed` and `let_up`, and sets `stays` for one that stays in (the TV's ON, the toaster's lever). A thrown thing can press one too.
 
-A piece of a prop becomes a Carried thing of its own with `"loose": true` in its split (plates in a rack, shakers on the stove).
+A piece of a prop becomes a Carried thing of its own with `"loose": true` in its split (plates in a rack, shakers on the stove). Its other plain pieces stay fixed to it: the Carried body takes their shapes too, so a hand that takes a decanter by its stopper or a candlestick by its candle lifts the whole thing.
 
 **What things are made of.** Every Carried thing has a material (`"material"` in the spec, `godot/lib/matter.gd`): it sets how heavy it is, how much it bounces, how it slides, what it sounds like when it lands, and whether it breaks. The table there is one line for each material; to change how every glass in the house feels, change the glass line. A thing over 1.5 kg lags behind the hand, more the heavier it is.
 

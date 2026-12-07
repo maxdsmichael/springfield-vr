@@ -64,10 +64,17 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 	var b := RigidBody3D.new()
 	b.name = "Loose " + mesh.name
 	var size := mesh.mesh.get_aabb()
-	Matter.apply(b, size, info)
 	var shape := CollisionShape3D.new()
 	shape.shape = mesh.mesh.create_convex_shape(true, true)
 	b.add_child(shape)
+	for part: Node in mesh.get_children():   # its plain parts are fixed to it (a decanter's stopper): a hand takes it by them too
+		if part is MeshInstance3D and part.get_meta("extras", {}).get("tag", "") == "fixed":
+			var more := CollisionShape3D.new()
+			more.shape = (part as MeshInstance3D).mesh.create_convex_shape(true, true)
+			more.transform = part.transform
+			b.add_child(more)
+			size = size.merge(part.transform * (part as MeshInstance3D).mesh.get_aabb())
+	Matter.apply(b, size, info)
 	solids.add_child(b)
 	b.global_transform = mesh.global_transform
 	var follow := RemoteTransform3D.new()

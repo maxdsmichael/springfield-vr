@@ -1,7 +1,7 @@
 # The dining room's own test, run by tests/test_house.gd (see README.md here): a chair pulled out, the
-# hutch's glass door, a plate and a glass carried and thrown, the drawer and a cupboard door below, a
-# candlestick carried, the chandelier knocked by a hand and by a thrown candlestick, and the dimmer turned
-# down step by step and back up.
+# hutch's glass doors, a plate and a glass carried and thrown, the drawer and a cupboard door below, the
+# carafe taken by its neck, a candlestick carried by its body and by its candle, the chandelier knocked
+# by a hand and by a thrown candlestick, and the dimmer turned down step by step and back up.
 extends RefCounted
 
 const ROOM := "dining-room"
@@ -135,6 +135,44 @@ func _hutch(t: Node) -> void:
 		t.check("the cupboard door swings open (%.0f degrees)" % rad_to_deg(cupboard.angle()), rad_to_deg(cupboard.angle()) > 60)
 		await t._go(t.left, t.left.global_position + Vector3(0, 0.3, 0.4))
 
+	# The east glass door, opened as far as it goes, stops short of the east wall. Shut, its edge is
+	# 0.16 m from the wall (at x 3.04 of 3.2), so wide open it may reach no more than that further east.
+	var east: Hinge = t._holdable("moving hutch door east", ROOM)
+	t.check("the hutch has an east glass door", east != null)
+	if east:
+		var shut_x: float = (east.part.global_transform * (east.part as MeshInstance3D).mesh.get_aabb()).end.x
+		east.set_angle(east.high)
+		await t._frames(2)
+		var further: float = (east.part.global_transform * (east.part as MeshInstance3D).mesh.get_aabb()).end.x - shut_x
+		t.check("wide open, the east glass door stays off the east wall (%.3f m further east, of 0.16)" % further, further < 0.155)
+		east.set_angle(deg_to_rad(80))
+		await t._frames(10)
+
+	# The carafe, taken by its neck, comes out whole: its stopper stays in it.
+	var carafe: Carried = t._holdable("Loose hutch carafe")
+	t.check("the hutch has a carafe", carafe != null)
+	t.check("its neck and stopper are fixed to it, not things of their own", t._holdable("Loose hutch carafe stopper") == null and t._holdable("Loose hutch carafe neck") == null)
+	if carafe:
+		var stopper := carafe.looks.find_child("hutch carafe stopper", false, false) as Node3D
+		var neck := carafe.looks.find_child("hutch carafe neck", false, false) as Node3D
+		var fixed: Vector3 = carafe.body.global_transform.affine_inverse() * stopper.global_position
+		var at: Vector3 = neck.global_position
+		var home: Vector3 = carafe.body.global_position
+		await t._go(t.right, at + Vector3(0, 0, 0.45))
+		await t._go(t.right, at)
+		await t._grip(t.right, true)
+		t.check("a hand takes the carafe by its neck", carafe.holder == t.right)
+		await t._go(t.right, at + Vector3(0, 0.02, 0.5), 40)
+		var out: Vector3 = carafe.body.global_position - home
+		var still: float = (carafe.body.global_transform.affine_inverse() * stopper.global_position).distance_to(fixed)
+		t.check("the whole carafe comes out in the hand (%.2f m out)" % out.z, out.z > 0.4)
+		t.check("with its stopper in it (%.3f m off)" % still, still < 0.002)
+		await t._go(t.right, at + Vector3(0, 0.02, 0), 40)   # back on its shelf
+		await t._grip(t.right, false)
+		await t._frames(30)
+		t.check("put back, it stands whole on its shelf", not carafe.broken and carafe.body.global_position.distance_to(home) < 0.05)
+		await t._go(t.right, at + Vector3(0, 0, 0.5))
+
 
 # A candlestick lifted off the table and set down again stays on the table.
 func _candlestick(t: Node) -> void:
@@ -154,6 +192,24 @@ func _candlestick(t: Node) -> void:
 	await t._grip(t.left, false)
 	await t._frames(60)
 	t.check("set down, it stands on the table (%.3f m, was %.3f)" % [stick.body.global_position.y, home_y], absf(stick.body.global_position.y - home_y) < 0.03 and stick.body.global_basis.y.angle_to(Vector3.UP) < 0.2)
+	await t._go(t.left, t.left.global_position + Vector3(0, 0.5, 0))
+
+	# Taken by the top of its candle, the whole candlestick comes up: the candle is fixed in it.
+	t.check("the candle is fixed in the candlestick, not a thing of its own", t._holdable("Loose dining candle south") == null)
+	var candle := stick.looks.find_child("dining candle south", false, false) as MeshInstance3D
+	var top: Vector3 = candle.global_transform * candle.mesh.get_aabb().get_center() + Vector3(0, 0.07, 0)
+	var low: float = stick.body.global_position.y
+	await t._go(t.left, top + Vector3(0, 0.3, 0))
+	await t._go(t.left, top)
+	await t._grip(t.left, true)
+	t.check("a hand takes the candlestick by its candle", stick.holder == t.left)
+	await t._go(t.left, top + Vector3(0, 0.3, 0), 30)
+	var lifted: float = stick.body.global_position.y - low
+	t.check("and the brass stick comes up with the candle (%.2f m)" % lifted, lifted > 0.2)
+	await t._go(t.left, top + Vector3(0, 0.01, 0), 30)
+	await t._grip(t.left, false)
+	await t._frames(60)
+	t.check("set down again, it stands on the table", absf(stick.body.global_position.y - home_y) < 0.03 and stick.body.global_basis.y.angle_to(Vector3.UP) < 0.2)
 	await t._go(t.left, t.left.global_position + Vector3(0, 0.5, 0))
 
 
