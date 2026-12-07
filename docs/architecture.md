@@ -41,6 +41,7 @@ main.gd ── Settings (settings.gd) ── the menu (menu.gd)
 - **house.gd** loads every room listed in `generated/house.json`, makes the materials flat, adds collision from the extras, hangs outlines on moving parts, and starts behaviours.
 - **lib/room_view.gd** draws only the rooms you can see, and lets the rooms nobody is near rest (below).
 - **player.gd** builds the XR Tools rig. Collision hands stop at surfaces. Leaning lets your real body pass through furniture but not walls. It also does "Find my floor".
+- **lib/doorways.gd** opens and shuts every door in a doorway at once, for the "Doors" setting ([interactions.md](interactions.md), "Doors").
 
 ### The settings panel
 

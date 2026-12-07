@@ -21,7 +21,7 @@ You're working on Springfield VR, a free fan-made VR walkthrough of the Simpsons
 | Ink outlines | `tools/blender/bake_ink.py`, `godot/shaders/ink.gdshader`, `godot/shaders/line.gdshader` |
 | Collision, loading rooms, starting behaviours | `godot/house.gd` |
 | The player, hands, leaning, floor height | `godot/player.gd` |
-| Settings panel | `godot/settings.gd`, `godot/menu.gd`, `godot/shaders/menu_sky.gdshader` |
+| Settings panel | `godot/settings.gd`, `godot/menu.gd`, `godot/shaders/menu_sky.gdshader`; "Doors: All open" is `godot/lib/doorways.gd` |
 | Grabbing, hinges, carrying | `godot/lib/interact/`, described in `docs/interactions.md` |
 | TV, record player, fridge | `godot/behaviours/` |
 | Colours and line weights | `docs/style.md` |

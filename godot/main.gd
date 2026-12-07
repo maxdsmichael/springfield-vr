@@ -3,6 +3,7 @@
 #   house.gd     the rooms built by tools/build.py, their collision, outlines and prop behaviours
 #   settings.gd  what the settings panel changes, saved between launches
 #   menu.gd      the settings panel itself
+#   lib/doorways.gd  "Doors: all open" in the settings
 # Controls: left stick walks, right stick turns, the left menu button opens the settings panel (point
 # with the right hand, pull the trigger), hold Y for one second to go back to the start.
 extends Node3D
@@ -13,6 +14,7 @@ var settings := Settings.new()
 var house := House.new()
 var player := Player.new()
 var grabber := HandGrabber.new()   # decides what each hand holds (docs/interactions.md)
+var doorways := Doorways.new()     # opens and shuts every door in a doorway, for the settings
 var menu: XRToolsViewport2DIn3D
 var panel: Control        # the menu.tscn instance inside `menu`
 var _reset_held := 0.0
@@ -42,6 +44,11 @@ func _ready() -> void:
 	PushButton.grabber = grabber
 	add_child(grabber)
 	house.build(self)
+	doorways.you = player.body
+	add_child(doorways)
+	doorways.find(house)
+	if settings.value("doors") == "open":
+		doorways.set_all(true, true)
 	_build_menu()
 	_apply_settings()
 	player.floor_found.connect(func(message: String):
@@ -62,7 +69,8 @@ func _ready() -> void:
 # Looking at the app without a headset: a picture from any spot, then quit. Points are in house
 # coordinates (x east, y north, z up), like a room spec's cameras.
 #   godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 [--open] [--taps] [--after 2]
-# --open swings every hinged thing to 60 degrees first, and pulls every drawer most of the way out. --taps turns every tap on. --after waits that many seconds.
+# --open swings every hinged thing to 60 degrees first, and pulls every drawer most of the way out. --doors
+# opens every door in a doorway, as "Doors: all open" does. --taps turns every tap on. --after waits that many seconds.
 # --hold 5.6,4.3,1 puts the right hand at that point and squeezes, so it takes what is there. Its fingers point
 # north and its palm faces west; --turn 90,0,0 turns it first (degrees: to its left, nose up, rolled).
 # --hand 1.5,1.4,1.93 puts the right hand there open instead, its index fingertip on that point: a button or a
@@ -88,6 +96,8 @@ func _dev_shot() -> void:
 				h.set_offset(h.high * 0.8)
 			elif h is Spin:   # a wheel, a fan: set going, so the picture shows it turned
 				h.spin_at(6.0)
+	if "--doors" in args:
+		doorways.set_all(true, true)
 	if "--taps" in args:
 		for b in house.behaviours:
 			if b.has_method("run"):
@@ -177,12 +187,17 @@ func _build_menu() -> void:
 	panel.setup(Settings.OPTIONS)
 	panel.changed.connect(func(key: String, by: int):
 		settings.step(key, by)
+		if key == "doors":   # only when this one changes: other settings leave the doors where they are
+			doorways.set_all(settings.value("doors") == "open")
+			panel.say("Opening every door in the house. Locked ones are unlocked." if settings.value("doors") == "open" else "Shutting every door in the house.")
 		_apply_settings())
 	panel.back_to_start.connect(_spawn)
 	panel.find_floor.connect(player.start_finding_floor)
 	panel.tidy.connect(func():
 		grabber.release_all()
-		house.tidy())
+		house.tidy()
+		if settings.value("doors") == "open":   # tidying shuts the doors; the setting says open
+			doorways.set_all(true, true))
 	menu.pointer_event.connect(func(event: XRToolsPointerEvent):
 		if event.event_type == XRToolsPointerEvent.Type.EXITED:
 			panel.pointer_left())

@@ -26,6 +26,9 @@ const OPTIONS := [
 	# How the TV's one speaker sounds (behaviours/tv.gd).
 	{"key": "tv_sound", "group": "Look and sound", "label": "TV speaker", "values": ["clear", "small", "old"],
 	 "names": ["Clear", "Small", "Old and tinny"], "default": 1},
+	# Every door in a doorway swings open, or shut again (lib/doorways.gd). Cupboards and closets stay as they are.
+	{"key": "doors", "group": "The house", "label": "Doors", "values": ["shut", "open"],
+	 "names": ["All shut", "All open"], "default": 0},
 ]
 const FLOOR_LIMIT := 1.5   # metres: a measured floor correction beyond this is treated as a mistake
 
