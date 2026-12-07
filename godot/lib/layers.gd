@@ -10,4 +10,5 @@ const HAND_WORLD := 1 << 11  # 12: the exact shape of everything, felt only by h
 const ITEMS := 1 << 12       # 13: loose things you can pick up and drop
 const MOVING := 1 << 13      # 14: doors and other things that hang on a joint (docs/interactions.md)
 const PUSHERS := 1 << 14     # 15: felt only by cloth: the block behind a curtain, which keeps it out of the wall
+const HINGED := 1 << 15      # 16: doors, lids and flaps on a hinge. Hands don't bump into them: a hinge turns out of a hand's way itself
 const HANDS := 1 << 17       # 18: the hands you see. XR Tools puts them here itself

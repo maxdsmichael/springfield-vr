@@ -34,6 +34,11 @@ func _enter_tree() -> void:
 # How far a point in the world is from this thing. The default measures to the box around the part's
 # mesh, in the part's own frame, so a turned or moved prop works the same. Override for other shapes.
 func reach(point: Vector3) -> float:
+	return box_reach(point)
+
+
+# How far a point is from the box around the part's mesh, whatever reach() a kind uses for taking it.
+func box_reach(point: Vector3) -> float:
 	var local := part.global_transform.affine_inverse() * point
 	var box := (part as MeshInstance3D).mesh.get_aabb() if part is MeshInstance3D else AABB()
 	return local.distance_to(local.clamp(box.position, box.end))
@@ -80,11 +85,12 @@ func let_pass(c: XRController3D, body: PhysicsBody3D) -> void:
 
 
 # ...and this every physics step. A hand that has let go is still touching the thing: it goes on
-# passing through until it is clear, or drawing the hand back would drag the thing with it.
+# passing through until it is clear, or drawing the hand back would drag the thing with it. Clear means
+# clear of the whole part, not only of where it is taken (a door is taken by its knobs).
 func clear_passed(body: PhysicsBody3D) -> void:
 	for seen: XRToolsCollisionHand in _passing.duplicate():
 		var c := seen.get_parent() as XRController3D
-		if c != holder and reach(seen.global_position) > 0.08 and reach(c.global_position) > 0.08:
+		if c != holder and box_reach(seen.global_position) > 0.08 and box_reach(c.global_position) > 0.08:
 			_passing.erase(seen)
 			body.remove_collision_exception_with(seen)
 			seen.remove_collision_exception_with(body)

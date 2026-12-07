@@ -508,7 +508,7 @@ func _door_checks() -> void:
 	check("the gym has a door with two knobs and a lock", door != null and door.knobs.size() == 2 and door.lock != null)
 	if door == null or door.lock == null:
 		return
-	check("it stops the body and is pushed by hands and thrown things", door.body.collision_layer & Layers.DOORS != 0 and door.body.collision_layer & Layers.MOVING != 0)
+	check("it stops the body, thrown things swing it, and hands don't bump it (it turns out of their way)", door.body.collision_layer & Layers.DOORS != 0 and door.body.collision_layer & Layers.HINGED != 0 and door.body.collision_mask & Layers.HANDS == 0)
 	check("it starts shut and latched, and costs nothing standing so", absf(door.angle()) < 0.001 and door.body.freeze and not door.is_physics_processing())
 	var knob: Node3D = door.knobs.filter(func(k: Node3D) -> bool: return String(k.name).ends_with("knob"))[0]
 	var at: Vector3 = knob.global_position

@@ -139,7 +139,7 @@ func _enter_tree() -> void:
 		return
 	body.set_meta("holdable", self)
 	body.collision_layer = (body.collision_layer & ~Layers.WORLD) | Layers.ITEMS   # not WORLD: the body would climb a cup on the floor
-	body.collision_mask = Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING
+	body.collision_mask = Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING | Layers.HINGED
 	body.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
 	body.freeze = true
 	body.continuous_cd = true

@@ -219,7 +219,8 @@ func _add_collision(mi: MeshInstance3D) -> void:
 		return
 	if info.has("hinge") or info.has("slide") or info.has("spin") or info.has("swings") or info.has("cloth") or _loose(info):   # a door, a drawer, a wheel, a hanging lamp, a curtain or a loose thing has a body of its own
 		return
-	if kind == "part" and (extras(mi.get_parent()).has("swings") or extras(mi.get_parent()).has("spin") or _loose(extras(mi.get_parent()))):   # it rides on a thing that moves: that thing's body takes its shape (a mobile's hanging sun)
+	var on := extras(mi.get_parent())
+	if kind == "part" and (on.has("swings") or on.has("spin") or on.has("hinge") or _loose(on)):   # it rides on a thing that moves: that thing's body takes its shape (a mobile's hanging sun, a door's knob)
 		return
 	if info.get("tag", "") == "moves":   # a knob or button: solid to hands, and it carries its shape as it moves
 		var moving := _static_body(mi, Layers.HAND_WORLD, false)

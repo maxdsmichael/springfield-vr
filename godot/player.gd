@@ -13,6 +13,7 @@ const HAND_COLOR := Color(1.0, 0.85, 0.06)   # cartoon yellow
 const HAND_INK_SCALE := 3.0                  # hands' outlines are drawn heavier: at arm's length the room's width vanishes
 const FIND_FLOOR_SECONDS := 6.0
 const HAND_SNAP := 0.25                      # a seen hand left this far behind its real hand is stuck: it jumps to it
+const THROUGH_DOOR := 0.6                    # ...but not through a shut door it is pressed on, unless the real hand is further off than this
 const CONTROLLER_REST := 0.03                # a Quest controller lying on the floor tracks about 3 cm above it
 
 var head: XRCamera3D
@@ -27,6 +28,7 @@ var hand_ink: ShaderMaterial
 
 var _find_floor_left := 0.0   # seconds left of "Find my floor"
 var _lowest_controller := INF
+var _feeler: PhysicsShapeQueryParameters3D   # the sphere round each hand you see that finds doors near it
 
 
 func build(ink: ShaderMaterial) -> void:
@@ -62,7 +64,7 @@ func build(ink: ShaderMaterial) -> void:
 	skin.next_pass = hand_ink
 	for c in hands:   # added after the body so the hands follow it
 		var solid: XRToolsCollisionHand = load(XRT + "hands/scenes/collision/collision_hand_%s.tscn" % Hands.side(c)).instantiate()
-		solid.collision_mask = Layers.HAND_WORLD | Layers.MOVING   # doors stop the hand, and the hand pushes them
+		solid.collision_mask = Layers.HAND_WORLD | Layers.MOVING   # drawers and wheels stop the hand, and it pushes them. Not doors: they turn out of its way (Hinge)
 		c.add_child(solid)
 		var hand: XRToolsHand = load(XRT + "hands/scenes/lowpoly/%s_hand_low.tscn" % Hands.side(c)).instantiate()
 		hand.hand_material_override = skin
@@ -132,16 +134,45 @@ func find_floor(dt: float, settings: Settings) -> void:
 	print("FLOOR lowest_controller=%.3f correction=%.3f" % [_lowest_controller, correction])
 
 
+# A real hand pushed through a shut door: the hand you see stays on your side of it, against it, until
+# your hand comes back. (Further off than an arm reaches through a door, it is just stuck: it jumps.)
+func _pressed_on_door(space: PhysicsDirectSpaceState3D, seen: Node3D, c: Node3D, off: float) -> bool:
+	if off > THROUGH_DOOR:
+		return false
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(seen.global_position, c.global_position, Layers.HINGED))
+	return not hit.is_empty() and seen.global_position.distance_to(hit.position) < 0.15
+
+
+# Doors and lids near the hand you see wake and watch its balls, so a door at rest costs nothing until
+# a hand comes near (Hinge.feel).
+func _feel_hinges(space: PhysicsDirectSpaceState3D, seen: Node3D) -> void:
+	if _feeler == null:
+		_feeler = PhysicsShapeQueryParameters3D.new()
+		_feeler.shape = SphereShape3D.new()
+		_feeler.shape.radius = Hinge.NEAR
+		_feeler.collision_mask = Layers.HINGED
+	_feeler.transform = Transform3D(Basis.IDENTITY, seen.global_position)
+	for hit in space.intersect_shape(_feeler, 8):
+		var hinge: Variant = hit.collider.get_meta("holdable") if hit.collider and hit.collider.has_meta("holdable") else null
+		if hinge is Hinge:
+			hinge.feel()
+
+
 # Leaning: furniture blocks the body only while the stick is walking you. Moving your real body (leaning
 # over the TV, bending down to a shelf) goes through it. Walls always block. If you start walking while
 # leaning inside something, it stays passable until you are clear, so nothing shoves you out.
 func _physics_process(_dt: float) -> void:
 	if body == null:
 		return
+	var space := get_world_3d().direct_space_state
 	for c in hands:   # a hand wedged in a shelf or behind an edge would otherwise crawl or hang there
 		var seen := Hands.collision_hand(c)
-		if seen and seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE and seen.global_position.distance_to(c.global_position) > HAND_SNAP:
+		if seen == null:
+			continue
+		var off := seen.global_position.distance_to(c.global_position)
+		if seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE and off > HAND_SNAP and not _pressed_on_door(space, seen, c, off):
 			seen.global_transform = c.global_transform
+		_feel_hinges(space, seen)
 	var walking := left.get_vector2("primary").length() > 0.1
 	if not walking:
 		body.collision_mask &= ~Layers.FURNITURE
