@@ -1,5 +1,5 @@
 # Drives the real house with fake hands, without a headset: the record player, the fridge, a chair,
-# the coffee maker and a TV knob. Needs a built house (tools/build.py). Run by tools/test_godot.py, or:
+# the coffee maker and a TV knob, then each room's own test in tests/rooms/. Needs a built house (tools/build.py). Run by tools/test_godot.py, or:
 #   godot --headless --xr-mode off --path godot res://tests/test_house.tscn -- --media <this folder>/media
 # The hands are the player's own controllers, which stay wherever the test puts them when nothing tracks them.
 extends Node3D
@@ -26,6 +26,7 @@ func _ready() -> void:
 	await _tv()
 	await _lights()
 	await _kitchen_things()
+	await _rooms()
 	await _stairs()   # last: it moves the body, and the hands with it
 	print("HOUSE TEST %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
 	get_tree().quit(1 if failed else 0)
@@ -533,6 +534,33 @@ func _kitchen_things() -> void:
 	app.house.tidy()
 	await _frames(30)
 	check("tidying hangs the rag back on the oven door", not rag.loose and rag.out_of_place() < 0.05)
+
+
+# Each room's own test, if it has one: every script in tests/rooms/, in name order (tests/rooms/README.md).
+# Each gets this node, so it can use check, _go, _grip, _frames, _holdable, _behaviour, app, left and right.
+func _rooms() -> void:
+	const FOLDER := "res://tests/rooms/"
+	if not DirAccess.dir_exists_absolute(FOLDER):
+		return
+	var files := Array(DirAccess.get_files_at(FOLDER)).filter(func(f: String) -> bool: return f.ends_with(".gd"))
+	files.sort()
+	for file: String in files:
+		var before := failed
+		var test = load(FOLDER + file).new()   # untyped, so `run` is found when called
+		if test is Node:
+			add_child(test)
+		await test.run(self)
+		print("ROOM TEST %s %s" % [file.get_basename(), "ok" if failed == before else "%d FAILED" % (failed - before)])
+		if test is Node:
+			test.queue_free()
+		app.grabber.release_all()
+		for c in app.hands:
+			squeezing[c] = false
+			c.global_basis = Basis.IDENTITY
+		await _go(left, Vector3(2, 1.5, -2))
+		await _go(right, Vector3(2, 1.5, -2))
+		app.house.tidy()
+		await _frames(5)
 
 
 # The stick, held forward or back: what XR Tools' own walker hands the body each step.
