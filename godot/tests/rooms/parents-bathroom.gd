@@ -306,11 +306,13 @@ func _duck(t: Node) -> void:
 	if duck == null or held == null or tap == null:
 		return
 	var home := held.body.global_position
+	await _duck_by_curtain(t, duck, held, home)
 	var since := heard.size()
+	var squeaked: int = duck.squeaks
 	await t._go(t.left, home + Vector3(-0.3, 0.1, 0.2))
 	await t._go(t.left, home + Vector3(0, 0.01, 0))
 	await t._grip(t.left, true)
-	t.check("a hand takes the duck, and it squeaks", held.holder == t.left and duck.squeaks == 1 and _played("duck_squeak", since) == 1)
+	t.check("a hand takes the duck, and it squeaks", held.holder == t.left and duck.squeaks == squeaked + 1 and _played("duck_squeak", since) == 1)
 	# Thrown down at the floor in front of the bath.
 	await t._go(t.left, home + Vector3(0.3, 0.6, 0.6), 30)
 	var throw_from: Vector3 = t.left.global_position
@@ -345,16 +347,71 @@ func _duck(t: Node) -> void:
 	t.check("let go over the bath, it floats on the water (its bottom %.3f m under the surface, upright %.2f)" % [bath.surface().y - bottom, up],
 			duck.floating() and absf(bath.surface().y - bottom - duck.DRAFT) < 0.03 and up > 0.9)
 	t.check("and sits still on it (%.2f m/s)" % held.body.linear_velocity.length(), held.body.linear_velocity.length() < 0.1)
+	t.check("settled, it stops working each step and waits for the water to move", duck.resting() and not duck.is_physics_processing() and duck.waiting_on() == bath and not duck.watching())
 	var high := held.body.global_position.y
 	bath.water = bath.holds * 0.2
 	await t._frames(72 * 3)
 	t.check("as the water goes down, so does the duck (%.3f m)" % (high - held.body.global_position.y), high - held.body.global_position.y > 0.05 and duck.floating())
+	await t._frames(72 * 2)
+	t.check("and settles again, lower", duck.resting())
 	bath.water = 0.0
-	await t._frames(72 * 3)
-	t.check("the bath empty, it lies on the bottom, still watching for water", not duck.floating() and duck.watching())
+	await t._frames(72 * 4)
+	t.check("the bath empty, it lies on the bottom and waits, with nothing running, for the bath to fill (watching %s, each step %s)" % [duck.watching(), duck.is_physics_processing()],
+			not duck.floating() and not duck.watching() and not duck.is_physics_processing() and duck.waiting_on() == bath)
 	bath.water = bath.holds * 0.3
 	await t._frames(72 * 3)
 	t.check("and the bath filled round it, it floats up again", duck.floating())
+	var y := held.body.global_position.y
+	await t._go(t.left, held.body.global_position + Vector3(0, 0.3, 0), 20)
+	await t._go(t.left, held.body.global_position + Vector3(0, 0.01, 0))
+	await t._grip(t.left, true)
+	t.check("a hand takes it off the water", held.holder == t.left and not duck.floating() and duck.waiting_on() == null)
+	await t._go(t.left, held.body.global_position + Vector3(0, 0.15, 0), 20)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + Vector3(0, 0.4, 0.3))
+	await t._frames(72 * 4)
+	t.check("let go over the water again, it floats and settles (%.3f m from where it was)" % absf(held.body.global_position.y - y), duck.floating() and duck.resting())
+
+
+# The duck sits on the tub's front rim, a few centimetres in front of the hanging curtain, so a hand at the
+# duck has its fingertip in the curtain. Whichever way the hand points, it takes the duck; the curtain
+# stays where it hangs. A hand on the curtain away from the duck still takes the curtain.
+func _duck_by_curtain(t: Node, duck: Node, held: Carried, home: Vector3) -> void:
+	var curtain: Cloth = t._holdable("moving shower curtain", ROOM)
+	curtain.tidy()   # hung again across the bath: the curtain test left it drawn back
+	await t._frames(30)
+	var ways := {
+		"fingers north": [Basis.IDENTITY, Vector3.ZERO],
+		"fingers north, 4 cm nearer the room": [Basis.IDENTITY, Vector3(0, 0, 0.04)],
+		"fingers down": [Basis.from_euler(Vector3(deg_to_rad(-90), 0, 0)), Vector3.ZERO],
+		"fingers south": [Basis.from_euler(Vector3(0, PI, 0)), Vector3.ZERO],
+		"fingers west": [Basis.from_euler(Vector3(0, deg_to_rad(90), 0)), Vector3.ZERO],
+	}
+	for way: String in ways:
+		var at: Vector3 = home + ways[way][1]
+		t.right.global_basis = ways[way][0]
+		await t._go(t.right, at + Vector3(0, 0.3, 0.3), 20)
+		await t._go(t.right, at, 10)
+		var tip := Hands.fingertip(t.right)
+		await t._grip(t.right, true)
+		t.check("%s, the fingertip %.0f cm from the curtain, a hand takes the duck and not the curtain" % [way, 100.0 * curtain.reach(tip)],
+				held.holder == t.right and curtain.holder == null)
+		await t._grip(t.right, false)
+		await t._go(t.right, at + Vector3(0, 0.3, 0.3), 10)
+		held.tidy()
+		duck.tidy()
+		curtain.tidy()
+		await t._frames(20)
+	var hem: Vector3 = curtain._corner + curtain._across * ((home.x - 0.35 - curtain._corner.x) / curtain._across.x) + curtain._down * 0.8 + curtain._out * 0.02
+	t.right.global_basis = Basis.IDENTITY
+	await t._go(t.right, hem + curtain._out * 0.3, 20)
+	await t._go(t.right, hem, 10)
+	await t._grip(t.right, true)
+	t.check("a hand on the curtain a little way from the duck takes the curtain", curtain.holder == t.right and held.holder == null)
+	await t._grip(t.right, false)
+	await t._go(t.right, hem + curtain._out * 0.4, 10)
+	curtain.tidy()
+	await t._frames(20)
 
 
 # "Tidy the room": everything a hand moved here goes back.
