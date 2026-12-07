@@ -10,7 +10,9 @@
 #     nothing about a line that runs into the wall, so a hit also gives it a turn: the way of the side
 #     of the nail it was struck on, more for a harder hit. The hinge's own stiffness stops it a few
 #     degrees on, crooked.
-#   - it knocks against the wall when struck ("picture_knock"), louder for a harder hit.
+#   - it knocks against the wall when struck ("picture_knock"), louder for a harder hit. An open hand
+#     that bumps it knocks it too: the hand you see pushes the frame round by itself, as a hand pushes a
+#     door, so a hand only adds the sound.
 # The rest of the picture (its mat, the picture itself) are parts riding on the frame with "on"; hands
 # and thrown things meet the frame, not them.
 # A picture at rest sleeps, as every hinge does: no work each frame until something touches it.
@@ -18,9 +20,12 @@ extends Node3D
 
 const KICK := 0.35      # radians a second of turn for each metre a second the thing struck it at
 const MOST := 1.6       # radians a second: the hardest kick. The hinge's stiffness makes this about 20 degrees
+const HAND := 2.0       # metres a second: how hard a hand's bump sounds
+const SETTLE := 300     # milliseconds: a hand sliding across a frame touches it more than once; it knocks once
 
 var pictures: Array[Hinge] = []
 var knocks := 0         # how many times a picture has been struck: for the room's test
+var _bumped_at := {}    # each picture's last knock from a hand, in milliseconds
 
 
 func setup(prop: Node3D, _main: Node) -> void:
@@ -29,6 +34,7 @@ func setup(prop: Node3D, _main: Node) -> void:
 		hinge.body.freeze = false
 		hinge.body.sleeping = true      # still, until a hand or a thrown thing wakes it
 		hinge.hit.connect(_struck.bind(hinge))
+		hinge.body.body_entered.connect(_bumped.bind(hinge))
 		pictures.append(hinge)
 		# What rides on the frame (the mat, the picture) stands a few millimetres proud of it. Left solid,
 		# it would take the knocks itself and stop hands short of the frame; without, the frame's own
@@ -49,8 +55,7 @@ func hit(by: Node3D, at: Vector3, speed: float) -> void:
 
 
 func _struck(_by: Node3D, at: Vector3, speed: float, hinge: Hinge) -> void:
-	knocks += 1
-	Sounds.play("picture_knock", at, clampf(linear_to_db(speed / 3.0), -14.0, 0.0), randf_range(0.9, 1.1))
+	_knock(at, speed)
 	if hinge.holder:
 		return
 	# Which side of the nail it was struck on: struck right of the nail as you face it, it turns
@@ -62,6 +67,20 @@ func _struck(_by: Node3D, at: Vector3, speed: float, hinge: Hinge) -> void:
 	hinge.body.sleeping = false
 	hinge.body.angular_velocity += axis * side * clampf(speed * KICK, 0.2, MOST)
 	hinge.set_physics_process(true)
+
+
+# A body touched a picture's frame. If it is a hand you see (not one holding the frame), it knocks, once
+# for each bump.
+func _bumped(other: Node, hinge: Hinge) -> void:
+	var now := Time.get_ticks_msec()
+	if other is XRToolsCollisionHand and hinge.holder == null and now - _bumped_at.get(hinge, -SETTLE) >= SETTLE:
+		_bumped_at[hinge] = now
+		_knock(hinge.part.global_position, HAND)
+
+
+func _knock(at: Vector3, speed: float) -> void:
+	knocks += 1
+	Sounds.play("picture_knock", at, clampf(linear_to_db(speed / 3.0), -14.0, 0.0), randf_range(0.9, 1.1))
 
 
 # "Tidy the room": every picture hangs level again (the hinge's own tidy), and free, not latched.
