@@ -1,19 +1,137 @@
 {
   "room": "garage",
-  "about": "Garage: the shell only, so the house can be walked. West to the kitchen hallway.",
+  "about": "Garage: concrete floor, plain grey walls, the big door in the south wall that goes up and down from a button by the house door, Marge's car, a workbench and a pegboard of tools, shelves, a garden-tool rack, the barbecue and a bare bulb on a pull chain. West to the kitchen hallway. Format: docs/room-spec.md.",
   "size": [5.6, 5.84],
   "offset": [10.52, -3.64],
   "ceiling": 2.44,
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
-  "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A"},
+  "colours": {"wall": "#B9B6C8", "skirting": "#9C99AD", "floor": "#A9A69C", "floor2": "#A19E94", "ceiling": "#CFCDD8", "sky": "#8FC9F0", "beyond": "#8FC9F0",
+              "door": "#9B80CB", "knob": "#A85FA0", "house trim": "#C96A93",
+              "driveway": "#C8C3B8", "lawn": "#6CBF4E", "kerb": "#D8D4CC", "street": "#6B6E75", "hedge": "#3F8F3A",
+              "shelf": "#8E9499", "cardboard": "#C49A62"},
+  "floor_tiles": 1.4,
   "openings": [
-    {"name": "house door", "wall": "west", "type": "arch", "from": 4.04, "width": 0.9, "height": 2.03, "open": true}
+    {"name": "kitchen hallway", "wall": "west", "type": "arch", "from": 4.04, "width": 0.9, "height": 2.03, "open": true,
+     "door": {"hinge": "north", "opens": "in", "max": 85, "frame": "house trim"}},
+    {"name": "driveway", "wall": "south", "type": "square", "from": 0.35, "width": 4.9, "height": 2.13, "backdrop": "sky"}
   ],
-  "props": [],
+  "boxes": [
+    {"name": "driveway concrete", "colour": "driveway", "box": [[1.3, -0.088, 0.0], [4.3, -0.086, 0.62]]},
+    {"name": "driveway lawn west", "colour": "lawn", "box": [[0.35, -0.088, 0.0], [1.3, -0.086, 0.62]]},
+    {"name": "driveway lawn east", "colour": "lawn", "box": [[4.3, -0.088, 0.0], [5.25, -0.086, 0.62]]},
+    {"name": "driveway kerb", "colour": "kerb", "box": [[0.35, -0.088, 0.62], [5.25, -0.086, 0.7]]},
+    {"name": "driveway street", "colour": "street", "box": [[0.35, -0.088, 0.7], [5.25, -0.086, 0.98]]},
+    {"name": "driveway far lawn", "colour": "lawn", "box": [[0.35, -0.088, 0.98], [5.25, -0.086, 1.16]]},
+    {"name": "driveway hedge", "colour": "hedge", "box": [[0.35, -0.088, 1.16], [5.25, -0.086, 1.42]]},
+
+    {"name": "shelf upright 1", "colour": "shelf", "box": [[0.02, 0.4, 0.0], [0.06, 0.44, 1.8]]},
+    {"name": "shelf upright 2", "colour": "shelf", "box": [[0.38, 0.4, 0.0], [0.42, 0.44, 1.8]]},
+    {"name": "shelf upright 3", "colour": "shelf", "box": [[0.02, 1.56, 0.0], [0.06, 1.6, 1.8]]},
+    {"name": "shelf upright 4", "colour": "shelf", "box": [[0.38, 1.56, 0.0], [0.42, 1.6, 1.8]]},
+    {"name": "shelf 1", "colour": "shelf", "box": [[0.02, 0.4, 0.12], [0.42, 1.6, 0.15]]},
+    {"name": "shelf 2", "colour": "shelf", "box": [[0.02, 0.4, 0.62], [0.42, 1.6, 0.65]]},
+    {"name": "shelf 3", "colour": "shelf", "box": [[0.02, 0.4, 1.12], [0.42, 1.6, 1.15]]},
+    {"name": "shelf 4", "colour": "shelf", "box": [[0.02, 0.4, 1.62], [0.42, 1.6, 1.65]]},
+    {"name": "box on shelf 1", "colour": "cardboard", "box": [[0.06, 0.46, 0.15], [0.4, 0.86, 0.47]]},
+    {"name": "box on shelf 2", "colour": "cardboard", "box": [[0.08, 0.9, 0.15], [0.38, 1.22, 0.4]]},
+    {"name": "box on shelf 3", "colour": "cardboard", "box": [[0.07, 1.1, 0.65], [0.39, 1.54, 0.95]]},
+    {"name": "box on shelf 4", "colour": "cardboard", "box": [[0.08, 0.5, 1.65], [0.36, 0.86, 1.9]]}
+  ],
+  "props": [
+    {"name": "garage door opener", "tag": "fixed", "behaviour": "garage_door",
+     "note": "The wall button by the house door, and everything the big door is made of. The prop itself is a game picture frame made into the button's plate; the door, its ribs and handle, its tracks and the opener on the ceiling are parts of it, so the behaviour finds them.",
+     "source": {"game": [[[-8.95, -4.6, 2.1], [-8.92, -4.48, 2.3]]]}, "colour": "#F2EEE2", "fit": {"x": 0.012, "y": 0.08, "z": 0.12}, "at": {"y": 3.75, "flush": "west", "z": {"centre": 1.25}},
+     "add": [
+       {"name": "moving garage door button", "shape": "round", "axis": [1, 0, 0], "box": [[0.012, 3.73, 1.23], [0.026, 3.77, 1.27]], "colour": "#D9443F", "button": {"push": [-1, 0, 0], "travel": 0.008}},
+       {"name": "moving garage door section 1", "shape": "box", "box": [[0.305, 0.005, 0.003], [5.295, 0.055, 0.543]], "colour": "#EAE3CF"},
+       {"name": "moving garage door section 2", "shape": "box", "box": [[0.305, 0.005, 0.543], [5.295, 0.055, 1.083]], "colour": "#EAE3CF"},
+       {"name": "moving garage door section 3", "shape": "box", "box": [[0.305, 0.005, 1.083], [5.295, 0.055, 1.623]], "colour": "#EAE3CF"},
+       {"name": "moving garage door section 4", "shape": "box", "box": [[0.305, 0.005, 1.623], [5.295, 0.055, 2.163]], "colour": "#EAE3CF"},
+       {"name": "moving garage door section 1 rib", "shape": "box", "box": [[0.42, 0.055, 0.25], [5.18, 0.068, 0.29]], "colour": "#D3CAB1"},
+       {"name": "moving garage door section 2 rib", "shape": "box", "box": [[0.42, 0.055, 0.793], [5.18, 0.068, 0.833]], "colour": "#D3CAB1"},
+       {"name": "moving garage door section 3 rib", "shape": "box", "box": [[0.42, 0.055, 1.333], [5.18, 0.068, 1.373]], "colour": "#D3CAB1"},
+       {"name": "moving garage door section 4 rib", "shape": "box", "box": [[0.42, 0.055, 1.873], [5.18, 0.068, 1.913]], "colour": "#D3CAB1"},
+       {"name": "moving garage door section 1 handle", "shape": "box", "box": [[2.7, 0.068, 0.36], [2.9, 0.095, 0.4]], "colour": "#7E848A"},
+       {"name": "garage door track west", "shape": "box", "box": [[0.24, 0.0, 0.0], [0.29, 0.08, 2.41]], "colour": "#7E848A"},
+       {"name": "garage door track east", "shape": "box", "box": [[5.31, 0.0, 0.0], [5.36, 0.08, 2.41]], "colour": "#7E848A"},
+       {"name": "garage door track west top", "shape": "box", "box": [[0.24, 0.08, 2.36], [0.29, 2.55, 2.41]], "colour": "#7E848A"},
+       {"name": "garage door track east top", "shape": "box", "box": [[5.31, 0.08, 2.36], [5.36, 2.55, 2.41]], "colour": "#7E848A"},
+       {"name": "garage door opener motor", "shape": "box", "box": [[2.62, 2.5, 2.22], [2.98, 2.96, 2.4]], "colour": "#5A6066"},
+       {"name": "garage door opener hanger", "shape": "box", "box": [[2.78, 2.7, 2.4], [2.82, 2.76, 2.44]], "colour": "#7E848A"},
+       {"name": "garage door opener rail", "shape": "box", "box": [[2.785, 0.06, 2.405], [2.815, 2.5, 2.43]], "colour": "#7E848A"},
+       {"name": "garage door opener bracket", "shape": "box", "box": [[2.74, 0.0, 2.36], [2.86, 0.06, 2.44]], "colour": "#7E848A"}
+     ]},
+
+    {"name": "ceiling bulb", "tag": "fixed", "behaviour": "lamp",
+     "note": "A bare bulb in a porcelain socket, with a pull chain. It has \"ceiling\" in its name, so it is the garage's light: the chain switches the room. The socket is the game's ceiling lamp, made small.",
+     "source": {"game": [[[-13.8, -0.3, 3.3], [-12.8, 0.7, 3.75]]]}, "colour": "#EFE9DA", "fit": {"x": 0.1}, "at": {"x": 3.8, "y": 3.0, "z": "ceiling"},
+     "add": [
+       {"name": "lamp socket brass", "shape": "round", "axis": [0, 0, 1], "box": [[3.784, 2.984, 2.36], [3.816, 3.016, 2.4]], "colour": "#C9A43A"},
+       {"name": "ceiling bulb glass", "shape": "ball", "box": [[3.765, 2.965, 2.27], [3.835, 3.035, 2.37]], "colour": "#FFF4C8"},
+       {"name": "moving pull chain", "shape": "ball", "box": [[3.8375, 2.9875, 1.93], [3.8625, 3.0125, 1.955]], "colour": "#C9A43A", "button": {"push": [0, 0, -1], "travel": 0.045}},
+       {"name": "moving pull chain cord", "shape": "box", "box": [[3.8485, 2.9985, 1.955], [3.8515, 3.0015, 2.4]], "colour": "#C9A43A"}
+     ]},
+
+    {"name": "marges car", "tag": "fixed",
+     "note": "Marge's pink station wagon from the game, nose in, sized like a real 1980s wagon (4.9 m long, 1.95 m wide, 1.45 m high). The game's is wider and longer for its height.",
+     "source": {"game": [[[12.2, -12.5, -0.15], [15.2, -6.3, 2.5]]]}, "fit": {"x": 1.95, "y": 4.9, "z": 1.45}, "at": {"x": 2.3, "y": 2.7}},
+
+    {"name": "workbench", "tag": "fixed",
+     "note": "The game's workbench, with its backboard, its vice and the boxes on its top shelf. The two screwdrivers and the drill on its backboard come off.",
+     "source": {"game": [[[16.95, -6.05, -0.15], [18.2, -3.55, 1.9]]]}, "fit": {"x": 0.72, "y": 1.9, "z": 2.0}, "at": {"y": 3.15, "flush": "east"},
+     "split": [
+       {"name": "screwdriver", "pieces": true, "loose": true, "material": "metal", "box": [[5.34, 3.41, 1.0], [5.59, 3.53, 1.4]]},
+       {"name": "big screwdriver", "pieces": true, "loose": true, "material": "metal", "box": [[5.34, 3.21, 0.95], [5.59, 3.32, 1.45]]},
+       {"name": "drill", "pieces": true, "loose": true, "material": "plastic", "mass": 1.4, "box": [[5.34, 2.44, 1.02], [5.59, 2.75, 1.59]]}
+     ]},
+
+    {"name": "pegboard", "tag": "fixed",
+     "note": "The game's pegboard of tools. The hammer, the level, the tape measure and both saws come off.",
+     "source": {"game": [[[14.15, -2.36, 0.95], [16.25, -2.19, 2.3]]]}, "fit": {"x": 1.2}, "at": {"x": 4.1, "flush": "north", "z": {"centre": 1.45}},
+     "split": [
+       {"name": "hammer", "pieces": true, "loose": true, "material": "metal", "mass": 0.6, "box": [[3.84, 5.74, 1.44], [4.08, 5.82, 1.81]]},
+       {"name": "level", "pieces": true, "loose": true, "material": "wood", "box": [[3.66, 5.74, 1.3], [4.19, 5.82, 1.4]]},
+       {"name": "tape measure", "pieces": true, "loose": true, "material": "plastic", "box": [[3.83, 5.74, 1.07], [3.98, 5.82, 1.28]]},
+       {"name": "small saw", "pieces": true, "loose": true, "material": "metal", "mass": 0.4, "box": [[4.16, 5.74, 1.11], [4.33, 5.82, 1.58]]},
+       {"name": "big saw", "pieces": true, "loose": true, "material": "metal", "mass": 0.7, "box": [[4.37, 5.74, 1.1], [4.64, 5.82, 1.81]]}
+     ]},
+
+    {"name": "wrench", "tag": "grabbable", "material": "metal", "mass": 0.3, "colour": "#B8C0C6",
+     "note": "A spanner hanging on the pegboard: a ring at the top, an open jaw at the bottom. The game has none, so the handle is a game pole made flat and thin, and the ends are added and joined to it.",
+     "source": {"game": [[[-15.9, -2.92, 0.6], [-15.8, -2.82, 1.5]]], "min_span": 0.5}, "fit": {"x": 0.016, "y": 0.006, "z": 0.14}, "at": {"x": 3.62, "y": 5.799, "z": {"bottom": 1.37}},
+     "add": [
+       {"name": "wrench ring", "shape": "ring", "axis": [0, 1, 0], "hole": 0.55, "box": [[3.595, 5.795, 1.5], [3.645, 5.803, 1.55]], "colour": "#B8C0C6"},
+       {"name": "wrench jaw west", "shape": "box", "box": [[3.598, 5.795, 1.33], [3.61, 5.803, 1.375]], "colour": "#B8C0C6"},
+       {"name": "wrench jaw east", "shape": "box", "box": [[3.63, 5.795, 1.33], [3.642, 5.803, 1.375]], "colour": "#B8C0C6"},
+       {"name": "wrench jaw back", "shape": "box", "box": [[3.598, 5.795, 1.362], [3.642, 5.803, 1.378]], "colour": "#B8C0C6"}
+     ]},
+
+    {"name": "garden tool rack", "tag": "fixed",
+     "note": "The game's rack with a rake, a hoe, a broom and a shovel hanging from it.",
+     "source": {"game": [[[8.9, -12.15, 0.5], [9.25, -10.55, 2.55]]]}, "fit": {"z": 1.55}, "at": {"y": 2.75, "flush": "west", "z": {"bottom": 0.35}}},
+
+    {"name": "barbecue", "tag": "fixed",
+     "note": "The game's kettle barbecue, its lid hung on its side.",
+     "source": {"game": [[[16.95, -9.0, -0.15], [18.2, -7.5, 0.9]]]}, "fit": {"z": 0.95}, "at": {"y": 5.2, "flush": "east"}},
+
+    {"name": "garden hose", "tag": "fixed",
+     "note": "The game's coiled hose on its tap.",
+     "source": {"game": [[[17.7, -7.4, 1.2], [18.25, -6.4, 2.4]]]}, "fit": {"z": 0.8}, "at": {"y": 1.2, "flush": "east", "z": {"centre": 1.5}}}
+  ],
   "cameras": [
-    {"name": "1-south-west-corner", "eye": [0.25, 0.25, 1.6], "look": [4.48, 4.67, 1.0]},
-    {"name": "2-north-east-corner", "eye": [5.35, 5.59, 1.6], "look": [1.12, 1.17, 1.0]}
+    {"name": "1-from-the-house-door", "eye": [0.7, 4.6, 1.6], "look": [3.6, 0.3, 0.9]},
+    {"name": "2-from-the-big-door", "eye": [4.9, 0.4, 1.6], "look": [1.5, 5.4, 0.9]},
+    {"name": "3-north-east-corner", "eye": [4.3, 5.55, 1.6], "look": [0.8, 0.5, 0.9]},
+    {"name": "4-at-the-workbench", "eye": [3.4, 1.4, 1.6], "look": [5.4, 4.6, 1.0]}
   ],
-  "checks": {"ceiling": [2.4, 2.5]}
+  "checks": {"ceiling": [2.4, 2.5],
+             "sizes": {"marges car": {"x": [1.8, 2.0], "y": [4.7, 5.1], "z": [1.35, 1.55]},
+                       "workbench": {"x": [0.6, 0.8], "y": [1.5, 2.2], "z": [1.8, 2.1]},
+                       "pegboard": {"x": [1.0, 1.4], "z": [0.6, 0.9]},
+                       "wrench": {"z": [0.18, 0.3]},
+                       "barbecue": {"z": [0.85, 1.05]},
+                       "garden tool rack": {"z": [1.4, 1.7]},
+                       "ceiling bulb": {"x": [0.08, 0.14]},
+                       "garage door opener": {"z": [0.1, 0.14]}}}
 }
