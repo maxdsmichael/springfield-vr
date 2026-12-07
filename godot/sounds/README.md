@@ -53,7 +53,7 @@ have nothing like them; each of those needs a real recording, listed with what t
 |---|---|---|---|
 | `dial_tone` | The phone's dial tone. It loops | make_sounds.py | The real thing is two exact tones (350 + 440 Hz) |
 | `key_0` … `key_9`, `key_star`, `key_hash` | The phone's touch-tone keys | make_sounds.py | The real thing is two exact tones per key |
-| `tv_static` | Snow on the television | make_sounds.py | TV static is noise, so made noise is right |
+| `tv_static` | Snow on the television, between channels and with the aerials knocked out: soft, filtered noise | make_sounds.py | TV static is noise, so made noise is right |
 | `note_piano` | One soft piano note, middle C (C4). Played higher or lower for the other notes (`Sounds.note`) | make_sounds.py | A musical note; Kenney has no instruments. A real piano sample would be better (gap) |
 | `piano_c2`, `piano_c6` | The piano's low and high notes ([sheet](../../rooms/living-room/sheet.md)) | [living-room.py](../../tools/sounds/living-room.py) | As `note_piano` (gap) |
 | `note_music_box` | One note of a music box, C5 | make_sounds.py | A music box's tine is nearly pure tones anyway |

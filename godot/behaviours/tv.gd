@@ -28,7 +28,8 @@
 extends Node3D
 
 const SKIP_INTRO := 90.0                # seconds: episodes start after the opening titles
-const STATIC_SECONDS := 0.45
+const STATIC_SECONDS := 0.35            # the moment of snow between channels
+const STATIC_FADE := 0.12               # seconds: it fades out over its end, rather than stopping dead
 const STATIC_VOLUME := -14.0            # dB
 const EPISODE := "(?i)S(\\d+)E(\\d+)(.*)\\.ogv$"
 const OFF_SECONDS := 0.7                # the picture collapsing
@@ -278,7 +279,8 @@ func _process(dt: float) -> void:
 	picture.set_shader_parameter("detune", detune)
 	video.volume_db = linear_to_db(1.0 - 0.8 * detune)
 	var hissing := on and (static_left > 0.0 or detune > 0.02)
-	hiss.volume_db = STATIC_VOLUME + (0.0 if static_left > 0.0 else linear_to_db(maxf(detune, 0.02)))
+	var level := clampf(static_left / STATIC_FADE, 0.05, 1.0) if static_left > 0.0 else maxf(detune, 0.02)
+	hiss.volume_db = STATIC_VOLUME + linear_to_db(level)
 	if hissing != hiss.playing:
 		hiss.playing = hissing
 	_menu_choices()

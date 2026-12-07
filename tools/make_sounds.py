@@ -48,13 +48,16 @@ def click(seconds: float, pitch: float, decay: float, noise: float, rng: random.
 
 
 def snow(seconds: float, rng: random.Random) -> list[float]:
-    """TV static: white noise, softened a little and faded in and out at the ends."""
-    out, last = [], 0.0
+    """TV static: white noise, softened and faded in and out at the ends. Two gentle filters one after the
+    other take off the hard, hissy top (above about 2 kHz), so it is a soft 'shhh' rather than a harsh
+    fizz, and it is kept quiet: it plays each time the channel changes."""
+    out, low, lower = [], 0.0, 0.0
     n = int(RATE * seconds)
     for i in range(n):
-        last = 0.6 * last + 0.4 * rng.uniform(-1, 1)
-        fade = min(1.0, i / 400, (n - i) / 400)
-        out.append(0.5 * last * fade)
+        low = 0.55 * low + 0.45 * rng.uniform(-1, 1)
+        lower = 0.55 * lower + 0.45 * low
+        fade = min(1.0, i / 600, (n - i) / 600)
+        out.append(0.35 * lower * fade)
     return out
 
 
