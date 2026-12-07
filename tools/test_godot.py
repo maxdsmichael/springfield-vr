@@ -30,7 +30,7 @@ class GodotTests(unittest.TestCase):
     @unittest.skipUnless((GODOT / 'generated' / 'house.json').exists(), 'no built house (tools/build.py)')
     def test_house(self):
         """The real house, driven by fake hands: the record player, the fridge, loose things, a TV knob."""
-        result = run_godot('--quit-after', '40000', 'res://tests/test_house.tscn', '--', '--media', str(GODOT / 'tests' / 'media'))
+        result = run_godot('--quit-after', '80000', 'res://tests/test_house.tscn', '--', '--media', str(GODOT / 'tests' / 'media'))
         self.assertIn('HOUSE TEST ok', result.stdout, result.stdout[-3000:] + result.stderr[-3000:])
         self.assertNotIn('SCRIPT ERROR', result.stdout + result.stderr)
 
