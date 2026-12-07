@@ -195,12 +195,16 @@ func _process(dt: float) -> void:
 	_log_performance(dt)
 
 
-# Once a second in the log (adb logcat on the Quest): tracked heights, frame rate, slowest frame, physics cost.
+# Once a second in the log (adb logcat on the Quest): tracked heights, frame rate, slowest frame, physics
+# cost, and how much is drawn: draw calls, and how many rooms (lib/room_view.gd). When the frame rate
+# drops, the number that grew says where to look.
 func _log_performance(dt: float) -> void:
 	_slowest_frame = maxf(_slowest_frame, dt)
 	if Engine.get_process_frames() % 90 != 0:
 		return
-	print("POSE head=%.2f left_hand=%.2f right_hand=%.2f fps=%d slowest_ms=%.0f physics_ms=%.1f" % [
+	print("POSE head=%.2f left_hand=%.2f right_hand=%.2f fps=%d slowest_ms=%.0f physics_ms=%.1f draws=%d rooms=%d awake=%d" % [
 		player.head.position.y, player.left.position.y, player.right.position.y, Engine.get_frames_per_second(),
-		_slowest_frame * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
+		_slowest_frame * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		house.view.drawn.keys().filter(func(k: String) -> bool: return k.begins_with("room ")).size(), house.view.awake.size()])
 	_slowest_frame = 0.0
