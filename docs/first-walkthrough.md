@@ -31,18 +31,28 @@ Open questions:
 - The lamp's pull chain wants a finger hooked over its ball and pulled down about 4 cm, as every pull chain in the house does.
 - There is no sofa.
 
+### Front porch (where you start)
+
+- [ ] **Start.** You stand on the front step, facing the front door, 1.2 m from it, the bell push a lean away. "Back to start" brings you here.
+- [ ] **Doorbell.** The push is outside, east of the door. Push it with a fingertip: the chime inside rings "ding" as it goes in and "dong" as it comes out. You hear it through the door.
+- [ ] **Front door.** Take the outside knob and push: the door swings into the hall. Walk in, and walk back out onto the step.
+- [ ] **Front steps.** Walk down the two steps to the walk and the lawn, and back up.
+
+Open questions:
+- The colours are picked by eye, and the roof's shape is a guess.
+- The garage and Maggie's overhang are fronts only, seen from outside.
+- No trees, neighbours or cars.
+
 ### Front hall and stairs
 
 - [ ] **Front door.** Take it by its knob and swing it: it opens into the hall up to 100 degrees, which stops it short of the coats. Nearly shut, it latches with a click; swung hard, it creaks.
-- [ ] **Doorbell.** Push the button with a fingertip: the chime rings "ding" as it goes in and "dong" as it comes back out, like a real two-note chime. Hold it in and you hear only the ding.
+- [ ] **Doorbell chime.** Its push is outside now, on the porch. Rung from there, the chime box over the door rings ding-dong. There is no push inside.
 - [ ] **Jackets.** Each hangs folded over its peg, with a coat drawn on its front: a collar, lapels, three buttons, sleeves and pockets. Take one anywhere and it comes off with the hand; let go, it drops to the floor.
 
 Open questions:
 - The jackets are still flat sheets in outline: the cloth part now draws a coat on them, but their edges are straight, with no shoulders or sleeves standing out.
 - The three jackets are soft bodies, simulated every physics frame, as all cloth is.
 - The clay shots are drawn by Blender's line finder, which sometimes draws the east wall's hidden bottom edge through the side of the stairs 
-- The doorbell's push is inside, because the front yard isn't built.
-- The open front door shows a sky-coloured alcove until the front yard exists
 - The closet door opens to 110 degrees about its west edge, which swings its free edge into the west wall past about 100 degrees.
 - The game's hall also has an orange sideboard with blue doors, a grandfather clock, a potted plant and a green rug on an orange floor.
 - The front door has no window.

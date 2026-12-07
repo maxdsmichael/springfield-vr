@@ -69,6 +69,7 @@ func _ready() -> void:
 # Looking at the app without a headset: a picture from any spot, then quit. Points are in house
 # coordinates (x east, y north, z up), like a room spec's cameras.
 #   godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 [--open] [--taps] [--after 2]
+# With no --eye, the eye is at the start, at standing eye height. With no --look, it looks ahead the way you start facing.
 # --open swings every hinged thing to 60 degrees first, and pulls every drawer most of the way out. --doors
 # opens every door in a doorway, as "Doors: all open" does. --taps turns every tap on. --after waits that many seconds.
 # --hold 5.6,4.3,1 puts the right hand at that point and squeezes, so it takes what is there. Its fingers point
@@ -134,8 +135,9 @@ func _dev_shot() -> void:
 		grabber.trigger = Hands.trigger_pulled
 	var camera := Camera3D.new()
 	add_child(camera)
-	if "--eye" in args:
-		camera.look_at_from_position(point.call("--eye"), point.call("--look"))
+	var eye: Vector3 = point.call("--eye") if "--eye" in args else house.spawn_at + Vector3(0, Player.EYE_HEIGHT, 0)   # the start, what you see first
+	var ahead := Basis(Vector3.UP, house.spawn_yaw) * Vector3(0, -0.35, -1.0)
+	camera.look_at_from_position(eye, point.call("--look") if "--look" in args else eye + ahead)
 	camera.make_current()
 	if "--menu" in args:
 		_show_menu(true)

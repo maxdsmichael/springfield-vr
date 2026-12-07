@@ -11,8 +11,25 @@ The look is the classic show, seasons 3 to 8: flat colours and even ink lines. E
 | Carpet | `#2F8C74` | teal-green |
 | Ceiling | `#F3B9CC` | a lighter step of the wall colour |
 | Couch | `#7A3A1C` | classic brown |
-| Sky through windows | `#8FC9F0` | until the yard exists |
+| Sky through windows | `#8FC9F0` | also the sky over the front porch |
 | Ink lines | `#1A1010` | near-black with a little warmth, never pure black |
+
+### Front porch
+
+| Where | Colour | Note |
+|---|---|---|
+| House front | `#F2A07B` | salmon, as the show's outside walls |
+| Trim, window frames, bands | `#F4F1E6` | off-white |
+| Lawn | `#6CBF4E` | the garage's lawn green |
+| Sky | `#8FC9F0` | the app's sky blue, with soft white clouds (`tools/draw_sky.py`) |
+| Step, walk, sidewalk, driveway | `#C8C3B8` | pale concrete; the kerb is `#D8D4CC` |
+| Street | `#6B6E75` | grey asphalt |
+| Hedges, shrubs | `#3F8F3A` | dark green |
+| Roof | `#6E5249` | brown shingles |
+| Porch light, bell plate | `#D9B44A` | brass; the lantern's glass is `#FFF2B8` |
+| Garage door | `#EAE3CF` | ribs `#D3CAB1`, as inside the garage |
+
+Provisional: picked by eye, not sampled from frames of the show.
 
 ### Half bath
 

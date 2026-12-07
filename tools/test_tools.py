@@ -328,6 +328,24 @@ class HouseLayout(unittest.TestCase):
         self.assertAlmostEqual(-low[2], -4.16)
         self.assertAlmostEqual(-high[2], -4.28)
         self.assertEqual(sum(1 for w in layout['windows'] if w['room'] == 'living-room'), 2)
+        self.assertEqual(list(layout['yards']), ['front-porch'])   # the one outdoor room: its ground, where the slab is opened
+        (yx0, yfloor, yz0), (yx1, _, yz1) = layout['yards']['front-porch']
+        (vx0, vfloor, vz0), (vx1, _, vz1) = layout['rooms']['front-porch']   # its box: wherever an eye can be
+        self.assertEqual((yfloor, vfloor), (-0.34, -0.34))
+        self.assertAlmostEqual(vz0, yz0)                     # not past the house front, into the rooms behind it
+        self.assertLess(vx0, yx0 - 1.0)                      # a head leaning out over the yard's sides
+        self.assertGreater(vx1, yx1 + 1.0)
+        self.assertGreater(vz1, yz1 + 3.0)                   # and the street, a few metres back from the kerb
+
+    def test_an_outdoor_view_stops_at_the_house(self):
+        spec = json.loads((validate.ROOMS / 'front-porch' / 'spec.json').read_text(encoding='utf-8'))
+        spec['outdoors']['view'] = [[-1.5, -8.4], [11.78, 9.0]]   # past the north wall: into the house
+        with tempfile.TemporaryDirectory() as rooms:
+            shutil.copytree(validate.ROOMS / 'front-porch', Path(rooms) / 'front-porch')
+            (Path(rooms) / 'front-porch' / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
+            with mock.patch.object(validate, 'ROOMS', Path(rooms)):
+                problems = [p for p in validate.check_room('front-porch', {}) if '"view"' in p]
+        self.assertTrue(problems)
 
 
 class ApprovedShots(unittest.TestCase):

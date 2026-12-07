@@ -21,6 +21,8 @@ const KNOB_GRIP := 0.15     # metres: a hand whose grip is this near a knob as i
 const TALL := 2.0           # metres: how tall you count as, holding a door. A door wholly above or below that is on another floor
 
 var start := 0.0            # radians: how far open it stands at the start, and after tidying
+var entrance := false       # the way into the house (the front door, "entrance" in its spec): the player opens it
+                            # himself, so a setting that swings every door open leaves this one shut
 var knobs: Array[Node3D] = []   # the round knobs on its faces, which ride on the leaf
 var lock: Knob              # the thumb-turn on this room's side, or null
 var _edge := AABB()         # the free edge, in the leaf's own frame
