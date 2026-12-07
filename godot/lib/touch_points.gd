@@ -21,24 +21,34 @@ func _init(named_points: Dictionary, touch_radius := 0.06) -> void:
 	radius = touch_radius
 
 
-# Names of the points touched for the first time this frame.
+# Names of the points touched for the first time this frame. A test's fingertips (PushButton.fake_tips,
+# which push buttons read too) touch them as a tracked hand's do.
 func poll(hands: Array) -> Array:
 	var now := Time.get_ticks_msec() / 1000.0
 	var hits := []
+	var tips := []   # [who, fingertip]
+	for who in _resting.keys():   # a test's fingertip that is gone has let go
+		if who is String and int(who.get_slice(" ", 1)) >= PushButton.fake_tips.size():
+			_resting.erase(who)
 	for c: XRController3D in hands:
-		if not c.get_has_tracking_data():
-			continue
-		var tip := Hands.fingertip(c)
-		var on: String = _resting.get(c, "")
+		if c.get_has_tracking_data():
+			tips.append([c, Hands.fingertip(c)])
+	for i in PushButton.fake_tips.size():
+		tips.append(["test %d" % i, PushButton.fake_tips[i][0]])
+	for t: Array in tips:
+		var who = t[0]
+		var tip: Vector3 = t[1]
+		var on: String = _resting.get(who, "")
 		if on != "":   # still on a button until well clear of it
 			if tip.distance_to(points[on]) > radius * RELEASE:
-				_resting[c] = ""
+				_resting[who] = ""
 			continue
 		for key: String in points:
 			if tip.distance_to(points[key]) < radius and now - _fired.get(key, -1.0) > QUIET:
-				_resting[c] = key
+				_resting[who] = key
 				_fired[key] = now
-				Hands.buzz(c, 0.4, 0.06)
+				if who is XRController3D:
+					Hands.buzz(who, 0.4, 0.06)
 				hits.append(key)
 				break
 	return hits

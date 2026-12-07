@@ -308,6 +308,9 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
                                      'at': [round(v, 3) for v in origin], 'parts': count, 'faces': len(g['faces'])}
     if 'grow' in prop:
         grow(me, origin, prop)
+        lo, hi = bounds([v.co for v in me.vertices])   # the checks measure it as grown
+        report['props'][prop['name']]['size'] = [round(v, 3) for v in hi - lo]
+        size = hi - lo
     for piece in prop.get('split', []):
         split_off(scene, ob, piece, prop)
     for piece in prop.get('add', []):
@@ -317,13 +320,15 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
 
 def grow(me, origin: Vector, prop: dict) -> None:
     """Make one piece of a prop bigger in place: every corner inside "box" (room metres, as placed)
-    moves away from the point "about" by the factor "by"."""
+    moves away from the point "about" by the factor "by". "by" can be [x, y, z], one factor along each
+    axis: [1, 1, 0.5] squashes the piece to half its height toward "about" and keeps its width."""
     g = prop['grow']
     about, moved = Vector(g['about']), 0
+    by = Vector(g['by'] if isinstance(g['by'], list) else [g['by']] * 3)
     for v in me.vertices:
         p = origin + v.co
         if inside(p, g['box']):
-            v.co = about + (p - about) * g['by'] - origin
+            v.co = about + (p - about) * by - origin
             moved += 1
     if not moved:
         fail('prop "%s": grow box holds no corners' % prop['name'])

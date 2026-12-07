@@ -87,7 +87,13 @@ static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null, rail 
 	var wide := 2 if thin == 0 else 0
 	cloth._out[thin] = 1.0
 	var prop := pattern.get_parent() as MeshInstance3D   # it faces away from what it hangs on
-	if prop and (box.get_center() - prop.global_transform * prop.mesh.get_aabb().get_center())[thin] < 0.0:
+	# A curtain faces into its room, toward the middle of the floor: behind a deep pelmet (the living
+	# room's bay) its middle is behind the prop's, so the prop alone can't say which way is out.
+	var floor := prop.get_parent().find_child("floor*", false, false) as MeshInstance3D if prop and prop.get_parent() else null
+	var away_from := prop.global_transform * prop.mesh.get_aabb().get_center() if prop else Vector3.ZERO
+	if floor and not cloth.rag:
+		away_from = 2.0 * box.get_center() - floor.global_transform * floor.mesh.get_aabb().get_center()
+	if prop and (box.get_center() - away_from)[thin] < 0.0:
 		cloth._out[thin] = -1.0
 	cloth._across[wide] = box.size[wide]
 	cloth._down = Vector3(0, -box.size.y, 0)

@@ -116,8 +116,8 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         p.need(prop['behaviour'] in BEHAVIOURS, where, f'behaviour must be one of {BEHAVIOURS} (godot/behaviours/*.gd)')
     if 'grow' in prop:
         g = prop['grow']
-        p.need(isinstance(g, dict) and is_box(g.get('box')) and is_point(g.get('about')) and is_number(g.get('by')),
-               where, 'grow needs "box", "about" and "by"')
+        p.need(isinstance(g, dict) and is_box(g.get('box')) and is_point(g.get('about')) and (is_number(g.get('by')) or is_point(g.get('by'))),
+               where, 'grow needs "box", "about" and "by" (a number, or [x, y, z])')
     names = [q.get('name') for q in prop.get('split', []) + prop.get('add', [])]
     p.need(len(names) == len(set(names)), where, 'two parts have the same name')
     for part in prop.get('add', []):

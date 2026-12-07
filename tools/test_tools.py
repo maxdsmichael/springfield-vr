@@ -155,6 +155,16 @@ class Validate(unittest.TestCase):
         self.assertTrue(any('spin needs "axis"' in p for p in problems))
         self.assertTrue(any('a part that spins must be a "moving " part' in p for p in problems))
 
+    def test_grow_by_each_axis(self):
+        spec = json.loads((validate.ROOMS / 'living-room' / 'spec.json').read_text(encoding='utf-8'))
+        piano = next(prop for prop in spec['props'] if prop['name'] == 'piano')
+        problems = validate.Problems()
+        validate.check_prop(problems, 'piano', piano, validate.load_models(), spec)
+        self.assertEqual(list(problems), [])   # "by": [1, 1, 0.452] squashes its top
+        piano['grow']['by'] = [1, 0.5]
+        validate.check_prop(problems, 'piano', piano, validate.load_models(), spec)
+        self.assertTrue(any('grow needs' in p for p in problems))
+
     def test_stairs_too_steep_to_walk_are_reported(self):
         spec = json.loads((validate.ROOMS / 'front-hall' / 'spec.json').read_text(encoding='utf-8'))
         self.assertEqual(validate.check_room('front-hall', {}), [])
