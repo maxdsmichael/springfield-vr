@@ -40,16 +40,16 @@ The big door runs in two tracks: straight up beside the doorway, round a bend of
 | level | 0.52 long | grabbable, wood | game, off the pegboard |
 | tape measure | 0.15 across | grabbable, plastic | game, off the pegboard |
 | small saw, big saw | 0.47 and 0.71 long | grabbable, metal | game, off the pegboard |
-| wrench | 0.22 long | grabbable, metal, 0.3 kg | game pole made flat for the handle, ring and jaw added and joined |
+| wrench | 0.22 long | grabbable, metal, 0.3 kg | a small game block made flat for the straight handle; the ring end and the round open-jaw head added and joined |
 | steel shelves | 1.2 × 0.4 × 1.8, four shelves, four cardboard boxes | fixed | built from sizes |
 | garden tool rack | 1.18 wide, tools 1.55 long | fixed | game (rake, hoe, broom, shovel) |
 | barbecue | 0.95 high | fixed | game |
-| garden hose | 0.8 high coil | fixed | game |
-| ceiling bulb | socket 0.1 across, bulb 7 cm, chain to 1.93 m | fixed (lamp) | game ceiling lamp made small for the socket, bulb and chain added |
+| garden hose | 0.8 high coil | fixed | game, less the middle loop of its three (1,888 faces, not 2,464) |
+| ceiling bulb | ceiling plate 0.1 across, socket 6 cm, bulb 7 cm, chain to 1.93 m | fixed (lamp) | a small game block made flat for the plate (8 faces; the game's ceiling lamp made small was 400); socket, bulb and chain added |
 
 ## Interactive
 
-- **The big door** (behaviour `garage_door`, `godot/behaviours/garage_door.gd`). Press the red button by the house door: the opener hums and the door goes up its tracks, section by section round the bend, to lie flat overhead. It stops at the top with a clunk and the hum stops. Press again: it comes down and settles with a thud. Press while it moves and it stops; the next press sends it the other way. A thrown thing that hits the button presses it. Nothing stops it: hands and things in its way are passed through. Eight seconds end to end, easing in and out. "Tidy the room" shuts it at once. It does no work while it stands still. Why sections: a door in one piece, its foot in the side tracks and its top in the ceiling tracks, sweeps through the back of the car as it tips; sections bend round the corner and stay close to the track.
+- **The big door** (behaviour `garage_door`, `godot/behaviours/garage_door.gd`). Press the red button by the house door: the opener hums and the door goes up its tracks, section by section round the bend, to lie flat overhead. It stops at the top with a clunk and the hum stops. Press again: it comes down and settles with a thud. Press while it moves and it stops; the next press sends it the other way. A thrown thing that hits the button or its plate presses it. Nothing stops it: hands and things in its way are passed through. Eight seconds end to end, easing in and out. "Tidy the room" shuts it at once. It does no work while it stands still. Why sections: a door in one piece, its foot in the side tracks and its top in the ceiling tracks, sweeps through the back of the car as it tips; sections bend round the corner and stay close to the track.
 - **The house door** swings into the garage by either knob (shared doors part), latches when let go nearly shut, and opens up to 85 degrees, where it stands along the west wall clear of the car.
 - **Tools:** the hammer, level, tape measure, both saws and the wrench come off the pegboard, the two screwdrivers and the drill off the bench's backboard. Each hangs where it is until taken, is carried, falls and lands as what it is made of. "Tidy the room" hangs and lays them all back.
 - **The bulb:** hook a finger over its pull chain's ball and pull down: it clicks, the bulb goes out and the garage goes dark. Pull again and it lights the garage. It is the room's light (`ceiling` in its name); the garage has no wall switch.
@@ -62,14 +62,14 @@ None.
 
 ## Checks
 
-- Ceiling 2.4 to 2.5 m. Car 1.8 to 2.0 wide, 4.7 to 5.1 long, 1.35 to 1.55 high. Workbench 0.6 to 0.8 deep, 1.5 to 2.2 long, 1.8 to 2.1 high with its backboard. Pegboard 1.0 to 1.4 wide. Wrench 0.18 to 0.3 long. Barbecue 0.85 to 1.05 high. Tool rack 1.4 to 1.7 high. Bulb socket 0.08 to 0.14 across. Button plate 0.1 to 0.14 high.
+- Ceiling 2.4 to 2.5 m. Car 1.8 to 2.0 wide, 4.7 to 5.1 long, 1.35 to 1.55 high. Workbench 0.6 to 0.8 deep, 1.5 to 2.2 long, 1.8 to 2.1 high with its backboard. Pegboard 1.0 to 1.4 wide. Wrench 0.18 to 0.3 long. Barbecue 0.85 to 1.05 high. Tool rack 1.4 to 1.7 high. Bulb plate 0.08 to 0.14 across. Button plate 0.1 to 0.14 high.
 - Four cameras: from the house door toward the big door, from the big door toward the north-west, from the north end by the pegboard toward the south-west, and from the walkway toward the workbench.
-- Test: `godot/tests/rooms/garage.gd`. It runs the big door in 2 seconds instead of 8 (the behaviour's `seconds`), so the house test stays short. A fake fingertip presses the wall button: the door starts up and hums, stops when pressed again, comes back down and shuts with the hum off; pressed again it runs all the way up, where the test checks it lies flat between 2.05 and 2.4 m, reaches over 2 m back, stays clear of the car's roof and short of the opener. A thrown thing on the button starts it down; tidying shuts it. A hand opens the house door by its knob and lets it latch; opened to its limit it stays clear of the car and the north wall. Each of the nine tools is taken, carried off its wall, dropped, checked for its material, and put back by tidying. The bulb's chain darkens and lights the garage.
+- Test: `godot/tests/rooms/garage.gd`. It runs the big door in 2 seconds instead of 8 (the behaviour's `seconds`), so the house test stays short. A fake fingertip presses the wall button: the door starts up and hums, stops when pressed again, comes back down and shuts with the hum off; pressed again it runs all the way up, where the test checks it lies flat between 2.05 and 2.4 m, reaches over 2 m back, stays clear of the car's roof and short of the opener. The tape measure, thrown at the button, presses it and starts the door down; tidying shuts it. A hand opens the house door by its knob and lets it latch; opened to its limit it stays clear of the car and the north wall. Each of the nine tools is taken, carried off its wall, dropped, checked for its material, and put back by tidying. The bulb's chain darkens and lights the garage.
 
 ## Open questions
 
 - Only Marge's car: the room is 5.6 m wide, a little narrow for two cars (6 m or more). Widen it east (only the outside is there), and add Homer's car?
-- The colours are from the game's garage, not sampled from the show. Has Max a clean frame of the garage to sample?
+- The colours are from the game's garage, not sampled from the show. Is there a clean frame of the garage from the show to sample?
 - The big door opens onto a painted street on a flat panel, as the back door does. Where should the driveway really go once the front yard is built?
 - The game's barbecue, hose and garden-tool rack are there as set dressing and do nothing. Should any of them work (the barbecue's lid, the hose)?
 - A wall light switch by the house door, as well as the chain? The bullets give the room only the chain.
