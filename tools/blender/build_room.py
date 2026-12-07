@@ -996,8 +996,11 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
         me = box_mesh(b['name'], lo - foot, hi - foot, M[b['colour']])
         if 'dots' in b:
             add_dots(me, b['name'], lo - foot, hi - foot, b['dots'])
-        link(scene, b['name'], me, foot,
-             kind='wall' if b.get('wall') else 'prop', tag=b.get('tag', 'fixed'), solid=True, closed=True)
+        ob = link(scene, b['name'], me, foot,
+                  kind='wall' if b.get('wall') else 'prop', tag=b.get('tag', 'fixed'), solid=True, closed=True)
+        for key in ('material', 'mass'):   # a grabbable box made of something other than wood: a folded towel is cloth
+            if key in b:
+                ob[key] = b[key]
         note(b['name'], b['box'][0], b['box'][1], b.get('tag', 'fixed'))
 
     faces = {'south': (Vector((1, 0, 0)), Vector((0, -1, 0))), 'north': (Vector((1, 0, 0)), Vector((0, 1, 0))),

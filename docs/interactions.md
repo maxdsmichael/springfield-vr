@@ -326,6 +326,10 @@ Check these in the headset after changing anything about grabbing. They describe
 - Turn the globe: it ticks round and spins on.
 - Take the saxophone, lift its mouthpiece to your mouth and pull the trigger: a note, and more while you keep pulling. Let go of the trigger, or lower it, and it stops. Away from your mouth the trigger does nothing.
 
+**Upstairs hall**
+- Take a linen closet door by its knob: it swings out into the hall and stays; nearly shut, it clicks shut. The top towels come off the shelves and drop softly.
+- Knock a picture on the wall, or throw something at it: it knocks and hangs crooked. Take its frame and turn it level: it stays level. "Tidy the room" hangs every picture straight (behaviour `wall_picture`).
+
 **Light switches**
 - Touch one with a fingertip, or throw something at it: the room goes dark, or light again. The TV picture stays bright. The plate turns over, outline and all.
 
