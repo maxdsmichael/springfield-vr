@@ -6,9 +6,16 @@ extends RefCounted
 const ROOM := "maggies-room"
 const FLOOR := 2.74   # the room's floor, upstairs
 const BLOCKS := ["block red", "block yellow", "block blue", "block green", "block orange", "block purple"]
+const LOOSE := BLOCKS + ["pacifier", "xylophone mallet"]
+
+var _homes := {}   # each loose thing's name -> where the room put it, to check "Tidy the room" puts it back
 
 
 func run(t: Node) -> void:
+	for n: String in LOOSE:
+		var thing: Carried = t._holdable("Loose " + n)
+		if thing:
+			_homes[n] = thing.body.global_position
 	await _mobile(t)
 	await _xylophone(t)
 	await _blocks(t)
@@ -108,15 +115,29 @@ func _xylophone(t: Node) -> void:
 	await t._grip(t.left, false)
 	await t._frames(40)
 
-	# A block landing on a bar plays it too.
+	# A block thrown down onto a bar from a hand plays it too: the physics delivers the strike.
 	var block: Carried = t._holdable("Loose block purple")
-	if block:
-		block.body.freeze = false
-		block.body.global_position = Vector3(xylo.bars[1].global_position.x, top.end.y + 0.035, xylo.bars[1].global_position.z)
-		played = xylo.played
-		xylo.hit(block.body, block.body.global_position, 2.0)
-		t.check("something thrown onto the second bar plays it", xylo.played == played + 1 and xylo.last_bar == 1)
-		block.tidy()
+	if block == null:
+		t.check("there is a purple block to throw", false)
+		return
+	var at := block.body.global_transform * block.box.get_center()
+	await t._go(t.right, at + Vector3(0, 0.3, 0))
+	await t._go(t.right, at)
+	await t._grip(t.right, true)
+	t.check("a hand takes a block to throw at the xylophone", block.holder == t.right)
+	var second := xylo.bars[1] as MeshInstance3D
+	var over := second.global_transform * second.mesh.get_aabb()
+	var above := Vector3(over.get_center().x, over.end.y + 0.2, over.get_center().z)
+	await t._go(t.right, at + Vector3(0, 0.3, 0), 20)
+	await t._go(t.right, above, 30)
+	await t._frames(10)
+	played = xylo.played
+	await t._go(t.right, above + Vector3(0, -0.08, 0), 2)   # a flick down, and let go
+	await t._grip(t.right, false)
+	await t._go(t.right, above + Vector3(0, 0.3, 0.2))
+	await t._frames(40)
+	t.check("thrown down onto the second bar, the block plays it (bar %d, %d notes)" % [xylo.last_bar + 1, xylo.played - played],
+			xylo.played > played and xylo.last_bar == 1)
 
 
 # Where the mallet's head is: the far end of it from where a hand holds it, its red ball.
@@ -229,14 +250,26 @@ func _tidy(t: Node) -> void:
 	var spin: Spin = t._holdable("moving mobile", ROOM)
 	if mobile and spin:
 		t.check("tidied, the mobile is still and its tune starts again from the top", absf(spin.angle()) < 0.01 and mobile.played == 0)
-	var home := BLOCKS.all(func(n: String) -> bool:
-		var b: Carried = t._holdable("Loose " + n)
-		return b != null and b.body.freeze)
-	t.check("tidied, the blocks are back in their places", home)
-	var dummy: Carried = t._holdable("Loose pacifier")
-	t.check("tidied, the pacifier is back on the changing table", dummy != null and dummy.body.freeze)
-	var mallet: Carried = t._holdable("Loose xylophone mallet")
-	t.check("tidied, the mallet lies by the xylophone again", mallet != null and mallet.body.freeze)
+	var away := BLOCKS.filter(func(n: String) -> bool: return not _home(t, n))
+	t.check("tidied, the blocks are back in their places (%s)" % ", ".join(away), away.is_empty())
+	var red: Carried = t._holdable("Loose block red")
+	var yellow: Carried = t._holdable("Loose block yellow")
+	var blue: Carried = t._holdable("Loose block blue")
+	if red and yellow and blue:
+		var r := red.body.global_position
+		var y := yellow.body.global_position
+		var b := blue.body.global_position
+		t.check("tidied, the tower stands three blocks high again (%.3f, %.3f, %.3f m)" % [r.y - FLOOR, y.y - FLOOR, b.y - FLOOR],
+				absf(y.y - r.y - 0.06) < 0.003 and absf(b.y - y.y - 0.06) < 0.003
+				and Vector2(y.x - r.x, y.z - r.z).length() < 0.01 and Vector2(b.x - r.x, b.z - r.z).length() < 0.01)
+	t.check("tidied, the pacifier is back on the changing table", _home(t, "pacifier"))
+	t.check("tidied, the mallet lies by the xylophone again", _home(t, "xylophone mallet"))
+
+
+# Whether a loose thing is back where the room put it, and lies still there.
+func _home(t: Node, n: String) -> bool:
+	var thing: Carried = t._holdable("Loose " + n)
+	return thing != null and _homes.has(n) and thing.body.freeze and thing.body.global_position.distance_to(_homes[n]) < 0.002
 
 
 func _room(t: Node) -> Node3D:
