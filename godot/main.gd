@@ -69,7 +69,9 @@ func _ready() -> void:
 # pull chain the fingertip is in is pushed, and stays pushed for the picture. --turn turns it too.
 # --to 5.6,4.6,1 then moves the hand there over a second: a hand through a curtain.
 # --sit 3.7,1.25,0.3 sits you on the seat nearest that point (behaviours/couch.gd), and the picture is from your
-# eyes there, looking at --look if given. Leave out --eye, and give --after 2 or more for the fade.
+# eyes there, looking at --look if given. Leave out --eye, and give --after 2 or more for the fade. Given
+# before --sit, --hold takes its thing first and you sit with it in your hand; given after, you sit, then
+# take it. --pull pulls the right hand's trigger once (after --to), as if to press what it holds: a remote's power.
 func _dev_shot() -> void:
 	var args := OS.get_cmdline_user_args()
 	if not "--shot" in args:
@@ -90,20 +92,18 @@ func _dev_shot() -> void:
 		for b in house.behaviours:
 			if b.has_method("run"):
 				b.run(true)
-	if "--sit" in args:   # take the seat nearest that point (behaviours/couch.gd), as a hand patting it would
-		var near: Vector3 = point.call("--sit")
-		var seats := get_tree().get_nodes_in_group("seats")
-		seats.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_to(near) < b.global_position.distance_to(near))
-		if not seats.is_empty():
-			grabber.take(player.left, seats[0].get_meta("seat").holdable)
-			grabber.release(player.left)
-			await get_tree().create_timer(Player.SIT_FADE * 2.0 + 0.2).timeout   # sat, and the view faded in again
+	var sit_first: bool = "--sit" in args and not ("--hold" in args and args.find("--hold") < args.find("--sit"))
+	if sit_first:
+		await _shot_sit(point.call("--sit"))
 	var turn: PackedFloat64Array = value.call("--turn").split_floats(",") if "--turn" in args else PackedFloat64Array([0, 0, 0])
 	var turned := Basis.from_euler(Vector3(deg_to_rad(turn[1]), deg_to_rad(turn[0]), deg_to_rad(turn[2])))
 	if "--hold" in args:
 		player.right.global_transform = Transform3D(turned, point.call("--hold"))
 		await get_tree().create_timer(0.3).timeout   # the hand you see gets there
 		grabber.squeeze = func(c: XRController3D, _threshold: float) -> bool: return c == player.right
+		await get_tree().create_timer(0.3).timeout   # it is in the hand
+	if "--sit" in args and not sit_first:
+		await _shot_sit(point.call("--sit"))
 	if "--hand" in args:
 		var tip: Vector3 = point.call("--hand")
 		player.right.global_transform = Transform3D(turned, tip)
@@ -113,6 +113,11 @@ func _dev_shot() -> void:
 		PushButton.fake_tips = [[tip, Hands.seen_bone(player.right, "Index_Tip")]]   # nothing tracks the hand, so tell the buttons
 	if "--to" in args:
 		create_tween().tween_property(player.right, "global_position", point.call("--to"), 1.0)
+	if "--pull" in args:   # then the right hand's trigger, once: what it holds does its trigger's work (a remote's power)
+		await get_tree().create_timer(1.2 if "--to" in args else 0.2).timeout
+		grabber.trigger = func(c: XRController3D) -> bool: return c == player.right
+		await get_tree().create_timer(0.2).timeout
+		grabber.trigger = Hands.trigger_pulled
 	var camera := Camera3D.new()
 	add_child(camera)
 	if "--eye" in args:
@@ -126,6 +131,16 @@ func _dev_shot() -> void:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(value.call("--shot"))
 	get_tree().quit()
+
+
+# Shot mode's --sit: the seat nearest that point (behaviours/couch.gd), taken as a patting hand would.
+func _shot_sit(near: Vector3) -> void:
+	var seats := get_tree().get_nodes_in_group("seats")
+	seats.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_to(near) < b.global_position.distance_to(near))
+	if not seats.is_empty():
+		grabber.take(player.left, seats[0].get_meta("seat").holdable)
+		grabber.release(player.left)
+		await get_tree().create_timer(Player.SIT_FADE * 2.0 + 0.2).timeout   # sat, and the view faded in again
 
 
 func _spawn() -> void:
