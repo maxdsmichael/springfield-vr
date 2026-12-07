@@ -110,7 +110,9 @@ How it got here:
    - takes the medium-loud strength (the third of the four: velocity 73 to 100);
    - plays it as a SoundFont player would, its looped tail and fading envelope included, so a note can last longer than its recording;
    - mixes it to mono;
-   - cuts the silence before the hammer strikes, and fades the end out gently. A note lasts 3.5 s up to A2, 3 s up to A4, 2.5 s up to D#6 and 2 s above;
+   - cuts the silence before the hammer strikes;
+   - tunes it to its key. A few recordings were out: C8 was nearly a semitone sharp, A7 about a third of one, and A0 and C1 about a quarter of one flat. The script measures each note's pitch and plays it that much higher or lower, as a tape would;
+   - fades the end out gently. A note lasts 3.5 s up to A2, 3 s up to A4, 2.5 s up to D#6 and 2 s above;
    - evens out the loudness: a few recordings were struck harder than their neighbours (up to about 6 dB), so each note is set onto a smooth curve across the keyboard;
    - sets them all, by one amount, so middle C is about as loud as the landing sounds (the loudest note peak stays under -1 dBFS);
    - saves it as Ogg Vorbis, mono, 48 kHz.

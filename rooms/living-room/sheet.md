@@ -43,7 +43,7 @@ The piano stands against the west wall in the south-west corner, beside the bay,
 
 ## Interactive
 
-- **Piano** (`behaviours/piano.gd`). The game's keys are taken off and 88 real keys drawn in their place: 52 white, 36 black, A0 to C8, 1.22 m long as on a real piano. A fingertip pushed into a key plays its note and holds the key down until it lifts; resting on a key plays nothing. Each note is pitched from the nearest of three recorded Cs (C2, C4, C6). Something thrown onto the keys plays the one it lands on. With no hand within a metre of the keys, it does no work.
+- **Piano** (`behaviours/piano.gd`). The game's keys are taken off and 88 real keys drawn in their place: 52 white, 36 black, A0 to C8, 1.22 m long as on a real piano. A fingertip pushed into a key plays its note and holds the key down until it lifts; resting on a key plays nothing. Each note is the nearest of 30 recorded notes (every third key of a real grand piano), pitched a semitone up or down at most. Something thrown onto the keys plays the one it lands on. With no hand within a metre of the keys, it does no work.
 - **Piano lid** (the fallboard). It lifts on a hinge. Let go below upright, it falls shut with a thud and a hum from the strings, louder for a harder fall; lifted past upright, it stays open. With it shut the keys play nothing. Tidying stands it open again.
 - **Standing lamp.** Hook a finger over the ball on the chain under the shade and pull it down about 4 cm: the lamp lights. Pull again: it goes out. A finger only resting on the ball does nothing, as with every pull chain in the house.
 - **Bay curtains.** Cloth: a hand pushes them and rests on them, and taken by the hem they draw along the rail and stay.
