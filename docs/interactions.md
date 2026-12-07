@@ -113,7 +113,7 @@ Physics layers, in `godot/lib/layers.gd`:
 | 14 `MOVING` | doors and other things on a joint | `ITEMS`, `HANDS` |
 | 18 `HANDS` | the hands you see (XR Tools' own layer) | `HAND_WORLD`, `MOVING` |
 
-A door knocks loose whatever it swings into, and pushes it: a chair left in front of the fridge is shoved aside. A hand that has just let go of a door passes through it until it is clear, so drawing your hand back doesn't drag the door along.
+A door knocks loose whatever it swings into, and pushes it: a chair left in front of the fridge is shoved aside. It strikes the thing as fast as its face moves there: slowly by the hinge, fast at the free edge. So a glass standing just behind a cupboard's glass door is nudged as the door opens, and stays whole. A hand that has just let go of a door passes through it until it is clear, so drawing your hand back doesn't drag the door along.
 
 A door doesn't bump into walls or other doors: its joint's limits stop it, which is cheaper and can't jam. A latched door is frozen: it costs nothing and only a hand opens it. A hinge that is latched, or standing open at rest, does no work each frame: its body sleeps, and a hand or a thrown thing that pushes it wakes it. A drawer is the same: it doesn't bump into its own cupboard, its joint stops it, and shut or at rest it does no work.
 
@@ -152,7 +152,11 @@ A stream that could fall into several vessels falls into the smallest: the cup s
 
 ### Lamps
 
-**Behaviour `lamp`** (`godot/behaviours/lamp.gd`) is a lamp any room can have, from its spec alone ([room-spec.md](room-spec.md), "Lamps"). Each press of one of its buttons switches it. A pull chain is a button too, one pushed down a long way that springs back, with its cord riding on its ball. Lit, its shade and bulb are drawn with `godot/shaders/glow.gdshader`: unshaded, their own colour pushed toward warm lamplight, so they stay bright when the room goes dark, like the TV picture. Nothing is lit for real (House.light explains why). A lamp with `ceiling` in its name also switches its room's lights with `house.light(room, on)`, and follows them: House sends `lit(room, on)` whenever a room's lights change, so the room's light switch puts the lamp out and the lamp's chain turns the switch over. Other lamps ignore the room's lights. The lamp does nothing between presses: no work each frame (its buttons watch for fingertips, as every button does).
+**Behaviour `lamp`** (`godot/behaviours/lamp.gd`) is a lamp any room can have, from its spec alone ([room-spec.md](room-spec.md), "Lamps"). Each press of one of its buttons switches it. A pull chain is a button too, one pushed down a long way that springs back, with its cord riding on its ball. Lit, its shade and bulb are drawn with `godot/shaders/glow.gdshader`: unshaded, their own colour pushed toward warm lamplight, so they stay bright when the room goes dark, like the TV picture. Nothing is lit for real (House.light explains why). A lamp with `ceiling` in its name also switches its room's lights with `house.light(room, on)`, and follows them: House sends `lit(room, on)` whenever a room's lights change, so the room's light switch puts the lamp out and the lamp's chain turns the switch over. Other lamps ignore the room's lights. A room with a dimmer instead of a switch (behaviour `dimmer`, below) turns its lights down in steps with `house.dim(room, level)`; any level above off counts as on, so its ceiling lamp stays lit until the last step. The lamp does nothing between presses: no work each frame (its buttons watch for fingertips, as every button does).
+
+### Dimmers
+
+**Behaviour `dimmer`** (`godot/behaviours/dimmer.gd`) is a round knob on the wall that turns a room's lights down in steps ([room-spec.md](room-spec.md), "Lamps"). The knob is a `Knob` with two stops: it turns with the hand and stays where it is left. The turn between the stops is shared into four steps; each step it passes ticks (`dimmer_click`) and paints the room darker with `house.dim`. At the far stop the lights are off, and the room's ceiling lamp goes out. "Tidy the room" turns it back to full. It does no work each frame: it listens to the knob's `turned`.
 
 ### Cords
 
@@ -261,6 +265,9 @@ Check these in the headset after changing anything about grabbing. They describe
 - Press a lamp's button, or hook a finger over its pull chain's ball and pull down: it clicks, and its shade and bulb glow. The chain springs back. Press or pull again and it goes out.
 - A ceiling lamp's chain darkens and lights the whole room, as a light switch does. A lit lamp stays bright in a dark room.
 - Throw something at the chain or the button: it works it. At the shade: nothing. "Tidy the room" puts each lamp back as it started.
+
+**Dimmer**
+- Take the dining room's dimmer knob and twist anticlockwise: it ticks at each step and the room gets darker. Right round, the lights and the chandelier go out. Back clockwise, they come up again. "Tidy the room" turns it back to full.
 
 **Doors**
 - Take a door by its knob and swing it: it follows the hand and stops at its `max`. Let go nearly shut and it closes itself with a click.

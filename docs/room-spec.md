@@ -186,6 +186,8 @@ A prop with `"behaviour": "lamp"` lights up and goes out. No new keys: it is all
 
 How it works is in [interactions.md](interactions.md). The gym has one of each.
 
+**A dimmer** in place of a light switch is a prop with `"behaviour": "dimmer"` and one part with a `knob` that has `turns`: `"knob": {"axis": [1, 0, 0], "turns": [0, 180]}`. At 0, where it starts, the lights are full; turned to the other stop, they are off, in four steps between. The dining room has one, on the game's switch plate.
+
 ### Finding a prop in the game house
 
 Open `out/game.blend` (made by the first build) in Blender. Click a piece of the prop and read its location. Turn on Edit Mode and select the prop's vertices to see their range. The box only needs to contain each wanted part's **centre**, so be generous, but don't swallow parts of neighbouring props. If a box catches too much, `tools/build.py` will show it in the shots and the size checks.
