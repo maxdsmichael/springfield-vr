@@ -56,6 +56,8 @@ func _ready() -> void:
 	await _door_checks()
 	await _slide_checks(0.0)
 	await _slide_checks(PI / 2)   # on a turned prop too
+	await _spin_checks(0.0)
+	await _spin_checks(PI / 2)   # stood on its edge, facing sideways
 	_grip_checks()
 	_knob_checks()
 
@@ -519,6 +521,7 @@ func _door_checks() -> void:
 	door.tidy()
 	check("tidying shuts it and unlocks it", absf(door.angle()) < 0.001 and not door.locked())
 	await _drawer_checks(house)
+	await _wheel_checks()
 	house.queue_free()
 	app.queue_free()
 
@@ -625,6 +628,113 @@ func _slide_checks(turn: float) -> void:
 	await _frames(40)
 	check("left nearly shut, it closes itself and stays" + label, absf(slide.offset()) < 0.001 and slide.body.freeze)
 	prop.queue_free()
+
+
+# A fan's blade 40 cm long that turns freely about its middle, on a prop turned by `turn`: lying flat
+# like a ceiling fan's, or stood on its edge like a wheel on a wall. A hand turns it, lets go, and it
+# spins on, slows and stops, and then does no work. A thrown thing sets it spinning again.
+func _spin_checks(turn: float) -> void:
+	var prop := Node3D.new()
+	add_child(prop)
+	prop.global_transform = Transform3D(Basis(Vector3.RIGHT, turn), Vector3(-8, 1.5, -8))
+	var wheel := MeshInstance3D.new()
+	wheel.mesh = BoxMesh.new()
+	wheel.mesh.size = Vector3(0.4, 0.03, 0.08)
+	prop.add_child(wheel)
+	var spin := Spin.new()
+	spin.drag = 2.0   # a stiff one, so the test is short
+	wheel.add_child(spin)
+	spin.build(Vector3.UP, Vector3.ZERO, self)
+	var heard := []
+	spin.spun.connect(func(how_fast: float): heard.append("spun %+.0f" % how_fast))
+	spin.stopped.connect(func(): heard.append("stopped"))
+	var label := " (prop turned %d)" % roundi(rad_to_deg(turn))
+	# A point near its end, `degrees` round counter-clockwise, a little in front of its face.
+	var rim := func(degrees: float) -> Vector3:
+		return prop.global_transform * (Basis(Vector3.UP, deg_to_rad(degrees)) * Vector3(0.18, 0.03, 0))
+	await _frames(10)   # adding its joint may wake it: a few still steps and it sleeps again
+	check("a still blade sleeps and does no work" + label, spin.body.sleeping and not spin.is_physics_processing())
+
+	await _hold(rim.call(0), true, 2)
+	check("a hand takes the blade by its end" + label, spin.holder == left_hand)
+	for i in 30:
+		await _hold(rim.call(3.0 * (i + 1)), true, 1)
+	await _frames(10)
+	check("it turns with the hand, to %.0f degrees" % rad_to_deg(spin.angle()) + label, absf(rad_to_deg(spin.angle()) - 90) < 5)
+	check("the part you see turned with it" + label, wheel.global_basis.is_equal_approx(prop.global_basis * Basis(Vector3.UP, spin.angle())) or
+			(wheel.global_basis * Vector3.RIGHT).distance_to(prop.global_basis * Basis(Vector3.UP, spin.angle()) * Vector3.RIGHT) < 0.02)
+	check("and turning it sent spun" + label, heard.size() == 1 and heard[0].begins_with("spun +"))
+	for i in 20:   # a quick turn, ten degrees a step (about 12 radians a second), and let go
+		await _hold(rim.call(90.0 + 10.0 * (i + 1)), true, 1)
+	await _hold(rim.call(290.0), false, 1)
+	check("let go turning, it spins on at the hand's speed (%.1f radians a second)" % spin.speed() + label, spin.speed() > 8.0 and spin.speed() < 16.0)
+	check("and sends spun with it: %s" % [heard] + label, heard.size() == 2 and heard[1].begins_with("spun +"))
+	_squeeze(left_hand, rim.call(0) + Vector3(0, 2, 0), false)   # the hand goes away
+	var was := spin.angle()
+	await _frames(36)
+	check("half a second later it is still turning, slower (%.1f)" % spin.speed() + label, spin.speed() > 1.0 and spin.speed() < 8.0 and spin.angle() > was + 1.0)
+	check("counting whole turns: %.1f turns so far" % (spin.angle() / TAU) + label, spin.angle() > TAU)
+	await _frames(200)
+	check("it comes to a stop: %s" % [heard] + label, heard.back() == "stopped" and absf(spin.speed()) < 0.01)
+	check("stopped, it sleeps and does no work each frame" + label, spin.body.sleeping and not spin.is_physics_processing())
+	spin.tidy()
+	check("tidying puts it back as it was built" + label, spin.angle() == 0.0 and not spin.is_physics_processing() and
+			(spin.body.global_basis * Vector3.RIGHT).distance_to(prop.global_basis * Vector3.RIGHT) < 0.001)
+
+	# A ball thrown at the side of the blade pushes it round.
+	var ball := RigidBody3D.new()
+	ball.collision_layer = Layers.ITEMS
+	ball.collision_mask = Layers.MOVING
+	ball.gravity_scale = 0.0
+	ball.mass = 1.0
+	ball.continuous_cd = true
+	var round_shape := CollisionShape3D.new()
+	round_shape.shape = SphereShape3D.new()
+	round_shape.shape.radius = 0.04
+	ball.add_child(round_shape)
+	add_child(ball)
+	var on_rim: Vector3 = prop.global_transform * Vector3(0.17, 0, 0)
+	var across: Vector3 = prop.global_basis * Vector3(0, 0, -1)   # the way its end goes counter-clockwise
+	ball.global_position = on_rim - across * 0.3
+	ball.linear_velocity = across * 4.0
+	was = spin.angle()
+	heard.clear()
+	await _frames(20)
+	check("a thrown thing sets it spinning (%.1f radians a second): %s" % [spin.speed(), heard] + label, spin.speed() > 0.5 and heard.size() == 1 and heard[0].begins_with("spun +"))
+	ball.queue_free()
+	await _frames(20)
+	check("the way it was pushed (%.0f degrees on)" % rad_to_deg(spin.angle() - was) + label, spin.angle() > was + 0.2)
+	spin.tidy()
+	prop.queue_free()
+
+
+# The gym's wheel on the west wall, as the build makes it: it ticks as it turns.
+func _wheel_checks() -> void:
+	var spin: Spin = null
+	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if h is Spin and h.part.name == "moving wheel":
+			spin = h
+	check("the gym has a wheel that spins, with a ratchet's click", spin != null and spin.click == "spin_click")
+	if spin == null:
+		return
+	await _frames(3)
+	check("it starts still, and costs nothing standing so", spin.body.sleeping and not spin.is_physics_processing())
+	var middle: Vector3 = spin.part.global_position
+	var axis: Vector3 = spin._axis
+	check("it turns about the line out of the wall", axis.is_equal_approx(Vector3.RIGHT))
+	var rim := func(degrees: float) -> Vector3:   # a point on its rim, a little in front of it
+		return middle + Basis(axis, deg_to_rad(degrees)) * Vector3(0, 0.18, 0) + axis * 0.03
+	await _hold(rim.call(0), true, 2)
+	check("a hand takes it by its rim", spin.holder == left_hand)
+	var clicks := spin._click_at
+	for i in 30:
+		await _hold(rim.call(-4.0 * (i + 1)), true, 1)
+	await _frames(10)
+	check("it turns with the hand, to %.0f degrees" % rad_to_deg(spin.angle()), absf(rad_to_deg(spin.angle()) + 120) < 6)
+	check("ticking past its teeth (%d)" % (clicks - spin._click_at), clicks - spin._click_at >= 3)
+	await _hold(rim.call(-120), false, 2)
+	await _hold(middle + Vector3(1, 0, 0), false, 2)
+	spin.tidy()
 
 
 func _knob_checks() -> void:

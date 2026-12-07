@@ -81,6 +81,8 @@ func _dev_shot() -> void:
 				h.set_angle(deg_to_rad(60.0))
 			elif h is Slide:
 				h.set_offset(h.high * 0.8)
+			elif h is Spin:   # a wheel, a fan: set going, so the picture shows it turned
+				h.spin_at(6.0)
 	if "--taps" in args:
 		for b in house.behaviours:
 			if b.has_method("run"):
