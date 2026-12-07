@@ -2,7 +2,7 @@
 
 **Status:** built (first pass: the punching bag, the toy box with its toys, the window with yellow curtains, the light)
 
-The classic pink version (decision D7), from the bullets Max approved on 2026-12-06.
+The classic pink version (decision D7), from the approved bullets (2026-12-06).
 
 ## References
 
@@ -29,7 +29,7 @@ Walk in through the arch from the hallway, facing east: the punching bag hangs s
 
 | Prop | Real size | Tag | From |
 |---|---|---|---|
-| punching bag | bag 0.38 across × 1.0 long, foot 0.55 off the floor; a red rope 3.6 cm thick, 0.77 m long, tied to an eye bolt in a 9 cm plate on the ceiling | fixed, swings | built from sizes round a game pole (the eye bolt's shank); the plate is a box and stays still |
+| punching bag | bag 0.38 across × 1.0 long, foot 0.55 off the floor, a red leather band round its top 8.5 cm deep; a red rope 3.6 cm thick, 0.77 m long, tied to an eye bolt in a 9 cm plate on the ceiling | fixed, swings | built from sizes round a game pole (the eye bolt's shank); the plate is a box and stays still |
 | toy box | 0.48 deep × 0.86 long × 0.52 high with its lid; walls 2 cm, floor 0.2 m up | opens (lid) | built from sizes: walls are `boxes`, the lid and spots added to a game outlet, squashed thin and hidden in the 2 cm gap behind the box |
 | four wooden blocks | 8 cm cubes, red, yellow, blue, orange | grabbable, wood | built from sizes (`boxes`) |
 | rubber ball | 16 cm, red | grabbable, rubber | built from sizes (an added loose part) |
