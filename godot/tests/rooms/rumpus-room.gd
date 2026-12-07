@@ -35,6 +35,19 @@ func _sizes(t: Node) -> void:
 				box.size.x > 0.3 and box.size.x < 0.45 and box.size.y > 0.9 and box.size.y < 1.2)
 		t.check("its foot is %.2f m off the floor and its top %.2f m (0.4-0.7, 1.4-1.7)" % [box.position.y, box.end.y],
 				box.position.y > 0.4 and box.position.y < 0.7 and box.end.y > 1.4 and box.end.y < 1.7)
+	# Its red rope runs from the bag's top up to an eye bolt in a plate on the ceiling (2.44 m).
+	var rope := t.app.house.get_node(ROOM).find_child("bag rope", true, false) as MeshInstance3D
+	var eye := t.app.house.get_node(ROOM).find_child("bag hook eye", true, false) as MeshInstance3D
+	var plate := t.app.house.get_node(ROOM).find_child("bag hook plate", true, false) as MeshInstance3D
+	t.check("the bag hangs on a rope from an eye bolt in a ceiling plate", rope != null and eye != null and plate != null)
+	if rope and eye and plate:
+		var r: AABB = rope.global_transform * rope.get_aabb()
+		var e: AABB = eye.global_transform * eye.get_aabb()
+		var p: AABB = plate.global_transform * plate.get_aabb()
+		t.check("the rope is %.2f m long and %.3f m thick, and meets the eye (rope top %.2f m, eye %.2f-%.2f m)" % [r.size.y, r.size.x, r.end.y, e.position.y, e.end.y],
+				r.size.y > 0.7 and r.size.y < 0.85 and r.size.x > 0.025 and r.size.x < 0.05 and r.end.y > e.position.y and r.end.y < e.end.y)
+		t.check("the plate is on the ceiling, over the eye (plate %.3f-%.3f m up)" % [p.position.y, p.end.y],
+				absf(p.end.y - 2.44) < 0.005 and p.position.y < 2.44 and e.end.y > p.position.y - 0.03 and p.has_point(Vector3(e.get_center().x, p.get_center().y, e.get_center().z)))
 	var lid: Hinge = t._holdable("moving toy box lid", ROOM)
 	t.check("the toy box has a lid on a hinge", lid != null)
 	if lid:
