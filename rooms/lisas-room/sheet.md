@@ -1,6 +1,6 @@
 # Room sheet: Lisa's room
 
-**Status:** draft (the shell is built; nothing is in it yet)
+**Status:** draft (the shell is built; its first furniture is blocked out from sizes)
 
 This sheet is a starting point. The size and the openings are what the shell is built with, so the whole house can be walked. Everything else is for whoever takes the room.
 
@@ -10,17 +10,19 @@ None yet. Add an episode name and timestamp for a clean view of the room.
 
 ## Size and shell
 
-- **Room:** 2.8 m west to east by 4.0 m south to north. A first guess that fits the rooms round it; change it with its neighbours.
+- **Room:** 3.3 m west to east by 4.0 m south to north. On Weinstein's plan the back row is three rooms of about the same width: their bathroom, Lisa's room, Bart's room. At 2.8 m it felt small in the headset (walkthrough, 2026-12-06).
 - **Ceiling:** 2.44 m.
 - **Walls, floor, skirting:** the house's pink walls and teal carpet from docs/style.md, until this room's own colours are sampled from the show.
 - **Openings:**
-  - door: a doorway in the south wall, 0.96 m along, 0.90 m wide, 2.03 m high
-  - window: a window in the north wall, 0.60 m along, 1.60 m wide, sill at 0.90 m, 1.20 m high
-- **Where it sits in the house:** offset `[4.44, 0.6, 2.74]` (upstairs, 2.74 m up). South to the upstairs hall. The back middle, over the kitchen.
+  - door: a doorway in the south wall, 1.96 m along, 0.90 m wide, 2.03 m high
+  - window: a window in the north wall, 0.85 m along, 1.60 m wide, sill at 0.90 m, 1.20 m high
+- **Where it sits in the house:** offset `[3.44, 0.6, 2.74]` (upstairs, 2.74 m up). South to the upstairs hall. The back middle, over the kitchen and the TV room.
 
 ## Layout
 
 Bed, vanity under the window, dresser, the saxophone.
+
+Blocked out so far, as plain boxes in the spec (`boxes`): the bed in the north-east corner with a blue cover, its head to the window wall; the vanity under the window; a dresser on the west wall. They give the room its scale. Each is to be replaced by a real prop.
 
 ## Props
 
@@ -44,4 +46,5 @@ None yet.
 
 ## Open questions
 
-- None yet.
+- The colours of the furniture are from memory of the show. Sample them from a still.
+- The vanity has no mirror. The saxophone, the bookshelf and the rug are missing.

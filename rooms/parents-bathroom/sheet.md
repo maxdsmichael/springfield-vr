@@ -10,13 +10,13 @@ None yet. Add an episode name and timestamp for a clean view of the room.
 
 ## Size and shell
 
-- **Room:** 4.2 m west to east by 3.2 m south to north. A first guess that fits the rooms round it; change it with its neighbours.
+- **Room:** 3.2 m west to east by 4.0 m south to north. On Weinstein's plan the back row is three rooms of about the same width: their bathroom, Lisa's room, Bart's room.
 - **Ceiling:** 2.44 m.
 - **Walls, floor, skirting:** the house's pink walls and teal carpet from docs/style.md, until this room's own colours are sampled from the show.
 - **Openings:**
   - door: a doorway in the south wall, 1.00 m along, 0.90 m wide, 2.03 m high
   - window: a window in the west wall, 1.20 m along, 0.80 m wide, sill at 1.20 m, 0.80 m high
-- **Where it sits in the house:** offset `[0, 1.4, 2.74]` (upstairs, 2.74 m up). South to Homer and Marge's bedroom. The back left corner, over the TV room.
+- **Where it sits in the house:** offset `[0, 0.6, 2.74]` (upstairs, 2.74 m up). South to Homer and Marge's bedroom. The back left corner, over the TV room.
 
 ## Layout
 
@@ -44,4 +44,4 @@ None yet.
 
 ## Open questions
 
-- It is wider than the plan draws it, because the closet beside it is not built yet.
+- The closet the plan draws between the bedroom and this room is not built. This room is 4.0 m deep, the same as the kids' rooms beside it, and takes that depth from the bedroom.

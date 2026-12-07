@@ -1,20 +1,38 @@
 {
   "room": "barts-room",
-  "about": "Bart's room: the shell only, so the house can be walked. South to the upstairs hall. The back right corner, over the kitchen; its window looks over the back yard.",
-  "size": [2.8, 4.0],
-  "offset": [7.48, 0.6, 2.74],
+  "about": "Bart's room: the shell and its first furniture, blocked out from sizes. South to the upstairs hall. The back right corner, over the kitchen; its window looks over the back yard.",
+  "size": [3.3, 4.0],
+  "offset": [6.98, 0.6, 2.74],
   "ceiling": 2.44,
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
-  "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A"},
+  "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A",
+              "bed": "#E8822A", "bedstead": "#7B4FA6", "pillow": "#F2EFE6", "desk": "#9C6B3F", "dresser": "#5F6FD9", "drawer": "#F2C230",
+              "cabinet": "#2B2530", "door": "#8E63B8", "knob": "#F2C230"},
   "openings": [
-    {"name": "door", "wall": "south", "type": "arch", "from": 0.92, "width": 0.9, "height": 2.03, "open": true},
-    {"name": "window", "wall": "north", "type": "window", "from": 0.6, "width": 1.6, "sill": 0.9, "height": 1.2}
+    {"name": "door", "wall": "south", "type": "arch", "from": 1.42, "width": 0.9, "height": 2.03, "open": true},
+    {"name": "window", "wall": "north", "type": "window", "from": 0.85, "width": 1.6, "sill": 0.9, "height": 1.2}
   ],
+  "boxes": [
+    {"name": "bedstead", "box": [[0.05, 1.85, 0], [1.05, 3.85, 0.3]], "colour": "bedstead"},
+    {"name": "bed", "box": [[0.05, 1.85, 0.3], [1.05, 3.85, 0.48]], "colour": "bed"},
+    {"name": "headboard", "box": [[0.05, 3.85, 0], [1.05, 3.95, 0.85]], "colour": "bedstead"},
+    {"name": "pillow", "box": [[0.2, 3.35, 0.48], [0.9, 3.8, 0.58]], "colour": "pillow"},
+    {"name": "desk top", "box": [[1.5, 3.4, 0.7], [2.7, 3.95, 0.74]], "colour": "desk"},
+    {"name": "desk side west", "box": [[1.5, 3.4, 0], [1.54, 3.95, 0.7]], "colour": "desk"},
+    {"name": "desk side east", "box": [[2.66, 3.4, 0], [2.7, 3.95, 0.7]], "colour": "desk"},
+    {"name": "dresser", "box": [[2.8, 1.9, 0], [3.25, 3.0, 0.9]], "colour": "dresser"},
+    {"name": "dresser drawer 1", "box": [[2.78, 1.95, 0.08], [2.8, 2.95, 0.32]], "colour": "drawer"},
+    {"name": "dresser drawer 2", "box": [[2.78, 1.95, 0.36], [2.8, 2.95, 0.6]], "colour": "drawer"},
+    {"name": "dresser drawer 3", "box": [[2.78, 1.95, 0.64], [2.8, 2.95, 0.86]], "colour": "drawer"},
+    {"name": "closet wall west", "box": [[2.44, 0, 0], [2.5, 0.6, 2.44]], "colour": "wall", "wall": true},
+    {"name": "closet wall above", "box": [[2.5, 0, 2.05], [3.3, 0.6, 2.44]], "colour": "wall", "wall": true}
+  ],
+  "cupboards": [{"name": "closet", "box": [[2.5, 0, 0], [3.3, 0.6, 2.05]], "face": "north", "doors": 1, "closet": true}],
   "props": [],
   "cameras": [
-    {"name": "1-south-west-corner", "eye": [0.25, 0.25, 1.6], "look": [2.24, 3.2, 1.0]},
-    {"name": "2-north-east-corner", "eye": [2.55, 3.75, 1.6], "look": [0.56, 0.8, 1.0]}
+    {"name": "1-south-west-corner", "eye": [0.25, 0.25, 1.6], "look": [2.64, 3.2, 1.0]},
+    {"name": "2-north-east-corner", "eye": [3.05, 3.75, 1.6], "look": [0.66, 0.8, 1.0]}
   ],
-  "checks": {"ceiling": [2.4, 2.5]}
+  "checks": {"ceiling": [2.4, 2.5], "tops": {"bed": [0.4, 0.6], "desk top": [0.7, 0.8], "dresser": [0.8, 1.0]}}
 }

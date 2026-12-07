@@ -10,7 +10,7 @@ None yet. Add an episode name and timestamp for a clean view of the room.
 
 ## Size and shell
 
-- **Room:** 4.2 m west to east by 6.4 m south to north. A first guess that fits the rooms round it; change it with its neighbours.
+- **Room:** 4.2 m west to east by 5.6 m south to north. A first guess that fits the rooms round it; change it with its neighbours.
 - **Ceiling:** 2.44 m.
 - **Walls, floor, skirting:** the house's pink walls and teal carpet from docs/style.md, until this room's own colours are sampled from the show.
 - **Openings:**
