@@ -3,6 +3,7 @@
     python -m unittest discover tools
 """
 import json
+import runpy
 import tempfile
 import unittest
 import zipfile
@@ -13,6 +14,7 @@ import game_files
 import validate
 
 HOUSE = b'...RW chunks...picture_bartboat...more...'
+ROOM_SOUNDS = Path(__file__).resolve().parent / 'sounds'   # each room's own sound script (tools/sounds/README.md)
 GAME_PATH = 'BLES00142/PS3_GAME/USRDIR/spr_hub/spr_hub/zone13.str'
 
 
@@ -89,9 +91,24 @@ class SoundCredits(unittest.TestCase):
     def test_every_sound_is_listed_with_its_source(self):
         sounds = Path(__file__).resolve().parent.parent / 'godot' / 'sounds'
         listed = (sounds / 'README.md').read_text(encoding='utf-8')
+        made = ''.join(f.read_text(encoding='utf-8') for f in ROOM_SOUNDS.glob('*.py'))   # a room's own script made it: it is ours
         missing = [f.stem for f in sounds.iterdir() if f.suffix in ('.wav', '.ogg') and f'`{f.stem}`' not in listed
-                   and not f.stem.startswith('key_')]
+                   and f"'{f.stem}.wav'" not in made and not f.stem.startswith('key_')]
         self.assertEqual(missing, [], 'add a row to godot/sounds/README.md saying where each came from')
+
+
+class RoomSounds(unittest.TestCase):
+    """Each room's sound script in tools/sounds runs, using make_sounds' helpers, and is never taken for a test."""
+    def test_room_sound_scripts_are_not_tests(self):
+        self.assertFalse((ROOM_SOUNDS / '__init__.py').exists(), 'tools/sounds must not be a package: unittest would look inside')
+        self.assertEqual([f.name for f in ROOM_SOUNDS.glob('test*.py')], [], 'a sound script named test*.py looks like a test')
+
+    def test_room_sound_scripts_run(self):
+        import make_sounds
+        with tempfile.TemporaryDirectory() as out, mock.patch.object(make_sounds, 'OUT', Path(out)):
+            for script in sorted(ROOM_SOUNDS.glob('*.py')):
+                runpy.run_path(str(script), run_name='__main__')   # its `from make_sounds import write` is this module
+            self.assertTrue(all(f.suffix == '.wav' for f in Path(out).iterdir()))
 
 
 class Validate(unittest.TestCase):

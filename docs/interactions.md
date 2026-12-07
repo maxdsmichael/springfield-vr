@@ -126,6 +126,10 @@ A stream that could fall into several vessels falls into the smallest: the cup s
 
 `Sounds.play("toaster_ding", at)` (`godot/lib/sounds.gd`) plays `godot/sounds/toaster_ding.ogg` or `.wav` once, at that place. A name with no file is silent, so a behaviour can ask for a sound before anyone has made one. Landing and breaking sounds are named for the material: `land_glass`, `break_glass`. Every file, where it came from and how to replace one with a better recording is in [godot/sounds/README.md](../godot/sounds/README.md).
 
+`Sounds.note("note_piano", at, 4)` plays one recorded note as another, that many semitones up (or down, below 0), so a piano, a xylophone or a music box needs one sample. `note_piano` is middle C (C4) and `note_music_box` is C5. `Sounds.play` takes a `pitch` too (1 as recorded, 2 an octave up), after `loud`.
+
+New sounds are made, not downloaded: `tools/make_sounds.py` makes the shared ones, and a room's own are made by its script in `tools/sounds/` ([tools/sounds/README.md](../tools/sounds/README.md)).
+
 ### Hits
 
 Anything that strikes something calls `Holdable.strike(body, by, at, speed)` with the physics body it touched. A carried thing does this by itself when it lands faster than a gentle touch. A shot would do the same.

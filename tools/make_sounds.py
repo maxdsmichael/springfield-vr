@@ -2,10 +2,14 @@
 holds no recorded audio of unknown origin. Run again after changing one; the output is the same every time.
 
     python tools/make_sounds.py
+
+It then runs every script in tools/sounds/, where each room keeps its own sounds (tools/sounds/README.md).
 """
 import math
 import random
+import runpy
 import struct
+import sys
 import wave
 from pathlib import Path
 
@@ -68,6 +72,18 @@ def after(first: list[float], second: list[float], gap: float) -> list[float]:
     return out
 
 
+def note(seconds: float, pitch: float, partials: list[tuple[float, float, float]], attack: float = 0.004) -> list[float]:
+    """A plucked or struck note: partials of (times the pitch, how loud, how fast it dies away), each a sine
+    fading on its own, after a short attack. Higher partials dying faster is what makes it sound soft."""
+    n = int(RATE * seconds)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        s = sum(loud * math.exp(-t * decay) * math.sin(2 * math.pi * pitch * ratio * t) for ratio, loud, decay in partials)
+        out.append(0.45 * s * min(1.0, t / attack) * min(1.0, (n - i) / 400))
+    return out
+
+
 # Touch-tone keys: each is a low and a high pitch together (the standard telephone pairs).
 KEY_PITCHES = {'1': (697, 1209), '2': (697, 1336), '3': (697, 1477), '4': (770, 1209), '5': (770, 1336),
                '6': (770, 1477), '7': (852, 1209), '8': (852, 1336), '9': (852, 1477), 'star': (941, 1209),
@@ -84,4 +100,13 @@ if __name__ == '__main__':
     # Landing, breaking and running water are recordings: godot/sounds/README.md
     for key, pitches in KEY_PITCHES.items():
         write(f'key_{key}.wav', tones(0.15, *pitches))
+    write('lamp_click.wav', after(click(0.03, 2600, 180, 0.5, rng), click(0.04, 1900, 150, 0.4, rng), 0.03))   # a lamp's switch: click-clack
+    # One note each, played higher or lower for the others: Sounds.note("note_piano", at, semitones).
+    # A soft piano, middle C (C4): a felt hammer, the low partials ringing on, the high ones gone fast.
+    write('note_piano.wav', note(2.0, 261.63, [(1, 1.0, 1.6), (2, 0.5, 2.4), (3, 0.25, 3.5), (4, 0.12, 5), (5, 0.06, 7)], attack=0.006))
+    # A music box's tine, C5: bright and bell-like, its partials not quite in tune with each other.
+    write('note_music_box.wav', note(1.5, 523.25, [(1, 1.0, 3.0), (2.98, 0.3, 7), (5.6, 0.15, 12)], attack=0.001))
+    for script in sorted((Path(__file__).resolve().parent / 'sounds').glob('*.py')):   # each room's own sounds
+        print('running', script.name)
+        runpy.run_path(str(script), run_name='__main__')
     print('wrote', ', '.join(p.name for p in sorted(OUT.glob('*.wav'))))

@@ -23,12 +23,13 @@ static func stream(sound: String) -> AudioStream:
 	return _streams[sound]
 
 
-# `loud` is in decibels (0 as recorded); `pitch` 1 as recorded, 2 an octave up.
-static func play(sound: String, at: Vector3, loud := 0.0, pitch := 1.0) -> void:
+# `loud` is in decibels (0 as recorded); `pitch` 1 as recorded, 2 an octave up. Gives back the player, or
+# null when there is no such sound.
+static func play(sound: String, at: Vector3, loud := 0.0, pitch := 1.0) -> AudioStreamPlayer3D:
 	var found := stream(sound)
 	var tree := Engine.get_main_loop() as SceneTree
 	if found == null or tree == null or tree.current_scene == null:
-		return
+		return null
 	var player := AudioStreamPlayer3D.new()
 	player.stream = found
 	player.volume_db = loud
@@ -37,3 +38,11 @@ static func play(sound: String, at: Vector3, loud := 0.0, pitch := 1.0) -> void:
 	tree.current_scene.add_child(player)
 	player.global_position = at
 	player.play()
+	return player
+
+
+# One recorded note played as another, so a piano, a xylophone or a music box needs one sample:
+# Sounds.note("note_piano", key.global_position, 4) plays the piano's C4 four semitones up, an E4.
+# Twelve semitones is an octave. The note is shorter as it goes higher, as a real one is.
+static func note(sound: String, at: Vector3, semitones := 0.0, loud := 0.0) -> AudioStreamPlayer3D:
+	return play(sound, at, loud, pow(2.0, semitones / 12.0))
