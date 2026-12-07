@@ -97,6 +97,9 @@ func set_angle(radians: float) -> void:
 	body.angular_velocity = Vector3.ZERO
 	body.freeze = shut_within > 0.0 and absf(radians) < LATCHED
 	_open = absf(radians) > LATCHED
+	if not body.freeze:
+		body.sleeping = false
+		set_physics_process(true)
 
 
 func tidy() -> void:
@@ -110,6 +113,7 @@ func _hand_angle(c: XRController3D) -> float:
 
 func _on_taken(c: XRController3D) -> void:
 	body.freeze = false
+	set_physics_process(true)
 	_offset = _hand_angle(c) - angle()
 	let_pass(c, body)
 
@@ -119,6 +123,10 @@ func _physics_process(_dt: float) -> void:
 		return
 	clear_passed(body)
 	if body.freeze:
+		if holder == null and _passing.is_empty():   # latched and left alone: nothing to do until a hand takes it
+			set_physics_process(false)
+		return
+	if holder == null and body.sleeping and _passing.is_empty():   # standing open, at rest: costs nothing
 		return
 	var a := angle()
 	if holder:
