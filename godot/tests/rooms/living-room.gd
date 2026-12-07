@@ -1,6 +1,6 @@
 # The living room's own test, run by tests/test_house.gd (see README.md here): the piano's keys and lid,
-# the standing lamp's pull chain, the photos and the poker, the light switch and the mantel clock.
-# The bay curtains are cloth, which the house test already pushes and draws, with every curtain in the house.
+# the standing lamp's pull chain, the photos and the poker, the light switch, the mantel clock and the bay
+# curtains, then "Tidy the room" puts it all back.
 extends RefCounted
 
 const ROOM := "living-room"
@@ -13,6 +13,7 @@ func run(t: Node) -> void:
 	await _switch(t)
 	_clock(t)
 	await _curtains(t)
+	await _tidy(t)
 
 
 func _piano(t: Node) -> void:
@@ -27,6 +28,17 @@ func _piano(t: Node) -> void:
 	var c_sharp: int = piano.midi.find(61)
 	t.check("its white keys run A0 to C8, middle C the 24th, and C sharp is a black key",
 			piano.midi[0] == 21 and piano.midi[51] == 108 and c4 == 23 and c_sharp >= 52)
+	t.check("the keyboard is a real piano's length (%.2f m), so a white key is %.1f mm wide" % [piano.length, piano.white_wide * 1000],
+			absf(piano.length - 1.22) < 0.02)
+
+	# With no hand near, the piano does no work each frame; a hand coming near wakes it.
+	PushButton.fake_tips = []
+	var keys_at: Vector3 = piano.key_top(c4)
+	await t._go(t.left, keys_at + Vector3(2.5, 0.8, 0), 10)   # the middle of the room
+	await t._go(t.right, keys_at + Vector3(2.8, 0.8, -1.0), 10)
+	t.check("with both hands across the room, the piano sleeps", not piano._awake())
+	await t._go(t.left, keys_at + Vector3(0.5, 0.3, 0), 5)
+	t.check("a hand coming near wakes it", piano._awake())
 
 	# A fingertip pushed into middle C plays it, and holds the key down until it lifts.
 	PushButton.fake_tips = [[piano.key_top(c4, 0.008), piano.key_top(c4, 0.008)]]
@@ -162,10 +174,6 @@ func _poker_and_photos(t: Node) -> void:
 		var tilt := rad_to_deg(up.angle_to(lisa.body.global_basis.y))
 		t.check("a photo hit by a thrown poker tilts or falls (%.0f degrees, moved %.2f m)" % [tilt, lisa.body.global_position.distance_to(target)],
 				not lisa.body.freeze and (tilt > 10 or lisa.body.global_position.distance_to(target) > 0.1))
-	t.app.house.tidy()
-	await t._frames(5)
-	if aunts:
-		t.check("tidying puts the photos back on the mantel", aunts.body.freeze and aunts.body.global_transform.origin.distance_to(aunts.get("_home").origin) < 0.001)
 
 
 func _switch(t: Node) -> void:
@@ -175,10 +183,25 @@ func _switch(t: Node) -> void:
 	t.check("and a ceiling lamp that is on (%s)" % (ceiling.on if ceiling else "missing"), ceiling != null and ceiling.on)
 	if switch == null or ceiling == null:
 		return
-	switch.hit(null, Vector3.ZERO, 1.0)
-	t.check("the switch darkens the room, and the ceiling lamp goes out with it", not switch.on and not ceiling.on)
-	switch.hit(null, Vector3.ZERO, 1.0)
-	t.check("and lights it again", switch.on and ceiling.on)
+	# A fingertip touches the plate, comes away, and touches it again.
+	var plate: Vector3 = switch._middle
+	var out := Vector3.LEFT   # the plate is on the east wall: out of it is west
+	var touch := func(on: bool) -> void:
+		PushButton.fake_tips = [[plate + out * 0.01, plate + out * 0.01]] if on else [[plate + out * 0.2, plate + out * 0.2]]
+		await t._frames(3)
+	await touch.call(true)
+	t.check("a fingertip on the switch darkens the room, and the ceiling lamp goes out with it", not switch.on and not ceiling.on)
+	await t._frames(10)
+	t.check("resting there, it doesn't flip again", not switch.on)
+	await touch.call(false)
+	await t._frames(30)   # it stays quiet a moment after a touch
+	await touch.call(true)
+	t.check("touched again, it lights the room", switch.on and ceiling.on)
+	await touch.call(false)
+	await t._frames(30)
+	await touch.call(true)
+	PushButton.fake_tips = []
+	t.check("and a third touch leaves it dark, for tidying to light", not switch.on)
 
 
 func _clock(t: Node) -> void:
@@ -197,11 +220,79 @@ func _clock(t: Node) -> void:
 	clock.show_time(Time.get_time_dict_from_system())
 
 
+# Each bay curtain: an open hand pressed on it rests on it, in front of the window (it hangs behind the
+# pelmet, so this is where it must know which way is into the room), and taken by its hem it draws aside.
 func _curtains(t: Node) -> void:
 	for side in ["west", "east"]:
 		var curtain = t._holdable("moving curtain " + side, ROOM)
 		t.check("the bay window's %s curtain is cloth" % side, curtain is Cloth and not curtain.rag)
-		await t._frames(1)
+		if not curtain is Cloth:
+			continue
+		var cloth: Cloth = curtain
+		t.check("the %s curtain faces into the room, north (%s)" % [side, cloth._out], cloth._out.dot(Vector3.BACK) < -0.9)
+		var hand: XRController3D = t.left
+		var middle := cloth._corner + cloth._across / 2.0 + cloth._down * 0.6
+		var down := Vector3.DOWN   # the palm to the curtain, fingers up
+		hand.global_basis = Basis(-cloth._out, down.cross(-cloth._out), down)
+		await t._go(hand, middle + cloth._out * 0.3, 30)
+		await t._frames(20)
+		await t._go(hand, middle - cloth._out * 0.15, 45)   # flat onto it and on toward the window
+		await t._frames(20)
+		var seen: Vector3 = Hands.collision_hand(hand).global_position
+		t.check("an open hand pressed on the %s curtain rests on it (%.3f m in front of the window)" % [side, (seen - cloth._wall).dot(cloth._out)],
+				(seen - cloth._wall).dot(cloth._out) > 0.01)
+		await t._go(hand, middle + cloth._out * 0.3, 30)
+		hand.global_basis = Basis.IDENTITY
+
+		# Taken by its hem near its inner edge and pulled toward the side of the window, it draws aside.
+		var window_middle := 2.1   # house x of the bay's middle
+		var far_end_inner := absf((cloth._corner + cloth._across).x - window_middle) < absf(cloth._corner.x - window_middle)
+		var inner := 0.9 if far_end_inner else 0.1   # the edge nearer the middle of the window
+		var aside := (-cloth._across if far_end_inner else cloth._across).normalized()   # toward the side of the window
+		var hem := cloth._corner + cloth._across * inner + cloth._down * 0.8
+		await t._go(hand, hem + cloth._out * 0.3, 30)
+		await t._go(hand, hem + cloth._out * 0.03, 20)
+		await t._grip(hand, true)
+		t.check("a hand takes the %s curtain by its hem" % side, cloth.holder == hand)
+		var rings_before: Array = cloth._rings.duplicate()
+		await t._go(hand, hem + aside * 0.35 + cloth._out * 0.1, 60)
+		await t._grip(hand, false)
+		await t._go(hand, hem + aside * 0.35 + cloth._out * 0.5, 20)
+		await t._frames(144)
+		var moved := 0.0
+		for i in rings_before.size():
+			moved = maxf(moved, absf(cloth._rings[i] - rings_before[i]))
+		t.check("pulled toward the side and let go, the %s curtain stays drawn (its rings moved up to %.2f m)" % [side, moved], moved > 0.08)
+
+
+# "Tidy the room" puts back everything the tests above left about: the poker and photos, the piano lid
+# (shut here first), the lights (left off) and the curtains (left drawn).
+func _tidy(t: Node) -> void:
+	var lid: Hinge = t._holdable("moving piano lid", ROOM)
+	if lid:
+		lid.set_angle(0.0)
+	var curtains := []
+	for side in ["west", "east"]:
+		curtains.append(t._holdable("moving curtain " + side, ROOM))
+	t.app.house.tidy()
+	await t._frames(72)
+	for part_name in ["Loose photo aunts", "Loose photo lisa", "Loose poker"]:
+		var thing: Carried = t._holdable(part_name)
+		if thing:
+			t.check("tidying puts the %s back" % part_name.trim_prefix("Loose "),
+					thing.body.freeze and thing.body.global_transform.origin.distance_to(thing.get("_home").origin) < 0.001)
+	if lid:
+		t.check("tidying stands the piano lid open again (%.0f degrees)" % rad_to_deg(lid.angle()), absf(rad_to_deg(lid.angle()) - 92) < 3)
+	var switch: Node = _mine(t, "light_switch")
+	var ceiling: Node = _mine(t, "lamp", "ceiling lamp")
+	if switch and ceiling:
+		t.check("tidying switches the living room's lights back on", switch.on and ceiling.on)
+	for c in curtains:
+		if c is Cloth:
+			var off := 0.0   # how far any ring is from where it hangs, evenly along the rail
+			for i in c._rings.size():
+				off = maxf(off, absf(c._rings[i] - c._across.length() * i / (c._rings.size() - 1.0)))
+			t.check("tidying hangs the %s back across its rail (rings %.3f m from home)" % [c.part.name, off], off < 0.001)
 
 
 # This room's behaviour of that script, and on that prop if it says which prop it runs. Not by the
