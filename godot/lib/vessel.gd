@@ -14,6 +14,9 @@ extends Node3D
 const GROUP := "vessels"
 const POURS := 0.2    # litres a second: the most that runs out of a tipped cup
 const WALL := 0.9     # the inside is this much of the outside
+const TELLS := 0.01   # metres: it says `level_changed` each time its water has gone up or down this much
+
+signal level_changed  # its water rose or fell by TELLS since it last said so, or came or went: for a duck floating on it
 
 var holds := 0.5      # litres, full to the brim
 var water := 0.0      # litres in it now
@@ -25,6 +28,7 @@ var mouth := Vector2(0.04, 0.04)    # ...and at the mouth
 var body: CollisionObject3D         # its own solid shape, which its water falls past
 var _surface: MeshInstance3D
 var _pour: Water
+var _told := 0.0      # how high its water stood, in metres, when it last said level_changed
 
 
 # For a cup: its shape is measured from its mesh. `way` is the way its mouth faces, in the mesh's own frame.
@@ -125,6 +129,8 @@ func tidy() -> void:
 func _process(dt: float) -> void:
 	if not is_visible_in_tree():   # it broke
 		water = 0.0
+	if water <= 0.0 and _told == 0.0 and _pour.flow == 0.0 and not _surface.visible:
+		return   # empty, and already drawn so: nothing to do this frame
 	water -= water * drains * dt
 	# Tipped, it keeps less; over the brim, none of the extra.
 	var down := global_basis.orthonormalized().inverse() * Vector3.DOWN
@@ -142,3 +148,7 @@ func _process(dt: float) -> void:
 	var half := bottom.lerp(mouth, level) * (minf(1.0, sqrt(water / (holds * 0.03))) if drains > 0.0 else 1.0)
 	var flat := Basis.IDENTITY if round else global_basis.orthonormalized()
 	_surface.global_transform = Transform3D(flat.scaled_local(Vector3(half.x, 1, half.y)), surface())
+	var height := level * deep
+	if absf(height - _told) >= TELLS or (height > 0.0) != (_told > 0.0):
+		_told = height
+		level_changed.emit()
