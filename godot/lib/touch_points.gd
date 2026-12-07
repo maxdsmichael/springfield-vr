@@ -4,6 +4,9 @@
 # A press must not fire twice. A fingertip hovering at the edge of a point jitters in and out of it, and
 # pulling the finger back crosses that edge again. So a point lets go only once the finger is well clear
 # (RELEASE times the radius), and then stays quiet for a moment (QUIET).
+#
+# Fake hands (tests, and the app's --hand dev shot) aren't tracked: they set PushButton.fake_tips, and the
+# points feel those fingertips too, as buttons do. A light switch is pressed by the same fake fingertip.
 class_name TouchPoints
 extends RefCounted
 
@@ -25,20 +28,26 @@ func _init(named_points: Dictionary, touch_radius := 0.06) -> void:
 func poll(hands: Array) -> Array:
 	var now := Time.get_ticks_msec() / 1000.0
 	var hits := []
+	var tips := []   # [who, fingertip]: each tracked hand, and the fingertips tests and dev shots fake
 	for c: XRController3D in hands:
-		if not c.get_has_tracking_data():
-			continue
-		var tip := Hands.fingertip(c)
-		var on: String = _resting.get(c, "")
+		if c.get_has_tracking_data():
+			tips.append([c, Hands.fingertip(c)])
+	for i in PushButton.fake_tips.size():   # nothing tracks a fake hand, so it is told where its fingertip is
+		tips.append(["fake %d" % i, PushButton.fake_tips[i][0]])
+	for t: Array in tips:
+		var who = t[0]
+		var tip: Vector3 = t[1]
+		var on: String = _resting.get(who, "")
 		if on != "":   # still on a button until well clear of it
 			if tip.distance_to(points[on]) > radius * RELEASE:
-				_resting[c] = ""
+				_resting[who] = ""
 			continue
 		for key: String in points:
 			if tip.distance_to(points[key]) < radius and now - _fired.get(key, -1.0) > QUIET:
-				_resting[c] = key
+				_resting[who] = key
 				_fired[key] = now
-				Hands.buzz(c, 0.4, 0.06)
+				if who is XRController3D:
+					Hands.buzz(who, 0.4, 0.06)
 				hits.append(key)
 				break
 	return hits
