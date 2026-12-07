@@ -30,6 +30,15 @@ func _piano(t: Node) -> void:
 			piano.midi[0] == 21 and piano.midi[51] == 108 and c4 == 23 and c_sharp >= 52)
 	t.check("the keyboard is a real piano's length (%.2f m), so a white key is %.1f mm wide" % [piano.length, piano.white_wide * 1000],
 			absf(piano.length - 1.22) < 0.02)
+	# Every key has a recorded note that loads, pitched a semitone up or down at most, so it sounds natural.
+	var silent := []
+	for note: int in piano.midi:
+		var s: Array = piano.sample_for(note)
+		if Sounds.stream(s[0]) == null or absi(s[1]) > 1:
+			silent.append(note)
+	t.check("every key's note loads and is pitched a semitone at most (%d not)" % silent.size(), silent.is_empty())
+	t.check("middle C plays the recorded middle C as it is, and C sharp it a semitone up",
+			piano.sample_for(60) == ["piano_c4", 0] and piano.sample_for(61) == ["piano_c4", 1] and piano.sample_for(21) == ["piano_a0", 0])
 
 	# With no hand near, the piano does no work each frame; a hand coming near wakes it.
 	PushButton.fake_tips = []
@@ -51,6 +60,16 @@ func _piano(t: Node) -> void:
 	await t._frames(3)
 	t.check("the black key behind it plays C sharp (note %d)" % piano.last_note, piano.last_note == 61 and piano.key_is_down(c_sharp))
 	PushButton.fake_tips = [[piano.key_top(c_sharp, -0.05), piano.key_top(c_sharp, -0.05)]]
+	await t._frames(3)
+	# Struck again while it still rings, a key's old note fades out under the new one rather than piling up.
+	var first = piano._ringing.get(c4)
+	PushButton.fake_tips = [[piano.key_top(c4, 0.008), piano.key_top(c4, 0.008)]]
+	await t._frames(3)
+	var second = piano._ringing.get(c4)
+	t.check("middle C struck again plays a new note", is_instance_valid(second) and second != first and second.playing)
+	await t.get_tree().create_timer(0.2).timeout
+	t.check("and its old note has faded out", not is_instance_valid(first))
+	PushButton.fake_tips = [[piano.key_top(c4, -0.05), piano.key_top(c4, -0.05)]]
 	await t._frames(3)
 	# Resting on a key's top, not pushing, plays nothing.
 	piano.last_note = -1

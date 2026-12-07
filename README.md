@@ -226,3 +226,5 @@ Every room is a JSON spec: its size, walls, openings, colours, and which props g
 ## Credits and licence
 
 The code and docs written for this project are [MIT](LICENSE). That doesn't cover *The Simpsons*, the game files or media you supply, or the third-party models and software in [CREDITS.md](CREDITS.md), which keep their own licences.
+
+The piano in the living room plays the [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Its SFZ mapping is by kinwie. ScoreMux converted it to a SoundFont, and `tools/salamander_notes.py` cut it into the notes the game plays. What was changed is in [godot/sounds/CREDITS.md](godot/sounds/CREDITS.md).

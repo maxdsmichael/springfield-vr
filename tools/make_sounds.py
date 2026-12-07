@@ -133,9 +133,8 @@ if __name__ == '__main__':
     for key, pitches in KEY_PITCHES.items():
         write(f'key_{key}.wav', tones(0.15, *pitches))
     replaced('lamp_click.wav', after(click(0.03, 2600, 180, 0.5, rng), click(0.04, 1900, 150, 0.4, rng), 0.03))   # a lamp's switch: click-clack
-    # One note each, played higher or lower for the others: Sounds.note("note_piano", at, semitones).
-    # A soft piano, middle C (C4): a felt hammer, the low partials ringing on, the high ones gone fast.
-    write('note_piano.wav', note(2.0, 261.63, [(1, 1.0, 1.6), (2, 0.5, 2.4), (3, 0.25, 3.5), (4, 0.12, 5), (5, 0.06, 7)], attack=0.006))
+    # One note, played higher or lower for the others: Sounds.note("note_music_box", at, semitones).
+    # (The piano's notes are a real piano now: tools/salamander_notes.py.)
     # A music box's tine, C5: bright and bell-like, its partials not quite in tune with each other.
     write('note_music_box.wav', note(1.5, 523.25, [(1, 1.0, 3.0), (2.98, 0.3, 7), (5.6, 0.15, 12)], attack=0.001))
     # A door: its latch clicks home (the bolt slides, then snaps), its hinge creaks, a locked one rattles.

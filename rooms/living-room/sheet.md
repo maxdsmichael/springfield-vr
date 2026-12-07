@@ -43,7 +43,7 @@ The piano stands against the west wall in the south-west corner, beside the bay,
 
 ## Interactive
 
-- **Piano** (`behaviours/piano.gd`). The game's keys are taken off and 88 real keys drawn in their place: 52 white, 36 black, A0 to C8, 1.22 m long as on a real piano. A fingertip pushed into a key plays its note and holds the key down until it lifts; resting on a key plays nothing. Each note is pitched from the nearest of three recorded Cs (C2, C4, C6). Something thrown onto the keys plays the one it lands on. With no hand within a metre of the keys, it does no work.
+- **Piano** (`behaviours/piano.gd`). The game's keys are taken off and 88 real keys drawn in their place: 52 white, 36 black, A0 to C8, 1.22 m long as on a real piano. A fingertip pushed into a key plays its note and holds the key down until it lifts; resting on a key plays nothing. Each note is the nearest of 30 recorded notes (every third key of a real grand piano), pitched a semitone up or down at most. Something thrown onto the keys plays the one it lands on. With no hand within a metre of the keys, it does no work.
 - **Piano lid** (the fallboard). It lifts on a hinge. Let go below upright, it falls shut with a thud and a hum from the strings, louder for a harder fall; lifted past upright, it stays open. With it shut the keys play nothing. Tidying stands it open again.
 - **Standing lamp.** Hook a finger over the ball on the chain under the shade and pull it down about 4 cm: the lamp lights. Pull again: it goes out. A finger only resting on the ball does nothing, as with every pull chain in the house.
 - **Bay curtains.** Cloth: a hand pushes them and rests on them, and taken by the hem they draw along the rail and stay.
@@ -71,9 +71,6 @@ None yet.
 
 ## Sounds
 
-- `piano_c2`: a low piano C, for the bottom keys. Made by tools/sounds/living-room.py.
-- `piano_c6`: a high piano C, for the top keys. Made by tools/sounds/living-room.py.
-- `piano_lid_shut`: the piano lid falling shut, a wooden knock and the strings humming. The knock is now a Kenney recording (`godot/sounds/CREDITS.md`); the strings' hum is still made from scratch.
+- `piano_a0` to `piano_c8`: the piano's notes, every third key, from a real grand piano (the Salamander Grand Piano, CC BY 3.0). Cut by tools/salamander_notes.py. Each key plays the nearest, a semitone up or down at most.
+- `piano_lid_shut`: the piano lid falling shut, a wooden knock and the strings humming. The knock is a Kenney recording, and the strings' hum is the tails of three low notes of the piano's own recording (`godot/sounds/CREDITS.md`).
 - `mantel_clock_tick`: the mantel clock's quiet tick. Now a Kenney recording (`godot/sounds/CREDITS.md`).
-
-The middle keys use the existing `note_piano` (C4).

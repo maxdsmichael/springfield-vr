@@ -58,10 +58,13 @@ class Layer:
 
 
 def strings(seconds: float) -> np.ndarray:
-    """A piano's low strings humming an untidy chord for a moment after its lid slams, as in
-    tools/sounds/living-room.py's thud(). Kenney has no piano, so this part stays made from scratch."""
+    """A piano's low strings humming an untidy chord for a moment after its lid slams. Kenney has no piano,
+    so this is the tails of three low notes of the house's real piano (A2, D sharp 3 and F sharp 3, cut by
+    tools/salamander_notes.py, which must run first): from 0.4 s in, past the hammers, so the strings only
+    hum, as when they are shaken rather than struck."""
     t = np.arange(int(RATE * seconds)) / RATE
-    hum = sum(np.sin(2 * np.pi * p * t) for p in (98.0, 146.8, 185.0, 233.1))
+    tails = [decode(SOUNDS / f'{name}.ogg', start=0.4)[:len(t)] for name in ('piano_a2', 'piano_ds3', 'piano_fs3')]
+    hum = sum(np.pad(x, (0, len(t) - len(x))) for x in tails)
     return hum * np.exp(-t * 2.2) * np.minimum(1.0, t / 0.014)
 
 
@@ -139,8 +142,8 @@ RECIPES = {
     'lisa_book_slide': (-8, [[Layer('rpg/cloth4', 0.0, 0.25, pitch=0.9, fade_out=0.05)]]),
     'lisa_book_shelve': (-4, [[Layer('rpg/bookPlace2')]]),
     'lisa_globe_tick': (-12, [[Layer('impact/impactGeneric_light_001', 0.0, 0.04, pitch=1.3, fade_in=0.001, fade_out=0.015)]]),
-    # The living room: the piano's lid slamming (a real wooden knock, the strings still made), the clock.
-    'piano_lid_shut': (0, [[Layer('impact/impactWood_heavy_003'), Layer('strings', at=0.005, db=-10, fade_out=0.3)]]),
+    # The living room: the piano's lid slamming (a real wooden knock, then the real piano's strings), the clock.
+    'piano_lid_shut': (0, [[Layer('impact/impactWood_heavy_003'), Layer('strings', at=0.005, db=-7, fade_out=0.3)]]),
     'mantel_clock_tick': (-4, [[Layer('rpg/metalLatch', 0.038, 0.07, pitch=1.15, fade_in=0.001, fade_out=0.012)]]),
     # The bedroom's clock radio: its plastic snooze bar clicking down.
     'alarm_clock_click': (-4, [[Layer('ui/switch_007', 0.0, 0.09, fade_out=0.01)]]),

@@ -213,7 +213,7 @@ The seated height is the same however tall you are and whether you sit or stand 
 
 `Sounds.play("toaster_ding", at)` (`godot/lib/sounds.gd`) plays `godot/sounds/toaster_ding.ogg` or `.wav` once, at that place. A name with no file is silent, so a behaviour can ask for a sound before anyone has made one. Landing and breaking sounds are named for the material: `land_glass`, `break_glass`. Every file, where it came from and how to replace one with a better recording is in [godot/sounds/README.md](../godot/sounds/README.md).
 
-`Sounds.note("note_piano", at, 4)` plays one recorded note as another, that many semitones up (or down, below 0), so a piano, a xylophone or a music box needs one sample. `note_piano` is middle C (C4) and `note_music_box` is C5. `Sounds.play` takes a `pitch` too (1 as recorded, 2 an octave up), after `loud`.
+`Sounds.note("note_music_box", at, 4)` plays one recorded note as another, that many semitones up (or down, below 0), so a xylophone or a music box needs one sample. `note_music_box` is C5. The piano has a real recording for every third key (`piano_c4` is middle C) and plays each key with the nearest, a semitone up or down at most (`behaviours/piano.gd`), because a piano note pitched far sounds thin and wrong. `Sounds.play` takes a `pitch` too (1 as recorded, 2 an octave up), after `loud`.
 
 New sounds are made, not downloaded: `tools/make_sounds.py` makes the shared ones, and a room's own are made by its script in `tools/sounds/` ([tools/sounds/README.md](../tools/sounds/README.md)).
 
