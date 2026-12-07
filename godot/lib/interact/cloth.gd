@@ -280,6 +280,20 @@ func reach(point: Vector3) -> float:
 	return point.distance_to(soft.get_point_transform(_nearest(point)))
 
 
+# A rag can be carried anywhere; a curtain stays on its rail (Holdable.roams).
+func roams() -> bool:
+	return rag
+
+
+func seen() -> Node3D:   # made afresh when tidied: RoomView picks up the new one (it has this as its "holdable")
+	return soft
+
+
+# The middle of the cloth. Its points live in the world, so its node's place says nothing.
+func where() -> Vector3:
+	return soft.get_point_transform((_total / 2) * _columns + _columns / 2) if is_instance_valid(soft) else _corner
+
+
 func can_take(_hand: XRController3D) -> bool:   # also out of the other hand
 	return true
 

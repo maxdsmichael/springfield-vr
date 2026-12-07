@@ -85,7 +85,14 @@ A Carried thing also tells a behaviour `moving()`: how fast it was going one phy
 
 If a thing is switched off (`enabled = false`) while a hand holds it, the Grabber lets go of it. A glass that breaks in your hand does this.
 
-Holdables and buttons in a room nobody is near rest: they do no work each frame until you come near or the room comes into view (`godot/lib/room_view.gd`, described in [architecture.md](architecture.md)). A thing you have moved never rests. So a kind of holdable must not count on running every frame while its room is far away: what happens there must be done by physics or by a signal.
+Holdables and buttons in a room nobody is near rest: they do no work each frame until you come near or the room comes into view (`godot/lib/room_view.gd`, described in [architecture.md](architecture.md)). A thing you have moved never rests. A thing in flight wakes the room it is in and the one it flies into, so a thrown thing presses a button in a room nobody is near. So a kind of holdable must not count on running every frame while its room is far away: what happens there must be done by physics or by a signal.
+
+A kind of holdable that can leave its room says so, so it is drawn where it is and not only when its room is (`holdable.gd`):
+
+- `roams()`: true for a thing that can be carried out of its room. Carried things and rags say true. Curtains, hinges, doors, drawers, knobs, spins and swinging things stay put on a joint or a rail, and say false.
+- `seen()`: the node whose meshes draw it (a loose thing's room mesh, a rag's cloth).
+- `where()` and `heading(seconds)`: where it is now, and where it will be that soon, going as it goes.
+- `lies_still()`: not in a hand, and not flying, falling or rolling. A rag has no body to say it has stopped, so the house also watches `where()` for a moment before it counts the rag as at rest.
 
 **Buttons** are not held, so they are not holdables. `PushButton` (`godot/lib/interact/push_button.gd`) is a part a fingertip pushes in: a hand coming near points its finger by itself, the button goes in as far as your real finger pushes, and it clicks once when nearly home. A spec switches one on with `"button"`. The fingertips are worked out once a frame for every button and touch point (`PushButton.tips()`), and a button with no fingertip near it does nothing that frame. A behaviour finds it with `PushButton.on(part)`, listens to `pressed` and `let_up`, and sets `stays` for one that stays in (the TV's ON, the toaster's lever). A thrown thing can press one too.
 

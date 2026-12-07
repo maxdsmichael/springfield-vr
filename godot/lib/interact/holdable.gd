@@ -74,6 +74,35 @@ func far_from(point: Vector3, spread: float) -> bool:
 	return point.distance_to(_frame.global_transform * _centre) - _radius - spread >= within * _scale
 
 
+# For RoomView (lib/room_view.gd), which draws each room only while it can be seen and lets far rooms
+# rest. A kind that can leave its room (a loose thing, a rag) says so with roams(). Then it is drawn
+# with the room it lies in now, always drawn while in a hand or on the move, and never rests once
+# moved. A kind on a joint or a rail stays in its room and needs none of this.
+func roams() -> bool:
+	return false
+
+
+# What is seen of it: the node whose meshes draw it. RoomView asks only a thing that roams.
+func seen() -> Node3D:
+	return part
+
+
+# Where it is now, in the world.
+func where() -> Vector3:
+	return part.global_position
+
+
+# Where it will be in `seconds`, going as it goes now: a thing in flight wakes the room it is flying into.
+func heading(_seconds: float) -> Vector3:
+	return where()
+
+
+# Whether it lies still: not in a hand, and not flying, falling or rolling. RoomView also watches
+# where() for a while before it counts a thing as at rest.
+func lies_still() -> bool:
+	return holder == null
+
+
 # Whether the thing is within `near` of a point in the world: what the fingers of the hand that
 # holds it shut on (lib/finger_wrap.gd). The default is that same box.
 func touches(point: Vector3, near: float) -> bool:
