@@ -171,6 +171,14 @@ A part the game never had, or drew too roughly to use. On a `grabbable` prop, a 
 
 `spout` is the point the water falls from. Each of `basins` is a box-shaped hollow that catches it and drains; add `"round": true` and they are oval instead, the oval that fits the box (a washbasin), and their water is drawn oval. The handles are the parts named `moving tap ...`, each a knob with `turns`. A part named `moving spout` with a `hinge` is a spout that swings, and the water comes from wherever it points: give it a `min` below 0 and a `max` above, so it goes both ways from where the game drew it. Turn a handle and water runs into whatever is under the spout: a `vessel`, a basin, or the floor, where it leaves a puddle that dries. All in room metres. How the water works is in [interactions.md](interactions.md).
 
+A bath is a tap whose basin keeps its water until you let it out (`rooms/parents-bathroom` has one):
+
+```json
+"tap": {"spout": [1.345, 3.62, 0.585], "basins": [[[0.1, 3.32, 0.1], [1.4, 3.92, 0.495]]], "litres": 4.0, "drain": 0.15}
+```
+
+`litres` is how many litres a second it runs full on (a basin's tap runs 0.15; a bath of 300 litres at 4 fills in about a minute: quicker than a real one, so nobody waits). A part named `moving drain ...` with a `knob` that has `turns` is the drain lever: shut, as it starts, the basins keep their water; turned past halfway, they drain, `drain` of their water each second (default 1, as a basin with no plug). Without a drain lever, the basins always drain.
+
 ### Lamps
 
 ```json

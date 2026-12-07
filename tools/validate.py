@@ -80,9 +80,11 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
     check_vessel(p, where, prop)
     if 'tap' in prop or prop.get('behaviour') == 'tap':
         t = prop.get('tap')
-        p.need(isinstance(t, dict) and set(t) <= {'spout', 'basins', 'round'} and is_point(t.get('spout')) and isinstance(t.get('basins', []), list)
-               and all(is_box(box) for box in t.get('basins', [])) and isinstance(t.get('round', False), bool), where,
-               'a tap needs "tap": {"spout": [x,y,z], "basins": [[[x,y,z],[x,y,z]], ...]} ("basins" is optional, and "round": true makes them oval)')
+        p.need(isinstance(t, dict) and set(t) <= {'spout', 'basins', 'round', 'litres', 'drain'} and is_point(t.get('spout')) and isinstance(t.get('basins', []), list)
+               and all(is_box(box) for box in t.get('basins', [])) and isinstance(t.get('round', False), bool)
+               and all(is_number(t.get(k, 1)) and t.get(k, 1) > 0 for k in ('litres', 'drain')), where,
+               'a tap needs "tap": {"spout": [x,y,z], "basins": [[[x,y,z],[x,y,z]], ...]} ("basins" is optional, "round": true makes them oval, '
+               '"litres" is how many a second it runs full on, "drain" the share of the water that runs away each second)')
         p.need(prop.get('behaviour') == 'tap', where, '"tap" goes with "behaviour": "tap"')
         p.need(any(str(q.get('name', '')).startswith('moving tap') and 'turns' in q.get('knob', {}) for q in prop.get('split', []) + prop.get('add', [])),
                where, 'a tap needs a part named "moving tap ..." with a "knob" that has "turns"')

@@ -30,6 +30,7 @@ void fragment() {   // pale streaks that run down it, so it is seen to flow
 """
 
 var flow := 0.0
+var litres := FULL       # litres a second at flow 1: a bath tap runs faster than a basin's
 var past: Array[RID] = []   # bodies it falls straight past: the cup it pours out of
 var from: Vessel            # the vessel it pours out of, which it does not fall back into
 var _column: MeshInstance3D
@@ -110,10 +111,10 @@ func _physics_process(dt: float) -> void:
 			mouth = at
 			into = vessel
 	if into and mouth > end.y - 0.02:   # and nothing is in the way above it
-		into.add(flow * FULL * dt)
+		into.add(flow * litres * dt)
 		end.y = into.surface().y
 	elif hit and hit.normal.y > 0.7:
-		_puddle(end, flow * FULL * dt)
+		_puddle(end, flow * litres * dt)
 	var thick := lerpf(THIN, THICK, minf(flow, 1.0))
 	_column.global_transform = Transform3D(Basis.from_scale(Vector3(thick, maxf(top.y - end.y, 0.001), thick)), (top + end) / 2.0)
 	_splash.global_position = end

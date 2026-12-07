@@ -305,6 +305,9 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
         properties['tap'] = [c for point in points for c in Vector(point) - origin]
         if prop['tap'].get('round'):  # its basins are oval, not square
             properties['tap_round'] = True
+        for key in ('litres', 'drain'):   # how fast it runs, and how fast its basins drain
+            if key in prop['tap']:
+                properties['tap_' + key] = prop['tap'][key]
     ob = link(scene, prop['name'], me, origin, **properties)
     report['props'][prop['name']] = {'tag': prop['tag'], 'size': [round(v, 3) for v in size],
                                      'at': [round(v, 3) for v in origin], 'parts': count, 'faces': len(g['faces'])}
