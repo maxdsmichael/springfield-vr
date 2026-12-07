@@ -51,6 +51,8 @@ func build(app: Node) -> void:
 	spawn_yaw = deg_to_rad(start.spawn_yaw)
 	for room: String in ([manifest.gym.room] if gym else manifest.rooms):
 		_load_room(room, app)
+	if not gym:
+		_step_down(manifest.get("layout", {}))
 	_ground()
 	view.begin({} if gym else manifest.get("layout", {}), app)
 
@@ -96,6 +98,7 @@ func _add_interactions(node: Node3D) -> void:
 		hinge.build(Vector3(h[0], h[2], -h[1]), Vector3(h[3], h[5], -h[4]), info.swing, _solids)
 		if hinge is Door:
 			hinge.setup(info.door)
+			hinge.entrance = info.get("entrance", false)
 	elif info.has("slide"):
 		var s: Array = info.slide   # the way it opens, how far, and how much of it is hidden when shut
 		var slide := Slide.new()
@@ -208,6 +211,8 @@ func _flatten_materials(mi: MeshInstance3D) -> void:
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 			mat.alpha_scissor_threshold = 0.5
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if extras(mi).get("dome", false):   # an outdoor room's sky: its picture's colours, with no sun on it
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 		mat.metallic = 0.0
 		mat.roughness = 1.0
@@ -287,6 +292,16 @@ func _shape(shape: Shape3D) -> CollisionShape3D:
 	var c := CollisionShape3D.new()
 	c.shape = shape
 	return c
+
+
+# An outdoor room a step or two below the house (the front porch's lawn, down its front steps) has its
+# own ground. The slab under the house is left open over it, as over a basement's stairs, so you stand
+# on that ground and not on the slab. The slab's edge round it, a step high, keeps you in the yard.
+func _step_down(layout: Dictionary) -> void:
+	for room: String in layout.get("rooms", {}):
+		var b: Array = layout.rooms[room]   # Godot's low and high corners: [x, floor, z]
+		if b[0][1] < -0.05 and b[0][1] > -1.0:
+			_wells.append(Rect2(Vector2(b[0][0], b[0][2]), Vector2(b[1][0] - b[0][0], b[1][2] - b[0][2])))
 
 
 # Solid ground under the whole house, level with the floor: if tracking jumps or you walk through a

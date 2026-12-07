@@ -149,7 +149,7 @@ A door in a doorway is a `Door` (`godot/lib/interact/door.gd`): a Hinge with a f
 - **Sounds.** `door_latch` when it latches, `door_creak` once each time it swings faster than about 70 degrees a second, `door_rattle` when the knob of a locked door is tried, and `knob_chunk` when the thumb-turn reaches either stop.
 - **The lock** is a `Knob` with two stops, `[0, 90]`, riding on the door. Turned past halfway, `locked()` is true, and a shut door won't open: the hand holds the knob and nothing moves. Unlocked while the hand is still on it, the door comes with the hand at once.
 - **Tidy the room** puts it back at its `start` angle, unlocked.
-- **What it tells a behaviour or a room test.** `opened` and `shut`, as every hinge. `angle()` is how far open it is, in radians, and `set_angle(radians)` puts it there at once. `locked()` says whether the lock holds it, `lock` is the thumb-turn (a `Knob`, or null), and `knobs` are its two knobs. A room test finds it with `t._holdable("<opening> door", "<room>")`.
+- **What it tells a behaviour or a room test.** `opened` and `shut`, as every hinge. `angle()` is how far open it is, in radians, and `set_angle(radians)` puts it there at once. `locked()` says whether the lock holds it, `lock` is the thumb-turn (a `Knob`, or null), and `knobs` are its two knobs. `entrance` is true for the front door (`"entrance": true` in its spec): the way into the house, which the player opens himself. Anything that swings every door open (a setting, a test) leaves it shut. A room test finds it with `t._holdable("<opening> door", "<room>")`.
 
 ### Things that spin
 
@@ -344,7 +344,8 @@ Check these in the headset after changing anything about grabbing. They describe
 - Take the pacifier: it squeaks. Drop it: it squeaks as it lands.
 
 **Front hall**
-- Push the doorbell by the front door: the chime above it rings "ding" as the button goes in and "dong" as it comes out.
+- Push the doorbell outside the front door, on the porch: the chime inside, above the door, rings "ding" as the button goes in and "dong" as it comes out. You hear it through the door.
+- Take the front door by its outside knob: it swings in, into the hall. It isn't locked at the start.
 - Take a jacket off its peg by the front door: it comes away in the hand and drops to the floor. "Tidy the room" hangs it back.
 
 **Garage**
