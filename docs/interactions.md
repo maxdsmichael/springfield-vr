@@ -76,6 +76,8 @@ Four more things a kind of holdable can say about itself (`holdable.gd`):
 - `touches(point, near)`: whether the thing is within `near` metres of a point. The fingers shut until this says yes. The default is the box round the part. A Carried thing uses its real shape.
 - `let_pass(hand, body)` and `clear_passed(body)`: for a kind whose body hands can push (a door, a leaf). The hand that holds it must not also push it, and goes on passing through until it is clear.
 
+A Carried thing also tells a behaviour `moving()`: how fast it was going one physics step ago, which is how hard it struck whatever it has just touched (the physics has already slowed it by then). The `squeaky` behaviour squeaks louder for a harder landing with it.
+
 If a thing is switched off (`enabled = false`) while a hand holds it, the Grabber lets go of it. A glass that breaks in your hand does this.
 
 **Buttons** are not held, so they are not holdables. `PushButton` (`godot/lib/interact/push_button.gd`) is a part a fingertip pushes in: a hand coming near points its finger by itself, the button goes in as far as your real finger pushes, and it clicks once when nearly home. A spec switches one on with `"button"`. A behaviour finds it with `PushButton.on(part)`, listens to `pressed` and `let_up`, and sets `stays` for one that stays in (the TV's ON, the toaster's lever). A thrown thing can press one too.

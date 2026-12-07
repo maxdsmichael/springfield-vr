@@ -32,7 +32,7 @@ func setup(prop: Node3D, _main: Node) -> void:
 
 
 func _on_touch(_other: Node) -> void:
-	var speed: float = carried.get("_moving").length()   # how fast it was going before it struck
+	var speed: float = carried.moving().length()   # how fast it was going before it struck
 	if carried.holder == null and speed > LANDS:
 		squeak(_loud(speed))
 
