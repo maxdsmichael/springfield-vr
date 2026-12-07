@@ -32,6 +32,8 @@
     {"name": "vanity east", "box": [[2.83, 5.15, 0.0], [3.21, 5.6, 0.72]], "face": "south", "drawers": 3}
   ],
   "props": [
+    {"name": "revolver", "tag": "grabbable", "material": "metal", "note": "Homer's revolver, put away as the family would keep it: in the dresser, in the drawer under his socks. Placed by hand in Blender and pulled into this spec (docs/placing-by-hand.md).",
+     "source": {"model": "revolver"}, "fit": {"x": 0.21}, "colour": "#8E9499", "rot": 25, "at": {"x": 1.709, "y": 0.269, "z": {"bottom": 0.369}}},
     {"name": "bed", "tag": "fixed", "note": "The game's bed with its orange cover and purple posts, made a real queen size: 1.65 m wide and 2.15 m long over its frame, the mattress 0.56 m up. Its head is against the hall wall.",
      "source": {"game": [[[-18.045, -3.6, 3.9], [-14.78, -0.85, 5.7]]]}, "fit": {"x": 2.15, "y": 1.65, "z": 1.12}, "rot": 180, "at": {"y": 2.75, "flush": "east"}},
     {"name": "bedside table north", "tag": "opens", "behaviour": "lamp", "note": "The game's bedside table with its pleated lamp, on Homer's side. A pull chain hangs under the shade, on the side toward the pillows.",
@@ -96,6 +98,7 @@
                        "bedside lamp south": {"z": [0.55, 0.7]},
                        "vanity stool": {"z": [0.4, 0.5]},
                        "vanity mirror": {"z": [0.6, 0.8]},
-                       "hairbrush": {"y": [0.18, 0.28]}},
+                       "hairbrush": {"y": [0.18, 0.28]},
+                       "revolver": {"z": [0.02, 0.05]}},
              "tops": {"dresser top": [0.78, 0.86], "vanity top": [0.72, 0.78]}}
 }

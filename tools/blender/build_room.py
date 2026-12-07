@@ -23,11 +23,13 @@ Every object carries custom properties that end up as glTF extras, which the app
 import json
 import math
 import os
+import shutil
 import sys
 
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 GAP = 0.02           # floor-standing props stop this far short of a wall they are flush to
@@ -48,6 +50,7 @@ DRAWER_WALL = 0.012  # its sides, back and bottom
 DRAWER_DEEP = 0.5    # its box is as deep as the carcass allows, up to this
 DRAWER_OUT = 0.75    # it runs out this share of its depth
 SLIDE_SHAPES = 12    # a sliding part of up to this many loose pieces is felt piece by piece (a drawer is open at the top)
+SKIN = 0.004         # solid things may touch, or sink this far into each other, before the build calls it passing through
 CREASE = 30          # degrees: on model props, edges sharper than this stay sharp, the rest are smoothed
 
 
@@ -1020,7 +1023,7 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
         along, out = faces[c['face']]
         closet = c.get('closet', False)
         kick = 0.10 if lo.z < 0.05 and not closet else 0.0
-        link(scene, c['name'], box_mesh(c['name'], lo + Vector((0, 0, kick)), hi, M['cabinet']), kind='prop', tag='fixed', solid=True, closed=True)
+        carcass = link(scene, c['name'], box_mesh(c['name'], lo + Vector((0, 0, kick)), hi, M['cabinet']), kind='prop', tag='fixed', solid=True, closed=True)
         note(c['name'], lo, hi, 'fixed')
         positive = out.x + out.y > 0
         front = (hi if positive else lo).dot(out) * out
@@ -1035,8 +1038,13 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
         row = DRAWER_ROW if n else (z_top - lo.z - kick - 0.025) / max(rows, 1)   # alone, drawers fill the face
         depth = min(abs((hi - lo).dot(out)) - 0.04, DRAWER_DEEP)
         for r in range(rows):   # from the top down
-            build_drawer(scene, '%s drawer %d' % (c['name'], r + 1), M, front, along, out,
-                         a0 + 0.012, a1 - 0.012, z_top - (r + 1) * row + 0.006, z_top - r * row - 0.006, depth)
+            d0, d1, z0, z1 = a0 + 0.012, a1 - 0.012, z_top - (r + 1) * row + 0.006, z_top - r * row - 0.006
+            build_drawer(scene, '%s drawer %d' % (c['name'], r + 1), M, front, along, out, d0, d1, z0, z1, depth)
+            # Its bay is a real hollow in the carcass, so what lies at the back of an open drawer is seen
+            # under the one above, not poking through a flat face. The drawer's front, a little bigger, covers it.
+            bay = bounds([front + along * (d0 + 0.01) - out * (depth + 0.01) + Vector((0, 0, z0 + 0.008)),
+                          front + along * (d1 - 0.01) + out * 0.001 + Vector((0, 0, z1 - 0.008))])
+            cut(carcass, bpy.data.objects.new('bay', box_mesh('bay', *bay, M['cabinet'])))
         for i in range(n):
             w = (a1 - a0) / n
             d0, d1 = a0 + i * w + 0.012, a0 + (i + 1) * w - 0.012
@@ -1108,6 +1116,50 @@ def build_drawer(scene, name: str, M: dict, front: Vector, along: Vector, out: V
         me.materials.append(M[key])
     ob = link(scene, name, me, origin, kind='part', tag='moves', solid=True)
     slide_extras(ob, {'axis': list(out), 'max': round(DRAWER_OUT * depth, 3), 'inside': depth})
+
+
+# ---------- solid things ----------
+
+def find_overlaps(scene, report: dict) -> None:
+    """Two solid things can't be in the same place. Every loose thing (a grabbable prop or box) is tried
+    against everything else in the room: where it lies, and, if it lies in a drawer, where the drawer
+    carries it when pulled right out. Touching is fine, and so is sinking in by SKIN: a thing that a
+    nudge of SKIN in some direction frees isn't through the other. tools/check.py fails
+    the build on anything found here, so a thing can't be placed through another, by hand or by typing.
+    ponytail: surfaces only. A thing wholly inside a solid block isn't caught; test for that if it ever happens."""
+    def tree(ob, shift=Vector((0, 0, 0))) -> BVHTree:
+        return BVHTree.FromPolygons([ob.matrix_world @ v.co + shift for v in ob.data.vertices], [list(p.vertices) for p in ob.data.polygons])
+
+    nudges = [Vector(d) * SKIN for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))]
+
+    bpy.context.view_layer.update()   # new objects don't know where they are until this
+    solid = [o for o in scene.objects if o.type == 'MESH' and o.data.polygons
+             and o.get('kind') in ('wall', 'floor', 'ceiling', 'trim', 'prop', 'part') and not o.get('cloth')
+             and o.get('solid', True)]   # a rug isn't solid: chairs stand in it
+    trees = {o.name: tree(o) for o in solid}
+    report['overlaps'] = []
+    for thing in solid:
+        if thing.parent is not None or thing.get('tag') != 'grabbable':
+            continue
+        own = {thing.name} | {c.name for c in thing.children_recursive}
+        foot = thing.matrix_world.translation
+        ways = [('', Vector((0, 0, 0)), None)]
+        for drawer in solid:   # a drawer it lies in carries it along
+            if 'slide' in drawer.keys():
+                lo, hi = bounds([drawer.matrix_world @ v.co for v in drawer.data.vertices])
+                if all(lo[i] <= foot[i] <= hi[i] for i in range(3)):
+                    ways.append((' with the %s pulled out' % drawer.name, Vector(drawer['slide'][:3]) * drawer['slide'][3], drawer.name))
+        for when, shift, carrier in ways:
+            mine = tree(thing, shift)
+            for other in solid:
+                if other.name in own or other.name == carrier or (carrier and other.parent and other.parent.name == carrier):
+                    continue
+                if carrier and other.get('tag') == 'grabbable':   # ponytail: two things in one drawer are tried shut only
+                    continue
+                # Through it only if no nudge of SKIN, any way, frees it: a thing resting on a shelf is freed by lifting it.
+                if mine.overlap(trees[other.name]) and all(tree(thing, shift + n).overlap(trees[other.name]) for n in nudges):
+                    report['overlaps'].append('%s passes through %s%s' % (thing.name, other.name, when))
+                    print('WARNING', report['overlaps'][-1])
 
 
 # ---------- output ----------
@@ -1189,11 +1241,21 @@ def main() -> None:
     build_shell(scene, spec, report)
     build_doors(scene, spec, report)
     build_fitted(scene, spec, report)
+    find_overlaps(scene, report)
 
     offset = Vector((list(spec.get('offset', [0, 0])) + [0])[:3])   # [x, y], or [x, y, z] for a room on another floor
     for ob in scene.objects:
         if ob.parent is None:
             ob.location += offset
+    # For placing things by hand (tools/pull.py): only what a spec can move is selectable in room.blend, the
+    # ceiling is see-through there, and the build notes where it put each thing and which spec it was built from.
+    movable = {x['name'] for x in spec['props'] + spec.get('boxes', [])}
+    for ob in scene.objects:
+        ob.hide_select = ob.name not in movable
+        if ob.get('kind') == 'ceiling':
+            ob.display_type = 'WIRE'
+    report['placed'] = {ob.name: [round(v, 4) for v in ob.location] for ob in scene.objects if ob.parent is None}
+    shutil.copy(spec_path, os.path.join(out, 'spec.json'))
     export(scene, out, report)
     render_shots(scene, spec, out)
     print('ROOM', spec['room'], 'built with', len(report['props']), 'props')

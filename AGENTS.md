@@ -18,6 +18,7 @@ You're working on Springfield VR, a free fan-made VR walkthrough of the Simpsons
 |---|---|
 | Room layout, sizes, props, colours | `rooms/<room>/spec.json`, format in `docs/room-spec.md` |
 | How a room is built | `tools/blender/build_room.py` |
+| Placing things by hand in Blender | `tools/pull.py`, described in `docs/placing-by-hand.md` |
 | Ink outlines | `tools/blender/bake_ink.py`, `godot/shaders/ink.gdshader`, `godot/shaders/line.gdshader` |
 | Collision, loading rooms, starting behaviours | `godot/house.gd` |
 | The player, hands, leaning, floor height | `godot/player.gd` |

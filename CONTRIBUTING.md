@@ -35,6 +35,8 @@ Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md). To report a sec
 
 ## Changing an existing room
 
+To move things with the mouse and not by typing numbers, see [docs/placing-by-hand.md](docs/placing-by-hand.md): build, move things in Blender, and `python tools/pull.py <room>` writes the new places into the spec.
+
 Build it, then check it. If the shots change, the check fails and tells you which ones. If the change was intended, approve the new shots and say so in the PR, so reviewers can compare the old and new pictures in the diff.
 
 ## Adding a behaviour

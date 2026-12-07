@@ -198,6 +198,10 @@ How it works is in [interactions.md](interactions.md). The gym has a floor lamp 
 
 **A dimmer** in place of a light switch is a prop with `"behaviour": "dimmer"` and one part with a `knob` that has `turns`: `"knob": {"axis": [1, 0, 0], "turns": [0, 180]}`. At 0, where it starts, the lights are full; turned to the other stop, they are off, in four steps between. The dining room has one, on the game's switch plate.
 
+### Placing a prop by hand
+
+`at`, `rot` and `fit` don't have to be typed. Give a prop a rough place, build, move it in Blender, and `python tools/pull.py <room>` writes where you put it into the spec: see [placing-by-hand.md](placing-by-hand.md).
+
 ### Finding a prop in the game house
 
 Open `out/game.blend` (made by the first build) in Blender. Click a piece of the prop and read its location. Turn on Edit Mode and select the prop's vertices to see their range. The box only needs to contain each wanted part's **centre**, so be generous, but don't swallow parts of neighbouring props. If a box catches too much, `tools/build.py` will show it in the shots and the size checks.
@@ -239,7 +243,7 @@ Each list is one group, named for the behaviour that plays it. A cue's place in 
 
 For one up a flight of stairs, start the foot at the floor where the flight starts and end it one riser below the floor above, so the balusters stand in the treads. Give it 0.9 m plus one riser as its height. Where the rail would pass the room's ceiling it is cut off, and the balusters beyond run up to the ceiling.
 
-`"drawers": n` gives a cupboard that many drawers, stacked from the top. Alone, they fill the face: a chest of drawers, a bedside table. With `doors` too, each drawer is 16 cm tall and the doors fill the rest below them: a kitchen unit, a desk's pedestal. `tools/validate.py` says so if they don't fit. Each drawer is a front in the `door` colour with a pull in `knob`, and an open box behind it in `cabinet`, as deep as the carcass allows (up to 50 cm). It slides out three quarters of its depth, and closes itself when pushed nearly shut (a `slide`, above). They are called `<cupboard> drawer 1` (the top one), `drawer 2`, and so on.
+`"drawers": n` gives a cupboard that many drawers, stacked from the top. Alone, they fill the face: a chest of drawers, a bedside table. With `doors` too, each drawer is 16 cm tall and the doors fill the rest below them: a kitchen unit, a desk's pedestal. `tools/validate.py` says so if they don't fit. Each drawer is a front in the `door` colour with a pull in `knob`, and an open box behind it in `cabinet`, as deep as the carcass allows (up to 50 cm). Its bay is a real hollow in the carcass, so what lies in it is never cut off by a flat face. It slides out three quarters of its depth, and closes itself when pushed nearly shut (a `slide`, above). They are called `<cupboard> drawer 1` (the top one), `drawer 2`, and so on.
 
 ```json
 {"name": "dresser", "box": [[0.2, 2.5, 0.0], [1.2, 3.0, 0.8]], "face": "south", "drawers": 3}
@@ -257,4 +261,6 @@ To put something in a drawer, make it a `grabbable` box or prop and place it on 
 "checks": {"ceiling": [2.4, 2.5], "sizes": {"tv": {"z": [1.0, 1.5]}}, "tops": {"counter top": [0.88, 0.94]}}
 ```
 
-Each camera renders a shot on every build, compared with the approved one in `rooms/<room>/shots/`. Use about four, covering the room from different sides. `checks` lists real-world ranges the build must stay inside: `sizes` per prop and axis, and `tops` for how high a thing's top is off the floor. `sizes` measures the prop itself (a carried thing with the parts joined into it). A prop that is mostly `add` parts round a small game piece, like a tub drawn round a tap's wall rose, is measured with all its parts by `whole`: `"whole": {"tub": {"x": [1.45, 1.6]}}`.
+Each camera renders a shot on every build, compared with the approved one in `rooms/<room>/shots/`. Use about four, covering the room from different sides. The build also checks, with nothing to write in the spec, that **no loose thing passes through another solid thing**: a `grabbable` prop or box may touch what it lies on, or sink 4 mm into it, and no more. A thing lying in a drawer is tried again with the drawer pulled right out, so it must clear the drawer above. The build fails with a line like `revolver passes through dresser west drawer 2`. Move the thing (by typing, or [by hand](placing-by-hand.md)) until it passes.
+
+`checks` lists real-world ranges the build must stay inside: `sizes` per prop and axis, and `tops` for how high a thing's top is off the floor. `sizes` measures the prop itself (a carried thing with the parts joined into it). A prop that is mostly `add` parts round a small game piece, like a tub drawn round a tap's wall rose, is measured with all its parts by `whole`: `"whole": {"tub": {"x": [1.45, 1.6]}}`.

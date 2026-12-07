@@ -37,6 +37,7 @@ The bed's head is against the east wall (the hall wall), between the two bedside
 | alarm clock | 0.14 × 0.08 × 0.09, on Homer's table | opens | built from sizes; the game has none |
 | dresser | two chests of three drawers side by side, 1.54 × 0.52 × 0.81 | opens | built from sizes, in the game dresser's colours |
 | socks, undershirt (in the dresser's top drawers) | 0.10 × 0.07 × 0.05, 0.27 × 0.24 × 0.04 | grabbable | built from sizes |
+| revolver (in the west dresser's second drawer, under the socks) | 0.21 long, lying on its side | grabbable | a model drawn from sizes (`models/revolver.glb`); placed by hand ([docs/placing-by-hand.md](../../docs/placing-by-hand.md)) |
 | hairbrush (on the dresser) | 0.22 long | grabbable | game |
 | vanity | 1.19 × 0.47, top at 0.75 m; two pedestals of three drawers and a shallow middle drawer over the knee space | opens | built from sizes, in the game vanity's colours |
 | vanity mirror | 0.70 across | fixed | game |
@@ -52,7 +53,7 @@ The game's bedroom is about one and a half times real size, and its furniture is
 
 - **Bedside lamps** (behaviour `lamp`): a little brass ball hangs on a chain under each shade, on the side toward the pillows, about 0.78 m up. Hook a finger over it and pull down: it clicks, and the shade and bulb glow. Pull again and it goes out. Something thrown at the chain works it too.
 - **Alarm clock** (behaviour `alarm_clock`, `godot/behaviours/alarm_clock.gd`): red figures on its dark face show the real time, as "7:05", facing the pillows. Push the cream bar on top: it clicks and the alarm goes off, beep-beep-beep-beep, the figures flashing. Push it again while it rings and it snoozes: it goes quiet, the face says "ZZZ" for a moment, and a minute later it rings again. Left alone it gives up after 20 seconds. Something thrown at the bar pushes it. "Tidy the room" quiets it and forgets the snooze.
-- **Dresser and vanity drawers** (cupboards with `drawers`, the shared slide part): take a drawer by its front and pull; it comes out three quarters of its depth and stays, and pushed nearly shut it closes itself with a bump. Homer's socks and undershirt lie in the dresser's top drawers and Marge's comb in the vanity's middle drawer; they ride out with the drawer and can be taken out.
+- **Dresser and vanity drawers** (cupboards with `drawers`, the shared slide part): take a drawer by its front and pull; it comes out three quarters of its depth and stays, and pushed nearly shut it closes itself with a bump. Homer's socks and undershirt lie in the dresser's top drawers and Marge's comb in the vanity's middle drawer; they ride out with the drawer and can be taken out. So does the revolver, in the west dresser's second drawer.
 - **Closet** (two `slide` parts): each door slides along the closet's front, past the other, up to 1 m: the south one north, the north one south. A hand takes it anywhere. Behind them the dresses and shirts hang on the rail. The casing round the doorway keeps the walking body out of the closet.
 - **Curtains** (cloth `curtain`): two at each window, hanging from under a pelmet to just below the sill and above the dresser. Push them, or take a hem and draw them aside: they gather on their rail and stay. "Tidy the room" hangs them straight.
 - **Things to pick up:** the vanity stool, the perfume (glass: it breaks if thrown down hard), the tissue box, the lipstick, the comb, the hairbrush, the socks and the undershirt. "Tidy the room" puts them all back, whole.
@@ -60,7 +61,7 @@ The game's bedroom is about one and a half times real size, and its furniture is
 
 ## Easter eggs
 
-None: the bullets name none.
+- **Homer's revolver** (asked for by Max on 2026-12-07): in the west dresser's second drawer, the one under his socks. Found by opening the drawer. It can be picked up and thrown; it doesn't fire.
 
 ## Checks
 

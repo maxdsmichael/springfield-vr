@@ -13,6 +13,8 @@ models/*.glb ──────────────┘            │
 house.json ──────────build.py──▶ godot/generated/house.json  rooms to load, where you start
 ```
 
+`tools/pull.py` goes the other way for places only: it reads what a person moved in `room.blend` back into the spec ([placing-by-hand.md](placing-by-hand.md)). `report.json` notes where the build put each thing, so a pull can tell what moved.
+
 `python tools/build.py` runs all of it. The Blender steps run in the background (`blender -b`). Then `tools/check.py` compares the result with the spec's size ranges and the approved shots.
 
 - **import_game.py** reads the house from your game file into one mesh, coloured from the game's 64×64 palette texture.

@@ -9,6 +9,7 @@ Each model in `models/` is listed in `models/models.json` with its creator, page
 | Model | Creator | Licence | Used for |
 |---|---|---|---|
 | [Sofa, from 'The Simpsons'](https://sketchfab.com/3d-models/30b0f334fc47410586018026ec1d2c49) | AiCherry | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | the TV room couch, resized and painted brown |
+| [Revolver](tools/blender/make_revolver.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Homer's revolver, in the dresser in his bedroom |
 
 These are checked and cleared for use, but not used yet:
 
