@@ -431,7 +431,14 @@ def link_part(scene, ob, piece: dict, prop: dict, part) -> None:
         for p in part.polygons:
             p.material_index = 0
     moves = piece['name'].startswith('moving ')
-    tag = 'grabbable' if piece.get('loose') else 'moves' if moves else prop['tag']   # loose: a thing of its own you can carry off
+    if piece.get('loose'):           # a thing of its own you can carry off
+        tag = 'grabbable'
+    elif moves:
+        tag = 'moves'
+    elif prop['tag'] == 'grabbable':  # a plain part of a carried thing is fixed to it and goes with it: a decanter's stopper
+        tag = 'fixed'
+    else:
+        tag = prop['tag']
     child = link(scene, piece['name'], part, centre, kind='part', tag=tag, solid=True)
     child.parent = ob
     for key in ('swings', 'cloth', 'material', 'mass', 'on', 'span'):  # godot/lib/interact/swinging.gd, cloth.gd and matter.gd

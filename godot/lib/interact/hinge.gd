@@ -65,7 +65,11 @@ func build(from: Vector3, to: Vector3, swing: Array, solids: Node3D) -> void:
 	body.set_meta("holdable", self)
 	body.contact_monitor = true       # what it swings into is struck: a chair in its way is knocked loose and pushed
 	body.max_contacts_reported = 4
-	body.body_entered.connect(func(other: Node): Holdable.strike(other, body, other.global_position if other is Node3D else _pivot, body.angular_velocity.length() * 0.4))
+	body.body_entered.connect(func(other: Node):
+		# Struck as fast as the door's face moves where it meets the thing: slowly by the hinge, fast at the
+		# free edge. A glass just behind a cupboard door is touched as the door starts to open, and stays whole.
+		var at: Vector3 = other.global_position if other is Node3D else _pivot
+		Holdable.strike(other, body, at, body.angular_velocity.cross(at - _pivot).length()))
 
 	var follow := RemoteTransform3D.new()   # the part you see goes where the body goes
 	follow.update_scale = false

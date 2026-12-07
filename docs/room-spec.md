@@ -137,7 +137,7 @@ A part takes the faces that match: `box` (room metres, faces wholly inside), `sw
 
 Three more things a part can be (one of them, or a hinge, a slide, a spin, or a knob):
 
-- **`"loose": true`** makes it a thing of its own that can be picked up and thrown, like a `grabbable` prop: a plate in the dish rack, a shaker on the stove. Use it with `pieces`. It takes `material` and `mass` like a prop. A loose part of a `grabbable` prop sits in it and rides along until a hand takes it (the pot in the coffee maker).
+- **`"loose": true`** makes it a thing of its own that can be picked up and thrown, like a `grabbable` prop: a plate in the dish rack, a shaker on the stove. Use it with `pieces`. It takes `material` and `mass` like a prop. A loose part of a `grabbable` prop sits in it and rides along until a hand takes it (the pot in the coffee maker). Any other part of a `grabbable` prop (not `loose`, not `moving `) is fixed to it and goes where it goes: a hand that takes it by that part takes the whole thing (the dining room's decanter by its stopper, a candlestick by its candle).
 - **`"swings": "down"`** hangs it from the middle of its top, to swing when a hand or a thrown thing strikes it. **`"swings": "up"`** stands it on the middle of its foot, to spring back upright (the plant's leaves). The part must be a `moving ` part. A whole prop can have `swings` too (a ceiling lamp). Three optional keys go with it: `"pivot": [x, y, z]` is the point it turns about, in room metres (a leaf turns where its stalk meets the stem); `"span"` is how far it swings, in degrees (default 70); `"on": "<part name>"` fixes it to another swinging part of the same prop instead of to the room, so the leaves ride on a stem that sways a little itself.
 - **`"cloth": "curtain"`** or **`"cloth": "rag"`** replaces it with real cloth of the same size and colour, hung by its top edge. A curtain stays hung. A rag comes off when a hand takes it or something knocks it. The part must be a `moving ` part and a flat upright sheet; its drawn folds are redrawn on the cloth.
 
@@ -184,7 +184,9 @@ A prop with `"behaviour": "lamp"` lights up and goes out. No new keys: it is all
 - **What glows:** every part with `shade` or `bulb` in its name (`lamp shade`, `moving bulb`). With none, the whole prop glows.
 - **A ceiling lamp:** a lamp with `ceiling` in its name is the room's light. It starts on, and switches the whole room's lights, as a light switch does. The room's light switch, if it has one, switches the lamp too, and each follows the other. Any other lamp starts off, and stays as it is when the room goes dark.
 
-How it works is in [interactions.md](interactions.md). The gym has one of each.
+How it works is in [interactions.md](interactions.md). The gym has a floor lamp with a push button and a ceiling lamp with a pull chain. It has no dimmer: the dining room's is the example below.
+
+**A dimmer** in place of a light switch is a prop with `"behaviour": "dimmer"` and one part with a `knob` that has `turns`: `"knob": {"axis": [1, 0, 0], "turns": [0, 180]}`. At 0, where it starts, the lights are full; turned to the other stop, they are off, in four steps between. The dining room has one, on the game's switch plate.
 
 ### Finding a prop in the game house
 

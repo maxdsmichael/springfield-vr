@@ -1,21 +1,93 @@
 {
   "room": "dining-room",
-  "about": "Dining room: the shell only, so the house can be walked. North to the kitchen, west to the front hall.",
+  "about": "The dining room: a table for six under a chandelier, and a china hutch on the north wall, east of the kitchen arch. North to the kitchen, west to the front hall. Format: docs/room-spec.md.",
   "size": [3.2, 5.0],
   "offset": [7.08, -5.24],
   "ceiling": 2.44,
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
-  "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A"},
+  "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A", "cabinet": "#8E62A6", "door": "#3E7FCF", "knob": "#F4F1E6", "kick": "#5E3A70"},
+  "textures": {"table_simpsonsdi": "textures/tablecloth.png"},
   "openings": [
     {"name": "kitchen arch", "wall": "north", "type": "arch", "from": 0.26, "width": 1.2, "height": 2.1, "open": true},
     {"name": "front hall arch", "wall": "west", "type": "arch", "from": 0.05, "width": 0.8, "height": 2.1, "open": true},
     {"name": "window", "wall": "south", "type": "window", "from": 0.8, "width": 1.6, "sill": 0.8, "height": 1.4}
   ],
-  "props": [],
-  "cameras": [
-    {"name": "1-south-west-corner", "eye": [0.25, 0.25, 1.6], "look": [2.56, 3.36, 1.0]},
-    {"name": "2-north-east-corner", "eye": [2.95, 4.75, 1.6], "look": [0.64, 0.84, 1.0]}
+  "boxes": [
+    {"name": "hutch top", "colour": "cabinet", "box": [[1.93, 4.51, 0.8], [3.12, 5.0, 0.83]]}
   ],
-  "checks": {"ceiling": [2.4, 2.5]}
+  "cupboards": [
+    {"name": "hutch base", "face": "south", "drawers": 1, "doors": 2, "box": [[1.95, 4.53, 0.0], [3.1, 5.0, 0.8]]}
+  ],
+  "props": [
+    {"name": "rug", "note": "The game's pink rug from under its dining table, made smaller.", "tag": "fixed", "solid": false, "source": {"game": [[[3.5, -8.0, 0.05], [3.8, -7.6, 0.09]]], "min_span": 3.0}, "fit": {"x": 2.1, "y": 3.2}, "at": {"x": 1.6, "y": 2.35}},
+    {"name": "table", "note": "The game's dining table and its cloth, 3.8 m long there: drawn at a real six-seat size.", "tag": "fixed", "source": {"game": [[[2.5, -9.8, 0.1], [4.9, -5.7, 0.95]]]}, "fit": {"x": 0.95, "y": 1.8, "z": 0.75}, "at": {"x": 1.6, "y": 2.35}},
+    {"name": "dining chair west south", "note": "The game's chairs are tall and thin; each is widened to a real dining chair's seat.", "tag": "grabbable", "source": {"game": [[[1.7, -8.9, 0.0], [2.45, -8.2, 1.6]]]}, "fit": {"x": 0.44, "y": 0.46, "z": 0.95}, "at": {"x": 0.975, "y": 2.0}},
+    {"name": "dining chair west north", "tag": "grabbable", "source": {"game": [[[1.7, -7.3, 0.0], [2.45, -6.6, 1.6]]]}, "fit": {"x": 0.44, "y": 0.46, "z": 0.95}, "at": {"x": 0.975, "y": 2.7}},
+    {"name": "dining chair east south", "tag": "grabbable", "source": {"game": [[[4.9, -8.9, 0.0], [5.65, -8.2, 1.6]]]}, "fit": {"x": 0.44, "y": 0.46, "z": 0.95}, "at": {"x": 2.225, "y": 2.0}},
+    {"name": "dining chair east north", "tag": "grabbable", "source": {"game": [[[4.9, -7.3, 0.0], [5.65, -6.6, 1.6]]]}, "fit": {"x": 0.44, "y": 0.46, "z": 0.95}, "at": {"x": 2.225, "y": 2.7}},
+    {"name": "dining chair north", "tag": "grabbable", "source": {"game": [[[3.3, -5.65, 0.0], [4.05, -4.9, 1.6]]]}, "fit": {"x": 0.44, "y": 0.46, "z": 0.95}, "at": {"x": 1.6, "y": 3.42}},
+    {"name": "dining chair south", "tag": "grabbable", "source": {"game": [[[3.3, -10.55, 0.0], [4.05, -9.8, 1.6]]]}, "fit": {"x": 0.44, "y": 0.46, "z": 0.95}, "at": {"x": 1.6, "y": 1.28}},
+    {"name": "dining candlestick south", "note": "One of the pair of brass candlesticks from the game's wall niche, made table size. Its dark purple candle is drawn again in cream, so it reads across the room.", "tag": "grabbable", "material": "metal", "source": {"game": [[[-1.62, -7.11, 1.66], [-1.48, -6.95, 2.3]]]}, "fit": {"z": 0.33}, "at": {"x": 1.6, "y": 2.0, "z": {"bottom": 0.755}},
+     "split": [{"name": "game candle south", "remove": true, "box": [[1.58, 1.984, 0.903], [1.614, 2.022, 1.1]]}],
+     "add": [{"name": "dining candle south", "shape": "round", "axis": [0, 0, 1], "box": [[1.583, 1.988, 0.903], [1.613, 2.018, 1.085]], "colour": "#F4F1E6"}]},
+    {"name": "dining candlestick north", "tag": "grabbable", "material": "metal", "source": {"game": [[[-1.62, -5.86, 1.66], [-1.48, -5.7, 2.3]]]}, "fit": {"z": 0.33}, "at": {"x": 1.6, "y": 2.7, "z": {"bottom": 0.755}},
+     "split": [{"name": "game candle north", "remove": true, "box": [[1.58, 2.684, 0.893], [1.614, 2.722, 1.1]]}],
+     "add": [{"name": "dining candle north", "shape": "round", "axis": [0, 0, 1], "box": [[1.583, 2.689, 0.898], [1.613, 2.719, 1.085]], "colour": "#F4F1E6"}]},
+    {"name": "hutch carafe", "note": "The game's square glass bottle from the cabinet, made carafe size, with a neck and a stopper drawn on: a square decanter. It stands on the hutch's middle shelf.", "tag": "grabbable", "material": "glass", "source": {"game": [[[-3.6, -1.85, 1.29], [-3.42, -1.6, 1.65]]]}, "fit": {"x": 0.1, "y": 0.1, "z": 0.16}, "rot": 180, "at": {"x": 2.6, "y": 4.87, "z": {"bottom": 1.249}},
+     "add": [
+       {"name": "hutch carafe neck", "shape": "round", "axis": [0, 0, 1], "box": [[2.582, 4.852, 1.408], [2.618, 4.888, 1.442]], "colour": "#9FD4CF"},
+       {"name": "hutch carafe stopper", "shape": "ball", "box": [[2.575, 4.845, 1.438], [2.625, 4.895, 1.484]], "colour": "#9FD4CF"}]},
+    {"name": "hutch", "note": "The top of the game's glass-fronted display cabinet (the kitchen uses the whole cabinet), repainted to match the cupboard below it, with its radio, jars, tin and bottle taken out and china left in. Its glass doors swing; the plates, glasses, vase and bowl can be carried and break. Its square juice bottle is the carafe, the prop before this one, which takes it first.", "tag": "opens", "source": {"game": [[[-4.3, -1.95, 0.6], [-2.5, -1.3, 2.7]]]}, "fit": {"x": 1.15, "y": 0.38, "z": 1.3}, "rot": 180, "at": {"x": 2.525, "flush": "north", "z": {"bottom": 0.83}}, "behaviour": "hutch",
+     "split": [
+       {"name": "game radio and jars", "remove": true, "pieces": true, "any": [{"box": [[2.05, 4.7, 0.89], [2.43, 4.9, 1.2]]}, {"box": [[2.43, 4.7, 0.89], [2.76, 4.8, 0.95]]}, {"box": [[2.78, 4.78, 1.26], [2.98, 4.95, 1.45]]}, {"box": [[2.23, 4.77, 1.65], [2.34, 4.87, 1.9]]}]},
+       {"name": "moving hutch door west", "box": [[2.0, 4.62, 0.82], [2.53, 4.7, 2.025]], "colour": "#3E7FCF", "hinge": {"line": [[2.013, 4.649, 2.019], [2.013, 4.649, 0.83]], "max": 100}},
+       {"name": "moving hutch door east", "box": [[2.52, 4.62, 0.82], [3.04, 4.7, 2.025]], "colour": "#3E7FCF", "hinge": {"line": [[3.036, 4.649, 0.83], [3.036, 4.649, 2.019]], "max": 100}},
+       {"name": "hutch plate west", "pieces": true, "loose": true, "material": "ceramic", "box": [[2.178, 4.889, 1.686], [2.238, 4.949, 1.746]]},
+       {"name": "hutch plate middle", "pieces": true, "loose": true, "material": "ceramic", "box": [[2.502, 4.889, 1.686], [2.562, 4.949, 1.746]]},
+       {"name": "hutch plate east", "pieces": true, "loose": true, "material": "ceramic", "box": [[2.843, 4.889, 1.686], [2.903, 4.949, 1.746]]},
+       {"name": "hutch vase", "pieces": true, "loose": true, "material": "ceramic", "box": [[2.651, 4.736, 1.687], [2.711, 4.796, 1.747]]},
+       {"name": "hutch glass 1", "pieces": true, "loose": true, "material": "glass", "box": [[2.097, 4.719, 1.278], [2.157, 4.779, 1.338]]},
+       {"name": "hutch glass 2", "pieces": true, "loose": true, "material": "glass", "box": [[2.242, 4.719, 1.278], [2.302, 4.779, 1.338]]},
+       {"name": "hutch glass 3", "pieces": true, "loose": true, "material": "glass", "box": [[2.383, 4.719, 1.278], [2.443, 4.779, 1.338]]},
+       {"name": "hutch glass 4", "pieces": true, "loose": true, "material": "glass", "box": [[2.733, 4.719, 1.278], [2.793, 4.779, 1.338]]},
+       {"name": "hutch bowl", "pieces": true, "loose": true, "material": "ceramic", "box": [[2.816, 4.827, 0.916], [2.876, 4.887, 0.976]]},
+       {"name": "hutch body", "swatch": [0.172, 0.172], "colour": "#8E62A6"}],
+     "add": [
+       {"name": "hutch stacked plate 1", "shape": "round", "axis": [0, 0, 1], "box": [[2.14, 4.69, 0.881], [2.36, 4.91, 0.899]], "colour": "#F4F1E6", "loose": true, "material": "ceramic"},
+       {"name": "hutch stacked plate 2", "shape": "round", "axis": [0, 0, 1], "box": [[2.14, 4.69, 0.899], [2.36, 4.91, 0.917]], "colour": "#F4F1E6", "loose": true, "material": "ceramic"},
+       {"name": "hutch stacked plate 3", "shape": "round", "axis": [0, 0, 1], "box": [[2.14, 4.69, 0.917], [2.36, 4.91, 0.935]], "colour": "#F4F1E6", "loose": true, "material": "ceramic"}]},
+    {"name": "ceiling chandelier", "note": "The game has no chandelier: a brass one is built round its small ceiling cup. It swings when knocked, and it is the room's light, so the dimmer works it.", "tag": "fixed", "behaviour": "chandelier", "swings": "down", "source": {"game": [[[-13.8, -0.3, 3.3], [-12.8, 0.7, 3.75]]]}, "fit": {"x": 0.14}, "at": {"x": 1.6, "y": 2.35, "z": "ceiling"},
+     "add": [
+       {"name": "chandelier chain", "shape": "box", "box": [[1.593, 2.343, 1.84], [1.607, 2.357, 2.4]], "colour": "#C9A43A"},
+       {"name": "chandelier body", "shape": "ball", "box": [[1.53, 2.28, 1.7], [1.67, 2.42, 1.84]], "colour": "#C9A43A"},
+       {"name": "chandelier finial", "shape": "ball", "box": [[1.575, 2.325, 1.64], [1.625, 2.375, 1.71]], "colour": "#C9A43A"},
+       {"name": "chandelier arm east west", "shape": "box", "box": [[1.35, 2.34, 1.715], [1.85, 2.36, 1.735]], "colour": "#C9A43A"},
+       {"name": "chandelier arm north south", "shape": "box", "box": [[1.59, 2.1, 1.715], [1.61, 2.6, 1.735]], "colour": "#C9A43A"},
+       {"name": "chandelier cup 1", "shape": "round", "axis": [0, 0, 1], "box": [[1.81, 2.32, 1.735], [1.87, 2.38, 1.755]], "colour": "#C9A43A"},
+       {"name": "chandelier candle 1", "shape": "round", "axis": [0, 0, 1], "box": [[1.828, 2.338, 1.755], [1.852, 2.362, 1.84]], "colour": "#F4F1E6"},
+       {"name": "chandelier bulb 1", "shape": "ball", "box": [[1.826, 2.336, 1.84], [1.854, 2.364, 1.885]], "colour": "#FFD45A"},
+       {"name": "chandelier cup 2", "shape": "round", "axis": [0, 0, 1], "box": [[1.57, 2.56, 1.735], [1.63, 2.62, 1.755]], "colour": "#C9A43A"},
+       {"name": "chandelier candle 2", "shape": "round", "axis": [0, 0, 1], "box": [[1.588, 2.578, 1.755], [1.612, 2.602, 1.84]], "colour": "#F4F1E6"},
+       {"name": "chandelier bulb 2", "shape": "ball", "box": [[1.586, 2.576, 1.84], [1.614, 2.604, 1.885]], "colour": "#FFD45A"},
+       {"name": "chandelier cup 3", "shape": "round", "axis": [0, 0, 1], "box": [[1.33, 2.32, 1.735], [1.39, 2.38, 1.755]], "colour": "#C9A43A"},
+       {"name": "chandelier candle 3", "shape": "round", "axis": [0, 0, 1], "box": [[1.348, 2.338, 1.755], [1.372, 2.362, 1.84]], "colour": "#F4F1E6"},
+       {"name": "chandelier bulb 3", "shape": "ball", "box": [[1.346, 2.336, 1.84], [1.374, 2.364, 1.885]], "colour": "#FFD45A"},
+       {"name": "chandelier cup 4", "shape": "round", "axis": [0, 0, 1], "box": [[1.57, 2.08, 1.735], [1.63, 2.14, 1.755]], "colour": "#C9A43A"},
+       {"name": "chandelier candle 4", "shape": "round", "axis": [0, 0, 1], "box": [[1.588, 2.098, 1.755], [1.612, 2.122, 1.84]], "colour": "#F4F1E6"},
+       {"name": "chandelier bulb 4", "shape": "ball", "box": [[1.586, 2.096, 1.84], [1.614, 2.124, 1.885]], "colour": "#FFD45A"}]},
+    {"name": "dimmer", "tag": "fixed", "behaviour": "dimmer", "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]}, "fit": {"z": 0.115}, "rot": 270, "at": {"y": 1.15, "flush": "west", "z": {"centre": 1.2}}, "note": "A round dimmer knob on the game's switch plate, its toggle taken off. Turned anticlockwise it darkens the room in steps; right round, the lights are off.",
+     "split": [
+       {"name": "game switch lever", "remove": true, "pieces": true, "box": [[0.017, 1.13, 1.184], [0.057, 1.17, 1.224]]}],
+     "add": [
+       {"name": "moving dimmer knob", "shape": "round", "axis": [1, 0, 0], "box": [[0.024, 1.128, 1.178], [0.048, 1.172, 1.222]], "colour": "#F4F1E6", "mark": "#8A3D17", "knob": {"axis": [1, 0, 0], "turns": [0, 180]}}]}
+  ],
+  "cameras": [
+    {"name": "1-hall-arch-to-kitchen", "eye": [0.3, 0.45, 1.6], "look": [2.5, 4.6, 1.0]},
+    {"name": "2-kitchen-arch-to-window", "eye": [0.85, 4.75, 1.6], "look": [2.0, 0.0, 0.9]},
+    {"name": "3-window-to-hutch", "eye": [2.9, 0.3, 1.6], "look": [0.8, 4.6, 1.0]},
+    {"name": "4-north-east-to-hall", "eye": [2.6, 4.3, 1.7], "look": [0.0, 1.0, 0.9]},
+    {"name": "5-hutch", "eye": [1.7, 3.3, 1.5], "look": [2.55, 5.0, 1.25]}
+  ],
+  "checks": {"ceiling": [2.4, 2.5], "sizes": {"table": {"x": [0.9, 1.0], "y": [1.7, 1.9], "z": [0.73, 0.77]}, "dining chair south": {"z": [0.9, 1.0]}, "hutch": {"x": [1.1, 1.3], "z": [1.2, 1.4]}, "dining candlestick south": {"z": [0.28, 0.38]}, "hutch carafe": {"z": [0.15, 0.2]}, "dimmer": {"z": [0.1, 0.13]}, "ceiling chandelier": {"x": [0.1, 0.2]}}, "tops": {"hutch top": [0.82, 0.85], "hutch": [2.05, 2.2]}}
 }
