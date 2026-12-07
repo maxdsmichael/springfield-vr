@@ -325,6 +325,12 @@ def check_room(name: str, models: dict) -> Problems:
         check_keys(p, rw, r, {'name', 'from', 'to'}, {'height'})
         p.need(is_point(r.get('from'), 3) and is_point(r.get('to'), 3), rw, '"from" and "to" are the two ends of its foot: [x, y, z] in metres')
         p.need('railing' in colours, rw, 'colours needs "railing"')
+    for b in spec.get('boxes', []):
+        if 'dots' in b:
+            d = b['dots']
+            p.need(isinstance(d, dict) and set(d) == {'step', 'size', 'colour'} and is_number(d['step']) and is_number(d['size'])
+                   and 0 < d['size'] < d['step'] and HEX.match(str(d['colour'])), f'{where} box "{b.get("name")}"',
+                   '"dots" is {"step": m, "size": m, "colour": "#A1B2C3"}, each dot smaller than the step between them')
     for tex, file in spec.get('textures', {}).items():
         p.need((ROOMS / name / file).is_file(), where, f'texture file rooms/{name}/{file} is missing')
     for c in spec.get('cupboards', []):

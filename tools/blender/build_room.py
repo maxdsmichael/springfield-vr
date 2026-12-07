@@ -129,6 +129,37 @@ def box_mesh(name: str, lo, hi, material) -> bpy.types.Mesh:
     return me
 
 
+def add_dots(me, name: str, lo, hi, dots: dict) -> None:
+    """Holes in a board (a pegboard): a grid of little squares, "size" across and "step" apart, in
+    "colour", just proud of the box's two broad faces. One mesh with the box, so it costs no more to draw.
+    Each square's edges are open, so the app inks them too and they read as holes from across the room."""
+    lo, hi = Vector(lo), Vector(hi)
+    size = hi - lo
+    thin = min(range(3), key=lambda i: size[i])
+    a, c = [i for i in range(3) if i != thin]
+    step, half = dots['step'], dots['size'] / 2
+    counts = [max(1, int(size[i] / step)) for i in (a, c)]
+    starts = [lo[i] + (size[i] - (n - 1) * step) / 2 for i, n in zip((a, c), counts)]
+    b = bmesh.new()
+    b.from_mesh(me)
+    for depth, out in ((lo[thin] - 0.0005, -1), (hi[thin] + 0.0005, 1)):
+        for i in range(counts[0]):
+            for j in range(counts[1]):
+                verts = []
+                for da, dc in ((-half, -half), (half, -half), (half, half), (-half, half)):
+                    v = Vector((0.0, 0.0, 0.0))
+                    v[thin], v[a], v[c] = depth, starts[0] + i * step + da, starts[1] + j * step + dc
+                    verts.append(b.verts.new(v))
+                f = b.faces.new(verts)
+                f.material_index = len(me.materials)
+                f.normal_update()
+                if f.normal[thin] * out < 0:
+                    f.normal_flip()
+    b.to_mesh(me)
+    b.free()
+    me.materials.append(flat_material('dots ' + name, dots['colour']))
+
+
 # ---------- the game house, taken apart ----------
 
 class GameParts:
@@ -933,7 +964,10 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
     for b in spec.get('boxes', []):
         lo, hi = Vector(b['box'][0]), Vector(b['box'][1])
         foot = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))   # its own origin, so a "grabbable" box turns about itself
-        link(scene, b['name'], box_mesh(b['name'], lo - foot, hi - foot, M[b['colour']]), foot,
+        me = box_mesh(b['name'], lo - foot, hi - foot, M[b['colour']])
+        if 'dots' in b:
+            add_dots(me, b['name'], lo - foot, hi - foot, b['dots'])
+        link(scene, b['name'], me, foot,
              kind='wall' if b.get('wall') else 'prop', tag=b.get('tag', 'fixed'), solid=True, closed=True)
         note(b['name'], b['box'][0], b['box'][1], b.get('tag', 'fixed'))
 

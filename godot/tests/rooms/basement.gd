@@ -1,0 +1,283 @@
+# The basement's own test, run by tests/test_house.gd (see README.md here): the washer's lid and the
+# dryer's door, their drums turned by a hand, their dials, their start buttons (a run, a run stopped by
+# opening up, a run refused while open), the bulb's pull chain, the workbench drawer with the tape
+# measure in it, the hammer off the pegboard and a cardboard box carried; then "Tidy the room" puts it
+# all back. The stairs down are walked by the kitchen hallway's test.
+extends RefCounted
+
+const ROOM := "basement"
+
+var heard: Array[String] = []   # the sounds played, by name, newest last
+var _listen: Callable
+
+
+func run(t: Node) -> void:
+	_listen = func(node: Node):
+		if node is AudioStreamPlayer3D and node.stream:
+			heard.append(node.stream.resource_path.get_file().get_basename())
+	t.get_tree().node_added.connect(_listen)
+	await _machine(t, "washer", "moving washer lid", "moving washer drum", "moving washer dial", "moving washer button")
+	await _machine(t, "dryer", "moving dryer door", "moving dryer drum", "moving dryer dial", "moving dryer button")
+	await _bulb(t)
+	await _drawer(t)
+	await _carry(t)
+	await _tidy(t)
+	t.get_tree().node_added.disconnect(_listen)
+
+
+func _played(sound: String, since: int) -> int:
+	return heard.slice(since).count(sound)
+
+
+# The behaviour of the prop with this name in this room.
+func _laundry(t: Node, prop_name: String) -> Node:
+	for b: Node in t.app.house.behaviours:
+		if _is(b, "laundry") and b.prop.name == prop_name and t._in_room(b.prop, ROOM):
+			return b
+	return null
+
+
+# One machine: its lid or door opened by a hand, its drum turned by a hand, its dial clicked round, the
+# button refused while open; shut by the hand, the button runs it, opening stops it, and a full run ends
+# with the buzzer.
+func _machine(t: Node, name: String, door_name: String, drum_name: String, dial_name: String, button_name: String) -> void:
+	var machine: Node = _laundry(t, name)
+	var door: Hinge = t._holdable(door_name, ROOM)
+	var drum: Spin = t._holdable(drum_name, ROOM)
+	var dial: Knob = t._holdable(dial_name, ROOM)
+	var button: PushButton = t._button(button_name, ROOM)
+	t.check("the %s has its behaviour, a hinged %s, a drum that spins, a dial and a button" % [name, door_name], machine != null and door != null and drum != null and dial != null and button != null)
+	if machine == null or door == null or drum == null or dial == null or button == null:
+		return
+	t.check("the %s's lid or door starts shut, its drum still" % name, absf(door.angle()) < 0.01 and absf(drum.speed()) < 0.01)
+
+	# The dial clicks round under a twisting hand (with the lid down: up, it stands in front of the dial).
+	var at: Vector3 = dial.part.global_position
+	await t._go(t.left, at + Vector3(0, 0.05, 0.25))
+	await t._go(t.left, at + Vector3(0, 0, 0.02))
+	await t._grip(t.left, true)
+	t.check("a hand takes the %s's dial" % name, dial.holder == t.left)
+	t.left.global_basis = Basis(Vector3.BACK, deg_to_rad(-50))
+	await t._frames(10)
+	await t._grip(t.left, false)
+	t.left.global_basis = Basis.IDENTITY
+	t.check("twisted, the dial clicks round to the next setting (%.0f degrees)" % rad_to_deg(dial.angle), absf(dial.angle) > 0.1)
+	await t._go(t.left, at + Vector3(0, 0.2, 0.3))
+
+	# Opened by a hand at its free edge. The hinge follows the hand a little behind, so the hand waits
+	# there a moment before letting go.
+	var edge := _free_edge(door)
+	var away := Vector3(0, 0.15, 0.25)   # up and south, out in front of the machine
+	var lid := door.part.name.ends_with("lid")
+	var clear := Vector3(0, 0.3, 0.2) if lid else Vector3(-0.3, 0.1, 0.35)   # off its face, not across it: west of the open door
+	await t._go(t.left, edge + away)
+	await t._go(t.left, edge)
+	await t._grip(t.left, true)
+	t.check("a hand takes the %s's %s" % [name, door_name.trim_prefix("moving ")], door.holder == t.left)
+	await t._swing(t.left, door, edge, 85)
+	await t._frames(45)
+	await t._grip(t.left, false)
+	await t._frames(20)
+	t.check("it swings open and stays open (%.0f degrees)" % rad_to_deg(door.angle()), rad_to_deg(door.angle()) > 75)
+	await t._go(t.left, t.left.global_position + clear)
+
+	# Open, the button only buzzes.
+	var since := heard.size()
+	await t._press(button)
+	t.check("pressed while open, the %s won't run, and buzzes" % name, not machine.running and _played("laundry_done", since) == 1)
+
+	# The drum, taken by its rim, turns with the hand.
+	var rim := _rim(drum)
+	await t._go(t.left, rim + Vector3(0, 0.05, 0.8))    # well out in front, clear of the open door
+	await t._go(t.left, rim + Vector3(0, 0.05, 0.45))   # then straight in
+	await t._go(t.left, rim)
+	await t._grip(t.left, true)
+	t.check("a hand takes the %s's drum by its rim" % name, drum.holder == t.left)
+	since = heard.size()
+	await t._swing(t.left, drum, rim, -90)
+	t.check("the drum turns with the hand (%.0f degrees), ticking" % rad_to_deg(drum.angle()), absf(rad_to_deg(drum.angle())) > 60 and _played("laundry_drum", since) >= 1)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + Vector3(0, 0.05, 0.45))
+	t.check("the %s's %s is still open" % [name, door_name.trim_prefix("moving ")], rad_to_deg(door.angle()) > 60)
+
+	# Shut by the hand: it latches with a clunk.
+	since = heard.size()
+	await _shut(t, door, edge, lid, away)
+	t.check("brought back and let go, it shuts with a clunk (%.1f degrees)" % rad_to_deg(door.angle()), absf(door.angle()) < 0.01 and _played("laundry_shut", since) == 1)
+
+	# Shut, the button runs it: the drum turns by itself and it rumbles.
+	since = heard.size()
+	await t._press(button)
+	await t._frames(60)
+	t.check("pressed with it shut, the %s runs: the drum turns by itself (%.1f rad/s), rumbling" % [name, drum.speed()],
+		machine.running and absf(drum.speed()) > 2.0 and _played("%s_run" % name, since) == 1)
+
+	# Opened mid-run by a hand at its free edge: it leaves its latch, says so, and the machine stops.
+	var opened := [0]
+	var count := func(): opened[0] += 1
+	door.opened.connect(count)
+	await t._go(t.left, edge + away)
+	await t._go(t.left, edge)
+	await t._grip(t.left, true)
+	t.check("mid-run, a hand takes the %s's %s" % [name, door_name.trim_prefix("moving ")], door.holder == t.left and machine.running)
+	await t._swing(t.left, door, edge, 40)
+	await t._frames(30)
+	await t._grip(t.left, false)
+	await t._frames(10)
+	door.opened.disconnect(count)
+	t.check("opened mid-run by the hand (%.0f degrees), the %s stops" % [rad_to_deg(door.angle()), name],
+		opened[0] >= 1 and not machine.running and rad_to_deg(door.angle()) > 20)
+	await t._go(t.left, t.left.global_position + clear)
+	await _shut(t, door, edge, lid, away)
+	t.check("shut again by the hand, the %s may run" % name, machine.is_shut())
+
+	# The end of a run, to the buzzer. The washer is left to run its whole six seconds; the dryer's run is
+	# cut to its last half second, to keep the house test short.
+	since = heard.size()
+	await t._press(button)
+	if name == "dryer":
+		machine._left = 0.5
+	await t.get_tree().create_timer((machine.RUN if name == "washer" else 0.5) + 0.6).timeout
+	t.check("left to run, the %s stops by itself after its run, with the buzzer" % name, not machine.running and _played("laundry_done", since) == 1 and machine.runs >= 2)
+
+
+# A hand takes the open lid or door where its free edge is now, pushes it on past shut (the hinge stops it
+# there), lets go and moves away.
+func _shut(t: Node, door: Hinge, edge: Vector3, lid: bool, away: Vector3) -> void:
+	await t._go(t.left, _turned(door, edge) + (away if lid else Vector3(-0.1, 0, 0.1)))
+	await t._go(t.left, _turned(door, edge))   # where its edge is now: it may have settled a little
+	await t._grip(t.left, true)
+	await t._swing(t.left, door, edge, -15, rad_to_deg(door.angle()))
+	await t._frames(45)
+	await t._grip(t.left, false)
+	await t._frames(40)
+	await t._go(t.left, t.left.global_position + away)
+
+
+# Where a hand takes a shut lid or door: its free edge. The lid's is its front (south, +z); the dryer
+# door's is its east side.
+func _free_edge(door: Hinge) -> Vector3:
+	var box: AABB = door.part.global_transform * (door.part as MeshInstance3D).mesh.get_aabb()
+	if box.size.y < 0.05:   # a lid, lying flat
+		return Vector3(box.get_center().x, box.end.y + 0.05, box.end.z - 0.05)   # just over its top, near the front
+	return Vector3(box.end.x - 0.03, box.get_center().y, box.end.z)
+
+
+# A point on a drum's rim: the top of its front edge.
+func _rim(drum: Spin) -> Vector3:
+	var box: AABB = drum.part.global_transform * (drum.part as MeshInstance3D).mesh.get_aabb()
+	return Vector3(box.get_center().x, box.end.y - 0.02, box.end.z - 0.02)
+
+
+# Where a point on a shut hinge's part is, with the part turned as it is now.
+func _turned(hinge: Hinge, shut_point: Vector3) -> Vector3:
+	var pivot: Vector3 = hinge.get("_pivot")
+	return pivot + Basis(hinge.get("_axis"), hinge.angle()) * (shut_point - pivot)
+
+
+# The bulb's pull chain darkens the basement and lights it again.
+func _bulb(t: Node) -> void:
+	var chain: PushButton = t._button("moving pull chain", ROOM)
+	var lamp: Node = null
+	for b: Node in t.app.house.behaviours:
+		if _is(b, "lamp") and b.prop.name == "ceiling light" and t._in_room(b.prop, ROOM):
+			lamp = b
+	t.check("the basement has a bare bulb with a pull chain that lights the room", chain != null and lamp != null and lamp.lights_room and lamp.on)
+	if chain == null or lamp == null:
+		return
+	t.check("the bulb glows", not lamp.glows.is_empty() and lamp.glows.all(func(g: Node) -> bool: return "bulb" in String(g.name)))
+	await t._press(chain)
+	t.check("pulled, the bulb and the basement go dark", not lamp.on)
+	await t._press(chain)
+	t.check("pulled again, they light up", lamp.on)
+
+
+# The workbench's top drawer, pulled by a hand, brings the tape measure out with it.
+func _drawer(t: Node) -> void:
+	var drawer: Slide = t._holdable("workbench drawers drawer 1", ROOM)
+	var tape: Carried = t._holdable("Loose tape measure")
+	t.check("the workbench has a top drawer with a tape measure in it", drawer != null and tape != null)
+	if drawer == null or tape == null:
+		return
+	var box: AABB = drawer.part.global_transform * (drawer.part as MeshInstance3D).mesh.get_aabb()
+	var at := Vector3(box.get_center().x, box.end.y - 0.04, box.position.z + 0.005)   # its front faces north (-z)
+	var tape_was := tape.body.global_position
+	await t._go(t.left, at + Vector3(0, 0.1, -0.25))
+	await t._go(t.left, at)
+	await t._grip(t.left, true)
+	t.check("a hand takes the drawer by its front", drawer.holder == t.left)
+	await t._pull(t.left, drawer, at, 0.3)
+	await t._grip(t.left, false)
+	await t._frames(20)
+	t.check("it slides out (%.2f m), and the tape measure comes with it (%.2f m)" % [drawer.offset(), tape_was.z - tape.body.global_position.z],
+		drawer.offset() > 0.2 and tape_was.z - tape.body.global_position.z > 0.15)
+	await t._go(t.left, t.left.global_position + Vector3(0, 0.3, -0.2))
+
+
+# The hammer comes off its peg and falls when let go; a cardboard box is lifted and set down. Both are
+# their materials.
+func _carry(t: Node) -> void:
+	for name in ["bench hammer", "box big"]:
+		var thing: Carried = t._holdable("Loose " + name)
+		t.check("the %s is a thing to carry" % name, thing != null)
+		if thing == null:
+			continue
+		var grip := thing.body.global_transform * thing.box.get_center()
+		if name == "box big":
+			grip.y = (thing.body.global_transform * thing.box.end).y - 0.02   # by its top
+		await t._go(t.left, grip + Vector3(0, 0.1, -0.35))   # from the room side: north is -z
+		await t._go(t.left, grip)
+		await t._grip(t.left, true)
+		t.check("a hand takes the %s" % name, thing.holder == t.left)
+		await t._go(t.left, grip + Vector3(0.2, 0.3, -0.6), 25)
+		var out := thing.body.global_transform * thing.box.get_center()
+		t.check("the %s comes away with the hand (%.2f m)" % [name, out.distance_to(grip)], out.distance_to(grip) > 0.3)
+		await t._grip(t.left, false)
+		await t._frames(150)
+		var rests := thing.body.global_transform * thing.box.get_center()
+		t.check("let go, the %s falls and comes to rest (%.2f m up)" % [name, rests.y + 2.74], rests.y < out.y - 0.2 and thing.body.linear_velocity.length() < 0.2)
+		await t._go(t.left, t.left.global_position + Vector3(0, 0.4, -0.2))
+	var hammer: Carried = t._holdable("Loose bench hammer")
+	var box: Carried = t._holdable("Loose box big")
+	if hammer and box:
+		t.check("the hammer is metal, the box paper", hammer.kind == Matter.KINDS["metal"] and box.kind == Matter.KINDS["paper"])
+
+
+# "Tidy the room": lid and door shut, drums still, the drawer in, the hammer on its peg, the box back.
+func _tidy(t: Node) -> void:
+	var hammer: Carried = t._holdable("Loose bench hammer")
+	var box: Carried = t._holdable("Loose box big")
+	var tape: Carried = t._holdable("Loose tape measure")
+	var home := Vector3.ZERO
+	var chain: PushButton = t._button("moving pull chain", ROOM)
+	if chain:
+		await t._press(chain)   # the bulb out, for tidying to light again
+	t.app.house.tidy()
+	await t._frames(3)
+	for door_name in ["moving washer lid", "moving dryer door"]:
+		var door: Hinge = t._holdable(door_name, ROOM)
+		t.check("tidying shuts the %s" % door_name.trim_prefix("moving "), door != null and absf(door.angle()) < 0.01)
+	for drum_name in ["moving washer drum", "moving dryer drum"]:
+		var drum: Spin = t._holdable(drum_name, ROOM)
+		t.check("tidying stills the %s" % drum_name.trim_prefix("moving "), drum != null and absf(drum.speed()) < 0.01 and absf(drum.angle()) < 0.01)
+	var drawer: Slide = t._holdable("workbench drawers drawer 1", ROOM)
+	t.check("tidying shuts the workbench drawer", drawer != null and drawer.offset() < 0.01)
+	if hammer:
+		home = hammer.body.global_transform * hammer.box.get_center()
+		t.check("tidying hangs the hammer back on the pegboard (%s)" % home, absf(home.x - 4.0) < 0.03 and absf(home.y - (1.36 - 2.74)) < 0.05 and hammer.body.freeze)
+	for name in ["washer", "dryer"]:
+		var machine: Node = _laundry(t, name)
+		t.check("tidying stops the %s" % name, machine != null and not machine.running)
+	if box:
+		var at := box.body.global_transform * box.box.get_center()
+		t.check("tidying puts the big box back in its corner (%s)" % at, Vector2(at.x, at.z).distance_to(Vector2(0.55, -0.45)) < 0.05 and box.body.freeze)
+	if tape:
+		var at := tape.body.global_transform * tape.box.get_center()
+		t.check("tidying puts the tape measure back in its drawer (%s)" % at, Vector2(at.x, at.z).distance_to(Vector2(5.035, -0.335)) < 0.05)
+	for b: Node in t.app.house.behaviours:
+		if _is(b, "lamp") and b.prop.name == "ceiling light" and t._in_room(b.prop, ROOM):
+			t.check("tidying lights the bulb again", b.on)
+
+
+static func _is(b: Node, behaviour: String) -> bool:
+	return b.get_script().resource_path.ends_with("/%s.gd" % behaviour)

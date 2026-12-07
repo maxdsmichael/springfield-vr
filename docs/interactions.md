@@ -261,6 +261,11 @@ Check these in the headset after changing anything about grabbing. They describe
 - Push the flush handle down: a rush, the water swirls and sinks, then fills again with a hiss. Pressing again mid-flush does nothing.
 - Take the end of the paper and pull gently: it comes out and the roll turns. Tug sharply: it tears and the hand holds a loose piece. Spin the roll: paper unrolls.
 
+**Basement**
+- Lift the washer's lid by its front, or swing the dryer's round door open: each stays where you leave it, and shuts with a clunk.
+- Take a drum by its rim and move the hand round: it turns, ticking, and runs on a little when let go.
+- Twist a dial: it clicks round. Press the red button with the lid or door shut: the drum turns by itself and rumbles for six seconds, then the buzzer. Open up mid-run and it stops; press it while open and it only buzzes.
+
 **Stairs**
 - Push the stick at the foot of the front hall's stairs: you glide up to the upstairs hall, with no jolts, and back down the same way. The side and the back of the stairs stop you like a wall.
 - Upstairs, the banister of the landing stops you: you can't walk or lean off it into the stairwell. A hand rests on its rail and feels each baluster.

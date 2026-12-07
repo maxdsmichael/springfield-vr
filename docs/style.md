@@ -53,6 +53,26 @@ Sampled from a season 1 to 5 frame of the room (the punching bag in front of the
 
 Provisional: picked from the game's garage and real concrete, not yet sampled from clean frames of the show.
 
+### Basement
+
+| Where | Colour | Note |
+|---|---|---|
+| Walls | `#607B98` | slate blue: sampled, S08E18 (Homer's brewery under the house); `#5C6E91` in another shot of it |
+| Skirting | `#4E6380` | a darker step of the wall (the show's basement has none) |
+| Floor, stair treads | `#5F535F` | grey-mauve concrete: sampled, S08E18; the cellar steps there are `#57505B` |
+| Ceiling | `#17393C` | dark teal boards between the joists: sampled, S08E18 |
+| Beam | `#D07B1E` | the orange wooden joist: sampled, S08E18 (`#8C3D00` on its shaded underside) |
+| Posts | `#422A01` | dark wooden post: sampled, S08E18 |
+| Banister | `#934E04` | the wooden stairs: sampled, S08E18 |
+| Workbench top | `#54260A` | sampled, S02E09 (Homer's spice rack) |
+| Workbench legs, drawers | `#762017` | the red table frame: sampled, S02E09 |
+| Pegboard | `#782A15` | sampled, S02E09, with dark holes (`#2A100A`) |
+| Washer, dryer | `#F2F0E8` | appliance white, with `#4C5A61` control panels: picked, not sampled |
+| Furnace | `#7D8B86` | grey-green, with `#B4BCC0` galvanised ducts: picked, not sampled |
+| Cardboard boxes | `#C49A5A`, `#B88D4F` | two shades, with `#E0C27E` tape: picked, not sampled |
+
+Sampled from clean frames of the episodes named (the median of a patch of flat colour, no lines): S08E18 "Homer vs. the Eighteenth Amendment", where Homer brews beer in the basement, and S02E09 "Itchy & Scratchy & Marge", the one clear look at his workbench and pegboard. Season 2 is outside the 3-8 range and drawn a little dimmer, but no later episode in the search showed the bench. Neither episode shows the laundry or the furnace clearly, so those stay picked.
+
 Props keep the game palette's colours unless a spec repaints them. These picks are provisional. Samples from clean season 3–8 frames should replace them, and a PR doing that is welcome.
 
 ## Lines

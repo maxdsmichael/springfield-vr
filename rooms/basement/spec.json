@@ -1,12 +1,14 @@
 {
   "room": "basement",
-  "about": "Basement: under the TV room and the kitchen, and under the kitchen hallway as far as its stairs. The stairs come down from the kitchen hallway along the east wall, with a banister and a light at their foot; the rest is for whoever furnishes it.",
+  "about": "Basement: under the TV room and the kitchen, and under the kitchen hallway as far as its stairs. The stairs come down from the kitchen hallway along the east wall. A washer and dryer stand at the north-west, the furnace in the middle of the north wall with its ducts along the ceiling, Homer's workbench and pegboard on the south wall, cardboard boxes in the south-west corner, a wooden beam on three posts down the middle, and a bare bulb on a pull chain by the foot of the stairs. The game has no basement: everything is drawn from sizes, each prop hung on a plain game box. Format: docs/room-spec.md.",
   "size": [9.77, 4.6],
   "offset": [0, 0, -2.74],
   "ceiling": 2.44,
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
-  "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A", "railing": "#9A8FD6"},
+  "colours": {"wall": "#607B98", "skirting": "#4E6380", "floor": "#5F535F", "ceiling": "#17393C", "sky": "#8FC9F0", "beyond": "#7E8486",
+              "railing": "#934E04", "joist": "#D07B1E", "post": "#422A01", "steel": "#5F6A72", "wood": "#54260A", "pegboard": "#782A15",
+              "cabinet": "#762017", "door": "#762017", "knob": "#5E6468", "kick": "#5A1811", "box": "#C49A5A"},
   "openings": [],
   "stairs": [
     {"name": "stairs", "box": [[9.08, 0.66], [9.77, 4.0]], "up": "north", "rise": 2.74, "steps": 14}
@@ -14,19 +16,163 @@
   "railings": [
     {"name": "stair banister", "from": [9.125, 0.66, 0], "to": [9.125, 4.0, 2.544], "height": 1.096}
   ],
+  "boxes": [
+    {"name": "beam", "colour": "joist", "wall": true, "box": [[0.0, 2.25, 2.24], [9.0, 2.37, 2.44]]},
+    {"name": "post west", "colour": "post", "wall": true, "box": [[3.2, 2.26, 0.0], [3.3, 2.36, 2.24]]},
+    {"name": "post east", "colour": "post", "wall": true, "box": [[6.5, 2.26, 0.0], [6.6, 2.36, 2.24]]},
+    {"name": "post by the stairs", "colour": "post", "wall": true, "box": [[8.9, 2.26, 0.0], [9.0, 2.36, 2.24]]},
+
+    {"name": "workbench top", "colour": "wood", "box": [[3.6, 0.02, 0.86], [5.4, 0.68, 0.91]]},
+    {"name": "workbench leg 1", "colour": "cabinet", "box": [[3.62, 0.04, 0.0], [3.68, 0.1, 0.86]]},
+    {"name": "workbench leg 2", "colour": "cabinet", "box": [[3.62, 0.6, 0.0], [3.68, 0.66, 0.86]]},
+    {"name": "workbench leg 3", "colour": "cabinet", "box": [[5.32, 0.04, 0.0], [5.38, 0.1, 0.86]]},
+    {"name": "workbench leg 4", "colour": "cabinet", "box": [[5.32, 0.6, 0.0], [5.38, 0.66, 0.86]]},
+    {"name": "workbench shelf", "colour": "cabinet", "box": [[3.68, 0.06, 0.15], [4.86, 0.64, 0.18]]},
+    {"name": "pegboard", "colour": "pegboard", "dots": {"step": 0.075, "size": 0.012, "colour": "#2A100A"}, "box": [[3.7, 0.0, 1.0], [5.3, 0.015, 1.75]]},
+    {"name": "peg hammer", "colour": "steel", "box": [[3.955, 0.015, 1.47], [3.975, 0.06, 1.48]]},
+    {"name": "peg wrench", "colour": "steel", "box": [[4.345, 0.015, 1.49], [4.355, 0.05, 1.5]]},
+    {"name": "tape measure", "colour": "knob", "tag": "grabbable", "box": [[5.0, 0.3, 0.632], [5.07, 0.37, 0.69]]}
+  ],
+  "cupboards": [
+    {"name": "workbench drawers", "box": [[4.86, 0.06, 0.0], [5.32, 0.64, 0.85]], "face": "north", "drawers": 3}
+  ],
   "props": [
-    {"name": "ceiling light", "tag": "fixed", "behaviour": "lamp",
-     "note": "The light at the foot of the stairs, so the basement isn't dark. It has \"ceiling\" in its name, so it is the room's light, and its pull chain switches the room.",
-     "source": {"game": [[[-13.8, -0.3, 3.3], [-12.8, 0.7, 3.75]]]}, "fit": {"x": 0.32}, "at": {"x": 8.6, "y": 0.8, "z": "ceiling"},
+    {"name": "ceiling light", "tag": "fixed", "behaviour": "lamp", "colour": "#F4F1E6",
+     "note": "A bare bulb in a porcelain holder, by the foot of the stairs: the game's ceiling lamp, made small, is the holder. It has \"ceiling\" in its name, so it is the room's light, and its pull chain switches the room.",
+     "source": {"game": [[[-13.8, -0.3, 3.3], [-12.8, 0.7, 3.75]]]}, "fit": {"x": 0.11}, "at": {"x": 8.4, "y": 1.0, "z": "ceiling"},
      "add": [
-       {"name": "moving pull chain", "shape": "ball", "box": [[8.5875, 0.7875, 1.95], [8.6125, 0.8125, 1.975]], "colour": "#C9A43A", "button": {"push": [0, 0, -1], "travel": 0.045}},
-       {"name": "moving pull chain cord", "shape": "box", "box": [[8.5985, 0.7985, 1.975], [8.6015, 0.8015, 2.3]], "colour": "#C9A43A"}
-     ]}
+       {"name": "lamp socket", "shape": "round", "axis": [0, 0, 1], "box": [[8.375, 0.975, 2.32], [8.425, 1.025, 2.4]], "colour": "#3A3530"},
+       {"name": "light bulb", "shape": "ball", "box": [[8.365, 0.965, 2.21], [8.435, 1.035, 2.33]], "colour": "#DAD5C2"},
+       {"name": "moving pull chain", "shape": "ball", "box": [[8.4175, 0.9875, 1.95], [8.4425, 1.0125, 1.975]], "colour": "#C9A43A", "button": {"push": [0, 0, -1], "travel": 0.045}},
+       {"name": "moving pull chain cord", "shape": "box", "box": [[8.4285, 0.9985, 1.975], [8.4315, 1.0015, 2.34]], "colour": "#C9A43A"}
+     ]},
+
+    {"name": "washer", "tag": "opens", "behaviour": "laundry", "colour": "#F2F0E8",
+     "note": "A top-loading washer of the 1980s, drawn from sizes. Its foot is a plain game box, flattened; the rest is added. The lid lifts on a hinge at its back, the drum turns (a spin) with the blue agitator riding in it, the dial clicks round, and the red button runs a wash while the lid is down.",
+     "source": {"game": [[[-3.043, -1.694, 0.87], [-3.013, -1.664, 0.9]]]}, "fit": {"x": 0.64, "y": 0.64, "z": 0.02}, "at": {"x": 0.595, "y": 4.21},
+     "add": [
+       {"name": "washer base", "shape": "box", "box": [[0.25, 3.86, 0.0], [0.94, 4.56, 0.42]], "colour": "#F2F0E8"},
+       {"name": "washer kick", "shape": "box", "box": [[0.27, 3.855, 0.02], [0.92, 3.86, 0.08]], "colour": "#B9BDB8"},
+       {"name": "washer side west", "shape": "box", "box": [[0.25, 3.86, 0.42], [0.27, 4.56, 0.89]], "colour": "#F2F0E8"},
+       {"name": "washer side east", "shape": "box", "box": [[0.92, 3.86, 0.42], [0.94, 4.56, 0.89]], "colour": "#F2F0E8"},
+       {"name": "washer front", "shape": "box", "box": [[0.27, 3.86, 0.42], [0.92, 3.88, 0.89]], "colour": "#F2F0E8"},
+       {"name": "washer back", "shape": "box", "box": [[0.27, 4.54, 0.42], [0.92, 4.56, 0.89]], "colour": "#F2F0E8"},
+       {"name": "washer top front", "shape": "box", "box": [[0.25, 3.86, 0.89], [0.94, 3.97, 0.91]], "colour": "#F2F0E8"},
+       {"name": "washer top back", "shape": "box", "box": [[0.25, 4.39, 0.89], [0.94, 4.56, 0.91]], "colour": "#F2F0E8"},
+       {"name": "washer top west", "shape": "box", "box": [[0.25, 3.97, 0.89], [0.355, 4.39, 0.91]], "colour": "#F2F0E8"},
+       {"name": "washer top east", "shape": "box", "box": [[0.835, 3.97, 0.89], [0.94, 4.39, 0.91]], "colour": "#F2F0E8"},
+       {"name": "washer tub rim", "shape": "ring", "axis": [0, 0, 1], "hole": 0.88, "box": [[0.355, 3.97, 0.86], [0.835, 4.39, 0.895]], "colour": "#D3D9DB"},
+       {"name": "moving washer drum", "shape": "ring", "axis": [0, 0, 1], "hole": 0.9, "box": [[0.375, 3.99, 0.46], [0.815, 4.43, 0.85]], "colour": "#B9C2C6",
+        "spin": {"axis": [0, 0, 1], "drag": 0.6, "click": "laundry_drum"}},
+       {"name": "washer drum floor", "shape": "round", "axis": [0, 0, 1], "box": [[0.385, 4.0, 0.46], [0.805, 4.42, 0.48]], "colour": "#9AA4A8", "on": "moving washer drum"},
+       {"name": "washer agitator", "shape": "round", "axis": [0, 0, 1], "box": [[0.555, 4.17, 0.48], [0.635, 4.25, 0.78]], "colour": "#4F86C6", "on": "moving washer drum"},
+       {"name": "washer agitator fins", "shape": "box", "box": [[0.495, 4.195, 0.48], [0.695, 4.225, 0.6]], "colour": "#4F86C6", "on": "moving washer drum"},
+       {"name": "moving washer lid", "shape": "box", "box": [[0.3, 3.845, 0.91], [0.89, 4.4, 0.93]], "colour": "#F2F0E8",
+        "hinge": {"line": [[0.89, 4.395, 0.93], [0.3, 4.395, 0.93]], "max": 95}},
+       {"name": "washer lid handle", "shape": "box", "box": [[0.545, 3.85, 0.93], [0.645, 3.875, 0.945]], "colour": "#9AA3A8", "on": "moving washer lid"},
+       {"name": "washer console", "shape": "box", "box": [[0.25, 4.46, 0.91], [0.94, 4.56, 1.17]], "colour": "#F2F0E8"},
+       {"name": "washer console panel", "shape": "box", "box": [[0.29, 4.455, 0.97], [0.9, 4.46, 1.14]], "colour": "#4C5A61"},
+       {"name": "moving washer dial", "shape": "round", "axis": [0, -1, 0], "box": [[0.74, 4.43, 1.02], [0.81, 4.455, 1.09]], "colour": "#E8E4D8", "mark": "#2E2A28",
+        "knob": {"axis": [0, 1, 0]}},
+       {"name": "moving washer button", "shape": "round", "axis": [0, -1, 0], "box": [[0.37, 4.44, 1.035], [0.41, 4.455, 1.075]], "colour": "#D9443F",
+        "button": {"push": [0, 1, 0], "travel": 0.008}}
+     ]},
+
+    {"name": "dryer", "tag": "opens", "behaviour": "laundry", "colour": "#F2F0E8",
+     "note": "A front-loading dryer to match the washer, drawn from sizes. Its back is a plain game box. The round door swings out on a hinge at its west side, the drum turns (a spin) with its vanes riding in it, the dial clicks round, and the red button runs it while the door is shut.",
+     "source": {"game": [[[-8.278, 8.712, 5.073], [-8.248, 8.742, 5.103]]]}, "fit": {"x": 0.69, "y": 0.12, "z": 0.89}, "at": {"x": 1.365, "y": 4.5},
+     "add": [
+       {"name": "dryer side west", "shape": "box", "box": [[1.02, 3.86, 0.0], [1.04, 4.44, 0.89]], "colour": "#F2F0E8"},
+       {"name": "dryer side east", "shape": "box", "box": [[1.69, 3.86, 0.0], [1.71, 4.44, 0.89]], "colour": "#F2F0E8"},
+       {"name": "dryer top", "shape": "box", "box": [[1.02, 3.86, 0.89], [1.71, 4.56, 0.91]], "colour": "#F2F0E8"},
+       {"name": "dryer front low", "shape": "box", "box": [[1.04, 3.86, 0.0], [1.69, 3.88, 0.31]], "colour": "#F2F0E8"},
+       {"name": "dryer front high", "shape": "box", "box": [[1.04, 3.86, 0.65], [1.69, 3.88, 0.89]], "colour": "#F2F0E8"},
+       {"name": "dryer front west", "shape": "box", "box": [[1.04, 3.86, 0.31], [1.195, 3.88, 0.65]], "colour": "#F2F0E8"},
+       {"name": "dryer front east", "shape": "box", "box": [[1.535, 3.86, 0.31], [1.69, 3.88, 0.65]], "colour": "#F2F0E8"},
+       {"name": "dryer bezel", "shape": "ring", "axis": [0, -1, 0], "hole": 0.6, "box": [[1.085, 3.845, 0.2], [1.645, 3.86, 0.76]], "colour": "#D3D9DB"},
+       {"name": "moving dryer drum", "shape": "ring", "axis": [0, 1, 0], "hole": 0.9, "box": [[1.155, 3.9, 0.27], [1.575, 4.42, 0.69]], "colour": "#C9D1D6",
+        "spin": {"axis": [0, 1, 0], "drag": 0.6, "click": "laundry_drum"}},
+       {"name": "dryer drum back", "shape": "round", "axis": [0, 1, 0], "box": [[1.165, 4.39, 0.28], [1.565, 4.41, 0.68]], "colour": "#A9B2B7", "mark": "#E0E4E6", "on": "moving dryer drum"},
+       {"name": "dryer drum vane top", "shape": "box", "box": [[1.345, 3.92, 0.625], [1.385, 4.39, 0.665]], "colour": "#A9B2B7", "on": "moving dryer drum"},
+       {"name": "dryer drum vane low", "shape": "box", "box": [[1.345, 3.92, 0.295], [1.385, 4.39, 0.335]], "colour": "#A9B2B7", "on": "moving dryer drum"},
+       {"name": "dryer hinge", "shape": "box", "box": [[1.09, 3.832, 0.42], [1.12, 3.86, 0.54]], "colour": "#9AA3A8"},
+       {"name": "moving dryer door", "shape": "round", "axis": [0, -1, 0], "box": [[1.11, 3.822, 0.225], [1.62, 3.842, 0.735]], "colour": "#F2F0E8",
+        "hinge": {"line": [[1.11, 3.832, 0.735], [1.11, 3.832, 0.225]], "max": 120}},
+       {"name": "dryer door window", "shape": "round", "axis": [0, -1, 0], "box": [[1.19, 3.816, 0.305], [1.54, 3.822, 0.655]], "colour": "#5E7480", "on": "moving dryer door"},
+       {"name": "dryer door handle", "shape": "box", "box": [[1.575, 3.8, 0.44], [1.6, 3.822, 0.52]], "colour": "#9AA3A8", "on": "moving dryer door"},
+       {"name": "dryer console", "shape": "box", "box": [[1.02, 4.46, 0.91], [1.71, 4.56, 1.17]], "colour": "#F2F0E8"},
+       {"name": "dryer console panel", "shape": "box", "box": [[1.06, 4.455, 0.97], [1.67, 4.46, 1.14]], "colour": "#4C5A61"},
+       {"name": "moving dryer dial", "shape": "round", "axis": [0, -1, 0], "box": [[1.51, 4.43, 1.02], [1.58, 4.455, 1.09]], "colour": "#E8E4D8", "mark": "#2E2A28",
+        "knob": {"axis": [0, 1, 0]}},
+       {"name": "moving dryer button", "shape": "round", "axis": [0, -1, 0], "box": [[1.14, 4.44, 1.035], [1.18, 4.455, 1.075]], "colour": "#D9443F",
+        "button": {"push": [0, 1, 0], "travel": 0.008}}
+     ]},
+
+    {"name": "furnace", "tag": "fixed", "colour": "#7D8B86",
+     "note": "An upright gas furnace, drawn from sizes on a plain game box: louvred burner door, a little window on the flame, its plenum and a duct up to the trunk that runs along the ceiling from the west wall to the stairs, and the return drop beside it.",
+     "source": {"game": [[[-8.278, 10.101, 5.073], [-8.248, 10.131, 5.103]]]}, "fit": {"x": 0.75, "y": 0.68, "z": 1.45}, "at": {"x": 4.375, "y": 4.22},
+     "add": [
+       {"name": "furnace plenum", "shape": "box", "box": [[4.05, 3.94, 1.45], [4.7, 4.5, 1.75]], "colour": "#6E7B77"},
+       {"name": "furnace duct", "shape": "box", "box": [[4.2, 4.05, 1.75], [4.55, 4.4, 2.14]], "colour": "#B4BCC0"},
+       {"name": "furnace trunk", "shape": "box", "box": [[0.0, 4.0, 2.14], [8.9, 4.5, 2.44]], "colour": "#B4BCC0"},
+       {"name": "furnace return", "shape": "box", "box": [[4.75, 4.12, 0.2], [4.97, 4.46, 2.14]], "colour": "#B4BCC0"},
+       {"name": "furnace burner door", "shape": "box", "box": [[4.08, 3.865, 0.12], [4.67, 3.88, 0.64]], "colour": "#6E7B77"},
+       {"name": "furnace louvre 1", "shape": "box", "box": [[4.16, 3.858, 0.54], [4.59, 3.865, 0.56]], "colour": "#3F4846"},
+       {"name": "furnace louvre 2", "shape": "box", "box": [[4.16, 3.858, 0.48], [4.59, 3.865, 0.5]], "colour": "#3F4846"},
+       {"name": "furnace louvre 3", "shape": "box", "box": [[4.16, 3.858, 0.42], [4.59, 3.865, 0.44]], "colour": "#3F4846"},
+       {"name": "furnace flame window", "shape": "box", "box": [[4.3, 3.858, 0.22], [4.45, 3.865, 0.3]], "colour": "#F29A3A"},
+       {"name": "furnace upper door", "shape": "box", "box": [[4.08, 3.865, 0.72], [4.67, 3.88, 1.38]], "colour": "#6E7B77"},
+       {"name": "furnace label", "shape": "box", "box": [[4.29, 3.858, 1.18], [4.46, 3.865, 1.27]], "colour": "#E8E4D8"}
+     ]},
+
+    {"name": "bench hammer", "tag": "grabbable", "material": "metal", "mass": 0.6, "colour": "#B5773A",
+     "note": "Hangs by its head on a peg in the pegboard. The handle is a plain game box, made thin; the steel head is added and joined to it.",
+     "source": {"game": [[[11.219, 1.806, 5.954], [11.249, 1.836, 5.984]]]}, "fit": {"x": 0.028, "y": 0.022, "z": 0.27}, "at": {"x": 4.0, "y": 0.036, "z": {"bottom": 1.21}},
+     "add": [
+       {"name": "bench hammer head", "shape": "box", "box": [[3.95, 0.022, 1.48], [4.05, 0.05, 1.505]], "colour": "#7C858C"}
+     ]},
+
+    {"name": "bench wrench", "tag": "grabbable", "material": "metal", "mass": 0.4, "colour": "#9AA3A8",
+     "note": "A combination spanner: a ring at the top, which hangs on its peg in the pegboard, and an open jaw at the bottom. The shank is a plain game box, made thin; the ring, the jaw's head and its two prongs are added and joined to it.",
+     "source": {"game": [[[11.525, 1.806, 5.954], [11.555, 1.836, 5.984]]]}, "fit": {"x": 0.024, "y": 0.008, "z": 0.135}, "at": {"x": 4.35, "y": 0.03, "z": {"bottom": 1.33}},
+     "add": [
+       {"name": "bench wrench ring", "shape": "ring", "axis": [0, 1, 0], "hole": 0.5, "box": [[4.32, 0.025, 1.46], [4.38, 0.035, 1.52]], "colour": "#9AA3A8"},
+       {"name": "bench wrench head", "shape": "box", "box": [[4.315, 0.025, 1.305], [4.385, 0.035, 1.335]], "colour": "#9AA3A8"},
+       {"name": "bench wrench prong west", "shape": "box", "box": [[4.315, 0.025, 1.275], [4.335, 0.035, 1.305]], "colour": "#9AA3A8"},
+       {"name": "bench wrench prong east", "shape": "box", "box": [[4.365, 0.025, 1.275], [4.385, 0.035, 1.305]], "colour": "#9AA3A8"}
+     ]},
+
+    {"name": "box big", "tag": "grabbable", "material": "paper", "mass": 2.5, "colour": "#C49A5A",
+     "note": "A cardboard box of junk: a plain game box, coloured cardboard, with a strip of tape across its top.",
+     "source": {"game": [[[11.381, 1.806, 6.23], [11.411, 1.836, 6.26]]]}, "fit": {"x": 0.55, "y": 0.42, "z": 0.38}, "at": {"x": 0.55, "y": 0.45},
+     "add": [{"name": "box big tape", "shape": "box", "box": [[0.27, 0.42, 0.38], [0.83, 0.48, 0.386]], "colour": "#E0C27E"}]},
+
+    {"name": "box small", "tag": "grabbable", "material": "paper", "mass": 1.6, "colour": "#B88D4F",
+     "note": "A smaller box in front of the big one.",
+     "source": {"game": [[[10.113, 2.194, 3.962], [10.143, 2.224, 3.992]]]}, "fit": {"x": 0.44, "y": 0.34, "z": 0.3}, "at": {"x": 0.5, "y": 1.0},
+     "add": [{"name": "box small tape", "shape": "box", "box": [[0.475, 0.83, 0.3], [0.525, 1.17, 0.306]], "colour": "#E0C27E"}]},
+
+    {"name": "box tall", "tag": "grabbable", "material": "paper", "mass": 2.0, "colour": "#C49A5A",
+     "note": "A box beside the stack, its flaps taped down.",
+     "source": {"game": [[[10.419, 2.194, 3.962], [10.449, 2.224, 3.992]]]}, "fit": {"x": 0.42, "y": 0.4, "z": 0.45}, "at": {"x": 1.15, "y": 0.35},
+     "add": [{"name": "box tall tape", "shape": "box", "box": [[0.94, 0.32, 0.45], [1.36, 0.38, 0.456]], "colour": "#E0C27E"}]},
+
+    {"name": "box under bench", "tag": "grabbable", "material": "paper", "mass": 1.5, "colour": "#B88D4F",
+     "note": "A box on the workbench's bottom shelf.",
+     "source": {"game": [[[10.257, 2.194, 4.238], [10.287, 2.224, 4.268]]]}, "fit": {"x": 0.45, "y": 0.38, "z": 0.3}, "at": {"x": 4.1, "y": 0.37, "z": {"bottom": 0.18}},
+     "add": [{"name": "box under bench tape", "shape": "box", "box": [[3.875, 0.34, 0.48], [4.325, 0.4, 0.486]], "colour": "#E0C27E"}]}
   ],
   "cameras": [
-    {"name": "1-south-west-corner", "eye": [0.25, 0.25, 1.6], "look": [7.07, 3.68, 1.0]},
-    {"name": "2-north-east-corner", "eye": [8.59, 4.35, 1.6], "look": [1.77, 0.92, 1.0]},
-    {"name": "3-up-the-stairs", "eye": [8.2, 0.3, 1.6], "look": [9.4, 3.6, 1.6]}
+    {"name": "1-south-west-corner", "eye": [0.35, 0.3, 1.6], "look": [7.07, 3.68, 1.0]},
+    {"name": "2-north-east-corner", "eye": [8.6, 4.3, 1.6], "look": [1.77, 0.92, 1.0]},
+    {"name": "3-foot-of-the-stairs", "eye": [7.2, 0.4, 1.55], "look": [9.4, 2.6, 1.5]},
+    {"name": "4-laundry", "eye": [2.4, 2.0, 1.55], "look": [0.9, 4.3, 0.7]},
+    {"name": "5-workbench", "eye": [4.5, 2.4, 1.55], "look": [4.5, 0.0, 0.9]},
+    {"name": "6-furnace", "eye": [5.6, 1.7, 1.5], "look": [4.4, 4.4, 1.2]}
   ],
-  "checks": {"ceiling": [2.4, 2.5], "sizes": {"ceiling light": {"x": [0.25, 0.45]}}}
+  "checks": {"ceiling": [2.4, 2.5],
+             "sizes": {"ceiling light": {"x": [0.08, 0.14]}, "washer": {"x": [0.6, 0.68]}, "dryer": {"x": [0.66, 0.72], "z": [0.85, 0.95]},
+                       "furnace": {"z": [1.3, 1.6]}, "bench hammer": {"z": [0.28, 0.34]}, "bench wrench": {"z": [0.2, 0.28]},
+                       "box big": {"x": [0.45, 0.65]}, "box tall": {"z": [0.35, 0.55]}},
+             "tops": {"workbench top": [0.86, 0.94], "dryer": [0.85, 0.95]}}
 }

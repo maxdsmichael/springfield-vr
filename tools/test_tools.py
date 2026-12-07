@@ -195,6 +195,17 @@ class Validate(unittest.TestCase):
         self.assertTrue(any('"hole" is how much' in p for p in problems), problems)
         self.assertTrue(any('a "round" or a "ring" needs "axis"' in p for p in problems), problems)
 
+    def test_dots_on_a_box_are_checked(self):
+        spec = json.loads((validate.ROOMS / 'basement' / 'spec.json').read_text(encoding='utf-8'))
+        self.assertEqual(validate.check_room('basement', validate.load_models()), [])
+        board = next(b for b in spec['boxes'] if 'dots' in b)
+        board['dots'] = {'step': 0.01, 'size': 0.02, 'colour': '#1A1010'}   # dots bigger than the gaps between them
+        with tempfile.TemporaryDirectory() as rooms, mock.patch.object(validate, 'ROOMS', Path(rooms)):
+            (Path(rooms) / 'basement').mkdir()
+            (Path(rooms) / 'basement' / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
+            problems = list(validate.check_room('basement', validate.load_models()))
+        self.assertTrue(any('"dots" is' in p for p in problems), problems)
+
     def test_stairs_too_steep_to_walk_are_reported(self):
         spec = json.loads((validate.ROOMS / 'front-hall' / 'spec.json').read_text(encoding='utf-8'))
         self.assertEqual(validate.check_room('front-hall', {}), [])
