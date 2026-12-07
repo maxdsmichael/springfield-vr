@@ -25,6 +25,22 @@ The look is the classic show, seasons 3 to 8: flat colours and even ink lines. E
 
 Provisional, like the rest: the show never shows this room clearly.
 
+### Basement
+
+| Where | Colour | Note |
+|---|---|---|
+| Walls | `#A9B0AE` | grey concrete block, a little cool |
+| Skirting | `#868D8C` | a darker step of the wall |
+| Floor | `#8E8B84` | bare concrete, warmer than the walls |
+| Ceiling | `#BCA987` | the undersides of the joists, bare wood |
+| Beam, posts | `#5F6A72` | painted steel |
+| Workbench, banister | `#C8924A`, `#B98A55` | plain pine |
+| Washer, dryer | `#F2F0E8` | appliance white, with `#4C5A61` control panels |
+| Furnace | `#7D8B86` | grey-green, with `#B4BCC0` galvanised ducts |
+| Cardboard boxes | `#C49A5A`, `#B88D4F` | two shades, with `#E0C27E` tape |
+
+Provisional: picked to read as an unfinished basement next to the house's pink rooms, not yet sampled from clean frames of the show.
+
 Props keep the game palette's colours unless a spec repaints them. These picks are provisional. Samples from clean season 3–8 frames should replace them, and a PR doing that is welcome.
 
 ## Lines
