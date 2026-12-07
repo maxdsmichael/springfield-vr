@@ -1,16 +1,31 @@
 # The half bath's own test, run by tests/test_house.gd (see README.md here): its door and lock, the
-# toilet's lid, seat and flush, the sink's taps, the hand towel and the paper roll, each worked by a hand.
+# toilet's lid, seat and flush, the sink's taps, the hand towel and the paper roll, each worked by a hand;
+# then "Tidy the room" puts it all back.
 extends RefCounted
 
 const ROOM := "half-bath"
 
+var heard: Array[String] = []   # the sounds played, by name, newest last
+var _listen: Callable
+
 
 func run(t: Node) -> void:
+	_listen = func(node: Node):
+		if node is AudioStreamPlayer3D and node.stream:
+			heard.append(node.stream.resource_path.get_file().get_basename())
+	t.get_tree().node_added.connect(_listen)
 	await _door(t)
 	await _toilet(t)
 	await _sink(t)
 	await _towel(t)
 	await _paper(t)
+	await _tidy(t)
+	t.get_tree().node_added.disconnect(_listen)
+
+
+# How many times that sound has played since `since` sounds were heard.
+func _played(sound: String, since: int) -> int:
+	return heard.slice(since).count(sound)
 
 
 # The door from the kitchen hallway swings into the room, and its thumb-turn locks it.
@@ -73,10 +88,11 @@ func _toilet(t: Node) -> void:
 	await t._swing(t.left, seat, seat_front, 90)
 	t.check("the seat lifts (%.0f degrees)" % rad_to_deg(seat.angle()), rad_to_deg(seat.angle()) > 80)
 	t.check("seat up, the lid stays where it is", not lid.takeable(t.right))
+	var since := heard.size()
 	await t._swing(t.left, seat, seat_front, 2, rad_to_deg(seat.angle()))
 	await t._grip(t.left, false)
 	await t._frames(40)
-	t.check("brought down and let go, the seat closes onto the bowl", absf(seat.angle()) < 0.01)
+	t.check("brought down and let go, the seat closes onto the bowl, with a clack", absf(seat.angle()) < 0.01 and _played("toilet_clack", since) == 1)
 	await t._go(t.left, t.left.global_position + Vector3(0, 0.2, 0.3))
 
 	var lifted := _turned(lid, lid_front)
@@ -84,11 +100,35 @@ func _toilet(t: Node) -> void:
 	await t._go(t.left, lifted)
 	await t._grip(t.left, true)
 	t.check("a hand takes the lifted lid", lid.holder == t.left)
+	since = heard.size()
 	await t._swing(t.left, lid, lid_front, 2, rad_to_deg(lid.angle()))
 	await t._grip(t.left, false)
 	await t._frames(40)
-	t.check("brought down and let go, the lid closes onto the seat", absf(lid.angle()) < 0.01)
+	t.check("brought down and let go, the lid closes onto the seat, with a clack", absf(lid.angle()) < 0.01 and _played("toilet_clack", since) == 1)
 	await t._go(t.left, t.left.global_position + Vector3(0, 0.3, 0.3))
+
+	# The lid lifted only part way: the seat lifted under it stops just short of it, not through it.
+	await t._go(t.left, lid_front + Vector3(0, 0.3, 0.2))
+	await t._go(t.left, lid_front)
+	await t._grip(t.left, true)
+	await t._swing(t.left, lid, lid_front, 70)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + Vector3(0, 0.2, 0.3))
+	t.check("the lid lifted part way stays there (%.0f degrees)" % rad_to_deg(lid.angle()), absf(rad_to_deg(lid.angle()) - 70) < 6)
+	await t._go(t.left, seat_front + Vector3(0, 0.2, 0.2))
+	await t._go(t.left, seat_front)
+	await t._grip(t.left, true)
+	t.check("a hand takes the seat under it", seat.holder == t.left)
+	t.check("held, the seat may go only as high as just under the lid (%.0f degrees, lid %.0f)" % [rad_to_deg(seat.high), rad_to_deg(lid.angle())],
+			absf(seat.high - (lid.angle() - toilet.GAP)) < 0.01)
+	await t._swing(t.left, seat, seat_front, 75)
+	t.check("lifted further, the seat stops under the lid (seat %.0f, lid %.0f degrees)" % [rad_to_deg(seat.angle()), rad_to_deg(lid.angle())],
+			seat.angle() < lid.angle() - deg_to_rad(1.0) and rad_to_deg(seat.angle()) > 55)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + Vector3(0, 0.1, 0.4))
+	seat.set_angle(0.0)   # both put down again for the flush, as above
+	lid.set_angle(0.0)
+	await t._frames(2)
 
 	var handle: PushButton = t._button("moving toilet handle", ROOM)
 	t.check("the toilet has a flush handle", handle != null)
@@ -96,15 +136,17 @@ func _toilet(t: Node) -> void:
 		return
 	var water: Node3D = toilet.water
 	var full: Vector3 = water.position
+	since = heard.size()
 	await t._press(handle)
-	t.check("pushed down by a fingertip, the handle flushes it", toilet.flushing() and toilet.flushes == 1)
+	t.check("pushed down by a fingertip, the handle flushes it, with a rush", toilet.flushing() and toilet.flushes == 1 and _played("toilet_flush", since) == 1)
 	await t._frames(72)
-	t.check("the water swirls round and sinks (%.3f m down)" % (full.y - water.position.y),
-			water.position.y < full.y - 0.01 and not water.basis.is_equal_approx(Basis.IDENTITY))
+	t.check("the water swirls round and goes down a whirlpool (%.3f m down)" % (full.y - water.position.y),
+			water.position.y < full.y - 0.01 and not water.basis.is_equal_approx(Basis.IDENTITY) and toilet.whirl.visible)
 	await t._press(handle)
 	t.check("pressed again mid-flush, it doesn't start over", toilet.flushes == 1)
 	await t._frames(int(72 * (toilet.SWIRL + toilet.REFILL)))
-	t.check("then the bowl fills again and lies still", not toilet.flushing() and water.position.is_equal_approx(full) and not toilet.is_processing())
+	t.check("then the bowl fills again, with a hiss, and lies still", not toilet.flushing() and water.position.is_equal_approx(full) and not toilet.is_processing()
+			and not toilet.whirl.visible and _played("toilet_refill", since) == 1)
 
 
 # Where a hand takes a lid or seat that is shut: the middle of its front edge (south is +z).
@@ -119,29 +161,41 @@ func _turned(hinge: Hinge, shut_point: Vector3) -> Vector3:
 	return pivot + Basis(hinge.get("_axis"), hinge.angle()) * (shut_point - pivot)
 
 
-# The hot tap, turned by a hand, runs water into the basin; turned back, it stops.
+# Each tap, turned by a hand, runs water into the basin; turned back by the hand, it stops and the
+# basin drains. The basin is oval, and so is its water.
 func _sink(t: Node) -> void:
 	var tap: Node = t._behaviour("tap (sink)")
 	var hot: Knob = t._holdable("moving tap hot", ROOM)
-	t.check("the sink has a tap behaviour and a hot tap", tap != null and hot != null)
-	if tap == null or hot == null:
+	var cold: Knob = t._holdable("moving tap cold", ROOM)
+	t.check("the sink has a tap behaviour and hot and cold taps", tap != null and hot != null and cold != null)
+	if tap == null or hot == null or cold == null:
 		return
-	var at: Vector3 = hot.part.global_position
+	var basin: Vessel = tap.basins[0]
+	t.check("its basin is oval", basin.round)
+	for knob: Knob in [hot, cold]:
+		var which := "hot" if knob == hot else "cold"
+		var on := 80.0 if knob == hot else -80.0   # the hot tap turns one way, the cold the other
+		await _twist(t, knob, on)
+		await t._frames(72)
+		t.check("turned, the %s tap runs water into the basin (flow %.2f, %.2f l)" % [which, tap.water.flow, basin.water], tap.water.flow > 0.5 and basin.water > 0.02)
+		await _twist(t, knob, -on)
+		t.check("turned back by the hand, the %s tap is off" % which, knob.angle == 0.0 and tap.water.flow == 0.0)
+		await t._frames(360)
+		t.check("shut, the basin drains (%.3f l)" % basin.water, basin.water < 0.01)
+
+
+# A hand takes a tap from above, twists it that many degrees about the up line and lets go.
+func _twist(t: Node, knob: Knob, degrees: float) -> void:
+	var at: Vector3 = knob.part.global_position
 	await t._go(t.left, at + Vector3(-0.3, 0.1, 0))
 	await t._go(t.left, at + Vector3(0, 0.03, 0))
 	await t._grip(t.left, true)
-	t.check("a hand takes the hot tap", hot.holder == t.left)
-	t.left.global_basis = Basis(Vector3.UP, deg_to_rad(80))
+	t.check("a hand takes the tap", knob.holder == t.left)
+	t.left.global_basis = Basis(Vector3.UP, deg_to_rad(degrees))
 	await t._frames(5)
 	await t._grip(t.left, false)
 	t.left.global_basis = Basis.IDENTITY
-	await t._frames(72)
-	var basin: Vessel = tap.basins[0]
-	t.check("turned, the hot tap runs water into the basin (flow %.2f, %.2f l)" % [tap.water.flow, basin.water], tap.water.flow > 0.5 and basin.water > 0.02)
 	await t._go(t.left, at + Vector3(-0.3, 0.2, 0))
-	tap.run(false)
-	await t._frames(360)
-	t.check("shut, the basin drains (%.3f l)" % basin.water, tap.water.flow == 0.0 and basin.water < 0.01)
 
 
 # The hand towel hangs over its ring, and comes off it in the hand.
@@ -165,23 +219,36 @@ func _towel(t: Node) -> void:
 	await t._frames(30)
 
 
-# The paper roll: spun, paper unrolls; the strip's end pulled gently comes out with the hand; a sharp
-# tug tears it off, into the hand.
+# The paper roll: turned by a hand, paper unrolls, and turned back it rolls up again; the strip's end
+# pulled gently comes out with the hand; a sharp tug tears it off, into the hand, and so does pulling it
+# out further than a metre, however gently.
 func _paper(t: Node) -> void:
 	var paper: Node = t._behaviour("paper_roll")
 	var roll: Spin = t._holdable("moving paper roll", ROOM)
 	t.check("the paper holder has a roll that spins, and its behaviour", paper != null and roll != null)
 	if paper == null or roll == null:
 		return
+	var front: Vector3 = paper._front
 	var start: float = paper.length
-	roll.spin_at(paper._unrolls * 8.0)
-	await t._frames(40)
-	t.check("spun the right way, paper unrolls (%.2f to %.2f m)" % [start, paper.length], paper.length > start + 0.1)
+	var on_roll: Vector3 = paper._centre + Vector3.UP * paper._radius - front * 0.03   # on top of the roll, toward the wall
+	await t._go(t.left, on_roll + Vector3(0, 0.25, 0.1))
+	await t._go(t.left, on_roll)
+	await t._grip(t.left, true)
+	t.check("a hand on top of the roll takes the roll, not the paper", roll.holder == t.left and paper.end.holder == null)
+	var turn: float = 270.0 * paper._unrolls
+	await t._swing(t.left, roll, on_roll, turn)
+	var unrolled: float = paper.length
+	t.check("turned the right way by the hand, paper unrolls (%.2f to %.2f m)" % [start, unrolled], unrolled > start + 0.15)
+	await t._swing(t.left, roll, on_roll, 0.0, turn)
+	t.check("turned back, it rolls up again (%.2f m)" % paper.length, paper.length < unrolled - 0.15)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + Vector3(0, 0.2, 0.3))
+	await t._frames(30)
 	roll.tidy()
 	paper.tidy()
 	await t._frames(2)
+
 	var tip: Vector3 = paper.end.part.global_position
-	var front: Vector3 = paper._front
 	await t._go(t.left, tip + front * 0.3 + Vector3(0, 0.1, 0))
 	await t._go(t.left, tip + front * 0.01)
 	await t._grip(t.left, true)
@@ -192,14 +259,65 @@ func _paper(t: Node) -> void:
 	await t._frames(5)
 	t.check("pulled gently, the paper comes out with the hand (%.2f m off the roll)" % paper.length, paper.length > 0.2 and paper.pieces.is_empty())
 	t.check("and the roll turns to let it go (%.1f radians)" % (roll.angle() - turned), absf(roll.angle() - turned) > 1.0)
+	var since := heard.size()
 	await t._go(t.left, low + Vector3(0, -0.2, 0) + front * 0.1, 3)
 	await t._frames(3)
 	var held = t.app.grabber.holding.get(t.left, {}).get("thing")
 	t.check("a sharp tug tears it off: the hand holds a loose piece (%d pieces, holding %s, %.2f m left hanging)" % [paper.pieces.size(), held, paper.length],
 			paper.pieces.size() == 1 and held == paper.pieces[0] and paper.length == paper.END)
+	t.check("it rustles as it comes out, and rips", _played("paper_tear", since) == 1 and heard.has("paper_rustle"))
 	await t._grip(t.left, false)
 	var dropped_from: float = paper.pieces[0].body.global_position.y if paper.pieces.size() > 0 else 0.0
 	await t._frames(90)
 	t.check("let go, the torn piece falls", paper.pieces.size() > 0 and paper.pieces[0].body.global_position.y < dropped_from - 0.1)
-	paper.tidy()
-	t.check("tidied, the torn paper is gone and a short end hangs again", paper.pieces.is_empty() and paper.length == paper.END)
+
+	# Pulled slowly out into the room, past a metre: it tears by itself.
+	await t._go(t.left, t.left.global_position + Vector3(0, 0.3, 0))
+	tip = paper.end.part.global_position
+	await t._go(t.left, tip + front * 0.3 + Vector3(0, 0.1, 0))
+	await t._go(t.left, tip + front * 0.01)
+	await t._grip(t.left, true)
+	t.check("a hand takes the short end again", paper.end.holder == t.left)
+	await t._go(t.left, tip + front * 0.92 + Vector3(0, -0.45, 0), 160)
+	await t._frames(3)
+	held = t.app.grabber.holding.get(t.left, {}).get("thing")
+	t.check("pulled gently out past a metre, it tears (%d pieces, holding %s)" % [paper.pieces.size(), held],
+			paper.pieces.size() == 2 and held == paper.pieces[1] and paper.length == paper.END)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + Vector3(0, 0.4, 0))
+	await t._frames(30)
+
+
+# "Tidy the room": everything a hand moved here goes back. Twice: with the door standing open, then
+# with it locked.
+func _tidy(t: Node) -> void:
+	var door: Door = t._holdable("kitchen hallway door", ROOM)
+	var toilet: Node = t._behaviour("toilet")
+	var tap: Node = t._behaviour("tap (sink)")
+	var towel: Cloth = t._holdable("moving hand towel", ROOM)
+	var paper: Node = t._behaviour("paper_roll")
+	if door == null or toilet == null or tap == null or towel == null or paper == null:
+		t.check("the half bath has everything to tidy", false)
+		return
+	door.set_angle(deg_to_rad(50))
+	toilet.lid.set_angle(deg_to_rad(100))
+	toilet.seat.set_angle(deg_to_rad(90))
+	toilet.flush()
+	tap.run(true)
+	paper.roll.spin_at(paper._unrolls * 6.0)
+	await t._frames(30)
+	t.check("before tidying: the door open, the lid and seat up, a flush, a tap running, the towel off, torn paper about",
+			door.angle() > 0.5 and toilet.flushing() and tap.water.flow > 0.5 and towel.loose and paper.pieces.size() > 0 and paper.length > paper.END)
+	t.app.house.tidy()
+	await t._frames(40)
+	t.check("tidied, the door is shut (%.1f degrees)" % rad_to_deg(door.angle()), absf(door.angle()) < 0.01)
+	t.check("the lid and seat are down", absf(toilet.lid.angle()) < 0.01 and absf(toilet.seat.angle()) < 0.01)
+	t.check("the water is still", not toilet.flushing() and not toilet.whirl.visible)
+	t.check("the taps are off", tap.water.flow == 0.0)
+	t.check("the towel hangs on its ring again (%.2f m off)" % towel.out_of_place(), not towel.loose and towel.out_of_place() < 0.05)
+	t.check("the torn paper is gone and a short end hangs from a still roll", paper.pieces.is_empty() and paper.length == paper.END and absf(paper.roll.angle()) < 0.01)
+	door.lock.turn_to(door.lock.high)
+	t.check("locked", door.locked())
+	t.app.house.tidy()
+	await t._frames(5)
+	t.check("tidied again, the door is unlocked", not door.locked())
