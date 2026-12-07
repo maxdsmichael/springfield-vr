@@ -48,6 +48,11 @@ func build(ink: ShaderMaterial) -> void:
 	right.add_child(turner)
 	pointer = load(XRT + "functions/function_pointer.tscn").instantiate()
 	pointer.enabled = false   # only while the settings panel is open
+	# The laser stops where it meets the panel, and is drawn over it like the panel is drawn over the
+	# room (main.gd), so you see it reach the spot you point at. Yellow there, ink-dark on its way.
+	pointer.laser_length = XRToolsFunctionPointer.LaserLength.COLLIDE
+	pointer.laser_material = _laser(Color("1a1010"))
+	pointer.laser_hit_material = _laser(Color("fed90f"))
 	right.add_child(pointer)
 
 	body = load(XRT + "player/player_body.tscn").instantiate()
@@ -79,6 +84,15 @@ func build(ink: ShaderMaterial) -> void:
 		solid.hand_skeleton.add_child(thumb)
 		FingerTips.add(solid, solid.hand_skeleton)   # fingertips stop at walls too
 		Hands.add_pusher(solid, solid.hand_skeleton)
+
+
+static func _laser(colour: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = colour
+	m.no_depth_test = true
+	m.render_priority = 11   # one above the settings panel
+	return m
 
 
 func _controller(node_name: String, tracker_name: String) -> XRController3D:
@@ -130,7 +144,7 @@ func find_floor(dt: float, settings: Settings) -> void:
 	settings.floor_measured = correction
 	settings.reset("floor")
 	settings.reset("floor_fine")
-	floor_found.emit("Floor found: moved you %+d cm. Fine tune above if needed." % roundi(correction * 100.0))
+	floor_found.emit("Floor found: moved you %+d cm. Fine tune it under Your height if needed." % roundi(correction * 100.0))
 	print("FLOOR lowest_controller=%.3f correction=%.3f" % [_lowest_controller, correction])
 
 

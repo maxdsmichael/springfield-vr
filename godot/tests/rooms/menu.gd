@@ -1,0 +1,144 @@
+# Not a room: the settings panel (menu.gd) and its "Doors: all open" (lib/doorways.gd). Run by
+# tests/test_house.gd with the rooms, or alone with --room menu.
+# - Every button is whole on the panel, with room to spare, and every value fits its box.
+# - Clicking the Doors arrow swings every doorway door open (a locked one is unlocked first) and the
+#   rooms behind them are drawn. Closet doors stay shut. The choice is saved.
+# - Clicking again shuts them all, except a door a hand holds, which is left alone.
+# - A door never swings into you: it stops short.
+extends RefCounted
+
+const MARGIN := 8.0   # pixels every button keeps from the panel's edge
+
+var t: Node
+
+
+func run(test: Node) -> void:
+	t = test
+	t.app._show_menu(true)
+	await t._frames(3)
+	await _fits()
+	await _doors()
+	t.app._show_menu(false)
+
+
+func _fits() -> void:   # with a long message at the bottom, two lines of it
+	var panel: Control = t.app.panel
+	panel.say("Floor found: moved you +12 cm. Fine tune it under Your height if needed. " + "This line is made long on purpose, to wrap.")
+	var room := Rect2(Vector2.ZERO, Menu.SIZE).grow(-MARGIN)
+	await t._frames(2)   # laid out again round the longer message
+	t.check("the message at the bottom wraps onto two lines", panel.hint.get_line_count() == 2)
+	t.check("the panel's layout fits its screen (needs %s of %s)" % [panel.get_combined_minimum_size(), Menu.SIZE],
+			panel.get_combined_minimum_size().x <= Menu.SIZE.x and panel.get_combined_minimum_size().y <= Menu.SIZE.y)
+	var buttons := panel.find_children("*", "Button", true, false)
+	var off := buttons.filter(func(b: Button) -> bool: return not room.encloses(b.get_global_rect()))
+	t.check("all %d buttons are whole on the panel, %d pixels in from its edge (off: %s)" % [buttons.size(), MARGIN, off.map(func(b: Button) -> String: return b.text if b.text else "an arrow")],
+			buttons.size() == Settings.OPTIONS.size() * 2 + 4 and off.is_empty())
+	var tall := []   # setting names that take more than two lines
+	for l: Label in panel.find_children("*", "Label", true, false):
+		if l.autowrap_mode != TextServer.AUTOWRAP_OFF and l != panel.hint and l.get_line_count() > 2:
+			tall.append(l.text)
+	t.check("every setting's name fits on two lines (%s)" % [tall], tall.is_empty())
+	var long := []   # values too wide for their box
+	for o: Dictionary in Settings.OPTIONS:
+		var l: Label = panel.values[o.key]
+		for name: String in o.names:
+			panel.show_value(o.key, name)
+			if l.get_theme_font("font").get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x > l.size.x:
+				long.append(name)
+	t.app._apply_settings()   # back to what the settings say
+	panel.say("")
+	t.check("every value fits its box (%s)" % [long], long.is_empty())
+
+
+# The arrow on the Doors row, clicked as the laser clicks: a press and a release on the panel.
+func _click_doors() -> void:
+	var panel: Control = t.app.panel
+	var row: Control = panel.values["doors"].get_parent().get_parent()
+	var arrow: Button = row.get_children().filter(func(c: Node) -> bool: return c is Button).back()
+	var at: Vector2 = arrow.get_global_rect().get_center()
+	var viewport: SubViewport = t.app.menu.get_node("Viewport")
+	for down in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = down
+		click.position = at
+		click.global_position = at
+		viewport.push_input(click)
+		await t._frames(1)
+
+
+func _doors() -> void:
+	var app: Node = t.app
+	var doorways: Doorways = app.doorways
+	var named := doorways.doors.map(func(d: Door) -> String: return String(d.part.name))
+	var closets := ["moving broom closet door", "moving linen closet door west", "moving linen closet door east"]
+	t.check("11 doors stand in doorways, the basement door among them, and no closet's (%s)" % [named],
+			doorways.doors.size() == 11 and "moving basement door" in named and not closets.any(func(c: String) -> bool: return c in named))
+	var bathroom: Door = t._holdable("upstairs hall door", "bathroom")
+	bathroom.lock.turn_to(bathroom.lock.high)
+	t.check("the bathroom door starts locked", bathroom.locked())
+
+	await _click_doors()
+	t.check("clicking the Doors arrow chooses All open", app.settings.value("doors") == "open" and app.panel.values["doors"].text == "All open")
+	await t._frames(150)
+	var shut := doorways.doors.filter(func(d: Door) -> bool: return absf(d.angle() - d.high) > deg_to_rad(2.0))
+	t.check("every doorway door swings open to its stop (not: %s)" % [shut.map(func(d: Door) -> String: return String(d.part.name))], shut.is_empty())
+	t.check("the locked bathroom door was unlocked and opened", not bathroom.locked() and absf(bathroom.angle() - bathroom.high) < deg_to_rad(2.0))
+	var closet_angles := closets.map(func(c: String) -> float: return absf((t._holdable(c) as Door).angle()))
+	t.check("closet doors stay shut", closet_angles.all(func(a: float) -> bool: return a < 0.01))
+	app.settings.save()
+	t.check("the choice is saved for next time", Settings.new().value("doors") == "open")
+
+	# The rooms behind the open doors are drawn: from the upstairs hall, looking along it.
+	var view: RoomView = app.house.view
+	var camera := Camera3D.new()
+	camera.fov = 90.0
+	t.add_child(camera)
+	camera.make_current()
+	camera.look_at_from_position(Vector3(5.0, 4.3, 0.35), Vector3(9.5, 4.0, -0.4))
+	await t._frames(3)
+	t.check("from the upstairs hall, Bart's room is drawn through his open door", view.drawn.has("room barts-room"))
+	app.head.make_current()
+	camera.queue_free()
+
+	# A door in a hand is left alone when the rest shut.
+	var lisa: Door = t._holdable("upstairs hall door", "lisas-room")
+	var knob: Vector3 = lisa.knobs[0].global_position
+	await t._go(t.left, knob, 30)
+	await t._grip(t.left, true)
+	await t._frames(5)
+	t.check("a hand takes Lisa's open door by its knob", lisa.holder == t.left)
+	var held_at := lisa.angle()
+	await _click_doors()
+	await t._frames(150)
+	t.check("clicking again chooses All shut", app.settings.value("doors") == "shut")
+	var open := doorways.doors.filter(func(d: Door) -> bool: return d != lisa and absf(d.angle()) > 0.01)
+	t.check("every other doorway door shuts and latches (not: %s)" % [open.map(func(d: Door) -> String: return String(d.part.name))],
+			open.is_empty() and doorways.doors.all(func(d: Door) -> bool: return d == lisa or d.body.freeze))
+	t.check("the held door is left where the hand has it (%.0f degrees, was %.0f)" % [rad_to_deg(lisa.angle()), rad_to_deg(held_at)],
+			absf(lisa.angle() - held_at) < deg_to_rad(3.0) and lisa.holder == t.left)
+	t.check("shutting leaves the bathroom door unlocked", not bathroom.locked())
+	await t._grip(t.left, false)
+	await t._go(t.left, knob + Vector3(0, 0.4, 0), 10)
+	await t._go(t.left, Vector3(2, 1.5, -2), 30)
+	doorways.set_all(false)
+	await t._frames(150)
+	t.check("let go, it shuts with the rest", absf(lisa.angle()) < 0.01)
+
+	# Standing in a door's swing, it stops short of you instead of shoving you.
+	var maggie: Door = t._holdable("upstairs hall door", "maggies-room")
+	var pivot: Vector3 = maggie._pivot
+	var middle: Vector3 = maggie.body.global_transform * maggie._box.get_center()
+	var spot := pivot + (Basis(maggie._axis, maggie.high * 0.6) * (middle - pivot)) * 1.3
+	app.player.spawn(Vector3(spot.x, 2.74, spot.z), 0.0)
+	await t._frames(10)
+	var stood: Vector3 = app.player.body.global_position
+	doorways.set_all(true)
+	await t._frames(150)
+	t.check("a door you stand in the way of stops short of you (%.0f of %.0f degrees)" % [rad_to_deg(maggie.angle()), rad_to_deg(maggie.high)],
+			maggie.angle() > deg_to_rad(10.0) and maggie.angle() < maggie.high * 0.6)
+	t.check("and you were not moved", app.player.body.global_position.distance_to(stood) < 0.05)
+	doorways.set_all(false, true)
+	app.settings.save()   # All shut, as the other tests expect
+	app._spawn()
+	await t._frames(10)

@@ -16,6 +16,10 @@ func _ready() -> void:
 	app = load("res://main.tscn").instantiate()
 	add_child(app)
 	await get_tree().create_timer(2.0).timeout
+	if app.settings.value("doors") == "open":   # "Doors: all open" saved from playing: the tests expect them as built
+		app.settings.step("doors", 1)
+		app.doorways.set_all(false, true)
+		app._apply_settings()
 	app.grabber.squeeze = func(c: XRController3D, _threshold: float) -> bool: return squeezing.get(c, false)
 	left = app.hands[0]
 	right = app.hands[1]
