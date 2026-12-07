@@ -25,6 +25,13 @@ The look is the classic show, seasons 3 to 8: flat colours and even ink lines. E
 
 Provisional, like the rest: the show never shows this room clearly.
 
+### Lisa's room
+
+| Where | Colour | Note |
+|---|---|---|
+| Rug | `#C9779F` | a dusty rose; the game's hot pink outshone everything in the room |
+| Chest of drawers | `#C77BD0` and `#8E63B8` | lilac with purple drawers, the door's purple |
+
 Props keep the game palette's colours unless a spec repaints them. These picks are provisional. Samples from clean season 3–8 frames should replace them, and a PR doing that is welcome.
 
 ## Lines

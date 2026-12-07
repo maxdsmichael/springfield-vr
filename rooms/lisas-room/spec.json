@@ -12,10 +12,10 @@
   "openings": [
     {"name": "upstairs hall", "wall": "south", "type": "arch", "from": 1.96, "width": 0.9, "height": 2.03, "open": true,
      "door": {"hinge": "east", "opens": "in", "max": 100, "colour": "hall door", "knob": "hall knob"}},
-    {"name": "window", "wall": "north", "type": "window", "from": 0.85, "width": 1.6, "sill": 0.9, "height": 1.2}
+    {"name": "window", "wall": "north", "type": "window", "from": 0.4, "width": 1.2, "sill": 0.9, "height": 1.2}
   ],
   "cupboards": [
-    {"name": "chest", "box": [[0.8, 3.5, 0], [1.66, 3.96, 0.8]], "face": "south", "drawers": 3}
+    {"name": "chest", "box": [[0.57, 3.5, 0], [1.43, 3.96, 0.8]], "face": "south", "drawers": 3}
   ],
   "boxes": [
     {"name": "sax stand foot", "box": [[0.6, 1.4, 0], [0.86, 1.66, 0.025]], "colour": "stand"},
@@ -26,18 +26,18 @@
   "props": [
     {"name": "rug", "tag": "fixed", "solid": false,
      "source": {"game": [[[-1.2, 7.5, 3.84], [2.45, 11.0, 3.95]]], "min_span": 1.5},
-     "fit": {"x": 1.5, "y": 1.9}, "at": {"x": 1.5, "y": 2.05, "z": {"bottom": 0.004}}},
+     "fit": {"x": 1.25, "y": 1.9}, "at": {"x": 1.575, "y": 2.05, "z": {"bottom": 0.004}}, "colour": "#C9779F"},
 
     {"name": "bedside table", "tag": "fixed",
      "source": {"game": [[[1.38, 7.2, 3.86], [2.42, 8.28, 4.6]]]},
-     "fit": {"x": 0.45, "y": 0.42, "z": 0.56}, "rot": 90, "at": {"x": 1.97, "flush": "north"}},
+     "fit": {"x": 0.45, "y": 0.42, "z": 0.56}, "rot": 90, "at": {"x": 2.0, "flush": "north"}},
 
     {"name": "bedside lamp", "tag": "fixed", "behaviour": "lamp",
      "source": {"game": [[[1.38, 7.2, 4.6], [2.42, 8.28, 5.6]]]},
-     "fit": {"z": 0.42}, "rot": 90, "at": {"x": 1.97, "y": 3.74, "z": {"bottom": 0.563}},
-     "split": [{"name": "lamp shade", "box": [[1.82, 3.59, 0.735], [2.12, 3.89, 0.99]]}],
-     "add": [{"name": "moving pull chain", "shape": "ball", "box": [[1.9575, 3.6155, 0.69], [1.9825, 3.6405, 0.715]], "colour": "#C9A43A", "button": {"push": [0, 0, -1], "travel": 0.04}},
-             {"name": "moving pull chain cord", "shape": "box", "box": [[1.9685, 3.6265, 0.715], [1.9715, 3.6295, 0.77]], "colour": "#C9A43A"}]},
+     "fit": {"z": 0.42}, "rot": 90, "at": {"x": 2.0, "y": 3.74, "z": {"bottom": 0.563}},
+     "split": [{"name": "lamp shade", "box": [[1.85, 3.59, 0.735], [2.15, 3.89, 0.99]]}],
+     "add": [{"name": "moving pull chain", "shape": "ball", "box": [[1.9875, 3.6155, 0.69], [2.0125, 3.6405, 0.715]], "colour": "#C9A43A", "button": {"push": [0, 0, -1], "travel": 0.04}},
+             {"name": "moving pull chain cord", "shape": "box", "box": [[1.9985, 3.6265, 0.715], [2.0015, 3.6295, 0.77]], "colour": "#C9A43A"}]},
 
     {"name": "bed", "tag": "fixed",
      "source": {"game": [[[-0.8, 7.9, 3.86], [2.33, 10.6, 5.8]]]},
@@ -84,7 +84,7 @@
 
     {"name": "window frame and curtains", "tag": "fixed",
      "source": {"game": [[[-2.5, 12.8, 4.5], [1.1, 13.6, 7.45]]]},
-     "fit": {"x": 2.0, "y": 0.14}, "at": {"x": 1.65, "flush": "north", "z": {"bottom": 0.85}}},
+     "fit": {"x": 1.5, "y": 0.14, "z": 1.025}, "at": {"x": 1.0, "flush": "north", "z": {"bottom": 0.85}}},
 
     {"name": "pony picture", "tag": "fixed",
      "source": {"game": [[[2.3, 8.6, 5.9], [2.45, 10.0, 7.0]]]},
@@ -114,9 +114,30 @@
        {"name": "sax bell 3", "shape": "round", "axis": [0, 0, 1], "box": [[0.654, 1.524, 0.415], [0.806, 1.676, 0.435]], "colour": "#E8B83A"},
        {"name": "sax bell rim", "shape": "ring", "hole": 0.84, "axis": [0, 0, 1], "box": [[0.648, 1.518, 0.435], [0.812, 1.682, 0.452]], "colour": "#C9952A"},
        {"name": "sax bell inside", "shape": "round", "axis": [0, 0, 1], "box": [[0.662, 1.532, 0.433], [0.798, 1.668, 0.437]], "colour": "#5A3A10"},
-       {"name": "sax neck", "shape": "box", "box": [[0.718, 1.488, 0.7], [0.742, 1.512, 0.762]], "colour": "#E8B83A"},
-       {"name": "sax crook", "shape": "box", "box": [[0.718, 1.4, 0.738], [0.742, 1.512, 0.762]], "colour": "#E8B83A"},
-       {"name": "sax mouthpiece", "shape": "round", "axis": [0, 1, 0], "box": [[0.715, 1.345, 0.735], [0.745, 1.405, 0.765]], "colour": "#1E1A1A"},
+       {"name": "sax neck 1", "shape": "ball", "box": [[0.717, 1.487, 0.682], [0.743, 1.513, 0.708]], "colour": "#E8B83A"},
+       {"name": "sax neck 2", "shape": "ball", "box": [[0.7171, 1.4869, 0.6875], [0.7429, 1.5126, 0.7133]], "colour": "#E8B83A"},
+       {"name": "sax neck 3", "shape": "ball", "box": [[0.7173, 1.4862, 0.693], [0.7427, 1.5117, 0.7185]], "colour": "#E8B83A"},
+       {"name": "sax neck 4", "shape": "ball", "box": [[0.7174, 1.485, 0.6984], [0.7426, 1.5102, 0.7236]], "colour": "#E8B83A"},
+       {"name": "sax neck 5", "shape": "ball", "box": [[0.7175, 1.4834, 0.7036], [0.7425, 1.5083, 0.7285]], "colour": "#E8B83A"},
+       {"name": "sax neck 6", "shape": "ball", "box": [[0.7177, 1.4812, 0.7086], [0.7423, 1.5058, 0.7332]], "colour": "#E8B83A"},
+       {"name": "sax neck 7", "shape": "ball", "box": [[0.7178, 1.4785, 0.7134], [0.7422, 1.5029, 0.7377]], "colour": "#E8B83A"},
+       {"name": "sax neck 8", "shape": "ball", "box": [[0.718, 1.4755, 0.7178], [0.742, 1.4996, 0.7419]], "colour": "#E8B83A"},
+       {"name": "sax neck 9", "shape": "ball", "box": [[0.7181, 1.472, 0.722], [0.7419, 1.4958, 0.7458]], "colour": "#E8B83A"},
+       {"name": "sax neck 10", "shape": "ball", "box": [[0.7182, 1.4681, 0.7257], [0.7418, 1.4917, 0.7493]], "colour": "#E8B83A"},
+       {"name": "sax neck 11", "shape": "ball", "box": [[0.7184, 1.4639, 0.7291], [0.7416, 1.4872, 0.7524]], "colour": "#E8B83A"},
+       {"name": "sax neck 12", "shape": "ball", "box": [[0.7185, 1.4594, 0.732], [0.7415, 1.4824, 0.755]], "colour": "#E8B83A"},
+       {"name": "sax neck 13", "shape": "ball", "box": [[0.7186, 1.4547, 0.7344], [0.7414, 1.4774, 0.7572]], "colour": "#E8B83A"},
+       {"name": "sax neck 14", "shape": "ball", "box": [[0.7188, 1.4497, 0.7364], [0.7412, 1.4722, 0.7589]], "colour": "#E8B83A"},
+       {"name": "sax neck 15", "shape": "ball", "box": [[0.7189, 1.4446, 0.7379], [0.7411, 1.4668, 0.76]], "colour": "#E8B83A"},
+       {"name": "sax neck 16", "shape": "ball", "box": [[0.719, 1.4394, 0.7388], [0.741, 1.4613, 0.7607]], "colour": "#E8B83A"},
+       {"name": "sax neck 17", "shape": "ball", "box": [[0.7192, 1.4342, 0.7392], [0.7408, 1.4558, 0.7608]], "colour": "#E8B83A"},
+       {"name": "sax neck 18", "shape": "ball", "box": [[0.7193, 1.4285, 0.7393], [0.7407, 1.4499, 0.7607]], "colour": "#E8B83A"},
+       {"name": "sax neck 19", "shape": "ball", "box": [[0.7195, 1.4229, 0.7395], [0.7405, 1.4439, 0.7605]], "colour": "#E8B83A"},
+       {"name": "sax neck 20", "shape": "ball", "box": [[0.7196, 1.4172, 0.7396], [0.7404, 1.438, 0.7604]], "colour": "#E8B83A"},
+       {"name": "sax neck 21", "shape": "ball", "box": [[0.7197, 1.4115, 0.7397], [0.7403, 1.4321, 0.7603]], "colour": "#E8B83A"},
+       {"name": "sax neck 22", "shape": "ball", "box": [[0.7199, 1.4059, 0.7399], [0.7401, 1.4261, 0.7601]], "colour": "#E8B83A"},
+       {"name": "sax neck 23", "shape": "ball", "box": [[0.72, 1.4002, 0.74], [0.74, 1.4202, 0.76]], "colour": "#E8B83A"},
+       {"name": "sax mouthpiece", "shape": "round", "axis": [0, 1, 0], "box": [[0.716, 1.345, 0.736], [0.744, 1.41, 0.764]], "colour": "#1E1A1A"},
        {"name": "sax key rod", "shape": "box", "box": [[0.763, 1.512, 0.2], [0.77, 1.519, 0.64]], "colour": "#C9952A"},
        {"name": "sax key 1", "shape": "ball", "box": [[0.76, 1.489, 0.209], [0.782, 1.511, 0.231]], "colour": "#F4F1E6"},
        {"name": "sax key 2", "shape": "ball", "box": [[0.76, 1.489, 0.269], [0.782, 1.511, 0.291]], "colour": "#F4F1E6"},

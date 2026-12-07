@@ -17,12 +17,12 @@
 - **Walls, floor, skirting:** the house's pink walls and teal carpet (docs/style.md). The furniture keeps the game's own colours; the chest of drawers is painted from the room's `colours` (lilac with purple drawers and yellow pulls, like the door).
 - **Openings:**
   - upstairs hall: a doorway in the south wall, 1.96 m along, 0.90 m wide, 2.03 m high, with a real door (the shared doors part), round-topped like the arch, purple with brass-yellow knobs. It hangs from its east end and swings into the room, up to 100°, along the east wall: nothing stands in its sweep (the bed starts 1.9 m from the south wall, the jazz picture hangs above it).
-  - window: in the north wall, 0.85 m along, 1.60 m wide, sill at 0.90 m, 1.20 m high.
+  - window: in the north wall, 0.40 m along, 1.20 m wide, sill at 0.90 m, 1.20 m high. It sits west of the middle so its curtains end before the bedside table and the bed's headboard (they stood in front of the window's corner when it was 1.6 m wide).
 - **Where it sits in the house:** offset `[3.44, 0.6, 2.74]` (upstairs, 2.74 m up). South to the upstairs hall. The back middle, over the kitchen and the TV room.
 
 ## Layout
 
-The bed is in the north-east corner, its head against the window wall and its side against the east wall, with her pony picture over it. The bedside table and its lamp stand between the bed and the window; the chest of drawers is under the window, lower than the sill. The west wall is her music corner: the bookcase at its south end, the saxophone case leaning beside it, and the saxophone in its stand next to the music stand, which faces into the room so you play facing the bookcase. Her desk and its bench are at the north end of the west wall. The Jazz Fest poster is on the south wall, west of the door, and the Bleeding Gums Murphy picture on the east wall, between the door and the bed. The rug lies in the middle.
+The bed is in the north-east corner, its head against the window wall and its side against the east wall, with her pony picture over it. The bedside table and its lamp stand between the bed and the window, clear of the curtains; the chest of drawers is centred under the window, lower than the sill. The west wall is her music corner: the bookcase at its south end, the saxophone case leaning beside it, and the saxophone in its stand next to the music stand, which faces into the room so you play facing the bookcase. Her desk and its bench are at the north end of the west wall. The Jazz Fest poster is on the south wall, west of the door, and the Bleeding Gums Murphy picture on the east wall, between the door and the bed. The rug lies in the middle, between the music corner and the bed: its west edge is clear of the saxophone stand's foot and the desk bench.
 
 ## Props
 
@@ -42,11 +42,11 @@ The bed is in the north-east corner, its head against the window wall and its si
 | music stand | desk 1.15 m up | fixed | game |
 | desk | 1.1 × 0.58, top 0.64 m up (a child's desk) | fixed | game (the vanity table, without its mirror) |
 | desk bench | 0.45 × 0.45, seat 0.40 m up | fixed | game (the vanity's bench) |
-| window frame and curtains | 2.0 wide over the 1.6 m window | fixed | game |
-| rug | 1.5 × 1.9 | fixed, walked over | game |
+| window frame and curtains | 1.5 wide over the 1.2 m window | fixed | game |
+| rug | 1.25 × 1.9, a dusty rose | fixed, walked over | game, repainted |
 | pony picture, Bleeding Gums Murphy picture, Jazz Fest poster | 0.55, 0.42 and 0.6 wide | fixed | game |
 
-The game's furniture comes in its own proportions; each piece is fitted to a real size. The bedside table is stretched upward (the game's is a low box with a very tall lamp), and the lamp is a prop of its own so it sits at a real size on top. The vanity loses its tall mirror, which would have stood across the window. The saxophone is drawn from simple shapes: a body of two tubes, a round bow at the bottom, a bell tube and a flared bell with a dark mouth, the neck and crook, a black mouthpiece, a key rod and six pearl keys. All its plain shapes are joined into one carried thing. The game piece it starts from (the empty shelf by the game's vanity) is thrown away.
+The game's furniture comes in its own proportions; each piece is fitted to a real size. The bedside table is stretched upward (the game's is a low box with a very tall lamp), and the lamp is a prop of its own so it sits at a real size on top. The vanity loses its tall mirror, which would have stood across the window. The saxophone is drawn from simple shapes: a body of two tubes, a round bow at the bottom, a bell tube and a flared bell with a dark mouth, the neck rising from the body and bending round to the mouthpiece (a quarter circle of small overlapping balls, thinning toward the mouthpiece), a black mouthpiece, a key rod and six pearl keys. All its plain shapes are joined into one carried thing. The game piece it starts from (the empty shelf by the game's vanity) is thrown away.
 
 ## Interactive
 
@@ -71,9 +71,10 @@ None.
 
 ## Open questions
 
+- The game's rug is a hot pink that was the brightest thing in the room, so it is repainted a dusty rose (`#C9779F`, docs/style.md). Max may want another colour.
 - The room's colours are the house's pink and teal. The show's Lisa's room has its own look in some episodes; sample it from a still if Max wants it different.
 - The curtains are the game's tied-back drapes, fixed. They could be cloth like the kitchen's, but tied back they would lose their shape.
-- The saxophone is drawn from shapes. A CC0 model (with a licence entry in `models/`) would look rounder.
+- The saxophone is drawn from shapes. Its neck now bends round in a curve, but the body and bell are still two straight tubes. A CC0 model (with a licence entry in `models/`) would look rounder.
 - A light switch and a ceiling light: not in the approved list, so not built. The room is lit with the house.
 - The game's vanity drawers are drawn on, not real drawers. A desk drawer that slides would need a new box behind each front.
 - The dresser from the blockout became the chest of drawers under the window; the blockout's "vanity under the window" became the desk on the west wall, since its mirror would stand across the window.
