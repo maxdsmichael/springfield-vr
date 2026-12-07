@@ -14,6 +14,17 @@ The look is the classic show, seasons 3 to 8: flat colours and even ink lines. E
 | Sky through windows | `#8FC9F0` | until the yard exists |
 | Ink lines | `#1A1010` | near-black with a little warmth, never pure black |
 
+### Half bath
+
+| Where | Colour | Note |
+|---|---|---|
+| Floor tiles | `#F4F1E6` and `#7FC4C9` | off-white and teal, 0.2 m; the walls are the house's pink |
+| Toilet, sink | `#F4F1E6` | the same off-white as the tiles |
+| Taps, towel ring, paper holder | `#C9D1D6` | chrome |
+| Mirror | `#BFE3EE` | in a pale gold frame, `#F2E3B8` |
+
+Provisional, like the rest: the show never shows this room clearly.
+
 Props keep the game palette's colours unless a spec repaints them. These picks are provisional. Samples from clean season 3–8 frames should replace them, and a PR doing that is welcome.
 
 ## Lines
