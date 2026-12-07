@@ -26,11 +26,15 @@ func run(test: Node) -> void:
 	await _walk_in_and_out()
 	await _front_steps()
 	await _what_is_drawn()
+	await _no_sky_slabs()
+	await _from_the_street()
+	await _kept_in_the_yard()
 	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
 	await t._frames(10)
 
 
-# The start: on the front step, facing the front door from about 1.2 m, the bell push within a step.
+# The start: on the front step, facing the front door from about 1.2 m, the bell push near enough to
+# reach with a lean.
 func _start() -> void:
 	var house: House = t.app.house
 	t.app.player.spawn(house.spawn_at, house.spawn_yaw)
@@ -39,11 +43,15 @@ func _start() -> void:
 	t.check("you start on the front porch (%s)" % feet, t.app.house.view.rooms_at(feet + Vector3(0, 1.6, 0)) == ["front-porch"])
 	t.check("standing on the front step, level with the hall's floor (%.2f m)" % feet.y, absf(feet.y) < 0.03)
 	t.check("facing north, at the door", is_zero_approx(house.spawn_yaw))
-	t.check("1.2 to 1.5 m from the front door (%.2f m)" % (feet.z - FACE), feet.z - FACE > 1.15 and feet.z - FACE < 1.5 and absf(feet.x - 5.64) < 0.5)
+	var door: Door = t._holdable("front door", "front-hall")
+	if door:   # the door itself, set in its doorway on the hall's side
+		var leaf: float = ((door.part as Node3D).global_transform * (door.part as MeshInstance3D).get_aabb().get_center()).z
+		t.check("1.2 to 1.5 m from the front door (%.2f m), a metre from the wall (%.2f m)" % [feet.z - leaf, feet.z - FACE],
+				feet.z - leaf > 1.15 and feet.z - leaf < 1.5 and feet.z - FACE > 0.9 and absf(feet.x - 5.64) < 0.5)
 	var button: PushButton = t._button("moving doorbell button", ROOM)
 	if button:
 		var to_bell := Vector2(button.part.global_position.x - feet.x, button.part.global_position.z - feet.z).length()
-		t.check("the bell push is a short reach away (%.2f m)" % to_bell, to_bell < 1.4)
+		t.check("the bell push is a lean away (%.2f m)" % to_bell, to_bell < 1.15)
 
 
 # The bell push is outside, on the house front by the door's latch side. It rings the chime box inside
@@ -178,7 +186,7 @@ func _what_is_drawn() -> void:
 	t.add_child(camera)
 	camera.make_current()
 	door.set_angle(0.0)
-	camera.look_at_from_position(Vector3(5.9, 1.6, 6.68), Vector3(5.64, 1.2, 5.48))
+	camera.look_at_from_position(t.app.house.spawn_at + Vector3(0, 1.6, 0), Vector3(5.64, 1.2, 5.48))
 	await t._frames(3)
 	view.settle()
 	t.check("from the start, the porch is drawn", view.drawn.has("room " + ROOM))
@@ -193,3 +201,76 @@ func _what_is_drawn() -> void:
 	camera.queue_free()
 	await t._frames(2)
 	door.tidy()
+
+
+# A window's sky panel stands just outside the house wall. Out front, the porch is there, and the
+# panel would stand on the lawn: a blue slab in front of the house, whenever its room is drawn through
+# the open door. So the panels out there are hidden, and the porch's own glass is the view out.
+func _no_sky_slabs() -> void:
+	var view: RoomView = t.app.house.view
+	var porch: AABB = view.rooms.get(ROOM, AABB())
+	var hidden := []
+	var shown := []
+	for room: String in view.rooms:
+		if room == ROOM:
+			continue
+		for mi: MeshInstance3D in t.app.house.get_node(room).find_children("*", "MeshInstance3D", true, false):
+			if House.extras(mi).get("kind", "") == "sky" and porch.has_point(mi.global_transform * mi.get_aabb().get_center()):
+				(shown if mi.is_visible_in_tree() else hidden).append("%s %s" % [room, mi.name])
+	t.check("the sky panels of the front windows are hidden (%d: %s)" % [hidden.size(), ", ".join(hidden)], hidden.size() >= 5 and shown.is_empty())
+	var living: Array = t.app.house.get_node("living-room").find_children("sky*", "MeshInstance3D", true, false)
+	t.check("the living room's other window, on the west wall, keeps its panel", living.any(func(mi: Node3D) -> bool: return mi.is_visible_in_tree()))
+	var glass: Array = t.app.house.get_node(ROOM).find_children("glass*", "MeshInstance3D", true, false)
+	t.check("the porch's glass in the front windows is there (%d)" % glass.size(), glass.size() >= 6 and glass.all(func(mi: Node3D) -> bool: return mi.is_visible_in_tree()))
+	var door: Door = t._holdable("front door", "front-hall")
+	var camera := Camera3D.new()
+	camera.fov = 90.0
+	t.add_child(camera)
+	camera.make_current()
+	door.set_angle(deg_to_rad(95.0))
+	camera.look_at_from_position(Vector3(6.2, 1.6, 7.6), Vector3(4.6, 1.3, 4.2))   # on the step, the door open, looking in toward the living room
+	await t._frames(3)
+	t.check("on the step with the door open, the living room is drawn through the hall", view.drawn.has("room living-room"))
+	t.app.head.make_current()
+	camera.queue_free()
+	await t._frames(2)
+	door.tidy()
+
+
+# From the street, or leaning out over the edge of the yard, the eye is still on the porch: its box
+# reaches past the yard to the hedge across the street, and a step and a half past each side. Out of
+# every room's box, the app would draw every room at once.
+func _from_the_street() -> void:
+	var view: RoomView = t.app.house.view
+	for at: Vector3 in [Vector3(5.64, 1.6, 16.5), Vector3(5.64, 1.6, 21.0), Vector3(5.0, 1.4, 14.2), Vector3(-0.8, 1.4, 9.0), Vector3(11.1, 1.4, 9.0), Vector3(0.5, 1.4, 5.6)]:
+		t.check("an eye at %s is on the porch" % at, view.rooms_at(at) == [ROOM])
+	t.check("inside the house, the porch's box doesn't reach: not in the living room by its window", not ROOM in view.rooms_at(Vector3(2.1, 1.6, 4.9)))
+	var camera := Camera3D.new()
+	camera.fov = 90.0
+	t.add_child(camera)
+	camera.make_current()
+	camera.look_at_from_position(Vector3(5.64, 1.6, 16.5), Vector3(5.64, 2.4, 5.0))   # in the street, looking at the house
+	await t._frames(3)
+	var rooms: Array = view.drawn.keys().filter(func(k: String) -> bool: return k.begins_with("room "))
+	t.check("from the street, the door shut, only the porch is drawn (%s)" % ", ".join(rooms), rooms == ["room " + ROOM])
+	t.app.head.make_current()
+	camera.queue_free()
+	await t._frames(2)
+
+
+# The yard ends at the kerb: the stick walks you down the front walk and stops you there. You don't
+# walk out into the street.
+func _kept_in_the_yard() -> void:
+	var body: XRToolsPlayerBody = t.app.player.body
+	var stick := Stick.new()
+	body._movement_providers.append(stick)
+	t.app.player.spawn(Vector3(5.64, -0.33, 9.5), 0.0)   # on the front walk, facing the house
+	await t._frames(30)
+	stick.push = Vector2(0, -t.app.player.walker.max_speed)   # backwards, toward the street
+	for i in 300:
+		await t.app.get_tree().physics_frame
+	var at := body.global_position
+	t.check("walking toward the street, you stop at the kerb (you are at %s)" % at, at.z > 12.5 and at.z < 13.6 and absf(at.y + 0.33) < 0.05)
+	stick.push = Vector2.ZERO
+	body._movement_providers.erase(stick)
+	stick.free()
