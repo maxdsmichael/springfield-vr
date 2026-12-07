@@ -1,5 +1,5 @@
 """The living-room piano's notes, cut from the Salamander Grand Piano by tools/salamander_notes.py: every key
-has a note within a semitone, every note is there and credited, and the notes are at the right pitch."""
+has a note within a semitone, every note is there and credited, and every note is at its key's pitch."""
 import math
 import re
 import shutil
@@ -43,23 +43,37 @@ class PianoNotes(unittest.TestCase):
                  and f.stem not in {sn.name_of(r) for r in sn.recorded()} and f.stem != 'piano_lid_shut']
         self.assertEqual(stray, [], 'a piano note that tools/salamander_notes.py no longer makes')
 
-    def test_notes_are_in_tune(self):
-        """The pitch of a few notes, from their spectrum. A real piano is tuned a little sharp at the top and
-        flat at the bottom (stretched, as the ear likes it), so C7 may be a quarter of a semitone sharp."""
+    @staticmethod
+    def decoded(root):
+        raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(SOUNDS / f'{sn.name_of(root)}.ogg'), '-f', 'f32le', '-'],
+                             capture_output=True, check=True).stdout
+        return sn.np.frombuffer(raw, dtype=sn.np.float32).astype(sn.np.float64)
+
+    def test_every_note_is_in_tune(self):
+        """All 30 saved notes, A0 to C8, measured as tools/salamander_notes.py tuned them (cents_off: the
+        strongest partial). Some recordings were well out (C8 99 cents sharp, A0 24 flat), so this catches
+        the tuning being lost."""
+        if sn.np is None or not shutil.which('ffmpeg'):
+            self.skipTest('needs numpy and ffmpeg')
+        for root in sn.recorded():
+            cents = sn.cents_off(self.decoded(root), root)
+            self.assertLess(abs(cents), 5, f'{sn.name_of(root)} is {cents:+.0f} cents off')
+
+    def test_fundamentals_are_in_tune(self):
+        """A second, plainer look at the notes whose fundamental is strong enough to measure (A2 up to C8,
+        the top ones included): the strongest peak within a semitone of the key, over the first 0.3 s."""
         if sn.np is None or not shutil.which('ffmpeg'):
             self.skipTest('needs numpy and ffmpeg')
         np = sn.np
-        for root, within in ((45, 15), (57, 15), (60, 15), (69, 15), (72, 15), (84, 15), (96, 35)):   # A2 to C7: lower notes' fundamentals are too weak to measure
-            raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(SOUNDS / f'{sn.name_of(root)}.ogg'), '-f', 'f32le', '-'],
-                                 capture_output=True, check=True).stdout
-            x = np.frombuffer(raw, dtype=np.float32)[int(0.1 * sn.RATE):int(1.1 * sn.RATE)]   # past the hammer's thump
-            spectrum = np.abs(np.fft.rfft(x * np.hanning(len(x)), 16 * len(x)))
-            hz = np.fft.rfftfreq(16 * len(x), 1 / sn.RATE)
+        for root in (45, 57, 60, 69, 72, 84, 93, 96, 99, 102, 105, 108):
+            x = self.decoded(root)[int(0.01 * sn.RATE):int(0.3 * sn.RATE)]
+            spectrum = np.abs(np.fft.rfft(x * np.hanning(len(x)), 64 * len(x)))
+            hz = np.fft.rfftfreq(64 * len(x), 1 / sn.RATE)
             want = 440 * 2 ** ((root - 69) / 12)
-            near = (hz > want * 0.94) & (hz < want * 1.06)   # the strongest peak within a semitone
+            near = (hz > want * 0.94) & (hz < want * 1.06)
             got = hz[near][np.argmax(spectrum[near])]
             cents = 1200 * math.log2(got / want)
-            self.assertLess(abs(cents), within, f'{sn.name_of(root)}: {got:.1f} Hz, {cents:+.0f} cents from {want:.1f} Hz')
+            self.assertLess(abs(cents), 10, f'{sn.name_of(root)}: {got:.1f} Hz, {cents:+.0f} cents from {want:.1f} Hz')
             # and that peak is the note itself, not a lone overtone: it stands well above the spectrum's floor
             self.assertGreater(spectrum[near].max(), 20 * np.median(spectrum[(hz > 20) & (hz < 4000)]))
 

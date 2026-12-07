@@ -15,6 +15,10 @@ What it does to each of the 30 notes, so you can change it and run it again:
 - Plays it as a SoundFont player would: the recording, then its loop over and over, under the note's own
   hold-and-decay envelope from the SoundFont. So a note can be longer than its recording.
 - Mixes left and right to mono. The game plays it at the piano, in 3D, so stereo would be lost anyway.
+- Tunes it to its key. Some recordings are out: C8 is 99 cents sharp (nearly C#8), A7 39 cents sharp, and
+  A0 and C1 about 24 cents flat. The pitch is measured from the note's strongest partial (see cents_off),
+  and the note is played that much higher or lower, as a tape would be, so it lands on the exact pitch.
+  C8 ends up about 6 % slower, the others under 3 %, too little to hear as anything but the pitch.
 - Cuts the silence before the hammer strikes, and fades the end out over the last second or so. Low notes
   ring longer: 3.5 s up to A2, 3 s up to A4, 2.5 s up to D#6 and 2 s above.
 - Evens the notes out. Some recordings were struck harder than their neighbours, up to about 6 dB, so a
@@ -188,12 +192,59 @@ def play(sf: SoundFont, z: dict, seconds: float) -> np.ndarray:
     return x * 10 ** (db / 20)
 
 
-def note(sf: SoundFont, zones: list[dict], seconds: float) -> np.ndarray:
-    """A mono note, ready to level: both channels mixed, the silence before the strike cut, the end faded."""
-    x = np.mean([play(sf, z, seconds + 0.2) for z in zones], axis=0)
+def cents_off(x: np.ndarray, midi: int) -> float:
+    """How far a note is from its key's exact pitch, in cents (+ sharp). x starts at the strike.
+    It takes the strongest of the note's first six partials and divides by its number: the fundamental from
+    about A2 up, a higher partial in the bass, whose fundamental is weak. It listens from middle C up to the
+    first 0.3 s, which is what the ear goes by (the top notes rise a little in pitch as they fade), and below
+    it to the first second, which it needs to tell the bass's close partials apart. The window for the
+    fundamental reaches a little past a semitone either way, so a note recorded a semitone out would still
+    be found, and fail its test."""
+    seg = x[int(0.01 * RATE):int((0.3 if midi >= 60 else 1.0) * RATE)]
+    n = 16 * len(seg)
+    spectrum = np.abs(np.fft.rfft(seg * np.hanning(len(seg)), n))
+    hz = np.fft.rfftfreq(n, 1 / RATE)
+    want = 440 * 2 ** ((midi - 69) / 12)
+    best = (0.0, 0.0)   # (strength, cents)
+    for k in range(1, 7):
+        if k * want > RATE * 0.45:
+            break
+        width = 2 ** ((110 if k == 1 else 60) / 1200)   # partials above the first: well short of the next one
+        near = np.nonzero((hz > k * want / width) & (hz < k * want * width))[0]
+        i = near[np.argmax(spectrum[near])]
+        a, b, c = np.log(spectrum[i - 1:i + 2] + 1e-30)
+        f = hz[i] + 0.5 * (a - c) / (a - 2 * b + c) * (hz[1] - hz[0])   # between bins, from the peak's shape
+        if spectrum[i] > best[0]:
+            best = (spectrum[i], 1200 * math.log2(f / k / want))
+    return best[1]
+
+
+def retune(x: np.ndarray, cents: float, n: int) -> np.ndarray:
+    """n samples of x played cents higher (or lower, if negative), as a slower or faster tape would: the
+    note gets a touch longer or shorter too. Band-limited (windowed sinc), so the high notes stay clean."""
+    rate = 2 ** (cents / 1200)   # input samples read per output sample
+    cut = min(1.0, 1.0 / rate)   # reading faster: filter out what would fold back over the top
+    taps = np.arange(-31, 33)
+    xp = np.pad(x, (32, 32 + int(n * rate) + 64))
+    out = np.empty(n)
+    for s in range(0, n, 16384):   # in blocks, to keep memory small
+        pos = np.arange(s, min(n, s + 16384)) * rate
+        whole = np.floor(pos).astype(int)
+        t = taps[None, :] - (pos - whole)[:, None]   # each tap's distance from the point read
+        w = cut * np.sinc(cut * t) * (0.5 + 0.5 * np.cos(np.pi * np.clip(t / 32, -1, 1)))
+        out[s:s + len(pos)] = np.sum(xp[whole[:, None] + taps[None, :] + 32] * w, axis=1)
+    return out
+
+
+def note(sf: SoundFont, zones: list[dict], seconds: float, midi: int) -> np.ndarray:
+    """A mono note, ready to level: both channels mixed, the silence before the strike cut, tuned to its
+    key, the end faded."""
+    x = np.mean([play(sf, z, seconds * 1.1 + 0.2) for z in zones], axis=0)
     loud = np.nonzero(np.abs(x) > np.max(np.abs(x)) * 10 ** (-40 / 20))[0]
     first = max(0, loud[0] - int(RATE * 0.002))
-    x = x[first:first + int(RATE * seconds)]
+    # Some recordings are out of tune with their keys: C8 is nearly a semitone sharp, A7 a third of one,
+    # and the lowest notes are about a fifth of one flat. Each note is moved onto its key's exact pitch.
+    x = retune(x[first:], -cents_off(x[first:], midi), int(RATE * seconds))
     x[:int(RATE * 0.001)] *= np.linspace(0, 1, int(RATE * 0.001))
     fade = int(RATE * min(1.2, seconds * 0.4))
     x[-fade:] *= np.cos(np.linspace(0, math.pi / 2, fade)) ** 2   # a gentle curve, not a straight line
@@ -214,7 +265,7 @@ def main(path: Path) -> None:
     sf = SoundFont(path)
     if any(s['rate'] != RATE for s in sf.samples):
         sys.exit(f'expected every sample at {RATE} Hz')
-    notes = {root: note(sf, zones, seconds_for(root)) for root, zones in zones_for(sf).items()}
+    notes = {root: note(sf, zones, seconds_for(root), root) for root, zones in zones_for(sf).items()}
     # Even them out: some recordings were struck harder than their neighbours (middle C is about 6 dB
     # louder than the A below it), so a scale would jump. Each note goes onto a smooth curve fitted
     # across the keyboard, which keeps the piano's own balance of low and high.
