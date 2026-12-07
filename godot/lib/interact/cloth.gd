@@ -284,6 +284,16 @@ func can_take(_hand: XRController3D) -> bool:   # also out of the other hand
 	return true
 
 
+# The Grabber's quick first test (Holdable.far_from). A hanging cloth is measured to the sheet it
+# hangs in while a point is further than NEAR from it, so a ball round that sheet will do. Off its
+# rail, a rag could be anywhere: it is always measured.
+func far_from(point: Vector3, spread: float) -> bool:
+	if loose:
+		return false
+	var middle := _corner + (_across + _down) * 0.5
+	return point.distance_to(middle) - (_across.length() + _down.length()) * 0.5 - spread > maxf(within, NEAR)
+
+
 func _nearest(point: Vector3) -> int:
 	var best := _columns
 	var best_distance := INF

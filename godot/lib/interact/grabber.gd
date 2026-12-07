@@ -32,6 +32,7 @@ var _near := {}                             # hand -> the thing an open hand is 
 
 func _process(dt: float) -> void:
 	_clock += dt
+	var nearby := _nearby()
 	for c in hands:
 		if holding.has(c) and not is_instance_valid(holding[c].thing):   # the thing was removed while held
 			holding.erase(c)
@@ -41,12 +42,12 @@ func _process(dt: float) -> void:
 		if on and not _was.get(c, false):
 			_until[c] = _clock + WINDOW
 		if on and not holding.has(c) and _clock < _until.get(c, 0.0):
-			take(c, nearest(c))
+			take(c, nearest(c, nearby))
 		elif not on and holding.has(c):
 			release(c)
 		_was[c] = on
 		if not on and not holding.has(c):
-			var in_reach := nearest(c)
+			var in_reach := nearest(c, nearby)
 			if in_reach and in_reach != _near.get(c) and Hands.collision_hand(c):
 				Hands.buzz(c, 0.15, 0.02)
 			_near[c] = in_reach
@@ -60,17 +61,45 @@ func pulling_trigger(c: XRController3D) -> bool:
 
 
 # What this hand would take: of the things within reach, the highest priority, then the nearest.
-func nearest(c: XRController3D) -> Holdable:
+# It runs for each open hand every frame, over every holdable in the house, so it is kept cheap: the
+# hand's reach points are worked out once, and a quick test (Holdable.far_from) passes over anything
+# clearly out of reach before the exact measure. That test never skips a thing a hand could take.
+# `among`: the things to look at, if the caller has already narrowed them down (_nearby).
+func nearest(c: XRController3D, among = null) -> Holdable:
 	var best: Holdable = null
 	var best_distance := INF
-	for thing: Holdable in get_tree().get_nodes_in_group(Holdable.GROUP):
-		if (best and thing.priority < best.priority) or not thing.takeable(c):
+	var points := Hands.reach_points(c)
+	var middle: Vector3 = points[0]
+	var spread := 0.0   # every reach point is within this of `middle`
+	for p: Vector3 in points:
+		spread = maxf(spread, p.distance_to(middle))
+	for thing: Holdable in among if among != null else get_tree().get_nodes_in_group(Holdable.GROUP):
+		if (best and thing.priority < best.priority) or thing.far_from(middle, spread) or not thing.takeable(c):
 			continue
-		var d := Hands.reach(c, thing.distance)
+		var d := Hands.reach(c, thing.distance, points)
 		if d < thing.within and (d < best_distance or thing.priority > best.priority):
 			best_distance = d
 			best = thing
 	return best
+
+
+# The holdables any empty hand might reach this frame: one quick test for both hands together, so
+# each hand then looks at a handful of things instead of the whole house.
+func _nearby() -> Array:
+	var points := []
+	for c in hands:
+		if not holding.has(c):
+			points.append_array(Hands.reach_points(c))
+	if points.is_empty():
+		return []
+	var middle := Vector3.ZERO
+	for p: Vector3 in points:
+		middle += p
+	middle /= points.size()
+	var spread := 0.0
+	for p: Vector3 in points:
+		spread = maxf(spread, p.distance_to(middle))
+	return get_tree().get_nodes_in_group(Holdable.GROUP).filter(func(thing: Holdable) -> bool: return not thing.far_from(middle, spread))
 
 
 func take(c: XRController3D, thing: Holdable) -> void:

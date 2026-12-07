@@ -23,6 +23,10 @@ var measure: Callable        # optional: a behaviour's own reach, (point) -> met
 var allowed: Callable        # optional: a behaviour's own rule, (hand) -> bool, on top of can_take()
 var holder: XRController3D   # the hand holding it, or null. Only the Grabber sets this
 var _passing := []           # hands you see that hold it, or let go and are not yet clear: they don't push it
+var _frame: Node3D          # far_from's ball round what reach() measures to: the node it is in,
+var _centre: Vector3        # its middle in that node's space,
+var _radius := -1.0         # its radius in metres (-1: not measured yet),
+var _scale := 1.0           # and how much that node enlarges, at most: reach() measures in its units
 
 
 func _enter_tree() -> void:
@@ -37,6 +41,37 @@ func reach(point: Vector3) -> float:
 	var local := part.global_transform.affine_inverse() * point
 	var box := (part as MeshInstance3D).mesh.get_aabb() if part is MeshInstance3D else AABB()
 	return local.distance_to(local.clamp(box.position, box.end))
+
+
+# The node and the box that reach() measures to, in that node's own space. far_from uses them.
+# A kind that measures to something else overrides these, or far_from itself: a kind that
+# overrides reach() must say here what it measures to, or the Grabber may skip it.
+func _reach_frame() -> Node3D:
+	return part
+
+
+func _reach_box() -> AABB:
+	return (part as MeshInstance3D).mesh.get_aabb() if part is MeshInstance3D else AABB()
+
+
+# A quick first test for the Grabber, which looks at every holdable in the house for each open hand,
+# every frame. True when every point within `spread` metres of `point` is surely out of reach: further
+# than `within` from everything reach() measures to. It measures to a ball round that box, which costs
+# far less than reach(). It never says true for a thing a hand could take, so grabbing is unchanged.
+# A behaviour's own `measure` could be anything, so a thing with one is always measured.
+func far_from(point: Vector3, spread: float) -> bool:
+	if _radius < 0.0:   # measured once: a part's box and scale don't change
+		_frame = _reach_frame()
+		if _frame == null:
+			return false
+		var box := _reach_box()
+		var s := _frame.global_transform.basis.get_scale().abs()
+		_scale = maxf(maxf(s.x, maxf(s.y, s.z)), 1.0)
+		_centre = box.get_center()
+		_radius = box.size.length() * 0.5 * _scale
+	if measure.is_valid():
+		return false
+	return point.distance_to(_frame.global_transform * _centre) - _radius - spread >= within * _scale
 
 
 # Whether the thing is within `near` of a point in the world: what the fingers of the hand that

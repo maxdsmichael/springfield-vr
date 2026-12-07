@@ -42,6 +42,10 @@ func reach(point: Vector3) -> float:
 	return point.distance_to(part.global_position)
 
 
+func _reach_box() -> AABB:   # reach() measures to its middle (Holdable.far_from)
+	return AABB()
+
+
 # How far the hand has turned about the knob's axis since `_held`. It is the part of the hand's whole
 # turn that is about that axis, so it reads the same however the hand is held: level over an upright
 # tap handle, or thumb-up on a dial that faces you.

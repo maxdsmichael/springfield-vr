@@ -25,6 +25,8 @@ Behaviours              what is special about one prop: "needle down, play the t
 
 Everything about how grabbing *feels* is in this one file: how hard to squeeze, how near, how forgiving. Tune it there, never in a behaviour.
 
+The Grabber looks for something to take for every open hand, every frame, among all the holdables in the house (hundreds). So it does this cheaply. It works out where the hand reaches from once a frame, not once for each thing. Then a quick test, `far_from`, passes over everything clearly out of reach, and only the few things near a hand are measured exactly. The quick test never passes over a thing a hand could take, so grabbing feels the same. The hand's skeleton and its bones are found once and kept (`Hands.skeleton`), not searched for on every ask.
+
 A behaviour can pass a hand from one thing to another with `app.grabber.take(hand, thing)` and `app.grabber.release(hand)`. A sleeve sliding out of the album does this: the hand holds the sleeve-in-its-pocket, and when it comes free, the loose sleeve.
 
 A held thing that does something when you pull the trigger asks `app.grabber.pulling_trigger(hand)`, so no behaviour reads a controller itself. Lisa's saxophone plays this way. A hand holding the thing by its trigger alone has it pulled all the time. Tests swap in a fake with `app.grabber.trigger`, as they do the squeeze.
@@ -45,6 +47,7 @@ An open, empty hand feels a small tick when something comes within reach. A hand
 | `holder` | the hand holding it, or nothing. Only the Grabber sets this |
 | `reach(point)` | how far a point is from it. Default: from the box around the part |
 | `can_take(hand)` | may this hand take it now? Override for rules like "only while the lid is up" |
+| `far_from(point, spread)` | the Grabber's quick first test: is this thing surely out of reach? It measures to a ball round the box `reach` uses (`_reach_frame` and `_reach_box`). A kind that measures `reach` to something else says so there, or the Grabber may pass it over |
 
 | It sends | When |
 |---|---|
