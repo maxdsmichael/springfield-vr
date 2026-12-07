@@ -23,16 +23,16 @@
 
 ## Layout
 
-Coming in the front door, the stairs are on your right. The door hangs on its west side and swings into the hall, toward the west wall. On that wall, between the door and the living room arch, is a board of three coat pegs with a jacket on each. The doorbell's push is on the south wall just east of the door (by its latch, at 1.15 m), and the chime box hangs above it at 2 m. The side table stands against the west wall between the living room arch and the closet: it is only 42 cm wide, because the closet door sweeps the wall from 3.5 m on.
+Coming in the front door, the stairs are on your right. The door hangs on its west side and swings into the hall, toward the west wall. On that wall, between the door and the living room arch, is a board of three coat pegs with a coat on each. They are hung close and overlap, as coats on pegs do: the middle peg is longer, so the green coat hangs in front of the other two. The doorbell's push is on the south wall just east of the door (by its latch, at 1.15 m), and the chime box hangs above it at 2 m. The side table stands against the west wall between the living room arch and the closet: it is only 36 cm wide, because the arch's frame comes to 3.07 m and the closet door sweeps the wall from 3.5 m on. That leaves 7 cm between the table and the closet door's edge, at any angle.
 
 ## Props
 
 | Prop | Real size | Tag | From |
 |---|---|---|---|
 | front door | leaf 1.0 × 2.1, round top, brown, brass knobs and a thumb-turn deadbolt | opens | the shared doors part |
-| coat rack | board 1.0 m long, 10 cm tall, at 1.62 m; pegs 6.5 cm long, 34 cm apart | fixed | built from sizes (a game picture frame, painted wood, is the board) |
-| brown jacket, green coat, red jacket | 32 cm wide; hems at 1.0, 0.86 and 1.2 m | cloth (rags) | built from sizes |
-| side table | 0.42 × 0.32 × 0.74 | fixed | game (the little table by its front door), painted wood |
+| coat rack | board 1.07 m long, 10 cm tall, at 1.62 m; pegs 6.5 cm long (the middle one 11.5 cm), 31 cm apart, with a flat round end | fixed | built from sizes (a game picture frame, painted wood, is the board) |
+| brown jacket, green coat, red jacket | 50, 46 and 36 cm wide (a man's, a woman's, a boy's); hems at 0.95, 0.86 and 1.2 m | cloth (rags) drawn as coats | built from sizes |
+| side table | 0.36 × 0.32 × 0.74 | fixed | game (the little table by its front door), painted wood |
 | doorbell: bell push and chime box | plate 7 × 11 cm at 1.15 m; chime 28 × 15 cm with two brass tubes | opens | built from sizes (a game picture frame, painted brass, is the plate) |
 | banister, closet | | fixed / opens | house-shell branch |
 
@@ -40,7 +40,7 @@ Coming in the front door, the stairs are on your right. The door hangs on its we
 
 - **Front door** (shared doors part, no behaviour). Take it by its knob and swing it: it opens into the hall up to 100 degrees, which stops it short of the coats. Nearly shut, it latches with a click; swung hard, it creaks. Turn the thumb-turn above the knob a quarter and the shut door stays shut: the knob rattles. "Tidy the room" shuts and unlocks it.
 - **Doorbell** (`behaviours/doorbell.gd`). Push the button with a fingertip: the chime rings "ding" as it goes in and "dong" as it comes back out, like a real two-note chime. Hold it in and you hear only the ding. A thing thrown at the button rings it; one thrown at the chime box doesn't. The sound comes from the chime box. The behaviour does nothing between presses.
-- **Jackets** (shared cloth, `"cloth": "rag"` with a `"rail"`). Each hangs folded over its peg. Take one anywhere and it comes off with the hand; let go, it drops to the floor. Knocked hard, it falls off. "Tidy the room" hangs them back.
+- **Jackets** (shared cloth, `"cloth": "rag"` with a `"rail"` and `"look": "coat"`). Each hangs folded over its peg, with a coat drawn on its front: a collar, lapels, three buttons, sleeves and pockets. Take one anywhere and it comes off with the hand; let go, it drops to the floor. Knocked hard, it falls off. "Tidy the room" hangs them back.
 
 ## Easter eggs
 
@@ -49,11 +49,13 @@ None.
 ## Checks
 
 - Ceiling 2.4 to 2.5 m. Side table 0.68 to 0.80 m high. Doorbell plate 8 to 14 cm tall. Coat rack 0.9 to 1.1 m long.
-- Four cameras: from the south-west corner up the hall; from the far end of the hall back to the front door; from the living room arch to the coats and the door; from the middle of the hall to the front door, the doorbell and the chime.
+- Four cameras: from by the coats in the south-west corner up the hall; from the far end of the hall back to the front door; from the living room arch to the coats and the door; from the middle of the hall to the front door, the doorbell and the chime.
 
 ## Open questions
 
-- The jackets are plain coloured sheets: the cloth part draws a sheet in one colour with an inked edge. A jacket's look (collar, buttons down the front) would need the cloth part to draw a pattern, a shared change. Whose jackets they are (Homer's brown, Marge's green, Bart's red) is a guess.
+- The jackets are still flat sheets in outline: the cloth part now draws a coat on them (`"look": "coat"`, a small shared change), but their edges are straight, with no shoulders or sleeves standing out. Whose jackets they are (Homer's brown, Marge's green, Bart's red) is a guess.
+- The three jackets are soft bodies, simulated every physics frame, as all cloth is. On the PC, taking their soft bodies out changed the physics time by less than the noise (about 0.4 ms a frame either way, so well under 0.05 ms each). Not yet measured on the Quest.
+- The clay shots are drawn by Blender's line finder, which sometimes draws the east wall's hidden bottom edge through the side of the stairs (a stray line or two dashes on the wall under the stairs). It isn't in the app, whose lines are baked from the meshes. The second camera stands 5 cm further east, where it doesn't happen.
 - The doorbell's push is inside, because the front yard isn't built. When the yard is, it should move to the outside of the door frame.
 - The open front door shows a sky-coloured alcove until the front yard exists.
 - The closet door (house-shell) opens to 110 degrees about its west edge, which swings its free edge into the west wall past about 100 degrees. A cupboard door's swing is fixed at 110 in the build; a closet in a corner may want less.

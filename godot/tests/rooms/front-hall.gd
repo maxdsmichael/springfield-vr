@@ -1,5 +1,5 @@
 # The front hall's own test, run by tests/test_house.gd (see README.md here): the front door and its
-# deadbolt, the doorbell, and the jackets on their pegs.
+# deadbolt, the doorbell, the jackets on their pegs, and the side table clear of the closet door.
 extends RefCounted
 
 const ROOM := "front-hall"
@@ -8,8 +8,10 @@ const ROOM := "front-hall"
 func run(t: Node) -> void:
 	await _front_door(t)
 	await _doorbell(t)
+	_coats_look(t)
 	for jacket in ["moving jacket brown", "moving coat green", "moving jacket red"]:
 		await _jacket(t, jacket)
+	_closet_clears_table(t)
 
 
 # The front door: taken by its knob it swings open into the hall, and pushed nearly shut it latches.
@@ -124,3 +126,47 @@ func _jacket(t: Node, jacket: String) -> void:
 	rag.tidy()
 	await t._frames(30)
 	t.check("tidying hangs %s back on its peg (%.2f m off)" % [jacket, rag.out_of_place()], not rag.loose and rag.out_of_place() < 0.05)
+
+
+# The jackets are drawn as coats ("look": "coat"): ink down the middle of the front, where the buttons
+# do up, and none down the middle of the flap behind the peg. They are adult sizes, and the middle one
+# hangs on a longer peg, in front of the two it overlaps.
+func _coats_look(t: Node) -> void:
+	var rags := {}
+	for jacket in ["moving jacket brown", "moving coat green", "moving jacket red"]:
+		rags[jacket] = t._holdable(jacket, ROOM)
+		var rag: Cloth = rags[jacket]
+		if rag == null:
+			return
+		var picture: Image = rag._paint.get_shader_parameter("picture").get_image()
+		var front := (rag._flap + 1.0) / (rag._total - 1.0)
+		var at := func(u: float, v: float) -> Color: return picture.get_pixel(int(u * (picture.get_width() - 1)), int(v * (picture.get_height() - 1)))
+		var seam: Color = at.call(0.5, front + 0.7 * (1.0 - front))
+		var flap: Color = at.call(0.5, front * 0.5)
+		t.check("%s is drawn as a coat: a line down its front (%.2f) and a plain flap behind (%.2f)" % [jacket, seam.get_luminance(), flap.get_luminance()],
+			seam.get_luminance() < 0.15 and flap.get_luminance() > 0.15)
+	var brown: Cloth = rags["moving jacket brown"]
+	var green: Cloth = rags["moving coat green"]
+	var red: Cloth = rags["moving jacket red"]
+	t.check("the grown-ups' coats are 45-55 cm across, the boy's about 36 (%.2f, %.2f, %.2f m)" % [brown._across.length(), green._across.length(), red._across.length()],
+		brown._across.length() > 0.45 and green._across.length() > 0.43 and red._across.length() > 0.33)
+	t.check("the green coat hangs in front of the other two (%.3f m)" % (green._corner.x - brown._corner.x), green._corner.x - brown._corner.x > 0.03 and green._corner.x - red._corner.x > 0.03)
+
+
+# The closet door (from the house-shell branch) swings over the west wall. Wide open, it misses the
+# side table, with room to spare.
+func _closet_clears_table(t: Node) -> void:
+	var door: Hinge = t._holdable("closet door 1", ROOM)
+	var tables: Array = t.app.house.find_children("side table", "MeshInstance3D", true, false).filter(func(n: Node) -> bool: return t._in_room(n, ROOM))
+	t.check("the front hall has its closet door and its side table", door != null and tables.size() == 1)
+	if door == null or tables.is_empty():
+		return
+	var table: MeshInstance3D = tables[0]
+	var box: AABB = table.global_transform * table.get_aabb()
+	var gap := INF
+	for degrees in [60.0, 90.0, rad_to_deg(door.high)]:
+		door.set_angle(deg_to_rad(degrees))
+		var leaf: AABB = door.part.global_transform * (door.part as MeshInstance3D).get_aabb()
+		gap = minf(gap, box.position.z - leaf.end.z)   # the table is south of the door: larger z
+	door.tidy()
+	t.check("the closet door, swung right open, misses the side table by %.0f cm" % (gap * 100), gap > 0.04)
