@@ -46,7 +46,7 @@
      "fit": {"x": 1.12, "y": 0.36}, "rot": 180, "at": {"x": 0.62, "flush": "south"}},
     {"name": "bat", "tag": "grabbable", "material": "wood", "note": "Leaning on the wall, as in the game.",
      "source": {"game": [[[11.5, 12.8, 3.88], [11.95, 13.25, 4.9]]]}, "fit": {"z": 0.62}, "rot": 180, "at": {"x": 3.12, "y": 3.55}},
-    {"name": "chair", "tag": "fixed", "source": {"game": [[[11.6, 7.5, 3.85], [12.57, 8.75, 5.2]]]}, "fit": {"z": 0.86}, "at": {"x": 2.27, "y": 2.13}},
+    {"name": "chair", "tag": "fixed", "note": "The game's chair, narrowed to a kid's desk chair, about half a metre square.", "source": {"game": [[[11.6, 7.5, 3.85], [12.57, 8.75, 5.2]]]}, "fit": {"x": 0.5, "y": 0.48, "z": 0.86}, "at": {"x": 2.3, "y": 2.13}},
     {"name": "desk lamp", "tag": "fixed", "behaviour": "lamp", "note": "The game's clamp lamp. A push button on a little switch box on the desk lights its head.",
      "source": {"game": [[[13.0, 8.7, 4.77], [13.6, 9.4, 5.8]]]}, "fit": {"z": 0.5}, "at": {"x": 3.02, "y": 2.58, "z": {"bottom": 0.755}},
      "split": [{"name": "lamp shade", "pieces": true, "box": [[2.84, 2.37, 1.08], [3.1, 2.65, 1.27]]}],
@@ -66,10 +66,10 @@
      "add": [
        {"name": "moving toy box lid", "shape": "box", "box": [[2.13, 3.05, 0.46], [2.61, 3.89, 0.49]], "colour": "#3F8FD9",
         "hinge": {"line": [[2.13, 3.89, 0.49], [2.13, 3.05, 0.49]], "max": 100}},
-       {"name": "moving toy box lid star 1", "shape": "round", "axis": [0, 0, 1], "box": [[2.3, 3.2, 0.49], [2.44, 3.34, 0.494]], "colour": "#F2C230", "on": "moving toy box lid"},
-       {"name": "moving toy box lid star 2", "shape": "round", "axis": [0, 0, 1], "box": [[2.33, 3.6, 0.49], [2.45, 3.72, 0.494]], "colour": "#F2C230", "on": "moving toy box lid"},
-       {"name": "toy box star 1", "shape": "round", "axis": [1, 0, 0], "box": [[2.6, 3.2, 0.16], [2.604, 3.36, 0.32]], "colour": "#F2C230"},
-       {"name": "toy box star 2", "shape": "round", "axis": [1, 0, 0], "box": [[2.6, 3.56, 0.22], [2.604, 3.68, 0.34]], "colour": "#F4F1E6"},
+       {"name": "moving toy box lid star 1", "shape": "star", "axis": [0, 0, 1], "box": [[2.3, 3.2, 0.49], [2.44, 3.34, 0.494]], "colour": "#F2C230", "on": "moving toy box lid"},
+       {"name": "moving toy box lid star 2", "shape": "star", "axis": [0, 0, 1], "box": [[2.33, 3.6, 0.49], [2.45, 3.72, 0.494]], "colour": "#F2C230", "on": "moving toy box lid"},
+       {"name": "toy box star 1", "shape": "star", "axis": [1, 0, 0], "box": [[2.6, 3.2, 0.16], [2.604, 3.36, 0.32]], "colour": "#F2C230"},
+       {"name": "toy box star 2", "shape": "star", "axis": [1, 0, 0], "box": [[2.6, 3.56, 0.22], [2.604, 3.68, 0.34]], "colour": "#F4F1E6"},
        {"name": "toy ball", "shape": "ball", "box": [[2.4, 3.62, 0.051], [2.55, 3.77, 0.201]], "colour": "#F2C230", "loose": true, "material": "rubber"}
      ]},
     {"name": "tank", "tag": "grabbable", "material": "plastic", "note": "The game's toy tank, off the bookshelf, in the toy box.",
@@ -100,7 +100,7 @@
   ],
   "checks": {"ceiling": [2.4, 2.5],
              "sizes": {"bed": {"x": [1.9, 2.15], "y": [0.95, 1.15]}, "bookshelf": {"x": [1.0, 1.2], "z": [1.8, 2.3]}, "bedside table": {"z": [0.7, 1.0]},
-                       "chair": {"z": [0.8, 0.95]}, "skateboard": {"x": [0.75, 0.85], "y": [0.18, 0.23], "z": [0.07, 0.11]},
+                       "chair": {"x": [0.42, 0.58], "y": [0.42, 0.58], "z": [0.8, 0.95]}, "skateboard": {"x": [0.75, 0.85], "y": [0.18, 0.23], "z": [0.07, 0.11]},
                        "bat": {"z": [0.55, 0.7]}, "slingshot": {"z": [0.2, 0.3]}, "tank": {"x": [0.25, 0.35]}},
              "tops": {"desk top": [0.72, 0.78], "toy box north": [0.44, 0.5]}}
 }

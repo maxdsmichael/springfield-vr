@@ -107,7 +107,10 @@ func _physics_process(dt: float) -> void:
 			_rumble.play()
 	else:
 		_quiet()
-	if along == 0.0 and side == 0.0 and body.angular_velocity.length() < 0.05:
+	if along == 0.0 and side == 0.0 and absf(v.y) < STILL and body.angular_velocity.length() < 0.05:
+		# (not while it still drops or bounces: put to sleep on the step it lands, it would keep its fall)
+		body.linear_velocity = Vector3.ZERO
+		body.angular_velocity = Vector3.ZERO
 		body.physics_material_override = _wood   # at rest it is wood again, so a wake this misses can't send it gliding
 		body.sleeping = true   # come to rest: nothing more to do until something moves it
 		set_physics_process(false)

@@ -160,6 +160,33 @@ func _skateboard(t: Node) -> void:
 	t.check("let go just above the floor, it lands on its wheels and comes to rest (%.2f m/s)" % board.body.linear_velocity.length(),
 			board.body.global_basis.y.dot(Vector3.UP) > 0.95 and board.body.linear_velocity.length() < 0.05)
 
+	# Carried low and let go while the hand still moves west along its length: it rolls on by itself.
+	middle = board.body.global_transform * board.box.get_center()
+	await t._go(t.left, middle + Vector3(0, 0.4, 0))
+	await t._go(t.left, middle)
+	await t._grip(t.left, true)
+	t.check("a hand takes the skateboard again", board.holder == t.left)
+	await t._go(t.left, middle + Vector3(0.1, 0.03, 0), 10)   # just off the floor, ready to swing it west
+	var from: Vector3 = t.left.global_position
+	var swing_to: Vector3 = from + Vector3(-0.7, -0.01, 0)
+	var let_go := Vector3.ZERO
+	var speed_at_let_go := 0.0
+	for i in 30:
+		t.left.global_position = from.lerp(swing_to, (i + 1) / 30.0)
+		if i == 22:   # let go mid-swing, the hand still moving
+			t.squeezing[t.left] = false
+			let_go = board.body.global_position
+			speed_at_let_go = -board.body.linear_velocity.x
+		await t.get_tree().physics_frame
+	await t._go(t.left, t.left.global_position + Vector3(0, 0.5, 0.3), 10)
+	t.check("let go mid-swing, it leaves the hand moving west (%.2f m/s)" % speed_at_let_go, board.holder == null and speed_at_let_go > 0.4)
+	await t._frames(15)
+	var rumbled: bool = sk.on_wheels() and sk._rumble.playing
+	await t._frames(300)
+	var after := let_go.x - board.body.global_position.x
+	t.check("it lands on its wheels and rolls on west by itself (%.2f m past where it was let go), rumbling, then stops" % after,
+			after > 0.3 and rumbled and board.body.global_basis.y.dot(Vector3.UP) > 0.95 and board.body.linear_velocity.length() < 0.02)
+
 	# Set rolling west along its length: it rolls on, rumbling, and slows to a stop.
 	var start := _put_down(board, at(1.6, 1.95, 0.0), false)
 	await t._frames(10)

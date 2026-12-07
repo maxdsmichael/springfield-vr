@@ -39,13 +39,13 @@ The middle of the room, between the hall door and the window, stays open to walk
 | Bookshelf, with its books and toys | 1.12 m wide, 0.36 m deep | fixed | game (its tank, slingshot and bat taken off it) |
 | Desk: two pedestals of three drawers and a middle drawer, a wooden top | 0.65 m deep, 1.34 m long, top 0.755 m | built in | spec `cupboards` with `colours` |
 | Comic book, in the north pedestal's top drawer | 26 x 17 cm | grabbable | spec box |
-| Chair | 0.86 m tall | fixed | game |
+| Chair | 0.5 m deep, 0.48 m wide, 0.86 m tall | fixed | game, narrowed to a kid's chair |
 | Desk lamp, with a push button on its base | 0.5 m tall | lamp | game, button added |
 | Corkboard | 1.1 m wide | fixed | game |
 | Krusty poster | 0.95 m tall | fixed | game |
 | Rocket poster, drawn from scratch (`textures/poster_rocket.png`) | 0.7 m tall | fixed | game frame, `tools/draw_barts_posters.py` |
 | RAD poster, drawn from scratch (`textures/poster_rad.png`) | 0.9 m wide | fixed | game frame, `tools/draw_barts_posters.py` |
-| Toy box, red with a blue lid and yellow stars | 0.46 x 0.82 m, 0.49 m tall shut | opens | spec parts |
+| Toy box, red with a blue lid and yellow stars (`star` parts) | 0.46 x 0.82 m, 0.49 m tall shut | opens | spec parts |
 | Tank, slingshot, rubber ball, in the toy box | 0.3 m, 0.24 m, 15 cm | grabbable | game, game, spec |
 | Bat | 0.62 m | grabbable | game |
 | Skateboard, red with a yellow stripe, white wheels | 0.8 x 0.2 m | grabbable | spec parts |
@@ -55,14 +55,14 @@ The game's toy car (a flat cut-out) and football (half a ball) were left out. It
 ## Interactive
 
 - **Desk drawers.** Each of the seven drawers slides out three quarters of its depth and pulls itself shut when pushed nearly closed (built-in cupboard drawers). The comic book in the north pedestal's top drawer rides out with it and can be taken out and read.
-- **Toy box** (`behaviours/toy_chest.gd`). Lift the lid by its front edge: it creaks. Push it back past upright (86°) and it tips back to rest against its stop at 100°. Let go lower, or knock it, and it falls shut, faster and faster, with a hollow thud and a rattle of toys, louder the further it fell. It works only while the lid falls.
+- **Toy box** (`behaviours/toy_chest.gd`). Lift the lid by its front edge: it creaks. Push it back past upright (86°) and it tips back to rest against its stop at 100°, leaning a little over the bed's foot, clear of the footboard (seen in a dev shot, 2026-12-07). Let go lower, or knock it, and it falls shut, faster and faster, with a hollow thud and a rattle of toys, louder the further it fell. It works only while the lid falls.
 - **Toys.** The tank, the slingshot and the rubber ball lie loose in the box and can be taken out, carried and thrown.
-- **Skateboard** (`behaviours/skateboard.gd`). Pick it up and carry it like anything. Set it down moving, or drop it on its wheels as you walk, and it rolls on along its length, rumbling, slowing gently until it stops or hits something. Its wheels grip sideways, so pushed across it barely moves. Upside down or on its edge it is a plank of wood and slides to a stop. It does nothing while it lies still. The wheels don't visibly spin.
+- **Skateboard** (`behaviours/skateboard.gd`). Pick it up and carry it like anything. Set it down moving, or let go of it low as your hand swings along its length, and it rolls on along its length, rumbling, slowing gently until it stops or hits something. Its wheels grip sideways, so pushed across it barely moves. Upside down or on its edge it is a plank of wood and slides to a stop. It does nothing while it lies still. The wheels don't visibly spin.
 - **Desk lamp.** Press the red button on its base: the shade glows. Press again: off. It doesn't light the room.
 - **Bat.** Grabbable, leaning in the corner.
 - **Closet.** Its door swings, as before.
 
-The room test is `godot/tests/rooms/barts-room.gd`: it pulls the drawers and takes the comic, lifts and drops the lid, pushes it open, knocks it shut, takes out each toy, carries, drops, rolls, pushes and flips the skateboard, takes the bat, switches the lamp and opens the closet, then tidies the room and checks it all went home.
+The room test is `godot/tests/rooms/barts-room.gd`: it pulls the drawers and takes the comic, lifts and drops the lid, pushes it open, knocks it shut, takes out each toy, carries, drops, swings and lets go of, rolls, pushes and flips the skateboard, takes the bat, switches the lamp and opens the closet, then tidies the room and checks it all went home.
 
 ## Easter eggs
 
@@ -70,7 +70,7 @@ None yet.
 
 ## Checks
 
-- Ceiling 2.4 to 2.5 m. Bed 1.9 to 2.15 m long and 0.95 to 1.15 m wide. Bookshelf 1.0 to 1.2 m wide and 1.8 to 2.3 m tall. Bedside table 0.7 to 1.0 m tall. Chair 0.8 to 0.95 m. Skateboard 0.75 to 0.85 m long, 18 to 23 cm wide, 7 to 11 cm tall. Bat 0.55 to 0.7 m. Slingshot 20 to 30 cm. Tank 25 to 35 cm.
+- Ceiling 2.4 to 2.5 m. Bed 1.9 to 2.15 m long and 0.95 to 1.15 m wide. Bookshelf 1.0 to 1.2 m wide and 1.8 to 2.3 m tall. Bedside table 0.7 to 1.0 m tall. Chair 0.42 to 0.58 m deep and wide, 0.8 to 0.95 m tall. Skateboard 0.75 to 0.85 m long, 18 to 23 cm wide, 7 to 11 cm tall. Bat 0.55 to 0.7 m. Slingshot 20 to 30 cm. Tank 25 to 35 cm.
 - Desk top 0.72 to 0.78 m up; toy box top 0.44 to 0.5 m.
 - Shots: from the door, from the north-east corner, from the south-west corner, and from the window to the door.
 
