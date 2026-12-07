@@ -1,6 +1,6 @@
 # Room sheet: Stairwell and landing
 
-**Status:** draft (the shell is built; nothing is in it yet)
+**Status:** draft (the shell and the banister are built; nothing else is in it yet)
 
 This sheet is a starting point. The size and the openings are what the shell is built with, so the whole house can be walked. Everything else is for whoever takes the room.
 
@@ -21,7 +21,7 @@ None yet. Add an episode name and timestamp for a clean view of the top of the s
 
 ## Layout
 
-The stairs arrive at the north end of the hole and you step off into the upstairs hall. The landing beside them is a dead end that looks over the stairs. A half wall 0.9 m high runs along the hole, so nobody walks or leans off the landing. A china cabinet at the top of the stairs.
+The stairs arrive at the north end of the hole and you step off into the upstairs hall. The landing beside them is a dead end that looks over the stairs. A banister 0.9 m high runs along the hole, so nobody walks or leans off the landing: a rail on square balusters between two newel posts, lilac as on the show (`railings` in the spec). A china cabinet at the top of the stairs.
 
 ## Props
 
@@ -45,6 +45,5 @@ None yet.
 
 ## Open questions
 
-- On the show the landing has a railing with balusters, not a half wall. It needs to stay solid to the body (a box with `"wall": true`), or leaning over it drops you down the stairwell.
 - Skirting runs along the walls over the hole, where there is no floor.
-- The top of the stairs does not look like the show yet (headset walkthrough, 2026-12-06): compare it with a still before the banister is built.
+- On the show the flight's own banister comes up to meet the landing's at one newel post. Here the flight's rail ends at the ceiling below.

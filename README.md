@@ -43,7 +43,7 @@ Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)
 | [Kitchen](rooms/kitchen/sheet.md) | ✅ | ✅ | ✅ | 🔶 | 🔶 | Sink, dishwasher, stove knobs, insides of the cupboards and the fridge |
 | [Living room](rooms/living-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Dining room](rooms/dining-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Front hall and stairs](rooms/front-hall/sheet.md) | ✅ |  |  |  |  | A design sheet; a banister |
+| [Front hall and stairs](rooms/front-hall/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Kitchen hallway](rooms/kitchen-hallway/sheet.md) | ✅ |  |  |  |  | A design sheet; the basement stairs |
 | [Half bath](rooms/half-bath/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Rumpus room](rooms/rumpus-room/sheet.md) | ✅ |  |  |  |  | A design sheet. The classic pink version |
@@ -57,7 +57,7 @@ The stairs in the front hall lead up to them.
 | Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
 |---|:-:|:-:|:-:|:-:|:-:|---|
 | [Upstairs hall](rooms/upstairs-hall/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Stairwell and landing](rooms/stairwell/sheet.md) | ✅ |  |  |  |  | A design sheet; a railing in place of the half wall |
+| [Stairwell and landing](rooms/stairwell/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Homer and Marge's bedroom](rooms/parents-bedroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Homer and Marge's bathroom](rooms/parents-bathroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Bart's room](rooms/barts-room/sheet.md) | ✅ |  |  |  |  | A design sheet |

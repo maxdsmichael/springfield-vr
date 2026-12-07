@@ -35,7 +35,7 @@ Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)
 | [Kitchen](rooms/kitchen/sheet.md) | ✅ | ✅ | ✅ | 🔶 | 🔶 | Sink, dishwasher, stove knobs, insides of the cupboards and the fridge |
 | [Living room](rooms/living-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Dining room](rooms/dining-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Front hall and stairs](rooms/front-hall/sheet.md) | ✅ |  |  |  |  | A design sheet; a banister |
+| [Front hall and stairs](rooms/front-hall/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Kitchen hallway](rooms/kitchen-hallway/sheet.md) | ✅ |  |  |  |  | A design sheet; the basement stairs |
 | [Half bath](rooms/half-bath/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Rumpus room](rooms/rumpus-room/sheet.md) | ✅ |  |  |  |  | A design sheet. The classic pink version |
@@ -49,7 +49,7 @@ The stairs in the front hall lead up to them.
 | Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
 |---|:-:|:-:|:-:|:-:|:-:|---|
 | [Upstairs hall](rooms/upstairs-hall/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Stairwell and landing](rooms/stairwell/sheet.md) | ✅ |  |  |  |  | A design sheet; a railing in place of the half wall |
+| [Stairwell and landing](rooms/stairwell/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Homer and Marge's bedroom](rooms/parents-bedroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Homer and Marge's bathroom](rooms/parents-bathroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
 | [Bart's room](rooms/barts-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
@@ -150,10 +150,12 @@ Work that isn't a room:
 - [x] Stairs between floors, built from a room spec ([room-spec.md](docs/room-spec.md#stairs)). The stick walks you up them ([decision R7](docs/decisions.md)). The front hall has the first flight
 - [x] Openings wider than an arch (`"type": "square"`), and holes in floors and ceilings for stairwells
 - [ ] Stairs down to the basement, from the kitchen hallway
-- [ ] Handrails and banisters; stairs with a turn or a landing
+- [x] Banisters: `railings` in a room spec ([room-spec.md](docs/room-spec.md))
+- [ ] Stairs with a turn or a landing
 - [x] Fingers that wrap round whatever is held, as far as its width lets them: a glass, a handset ([interactions.md](docs/interactions.md))
 - [ ] The hand turns to suit what it takes (fingers round a glass, not along it), and settles onto doors and handles as it does onto loose things
-- [ ] The upstairs rooms feel small in the headset: check their sizes against the show, then give each its basic furniture
+- [x] Bart's and Lisa's rooms felt small in the headset: they are now as wide as the plan draws them, with their first furniture blocked out
+- [ ] The other upstairs rooms get their basic furniture
 - [ ] The gym gets the parts it lacks: a button, a knob, a swinging thing, cloth and a tap ([interactions.md](docs/interactions.md))
 - [ ] Colours for rooms that are not pink: sampled from the show into [docs/style.md](docs/style.md)
 - [ ] Tested and tuned on PC VR
