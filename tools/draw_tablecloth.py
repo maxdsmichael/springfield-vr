@@ -1,8 +1,9 @@
 # Run: python tools/draw_tablecloth.py        (writes rooms/dining-room/textures/tablecloth.png)
 # The game's dining tablecloth is a 256x128 texture drawn for a table 3.8 m long. Our table is 1.8 m,
 # so its wavy hem came out squeezed to a blurry zigzag, worst on the short ends, which use the same strip
-# of the picture. This redraws it sharp at 2048x1024, laid out like the original so the cloth's existing
-# mapping fits: plain cream everywhere, and the two wavy ink lines of the hem along the bottom strip
+# of the picture. This redraws it sharp at 1024x1024, laid out like the original so the cloth's existing
+# mapping fits (square, not wide: the short ends squeeze the picture sideways, and a wide picture there is
+# blurred from across the room, so the hem lines blur with it): plain cream everywhere, and the two wavy ink lines of the hem along the bottom strip
 # (from 4.5% to 23% up the picture), with fewer, wider waves so they look right once squeezed.
 import math
 import os
@@ -10,10 +11,10 @@ import random
 from PIL import Image, ImageDraw
 
 S = 2                                   # draw at double size, then shrink for smooth edges
-W, H = 2048 * S, 1024 * S
+W, H = 1024 * S, 1024 * S
 CREAM, INK = '#FEF2BE', '#201C18'       # the game's cloth colour and its ink
-LINE = 6 * S                            # about a centimetre wide on the cloth
-WAVES = 7                               # across the strip: about 0.28 m each on the long sides, 0.15 m on the ends
+LINE = 10 * S                           # about 1.7 cm wide on the cloth: thick enough to stay a line from across the room
+WAVES = 5                               # across the strip: about 0.33 m each on the long sides, 0.17 m on the ends
 rng = random.Random(7)
 
 im = Image.new('RGB', (W, H), CREAM)
