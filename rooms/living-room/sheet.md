@@ -71,9 +71,6 @@ None yet.
 
 ## Sounds
 
-- `piano_c2`: a low piano C, for the bottom keys. Made by tools/sounds/living-room.py.
-- `piano_c6`: a high piano C, for the top keys. Made by tools/sounds/living-room.py.
+- `piano_a0` to `piano_c8`: the piano's notes, every third key, from a real grand piano (the Salamander Grand Piano, CC BY 3.0). Cut by tools/salamander_notes.py. Each key plays the nearest, a semitone up or down at most.
 - `piano_lid_shut`: the piano lid falling shut, a wooden knock and the strings humming. The knock is now a Kenney recording (`godot/sounds/CREDITS.md`); the strings' hum is still made from scratch.
 - `mantel_clock_tick`: the mantel clock's quiet tick. Now a Kenney recording (`godot/sounds/CREDITS.md`).
-
-The middle keys use the existing `note_piano` (C4).
