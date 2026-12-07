@@ -1,49 +1,84 @@
 # Room sheet: Homer and Marge's bedroom
 
-**Status:** draft (the shell and its door to the hall are built; nothing else is in it yet)
+**Status:** built (the furniture, the bedside lamps, the alarm clock, the dresser's and the vanity's drawers, the closet's sliding doors and the curtains all work)
 
-This sheet is a starting point. The size and the openings are what the shell is built with, so the whole house can be walked. Everything else is for whoever takes the room.
+Approved as bullets by Max on 2026-12-06: a bed, bedside tables with lamps that switch on, an alarm clock with a button, a dresser with drawers that slide out, closet doors, Marge's vanity, cloth curtains.
 
 ## References
 
-None yet. Add an episode name and timestamp for a clean view of the room.
+- Josh Weinstein's staff floor plan (upstairs) for where the room sits: the front of the house, at the west end, beside their bathroom.
+- The show, seasons 3 to 8: the bed with its headboard against the wall between two bedside tables with lamps, Homer's alarm clock on his side, Marge's vanity with its round mirror.
+- The game's own bedroom, which supplies the bed, the bedside tables and lamps, the vanity's mirror and stool, the things on the vanity, the hairbrush and the pelmets over the windows.
 
 ## Size and shell
 
-- **Room:** 4.2 m west to east by 5.6 m south to north, 23.5 m². A master bedroom is about 4 x 4.5 m or more, so this is right; it sits over the living room (same west, south and east walls) and runs on over the TV room's south end. Kept in the size pass (2026-12-07).
+- **Room:** 4.2 m west to east by 5.6 m south to north, 23.5 m². A master bedroom is about 4 x 4.5 m or more, so this is right; it sits over the living room (same west, south and east walls) and runs on over the TV room's south end. Kept from the size pass (2026-12-07).
 - **Ceiling:** 2.44 m.
-- **Walls, floor, skirting:** the house's pink walls and teal carpet from docs/style.md, until this room's own colours are sampled from the show.
-- **Openings:**
-  - upstairs hall: a doorway in the east wall, 4.44 m along, 0.90 m wide, 2.03 m high, with a real door (the shared doors part), round-topped like the arch, purple (`hall door`, the same purple as Bart's closet door and Lisa's drawers) with brass-yellow knobs (`hall knob`, like Bart's closet knob) that stand out against the door and the pink walls, in a frame of the skirting colour. It hangs from its north end and swings into the room, up to 95° (100° would bring its knob to the north wall). It makes `upstairs hall door`, `upstairs hall knob`, `upstairs hall knob beyond` (the hall's side) and `upstairs hall frame`. Added in the size pass (2026-12-07): the opening was a plain arch called `door`.
+- **Walls, floor, skirting:** the house's pink walls and teal carpet from docs/style.md. The furniture keeps the game's own colours: blue carcasses (`cabinet` #4F6AA8, `kick` #3B4F80), orange drawer fronts (`door` #D9782A) and navy knobs (`knob` #2C3A63), sampled from the game's dresser and vanity.
+- **Openings** (unchanged from the size pass):
+  - upstairs hall: a doorway in the east wall, 4.44 m along, 0.90 m wide, 2.03 m high, with a real door (the shared doors part), round-topped like the arch, purple (`hall door`) with brass-yellow knobs (`hall knob`), in a frame of the skirting colour. It hangs from its north end and swings into the room, up to 95° (100° would bring its knob to the north wall). It makes `upstairs hall door`, `upstairs hall knob`, `upstairs hall knob beyond` (the hall's side) and `upstairs hall frame`. Wide open it lies along the north wall, east of the vanity.
   - bathroom door: a doorway in the north wall, 1.00 m along, 0.90 m wide, 2.03 m high. Its door is declared by their bathroom and swings into it, so this side keeps a plain arch.
-  - window: a window in the south wall, 1.30 m along, 1.60 m wide, sill at 0.90 m, 1.20 m high
-  - side window: a window in the west wall, 1.60 m along, 1.40 m wide, sill at 0.90 m, 1.20 m high
+  - window: a window in the south wall (the front of the house), 1.30 m along, 1.60 m wide, sill at 0.90 m, 1.20 m high.
+  - side window: a window in the west wall, 1.60 m along, 1.40 m wide, sill at 0.90 m, 1.20 m high.
 - **Where it sits in the house:** offset `[0, -5.24, 2.74]` (upstairs, 2.74 m up). East to the upstairs hall, north to their bathroom. The west end of the floor, at the front, over the living room.
 
 ## Layout
 
-The bed against the west wall, a dresser under the front window, an armchair. The closet is between the bedroom and their bathroom.
+The bed's head is against the east wall (the hall wall), between the two bedside tables, so neither window is behind it and the curtains hang free. Homer's table is the north one, nearer the door, with the alarm clock; Marge's is the south one. The double dresser stands under the front window, low enough (0.81 m) to clear the sill. Marge's vanity is on the north wall between the bathroom doorway and the hall door, which swings open past its east end with 10 cm to spare. The closet fills the north-west corner: 0.62 m deep, its doorway 2.15 m wide along the west wall, north of the side window. The floor between the bed's foot and the closet is clear, so you walk in from the hall, past the vanity, to the bathroom or round the bed.
 
 ## Props
 
-None yet.
-
 | Prop | Real size | Tag | From |
 |---|---|---|---|
+| bed | 1.65 × 2.15 m over its frame (a queen mattress), mattress top 0.56 m, posts 1.12 m | fixed | game, made a real size |
+| bedside table north (Homer's), with its lamp | table 0.45 × 0.55 × 0.59, lamp 0.62 tall | opens (the lamp) | game |
+| bedside table south (Marge's) | 0.45 × 0.55 × 0.59 | fixed | game |
+| bedside lamp south | 0.38 across, 0.62 tall | opens | game (its dresser lamp) |
+| alarm clock | 0.14 × 0.08 × 0.09, on Homer's table | opens | built from sizes; the game has none |
+| dresser | two chests of three drawers side by side, 1.54 × 0.52 × 0.81 | opens | built from sizes, in the game dresser's colours |
+| socks, undershirt (in the dresser's top drawers) | 0.10 × 0.07 × 0.05, 0.27 × 0.24 × 0.04 | grabbable | built from sizes |
+| hairbrush (on the dresser) | 0.22 long | grabbable | game |
+| vanity | 1.19 × 0.47, top at 0.75 m; two pedestals of three drawers and a shallow middle drawer over the knee space | opens | built from sizes, in the game vanity's colours |
+| vanity mirror | 0.70 across | fixed | game |
+| vanity stool | seat 0.46 m | grabbable | game |
+| perfume, tissue box, lipstick (on the vanity), comb (in its middle drawer) | 0.12, 0.12, 0.075 tall | grabbable | game; the comb built from sizes |
+| closet | 2.15 m wide doorway, 0.62 m deep, two sliding doors 1.1 × 2.03 | opens | walls built from sizes; its casing is the game's picture frame from over the bed, stretched |
+| clothes in the closet: three green dresses, three white shirts, a rail and a shelf | | fixed | built from sizes |
+| front curtains, side curtains, each under a pelmet | panels 0.50 and 0.40 wide, rod to just below the sill | opens (cloth) | the game's pelmets; the curtains drawn from sizes |
+
+The game's bedroom is about one and a half times real size, and its furniture is fat for its height. The bed, tables and lamps are fitted to real sizes on each axis. The game dresser's and vanity's drawers are only drawn on, so both are drawn from sizes in the game's colours, where every drawer is a real one. Things on a top sit on it, not in it.
 
 ## Interactive
 
-Nothing yet.
+- **Bedside lamps** (behaviour `lamp`): a little brass ball hangs on a chain under each shade, on the side toward the pillows, about 0.78 m up. Hook a finger over it and pull down: it clicks, and the shade and bulb glow. Pull again and it goes out. Something thrown at the chain works it too.
+- **Alarm clock** (behaviour `alarm_clock`, `godot/behaviours/alarm_clock.gd`): red figures on its dark face show the real time, as "7:05", facing the pillows. Push the cream bar on top: it clicks and the alarm goes off, beep-beep-beep-beep, the figures flashing. Push it again while it rings and it snoozes: it goes quiet, the face says "ZZZ" for a moment, and a minute later it rings again. Left alone it gives up after 20 seconds. Something thrown at the bar pushes it. "Tidy the room" quiets it and forgets the snooze.
+- **Dresser and vanity drawers** (cupboards with `drawers`, the shared slide part): take a drawer by its front and pull; it comes out three quarters of its depth and stays, and pushed nearly shut it closes itself with a bump. Homer's socks and undershirt lie in the dresser's top drawers and Marge's comb in the vanity's middle drawer; they ride out with the drawer and can be taken out.
+- **Closet** (two `slide` parts): each door slides along the closet's front, past the other, up to 1 m: the south one north, the north one south. A hand takes it anywhere. Behind them the dresses and shirts hang on the rail. The casing round the doorway keeps the walking body out of the closet.
+- **Curtains** (cloth `curtain`): two at each window, hanging from under a pelmet to just below the sill and above the dresser. Push them, or take a hem and draw them aside: they gather on their rail and stay. "Tidy the room" hangs them straight.
+- **Things to pick up:** the vanity stool, the perfume (glass: it breaks if thrown down hard), the tissue box, the lipstick, the comb, the hairbrush, the socks and the undershirt. "Tidy the room" puts them all back, whole.
+- **Hall door:** the shared door, unchanged from the size pass. Its swing is kept clear: the vanity ends 10 cm short of it wide open, and the north bedside table is out of its reach.
 
 ## Easter eggs
 
-None yet.
+None: the bullets name none.
 
 ## Checks
 
-- Ceiling 2.4 to 2.5 m.
-- Two camera spots for now: from the south-west corner and from the north-east corner. Add two more once there is furniture.
+- Bed 2.0 to 2.3 m long, 1.5 to 1.8 m wide, 1.0 to 1.3 m to the top of its posts. Bedside tables with Homer's lamp 1.1 to 1.35 m, Marge's table 0.55 to 0.65 m, her lamp 0.55 to 0.7 m. Dresser top 0.78 to 0.86 m, vanity top 0.72 to 0.78 m, stool 0.40 to 0.50 m, mirror 0.6 to 0.8 m, hairbrush 0.18 to 0.28 m long. Ceiling 2.4 to 2.5 m.
+- Four camera spots: from the dresser looking north-east over the bed to the vanity and the hall door; from by the hall door looking south-west to the dresser, the windows and the closet; from by the closet looking east at the bed between its tables; from the bed's foot looking north-west at the closet and the vanity.
+- The room's test (`godot/tests/rooms/parents-bedroom.gd`) pulls both lamp chains, sets the alarm off, snoozes it and lets the snooze run out, pulls drawers of the dresser and the vanity (and what lies in them rides out), slides both closet doors, takes and draws a curtain, picks up the stool and the small things, throws the perfume, swings the hall door wide past the vanity, and tidies.
 
 ## Open questions
 
-- The closet is not built: it takes its space from this room's north end.
+- The game's bedroom also has a purple armchair, framed pictures of the children over the bed and a waste bin by the vanity. The bullets don't name them, so they aren't built. The south-west corner, by the dresser and the side window, has room for the armchair.
+- No ceiling light or light switch: the bullets name none, and the bedside lamps glow without lighting the room (as every lamp does).
+- The closet doors are the upstairs doors' purple, so they read as doors rather than furniture. The show's closet, if it is ever seen clearly, may say otherwise.
+
+## Sounds
+
+| Name | What it is | Made by |
+|---|---|---|
+| `alarm_clock_buzz` | the alarm's beeper: four short beeps and a pause, one second, looped while it rings | tools/sounds/parents-bedroom.py |
+| `alarm_clock_click` | the snooze bar's plastic click | tools/sounds/parents-bedroom.py |
+
+The lamps use the shared `lamp_click`, the drawers and closet doors the shared `slide_knock` and `slide_shut`, and the perfume the shared `break_glass`.

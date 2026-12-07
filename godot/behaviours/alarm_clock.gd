@@ -1,0 +1,166 @@
+# Behaviour "alarm_clock": a bedside clock radio with red figures that show the real time, and a snooze
+# bar on top.
+#
+# How it feels: the figures glow red on the clock's dark face, the time on the system clock, as
+# "7:05". Push the bar on top and it clicks: the alarm goes off, beep-beep-beep-beep, and the figures
+# flash. Push it again while it rings and it snoozes: it goes quiet, the face says "ZZZ" for a moment,
+# and a minute later it rings again, as a snoozed alarm does. Left ringing, it gives up by itself after a
+# while. Anything thrown at the bar pushes it too.
+#
+# What the spec gives the prop (rooms/parents-bedroom/spec.json):
+#   "alarm clock face"            a thin dark part on the front: the figures are drawn on it
+#   "alarm clock body"            the box behind the face, so the clock knows which way the face looks
+#   "moving alarm clock button"   a part with a "button": the snooze bar
+# Between times it does no work: a timer looks at the system clock once a second, and only while it
+# rings does it flash and beep.
+extends Node3D
+
+const RING_FOR := 20.0   # seconds it rings before it gives up by itself
+const SNOOZE := 60.0     # seconds a snooze lasts, before it rings again
+const FLASH := 0.5       # seconds the figures are lit, then dark, while it rings
+const RED := Color(1.0, 0.18, 0.12)
+
+var app: Node
+var button: PushButton
+var readout: Readout
+var ringing := false
+var snoozed := false     # snoozing: it will ring again when the snooze is over
+var rings := 0           # how many times it has gone off, and been snoozed: for the room's test
+var snoozes := 0
+var _beeps: AudioStreamPlayer3D
+var _second := Timer.new()   # looks at the clock once a second
+var _ring := Timer.new()     # how long it rings, or how long a snooze lasts
+var _flash := Timer.new()    # the figures flash while it rings
+var _lit := true
+var _note_until := 0.0       # until when the face shows a word ("ZZZ") in place of the time
+
+
+func setup(prop: Node3D, main: Node) -> void:
+	app = main
+	var face := prop.find_child("alarm clock face", false, false) as MeshInstance3D
+	var body := prop.find_child("alarm clock body", false, false) as MeshInstance3D
+	button = PushButton.on(prop.find_child("moving alarm clock button", false, false))
+	if face == null or body == null:
+		push_error("alarm_clock: %s needs an alarm clock face and body" % prop.name)
+		return
+	# The face is a thin box: its thin side looks out of it, away from the body behind it.
+	var box := face.mesh.get_aabb()
+	var thin := 0
+	for i in 3:
+		if box.size[i] < box.size[thin]:
+			thin = i
+	var middle := face.global_transform * box.get_center()
+	var out := face.global_basis[thin].normalized()
+	if out.dot(middle - body.global_transform * body.mesh.get_aabb().get_center()) < 0.0:
+		out = -out
+	var size := Vector2.ZERO   # the face's width and height, seen from in front
+	var up := Vector3.UP
+	var across := up.cross(out).normalized()
+	for i in 8:
+		var corner := face.global_basis * (box.get_endpoint(i) - box.get_center())
+		size.x = maxf(size.x, absf(corner.dot(across)) * 2.0)
+		size.y = maxf(size.y, absf(corner.dot(up)) * 2.0)
+	readout = Readout.new(size * 0.92, 5, RED)
+	add_child(readout)
+	readout.global_transform = Transform3D(Basis(across, up, out), middle + out * (box.size[thin] / 2.0 + 0.0004))
+	_beeps = AudioStreamPlayer3D.new()
+	_beeps.stream = Sounds.stream("alarm_clock_buzz")
+	_beeps.unit_size = 1.5
+	_beeps.max_distance = 12.0
+	add_child(_beeps)
+	_beeps.global_position = middle
+	_beeps.finished.connect(func(): if ringing: _beeps.play())   # round and round while it rings
+	for timer in [_second, _ring, _flash]:
+		timer.one_shot = timer != _second and timer != _flash
+		add_child(timer)
+	_second.wait_time = 1.0
+	_second.timeout.connect(_show_time)
+	_second.start()
+	_flash.wait_time = FLASH
+	_flash.timeout.connect(_blink)
+	_ring.timeout.connect(_ring_over)
+	button.pressed.connect(func(_hand): push())
+	_show_time()
+
+
+# The time on the system clock, as a bedside clock shows it: "7:05", "12:30".
+static func time_text(time: Dictionary) -> String:
+	var hour: int = time.hour % 12
+	return "%d:%02d" % [12 if hour == 0 else hour, time.minute]
+
+
+func _show_time() -> void:
+	if Time.get_ticks_msec() / 1000.0 < _note_until:
+		return
+	readout.text = time_text(Time.get_time_dict_from_system()) if _lit else ""
+
+
+# The snooze bar is pushed: quiet, it sets the alarm off; ringing, it snoozes.
+func push() -> void:
+	Sounds.play("alarm_clock_click", button.part.global_position)
+	if ringing:
+		snooze()
+	else:
+		ring()
+
+
+func ring() -> void:
+	ringing = true
+	snoozed = false
+	rings += 1
+	_beeps.play()
+	_ring.start(RING_FOR)
+	_flash.start()
+	print("ALARM CLOCK ringing")
+
+
+func snooze() -> void:
+	_stop()
+	snoozed = true
+	snoozes += 1
+	_ring.start(SNOOZE)
+	_note_until = Time.get_ticks_msec() / 1000.0 + 2.0
+	readout.text = "ZZZ"
+	print("ALARM CLOCK snoozed")
+
+
+# The ring timer ran out: ringing, it gives up; snoozing, it rings again.
+func _ring_over() -> void:
+	if ringing:
+		_stop()
+	elif snoozed:
+		ring()
+
+
+func _stop() -> void:
+	ringing = false
+	_beeps.stop()
+	_flash.stop()
+	_lit = true
+	_show_time()
+
+
+func _blink() -> void:
+	_lit = not _lit
+	_show_time()
+
+
+# A thrown thing that strikes the snooze bar pushes it: the bar is seen to go down, and comes back up.
+func hit(_by: Node3D, at: Vector3, _speed: float) -> void:
+	var mi := button.part as MeshInstance3D
+	if button.down or not (mi.global_transform * mi.mesh.get_aabb()).grow(0.03).has_point(at):
+		return
+	button.stays = true
+	button.press()
+	await get_tree().create_timer(0.2).timeout
+	button.stays = false
+
+
+# "Tidy the room": quiet, no snooze waiting, and the bar up.
+func tidy() -> void:
+	button.stays = false
+	_stop()
+	snoozed = false
+	_ring.stop()
+	_note_until = 0.0
+	_show_time()
