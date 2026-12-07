@@ -4,6 +4,7 @@
 """
 import json
 import runpy
+import shutil
 import tempfile
 import unittest
 import zipfile
@@ -203,6 +204,20 @@ class Validate(unittest.TestCase):
             (Path(rooms) / 'front-hall').mkdir()
             (Path(rooms) / 'front-hall' / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
             self.assertTrue(any('too steep' in p for p in validate.check_room('front-hall', {})))
+
+    def test_cupboard_colours_are_checked(self):
+        # Bart's desk repaints its cupboard in the room's desk colours; a part or a colour the room hasn't is reported.
+        self.assertEqual(validate.check_room('barts-room', {}), [])
+        spec = json.loads((validate.ROOMS / 'barts-room' / 'spec.json').read_text(encoding='utf-8'))
+        desk = next(c for c in spec['cupboards'] if 'colours' in c)
+        desk['colours'] = {'shelf': next(iter(desk['colours'].values())), 'door': 'nope'}
+        with tempfile.TemporaryDirectory() as rooms:
+            shutil.copytree(validate.ROOMS / 'barts-room', Path(rooms) / 'barts-room')
+            (Path(rooms) / 'barts-room' / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
+            with mock.patch.object(validate, 'ROOMS', Path(rooms)):
+                problems = [p for p in validate.check_room('barts-room', {}) if '"colours" repaints' in p]
+        self.assertTrue(any('"shelf"' in p for p in problems), problems)
+        self.assertTrue(any('"nope"' in p for p in problems), problems)
 
 
 class ClipCues(unittest.TestCase):
