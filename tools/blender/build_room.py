@@ -414,8 +414,9 @@ def split_off(scene, ob, piece: dict, prop: dict) -> None:
 def shape_mesh(piece: dict, origin: Vector) -> bpy.types.Mesh:
     """New geometry for a part a spec adds to a prop, filling "box" (room metres, as placed): a "box",
     a "ball", a "round": a short cylinder whose flat face looks along "axis", or a "ring": a round with
-    a hole through it, "hole" its share of the width (a towel ring, a toilet seat). A round can carry a
-    "mark", a stripe from its middle to its rim, so you can see a dial turn."""
+    a hole through it, "hole" its share of the width (a towel ring, a toilet seat), or a "star": a flat
+    five-pointed star whose face looks along "axis", one point up (north if it lies flat). A round can
+    carry a "mark", a stripe from its middle to its rim, so you can see a dial turn."""
     lo, hi = Vector(piece['box'][0]) - origin, Vector(piece['box'][1]) - origin
     b = bmesh.new()
     if piece['shape'] == 'box':
@@ -426,6 +427,8 @@ def shape_mesh(piece: dict, origin: Vector) -> bpy.types.Mesh:
         ring_mesh(b, piece.get('hole', 0.6))
         turn = Vector((0, 0, 1)).rotation_difference(Vector(piece['axis']).normalized()).to_matrix()
         bmesh.ops.rotate(b, cent=(0, 0, 0), matrix=turn, verts=b.verts)
+    elif piece['shape'] == 'star':
+        star_mesh(b, Vector(piece['axis']).normalized())
     else:
         bmesh.ops.create_cone(b, cap_ends=True, segments=20, radius1=0.5, radius2=0.5, depth=1.0)
         if 'mark' in piece:
@@ -460,6 +463,30 @@ def ring_mesh(b, hole: float, segments: int = 24) -> None:
         (ob, ot, ib, it), (ob2, ot2, ib2, it2) = rings[i], rings[(i + 1) % segments]
         for face in ((ob, ob2, ot2, ot), (ib, it, it2, ib2), (ot, ot2, it2, it), (ob, ib, ib2, ob2)):
             b.faces.new(face)
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)   # outward, for the ink hull
+
+
+def star_mesh(b, face: Vector, points: int = 5, inner: float = 0.4) -> None:
+    """A flat star a unit across and a unit thick, its face looking along `face`, one point up (or north
+    when it lies flat). Its top and bottom are fans of triangles from the middle, so the points stay sharp."""
+    up = Vector((0, 0, 1)) if abs(face.z) < 0.9 else Vector((0, 1, 0))
+    right = up.cross(face).normalized()
+    up = face.cross(right).normalized()
+    rims, middles = [], []
+    for w in (-0.5, 0.5):
+        rim = []
+        for i in range(2 * points):
+            a = math.pi * i / points
+            r = 0.5 if i % 2 == 0 else 0.5 * inner
+            rim.append(b.verts.new(right * (r * math.sin(a)) + up * (r * math.cos(a)) + face * w))
+        rims.append(rim)
+        middles.append(b.verts.new(face * w))
+    n = 2 * points
+    for i in range(n):
+        j = (i + 1) % n
+        b.faces.new((middles[1], rims[1][i], rims[1][j]))
+        b.faces.new((middles[0], rims[0][j], rims[0][i]))
+        b.faces.new((rims[0][i], rims[0][j], rims[1][j], rims[1][i]))
     bmesh.ops.recalc_face_normals(b, faces=b.faces)   # outward, for the ink hull
 
 
@@ -1075,6 +1102,9 @@ def render_shots(scene, spec: dict, out: str) -> None:
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = 'PNG'
     scene.view_settings.view_transform = 'Standard'
+    # Blender writes where the .blend is (a local path), the date and the render time into each picture: leave them out.
+    scene.render.use_stamp_filename = scene.render.use_stamp_date = scene.render.use_stamp_time = False
+    scene.render.use_stamp_render_time = scene.render.use_stamp_memory = scene.render.use_stamp_hostname = False
     os.makedirs(os.path.join(out, 'shots'), exist_ok=True)
     offset = Vector((list(spec.get('offset', [0, 0])) + [0])[:3])   # [x, y], or [x, y, z] for a room on another floor
     for c in spec['cameras']:

@@ -194,7 +194,20 @@ class Validate(unittest.TestCase):
         wheel['add'] = [dict(ring, hole=1.5), {k: v for k, v in ring.items() if k != 'axis'} | {'name': 'other'}]
         validate.check_prop(problems, 'wheel', wheel, validate.load_models(), spec)
         self.assertTrue(any('"hole" is how much' in p for p in problems), problems)
-        self.assertTrue(any('a "round" or a "ring" needs "axis"' in p for p in problems), problems)
+        self.assertTrue(any('needs "axis"' in p for p in problems), problems)
+
+    def test_a_star_is_checked(self):
+        spec = json.loads((validate.ROOMS / 'gym' / 'spec.json').read_text(encoding='utf-8'))
+        wheel = json.loads(json.dumps(next(prop for prop in spec['props'] if prop['name'] == 'wheel')))
+        star = {'name': 'star', 'shape': 'star', 'axis': [0, 0, 1], 'box': [[0.1, 1, 1], [0.2, 1.1, 1.005]], 'colour': '#F2C230'}
+        wheel['add'] = [star]
+        problems = validate.Problems()
+        validate.check_prop(problems, 'wheel', wheel, validate.load_models(), spec)
+        self.assertEqual(list(problems), [])
+        wheel['add'] = [{k: v for k, v in star.items() if k != 'axis'}, dict(star, name='holed', hole=0.5)]
+        validate.check_prop(problems, 'wheel', wheel, validate.load_models(), spec)
+        self.assertTrue(any('a "round", a "ring" or a "star" needs "axis"' in p for p in problems), problems)
+        self.assertTrue(any('"hole" is how much' in p for p in problems), problems)
 
     def test_stairs_too_steep_to_walk_are_reported(self):
         spec = json.loads((validate.ROOMS / 'front-hall' / 'spec.json').read_text(encoding='utf-8'))
@@ -218,6 +231,24 @@ class Validate(unittest.TestCase):
                 problems = [p for p in validate.check_room('barts-room', {}) if '"colours" repaints' in p]
         self.assertTrue(any('"shelf"' in p for p in problems), problems)
         self.assertTrue(any('"nope"' in p for p in problems), problems)
+
+
+class ApprovedShots(unittest.TestCase):
+    def test_an_approved_shot_keeps_no_local_path(self):
+        import check
+        from PIL import Image, PngImagePlugin
+        with tempfile.TemporaryDirectory() as folder:
+            built, approved = Path(folder) / 'built', Path(folder) / 'approved'
+            built.mkdir()
+            approved.mkdir()
+            notes = PngImagePlugin.PngInfo()
+            notes.add_text('File', 'C:\\Somewhere\\room.blend')
+            Image.new('RGB', (4, 3), (200, 100, 50)).save(built / 'shot.png', pnginfo=notes)
+            check.approve_shot(built / 'shot.png', approved)
+            with Image.open(approved / 'shot.png') as shot:
+                self.assertNotIn('File', shot.info)
+                self.assertEqual(shot.getpixel((1, 1)), (200, 100, 50))
+            self.assertNotIn(b'room.blend', (approved / 'shot.png').read_bytes())
 
 
 class ClipCues(unittest.TestCase):
