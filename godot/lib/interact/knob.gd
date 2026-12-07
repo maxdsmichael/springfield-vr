@@ -5,7 +5,9 @@
 # position. Let go early and it springs back. Each click needs a fresh twist.
 #
 # A knob between two stops ("turns" in the room spec: a tap handle, a stove dial) has no clicks. It
-# turns with the hand, as far as its stops, and stays where it is left.
+# turns with the hand, as far as its stops, and stays where it is left. One with "ticks" (a volume
+# knob) ticks softly each time it passes one of that many even steps between its stops, so you feel
+# and hear it move; it still turns smoothly in between.
 #
 # A room spec switches one on by giving a moving part a "knob" (docs/room-spec.md). The behaviour
 # listens to `turned` and decides what a click means.
@@ -18,12 +20,15 @@ signal turned(steps: int)
 const GIVE := deg_to_rad(22.0)   # how far the wrist twists before the spring gives way
 const STRAIN := 0.35             # how much of that twist the knob shows while it resists
 const FOLLOW := 1.5              # between two stops it turns this far for the wrist's turn: a tap opens fully in an easy twist
+const TICK := "knob_click"       # the soft tick at each step of a knob with `ticks`: the small click, quieter and higher
 
 var axis := Vector3.RIGHT        # what it turns about, in the part's own frame
 var detent := deg_to_rad(30.0)   # one position
 var angle := 0.0                 # where it rests, radians
 var low := -INF                  # radians: the stops it turns between ("turns" in the room spec). A tap has them;
 var high := INF                  # a channel selector has none, and goes round and round
+var ticks := 0                   # between two stops: how many even steps it ticks at (0: none)
+var _tick := 0                   # the step it was last in
 var _rest: Basis
 var _held: Basis                 # the hand when it took hold, or when the knob last clicked
 var _from := 0.0                 # where the knob was when the hand took hold
@@ -32,6 +37,7 @@ var _from := 0.0                 # where the knob was when the hand took hold
 func _ready() -> void:
 	within = 0.10
 	_rest = part.transform.basis
+	_tick = _step_at(angle)
 	taken.connect(func(c: XRController3D):
 		_held = c.global_basis.orthonormalized()
 		_from = angle)
@@ -58,7 +64,18 @@ func _twist(c: XRController3D) -> float:
 # For a behaviour: put it at a position without a hand.
 func turn_to(radians: float) -> void:
 	angle = radians
+	_tick = _step_at(angle)
 	_show(angle)
+
+
+# How far round it is between its two stops: 0 at `low`, 1 at `high`. A volume knob reads this.
+func share() -> float:
+	return clampf((angle - low) / (high - low), 0.0, 1.0) if low > -INF and high < INF and high > low else 0.0
+
+
+# Which of its `ticks` steps an angle is in.
+func _step_at(radians: float) -> int:
+	return roundi(clampf((radians - low) / (high - low), 0.0, 1.0) * ticks) if ticks > 0 and high > low and low > -INF and high < INF else 0
 
 
 func _show(radians: float) -> void:
@@ -76,6 +93,10 @@ func _process(_dt: float) -> void:
 			angle = to
 			if to == low or to == high:   # it meets its stop
 				Hands.buzz(holder, 0.6, 0.06)
+			elif ticks > 0 and _step_at(angle) != _tick:   # it passed a step
+				Sounds.play(TICK, part.global_position, -16.0, 1.5)
+				Hands.buzz(holder, 0.25, 0.02)
+			_tick = _step_at(angle)
 			turned.emit(way)
 		_show(angle)
 		return

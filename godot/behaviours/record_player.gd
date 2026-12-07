@@ -24,7 +24,10 @@
 #   - lift the lid, let a disc go over the platter, take the tone arm and let it go over the record.
 #     Where the needle lands picks the track (outer edge = first); the arm creeps inward as it plays.
 #   - the eight round knobs on the front are the game's own. The four on the right are push buttons:
-#     previous track, play / pause, stop, next track. The four on the left do nothing.
+#     previous track, play / pause, stop, next track. Of the four on the left, the one nearest the
+#     buttons ("moving record knob volume", a knob with "turns" in the spec) is the volume: clockwise is
+#     louder, right round anticlockwise is silent. A dark line on its face shows where it points. The
+#     other three do nothing.
 #   - a "now playing" stand on the shelf top: let a thing go near it and it is propped there
 #
 # Music: the first album folder (by name) in your music folder (lib/media.gd), put there by
@@ -96,6 +99,7 @@ var track := 0               # within the disc on the platter
 var stand: StaticBody3D      # the "now playing" stand
 var held := {}               # controller -> {kind: "item" / "slide" / "edge" / "cover" / "arm", ...}: what its hand is doing here
 var _lead := 0.0             # a head start for the next thing taken out of a pocket, metres
+var volume_knob: Knob        # null for a player without one
 
 
 func setup(prop: Node3D, main: Node) -> void:
@@ -117,6 +121,7 @@ func setup(prop: Node3D, main: Node) -> void:
 	for key: String in BUTTONS:
 		PushButton.on(_part("moving record button " + key)).pressed.connect(func(_hand): _pressed(key))
 	_speakers()
+	_volume_knob()
 	click = AudioStreamPlayer3D.new()
 	click.stream = load("res://sounds/knob_click.wav")
 	add_child(click)
@@ -172,6 +177,25 @@ func _speakers() -> void:
 	add_child(readout)
 	readout.global_position = _at(DISPLAY)
 	readout.global_basis = shelf.global_basis
+
+
+# The volume: the speakers follow the knob smoothly (SpeakerFeed.volume_from). The game's knob is a
+# plain disc, so a line on its face shows which way it points (up, as the room starts); the line turns with it.
+func _volume_knob() -> void:
+	var part := shelf.find_child("moving record knob volume", true, false) as MeshInstance3D
+	if part == null:
+		return
+	volume_knob = part.find_children("*", "Knob", false, false)[0]
+	volume_knob.within = 0.045   # it sits just under the lid's front edge: a hand right on it takes it, not the lid (3, _holdables)...
+	volume_knob.priority = 4     # ...and a hand a little higher still takes the lid
+	volume_knob.turned.connect(func(_way: int): feed.loudness(SpeakerFeed.volume_from(volume_knob)))
+	var box := part.mesh.get_aabb()   # its face looks south, +z: the line runs from its middle up to its rim
+	var line := MeshInstance3D.new()
+	line.mesh = BoxMesh.new()
+	line.mesh.size = Vector3(0.0022, box.size.y * 0.42, 0.001)
+	line.material_override = _paint(Color(0.16, 0.1, 0.3), null)   # dark, as the buttons' symbols
+	part.add_child(line)
+	line.position = Vector3(0, box.size.y * 0.24, box.end.z + 0.0004)
 
 
 # The game's player is an open box. The deck is a slab that sits over its rim like a lid on a tin, a
@@ -435,6 +459,9 @@ func _pocket(owner_item: Dictionary, frame: Node3D, rest: Vector3, takes: String
 
 # Everything back where it started: discs in their sleeves, sleeves in the album, album on the shelf, lid shut.
 func tidy() -> void:
+	if volume_knob:   # the volume back where it was
+		volume_knob.turn_to(0.0)
+		feed.loudness(0.0)
 	_lift_needle()
 	held.clear()
 	on_platter = null

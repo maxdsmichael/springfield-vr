@@ -172,11 +172,14 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
                'a part that swings or is cloth must be a "moving " part')
         if 'knob' in part:
             k = part['knob']
-            p.need(isinstance(k, dict) and set(k) <= {'axis', 'detent', 'turns'} and is_point(k.get('axis')) and is_number(k.get('detent', 30)),
-                   pw, 'knob needs "axis" [x,y,z] ("detent" degrees and "turns" are optional)')
+            p.need(isinstance(k, dict) and set(k) <= {'axis', 'detent', 'turns', 'ticks'} and is_point(k.get('axis')) and is_number(k.get('detent', 30)),
+                   pw, 'knob needs "axis" [x,y,z] ("detent" degrees, "turns" and "ticks" are optional)')
             turns = k.get('turns', [0, 0]) if isinstance(k, dict) else None
             p.need(isinstance(turns, list) and len(turns) == 2 and all(is_number(t) for t in turns) and turns[0] <= 0 <= turns[1], pw,
                    '"turns" is the two stops it turns between, in degrees, either side of where it starts: [0, 90]')
+            ticks = k.get('ticks', 1) if isinstance(k, dict) else None
+            p.need(isinstance(ticks, int) and not isinstance(ticks, bool) and ticks > 0 and ('ticks' not in k or 'turns' in k), pw,
+                   '"ticks" is how many even steps a knob with "turns" ticks at between its stops: a whole number above 0')
             p.need(str(part.get('name', '')).startswith('moving '), pw, 'a part with a knob must be a "moving " part')
         if 'hinge' in part:
             h = part['hinge']

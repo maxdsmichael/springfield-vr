@@ -122,6 +122,7 @@ func _add_interactions(node: Node3D) -> void:
 		if k.size() > 4:   # it turns between two stops
 			knob.low = deg_to_rad(k[4])
 			knob.high = deg_to_rad(k[5])
+		knob.ticks = info.get("ticks", 0)   # a volume knob ticks at even steps between its stops
 		node.add_child(knob)
 	elif info.has("button"):
 		var b: Array = info.button

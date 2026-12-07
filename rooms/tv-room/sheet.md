@@ -40,10 +40,15 @@ All from the game except the couch, which is [AiCherry's sofa](https://sketchfab
 
 The record player is enlarged 15% (spec `grow`), because as cut from the game a real 30 cm record overhung it.
 
+The TV's speaker grille is squashed to 72% of its height (spec `grow`), to make room for the volume knob above it. The stereo shelf's fourth game knob is the record player's volume knob.
+
 ## Interactive
 
 - **TV** (`behaviours/tv.gd`). The left button on the set-top box turns the set on and stays in; the right one turns it off. The top knob changes season and the bottom one changes episode: hold and twist, and the knob strains, then gives way with a chunk. Turning on plays a random episode of yours, starting after the opening titles, with a moment of snow between channels.
-- **Record player** (`behaviours/record_player.gd`). The album is a gatefold standing in the shelf's bottom right compartment. Take it out, open it, and slide a sleeve out of its pocket, then the disc out of the sleeve. Lift the lid, put the disc on the platter and swing the tone arm onto it. Where the needle lands picks the track. Three touch buttons on the front step and pause. A "now playing" stand on the shelf top holds whatever you prop on it. "Tidy the room" in the settings puts it all back.
+- **TV volume.** A blue knob with a white mark, above the speaker grille. As the room starts it plays as recorded. Clockwise is louder; anticlockwise it ticks down to silent at its stop. It stays where it is left.
+- **TV remote.** An 80s remote, dark plum plastic, lying on the couch's south arm. It has five buttons: power (red), channel up and down (yellow), and volume up and down (teal). Press them with a fingertip of the other hand, or pull the trigger of the hand holding it for power. It works anywhere in the room.
+- **Couch** (`behaviours/couch.gd`). Squeeze a hand on a cushion to sit there, facing the TV (decision R8). The south cushion has the remote by it. Push the stick or walk away to stand up. The last shot of a showcase: sit, pick up the remote, turn the TV on.
+- **Record player** (`behaviours/record_player.gd`). The album is a gatefold standing in the shelf's bottom right compartment. Take it out, open it, and slide a sleeve out of its pocket, then the disc out of the sleeve. Lift the lid, put the disc on the platter and swing the tone arm onto it. Where the needle lands picks the track. Three touch buttons on the front step and pause. The shelf's fourth knob is the volume, as on the TV. A "now playing" stand on the shelf top holds whatever you prop on it. "Tidy the room" in the settings puts it all back.
 
 - **Phone** (`behaviours/phone.gd`). The green desk phone on the side table. Lift the handset to pick up and hear the next show clip in turn, or a dial tone if you have none; press a key for a particular one (1 is the first). The voice is faint until the handset is at your ear. Put the handset back to hang up. A curly cord joins the handset to the phone. The keypad is drawn from scratch (`tools/draw_keypad.py`), since the game's phone has a plain panel there.
 
@@ -56,6 +61,7 @@ Later: rabbit ears that detune the picture, curtains that open, and a "These Thi
 ## Checks
 
 - Ceiling 2.4–2.5 m. TV 0.85–0.95 m wide. Couch 2.0–2.2 m long and 0.75–1.05 m tall. Patio door 2.2–2.4 m. Floor lamp 1.5–1.7 m. Plant 1.0–1.2 m. Light switch plate 10–13 cm.
+- Seated on the south cushion: eyes 1.15 m up, the whole TV in view, the remote in reach. Sitting down for real afterwards puts the eyes back at 1.15 m. The remote picked up first comes with you onto the middle cushion and still works. `godot/tests/rooms/tv-room.gd` checks this.
 - Shots: from the couch to the TV, from the TV to the couch, from the living-room arch to the window, and from the patio door to the kitchen arch.
 
 ## Open questions

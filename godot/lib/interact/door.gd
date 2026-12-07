@@ -18,6 +18,7 @@ const EDGE := 0.05          # metres: the strip along the free edge a hand can t
 const CREAK_SPEED := 1.2    # radians a second: a door swinging faster than this creaks...
 const QUIET_SPEED := 0.4    # ...once, until it has slowed below this
 const KNOB_GRIP := 0.15     # metres: a hand whose grip is this near a knob as it takes the door goes onto the knob
+const TALL := 2.0           # metres: how tall you count as, holding a door. A door wholly above or below that is on another floor
 
 var start := 0.0            # radians: how far open it stands at the start, and after tidying
 var knobs: Array[Node3D] = []   # the round knobs on its faces, which ride on the leaf
@@ -92,11 +93,17 @@ func grip_at(hand: Transform3D) -> Transform3D:
 
 # Held, it stops at the body of whoever holds it rather than shoving them: XR Tools would move the
 # body out of the door's way, and your view with it. You are treated as a post as wide as your body,
-# standing where you stand, at the height of the door's middle.
+# standing where you stand, at the height of the door's middle. A body on another floor (a door held
+# from up or down the stairs, or a test's fake hand far from the body) is not in the way.
 func _held_limit(want: float, a: float) -> float:
 	if _you == null and holder.get_parent() is Player:
 		_you = (holder.get_parent() as Player).body
 	if _you == null:
+		return want
+	var leaf := body.global_transform * _box
+	var feet := _you.global_position.y
+	if leaf.position.y > feet + TALL or leaf.end.y < feet:
+		_you_side = 0.0
 		return want
 	var mid := body.global_transform * _box.get_center()
 	var p := Vector3(_you.global_position.x, mid.y, _you.global_position.z)

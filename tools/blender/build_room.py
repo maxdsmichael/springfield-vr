@@ -566,6 +566,8 @@ def link_part(scene, ob, piece: dict, prop: dict, part) -> None:
         child['pivot'] = list(Vector(piece['pivot']) - origin - centre)
     if 'knob' in piece:              # the axis it turns about, and the degrees between positions (godot/lib/interact/knob.gd)
         child['knob'] = [*piece['knob']['axis'], piece['knob'].get('detent', 30), *piece['knob'].get('turns', [])]
+        if 'ticks' in piece['knob']:  # how many even steps it ticks at between its stops
+            child['ticks'] = piece['knob']['ticks']
     if 'vessel' in piece:            # it holds water: the way its mouth faces (godot/lib/vessel.gd)
         child['vessel'] = piece['vessel'].get('mouth', [0, 0, 1])
     if 'button' in piece:            # the way it is pushed in, and how far (godot/lib/interact/push_button.gd)

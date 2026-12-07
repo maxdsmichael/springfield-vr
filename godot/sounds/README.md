@@ -22,7 +22,7 @@ they are ours, under the repo's MIT licence.
 | `door_latch`, `door_latch_take2` | A door meeting its frame and the latch snapping home | Kenney, RPG Audio |
 | `door_rattle` | A locked door's knob being tried: two metal clacks | Kenney, RPG Audio |
 | `knob_chunk` | A chunky click: a door's thumb-turn reaching its stop, the TV's channel knob, the phone's cradle | Kenney, Interface Sounds |
-| `knob_click` | A small switch or knob: wall switches, the record player, the TV's power and volume, the fridge door, the hutch doors opening | Kenney, Interface Sounds |
+| `knob_click` | A small switch or knob: wall switches, the record player, the TV's power and volume, a volume knob's ticks, the TV remote's buttons, the fridge door, the hutch doors opening | Kenney, Interface Sounds |
 | `lamp_click` | A lamp's switch or pull chain: click-clack (`behaviours/lamp.gd`) | Kenney, Interface Sounds |
 | `spin_click` | A ratchet's tick as something that spins passes each of its teeth ([lib/interact/spin.gd](../lib/interact/spin.gd)) | Kenney, RPG Audio |
 | `slide_knock`, `slide_knock_take2`, `slide_shut`, `slide_shut_take2` | A drawer or a sliding door knocking softly at the end of its run, and bumping home with a little catch ([lib/interact/slide.gd](../lib/interact/slide.gd)) | Kenney, Impact Sounds and RPG Audio |
