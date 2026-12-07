@@ -63,6 +63,7 @@ func _load_room(room: String, app: Node) -> void:
 	var nodes := scene.find_children("*", "Node3D", true, false)
 	for node: Node3D in nodes:   # first, so a behaviour finds its parts' hinges ready
 		_add_interactions(node)
+	_fill_drawers(scene)
 	print("HOUSE %s: %d things to hold" % [room, get_tree().get_nodes_in_group(Holdable.GROUP).size()])
 	for node: Node3D in nodes:
 		var behaviour: String = extras(node).get("behaviour", "")
@@ -87,6 +88,16 @@ func _add_interactions(node: Node3D) -> void:
 		hinge.build(Vector3(h[0], h[2], -h[1]), Vector3(h[3], h[5], -h[4]), info.swing, _solids)
 		if hinge is Door:
 			hinge.setup(info.door)
+	elif info.has("slide"):
+		var s: Array = info.slide   # the way it opens, how far, and how much of it is hidden when shut
+		var slide := Slide.new()
+		node.add_child(slide)
+		var boxes := []
+		var b: Array = info.get("shapes", [])
+		for i in range(0, b.size(), 6):   # the boxes it is made of: two corners each, in Blender's axes
+			var low := Vector3(b[i], b[i + 2], -b[i + 4])
+			boxes.append(AABB(low, Vector3(b[i + 3], b[i + 5], -b[i + 1]) - low))
+		slide.build(Vector3(s[0], s[2], -s[1]), s[3], s[4], boxes, _solids)
 	elif info.has("knob"):
 		var k: Array = info.knob
 		var knob := Knob.new()
@@ -123,6 +134,21 @@ func _add_interactions(node: Node3D) -> void:
 	if info.has("vessel"):   # it holds water, whatever else it is
 		var way: Array = info.vessel
 		Vessel.of(node as MeshInstance3D, Vector3(way[0], way[2], -way[1]))
+
+
+# A loose thing lying in a drawer when the room loads rides in it until a hand takes it out.
+func _fill_drawers(scene: Node3D) -> void:
+	var slides := scene.find_children("*", "Slide", true, false)
+	if slides.is_empty():
+		return
+	for node: Node in scene.find_children("*", "MeshInstance3D", true, false):
+		var carried: Carried = node.get_meta("carried") if node.has_meta("carried") else null
+		if carried == null or carried.seat != null:
+			continue
+		for slide: Slide in slides:
+			if slide.holds(carried.body.global_transform * carried.box.get_center()):
+				carried.sit_on(slide)
+				break
 
 
 # A whole prop tagged "grabbable", or a part split off as "loose": it gets a body of its own in place
@@ -180,7 +206,7 @@ func _add_collision(mi: MeshInstance3D) -> void:
 	var kind: String = info.get("kind", "prop")
 	if kind == "sky":
 		return
-	if info.has("hinge") or info.has("swings") or info.has("cloth") or _loose(info):   # a door, a hanging lamp, a curtain or a loose thing has a body of its own
+	if info.has("hinge") or info.has("slide") or info.has("swings") or info.has("cloth") or _loose(info):   # a door, a drawer, a hanging lamp, a curtain or a loose thing has a body of its own
 		return
 	if kind == "part" and (extras(mi.get_parent()).has("swings") or _loose(extras(mi.get_parent()))):   # it rides on a thing that moves
 		return

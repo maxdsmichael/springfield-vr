@@ -12,8 +12,9 @@
 # land too hard, or are struck too hard, shatter: the thing is gone and its pieces lie there until the
 # room is tidied.
 #
-# A loose thing can sit on another (a pot in its coffee maker): it rides along until a hand takes it
-# or its seat strikes something.
+# A loose thing can sit on another (a pot in its coffee maker), or lie in a drawer (a Slide): it rides
+# along until a hand takes it or its seat strikes something. Let go into a drawer, or landing in one,
+# it lies there and rides along too.
 #
 # A loose part of a prop has a place: the pot in its maker, a handset on its cradle, a plate in the
 # rack. Let go within a few centimetres of that place, it goes back into it and says `put_back`.
@@ -37,10 +38,11 @@ const PALM_OUT := 0.08      # metres: a palm this far from the outside of a thin
 const BIG := 0.4             # metres: taller loose things stop the walking body. Smaller ones would trip it
 
 var has_place := false       # it goes back into its place when let go near it: loose parts of a prop
-var seat: Carried            # the loose thing it sits on, until first taken or knocked
+var seat = null              # the loose thing (a Carried) or the drawer (a Slide) it rides on, until taken or knocked
 var riders: Array[Carried] = []
-var _seat_home: Carried
-var _on_seat: Transform3D
+var _on_seat: Transform3D    # where it is on its seat
+var _seat_home = null        # the seat the room put it on, and where on it: it goes back there
+var _home_on_seat: Transform3D
 
 var body: RigidBody3D
 var box := AABB()            # its size in its own frame, for measuring reach
@@ -81,14 +83,44 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 	return carried
 
 
-func sit_on(other: Carried) -> void:
-	seat = other
-	_seat_home = other
+# It rides on `other`, a Carried or a Slide, from where it is now. `home`: the room put it there, so
+# it goes back there when tidied or put back.
+func sit_on(other, home := true) -> void:
 	priority = 1   # a hand on the pot takes the pot, not the coffee maker round it
 	within = 0.04  # but only a hand right on it: anywhere else takes the coffee maker
-	_on_seat = other.body.global_transform.affine_inverse() * body.global_transform
-	body.add_collision_exception_with(other.body)   # for good: it can be put back in its place
-	other.riders.append(self)
+	_take_seat(other, other.body.global_transform.affine_inverse() * body.global_transform)
+	if home:
+		_seat_home = other
+		_home_on_seat = _on_seat
+	if not self in other.riders:
+		other.riders.append(self)
+
+
+# Riding, it passes through its seat. On a loose thing that is for good, so it can be put back in its
+# place; in a drawer only while it rides, so let out it lies on the drawer's bottom.
+func _take_seat(other, where: Transform3D) -> void:
+	seat = other
+	_on_seat = where
+	body.add_collision_exception_with(other.body)
+
+
+func _leave_seat() -> void:
+	if seat is Slide:
+		body.remove_collision_exception_with(seat.body)
+	seat = null
+
+
+# Let go into a drawer, or landing in one, it lies there and rides along: frozen, so shutting the
+# drawer can't jam it against the furniture.
+func _lie_in(other: Node) -> bool:
+	var slide = other.get_meta("holdable") if other and other.has_meta("holdable") else null
+	if not slide is Slide or holder or seat != null or broken or not slide.holds(body.global_transform * box.get_center()):
+		return false
+	sit_on(slide, false)
+	body.set_deferred("freeze", true)   # deferred: this may be inside the physics step
+	body.set_deferred("linear_velocity", Vector3.ZERO)
+	body.set_deferred("angular_velocity", Vector3.ZERO)
+	return true
 
 
 func _enter_tree() -> void:
@@ -162,7 +194,9 @@ func tidy() -> void:
 		(looks if looks else body).visible = true
 		if is_instance_valid(_shards):
 			_shards.queue_free()
-	seat = _seat_home
+	_leave_seat()
+	if _seat_home:
+		_take_seat(_seat_home, _home_on_seat)
 	body.freeze = true
 	body.global_transform = _home
 	body.linear_velocity = Vector3.ZERO
@@ -171,7 +205,7 @@ func tidy() -> void:
 
 func _on_taken(c: XRController3D) -> void:
 	_grip = c.global_transform.affine_inverse() * body.global_transform   # from your real hand: taken, it stays just where it is, however far the hand you see was held back
-	seat = null
+	_leave_seat()
 	body.freeze = false
 	body.gravity_scale = 0.0
 
@@ -180,27 +214,34 @@ func _on_released(c: XRController3D) -> void:
 	body.gravity_scale = 1.0
 	if broken:
 		return
-	var place := _seat_home.body.global_transform * _on_seat if _seat_home else _home   # on its seat, wherever that has gone
+	var place: Transform3D = _seat_home.body.global_transform * _home_on_seat if _seat_home else _home   # on its seat, wherever that has gone
 	# Measured to where your real hand has it: the thing itself may be held off by the very cradle it sits in.
 	if has_place and (c.global_transform * _grip).origin.distance_to(place.origin) < PLACE_NEAR:
-		seat = _seat_home
+		if _seat_home:
+			_take_seat(_seat_home, _home_on_seat)
 		body.freeze = true
 		body.global_transform = place
 		body.linear_velocity = Vector3.ZERO
 		body.angular_velocity = Vector3.ZERO
 		put_back.emit()
+		return
+	for other in body.get_colliding_bodies():   # let go lying in a drawer
+		if _lie_in(other):
+			return
 
 
 func _on_hit(_by: Node3D, _at: Vector3, how_fast: float) -> void:
 	body.set_deferred("freeze", false)   # knocked loose: from here physics carries it (deferred: we are inside the physics step)
-	if seat:
+	if seat != null:
 		body.set_deferred("linear_velocity", seat.body.linear_velocity)
-		seat = null
+		_leave_seat()
 	if how_fast > kind.get("breaks", INF):
 		shatter.call_deferred()
 
 
 func _on_touch(other: Node) -> void:
+	if _lie_in(other):
+		return
 	var speed := _moving.length()
 	if speed <= HIT_SPEED:
 		return
@@ -221,7 +262,7 @@ func shatter() -> void:
 		return
 	broken = true
 	enabled = false   # the Grabber lets go of it
-	seat = null
+	_leave_seat()
 	for rider in riders:   # what sat on it falls
 		if rider.seat == self:
 			rider.hit.emit(body, body.global_position, 0.0)
@@ -234,7 +275,7 @@ func shatter() -> void:
 
 func _physics_process(dt: float) -> void:
 	_moving = body.linear_velocity
-	if seat:
+	if seat != null:
 		body.global_transform = seat.body.global_transform * _on_seat
 	if holder == null:
 		return

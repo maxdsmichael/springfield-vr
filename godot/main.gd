@@ -62,7 +62,7 @@ func _ready() -> void:
 # Looking at the app without a headset: a picture from any spot, then quit. Points are in house
 # coordinates (x east, y north, z up), like a room spec's cameras.
 #   godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 [--open] [--taps] [--after 2]
-# --open swings every hinged thing to 60 degrees first. --taps turns every tap on. --after waits that many seconds.
+# --open swings every hinged thing to 60 degrees first, and pulls every drawer most of the way out. --taps turns every tap on. --after waits that many seconds.
 # --hold 5.6,4.3,1 puts the right hand at that point and squeezes, so it takes what is there. Its fingers point
 # north and its palm faces west; --turn 90,0,0 turns it first (degrees: to its left, nose up, rolled).
 # --hand 1.5,1.4,1.93 puts the right hand there open instead, its index fingertip on that point: a button or a
@@ -79,6 +79,8 @@ func _dev_shot() -> void:
 		for h in get_tree().get_nodes_in_group(Holdable.GROUP):
 			if h is Hinge:
 				h.set_angle(deg_to_rad(60.0))
+			elif h is Slide:
+				h.set_offset(h.high * 0.8)
 	if "--taps" in args:
 		for b in house.behaviours:
 			if b.has_method("run"):
