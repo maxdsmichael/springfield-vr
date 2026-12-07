@@ -141,14 +141,16 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         check_vessel(p, pw, part)
         p.need('span' not in part or 'swings' in part, pw, '"span" goes with "swings"')
         p.need('pivot' not in part or 'swings' in part or 'spin' in part, pw, '"pivot" goes with "swings" or "spin"')
-        p.need('on' not in part or 'swings' in part or 'cloth' in part, pw, '"on" goes with "swings" or "cloth"')
         p.need('pivot' not in part or is_point(part['pivot']), pw, '"pivot" is a point [x,y,z]')
         p.need('rail' not in part or (part.get('cloth') == 'rag' and is_box(part['rail'])), pw,
                '"rail" is the box of the bar a "cloth": "rag" is folded over: [[x,y,z],[x,y,z]]')
         p.need('span' not in part or is_number(part['span']), pw, '"span" is degrees')
-        p.need('on' not in part or part['on'] in [q.get('name') for q in prop.get('split', []) + prop.get('add', [])
-                                                  if q is not part and ('swings' in q or 'cloth' in part)], pw,
-               '"on" names another part of this prop (for a part that swings: one that swings too)')
+        others = prop.get('split', []) + prop.get('add', [])
+        before = others[:others.index(part)] if part in others else []
+        p.need('on' not in part or part['on'] in [q.get('name') for q in others if q is not part and ('swings' in q or 'cloth' in part)]
+               or (not ('swings' in part or 'cloth' in part) and part['on'] in [q.get('name') for q in before if {'hinge', 'slide', 'spin'} & set(q)]), pw,
+               '"on" names another part of this prop: for cloth, any; for a part that swings, one that swings too; '
+               'for anything else, a part with a hinge, a slide or a spin listed before it, which it rides on')
         p.need(part.get('swings', 'down') in ('down', 'up'), pw, '"swings" must be "down" (it hangs) or "up" (it stands)')
         p.need(part.get('cloth', 'curtain') in ('curtain', 'rag'), pw, '"cloth" must be "curtain" (it stays hung) or "rag" (it comes off)')
         p.need('look' not in part or (part.get('cloth') == 'rag' and part['look'] == 'coat'), pw, '"look": "coat" goes on a "cloth": "rag"')
@@ -171,9 +173,10 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
             p.need(str(part.get('name', '')).startswith('moving '), pw, 'a part with a knob must be a "moving " part')
         if 'hinge' in part:
             h = part['hinge']
-            p.need(isinstance(h, dict) and set(h) <= {'line', 'min', 'max'} and is_number(h.get('max')) and is_number(h.get('min', 0))
+            p.need(isinstance(h, dict) and set(h) <= {'line', 'min', 'max', 'door'} and is_number(h.get('max')) and is_number(h.get('min', 0))
+                   and is_number(h.get('door', 0)) and 0 <= h.get('door', 0) <= h['max']
                    and isinstance(h.get('line'), list) and len(h['line']) == 2 and all(is_point(q) for q in h['line']),
-                   pw, 'hinge needs "line" [[x,y,z],[x,y,z]] and "max" degrees ("min" is optional)')
+                   pw, 'hinge needs "line" [[x,y,z],[x,y,z]] and "max" degrees ("min" is optional; "door": degrees open at the start makes it a door that stops the body)')
             p.need(str(part.get('name', '')).startswith('moving '), pw, 'a part with a hinge must be a "moving " part')
         if 'slide' in part:
             k = part['slide']
@@ -290,12 +293,15 @@ def check_room(name: str, models: dict) -> Problems:
         p.need(HEX.match(str(v)), where, f'colour "{k}" must look like #A1B2C3')
     for op in spec.get('openings', []):
         ow = f'{where} opening "{op.get("name")}"'
-        check_keys(p, ow, op, {'name', 'wall', 'type', 'from', 'width', 'height'}, {'sill', 'open', 'door'})
+        check_keys(p, ow, op, {'name', 'wall', 'type', 'from', 'width', 'height'}, {'sill', 'open', 'door', 'backdrop'})
         p.need(op.get('wall') in WALLS, ow, f'wall must be one of {WALLS}')
         p.need(op.get('type') in ('window', 'arch', 'square'), ow, 'type is "window", "arch" or "square"')
         p.need(op.get('type') != 'window' or 'sill' in op, ow, 'a window needs a "sill" height')
         if 'door' in op:
             check_door(p, ow, op, colours)
+        if 'backdrop' in op:
+            p.need(op['backdrop'] in colours and op.get('type') in ('arch', 'square') and not op.get('open'), ow,
+                   '"backdrop" is one of the room\'s "colours", for an arch or square opening into nothing yet: not with "open"')
     def on_floor(v) -> bool:   # [[x, y], [x, y]], low corner first, inside the room
         return (isinstance(v, list) and len(v) == 2 and all(is_point(c, 2) for c in v) and is_point(spec.get('size'), 2)
                 and all(0 <= v[0][i] < v[1][i] <= spec['size'][i] for i in range(2)))

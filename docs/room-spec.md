@@ -37,7 +37,7 @@ Colours come from [style.md](style.md). Don't invent new ones for a single room.
 {"name": "kitchen arch", "wall": "east", "type": "arch", "from": 3.3, "width": 1.2, "height": 2.1, "open": true}
 ```
 
-`from` is the distance along the wall from its west end (north and south walls) or its south end (east and west walls). A window shows sky behind it. An arch has a half-round top. `"type": "square"` is an opening with a flat top, as wide as you like: a stairwell, a garage door. Until the room beyond it is built, an arch or a square opening shows a plain alcove; set `"open": true` once the next room exists. An open opening must meet one of the same type, width and height in the room beyond, through the two walls; `tools/validate.py` says so if it doesn't.
+`from` is the distance along the wall from its west end (north and south walls) or its south end (east and west walls). A window shows sky behind it. An arch has a half-round top. `"type": "square"` is an opening with a flat top, as wide as you like: a stairwell, a garage door. Until the room beyond it is built, an arch or a square opening shows a plain alcove; set `"open": true` once the next room exists. The alcove reaches 1.5 m past the wall, so where another room's wall stands right behind it, or for a door to a yard that isn't built, give the opening `"backdrop": "<colour>"` instead: a flat panel in that colour (`"sky"`, say) just inside this room's own wall, with nothing beyond. An open opening must meet one of the same type, width and height in the room beyond, through the two walls; `tools/validate.py` says so if it doesn't.
 
 ### Doors
 
@@ -80,7 +80,7 @@ The build makes three things from this:
 - **The slope**: an unseen ramp over the noses of the steps, which only the body feels. Push the stick at the flight and you glide up it ([decision R7](decisions.md)). It may be no steeper than 42 degrees; `tools/validate.py` says so if it is.
 - **The hole**: for a flight that rises higher than the ceiling, this room's ceiling is left open over the whole footprint, and lined up to the floor above. A few steps up to a platform (the gym's) leave the ceiling whole.
 
-The room above needs the same rectangle in its own `floor_holes`, in its own coordinates, and an opening to walk out through at the top. `rooms/front-hall` and `rooms/stairwell` are the worked example. For stairs down to a basement, put the flight in the basement's spec and the hole in the floor of the room above it.
+The room above needs the same rectangle in its own `floor_holes`, in its own coordinates, and an opening to walk out through at the top. `rooms/front-hall` and `rooms/stairwell` are the worked example. For stairs down to a basement, put the flight in the basement's spec and the hole in the floor of the room above it. The ground the app lays under the whole house, level with the ground floor, is left open over such a flight, so the body can walk down it. `rooms/kitchen-hallway` and `rooms/basement` are the worked example. The hole needs to be long enough for a head: about 2.7 m of a flight that drops 2.74 m.
 
 Not built yet: handrails and banisters, a turn or a landing part way up, and steps you can see between.
 
@@ -145,7 +145,8 @@ Smaller things a part can have:
 
 - **`"button": {"push": [x, y, z]}`** makes a moving part a button a fingertip pushes in. `push` is the way it goes in, in room axes; `travel` is how far, in metres (default 0.012). A long travel makes a lever (the toaster's is 0.04). The prop's behaviour says what a press does.
 - **`"turns": [0, 90]`** inside a `knob` gives it two stops, in degrees either side of where it starts: a tap handle. Between them it turns with the hand, and stays where you leave it. Without `turns` a knob clicks round from position to position.
-- **`"on": "<part name>"`** on cloth hangs it on another moving part of the prop, so it goes where that part goes: the rag on the oven door.
+- **`"on": "<part name>"`** on cloth hangs it on another moving part of the prop, so it goes where that part goes: the rag on the oven door. On any other part (not one that swings) it names a part with a `hinge`, a `slide` or a `spin` listed before it, and the part rides on that one: a knob on a door, a handle on a drawer.
+- **`"door"` in a `hinge`** (`"hinge": {"line": ..., "max": 100, "door": 0}`) makes the part a door like a doorway's (`godot/lib/interact/door.gd`): it stops the walking body while shut, latches with a click, creaks when swung fast, and a hand takes it by a knob or by its free edge while it stands open. Its knobs are parts riding on it with `"on"`. The number is how far open it stands at the start, in degrees. Use it for a door that isn't in a room's wall: the kitchen hallway's basement door stands across the head of the stairs, and its broom closet is built from boxes.
 - **`"rail": [[x, y, z], [x, y, z]]`** on a rag is the bar it lies over, as a box in room metres. The rag is folded over the top of that bar and hangs down both sides. Without it, it hangs from its own top edge.
 - **`"look": "coat"`** on a rag draws a coat on the side that hangs in front of its rail: a collar, lapels, a row of buttons, a sleeve at each side and two pockets, in ink and a darker shade of its colour. A rag over a peg then reads as a jacket on a hook.
 - **`"vessel": {}`** makes a part or a prop hold water: a cup, a bowl. Its shape is measured from its mesh. If its mouth doesn't face up as the game has it, say which way it faces, in room axes: `{"mouth": [0, 0, -1]}` for a glass standing upside down in a rack.
@@ -158,7 +159,7 @@ Smaller things a part can have:
          "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [0, 1, 0]}}]
 ```
 
-A part the game never had, or drew too roughly to use. `shape` is `box`, `ball`, or `round` (a short cylinder whose flat face looks along `axis`). It fills `box`, in room metres, in `colour`. A `round` can have a `mark`: a stripe from its middle to its rim in that colour, so a dial is seen to turn. An added part can be anything a split part can: a `knob`, a `button`, a `hinge`, `loose`.
+A part the game never had, or drew too roughly to use. On a `grabbable` prop, a plain added part (not a `moving ` part, and nothing a hand or water uses) is joined into the prop itself, so it is carried, lands and is felt as one thing: the kitchen hallway's broom is a game pole with an added head. `shape` is `box`, `ball`, or `round` (a short cylinder whose flat face looks along `axis`). It fills `box`, in room metres, in `colour`. A `round` can have a `mark`: a stripe from its middle to its rim in that colour, so a dial is seen to turn. An added part can be anything a split part can: a `knob`, a `button`, a `hinge`, `loose`.
 
 ### Taps
 

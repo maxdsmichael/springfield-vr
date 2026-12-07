@@ -1,17 +1,32 @@
 {
   "room": "basement",
-  "about": "Basement: the shell only, so the house can be walked. Under the TV room and the kitchen. Nothing joins it until the stairs exist.",
-  "size": [8.84, 4.6],
+  "about": "Basement: under the TV room and the kitchen, and under the kitchen hallway as far as its stairs. The stairs come down from the kitchen hallway along the east wall, with a banister and a light at their foot; the rest is for whoever furnishes it.",
+  "size": [9.77, 4.6],
   "offset": [0, 0, -2.74],
   "ceiling": 2.44,
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
-  "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A"},
+  "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A", "railing": "#9A8FD6"},
   "openings": [],
-  "props": [],
+  "stairs": [
+    {"name": "stairs", "box": [[9.08, 0.66], [9.77, 4.0]], "up": "north", "rise": 2.74, "steps": 14}
+  ],
+  "railings": [
+    {"name": "stair banister", "from": [9.125, 0.66, 0], "to": [9.125, 4.0, 2.544], "height": 1.096}
+  ],
+  "props": [
+    {"name": "ceiling light", "tag": "fixed", "behaviour": "lamp",
+     "note": "The light at the foot of the stairs, so the basement isn't dark. It has \"ceiling\" in its name, so it is the room's light, and its pull chain switches the room.",
+     "source": {"game": [[[-13.8, -0.3, 3.3], [-12.8, 0.7, 3.75]]]}, "fit": {"x": 0.32}, "at": {"x": 8.6, "y": 0.8, "z": "ceiling"},
+     "add": [
+       {"name": "moving pull chain", "shape": "ball", "box": [[8.5875, 0.7875, 1.95], [8.6125, 0.8125, 1.975]], "colour": "#C9A43A", "button": {"push": [0, 0, -1], "travel": 0.045}},
+       {"name": "moving pull chain cord", "shape": "box", "box": [[8.5985, 0.7985, 1.975], [8.6015, 0.8015, 2.3]], "colour": "#C9A43A"}
+     ]}
+  ],
   "cameras": [
     {"name": "1-south-west-corner", "eye": [0.25, 0.25, 1.6], "look": [7.07, 3.68, 1.0]},
-    {"name": "2-north-east-corner", "eye": [8.59, 4.35, 1.6], "look": [1.77, 0.92, 1.0]}
+    {"name": "2-north-east-corner", "eye": [8.59, 4.35, 1.6], "look": [1.77, 0.92, 1.0]},
+    {"name": "3-up-the-stairs", "eye": [8.2, 0.3, 1.6], "look": [9.4, 3.6, 1.6]}
   ],
-  "checks": {"ceiling": [2.4, 2.5]}
+  "checks": {"ceiling": [2.4, 2.5], "sizes": {"ceiling light": {"x": [0.25, 0.45]}}}
 }

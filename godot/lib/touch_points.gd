@@ -4,6 +4,9 @@
 # A press must not fire twice. A fingertip hovering at the edge of a point jitters in and out of it, and
 # pulling the finger back crosses that edge again. So a point lets go only once the finger is well clear
 # (RELEASE times the radius), and then stays quiet for a moment (QUIET).
+#
+# Fake hands (tests, and the app's --hand dev shot) aren't tracked: they set PushButton.fake_tips, and the
+# points feel those fingertips too, as buttons do. A light switch is pressed by the same fake fingertip.
 class_name TouchPoints
 extends RefCounted
 
