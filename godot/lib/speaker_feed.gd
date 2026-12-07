@@ -79,6 +79,33 @@ func _process(_dt: float) -> void:
 		(outs[i].get_stream_playback() as AudioStreamGeneratorPlayback).push_buffer(second if split and i == 1 else first)
 
 
+# How loud it is, as a volume knob sets it: decibels, 0 as played. At or below SILENT it is shut off.
+const SILENT := -60.0
+
+func loudness(db: float) -> void:
+	var i := AudioServer.get_bus_index(out_bus)
+	AudioServer.set_bus_volume_db(i, maxf(db, SILENT))
+	AudioServer.set_bus_mute(i, db <= SILENT)
+
+
+func loudness_db() -> float:
+	var i := AudioServer.get_bus_index(out_bus)
+	return SILENT if AudioServer.is_bus_mute(i) else AudioServer.get_bus_volume_db(i)
+
+
+# What a volume knob (a Knob with "turns") asks for, in decibels. As the room built it, it plays as
+# recorded. Clockwise is louder, as on any radio: right round to its stop is LOUDEST. Anticlockwise it
+# fades smoothly to nothing at its other stop.
+const LOUDEST := 6.0
+
+static func volume_from(knob: Knob) -> float:
+	var loud := 1.0 - knob.share()                 # clockwise is a negative turn, toward its low stop
+	var as_built := knob.high / (knob.high - knob.low)
+	if loud >= as_built:
+		return LOUDEST * (loud - as_built) / maxf(1.0 - as_built, 0.001)
+	return maxf(40.0 * log(maxf(loud / as_built, 0.0001)) / log(10.0), SILENT - 1.0)   # the square of the share: an even fade to the ear
+
+
 # Swap the effects on what you hear (a list of AudioEffect, in order).
 func colour(effects: Array) -> void:
 	var i := AudioServer.get_bus_index(out_bus)

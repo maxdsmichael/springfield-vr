@@ -6,6 +6,7 @@
 #   "moving tv knob bottom"   episode selector
 #   "moving tv button left"   ON, a push button that stays in while the set is on
 #   "moving tv button right"  OFF
+#   "moving tv knob volume"   optional: a knob with "turns", for the volume. Clockwise is louder
 # The set faces east in its own frame (+x), and its knobs turn about that axis.
 #
 # How it feels: buttons are pushed with a fingertip; a hand coming near them points its index finger by
@@ -21,6 +22,10 @@
 #   - the two antennas ("moving tv antenna south" / "north", hinges in the spec) swing. Out of their
 #     middle position the picture tears and fills with snow, and stays so until you put them back.
 #   - switching off, the picture collapses to a line and then a dot, as old tubes do.
+#   - a loose part called "tv remote" in the same room (rooms/tv-room/spec.json lays it on the couch's arm)
+#     is its remote control (lib/remote_control.gd): power, channel up and down, volume up and down, from
+#     anywhere in the room, no aiming. The remote does just what the set's own buttons and knobs do, and
+#     its volume buttons turn the volume knob, so you see it move.
 #
 # Episodes are Ogg Theora files named like S03E02.ogv in your episodes folder (lib/media.gd), put there
 # by tools/media.py. A file named "autostart" in that folder switches the set on at launch, for testing
@@ -39,6 +44,16 @@ const PLUG := Vector3(0.03, 0.028, 0.028)   # deep, high, wide
 const PLUG_IN := 0.05                   # the plug this near the outlet goes in
 const PLUG_CLEAR := 0.12                # pulled out, it must come this far away before it can go in again
 const SOUNDS := {"small": [250.0, 5000.0], "old": [500.0, 2600.0]}   # the speaker passes these frequencies, Hz
+const REMOTE_RANGE := 6.0               # metres: the remote works this near the set (anywhere in the TV room)
+const VOLUME_STEP := deg_to_rad(27.0)   # one press of a volume button turns the knob this far: ten presses right round
+# The remote's buttons, on its top: name, colour, where (along it from its middle toward its back, across
+# it), the arrow on it. Its front end, which points at the set as it lies, is -x.
+const REMOTE_BUTTONS := [
+	["power", Color(0.88, 0.25, 0.17), Vector2(-0.068, 0.0)],
+	["channel up", Color(0.95, 0.83, 0.36), Vector2(-0.034, 0.014), "up"],
+	["volume up", Color(0.5, 0.77, 0.79), Vector2(-0.034, -0.014), "up"],
+	["channel down", Color(0.95, 0.83, 0.36), Vector2(-0.004, 0.014), "down"],
+	["volume down", Color(0.5, 0.77, 0.79), Vector2(-0.004, -0.014), "down"]]
 
 var app: Node
 var tv: Node3D
@@ -68,6 +83,8 @@ var cord_from: Vector3       # where the cord leaves the set
 var cord := []               # the pieces of cord you see
 var _plug_clear := false
 var _cord_to := Vector3.INF
+var volume_knob: Knob        # null for a set without one
+var remote: RemoteControl    # null when the room has no "tv remote"
 
 
 func setup(prop: Node3D, main: Node) -> void:
@@ -80,6 +97,10 @@ func setup(prop: Node3D, main: Node) -> void:
 		knob.turned.connect(_knob_turned.bind(which[0]))
 	on_button = PushButton.on(_part("moving tv button left"))
 	off_button = PushButton.on(_part("moving tv button right"))
+	var volume := tv.find_child("moving tv knob volume", true, false)
+	if volume:
+		volume_knob = volume.find_children("*", "Knob", false, false)[0]
+		volume_knob.turned.connect(func(_way: int): _volume())
 	on_button.pressed.connect(func(_hand):   # ON while off, or OFF while on; other presses do nothing
 		if not on:
 			_power())
@@ -96,6 +117,7 @@ func setup(prop: Node3D, main: Node) -> void:
 	add_child(feed)
 	video = VideoStreamPlayer.new()
 	video.bus = feed.bus
+	video.modulate = Color(1, 1, 1, 0)   # it plays into the screen's picture; on a flat window it would also draw itself over the view
 	video.finished.connect(_random_episode)
 	add_child(video)
 	_readouts()
@@ -108,8 +130,15 @@ func setup(prop: Node3D, main: Node) -> void:
 	chunk = _sound("res://sounds/knob_chunk.wav")
 	hiss = _sound("res://sounds/tv_static.wav")
 	hiss.volume_db = STATIC_VOLUME
+	_remote()
+	_volume()
 	if FileAccess.file_exists(Media.folder("episodes") + "/autostart"):
 		_power()
+
+
+# The middle of the picture: a couch faces it (behaviours/couch.gd).
+func screen_middle() -> Vector3:
+	return screen.global_transform * (screen as MeshInstance3D).mesh.get_aabb().get_center()
 
 
 func _part(part_name: String) -> Node3D:
@@ -277,13 +306,55 @@ func _process(dt: float) -> void:
 		detune = maxf(detune, clampf(absf(a.angle()) / DETUNED, 0.0, 1.0))
 	picture.set_shader_parameter("detune", detune)
 	video.volume_db = linear_to_db(1.0 - 0.8 * detune)
-	var hissing := on and (static_left > 0.0 or detune > 0.02)
-	hiss.volume_db = STATIC_VOLUME + (0.0 if static_left > 0.0 else linear_to_db(maxf(detune, 0.02)))
+	var hissing := on and (static_left > 0.0 or detune > 0.02) and feed.loudness_db() > SpeakerFeed.SILENT
+	hiss.volume_db = STATIC_VOLUME + feed.loudness_db() + (0.0 if static_left > 0.0 else linear_to_db(maxf(detune, 0.02)))   # the snow comes out of the same speaker
 	if hissing != hiss.playing:
 		hiss.playing = hissing
 	_menu_choices()
 	_plug_and_cord()
 	on_button.stays = on
+
+
+# ---------- volume and the remote ----------
+
+# The volume knob moved: the speaker follows it, smoothly (SpeakerFeed.volume_from).
+func _volume() -> void:
+	if volume_knob:
+		feed.loudness(SpeakerFeed.volume_from(volume_knob))
+
+
+# Louder (+1) or quieter (-1) by one step: the knob turns, as if by hand. Clockwise is louder.
+func step_volume(by: int) -> void:
+	if volume_knob == null:
+		return
+	volume_knob.turn_to(clampf(volume_knob.angle - by * VOLUME_STEP, volume_knob.low, volume_knob.high))
+	_volume()
+
+
+func _remote() -> void:
+	var looks := tv.get_parent().find_child("tv remote", true, false)
+	if looks == null or not looks.has_meta("carried"):
+		return
+	remote = RemoteControl.make(looks.get_meta("carried"), REMOTE_BUTTONS, app.house)
+	remote.pressed.connect(_remote_pressed)
+
+
+# A button on the remote: just what the set's own buttons and knobs do.
+func _remote_pressed(key: String) -> void:
+	if remote.carried.body.global_position.distance_to(tv.global_position) > REMOTE_RANGE:
+		return
+	match key:
+		"power":
+			_power()
+		"channel up", "channel down":
+			if not on:
+				_power()
+			elif not seasons.is_empty():
+				_step("episode", 1 if key == "channel up" else -1)
+		"volume up":
+			step_volume(1)
+		"volume down":
+			step_volume(-1)
 
 
 # ---------- what the menu chooses ----------
@@ -434,6 +505,9 @@ func _plug_and_cord() -> void:
 		cord[i].global_transform = Transform3D(Basis(Quaternion(Vector3.UP, along.normalized())).scaled_local(Vector3(1, along.length(), 1)), (points[i] + points[i + 1]) / 2.0)
 
 
-func tidy() -> void:   # the plug has gone home with everything else
+func tidy() -> void:   # the plug has gone home with everything else, and the volume is back where it was
 	plugged = true
 	_plug_clear = false
+	if volume_knob:
+		volume_knob.turn_to(0.0)
+		_volume()
