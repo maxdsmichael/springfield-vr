@@ -98,6 +98,31 @@ class SoundCredits(unittest.TestCase):
         self.assertEqual(missing, [], 'add a row to godot/sounds/README.md saying where each came from')
 
 
+
+class RecordedSounds(unittest.TestCase):
+    """The sounds cut from Kenney's recordings by tools/kenney_sounds.py: every take is there and credited,
+    and no script that makes sounds from scratch writes over one."""
+    def setUp(self):
+        import kenney_sounds
+        self.sounds = Path(__file__).resolve().parent.parent / 'godot' / 'sounds'
+        self.files = [f'{name}.wav' if n == 1 else f'{name}_take{n}.wav'
+                      for name, (_, takes) in kenney_sounds.RECIPES.items() for n in range(1, len(takes) + 1)]
+        self.files += [f'{name}_take{n}.ogg' for name, (_, files) in kenney_sounds.LANDING_TAKES.items()
+                       for n in range(2, len(files) + 2)]
+
+    def test_every_take_is_there_and_credited(self):
+        credits = (self.sounds / 'CREDITS.md').read_text(encoding='utf-8')
+        self.assertEqual([f for f in self.files if not (self.sounds / f).exists()], [], 'run tools/kenney_sounds.py')
+        self.assertEqual([f for f in self.files if f'`{f}`' not in credits], [], 'list it in godot/sounds/CREDITS.md')
+        self.assertTrue((self.sounds / 'kenney-license.txt').exists())
+        stray = [f.name for f in self.sounds.glob('*_take*.*') if f.suffix != '.import' and f.name not in self.files]
+        self.assertEqual(stray, [], 'a take that tools/kenney_sounds.py no longer makes')
+
+    def test_scripts_dont_overwrite_recordings(self):
+        made = ''.join(f.read_text(encoding='utf-8') for f in [ROOM_SOUNDS.parent / 'make_sounds.py', *ROOM_SOUNDS.glob('*.py')])
+        self.assertEqual([f for f in self.files if f"write('{f}'" in made], [], "mark it replaced('<name>.wav', ...)")
+
+
 class RoomSounds(unittest.TestCase):
     """Each room's sound script in tools/sounds runs, using make_sounds' helpers, and is never taken for a test."""
     def test_room_sound_scripts_are_not_tests(self):

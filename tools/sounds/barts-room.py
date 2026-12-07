@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from make_sounds import RATE, after, click, creak, write  # noqa: E402
+from make_sounds import RATE, after, click, creak, replaced, write  # noqa: E402
 
 
 def rattle(seconds: float, rng: random.Random) -> list[float]:
@@ -49,8 +49,8 @@ def rumble(seconds: float, rng: random.Random) -> list[float]:
 if __name__ == '__main__':
     rng = random.Random(1990)
     # The toy box lid lifting: a short, dry creak of its old hinge.
-    write('toy_chest_creak.wav', creak(0.4, rng))
+    replaced('toy_chest_creak.wav', creak(0.4, rng))
     # The toy box lid falling shut: a deep, hollow wooden thud and the toys inside rattling.
-    write('toy_chest_thud.wav', after(click(0.22, 110, 22, 0.45, rng), rattle(0.5, rng), 0.02))
+    replaced('toy_chest_thud.wav', after(click(0.22, 110, 22, 0.45, rng), rattle(0.5, rng), 0.02))
     # The skateboard rolling: a short loop of wheel rumble, played over and over while it rolls.
     write('skateboard_roll.wav', rumble(0.8, rng))

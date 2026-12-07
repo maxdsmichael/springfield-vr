@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from make_sounds import RATE, after, click, write  # noqa: E402
+from make_sounds import RATE, after, click, replaced, write  # noqa: E402
 
 
 def squeak(seconds: float, low: float, high: float, rng: random.Random) -> list[float]:
@@ -54,6 +54,6 @@ write('duck_squeak.wav', after(squeak(0.22, 900, 1500, rng), [s * 0.5 for s in s
 # The duck dropped into the bath: a small plop.
 write('duck_plop.wav', after(click(0.06, 520, 45, 0.2, rng), [s * 0.4 for s in gurgle(0.25, rng)], 0.02))
 # A bath's drain lever turned over: a metal clunk.
-write('drain_lever.wav', after(click(0.05, 1300, 90, 0.4, rng), click(0.08, 420, 50, 0.25, rng), 0.03))
+replaced('drain_lever.wav', after(click(0.05, 1300, 90, 0.4, rng), click(0.08, 420, 50, 0.25, rng), 0.03))
 # The bath's water going down the drain.
 write('drain_gurgle.wav', gurgle(2.5, rng))
