@@ -54,15 +54,15 @@
       "tag": "opens",
       "behaviour": "shower_curtain",
       "colour": "#C9D1D6",
-      "note": "The rail's wall rose is the game's kitchen tap handle; the rail and the curtain are drawn from sizes. The curtain is cloth, on rings along the rail.",
+      "note": "The rail's wall rose is the game's kitchen tap handle; the rail and the curtain are drawn from sizes. The curtain is cloth, on rings along the rail. A curtain hangs 5 cm in front of its pattern's back, so the pattern stands 5 cm behind the rail: the cloth then hangs 5 cm inside the tub's front, clear of its rim, not along the rim's back edge.",
       "source": {"game": [[[-5.1, 7.37, 1.07], [-5.03, 7.42, 1.1]]]},
       "fit": {"x": 0.05, "y": 0.05, "z": 0.045},
       "rot": 270,
-      "at": {"x": 0.03, "y": 3.32, "z": {"centre": 1.96}},
+      "at": {"x": 0.03, "y": 3.37, "z": {"centre": 1.96}},
       "add": [
-        {"name": "shower rail bar", "shape": "round", "axis": [1, 0, 0], "box": [[0.0, 3.305, 1.95], [1.52, 3.335, 1.98]], "colour": "#C9D1D6"},
-        {"name": "shower rail rose east", "shape": "round", "axis": [1, 0, 0], "box": [[1.5, 3.295, 1.94], [1.52, 3.345, 1.99]], "colour": "#C9D1D6"},
-        {"name": "moving shower curtain", "shape": "box", "box": [[0.03, 3.365, 0.42], [1.49, 3.375, 1.94]], "colour": "#7FC4C9", "cloth": "curtain"}
+        {"name": "shower rail bar", "shape": "round", "axis": [1, 0, 0], "box": [[0.0, 3.355, 1.95], [1.52, 3.385, 1.98]], "colour": "#C9D1D6"},
+        {"name": "shower rail rose east", "shape": "round", "axis": [1, 0, 0], "box": [[1.5, 3.345, 1.94], [1.52, 3.395, 1.99]], "colour": "#C9D1D6"},
+        {"name": "moving shower curtain", "shape": "box", "box": [[0.03, 3.41, 0.42], [1.49, 3.42, 1.94]], "colour": "#7FC4C9", "cloth": "curtain"}
       ]
     },
     {
@@ -159,17 +159,17 @@
       "behaviour": "rubber_duck",
       "material": "rubber",
       "colour": "#F2C230",
-      "note": "A rubber duck on the front rim of the tub, drawn from sizes: a body and a head (balls) and a beak, joined round a speck of the game's mop handle. It squeaks when squeezed or thrown, and floats on the bath water.",
+      "note": "A rubber duck on the front rim of the tub, drawn from sizes: a body and a head (balls), a beak, a round tail and two eyes (little boxes, so it stays light), joined round a speck of the game's mop handle. It squeaks when squeezed or thrown, and floats on the bath water.",
       "source": {"game": [[[9.0, -11.2, 0.8], [9.15, -11.05, 2.0]]], "min_span": 1.0},
       "fit": {"x": 0.02, "y": 0.02, "z": 0.02},
       "at": {"x": 1.14, "y": 3.282, "z": {"bottom": 0.505}},
       "add": [
         {"name": "duck body", "shape": "ball", "box": [[1.085, 3.248, 0.495], [1.195, 3.318, 0.555]], "colour": "#F2C230"},
-        {"name": "duck tail", "shape": "ball", "box": [[1.175, 3.268, 0.53], [1.205, 3.298, 0.565]], "colour": "#F2C230"},
+        {"name": "duck tail", "shape": "round", "axis": [0, 1, 0], "box": [[1.18, 3.276, 0.532], [1.206, 3.29, 0.558]], "colour": "#F2C230"},
         {"name": "duck head", "shape": "ball", "box": [[1.085, 3.258, 0.54], [1.135, 3.308, 0.59]], "colour": "#F2C230"},
         {"name": "duck beak", "shape": "box", "box": [[1.067, 3.274, 0.553], [1.09, 3.292, 0.565]], "colour": "#E8742A"},
-        {"name": "duck eye south", "shape": "ball", "box": [[1.097, 3.256, 0.567], [1.107, 3.262, 0.577]], "colour": "#1A1010"},
-        {"name": "duck eye north", "shape": "ball", "box": [[1.097, 3.304, 0.567], [1.107, 3.31, 0.577]], "colour": "#1A1010"}
+        {"name": "duck eye south", "shape": "box", "box": [[1.097, 3.257, 0.567], [1.106, 3.262, 0.576]], "colour": "#1A1010"},
+        {"name": "duck eye north", "shape": "box", "box": [[1.097, 3.304, 0.567], [1.106, 3.309, 0.576]], "colour": "#1A1010"}
       ]
     }
   ],
