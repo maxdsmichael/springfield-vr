@@ -128,6 +128,11 @@ if __name__ == '__main__':
     write('door_latch.wav', after(click(0.04, 1500, 120, 0.4, rng), click(0.06, 2400, 150, 0.6, rng), 0.05))
     write('door_creak.wav', creak(0.7, rng))
     write('door_rattle.wav', after(click(0.05, 700, 90, 0.7, rng), click(0.05, 650, 90, 0.7, rng), 0.07))
+    # A drawer or a sliding door: a soft, dull knock at the end of its run, and a bump with a little catch
+    # when it goes home. Its own random numbers, so the sounds above stay as they were.
+    wood = random.Random(1989)
+    write('slide_knock.wav', click(0.1, 190, 55, 0.25, wood))
+    write('slide_shut.wav', after(click(0.09, 230, 50, 0.3, wood), click(0.03, 1250, 170, 0.25, wood), 0.02))
     for script in sorted((Path(__file__).resolve().parent / 'sounds').glob('*.py')):   # each room's own sounds
         print('running', script.name)
         runpy.run_path(str(script), run_name='__main__')

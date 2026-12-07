@@ -17,6 +17,7 @@ Most are made from scratch by [tools/make_sounds.py](../../tools/make_sounds.py)
 | `note_music_box` | One note of a music box, C5. Played higher or lower for the other notes (`Sounds.note`) | make_sounds.py |
 | `note_piano` | One soft piano note, middle C (C4). Played higher or lower for the other notes (`Sounds.note`) | make_sounds.py |
 | `toaster_down`, `toaster_pop` | The toaster's lever catching, then popping up with a ding | make_sounds.py |
+| `slide_knock`, `slide_shut` | A drawer or a sliding door knocking softly at the end of its run, and bumping home with a little catch ([lib/interact/slide.gd](../lib/interact/slide.gd)) | make_sounds.py |
 | `tv_static` | Snow on the television | make_sounds.py |
 | `water_run` | Running water. It loops | [Faucet water into sink](https://commons.wikimedia.org/wiki/File:Faucet_water_into_sink.ogg) by stephan, from PDSounds, public domain: three seconds of it, its end faded into its start so it loops, mono |
 
