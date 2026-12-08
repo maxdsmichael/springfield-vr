@@ -262,6 +262,7 @@ func _curtains(t: Node) -> void:
 				(seen - cloth._wall).dot(cloth._out) > 0.01)
 		await t._go(hand, middle + cloth._out * 0.3, 30)
 		hand.global_basis = Basis.IDENTITY
+		await t._frames(72)   # let it stop swinging from the press: a hand reaching for a swinging hem shoves it away
 
 		# Taken by its hem near its inner edge and pulled toward the side of the window, it draws aside.
 		var window_middle := 2.1   # house x of the bay's middle

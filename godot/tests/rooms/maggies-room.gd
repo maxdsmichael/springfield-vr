@@ -102,9 +102,13 @@ func _xylophone(t: Node) -> void:
 	var bar := xylo.bars[3] as MeshInstance3D
 	var top := bar.global_transform * bar.mesh.get_aabb()
 	var target := Vector3(top.get_center().x, top.end.y + 0.01, top.get_center().z)
+	await t._go(t.left, t.left.global_position + Vector3(0, 0.15, 0), 20)
+	# The head comes down first, as a hand strikes: tipped a little below the handle, so the handle can't
+	# touch the next bar first (which bar rings is whichever the mallet touches first).
+	t.left.global_basis = Basis(Vector3.BACK, deg_to_rad(-10.0)) * t.left.global_basis
+	await t._frames(20)
 	var head := _mallet_head(mallet)
 	var hand_to_head: Vector3 = head - t.left.global_position
-	await t._go(t.left, t.left.global_position + Vector3(0, 0.15, 0), 20)
 	await t._go(t.left, target + Vector3(0, 0.1, 0) - hand_to_head, 30)
 	await t._frames(10)
 	var played: int = xylo.played
