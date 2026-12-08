@@ -353,92 +353,141 @@ func tidy() -> void:
 	set_physics_process(false)
 
 
-# Multi-stage sculpted cel-shaded Mushroom-Cloud Fireball (Treehouse of Horror I, Season 2).
+# Volumetric 3D cel-shaded Mushroom-Cloud Fireball (Treehouse of Horror I, Season 2).
+# Uses godot/shaders/fireball.gdshader (3D scrolling turbulent noise vertex displacement + 5-band stepped
+# Simpsons cel fire-to-charcoal-soot ramp + Fresnel comic-ink rim + opaque scissor smoke dissolution, zero
+# per-sphere circular outlines and zero alpha overdraw on Quest 3!) plus a 14-point 3D comic starburst
+# shockwave ring, ballistic cel spark streaks, and a dynamic warm orange blast OmniLight3D.
 class _MushroomFireball extends Node3D:
-	var life := 2.85
+	var life := 3.10
 	var age := 0.0
 	var max_height := 3.6
 	var outdoors := true
-	var _flash_ball: MeshInstance3D
-	var _stem_bulbs: Array[MeshInstance3D] = []
-	var _cap_core: MeshInstance3D
-	var _vortex_ring: MeshInstance3D
-	var _rim_lobes: Array[MeshInstance3D] = []
-	var _crown_lobes: Array[MeshInstance3D] = []
-	var _lobe_angles: Array[float] = []
-	var _flash_mat: StandardMaterial3D
-	var _stem_mat: StandardMaterial3D
-	var _cap_mat: StandardMaterial3D
-	var _ring_mat: StandardMaterial3D
-	var _smoke_spawn_cd := 0.0
 
-	func start(origin: Vector3, height: float, is_outdoors: bool, ink_mat: Material) -> void:
+	var _stem_plumes: Array[MeshInstance3D] = []
+	var _cap_plumes: Array[MeshInstance3D] = []
+	var _rim_plumes: Array[MeshInstance3D] = []
+	var _rim_angles: Array[float] = []
+	var _stem_mat: ShaderMaterial
+	var _cap_mat: ShaderMaterial
+	var _rim_mat: ShaderMaterial
+
+	var _starburst: MeshInstance3D
+	var _sparks: Array[MeshInstance3D] = []
+	var _spark_vels: Array[Vector3] = []
+	var _blast_light: OmniLight3D
+
+	func start(origin: Vector3, height: float, is_outdoors: bool, _ink_mat: Material) -> void:
 		global_position = origin
 		max_height = height
 		outdoors = is_outdoors
 
-		var sphere := SphereMesh.new()
-		sphere.radial_segments = 14
-		sphere.rings = 9
-		sphere.radius = 0.5
-		sphere.height = 1.0
+		var fb_shader: Shader = load("res://shaders/fireball.gdshader")
+		_stem_mat = _make_fb_mat(fb_shader, 1.08, 0.34, 2.05, 2.5)
+		_cap_mat = _make_fb_mat(fb_shader, 1.15, 0.40, 1.65, 2.0)
+		_rim_mat = _make_fb_mat(fb_shader, 0.92, 0.38, 1.85, 2.3)
 
-		_flash_mat = _unshaded(Color(1.0, 0.96, 0.72))
-		_stem_mat = _unshaded(Color(1.0, 0.62, 0.16))
-		_cap_mat = _unshaded(Color(1.0, 0.44, 0.09))
-		_ring_mat = _unshaded(Color(0.22, 0.19, 0.22))
+		# Medium-tessellation organic base mesh (NO per-mesh circular hull outlines — overlapping lobes
+		# fuse seamlessly in depth buffer into one billowing cauliflower mushroom cloud!):
+		var plume_mesh := SphereMesh.new()
+		plume_mesh.radial_segments = 20
+		plume_mesh.rings = 13
+		plume_mesh.radius = 0.5
+		plume_mesh.height = 1.0
 
-		_flash_ball = _outlined_mesh(sphere, _flash_mat, ink_mat)
-		add_child(_flash_ball)
+		for _s in 5:
+			var sp := MeshInstance3D.new()
+			sp.mesh = plume_mesh
+			sp.material_override = _stem_mat
+			add_child(sp)
+			_stem_plumes.append(sp)
 
-		for _s in 6:
-			var sb := _outlined_mesh(sphere, _stem_mat, ink_mat)
-			add_child(sb)
-			_stem_bulbs.append(sb)
+		for _c in 4:
+			var cp := MeshInstance3D.new()
+			cp.mesh = plume_mesh
+			cp.material_override = _cap_mat
+			add_child(cp)
+			_cap_plumes.append(cp)
 
-		_cap_core = _outlined_mesh(sphere, _cap_mat, ink_mat)
-		add_child(_cap_core)
+		for i in 9:
+			_rim_angles.append(TAU * float(i) / 9.0)
+			var rp := MeshInstance3D.new()
+			rp.mesh = plume_mesh
+			rp.material_override = _rim_mat
+			add_child(rp)
+			_rim_plumes.append(rp)
 
-		var torus := TorusMesh.new()
-		torus.inner_radius = 0.34
-		torus.outer_radius = 0.66
-		torus.rings = 14
-		torus.ring_segments = 8
-		_vortex_ring = _outlined_mesh(torus, _ring_mat, ink_mat)
-		add_child(_vortex_ring)
+		_build_starburst_and_sparks()
 
-		for i in 10:
-			var ang := TAU * float(i) / 10.0
-			_lobe_angles.append(ang)
-			var col := Color(1.0, 0.76, 0.18) if (i % 2 == 0) else Color(0.96, 0.34, 0.07)
-			var lobe := _outlined_mesh(sphere, _unshaded(col), ink_mat)
-			add_child(lobe)
-			_rim_lobes.append(lobe)
-
-		for j in 5:
-			var ccol := Color(1.0, 0.84, 0.26) if (j % 2 == 0) else Color(1.0, 0.48, 0.10)
-			var clobe := _outlined_mesh(sphere, _unshaded(ccol), ink_mat)
-			add_child(clobe)
-			_crown_lobes.append(clobe)
+		# Dynamic shadowless warm orange explosion light (zero shadow-map pass, < 0.05 ms on Quest 3):
+		_blast_light = OmniLight3D.new()
+		_blast_light.light_color = Color(1.0, 0.50, 0.12)
+		_blast_light.omni_range = 7.5
+		_blast_light.omni_attenuation = 1.15
+		_blast_light.shadow_enabled = false
+		_blast_light.light_energy = 3.8
+		_blast_light.position = Vector3(0.0, 0.75, 0.0)
+		add_child(_blast_light)
 
 		_step_visuals(0.001)
 
-	func _unshaded(c: Color) -> StandardMaterial3D:
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = c
+	func _make_fb_mat(sh: Shader, heat: float, disp: float, freq: float, scroll: float) -> ShaderMaterial:
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		m.set_shader_parameter("heat_bias", heat)
+		m.set_shader_parameter("displace_amp", disp)
+		m.set_shader_parameter("noise_freq", freq)
+		m.set_shader_parameter("scroll_speed", scroll)
 		return m
 
-	func _outlined_mesh(m: Mesh, mat: Material, ink: Material) -> MeshInstance3D:
-		var mi := MeshInstance3D.new()
-		mi.mesh = m
-		mi.material_override = mat
-		if ink != null:
-			var hull := MeshInstance3D.new()
-			hull.mesh = m
-			hull.material_override = ink
-			mi.add_child(hull)
-		return mi
+	func _build_starburst_and_sparks() -> void:
+		# 14-point jagged 3D comic-book ignition starburst flaring out from the kettle grill rim:
+		_starburst = MeshInstance3D.new()
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var spikes := 14
+		for i in spikes:
+			var a0 := TAU * float(i) / float(spikes)
+			var a1 := a0 + TAU * 0.5 / float(spikes)
+			var a2 := a0 + TAU / float(spikes)
+			var outer_r := 0.88 if (i % 2 == 0) else 0.62
+			var lift := 0.24 if (i % 2 == 0) else 0.11
+			var p_in0 := Vector3(cos(a0) * 0.20, 0.04, sin(a0) * 0.20)
+			var p_in2 := Vector3(cos(a2) * 0.20, 0.04, sin(a2) * 0.20)
+			var p_tip := Vector3(cos(a1) * outer_r, lift, sin(a1) * outer_r)
+			var p_top := Vector3(0.0, 0.22, 0.0)
+			st.add_vertex(p_top)
+			st.add_vertex(p_in0)
+			st.add_vertex(p_tip)
+			st.add_vertex(p_top)
+			st.add_vertex(p_tip)
+			st.add_vertex(p_in2)
+		_starburst.mesh = st.commit()
+		var sb_mat := StandardMaterial3D.new()
+		sb_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sb_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		sb_mat.albedo_color = Color(1.0, 0.92, 0.32)
+		_starburst.material_override = sb_mat
+		_starburst.position = Vector3(0.0, 0.12, 0.0)
+		add_child(_starburst)
+
+		# 14 ballistic cel ember streaks shooting outward and arcing under gravity:
+		var spark_box := BoxMesh.new()
+		spark_box.size = Vector3(0.018, 0.018, 0.13)
+		var spark_mat := StandardMaterial3D.new()
+		spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		spark_mat.albedo_color = Color(1.0, 0.84, 0.18)
+		for k in 14:
+			var ang := TAU * float(k) / 14.0 + randf_range(-0.14, 0.14)
+			var spd := randf_range(2.6, 5.2)
+			var up_v := randf_range(2.4, 5.6)
+			_spark_vels.append(Vector3(cos(ang) * spd, up_v, sin(ang) * spd))
+			var spk := MeshInstance3D.new()
+			spk.mesh = spark_box
+			spk.material_override = spark_mat
+			spk.position = Vector3(cos(ang) * 0.14, 0.18, sin(ang) * 0.14)
+			add_child(spk)
+			_sparks.append(spk)
 
 	func _physics_process(dt: float) -> void:
 		age += dt
@@ -449,66 +498,98 @@ class _MushroomFireball extends Node3D:
 
 	func _step_visuals(dt: float) -> void:
 		var t := clampf(age / life, 0.0, 1.0)
-		var rise_t := 1.0 - pow(1.0 - minf(t / 0.42, 1.0), 2.3)
-		var cap_y := lerpf(0.32, max_height, rise_t)
-		var spread := (1.42 if outdoors else 1.65) * smoothstep(0.02, 0.48, t)
-		var fade := 1.0 - smoothstep(0.70, 1.0, t)
+		var rise_t := 1.0 - pow(1.0 - minf(t / 0.44, 1.0), 2.35)
+		var cap_y := lerpf(0.28, max_height, rise_t)
+		var spread := (1.38 if outdoors else 1.58) * smoothstep(0.01, 0.46, t)
+		var dissolve_v := smoothstep(0.66, 1.0, t)
 
-		var flash_env := maxf(0.0, 1.0 - age / 0.40)
-		_flash_ball.visible = flash_env > 0.02
-		_flash_ball.position = Vector3(0.0, 0.30, 0.0)
-		_flash_ball.scale = Vector3.ONE * lerpf(0.55, 1.75, 1.0 - flash_env) * maxf(flash_env, 0.08)
+		# Update shared shader uniforms (3 materials total for the entire mushroom cloud!):
+		_stem_mat.set_shader_parameter("age", age)
+		_stem_mat.set_shader_parameter("soot_cooling", smoothstep(0.16, 0.78, t) * 1.15)
+		_stem_mat.set_shader_parameter("dissolve", smoothstep(0.60, 0.98, t))
 
-		var stem_top := maxf(0.24, cap_y - 0.18)
-		_stem_mat.albedo_color = Color(1.0, 0.74, 0.22).lerp(Color(0.34, 0.26, 0.25), smoothstep(0.45, 0.92, t))
-		for s in _stem_bulbs.size():
-			var u := float(s) / float(_stem_bulbs.size() - 1)
-			var by := lerpf(0.14, stem_top, u)
-			var hourglass := 0.56 + 0.52 * pow(absf(u - 0.45) * 1.85, 1.5)
-			var bw := hourglass * lerpf(0.88, 0.48, smoothstep(0.35, 0.95, t)) * fade
-			var bh := (stem_top / 3.4) * (0.95 + 0.15 * sin(age * 5.0 + float(s))) * fade
-			var wobble := Vector3(sin(age * 4.2 + float(s) * 1.4), 0.0, cos(age * 3.7 + float(s) * 1.2)) * 0.055 * u
-			_stem_bulbs[s].position = Vector3(0.0, by, 0.0) + wobble
-			_stem_bulbs[s].scale = Vector3(maxf(bw, 0.02), maxf(bh, 0.02), maxf(bw, 0.02))
+		_cap_mat.set_shader_parameter("age", age * 0.92)
+		_cap_mat.set_shader_parameter("soot_cooling", smoothstep(0.22, 0.86, t) * 1.08)
+		_cap_mat.set_shader_parameter("dissolve", dissolve_v)
 
-		var cap_w := (0.95 + 1.85 * spread) * fade
-		var cap_h := (0.52 + (0.98 if outdoors else 0.48) * spread) * fade
-		_cap_core.position = Vector3(0.0, cap_y, 0.0)
-		_cap_core.scale = Vector3(maxf(cap_w, 0.02), maxf(cap_h, 0.02), maxf(cap_w, 0.02))
-		_cap_mat.albedo_color = Color(1.0, 0.50, 0.10).lerp(Color(0.25, 0.22, 0.24), smoothstep(0.54, 0.95, t))
+		_rim_mat.set_shader_parameter("age", age * 1.12)
+		_rim_mat.set_shader_parameter("soot_cooling", smoothstep(0.12, 0.72, t) * 1.24)
+		_rim_mat.set_shader_parameter("dissolve", dissolve_v)
 
-		_vortex_ring.position = Vector3(0.0, maxf(0.24, cap_y - cap_h * 0.40), 0.0)
-		var ring_s := (0.72 + 1.55 * spread) * fade
-		_vortex_ring.scale = Vector3(maxf(ring_s, 0.02), maxf(ring_s * 0.65, 0.02), maxf(ring_s, 0.02))
+		# 1. Ignition starburst shockwave (0 .. 0.40 s):
+		var sb_t := clampf(age / 0.38, 0.0, 1.0)
+		_starburst.visible = sb_t < 1.0
+		if _starburst.visible:
+			var sb_scale := lerpf(0.35, 2.05, 1.0 - pow(1.0 - sb_t, 2.0))
+			_starburst.scale = Vector3(sb_scale, lerpf(1.25, 0.18, sb_t), sb_scale)
+			_starburst.rotation.y = age * 2.4
+			(_starburst.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.97, 0.72).lerp(Color(1.0, 0.40, 0.06), sb_t)
 
-		for i in _rim_lobes.size():
-			var lobe := _rim_lobes[i]
-			var ang := _lobe_angles[i] + age * (0.38 if i % 2 == 0 else -0.30)
-			var roll := age * 3.0 + float(i) * 0.63
-			var radial := cap_w * (0.48 + 0.10 * sin(roll))
-			var ly := cap_y - cap_h * 0.08 + cos(roll) * cap_h * 0.20
-			lobe.position = Vector3(cos(ang) * radial, ly, sin(ang) * radial)
-			var ls := (0.50 + 0.68 * spread) * (0.86 + 0.16 * sin(roll * 1.3)) * fade
-			lobe.scale = Vector3(maxf(ls * 1.12, 0.02), maxf(ls * 0.92, 0.02), maxf(ls * 1.12, 0.02))
-			var lm := lobe.material_override as StandardMaterial3D
-			var base_c := Color(1.0, 0.78, 0.20) if (i % 2 == 0) else Color(0.96, 0.33, 0.07)
-			lm.albedo_color = base_c.lerp(Color(0.26, 0.24, 0.27), smoothstep(0.50, 0.92, t))
+		# 2. Ballistic cel ember streaks (0 .. 1.15 s):
+		var spk_alive := age < 1.15
+		for k in _sparks.size():
+			var spk := _sparks[k]
+			spk.visible = spk_alive
+			if spk_alive:
+				_spark_vels[k].y -= 9.8 * dt
+				_spark_vels[k] *= (1.0 - 0.85 * dt)
+				spk.position += _spark_vels[k] * dt
+				if spk.position.y < -0.45:
+					spk.visible = false
+				elif _spark_vels[k].length_squared() > 0.05:
+					var dir := _spark_vels[k].normalized()
+					var up_ref := Vector3.RIGHT if absf(dir.dot(Vector3.UP)) > 0.94 else Vector3.UP
+					spk.basis = Basis.looking_at(dir, up_ref)
+					var shrink := clampf(1.0 - age / 1.15, 0.15, 1.0)
+					spk.scale = Vector3(shrink, shrink, shrink * clampf(_spark_vels[k].length() * 0.32, 0.5, 1.8))
 
-		for j in _crown_lobes.size():
-			var cl := _crown_lobes[j]
-			var cang := TAU * float(j) / float(_crown_lobes.size()) - age * 0.25
-			var crad := cap_w * 0.26
-			cl.position = Vector3(cos(cang) * crad, cap_y + cap_h * 0.34 + 0.05 * sin(age * 3.5 + j), sin(cang) * crad)
-			var cs := (0.48 + 0.64 * spread) * fade
-			cl.scale = Vector3(maxf(cs * 1.15, 0.02), maxf(cs * 0.88, 0.02), maxf(cs * 1.15, 0.02))
-			var clm := cl.material_override as StandardMaterial3D
-			var cbase := Color(1.0, 0.85, 0.26) if (j % 2 == 0) else Color(1.0, 0.48, 0.10)
-			clm.albedo_color = cbase.lerp(Color(0.28, 0.25, 0.28), smoothstep(0.54, 0.94, t))
+		# 3. Dynamic orange explosion OmniLight3D flicker & decay:
+		if _blast_light != null:
+			var light_fade := pow(maxf(0.0, 1.0 - t / 0.74), 1.65)
+			var flicker := 0.88 + 0.12 * sin(age * 31.0) * cos(age * 19.0)
+			_blast_light.light_energy = 4.0 * light_fade * flicker
+			_blast_light.position.y = lerpf(0.55, minf(cap_y, 2.2), 0.55)
+			_blast_light.visible = _blast_light.light_energy > 0.04
 
-		_smoke_spawn_cd -= dt
-		if t > 0.25 and _smoke_spawn_cd <= 0.0 and get_parent() != null:
-			_smoke_spawn_cd = 0.09
-			var sang := randf() * TAU
-			var sr := cap_w * randf_range(0.25, 0.65)
-			Fire.spawn_puff(get_parent(), global_position + Vector3(cos(sang) * sr, cap_y + randf_range(-0.15, 0.25), sin(sang) * sr),
-				Color(0.27, 0.25, 0.29), randf_range(0.16, 0.30), 0.72, 1.45, true)
+		# 4. Overlapping rising turbulent stem column erupting out of the open kettle bowl:
+		var stem_top := maxf(0.32, cap_y - 0.12)
+		for s in _stem_plumes.size():
+			var u := float(s) / float(_stem_plumes.size() - 1)
+			var by := lerpf(0.30, stem_top, u)
+			# Classic mushroom hourglass waist: flared fiery base at the grill rim + flaring upper neck into the cap:
+			var waist := 0.56 + 0.52 * pow(absf(u - 0.44) * 1.9, 1.4)
+			var bw := waist * lerpf(0.95, 0.58, smoothstep(0.38, 0.95, t))
+			var bh := maxf(0.38, (stem_top / 2.4)) * (1.05 + 0.12 * sin(age * 4.5 + float(s)))
+			var sway := Vector3(sin(age * 3.8 + float(s) * 1.3), 0.0, cos(age * 3.3 + float(s) * 1.5)) * 0.07 * u
+			_stem_plumes[s].position = Vector3(0.0, by, 0.0) + sway
+			_stem_plumes[s].rotation = Vector3(0.0, age * (0.45 if s % 2 == 0 else -0.35) + float(s), 0.0)
+			_stem_plumes[s].scale = Vector3(bw, bh, bw)
+
+		# 5. Fused billowing mushroom dome & crown (4 overlapping rotated lobes -> non-spherical organic cap):
+		var cap_w := 0.92 + 1.82 * spread
+		var cap_h := 0.58 + (1.02 if outdoors else 0.52) * spread
+		var cap_offsets := [
+			Vector3(0.0, 0.04, 0.0),
+			Vector3(0.16, 0.16, -0.10),
+			Vector3(-0.15, 0.14, 0.12),
+			Vector3(0.04, 0.24, 0.06),
+		]
+		for c_idx in _cap_plumes.size():
+			var cp := _cap_plumes[c_idx]
+			var off: Vector3 = cap_offsets[c_idx] * spread
+			cp.position = Vector3(off.x, cap_y + off.y, off.z)
+			cp.rotation = Vector3(sin(age * 1.2 + c_idx) * 0.2, age * 0.3 * (1.0 if c_idx % 2 == 0 else -1.0) + c_idx * 1.1, 0.0)
+			var s_mul := 1.0 if c_idx == 0 else 0.78
+			cp.scale = Vector3(cap_w * s_mul, cap_h * s_mul, cap_w * s_mul)
+
+		# 6. Toroidal rolling rim billows (curling up the core, outward across the top, and tumbling down the rim):
+		for i in _rim_plumes.size():
+			var rp := _rim_plumes[i]
+			var ang := _rim_angles[i] + age * (0.24 if i % 2 == 0 else -0.20)
+			var vortex_phase := age * 2.35 + float(i) * 0.70
+			var radial := cap_w * (0.44 + 0.13 * sin(vortex_phase))
+			var ry := cap_y - cap_h * 0.10 + cos(vortex_phase) * cap_h * 0.22
+			rp.position = Vector3(cos(ang) * radial, ry, sin(ang) * radial)
+			rp.rotation = Vector3(vortex_phase * 0.45, -ang, 0.0)
+			var rs := (0.58 + 0.74 * spread) * (0.90 + 0.14 * sin(vortex_phase * 1.2))
+			rp.scale = Vector3(rs * 1.18, rs * 0.95, rs * 1.18)

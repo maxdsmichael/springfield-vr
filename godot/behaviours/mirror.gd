@@ -141,6 +141,7 @@ var _mirror_v := Vector3.UP
 var _shader: Shader
 var _refl_root: Node3D
 var _refl_head: Node3D
+var _refl_torso: Node3D
 var _refl_hands: Array[Dictionary] = []   # {controller, src_skel, dst_root, dst_skel, skin_mat, ink_mat, prop_mesh, prop_mat}
 var _all_mats: Array[ShaderMaterial] = []
 
@@ -240,49 +241,148 @@ func _build_reflected_avatars() -> void:
 	_refl_root.top_level = true
 	add_child(_refl_root)
 
-	# 1. Yellow Simpsons head + cartoon eyes silhouette:
+	# 1. Sculpted Simpsons cartoon head + brow + nose + ears + hair loops + white polo shirt torso:
 	_refl_head = Node3D.new()
 	_refl_head.name = "reflected head"
 	_refl_root.add_child(_refl_head)
 
-	var cranium := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.105
-	sm.height = 0.24
-	sm.radial_segments = 14
-	sm.rings = 8
-	cranium.mesh = sm
-	var head_skin := _make_refl_mat(Player.HAND_COLOR, false)
 	var head_ink := _make_refl_mat(Color.BLACK, true)
+	var head_skin := _make_refl_mat(Player.HAND_COLOR, false)
 	head_skin.next_pass = head_ink
+
+	# Fuse cranium, brow ridge, muzzle, bulbous nose and ears into one unified yellow mesh
+	# so the inverted-hull ink outlines only the outer cartoon silhouette:
+	var h_st := SurfaceTool.new()
+	h_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var dome := CapsuleMesh.new()
+	dome.radius = 0.090
+	dome.height = 0.255
+	dome.radial_segments = 16
+	dome.rings = 6
+	h_st.append_from(dome, 0, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.022, 0.015)))
+
+	var brow := CapsuleMesh.new()
+	brow.radius = 0.023
+	brow.height = 0.132
+	brow.radial_segments = 10
+	brow.rings = 4
+	h_st.append_from(brow, 0, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(0.0, 0.048, -0.068)))
+
+	var muzzle := SphereMesh.new()
+	muzzle.radius = 0.076
+	muzzle.height = 0.102
+	muzzle.radial_segments = 14
+	muzzle.rings = 6
+	h_st.append_from(muzzle, 0, Transform3D(Basis.IDENTITY.scaled(Vector3(1.04, 0.92, 1.12)), Vector3(0.0, -0.056, -0.032)))
+
+	var nose := CapsuleMesh.new()
+	nose.radius = 0.018
+	nose.height = 0.072
+	nose.radial_segments = 10
+	nose.rings = 4
+	h_st.append_from(nose, 0, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, -0.006, -0.092)))
+
+	var ear := SphereMesh.new()
+	ear.radius = 0.021
+	ear.height = 0.046
+	ear.radial_segments = 10
+	ear.rings = 5
+	for ex in [-0.092, 0.092]:
+		h_st.append_from(ear, 0, Transform3D(Basis.IDENTITY.scaled(Vector3(0.65, 1.0, 0.9)), Vector3(ex, -0.008, 0.012)))
+
+	var cranium := MeshInstance3D.new()
+	cranium.mesh = h_st.commit()
 	cranium.material_override = head_skin
-	cranium.position = Vector3(0.0, 0.01, 0.02)
 	_refl_head.add_child(cranium)
 
+	# Iconic curved black hair loops on top + M-hairline peaks above the ears:
+	var hair_st := SurfaceTool.new()
+	hair_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hair_loop := TorusMesh.new()
+	hair_loop.inner_radius = 0.036
+	hair_loop.outer_radius = 0.044
+	hair_loop.rings = 12
+	hair_loop.ring_segments = 6
+	for hz in [-0.006, 0.030]:
+		var h_basis := Basis(Vector3.FORWARD, PI * 0.5) * Basis(Vector3.RIGHT, deg_to_rad(-10.0))
+		hair_st.append_from(hair_loop, 0, Transform3D(h_basis, Vector3(0.0, 0.128, hz)))
+	var side_hair := BoxMesh.new()
+	side_hair.size = Vector3(0.008, 0.026, 0.026)
+	for sx in [-0.089, 0.089]:
+		hair_st.append_from(side_hair, 0, Transform3D(Basis(Vector3.RIGHT, PI * 0.25), Vector3(sx, 0.030, 0.014)))
+	var hair_mi := MeshInstance3D.new()
+	hair_mi.mesh = hair_st.commit()
+	hair_mi.material_override = _make_refl_mat(Color(0.08, 0.06, 0.07), false)
+	_refl_head.add_child(hair_mi)
+
+	# Two big touching white cartoon eyes + pupils:
 	var eye_mesh := SphereMesh.new()
-	eye_mesh.radius = 0.028
-	eye_mesh.height = 0.056
-	eye_mesh.radial_segments = 10
-	eye_mesh.rings = 6
-	var eye_mat := _make_refl_mat(Color(0.98, 0.98, 0.96), false)
+	eye_mesh.radius = 0.032
+	eye_mesh.height = 0.064
+	eye_mesh.radial_segments = 12
+	eye_mesh.rings = 7
+	var eye_mat := _make_refl_mat(Color(0.99, 0.99, 0.97), false)
 	eye_mat.next_pass = head_ink
 	var pupil_mesh := SphereMesh.new()
-	pupil_mesh.radius = 0.008
-	pupil_mesh.height = 0.016
-	var pupil_mat := _make_refl_mat(Color(0.08, 0.06, 0.06), false)
+	pupil_mesh.radius = 0.0075
+	pupil_mesh.height = 0.015
+	var pupil_mat := _make_refl_mat(Color(0.07, 0.05, 0.05), false)
 
-	for x_side in [-0.036, 0.036]:
+	for x_side in [-0.029, 0.029]:
 		var eyeball := MeshInstance3D.new()
 		eyeball.mesh = eye_mesh
 		eyeball.material_override = eye_mat
-		eyeball.position = Vector3(x_side, 0.018, -0.082)
+		eyeball.position = Vector3(x_side, 0.018, -0.074)
 		_refl_head.add_child(eyeball)
 
 		var pupil := MeshInstance3D.new()
 		pupil.mesh = pupil_mesh
 		pupil.material_override = pupil_mat
-		pupil.position = Vector3(x_side, 0.018, -0.106)
+		pupil.position = Vector3(x_side * 0.96, 0.018, -0.104)
 		_refl_head.add_child(pupil)
+
+	# Level upper torso (yellow neck + white collared polo shirt shoulders):
+	_refl_torso = Node3D.new()
+	_refl_torso.name = "reflected torso"
+	_refl_root.add_child(_refl_torso)
+
+	var neck_mi := MeshInstance3D.new()
+	var neck_cyl := CylinderMesh.new()
+	neck_cyl.top_radius = 0.050
+	neck_cyl.bottom_radius = 0.058
+	neck_cyl.height = 0.12
+	neck_cyl.radial_segments = 12
+	neck_mi.mesh = neck_cyl
+	neck_mi.material_override = head_skin
+	neck_mi.position = Vector3(0.0, 0.135, 0.012)
+	_refl_torso.add_child(neck_mi)
+
+	var shirt_st := SurfaceTool.new()
+	shirt_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var shoulders := CapsuleMesh.new()
+	shoulders.radius = 0.088
+	shoulders.height = 0.39
+	shoulders.radial_segments = 12
+	shoulders.rings = 4
+	shirt_st.append_from(shoulders, 0, Transform3D(Basis(Vector3.FORWARD, PI * 0.5).scaled(Vector3(1.0, 1.0, 0.72)), Vector3(0.0, 0.035, 0.015)))
+	var chest := CylinderMesh.new()
+	chest.top_radius = 0.138
+	chest.bottom_radius = 0.130
+	chest.height = 0.24
+	chest.radial_segments = 14
+	shirt_st.append_from(chest, 0, Transform3D(Basis.IDENTITY.scaled(Vector3(1.15, 1.0, 0.76)), Vector3(0.0, -0.06, 0.015)))
+	var collar_wing := BoxMesh.new()
+	collar_wing.size = Vector3(0.052, 0.036, 0.082)
+	for side_s in [-1.0, 1.0]:
+		var cb := Basis(Vector3.UP, side_s * deg_to_rad(24.0)) * Basis(Vector3.FORWARD, side_s * deg_to_rad(-18.0))
+		shirt_st.append_from(collar_wing, 0, Transform3D(cb, Vector3(side_s * 0.054, 0.095, -0.010)))
+	var shirt_mi := MeshInstance3D.new()
+	shirt_mi.mesh = shirt_st.commit()
+	var shirt_mat := _make_refl_mat(Color(0.96, 0.96, 0.98), false)
+	shirt_mat.next_pass = head_ink
+	shirt_mi.material_override = shirt_mat
+	_refl_torso.add_child(shirt_mi)
 
 	# 2. Both skeletal yellow VR hands + held prop proxy meshes:
 	if app == null or app.player == null:
@@ -592,7 +692,14 @@ func _physics_process(dt: float) -> void:
 	_sync_uniforms()
 
 	var refl := reflection_transform()
-	_refl_head.global_transform = refl * (app.head as Node3D).global_transform
+	var head_xf: Transform3D = (app.head as Node3D).global_transform
+	_refl_head.global_transform = refl * head_xf
+	if _refl_torso != null:
+		var flat_fwd := Vector3(-head_xf.basis.z.x, 0.0, -head_xf.basis.z.z)
+		if flat_fwd.length_squared() < 0.001:
+			flat_fwd = Vector3.FORWARD
+		var torso_basis := Basis.looking_at(flat_fwd.normalized(), Vector3.UP)
+		_refl_torso.global_transform = refl * Transform3D(torso_basis, head_xf.origin - Vector3(0.0, 0.245, 0.0))
 
 	for entry: Dictionary in _refl_hands:
 		var c: XRController3D = entry.controller
