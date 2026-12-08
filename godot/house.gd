@@ -19,6 +19,7 @@ var ink_nodes: Array[Node3D] = []
 var line_nodes: Array[Node3D] = []
 var behaviours: Array[Node] = []
 var view := RoomView.new()      # draws only the rooms that can be seen, and lets far rooms rest (lib/room_view.gd)
+var walls := SoundWalls.new()   # muffles sounds through walls, doors and floors (lib/sound_walls.gd)
 var _solids: Node3D             # collision, kept apart from what you see
 var _wells: Array[Rect2] = []   # where a flight goes down from the ground floor (x and z): the ground leaves them open
 
@@ -38,6 +39,8 @@ func build(app: Node) -> void:
 	add_child(_solids)
 	view.name = "RoomView"
 	add_child(view)
+	walls.name = "SoundWalls"
+	add_child(walls)
 	var manifest_file := GENERATED + "house.json"
 	if not FileAccess.file_exists(manifest_file):
 		push_error("No built house. Run: python tools/build.py")
@@ -56,6 +59,7 @@ func build(app: Node) -> void:
 		_no_skies_in_yards(manifest.get("layout", {}))
 	_ground()
 	view.begin({} if gym else manifest.get("layout", {}), app)
+	walls.begin(view)
 
 
 func _load_room(room: String, app: Node) -> void:
