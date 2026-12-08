@@ -222,6 +222,8 @@ The seated height is the same however tall you are and whether you sit or stand 
 
 `Sounds.note("note_music_box", at, 4)` plays one recorded note as another, that many semitones up (or down, below 0), so a xylophone or a music box needs one sample. `note_music_box` is C5. The piano has a real recording for every third key (`piano_c4` is middle C) and plays each key with the nearest, a semitone up or down at most (`behaviours/piano.gd`), because a piano note pitched far sounds thin and wrong. `Sounds.play` takes a `pitch` too (1 as recorded, 2 an octave up), after `loud`.
 
+Sounds fall off with distance (`Sounds.REACH`, or `Sounds.CARRY` for the few made to carry), and walls, doors and floors muffle them (`lib/sound_walls.gd`, architecture.md, "Sound through walls"). A behaviour needs to do nothing for that. A 3D sound of its own (an `AudioStreamPlayer3D` it makes) is muffled too; left at Godot's default reach (`unit_size` 10, no falloff in a house) it gets `Sounds.REACH`, and one that sets its own `unit_size` keeps it. On a bus of its own, the bus is sent through the walls of the room the sound is in, so give a bus of your own to one room's sounds. A plain `AudioStreamPlayer` (not 3D) is heard everywhere, as it is.
+
 New sounds are made, not downloaded: `tools/make_sounds.py` makes the shared ones, and a room's own are made by its script in `tools/sounds/` ([tools/sounds/README.md](../tools/sounds/README.md)).
 
 ### Hits

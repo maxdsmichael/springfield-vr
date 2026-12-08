@@ -34,24 +34,24 @@ func find(house: House) -> void:
 	doors.clear()
 	var openings: Array[AABB] = []
 	for p: Dictionary in house.view.portals:
-		var box: AABB = p.box
-		box.size.y = maxf(box.size.y, TALL)   # the hole over a flight of stairs is a thin box in the floor
-		openings.append(box)
+		openings.append(p.box)
 	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
-		if h is Door and not h.entrance and _in_doorway(h, openings):
+		if h is Door and not h.entrance and (hung_in_wall(h) or openings.any(func(o: AABB) -> bool: return stands_across(h, o))):
 			doors.append(h)
 
 
-func _in_doorway(door: Door, openings: Array[AABB]) -> bool:
-	if House.extras(door.part.get_parent()).get("kind", "") != "prop":   # hung in a room's wall
-		return true
+# A door hung in an opening of a room's wall, not one that belongs to a prop (a closet's, the basement's).
+static func hung_in_wall(door: Door) -> bool:
+	return House.extras(door.part.get_parent()).get("kind", "") != "prop"
+
+
+# Whether a door stands across this opening between two rooms: just beyond one of its faces is the
+# opening. lib/sound_walls.gd uses it too, so the basement door muffles the basement.
+static func stands_across(door: Door, opening: AABB) -> bool:
+	opening.size.y = maxf(opening.size.y, TALL)   # the hole over a flight of stairs is a thin box in the floor
 	var middle := door.body.global_transform * door._box.get_center()
 	var out := door.body.global_basis[door._thin].normalized() * (door._box.size[door._thin] * 0.5 + BEYOND)
-	for o in openings:
-		for p: Vector3 in [middle + out, middle - out]:
-			if o.has_point(p):
-				return true
-	return false
+	return opening.has_point(middle + out) or opening.has_point(middle - out)
 
 
 # Swing every doorway door open (true) or shut (false). `at_once` puts them there straight away (at

@@ -25,6 +25,7 @@ You're working on Springfield VR, a free fan-made VR walkthrough of the Simpsons
 | Settings panel | `godot/settings.gd`, `godot/menu.gd`, `godot/shaders/menu_sky.gdshader`; "Doors: All open" is `godot/lib/doorways.gd` |
 | Grabbing, hinges, carrying | `godot/lib/interact/`, described in `docs/interactions.md` |
 | TV, record player, fridge | `godot/behaviours/` |
+| How far sounds carry, muffling through walls | `godot/lib/sounds.gd`, `godot/lib/sound_walls.gd` |
 | Colours and line weights | `docs/style.md` |
 
 ## Coordinates
