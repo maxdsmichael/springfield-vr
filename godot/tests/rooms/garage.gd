@@ -113,8 +113,16 @@ func _house_door(t: Node) -> void:
 	t.check("its knob on this side is in the garage", held.x > OFFSET.x)
 	var latched := []
 	door.shut.connect(func(): latched.append(true))
+	# With nobody near, the garage rests, and its door with it (lib/room_view.gd). A hand coming to the
+	# knob wakes it in time: the door is taken and follows the hand as if it had never rested.
+	var view: RoomView = t.app.house.view
+	await t._go(t.left, Vector3(2, 1.5, -2), 5)
+	await t._frames(2)
+	view.settle()
+	t.check("with nobody near, the garage and its house door rest", not view.on or (not view.awake.has(ROOM) and not door.can_process()))
 	await t._go(t.left, held + Vector3(0.25, 0, 0))
 	await t._go(t.left, held)
+	t.check("a hand at its knob wakes it", not view.on or (view.awake.has(ROOM) and door.can_process()))
 	await t._grip(t.left, true)
 	t.check("a hand takes the house door by its knob", door.holder == t.left)
 	await t._swing(t.left, door, held, 60)
