@@ -6,5 +6,13 @@
     "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_sofa.py",
     "licence": "CC0-1.0",
     "notes": "Clean-room rounded-back sofa with rolled arms, three tuft buttons and three seat cushions (2,032 triangles), built by tools/blender/make_sofa.py."
+  },
+  "revolver": {
+    "file": "revolver.glb",
+    "title": "Revolver",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_revolver.py",
+    "licence": "CC0-1.0",
+    "notes": "Drawn from sizes by tools/blender/make_revolver.py: a small cartoon revolver lying on its side, 86 faces."
   }
 }

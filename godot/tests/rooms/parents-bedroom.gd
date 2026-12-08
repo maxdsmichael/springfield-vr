@@ -99,9 +99,9 @@ func _drawer(t: Node, drawer_name: String) -> void:
 	drawer.tidy()
 
 
-# What lies in a drawer rides out with it: Homer's socks, his undershirt, Marge's comb.
+# What lies in a drawer rides out with it: Homer's socks, his undershirt and his revolver, Marge's comb.
 func _riders(t: Node) -> void:
-	for pair in [["Loose socks", "dresser west drawer 1"], ["Loose undershirt", "dresser east drawer 1"], ["Loose comb", "vanity middle drawer 1"]]:
+	for pair in [["Loose socks", "dresser west drawer 1"], ["Loose undershirt", "dresser east drawer 1"], ["Loose revolver", "dresser west drawer 2"], ["Loose comb", "vanity middle drawer 1"]]:
 		var thing: Carried = _loose(t, pair[0])
 		var drawer: Slide = t._holdable(pair[1], ROOM)
 		t.check("the %s lie in the %s" % [pair[0].trim_prefix("Loose "), pair[1]], thing != null and drawer != null and thing.seat == drawer)

@@ -72,6 +72,7 @@ func _ready() -> void:
 # With no --eye, the eye is at the start, at standing eye height. With no --look, it looks ahead the way you start facing.
 # --open swings every hinged thing to 60 degrees first, and pulls every drawer most of the way out. --doors
 # opens every door in a doorway, as "Doors: all open" does. --taps turns every tap on. --after waits that many seconds.
+# --only "west drawer 2" with --open opens only the parts with that in their name: one drawer of a chest, to see into it.
 # --hold 5.6,4.3,1 puts the right hand at that point and squeezes, so it takes what is there. Its fingers point
 # north and its palm faces west; --turn 90,0,0 turns it first (degrees: to its left, nose up, rolled).
 # --hand 1.5,1.4,1.93 puts the right hand there open instead, its index fingertip on that point: a button or a
@@ -94,7 +95,10 @@ func _dev_shot() -> void:
 		var v: PackedFloat64Array = value.call(key).split_floats(",")
 		return Vector3(v[0], v[2], -v[1])
 	if "--open" in args:
+		var only: String = value.call("--only") if "--only" in args else ""
 		for h in get_tree().get_nodes_in_group(Holdable.GROUP):
+			if only != "" and not only in String(h.part.name):
+				continue
 			if h is Hinge:
 				h.set_angle(deg_to_rad(60.0))
 			elif h is Slide:

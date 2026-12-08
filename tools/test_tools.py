@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 import game_files
+import pull
 import validate
 
 HOUSE = b'...RW chunks...picture_bartboat...more...'
@@ -428,6 +429,95 @@ class ClipCues(unittest.TestCase):
         _, differ = media.find_start([rng.getrandbits(32) for _ in range(43)],
                                      [rng.getrandbits(32) for _ in range(2000)])
         self.assertGreater(differ, media.MATCH)
+
+
+class Pull(unittest.TestCase):
+    """Placing by hand: what was moved in Blender goes into the spec's text, and nothing else changes."""
+    SPEC = """{
+  "room": "den", "offset": [10, 20, 2.74],
+  "boxes": [
+    {"name": "shelf", "box": [[0, 0, 1.0], [1.0, 0.3, 1.04]], "colour": "wood"}
+  ],
+  "props": [
+    {"name": "lamp", "tag": "fixed", "source": {"game": [[[-1, -1, 0], [1, 1, 2]]]},
+     "fit": {"z": 1.6}, "at": {"y": 2.0, "flush": "west"}},
+    {"name": "gun", "tag": "grabbable", "source": {"model": "revolver"}, "colour": "#8E9499",
+     "fit": {"x": 0.2}, "rot": 350, "at": {"x": 1.0, "y": 1.0, "z": {"centre": 0.5}}},
+    {"name": "tv", "tag": "opens", "source": {"game": [[[5, 5, 0], [6, 6, 1]]]}, "fit": {"z": 1.2}, "at": {"x": 3.0, "y": 0.5},
+     "split": [{"name": "moving knob", "box": [[2.9, 0.4, 0.5], [3.0, 0.45, 0.6]], "knob": {"axis": [1, 0, 0]}}]}
+  ]
+}
+"""
+    PLACED = {'shelf': [10.5, 20.15, 3.74], 'lamp': [10.22, 22.0, 2.74], 'gun': [11.0, 21.0, 3.2], 'tv': [13.0, 20.5, 2.74],
+              'ceiling': [10, 20, 2.74]}
+
+    def now(self, **moved) -> dict:
+        still = {name: {'at': list(at), 'rot': [0, 0, 0], 'scale': [1, 1, 1], 'lo': list(at), 'hi': list(at)}
+                 for name, at in self.PLACED.items()}
+        for name, change in moved.items():
+            still[name].update(change)
+        return still
+
+    def pulled(self, **moved) -> tuple[dict, list, str]:
+        edits, notes = pull.plan(json.loads(self.SPEC), self.PLACED, self.now(**moved))
+        text = pull.rewrite(self.SPEC, pull.located(self.SPEC, edits)) if edits else self.SPEC
+        spec = json.loads(text)
+        return {x['name']: x for x in spec['props'] + spec['boxes']}, notes, text
+
+    def test_nothing_moved_changes_nothing(self):
+        self.assertEqual(pull.plan(json.loads(self.SPEC), self.PLACED, self.now()), ([], []))
+
+    def test_only_the_moved_numbers_change(self):
+        _, _, text = self.pulled(gun={'at': [11.3, 21.0, 3.2]})
+        changed = [(a, b) for a, b in zip(self.SPEC.splitlines(), text.splitlines()) if a != b]
+        self.assertEqual(len(self.SPEC.splitlines()), len(text.splitlines()))
+        self.assertEqual(changed, [(self.SPEC.splitlines()[9], '     "fit": {"x": 0.2}, "rot": 350, "at": {"x": 1.3, "y": 1.0, "z": {"centre": 0.5}}},')])
+
+    def test_along_its_wall_stays_flush_and_off_it_does_not(self):
+        got, _, _ = self.pulled(lamp={'at': [10.22, 22.4, 2.74]})
+        self.assertEqual(got['lamp']['at'], {'y': 2.4, 'flush': 'west'})
+        got, notes, _ = self.pulled(lamp={'at': [10.9, 22.4, 2.74]})
+        self.assertEqual(got['lamp']['at'], {'x': 0.9, 'y': 2.4})
+        self.assertIn('no longer flush', notes[0])
+
+    def test_turned_scaled_and_lifted(self):
+        # Turned 30 degrees and half as big again, the box round it now reaches from these corners.
+        got, _, _ = self.pulled(gun={'rot': [0, 0, 30], 'scale': [1.5, 1.5, 1.5], 'at': [11.0, 21.0, 3.3],
+                                     'lo': [10.8, 20.9, 3.3], 'hi': [11.3, 21.2, 3.4]})
+        self.assertEqual(got['gun']['rot'], 20)
+        self.assertEqual(got['gun']['fit'], {'x': 0.3})
+        self.assertEqual(got['gun']['at'], {'x': 1.05, 'y': 1.05, 'z': {'bottom': 0.56}})
+
+    def test_a_first_turn_is_written_before_at(self):
+        _, _, text = self.pulled(lamp={'rot': [0, 0, 90], 'lo': [10.0, 21.8, 2.74], 'hi': [10.4, 22.2, 4.34]})
+        self.assertIn('"fit": {"z": 1.6}, "rot": 90, "at": {"x": 0.2, "y": 2.0}}', text)
+
+    def test_parts_move_with_their_prop_but_it_cannot_be_turned(self):
+        got, _, _ = self.pulled(tv={'at': [13.5, 20.5, 2.74]})
+        self.assertEqual(got['tv']['at'], {'x': 3.5, 'y': 0.5})
+        self.assertEqual(got['tv']['split'][0]['box'], [[3.4, 0.4, 0.5], [3.5, 0.45, 0.6]])
+        self.assertEqual(got['tv']['split'][0]['knob'], {'axis': [1, 0, 0]})      # a direction, not a point
+        self.assertEqual(got['tv']['source'], {'game': [[[5, 5, 0], [6, 6, 1]]]})  # the game's own coordinates
+        got, notes, text = self.pulled(tv={'rot': [0, 0, 90]})
+        self.assertEqual(text, self.SPEC)
+        self.assertIn('not turned or resized', notes[0])
+
+    def test_a_box_moves_and_stretches(self):
+        got, _, _ = self.pulled(shelf={'at': [10.5, 20.15, 3.94], 'scale': [2, 1, 1]})
+        self.assertEqual(got['shelf']['box'], [[-0.5, 0.0, 1.2], [1.5, 0.3, 1.24]])
+
+    def test_what_a_spec_cannot_say_is_named_and_left(self):
+        _, notes, text = self.pulled(gun={'rot': [40, 0, 0]}, ceiling={'at': [10, 20, 3.0]})
+        self.assertEqual(text, self.SPEC)
+        self.assertEqual(len(notes), 2)
+        self.assertIn('tilted', notes[0])
+        self.assertIn('built from sizes', notes[1])
+
+    def test_pulling_twice_is_the_same_as_once(self):
+        moved = {'gun': {'at': [11.3, 21.0, 3.2]}}
+        edits, _ = pull.plan(json.loads(self.SPEC), self.PLACED, self.now(**moved))
+        once = pull.rewrite(self.SPEC, pull.located(self.SPEC, edits))
+        self.assertEqual(pull.rewrite(once, pull.located(once, edits)), once)
 
 
 if __name__ == '__main__':

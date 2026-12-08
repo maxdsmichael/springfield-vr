@@ -42,6 +42,7 @@ def check_sizes(spec: dict, report: dict) -> list[str]:
         top = r['at'][2] + r['size'][2]
         if not lo <= top <= hi:
             problems.append('the top of %s is %.2f m up, should be %.2f-%.2f' % (name, top, lo, hi))
+    problems += report.get('overlaps', [])   # solid things passing through each other (find_overlaps in build_room.py)
     return problems
 
 
@@ -100,7 +101,7 @@ def main(room: str, approve: bool) -> int:
     report = json.loads((OUT / 'rooms' / room / 'report.json').read_text(encoding='utf-8'))
     built, approved = OUT / 'rooms' / room / 'shots', ROOMS / room / 'shots'
     problems = check_sizes(spec, report)
-    print('SIZES', 'ok' if not problems else 'FAILED')
+    print('SIZES AND SOLIDS', 'ok' if not problems else 'FAILED')
     if approve:
         approved.mkdir(exist_ok=True)
         for shot in built.glob('*.png'):

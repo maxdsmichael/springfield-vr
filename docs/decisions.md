@@ -13,6 +13,8 @@ Choices the project has made, one line each, newest at the bottom of each sectio
 - D7. **First complete house:** every room on that plan on both floors, including the rumpus room (the classic pink version) and the kitchen hallway, plus the garage, the basement (stairs at the end of the kitchen hallway) and a downstairs half bath.
 - D8. **Order:** the house, then the back and front yards, then the rest of Springfield.
 - D9. **Ideas before PRs.** Rooms and easter eggs start as an issue and get a yes first. Accepted easter eggs are listed in their room's sheet, a few per room, each found by doing something ordinary.
+- D10. **People can place things by hand, and the spec is still the truth.** Things moved in Blender are read back into the spec by `tools/pull.py` ([placing-by-hand.md](placing-by-hand.md)). The `.blend` is never the source: it holds game files, and nobody can review it. D1 stands.
+- D11. **Solid things can't pass through each other, and the build says so.** Every loose thing is tried against everything else in its room, where it lies and where its drawer carries it. A build with one thing through another fails and names both. Nobody fixes these by eye. Drawer bays are real hollows in their cupboard for the same reason.
 
 ## Look
 

@@ -162,14 +162,14 @@
       "note": "A rubber duck on the front rim of the tub, drawn from sizes: a body and a head (balls), a beak, a round tail and two eyes (little boxes, so it stays light), joined round a speck of the game's mop handle. It squeaks when squeezed or thrown, and floats on the bath water.",
       "source": {"game": [[[9.0, -11.2, 0.8], [9.15, -11.05, 2.0]]], "min_span": 1.0},
       "fit": {"x": 0.02, "y": 0.02, "z": 0.02},
-      "at": {"x": 1.14, "y": 3.282, "z": {"bottom": 0.505}},
+      "at": {"x": 1.14, "y": 3.282, "z": {"bottom": 0.511}},
       "add": [
-        {"name": "duck body", "shape": "ball", "box": [[1.085, 3.248, 0.495], [1.195, 3.318, 0.555]], "colour": "#F2C230"},
-        {"name": "duck tail", "shape": "round", "axis": [0, 1, 0], "box": [[1.18, 3.276, 0.532], [1.206, 3.29, 0.558]], "colour": "#F2C230"},
-        {"name": "duck head", "shape": "ball", "box": [[1.085, 3.258, 0.54], [1.135, 3.308, 0.59]], "colour": "#F2C230"},
-        {"name": "duck beak", "shape": "box", "box": [[1.067, 3.274, 0.553], [1.09, 3.292, 0.565]], "colour": "#E8742A"},
-        {"name": "duck eye south", "shape": "box", "box": [[1.097, 3.257, 0.567], [1.106, 3.262, 0.576]], "colour": "#1A1010"},
-        {"name": "duck eye north", "shape": "box", "box": [[1.097, 3.304, 0.567], [1.106, 3.309, 0.576]], "colour": "#1A1010"}
+        {"name": "duck body", "shape": "ball", "box": [[1.085, 3.248, 0.501], [1.195, 3.318, 0.561]], "colour": "#F2C230"},
+        {"name": "duck tail", "shape": "round", "axis": [0, 1, 0], "box": [[1.18, 3.276, 0.538], [1.206, 3.29, 0.564]], "colour": "#F2C230"},
+        {"name": "duck head", "shape": "ball", "box": [[1.085, 3.258, 0.546], [1.135, 3.308, 0.596]], "colour": "#F2C230"},
+        {"name": "duck beak", "shape": "box", "box": [[1.067, 3.274, 0.559], [1.09, 3.292, 0.571]], "colour": "#E8742A"},
+        {"name": "duck eye south", "shape": "box", "box": [[1.097, 3.257, 0.573], [1.106, 3.262, 0.582]], "colour": "#1A1010"},
+        {"name": "duck eye north", "shape": "box", "box": [[1.097, 3.304, 0.573], [1.106, 3.309, 0.582]], "colour": "#1A1010"}
       ]
     }
   ],

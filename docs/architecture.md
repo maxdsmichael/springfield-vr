@@ -13,6 +13,8 @@ models/*.glb ──────────────┘            │
 house.json ──────────build.py──▶ godot/generated/house.json  rooms to load, where you start, where rooms and openings are
 ```
 
+`tools/pull.py` goes the other way for places only: it reads what a person moved in `room.blend` back into the spec ([placing-by-hand.md](placing-by-hand.md)). `report.json` notes where the build put each thing, so a pull can tell what moved.
+
 `python tools/build.py` runs all of it. The Blender steps run in the background (`blender -b`). Then `tools/check.py` compares the result with the spec's size ranges and the approved shots.
 
 - **ps3_stream.py** reads the player's SToc archives. **ps3_house.py** reads the terrain geometry and maps it into the coordinates used by the room specs. **ps3_textures.py** decodes the palette and picture textures with Pillow. **blender/import_game.py** packs the result into one local Blender mesh. Builds reuse it while the archives and reader are unchanged.
