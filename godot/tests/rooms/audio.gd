@@ -40,16 +40,23 @@ func run(tt: Node) -> void:
 	await _ears("upstairs-hall")
 	var shut := walls.through(barts_room)
 	t.check("behind Bart's shut door, clearly muffled (%.1f dB, %.0f Hz)" % [shut.x, shut.y], shut.x >= 12.0 and shut.y <= 2500.0 and shut.x > arch.x + 6.0)
+	var bus := AudioServer.get_bus_index(barts_room.bus)
+	t.check("a room's bus is turned down by its Amplify effect, which slides across each mix, not by its own volume, which jumps (%.1f dB)" % AudioServer.get_bus_volume_db(bus),
+			AudioServer.get_bus_volume_db(bus) == 0.0 and AudioServer.get_bus_effect(bus, 1) is AudioEffectAmplify)
 	barts.set_angle(deg_to_rad(80.0))
 	var between := false
-	for i in 30:   # a door opening sweeps the sound open, it doesn't switch it (it is noticed within a few frames)
+	var noticed := -1
+	for i in 30:   # a door opening sweeps the sound open, it doesn't switch it
 		await t.get_tree().process_frame
 		var v := walls.through(barts_room)
 		between = between or (v.x < shut.x - 0.05 and v.x > SoundWalls.DOOR_OPEN.x + 0.3)
+		if noticed < 0 and v.x < shut.x - 0.05:
+			noticed = i + 1
 	await t._frames(30)
 	var open := walls.through(barts_room)
 	t.check("open it and the sound comes through (%.1f dB, %.0f Hz)" % [open.x, open.y], open.x <= 8.0 and open.x < shut.x - 6.0 and open.y > shut.y * 4.0)
 	t.check("and it glides there rather than jumping", between)
+	t.check("a door that moves is noticed straight away (the sound begins to open %d frames on)" % noticed, noticed >= 1 and noticed <= 2)
 	barts.set_angle(0.0)
 
 	await _ears("lisas-room")
@@ -59,6 +66,9 @@ func run(tt: Node) -> void:
 
 	await _tv()
 	await _carried()
+	await _started()
+	await _basement()
+	await _outdoors()
 	await _cost()
 
 	for n in made:
@@ -121,9 +131,73 @@ func _carried() -> void:
 	t.check("a sound carried into the kitchen goes through the kitchen's walls (%s)" % p.bus, p.bus == &"Walls kitchen")
 
 
+# A sound that stopped, was carried to another room and started again plays through its new room's
+# walls from its first frame (the alarm clock, the phone's beep, the skateboard).
+func _started() -> void:
+	var p := await _sound("barts-room")
+	var running: AudioStreamOggVorbis = Sounds.stream("water_run").duplicate()
+	running.loop = true
+	p.stream = running
+	p.volume_db = -60.0
+	p.play()
+	await t._frames(SoundWalls.LOOK_EVERY + 3)
+	var before := p.bus
+	p.stop()
+	await t._frames(SoundWalls.LOOK_EVERY + 3)   # it has been seen to stop
+	p.global_position = _middle("upstairs-hall", 1.0)
+	p.play()
+	await t.get_tree().physics_frame   # just before the next physics step, the one that starts it
+	await t.get_tree().process_frame   # and just after it
+	t.check("stopped, carried to the hall and started, a sound plays through the hall's walls at once (%s, then %s)" % [before, p.bus],
+			before == &"Walls barts-room" and p.bus == &"Walls upstairs-hall")
+	p.stop()
+
+
+# The basement door at the head of the stairs muffles the basement: the washer behind it shut, and
+# heard down the stairs with it open.
+func _basement() -> void:
+	var door: Door = t._holdable("moving basement door", "kitchen-hallway")
+	t.check("the basement door is one of the doors the sound walls follow", door != null and door in walls._doors)
+	if door == null:
+		return
+	var washer := await _sound("basement")
+	door.set_angle(0.0)
+	await _ears("kitchen-hallway")
+	var shut := walls.through(washer)
+	door.set_angle(door.high)
+	await t._frames(30)
+	var open := walls.through(washer)
+	door.set_angle(0.0)
+	await t._frames(30)
+	print("SOUND WALLS the basement from the kitchen hallway: door shut %s, open %s" % [shut, open])
+	t.check("the basement behind its shut door is clearly muffled from the kitchen hallway (%.1f dB, %.0f Hz)" % [shut.x, shut.y], shut.x >= 12.0 and shut.y <= 2500.0)
+	t.check("and with the door open it comes up the stairs (%.1f dB, %.0f Hz)" % [open.x, open.y], open.x <= 8.0 and open.y > shut.y * 4.0)
+
+
+# Outside every room (here past the garage's far wall), the nearest room is heard through its outside
+# wall, not as if you were in it. The back door (a door in an outside wall) is followed too: standing
+# outside it, the kitchen hallway would be heard through it. Just beyond it is the dining room's box, so
+# there it is the dining room you are in.
+func _outdoors() -> void:
+	var door: Door = t._holdable("back yard door", "kitchen-hallway")
+	var d := walls._doors.find(door) if door else -1
+	t.check("the back door is followed as the kitchen hallway's door to outside", d >= 0 and d in walls._outside_doors[walls._number["kitchen-hallway"]])
+	var garage := await _sound("garage")
+	var box: AABB = view.rooms["garage"]
+	camera.global_position = Vector3(box.end.x + 1.0, box.position.y + 1.6, box.get_center().z)
+	await t._frames(30)
+	var outside := view.rooms_at(camera.global_position).is_empty()
+	var heard := walls.through(garage)
+	print("SOUND WALLS the garage from outside it: %s" % heard)
+	t.check("outside every room, the nearest room is heard through its wall (%.1f dB, %.0f Hz; outside every room: %s)" % [heard.x, heard.y, outside],
+			outside and heard.x >= 20.0 and heard.y <= 1000.0)
+
+
 # What it costs: 120 more sounds playing all over the house, the ears standing still, then walking from
 # room to room with a door swinging. Printed in the log; it must be well under 0.1 ms a frame.
 func _cost() -> void:
+	var own := await _spend(144, false)
+	var own_sounds := walls._sounds.size()
 	var names: Array = view.rooms.keys()
 	var stream := Sounds.stream("spin_click")
 	for i in 120:
@@ -145,6 +219,7 @@ func _cost() -> void:
 	for i in 100:
 		walls._ways(walls._ears)
 	ways = Time.get_ticks_usec() - ways
+	print("SOUND WALLS cost with the house's own %d sounds: standing still %.1f us a frame on average (median %.0f, most %.0f)" % [own_sounds, own.x, own.y, own.z])
 	print("SOUND WALLS cost with %d sounds: standing still %.1f us a frame on average (median %.0f, most %.0f); walking to another room every 72 frames with a door swinging every 36, %.1f us (median %.0f, most %.0f); the ways worked out again %.0f us; %d us the frame 120 sounds started" % [
 		walls._sounds.size(), still.x, still.y, still.z, walking.x, walking.y, walking.z, ways / 100.0, joining])
 	t.check("the sound walls cost well under 0.1 ms a frame (%.1f us standing, %.1f us walking; medians %.0f, %.0f)" % [still.x, walking.x, still.y, walking.y],
