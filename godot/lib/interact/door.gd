@@ -17,6 +17,9 @@ const KNOB := 0.028         # metres: the radius of a knob's ball. A hand that c
 const EDGE := 0.05          # metres: the strip along the free edge a hand can take an open door by
 const CREAK_SPEED := 1.2    # radians a second: a door swinging faster than this creaks...
 const QUIET_SPEED := 0.4    # ...once, until it has slowed below this
+const SNEAK_LOW := 0.18     # radians a second: moved slowly between this and SNEAK_HIGH, the hinge groans softly
+const SNEAK_HIGH := 0.75
+const SLAM_SPEED := 3.2     # radians a second: arriving at the frame this fast slams instead of merely latching
 const KNOB_GRIP := 0.15     # metres: a hand whose grip is this near a knob as it takes the door goes onto the knob
 const TALL := 2.0           # metres: how tall you count as, holding a door. A door wholly above or below that is on another floor
 
@@ -27,6 +30,8 @@ var knobs: Array[Node3D] = []   # the round knobs on its faces, which ride on th
 var lock: Knob              # the thumb-turn on this room's side, or null
 var _edge := AABB()         # the free edge, in the leaf's own frame
 var _creaks := true
+var _sneak_travel := 0.0    # radians crept slowly since the last soft groan
+var _last_hand: XRController3D
 var _you: XRToolsPlayerBody # the walking body of the person holding it, once found (Player.body)
 var _you_side := 0.0        # which face of the door you are on: +1 or -1, 0 if not in its swing
 
@@ -46,7 +51,7 @@ func setup(open_degrees: float) -> void:
 	for child in part.get_children():
 		if House.extras(child).get("handle", false):
 			knobs.append(child)
-	shut.connect(func(): Sounds.play("door_latch", _middle()))
+	shut.connect(_on_door_shut)
 	_find_lock.call_deferred()   # the lock's own Knob is added after this, with the rest of the room
 	if start != 0.0:
 		set_angle(start)
@@ -136,25 +141,54 @@ func _reach_box() -> AABB:   # the leaf and its knobs, which ride on it (Holdabl
 
 
 func _on_taken(c: XRController3D) -> void:
+	_last_hand = c
 	if locked() and body.freeze:   # locked shut: the knob rattles and the door stays
 		let_pass(c, body)
 		set_physics_process(true)
-		Hands.buzz(c, 0.5, 0.05)
+		Haptics.thud(c, 0.65)
 		Sounds.play("door_rattle", _middle())
 		return
+	var was_latched := body.freeze
 	super(c)
+	if was_latched:   # the spindle turns and the latch bolt draws out of the strike plate
+		Haptics.clack(c, 0.38)
+		Sounds.play("door_unlatch", _middle(), -5.0, randf_range(0.96, 1.05))
+
+
+func _on_door_shut() -> void:
+	var v := closing_speed
+	closing_speed = 0.0
+	_sneak_travel = 0.0
+	if v >= SLAM_SPEED:
+		var loud := lerpf(0.0, 2.5, clampf((v - SLAM_SPEED) / 4.0, 0.0, 1.0))
+		Sounds.play("door_slam", _middle(), loud, randf_range(0.95, 1.04))
+		if _last_hand and is_instance_valid(_last_hand) and _last_hand.global_position.distance_to(_middle()) < 0.8:
+			Haptics.thud(_last_hand, 0.9)
+	else:
+		# Eased gently shut, the latch clicks softly; swung firmly, the wood meets the stop with full weight.
+		var share := clampf((v - 0.8) / (SLAM_SPEED - 0.8), 0.0, 1.0)
+		Sounds.play("door_latch", _middle(), lerpf(-8.0, 0.5, share), lerpf(1.04, 0.96, share))
 
 
 func _physics_process(dt: float) -> void:
 	if holder and body.freeze and not locked():   # unlocked by the other hand while this one holds the knob
 		super._on_taken(holder)
+		Haptics.clack(holder, 0.38)
+		Sounds.play("door_unlatch", _middle(), -5.0)
 	super(dt)
 	if body == null or body.freeze or body.sleeping:
 		return
 	var speed := absf(body.angular_velocity.dot(_axis))
 	if _creaks and speed > CREAK_SPEED:
 		_creaks = false
-		Sounds.play("door_creak", _middle(), -4.0)
+		_sneak_travel = 0.0
+		var share := clampf((speed - CREAK_SPEED) / 3.5, 0.0, 1.0)
+		Sounds.play("door_creak", _middle(), lerpf(-6.5, -2.0, share), lerpf(0.92, 1.12, share))
+	elif speed >= SNEAK_LOW and speed <= SNEAK_HIGH:
+		_sneak_travel += speed * dt
+		if _sneak_travel > deg_to_rad(14.0):   # a slow, sneaky push elicits a quiet low hinge groan
+			_sneak_travel = 0.0
+			Sounds.play("door_creak", _middle(), -11.0, randf_range(0.74, 0.83))
 	elif speed < QUIET_SPEED:
 		_creaks = true
 

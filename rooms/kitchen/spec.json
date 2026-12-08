@@ -21,18 +21,19 @@
     {"name": "counter sink back", "colour": "counter", "box": [[1.53, 4.43, 0.8], [2.31, 4.6, 0.91]]},
     {"name": "counter right of sink", "colour": "counter", "box": [[2.31, 3.96, 0.87], [2.52, 4.6, 0.91]]},
     {"name": "counter north east", "colour": "counter", "box": [[3.28, 3.96, 0.87], [4.4, 4.6, 0.91]]},
-    {"name": "counter east", "colour": "counter", "box": [[3.76, 2.3, 0.87], [4.4, 3.96, 0.91]]}
+    {"name": "counter east", "colour": "counter", "box": [[3.76, 2.3, 0.87], [4.4, 3.96, 0.91]]},
+    {"name": "cereal box", "tag": "grabbable", "material": "paper", "colour": "floor", "box": [[3.44, 4.36, 1.402], [3.62, 4.44, 1.662]]}
   ],
   "cupboards": [
-    {"name": "base sink", "face": "south", "doors": 4, "box": [[1.32, 3.98, 0.0], [2.52, 4.6, 0.7]]},
-    {"name": "base right", "face": "south", "doors": 1, "box": [[3.28, 3.98, 0.0], [3.78, 4.6, 0.87]]},
+    {"name": "base sink", "face": "south", "doors": 4, "shelves": 0, "box": [[1.32, 3.98, 0.0], [2.52, 4.6, 0.7]]},
+    {"name": "base right", "face": "south", "doors": 1, "shelves": 1, "box": [[3.28, 3.98, 0.0], [3.78, 4.6, 0.87]]},
     {"name": "base corner", "face": "south", "doors": 0, "box": [[3.78, 3.98, 0.0], [4.4, 4.6, 0.87]]},
-    {"name": "base east", "face": "west", "doors": 3, "box": [[3.78, 2.3, 0.0], [4.4, 3.98, 0.87]]},
-    {"name": "wall left", "face": "south", "doors": 2, "box": [[0.72, 4.27, 1.37], [1.32, 4.6, 2.12]]},
-    {"name": "wall over hood", "face": "south", "doors": 2, "box": [[2.52, 4.27, 1.72], [3.28, 4.6, 2.12]]},
-    {"name": "wall right", "face": "south", "doors": 2, "box": [[3.28, 4.27, 1.37], [4.07, 4.6, 2.12]]},
+    {"name": "base east", "face": "west", "doors": 3, "shelves": 1, "box": [[3.78, 2.3, 0.0], [4.4, 3.98, 0.87]]},
+    {"name": "wall left", "face": "south", "doors": 2, "shelves": 1, "box": [[0.72, 4.27, 1.37], [1.32, 4.6, 2.12]]},
+    {"name": "wall over hood", "face": "south", "doors": 2, "shelves": 0, "box": [[2.52, 4.27, 1.72], [3.28, 4.6, 2.12]]},
+    {"name": "wall right", "face": "south", "doors": 2, "shelves": 1, "box": [[3.28, 4.27, 1.37], [4.07, 4.6, 2.12]]},
     {"name": "wall corner", "face": "south", "doors": 0, "box": [[4.07, 4.27, 1.37], [4.4, 4.6, 2.12]]},
-    {"name": "wall east", "face": "west", "doors": 4, "box": [[4.07, 2.3, 1.37], [4.4, 4.27, 2.12]]}
+    {"name": "wall east", "face": "west", "doors": 4, "shelves": 1, "box": [[4.07, 2.3, 1.37], [4.4, 4.27, 2.12]]}
   ],
   "props": [
     {"name": "table", "tag": "fixed", "source": {"game": [[[-5.3, 0.7, -0.1], [-2.7, 3.3, 0.95]]], "min_span": 0.8}, "fit": {"x": 1.2, "y": 1.2, "z": 0.75}, "at": {"x": 1.7, "y": 1.9}},
@@ -100,10 +101,18 @@
        {"name": "plate back", "pieces": true, "loose": true, "material": "ceramic", "box": [[0.883, 4.3, 0.99], [0.9, 4.33, 1.02]]},
        {"name": "cup", "pieces": true, "loose": true, "material": "glass", "vessel": {"mouth": [0, 0, -1]}, "box": [[1.12, 4.32, 0.94], [1.16, 4.36, 1.0]]}]},
     {"name": "blender", "tag": "grabbable", "material": "plastic", "source": {"game": [[[1.1, 6.85, 0.95], [1.55, 7.3, 1.7]]]}, "fit": {"z": 0.32}, "at": {"x": 4.12, "y": 4.3, "z": {"bottom": 0.915}}},
-    {"name": "microwave", "tag": "opens",
+    {"name": "microwave", "tag": "opens", "behaviour": "microwave",
      "split": [{"name": "moving microwave door", "box": [[3.99, 2.75, 0.948], [4.032, 3.038, 1.148]], "hinge": {"line": [[4.02, 3.034, 1.142], [4.02, 3.034, 0.954]], "max": 110}}], "source": {"game": [[[-8.62, 4.45, 1.0], [-8.05, 5.45, 1.55]]]}, "fit": {"y": 0.4}, "rot": 180, "at": {"x": 4.12, "y": 2.85, "z": {"bottom": 0.915}}},
+    {"name": "blue mug", "tag": "grabbable", "material": "ceramic", "colour": "#4FA6DC", "vessel": {},
+     "source": {"model": "mug"}, "fit": {"z": 0.095}, "at": {"x": 0.88, "y": 4.43, "z": {"bottom": 1.400}}},
+    {"name": "yellow mug", "tag": "grabbable", "material": "ceramic", "colour": "#FED90F", "vessel": {},
+     "source": {"model": "mug"}, "fit": {"z": 0.095}, "at": {"x": 1.14, "y": 4.43, "z": {"bottom": 1.400}}},
+    {"name": "cereal bowl 1", "tag": "grabbable", "material": "ceramic", "colour": "#F4F1E6", "vessel": {},
+     "source": {"model": "bowl"}, "fit": {"x": 0.145}, "at": {"x": 0.90, "y": 4.43, "z": {"bottom": 1.756}}},
+    {"name": "cereal bowl 2", "tag": "grabbable", "material": "ceramic", "colour": "#7FC4C9", "vessel": {},
+     "source": {"model": "bowl"}, "fit": {"x": 0.145}, "at": {"x": 1.13, "y": 4.43, "z": {"bottom": 1.756}}},
     {"name": "coffee maker", "tag": "grabbable", "material": "plastic", "split": [{"name": "coffee pot", "pieces": "whole", "loose": true, "material": "glass", "box": [[4.05, 3.39, 0.93], [4.2, 3.565, 1.09]]}], "source": {"game": [[[-8.7, 7.0, 0.95], [-8.25, 7.45, 1.5]]]}, "fit": {"z": 0.26}, "rot": 270, "at": {"x": 4.12, "y": 3.5, "z": {"bottom": 0.915}}},
-    {"name": "paper towel", "tag": "fixed", "source": {"game": [[[-7.65, 6.9, 1.45], [-7.0, 7.25, 1.92]]]}, "fit": {"x": 0.3}, "at": {"x": 1.02, "y": 4.4, "z": {"bottom": 1.2}}},
+    {"name": "paper towel", "tag": "fixed", "source": {"game": [[[-7.65, 6.9, 1.45], [-7.0, 7.25, 1.92]]]}, "fit": {"x": 0.3}, "at": {"x": 1.02, "y": 4.4, "z": {"bottom": 1.148}}},
     {"name": "light switch", "tag": "moves", "behaviour": "light_switch", "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]}, "fit": {"z": 0.115}, "at": {"x": 2.6, "flush": "south", "z": {"centre": 1.2}}}
   ],
   "cameras": [

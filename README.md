@@ -31,7 +31,7 @@ Click a place to open or close it.
 <!-- status:start -->
 
 <details open>
-<summary><b>The Simpsons' house</b> — 18 rooms: 18 shells, 17 designed, 17 furnished, 16 working</summary>
+<summary><b>The Simpsons' house</b> — 18 rooms: 18 shells, 17 designed, 17 furnished, 17 working</summary>
 
 Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)), which settles the final list. Every room's name links to its sheet.
 
@@ -40,7 +40,7 @@ Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)
 | Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
 |---|:-:|:-:|:-:|:-:|:-:|---|
 | [TV room](rooms/tv-room/sheet.md) | ✅ | ✅ | ✅ | ✅ | 🔶 | Other records and books on the shelf |
-| [Kitchen](rooms/kitchen/sheet.md) | ✅ | ✅ | ✅ | 🔶 | 🔶 | Sink, dishwasher, stove knobs, insides of the cupboards and the fridge |
+| [Kitchen](rooms/kitchen/sheet.md) | ✅ | ✅ | ✅ | ✅ | 🔶 | Headset walkthrough. Open: wall phone, corn-cob pattern on curtains |
 | [Living room](rooms/living-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: piano height, a sofa |
 | [Dining room](rooms/dining-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: the bare east wall, rug |
 | [Front hall and stairs](rooms/front-hall/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: coats read as flat sheets |

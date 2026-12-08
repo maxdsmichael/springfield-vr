@@ -56,6 +56,7 @@ var _felt := -100                     # the physics step a hand was last near
 var _held_side := 0.0                 # which face the holding hand took it from: +1 or -1, along _face
 var _hand_was := 0.0                  # the holding hand's angle round the hinge, last step
 var _hand_speed := 0.0                # and how fast it is going round, in radians a second
+var closing_speed := 0.0              # radians a second: how fast it came into its frame as it latched
 
 
 # `from` and `to` are two points on the hinge line, in the part's own frame. It opens by turning
@@ -249,6 +250,7 @@ func _pushers() -> Array:
 
 func _on_taken(c: XRController3D) -> void:
 	_latch(false)
+	closing_speed = 0.0
 	set_physics_process(true)
 	_offset = _hand_angle(c) - angle()
 	_hand_was = _hand_angle(c)
@@ -325,18 +327,26 @@ func _physics_process(dt: float) -> void:
 			want = a
 		want = _held_limit(want, a)
 		body.sleeping = false
-		_swing_at(clampf((want - a) * FOLLOW, -TOP_SPEED, TOP_SPEED))
+		var swing := clampf((want - a) * FOLLOW, -TOP_SPEED, TOP_SPEED)
+		_swing_at(swing)
 		var turn := _hand_angle(holder)
 		_hand_speed = lerpf(_hand_speed, wrapf(turn - _hand_was, -PI, PI) / dt * minf(1.0, _from_line(holder.global_position) / LEVER), 0.5)
 		_hand_was = turn
+		if absf(a) < shut_within and -signf(a) * _hand_speed > 0.0:
+			closing_speed = maxf(closing_speed, absf(_hand_speed))
+		Haptics.rub(holder, absf(_hand_speed), 3.2, 0.08, 85.0)
 	elif shut_within > 0.0 and absf(a) < LATCHED:
+		closing_speed = maxf(closing_speed, absf(body.angular_velocity.dot(_axis)))
 		_let_hands_out()
 		set_angle(0.0)
 		shut.emit()
 		return
 	elif absf(a) < shut_within:
 		body.sleeping = false
-		_swing_at(-signf(a) * CLOSING)
+		var toward := -signf(a)
+		var speed := maxf(CLOSING, toward * body.angular_velocity.dot(_axis))   # a slammed door keeps its speed into the frame
+		closing_speed = maxf(closing_speed, speed)
+		_swing_at(toward * speed)
 	if _in_face and (felt or not _balls.is_empty()):
 		_push(a, dt)
 	if not _open and absf(a) > maxf(shut_within, LATCHED):

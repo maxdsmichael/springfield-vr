@@ -184,5 +184,10 @@ static func trigger_pulled(c: XRController3D) -> bool:
 	return c.get_has_tracking_data() and c.get_float("trigger") > 0.6
 
 
-static func buzz(c: XRController3D, strength: float, seconds: float) -> void:
-	c.trigger_haptic_pulse("haptic", 0.0, strength, seconds, 0.0)
+# How hard the hand is squeezing right now, 0 to 1, for props that care about extra pressure once held.
+static func grip_pressure(c: XRController3D) -> float:
+	return maxf(c.get_float("grip"), c.get_float("trigger")) if c and c.get_has_tracking_data() else 0.0
+
+
+static func buzz(c: XRController3D, strength: float, seconds: float, frequency := 170.0) -> void:
+	Haptics.pulse(c, strength, seconds, frequency)

@@ -20,14 +20,18 @@ they are ours, under the repo's MIT licence.
 | Sound | What it is | From |
 |---|---|---|
 | `door_creak`, `door_creak_take2`, `door_creak_take3` | A door's hinge creaking once as it swings fast ([lib/interact/door.gd](../lib/interact/door.gd)) | Kenney, RPG Audio |
-| `door_latch`, `door_latch_take2` | A door meeting its frame and the latch snapping home | Kenney, RPG Audio |
+| `door_latch`, `door_latch_take2`, `door_latch_take3` | A door meeting its frame and the latch snapping home | Kenney, RPG Audio |
+| `door_unlatch`, `door_unlatch_take2` | A shut door's knob turning and drawing the latch bolt back | Kenney, RPG Audio |
+| `door_slam`, `door_slam_take2` | A door swung hard into its frame | Kenney, RPG Audio and Impact Sounds |
 | `door_rattle` | A locked door's knob being tried: two metal clacks | Kenney, RPG Audio |
 | `knob_chunk` | A chunky click: a door's thumb-turn reaching its stop, the TV's channel knob, the phone's cradle | Kenney, Interface Sounds |
 | `knob_click` | A small switch or knob: wall switches, the record player, the TV's power and volume, a volume knob's ticks, the TV remote's buttons, the fridge door, the hutch doors opening | Kenney, Interface Sounds |
 | `lamp_click` | A lamp's switch or pull chain: click-clack (`behaviours/lamp.gd`) | Kenney, Interface Sounds |
 | `spin_click` | A ratchet's tick as something that spins passes each of its teeth ([lib/interact/spin.gd](../lib/interact/spin.gd)) | Kenney, RPG Audio |
 | `slide_knock`, `slide_knock_take2`, `slide_shut`, `slide_shut_take2` | A drawer or a sliding door knocking softly at the end of its run, and bumping home with a little catch ([lib/interact/slide.gd](../lib/interact/slide.gd)) | Kenney, Impact Sounds and RPG Audio |
-| `toaster_down`, `toaster_pop` | The toaster's lever catching, then popping up with a ding | Kenney, RPG Audio and Impact Sounds |
+| `toaster_down`, `toaster_pop` | The toaster's lever catching, then popping up with a spring snap and bell ding | Kenney, RPG Audio and Impact Sounds |
+| `microwave_ding` | The kitchen microwave's timer bell finishing its run | Kenney, RPG Audio and Impact Sounds |
+| `bottle_pop` | A crown cap pried off a glass bottle | Kenney, Impact Sounds, RPG Audio and Interface Sounds |
 | `land_glass`, `land_metal`, `land_plastic`, `land_soft`, `land_wood`, and each one's `_take2` and `_take3` (`land_glass_take2`, `land_glass_take3`, `land_metal_take2`, `land_metal_take3`, `land_plastic_take2`, `land_plastic_take3`, `land_soft_take2`, `land_soft_take3`, `land_wood_take2`, `land_wood_take3`) | Something of that material landing ([lib/matter.gd](../lib/matter.gd)) | Kenney, Impact Sounds |
 | `break_glass` | Glass or china shattering | [Glass Break](https://opengameart.org/content/glass-break) by Till Behrend, CC0 |
 | `water_run` | Running water. It loops | [Faucet water into sink](https://commons.wikimedia.org/wiki/File:Faucet_water_into_sink.ogg) by stephan, public domain |
@@ -56,6 +60,8 @@ have nothing like them; each of those needs a real recording, listed with what t
 | `dial_tone` | The phone's dial tone. It loops | make_sounds.py | The real thing is two exact tones (350 + 440 Hz) |
 | `key_0` … `key_9`, `key_star`, `key_hash` | The phone's touch-tone keys | make_sounds.py | The real thing is two exact tones per key |
 | `tv_static` | Snow on the television, between channels and with the aerials knocked out: soft, filtered noise | make_sounds.py | TV static is noise, so made noise is right |
+| `microwave_hum` | The kitchen microwave's magnetron and cavity fan while running. It loops | make_sounds.py | A 60/120 Hz mains hum and filtered air really is steady tones plus noise |
+| `bottle_fizz` | Carbonated foam hiss right after cracking open a cold bottle | make_sounds.py | Filtered high-frequency effervescence |
 | `note_music_box` | One note of a music box, C5 | make_sounds.py | A music box's tine is nearly pure tones anyway |
 | `xylophone_c5` | Maggie's toy xylophone ([sheet](../../rooms/maggies-room/sheet.md)) | [maggies-room.py](../../tools/sounds/maggies-room.py) | Built from a real bar's partials; Kenney has no mallet instruments |
 | `alarm_clock_buzz` | The clock radio's alarm beeping ([sheet](../../rooms/parents-bedroom/sheet.md)) | [parents-bedroom.py](../../tools/sounds/parents-bedroom.py) | A clock radio's alarm really is an electronic beep |

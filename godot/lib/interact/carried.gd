@@ -49,6 +49,7 @@ var box := AABB()            # its size in its own frame, for measuring reach
 var kind: Dictionary = Matter.KINDS.wood   # what it is made of (lib/matter.gd)
 var looks: Node3D            # what is seen of it, where that is not under its body: a room's mesh
 var broken := false
+var on_break: Callable       # optional (holder, speed) -> bool: custom break (a held bottle keeps its jagged neck)
 var _shards: Shards
 var _grip: Transform3D       # where it sits in the hand
 var _home: Transform3D
@@ -212,7 +213,9 @@ func touches(point: Vector3, near: float) -> bool:
 
 # The palm goes onto the outside of the thing. From inside it, it comes out on the side the hand came
 # from: a cup is held round its side, not with the fingers inside it. From a little off it, it closes
-# the gap: the hand you see may have been held back by the rack the cup stands in.
+# the gap: the hand you see may have been held back by the rack the cup stands in. On an upright narrow
+# cylinder (a glass, a bottle, a broomstick), a hand reaching steeply up or down turns so the fingers
+# wrap round the cylinder rather than along it.
 func grip_at(hand: Transform3D) -> Transform3D:
 	var to_body := body.global_transform.affine_inverse()
 	var palm := to_body * (hand * Hands.GRIP) - box.get_center()
@@ -226,7 +229,19 @@ func grip_at(hand: Transform3D) -> Transform3D:
 		shift[side] = (half[side] - absf(palm[side])) * (1.0 if wrist[side] >= 0.0 else -1.0)
 	if shift.length() > PALM_OUT:
 		return hand
-	return hand.translated(body.global_basis * shift)
+	var placed := hand.translated(body.global_basis * shift)
+	var width := maxf(box.size.x, box.size.z)
+	if width > 0.015 and width < 0.15 and box.size.y > width * 1.35:
+		var up := body.global_basis.y.normalized()
+		var fingers := -placed.basis.z.normalized()
+		if absf(fingers.dot(up)) > 0.6:   # pointing mostly along the cylinder: level the fingers across it
+			var across := (fingers - up * fingers.dot(up))
+			if across.length() > 0.05:
+				var spin := Quaternion(fingers, across.normalized())
+				var grip_world := placed * Hands.GRIP
+				var turned := Basis(spin) * placed.basis.orthonormalized()
+				placed = Transform3D(turned, grip_world - turned * Hands.GRIP)
+	return placed
 
 
 func tidy() -> void:
@@ -279,6 +294,8 @@ func _on_hit(_by: Node3D, _at: Vector3, how_fast: float) -> void:
 		body.set_deferred("linear_velocity", seat.body.linear_velocity)
 		_leave_seat()
 	if how_fast > kind.get("breaks", INF):
+		if on_break.is_valid() and on_break.call(holder, how_fast):
+			return
 		shatter.call_deferred()
 
 
@@ -290,8 +307,11 @@ func _on_touch(other: Node) -> void:
 	if speed <= HIT_SPEED:
 		return
 	# Louder the harder it lands, and higher the smaller it is.
-	Sounds.play("land_" + kind.sound, body.global_position, linear_to_db(clampf(speed / 4.0, 0.1, 1.0)),
+	var hit_share := clampf(speed / 4.0, 0.1, 1.0)
+	Sounds.play("land_" + kind.sound, body.global_position, linear_to_db(hit_share),
 			clampf(0.3 / maxf(box.size.length(), 0.01), 0.7, 1.5) * randf_range(0.94, 1.06))
+	if holder:
+		Haptics.thud(holder, clampf(0.18 + hit_share * 0.55, 0.18, 0.8))
 	Holdable.strike(other, body, body.global_position, speed)
 	for rider in riders:   # what sat on it is thrown off by a hard knock, not by being put down
 		if rider.seat == self and speed > THROWS_OFF:
@@ -303,6 +323,8 @@ func _on_touch(other: Node) -> void:
 # It breaks: it is gone from the hand and the room, and its pieces lie where they fall.
 func shatter() -> void:
 	if broken:
+		return
+	if on_break.is_valid() and on_break.call(holder, maxf(_moving.length(), _hand_speed)):
 		return
 	broken = true
 	enabled = false   # the Grabber lets go of it

@@ -21,6 +21,8 @@ const HOME := 0.8            # pushed this much of its travel, it clicks...
 const CLEAR := 0.3           # ...and must come back out to this much before it can click again
 const HELD_IN := 0.85        # how far in a button that stays in sits
 const REACH := 0.07          # metres: a fingertip further in than this is behind or inside the thing, not pressing
+const LEVER_TRAVEL := 0.03   # metres: a button travelling at least this far is a lever or pull chain, so a hand can pinch and pull it too
+const RETURN_SPEED := 1.4    # metres a second: how fast a let-go button springs back out (smooth, never a 1-frame snap)
 const POINT_START := 0.17    # knuckle this near a button: the finger starts to come out
 const POINT_FULL := 0.11     # and this near: fully pointing
 const POINT_SPEED := 5.0     # how fast the finger comes out (full pose in a fifth of a second)
@@ -40,6 +42,9 @@ var radius := 0.03           # metres: how near its middle a fingertip must be. 
 var stays := false           # held in, until its behaviour lets it out
 var down := false            # pushed home and not yet let up
 var depth := 0.0             # how far in it is now, metres
+var grip: Holdable           # on a long-travel lever or chain: lets a pinched hand pull it down instead of grabbing the whole appliance
+var _grip_from := 0.0        # where the pinching hand started along `_into`
+var _grip_depth := 0.0       # how far in the lever already was when pinched
 var _rest: Vector3           # where the part is when out, in its parent's frame
 var _into: Vector3           # the way it goes in, in the world, now
 var _push: Vector3           # the same in its parent's frame: the thing it is on may be carried about
@@ -68,7 +73,17 @@ func build(into: Vector3, how_far := 0.012) -> void:
 			var corner := part.basis * box.get_endpoint(i)
 			_face = maxf(_face, corner.dot(-_push))
 			across = maxf(across, (corner - _push * corner.dot(_push)).length())
-		radius = clampf(across * 0.75, 0.02, 0.04)
+		radius = clampf(across * 0.85, 0.02, 0.05)
+	if travel >= LEVER_TRAVEL:
+		grip = Holdable.new()
+		grip.part = part
+		grip.within = 0.048
+		grip.priority = 2   # right on the lever: pull the lever, not the toaster round it
+		grip.taken.connect(func(c: XRController3D):
+			_into = ((part.get_parent() as Node3D).global_basis * _push).normalized()
+			_grip_from = c.global_position.dot(_into)
+			_grip_depth = depth)
+		part.add_child(grip)
 	add_to_group(GROUP)
 
 
@@ -105,36 +120,54 @@ func _process(dt: float) -> void:
 		_point_fingers(dt)
 	var out := _out_at()
 	var all := tips()
+	if travel >= LEVER_TRAVEL:   # a long lever (a toaster's) also feels a thumb pushing it down
+		all = all.duplicate()
+		for c in hands:
+			if is_instance_valid(c) and c.get_has_tracking_data():
+				all.append([Hands.real_bone(c, "Thumb_Tip"), Hands.seen_bone(c, "Thumb_Tip"), c])
+	var rest_depth := travel * HELD_IN if stays else 0.0
+	var held_by: XRController3D = grip.holder if grip else null
 	# Nothing near and nothing to do: most buttons, most frames. A fingertip further than this can't press it.
-	if depth == (travel * HELD_IN if stays else 0.0) and not down:
-		var near := radius + absf(_face) + REACH + 0.05
+	if held_by == null and is_equal_approx(depth, rest_depth) and not down:
+		var near := radius + travel + absf(_face) + REACH + 0.05
 		if not all.any(func(t: Array) -> bool: return (t[0] as Vector3).distance_squared_to(out) < near * near):
 			return
 	_into = ((part.get_parent() as Node3D).global_basis * _push).normalized()
 	var deepest := 0.0
 	var presser: XRController3D
-	for t: Array in all:
-		var c: XRController3D = t[2] if t[2] is XRController3D else null
-		var tip: Vector3 = t[0] - out
-		var along := tip.dot(-_into)   # how far in front of its middle the real fingertip is
-		if (tip + _into * along).length() > radius:
-			continue
-		var seen: float = (t[1] - out).dot(-_into)
-		if seen - along > 0.002:   # the seen hand is held back by the button: learn how far its fingertip rests from the face
-			_gap = lerpf(_gap, clampf(seen - (_face - depth), 0.0, 0.02), 0.3)
-		var d := _face - along + _gap
-		if d > deepest and d < REACH:
-			deepest = d
-			presser = c
+	if held_by:
+		deepest = clampf(_grip_depth + (held_by.global_position.dot(_into) - _grip_from), 0.0, travel)
+		presser = held_by
+	else:
+		# Once a long lever has started moving down, forgive a little sideways drift so the finger doesn't slip off mid-stroke.
+		var keep := radius + (travel * 0.75 if depth > 0.002 and travel >= LEVER_TRAVEL else 0.0)
+		var max_reach := REACH + travel
+		for t: Array in all:
+			var c: XRController3D = t[2] if t[2] is XRController3D else null
+			var tip: Vector3 = t[0] - out
+			var along := tip.dot(-_into)   # how far in front of its middle the real fingertip is
+			if (tip + _into * along).length() > keep:
+				continue
+			var seen: float = (t[1] - out).dot(-_into)
+			# Measure how far the seen fingertip sits off the resting face only before the button moves, so depth never feeds back into _gap.
+			if depth < 0.002 and seen - along > 0.002:
+				_gap = lerpf(_gap, clampf(seen - _face, 0.0, 0.02), 0.25)
+			var d := _face - along + _gap
+			if d > deepest and d < max_reach:
+				deepest = d
+				presser = c
 	deepest = minf(deepest, travel)
-	depth = maxf(deepest, travel * HELD_IN if stays else 0.0)
+	var target := maxf(deepest, rest_depth)
+	depth = target if target >= depth else move_toward(depth, target, dt * RETURN_SPEED)
 	part.position = _rest + _push * depth
 	if deepest >= travel * HOME and not down:
 		if presser:
-			Hands.buzz(presser, 0.6, 0.05)
+			Haptics.clack(presser, 0.65)
 		press(presser)
-	elif deepest < travel * CLEAR and down:
+	elif depth < travel * CLEAR and down:
 		down = false
+		if presser:
+			Haptics.tick(presser, 0.16, 210.0)
 		let_up.emit()
 
 

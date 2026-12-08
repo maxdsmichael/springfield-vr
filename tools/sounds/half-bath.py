@@ -58,4 +58,4 @@ write('toilet_flush.wav', after(click(0.12, 260, 30, 0.25, rng), rush(2.6, rng, 
 write('toilet_refill.wav', fill(3.4, rng))
 replaced('toilet_clack.wav', [s * 0.9 for s in after(click(0.09, 1100, 55, 0.55, rng), click(0.07, 700, 70, 0.3, rng), 0.035)])
 replaced('paper_rustle.wav', [s * 0.6 for s in crinkle(0.2, rng, 70)])
-write('paper_tear.wav', after(crinkle(0.28, rng, 260), crinkle(0.1, rng, 120), 0.2))
+write('paper_tear.wav', [s * 0.72 for s in after(crinkle(0.28, rng, 260), crinkle(0.1, rng, 120), 0.2)])

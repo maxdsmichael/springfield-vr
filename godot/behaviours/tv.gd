@@ -212,6 +212,7 @@ func _power() -> void:
 	if not on:
 		_switch_off()
 		return
+	app.house.set_glow(get_meta("room", null), "tv", Color(0.14, 0.20, 0.32))
 	off_left = 0.0
 	video.stop()
 	video.paused = false
@@ -225,6 +226,7 @@ func _power() -> void:
 
 # The picture stands still and collapses; _process finishes the job.
 func _switch_off() -> void:
+	app.house.set_glow(get_meta("room", null), "tv", Color.BLACK)
 	video.paused = true
 	static_left = 0.0
 	off_left = OFF_SECONDS

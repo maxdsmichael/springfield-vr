@@ -215,6 +215,11 @@ func _grip_checks() -> void:
 	check("a hand a little off it is put on it", (carried.grip_at(off) * Hands.GRIP).is_equal_approx(Vector3(8.05, 1.02, 0)))
 	var far := Transform3D(Basis.IDENTITY, Vector3(8.3, 1, 0))
 	check("a hand not in it is left where it is", carried.grip_at(far) == far)
+	carried.box = AABB(Vector3(-0.035, -0.10, -0.035), Vector3(0.07, 0.20, 0.07))   # a tall narrow glass or bottle
+	var steep := Transform3D(Basis.looking_at(Vector3(0.2, -1.0, 0.0).normalized(), Vector3.FORWARD), Vector3(8.05, 1, 0) - Hands.GRIP)
+	var wrapped := carried.grip_at(steep)
+	check("on a narrow upright cylinder, a steeply angled hand turns so fingers wrap across it",
+			absf((-wrapped.basis.z).normalized().dot(Vector3.UP)) < 0.2)
 	cup.free()
 
 
@@ -384,6 +389,37 @@ func _button_checks() -> void:
 	check("a button told to stay in, stays in", button.depth > button.travel * 0.8)
 	PushButton.fake_tips = []
 	prop.free()
+
+	# A long-travel lever (like the toaster's 4 cm carriage): forgives sideways finger drift once moving,
+	# and can also be pinched and pulled down as a Holdable without grabbing the appliance behind it.
+	var toaster := Node3D.new()
+	toaster.position = Vector3(5, 2, 0)
+	add_child(toaster)
+	var lever_mesh := MeshInstance3D.new()
+	lever_mesh.mesh = BoxMesh.new()
+	(lever_mesh.mesh as BoxMesh).size = Vector3(0.05, 0.025, 0.03)
+	toaster.add_child(lever_mesh)
+	var lever := PushButton.new()
+	lever_mesh.add_child(lever)
+	lever.build(Vector3(0, -1, 0), 0.04)
+	var lever_clicks := [0]
+	lever.pressed.connect(func(_h): lever_clicks[0] += 1)
+	var top_face := toaster.global_position + Vector3(0, 0.0125, 0)
+	PushButton.fake_tips = [[top_face - Vector3(0, 0.01, 0), top_face - Vector3(0, 0.01, 0)]]
+	await _frames(2)
+	PushButton.fake_tips = [[top_face - Vector3(-0.045, 0.038, 0), top_face - Vector3(-0.045, 0.038, 0)]]   # drifted 4.5 cm sideways mid-push
+	await _frames(2)
+	check("a long lever keeps tracking a finger that drifts a little sideways mid-stroke", lever_clicks[0] == 1 and lever.depth > 0.032)
+	PushButton.fake_tips = []
+	await _frames(6)
+	check("let go, the lever springs smoothly back out", is_zero_approx(lever.depth) and not lever.down)
+	_squeeze(left_hand, toaster.global_position, true)
+	check("squeezing right on a long lever pinches the lever itself", lever.grip != null and lever.grip.holder == left_hand)
+	_squeeze(left_hand, toaster.global_position + Vector3(0, -0.04, 0), true)
+	await _frames(2)
+	check("pulling a pinched lever down presses it home", lever_clicks[0] == 2 and is_equal_approx(lever.depth, 0.04))
+	_squeeze(left_hand, toaster.global_position + Vector3(0, 0.5, 0), false)
+	toaster.free()
 
 
 # What a lamp's behaviour reads from the app: the house, for House.light.
@@ -846,12 +882,20 @@ func _knob_checks() -> void:
 		left_hand.global_basis = Basis(Vector3.RIGHT, deg_to_rad(degrees))
 		grabber._process(0.0)
 		knob._process(0.0)
+	Haptics.recording = true
+	Haptics.clear_recorded()
 	_squeeze(left_hand, at, true)
 	check("a hand takes a knob", knob.holder == left_hand)
+	Haptics.clear_recorded()
 	roll.call(10)
 	check("a small twist strains it without a click", clicks == [] and absf(part.rotation.x - deg_to_rad(3.5)) < 0.01)
+	var strain_pulses := Haptics.recorded.duplicate()
+	check("straining a spring knob sends tension grain pulses", strain_pulses.size() >= 1 and strain_pulses[0].frequency >= 70.0)
+	Haptics.clear_recorded()
 	roll.call(25)
 	check("a full twist clicks it one position on", clicks == [1] and absf(part.rotation.x - deg_to_rad(30)) < 0.01)
+	check("clicking a spring knob fires a crisp high-frequency snap", Haptics.recorded.size() >= 1 and Haptics.recorded[0].frequency > 240.0)
+	Haptics.recording = false
 	roll.call(35)
 	check("the next click needs a fresh twist", clicks == [1])
 	roll.call(0)

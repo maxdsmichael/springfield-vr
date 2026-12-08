@@ -7,6 +7,7 @@ The format is described in docs/room-spec.md. This file is the strict version of
 if the two disagree, fix whichever is wrong.
 """
 import json
+import os
 import re
 import sys
 from pathlib import Path, PureWindowsPath
@@ -42,16 +43,20 @@ def is_box(v) -> bool:
     return isinstance(v, list) and len(v) == 2 and all(is_point(p) for p in v) and all(v[0][i] <= v[1][i] for i in range(3))
 
 
+def _is_reserved_win(name: str) -> bool:
+    return os.path.isreserved(name) if hasattr(os.path, 'isreserved') else PureWindowsPath(name).is_reserved()
+
+
 def safe_name(value) -> bool:
     return (isinstance(value, str) and NAME.fullmatch(value) is not None and not value.endswith(' ')
-            and not PureWindowsPath(value).is_reserved())
+            and not _is_reserved_win(value))
 
 
 def local_asset(folder: Path, value, extensions: set) -> bool:
     if not isinstance(value, str) or not value or '\\' in value:
         return False
     parts = value.split('/')
-    if any(part in ('', '.', '..') or ':' in part or PureWindowsPath(part).is_reserved() for part in parts):
+    if any(part in ('', '.', '..') or ':' in part or _is_reserved_win(part) for part in parts):
         return False
     path = (folder / value).resolve()
     return path.is_relative_to(folder.resolve()) and path.suffix.lower() in extensions and path.is_file()
@@ -72,7 +77,8 @@ def check_models(p: Problems) -> None:
     listed = set()
     for name, m in load_models().items():
         where = f'models/models.json "{name}"'
-        check_keys(p, where, m, {'file', 'title', 'creator', 'url', 'licence'}, {'notes'})
+        check_keys(p, where, m, {'file', 'title', 'creator', 'url', 'licence'}, {'notes', 'coloured'})
+        p.need(isinstance(m.get('coloured', False), bool), where, '"coloured" is true or false')
         if p.need(local_asset(MODELS, m.get('file'), {'.glb'}), where, 'file must be a GLB inside models/'):
             listed.add((MODELS / m['file']).resolve())
         p.need(isinstance(m.get('creator'), str) and m['creator'].strip(), where, 'name the model creator')
@@ -124,7 +130,8 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
     elif 'model' in src:
         check_keys(p, where + ' source', src, {'model'}, {'keep'})
         p.need(src['model'] in models, where, f'model "{src["model"]}" is not listed in models/models.json')
-        p.need('colour' in prop, where, 'a model prop needs a "colour" (models are painted one flat colour)')
+        p.need('colour' in prop or models.get(src['model'], {}).get('coloured', False), where,
+               'a model prop needs a "colour" unless its entry in models/models.json has "coloured": true')
     else:
         p.append(f'{where}: source needs "game" or "model"')
     fit = prop.get('fit', {})
@@ -147,6 +154,10 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
                where, 'grow needs "box", "about" and "by" (a number, or [x, y, z])')
     names = [q.get('name') for q in prop.get('split', []) + prop.get('add', [])]
     p.need(len(names) == len(set(names)), where, 'two parts have the same name')
+    max_adds = 10 if prop.get('tag') == 'grabbable' else 22
+    p.need(len(prop.get('add', [])) <= max_adds, where,
+           f'too many "add" shapes ({len(prop.get("add", []))}, max {max_adds}): '
+           'put curved or detailed meshes in models/<name>.glb (listed in models/models.json) instead of stacking primitives in spec.json')
     for part in prop.get('add', []):
         pw = f'{where} add "{part.get("name")}"'
         check_keys(p, pw, part, {'name', 'shape', 'box', 'colour'}, {'axis', 'mark', 'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth',
@@ -431,13 +442,15 @@ def check_room(name: str, models: dict) -> Problems:
                 p.need(type(doors) is int and doors >= 0, fw, 'doors must be a non-negative count')
     for c in spec.get('cupboards', []):
         cw = f'{where} cupboard "{c.get("name")}"'
-        check_keys(p, cw, c, {'name', 'box', 'face'}, {'doors', 'drawers', 'closet', 'colours'})
+        check_keys(p, cw, c, {'name', 'box', 'face'}, {'doors', 'drawers', 'shelves', 'closet', 'colours'})
         for k, v in c.get('colours', {}).items():
             p.need(k in ('cabinet', 'kick', 'door', 'knob') and v in colours, cw,
                    f'"colours" repaints its "cabinet", "kick", "door" or "knob" in another of the room\'s colours; "{k}": "{v}" is not one')
         p.need(is_box(c.get('box')) and c.get('face') in WALLS, cw, 'a cupboard needs a "box" [[x,y,z],[x,y,z]] and a "face": the side its doors are on')
-        for key in ('doors', 'drawers'):
-            p.need(isinstance(c.get(key, 0), int) and c.get(key, 0) >= 0, cw, f'"{key}" is how many: 0, 1, 2...')
+        for key in ('doors', 'drawers', 'shelves'):
+            val = c.get(key, 0)
+            p.need(isinstance(val, int) and not isinstance(val, bool) and val >= 0, cw, f'"{key}" is how many: 0, 1, 2...')
+        p.need('shelves' not in c or c.get('doors', 0) > 0, cw, '"shelves" goes on a cupboard with "doors"')
         if is_box(c.get('box')) and isinstance(c.get('doors', 0), int) and isinstance(c.get('drawers', 0), int) and c.get('drawers', 0) > 0:
             (_, _, z0), (_, _, z1) = c['box']
             face = z1 - z0 - 0.05 - (0.10 if z0 < 0.05 else 0.0)   # the front, inside its margins and above a kick board

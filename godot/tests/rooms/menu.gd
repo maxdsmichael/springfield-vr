@@ -18,6 +18,7 @@ func run(test: Node) -> void:
 	t.app._show_menu(true)
 	await t._frames(3)
 	await _fits()
+	await _time_of_day()
 	await _doors()
 	t.app._show_menu(false)
 
@@ -51,10 +52,10 @@ func _fits() -> void:   # with a long message at the bottom, two lines of it
 	t.check("every value fits its box (%s)" % [long], long.is_empty())
 
 
-# The arrow on the Doors row, clicked as the laser clicks: a press and a release on the panel.
-func _click_doors() -> void:
+# The arrow on a row (`key`), clicked as the laser clicks: a press and a release on the panel.
+func _click_row(key: String) -> void:
 	var panel: Control = t.app.panel
-	var row: Control = panel.values["doors"].get_parent().get_parent()
+	var row: Control = panel.values[key].get_parent().get_parent()
 	var arrow: Button = row.get_children().filter(func(c: Node) -> bool: return c is Button).back()
 	var at: Vector2 = arrow.get_global_rect().get_center()
 	var viewport: SubViewport = t.app.menu.get_node("Viewport")
@@ -66,6 +67,38 @@ func _click_doors() -> void:
 		click.global_position = at
 		viewport.push_input(click)
 		await t._frames(1)
+
+
+func _click_doors() -> void:
+	await _click_row("doors")
+
+
+func _time_of_day() -> void:
+	var app: Node = t.app
+	var porch: Node3D = app.house.get_node("front-porch")
+	var porch_mesh: MeshInstance3D = porch.find_child("ground*", true, false)
+	if porch_mesh == null:
+		porch_mesh = porch.find_children("*", "MeshInstance3D", true, false)[0]
+	var porch_mat := porch_mesh.get_surface_override_material(0) as BaseMaterial3D
+	var day_col := porch_mat.albedo_color
+	await _click_row("time")
+	t.check("clicking Time of day steps to Twilight", app.settings.value("time") == "twilight" and app.house.time_of_day == "twilight")
+	await _click_row("time")
+	t.check("clicking again steps to Night, cooling and darkening the yard",
+			app.settings.value("time") == "night" and porch_mat.albedo_color.v < day_col.v * 0.75)
+	# Local appliance glow in a dark room at night lifts the room's flat colours.
+	var kitchen: Node3D = app.house.get_node("kitchen")
+	var kwall: MeshInstance3D = kitchen.find_child("wall*", true, false)
+	var kmat := kwall.get_surface_override_material(0) as BaseMaterial3D
+	app.house.light(kitchen, false)
+	var dark_night := kmat.albedo_color
+	app.house.set_glow(kitchen, "fridge", Color(0.18, 0.15, 0.08))
+	t.check("an open fridge in a dark kitchen at night warms the room's walls", kmat.albedo_color.r > dark_night.r + 0.10)
+	app.house.set_glow(kitchen, "fridge", Color.BLACK)
+	app.house.light(kitchen, true)
+	await _click_row("time")
+	t.check("clicking Time of day again returns to Day", app.settings.value("time") == "day" and porch_mat.albedo_color.is_equal_approx(day_col))
+	app.settings.save()
 
 
 func _doors() -> void:

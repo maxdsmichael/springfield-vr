@@ -247,22 +247,46 @@ class GameParts:
 
 
 def model_geometry(source: dict, models: dict) -> dict:
-    """A separate model from models/, merged into one mesh. Optionally thinned ("keep": ratio of faces)."""
+    """A separate model from models/, merged into one mesh. Optionally thinned ("keep": ratio of faces).
+    Preserves flat material colours stored in the GLB for multi-colour models ("coloured": true)."""
     path = os.path.join(ROOT, 'models', models[source['model']]['file'])
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=path)
-    g = {'co': [], 'faces': [], 'uvs': [], 'mats': []}
-    for o in set(bpy.data.objects) - before:
+    g = {'co': [], 'faces': [], 'uvs': [], 'mats': [], 'model_mats': []}
+    mat_index = {}
+
+    def colour_hex_of(mat) -> str:
+        if mat and mat.use_nodes:
+            bsdf = next((n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+            if bsdf:
+                rgba = bsdf.inputs['Base Color'].default_value
+                srgb = [12.92 * x if x <= 0.0031308 else 1.055 * (max(x, 0.0) ** (1 / 2.4)) - 0.055 for x in rgba[:3]]
+                return '#' + ''.join(f'{int(round(min(max(c, 0.0), 1.0) * 255)):02X}' for c in srgb)
+        return '#CCCCCC'
+
+    for o in sorted(set(bpy.data.objects) - before, key=lambda obj: obj.name):
         if o.type == 'MESH':
             if 'keep' in source:
                 o.modifiers.new('thin', 'DECIMATE').ratio = source['keep']
             data = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+            slot_map = {}
+            for idx, m in enumerate(data.materials):
+                hx = colour_hex_of(m)
+                if hx not in mat_index:
+                    mat_index[hx] = len(g['model_mats'])
+                    g['model_mats'].append(flat_material(f"model {source['model']} {hx}", hx))
+                slot_map[idx] = mat_index[hx]
+            if not slot_map:
+                if '#CCCCCC' not in mat_index:
+                    mat_index['#CCCCCC'] = len(g['model_mats'])
+                    g['model_mats'].append(flat_material(f"model {source['model']}", '#CCCCCC'))
+                slot_map[0] = mat_index['#CCCCCC']
             base = len(g['co'])
             g['co'] += [o.matrix_world @ v.co for v in data.vertices]
             for p in data.polygons:
                 g['faces'].append([base + i for i in p.vertices])
                 g['uvs'] += [Vector((0, 0))] * len(p.vertices)
-                g['mats'].append(0)
+                g['mats'].append(slot_map.get(p.material_index, 0))
         bpy.data.objects.remove(o)
     if not g['co']:
         fail('model %s has no mesh' % path)
@@ -330,6 +354,11 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
     me.from_pydata([c - bottom_centre for c in co], [], g['faces'])
     if 'colour' in prop:
         me.materials.append(flat_material('prop ' + prop['name'], prop['colour']))
+    elif 'model_mats' in g:
+        for m in g['model_mats']:
+            me.materials.append(m)
+        for poly, m in zip(me.polygons, g['mats']):
+            poly.material_index = m
     else:
         used = sorted(set(g['mats']))
         for m in used:
@@ -1202,6 +1231,20 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
             bay = bounds([front + along * (d0 + 0.01) - out * (depth + 0.01) + Vector((0, 0, z0 + 0.008)),
                           front + along * (d1 - 0.01) + out * 0.001 + Vector((0, 0, z1 - 0.008))])
             cut(carcass, bpy.data.objects.new('bay', box_mesh('bay', *bay, M['cabinet'])))
+        if 'shelves' in c and n > 0:
+            # Hollow out the cupboard behind its doors and fit interior shelves, so hands reach inside onto them.
+            z0_open, z1_open = lo.z + kick + 0.025, z_top - rows * row
+            bay_depth = max(abs((hi - lo).dot(out)) - 0.022, 0.05)
+            bay = bounds([front + along * (a0 + 0.02) - out * bay_depth + Vector((0, 0, z0_open + 0.002)),
+                          front + along * (a1 - 0.02) + out * 0.002 + Vector((0, 0, z1_open - 0.002))])
+            cut(carcass, bpy.data.objects.new('cupboard_bay', box_mesh('cupboard_bay', *bay, M['cabinet'])))
+            carcass['closed'] = False
+            shelves = c['shelves']
+            for s in range(shelves):
+                sz = z0_open + (z1_open - z0_open) * (s + 1) / (shelves + 1)
+                s_bounds = bounds([front + along * (a0 + 0.021) - out * (bay_depth - 0.001) + Vector((0, 0, sz - 0.008)),
+                                   front + along * (a1 - 0.021) - out * 0.012 + Vector((0, 0, sz + 0.008))])
+                join(carcass.data, box_mesh('shelf', *s_bounds, M['cabinet']))
         for i in range(n):
             w = (a1 - a0) / n
             d0, d1 = a0 + i * w + 0.012, a0 + (i + 1) * w - 0.012

@@ -14,5 +14,39 @@
     "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_revolver.py",
     "licence": "CC0-1.0",
     "notes": "Drawn from sizes by tools/blender/make_revolver.py: a small cartoon revolver lying on its side, 86 faces."
+  },
+  "saxophone": {
+    "file": "saxophone.glb",
+    "title": "Alto saxophone",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Swept tubular alto saxophone with flared bell, curved gooseneck, ebonite mouthpiece and pearl key cups, built by tools/blender/make_hero_models.py."
+  },
+  "rubber_duck": {
+    "file": "rubber_duck.glb",
+    "title": "Cartoon rubber duck",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Smooth sculpted cartoon rubber duck with contoured orange bill, wings and eyes, built by tools/blender/make_hero_models.py."
+  },
+  "mug": {
+    "file": "mug.glb",
+    "title": "Ceramic mug",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "notes": "Hollow thick-walled ceramic mug with swept C-handle, built by tools/blender/make_hero_models.py."
+  },
+  "bowl": {
+    "file": "bowl.glb",
+    "title": "Ceramic bowl",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "notes": "Hollow lathed cereal and soup bowl with foot ring, built by tools/blender/make_hero_models.py."
   }
 }

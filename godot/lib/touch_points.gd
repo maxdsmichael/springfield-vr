@@ -47,7 +47,7 @@ func poll(hands: Array) -> Array:
 				_resting[who] = key
 				_fired[key] = now
 				if who is XRController3D:
-					Hands.buzz(who, 0.4, 0.06)
+					Haptics.clack(who, 0.45)
 				hits.append(key)
 				break
 	return hits

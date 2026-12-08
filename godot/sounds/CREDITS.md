@@ -32,8 +32,13 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 | `door_creak.wav` | RPG Audio `creak1.ogg` (0.14 to 0.62 s, at 0.9 speed) | -7 dB |
 | `door_creak_take2.wav` | RPG Audio `creak2.ogg` (0.3 to 0.8 s, at 0.85 speed) | -7 dB |
 | `door_creak_take3.wav` | RPG Audio `creak1.ogg` (0.32 to 0.64 s, at 0.8 speed) | -7 dB |
-| `door_latch.wav` | RPG Audio `doorClose_4.ogg` (0.09 to 0.5 s) | -3 dB |
-| `door_latch_take2.wav` | RPG Audio `doorClose_2.ogg` (0.01 to 0.26 s) | -3 dB |
+| `door_latch.wav` | RPG Audio `doorClose_4.ogg` (0.08 to 0.56 s) | -3 dB |
+| `door_latch_take2.wav` | RPG Audio `doorClose_2.ogg` (0 to 0.48 s) | -3 dB |
+| `door_latch_take3.wav` | RPG Audio `doorClose_1.ogg` (0.11 to 0.48 s) | -3 dB |
+| `door_unlatch.wav` | RPG Audio `doorOpen_1.ogg` (0.06 to 0.34 s) | -8 dB |
+| `door_unlatch_take2.wav` | RPG Audio `doorOpen_2.ogg` (0.12 to 0.38 s) | -8 dB |
+| `door_slam.wav` | RPG Audio `doorClose_3.ogg` (0 to 0.62 s) + Impact Sounds `impactWood_heavy_001.ogg` (8 ms in, -2 dB) + RPG Audio `metalLatch.ogg` (0.03 to 0.14 s, 45 ms in, -8 dB) | +1 dB |
+| `door_slam_take2.wav` | RPG Audio `doorClose_1.ogg` (0.11 to 0.50 s, at 0.88 speed) + Impact Sounds `impactWood_heavy_003.ogg` (6 ms in, -2 dB) + RPG Audio `metalLatch.ogg` (0.03 to 0.14 s, 40 ms in, -8 dB) | +1 dB |
 | `door_rattle.wav` | RPG Audio `metalClick.ogg` (0.07 to 0.38 s, at 0.85 speed) | -4 dB |
 | `knob_chunk.wav` | Interface Sounds `switch_003.ogg` (0 to 0.1 s) | -4 dB |
 | `knob_click.wav` | Interface Sounds `switch_002.ogg` (0 to 0.09 s) | -6 dB |
@@ -44,7 +49,9 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 | `slide_shut.wav` | Impact Sounds `impactWood_medium_002.ogg` + RPG Audio `metalLatch.ogg` (0.038 to 0.08 s, 20 ms in, -8 dB) | -2 dB |
 | `slide_shut_take2.wav` | Impact Sounds `impactWood_medium_004.ogg` + RPG Audio `metalLatch.ogg` (0.038 to 0.08 s, at 0.9 speed, 25 ms in, -8 dB) | -2 dB |
 | `toaster_down.wav` | Impact Sounds `impactTin_medium_002.ogg` + RPG Audio `metalClick.ogg` (0.07 to 0.2 s, -4 dB) | -4 dB |
-| `toaster_pop.wav` | RPG Audio `metalLatch.ogg` (0.03 to 0.26 s) + Impact Sounds `impactMetal_light_003.ogg` (30 ms in, -4 dB) | -2 dB |
+| `toaster_pop.wav` | RPG Audio `metalLatch.ogg` (0.03 to 0.24 s, -5 dB) + Impact Sounds `impactTin_medium_002.ogg` (0 to 0.14 s, 8 ms in, -7 dB) + Impact Sounds `impactBell_heavy_000.ogg` (0 to 1.35 s, at 3.1 speed, 16 ms in) | -2 dB |
+| `microwave_ding.wav` | RPG Audio `metalClick.ogg` (0.266 to 0.31 s, -12 dB) + Impact Sounds `impactBell_heavy_001.ogg` (0 to 1.65 s, at 3.35 speed, 8 ms in) | -2 dB |
+| `bottle_pop.wav` | Impact Sounds `impactGlass_light_001.ogg` (0 to 0.14 s, at 1.25 speed, -4 dB) + RPG Audio `metalLatch.ogg` (0.035 to 0.11 s, at 1.45 speed, 6 ms in, -2 dB) + Interface Sounds `open_002.ogg` (0 to 0.12 s, 12 ms in, -6 dB) | -3 dB |
 | `laundry_shut.wav` | Impact Sounds `impactTin_medium_000.ogg` + RPG Audio `metalLatch.ogg` (15 ms in, -10 dB) | +0 dB |
 | `laundry_drum.wav` | RPG Audio `metalClick.ogg` (0.084 to 0.15 s: its first clack, at 0.9 speed) | -14 dB |
 | `mirror_cabinet_open.wav` | Interface Sounds `switch_006.ogg` (0 to 0.08 s) | -10 dB |

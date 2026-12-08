@@ -23,7 +23,7 @@ The order is the house first, then its yards, then the rest of Springfield ([dec
 Click a place to open or close it. The line beside each name is what its tables add up to; `python tools/roadmap.py` rewrites those lines and the copy in the README.
 
 <details open>
-<summary><b>The Simpsons' house</b> — 18 rooms: 18 shells, 17 designed, 17 furnished, 16 working</summary>
+<summary><b>The Simpsons' house</b> — 18 rooms: 18 shells, 17 designed, 17 furnished, 17 working</summary>
 
 Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)), which settles the final list. Every room's name links to its sheet.
 
@@ -32,7 +32,7 @@ Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)
 | Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
 |---|:-:|:-:|:-:|:-:|:-:|---|
 | [TV room](rooms/tv-room/sheet.md) | ✅ | ✅ | ✅ | ✅ | 🔶 | Other records and books on the shelf |
-| [Kitchen](rooms/kitchen/sheet.md) | ✅ | ✅ | ✅ | 🔶 | 🔶 | Sink, dishwasher, stove knobs, insides of the cupboards and the fridge |
+| [Kitchen](rooms/kitchen/sheet.md) | ✅ | ✅ | ✅ | ✅ | 🔶 | Headset walkthrough. Open: wall phone, corn-cob pattern on curtains |
 | [Living room](rooms/living-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: piano height, a sofa |
 | [Dining room](rooms/dining-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: the bare east wall, rug |
 | [Front hall and stairs](rooms/front-hall/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: coats read as flat sheets |
@@ -145,7 +145,7 @@ Places are added here as people propose them. Each gets its own block once it ha
 Work that isn't a room:
 
 - [x] Build the furnished rooms locally from the player's PS3 game folder or ZIP
-- [ ] Time-of-day palettes: day, twilight, night ([decision L2](docs/decisions.md))
+- [x] Time-of-day palettes: day, twilight, night ([decision L2](docs/decisions.md))
 - [x] Doors between rooms that open and close, with knobs and locks (`"door"` on an opening, [room-spec.md](docs/room-spec.md)). Every upstairs bedroom and bathroom has one
 - [x] Stairs between floors, built from a room spec ([room-spec.md](docs/room-spec.md#stairs)). The stick walks you up them ([decision R7](docs/decisions.md)). The front hall has the first flight
 - [x] Openings wider than an arch (`"type": "square"`), and holes in floors and ceilings for stairwells

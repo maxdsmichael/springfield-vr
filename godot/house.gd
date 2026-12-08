@@ -7,12 +7,18 @@ class_name House
 extends Node3D
 
 const GENERATED := "res://generated/"
-const LIGHTS_OFF := Color(0.42, 0.45, 0.6)   # what a room's colours are multiplied by with its lights off
+const LIGHTS_OFF := Color(0.42, 0.45, 0.6)   # what a room's colours are multiplied by with its lights off by day
+const TIME_PALETTES := {
+	"day":      {"lit": Color.WHITE,               "off": LIGHTS_OFF,                "yard": Color.WHITE,               "sky": Color("#8FC9F0")},
+	"twilight": {"lit": Color(1.00, 0.94, 0.86),   "off": Color(0.35, 0.33, 0.52),   "yard": Color(1.00, 0.79, 0.65),   "sky": Color("#E88D67")},
+	"night":    {"lit": Color(1.00, 0.92, 0.79),   "off": Color(0.21, 0.24, 0.39),   "yard": Color(0.38, 0.44, 0.68),   "sky": Color("#1C254A")},
+}
 
 signal lit(room: Node3D, on: bool)   # a room's lights went off or on (light()): its switches and ceiling lamps follow
 
 var spawn_at := Vector3.ZERO
 var spawn_yaw := 0.0
+var time_of_day := "day"
 var ink_material: ShaderMaterial
 var line_material: ShaderMaterial
 var ink_nodes: Array[Node3D] = []
@@ -22,6 +28,9 @@ var view := RoomView.new()      # draws only the rooms that can be seen, and let
 var walls := SoundWalls.new()   # muffles sounds through walls, doors and floors (lib/sound_walls.gd)
 var _solids: Node3D             # collision, kept apart from what you see
 var _wells: Array[Rect2] = []   # where a flight goes down from the ground floor (x and z): the ground leaves them open
+var _room_levels := {}          # room Node3D -> 0..1 indoor light switch/dimmer level
+var _room_glows := {}           # room Node3D -> Dictionary {source_name: Color} of local glows (TV, open fridge, microwave)
+var _yards := {}                # outdoor room names (front-porch)
 
 
 func _init() -> void:
@@ -50,6 +59,8 @@ func build(app: Node) -> void:
 	# or put a file called "gym" in the app's folder on the headset (like the TV's "autostart").
 	var gym: bool = manifest.has("gym") and ("--gym" in OS.get_cmdline_user_args() or FileAccess.file_exists(Media.QUEST_DIR + "gym"))
 	var start: Dictionary = manifest.gym if gym else manifest
+	for yard_name: String in manifest.get("layout", {}).get("yards", {}).keys():
+		_yards[yard_name] = true
 	spawn_at = Vector3(start.spawn[0], start.spawn[1], start.spawn[2])
 	spawn_yaw = deg_to_rad(start.spawn_yaw)
 	for room: String in ([manifest.gym.room] if gym else manifest.rooms):
@@ -216,8 +227,11 @@ func _flatten_materials(mi: MeshInstance3D) -> void:
 		if mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 			mat.alpha_scissor_threshold = 0.5
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		if extras(mi).get("dome", false):   # an outdoor room's sky: its picture's colours, with no sun on it
+		var info := extras(mi)
+		var kind: String = info.get("kind", "prop")
+		var watertight: bool = (kind in ["wall", "floor", "ceiling", "beyond", "trim"] or bool(info.get("closed", false))) and not bool(info.get("dome", false)) and not String(mi.name).ends_with(" well")
+		mat.cull_mode = BaseMaterial3D.CULL_BACK if watertight else BaseMaterial3D.CULL_DISABLED
+		if info.get("dome", false):   # an outdoor room's sky: its picture's colours, with no sun on it
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 		mat.metallic = 0.0
@@ -443,46 +457,105 @@ func show_ink(silhouette: float, line_width: float) -> void:
 
 # A room's lights, off or on. No lamps are simulated: the house is drawn in flat colours, and lamps
 # would shade it. With the lights off everything in the room is painted darker and a little blue, as
-# rooms look by day with the lights out. Things that glow by themselves (the TV picture) are left alone.
+# rooms look by day with the lights out (and deeper at twilight or night, decision L2). Things that glow
+# by themselves (the TV picture, an open fridge) add subtle local spill when a room is dark.
 func light(room: Node3D, on: bool) -> void:
-	_paint(room, Color.WHITE if on else LIGHTS_OFF)
+	_room_levels[room] = 1.0 if on else 0.0
+	_refresh_room_light(room)
 	lit.emit(room, on)
 
 
 # A room's lights turned down: `level` 1 is full, 0 as dark as off, and between is part way. A dimmer
 # knob uses it (behaviour "dimmer"). Any level above 0 counts as on, for the room's switches and lamps.
 func dim(room: Node3D, level: float) -> void:
-	_paint(room, LIGHTS_OFF.lerp(Color.WHITE, clampf(level, 0.0, 1.0)))
-	lit.emit(room, level > 0.0)
+	var clamped := clampf(level, 0.0, 1.0)
+	_room_levels[room] = clamped
+	_refresh_room_light(room)
+	lit.emit(room, clamped > 0.0)
 
 
-# Every colour in the room, times `tint`.
-func _paint(room: Node3D, tint: Color) -> void:
+# Switches the whole house between Day, Twilight and Night palettes (decision L2).
+func set_time_of_day(mode: String) -> Color:
+	var chosen := mode if TIME_PALETTES.has(mode) else "day"
+	time_of_day = chosen
+	for child in get_children():
+		if child is Node3D and child != _solids and not String(child.name).begins_with("Ink ") and not child in behaviours:
+			_refresh_room_light(child)
+	return TIME_PALETTES[chosen].sky
+
+
+# Registers or clears a subtle local colour spill in `room` (CRT TV glow at night, open fridge bulb in a dark kitchen).
+func set_glow(room: Node3D, source: String, glow_colour: Color) -> void:
+	if room == null:
+		return
+	var sources: Dictionary = _room_glows.get(room, {})
+	if glow_colour.r <= 0.001 and glow_colour.g <= 0.001 and glow_colour.b <= 0.001:
+		if not sources.has(source):
+			return
+		sources.erase(source)
+	else:
+		sources[source] = glow_colour
+	_room_glows[room] = sources
+	_refresh_room_light(room)
+
+
+func _refresh_room_light(room: Node3D) -> void:
+	var pal: Dictionary = TIME_PALETTES.get(time_of_day, TIME_PALETTES.day)
+	var tint: Color
+	if _yards.has(String(room.name)):
+		tint = pal.yard
+	else:
+		var level: float = _room_levels.get(room, 1.0)
+		tint = (pal.off as Color).lerp(pal.lit as Color, level)
+		var glow := Color.BLACK
+		for c: Color in _room_glows.get(room, {}).values():
+			glow += c
+		var dark_share := 1.0 - level * 0.85
+		tint = Color(minf(tint.r + glow.r * dark_share, 1.0), minf(tint.g + glow.g * dark_share, 1.0), minf(tint.b + glow.b * dark_share, 1.0), 1.0)
+	_paint(room, tint, pal.sky, pal.yard)
+
+
+# Every colour in the room, times `tint` (and window skies / outdoor sky domes shifted to the time of day).
+func _paint(room: Node3D, tint: Color, sky_colour := Color("#8FC9F0"), yard_tint := Color.WHITE) -> void:
 	var things := room.find_children("*", "MeshInstance3D", true, false)
 	for b in behaviours:   # and what the room's behaviours made themselves: records, a power cord
 		if b.get_meta("room") == room:
 			things += b.find_children("*", "MeshInstance3D", true, false)
 	for mi: MeshInstance3D in things:
-		if extras(mi).get("kind", "") == "sky":
-			continue
+		var info := extras(mi)
+		var is_sky: bool = String(info.get("kind", "")) == "sky"
+		var is_dome: bool = bool(info.get("dome", false))
 		var paints := [mi.material_override]
 		for i in mi.get_surface_override_material_count():
 			paints.append(mi.get_surface_override_material(i))
 		for paint in paints:
-			if paint is ShaderMaterial and paint.get_shader_parameter("tint") != null:   # a shader of ours that takes the room's light (cloth)
+			if not is_sky and paint is ShaderMaterial and paint.get_shader_parameter("tint") != null:   # a shader of ours that takes the room's light (cloth)
 				paint.set_shader_parameter("tint", tint)
 			if not paint is BaseMaterial3D:
 				continue
 			if not paint.has_meta("lit"):
 				paint.set_meta("lit", paint.albedo_color)
-			paint.albedo_color = paint.get_meta("lit") * tint
+			if is_dome:
+				paint.albedo_color = paint.get_meta("lit") * yard_tint
+			elif is_sky:
+				paint.albedo_color = sky_colour
+			elif paint.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+				continue   # self-lit screens, glowing lamp shades and lit appliance liners keep their own glow
+			else:
+				paint.albedo_color = paint.get_meta("lit") * tint
 
 
 func tidy() -> void:
 	view.tidy()
+	_room_glows.clear()
 	get_tree().call_group(Holdable.GROUP, "tidy")
 	get_tree().call_group(Vessel.GROUP, "tidy")
 	get_tree().call_group(Water.PUDDLES, "queue_free")
 	for b in behaviours:
 		if b.has_method("tidy"):
 			b.tidy()
+	for room: Node3D in _room_levels.keys():
+		if _room_levels[room] < 1.0:
+			light(room, true)
+		else:
+			_refresh_room_light(room)

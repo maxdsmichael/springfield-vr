@@ -149,6 +149,28 @@ if __name__ == '__main__':
     # A thing that spins freely ticks past a ratchet's teeth: a short, dry, bright tick. Its own random numbers too.
     ratchet = random.Random(1907)
     replaced('spin_click.wav', click(0.025, 2900, 240, 0.55, ratchet))
+    # Kitchen extras with their own seeded stream: a 1 s looping microwave magnetron hum (60/120/180 Hz mains
+    # hum under soft cavity fan air), and a short carbonated fizz when a bottle cap comes off.
+    kitchen_rng = random.Random(2026)
+    hum_n = RATE
+    hum_air, low_air = [], 0.0
+    for i in range(hum_n):
+        t = i / RATE
+        low_air = 0.72 * low_air + 0.28 * kitchen_rng.uniform(-1, 1)
+        mains = 0.20 * math.sin(2 * math.pi * 60 * t) + 0.32 * math.sin(2 * math.pi * 120 * t) + 0.10 * math.sin(2 * math.pi * 180 * t)
+        edge = min(1.0, i / 220, (hum_n - i) / 220)
+        hum_air.append(0.45 * (mains + 0.14 * low_air) * edge)
+    write('microwave_hum.wav', hum_air)
+    fizz_n = int(RATE * 0.52)
+    fizz, prev = [], 0.0
+    for i in range(fizz_n):
+        t = i / RATE
+        raw = kitchen_rng.uniform(-1, 1)
+        high = raw - 0.78 * prev   # bright carbonic hiss
+        prev = raw
+        env = min(1.0, t / 0.008) * math.exp(-t * 6.5)
+        fizz.append(0.32 * high * env)
+    write('bottle_fizz.wav', fizz)
     # The room scripts `from make_sounds import write`: let that be this very module, not a second copy
     # with its own WRITTEN, so the list below has their sounds too.
     sys.modules.setdefault('make_sounds', sys.modules[__name__])

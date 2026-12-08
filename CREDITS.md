@@ -10,6 +10,9 @@ Each model in `models/` is listed in `models/models.json` with its creator, page
 |---|---|---|---|
 | [Sofa, from 'The Simpsons'](https://sketchfab.com/3d-models/30b0f334fc47410586018026ec1d2c49) | AiCherry | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | the TV room couch, resized and painted brown |
 | [Revolver](tools/blender/make_revolver.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Homer's revolver, in the dresser in his bedroom |
+| [Alto saxophone](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Lisa's saxophone, in its stand in her bedroom |
+| [Rubber duck](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the rubber duck on the bath rim in Homer and Marge's bathroom |
+| [Ceramic mug and bowl](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the mugs and cereal bowls in the kitchen wall cupboards |
 
 These candidates are outside the build. Check the source, creator and current licence before adding one.
 

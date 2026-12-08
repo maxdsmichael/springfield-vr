@@ -12,10 +12,9 @@
 extends Node3D
 
 # Where the mouthpiece's tip and the middle of the bell are, in the prop's own frame (metres, Godot axes:
-# y up, z south). Measured from the spec: the saxophone stands at its place with its mouthpiece to the
-# south, 0.75 m up, and its bell 0.10 m north of its body, 0.44 m up.
-const MOUTHPIECE := Vector3(0.0, 0.75, 0.155)
-const BELL := Vector3(0.0, 0.44, -0.10)
+# y up, z south). Measured from models/saxophone.glb placed on its stand at bottom z = 0.064 m.
+const MOUTHPIECE := Vector3(-0.005, 0.686, 0.178)
+const BELL := Vector3(-0.005, 0.376, -0.077)
 const MOUTH := Vector3(0.0, -0.09, -0.07)   # your mouth, from the middle of your head (forward is -z)
 const AT_MOUTH := 0.13                     # metres: the mouthpiece this near your mouth is in it
 const NOTE_TIME := 0.5                     # seconds each note of the line lasts while you keep blowing

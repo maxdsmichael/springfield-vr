@@ -49,7 +49,7 @@ func _process(dt: float) -> void:
 		if not on and not holding.has(c):
 			var in_reach := nearest(c, nearby)
 			if in_reach and in_reach != _near.get(c) and Hands.collision_hand(c):
-				Hands.buzz(c, 0.15, 0.02)
+				Haptics.tick(c, 0.14, 240.0)
 			_near[c] = in_reach
 
 
@@ -114,7 +114,10 @@ func take(c: XRController3D, thing: Holdable) -> void:
 			anchor = Hands.hold_on(c, thing.part, self, thing.grip_at(Hands.collision_hand(c).global_transform), thing.touches)
 		else:   # the hand stays your own, shut on the thing
 			Hands.set_pose(c, self, Hands.HOLDING)
-		Hands.buzz(c, 0.3, 0.04)
+		if thing is Carried and (thing as Carried).body and (thing as Carried).body.mass > 1.2:
+			Haptics.pulse(c, clampf(0.28 + (thing as Carried).body.mass * 0.06, 0.28, 0.6), 0.032, 95.0)
+		else:
+			Haptics.pulse(c, 0.28, 0.024, 195.0)
 	holding[c] = {"thing": thing, "anchor": anchor}
 	thing.holder = c
 	thing.taken.emit(c)

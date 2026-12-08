@@ -20,6 +20,8 @@ var panel: Control        # the menu.tscn instance inside `menu`
 var _reset_held := 0.0
 var _menu_was_down := false
 var _slowest_frame := 0.0
+var _env: Environment
+var _xr_metrics: Object
 
 # Behaviours read these, and `grabber`.
 var head: XRCamera3D:
@@ -33,6 +35,7 @@ func _ready() -> void:
 	if xr and xr.is_initialized():
 		get_viewport().use_xr = true
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # the headset paces frames
+		_configure_quest_xr()
 	else:
 		push_warning("OpenXR not initialised; running flat")
 	_lights()
@@ -107,6 +110,10 @@ func _dev_shot() -> void:
 				h.spin_at(6.0)
 	if "--doors" in args:
 		doorways.set_all(true, true)
+	if "--time" in args:
+		var sky := house.set_time_of_day(value.call("--time"))
+		if _env:
+			_env.background_color = sky
 	if "--taps" in args:
 		for b in house.behaviours:
 			if b.has_method("run"):
@@ -186,14 +193,14 @@ func _spawn() -> void:
 
 # Mostly ambient light so colours stay flat, and a weak sun so walls differ slightly in shade.
 func _lights() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.56, 0.79, 0.94)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color.WHITE
-	env.ambient_light_energy = 0.8
+	_env = Environment.new()
+	_env.background_mode = Environment.BG_COLOR
+	_env.background_color = Color(0.56, 0.79, 0.94)
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env.ambient_light_color = Color.WHITE
+	_env.ambient_light_energy = 0.8
 	var world := WorldEnvironment.new()
-	world.environment = env
+	world.environment = _env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.light_energy = 0.35
@@ -201,9 +208,27 @@ func _lights() -> void:
 	add_child(sun)
 
 
+# Quest 3 / Meta OpenXR hardware tuning: crisp compositor layer sharpening for 2 px cartoon ink lines,
+# REC709 colour gamut, and GPU frame-time telemetry for quest_measure.sh.
+func _configure_quest_xr() -> void:
+	if Engine.has_singleton("OpenXRFbCompositionLayerSettingsExtension"):
+		var layer_ext: Object = Engine.get_singleton("OpenXRFbCompositionLayerSettingsExtension")
+		if layer_ext and layer_ext.call("is_enabled"):
+			layer_ext.call("set_projection_layer_sharpening_mode", 2)      # SHARPENING_MODE_QUALITY
+			layer_ext.call("set_projection_layer_supersampling_mode", 1)   # SUPERSAMPLING_MODE_NORMAL
+	if Media.diagnostics and Engine.has_singleton("OpenXRVendorPerformanceMetrics"):
+		var pm: Object = Engine.get_singleton("OpenXRVendorPerformanceMetrics")
+		if pm and pm.call("is_enabled"):
+			pm.call("set_capture_performance_metrics", true)
+			_xr_metrics = pm
+
+
 func _apply_settings() -> void:
 	var ink: Array = settings.value("ink")
 	house.show_ink(ink[0], ink[1])
+	var sky := house.set_time_of_day(String(settings.value("time")))
+	if _env:
+		_env.background_color = sky
 	player.apply(settings, ink[0])
 	for o: Dictionary in Settings.OPTIONS:
 		panel.show_value(o.key, settings.shown(o.key))
@@ -287,10 +312,15 @@ func _log_performance(dt: float) -> void:
 	_slowest_frame = maxf(_slowest_frame, dt)
 	if Engine.get_process_frames() % 90 != 0:
 		return
-	print("POSE head=%.2f left_hand=%.2f right_hand=%.2f fps=%d slowest_ms=%.0f physics_ms=%.1f draws=%d rooms=%d awake=%d sound_us=%d" % [
+	var gpu_extra := ""
+	if _xr_metrics != null:
+		var gpu_state: Variant = _xr_metrics.call("query_performance_metrics_counter", "/perfmetrics_meta/app/gpu_time")
+		if gpu_state is Dictionary and int(gpu_state.get("counter_flags", 0)) & 4:
+			gpu_extra = " gpu_ms=%.1f" % float(gpu_state.get("float_value", 0.0))
+	print("POSE head=%.2f left_hand=%.2f right_hand=%.2f fps=%d slowest_ms=%.0f physics_ms=%.1f draws=%d rooms=%d awake=%d sound_us=%d%s" % [
 		player.head.position.y, player.left.position.y, player.right.position.y, Engine.get_frames_per_second(),
 		_slowest_frame * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-		house.view.drawn.keys().filter(func(k: String) -> bool: return k.begins_with("room ")).size(), house.view.awake.size(), house.walls.slowest_us])
+		house.view.drawn.keys().filter(func(k: String) -> bool: return k.begins_with("room ")).size(), house.view.awake.size(), house.walls.slowest_us, gpu_extra])
 	_slowest_frame = 0.0
 	house.walls.slowest_us = 0

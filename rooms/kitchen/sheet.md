@@ -1,6 +1,6 @@
 # Room sheet: kitchen
 
-**Status:** furnished and partly working. The fridge and cupboard doors open. The interactive section lists what works and what still needs building.
+**Status:** built (the room, its shelved cupboards stocked with mugs, bowls and cereal, the stocked fridge with pourable and breakable malt bottles, the sink and water puddles, the toaster and the working microwave)
 
 ## References
 
@@ -24,7 +24,9 @@ Counters run along the north wall, from 0.7 m in (so the TV room arch opens onto
 
 | Prop | Real size | Tag | From |
 |---|---|---|---|
-| counters, base and wall cupboards | counter top at 0.91 m, 0.62 m deep | fixed | built from sizes |
+| counters, base and wall cupboards | counter top at 0.91 m, 0.62 m deep; hollow carcasses with interior shelves | fixed / opens | built from sizes |
+| blue mug, yellow mug, two cereal bowls, cereal box | inside `wall left` and `wall right` cupboards | grabbable (vessels / cardboard) | CC0 `.glb` models (`models/mug.glb`, `models/bowl.glb`) and box |
+| four malt beer bottles, milk carton, OJ carton, ice cream tub | stocked on the fridge and freezer shelves | grabbable (breakable bottles / cartons) | spawned by `fridge.gd` and `bottle.gd` |
 | table | 1.2 × 1.2 × 0.75 | fixed | game |
 | four chairs, high chair | seat about 0.45 | grabbable | game |
 | fridge | 0.8 × 0.82 × 2.05 | opens | game |
@@ -34,13 +36,13 @@ Counters run along the north wall, from 0.7 m in (so the TV room arch opens onto
 | display cabinet | 0.9 × 0.4 × 1.9 | fixed | game |
 | hanging lamp (the orange dome over the table), hanging fruit basket | | fixed, swing when struck | game, shade recoloured |
 | toaster, dish rack, blender, coffee maker and its pot | | grabbable | game |
-| microwave | its door | opens | game |
+| microwave | its door, start button, glowing readout and spinning turntable | opens (`microwave`) | game + runtime liner, turntable and start button |
 
 The game's counters and cupboards are about twice as wide as real ones for their height, so they are drawn from sizes instead. Things on a counter sit 5 mm above it, so their bases don't flicker through the top.
 
 ## Interactive
 
-The fridge and cupboard doors swing. The lamp and the fruit basket swing when struck. The plates and cup in the dish rack and the salt and pepper on the stove can be carried and thrown. The curtains and the rag on the oven door are cloth. A light switch by the dining room arch darkens the room. The sink's two taps run water: it fills the basins, which drain, and the glass from the rack, which pours when tipped. The spout is tall, so a glass or a pot fits under it, and it swings across to the other basin. The hot (red) and cold (blue) handles are big bars, 18 cm to each side of the spout, so a hand reaching for one takes it, not the spout. The stove's dials turn, the microwave door opens, and the toaster's lever goes down and pops up. The glass and the plates break when thrown hard. Still planned: food in the fridge, things in the cupboards.
+The fridge and cupboard doors swing open onto hollow shelved interiors. The wall cupboards hold two ceramic mugs (`models/mug.glb`), two ceramic bowls (`models/bowl.glb`) and a cereal box; the mugs and bowls are vessels that hold water or poured drinks. Opening the fridge lights its warm interior bulb and reveals shelves stocked with milk, orange juice, ice cream in the freezer, and four cold amber malt bottles (`bottle.gd`). You can flick or pinch a bottle's crown cap off (`bottle_pop` + `bottle_fizz`), sip from it, pour amber liquid into a glass or onto the counter/floor, throw it to shatter into an amber puddle proportional to how much liquid remained (dry shards if empty), or smash it while holding the neck to keep a jagged broken-bottle weapon in your hand. The lamp and the fruit basket swing when struck. The plates and cup in the dish rack and the salt and pepper on the stove can be carried and thrown. The curtains and the rag on the oven door are cloth, and wiping a puddle with the rag dries it up. A light switch by the dining room arch darkens the room. The sink's two taps run water that spreads across the whole basin floor with cel-shaded ripples before rising and draining, and puddles poured on a counter clamp to its surface and drip over the edge onto the floor. The stove's dials turn. The toaster's lever can be pushed with a fingertip or pinched and pulled down, latches, and pops back up with a bell chime (`toaster_pop`). The microwave door opens onto a warm cavity and glass turntable; shut the door and press its start button to add 5 seconds per press (up to 30 s) on the digital readout, spinning any carried item placed inside to a magnetron hum (`microwave_hum`) until it finishes with `microwave_ding` (opening the door pauses it; metal trips a spark safety cut-out). The glass, mugs, bowls, bottles and plates break when thrown hard.
 
 ## Checks
 

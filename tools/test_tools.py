@@ -142,8 +142,10 @@ class RecordedSounds(unittest.TestCase):
         import kenney_sounds
         if kenney_sounds.np is None or not shutil.which('ffmpeg'):
             self.skipTest('needs numpy and ffmpeg')
-        loud = {f: round(20 * math.log10(kenney_sounds.true_peak(self.sounds / f)), 2) for f in self.files}
-        self.assertEqual({f: db for f, db in loud.items() if db >= -1.0}, {}, 'true peak in dBFS: run tools/kenney_sounds.py')
+        all_audio = [f.name for f in self.sounds.iterdir() if f.suffix in ('.wav', '.ogg')]
+        loud = {f: round(20 * math.log10(max(kenney_sounds.true_peak(self.sounds / f), 1e-9)), 2) for f in all_audio}
+        self.assertEqual({f: db for f, db in loud.items() if db >= -1.0}, {}, 'true peak in dBFS must stay under -1.0')
+        self.assertEqual([f for f, db in loud.items() if db < -60.0], [], 'silent or broken audio file in godot/sounds')
 
 
 class RoomSounds(unittest.TestCase):
@@ -454,6 +456,21 @@ class HouseLayout(unittest.TestCase):
             with mock.patch.object(validate, 'ROOMS', Path(rooms)):
                 problems = [p for p in validate.check_room('front-porch', {}) if '"view"' in p]
         self.assertTrue(problems)
+
+    def test_grabbable_prop_rejects_primitive_slop(self):
+        spec = json.loads((validate.ROOMS / 'lisas-room' / 'spec.json').read_text(encoding='utf-8'))
+        sax = next(p for p in spec['props'] if p['name'] == 'saxophone')
+        sax['add'] = [
+            {'name': f'ball {i}', 'shape': 'ball', 'box': [[0.7, 1.5, 0.1 + i * 0.02], [0.74, 1.54, 0.14 + i * 0.02]], 'colour': '#E8B83A'}
+            for i in range(12)
+        ]
+        with tempfile.TemporaryDirectory() as rooms:
+            shutil.copytree(validate.ROOMS / 'lisas-room', Path(rooms) / 'lisas-room')
+            (Path(rooms) / 'lisas-room' / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
+            with mock.patch.object(validate, 'ROOMS', Path(rooms)):
+                models = json.loads((validate.MODELS / 'models.json').read_text(encoding='utf-8'))
+                problems = [p for p in validate.check_room('lisas-room', models) if 'too many "add" shapes' in p]
+        self.assertEqual(len(problems), 1)
 
 
 class ApprovedShots(unittest.TestCase):

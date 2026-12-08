@@ -316,14 +316,28 @@ func _duck(t: Node) -> void:
 	await t._go(t.left, home + Vector3(-0.3, 0.1, 0.2))
 	await t._go(t.left, home + Vector3(0, 0.01, 0))
 	await t._grip(t.left, true)
-	t.check("a hand takes the duck, and it squeaks", held.holder == t.left and duck.squeaks == squeaked + 1 and _played("duck_squeak", since) == 1)
-	# Thrown down at the floor in front of the bath.
+	t.check("a hand takes the duck quietly, without an accidental squeak", held.holder == t.left and duck.squeaks == squeaked and _played("duck_squeak", since) == 0)
+	var pulled := {}
+	var real_trigger: Callable = t.app.grabber.trigger
+	t.app.grabber.trigger = func(c: XRController3D) -> bool: return pulled.get(c, false)
+	pulled[t.left] = true
+	await t._frames(3)
+	t.check("squeezed in the hand with the trigger, the duck squashes and squeaks once",
+			duck.squeezed and duck.squeaks == squeaked + 1 and _played("duck_squeak", since) == 1)
+	pulled[t.left] = false
+	await t._frames(3)
+	t.check("un-squeezed, it recovers its shape quietly", not duck.squeezed and _played("duck_squeak", since) == 1)
+	t.app.grabber.trigger = real_trigger
+	# Thrown down at the floor in front of the bath: one or two bounce squeaks, never machine-gun rolling.
+	var throw_since := heard.size()
 	await t._go(t.left, home + Vector3(0.3, 0.6, 0.6), 30)
 	var throw_from: Vector3 = t.left.global_position
-	await t._go(t.left, throw_from + Vector3(0.1, -0.35, 0.1), 4)
+	await t._go(t.left, throw_from + Vector3(0.1, -0.38, 0.1), 4)
 	await t._grip(t.left, false)
 	await t._frames(72 * 3)   # rubber: it bounces a while
-	t.check("thrown at the floor, it lands with a squeak (%d heard)" % _played("duck_squeak", since), _played("duck_squeak", since) >= 2)
+	var bounce_squeaks := _played("duck_squeak", throw_since)
+	t.check("thrown at the floor, it bounces with one or two squeaks and no more (%d heard)" % bounce_squeaks,
+			bounce_squeaks >= 1 and bounce_squeaks <= 2)
 	for i in 72 * 6:   # until it lies still on the floor
 		if held.body.sleeping:
 			break
