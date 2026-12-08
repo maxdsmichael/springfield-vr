@@ -43,8 +43,8 @@ The middle of the room, between the hall door and the window, stays open to walk
 | Desk lamp, with a push button on its base | 0.5 m tall | lamp | game, button added |
 | Corkboard | 1.1 m wide | fixed | game |
 | Krusty poster | 0.95 m tall | fixed | game |
-| Rocket poster, drawn from scratch (`textures/poster_rocket.png`) | 0.7 m tall | fixed | game frame, `tools/draw_barts_posters.py` |
-| RAD poster, drawn from scratch (`textures/poster_rad.png`) | 0.9 m wide | fixed | game frame, `tools/draw_barts_posters.py` |
+| Tall poster frame, blank for now (`textures/poster_blank.png`) | 0.7 m tall | fixed | game frame; waiting for a real poster |
+| Wide poster frame, blank for now (`textures/poster_blank.png`) | 0.9 m wide | fixed | game frame; waiting for a real poster |
 | Toy box, red with a blue lid and yellow stars (`star` parts) | 0.46 x 0.82 m, 0.49 m tall shut | opens | spec parts |
 | Tank, slingshot, rubber ball, in the toy box | 0.3 m, 0.24 m, 15 cm | grabbable | game, game, spec |
 | Bat | 0.62 m | grabbable | game |

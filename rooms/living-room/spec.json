@@ -19,12 +19,12 @@
                          [[-18.3, -12.8, -0.05], [-17.98, -12.3, 0.6]], [[-18.3, -11.35, -0.05], [-17.98, -10.9, 0.6]]]},
      "fit": {"x": 0.62, "y": 1.5, "z": 1.6}, "at": {"y": 0.83, "flush": "west"},
      "grow": {"box": [[0.0, 0.0, 0.87], [0.7, 1.7, 1.7]], "about": [0.33, 0.83, 0.87], "by": [1, 1, 0.452]},
-     "note": "Redrawn to a real upright's size: the game's is 1.6 m tall and 0.73 m deep. It is squeezed to 0.62 m deep, and everything above the keys is squashed down (grow), so the top is at 1.2 m and the keys stay at 0.72 m. The game's keys are taken off: the piano behaviour draws 52 white and 36 black keys, 1.22 m of them as on a real piano, over the box \"piano keys\", which hands rest on. Blocks fill the ends of the keybed beside them. The lid over the keys (the fallboard) lifts on a hinge, and falls shut when let go below upright.",
+     "note": "Redrawn to a real upright's size: the game's is 1.6 m tall and 0.73 m deep. It is squeezed to 0.62 m deep, and everything above the keys is squashed down (grow), so the top is at 1.2 m and the keys stay at 0.72 m. The game's keys are taken off: the piano behaviour draws 52 white and 36 black keys over the box \"piano keys\", which hands rest on. They fill the keybed from cheek to cheek, 1.32 m and 16 cm deep: a little bigger than a real piano's 1.22 m, so a fingertip finds a key more easily, in the same case. The lid over the keys (the fallboard) lifts on a hinge, and falls shut when let go below upright.",
      "split": [{"name": "game keys", "remove": true, "pieces": true, "box": [[0.37, 0.1, 0.68], [0.49, 1.6, 0.75]]}],
      "add": [
-       {"name": "piano keys", "shape": "box", "box": [[0.394, 0.22, 0.70], [0.542, 1.44, 0.724]], "colour": "#F4F1E6"},
-       {"name": "piano key block south", "shape": "box", "box": [[0.394, 0.163, 0.70], [0.548, 0.218, 0.745]], "colour": "#263BB3"},
-       {"name": "piano key block north", "shape": "box", "box": [[0.394, 1.442, 0.70], [0.548, 1.497, 0.745]], "colour": "#263BB3"},
+       {"name": "piano keys", "shape": "box", "box": [[0.394, 0.168, 0.70], [0.556, 1.492, 0.724]], "colour": "#F4F1E6"},
+       {"name": "piano key block south", "shape": "box", "box": [[0.394, 0.163, 0.70], [0.548, 0.168, 0.745]], "colour": "#263BB3"},
+       {"name": "piano key block north", "shape": "box", "box": [[0.394, 1.492, 0.70], [0.548, 1.497, 0.745]], "colour": "#263BB3"},
        {"name": "moving piano lid", "shape": "box", "box": [[0.40, 0.163, 0.745], [0.553, 1.497, 0.765]], "colour": "#263BB3",
         "hinge": {"line": [[0.40, 1.497, 0.765], [0.40, 0.163, 0.765]], "max": 96}}]},
 

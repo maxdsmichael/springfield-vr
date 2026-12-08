@@ -76,8 +76,7 @@ Made by `tools/sounds/parents-bathroom.py`, except `drain_lever`, now a Kenney r
 
 | Sound | What it is |
 |---|---|
-| `duck_squeak`, `duck_squeak_take2`, `duck_squeak_take3` | the rubber duck squeezed: air through its reed, a breathy start, then a squeak around 2 kHz that bends up as the squeeze builds and down as it ends. Three takes, so a second squeeze sounds different |
-| `duck_release` | the duck let go: its air rushing back in, a shorter, lower, breathier and softer squeak |
+| `duck_squeak` and `duck_squeak_take2` to `_take15` | the rubber duck squeezed: fifteen real squeezes of a rubber duck, one picked at random each time (a recording by ermfilm, CC BY 4.0: `godot/sounds/CREDITS.md`, cut by `tools/duck_takes.py`). Letting go makes no sound of its own |
 | `duck_plop` | the duck dropped into the bath water |
 | `drain_lever` | a bath's drain lever turned over: a metal clunk (behaviour `tap`, any bath) |
 | `drain_gurgle` | a bath's water going down the drain (behaviour `tap`, any bath) |

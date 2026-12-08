@@ -28,8 +28,8 @@ func _piano(t: Node) -> void:
 	var c_sharp: int = piano.midi.find(61)
 	t.check("its white keys run A0 to C8, middle C the 24th, and C sharp is a black key",
 			piano.midi[0] == 21 and piano.midi[51] == 108 and c4 == 23 and c_sharp >= 52)
-	t.check("the keyboard is a real piano's length (%.2f m), so a white key is %.1f mm wide" % [piano.length, piano.white_wide * 1000],
-			absf(piano.length - 1.22) < 0.02)
+	t.check("the keyboard fills the keybed, a little bigger than a real piano's 1.22 m (%.2f m), so a white key is %.1f mm wide" % [piano.length, piano.white_wide * 1000],
+			absf(piano.length - 1.324) < 0.02)
 	# Every key has a recorded note that loads, pitched a semitone up or down at most, so it sounds natural.
 	var silent := []
 	for note: int in piano.midi:

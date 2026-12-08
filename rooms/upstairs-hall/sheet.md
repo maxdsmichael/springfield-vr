@@ -50,8 +50,8 @@ The stairs come up at the west end, on the south side, through the [stairwell](.
 | Side table | 0.55 × 0.40 m, 0.72 m tall | fixed | the game's own upstairs hall table, painted red |
 | Green rug | 1.3 × 0.9 m | fixed, walked over | the game's doormat, made rug-sized and painted green |
 | Family photos, three | 0.18 to 0.20 m tall | grabbable | the game's living room photos (Marge, Lisa twice) |
-| Family picture | 0.50 × 0.40 m | opens (tilts) | drawn from sizes: Homer, Marge, Bart, Lisa and Maggie on a blue ground |
-| Landscape, sailboat, Maggie pictures | 0.40 × 0.30, 0.30 × 0.38, 0.26 × 0.32 m | opens (tilts) | drawn from sizes; the sailboat a red hull on a dark sea, a mast with a flag and a stepped white sail, a sun |
+| Family picture frame | 0.50 × 0.40 m | opens (tilts) | frame and mat from sizes; the picture panel is blank until a real picture is found |
+| Three more picture frames | 0.40 × 0.30, 0.30 × 0.38, 0.26 × 0.32 m | opens (tilts) | frames and mats from sizes; blank picture panels until real pictures are found |
 | Ceiling lamps, two | 0.32 m across | fixed | the game's ceiling lamps |
 | Light switch | 11.5 cm plate | moves | the game's house |
 
@@ -78,7 +78,7 @@ None.
 ## Open questions
 
 - The family photos on the table are the game's Marge photo and two of its Lisa photos (its other photos are too wide for the table). Swap one for a redrawn Bart or Homer?
-- The pictures are drawn from coloured blocks, not the show's pictures (a redrawn texture only replaces a game texture, and these are new parts). The sailboat was redrawn in blocks to read as a boat: clear up close and from the middle of the hall, small from the far end. Worth a way to put a drawn picture on an added part?
+- The pictures were drawn from coloured blocks until 2026-12-07, when Max asked for no made-up art: the frames stay, with blank panels. Open: find real pictures (from the game, or openly licensed) and a way to put a picture on an added part (a redrawn texture only replaces a game texture).
 - The linen closet stands out from the north wall, as a built-in cupboard. A real one would be set into the wall, which would take 0.42 m out of Lisa's or Bart's room. Keep it standing out?
 - On the show the kids' doors may differ from the hall's purple. Sample them from a still. (From the size pass.)
 

@@ -248,7 +248,7 @@ Open `out/game.blend` (made by the first build) in Blender. Click a piece of the
 "textures": {"picture_bartboat": "textures/sailboat.png"}
 ```
 
-This replaces every game texture whose name contains the key with a file from the room folder. Use it for blurry game pictures. Redraw them yourself, ideally with a script like `tools/draw_sailboat.py`. Never commit the game's own texture.
+This replaces every game texture whose name contains the key with a file from the room folder, for a game texture that is wrong or unreadable (a sky panel, a tablecloth's pattern). Make the file with a script in `tools/`. Never commit the game's own texture. Don't redraw the game's pictures and posters as made-up art: the house keeps the game's own (Max, 2026-12-07).
 
 ## Show clips
 
