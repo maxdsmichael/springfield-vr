@@ -32,6 +32,9 @@ import bpy
 from mathutils import Matrix, Vector
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import picture_map  # noqa: E402  (plain arithmetic for "game_texture", shared with tools/test_tools.py)
+
 GAP = 0.02           # floor-standing props stop this far short of a wall they are flush to
 # A door in a doorway (docs/room-spec.md, "Doors"), in metres
 CASING = 0.07        # the frame's moulding round the opening, on each face of the wall: how wide...
@@ -201,6 +204,18 @@ class GameParts:
             parts.append({'verts': piece, 'lo': lo, 'hi': hi, 'centre': (lo + hi) / 2, 'used': False})
         return parts
 
+    def picture(self, key: str):
+        """The game's own material whose picture's name contains `key`, and the faces that show it
+        (in game coordinates), or None if the game files have no such picture."""
+        for i, m in enumerate(self.materials):
+            nodes = m.node_tree.nodes if m and m.node_tree else []
+            if any(n.type == 'TEX_IMAGE' and n.image and key in n.image.name for n in nodes):
+                faces = [f for f in self.bm.faces if f.material_index == i]
+                if faces:
+                    self.bm.normal_update()   # the house was moved into place without updating its normals
+                    return m, faces
+        return None
+
     def take(self, source: dict) -> list[dict]:
         taken = []
         for p in self.parts:
@@ -355,6 +370,8 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
     whole = [v.co.copy() for v in me.vertices]   # the prop with every part added to it, for checks.whole
     for piece in prop.get('add', []):
         part = shape_mesh(piece, origin)
+        if 'game_texture' in piece:
+            show_game_picture(part, piece, origin, game, spec)
         whole += [v.co.copy() for v in part.vertices]
         if prop['tag'] == 'grabbable' and plain(piece):   # joined in, so it is carried, and felt, as one thing
             join(me, part)
@@ -493,6 +510,40 @@ def shape_mesh(piece: dict, origin: Vector) -> bpy.types.Mesh:
         me.set_sharp_from_angle(angle=math.radians(CREASE))
     print('PART', piece['name'], 'added')
     return me
+
+
+def show_game_picture(me, piece: dict, origin: Vector, game, spec: dict) -> None:
+    """Paint one of the game's own pictures, found by name in the user's game files, on the front of an
+    added box: the side facing into the room, upright (tools/picture_map.py). The rest of the box keeps
+    its colour. The picture is the part the game itself shows, the right way up, or the spec's "crop" of
+    it. Without that picture in the game files the part stays plain, so the room still builds."""
+    found = game.picture(piece['game_texture'])
+    if not found:
+        print('WARNING part "%s": no game picture called "%s" in the game files; it keeps its colour'
+              % (piece['name'], piece['game_texture']))
+        return
+    material, faces = found
+    if 'crop' in piece:
+        corners = picture_map.crop_corners(piece['crop'])
+    else:
+        loops = [loop for f in faces for loop in f.loops]
+        facing = sum((f.normal * f.calc_area() for f in faces), Vector())
+        corners = picture_map.game_corners([tuple(l.vert.co) for l in loops], [tuple(l[game.uv].uv) for l in loops],
+                                           tuple(facing.normalized()))
+    normal, up = picture_map.front(piece['box'], spec['size'])
+    right = Vector(picture_map.right_of(normal, up))
+    face = max(me.polygons, key=lambda p: p.normal.dot(Vector(normal)))
+    corner = [me.vertices[v].co for v in face.vertices]
+    s = [c.dot(right) for c in corner]
+    t = [c.dot(Vector(up)) for c in corner]
+    uv = me.uv_layers.new(name='UVMap')
+    for loop_index, v_index in zip(face.loop_indices, face.vertices):
+        c = me.vertices[v_index].co
+        uv.data[loop_index].uv = picture_map.uv_at(corners, (c.dot(right) - min(s)) / (max(s) - min(s)),
+                                                   (c.dot(Vector(up)) - min(t)) / (max(t) - min(t)))
+    me.materials.append(material)
+    face.material_index = len(me.materials) - 1
+    print('PART', piece['name'], 'shows the game picture', material.name)
 
 
 def ring_mesh(b, hole: float, segments: int = 24) -> None:

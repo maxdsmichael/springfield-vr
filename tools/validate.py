@@ -128,7 +128,16 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
     for part in prop.get('add', []):
         pw = f'{where} add "{part.get("name")}"'
         check_keys(p, pw, part, {'name', 'shape', 'box', 'colour'}, {'axis', 'mark', 'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth',
-                                                                     'material', 'mass', 'pivot', 'on', 'span', 'vessel', 'rail', 'look', 'hole'})
+                                                                     'material', 'mass', 'pivot', 'on', 'span', 'vessel', 'rail', 'look', 'hole',
+                                                                     'game_texture', 'crop'})
+        p.need('game_texture' not in part or (part.get('shape') == 'box' and isinstance(part['game_texture'], str)
+                                              and re.fullmatch(r'[a-z0-9_]+', part['game_texture'])), pw,
+               '"game_texture" is the name (or the start of it) of one of the game\'s own pictures, like "picture_landscap", on a "box"')
+        crop = part.get('crop')
+        p.need('crop' not in part or ('game_texture' in part and isinstance(crop, list) and len(crop) == 2
+                                      and all(isinstance(c, list) and len(c) == 2 and all(is_number(x) and 0 <= x <= 1 for x in c) for c in crop)
+                                      and crop[0][0] < crop[1][0] and crop[0][1] < crop[1][1]), pw,
+               '"crop" goes with "game_texture": [[left, top], [right, bottom]], shares of the picture from its top-left corner')
         p.need(part.get('shape') in ('box', 'round', 'ball', 'ring', 'star'), pw, 'shape must be "box", "round", "ball", "ring" or "star"')
         p.need(HEX.match(str(part.get('colour'))), pw, 'colour must look like #A1B2C3')
         p.need(('axis' in part) == (part.get('shape') in ('round', 'ring', 'star')) and ('axis' not in part or is_point(part['axis'])), pw,
