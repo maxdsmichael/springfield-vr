@@ -17,6 +17,8 @@
 #
 # The notes are a real grand piano, the Salamander Grand Piano (sounds/CREDITS.md): every third key is
 # recorded, and a key plays the nearest, pitched a semitone up or down at most, so it still sounds natural.
+# No sustain pedal: a note rings while its key is held, and dies away when the key comes up. The grand
+# was recorded close up in a hall; here it plays through a living room's short echo, a little duller.
 extends Node3D
 
 const WHITE := 52
@@ -42,6 +44,8 @@ const HIGHEST_NOTE := 108
 const NOTE_STEP := 3
 const NOTE_NAMES := ["c", "cs", "d", "ds", "e", "f", "fs", "g", "gs", "a", "as", "b"]
 const RESTRIKE_FADE := 0.08       # seconds: a key struck again while its note rings fades the old note out this fast
+const DAMP := 0.3                 # seconds: a key let up has its damper fall on the string, and its note dies away this fast
+const BUS := "Piano room"         # the notes go through a small room's echo, as an upright in a carpeted living room
 
 var app: Node
 var prop: Node3D
@@ -260,9 +264,9 @@ static func sample_for(note: int) -> Array:
 	return ["piano_%s%d" % [NOTE_NAMES[root % 12], int(root / 12.0) - 1], note - root]
 
 
-# The note for a key: the nearest recorded one, pitched to it. Different keys ring on together, as on a
-# piano with its sustain pedal down. The same key struck again strikes the same string: its old note
-# fades out quickly under the new one, so quick repeats don't pile up into a roar.
+# The note for a key: the nearest recorded one, pitched to it. It rings while the key is down (_let_go
+# damps it). The same key struck again strikes the same string: its old note fades out quickly under the
+# new one, so quick repeats don't pile up into a roar.
 func play(k: int, loud := 0.0) -> void:
 	var s := sample_for(midi[k])
 	last_note = midi[k]
@@ -272,7 +276,44 @@ func play(k: int, loud := 0.0) -> void:
 		fade.tween_property(old, "volume_db", old.volume_db - 30.0, RESTRIKE_FADE)
 		fade.tween_callback(old.queue_free)
 	var x := (spans[k].x + spans[k].y) / 2.0
-	_ringing[k] = Sounds.note(s[0], _frame * Vector3(x, 0, -depth / 2.0), s[1], loud)
+	var player := Sounds.note(s[0], _frame * Vector3(x, 0, -depth / 2.0), s[1], loud)
+	if player:
+		player.bus = _room()
+		player.unit_size = 3.0   # quieter across the room than at the keys
+	_ringing[k] = player
+
+
+# The bus the notes play through: a short, soft echo and the top end rolled off. Made once.
+static func _room() -> StringName:
+	if AudioServer.get_bus_index(BUS) >= 0:
+		return BUS
+	AudioServer.add_bus()
+	var i := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(i, BUS)
+	AudioServer.set_bus_send(i, &"Master")
+	var echo := AudioEffectReverb.new()
+	echo.room_size = 0.3
+	echo.damping = 0.7
+	echo.spread = 0.6
+	echo.predelay_msec = 12.0
+	echo.hipass = 0.15
+	echo.dry = 1.0
+	echo.wet = 0.16
+	AudioServer.add_bus_effect(i, echo)
+	var dull := AudioEffectLowPassFilter.new()
+	dull.cutoff_hz = 7000.0
+	AudioServer.add_bus_effect(i, dull)
+	return BUS
+
+
+# The key's damper falls back on its string: its note dies away.
+func _damp(k: int) -> void:
+	var old = _ringing.get(k)
+	_ringing.erase(k)
+	if is_instance_valid(old) and old.playing:
+		var fade := (old as Node).create_tween()
+		fade.tween_property(old, "volume_db", old.volume_db - 40.0, DAMP)
+		fade.tween_callback(old.queue_free)
 
 
 func _press(k: int, loud: float) -> void:
@@ -282,10 +323,12 @@ func _press(k: int, loud: float) -> void:
 		play(k, loud)
 
 
-func _let_go(k: int) -> void:
+func _let_go(k: int, damp := true) -> void:
 	down[k] -= 1
 	if down[k] == 0:
 		_show_key(k, false)
+		if damp:
+			_damp(k)
 
 
 # Where each fingertip is: the tracked hands', and a test's (PushButton.fake_tips, which buttons read too).
@@ -361,7 +404,7 @@ func _point_fingers() -> void:
 				Hands.clear_pose(c, self)
 
 
-# Something thrown onto the keys plays the one it lands on, and the key bobs down and up.
+# Something thrown onto the keys plays the one it lands on: the key goes down and comes back up.
 func hit(_by: Node3D, at: Vector3, speed: float) -> void:
 	if keys == null or not lid_open():
 		return
@@ -371,7 +414,8 @@ func hit(_by: Node3D, at: Vector3, speed: float) -> void:
 	if k < 0:
 		return
 	_press(k, linear_to_db(clampf(speed / 3.0, 0.15, 1.0)))
-	get_tree().create_timer(0.15).timeout.connect(func(): _let_go(k))
+	get_tree().create_timer(0.15).timeout.connect(func(): _let_go(k, false))   # the key bobs back up...
+	get_tree().create_timer(0.5).timeout.connect(func(): if down[k] == 0: _damp(k))   # ...and its note rings a moment
 
 
 # Let go, or knocked: below upright it falls shut, faster and faster.

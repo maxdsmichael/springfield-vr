@@ -104,11 +104,12 @@ duck = random.Random(1990)
 # Each is a different length and pitch, as a hand squeezes a little differently each time. The level
 # (a peak of -8.6 dBFS, about -18 LUFS) is set by measuring: a squeak's pitch is where ears are
 # keenest, so it sits a few dB above the house's knocks and clicks (about -23 LUFS) and stands out as it should.
-write('duck_squeak.wav', level(squeeze(0.30, 2150, duck), 0.37))
-write('duck_squeak_take2.wav', level(squeeze(0.25, 2450, duck, breath=0.25, hold=0.55), 0.37))
-write('duck_squeak_take3.wav', level(squeeze(0.38, 1900, duck, breath=0.35, hold=0.65), 0.33))
-# The duck let go: its air rushes back in through the reed. Lower, shorter, breathier and softer.
-write('duck_release.wav', level(squeeze(0.16, 1350, duck, breath=0.8, hold=0.35), 0.28))
+# Now real squeezes cut from a recording by tools/duck_takes.py, so these are made and thrown away
+# (replaced), and the let-go breath is gone: the real squeezes need no help.
+replaced('duck_squeak.wav', level(squeeze(0.30, 2150, duck), 0.37))
+replaced('duck_squeak_take2.wav', level(squeeze(0.25, 2450, duck, breath=0.25, hold=0.55), 0.37))
+replaced('duck_squeak_take3.wav', level(squeeze(0.38, 1900, duck, breath=0.35, hold=0.65), 0.33))
+replaced('duck_release.wav', level(squeeze(0.16, 1350, duck, breath=0.8, hold=0.35), 0.28))
 # The duck dropped into the bath: a small plop.
 write('duck_plop.wav', after(click(0.06, 520, 45, 0.2, rng), [s * 0.4 for s in gurgle(0.25, rng)], 0.02))
 # A bath's drain lever turned over: a metal clunk.

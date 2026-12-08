@@ -50,8 +50,8 @@ The stairs come up at the west end, on the south side, through the [stairwell](.
 | Side table | 0.55 × 0.40 m, 0.72 m tall | fixed | the game's own upstairs hall table, painted red |
 | Green rug | 1.3 × 0.9 m | fixed, walked over | the game's doormat, made rug-sized and painted green |
 | Family photos, three | 0.18 to 0.20 m tall | grabbable | the game's living room photos (Marge, Lisa twice) |
-| Family picture | 0.50 × 0.40 m | opens (tilts) | drawn from sizes: Homer, Marge, Bart, Lisa and Maggie on a blue ground |
-| Landscape, sailboat, Maggie pictures | 0.40 × 0.30, 0.30 × 0.38, 0.26 × 0.32 m | opens (tilts) | drawn from sizes; the sailboat a red hull on a dark sea, a mast with a flag and a stepped white sail, a sun |
+| Family picture frame | 0.52 × 0.35 m | opens (tilts) | frame and mat from sizes; on the panel, the game's own family portrait (the top left of its sheet of family pictures, `shelves_simpsons_noesisdupname_017`) |
+| Three more picture frames | landscape 0.34 × 0.44, sailboat 0.43 × 0.32, Maggie 0.27 × 0.38 m | opens (tilts) | frames and mats from sizes, each shaped to its picture; on the panels, the game's own paintings (`picture_landscap`, `picture_bartboat`, `picture_maggie`) |
 | Ceiling lamps, two | 0.32 m across | fixed | the game's ceiling lamps |
 | Light switch | 11.5 cm plate | moves | the game's house |
 
@@ -78,7 +78,7 @@ None.
 ## Open questions
 
 - The family photos on the table are the game's Marge photo and two of its Lisa photos (its other photos are too wide for the table). Swap one for a redrawn Bart or Homer?
-- The pictures are drawn from coloured blocks, not the show's pictures (a redrawn texture only replaces a game texture, and these are new parts). The sailboat was redrawn in blocks to read as a boat: clear up close and from the middle of the hall, small from the far end. Worth a way to put a drawn picture on an added part?
+- The pictures were drawn from coloured blocks until 2026-12-07, when Max asked for no made-up art. Since 2026-12-08 the frames show the game's own pictures, taken from your game when the room is built (`game_texture` on the panel, docs/room-spec.md). Open: the sailboat is the same painting as the TV room's. The game's own upstairs hall has one picture of its own, a portrait of a man in a top hat (`sim_potrait01`), which could take the sailboat's place.
 - The linen closet stands out from the north wall, as a built-in cupboard. A real one would be set into the wall, which would take 0.42 m out of Lisa's or Bart's room. Keep it standing out?
 - On the show the kids' doors may differ from the hall's purple. Sample them from a still. (From the size pass.)
 
@@ -88,6 +88,7 @@ None.
 - `tools/blender/build_room.py` and `docs/room-spec.md`: a `grabbable` box takes `material` and `mass` like a prop (it used to be wood whatever the spec said). The folded towels are cloth boxes. A small change in the build (the box's object is kept, and a loop copies the two keys onto it: 5 lines in, 2 out), one sentence in the doc; boxes without them are built as before. This room's test checks the towels are cloth.
 - `godot/behaviours/wall_picture.gd`: new, for pictures on nails. Any room can use it: a prop with `"behaviour": "wall_picture"` whose pictures are `moving ` parts with a hinge out of the wall. A hand you see that bumps a frame knocks it once (the hand itself pushes it round).
 - `docs/interactions.md`: an "Upstairs hall" list under "What must still work".
+- `tools/blender/build_room.py`, `tools/picture_map.py` (new), `tools/validate.py`, `tools/test_tools.py` and `docs/room-spec.md`: `game_texture` (and `crop`) on an added box shows one of the game's own pictures on its front. A box without it is built as before.
 
 ## Sounds
 

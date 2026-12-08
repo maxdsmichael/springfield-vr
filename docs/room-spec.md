@@ -186,6 +186,15 @@ Smaller things a part can have:
 
 A part the game never had, or drew too roughly to use. On a `grabbable` prop, a plain added part (not a `moving ` part, and nothing a hand or water uses) is joined into the prop itself, so it is carried, lands and is felt as one thing: the kitchen hallway's broom is a game pole with an added head. `shape` is `box`, `ball`, `round` (a short cylinder whose flat face looks along `axis`), `ring` (a round with a hole through it, also looking along `axis`: a towel ring, a toilet seat), or `star` (a flat five-pointed star looking along `axis`, one point up, or north if it lies flat: the stars on Bart's toy box). A ring's `hole` is how much of its width the hole takes, 0.6 if you leave it out. It fills `box`, in room metres, in `colour`. A `round` can have a `mark`: a stripe from its middle to its rim in that colour, so a dial is seen to turn. An added part can be anything a split part can: a `knob`, a `button`, a `hinge`, `loose`.
 
+**A `box` can show one of the game's own pictures** on its front, taken from your game files when the room is built (nothing of the game's goes in the repo):
+
+```json
+{"name": "moving picture landscape picture", "shape": "box", "box": [[4.185, 0.029, 1.22], [4.425, 0.032, 1.56]], "colour": "#E8E2D0",
+ "game_texture": "picture_landscap", "on": "moving picture landscape"}
+```
+
+`game_texture` is the game texture's name, or enough of it to pick it out. The front is the box's thin side that faces the middle of the room, so a panel on any wall faces into the room, upright (a box lying flat shows it on top, its top to the north). The rest of the box keeps `colour`. It shows the part of the texture the game itself shows, the way round the game shows it: half of a sheet of two pictures, a picture stored on its side turned upright, never mirrored. Make the box the shape the game shows the picture, or it is stretched. `crop` shows another part of the texture instead: `[[left, top], [right, bottom]]`, as shares of its width and height from its top-left corner, for one picture out of a sheet of several (the hall's family portrait is the top left of the game's `shelves_simpsons_noesisdupname_017`). Without that picture in your game files, the part stays plain `colour` and the build says so. The maths is in `tools/picture_map.py`. To find a picture, open `out/game.blend` in Blender and look through its images.
+
 ### Taps
 
 ```json
@@ -252,7 +261,7 @@ Open `out/game.blend` (made by the first build) in Blender. Click a piece of the
 "textures": {"picture_bartboat": "textures/sailboat.png"}
 ```
 
-This replaces every game texture whose name contains the key with a file from the room folder. Use it for blurry game pictures. Redraw them yourself, ideally with a script like `tools/draw_sailboat.py`. Never commit the game's own texture.
+This replaces every game texture whose name contains the key with a file from the room folder, for a game texture that is wrong or unreadable (a sky panel, a tablecloth's pattern). Make the file with a script in `tools/`. Never commit the game's own texture. Don't redraw the game's pictures and posters as made-up art: the house keeps the game's own (Max, 2026-12-07). To put one of the game's own pictures where the game has none, use `game_texture` on an added box ("Added parts", above), or take the game's own picture as the prop's `source`.
 
 ## Show clips
 

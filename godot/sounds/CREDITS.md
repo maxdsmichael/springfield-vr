@@ -97,6 +97,10 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 | `break_glass.ogg` | [Glass Break](https://opengameart.org/content/glass-break) by Till Behrend: its first second, mixed down to mono | CC0 |
 | `water_run.ogg` | [Faucet water into sink](https://commons.wikimedia.org/wiki/File:Faucet_water_into_sink.ogg) by stephan, from PDSounds: three seconds of it, its end faded into its start so it loops, mono | public domain |
 
+## The rubber duck
+
+The duck's fifteen squeezes, `duck_squeak.ogg` and `duck_squeak_take2.ogg` to `duck_squeak_take15.ogg`, are cut from [ruber duck big 1](https://freesound.org/people/ermfilm/sounds/130014/) by ermfilm on Freesound, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [tools/duck_takes.py](../../tools/duck_takes.py) cut them from Freesound's high-quality preview of it (Ogg, 48 kHz mono): each squeeze from 15 ms before it starts to its end, faded out over its last 40 ms, set to a peak of -9 dBFS, and saved as Ogg Vorbis. The recording itself is not in the repo.
+
 ## The piano
 
 The living-room piano's 30 notes, `piano_a0.ogg`, `piano_c1.ogg`, `piano_ds1.ogg` and so on up to `piano_c8.ogg` (every third key from A0 to C8), are from the [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm: a Yamaha C5 grand, recorded note by note. It is licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), so it may be shared and changed, as long as he is credited and the changes are said. The licence text is in [salamander-license.txt](salamander-license.txt).

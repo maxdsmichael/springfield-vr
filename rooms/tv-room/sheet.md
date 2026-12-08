@@ -30,7 +30,7 @@ All from the game except the couch, which is [AiCherry's sofa](https://sketchfab
 |---|---|---|
 | TV with rabbit ears and set-top box | 0.9 m wide, about 1.2 m tall with the ears | opens |
 | Couch | 2.1 m long, 0.8 m deep, 0.83 m tall | fixed |
-| Sailboat picture, redrawn (`textures/sailboat.png`) | 0.9 m wide, centre 1.6 m up | grabbable |
+| Sailboat picture, the game's own | 0.9 m wide, centre 1.6 m up | grabbable |
 | Oval rug | 2.6 m by 1.8 m | fixed |
 | Stereo shelf with record player, books and records | 1.4 m wide | fixed |
 | Two speakers | 0.55 m tall | fixed |

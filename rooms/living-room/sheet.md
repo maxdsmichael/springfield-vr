@@ -27,8 +27,8 @@ The piano stands against the west wall in the south-west corner, beside the bay,
 | Prop | Real size | Tag | From |
 |---|---|---|---|
 | Upright piano | 1.5 m wide, 0.62 m deep, 1.2 m tall, keys at 0.72 m | opens | the game's living room, redrawn to a real upright's size: squeezed in depth and its top squashed down (`grow`) |
-| Piano keys, 88 | 1.22 m of keyboard, white keys 23.5 mm wide | opens | drawn by `behaviours/piano.gd`; the game's keys are taken off |
-| Piano lid (fallboard) and key blocks | 1.33 m wide | opens | drawn from sizes |
+| Piano keys, 88 | 1.32 m of keyboard, white keys 25.5 mm wide, 16 cm deep | opens | drawn by `behaviours/piano.gd`; the game's keys are taken off |
+| Piano lid (fallboard) and key cheeks | 1.33 m wide | opens | drawn from sizes |
 | Piano bench | 0.76 m long, 0.38 m deep, 0.5 m tall | fixed | the game's living room |
 | Fireplace with mantel | 1.45 m wide, 1.2 m tall | fixed | the game's living room |
 | Mantel clock (tambour) | 0.24 m wide, 0.28 m tall | fixed | drawn from sizes; the game has none |
@@ -43,7 +43,7 @@ The piano stands against the west wall in the south-west corner, beside the bay,
 
 ## Interactive
 
-- **Piano** (`behaviours/piano.gd`). The game's keys are taken off and 88 real keys drawn in their place: 52 white, 36 black, A0 to C8, 1.22 m long as on a real piano. A fingertip pushed into a key plays its note and holds the key down until it lifts; resting on a key plays nothing. Each note is the nearest of 30 recorded notes (every third key of a real grand piano), pitched a semitone up or down at most. Something thrown onto the keys plays the one it lands on. With no hand within a metre of the keys, it does no work.
+- **Piano** (`behaviours/piano.gd`). The game's keys are taken off and 88 real keys drawn in their place: 52 white, 36 black, A0 to C8, 1.32 m from cheek to cheek, a little bigger than a real piano's 1.22 m so a fingertip finds a key more easily. A fingertip pushed into a key plays its note and holds the key down until it lifts; the note rings while the key is down and dies away when it comes up (no sustain pedal); resting on a key plays nothing. Each note is the nearest of 30 recorded notes (every third key of a real grand piano), pitched a semitone up or down at most, through a living room's short echo. Something thrown onto the keys plays the one it lands on. With no hand within a metre of the keys, it does no work.
 - **Piano lid** (the fallboard). It lifts on a hinge. Let go below upright, it falls shut with a thud and a hum from the strings, louder for a harder fall; lifted past upright, it stays open. With it shut the keys play nothing. Tidying stands it open again.
 - **Standing lamp.** Hook a finger over the ball on the chain under the shade and pull it down about 4 cm: the lamp lights. Pull again: it goes out. A finger only resting on the ball does nothing, as with every pull chain in the house.
 - **Bay curtains.** Cloth: a hand pushes them and rests on them, and taken by the hem they draw along the rail and stay.
