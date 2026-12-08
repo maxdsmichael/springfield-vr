@@ -44,22 +44,37 @@ static func apply(body: RigidBody3D, size: AABB, info: Dictionary) -> void:
 	body.physics_material_override.friction = kind.friction
 
 
-# The colour a mesh is mostly painted in: its palette picture, at the spot most of its corners use.
+# The colour a mesh is mostly painted in: the colour most of its corners use, over all its surfaces. A
+# piece cut from the PS3 game can be two surfaces (a few palette corners at a curtain's hem, the rest its
+# own cloth picture), so every surface counts, by its corners, and corners vote by colour, not by spot:
+# a patterned picture spreads one colour over many spots.
 static func colour_of(pattern: MeshInstance3D) -> Color:
-	if pattern == null:
+	if pattern == null or pattern.mesh == null:
 		return Color.WHITE
-	var paint := pattern.get_active_material(0) as BaseMaterial3D
-	if paint == null or paint.albedo_texture == null:
-		return paint.albedo_color if paint else Color.WHITE
-	var picture := paint.albedo_texture.get_image()
-	if picture.is_compressed():
-		picture.decompress()
-	var votes := {}
-	for uv: Vector2 in pattern.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]:
-		var spot := Vector2i(posmod(int(uv.x * picture.get_width()), picture.get_width()), posmod(int(uv.y * picture.get_height()), picture.get_height()))
-		votes[spot] = votes.get(spot, 0) + 1
-	var most: Vector2i = votes.keys()[0]
-	for spot: Vector2i in votes:
-		if votes[spot] > votes[most]:
-			most = spot
-	return picture.get_pixelv(most)
+	var votes := {}    # a colour, rounded so near shades count together -> corners
+	var shades := {}   # the same key -> the colour itself
+	for surface in pattern.mesh.get_surface_count():
+		var paint := pattern.get_active_material(surface) as BaseMaterial3D
+		var uvs: PackedVector2Array = pattern.mesh.surface_get_arrays(surface)[Mesh.ARRAY_TEX_UV] if paint and paint.albedo_texture else PackedVector2Array()
+		if uvs.is_empty():
+			var colour := paint.albedo_color if paint else Color.WHITE
+			var corners: int = pattern.mesh.surface_get_array_len(surface)
+			var key := Vector3i(roundi(colour.r * 32.0), roundi(colour.g * 32.0), roundi(colour.b * 32.0))
+			votes[key] = votes.get(key, 0) + corners
+			shades[key] = colour
+			continue
+		var picture := paint.albedo_texture.get_image()
+		if picture.is_compressed():
+			picture.decompress()
+		for uv: Vector2 in uvs:
+			var colour := picture.get_pixel(posmod(int(uv.x * picture.get_width()), picture.get_width()), posmod(int(uv.y * picture.get_height()), picture.get_height()))
+			var key := Vector3i(roundi(colour.r * 32.0), roundi(colour.g * 32.0), roundi(colour.b * 32.0))
+			votes[key] = votes.get(key, 0) + 1
+			shades[key] = colour
+	if votes.is_empty():
+		return Color.WHITE
+	var most: Vector3i = votes.keys()[0]
+	for key: Vector3i in votes:
+		if votes[key] > votes[most]:
+			most = key
+	return shades[most]
