@@ -1,30 +1,34 @@
 # The player's settings: what the settings panel shows, and saving them between launches.
-# Each option steps through its `values`; what is saved is the chosen index.
+# Each option steps through its `values`; what is saved is the chosen index. `group` is the box it is
+# shown in on the panel (menu.gd), in the order given here.
 class_name Settings
 extends RefCounted
 
 const FILE := "user://settings.cfg"
 const OPTIONS := [
-	{"key": "turn", "label": "Turning", "values": ["snap30", "snap45", "smooth"],
+	{"key": "turn", "group": "Getting around", "label": "Turning", "values": ["snap30", "snap45", "smooth"],
 	 "names": ["Snap 30", "Snap 45", "Smooth"], "default": 0},
-	{"key": "turn_speed", "label": "Smooth turn speed", "values": [60, 90, 120, 180],
+	{"key": "turn_speed", "group": "Getting around", "label": "Smooth turn speed", "values": [60, 90, 120, 180],
 	 "names": ["60 deg/s", "90 deg/s", "120 deg/s", "180 deg/s"], "default": 1},
-	{"key": "speed", "label": "Walk speed", "values": [1.0, 1.6, 2.2, 3.0],
+	{"key": "speed", "group": "Getting around", "label": "Walk speed", "values": [1.0, 1.6, 2.2, 3.0],
 	 "names": ["Slow", "Normal", "Fast", "Very fast"], "default": 1},
 	# [silhouette growth per metre of distance, crease line width in pixels]
-	{"key": "ink", "label": "Outlines", "values": [[0.0, 0.0], [0.002, 1.5], [0.0035, 2.0], [0.005, 3.0]],
+	{"key": "ink", "group": "Look and sound", "label": "Outlines", "values": [[0.0, 0.0], [0.002, 1.5], [0.0035, 2.0], [0.005, 3.0]],
 	 "names": ["Off", "Thin", "Medium", "Thick"], "default": 2},
 	# For when the headset's own floor level is off: metres to raise (+) or lower (-) you.
-	{"key": "floor", "label": "My height", "values": [0.3, 0.2, 0.1, 0.0, -0.1, -0.2, -0.3, -0.4, -0.5, -0.6, -0.7, -0.8, -0.9, -1.0],
+	{"key": "floor", "group": "Your height", "label": "My height", "values": [0.3, 0.2, 0.1, 0.0, -0.1, -0.2, -0.3, -0.4, -0.5, -0.6, -0.7, -0.8, -0.9, -1.0],
 	 "names": ["+30 cm", "+20 cm", "+10 cm", "As tracked", "-10 cm", "-20 cm", "-30 cm", "-40 cm", "-50 cm", "-60 cm", "-70 cm", "-80 cm", "-90 cm", "-100 cm"], "default": 3},
-	{"key": "floor_fine", "label": "Height fine tune", "values": [0.05, 0.04, 0.03, 0.02, 0.01, 0.0, -0.01, -0.02, -0.03, -0.04, -0.05],
+	{"key": "floor_fine", "group": "Your height", "label": "Fine tune", "values": [0.05, 0.04, 0.03, 0.02, 0.01, 0.0, -0.01, -0.02, -0.03, -0.04, -0.05],
 	 "names": ["+5 cm", "+4 cm", "+3 cm", "+2 cm", "+1 cm", "0", "-1 cm", "-2 cm", "-3 cm", "-4 cm", "-5 cm"], "default": 5},
 	# The glowing text on the record player (track) and on the box on the TV (season, episode).
-	{"key": "readouts", "label": "Track and episode displays", "values": ["both", "records", "tv", "off"],
+	{"key": "readouts", "group": "Look and sound", "label": "TV and record displays", "values": ["both", "records", "tv", "off"],
 	 "names": ["Both on", "Records only", "TV only", "Off"], "default": 0},
 	# How the TV's one speaker sounds (behaviours/tv.gd).
-	{"key": "tv_sound", "label": "TV speaker", "values": ["clear", "small", "old"],
+	{"key": "tv_sound", "group": "Look and sound", "label": "TV speaker", "values": ["clear", "small", "old"],
 	 "names": ["Clear", "Small", "Old and tinny"], "default": 1},
+	# Every door in a doorway swings open, or shut again (lib/doorways.gd). Cupboards and closets stay as they are.
+	{"key": "doors", "group": "The house", "label": "Doors", "values": ["shut", "open"],
+	 "names": ["All shut", "All open"], "default": 0},
 ]
 const FLOOR_LIMIT := 1.5   # metres: a measured floor correction beyond this is treated as a mistake
 

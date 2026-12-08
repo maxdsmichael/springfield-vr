@@ -17,12 +17,15 @@ Metres. The origin is the room's **inside south-west corner at floor level**. **
 | `wall_thickness` | yes | usually `0.12` |
 | `skirting` | yes | `{"height": 0.10, "depth": 0.015}` |
 | `offset` | | `[x, y]`: where the room's south-west corner is in the house. Default `[0, 0]`. A third number is the height of its floor, for a room on another floor: upstairs is `2.74`, the basement `-2.74` |
-| `colours` | yes | `wall`, `skirting`, `floor`, `ceiling`, `sky` (through windows), `beyond` (the placeholder behind arches), as `#RRGGBB`. Add `floor2` with `floor_tiles` and `cabinet`, `kick`, `door`, `knob` with `cupboards` |
+| `colours` | yes | `wall`, `skirting`, `floor`, `ceiling`, `sky` (through windows), `beyond` (the placeholder behind arches), as `#RRGGBB`. Add `floor2` with `floor_tiles`, `cabinet`, `kick`, `door`, `knob` with `cupboards`, `door`, `knob` with a door in a doorway, and `railing` with `railings`. `threshold` paints the floor through the wall of an open opening (default `floor`). An outdoor room's windows need `trim` |
 | `floor_tiles` | | tile size for a chequered floor in `floor` and `floor2` |
-| `openings` | yes | windows and arches, below |
+| `openings` | yes | windows, arches and square openings, and doors in them, below |
+| `stairs` | | flights of stairs going up from this room, below |
+| `floor_holes` | | `[[[x, y], [x, y]], ...]`: rectangles left out of the floor, where stairs come up from the room below |
 | `textures` | | redrawn pictures, below |
 | `props` | yes | furniture and everything else, below |
-| `boxes`, `cupboards` | | built-in furniture drawn from sizes, below |
+| `boxes`, `cupboards`, `railings` | | built-in furniture drawn from sizes, below |
+| `outdoors` | | the room is outside: a porch or a yard, below |
 | `cameras` | yes | the fixed comparison shots, below |
 | `checks` | yes | real-world size ranges, below |
 
@@ -35,7 +38,75 @@ Colours come from [style.md](style.md). Don't invent new ones for a single room.
 {"name": "kitchen arch", "wall": "east", "type": "arch", "from": 3.3, "width": 1.2, "height": 2.1, "open": true}
 ```
 
-`from` is the distance along the wall from its west end (north and south walls) or its south end (east and west walls). A window shows sky behind it. An arch has a half-round top. Until the room beyond it is built, an arch shows a plain alcove; set `"open": true` once the next room exists.
+`from` is the distance along the wall from its west end (north and south walls) or its south end (east and west walls). A window shows sky behind it. An arch has a half-round top. `"type": "square"` is an opening with a flat top, as wide as you like: a stairwell, a garage door. Until the room beyond it is built, an arch or a square opening shows a plain alcove; set `"open": true` once the next room exists. The alcove reaches 1.5 m past the wall, so where another room's wall stands right behind it, or for a door to a yard that isn't built, give the opening `"backdrop": "<colour>"` instead: a flat panel in that colour (`"sky"`, say) just inside this room's own wall, with nothing beyond. An open opening must meet one of the same type, width and height in the room beyond, through the two walls; `tools/validate.py` says so if it doesn't.
+
+An arch or a square opening can have a `sill` too: a doorway up a step, its floor that far above this room's floor. The wall below it stays, and the floor through the wall is at the sill. It must meet the room beyond at that room's floor. The front porch's front door has one: the porch's lawn is two steps below the hall.
+
+### Doors
+
+```json
+{"name": "bathroom", "wall": "south", "type": "square", "from": 1.0, "width": 0.82, "height": 2.03, "open": true,
+ "door": {"hinge": "west", "opens": "in", "max": 100, "start": 0, "lock": true}}
+```
+
+`"door"` on a `square` or an `arch` opening hangs a real door in it. A square opening gets a flat-topped door, an arch a round-topped one. The build makes:
+
+- **A frame**: a casing 7 cm wide round the opening on both faces of the wall, and a lining inside it, in the room's `skirting` colour.
+- **The door**, on a hinge (docs/interactions.md, "Doors"), in the `door` colour. It sits flush with the face it opens toward, so it swings clear of its frame.
+- **A round knob on each face**, 0.95 m up, 6.5 cm from its free edge, in the `knob` colour. A hand takes the door by a knob, or by its free edge while it stands open.
+- **With `"lock": true`, a thumb-turn** 15 cm above the knob on this room's side: upright is open, a quarter turn is locked. A locked door that is shut stays shut. Use it for the front door's deadbolt and the bathrooms.
+
+| Key | Meaning |
+|---|---|
+| `hinge` | the end of the opening it hangs from: `west` or `east` on a north or south wall, `south` or `north` on an east or west wall |
+| `opens` | `in` (default): it swings into this room. `out`: into the room beyond |
+| `max` | how far it opens, in degrees. Default 100, at most 160, where it would meet the wall |
+| `start` | how far open it stands at the start and after "Tidy the room", in degrees. Default 0, shut |
+| `lock` | `true` for a thumb-turn lock on this room's side |
+| `colour`, `knob`, `frame` | which of the room's `colours` to paint the door, its knobs and its frame. Default `door`, `knob`, `skirting` |
+| `frame_beyond` | the colour of the frame's casing on the other face of the wall, if not the same: the front door's is white outside |
+| `entrance` | `true` for the way into the house: the front door. The player opens it himself, so a setting that swings every door open leaves it shut (`Door.entrance`). Its frame's lining is in `frame_beyond`, and it gets a sill board across the doorway on the outside |
+
+The door belongs to the room whose spec declares it, and "this room's side" is that room's. The room beyond keeps a plain opening of the same size, without a `door`; `tools/validate.py` checks the two match. A door that opens `out` swings into the room beyond, so keep the floor there clear of props. The doorway runs through both rooms' walls, which stand back to back, and the frame lines all of it. Until the room beyond is built, the door opens onto the plain alcove, and `open` means what it always does: the door doesn't change it.
+
+Names: an opening called `bathroom` makes `bathroom frame`, the door itself `bathroom door`, its knobs `bathroom knob` and `bathroom knob beyond`, and `bathroom lock`. So call the opening for the room beyond, as the example does: an opening called `bathroom door` would make a door called `bathroom door door`. The gym's is called `gym`, so its door is `gym door`. A room test finds it with `t._holdable("bathroom door", "<your room>")`; it is a `Door` (docs/interactions.md, "Doors").
+
+## Stairs
+
+```json
+"stairs": [{"name": "stairs", "box": [[1.2, 1.08], [2.4, 3.96]], "up": "north", "rise": 2.74, "steps": 13}]
+```
+
+One straight flight. `box` is its footprint on this room's floor, `[[x, y], [x, y]]`. `up` is the wall it climbs toward. `rise` is how high it climbs: `2.74` reaches the floor above. `steps` is how many risers it has, about one for every 0.2 m of rise. The last riser lands on the floor above, so a flight of 13 has 12 treads. `colour` paints the whole flight in one of the room's colours: the porch's concrete front steps.
+
+The build makes three things from this:
+
+- **The steps**: a solid block you see, and that hands and dropped things feel. Treads in the `floor` colour, risers in `skirting`, the sides in `wall`.
+- **The slope**: an unseen ramp over the noses of the steps, which only the body feels. Push the stick at the flight and you glide up it ([decision R7](decisions.md)). It may be no steeper than 42 degrees; `tools/validate.py` says so if it is.
+- **The hole**: for a flight that rises higher than the ceiling, this room's ceiling is left open over the whole footprint, and lined up to the floor above. A few steps up to a platform (the gym's) leave the ceiling whole.
+
+The room above needs the same rectangle in its own `floor_holes`, in its own coordinates, and an opening to walk out through at the top. `rooms/front-hall` and `rooms/stairwell` are the worked example. For stairs down to a basement, put the flight in the basement's spec and the hole in the floor of the room above it. The ground the app lays under the whole house, level with the ground floor, is left open over such a flight, so the body can walk down it. `rooms/kitchen-hallway` and `rooms/basement` are the worked example. The hole needs to be long enough for a head: about 2.7 m of a flight that drops 2.74 m.
+
+Not built yet: handrails and banisters, a turn or a landing part way up, and steps you can see between.
+
+## Outdoors
+
+```json
+"outdoors": {"walls": ["north"], "sky": "textures/sky.png", "radius": 25,
+             "view": [[-1.5, -8.4], [11.78, 8.0]],
+             "house": [[[-0.24, 8.0], [10.52, 20.5]]],
+             "roofs": [{"name": "roof", "box": [[-0.64, 7.6], [12.12, 16.4]], "eave": 5.64, "ridge": 9.4, "colour": "roof"}]}
+```
+
+A room outside the house: a porch, a yard. `rooms/front-porch` is the example. It has no ceiling and no skirting. Of its four walls only those in `walls` are built: the house's own walls, seen from outside. `ceiling` is how high they stand.
+
+- **The ground** is the room's `floor` colour, out to the sky all round, except where the house stands: `house` lists those rectangles, in this room's metres. It has one edge, round the house, so no ink lines cross the lawn.
+- **The sky** is half a ball, `radius` metres round the room's middle, painted inside with the picture `sky` (in the room's folder; `tools/draw_sky.py` draws the porch's). It is drawn unlit, has no outline and no collision. Put the picture's sky colour the same as the app's background, `#8FC9F0`, and no seam shows.
+- **Windows** in its walls are the house's windows seen from outside: a white frame and sill in the room's `trim` colour, and glass in its `sky` colour at the back of the hole. The glass stands where the room behind has its own window, so from inside it looks just like that room's sky panel. They are not looked through: from outside you don't see into the house. The rooms' own sky panels out there would stand in the yard, so the app hides them; the glass is the view out.
+- **View**: where an eye can be, `[[x, y], [x, y]]` in this room's metres: the room and more, but not past the house walls in `walls`. You walk only on the room's own floor, but a head leans out over its edge, and a dev shot stands in the street. This is the room's box for drawing only what can be seen (godot/lib/room_view.gd): from outside every room's box, every room is drawn. Leave it out and it is the room itself.
+- **Roofs**: each is a gable roof over `box`, `[[x, y], [x, y]]`: two slopes from `eave` height at its south and north edges up to a ridge along its middle at `ridge` height, closed at both ends. In `colour`; the ends are the room's `wall` colour, or `ends`.
+- Everything else is the same: `boxes` for steps, walks and hedges (a box with `"wall": true` is solid to the body), `stairs` up to a front step, props, openings.
+- An outdoor room a step or two below the house floor (a third number in `offset` between 0 and -1) has its own ground: the app leaves its safety ground under the house open over it, so you stand on the lawn. The edge of that safety ground, a step high, keeps you in the yard. The porch is `[0, -13.48, -0.34]`: two steps of 17 cm down from the hall.
 
 ## Props
 
@@ -59,8 +130,11 @@ Colours come from [style.md](style.md). Don't invent new ones for a single room.
 | `solid` | `false` for flat things you walk over, like rugs: no body collision |
 | `closed` | `true` for a shut, box-like thing (fridge, stove, speaker): hands meet it as one solid box. The exact shape is a hollow shell, and a hand that gets inside one is trapped. Leave it out for anything you reach into. Boxes and cupboard carcasses are always closed |
 | `behaviour` | the script in `godot/behaviours/` that runs this prop |
-| `grow` | `{"box": [[...],[...]], "about": [x,y,z], "by": 1.15}`: enlarge the part of the prop inside the box (room metres, as placed), away from the point `about` |
+| `grow` | `{"box": [[...],[...]], "about": [x,y,z], "by": 1.15}`: enlarge the part of the prop inside the box (room metres, as placed), away from the point `about`. A `by` under 1 shrinks it toward that point. `by` can be `[x, y, z]`, one factor along each axis: `[1, 1, 0.45]` squashes the top of the living room's piano down to a real upright's height and keeps its width. The size checks measure the prop as grown |
 | `split` | parts of the prop that become their own objects, below |
+| `add` | parts made new, where the game's shape won't do, below |
+| `vessel` | it holds water, below. On a prop or on a part |
+| `tap` | for a prop whose behaviour is `tap`: where its water comes out and collects, below |
 | `note` | a sentence explaining something unusual about this prop |
 
 ### Split parts
@@ -76,11 +150,93 @@ A behaviour often needs part of a prop as its own object: a knob that turns, a l
 
 A part takes the faces that match: `box` (room metres, faces wholly inside), `swatch` (the UV spot of the palette colour the faces use), or both. `"any": [{...}, {...}]` takes faces matching any one of several such choices. `"pieces": true` makes the box take whole loose pieces whose centre is inside it instead, for a part that sits among others (the phone's handset lies between the prongs of its cradle). `"pieces": "whole"` takes only pieces that lie wholly inside, and both work with `any` of several boxes. **A part whose name starts with `moving ` is something the app moves**: it gets its own outline, which travels with it, and its own collision for hands. Its origin is its centre, which is the axis a knob turns on. **`hinge` makes a moving part a door or a lid** that hands and thrown things can swing: `"hinge": {"line": [[x,y,z],[x,y,z]], "max": 115}`. `line` is two points on the hinge, in room metres. The part opens by turning counter-clockwise about the line, looking from the second point back to the first (so for a line going up: counter-clockwise seen from above). To open the other way, swap the two points. `max` is how far it opens, in degrees; `min` (default 0) lets it go the other way too. **`knob` makes a moving part a knob** that clicks from position to position when a hand twists it: `"knob": {"axis": [1, 0, 0]}`. `axis` is the direction it turns about, in room axes; `detent` (default 30) is the degrees between positions. `project` lays a picture flat across the part (used for the TV screen), and `colour` repaints it.
 
-Three more things a part can be (one of them, or a hinge, or a knob):
+**`slide` makes a moving part a drawer or a sliding door** that runs in a straight line: `"slide": {"axis": [0, -1, 0], "max": 0.3}`. `axis` is the way it opens, in room axes; `max` is how far, in metres. A hand takes it anywhere on it and it follows the hand along that line only; nearly shut, it closes itself. `inside` (default 0) is how many metres of it, along the axis, are hidden in the furniture while it is shut: hands take only what shows, so a hand on top of a dresser doesn't grab the drawer under it. Hands and loose things feel each loose piece of the part as a box of its own (up to 12 pieces; more, and one box round it all), so a drawer made of a front, two sides, a back and a bottom is open at the top and things can lie in it. A loose thing lying in it when the room loads rides along until a hand takes it out. A sliding closet door is a flat part with a sideways `axis` and `max` about its own width. For drawers in built-in furniture, use `drawers` on a cupboard instead (below).
 
-- **`"loose": true`** makes it a thing of its own that can be picked up and thrown, like a `grabbable` prop: a plate in the dish rack, a shaker on the stove. Use it with `pieces`. It takes `material` and `mass` like a prop. A loose part of a `grabbable` prop sits in it and rides along until a hand takes it (the pot in the coffee maker).
+**`spin` makes a moving part turn freely about a line**, round and round with no stops: a baby's mobile, a toilet-paper roll, a washer's drum, a globe, a ceiling fan: `"spin": {"axis": [1, 0, 0]}`. `axis` is the line it turns about, in room axes, through the part's middle; give the part a `"pivot": [x, y, z]` (room metres) to put the line through another point. `drag` (default 0.5) is how quickly it slows: spun hard and let go, a 0.5 runs on for about seven seconds, a 2 for about two, a 0.1 for about twenty. `click` is a sound played each time it passes one of twelve ratchet teeth in a turn (`"click": "spin_click"`, the shared one); leave it out for a thing that turns silently. A hand takes it anywhere on it and turns it by moving round the line; let go, it spins on at the hand's speed. A hand or a thrown thing knocking it pushes it round. Parts added after it ride on the prop, not on it, so a wheel's mark is drawn with `mark` on a `round`, and a fixed hub cap in front of it stays still. A part with `"on": "<the spinning part>"` rides on it instead, and is part of it: it turns with it, and a hand takes it, or pushes it round, by that part too (the arm, threads and toys hanging from Maggie's mobile). The gym's wheel is the worked example:
+
+```json
+{"name": "moving wheel", "shape": "round", "axis": [1, 0, 0], "box": [[0.07, 2.23, 1.08], [0.1, 2.67, 1.52]], "colour": "#E0672B", "mark": "#F4F1E6",
+ "spin": {"axis": [1, 0, 0], "drag": 0.4, "click": "spin_click"}}
+```
+
+Three more things a part can be (one of them, or a hinge, a slide, a spin, or a knob):
+
+- **`"loose": true`** makes it a thing of its own that can be picked up and thrown, like a `grabbable` prop: a plate in the dish rack, a shaker on the stove. Use it with `pieces`. It takes `material` and `mass` like a prop. A loose part of a `grabbable` prop sits in it and rides along until a hand takes it (the pot in the coffee maker). Any other part of a `grabbable` prop (not `loose`, not `moving `) is fixed to it and goes where it goes: a hand that takes it by that part takes the whole thing (the dining room's decanter by its stopper, a candlestick by its candle).
 - **`"swings": "down"`** hangs it from the middle of its top, to swing when a hand or a thrown thing strikes it. **`"swings": "up"`** stands it on the middle of its foot, to spring back upright (the plant's leaves). The part must be a `moving ` part. A whole prop can have `swings` too (a ceiling lamp). Three optional keys go with it: `"pivot": [x, y, z]` is the point it turns about, in room metres (a leaf turns where its stalk meets the stem); `"span"` is how far it swings, in degrees (default 70); `"on": "<part name>"` fixes it to another swinging part of the same prop instead of to the room, so the leaves ride on a stem that sways a little itself.
 - **`"cloth": "curtain"`** or **`"cloth": "rag"`** replaces it with real cloth of the same size and colour, hung by its top edge. A curtain stays hung. A rag comes off when a hand takes it or something knocks it. The part must be a `moving ` part and a flat upright sheet; its drawn folds are redrawn on the cloth.
+
+Smaller things a part can have:
+
+- **`"button": {"push": [x, y, z]}`** makes a moving part a button a fingertip pushes in. `push` is the way it goes in, in room axes; `travel` is how far, in metres (default 0.012). A long travel makes a lever (the toaster's is 0.04). The prop's behaviour says what a press does.
+- **`"turns": [0, 90]`** inside a `knob` gives it two stops, in degrees either side of where it starts: a tap handle. Between them it turns with the hand, and stays where you leave it. Without `turns` a knob clicks round from position to position.
+- **`"ticks": 10`** inside a `knob` with `turns` makes it tick softly each time it passes one of that many even steps between its stops, and buzz the hand a little. It still turns smoothly in between. A volume knob has it.
+- **`"on": "<part name>"`** on cloth hangs it on another moving part of the prop, so it goes where that part goes: the rag on the oven door. On any other part (not one that swings) it names a part with a `hinge`, a `slide` or a `spin` listed before it, and the part rides on that one: a knob on a door, a handle on a drawer.
+- **`"door"` in a `hinge`** (`"hinge": {"line": ..., "max": 100, "door": 0}`) makes the part a door like a doorway's (`godot/lib/interact/door.gd`): it stops the walking body while shut, latches with a click, creaks when swung fast, and a hand takes it by a knob or by its free edge while it stands open. Its knobs are parts riding on it with `"on"`. The number is how far open it stands at the start, in degrees. Use it for a door that isn't in a room's wall: the kitchen hallway's basement door stands across the head of the stairs, and its broom closet is built from boxes.
+- **`"rail": [[x, y, z], [x, y, z]]`** on a rag is the bar it lies over, as a box in room metres. The rag is folded over the top of that bar and hangs down both sides. Without it, it hangs from its own top edge.
+- **`"look": "coat"`** on a rag draws a coat on the side that hangs in front of its rail: a collar, lapels, a row of buttons, a sleeve at each side and two pockets, in ink and a darker shade of its colour. A rag over a peg then reads as a jacket on a hook.
+- **`"vessel": {}`** makes a part or a prop hold water: a cup, a bowl. Its shape is measured from its mesh. If its mouth doesn't face up as the game has it, say which way it faces, in room axes: `{"mouth": [0, 0, -1]}` for a glass standing upside down in a rack.
+- **`"remove": true`** throws the matching faces away: the game's own version of something the spec makes better with `add`.
+
+### Added parts
+
+```json
+"add": [{"name": "moving stove dial 1", "shape": "round", "axis": [0, -1, 0], "box": [[2.607, 3.990, 0.862], [2.653, 4.018, 0.908]],
+         "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [0, 1, 0]}}]
+```
+
+A part the game never had, or drew too roughly to use. On a `grabbable` prop, a plain added part (not a `moving ` part, and nothing a hand or water uses) is joined into the prop itself, so it is carried, lands and is felt as one thing: the kitchen hallway's broom is a game pole with an added head. `shape` is `box`, `ball`, `round` (a short cylinder whose flat face looks along `axis`), `ring` (a round with a hole through it, also looking along `axis`: a towel ring, a toilet seat), or `star` (a flat five-pointed star looking along `axis`, one point up, or north if it lies flat: the stars on Bart's toy box). A ring's `hole` is how much of its width the hole takes, 0.6 if you leave it out. It fills `box`, in room metres, in `colour`. A `round` can have a `mark`: a stripe from its middle to its rim in that colour, so a dial is seen to turn. An added part can be anything a split part can: a `knob`, a `button`, a `hinge`, `loose`.
+
+### Taps
+
+```json
+{"name": "sink", "behaviour": "tap",
+ "tap": {"spout": [1.875, 4.268, 0.945], "basins": [[[1.547, 4.176, 0.826], [1.919, 4.374, 0.916]]]},
+ "split": [{"name": "moving tap hot", "box": [[1.86, 4.38, 0.93], [1.92, 4.43, 0.96]], "knob": {"axis": [0, 0, 1], "turns": [0, 90]}}]}
+```
+
+`spout` is the point the water falls from. Each of `basins` is a box-shaped hollow that catches it and drains; add `"round": true` and they are oval instead, the oval that fits the box (a washbasin), and their water is drawn oval. Add `"fills": 45` and the basins have a plug in, as a bath does: a full stream fills them nearly to the brim in about that many seconds (a real tap would take half an hour), they settle just under the brim instead of spilling (half on, they fill slower to the same level), and once the taps are shut the water stays, seeping away only very slowly. The kids' bathroom's tub is the example. The handles are the parts named `moving tap ...`, each a knob with `turns`. A part named `moving spout` with a `hinge` is a spout that swings, and the water comes from wherever it points: give it a `min` below 0 and a `max` above, so it goes both ways from where the game drew it. Turn a handle and water runs into whatever is under the spout: a `vessel`, a basin, or the floor, where it leaves a puddle that dries. All in room metres. How the water works is in [interactions.md](interactions.md).
+
+A bath can also have a drain lever (`rooms/parents-bathroom` has one):
+
+```json
+"tap": {"spout": [1.345, 3.62, 0.585], "basins": [[[0.1, 3.32, 0.1], [1.4, 3.92, 0.495]]], "fills": 60, "drain": 0.2}
+```
+
+A part named `moving drain ...` with a `knob` that has `turns` is the drain lever, and it needs `fills`: shut, as it starts, the plug is in; turned past halfway, it clunks, gurgles if there is water, and the basins drain, `drain` of their water each second (1 if you leave it out; 0.2 empties a bath in about half a minute). `drain` goes only with a drain lever. Without one, a bath's plug is always in.
+
+### Lamps
+
+```json
+{"name": "ceiling lamp", "tag": "fixed", "behaviour": "lamp", "source": {"game": [[[-13.8, -0.3, 3.3], [-12.8, 0.7, 3.75]]]}, "fit": {"x": 0.4}, "at": {"x": 1.5, "y": 1.4, "z": "ceiling"},
+ "add": [{"name": "moving pull chain", "shape": "ball", "box": [[1.4875, 1.3875, 1.95], [1.5125, 1.4125, 1.975]], "colour": "#C9A43A", "button": {"push": [0, 0, -1], "travel": 0.045}},
+         {"name": "moving pull chain cord", "shape": "box", "box": [[1.4985, 1.3985, 1.975], [1.5015, 1.4015, 2.3]], "colour": "#C9A43A"}]}
+```
+
+A prop with `"behaviour": "lamp"` lights up and goes out. No new keys: it is all in the part names.
+
+- **What switches it:** every part with a `button`. A push button is an ordinary one. A **pull chain** is a little `ball` with a button pushed down, `"push": [0, 0, -1]`, and a long `travel`, about 0.045: a finger hooked over it pulls it down, and it springs back.
+- **The chain above the ball** is a part named like the button with ` cord` after it (`moving pull chain` and `moving pull chain cord`), a thin `box` up to the lamp. It goes down with the ball.
+- **What glows:** every part with `shade` or `bulb` in its name (`lamp shade`, `moving bulb`). With none, the whole prop glows.
+- **A ceiling lamp:** a lamp with `ceiling` in its name is the room's light. It starts on, and switches the whole room's lights, as a light switch does. The room's light switch, if it has one, switches the lamp too, and each follows the other. Any other lamp starts off, and stays as it is when the room goes dark.
+
+How it works is in [interactions.md](interactions.md). The gym has a floor lamp with a push button and a ceiling lamp with a pull chain. It has no dimmer: the dining room's is the example below.
+
+**A dimmer** in place of a light switch is a prop with `"behaviour": "dimmer"` and one part with a `knob` that has `turns`: `"knob": {"axis": [1, 0, 0], "turns": [0, 180]}`. At 0, where it starts, the lights are full; turned to the other stop, they are off, in four steps between. The dining room has one, on the game's switch plate.
+
+### Couches and TVs
+
+A prop with `"behaviour": "couch"` can be sat on. Nothing else goes in the spec: the seats are found from its shape (the low part along its front is the seat). Squeeze a hand on a cushion to sit there. How it works is in [interactions.md](interactions.md), "Sitting".
+
+A TV (`"behaviour": "tv"`) takes two more parts, both optional:
+
+- **`moving tv knob volume`**, a part with a `knob` that has `turns` (and `ticks`): its volume. As the room starts, it plays as recorded. Clockwise to its stop is louder; anticlockwise to its other stop is silent. A record player's `moving record knob volume` is the same.
+- **`tv remote`**, a `loose` part anywhere in the same room (an `add` box on the couch, say): its remote control. The buttons are drawn on it by the TV.
+
+```json
+{"name": "moving tv knob volume", "shape": "round", "axis": [1, 0, 0], "box": [[0.573, 2.623, 0.314], [0.598, 2.688, 0.379]],
+ "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [1, 0, 0], "turns": [-45, 225], "ticks": 10}}
+{"name": "tv remote", "shape": "box", "box": [[3.56, 0.812, 0.522], [3.76, 0.866, 0.545]], "colour": "#3B3640", "loose": true, "material": "plastic"}
+```
 
 ### Finding a prop in the game house
 
@@ -113,10 +269,26 @@ Each list is one group, named for the behaviour that plays it. A cue's place in 
 
 ```json
 "boxes": [{"name": "counter top", "box": [[0, 0, 0.88], [2.4, 0.62, 0.92]], "colour": "counter"}],
-"cupboards": [{"name": "sink unit", "box": [[0, 0, 0], [1.2, 0.6, 0.88]], "face": "north", "doors": 2}]
+"cupboards": [{"name": "sink unit", "box": [[0, 0, 0], [1.2, 0.6, 0.88]], "face": "north", "doors": 2}],
+"railings": [{"name": "banister", "from": [1.15, 0.05, 0], "to": [1.15, 2.83, 0], "height": 0.9}]
 ```
 
-`boxes` are plain blocks in a colour from `colours`. `cupboards` get a carcass, a recessed kick board if they stand on the floor, and `doors` across their `face` side. Each door swings on its own hinge, with no behaviour needed (see [interactions.md](interactions.md)).
+`boxes` are plain blocks in a colour from `colours`. A `"tag": "grabbable"` box is a loose thing, and takes `material` and `mass` like a prop: the upstairs hall's folded towels are cloth boxes. A box with `"wall": true` is part of the building: a half wall, a pillar. The body can't lean through it, as it can over furniture. `"dots": {"step": 0.075, "size": 0.012, "colour": "#2A100A"}` covers a box's two broad faces with a grid of little squares, `size` across and `step` apart: the holes in a pegboard (`rooms/basement`). They are part of the box's own mesh, so they cost almost nothing to draw. `cupboards` get a carcass, a recessed kick board if they stand on the floor, and `doors` across their `face` side. Each door swings on its own hinge, with no behaviour needed (see [interactions.md](interactions.md)). A cupboard with `"closet": true` is a closet in a wall: no kick board, and its knob at hand height. Build the wall round it from boxes with `"wall": true`.
+
+`railings` are banisters: a handrail on square balusters, between two newel posts with a ball on top, in the colour `railing`. `from` and `to` are the two ends of its foot, `[x, y, z]`. `height` is how far the rail's top is above the foot, 0.9 m if you leave it out. A banister is solid to the body like a wall, and hands feel each baluster.
+
+For one up a flight of stairs, start the foot at the floor where the flight starts and end it one riser below the floor above, so the balusters stand in the treads. Give it 0.9 m plus one riser as its height. Where the rail would pass the room's ceiling it is cut off, and the balusters beyond run up to the ceiling.
+
+`"drawers": n` gives a cupboard that many drawers, stacked from the top. Alone, they fill the face: a chest of drawers, a bedside table. With `doors` too, each drawer is 16 cm tall and the doors fill the rest below them: a kitchen unit, a desk's pedestal. `tools/validate.py` says so if they don't fit. Each drawer is a front in the `door` colour with a pull in `knob`, and an open box behind it in `cabinet`, as deep as the carcass allows (up to 50 cm). It slides out three quarters of its depth, and closes itself when pushed nearly shut (a `slide`, above). They are called `<cupboard> drawer 1` (the top one), `drawer 2`, and so on.
+
+```json
+{"name": "dresser", "box": [[0.2, 2.5, 0.0], [1.2, 3.0, 0.8]], "face": "south", "drawers": 3}
+{"name": "desk pedestal", "box": [[2.0, 0.1, 0.0], [2.4, 0.7, 0.72]], "face": "east", "drawers": 1, "doors": 1}
+```
+
+A cupboard is painted in the room's `cabinet`, `kick`, `door` and `knob` colours. `"colours"` repaints any of those four in other colours of the room's, for furniture that isn't the kitchen units: `"colours": {"cabinet": "desk", "door": "desk drawer", "knob": "desk knob"}` makes a desk beside a closet.
+
+To put something in a drawer, make it a `grabbable` box or prop and place it on the drawer's bottom, inside the carcass: it rides out with the drawer. The gym's chest has a block in its top drawer.
 
 ## Cameras and checks
 
@@ -125,4 +297,4 @@ Each list is one group, named for the behaviour that plays it. A cue's place in 
 "checks": {"ceiling": [2.4, 2.5], "sizes": {"tv": {"z": [1.0, 1.5]}}, "tops": {"counter top": [0.88, 0.94]}}
 ```
 
-Each camera renders a shot on every build, compared with the approved one in `rooms/<room>/shots/`. Use about four, covering the room from different sides. `checks` lists real-world ranges the build must stay inside: `sizes` per prop and axis, and `tops` for how high a thing's top is off the floor.
+Each camera renders a shot on every build, compared with the approved one in `rooms/<room>/shots/`. Use about four, covering the room from different sides. `checks` lists real-world ranges the build must stay inside: `sizes` per prop and axis, and `tops` for how high a thing's top is off the floor. `sizes` measures the prop itself (a carried thing with the parts joined into it). A prop that is mostly `add` parts round a small game piece, like a tub drawn round a tap's wall rose, is measured with all its parts by `whole`: `"whole": {"tub": {"x": [1.45, 1.6]}}`.

@@ -8,13 +8,47 @@ extends RefCounted
 
 const POSES := "res://addons/godot-xr-tools/hands/animations/%s/%s.res"
 const FINGER := Vector3(0, 0, -0.08)  # where a fingertip is relative to a controller with no hand model
+const HOLDING := "Pinch Large"        # the shape of a hand shut on something
+const GRIP := Vector3(0, 0, -0.01)    # where a held thing rests in the hand, in the frame of the hand you see: against the palm, just behind the knuckles
+const PALM := Vector3(0, -0.03, 0.04) # the heel of the palm, in the same frame
+const PUSHERS := "pushers"            # the group of balls that push cloth (lib/pusher.gd)
+const PUSH := 0.06                    # metres: the size of one. Over 0.7 of the cloth's weave, or it slips between the points
+const KNUCKLES := Vector3(0, 0, -0.03)        # the row of knuckles, in the same frame
+const FINGERS := Vector3(0, 0, -0.075)        # the middle of the fingers held straight
 
 
 static func collision_hand(c: XRController3D) -> XRToolsCollisionHand:
+	var found = c.get_meta("collision_hand") if c.has_meta("collision_hand") else null   # kept, so the many asks each frame don't search the controller's children
+	if is_instance_valid(found) and found.get_parent() == c:
+		return found
 	for n in c.get_children():
 		if n is XRToolsCollisionHand:
+			c.set_meta("collision_hand", n)
 			return n
 	return null
+
+
+# The skeleton of the hand model, and its bones by name. Buttons, the Grabber and the fingers ask for
+# bones many times a frame, so the skeleton is found once and kept, with each bone's number.
+static func skeleton(c: XRController3D) -> Skeleton3D:
+	var found = c.get_meta("skeleton") if c.has_meta("skeleton") else null
+	if is_instance_valid(found) and c.is_ancestor_of(found):
+		return found
+	found = c.find_child("Skeleton3D", true, false) as Skeleton3D
+	if found:
+		c.set_meta("skeleton", found)
+	return found
+
+
+# The number of a bone such as "Index_Tip", whichever hand the skeleton is (its bones end in _L or _R).
+# -1 if it has none.
+static func bone_index(skeleton: Skeleton3D, bone: String) -> int:
+	var known: Dictionary = skeleton.get_meta("bones", {})
+	if not known.has(bone):
+		var b := skeleton.find_bone(bone + "_L")
+		known[bone] = b if b >= 0 else skeleton.find_bone(bone + "_R")
+		skeleton.set_meta("bones", known)
+	return known[bone]
 
 
 static func model(c: XRController3D) -> XRToolsHand:
@@ -32,14 +66,14 @@ static func side(c: XRController3D) -> String:
 # may have stopped at a surface while the controller carried on, so the bone is measured on the seen hand
 # and moved back onto the controller: buttons respond to how far you really push.
 static func real_bone(c: XRController3D, bone: String) -> Vector3:
-	var skeleton := c.find_child("Skeleton3D", true, false) as Skeleton3D
-	if skeleton:
-		for suffix in ["L", "R"]:
-			var b := skeleton.find_bone(bone + "_" + suffix)
-			if b >= 0:
-				var at := skeleton.global_transform * skeleton.get_bone_global_pose(b).origin
-				var stopped := XRToolsCollisionHand.find_ancestor(skeleton)
-				return c.global_transform * (stopped.global_transform.affine_inverse() * at) if stopped else at
+	var bones := skeleton(c)
+	var b := bone_index(bones, bone) if bones else -1
+	if b >= 0:
+		var at := bones.global_transform * bones.get_bone_global_pose(b).origin
+		var stopped := collision_hand(c)
+		if stopped == null or not stopped.is_ancestor_of(bones):
+			stopped = XRToolsCollisionHand.find_ancestor(bones)
+		return c.global_transform * (stopped.global_transform.affine_inverse() * at) if stopped else at
 	return c.global_transform * FINGER
 
 
@@ -49,12 +83,10 @@ static func fingertip(c: XRController3D) -> Vector3:
 
 # Where a bone is on the hand you see.
 static func seen_bone(c: XRController3D, bone: String) -> Vector3:
-	var skeleton := c.find_child("Skeleton3D", true, false) as Skeleton3D
-	if skeleton:
-		for suffix in ["L", "R"]:
-			var b := skeleton.find_bone(bone + "_" + suffix)
-			if b >= 0:
-				return skeleton.global_transform * skeleton.get_bone_global_pose(b).origin
+	var bones := skeleton(c)
+	var b := bone_index(bones, bone) if bones else -1
+	if b >= 0:
+		return bones.global_transform * bones.get_bone_global_pose(b).origin
 	return c.global_transform * FINGER
 
 
@@ -73,16 +105,44 @@ static func clear_pose(c: XRController3D, owner: Object) -> void:
 
 # The hand you see takes hold of `part` exactly where it is now, closes around it, and from then on moves
 # with the part instead of the controller (the way hands lock onto things in most VR games). Returns the
-# anchor, which let_go needs.
-static func hold_on(c: XRController3D, part: Node3D, owner: Object) -> Node3D:
+# anchor, which let_go needs. `touches` (a point in the world, how near counts) says where the thing
+# is, and the fingers shut until they touch it (lib/finger_wrap.gd).
+static func hold_on(c: XRController3D, part: Node3D, owner: Object, at := Transform3D.IDENTITY, touches := Callable()) -> Node3D:
 	var hand := collision_hand(c)
 	var anchor := Node3D.new()
 	part.add_child(anchor)
-	anchor.global_transform = hand.global_transform
+	anchor.global_transform = hand.global_transform if at == Transform3D.IDENTITY else at   # `at`: somewhere a little off, chosen by the thing
 	hand.mode = XRToolsCollisionHand.CollisionHandMode.TELEPORT  # held on the part, not pushed off it
 	hand.add_target_override(anchor, 10)
-	set_pose(c, owner, "Pinch Large")
+	set_pose(c, owner, HOLDING)
+	if touches.is_valid() and fingers(c):
+		fingers(c).close_round(touches, anchor.global_transform)
 	return anchor
+
+
+static func fingers(c: XRController3D) -> FingerWrap:
+	for n in c.find_children("*", "FingerWrap", true, false):
+		return n
+	return null
+
+
+# Three balls on the hand you see, for cloth to feel (lib/pusher.gd): at the heel of the palm, the
+# knuckles and the fingers. Cloth is a net of points, and a hand's own thin shapes go between them.
+# Given the hand's skeleton, the fingers' ball goes where the fingers go, so a fist pushes as a fist.
+static func add_pusher(seen: Node3D, skeleton: Skeleton3D = null) -> void:
+	for at: Vector3 in [PALM, KNUCKLES, FINGERS]:
+		var ball := Pusher.new()
+		ball.spot = Node3D.new()
+		var bone := skeleton.find_bone("Middle_Intermediate_" + ("L" if skeleton.find_bone("Wrist_L") >= 0 else "R")) if skeleton and at == FINGERS else -1
+		if bone >= 0:
+			var finger := BoneAttachment3D.new()
+			finger.bone_idx = bone
+			skeleton.add_child(finger)
+			finger.add_child(ball.spot)
+		else:
+			seen.add_child(ball.spot)
+			ball.spot.position = at
+		seen.add_child(ball)
 
 
 static func let_go(c: XRController3D, anchor: Node3D, owner: Object) -> void:
@@ -91,6 +151,8 @@ static func let_go(c: XRController3D, anchor: Node3D, owner: Object) -> void:
 	hand.mode = XRToolsCollisionHand.CollisionHandMode.COLLIDE
 	anchor.queue_free()
 	clear_pose(c, owner)
+	if fingers(c):
+		fingers(c).open()
 
 
 # Where a grab is measured from: your real hand and fingertip, and the hand you see, which may have
@@ -105,15 +167,21 @@ static func reach_points(c: XRController3D) -> Array:
 
 
 # How near any of those points comes to something. `distance` takes a point and gives metres.
-static func reach(c: XRController3D, distance: Callable) -> float:
+# `points`: reach_points(c), when the caller already has them (the Grabber measures many things at once).
+static func reach(c: XRController3D, distance: Callable, points := []) -> float:
 	var nearest := INF
-	for p: Vector3 in reach_points(c):
+	for p: Vector3 in points if points else reach_points(c):
 		nearest = minf(nearest, distance.call(p))
 	return nearest
 
 
 static func squeezing(c: XRController3D, threshold := 0.5) -> bool:
 	return c.get_has_tracking_data() and maxf(c.get_float("grip"), c.get_float("trigger")) > threshold
+
+
+# The trigger on its own, pulled most of the way (HandGrabber.pulling_trigger asks this).
+static func trigger_pulled(c: XRController3D) -> bool:
+	return c.get_has_tracking_data() and c.get_float("trigger") > 0.6
 
 
 static func buzz(c: XRController3D, strength: float, seconds: float) -> void:

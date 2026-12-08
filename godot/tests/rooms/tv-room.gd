@@ -1,0 +1,307 @@
+# The TV room's own test, run by tests/test_house.gd (see README.md here): the volume knobs on the TV
+# and the record player, the TV's remote on the couch's arm, and sitting on the couch. It leaves the
+# player standing at the start, as the room tests after it expect.
+extends RefCounted
+
+const ROOM := "tv-room"
+
+
+func run(t: Node) -> void:
+	var tv: Node = _mine(t, "tv")
+	var records: Node = _mine(t, "record_player")
+	t.check("the TV and the record player have their behaviours", tv != null and records != null)
+	if tv == null or records == null:
+		return
+	await _volume_knob(t, "the TV's", tv.volume_knob, tv.feed, Vector3(0.03, 0, 0))
+	await _volume_knob(t, "the record player's", records.volume_knob, records.feed, Vector3(0, -0.008, 0.02))
+	await _remote(t, tv)
+	var player: Player = t.app.player
+	var stick := player.stick
+	await _sit(t, tv)
+	await _sit_holding(t, tv)
+	player.stick = stick
+	player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
+	await t._frames(5)
+	var feet := player.body.global_position
+	t.check("back at the start, standing (feet at %s)" % feet, not player.seated and player.body.enabled
+			and feet.distance_to(t.app.house.spawn_at) < 0.02 and absf(player.head.position.y - 1.6) < 0.001)
+
+
+# Take the knob, twist the wrist clockwise: louder. Right round anticlockwise: silent. Back: it plays.
+func _volume_knob(t: Node, which: String, knob: Knob, feed: SpeakerFeed, hand_off: Vector3) -> void:
+	t.check("%s volume knob is there, between two stops, with ticks" % which, knob != null and knob.high > knob.low and knob.ticks > 0)
+	if knob == null:
+		return
+	var as_built := feed.loudness_db()
+	t.check("%s volume plays as recorded to start with (%.1f dB)" % [which, as_built], absf(as_built) < 0.01)
+	var hand: XRController3D = t.left
+	hand.global_basis = Basis.IDENTITY
+	await t._go(hand, knob.part.global_position + hand_off * 4.0)
+	await t._go(hand, knob.part.global_position + hand_off)
+	await t._grip(hand, true)
+	t.check("a hand takes %s volume knob (it holds %s)" % [which, t.app.grabber.holding[hand].thing.part.name if t.app.grabber.holding.has(hand) else "nothing"], knob.holder == hand)
+	await _twist(t, hand, knob, -20.0)   # clockwise, seen from the front
+	var louder := feed.loudness_db()
+	t.check("twisted clockwise, %s volume goes up (%.1f dB)" % [which, louder], louder > 0.5)
+	var steps := []
+	await _twist(t, hand, knob, 175.0, steps, feed)   # right round anticlockwise
+	t.check("right round anticlockwise, it fades to silent (%.1f dB, knob at %.0f degrees)" % [feed.loudness_db(), rad_to_deg(knob.angle)],
+			feed.loudness_db() <= SpeakerFeed.SILENT and is_equal_approx(knob.angle, knob.high))
+	var falling := true
+	for i in range(1, steps.size()):
+		falling = falling and steps[i] <= steps[i - 1] + 0.001
+	t.check("and smoothly: it went down a little each frame, %d different levels on the way" % _distinct(steps), falling and _distinct(steps) > 8)
+	await t._grip(hand, false)
+	await t._frames(3)
+	t.check("let go, it stays where it was left", is_equal_approx(knob.angle, knob.high))
+	await t._grip(hand, true)
+	await _twist(t, hand, knob, -100.0)
+	t.check("turned back clockwise, it plays again (%.1f dB)" % feed.loudness_db(), feed.loudness_db() > -20.0)
+	await t._grip(hand, false)
+	await t._go(hand, knob.part.global_position + hand_off * 6.0)
+	t.app.house.tidy()
+	await t._frames(2)
+	t.check("tidying puts %s volume back as it was" % which, absf(feed.loudness_db()) < 0.01 and absf(knob.angle) < 0.001)
+
+
+# The hand turns about the knob's axis by that many degrees, a little each frame. `levels` collects the
+# loudness each frame, if given.
+func _twist(t: Node, hand: XRController3D, knob: Knob, degrees: float, levels = null, feed: SpeakerFeed = null) -> void:
+	var rest: Basis = knob.get("_rest")
+	var axis := ((knob.part.get_parent() as Node3D).global_basis * (rest * knob.axis)).normalized()
+	var start := hand.global_basis
+	for i in 30:
+		hand.global_basis = Basis(axis, deg_to_rad(degrees) * (i + 1) / 30.0) * start
+		await t.get_tree().process_frame
+		if levels != null:
+			levels.append(feed.loudness_db())
+	await t._frames(2)
+
+
+func _distinct(levels: Array) -> int:
+	var seen := {}
+	for l: float in levels:
+		seen[snappedf(l, 0.01)] = true
+	return seen.size()
+
+
+# The remote lies on the couch's arm. Pick it up; a fingertip of the other hand presses its buttons.
+func _remote(t: Node, tv: Node) -> void:
+	var remote: Carried = t._holdable("Loose tv remote", ROOM)
+	t.check("the TV's remote lies on the couch, a loose thing of plastic", remote != null and tv.remote != null and remote.kind == Matter.of({"material": "plastic"}))
+	if remote == null or tv.remote == null:
+		return
+	var couch: MeshInstance3D = t.app.house.get_node(ROOM).find_child("couch", false, false)
+	var arm_top := remote.body.global_position.y
+	t.check("on the couch's arm (%.2f m up, by its south end)" % arm_top, absf(arm_top - 0.53) < 0.03 and couch != null
+			and (couch.global_transform * couch.mesh.get_aabb()).grow(0.01).has_point(remote.body.global_position))
+	var hand: XRController3D = t.right
+	var at := remote.body.global_position
+	await t._go(hand, at + Vector3(0, 0.2, 0))
+	await t._go(hand, at + Vector3(0, 0.01, 0))
+	await t._grip(hand, true)
+	t.check("a hand picks up the remote", remote.holder == hand)
+	await t._go(hand, at + Vector3(-0.3, 0.35, 0), 30)
+	await t._frames(20)
+	t.check("and lifts it off the arm (%.2f m)" % (remote.body.global_position.y - at.y), remote.body.global_position.y - at.y > 0.25)
+
+	var press := func(key: String) -> void:
+		await t._press(tv.remote.buttons[key])
+		await t._frames(2)
+	var was_on: bool = tv.on
+	await press.call("power")
+	t.check("its power button switches the set on", tv.on != was_on and tv.on)
+	await press.call("power")
+	t.check("and off again", not tv.on)
+	await press.call("channel up")
+	t.check("a channel button switches it on, as the set's own knobs do", tv.on)
+	var real_seasons: Dictionary = tv.seasons
+	tv.seasons = {1: ["S01E01.ogv", "S01E02.ogv", "S01E03.ogv"]}   # pretend episodes, so the channel can change
+	tv.season = 1
+	tv.episode = 0
+	await press.call("channel up")
+	var up: int = tv.episode
+	await press.call("channel down")
+	var down: int = tv.episode
+	tv.static_left = 0.0   # before the pretend episode would start
+	tv.seasons = real_seasons
+	t.check("channel up goes to the next episode, channel down back (%d, then %d)" % [up, down], up == 1 and down == 0)
+	var loud: float = tv.feed.loudness_db()
+	var angle: float = tv.volume_knob.angle
+	await press.call("volume down")
+	var quieter: float = tv.feed.loudness_db()
+	t.check("volume down: quieter (%.1f dB), and the set's knob turns with it" % quieter, quieter < loud - 0.5 and tv.volume_knob.angle > angle + 0.1)
+	await press.call("volume up")
+	t.check("volume up: back as it was (%.1f dB)" % tv.feed.loudness_db(), absf(tv.feed.loudness_db() - loud) < 0.01)
+
+	# The trigger of the hand that holds it presses power, once per pull.
+	var pulling := [false]
+	t.app.grabber.trigger = func(c: XRController3D) -> bool: return pulling[0] and c == hand
+	var before: bool = tv.on
+	pulling[0] = true
+	await t._frames(3)
+	t.check("pulling the trigger of the hand holding it presses power", tv.on != before)
+	await t._frames(5)
+	t.check("once, however long the trigger is held", tv.on != before)
+	pulling[0] = false
+	await t._frames(2)
+	t.app.grabber.trigger = Hands.trigger_pulled
+	if tv.on:
+		tv._power()
+
+	# Let go over the floor: it falls, lands and lies still.
+	await t._grip(hand, false)
+	await t._go(hand, hand.global_position + Vector3(0, 0.3, 0), 5)
+	await t._frames(180)
+	var rest := remote.body.global_position
+	t.check("let go, it lands and settles (at %.2f m up, moving %.3f m/s)" % [rest.y, remote.body.linear_velocity.length()],
+			rest.y > 0.0 and rest.y < at.y and remote.body.linear_velocity.length() < 0.05)
+
+
+# Pat a cushion: you sit on it, facing the TV, eyes at a seated height, with the remote in reach. The
+# stick stands you up; so does walking away.
+func _sit(t: Node, tv: Node) -> void:
+	var couch: Node = _mine(t, "couch")
+	t.check("the couch has three seats", couch != null and couch.seats.size() == 3)
+	if couch == null or couch.seats.is_empty():
+		return
+	var player: Player = t.app.player
+	var remote: Carried = t._holdable("Loose tv remote", ROOM)
+	var home: Vector3 = remote.get("_home").origin if remote else Vector3.ZERO
+	var seat: Dictionary = couch.seats[0]
+	for s: Dictionary in couch.seats:   # the cushion by the arm the remote lies on
+		if (s.eye as Vector3).distance_to(home) < (seat.eye as Vector3).distance_to(home):
+			seat = s
+	var head_before := player.head.global_position
+	var cushion: AABB = seat.cushion
+	var hand: XRController3D = t.left
+	var pat := Vector3(cushion.get_center().x, cushion.position.y + 0.1, cushion.get_center().z)
+	await t._go(hand, pat + Vector3(-0.3, 0.3, 0))
+	await t._go(hand, pat)
+	await t._grip(hand, true)
+	await t._frames(int(Player.SIT_FADE * 2.0 * 60.0) + 20)
+	var eye := player.head.global_position
+	t.check("squeezing on a cushion sits you on it (eyes at %s, the seat's are %s)" % [eye, seat.eye],
+			player.seated and eye.distance_to(seat.eye) < 0.01)
+	t.check("at a seated height: eyes %.2f m over the floor, standing they were %.2f" % [eye.y, head_before.y], absf(eye.y - 1.15) < 0.02)
+	var ahead := -player.head.global_basis.z
+	var to_tv: Vector3 = tv.screen_middle() - eye
+	var off := rad_to_deg(Vector2(ahead.x, ahead.z).angle_to(Vector2(to_tv.x, to_tv.z)))
+	t.check("facing the TV (%.1f degrees off)" % off, absf(off) < 2.0)
+	t.check("the couch can't push you: the body is switched off", not player.body.enabled)
+	t.check("the remote's place on the arm is in reach (%.2f m from your eyes)" % eye.distance_to(home), eye.distance_to(home) < 0.85)
+	await t._grip(hand, false)
+
+	# Sitting down for real after the seat took you: the view is set again, once your head has stayed
+	# down a moment. A quick duck, or leaning out to the arm, leaves it alone.
+	var real := player.head.position
+	var settle := int((Player.RESEAT_STILL + Player.SIT_FADE * 2.0) * 60.0) + 30
+	player.head.position = real + Vector3(0, -0.4, 0)
+	await t._frames(30)
+	player.head.position = real
+	await t._frames(settle)
+	t.check("a quick duck leaves the view alone (eyes %.3f m from the seat's)" % player.head.global_position.distance_to(seat.eye),
+			player.head.global_position.distance_to(seat.eye) < 0.01)
+	player.head.position = real + Vector3(0.45, -0.3, 0)
+	await t._frames(settle)
+	player.head.position = real
+	await t._frames(5)
+	t.check("so does leaning out to the arm for a while (eyes %.3f m from the seat's)" % player.head.global_position.distance_to(seat.eye),
+			player.head.global_position.distance_to(seat.eye) < 0.01 and player.seated)
+	player.head.position = real + Vector3(0.05, -0.45, 0.05)   # sat down for real, a little off where you stood
+	await t._frames(settle)
+	eye = player.head.global_position
+	t.check("sitting down for real, the view is set again: eyes at %.2f m over the floor, %.3f m from the seat's" % [eye.y, eye.distance_to(seat.eye)],
+			player.seated and eye.distance_to(seat.eye) < 0.01)
+	player.head.position = real   # and up again for real
+	await t._frames(settle)
+	eye = player.head.global_position
+	t.check("getting up for real, it is set back (eyes %.3f m from the seat's)" % eye.distance_to(seat.eye), player.seated and eye.distance_to(seat.eye) < 0.01)
+
+	# The stick stands you up, on the floor in front of the couch.
+	player.stick = func() -> Vector2: return Vector2(0, 1)
+	await t._frames(int(Player.SIT_FADE * 2.0 * 60.0) + 20)
+	player.stick = func() -> Vector2: return Vector2.ZERO
+	var standing := player.head.global_position
+	t.check("pushing the stick stands you up in front of the couch (eyes at %s)" % standing,
+			not player.seated and player.body.enabled and absf(standing.y - head_before.y) < 0.03
+			and Vector2(standing.x - seat.stand.x, standing.z - seat.stand.z).length() < 0.05)
+	await t._frames(30)
+	t.check("and you stand on the floor, not in the couch (feet at %.2f m)" % player.body.global_position.y, absf(player.body.global_position.y) < 0.02)
+
+	# Sit again, then walk off in your real room.
+	await t._go(hand, pat)
+	await t._grip(hand, true)
+	await t._frames(int(Player.SIT_FADE * 2.0 * 60.0) + 20)
+	await t._grip(hand, false)
+	t.check("patting the cushion again sits you again", player.seated)
+	player.head.position += Vector3(0.8, 0, 0)
+	await t._frames(int(Player.SIT_FADE * 2.0 * 60.0) + 20)
+	player.head.position -= Vector3(0.8, 0, 0)
+	t.check("walking away in your real room stands you up", not player.seated and player.body.enabled)
+	await t._frames(10)   # the body comes back under your head
+	player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
+	await t._frames(5)
+
+
+# The remote picked up first, then the other hand pats the middle cushion: you sit with it in your hand.
+# The hand moves with you; the remote comes too, not left behind in the couch's arm. Pressed there, it
+# switches the TV on, and it is still in your hand when you stand.
+func _sit_holding(t: Node, tv: Node) -> void:
+	var couch: Node = _mine(t, "couch")
+	var remote: Carried = t._holdable("Loose tv remote", ROOM)
+	if couch == null or remote == null or tv.remote == null:
+		return
+	var player: Player = t.app.player
+	t.app.house.tidy()
+	await t._frames(5)
+	var hand: XRController3D = t.right
+	var at := remote.body.global_position
+	await t._go(hand, at + Vector3(0, 0.2, 0))
+	await t._go(hand, at + Vector3(0, 0.01, 0))
+	await t._grip(hand, true)
+	await t._go(hand, at + Vector3(0.2, 0.3, 0), 20)
+	await t._frames(10)
+	t.check("the remote is in one hand before you sit", remote.holder == hand)
+	var held := hand.global_transform.affine_inverse() * remote.body.global_position   # where it sits in the hand
+	var seat: Dictionary = couch.seats[couch.seats.size() / 2]
+	var cushion: AABB = seat.cushion
+	var pat := Vector3(cushion.get_center().x, cushion.position.y + 0.1, cushion.get_center().z)
+	await t._go(t.left, pat + Vector3(0, 0.3, 0))
+	await t._go(t.left, pat)
+	await t._grip(t.left, true)
+	await t._frames(int(Player.SIT_FADE * 2.0 * 60.0) + 20)
+	await t._grip(t.left, false)
+	var gap := (hand.global_transform * held).distance_to(remote.body.global_position)
+	t.check("patting the middle cushion with the other hand sits you, the remote still in your hand (%.3f m from its place in it)" % gap,
+			player.seated and player.head.global_position.distance_to(seat.eye) < 0.01 and remote.holder == hand and gap < 0.03)
+	# The hand brought up in front of you, as you would to use it.
+	var ahead := -player.head.global_basis.z
+	await t._go(hand, player.head.global_position + ahead * 0.35 + Vector3(0, -0.3, 0), 20)
+	await t._frames(10)
+	gap = (hand.global_transform * held).distance_to(remote.body.global_position)
+	t.check("brought up in front of you, it comes with the hand (%.3f m)" % gap, remote.holder == hand and gap < 0.03)
+	if tv.on:
+		tv._power()
+	await t._press(tv.remote.buttons["power"])
+	await t._frames(2)
+	t.check("sitting, its power button switches the TV on", tv.on)
+	tv._power()
+	player.stick = func() -> Vector2: return Vector2(0, 1)
+	await t._frames(int(Player.SIT_FADE * 2.0 * 60.0) + 20)
+	player.stick = func() -> Vector2: return Vector2.ZERO
+	await t._frames(10)
+	gap = (hand.global_transform * held).distance_to(remote.body.global_position)
+	t.check("standing up, it is still in your hand (%.3f m)" % gap, not player.seated and remote.holder == hand and gap < 0.03)
+	await t._grip(hand, false)
+	await t._frames(5)
+	t.app.house.tidy()
+	await t._frames(5)
+
+
+# This room's behaviour of that script.
+func _mine(t: Node, script: String) -> Node:
+	for b: Node in t.app.house.behaviours:
+		if b.get_script().resource_path == "res://behaviours/%s.gd" % script and b.get_meta("room").name == ROOM:
+			return b
+	return null

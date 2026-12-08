@@ -5,9 +5,9 @@
 #   "fridge front"                                 the game's solid wall behind the doors, which is hidden
 #
 # The doors swing on hinges given in the spec (lib/interact/hinge.gd): this script never touches the
-# hands. It adds what is the fridge's own: a pale liner with shelves inside, the cabinet's front face
-# round the two openings (so nothing shows through the gaps round the shut doors), and the click as a
-# door shuts. Nothing in there can be picked up yet.
+# hands. It adds what is the fridge's own: a pale liner with shelves inside, drawn in ink like the
+# rest of the house, the cabinet's front face round the two openings (so nothing shows through the gaps
+# round the shut doors), and the click as a door shuts. Nothing in there can be picked up yet.
 extends Node3D
 
 const WALL := 0.035                  # thickness of the cabinet around the liner
@@ -43,6 +43,7 @@ func setup(prop: Node3D, main: Node) -> void:
 		if FileAccess.file_exists(Media.QUEST_DIR + "fridge_open"):   # test hook, like the TV's autostart: both doors start open
 			hinge.set_angle(deg_to_rad(80.0))
 	click.global_position = fridge.global_position + Vector3(0, 1.0, 0)
+	face = face.grow(-0.002)   # just inside the cabinet's own sides: level with them, the two would flicker
 	# The front face: bands across, under, between and over the openings, and a strip down each side of each.
 	var x: float = openings[0][0].x
 	var up := face.position.y
@@ -60,7 +61,7 @@ func _slab(low: Vector3, high: Vector3) -> void:
 	slab.mesh.size = high - low + Vector3(0.004, 0, 0)
 	slab.material_override = _paint(LINER)
 	add_child(slab)
-	slab.global_position = (low + high) / 2.0
+	slab.global_position = (low + high) / 2.0 + Vector3(0.003, 0, 0)   # clear of the backs of the doors, or the two flicker
 
 
 # The compartment behind a door: a pale box seen from inside, with shelves. Returns its low and high corners.
@@ -74,6 +75,7 @@ func _inside(door: AABB, cabinet: AABB, shelves: int) -> Array:
 	liner.material_override = _paint(LINER)
 	add_child(liner)
 	liner.global_position = (low + high) / 2.0
+	app.house.box_lines(liner, AABB(-liner.mesh.size / 2.0, liner.mesh.size))
 	for i in shelves:
 		var shelf := MeshInstance3D.new()
 		shelf.mesh = BoxMesh.new()
@@ -81,11 +83,8 @@ func _inside(door: AABB, cabinet: AABB, shelves: int) -> Array:
 		shelf.material_override = _paint(SHELF)
 		add_child(shelf)
 		shelf.global_position = Vector3((low.x + high.x) / 2.0 + 0.015, lerpf(low.y, high.y, (i + 1.0) / (shelves + 1.0)), (low.z + high.z) / 2.0)
-		var outline := MeshInstance3D.new()
-		outline.mesh = shelf.mesh
-		outline.material_override = app.house.ink_material
-		shelf.add_child(outline)
-		app.house.ink_nodes.append(outline)
+		app.house.outline(shelf)
+		app.house.box_lines(shelf, AABB(-shelf.mesh.size / 2.0, shelf.mesh.size))
 	return [low, high]
 
 

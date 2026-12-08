@@ -1,0 +1,414 @@
+# Behaviour "piano": an upright piano whose keys play notes, under a lid that lifts and falls shut.
+#
+# How it feels: lift the lid over the keys (the fallboard) and push it back past upright: it rests open.
+# Let go of it lower and it falls shut with a thud and a hum from the strings. With it open, press a key
+# with a fingertip: it goes down and its note sounds, softer for a gentle press. Each hand plays with its
+# index finger, which points by itself over the keys. Something thrown onto the keys plays the one it lands on.
+#
+# What the spec gives the prop (rooms/living-room/spec.json):
+#   - "piano keys": a box where the keys are, which hands rest on. It is hidden, and this draws 52 white
+#     and 36 black keys over it (A0 to C8, low notes on the left as you face the piano).
+#   - "moving piano lid": the lid over the keys, a part with a "hinge" that lifts its front edge.
+#
+# Why its own keys: a key is about 2.5 cm wide and long, and a push button is round and can't be that
+# narrow. The keys are one mesh, so they cost one draw, and a key that goes down moves only its own corners.
+# Each frame it only asks how far the two hands are from the piano: unless one is within a metre of the
+# keys, it does nothing more.
+#
+# The notes are a real grand piano, the Salamander Grand Piano (sounds/CREDITS.md): every third key is
+# recorded, and a key plays the nearest, pitched a semitone up or down at most, so it still sounds natural.
+extends Node3D
+
+const WHITE := 52
+const FIRST := 21                 # the lowest key, A0, as a MIDI note number
+const GAP := 0.0016               # metres between two white keys
+const DIP := 0.009                # how far a key goes down
+const BLACK_WIDE := 0.55          # a black key's width, as a share of a white key's
+const BLACK_LONG := 0.1           # metres of a black key, from the back
+const BLACK_HIGH := 0.0135        # how far a black key stands above the white ones
+const PRESS := 0.004              # a fingertip this far below a key's top presses it...
+const LIFT := 0.0015              # ...and must come back up to this far below it to let it go
+const NEAR := 0.35                # metres: a fingertip further from the keys than this is ignored
+const AWAKE := 1.0                # metres: with no hand this near the keys, the piano does no work
+const POINT_NEAR := 0.14          # a knuckle this near the keys points its finger
+const OPEN_ENOUGH := deg_to_rad(60.0)   # the lid must be open this far for the keys to play
+const BALANCE := deg_to_rad(82.0)       # let go below this, the lid falls shut
+const START := deg_to_rad(92.0)         # the lid stands open at the start and after "Tidy the room"
+const FALL := 30.0                # radians a second, each second: how fast the falling lid speeds up
+# The recorded notes, as MIDI note numbers: A0 to C8, every third key (tools/salamander_notes.py makes them).
+# Each is sounds/piano_<name><octave>.ogg: piano_c4 is middle C, piano_ds4 the D sharp above it.
+const LOWEST_NOTE := 21
+const HIGHEST_NOTE := 108
+const NOTE_STEP := 3
+const NOTE_NAMES := ["c", "cs", "d", "ds", "e", "f", "fs", "g", "gs", "a", "as", "b"]
+const RESTRIKE_FADE := 0.08       # seconds: a key struck again while its note rings fades the old note out this fast
+
+var app: Node
+var prop: Node3D
+var lid: Hinge
+var keys_part: MeshInstance3D
+var keys: MeshInstance3D          # the drawn keys
+var length := 0.0                 # metres, along the keyboard
+var depth := 0.0                  # metres, a white key from front to back
+var high := 0.0                   # metres, a white key's thickness
+var white_wide := 0.0
+var midi: Array[int] = []         # each key's note, whites first then blacks
+var spans: Array[Vector2] = []    # each key's left and right, along the keyboard
+var black := []                   # black key index by the white key boundary it sits on, or -1
+var down: Array[int] = []         # how many fingertips hold each key down
+var _centre := Vector3()         # the middle of the keyboard's top, in the world
+var _frame := Transform3D()       # the keyboard's frame: x along it (low to high), y up, z toward the player; origin at the front left of the white keys' tops
+var _verts := PackedVector3Array()
+var _normals := PackedVector3Array()
+var _colours := PackedColorArray()
+var _arrays := []
+var lines: MeshInstance3D         # the keys' ink lines, which go down with them
+var _line_verts := PackedVector3Array()
+var _line_other := PackedFloat32Array()   # each corner's other end, and which side of the line it is
+var _line_starts: Array[int] = [] # where each key's line corners start
+var _line_arrays := []
+var _held := {}                   # a fingertip (its hand, or a test's tip) -> the key it holds down
+var _pointing := {}               # hand -> true while its finger points over the keys
+var last_note := -1              # the MIDI note last played, for the room's test
+var _ringing := {}                # key -> the player still sounding its last note
+var _falling := false
+var _fall_speed := 0.0
+var _slam := 0.0                  # how fast the lid was falling when it shut
+
+
+func setup(the_prop: Node3D, main: Node) -> void:
+	prop = the_prop
+	app = main
+	keys_part = prop.find_child("piano keys", false, false) as MeshInstance3D
+	var lid_part := prop.find_child("moving piano lid", false, false)
+	if lid_part:
+		lid = lid_part.find_children("*", "Hinge", false, false)[0]
+		lid.released.connect(func(_hand): _watch_lid())
+		lid.hit.connect(func(_by, _at, _speed): _watch_lid())
+		lid.taken.connect(func(_hand): _falling = false)
+		lid.shut.connect(_on_lid_shut)
+		lid.set_angle(START)
+	if keys_part == null:
+		push_error("piano: no \"piano keys\" part")
+		return
+	_build_keys()
+	print("PIANO %s: %d keys, %.2f m long, lid %s" % [prop.name, midi.size(), length, "found" if lid else "missing"])
+
+
+# The keyboard's frame from the box of "piano keys": its long side runs along the keyboard, and its
+# front is the side away from the piano's middle.
+func _build_keys() -> void:
+	var box := keys_part.mesh.get_aabb()
+	var t := keys_part.global_transform
+	var middle := t * box.get_center()
+	var up := t.basis.y.normalized()
+	var x_long := box.size.x * t.basis.x.length() > box.size.z * t.basis.z.length()
+	length = box.size.x * t.basis.x.length() if x_long else box.size.z * t.basis.z.length()
+	depth = box.size.z * t.basis.z.length() if x_long else box.size.x * t.basis.x.length()
+	high = box.size.y * t.basis.y.length()
+	var front := (t.basis.z if x_long else t.basis.x).normalized()
+	var body := prop.global_transform * (prop as MeshInstance3D).mesh.get_aabb().get_center() if prop is MeshInstance3D else prop.global_position
+	if front.dot(middle - body) < 0.0:
+		front = -front
+	var along := up.cross(front).normalized()   # facing the piano, to your right: low notes on the left
+	_frame = Transform3D(Basis(along, up, front), middle - along * length / 2.0 + up * high / 2.0 + front * depth / 2.0)
+	_centre = _frame * Vector3(length / 2.0, 0, -depth / 2.0)
+	keys_part.visible = false
+
+	white_wide = length / WHITE
+	var steps := [2, 1, 2, 2, 1, 2, 2]   # A to B, B to C, C to D, ... G to A
+	var names := "ABCDEFG"
+	var note := FIRST
+	var blacks := []   # [boundary, note]
+	black.resize(WHITE + 1)
+	black.fill(-1)
+	for i in WHITE:
+		midi.append(note)
+		spans.append(Vector2(i * white_wide + GAP / 2.0, (i + 1) * white_wide - GAP / 2.0))
+		var letter := names[i % 7]
+		if i < WHITE - 1 and letter in "ACDFG":   # a black key follows A, C, D, F and G
+			blacks.append([i + 1, note + 1])
+		note += steps[i % 7]
+	for b in blacks:
+		black[b[0]] = midi.size()
+		midi.append(b[1])
+		spans.append(Vector2((b[0] - BLACK_WIDE / 2.0) * white_wide, (b[0] + BLACK_WIDE / 2.0) * white_wide))
+	down.resize(midi.size())
+	down.fill(0)
+
+	for k in midi.size():
+		var white := k < WHITE
+		var s := spans[k]
+		var lo := Vector3(s.x, -high, -depth) if white else Vector3(s.x, 0.0, -depth)
+		var hi := Vector3(s.y, 0.0, 0.0) if white else Vector3(s.y, BLACK_HIGH, -depth + BLACK_LONG)
+		_box(lo, hi, Color(0.96, 0.95, 0.9) if white else Color(0.1, 0.07, 0.07))
+		_line_starts.append(_line_verts.size())
+		_edges(lo, hi)
+	_line_starts.append(_line_verts.size())
+	_arrays.resize(Mesh.ARRAY_MAX)
+	_arrays[Mesh.ARRAY_VERTEX] = _verts
+	_arrays[Mesh.ARRAY_NORMAL] = _normals
+	_arrays[Mesh.ARRAY_COLOR] = _colours
+	keys = MeshInstance3D.new()
+	keys.name = "piano keys drawn"
+	keys.mesh = ArrayMesh.new()
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	paint.roughness = 1.0
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	keys.material_override = paint
+	add_child(keys)
+	keys.global_transform = _frame
+	# Ink: lines round each key's top and down its front, as the build draws edges (bake_ink.py), in
+	# one mesh. A silhouette round each key would be wider than the key and paint the keyboard black.
+	_line_arrays.resize(Mesh.ARRAY_MAX)
+	var idx := PackedInt32Array()
+	for n in range(0, _line_verts.size(), 4):
+		idx.append_array([n, n + 1, n + 2, n + 1, n + 3, n + 2])
+	_line_arrays[Mesh.ARRAY_INDEX] = idx
+	lines = MeshInstance3D.new()
+	lines.name = "piano key lines"
+	lines.mesh = ArrayMesh.new()
+	lines.material_override = app.house.line_material
+	lines.extra_cull_margin = 1.0
+	keys.add_child(lines)
+	app.house.line_nodes.append(lines)
+	_commit()
+
+
+# Twelve triangles of one key, 36 corners, so a key's corners are a run of 36 that move together.
+func _box(lo: Vector3, hi: Vector3, colour: Color) -> void:
+	var faces := [[Vector3.RIGHT, [1, 3, 7, 5]], [Vector3.LEFT, [0, 4, 6, 2]], [Vector3.UP, [2, 6, 7, 3]],
+			[Vector3.DOWN, [0, 1, 5, 4]], [Vector3.BACK, [4, 5, 7, 6]], [Vector3.FORWARD, [0, 2, 3, 1]]]
+	for f in faces:
+		var c := []
+		for i: int in f[1]:
+			c.append(Vector3(hi.x if i & 1 else lo.x, hi.y if i & 2 else lo.y, hi.z if i & 4 else lo.z))
+		for i in [0, 1, 2, 0, 2, 3]:
+			_verts.append(c[i])
+			_normals.append(f[0])
+			_colours.append(colour)
+
+
+# The edges of a key's top and front, as quads the line shader widens on screen: four corners each,
+# laid out as house.gd's box_lines lays them.
+func _edges(lo: Vector3, hi: Vector3) -> void:
+	var corner := func(i: int) -> Vector3: return Vector3(hi.x if i & 1 else lo.x, hi.y if i & 2 else lo.y, hi.z if i & 4 else lo.z)
+	for e in [[2, 3], [6, 7], [2, 6], [3, 7], [4, 6], [5, 7], [4, 5]]:   # round the top, the front's two sides and its foot
+		var a: Vector3 = corner.call(e[0])
+		var b: Vector3 = corner.call(e[1])
+		for c in [[a, b, 1.0], [a, b, -1.0], [b, a, -1.0], [b, a, 1.0]]:
+			_line_verts.append(c[0])
+			_line_other.append_array([c[1].x, c[1].y, c[1].z, c[2]])
+
+
+func _commit() -> void:
+	var mesh := keys.mesh as ArrayMesh
+	mesh.clear_surfaces()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays)
+	_line_arrays[Mesh.ARRAY_VERTEX] = _line_verts
+	_line_arrays[Mesh.ARRAY_CUSTOM0] = _line_other
+	var line_mesh := lines.mesh as ArrayMesh
+	line_mesh.clear_surfaces()
+	line_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _line_arrays, [], {},
+			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+
+
+func _show_key(k: int, is_down: bool) -> void:
+	var dy := -DIP if is_down else DIP
+	for i in range(k * 36, k * 36 + 36):
+		_verts[i].y += dy
+	_arrays[Mesh.ARRAY_VERTEX] = _verts
+	for i in range(_line_starts[k], _line_starts[k + 1]):
+		_line_verts[i].y += dy
+		_line_other[i * 4 + 1] += dy
+	_commit()
+
+
+func key_is_down(k: int) -> bool:
+	return down[k] > 0
+
+
+# Where a fingertip pressing a key goes, in the world: `below` metres under the middle of its top.
+func key_top(k: int, below := 0.0) -> Vector3:
+	var x := (spans[k].x + spans[k].y) / 2.0
+	var top := 0.0 if k < WHITE else BLACK_HIGH
+	var z := -depth * 0.4 if k < WHITE else -depth + BLACK_LONG * 0.5
+	return _frame * Vector3(x, top - below, z)
+
+
+func lid_open() -> bool:
+	return lid == null or lid.angle() > OPEN_ENOUGH
+
+
+# The key under a point in the keyboard's frame, and how far below its top the point is (or -1, 0).
+func _key_at(p: Vector3) -> Array:
+	if p.x < 0.0 or p.x > length or p.z > 0.01 or p.z < -depth - 0.01 or p.y > 0.03 or p.y < -0.04:
+		return [-1, 0.0]
+	if p.z < -depth + BLACK_LONG:   # at the back, where the black keys are
+		var b := clampi(roundi(p.x / white_wide), 0, WHITE)
+		var k: int = black[b]
+		if k >= 0 and p.x >= spans[k].x - 0.002 and p.x <= spans[k].y + 0.002:
+			return [k, BLACK_HIGH - p.y]
+	return [clampi(int(p.x / white_wide), 0, WHITE - 1), -p.y]
+
+
+# The recorded note for a MIDI note, and how many semitones to pitch it: [sound name, semitones].
+static func sample_for(note: int) -> Array:
+	var root := clampi(LOWEST_NOTE + NOTE_STEP * roundi((note - LOWEST_NOTE) / float(NOTE_STEP)), LOWEST_NOTE, HIGHEST_NOTE)
+	return ["piano_%s%d" % [NOTE_NAMES[root % 12], int(root / 12.0) - 1], note - root]
+
+
+# The note for a key: the nearest recorded one, pitched to it. Different keys ring on together, as on a
+# piano with its sustain pedal down. The same key struck again strikes the same string: its old note
+# fades out quickly under the new one, so quick repeats don't pile up into a roar.
+func play(k: int, loud := 0.0) -> void:
+	var s := sample_for(midi[k])
+	last_note = midi[k]
+	var old = _ringing.get(k)
+	if is_instance_valid(old) and old.playing:
+		var fade := (old as Node).create_tween()
+		fade.tween_property(old, "volume_db", old.volume_db - 30.0, RESTRIKE_FADE)
+		fade.tween_callback(old.queue_free)
+	var x := (spans[k].x + spans[k].y) / 2.0
+	_ringing[k] = Sounds.note(s[0], _frame * Vector3(x, 0, -depth / 2.0), s[1], loud)
+
+
+func _press(k: int, loud: float) -> void:
+	down[k] += 1
+	if down[k] == 1:
+		_show_key(k, true)
+		play(k, loud)
+
+
+func _let_go(k: int) -> void:
+	down[k] -= 1
+	if down[k] == 0:
+		_show_key(k, false)
+
+
+# Where each fingertip is: the tracked hands', and a test's (PushButton.fake_tips, which buttons read too).
+func _tips() -> Array:
+	var tips := []
+	for c: XRController3D in app.hands:
+		if c.get_has_tracking_data():
+			tips.append([c, Hands.fingertip(c)])
+	for i in PushButton.fake_tips.size():
+		tips.append(["test %d" % i, PushButton.fake_tips[i][0]])
+	return tips
+
+
+func _process(_dt: float) -> void:
+	if keys == null or not _awake():
+		return
+	var centre := _centre
+	var still := {}
+	var playing := lid_open()
+	for tip: Array in _tips():
+		var who = tip[0]
+		var at: Vector3 = tip[1]
+		if at.distance_to(centre) > length / 2.0 + NEAR:
+			continue
+		var p := _frame.affine_inverse() * at
+		var found := _key_at(p) if playing else [-1, 0.0]
+		var k: int = found[0]
+		var below: float = found[1]
+		var held: int = _held.get(who, -1)
+		if held >= 0:   # it holds a key down until it lifts off it, or slides off it
+			if k == held and below > LIFT:
+				still[who] = held
+				continue
+			_let_go(held)
+			_held.erase(who)
+		if k >= 0 and below > PRESS:
+			var loud := -6.0
+			if who is XRController3D:
+				Hands.buzz(who, 0.3, 0.03)
+			_press(k, loud)
+			_held[who] = k
+			still[who] = k
+	for who in _held.keys():   # a fingertip that went away lets its key up
+		if not still.has(who):
+			_let_go(_held[who])
+			_held.erase(who)
+	_point_fingers()
+
+
+# Is there anything to do? Only while a hand is near (a test's fingertip counts), a key is held down,
+# or a finger still points. Two distances a frame, from where the hands are, not their finger bones.
+func _awake() -> bool:
+	if not PushButton.fake_tips.is_empty() or not _held.is_empty() or _pointing.values().has(true):
+		return true
+	for c: XRController3D in app.hands:
+		if c.global_position.distance_to(_centre) < length / 2.0 + AWAKE:
+			return true
+	return false
+
+
+# A hand over the keys points its index finger, as at a button, so it plays with a fingertip.
+func _point_fingers() -> void:
+	for c: XRController3D in app.hands:
+		var want := false
+		if c.get_has_tracking_data() and Hands.model(c) and not app.grabber.holding.has(c):
+			var p := _frame.affine_inverse() * Hands.real_bone(c, "Index_Proximal")
+			want = p.x > -POINT_NEAR and p.x < length + POINT_NEAR and p.z < POINT_NEAR and p.z > -depth - POINT_NEAR and p.y > -0.05 and p.y < POINT_NEAR
+		if want != _pointing.get(c, false):
+			_pointing[c] = want
+			if want:
+				Hands.set_pose(c, self, "Sign 1", "Sign 1")
+			else:
+				Hands.clear_pose(c, self)
+
+
+# Something thrown onto the keys plays the one it lands on, and the key bobs down and up.
+func hit(_by: Node3D, at: Vector3, speed: float) -> void:
+	if keys == null or not lid_open():
+		return
+	var p := _frame.affine_inverse() * at
+	p.y = minf(p.y, 0.0) - PRESS * 2.0
+	var k: int = _key_at(p)[0]
+	if k < 0:
+		return
+	_press(k, linear_to_db(clampf(speed / 3.0, 0.15, 1.0)))
+	get_tree().create_timer(0.15).timeout.connect(func(): _let_go(k))
+
+
+# Let go, or knocked: below upright it falls shut, faster and faster.
+func _watch_lid() -> void:
+	if lid.holder == null and not _falling and lid.angle() > lid.shut_within and lid.angle() < BALANCE:
+		_falling = true
+		_fall_speed = 0.0
+		set_physics_process(true)
+
+
+func _physics_process(dt: float) -> void:
+	if not _falling:
+		set_physics_process(false)
+		return
+	var a := lid.angle()
+	if lid.holder or a <= lid.shut_within:   # taken again, or nearly shut: the hinge pulls it home and latches
+		_slam = _fall_speed
+		_falling = false
+		return
+	_fall_speed += FALL * maxf(cos(a), 0.2) * dt
+	lid.body.sleeping = false
+	lid.body.angular_velocity = lid._axis * -_fall_speed
+
+
+func _on_lid_shut() -> void:
+	var loud := linear_to_db(clampf(_slam / 6.0, 0.2, 1.0))
+	_slam = 0.0
+	Sounds.play("piano_lid_shut", lid.part.global_position, loud)
+	for who in _held.keys():
+		_let_go(_held[who])
+	_held.clear()
+
+
+func tidy() -> void:
+	_falling = false
+	for who in _held.keys():
+		_let_go(_held[who])
+	_held.clear()
+	if lid:
+		lid.set_angle(START)

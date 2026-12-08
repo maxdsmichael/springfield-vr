@@ -50,8 +50,41 @@ func _ready() -> void:
 	await _hinge_checks(PI / 2)   # the same door on a prop turned a quarter: nothing may depend on which way it faces
 
 	await _carried_checks()
+	await _cloth_checks()
+	await _button_checks()
+	await _lamp_checks()
+	await _door_checks()
+	await _slide_checks(0.0)
+	await _slide_checks(PI / 2)   # on a turned prop too
+	await _spin_checks(0.0)
+	await _spin_checks(PI / 2)   # stood on its edge, facing sideways
+	_grip_checks()
 	_knob_checks()
 
+	var hung := Cord.coil(Vector3.ZERO, Vector3(0.5, 0, 0), 0.6, 60)
+	check("a slack cord runs from one end to the other and hangs between", hung[0].is_zero_approx() and hung[60].is_equal_approx(Vector3(0.5, 0, 0)) and hung[30].y < -0.05)
+	hung = Cord.coil(Vector3.ZERO, Vector3(0.5, 0, 0), 0.1, 60)
+	check("stretched, it still sags a little", hung[30].y < -0.01 and hung[30].y > -0.1)
+	for file in DirAccess.get_files_at("res://sounds"):   # a recording that will not load is silent, so nobody would notice
+		if file.get_extension() in ["ogg", "wav"]:
+			check("the sound %s loads" % file, Sounds.stream(file.get_basename()) != null)
+	check("running water is a recording that loops", Sounds.stream("water_run") is AudioStreamOggVorbis)
+	var e4 := Sounds.note("piano_c4", Vector3.ZERO, 4)
+	var c5 := Sounds.note("note_music_box", Vector3.ZERO, -12)
+	check("one piano note plays as another: four semitones up (pitch %.3f)" % (e4.pitch_scale if e4 else 0.0), e4 != null and e4.playing and absf(e4.pitch_scale - 1.26) < 0.001)
+	check("and the music box an octave down", c5 != null and is_equal_approx(c5.pitch_scale, 0.5))
+	check("a note with no sound is silent, not an error", Sounds.note("no_such_note", Vector3.ZERO, 2) == null)
+	# A sound with takes (door_creak, door_creak_take2, ...): each play picks one, and over many plays all are heard.
+	var creaks := Sounds.takes("door_creak")
+	var heard := {}
+	for i in 60:
+		var creak := Sounds.play("door_creak", Vector3.ZERO, -80.0)
+		if creak:
+			heard[creak.stream.resource_path] = true
+			creak.queue_free()
+	check("a door's creak has several takes (%d), and playing it picks among them (%d heard)" % [creaks.size(), heard.size()],
+		creaks.size() >= 2 and heard.size() == creaks.size() and Sounds.stream("door_creak") == creaks[0])
+	check("a sound with one take has just that one", Sounds.takes("knob_click").size() == 1 and Sounds.takes("no_such_sound").is_empty())
 	print("INTERACT %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
 	get_tree().quit(1 if failed else 0)
 
@@ -168,7 +201,638 @@ func _carried_checks() -> void:
 	listener.free()
 
 
+# A curtain 0.5 m wide and 1.2 m long, facing +z, with a wall 10 cm behind it.
+# The hand you see takes hold of a small thing from outside it.
+func _grip_checks() -> void:
+	var cup := _loose_cube(Vector3(8, 1, 0))   # a 10 cm cube
+	var carried: Carried = cup.get_meta("holdable")
+	var hand := Transform3D(Basis.IDENTITY, Vector3(8.03, 1, 0) - Hands.GRIP)   # its palm is 2 cm inside the cube's east face
+	var placed := carried.grip_at(hand)
+	var palm := placed * Hands.GRIP - cup.global_position
+	check("a hand reaching into a cup holds it from outside (palm %.3f m from its middle)" % palm.length(),
+			maxf(absf(palm.x), maxf(absf(palm.y), absf(palm.z))) > 0.049 and placed.origin.distance_to(hand.origin) < 0.08)
+	var off := Transform3D(Basis.IDENTITY, Vector3(8.09, 1.02, 0) - Hands.GRIP)   # 4 cm off that face: held back by a shelf
+	check("a hand a little off it is put on it", (carried.grip_at(off) * Hands.GRIP).is_equal_approx(Vector3(8.05, 1.02, 0)))
+	var far := Transform3D(Basis.IDENTITY, Vector3(8.3, 1, 0))
+	check("a hand not in it is left where it is", carried.grip_at(far) == far)
+	cup.free()
+
+
+func _go_to(thing: Node3D, to: Vector3, frames: int) -> void:
+	var from := thing.global_position
+	for i in frames:
+		thing.global_position = from.lerp(to, float(i + 1) / frames)
+		await _frames(1)
+
+
+func _cloth_checks() -> void:
+	var origin := Vector3(10, 2, 10)
+	var pattern := MeshInstance3D.new()
+	pattern.mesh = BoxMesh.new()
+	pattern.mesh.size = Vector3(0.5, 1.2, 0.08)   # the cloth hangs 5 cm in front of its back (Cloth.HANGS_OFF), and may go back that far
+	add_child(pattern)
+	pattern.global_position = origin + Vector3(0, 0, -0.04)
+	var cloth := Cloth.make(pattern, "curtain")
+	await _frames(72)
+	var hem := func() -> Vector3: return cloth.soft.get_point_transform(cloth._foot)
+	var rest: Vector3 = hem.call()
+	check("a curtain hangs still (hem %.3f m from straight down)" % cloth.out_of_place(), cloth.out_of_place() < 0.05)
+
+	# A hand comes at it from the front, at knee height, and pushes it back. It is the balls a hand you
+	# see carries (Hands.add_pusher), on a stand-in for that hand.
+	var palm := Node3D.new()
+	add_child(palm)
+	Hands.add_pusher(palm)
+	var low := origin + Vector3(0, -0.5, 0) - Hands.FINGERS
+	var hung := []
+	for i in cloth._columns * cloth._rows:
+		hung.append(cloth.soft.get_point_transform(i))
+	var moved := func() -> Array:   # how far back the point furthest back has gone, and how far forward the one furthest forward
+		var back := 0.0
+		var forward := 0.0
+		for i in hung.size():
+			var by: float = cloth.soft.get_point_transform(i).z - hung[i].z
+			back = minf(back, by)
+			forward = maxf(forward, by)
+		return [back, forward]
+	var through := func() -> int:   # points of the cloth in front of the fingers' ball, where that ball is
+		var ball := palm.global_position + Hands.FINGERS
+		var count := 0
+		for i in hung.size():
+			var at: Vector3 = cloth.soft.get_point_transform(i)
+			if at.z > ball.z and Vector2(at.x - ball.x, at.y - ball.y).length() < 0.04:
+				count += 1
+		return count
+	for i in 22:   # 1 cm a frame, from 20 cm in front to 2 cm behind where the cloth hangs: as far as a hand on a wall gets
+		palm.global_position = low + Vector3(0, 0, 0.2 - 0.01 * (i + 1))
+		await _frames(1)
+	await _frames(20)
+	var pressed: Array = moved.call()
+	check("a hand pressed on a curtain pushes it back to what it hangs in front of (%.3f m)" % pressed[0], pressed[0] < -0.02 and pressed[0] > -0.06)
+	check("and the cloth stays behind the hand (%d points in front of it)" % through.call(), through.call() == 0)
+	# A fast hand, 6 cm a frame, takes it along just the same.
+	palm.global_position = low + Vector3(0, 0, 0.34)
+	await _frames(60)
+	for i in 6:
+		palm.global_position = low + Vector3(0, 0, 0.34 - 0.06 * (i + 1))
+		await _frames(1)
+	await _frames(20)
+	check("a fast hand does not go through it either (%d points in front of it)" % through.call(), through.call() == 0 and moved.call()[0] < -0.02)
+	# Out through the window behind it, the hand leaves the curtain hanging where it was.
+	for i in 20:
+		palm.global_position = low + Vector3(0, 0, -0.02 - 0.01 * (i + 1))
+		await _frames(1)
+	await _frames(144)
+	pressed = moved.call()
+	check("a hand gone through the wall behind it leaves the curtain there (%.3f m back, %.3f m forward)" % pressed, pressed[0] > -0.07 and pressed[1] < 0.08)
+	# And back in through it, the hand comes out in front of the curtain: there is no room behind one for a hand.
+	for i in 40:
+		palm.global_position = low + Vector3(0, 0, -0.22 + 0.01 * (i + 1))
+		await _frames(1)
+	await _frames(40)
+	pressed = moved.call()
+	check("a hand come back in through the wall does not whip the curtain out (%.3f m forward)" % pressed[1], pressed[1] < 0.08)
+	palm.queue_free()
+	var swing := []
+	var furthest_back := 0.0
+	for i in 72 * 3:
+		await _frames(1)
+		swing.append(hem.call().distance_to(rest))
+		for point in cloth._columns * cloth._rows:
+			furthest_back = minf(furthest_back, cloth.soft.get_point_transform(point).z - origin.z)
+	check("swinging back, no point goes through what it hangs in front of (%.2f m)" % furthest_back, furthest_back > -0.10)
+	var late: float = swing.slice(72 * 2).max() - swing.slice(72 * 2).min()   # it may come to rest a little creased: what counts is that it has stopped
+	print("CLOTH hem from rest after 0.5 s %.3f, 1 s %.3f, 2 s %.3f; it moves %.3f in the third second" % [swing[36], swing[72], swing[143], late])
+	check("let go, it is still again within two seconds (moves %.3f m after)" % late, late < 0.01)
+	cloth.soft.queue_free()
+	pattern.queue_free()
+
+	# A curtain on a thin pattern, as the house has them. A hand laid on it and swept along the wall
+	# takes the curtain with it, as a hand rubbing cloth does.
+	var thin := MeshInstance3D.new()
+	thin.mesh = BoxMesh.new()
+	thin.mesh.size = Vector3(0.5, 1.2, 0.02)
+	add_child(thin)
+	thin.global_position = origin + Vector3(3, 0, -0.01)
+	cloth = Cloth.make(thin, "curtain")
+	await _frames(144)
+	var edge := (cloth._rows - 1) * cloth._columns   # the corner of the hem on the side the hand comes from
+	var edge_was := cloth.soft.get_point_transform(edge)
+	palm = Node3D.new()
+	add_child(palm)
+	palm.global_transform = Transform3D(Basis(Vector3.UP, -PI / 2.0), edge_was + Vector3(-0.3, 0.1, 0.5))   # its fingers point along the wall
+	Hands.add_pusher(palm)
+	await _go_to(palm, edge_was + Vector3(-0.3, 0.3, 0.02), 40)   # down onto the wall beside the curtain: 2 cm off the cloth
+	await _go_to(palm, edge_was + Vector3(0.1, 0.3, 0.02), 40)    # and along it
+	await _frames(10)
+	var out := 0.0
+	for i in cloth._columns * cloth._rows:
+		out = maxf(out, cloth.soft.get_point_transform(i).z - origin.z)
+	check("a hand run along the wall into a curtain gathers it, in folds by the wall (%.3f m out)" % out, out < 0.12)
+	await _go_to(palm, edge_was + Vector3(0.1, 0.3, 0.6), 20)   # and away
+	await _frames(144)
+	var aside := cloth.soft.get_point_transform(edge).x - edge_was.x
+	check("and takes it along: left there, its edge stays aside (%.2f m), its rings gathered (%.2f m)" % [aside, cloth._rings[0]], aside > 0.1 and cloth._rings[0] > 0.1)
+	palm.queue_free()
+	cloth.soft.queue_free()
+	thin.queue_free()
+
+
 # A knob facing +x, twisted by rolling the hand about that axis.
+# A button on the front of a prop turned a third of a turn, pushed in along the prop's own -z.
+func _button_checks() -> void:
+	var prop := Node3D.new()
+	prop.position = Vector3(5, 1, 0)
+	prop.rotation.y = TAU / 3
+	add_child(prop)
+	var part := MeshInstance3D.new()
+	part.mesh = BoxMesh.new()
+	(part.mesh as BoxMesh).size = Vector3.ONE * 0.04
+	prop.add_child(part)
+	var button := PushButton.new()
+	part.add_child(button)
+	button.build(Vector3(0, 0, -1))
+	var clicks := [0, 0]
+	button.pressed.connect(func(_hand): clicks[0] += 1)
+	button.let_up.connect(func(): clicks[1] += 1)
+	var out := prop.global_basis.z          # the way out of the button, in the world
+	var face := prop.global_position + out * 0.02
+	var tip := func(at: Vector3) -> void:
+		PushButton.fake_tips = [[at, at]]
+		await _frames(3)
+
+	await tip.call(face + out * 0.05)
+	check("a finger near a button doesn't move it", clicks[0] == 0 and is_zero_approx(button.depth))
+	await tip.call(face + out * 0.001)
+	check("a finger brushing a button moves it a little and doesn't click", clicks[0] == 0 and button.depth > 0.001 and button.depth < 0.008)
+	await tip.call(face - out * 0.02)
+	check("pushed home, it clicks once and stops at the end of its travel", clicks[0] == 1 and is_equal_approx(button.depth, button.travel))
+	check("the part itself went in", part.global_position.distance_to(prop.global_position - out * button.travel) < 0.0005)
+	await tip.call(face - out * 0.002)
+	await tip.call(face - out * 0.02)
+	check("half let out and pushed again, it doesn't click twice", clicks[0] == 1 and clicks[1] == 0)
+	await tip.call(face + out * 0.05)
+	check("let out, it comes back and says so", clicks[1] == 1 and is_zero_approx(button.depth))
+	await tip.call(face - out * 0.02)
+	check("and can be clicked again", clicks[0] == 2)
+	await tip.call(face - out * 0.02 + Vector3.UP * 0.05)
+	check("a finger beside it does nothing", is_zero_approx(button.depth))
+	await tip.call(face - out * 0.2)
+	check("nor does a hand reaching through from behind", is_zero_approx(button.depth))
+	button.stays = true
+	await tip.call(face + out * 0.05)
+	check("a button told to stay in, stays in", button.depth > button.travel * 0.8)
+	PushButton.fake_tips = []
+	prop.free()
+
+
+# What a lamp's behaviour reads from the app: the house, for House.light.
+class FakeApp extends Node:
+	var house := House.new()
+
+
+# A box mesh in a colour, as the house paints what it loads.
+func _painted(parent: Node, part_name: String, size: Vector3, at: Vector3, colour: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = part_name
+	mi.mesh = BoxMesh.new()
+	(mi.mesh as BoxMesh).size = size
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = colour
+	mi.set_surface_override_material(0, paint)
+	parent.add_child(mi)
+	mi.position = at
+	return mi
+
+
+# Behaviour "lamp", on two lamps built as a room's spec would make them: a ceiling lamp with a pull chain,
+# and a floor lamp with a push button and a shade. Fingertips are fake, as in the button checks.
+func _lamp_checks() -> void:
+	var app := FakeApp.new()
+	add_child(app)
+	var room := Node3D.new()
+	room.position = Vector3(8, 0, 0)
+	add_child(room)
+	var wall := _painted(room, "wall", Vector3(3, 2.4, 0.1), Vector3(0, 1.2, -2), Color(0.7, 0.6, 0.9))
+	var lit_wall := (wall.get_surface_override_material(0) as BaseMaterial3D).albedo_color
+
+	var ceiling := _painted(room, "ceiling lamp", Vector3(0.4, 0.14, 0.4), Vector3(0, 2.37, 0), Color(0.8, 0.8, 0.8))
+	var ball := _painted(ceiling, "moving pull chain", Vector3.ONE * 0.025, Vector3(0, -0.41, 0), Color(0.8, 0.65, 0.2))
+	var cord := _painted(ceiling, "moving pull chain cord", Vector3(0.003, 0.33, 0.003), Vector3(0, -0.23, 0), Color(0.8, 0.65, 0.2))
+	var chain := PushButton.new()
+	ball.add_child(chain)
+	chain.build(Vector3.DOWN, 0.045)
+	var lamp: Node3D = load("res://behaviours/lamp.gd").new()
+	lamp.set_meta("room", room)
+	add_child(lamp)
+	lamp.setup(ceiling, app)
+	check("a ceiling lamp starts on, and glows", lamp.on and lamp.lights_room and ceiling.material_override is ShaderMaterial)
+	check("its cord rides on the chain's ball", cord.get_parent() == ball)
+
+	var top := ball.global_position + Vector3.UP * 0.0125   # the top of the ball
+	var cord_was := cord.global_position
+	PushButton.fake_tips = [[top + Vector3.UP * 0.03, top + Vector3.UP * 0.03]]
+	await _frames(3)
+	check("a finger above the chain doesn't pull it", lamp.on and is_zero_approx(chain.depth))
+	PushButton.fake_tips = [[top + Vector3.DOWN * 0.045, top + Vector3.DOWN * 0.045]]
+	await _frames(3)
+	var dark := (wall.get_surface_override_material(0) as BaseMaterial3D).albedo_color
+	check("pulled down, the chain switches the lamp off and darkens the room", not lamp.on and ceiling.material_override == null and dark.v < lit_wall.v * 0.7)
+	check("and the chain goes down, cord and all (%.3f m)" % (cord_was.y - cord.global_position.y), cord_was.y - cord.global_position.y > 0.035)
+	PushButton.fake_tips = [[top + Vector3.UP * 0.05, top + Vector3.UP * 0.05]]
+	await _frames(3)
+	check("let go, it springs back up", is_zero_approx(chain.depth) and cord.global_position.is_equal_approx(cord_was) and not lamp.on)
+	PushButton.fake_tips = [[top + Vector3.DOWN * 0.045, top + Vector3.DOWN * 0.045]]
+	await _frames(3)
+	PushButton.fake_tips = []
+	await _frames(3)
+	check("pulled again, the lamp and the room light up", lamp.on and (wall.get_surface_override_material(0) as BaseMaterial3D).albedo_color.is_equal_approx(lit_wall))
+	app.house.light(room, false)   # as the room's light switch does
+	check("the room's lights switched off elsewhere put the ceiling lamp out too", not lamp.on and ceiling.material_override == null)
+	app.house.light(room, true)
+	check("and switched on, light it again", lamp.on and ceiling.material_override is ShaderMaterial)
+	lamp.hit(null, ceiling.global_position + Vector3(0.15, 0, 0), 3.0)
+	check("a thing thrown at the shade doesn't switch it", lamp.on)
+	lamp.hit(null, cord.global_position + Vector3(0.01, 0.1, 0), 3.0)
+	await _frames(3)
+	check("one thrown at the chain pulls it (%.3f m down)" % chain.depth, not lamp.on and chain.depth > 0.03)
+	lamp.hit(null, cord.global_position, 3.0)
+	check("and the same throw striking again doesn't pull it twice", not lamp.on)
+	await get_tree().create_timer(lamp.PULLED + 0.1).timeout
+	check("and the chain comes back up", is_zero_approx(chain.depth))
+	lamp.tidy()
+	check("tidied, the lamp is on and the room lit again", lamp.on and (wall.get_surface_override_material(0) as BaseMaterial3D).albedo_color.is_equal_approx(lit_wall))
+
+	var floor_lamp := _painted(room, "floor lamp", Vector3(0.05, 1.4, 0.05), Vector3(1, 0.7, 0), Color(0.4, 0.2, 0.4))
+	var shade := _painted(floor_lamp, "lamp shade", Vector3(0.4, 0.3, 0.4), Vector3(0, 0.6, 0), Color(0.6, 0.2, 0.1))
+	var knob := _painted(floor_lamp, "moving lamp button", Vector3(0.014, 0.024, 0.024), Vector3(0.032, 0.3, 0), Color(0.9, 0.3, 0.2))
+	var button := PushButton.new()
+	knob.add_child(button)
+	button.build(Vector3.LEFT, 0.008)
+	var other: Node3D = load("res://behaviours/lamp.gd").new()
+	other.set_meta("room", room)
+	add_child(other)
+	other.setup(floor_lamp, app)
+	check("a floor lamp starts off, and its shade is what glows", not other.on and other.glows == [shade])
+	var face := knob.global_position + Vector3.RIGHT * 0.007
+	PushButton.fake_tips = [[face + Vector3.LEFT * 0.008, face + Vector3.LEFT * 0.008]]
+	await _frames(3)
+	check("its button pressed, the shade glows and the stem doesn't", other.on and shade.material_override is ShaderMaterial and floor_lamp.material_override == null)
+	check("and the room's lights are left alone", lamp.on and (wall.get_surface_override_material(0) as BaseMaterial3D).albedo_color.is_equal_approx(lit_wall))
+	app.house.light(room, false)
+	check("the room going dark leaves a floor lamp lit", other.on and shade.material_override is ShaderMaterial)
+	app.house.light(room, true)
+	var glow := shade.material_override as ShaderMaterial
+	check("it glows in its own colour pushed toward lamplight", (glow.get_shader_parameter("colour") as Color).is_equal_approx(Color(0.6, 0.2, 0.1)))
+	PushButton.fake_tips = []
+	await _frames(3)
+	check("let go, it stays on", other.on)
+	other.tidy()
+	check("tidied, it is off again", not other.on and shade.material_override == null)
+	room.free()
+	lamp.free()
+	other.free()
+	app.house.free()
+	app.free()
+
+
+# A door in a doorway, as the build makes it: the gym's, loaded from the built gym (tools/build.py gym)
+# well away from everything else. A hand opens it by its knob, it latches when pushed shut, a shut door
+# stops a walking body and an open one lets it through, and its lock keeps it shut.
+func _door_checks() -> void:
+	if not ResourceLoader.exists("res://generated/gym/room.glb"):
+		print("DOOR checks skipped: the gym isn't built (python tools/build.py gym)")
+		return
+	var app := FakeApp.new()
+	add_child(app)
+	var house := app.house
+	house.position = Vector3(20, 0, 20)
+	add_child(house)
+	house._solids = Node3D.new()
+	house.add_child(house._solids)
+	house._load_room("gym", app)
+	await _frames(2)
+	var door: Door = null
+	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if h is Door:
+			door = h
+	check("the gym has a door with two knobs and a lock", door != null and door.knobs.size() == 2 and door.lock != null)
+	if door == null or door.lock == null:
+		return
+	check("it stops the body, thrown things swing it, and hands don't bump it (it turns out of their way)", door.body.collision_layer & Layers.DOORS != 0 and door.body.collision_layer & Layers.HINGED != 0 and door.body.collision_mask & Layers.HANDS == 0)
+	check("it starts shut and latched, and costs nothing standing so", absf(door.angle()) < 0.001 and door.body.freeze and not door.is_physics_processing())
+	var knob: Node3D = door.knobs.filter(func(k: Node3D) -> bool: return String(k.name).ends_with("knob"))[0]
+	var at: Vector3 = knob.global_position
+	var heard := []
+	door.shut.connect(func(): heard.append("shut"))
+	var round_to := func(degrees: float) -> Vector3:   # where the hand on the knob is with the door open that far
+		return door._pivot + Basis(door._axis, deg_to_rad(degrees)) * (at - door._pivot)
+
+	await _hold(at + Vector3(0, 0.3, 0), false, 2)
+	await _hold(at + Vector3(0, 0, -0.2), false, 2)
+	check("a hand beside the shut door, off its knob, doesn't take it", door.reach(at + Vector3(-0.3, 0, -0.05)) > door.within)
+	await _hold(at, true, 2)
+	check("a hand takes the door by its knob", door.holder == left_hand)
+	for i in 30:
+		await _hold(round_to.call(2.0 * (i + 1)), true, 1)
+	await _frames(15)
+	check("the door swings open with the hand, to %.0f degrees" % rad_to_deg(door.angle()), absf(rad_to_deg(door.angle()) - 60) < 5)
+	await _hold(round_to.call(170), true, 40)
+	check("it opens no further than its stop, is at %.0f" % rad_to_deg(door.angle()), rad_to_deg(door.angle()) < 103 and rad_to_deg(door.angle()) > 95)
+	await _hold(round_to.call(3), true, 50)
+	await _hold(round_to.call(3), false, 60)
+	check("pushed nearly shut and let go, it latches, is at %.1f" % rad_to_deg(door.angle()), absf(door.angle()) < 0.001 and door.body.freeze and heard == ["shut"])
+	await _hold(at + Vector3(0, 0, -0.4), false, 2)
+
+	# A body walking south at the doorway: the shut door stops it; open, it walks on into the alcove.
+	var walker := CharacterBody3D.new()
+	walker.collision_layer = 1 << 19   # the player's body, as XR Tools has it
+	walker.collision_mask = 1023
+	var capsule := CollisionShape3D.new()
+	capsule.shape = CapsuleShape3D.new()
+	capsule.shape.radius = 0.12
+	capsule.shape.height = 1.6
+	walker.add_child(capsule)
+	add_child(walker)
+	var start := Vector3(at.x - 0.3, 0.85, at.z - 0.6)
+	var walk := func(frames: int) -> void:
+		for i in frames:
+			await get_tree().physics_frame
+			walker.velocity = Vector3(0, 0, 1.2)
+			walker.move_and_slide()
+	walker.global_position = start
+	await walk.call(80)
+	var face := door.body.global_position.z   # the door's face toward the gym... and its hinge
+	check("a shut door stops the walking body (it is %.2f m short of the doorway's far side)" % (at.z + 0.1 - walker.global_position.z), walker.global_position.z < at.z + 0.05)
+	door.set_angle(deg_to_rad(95.0))
+	walker.global_position = start
+	await walk.call(80)
+	check("through an open one it walks on (%.2f m past the door)" % (walker.global_position.z - face), walker.global_position.z > face + 0.5)
+	walker.queue_free()
+
+	# The lock: a thumb-turn above the knob. Turned, it keeps the shut door shut; turned back, it opens.
+	door.set_angle(0.0)
+	await _frames(2)
+	var lock := door.lock
+	var turn_axis: Vector3 = ((lock.part.get_parent() as Node3D).global_basis * (lock._rest * lock.axis)).normalized()
+	var twist := func(degrees: float) -> void:
+		left_hand.global_basis = Basis.IDENTITY
+		await _hold(lock.part.global_position, true, 3)
+		left_hand.global_basis = Basis(turn_axis, deg_to_rad(degrees))
+		await _frames(3)
+		await _hold(lock.part.global_position, false, 2)
+		left_hand.global_basis = Basis.IDENTITY
+	left_hand.global_position = lock.part.global_position
+	check("a hand at the thumb-turn takes the thumb-turn, not the door", grabber.nearest(left_hand) == lock)
+	await twist.call(70)
+	check("the thumb-turn turns to locked (%.0f degrees)" % rad_to_deg(lock.angle), door.locked() and is_equal_approx(lock.angle, lock.high))
+	await _hold(at, true, 2)
+	check("the locked door's knob is still taken", door.holder == left_hand)
+	for i in 30:
+		await _hold(round_to.call(2.0 * (i + 1)), true, 1)
+	check("but the door stays shut (%.1f degrees)" % rad_to_deg(door.angle()), absf(door.angle()) < 0.001 and door.body.freeze)
+	await _hold(round_to.call(60), false, 2)
+	await _hold(at + Vector3(0, 0, -0.4), false, 2)
+	await twist.call(-70)
+	check("turned back, it is unlocked (%.0f degrees)" % rad_to_deg(lock.angle), not door.locked())
+	await _hold(at, true, 2)
+	for i in 20:
+		await _hold(round_to.call(2.0 * (i + 1)), true, 1)
+	await _frames(10)
+	check("and the door opens again (%.0f degrees)" % rad_to_deg(door.angle()), rad_to_deg(door.angle()) > 30)
+	await _hold(round_to.call(40), false, 2)
+	await _frames(200)   # let go swinging, it slows, and once still for half a second its body sleeps
+	check("left standing open, at rest, it does no work each frame (asleep %s, working %s, %d hands passing, turning %.4f)" % [door.body.sleeping, door.is_physics_processing(), door._passing.size(), door.body.angular_velocity.length()],
+			door.body.sleeping and not door.is_physics_processing())
+	var resting := door.angle()
+	door.body.apply_torque_impulse(door._axis * 0.3)   # a push
+	await _frames(5)
+	check("a push wakes it and it swings on (%.0f to %.0f degrees)" % [rad_to_deg(resting), rad_to_deg(door.angle())],
+			door.is_physics_processing() and door.angle() > resting + 0.02)
+	await twist.call(0)
+	lock.turn_to(lock.high)
+	door.tidy()
+	check("tidying shuts it and unlocks it", absf(door.angle()) < 0.001 and not door.locked())
+	await _drawer_checks(house)
+	await _wheel_checks()
+	house.queue_free()
+	app.queue_free()
+
+# The gym's chest of drawers, as the build makes it, with a block lying in its top drawer. A hand pulls
+# the drawer out by its front: the block rides along, and the drawer stops at its end. The block taken
+# out and dropped back in lies in it again, and the drawer pushed nearly shut closes and stays shut.
+func _drawer_checks(house: House) -> void:
+	var drawer: Slide = null
+	var block: Carried = null
+	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if h is Slide and h.part.name == "chest drawer 1":
+			drawer = h
+		elif h is Carried and h.looks and h.looks.name == "drawer block":
+			block = h
+	check("the gym has a chest of drawers with a block in the top one", drawer != null and block != null and block.seat == drawer)
+	if drawer == null or block == null:
+		return
+	check("a drawer starts shut and costs nothing standing so", absf(drawer.offset()) < 0.001 and drawer.body.freeze and not drawer.is_physics_processing())
+	check("it runs out most of the chest's depth (%.2f m)" % drawer.high, drawer.high > 0.25 and drawer.high < 0.4)
+	var heard := []
+	drawer.opened.connect(func(): heard.append("opened"))
+	drawer.shut.connect(func(): heard.append("shut"))
+	var axis: Vector3 = drawer._axis
+	var pull: Vector3 = drawer.part.global_position + axis * 0.03   # on its pull
+	var home := block.body.global_position
+	check("a hand on the chest's top, back from the drawer's front, doesn't take it", drawer.reach(pull - axis * 0.15 + Vector3(0, 0.12, 0)) > drawer.within)
+
+	await _hold(pull, true, 2)
+	check("a hand takes the drawer by its front", drawer.holder == left_hand)
+	for i in 20:
+		await _hold(pull + axis * 0.01 * (i + 1), true, 1)
+	await _frames(15)
+	check("the drawer follows the hand out, to %.2f m" % drawer.offset(), absf(drawer.offset() - 0.2) < 0.02)
+	check("the block in it rode along (%.2f m)" % (block.body.global_position - home).dot(axis), (block.body.global_position - home).distance_to(axis * drawer.offset()) < 0.01)
+	for i in 10:
+		await _hold(pull + axis * (0.2 + 0.05 * (i + 1)), true, 1)
+	await _frames(15)
+	check("it stops at its end, at %.3f m" % drawer.offset(), absf(drawer.offset() - drawer.high) < 0.01)
+	check("and knocked there", drawer._knocked)
+	check("the block is still in it", (block.body.global_position - home).distance_to(axis * drawer.offset()) < 0.01 and block.body.freeze)
+	await _hold(pull + axis * 0.7, false, 2)
+	check("opened was sent", heard == ["opened"])
+	await _frames(60)
+	check("left standing open, at rest, it does no work each frame (asleep %s, working %s, moving %.4f)" % [drawer.body.sleeping, drawer.is_physics_processing(), drawer.body.linear_velocity.length()],
+			drawer.body.sleeping and not drawer.is_physics_processing())
+
+	# Taken out of the drawer, and dropped back in: it lies in the drawer and rides along again.
+	var block_at := block.body.global_position
+	left_hand.global_position = block_at
+	check("a hand on the block takes the block, not the drawer", grabber.nearest(left_hand) == block)
+	await _hold(block_at, true, 2)
+	await _hold(block_at + Vector3(0, 0.15, 0), true, 20)
+	check("the block comes out of the drawer", block.seat == null and block.body.global_position.y > block_at.y + 0.1)
+	await _hold(block_at + Vector3(0, 0.1, 0), false, 60)
+	check("dropped back in, it lies in the drawer (%.3f m above where it was)" % (block.body.global_position.y - block_at.y), block.seat == drawer and absf(block.body.global_position.y - block_at.y) < 0.02)
+	var in_drawer := block.body.global_position - drawer.body.global_position
+	await _hold(pull + axis * drawer.offset() + Vector3(0, 0.3, 0), false, 2)
+
+	var front: Vector3 = drawer.part.global_position + axis * 0.03
+	await _hold(front, true, 2)
+	check("a hand takes the open drawer", drawer.holder == left_hand)
+	for i in 15:
+		await _hold(front - axis * (drawer.high - 0.01) * (i + 1) / 15.0, true, 1)
+	await _frames(20)
+	await _hold(front - axis * (drawer.high - 0.01), false, 60)
+	check("pushed nearly shut and let go, it shuts and stays (%.3f m)" % drawer.offset(), absf(drawer.offset()) < 0.001 and drawer.body.freeze and heard.back() == "shut")
+	check("the block went in with it, without jamming", (block.body.global_position - drawer.body.global_position).distance_to(in_drawer) < 0.01)
+	check("shut, it does no work each frame", not drawer.is_physics_processing())
+	drawer.set_offset(0.2)
+	get_tree().call_group(Holdable.GROUP, "tidy")
+	await _frames(2)
+	check("tidying shuts it and puts the block back", absf(drawer.offset()) < 0.001 and block.body.global_position.distance_to(home) < 0.001 and block.seat == drawer)
+	await _hold(pull + Vector3(0, 0.5, 0), false, 2)
+
+
+# A sliding panel 60 cm wide, as a closet door: it runs 50 cm sideways, on a prop turned by `turn`.
+func _slide_checks(turn: float) -> void:
+	var prop := Node3D.new()
+	add_child(prop)
+	prop.global_transform = Transform3D(Basis(Vector3.UP, turn), Vector3(-8, 1, 8))
+	var panel := MeshInstance3D.new()
+	panel.mesh = BoxMesh.new()
+	panel.mesh.size = Vector3(0.6, 1.0, 0.03)
+	prop.add_child(panel)
+	var slide := Slide.new()
+	panel.add_child(slide)
+	slide.build(Vector3.RIGHT, 0.5, 0.0, [], self)
+	var side: Vector3 = prop.global_basis * Vector3.RIGHT
+	var at := prop.global_position + prop.global_basis * Vector3(0, 0, 0.03)   # on its face
+	var label := " (prop turned %d)" % roundi(rad_to_deg(turn))
+	await _hold(at, true, 2)
+	check("a hand takes a sliding door anywhere on its face" + label, slide.holder == left_hand)
+	await _hold(at + side * 0.3 + prop.global_basis * Vector3(0, 0.2, 0.2), true, 40)   # off its line: only the part along it counts
+	check("it follows the hand along its line only, to %.2f m" % slide.offset() + label,
+			absf(slide.offset() - 0.3) < 0.02 and slide.body.global_position.distance_to(prop.global_position + side * slide.offset()) < 0.005)
+	check("the part you see went with it" + label, panel.global_position.distance_to(slide.body.global_position) < 0.005)
+	await _hold(at + side * 0.9, true, 40)
+	check("it runs no further than its end, is at %.3f" % slide.offset() + label, absf(slide.offset() - 0.5) < 0.01)
+	await _hold(at - side * 0.4, true, 40)
+	check("nor back past shut, is at %.3f" % slide.offset() + label, slide.offset() > -0.005)
+	await _hold(at + side * 0.25, true, 40)
+	for i in 4:   # a push at about 0.7 m/s, and let go: it runs on a little
+		await _hold(at + side * (0.25 + 0.01 * (i + 1)), true, 1)
+	await _hold(at + side * 0.29, false, 60)
+	check("let go moving, it runs on a little and stops, at %.2f" % slide.offset() + label, slide.offset() > 0.31 and slide.offset() < 0.45 and slide.body.linear_velocity.length() < 0.01)
+	slide.set_offset(0.02)
+	await _frames(40)
+	check("left nearly shut, it closes itself and stays" + label, absf(slide.offset()) < 0.001 and slide.body.freeze)
+	prop.queue_free()
+
+
+# A fan's blade 40 cm long that turns freely about its middle, on a prop turned by `turn`: lying flat
+# like a ceiling fan's, or stood on its edge like a wheel on a wall. A hand turns it, lets go, and it
+# spins on, slows and stops, and then does no work. A thrown thing sets it spinning again.
+func _spin_checks(turn: float) -> void:
+	var prop := Node3D.new()
+	add_child(prop)
+	prop.global_transform = Transform3D(Basis(Vector3.RIGHT, turn), Vector3(-8, 1.5, -8))
+	var wheel := MeshInstance3D.new()
+	wheel.mesh = BoxMesh.new()
+	wheel.mesh.size = Vector3(0.4, 0.03, 0.08)
+	prop.add_child(wheel)
+	var spin := Spin.new()
+	spin.drag = 2.0   # a stiff one, so the test is short
+	wheel.add_child(spin)
+	spin.build(Vector3.UP, Vector3.ZERO, self)
+	var heard := []
+	spin.spun.connect(func(how_fast: float): heard.append("spun %+.0f" % how_fast))
+	spin.stopped.connect(func(): heard.append("stopped"))
+	var label := " (prop turned %d)" % roundi(rad_to_deg(turn))
+	# A point near its end, `degrees` round counter-clockwise, a little in front of its face.
+	var rim := func(degrees: float) -> Vector3:
+		return prop.global_transform * (Basis(Vector3.UP, deg_to_rad(degrees)) * Vector3(0.18, 0.03, 0))
+	await _frames(10)   # adding its joint may wake it: a few still steps and it sleeps again
+	check("a still blade sleeps and does no work" + label, spin.body.sleeping and not spin.is_physics_processing())
+
+	await _hold(rim.call(0), true, 2)
+	check("a hand takes the blade by its end" + label, spin.holder == left_hand)
+	for i in 30:
+		await _hold(rim.call(3.0 * (i + 1)), true, 1)
+	await _frames(10)
+	check("it turns with the hand, to %.0f degrees" % rad_to_deg(spin.angle()) + label, absf(rad_to_deg(spin.angle()) - 90) < 5)
+	check("the part you see turned with it" + label, wheel.global_basis.is_equal_approx(prop.global_basis * Basis(Vector3.UP, spin.angle())) or
+			(wheel.global_basis * Vector3.RIGHT).distance_to(prop.global_basis * Basis(Vector3.UP, spin.angle()) * Vector3.RIGHT) < 0.02)
+	check("and turning it sent spun" + label, heard.size() == 1 and heard[0].begins_with("spun +"))
+	for i in 20:   # a quick turn, ten degrees a step (about 12 radians a second), and let go
+		await _hold(rim.call(90.0 + 10.0 * (i + 1)), true, 1)
+	await _hold(rim.call(290.0), false, 1)
+	check("let go turning, it spins on at the hand's speed (%.1f radians a second)" % spin.speed() + label, spin.speed() > 8.0 and spin.speed() < 16.0)
+	check("and sends spun with it: %s" % [heard] + label, heard.size() == 2 and heard[1].begins_with("spun +"))
+	_squeeze(left_hand, rim.call(0) + Vector3(0, 2, 0), false)   # the hand goes away
+	var was := spin.angle()
+	await _frames(36)
+	check("half a second later it is still turning, slower (%.1f)" % spin.speed() + label, spin.speed() > 1.0 and spin.speed() < 8.0 and spin.angle() > was + 1.0)
+	check("counting whole turns: %.1f turns so far" % (spin.angle() / TAU) + label, spin.angle() > TAU)
+	await _frames(200)
+	check("it comes to a stop: %s" % [heard] + label, heard.back() == "stopped" and absf(spin.speed()) < 0.01)
+	check("stopped, it sleeps and does no work each frame" + label, spin.body.sleeping and not spin.is_physics_processing())
+	spin.tidy()
+	check("tidying puts it back as it was built" + label, spin.angle() == 0.0 and not spin.is_physics_processing() and
+			(spin.body.global_basis * Vector3.RIGHT).distance_to(prop.global_basis * Vector3.RIGHT) < 0.001)
+
+	# A ball thrown at the side of the blade pushes it round.
+	var ball := RigidBody3D.new()
+	ball.collision_layer = Layers.ITEMS
+	ball.collision_mask = Layers.MOVING
+	ball.gravity_scale = 0.0
+	ball.mass = 1.0
+	ball.continuous_cd = true
+	var round_shape := CollisionShape3D.new()
+	round_shape.shape = SphereShape3D.new()
+	round_shape.shape.radius = 0.04
+	ball.add_child(round_shape)
+	add_child(ball)
+	var on_rim: Vector3 = prop.global_transform * Vector3(0.17, 0, 0)
+	var across: Vector3 = prop.global_basis * Vector3(0, 0, -1)   # the way its end goes counter-clockwise
+	ball.global_position = on_rim - across * 0.3
+	ball.linear_velocity = across * 4.0
+	was = spin.angle()
+	heard.clear()
+	await _frames(20)
+	check("a thrown thing sets it spinning (%.1f radians a second): %s" % [spin.speed(), heard] + label, spin.speed() > 0.5 and heard.size() == 1 and heard[0].begins_with("spun +"))
+	ball.queue_free()
+	await _frames(20)
+	check("the way it was pushed (%.0f degrees on)" % rad_to_deg(spin.angle() - was) + label, spin.angle() > was + 0.2)
+	spin.tidy()
+	prop.queue_free()
+
+
+# The gym's wheel on the west wall, as the build makes it: it ticks as it turns.
+func _wheel_checks() -> void:
+	var spin: Spin = null
+	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if h is Spin and h.part.name == "moving wheel":
+			spin = h
+	check("the gym has a wheel that spins, with a ratchet's click", spin != null and spin.click == "spin_click")
+	if spin == null:
+		return
+	await _frames(3)
+	check("it starts still, and costs nothing standing so", spin.body.sleeping and not spin.is_physics_processing())
+	var middle: Vector3 = spin.part.global_position
+	var axis: Vector3 = spin._axis
+	check("it turns about the line out of the wall", axis.is_equal_approx(Vector3.RIGHT))
+	var rim := func(degrees: float) -> Vector3:   # a point on its rim, a little in front of it
+		return middle + Basis(axis, deg_to_rad(degrees)) * Vector3(0, 0.18, 0) + axis * 0.03
+	await _hold(rim.call(0), true, 2)
+	check("a hand takes it by its rim", spin.holder == left_hand)
+	var clicks := spin._click_at
+	for i in 30:
+		await _hold(rim.call(-4.0 * (i + 1)), true, 1)
+	await _frames(10)
+	check("it turns with the hand, to %.0f degrees" % rad_to_deg(spin.angle()), absf(rad_to_deg(spin.angle()) + 120) < 6)
+	check("ticking past its teeth (%d)" % (clicks - spin._click_at), clicks - spin._click_at >= 3)
+	await _hold(rim.call(-120), false, 2)
+	await _hold(middle + Vector3(1, 0, 0), false, 2)
+	spin.tidy()
+
+
 func _knob_checks() -> void:
 	var at := Vector3(9, 1, 9)
 	var part := Node3D.new()
@@ -195,8 +859,42 @@ func _knob_checks() -> void:
 	roll.call(10)
 	_squeeze(left_hand, at, false)
 	check("let go early, it springs back", absf(part.rotation.x) < 0.01)
+	knob.high = deg_to_rad(90)   # a tap: between two stops it turns with the hand, half as far again
+	knob.low = 0.0
+	left_hand.global_basis = Basis.IDENTITY
+	_squeeze(left_hand, at, true)
+	roll.call(-25)
+	check("a knob at its stop stays", clicks == [1, -1] and knob.angle == 0.0)
+	roll.call(20)
+	check("between its stops a knob turns with the hand", absf(knob.angle - deg_to_rad(30)) < 0.01 and clicks.back() == 1)
+	roll.call(80)
+	check("it turns as far as its other stop and no further", is_equal_approx(knob.angle, knob.high))
+	roll.call(40)
+	check("and back the way it came", absf(knob.angle - deg_to_rad(60)) < 0.01 and clicks.back() == -1)
+	_squeeze(left_hand, at, false)
+	check("it stays where it is left", absf(part.rotation.x - deg_to_rad(60)) < 0.01)
 	left_hand.global_basis = Basis.IDENTITY
 	part.queue_free()
+
+	# An upright tap handle, taken with a level hand. The hand's own up is along the handle's axis,
+	# so only the turn of the whole hand can say how far it has turned.
+	var handle := Node3D.new()
+	add_child(handle)
+	handle.global_position = at + Vector3(0, 0, 1)   # clear of the knob above, which is still there this frame
+	var tap := Knob.new()
+	tap.axis = Vector3.UP
+	tap.low = 0.0
+	tap.high = deg_to_rad(90)
+	handle.add_child(tap)
+	_squeeze(left_hand, handle.global_position, true)
+	check("a hand takes the handle", tap.holder == left_hand)
+	for degrees in [40, 0]:
+		left_hand.global_basis = Basis(Vector3.UP, deg_to_rad(degrees))
+		tap._process(0.0)
+		check("an upright handle under a level hand turns to %d" % (degrees * 1.5), absf(tap.angle - deg_to_rad(degrees * 1.5)) < 0.01)
+	_squeeze(left_hand, handle.global_position, false)
+	left_hand.global_basis = Basis.IDENTITY
+	handle.queue_free()
 
 
 class HitListener extends Node:

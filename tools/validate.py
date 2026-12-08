@@ -88,10 +88,31 @@ def check_matter(p: Problems, where: str, thing: dict) -> None:
     p.need('mass' not in thing or (is_number(thing['mass']) and thing['mass'] > 0), where, '"mass" is kilograms')
 
 
+def check_vessel(p: Problems, where: str, thing: dict) -> None:
+    if 'vessel' in thing:
+        w = thing['vessel']
+        p.need(isinstance(w, dict) and set(w) <= {'mouth'} and is_point(w.get('mouth', [0, 0, 1])), where,
+               '"vessel" is {} for a mouth that faces up, or {"mouth": [x,y,z]}, the way it faces')
+
+
 def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) -> None:
     check_keys(p, where, prop, {'name', 'tag', 'source', 'fit', 'at'},
-               {'rot', 'colour', 'solid', 'closed', 'grow', 'split', 'behaviour', 'note', 'swings', 'material', 'mass'})
+               {'rot', 'colour', 'solid', 'closed', 'grow', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'mass', 'vessel', 'tap'})
     check_matter(p, where, prop)
+    check_vessel(p, where, prop)
+    if 'tap' in prop or prop.get('behaviour') == 'tap':
+        t = prop.get('tap')
+        p.need(isinstance(t, dict) and set(t) <= {'spout', 'basins', 'round', 'fills', 'drain'} and is_point(t.get('spout')) and isinstance(t.get('basins', []), list)
+               and all(is_box(box) for box in t.get('basins', [])) and isinstance(t.get('round', False), bool)
+               and all(is_number(t.get(k, 1)) and t.get(k, 1) > 0 for k in ('fills', 'drain')), where,
+               'a tap needs "tap": {"spout": [x,y,z], "basins": [[[x,y,z],[x,y,z]], ...]} ("basins" is optional, "round": true makes them oval, '
+               '"fills": seconds puts a plug in them, and "drain" is the share of their water that runs away each second with a drain lever turned over)')
+        lever = any(str(q.get('name', '')).startswith('moving drain') for q in prop.get('split', []) + prop.get('add', []))
+        p.need(not lever or (isinstance(t, dict) and 'fills' in t), where, 'a drain lever ("moving drain ...") pulls a plug: the tap needs "fills"')
+        p.need(not (isinstance(t, dict) and 'drain' in t) or lever, where, '"drain" is how fast a drain lever empties the basins: add a part named "moving drain ..." with a "knob"')
+        p.need(prop.get('behaviour') == 'tap', where, '"tap" goes with "behaviour": "tap"')
+        p.need(any(str(q.get('name', '')).startswith('moving tap') and 'turns' in q.get('knob', {}) for q in prop.get('split', []) + prop.get('add', [])),
+               where, 'a tap needs a part named "moving tap ..." with a "knob" that has "turns"')
     p.need(prop.get('swings', 'down') in ('down', 'up'), where, '"swings" must be "down" (it hangs) or "up" (it stands)')
     p.need(safe_name(prop.get('name')), where, 'name must be lower case letters, digits, spaces or dashes')
     p.need(prop.get('tag') in TAGS, where, f'tag must be one of {TAGS}')
@@ -122,35 +143,85 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         p.need(prop['behaviour'] in BEHAVIOURS, where, f'behaviour must be one of {BEHAVIOURS} (godot/behaviours/*.gd)')
     if 'grow' in prop:
         g = prop['grow']
-        p.need(isinstance(g, dict) and is_box(g.get('box')) and is_point(g.get('about')) and is_number(g.get('by')),
-               where, 'grow needs "box", "about" and "by"')
-    for part in prop.get('split', []):
-        pw = f'{where} split "{part.get("name")}"'
-        check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'pieces', 'project', 'colour', 'hinge', 'knob', 'loose', 'swings', 'cloth',
-                                           'material', 'mass', 'pivot', 'on', 'span'})
+        p.need(isinstance(g, dict) and is_box(g.get('box')) and is_point(g.get('about')) and (is_number(g.get('by')) or is_point(g.get('by'))),
+               where, 'grow needs "box", "about" and "by" (a number, or [x, y, z])')
+    names = [q.get('name') for q in prop.get('split', []) + prop.get('add', [])]
+    p.need(len(names) == len(set(names)), where, 'two parts have the same name')
+    for part in prop.get('add', []):
+        pw = f'{where} add "{part.get("name")}"'
+        check_keys(p, pw, part, {'name', 'shape', 'box', 'colour'}, {'axis', 'mark', 'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth',
+                                                                     'material', 'mass', 'pivot', 'on', 'span', 'vessel', 'rail', 'look', 'hole'})
+        p.need(part.get('shape') in ('box', 'round', 'ball', 'ring', 'star'), pw, 'shape must be "box", "round", "ball", "ring" or "star"')
+        p.need(HEX.match(str(part.get('colour'))), pw, 'colour must look like #A1B2C3')
+        p.need(('axis' in part) == (part.get('shape') in ('round', 'ring', 'star')) and ('axis' not in part or is_point(part['axis'])), pw,
+               'a "round", a "ring" or a "star" needs "axis" [x,y,z], the way its flat face looks; other shapes take none')
+        p.need('hole' not in part or (part.get('shape') == 'ring' and is_number(part['hole']) and 0 < part['hole'] < 1), pw,
+               '"hole" is how much of the width of a "ring" its hole takes, between 0 and 1')
+        p.need('mark' not in part or (part.get('shape') == 'round' and HEX.match(str(part['mark']))), pw, '"mark" is a colour, on a "round"')
+    for part in prop.get('split', []) + prop.get('add', []):
+        added = 'shape' in part
+        pw = f'{where} {"add" if added else "split"} "{part.get("name")}"'
+        if not added:
+            check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'pieces', 'project', 'colour', 'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth',
+                                               'material', 'mass', 'pivot', 'on', 'span', 'remove', 'vessel', 'rail', 'look'})
+            p.need(part.get('remove', True) is True and not ('remove' in part and set(part) & {'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth', 'colour', 'project'}),
+                   pw, '"remove": true takes the faces away, and goes with nothing but how to choose them')
         check_matter(p, pw, part)
-        p.need(all(key not in part for key in ('pivot', 'on', 'span')) or 'swings' in part, pw, '"pivot", "on" and "span" go with "swings"')
+        check_vessel(p, pw, part)
+        p.need('span' not in part or 'swings' in part, pw, '"span" goes with "swings"')
+        p.need('pivot' not in part or 'swings' in part or 'spin' in part, pw, '"pivot" goes with "swings" or "spin"')
         p.need('pivot' not in part or is_point(part['pivot']), pw, '"pivot" is a point [x,y,z]')
+        p.need('rail' not in part or (part.get('cloth') == 'rag' and is_box(part['rail'])), pw,
+               '"rail" is the box of the bar a "cloth": "rag" is folded over: [[x,y,z],[x,y,z]]')
         p.need('span' not in part or is_number(part['span']), pw, '"span" is degrees')
-        p.need('on' not in part or part['on'] in [q.get('name') for q in prop['split'] if 'swings' in q and q is not part], pw,
-               '"on" names another part of this prop that swings')
+        others = prop.get('split', []) + prop.get('add', [])
+        before = others[:others.index(part)] if part in others else []
+        p.need('on' not in part or part['on'] in [q.get('name') for q in others if q is not part and ('swings' in q or 'cloth' in part)]
+               or (not ('swings' in part or 'cloth' in part) and part['on'] in [q.get('name') for q in before if {'hinge', 'slide', 'spin'} & set(q)]), pw,
+               '"on" names another part of this prop: for cloth, any; for a part that swings, one that swings too; '
+               'for anything else, a part with a hinge, a slide or a spin listed before it, which it rides on')
         p.need(part.get('swings', 'down') in ('down', 'up'), pw, '"swings" must be "down" (it hangs) or "up" (it stands)')
         p.need(part.get('cloth', 'curtain') in ('curtain', 'rag'), pw, '"cloth" must be "curtain" (it stays hung) or "rag" (it comes off)')
-        p.need(sum(key in part for key in ('hinge', 'knob', 'loose', 'swings', 'cloth')) <= 1, pw,
-               'a part is one of: hinge, knob, loose, swings, cloth')
+        p.need('look' not in part or (part.get('cloth') == 'rag' and part['look'] == 'coat'), pw, '"look": "coat" goes on a "cloth": "rag"')
+        p.need(sum(key in part for key in ('hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth')) <= 1, pw,
+               'a part is one of: hinge, slide, spin, knob, button, loose, swings, cloth')
+        if 'button' in part:
+            k = part['button']
+            p.need(isinstance(k, dict) and set(k) <= {'push', 'travel'} and is_point(k.get('push')) and is_number(k.get('travel', 0.012)),
+                   pw, 'button needs "push" [x,y,z], the way it goes in ("travel" in metres is optional)')
+            p.need(str(part.get('name', '')).startswith('moving '), pw, 'a part with a button must be a "moving " part')
         p.need(not ('swings' in part or 'cloth' in part) or str(part.get('name', '')).startswith('moving '), pw,
                'a part that swings or is cloth must be a "moving " part')
         if 'knob' in part:
             k = part['knob']
-            p.need(isinstance(k, dict) and set(k) <= {'axis', 'detent'} and is_point(k.get('axis')) and is_number(k.get('detent', 30)),
-                   pw, 'knob needs "axis" [x,y,z] ("detent" degrees is optional)')
+            p.need(isinstance(k, dict) and set(k) <= {'axis', 'detent', 'turns', 'ticks'} and is_point(k.get('axis')) and is_number(k.get('detent', 30)),
+                   pw, 'knob needs "axis" [x,y,z] ("detent" degrees, "turns" and "ticks" are optional)')
+            turns = k.get('turns', [0, 0]) if isinstance(k, dict) else None
+            p.need(isinstance(turns, list) and len(turns) == 2 and all(is_number(t) for t in turns) and turns[0] <= 0 <= turns[1], pw,
+                   '"turns" is the two stops it turns between, in degrees, either side of where it starts: [0, 90]')
+            ticks = k.get('ticks', 1) if isinstance(k, dict) else None
+            p.need(isinstance(ticks, int) and not isinstance(ticks, bool) and ticks > 0 and ('ticks' not in k or 'turns' in k), pw,
+                   '"ticks" is how many even steps a knob with "turns" ticks at between its stops: a whole number above 0')
             p.need(str(part.get('name', '')).startswith('moving '), pw, 'a part with a knob must be a "moving " part')
         if 'hinge' in part:
             h = part['hinge']
-            p.need(isinstance(h, dict) and set(h) <= {'line', 'min', 'max'} and is_number(h.get('max')) and is_number(h.get('min', 0))
+            p.need(isinstance(h, dict) and set(h) <= {'line', 'min', 'max', 'door'} and is_number(h.get('max')) and is_number(h.get('min', 0))
+                   and is_number(h.get('door', 0)) and 0 <= h.get('door', 0) <= h['max']
                    and isinstance(h.get('line'), list) and len(h['line']) == 2 and all(is_point(q) for q in h['line']),
-                   pw, 'hinge needs "line" [[x,y,z],[x,y,z]] and "max" degrees ("min" is optional)')
+                   pw, 'hinge needs "line" [[x,y,z],[x,y,z]] and "max" degrees ("min" is optional; "door": degrees open at the start makes it a door that stops the body)')
             p.need(str(part.get('name', '')).startswith('moving '), pw, 'a part with a hinge must be a "moving " part')
+        if 'slide' in part:
+            k = part['slide']
+            p.need(isinstance(k, dict) and set(k) <= {'axis', 'max', 'inside'} and is_point(k.get('axis')) and any(k['axis'])
+                   and is_number(k.get('max')) and k['max'] > 0 and is_number(k.get('inside', 0)) and k.get('inside', 0) >= 0,
+                   pw, 'slide needs "axis" [x,y,z], the way it opens, and "max", how far in metres ("inside" in metres is optional)')
+            p.need(str(part.get('name', '')).startswith('moving '), pw, 'a part with a slide must be a "moving " part')
+        if 'spin' in part:
+            k = part['spin']
+            p.need(isinstance(k, dict) and set(k) <= {'axis', 'drag', 'click'} and is_point(k.get('axis')) and any(k['axis'])
+                   and is_number(k.get('drag', 0.5)) and k.get('drag', 0.5) >= 0 and isinstance(k.get('click', ''), str),
+                   pw, 'spin needs "axis" [x,y,z], the line it turns about ("drag", how quickly it slows, and "click", a sound name, are optional)')
+            p.need(str(part.get('name', '')).startswith('moving '), pw, 'a part that spins must be a "moving " part')
         p.need(safe_name(part.get('name')), pw, 'name must be lower case letters, digits, spaces or dashes')
         p.need(part.get('pieces', True) in (True, 'whole'), pw, '"pieces" is true (centre inside) or "whole" (wholly inside)')
         p.need(not part.get('pieces') or all(set(c) == {'box'} for c in part.get('any', [{'box': part.get('box')}])), pw,
@@ -158,6 +229,87 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         picks = part.get('any', [part])
         p.need(all(('box' in c and is_box(c['box'])) or ('swatch' in c and is_point(c['swatch'], 2)) for c in picks),
                pw, 'each choice needs a "box" or a "swatch"')
+        p.need(not added or is_box(part.get('box')), pw, 'an added part needs a "box" [[x,y,z],[x,y,z]] to fill')
+
+
+def check_door(p: Problems, where: str, op: dict, colours: dict) -> None:
+    d = op['door']
+    if not p.need(isinstance(d, dict), where, '"door" is {"hinge": ...} (docs/room-spec.md, "Doors")'):
+        return
+    check_keys(p, where + ' door', d, {'hinge'}, {'opens', 'max', 'start', 'lock', 'colour', 'knob', 'frame', 'frame_beyond', 'entrance'})
+    p.need(op.get('type') in ('square', 'arch'), where, 'a door goes in a "square" opening (flat top) or an "arch" (round top)')
+    along = ('west', 'east') if op.get('wall') in ('north', 'south') else ('south', 'north')
+    p.need(d.get('hinge') in along, where, f'on this wall the hinge is at one end: one of {along}')
+    p.need(d.get('opens', 'in') in ('in', 'out'), where, '"opens" is "in" (into this room) or "out" (into the room beyond)')
+    most = d.get('max', 100)
+    p.need(is_number(most) and 0 < most <= 160, where, '"max" is how far it opens, in degrees, up to 160: further and it would go through the wall')
+    p.need(is_number(d.get('start', 0)) and 0 <= d.get('start', 0) <= (most if is_number(most) else 160), where, '"start" is how far open it stands at the start, between 0 and "max"')
+    p.need(isinstance(d.get('lock', False), bool), where, '"lock" is true or false')
+    p.need(isinstance(d.get('entrance', False), bool), where, '"entrance" is true for the way into the house (the front door), or left out')
+    p.need('sill' not in op, where, 'a door hangs in a doorway at floor level: no "sill"')
+    for key, default in (('colour', 'door'), ('knob', 'knob'), ('frame', 'skirting'), ('frame_beyond', d.get('frame', 'skirting'))):
+        p.need(d.get(key, default) in colours, where, f'the door\'s "{key}" is "{d.get(key, default)}", which is not one of the room\'s "colours" (add it, or name another)')
+    p.need(is_number(op.get('width')) and 0.6 <= op['width'] <= 1.2 and is_number(op.get('height')) and op['height'] >= 1.9, where,
+           'a doorway with a door is 0.6 to 1.2 m wide and at least 1.9 m high')
+
+
+def wall_line(spec: dict, op: dict):
+    """Where an opening is in the house: the axis its wall runs across, the wall's inside face, its two ends
+    along the wall, the height of its bottom (the floor, or a doorway's sill up a step), and which way is out of the room."""
+    ox, oy, oz = (list(spec.get('offset', [0, 0])) + [0])[:3]
+    if op.get('type') != 'window':   # a window's sill is its own business: it is not a way through
+        oz += op.get('sill', 0)
+    width, depth = spec['size']
+    a0 = op['from']
+    if op['wall'] in ('south', 'north'):
+        return 'y', oy + (0 if op['wall'] == 'south' else depth), ox + a0, ox + a0 + op['width'], oz, -1 if op['wall'] == 'south' else 1
+    return 'x', ox + (0 if op['wall'] == 'west' else width), oy + a0, oy + a0 + op['width'], oz, -1 if op['wall'] == 'west' else 1
+
+
+def meeting(name: str, spec: dict, op: dict, specs: dict) -> list:
+    """The openings in other rooms that this one meets, through the two walls back to back: [(room, opening), ...]."""
+    axis, face, b0, b1, z, way = wall_line(spec, op)
+    found = []
+    for other, o in specs.items():
+        for q in o.get('openings', []) if other != name else []:
+            if q.get('type') == 'window':
+                continue
+            axis2, face2, c0, c1, z2, way2 = wall_line(o, q)
+            apart = (face2 - face) * way - spec['wall_thickness'] - o['wall_thickness']
+            if axis2 == axis and way2 == -way and abs(z2 - z) < 0.01 and abs(apart) < 0.02 and min(b1, c1) > max(b0, c0):
+                found.append((other, q))
+    return found
+
+
+def check_neighbours(rooms: list[str]) -> Problems:
+    """An opening into a built room ("open") must meet one of the same shape and size in that room, through
+    the two walls back to back. A door's opening must have one at all: the door is built in the doorway."""
+    p = Problems()
+    specs = {}
+    house = json.loads((ROOT / 'house.json').read_text(encoding='utf-8'))['rooms']   # the gym stands alone, apart from the house
+    for d in (ROOMS / room for room in house):
+        try:
+            specs[d.name] = json.loads((d / 'spec.json').read_text(encoding='utf-8'))
+        except (OSError, json.JSONDecodeError):
+            continue
+    for name in rooms:
+        spec = specs.get(name)
+        if not spec:
+            continue
+        try:
+            for op in spec['openings']:
+                if op['type'] == 'window' or not op.get('open'):
+                    continue
+                found = meeting(name, spec, op, specs)
+                where = f'rooms/{name}/spec.json opening "{op["name"]}"'
+                for other, q in found:
+                    p.need('door' not in op or 'door' not in q, where, f'{other} has a door in this doorway too ("{q["name"]}"): only one room declares it')
+                    p.need(abs(q['width'] - op['width']) < 0.005 and abs(q['height'] - op['height']) < 0.005 and q['type'] == op['type'], where,
+                           f'its match in {other}, "{q["name"]}", is a {q["width"]} x {q["height"]} {q["type"]}; this is a {op["width"]} x {op["height"]} {op["type"]}')
+                p.need(found or 'door' not in op, where, 'a door into a built room needs a matching opening in that room\'s wall')
+        except (KeyError, TypeError, ValueError):
+            continue   # check_room has said what is wrong with it
+    return p
 
 
 def check_room(name: str, models: dict) -> Problems:
@@ -172,7 +324,7 @@ def check_room(name: str, models: dict) -> Problems:
         return p
     where = f'rooms/{name}/spec.json'
     check_keys(p, where, spec, {'room', 'size', 'ceiling', 'wall_thickness', 'skirting', 'colours', 'openings', 'props', 'cameras', 'checks'},
-               {'about', 'offset', 'floor_tiles', 'textures', 'boxes', 'cupboards'})
+               {'about', 'offset', 'floor_tiles', 'textures', 'boxes', 'cupboards', 'railings', 'stairs', 'floor_holes', 'outdoors'})
     p.need(spec.get('room') == name, where, f'"room" must be "{name}", the folder name')
     p.need(is_point(spec.get('size'), 2), where, 'size is [width east-west, depth north-south] in metres')
     p.need(is_number(spec.get('ceiling')), where, 'ceiling is a height in metres')
@@ -185,10 +337,71 @@ def check_room(name: str, models: dict) -> Problems:
         p.need(HEX.match(str(v)), where, f'colour "{k}" must look like #A1B2C3')
     for op in spec.get('openings', []):
         ow = f'{where} opening "{op.get("name")}"'
-        check_keys(p, ow, op, {'name', 'wall', 'type', 'from', 'width', 'height'}, {'sill', 'open'})
+        check_keys(p, ow, op, {'name', 'wall', 'type', 'from', 'width', 'height'}, {'sill', 'open', 'door', 'backdrop'})
         p.need(op.get('wall') in WALLS, ow, f'wall must be one of {WALLS}')
-        p.need(op.get('type') in ('window', 'arch'), ow, 'type is "window" or "arch"')
+        p.need(op.get('type') in ('window', 'arch', 'square'), ow, 'type is "window", "arch" or "square"')
         p.need(op.get('type') != 'window' or 'sill' in op, ow, 'a window needs a "sill" height')
+        if 'door' in op:
+            check_door(p, ow, op, colours)
+        if 'backdrop' in op:
+            p.need(op['backdrop'] in colours and op.get('type') in ('arch', 'square') and not op.get('open'), ow,
+                   '"backdrop" is one of the room\'s "colours", for an arch or square opening into nothing yet: not with "open"')
+        p.need(is_number(op.get('sill', 0)) and op.get('sill', 0) >= 0, ow, '"sill" is a height in metres: for a window, its bottom; for a doorway up a step, how high its floor is')
+        if 'outdoors' in spec and op.get('type') == 'window':
+            p.need('trim' in colours, ow, 'an outdoor room\'s windows have white frames: colours needs "trim"')
+    def on_floor(v) -> bool:   # [[x, y], [x, y]], low corner first, inside the room
+        return (isinstance(v, list) and len(v) == 2 and all(is_point(c, 2) for c in v) and is_point(spec.get('size'), 2)
+                and all(0 <= v[0][i] < v[1][i] <= spec['size'][i] for i in range(2)))
+    for hole in spec.get('floor_holes', []) if isinstance(spec.get('floor_holes', []), list) else [None]:
+        p.need(on_floor(hole), where, 'each of floor_holes is [[x, y], [x, y]], low corner first, inside the room')
+    for s in spec.get('stairs', []):
+        sw = f'{where} stairs "{s.get("name")}"'
+        check_keys(p, sw, s, {'name', 'box', 'up', 'rise', 'steps'}, {'colour'})
+        p.need(s.get('colour', 'floor') in colours, sw, '"colour" paints the whole flight in one of the room\'s colours')
+        ok = p.need(on_floor(s.get('box')), sw, 'box is the flight\'s footprint on the floor: [[x, y], [x, y]], low corner first, inside the room')
+        ok &= p.need(s.get('up') in WALLS, sw, f'"up" is the wall it climbs toward: one of {WALLS}')
+        ok &= p.need(is_number(s.get('rise')) and s['rise'] > 0, sw, 'rise is how high it climbs, in metres: 2.74 to the floor above')
+        ok &= p.need(isinstance(s.get('steps'), int) and s['steps'] >= 2, sw, 'steps is how many risers it has: about one for every 0.2 m of rise')
+        if ok:
+            run = s['box'][1][1 if s['up'] in ('north', 'south') else 0] - s['box'][0][1 if s['up'] in ('north', 'south') else 0]
+            p.need(s['rise'] / s['steps'] <= 0.9 * run / (s['steps'] - 1), sw,
+                   'too steep: the body walks up slopes of up to 42 degrees. Give the flight more length, or more steps')
+    if 'outdoors' in spec:
+        o = spec['outdoors']
+        ow = f'{where} outdoors'
+        if p.need(isinstance(o, dict), ow, 'is {"walls": [...], "sky": "<picture>", "radius": metres} (docs/room-spec.md, "Outdoors")'):
+            check_keys(p, ow, o, {'walls', 'sky', 'radius'}, {'house', 'roofs', 'view'})
+            if 'view' in o:
+                v, (w, d) = o['view'], spec.get('size', [0, 0])
+                ok = isinstance(v, list) and len(v) == 2 and all(is_point(c, 2) for c in v)
+                ok = ok and v[0][0] <= 0 and v[0][1] <= 0 and v[1][0] >= w and v[1][1] >= d
+                past = {'west': ok and v[0][0] < 0, 'south': ok and v[0][1] < 0, 'east': ok and v[1][0] > w, 'north': ok and v[1][1] > d}
+                p.need(ok and not any(past[wall] for wall in o.get('walls', []) if wall in past), ow,
+                       '"view" is where an eye can be, [[x, y], [x, y]], low corner first: the room and more, but not past the house walls in "walls"')
+            p.need(isinstance(o.get('walls'), list) and all(w in WALLS for w in o.get('walls', [])), ow, f'"walls" lists the house walls seen from here: some of {WALLS}')
+            p.need(local_asset(ROOMS / name, o.get('sky'), {'.png', '.jpg', '.jpeg', '.webp'}), ow, f'"sky" is a picture in rooms/{name}/')
+            p.need(is_number(o.get('radius')) and o.get('radius', 0) > max(spec.get('size', [0, 0])), ow, '"radius" is how far off the sky is, in metres: more than the room is wide')
+            p.need(isinstance(o.get('house', []), list) and all(isinstance(h, list) and len(h) == 2 and all(is_point(c, 2) for c in h) and h[0][0] < h[1][0] and h[0][1] < h[1][1]
+                                                               for h in o.get('house', [])), ow, '"house" is where the house stands, with no ground: [[[x, y], [x, y]], ...], low corner first')
+            for r in o.get('roofs', []) if isinstance(o.get('roofs', []), list) else [None]:
+                ok = isinstance(r, dict)
+                if ok:
+                    check_keys(p, ow + ' roof', r, {'name', 'box', 'eave', 'ridge', 'colour'}, {'ends'})
+                    ok = (safe_name(r.get('name')) and is_point(r.get('box', [None])[0], 2) and is_point(r.get('box', [None, None])[-1], 2) and len(r.get('box', [])) == 2
+                          and is_number(r.get('eave')) and is_number(r.get('ridge')) and r.get('ridge', 0) > r.get('eave', 0)
+                          and r.get('colour') in colours and r.get('ends', 'wall') in colours)
+                p.need(ok, ow, 'each roof is {"name", "box": [[x, y], [x, y]], "eave": height, "ridge": a higher height, "colour"} ("ends" is the gables\' colour)')
+    for r in spec.get('railings', []):
+        rw = f'{where} railing "{r.get("name")}"'
+        check_keys(p, rw, r, {'name', 'from', 'to'}, {'height'})
+        p.need(is_point(r.get('from'), 3) and is_point(r.get('to'), 3), rw, '"from" and "to" are the two ends of its foot: [x, y, z] in metres')
+        p.need('railing' in colours, rw, 'colours needs "railing"')
+    for b in spec.get('boxes', []):
+        if 'dots' in b:
+            d = b['dots']
+            p.need(isinstance(d, dict) and set(d) == {'step', 'size', 'colour'} and is_number(d['step']) and is_number(d['size'])
+                   and 0 < d['size'] < d['step'] and HEX.match(str(d['colour'])), f'{where} box "{b.get("name")}"',
+                   '"dots" is {"step": m, "size": m, "colour": "#A1B2C3"}, each dot smaller than the step between them')
     for tex, file in spec.get('textures', {}).items():
         p.need(local_asset(ROOMS / name, file, {'.png', '.jpg', '.jpeg', '.webp'}), where,
                f'texture "{tex}" must be an image file inside its room')
@@ -204,6 +417,22 @@ def check_room(name: str, models: dict) -> Problems:
                 p.need(fitted.get('face') in WALLS, fw, 'face must name a wall direction')
                 doors = fitted.get('doors', 0)
                 p.need(type(doors) is int and doors >= 0, fw, 'doors must be a non-negative count')
+    for c in spec.get('cupboards', []):
+        cw = f'{where} cupboard "{c.get("name")}"'
+        check_keys(p, cw, c, {'name', 'box', 'face'}, {'doors', 'drawers', 'closet', 'colours'})
+        for k, v in c.get('colours', {}).items():
+            p.need(k in ('cabinet', 'kick', 'door', 'knob') and v in colours, cw,
+                   f'"colours" repaints its "cabinet", "kick", "door" or "knob" in another of the room\'s colours; "{k}": "{v}" is not one')
+        p.need(is_box(c.get('box')) and c.get('face') in WALLS, cw, 'a cupboard needs a "box" [[x,y,z],[x,y,z]] and a "face": the side its doors are on')
+        for key in ('doors', 'drawers'):
+            p.need(isinstance(c.get(key, 0), int) and c.get(key, 0) >= 0, cw, f'"{key}" is how many: 0, 1, 2...')
+        if is_box(c.get('box')) and isinstance(c.get('doors', 0), int) and isinstance(c.get('drawers', 0), int) and c.get('drawers', 0) > 0:
+            (_, _, z0), (_, _, z1) = c['box']
+            face = z1 - z0 - 0.05 - (0.10 if z0 < 0.05 else 0.0)   # the front, inside its margins and above a kick board
+            if c.get('doors', 0):
+                p.need(face - 0.16 * c['drawers'] >= 0.15, cw, f'{c["drawers"]} drawers of 16 cm leave no room for the doors below them: make it taller, or have fewer drawers')
+            else:
+                p.need(face / c['drawers'] >= 0.08, cw, f'{c["drawers"]} drawers are each under 8 cm tall: make it taller, or have fewer drawers')
     names = [x.get('name') for key in ('props', 'boxes', 'cupboards') for x in spec.get(key, [])]
     for n in {n for n in names if names.count(n) > 1}:
         p.append(f'{where}: two props are called "{n}"')
@@ -214,8 +443,9 @@ def check_room(name: str, models: dict) -> Problems:
         p.need(set(cam) == {'name', 'eye', 'look'} and is_point(cam['eye']) and is_point(cam['look']),
                f'{where} camera "{cam.get("name")}"', 'needs "name", "eye" [x,y,z] and "look" [x,y,z]')
     checks = spec.get('checks', {})
-    for prop_name in checks.get('sizes', {}):
-        p.need(prop_name in names, where, f'checks.sizes names "{prop_name}", which is not a prop')
+    for key in ('sizes', 'whole'):
+        for prop_name in checks.get(key, {}):
+            p.need(prop_name in names, where, f'checks.{key} names "{prop_name}", which is not a prop')
     return p
 
 
@@ -223,8 +453,10 @@ def main(rooms: list[str]) -> int:
     problems = Problems()
     check_models(problems)
     models = load_models()
-    for room in rooms or sorted(d.name for d in ROOMS.iterdir() if (d / 'spec.json').exists()):
+    rooms = rooms or sorted(d.name for d in ROOMS.iterdir() if (d / 'spec.json').exists())
+    for room in rooms:
         problems += check_room(room, models)
+    problems += check_neighbours(rooms)
     for line in problems:
         print('PROBLEM', line)
     print('specs ok' if not problems else f'{len(problems)} problem(s)')

@@ -31,6 +31,12 @@ def check_sizes(spec: dict, report: dict) -> list[str]:
             v = size['xyz'.index(axis)]
             if not lo <= v <= hi:
                 problems.append('%s is %.2f m along %s, should be %.2f-%.2f' % (name, v, axis, lo, hi))
+    for name, axes in spec['checks'].get('whole', {}).items():   # a prop with all its added parts: a tub drawn round a tap rose
+        size = report['props'][name].get('whole', report['props'][name]['size'])
+        for axis, (lo, hi) in axes.items():
+            v = size['xyz'.index(axis)]
+            if not lo <= v <= hi:
+                problems.append('%s with its parts is %.2f m along %s, should be %.2f-%.2f' % (name, v, axis, lo, hi))
     for name, (lo, hi) in spec['checks'].get('tops', {}).items():   # how high a thing's top is off the floor
         r = report['props'][name]
         top = r['at'][2] + r['size'][2]
@@ -83,6 +89,12 @@ def check_shots(built: Path, approved: Path) -> list[str]:
     return problems
 
 
+def approve_shot(shot: Path, approved: Path) -> None:
+    """Copy a shot into the approved set as its pixels only, without the notes a renderer writes into a
+    PNG (Blender puts the local path of the .blend there)."""
+    (approved / shot.name).write_bytes(public_png(shot.read_bytes()))
+
+
 def main(room: str, approve: bool) -> int:
     spec = json.loads((ROOMS / room / 'spec.json').read_text(encoding='utf-8'))
     report = json.loads((OUT / 'rooms' / room / 'report.json').read_text(encoding='utf-8'))
@@ -92,7 +104,7 @@ def main(room: str, approve: bool) -> int:
     if approve:
         approved.mkdir(exist_ok=True)
         for shot in built.glob('*.png'):
-            (approved / shot.name).write_bytes(public_png(shot.read_bytes()))
+            approve_shot(shot, approved)
         print('APPROVED the new shots of', room)
     else:
         problems += check_shots(built, approved)

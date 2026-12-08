@@ -18,9 +18,15 @@ var part: Node3D             # what moves, and what the hand you see locks onto.
 var within := 0.08           # how near a hand must be to take it, metres
 var enabled := true
 var priority := 0            # where several things are in reach, the highest is taken; then the nearest
+var locks_hand := true       # the hand you see locks onto the part. False for what the hand carries along instead (cloth)
 var measure: Callable        # optional: a behaviour's own reach, (point) -> metres, used in place of reach()
 var allowed: Callable        # optional: a behaviour's own rule, (hand) -> bool, on top of can_take()
 var holder: XRController3D   # the hand holding it, or null. Only the Grabber sets this
+var _passing := []           # hands you see that hold it, or let go and are not yet clear: they don't push it
+var _frame: Node3D          # far_from's ball round what reach() measures to: the node it is in,
+var _centre: Vector3        # its middle in that node's space,
+var _radius := -1.0         # its radius in metres (-1: not measured yet),
+var _scale := 1.0           # and how much that node enlarges, at most: reach() measures in its units
 
 
 func _enter_tree() -> void:
@@ -32,9 +38,80 @@ func _enter_tree() -> void:
 # How far a point in the world is from this thing. The default measures to the box around the part's
 # mesh, in the part's own frame, so a turned or moved prop works the same. Override for other shapes.
 func reach(point: Vector3) -> float:
+	return box_reach(point)
+
+
+# How far a point is from the box around the part's mesh, whatever reach() a kind uses for taking it.
+func box_reach(point: Vector3) -> float:
 	var local := part.global_transform.affine_inverse() * point
 	var box := (part as MeshInstance3D).mesh.get_aabb() if part is MeshInstance3D else AABB()
 	return local.distance_to(local.clamp(box.position, box.end))
+
+
+# The node and the box that reach() measures to, in that node's own space. far_from uses them.
+# A kind that measures to something else overrides these, or far_from itself: a kind that
+# overrides reach() must say here what it measures to, or the Grabber may skip it.
+func _reach_frame() -> Node3D:
+	return part
+
+
+func _reach_box() -> AABB:
+	return (part as MeshInstance3D).mesh.get_aabb() if part is MeshInstance3D else AABB()
+
+
+# A quick first test for the Grabber, which looks at every holdable in the house for each open hand,
+# every frame. True when every point within `spread` metres of `point` is surely out of reach: further
+# than `within` from everything reach() measures to. It measures to a ball round that box, which costs
+# far less than reach(). It never says true for a thing a hand could take, so grabbing is unchanged.
+# A behaviour's own `measure` could be anything, so a thing with one is always measured.
+func far_from(point: Vector3, spread: float) -> bool:
+	if _radius < 0.0:   # measured once: a part's box and scale don't change
+		_frame = _reach_frame()
+		if _frame == null:
+			return false
+		var box := _reach_box()
+		var s := _frame.global_transform.basis.get_scale().abs()
+		_scale = maxf(maxf(s.x, maxf(s.y, s.z)), 1.0)
+		_centre = box.get_center()
+		_radius = box.size.length() * 0.5 * _scale
+	if measure.is_valid():
+		return false
+	return point.distance_to(_frame.global_transform * _centre) - _radius - spread >= within * _scale
+
+
+# For RoomView (lib/room_view.gd), which draws each room only while it can be seen and lets far rooms
+# rest. A kind that can leave its room (a loose thing, a rag) says so with roams(). Then it is drawn
+# with the room it lies in now, always drawn while in a hand or on the move, and never rests once
+# moved. A kind on a joint or a rail stays in its room and needs none of this.
+func roams() -> bool:
+	return false
+
+
+# What is seen of it: the node whose meshes draw it. RoomView asks only a thing that roams.
+func seen() -> Node3D:
+	return part
+
+
+# Where it is now, in the world.
+func where() -> Vector3:
+	return part.global_position
+
+
+# Where it will be in `seconds`, going as it goes now: a thing in flight wakes the room it is flying into.
+func heading(_seconds: float) -> Vector3:
+	return where()
+
+
+# Whether it lies still: not in a hand, and not flying, falling or rolling. RoomView also watches
+# where() for a while before it counts a thing as at rest.
+func lies_still() -> bool:
+	return holder == null
+
+
+# Whether the thing is within `near` of a point in the world: what the fingers of the hand that
+# holds it shut on (lib/finger_wrap.gd). The default is that same box.
+func touches(point: Vector3, near: float) -> bool:
+	return reach(point) < near
 
 
 # Tell whatever owns a physics body that it was struck: `by` what, where in the world, how fast in
@@ -53,6 +130,34 @@ static func strike(collider: Node, by: Node3D, at: Vector3, speed: float) -> voi
 				behaviour.hit(by, at, speed)
 			return
 		prop = prop.get_parent()
+
+
+# Where the hand you see sits on this thing when it takes it, given where the hand is now. Loose
+# things put it on their outside (a cup is held, not worn). The default: just where it is.
+func grip_at(hand: Transform3D) -> Transform3D:
+	return hand
+
+
+# The hand you see is locked onto the thing it holds, so it must not also push it: a kind whose body
+# hands can push (a door, a leaf) calls this when taken...
+func let_pass(c: XRController3D, body: PhysicsBody3D) -> void:
+	var seen := Hands.collision_hand(c)
+	if seen and not seen in _passing:
+		_passing.append(seen)
+		body.add_collision_exception_with(seen)
+		seen.add_collision_exception_with(body)
+
+
+# ...and this every physics step. A hand that has let go is still touching the thing: it goes on
+# passing through until it is clear, or drawing the hand back would drag the thing with it. Clear means
+# clear of the whole part, not only of where it is taken (a door is taken by its knobs).
+func clear_passed(body: PhysicsBody3D) -> void:
+	for seen: XRToolsCollisionHand in _passing.duplicate():
+		var c := seen.get_parent() as XRController3D
+		if c != holder and box_reach(seen.global_position) > 0.08 and box_reach(c.global_position) > 0.08:
+			_passing.erase(seen)
+			body.remove_collision_exception_with(seen)
+			seen.remove_collision_exception_with(body)
 
 
 # "Tidy the room" in the menu: back to where it started. Each kind says how.

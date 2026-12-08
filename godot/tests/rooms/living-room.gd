@@ -1,0 +1,325 @@
+# The living room's own test, run by tests/test_house.gd (see README.md here): the piano's keys and lid,
+# the standing lamp's pull chain, the photos and the poker, the light switch, the mantel clock and the bay
+# curtains, then "Tidy the room" puts it all back.
+extends RefCounted
+
+const ROOM := "living-room"
+
+
+func run(t: Node) -> void:
+	await _piano(t)
+	await _lamp(t)
+	await _poker_and_photos(t)
+	await _switch(t)
+	_clock(t)
+	await _curtains(t)
+	await _tidy(t)
+
+
+func _piano(t: Node) -> void:
+	var piano: Node = _mine(t, "piano")
+	t.check("the piano has its behaviour, with 88 keys", piano != null and piano.midi.size() == 88)
+	if piano == null:
+		return
+	var lid: Hinge = t._holdable("moving piano lid", ROOM)
+	t.check("the piano has a lid over its keys, standing open (%.0f degrees)" % (rad_to_deg(lid.angle()) if lid else 0.0),
+			lid != null and absf(rad_to_deg(lid.angle()) - 92) < 3)
+	var c4: int = piano.midi.find(60)
+	var c_sharp: int = piano.midi.find(61)
+	t.check("its white keys run A0 to C8, middle C the 24th, and C sharp is a black key",
+			piano.midi[0] == 21 and piano.midi[51] == 108 and c4 == 23 and c_sharp >= 52)
+	t.check("the keyboard is a real piano's length (%.2f m), so a white key is %.1f mm wide" % [piano.length, piano.white_wide * 1000],
+			absf(piano.length - 1.22) < 0.02)
+	# Every key has a recorded note that loads, pitched a semitone up or down at most, so it sounds natural.
+	var silent := []
+	for note: int in piano.midi:
+		var s: Array = piano.sample_for(note)
+		if Sounds.stream(s[0]) == null or absi(s[1]) > 1:
+			silent.append(note)
+	t.check("every key's note loads and is pitched a semitone at most (%d not)" % silent.size(), silent.is_empty())
+	t.check("middle C plays the recorded middle C as it is, and C sharp it a semitone up",
+			piano.sample_for(60) == ["piano_c4", 0] and piano.sample_for(61) == ["piano_c4", 1] and piano.sample_for(21) == ["piano_a0", 0])
+
+	# With no hand near, the piano does no work each frame; a hand coming near wakes it.
+	PushButton.fake_tips = []
+	var keys_at: Vector3 = piano.key_top(c4)
+	await t._go(t.left, keys_at + Vector3(2.5, 0.8, 0), 10)   # the middle of the room
+	await t._go(t.right, keys_at + Vector3(2.8, 0.8, -1.0), 10)
+	t.check("with both hands across the room, the piano sleeps", not piano._awake())
+	await t._go(t.left, keys_at + Vector3(0.5, 0.3, 0), 5)
+	t.check("a hand coming near wakes it", piano._awake())
+
+	# A fingertip pushed into middle C plays it, and holds the key down until it lifts.
+	PushButton.fake_tips = [[piano.key_top(c4, 0.008), piano.key_top(c4, 0.008)]]
+	await t._frames(3)
+	t.check("a fingertip pressing middle C plays it (note %d) and the key goes down" % piano.last_note, piano.last_note == 60 and piano.key_is_down(c4))
+	PushButton.fake_tips = [[piano.key_top(c4, -0.05), piano.key_top(c4, -0.05)]]
+	await t._frames(3)
+	t.check("lifted off, the key comes back up", not piano.key_is_down(c4))
+	PushButton.fake_tips = [[piano.key_top(c_sharp, 0.008), piano.key_top(c_sharp, 0.008)]]
+	await t._frames(3)
+	t.check("the black key behind it plays C sharp (note %d)" % piano.last_note, piano.last_note == 61 and piano.key_is_down(c_sharp))
+	PushButton.fake_tips = [[piano.key_top(c_sharp, -0.05), piano.key_top(c_sharp, -0.05)]]
+	await t._frames(3)
+	# Struck again while it still rings, a key's old note fades out under the new one rather than piling up.
+	var first = piano._ringing.get(c4)
+	PushButton.fake_tips = [[piano.key_top(c4, 0.008), piano.key_top(c4, 0.008)]]
+	await t._frames(3)
+	var second = piano._ringing.get(c4)
+	t.check("middle C struck again plays a new note", is_instance_valid(second) and second != first and second.playing)
+	await t.get_tree().create_timer(0.2).timeout
+	t.check("and its old note has faded out", not is_instance_valid(first))
+	PushButton.fake_tips = [[piano.key_top(c4, -0.05), piano.key_top(c4, -0.05)]]
+	await t._frames(3)
+	# Resting on a key's top, not pushing, plays nothing.
+	piano.last_note = -1
+	var a0: int = 0
+	PushButton.fake_tips = [[piano.key_top(a0, 0.001), piano.key_top(a0, 0.001)]]
+	await t._frames(3)
+	t.check("a fingertip resting on a key plays nothing", piano.last_note == -1)
+	PushButton.fake_tips = []
+	await t._frames(2)
+
+	if lid == null:
+		return
+	# The lid, taken by its front edge and brought down part way, falls shut when let go, and latches.
+	var shut_edge := _lid_front(lid)
+	var shut_count := [0]
+	lid.shut.connect(func(): shut_count[0] += 1)
+	await t._go(t.left, _at_angle(lid, shut_edge, 92) + Vector3(0.15, 0, 0))
+	await t._go(t.left, _at_angle(lid, shut_edge, 92))
+	await t._grip(t.left, true)
+	t.check("a hand takes the piano's lid", lid.holder == t.left)
+	await t._swing(t.left, lid, shut_edge, 55, 92)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + Vector3(0.3, 0.2, 0), 10)
+	await t._frames(60)
+	t.check("let go below upright, the lid falls shut and latches (%.1f degrees, %d thud)" % [rad_to_deg(lid.angle()), shut_count[0]],
+			absf(lid.angle()) < deg_to_rad(1) and lid.body.freeze and shut_count[0] == 1)
+	PushButton.fake_tips = [[piano.key_top(c4, 0.008), piano.key_top(c4, 0.008)]]
+	piano.last_note = -1
+	await t._frames(3)
+	t.check("with the lid shut, the keys play nothing", piano.last_note == -1)
+	PushButton.fake_tips = []
+
+	# Lifted past upright, it stays open.
+	await t._go(t.left, shut_edge + Vector3(0.15, 0.05, 0))
+	await t._go(t.left, shut_edge)
+	await t._grip(t.left, true)
+	await t._swing(t.left, lid, shut_edge, 94)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + Vector3(0.3, 0.1, 0), 10)
+	await t._frames(60)
+	t.check("lifted past upright and let go, the lid stays open (%.0f degrees)" % rad_to_deg(lid.angle()), rad_to_deg(lid.angle()) > 85)
+
+	# Something thrown onto the keys plays the one it lands on.
+	piano.last_note = -1
+	piano.hit(null, piano.key_top(c4, -0.01), 3.0)
+	t.check("a thing thrown onto middle C plays it", piano.last_note == 60)
+	await t._frames(20)
+	t.check("and the key bobs back up", not piano.key_is_down(c4))
+
+
+# The lid's front edge, in the world, when it is shut: as far again from the hinge line as its middle.
+func _lid_front(lid: Hinge) -> Vector3:
+	var rest: Transform3D = lid.get("_rest")
+	var middle := rest * (lid.part as MeshInstance3D).mesh.get_aabb().get_center()
+	var pivot: Vector3 = lid.get("_pivot")
+	var axis: Vector3 = lid.get("_axis")
+	var on_line := pivot + axis * axis.dot(middle - pivot)
+	return on_line + (middle - on_line) * 1.9
+
+
+func _at_angle(lid: Hinge, shut_point: Vector3, degrees: float) -> Vector3:
+	var pivot: Vector3 = lid.get("_pivot")
+	var axis: Vector3 = lid.get("_axis")
+	return pivot + Basis(axis, deg_to_rad(degrees)) * (shut_point - pivot)
+
+
+func _lamp(t: Node) -> void:
+	var lamp: Node = _mine(t, "lamp", "standing lamp")
+	var chain: PushButton = t._button("moving lamp chain", ROOM)
+	t.check("the standing lamp has a pull chain, and starts off", lamp != null and chain != null and not lamp.on)
+	if lamp == null or chain == null:
+		return
+	await t._press(chain)
+	t.check("pulling its chain lights it", lamp.on)
+	await t._press(chain)
+	t.check("pulling it again puts it out", not lamp.on)
+
+
+func _poker_and_photos(t: Node) -> void:
+	# The poker lifts out of its stand and is carried.
+	var poker: Carried = t._holdable("Loose poker", ROOM)
+	t.check("the poker is a loose thing, metal", poker != null and poker.kind == Matter.of({"material": "metal"}))
+	if poker:
+		var handle := poker.body.global_transform * Vector3(poker.box.get_center().x, poker.box.end.y - 0.05, poker.box.get_center().z)
+		var start := poker.body.global_position
+		await t._go(t.right, handle + Vector3(0.2, 0, 0))
+		await t._go(t.right, handle)
+		await t._grip(t.right, true)
+		t.check("a hand takes the poker by its handle", poker.holder == t.right)
+		await t._go(t.right, handle + Vector3(0.35, 0.3, 0), 30)
+		await t._frames(20)
+		t.check("and lifts it out of the stand (it rose %.2f m)" % (poker.body.global_position.y - start.y), poker.body.global_position.y - start.y > 0.2)
+		await t._grip(t.right, false)
+		await t._frames(40)
+
+	# A photo on the mantel is carried off it.
+	var aunts: Carried = t._holdable("Loose photo aunts", ROOM)
+	t.check("the photos on the mantel are loose things", aunts != null)
+	if aunts:
+		var middle := aunts.body.global_transform * aunts.box.get_center()
+		await t._go(t.left, middle + Vector3(0.25, 0.05, 0))
+		await t._go(t.left, middle)
+		await t._grip(t.left, true)
+		t.check("a hand takes a photo off the mantel", aunts.holder == t.left)
+		await t._go(t.left, middle + Vector3(0.5, -0.1, 0), 30)
+		await t._frames(10)
+		t.check("and carries it (%.2f m)" % aunts.body.global_position.distance_to(middle), aunts.body.global_position.distance_to(middle) > 0.3)
+		await t._grip(t.left, false)
+		await t._frames(10)
+
+	# A photo struck by something thrown is knocked loose: it tilts, and topples.
+	var lisa: Carried = t._holdable("Loose photo lisa", ROOM)
+	if lisa and poker:
+		var up := lisa.body.global_basis.y
+		var target := lisa.body.global_transform * lisa.box.get_center()
+		poker.body.freeze = false
+		poker.body.global_transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), target + Vector3(0.0, 0.0, -0.35))   # lying flat, just north of it
+		poker.body.linear_velocity = Vector3(0, 0, 4.0)   # thrown south at it
+		poker.body.angular_velocity = Vector3.ZERO
+		await t._frames(60)
+		var tilt := rad_to_deg(up.angle_to(lisa.body.global_basis.y))
+		t.check("a photo hit by a thrown poker tilts or falls (%.0f degrees, moved %.2f m)" % [tilt, lisa.body.global_position.distance_to(target)],
+				not lisa.body.freeze and (tilt > 10 or lisa.body.global_position.distance_to(target) > 0.1))
+
+
+func _switch(t: Node) -> void:
+	var switch: Node = _mine(t, "light_switch")
+	var ceiling: Node = _mine(t, "lamp", "ceiling lamp")
+	t.check("the living room has a light switch by the front hall arch", switch != null)
+	t.check("and a ceiling lamp that is on (%s)" % (ceiling.on if ceiling else "missing"), ceiling != null and ceiling.on)
+	if switch == null or ceiling == null:
+		return
+	# A fingertip touches the plate, comes away, and touches it again.
+	var plate: Vector3 = switch._middle
+	var out := Vector3.LEFT   # the plate is on the east wall: out of it is west
+	var touch := func(on: bool) -> void:
+		PushButton.fake_tips = [[plate + out * 0.01, plate + out * 0.01]] if on else [[plate + out * 0.2, plate + out * 0.2]]
+		await t._frames(3)
+	await touch.call(true)
+	t.check("a fingertip on the switch darkens the room, and the ceiling lamp goes out with it", not switch.on and not ceiling.on)
+	await t._frames(10)
+	t.check("resting there, it doesn't flip again", not switch.on)
+	await touch.call(false)
+	await t._frames(30)   # it stays quiet a moment after a touch
+	await touch.call(true)
+	t.check("touched again, it lights the room", switch.on and ceiling.on)
+	await touch.call(false)
+	await t._frames(30)
+	await touch.call(true)
+	PushButton.fake_tips = []
+	t.check("and a third touch leaves it dark, for tidying to light", not switch.on)
+
+
+func _clock(t: Node) -> void:
+	var clock: Node = _mine(t, "mantel_clock")
+	t.check("the mantel clock has its behaviour", clock != null)
+	if clock == null:
+		return
+	clock.show_time({"hour": 15, "minute": 0, "second": 0})
+	var hour := rad_to_deg(clock.hand_angle(clock.hour_hand, clock._hour_rest))
+	var minute := rad_to_deg(clock.hand_angle(clock.minute_hand, clock._minute_rest))
+	t.check("at three o'clock its hour hand points to three (%.0f degrees round) and its minute hand to twelve (%.0f)" % [hour, minute],
+			absf(hour - 90) < 1 and (minute < 1 or minute > 359))
+	# Seen from the front (from the east), three o'clock is to the right: north, which is -z.
+	var tip: Vector3 = clock.hour_hand.global_transform * Vector3.ZERO
+	t.check("and three is on the right as you face the clock (the hand's middle is %.3f m north of the face's)" % (clock._pivot.z - tip.z), clock._pivot.z - tip.z > 0.01)
+	clock.show_time(Time.get_time_dict_from_system())
+
+
+# Each bay curtain: an open hand pressed on it rests on it, in front of the window (it hangs behind the
+# pelmet, so this is where it must know which way is into the room), and taken by its hem it draws aside.
+func _curtains(t: Node) -> void:
+	for side in ["west", "east"]:
+		var curtain = t._holdable("moving curtain " + side, ROOM)
+		t.check("the bay window's %s curtain is cloth" % side, curtain is Cloth and not curtain.rag)
+		if not curtain is Cloth:
+			continue
+		var cloth: Cloth = curtain
+		t.check("the %s curtain faces into the room, north (%s)" % [side, cloth._out], cloth._out.dot(Vector3.BACK) < -0.9)
+		var hand: XRController3D = t.left
+		var middle := cloth._corner + cloth._across / 2.0 + cloth._down * 0.6
+		var down := Vector3.DOWN   # the palm to the curtain, fingers up
+		hand.global_basis = Basis(-cloth._out, down.cross(-cloth._out), down)
+		await t._go(hand, middle + cloth._out * 0.3, 30)
+		await t._frames(20)
+		await t._go(hand, middle - cloth._out * 0.15, 45)   # flat onto it and on toward the window
+		await t._frames(20)
+		var seen: Vector3 = Hands.collision_hand(hand).global_position
+		t.check("an open hand pressed on the %s curtain rests on it (%.3f m in front of the window)" % [side, (seen - cloth._wall).dot(cloth._out)],
+				(seen - cloth._wall).dot(cloth._out) > 0.01)
+		await t._go(hand, middle + cloth._out * 0.3, 30)
+		hand.global_basis = Basis.IDENTITY
+
+		# Taken by its hem near its inner edge and pulled toward the side of the window, it draws aside.
+		var window_middle := 2.1   # house x of the bay's middle
+		var far_end_inner := absf((cloth._corner + cloth._across).x - window_middle) < absf(cloth._corner.x - window_middle)
+		var inner := 0.9 if far_end_inner else 0.1   # the edge nearer the middle of the window
+		var aside := (-cloth._across if far_end_inner else cloth._across).normalized()   # toward the side of the window
+		var hem := cloth._corner + cloth._across * inner + cloth._down * 0.8
+		await t._go(hand, hem + cloth._out * 0.3, 30)
+		await t._go(hand, hem + cloth._out * 0.03, 20)
+		await t._grip(hand, true)
+		t.check("a hand takes the %s curtain by its hem" % side, cloth.holder == hand)
+		var rings_before: Array = cloth._rings.duplicate()
+		await t._go(hand, hem + aside * 0.35 + cloth._out * 0.1, 60)
+		await t._grip(hand, false)
+		await t._go(hand, hem + aside * 0.35 + cloth._out * 0.5, 20)
+		await t._frames(144)
+		var moved := 0.0
+		for i in rings_before.size():
+			moved = maxf(moved, absf(cloth._rings[i] - rings_before[i]))
+		t.check("pulled toward the side and let go, the %s curtain stays drawn (its rings moved up to %.2f m)" % [side, moved], moved > 0.08)
+
+
+# "Tidy the room" puts back everything the tests above left about: the poker and photos, the piano lid
+# (shut here first), the lights (left off) and the curtains (left drawn).
+func _tidy(t: Node) -> void:
+	var lid: Hinge = t._holdable("moving piano lid", ROOM)
+	if lid:
+		lid.set_angle(0.0)
+	var curtains := []
+	for side in ["west", "east"]:
+		curtains.append(t._holdable("moving curtain " + side, ROOM))
+	t.app.house.tidy()
+	await t._frames(72)
+	for part_name in ["Loose photo aunts", "Loose photo lisa", "Loose poker"]:
+		var thing: Carried = t._holdable(part_name, ROOM)
+		if thing:
+			t.check("tidying puts the %s back" % part_name.trim_prefix("Loose "),
+					thing.body.freeze and thing.body.global_transform.origin.distance_to(thing.get("_home").origin) < 0.001)
+	if lid:
+		t.check("tidying stands the piano lid open again (%.0f degrees)" % rad_to_deg(lid.angle()), absf(rad_to_deg(lid.angle()) - 92) < 3)
+	var switch: Node = _mine(t, "light_switch")
+	var ceiling: Node = _mine(t, "lamp", "ceiling lamp")
+	if switch and ceiling:
+		t.check("tidying switches the living room's lights back on", switch.on and ceiling.on)
+	for c in curtains:
+		if c is Cloth:
+			var off := 0.0   # how far any ring is from where it hangs, evenly along the rail
+			for i in c._rings.size():
+				off = maxf(off, absf(c._rings[i] - c._across.length() * i / (c._rings.size() - 1.0)))
+			t.check("tidying hangs the %s back across its rail (rings %.3f m from home)" % [c.part.name, off], off < 0.001)
+
+
+# This room's behaviour of that script, and on that prop if it says which prop it runs. Not by the
+# node's name: a second "light_switch (light switch)" in the house is renamed by Godot.
+func _mine(t: Node, script: String, prop_name := "") -> Node:
+	for b: Node in t.app.house.behaviours:
+		var prop = b.get("prop")
+		if b.get_script().resource_path == "res://behaviours/%s.gd" % script and b.get_meta("room").name == ROOM \
+				and (prop_name == "" or (prop is Node and prop.name == prop_name)):
+			return b
+	return null

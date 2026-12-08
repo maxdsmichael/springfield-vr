@@ -7,35 +7,55 @@
 # Until something first takes or strikes it, it is frozen where the room put it: a kitchen full of
 # loose things costs nothing, and nothing slides off a shelf by itself.
 #
-# What it is made of sets its weight, bounce and grip (lib/matter.gd). A heavy thing lags behind the
-# hand; a light one keeps up.
+# What it is made of sets its weight, bounce and grip, how it sounds when it lands, and whether it
+# breaks (lib/matter.gd). A heavy thing lags behind the hand; a light one keeps up. Glass and china that
+# land too hard, or are struck too hard, shatter: the thing is gone and its pieces lie there until the
+# room is tidied.
 #
-# A loose thing can sit on another (a pot in its coffee maker): it rides along until a hand takes it
-# or its seat strikes something.
+# A loose thing can sit on another (a pot in its coffee maker), or lie in a drawer (a Slide): it rides
+# along until a hand takes it or its seat strikes something. Let go into a drawer, or landing in one,
+# it lies there and rides along too.
+#
+# A loose part of a prop has a place: the pot in its maker, a handset on its cradle, a plate in the
+# rack. Let go within a few centimetres of that place, it goes back into it and says `put_back`.
 #
 # A prop tagged "grabbable" in a room spec gets one from House. A behaviour that makes its own loose
 # things (records) adds a Carried as a child of each RigidBody3D.
 class_name Carried
 extends Holdable
 
+signal put_back              # let go at its place, it went back into it
+signal broke                 # it shattered
+
+const PLACE_NEAR := 0.07     # metres: a loose part let go this near its place goes back into it
 const TOP_SPEED := 12.0      # metres a second: the fastest it chases the hand
 const TOP_SPIN := 30.0       # radians a second
 const LEFT_BEHIND := 0.25    # caught on something, this far behind the hand, it comes to the hand
 const HIT_SPEED := 0.6       # metres a second: slower touches are not a hit
 const THROWS_OFF := 1.5     # metres a second: striking something this fast, it loses what sits on it
 const KEEPS_UP := 1.5        # kilograms: up to this it follows the hand at once; heavier things lag
+const PALM_OUT := 0.08      # metres: a palm this far from the outside of a thing or less is put on it. Further inside, it is a big hollow thing (a chair)
 const BIG := 0.4             # metres: taller loose things stop the walking body. Smaller ones would trip it
 
-var seat: Carried            # the loose thing it sits on, until first taken or knocked
+var has_place := false       # it goes back into its place when let go near it: loose parts of a prop
+var seat = null              # the loose thing (a Carried) or the drawer (a Slide) it rides on, until taken or knocked
 var riders: Array[Carried] = []
-var _seat_home: Carried
-var _on_seat: Transform3D
+var _on_seat: Transform3D    # where it is on its seat
+var _seat_home = null        # the seat the room put it on, and where on it: it goes back there
+var _home_on_seat: Transform3D
 
 var body: RigidBody3D
 var box := AABB()            # its size in its own frame, for measuring reach
+var kind: Dictionary = Matter.KINDS.wood   # what it is made of (lib/matter.gd)
+var looks: Node3D            # what is seen of it, where that is not under its body: a room's mesh
+var broken := false
+var _shards: Shards
 var _grip: Transform3D       # where it sits in the hand
 var _home: Transform3D
-var _speed := 0.0            # last step's, since a collision has already slowed it when we hear of it
+var _moving := Vector3.ZERO  # last step's speed, since a collision has already slowed it when we hear of it
+var _wanted: Vector3         # where the hand had it last step
+var _hand_speed := 0.0       # metres a second: how fast the hand that holds it is moving it
+static var _probe := PhysicsShapeQueryParameters3D.new()   # a ball that asks the physics what is at a point (touches)
 
 
 # For a prop from a room: a body the shape of its mesh, which the mesh then follows.
@@ -44,10 +64,17 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 	var b := RigidBody3D.new()
 	b.name = "Loose " + mesh.name
 	var size := mesh.mesh.get_aabb()
-	Matter.apply(b, size, info)
 	var shape := CollisionShape3D.new()
 	shape.shape = mesh.mesh.create_convex_shape(true, true)
 	b.add_child(shape)
+	for part: Node in mesh.get_children():   # its plain parts are fixed to it (a decanter's stopper): a hand takes it by them too
+		if part is MeshInstance3D and part.get_meta("extras", {}).get("tag", "") == "fixed":
+			var more := CollisionShape3D.new()
+			more.shape = (part as MeshInstance3D).mesh.create_convex_shape(true, true)
+			more.transform = part.transform
+			b.add_child(more)
+			size = size.merge(part.transform * (part as MeshInstance3D).mesh.get_aabb())
+	Matter.apply(b, size, info)
 	solids.add_child(b)
 	b.global_transform = mesh.global_transform
 	var follow := RemoteTransform3D.new()
@@ -56,20 +83,53 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 	follow.remote_path = follow.get_path_to(mesh)
 	var carried := Carried.new()
 	carried.box = size
+	carried.kind = Matter.of(info)
+	carried.looks = mesh
+	carried.has_place = info.get("kind", "prop") == "part"
 	b.add_child(carried)
 	if info.get("solid", true) and size.size.y > BIG:   # a chair still stops the body while it walks, like other furniture
 		b.collision_layer |= Layers.FURNITURE
 	return carried
 
 
-func sit_on(other: Carried) -> void:
-	seat = other
-	_seat_home = other
+# It rides on `other`, a Carried or a Slide, from where it is now. `home`: the room put it there, so
+# it goes back there when tidied or put back.
+func sit_on(other, home := true) -> void:
 	priority = 1   # a hand on the pot takes the pot, not the coffee maker round it
 	within = 0.04  # but only a hand right on it: anywhere else takes the coffee maker
-	_on_seat = other.body.global_transform.affine_inverse() * body.global_transform
-	body.add_collision_exception_with(other.body)   # for good: it can be put back in its place
-	other.riders.append(self)
+	_take_seat(other, other.body.global_transform.affine_inverse() * body.global_transform)
+	if home:
+		_seat_home = other
+		_home_on_seat = _on_seat
+	if not self in other.riders:
+		other.riders.append(self)
+
+
+# Riding, it passes through its seat. On a loose thing that is for good, so it can be put back in its
+# place; in a drawer only while it rides, so let out it lies on the drawer's bottom.
+func _take_seat(other, where: Transform3D) -> void:
+	seat = other
+	_on_seat = where
+	body.add_collision_exception_with(other.body)
+
+
+func _leave_seat() -> void:
+	if seat is Slide:
+		body.remove_collision_exception_with(seat.body)
+	seat = null
+
+
+# Let go into a drawer, or landing in one, it lies there and rides along: frozen, so shutting the
+# drawer can't jam it against the furniture.
+func _lie_in(other: Node) -> bool:
+	var slide = other.get_meta("holdable") if other and other.has_meta("holdable") else null
+	if not slide is Slide or holder or seat != null or broken or not slide.holds(body.global_transform * box.get_center()):
+		return false
+	sit_on(slide, false)
+	body.set_deferred("freeze", true)   # deferred: this may be inside the physics step
+	body.set_deferred("linear_velocity", Vector3.ZERO)
+	body.set_deferred("angular_velocity", Vector3.ZERO)
+	return true
 
 
 func _enter_tree() -> void:
@@ -79,7 +139,7 @@ func _enter_tree() -> void:
 		return
 	body.set_meta("holdable", self)
 	body.collision_layer = (body.collision_layer & ~Layers.WORLD) | Layers.ITEMS   # not WORLD: the body would climb a cup on the floor
-	body.collision_mask = Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING
+	body.collision_mask = Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING | Layers.HINGED
 	body.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
 	body.freeze = true
 	body.continuous_cd = true
@@ -96,17 +156,90 @@ func _ready() -> void:
 	_home = body.global_transform
 
 
+# How fast it was going one physics step ago: when it strikes something, that is the speed it struck at,
+# since by the time anyone hears of the strike, the physics has already slowed it (a squeaky toy landing).
+func moving() -> Vector3:
+	return _moving
+
+
 func reach(point: Vector3) -> float:
 	var local := body.global_transform.affine_inverse() * point
 	return local.distance_to(local.clamp(box.position, box.end))
+
+
+func _reach_frame() -> Node3D:   # what reach() measures to, for the Grabber's quick first test (Holdable.far_from)
+	return body
+
+
+func _reach_box() -> AABB:
+	return box
+
+
+func roams() -> bool:   # it can be carried anywhere (Holdable.roams)
+	return true
+
+
+func seen() -> Node3D:   # its body lives outside its room; a room's mesh follows it
+	return looks if looks else body
+
+
+func where() -> Vector3:
+	return body.global_position
+
+
+func heading(seconds: float) -> Vector3:
+	return body.global_position + body.linear_velocity * seconds
+
+
+func lies_still() -> bool:   # frozen where it was put, or its body asleep, or in pieces
+	return holder == null and (body.freeze or body.sleeping or broken)
 
 
 func can_take(_hand: XRController3D) -> bool:   # also out of the other hand
 	return true
 
 
+# Its real shape, not its box: fingers go round a glass.
+# ponytail: that shape is the hull of its mesh, so a chair is solid between its legs. A hand in there keeps the plain holding pose.
+func touches(point: Vector3, near: float) -> bool:
+	if _probe.shape == null:
+		_probe.shape = SphereShape3D.new()
+	_probe.shape.radius = near
+	_probe.transform.origin = point
+	_probe.collision_mask = body.collision_layer
+	return body.get_world_3d().direct_space_state.intersect_shape(_probe).any(func(found: Dictionary) -> bool: return found.collider == body)
+
+
+# The palm goes onto the outside of the thing. From inside it, it comes out on the side the hand came
+# from: a cup is held round its side, not with the fingers inside it. From a little off it, it closes
+# the gap: the hand you see may have been held back by the rack the cup stands in.
+func grip_at(hand: Transform3D) -> Transform3D:
+	var to_body := body.global_transform.affine_inverse()
+	var palm := to_body * (hand * Hands.GRIP) - box.get_center()
+	var half := box.size / 2.0
+	var on := palm.clamp(-half, half)   # the nearest point of the thing to the palm
+	var shift := on - palm
+	if on == palm:   # inside it
+		var wrist := to_body * (hand * Hands.PALM) - box.get_center()
+		var side := (wrist.abs() / half.max(Vector3.ONE * 0.001)).max_axis_index()   # the face the hand is nearest
+		shift = Vector3.ZERO
+		shift[side] = (half[side] - absf(palm[side])) * (1.0 if wrist[side] >= 0.0 else -1.0)
+	if shift.length() > PALM_OUT:
+		return hand
+	return hand.translated(body.global_basis * shift)
+
+
 func tidy() -> void:
-	seat = _seat_home
+	if broken:   # whole again
+		broken = false
+		enabled = true
+		body.process_mode = Node.PROCESS_MODE_INHERIT
+		(looks if looks else body).visible = true
+		if is_instance_valid(_shards):
+			_shards.queue_free()
+	_leave_seat()
+	if _seat_home:
+		_take_seat(_seat_home, _home_on_seat)
 	body.freeze = true
 	body.global_transform = _home
 	body.linear_velocity = Vector3.ZERO
@@ -114,39 +247,85 @@ func tidy() -> void:
 
 
 func _on_taken(c: XRController3D) -> void:
-	var seen := Hands.collision_hand(c)
-	_grip = (seen if seen else c).global_transform.affine_inverse() * body.global_transform
-	seat = null
+	_grip = c.global_transform.affine_inverse() * body.global_transform   # from your real hand: taken, it stays just where it is, however far the hand you see was held back
+	_leave_seat()
 	body.freeze = false
 	body.gravity_scale = 0.0
 
 
-func _on_released(_c: XRController3D) -> void:
+func _on_released(c: XRController3D) -> void:
 	body.gravity_scale = 1.0
+	if broken:
+		return
+	var place: Transform3D = _seat_home.body.global_transform * _home_on_seat if _seat_home else _home   # on its seat, wherever that has gone
+	# Measured to where your real hand has it: the thing itself may be held off by the very cradle it sits in.
+	if has_place and (c.global_transform * _grip).origin.distance_to(place.origin) < PLACE_NEAR:
+		if _seat_home:
+			_take_seat(_seat_home, _home_on_seat)
+		body.freeze = true
+		body.global_transform = place
+		body.linear_velocity = Vector3.ZERO
+		body.angular_velocity = Vector3.ZERO
+		put_back.emit()
+		return
+	for other in body.get_colliding_bodies():   # let go lying in a drawer
+		if _lie_in(other):
+			return
 
 
-func _on_hit(_by: Node3D, _at: Vector3, _how_fast: float) -> void:
+func _on_hit(_by: Node3D, _at: Vector3, how_fast: float) -> void:
 	body.set_deferred("freeze", false)   # knocked loose: from here physics carries it (deferred: we are inside the physics step)
-	if seat:
+	if seat != null:
 		body.set_deferred("linear_velocity", seat.body.linear_velocity)
-		seat = null
+		_leave_seat()
+	if how_fast > kind.get("breaks", INF):
+		shatter.call_deferred()
 
 
 func _on_touch(other: Node) -> void:
-	if _speed > HIT_SPEED:
-		Holdable.strike(other, body, body.global_position, _speed)
-		for rider in riders:   # what sat on it is thrown off by a hard knock, not by being put down
-			if rider.seat == self and _speed > THROWS_OFF:
-				rider.hit.emit(body, body.global_position, _speed)
+	if _lie_in(other):
+		return
+	# In a hand it lands no harder than the hand moves: caught on a rack and coming free, it flies to catch up.
+	var speed := minf(_moving.length(), _hand_speed) if holder else _moving.length()
+	if speed <= HIT_SPEED:
+		return
+	# Louder the harder it lands, and higher the smaller it is.
+	Sounds.play("land_" + kind.sound, body.global_position, linear_to_db(clampf(speed / 4.0, 0.1, 1.0)),
+			clampf(0.3 / maxf(box.size.length(), 0.01), 0.7, 1.5) * randf_range(0.94, 1.06))
+	Holdable.strike(other, body, body.global_position, speed)
+	for rider in riders:   # what sat on it is thrown off by a hard knock, not by being put down
+		if rider.seat == self and speed > THROWS_OFF:
+			rider.hit.emit(body, body.global_position, speed)
+	if speed > kind.get("breaks", INF):
+		shatter.call_deferred()   # deferred: we are inside the physics step
+
+
+# It breaks: it is gone from the hand and the room, and its pieces lie where they fall.
+func shatter() -> void:
+	if broken:
+		return
+	broken = true
+	enabled = false   # the Grabber lets go of it
+	_leave_seat()
+	for rider in riders:   # what sat on it falls
+		if rider.seat == self:
+			rider.hit.emit(body, body.global_position, 0.0)
+	Sounds.play("break_" + kind.sound, body.global_position)
+	_shards = Shards.burst(body.get_parent(), body.global_transform, box, Matter.colour_of(looks as MeshInstance3D), _moving)
+	(looks if looks else body).visible = false
+	body.process_mode = Node.PROCESS_MODE_DISABLED   # out of the physics world, until the room is tidied
+	broke.emit()
 
 
 func _physics_process(dt: float) -> void:
-	_speed = body.linear_velocity.length()
-	if seat:
+	_moving = body.linear_velocity
+	if seat != null:
 		body.global_transform = seat.body.global_transform * _on_seat
 	if holder == null:
 		return
 	var want := holder.global_transform * _grip
+	_hand_speed = want.origin.distance_to(_wanted) / dt
+	_wanted = want.origin
 	if want.origin.distance_to(body.global_position) > LEFT_BEHIND:
 		body.global_transform = want.orthonormalized()
 		body.linear_velocity = Vector3.ZERO

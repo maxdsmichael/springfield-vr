@@ -5,11 +5,11 @@
 #   "phone keypad"           the panel the keys are drawn on (textures/phone_keypad.png, made by
 #                            tools/draw_keypad.py). It faces west in the prop's frame, tilted up.
 #
-# How it feels: touch the handset to pick it up. You hear the next clip in turn, or a dial tone if you have
-# no clips. Press a key and you hear that clip instead: 1 is the first, 0 the tenth. Touch the handset again
-# to hang up. Pressing a key also picks up, like a speakerphone.
-# For now the handset stays in its cradle and a touch picks it up. Once there's a shared kind for carried
-# things (docs/decisions.md, I2), lifting the handset will pick up and putting it back will hang up.
+# How it feels: lift the handset and you hear the next clip in turn, from the handset, or a dial tone if
+# you have no clips. It is faint until the handset is at your ear. A curly cord joins the handset to
+# the phone and stretches as far as you carry it. Press a key and you hear that clip instead: 1 is the first, 0 the tenth. Put the
+# handset back on its cradle to hang up. Pressing a key also picks up, like a speakerphone.
+# The handset is a loose part (lib/interact/carried.gd): dropped on the floor, the call goes on.
 #
 # Clips are clips/tv-room/phone/<slot>.ogg in your media folder (lib/media.gd), cut by
 # "python tools/media.py clips" from the cues in rooms/tv-room/clips.json. A slot you don't have gives the
@@ -25,13 +25,17 @@ const TOP_RIGHT := Vector3(-0.1159, 0.5703, 0.1223)
 const BOTTOM_LEFT := Vector3(-0.1995, 0.5087, 0.0365)
 const FACING := Vector3(-0.592, 0.806, 0.0)
 const KEY_RADIUS := 0.012                 # keys are 2.6 to 2.9 cm apart
-const HANDSET_RADIUS := 0.05
 const DIAL_DELAY := 0.4                   # seconds between a key's tone and its clip
+const EAR := 0.12                         # metres from the middle of your head: the voice is at full loudness this near,
+                                          # a quarter as loud at twice as far, and next to nothing at arm's length
+# The cord's two ends, in the prop's own frame: the free end of the stub of cord the game's phone has,
+# and the end of the handset over it.
+const CORD_STUB := Vector3(-0.036, 0.492, 0.200)
+const CORD_HANDSET := Vector3(-0.050, 0.535, 0.205)
 
 var app: Node
 var handset: Node3D
 var keys: TouchPoints
-var lift: TouchPoints
 var slots := {}                           # slot number -> clip file
 var next_slot := 0                        # index into the sorted slot numbers, for picking up
 var off_hook := false
@@ -46,8 +50,13 @@ func setup(prop: Node3D, main: Node) -> void:
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.albedo_texture = load("res://textures/phone_keypad.png")
-	paint.uv1_scale = Vector3(-1, 1, 1)   # the build lays pictures as seen from the east; this one is seen from the west
+	# The build lays a picture over the whole part as seen from the side, and this part is a slab: its
+	# lower end would get the bottom row of keys. Stretched by this much, the picture ends where the
+	# slab's sloping top does, and the end shows the picture's dark edge.
+	var whole := keypad.mesh.get_aabb().size.y / (TOP_LEFT.y - BOTTOM_LEFT.y)
+	paint.uv1_scale = Vector3(-1, whole, 1)   # -1: pictures are laid as seen from the east; this one is seen from the west
 	paint.uv1_offset = Vector3(1, 0, 0)
+	paint.texture_repeat = false
 	keypad.material_override = paint
 	var spots := {}
 	for i in KEYS.size():
@@ -56,9 +65,20 @@ func setup(prop: Node3D, main: Node) -> void:
 		var local := TOP_LEFT + (TOP_RIGHT - TOP_LEFT) * across + (BOTTOM_LEFT - TOP_LEFT) * down
 		spots[KEYS[i]] = prop.to_global(local + FACING * 0.004)
 	keys = TouchPoints.new(spots, KEY_RADIUS)
-	lift = TouchPoints.new({"handset": handset.global_position + Vector3.UP * 0.03}, HANDSET_RADIUS)
+	var loose: Carried = handset.get_meta("carried")
+	loose.taken.connect(func(_hand):
+		if not off_hook:
+			_pick_up())
+	loose.put_back.connect(_hang_up)
 	voice = _player()
+	voice.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
+	voice.unit_size = EAR
+	voice.max_db = 0.0
 	beep = _player()
+	var cord := Cord.new()
+	add_child(cord)
+	cord.join(prop, CORD_STUB, handset, handset.to_local(prop.to_global(CORD_HANDSET)), Matter.colour_of(handset as MeshInstance3D).darkened(0.55))
+	app.house.outline(cord)
 	_scan(Media.folder(CLIPS))
 	if FileAccess.file_exists(Media.folder(CLIPS) + "/autostart"):
 		_pick_up()
@@ -85,11 +105,6 @@ func _scan(folder: String) -> void:
 
 
 func _process(_delta: float) -> void:
-	for _touched in lift.poll(app.hands):
-		if off_hook:
-			_hang_up()
-		else:
-			_pick_up()
 	for key: String in keys.poll(app.hands):
 		_press(key)
 

@@ -19,12 +19,17 @@ Behaviours              what is special about one prop: "needle down, play the t
 - When a hand squeezes (grip or trigger), it takes the **nearest holdable within reach**.
 - A hand holds one thing. A thing is held by one hand.
 - The hand you see locks onto the thing and moves with it until you let go (decision R6).
+- Its fingers close round the thing: each one shuts until it touches it (`godot/lib/finger_wrap.gd`). Tight round a thin handle, loose round a wide glass. No thing needs a pose of its own.
 - Reach is measured from your real hand and from the hand you see. If it looks like it touches, it touches.
 - Squeezing a moment early still takes hold, for half a second. After that a shut hand takes nothing, so walking into a door with a fist doesn't grab it.
 
 Everything about how grabbing *feels* is in this one file: how hard to squeeze, how near, how forgiving. Tune it there, never in a behaviour.
 
+The Grabber looks for something to take for every open hand, every frame, among all the holdables in the house (hundreds). So it does this cheaply. It works out where the hand reaches from once a frame, not once for each thing. Then a quick test, `far_from`, passes over everything clearly out of reach, and only the few things near a hand are measured exactly. The quick test never passes over a thing a hand could take, so grabbing feels the same. The hand's skeleton and its bones are found once and kept (`Hands.skeleton`), not searched for on every ask.
+
 A behaviour can pass a hand from one thing to another with `app.grabber.take(hand, thing)` and `app.grabber.release(hand)`. A sleeve sliding out of the album does this: the hand holds the sleeve-in-its-pocket, and when it comes free, the loose sleeve.
+
+A held thing that does something when you pull the trigger asks `app.grabber.pulling_trigger(hand)`, so no behaviour reads a controller itself. Lisa's saxophone plays this way. A hand holding the thing by its trigger alone has it pulled all the time. Tests swap in a fake with `app.grabber.trigger`, as they do the squeeze.
 
 An open, empty hand feels a small tick when something comes within reach. A hand pointing at the menu takes nothing.
 
@@ -42,6 +47,7 @@ An open, empty hand feels a small tick when something comes within reach. A hand
 | `holder` | the hand holding it, or nothing. Only the Grabber sets this |
 | `reach(point)` | how far a point is from it. Default: from the box around the part |
 | `can_take(hand)` | may this hand take it now? Override for rules like "only while the lid is up" |
+| `far_from(point, spread)` | the Grabber's quick first test: is this thing surely out of reach? It measures to a ball round the box `reach` uses (`_reach_frame` and `_reach_box`). A kind that measures `reach` to something else says so there, or the Grabber may pass it over |
 
 | It sends | When |
 |---|---|
@@ -55,18 +61,52 @@ Each kind of holdable extends the base and moves its part while `holder` is set.
 
 | Kind | What it does | Switched on by | Adds |
 |---|---|---|---|
-| Hinge | swings about a line, between limits, on a real physics joint. Nearly shut, it closes itself and latches | `"hinge"` on a moving part in the spec; every cupboard door has one | `opened`, `shut` |
+| Hinge | swings about a line, between limits, on a real physics joint. Nearly shut, it closes itself and latches. One with `stays` set moves only in a hand, and a knock does nothing to it: a tap's spout | `"hinge"` on a moving part in the spec; every cupboard door has one | `opened`, `shut` |
 | Carried | a loose thing, pushed toward the hand by physics (R5), keeps its speed when thrown. Frozen where the room put it until first taken or struck | the tag `grabbable` on a prop or a box; a behaviour adds one to a body it makes itself | sends `hit` to what it strikes |
-| Knob | twists against a spring and clicks to the next position | `"knob"` on a moving part in the spec | `turned(steps)` |
-| Cloth | real cloth (a soft body): hangs in folds, gives to hands and thrown things, can be taken by any spot. A `curtain` stays on its rail; a `rag` comes off when taken or knocked | `"cloth"` on a moving part in the spec | |
+| Knob | twists against a spring and clicks to the next position. One with two stops (a tap handle) turns with the hand instead. One with stops and `ticks` ticks softly (`knob_click`) and buzzes the hand at each of that many even steps, and still turns smoothly: a volume knob. `share()` is how far it is from its first stop to its second, 0 to 1 | `"knob"` on a moving part in the spec | `turned(steps)` |
+| Cloth | real cloth (a soft body): hangs in folds, gives to hands and thrown things, can be taken by any spot. A `curtain` hangs on rings that slide along its rail: pushed or pulled aside it gathers there and stays. It hangs 5 cm off what is behind it, so a hand knocks it back, and it stops the hand there. It faces into its room, toward the middle of the room's floor, so a curtain hung behind a deep pelmet (the living room's bay) still knows which side the room is. A `rag` comes off when taken or knocked | `"cloth"` on a moving part in the spec | `drawn`: a curtain's rings slid along its rail (the shower curtain rattles them) |
 
-One more part is not held at all. **Swinging** (`godot/lib/interact/swinging.gd`) is a body on a joint that hangs from its top or stands on its foot: a ceiling lamp, a hanging basket, the leaves of a plant. Hands and thrown things set it swinging and it settles back by itself. A spec switches it on with `"swings"`.
+| Door | a Hinge in a doorway, taken by a knob or by its free edge while open. It clicks when it latches, creaks when swung fast, stops the walking body while shut, and is pushed aside by it while open. A thumb-turn lock keeps it shut (`godot/lib/interact/door.gd`) | `"door"` on an opening in the spec | `opened`, `shut`, `locked()` |
 
-A piece of a prop becomes a Carried thing of its own with `"loose": true` in its split (plates in a rack, shakers on the stove).
+| Slide | runs in a straight line on a real physics joint: a drawer, a sliding closet door. Taken anywhere that shows, it follows the hand along its line only, keeps a little speed when let go, and stops at either end with a soft knock. Nearly shut, it closes itself and stays. Loose things lying in it ride along (`godot/lib/interact/slide.gd`) | `"slide"` on a moving part in the spec; every cupboard drawer has one | `opened`, `shut` |
 
-**What things are made of.** Every Carried thing has a material (`"material"` in the spec, `godot/lib/matter.gd`): it sets how heavy it is, how much it bounces and how it slides. A thing over 1.5 kg lags behind the hand, more the heavier it is. Only loose things taller than 40 cm stop the walking body; smaller ones on the floor are walked through, so nothing trips or lifts you.
+| Spin | turns freely about one line, round and round, on a real physics joint: a mobile, a paper roll, a drum, a globe, a fan. A hand turns it, and let go it spins on at the hand's speed, slowing by its drag. A brush of a hand or a thrown thing pushes it. Stopped, it sleeps and costs nothing (`godot/lib/interact/spin.gd`) | `"spin"` on a moving part in the spec | `spun(speed)`, `stopped`, `angle()`, `speed()` |
+
+| Swinging | a body on a joint that hangs from its top or stands on its foot: a ceiling lamp, a hanging basket, the leaves of a plant. Hands and thrown things set it swinging, a hand can take it and bend it aside, and it settles back by itself | `"swings"` on a prop or a moving part in the spec | |
+
+Four more things a kind of holdable can say about itself (`holdable.gd`):
+
+- `locks_hand`: the hand you see locks onto the part. Cloth sets it false: the hand carries the cloth along instead.
+- `grip_at(hand)`: where the hand you see sits when it takes hold. A Carried thing puts its palm on its outside, whether the hand was inside it or a little off it, so a cup is held, not worn, and never floats beside the hand.
+- `touches(point, near)`: whether the thing is within `near` metres of a point. The fingers shut until this says yes. The default is the box round the part. A Carried thing uses its real shape.
+- `let_pass(hand, body)` and `clear_passed(body)`: for a kind whose body hands can bump (a drawer, a leaf, a latched door). The hand that holds it must not also push it, and goes on passing through until it is clear of the whole part.
+
+A Carried thing also tells a behaviour `moving()`: how fast it was going one physics step ago, which is how hard it struck whatever it has just touched (the physics has already slowed it by then). The `squeaky` behaviour squeaks louder for a harder landing with it.
+
+If a thing is switched off (`enabled = false`) while a hand holds it, the Grabber lets go of it. A glass that breaks in your hand does this.
+
+Holdables and buttons in a room nobody is near rest: they do no work each frame until you come near or the room comes into view (`godot/lib/room_view.gd`, described in [architecture.md](architecture.md)). A thing you have moved never rests. A thing in flight wakes the room it is in and the one it flies into, so a thrown thing presses a button in a room nobody is near. So a kind of holdable must not count on running every frame while its room is far away: what happens there must be done by physics or by a signal.
+
+A kind of holdable that can leave its room says so, so it is drawn where it is and not only when its room is (`holdable.gd`):
+
+- `roams()`: true for a thing that can be carried out of its room. Carried things and rags say true. Curtains, hinges, doors, drawers, knobs, spins and swinging things stay put on a joint or a rail, and say false.
+- `seen()`: the node whose meshes draw it (a loose thing's room mesh, a rag's cloth).
+- `where()` and `heading(seconds)`: where it is now, and where it will be that soon, going as it goes.
+- `lies_still()`: not in a hand, and not flying, falling or rolling. A rag has no body to say it has stopped, so the house also watches `where()` for a moment before it counts the rag as at rest.
+
+**Buttons** are not held, so they are not holdables. `PushButton` (`godot/lib/interact/push_button.gd`) is a part a fingertip pushes in: a hand coming near points its finger by itself, the button goes in as far as your real finger pushes, and it clicks once when nearly home. A spec switches one on with `"button"`. The fingertips are worked out once a frame for every button and touch point (`PushButton.tips()`), and a button with no fingertip near it does nothing that frame. A behaviour finds it with `PushButton.on(part)`, listens to `pressed` and `let_up`, and sets `stays` for one that stays in (the TV's ON, the toaster's lever). A thrown thing can press one too.
+
+A piece of a prop becomes a Carried thing of its own with `"loose": true` in its split (plates in a rack, shakers on the stove). Its other plain pieces stay fixed to it: the Carried body takes their shapes too, so a hand that takes a decanter by its stopper or a candlestick by its candle lifts the whole thing.
+
+**What things are made of.** Every Carried thing has a material (`"material"` in the spec, `godot/lib/matter.gd`): it sets how heavy it is, how much it bounces, how it slides, what it sounds like when it lands, and whether it breaks. The table there is one line for each material; to change how every glass in the house feels, change the glass line. A thing over 1.5 kg lags behind the hand, more the heavier it is.
+
+**Breaking.** A material with `breaks` (glass, ceramic) shatters when it lands, or is struck, faster than that many metres a second. The thing vanishes, chips of its colour fly on and lie where they land (`godot/lib/interact/shards.gd`), and it sends `broke`. A thing in your hand lands no harder than the hand moves: catching up with the hand does not break it. "Tidy the room" makes it whole again.
+
+**Going back.** A loose part of a prop (`has_place`) goes back into its place when let go near it, and sends `put_back`: the pot into the coffee maker, a plate into the rack. Only loose things taller than 40 cm stop the walking body; smaller ones on the floor are walked through, so nothing trips or lifts you.
 
 **A thing in a thing.** A loose part of a loose prop sits in it (the pot in the coffee maker). It rides along until a hand takes it, or until its seat strikes something hard. A hand right on it takes it; anywhere else takes the prop.
+
+**A thing in a drawer.** A loose thing lying in a drawer (a Slide) when the room loads rides in it, frozen in its place, until a hand takes it: `Carried.sit_on(slide)`, done by House. Taken out, it feels the drawer like anything else. Let go into the drawer, or landing in it, it lies there and rides along again, so shutting the drawer can't jam it against the furniture. "Tidy the room" shuts the drawer and puts the thing back in it.
 
 A behaviour with a motion nobody else has uses a plain `Holdable` with its own `measure` and `allowed`, and moves the part itself while it is held. The record player's tone arm, the album's opening edge and things sliding in pockets work this way (`_grip` in `record_player.gd`). If a second prop needs the same motion, it becomes a kind of its own.
 
@@ -82,14 +122,107 @@ Physics layers, in `godot/lib/layers.gd`:
 |---|---|---|
 | 1 `WORLD` | walls, floors, ceilings, the ground | (nothing: it stands still) |
 | 2 `FURNITURE` | one box per prop | (nothing) |
+| 3 `STEPS` | the slope over a flight of stairs, for the body | (nothing) |
+| 4 `DOORS` | doors in doorways, for the body (they are on `HINGED` too) | (nothing) |
 | 12 `HAND_WORLD` | the exact shape of everything fixed | (nothing) |
-| 13 `ITEMS` | loose things | `WORLD`, `HAND_WORLD`, `ITEMS`, `MOVING` |
-| 14 `MOVING` | doors and other things on a joint | `ITEMS`, `HANDS` |
+| 13 `ITEMS` | loose things | `WORLD`, `HAND_WORLD`, `ITEMS`, `MOVING`, `HINGED` |
+| 14 `MOVING` | drawers, wheels, hanging lamps, pictures on their nails: things on a joint that hands bump | `ITEMS`, `HANDS` |
+| 16 `HINGED` | doors, lids and cupboard doors on a hinge. Latched, also `HAND_WORLD` | `ITEMS` |
 | 18 `HANDS` | the hands you see (XR Tools' own layer) | `HAND_WORLD`, `MOVING` |
 
-A door knocks loose whatever it swings into, and pushes it: a chair left in front of the fridge is shoved aside. A hand that has just let go of a door passes through it until it is clear, so drawing your hand back doesn't drag the door along.
+A door knocks loose whatever it swings into, and pushes it: a chair left in front of the fridge is shoved aside. It strikes the thing as fast as its face moves there: slowly by the hinge, fast at the free edge. So a glass standing just behind a cupboard's glass door is nudged as the door opens, and stays whole.
 
-A door doesn't bump into walls or other doors: its joint's limits stop it, which is cheaper and can't jam. A latched door is frozen: it costs nothing and only a hand opens it.
+**Hands and doors** (decision I7). The hand you see never bumps into a door, a lid or a cupboard door as a physics body. It used to, and a light door hit by a hand that had jumped into it (letting go, or catching up with your real hand) was flung open and slammed back. Now:
+
+- **A latched door is a wall** to hands. It is on `HAND_WORLD` while it is frozen, and only then.
+- **Held, it follows your hand round its hinge**, as before. The hand you see stays on it.
+- **An open hand pushes it.** Each step a door near a hand looks at the hand's three balls (the ones cloth feels, `Hands.add_pusher`) and turns just far enough to keep them out of it, at the speed your real hand goes round the hinge. So a gentle palm nudges a door gently. A push by the hinge counts as if it were 35 cm out, so it can't fling the door.
+- **A hand that has just let go pushes nothing** until it is back out on the side it held the door from. Pushed past its stop, your hand may be right through the door; drawing it back doesn't drag the door shut. A ball that jumps into the door (more than 10 cm in one step) is the same.
+- **Let go, a door swings on no faster than your hand was going.** A hand that stopped and let go leaves the door where it is.
+- **Through a shut door, the hand you see stays on your side** of it, against it, until your real hand comes back (`Player`, `THROUGH_DOOR`).
+- **What rides on a door** (its knobs, the lock, a cupboard's handle, a dryer's window) is part of its body, so it moves and is solid with the door.
+- **Costs nothing at rest.** Each step the player looks for doors within 30 cm of each hand you see (`Player._feel_hinges`) and tells them (`Hinge.feel`). Only those wake to watch the balls. A door near a hand is never in a resting room (`godot/lib/room_view.gd`): a hand wakes the room it is in and every room next to it, and a door always belongs to one of the two rooms it joins. The garage's test checks this: its house door rests, then a hand comes to the knob and takes it.
+
+A picture on its nail turns about a line that runs out of its face, not along it. It can't be flung, so hands still bump it the old way, on `MOVING`.
+
+A door doesn't bump into walls or other doors: its joint's limits stop it, which is cheaper and can't jam. A latched door is frozen: it costs nothing and only a hand opens it. A hinge that is latched, or standing open at rest, does no work each frame: its body sleeps, and a hand or a thrown thing that pushes it wakes it. A drawer is the same: it doesn't bump into its own cupboard, its joint stops it, and shut or at rest it does no work.
+
+### Doors
+
+A door in a doorway is a `Door` (`godot/lib/interact/door.gd`): a Hinge with a few things more, all from the spec ([room-spec.md](room-spec.md), "Doors"). A door that isn't in a room's wall (one across the head of a flight, a closet built from boxes) is a part with `"door"` in its hinge, and its knobs ride on it ([room-spec.md](room-spec.md), "Split parts"): it is the same `Door`.
+
+- **Taken by its knob.** A hand within reach of either knob takes it, and the hand you see goes onto the knob, where your real hand is (`Door.grip_at`); reaching for a shut door, its fingers met the face 7 cm short. While it stands open, its free edge is a handle too. A hand on the thumb-turn takes the thumb-turn.
+- **It and the body.** The door is also on the `DOORS` layer, which the walking body always feels. Shut and latched, it stops you like a wall, and you can't lean through it. Open, it is a body on a joint, so walking into it pushes it aside (XR Tools pushes what it bumps), and swung into you it stops at you. You are never shut in: it can't latch while you stand in its way. Pulled toward where you stand, a held door stops at you: it never shoves you, which would slide your view. Only a body on the door's own floor counts: standing a floor below its swing does not stop it.
+- **Sounds.** `door_latch` when it latches, `door_creak` once each time it swings faster than about 70 degrees a second, `door_rattle` when the knob of a locked door is tried, and `knob_chunk` when the thumb-turn reaches either stop.
+- **The lock** is a `Knob` with two stops, `[0, 90]`, riding on the door. Turned past halfway, `locked()` is true, and a shut door won't open: the hand holds the knob and nothing moves. Unlocked while the hand is still on it, the door comes with the hand at once.
+- **Tidy the room** puts it back at its `start` angle, unlocked.
+- **"Doors: All open"** in the settings swings every door in a doorway open to its stop, at an even speed; "All shut" swings them shut again, each clicking home (`godot/lib/doorways.gd`). It counts every door hung in a room's wall (the back door too) and the basement door at the head of its stairs, but not the front door, closet doors, cupboards, lids, mirror cabinets or the fridge. The front door is the way in: you ring the bell and open it yourself, so it stays as it is. A locked door is unlocked first, then opened; shutting them all leaves them unlocked. A door in a hand is left alone, and one taken mid-swing stops there. A door that would swing into you stops short of you, so it never shoves you or shuts you in. The choice is saved: next time the doors start open. "Tidy the room" shuts the doors and then, if the setting says All open, opens them again at once. What rooms are drawn follows by itself, because the room view looks at each door's angle every frame.
+- **What it tells a behaviour or a room test.** `opened` and `shut`, as every hinge. `angle()` is how far open it is, in radians, and `set_angle(radians)` puts it there at once. `locked()` says whether the lock holds it, `lock` is the thumb-turn (a `Knob`, or null), and `knobs` are its two knobs. `entrance` is true for the front door (`"entrance": true` in its spec): the way into the house, which the player opens himself. Anything that swings every door open (a setting, a test) leaves it shut. A room test finds it with `t._holdable("<opening> door", "<room>")`.
+
+### Things that spin
+
+A part with `"spin"` in the spec is a `Spin` (`godot/lib/interact/spin.gd`): a body on a hinge joint with no limits, so it turns round and round about one line ([room-spec.md](room-spec.md)).
+
+- **A hand turns it.** Taken anywhere, it turns so the place the hand took follows the hand round the line. A hand right on the line (within 3 cm) holds it still. The hand you see rides round with it.
+- **Let go, it spins on** at the speed the hand was turning it, up to five turns a second, and slows by its `drag` and a little friction until it stops.
+- **Pushed.** A hand brushing it or a thrown thing striking it pushes it round, as it would push a door. It doesn't bump into walls or its own prop: its joint holds it in place.
+- **What it tells a behaviour.** `spun(speed)` each time it is set spinning (let go turning, or pushed while still), in radians a second, plus for counter-clockwise about its axis. `stopped` when it comes to rest. `angle()` is how far it has turned since the room was built, counting whole turns (a paper roll that has unrolled three turns says three times `TAU`), and `speed()` how fast it turns now. A music box that plays while the mobile turns listens to `spun` and `stopped`; a paper roll reads `angle()` while it turns. `spin_at(speed)` sets it going without a hand, as a motor would.
+- **Sound.** With a `click`, it plays that sound at each of twelve ratchet teeth in a turn: tick-tick slowly, a buzz when fast (`spin_click` is the shared one).
+- **Costs nothing at rest.** Stopped, its body sleeps and it does no work each frame. Anything that pushes it wakes it.
+- **Parts riding on it** (`"on"` in the spec) turn with it and are part of its body: a hand takes the mobile by the sun hanging from its arm, or brushes it round by it.
+- **Tidy the room** puts it back as it was built, still.
+
+### Water
+
+Three small parts, none of them a simulation. Water is counted in litres and drawn as flat shapes.
+
+- **`Water`** (`godot/lib/water.gd`) is a stream that falls straight down from where the node is. Set its `flow` from 0 to 1. What it lands on decides the rest: a vessel fills, anything else gets a puddle, which dries.
+- **`Vessel`** (`godot/lib/vessel.gd`) holds water. You see its surface rise. Tip it and what it can no longer hold pours from the low side of its rim as a stream of its own. Full, it takes no more: water still pouring in spills over the brim as a trickle, and stops a moment after the pouring does. Each time its water rises or falls a centimetre it says `level_changed`, so a thing that floats on it (the rubber duck) can lie still and wait. An empty one does no work each frame. A spec makes one with `"vessel"`; `Vessel.basin(prop, box)` makes a box-shaped one that drains.
+- **Behaviour `tap`** (`godot/behaviours/tap.gd`) joins them: knobs with stops set the flow from a spout, over basins. A sink, a bath or a garden tap is the same few lines of spec ([room-spec.md](room-spec.md)). A bath's basin has a plug in (`"fills"`): each litre that falls in counts for many (`Vessel.gain`), so it fills in under a minute. While the taps run, its overflow takes more away the fuller it is, so it settles just under the brim; once they are shut the water stays, seeping past the plug only very slowly (`tap.SEEPS`: half in about 12 minutes). A bath may have a drain lever too: turned over, it pulls the plug with a clunk (`drain_lever`) and a gurgle (`drain_gurgle`), and the bath empties (`"drain"`); turned back, the plug is in again.
+
+A stream that could fall into several vessels falls into the smallest: the cup standing in the sink, not the sink.
+
+### Lamps
+
+**Behaviour `lamp`** (`godot/behaviours/lamp.gd`) is a lamp any room can have, from its spec alone ([room-spec.md](room-spec.md), "Lamps"). Each press of one of its buttons switches it. A pull chain is a button too, one pushed down a long way that springs back, with its cord riding on its ball. Lit, its shade and bulb are drawn with `godot/shaders/glow.gdshader`: unshaded, their own colour pushed toward warm lamplight, so they stay bright when the room goes dark, like the TV picture. Nothing is lit for real (House.light explains why). A lamp with `ceiling` in its name also switches its room's lights with `house.light(room, on)`, and follows them: House sends `lit(room, on)` whenever a room's lights change, so the room's light switch puts the lamp out and the lamp's chain turns the switch over. Other lamps ignore the room's lights. A room with a dimmer instead of a switch (behaviour `dimmer`, below) turns its lights down in steps with `house.dim(room, level)`; any level above off counts as on, so its ceiling lamp stays lit until the last step. The lamp does nothing between presses: no work each frame (its buttons watch for fingertips, as every button does).
+
+### Dimmers
+
+**Behaviour `dimmer`** (`godot/behaviours/dimmer.gd`) is a round knob on the wall that turns a room's lights down in steps ([room-spec.md](room-spec.md), "Lamps"). The knob is a `Knob` with two stops: it turns with the hand and stays where it is left. The turn between the stops is shared into four steps; each step it passes ticks (`dimmer_click`) and paints the room darker with `house.dim`. At the far stop the lights are off, and the room's ceiling lamp goes out. "Tidy the room" turns it back to full. It does no work each frame: it listens to the knob's `turned`.
+
+### Volume
+
+A TV and a record player each have a volume knob: a Knob with two stops and `ticks`. Each `SpeakerFeed` has a volume on its out bus (`feed.loudness(db)`); at or below `SpeakerFeed.SILENT` (-60 dB) it is muted. `SpeakerFeed.volume_from(knob)` turns a knob into decibels: as the room starts it plays as recorded (0 dB), clockwise to its stop is 6 dB louder, and anticlockwise it fades evenly to silent at its other stop. "Tidy the room" puts it back as recorded.
+
+### The TV's remote
+
+`RemoteControl` (`godot/lib/remote_control.gd`) puts buttons on a Carried thing: `RemoteControl.make(thing, layout, house)`. Each button is a `PushButton` riding on it, pressed by a fingertip of the other hand. The trigger of the hand holding it presses the first button (power), once per pull, through `app.grabber.pulling_trigger`. Each press clicks and sends `pressed(key)`. The TV makes one on the `tv remote` lying in its room, with power, channel up and down, and volume up and down. It answers from up to 6 m away, as its own knobs do: a channel button switches it on, or steps the episode; a volume button turns its volume knob by one tick's worth.
+
+Its buttons are drawn under the remote, so they move with it. Like every button in a room, they rest while nobody is near the TV room: carry the remote far from it and its buttons do nothing until you come back.
+
+### Sitting
+
+**Behaviour `couch`** (`godot/behaviours/couch.gd`) lets you sit (decision R8). From the couch's own shape it finds the seat (the low, flat part along its front) and shares it into cushions about 0.5 m wide. Each cushion is a plain Holdable that never locks the hand, at priority -1, so a remote lying on the arm is taken first. Taking one calls `app.player.sit(eye, facing, stand)`:
+
+- The view fades out (`Player.SIT_FADE`, 0.3 s), the walking body is switched off, so the couch can't push you, and you are moved so your eyes are at the seat's eye point, 1.15 m over the floor and 0.2 m in front of where the back rises. You face the room's TV if it has one in front of you (`screen_middle()`), or straight out of the couch. Then it fades in.
+- Your real head still moves the view, so you can lean to the arm.
+- Push the stick, or move your head 0.65 m across the floor from where you sat, and you stand up: a fade, and you are on the floor 0.35 m in front of the seat, at the height you stood at before.
+- Snap turning does nothing while you sit.
+- Anything in your hand comes with you. The hand moves with you, and a held thing left behind in the couch's arm comes to the hand (`Carried.LEFT_BEHIND`). So you can pick up the remote first and then sit.
+
+The seated height is the same however tall you are and whether you sit or stand in your real room. It is measured as you sit, from how high the headset is. If you then sit down for real (or get up for real), your head stays well away from the seat's eye height: 0.25 m or more (`Player.RESEAT_DROP`), with your head still over the seat (within 0.3 m across the floor). After 1.5 s of that (`RESEAT_STILL`), the view fades and your eyes are put back at the seat's. A quick duck does not count, and nor does leaning out to the arm or a table. Sit down for real first and the view never needs it.
+
+### Cords
+
+`Cord` (`godot/lib/cord.gd`) draws a curly cord between two things: a tight coil at rest that stretches and sags as its ends part. `cord.join(phone, point, handset, point, colour)`, each point in that node's own frame. It is drawn, not simulated: it pulls on nothing.
+
+### Sounds
+
+`Sounds.play("toaster_ding", at)` (`godot/lib/sounds.gd`) plays `godot/sounds/toaster_ding.ogg` or `.wav` once, at that place. A name with no file is silent, so a behaviour can ask for a sound before anyone has made one. Landing and breaking sounds are named for the material: `land_glass`, `break_glass`. Every file, where it came from and how to replace one with a better recording is in [godot/sounds/README.md](../godot/sounds/README.md).
+
+`Sounds.note("note_music_box", at, 4)` plays one recorded note as another, that many semitones up (or down, below 0), so a xylophone or a music box needs one sample. `note_music_box` is C5. The piano has a real recording for every third key (`piano_c4` is middle C) and plays each key with the nearest, a semitone up or down at most (`behaviours/piano.gd`), because a piano note pitched far sounds thin and wrong. `Sounds.play` takes a `pitch` too (1 as recorded, 2 an octave up), after `loud`.
+
+New sounds are made, not downloaded: `tools/make_sounds.py` makes the shared ones, and a room's own are made by its script in `tools/sounds/` ([tools/sounds/README.md](../tools/sounds/README.md)).
 
 ### Hits
 
@@ -100,7 +233,7 @@ Anything that strikes something calls `Holdable.strike(body, by, at, speed)` wit
 
 So a TV that changes channel when shot is one small function in `tv.gd`, with no knowledge of guns.
 
-Hands don't shove loose things about: they pass through them and take them. That keeps small things easy to pick up. Doors do feel hands.
+Hands don't shove loose things about: they pass through them and take them. That keeps small things easy to pick up. Doors do feel hands: they turn out of their way (above).
 
 ## What a behaviour still does
 
@@ -114,6 +247,18 @@ func setup(prop: Node3D, main: Node) -> void:
 ```
 
 If two props need the same motion, it belongs in a holdable, not in both behaviours.
+
+What a behaviour draws itself (a stand, shelves) gets the house's ink with `app.house.outline(mesh)` and `app.house.box_lines(parent, box)`.
+
+A behaviour with a `tidy()` function is told when the menu's "Tidy the room" is used. One with `hit(by, at, speed)` is told when something strikes its prop.
+
+### Adding something new: a checklist
+
+1. Can the spec already say it? A door is a `hinge`, a drawer is a `slide` (or a cupboard's `drawers`), a tap handle is a `knob` with `turns`, a lever is a `button` with a long `travel`, a wheel or a fan is a `spin`. Then there is no code to write.
+2. If it needs a behaviour, it listens to signals and never reads the squeeze.
+3. If it is a motion a second prop will want, make it a kind of holdable in `godot/lib/interact/`, with a check in `godot/tests/test_interact.gd` and one in the gym.
+4. Add what a hand does with it to `godot/tests/test_house.gd`, and a line under "What must still work" below.
+5. Look at it from where a player would stand (`--shot`, below), then in the headset. A test that passes is not a look.
 
 ## How the old behaviours were moved over
 
@@ -130,6 +275,11 @@ No behaviour reads the squeeze any more. Don't write a new one that does.
 
 Check these in the headset after changing anything about grabbing. They describe how the props felt before the move, and `godot/tests/test_house.gd` walks through most of them with fake hands.
 
+**TV room** (`godot/tests/rooms/tv-room.gd`)
+- Take the TV's volume knob and twist your wrist clockwise: louder. Anticlockwise it ticks down to silent at its stop. It stays where you leave it. The record player's volume knob works the same on the records.
+- The remote lies on the couch's south arm. Pick it up. Press its buttons with a fingertip of the other hand: power, channel up and down, volume up and down. Each clicks, and the set's volume knob turns with the volume buttons. Pull the trigger of the hand holding it: power. Drop it: it lands and lies still.
+- Squeeze a hand on a couch cushion: the view fades and you sit there, eyes 1.15 m up, facing the TV, the remote's place in reach. Push the stick, or walk away in your real room: you stand up in front of the couch.
+
 **Fridge**
 - Take either door anywhere and swing it. It turns on the side away from the handle, up to about 115°.
 - It stays where you leave it. Nearly shut, it closes itself with a click.
@@ -140,10 +290,15 @@ Check these in the headset after changing anything about grabbing. They describe
 - Your finger points by itself as it nears a button.
 - Squeeze at a knob and twist your wrist: the knob strains, then clicks to the next position. Letting go early springs it back.
 - Sound comes from the set's small speaker, quieter as you walk away. The menu's "TV speaker" changes how it sounds.
-- The box on top shows the season and the episode. The menu's "Track and episode displays" switches it off.
+- The box on top shows the season and the episode. The menu's "TV and record displays" switches it off.
 - Switched off, the picture collapses to a line, then a dot.
 - Take the plug from the wall outlet: the set goes off and ON does nothing. Push the plug back into the outlet and it works again. The cord pulls the plug from your hand at its full length.
 - Swing an antenna: the picture tears and fills with snow, and stays so. Near its middle the antenna catches there and the picture is clear.
+
+**Phone**
+- Lift the handset: a clip or the dial tone plays from it, faint at arm's length and clear at your ear. Put it back and it hangs up.
+- All twelve keys are on the phone's face. Press one: its tone, then its clip.
+- A curly cord joins the handset to the phone, and stretches wherever you carry it.
 
 **Kitchen**
 - The plates and the cup come out of the dish rack, and the salt and pepper off the stove. They can be thrown.
@@ -152,8 +307,95 @@ Check these in the headset after changing anything about grabbing. They describe
 - The pot comes out of the coffee maker. Take the coffee maker by its top and the pot rides along; throw it and the pot flies out.
 - A cup dropped on the floor lands dead; walk over it and nothing lifts you. A chair is heavy in the hand and lags a little.
 - The fridge, doors shut: no gap shows the inside or the wall behind.
-- The curtains give when a hand goes through them. Take one, pull it aside, let go: it falls back.
-- Take the rag off the oven door, or knock it: it comes off and lies where it lands. "Tidy the room" hangs it back.
+- Press a hand on a curtain, open or as a fist: the curtain is knocked back and the hand rests on it. No cloth comes out in front of the hand, and the hand does not go through. The hand carries three balls that only cloth feels (`godot/lib/pusher.gd`), and a curtain keeps them from pinning it against the wall, which would squeeze it out past the hand (`Cloth._keep_off`).
+- Brush a hand along a curtain, or take it and pull: it draws along its rail, gathers, and stays there. "Tidy the room" spreads it again. It never swings through the wall or the window.
+- The rag lies over the oven door's bar and hangs down both sides of it. Take it, or knock it: it comes off and lies where it lands. "Tidy the room" hangs it back.
+- Turn a tap handle, with your hand held any way: water runs, more the further you turn, and turning it back shuts it off. In the kitchen the handles are big bars well to each side of a tall spout: a hand on one takes it, never the spout, and a glass fits under the spout with room to spare. Take the spout and swing it across: the water goes with it, into the other basin, and the spout stays where you leave it. Knocking the spout does not move it. It fills the sink, which drains. A glass under it fills, and pours when tipped. Water on the floor dries.
+- Take the glass out of the dish rack: the hand is on the glass, with its fingers round it. A shaker is held tighter than a glass.
+- A glass or a plate thrown hard breaks into chips. Set down gently it doesn't, and neither does one that bumps the counter in your hand. "Tidy the room" makes it whole.
+- Push the toaster's lever down: it stays down, then pops up with a ding. The stove's dials and the microwave's door turn and swing.
+
+**Half bath**
+- Lift the toilet's lid by its front: it stays up. Only then can the seat be taken; lift it, lower it, then the lid. Each clacks shut.
+- Push the flush handle down: a rush, the water swirls and sinks, then fills again with a hiss. Pressing again mid-flush does nothing.
+- Take the end of the paper and pull gently: it comes out and the roll turns. Tug sharply: it tears and the hand holds a loose piece. Spin the roll: paper unrolls.
+
+**Basement**
+- Lift the washer's lid by its front, or swing the dryer's round door open: each stays where you leave it, and shuts with a clunk.
+- Take a drum by its rim and move the hand round: it turns, ticking, and runs on a little when let go.
+- Twist a dial: it clicks round. Press the red button with the lid or door shut: the drum turns by itself and rumbles for six seconds, then the buzzer. Open up mid-run and it stops; press it while open and it only buzzes.
+
+**Kids' bathroom**
+- Turn the tub's hot or cold handle (on the west wall over the tub): water runs from the spout and the tub fills, rising a good way in a few seconds and settling just under the brim. Shut it off: the water stays, going down only slowly.
+- Take the shower curtain by its hem and pull it along, or push it aside with a hand: it slides on its rod and its rings rattle. Drawn aside, a hand reaches into the tub.
+- Take the mirror cabinet's door by its edge: it comes off its catch with a click and swings open on the shelves. Bring it back nearly shut: it closes itself and snaps home.
+- The toilet and the sink work as the half bath's.
+
+**Homer and Marge's bathroom**
+- Draw the shower curtain along its rail by its hem, or brush it aside: its rings rattle and it gathers at the wall. A hand by the duck on the rim takes the duck, not the curtain.
+- Turn a bath tap: water runs into the tub, which fills, settles just under the brim and keeps its water. Turn the drain lever on the tub's end: a clunk, a gurgle, and it empties.
+- Open the mirror cabinet over the toilet: it clicks off its catch; the hairspray, pills and toothpaste come off the shelves. Swing it back: it clicks shut.
+- Take the rubber duck off the tub's rim: it squeaks (one of three takes). Let go of it: a softer squeak as its air comes back in. Throw it: it squeaks as it lands. Drop it in the bath water: it bobs up and floats, upright, and goes down with the water as it drains.
+
+**Stairs**
+- Push the stick at the foot of the front hall's stairs: you glide up to the upstairs hall, with no jolts, and back down the same way. The side and the back of the stairs stop you like a wall.
+- Upstairs, the banister of the landing stops you: you can't walk or lean off it into the stairwell. A hand rests on its rail and feels each baluster.
+- The closet door at the far end of the front hall swings open like a cupboard's.
+
+**Lamps**
+- Press a lamp's button, or hook a finger over its pull chain's ball and pull down: it clicks, and its shade and bulb glow. The chain springs back. Press or pull again and it goes out.
+- A ceiling lamp's chain darkens and lights the whole room, as a light switch does. A lit lamp stays bright in a dark room.
+- Throw something at the chain or the button: it works it. At the shade: nothing. "Tidy the room" puts each lamp back as it started.
+
+**Dimmer**
+- Take the dining room's dimmer knob and twist anticlockwise: it ticks at each step and the room gets darker. Right round, the lights and the chandelier go out. Back clockwise, they come up again. "Tidy the room" turns it back to full.
+
+**Doors**
+- Take a door by its knob and swing it: it follows the hand and stops at its `max`. Let go nearly shut and it closes itself with a click.
+- Swing it hard: it creaks once. Throw something at an open door: it swings.
+- Walk into a shut door: it stops you. Walk into an open one: it gives way.
+- Turn the thumb-turn a quarter: the shut door won't open, and its knob rattles. Turn it back and it opens. "Tidy the room" shuts and unlocks it.
+- Reach for a knob: the hand you see closes on the knob itself, not on the door's face short of it.
+- Pull a door toward you, push it away, walk it round, let go mid-swing: it never kicks, slams back into your hand, or flies off faster than your hand moved it. Draw your hand back after letting go: the door stays.
+- Push an open door with an open hand: it swings away at the speed of your hand. Push a shut one: the hand you see stops at it and stays on your side.
+- Pull a door toward where you stand: it stops at you, and your view doesn't slide.
+- In the settings, set Doors to All open: every door in a doorway swings open, the locked bathroom ones too, and the rooms behind them show. Closets stay shut, and so does the front door. Hold one door and set All shut: the rest shut, the held one stays in your hand.
+- The same for a cupboard door, the fridge, a mirror cabinet and a toy box lid.
+
+**Drawers**
+- Take a drawer by its front and pull: it comes out with the hand, along its line only, and stops at its end with a soft knock. Let go while pulling and it runs on a little.
+- What lies in it comes out with it. Take that out, drop it back in: it lies there, and goes in with the drawer.
+- Push it nearly shut and let go: it closes itself with a bump. A hand resting on top of the chest doesn't take the drawer under it.
+- "Tidy the room" shuts every drawer and puts back what was in it.
+
+**Things that spin**
+- Take the gym's wheel by its rim and move the hand round: it turns with the hand, and ticks. Let go while turning and it spins on, then slows and stops.
+- Slap it, or throw something at it: it spins. A hand held on its middle holds it still.
+- "Tidy the room" puts it back still, its stripe where it started.
+
+**Maggie's room**
+- Take the mobile over the crib by anything hanging from it and turn it, or slap it round: a lullaby plays on a music box, as fast as it turns, and slows and stops with it.
+- Tap a xylophone bar with a fingertip, or strike it with the little mallet: it rings, the long bar lowest.
+- Set a block on top of the little tower: it stays. Swing another through the tower: it falls.
+- Take the pacifier: it squeaks. Drop it: it squeaks as it lands.
+
+**Front hall**
+- Push the doorbell outside the front door, on the porch: the chime inside, above the door, rings "ding" as the button goes in and "dong" as it comes out. You hear it through the door.
+- Take the front door by its outside knob: it swings in, into the hall. It isn't locked at the start.
+- Take a jacket off its peg by the front door: it comes away in the hand and drops to the floor. "Tidy the room" hangs it back.
+
+**Garage**
+- Press the red button by the house door: the opener hums and the big door goes up its tracks, bending round onto the ceiling, and stops flat overhead with a clunk. Press again: it comes down and stops with a thud. Pressed while it moves, it stops; the next press sends it back. Throw something at the button: it presses it. "Tidy the room" shuts the door.
+- The tools come off the pegboard and the bench's backboard in the hand; "Tidy the room" hangs them back.
+
+**Lisa's room**
+- Take a book on the top shelf by its spine and pull: it slides out toward you and stops; push it back and it closes itself. Take a book from the bottom shelf: it comes right out; let it go at its gap and it goes back in.
+- Turn the globe: it ticks round and spins on.
+- Take the saxophone, lift its mouthpiece to your mouth and pull the trigger: a note, and more while you keep pulling. Let go of the trigger, or lower it, and it stops. Away from your mouth the trigger does nothing.
+
+**Upstairs hall**
+- Take a linen closet door by its knob: it swings out into the hall and stays; nearly shut, it clicks shut. The top towels come off the shelves and drop softly.
+- Knock a picture on the wall, or throw something at it: it knocks and hangs crooked. Take its frame and turn it level: it stays level. "Tidy the room" hangs every picture straight (behaviour `wall_picture`).
 
 **Light switches**
 - Touch one with a fingertip, or throw something at it: the room goes dark, or light again. The TV picture stays bright. The plate turns over, outline and all.
@@ -172,10 +414,11 @@ Check these in the headset after changing anything about grabbing. They describe
 
 - `python tools/test_godot.py` runs two tests in Godot, and `python -m unittest discover tools` runs them too when Godot is set up:
   - `godot/tests/test_interact.gd` checks each shared part alone, with fake hands in real physics. Add a check there for every new kind of holdable.
-  - `godot/tests/test_house.gd` drives the built house: it lifts the record lid, pulls a sleeve from the album and a disc from the sleeve, plays it, opens the fridge, lifts a chair and turns a TV knob. Add to it when a behaviour gains something a hand does.
-- **The gym** (`rooms/gym/`) is a small test room with one of each part. It isn't part of the house and loads alone:
+  - `godot/tests/test_house.gd` drives the built house: it lifts the record lid, pulls a sleeve from the album and a disc from the sleeve, plays it, opens the fridge, lifts a chair and turns a TV knob. Add to it when a behaviour gains something a hand does. Then it runs each room's own test, `godot/tests/rooms/<room>.gd` ([how to write one](../godot/tests/rooms/README.md)): that is where a room's own doors, drawers and buttons are walked through. `door-hands.gd` there is not a room: it pushes and pulls a few doors, a cupboard and a lid with the player's real hands, and checks nothing kicks or snags (`--room door-hands` runs it alone). Nor is `menu.gd`: it checks the settings panel fits its screen and "Doors: All open" (`--room menu`).
+- **The gym** (`rooms/gym/`) is a small test room: two cupboards (hinges), a block and a brick to carry and throw, three steps up to a platform, a floor lamp with a push button, a ceiling lamp with a pull chain, a chest of three drawers (slides) with a block in the top one, a wheel on the west wall that spins, and a door with a lock in its south wall, which opens outward onto an alcove. `test_interact.gd` loads the built gym to check its door, its drawers and its wheel, so build the gym (`python tools/build.py gym`) after changing how doors, drawers or spinning parts are built. It should have one of each shared part, and still lacks a knob, a swinging thing, cloth and a tap. It isn't part of the house and loads alone:
   - on a PC: `godot --path godot -- --gym`
   - on the Quest: put an empty file called `gym` in the app's folder on the headset, beside `episodes` and `music`. Remove it to get the house back.
 
   When you add a kind of holdable, add one to the gym.
-- **A picture from any spot**, with every door swung open if you like: `godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 --open`. Points are in house coordinates, like a spec's cameras. Add `--gym` for the gym.
+- **A picture from any spot**, with every door swung open if you like: `godot --xr-mode off --path godot -- --shot C:/somewhere/shot.png --eye 1.5,0.6,1.6 --look 1.5,3,1 --open`. Points are in house coordinates, like a spec's cameras; for upstairs, add 2.74 to the heights. `--open` also pulls every drawer most of the way out, and sets everything that spins turning. `--taps` turns every tap on, `--after 2` waits two seconds first, and `--gym` shows the gym. `--hold 5.63,4.3,0.97` puts the right hand at that point and squeezes, so you see how it holds what is there; `--turn 90,0,0` turns the hand first. `--hand 1.5,1.4,1.93` puts it there open instead, with its index fingertip on the point: a button, a pull chain or a light switch the fingertip is in is pushed, and stays pushed for the picture. With `--to 5,1.3,0` the hand then moves there over a second: how a hand pushes a curtain. `--sit 3.7,1.25,0.3` sits you on the couch seat nearest that point, and the picture is from your eyes there (leave out `--eye`, give `--after 2`, and `--look` to aim it). Put `--hold` before `--sit` to sit with the thing in your hand, or after it to sit and then take it. `--pull` pulls the right hand's trigger once, after `--to`: held, the remote switches the TV on. `--doors` opens every door in a doorway, as the setting does.
+- **A picture of the settings panel**: add `--menu`, and the panel opens where the headset would put it for an eye at `--eye` looking toward `--look`. `--hover 0.7,0.4` points the right hand's laser at that spot on it (0 to 1 across, 0 to 1 down), so the picture shows what the laser lights up. `--near 0.75` takes the picture from that many metres in front of the panel, straight on. `--panel C:/somewhere/panel.png` also saves the panel's own flat picture, pixel for pixel. Add `--position -20000,-20000` before the `--` so the window opens off-screen.

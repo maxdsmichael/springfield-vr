@@ -27,6 +27,8 @@ Choices the project has made, one line each, newest at the bottom of each sectio
 - R4. **Leaning:** furniture blocks your body only while you walk with the stick, so you can lean over things. Walls always block.
 - R5. **Things in the hand aren't glued to it.** Physics pushes a held thing toward your hand, so it stops at furniture and walls, and the hand you see stays on it. Dropped or thrown things keep their speed and spin.
 - R6. **Hands take hold of what they grab.** On a knob, a lid or a record, the hand you see locks onto the part where it was and moves with it until you let go.
+- R7. **Stairs are the one place the app moves you up and down.** Push the stick at a flight and your view glides up a smooth slope over the steps, at walking speed, with no jolt at each step and no teleport. Everywhere else R3 holds: furniture never lifts you. (2026-12-06. This narrows R3; it does not replace it.)
+- R8. **Sitting on a couch is the other place the app lowers you.** Squeeze a hand on a seat cushion and the view fades to black, then back with you sitting there: eyes 1.15 m over the floor, facing the room's TV. It is the same whether you really sit or stand, because you can't walk into a couch to sit down. It is measured as you sit, and again if you then sit down or get up for real and your head stays at its new height for 1.5 s (a fade). The stick or a step away in your real room stands you up again, with a fade, in front of the couch. Why: a showcase ends on the couch with the TV on, and walking into the couch box was impossible. (2026-12-07. This narrows R3 as R7 does; it does not replace it.)
 
 ## Interactions
 
@@ -37,6 +39,7 @@ How this works is in [interactions.md](interactions.md).
 - I3. **Things are physical: anything can push anything.** Doors hang on real hinges, so a thrown thing can swing one. Anything struck gets a `hit`.
 - I4. **XR Tools' pickable is not used for holding.** It freezes a thing while it is held, which breaks R5. R2 still stands for walking, turning, hands and the menu.
 - I6. **Hands pass through loose things and take them; they don't shove them.** Small things stay easy to pick up. Doors do feel hands.
+- I7. **Hands don't bump into doors; a door turns out of a hand's way.** The hand you see and a door, a lid or a cupboard door never touch as physics bodies. A latched one is a wall to hands; an open one turns itself just far enough to keep an open hand out, no faster than the hand. Why: as two bodies, a hand that jumped into a light door (letting go, catching up with your real hand) flung it open and slammed it back into the hand. (2026-12-07. This narrows I3 and I6; it does not replace them. Pictures on their nails are still bumped the old way.)
 - I5. **The names holdables send (`taken`, `released`, `hit` and each kind's own) are a promise.** Renaming or removing one is a decision, with a new line here.
 
 ## Media and rights

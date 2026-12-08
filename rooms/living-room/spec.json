@@ -1,6 +1,6 @@
 {
   "room": "living-room",
-  "about": "Living room: the shell only, so the house can be walked. North to the TV room, east to the front hall.",
+  "about": "The living room, the front room with the bay window: the fireplace with a mantel clock and family photos on the west wall, the piano in the front-left corner, an armchair and a standing lamp by the side window, curtains on the bay window. North to the TV room, east to the front hall. Format: docs/room-spec.md.",
   "size": [4.2, 5.0],
   "offset": [0, -5.24],
   "ceiling": 2.44,
@@ -11,12 +11,111 @@
     {"name": "tv room arch", "wall": "north", "type": "arch", "from": 1.0, "width": 1.8, "height": 2.1, "open": true},
     {"name": "front hall arch", "wall": "east", "type": "arch", "from": 1.2, "width": 1.8, "height": 2.1, "open": true},
     {"name": "bay window", "wall": "south", "type": "window", "from": 1.0, "width": 2.2, "sill": 0.6, "height": 1.5},
-    {"name": "side window", "wall": "west", "type": "window", "from": 1.8, "width": 1.4, "sill": 0.9, "height": 1.2}
+    {"name": "side window", "wall": "west", "type": "window", "from": 3.2, "width": 1.2, "sill": 0.9, "height": 1.2}
   ],
-  "props": [],
+  "props": [
+    {"name": "piano", "tag": "opens", "behaviour": "piano",
+     "source": {"game": [[[-18.95, -12.8, -0.05], [-18.3, -10.9, 1.895]], [[-18.3, -12.8, 0.6], [-17.98, -10.9, 1.895]],
+                         [[-18.3, -12.8, -0.05], [-17.98, -12.3, 0.6]], [[-18.3, -11.35, -0.05], [-17.98, -10.9, 0.6]]]},
+     "fit": {"x": 0.62, "y": 1.5, "z": 1.6}, "at": {"y": 0.83, "flush": "west"},
+     "grow": {"box": [[0.0, 0.0, 0.87], [0.7, 1.7, 1.7]], "about": [0.33, 0.83, 0.87], "by": [1, 1, 0.452]},
+     "note": "Redrawn to a real upright's size: the game's is 1.6 m tall and 0.73 m deep. It is squeezed to 0.62 m deep, and everything above the keys is squashed down (grow), so the top is at 1.2 m and the keys stay at 0.72 m. The game's keys are taken off: the piano behaviour draws 52 white and 36 black keys, 1.22 m of them as on a real piano, over the box \"piano keys\", which hands rest on. Blocks fill the ends of the keybed beside them. The lid over the keys (the fallboard) lifts on a hinge, and falls shut when let go below upright.",
+     "split": [{"name": "game keys", "remove": true, "pieces": true, "box": [[0.37, 0.1, 0.68], [0.49, 1.6, 0.75]]}],
+     "add": [
+       {"name": "piano keys", "shape": "box", "box": [[0.394, 0.22, 0.70], [0.542, 1.44, 0.724]], "colour": "#F4F1E6"},
+       {"name": "piano key block south", "shape": "box", "box": [[0.394, 0.163, 0.70], [0.548, 0.218, 0.745]], "colour": "#263BB3"},
+       {"name": "piano key block north", "shape": "box", "box": [[0.394, 1.442, 0.70], [0.548, 1.497, 0.745]], "colour": "#263BB3"},
+       {"name": "moving piano lid", "shape": "box", "box": [[0.40, 0.163, 0.745], [0.553, 1.497, 0.765]], "colour": "#263BB3",
+        "hinge": {"line": [[0.40, 1.497, 0.765], [0.40, 0.163, 0.765]], "max": 96}}]},
+
+    {"name": "piano bench", "tag": "fixed",
+     "source": {"game": [[[-18.3, -12.25, -0.05], [-17.5, -11.4, 0.6]]]},
+     "fit": {"x": 0.38, "y": 0.76, "z": 0.5}, "at": {"x": 0.9, "y": 0.83}},
+
+    {"name": "fireplace", "tag": "fixed", "behaviour": "mantel_clock",
+     "source": {"game": [[[-18.985, -9.85, -0.05], [-17.95, -7.425, 1.695]]]},
+     "fit": {"y": 1.45, "z": 1.2}, "at": {"y": 2.38, "flush": "west"},
+     "note": "The game has no mantel clock: it is drawn from sizes, a tambour clock whose hands show the real time.",
+     "add": [
+       {"name": "clock base", "shape": "box", "box": [[0.15, 2.53, 1.2], [0.29, 2.77, 1.225]], "colour": "#7A3A1C"},
+       {"name": "clock body", "shape": "box", "box": [[0.16, 2.545, 1.225], [0.28, 2.755, 1.37]], "colour": "#A0562A"},
+       {"name": "clock top", "shape": "round", "axis": [1, 0, 0], "box": [[0.16, 2.545, 1.27], [0.28, 2.755, 1.48]], "colour": "#A0562A"},
+       {"name": "clock face", "shape": "round", "axis": [1, 0, 0], "box": [[0.28, 2.58, 1.28], [0.285, 2.72, 1.42]], "colour": "#F4F1E6"},
+       {"name": "moving clock hour hand", "shape": "box", "box": [[0.286, 2.646, 1.35], [0.29, 2.654, 1.39]], "colour": "#1A1010"},
+       {"name": "moving clock minute hand", "shape": "box", "box": [[0.291, 2.648, 1.35], [0.294, 2.652, 1.408]], "colour": "#1A1010"}]},
+
+    {"name": "fireplace tools", "tag": "fixed",
+     "source": {"game": [[[-18.98, -7.42, -0.05], [-18.45, -6.88, 1.2]]]},
+     "fit": {"z": 0.75}, "at": {"x": 0.22, "y": 3.38},
+     "split": [{"name": "poker", "pieces": true, "loose": true, "material": "metal", "box": [[0.07, 3.36, 0.0], [0.13, 3.42, 0.53]]}]},
+
+    {"name": "photo marge", "tag": "grabbable", "material": "wood", "mass": 0.4,
+     "source": {"game": [[[-18.95, -9.4, 1.695], [-18.55, -8.98, 2.2]]]},
+     "fit": {"z": 0.24}, "at": {"x": 0.18, "y": 1.82, "z": {"bottom": 1.202}}},
+
+    {"name": "photo aunts", "tag": "grabbable", "material": "wood", "mass": 0.6,
+     "source": {"game": [[[-18.95, -8.95, 1.695], [-18.55, -8.2, 2.2]]]},
+     "fit": {"z": 0.24}, "at": {"x": 0.2, "y": 2.22, "z": {"bottom": 1.202}}},
+
+    {"name": "photo lisa", "tag": "grabbable", "material": "wood", "mass": 0.4,
+     "source": {"game": [[[-18.95, -8.15, 1.695], [-18.55, -7.6, 2.2]]]},
+     "fit": {"z": 0.24}, "at": {"x": 0.18, "y": 2.97, "z": {"bottom": 1.202}}},
+
+    {"name": "photo piano south", "tag": "grabbable", "material": "wood", "mass": 0.4,
+     "source": {"game": [[[-18.9, -12.5, 1.895], [-18.4, -12.1, 2.4]]]},
+     "fit": {"z": 0.26}, "at": {"x": 0.2, "y": 0.46, "z": {"bottom": 1.202}}},
+
+    {"name": "photo piano north", "tag": "grabbable", "material": "wood", "mass": 0.4,
+     "source": {"game": [[[-18.9, -11.75, 1.895], [-18.4, -11.4, 2.4]]]},
+     "fit": {"z": 0.26}, "at": {"x": 0.2, "y": 1.1, "z": {"bottom": 1.202}}},
+
+    {"name": "armchair", "tag": "fixed",
+     "source": {"game": [[[-15.5, -6.5, -0.05], [-13.7, -5.2, 1.4]]]},
+     "fit": {"x": 0.92, "z": 0.95}, "rot": 315, "at": {"x": 1.4, "y": 3.85}},
+
+    {"name": "standing lamp", "tag": "fixed", "behaviour": "lamp",
+     "source": {"game": [[[-10.45, -3.25, 0.9], [-8.98, -2.2, 2.85]]]},
+     "fit": {"z": 1.6}, "rot": 180, "at": {"x": 0.495, "y": 4.597},
+     "note": "The same lamp as the TV room's, turned so its shade arches out toward the armchair. A pull chain hangs under the shade.",
+     "split": [{"name": "lamp shade", "pieces": true, "box": [[0.45, 4.23, 1.03], [0.93, 4.72, 1.36]]}],
+     "add": [
+       {"name": "lamp bulb", "shape": "ball", "box": [[0.655, 4.44, 1.12], [0.725, 4.51, 1.19]], "colour": "#F4F1E6"},
+       {"name": "moving lamp chain", "shape": "ball", "box": [[0.6775, 4.4615, 0.92], [0.7025, 4.4865, 0.945]], "colour": "#C9A43A",
+        "button": {"push": [0, 0, -1], "travel": 0.045}},
+       {"name": "moving lamp chain cord", "shape": "box", "box": [[0.6885, 4.4725, 0.945], [0.6915, 4.4755, 1.12]], "colour": "#C9A43A"}]},
+
+    {"name": "bay curtains", "tag": "opens",
+     "source": {"game": [[[-15.7, -13.19, 0.0], [-10.8, -12.8, 3.75]]]},
+     "fit": {"x": 3.0, "z": 2.25}, "at": {"x": 2.1, "flush": "south", "z": {"bottom": 0.06}},
+     "note": "The game's bay curtains and pelmet, without its bay: the window is flat (an open question).",
+     "split": [
+       {"name": "moving curtain west", "pieces": true, "cloth": "curtain", "box": [[0.62, 0.0, 0.0], [1.14, 0.07, 2.0]]},
+       {"name": "moving curtain east", "pieces": true, "cloth": "curtain", "box": [[3.04, 0.0, 0.0], [3.56, 0.07, 2.0]]}]},
+
+    {"name": "ceiling lamp", "tag": "fixed", "behaviour": "lamp",
+     "source": {"game": [[[-13.9, -8.8, 3.3], [-12.9, -7.8, 3.75]]]},
+     "fit": {"x": 0.45}, "at": {"x": 2.1, "y": 2.5, "z": "ceiling"}},
+
+    {"name": "light switch", "tag": "moves", "behaviour": "light_switch",
+     "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]},
+     "fit": {"z": 0.115}, "rot": 90, "at": {"y": 3.25, "flush": "east", "z": {"centre": 1.2}}}
+  ],
   "cameras": [
-    {"name": "1-south-west-corner", "eye": [0.25, 0.25, 1.6], "look": [3.36, 4.0, 1.0]},
-    {"name": "2-north-east-corner", "eye": [3.95, 4.75, 1.6], "look": [0.84, 1.0, 1.0]}
+    {"name": "1-arch-to-fireplace", "eye": [3.9, 2.1, 1.6], "look": [0.0, 2.2, 0.9]},
+    {"name": "2-bay-to-tv-room-arch", "eye": [2.1, 0.3, 1.6], "look": [1.6, 5.0, 1.0]},
+    {"name": "3-north-west-to-piano", "eye": [2.2, 4.6, 1.6], "look": [0.3, 0.6, 0.8]},
+    {"name": "4-piano-to-front-hall", "eye": [0.9, 0.5, 1.5], "look": [4.2, 2.6, 1.0]}
   ],
-  "checks": {"ceiling": [2.4, 2.5]}
+  "checks": {
+    "ceiling": [2.4, 2.5],
+    "sizes": {
+      "piano": {"y": [1.4, 1.6], "x": [0.58, 0.66], "z": [1.1, 1.3]},
+      "piano bench": {"y": [0.7, 0.8], "z": [0.45, 0.55]},
+      "fireplace": {"y": [1.35, 1.55], "z": [1.1, 1.3]},
+      "armchair": {"z": [0.85, 1.05]},
+      "standing lamp": {"z": [1.5, 1.7]},
+      "bay curtains": {"x": [2.8, 3.2], "z": [2.1, 2.4]},
+      "light switch": {"z": [0.1, 0.13]}
+    }
+  }
 }

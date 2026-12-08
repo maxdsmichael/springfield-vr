@@ -26,21 +26,29 @@
     {"name": "tv", "tag": "opens", "behaviour": "tv",
      "source": {"game": [[[-16.33, 0.15, 0.0], [-15.25, 1.65, 1.95]]]},
      "fit": {"y": 0.9}, "at": {"y": 2.3, "flush": "west"},
+     "note": "The speaker grille is squashed down a little to make room for a volume knob above it.",
+     "grow": {"box": [[0.55, 2.59, 0.14], [0.6, 2.73, 0.36]], "about": [0.58, 2.66, 0.1524], "by": [1, 1, 0.72]},
+     "add": [
+       {"name": "moving tv knob volume", "shape": "round", "axis": [1, 0, 0], "box": [[0.573, 2.623, 0.314], [0.598, 2.688, 0.379]],
+        "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [1, 0, 0], "turns": [-45, 225], "ticks": 10}}],
      "split": [
        {"name": "tv screen", "swatch": [0.38, 0.43], "project": true, "colour": "#28332F"},
        {"name": "moving tv knob top", "box": [[0.565, 2.60, 0.505], [0.635, 2.71, 0.605]], "knob": {"axis": [1, 0, 0]}},
        {"name": "moving tv knob bottom", "box": [[0.565, 2.60, 0.395], [0.635, 2.71, 0.485]], "knob": {"axis": [1, 0, 0]}},
-       {"name": "moving tv button left", "box": [[0.50, 2.29, 0.70], [0.56, 2.36, 0.76]]},
-       {"name": "moving tv button right", "box": [[0.51, 2.37, 0.70], [0.57, 2.44, 0.76]]},
+       {"name": "moving tv button left", "box": [[0.50, 2.29, 0.70], [0.56, 2.36, 0.76]], "button": {"push": [-1, 0, 0]}},
+       {"name": "moving tv button right", "box": [[0.51, 2.37, 0.70], [0.57, 2.44, 0.76]], "button": {"push": [-1, 0, 0]}},
        {"name": "moving tv antenna south", "box": [[0.2, 1.85, 0.95], [0.36, 2.19, 1.25]],
         "hinge": {"line": [[0.33, 2.18, 0.97], [0.43, 2.18, 0.97]], "min": -40, "max": 40}},
        {"name": "moving tv antenna north", "box": [[0.38, 2.46, 0.93], [0.56, 2.75, 1.2]],
         "hinge": {"line": [[0.42, 2.47, 0.95], [0.52, 2.47, 0.95]], "min": -40, "max": 40}}
      ]},
 
-    {"name": "couch", "tag": "fixed", "colour": "#7A3A1C",
+    {"name": "couch", "tag": "fixed", "colour": "#7A3A1C", "behaviour": "couch",
      "source": {"model": "sofa"},
-     "fit": {"x": 2.1}, "rot": 270, "at": {"y": 1.75, "flush": "east"}},
+     "fit": {"x": 2.1}, "rot": 270, "at": {"y": 1.75, "flush": "east"},
+     "add": [
+       {"name": "tv remote", "shape": "box", "box": [[3.56, 0.812, 0.522], [3.76, 0.866, 0.545]], "colour": "#3B3640",
+        "loose": true, "material": "plastic"}]},
 
     {"name": "sailboat picture", "tag": "grabbable",
      "source": {"game": [[[-9.05, -1.3, 1.8], [-8.85, 0.1, 3.0]]]},
@@ -51,7 +59,7 @@
      "fit": {"x": 0.5}, "at": {"y": 0.33, "flush": "east"},
      "behaviour": "phone",
      "split": [
-       {"name": "moving phone handset", "box": [[3.87, 0.24, 0.555], [3.895, 0.265, 0.575]], "pieces": true},
+       {"name": "moving phone handset", "box": [[3.87, 0.24, 0.555], [3.895, 0.265, 0.575]], "pieces": true, "loose": true, "material": "plastic"},
        {"name": "phone keypad", "box": [[3.76, 0.24, 0.525], [3.79, 0.26, 0.545]], "pieces": true, "project": true}
      ]},
 
@@ -80,6 +88,12 @@
          {"box": [[1.36, 3.98, 0.89], [1.88, 4.35, 0.99]], "swatch": [0.40, 0.34]},
          {"box": [[1.36, 3.98, 0.89], [1.88, 4.35, 0.99]], "swatch": [0.10, 0.38]},
          {"box": [[1.36, 3.98, 0.96], [1.88, 4.35, 1.0]]}]},
+       {"name": "moving record button previous", "pieces": true, "box": [[1.645, 3.975, 0.807], [1.677, 3.993, 0.839]], "button": {"push": [0, 1, 0], "travel": 0.006}},
+       {"name": "moving record button play", "pieces": true, "box": [[1.700, 3.975, 0.807], [1.732, 3.993, 0.839]], "button": {"push": [0, 1, 0], "travel": 0.006}},
+       {"name": "moving record button stop", "pieces": true, "box": [[1.756, 3.975, 0.807], [1.787, 3.993, 0.839]], "button": {"push": [0, 1, 0], "travel": 0.006}},
+       {"name": "moving record knob volume", "pieces": true, "box": [[1.568, 3.975, 0.846], [1.604, 3.995, 0.882]],
+        "knob": {"axis": [0, -1, 0], "turns": [-135, 135], "ticks": 10}},
+       {"name": "moving record button next", "pieces": true, "box": [[1.813, 3.975, 0.807], [1.845, 3.993, 0.839]], "button": {"push": [0, 1, 0], "travel": 0.006}},
        {"name": "moving tone arm", "any": [
          {"box": [[1.75, 4.02, 0.89], [1.87, 4.33, 0.955]], "swatch": [0.02, 0.49]},
          {"box": [[1.75, 4.02, 0.89], [1.87, 4.33, 0.955]], "swatch": [0.02, 0.48]}]}
@@ -102,7 +116,12 @@
 
     {"name": "patio door", "tag": "opens",
      "source": {"game": [[[-11.9, 7.25, -0.3], [-9.6, 7.85, 3.0]]]},
-     "fit": {"x": 1.25, "y": 0.1, "z": 2.3}, "at": {"x": 3.45, "flush": "north", "z": {"bottom": -0.15}}},
+     "fit": {"x": 1.25, "y": 0.1, "z": 2.3}, "at": {"x": 3.45, "flush": "north", "z": {"bottom": -0.15}},
+     "note": "The game's doorknob is a flat disc. It is taken off, and a round knob on a neck added.",
+     "split": [{"name": "game doorknob", "remove": true, "pieces": true, "box": [[3.04, 4.49, 0.79], [3.15, 4.54, 0.92]]}],
+     "add": [
+       {"name": "doorknob neck", "shape": "round", "axis": [0, -1, 0], "box": [[3.082, 4.495, 0.843], [3.110, 4.537, 0.871]], "colour": "#D9A066"},
+       {"name": "doorknob", "shape": "ball", "box": [[3.063, 4.452, 0.824], [3.129, 4.512, 0.890]], "colour": "#F5C49A"}]},
 
     {"name": "doormat", "tag": "fixed", "solid": false,
      "source": {"game": [[[-11.55, 5.75, 0.0], [-9.95, 6.9, 0.1]]]},
@@ -113,13 +132,13 @@
      "fit": {"z": 1.1}, "at": {"x": 0.37, "y": 3.78},
      "split": [
        {"name": "moving plant stem", "pieces": "whole", "swings": "up", "span": 5, "pivot": [0.363, 3.826, 0.2], "box": [[0.34, 3.8, 0.17], [0.386, 3.852, 0.9]]},
-       {"name": "moving plant leaf west", "pieces": "whole", "swings": "up", "on": "moving plant stem", "pivot": [0.363, 3.826, 0.48], "any": [{"box": [[0.039, 3.694, 0.407], [0.246, 3.833, 0.535]]}, {"box": [[0.222, 3.775, 0.468], [0.373, 3.832, 0.537]]}]},
-       {"name": "moving plant leaf north low", "pieces": "whole", "swings": "up", "on": "moving plant stem", "pivot": [0.363, 3.826, 0.42], "any": [{"box": [[0.165, 3.905, 0.346], [0.31, 4.053, 0.471]]}, {"box": [[0.275, 3.82, 0.405], [0.373, 3.948, 0.472]]}]},
-       {"name": "moving plant leaf south high", "pieces": "whole", "swings": "up", "on": "moving plant stem", "pivot": [0.363, 3.826, 0.69], "any": [{"box": [[0.211, 3.483, 0.684], [0.383, 3.702, 0.771]]}, {"box": [[0.313, 3.684, 0.671], [0.369, 3.824, 0.764]]}]},
-       {"name": "moving plant leaf south low", "pieces": "whole", "swings": "up", "on": "moving plant stem", "pivot": [0.363, 3.826, 0.38], "any": [{"box": [[0.252, 3.533, 0.333], [0.41, 3.709, 0.442]]}, {"box": [[0.327, 3.691, 0.359], [0.379, 3.834, 0.439]]}]},
-       {"name": "moving plant leaf north high", "pieces": "whole", "swings": "up", "on": "moving plant stem", "pivot": [0.363, 3.826, 0.66], "any": [{"box": [[0.261, 3.886, 0.613], [0.433, 4.077, 0.755]]}, {"box": [[0.344, 3.805, 0.639], [0.378, 3.903, 0.736]]}]},
-       {"name": "moving plant leaf east", "pieces": "whole", "swings": "up", "on": "moving plant stem", "pivot": [0.363, 3.826, 0.47], "any": [{"box": [[0.506, 3.717, 0.447], [0.701, 3.886, 0.599]]}, {"box": [[0.366, 3.799, 0.451], [0.521, 3.836, 0.592]]}]},
-       {"name": "moving plant leaf top", "pieces": "whole", "swings": "up", "on": "moving plant stem", "pivot": [0.363, 3.826, 0.86], "any": [{"box": [[0.327, 3.743, 0.838], [0.392, 3.91, 1.104]]}]}]},
+       {"name": "moving plant leaf west", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.48], "any": [{"box": [[0.039, 3.694, 0.407], [0.246, 3.833, 0.535]]}, {"box": [[0.222, 3.775, 0.468], [0.373, 3.832, 0.537]]}]},
+       {"name": "moving plant leaf north low", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.42], "any": [{"box": [[0.165, 3.905, 0.346], [0.31, 4.053, 0.471]]}, {"box": [[0.275, 3.82, 0.405], [0.373, 3.948, 0.472]]}]},
+       {"name": "moving plant leaf south high", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.69], "any": [{"box": [[0.211, 3.483, 0.684], [0.383, 3.702, 0.771]]}, {"box": [[0.313, 3.684, 0.671], [0.369, 3.824, 0.764]]}]},
+       {"name": "moving plant leaf south low", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.38], "any": [{"box": [[0.252, 3.533, 0.333], [0.41, 3.709, 0.442]]}, {"box": [[0.327, 3.691, 0.359], [0.379, 3.834, 0.439]]}]},
+       {"name": "moving plant leaf north high", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.66], "any": [{"box": [[0.261, 3.886, 0.613], [0.433, 4.077, 0.755]]}, {"box": [[0.344, 3.805, 0.639], [0.378, 3.903, 0.736]]}]},
+       {"name": "moving plant leaf east", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.47], "any": [{"box": [[0.506, 3.717, 0.447], [0.701, 3.886, 0.599]]}, {"box": [[0.366, 3.799, 0.451], [0.521, 3.836, 0.592]]}]},
+       {"name": "moving plant leaf top", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.86], "any": [{"box": [[0.327, 3.743, 0.838], [0.392, 3.91, 1.104]]}]}]},
 
     {"name": "walker", "tag": "grabbable", "material": "metal",
      "source": {"game": [[[-14.25, -2.55, 0.0], [-13.05, -1.3, 1.1]]]},

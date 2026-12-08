@@ -2,22 +2,26 @@
 # basket), or stands on its foot and springs back upright (the leaves of a plant).
 #
 # It is a real physics body on a joint (decision I3), so a hand, an elbow or a thrown bottle all set it
-# going, and it settles by itself, back where it was. It swings any way but does not spin. It is not
-# something you hold.
+# going, and it settles by itself, back where it was. It swings any way but does not spin. It stops
+# at walls. A hand can take hold of it and bend it as far as its joint lets it go; let go, it swings back.
 #
 # A room spec switches one on with "swings": "down" or "up", on a prop or on a moving part
 # (docs/room-spec.md). There it can also say where it turns ("pivot"), how far ("span"), and that it
 # grows on another swinging part ("on": a leaf on a stem that sways itself).
 class_name Swinging
-extends Node
+extends Holdable
 
-const GROUP := "swinging"
+const FOLLOWS := 12.0  # how keenly it turns toward the hand that holds it
+const TOP_TURN := 8.0  # radians a second: the fastest a hand turns it
 const SETTLES := 3.0   # how quickly it comes to rest: higher is sooner
 const FAR := 70.0      # degrees: as far as it swings from rest, unless the spec says
 const LEVER := 0.15    # metres: its weight sits at least this far from the joint, or a flat leaf would only drift back
 
 var body: RigidBody3D
+var box := AABB()      # its size in its own frame, for measuring reach
 var _rest: Transform3D
+var _pivot: Vector3    # where its joint is, in the world
+var _held_at: Vector3  # where the hand has it, in its own frame
 
 
 # `up`: it stands on its foot. Otherwise it hangs from its top. `solids` is a node that never moves.
@@ -27,10 +31,14 @@ static func make(mesh: MeshInstance3D, solids: Node3D, up: bool, info := {}, on:
 	var b := RigidBody3D.new()
 	b.name = "Swinging " + mesh.name
 	b.collision_layer = Layers.MOVING
-	b.collision_mask = Layers.ITEMS | Layers.HANDS
+	b.collision_mask = Layers.ITEMS | Layers.HANDS | Layers.WORLD   # walls stop it. Not furniture: a leaf rests against its own pot
 	b.mass = 0.2 if on else 1.0   # a leaf barely moves its stem
 	b.gravity_scale = -1.0 if up else 1.0   # a standing thing is a hanging thing upside down: "gravity" pulls it upright
 	b.angular_damp = SETTLES
+	b.continuous_cd = true   # knocked hard, it still stops at a wall instead of ending up behind it
+	b.physics_material_override = PhysicsMaterial.new()   # it comes off a wall, and never hangs up on one
+	b.physics_material_override.bounce = 0.4
+	b.physics_material_override.friction = 0.0
 	b.can_sleep = false   # or it dozes off at the top of a slow swing and hangs there, crooked
 	# Its shape and size are its own mesh and those of the parts split off it (a lamp's shade).
 	var box := mesh.mesh.get_aabb()
@@ -64,10 +72,58 @@ static func make(mesh: MeshInstance3D, solids: Node3D, up: bool, info := {}, on:
 	joint.swing_span = deg_to_rad(info.get("span", FAR))
 	joint.twist_span = 0.0
 	swinging.body = b
+	swinging.box = box
 	swinging._rest = b.global_transform
+	swinging._pivot = mesh.global_transform * pivot
 	b.add_child(swinging)
-	swinging.add_to_group(GROUP)
+	b.set_meta("holdable", swinging)   # a thrown thing that strikes it tells it so
+	swinging.taken.connect(swinging._on_taken)
 	return swinging
+
+
+# What it touches as the room was built is no obstacle to it: the ceiling a lamp hangs from, the wall
+# a leaf leans on. Everything else of the room stops it.
+func _ready() -> void:
+	await get_tree().physics_frame
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.collision_mask = Layers.WORLD
+	query.margin = 0.03   # and what it all but touches: tilting, a basket's rim would rise into the ceiling
+	for shape in body.get_children():
+		if shape is CollisionShape3D:
+			query.shape = shape.shape
+			query.transform = shape.global_transform
+			for found: Dictionary in body.get_world_3d().direct_space_state.intersect_shape(query):
+				body.add_collision_exception_with(found.collider)
+
+
+func reach(point: Vector3) -> float:
+	var local := body.global_transform.affine_inverse() * point
+	return local.distance_to(local.clamp(box.position, box.end))
+
+
+func _reach_frame() -> Node3D:   # what reach() measures to, for the Grabber's quick first test (Holdable.far_from)
+	return body
+
+
+func _reach_box() -> AABB:
+	return box
+
+
+func _on_taken(c: XRController3D) -> void:
+	var local := body.global_transform.affine_inverse() * c.global_position
+	_held_at = local.clamp(box.position, box.end)
+	let_pass(c, body)
+
+
+# Held, it turns about its joint so that the place the hand took goes where the hand goes.
+func _physics_process(_dt: float) -> void:
+	clear_passed(body)
+	if holder == null:
+		return
+	var at := body.global_transform * _held_at
+	var arm := at - _pivot
+	var turn := arm.cross(holder.global_position - at) / maxf(arm.length_squared(), 0.0025)
+	body.angular_velocity = (turn * FOLLOWS).limit_length(TOP_TURN)
 
 
 func tidy() -> void:

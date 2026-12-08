@@ -1,46 +1,88 @@
 # Room sheet: Basement
 
-**Status:** draft (the shell is built; nothing is in it yet)
-
-This sheet is a starting point. The size and the openings are what the shell is built with, so the whole house can be walked. Everything else is for whoever takes the room.
+**Status:** built (the room, its furniture and everything in it that works: the washer and dryer with their lids, doors, drums, dials and start buttons, the bulb's pull chain, the workbench drawers, and the tools and boxes you can carry)
 
 ## References
 
-None yet. Add an episode name and timestamp for a clean view of the room.
+- Decision D7: a basement, reached by stairs at the end of the kitchen hallway. The show's basement is an unfinished one: bare walls, a furnace, a washer and dryer, Homer's workbench, junk in boxes, and a bare bulb on a chain.
+- The game has no basement at all (nothing in it lies below the ground floor), so every prop here is drawn from sizes. Each is hung on a plain game box (`source`), which the spec flattens or stretches, as the kitchen hallway hangs its doors on an outlet.
+- Real sizes: a washer or dryer is 0.69 m (27 in) wide, about 0.7 m deep and 0.91 m to its top, with a control panel up to about 1.15 m; a top-loader's tub opening is about 0.45 m; a dryer door about 0.5 m across, its middle about 0.5 m up. An upright gas furnace is about 0.6 to 0.8 m wide and 1.4 to 1.5 m tall, with its plenum and ducts above. A workbench is 0.86 to 0.92 m high, 0.6 m deep and 1.5 to 1.8 m long. A claw hammer is about 0.3 m long. A bare bulb hangs 5 to 10 cm below its holder.
 
 ## Size and shell
 
-- **Room:** 8.84 m west to east by 4.6 m south to north. A first guess that fits the rooms round it; change it with its neighbours.
+- **Room:** 9.77 m west to east by 4.6 m south to north. The kitchen hallway's room widened it from 8.84 m to reach under the hallway as far as the stairs.
 - **Ceiling:** 2.44 m.
-- **Walls, floor, skirting:** the house's pink walls and teal carpet from docs/style.md, until this room's own colours are sampled from the show.
-- **Openings:**
-  - none yet
-- **Where it sits in the house:** offset `[0, 0, -2.74]` (below ground, 2.74 m down). Under the TV room and the kitchen. Nothing joins it until the stairs exist.
+- **Walls, floor, skirting:** the show's slate-blue walls, a grey-mauve concrete floor and a dark teal boarded ceiling, sampled from S08E18 (docs/style.md, "Basement"). The beam is the show's orange wooden joist, the posts dark wood.
+- **Openings:** none. The only way in is the stairs.
+- **Where it sits in the house:** offset `[0, 0, -2.74]`, 2.74 m below the ground floor, under the TV room, the kitchen and the west part of the kitchen hallway.
 
 ## Layout
 
-Washer, dryer, furnace, boxes.
+The stairs come down along the east wall from the north (x 9.08 to 9.77, y 0.66 to 4.0), with their banister on the west side, so you step off at the south-east corner facing south. The bare bulb hangs just west of the foot of the stairs, its chain at hand height as you step off. A wooden beam runs down the middle of the ceiling from the west wall to the stairs on three posts, the last at the foot of the stairs, so it never crosses the flight.
+
+Along the north wall: the washer and dryer side by side in the north-west corner, the furnace in the middle of the wall with its plenum, its duct up to a trunk that runs along the ceiling from the west wall to the stairs, and the return drop beside it. Along the south wall: Homer's workbench with a drawer unit at its east end, a bottom shelf with a box on it and a pegboard over it with a hammer and a wrench hanging on pegs. Cardboard boxes stand in the south-west corner. The middle of the floor is clear, so the room can be crossed from the stairs to the laundry.
 
 ## Props
 
-None yet.
-
 | Prop | Real size | Tag | From |
 |---|---|---|---|
+| stairs and banister | 14 steps, 2.74 m rise | fixed | built by the kitchen hallway's room (spec `stairs`, `railings`) |
+| bare bulb (`ceiling light`), holder, socket, pull chain | holder 0.11 across; bulb 7 × 12 cm; chain to 1.95 m | fixed, lamp | game ceiling lamp made small (holder); the rest from sizes (`add`) |
+| washer (top-loader) | 0.69 × 0.7, top at 0.91, panel to 1.17 | opens | a game box (its foot); the rest from sizes (`add`) |
+| washer lid, drum, agitator, dial, start button | lid 0.59 × 0.56; drum 0.44 across | hinge, spin, knob, button | built from sizes |
+| dryer (front-loader) | 0.69 × 0.7, top at 0.91, panel to 1.17 | opens | a game box (its back); the rest from sizes |
+| dryer door, drum and vanes, dial, start button | door 0.51 across; drum 0.42 across, 0.52 deep | hinge, spin, knob, button | built from sizes |
+| furnace, plenum, ducts | 0.75 × 0.68 × 1.45; plenum to 1.75; trunk 0.5 × 0.3 along the ceiling, 8.9 long | fixed | a game box (its cabinet); the rest from sizes |
+| workbench top, legs, shelf | 1.8 × 0.66, top at 0.91 | fixed | built from sizes (`boxes`) |
+| workbench drawers | 0.46 × 0.58 × 0.85, three drawers | opens | built from sizes (`cupboards`) |
+| tape measure | 7 × 7 × 6 cm, in the top drawer | grabbable | built from sizes (`boxes`) |
+| pegboard and two pegs | 1.6 × 0.75, holes 7.5 cm apart | fixed | built from sizes (`boxes`, with `dots` for the holes) |
+| bench hammer | 0.3 long | grabbable, metal | a game box (the handle); head added and joined |
+| bench wrench | 0.25 long, ring 6 cm across | grabbable, metal | a game box (the shank); its ring end, which hangs on the peg, and its open jaw added and joined |
+| box big, box small, box tall, box under bench | 0.42 to 0.55 wide, 1.5 to 2.5 kg | grabbable, paper | game boxes, coloured cardboard, with taped tops (added and joined) |
+| beam and three posts | 0.12 × 0.2 beam; 0.1 posts, wooden | fixed (walls) | built from sizes |
 
 ## Interactive
 
-Nothing yet.
+- **Washer** (shared hinge and spin, behaviour `laundry`). Lift the lid by its front lip; it stays where you leave it, and shuts with a clunk. Reach in and take the drum by its rim: it turns with the hand round the blue agitator, ticking, and runs on a little when let go. Twist the dial: it clicks round from setting to setting. Press the red button with the lid down: the drum turns by itself, sloshing and humming, for six seconds, then the buzzer. Lift the lid mid-run and it stops; press the button with the lid up and it only gives a short buzz. With the lid up it stands in front of the dial, as a real top-loader's lid rests against its backsplash, so shut it to reach the dial.
+- **Dryer** (the same). The round door swings out on its west side, up to 120 degrees. The drum, with its two vanes, turns with a hand on its rim; the dial clicks; the button runs it, tumbling, while the door is shut.
+- **Bare bulb** (behaviour `lamp`). Hook a finger over the little ball and pull: the bulb goes out and the basement goes dark; pull again and it lights. It is the room's light (it has "ceiling" in its name). The basement has no wall switch.
+- **Workbench drawers** (shared drawers). Each slides out with the hand; the tape measure rides out in the top one and can be taken.
+- **Hammer and wrench** hang on the pegboard until taken; carried, they are metal, and clank when dropped.
+- **Cardboard boxes** can be picked up, carried and thrown: paper, light (1.5 to 2.5 kg), landing dead. They aren't stacked: a box taken from under another would leave the top one standing in the air until something knocked it.
+- **Tidy the room:** the lid and door shut, the drums stop and turn back, the machines stop, the drawers shut with the tape measure back in, the tools hang on their pegs again, the boxes go back, and the bulb comes on.
+
+### Spec of a laundry machine (behaviour `laundry`)
+
+`godot/behaviours/laundry.gd` needs three parts on the prop: one with a `spin` (the drum), one with a `hinge` (the lid or door), one with a `button` (start). The drum's own parts (agitator, vanes, the drum's floor or back) ride on it with `"on"`. The run sound is `<prop name>_run`, so a prop named `washer` plays `washer_run`; the drum turns at 5 radians a second for a washer, 3.5 for a dryer, 4 for anything else.
 
 ## Easter eggs
 
-None yet.
+None.
 
 ## Checks
 
-- Ceiling 2.4 to 2.5 m.
-- Two camera spots for now: from the south-west corner and from the north-east corner. Add two more once there is furniture.
+- Washer and dryer 0.66 to 0.72 m wide (the washer's flattened foot 0.6 to 0.68); dryer's body 0.85 to 0.95 m high. Furnace cabinet 1.3 to 1.6 m. Workbench top 0.86 to 0.94 m off the floor. Bulb holder 8 to 14 cm across. Hammer 0.28 to 0.34 m, wrench 0.2 to 0.28 m. Boxes 0.45 to 0.65 m wide and 0.35 to 0.55 m tall.
+- Six cameras: from the south-west corner along the room; from the north-east corner back to the workbench and boxes; from the foot of the stairs to the bulb and the flight; at the washer and dryer; at the workbench; at the furnace.
+- The room test, `godot/tests/rooms/basement.gd`, works each machine's dial, lid or door, drum and button by hand (a refused start while open, a run stopped by a hand opening the lid or door, a whole run to the buzzer), listens for the clunk, ticks, rumble and buzz, pulls the bulb's chain twice, slides the top drawer out with the tape measure in it, carries the hammer and a box, then tidies and checks it all went back. The stairs are walked by the kitchen hallway's test.
 
 ## Open questions
 
-- Walls and floor are the house's pink and carpet until a basement colour is in docs/style.md.
+- The room's own colours are sampled (docs/style.md, "Basement"). The washer, dryer, furnace and boxes are still picked: neither sampled episode shows them clearly. The workbench comes from a season 2 episode, outside the 3 to 8 range, because no later one in the search showed it.
+- The show's basement has had other things over the years (a water heater, a laundry sink, a ping-pong table, Homer's various projects). None are in the approved list, so none are built.
+- The furnace does nothing. A glowing flame window or a hum when it runs would be easy to add.
+- A hinge follows a hand a little behind it, more so for a big lid like the washer's (the shared hinge sets only its turn, and the joint takes some of it). It catches up in a fraction of a second; noticed while writing the test, not changed here.
+- Looking up the stairwell from the foot of the stairs, a strip of the kitchen hallway (its purple balusters, pink walls and floor) shows above the basement ceiling. That is the hallway itself, seen up the opening: the well is lined from the basement ceiling (2.44) to the hallway floor (2.74) on all four sides. In the build's check shot 3 the banister's upper balusters, seen end-on, draw as a dark zigzag; the app draws them cleanly.
+- The bulb is the only light. A light switch at the top or foot of the stairs isn't in the approved list.
+
+## Sounds
+
+Made by `tools/sounds/basement.py`, except `laundry_shut` and `laundry_drum`, which are now Kenney recordings (`godot/sounds/CREDITS.md`).
+
+| Sound | What it is |
+|---|---|
+| `washer_run` | the washer running: a motor's hum under water sloshing back and forth, six seconds |
+| `dryer_run` | the dryer running: a motor's hum under clothes thudding as the drum turns, six seconds |
+| `laundry_done` | the end-of-cycle buzzer (played short and higher when a start is refused) |
+| `laundry_shut` | the washer's lid or the dryer's door shutting |
+| `laundry_drum` | a soft tick as a drum is turned by hand |

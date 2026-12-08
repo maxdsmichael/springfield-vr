@@ -23,7 +23,7 @@ The order is the house first, then its yards, then the rest of Springfield ([dec
 Click a place to open or close it. The line beside each name is what its tables add up to; `python tools/roadmap.py` rewrites those lines and the copy in the README.
 
 <details open>
-<summary><b>The Simpsons' house</b> — 16 rooms: 16 shells, 2 designed, 2 furnished, 1 working</summary>
+<summary><b>The Simpsons' house</b> — 18 rooms: 18 shells, 17 designed, 17 furnished, 16 working</summary>
 
 Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)), which settles the final list. Every room's name links to its sheet.
 
@@ -33,27 +33,29 @@ Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)
 |---|:-:|:-:|:-:|:-:|:-:|---|
 | [TV room](rooms/tv-room/sheet.md) | ✅ | ✅ | ✅ | ✅ | 🔶 | Other records and books on the shelf |
 | [Kitchen](rooms/kitchen/sheet.md) | ✅ | ✅ | ✅ | 🔶 | 🔶 | Sink, dishwasher, stove knobs, insides of the cupboards and the fridge |
-| [Living room](rooms/living-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Dining room](rooms/dining-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Front hall and stairs](rooms/front-hall/sheet.md) | ✅ |  |  |  |  | A design sheet; the stairs |
-| [Kitchen hallway](rooms/kitchen-hallway/sheet.md) | ✅ |  |  |  |  | A design sheet; the basement stairs |
-| [Half bath](rooms/half-bath/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Rumpus room](rooms/rumpus-room/sheet.md) | ✅ |  |  |  |  | A design sheet. The classic pink version |
-| [Garage](rooms/garage/sheet.md) | ✅ |  |  |  |  | A design sheet; the big door; its own colours |
-| [Basement](rooms/basement/sheet.md) | ✅ |  |  |  |  | A design sheet; stairs to reach it; its own colours |
+| [Living room](rooms/living-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: piano height, a sofa |
+| [Dining room](rooms/dining-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: the bare east wall, rug |
+| [Front hall and stairs](rooms/front-hall/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: coats read as flat sheets |
+| [Kitchen hallway](rooms/kitchen-hallway/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: the hall is too narrow for the basement stairs |
+| [Half bath](rooms/half-bath/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: a real toilet model |
+| [Rumpus room](rooms/rumpus-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: carpet X's, one arch |
+| [Garage](rooms/garage/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: bring it forward under Maggie's room |
+| [Basement](rooms/basement/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: sampled concrete colours |
 
 **Upstairs**
 
-The upstairs rooms are built in place, 2.74 m up, but nothing leads to them until the stairs exist.
+The stairs in the front hall lead up to them.
 
 | Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
 |---|:-:|:-:|:-:|:-:|:-:|---|
-| [Upstairs hall](rooms/upstairs-hall/sheet.md) | ✅ |  |  |  |  | A design sheet; the stairs |
-| [Homer and Marge's bedroom](rooms/parents-bedroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Bart's room](rooms/barts-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Lisa's room](rooms/lisas-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Maggie's room](rooms/maggies-room/sheet.md) | ✅ |  |  |  |  | A design sheet |
-| [Bathroom](rooms/bathroom/sheet.md) | ✅ |  |  |  |  | A design sheet |
+| [Upstairs hall](rooms/upstairs-hall/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: redrawn pictures |
+| [Stairwell and landing](rooms/stairwell/sheet.md) | ✅ |  | 🔶 |  |  | Banisters are in. A sheet; the unused strip over the front door |
+| [Homer and Marge's bedroom](rooms/parents-bedroom/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: armchair, ceiling light |
+| [Homer and Marge's bathroom](rooms/parents-bathroom/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: a washbasin |
+| [Bart's room](rooms/barts-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: curtains, ceiling light |
+| [Lisa's room](rooms/lisas-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: her own colours, cloth curtains |
+| [Maggie's room](rooms/maggies-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: toy shelves, nursery colours |
+| [Bathroom](rooms/bathroom/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough |
 
 </details>
 
@@ -144,9 +146,18 @@ Work that isn't a room:
 
 - [x] Build the furnished rooms locally from the player's PS3 game folder or ZIP
 - [ ] Time-of-day palettes: day, twilight, night ([decision L2](docs/decisions.md))
-- [ ] Doors between rooms that open and close
-- [ ] Stairs between floors: where they run, how they are built from a spec, and how the body climbs them ([decision R3](docs/decisions.md) says the app never lifts you, so this needs a decision first)
-- [ ] Openings wider than an arch (the garage door), and openings in floors and ceilings (stairwells)
-- [ ] Colours for rooms that are not pink: sampled from the show into [docs/style.md](docs/style.md)
+- [x] Doors between rooms that open and close, with knobs and locks (`"door"` on an opening, [room-spec.md](docs/room-spec.md)). Every upstairs bedroom and bathroom has one
+- [x] Stairs between floors, built from a room spec ([room-spec.md](docs/room-spec.md#stairs)). The stick walks you up them ([decision R7](docs/decisions.md)). The front hall has the first flight
+- [x] Openings wider than an arch (`"type": "square"`), and holes in floors and ceilings for stairwells
+- [x] Stairs down to the basement, from the kitchen hallway (narrow for now: the hall is 1.2 m wide)
+- [x] Banisters: `railings` in a room spec ([room-spec.md](docs/room-spec.md))
+- [ ] Stairs with a turn or a landing
+- [x] Fingers that wrap round whatever is held, as far as its width lets them: a glass, a handset ([interactions.md](docs/interactions.md))
+- [ ] The hand turns to suit what it takes (fingers round a glass, not along it), and settles onto doors and handles as it does onto loose things
+- [x] Bart's and Lisa's rooms felt small in the headset: they are now as wide as the plan draws them, with their first furniture blocked out
+- [x] The other upstairs rooms get their basic furniture
+- [ ] The gym gets the parts it lacks: a button, a knob, a swinging thing, cloth and a tap ([interactions.md](docs/interactions.md))
+- [x] Colours for rooms that are not pink: sampled from the show into [docs/style.md](docs/style.md) (rumpus room, basement; the garage's are provisional)
+- [x] Drawers and sliding doors, things that spin, lamps with pull chains, and pitched notes: shared parts every room uses ([interactions.md](docs/interactions.md))
 - [ ] Tested and tuned on PC VR
 - [x] Show clips for easter eggs, cut from the player's own episodes (`tools/media.py clips`). The repo holds only a cue: the episode, how long to play, and an audio fingerprint of the clip's start that finds it in any copy, including PAL ones. A fingerprint can't be played back.

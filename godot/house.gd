@@ -9,6 +9,8 @@ extends Node3D
 const GENERATED := "res://generated/"
 const LIGHTS_OFF := Color(0.42, 0.45, 0.6)   # what a room's colours are multiplied by with its lights off
 
+signal lit(room: Node3D, on: bool)   # a room's lights went off or on (light()): its switches and ceiling lamps follow
+
 var spawn_at := Vector3.ZERO
 var spawn_yaw := 0.0
 var ink_material: ShaderMaterial
@@ -16,7 +18,9 @@ var line_material: ShaderMaterial
 var ink_nodes: Array[Node3D] = []
 var line_nodes: Array[Node3D] = []
 var behaviours: Array[Node] = []
+var view := RoomView.new()      # draws only the rooms that can be seen, and lets far rooms rest (lib/room_view.gd)
 var _solids: Node3D             # collision, kept apart from what you see
+var _wells: Array[Rect2] = []   # where a flight goes down from the ground floor (x and z): the ground leaves them open
 
 
 func _init() -> void:
@@ -32,6 +36,8 @@ func build(app: Node) -> void:
 	_solids = Node3D.new()
 	_solids.name = "Solids"
 	add_child(_solids)
+	view.name = "RoomView"
+	add_child(view)
 	var manifest_file := GENERATED + "house.json"
 	if not FileAccess.file_exists(manifest_file):
 		push_error("No built house. Run: python tools/build.py")
@@ -45,7 +51,11 @@ func build(app: Node) -> void:
 	spawn_yaw = deg_to_rad(start.spawn_yaw)
 	for room: String in ([manifest.gym.room] if gym else manifest.rooms):
 		_load_room(room, app)
+	if not gym:
+		_step_down(manifest.get("layout", {}))
+		_no_skies_in_yards(manifest.get("layout", {}))
 	_ground()
+	view.begin({} if gym else manifest.get("layout", {}), app)
 
 
 func _load_room(room: String, app: Node) -> void:
@@ -56,13 +66,14 @@ func _load_room(room: String, app: Node) -> void:
 	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		_flatten_materials(mi)
 		_add_collision(mi)
-	_add_ink(scene, folder)
+	var ink := _add_ink(scene, folder)
 	_add_lines(scene, folder, "")
 	for part: MeshInstance3D in _moving_parts(scene):
 		_add_lines(part, folder, String(part.name) + "_")
 	var nodes := scene.find_children("*", "Node3D", true, false)
 	for node: Node3D in nodes:   # first, so a behaviour finds its parts' hinges ready
 		_add_interactions(node)
+	_fill_drawers(scene)
 	print("HOUSE %s: %d things to hold" % [room, get_tree().get_nodes_in_group(Holdable.GROUP).size()])
 	for node: Node3D in nodes:
 		var behaviour: String = extras(node).get("behaviour", "")
@@ -74,6 +85,7 @@ func _load_room(room: String, app: Node) -> void:
 			script.set_meta("room", scene)
 			script.setup(node, app)
 			behaviours.append(script)
+	view.add_room(room, [scene, ink] + behaviours.filter(func(b: Node) -> bool: return b.get_meta("room") == scene))
 
 
 # The shared parts a room's spec asks for (docs/interactions.md). The build writes what the spec says
@@ -82,17 +94,52 @@ func _add_interactions(node: Node3D) -> void:
 	var info := extras(node)
 	if info.has("hinge"):
 		var h: Array = info.hinge
-		var hinge := Hinge.new()
+		var hinge := Door.new() if info.has("door") else Hinge.new()   # a door in a doorway: "door" is how far open it starts
 		node.add_child(hinge)
 		hinge.build(Vector3(h[0], h[2], -h[1]), Vector3(h[3], h[5], -h[4]), info.swing, _solids)
+		if hinge is Door:
+			hinge.setup(info.door)
+			hinge.entrance = info.get("entrance", false)
+	elif info.has("slide"):
+		var s: Array = info.slide   # the way it opens, how far, and how much of it is hidden when shut
+		var slide := Slide.new()
+		node.add_child(slide)
+		var boxes := []
+		var b: Array = info.get("shapes", [])
+		for i in range(0, b.size(), 6):   # the boxes it is made of: two corners each, in Blender's axes
+			var low := Vector3(b[i], b[i + 2], -b[i + 4])
+			boxes.append(AABB(low, Vector3(b[i + 3], b[i + 5], -b[i + 1]) - low))
+		slide.build(Vector3(s[0], s[2], -s[1]), s[3], s[4], boxes, _solids)
+	elif info.has("spin"):
+		var s: Array = info.spin   # the axis it turns about, and its drag
+		var spin := Spin.new()
+		spin.drag = s[3]
+		spin.click = info.get("click", "")
+		node.add_child(spin)
+		var p: Array = info.get("pivot", [0.0, 0.0, 0.0])   # a point on its axle, in the part's frame; default its middle
+		spin.build(Vector3(s[0], s[2], -s[1]), Vector3(p[0], p[2], -p[1]), _solids)
 	elif info.has("knob"):
 		var k: Array = info.knob
 		var knob := Knob.new()
 		knob.axis = Vector3(k[0], k[2], -k[1])
 		knob.detent = deg_to_rad(k[3])
+		if k.size() > 4:   # it turns between two stops
+			knob.low = deg_to_rad(k[4])
+			knob.high = deg_to_rad(k[5])
+		knob.ticks = info.get("ticks", 0)   # a volume knob ticks at even steps between its stops
 		node.add_child(knob)
+	elif info.has("button"):
+		var b: Array = info.button
+		var button := PushButton.new()
+		node.add_child(button)
+		button.build(Vector3(b[0], b[2], -b[1]), b[3])
 	elif info.has("cloth"):
-		Cloth.make(node as MeshInstance3D, info.cloth)
+		var rail := AABB()
+		if info.has("rail"):   # the bar a rag is folded over: two corners in the part's frame, Blender's axes
+			var r: Array = info.rail
+			var low := Vector3(r[0], r[2], -r[4])
+			rail = node.global_transform * AABB(low, Vector3(r[3], r[5], -r[1]) - low)
+		Cloth.make(node as MeshInstance3D, info.cloth, node.get_parent().find_child(info.on, false, false) if info.has("on") else null, rail, info.get("look", ""))
 	elif info.has("swings") and not node.has_meta("swinging"):
 		var on: RigidBody3D = null
 		if info.has("on"):   # it grows on another swinging part (a leaf on its stem): that one first
@@ -105,6 +152,24 @@ func _add_interactions(node: Node3D) -> void:
 		node.set_meta("carried", carried)
 		if node.get_parent().has_meta("carried"):   # a loose part of a loose prop sits on it
 			carried.sit_on(node.get_parent().get_meta("carried"))
+	if info.has("vessel"):   # it holds water, whatever else it is
+		var way: Array = info.vessel
+		Vessel.of(node as MeshInstance3D, Vector3(way[0], way[2], -way[1]))
+
+
+# A loose thing lying in a drawer when the room loads rides in it until a hand takes it out.
+func _fill_drawers(scene: Node3D) -> void:
+	var slides := scene.find_children("*", "Slide", true, false)
+	if slides.is_empty():
+		return
+	for node: Node in scene.find_children("*", "MeshInstance3D", true, false):
+		var carried: Carried = node.get_meta("carried") if node.has_meta("carried") else null
+		if carried == null or carried.seat != null:
+			continue
+		for slide: Slide in slides:
+			if slide.holds(carried.body.global_transform * carried.box.get_center()):
+				carried.sit_on(slide)
+				break
 
 
 # A whole prop tagged "grabbable", or a part split off as "loose": it gets a body of its own in place
@@ -148,6 +213,8 @@ func _flatten_materials(mi: MeshInstance3D) -> void:
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 			mat.alpha_scissor_threshold = 0.5
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if extras(mi).get("dome", false):   # an outdoor room's sky: its picture's colours, with no sun on it
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 		mat.metallic = 0.0
 		mat.roughness = 1.0
@@ -162,14 +229,32 @@ func _add_collision(mi: MeshInstance3D) -> void:
 	var kind: String = info.get("kind", "prop")
 	if kind == "sky":
 		return
-	if info.has("hinge") or info.has("swings") or info.has("cloth") or _loose(info):   # a door, a hanging lamp, a curtain or a loose thing has a body of its own
+	if info.has("hinge") or info.has("slide") or info.has("spin") or info.has("swings") or info.has("cloth") or _loose(info):   # a door, a drawer, a wheel, a hanging lamp, a curtain or a loose thing has a body of its own
 		return
-	if kind == "part" and (extras(mi.get_parent()).has("swings") or _loose(extras(mi.get_parent()))):   # it rides on a thing that moves
+	var on := extras(mi.get_parent())
+	if kind == "part" and (on.has("swings") or on.has("spin") or on.has("hinge") or _loose(on)):   # it rides on a thing that moves: that thing's body takes its shape (a mobile's hanging sun, a door's knob)
 		return
 	if info.get("tag", "") == "moves":   # a knob or button: solid to hands, and it carries its shape as it moves
 		var moving := _static_body(mi, Layers.HAND_WORLD, false)
 		moving.add_child(_shape(mi.mesh.create_convex_shape()))
 		return
+	if info.has("ramp"):   # a flight of stairs: the body walks up a slope over the steps' noses. Hands and things feel the steps
+		var c: Array[Vector3] = []   # four corners of one side (foot, top, the end of the level stretch, under the top), then of the other
+		for i in range(0, info.ramp.size(), 3):
+			c.append(Vector3(info.ramp[i], info.ramp[i + 2], -info.ramp[i + 1]))   # Blender's axes (z up) to Godot's
+		var slope := ConcavePolygonShape3D.new()   # exact faces: a convex shape's rounded edges catch the feet
+		slope.backface_collision = true
+		slope.set_faces(PackedVector3Array([c[0], c[1], c[5], c[0], c[5], c[4], c[1], c[2], c[6], c[1], c[6], c[5],   # the slope, the level stretch
+				c[0], c[1], c[3], c[4], c[5], c[7], c[3], c[1], c[5], c[3], c[5], c[7]]))                             # its two sides, its back
+		_static_body(mi, Layers.STEPS, true).add_child(_shape(slope))
+		var foot := mi.global_transform * c[0]
+		var top := mi.global_transform * c[1]
+		if absf(top.y) < 0.05 and foot.y < -1.0:   # it comes up to the ground floor from below: a basement's stairs
+			var well := Rect2(Vector2(top.x, top.z), Vector2.ZERO)
+			for i in [0, 1, 4, 5]:
+				var corner := mi.global_transform * c[i]
+				well = well.expand(Vector2(corner.x, corner.z))
+			_wells.append(well)
 	if info.get("closed", false):   # a shut box: a hand that got inside its hollow shell would be trapped there
 		_static_body(mi, Layers.HAND_WORLD, true).add_child(_box(mi))
 	else:
@@ -211,23 +296,65 @@ func _shape(shape: Shape3D) -> CollisionShape3D:
 	return c
 
 
+# An outdoor room a step or two below the house (the front porch's lawn, down its front steps) has its
+# own ground. The slab under the house is left open over it, as over a basement's stairs, so you stand
+# on that ground and not on the slab. The slab's edge round it, a step high, keeps you in the yard.
+func _step_down(layout: Dictionary) -> void:
+	var grounds: Dictionary = layout.get("yards", layout.get("rooms", {}))   # a yard's own ground; its room box reaches further, for the eye
+	for room: String in grounds:
+		var b: Array = grounds[room]   # Godot's low and high corners: [x, floor, z]
+		if b[0][1] < -0.05 and b[0][1] > -1.0:
+			_wells.append(Rect2(Vector2(b[0][0], b[0][2]), Vector2(b[1][0] - b[0][0], b[1][2] - b[0][2])))
+
+
+# A window's sky panel stands just outside the house wall, so you can't see out past it. Where a yard
+# is out there (the front porch), the yard's own glass in that wall is the view out, and the panel would
+# stand in the yard: a blue slab on the lawn in front of the wall, whenever its room is drawn. So it is
+# hidden. Only the indoor rooms' panels: the yard's glass and its sky dome stay.
+func _no_skies_in_yards(layout: Dictionary) -> void:
+	for yard: String in layout.get("yards", {}):
+		var b: Array = layout.rooms[yard]
+		var box := AABB(Vector3(b[0][0], b[0][1], b[0][2]), Vector3(b[1][0] - b[0][0], b[1][1] - b[0][1], b[1][2] - b[0][2]))
+		for other: String in layout.rooms:
+			var room := get_node_or_null(NodePath(other))
+			if other == yard or room == null:
+				continue
+			for mi: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
+				if extras(mi).get("kind", "") == "sky" and box.has_point(mi.global_transform * mi.get_aabb().get_center()):
+					mi.visible = false
+
+
 # Solid ground under the whole house, level with the floor: if tracking jumps or you walk through a
-# wall, you stand outside instead of falling forever.
+# wall, you stand outside instead of falling forever. Where stairs go down to a basement it is left
+# open, so you can walk down them: the slab is cut into pieces round each well.
 func _ground() -> void:
 	var ground := StaticBody3D.new()
 	ground.collision_layer = Layers.WORLD
 	_solids.add_child(ground)
-	var slab := BoxShape3D.new()
-	slab.size = Vector3(60, 1, 60)
-	var shape := _shape(slab)
-	shape.position.y = -0.5
-	ground.add_child(shape)
+	var xs := [-30.0, 30.0]
+	var zs := [-30.0, 30.0]
+	for well in _wells:
+		xs.append_array([well.position.x, well.end.x])
+		zs.append_array([well.position.y, well.end.y])
+	xs.sort()
+	zs.sort()
+	for i in xs.size() - 1:
+		for j in zs.size() - 1:
+			var cell := Rect2(Vector2(xs[i], zs[j]), Vector2(xs[i + 1] - xs[i], zs[j + 1] - zs[j]))
+			if cell.size.x < 0.001 or cell.size.y < 0.001 or _wells.any(func(w: Rect2) -> bool: return w.has_point(cell.get_center())):
+				continue
+			var slab := BoxShape3D.new()
+			slab.size = Vector3(cell.size.x, 1, cell.size.y)
+			var shape := _shape(slab)
+			shape.position = Vector3(cell.get_center().x, -0.5, cell.get_center().y)
+			ground.add_child(shape)
 
 
 # Silhouette outlines, baked by tools/blender/bake_ink.py: one hull for the fixed room, and one per
 # moving part, which is hung under that part so it turns and travels with it.
-func _add_ink(scene: Node3D, folder: String) -> void:
+func _add_ink(scene: Node3D, folder: String) -> Node3D:
 	var ink: Node3D = load(folder + "ink.glb").instantiate()
+	ink.name = "Ink " + scene.name
 	add_child(ink)
 	for mi: MeshInstance3D in ink.find_children("*", "MeshInstance3D", true, false):
 		mi.material_override = ink_material
@@ -238,6 +365,7 @@ func _add_ink(scene: Node3D, folder: String) -> void:
 			if part:
 				mi.reparent(part, false)
 				mi.transform = Transform3D.IDENTITY
+	return ink
 
 
 # Crease and border lines, baked as quads that the line shader widens on screen.
@@ -251,6 +379,39 @@ func _add_lines(parent: Node3D, folder: String, prefix: String) -> void:
 	verts.resize(pos.size() / 3)
 	for i in verts.size():
 		verts[i] = Vector3(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2])
+	_line_mesh(parent, verts, other, idx)
+
+
+# Ink for what a behaviour makes itself (a stand, a fridge's shelves), so it is drawn like the built
+# house. `outline` gives a mesh its dark silhouette. `box_lines` draws the twelve edges of a box, given
+# in `parent`'s own frame.
+func outline(mi: MeshInstance3D) -> void:
+	var hull := MeshInstance3D.new()
+	hull.mesh = mi.mesh
+	hull.material_override = ink_material
+	mi.add_child(hull)
+	ink_nodes.append(hull)
+
+
+func box_lines(parent: Node3D, box: AABB) -> void:
+	var verts := PackedVector3Array()
+	var other := PackedFloat32Array()
+	var idx := PackedInt32Array()
+	for i in 8:
+		for axis in 3:   # each corner starts the edges that leave it along +x, +y, +z
+			if i & (1 << axis):
+				continue
+			var a := box.position + box.size * Vector3(i & 1, (i >> 1) & 1, (i >> 2) & 1)
+			var b := a + box.size * Vector3(int(axis == 0), int(axis == 1), int(axis == 2))
+			var n := verts.size()
+			for corner in [[a, b, 1.0], [a, b, -1.0], [b, a, -1.0], [b, a, 1.0]]:   # as tools/blender/bake_ink.py lays them
+				verts.append(corner[0])
+				other.append_array([corner[1].x, corner[1].y, corner[1].z, corner[2]])
+			idx.append_array([n, n + 1, n + 2, n + 1, n + 3, n + 2])
+	_line_mesh(parent, verts, other, idx)
+
+
+func _line_mesh(parent: Node3D, verts: PackedVector3Array, other: PackedFloat32Array, idx: PackedInt32Array) -> void:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
@@ -280,6 +441,19 @@ func show_ink(silhouette: float, line_width: float) -> void:
 # would shade it. With the lights off everything in the room is painted darker and a little blue, as
 # rooms look by day with the lights out. Things that glow by themselves (the TV picture) are left alone.
 func light(room: Node3D, on: bool) -> void:
+	_paint(room, Color.WHITE if on else LIGHTS_OFF)
+	lit.emit(room, on)
+
+
+# A room's lights turned down: `level` 1 is full, 0 as dark as off, and between is part way. A dimmer
+# knob uses it (behaviour "dimmer"). Any level above 0 counts as on, for the room's switches and lamps.
+func dim(room: Node3D, level: float) -> void:
+	_paint(room, LIGHTS_OFF.lerp(Color.WHITE, clampf(level, 0.0, 1.0)))
+	lit.emit(room, level > 0.0)
+
+
+# Every colour in the room, times `tint`.
+func _paint(room: Node3D, tint: Color) -> void:
 	var things := room.find_children("*", "MeshInstance3D", true, false)
 	for b in behaviours:   # and what the room's behaviours made themselves: records, a power cord
 		if b.get_meta("room") == room:
@@ -291,16 +465,20 @@ func light(room: Node3D, on: bool) -> void:
 		for i in mi.get_surface_override_material_count():
 			paints.append(mi.get_surface_override_material(i))
 		for paint in paints:
+			if paint is ShaderMaterial and paint.get_shader_parameter("tint") != null:   # a shader of ours that takes the room's light (cloth)
+				paint.set_shader_parameter("tint", tint)
 			if not paint is BaseMaterial3D:
 				continue
 			if not paint.has_meta("lit"):
 				paint.set_meta("lit", paint.albedo_color)
-			paint.albedo_color = paint.get_meta("lit") * (Color.WHITE if on else LIGHTS_OFF)
+			paint.albedo_color = paint.get_meta("lit") * tint
 
 
 func tidy() -> void:
+	view.tidy()
 	get_tree().call_group(Holdable.GROUP, "tidy")
-	get_tree().call_group(Swinging.GROUP, "tidy")
+	get_tree().call_group(Vessel.GROUP, "tidy")
+	get_tree().call_group(Water.PUDDLES, "queue_free")
 	for b in behaviours:
 		if b.has_method("tidy"):
 			b.tidy()
