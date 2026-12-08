@@ -152,9 +152,12 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         check_keys(p, pw, part, {'name', 'shape', 'box', 'colour'}, {'axis', 'mark', 'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth',
                                                                      'material', 'mass', 'pivot', 'on', 'span', 'vessel', 'rail', 'look', 'hole',
                                                                      'game_texture', 'crop'})
-        p.need('game_texture' not in part or (part.get('shape') == 'box' and isinstance(part['game_texture'], str)
-                                              and re.fullmatch(r'[a-z0-9_]+', part['game_texture'])), pw,
-               '"game_texture" is the name (or the start of it) of one of the game\'s own pictures, like "picture_landscap", on a "box"')
+        names = part.get('game_texture')
+        names = names if isinstance(names, list) and names else [names]
+        p.need('game_texture' not in part or (part.get('shape') == 'box' and all(isinstance(n, str) and re.fullmatch(r'[a-z0-9_]+', n)
+                                                                             for n in names)), pw,
+               '"game_texture" is the name (or the start of it) of one of the game\'s own pictures, like "picture_landscap", on a "box"'
+               ' (or a list of the names it goes by in different game files)')
         crop = part.get('crop')
         p.need('crop' not in part or ('game_texture' in part and isinstance(crop, list) and len(crop) == 2
                                       and all(isinstance(c, list) and len(c) == 2 and all(is_number(x) and 0 <= x <= 1 for x in c) for c in crop)

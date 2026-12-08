@@ -519,8 +519,11 @@ def show_game_picture(me, piece: dict, origin: Vector, game, spec: dict) -> None
     """Paint one of the game's own pictures, found by name in the user's game files, on the front of an
     added box: the side facing into the room, upright (tools/picture_map.py). The rest of the box keeps
     its colour. The picture is the part the game itself shows, the right way up, or the spec's "crop" of
-    it. Without that picture in the game files the part stays plain, so the room still builds."""
-    found = game.picture(piece['game_texture'])
+    it. Without that picture in the game files the part stays plain, so the room still builds.
+    "game_texture" may list several names: the same picture is called differently in the PS3 files
+    and in an FBX export of them. The first one found is used."""
+    names = piece['game_texture'] if isinstance(piece['game_texture'], list) else [piece['game_texture']]
+    found = next(filter(None, (game.picture(n) for n in names)), None)
     if not found:
         print('WARNING part "%s": no game picture called "%s" in the game files; it keeps its colour'
               % (piece['name'], piece['game_texture']))

@@ -356,7 +356,7 @@ class PartialBuild(unittest.TestCase):
         wheel = json.loads(json.dumps(next(prop for prop in spec['props'] if prop['name'] == 'wheel')))
         panel = {'name': 'panel', 'shape': 'box', 'box': [[0.1, 1, 1], [0.103, 1.3, 1.2]], 'colour': '#E8E2D0',
                  'game_texture': 'shelves_simpsons_noesisdupname_017', 'crop': [[0, 0], [0.66, 0.39]]}
-        wheel['add'] = [panel]
+        wheel['add'] = [panel, dict(panel, name='either', game_texture=['shelves_simpsonsmaggie', 'shelves_simpsons_noesisdupname_017'])]
         problems = validate.Problems()
         validate.check_prop(problems, 'wheel', wheel, validate.load_models(), spec)
         self.assertEqual(list(problems), [])
