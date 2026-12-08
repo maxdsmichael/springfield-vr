@@ -8,6 +8,8 @@ extends Node3D
 var app: Node
 var failed := 0
 var squeezing := {}
+var triggering := {}
+var thumbing := {}
 var left: XRController3D
 var right: XRController3D
 
@@ -21,6 +23,8 @@ func _ready() -> void:
 		app.doorways.set_all(false, true)
 		app._apply_settings()
 	app.grabber.squeeze = func(c: XRController3D, _threshold: float) -> bool: return squeezing.get(c, false)
+	app.grabber.trigger = func(c: XRController3D) -> bool: return triggering.get(c, false)
+	app.grabber.thumb = func(c: XRController3D) -> bool: return thumbing.get(c, false)
 	left = app.hands[0]
 	right = app.hands[1]
 	for c in app.hands:
@@ -924,8 +928,10 @@ func _press(button: PushButton) -> void:
 	var home := out - button._into * (button._face - button.travel - 0.002)
 	var off := out - button._into * (button._face + 0.05)
 	PushButton.fake_tips = [[home, home]]
+	await get_tree().process_frame   # wakes a sleeping room via RoomView._rest before reading the button
 	await _frames(3)
 	PushButton.fake_tips = [[off, off]]
+	await get_tree().process_frame
 	await _frames(3)
 	PushButton.fake_tips = []
 

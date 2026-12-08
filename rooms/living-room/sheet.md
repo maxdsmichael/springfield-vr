@@ -34,8 +34,9 @@ The piano stands against the west wall in the south-west corner, beside the bay,
 | Fireplace with mantel | 1.45 m wide, 1.2 m tall | fixed | the game's living room |
 | Mantel clock (tambour) | 0.24 m wide, 0.28 m tall | fixed | drawn from sizes; the game has none |
 | Five family photos | 0.24 to 0.26 m tall | grabbable | the game's living room (mantel and piano top) |
-| Fire tools stand, with a loose poker | 0.75 m tall, poker 0.53 m | fixed / grabbable | the game's living room |
-| Armchair | 0.92 m wide, 0.95 m tall | fixed | the game's living room |
+| Fire tools stand, with a loose poker & hearth logs | 0.75 m tall, poker 0.53 m | fixed (`fireplace`) / grabbable | the game's living room + split oak logs in the firebox |
+| Mantel lighter | 0.22 m long | grabbable (`grill_lighter`) | `models/grill_lighter.glb` (CC0) on the mantel beside the clock |
+| Armchair | 0.92 m wide, 0.95 m tall | fixed (`couch`) | the game's living room; pat the seat cushion to sit facing the hearth |
 | Standing lamp | 1.6 m tall | fixed | the game's lamp (the TV room's), turned round |
 | Lamp pull chain | 2.5 cm ball | moves | drawn from sizes |
 | Bay curtains and pelmet | 3.0 m wide, 2.25 m tall | opens | the game's bay, without the bay |
@@ -48,7 +49,7 @@ The piano stands against the west wall in the south-west corner, beside the bay,
 - **Piano lid** (the fallboard). It lifts on a hinge. Let go below upright, it falls shut with a thud and a hum from the strings, louder for a harder fall; lifted past upright, it stays open. With it shut the keys play nothing. Tidying stands it open again.
 - **Standing lamp.** Hook a finger over the ball on the chain under the shade and pull it down about 4 cm: the lamp lights. Pull again: it goes out. A finger only resting on the ball does nothing, as with every pull chain in the house.
 - **Bay curtains.** Cloth: a hand pushes them and rests on them, and taken by the hem they draw along the rail and stay.
-- **Photos and poker.** All five photos and the poker can be picked up. A photo hit by something thrown tilts or falls. Tidying puts them back.
+- **Photos, fireplace and armchair.** All five photos, the mantel lighter and the poker can be picked up. Lighting the mantel lighter one-handed and touching the hearth logs ignites a crackling living-room fire (`behaviours/fireplace.gd`) that bathes the room in warm amber light and showers ember sparks when poked with the iron poker. Reaching down and patting the armchair cushion sits you comfortably by the fire (`behaviours/couch.gd`). Tidying puts everything back and extinguishes the hearth.
 - **Light switch** by the front hall arch: a fingertip on the plate darkens the room and the ceiling lamp, and lights them again.
 - **Mantel clock** (`behaviours/mantel_clock.gd`). Its hands show the real time, and it ticks softly once a second.
 

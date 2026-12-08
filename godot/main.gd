@@ -91,6 +91,12 @@ func _ready() -> void:
 # take it. --pull pulls the right hand's trigger once (after --to), as if to press what it holds: a remote's power.
 func _dev_shot() -> void:
 	var args := OS.get_cmdline_user_args()
+	if "--run-shot-script" in args:
+		var runner: Node = load(args[args.find("--run-shot-script") + 1]).new()
+		add_child(runner)
+		await runner.run(self)
+		get_tree().quit()
+		return
 	if not "--shot" in args:
 		return
 	var value := func(key: String) -> String: return args[args.find(key) + 1]

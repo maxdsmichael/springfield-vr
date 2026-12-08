@@ -1,13 +1,15 @@
-# Behaviour "tape_measure": a pullable, lockable, spring-retracting contractor tape measure.
+# Behaviour "tape_measure": a pullable, one-hand-lockable, spring-retracting contractor tape measure.
 #
 # How it feels:
-#   - Hold the tape measure in one hand and pinch the metal end-tang at its mouth with your other hand:
-#     pull out up to 2.5 m of cambered yellow steel blade with real centimetre and inch markings,
-#     ticking softly every 4.5 cm.
-#   - Pull the trigger on the hand holding the case (or press the thumb-lock slider on its nose with a
-#     fingertip) to click the thumb lock down: let go of the tang and the blade stays extended.
-#   - Unlock it (or let go of the tang while unlocked) and the coil spring zips the steel blade back
-#     into your palm with accelerating TruTouch haptics, finishing with a heavy mechanical CHUNK!
+#   - Hold the tape measure in one hand and pinch either the metal end-tang OR any spot along the extended
+#     yellow steel blade with your other hand: pull hand-over-hand out to the full 2.5 m with real centimetre
+#     and inch markings, ticking physically every 4.5 cm.
+#   - Press your thumb on the top face button (A/X, or B on right controller), pull the trigger while holding
+#     by grip, or press the red 3D thumb-lock slider on the nose with a fingertip to click the lock IN or OUT
+#     with one hand!
+#   - Release the lock (or let go of the blade while unlocked) and the internal coil spring rushes the steel
+#     ribbon back into your palm with realistic accelerating TruTouch pulses, finishing with a weighty,
+#     speed-scaled mechanical CHUNK!
 extends Node3D
 
 const MOUTH := Vector3(-0.041, 0.013, 0.0)       # where the blade leaves the front-bottom nose (prop frame)
@@ -16,10 +18,10 @@ const LOCK_DOWN := Vector3(-0.042, 0.039, 0.0)   # thumb-lock slider position wh
 const OUT_DIR := Vector3.LEFT                    # default blade direction out of the mouth (-X)
 const MAX_LENGTH := 2.5                          # metres of steel tape
 const TICK_STEP := 0.045                         # metres between spring-coil ticks
-const RETRACT_ACCEL := 15.0                      # m/s^2 spring pull
-const RETRACT_TOP := 4.2                         # m/s fastest retraction speed
+const RETRACT_ACCEL := 18.0                      # m/s^2 coil spring pull
+const RETRACT_TOP := 4.6                         # m/s fastest retraction speed
 const BLADE_HALF_W := 0.0095                     # 19 mm wide contractor blade
-const BLADE_CAMBER := 0.0018                     # subtle U-curve camber across the steel ribbon
+const BLADE_CAMBER := 0.0018                     # U-curve camber across the steel ribbon
 
 const BLADE_SHADER := """
 shader_type spatial;
@@ -28,19 +30,16 @@ render_mode unshaded, cull_disabled;
 uniform float extended_m = 0.0;
 
 void fragment() {
-	// UV.x runs 0 at the metal tang to 1 at the mouth; UV.y runs 0..1 across the 19 mm width.
 	float m = UV.x * extended_m;
 	vec3 yellow = vec3(0.96, 0.78, 0.11);
 	vec3 ink = vec3(0.10, 0.09, 0.09);
 	vec3 red = vec3(0.80, 0.18, 0.15);
 	vec3 col = yellow;
 
-	// Dark steel borders along top & bottom edges.
 	float edge = min(UV.y, 1.0 - UV.y);
 	if (edge < 0.045) {
 		col = ink;
 	} else {
-		// Metric edge (UV.y < 0.5): 1 cm, 5 cm, and 10 cm ticks.
 		float cm_phase = abs( fract(m * 100.0 + 0.5) - 0.5 ) / 100.0;
 		float dm_phase = abs( fract(m * 10.0 + 0.5) - 0.5 ) / 10.0;
 		float half_dm = abs( fract(m * 20.0 + 0.5) - 0.5 ) / 20.0;
@@ -52,7 +51,6 @@ void fragment() {
 			col = ink;
 		}
 
-		// Imperial edge (UV.y > 0.5): 1 inch (0.0254 m) and 1 foot (0.3048 m) stud marks.
 		float in_phase = abs( fract(m / 0.0254 + 0.5) - 0.5 ) * 0.0254;
 		float ft_phase = abs( fract(m / 0.3048 + 0.5) - 0.5 ) * 0.3048;
 		if (ft_phase < 0.0015 && UV.y > 0.56) {
@@ -65,10 +63,37 @@ void fragment() {
 }
 """
 
+
+# Custom Holdable for the steel blade & end-tang so `far_from` covers the entire extended ribbon (up to 2.5 m)
+# and `grip_at` locks the pinching hand onto the exact spot along the steel ribbon that was grabbed.
+class BladeGrip extends Holdable:
+	var owner_tape: Node3D
+	var grab_spot: Node3D
+
+	func _reach_box() -> AABB:
+		var r: float = (float(owner_tape.get("extended")) + 0.18) if owner_tape != null else 0.2
+		return AABB(Vector3(-r, -r, -r), Vector3(r * 2.0, r * 2.0, r * 2.0))
+
+	func grip_at(hand: Transform3D) -> Transform3D:
+		if owner_tape != null and grab_spot != null:
+			var palm := hand * Hands.GRIP
+			var mouth_w: Vector3 = owner_tape.prop.to_global(owner_tape.MOUTH)
+			var tang_w: Vector3 = owner_tape._tang_root.global_position
+			var target := tang_w
+			if owner_tape.extended > 0.02:
+				target = Geometry3D.get_closest_point_to_segment(palm, mouth_w, tang_w)
+				var along := clampf(mouth_w.distance_to(target), 0.0, owner_tape.extended)
+				grab_spot.position = owner_tape.MOUTH + owner_tape._dir_local * along
+			else:
+				grab_spot.position = owner_tape._tang_root.position
+			return hand.translated(target - palm)
+		return hand
+
+
 var app: Node
 var prop: Node3D
 var carried: Carried
-var tang_grip: Holdable
+var tang_grip: BladeGrip
 var extended := 0.0                # metres of blade currently pulled out
 var locked := false                # whether the thumb lock holds the blade extended
 var chunk_count := 0               # how many times the retracting tang has CHUNKed home, for tests
@@ -76,14 +101,18 @@ var tick_count := 0                # how many pull/retract ticks have fired, for
 
 var _dir_local := OUT_DIR          # current blade unit vector in prop's local space
 var _retract_speed := 0.0
+var _retract_start_len := 0.0
 var _last_tick_at := 0.0
 var _zip_played := false
 var _haptic_clock := 0.0
 var _was_trigger := false
+var _was_thumb := false
 var _ignore_initial_trigger := false
 var _finger_on_lock := false
+var _grab_extra_len := 0.0         # metres of tape beyond the spot pinched on the ribbon (for hand-over-hand pulls!)
 
 var _tang_root: Node3D
+var _grab_spot: Node3D
 var _lock_mesh: MeshInstance3D
 var _blade_mesh: MeshInstance3D
 var _blade_mat: ShaderMaterial
@@ -99,6 +128,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		carried.taken.connect(_on_body_taken)
 		carried.released.connect(func(_hand):
 			_was_trigger = false
+			_was_thumb = false
 			_ignore_initial_trigger = false
 			_wake())
 	set_process(false)
@@ -110,28 +140,31 @@ func _build_parts() -> void:
 	steel_mat.roughness = 0.45
 
 	var lock_mat := StandardMaterial3D.new()
-	lock_mat.albedo_color = Color(0.82, 0.22, 0.18)
+	lock_mat.albedo_color = Color(0.84, 0.20, 0.16)
 	lock_mat.roughness = 0.8
 
-	# Sliding thumb-lock switch on the front slope above the mouth.
 	_lock_mesh = MeshInstance3D.new()
 	_lock_mesh.name = "tape_lock"
 	var l_box := BoxMesh.new()
-	l_box.size = Vector3(0.008, 0.013, 0.016)
+	l_box.size = Vector3(0.010, 0.015, 0.018)
 	_lock_mesh.mesh = l_box
 	_lock_mesh.material_override = lock_mat
 	_lock_mesh.position = LOCK_UP
 	prop.add_child(_lock_mesh)
 
-	# Riveted L-shaped steel end-tang at the mouth, carrying a priority-2 Holdable.
 	_tang_root = Node3D.new()
 	_tang_root.name = "tape_tang"
 	_tang_root.position = MOUTH
 	prop.add_child(_tang_root)
 
+	_grab_spot = Node3D.new()
+	_grab_spot.name = "tape_grab_spot"
+	_grab_spot.position = MOUTH
+	prop.add_child(_grab_spot)
+
 	var hook_plate := MeshInstance3D.new()
 	var h_box := BoxMesh.new()
-	h_box.size = Vector3(0.003, 0.021, 0.020)
+	h_box.size = Vector3(0.003, 0.022, 0.021)
 	hook_plate.mesh = h_box
 	hook_plate.material_override = steel_mat
 	hook_plate.position = Vector3(-0.0015, -0.004, 0.0)
@@ -139,33 +172,35 @@ func _build_parts() -> void:
 
 	var rivet_tab := MeshInstance3D.new()
 	var r_box := BoxMesh.new()
-	r_box.size = Vector3(0.014, 0.002, 0.018)
+	r_box.size = Vector3(0.015, 0.002, 0.019)
 	rivet_tab.mesh = r_box
 	rivet_tab.material_override = steel_mat
 	rivet_tab.position = Vector3(0.006, 0.004, 0.0)
 	_tang_root.add_child(rivet_tab)
 
-	tang_grip = Holdable.new()
-	tang_grip.within = 0.085
+	tang_grip = BladeGrip.new()
+	tang_grip.owner_tape = self
+	tang_grip.grab_spot = _grab_spot
+	tang_grip.part = _grab_spot
+	tang_grip.within = 0.09
 	tang_grip.priority = 2
 	tang_grip.measure = func(point: Vector3) -> float:
-		return point.distance_to(_tang_root.global_position)
+		var mouth_w := prop.to_global(MOUTH)
+		var tang_w := _tang_root.global_position
+		if extended <= 0.01:
+			return point.distance_to(tang_w)
+		var closest := Geometry3D.get_closest_point_to_segment(point, mouth_w, tang_w)
+		return point.distance_to(closest)
 	tang_grip.allowed = func(hand: XRController3D) -> bool:
-		# When retracted and not held, grabbing the tool picks up the tape measure itself;
-		# once held in one hand (or already locked out), the other hand grabs the end-tang!
 		return (carried != null and carried.holder != null and hand != carried.holder) or extended > 0.015
 	_tang_root.add_child(tang_grip)
-	tang_grip.taken.connect(func(hand: XRController3D):
-		_retract_speed = 0.0
-		_zip_played = false
-		Haptics.clack(hand, 0.30)
-		_wake())
+	tang_grip.taken.connect(_on_blade_taken)
 	tang_grip.released.connect(func(_hand: XRController3D):
 		_retract_speed = 0.0
+		_retract_start_len = extended
 		_zip_played = false
 		_wake())
 
-	# Dynamic cambered yellow steel blade mesh between MOUTH and _tang_root.
 	_blade_mesh = MeshInstance3D.new()
 	_blade_mesh.name = "tape_blade"
 	_blade_mesh.mesh = ArrayMesh.new()
@@ -178,11 +213,30 @@ func _build_parts() -> void:
 	prop.add_child(_blade_mesh)
 
 
+func _on_blade_taken(hand: XRController3D) -> void:
+	_retract_speed = 0.0
+	_zip_played = false
+	var mouth_w := prop.to_global(MOUTH)
+	var tang_w := _tang_root.global_position
+	if extended > 0.02:
+		var closest := Geometry3D.get_closest_point_to_segment(hand.global_position, mouth_w, tang_w)
+		var along := clampf(mouth_w.distance_to(closest), 0.0, extended)
+		# Grabbing closer to the mouth lets you pull another full arm-span stroke out of the case!
+		_grab_extra_len = maxf(0.0, extended - along)
+		_grab_spot.position = MOUTH + _dir_local * along
+	else:
+		_grab_extra_len = 0.0
+		_grab_spot.position = _tang_root.position
+	Haptics.clack(hand, 0.48)
+	_wake()
+
+
 func _on_body_taken(hand: XRController3D) -> void:
 	var trig_now: bool = bool(app.grabber.pulling_trigger(hand))
 	var pull_only: bool = trig_now and hand.get_has_tracking_data() and hand.get_float("grip") < 0.35
 	_ignore_initial_trigger = pull_only
 	_was_trigger = trig_now
+	_was_thumb = bool(app.grabber.pressing_thumb(hand))
 	_wake()
 
 
@@ -196,10 +250,11 @@ func set_locked(on: bool) -> void:
 	locked = on
 	_lock_mesh.position = LOCK_DOWN if locked else LOCK_UP
 	_retract_speed = 0.0
+	_retract_start_len = extended
 	_zip_played = false
-	Sounds.play("knob_click", _lock_mesh.global_position, -4.0, 1.08 if locked else 0.96)
+	Sounds.play("knob_chunk" if locked else "knob_click", _lock_mesh.global_position, -2.0, 1.12 if locked else 1.25)
 	if carried and carried.holder:
-		Haptics.clack(carried.holder, 0.44)
+		Haptics.clack(carried.holder, 0.76 if locked else 0.62)
 	_wake()
 
 
@@ -209,18 +264,27 @@ func toggle_lock() -> void:
 
 func _check_lock_inputs() -> void:
 	if carried and carried.holder:
-		var trig: bool = app.grabber.pulling_trigger(carried.holder)
+		var holder := carried.holder
+		# 1. One-handed top thumb button (A/X, or B on right controller): natural thumb press on the lock!
+		var thumb_now: bool = bool(app.grabber.pressing_thumb(holder))
+		if thumb_now and not _was_thumb:
+			toggle_lock()
+		_was_thumb = thumb_now
+
+		# 2. Index trigger while holding case by grip also toggles the lock cleanly.
+		var trig: bool = bool(app.grabber.pulling_trigger(holder))
 		if not trig:
 			_ignore_initial_trigger = false
 		elif not _was_trigger and not _ignore_initial_trigger:
 			toggle_lock()
 		_was_trigger = trig
-	# Also allow pressing the physical thumb-lock slider with a fingertip of the other hand!
+
+	# 3. Physical 3D thumb-lock slider on top of the nose can also be pushed by the other hand's fingertip.
 	var lock_world := _lock_mesh.global_position
 	var near_tip := false
 	for pair: Array in PushButton.tips():
 		var tip: Vector3 = pair[0]
-		if tip.distance_to(lock_world) < 0.024:
+		if tip.distance_to(lock_world) < 0.026:
 			near_tip = true
 			break
 	if near_tip and not _finger_on_lock:
@@ -230,6 +294,8 @@ func _check_lock_inputs() -> void:
 
 func _update_blade_visual() -> void:
 	_tang_root.position = MOUTH + _dir_local * extended
+	if tang_grip and tang_grip.holder == null:
+		_grab_spot.position = _tang_root.position
 	var up := Vector3.UP
 	if absf(_dir_local.dot(up)) > 0.92:
 		up = Vector3.BACK
@@ -245,7 +311,6 @@ func _update_blade_visual() -> void:
 
 	var p_mouth := MOUTH
 	var p_tang := _tang_root.position
-	# Three across-ribbon strips (-W, 0 cambered up, +W) = 2 curved steel quads (4 triangles)!
 	var w := width_ax * BLADE_HALF_W
 	var c := normal_ax * BLADE_CAMBER
 	var m_l := p_mouth - w
@@ -284,29 +349,38 @@ func _process(dt: float) -> void:
 		var raw_len := local_pull.length()
 		if raw_len > 0.008:
 			var dir := local_pull / raw_len
-			# Clamp to a generous forward cone out of the mouth so the blade never folds backward through the case.
 			if dir.dot(OUT_DIR) < 0.35:
 				dir = (dir - OUT_DIR * dir.dot(OUT_DIR)).normalized() * 0.936 + OUT_DIR * 0.35
 			_dir_local = dir.normalized()
-			var forward_len := clampf(local_pull.dot(_dir_local), 0.0, MAX_LENGTH)
-			extended = forward_len
+			var hand_dist := maxf(local_pull.dot(_dir_local), 0.0)
+			# Hand-over-hand pulling works even if locked (pulling overcomes the friction shoe slightly; pushing back while locked holds!).
+			var candidate := clampf(hand_dist + _grab_extra_len, 0.0, MAX_LENGTH)
+			if locked and candidate < extended:
+				# Pushing inward while locked feeds slack only if unlocked; keep locked length steady
+				_grab_extra_len = maxf(0.0, extended - hand_dist)
+			else:
+				extended = candidate
+			_grab_spot.position = MOUTH + _dir_local * clampf(hand_dist, 0.0, extended)
 		else:
-			extended = 0.0
+			if not locked:
+				extended = clampf(_grab_extra_len, 0.0, MAX_LENGTH)
 			_dir_local = OUT_DIR
+			_grab_spot.position = MOUTH
 		if absf(extended - _last_tick_at) >= TICK_STEP:
 			_last_tick_at = extended
 			tick_count += 1
-			Sounds.play("tape_tick", prop.global_transform * MOUTH, -8.0, randf_range(0.95, 1.06))
-			Haptics.tick(tang_grip.holder, 0.16, 260.0)
+			Sounds.play("tape_tick", prop.global_transform * MOUTH, -6.0, randf_range(0.95, 1.06))
+			Haptics.tick(tang_grip.holder, 0.34, 195.0)
 			if carried and carried.holder:
-				Haptics.tick(carried.holder, 0.12, 220.0)
+				Haptics.tick(carried.holder, 0.28, 165.0)
 		_update_blade_visual()
 		return
 
 	if not locked and extended > 0.0:
-		if not _zip_played and extended > 0.12:
+		if not _zip_played and extended > 0.10:
 			_zip_played = true
-			Sounds.play("tape_zip", prop.global_transform * MOUTH, -5.0, randf_range(0.96, 1.05))
+			_retract_start_len = maxf(_retract_start_len, extended)
+			Sounds.play("tape_zip", prop.global_transform * MOUTH, -3.0, randf_range(0.96, 1.05))
 		_retract_speed = minf(_retract_speed + RETRACT_ACCEL * dt, RETRACT_TOP)
 		extended = maxf(0.0, extended - _retract_speed * dt)
 		_dir_local = _dir_local.lerp(OUT_DIR, clampf(14.0 * dt, 0.0, 1.0)).normalized()
@@ -317,21 +391,30 @@ func _process(dt: float) -> void:
 		if carried and carried.holder and extended > 0.0:
 			_haptic_clock -= dt
 			if _haptic_clock <= 0.0:
-				_haptic_clock = 0.028
-				var share := clampf(_retract_speed / 3.6, 0.0, 1.0)
-				Haptics.rub(carried.holder, lerpf(0.18, 0.58, share), lerpf(135.0, 265.0, share))
+				var speed_share := clampf(_retract_speed / 3.8, 0.0, 1.0)
+				_haptic_clock = lerpf(0.046, 0.028, speed_share)
+				# Realistic rising coil-whir momentum into your palm (36% -> 86% as the steel blade accelerates!).
+				Haptics.pulse(carried.holder, lerpf(0.36, 0.86, speed_share), 0.024, lerpf(138.0, 192.0, speed_share))
 
 		if extended <= 0.0:
 			extended = 0.0
 			_dir_local = OUT_DIR
 			_last_tick_at = 0.0
-			if _retract_speed > 0.30:
+			if _retract_speed > 0.28:
 				chunk_count += 1
-				var loud := linear_to_db(clampf(_retract_speed / 2.0, 0.35, 1.0))
+				var impact_share := clampf(maxf(_retract_speed / 3.4, _retract_start_len / 1.4), 0.35, 1.0)
+				var loud := linear_to_db(lerpf(0.45, 1.0, impact_share))
 				Sounds.play("tape_chunk", prop.global_transform * MOUTH, loud, randf_range(0.97, 1.03))
 				if carried and carried.holder:
-					Haptics.thud(carried.holder, clampf(0.58 + _retract_speed * 0.12, 0.58, 1.0))
+					# Heavy two-stage steel tang CHUNK scaled to retraction momentum (0.55 on short pull -> 1.00 on full zip!).
+					var punch := lerpf(0.55, 1.0, impact_share)
+					Haptics.play(carried.holder, [
+						[158.0, punch, 0.062],
+						[0.0,   0.0,   0.016],
+						[112.0, punch * 0.62, 0.038],
+					])
 			_retract_speed = 0.0
+			_retract_start_len = 0.0
 			_zip_played = false
 		_update_blade_visual()
 		return
@@ -346,7 +429,9 @@ func tidy() -> void:
 		app.grabber.release(tang_grip.holder)
 	locked = false
 	extended = 0.0
+	_grab_extra_len = 0.0
 	_retract_speed = 0.0
+	_retract_start_len = 0.0
 	_last_tick_at = 0.0
 	_zip_played = false
 	_dir_local = OUT_DIR

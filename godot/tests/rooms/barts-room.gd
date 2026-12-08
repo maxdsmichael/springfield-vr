@@ -21,6 +21,8 @@ func run(t: Node) -> void:
 	await _bat(t)
 	await _lamp(t)
 	await _closet(t)
+	var b_clock: Node = _mine(t, "mantel_clock")
+	t.check("Bart's bedside table has a working local-time clock", b_clock != null)
 	await _tidy(t)
 
 

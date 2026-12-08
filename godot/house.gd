@@ -13,12 +13,20 @@ const TIME_PALETTES := {
 	"twilight": {"lit": Color(1.00, 0.94, 0.86),   "off": Color(0.35, 0.33, 0.52),   "yard": Color(1.00, 0.79, 0.65),   "sky": Color("#E88D67")},
 	"night":    {"lit": Color(1.00, 0.92, 0.79),   "off": Color(0.21, 0.24, 0.39),   "yard": Color(0.38, 0.44, 0.68),   "sky": Color("#1C254A")},
 }
+const CYCLE_SECONDS := 900.0   # 15-minute full 24-hour day/night loop when Time of day is "cycle"
 
 signal lit(room: Node3D, on: bool)   # a room's lights went off or on (light()): its switches and ceiling lamps follow
 
 var spawn_at := Vector3.ZERO
 var spawn_yaw := 0.0
 var time_of_day := "day"
+var solar_hour := 13.2
+var sky_shader: Shader
+var sky_materials: Array[ShaderMaterial] = []
+var _cycle_accum := 0.0
+var _last_paint_hour := -99.0
+var _sky_flash := Color.BLACK
+var _sky_flash_decay := 1.8
 var ink_material: ShaderMaterial
 var line_material: ShaderMaterial
 var ink_nodes: Array[Node3D] = []
@@ -39,6 +47,7 @@ func _init() -> void:
 	ink_material.shader = load("res://shaders/ink.gdshader")
 	line_material = ShaderMaterial.new()
 	line_material.shader = load("res://shaders/line.gdshader")
+	sky_shader = load("res://shaders/sky_cel.gdshader")
 
 
 # `app` is main.gd: behaviours read the player's hands and head from it.
@@ -229,7 +238,20 @@ func _flatten_materials(mi: MeshInstance3D) -> void:
 			mat.alpha_scissor_threshold = 0.5
 		var info := extras(mi)
 		var kind: String = info.get("kind", "prop")
-		var watertight: bool = (kind in ["wall", "floor", "ceiling", "beyond", "trim"] or bool(info.get("closed", false))) and not bool(info.get("dome", false)) and not String(mi.name).ends_with(" well")
+		var is_dome := bool(info.get("dome", false))
+		var is_open_sky := kind == "sky" or is_dome or String(mi.name) == "beyond driveway back"
+		if is_open_sky and sky_shader != null:
+			var sm := ShaderMaterial.new()
+			sm.shader = sky_shader
+			sm.set_shader_parameter("hour", solar_hour)
+			if is_dome and texture != null:
+				sm.set_shader_parameter("clouds_tex", texture)
+				sm.set_shader_parameter("has_clouds_tex", 1.0)
+			mi.set_surface_override_material(i, sm)
+			if not sm in sky_materials:
+				sky_materials.append(sm)
+			continue
+		var watertight: bool = (kind in ["wall", "floor", "ceiling", "beyond", "trim"] or bool(info.get("closed", false))) and not is_dome and not String(mi.name).ends_with(" well")
 		mat.cull_mode = BaseMaterial3D.CULL_BACK if watertight else BaseMaterial3D.CULL_DISABLED
 		if info.get("dome", false):   # an outdoor room's sky: its picture's colours, with no sun on it
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -474,14 +496,91 @@ func dim(room: Node3D, level: float) -> void:
 	lit.emit(room, clamped > 0.0)
 
 
-# Switches the whole house between Day, Twilight and Night palettes (decision L2).
+# Switches the whole house between Day, Twilight, Night, Local time, 15m cycle, or an explicit numeric hour.
 func set_time_of_day(mode: String) -> Color:
-	var chosen := mode if TIME_PALETTES.has(mode) else "day"
-	time_of_day = chosen
-	for child in get_children():
-		if child is Node3D and child != _solids and not String(child.name).begins_with("Ink ") and not child in behaviours:
-			_refresh_room_light(child)
-	return TIME_PALETTES[chosen].sky
+	if mode.is_valid_float():
+		time_of_day = "custom"
+		solar_hour = fposmod(float(mode), 24.0)
+	elif mode == "local":
+		time_of_day = "local"
+		var now := Time.get_time_dict_from_system()
+		solar_hour = float(now.hour) + float(now.minute) / 60.0 + float(now.second) / 3600.0
+	elif mode == "cycle":
+		time_of_day = "cycle"
+	elif mode == "twilight":
+		time_of_day = "twilight"
+		solar_hour = 18.6
+	elif mode == "night":
+		time_of_day = "night"
+		solar_hour = 23.2
+	else:
+		time_of_day = "day"
+		solar_hour = 13.2
+	_cycle_accum = 0.0
+	return _apply_solar_hour(true)
+
+
+func _palette_for_hour(h: float) -> Dictionary:
+	var hr := fposmod(h, 24.0)
+	var day_w := smoothstep(5.6, 7.6, hr) * (1.0 - smoothstep(17.2, 19.6, hr))
+	var dawn_w := smoothstep(4.8, 6.4, hr) * (1.0 - smoothstep(6.4, 8.2, hr))
+	var dusk_w := smoothstep(16.8, 18.5, hr) * (1.0 - smoothstep(18.5, 20.3, hr))
+	var twi_w := clampf(dawn_w + dusk_w, 0.0, 1.0)
+	var nig_w := clampf(1.0 - day_w - twi_w * 0.65, 0.0, 1.0)
+	var sum_w := maxf(day_w + twi_w + nig_w, 0.001)
+	var out := {}
+	for k: String in ["lit", "off", "yard", "sky"]:
+		var d: Color = TIME_PALETTES.day[k]
+		var tw: Color = TIME_PALETTES.twilight[k]
+		var ng: Color = TIME_PALETTES.night[k]
+		out[k] = (d * day_w + tw * twi_w + ng * nig_w) / sum_w
+	return out
+
+
+func flash_sky(colour: Color, decay_rate := 1.6) -> void:
+	_sky_flash = Color(maxf(_sky_flash.r, colour.r), maxf(_sky_flash.g, colour.g), maxf(_sky_flash.b, colour.b), 1.0)
+	_sky_flash_decay = maxf(decay_rate, 0.2)
+	_push_sky_uniforms()
+
+
+func _push_sky_uniforms() -> void:
+	var fv := Vector3(_sky_flash.r, _sky_flash.g, _sky_flash.b)
+	for sm in sky_materials:
+		sm.set_shader_parameter("hour", solar_hour)
+		sm.set_shader_parameter("sky_flash", fv)
+
+
+func _apply_solar_hour(force_rooms: bool) -> Color:
+	_push_sky_uniforms()
+	var pal := _palette_for_hour(solar_hour)
+	if force_rooms or absf(solar_hour - _last_paint_hour) >= 0.08:
+		_last_paint_hour = solar_hour
+		for child in get_children():
+			if child is Node3D and child != _solids and not String(child.name).begins_with("Ink ") and not child in behaviours:
+				_refresh_room_light(child)
+	return pal.sky
+
+
+func _process(dt: float) -> void:
+	var dirty_sky := false
+	if _sky_flash.r > 0.002 or _sky_flash.g > 0.002 or _sky_flash.b > 0.002:
+		var keep := exp(-dt * _sky_flash_decay)
+		_sky_flash = Color(_sky_flash.r * keep, _sky_flash.g * keep, _sky_flash.b * keep, 1.0)
+		dirty_sky = true
+	if time_of_day == "cycle":
+		solar_hour = fposmod(solar_hour + (24.0 / CYCLE_SECONDS) * dt, 24.0)
+		_apply_solar_hour(false)
+		return
+	elif time_of_day == "local":
+		_cycle_accum += dt
+		if _cycle_accum >= 5.0:
+			_cycle_accum = 0.0
+			var now := Time.get_time_dict_from_system()
+			solar_hour = float(now.hour) + float(now.minute) / 60.0 + float(now.second) / 3600.0
+			_apply_solar_hour(false)
+			return
+	if dirty_sky:
+		_push_sky_uniforms()
 
 
 # Registers or clears a subtle local colour spill in `room` (CRT TV glow at night, open fridge bulb in a dark kitchen).
@@ -500,7 +599,7 @@ func set_glow(room: Node3D, source: String, glow_colour: Color) -> void:
 
 
 func _refresh_room_light(room: Node3D) -> void:
-	var pal: Dictionary = TIME_PALETTES.get(time_of_day, TIME_PALETTES.day)
+	var pal: Dictionary = TIME_PALETTES[time_of_day] if TIME_PALETTES.has(time_of_day) else _palette_for_hour(solar_hour)
 	var tint: Color
 	if _yards.has(String(room.name)):
 		tint = pal.yard
@@ -548,6 +647,12 @@ func _paint(room: Node3D, tint: Color, sky_colour := Color("#8FC9F0"), yard_tint
 func tidy() -> void:
 	view.tidy()
 	_room_glows.clear()
+	_sky_flash = Color.BLACK
+	_push_sky_uniforms()
+	Fire.restore_all_scorched(get_tree())
+	var player_node := get_parent().find_child("XROrigin3D", false, false)
+	if player_node and player_node.has_method("clear_singe"):
+		player_node.clear_singe()
 	get_tree().call_group(Holdable.GROUP, "tidy")
 	get_tree().call_group(Vessel.GROUP, "tidy")
 	get_tree().call_group(Water.PUDDLES, "queue_free")

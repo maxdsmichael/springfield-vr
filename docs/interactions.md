@@ -29,7 +29,7 @@ The Grabber looks for something to take for every open hand, every frame, among 
 
 A behaviour can pass a hand from one thing to another with `app.grabber.take(hand, thing)` and `app.grabber.release(hand)`. A sleeve sliding out of the album does this: the hand holds the sleeve-in-its-pocket, and when it comes free, the loose sleeve.
 
-A held thing that does something when you pull the trigger asks `app.grabber.pulling_trigger(hand)`, so no behaviour reads a controller itself. Lisa's saxophone plays this way. A hand holding the thing by its trigger alone has it pulled all the time. Tests swap in a fake with `app.grabber.trigger`, as they do the squeeze.
+A held thing that does something when you pull the trigger asks `app.grabber.pulling_trigger(hand)`, and any held tool with a thumb lock, safety, or direction switch asks `app.grabber.pressing_thumb(hand)` (the controller's top thumb face button `A`/`X`, or `B` on the right hand), so every single-handed tool can be operated comfortably with one hand and no behaviour reads a controller itself. Tests swap in fakes with `app.grabber.trigger` and `app.grabber.thumb`, as they do the squeeze.
 
 An open, empty hand feels a small tick when something comes within reach. A hand pointing at the menu takes nothing.
 

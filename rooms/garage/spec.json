@@ -135,9 +135,34 @@
      "note": "A corrugated galvanized-steel garage trash can with side handles (models/trash_can.glb, CC0), heavy enough to lag one-handed and easy to lift two-handed.",
      "source": {"model": "trash_can"}, "fit": {"z": 0.56}, "at": {"x": 0.30, "y": 1.88}},
 
-    {"name": "barbecue", "tag": "grabbable", "material": "metal", "mass": 14.0,
-     "note": "The game's kettle barbecue, its lid hung on its side: heavy, best moved with two hands.",
-     "source": {"game": [[[16.95, -9.0, -0.15], [18.2, -7.5, 0.9]]]}, "fit": {"z": 0.95}, "at": {"y": 5.2, "flush": "east"}},
+    {"name": "barbecue", "tag": "grabbable", "material": "metal", "mass": 14.0, "behaviour": "barbecue",
+     "note": "The game's kettle barbecue, physically hollow with sculpted charcoal briquettes inside and its domed lid split loose: squirt lighter fluid on the coals and light it (or soak it for Homer's Treehouse of Horror I mushroom fireball).",
+     "source": {"game": [[[16.95, -9.0, -0.15], [18.2, -7.5, 0.9]]]}, "fit": {"z": 0.95}, "at": {"y": 5.2, "flush": "east"},
+     "split": [
+       {"name": "barbecue lid", "pieces": true, "loose": true, "material": "metal", "mass": 2.2, "box": [[4.73, 5.375, 0.12], [5.58, 5.82, 0.96]]}
+     ]},
+
+    {"name": "lighter fluid 1", "tag": "grabbable", "material": "plastic", "mass": 0.55, "has_place": true, "behaviour": "lighter_fluid",
+     "note": "A squeezable yellow bottle of charcoal lighter fluid (models/lighter_fluid.glb, CC0) on shelf 3.",
+     "source": {"model": "lighter_fluid"}, "fit": {"z": 0.215}, "at": {"x": 0.22, "y": 0.65, "z": {"bottom": 1.152}}},
+
+    {"name": "lighter fluid 2", "tag": "grabbable", "material": "plastic", "mass": 0.55, "has_place": true, "behaviour": "lighter_fluid",
+     "note": "A second full bottle of charcoal lighter fluid (models/lighter_fluid.glb, CC0) on shelf 3.",
+     "source": {"model": "lighter_fluid"}, "fit": {"z": 0.215}, "at": {"x": 0.22, "y": 0.88, "z": {"bottom": 1.152}}},
+
+    {"name": "garage lighter", "tag": "grabbable", "material": "plastic", "mass": 0.14, "has_place": true, "behaviour": "grill_lighter",
+     "note": "A handheld piezo BBQ clicker lighter (models/grill_lighter.glb, CC0) on shelf 3 next to the lighter fluid.",
+     "source": {"model": "grill_lighter"}, "fit": {"x": 0.24}, "rot": 90, "at": {"x": 0.22, "y": 1.18, "z": {"bottom": 1.152}}},
+
+    {"name": "workshop clock", "tag": "fixed", "behaviour": "mantel_clock",
+     "note": "A round garage wall clock showing the user's real local time.",
+     "source": {"model": "bowl"}, "colour": "#3E4348", "fit": {"x": 0.018, "y": 0.28, "z": 0.28}, "at": {"y": 5.35, "flush": "west", "z": {"centre": 1.78}},
+     "add": [
+       {"name": "clock body", "shape": "round", "axis": [1, 0, 0], "box": [[0.005, 5.22, 1.65], [0.025, 5.48, 1.91]], "colour": "#3E4348"},
+       {"name": "clock face", "shape": "round", "axis": [1, 0, 0], "box": [[0.025, 5.235, 1.665], [0.030, 5.465, 1.895]], "colour": "#F4F1E6"},
+       {"name": "moving clock hour hand", "shape": "box", "box": [[0.0305, 5.347, 1.780], [0.0335, 5.353, 1.842]], "colour": "#1A1010"},
+       {"name": "moving clock minute hand", "shape": "box", "box": [[0.0340, 5.348, 1.780], [0.0370, 5.352, 1.868]], "colour": "#D93B2B"}
+     ]},
 
     {"name": "garden hose", "tag": "fixed",
      "note": "The game's coiled hose on its tap, less its middle loop of three (576 faces nobody sees between the other two).",
@@ -154,7 +179,7 @@
                        "workbench": {"x": [0.6, 0.8], "y": [1.5, 2.2], "z": [1.8, 2.1]},
                        "pegboard": {"x": [1.0, 1.4], "z": [0.6, 0.9]},
                        "wrench": {"z": [0.18, 0.3]},
-                       "barbecue": {"z": [0.85, 1.05]},
+                       "barbecue": {"z": [0.78, 1.05]},
                        "garden tool rack": {"z": [1.4, 1.7]},
                        "ceiling bulb": {"x": [0.08, 0.14]},
                        "garage door opener": {"z": [0.1, 0.14]}}}

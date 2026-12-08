@@ -76,6 +76,10 @@ func _alarm_clock(t: Node) -> void:
 	clock.hit(null, bar.part.global_position + Vector3(0.5, 0, 0), 4.0)
 	await t._frames(30)
 	t.check("but something thrown beside the clock does nothing", clock.ringing and clock.rings == 3)
+	t.check("the bedside alarm clock has an alarm-time set dial on its side", clock.set_knob != null)
+	if clock.set_knob:
+		clock._on_alarm_dial(2)
+		t.check("turning the alarm set dial programs an alarm time (%d min)" % clock.alarm_minutes, clock.alarm_minutes >= 0)
 	clock.tidy()
 
 

@@ -102,10 +102,14 @@ func _process(_dt: float) -> void:
 			var way := int(signf(to - angle))
 			angle = to
 			if to == low or to == high:   # it meets its stop
-				Haptics.thud(holder, 0.55)
-			elif ticks > 0 and _step_at(angle) != _tick:   # it passed a step
-				Sounds.play(TICK, part.global_position, -16.0, 1.5)
-				Haptics.tick(holder, 0.24, 250.0)
+				if not _at_stop:
+					_at_stop = true
+					Haptics.thud(holder, 0.72)
+			else:
+				_at_stop = false
+				if ticks > 0 and _step_at(angle) != _tick:   # it passed a step
+					Sounds.play(TICK, part.global_position, -16.0, 1.5)
+					Haptics.tick(holder, 0.38, 190.0)
 			_tick = _step_at(angle)
 			turned.emit(way)
 		_show(angle)

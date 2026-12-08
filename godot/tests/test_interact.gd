@@ -956,7 +956,9 @@ func _knob_checks() -> void:
 	Haptics.clear_recorded()
 	roll.call(25)
 	check("a full twist clicks it one position on", clicks == [1] and absf(part.rotation.x - deg_to_rad(30)) < 0.01)
-	check("clicking a spring knob fires a crisp high-frequency snap", Haptics.recorded.size() >= 1 and Haptics.recorded[0].frequency > 240.0)
+	check("clicking a spring knob fires a strong Quest-resonant spring snap",
+			Haptics.recorded.size() >= 1 and Haptics.recorded[0].frequency >= 165.0 and Haptics.recorded[0].frequency <= 225.0
+			and Haptics.recorded[0].strength >= 0.75 and Haptics.recorded[0].seconds >= 0.035)
 	Haptics.recording = false
 	roll.call(35)
 	check("the next click needs a fresh twist", clicks == [1])

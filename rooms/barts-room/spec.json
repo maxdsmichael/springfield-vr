@@ -39,8 +39,13 @@
   "props": [
     {"name": "bed", "tag": "fixed", "note": "The game's own bed for Bart, squeezed to a real single bed's width.",
      "source": {"game": [[[2.73, 7.05, 3.85], [6.2, 9.08, 6.0]]]}, "fit": {"x": 2.05, "y": 1.05}, "at": {"x": 1.045, "flush": "north"}},
-    {"name": "bedside table", "tag": "fixed", "note": "The game's, with Krusty's photo and the Krusty clock on it.",
-     "source": {"game": [[[2.73, 5.95, 3.85], [3.65, 7.03, 5.6]]]}, "fit": {"x": 0.53}, "at": {"y": 2.6, "flush": "west"}},
+    {"name": "bedside table", "tag": "fixed", "behaviour": "mantel_clock", "note": "The game's, with Krusty's photo and the Krusty clock on it, whose hands tick to the real time.",
+     "source": {"game": [[[2.73, 5.95, 3.85], [3.65, 7.03, 5.6]]]}, "fit": {"x": 0.53}, "at": {"y": 2.6, "flush": "west"},
+     "add": [
+       {"name": "clock body", "shape": "box", "box": [[0.295, 2.71, 0.69], [0.310, 2.77, 0.75]], "colour": "#8E63B8"},
+       {"name": "clock face", "shape": "round", "axis": [1, 0, 0], "box": [[0.311, 2.695, 0.675], [0.315, 2.785, 0.765]], "colour": "#F4F1E6"},
+       {"name": "moving clock hour hand", "shape": "box", "box": [[0.316, 2.737, 0.720], [0.319, 2.743, 0.748]], "colour": "#1A1010"},
+       {"name": "moving clock minute hand", "shape": "box", "box": [[0.320, 2.738, 0.720], [0.323, 2.742, 0.758]], "colour": "#D9443F"}]},
     {"name": "bookshelf", "tag": "fixed", "note": "The game's blue bookshelf of toys, less the tank and the slingshot (in the toy box here), the bat and the lamp.",
      "source": {"game": [[[11.9, 12.5, 3.86], [13.7, 13.2, 4.57]], [[11.9, 12.5, 4.57], [12.49, 13.2, 4.99]], [[12.1, 12.5, 4.99], [13.7, 13.2, 6.53]],
                          [[11.9, 12.62, 4.99], [12.1, 13.2, 6.53]], [[12.55, 12.5, 6.53], [13.6, 13.2, 7.3]]]},

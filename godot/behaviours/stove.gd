@@ -1,0 +1,351 @@
+# Behaviour "stove": the kitchen gas range and oven.
+#
+# - Four front burner knobs ("moving stove dial 1..4") ignite cel-shaded blue/orange gas flame crowns
+#   with a piezo spark click-click-WHOOSH and soft gas hiss.
+# - Holding a VR hand in a lit burner flame singes your cartoon yellow fingers: sizzle SFX, warning
+#   TruTouch buzz, rising finger smoke wisps, and a temporary charcoal soot smudge that fades after a few beats.
+# - Water-filled vessels (mugs, bowls, coffee pot, saucepan) placed on a lit burner heat up, bubble and steam.
+# - Flammable loose props (cereal box, comic book, sheet music, wood blocks) left on a lit burner smoke and scorch.
+# - Back dial ("moving stove dial 5") switches on the warm amber oven cavity light & heat; opening
+#   "moving oven door" spills warm orange light across a dark kitchen and reveals the sliding oven rack.
+# - Sleeps completely (`set_process(false)`) whenever all burners and the oven are off.
+extends Node3D
+
+# Burner centres in the stove's own local Godot frame (stove centre is x=2.90, y_room=4.26 -> z=-4.26, floor y=0).
+const BURNER_OFFSETS := [
+	Vector3(-0.237, 0.960, 0.1125),   # dial 1: front-left octagonal grate centre
+	Vector3(-0.237, 0.960, -0.0980),  # dial 2: back-left octagonal grate centre
+	Vector3(0.2362, 0.960, 0.1125),   # dial 3: front-right octagonal grate centre
+	Vector3(0.2362, 0.960, -0.0980),  # dial 4: back-right octagonal grate centre
+]
+const PETALS := 10
+const HAND_RADIUS := 0.115
+const PROP_RADIUS := 0.15
+
+var app: Node
+var prop: Node3D
+var dials: Array[Knob] = []
+var burner_levels: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var burner_roots: Array[Node3D] = []
+var oven_dial: Knob
+var oven_door: Hinge
+var oven_on := false
+var _oven_liner: MeshInstance3D
+var _oven_mat: StandardMaterial3D
+var _burn_loop: AudioStreamPlayer3D
+var _boil_loop: AudioStreamPlayer3D
+var _pulse_t := 0.0
+var _steam_cd := 0.0
+var _scorch_cd := 0.0
+
+
+func setup(p: Node3D, main: Node) -> void:
+	app = main
+	prop = p
+	add_to_group(Fire.GROUP)
+
+	for i in 4:
+		var part := prop.find_child("moving stove dial %d" % (i + 1), true, false)
+		var knob: Knob = part.find_children("*", "Knob", false, false)[0] if part and not part.find_children("*", "Knob", false, false).is_empty() else null
+		dials.append(knob)
+		var root := _build_burner_crown(BURNER_OFFSETS[i])
+		burner_roots.append(root)
+		if knob:
+			knob.turned.connect(_on_burner_dial.bind(i))
+
+	var dial5 := prop.find_child("moving stove dial 5", true, false)
+	if dial5 and not dial5.find_children("*", "Knob", false, false).is_empty():
+		oven_dial = dial5.find_children("*", "Knob", false, false)[0]
+		oven_dial.turned.connect(_on_oven_dial)
+
+	var door_part := prop.find_child("moving oven door", true, false)
+	if door_part and not door_part.find_children("*", "Hinge", false, false).is_empty():
+		oven_door = door_part.find_children("*", "Hinge", false, false)[0]
+		oven_door.opened.connect(_refresh_oven_glow)
+		oven_door.shut.connect(_refresh_oven_glow)
+
+	_build_oven_interior()
+
+	_burn_loop = AudioStreamPlayer3D.new()
+	_burn_loop.stream = Sounds.stream("stove_burn")
+	_burn_loop.unit_size = 1.1
+	_burn_loop.max_distance = 7.0
+	add_child(_burn_loop)
+	_burn_loop.global_position = prop.to_global(Vector3(0.0, 0.98, 0.05))
+	_burn_loop.finished.connect(func(): if _any_burner_lit(): _burn_loop.play())
+
+	_boil_loop = AudioStreamPlayer3D.new()
+	_boil_loop.stream = Sounds.stream("water_boil")
+	_boil_loop.unit_size = 1.1
+	_boil_loop.max_distance = 7.0
+	add_child(_boil_loop)
+	_boil_loop.global_position = _burn_loop.global_position
+
+	set_physics_process(false)
+
+
+func _build_burner_crown(local_at: Vector3) -> Node3D:
+	# Dark cast-iron burner cap + ring of cel-shaded blue/orange gas flame jets (hidden while off).
+	var cap := MeshInstance3D.new()
+	var cap_cyl := CylinderMesh.new()
+	cap_cyl.top_radius = 0.044
+	cap_cyl.bottom_radius = 0.048
+	cap_cyl.height = 0.008
+	cap_cyl.radial_segments = 12
+	cap.mesh = cap_cyl
+	var cap_mat := StandardMaterial3D.new()
+	cap_mat.albedo_color = Color(0.16, 0.16, 0.18)
+	cap_mat.roughness = 1.0
+	cap.material_override = cap_mat
+	prop.add_child(cap)
+	cap.position = local_at - Vector3(0, 0.003, 0)
+
+	var root := Node3D.new()
+	root.name = "BurnerCrown"
+	root.visible = false
+	prop.add_child(root)
+	root.position = local_at
+
+	var blue_mat := StandardMaterial3D.new()
+	blue_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	blue_mat.albedo_color = Color(0.20, 0.62, 1.0)
+
+	var orange_mat := StandardMaterial3D.new()
+	orange_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	orange_mat.albedo_color = Color(1.0, 0.60, 0.12)
+
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.001
+	cone.bottom_radius = 0.009
+	cone.height = 0.036
+	cone.radial_segments = 6
+
+	var tip_cone := CylinderMesh.new()
+	tip_cone.top_radius = 0.0005
+	tip_cone.bottom_radius = 0.0055
+	tip_cone.height = 0.026
+	tip_cone.radial_segments = 6
+
+	for k in PETALS:
+		var ang := TAU * float(k) / float(PETALS)
+		var radial := Vector3(cos(ang), 0.0, sin(ang))
+		var jet := MeshInstance3D.new()
+		jet.mesh = cone
+		jet.material_override = blue_mat
+		jet.position = radial * 0.048 + Vector3(0, 0.015, 0)
+		jet.look_at_from_position(jet.position, jet.position + (radial * 0.45 + Vector3.UP).normalized(), Vector3.FORWARD if absf(radial.z) < 0.9 else Vector3.RIGHT)
+		jet.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+		root.add_child(jet)
+
+		var tip := MeshInstance3D.new()
+		tip.mesh = tip_cone
+		tip.material_override = orange_mat
+		tip.position = radial * 0.055 + Vector3(0, 0.032, 0)
+		root.add_child(tip)
+	return root
+
+
+func _build_oven_interior() -> void:
+	_oven_liner = MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.56, 0.38, 0.44)
+	_oven_liner.mesh = box
+	_oven_mat = StandardMaterial3D.new()
+	_oven_mat.albedo_color = Color(0.14, 0.14, 0.16)
+	_oven_mat.roughness = 1.0
+	_oven_liner.material_override = _oven_mat
+	prop.add_child(_oven_liner)
+	_oven_liner.position = Vector3(0.0, 0.49, 0.02)
+
+
+func _knob_power(knob: Knob) -> float:
+	if knob == null:
+		return 0.0
+	var turns := fposmod(absf(knob.angle), TAU)
+	if turns < deg_to_rad(14.0) or turns > TAU - deg_to_rad(14.0):
+		return 0.0
+	# Map 30..330 deg across Low -> Medium -> High flame!
+	return clampf(0.38 + 0.62 * (turns / (TAU * 0.85)), 0.35, 1.0)
+
+
+func _on_burner_dial(_steps: int, idx: int) -> void:
+	var was := burner_levels[idx]
+	var now := _knob_power(dials[idx])
+	burner_levels[idx] = now
+	var at := burner_roots[idx].global_position
+	if was <= 0.0 and now > 0.0:
+		Sounds.play("stove_ignite", at, 0.95)
+		if dials[idx] and dials[idx].holder:
+			Haptics.thump(dials[idx].holder, 0.55)
+	elif was > 0.0 and now <= 0.0:
+		Sounds.play("knob_click", at, 0.6)
+	else:
+		Sounds.play("stove_tick", at, 0.65)
+	burner_roots[idx].visible = now > 0.0
+	burner_roots[idx].scale = Vector3(1.0, now, 1.0)
+	_update_active_state()
+
+
+func set_burner(idx: int, level: float) -> void:
+	if idx < 0 or idx >= 4:
+		return
+	var clamped := clampf(level, 0.0, 1.0)
+	var was := burner_levels[idx]
+	burner_levels[idx] = clamped
+	burner_roots[idx].visible = clamped > 0.0
+	burner_roots[idx].scale = Vector3(1.0, maxf(clamped, 0.35), 1.0)
+	if was <= 0.0 and clamped > 0.0:
+		Sounds.play("stove_ignite", burner_roots[idx].global_position, 0.95)
+	_update_active_state()
+
+
+func _on_oven_dial(_steps: int) -> void:
+	var power := _knob_power(oven_dial)
+	var next_on := power > 0.0
+	if next_on != oven_on:
+		oven_on = next_on
+		Sounds.play("stove_ignite" if oven_on else "knob_click", _oven_liner.global_position, 0.8)
+	_oven_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if oven_on else BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	_oven_mat.albedo_color = Color(1.0, 0.52, 0.16) if oven_on else Color(0.14, 0.14, 0.16)
+	_refresh_oven_glow()
+	_update_active_state()
+
+
+func _refresh_oven_glow() -> void:
+	var room: Node3D = get_meta("room", null)
+	if not oven_on:
+		app.house.set_glow(room, "oven", Color.BLACK)
+		return
+	var open_share := clampf(oven_door.angle() / deg_to_rad(65.0), 0.18, 1.0) if oven_door else 0.4
+	app.house.set_glow(room, "oven", Color(0.24, 0.11, 0.03) * open_share)
+
+
+func _any_burner_lit() -> bool:
+	return burner_levels.any(func(v: float) -> bool: return v > 0.0)
+
+
+func flame_points() -> Array[Vector3]:
+	var pts: Array[Vector3] = []
+	for i in 4:
+		if burner_levels[i] > 0.0:
+			pts.append(burner_roots[i].global_position + Vector3(0, 0.025, 0))
+	return pts
+
+
+func _update_active_state() -> void:
+	var active := _any_burner_lit() or oven_on
+	if _any_burner_lit():
+		var hottest := 0.0
+		for v in burner_levels:
+			hottest = maxf(hottest, v)
+		_burn_loop.volume_db = lerpf(-18.0, -9.0, hottest)
+		if not _burn_loop.playing and _burn_loop.stream != null:
+			_burn_loop.play()
+	else:
+		_burn_loop.stop()
+		_boil_loop.stop()
+	var room: Node3D = get_meta("room", null)
+	if _any_burner_lit():
+		app.house.set_glow(room, "stove_burners", Color(0.08, 0.10, 0.16))
+	else:
+		app.house.set_glow(room, "stove_burners", Color.BLACK)
+	set_physics_process(active)
+
+
+func _physics_process(dt: float) -> void:
+	_pulse_t += dt * 16.0
+	_steam_cd = maxf(0.0, _steam_cd - dt)
+	_scorch_cd = maxf(0.0, _scorch_cd - dt)
+
+	var any_boiling := false
+	for i in 4:
+		var lvl := burner_levels[i]
+		if lvl <= 0.0:
+			continue
+		var root := burner_roots[i]
+		var flicker := 1.0 + 0.11 * sin(_pulse_t + float(i) * 1.9) + 0.06 * cos(_pulse_t * 2.3)
+		root.scale = Vector3(1.0 + 0.03 * sin(_pulse_t * 1.7), lvl * flicker, 1.0 + 0.03 * cos(_pulse_t * 1.7))
+		var b_pos := root.global_position
+
+		# 1. Check both VR hands for singeing!
+		for hand: XRController3D in app.hands:
+			var seen := Hands.collision_hand(hand)
+			var pts: Array[Vector3] = [hand.global_transform * Hands.GRIP, Hands.fingertip(hand)]
+			if seen != null:
+				pts.append(seen.global_position)
+			for pt: Vector3 in pts:
+				var horiz := Vector2(pt.x - b_pos.x, pt.z - b_pos.z).length()
+				var above := pt.y - b_pos.y
+				if horiz < HAND_RADIUS and above > -0.04 and above < 0.22:
+					app.player.singe_hand(hand, dt, lvl)
+					break
+
+		# 2. Heat water-filled vessels placed on this burner -> simmering steam & boil sound!
+		for v_node in get_tree().get_nodes_in_group(Vessel.GROUP):
+			var v := v_node as Vessel
+			if v == null or v.water <= 0.01:
+				continue
+			var v_pos := v.global_position
+			if Vector2(v_pos.x - b_pos.x, v_pos.z - b_pos.z).length() < PROP_RADIUS and absf(v_pos.y - b_pos.y) < 0.20:
+				var temp := clampf(float(v.get_meta("water_temp", 0.0)) + dt * 0.45 * lvl, 0.0, 1.0)
+				v.set_meta("water_temp", temp)
+				if temp >= 0.75:
+					any_boiling = true
+					if _steam_cd <= 0.0:
+						_steam_cd = 0.16
+						Fire.spawn_puff(self, v_pos + Vector3(randf_range(-0.025, 0.025), 0.08, randf_range(-0.025, 0.025)),
+								Color(0.95, 0.97, 1.0), 0.030, 0.42, 1.05, false)
+
+		# 3. Scorch flammable loose props left on a lit burner!
+		for h in get_tree().get_nodes_in_group(Holdable.GROUP):
+			if not (h is Carried):
+				continue
+			var c := h as Carried
+			var mat_name := ""
+			for k: String in Matter.KINDS:
+				if Matter.KINDS[k] == c.kind:
+					mat_name = k
+					break
+			if not mat_name in Fire.FLAMMABLE_KINDS:
+				continue
+			var c_pos := c.body.global_transform * c.box.get_center()
+			if Vector2(c_pos.x - b_pos.x, c_pos.z - b_pos.z).length() < PROP_RADIUS and c_pos.y >= b_pos.y - 0.03 and c_pos.y <= b_pos.y + 0.18:
+				var charred := Fire.scorch_carried(c, dt * 0.42 * lvl)
+				if charred > 0.08 and _scorch_cd <= 0.0:
+					_scorch_cd = 0.22
+					Fire.spawn_puff(self, b_pos + Vector3(0, 0.07, 0), Color(0.28, 0.27, 0.29), 0.032, 0.36, 1.1)
+
+	# 4. Oven cavity baking: props shut inside a lit oven toast/scorch gently too!
+	if oven_on:
+		var cav := _oven_liner.global_position
+		for h in get_tree().get_nodes_in_group(Holdable.GROUP):
+			if h is Carried:
+				var c := h as Carried
+				var cp := c.body.global_position
+				if absf(cp.x - cav.x) < 0.26 and absf(cp.y - cav.y) < 0.20 and absf(cp.z - cav.z) < 0.22:
+					Fire.scorch_carried(c, dt * 0.18)
+
+	if any_boiling:
+		if not _boil_loop.playing and _boil_loop.stream != null:
+			_boil_loop.play()
+	elif _boil_loop.playing:
+		_boil_loop.stop()
+
+
+func tidy() -> void:
+	for i in 4:
+		burner_levels[i] = 0.0
+		burner_roots[i].visible = false
+		if dials[i]:
+			dials[i].turn_to(0.0)
+	oven_on = false
+	if oven_dial:
+		oven_dial.turn_to(0.0)
+	_oven_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	_oven_mat.albedo_color = Color(0.14, 0.14, 0.16)
+	_burn_loop.stop()
+	_boil_loop.stop()
+	var room: Node3D = get_meta("room", null)
+	app.house.set_glow(room, "oven", Color.BLACK)
+	app.house.set_glow(room, "stove_burners", Color.BLACK)
+	set_physics_process(false)

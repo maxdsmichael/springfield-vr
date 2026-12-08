@@ -93,5 +93,41 @@
     "licence": "CC0-1.0",
     "coloured": true,
     "notes": "Hollow corrugated galvanized-steel garage trash can with rolled rim and dual U-loop side handles, built by tools/blender/make_hero_models.py."
+  },
+  "lighter_fluid": {
+    "file": "lighter_fluid.glb",
+    "title": "Squeezable charcoal lighter fluid bottle",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Yellow and red squeezable charcoal lighter fluid bottle with tapered white squirt spout, built by tools/blender/make_hero_models.py."
+  },
+  "grill_lighter": {
+    "file": "grill_lighter.glb",
+    "title": "Handheld piezo BBQ and fireplace lighter",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Red ergonomic clicker lighter with steel ignition wand, built by tools/blender/make_hero_models.py."
+  },
+  "saucepan": {
+    "file": "saucepan.glb",
+    "title": "Stainless-steel kitchen saucepan",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Hollow lathed stainless-steel saucepan with long handle, built by tools/blender/make_hero_models.py."
+  },
+  "soap_bar": {
+    "file": "soap_bar.glb",
+    "title": "Molded oval bar of bath soap",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Smooth rounded pink bath soap bar, built by tools/blender/make_hero_models.py."
   }
 }

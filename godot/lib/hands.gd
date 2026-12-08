@@ -184,6 +184,23 @@ static func trigger_pulled(c: XRController3D) -> bool:
 	return c.get_has_tracking_data() and c.get_float("trigger") > 0.6
 
 
+# Analog trigger pull (0..1) for variable-speed tools like the cordless drill.
+static func trigger_amount(c: XRController3D) -> float:
+	return clampf(c.get_float("trigger"), 0.0, 1.0) if c and c.get_has_tracking_data() else 0.0
+
+
+# Top face thumb button (A/X on either hand, or B on the right hand where B isn't bound to reset-spawn)
+# so a single hand holding a tape measure, drill, or revolver can click its thumb switch naturally.
+static func thumb_pressed(c: XRController3D) -> bool:
+	if c == null or not c.get_has_tracking_data():
+		return false
+	if c.is_button_pressed("ax_button"):
+		return true
+	if side(c) == "right" and c.is_button_pressed("by_button"):
+		return true
+	return false
+
+
 # How hard the hand is squeezing right now, 0 to 1, for props that care about extra pressure once held.
 static func grip_pressure(c: XRController3D) -> float:
 	return maxf(c.get_float("grip"), c.get_float("trigger")) if c and c.get_has_tracking_data() else 0.0

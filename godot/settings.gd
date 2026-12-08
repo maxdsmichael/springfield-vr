@@ -26,9 +26,9 @@ const OPTIONS := [
 	# How the TV's one speaker sounds (behaviours/tv.gd).
 	{"key": "tv_sound", "group": "Look and sound", "label": "TV speaker", "values": ["clear", "small", "old"],
 	 "names": ["Clear", "Small", "Old and tinny"], "default": 1},
-	# Cartoon time-of-day palettes (decision L2): flat colours shifted between day, twilight and night.
-	{"key": "time", "group": "The house", "label": "Time of day", "values": ["day", "twilight", "night"],
-	 "names": ["Day", "Twilight", "Night"], "default": 0},
+	# Cartoon time-of-day palettes & cel sky (decision L2): fixed presets, local clock, or 15-minute loop.
+	{"key": "time", "group": "The house", "label": "Time of day", "values": ["day", "twilight", "night", "local", "cycle"],
+	 "names": ["Day", "Twilight", "Night", "Local time", "15m cycle"], "default": 0},
 	# Every door in a doorway swings open, or shut again (lib/doorways.gd). Cupboards and closets stay as they are.
 	{"key": "doors", "group": "The house", "label": "Doors", "values": ["shut", "open"],
 	 "names": ["All shut", "All open"], "default": 0},

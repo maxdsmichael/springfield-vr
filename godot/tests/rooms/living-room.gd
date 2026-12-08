@@ -12,6 +12,7 @@ func run(t: Node) -> void:
 	await _poker_and_photos(t)
 	await _switch(t)
 	_clock(t)
+	await _fireplace_and_armchair(t)
 	await _curtains(t)
 	await _music_and_bench(t)
 	await _tidy(t)
@@ -290,6 +291,21 @@ func _clock(t: Node) -> void:
 	var tip: Vector3 = clock.hour_hand.global_transform * Vector3.ZERO
 	t.check("and three is on the right as you face the clock (the hand's middle is %.3f m north of the face's)" % (clock._pivot.z - tip.z), clock._pivot.z - tip.z > 0.01)
 	clock.show_time(Time.get_time_dict_from_system())
+
+
+func _fireplace_and_armchair(t: Node) -> void:
+	var fp: Node = _mine(t, "fireplace")
+	var chair_seat: Node = _mine(t, "couch")
+	var lighter: Node = _mine(t, "grill_lighter", "mantel lighter")
+	t.check("the living room has a lightable hearth fireplace, mantel lighter and sittable armchair",
+			fp != null and chair_seat != null and chair_seat.seats.size() >= 1 and lighter != null)
+	if fp and lighter:
+		lighter.set_lit(true)
+		lighter.prop.global_position = fp.coals_world() + Vector3(0.0, 0.06, 0.0)
+		await t._frames(5)
+		t.check("touching a flame to the living-room hearth logs lights the fireplace", fp.lit)
+		t.app.house.tidy()
+		await t._frames(3)
 
 
 # Each bay curtain: an open hand pressed on it rests on it, in front of the window (it hangs behind the

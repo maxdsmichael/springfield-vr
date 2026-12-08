@@ -15,6 +15,7 @@ Each model in `models/` is listed in `models/models.json` with its creator, page
 | [Ceramic mug and bowl](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the mugs and cereal bowls in the kitchen wall cupboards |
 | [Piano sheet music folio](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the open sheet music folio on the living-room piano |
 | [Garage tools and trash can](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the combination spanner, spirit level, locking tape measure and galvanized trash can |
+| [Lighter fluid, grill lighter, saucepan and soap bar](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the squeezable BBQ lighter fluid, piezo lighter, kitchen saucepan and bathroom soap bars |
 
 These candidates are outside the build. Check the source, creator and current licence before adding one.
 

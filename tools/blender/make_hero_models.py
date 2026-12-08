@@ -961,6 +961,127 @@ def build_trash_can() -> None:
     export_glb('trash_can.glb')
 
 
+# ---------- 10. Squeezable Charcoal Lighter Fluid Bottle ----------
+def build_lighter_fluid() -> None:
+    clear_scene()
+    mats = [
+        make_mat('can_yellow', '#F5C722'),   # 0: classic bright yellow squeeze bottle
+        make_mat('flame_red', '#D93829'),    # 1: red hazard band & flame emblem
+        make_mat('nozzle_white', '#F4F2EC'), # 2: white squirt cap & spout
+        make_mat('cap_tip', '#232024'),      # 3: dark orifice tip
+    ]
+    bm = bmesh.new()
+    # Rounded rectangular squeeze bottle body (width 0.082 along X, thickness 0.046 along Y, height 0.168)
+    add_box(bm, (-0.038, -0.022, 0.000), (0.038, 0.022, 0.156), 0)
+    # Red lower & upper label bands (proud by 0.6 mm on front/back)
+    add_box(bm, (-0.035, -0.0228, 0.018), (0.035, 0.0228, 0.052), 1)
+    add_box(bm, (-0.020, -0.0230, 0.068), (0.020, 0.0230, 0.118), 1)
+    # Tapered shoulder neck
+    add_box(bm, (-0.026, -0.016, 0.156), (0.026, 0.016, 0.172), 1)
+    # White screw collar + tapered squirt nozzle
+    lathe(bm, [(0.000, 0.172), (0.014, 0.172), (0.014, 0.188), (0.006, 0.192), (0.0035, 0.212), (0.000, 0.212)],
+          Vector((0, 0, 0)), sides=14, mat_idx=2)
+    lathe(bm, [(0.000, 0.211), (0.0042, 0.211), (0.0032, 0.217), (0.000, 0.217)],
+          Vector((0, 0, 0)), sides=12, mat_idx=3)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('lighter_fluid')
+    for m in mats:
+        me.materials.append(m)
+    bm.to_mesh(me)
+    bm.free()
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new('lighter_fluid', me))
+    export_glb('lighter_fluid.glb')
+
+
+# ---------- 11. Handheld Piezo Clicker BBQ / Fireplace Lighter ----------
+# Lying flat along +X (length ~0.248 m along X, width ~0.028 m along Y, height ~0.032 m along Z) so it rests
+# naturally on counters, mantels, and workbenches; grip_at aligns the fist tunnel along the shaft.
+def build_grill_lighter() -> None:
+    clear_scene()
+    mats = [
+        make_mat('handle_red', '#D93B2B'),   # 0: ergonomic red lighter grip
+        make_mat('dark_trim', '#28262B'),    # 1: trigger & collar
+        make_mat('steel_wand', '#C8D0D6'),   # 2: chrome steel ignition wand
+    ]
+    bm = bmesh.new()
+    # Grip body along +X (0.00..0.112), resting at z >= 0.004, wand extending along +X to 0.248!
+    add_box(bm, (0.000, -0.011, 0.006), (0.112, 0.011, 0.030), 0)
+    # Trigger guard & black click trigger on underside/front (z = 0.000..0.008)
+    add_box(bm, (0.068, -0.007, 0.000), (0.098, 0.007, 0.008), 1)
+    add_box(bm, (0.112, -0.009, 0.008), (0.126, 0.009, 0.028), 1)
+    # Long steel barrel wand along +X (x = 0.126..0.248) centered at z = 0.018
+    wand_pts = [Vector((0.126, 0.0, 0.018)), Vector((0.244, 0.0, 0.018)), Vector((0.248, 0.0, 0.018))]
+    sweep_tube(bm, wand_pts, [0.0052, 0.0050, 0.0032], sides=12, cap_start=True, cap_end=True, mat_idx=2)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('grill_lighter')
+    for m in mats:
+        me.materials.append(m)
+    bm.to_mesh(me)
+    bm.free()
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new('grill_lighter', me))
+    export_glb('grill_lighter.glb')
+
+
+# ---------- 12. Brushed Steel Kitchen Saucepan ----------
+def build_saucepan() -> None:
+    clear_scene()
+    mats = [
+        make_mat('steel_outer', '#C9D2D8'),  # 0: brushed stainless pot exterior
+        make_mat('steel_inner', '#98A2AA'),  # 1: recessed pot interior
+        make_mat('handle_black', '#262428'), # 2: long phenolic handle
+    ]
+    bm = bmesh.new()
+    profile = [
+        (0.000, 0.000),
+        (0.084, 0.000),
+        (0.088, 0.006),
+        (0.090, 0.092),
+        (0.094, 0.096),
+        (0.091, 0.099),
+        (0.083, 0.096),
+        (0.081, 0.010),
+        (0.000, 0.009),
+    ]
+    before_f = set(bm.faces)
+    lathe(bm, profile, Vector((0, 0, 0)), sides=22, mat_idx=0)
+    for f in set(bm.faces) - before_f:
+        c = f.calc_center_median()
+        if (f.normal.z > 0.4 and c.z < 0.02 and math.hypot(c.x, c.y) < 0.082) or (f.normal.x * c.x + f.normal.y * c.y < 0 and c.z < 0.094):
+            f.material_index = 1
+    # Long angled handle extending along +X
+    h_pts = [Vector((0.088, 0.0, 0.076)), Vector((0.155, 0.0, 0.086)), Vector((0.245, 0.0, 0.098))]
+    sweep_tube(bm, h_pts, [0.009, 0.011, 0.012], sides=10, cap_start=True, cap_end=True, mat_idx=2)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('saucepan')
+    for m in mats:
+        me.materials.append(m)
+    bm.to_mesh(me)
+    bm.free()
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new('saucepan', me))
+    export_glb('saucepan.glb')
+
+
+# ---------- 13. Rounded Pastel Bar of Bath Soap ----------
+def build_soap_bar() -> None:
+    clear_scene()
+    mats = [make_mat('soap_pink', '#F49AC1')]
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=0.5)
+    for v in bm.verts:
+        # Superellipsoid pillow shape: 9.6 cm x 5.8 cm x 2.8 cm
+        sx = math.copysign(abs(v.co.x * 2.0) ** 0.72, v.co.x) * 0.048
+        sy = math.copysign(abs(v.co.y * 2.0) ** 0.72, v.co.y) * 0.029
+        sz = math.copysign(abs(v.co.z * 2.0) ** 0.78, v.co.z) * 0.014 + 0.014
+        v.co = Vector((sx, sy, sz))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('soap_bar')
+    me.materials.append(mats[0])
+    bm.to_mesh(me)
+    bm.free()
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new('soap_bar', me))
+    export_glb('soap_bar.glb')
+
+
 build_saxophone()
 build_rubber_duck()
 build_mug()
@@ -970,3 +1091,7 @@ build_wrench()
 build_spirit_level()
 build_tape_measure()
 build_trash_can()
+build_lighter_fluid()
+build_grill_lighter()
+build_saucepan()
+build_soap_bar()

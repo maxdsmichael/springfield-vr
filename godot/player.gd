@@ -33,6 +33,14 @@ var walker: XRToolsMovementDirect
 var turner: XRToolsMovementTurn
 var pointer: XRToolsFunctionPointer
 var hand_ink: ShaderMaterial
+var hand_skins := {}          # XRController3D -> ShaderMaterial (hand_skin.gdshader)
+var hand_singe := {}          # XRController3D -> 0..1 charcoal soot level
+var _hand_heat := {}          # XRController3D -> seconds spent in a flame before singeing starts
+var _hand_in_flame := {}      # XRController3D -> true on any physics step where a flame heated this hand
+var _hand_hold := {}          # XRController3D -> seconds soot lingers before fading back to yellow
+var _hand_smoke_cd := {}      # XRController3D -> cooldown between finger smoke wisps
+var _hand_sizzle_cd := {}     # XRController3D -> cooldown between sizzle SFX & buzz pulses
+var _hand_prev_pos := {}      # XRController3D -> previous world position (waving clears soot faster)
 
 var stick: Callable = func() -> Vector2: return left.get_vector2("primary")   # the walking stick. Tests swap in a fake
 var seated := false           # sitting on a seat (sit()): the body is switched off and your view is lowered
@@ -85,12 +93,21 @@ func build(ink: ShaderMaterial) -> void:
 	add_child(body)
 	head.add_child(load(XRT + "effects/fade.tscn").instantiate())   # sitting down and standing up fade the view (XRToolsFade)
 
-	var skin := StandardMaterial3D.new()
-	skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	skin.albedo_color = HAND_COLOR
 	hand_ink = ink.duplicate()
-	skin.next_pass = hand_ink
+	var skin_shader: Shader = load("res://shaders/hand_skin.gdshader")
 	for c in hands:   # added after the body so the hands follow it
+		var skin := ShaderMaterial.new()
+		skin.shader = skin_shader
+		skin.set_shader_parameter("skin_color", HAND_COLOR)
+		skin.set_shader_parameter("singe", 0.0)
+		skin.next_pass = hand_ink
+		hand_skins[c] = skin
+		hand_singe[c] = 0.0
+		_hand_heat[c] = 0.0
+		_hand_hold[c] = 0.0
+		_hand_smoke_cd[c] = 0.0
+		_hand_sizzle_cd[c] = 0.0
+		_hand_prev_pos[c] = Vector3.ZERO
 		var solid: XRToolsCollisionHand = load(XRT + "hands/scenes/collision/collision_hand_%s.tscn" % Hands.side(c)).instantiate()
 		solid.collision_mask = Layers.HAND_WORLD | Layers.MOVING   # drawers and wheels stop the hand, and it pushes them. Not doors: they turn out of its way (Hinge)
 		c.add_child(solid)
@@ -334,6 +351,7 @@ func _physics_process(dt: float) -> void:
 		if seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE and off > HAND_SNAP and not _pressed_on_door(space, seen, c, off):
 			seen.global_transform = c.global_transform
 		_feel_hinges(space, seen)
+		_step_hand_singe(c, seen, dt)
 	if seated:
 		_seated_step(dt)
 		return
@@ -355,3 +373,86 @@ func _physics_process(dt: float) -> void:
 	query.collision_mask = Layers.FURNITURE
 	if get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
 		body.collision_mask |= Layers.FURNITURE
+
+
+# Called by stove burners, fireplaces or BBQs while `c` is held inside a live flame (`intensity` 0..1).
+func singe_hand(c: XRController3D, dt: float, intensity := 1.0) -> void:
+	if c == null:
+		return
+	if not hand_singe.has(c):
+		hand_singe[c] = 0.0
+	_hand_in_flame[c] = true
+	var heat: float = float(_hand_heat.get(c, 0.0)) + dt * maxf(intensity, 0.65)
+	_hand_heat[c] = minf(heat, 2.5)
+	if heat < 0.20:   # passing a hand quickly over a burner doesn't char it
+		return
+	var next := clampf(float(hand_singe[c]) + dt * 1.15 * maxf(intensity, 0.4), 0.0, 1.0)
+	hand_singe[c] = next
+	_hand_hold[c] = 1.6   # soot lingers for a few beats after pulling out, then fades clean
+	if hand_skins.has(c):
+		(hand_skins[c] as ShaderMaterial).set_shader_parameter("singe", next)
+	if float(_hand_sizzle_cd.get(c, 0.0)) <= 0.0:
+		_hand_sizzle_cd[c] = 0.38
+		var tip := Hands.fingertip(c)
+		Sounds.play("hand_sizzle", tip, -4.0, randf_range(0.94, 1.08))
+		Haptics.pulse(c, 0.68, 0.045, 165.0)
+	if float(_hand_smoke_cd.get(c, 0.0)) <= 0.0:
+		_hand_smoke_cd[c] = 0.14
+		var smoke_at := Hands.fingertip(c) + Vector3(randf_range(-0.02, 0.02), 0.015, randf_range(-0.02, 0.02))
+		Fire.spawn_puff(get_parent(), smoke_at, Color(0.32, 0.31, 0.33), 0.024, 0.34, 0.95)
+
+
+func wash_hand(c: XRController3D, dt: float) -> void:
+	if not hand_singe.has(c) or float(hand_singe[c]) <= 0.0:
+		return
+	var next := maxf(0.0, float(hand_singe[c]) - dt * 1.8)
+	hand_singe[c] = next
+	_hand_heat[c] = 0.0
+	_hand_hold[c] = 0.0
+	if hand_skins.has(c):
+		(hand_skins[c] as ShaderMaterial).set_shader_parameter("singe", next)
+
+
+func singe_level(c: XRController3D) -> float:
+	return float(hand_singe.get(c, 0.0))
+
+
+func clear_singe() -> void:
+	for c in hands:
+		hand_singe[c] = 0.0
+		_hand_heat[c] = 0.0
+		_hand_hold[c] = 0.0
+		if hand_skins.has(c):
+			(hand_skins[c] as ShaderMaterial).set_shader_parameter("singe", 0.0)
+
+
+func _step_hand_singe(c: XRController3D, seen: Node3D, dt: float) -> void:
+	if _hand_sizzle_cd.get(c, 0.0) > 0.0:
+		_hand_sizzle_cd[c] = maxf(0.0, float(_hand_sizzle_cd[c]) - dt)
+	if _hand_smoke_cd.get(c, 0.0) > 0.0:
+		_hand_smoke_cd[c] = maxf(0.0, float(_hand_smoke_cd[c]) - dt)
+	var cur_pos := seen.global_position
+	var prev_pos: Vector3 = _hand_prev_pos.get(c, cur_pos)
+	var speed := cur_pos.distance_to(prev_pos) / maxf(dt, 0.001)
+	_hand_prev_pos[c] = cur_pos
+	var in_flame := bool(_hand_in_flame.get(c, false))
+	_hand_in_flame[c] = false
+	var level := float(hand_singe.get(c, 0.0))
+	var hold := float(_hand_hold.get(c, 0.0))
+	if in_flame:
+		return
+	if hold > 0.0:
+		# Waving a singed hand rapidly shakes off the linger faster and puffs a tiny wisp of smoke.
+		var wave_boost := 2.4 if speed > 1.35 else 1.0
+		_hand_hold[c] = maxf(0.0, hold - dt * wave_boost)
+		if level > 0.35 and float(_hand_smoke_cd.get(c, 0.0)) <= 0.0 and randf() < 0.25:
+			_hand_smoke_cd[c] = 0.32
+			Fire.spawn_puff(get_parent(), Hands.fingertip(c) + Vector3(0, 0.01, 0), Color(0.45, 0.44, 0.46), 0.018, 0.26, 0.75)
+	elif level > 0.0:
+		_hand_heat[c] = maxf(0.0, float(_hand_heat.get(c, 0.0)) - dt * 1.5)
+		var fade_rate := 0.32 * (2.0 if speed > 1.35 else 1.0)   # fades cleanly over ~3.1 s after the 1.6 s linger
+		var next := maxf(0.0, level - dt * fade_rate)
+		hand_singe[c] = next
+		(hand_skins[c] as ShaderMaterial).set_shader_parameter("singe", next)
+	elif float(_hand_heat.get(c, 0.0)) > 0.0:
+		_hand_heat[c] = maxf(0.0, float(_hand_heat[c]) - dt * 1.2)

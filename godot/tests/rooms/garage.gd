@@ -15,6 +15,7 @@ func run(t: Node) -> void:
 	await _tools(t)
 	await _level_and_tape(t)
 	await _yard_tools_and_heavy_props(t)
+	await _barbecue_and_fireball(t)
 	await _bulb(t)
 
 
@@ -249,16 +250,35 @@ func _level_and_tape(t: Node) -> void:
 		await t._frames(4)
 		t.check("pulling the tang draws out the steel blade (%.2f m, %d ticks)" % [tape_b.extended, tape_b.tick_count],
 				tape_b.extended > 0.55 and tape_b.tick_count >= 8)
-		tape_b.set_locked(true)
+		# One-handed top thumb button click locks the blade while held in the left hand!
+		t.thumbing[t.left] = true
+		await t._frames(3)
+		t.thumbing[t.left] = false
+		await t._frames(2)
 		await t._grip(t.right, false)
-		await t._frames(15)
-		t.check("locked, the steel blade stays extended when the tang is let go (%.2f m)" % tape_b.extended,
+		await t._frames(12)
+		t.check("pressing the top thumb button one-handed locks the steel blade extended (%.2f m)" % tape_b.extended,
 				tape_b.locked and tape_b.extended > 0.55)
+		# Pinching MID-RIBBON (halfway between the case mouth and the end-tang!) pulls out another stroke!
+		var len_before_mid: float = tape_b.extended
+		var mid_blade: Vector3 = tape_b.prop.to_global(tape_b.MOUTH).lerp(tape_b._tang_root.global_position, 0.35)
+		await t._go(t.right, mid_blade, 8)
+		await t._grip(t.right, true)
+		t.check("the off-hand can grab anywhere along the extended steel blade, not just the end-tang",
+				tape_b.tang_grip.holder == t.right)
+		await t._go(t.right, mid_blade + Vector3(-0.45, 0, 0), 14)
+		await t._grip(t.right, false)
+		await t._frames(4)
+		t.check("pulling mid-ribbon extends the tape hand-over-hand (%.2f -> %.2f m)" % [len_before_mid, tape_b.extended],
+				tape_b.extended > len_before_mid + 0.30)
 		var chunks_before: int = tape_b.chunk_count
-		tape_b.set_locked(false)
-		await t._frames(45)
-		t.check("unlocked, the blade zips back into the case and CHUNKs home (extended %.3f m, chunks %d)" % [tape_b.extended, tape_b.chunk_count - chunks_before],
-				is_zero_approx(tape_b.extended) and tape_b.chunk_count > chunks_before)
+		# One-handed top thumb button click unlocks and zips the blade back into the case!
+		t.thumbing[t.left] = true
+		await t._frames(3)
+		t.thumbing[t.left] = false
+		await t._frames(55)
+		t.check("tapping the thumb button again unlocks the blade so it rushes back in and CHUNKs home (extended %.3f m, chunks %d)" % [tape_b.extended, tape_b.chunk_count - chunks_before],
+				not tape_b.locked and is_zero_approx(tape_b.extended) and tape_b.chunk_count > chunks_before)
 		await t._grip(t.left, false)
 		await t._go(t.left, hold_spot + Vector3(0, 0.3, 0.2), 6)
 		await t._go(t.right, hold_spot + Vector3(-0.3, 0.3, 0.2), 6)
@@ -284,6 +304,77 @@ func _yard_tools_and_heavy_props(t: Node) -> void:
 		await t._grip(t.right, false)
 	t.app.house.tidy()
 	await t._frames(3)
+
+
+# Open-bowl hollow kettle barbecue (zero invisible hitbox across the rim!), workshop clock, squeezable
+# lighter fluid, one-handed piezo grill lighter, and Homer's Treehouse of Horror I giant mushroom fireball!
+func _barbecue_and_fireball(t: Node) -> void:
+	var bbq_b: Node = t._behaviour("barbecue (barbecue)")
+	var lid_c: Carried = t._holdable("Loose barbecue lid", ROOM)
+	var fluid_b: Node = t._behaviour("lighter_fluid (lighter fluid 1)")
+	var lighter_b: Node = t._behaviour("grill_lighter (garage lighter)")
+	var lighter_c: Carried = t._holdable("Loose garage lighter", ROOM)
+	var clock_b: Node = t._behaviour("mantel_clock (workshop clock)")
+	t.check("the garage has its hollow barbecue, loose lid, lighter fluid, piezo lighter and wall clock",
+			bbq_b != null and lid_c != null and fluid_b != null and lighter_b != null and lighter_c != null and clock_b != null)
+	if bbq_b == null or fluid_b == null or lighter_b == null or lighter_c == null:
+		return
+
+	# 1. Tossing an item over the open 0.815 m kettle rim drops it INSIDE onto the ~0.56 m charcoal bed!
+	var wrench: Carried = t._holdable("Loose wrench", ROOM)
+	if wrench:
+		var coals: Vector3 = bbq_b.coals_world()
+		wrench.body.freeze = false
+		wrench.body.linear_velocity = Vector3.ZERO
+		wrench.body.angular_velocity = Vector3.ZERO
+		wrench.body.global_position = coals + Vector3(0.0, 0.42, 0.0)   # 0.98 m up, well above the 0.815 m rim
+		await t._frames(48)
+		var drop_y: float = wrench.body.global_position.y
+		t.check("a prop tossed into the open kettle barbecue drops inside onto the coals with zero invisible hitbox (y=%.2f m < 0.74 m rim)" % drop_y,
+				drop_y < coals.y + 0.16 and drop_y > coals.y - 0.10)
+		wrench.tidy()
+
+	# 2. Switch to Night, open the big garage door, soak the coals with lighter fluid, and ignite with the
+	#    one-handed piezo grill lighter -> giant Treehouse of Horror I mushroom fireball + nuclear sky flash!
+	var prev_time: String = String(t.app.settings.value("time"))
+	while String(t.app.settings.value("time")) != "night":
+		t.app.settings.step("time", 1)
+	t.app.house.set_time_of_day("night")
+	var opener: Node = t._behaviour("garage_door (garage door opener)")
+	if opener:
+		opener.opening = 1.0
+		opener._place()
+
+	var heard: Array[String] = []
+	var listen := func(node: Node):
+		if node is AudioStreamPlayer3D and node.stream:
+			heard.append(node.stream.resource_path.get_file().get_basename())
+	t.get_tree().node_added.connect(listen)
+
+	fluid_b.squirt(0.26, bbq_b)
+	t.check("squirting lighter fluid soaks the charcoal bed (%.2f L)" % bbq_b.fluid_litres, bbq_b.fluid_litres >= 0.24)
+
+	# Grab the piezo lighter, latch its flame ON one-handed with the top thumb button, and touch the coals!
+	var l_at := lighter_c.body.global_transform * lighter_c.box.get_center()
+	await t._go(t.left, l_at, 6)
+	await t._grip(t.left, true)
+	t.thumbing[t.left] = true
+	await t._frames(3)
+	t.thumbing[t.left] = false
+	t.check("pressing the top thumb button clicks the piezo grill lighter flame ON one-handed", lighter_b.lit and lighter_b.latched)
+	await t._go(t.left, bbq_b.coals_world() + Vector3(0.0, 0.10, 0.0), 10)
+	await t._frames(8)
+
+	t.check("lighting soaked coals unleashes Homer's Treehouse of Horror I mushroom fireball and flashes the night sky (%s)" % [heard],
+			bbq_b.lit and bbq_b.fireball_count == 1 and "fireball_boom" in heard and t.app.house._sky_flash.r > 0.4)
+
+	t.get_tree().node_added.disconnect(listen)
+	await t._grip(t.left, false)
+	while String(t.app.settings.value("time")) != prev_time:
+		t.app.settings.step("time", 1)
+	t.app.house.set_time_of_day(prev_time)
+	t.app.house.tidy()
+	await t._frames(5)
 
 
 # The bare bulb is the garage's light: its pull chain puts the room's lights out, and on again.

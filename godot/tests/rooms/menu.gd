@@ -97,6 +97,13 @@ func _time_of_day() -> void:
 	app.house.set_glow(kitchen, "fridge", Color.BLACK)
 	app.house.light(kitchen, true)
 	await _click_row("time")
+	t.check("clicking Time of day steps to Local time", app.settings.value("time") == "local" and app.house.time_of_day == "local")
+	await _click_row("time")
+	t.check("clicking Time of day steps to 15m cycle", app.settings.value("time") == "cycle" and app.house.time_of_day == "cycle")
+	var h_before: float = app.house.solar_hour
+	await t._frames(15)
+	t.check("the 15m cycle advances the sky's solar hour smoothly", app.house.solar_hour != h_before and not app.house.sky_materials.is_empty())
+	await _click_row("time")
 	t.check("clicking Time of day again returns to Day", app.settings.value("time") == "day" and porch_mat.albedo_color.is_equal_approx(day_col))
 	app.settings.save()
 

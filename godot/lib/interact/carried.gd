@@ -72,9 +72,12 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 	var b := RigidBody3D.new()
 	b.name = "Loose " + mesh.name
 	var size := mesh.mesh.get_aabb()
-	var shape := CollisionShape3D.new()
-	shape.shape = mesh.mesh.create_convex_shape(true, true)
-	b.add_child(shape)
+	if _is_open_container(mesh, info):
+		_add_hollow_container_shapes(b, mesh, size, info)
+	else:
+		var shape := CollisionShape3D.new()
+		shape.shape = mesh.mesh.create_convex_shape(true, true)
+		b.add_child(shape)
 	for part: Node in mesh.get_children():   # its plain parts are fixed to it (a decanter's stopper): a hand takes it by them too
 		if part is MeshInstance3D and part.get_meta("extras", {}).get("tag", "") == "fixed":
 			var more := CollisionShape3D.new()
@@ -450,13 +453,85 @@ func _physics_process(dt: float) -> void:
 		_strain_clock -= dt
 		if _strain_clock <= 0.0:
 			_strain_clock = 0.045
-			var strain := clampf(lag * 1.4, 0.08, 0.36) * (0.6 if second_holder != null else 1.0)
-			Haptics.rub(holder, strain, 75.0)
+			var strain := clampf(lag * 1.6, 0.14, 0.48) * (0.6 if second_holder != null else 1.0)
+			Haptics.pulse(holder, strain, 0.028, 118.0)
 			if second_holder != null:
-				Haptics.rub(second_holder, strain, 75.0)
+				Haptics.pulse(second_holder, strain, 0.028, 118.0)
 	body.linear_velocity = body.linear_velocity.lerp(((want.origin - body.global_position) / dt).limit_length(max_speed), keen)
 	var turn := (want.basis.orthonormalized() * body.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
 	var angle := turn.get_angle()
 	if angle > PI:
 		angle -= TAU
 	body.angular_velocity = body.angular_velocity.lerp((turn.get_axis() * angle / dt).limit_length(max_spin) if absf(angle) > 0.001 else Vector3.ZERO, keen)
+
+
+static func _is_open_container(mesh: MeshInstance3D, info: Dictionary) -> bool:
+	if bool(info.get("hollow", false)):
+		return true
+	var nm := String(mesh.name).to_lower()
+	if ("barbecue" in nm and not "lid" in nm) or "trash can" in nm or "bowl" in nm or "saucepan" in nm:
+		return true
+	return false
+
+
+# Builds a real physical hollow interior (floor + 8 radial wall panels) instead of a solid convex hull,
+# so players can toss props directly inside the kettle barbecue, trash can, bowls and pots without hitting
+# an invisible drumhead lid across the rim.
+static func _add_hollow_container_shapes(b: RigidBody3D, mesh: MeshInstance3D, size: AABB, _info: Dictionary) -> void:
+	var nm := String(mesh.name).to_lower()
+	if "barbecue" in nm and not "lid" in nm:
+		# Leg base so the grill stands level on the garage floor or driveway:
+		var base_cs := CollisionShape3D.new()
+		var base_box := BoxShape3D.new()
+		base_box.size = Vector3(0.46, 0.50, 0.52)
+		base_cs.shape = base_box
+		base_cs.position = Vector3(0.04, 0.25, 0.168)
+		b.add_child(base_cs)
+
+		# Recessed charcoal bed inside the kettle bowl (27 cm below the 0.815 m rim!):
+		var grate_cs := CollisionShape3D.new()
+		var grate_box := BoxShape3D.new()
+		grate_box.size = Vector3(0.58, 0.05, 0.58)
+		grate_cs.shape = grate_box
+		grate_cs.position = Vector3(0.059, 0.54, 0.168)
+		b.add_child(grate_cs)
+
+		# 8-panel open circular kettle rim walls around (0.059, 0.68, 0.168):
+		var wall_r := 0.385
+		var wall_h := 0.28
+		var chord := 2.0 * wall_r * tan(PI / 8.0) + 0.02
+		for i in 8:
+			var ang := TAU * float(i) / 8.0
+			var wcs := CollisionShape3D.new()
+			var wbox := BoxShape3D.new()
+			wbox.size = Vector3(0.04, wall_h, chord)
+			wcs.shape = wbox
+			wcs.transform = Transform3D(Basis(Vector3.UP, -ang), Vector3(0.059 + cos(ang) * wall_r, 0.68, 0.168 + sin(ang) * wall_r))
+			b.add_child(wcs)
+		return
+
+	var mid := size.get_center()
+	var rx := size.size.x * 0.45
+	var rz := size.size.z * 0.45
+	var r := minf(rx, rz)
+	var thick := clampf(r * 0.15, 0.012, 0.032)
+	var floor_h := clampf(size.size.y * 0.11, 0.014, 0.045)
+
+	var floor_cs := CollisionShape3D.new()
+	var floor_box := BoxShape3D.new()
+	floor_box.size = Vector3(r * 1.75, floor_h, r * 1.75)
+	floor_cs.shape = floor_box
+	floor_cs.position = Vector3(mid.x, size.position.y + floor_h * 0.5, mid.z)
+	b.add_child(floor_cs)
+
+	var wall_h := maxf(size.size.y - floor_h, 0.03)
+	var wall_y := size.position.y + floor_h + wall_h * 0.5
+	var chord := 2.0 * r * tan(PI / 8.0) + thick * 0.4
+	for i in 8:
+		var ang := TAU * float(i) / 8.0
+		var wcs := CollisionShape3D.new()
+		var wbox := BoxShape3D.new()
+		wbox.size = Vector3(thick, wall_h, chord)
+		wcs.shape = wbox
+		wcs.transform = Transform3D(Basis(Vector3.UP, -ang), Vector3(mid.x + cos(ang) * (r - thick * 0.4), wall_y, mid.z + sin(ang) * (r - thick * 0.4)))
+		b.add_child(wcs)

@@ -40,16 +40,42 @@ static func of(part: MeshInstance3D, way: Vector3) -> Vessel:
 	var up := way.normalized()
 	var side := Vector3.FORWARD if absf(up.x) > 0.9 else Vector3.RIGHT
 	side = (side - up * side.dot(up)).normalized()
+	var fwd := side.cross(up).normalized()
 	vessel.deep = box.size.dot(up.abs())
-	vessel.transform = Transform3D(Basis(side, up, side.cross(up)), box.get_center() - up * vessel.deep / 2.0)
+	var max_bowl_r := minf(box.size.dot(side.abs()), box.size.dot(fwd.abs())) * 0.5
+	# Centre on the vessel's bottom footprint so a side handle (mug, coffee pot, saucepan) never shifts or widens the water disc!
+	var base_origin := box.get_center() - up * (vessel.deep * 0.5)
+	var base_basis := Basis(side, up, fwd)
+	var probe_inv := Transform3D(base_basis, base_origin).affine_inverse()
+	var foot_min := Vector2(INF, INF)
+	var foot_max := Vector2(-INF, -INF)
+	var foot_n := 0
+	for surface in part.mesh.get_surface_count():
+		for corner: Vector3 in part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+			var p := probe_inv * corner
+			if p.y < vessel.deep * 0.16:
+				foot_min = foot_min.min(Vector2(p.x, p.z))
+				foot_max = foot_max.max(Vector2(p.x, p.z))
+				foot_n += 1
+	if foot_n > 0:
+		var foot_mid := (foot_min + foot_max) * 0.5
+		base_origin += side * foot_mid.x + fwd * foot_mid.y
+	vessel.transform = Transform3D(base_basis, base_origin)
 	var ends := [0.0, 0.0]   # how wide it is at the bottom and at the mouth
 	var to_own := vessel.transform.affine_inverse()
 	for surface in part.mesh.get_surface_count():
 		for corner: Vector3 in part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
 			var p := to_own * corner
+			var r := Vector2(p.x, p.z).length()
+			if r > max_bowl_r * 1.06:   # ignore protruding handles
+				continue
 			var end := 0 if p.y < vessel.deep * 0.2 else 1 if p.y > vessel.deep * 0.8 else -1
 			if end >= 0:
-				ends[end] = maxf(ends[end], Vector2(p.x, p.z).length())
+				ends[end] = maxf(ends[end], minf(r, max_bowl_r))
+	if ends[1] <= 0.005:
+		ends[1] = max_bowl_r
+	if ends[0] <= 0.005:
+		ends[0] = ends[1]
 	vessel.bottom = Vector2.ONE * maxf(ends[0], 0.012) * WALL
 	vessel.mouth = Vector2.ONE * maxf(ends[1], 0.010) * WALL
 	vessel.holds = maxf(PI * vessel.deep / 3.0 * (ends[0] * ends[0] + ends[0] * ends[1] + ends[1] * ends[1]) * WALL * WALL * 1000.0, 0.05)

@@ -21,10 +21,14 @@ const FLASH := 0.5       # seconds the figures are lit, then dark, while it ring
 const RED := Color(1.0, 0.18, 0.12)
 
 var app: Node
+var prop: Node3D
 var button: PushButton
+var set_knob: Knob
 var readout: Readout
 var ringing := false
 var snoozed := false     # snoozing: it will ring again when the snooze is over
+var alarm_minutes := -1  # >= 0 when user dialled an alarm time (minutes since midnight, 0..1439)
+var _last_alarm_fired := -1
 var rings := 0           # how many times it has gone off, and been snoozed: for the room's test
 var snoozes := 0
 var _beeps: AudioStreamPlayer3D
@@ -35,11 +39,18 @@ var _lit := true
 var _note_until := 0.0       # until when the face shows a word ("ZZZ") in place of the time
 
 
-func setup(prop: Node3D, main: Node) -> void:
+func setup(p: Node3D, main: Node) -> void:
 	app = main
+	prop = p
 	var face := prop.find_child("alarm clock face", false, false) as MeshInstance3D
 	var body := prop.find_child("alarm clock body", false, false) as MeshInstance3D
 	button = PushButton.on(prop.find_child("moving alarm clock button", false, false))
+	var dial_part := prop.find_child("moving alarm set knob", false, false)
+	if dial_part:
+		var knobs := dial_part.find_children("*", "Knob", false, false)
+		if not knobs.is_empty():
+			set_knob = knobs[0]
+			set_knob.turned.connect(_on_alarm_dial)
 	if face == null or body == null:
 		push_error("alarm_clock: %s needs an alarm clock face and body" % prop.name)
 		return
@@ -90,9 +101,27 @@ static func time_text(time: Dictionary) -> String:
 
 
 func _show_time() -> void:
+	var sys := Time.get_time_dict_from_system()
+	var now_min := int(sys.hour) * 60 + int(sys.minute)
+	if alarm_minutes >= 0 and now_min == alarm_minutes and _last_alarm_fired != now_min and not ringing and not snoozed:
+		_last_alarm_fired = now_min
+		ring()
+	elif now_min != alarm_minutes:
+		_last_alarm_fired = -1
 	if Time.get_ticks_msec() / 1000.0 < _note_until:
 		return
-	readout.text = time_text(Time.get_time_dict_from_system()) if _lit else ""
+	readout.text = time_text(sys) if _lit else ""
+
+
+func _on_alarm_dial(steps: int) -> void:
+	if alarm_minutes < 0:
+		var sys := Time.get_time_dict_from_system()
+		alarm_minutes = ((int(sys.hour) * 60 + int(sys.minute)) / 5) * 5
+	alarm_minutes = posmod(alarm_minutes + steps * 5, 1440)
+	_last_alarm_fired = -1
+	Sounds.play("knob_click", set_knob.part.global_position if set_knob else prop.global_position)
+	_note_until = Time.get_ticks_msec() / 1000.0 + 2.0
+	readout.text = time_text({"hour": alarm_minutes / 60, "minute": alarm_minutes % 60})
 
 
 # The snooze bar is pushed: quiet, it sets the alarm off; ringing, it snoozes.
@@ -161,6 +190,8 @@ func tidy() -> void:
 	button.stays = false
 	_stop()
 	snoozed = false
+	alarm_minutes = -1
+	_last_alarm_fired = -1
 	_ring.stop()
 	_note_until = 0.0
 	_show_time()

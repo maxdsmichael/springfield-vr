@@ -13,7 +13,7 @@ func run(t: Node) -> void:
 	# 1. Sink water spreads right across the basin floor instead of sitting as a tiny dot.
 	var tap_beh: Node = null
 	for b: Node in t.app.house.behaviours:
-		if String(b.name).begins_with("tap") and t._in_room(b.get("prop") if b.get("prop") else b, "kitchen"):
+		if String(b.name).begins_with("tap") and b.has_meta("room") and String(b.get_meta("room").name) == "kitchen":
 			tap_beh = b
 			break
 	if tap_beh == null:
@@ -182,7 +182,57 @@ func run(t: Node) -> void:
 		t.check("when the timer finishes, the microwave stops, shows END and dings (%s)" % [mw_sounds],
 				not mw.running and mw.readout.text == "END" and "microwave_ding" in mw_sounds)
 
-	# 5. Stove dial and toaster lever.
+		# Flush 3D inlaid touchpad & recessed VFD check (never floating out in front of the door!):
+		var vfd_local_x: float = (mw.prop.global_transform.affine_inverse() * mw.readout.global_position).x
+		var door_in_prop: AABB = mw.prop.global_transform.affine_inverse() * (door.part.global_transform * (door.part as MeshInstance3D).mesh.get_aabb())
+		var door_front_local_x: float = door_in_prop.position.x
+		t.check("the microwave's VFD readout sits flush on its recessed control panel (x=%.4f, recessed behind door x=%.4f)" % [vfd_local_x, door_front_local_x],
+				absf(vfd_local_x - mw.PANEL_X) < 0.005 and vfd_local_x > door_front_local_x + 0.025)
+		mw._press_pad_key("stop")
+		mw._press_pad_key("1")
+		mw._press_pad_key("5")
+		t.check("punching 1 then 5 on the inlaid membrane touchpad enters 0:15 (%s)" % mw.readout.text,
+				mw.readout.text == "0:15")
+		mw._press_pad_key("start")
+		t.check("tapping START on the membrane touchpad begins the 15 s run", mw.running and absf(mw.time_left - 15.0) < 0.5)
+		mw._press_pad_key("stop")
+		var mw_open_btn: PushButton = t._button("moving microwave open", "kitchen")
+		if mw_open_btn:
+			await t._press(mw_open_btn)
+			await t._frames(4)
+			t.check("pressing the mechanical DOOR release bar pops the microwave door open (%.0f deg)" % rad_to_deg(door.angle()),
+					mw.door_is_open())
+
+	# 5. Stove gas burner ignition, hand singeing + soot smudge, tap-water hand diversion & soot wash, range hood, and sunburst clock.
+	var stove_beh: Node = null
+	var hood_beh: Node = null
+	var k_clock: Node = null
+	for b: Node in t.app.house.behaviours:
+		if not b.has_meta("room") or String(b.get_meta("room").name) != "kitchen":
+			continue
+		if String(b.name).begins_with("stove"):
+			stove_beh = b
+		elif String(b.name).begins_with("range_hood"):
+			hood_beh = b
+		elif String(b.name).begins_with("mantel_clock"):
+			k_clock = b
+	t.check("the kitchen has a gas stove behaviour, range hood behaviour and local-time sunburst clock",
+			stove_beh != null and hood_beh != null and k_clock != null)
+	if k_clock:
+		k_clock.show_time({"hour": 15, "minute": 0, "second": 0})
+		var h_deg := rad_to_deg(k_clock.hand_angle(k_clock.hour_hand, k_clock._hour_rest))
+		t.check("the kitchen sunburst clock points to three at 15:00 (%.1f deg)" % h_deg, absf(h_deg - 90.0) < 2.0)
+		k_clock.show_time(Time.get_time_dict_from_system())
+
+	if hood_beh:
+		var h_light: PushButton = t._button("moving hood light button", "kitchen")
+		var h_fan: PushButton = t._button("moving hood fan button", "kitchen")
+		if h_light and h_fan:
+			await t._press(h_light)
+			await t._press(h_fan)
+			t.check("the range hood's work light and exhaust blower switch on",
+					hood_beh.light_on and hood_beh.fan_on and Fire.hood_suction_at != Vector3.INF)
+
 	var dial: Knob = t._holdable("moving stove dial 1", "kitchen")
 	t.check("the stove has a dial", dial != null)
 	if dial:
@@ -197,8 +247,30 @@ func run(t: Node) -> void:
 		await t._frames(5)
 		await t._grip(t.left, false)
 		t.left.global_basis = Basis.IDENTITY
-		t.check("twisted, the dial clicks one position round (%s, %.0f degrees)" % [clicks, rad_to_deg(dial.angle)],
-				clicks.size() == 1 and absf(absf(rad_to_deg(dial.angle)) - 30) < 1)
+		t.check("twisted, the dial clicks one position round and ignites the front-left gas burner (%s, %.0f degrees)" % [clicks, rad_to_deg(dial.angle)],
+				clicks.size() == 1 and absf(absf(rad_to_deg(dial.angle)) - 30) < 1 and stove_beh != null and stove_beh.burner_levels[0] > 0.0)
+		if stove_beh:
+			# Hold the left hand directly in the lit burner flame to test hand singeing & soot smudge!
+			var burner_pos: Vector3 = stove_beh.burner_roots[0].global_position + Vector3(0.0, 0.03, 0.0)
+			await t._go(t.left, burner_pos - Hands.GRIP, 8)
+			await t._frames(55)
+			var singe_after: float = float(t.app.player.hand_singe.get(t.left, 0.0))
+			t.check("holding a VR hand in a lit gas burner singes the fingers with a soot smudge (singe=%.2f)" % singe_after,
+					singe_after > 0.15)
+
+			# Now turn on the kitchen cold tap and hold the singed hand under the running stream:
+			# it must physically divert the water off the tilted fingers AND wash the soot away!
+			if tap_beh != null:
+				var stream: Water = tap_beh.water
+				stream.flow = 0.85
+				var spout_pt: Vector3 = stream.global_position
+				t.left.global_basis = Basis(Vector3.FORWARD, deg_to_rad(25.0))
+				await t._go(t.left, spout_pt + Vector3(0.0, -0.10, 0.0) - t.left.global_basis * Hands.PALM, 8)
+				await t._frames(15)
+				t.check("putting a VR hand under running tap water physically diverts the stream off the fingers and washes off soot (diverted=%s, singe %.2f -> %.2f)" % [stream.diverted, singe_after, float(t.app.player.hand_singe.get(t.left, 0.0))],
+						stream.diverted and stream._runoff_column.visible and float(t.app.player.hand_singe.get(t.left, 0.0)) < singe_after)
+				t.left.global_basis = Basis.IDENTITY
+				stream.flow = 0.0
 		await t._go(t.left, front + Vector3(0, 0.2, 0.4))
 
 	var lever: PushButton = t._button("moving toaster lever", "kitchen")
