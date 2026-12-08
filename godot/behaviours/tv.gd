@@ -37,6 +37,7 @@ const STATIC_SECONDS := 0.35            # the moment of snow between channels
 const STATIC_FADE := 0.12               # seconds: it fades out over its end, rather than stopping dead
 const STATIC_VOLUME := -14.0            # dB
 const EPISODE := "(?i)S(\\d+)E(\\d+)(.*)\\.ogv$"
+const DEFAULT_EPISODES := "res://episodes"   # shown when you have no episodes of your own (public domain, see its CREDITS.md)
 const OFF_SECONDS := 0.7                # the picture collapsing
 const DETUNED := deg_to_rad(25.0)       # an antenna this far out of place: nothing but snow
 const CORD := 1.4                       # metres of power cord
@@ -59,6 +60,7 @@ const REMOTE_BUTTONS := [
 var app: Node
 var tv: Node3D
 var seasons := {}            # season number -> sorted file paths
+var using_defaults := false  # true when playing built-in res://episodes placeholders
 var season := 0
 var episode := 0
 var on := false
@@ -109,6 +111,9 @@ func setup(prop: Node3D, main: Node) -> void:
 		if on:
 			_power())
 	_scan(Media.folder("episodes"))
+	if seasons.is_empty():
+		_scan(DEFAULT_EPISODES)
+		using_defaults = not seasons.is_empty()
 	for part_name in ["moving tv antenna south", "moving tv antenna north"]:
 		var part := tv.find_child(part_name, true, false)
 		if part:
@@ -149,11 +154,19 @@ func _part(part_name: String) -> Node3D:
 
 
 func _scan(folder: String) -> void:
-	if not DirAccess.dir_exists_absolute(folder):
-		Media.detail("TV no episodes folder at " + folder)
-		return
+	var files: Array = []
+	if folder.begins_with("res://"):
+		# In an exported APK, built-in episodes are packed resources listed via ResourceLoader.
+		files = Array(ResourceLoader.list_directory(folder)) if ResourceLoader.exists(folder) or DirAccess.dir_exists_absolute(folder) else []
+		if files.is_empty() and DirAccess.dir_exists_absolute(folder):
+			files = Array(DirAccess.get_files_at(folder))
+	else:
+		if not DirAccess.dir_exists_absolute(folder):
+			Media.detail("TV no episodes folder at " + folder)
+			return
+		files = Array(DirAccess.get_files_at(folder))
 	var pattern := RegEx.create_from_string(EPISODE)
-	for f in DirAccess.get_files_at(folder):
+	for f: String in files:
 		var m := pattern.search(f)
 		if m:
 			var s := int(m.get_string(1))
@@ -162,7 +175,7 @@ func _scan(folder: String) -> void:
 			seasons[s].append(folder + "/" + f)
 	for s in seasons:
 		seasons[s].sort()
-	var count: int = seasons.values().reduce(func(n, files): return n + files.size(), 0)
+	var count: int = seasons.values().reduce(func(n, list): return n + list.size(), 0)
 	Media.detail("TV found %d episodes in %d seasons in %s" % [count, seasons.size(), folder])
 
 
@@ -268,15 +281,26 @@ func _say(top: String, bottom: String) -> void:
 
 
 func _start_episode() -> void:
-	var stream := VideoStreamTheora.new()
-	stream.file = seasons[season][episode]
+	var path: String = seasons[season][episode]
+	var stream: VideoStream = null
+	if path.begins_with("res://"):
+		stream = load(path) as VideoStream
+	if stream == null:
+		var theora := VideoStreamTheora.new()
+		theora.file = path
+		stream = theora
 	video.stream = stream
 	video.play()
-	if video.get_stream_length() > SKIP_INTRO * 2.0 or video.get_stream_length() == 0.0:
+	# Full 22-minute user episodes (> 5 MB) start past the 90 s opening titles; short test/default clips start at 0.
+	var is_full_episode := not using_defaults and not path.begins_with("res://") and FileAccess.file_exists(path) and FileAccess.get_file_as_bytes(path) != null
+	if not using_defaults and not path.begins_with("res://"):
+		var fa := FileAccess.open(path, FileAccess.READ)
+		is_full_episode = fa != null and fa.get_length() > 5_000_000
+	if is_full_episode and (video.get_stream_length() > SKIP_INTRO * 2.0 or video.get_stream_length() == 0.0):
 		video.stream_position = SKIP_INTRO
 	picture.set_shader_parameter("tex", video.get_video_texture())
 	picture.set_shader_parameter("mode", 1)
-	Media.detail("TV playing %s" % stream.file.get_file())
+	Media.detail("TV playing %s" % path.get_file())
 
 
 # ---------- knobs ----------

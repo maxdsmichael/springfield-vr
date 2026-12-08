@@ -66,7 +66,7 @@ An egg that needs a moment from the show itself, like a line of dialogue, uses a
 - Python: standard library first; Pillow is the only extra. Blender scripts use only `bpy`, `bmesh` and `mathutils`.
 - GDScript: typed where Godot can infer it, tabs for indentation, one class per file.
 - Nothing about one person's computer goes in the repo: no paths, server addresses, or names. Those belong in `local.json`, which git ignores.
-- Every PR must pass `python tools/validate.py` and `python -m unittest discover tools`. CI runs both.
+- Every PR must pass `python tools/validate.py` and `python -m unittest discover tools` locally before opening (plus `python tools/test_godot.py --room <room>` for any room or behaviour you changed). The project does not use GitHub Actions or cloud CI.
 
 ## Decisions
 

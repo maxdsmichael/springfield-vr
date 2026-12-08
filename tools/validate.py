@@ -1,4 +1,4 @@
-"""Checks every room spec and the model list without Blender or game files. CI runs this on every PR.
+"""Checks every room spec, clip cue file, and the model list without Blender or game files.
 
     python tools/validate.py              all rooms
     python tools/validate.py tv-room      one room
@@ -6,9 +6,11 @@
 The format is described in docs/room-spec.md. This file is the strict version of that description:
 if the two disagree, fix whichever is wrong.
 """
+import base64
 import json
 import os
 import re
+import struct
 import sys
 from pathlib import Path, PureWindowsPath
 
@@ -21,6 +23,7 @@ MATERIALS = re.findall(r'^\t"(\w+)":', (ROOT / 'godot' / 'lib' / 'matter.gd').re
 BEHAVIOURS = [p.stem for p in (ROOT / 'godot' / 'behaviours').glob('*.gd')]
 NAME = re.compile(r'^[a-z0-9][a-z0-9 \-]*$')   # also valid as a Godot node name
 HEX = re.compile(r'^#[0-9A-Fa-f]{6}$')
+EPISODE_RE = re.compile(r'^S\d\dE\d\d$')
 LICENCES = ('CC-BY-4.0', 'CC0-1.0')            # licences that allow sharing and changing a model
 
 
@@ -472,7 +475,60 @@ def check_room(name: str, models: dict) -> Problems:
     for key in ('sizes', 'whole'):
         for prop_name in checks.get(key, {}):
             p.need(prop_name in names, where, f'checks.{key} names "{prop_name}", which is not a prop')
+    check_clips_file(p, ROOMS / name / 'clips.json', f'rooms/{name}/clips.json')
     return p
+
+
+def check_clips_data(p: Problems, data: object, where: str) -> None:
+    if not p.need(isinstance(data, dict), where, 'clips.json must be a JSON object'):
+        return
+    if 'about' in data:
+        p.need(isinstance(data['about'], str) and bool(data['about'].strip()), where, '"about" must be a non-empty string')
+    groups = [k for k in data if k != 'about']
+    p.need(bool(groups), where, 'clips.json must define at least one clip group')
+    for group in groups:
+        gw = f'{where} "{group}"'
+        p.need(safe_name(group), gw, 'clip group name must be a portable folder name')
+        cues = data[group]
+        if not p.need(isinstance(cues, list) and len(cues) > 0, gw, 'clip group must be a non-empty list of cues'):
+            continue
+        seen_fps: set[tuple[str, str]] = set()
+        for idx, cue in enumerate(cues, 1):
+            cw = f'{gw}[{idx}]'
+            if not p.need(isinstance(cue, dict), cw, 'each cue must be an object'):
+                continue
+            check_keys(p, cw, cue, {'episode', 'seconds', 'fingerprint', 'note'}, set())
+            ep = cue.get('episode')
+            p.need(isinstance(ep, str) and EPISODE_RE.fullmatch(ep) is not None, cw, '"episode" must look like "S01E03"')
+            sec = cue.get('seconds')
+            p.need(is_number(sec) and 0.5 <= sec <= 120.0, cw, '"seconds" must be between 0.5 and 120')
+            note = cue.get('note')
+            p.need(isinstance(note, str) and bool(note.strip()), cw, '"note" must briefly describe the show moment')
+            fp = cue.get('fingerprint')
+            if p.need(isinstance(fp, str) and len(fp) > 0, cw, '"fingerprint" must be base64 Chromaprint data'):
+                try:
+                    raw = base64.b64decode(fp, validate=True)
+                except Exception:
+                    raw = b''
+                if p.need(len(raw) > 0 and len(raw) % 4 == 0, cw, '"fingerprint" is not valid 32-bit base64 data'):
+                    vals = struct.unpack(f'<{len(raw) // 4}I', raw)
+                    p.need(35 <= len(vals) <= 55, cw,
+                           f'"fingerprint" must hold 35..55 Chromaprint values (~8 s cue); got {len(vals)}')
+                    p.need(len(set(vals)) >= 8, cw, '"fingerprint" is degenerate (too few distinct values)')
+                    key = (str(ep), fp)
+                    p.need(key not in seen_fps, cw, 'duplicate cue fingerprint in the same group')
+                    seen_fps.add(key)
+
+
+def check_clips_file(p: Problems, path: Path, where: str) -> None:
+    if not path.is_file():
+        return
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+    except json.JSONDecodeError as exc:
+        p.append(f'{where}: invalid JSON ({exc})')
+        return
+    check_clips_data(p, data, where)
 
 
 def main(rooms: list[str]) -> int:

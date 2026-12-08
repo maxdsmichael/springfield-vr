@@ -27,7 +27,8 @@ func _ready() -> void:
 		c.global_position = Vector3(2, 1.5, -2)
 	var args := OS.get_cmdline_user_args()
 	var only := args[args.find("--room") + 1] if "--room" in args else ""   # --room garage: just that room's own test, quickly
-	if only == "":
+	var wanted := only.split(",") if only != "" else PackedStringArray()
+	if only == "" or "core" in wanted:
 		await _curtains()
 		await _record_player()
 		await _fridge()
@@ -36,10 +37,10 @@ func _ready() -> void:
 		await _lights()
 		_switches_flat()
 		await _kitchen_things()
-	if only == "" or only == "view":   # --room view: just this
+	if only == "" or "view" in wanted:   # --room view: just this
 		await _room_view()
 	await _rooms(only)
-	if only == "":
+	if only == "" or "stairs" in wanted:
 		await _stairs()   # last: it moves the body, and the hands with it
 	print("HOUSE TEST %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
 	get_tree().quit(1 if failed else 0)

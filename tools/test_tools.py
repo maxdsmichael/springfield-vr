@@ -1,4 +1,4 @@
-"""Checks for the parts of the pipeline that run without Blender or game files. CI runs these:
+"""Checks for the parts of the pipeline that run locally without Blender or game files:
 
     python -m unittest discover tools
 """
@@ -599,6 +599,73 @@ class Pull(unittest.TestCase):
         edits, _ = pull.plan(json.loads(self.SPEC), self.PLACED, self.now(**moved))
         once = pull.rewrite(self.SPEC, pull.located(self.SPEC, edits))
         self.assertEqual(pull.rewrite(once, pull.located(once, edits)), once)
+
+
+class ClipCuesAndTestShards(unittest.TestCase):
+    def _valid_fp(self, seed: int = 100, count: int = 43) -> str:
+        import base64
+        import struct
+        vals = [((seed + i * 2654435761) & 0xFFFFFFFF) for i in range(count)]
+        return base64.b64encode(struct.pack(f'<{count}I', *vals)).decode()
+
+    def _problems(self, data) -> list[str]:
+        p = validate.Problems()
+        validate.check_clips_data(p, data, 'rooms/tv-room/clips.json')
+        return list(p)
+
+    def test_valid_clips_json_passes(self):
+        data = {'about': 'Show clips.', 'phone': [
+            {'episode': 'S01E03', 'seconds': 17.0, 'fingerprint': self._valid_fp(1), 'note': 'Prank call'}
+        ]}
+        self.assertEqual(self._problems(data), [])
+
+    def test_rejects_bad_episode_degenerate_length_empty_note_and_duplicates(self):
+        import base64
+        import struct
+        fp = self._valid_fp(7)
+        zeros = base64.b64encode(struct.pack('<43I', *([0] * 43))).decode()
+        too_long = self._valid_fp(9, count=90)
+        self.assertTrue(self._problems({'phone': [{'episode': '1x03', 'seconds': 10, 'fingerprint': fp, 'note': 'x'}]}))
+        self.assertTrue(self._problems({'phone': [{'episode': 'S01E03', 'seconds': 10, 'fingerprint': fp, 'note': '  '}]}))
+        self.assertTrue(self._problems({'phone': [{'episode': 'S01E03', 'seconds': 10, 'fingerprint': zeros, 'note': 'x'}]}))
+        self.assertTrue(self._problems({'phone': [{'episode': 'S01E03', 'seconds': 10, 'fingerprint': too_long, 'note': 'x'}]}))
+        self.assertTrue(self._problems({'phone': [
+            {'episode': 'S01E03', 'seconds': 10, 'fingerprint': fp, 'note': 'first'},
+            {'episode': 'S01E03', 'seconds': 12, 'fingerprint': fp, 'note': 'dup'},
+        ]}))
+
+    def test_find_start_ranked_and_stamp_invalidation(self):
+        import media
+        ep = [((i * 1103515245 + 12345) & 0xFFFFFFFF) for i in range(400)]
+        cue_vals = [v ^ 0x00010001 for v in ep[120:163]]   # 2 bits flipped per word (~6.25% bit difference)
+        sec, differ, _sec2, diff2 = media.find_start_ranked(cue_vals, ep)
+        self.assertAlmostEqual(sec, 120 * media.STEP, places=4)
+        self.assertLess(differ, 0.1)
+        self.assertGreater(diff2, 0.3)
+
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            clip = tmp / '1.ogg'
+            clip.write_bytes(b'ogg')
+            item = {'episode': 'S01E03', 'seconds': 17.0, 'fingerprint': self._valid_fp(3)}
+            self.assertFalse(media.clip_cache_fresh(clip, item))
+            media.write_clip_stamp(clip, item)
+            self.assertTrue(media.clip_cache_fresh(clip, item))
+            edited = dict(item, seconds=19.5)
+            self.assertFalse(media.clip_cache_fresh(clip, edited))
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_partial_build_slice_filtering(self):
+        import test_godot
+        to_run, skipped = test_godot.runnable_slices({'kitchen', 'tv-room'})
+        self.assertIn('core', to_run)
+        self.assertIn('kitchen', to_run)
+        self.assertIn('tv-room', to_run)
+        self.assertNotIn('garage', to_run)
+        self.assertNotIn('stairs', to_run)
+        self.assertTrue(any(s.startswith('garage') for s in skipped))
+
 
 
 if __name__ == '__main__':

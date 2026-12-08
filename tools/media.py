@@ -1,40 +1,38 @@
-"""Puts your own episodes and music on the Quest, where the TV and the record player find them.
+"""Puts your own episodes, music and cut show clips on the Quest (or in your local PC VR user folder).
 
-    python tools/media.py episodes S03E02 S04E12 ...     these episodes
-    python tools/media.py episodes --per-season 2        two random episodes from each of seasons 1-9
-    python tools/media.py episodes --all                 every episode of seasons 1-9
-    python tools/media.py music "<album folder name>"    one album from your music folder
+    python tools/media.py episodes S03E02 S04E12 ...        convert & push to Quest
+    python tools/media.py episodes --pc S03E02 ...          convert & install for local PC VR
+    python tools/media.py episodes --per-season 2 [--pc]    two random episodes from each of seasons 1-9
+    python tools/media.py episodes --all [--pc]             every episode of seasons 1-9
+    python tools/media.py music "<album folder>" [--pc]     one album from your music folder
 
 Folders come from local.json (tools/setup.py). Episodes are converted to the only video format Godot
-plays, Ogg Theora. The TV is a small 90s set, so 320x240 with mono sound is all it needs: about 45 MB
-and a minute and a half per episode, so all of seasons 1-9 come to about 9 GB. Converted files are
-kept in out/episodes so a second run only does what's new. Needs ffmpeg on PATH for episodes.
-Music is copied as it is (mp3, ogg or wav; see godot/behaviours/record_player.gd for disc folders).
+plays, Ogg Theora (320x240 mono, ~45 MB per episode), cached in out/episodes. Needs ffmpeg on PATH.
 
 Show clips (for easter eggs like the phone) are cut from your own episodes, so the repo never holds them:
 
-    python tools/media.py clips                          find, cut and copy every clip in rooms/*/clips.json
-    python tools/media.py cue S02E08 4:31.5 20           print a new cue: episode, where the clip starts, seconds
-
-A cue is the episode, how many seconds to play, and an audio fingerprint of the clip's first few seconds
-(Chromaprint, built into ffmpeg). A fingerprint can't be played back; it only finds the spot. Searching for
-it finds the start in any copy of the episode, whatever its cuts or timing.
+    python tools/media.py clips [--pc | --no-push]          find, cut and copy every clip in rooms/*/clips.json
+    python tools/media.py cue S02E08 4:31.5 20 ["Note"]     print & self-verify a new cue fingerprint
+    python tools/media.py verify [room]                     verify rooms/*/clips.json against local episodes
 """
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import json
+import os
+from pathlib import Path
 import random
 import re
+import shutil
 import struct
 import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import OUT, ROOMS, adb, load_local  # noqa: E402
 from validate import safe_name  # noqa: E402
 
 QUEST = '/sdcard/Android/data/org.springfieldvr.app/files'   # must match godot/lib/media.gd
+APP_NAME = 'Springfield VR'
 EPISODE_CODE = re.compile(r'S(\d\d)E(\d\d)', re.I)
 VIDEO_TYPES = ('.mkv', '.mp4', '.avi', '.m4v')
 AUDIO_TYPES = ('.mp3', '.ogg', '.wav')
@@ -42,7 +40,23 @@ CUE_SECONDS = 8                   # how much of a clip's start its fingerprint c
 STEP = 4096 / 3 / 11025           # seconds between Chromaprint's fingerprint values (its default algorithm)
 MATCH = 0.2                       # most bits that may differ for a match; copies of the same audio differ in
                                   # under 15%, unrelated audio in 30% or more
+MARGIN_SECONDS = 5.0              # minimum separation for checking a second-best match for ambiguity
 SPEEDS = (1.0, 23.976 / 25)       # as it is, then slowed back to film speed for PAL copies, which run 4% fast
+
+
+def pc_userdata_dir() -> Path:
+    """Matches Godot's OS.get_user_data_dir() for Springfield VR across Windows, macOS and Linux."""
+    if sys.platform == 'win32':
+        base = Path(os.environ.get('APPDATA', Path.home() / 'AppData' / 'Roaming'))
+        return base / 'Godot' / 'app_userdata' / APP_NAME
+    if sys.platform == 'darwin':
+        return Path.home() / 'Library' / 'Application Support' / 'Godot' / 'app_userdata' / APP_NAME
+    xdg = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local' / 'share'))
+    return xdg / 'godot' / 'app_userdata' / APP_NAME
+
+
+def pop_flag(args: list[str], flag: str) -> tuple[bool, list[str]]:
+    return (flag in args), [a for a in args if a != flag]
 
 
 def folder(key: str) -> Path:
@@ -55,7 +69,8 @@ def folder(key: str) -> Path:
 def run_adb(*args: str) -> str:
     result = subprocess.run([adb(), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True)
     if result.returncode != 0:
-        sys.exit(f'adb {" ".join(args)} failed: {result.stderr.strip()} (is the Quest plugged in and awake?)')
+        sys.exit(f'adb {" ".join(args)} failed: {result.stderr.strip()} (is the Quest plugged in and awake? '
+                 f'Use --pc to install for local PC VR instead.)')
     return result.stdout
 
 
@@ -78,6 +93,7 @@ def episode_files() -> dict[str, Path]:
 
 
 def episodes(args: list[str]) -> None:
+    to_pc, args = pop_flag(args, '--pc')
     found = episode_files()
     if args[:1] == ['--all']:
         wanted = [c for c in found if 1 <= int(EPISODE_CODE.search(c).group(1)) <= 9]
@@ -88,33 +104,49 @@ def episodes(args: list[str]) -> None:
             wanted += random.sample(codes, min(int(args[1]), len(codes)))
     else:
         wanted = [a.upper() for a in args]
+    if not wanted:
+        sys.exit(__doc__)
     missing = [c for c in wanted if c not in found]
     if missing:
         sys.exit(f'not in your episodes folder: {", ".join(missing)}')
     (OUT / 'episodes').mkdir(parents=True, exist_ok=True)
-    with ThreadPoolExecutor(6) as pool:   # the Theora encoder uses one core per file
+    with ThreadPoolExecutor(6) as pool:
         files = list(pool.map(convert, [found[c] for c in sorted(wanted)]))
+    if to_pc:
+        dest = pc_userdata_dir() / 'episodes'
+        dest.mkdir(parents=True, exist_ok=True)
+        for f in files:
+            shutil.copy2(f, dest / f.name)
+        print(f'on PC ({dest}):', ' '.join(f.stem for f in files))
+        return
     run_adb('shell', 'mkdir', '-p', QUEST + '/episodes')
-    for f in files:   # --sync skips files the headset already has, and replaces older encodes
+    for f in files:
         run_adb('push', '--sync', str(f), f'{QUEST}/episodes/{f.name}')
     print('on the headset:', ' '.join(f.stem for f in files))
 
 
 def music(args: list[str]) -> None:
+    to_pc, args = pop_flag(args, '--pc')
     if not args:
         sys.exit(__doc__)
     album = folder('music') / args[0]
     if not album.is_dir():
         sys.exit(f'no album folder called "{args[0]}" in {album.parent}')
+    tracks = [f for f in album.rglob('*') if f.suffix.lower() in AUDIO_TYPES]
+    if to_pc:
+        dest = pc_userdata_dir() / 'music' / album.name
+        if dest.exists():
+            shutil.rmtree(dest)
+        shutil.copytree(album, dest)
+        print(f'on PC ({dest}): {album.name}, {len(tracks)} tracks')
+        return
     run_adb('shell', 'mkdir', '-p', f'{QUEST}/music')
     run_adb('push', str(album), f'{QUEST}/music/')
-    tracks = [f for f in album.rglob('*') if f.suffix.lower() in AUDIO_TYPES]
     print(f'on the headset: {album.name}, {len(tracks)} tracks')
 
 
 def fingerprint(source: Path, start: float = 0, seconds: float = 0, speed: float = 1.0) -> list[int]:
-    """Chromaprint's raw fingerprint of the source's sound: one 32-bit value every STEP seconds.
-    A speed below 1 plays it slower (and lower), the way PAL copies are undone."""
+    """Chromaprint's raw fingerprint of the source's sound: one 32-bit value every STEP seconds."""
     command = ['ffmpeg', '-v', 'error', '-ss', str(start), '-i', str(source)]
     command += ['-t', str(seconds)] if seconds else []
     command += ['-af', f'aresample=44100,asetrate={44100 * speed},aresample=44100'] if speed != 1.0 else []
@@ -123,39 +155,127 @@ def fingerprint(source: Path, start: float = 0, seconds: float = 0, speed: float
     return list(struct.unpack(f'<{len(raw) // 4}I', raw))
 
 
-def find_start(cue: list[int], episode: list[int]) -> tuple[float, float]:
-    """Where in the episode the cue's fingerprint fits best: (seconds, share of bits that differ)."""
-    bits = 32 * len(cue)
-    scores = [sum((a ^ b).bit_count() for a, b in zip(cue, episode[i:i + len(cue)])) / bits
-              for i in range(len(episode) - len(cue) + 1)]
+def find_start_ranked(cue_vals: list[int], episode_vals: list[int]) -> tuple[float, float, float, float]:
+    """Returns (best_sec, best_differ, second_sec, second_differ) with second >= MARGIN_SECONDS from best."""
+    if not cue_vals or len(episode_vals) < len(cue_vals):
+        return 0.0, 1.0, 0.0, 1.0
+    bits = 32 * len(cue_vals)
+    scores = [sum((a ^ b).bit_count() for a, b in zip(cue_vals, episode_vals[i:i + len(cue_vals)])) / bits
+              for i in range(len(episode_vals) - len(cue_vals) + 1)]
     best = min(range(len(scores)), key=scores.__getitem__)
-    return best * STEP, scores[best]
+    min_gap = max(1, int(round(MARGIN_SECONDS / STEP)))
+    far = [i for i in range(len(scores)) if abs(i - best) >= min_gap]
+    if far:
+        second = min(far, key=scores.__getitem__)
+        return best * STEP, scores[best], second * STEP, scores[second]
+    return best * STEP, scores[best], 0.0, 1.0
 
 
-def seconds_from(time: str) -> float:
+def find_start(cue_vals: list[int], episode_vals: list[int]) -> tuple[float, float]:
+    """Where in the episode the cue's fingerprint fits best: (seconds, share of bits that differ)."""
+    best_sec, best_differ, _, _ = find_start_ranked(cue_vals, episode_vals)
+    return best_sec, best_differ
+
+
+def seconds_from(time_text: str) -> float:
     """'4:31.5' or '271.5' to seconds."""
-    minutes, _, seconds = time.rpartition(':')
+    minutes, _, seconds = time_text.rpartition(':')
     return int(minutes or 0) * 60 + float(seconds)
 
 
+def cue_stamp(item: dict) -> dict:
+    return {'episode': item['episode'], 'seconds': float(item['seconds']), 'fingerprint': item['fingerprint']}
+
+
+def clip_cache_fresh(clip: Path, item: dict) -> bool:
+    stamp = clip.with_suffix('.stamp.json')
+    if not clip.is_file() or not stamp.is_file():
+        return False
+    try:
+        return json.loads(stamp.read_text(encoding='utf-8')) == cue_stamp(item)
+    except Exception:
+        return False
+
+
+def write_clip_stamp(clip: Path, item: dict) -> None:
+    clip.with_suffix('.stamp.json').write_text(json.dumps(cue_stamp(item), sort_keys=True), encoding='utf-8')
+
+
 def cue(args: list[str]) -> None:
-    if len(args) != 3:
+    if len(args) not in (3, 4):
         sys.exit(__doc__)
     code, start, seconds = args[0].upper(), seconds_from(args[1]), float(args[2])
+    note = args[3] if len(args) == 4 else ''
     source = episode_files().get(code) or sys.exit(f'{code} is not in your episodes folder')
     values = fingerprint(source, start, CUE_SECONDS)
+    full = fingerprint(source)
+    found_sec, differ, second_sec, second_differ = find_start_ranked(values, full)
+    if differ > MATCH or abs(found_sec - start) > 0.4:
+        sys.exit(f'cue self-check failed: searched {code} and landed at {found_sec:.2f}s '
+                 f'(expected {start:.2f}s, {differ:.1%} differs)')
+    if second_differ <= MATCH + 0.03:
+        print(f'warning: second-best match at {int(second_sec // 60)}:{second_sec % 60:04.1f} '
+              f'only differs by {second_differ:.1%} — pick a more distinct moment if possible', file=sys.stderr)
+    if not note.strip():
+        print('reminder: fill in "note" before committing (validate.py requires a non-empty note)', file=sys.stderr)
     packed = base64.b64encode(struct.pack(f'<{len(values)}I', *values)).decode()
-    print(json.dumps({'episode': code, 'seconds': seconds, 'fingerprint': packed, 'note': ''}))
+    print(json.dumps({'episode': code, 'seconds': seconds, 'fingerprint': packed, 'note': note}))
+
+
+def verify(args: list[str]) -> None:
+    room_filter = args[0] if args else ''
+    found = episode_files()
+    ep_cache: dict[tuple[Path, float], list[int]] = {}
+    checked = 0
+    failed = 0
+    files = [ROOMS / room_filter / 'clips.json'] if room_filter else sorted(ROOMS.glob('*/clips.json'))
+    for cue_file in files:
+        if not cue_file.is_file():
+            sys.exit(f'no clips.json at {cue_file}')
+        room = cue_file.parent.name
+        for group, cues in json.loads(cue_file.read_text(encoding='utf-8')).items():
+            if not isinstance(cues, list):
+                continue
+            for number, item in enumerate(cues, 1):
+                source = found.get(item['episode'])
+                if not source:
+                    print(f'{room} {group} {number}: SKIP ({item["episode"]} not in episodes folder)')
+                    continue
+                packed = base64.b64decode(item['fingerprint'])
+                values = list(struct.unpack(f'<{len(packed) // 4}I', packed))
+                matched = False
+                for speed in SPEEDS:
+                    key = (source, speed)
+                    if key not in ep_cache:
+                        ep_cache[key] = fingerprint(source, speed=speed)
+                    start, differ, sec2, diff2 = find_start_ranked(values, ep_cache[key])
+                    if differ <= MATCH:
+                        real_t = start * speed
+                        warn = f' [ambiguous 2nd={diff2:.0%}@{sec2 * speed:.1f}s]' if diff2 <= MATCH + 0.03 else ''
+                        print(f'{room} {group} {number}: OK {item["episode"]} at '
+                              f'{int(real_t // 60)}:{real_t % 60:04.1f} ({differ:.1%} differs, margin +{diff2 - differ:.1%}){warn}')
+                        matched = True
+                        break
+                checked += 1
+                if not matched:
+                    failed += 1
+                    print(f'{room} {group} {number}: FAIL {item["episode"]} ({differ:.1%} differs > {MATCH:.0%})')
+    print(f'verified {checked} cue(s), {failed} failed')
+    if failed:
+        sys.exit(1)
 
 
 def clips(args: list[str]) -> None:
+    to_pc, args = pop_flag(args, '--pc')
+    no_push, args = pop_flag(args, '--no-push')
     found = episode_files()
-    pushed = 0
+    ep_cache: dict[tuple[Path, float], list[int]] = {}
+    ready = 0
     for cue_file in sorted(ROOMS.glob('*/clips.json')):
         room = cue_file.parent.name
         for group, cues in json.loads(cue_file.read_text(encoding='utf-8')).items():
             if not isinstance(cues, list):
-                continue   # "about" and other notes
+                continue
             if not safe_name(room) or not safe_name(group):
                 sys.exit('Clip room and group names must be plain folder names.')
             target = OUT / 'clips' / room / group
@@ -163,16 +283,19 @@ def clips(args: list[str]) -> None:
             for number, item in enumerate(cues, 1):
                 clip = target / f'{number}.ogg'
                 source = found.get(item['episode'])
-                if not source:
+                if not source and not clip_cache_fresh(clip, item):
                     print(f'{room} {group} {number}: skipped, {item["episode"]} is not in your episodes folder')
                     continue
-                if not clip.exists():
+                if not clip_cache_fresh(clip, item):
                     packed = base64.b64decode(item['fingerprint'])
                     values = list(struct.unpack(f'<{len(packed) // 4}I', packed))
                     for speed in SPEEDS:
-                        start, differ = find_start(values, fingerprint(source, speed=speed))
+                        key = (source, speed)
+                        if key not in ep_cache:
+                            ep_cache[key] = fingerprint(source, speed=speed)
+                        start, differ = find_start(values, ep_cache[key])
                         if differ <= MATCH:
-                            start *= speed   # back to the time in the player's own copy
+                            start *= speed
                             break
                     else:
                         print(f'{room} {group} {number}: skipped, not found in your {item["episode"]} '
@@ -181,17 +304,27 @@ def clips(args: list[str]) -> None:
                     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{start:.3f}', '-t', str(item['seconds'] * speed),
                                     '-i', str(source), '-map', '0:a:0', '-ac', '1', '-c:a', 'libvorbis', '-q:a', '2',
                                     str(clip)], check=True, stdin=subprocess.DEVNULL)
+                    write_clip_stamp(clip, item)
                     print(f'{room} {group} {number}: {item["episode"]} at {int(start // 60)}:{start % 60:04.1f} '
                           f'({differ:.0%} differs)')
-                pushed += 1
-            if '--no-push' not in args:
-                run_adb('shell', 'mkdir', '-p', f"'{QUEST}/clips/{room}'")
-                run_adb('push', '--sync', str(target), f'{QUEST}/clips/{room}/')
-    print(f'{pushed} clips ready' + ('' if '--no-push' in args else ', on the headset'))
+                ready += 1
+            if no_push:
+                continue
+            if to_pc:
+                dest = pc_userdata_dir() / 'clips' / room / group
+                dest.mkdir(parents=True, exist_ok=True)
+                for ogg in target.glob('*.ogg'):
+                    shutil.copy2(ogg, dest / ogg.name)
+            else:
+                run_adb('shell', 'mkdir', '-p', f"'{QUEST}/clips/{room}/{group}'")
+                for ogg in sorted(target.glob('*.ogg')):
+                    run_adb('push', '--sync', str(ogg), f'{QUEST}/clips/{room}/{group}/{ogg.name}')
+    where = '' if no_push else (f', on PC ({pc_userdata_dir() / "clips"})' if to_pc else ', on the headset')
+    print(f'{ready} clips ready{where}')
 
 
 if __name__ == '__main__':
-    commands = {'episodes': episodes, 'music': music, 'cue': cue, 'clips': clips}
+    commands = {'episodes': episodes, 'music': music, 'cue': cue, 'clips': clips, 'verify': verify}
     if len(sys.argv) < 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     commands[sys.argv[1]](sys.argv[2:])
