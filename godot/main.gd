@@ -157,6 +157,9 @@ func _dev_shot() -> void:
 		if "--look" in args:
 			camera.look_at(point.call("--look"))
 		await get_tree().create_timer(0.3).timeout   # the room view catches up: the camera came from the start, maybe outdoors
+	# How much this view costs to draw: draw calls in the last frame, and the rooms drawn.
+	print("SHOT draws=%d rooms=%s" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		",".join(house.view.drawn.keys().filter(func(k: String) -> bool: return k.begins_with("room ")).map(func(k: String) -> String: return k.trim_prefix("room ")))])
 	get_viewport().get_texture().get_image().save_png(value.call("--shot"))
 	if "--panel" in args:
 		menu.get_node("Viewport").get_texture().get_image().save_png(value.call("--panel"))

@@ -175,6 +175,26 @@ func _reach_box() -> AABB:
 	return box
 
 
+func roams() -> bool:   # it can be carried anywhere (Holdable.roams)
+	return true
+
+
+func seen() -> Node3D:   # its body lives outside its room; a room's mesh follows it
+	return looks if looks else body
+
+
+func where() -> Vector3:
+	return body.global_position
+
+
+func heading(seconds: float) -> Vector3:
+	return body.global_position + body.linear_velocity * seconds
+
+
+func lies_still() -> bool:   # frozen where it was put, or its body asleep, or in pieces
+	return holder == null and (body.freeze or body.sleeping or broken)
+
+
 func can_take(_hand: XRController3D) -> bool:   # also out of the other hand
 	return true
 

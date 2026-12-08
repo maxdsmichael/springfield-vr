@@ -10,7 +10,7 @@
 #
 # Windows look out. Where the house bends round, another room's outside wall can be seen through a
 # window. So when a window is in view, every room whose box is in the view through that window, and
-# out beyond its wall, is drawn too. The view does not go on into those rooms through their own
+# out beyond its wall, is drawn too. Only the part of the box past the wall is measured. The view does not go on into those rooms through their own
 # windows: each window has a sky panel just outside it, so you can't see in.
 #
 # When the view changes, what comes into view is drawn that same frame. What goes out of view stays
@@ -23,8 +23,13 @@
 #
 # A room that is not drawn and that no part of the player (eye, hands) is in or next to also rests:
 # its holdables and buttons stop their work each frame, and start again the moment the player comes
-# near or the room comes into view. Behaviours keep running everywhere, because some keep time: a
-# record playing, a tap left running, a clock.
+# near or the room comes into view. A thing in flight wakes the room it is in, and the one it is about
+# to fly into. Behaviours keep running everywhere, because some keep time: a record playing, a tap left
+# running, a clock.
+#
+# Things that can leave their room (Holdable.roams: a loose thing, a rag) are kept apart. Each is drawn
+# with the room it lies in now, not the room it started in, and is always drawn while it is in a hand
+# or on the move. One that has been moved never rests with a room.
 #
 # The rooms and openings come from generated/house.json ("layout"), written by tools/build.py from the
 # room specs. A house built before that has no layout: then everything is drawn and nothing rests.
@@ -37,20 +42,25 @@ const XR_TAN := Vector2(2.48, 2.05)   # the headset's view to each side and up a
 const ROOMS_DEEP := 8       # the most openings looked through, one behind another
 const SHUT := 0.02          # radians: a door nearer shut than this hides what is behind it
 const WALLS := 0.35         # metres: a room's outside walls stand this far out from its box, at most
+const EYES := 0.06          # metres: a window's opening counts this much bigger all round, for either eye (3 cm to the side) and a head moving during the frame
 const HIDE_PER_FRAME := 200 # things put away each frame, at most, after they go out of view
 const HIDE_AFTER := 36      # frames (half a second) a thing stays drawn after it goes out of view: a head
                             # moving back and forth at the edge of a doorway costs nothing
+const SETTLE_EVERY := 9     # frames between looks at whether a thing on the move has come to rest
+const STILL := 0.01         # metres: a thing that moved less than this between two looks, and says it lies still, has come to rest
+const AHEAD := 0.15         # seconds: a thing in flight wakes the room it will be in this soon, as well as the one it is in
 
 var on := false             # false: everything is drawn and nothing rests (no layout, or the test room)
 var app: Node               # main.gd: the head and hands
 var rooms := {}             # room name -> AABB, from its floor to the floor above
 var portals := []           # {rooms: [a, b], box: AABB, corners: [8 points], door: Door or null}
-var windows := []           # {room, corners: [8 points], axis: 0 x or 2 z, out: +1 or -1, face: where its wall's outside face is}
+var windows := []           # {room, corners: [8 points], axis: 0 x or 2 z, out: +1 or -1, face: where its wall's outside face is,
+                            #  across: the other two axes, low and high: the opening's corners along them}
 var drawn := {}             # what was drawn last frame: room name -> true for a whole room, and "door <i> <room>" for a doorway
 var awake := {}             # room name -> true while its things are working
 var _of := {}               # room name -> indices of its portals
 var _windows_of := {}       # room name -> indices of its windows
-var _outer := {}            # room name -> the 8 corners of its box with its outside walls: what a window can see of it
+var _outer := {}            # room name -> its box with its outside walls: what a window can see of it
 var _nodes: Array[VisualInstance3D] = []   # everything a room draws, each switched on and off by its render layers
 var _layers := PackedInt32Array()          # each one's own layers, to give back when it is drawn
 var _wants := PackedInt32Array()           # how many of the things being drawn now (rooms, doorways) want it
@@ -59,12 +69,15 @@ var _to_hide := PackedInt32Array()         # what nothing wants any more, to put
 var _hide_from := PackedInt32Array()       # the frame each of those went out of view
 var _hide_at := 0                          # how far along _to_hide the putting away has got
 var _groups := {}           # "room <name>" or "door <i> <room>" -> indices into _nodes
-var _loose := []            # things you can carry: {carried, nodes, home, at, moved, doors, shown}. They are drawn by where they are now
+var _loose := []            # things that can leave their room: {thing, nodes, home, at, moved, doors, shown, flying, last}. They are drawn by where they are now
+var _entry_of := {}         # such a thing -> its entry in _loose
+var _flying := []           # the entries of things in a hand or on the move: they wake the rooms they are in
 var _workers := {}          # room name -> its holdables and buttons, which rest with it
 var _scenes := {}           # room name -> the nodes it draws (its scene, its outlines, its behaviours)
 var _seen := {}             # this frame's look: room -> true
 var _doorways := {}         # this frame's look: "door <i> <room>" -> true
 var _explored := {}         # room (or "window <i>") -> the views already looked through into it (or out of it) this frame
+var _eye := Vector3.ZERO    # this frame's eye
 
 
 # A room's nodes, as House loads it: everything under them that draws belongs to the room.
@@ -84,7 +97,7 @@ func begin(layout: Dictionary, main: Node) -> void:
 		rooms[room] = AABB(_point(b[0]), _point(b[1]) - _point(b[0]))
 		_of[room] = []
 		_windows_of[room] = []
-		_outer[room] = _corners(rooms[room].grow(WALLS))
+		_outer[room] = rooms[room].grow(WALLS)
 	for p: Dictionary in layout.portals:
 		if not (rooms.has(p.rooms[0]) and rooms.has(p.rooms[1])):
 			continue
@@ -104,8 +117,11 @@ func begin(layout: Dictionary, main: Node) -> void:
 		var axis := 0 if box.size.x < box.size.z else 2   # the thin way: through the wall
 		var out := 1 if box.get_center()[axis] > rooms[w.room].get_center()[axis] else -1
 		var face: float = box.end[axis] if out > 0 else box.position[axis]
+		var across := Vector2i(1, 2) if axis == 0 else Vector2i(0, 1)
+		var low := Vector2(box.position[across.x], box.position[across.y]) - Vector2.ONE * EYES
+		var high := Vector2(box.end[across.x], box.end[across.y]) + Vector2.ONE * EYES
 		_windows_of[w.room].append(windows.size())
-		windows.append({"room": w.room, "corners": _corners(box), "axis": axis, "out": out, "face": face})
+		windows.append({"room": w.room, "corners": _corners(box), "axis": axis, "out": out, "face": face, "across": across, "low": low, "high": high})
 	_sort_nodes()
 	on = true
 
@@ -122,39 +138,41 @@ static func _corners(box: AABB) -> Array:
 
 
 # Who draws what. Each room draws what is under its nodes. A door is drawn with either room it opens
-# into. A doorway (one room's side of a portal) draws that room's things that reach into it. Things you
-# can carry are kept apart (_loose), and what a behaviour makes to carry is always drawn: both can
-# leave their room.
+# into. A doorway (one room's side of a portal) draws that room's things that reach into it. Things
+# that can leave their room (Holdable.roams: loose things, rags) are kept apart (_loose). Those a room
+# put there are drawn with the room they lie in now; those a behaviour made (a record, a torn piece of
+# paper) are always drawn.
 func _sort_nodes() -> void:
-	var carried_looks := {}   # instance id -> its loose entry, or null for always drawn
+	var roaming := {}   # instance id of each thing that draws a roaming thing -> true
 	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
-		if not h is Carried:
+		if not h.roams():
 			continue
-		var looks: Node3D = h.looks if h.looks else h.body
+		var looks: Node3D = h.seen()
 		var home := ""
 		for room: String in rooms:
-			if h.looks and _scenes[room][0].is_ancestor_of(h.looks):
+			if _scenes[room][0].is_ancestor_of(looks):
 				home = room
-		var entry := {"carried": h, "nodes": PackedInt32Array(), "home": home, "at": home, "moved": false, "doors": [], "shown": true} if home else {}
+		var entry := {"thing": h, "nodes": PackedInt32Array(), "home": home, "at": home, "moved": false, "doors": [], "shown": true, "flying": false, "last": Vector3.ZERO}
 		for vi in _visuals(looks):
-			carried_looks[vi.get_instance_id()] = entry
-			if entry:
+			roaming[vi.get_instance_id()] = true
+			if home:   # a behaviour's own things are always drawn, so they need no list
 				entry.nodes.append(_index(vi))
-		if entry:
-			_loose.append(entry)
-			h.taken.connect(_carried_off.bind(entry))
-			h.hit.connect(func(_by: Node3D, _at: Vector3, _speed: float): _carried_off(null, entry))
+		_loose.append(entry)
+		_entry_of[h] = entry
+		h.taken.connect(_carried_off.bind(entry))
+		h.hit.connect(func(_by: Node3D, _at: Vector3, _speed: float): _carried_off(null, entry))
+		if h is Carried:   # a loose thing's body says when it falls asleep or wakes
 			h.body.sleeping_state_changed.connect(_carried_rests.bind(entry))
 	for room: String in rooms:
 		var mine := PackedInt32Array()
 		for top: Node in _scenes[room]:
 			for vi in _visuals(top):
-				if not carried_looks.has(vi.get_instance_id()):
+				if not roaming.has(vi.get_instance_id()):
 					mine.append(_index(vi))
 		_groups["room " + room] = mine
 		var workers := []
 		for h in get_tree().get_nodes_in_group(Holdable.GROUP) + get_tree().get_nodes_in_group(PushButton.GROUP):
-			var anchor: Node = h.looks if h is Carried and h.looks else h
+			var anchor: Node = h.seen() if h is Holdable and h.roams() else h   # a loose thing's body lives outside its room; what you see of it is in it
 			if _scenes[room][0].is_ancestor_of(anchor):
 				workers.append(h)
 		_workers[room] = workers
@@ -231,6 +249,7 @@ func _process(_dt: float) -> void:
 		return
 	look(camera)
 	_draw()
+	_settle_flying()
 	_rest(camera)
 
 
@@ -241,6 +260,7 @@ func look(camera: Camera3D) -> void:
 	_doorways.clear()
 	_explored.clear()
 	var eye := camera.global_transform
+	_eye = eye.origin
 	var start := rooms_at(eye.origin)
 	if start.is_empty():
 		for room: String in rooms:
@@ -287,7 +307,8 @@ func _look_through(room: String, view: Rect2, came: int, deep: int, to_view: Tra
 
 
 # Out through a window: the rooms whose outside walls are in this view, out beyond the window's wall,
-# are drawn.
+# are drawn. Only the part of each room's box beyond the plane of that wall is measured, and only if
+# it lines up with the window's opening as the eye sees it (_lines_up).
 func _look_out(i: int, view: Rect2, to_view: Transform3D) -> void:
 	var window: Dictionary = windows[i]
 	var tried: Array = _explored.get("window %d" % i, [])
@@ -299,10 +320,40 @@ func _look_out(i: int, view: Rect2, to_view: Transform3D) -> void:
 	for room: String in rooms:
 		if _seen.has(room) or room == window.room:
 			continue
-		var outer: AABB = rooms[room].grow(WALLS)
-		var beyond: bool = outer.end[axis] > window.face if window.out > 0 else outer.position[axis] < window.face
-		if beyond and _through(_outer[room], view, to_view).size.x >= 0.0:
+		# Only the part of the room's box out beyond the window's wall can be seen through the window.
+		# The rest is cut off before it is measured: a box reaching under or over the eye, or round
+		# beside it, would otherwise cover most of the view, and draw rooms that can't be seen.
+		var outer: AABB = _outer[room]
+		var near: float = maxf(outer.position[axis], window.face) if window.out > 0 else outer.position[axis]
+		var far: float = outer.end[axis] if window.out > 0 else minf(outer.end[axis], window.face)
+		if far <= near:   # none of it is out beyond the wall
+			continue
+		outer.position[axis] = near
+		outer.size[axis] = far - near
+		if _lines_up(window, outer) and _through(_corners(outer), view, to_view).size.x >= 0.0:
 			_seen[room] = true
+
+
+# Whether any of `box` (all of it out beyond the window's wall) can be seen from the eye through the
+# window's opening. Each corner is brought straight in toward the eye until it meets the wall's
+# outside face; if the patch they cover there misses the opening, none of the box shows through it.
+# An eye out at the wall or past it (leaning out) sees everything.
+func _lines_up(window: Dictionary, box: AABB) -> bool:
+	var axis: int = window.axis
+	var face: float = window.face
+	var behind: float = (face - _eye[axis]) * window.out   # how far the eye is inside the wall's outside face
+	if behind <= 0.0:
+		return true
+	var across: Vector2i = window.across
+	var low := Vector2(INF, INF)
+	var high := -low
+	for i in 8:
+		var corner := box.get_endpoint(i)
+		var at := _eye + (corner - _eye) * ((face - _eye[axis]) / (corner[axis] - _eye[axis]))
+		var flat := Vector2(at[across.x], at[across.y])
+		low = low.min(flat)
+		high = high.max(flat)
+	return low.x < window.high.x and high.x > window.low.x and low.y < window.high.y and high.y > window.low.y
 
 
 # How much of `view` a box covers, in the camera's view (as tangents). A size below zero: none.
@@ -410,8 +461,8 @@ func settle() -> void:
 		_rest(camera, rooms.size())
 
 
-# A thing you can carry is drawn with the room it lies in: its own room until it is first moved. In a
-# hand, flying or rolling, it is always drawn, and so is anything riding on it.
+# A thing that can leave its room is drawn with the room it lies in: its own room until it is first
+# moved. In a hand, flying or rolling, it is always drawn, and so is anything riding on it.
 func _show_loose(entry: Dictionary) -> void:
 	var show: bool = entry.at == "" or drawn.has("room " + entry.at) or (not entry.moved and entry.doors.any(func(d: String) -> bool: return drawn.has(d)))
 	if show == entry.shown:   # as it is already
@@ -422,31 +473,59 @@ func _show_loose(entry: Dictionary) -> void:
 			_nodes[n].layers = _layers[n] if show else 0
 
 
+# Taken, or struck: it is on the move.
 func _carried_off(_hand, entry: Dictionary) -> void:
-	_loose_at(entry, "", true)
+	_loose_at(entry, "", true, true)
 
 
+# A loose thing's body fell asleep, or woke. It wakes when anything sets it moving, even with no hand
+# or strike: so a thing in a resting room starts working again the moment it flies (_rest_quietly).
+# A thing held still in a hand may fall asleep too: it is still in the hand, so still on the move.
 func _carried_rests(entry: Dictionary) -> void:
-	var body: RigidBody3D = entry.carried.body
-	_loose_at(entry, _room_of(body.global_position) if body.sleeping else "", true)
+	var body: RigidBody3D = entry.thing.body
+	var still: bool = body.sleeping and entry.thing.holder == null
+	_loose_at(entry, _room_of(body.global_position) if still else "", true, not still)
 
 
-func _loose_at(entry: Dictionary, room: String, moved: bool) -> void:
+# It lies in `room` now, or in no room (""): in a doorway, or on the move (`flying`).
+func _loose_at(entry: Dictionary, room: String, moved: bool, flying := false) -> void:
 	entry.at = room
 	entry.moved = entry.moved or moved
-	if entry.moved and entry.carried.process_mode == Node.PROCESS_MODE_DISABLED:   # moved things never rest with a room
-		entry.carried.process_mode = Node.PROCESS_MODE_INHERIT
+	if flying and not entry.flying:
+		entry.last = entry.thing.where()
+		_flying.append(entry)
+	elif not flying and entry.flying:
+		_flying.erase(entry)
+	entry.flying = flying
+	if entry.moved and entry.thing.process_mode == Node.PROCESS_MODE_DISABLED:   # moved things never rest with a room
+		entry.thing.process_mode = Node.PROCESS_MODE_INHERIT
 	_show_loose(entry)
-	for rider: Carried in entry.carried.riders:
-		for other: Dictionary in _loose:
-			if other.carried == rider and rider.seat == entry.carried:
-				_loose_at(other, "" if room == "" else _room_of(rider.body.global_position), moved)
+	if entry.thing is Carried:
+		for rider: Carried in entry.thing.riders:
+			if rider.seat == entry.thing and _entry_of.has(rider):
+				_loose_at(_entry_of[rider], "" if room == "" else _room_of(rider.body.global_position), moved, flying)
+
+
+# Things on the move are looked at every few frames: one that has come to rest is drawn with the room
+# it lies in from then on. A rag has no body to say it has fallen asleep, so this is how it is known.
+func _settle_flying() -> void:
+	if _flying.is_empty() or Engine.get_process_frames() % SETTLE_EVERY != 0:
+		return
+	for entry: Dictionary in _flying.duplicate():
+		var thing: Holdable = entry.thing
+		var now := thing.where()
+		if thing.lies_still() and now.distance_to(entry.last) < STILL:
+			_loose_at(entry, _room_of(now), false)
+		else:
+			entry.last = now
 
 
 # The room a resting thing lies in: well inside one, not in a doorway. "" for none: then it is always drawn.
+# It is measured 10 cm higher than it is, so a thing lying flat on the floor (a rag, a tape measure)
+# counts as inside its room, not under it.
 func _room_of(point: Vector3) -> String:
 	for room: String in rooms:
-		if rooms[room].grow(-0.1).has_point(point):
+		if rooms[room].grow(-0.1).has_point(point + Vector3(0, 0.1, 0)):
 			for p: Dictionary in portals:
 				if p.box.grow(0.3).has_point(point):
 					return ""
@@ -459,12 +538,21 @@ func tidy() -> void:
 	for entry: Dictionary in _loose:
 		entry.at = entry.home
 		entry.moved = false
+		entry.flying = false
 		_show_loose(entry)
+	_flying.clear()
 	_adopt.call_deferred()
 
 
-# What a room made afresh (a cloth is rehung by making it again) is drawn with its room too.
+# What a room made afresh (a cloth is rehung by making it again) is drawn with its room too. A rag
+# made afresh is drawn as its entry says, wherever its room is.
 func _adopt() -> void:
+	for entry: Dictionary in _loose:   # forget what is gone
+		var kept := PackedInt32Array()
+		for n in entry.nodes:
+			if is_instance_valid(_nodes[n]):
+				kept.append(n)
+		entry.nodes = kept
 	for room: String in rooms:
 		for vi in _visuals(_scenes[room][0]):
 			if vi.has_meta("room_view"):
@@ -472,6 +560,13 @@ func _adopt() -> void:
 			var n := _index(vi)
 			_wants.append(0)
 			_shown.append(1)
+			var owner = vi.get_meta("holdable") if vi.has_meta("holdable") else null
+			if owner and _entry_of.has(owner):
+				var entry: Dictionary = _entry_of[owner]
+				entry.nodes.append(n)
+				vi.layers = _layers[n] if entry.shown else 0
+				_shown[n] = 0   # its entry, not its room, switches it
+				continue
 			_groups["room " + room].append(n)
 			if drawn.has("room " + room):
 				_wants[n] = 1
@@ -480,9 +575,9 @@ func _adopt() -> void:
 				_shown[n] = 0
 
 
-# The rooms that are drawn, that the eye or a hand is in, and those next to them, are awake; the rest
-# rest, at most `most_resting` of them this frame. A test's fingertips (PushButton.fake_tips) count as
-# a hand.
+# The rooms that are drawn, that the eye or a hand is in, and those next to them, are awake; and the
+# rooms a thing in flight is in or is about to fly into. The rest rest, at most `most_resting` of them
+# this frame. A test's fingertips (PushButton.fake_tips) count as a hand.
 func _rest(camera: Camera3D, most_resting := 1) -> void:
 	var points := [camera.global_position]
 	if app:
@@ -499,6 +594,11 @@ func _rest(camera: Camera3D, most_resting := 1) -> void:
 			want[room] = true
 			for other: String in neighbours(room):
 				want[other] = true
+	for entry: Dictionary in _flying:   # so a button struck by a thrown thing works, in a room nobody is near
+		var thing: Holdable = entry.thing
+		for point: Vector3 in [thing.where(), thing.heading(AHEAD)]:
+			for room: String in rooms_at(point):
+				want[room] = true
 	var moved := {}   # things that have been moved never rest
 	for room: String in rooms:
 		var up := want.has(room) and not awake.has(room)   # all that should be awake wakes now
@@ -509,7 +609,7 @@ func _rest(camera: Camera3D, most_resting := 1) -> void:
 			moved[null] = true
 			for entry: Dictionary in _loose:
 				if entry.moved:
-					moved[entry.carried] = true
+					moved[entry.thing] = true
 		_wake(room, up, moved)
 		if down:
 			most_resting -= 1
@@ -523,3 +623,13 @@ func _wake(room: String, up: bool, moved: Dictionary) -> void:
 	for worker: Node in _workers[room]:
 		if not moved.has(worker):
 			worker.process_mode = Node.PROCESS_MODE_INHERIT if up else Node.PROCESS_MODE_DISABLED
+			if not up and worker is Carried:
+				_rest_quietly(worker)
+
+
+# A loose thing in a resting room does no work, so it can't notice being set moving. Its body is told
+# it is asleep (it lies still, frozen where the room put it, so nothing changes). Then anything that
+# sets it moving wakes the body, the body says so, and it starts working again (_carried_rests).
+func _rest_quietly(thing: Carried) -> void:
+	if not thing.body.sleeping and thing.lies_still():
+		thing.body.sleeping = true
