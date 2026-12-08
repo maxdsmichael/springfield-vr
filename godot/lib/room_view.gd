@@ -521,11 +521,12 @@ func _settle_flying() -> void:
 
 
 # The room a resting thing lies in: well inside one, not in a doorway. "" for none: then it is always drawn.
-# It is measured 10 cm higher than it is, so a thing lying flat on the floor (a rag, a tape measure)
-# counts as inside its room, not under it.
+# It is measured 15 cm higher than it is, so a thing lying flat on the floor (a rag, a tape measure)
+# counts as inside its room, not under it: the room's box is shrunk by 10 cm, and a soft rag can rest a
+# hair below the floor, so lifting it by exactly 10 cm left it, now and then, in no room (always drawn).
 func _room_of(point: Vector3) -> String:
 	for room: String in rooms:
-		if rooms[room].grow(-0.1).has_point(point + Vector3(0, 0.1, 0)):
+		if rooms[room].grow(-0.1).has_point(point + Vector3(0, 0.15, 0)):
 			for p: Dictionary in portals:
 				if p.box.grow(0.3).has_point(point):
 					return ""

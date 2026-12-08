@@ -814,6 +814,7 @@ func _room_view() -> void:
 	var lies: Vector3 = rag.where()
 	check("let go, it lies on the front hall's floor (%s)" % lies, view.rooms["front-hall"].has_point(lies + Vector3(0, 0.05, 0)) and lies.y < 0.2)
 	check("and is drawn with the front hall, while that is in view", view.drawn.has("room front-hall") and rag.soft.layers != 0)
+	check("a thing a hair below the front hall's floor still lies in the front hall", view._room_of(Vector3(lies.x, -0.001, lies.z)) == "front-hall")
 	camera.look_at_from_position(at.call(13.0, 0.5, 1.6), at.call(15.0, 0.5, 1.2))
 	await _frames(3)
 	view.settle()
