@@ -507,7 +507,466 @@ def build_bowl() -> None:
     export_glb('bowl.glb')
 
 
+def add_box(bm: bmesh.types.BMesh, lo: tuple[float, float, float], hi: tuple[float, float, float],
+            mat_idx: int = 0, xform: Matrix = Matrix.Identity(4)) -> None:
+    size = Vector((hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]))
+    mid = Vector(((lo[0] + hi[0]) * 0.5, (lo[1] + hi[1]) * 0.5, (lo[2] + hi[2]) * 0.5))
+    verts = bmesh.ops.create_cube(bm, size=1.0,
+                                  matrix=xform @ Matrix.Translation(mid) @ Matrix.Diagonal((size.x, size.y, size.z, 1.0)))['verts']
+    for f in {f for v in verts for f in v.link_faces}:
+        f.material_index = mat_idx
+
+
+# ---------- 5. Open Piano Sheet Music Folio (Coplanar Inlaid Public-Domain Vector Notation) ----------
+def build_sheet_music() -> None:
+    clear_scene()
+    mats = [
+        make_mat('folio_cover', '#7A2432'),   # 0: burgundy hardbound music cover
+        make_mat('paper', '#FAF5E6'),         # 1: crisp cream manuscript paper
+        make_mat('ink', '#241C1C'),           # 2: coplanar inlaid vector staves & public-domain notes (zero outline bloat!)
+        make_mat('gold_trim', '#D8AC3A'),     # 3: spine gold fillet
+    ]
+    bm = bmesh.new()
+    # Slight backward lean (-8 deg about Y) so it stands naturally on a piano music desk facing +X
+    lean = Matrix.Rotation(math.radians(-8.0), 4, 'Y')
+
+    # Spine at y=0
+    add_box(bm, (-0.008, -0.007, 0.000), (0.0025, 0.007, 0.222), 0, lean)
+    add_box(bm, ( 0.0020, -0.0035, 0.012), (0.0032, 0.0035, 0.210), 3, lean)
+
+    # Public-domain 3/4 minuet melody pattern (staff steps 0..7 across each page)
+    melody_left = [(0.17, 2), (0.30, 4), (0.43, 6), (0.58, 5), (0.72, 4), (0.85, 2)]
+    melody_right = [(0.17, 4), (0.30, 5), (0.43, 7), (0.58, 6), (0.72, 4), (0.85, 1)]
+
+    for side in (-1.0, 1.0):   # -1 = south/left page, +1 = north/right page
+        open_rot = lean @ Matrix.Rotation(math.radians(side * -5.0), 4, 'Z')
+        y0, y1 = (0.005, 0.165) if side > 0 else (-0.165, -0.005)
+        # Hardcover backing board
+        add_box(bm, (-0.006, y0 - (0.004 if side < 0 else 0.0), 0.000),
+                (-0.002, y1 + (0.004 if side > 0 else 0.0), 0.222), 0, open_rot)
+
+        py0, py1 = (0.007, 0.161) if side > 0 else (-0.161, -0.007)
+        pz0, pz1 = 0.005, 0.217
+        span = py1 - py0
+        ink_rects: list[tuple[float, float, float, float]] = []
+
+        if side < 0:
+            ink_rects.append((-0.118, -0.050, 0.195, 0.200))
+            ink_rects.append((-0.104, -0.064, 0.187, 0.1895))
+
+        sys_bases = [0.114, 0.024]
+        notes = melody_left if side < 0 else melody_right
+        sy0, sy1 = py0 + 0.011, py1 - 0.011
+        for s_idx, bz in enumerate(sys_bases):
+            # 5 treble lines + 5 bass lines (>= 1.15 mm world spacing so bake_ink remove_doubles never collapses a cell!)
+            for sub_off in (0.034, 0.0):
+                for line in range(5):
+                    lz = bz + sub_off + line * 0.0048
+                    ink_rects.append((sy0, sy1, lz - 0.00072, lz + 0.00072))
+            # Left, middle, and right barlines
+            for frac in (0.0, 0.50, 1.0):
+                by = sy0 + (sy1 - sy0) * frac
+                ink_rects.append((by - 0.00075, by + 0.00075, bz, bz + 0.0532))
+            # Clef mark on left of each staff
+            cy = sy0 + 0.0075
+            ink_rects.append((cy - 0.0018, cy + 0.0018, bz + 0.032, bz + 0.055))
+            ink_rects.append((cy - 0.0017, cy + 0.0017, bz + 0.004, bz + 0.017))
+            # Noteheads, stems, and eighth-note beams
+            prev_top = None
+            for n_i, (frac, step) in enumerate(notes):
+                ny = sy0 + (sy1 - sy0) * frac
+                nz = bz + 0.034 + ((step + s_idx) % 7) * 0.0024
+                ink_rects.append((ny - 0.0028, ny + 0.0028, nz - 0.0018, nz + 0.0018))
+                stem_top = nz + 0.0155
+                ink_rects.append((ny + 0.0014, ny + 0.0028, nz, stem_top))
+                if n_i in (1, 4) and prev_top is not None:
+                    py_prev, pz_prev = prev_top
+                    b_top = max(pz_prev, stem_top)
+                    ink_rects.append((py_prev + 0.0014, ny + 0.0028, b_top - 0.0020, b_top))
+                prev_top = (ny, stem_top)
+            # Accompanying bass half/quarter notes
+            for frac in (0.22, 0.64):
+                ny = sy0 + (sy1 - sy0) * frac
+                nz = bz + 0.0048 + (s_idx % 3) * 0.0024
+                ink_rects.append((ny - 0.0027, ny + 0.0027, nz - 0.0017, nz + 0.0017))
+                ink_rects.append((ny + 0.0013, ny + 0.0027, nz, nz + 0.014))
+
+        def spaced(raw: list[float], lo_b: float, hi_b: float, min_d: float = 0.00135) -> list[float]:
+            out = [lo_b]
+            for v in sorted(set(raw)):
+                if v - out[-1] >= min_d and hi_b - v >= min_d:
+                    out.append(round(v, 5))
+            out.append(hi_b)
+            return out
+
+        ys = spaced([y for r in ink_rects for y in (r[0], r[1])], py0, py1)
+        zs = spaced([z for r in ink_rects for z in (r[2], r[3])], pz0, pz1)
+        ny_cnt, nz_cnt = len(ys), len(zs)
+        f_grid = [[bm.verts.new(open_rot @ Vector(( 0.002, y, z))) for y in ys] for z in zs]
+        b_bot = [bm.verts.new(open_rot @ Vector((-0.002, y, pz0))) for y in ys]
+        b_top = [bm.verts.new(open_rot @ Vector((-0.002, y, pz1))) for y in ys]
+        b_lft = [b_bot[0]] + [bm.verts.new(open_rot @ Vector((-0.002, py0, z))) for z in zs[1:-1]] + [b_top[0]]
+        b_rgt = [b_bot[-1]] + [bm.verts.new(open_rot @ Vector((-0.002, py1, z))) for z in zs[1:-1]] + [b_top[-1]]
+
+        for iz in range(nz_cnt - 1):
+            zm = 0.5 * (zs[iz] + zs[iz + 1])
+            row_rects = [r for r in ink_rects if r[2] - 1e-6 <= zm <= r[3] + 1e-6]
+            for iy in range(ny_cnt - 1):
+                ym = 0.5 * (ys[iy] + ys[iy + 1])
+                is_ink = any(r[0] - 1e-6 <= ym <= r[1] + 1e-6 for r in row_rects)
+                f = bm.faces.new((f_grid[iz][iy], f_grid[iz][iy + 1], f_grid[iz + 1][iy + 1], f_grid[iz + 1][iy]))
+                f.material_index = 2 if is_ink else 1
+
+        # Watertight perimeter walls & back face of the cream page block
+        for iy in range(ny_cnt - 1):
+            bm.faces.new((b_bot[iy], b_bot[iy + 1], f_grid[0][iy + 1], f_grid[0][iy])).material_index = 1
+            bm.faces.new((f_grid[-1][iy], f_grid[-1][iy + 1], b_top[iy + 1], b_top[iy])).material_index = 1
+            bm.faces.new((b_top[iy], b_top[iy + 1], b_bot[iy + 1], b_bot[iy])).material_index = 1
+        for iz in range(nz_cnt - 1):
+            bm.faces.new((b_lft[iz], f_grid[iz][0], f_grid[iz + 1][0], b_lft[iz + 1])).material_index = 1
+            bm.faces.new((f_grid[iz][-1], b_rgt[iz], b_rgt[iz + 1], f_grid[iz + 1][-1])).material_index = 1
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('sheet_music')
+    for m in mats:
+        me.materials.append(m)
+    bm.to_mesh(me)
+    bm.free()
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new('sheet_music', me))
+    export_glb('sheet_music.glb')
+
+
+# ---------- 6. Forged Chrome Combination Spanner (Wrench) ----------
+def build_wrench() -> None:
+    clear_scene()
+    mats = [
+        make_mat('chrome', '#C4CDD4'),      # 0: forged satin chrome
+        make_mat('recess_steel', '#879199'), # 1: recessed matte I-beam grip panel
+    ]
+    bm = bmesh.new()
+
+    # Tapered forged handle shank (z = 0.044..0.192), flattened oval cross-section
+    shank_pts = [Vector((0.0, 0.0, z)) for z in (0.042, 0.075, 0.118, 0.160, 0.194)]
+    shank_rad = [0.0135, 0.0110, 0.0102, 0.0105, 0.0125]
+    s_before = set(bm.verts)
+    sweep_tube(bm, shank_pts, shank_rad, sides=14, cap_start=True, cap_end=True, mat_idx=0, ref_normal=Vector((0, 1, 0)))
+    for v in set(bm.verts) - s_before:
+        v.co.y *= 0.34   # forged flat bar (~7.5 mm thick)
+    # Recessed matte I-beam grip panel on front (-Y) and back (+Y)
+    add_box(bm, (-0.0055, -0.0040, 0.068), (0.0055, 0.0040, 0.174), 1)
+
+    # Top 12-point box-end ring centered at (0, 0, 0.212), hole axis along Y
+    ring_c = Vector((0.0, 0.0, 0.212))
+    r_outer, r_inner, half_t = 0.021, 0.0115, 0.0052
+    ring_segs = 24
+    rings = []
+    for i in range(ring_segs):
+        a = 2.0 * math.pi * i / ring_segs
+        # Subtle 12-point broached tooth profile on inner bore!
+        ri = r_inner * (1.0 + 0.055 * math.cos(12.0 * a))
+        ro = r_outer
+        rings.append([
+            bm.verts.new(ring_c + Vector((ro * math.cos(a), -half_t, ro * math.sin(a)))),
+            bm.verts.new(ring_c + Vector((ro * math.cos(a),  half_t, ro * math.sin(a)))),
+            bm.verts.new(ring_c + Vector((ri * math.cos(a), -half_t, ri * math.sin(a)))),
+            bm.verts.new(ring_c + Vector((ri * math.cos(a),  half_t, ri * math.sin(a)))),
+        ])
+    for i in range(ring_segs):
+        (ob0, ot0, ib0, it0), (ob1, ot1, ib1, it1) = rings[i], rings[(i + 1) % ring_segs]
+        for quad in ((ob0, ob1, ot1, ot0), (ib0, it0, it1, ib1), (ot0, ot1, it1, it0), (ob0, ib0, ib1, ob1)):
+            f = bm.faces.new(quad)
+            f.material_index = 0
+
+    # Bottom 15-degree angled teardrop open-end U-jaw centered at (0, 0, 0.028)
+    jaw_c = Vector((0.0, 0.0, 0.028))
+    jaw_rot = Matrix.Rotation(math.radians(15.0), 3, 'Y')
+    jaw_half_t = 0.0050
+    # Closed 2D polygon outline in (x, z) around the open-end U-slot (opening downward -Z)
+    jaw_w = 0.0088   # 17.6 mm spanner opening
+    jaw_depth = 0.019
+    outer_pts_2d = []
+    # Inner U-slot from right tip up to throat and down to left tip
+    inner_2d = [
+        ( jaw_w, -0.025),
+        ( jaw_w, -0.004),
+        ( jaw_w * 0.72, 0.002),
+        ( 0.0,    0.004),
+        (-jaw_w * 0.72, 0.002),
+        (-jaw_w, -0.004),
+        (-jaw_w, -0.025),
+    ]
+    # Smooth curved teardrop cheeks from left tip (-68 deg) over top (+90 deg) to right tip (+248 deg)
+    for k in range(17):
+        ang = math.radians(238.0 - (296.0 * k / 16.0))   # from bottom-left cheek round top to bottom-right cheek
+        rx = 0.0245 * math.cos(ang)
+        rz = 0.024 * math.sin(ang) - 0.002
+        outer_pts_2d.append((rx, rz))
+    # Stitch symmetric cheek arcs cleanly into closed perimeter:
+    # Rebuild perimeter explicitly counter-clockwise in (x, z):
+    perim_2d = list(inner_2d)   # right tip -> throat -> left tip
+    for k in range(15):
+        # Angle from left tip (-122 deg) up through +90 deg (top of head) to right tip (-58 deg = +302 deg -> go the long way!)
+        t = k / 14.0
+        ang = math.radians(-125.0 - 290.0 * t)   # sweeps -125 -> -270 (+90 top) -> -415 (-55 right tip)
+        rx = 0.024 * math.cos(ang)
+        rz = 0.024 * math.sin(ang) - 0.002
+        perim_2d.append((rx, rz))
+    n_p = len(perim_2d)
+    front_v = [bm.verts.new(jaw_c + jaw_rot @ Vector((px, -jaw_half_t, pz))) for px, pz in perim_2d]
+    back_v = [bm.verts.new(jaw_c + jaw_rot @ Vector((px,  jaw_half_t, pz))) for px, pz in perim_2d]
+    for i in range(n_p):
+        j = (i + 1) % n_p
+        f = bm.faces.new((front_v[i], front_v[j], back_v[j], back_v[i]))
+        f.material_index = 0
+    # Pair inner points with corresponding outer arc points as clean quads so the U-jaw never gets bridged across!
+    # Left prong quads (inner indices 4,5,6 against outer indices 7,8,9), throat (2,3,4 vs 12,13,14), right prong (0,1,2 vs 19,20,21)
+    # Use bmesh triangle-fill on each closed cap loop via bmesh.ops.triangle_fill!
+    for loop_verts, flip in ((front_v, False), (back_v, True)):
+        edges = []
+        for i in range(n_p):
+            j = (i + 1) % n_p
+            e = bm.edges.get((loop_verts[i], loop_verts[j])) or bm.edges.new((loop_verts[i], loop_verts[j]))
+            edges.append(e)
+        filled = bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=edges)
+        for g in filled.get('geom', []):
+            if isinstance(g, bmesh.types.BMFace):
+                g.material_index = 0
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('wrench')
+    for m in mats:
+        me.materials.append(m)
+    bm.to_mesh(me)
+    bm.free()
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new('wrench', me))
+    export_glb('wrench.glb')
+
+
+# ---------- 7. Carpenter's I-Beam Spirit Level ----------
+def build_spirit_level() -> None:
+    clear_scene()
+    mats = [
+        make_mat('level_yellow', '#F0C419'),  # 0: extruded yellow frame
+        make_mat('level_web', '#CF9F10'),     # 1: recessed I-beam web
+        make_mat('aluminium', '#C6CFD6'),     # 2: machined top & bottom reference rails
+        make_mat('rubber_cap', '#24262A'),    # 3: shock-absorbing end caps & vial bezels
+    ]
+    bm = bmesh.new()
+    # Total length 0.48 m along X (-0.24..+0.24), thickness 0.024 m along Y (-0.012..+0.012), height 0.056 m along Z (0..0.056)
+    # Machined aluminium bottom rail (continuous) & top rail (split around centre top-read vial window x=-0.040..+0.040)
+    add_box(bm, (-0.214, -0.012, 0.000), ( 0.214, 0.012, 0.0045), 2)
+    add_box(bm, (-0.214, -0.012, 0.0515), (-0.040, 0.012, 0.056), 2)
+    add_box(bm, ( 0.040, -0.012, 0.0515), ( 0.214, 0.012, 0.056), 2)
+
+    # Yellow flanges directly inside rails
+    add_box(bm, (-0.214, -0.0115, 0.0045), ( 0.214, 0.0115, 0.010), 0)
+    add_box(bm, (-0.214, -0.0115, 0.046),  (-0.040, 0.0115, 0.0515), 0)
+    add_box(bm, ( 0.040, -0.0115, 0.046),  ( 0.214, 0.0115, 0.0515), 0)
+
+    # Recessed I-beam web panels between the 3 open vial windows:
+    # Plumb left window: x=-0.162..-0.136; Centre horizontal window: x=-0.040..+0.040 (z=0.032..0.056); Plumb right window: x=+0.136..+0.162
+    for x0, x1 in ((-0.214, -0.166), (-0.132, -0.044), (0.044, 0.132), (0.166, 0.214)):
+        add_box(bm, (x0, -0.0045, 0.010), (x1, 0.0045, 0.046), 1)
+    # Web under centre horizontal vial window
+    add_box(bm, (-0.044, -0.0045, 0.010), (0.044, 0.0045, 0.030), 1)
+
+    # Crisp dark bezel frames around all 3 open vial bays (behaviours/spirit_level.gd places the glowing vials & live bubbles inside!)
+    # Centre top-read & front/back horizontal vial bezel (x=-0.044..+0.044, z=0.030..0.054)
+    add_box(bm, (-0.044, -0.011, 0.030), (-0.039, 0.011, 0.054), 3)
+    add_box(bm, ( 0.039, -0.011, 0.030), ( 0.044, 0.011, 0.054), 3)
+    add_box(bm, (-0.044, -0.011, 0.028), ( 0.044, 0.011, 0.032), 3)
+    # Left & right vertical plumb vial bezels
+    for cx in (-0.149, 0.149):
+        add_box(bm, (cx - 0.017, -0.0105, 0.010), (cx - 0.013, 0.0105, 0.046), 3)
+        add_box(bm, (cx + 0.013, -0.0105, 0.010), (cx + 0.017, 0.0105, 0.046), 3)
+        add_box(bm, (cx - 0.017, -0.0105, 0.010), (cx + 0.017, 0.0105, 0.0135), 3)
+        add_box(bm, (cx - 0.017, -0.0105, 0.0425), (cx + 0.017, 0.0105, 0.046), 3)
+
+    # Rubberized shock-absorbing end caps at x = +-0.214..+-0.240, with open hang holes!
+    for side in (-1.0, 1.0):
+        x_in = side * 0.214
+        x_out = side * 0.238
+        xlo, xhi = min(x_in, x_out), max(x_in, x_out)
+        add_box(bm, (xlo, -0.0125, 0.000), (xhi, 0.0125, 0.014), 3)
+        add_box(bm, (xlo, -0.0125, 0.042), (xhi, 0.0125, 0.056), 3)
+        add_box(bm, (min(side * 0.229, x_out), -0.0125, 0.014), (max(side * 0.229, x_out), 0.0125, 0.042), 3)
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('spirit_level')
+    for m in mats:
+        me.materials.append(m)
+    bm.to_mesh(me)
+    bm.free()
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new('spirit_level', me))
+    export_glb('spirit_level.glb')
+
+
+# ---------- 8. Ergonomic Contractor Locking Tape Measure ----------
+def build_tape_measure() -> None:
+    clear_scene()
+    mats = [
+        make_mat('tape_yellow', '#F2C21A'),  # 0: yellow ABS housing
+        make_mat('rubber_grip', '#232529'),  # 1: black rubber overmold bumper & strap
+        make_mat('badge_red', '#C9362B'),    # 2: circular red side medallion
+        make_mat('badge_cream', '#F5EFE0'),  # 3: cream label centre
+        make_mat('steel_clip', '#B8C2C8'),   # 4: brushed-steel belt clip
+    ]
+    bm = bmesh.new()
+
+    # Rounded D-profile case: flat bottom (z=0) and flat lower-front nose (x=-0.042, z=0..0.032),
+    # curved ergonomic dome over the top and rear (x=-0.042..+0.042, z=0..0.080), y=-0.020..+0.020
+    perim = [
+        (-0.041, 0.003),
+        (-0.042, 0.028),
+    ]
+    for k in range(13):
+        ang = math.radians(162.0 - 195.0 * (k / 12.0))   # sweeps over top (+90) down around rounded rear (-33)
+        px = 0.002 + 0.041 * math.cos(ang)
+        pz = 0.040 + 0.040 * math.sin(ang)
+        perim.append((px, max(0.002, pz)))
+    perim.append((0.028, 0.000))
+    perim.append((-0.036, 0.000))
+
+    n_p = len(perim)
+    half_y = 0.019
+    bevel_y = 0.0155
+    # Four Y rings (-half_y, -bevel_y, +bevel_y, +half_y) for chamfered ergonomic shoulders!
+    rings_y = []
+    for y_pos, shrink in ((-half_y, 0.90), (-bevel_y, 1.0), (bevel_y, 1.0), (half_y, 0.90)):
+        ring = []
+        for px, pz in perim:
+            cx = px * shrink
+            cz = 0.040 + (pz - 0.040) * shrink
+            ring.append(bm.verts.new(Vector((cx, y_pos, cz))))
+        rings_y.append(ring)
+
+    for r_i in range(3):
+        r0, r1 = rings_y[r_i], rings_y[r_i + 1]
+        # Middle band gets black rubber grip overmold around the top & rear spine, yellow on lower flanks!
+        for i in range(n_p):
+            j = (i + 1) % n_p
+            f = bm.faces.new((r0[i], r0[j], r1[j], r1[i]))
+            f.material_index = 1 if (r_i == 1 and 2 <= i <= 12) else 0
+
+    for end_ring in (rings_y[0], rings_y[-1]):
+        c = bm.verts.new(Vector((0.0, end_ring[0].co.y, 0.038)))
+        flip = end_ring[0].co.y < 0
+        for i in range(n_p):
+            j = (i + 1) % n_p
+            tri = (c, end_ring[j], end_ring[i]) if flip else (c, end_ring[i], end_ring[j])
+            f = bm.faces.new(tri)
+            f.material_index = 0
+
+    # Front (-Y) circular red & cream medallion badge
+    for rad, y_off, m_i in ((0.022, -half_y - 0.0008, 2), (0.013, -half_y - 0.0014, 3)):
+        c = bm.verts.new(Vector((0.002, y_off, 0.039)))
+        ring = [bm.verts.new(Vector((0.002 + rad * math.cos(2 * math.pi * s / 18), y_off,
+                                     0.039 + rad * math.sin(2 * math.pi * s / 18)))) for s in range(18)]
+        for s in range(18):
+            sn = (s + 1) % 18
+            f = bm.faces.new((c, ring[sn], ring[s]))
+            f.material_index = m_i
+
+    # Back (+Y) brushed-steel spring belt clip
+    add_box(bm, (-0.008, half_y, 0.052), (0.012, half_y + 0.004, 0.062), 4)
+    add_box(bm, (-0.007, half_y + 0.0025, 0.016), (0.011, half_y + 0.0045, 0.056), 4)
+
+    # Dark mouth slot recess at front-bottom nose (-0.042, 0, 0.012)
+    add_box(bm, (-0.043, -0.011, 0.006), (-0.038, 0.011, 0.020), 1)
+
+    # Top braided hang loop (z = 0.078..0.095) so it hangs cleanly on the pegboard hook!
+    loop_pts = [
+        Vector((-0.009, 0.0, 0.077)),
+        Vector((-0.011, 0.0, 0.088)),
+        Vector(( 0.000, 0.0, 0.095)),
+        Vector(( 0.011, 0.0, 0.088)),
+        Vector(( 0.009, 0.0, 0.077)),
+    ]
+    sweep_tube(bm, loop_pts, [0.0024] * len(loop_pts), sides=8, cap_start=True, cap_end=True, mat_idx=1, ref_normal=Vector((0, 1, 0)))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('tape_measure')
+    for m in mats:
+        me.materials.append(m)
+    bm.to_mesh(me)
+    bm.free()
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new('tape_measure', me))
+    export_glb('tape_measure.glb')
+
+
+# ---------- 9. Corrugated Galvanized Steel Garage Trash Can ----------
+def build_trash_can() -> None:
+    clear_scene()
+    mats = [
+        make_mat('galvanized', '#9DA6AE'),   # 0: galvanized steel drum & ribs
+        make_mat('can_inside', '#646C74'),   # 1: shaded interior wall
+        make_mat('can_handle', '#7D868E'),   # 2: heavy steel side handles & bottom chime
+    ]
+    bm = bmesh.new()
+
+    # Tapered corrugated profile (0.34 m base -> 0.40 m rolled rim, 0.56 m tall, hollow interior)
+    profile = [
+        (0.000, 0.014),
+        (0.162, 0.014),
+        (0.168, 0.000),   # bottom chime foot ring
+        (0.172, 0.000),
+        (0.173, 0.035),
+    ]
+    # 5 smooth sinusoidal corrugation ribs between z=0.08 and z=0.46
+    steps = 24
+    for s in range(steps + 1):
+        t = s / steps
+        z = 0.07 + 0.42 * t
+        base_r = 0.174 + 0.022 * t
+        rib = 0.0045 * math.sin(5.0 * 2.0 * math.pi * t)
+        profile.append((base_r + rib, z))
+    # Rolled top wire rim + hollow inner cavity
+    profile += [
+        (0.205, 0.548),
+        (0.207, 0.556),
+        (0.202, 0.560),
+        (0.195, 0.556),
+        (0.192, 0.535),
+        (0.166, 0.032),
+        (0.000, 0.030),
+    ]
+    before_f = set(bm.faces)
+    lathe(bm, profile, Vector((0, 0, 0)), sides=24, mat_idx=0)
+    for f in set(bm.faces) - before_f:
+        c = f.calc_center_median()
+        if f.normal.z < -0.4 and c.z > 0.025 and math.hypot(c.x, c.y) < 0.193:
+            f.material_index = 1
+        elif f.normal.x * c.x + f.normal.y * c.y < 0 and c.z > 0.025 and c.z < 0.545:
+            f.material_index = 1
+
+    # Two sturdy steel U-loop side handles on +X and -X at z = 0.41..0.49
+    for side in (-1.0, 1.0):
+        rx = side * 0.193
+        out_x = side * 0.228
+        h_pts = [
+            Vector((rx, 0.0, 0.485)),
+            Vector((out_x, 0.0, 0.482)),
+            Vector((out_x, 0.0, 0.415)),
+            Vector((rx, 0.0, 0.412)),
+        ]
+        sweep_tube(bm, h_pts, [0.0065] * 4, sides=8, cap_start=True, cap_end=True, mat_idx=2, ref_normal=Vector((0, 1, 0)))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('trash_can')
+    for m in mats:
+        me.materials.append(m)
+    bm.to_mesh(me)
+    bm.free()
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new('trash_can', me))
+    export_glb('trash_can.glb')
+
+
 build_saxophone()
 build_rubber_duck()
 build_mug()
 build_bowl()
+build_sheet_music()
+build_wrench()
+build_spirit_level()
+build_tape_measure()
+build_trash_can()

@@ -17,8 +17,9 @@
 #
 # The notes are a real grand piano, the Salamander Grand Piano (sounds/CREDITS.md): every third key is
 # recorded, and a key plays the nearest, pitched a semitone up or down at most, so it still sounds natural.
-# No sustain pedal: a note rings while its key is held, and dies away when the key comes up. The grand
-# was recorded close up in a hall; here it plays through a living room's short echo, a little duller.
+# No sustain pedal: a note rings while its key is held, and dies away when the key comes up. The Salamander
+# recordings already carry natural studio decay, and SoundWalls muffles them between rooms, so the bus plays
+# dry with only the top brightness softened to match a living-room upright's wooden cabinet.
 extends Node3D
 
 const WHITE := 52
@@ -96,7 +97,32 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		push_error("piano: no \"piano keys\" part")
 		return
 	_build_keys()
+	_apply_local_sheet_music()
 	print("PIANO %s: %d keys, %.2f m long, lid %s" % [prop.name, midi.size(), length, "found" if lid else "missing"])
+
+
+# Optional local user override: if the player drops their own sheet_music.png into Media.QUEST_DIR or
+# user://, lay it onto the cream paper pages of the piano's sheet music folio.
+func _apply_local_sheet_music() -> void:
+	var room := prop.get_parent()
+	if room == null:
+		return
+	var folio := room.find_child("sheet music", true, false) as MeshInstance3D
+	if folio == null or folio.mesh == null:
+		return
+	for candidate: String in [Media.QUEST_DIR + "sheet_music.png", "user://sheet_music.png"]:
+		if FileAccess.file_exists(candidate):
+			var img := Image.load_from_file(candidate)
+			if img and not img.is_empty():
+				var tex := ImageTexture.create_from_image(img)
+				for s in folio.mesh.get_surface_count():
+					var base := folio.mesh.surface_get_material(s)
+					if base is BaseMaterial3D and (base as BaseMaterial3D).albedo_color.v > 0.8:
+						var mat := (base as BaseMaterial3D).duplicate() as StandardMaterial3D
+						mat.albedo_texture = tex
+						mat.albedo_color = Color.WHITE
+						folio.set_surface_override_material(s, mat)
+			return
 
 
 # The keyboard's frame from the box of "piano keys": its long side runs along the keyboard, and its
@@ -283,7 +309,8 @@ func play(k: int, loud := 0.0) -> void:
 	_ringing[k] = player
 
 
-# The bus the notes play through: a short, soft echo and the top end rolled off. Made once.
+# The bus the notes play through: dry and direct (no added room reverb on top of Salamander's own
+# acoustic decay), with only the extreme top end rolled off for an upright cabinet's warmth. Made once.
 static func _room() -> StringName:
 	if AudioServer.get_bus_index(BUS) >= 0:
 		return BUS
@@ -291,17 +318,8 @@ static func _room() -> StringName:
 	var i := AudioServer.bus_count - 1
 	AudioServer.set_bus_name(i, BUS)
 	AudioServer.set_bus_send(i, &"Master")
-	var echo := AudioEffectReverb.new()
-	echo.room_size = 0.3
-	echo.damping = 0.7
-	echo.spread = 0.6
-	echo.predelay_msec = 12.0
-	echo.hipass = 0.15
-	echo.dry = 1.0
-	echo.wet = 0.16
-	AudioServer.add_bus_effect(i, echo)
 	var dull := AudioEffectLowPassFilter.new()
-	dull.cutoff_hz = 7000.0
+	dull.cutoff_hz = 8200.0
 	AudioServer.add_bus_effect(i, dull)
 	return BUS
 
@@ -367,7 +385,7 @@ func _process(_dt: float) -> void:
 		if k >= 0 and below > PRESS:
 			var loud := -6.0
 			if who is XRController3D:
-				Hands.buzz(who, 0.3, 0.03)
+				Haptics.clack(who, clampf(0.18 + (below - PRESS) * 22.0, 0.18, 0.44))
 			_press(k, loud)
 			_held[who] = k
 			still[who] = k

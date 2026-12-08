@@ -43,7 +43,7 @@
      "source": {"game": [[[-0.8, 7.9, 3.86], [2.33, 10.6, 5.8]]]},
      "fit": {"x": 2.05, "y": 1.05}, "rot": 90, "at": {"y": 2.955, "flush": "east"}},
 
-    {"name": "desk stool", "tag": "fixed",
+    {"name": "desk stool", "tag": "grabbable", "material": "wood", "mass": 5.5,
      "source": {"game": [[[-3.99, 11.4, 4.0], [-3.03, 12.45, 4.9]]]},
      "fit": {"z": 0.4}, "rot": 90, "at": {"x": 0.63, "y": 2.85}},
 
@@ -74,11 +74,11 @@
        {"name": "loose book 7", "pieces": true, "loose": true, "material": "paper", "box": [[0.1, 0.633, 0.07], [0.2, 0.641, 0.11]]},
        {"name": "moving globe", "pieces": true, "box": [[0.17, 0.71, 1.2], [0.23, 0.77, 1.26]], "spin": {"axis": [0, 0, 1], "drag": 0.6, "click": "lisa_globe_tick"}}]},
 
-    {"name": "sax case", "tag": "fixed",
+    {"name": "sax case", "tag": "grabbable", "material": "plastic", "mass": 2.6,
      "source": {"game": [[[-8.75, 7.75, 3.86], [-8.05, 8.42, 5.2]]]},
      "fit": {"z": 0.64}, "at": {"y": 1.43, "flush": "west"}},
 
-    {"name": "music stand", "tag": "fixed",
+    {"name": "music stand", "tag": "grabbable", "material": "metal", "mass": 2.2,
      "source": {"game": [[[1.75, 5.45, 3.86], [2.34, 6.35, 6.9]]]},
      "fit": {"z": 1.15}, "rot": 180, "at": {"x": 1.0, "y": 1.95}},
 

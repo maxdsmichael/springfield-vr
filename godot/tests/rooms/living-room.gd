@@ -13,6 +13,7 @@ func run(t: Node) -> void:
 	await _switch(t)
 	_clock(t)
 	await _curtains(t)
+	await _music_and_bench(t)
 	await _tidy(t)
 
 
@@ -112,12 +113,64 @@ func _piano(t: Node) -> void:
 	await t._frames(60)
 	t.check("lifted past upright and let go, the lid stays open (%.0f degrees)" % rad_to_deg(lid.angle()), rad_to_deg(lid.angle()) > 85)
 
+	# The piano's bus is dry (no artificial room reverb stacked on top of the Salamander recordings).
+	var bus_idx := AudioServer.get_bus_index("Piano room")
+	var has_reverb := false
+	for e_i in range(AudioServer.get_bus_effect_count(bus_idx)) if bus_idx >= 0 else []:
+		if AudioServer.get_bus_effect(bus_idx, e_i) is AudioEffectReverb:
+			has_reverb = true
+	t.check("the piano plays dry through its bus without extra room reverb", bus_idx >= 0 and not has_reverb)
+
 	# Something thrown onto the keys plays the one it lands on.
 	piano.last_note = -1
 	piano.hit(null, piano.key_top(c4, -0.01), 3.0)
 	t.check("a thing thrown onto middle C plays it", piano.last_note == 60)
 	await t._frames(20)
 	t.check("and the key bobs back up", not piano.key_is_down(c4))
+
+
+func _music_and_bench(t: Node) -> void:
+	# The open sheet music folio on the piano's ledge is loose paper, stays undisturbed by the lid,
+	# can be lifted off, and snaps back onto its ledge when placed near home.
+	var music: Carried = t._holdable("Loose sheet music", ROOM)
+	t.check("the piano's sheet music folio is a loose paper prop with a home on the music ledge",
+			music != null and music.kind == Matter.KINDS.paper and music.has_place and music.body.freeze)
+	if music:
+		var music_at := music.body.global_transform * music.box.get_center()
+		await t._go(t.left, music_at + Vector3(0.25, 0, 0))
+		await t._go(t.left, music_at)
+		await t._grip(t.left, true)
+		t.check("a hand takes the sheet music off the piano", music.holder == t.left)
+		await t._go(t.left, music_at + Vector3(0.30, 0.05, 0), 15)
+		await t._go(t.left, music_at, 15)
+		await t._grip(t.left, false)
+		await t._frames(5)
+		t.check("placed back on the piano's music ledge, the sheet music stays there", music.body.freeze)
+		await t._go(t.left, music_at + Vector3(0.35, 0.2, 0), 10)
+
+	# The piano bench is movable (11 kg wood) and supports two-handed carrying.
+	var bench: Carried = t._holdable("Loose piano bench", ROOM)
+	t.check("the piano bench is movable heavy wood (>= 10 kg)", bench != null and bench.body.mass >= 10.0)
+	if bench:
+		var b_mid := bench.body.global_transform * bench.box.get_center()
+		var south_end := b_mid + Vector3(0, 0.1, 0.30)
+		var north_end := b_mid + Vector3(0, 0.1, -0.30)
+		await t._go(t.left, south_end + Vector3(0.25, 0.1, 0))
+		await t._go(t.left, south_end)
+		await t._grip(t.left, true)
+		await t._go(t.right, north_end + Vector3(0.25, 0.1, 0))
+		await t._go(t.right, north_end)
+		await t._grip(t.right, true)
+		t.check("both hands hold the heavy piano bench at once", bench.holder == t.left and bench.second_holder == t.right)
+		await t._go(t.left, south_end + Vector3(0.25, 0.18, 0), 15)
+		await t._go(t.right, north_end + Vector3(0.25, 0.18, 0), 15)
+		await t._frames(10)
+		t.check("two hands carry the piano bench back from the piano", bench.body.global_position.x > b_mid.x + 0.12)
+		await t._grip(t.left, false)
+		await t._grip(t.right, false)
+		await t._frames(30)
+		await t._go(t.left, b_mid + Vector3(0.5, 0.6, 0.3), 10)
+		await t._go(t.right, b_mid + Vector3(0.5, 0.6, -0.3), 10)
 
 
 # The lid's front edge, in the world, when it is shut: as far again from the hinge line as its middle.
@@ -296,7 +349,7 @@ func _tidy(t: Node) -> void:
 		curtains.append(t._holdable("moving curtain " + side, ROOM))
 	t.app.house.tidy()
 	await t._frames(72)
-	for part_name in ["Loose photo aunts", "Loose photo lisa", "Loose poker"]:
+	for part_name in ["Loose photo aunts", "Loose photo lisa", "Loose poker", "Loose piano bench", "Loose sheet music"]:
 		var thing: Carried = t._holdable(part_name, ROOM)
 		if thing:
 			t.check("tidying puts the %s back" % part_name.trim_prefix("Loose "),

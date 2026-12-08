@@ -125,22 +125,16 @@
        {"name": "furnace label", "shape": "box", "box": [[4.29, 3.858, 1.18], [4.46, 3.865, 1.27]], "colour": "#E8E4D8"}
      ]},
 
-    {"name": "bench hammer", "tag": "grabbable", "material": "metal", "mass": 0.6, "colour": "#B5773A",
+    {"name": "bench hammer", "tag": "grabbable", "material": "metal", "mass": 0.6, "has_place": true, "colour": "#B5773A",
      "note": "Hangs by its head on a peg in the pegboard. The handle is a plain game box, made thin; the steel head is added and joined to it.",
      "source": {"game": [[[11.219, 1.806, 5.954], [11.249, 1.836, 5.984]]]}, "fit": {"x": 0.028, "y": 0.022, "z": 0.27}, "at": {"x": 4.0, "y": 0.036, "z": {"bottom": 1.21}},
      "add": [
        {"name": "bench hammer head", "shape": "box", "box": [[3.95, 0.022, 1.48], [4.05, 0.05, 1.505]], "colour": "#7C858C"}
      ]},
 
-    {"name": "bench wrench", "tag": "grabbable", "material": "metal", "mass": 0.4, "colour": "#9AA3A8",
-     "note": "A combination spanner: a ring at the top, which hangs on its peg in the pegboard, and an open jaw at the bottom. The shank is a plain game box, made thin; the ring, the jaw's head and its two prongs are added and joined to it.",
-     "source": {"game": [[[11.525, 1.806, 5.954], [11.555, 1.836, 5.984]]]}, "fit": {"x": 0.024, "y": 0.008, "z": 0.135}, "at": {"x": 4.35, "y": 0.03, "z": {"bottom": 1.33}},
-     "add": [
-       {"name": "bench wrench ring", "shape": "ring", "axis": [0, 1, 0], "hole": 0.5, "box": [[4.32, 0.025, 1.46], [4.38, 0.035, 1.52]], "colour": "#9AA3A8"},
-       {"name": "bench wrench head", "shape": "box", "box": [[4.315, 0.025, 1.305], [4.385, 0.035, 1.335]], "colour": "#9AA3A8"},
-       {"name": "bench wrench prong west", "shape": "box", "box": [[4.315, 0.025, 1.275], [4.335, 0.035, 1.305]], "colour": "#9AA3A8"},
-       {"name": "bench wrench prong east", "shape": "box", "box": [[4.365, 0.025, 1.275], [4.385, 0.035, 1.305]], "colour": "#9AA3A8"}
-     ]},
+    {"name": "bench wrench", "tag": "grabbable", "material": "metal", "mass": 0.4, "has_place": true,
+     "note": "A forged combination spanner (models/wrench.glb, CC0) hanging by its 12-point ring on its peg in the pegboard.",
+     "source": {"model": "wrench"}, "fit": {"z": 0.245}, "at": {"x": 4.35, "y": 0.045, "z": {"bottom": 1.275}}},
 
     {"name": "box big", "tag": "grabbable", "material": "paper", "mass": 2.5, "colour": "#C49A5A",
      "note": "A cardboard box of junk: a plain game box, coloured cardboard, with a strip of tape across its top.",

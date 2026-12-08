@@ -34,6 +34,8 @@ const LEFT_BEHIND := 0.25    # caught on something, this far behind the hand, it
 const HIT_SPEED := 0.6       # metres a second: slower touches are not a hit
 const THROWS_OFF := 1.5     # metres a second: striking something this fast, it loses what sits on it
 const KEEPS_UP := 1.5        # kilograms: up to this it follows the hand at once; heavier things lag
+const TWO_HAND_SIZE := 0.30  # metres: long tools and wide boxes can be held with both hands at once
+const TWO_HAND_MASS := 2.5   # kilograms: heavy things can be lifted with both hands to halve the weight lag
 const PALM_OUT := 0.08      # metres: a palm this far from the outside of a thing or less is put on it. Further inside, it is a big hollow thing (a chair)
 const BIG := 0.4             # metres: taller loose things stop the walking body. Smaller ones would trip it
 
@@ -50,12 +52,17 @@ var kind: Dictionary = Matter.KINDS.wood   # what it is made of (lib/matter.gd)
 var looks: Node3D            # what is seen of it, where that is not under its body: a room's mesh
 var broken := false
 var on_break: Callable       # optional (holder, speed) -> bool: custom break (a held bottle keeps its jagged neck)
+var second_holder: XRController3D   # optional second hand helping carry or steer a heavy or long prop
 var _shards: Shards
-var _grip: Transform3D       # where it sits in the hand
+var _grip: Transform3D       # where it sits in the first hand
+var _second_grip: Transform3D
+var _grip_p1_local := Vector3.ZERO
+var _grip_p2_local := Vector3.ZERO
 var _home: Transform3D
 var _moving := Vector3.ZERO  # last step's speed, since a collision has already slowed it when we hear of it
 var _wanted: Vector3         # where the hand had it last step
 var _hand_speed := 0.0       # metres a second: how fast the hand that holds it is moving it
+var _strain_clock := 0.0     # throttles low-frequency weight-strain haptics on heavy lifts
 static var _probe := PhysicsShapeQueryParameters3D.new()   # a ball that asks the physics what is at a point (touches)
 
 
@@ -86,7 +93,7 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 	carried.box = size
 	carried.kind = Matter.of(info)
 	carried.looks = mesh
-	carried.has_place = info.get("kind", "prop") == "part"
+	carried.has_place = info.get("kind", "prop") == "part" or info.get("has_place", false)
 	b.add_child(carried)
 	if info.get("solid", true) and size.size.y > BIG:   # a chair still stops the body while it walks, like other furniture
 		b.collision_layer |= Layers.FURNITURE
@@ -193,11 +200,46 @@ func heading(seconds: float) -> Vector3:
 
 
 func lies_still() -> bool:   # frozen where it was put, or its body asleep, or in pieces
-	return holder == null and (body.freeze or body.sleeping or broken)
+	return holder == null and second_holder == null and (body.freeze or body.sleeping or broken)
 
 
-func can_take(_hand: XRController3D) -> bool:   # also out of the other hand
-	return true
+func can_take(hand: XRController3D) -> bool:   # also out of the other hand, or as a second hand on a big/heavy prop
+	return hand != holder and hand != second_holder
+
+
+# Small, light items pass from hand to hand; long tools, wide boxes, and heavy furniture let the second
+# hand grab on too so both hands steer and share the weight.
+func allows_two_hands(hand: XRController3D) -> bool:
+	if holder == null or second_holder != null or hand == holder:
+		return false
+	if box.get_longest_axis_size() >= TWO_HAND_SIZE or (body and body.mass >= TWO_HAND_MASS):
+		return true
+	return hand.global_position.distance_to(holder.global_position) >= 0.22
+
+
+func take_second(c: XRController3D) -> void:
+	second_holder = c
+	_grip = holder.global_transform.affine_inverse() * body.global_transform
+	_second_grip = c.global_transform.affine_inverse() * body.global_transform
+	var to_body := body.global_transform.affine_inverse()
+	_grip_p1_local = to_body * holder.global_position
+	_grip_p2_local = to_body * c.global_position
+	_wanted = _wanted_pose().origin
+
+
+func release_second(_c: XRController3D) -> void:
+	second_holder = null
+	if holder != null:
+		_grip = holder.global_transform.affine_inverse() * body.global_transform
+		_wanted = (holder.global_transform * _grip).origin
+
+
+func promote_second() -> void:
+	holder = second_holder
+	second_holder = null
+	if holder != null:
+		_grip = holder.global_transform.affine_inverse() * body.global_transform
+		_wanted = (holder.global_transform * _grip).origin
 
 
 # Its real shape, not its box: fingers go round a glass.
@@ -213,9 +255,12 @@ func touches(point: Vector3, near: float) -> bool:
 
 # The palm goes onto the outside of the thing. From inside it, it comes out on the side the hand came
 # from: a cup is held round its side, not with the fingers inside it. From a little off it, it closes
-# the gap: the hand you see may have been held back by the rack the cup stands in. On an upright narrow
-# cylinder (a glass, a bottle, a broomstick), a hand reaching steeply up or down turns so the fingers
-# wrap round the cylinder rather than along it.
+# the gap: the hand you see may have been held back by the rack the cup stands in.
+# Shape-aware wrist alignment:
+#   - On any narrow shaft, cylinder, cup, bottle, tool handle, or broomstick (upright or lying flat),
+#     the closed fist's grip tunnel (hand +Y) aligns with the shaft so the fingers wrap cleanly across it.
+#   - On a thin flat sheet, plate, record, or folio, fingers stabbing straight into the broad face tilt
+#     toward an edge pinch rather than piercing perpendicular through the sheet.
 func grip_at(hand: Transform3D) -> Transform3D:
 	var to_body := body.global_transform.affine_inverse()
 	var palm := to_body * (hand * Hands.GRIP) - box.get_center()
@@ -230,14 +275,33 @@ func grip_at(hand: Transform3D) -> Transform3D:
 	if shift.length() > PALM_OUT:
 		return hand
 	var placed := hand.translated(body.global_basis * shift)
-	var width := maxf(box.size.x, box.size.z)
-	if width > 0.015 and width < 0.15 and box.size.y > width * 1.35:
-		var up := body.global_basis.y.normalized()
+	var axes := [0, 1, 2]
+	axes.sort_custom(func(a: int, b: int) -> bool: return box.size[a] < box.size[b])
+	var d_min: float = box.size[axes[0]]
+	var d_mid: float = box.size[axes[1]]
+	var d_max: float = box.size[axes[2]]
+	if d_max > d_mid * 1.28 and d_mid > 0.012 and (d_mid < 0.16 or (d_max > 0.55 and d_min < 0.12)):
+		var shaft := body.global_basis[axes[2]].normalized()
+		var fist_axis := placed.basis.y.normalized()
+		var target_shaft := shaft if fist_axis.dot(shaft) >= 0.0 else -shaft
+		if fist_axis.dot(target_shaft) < 0.96:
+			var spin := Quaternion(fist_axis, target_shaft)
+			var grip_world := placed * Hands.GRIP
+			var turned := Basis(spin) * placed.basis.orthonormalized()
+			placed = Transform3D(turned, grip_world - turned * Hands.GRIP)
+	elif d_min > 0.002 and d_min < 0.042 and d_mid > d_min * 2.5:
+		var face_n := body.global_basis[axes[0]].normalized()
 		var fingers := -placed.basis.z.normalized()
-		if absf(fingers.dot(up)) > 0.6:   # pointing mostly along the cylinder: level the fingers across it
-			var across := (fingers - up * fingers.dot(up))
-			if across.length() > 0.05:
-				var spin := Quaternion(fingers, across.normalized())
+		if absf(fingers.dot(face_n)) > 0.72:
+			var in_plane := fingers - face_n * fingers.dot(face_n)
+			if in_plane.length() < 0.05:
+				in_plane = -(body.global_basis * on)
+				in_plane -= face_n * in_plane.dot(face_n)
+			if in_plane.length() < 0.02:
+				in_plane = placed.basis.y - face_n * placed.basis.y.dot(face_n)
+			if in_plane.length() > 0.02:
+				var pinch_dir := (in_plane.normalized() * 0.88 + face_n * signf(fingers.dot(face_n)) * 0.47).normalized()
+				var spin := Quaternion(fingers, pinch_dir)
 				var grip_world := placed * Hands.GRIP
 				var turned := Basis(spin) * placed.basis.orthonormalized()
 				placed = Transform3D(turned, grip_world - turned * Hands.GRIP)
@@ -262,13 +326,16 @@ func tidy() -> void:
 
 
 func _on_taken(c: XRController3D) -> void:
+	second_holder = null
 	_grip = c.global_transform.affine_inverse() * body.global_transform   # from your real hand: taken, it stays just where it is, however far the hand you see was held back
+	_wanted = (c.global_transform * _grip).origin
 	_leave_seat()
 	body.freeze = false
 	body.gravity_scale = 0.0
 
 
 func _on_released(c: XRController3D) -> void:
+	second_holder = null
 	body.gravity_scale = 1.0
 	if broken:
 		return
@@ -281,6 +348,8 @@ func _on_released(c: XRController3D) -> void:
 		body.global_transform = place
 		body.linear_velocity = Vector3.ZERO
 		body.angular_velocity = Vector3.ZERO
+		Sounds.play("land_" + kind.sound, place.origin, -12.0, 1.15)
+		Haptics.clack(c, 0.24)
 		put_back.emit()
 		return
 	for other in body.get_colliding_bodies():   # let go lying in a drawer
@@ -339,24 +408,55 @@ func shatter() -> void:
 	broke.emit()
 
 
+func _wanted_pose() -> Transform3D:
+	if second_holder == null or not is_instance_valid(second_holder):
+		return holder.global_transform * _grip
+	var q1 := (holder.global_basis * _grip.basis).orthonormalized().get_rotation_quaternion()
+	var q2 := (second_holder.global_basis * _second_grip.basis).orthonormalized().get_rotation_quaternion()
+	var avg_basis := Basis(q1.slerp(q2, 0.5)).orthonormalized()
+	var span_body := avg_basis * (_grip_p2_local - _grip_p1_local)
+	var span_world := second_holder.global_position - holder.global_position
+	var want_basis := avg_basis
+	if span_body.length() > 0.08 and span_world.length() > 0.08:
+		var swing := Quaternion(span_body.normalized(), span_world.normalized())
+		want_basis = (Basis(swing) * avg_basis).orthonormalized()
+	var mid_local := (_grip_p1_local + _grip_p2_local) * 0.5
+	var want_origin := (holder.global_position + second_holder.global_position) * 0.5 - want_basis * mid_local
+	return Transform3D(want_basis, want_origin)
+
+
 func _physics_process(dt: float) -> void:
 	_moving = body.linear_velocity
 	if seat != null:
 		body.global_transform = seat.body.global_transform * _on_seat
 	if holder == null:
 		return
-	var want := holder.global_transform * _grip
+	var want := _wanted_pose()
 	_hand_speed = want.origin.distance_to(_wanted) / dt
 	_wanted = want.origin
-	if want.origin.distance_to(body.global_position) > LEFT_BEHIND:
+	var eff_mass := body.mass * (0.42 if second_holder != null else 1.0)
+	var weight_share := clampf(KEEPS_UP / maxf(eff_mass, 0.01), 0.0, 1.0)
+	var snap_dist := LEFT_BEHIND if eff_mass <= KEEPS_UP else lerpf(0.65, LEFT_BEHIND, weight_share)
+	var lag := want.origin.distance_to(body.global_position)
+	if lag > snap_dist:
 		body.global_transform = want.orthonormalized()
 		body.linear_velocity = Vector3.ZERO
 		body.angular_velocity = Vector3.ZERO
 		return
-	var keen := clampf(KEEPS_UP / body.mass, 0.2, 1.0)   # how much of the way to the hand's speed it gets each step
-	body.linear_velocity = body.linear_velocity.lerp(((want.origin - body.global_position) / dt).limit_length(TOP_SPEED), keen)
+	var keen := 1.0 if eff_mass <= KEEPS_UP else clampf(weight_share, 0.075, 1.0)
+	var max_speed := TOP_SPEED if eff_mass <= KEEPS_UP else lerpf(2.4, TOP_SPEED, weight_share)
+	var max_spin := TOP_SPIN if eff_mass <= KEEPS_UP else lerpf(3.5, TOP_SPIN, weight_share)
+	if body.mass >= 4.5 and lag > 0.06 and _hand_speed > 0.25:
+		_strain_clock -= dt
+		if _strain_clock <= 0.0:
+			_strain_clock = 0.045
+			var strain := clampf(lag * 1.4, 0.08, 0.36) * (0.6 if second_holder != null else 1.0)
+			Haptics.rub(holder, strain, 75.0)
+			if second_holder != null:
+				Haptics.rub(second_holder, strain, 75.0)
+	body.linear_velocity = body.linear_velocity.lerp(((want.origin - body.global_position) / dt).limit_length(max_speed), keen)
 	var turn := (want.basis.orthonormalized() * body.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
 	var angle := turn.get_angle()
 	if angle > PI:
 		angle -= TAU
-	body.angular_velocity = body.angular_velocity.lerp((turn.get_axis() * angle / dt).limit_length(TOP_SPIN) if absf(angle) > 0.001 else Vector3.ZERO, keen)
+	body.angular_velocity = body.angular_velocity.lerp((turn.get_axis() * angle / dt).limit_length(max_spin) if absf(angle) > 0.001 else Vector3.ZERO, keen)

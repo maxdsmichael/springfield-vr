@@ -38,7 +38,7 @@ Along the north wall: the washer and dryer side by side in the north-west corner
 | tape measure | 7 × 7 × 6 cm, in the top drawer | grabbable | built from sizes (`boxes`) |
 | pegboard and two pegs | 1.6 × 0.75, holes 7.5 cm apart | fixed | built from sizes (`boxes`, with `dots` for the holes) |
 | bench hammer | 0.3 long | grabbable, metal | a game box (the handle); head added and joined |
-| bench wrench | 0.25 long, ring 6 cm across | grabbable, metal | a game box (the shank); its ring end, which hangs on the peg, and its open jaw added and joined |
+| bench wrench | 0.245 long | grabbable, metal, `has_place` | `models/wrench.glb` (CC0): forged combination spanner hanging on its peg |
 | box big, box small, box tall, box under bench | 0.42 to 0.55 wide, 1.5 to 2.5 kg | grabbable, paper | game boxes, coloured cardboard, with taped tops (added and joined) |
 | beam and three posts | 0.12 × 0.2 beam; 0.1 posts, wooden | fixed (walls) | built from sizes |
 

@@ -376,7 +376,7 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
     properties = {'kind': 'prop', 'tag': prop['tag'], 'solid': prop.get('solid', True), 'closed': prop.get('closed', False)}
     if 'behaviour' in prop:
         properties['behaviour'] = prop['behaviour']
-    for key in ('swings', 'material', 'mass'):
+    for key in ('swings', 'material', 'mass', 'has_place'):
         if key in prop:
             properties[key] = prop[key]
     if 'vessel' in prop:             # the way its mouth faces (godot/lib/vessel.gd)

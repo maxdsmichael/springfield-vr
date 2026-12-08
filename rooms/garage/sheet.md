@@ -33,17 +33,18 @@ The big door runs in two tracks: straight up beside the doorway, round a bend of
 | door tracks, opener, rail | opener 0.36 × 0.46 × 0.18 | fixed | built from sizes |
 | wall button | plate 0.08 × 0.12, red button 4 cm | fixed, button | game picture frame for the plate, button added |
 | workbench | 1.9 long, 0.72 deep, top at 0.9, backboard and shelf to 2.0 | fixed | game |
-| screwdriver, big screwdriver | 0.39 and 0.49 long | grabbable, metal | game, off the bench's backboard |
+| screwdriver, big screwdriver | 0.39 and 0.49 long | grabbable, metal | game, off the bench's backboard (wall clips stay mounted on the backboard) |
 | drill | 0.3 × 0.56 high | grabbable, plastic, 1.4 kg | game, off the backboard |
-| pegboard | 1.2 × 0.75 | fixed | game |
-| hammer | 0.37 long | grabbable, metal, 0.6 kg | game, off the pegboard |
-| level | 0.52 long | grabbable, wood | game, off the pegboard |
-| tape measure | 0.15 across | grabbable, plastic | game, off the pegboard |
-| small saw, big saw | 0.47 and 0.71 long | grabbable, metal | game, off the pegboard |
-| wrench | 0.22 long | grabbable, metal, 0.3 kg | a small game block made flat for the straight handle; the ring end and the round open-jaw head added and joined |
-| steel shelves | 1.2 × 0.4 × 1.8, four shelves, four cardboard boxes | fixed | built from sizes |
-| garden tool rack | 1.18 wide, tools 1.55 long | fixed | game (rake, hoe, broom, shovel) |
-| barbecue | 0.95 high | fixed | game |
+| pegboard | 1.2 × 0.75, with real fixed metal hooks | fixed | game, with all pegboard hooks kept on the board when tools come off |
+| hammer | 0.34 long | grabbable, metal, 0.6 kg | game, off its two pegboard hooks |
+| level | 0.48 long | grabbable, wood, 0.48 kg (`spirit_level`) | `models/spirit_level.glb` (CC0): yellow/aluminium I-beam carpenter's level with three working air-bubble vials |
+| tape measure | 0.086 across | grabbable, plastic, 0.38 kg (`tape_measure`) | `models/tape_measure.glb` (CC0): pullable steel blade, thumb lock, and spring retraction with haptics + CHUNK |
+| small saw, big saw | 0.47 and 0.65 long | grabbable, metal | game, off their pegboard hooks |
+| wrench | 0.235 long | grabbable, metal, 0.35 kg | `models/wrench.glb` (CC0): forged chrome combination spanner with 15° open jaw and 12-point ring |
+| steel shelves & four cardboard boxes | 1.2 × 0.4 × 1.8 shelves; 4 boxes (3.8–6.8 kg) | fixed shelves; grabbable paper boxes | built from sizes |
+| garden tool rack & four yard tools | 1.18 wide rack; leaf rake, garden rake, yard broom, shovel | fixed rack & pegs; grabbable wood tools (1.4–2.2 kg) | game, split so all four tools come off the pegs and hang back on them |
+| trash can | 0.41 across, 0.56 high | grabbable, metal, 6.5 kg | `models/trash_can.glb` (CC0): corrugated galvanized-steel trash can with side handles |
+| barbecue | 0.95 high | grabbable, metal, 14.0 kg | game, heavy two-handed kettle grill |
 | garden hose | 0.8 high coil | fixed | game, less the middle loop of its three (1,888 faces, not 2,464) |
 | ceiling bulb | ceiling plate 0.1 across, socket 6 cm, bulb 7 cm, chain to 1.93 m | fixed (lamp) | a small game block made flat for the plate (8 faces; the game's ceiling lamp made small was 400); socket, bulb and chain added |
 
@@ -51,7 +52,10 @@ The big door runs in two tracks: straight up beside the doorway, round a bend of
 
 - **The big door** (behaviour `garage_door`, `godot/behaviours/garage_door.gd`). Press the red button by the house door: the opener hums and the door goes up its tracks, section by section round the bend, to lie flat overhead. It stops at the top with a clunk and the hum stops. Press again: it comes down and settles with a thud. Press while it moves and it stops; the next press sends it the other way. A thrown thing that hits the button or its plate presses it. Nothing stops it: hands and things in its way are passed through. Eight seconds end to end, easing in and out. "Tidy the room" shuts it at once. It does no work while it stands still. Why sections: a door in one piece, its foot in the side tracks and its top in the ceiling tracks, sweeps through the back of the car as it tips; sections bend round the corner and stay close to the track.
 - **The house door** swings into the garage by either knob (shared doors part), latches when let go nearly shut, and opens up to 85 degrees, where it stands along the west wall clear of the car.
-- **Tools:** the hammer, level, tape measure, both saws and the wrench come off the pegboard, the two screwdrivers and the drill off the bench's backboard. Each hangs where it is until taken, is carried, falls and lands as what it is made of. "Tidy the room" hangs and lays them all back.
+- **Tools and hooks:** the hammer, spirit level, tape measure, both saws and the combination spanner come off the pegboard, the two screwdrivers and the drill off the bench's backboard, and the leaf rake, garden rake, yard broom and shovel off the west-wall rack—leaving every metal hook, clip and peg mounted on its board. Bringing any tool back to its hook and letting go hangs it back on the hook with a clink (`has_place`), and "Tidy the room" hangs them all back.
+- **Spirit level** (`behaviours/spirit_level.gd`): three glowing acrylic spirit vials (horizontal level, vertical plumb, 45° mitre) whose air bubbles glide smoothly toward whichever end is tilted higher, sleeping at zero cost once settled.
+- **Locking tape measure** (`behaviours/tape_measure.gd`): hold the case in one hand and pinch the metal end-tang at its mouth with the other hand to pull out up to 2.5 m of cambered yellow steel blade marked in centimetres and inches (ticking every 4.5 cm). Pull the trigger on the holding hand (or press the red thumb-lock slider) to lock the blade extended; unlock or release while unlocked and it zips back into your palm with accelerating TruTouch haptics and a final mechanical `tape_chunk` CHUNK.
+- **Heavy movable props:** the four cardboard boxes on the steel shelves (3.8–6.8 kg), the galvanized steel trash can (6.5 kg), and the kettle barbecue (14 kg) can all be picked up—lagging behind one hand and lifting responsively when grabbed with both hands.
 - **The bulb:** hook a finger over its pull chain's ball and pull down: it clicks, the bulb goes out and the garage goes dark. Pull again and it lights the garage. It is the room's light (`ceiling` in its name); the garage has no wall switch.
 
 Dev shots of things in use, taken in the app and looked at (not in git): the door part way up and all the way up from beside the car, the door shut from the north end, a hand holding the hammer on the pegboard, a finger pulling the chain with the room dark, the house door open from both sides.
@@ -81,3 +85,4 @@ None.
 | `garage_door_hum` | the opener's motor and chain while the door moves, a one-second loop | tools/sounds/garage.py |
 | `garage_door_thud` | the door meeting the floor | Kenney recording (godot/sounds/CREDITS.md) |
 | `garage_door_clunk` | the door reaching the top, then the opener's relay clicking off | Kenney recording (godot/sounds/CREDITS.md) |
+| `tape_tick`, `tape_zip`, `tape_chunk` | the tape measure's spring ticks, steel-blade retraction zip, and final tang CHUNK | Kenney recordings (godot/sounds/CREDITS.md) |

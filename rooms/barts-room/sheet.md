@@ -39,7 +39,7 @@ The middle of the room, between the hall door and the window, stays open to walk
 | Bookshelf, with its books and toys | 1.12 m wide, 0.36 m deep | fixed | game (its tank, slingshot and bat taken off it) |
 | Desk: two pedestals of three drawers and a middle drawer, a wooden top | 0.65 m deep, 1.34 m long, top 0.755 m | built in | spec `cupboards` with `colours` |
 | Comic book, in the north pedestal's top drawer | 26 x 17 cm | grabbable | spec box |
-| Chair | 0.5 m deep, 0.48 m wide, 0.86 m tall | fixed | game, narrowed to a kid's chair |
+| Chair | 0.5 m deep, 0.48 m wide, 0.86 m tall | grabbable (wood, 6.0 kg) | game, narrowed to a kid's chair |
 | Desk lamp, with a push button on its base | 0.5 m tall | lamp | game, button added |
 | Corkboard | 1.1 m wide | fixed | game |
 | Krusty poster | 0.95 m tall | fixed | game |

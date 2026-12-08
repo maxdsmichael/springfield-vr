@@ -64,6 +64,9 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 | `hutch_door_shut.wav` | Impact Sounds `impactWood_medium_003.ogg` + RPG Audio `metalClick.ogg` (0.266 to 0.31 s, 30 ms in, -8 dB) | -3 dB |
 | `garage_door_thud.wav` | Impact Sounds `impactPlank_medium_001.ogg` (0 to 0.3 s) + Impact Sounds `impactMetal_heavy_001.ogg` (10 ms in, -4 dB) | +2 dB |
 | `garage_door_clunk.wav` | Impact Sounds `impactMetal_heavy_002.ogg` + RPG Audio `metalLatch.ogg` (250 ms in, -12 dB) | +0 dB |
+| `tape_tick.wav` | RPG Audio `metalClick.ogg` (0.266 to 0.295 s, at 1.45 speed) | -11 dB |
+| `tape_zip.wav` | RPG Audio `drawKnife3.ogg` (0.06 to 0.34 s, at 1.25 speed) | -7 dB |
+| `tape_chunk.wav` | Impact Sounds `impactGeneric_light_000.ogg` (0 to 0.14 s, at 0.88 speed) + RPG Audio `metalLatch.ogg` (0.035 to 0.14 s, at 0.95 speed, 3 ms in, -1 dB) + Impact Sounds `impactMetal_light_001.ogg` (0 to 0.16 s, at 1.1 speed, 6 ms in, -3 dB) | +0 dB |
 | `toilet_clack.wav` | Impact Sounds `impactGeneric_light_001.ogg` + Impact Sounds `impactGlass_heavy_000.ogg` (-8 dB) | -2 dB |
 | `paper_rustle.wav` | RPG Audio `bookFlip3.ogg` | -10 dB |
 | `lisa_book_slide.wav` | RPG Audio `cloth4.ogg` (0 to 0.25 s, at 0.9 speed) | -8 dB |

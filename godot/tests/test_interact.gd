@@ -45,6 +45,7 @@ func _ready() -> void:
 	check("a removed thing leaves the hand empty", not grabber.holding.has(left))
 
 	left_hand = left
+	right_hand = right
 	_squeeze(left, Vector3(2, 1, 0), false)
 	await _hinge_checks(0.0)
 	await _hinge_checks(PI / 2)   # the same door on a prop turned a quarter: nothing may depend on which way it faces
@@ -200,6 +201,57 @@ func _carried_checks() -> void:
 	check("tidying puts it back", cube.global_position.distance_to(origin) < 0.001 and cube.freeze)
 	listener.free()
 
+	# A heavy bench (11 kg, 80 cm wide): lags behind one fast hand, takes a second hand on the other end
+	# to share the weight and tilt between both hands, and promotes the second hand cleanly if the first lets go.
+	var bench_pos := Vector3(-8, 1, -5)
+	var bench := RigidBody3D.new()
+	bench.mass = 11.0
+	var bench_shape := CollisionShape3D.new()
+	bench_shape.shape = BoxShape3D.new()
+	(bench_shape.shape as BoxShape3D).size = Vector3(0.8, 0.45, 0.35)
+	bench.add_child(bench_shape)
+	add_child(bench)
+	bench.global_position = bench_pos
+	var bench_c := Carried.new()
+	bench_c.box = AABB(Vector3(-0.4, -0.225, -0.175), Vector3(0.8, 0.45, 0.35))
+	bench.add_child(bench_c)
+	await _frames(2)
+
+	var left_end := bench_pos + Vector3(-0.36, 0, 0)
+	var right_end := bench_pos + Vector3(0.36, 0, 0)
+	_squeeze(left_hand, left_end, true, 0.02)
+	await _frames(2)
+	check("one hand takes one end of a heavy bench", bench_c.holder == left_hand and bench_c.second_holder == null)
+	_squeeze(left_hand, left_end + Vector3(0, 0.38, 0), true, 0.02)
+	await _frames(8)
+	var one_hand_gain := bench.global_position.y - bench_pos.y
+	var one_hand_lag := (bench_pos.y + 0.38) - bench.global_position.y
+	check("an 11 kg bench visibly lags behind one fast hand without snapping (gain %.2f m, lag %.2f m)" % [one_hand_gain, one_hand_lag],
+			one_hand_gain > 0.04 and one_hand_lag > 0.08)
+
+	_squeeze(left_hand, left_end, false, 0.02)
+	bench_c.tidy()
+	await _frames(2)
+	_squeeze(left_hand, left_end, true, 0.02)
+	_squeeze(right_hand, right_end, true, 0.02)
+	await _frames(2)
+	check("the second hand grabs the other end instead of stealing it", bench_c.holder == left_hand and bench_c.second_holder == right_hand)
+	_squeeze(left_hand, left_end + Vector3(0, 0.38, 0), true, 0.02)
+	_squeeze(right_hand, right_end + Vector3(0, 0.38, 0), true, 0.02)
+	await _frames(8)
+	var two_hand_gain := bench.global_position.y - bench_pos.y
+	check("lifting with two hands reduces weight lag (%.2f m vs %.2f m one-handed)" % [two_hand_gain, one_hand_gain],
+			two_hand_gain > one_hand_gain * 1.45)
+	_squeeze(right_hand, right_end + Vector3(0, 0.65, 0), true, 0.02)
+	await _frames(18)
+	check("raising one hand tilts the two-handed prop between both hands (tilt %.2f)" % bench.global_basis.x.y,
+			bench.global_basis.x.y > 0.15)
+	_squeeze(left_hand, Vector3(2, 1, 0), false, 0.02)
+	check("letting go with the first hand leaves the second hand holding it", bench_c.holder == right_hand and bench_c.second_holder == null)
+	_squeeze(right_hand, Vector3(2, 1, 0), false, 0.02)
+	check("letting go with the remaining hand releases it", bench_c.holder == null)
+	bench.free()
+
 
 # A curtain 0.5 m wide and 1.2 m long, facing +z, with a wall 10 cm behind it.
 # The hand you see takes hold of a small thing from outside it.
@@ -220,6 +272,16 @@ func _grip_checks() -> void:
 	var wrapped := carried.grip_at(steep)
 	check("on a narrow upright cylinder, a steeply angled hand turns so fingers wrap across it",
 			absf((-wrapped.basis.z).normalized().dot(Vector3.UP)) < 0.2)
+	carried.box = AABB(Vector3(-0.25, -0.025, -0.025), Vector3(0.50, 0.05, 0.05))   # a horizontal tool handle or level
+	var upright_hand := Transform3D(Basis.IDENTITY, Vector3(8.0, 1.03, 0) - Hands.GRIP)
+	var wrapped_bar := carried.grip_at(upright_hand)
+	check("on a horizontal tool shaft, the fist aligns along the bar so fingers curl round it",
+			absf(wrapped_bar.basis.y.normalized().dot(Vector3.RIGHT)) > 0.98)
+	carried.box = AABB(Vector3(-0.16, -0.12, -0.006), Vector3(0.32, 0.24, 0.012))   # a flat folio or sheet music
+	var stabbing := Transform3D(Basis.IDENTITY, Vector3(8.0, 1.0, 0.02) - Hands.GRIP)   # fingers (-Z) stabbing straight through thin Z face
+	var pinched := carried.grip_at(stabbing)
+	check("on a thin flat sheet, perpendicular fingers tilt into an edge pinch",
+			absf((-pinched.basis.z).normalized().dot(Vector3.BACK)) < 0.6)
 	cup.free()
 
 
@@ -974,6 +1036,7 @@ func _fixed_box(at: Vector3, size: Vector3, layer: int) -> StaticBody3D:
 
 
 var left_hand: XRController3D
+var right_hand: XRController3D
 
 
 # The left hand goes to `at`, shut or open, and stays there for some physics frames.

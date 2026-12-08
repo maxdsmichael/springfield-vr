@@ -13,6 +13,8 @@ Each model in `models/` is listed in `models/models.json` with its creator, page
 | [Alto saxophone](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Lisa's saxophone, in its stand in her bedroom |
 | [Rubber duck](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the rubber duck on the bath rim in Homer and Marge's bathroom |
 | [Ceramic mug and bowl](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the mugs and cereal bowls in the kitchen wall cupboards |
+| [Piano sheet music folio](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the open sheet music folio on the living-room piano |
+| [Garage tools and trash can](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the combination spanner, spirit level, locking tape measure and galvanized trash can |
 
 These candidates are outside the build. Check the source, creator and current licence before adding one.
 

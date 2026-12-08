@@ -48,5 +48,50 @@
     "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
     "licence": "CC0-1.0",
     "notes": "Hollow lathed cereal and soup bowl with foot ring, built by tools/blender/make_hero_models.py."
+  },
+  "sheet_music": {
+    "file": "sheet_music.glb",
+    "title": "Open piano sheet music folio",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Two-page hardbound cream music folio with raised vector staves, barlines, clefs and public-domain minuet notation, built by tools/blender/make_hero_models.py."
+  },
+  "wrench": {
+    "file": "wrench.glb",
+    "title": "Forged combination spanner",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Chrome combination spanner with 15-degree angled open jaw, recessed I-beam grip panel and 12-point box ring, built by tools/blender/make_hero_models.py."
+  },
+  "spirit_level": {
+    "file": "spirit_level.glb",
+    "title": "Carpenter's I-beam spirit level",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Yellow and brushed-aluminium I-beam carpenter's level with rubber end caps, hang holes and three framed vial windows, built by tools/blender/make_hero_models.py."
+  },
+  "tape_measure": {
+    "file": "tape_measure.glb",
+    "title": "Locking contractor tape measure",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Rounded D-profile yellow and black rubberized tape measure housing with steel belt clip, hang loop and mouth slot, built by tools/blender/make_hero_models.py."
+  },
+  "trash_can": {
+    "file": "trash_can.glb",
+    "title": "Corrugated galvanized steel trash can",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Hollow corrugated galvanized-steel garage trash can with rolled rim and dual U-loop side handles, built by tools/blender/make_hero_models.py."
   }
 }

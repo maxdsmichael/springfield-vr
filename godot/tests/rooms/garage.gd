@@ -13,6 +13,8 @@ func run(t: Node) -> void:
 	await _big_door(t)
 	await _house_door(t)
 	await _tools(t)
+	await _level_and_tape(t)
+	await _yard_tools_and_heavy_props(t)
 	await _bulb(t)
 
 
@@ -179,6 +181,109 @@ func _tools(t: Node) -> void:
 		var thing: Carried = t._holdable("Loose " + name, ROOM)
 		var home := thing.body.global_transform * thing.box.get_center()
 		t.check("tidying puts the %s back where it hung or lay (%.3f m off, frozen %s)" % [name, home.distance_to(homes[name]), thing.body.freeze], home.distance_to(homes[name]) < 0.01 and thing.body.freeze)
+
+	# Hanging a tool back on its real pegboard hook by hand snaps and freezes it on the hook instead of dropping.
+	var wrench: Carried = t._holdable("Loose wrench", ROOM)
+	if wrench:
+		var hook_spot := wrench.body.global_transform * wrench.box.get_center()
+		await t._go(t.left, hook_spot + Vector3(0, 0, 0.25))
+		await t._go(t.left, hook_spot)
+		await t._grip(t.left, true)
+		await t._go(t.left, hook_spot + Vector3(0, 0, 0.25), 12)
+		await t._go(t.left, hook_spot + Vector3(0, 0, 0.02), 12)
+		await t._grip(t.left, false)
+		await t._frames(10)
+		t.check("hung back on its pegboard hook, the wrench stays on the hook", wrench.body.freeze)
+		await t._go(t.left, hook_spot + Vector3(0, 0.2, 0.35), 8)
+
+
+# The spirit level's air bubble floats to whichever side is tilted up, and the tape measure pulls out,
+# locks, unlocks, and zips back in with a final CHUNK.
+func _level_and_tape(t: Node) -> void:
+	var level_b: Node = t._behaviour("spirit_level (level)")
+	var level_c: Carried = t._holdable("Loose level", ROOM)
+	t.check("the spirit level has its working vial behaviour", level_b != null and level_c != null)
+	if level_b and level_c:
+		t.check("hanging level on the pegboard, its centre bubble sits between the hairlines (%.2f)" % level_b.bubble_offset(0),
+				level_b.is_level())
+		var lvl_at := level_c.body.global_transform * level_c.box.get_center()
+		await t._go(t.left, lvl_at + Vector3(0, 0, 0.25))
+		await t._go(t.left, lvl_at)
+		await t._grip(t.left, true)
+		await t._go(t.left, lvl_at + Vector3(0, 0, 0.35), 10)
+		t.left.global_basis = Basis(Vector3.BACK, deg_to_rad(18.0))
+		await t._frames(25)
+		t.check("tilted right-end up, the level's air bubble floats to the high side (%.2f)" % level_b.bubble_offset(0),
+				level_b.bubble_offset(0) > 0.5)
+		t.left.global_basis = Basis(Vector3.BACK, deg_to_rad(-18.0))
+		await t._frames(25)
+		t.check("tilted left-end up, the air bubble glides to the other side (%.2f)" % level_b.bubble_offset(0),
+				level_b.bubble_offset(0) < -0.5)
+		t.left.global_basis = Basis(Vector3.BACK, deg_to_rad(90.0))
+		await t._frames(25)
+		t.check("stood upright, the plumb vial centres (%.2f)" % level_b.bubble_offset(1),
+				level_b.is_plumb())
+		t.left.global_basis = Basis.IDENTITY
+		await t._grip(t.left, false)
+		await t._go(t.left, lvl_at + Vector3(0, 0.3, 0.4), 8)
+
+	var tape_b: Node = t._behaviour("tape_measure (tape measure)")
+	var tape_c: Carried = t._holdable("Loose tape measure", ROOM)
+	t.check("the tape measure has its pull-lock-retract behaviour", tape_b != null and tape_c != null)
+	if tape_b and tape_c:
+		t.app.house.tidy()
+		await t._frames(3)
+		var tape_at := tape_c.body.global_transform * tape_c.box.get_center()
+		await t._go(t.left, tape_at + Vector3(0, 0, 0.25))
+		await t._go(t.left, tape_at)
+		await t._grip(t.left, true)
+		var hold_spot := tape_at + Vector3(0, 0.05, 0.45)
+		await t._go(t.left, hold_spot, 15)
+		await t._frames(6)
+		var tang_at: Vector3 = tape_b._tang_root.global_position
+		await t._go(t.right, tang_at + Vector3(-0.15, 0, 0))
+		await t._go(t.right, tang_at)
+		await t._grip(t.right, true)
+		t.check("the off-hand grabs the tape measure's metal end-tang", tape_b.tang_grip.holder == t.right)
+		await t._go(t.right, tang_at + Vector3(-0.65, 0, 0), 20)
+		await t._frames(4)
+		t.check("pulling the tang draws out the steel blade (%.2f m, %d ticks)" % [tape_b.extended, tape_b.tick_count],
+				tape_b.extended > 0.55 and tape_b.tick_count >= 8)
+		tape_b.set_locked(true)
+		await t._grip(t.right, false)
+		await t._frames(15)
+		t.check("locked, the steel blade stays extended when the tang is let go (%.2f m)" % tape_b.extended,
+				tape_b.locked and tape_b.extended > 0.55)
+		var chunks_before: int = tape_b.chunk_count
+		tape_b.set_locked(false)
+		await t._frames(45)
+		t.check("unlocked, the blade zips back into the case and CHUNKs home (extended %.3f m, chunks %d)" % [tape_b.extended, tape_b.chunk_count - chunks_before],
+				is_zero_approx(tape_b.extended) and tape_b.chunk_count > chunks_before)
+		await t._grip(t.left, false)
+		await t._go(t.left, hold_spot + Vector3(0, 0.3, 0.2), 6)
+		await t._go(t.right, hold_spot + Vector3(-0.3, 0.3, 0.2), 6)
+	t.app.house.tidy()
+	await t._frames(3)
+
+
+# All four garden tools come off the west-wall rack, the cardboard boxes come off the shelves, and the
+# heavy trash can and barbecue can be lifted with two hands.
+func _yard_tools_and_heavy_props(t: Node) -> void:
+	for tool_name in ["leaf rake", "garden rake", "yard broom", "shovel", "box on shelf 1", "trash can", "barbecue"]:
+		var item: Carried = t._holdable("Loose " + tool_name, ROOM)
+		t.check("the garage's %s is movable" % tool_name, item != null)
+	var can: Carried = t._holdable("Loose trash can", ROOM)
+	if can:
+		var mid := can.body.global_transform * can.box.get_center()
+		await t._go(t.left, mid + Vector3(-0.20, 0.15, 0))
+		await t._grip(t.left, true)
+		await t._go(t.right, mid + Vector3(0.20, 0.15, 0))
+		await t._grip(t.right, true)
+		t.check("both hands grab the galvanized trash can by its side handles", can.holder == t.left and can.second_holder == t.right)
+		await t._grip(t.left, false)
+		await t._grip(t.right, false)
+	t.app.house.tidy()
+	await t._frames(3)
 
 
 # The bare bulb is the garage's light: its pull chain puts the room's lights out, and on again.

@@ -17,7 +17,7 @@ Behaviours              what is special about one prop: "needle down, play the t
 `godot/lib/interact/grabber.gd` (the class is `HandGrabber`, because XR Tools already has a `Grabber`). There is one, at `app.grabber`.
 
 - When a hand squeezes (grip or trigger), it takes the **nearest holdable within reach**.
-- A hand holds one thing. A thing is held by one hand.
+- A hand holds one thing. Small loose things pass from hand to hand; long tools (`>= 0.30 m`) and heavy props (`>= 2.5 kg`) let the second hand grab on too (`Carried.second_holder`), steering between both hands and more than halving the weight lag.
 - The hand you see locks onto the thing and moves with it until you let go (decision R6).
 - Its fingers close round the thing: each one shuts until it touches it (`godot/lib/finger_wrap.gd`). Tight round a thin handle, loose round a wide glass. No thing needs a pose of its own.
 - Reach is measured from your real hand and from the hand you see. If it looks like it touches, it touches.
@@ -77,7 +77,7 @@ Each kind of holdable extends the base and moves its part while `holder` is set.
 Four more things a kind of holdable can say about itself (`holdable.gd`):
 
 - `locks_hand`: the hand you see locks onto the part. Cloth sets it false: the hand carries the cloth along instead.
-- `grip_at(hand)`: where the hand you see sits when it takes hold. A Carried thing puts its palm on its outside, whether the hand was inside it or a little off it, so a cup is held, not worn, and never floats beside the hand.
+- `grip_at(hand)`: where the hand you see sits when it takes hold. A Carried thing puts its palm on its outside, aligns the closed fist's grip tunnel along narrow cylinders, shafts and tool handles so the fingers wrap cleanly across them, and tilts perpendicular fingers into an edge pinch on thin flat sheets and plates.
 - `touches(point, near)`: whether the thing is within `near` metres of a point. The fingers shut until this says yes. The default is the box round the part. A Carried thing uses its real shape.
 - `let_pass(hand, body)` and `clear_passed(body)`: for a kind whose body hands can bump (a drawer, a leaf, a latched door). The hand that holds it must not also push it, and goes on passing through until it is clear of the whole part.
 

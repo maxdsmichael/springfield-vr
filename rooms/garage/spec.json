@@ -33,10 +33,10 @@
     {"name": "shelf 2", "colour": "shelf", "box": [[0.02, 0.4, 0.62], [0.42, 1.6, 0.65]]},
     {"name": "shelf 3", "colour": "shelf", "box": [[0.02, 0.4, 1.12], [0.42, 1.6, 1.15]]},
     {"name": "shelf 4", "colour": "shelf", "box": [[0.02, 0.4, 1.62], [0.42, 1.6, 1.65]]},
-    {"name": "box on shelf 1", "colour": "cardboard", "box": [[0.06, 0.46, 0.15], [0.4, 0.86, 0.47]]},
-    {"name": "box on shelf 2", "colour": "cardboard", "box": [[0.08, 0.9, 0.15], [0.38, 1.22, 0.4]]},
-    {"name": "box on shelf 3", "colour": "cardboard", "box": [[0.07, 1.1, 0.65], [0.39, 1.54, 0.95]]},
-    {"name": "box on shelf 4", "colour": "cardboard", "box": [[0.08, 0.5, 1.65], [0.36, 0.86, 1.9]]}
+    {"name": "box on shelf 1", "tag": "grabbable", "material": "paper", "mass": 5.5, "colour": "cardboard", "box": [[0.07, 0.47, 0.151], [0.37, 0.86, 0.47]]},
+    {"name": "box on shelf 2", "tag": "grabbable", "material": "paper", "mass": 4.2, "colour": "cardboard", "box": [[0.08, 0.90, 0.151], [0.37, 1.22, 0.40]]},
+    {"name": "box on shelf 3", "tag": "grabbable", "material": "paper", "mass": 6.8, "colour": "cardboard", "box": [[0.07, 1.10, 0.651], [0.37, 1.53, 0.95]]},
+    {"name": "box on shelf 4", "tag": "grabbable", "material": "paper", "mass": 3.8, "colour": "cardboard", "box": [[0.08, 0.50, 1.651], [0.36, 0.86, 1.90]]}
   ],
   "props": [
     {"name": "garage door opener", "tag": "fixed", "behaviour": "garage_door",
@@ -79,41 +79,64 @@
      "source": {"game": [[[12.2, -12.5, -0.15], [15.2, -6.3, 2.5]]]}, "fit": {"x": 1.95, "y": 4.9, "z": 1.45}, "at": {"x": 2.3, "y": 2.7}},
 
     {"name": "workbench", "tag": "fixed",
-     "note": "The game's workbench, with its backboard, its vice and the boxes on its top shelf. The two screwdrivers and the drill on its backboard come off.",
+     "note": "The game's workbench, with its backboard, its vice and the boxes on its top shelf. The two screwdrivers and the drill on its backboard come off, leaving their metal wall clips mounted on the backboard.",
      "source": {"game": [[[16.95, -6.05, -0.15], [18.2, -3.55, 1.9]]]}, "fit": {"x": 0.72, "y": 1.9, "z": 2.0}, "at": {"y": 3.15, "flush": "east"},
      "split": [
-       {"name": "screwdriver", "pieces": true, "loose": true, "material": "metal", "box": [[5.34, 3.41, 1.0], [5.59, 3.53, 1.4]]},
-       {"name": "big screwdriver", "pieces": true, "loose": true, "material": "metal", "box": [[5.34, 3.21, 0.95], [5.59, 3.32, 1.45]]},
+       {"name": "screwdriver", "pieces": true, "loose": true, "material": "metal",
+        "any": [{"box": [[5.34, 3.41, 1.22], [5.59, 3.53, 1.40]]}, {"box": [[5.34, 3.41, 1.00], [5.59, 3.53, 1.16]]}]},
+       {"name": "big screwdriver", "pieces": true, "loose": true, "material": "metal", "box": [[5.34, 3.21, 1.196], [5.59, 3.32, 1.45]]},
        {"name": "drill", "pieces": true, "loose": true, "material": "plastic", "mass": 1.4, "box": [[5.34, 2.44, 1.02], [5.59, 2.75, 1.59]]}
      ]},
 
     {"name": "pegboard", "tag": "fixed",
-     "note": "The game's pegboard of tools. The hammer, the level, the tape measure and both saws come off.",
+     "note": "The game's pegboard of tools. Every metal pegboard hook stays mounted on the board when its tool comes off, and a matching hook holds the combination spanner on the left. The game's static level and diamond tape measure are replaced by working models resting on the board's real hooks.",
      "source": {"game": [[[14.15, -2.36, 0.95], [16.25, -2.19, 2.3]]]}, "fit": {"x": 1.2}, "at": {"x": 4.1, "flush": "north", "z": {"centre": 1.45}},
      "split": [
-       {"name": "hammer", "pieces": true, "loose": true, "material": "metal", "mass": 0.6, "box": [[3.84, 5.74, 1.44], [4.08, 5.82, 1.81]]},
-       {"name": "level", "pieces": true, "loose": true, "material": "wood", "box": [[3.66, 5.74, 1.3], [4.19, 5.82, 1.4]]},
-       {"name": "tape measure", "pieces": true, "loose": true, "material": "plastic", "box": [[3.83, 5.74, 1.07], [3.98, 5.82, 1.28]]},
+       {"name": "hammer", "pieces": true, "loose": true, "material": "metal", "mass": 0.6,
+        "any": [{"box": [[3.84, 5.74, 1.44], [4.04, 5.82, 1.70]]}, {"box": [[4.035, 5.74, 1.70], [4.08, 5.82, 1.80]]}]},
+       {"name": "game level", "remove": true, "pieces": true, "box": [[3.66, 5.74, 1.30], [4.19, 5.82, 1.375]]},
+       {"name": "game tape measure", "remove": true, "pieces": true, "box": [[3.83, 5.74, 1.07], [3.98, 5.82, 1.20]]},
        {"name": "small saw", "pieces": true, "loose": true, "material": "metal", "mass": 0.4, "box": [[4.16, 5.74, 1.11], [4.33, 5.82, 1.58]]},
-       {"name": "big saw", "pieces": true, "loose": true, "material": "metal", "mass": 0.7, "box": [[4.37, 5.74, 1.1], [4.64, 5.82, 1.81]]}
+       {"name": "big saw", "pieces": true, "loose": true, "material": "metal", "mass": 0.7, "box": [[4.37, 5.74, 1.10], [4.64, 5.82, 1.745]]}
+     ],
+     "add": [
+       {"name": "wrench hook shank", "shape": "box", "box": [[3.615, 5.764, 1.593], [3.625, 5.815, 1.601]], "colour": "#5A6066"},
+       {"name": "wrench hook tip", "shape": "box", "box": [[3.615, 5.763, 1.593], [3.625, 5.771, 1.614]], "colour": "#5A6066"},
+       {"name": "small saw hook", "shape": "box", "box": [[4.242, 5.764, 1.545], [4.254, 5.815, 1.560]], "colour": "#5A6066"}
      ]},
 
-    {"name": "wrench", "tag": "grabbable", "material": "metal", "mass": 0.3, "colour": "#B8C0C6",
-     "note": "A combination spanner hanging on the pegboard: a ring at the top, an open jaw at the bottom, a flat straight handle between. The game has none, so the handle is a small game block made flat, and the ends are added and joined to it.",
-     "source": {"game": [[[-2.35, 7.49, 1.26], [-2.26, 7.53, 1.3]]]}, "fit": {"x": 0.022, "y": 0.006, "z": 0.11}, "at": {"x": 3.62, "y": 5.799, "z": {"bottom": 1.4}},
-     "add": [
-       {"name": "wrench ring", "shape": "ring", "axis": [0, 1, 0], "hole": 0.5, "box": [[3.596, 5.795, 1.505], [3.644, 5.803, 1.553]], "colour": "#B8C0C6"},
-       {"name": "wrench head", "shape": "round", "axis": [0, 1, 0], "box": [[3.592, 5.795, 1.352], [3.648, 5.803, 1.408]], "colour": "#B8C0C6"},
-       {"name": "wrench jaw west", "shape": "box", "box": [[3.592, 5.795, 1.33], [3.608, 5.803, 1.38]], "colour": "#B8C0C6"},
-       {"name": "wrench jaw east", "shape": "box", "box": [[3.632, 5.795, 1.33], [3.648, 5.803, 1.38]], "colour": "#B8C0C6"}
-     ]},
+    {"name": "level", "tag": "grabbable", "material": "wood", "mass": 0.48, "has_place": true, "behaviour": "spirit_level",
+     "note": "A carpenter's I-beam spirit level (models/spirit_level.glb, CC0) resting on the pegboard's two hooks, with working horizontal, plumb and 45-degree air-bubble vials.",
+     "source": {"model": "spirit_level"}, "fit": {"x": 0.48}, "at": {"x": 3.912, "y": 5.748, "z": {"bottom": 1.355}}},
+
+    {"name": "tape measure", "tag": "grabbable", "material": "plastic", "mass": 0.38, "has_place": true, "behaviour": "tape_measure",
+     "note": "A locking contractor tape measure (models/tape_measure.glb, CC0) hanging by its top loop from the pegboard hook: pull the steel blade out by its end-tang, click the thumb lock, and zip it back in with a final CHUNK.",
+     "source": {"model": "tape_measure"}, "fit": {"x": 0.086}, "at": {"x": 3.909, "y": 5.740, "z": {"bottom": 1.142}}},
+
+    {"name": "wrench", "tag": "grabbable", "material": "metal", "mass": 0.35, "has_place": true,
+     "note": "A forged chrome combination spanner (models/wrench.glb, CC0) with a 15-degree open jaw and 12-point ring hanging on its pegboard hook.",
+     "source": {"model": "wrench"}, "fit": {"z": 0.235}, "at": {"x": 3.62, "y": 5.752, "z": {"bottom": 1.385}}},
 
     {"name": "garden tool rack", "tag": "fixed",
-     "note": "The game's rack with a rake, a hoe, a broom and a shovel hanging from it.",
-     "source": {"game": [[[8.9, -12.15, 0.5], [9.25, -10.55, 2.55]]]}, "fit": {"z": 1.55}, "at": {"y": 2.75, "flush": "west", "z": {"bottom": 0.35}}},
+     "note": "The game's west-wall rack and its eight mounting pegs; the leaf rake, garden rake, yard broom and shovel all come off their pegs and hang back on them.",
+     "source": {"game": [[[8.9, -12.15, 0.5], [9.25, -10.55, 2.55]]]}, "fit": {"z": 1.55}, "at": {"y": 2.75, "flush": "west", "z": {"bottom": 0.35}},
+     "split": [
+       {"name": "leaf rake", "pieces": true, "loose": true, "material": "wood", "mass": 1.4,
+        "any": [{"box": [[0.03, 2.15, 0.30], [0.14, 2.51, 1.50]]}, {"box": [[0.03, 2.15, 1.56], [0.14, 2.60, 1.92]]}]},
+       {"name": "garden rake", "pieces": true, "loose": true, "material": "wood", "mass": 1.9,
+        "any": [{"box": [[0.03, 2.60, 0.30], [0.14, 2.74, 1.50]]}, {"box": [[0.03, 2.51, 1.565], [0.14, 2.82, 1.62]]}]},
+       {"name": "yard broom", "pieces": true, "loose": true, "material": "wood", "mass": 1.5,
+        "any": [{"box": [[0.03, 2.86, 0.45], [0.14, 3.01, 1.50]]}, {"box": [[0.03, 2.78, 1.56], [0.14, 3.06, 1.92]]}]},
+       {"name": "shovel", "pieces": true, "loose": true, "material": "wood", "mass": 2.2,
+        "any": [{"box": [[0.03, 3.15, 0.45], [0.14, 3.26, 1.50]]}, {"box": [[0.03, 3.08, 1.56], [0.14, 3.34, 1.90]]}]}
+     ]},
 
-    {"name": "barbecue", "tag": "fixed",
-     "note": "The game's kettle barbecue, its lid hung on its side.",
+    {"name": "trash can", "tag": "grabbable", "material": "metal", "mass": 6.5,
+     "note": "A corrugated galvanized-steel garage trash can with side handles (models/trash_can.glb, CC0), heavy enough to lag one-handed and easy to lift two-handed.",
+     "source": {"model": "trash_can"}, "fit": {"z": 0.56}, "at": {"x": 0.30, "y": 1.88}},
+
+    {"name": "barbecue", "tag": "grabbable", "material": "metal", "mass": 14.0,
+     "note": "The game's kettle barbecue, its lid hung on its side: heavy, best moved with two hands.",
      "source": {"game": [[[16.95, -9.0, -0.15], [18.2, -7.5, 0.9]]]}, "fit": {"z": 0.95}, "at": {"y": 5.2, "flush": "east"}},
 
     {"name": "garden hose", "tag": "fixed",

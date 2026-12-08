@@ -152,10 +152,16 @@ RECIPES = {
     'hutch_glass_shut': (-3, [[Layer('impact/impactWood_light_002'), Layer('ui/glass_002', at=0.012, db=-8)]]),
     'hutch_door_shut': (-3, [[Layer('impact/impactWood_medium_003'),
                               Layer('rpg/metalClick', 0.266, 0.31, at=0.03, db=-8, fade_in=0.001, fade_out=0.015)]]),
-    # The garage door landing on the floor (a deep thud, the panels clanking), and stopping at the top.
+    # The garage door landing on the floor (a deep thud, the panels clanking), stopping at the top,
+    # and the locking tape measure's spring ticks, steel-blade zip and final tang CHUNK.
     'garage_door_thud': (2, [[Layer('impact/impactPlank_medium_001', 0.0, 0.30, fade_out=0.06),
                               Layer('impact/impactMetal_heavy_001', at=0.01, db=-4)]]),
     'garage_door_clunk': (0, [[Layer('impact/impactMetal_heavy_002'), Layer('rpg/metalLatch', at=0.25, db=-12)]]),
+    'tape_tick': (-11, [[Layer('rpg/metalClick', 0.266, 0.295, pitch=1.45, fade_in=0.001, fade_out=0.010)]]),
+    'tape_zip': (-7, [[Layer('rpg/drawKnife3', 0.06, 0.34, pitch=1.25, fade_in=0.004, fade_out=0.03)]]),
+    'tape_chunk': (0, [[Layer('impact/impactGeneric_light_000', 0.0, 0.14, pitch=0.88, db=0),
+                        Layer('rpg/metalLatch', 0.035, 0.14, at=0.003, pitch=0.95, db=-1),
+                        Layer('impact/impactMetal_light_001', 0.0, 0.16, at=0.006, pitch=1.1, db=-3, fade_out=0.05)]]),
     # The half bath: a toilet seat clacking down onto porcelain, and the paper roll rustling.
     'toilet_clack': (-2, [[Layer('impact/impactGeneric_light_001'), Layer('impact/impactGlass_heavy_000', db=-8)]]),
     'paper_rustle': (-10, [[Layer('rpg/bookFlip3')]]),

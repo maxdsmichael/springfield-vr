@@ -36,12 +36,12 @@ The bed is in the north-east corner, its head against the window wall and its si
 | eight books on its top shelf | 0.14–0.21 high | slide | game, split from the bookcase |
 | seven books on its bottom shelf | about 0.13 high | grabbable (paper) | game, split from the bookcase |
 | globe on its top shelf | 0.16 across | spins | game, split from the bookcase |
-| saxophone case | 0.31 × 0.32 × 0.64, leaning by the bookcase | fixed | game |
+| saxophone case | 0.31 × 0.32 × 0.64, leaning by the bookcase | grabbable (plastic, 2.6 kg) | game |
 | saxophone | 0.71 long, bell 0.16 across | grabbable (metal, 1.5 kg) | CC0 curved `.glb` model (`models/saxophone.glb`): the game has none |
 | saxophone stand | 0.26 × 0.26 foot, a cup and a post | fixed | built from sizes (`boxes`) |
-| music stand | desk 1.15 m up | fixed | game |
+| music stand | desk 1.15 m up | grabbable (metal, 2.2 kg) | game |
 | desk | 1.1 × 0.58, top 0.64 m up (a child's desk) | fixed | game (the vanity table, without its mirror) |
-| desk bench | 0.45 × 0.45, seat 0.40 m up | fixed | game (the vanity's bench) |
+| desk bench | 0.45 × 0.45, seat 0.40 m up | grabbable (wood, 5.5 kg) | game (the vanity's bench) |
 | window frame and curtains | 1.5 wide over the 1.2 m window | fixed | game |
 | rug | 1.25 × 1.9, a dusty rose | fixed, walked over | game, repainted |
 | pony picture, Bleeding Gums Murphy picture, Jazz Fest poster | 0.55, 0.42 and 0.6 wide | fixed | game |

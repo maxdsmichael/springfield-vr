@@ -103,7 +103,8 @@ def check_vessel(p: Problems, where: str, thing: dict) -> None:
 
 def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) -> None:
     check_keys(p, where, prop, {'name', 'tag', 'source', 'fit', 'at'},
-               {'rot', 'colour', 'solid', 'closed', 'grow', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'mass', 'vessel', 'tap'})
+               {'rot', 'colour', 'solid', 'closed', 'grow', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'mass', 'has_place', 'vessel', 'tap'})
+    p.need(isinstance(prop.get('has_place', False), bool), where, '"has_place" is true or false')
     check_matter(p, where, prop)
     check_vessel(p, where, prop)
     if 'tap' in prop or prop.get('behaviour') == 'tap':

@@ -106,7 +106,8 @@ func take(c: XRController3D, thing: Holdable) -> void:
 	if thing == null:
 		return
 	release(c)
-	if thing.holder:   # passed from the other hand: it was never let go, so no `released`
+	var second_hand := thing is Carried and thing.holder != null and thing.holder != c and (thing as Carried).allows_two_hands(c)
+	if thing.holder and not second_hand:   # passed from the other hand: it was never let go, so no `released`
 		_unlock(thing.holder)
 	var anchor: Node3D = null
 	if Hands.collision_hand(c):   # no hand model in headless tests
@@ -119,6 +120,9 @@ func take(c: XRController3D, thing: Holdable) -> void:
 		else:
 			Haptics.pulse(c, 0.28, 0.024, 195.0)
 	holding[c] = {"thing": thing, "anchor": anchor}
+	if second_hand:
+		(thing as Carried).take_second(c)
+		return
 	thing.holder = c
 	thing.taken.emit(c)
 
@@ -127,6 +131,14 @@ func release(c: XRController3D) -> void:
 	if not holding.has(c):
 		return
 	var thing: Holdable = _unlock(c)
+	if thing is Carried:
+		var carried := thing as Carried
+		if c == carried.second_holder:
+			carried.release_second(c)
+			return
+		if c == carried.holder and carried.second_holder != null:
+			carried.promote_second()
+			return
 	thing.holder = null
 	thing.released.emit(c)
 

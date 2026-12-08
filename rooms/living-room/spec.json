@@ -20,15 +20,24 @@
      "fit": {"x": 0.62, "y": 1.5, "z": 1.6}, "at": {"y": 0.83, "flush": "west"},
      "grow": {"box": [[0.0, 0.0, 0.87], [0.7, 1.7, 1.7]], "about": [0.33, 0.83, 0.87], "by": [1, 1, 0.452]},
      "note": "Redrawn to a real upright's size: the game's is 1.6 m tall and 0.73 m deep. It is squeezed to 0.62 m deep, and everything above the keys is squashed down (grow), so the top is at 1.2 m and the keys stay at 0.72 m. The game's keys are taken off: the piano behaviour draws 52 white and 36 black keys over the box \"piano keys\", which hands rest on. They fill the keybed from cheek to cheek, 1.32 m and 16 cm deep: a little bigger than a real piano's 1.22 m, so a fingertip finds a key more easily, in the same case. The lid over the keys (the fallboard) lifts on a hinge, and falls shut when let go below upright.",
-     "split": [{"name": "game keys", "remove": true, "pieces": true, "box": [[0.37, 0.1, 0.68], [0.49, 1.6, 0.75]]}],
+     "split": [
+       {"name": "game keys", "remove": true, "pieces": true, "box": [[0.37, 0.1, 0.68], [0.49, 1.6, 0.75]]},
+       {"name": "game sheet music", "remove": true, "pieces": true, "box": [[0.33, 0.58, 0.83], [0.37, 1.12, 1.03]]}
+     ],
      "add": [
        {"name": "piano keys", "shape": "box", "box": [[0.394, 0.168, 0.70], [0.556, 1.492, 0.724]], "colour": "#F4F1E6"},
        {"name": "piano key block south", "shape": "box", "box": [[0.394, 0.163, 0.70], [0.548, 0.168, 0.745]], "colour": "#263BB3"},
        {"name": "piano key block north", "shape": "box", "box": [[0.394, 1.492, 0.70], [0.548, 1.497, 0.745]], "colour": "#263BB3"},
+       {"name": "piano music ledge", "shape": "box", "box": [[0.354, 0.63, 0.938], [0.434, 1.03, 0.948]], "colour": "#263BB3"},
        {"name": "moving piano lid", "shape": "box", "box": [[0.40, 0.163, 0.745], [0.553, 1.497, 0.765]], "colour": "#263BB3",
         "hinge": {"line": [[0.40, 1.497, 0.765], [0.40, 0.163, 0.765]], "max": 96}}]},
 
-    {"name": "piano bench", "tag": "fixed",
+    {"name": "sheet music", "tag": "grabbable", "material": "paper", "mass": 0.18, "has_place": true,
+     "note": "An open hardbound cream music folio with crisp coplanar vector staves and public-domain minuet notation (models/sheet_music.glb, CC0), standing on the piano's music ledge well clear of the open fallboard.",
+     "source": {"model": "sheet_music"},
+     "fit": {"y": 0.31, "z": 0.174}, "at": {"x": 0.408, "y": 0.83, "z": {"bottom": 0.949}}},
+
+    {"name": "piano bench", "tag": "grabbable", "material": "wood", "mass": 11.0,
      "source": {"game": [[[-18.3, -12.25, -0.05], [-17.5, -11.4, 0.6]]]},
      "fit": {"x": 0.38, "y": 0.76, "z": 0.5}, "at": {"x": 0.9, "y": 0.83}},
 
