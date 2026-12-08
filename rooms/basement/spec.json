@@ -30,8 +30,7 @@
     {"name": "workbench shelf", "colour": "cabinet", "box": [[3.68, 0.06, 0.15], [4.86, 0.64, 0.18]]},
     {"name": "pegboard", "colour": "pegboard", "dots": {"step": 0.075, "size": 0.012, "colour": "#2A100A"}, "box": [[3.7, 0.0, 1.0], [5.3, 0.015, 1.75]]},
     {"name": "peg hammer", "colour": "steel", "box": [[3.955, 0.015, 1.47], [3.975, 0.06, 1.48]]},
-    {"name": "peg wrench", "colour": "steel", "box": [[4.345, 0.015, 1.49], [4.355, 0.05, 1.5]]},
-    {"name": "tape measure", "colour": "knob", "tag": "grabbable", "box": [[5.0, 0.3, 0.632], [5.07, 0.37, 0.69]]}
+    {"name": "peg wrench", "colour": "steel", "box": [[4.345, 0.015, 1.49], [4.355, 0.05, 1.5]]}
   ],
   "cupboards": [
     {"name": "workbench drawers", "box": [[4.86, 0.06, 0.0], [5.32, 0.64, 0.85]], "face": "north", "drawers": 3}
@@ -108,22 +107,27 @@
         "button": {"push": [0, 1, 0], "travel": 0.008}}
      ]},
 
-    {"name": "furnace", "tag": "fixed", "colour": "#7D8B86",
-     "note": "An upright gas furnace, drawn from sizes on a plain game box: louvred burner door, a little window on the flame, its plenum and a duct up to the trunk that runs along the ceiling from the west wall to the stairs, and the return drop beside it.",
+    {"name": "furnace", "tag": "opens", "behaviour": "furnace", "colour": "#7D8B86",
+     "note": "An upright gas furnace, drawn from sizes on a plain game box: hinged louvred burner door opening onto the lit gas burner manifold, a little window on the flame, its plenum and a duct up to the trunk that runs along the ceiling from the west wall to the stairs, and the return drop beside it.",
      "source": {"game": [[[-8.278, 10.101, 5.073], [-8.248, 10.131, 5.103]]]}, "fit": {"x": 0.75, "y": 0.68, "z": 1.45}, "at": {"x": 4.375, "y": 4.22},
      "add": [
        {"name": "furnace plenum", "shape": "box", "box": [[4.05, 3.94, 1.45], [4.7, 4.5, 1.75]], "colour": "#6E7B77"},
        {"name": "furnace duct", "shape": "box", "box": [[4.2, 4.05, 1.75], [4.55, 4.4, 2.14]], "colour": "#B4BCC0"},
        {"name": "furnace trunk", "shape": "box", "box": [[0.0, 4.0, 2.14], [8.9, 4.5, 2.44]], "colour": "#B4BCC0"},
        {"name": "furnace return", "shape": "box", "box": [[4.75, 4.12, 0.2], [4.97, 4.46, 2.14]], "colour": "#B4BCC0"},
-       {"name": "furnace burner door", "shape": "box", "box": [[4.08, 3.865, 0.12], [4.67, 3.88, 0.64]], "colour": "#6E7B77"},
-       {"name": "furnace louvre 1", "shape": "box", "box": [[4.16, 3.858, 0.54], [4.59, 3.865, 0.56]], "colour": "#3F4846"},
-       {"name": "furnace louvre 2", "shape": "box", "box": [[4.16, 3.858, 0.48], [4.59, 3.865, 0.5]], "colour": "#3F4846"},
-       {"name": "furnace louvre 3", "shape": "box", "box": [[4.16, 3.858, 0.42], [4.59, 3.865, 0.44]], "colour": "#3F4846"},
-       {"name": "furnace flame window", "shape": "box", "box": [[4.3, 3.858, 0.22], [4.45, 3.865, 0.3]], "colour": "#F29A3A"},
+       {"name": "moving furnace burner door", "shape": "box", "box": [[4.08, 3.865, 0.12], [4.67, 3.88, 0.64]], "colour": "#6E7B77",
+        "hinge": {"line": [[4.08, 3.872, 0.64], [4.08, 3.872, 0.12]], "max": 105}},
+       {"name": "furnace louvre 1", "shape": "box", "box": [[4.16, 3.858, 0.54], [4.59, 3.865, 0.56]], "colour": "#3F4846", "on": "moving furnace burner door"},
+       {"name": "furnace louvre 2", "shape": "box", "box": [[4.16, 3.858, 0.48], [4.59, 3.865, 0.5]], "colour": "#3F4846", "on": "moving furnace burner door"},
+       {"name": "furnace louvre 3", "shape": "box", "box": [[4.16, 3.858, 0.42], [4.59, 3.865, 0.44]], "colour": "#3F4846", "on": "moving furnace burner door"},
+       {"name": "furnace flame window", "shape": "box", "box": [[4.3, 3.858, 0.22], [4.45, 3.865, 0.3]], "colour": "#F29A3A", "on": "moving furnace burner door"},
        {"name": "furnace upper door", "shape": "box", "box": [[4.08, 3.865, 0.72], [4.67, 3.88, 1.38]], "colour": "#6E7B77"},
        {"name": "furnace label", "shape": "box", "box": [[4.29, 3.858, 1.18], [4.46, 3.865, 1.27]], "colour": "#E8E4D8"}
      ]},
+
+    {"name": "tape measure", "tag": "grabbable", "material": "plastic", "mass": 0.38, "behaviour": "tape_measure",
+     "note": "Homer's locking contractor tape measure (models/tape_measure.glb, CC0) lying in the workbench's top drawer.",
+     "source": {"model": "tape_measure"}, "fit": {"x": 0.082}, "at": {"x": 5.035, "y": 0.335, "z": {"bottom": 0.632}}},
 
     {"name": "bench hammer", "tag": "grabbable", "material": "metal", "mass": 0.6, "has_place": true, "colour": "#B5773A",
      "note": "Hangs by its head on a peg in the pegboard. The handle is a plain game box, made thin; the steel head is added and joined to it.",

@@ -74,11 +74,11 @@
        {"name": "moving pull chain cord", "shape": "box", "box": [[3.8485, 2.9985, 1.955], [3.8515, 3.0015, 2.4]], "colour": "#C9A43A"}
      ]},
 
-    {"name": "marges car", "tag": "fixed",
+    {"name": "marges car", "tag": "fixed", "behaviour": "marges_car",
      "note": "Marge's pink station wagon from the game, nose in, sized like a real 1980s wagon (4.9 m long, 1.95 m wide, 1.45 m high). The game's is wider and longer for its height.",
      "source": {"game": [[[12.2, -12.5, -0.15], [15.2, -6.3, 2.5]]]}, "fit": {"x": 1.95, "y": 4.9, "z": 1.45}, "at": {"x": 2.3, "y": 2.7}},
 
-    {"name": "workbench", "tag": "fixed",
+    {"name": "workbench", "tag": "fixed", "behaviour": "workbench",
      "note": "The game's workbench, with its backboard, its vice and the boxes on its top shelf. The two screwdrivers and the drill on its backboard come off, leaving their metal wall clips mounted on the backboard.",
      "source": {"game": [[[16.95, -6.05, -0.15], [18.2, -3.55, 1.9]]]}, "fit": {"x": 0.72, "y": 1.9, "z": 2.0}, "at": {"y": 3.15, "flush": "east"},
      "split": [
@@ -164,7 +164,7 @@
        {"name": "moving clock minute hand", "shape": "box", "box": [[0.0340, 5.348, 1.780], [0.0370, 5.352, 1.868]], "colour": "#D93B2B"}
      ]},
 
-    {"name": "garden hose", "tag": "fixed",
+    {"name": "garden hose", "tag": "fixed", "behaviour": "garden_hose",
      "note": "The game's coiled hose on its tap, less its middle loop of three (576 faces nobody sees between the other two).",
      "source": {"game": [[[17.7, -7.4, 1.2], [17.97, -6.4, 2.4]], [[18.02, -7.4, 1.2], [18.25, -6.4, 2.4]], [[17.97, -7.4, 2.2], [18.02, -6.4, 2.4]]]}, "fit": {"z": 0.8}, "at": {"y": 1.2, "flush": "east", "z": {"centre": 1.5}}}
   ],

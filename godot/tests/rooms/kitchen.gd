@@ -279,7 +279,78 @@ func run(t: Node) -> void:
 		await t._press(lever)
 		t.check("pushed down by a fingertip, the toaster's lever stays down (%.3f m)" % lever.depth, lever.stays and lever.depth > 0.03)
 
-	# 6. Tidying resets bottles, puddles, microwave, toaster and cupboards cleanly.
+	# 6. Blender vortex, coffee maker brewing into carafe Vessel, dishwasher door/interlock/wash, and wide paper towel wiping puddles.
+	var blender_b: Node = null
+	var coffee_b: Node = null
+	var dw_b: Node = null
+	var paper_b: Node = null
+	for b: Node in t.app.house.behaviours:
+		if not b.has_meta("room") or String(b.get_meta("room").name) != "kitchen":
+			continue
+		var sp: String = b.get_script().resource_path
+		if sp.ends_with("/blender.gd"):
+			blender_b = b
+		elif sp.ends_with("/coffee_maker.gd"):
+			coffee_b = b
+		elif sp.ends_with("/dishwasher.gd"):
+			dw_b = b
+		elif sp.ends_with("/paper_roll.gd"):
+			paper_b = b
+
+	t.check("the kitchen has its blender, coffee maker, dishwasher and wide paper towel roll behaviours",
+			blender_b != null and coffee_b != null and dw_b != null and paper_b != null)
+	if blender_b:
+		var b_btn: PushButton = t._button("moving blender button", "kitchen")
+		if b_btn:
+			await t._press(b_btn)
+			await t._frames(6)
+			t.check("pressing the blender button spins its smoothie vortex", blender_b.running and blender_b._vortex.visible)
+			await t._press(b_btn)
+			t.check("pressing it again stops the blender", not blender_b.running)
+
+	if coffee_b and coffee_b.pot_vessel:
+		var c_btn: PushButton = t._button("moving coffee switch", "kitchen")
+		if c_btn:
+			var before_coffee: float = coffee_b.pot_vessel.water
+			await t._press(c_btn)
+			await t._frames(48)
+			t.check("switching on the coffee maker drips dark coffee into the glass carafe Vessel (%.3f -> %.3f L)" % [before_coffee, coffee_b.pot_vessel.water],
+					coffee_b.brewing and coffee_b.pot_vessel.water > before_coffee + 0.01)
+			await t._press(c_btn)
+
+	if dw_b:
+		var dw_btn: PushButton = t._button("moving dishwasher button", "kitchen")
+		dw_b.set_door_open(true)
+		if dw_btn:
+			await t._press(dw_btn)
+			t.check("the dishwasher interlock refuses to run while its door is open", not dw_b.running)
+			dw_b.set_door_open(false)
+			await t._press(dw_btn)
+			await t._frames(6)
+			t.check("shutting the dishwasher door and pressing Start runs the hot-water wash cycle", dw_b.running and dw_b.runs == 1)
+			dw_b.time_left = 0.05
+			await t._frames(8)
+			t.check("completing the wash cycle stops the dishwasher cleanly", not dw_b.running)
+
+	if paper_b:
+		t.check("the kitchen paper towel roll is full towel width (%.2f m > 0.22 m)" % paper_b.wide, paper_b.wide > 0.22)
+		var tip_pt: Vector3 = paper_b.end.part.global_position
+		await t._go(t.left, tip_pt, 8)
+		await t._grip(t.left, true)
+		await t._go(t.left, tip_pt + Vector3(0.0, -0.32, 0.22), 3)
+		await t._frames(4)
+		t.check("a sharp tug tears a wide loose paper towel sheet into your hand", not paper_b.pieces.is_empty())
+		if not paper_b.pieces.is_empty():
+			var puddle := Water.place_puddle(t.get_tree().current_scene, Vector3(6.4, 0.003, -2.2), 0.05, Water.COLOUR)
+			var start_w: float = puddle.water
+			await t._go(t.left, Vector3(6.4, 0.04, -2.2), 6)
+			await t._frames(24)
+			var left_w: float = puddle.water if is_instance_valid(puddle) else 0.0
+			t.check("rubbing a torn paper towel across a puddle wipes it up rapidly (%.3f -> %.3f L)" % [start_w, left_w],
+					left_w < start_w * 0.45)
+		await t._grip(t.left, false)
+
+	# 7. Tidying resets bottles, puddles, microwave, toaster and cupboards cleanly.
 	t.app.grabber.release_all()
 	t.app.house.tidy()
 	await t._frames(5)

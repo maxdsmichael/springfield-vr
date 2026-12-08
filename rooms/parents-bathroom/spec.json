@@ -114,6 +114,7 @@
     {
       "name": "hairspray",
       "tag": "grabbable",
+      "behaviour": "spray_bottle",
       "material": "metal",
       "colour": "#3F8FD9",
       "note": "Marge's hairspray: a blue can with a white cap and nozzle, drawn from sizes and joined round a speck of the game's broom handle (the handle itself is bent, so it can't be the can).",
@@ -163,6 +164,18 @@
       "fit": {"x": 0.136},
       "rot": 180,
       "at": {"x": 1.136, "y": 3.283, "z": {"bottom": 0.502}}
+    },
+    {
+      "name": "soap bar",
+      "tag": "grabbable",
+      "behaviour": "soap_bar",
+      "material": "plastic",
+      "mass": 0.14,
+      "has_place": true,
+      "note": "A pink bar of bath soap (models/soap_bar.glb, CC0) resting on the front rim of the tub: gets wet and squirts out of your fist when squeezed.",
+      "source": {"model": "soap_bar"},
+      "fit": {"x": 0.085},
+      "at": {"x": 0.88, "y": 3.28, "z": {"bottom": 0.502}}
     }
   ],
   "cameras": [

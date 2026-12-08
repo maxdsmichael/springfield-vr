@@ -101,7 +101,11 @@
     {"name": "saxophone", "tag": "grabbable", "material": "metal", "mass": 1.5, "behaviour": "saxophone",
      "note": "Lisa's alto saxophone (models/saxophone.glb, CC0): a smooth swept brass horn with a flared bell, curved gooseneck, black ebonite mouthpiece and pearl key cups, resting in its floor stand.",
      "source": {"model": "saxophone"},
-     "fit": {"z": 0.715}, "at": {"x": 0.735, "y": 1.523, "z": {"bottom": 0.064}}}
+     "fit": {"z": 0.715}, "at": {"x": 0.735, "y": 1.523, "z": {"bottom": 0.064}}},
+
+    {"name": "light switch", "tag": "moves", "behaviour": "light_switch",
+     "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]},
+     "fit": {"z": 0.115}, "at": {"x": 1.72, "flush": "south", "z": {"centre": 1.2}}}
   ],
   "cameras": [
     {"name": "1-from-the-door", "eye": [2.4, 0.3, 1.6], "look": [0.6, 2.6, 0.9]},

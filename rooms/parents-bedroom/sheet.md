@@ -61,7 +61,8 @@ The game's bedroom is about one and a half times real size, and its furniture is
 
 ## Easter eggs
 
-- **Homer's revolver** (asked for by Max on 2026-12-07): in the west dresser's second drawer, the one under his socks. Found by opening the drawer. It can be picked up and thrown; it doesn't fire.
+- **Homer's revolver** (`behaviours/revolver.gd`, asked for by Max on 2026-12-07): in the west dresser's second drawer, under his socks. Grabbing it seats the pistol grip upright in your palm; tapping the holding hand's top thumb button spins and reloads the 6-shot cylinder with metallic ratchet clicks, and pulling the trigger fires a pop shot (`revolver_shot` + 3D cel muzzle star + 25 m physics ray). Shooting the TV downstairs switches it ON or steps to the next channel, just like Homer!
+- **Marge's 3D vanity mirror, ruby lipstick, tissue box & perfume atomizer** (`behaviours/mirror.gd`, `lipstick.gd`, `tissue_box.gd`, `spray_bottle.gd`): the round vanity mirror renders a zero-lag 3D planar stereo reflection of your yellow VR hands, head silhouette and held props; gliding Marge's ruby `lipstick` across the glass draws smooth 3D red strokes directly on the mirror; pinching the `tissue box` top slot pulls out a fluttering `Loose tissue` that wipes lipstick or puddles clean; and tapping the thumb button or trigger while holding Marge's glass `perfume` spritzes an aromatic mist cloud (`spray_mist`).
 
 ## Checks
 

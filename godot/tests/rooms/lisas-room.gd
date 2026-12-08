@@ -21,6 +21,18 @@ func run(t: Node) -> void:
 	await _globe(t)
 	await _chest(t)
 	await _lamp(t)
+	var sw: Node = null
+	for b: Node in t.app.house.behaviours:
+		var sp: String = b.get_script().resource_path
+		if sp.ends_with("/light_switch.gd") and b.has_meta("room") and b.get_meta("room").name == ROOM:
+			sw = b
+			break
+	t.check("Lisa's room has a working wall light switch beside her door", sw != null and sw.on)
+	if sw != null:
+		sw.flip()
+		t.check("flipping Lisa's light switch darkens her room", not sw.on)
+		sw.flip()
+		t.check("flipping it back lights Lisa's room again", sw.on)
 	await _saxophone(t)
 	await _tidy(t)
 	t.get_tree().node_added.disconnect(_listen)
@@ -265,7 +277,7 @@ func _tidy(t: Node) -> void:
 		var at: Vector3 = thing.body.global_transform * thing.box.get_center()
 		await t._go(t.right, at)
 		await t._grip(t.right, true)
-		await t._go(t.right, _at(1.6, 2.2, 0.5), 30)
+		await t._go(t.right, _at(1.6, 1.7, 0.5), 30)
 		await t._grip(t.right, false)
 		await t._go(t.right, t.right.global_position + Vector3(0, 0.4, 0))
 	await t._frames(40)

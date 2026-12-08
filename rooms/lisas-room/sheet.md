@@ -45,6 +45,7 @@ The bed is in the north-east corner, its head against the window wall and its si
 | window frame and curtains | 1.5 wide over the 1.2 m window | fixed | game |
 | rug | 1.25 × 1.9, a dusty rose | fixed, walked over | game, repainted |
 | pony picture, Bleeding Gums Murphy picture, Jazz Fest poster | 0.55, 0.42 and 0.6 wide | fixed | game |
+| light switch | 0.115 high, on the south wall west of the door | moves (`light_switch`) | game |
 
 The game's furniture comes in its own proportions; each piece is fitted to a real size. The bedside table is stretched upward (the game's is a low box with a very tall lamp), and the lamp is a prop of its own so it sits at a real size on top. The vanity loses its tall mirror, which would have stood across the window. The saxophone comes from `models/saxophone.glb` (CC0, built by `tools/blender/make_hero_models.py`), a smooth multi-material alto saxophone with a conical brass body, swept J-bow, flared bell with a dark interior, curved S-crook gooseneck, ebonite mouthpiece, brass key rods and six mother-of-pearl touchpieces. The game piece it starts from (the empty shelf by the game's vanity) is thrown away.
 
@@ -56,6 +57,7 @@ The game's furniture comes in its own proportions; each piece is fitted to a rea
 - **Globe** (shared spin). Take it by its side and turn it: it turns with your hand, ticking softly, and spun hard it runs on and slows to a stop.
 - **Chest of drawers** (cupboard drawers, shared slides). Each drawer pulls out three quarters of its depth and closes itself when pushed nearly shut.
 - **Bedside lamp** (behaviour `lamp`). Hook a finger over the little brass ball under the shade and pull down: it clicks and the shade glows. Pull again and it goes out. It does not light the room (it is not a ceiling lamp).
+- **Light switch** (behaviour `light_switch`). On the south wall beside the door; flick it with a fingertip to switch the room's light off and on.
 - **Saxophone** (a grabbable prop, behaviour `saxophone`). Lift it out of its stand and raise it to your mouth, mouthpiece first (within about 13 cm of your mouth). Pull the trigger and it plays a note from its bell, with a small buzz in the hand. Keep the trigger pulled and it goes on through a short blues line, a note every half second; let go of the trigger, or take it away from your mouth, and the note dies away. Each new pull plays the next note of the line, so you can play it in your own time. Holding it by the trigger alone, it plays as soon as it is at your mouth. Away from the mouth the trigger does nothing. The behaviour never reads the controller: it asks the Grabber (`HandGrabber.pulling_trigger`, docs/interactions.md). It does no work while nobody holds it.
 - **Tidy the room:** the door shuts, the books slide home and the loose ones go back in their gaps, the globe stops where it started, the drawers shut, the lamp goes out and the saxophone goes back in its stand.
 
@@ -74,7 +76,7 @@ None.
 - The game's rug is a hot pink that was the brightest thing in the room, so it is repainted a dusty rose (`#C9779F`, docs/style.md). Max may want another colour.
 - The room's colours are the house's pink and teal. The show's Lisa's room has its own look in some episodes; sample it from a still if Max wants it different.
 - The curtains are the game's tied-back drapes, fixed. They could be cloth like the kitchen's, but tied back they would lose their shape.
-- A light switch and a ceiling light: not in the approved list, so not built. The room is lit with the house.
+- A wall light switch sits beside the door on the south wall (`behaviours/light_switch.gd`) and dims/lights the room.
 - The game's vanity drawers are drawn on, not real drawers. A desk drawer that slides would need a new box behind each front.
 - The dresser from the blockout became the chest of drawers under the window; the blockout's "vanity under the window" became the desk on the west wall, since its mirror would stand across the window.
 

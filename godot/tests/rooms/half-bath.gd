@@ -19,6 +19,7 @@ func run(t: Node) -> void:
 	await _sink(t)
 	await _towel(t)
 	await _paper(t)
+	await _mirror_and_soap(t)
 	await _tidy(t)
 	t.get_tree().node_added.disconnect(_listen)
 
@@ -223,7 +224,7 @@ func _towel(t: Node) -> void:
 # pulled gently comes out with the hand; a sharp tug tears it off, into the hand, and so does pulling it
 # out further than a metre, however gently.
 func _paper(t: Node) -> void:
-	var paper: Node = t._behaviour("paper_roll")
+	var paper: Node = t._behaviour("paper_roll (paper holder)")
 	var roll: Spin = t._holdable("moving paper roll", ROOM)
 	t.check("the paper holder has a roll that spins, and its behaviour", paper != null and roll != null)
 	if paper == null or roll == null:
@@ -288,6 +289,56 @@ func _paper(t: Node) -> void:
 	await t._frames(30)
 
 
+# Zero-lag 3D bathroom mirror (hot-tap steam fogging!) and slippery wet soap bar squirting out of a fist.
+func _mirror_and_soap(t: Node) -> void:
+	var mirror_b: Node = null
+	var soap_b: Node = null
+	for b: Node in t.app.house.behaviours:
+		if not b.has_meta("room") or b.get_meta("room").name != ROOM:
+			continue
+		var sp: String = b.get_script().resource_path
+		if sp.ends_with("/mirror.gd"):
+			mirror_b = b
+		elif sp.ends_with("/soap_bar.gd"):
+			soap_b = b
+	var soap_c: Carried = t._holdable("Loose soap bar", ROOM)
+	t.check("the half bath has its 3D mirror behaviour and a pink soap bar on the sink ledge",
+			mirror_b != null and mirror_b.glass_mesh != null and soap_b != null and soap_c != null)
+	if mirror_b:
+		var hot: Knob = t._holdable("moving tap hot", ROOM)
+		if hot:
+			hot.turn_to(deg_to_rad(80.0))
+			hot.turned.emit(1)
+			await t._frames(40)
+			t.check("running the hot tap steams up the bathroom mirror (steam=%.2f)" % mirror_b.steam_level,
+					mirror_b.steam_level > 0.05)
+			hot.turn_to(0.0)
+			hot.turned.emit(0)
+			mirror_b.tidy()
+	if soap_b and soap_c:
+		var pulled := {}
+		var real_trig: Callable = t.app.grabber.trigger
+		t.app.grabber.trigger = func(c: XRController3D) -> bool: return pulled.get(c, false)
+		var s_at := soap_c.body.global_transform * soap_c.box.get_center()
+		await t._go(t.left, s_at + Vector3(-0.2, 0.1, 0), 8)
+		await t._go(t.left, s_at, 6)
+		await t._grip(t.left, true)
+		await t._go(t.left, s_at + Vector3(-0.22, 0.12, 0), 22)
+		await t._frames(5)
+		soap_b.wet(1.0)
+		var since := heard.size()
+		pulled[t.left] = true
+		await t._frames(4)
+		pulled[t.left] = false
+		t.app.grabber.trigger = real_trig
+		t.check("squeezing a wet bar of soap shoots it out of your fist with a cartoon slip (%d slips)" % soap_b.slips,
+				soap_b.slips == 1 and soap_c.holder == null and _played("soap_slip", since) == 1)
+		await t._grip(t.left, false)
+		soap_c.tidy()
+		soap_b.tidy()
+		await t._frames(4)
+
+
 # "Tidy the room": everything a hand moved here goes back. Twice: with the door standing open, then
 # with it locked.
 func _tidy(t: Node) -> void:
@@ -295,7 +346,7 @@ func _tidy(t: Node) -> void:
 	var toilet: Node = t._behaviour("toilet")
 	var tap: Node = t._behaviour("tap (sink)")
 	var towel: Cloth = t._holdable("moving hand towel", ROOM)
-	var paper: Node = t._behaviour("paper_roll")
+	var paper: Node = t._behaviour("paper_roll (paper holder)")
 	if door == null or toilet == null or tap == null or towel == null or paper == null:
 		t.check("the half bath has everything to tidy", false)
 		return

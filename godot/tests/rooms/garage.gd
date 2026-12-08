@@ -15,6 +15,7 @@ func run(t: Node) -> void:
 	await _tools(t)
 	await _level_and_tape(t)
 	await _yard_tools_and_heavy_props(t)
+	await _drill_hose_car_and_vent(t)
 	await _barbecue_and_fireball(t)
 	await _bulb(t)
 
@@ -304,6 +305,99 @@ func _yard_tools_and_heavy_props(t: Node) -> void:
 		await t._grip(t.right, false)
 	t.app.house.tidy()
 	await t._frames(3)
+
+
+# Cordless variable-speed drill (one-handed trigger spin + thumb forward/reverse + unscrewing the TV room
+# air vent!), spraying garden hose with brass nozzle, and Marge's station wagon horn + headlights!
+func _drill_hose_car_and_vent(t: Node) -> void:
+	var bench_b: Node = t._behaviour("workbench (workbench)")
+	var drill_c: Carried = t._holdable("Loose drill", ROOM)
+	var hose_b: Node = t._behaviour("garden_hose (garden hose)")
+	var car_b: Node = t._behaviour("marges_car (marges car)")
+	t.check("the garage has its workbench/drill, garden hose and Marge's car behaviours",
+			bench_b != null and drill_c != null and hose_b != null and car_b != null)
+
+	if bench_b and drill_c:
+		var pulled := {}
+		var real_trig: Callable = t.app.grabber.trigger
+		t.app.grabber.trigger = func(c: XRController3D) -> bool: return pulled.get(c, false)
+
+		var d_at := drill_c.body.global_transform * drill_c.box.get_center()
+		await t._go(t.left, d_at + Vector3(-0.3, 0, 0), 8)
+		await t._go(t.left, d_at, 6)
+		await t._grip(t.left, true)
+		await t._go(t.left, d_at + Vector3(-0.4, 0.05, 0), 10)
+		t.thumbing[t.left] = true
+		await t._frames(3)
+		t.thumbing[t.left] = false
+		t.check("tapping the holding hand's thumb button clicks the drill into reverse one-handed",
+				bench_b.direction == -1 and bench_b.direction_toggles == 1)
+		pulled[t.left] = true
+		await t._frames(12)
+		t.check("squeezing the trigger spins the cordless drill chuck and bit (speed=%.2f)" % bench_b.drill_speed,
+				bench_b.drill_speed > 0.6 and drill_c.body.get_meta("drill_spinning", false))
+
+		# Bring the spinning drill to the TV room air vent's two mounting screws to back them out!
+		var vent_b: Node = null
+		for b: Node in t.app.house.behaviours:
+			if b.get_script().resource_path == "res://behaviours/air_vent.gd":
+				vent_b = b
+				break
+		t.check("the TV room air vent has two mounting screws", vent_b != null and vent_b.screws.size() == 2)
+		if vent_b:
+			t.app.player.spawn(Vector3(3.5, 0.0, -0.55), -PI * 0.5)
+			await t._frames(6)
+			for s_idx in 2:
+				var screw_pt: Vector3 = vent_b.screws[s_idx].global_position
+				t.left.global_position = screw_pt + Vector3(-0.22, 0.0, 0.0)
+				drill_c.body.global_transform = t.left.global_transform * drill_c._grip
+				await t._frames(2)
+				for step in 44:
+					var cur_tip: Vector3 = drill_c.body.to_global(bench_b.BIT_TIP_LOCAL)
+					t.left.global_position += (vent_b.screws[s_idx].global_position - cur_tip) * 0.65
+					await t._frames(1)
+					if vent_b.screw_out[s_idx]:
+						break
+			t.check("unscrewing both mounting screws with the cordless drill pops the TV room air vent off the wall!",
+					vent_b.screw_out[0] and vent_b.screw_out[1] and vent_b.detached)
+			vent_b.tidy()
+			t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
+			await t._frames(4)
+
+		pulled[t.left] = false
+		t.app.grabber.trigger = real_trig
+		await t._grip(t.left, false)
+		drill_c.tidy()
+		bench_b.tidy()
+		await t._frames(4)
+
+	if hose_b and hose_b.nozzle:
+		hose_b.open_spigot(1.0)
+		var n_at: Vector3 = hose_b.nozzle.body.global_position
+		await t._go(t.right, n_at + Vector3(-0.25, 0, 0), 8)
+		await t._go(t.right, n_at, 6)
+		await t._grip(t.right, true)
+		await t._go(t.right, n_at + Vector3(-0.65, 0.1, 0), 12)
+		t.right.global_basis = Basis(Vector3.UP, deg_to_rad(90.0))
+		await t._frames(10)
+		t.check("opening the wall spigot and aiming the brass garden hose nozzle sprays an arcing water jet",
+				hose_b.spraying and hose_b.water.flow > 0.4)
+		t.right.global_basis = Basis.IDENTITY
+		await t._grip(t.right, false)
+		hose_b.tidy()
+		await t._frames(4)
+
+	if car_b:
+		var horn_btn: PushButton = t._button("moving car horn", ROOM)
+		var light_btn: PushButton = t._button("moving car headlights", ROOM)
+		t.check("Marge's car has a steering-wheel horn pad, headlight switch and sittable driver seat",
+				horn_btn != null and light_btn != null and car_b.driver_seat != null)
+		if horn_btn and light_btn:
+			await t._press(horn_btn)
+			await t._press(light_btn)
+			t.check("pressing Marge's horn honks and pulling the dashboard switch lights the headlights",
+					car_b.honks == 1 and car_b.headlights_on)
+			car_b.tidy()
 
 
 # Open-bowl hollow kettle barbecue (zero invisible hitbox across the rim!), workshop clock, squeezable

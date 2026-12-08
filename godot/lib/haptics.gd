@@ -46,6 +46,16 @@ static func tick(c: XRController3D, strength := 0.36, frequency := 195.0) -> voi
 	pulse(c, strength, 0.024, frequency)
 
 
+# A light tactile tap: button press, atomizer pump, marble load, tissue pull.
+static func tap(c: XRController3D, strength := 0.45) -> void:
+	pulse(c, strength, 0.030, 182.0)
+
+
+# A sharp solid mechanical kick: revolver recoil, baseball bat crack, slingshot release.
+static func hard_stop(c: XRController3D, strength := 0.90) -> void:
+	thud(c, strength)
+
+
 # A button or latch clicking home: a sharp snap followed after a clean gap by a mechanical body settle.
 static func clack(c: XRController3D, strength := 0.78) -> void:
 	var s := clampf(strength, 0.12, 1.0)

@@ -533,6 +533,17 @@ func _plug_and_cord() -> void:
 		cord[i].global_transform = Transform3D(Basis(Quaternion(Vector3.UP, along.normalized())).scaled_local(Vector3(1, along.length(), 1)), (points[i] + points[i + 1]) / 2.0)
 
 
+# Shot from across the room (Homer's revolver!) or struck hard: switches the set on, or steps the channel.
+func hit(_by: Node3D, _at: Vector3, speed: float) -> void:
+	if speed < 8.0 or not plugged:
+		return
+	if not on:
+		_power()
+	elif not seasons.is_empty():
+		chunk.play()
+		_step("episode", 1)
+
+
 func tidy() -> void:   # the plug has gone home with everything else, and the volume is back where it was
 	plugged = true
 	_plug_clear = false

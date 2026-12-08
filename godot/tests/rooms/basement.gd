@@ -19,6 +19,7 @@ func run(t: Node) -> void:
 	await _machine(t, "washer", "moving washer lid", "moving washer drum", "moving washer dial", "moving washer button")
 	await _machine(t, "dryer", "moving dryer door", "moving dryer drum", "moving dryer dial", "moving dryer button")
 	await _bulb(t)
+	await _furnace_and_tape(t)
 	await _drawer(t)
 	await _carry(t)
 	await _tidy(t)
@@ -190,6 +191,28 @@ func _bulb(t: Node) -> void:
 	t.check("pulled, the bulb and the basement go dark", not lamp.on)
 	await t._press(chain)
 	t.check("pulled again, they light up", lamp.on)
+
+
+# The furnace's hinged lower access door opens onto four lit gas burner ribbons, and the workbench's
+# tape measure has its pull-lock-retract behaviour.
+func _furnace_and_tape(t: Node) -> void:
+	var f_door: Hinge = t._holdable("moving furnace burner door", ROOM)
+	var f_beh: Node = null
+	var tm_beh: Node = null
+	for b: Node in t.app.house.behaviours:
+		if not ("prop" in b) or b.prop == null or not t._in_room(b.prop, ROOM):
+			continue
+		if _is(b, "furnace"):
+			f_beh = b
+		elif _is(b, "tape_measure"):
+			tm_beh = b
+	t.check("the basement furnace has a hinged burner door opening onto four lit gas burners, and the drawer holds a working tape measure",
+			f_door != null and f_beh != null and f_beh.flame_roots.size() == 4 and tm_beh != null)
+	if f_door:
+		f_door.set_angle(deg_to_rad(75.0))
+		await t._frames(4)
+		t.check("the furnace burner access door swings open cleanly", rad_to_deg(f_door.angle()) > 70.0)
+		f_door.set_angle(0.0)
 
 
 # The workbench's top drawer, pulled by a hand, brings the tape measure out with it.

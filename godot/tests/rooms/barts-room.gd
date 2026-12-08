@@ -19,6 +19,7 @@ func run(t: Node) -> void:
 	await _toys(t)
 	await _skateboard(t)
 	await _bat(t)
+	await _slingshot_and_batting(t)
 	await _lamp(t)
 	await _closet(t)
 	var b_clock: Node = _mine(t, "mantel_clock")
@@ -252,9 +253,76 @@ func _bat(t: Node) -> void:
 	await t._frames(10)
 	var held := bat.body.global_transform * bat.box.get_center()   # where the hand took it: its foot rises less, the more upright it hangs
 	t.check("and lifts it (%.2f m)" % (held.y - grip.y), held.y - grip.y > 0.3)
+	await _grip_off_bat(t)
+
+
+func _grip_off_bat(t: Node) -> void:
 	await t._grip(t.left, false)
 	await t._frames(60)
 	await t._go(t.left, t.left.global_position + Vector3(-0.3, 0.3, 0))
+
+
+# Bart's slingshot loads a marble one-handed with the top thumb button, stretches its rubber bands to the
+# off-hand, and launches on release; swinging Bart's bat cracks the yellow toy ball across the room.
+func _slingshot_and_batting(t: Node) -> void:
+	t.app.player.spawn(at(1.5, 1.8, 0.0), 0.0)
+	await t._frames(6)
+	var sling_b: Node = _mine(t, "slingshot")
+	var sling_c: Carried = t._holdable("Loose slingshot", ROOM)
+	t.check("Bart's slingshot has its elastic launch behaviour", sling_b != null and sling_c != null)
+	if sling_b and sling_c:
+		var s_at := sling_c.body.global_transform * sling_c.box.get_center()
+		await t._go(t.left, s_at + Vector3(0, 0.35, 0))
+		await t._go(t.left, s_at)
+		await t._grip(t.left, true)
+		var hold_at := at(1.6, 2.2, 1.15)
+		await t._go(t.left, hold_at, 16)
+		await t._frames(6)
+		t.thumbing[t.left] = true
+		await t._frames(3)
+		t.thumbing[t.left] = false
+		await t._frames(2)
+		t.check("tapping the holding hand's top thumb button pops a marble into the slingshot pouch",
+				sling_b.loaded_item != null and not sling_b.marbles.is_empty())
+		var marble: Carried = sling_b.loaded_item
+		var pouch_pt: Vector3 = sling_b._pouch_node.global_position
+		await t._go(t.right, pouch_pt, 8)
+		await t._grip(t.right, true)
+		t.check("the off-hand pinches the slingshot's leather pouch", sling_b.pouch_grip.holder == t.right)
+		await t._go(t.right, pouch_pt + Vector3(0.0, -0.04, 0.36), 14)
+		await t._frames(4)
+		await t._grip(t.right, false)
+		await t._frames(4)
+		t.check("releasing the drawn pouch twangs the bands and launches the marble fast (shots=%d, %.1f m/s)" % [sling_b.shots, marble.body.linear_velocity.length() if marble else 0.0],
+				sling_b.shots == 1 and marble != null and marble.body.linear_velocity.length() > 6.0)
+		await t._grip(t.left, false)
+		await t._frames(10)
+
+	var bat_b: Node = _mine(t, "bat")
+	var bat_c: Carried = t._holdable("Loose bat", ROOM)
+	var ball_c: Carried = t._holdable("Loose toy ball", ROOM)
+	t.check("Bart's wooden bat has its batting behaviour", bat_b != null and bat_c != null and ball_c != null)
+	if bat_b and bat_c and ball_c:
+		var tee := at(1.55, 2.10, 0.95)
+		await t._go(t.left, bat_c.body.global_transform * bat_c.box.get_center(), 8)
+		await t._grip(t.left, true)
+		await t._go(t.left, tee + Vector3(0.36, 0.0, 0.0), 12)
+		await t._frames(6)
+		var hits_before: int = bat_b.hits
+		ball_c.body.freeze = false
+		ball_c.body.sleeping = false
+		ball_c.body.gravity_scale = 0.0
+		ball_c.body.linear_velocity = Vector3.ZERO
+		ball_c.body.global_position = tee - ball_c.body.global_basis * ball_c.box.get_center()
+		await t._go(t.left, tee + Vector3(-0.38, 0.02, 0.0), 6)
+		await t._frames(4)
+		ball_c.body.gravity_scale = 1.0
+		t.check("swinging Bart's bat through the ball cracks it across the room (hits=%d, %.1f m/s)" % [bat_b.hits - hits_before, ball_c.body.linear_velocity.length()],
+				bat_b.hits > hits_before and ball_c.body.linear_velocity.length() > 3.0)
+		await t._grip(t.left, false)
+		await t._frames(10)
+	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
+	await t._frames(4)
 
 
 func _lamp(t: Node) -> void:

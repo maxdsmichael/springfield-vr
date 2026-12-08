@@ -437,11 +437,11 @@ class Puddle extends MeshInstance3D:
 		if material_override is ShaderMaterial:
 			(material_override as ShaderMaterial).set_shader_parameter("water", colour)
 
-	func _process(dt: float) -> void:
+	func _physics_process(dt: float) -> void:
 		var dry_rate := 0.018 + water * 0.18
-		_wipe_tick = (_wipe_tick + 1) % 6
+		_wipe_tick = (_wipe_tick + 1) % 3
 		if _wipe_tick == 0 and _wiped_nearby():
-			dry_rate = 0.55 + water * 2.8
+			dry_rate = 0.85 + water * 3.6
 		water -= dry_rate * dt
 		if water <= 0.0005:
 			queue_free()
@@ -489,7 +489,7 @@ class Puddle extends MeshInstance3D:
 					return true
 			elif h is Carried:
 				var nm := String(h.part.name).to_lower()
-				if "mop" in nm or "towel" in nm or "tissue" in nm:
-					if (h as Carried).where().distance_to(global_position) < reach + 0.15:
+				if "mop" in nm or "towel" in nm or "tissue" in nm or "paper" in nm:
+					if (h as Carried).where().distance_to(global_position) < reach + 0.16:
 						return true
 		return false

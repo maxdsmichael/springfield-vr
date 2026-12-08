@@ -16,6 +16,7 @@ func run(t: Node) -> void:
 	await _riders(t)
 	await _closet(t)
 	await _curtains(t)
+	await _revolver_and_vanity_props(t)
 	await _carried(t)
 	_hall_door_clear(t)
 	await _tidy(t)
@@ -176,6 +177,126 @@ func _curtains(t: Node) -> void:
 	for i in rings_before.size():
 		moved = maxf(moved, absf(cloth._rings[i] - rings_before[i]))
 	t.check("pulled aside and let go, it stays drawn (its rings moved up to %.2f m)" % moved, moved > 0.08)
+
+
+# Homer's revolver (one-handed cylinder spin + shooting the TV changes channels!), Marge's 3D vanity
+# mirror, ruby lipstick drawing, tissue box pull-and-wipe, and one-handed perfume atomizer mist!
+func _revolver_and_vanity_props(t: Node) -> void:
+	var rev_b: Node = _mine(t, "revolver")
+	var rev_c: Carried = _loose(t, "Loose revolver")
+	var mirror_b: Node = _mine(t, "mirror", "vanity mirror")
+	var lip_b: Node = _mine(t, "lipstick")
+	var lip_c: Carried = _loose(t, "Loose lipstick")
+	var tbox_b: Node = _mine(t, "tissue_box")
+	var perf_b: Node = _mine(t, "spray_bottle", "perfume")
+	var perf_c: Carried = _loose(t, "Loose perfume")
+	t.check("Homer's revolver and Marge's vanity mirror, lipstick, tissue box and perfume atomizer have their behaviours",
+			rev_b != null and rev_c != null and mirror_b != null and lip_b != null and tbox_b != null and perf_b != null)
+	if rev_b and rev_c:
+		var drawer: Slide = t._holdable("dresser west drawer 2", ROOM)
+		if drawer:
+			drawer.set_offset(0.28)
+			await t._frames(5)
+		var r_at := rev_c.body.global_transform * rev_c.box.get_center()
+		await t._go(t.right, r_at + Vector3(0, 0.15, 0), 8)
+		await t._go(t.right, r_at, 6)
+		await t._grip(t.right, true)
+		await t._go(t.right, r_at + Vector3(0, 0.35, -0.25), 10)
+		await t._frames(4)
+		t.thumbing[t.right] = true
+		await t._frames(3)
+		t.thumbing[t.right] = false
+		t.check("tapping the top thumb button spins and reloads Homer's revolver cylinder one-handed",
+				rev_b.spins == 1 and rev_b.rounds == 6)
+
+		# Aim Homer's revolver directly at the TV screen downstairs and fire twice: first shot turns TV ON, second changes channel!
+		var tv_b: Node = null
+		for b: Node in t.app.house.behaviours:
+			if b.get_script().resource_path == "res://behaviours/tv.gd":
+				tv_b = b
+				break
+		if tv_b != null:
+			var screen_pt: Vector3 = tv_b.screen_middle()
+			var stand_pt := screen_pt + Vector3(1.5, 0.0, 0.0)
+			t.app.player.spawn(Vector3(2.2, 0.0, screen_pt.z), PI * 0.5)
+			await t._frames(6)
+			if tv_b.on:
+				tv_b._power()
+			t.right.global_transform = Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.RIGHT, deg_to_rad(14.0)), stand_pt)
+			rev_c.body.global_transform = t.right.global_transform * rev_c._grip
+			await t._frames(4)
+			rev_b.fire(t.right)
+			await t._frames(2)
+			t.check("shooting the TV with Homer's revolver switches the TV on!", tv_b.on and rev_b.shots == 1)
+			var ep_was: int = tv_b.episode
+			var s_was: int = tv_b.season
+			if tv_b.on and tv_b.seasons.has(s_was) and tv_b.seasons[s_was].size() > 1:
+				rev_b.fire(t.right)
+				await t._frames(2)
+				t.check("shooting the TV a second time changes the channel!", tv_b.episode != ep_was)
+			if tv_b.on:
+				tv_b._power()
+		t.right.global_basis = Basis.IDENTITY
+		await t._grip(t.right, false)
+		rev_c.tidy()
+		rev_b.tidy()
+		if drawer:
+			drawer.tidy()
+		await t._frames(4)
+
+	if mirror_b and lip_b and lip_c and tbox_b:
+		# Stand in front of Marge's vanity mirror so its 3D stereo reflection activates:
+		t.app.player.spawn(at(2.635, 4.35, 0.0), 0.0)
+		await t._frames(6)
+		t.check("standing before Marge's vanity mirror activates its zero-lag 3D stereo reflection",
+				mirror_b.active_reflection and mirror_b._refl_root.visible)
+
+		# Draw a red lipstick stroke right across the vanity mirror glass:
+		var l_at := lip_c.body.global_transform * lip_c.box.get_center()
+		await t._go(t.right, l_at, 8)
+		await t._grip(t.right, true)
+		var glass_c: Vector3 = mirror_b._mirror_origin
+		var glass_n: Vector3 = mirror_b._mirror_normal
+		var glass_u: Vector3 = mirror_b._mirror_u
+		for step in 5:
+			var target_tip := glass_c + glass_n * 0.012 + glass_u * (-0.08 + float(step) * 0.04)
+			var tip_delta: Vector3 = target_tip - lip_b.tip_world()
+			await t._go(t.right, t.right.global_position + tip_delta, 4)
+			await t._frames(2)
+		t.check("gliding Marge's lipstick across the vanity mirror draws 3D red strokes on the glass (%d points)" % mirror_b.stroke_points_count,
+				mirror_b.stroke_points_count >= 2 and lip_b.marks_drawn >= 2)
+		await t._grip(t.right, false)
+		lip_c.tidy()
+
+		# Pull a loose tissue from the vanity tissue box and wipe the lipstick off the mirror!
+		var slot_pt: Vector3 = tbox_b._crest_mesh.global_position
+		await t._go(t.left, slot_pt, 6)
+		await t._grip(t.left, true)
+		await t._frames(4)
+		t.check("pinching the tissue box slot pulls a loose tissue into your hand",
+				tbox_b.pulled_count == 1 and not tbox_b.tissues.is_empty())
+		for step in 5:
+			await t._go(t.left, glass_c + glass_n * 0.02 + glass_u * (-0.08 + float(step) * 0.04), 4)
+			await t._frames(2)
+		t.check("wiping the mirror with a pulled tissue erases the lipstick marks (%d left)" % mirror_b.stroke_points_count,
+				mirror_b.stroke_points_count == 0)
+		await t._grip(t.left, false)
+		tbox_b.tidy()
+
+	if perf_b and perf_c:
+		var p_at := perf_c.body.global_transform * perf_c.box.get_center()
+		await t._go(t.right, p_at, 8)
+		await t._grip(t.right, true)
+		await t._go(t.right, p_at + Vector3(0, 0.22, 0.15), 8)
+		t.thumbing[t.right] = true
+		await t._frames(3)
+		t.thumbing[t.right] = false
+		t.check("pressing the thumb button spritzes Marge's perfume atomizer one-handed", perf_b.sprays == 1)
+		await t._grip(t.right, false)
+		perf_c.tidy()
+		await t._frames(4)
+	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
+	await t._frames(4)
 
 
 # The stool, the hairbrush and the perfume can be picked up. The perfume is glass, and breaks when thrown down.

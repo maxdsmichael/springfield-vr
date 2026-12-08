@@ -53,7 +53,7 @@
         "knob": {"axis": [0, 0, 1], "turns": [0, 90]}},
        {"name": "moving tap cold", "shape": "round", "axis": [0, 0, 1], "box": [[1.125, 1.155, 0.87], [1.165, 1.195, 0.895]], "colour": "#D9E2E8", "mark": "#3F8FD9",
         "knob": {"axis": [0, 0, -1], "turns": [0, 90]}}]},
-    {"name": "towel ring", "tag": "opens", "colour": "#C9D1D6",
+    {"name": "towel ring", "tag": "opens", "behaviour": "mirror", "colour": "#C9D1D6",
      "note": "The wall rose is one of the game's kitchen tap handles, made small. The ring and the towel are drawn from sizes.",
      "source": {"game": [[[-4.85, 7.37, 1.07], [-4.78, 7.42, 1.1]]]}, "fit": {"x": 0.035, "y": 0.035, "z": 0.03}, "rot": 270, "at": {"y": 1.6, "flush": "east", "z": {"bottom": 1.2}},
      "add": [
@@ -67,7 +67,10 @@
      "split": [
        {"name": "moving paper roll", "box": [[-0.01, 1.0215, 0.618], [0.13, 1.1385, 0.742]], "colour": "#F4F1E6",
         "spin": {"axis": [0, 1, 0], "drag": 1.2}},
-       {"name": "game paper sheet", "remove": true, "box": [[-0.01, 0.93, 0.5], [0.13, 1.23, 0.635]]}]}
+       {"name": "game paper sheet", "remove": true, "box": [[-0.01, 0.93, 0.5], [0.13, 1.23, 0.635]]}]},
+    {"name": "soap bar", "tag": "grabbable", "material": "plastic", "mass": 0.13, "has_place": true, "behaviour": "soap_bar",
+     "note": "A pink bar of hand soap (models/soap_bar.glb, CC0) on the sink ledge: gets sudsy and slippery under water.",
+     "source": {"model": "soap_bar"}, "fit": {"x": 0.072}, "rot": 90, "at": {"x": 1.148, "y": 0.858, "z": {"bottom": 0.871}}}
   ],
   "cameras": [
     {"name": "1-doorway", "eye": [0.6, 0.15, 1.6], "look": [0.55, 1.8, 0.6]},
