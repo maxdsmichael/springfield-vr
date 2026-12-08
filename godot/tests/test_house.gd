@@ -817,7 +817,9 @@ func _room_view() -> void:
 	camera.look_at_from_position(at.call(13.0, 0.5, 1.6), at.call(15.0, 0.5, 1.2))
 	await _frames(3)
 	view.settle()
-	check("from the garage, neither the front hall nor the rag on its floor is drawn", not view.drawn.has("room front-hall") and rag.soft.layers == 0)
+	var lying: Dictionary = view._entry_of[rag]
+	check("from the garage, neither the front hall nor the rag on its floor is drawn (hall drawn %s; the rag lies in \"%s\", flying %s, at %s)" % [view.drawn.has("room front-hall"), lying.at, lying.flying, rag.where()],
+			not view.drawn.has("room front-hall") and rag.soft.layers == 0)
 	app.house.tidy()
 	await _frames(30)
 	check("tidying hangs it back on the oven door, drawn only when the kitchen is", not rag.loose and rag.out_of_place() < 0.05 and (rag.soft.layers != 0) == view.drawn.has("room kitchen"))
