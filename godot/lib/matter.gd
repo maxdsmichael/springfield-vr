@@ -55,10 +55,11 @@ static func colour_of(pattern: MeshInstance3D) -> Color:
 	var shades := {}   # the same key -> the colour itself
 	for surface in pattern.mesh.get_surface_count():
 		var paint := pattern.get_active_material(surface) as BaseMaterial3D
-		var uvs: PackedVector2Array = pattern.mesh.surface_get_arrays(surface)[Mesh.ARRAY_TEX_UV] if paint and paint.albedo_texture else PackedVector2Array()
+		var arrays := pattern.mesh.surface_get_arrays(surface)   # any mesh: an imported one, or a box made in code
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV] if paint and paint.albedo_texture and arrays[Mesh.ARRAY_TEX_UV] else PackedVector2Array()
 		if uvs.is_empty():
 			var colour := paint.albedo_color if paint else Color.WHITE
-			var corners: int = pattern.mesh.surface_get_array_len(surface)
+			var corners: int = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 			var key := Vector3i(roundi(colour.r * 32.0), roundi(colour.g * 32.0), roundi(colour.b * 32.0))
 			votes[key] = votes.get(key, 0) + corners
 			shades[key] = colour
