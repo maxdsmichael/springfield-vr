@@ -9,8 +9,18 @@
 # A sound can have more than one take: toaster_ding, then toaster_ding_take2, toaster_ding_take3 and so
 # on. `play` picks one at random each time, so a door shut ten times doesn't make the same noise ten
 # times. `stream` always gives the first.
+#
+# Sounds fall off with distance, and walls, doors and floors muffle them (lib/sound_walls.gd).
 class_name Sounds
 extends RefCounted
+
+# How far a sound carries (AudioStreamPlayer3D.unit_size), in metres. Within 1.5 m it is as loud as Godot's
+# default made it (its +3 dB cap), then 6 dB quieter each time the distance doubles: 7 dB down across a
+# room, 11 dB at 8 m. A 3D sound of your own left at Godot's default (10, which means no falloff inside a
+# house) gets this too.
+const REACH := 2.2
+# Sounds made to be heard round the house carry further.
+const CARRY := {"doorbell_ding": 6.0, "doorbell_dong": 6.0, "laundry_done": 5.0}
 
 static var _streams := {}
 static var _takes := {}
@@ -52,6 +62,7 @@ static func play(sound: String, at: Vector3, loud := 0.0, pitch := 1.0) -> Audio
 	player.stream = found
 	player.volume_db = loud
 	player.pitch_scale = pitch
+	player.unit_size = CARRY.get(sound, REACH)
 	player.finished.connect(player.queue_free)
 	tree.current_scene.add_child(player)
 	player.global_position = at

@@ -40,6 +40,7 @@ main.gd ── Settings (settings.gd) ── the menu (menu.gd)
 - **main.gd** builds the rest, applies settings, opens the menu, and handles the reset button.
 - **house.gd** loads every room listed in `generated/house.json`, makes the materials flat, adds collision from the extras, hangs outlines on moving parts, and starts behaviours.
 - **lib/room_view.gd** draws only the rooms you can see, and lets the rooms nobody is near rest (below).
+- **lib/sound_walls.gd** muffles sounds through doors, walls and floors (below, "Sound through walls").
 - **player.gd** builds the XR Tools rig. Collision hands stop at surfaces. Leaning lets your real body pass through furniture but not walls. It also does "Find my floor".
 - **lib/doorways.gd** opens and shuts every door in a doorway at once, for the "Doors" setting ([interactions.md](interactions.md), "Doors").
 
@@ -70,6 +71,36 @@ The whole house is loaded at once, but the headset draws only what you could see
 **Rooms that rest.** A room that isn't drawn, and that your eye and hands are not in or next to, rests: its holdables and buttons stop their work each frame. They start again the moment you come near or the room comes into view, in the same frame, so nothing you look at has been resting. Rooms go to rest one a frame, so that is never a slow frame either. A thing you have moved never rests: a rag you carry out of the kitchen goes on following your hand when the kitchen rests. A thing in flight wakes the room it is in and the room it is about to fly into, so a button struck by something thrown works even where nobody is near. A loose thing set moving in a resting room wakes itself: its body is told it is asleep while its room rests, and the body says when anything sets it moving. Behaviours keep running everywhere, because some keep time: a record playing, a tap left running, a clock. Water and vessels keep running too.
 
 `python -m unittest discover tools` checks the layout (`HouseLayout`), and `godot/tests/test_house.gd` (`_room_view`) checks that a far room is not drawn, that a room behind a door is drawn once the door opens, that a room out of view is put away after half a second, that other rooms' outside walls show through windows, that a room is awake in the first frame it is drawn, that a resting room wakes when a hand comes in, that a room over or under a window's room does not show through the window, and that the kitchen's rag carried to the front hall stays drawn, follows the hand, and is drawn with the front hall once dropped there. The garage's own test throws the tape measure at the door button while nobody is in the garage.
+
+### Sound through walls
+
+Sounds are heard through the house the way they would be. In your own room a sound is as it was. In the next room, through an open arch or doorway, it is a little quieter and a little duller. Behind a shut door it is clearly muffled. Through a wall or a floor only a low murmur comes, and only if it was loud: a TV turned up downstairs is a bass rumble in Lisa's room; turned down, it is hardly there at all. This is `lib/sound_walls.gd` (`SoundWalls`, at `house.walls`).
+
+- It uses the same layout as the view: the rooms, the openings between them with the doors that shut them, and the windows. Two rooms whose boxes meet across a wall or a floor (within 0.5 m, overlapping at least 0.3 m both other ways) can also hear each other straight through it.
+- Each step between two rooms takes some decibels away and brings a low-pass filter down by some octaves (halvings of 20 kHz):
+
+  | Step | Quieter | Duller | Low-pass alone |
+  |---|---|---|---|
+  | an arch or square opening | 4 dB | 0.7 octave | about 12 kHz |
+  | the hole over a flight of stairs | 6 dB | 1 octave | 10 kHz |
+  | a doorway, door open | 5 dB | 0.8 octave | 11.5 kHz |
+  | a doorway, door shut | 16 dB | 4 octaves | 1.25 kHz |
+  | straight through a wall | 28 dB | 5 octaves | 625 Hz |
+  | through a wall with a window in it | 22 dB | 4.5 octaves | 880 Hz |
+  | through a floor or ceiling | 26 dB | 6 octaves | 310 Hz |
+
+  A door between shut and 20 degrees open is in between, in step. A wall or floor two rooms share over less than 6 m² lets less through, up to 10 dB less. Along a way through several rooms the steps add up; the filter never goes below 150 Hz.
+- The doors are the doors in doorways, the back door, and the basement door at the head of the basement stairs. That one belongs to a prop, not to a doorway, but it stands across the opening over the stairs (found the way "Doors: All open" finds it, `lib/doorways.gd`): shut, the washer and dryer behind it are muffled as behind any shut door; open, they come up the stairs.
+- The way sound takes from a room to your ears is the one that takes least away: a shortest path over the rooms (Dijkstra). It is worked out only when your head goes into another room or a door opens or shuts, not every frame. A door that is moving (swinging, in a hand, opened by the settings) is followed every frame, so a creak as it starts to open is already let through; one more door a frame is looked at in turn, which catches one put somewhere at once.
+- Outside every room (with your head through a wall, or past the garage's far end), the nearest room is heard through its outside wall: glass if it has a window, or through a door in that wall (the back door) if that lets more through. The rest of the house comes through that room. (Just beyond the back door is the dining room's box, so there you are in the dining room.)
+- Every room has its own audio bus, `Walls <room>`, with a low-pass filter and an Amplify effect on it, just after Master. Every 3D sound plays through the bus of the room it is in. When the ways change, each room's Amplify is turned down and its filter brought down to match, gliding over about 0.15 s, so a door opening sweeps the sound open. The volume is the Amplify effect's, not the bus's own: Godot jumps a bus's volume from one mix to the next, which on a loud steady sound (the washer, the TV) can be heard as zipper noise, but the Amplify effect slides across each mix. The bus of the room you are in is at full volume with its filter off.
+- A sound finds its room as it starts. One in a doorway counts as in whichever of the two rooms hears it better, so a latch clicks as it should on your side of the door. Each sound is looked at every 18 frames, playing or not, and one carried into another room plays through that room's bus from then on. One seen to have stopped is watched every physics step, before the sounds' own, so when it starts again (the alarm clock, the phone's beep, the skateboard's rumble) it is put in the room it is in now before its first sound goes out.
+- A sound on a bus of its own (the TV's and record player's speakers, whose volume is their knob, or the piano's) keeps its bus; the last bus on its way to Master is sent through its room's walls instead. So a knob and the walls add up: turned down 24 dB downstairs is about -65 dB upstairs.
+- Sounds also fall off with distance indoors: `Sounds.REACH` (2.2 m) is as loud as before within 1.5 m, then 6 dB quieter each time the distance doubles. A few sounds made to be heard round the house carry further (`Sounds.CARRY`: the doorbell, the washer's buzzer).
+- The porch is a room like the others, joined to the front hall by the front door. Windows count as wall, a little thinner (glass).
+- What it costs is in the `POSE` line (`sound_us`, the most it took in a frame that second). On a PC, with the house's own 38 sounds, it is about 12 µs a frame standing still. The audio test adds 120 more sounds, which soon stop and are then watched every physics step: with them it is about 18-20 µs a frame standing still and about 27 µs walking from room to room with a door swinging. Working the ways out again takes about 20-30 µs.
+
+`godot/tests/rooms/audio.gd` (`--room audio`) checks a sound in your own room, through an open arch, behind a shut door and then with it open (noticed the next frame, gliding, on the Amplify and not the bus's own volume), from upstairs, the TV's knob turned down and up heard from Lisa's room, a sound carried to another room, a stopped sound carried and started again, the basement behind its shut and open door, a room heard from outside every room, and what it costs.
 
 ### Collision layers
 
@@ -136,4 +167,4 @@ A room point (x, y, z) is Godot (x, z, -y).
 - `python tools/test_godot.py` checks the Grabber with fake hands.
 - `godot --headless --xr-mode off --path godot --quit-after 300` runs the app for a few seconds and prints its log: script errors, what the TV and record player found, and frame times.
 - Putting a file called `autostart` in the episodes or music folder switches the TV on, or puts a record on, at launch. The log then shows them playing.
-- On the Quest, `adb logcat -s godot` shows the same log. A `POSE` line every second gives head height, hand heights and frame rate, and where the frame went: `slowest_ms` (the slowest frame that second), `physics_ms` (a physics step), `draws` (draw calls), `rooms` (how many rooms are drawn) and `awake` (how many are not resting). If the frame rate drops, the one that grew is the place to look.
+- On the Quest, `adb logcat -s godot` shows the same log. A `POSE` line every second gives head height, hand heights and frame rate, and where the frame went: `slowest_ms` (the slowest frame that second), `physics_ms` (a physics step), `draws` (draw calls), `rooms` (how many rooms are drawn), `awake` (how many are not resting) and `sound_us` (the most the sound walls took in a frame, in microseconds). If the frame rate drops, the one that grew is the place to look.
