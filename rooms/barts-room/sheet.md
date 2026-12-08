@@ -23,7 +23,7 @@
 Room coordinates, metres from the inside south-west corner.
 
 - **North wall:** the bed under the window, head to the west, 2.05 m long. The toy box stands at the bed's foot (x 2.14 to 2.6), its lid hinged along the bed side.
-- **West wall:** the bedside table by the bed's head, the Krusty poster south of it, the rocket poster above the bed's head.
+- **West wall:** the bedside table by the bed's head, the Krusty poster south of it, the rocket picture above the bed's head.
 - **South wall:** the bookshelf west of the hall door, clear of the door's 100° swing. The closet in the south-east corner, as before.
 - **East wall:** the desk (y 1.48 to 2.78), north of the closet door's swing, with the chair in front of it, the desk lamp on it, the corkboard above it. The RAD poster above the toy-box corner, the bat leaning in the north-east corner.
 - **Floor:** the skateboard in the middle, lying east to west, on its wheels.
@@ -43,7 +43,7 @@ The middle of the room, between the hall door and the window, stays open to walk
 | Desk lamp, with a push button on its base | 0.5 m tall | lamp | game, button added |
 | Corkboard | 1.1 m wide | fixed | game |
 | Krusty poster | 0.95 m tall | fixed | game |
-| Tall poster frame, blank for now (`textures/poster_blank.png`) | 0.7 m tall | fixed | game frame; waiting for a real poster |
+| Rocket picture | 0.7 m tall | fixed | game: the rocket picture from the game's own Bart's room (`house_prop_bb_pi`), turned to face east |
 | Wide poster frame, blank for now (`textures/poster_blank.png`) | 0.9 m wide | fixed | game frame; waiting for a real poster |
 | Toy box, red with a blue lid and yellow stars (`star` parts) | 0.46 x 0.82 m, 0.49 m tall shut | opens | spec parts |
 | Tank, slingshot, rubber ball, in the toy box | 0.3 m, 0.24 m, 15 cm | grabbable | game, game, spec |
@@ -77,6 +77,7 @@ None yet.
 ## Open questions
 
 - Curtains, a ceiling light and a wall switch are not built yet.
+- The wide poster frame is still blank (`textures/poster_blank.png`): the game's house has no other picture of Bart's to put in it (its Bart's room has only the Krusty poster, the rocket and a small framed Krusty photo). The game's "Grand Theft Scratchy" poster (`mob_gtsposter01`) would suit it, but it is in the game's Springfield streets, not its house, so the build can't read it yet. Openly licensed candidates, not downloaded, for Max to choose from (each would need a licence entry): a skate halfpipe photo, CC0 (commons.wikimedia.org/wiki/File:Skate_Halfpipe_ISPO_2014_Munich_(02).jpg, 4032 x 2342, 5.6 MB); Apollo 17's night launch, NASA, public domain (commons.wikimedia.org/wiki/File:Apollo_17_The_Last_Moon_Shot_Edit1.jpg, 1024 x 816, 0.35 MB); Atlantis lifting off on STS-132, NASA, public domain (commons.wikimedia.org/wiki/File:Space_Shuttle_Atlantis_launches_from_KSC_on_STS-132_side_view.jpg, 3424 x 2739, 3.8 MB).
 - The skateboard's wheels don't turn as it rolls. Spinning them is cheap but adds per-frame work while rolling.
 - The game's dresser is not built: there is no wall left for it without crowding the door.
 - The colours of the desk and toy box are from memory of the show. Sample them from a still.

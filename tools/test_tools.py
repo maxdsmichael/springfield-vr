@@ -307,6 +307,67 @@ class Validate(unittest.TestCase):
         self.assertTrue(any('"shelf"' in p for p in problems), problems)
         self.assertTrue(any('"nope"' in p for p in problems), problems)
 
+    def test_a_game_picture_on_a_part_is_checked(self):
+        spec = json.loads((validate.ROOMS / 'gym' / 'spec.json').read_text(encoding='utf-8'))
+        wheel = json.loads(json.dumps(next(prop for prop in spec['props'] if prop['name'] == 'wheel')))
+        panel = {'name': 'panel', 'shape': 'box', 'box': [[0.1, 1, 1], [0.103, 1.3, 1.2]], 'colour': '#E8E2D0',
+                 'game_texture': 'shelves_simpsons_noesisdupname_017', 'crop': [[0, 0], [0.66, 0.39]]}
+        wheel['add'] = [panel]
+        problems = validate.Problems()
+        validate.check_prop(problems, 'wheel', wheel, validate.load_models(), spec)
+        self.assertEqual(list(problems), [])
+        wheel['add'] = [dict(panel, shape='round', axis=[1, 0, 0]),                       # a picture goes on a box
+                        dict(panel, name='other', game_texture='Picture Maggie'),          # a texture's name
+                        {k: v for k, v in panel.items() if k != 'game_texture'} | {'name': 'bare'},   # a crop of nothing
+                        dict(panel, name='upside', crop=[[0.5, 0], [0.2, 1]])]             # left past right
+        validate.check_prop(problems, 'wheel', wheel, validate.load_models(), spec)
+        self.assertEqual(sum('"game_texture" is the name' in p for p in problems), 2, problems)
+        self.assertEqual(sum('"crop" goes with' in p for p in problems), 2, problems)
+
+
+class GamePictures(unittest.TestCase):
+    """Where one of the game's own pictures goes on an added box (tools/picture_map.py, "game_texture")."""
+
+    def test_the_picture_faces_into_the_room(self):
+        import picture_map
+        size = [5.84, 1.4]   # the upstairs hall
+        self.assertEqual(picture_map.front([[5.808, 0.685, 1.3], [5.811, 1.105, 1.55]], size), ([-1, 0, 0], [0, 0, 1]))   # east wall
+        self.assertEqual(picture_map.front([[4.185, 0.029, 1.22], [4.425, 0.032, 1.56]], size), ([0, 1, 0], [0, 0, 1]))   # south wall
+        self.assertEqual(picture_map.front([[1, 0.5, 0.7], [1.3, 0.7, 0.702]], size), ([0, 0, 1], [0, 1, 0]))             # lying flat
+        self.assertEqual(picture_map.right_of([-1, 0, 0], [0, 0, 1]), [0, -1, 0])   # facing east at it, your right is south
+
+    def test_a_crop_is_upright_from_the_top_left(self):
+        import picture_map
+        corners = picture_map.crop_corners([[0, 0], [0.66, 0.39]])
+        self.assertEqual(corners, {'bl': (0, 0.61), 'br': (0.66, 0.61), 'tl': (0, 1), 'tr': (0.66, 1)})
+        for got, want in zip(picture_map.uv_at(corners, 0.5, 0.5), (0.33, 0.805)):
+            self.assertAlmostEqual(got, want)
+
+    def test_a_picture_stored_on_its_side_comes_out_as_the_game_shows_it(self):
+        # The game's Maggie picture: a quad on a wall, its texture turned a quarter turn (corners and UVs from the game).
+        import picture_map
+        points = [(-8.93, -4.75, 1.87), (-8.93, -4.33, 2.55), (-8.93, -4.33, 1.87), (-8.93, -4.75, 2.55)]
+        uvs = [(0.998, 1.022), (-0.002, -0.022), (0.998, -0.022), (-0.002, 1.022)]
+        corners = picture_map.game_corners(points, uvs, (-1, 0, 0))
+        self.assertEqual(corners, {'bl': (0.998, -0.022), 'br': (0.998, 1.022), 'tl': (-0.002, -0.022), 'tr': (-0.002, 1.022)})
+
+    def test_a_picture_is_never_mirrored(self):
+        # The game's landscape: the same wall, but its faces wound the other way. Read from either side, it comes
+        # out the same, the right way round.
+        import picture_map
+        points = [(-8.93, -12.31, 1.65), (-8.93, -11.73, 2.47), (-8.93, -11.73, 1.65), (-8.93, -12.31, 2.47)]
+        uvs = [(0, 0), (1, 1), (1, 0), (0, 1)]
+        upright = {'bl': (0, 0), 'br': (1, 0), 'tl': (0, 1), 'tr': (1, 1)}
+        self.assertEqual(picture_map.game_corners(points, uvs, (-1, 0, 0)), upright)
+        self.assertEqual(picture_map.game_corners(points, uvs, (1, 0, 0)), upright)
+
+    def test_only_the_part_the_game_shows_is_used(self):
+        # The game's sailboat: the left 0.656 of a sheet that also holds a portrait.
+        import picture_map
+        points = [(-8.94, -1.11, 1.98), (-8.94, -0.05, 2.69), (-8.94, -0.05, 1.98), (-8.94, -1.11, 2.69)]
+        uvs = [(0.656, 0), (0, 1), (0, 0), (0.656, 1)]
+        self.assertEqual(picture_map.game_corners(points, uvs, (-1, 0, 0)), {'bl': (0, 0), 'br': (0.656, 0), 'tl': (0, 1), 'tr': (0.656, 1)})
+
 
 class HouseLayout(unittest.TestCase):
     """The rooms and openings the app uses to draw only what can be seen (godot/lib/room_view.gd)."""
