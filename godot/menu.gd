@@ -5,6 +5,9 @@
 # letters, and boxes and buttons with thick ink outlines and round corners, in the house's own colours
 # (docs/style.md). Everything is drawn here in code, with a Theme: no pictures. The settings come in
 # boxes by their `group` (settings.gd); the first half of the boxes go in the left column.
+#
+# Nothing on it moves by itself (the sky is still), so it is drawn again only when something changes:
+# the laser moves or clicks, or main.gd writes on it (_changed). main.gd sets the panel to draw once.
 class_name Menu
 extends Control
 
@@ -44,6 +47,7 @@ var hint: Label                         # the line at the bottom; main.gd talks 
 var values := {}                        # key -> the Label showing the current choice
 var _font: Font
 var _cursor: Control                    # the dot where the laser is
+var _redraws := 0                       # frames left to draw the panel again (_changed)
 
 
 func setup(options: Array) -> void:
@@ -154,6 +158,7 @@ func _extras(group: String, rows: VBoxContainer) -> void:
 
 func say(text: String) -> void:  # empty = the usual how-to line
 	hint.text = text if text else "Point with the right hand and pull the trigger. The left menu button closes this."
+	_changed()
 
 
 # Writes a value on its row, smaller if it is too long to fit.
@@ -164,6 +169,7 @@ func show_value(key: String, text: String) -> void:
 	while size > 18 and _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > VALUE_WIDTH - 10:
 		size -= 2
 	l.add_theme_font_size_override("font_size", size)
+	_changed()
 
 
 # The laser has left the panel: nothing is under it any more.
@@ -178,6 +184,24 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		_cursor.at = event.position
 		_cursor.queue_redraw()
+	_changed()   # the laser moved or clicked: a button may light up or press
+
+
+# Something on the panel changed: draw it again, this frame and the next (a new text is laid out a
+# frame late). Otherwise the panel's screen keeps its last picture: drawing all 1440 by 1040 pixels,
+# with the sky's clouds, every frame costs the headset for nothing.
+func _changed() -> void:
+	_redraws = 2
+	set_process(true)
+
+
+func _process(_dt: float) -> void:
+	var screen := get_viewport() as SubViewport
+	if screen and _redraws > 0:
+		screen.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_redraws -= 1
+	if _redraws <= 0:
+		set_process(false)
 
 
 # The font everything is written in: FONT if there is one, otherwise Godot's own, bolder.

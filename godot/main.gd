@@ -156,7 +156,7 @@ func _dev_shot() -> void:
 		camera.global_transform = player.head.global_transform
 		if "--look" in args:
 			camera.look_at(point.call("--look"))
-		await get_tree().process_frame
+		await get_tree().create_timer(0.3).timeout   # the room view catches up: the camera came from the start, maybe outdoors
 	get_viewport().get_texture().get_image().save_png(value.call("--shot"))
 	if "--panel" in args:
 		menu.get_node("Viewport").get_texture().get_image().save_png(value.call("--panel"))
@@ -209,6 +209,7 @@ func _build_menu() -> void:
 	menu.viewport_size = Menu.SIZE
 	menu.screen_size = Vector2(1.2, 1.2 * Menu.SIZE.y / Menu.SIZE.x)
 	menu.scene = load("res://menu.tscn")
+	menu.update_mode = XRToolsViewport2DIn3D.UpdateMode.UPDATE_ONCE   # drawn again only when it changes (menu.gd _changed)
 	var on_top := StandardMaterial3D.new()   # the panel is drawn over the room, so furniture never cuts through it
 	on_top.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	on_top.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # its corners are round: outside them is clear

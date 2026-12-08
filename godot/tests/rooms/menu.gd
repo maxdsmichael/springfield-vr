@@ -2,7 +2,8 @@
 # tests/test_house.gd with the rooms, or alone with --room menu.
 # - Every button is whole on the panel, with room to spare, and every value fits its box.
 # - Clicking the Doors arrow swings every doorway door open (a locked one is unlocked first) and the
-#   rooms behind them are drawn. Closet doors stay shut. The choice is saved.
+#   rooms behind them are drawn. Closet doors stay shut, and so does the front door: you open that one
+#   yourself, after ringing the bell. The choice is saved.
 # - Clicking again shuts them all, except a door a hand holds, which is left alone.
 # - A door never swings into you: it stops short.
 extends RefCounted
@@ -72,8 +73,9 @@ func _doors() -> void:
 	var doorways: Doorways = app.doorways
 	var named := doorways.doors.map(func(d: Door) -> String: return String(d.part.name))
 	var closets := ["moving broom closet door", "moving linen closet door west", "moving linen closet door east"]
-	t.check("11 doors stand in doorways, the basement door among them, and no closet's (%s)" % [named],
-			doorways.doors.size() == 11 and "moving basement door" in named and not closets.any(func(c: String) -> bool: return c in named))
+	var front: Door = t._holdable("front door", "front-hall")
+	t.check("10 doors stand in doorways, the basement door among them, and no closet's, nor the front door (%s)" % [named],
+			doorways.doors.size() == 10 and "moving basement door" in named and not closets.any(func(c: String) -> bool: return c in named) and front != null and not front in doorways.doors)
 	var bathroom: Door = t._holdable("upstairs hall door", "bathroom")
 	bathroom.lock.turn_to(bathroom.lock.high)
 	t.check("the bathroom door starts locked", bathroom.locked())
@@ -86,6 +88,7 @@ func _doors() -> void:
 	t.check("the locked bathroom door was unlocked and opened", not bathroom.locked() and absf(bathroom.angle() - bathroom.high) < deg_to_rad(2.0))
 	var closet_angles := closets.map(func(c: String) -> float: return absf((t._holdable(c) as Door).angle()))
 	t.check("closet doors stay shut", closet_angles.all(func(a: float) -> bool: return a < 0.01))
+	t.check("the front door stays shut: you open it yourself (%.1f degrees)" % rad_to_deg(front.angle()), absf(front.angle()) < 0.01)
 	app.settings.save()
 	t.check("the choice is saved for next time", Settings.new().value("doors") == "open")
 

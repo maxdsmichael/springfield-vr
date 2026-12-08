@@ -16,7 +16,7 @@
 - **Openings:**
   - living room arch: west wall, 1.20 m along, 1.80 m wide, 2.10 m high
   - dining room arch: east wall, 0.05 m along, 0.80 m wide, 2.10 m high
-  - front door: south wall, 0.70 m along, 1.00 m wide, 2.10 m high, round-topped. The opening is called `front`, so its door is `front door`. It opens onto the front porch (rooms/front-porch), where the app starts. It is the house's entrance (`"entrance": true`), and its frame's outside faces are the porch's white trim (`"frame_beyond"`).
+  - front door: south wall, 0.70 m along, 1.00 m wide, 2.10 m high, round-topped. The opening is called `front`, so its door is `front door`. It opens onto the front porch (rooms/front-porch), where the app starts. It is the house's entrance (`"entrance": true`): "Doors: All open" in the settings leaves it shut, since you ring the bell and open it yourself. Its frame's outside faces are the porch's white trim (`"frame_beyond"`).
 - **Stairs:** one straight flight along the east wall, 1.2 m wide, from 1.08 m to 3.96 m along the room, climbing north. 13 risers of 21 cm, up 2.74 m to the stairwell's landing.
 - **Banister and closet:** from the house-shell branch, not this pass. The banister runs down the open side of the flight from a newel post at its foot. The closet is the mystery door in the north-west corner (x 0 to 1.2, y 4.4 to 5.0), kept clear.
 - **Where it sits in the house:** offset `[4.44, -5.24]` (ground floor). West to the living room, east to the dining room, north to the kitchen wall.

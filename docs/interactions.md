@@ -352,7 +352,7 @@ Check these in the headset after changing anything about grabbing. They describe
 - Pull a door toward you, push it away, walk it round, let go mid-swing: it never kicks, slams back into your hand, or flies off faster than your hand moved it. Draw your hand back after letting go: the door stays.
 - Push an open door with an open hand: it swings away at the speed of your hand. Push a shut one: the hand you see stops at it and stays on your side.
 - Pull a door toward where you stand: it stops at you, and your view doesn't slide.
-- In the settings, set Doors to All open: every door in a doorway swings open, the locked bathroom ones too, and the rooms behind them show. Closets stay shut. Hold one door and set All shut: the rest shut, the held one stays in your hand.
+- In the settings, set Doors to All open: every door in a doorway swings open, the locked bathroom ones too, and the rooms behind them show. Closets stay shut, and so does the front door. Hold one door and set All shut: the rest shut, the held one stays in your hand.
 - The same for a cupboard door, the fridge, a mirror cabinet and a toy box lid.
 
 **Drawers**

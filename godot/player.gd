@@ -69,10 +69,12 @@ func build(ink: ShaderMaterial) -> void:
 	pointer = load(XRT + "functions/function_pointer.tscn").instantiate()
 	pointer.enabled = false   # only while the settings panel is open
 	# The laser stops where it meets the panel, and is drawn over it like the panel is drawn over the
-	# room (main.gd), so you see it reach the spot you point at. Yellow there, ink-dark on its way.
+	# room (main.gd), so you see it reach the spot you point at: yellow. Pointed away from the panel it
+	# is ink-dark and long, and walls and furniture hide it as they hide anything, so it never shows
+	# through them. The pointer only hits the panel (its collision mask), so the yellow one always ends there.
 	pointer.laser_length = XRToolsFunctionPointer.LaserLength.COLLIDE
-	pointer.laser_material = _laser(Color("1a1010"))
-	pointer.laser_hit_material = _laser(Color("fed90f"))
+	pointer.laser_material = _laser(Color("1a1010"), false)
+	pointer.laser_hit_material = _laser(Color("fed90f"), true)
 	right.add_child(pointer)
 
 	body = load(XRT + "player/player_body.tscn").instantiate()
@@ -107,11 +109,15 @@ func build(ink: ShaderMaterial) -> void:
 		Hands.add_pusher(solid, solid.hand_skeleton)
 
 
-static func _laser(colour: Color) -> StandardMaterial3D:
+# `over_all`: drawn over everything, as the panel is. Otherwise the room hides it where it is behind a
+# wall, but it is still drawn after the panel (transparent, one priority above), so a laser passing in
+# front of the panel isn't covered by it.
+static func _laser(colour: Color, over_all: bool) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = colour
-	m.no_depth_test = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # drawn with the panel, after the room
+	m.no_depth_test = over_all
 	m.render_priority = 11   # one above the settings panel
 	return m
 

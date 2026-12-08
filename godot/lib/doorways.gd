@@ -3,10 +3,11 @@
 # never touched. Closet doors are doors, but they belong to a prop, not to a doorway, so they are left
 # alone too.
 #
-# Which doors count: every door hung in an opening of a room's wall (the front and back doors too),
-# and a door that belongs to a prop but stands across an opening between two rooms, so that just
-# beyond one of its faces is that opening: the door at the head of the basement stairs. Just beyond a
-# closet door is the closet, inside the room.
+# Which doors count: every door hung in an opening of a room's wall (the back door too), and a door
+# that belongs to a prop but stands across an opening between two rooms, so that just beyond one of its
+# faces is that opening: the door at the head of the basement stairs. Just beyond a closet door is the
+# closet, inside the room. The front door doesn't count (Door.entrance): it is the way in, and you ring
+# the bell on the porch and open it yourself, so the setting leaves it as it is, open or shut.
 #
 # How it behaves:
 # - A door swings at an even speed, so it looks like someone opened it. Shutting, it clicks home.
@@ -37,7 +38,7 @@ func find(house: House) -> void:
 		box.size.y = maxf(box.size.y, TALL)   # the hole over a flight of stairs is a thin box in the floor
 		openings.append(box)
 	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
-		if h is Door and _in_doorway(h, openings):
+		if h is Door and not h.entrance and _in_doorway(h, openings):
 			doors.append(h)
 
 
