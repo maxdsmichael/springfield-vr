@@ -31,6 +31,8 @@ func _ready() -> void:
 		await _tv()
 		await _lights()
 		await _kitchen_things()
+	if only == "" or only == "view":   # --room view: just this
+		await _room_view()
 	await _rooms(only)
 	if only == "":
 		await _stairs()   # last: it moves the body, and the hands with it
@@ -632,6 +634,150 @@ func _rooms(only := "") -> void:
 		await _go(right, Vector3(2, 1.5, -2))
 		app.house.tidy()
 		await _frames(5)
+
+
+# Only what can be seen is drawn, and rooms nobody is near rest (lib/room_view.gd). Points here are in
+# house coordinates (x east, y north, z up), as in a spec; upstairs is 2.74 higher.
+func _room_view() -> void:
+	var view: RoomView = app.house.view
+	var at := func(x: float, y: float, z: float) -> Vector3: return Vector3(x, z, -y)
+	check("the house knows its rooms and the openings between them", view.on and view.rooms.size() == 18 and view.portals.size() >= 18)
+	var camera := Camera3D.new()
+	camera.fov = 90.0
+	add_child(camera)
+	camera.make_current()
+	var drawn_in := func(room: String) -> int:   # how many of the room's own meshes are drawn
+		return app.house.get_node(room).find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.layers != 0).size()
+
+	# In the upstairs hall, looking east along it, past Bart's shut door.
+	var door: Door = _holdable("upstairs hall door", "barts-room")
+	door.set_angle(0.0)
+	camera.look_at_from_position(at.call(5.0, -0.35, 4.3), at.call(9.5, 0.4, 4.0))
+	await _frames(3)
+	view.settle()   # what went out of view is put away after half a second: now, for the count
+	check("from the upstairs hall the basement isn't drawn", not view.drawn.has("room basement") and drawn_in.call("basement") == 0)
+	check("nor the garage", not view.drawn.has("room garage") and drawn_in.call("garage") == 0)
+	check("nor Bart's room, behind its shut door", not view.drawn.has("room barts-room"))
+	check("but his door is, with its frame", door.part.layers != 0 and view.drawn.has("door %d barts-room" % view.portals.find(view.portals.filter(func(p: Dictionary) -> bool: return p.door == door)[0])))
+	door.set_angle(deg_to_rad(80.0))
+	await _frames(3)
+	check("open the door and Bart's room is drawn", view.drawn.has("room barts-room") and drawn_in.call("barts-room") > 20)
+	door.set_angle(0.0)
+	await _frames(3)
+	check("shut it and it isn't", not view.drawn.has("room barts-room"))
+
+	# Up the front stairs from their foot: the stairwell and the hall beyond it show through the hole.
+	camera.look_at_from_position(at.call(6.24, -4.7, 1.6), at.call(6.24, -1.5, 3.6))
+	await _frames(3)
+	check("from the foot of the front stairs the stairwell and the upstairs hall are drawn", view.drawn.has("room stairwell") and view.drawn.has("room upstairs-hall"))
+	check("and the bedrooms upstairs aren't", not view.drawn.has("room maggies-room") and not view.drawn.has("room parents-bedroom"))
+	# Down the basement stairs from the kitchen hallway.
+	camera.look_at_from_position(at.call(9.95, 4.3, 1.65), at.call(9.4, 1.2, -1.4))
+	await _frames(3)
+	check("from the kitchen hallway the basement shows down its stairs", view.drawn.has("room basement") and drawn_in.call("basement") > 20)
+	# Out of view, it stays drawn for half a second, then is put away a few hundred things a frame.
+	camera.look_at_from_position(at.call(5.0, -0.35, 4.3), at.call(9.5, 0.4, 4.0))
+	await get_tree().process_frame   # two frames: well inside the half second, however fast the test runs
+	await get_tree().process_frame
+	check("looking away, the basement is still drawn for a moment", not view.drawn.has("room basement") and drawn_in.call("basement") > 20)
+	await _frames(60)
+	check("and then put away", drawn_in.call("basement") == 0)
+
+	# Through windows: where the house bends round, another room's outside wall shows through the glass.
+	camera.look_at_from_position(at.call(5.1, -4.0, 4.5), at.call(7.2, -5.0, 3.6))
+	await _frames(3)
+	check("out of the stairwell window the bathroom's outside wall is drawn", view.drawn.has("room bathroom") and not "bathroom" in view.neighbours("stairwell"))
+	camera.look_at_from_position(at.call(14.6, 5.2, 1.6), at.call(15.6, 2.3, 1.0))
+	await _frames(3)
+	check("and out of the rumpus room's east window, the garage's", view.drawn.has("room garage") and not "garage" in view.neighbours("rumpus-room"))
+	# But a room over or under the one beyond a window does not show through it: only the part of its box
+	# out past the window's wall counts, and it must line up with the window's opening.
+	camera.look_at_from_position(at.call(5.6, -3.0, 1.6), at.call(2.0, -3.1, 1.2))
+	await _frames(3)
+	check("from the front hall, looking out of the living room's windows, the bedroom over it isn't drawn", view.drawn.has("room living-room") and not view.drawn.has("room parents-bedroom"))
+	camera.look_at_from_position(at.call(8.4, 0.5, 1.6), at.call(6.3, 4.8, 1.4))
+	await _frames(3)
+	check("nor the half bath, from the kitchen out of its window", view.drawn.has("room kitchen") and not view.drawn.has("room half-bath"))
+
+	# A room that comes into view is awake in the frame it is first drawn. From the garage, everything
+	# upstairs rests. Then from the foot of the front stairs the upstairs hall is drawn, though it is not
+	# next to the front hall, nor near the head or hands (in the TV room).
+	camera.look_at_from_position(at.call(13.0, 0.5, 1.6), at.call(15.0, 0.5, 1.2))
+	await _frames(3)
+	view.settle()
+	check("from the garage the upstairs hall rests", not view.awake.has("upstairs-hall") and not view.drawn.has("room upstairs-hall"))
+	camera.look_at_from_position(at.call(6.24, -4.7, 1.6), at.call(6.24, -1.5, 3.6))
+	await get_tree().process_frame   # one frame: RoomView looked from here, then the frame was drawn
+	var asleep := []   # rooms drawn this frame that are not awake, or have a worker that can't work
+	for g: String in view.drawn:
+		var room := g.trim_prefix("room ")
+		if g.begins_with("room ") and not (view.awake.has(room) and view._workers[room].all(func(w: Node) -> bool: return w.can_process())):
+			asleep.append(room)
+	check("the first frame the upstairs hall is drawn, it is awake (not next to the front hall)", view.drawn.has("room upstairs-hall") and not "upstairs-hall" in view.neighbours("front-hall") and not view._workers["upstairs-hall"].is_empty() and asleep.is_empty())
+
+	# Resting: the garage is far from the player (head and hands in the TV room) and out of sight.
+	camera.look_at_from_position(at.call(5.0, -0.35, 4.3), at.call(9.5, 0.4, 4.0))
+	await _frames(3)
+	view.settle()   # rooms go to rest one a frame: all of them, now
+	var garage_door: Holdable = _holdable("kitchen hallway door", "garage")
+	check("the garage rests while nobody is near it", not view.awake.has("garage") and not garage_door.can_process())
+	await _go(left, at.call(13.0, 0.5, 1.2))
+	await _frames(2)
+	check("a hand in the garage wakes it", view.awake.has("garage") and garage_door.can_process())
+	await _go(left, Vector3(2, 1.5, -2))
+	await _frames(2)
+	view.settle()
+	check("and it rests again when the hand goes", not garage_door.can_process())
+
+	# A rag carried out of its room is drawn where it is, not with its room, and goes on following the
+	# hand where its own room is neither drawn nor awake. The player stands in the front hall, which is
+	# not next to the kitchen, and carries the kitchen's rag there through the dining room.
+	var rag: Cloth = _holdable("moving oven rag")
+	var roaming := get_tree().get_nodes_in_group(Holdable.GROUP).filter(func(h: Holdable) -> bool: return h is Carried or (h is Cloth and h.rag))
+	check("every loose thing and every rag can leave its room, and is drawn where it is", roaming.size() > 50 and roaming.all(func(h: Holdable) -> bool: return h.roams() and view._entry_of.has(h)))
+	check("curtains, doors, drawers and knobs stay in their rooms", get_tree().get_nodes_in_group(Holdable.GROUP).filter(func(h: Holdable) -> bool: return h.roams()).size() == roaming.size())
+	app.player.spawn(at.call(5.6, -2.0, 0.0), 0.0)
+	await _frames(5)
+	await _go(right, at.call(5.0, -2.0, 1.2), 5)   # the other hand with the player
+	var hem: Vector3 = rag.soft.get_point_transform(rag._foot)
+	await _go(left, hem + Vector3(0, 0.1, 0.4), 30)
+	await _go(left, hem + Vector3(0, 0.05, 0.02))
+	await _grip(left, true)
+	check("a hand takes the kitchen's rag", rag.holder == left and rag.loose)
+	for p: Vector3 in [Vector3(7.94, 1.7, -2.5), Vector3(7.94, 1.7, -0.5), Vector3(7.94, 1.7, 1.0), Vector3(7.7, 1.7, 4.8), Vector3(6.2, 1.7, 4.8), Vector3(5.6, 1.6, 3.2)]:
+		await _go(left, p, 40)
+	camera.look_at_from_position(at.call(5.0, -0.8, 1.6), at.call(5.6, -4.0, 0.6))
+	await _frames(3)
+	view.settle()
+	check("carried to the front hall, the kitchen is neither drawn nor awake (drawn %s, awake %s, flying %s)" % [view.drawn.keys(), view.awake.keys(), view._flying.map(func(e: Dictionary) -> String: return "%s at %s" % [e.thing.seen().name, e.thing.where()])],
+			not view.drawn.has("room kitchen") and not view.awake.has("kitchen"))
+	check("but the rag in the hand is drawn", rag.soft.layers != 0)
+	await _go(left, Vector3(5.2, 1.5, 3.7), 40)
+	await _frames(10)
+	var in_hand: Vector3 = rag.soft.get_point_transform(rag._point)
+	check("and it follows the hand there (%.2f m from it)" % in_hand.distance_to(left.global_position), in_hand.distance_to(left.global_position) < 0.1)
+	await _grip(left, false)
+	await _go(left, Vector3(5.2, 1.5, 1.0), 10)
+	await _frames(72 * 3)
+	view.settle()
+	var lies: Vector3 = rag.where()
+	check("let go, it lies on the front hall's floor (%s)" % lies, view.rooms["front-hall"].has_point(lies + Vector3(0, 0.05, 0)) and lies.y < 0.2)
+	check("and is drawn with the front hall, while that is in view", view.drawn.has("room front-hall") and rag.soft.layers != 0)
+	camera.look_at_from_position(at.call(13.0, 0.5, 1.6), at.call(15.0, 0.5, 1.2))
+	await _frames(3)
+	view.settle()
+	check("from the garage, neither the front hall nor the rag on its floor is drawn", not view.drawn.has("room front-hall") and rag.soft.layers == 0)
+	app.house.tidy()
+	await _frames(30)
+	check("tidying hangs it back on the oven door, drawn only when the kitchen is", not rag.loose and rag.out_of_place() < 0.05 and (rag.soft.layers != 0) == view.drawn.has("room kitchen"))
+	app.player.spawn(app.house.spawn_at, app.house.spawn_yaw)
+	await _frames(5)
+	await _go(left, Vector3(2, 1.5, -2), 5)
+	await _go(right, Vector3(2, 1.5, -2), 5)
+
+	app.head.make_current()
+	camera.queue_free()
+	await _frames(2)
 
 
 # The stick, held forward or back: what XR Tools' own walker hands the body each step.

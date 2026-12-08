@@ -18,10 +18,37 @@ const FINGERS := Vector3(0, 0, -0.075)        # the middle of the fingers held s
 
 
 static func collision_hand(c: XRController3D) -> XRToolsCollisionHand:
+	var found = c.get_meta("collision_hand") if c.has_meta("collision_hand") else null   # kept, so the many asks each frame don't search the controller's children
+	if is_instance_valid(found) and found.get_parent() == c:
+		return found
 	for n in c.get_children():
 		if n is XRToolsCollisionHand:
+			c.set_meta("collision_hand", n)
 			return n
 	return null
+
+
+# The skeleton of the hand model, and its bones by name. Buttons, the Grabber and the fingers ask for
+# bones many times a frame, so the skeleton is found once and kept, with each bone's number.
+static func skeleton(c: XRController3D) -> Skeleton3D:
+	var found = c.get_meta("skeleton") if c.has_meta("skeleton") else null
+	if is_instance_valid(found) and c.is_ancestor_of(found):
+		return found
+	found = c.find_child("Skeleton3D", true, false) as Skeleton3D
+	if found:
+		c.set_meta("skeleton", found)
+	return found
+
+
+# The number of a bone such as "Index_Tip", whichever hand the skeleton is (its bones end in _L or _R).
+# -1 if it has none.
+static func bone_index(skeleton: Skeleton3D, bone: String) -> int:
+	var known: Dictionary = skeleton.get_meta("bones", {})
+	if not known.has(bone):
+		var b := skeleton.find_bone(bone + "_L")
+		known[bone] = b if b >= 0 else skeleton.find_bone(bone + "_R")
+		skeleton.set_meta("bones", known)
+	return known[bone]
 
 
 static func model(c: XRController3D) -> XRToolsHand:
@@ -39,14 +66,14 @@ static func side(c: XRController3D) -> String:
 # may have stopped at a surface while the controller carried on, so the bone is measured on the seen hand
 # and moved back onto the controller: buttons respond to how far you really push.
 static func real_bone(c: XRController3D, bone: String) -> Vector3:
-	var skeleton := c.find_child("Skeleton3D", true, false) as Skeleton3D
-	if skeleton:
-		for suffix in ["L", "R"]:
-			var b := skeleton.find_bone(bone + "_" + suffix)
-			if b >= 0:
-				var at := skeleton.global_transform * skeleton.get_bone_global_pose(b).origin
-				var stopped := XRToolsCollisionHand.find_ancestor(skeleton)
-				return c.global_transform * (stopped.global_transform.affine_inverse() * at) if stopped else at
+	var bones := skeleton(c)
+	var b := bone_index(bones, bone) if bones else -1
+	if b >= 0:
+		var at := bones.global_transform * bones.get_bone_global_pose(b).origin
+		var stopped := collision_hand(c)
+		if stopped == null or not stopped.is_ancestor_of(bones):
+			stopped = XRToolsCollisionHand.find_ancestor(bones)
+		return c.global_transform * (stopped.global_transform.affine_inverse() * at) if stopped else at
 	return c.global_transform * FINGER
 
 
@@ -56,12 +83,10 @@ static func fingertip(c: XRController3D) -> Vector3:
 
 # Where a bone is on the hand you see.
 static func seen_bone(c: XRController3D, bone: String) -> Vector3:
-	var skeleton := c.find_child("Skeleton3D", true, false) as Skeleton3D
-	if skeleton:
-		for suffix in ["L", "R"]:
-			var b := skeleton.find_bone(bone + "_" + suffix)
-			if b >= 0:
-				return skeleton.global_transform * skeleton.get_bone_global_pose(b).origin
+	var bones := skeleton(c)
+	var b := bone_index(bones, bone) if bones else -1
+	if b >= 0:
+		return bones.global_transform * bones.get_bone_global_pose(b).origin
 	return c.global_transform * FINGER
 
 
@@ -142,9 +167,10 @@ static func reach_points(c: XRController3D) -> Array:
 
 
 # How near any of those points comes to something. `distance` takes a point and gives metres.
-static func reach(c: XRController3D, distance: Callable) -> float:
+# `points`: reach_points(c), when the caller already has them (the Grabber measures many things at once).
+static func reach(c: XRController3D, distance: Callable, points := []) -> float:
 	var nearest := INF
-	for p: Vector3 in reach_points(c):
+	for p: Vector3 in points if points else reach_points(c):
 		nearest = minf(nearest, distance.call(p))
 	return nearest
 

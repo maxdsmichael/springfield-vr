@@ -280,8 +280,32 @@ func reach(point: Vector3) -> float:
 	return point.distance_to(soft.get_point_transform(_nearest(point)))
 
 
+# A rag can be carried anywhere; a curtain stays on its rail (Holdable.roams).
+func roams() -> bool:
+	return rag
+
+
+func seen() -> Node3D:   # made afresh when tidied: RoomView picks up the new one (it has this as its "holdable")
+	return soft
+
+
+# The middle of the cloth. Its points live in the world, so its node's place says nothing.
+func where() -> Vector3:
+	return soft.get_point_transform((_total / 2) * _columns + _columns / 2) if is_instance_valid(soft) else _corner
+
+
 func can_take(_hand: XRController3D) -> bool:   # also out of the other hand
 	return true
+
+
+# The Grabber's quick first test (Holdable.far_from). A hanging cloth is measured to the sheet it
+# hangs in while a point is further than NEAR from it, so a ball round that sheet will do. Off its
+# rail, a rag could be anywhere: it is always measured.
+func far_from(point: Vector3, spread: float) -> bool:
+	if loose:
+		return false
+	var middle := _corner + (_across + _down) * 0.5
+	return point.distance_to(middle) - (_across.length() + _down.length()) * 0.5 - spread > maxf(within, NEAR)
 
 
 func _nearest(point: Vector3) -> int:
@@ -335,8 +359,12 @@ func _physics_process(_dt: float) -> void:
 	if _on and not loose:   # its pins go with what it hangs on
 		_swung = _swung + _dt if _on.global_transform.is_equal_approx(_on_was) else 0.0
 		_on_was = _on.global_transform
-		for i in _pins.size():
-			PhysicsServer3D.soft_body_move_point(soft.get_physics_rid(), _pins[i], _on.global_transform * _on_part[i])
+		# Only while that moves, and one step after it stops. Moving the pins wakes the cloth, so moving
+		# them every step kept a rag on a shut oven door simulating for ever. Left alone, it falls asleep
+		# like every other cloth and costs nothing.
+		if _swung < _dt * 1.5:
+			for i in _pins.size():
+				PhysicsServer3D.soft_body_move_point(soft.get_physics_rid(), _pins[i], _on.global_transform * _on_part[i])
 	if not rag:
 		_keep_off()
 	if _point >= 0 and not rag and _on == null:

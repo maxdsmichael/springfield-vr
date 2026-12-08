@@ -137,6 +137,14 @@ func reach(point: Vector3) -> float:
 	return local.distance_to(local.clamp(_box.position, _box.end))
 
 
+func _reach_frame() -> Node3D:   # what reach() measures to, for the Grabber's quick first test (Holdable.far_from)
+	return body
+
+
+func _reach_box() -> AABB:
+	return _box
+
+
 # The angle of a point round the line, from -PI to PI.
 func _round(point: Vector3) -> float:
 	var out := point - _pivot

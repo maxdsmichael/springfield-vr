@@ -25,6 +25,8 @@ Behaviours              what is special about one prop: "needle down, play the t
 
 Everything about how grabbing *feels* is in this one file: how hard to squeeze, how near, how forgiving. Tune it there, never in a behaviour.
 
+The Grabber looks for something to take for every open hand, every frame, among all the holdables in the house (hundreds). So it does this cheaply. It works out where the hand reaches from once a frame, not once for each thing. Then a quick test, `far_from`, passes over everything clearly out of reach, and only the few things near a hand are measured exactly. The quick test never passes over a thing a hand could take, so grabbing feels the same. The hand's skeleton and its bones are found once and kept (`Hands.skeleton`), not searched for on every ask.
+
 A behaviour can pass a hand from one thing to another with `app.grabber.take(hand, thing)` and `app.grabber.release(hand)`. A sleeve sliding out of the album does this: the hand holds the sleeve-in-its-pocket, and when it comes free, the loose sleeve.
 
 A held thing that does something when you pull the trigger asks `app.grabber.pulling_trigger(hand)`, so no behaviour reads a controller itself. Lisa's saxophone plays this way. A hand holding the thing by its trigger alone has it pulled all the time. Tests swap in a fake with `app.grabber.trigger`, as they do the squeeze.
@@ -45,6 +47,7 @@ An open, empty hand feels a small tick when something comes within reach. A hand
 | `holder` | the hand holding it, or nothing. Only the Grabber sets this |
 | `reach(point)` | how far a point is from it. Default: from the box around the part |
 | `can_take(hand)` | may this hand take it now? Override for rules like "only while the lid is up" |
+| `far_from(point, spread)` | the Grabber's quick first test: is this thing surely out of reach? It measures to a ball round the box `reach` uses (`_reach_frame` and `_reach_box`). A kind that measures `reach` to something else says so there, or the Grabber may pass it over |
 
 | It sends | When |
 |---|---|
@@ -82,7 +85,16 @@ A Carried thing also tells a behaviour `moving()`: how fast it was going one phy
 
 If a thing is switched off (`enabled = false`) while a hand holds it, the Grabber lets go of it. A glass that breaks in your hand does this.
 
-**Buttons** are not held, so they are not holdables. `PushButton` (`godot/lib/interact/push_button.gd`) is a part a fingertip pushes in: a hand coming near points its finger by itself, the button goes in as far as your real finger pushes, and it clicks once when nearly home. A spec switches one on with `"button"`. A behaviour finds it with `PushButton.on(part)`, listens to `pressed` and `let_up`, and sets `stays` for one that stays in (the TV's ON, the toaster's lever). A thrown thing can press one too.
+Holdables and buttons in a room nobody is near rest: they do no work each frame until you come near or the room comes into view (`godot/lib/room_view.gd`, described in [architecture.md](architecture.md)). A thing you have moved never rests. A thing in flight wakes the room it is in and the one it flies into, so a thrown thing presses a button in a room nobody is near. So a kind of holdable must not count on running every frame while its room is far away: what happens there must be done by physics or by a signal.
+
+A kind of holdable that can leave its room says so, so it is drawn where it is and not only when its room is (`holdable.gd`):
+
+- `roams()`: true for a thing that can be carried out of its room. Carried things and rags say true. Curtains, hinges, doors, drawers, knobs, spins and swinging things stay put on a joint or a rail, and say false.
+- `seen()`: the node whose meshes draw it (a loose thing's room mesh, a rag's cloth).
+- `where()` and `heading(seconds)`: where it is now, and where it will be that soon, going as it goes.
+- `lies_still()`: not in a hand, and not flying, falling or rolling. A rag has no body to say it has stopped, so the house also watches `where()` for a moment before it counts the rag as at rest.
+
+**Buttons** are not held, so they are not holdables. `PushButton` (`godot/lib/interact/push_button.gd`) is a part a fingertip pushes in: a hand coming near points its finger by itself, the button goes in as far as your real finger pushes, and it clicks once when nearly home. A spec switches one on with `"button"`. The fingertips are worked out once a frame for every button and touch point (`PushButton.tips()`), and a button with no fingertip near it does nothing that frame. A behaviour finds it with `PushButton.on(part)`, listens to `pressed` and `let_up`, and sets `stays` for one that stays in (the TV's ON, the toaster's lever). A thrown thing can press one too.
 
 A piece of a prop becomes a Carried thing of its own with `"loose": true` in its split (plates in a rack, shakers on the stove). Its other plain pieces stay fixed to it: the Carried body takes their shapes too, so a hand that takes a decanter by its stopper or a candlestick by its candle lifts the whole thing.
 
