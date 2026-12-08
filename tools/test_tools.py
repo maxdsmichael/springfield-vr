@@ -117,8 +117,11 @@ class RecordedSounds(unittest.TestCase):
         self.assertEqual([f for f in self.files if f'`{f}`' not in credits], [], 'list it in godot/sounds/CREDITS.md')
         self.assertTrue((self.sounds / 'kenney-license.txt').exists())
         made = ''.join(f.read_text(encoding='utf-8') for f in [ROOM_SOUNDS.parent / 'make_sounds.py', *ROOM_SOUNDS.glob('*.py')])
+        import duck_takes   # the duck's squeezes, cut from a Freesound recording, are takes too
+        cut = ['duck_squeak.ogg' if i == 0 else f'duck_squeak_take{i + 1}.ogg' for i in range(len(duck_takes.SQUEEZES))]
+        self.assertEqual([f for f in cut if not (self.sounds / f).exists()], [], 'run tools/duck_takes.py')
         stray = [f.name for f in self.sounds.glob('*_take*.*') if f.suffix != '.import' and f.name not in self.files
-                 and f"write('{f.name}'" not in made]   # a take a sound script makes from scratch is ours
+                 and f.name not in cut and f"write('{f.name}'" not in made]   # a take a sound script makes from scratch is ours
         self.assertEqual(stray, [], 'a take that tools/kenney_sounds.py no longer makes')
 
     def test_scripts_dont_overwrite_recordings(self):
