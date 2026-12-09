@@ -26,7 +26,7 @@ Along the north wall: the washer and dryer side by side in the north-west corner
 
 | Prop | Real size | Tag | From |
 |---|---|---|---|
-| stairs and banister | 14 steps, 2.74 m rise | fixed | built by the kitchen hallway's room (spec `stairs`, `railings`) |
+| stairs and banister | 14 steps, 2.74 m rise; the banister stands 5 mm in from the flight's open side | fixed | built by the kitchen hallway's room (spec `stairs`, `railings`) |
 | bare bulb (`ceiling light`), holder, socket, pull chain | holder 0.11 across; bulb 7 × 12 cm; chain to 1.95 m | fixed, lamp | game ceiling lamp made small (holder); the rest from sizes (`add`) |
 | washer (top-loader) | 0.69 × 0.7, top at 0.91, panel to 1.17 | opens | a game box (its foot); the rest from sizes (`add`) |
 | washer lid, drum, agitator, dial, start button | lid 0.59 × 0.56; drum 0.44 across | hinge, spin, knob, button | built from sizes |
@@ -51,6 +51,7 @@ Along the north wall: the washer and dryer side by side in the north-west corner
 - **Gas furnace** (`behaviours/furnace.gd`). Swing open the hinged sheet-metal lower burner door (`moving furnace burner door`) to reveal the dark firebox and four roaring blue-and-orange cel gas burner ribbons (`Fire.GROUP`).
 - **Hammer and wrench** hang on the pegboard until taken; carried, they are metal, and clank when dropped.
 - **Cardboard boxes** can be picked up, carried and thrown: paper, light (1.5 to 2.5 kg), landing dead. They aren't stacked: a box taken from under another would leave the top one standing in the air until something knocked it.
+- **Shut all round.** The game's plain boxes have no underside, and some no side. The cardboard boxes and the hammer's handle are closed (`cap`), the furnace has a west side and a floor, and the dryer a floor and a west side that reaches its back, so nothing is see-through when picked up or seen from the side. Each drum turns on a short shaft that joins it to its machine.
 - **Tidy the room:** the lid and door shut, the drums stop and turn back, the machines stop, the drawers shut with the tape measure back in, the tools hang on their pegs again, the boxes go back, and the bulb comes on.
 
 ### Spec of a laundry machine (behaviour `laundry`)
@@ -73,7 +74,8 @@ None.
 - The show's basement has had other things over the years (a water heater, a laundry sink, a ping-pong table, Homer's various projects). None are in the approved list, so none are built.
 - The furnace does nothing. A glowing flame window or a hum when it runs would be easy to add.
 - A hinge follows a hand a little behind it, more so for a big lid like the washer's (the shared hinge sets only its turn, and the joint takes some of it). It catches up in a fraction of a second; noticed while writing the test, not changed here.
-- Looking up the stairwell from the foot of the stairs, a strip of the kitchen hallway (its purple balusters, pink walls and floor) shows above the basement ceiling. That is the hallway itself, seen up the opening: the well is lined from the basement ceiling (2.44) to the hallway floor (2.74) on all four sides. In the build's check shot 3 the banister's upper balusters, seen end-on, draw as a dark zigzag; the app draws them cleanly.
+- Looking up the stairwell from the foot of the stairs, the kitchen hallway's stairwell (pink walls, and the basement door at the top) shows above the basement ceiling. That is the hallway itself, seen up the opening: the well is lined from the basement ceiling (2.44) to the hallway floor (2.74) on all four sides. In the build's check shot 3 the banister's upper balusters, seen end-on, draw as a dark zigzag; the app draws them cleanly.
+- The well in the basement ceiling is as long as the flight (y 0.66 to 4.0), but the hole in the hallway floor above it starts at y 1.44. A lid in the ceiling colour (`stairwell lid`, a box just under the hallway floor) closes the top of the well south of the hole, so looking up from the stairs you see ceiling there, not a black patch.
 - The bulb is the only light. A light switch at the top or foot of the stairs isn't in the approved list.
 
 ## Sounds

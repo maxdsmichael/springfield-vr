@@ -1,22 +1,41 @@
-# Behaviour "garden_hose": coiled garage wall hose with spigot valve and spraying brass nozzle.
+# Behaviour "garden_hose": the coiled hose on the garage wall is the hose.
 #
-# How it works in VR:
-#   - Twist the red east-wall spigot wheel to turn on water pressure—or while holding the grabbable solid
-#     brass nozzle in one hand, tap your top thumb button to click the nozzle's shutoff valve open/closed,
-#     and squeeze the index trigger for a high-pressure jet!
-#   - An 8-segment dark-green flexible rubber hose connects the wall reel to the brass nozzle (up to 4.6 m).
-#   - Shoots a curved ballistic cel water jet across the garage/driveway that feeds a real Water stream at
-#     its landing zone—so putting your other VR hand into the spray diverts the stream off your fingers,
-#     washes soot off singed skin, fills buckets/pots/mugs, and splashes puddles!
+# The game drew a tap on the wall, three loops of hose hung over it, and a tail running from the coil
+# to a nozzle. Those are this prop's parts (rooms/garage/spec.json), and they are what works:
+#   - The nozzle is a loose part. Take it and the hose pays out behind it: first the tail, then the
+#     coil a loop at a time, the outer loop first. The loop being paid out is drawn here, as much of
+#     it as is still on the hook, with the run from there to the nozzle. Hose never goes back on by
+#     itself: what is out and not needed sags. Hang the nozzle up (let go of it at its place) and
+#     it all winds back. Taken out through the garage's big door, it runs through the doorway, not
+#     through the wall beside it, and it goes round what stands on the garage floor (the car, the
+#     workbench), not through them: pulled tight it bends round their corners, and slack it drops
+#     to the floor there.
+#   - A lead joins the tap's spout to the coil, so the hose is plugged in.
+#   - Water comes only while the tap's handle (the part "moving hose tap", a knob) is turned on.
+#     The thumb button of the hand holding the nozzle shuts and opens the nozzle; its trigger
+#     pushes the water further.
+#   - The stream is one smooth tube along the path water really takes, as far as the first thing
+#     it strikes. A Water (lib/water.gd) at that spot does the rest: puddles, filling, a hand in it.
+#
+# The hose that is paid out, the stream and the Water hang under the nozzle's body, not under this
+# node: the nozzle leaves the garage, and what is under a room's own nodes is drawn only while that
+# room is (lib/room_view.gd).
 extends Node3D
 
-const HOSE_MAX := 4.6
-const HOSE_BITS := 8
-const ARC_BITS := 6
+# The hose on its hook, from the tap's end to the nozzle's. Named in full, so the build gives each
+# an outline of its own, to hide with it (tools/blender/bake_ink.py).
+const WRAPS := ["hose loop 3", "hose loop 2", "hose loop 1", "hose tail"]
+const BINS := 24            # points found round one loop
+const LEAD_JOINS := 20      # the lead from the spout meets the inner loop at this point of it, on its far shoulder
+const HOSE_SIDES := 8
+const HOSE_RUN := 28        # points along the run from the hook to the nozzle
+const SLACK := 1.03         # hose paid out for each metre the nozzle is from the coil
+const REWIND := 4.0         # metres a second, winding back
+const JET_SIDES := 6
+const JET_POINTS := 40      # along the stream
+const JET_STEP := 0.08      # seconds of flight between looks for what the stream strikes
+const JET_FLIGHT := 2.4     # seconds: as long as a stream is followed
 const JET_GRAVITY := 9.8
-const REEL_OUT_LOCAL := Vector3(-0.12, 0.14, 0.24)
-const NOZZLE_HOME_LOCAL := Vector3(-0.165, 0.40, 0.26)
-const SPIGOT_LOCAL := Vector3(-0.11, 0.44, 0.0)
 
 var app: Node
 var prop: Node3D
@@ -25,310 +44,612 @@ var nozzle: Carried
 var water: Water
 var nozzle_valve_open := true
 var spraying := false
+var paid := 0.0                              # metres of hose off the hook
+var length := 0.0                            # metres of hose on the hook when it is all there
+var jet := PackedVector3Array()              # the stream's middle line, from the nozzle to where it lands
 
-var _hose_bits: Array[MeshInstance3D] = []
-var _arc_bits: Array[MeshInstance3D] = []
+var _wraps: Array[MeshInstance3D] = []
+var _stored := PackedVector3Array()          # the hose's middle line on the hook, in the world, from the tap's end
+var _along := PackedFloat32Array()           # metres along it to each point
+var _starts := PackedInt32Array()            # where in it each wrap starts, and where the last ends
+var _radius := 0.02
+var _swatch := Vector2.ZERO                  # where on the game's palette the hose's colour is: what is drawn here is that colour too
+var _tip := Vector3.FORWARD                  # in the nozzle's own frame: the way it sprays,
+var _mouth := Vector3.ZERO                   # where the water leaves it,
+var _back := Vector3.ZERO                    # and where the hose goes into it
+var _hose: MeshInstance3D
+var _stream: MeshInstance3D
+var _rewinding := false
 var _thumb_was := false
-var _last_nozzle_pos := Vector3.INF
+var _drawn_to := Vector3.INF
+var _drawn_paid := -1.0
+var _doorway := AABB()                       # the garage's big door, shut: the hole the hose goes out by
+var _in_the_way: Array[Rect2] = []           # seen from above (x and z): the fixed things standing on this room's floor
+var _room_box := AABB()                      # this room, if the house knows it: a corner to turn must be inside it
+var _route_for := [Vector3.INF, Vector3.INF]   # the ends the last route was found for,
+var _route_is := PackedVector3Array()        # and that route
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
 	app = main
 	prop = the_prop
-	_build_spigot()
-	_build_nozzle_and_hose()
-	_build_jet()
-	_update_hose(true)
+	var handle := prop.find_child("moving hose tap", false, false)
+	spigot_knob = handle.find_children("*", "Knob", false, false)[0]
+	spigot_knob.turned.connect(func(_steps: int): set_physics_process(true))
+	var nozzle_mesh := prop.find_child("hose nozzle", false, false) as MeshInstance3D
+	nozzle = nozzle_mesh.get_meta("carried")
+	for wrap: String in WRAPS:
+		_wraps.append(prop.find_child(wrap, false, false) as MeshInstance3D)
+	_measure(nozzle_mesh)
+	var uvs = _wraps[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+	if uvs != null and uvs.size() > 0:
+		_swatch = uvs[0]
+	_hose = _drawn("hose paid out", _wraps[0].get_active_material(0), nozzle.body)
+	app.house.outline(_hose)
+	_add_lead()
+	_add_water()
+	nozzle.taken.connect(_on_nozzle_taken)
+	nozzle.released.connect(func(_c: XRController3D): set_physics_process(true))
+	nozzle.put_back.connect(_wind_back)
+	_find_doorway.call_deferred()   # once every prop in the room has its behaviour
 	set_physics_process(false)
 
 
-func _build_spigot() -> void:
-	var wheel := MeshInstance3D.new()
-	wheel.name = "moving hose spigot"
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.042
-	cm.bottom_radius = 0.042
-	cm.height = 0.016
-	cm.radial_segments = 10
-	wheel.mesh = cm
-	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = Color("#D93B2B")
-	rmat.roughness = 0.6
-	wheel.material_override = rmat
-	wheel.transform = Transform3D(Basis(Vector3.BACK, PI * 0.5), SPIGOT_LOCAL)
-	prop.add_child(wheel)
-	app.house.outline(wheel)
-
-	spigot_knob = Knob.new()
-	spigot_knob.axis = Vector3.UP
-	spigot_knob.low = 0.0
-	spigot_knob.high = deg_to_rad(180.0)
-	spigot_knob.ticks = 6
-	wheel.add_child(spigot_knob)
-	spigot_knob.turned.connect(func(_steps: int):
-		_wake_if_needed())
+func _find_doorway() -> void:
+	var room: Node = get_meta("room", null)
+	for b: Node in app.house.behaviours:
+		if b != self and b.get_meta("room", null) == room and b.has_method("door_box"):
+			_doorway = b.door_box()
+	if room == null:
+		return
+	# What the hose goes round: every fixed prop of this room that stands on the floor and is big
+	# enough to be in the way. Seen from above, a little bigger than it is, so the hose lies clear.
+	_room_box = app.house.view.rooms.get(String(room.name), AABB())
+	var ground := _floor_under(prop.global_position)
+	for mi: Node in room.get_children():
+		var info: Dictionary = app.house.extras(mi)
+		if mi == prop or not mi is MeshInstance3D or info.get("kind", "") != "prop" or info.get("tag", "") != "fixed":
+			continue
+		var box: AABB = mi.global_transform * (mi as MeshInstance3D).mesh.get_aabb()
+		if box.position.y > ground + 0.3 or box.size.y < 0.5 or minf(box.size.x, box.size.z) < 0.4:
+			continue
+		for part: Node in mi.find_children("*", "MeshInstance3D", true, false):   # with what stands out from it: the bench's vice
+			box = box.merge((part as MeshInstance3D).global_transform * (part as MeshInstance3D).mesh.get_aabb())
+		_in_the_way.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(_radius + 0.04))
 
 
-func _build_nozzle_and_hose() -> void:
-	var body := RigidBody3D.new()
-	body.name = "Loose hose nozzle"
-	var col := CollisionShape3D.new()
-	var bs := BoxShape3D.new()
-	bs.size = Vector3(0.038, 0.038, 0.145)
-	col.shape = bs
-	body.add_child(col)
-
-	var brass_mat := StandardMaterial3D.new()
-	brass_mat.albedo_color = Color("#D9A83A")
-	brass_mat.roughness = 0.38
-	var grip_mat := StandardMaterial3D.new()
-	grip_mat.albedo_color = Color("#276B39")
-	grip_mat.roughness = 0.85
-
-	var sleeve := MeshInstance3D.new()
-	var sm := CylinderMesh.new()
-	sm.top_radius = 0.014
-	sm.bottom_radius = 0.017
-	sm.height = 0.088
-	sm.radial_segments = 10
-	sleeve.mesh = sm
-	sleeve.material_override = grip_mat
-	sleeve.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, 0.025))
-	body.add_child(sleeve)
-	app.house.outline(sleeve)
-
-	var tip := MeshInstance3D.new()
-	var tm := CylinderMesh.new()
-	tm.top_radius = 0.008
-	tm.bottom_radius = 0.015
-	tm.height = 0.056
-	tm.radial_segments = 10
-	tip.mesh = tm
-	tip.material_override = brass_mat
-	tip.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, -0.045))
-	body.add_child(tip)
-	app.house.outline(tip)
-
-	var box := AABB(Vector3(-0.019, -0.019, -0.074), Vector3(0.038, 0.038, 0.148))
-	Matter.apply(body, box, {"material": "metal", "mass": 0.32})
-	add_child(body)
-	# Default pose on the reel: pointing down-west (-X, -Y) so if you turn the spigot on without touching it, it sprays into the garage!
-	var home_basis := Basis(Vector3.UP, deg_to_rad(90.0)) * Basis(Vector3.RIGHT, deg_to_rad(-35.0))
-	body.global_transform = Transform3D(home_basis, prop.to_global(NOZZLE_HOME_LOCAL))
-
-	nozzle = Carried.new()
-	nozzle.box = box
-	nozzle.kind = Matter.of({"material": "metal"})
-	nozzle.has_place = true
-	body.add_child(nozzle)
-	nozzle.taken.connect(_on_nozzle_taken)
-	nozzle.released.connect(func(_c: XRController3D): _wake_if_needed())
-
-	var hose_cyl := CylinderMesh.new()
-	hose_cyl.top_radius = 0.011
-	hose_cyl.bottom_radius = 0.011
-	hose_cyl.height = 1.0
-	hose_cyl.radial_segments = 7
-	hose_cyl.rings = 0
-	var hmat := StandardMaterial3D.new()
-	hmat.albedo_color = Color("#2D7D3E")
-	hmat.roughness = 0.8
-	for i in HOSE_BITS:
-		var seg := MeshInstance3D.new()
-		seg.name = "hose bit %d" % (i + 1)
-		seg.mesh = hose_cyl
-		seg.material_override = hmat
-		seg.top_level = true
-		add_child(seg)
-		_hose_bits.append(seg)
+# A mesh of this behaviour's own, drawn in the world's frame.
+func _drawn(called: String, paint: Material, under: Node = self) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = called
+	mi.mesh = ArrayMesh.new()
+	mi.material_override = paint
+	mi.top_level = true
+	mi.visible = false
+	under.add_child(mi)
+	mi.global_transform = Transform3D.IDENTITY
+	return mi
 
 
-func _build_jet() -> void:
+# Where the game hung the hose: the middle line of each loop and of the tail, found from their own
+# meshes, so the hose that is paid out leaves the hook along the hose that was drawn there.
+func _measure(nozzle_mesh: MeshInstance3D) -> void:
+	var ring: AABB = _wraps[0].global_transform * _wraps[0].mesh.get_aabb()
+	var centre := ring.get_center()
+	var flat := Vector3.ZERO   # the loops hang flat against the wall: this is the way out from it
+	flat[ring.size.min_axis_index()] = 1.0
+	_radius = ring.size[ring.size.min_axis_index()] / 2.0
+	var side := flat.cross(Vector3.UP)
+	var tail_bins := _bins(_wraps[3], centre, side)
+	if not tail_bins.has(1) and tail_bins.has(BINS - 2):   # the tail runs round the other way: measure that way round
+		side = -side
+		tail_bins = _bins(_wraps[3], centre, side)
+	for w in 3:
+		var bins := _bins(_wraps[w], centre, side)
+		var round_it := range(BINS).filter(func(i: int) -> bool: return bins.has(i))
+		_starts.append(_stored.size())
+		var top: Vector3 = (bins[round_it[0]] + bins[round_it[-1]]) / 2.0
+		_stored.append(top)
+		for i: int in round_it:
+			_stored.append(bins[i])
+		_stored.append(top)
+	_starts.append(_stored.size())
+	var first := 0
+	while first < 4 and not tail_bins.has(first):
+		first += 1
+	while tail_bins.has(first):   # from the top, as far round as it runs
+		_stored.append(tail_bins[first])
+		first += 1
+
+	# The nozzle: the hose goes in at the end nearest the tail, and the water leaves at the other.
+	var tail_end := _stored[_stored.size() - 1]
+	var to_local := nozzle_mesh.global_transform.affine_inverse()
+	var faces := nozzle_mesh.mesh.get_faces()
+	var far := 0.0
+	var near_sum := Vector3.ZERO
+	var near_count := 0
+	for v: Vector3 in faces:
+		var d := (to_local * tail_end).distance_to(v)
+		if d > far:
+			far = d
+			_mouth = v
+		if d < _radius * 1.6:
+			near_sum += v
+			near_count += 1
+	_back = near_sum / maxf(near_count, 1.0) if near_count > 0 else to_local * tail_end
+	_tip = (_mouth - _back).normalized()
+	_mouth = _back + _tip * (_mouth - _back).dot(_tip)   # on the nozzle's middle line
+	_stored.append(nozzle_mesh.global_transform * _back)
+	_starts.append(_stored.size() - 1)
+	_along.resize(_stored.size())
+	_along[0] = 0.0
+	for i in range(1, _stored.size()):
+		_along[i] = _along[i - 1] + _stored[i].distance_to(_stored[i - 1])
+	length = _along[_along.size() - 1]
+
+
+# The middle of a wrap's tube in each of BINS slices round the coil's centre, counted from the top.
+func _bins(wrap: MeshInstance3D, centre: Vector3, side: Vector3) -> Dictionary:
+	var sums := {}
+	var counts := {}
+	var faces := wrap.mesh.get_faces()
+	for i in range(0, faces.size(), 3):   # by the middle of each face: that lies between two of the tube's rings, well inside a slice
+		var p := wrap.global_transform * ((faces[i] + faces[i + 1] + faces[i + 2]) / 3.0)
+		var d := p - centre
+		var bin := int(wrapf(atan2(d.dot(side), d.y), 0.0, TAU) / TAU * BINS) % BINS
+		sums[bin] = sums.get(bin, Vector3.ZERO) + p
+		counts[bin] = counts.get(bin, 0) + 1
+	for bin: int in sums:
+		sums[bin] /= float(counts[bin])
+	return sums
+
+
+# The point `metres` along the hose on its hook, from the tap's end.
+func _on_hook(metres: float) -> Vector3:
+	var i := _index_at(metres)
+	var span := _along[i + 1] - _along[i]
+	return _stored[i].lerp(_stored[i + 1], clampf((metres - _along[i]) / span, 0.0, 1.0) if span > 0.0 else 0.0)
+
+
+func _index_at(metres: float) -> int:
+	var i := _along.bsearch(metres) - 1
+	return clampi(i, 0, _stored.size() - 2)
+
+
+# How many of the coil's three loops still hang whole on the hook.
+func loops_on_hook() -> int:
+	var kept := length - paid
+	var whole := 0
+	for w in 3:
+		if kept >= _along[_starts[w + 1] - 1] - 0.001:
+			whole += 1
+	return whole
+
+
+# The hose from the spout to the coil: down out of the spout, back under the pipe through the loops,
+# and up onto the inner loop's far shoulder, then along that loop to its top, where the hose on the
+# hook begins.
+func _add_lead() -> void:
+	var tap := prop as MeshInstance3D
+	var low := INF
+	for v: Vector3 in tap.mesh.get_faces():
+		low = minf(low, (tap.global_transform * v).y)
+	var spout := Vector3.ZERO
+	var count := 0
+	for v: Vector3 in tap.mesh.get_faces():
+		var p := tap.global_transform * v
+		if p.y < low + 0.003:
+			spout += p
+			count += 1
+	spout /= float(count)
+	var top := _starts[1] - 1   # the inner loop's last point: its top
+	var meets := mini(1 + LEAD_JOINS, top - 2)
+	var joins := _stored[meets]
+	var onward := (_stored[meets + 1] - joins).normalized()
+	var points := PackedVector3Array()
+	for i in 17:
+		points.append((spout + Vector3.UP * _radius).bezier_interpolate(spout + Vector3.DOWN * 0.12, joins - onward * 0.15, joins, i / 16.0))
+	for i in range(meets + 1, top + 1):
+		points.append(_stored[i])
+	var lead := _drawn("hose lead", _wraps[0].get_active_material(0))   # it stays in the garage
+	tube(lead.mesh, points, _radius, _radius, HOSE_SIDES, _swatch)
+	lead.visible = true
+	app.house.outline(lead)
+
+
+func _add_water() -> void:
 	water = Water.new()
 	water.name = "hose water"
 	water.top_level = true
-	add_child(water)
-	if nozzle and nozzle.body:
-		water.past = [nozzle.body.get_rid()]
-
-	var arc_cyl := CylinderMesh.new()
-	arc_cyl.top_radius = 0.0065
-	arc_cyl.bottom_radius = 0.0085
-	arc_cyl.height = 1.0
-	arc_cyl.radial_segments = 7
-	arc_cyl.rings = 0
-	var streak_mat := ShaderMaterial.new()
-	streak_mat.shader = Shader.new()
-	streak_mat.shader.code = Water.STREAKS
-	streak_mat.set_shader_parameter("water", Water.COLOUR)
-	for i in ARC_BITS:
-		var seg := MeshInstance3D.new()
-		seg.name = "jet arc %d" % (i + 1)
-		seg.mesh = arc_cyl
-		seg.material_override = streak_mat
-		seg.top_level = true
-		seg.visible = false
-		add_child(seg)
-		_arc_bits.append(seg)
+	nozzle.body.add_child(water)
+	water.past = [nozzle.body.get_rid()]
+	var streaks := ShaderMaterial.new()
+	streaks.shader = Shader.new()
+	streaks.shader.code = Water.STREAKS
+	streaks.set_shader_parameter("water", Water.COLOUR)
+	_stream = _drawn("hose stream", streaks, nozzle.body)
 
 
 func _on_nozzle_taken(hand: XRController3D) -> void:
 	_thumb_was = app.grabber.pressing_thumb(hand)
-	# Align brass nozzle tip (-Z_local) straight with controller aim (-Z):
-	nozzle._grip = Transform3D(Basis.IDENTITY, Hands.GRIP - Vector3(0, 0, 0.02))
+	_rewinding = false
+	# It turns in the hand to spray the way the hand points, and lies in the fist.
+	var turned := Basis(Quaternion(_tip, Vector3.FORWARD))
+	nozzle._grip = Transform3D(turned, Hands.GRIP + Vector3(0, 0, -0.02) - turned * ((_back + _mouth) / 2.0))
 	nozzle._wanted = (hand.global_transform * nozzle._grip).origin
 	set_physics_process(true)
+	var anchor: Node3D = app.grabber.holding.get(hand, {}).get("anchor", null)
+	if is_instance_valid(anchor) and Hands.fingers(hand):   # the hand you see takes it again as it now lies
+		nozzle.body.global_transform = hand.global_transform * nozzle._grip
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		if is_instance_valid(anchor) and nozzle.holder == hand:
+			var at := nozzle.grip_at(hand.global_transform)
+			at = Hands.fingers(hand).clear_of(nozzle.touches, at)
+			anchor.global_transform = at
+			Hands.fingers(hand).close_round(nozzle.touches, at)
 
 
 func spigot_flow() -> float:
-	if spigot_knob == null:
-		return 0.0
 	return clampf(spigot_knob.angle / deg_to_rad(120.0), 0.0, 1.0)
 
 
 func open_spigot(fraction := 1.0) -> void:
-	if spigot_knob:
-		spigot_knob.turn_to(clampf(fraction, 0.0, 1.0) * deg_to_rad(150.0))
-	_wake_if_needed()
+	spigot_knob.turn_to(clampf(fraction, 0.0, 1.0) * deg_to_rad(150.0))
+	set_physics_process(true)
 
 
-func _wake_if_needed() -> void:
-	var active := spigot_flow() > 0.02 or (nozzle != null and (nozzle.holder != null or not nozzle.lies_still()))
-	if active:
-		set_physics_process(true)
-	else:
-		_hide_jet()
-		_update_hose(false)
-		set_physics_process(false)
+func run(on: bool) -> void:   # every tap in the house, for a picture (main.gd, --taps)
+	open_spigot(1.0 if on else 0.0)
 
 
-func _hide_jet() -> void:
-	spraying = false
-	if water:
-		water.flow = 0.0
-	for seg in _arc_bits:
-		seg.visible = false
+func _hung_up() -> bool:
+	return nozzle.holder == null and nozzle.body.freeze and nozzle.body.global_position.distance_to(nozzle._home.origin) < 0.01
 
 
-func _update_hose(force: bool) -> void:
-	if nozzle == null:
+func _wind_back() -> void:
+	_rewinding = true
+	if paid > 0.5:
+		Sounds.play("hose_rewind", prop.global_position, -6.0)
+	set_physics_process(true)
+
+
+# Pay out what the nozzle needs, or wind back; then draw the loops that are whole, and the rest.
+func _update_hose() -> void:
+	var dt := get_physics_process_delta_time()
+	var end := nozzle.body.to_global(_back)
+	if _rewinding:
+		paid = move_toward(paid, 0.0, REWIND * dt)
+		_rewinding = paid > 0.0
+	elif not _hung_up():
+		paid = maxf(paid, 0.02)
+		while paid < length and paid < _run(_on_hook(length - paid), end) * SLACK:
+			paid = minf(paid + 0.04, length)
+		var from := _on_hook(length - paid)
+		var over := _run(from, end) - paid
+		if over > 0.02:   # all of it is out, and taut: it holds the nozzle back
+			var way := _route(from, end)
+			var pull := (end - (way[way.size() - 1] if way.size() > 0 else from)).normalized()
+			if nozzle.holder:
+				app.grabber.release(nozzle.holder)
+			nozzle.body.global_position -= pull * over
+			nozzle.body.linear_velocity -= pull * maxf(nozzle.body.linear_velocity.dot(pull), 0.0)
+			end = nozzle.body.to_global(_back)
+	if is_equal_approx(paid, _drawn_paid) and end.distance_to(_drawn_to) < 0.001:
 		return
-	var anchor := prop.to_global(REEL_OUT_LOCAL)
-	var tail := nozzle.body.to_global(Vector3(0, 0, 0.07))
-	var pull := tail - anchor
-	if pull.length() > HOSE_MAX:
-		if nozzle.holder:
-			app.grabber.release(nozzle.holder)
-		var clamped := anchor + pull.normalized() * HOSE_MAX
-		nozzle.body.global_position += clamped - tail
-		nozzle.body.linear_velocity -= pull.normalized() * maxf(nozzle.body.linear_velocity.dot(pull.normalized()), 0.0)
-		tail = nozzle.body.to_global(Vector3(0, 0, 0.07))
-		pull = tail - anchor
-	if not force and tail.distance_to(_last_nozzle_pos) < 0.001:
+	_drawn_paid = paid
+	_drawn_to = end
+	var kept := length - paid
+	for w in 4:
+		_wraps[w].visible = paid <= 0.0 or kept >= _along[_starts[w + 1] - (1 if w < 3 else 0)] - 0.001
+	_hose.visible = paid > 0.0
+	if paid <= 0.0:
 		return
-	_last_nozzle_pos = tail
-	var sag := sqrt(maxf(HOSE_MAX * HOSE_MAX - pull.length_squared(), 0.0)) * 0.24
-	var pts: Array[Vector3] = []
-	for i in HOSE_BITS + 1:
-		var t := float(i) / float(HOSE_BITS)
-		var p := anchor.lerp(tail, t) - Vector3(0.0, sag * 4.0 * t * (1.0 - t), 0.0)
-		p.y = maxf(p.y, 0.016)
-		pts.append(p)
-	for i in HOSE_BITS:
-		var seg := pts[i + 1] - pts[i]
-		if seg.length() < 0.002:
-			_hose_bits[i].visible = false
+	# As much of the wrap being paid out as is still on the hook...
+	var at := _index_at(kept)
+	var wrap := 3
+	while wrap > 0 and _starts[wrap] > at:
+		wrap -= 1
+	var points := PackedVector3Array()
+	for i in range(_starts[wrap], at + 1):
+		points.append(_stored[i])
+	var leaves := _on_hook(kept)
+	if points.is_empty() or points[points.size() - 1].distance_to(leaves) > 0.005:
+		points.append(leaves)
+	# ...and the run from there to the nozzle, hanging by as much as is out and not needed.
+	var onward := (_stored[at + 1] - _stored[at]).normalized()
+	var into := nozzle.body.global_basis * _tip
+	# Each stretch between two turns gets its share of the hose that is out. Where it turns it hangs
+	# as low as what is out and not needed lets it, down to the floor.
+	var stops := PackedVector3Array([leaves]) + _route(leaves, end) + PackedVector3Array([end])
+	var taut := _run(leaves, end)
+	var droop := 0.53 * sqrt(maxf(paid * paid - taut * taut, 0.0))
+	var whole := 0.0
+	for i in range(1, stops.size()):
+		if i < stops.size() - 1:
+			stops[i].y = maxf(stops[i].y - droop, _floor_under(stops[i]) + _radius)
+		whole += stops[i - 1].distance_to(stops[i])
+	for i in range(1, stops.size()):
+		var a_way := onward if i == 1 else (stops[i] - stops[i - 1]).normalized()
+		var b_way := into if i == stops.size() - 1 else (stops[i] - stops[i - 1]).normalized()
+		_hang(points, stops[i - 1], a_way, stops[i], b_way, paid * stops[i - 1].distance_to(stops[i]) / maxf(whole, 0.001))
+	tube(_hose.mesh, points, _radius, _radius, HOSE_SIDES, _swatch)
+
+
+# Adds to `points` a run of hose `long` metres long from `a`, leaving it the way `a_way`, to `b`,
+# reaching it the way `b_way`. What is more than the gap needs hangs down, as far as the floor.
+func _hang(points: PackedVector3Array, a: Vector3, a_way: Vector3, b: Vector3, b_way: Vector3, long: float) -> void:
+	var gap := a.distance_to(b)
+	var reach := minf(gap / 3.0, 0.3)
+	var hang := Vector3.DOWN * 0.53 * sqrt(maxf(long * long - gap * gap, 0.0))
+	var floor_a := _floor_under(a)
+	var floor_b := _floor_under(b)
+	for i in range(1, HOSE_RUN + 1):
+		var t := float(i) / HOSE_RUN
+		var p := a.bezier_interpolate(a + a_way * reach + hang, b - b_way * reach + hang, b, t)
+		p.y = maxf(p.y, minf(lerpf(floor_a, floor_b, t) + _radius, lerpf(a.y, b.y, t)))   # it lies on the floor, not under it
+		points.append(p)
+
+
+# Where a hose from `a` to `b` must go through the big doorway to miss the wall beside or over it;
+# Vector3.INF if both are on one side of that wall, or the straight line goes through the hole.
+func _through_doorway(a: Vector3, b: Vector3) -> Vector3:
+	if _doorway.size == Vector3.ZERO:
+		return Vector3.INF
+	var wall := 0 if _doorway.size.x < _doorway.size.z else 2   # the axis that goes through the doorway
+	var at := _doorway.get_center()[wall]
+	if (a[wall] - at) * (b[wall] - at) >= 0.0:
+		return Vector3.INF
+	var crosses := a.lerp(b, (at - a[wall]) / (b[wall] - a[wall]))
+	var hole := _doorway.grow(-_radius)
+	var via := crosses.clamp(hole.position, hole.end)
+	via[wall] = at
+	return Vector3.INF if via.distance_to(crosses) < 0.001 else via
+
+
+# Whether the straight line from `a` to `b`, seen from above, goes through one of the things in the way.
+# A thing one of the ends is over or in does not count: the nozzle can lie on the car's roof.
+func _blocked(a: Vector2, b: Vector2, skip: Array) -> bool:
+	for i in _in_the_way.size():
+		if skip.has(i):
 			continue
-		_hose_bits[i].visible = true
-		_hose_bits[i].global_transform = Transform3D(Basis(Quaternion(Vector3.UP, seg.normalized())).scaled_local(Vector3(1.0, seg.length(), 1.0)), (pts[i] + pts[i + 1]) * 0.5)
+		var r := _in_the_way[i].grow(-0.005)   # so a line along its side, corner to corner, is clear of it
+		var t0 := 0.0
+		var t1 := 1.0
+		for axis in 2:   # cut the line down to the part of it between the rectangle's two pairs of sides
+			var d := b[axis] - a[axis]
+			if absf(d) < 0.000001:
+				if a[axis] <= r.position[axis] or a[axis] >= r.end[axis]:
+					t1 = -1.0
+			else:
+				var u := (r.position[axis] - a[axis]) / d
+				var v := (r.end[axis] - a[axis]) / d
+				t0 = maxf(t0, minf(u, v))
+				t1 = minf(t1, maxf(u, v))
+		if t1 > t0:
+			return true
+	return false
+
+
+# The turns a hose from `a` to `b` makes on its shortest way, pulled tight: round the corners of what
+# stands on the floor, and through the big doorway. Empty if it runs straight.
+func _route(a: Vector3, b: Vector3) -> PackedVector3Array:
+	if a.distance_to(_route_for[0]) < 0.02 and b.distance_to(_route_for[1]) < 0.02:
+		return _route_is
+	_route_for = [a, b]
+	_route_is = PackedVector3Array()
+	var a2 := Vector2(a.x, a.z)
+	var b2 := Vector2(b.x, b.z)
+	var skip := range(_in_the_way.size()).filter(func(i: int) -> bool: return _in_the_way[i].has_point(a2) or _in_the_way[i].has_point(b2))
+	var straight := _through_doorway(a, b)
+	if straight == Vector3.INF and not _blocked(a2, b2, skip):
+		return _route_is
+	# The places it can turn: each thing's corners, on the floor, and the doorway.
+	var spots := PackedVector3Array([a, b])
+	for i in _in_the_way.size():
+		if skip.has(i):
+			continue
+		var r := _in_the_way[i]
+		for c: Vector2 in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+			if _room_box.size == Vector3.ZERO or _room_box.has_point(Vector3(c.x, _room_box.get_center().y, c.y)):
+				spots.append(Vector3(c.x, a.y, c.y))
+	# The shortest way over those, each step a straight line clear of everything (Dijkstra's method).
+	var far := PackedFloat32Array()
+	var came := PackedInt32Array()
+	var done := PackedByteArray()
+	far.resize(spots.size())
+	far.fill(INF)
+	came.resize(spots.size())
+	came.fill(-1)
+	done.resize(spots.size())
+	far[0] = 0.0
+	while true:
+		var near := -1
+		for i in spots.size():
+			if done[i] == 0 and far[i] < INF and (near < 0 or far[i] < far[near]):
+				near = i
+		if near < 0 or near == 1:
+			break
+		done[near] = 1
+		for i in spots.size():
+			if done[i] == 1 or _blocked(Vector2(spots[near].x, spots[near].z), Vector2(spots[i].x, spots[i].z), skip):
+				continue
+			var via := _through_doorway(spots[near], spots[i])
+			var step := spots[near].distance_to(spots[i]) if via == Vector3.INF else spots[near].distance_to(via) + via.distance_to(spots[i])
+			if far[near] + step < far[i]:
+				far[i] = far[near] + step
+				came[i] = near
+	if came[1] < 0:   # no way round was found: straight, as before
+		if straight != Vector3.INF:
+			_route_is.append(straight)
+		return _route_is
+	var at := 1
+	while came[at] >= 0:
+		var via := _through_doorway(spots[came[at]], spots[at])
+		if via != Vector3.INF:
+			_route_is.insert(0, via)
+		at = came[at]
+		if at != 0:
+			_route_is.insert(0, spots[at])
+	# Pulled tight, it climbs or falls evenly from one end to the other, under the doorway's top.
+	var gone := PackedFloat32Array()
+	var from := a2
+	var all := 0.0
+	for stop: Vector3 in _route_is:
+		all += from.distance_to(Vector2(stop.x, stop.z))
+		gone.append(all)
+		from = Vector2(stop.x, stop.z)
+	all += from.distance_to(b2)
+	var wall := 0 if _doorway.size.x < _doorway.size.z else 2
+	for i in _route_is.size():
+		_route_is[i].y = lerpf(a.y, b.y, gone[i] / maxf(all, 0.001))
+		if _doorway.size != Vector3.ZERO and absf(_route_is[i][wall] - _doorway.get_center()[wall]) < 0.001:
+			_route_is[i].y = clampf(_route_is[i].y, _doorway.position.y + _radius, _doorway.end.y - _radius)
+	return _route_is
+
+
+# How long the shortest way from `a` to `b` is.
+func _run(a: Vector3, b: Vector3) -> float:
+	var long := 0.0
+	var at := a
+	for stop: Vector3 in _route(a, b):
+		long += at.distance_to(stop)
+		at = stop
+	return long + at.distance_to(b)
+
+
+func _floor_under(point: Vector3) -> float:
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(point, point + Vector3.DOWN * 4.0, Layers.WORLD))
+	return hit.position.y if hit else point.y - 4.0
 
 
 func _physics_process(_dt: float) -> void:
-	_update_hose(false)
-	var hand := nozzle.holder if nozzle else null
-	var trig_boost := 0.0
+	_update_hose()
+	var hand := nozzle.holder
+	var squeeze := 0.0
 	if hand != null:
 		var thumb_now: bool = app.grabber.pressing_thumb(hand)
 		if thumb_now and not _thumb_was:
 			nozzle_valve_open = not nozzle_valve_open
-			if nozzle_valve_open and spigot_flow() < 0.1:
-				# Convenience when testing/playing one-handed: clicking the nozzle valve open cracks the spigot if shut!
-				spigot_knob.turn_to(deg_to_rad(120.0))
 			Sounds.play("knob_click", nozzle.body.global_position, -4.0, 1.2 if nozzle_valve_open else 0.9)
 			Haptics.tick(hand, 0.55)
 		_thumb_was = thumb_now
-		var raw_t := hand.get_float("trigger")
-		trig_boost = raw_t if raw_t > 0.02 else (1.0 if app.grabber.trigger.call(hand) else 0.0)
+		var raw := hand.get_float("trigger")
+		squeeze = raw if raw > 0.02 else (1.0 if app.grabber.trigger.call(hand) else 0.0)
 
-	var base_flow := spigot_flow()
-	var eff_flow := (base_flow * (0.65 + 0.55 * trig_boost)) if nozzle_valve_open else 0.0
-	if eff_flow <= 0.03:
-		_hide_jet()
-		if hand == null and nozzle.lies_still():
+	var flow := spigot_flow() * (0.65 + 0.55 * squeeze) if nozzle_valve_open else 0.0
+	if flow <= 0.03:
+		_stop_water()
+		if hand == null and not _rewinding and nozzle.lies_still():
 			set_physics_process(false)
 		return
-
 	spraying = true
-	var muzzle := nozzle.body.to_global(Vector3(0, 0, -0.075))
-	var aim := (-nozzle.body.global_basis.z).normalized()
-	var speed := lerpf(3.2, 7.6, clampf(eff_flow, 0.0, 1.2))
-	var v0 := aim * speed
+	_spray(flow, hand)
+
+
+func _stop_water() -> void:
+	spraying = false
+	water.flow = 0.0
+	_stream.visible = false
+	jet.clear()
+
+
+# The stream: the path water thrown from the nozzle takes, to the first thing in its way. It is
+# looked for in short straight steps, then drawn as the true curve, in many more.
+func _spray(flow: float, hand: XRController3D) -> void:
+	var muzzle := nozzle.body.to_global(_mouth)
+	var v0 := (nozzle.body.global_basis * _tip).normalized() * lerpf(3.2, 7.6, clampf(flow, 0.0, 1.2))
+	var fall := Vector3.DOWN * 0.5 * JET_GRAVITY
 	var space := get_world_3d().direct_space_state
-	var mask := Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS
-	var excl: Array[RID] = [nozzle.body.get_rid()]
-
-	var pts: Array[Vector3] = [muzzle]
-	var hit_end := muzzle + aim * 1.2
-	var total_t := 0.58
-	for i in ARC_BITS:
-		var t1 := total_t * float(i + 1) / float(ARC_BITS)
-		var p_prev := pts[pts.size() - 1]
-		var p_next := muzzle + v0 * t1 + Vector3(0.0, -0.5 * JET_GRAVITY * t1 * t1, 0.0)
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p_prev, p_next, mask, excl))
-		if not hit.is_empty():
-			pts.append(hit.position)
-			hit_end = hit.position
+	var ray := PhysicsRayQueryParameters3D.create(muzzle, muzzle, Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.DOORS, [nozzle.body.get_rid()])
+	var flight := JET_FLIGHT
+	var lands := muzzle + v0 * flight + fall * flight * flight
+	var off := Vector3.UP
+	var t := 0.0
+	while t < JET_FLIGHT:
+		ray.from = muzzle + v0 * t + fall * t * t
+		ray.to = muzzle + v0 * (t + JET_STEP) + fall * (t + JET_STEP) * (t + JET_STEP)
+		var hit := space.intersect_ray(ray)
+		if hit:
+			flight = t + JET_STEP * ray.from.distance_to(hit.position) / maxf(ray.from.distance_to(ray.to), 0.001)
+			lands = hit.position
+			off = hit.normal
 			break
-		pts.append(p_next)
-		hit_end = p_next
+		t += JET_STEP
+	# A hand of yours in the stream stops it there: the water runs off the hand (Water does that).
+	for c: XRController3D in (app.player.hands if app.player else []):
+		if c == hand:
+			continue
+		var palm := c.global_transform * Hands.PALM
+		for i in JET_POINTS:
+			var s := flight * i / (JET_POINTS - 1)
+			if s > 0.05 and palm.distance_to(muzzle + v0 * s + fall * s * s) < 0.09:
+				flight = s
+				lands = palm + Vector3.UP * 0.02
+				off = Vector3.UP
+				break
+	jet.resize(JET_POINTS)
+	for i in JET_POINTS:
+		var s := flight * i / (JET_POINTS - 1)
+		jet[i] = muzzle + v0 * s + fall * s * s
+	jet[JET_POINTS - 1] = lands
+	tube(_stream.mesh, jet, 0.005, 0.011, JET_SIDES, Vector2.ZERO, true)
+	_stream.visible = true
+	# The Water falls from just off what the stream struck: no column stands over the landing.
+	water.global_position = lands + off * 0.01
+	water.flow = clampf(flow, 0.2, 1.2)
 
-	for i in ARC_BITS:
-		if i + 1 < pts.size():
-			var seg := pts[i + 1] - pts[i]
-			if seg.length() >= 0.004:
-				_arc_bits[i].visible = true
-				var widen := lerpf(0.75, 1.35, float(i) / float(ARC_BITS))
-				_arc_bits[i].global_transform = Transform3D(Basis(Quaternion(Vector3.UP, seg.normalized())).scaled_local(Vector3(widen, seg.length(), widen)), (pts[i] + pts[i + 1]) * 0.5)
-			else:
-				_arc_bits[i].visible = false
-		else:
-			_arc_bits[i].visible = false
 
-	# Position the vertical Water delivery node 28 cm above the arc's landing zone (or hand in the arc!)
-	# so hand-diversion, vessel filling, soap wetting, and puddle splashing all work seamlessly!
-	var drop_top := hit_end + Vector3(0.0, 0.26, 0.0)
-	if app and app.player:
-		for c: XRController3D in app.player.hands:
-			if c == hand:
-				continue
-			var palm := c.global_transform * Hands.PALM
-			for k in pts.size() - 1:
-				var closest := Geometry3D.get_closest_point_to_segment(palm, pts[k], pts[k + 1])
-				if palm.distance_to(closest) < 0.09:
-					drop_top = Vector3(palm.x, palm.y + 0.14, palm.z)
-					break
-	water.global_position = drop_top
-	water.flow = clampf(eff_flow, 0.2, 1.2)
+# A round tube through `points` (in the world), `sides` round, `r0` wide at its start and `r1` at its
+# end, into `mesh`. It is carried round each bend without twisting. `uv` paints all of it one spot of
+# the mesh's picture (a palette colour); `banded` lays the picture round and along it instead.
+static func tube(mesh: ArrayMesh, points: PackedVector3Array, r0: float, r1: float, sides: int, uv := Vector2.ZERO, banded := false) -> void:
+	mesh.clear_surfaces()
+	var n := points.size()
+	if n < 2:
+		return
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var along := (points[1] - points[0]).normalized()
+	var out := along.cross(Vector3.UP)
+	out = (out if out.length() > 0.01 else along.cross(Vector3.RIGHT)).normalized()
+	for i in n:
+		var way := points[mini(i + 1, n - 1)] - points[maxi(i - 1, 0)]
+		var t := way.normalized() if way.length() > 0.00001 else along
+		if along.dot(t) < 0.99999 and along.dot(t) > -0.999:
+			out = Quaternion(along, t) * out
+		along = t
+		out = (out - t * out.dot(t)).normalized()
+		var r := lerpf(r0, r1, float(i) / (n - 1))
+		for k in sides:
+			var normal := out.rotated(t, TAU * k / sides)
+			verts.append(points[i] + normal * r)
+			normals.append(normal)
+			uvs.append(Vector2(float(k) / sides, float(i) / (n - 1)) if banded else uv)
+	for i in n - 1:
+		for k in sides:
+			var a := i * sides + k
+			var b := i * sides + (k + 1) % sides
+			idx.append_array([a, a + sides, b, b, a + sides, b + sides])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = idx
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
 
 func tidy() -> void:
-	_hide_jet()
+	_stop_water()
 	nozzle_valve_open = true
-	if spigot_knob:
-		spigot_knob.turn_to(0.0)
-	if nozzle:
-		if nozzle.holder:
-			app.grabber.release(nozzle.holder)
-		nozzle.tidy()
-	_update_hose(true)
+	spigot_knob.turn_to(0.0)
+	if nozzle.holder:
+		app.grabber.release(nozzle.holder)
+	nozzle.tidy()
+	_rewinding = false
+	paid = 0.0
+	_update_hose()
 	set_physics_process(false)

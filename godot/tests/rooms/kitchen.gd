@@ -350,6 +350,10 @@ func run(t: Node) -> void:
 					left_w < start_w * 0.45)
 		await t._grip(t.left, false)
 
+	# 6b. The shell of the 2026-12-08 review: real cupboards, a real dishwasher, oven and microwave, a spout a hand can swing.
+	await _shell_checks(t, dw_b)
+	await _working_checks(t, heard, tap_beh, dw_b, coffee_b)
+
 	# 7. Tidying resets bottles, puddles, microwave, toaster and cupboards cleanly.
 	t.app.grabber.release_all()
 	t.app.house.tidy()
@@ -360,3 +364,377 @@ func run(t: Node) -> void:
 			and (fridge_beh == null or fridge_beh.bottles.all(func(b: Bottle) -> bool: return b.sealed and not b.jagged and not b.carried.broken and absf(b.vessel.water - Bottle.CAPACITY) < 0.001)))
 	t.get_tree().node_added.disconnect(listen)
 
+
+
+# Review cards 27, 31, 35, 40, 41 and 47: what the kitchen's machines do.
+func _working_checks(t: Node, heard: Array[String], tap_beh: Node, dw_b: Node, coffee_b: Node) -> void:
+	var room: Node3D = t.app.house.get_node("kitchen")
+	var space: PhysicsDirectSpaceState3D = room.get_world_3d().direct_space_state
+
+	# Card 27: the dishwasher runs only with its door shut. Opened part way through, it holds; shut, it goes on.
+	var dw_door: Hinge = t._holdable("moving dishwasher door", "kitchen")
+	var dw_btn: PushButton = t._button("moving dishwasher button", "kitchen")
+	var cold: Knob = t._holdable("moving tap cold", "kitchen")
+	var nozzle := room.find_child("moving spout nozzle", true, false) as Node3D
+	var mug: Carried = t._holdable("Loose blue mug", "kitchen")
+	var box: Carried = t._holdable("Loose cereal box", "kitchen")
+	t.check("the kitchen has what these checks work: the dishwasher's button, the tap's cold handle and nozzle, a mug, the cereal box, the brewer and its pot",
+			dw_b != null and dw_door != null and dw_btn != null and tap_beh != null and cold != null and nozzle != null and mug != null and box != null
+			and coffee_b != null and coffee_b.pot_vessel != null)
+	if dw_b and dw_door and dw_btn:
+		dw_b.tidy()
+		await t._press(dw_btn)
+		dw_b.time_left = 3.0
+		await t._frames(6)
+		var tub: AABB = (dw_b.prop as Node3D).global_transform * dw_b.TUB
+		t.check("the running dishwasher's sound comes from inside its own tub", dw_b.running and tub.has_point(dw_b._pump_sound.global_position))
+		dw_door.set_angle(deg_to_rad(30.0))
+		await t._frames(4)
+		var held: float = dw_b.time_left
+		await t._frames(30)
+		t.check("opening its door part way through holds the wash (%.2f s left, then %.2f)" % [held, dw_b.time_left],
+				not dw_b.running and dw_b.paused and held > 2.5 and is_equal_approx(held, dw_b.time_left) and not dw_b._pump_sound.playing)
+		dw_door.set_angle(0.0)
+		await t._frames(20)
+		t.check("shut again, it carries on from where it was (%.2f s left)" % dw_b.time_left,
+				dw_b.running and not dw_b.paused and dw_b.time_left < held and dw_b.time_left > held - 1.0 and dw_b.runs == 2)
+		await t._press(dw_btn)
+		t.check("its button stops a wash that is running", not dw_b.running and not dw_b.paused)
+		dw_b.tidy()
+
+	# Card 31: a handle turned by a hand runs the water, and the stream leaves the nozzle wherever the spout is swung.
+	var spout: Hinge = t._holdable("moving spout", "kitchen")
+	if tap_beh and spout and nozzle and cold:
+		var stream: Water = tap_beh.water
+		var at: Vector3 = cold.part.global_position
+		await t._go(t.right, at + Vector3(0, 0.2, 0.2), 10)
+		await t._go(t.right, at, 10)
+		await t._grip(t.right, true)
+		var took: bool = cold.holder == t.right
+		t.right.global_basis = Basis((cold.part.global_basis * cold.axis).normalized(), deg_to_rad(70.0))
+		await t._frames(8)
+		await t._grip(t.right, false)
+		t.right.global_basis = Basis.IDENTITY
+		await t._go(t.right, at + Vector3(0, 0.3, 0.3), 10)
+		t.check("a hand turns the cold handle and the water runs (taken %s, %.0f degrees, flow %.2f)" % [took, rad_to_deg(cold.angle), stream.flow],
+				took and stream.flow > 0.3)
+		var worst := 0.0
+		var landed := 0
+		for degrees: float in [-30.0, 0.0, 60.0]:
+			spout.set_angle(deg_to_rad(degrees))
+			for basin: Vessel in tap_beh.basins:
+				basin.water = 0.0
+			await t._frames(12)
+			var off: Vector3 = stream.global_position - nozzle.global_position
+			worst = maxf(worst, Vector2(off.x, off.z).length())
+			if stream._column.visible and tap_beh.basins.any(func(b: Vessel) -> bool: return b.water > 0.0):
+				landed += 1
+		t.check("swung left, middle and right, the stream leaves the nozzle (at most %.3f m from its middle) and lands in a basin (%d of 3)" % [worst, landed],
+				worst < 0.012 and landed == 3)
+		tap_beh.tidy()
+		spout.tidy()
+
+	# Card 35: the oven heats up over time, and what is left in it gets hot.
+	var stove: Node = room.find_child("stove", true, false).get_meta("behaviour")
+	var rack: Slide = t._holdable("moving oven rack 1", "kitchen")
+	if stove and rack and mug and box:
+		var cup: Vessel = mug.looks.find_children("*", "Vessel", false, false)[0]
+		cup.water = 0.1
+		cup.set_meta("water_temp", 0.0)
+		for thing: Carried in [mug, box]:
+			thing.body.freeze = true   # held where it is put for the length of the check
+		mug.body.global_transform = Transform3D(Basis.IDENTITY, rack.body.global_transform * Vector3(-0.15, 0.03, 0))
+		box.body.global_transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), rack.body.global_transform * Vector3(0.12, 0.06, 0))
+		await t._frames(3)
+		t.check("a mug and a cereal box on the oven's rack are in the oven, and the stove top is not",
+				stove.in_oven(cup.global_position) and stove.in_oven(box.body.global_transform * box.box.get_center())
+				and not stove.in_oven(stove.burner_roots[0].global_position))
+		stove.oven_dial.turn_to(deg_to_rad(120.0))
+		stove._on_oven_dial(0)
+		await t._frames(72)
+		var warm: float = stove.oven_heat
+		t.check("switched on, the oven is only a little warm after a second (%.2f) and nothing in it has scorched yet" % warm,
+				stove.oven_on and warm > 0.02 and warm < 0.2 and float(box.get_meta("scorch_level", 0.0)) == 0.0)
+		stove.oven_heat = 1.0
+		await t._frames(72)
+		t.check("hot, it warms the water in the mug (%.2f) and scorches the cereal box (%.2f)" % [float(cup.get_meta("water_temp", 0.0)), float(box.get_meta("scorch_level", 0.0))],
+				float(cup.get_meta("water_temp", 0.0)) > 0.2 and float(box.get_meta("scorch_level", 0.0)) > 0.1)
+		stove.oven_dial.turn_to(0.0)
+		stove._on_oven_dial(0)
+		await t._frames(72)
+		t.check("switched off, it cools slowly (%.2f) and goes on cooling by itself" % stove.oven_heat,
+				not stove.oven_on and stove.oven_heat < 1.0 and stove.oven_heat > 0.9 and stove.is_physics_processing())
+		for thing: Carried in [mug, box]:
+			thing.body.freeze = false
+		stove.tidy()
+
+	# Card 40: the brewer's switch is the rocker the game drew, and the coffee leaves the filter basket over the pot.
+	var c_btn: PushButton = t._button("moving coffee switch", "kitchen")
+	t.check("the coffee maker's switch is a part of the game's own model", c_btn != null and c_btn.part is MeshInstance3D and not (c_btn.part as MeshInstance3D).mesh is PrimitiveMesh)
+	if coffee_b and c_btn and coffee_b.pot_vessel:
+		var maker := coffee_b.prop as MeshInstance3D
+		var drip: Vector3 = coffee_b.water.global_position
+		# What is drawn of the brewer straight above and straight below the drip: the basket's underside just above it, nothing of the brewer below it for 10 cm.
+		var faces := maker.mesh.get_faces()
+		var from: Vector3 = maker.global_transform.affine_inverse() * drip
+		var above := INF
+		var below := INF
+		for i in range(0, faces.size(), 3):
+			var hit_up: Variant = Geometry3D.ray_intersects_triangle(from + Vector3(0, -0.004, 0), Vector3.UP, faces[i], faces[i + 1], faces[i + 2])
+			if hit_up != null:
+				above = minf(above, (hit_up as Vector3).y - from.y)
+			var hit_down: Variant = Geometry3D.ray_intersects_triangle(from + Vector3(0, -0.004, 0), Vector3.DOWN, faces[i], faces[i + 1], faces[i + 2])
+			if hit_down != null:
+				below = minf(below, from.y - (hit_down as Vector3).y)
+		var lid: float = coffee_b.pot_vessel.catches(drip)
+		t.check("the coffee leaves the underside of the filter basket, right over the pot (basket %.3f m above the drip, the brewer next %.3f m below it, the pot's mouth %.3f m below it)" % [above, below, drip.y - lid],
+				absf(above) < 0.006 and below > 0.1 and lid > -INF and drip.y > lid)
+		coffee_b.pot_vessel.tidy()
+		await t._press(c_btn)
+		await t._frames(48)
+		var dark: Color = coffee_b.pot_vessel.liquid
+		t.check("switched on by its rocker, it lights up and fills the pot with dark coffee (%.3f L, colour %s)" % [coffee_b.pot_vessel.water, dark.to_html(false)],
+				coffee_b.brewing and coffee_b._switch_mat.albedo_color.is_equal_approx(coffee_b.SWITCH_ON) and coffee_b.pot_vessel.water > 0.01
+				and dark.get_luminance() < 0.25 and coffee_b.water._column.visible and maker.is_ancestor_of(c_btn.part))
+		await t._press(c_btn)
+		t.check("pushed again, the rocker switches it off", not coffee_b.brewing and coffee_b.water.flow == 0.0)
+
+	# Card 41: the toaster's lever goes straight down its slot, latches, and pops back up with its ding.
+	var lever: PushButton = t._button("moving toaster lever", "kitchen")
+	if lever:
+		var toaster_b: Node = room.find_child("toaster", true, false).get_meta("behaviour")
+		toaster_b.tidy()
+		await t._frames(10)
+		var up_at: Vector3 = lever.part.global_position
+		var since := heard.size()
+		await t._press(lever)
+		await t._frames(6)
+		var down_at: Vector3 = lever.part.global_position
+		var sideways := Vector2(down_at.x - up_at.x, down_at.z - up_at.z).length()
+		t.check("the toaster's lever goes straight down and latches (%.3f m down, %.4f m sideways)" % [up_at.y - down_at.y, sideways],
+				lever.stays and up_at.y - down_at.y > 0.035 and up_at.y - down_at.y <= lever.travel and sideways < 0.0005)
+		var toaster := room.find_child("toaster", true, false) as MeshInstance3D
+		var base: float = (toaster.global_transform * toaster.mesh.get_aabb()).position.y
+		t.check("latched, it is still inside its slot, which ends 3.6 cm above the toaster's base (its middle is %.3f m above the base)" % (down_at.y - base),
+				down_at.y - base > 0.036 + 0.009)   # the lever is 18 mm tall
+		toaster_b._timer.start(0.1)
+		await t._frames(40)
+		var bell: Array = heard.slice(since).filter(func(cue: String) -> bool: return cue in ["toaster_ding", "doorbell_ding"])
+		var rings: float = Sounds.stream(bell[0]).get_length() / (1.0 if bell[0] == "toaster_ding" else 2.0) if not bell.is_empty() else 0.0
+		t.check("done, it pops back up to where it was with its snap, and a bell rings for longer than the snap lasts (%s, %.2f s)" % [heard.slice(since), rings],
+				not lever.stays and lever.part.global_position.distance_to(up_at) < 0.001 and "toaster_pop" in heard.slice(since) and "toaster_down" in heard.slice(since)
+				and rings > 0.8 and rings > Sounds.stream("toaster_pop").get_length() * 2.0)
+
+	# Card 47: the microwave's door is solid shut, a key on its pad still takes a fingertip, and idle it shows the house's time.
+	var mw: Node = room.find_child("microwave", true, false).get_meta("behaviour")
+	var mw_door: Hinge = t._holdable("moving microwave door", "kitchen")
+	if mw and mw_door:
+		mw.tidy()
+		mw_door.tidy()
+		await t._frames(3)
+		var pane: Vector3 = mw_door.part.global_transform * (mw_door.part as MeshInstance3D).mesh.get_aabb().get_center()
+		var poke := space.intersect_ray(PhysicsRayQueryParameters3D.create(pane + Vector3(-0.2, 0, 0), pane + Vector3(0.1, 0, 0), Layers.HAND_WORLD))
+		t.check("a finger pushed at the shut microwave door is stopped by the door", not poke.is_empty() and poke.collider == mw_door.body)
+		t.check("idle, the microwave shows the house's time (\"%s\")" % mw.readout.text, mw.readout.text == House.time_text(t.app.house.time_dict()))
+		var start: PushButton = t._button("moving microwave start", "kitchen")
+		await t._press(start)
+		t.check("a fingertip on START still starts it, through the solid control column", mw.running)
+		mw.tidy()
+
+
+# Review cards 27, 31, 35, 37, 47 and 48: what the kitchen is built of.
+func _shell_checks(t: Node, dw_b: Node) -> void:
+	var room: Node3D = t.app.house.get_node("kitchen")
+	var space: PhysicsDirectSpaceState3D = room.get_world_3d().direct_space_state
+
+	# Card 37: no cupboard door opens past a right angle, so none leans over its neighbour, and none hangs back to back with the next.
+	var widest := 0.0
+	var doors := 0
+	for h: Holdable in t.get_tree().get_nodes_in_group(Holdable.GROUP):
+		if h is Hinge and t._in_room(h.part, "kitchen") and (String(h.part.name).begins_with("base ") or String(h.part.name).begins_with("wall ")):
+			doors += 1
+			widest = maxf(widest, (h as Hinge).high)
+	t.check("the kitchen's %d cupboard doors open to a right angle and no further (%.0f degrees)" % [doors, rad_to_deg(widest)], doors == 20 and widest < deg_to_rad(90.5))
+	var corner_a: Hinge = t._holdable("base right door 1", "kitchen")
+	var corner_b: Hinge = t._holdable("base east door 4", "kitchen")
+	corner_a.set_angle(corner_a.high)
+	corner_b.set_angle(corner_b.high)
+	await t._frames(3)
+	var box_a: AABB = corner_a.part.global_transform * (corner_a.part as MeshInstance3D).mesh.get_aabb()
+	var box_b: AABB = corner_b.part.global_transform * (corner_b.part as MeshInstance3D).mesh.get_aabb()
+	t.check("both doors by the counter corner stand wide open clear of each other", not box_a.grow(0.005).intersects(box_b))
+	corner_a.tidy()
+	corner_b.tidy()
+
+	# Card 27: the dishwasher is hollow, its door folds down, and its racks come out only over the open door.
+	var dw_door: Hinge = t._holdable("moving dishwasher door", "kitchen")
+	var rack: Slide = t._holdable("moving dishwasher rack lower", "kitchen")
+	var upper: Slide = t._holdable("moving dishwasher rack upper", "kitchen")
+	t.check("the dishwasher has a hinged door and two sliding racks", dw_door != null and rack != null and upper != null)
+	if dw_b and dw_door and rack and upper:
+		t.check("its racks can't be taken through the shut door", not rack.enabled and not upper.enabled)
+		dw_b.set_door_open(true)
+		await t._frames(4)
+		var top: Vector3 = dw_door.part.global_transform * (dw_door.part as MeshInstance3D).mesh.get_aabb().get_center()
+		t.check("its door folds down flat, a hand's width off the floor (%.2f m)" % top.y, top.y > 0.08 and top.y < 0.2 and absf(rad_to_deg(dw_door.angle()) - 90.0) < 1.0)
+		t.check("with the door down the racks can be taken", rack.enabled and upper.enabled)
+		var front: Vector3 = rack.body.global_transform * Vector3(0, 0, 0.26)
+		await t._go(t.left, front + Vector3(0, 0.05, 0.3), 10)
+		await t._go(t.left, front, 10)
+		await t._grip(t.left, true)
+		await t._go(t.left, front + Vector3(0, 0, 0.4), 30)
+		t.check("a hand pulls the lower rack out over the open door (%.2f m)" % rack.offset(), rack.holder == t.left and rack.offset() > 0.3)
+		await t._grip(t.left, false)
+		await t._go(t.left, front + Vector3(0, 0.6, 0.6), 10)
+		var inside: Vector3 = rack.body.global_transform * Vector3(0, 0.03, 0)
+		t.check("a thing set in the rack is in it, and rides with it", rack.holds(inside))
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(inside + Vector3(0, 0.2, 0), inside + Vector3(0, -0.2, 0), Layers.MOVING))
+		t.check("the rack has a floor things lie on", not hit.is_empty() and hit.collider == rack.body)
+		# The door can't be lifted through a rack that is out: it stops against it, at once, however fast it comes.
+		rack.set_offset(0.45)
+		dw_door.set_angle(deg_to_rad(40.0))
+		dw_b.racks.set_physics_process(true)   # set_angle and set_offset are test hooks and tell nobody
+		await t.get_tree().physics_frame
+		await t.get_tree().physics_frame
+		t.check("lifted with the lower rack right out, the door is back on the rack in one step (%.1f degrees) and no part of the rack is in it" % rad_to_deg(dw_door.angle()),
+				rad_to_deg(dw_door.angle()) > 85.0 and _clear_of(dw_door, rack) and rack.enabled)
+		rack.set_offset(0.1)
+		upper.set_offset(0.2)
+		await t._frames(3)
+		var stopped: float = dw_b.racks.stop()
+		dw_door.set_angle(deg_to_rad(20.0))
+		await t.get_tree().physics_frame
+		await t.get_tree().physics_frame
+		t.check("with the racks part way in it lifts further, as far as the nearest rack lets it (%.1f degrees), and is in neither" % rad_to_deg(dw_door.angle()),
+				stopped < deg_to_rad(80.0) and stopped > deg_to_rad(30.0) and absf(dw_door.angle() - stopped) < deg_to_rad(1.0) and _clear_of(dw_door, rack) and _clear_of(dw_door, upper))
+		rack.set_offset(0.3)   # a rack pulled out under the part-lifted door presses it down
+		await t.get_tree().physics_frame
+		await t.get_tree().physics_frame
+		t.check("a rack pulled out under the lifted door presses it down (%.1f degrees)" % rad_to_deg(dw_door.angle()), dw_door.angle() > stopped + deg_to_rad(5.0) and _clear_of(dw_door, rack))
+		rack.set_offset(0.0)
+		upper.set_offset(0.0)
+		await t._frames(3)
+		dw_door.set_angle(deg_to_rad(40.0))
+		await t._frames(3)
+		t.check("the racks in, the door lifts freely and they can't be taken behind it", absf(rad_to_deg(dw_door.angle()) - 40.0) < 1.0 and not rack.enabled and not upper.enabled)
+		dw_b.set_door_open(false)
+		await t._frames(3)
+		t.check("the dishwasher's door shuts", dw_door.angle() < deg_to_rad(1.0) and dw_door.low == 0.0)
+
+	# Card 35: the oven is a hollow with racks and an element, not a block.
+	var stove: Node = room.find_child("stove", true, false).get_meta("behaviour")
+	var oven_door: Hinge = t._holdable("moving oven door", "kitchen")
+	var oven_rack: Slide = t._holdable("moving oven rack 1", "kitchen")
+	var element := room.find_child("oven element", true, false) as MeshInstance3D
+	t.check("the oven has a door, two racks and a heating element",
+			oven_door != null and oven_rack != null and t._holdable("moving oven rack 2", "kitchen") != null and element != null)
+	if oven_door and oven_rack and element:
+		t.check("what the stove heats is that element, not a block of its own", stove._oven_liner == element and stove.find_children("*", "MeshInstance3D", true, false).all(
+				func(m: MeshInstance3D) -> bool: return not m.mesh is BoxMesh))
+		var middle: Vector3 = element.global_position + Vector3(0, 0.25, 0)
+		var through := space.intersect_ray(PhysicsRayQueryParameters3D.create(middle + Vector3(0, 0.2, 0), middle + Vector3(0, -0.1, 0), Layers.HAND_WORLD))
+		t.check("the middle of the oven is empty space: a hand reaches in", through.is_empty())
+		t.check("its racks stay in behind the shut door", not oven_rack.enabled)
+		var oven_b: Node = room.find_child("oven", true, false).get_meta("behaviour")
+		oven_door.set_angle(oven_door.high)
+		oven_b.set_physics_process(true)   # a hand on the door wakes it; set_angle is a test hook and tells nobody
+		await t._frames(6)
+		t.check("the door down, a rack can be taken", oven_rack.enabled)
+		oven_rack.set_offset(0.25)
+		await t._frames(3)
+		oven_door.set_angle(deg_to_rad(30.0))
+		oven_b.set_physics_process(true)
+		await t.get_tree().physics_frame
+		await t.get_tree().physics_frame
+		t.check("the oven door can't be lifted through a rack that is out: it stops on it (%.1f degrees)" % rad_to_deg(oven_door.angle()),
+				rad_to_deg(oven_door.angle()) > 60.0 and _clear_of(oven_door, oven_rack))
+		oven_rack.set_offset(0.0)
+		await t._frames(3)
+		oven_door.set_angle(deg_to_rad(30.0))
+		await t._frames(3)
+		t.check("the rack pushed in, the oven door lifts", absf(rad_to_deg(oven_door.angle()) - 30.0) < 1.0 and not oven_rack.enabled)
+		var oven_back := (oven_door.part as MeshInstance3D).mesh
+		t.check("the oven door has a back: it is not a hollow tray", range(oven_back.get_surface_count()).any(func(i: int) -> bool: return oven_back.surface_get_material(i).resource_name.begins_with("cap ")))
+		stove.oven_dial.turn_to(deg_to_rad(120.0))
+		stove._on_oven_dial(0)
+		t.check("the oven on, its element glows", stove.oven_on and stove._oven_mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED)
+		stove.tidy()
+		oven_door.tidy()
+		await t._frames(3)
+
+	# Card 47: the microwave is solid all round. From the middle of its cavity, every way out meets something solid to a hand.
+	var mw_prop := room.find_child("microwave", true, false) as MeshInstance3D
+	var mw_door: Hinge = t._holdable("moving microwave door", "kitchen")
+	mw_door.tidy()
+	await t._frames(3)
+	var mw_box: AABB = mw_prop.global_transform * mw_prop.mesh.get_aabb()
+	var cavity: Vector3 = mw_box.get_center() + Vector3(0, 0.02, -0.05)   # north of the control column
+	var open_ways: Array[String] = []
+	for way: Vector3 in [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		var out := PhysicsRayQueryParameters3D.create(cavity, cavity + way * 0.3, Layers.HAND_WORLD)
+		out.hit_from_inside = false
+		out.hit_back_faces = true
+		if space.intersect_ray(out).is_empty():
+			open_ways.append(str(way))
+	t.check("door shut, nothing gets into the microwave from any side (open: %s)" % [open_ways], open_ways.is_empty())
+	var mw_back := (mw_door.part as MeshInstance3D).mesh
+	t.check("the microwave door has a back: it is not a hollow tray", range(mw_back.get_surface_count()).any(func(i: int) -> bool: return mw_back.surface_get_material(i).resource_name.begins_with("cap ")))
+	var column: Vector3 = mw_box.get_center() + Vector3(0, 0.0, 0.14)   # inside the control column, beside the cavity
+	var into := PhysicsRayQueryParameters3D.create(column + Vector3(-0.3, 0, 0), column, Layers.HAND_WORLD)
+	t.check("a finger pushed at the control column from the front is stopped", not space.intersect_ray(into).is_empty())
+
+	# Card 31: a hand takes the spout by its arm, a hand's width from the pipe it turns on, and swings it.
+	var spout: Hinge = t._holdable("moving spout", "kitchen")
+	var arm := room.find_child("moving spout arm", true, false) as Node3D
+	t.check("the tap has a spout with an arm", spout != null and arm != null)
+	if spout and arm:
+		var hold: Vector3 = arm.global_position + Vector3(0, 0, 0.04)   # past the arm's middle, 12 cm from the pipe
+		await t._go(t.right, hold + Vector3(0, 0.15, 0.2), 10)
+		await t._go(t.right, hold, 10)
+		await t._grip(t.right, true)
+		t.check("a hand on the spout's arm takes the spout", spout.holder == t.right)
+		await t._swing(t.right, spout, hold, 45.0)
+		await t._grip(t.right, false)
+		await t._go(t.right, hold + Vector3(0, 0.3, 0.3), 10)
+		await t._frames(20)
+		var stream: Vector3 = (room.find_child("moving spout nozzle", true, false) as Node3D).global_position + Vector3(0, -0.12, 0)
+		t.check("a hand in the falling water, 12 cm under the nozzle, is not on the spout (%.2f m off)" % spout.measure.call(stream), spout.measure.call(stream) > 0.08)
+		t.check("it swings with the hand and stays where it is left (%.0f degrees)" % rad_to_deg(spout.angle()), absf(rad_to_deg(spout.angle()) - 45.0) < 8.0)
+		spout.tidy()
+
+	# Card 48: the real saucepan, set down tipped over each real burner, is stood level on the grate and stays.
+	var pan: Carried = t._holdable("Loose saucepan", "kitchen")
+	t.check("the kitchen has its saucepan", pan != null)
+	if pan:
+		var stove_prop := room.find_child("stove", true, false) as Node3D
+		for i in 4:
+			var burner: Vector3 = stove_prop.global_transform * stove.BURNER_OFFSETS[i]
+			var grip: Vector3 = pan.body.global_transform * pan.box.get_center()
+			await t._go(t.left, grip + Vector3(0, 0.2, 0), 8)
+			await t._go(t.left, grip, 8)
+			await t._grip(t.left, true)
+			await t._go(t.left, burner + Vector3(0.02, 0.12, 0.0), 25)
+			await t._frames(10)
+			var held: bool = pan.holder == t.left
+			await t._grip(t.left, false)
+			await t._go(t.left, burner + Vector3(0, 0.5, 0.4), 8)
+			await t._frames(40)
+			var lean := rad_to_deg(acos(clampf(pan.body.global_basis.y.normalized().y, -1.0, 1.0)))
+			var under: float = (pan.body.global_transform * pan.box.get_center()).y - pan.box.size.y * 0.5 - burner.y
+			var where: Transform3D = pan.body.global_transform
+			await t._frames(72)
+			t.check("the saucepan set down on burner %d stands level on its grate and stays (held %s, leaning %.1f degrees, %.3f m over the burner, frozen %s)" % [i + 1, held, lean, under, pan.body.freeze],
+					held and pan.body.freeze and lean < 1.0 and under > 0.0 and under < 0.04 and pan.body.global_transform.is_equal_approx(where))
+
+
+# Whether no part of a rack is inside a door: points all over the rack's box, in the door's own frame.
+func _clear_of(door: Hinge, rack: Slide) -> bool:
+	var door_box := (door.part as MeshInstance3D).mesh.get_aabb().grow(-0.001)
+	var rack_box := (rack.part as MeshInstance3D).mesh.get_aabb()
+	var to_door := door.body.global_transform.affine_inverse() * rack.body.global_transform
+	for i in 6:
+		for j in 6:
+			for k in 4:
+				if door_box.has_point(to_door * (rack_box.position + rack_box.size * Vector3(i / 5.0, j / 5.0, k / 3.0))):
+					return false
+	return true

@@ -5,17 +5,19 @@
 #     wheel facing north through the windshield; push the stick to hop back out beside the car.
 #   - Steering-wheel horn pad ("moving car horn"): press with a fingertip from the driver's seat or
 #     through the open driver's window to blast a dual-tone 1980s station-wagon horn ("car_horn")!
-#   - Dashboard headlight pull-knob ("moving car headlights"): toggles twin cel front headlight lenses &
-#     volumetric beam cones illuminating the garage wall, plus ruby-red rear taillights!
+#   - Dashboard headlight pull-knob ("moving car headlights"): lights the car's own headlight lenses
+#     (the spec's part "car head lights") and beam cones on the garage wall, and its own red tail-light
+#     lenses in the rear bumper ("car tail lights"). Nothing is hung on the body for a lamp.
+# The steering wheel and the knob are inside the cabin, clear of the windshield: the room's test
+# checks that every point of the rim is inside the body's shell.
 extends Node3D
 
 const DRIVER_EYE_LOCAL := Vector3(-0.44, 1.08, -0.26)
 const DRIVER_STAND_LOCAL := Vector3(-1.28, 0.0, -0.32)
 const SEAT_GRAB_LOCAL := Vector3(-0.58, 0.84, -0.32)
-const HORN_LOCAL := Vector3(-0.44, 0.87, -0.74)
-const SWITCH_LOCAL := Vector3(-0.69, 0.84, -0.78)
-const HEADLIGHTS_LOCAL := [Vector3(-0.64, 0.62, -2.455), Vector3(0.64, 0.62, -2.455)]
-const TAILLIGHTS_LOCAL := [Vector3(-0.74, 0.68, 2.452), Vector3(0.74, 0.68, 2.452)]
+const HORN_LOCAL := Vector3(-0.44, 0.86, -0.58)
+const SWITCH_LOCAL := Vector3(-0.69, 0.84, -0.66)
+const HEADLIGHTS_LOCAL := [Vector3(-0.731, 0.60, -2.40), Vector3(0.731, 0.60, -2.40)]   # the middles of the two headlight lenses
 
 var app: Node
 var prop: MeshInstance3D
@@ -26,11 +28,9 @@ var headlights_on := false
 var honks := 0
 
 var _beam_root: Node3D
-var _head_lenses: Array[MeshInstance3D] = []
-var _tail_lenses: Array[MeshInstance3D] = []
-var _lens_off_mat: StandardMaterial3D
+var _head_lenses: MeshInstance3D   # the car's own lenses: parts of the prop
+var _tail_lenses: MeshInstance3D
 var _lens_on_mat: StandardMaterial3D
-var _tail_off_mat: StandardMaterial3D
 var _tail_on_mat: StandardMaterial3D
 
 
@@ -129,14 +129,10 @@ func _build_controls() -> void:
 
 
 func _build_lights() -> void:
-	_lens_off_mat = StandardMaterial3D.new()
-	_lens_off_mat.albedo_color = Color("#C9D0D6")
 	_lens_on_mat = StandardMaterial3D.new()
 	_lens_on_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_lens_on_mat.albedo_color = Color(1.0, 0.96, 0.78)
 
-	_tail_off_mat = StandardMaterial3D.new()
-	_tail_off_mat.albedo_color = Color("#7A1D20")
 	_tail_on_mat = StandardMaterial3D.new()
 	_tail_on_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_tail_on_mat.albedo_color = Color(1.0, 0.18, 0.14)
@@ -145,8 +141,8 @@ func _build_lights() -> void:
 	_beam_root.name = "headlight beams"
 	prop.add_child(_beam_root)
 
-	var lens_box := BoxMesh.new()
-	lens_box.size = Vector3(0.20, 0.11, 0.018)
+	_head_lenses = prop.find_child("car head lights", false, false) as MeshInstance3D
+	_tail_lenses = prop.find_child("car tail lights", false, false) as MeshInstance3D
 	var beam_cone := CylinderMesh.new()
 	beam_cone.top_radius = 0.08
 	beam_cone.bottom_radius = 0.36
@@ -162,28 +158,11 @@ func _build_lights() -> void:
 	beam_mat.albedo_color = Color(1.0, 0.95, 0.72, 0.24)
 
 	for pos: Vector3 in HEADLIGHTS_LOCAL:
-		var lens := MeshInstance3D.new()
-		lens.mesh = lens_box
-		lens.position = pos
-		prop.add_child(lens)
-		app.house.box_lines(lens, AABB(-lens_box.size * 0.5, lens_box.size))
-		_head_lenses.append(lens)
-
 		var cone := MeshInstance3D.new()
 		cone.mesh = beam_cone
 		cone.material_override = beam_mat
 		cone.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), pos + Vector3(0.0, -0.05, -0.35))
 		_beam_root.add_child(cone)
-
-	var tail_box := BoxMesh.new()
-	tail_box.size = Vector3(0.22, 0.10, 0.018)
-	for pos: Vector3 in TAILLIGHTS_LOCAL:
-		var tl := MeshInstance3D.new()
-		tl.mesh = tail_box
-		tl.position = pos
-		prop.add_child(tl)
-		app.house.box_lines(tl, AABB(-tail_box.size * 0.5, tail_box.size))
-		_tail_lenses.append(tl)
 
 
 func honk(hand: Node = null) -> void:
@@ -204,10 +183,8 @@ func toggle_headlights(hand: Node = null) -> void:
 func _apply_lights() -> void:
 	if _beam_root:
 		_beam_root.visible = headlights_on
-	for l in _head_lenses:
-		l.material_override = _lens_on_mat if headlights_on else _lens_off_mat
-	for t in _tail_lenses:
-		t.material_override = _tail_on_mat if headlights_on else _tail_off_mat
+	_head_lenses.material_override = _lens_on_mat if headlights_on else null   # off, they are as the car is painted
+	_tail_lenses.material_override = _tail_on_mat if headlights_on else null
 	var room: Node3D = get_meta("room", null)
 	if app and app.house and room:
 		app.house.set_glow(room, "car_headlights", Color(0.18, 0.17, 0.13) if headlights_on else Color.BLACK)

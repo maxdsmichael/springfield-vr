@@ -57,7 +57,8 @@ const AHEAD := 0.15         # seconds: a thing in flight wakes the room it will 
 var on := false             # false: everything is drawn and nothing rests (no layout, or the test room)
 var app: Node               # main.gd: the head and hands
 var rooms := {}             # room name -> AABB, from its floor to the floor above
-var portals := []           # {rooms: [a, b], box: AABB, corners: [8 points], door: Door or null}
+var portals := []           # {rooms: [a, b], box: AABB, corners: [8 points], door: Door or null, shutter: a behaviour or null}
+var _also := {}             # room name -> more boxes an eye there is in (a yard's driveway: "also" in the layout)
 var windows := []           # {room, corners: [8 points], axis: 0 x or 2 z, out: +1 or -1, face: where its wall's outside face is,
                             #  across: the other two axes, low and high: the opening's corners along them}
 var drawn := {}             # what was drawn last frame: room name -> true for a whole room, and "door <i> <room>" for a doorway
@@ -103,6 +104,7 @@ func begin(layout: Dictionary, main: Node) -> void:
 		_of[room] = []
 		_windows_of[room] = []
 		_outer[room] = rooms[room].grow(WALLS)
+		_also[room] = layout.get("also", {}).get(room, []).map(func(a: Array) -> AABB: return AABB(_point(a[0]), _point(a[1]) - _point(a[0])))
 	for p: Dictionary in layout.portals:
 		if not (rooms.has(p.rooms[0]) and rooms.has(p.rooms[1])):
 			continue
@@ -112,9 +114,13 @@ func begin(layout: Dictionary, main: Node) -> void:
 			var leaf: Node = _scenes[p.door[0]][0].find_child(p.door[1], true, false)
 			var found := leaf.find_children("*", "Door", false, false) if leaf else []
 			door = found[0] if found else null
+		var shutter: Node = null   # what shuts it is no hinged door but a prop (a roll-up garage door): its behaviour, which has shut() and prop
+		if p.has("shutter"):
+			var its: Node = _scenes[p.shutter[0]][0].find_child(p.shutter[1], true, false)
+			shutter = its.get_meta("behaviour", null) if its else null
 		_of[p.rooms[0]].append(portals.size())
 		_of[p.rooms[1]].append(portals.size())
-		portals.append({"rooms": p.rooms, "box": box, "corners": _corners(box), "door": door})
+		portals.append({"rooms": p.rooms, "box": box, "corners": _corners(box), "door": door, "shutter": shutter})
 	for w: Dictionary in layout.get("windows", []):
 		if not rooms.has(w.room):
 			continue
@@ -190,9 +196,9 @@ func _sort_nodes() -> void:
 	for i in portals.size():
 		var p: Dictionary = portals[i]
 		var near: AABB = p.box.grow(0.1)
-		if p.door:   # the door, with its knobs and outlines, belongs to both rooms
+		if p.door or p.shutter:   # the door, with its knobs and outlines, belongs to both rooms
 			var leaf := PackedInt32Array()
-			for vi in _visuals(p.door.part):
+			for vi in _visuals(p.door.part if p.door else p.shutter.prop):
 				leaf.append(_index(vi))
 			for room: String in p.rooms:
 				_groups["room " + room] += leaf
@@ -237,7 +243,7 @@ func _index(vi: VisualInstance3D) -> int:
 func rooms_at(point: Vector3) -> Array:
 	var found := []
 	for room: String in rooms:
-		if rooms[room].grow(NEAR).has_point(point):
+		if rooms[room].grow(NEAR).has_point(point) or _also[room].any(func(a: AABB) -> bool: return a.grow(NEAR).has_point(point)):
 			found.append(room)
 	return found
 
@@ -302,7 +308,7 @@ func _look_through(room: String, view: Rect2, came: int, deep: int, to_view: Tra
 		var through := _through(p.corners, view, to_view)
 		if through.size.x < 0.0:   # not in view
 			continue
-		if p.door and absf(p.door.angle()) < SHUT:   # a shut door: only its doorway shows
+		if (p.door and absf(p.door.angle()) < SHUT) or (p.shutter and p.shutter.shut()):   # a shut door: only its doorway shows
 			_doorways["door %d %s" % [i, beyond]] = true
 			continue
 		_seen[beyond] = true
@@ -624,8 +630,10 @@ func _rest(camera: Camera3D, most_resting := 1) -> void:
 	for point: Vector3 in points:
 		for room: String in rooms_at(point):
 			want[room] = true
-			for other: String in neighbours(room):
-				want[other] = true
+			for i: int in _of.get(room, []):
+				var p: Dictionary = portals[i]
+				if not (p.shutter and p.shutter.shut()):   # a shut roll-up door has no handle on the far side: nothing there to reach for
+					want[p.rooms[1] if p.rooms[0] == room else p.rooms[0]] = true
 	for entry: Dictionary in _flying:   # so a button struck by a thrown thing works, in a room nobody is near
 		var thing: Holdable = entry.thing
 		for point: Vector3 in [thing.where(), thing.heading(AHEAD)]:

@@ -36,10 +36,23 @@ func setup(prop: Node3D, _main: Node) -> void:
 	water.position = Vector3(t[0], t[2], -t[1])
 	var spout := prop.find_child("moving spout*", true, false) as Node3D
 	if spout:   # a spout that swings takes the water with it. It has no "shut", and it moves only in a hand: a knock doesn't swing it
-		water.reparent(spout)
 		var hinge: Hinge = spout.find_children("*", "Hinge", false, false)[0]
 		hinge.shut_within = 0.0
 		hinge.stays = true
+		# A hand takes it by any of it: the pipe, or the arm and nozzle that ride on the pipe. (The hinge's
+		# own reach is the pipe alone, a hand's width from where a spout is held.)
+		var pieces: Array[MeshInstance3D] = [spout as MeshInstance3D]
+		for piece: MeshInstance3D in spout.find_children("*", "MeshInstance3D", true, false):
+			if piece.mesh != null and piece.mesh.get_surface_count() > 0 and not piece.material_override is ShaderMaterial:   # not its outlines
+				pieces.append(piece)
+		hinge.measure = func(point: Vector3) -> float:
+			var nearest := INF
+			for piece in pieces:
+				var local := piece.global_transform.affine_inverse() * point
+				var box := piece.mesh.get_aabb()
+				nearest = minf(nearest, local.distance_to(local.clamp(box.position, box.end)))
+			return nearest
+		water.reparent(spout)   # after its pieces are counted: a hand in the falling stream takes nothing
 	for i in range(3, t.size(), 6):
 		var low := Vector3(t[i], t[i + 2], -t[i + 4])
 		basins.append(Vessel.basin(prop, AABB(low, Vector3(t[i + 3], t[i + 5], -t[i + 1]) - low), info.get("tap_round", false)))

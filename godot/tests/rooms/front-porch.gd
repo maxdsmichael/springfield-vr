@@ -29,6 +29,7 @@ func run(test: Node) -> void:
 	await _no_sky_slabs()
 	await _from_the_street()
 	await _kept_in_the_yard()
+	await _driveway()
 	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
 	await t._frames(10)
 
@@ -168,6 +169,29 @@ func _front_steps() -> void:
 	await t._frames(30)
 	at = body.global_position
 	t.check("on the lawn you stand on the grass, not on the slab under the house (%.2f m)" % at.y, absf(at.y + 0.34) < 0.03)
+	body._movement_providers.erase(stick)
+	stick.free()
+
+
+# The driveway is part of the yard (outdoors.also): you stand on it at the lawn's level, and the
+# sidewalk leads from it round to the front walk.
+func _driveway() -> void:
+	var body: XRToolsPlayerBody = t.app.player.body
+	var stick := Stick.new()
+	body._movement_providers.append(stick)
+	t.app.player.spawn(Vector3(13.3, -0.33, 12.4), PI / 2)   # on the drive where it meets the sidewalk, facing west
+	await t._frames(30)
+	var at := body.global_position
+	t.check("on the drive you stand at the lawn's level, not on the slab under the house (%.2f m)" % at.y, absf(at.y + 0.33) < 0.03)
+	t.check("and you are in the front yard", t.app.house.view.rooms_at(at + Vector3(0, 1.6, 0)) == [ROOM])
+	stick.push = Vector2(0, t.app.player.walker.max_speed)
+	for i in 900:
+		await t.app.get_tree().physics_frame
+		if body.global_position.x < 6.0:
+			break
+	at = body.global_position
+	t.check("the sidewalk leads from the drive round to the front walk (you are at %s)" % at, at.x < 6.0 and absf(at.y + 0.33) < 0.03)
+	stick.push = Vector2.ZERO
 	body._movement_providers.erase(stick)
 	stick.free()
 

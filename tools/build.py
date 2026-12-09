@@ -91,7 +91,13 @@ def house_layout(rooms: list[str]) -> dict:
 
     An outdoor room's box is its "view" box (docs/room-spec.md, "Outdoors"): wherever an eye can be,
     a head leaning out over the yard's edge or a camera in the street. From outside every box, the app
-    draws everything. Its "yards" entry is the ground you walk on, where the app opens the slab."""
+    draws everything. Its "yards" entry is the ground you walk on, where the app opens the slab. Its
+    "also" entry is more of both, beside the room's own floor (outdoors.also: a driveway): boxes from
+    the ground up, where you walk and where an eye is in the yard.
+
+    An open opening with a "shutter" has no other room's wall behind it: it leads straight out to the
+    yard whose ground lies outside it, and its portal names the prop that shuts it (a roll-up garage
+    door), as "shutter": [room, prop]."""
     specs = {room: json.loads((ROOMS / room / 'spec.json').read_text(encoding='utf-8')) for room in rooms}
     floor = {}
     for room, spec in specs.items():
@@ -111,6 +117,11 @@ def house_layout(rooms: list[str]) -> dict:
             layout['yards'][room] = godot_box((ox, oy, oz), (x1, y1, oz))
             (vx0, vy0), (vx1, vy1) = spec['outdoors'].get('view', [[0, 0], spec['size']])
             layout['rooms'][room] = godot_box((ox + vx0, oy + vy0, oz), (ox + vx1, oy + vy1, top))
+            if spec['outdoors'].get('also'):
+                def under(box) -> float:   # as high as the room, or the floor of a room built over it (an overhang)
+                    return min([f[2] for f in floor.values() if f[2] > oz + 0.5 and overlaps(box, (f[0], f[1], f[3], f[4]))] + [top])
+                more = [(ox + ax0, oy + ay0, ox + ax1, oy + ay1) for (ax0, ay0), (ax1, ay1) in spec['outdoors']['also']]
+                layout.setdefault('also', {})[room] = [godot_box((m[0], m[1], oz), (m[2], m[3], under(m))) for m in more]
     for room, spec in specs.items():
         for op in spec['openings']:
             if op['type'] == 'window' and 'outdoors' in spec:   # the house's window seen from outside: it looks in, at glass
@@ -136,6 +147,19 @@ def house_layout(rooms: list[str]) -> dict:
                 if door:
                     portal['door'] = [door[0], door[1]['name'] + ' door']   # the build names a door for its opening
                 layout['portals'].append(portal)
+            if 'shutter' in op:
+                axis, face, b0, b1, z, way = validate.wall_line(spec, op)
+                deep = spec['wall_thickness'] * 2   # its own wall, and the yard's face on it
+                mid, out = (b0 + b1) / 2, face + way * (deep + 0.3)
+                x, y = (out, mid) if axis == 'x' else (mid, out)
+                for yard, s in specs.items():
+                    f = floor[yard]
+                    grounds = [(f[0], f[1], f[3], f[4])] + [(f[0] + ax0, f[1] + ay0, f[0] + ax1, f[1] + ay1)
+                                                            for (ax0, ay0), (ax1, ay1) in s.get('outdoors', {}).get('also', [])]
+                    if 'outdoors' in s and yard != room and any(g[0] <= x <= g[2] and g[1] <= y <= g[3] for g in grounds):
+                        through = sorted([face, face + way * deep])
+                        low, high = ([through[0], b0, z], [through[1], b1, z + op['height']]) if axis == 'x' else ([b0, through[0], z], [b1, through[1], z + op['height']])
+                        layout['portals'].append({'rooms': [room, yard], 'box': godot_box(low, high), 'shutter': [room, op['shutter']]})
         for (hx0, hy0), (hx1, hy1) in spec.get('floor_holes', []):
             ox, oy, oz = floor[room][:3]
             hole = (ox + hx0, oy + hy0, ox + hx1, oy + hy1)

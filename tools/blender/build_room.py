@@ -138,6 +138,55 @@ def box_mesh(name: str, lo, hi, material) -> bpy.types.Mesh:
     return me
 
 
+def plan_mesh(name: str, plan: list, z0: float, z1: float, material) -> bpy.types.Mesh:
+    """A block with any outline seen from above ("plan": its corners in order), from z0 up to z1: an
+    L-shaped wall in one piece, so no line is drawn where two boxes would have met."""
+    b = bmesh.new()
+    low = [b.verts.new((x, y, z0)) for x, y in plan]
+    high = [b.verts.new((x, y, z1)) for x, y in plan]
+    for i in range(len(plan)):
+        b.faces.new([low[i - 1], low[i], high[i], high[i - 1]])
+    bmesh.ops.triangulate(b, faces=[b.faces.new(low), b.faces.new(high)])
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    me = bpy.data.meshes.new(name)
+    b.to_mesh(me)
+    b.free()
+    me.materials.append(material)
+    return me
+
+
+def wedge_mesh(name: str, lo, hi, up: str, material):
+    """A box whose top slopes: level with its bottom along the edge away from the wall `up`, and full
+    height along the edge toward it. Returns the mesh, and the slope the body walks up, as build_stairs
+    gives a flight's: four corners for each side (under the ground at its foot, its top, the end of a
+    level stretch past the top, and under the top), for godot/house.gd to make solid."""
+    lo, hi = Vector(lo), Vector(hi)
+    axis = 1 if up in ('north', 'south') else 0
+    foot, top = (lo[axis], hi[axis]) if up in ('north', 'east') else (hi[axis], lo[axis])
+    way = 1 if top > foot else -1
+    rise, run = hi.z - lo.z, abs(top - foot)
+
+    def point(across: int, along: float, z: float) -> Vector:   # across: its two sides. along: metres from its foot, toward the top
+        p = Vector((0.0, 0.0, lo.z + z))
+        p[axis], p[1 - axis] = foot + way * along, (lo, hi)[across][1 - axis]
+        return p
+
+    b = bmesh.new()
+    sides = [[b.verts.new(point(across, along, z)) for along, z in ((0, 0), (run, 0), (run, rise))] for across in (0, 1)]
+    (a0, a1, a2), (b0, b1, b2) = sides
+    for face in ((a0, a1, a2), (b0, b2, b1), (a0, a2, b2, b0), (a1, b1, b2, a2), (a0, b0, b1, a1)):
+        b.faces.new(face)
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    me = bpy.data.meshes.new(name)
+    b.to_mesh(me)
+    b.free()
+    me.materials.append(material)
+    under, over = 0.05, 0.3
+    ramp = [c for across in (0, 1) for along, z in ((-under * run / rise, -under), (run, rise), (run + over, rise), (run, -under))
+            for c in point(across, along, z)]
+    return me, ramp
+
+
 def add_dots(me, name: str, lo, hi, dots: dict) -> None:
     """Holes in a board (a pegboard): a grid of little squares, "size" across and "step" apart, in
     "colour", just proud of the box's two broad faces. One mesh with the box, so it costs no more to draw.
@@ -233,7 +282,9 @@ class GameParts:
         """Vertices, faces, per-corner UVs and material indices of the given parts."""
         g = {'co': [], 'faces': [], 'uvs': [], 'mats': []}
         index = {}
-        for f in {f for p in parts for v in p['verts'] for f in v.link_faces}:
+        # In the game's own face order, so every build gives the same mesh: a set's order changes from run
+        # to run, and "cap" then closed a prop's holes in one build and left some open in the next.
+        for f in sorted({f for p in parts for v in p['verts'] for f in v.link_faces}, key=lambda f: f.index):
             corners = []
             for loop in f.loops:
                 if loop.vert.index not in index:
@@ -397,6 +448,8 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
         lo, hi = bounds([v.co for v in me.vertices])   # the checks measure it as grown
         report['props'][prop['name']]['size'] = [round(v, 3) for v in hi - lo]
         size = hi - lo
+    if 'cap' in prop:
+        cap(me, prop['name'], prop['cap'])
     for piece in prop.get('split', []):
         split_off(scene, ob, piece, prop)
     whole = [v.co.copy() for v in me.vertices]   # the prop with every part added to it, for checks.whole
@@ -456,6 +509,56 @@ def grow(me, origin: Vector, prop: dict) -> None:
         fail('prop "%s": grow box holds no corners' % prop['name'])
 
 
+def cap(me, name: str, colour: str, part: bool = False) -> None:
+    """Close a prop's shell: the game drew most things with no underside or back, so from below or
+    behind you see into them. Every hole (a closed ring of open edges) gets a flat face in the colour
+    "cap", facing outwards. A flat sheet's own rim is not a hole: a sheet stays a sheet.
+    A split part can be capped by itself (a door that is a hollow tray, open at the back). Then any
+    of its faces that lie in the plane of a new face, back to back with it (a window pane in the
+    bottom of a door's recess), are moved 2 mm in from it, so the two don't flicker."""
+    b = bmesh.new()
+    b.from_mesh(me)
+    sheets = set()   # the faces of loose pieces that are flat sheets
+    seen = set()
+    for start in b.faces:
+        if start in seen:
+            continue
+        piece, stack = [], [start]
+        seen.add(start)
+        while stack:
+            f = stack.pop()
+            piece.append(f)
+            for other in (o for e in f.edges for o in e.link_faces):
+                if other not in seen:
+                    seen.add(other)
+                    stack.append(other)
+        point, normal = piece[0].verts[0].co, piece[0].normal
+        if all(abs((v.co - point).dot(normal)) < 0.001 for f in piece for v in f.verts):
+            sheets.update(piece)
+    rim = [e for e in b.edges if e.is_boundary and e.link_faces[0] not in sheets]
+    made = bmesh.ops.holes_fill(b, edges=rim, sides=0)['faces']
+    for f in made:
+        f.material_index = len(me.materials)
+        for loop in f.loops:   # face the way its neighbours do: two faces go along a shared edge in opposite directions
+            other = next((o for o in loop.edge.link_faces if o is not f and o not in made), None)
+            if other:
+                if next(k for k in other.loops if k.edge is loop.edge).vert is loop.vert:
+                    f.normal_flip()
+                break
+    if part:
+        b.normal_update()
+        for f in made:
+            at, out = f.verts[0].co.copy(), f.normal.copy()
+            behind = [o for o in b.faces if o not in made and o.normal.dot(out) < -0.99 and all(abs((v.co - at).dot(out)) < 0.001 for v in o.verts)
+                      and bmesh.geometry.intersect_face_point(f, o.calc_center_median())]
+            for v in {v for o in behind for v in o.verts} - set(f.verts):
+                v.co -= out * 0.002
+    b.to_mesh(me)
+    b.free()
+    me.materials.append(flat_material('cap ' + name, colour))
+    print('CAP', name, len(made), 'holes closed')
+
+
 def split_off(scene, ob, piece: dict, prop: dict) -> None:
     """Make part of a prop its own object, parented to the prop: something the app moves (name starts
     with "moving ") or repaints (the TV screen). Faces are chosen by a box (room metres; faces wholly
@@ -500,6 +603,8 @@ def split_off(scene, ob, piece: dict, prop: dict) -> None:
     if piece.get('remove'):          # the game's version of something the spec builds better with "add"
         bpy.data.meshes.remove(part)
         return
+    if 'cap' in piece:
+        cap(part, piece['name'], piece['cap'], part=True)
     link_part(scene, ob, piece, prop, part)
 
 
@@ -1205,7 +1310,11 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
     is a carcass, a recessed kick board if it stands on the floor, and doors across its "face" side, with
     drawers above them or drawers alone. Each door has its origin on its hinge edge so the app can swing it.
     Doors pair up: hinges outside, knobs where they meet. A "closet" is a cupboard with a room's door on it:
-    no kick board, and its knob at hand height."""
+    no kick board, and its knob at hand height. A door turns about the outer corner of its hinge edge, so
+    it never leaves its own width of the face while it opens to a right angle: it can't turn into the
+    carcass or into the door beside it. "filler" leaves plain face at the ends, "hinges" says which end
+    each door hangs from, "swing" how far they open. A hollow cupboard has a stile behind each gap
+    between two doors, so nothing shows between them."""
     M = {k: flat_material('fitted ' + k, v) for k, v in spec['colours'].items()}
 
     def note(name, lo, hi, tag):
@@ -1216,11 +1325,19 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
     for b in spec.get('boxes', []):
         lo, hi = Vector(b['box'][0]), Vector(b['box'][1])
         foot = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))   # its own origin, so a "grabbable" box turns about itself
-        me = box_mesh(b['name'], lo - foot, hi - foot, M[b['colour']])
+        if 'slope' in b:   # a wedge the body walks up: a driveway up to a garage floor
+            me, ramp = wedge_mesh(b['name'], lo - foot, hi - foot, b['slope'], M[b['colour']])
+            link(scene, b['name'], me, foot, kind='trim', tag='fixed', solid=True, ramp=ramp)
+            note(b['name'], b['box'][0], b['box'][1], 'fixed')
+            continue
+        if 'plan' in b:   # a wall with corners in it: its exact shape is what hands and the body meet, not one box round it
+            me = plan_mesh(b['name'], [(x - foot.x, y - foot.y) for x, y in b['plan']], 0, hi.z - lo.z, M[b['colour']])
+        else:
+            me = box_mesh(b['name'], lo - foot, hi - foot, M[b['colour']])
         if 'dots' in b:
             add_dots(me, b['name'], lo - foot, hi - foot, b['dots'])
         ob = link(scene, b['name'], me, foot,
-                  kind='wall' if b.get('wall') else 'prop', tag=b.get('tag', 'fixed'), solid=True, closed=True)
+                  kind='wall' if b.get('wall') else 'prop', tag=b.get('tag', 'fixed'), solid=True, closed='plan' not in b)
         for key in ('material', 'mass'):   # a grabbable box made of something other than wood: a folded towel is cloth
             if key in b:
                 ob[key] = b[key]
@@ -1241,9 +1358,12 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
         positive = out.x + out.y > 0
         front = (hi if positive else lo).dot(out) * out
         a0, a1 = lo.dot(along), hi.dot(along)
+        c0, c1 = a0, a1                      # the carcass's own ends; a0, a1 become the ends of its doors
+        fill = c.get('filler', [0, 0])       # plain face left at each end: a fitter's filler strip by a corner or a fridge
+        a0, a1 = a0 + fill[0], a1 - fill[1]
         if kick:
-            k0 = front - out * 0.05 + along * a0
-            k1 = (lo if positive else hi).dot(out) * out + along * a1 + Vector((0, 0, kick))
+            k0 = front - out * 0.05 + along * c0
+            k1 = (lo if positive else hi).dot(out) * out + along * c1 + Vector((0, 0, kick))
             link(scene, c['name'] + ' kick', box_mesh('kick', *bounds([k0, k1]), M['kick']), kind='trim', tag='fixed', solid=True)
         rows = c.get('drawers', 0)
         n = c.get('doors', 0)
@@ -1272,11 +1392,18 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
                 s_bounds = bounds([front + along * (a0 + 0.021) - out * (bay_depth - 0.001) + Vector((0, 0, sz - 0.008)),
                                    front + along * (a1 - 0.021) - out * 0.012 + Vector((0, 0, sz + 0.008))])
                 join(carcass.data, box_mesh('shelf', *s_bounds, M['cabinet']))
+            for i in range(1, n):   # a stile behind each gap between two doors: the inside doesn't show between them
+                mid = a0 + i * (a1 - a0) / n
+                stile = bounds([front + along * (mid - 0.02) - out * 0.02 + Vector((0, 0, z0_open)),
+                                front + along * (mid + 0.02) + Vector((0, 0, z1_open))])
+                join(carcass.data, box_mesh('stile', *stile, M['cabinet']))
         for i in range(n):
             w = (a1 - a0) / n
             d0, d1 = a0 + i * w + 0.012, a0 + (i + 1) * w - 0.012
             z0, z1 = lo.z + kick + 0.025, z_top - rows * row
             hinge_low = i % 2 == 0 or (i == n - 1 and n % 2 == 1)
+            if 'hinges' in c:   # the spec says which end each door hangs from
+                hinge_low = c['hinges'][i] == 'low'
             hinge = d0 if hinge_low else d1
             knob = d1 - 0.05 if hinge_low else d0 + 0.05
             kz = lo.z + 1.0 if closet else z1 - 0.10 if kick else z0 + 0.10
@@ -1290,7 +1417,7 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
                 bmesh.ops.translate(b, vec=(p0 + p1) / 2, verts=made)
                 for f in {f for v in made for f in v.link_faces}:
                     f.material_index = material_index
-            hinge_point = front + along * hinge + Vector((0, 0, z0))
+            hinge_point = front + along * hinge + out * 0.018 + Vector((0, 0, z0))   # the outer corner of its hinge edge
             bmesh.ops.translate(b, vec=-hinge_point, verts=b.verts)
             me = bpy.data.meshes.new('door')
             b.to_mesh(me)
@@ -1302,7 +1429,7 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
             away = along if hinge_low else -along
             up = 1.0 if away.cross(out).z > 0 else -1.0
             link(scene, '%s door %d' % (c['name'], i + 1), me, hinge_point, kind='part', tag='moves', solid=True,
-                 hinge=[0.0, 0.0, 0.0, 0.0, 0.0, up], swing=[0, 110])
+                 hinge=[0.0, 0.0, 0.0, 0.0, 0.0, up], swing=[0, c.get('swing', 110)])
 
     M = fitted
     for r in spec.get('railings', []):   # solid to the body like a wall, or leaning on one drops you down the stairwell

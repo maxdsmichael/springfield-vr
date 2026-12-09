@@ -3,7 +3,7 @@
 # never touched. Closet doors are doors, but they belong to a prop, not to a doorway, so they are left
 # alone too.
 #
-# Which doors count: every door hung in an opening of a room's wall (the back door too), and a door
+# Which doors count: every door hung in an opening of a room's wall, and a door
 # that belongs to a prop but stands across an opening between two rooms, so that just beyond one of its
 # faces is that opening: the door at the head of the basement stairs. Just beyond a closet door is the
 # closet, inside the room. The front door doesn't count (Door.entrance): it is the way in, and you ring

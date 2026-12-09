@@ -944,7 +944,7 @@ func _stairs_hold_still(body: XRToolsPlayerBody, stick: Stick) -> void:
 		stick.push = Vector2(0, speed)   # from the middle, where you stopped, the stick still climbs
 		var before := body.global_position.y
 		await _frames(72)
-		check("flight %d: the stick still climbs from the middle (you rose %.2f m in a second)" % [flights, body.global_position.y - before], body.global_position.y - before > 0.3)
+		check("flight %d: the stick still climbs from the middle (you rose %.2f m in a second, from %.2f on a flight from %.2f to %.2f)" % [flights, body.global_position.y - before, before, foot.y, top.y], body.global_position.y - before > minf(0.3, (top.y - before) * 0.5))   # two porch steps have less than 0.3 m left to climb
 		stick.push = Vector2.ZERO
 	var built := 2 if app.house.has_node("basement") else 1   # a house with only the stairs' own rooms built has no basement
 	check("the house has its flights of stairs, the front hall's and (if it is built) the basement's (%d found, %d built)" % [flights, built], flights >= built)

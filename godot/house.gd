@@ -331,8 +331,10 @@ func _shape(shape: Shape3D) -> CollisionShape3D:
 # on that ground and not on the slab. The slab's edge round it, a step high, keeps you in the yard.
 func _step_down(layout: Dictionary) -> void:
 	var grounds: Dictionary = layout.get("yards", layout.get("rooms", {}))   # a yard's own ground; its room box reaches further, for the eye
-	for room: String in grounds:
-		var b: Array = grounds[room]   # Godot's low and high corners: [x, floor, z]
+	var boxes: Array = grounds.values()
+	for more: Array in layout.get("also", {}).values():   # and more of a yard's ground beside it (outdoors.also: a driveway)
+		boxes += more
+	for b: Array in boxes:   # Godot's low and high corners: [x, floor, z]
 		if b[0][1] < -0.05 and b[0][1] > -1.0:
 			_wells.append(Rect2(Vector2(b[0][0], b[0][2]), Vector2(b[1][0] - b[0][0], b[1][2] - b[0][2])))
 

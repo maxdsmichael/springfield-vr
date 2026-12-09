@@ -6,8 +6,11 @@
 #   TruTouch buzz, rising finger smoke wisps, and a temporary charcoal soot smudge that fades after a few beats.
 # - Water-filled vessels (mugs, bowls, coffee pot, saucepan) placed on a lit burner heat up, bubble and steam.
 # - Flammable loose props (cereal box, comic book, sheet music, wood blocks) left on a lit burner smoke and scorch.
-# - Back dial ("moving stove dial 5") switches on the warm amber oven cavity light & heat; opening
-#   "moving oven door" spills warm orange light across a dark kitchen and reveals the sliding oven rack.
+# - Back dial ("moving stove dial 5") switches the oven on: its element glows at once, and the cavity
+#   heats up over OVEN_WARMS seconds (`oven_heat`, 0 cold to 1 hot). What is left inside gets hot the way
+#   it does on a burner: water in a mug or a pan warms and steams, paper, wood and cloth scorch, and a
+#   hand laid on the element is singed. Switched off, it cools slowly. Opening "moving oven door" spills
+#   warm orange light across a dark kitchen.
 # - Each burner is a seat (Carried.add_seat): a pot, a pan or anything else set down on it is stood level
 #   on the grate and stays there, instead of rocking on the grate's bars and tipping over.
 # - Sleeps completely (`set_process(false)`) whenever all burners and the oven are off.
@@ -23,6 +26,11 @@ const BURNER_OFFSETS := [
 const PETALS := 10
 const HAND_RADIUS := 0.115
 const PROP_RADIUS := 0.15
+const ELEMENT_COLD := Color(0.416, 0.392, 0.439)   # the oven's element while off: the model's own grey
+const OVEN_WARMS := 20.0   # seconds from cold to hot
+const OVEN_COOLS := 60.0   # seconds from hot to cold, switched off
+const OVEN_SCORCHES := 0.5 # hotter than this, what burns starts to scorch
+const OVEN_HALF := Vector3(0.30, 0.24, 0.23)   # half the cavity: across, up and front to back
 const SEAT_ACROSS := 0.14   # metres from a burner's middle to the middle of a thing's box: set down this near, it is on that burner (a pan's handle puts its box's middle well off the pan's)
 
 var app: Node
@@ -33,7 +41,8 @@ var burner_roots: Array[Node3D] = []
 var oven_dial: Knob
 var oven_door: Hinge
 var oven_on := false
-var _oven_liner: MeshInstance3D
+var oven_heat := 0.0   # 0 cold, 1 as hot as it gets
+var _oven_liner: Node3D   # the oven's heating element: where its heat and its sound are
 var _oven_mat: StandardMaterial3D
 var _burn_loop: AudioStreamPlayer3D
 var _boil_loop: AudioStreamPlayer3D
@@ -149,17 +158,20 @@ func _build_burner_crown(local_at: Vector3) -> Node3D:
 	return root
 
 
+# The oven itself is real: the room's "oven" prop (models/oven.glb), a hollow cavity with racks and a
+# heating element on its floor. Nothing is drawn here: on, the element ("oven element") glows.
 func _build_oven_interior() -> void:
-	_oven_liner = MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.56, 0.38, 0.44)
-	_oven_liner.mesh = box
 	_oven_mat = StandardMaterial3D.new()
-	_oven_mat.albedo_color = Color(0.14, 0.14, 0.16)
+	_oven_mat.albedo_color = ELEMENT_COLD
 	_oven_mat.roughness = 1.0
-	_oven_liner.material_override = _oven_mat
-	prop.add_child(_oven_liner)
-	_oven_liner.position = Vector3(0.0, 0.49, 0.02)
+	var element := prop.get_parent().find_child("oven element", true, false) as MeshInstance3D if prop.get_parent() else null
+	if element:
+		element.material_override = _oven_mat
+		_oven_liner = element
+	else:   # a stove with no oven built in it: the heat still has a place
+		_oven_liner = Node3D.new()
+		prop.add_child(_oven_liner)
+		_oven_liner.position = Vector3(0.0, 0.27, 0.02)
 
 
 func _knob_power(knob: Knob) -> float:
@@ -210,7 +222,7 @@ func _on_oven_dial(_steps: int) -> void:
 		oven_on = next_on
 		Sounds.play("stove_ignite" if oven_on else "knob_click", _oven_liner.global_position, 0.8)
 	_oven_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if oven_on else BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	_oven_mat.albedo_color = Color(1.0, 0.52, 0.16) if oven_on else Color(0.14, 0.14, 0.16)
+	_oven_mat.albedo_color = Color(1.0, 0.52, 0.16) if oven_on else ELEMENT_COLD
 	_refresh_oven_glow()
 	_update_active_state()
 
@@ -237,7 +249,7 @@ func flame_points() -> Array[Vector3]:
 
 
 func _update_active_state() -> void:
-	var active := _any_burner_lit() or oven_on
+	var active := _any_burner_lit() or oven_on or oven_heat > 0.0
 	if _any_burner_lit():
 		var hottest := 0.0
 		for v in burner_levels:
@@ -302,16 +314,9 @@ func _physics_process(dt: float) -> void:
 
 		# 3. Scorch flammable loose props left on a lit burner!
 		for h in get_tree().get_nodes_in_group(Holdable.GROUP):
-			if not (h is Carried):
+			if not (h is Carried and _burns(h)):
 				continue
 			var c := h as Carried
-			var mat_name := ""
-			for k: String in Matter.KINDS:
-				if Matter.KINDS[k] == c.kind:
-					mat_name = k
-					break
-			if not mat_name in Fire.FLAMMABLE_KINDS:
-				continue
 			var c_pos := c.body.global_transform * c.box.get_center()
 			if Vector2(c_pos.x - b_pos.x, c_pos.z - b_pos.z).length() < PROP_RADIUS and c_pos.y >= b_pos.y - 0.03 and c_pos.y <= b_pos.y + 0.18:
 				var charred := Fire.scorch_carried(c, dt * 0.42 * lvl)
@@ -319,15 +324,30 @@ func _physics_process(dt: float) -> void:
 					_scorch_cd = 0.22
 					Fire.spawn_puff(self, b_pos + Vector3(0, 0.07, 0), Color(0.28, 0.27, 0.29), 0.032, 0.36, 1.1)
 
-	# 4. Oven cavity baking: props shut inside a lit oven toast/scorch gently too!
-	if oven_on:
-		var cav := _oven_liner.global_position
-		for h in get_tree().get_nodes_in_group(Holdable.GROUP):
-			if h is Carried:
-				var c := h as Carried
-				var cp := c.body.global_position
-				if absf(cp.x - cav.x) < 0.26 and absf(cp.y - cav.y) < 0.20 and absf(cp.z - cav.z) < 0.22:
-					Fire.scorch_carried(c, dt * 0.18)
+	# 4. The oven: it warms up while on and cools once off, and what is inside gets as hot as it is.
+	oven_heat = move_toward(oven_heat, 1.0 if oven_on else 0.0, dt / (OVEN_WARMS if oven_on else OVEN_COOLS))
+	if oven_heat > 0.0:
+		var element := _oven_liner.global_position
+		for v_node in get_tree().get_nodes_in_group(Vessel.GROUP):
+			var v := v_node as Vessel
+			if v.water > 0.01 and in_oven(v.global_position):
+				var temp := clampf(float(v.get_meta("water_temp", 0.0)) + dt * 0.3 * oven_heat, 0.0, 1.0)
+				v.set_meta("water_temp", temp)
+				if temp >= 0.75:
+					any_boiling = true
+					if _steam_cd <= 0.0:
+						_steam_cd = 0.16
+						Fire.spawn_puff(self, v.global_position + Vector3(0, 0.08, 0), Color(0.95, 0.97, 1.0), 0.030, 0.2, 1.05, false)
+		if oven_heat > OVEN_SCORCHES:
+			for h in get_tree().get_nodes_in_group(Holdable.GROUP):
+				if h is Carried and _burns(h) and in_oven(h.body.global_transform * h.box.get_center()):
+					Fire.scorch_carried(h, dt * 0.18 * oven_heat)
+			for hand: XRController3D in app.hands:   # a hand laid on the hot element
+				var tip := Hands.fingertip(hand) - element
+				if absf(tip.x) < OVEN_HALF.x and absf(tip.z) < OVEN_HALF.z and absf(tip.y) < 0.05:
+					app.player.singe_hand(hand, dt, oven_heat)
+	elif not oven_on and not _any_burner_lit():
+		set_physics_process(false)   # cold again, and everything off
 
 	if any_boiling:
 		if not _boil_loop.playing and _boil_loop.stream != null:
@@ -336,7 +356,22 @@ func _physics_process(dt: float) -> void:
 		_boil_loop.stop()
 
 
+# Whether a point in the world is inside the oven's cavity, which stands on its element.
+func in_oven(at: Vector3) -> bool:
+	var from := at - _oven_liner.global_position - Vector3(0, OVEN_HALF.y, 0)
+	return absf(from.x) < OVEN_HALF.x and absf(from.y) < OVEN_HALF.y and absf(from.z) < OVEN_HALF.z
+
+
+# Whether a loose thing is made of what scorches: paper, wood or cloth.
+func _burns(c: Carried) -> bool:
+	for k: String in Fire.FLAMMABLE_KINDS:
+		if Matter.KINDS.get(k) == c.kind:
+			return true
+	return false
+
+
 func tidy() -> void:
+	oven_heat = 0.0
 	for i in 4:
 		burner_levels[i] = 0.0
 		burner_roots[i].visible = false
@@ -346,7 +381,7 @@ func tidy() -> void:
 	if oven_dial:
 		oven_dial.turn_to(0.0)
 	_oven_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	_oven_mat.albedo_color = Color(0.14, 0.14, 0.16)
+	_oven_mat.albedo_color = ELEMENT_COLD
 	_burn_loop.stop()
 	_boil_loop.stop()
 	var room: Node3D = get_meta("room", null)

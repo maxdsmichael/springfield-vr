@@ -11,11 +11,14 @@ const TOOLS := {"hammer": "metal", "level": "wood", "tape measure": "plastic", "
 
 func run(t: Node) -> void:
 	await _big_door(t)
+	await _driveway(t)
+	await _joined(t)
 	await _house_door(t)
 	await _tools(t)
 	await _level_and_tape(t)
 	await _yard_tools_and_heavy_props(t)
 	await _drill_hose_car_and_vent(t)
+	await _vice_hose_and_drill_fit(t)
 	await _barbecue_and_fireball(t)
 	await _bulb(t)
 
@@ -80,6 +83,7 @@ func _big_door(t: Node) -> void:
 	var view: RoomView = t.app.house.view
 	if tape:
 		var aim: Vector3 = button.part.global_position
+		t.app.player.spawn(Vector3(2, 0, -2), 0.0)   # away from the front yard: with the big door up, the yard is next to the garage
 		await t._frames(2)
 		view.settle()
 		t.check("before the throw, nobody is near the garage, so it rests", not view.on or (not view.awake.has(ROOM) and not tape.can_process() and not button.can_process()))
@@ -102,6 +106,187 @@ func _big_door(t: Node) -> void:
 	await t._frames(3)
 	t.check("tidying shuts the door and stops it", opener.opening == 0.0 and opener.heading == 0 and not opener._hum.playing and opener.door_box().is_equal_approx(shut))
 	opener.seconds = 8.0
+	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
+	await t._frames(3)
+
+
+# The big door leads out onto the driveway (rooms/front-porch). Shut, it stops you and hides the yard
+# from the garage and the garage from the yard. Up, the yard is drawn through the doorway, and the stick
+# walks you out under it, across the apron and down the drive to the level of the lawn. What looking
+# out costs is printed (GARAGE DOOR VIEW).
+func _driveway(t: Node) -> void:
+	var opener: Node = t._behaviour("garage_door (garage door opener)")
+	var view: RoomView = t.app.house.view
+	if opener == null or not view.on or not view.rooms.has("front-porch"):
+		t.check("the garage door leads out to the front yard", false)
+		return
+	t.check("the garage's big doorway leads to the front yard", "front-porch" in view.neighbours(ROOM))
+	var inside := at(4.1, 2.0, 1.6)
+	var outside := at(4.1, -3.0, 1.3)   # on the drive, 3 m out from the door
+	t.check("out on the drive you are in the front yard (%s)" % [view.rooms_at(outside)], view.rooms_at(outside) == ["front-porch"])
+	t.check("and on the apron just outside the door too (%s)" % [view.rooms_at(at(4.1, -0.8, 1.6))], view.rooms_at(at(4.1, -0.8, 1.6)) == ["front-porch"])
+	var camera := Camera3D.new()
+	camera.fov = 90.0
+	t.add_child(camera)
+	camera.make_current()
+	camera.look_at_from_position(inside, outside)
+	await t._frames(3)
+	view.settle()
+	var shut_cost := _drawn(view)
+	t.check("door shut, looking at it from the garage, the yard isn't drawn", not view.drawn.has("room front-porch"))
+	opener.opening = 1.0
+	opener._place()
+	await t._frames(3)
+	view.settle()
+	var open_cost := _drawn(view)
+	t.check("door up, the yard is drawn through the doorway", view.drawn.has("room front-porch"))
+	print("GARAGE DOOR VIEW from the garage, looking out: door shut %d rooms, %d things, %d triangles; door up %d rooms, %d things, %d triangles: the open door adds %d rooms, %d things, %d triangles." % [
+			shut_cost[0], shut_cost[1], shut_cost[2], open_cost[0], open_cost[1], open_cost[2], open_cost[0] - shut_cost[0], open_cost[1] - shut_cost[1], open_cost[2] - shut_cost[2]])
+	camera.look_at_from_position(inside, at(1.0, 5.0, 1.0))
+	await t._frames(3)
+	view.settle()
+	t.check("door up but looking the other way, into the garage, the yard isn't drawn", not view.drawn.has("room front-porch"))
+	camera.look_at_from_position(outside, inside)
+	await t._frames(3)
+	view.settle()
+	var in_cost := _drawn(view)
+	t.check("from the drive, looking in under the open door, the garage is drawn", view.drawn.has("room " + ROOM))
+	opener.tidy()
+	await t._frames(3)
+	view.settle()
+	var out_cost := _drawn(view)
+	t.check("door shut, from the drive the garage isn't drawn, but the door itself is", not view.drawn.has("room " + ROOM) and opener.sections[0].is_visible_in_tree())
+	print("GARAGE DOOR VIEW from the drive, looking in: door shut %d rooms, %d things, %d triangles; door up %d rooms, %d things, %d triangles." % [
+			out_cost[0], out_cost[1], out_cost[2], in_cost[0], in_cost[1], in_cost[2]])
+	t.app.head.make_current()
+	camera.queue_free()
+
+	var body: XRToolsPlayerBody = t.app.player.body
+	var stick: XRToolsMovementProvider = t.Stick.new()
+	body._movement_providers.append(stick)
+	t.app.player.spawn(at(4.1, 1.6, 0.0), PI)   # east of the car, facing the big door
+	await t._frames(30)
+	stick.push = Vector2(0, t.app.player.walker.max_speed)
+	for i in 250:
+		await t.get_tree().physics_frame
+	var stopped := body.global_position
+	t.check("the shut door stops you like a wall (you are at %s)" % stopped, stopped.z < at(0, 0.05, 0).z and stopped.z > at(0, 0.6, 0).z)
+	opener.opening = 1.0
+	opener._place()
+	var on_slope := Vector3.ZERO
+	for i in 1500:
+		await t.get_tree().physics_frame
+		if on_slope == Vector3.ZERO and body.global_position.z > at(0, -3.84, 0).z:   # half way down the slope
+			on_slope = body.global_position
+		if body.global_position.z > at(0, -7.0, 0).z:
+			break
+	var out := body.global_position
+	stick.push = Vector2.ZERO
+	t.check("the apron outside is level with the garage floor, and half way down the slope you are half way down (%.2f m)" % on_slope.y, on_slope.y < -0.1 and on_slope.y > -0.25)
+	t.check("door up, the stick walks you out and down the drive to the level of the lawn (you are at %s)" % out, out.z > at(0, -7.0, 0).z and absf(out.y + 0.34) < 0.04)
+	body._movement_providers.erase(stick)
+	stick.free()
+	opener.tidy()
+	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
+	await t._frames(5)
+
+
+# What the room view has on: rooms, things, and their triangles.
+func _drawn(view: RoomView) -> Array:
+	var things := 0
+	var triangles := 0
+	for n in view._shown.size():
+		var vi: Node = view._nodes[n]
+		if view._shown[n] != 1 or not is_instance_valid(vi):
+			continue
+		things += 1
+		if vi is MeshInstance3D and vi.mesh is ArrayMesh:
+			for s in vi.mesh.get_surface_count():
+				triangles += (vi.mesh.surface_get_array_index_len(s) if vi.mesh.surface_get_array_index_len(s) > 0 else vi.mesh.surface_get_array_len(s)) / 3
+		elif vi is MeshInstance3D and vi.mesh:
+			triangles += vi.mesh.get_faces().size() / 3
+	return [view.drawn.keys().filter(func(k: String) -> bool: return k.begins_with("room ")).size(), things, triangles]
+
+
+# Whether a point is inside a closed mesh: a line from it crosses the surface an odd number of times.
+func _inside(mi: MeshInstance3D, point: Vector3) -> bool:
+	var faces := mi.mesh.get_faces()
+	var from := mi.global_transform.affine_inverse() * point
+	var crossings := 0
+	for i in range(0, faces.size(), 3):
+		if Geometry3D.ray_intersects_triangle(from, Vector3(0.013, 1.0, 0.007), faces[i], faces[i + 1], faces[i + 2]) != null:
+			crossings += 1
+	return crossings % 2 == 1
+
+
+# How things are joined (headset review cards 50 to 56): the tools hang against the pegboard, the saws
+# are solid, the car is a closed body with its steering wheel inside and its lamps its own lenses, and
+# the door button's plate stands proud of the wall.
+func _joined(t: Node) -> void:
+	t.app.house.tidy()
+	await t._frames(3)
+	var room: Node = t.app.house.get_node(ROOM)
+	var board := at(0, 5.818, 0).z   # the pegboard's face
+	for name: String in ["tape measure", "level", "wrench", "small saw", "big saw"]:
+		var thing: Carried = t._holdable("Loose " + name, ROOM)
+		if thing == null:
+			t.check("the %s hangs on the pegboard" % name, false)
+			continue
+		var box: AABB = thing.body.global_transform * thing.box
+		t.check("the %s hangs against the pegboard, not out in front of it (%.0f mm off)" % [name, (box.position.z - board) * 1000], absf(box.position.z - board) < 0.012 and thing.body.freeze)
+	for name: String in ["small saw", "big saw"]:
+		var saw: Carried = t._holdable("Loose " + name, ROOM)
+		if saw:
+			var size: Vector3 = saw.box.size
+			var thin := minf(size.x, minf(size.y, size.z))
+			t.check("the %s is a solid model with a handle (%.0f mm thick, %.2f m long)" % [name, thin * 1000, maxf(size.x, maxf(size.y, size.z))], thin > 0.012 and thin < 0.03)
+
+	var car := room.find_child("marges car", true, false) as MeshInstance3D
+	var car_b: Node = t._behaviour("marges_car (marges car)")
+	var wheel := car.find_child("steering wheel", false, false) as MeshInstance3D
+	t.check("Marge's car has its steering wheel", car_b != null and wheel != null)
+	if car_b and wheel:
+		var out := []
+		for i in 16:   # round the outside of the rim
+			var rim: Vector3 = wheel.global_transform * (Vector3(cos(i * TAU / 16), 0, sin(i * TAU / 16)) * 0.175)
+			if not _inside(car, rim):
+				out.append(rim)
+		t.check("every point of the steering wheel's rim is inside the car's body, behind the windshield (%d of 16 are out: %s)" % [out.size(), out], out.is_empty())
+		t.check("and so are the horn pad and the headlight knob", _inside(car, car_b.horn_button.part.global_position) and _inside(car, car_b.headlight_button.part.global_position))
+		t.check("a point over the bonnet isn't: the body is closed, so inside can be told from outside", not _inside(car, car.to_global(Vector3(-0.44, 1.1, -1.6))) and not _inside(car, car.to_global(Vector3(0, 0.1, 0))))
+		var body_box: AABB = car.global_transform * car.mesh.get_aabb()
+		for lamps: MeshInstance3D in [car_b._tail_lenses, car_b._head_lenses]:
+			t.check("the car's lamps are its own lenses", lamps != null and lamps.get_parent() == car)
+			if lamps:
+				var box: AABB = lamps.global_transform * lamps.mesh.get_aabb()
+				t.check("the %s sit in the body, not out from it (%s)" % [lamps.name, box], body_box.grow(0.002).encloses(box))
+		var was: bool = car_b.headlights_on
+		if not was:
+			car_b.toggle_headlights()
+		t.check("lit, the lenses themselves glow", car_b._tail_lenses.material_override != null and car_b._head_lenses.material_override != null)
+		car_b.toggle_headlights()
+		t.check("off, they are as the car is painted", car_b._tail_lenses.material_override == null)
+		if was:
+			car_b.toggle_headlights()
+
+	var plate := room.find_child("garage door button plate", true, false) as MeshInstance3D
+	t.check("the door button has a plate", plate != null)
+	if plate:
+		var box: AABB = plate.global_transform * plate.mesh.get_aabb()
+		t.check("the plate is a solid box proud of the wall and let into it (%.0f mm out, %.0f mm in)" % [(box.end.x - OFFSET.x) * 1000, (OFFSET.x - box.position.x) * 1000],
+				box.end.x - OFFSET.x > 0.01 and OFFSET.x - box.position.x > 0.001)
+
+	var bench_b: Node = t._behaviour("workbench (workbench)")
+	if bench_b:
+		bench_b.vice_knob.turn_to(TAU)
+		bench_b.vice_knob.turned.emit(1)
+		await t._frames(3)
+		t.check("one turn of the vice's handle winds its jaw half way out (%.3f m)" % bench_b.vice_jaw.offset(), absf(bench_b.vice_jaw.offset() - bench_b.vice_jaw.high / 2) < 0.005)
+		t.check("and the handle rides out with the jaw", bench_b.vice_knob.get_parent().global_position.x < at(4.84, 0, 0).x)
+		bench_b.tidy()
+	var hose_b: Node = t._behaviour("garden_hose (garden hose)")
+	if hose_b:
+		t.check("the hose's tap is turned by its own handle", String(hose_b.spigot_knob.get_parent().name) == "moving hose tap")
 
 
 # The door to the kitchen hallway swings into the garage on its knob and latches again. Opened all the
@@ -173,7 +358,10 @@ func _tools(t: Node) -> void:
 		var now := thing.body.global_transform * thing.box.get_center()
 		t.check("the %s comes away with the hand (%.2f m off the wall)" % [name, (now - grip).length()], (now - grip).length() > 0.25)
 		await t._grip(t.left, false)
-		await t._frames(120)
+		for i in 36:   # two seconds, or up to six for a long thing that lands on its end and topples (a saw)
+			await t._frames(10)
+			if i >= 11 and thing.body.linear_velocity.length() < 0.2:
+				break
 		var rests := thing.body.global_transform * thing.box.get_center()
 		t.check("let go, the %s falls and comes to rest (%.2f m up, %.2f m/s)" % [name, rests.y, thing.body.linear_velocity.length()], rests.y < now.y - 0.3 and thing.body.linear_velocity.length() < 0.2)
 		await t._go(t.left, t.left.global_position + out + Vector3(0, 0.3, 0))
@@ -330,6 +518,8 @@ func _drill_hose_car_and_vent(t: Node) -> void:
 		t.thumbing[t.left] = true
 		await t._frames(3)
 		t.thumbing[t.left] = false
+		var handle: Vector3 = t.left.global_transform.affine_inverse() * drill_c.body.to_global(bench_b.HANDLE_LOCAL)
+		t.check("the drill's handle lies in the fist, beside the palm and not through it (%s from the hand)" % handle, handle.x > 0.03 and handle.length() < 0.07)
 		t.check("tapping the holding hand's thumb button clicks the drill into reverse one-handed",
 				bench_b.direction == -1 and bench_b.direction_toggles == 1)
 		pulled[t.left] = true
@@ -352,7 +542,7 @@ func _drill_hose_car_and_vent(t: Node) -> void:
 				t.left.global_position = screw_pt + Vector3(-0.22, 0.0, 0.0)
 				drill_c.body.global_transform = t.left.global_transform * drill_c._grip
 				await t._frames(2)
-				for step in 44:
+				for step in 90:   # the bit homes in on the screw a little each frame, then turns it out: how long depends on how the drill settles in the hand
 					var cur_tip: Vector3 = drill_c.body.to_global(bench_b.BIT_TIP_LOCAL)
 					t.left.global_position += (vent_b.screws[s_idx].global_position - cur_tip) * 0.65
 					await t._frames(1)
@@ -486,3 +676,146 @@ func _bulb(t: Node) -> void:
 	t.check("pulled, the bulb goes out and the garage goes dark", not lamp.on and paint.albedo_color.v < paint.get_meta("lit").v - 0.1)
 	await t._press(chain)
 	t.check("pulled again, it lights the garage again", lamp.on and paint.albedo_color.is_equal_approx(paint.get_meta("lit")))
+
+
+# The vice grips what is between its jaws until it is unwound. The hose on the wall is the hose: its
+# nozzle comes away and the coil pays out behind it, no water comes until the tap is turned, the
+# stream is one smooth arc that ends where it lands, out on the drive, and hung up it winds back.
+# The drill is felt as its own pieces, hangs on a peg, and its sleeve hides the game's chuck.
+func _vice_hose_and_drill_fit(t: Node) -> void:
+	var bench_b: Node = t._behaviour("workbench (workbench)")
+	var hose_b: Node = t._behaviour("garden_hose (garden hose)")
+	var opener: Node = t._behaviour("garage_door (garage door opener)")
+	var room: Node3D = t.app.house.get_node(ROOM)
+	t.app.house.tidy()
+	await t._frames(2)
+
+	var driver: Carried = t._holdable("Loose screwdriver", ROOM)
+	if bench_b and driver:
+		var knob: Knob = bench_b.vice_knob
+		knob.turn_to(TAU * bench_b.VICE_TURNS)
+		knob.turned.emit(1)
+		await t._frames(2)
+		t.check("two turns open the vice all the way (%.3f m)" % bench_b.vice_jaw.offset(), absf(bench_b.vice_jaw.offset() - bench_b.vice_jaw.high) < 0.001)
+		var gap: Dictionary = bench_b._gap(bench_b.vice_jaw.offset())
+		var grip := driver.body.global_transform * driver.box.get_center()
+		await t._go(t.left, grip + Vector3(-0.2, 0, 0), 8)
+		await t._go(t.left, grip, 6)
+		await t._grip(t.left, true)
+		await t._go(t.left, grip + Vector3(-0.3, 0.1, 0), 8)
+		await t._go(t.left, t.left.global_position + gap.middle - driver.body.global_transform * driver.box.get_center(), 12)
+		await t._frames(4)
+		knob.turn_to(0.0)
+		knob.turned.emit(-1)
+		await t._frames(3)
+		var out: float = bench_b.vice_jaw.offset()
+		t.check("wound in on a screwdriver, the vice grips it: it leaves the hand, and the jaw and the handle stop at it (%.0f mm, %.0f degrees)" % [out * 1000, rad_to_deg(knob.angle)],
+				bench_b.gripped == driver and driver.holder == null and driver.body.freeze and out > 0.004 and out < 0.06 and knob.angle > 0.1)
+		var held := driver.body.global_transform * driver.box.get_center()
+		await t._grip(t.left, false)
+		await t._go(t.left, held + Vector3(-0.2, 0.05, 0), 6)
+		await t._go(t.left, held, 6)
+		await t._grip(t.left, true)
+		await t._go(t.left, held + Vector3(-0.3, 0.1, 0), 8)
+		t.check("a hand cannot pull it out of the shut vice", driver.holder == null and (driver.body.global_transform * driver.box.get_center()).distance_to(held) < 0.002)
+		await t._grip(t.left, false)
+		knob.turn_to(TAU * bench_b.VICE_TURNS)
+		knob.turned.emit(1)
+		await t._frames(2)
+		t.check("unwound, the vice lets it go", bench_b.gripped == null and driver.enabled)
+		await t._go(t.left, held, 6)
+		await t._grip(t.left, true)
+		t.check("and a hand takes it again", driver.holder == t.left)
+		await t._grip(t.left, false)
+		t.app.house.tidy()
+		await t._frames(2)
+
+	var drill_c: Carried = t._holdable("Loose drill", ROOM)
+	var peg := room.find_child("drill peg", true, false) as MeshInstance3D
+	t.check("the drill has a peg to hang on", peg != null)
+	if bench_b and drill_c and peg:
+		t.check("the drill is felt as six pieces, not one lump that fills its crook", drill_c.body.find_children("*", "CollisionShape3D", false, false).size() == 6)
+		var peg_box: AABB = peg.global_transform * peg.mesh.get_aabb()
+		var faces: PackedVector3Array = bench_b.drill_mesh.global_transform * bench_b.drill_mesh.mesh.get_faces()
+		var over := INF   # how far over the peg's top the drill's own mesh is, at its nearest
+		for k in 9:
+			var from := Vector3(lerpf(peg_box.position.x, peg_box.end.x, (k + 0.5) / 9.0), peg_box.end.y, peg_box.get_center().z)
+			for f in range(0, faces.size(), 3):
+				var hit = Geometry3D.ray_intersects_triangle(from, Vector3.UP, faces[f], faces[f + 1], faces[f + 2])
+				if hit != null:
+					over = minf(over, hit.y - from.y)
+		t.check("the drill rests on its peg (%.1f mm over it)" % (over * 1000), over < 0.003)
+		var widest := 0.0
+		for v: Vector3 in bench_b.drill_mesh.mesh.get_faces():
+			if absf(v.y - bench_b.CHUCK_LOCAL.y) < 0.028:
+				widest = maxf(widest, Vector2(v.x - bench_b.CHUCK_LOCAL.x, v.z - bench_b.CHUCK_LOCAL.z).length())
+		t.check("the spinning sleeve holds the whole of the game's chuck inside it (%.1f mm inside 23.4)" % (widest * 1000), widest < 0.027 * cos(PI / 6))
+
+	if hose_b and opener:
+		var nozzle: Carried = hose_b.nozzle
+		var tail := room.find_child("hose tail", true, false) as MeshInstance3D
+		t.check("the hose's nozzle is the one that hangs on the wall", nozzle != null and nozzle == t._holdable("Loose hose nozzle", ROOM))
+		t.check("hung up, all three loops are on the hook and no water runs", hose_b.loops_on_hook() == 3 and hose_b.paid == 0.0 and tail.visible and hose_b.water.flow == 0.0)
+		opener.seconds = 0.3
+		opener.press()
+		await t._frames(30)
+		var home: Vector3 = nozzle.body.global_position
+		await t._go(t.right, home + Vector3(-0.25, 0, 0), 8)
+		await t._go(t.right, home, 6)
+		await t._grip(t.right, true)
+		await t._go(t.right, at(4.4, 1.6, 1.2), 20)
+		await t._frames(4)
+		t.check("taken a metre off, the hose pays out behind the nozzle from the coil (%.2f m out, %d loops left)" % [hose_b.paid, hose_b.loops_on_hook()],
+				nozzle.holder == t.right and hose_b.paid > 1.0 and not tail.visible and hose_b.loops_on_hook() < 3)
+		t.check("with the tap shut no water comes", not hose_b.spraying and hose_b.water.flow == 0.0)
+		t.right.global_basis = Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, deg_to_rad(20.0))   # facing out of the big door, a little up
+		await t._go(t.right, at(4.2, -3.0, 0.9), 40)
+		hose_b.open_spigot(1.0)
+		await t._frames(10)
+		var jet: PackedVector3Array = hose_b.jet
+		t.check("out on the drive with the tap on, it sprays (%.2f m of hose out, %d loops left)" % [hose_b.paid, hose_b.loops_on_hook()], hose_b.spraying and jet.size() > 20 and hose_b.loops_on_hook() < 2)
+		if jet.size() > 2:
+			var bend := 0.0
+			for i in range(2, jet.size()):
+				bend = maxf(bend, rad_to_deg((jet[i - 1] - jet[i - 2]).angle_to(jet[i] - jet[i - 1])))
+			var lands := jet[jet.size() - 1]
+			t.check("the stream is one smooth arc (it bends at most %.1f degrees from one step to the next)" % bend, bend < 6.0)
+			t.check("the water starts where the arc ends: no column stands on the landing (%.0f mm off)" % (hose_b.water.global_position.distance_to(lands) * 1000), hose_b.water.global_position.distance_to(lands) < 0.02)
+			t.check("it lands on the drive, metres from the nozzle (%s)" % lands, lands.z > at(0, -5.0, 0).z and lands.y < 0.1 and lands.distance_to(jet[0]) > 3.0)
+		hose_b.open_spigot(0.0)
+		t.right.global_basis = Basis.IDENTITY
+		await t._go(t.right, at(4.4, 1.6, 1.2), 20)
+		t.right.global_transform = nozzle._home * nozzle._grip.affine_inverse()
+		await t._frames(6)
+		await t._grip(t.right, false)
+		await t._frames(4)
+		t.right.global_transform = Transform3D(Basis.IDENTITY, at(4.0, 1.6, 1.2))
+		t.check("hung up, the hose starts back onto the hook", nozzle.body.freeze and hose_b.paid > 0.5)
+		await t._frames(150)
+		t.check("and winds all the way back: three loops and the tail (%.2f m still out)" % hose_b.paid, hose_b.paid == 0.0 and hose_b.loops_on_hook() == 3 and tail.visible and nozzle.body.global_position.distance_to(home) < 0.01)
+
+		# Carried over the car to its far side, the hose goes round the car, not through it (D11).
+		var car := room.find_child("marges car", false, false) as MeshInstance3D
+		var car_box: AABB = car.global_transform * car.mesh.get_aabb()
+		await t._go(t.right, home + Vector3(-0.25, 0, 0), 8)
+		await t._go(t.right, home, 6)
+		await t._grip(t.right, true)
+		for stop: Vector3 in [at(4.2, 1.4, 1.75), at(2.3, 1.2, 1.8), at(1.0, 1.2, 1.8), at(0.95, 1.2, 1.0)]:
+			await t._go(t.right, stop, 14)
+		await t._frames(6)
+		var inside := 0
+		var lowest := INF
+		var drawn: PackedVector3Array = hose_b._hose.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if hose_b._hose.mesh.get_surface_count() > 0 else PackedVector3Array()
+		for v: Vector3 in drawn:
+			lowest = minf(lowest, v.y)
+			if car_box.grow(-0.01).has_point(v):
+				inside += 1
+		t.check("held on the far side of the car, the hose goes round it: %d of its %d points are inside the car's box, %.2f m out" % [inside, drawn.size(), hose_b.paid],
+				nozzle.holder == t.right and drawn.size() > 100 and inside == 0 and hose_b.paid > 4.0)
+		t.check("and it lies on the floor, not under it (lowest point %.3f m)" % lowest, lowest > -0.005)
+		await t._grip(t.right, false)
+		t.app.house.tidy()
+		await t._frames(4)
+		t.check("tidied from there, the hose is back on its hook", hose_b.paid == 0.0 and hose_b.loops_on_hook() == 3)
+		t.app.house.tidy()
+		await t._frames(4)
