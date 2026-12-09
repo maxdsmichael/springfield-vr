@@ -7,6 +7,8 @@
 #   into a lighter-fluid-soaked hollow kettle barbecue bowl from a safe distance!
 # - Registers in `Fire.GROUP` (`flame_points()`) so touching its flame to soaked BBQ coals, fireplace
 #   logs, or dining-room candlesticks ignites them naturally.
+# - Held within a few centimetres of any solid thing, the flame leaves a small scorch mark on it
+#   (Fire.scorch_mark): never on water, and "Tidy the room" wipes them.
 # - Sleeps (`set_process(false)`) whenever unheld and unlit.
 extends Node3D
 
@@ -203,6 +205,7 @@ func _physics_process(dt: float) -> void:
 	var fwd := side.cross(up).normalized()
 	var stretch := 1.0 + 0.14 * sin(_flicker_t * 2.3)
 	_flame_root.global_transform = Transform3D(Basis(side, up * stretch, fwd), tip)
+	Fire.scorch_mark(prop.get_world_3d(), tip + Vector3(0.0, 0.015, 0.0), carried.body if carried != null else null, dt)
 
 	# Singe the OTHER hand if the player holds their free fingers right in the lighter flame!
 	if app != null and "player" in app and app.player != null:

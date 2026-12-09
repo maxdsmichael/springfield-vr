@@ -7,10 +7,38 @@ extends RefCounted
 const GROUP := "fire_sources"   # nodes providing `flame_points() -> Array[Vector3]`
 const SCORCHED_META := "fire_orig_albedo"
 const FLAMMABLE_KINDS := ["paper", "wood", "cloth"]
+const MARK_REACH := 0.035       # metres: a flame held this near a solid thing leaves a scorch mark on it
+const MARKS := 40               # the most scorch marks in the house: after that the oldest is used again
+const MARK_SIZE := 0.032        # metres across, once the flame has been held there a moment
+const MARK_SMALL := 0.35        # of that: a mark when it is first made, and the smallest there is
+const MARK_APART := 0.02        # metres: a flame this far from every mark on the thing starts a new one
+const MARK_GROWS := 0.5         # seconds a flame is held still for its mark to grow to full size
+# A scorch mark is drawn like the rest of the house (docs/style.md): one flat colour inside an ink line.
+# It is a little nearer the eye than the surface it lies on, as the edge lines are (shaders/line.gdshader).
+const MARK_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+uniform vec3 ink : source_color = vec3(0.102, 0.063, 0.063);
+uniform vec3 soot : source_color = vec3(0.24, 0.17, 0.13);
+void vertex() {
+	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	v.xyz -= normalize(v.xyz) * 0.002;
+	POSITION = PROJECTION_MATRIX * v;
+}
+void fragment() {
+	ALBEDO = mix(ink, soot, step(0.5, UV.x));
+}
+"""
 
 static var _puff_mesh: SphereMesh
 static var _flame_mesh: PrismMesh
 static var hood_suction_at := Vector3.INF   # set by range_hood.gd while its exhaust fan runs
+static var marks := []          # the scorch marks (MeshInstance3D), oldest first. One may have gone with what it was on
+static var _marks_made := 0
+static var mark_looks := 0     # how often the physics has been asked what a flame is near: no flame lit, it stands still
+static var _mark_mesh: ArrayMesh
+static var _mark_paint: ShaderMaterial
+static var _mark_probe: PhysicsShapeQueryParameters3D
 
 
 static func _ensure_meshes() -> void:
@@ -90,7 +118,185 @@ static func scorch_carried(carried: Carried, delta_amount: float) -> float:
 	return next
 
 
+# A live flame at `flame`, in the world, held within MARK_REACH of any solid thing, leaves a small scorch
+# mark there: on walls and furniture, on doors and drawers, on loose things. Never on water (a puddle, or
+# what a cup or a sink holds), on cloth, or on `own` (the body of the lighter itself). The mark is hung on
+# what it marks, so it goes with a door that swings or a thing that is carried off. Held still, it grows;
+# moved along, the flame leaves a trail. "Tidy the room" wipes them all (restore_all_scorched).
+#
+# The physics says which thing is near; the mark goes on what is drawn of it (`_drawn`), because a
+# thing's shape for the physics is often a box or a hull round it, and a mark laid on that would hang in
+# the air. No drawn face within reach, or none wide enough for the smallest mark: no mark.
+#
+# What burns calls this each physics frame while it burns, so an unlit flame costs nothing: one question
+# to the physics (what is within reach of this point?), a ray or two at the meshes of that one thing, and
+# now and then a small flat mesh.
+static func scorch_mark(world: World3D, flame: Vector3, own: CollisionObject3D = null, dt := 1.0 / 72.0) -> MeshInstance3D:
+	if _mark_probe == null:
+		_mark_probe = PhysicsShapeQueryParameters3D.new()
+		_mark_probe.shape = SphereShape3D.new()
+		_mark_probe.shape.radius = MARK_REACH
+		_mark_probe.collision_mask = Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING | Layers.HINGED
+	_mark_probe.transform = Transform3D(Basis.IDENTITY, flame)
+	var skip: Array[RID] = []
+	if own != null:
+		skip.append(own.get_rid())
+	_mark_probe.exclude = skip
+	mark_looks += 1
+	var touch := world.direct_space_state.get_rest_info(_mark_probe)
+	if touch.is_empty():
+		return null
+	var solid := instance_from_id(touch.collider_id) as Node
+	var thing: Node3D = null   # what is seen of the thing
+	if solid.has_meta("holdable"):
+		thing = (solid.get_meta("holdable") as Holdable).seen()
+	elif solid.has_meta("prop"):
+		thing = solid.get_meta("prop")
+	if thing == null or solid is SoftBody3D:
+		return null
+	var face := _drawn(thing, flame, [(touch.point as Vector3) - flame, -(touch.normal as Vector3)])
+	if face.is_empty():
+		return null
+	var on: MeshInstance3D = face.on   # the mesh the flame is at: the mark is hung on it
+	var at: Vector3 = face.at
+	var out: Vector3 = face.out
+	for old in marks:   # still at a mark, or back at one: it grows, and no second one is laid over it
+		if is_instance_valid(old) and old.get_parent() == on and old.global_position.distance_to(at) < MARK_APART:
+			old.scale = (old.scale + Vector3.ONE * dt / MARK_GROWS).min(Vector3.ONE * old.get_meta("full", 1.0))
+			return old
+	if _on_water(on.get_tree(), at):
+		return null
+	var side := out.cross(Vector3.UP if absf(out.y) < 0.9 else Vector3.RIGHT).normalized()
+	var turned := Basis(side, out.cross(side), out) * Basis(Vector3.BACK, randf() * TAU)   # at random, so no two look stamped
+	# As big as the face has room for: at an edge, or on a small thing, a full mark would stick out into the air.
+	var full := 0.0
+	for size: float in [1.0, 0.6, MARK_SMALL]:
+		if full == 0.0 and _lies_on(on, Transform3D(turned, at), MARK_SIZE / 2.0 * size):
+			full = size
+	if full == 0.0:
+		return null
+	var mark = null
+	if marks.size() >= MARKS:   # the oldest is used again
+		mark = marks.pop_front()
+		if is_instance_valid(mark):
+			mark.get_parent().remove_child(mark)
+	if not is_instance_valid(mark):
+		mark = MeshInstance3D.new()
+		mark.name = "scorch mark"
+		mark.mesh = _mark_shape()
+		mark.material_override = _mark_paint
+		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	on.add_child(mark)
+	# Each a hair further off the surface than the one before: marks in a trail overlap, and two flat
+	# things in one place would flicker.
+	_marks_made += 1
+	mark.global_transform = Transform3D(turned, at + out * (0.0003 + 0.00002 * (_marks_made % MARKS)))
+	mark.scale = Vector3.ONE * MARK_SMALL
+	mark.set_meta("full", full)
+	marks.append(mark)
+	return mark
+
+
+# What is drawn of `thing` (its own mesh and the meshes under it that are seen, not their outlines)
+# along the first of the `ways` from `flame` that meets any within MARK_REACH: {on: the mesh, at: the
+# point, out: the way its face looks there, toward the flame}, in the world. Empty if none does. A hidden
+# stand-in (the box under the piano's keys) has nothing drawn, so it takes no mark.
+static func _drawn(thing: Node3D, flame: Vector3, ways: Array) -> Dictionary:
+	var meshes := thing.find_children("*", "MeshInstance3D", true, false)
+	meshes.append(thing)
+	for way: Vector3 in ways:
+		if way.length() < 0.0005:
+			continue
+		var best := {}
+		var nearest := MARK_REACH
+		for mi in meshes:
+			if not mi is MeshInstance3D or mi.mesh == null or not mi.is_visible_in_tree() or String(mi.name).begins_with("Ink") or mi.name == &"scorch mark":
+				continue
+			var to_mesh: Transform3D = mi.global_transform.affine_inverse()
+			var faces: TriangleMesh = mi.mesh.generate_triangle_mesh()   # the mesh keeps it: made once
+			var hit: Dictionary = faces.intersect_segment(to_mesh * flame, to_mesh * (flame + way.normalized() * MARK_REACH)) if faces else {}
+			if hit.is_empty():
+				continue
+			var at: Vector3 = mi.global_transform * (hit.position as Vector3)
+			if flame.distance_to(at) < nearest:
+				nearest = flame.distance_to(at)
+				var out: Vector3 = (to_mesh.basis.transposed() * (hit.normal as Vector3)).normalized()
+				best = {"on": mi, "at": at, "out": out if out.dot(flame - at) >= 0.0 else -out}
+		if not best.is_empty():
+			return best
+	return {}
+
+
+# Whether a mark of this radius, lying at `place` (its z out of the face), has the face of `on` under
+# all of its rim.
+static func _lies_on(on: MeshInstance3D, place: Transform3D, radius: float) -> bool:
+	var to_mesh := on.global_transform.affine_inverse() * place
+	var faces := on.mesh.generate_triangle_mesh()
+	for i in 6:
+		var rim := Vector3(cos(i * TAU / 6.0), sin(i * TAU / 6.0), 0.0) * radius
+		if faces.intersect_segment(to_mesh * (rim + Vector3(0, 0, 0.002)), to_mesh * (rim - Vector3(0, 0, 0.002))).is_empty():
+			return false
+	return true
+
+
+# The one shape of every mark, flat in its own x and y and facing +z: a soot blot with a ragged edge and
+# an ink line round it. UV.x says which is which to the shader.
+static func _mark_shape() -> ArrayMesh:
+	if _mark_mesh != null:
+		return _mark_mesh
+	var verts := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	const POINTS := 14
+	const LINE := 0.0016   # metres: the ink line, about the house's edge lines at arm's length
+	var spoke := func(i: int, inside: float) -> Vector3:   # a point on the ragged edge, or `inside` it by that much
+		var j := i % POINTS
+		var r := MARK_SIZE / 2.0 * (1.0 if j % 2 == 0 else 0.72) * (0.9 + 0.1 * sin(j * 2.4)) - inside
+		return Vector3(cos(j * TAU / POINTS) * r, sin(j * TAU / POINTS) * r, 0.0)
+	for i in POINTS:   # the ink line is a band round the soot, not a blot under it: two flat things in one place would flicker
+		var a_out: Vector3 = spoke.call(i, 0.0)
+		var b_out: Vector3 = spoke.call(i + 1, 0.0)
+		var a_in: Vector3 = spoke.call(i, LINE)
+		var b_in: Vector3 = spoke.call(i + 1, LINE)
+		verts.append_array([a_out, b_out, b_in, a_out, b_in, a_in, Vector3.ZERO, a_in, b_in])
+		for n in 9:
+			uvs.append(Vector2(0.0 if n < 6 else 1.0, 0.0))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	_mark_mesh = ArrayMesh.new()
+	_mark_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_mark_paint = ShaderMaterial.new()
+	_mark_paint.shader = Shader.new()
+	_mark_paint.shader.code = MARK_SHADER
+	return _mark_mesh
+
+
+# Whether a point is on water, by what water shows of itself: a puddle (lib/water.gd, group PUDDLES)
+# lying there, or the water a vessel holds (lib/vessel.gd), at or under its surface.
+static func _on_water(tree: SceneTree, at: Vector3) -> bool:
+	for puddle: Node3D in tree.get_nodes_in_group(Water.PUDDLES):
+		var away := at - puddle.global_position
+		if absf(away.y) < 0.02 and absf(away.x) < puddle.scale.x and absf(away.z) < puddle.scale.z:
+			return true
+	for vessel: Vessel in tree.get_nodes_in_group(Vessel.GROUP):
+		if vessel.water <= 0.0:
+			continue
+		var away := at - vessel.surface()
+		if away.y < 0.005 and away.y > -vessel.deep and Vector2(away.x, away.z).length() < maxf(vessel.mouth.x, vessel.mouth.y):
+			return true
+	return false
+
+
+static func clear_marks() -> void:
+	for mark in marks:
+		if is_instance_valid(mark):
+			mark.queue_free()
+	marks.clear()
+
+
 static func restore_all_scorched(tree: SceneTree) -> void:
+	clear_marks()
 	for h in tree.get_nodes_in_group(Holdable.GROUP):
 		if h is Carried and h.has_meta("scorch_level"):
 			h.set_meta("scorch_level", 0.0)

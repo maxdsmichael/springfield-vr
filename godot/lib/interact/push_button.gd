@@ -9,6 +9,22 @@
 # listens to `pressed`. For a button that stays in (the TV's ON, a toaster's lever), the behaviour
 # sets `stays` while it should be held in.
 #
+# Anything can press it (the rule for everything pressable). A fingertip does, and so does the real
+# shape of any loose thing: a button reads what is on its face, never who or what it is.
+#   - a thing in your hand rests on the face, and the button goes in by as far as your hand pushes on
+#     past where the thing stopped, just as it does for a finger
+#   - a thing that strikes it (thrown, dropped, swung) knocks it home for a moment (struck)
+#   - a press comes at the face from in front. A fingertip that slides in from the side below the
+#     level of the face, or comes up from behind, moves nothing until it has been out in front
+#   - the hand that holds a thing doesn't press that thing's own buttons: the other hand does (a remote).
+#     Nor does a hand that is taking the thing: a fingertip that lands on one of its buttons as the hand
+#     closes on it, or that was lying on one when the thing was passed to the other hand, presses nothing.
+#     So a click by a fingertip on such a button is told a moment later (TAKE_WAIT), and dropped if that
+#     hand has shut on the thing by then
+# Touch points (lib/touch_points.gd: a light switch, a keypad) follow the same rule.
+#
+# A button that is pulled, not pushed (a lamp's chain), is `by_grab`: only a hand that takes it works it.
+#
 # It is not something a hand holds, so it is not a Holdable: the Grabber never sees it.
 class_name PushButton
 extends Node
@@ -26,15 +42,20 @@ const RETURN_SPEED := 1.4    # metres a second: how fast a let-go button springs
 const POINT_START := 0.17    # knuckle this near a button: the finger starts to come out
 const POINT_FULL := 0.11     # and this near: fully pointing
 const POINT_SPEED := 5.0     # how fast the finger comes out (full pose in a fifth of a second)
+const ON_FACE := 0.006       # metres: a loose thing this near its face is resting on it (the physics leaves a hair between)
+const STRUCK_NEAR := 0.02    # metres: a thing that struck this near its face struck it (it has bounced a little by the time we hear)
+const KNOCKED := 0.2         # seconds it stays in when something strikes it
+const TAKE_WAIT := 0.12      # seconds a fingertip's click on a thing you can carry waits to be told: a hand that shuts on the thing meanwhile was taking it
 
 static var hands: Array[XRController3D] = []   # main.gd sets these two
 static var grabber: HandGrabber                # a hand that holds something doesn't point
 static var _pointing := {}                     # hand -> how far its finger has come out to point, 0 to 1
 static var _pose_owner := RefCounted.new()
 static var _fingers_frame := -1
-static var fake_tips := []                     # tests: [[real fingertip, seen fingertip], ...] in place of hands
+static var fake_tips := []                     # tests: [[real fingertip, seen fingertip], ...] in place of hands. A third entry says whose hand it is
 static var _tips := []                         # this frame's fingertips, worked out once for every button (tips())
 static var _tips_frame := -1
+static var _ray: PhysicsRayQueryParameters3D   # asks the physics what loose thing is on a button's face (_thing_on)
 
 var part: Node3D             # what goes in. Default: this node's parent
 var travel := 0.012          # metres it goes in
@@ -43,6 +64,14 @@ var stays := false           # held in, until its behaviour lets it out
 var down := false            # pushed home and not yet let up
 var depth := 0.0             # how far in it is now, metres
 var grip: Holdable           # on a long-travel lever or chain: lets a pinched hand pull it down instead of grabbing the whole appliance
+var by_grab := false         # worked only by a hand that takes it and pulls (its grip): a pull chain. Fingers and things passing move nothing
+var thing: Carried           # the loose thing it rides on (a remote), or null
+var _half := 0.01            # metres: how far its face reaches from its middle, across the way it goes in
+var _spots: Array[Vector3] = [Vector3.ZERO]   # five spots on its face, from its middle, in its parent's frame: where a loose thing is looked for (_thing_on)
+var _armed := {}             # a fingertip (its place in the frame's list) -> it was last seen in front of the face, so it may push
+var _knocked := 0.0          # seconds it still stays in, after something struck it
+var _waiting := -1.0         # seconds until a fingertip's click is told (TAKE_WAIT). Less than 0: none waits
+var _waiting_hand: XRController3D   # whose fingertip clicked it
 var _grip_from := 0.0        # where the pinching hand started along `_into`
 var _grip_depth := 0.0       # how far in the lever already was when pinched
 var _rest: Vector3           # where the part is when out, in its parent's frame
@@ -74,6 +103,19 @@ func build(into: Vector3, how_far := 0.012) -> void:
 			_face = maxf(_face, corner.dot(-_push))
 			across = maxf(across, (corner - _push * corner.dot(_push)).length())
 		radius = clampf(across * 0.85, 0.02, 0.05)
+		_half = across
+		var along_push := (part.basis.inverse() * _push).abs().max_axis_index()   # which of the part's own axes it goes in along
+		for axis in 3:
+			if axis != along_push:
+				for way: float in [-0.5, 0.5]:   # halfway from the middle of the face to each of its edges
+					var spot := box.get_center()
+					spot[axis] += box.size[axis] * 0.5 * way
+					spot = part.basis * spot
+					_spots.append(spot - _push * spot.dot(_push))
+	var above: Node = part
+	while above and thing == null:   # the loose thing it rides on, if any: a remote's button
+		thing = (above.get_meta("carried") if above.has_meta("carried") else Holdable.of(above)) as Carried
+		above = above.get_parent()
 	if travel >= LEVER_TRAVEL:
 		grip = Holdable.new()
 		grip.part = part
@@ -97,6 +139,83 @@ func press(hand: XRController3D = null) -> void:
 	pressed.emit(hand)
 
 
+# Something struck a prop or a loose thing (Holdable.strike tells us, after the prop itself): every button
+# the striker landed on, and that is not down already, is knocked home, and seen to go in for a moment. `by` is the striker's body: a
+# loose thing's real shape is asked (_thing_on). Anything else (a shot) counts where it struck, `at`.
+static func struck(by: Node3D, at: Vector3) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var striker := Holdable.of(by) as Carried
+	for b: PushButton in tree.get_nodes_in_group(GROUP) if tree else []:
+		if b.down or b.part == null or not b.part.is_inside_tree():
+			continue
+		var out := b._out_at()
+		b._into = ((b.part.get_parent() as Node3D).global_basis * b._push).normalized()
+		if striker:
+			if striker == b.thing or not striker.near_to(out, b._half + absf(b._face) + STRUCK_NEAR) or b._thing_on(striker, out, STRUCK_NEAR) < 0.0:
+				continue
+		elif at.distance_to(out - b._into * b._face) > b._half + STRUCK_NEAR:
+			continue
+		b._knocked = KNOCKED
+		b.press(striker.holder if striker else null)
+
+
+# The same rule for a row of keys that are not push buttons (a piano's): where loose things press on it.
+# The keys' tops are a flat strip. `top` has its origin at the front corner of the first key's top, x
+# along the row, y up, z toward the player; the strip is `length` long, `depth` deep, and has `keys` keys.
+# Gives [[who, point], ...] as a row of fingertips: under each key a loose thing in a hand or on the move
+# is over, the underside of the thing's real shape, where it would be in the real hand (Carried.real). So
+# a key goes down by as far as the hand pushes the thing on. `who` is a name, the same from frame to frame.
+static func things_on_keys(top: Transform3D, length: float, depth: float, keys: int) -> Array:
+	var found := []
+	var wide := length / keys
+	for other: Carried in Carried.astir:
+		if not other.near_to(top * Vector3(length * 0.5, 0, -depth * 0.5), Vector2(length, depth).length() * 0.5):
+			continue
+		if _ray == null:
+			_ray = PhysicsRayQueryParameters3D.new()
+			_ray.hit_from_inside = true
+		_ray.collision_mask = other.body.collision_layer
+		_ray.exclude = []
+		var space := other.body.get_world_3d().direct_space_state
+		var middle := top.affine_inverse() * (other.body.global_transform * other.box.get_center())
+		var half := other.box.size.length() * 0.5
+		for k in range(clampi(int((middle.x - half) / wide), 0, keys - 1), clampi(int((middle.x + half) / wide), 0, keys - 1) + 1):
+			for row in 3:   # near the front of the key, its middle, and the back
+				var on := Vector3((k + 0.5) * wide, 0, -depth * (0.2 + 0.3 * row))
+				_ray.from = top * (on + Vector3.DOWN * 0.03)   # from inside the keys, up: what it meets is the thing's underside
+				_ray.to = top * (on + Vector3.UP * 0.03)
+				var met := space.intersect_ray(_ray)
+				if not met.is_empty() and met.collider == other.body:
+					found.append(["thing %d key %d %d" % [other.get_instance_id(), k, row], other.real(met.position)])
+	return found
+
+
+# How far a loose thing's real shape pushes the button in, in metres, or -1 if the thing is not on its
+# face. Rays go from just behind where the face is when fully in, out through the face: what one meets
+# first is the side of the thing that is on the button. A thing resting on the face (within `slack`,
+# since the physics leaves a hair between) pushes it by as far as the hand holding it has gone on.
+func _thing_on(other: Carried, out: Vector3, slack: float) -> float:
+	if _ray == null:
+		_ray = PhysicsRayQueryParameters3D.new()
+		_ray.hit_from_inside = true   # further in than the button goes: fully in
+	_ray.collision_mask = other.body.collision_layer
+	_ray.exclude = [thing.body.get_rid()] if thing else []   # not the thing the button is on
+	var space := part.get_world_3d().direct_space_state
+	var frame := (part.get_parent() as Node3D).global_basis
+	var best := -1.0
+	for spot: Vector3 in _spots:
+		var off := frame * spot
+		_ray.from = out + off - _into * (_face - travel - 0.001)
+		_ray.to = out + off - _into * (_face + slack)
+		var met := space.intersect_ray(_ray)
+		if met.is_empty() or met.collider != other.body:
+			continue
+		var seen: float = (met.position - out).dot(-_into)
+		var real := (other.real(met.position) - out).dot(-_into)
+		best = maxf(best, maxf(maxf(_face - seen, 0.0) + seen - real, 0.0))
+	return best
+
+
 # The fingertips that can press things this frame: [real fingertip, seen fingertip, who], where who is
 # the hand, or "test 0", "test 1"... for a test's fingertips (fake_tips). Worked out once a frame and
 # shared by every button and touch point (lib/touch_points.gd), instead of each one asking the hands.
@@ -106,7 +225,7 @@ static func tips() -> Array:
 		_tips_frame = frame
 		_tips = []
 		for i in fake_tips.size():
-			_tips.append([fake_tips[i][0], fake_tips[i][1], "test %d" % i])
+			_tips.append([fake_tips[i][0], fake_tips[i][1], fake_tips[i][2] if fake_tips[i].size() > 2 else "test %d" % i])
 		for c in hands:
 			if is_instance_valid(c) and c.get_has_tracking_data():
 				_tips.append([Hands.fingertip(c), Hands.seen_bone(c, "Index_Tip"), c])
@@ -127,48 +246,95 @@ func _process(dt: float) -> void:
 				all.append([Hands.real_bone(c, "Thumb_Tip"), Hands.seen_bone(c, "Thumb_Tip"), c])
 	var rest_depth := travel * HELD_IN if stays else 0.0
 	var held_by: XRController3D = grip.holder if grip else null
+	_knocked = maxf(_knocked - dt, 0.0)
+	_settle(dt)
 	# Nothing near and nothing to do: most buttons, most frames. A fingertip further than this can't press it.
+	var near := radius + travel + absf(_face) + REACH + 0.05
 	if held_by == null and is_equal_approx(depth, rest_depth) and not down:
-		var near := radius + travel + absf(_face) + REACH + 0.05
-		if not all.any(func(t: Array) -> bool: return (t[0] as Vector3).distance_squared_to(out) < near * near):
+		if (not all.any(func(t: Array) -> bool: return (t[0] as Vector3).distance_squared_to(out) < near * near)
+				and (Carried.astir.is_empty() or not Carried.astir.keys().any(func(other: Carried) -> bool: return other != thing and other.near_to(out, near)))):
+			_armed.clear()
 			return
+	for i in _armed.keys():   # a fingertip that is no more (a hand lost, a test's taken away) is forgotten
+		if i >= all.size():
+			_armed.erase(i)
 	_into = ((part.get_parent() as Node3D).global_basis * _push).normalized()
 	var deepest := 0.0
 	var presser: XRController3D
 	if held_by:
 		deepest = clampf(_grip_depth + (held_by.global_position.dot(_into) - _grip_from), 0.0, travel)
 		presser = held_by
-	else:
+		_armed.clear()   # the fingers of the hand that pulled it are past its face when it lets go: they push nothing
+		for i in all.size():
+			_armed[i] = false
+	elif not by_grab:
 		# Once a long lever has started moving down, forgive a little sideways drift so the finger doesn't slip off mid-stroke.
 		var keep := radius + (travel * 0.75 if depth > 0.002 and travel >= LEVER_TRAVEL else 0.0)
 		var max_reach := REACH + travel
-		for t: Array in all:
+		for i in all.size():
+			var t: Array = all[i]
 			var c: XRController3D = t[2] if t[2] is XRController3D else null
+			if c and thing and (c == thing.holder or c == thing.second_holder):   # the hand that holds a thing presses none of its buttons,
+				_armed[i] = false   # nor once it has let the thing go, until its fingertip has been out in front of the face
+				continue
 			var tip: Vector3 = t[0] - out
 			var along := tip.dot(-_into)   # how far in front of its middle the real fingertip is
 			if (tip + _into * along).length() > keep:
+				_armed[i] = _face - along + _gap < travel * CLEAR   # beside it: in front of the level of its face, it can still come onto it. Lower, it can only slide in, which is no press
 				continue
 			var seen: float = (t[1] - out).dot(-_into)
 			# Measure how far the seen fingertip sits off the resting face only before the button moves, so depth never feeds back into _gap.
 			if depth < 0.002 and seen - along > 0.002:
 				_gap = lerpf(_gap, clampf(seen - _face, 0.0, 0.02), 0.25)
 			var d := _face - along + _gap
-			if d > deepest and d < max_reach:
+			# A press comes at the face from in front. A fingertip first seen already in the button (a test's,
+			# which jumps there) counts as having come that way; one first seen far behind it does not.
+			if d < travel * CLEAR or not _armed.has(i):
+				_armed[i] = d < max_reach
+			if d > deepest and d < max_reach and _armed[i]:
 				deepest = d
 				presser = c
+		for other: Carried in Carried.astir:   # and the real shape of any loose thing in a hand or on the move
+			if other == thing or not other.near_to(out, near):
+				continue
+			var d := _thing_on(other, out, ON_FACE)
+			if d > deepest and d < max_reach:
+				deepest = d
+				presser = other.holder
 	deepest = minf(deepest, travel)
-	var target := maxf(deepest, rest_depth)
+	var target := maxf(deepest, travel * HELD_IN if _knocked > 0.0 else rest_depth)
 	depth = target if target >= depth else move_toward(depth, target, dt * RETURN_SPEED)
 	part.position = _rest + _push * depth
 	if deepest >= travel * HOME and not down:
-		if presser:
-			Haptics.clack(presser, 0.65)
-		press(presser)
+		if presser and thing and grabber:   # on a thing you can carry: it is told in a moment, unless that hand is taking the thing
+			down = true
+			if not grabber.taking(presser, thing):
+				Haptics.clack(presser, 0.65)
+				_waiting = TAKE_WAIT
+				_waiting_hand = presser
+		else:
+			if presser:
+				Haptics.clack(presser, 0.65)
+			press(presser)
 	elif depth < travel * CLEAR and down:
+		_settle(INF)   # a quick tap: told before it is let up
 		down = false
 		if presser:
 			Haptics.tick(presser, 0.16, 210.0)
 		let_up.emit()
+
+
+# A click that waits (TAKE_WAIT) is told when its wait is over. If the hand that made it has shut on the
+# thing by then (the Grabber says: HandGrabber.taking), it was taking the thing, and the click is dropped.
+func _settle(dt: float) -> void:
+	if _waiting < 0.0:
+		return
+	_waiting -= dt
+	var taking := grabber == null or not is_instance_valid(_waiting_hand) or grabber.taking(_waiting_hand, thing)
+	if taking or _waiting < 0.0:
+		_waiting = -1.0
+		if not taking:
+			pressed.emit(_waiting_hand)
 
 
 # The finger comes out the way a real one does: starting when the knuckle is near a button, fully

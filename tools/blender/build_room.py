@@ -718,6 +718,30 @@ def wall_frames(spec: dict) -> dict:
     }
 
 
+def window_behind(spec: dict, op: dict) -> bool:
+    """Whether a room's own window stands right behind this window in a yard's wall: the two walls back
+    to back and the two holes overlapping. Then they make one hole, clear both ways."""
+    import validate   # plain arithmetic: where an opening is in the house
+    axis, face, b0, b1, z, way = validate.wall_line(spec, op)
+    with open(os.path.join(ROOT, 'house.json'), encoding='utf-8') as f:
+        rooms = json.load(f)['rooms']
+    for room in rooms:
+        try:
+            with open(os.path.join(ROOT, 'rooms', room, 'spec.json'), encoding='utf-8') as f:
+                other = json.load(f)
+        except OSError:
+            continue
+        for q in other['openings'] if 'outdoors' not in other else []:
+            if q['type'] != 'window':
+                continue
+            axis2, face2, c0, c1, z2, way2 = validate.wall_line(other, q)
+            apart = (face2 - face) * way - spec['wall_thickness'] - other['wall_thickness']
+            if (axis2 == axis and way2 == -way and abs(apart) < 0.02 and min(b1, c1) > max(b0, c0)
+                    and min(z + op['sill'] + op['height'], z2 + q['sill'] + q['height']) > max(z + op['sill'], z2 + q['sill'])):
+                return True
+    return False
+
+
 def build_shell(scene, spec: dict, report: dict) -> None:
     width, depth = spec['size']
     height, thick = spec['ceiling'], spec['wall_thickness']
@@ -752,12 +776,15 @@ def build_shell(scene, spec: dict, report: dict) -> None:
         no_skirting = []
         for op in (o for o in spec['openings'] if o['wall'] == wall):
             a0, a1 = op['from'], op['from'] + op['width']
-            if op['type'] == 'window' and outdoors:   # the house's window seen from outside: glass the colour of the sky, in a white frame
+            if op['type'] == 'window' and outdoors:   # the house's window seen from outside: a hole in a white frame
                 z0, z1 = op['sill'], op['sill'] + op['height']
+                # Where a room's own window stands right behind it, the two holes make one and nothing stands
+                # in it: the glass is clear both ways. From outside you see into the room (godot/lib/room_view.gd
+                # draws it), and from inside you see the yard. Where none does (a wall set back from the house
+                # front), there is no room to see just behind: glass the colour of the sky, at the back of the hole.
                 cutters = [on_wall('cut', wall, a0, a1, z0, z1, -0.05, thick + 0.05, M['wall'])]
-                # The glass is at the back of the hole, where the room behind's own wall begins. From inside,
-                # it is the same flat sky that room's own window shows (its sky panel), so nothing changes there.
-                on_wall('glass ' + op['name'], wall, a0, a1, z0, z1, thick - 0.02, thick - 0.01, M['sky'], 'sky')
+                if not window_behind(spec, op):
+                    on_wall('glass ' + op['name'], wall, a0, a1, z0, z1, thick - 0.02, thick - 0.01, M['sky'], 'sky')
                 for part, (b0, b1, c0, c1) in (('left', (a0 - 0.08, a0, z0, z1)), ('right', (a1, a1 + 0.08, z0, z1)),
                                                ('top', (a0 - 0.08, a1 + 0.08, z1, z1 + 0.08)), ('sill', (a0 - 0.12, a1 + 0.12, z0 - 0.06, z0))):
                     on_wall('%s frame %s' % (op['name'], part), wall, b0, b1, c0, c1, -0.05 if part == 'sill' else -0.025, 0.0, M['trim'], 'trim')

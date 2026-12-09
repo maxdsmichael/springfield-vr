@@ -2,9 +2,13 @@
 #
 # How it feels: pick it up like anything loose (it is a Carried thing). Press its buttons with a
 # fingertip of your other hand: each is a shared PushButton riding on it, so your finger points by itself
-# as it comes near, the button goes in, and it clicks. Pull the trigger of the hand that holds it and
-# that presses the first button (power), as pointing a remote and pressing does. A hand that took it by
-# the trigger alone has to let the trigger go once first, so taking it never presses anything.
+# as it comes near, the button goes in, and it clicks. The hand that holds it never presses its buttons
+# with a finger, and a finger that slides over a button from the side doesn't either (PushButton), so
+# taking it, holding it and passing it from hand to hand press nothing.
+#
+# Pull the trigger of the hand that holds it and that presses the first button (power), as pointing a
+# remote and pressing does. Only a pull that starts once the remote has been in that hand a moment
+# counts: a hand closing on it shuts its grip and then its trigger, and that is taking it, not pressing.
 #
 # It says which button with `pressed`. What a press does is up to whoever made it (behaviours/tv.gd).
 #
@@ -21,13 +25,16 @@ signal pressed(key: String)
 
 const BUTTON := Vector3(0.014, 0.005, 0.012)   # long, tall, wide
 const TRAVEL := 0.003
-const REACH := 0.013        # a fingertip this near a button's middle presses it: no nearer the next one
+const REACH := 0.008        # a fingertip this near a button's middle presses it: on the button itself, no wider
+const SETTLE := 0.4         # seconds in a hand before that hand's trigger can press: closing on it is not a press
 const INK := Color(0.1, 0.06, 0.06)
 
 var carried: Carried
 var buttons := {}           # name -> PushButton
 var _first := ""            # the trigger presses this one
 var _trigger_was := true    # the trigger, last frame; true until the hand that holds it has let it go
+var _hand: XRController3D   # the hand that has it,
+var _in_hand := 0.0         # and for how long, in seconds
 
 
 static func make(thing: Carried, layout: Array, house: House) -> RemoteControl:
@@ -78,10 +85,15 @@ func _press(key: String) -> void:
 	pressed.emit(key)
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	var hand := carried.holder
+	if hand != _hand:   # taken, or passed to the other hand: that hand's trigger must be let go first
+		_hand = hand
+		_in_hand = 0.0
+		_trigger_was = true
+	_in_hand += dt
 	var pulling := hand != null and PushButton.grabber != null and PushButton.grabber.pulling_trigger(hand)
-	if pulling and not _trigger_was:
+	if pulling and not _trigger_was and _in_hand > SETTLE:
 		Hands.buzz(hand, 0.4, 0.04)
 		_press(_first)
 	_trigger_was = pulling or hand == null

@@ -8,6 +8,8 @@
 # - Flammable loose props (cereal box, comic book, sheet music, wood blocks) left on a lit burner smoke and scorch.
 # - Back dial ("moving stove dial 5") switches on the warm amber oven cavity light & heat; opening
 #   "moving oven door" spills warm orange light across a dark kitchen and reveals the sliding oven rack.
+# - Each burner is a seat (Carried.add_seat): a pot, a pan or anything else set down on it is stood level
+#   on the grate and stays there, instead of rocking on the grate's bars and tipping over.
 # - Sleeps completely (`set_process(false)`) whenever all burners and the oven are off.
 extends Node3D
 
@@ -21,6 +23,7 @@ const BURNER_OFFSETS := [
 const PETALS := 10
 const HAND_RADIUS := 0.115
 const PROP_RADIUS := 0.15
+const SEAT_ACROSS := 0.14   # metres from a burner's middle to the middle of a thing's box: set down this near, it is on that burner (a pan's handle puts its box's middle well off the pan's)
 
 var app: Node
 var prop: Node3D
@@ -50,6 +53,7 @@ func setup(p: Node3D, main: Node) -> void:
 		dials.append(knob)
 		var root := _build_burner_crown(BURNER_OFFSETS[i])
 		burner_roots.append(root)
+		Carried.add_seat(prop, BURNER_OFFSETS[i], SEAT_ACROSS)
 		if knob:
 			knob.turned.connect(_on_burner_dial.bind(i))
 

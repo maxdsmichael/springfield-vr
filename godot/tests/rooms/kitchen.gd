@@ -356,7 +356,7 @@ func run(t: Node) -> void:
 	await t._frames(5)
 	t.check("tidying the kitchen restores every broken bottle, clears puddles and resets the microwave",
 			t.get_tree().get_nodes_in_group(Water.PUDDLES).is_empty()
-			and (mw == null or (not mw.running and mw.readout.text == "12:00"))
+			and (mw == null or (not mw.running and mw.readout.text == House.time_text(t.app.house.time_dict())))
 			and (fridge_beh == null or fridge_beh.bottles.all(func(b: Bottle) -> bool: return b.sealed and not b.jagged and not b.carried.broken and absf(b.vessel.water - Bottle.CAPACITY) < 0.001)))
 	t.get_tree().node_added.disconnect(listen)
 

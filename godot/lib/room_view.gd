@@ -13,6 +13,10 @@
 # out beyond its wall, is drawn too. Only the part of the box past the wall is measured. The view does not go on into those rooms through their own
 # windows: each window has a sky panel just outside it, so you can't see in.
 #
+# From a yard (the front porch) you do see in: the house's windows there are clear holes. Each window
+# that opens on the yard the eye is in, and is in view, draws its room, and the view goes on from
+# there narrowed to the window, as through a doorway. Windows out of view draw nothing.
+#
 # When the view changes, what comes into view is drawn that same frame. What goes out of view stays
 # drawn for half a second, then is put away a few hundred things a frame. So one big change does not
 # make one slow frame, and a head moving back and forth at the edge of a doorway costs nothing. In the
@@ -60,6 +64,7 @@ var drawn := {}             # what was drawn last frame: room name -> true for a
 var awake := {}             # room name -> true while its things are working
 var _of := {}               # room name -> indices of its portals
 var _windows_of := {}       # room name -> indices of its windows
+var _windows_into := {}     # yard name -> indices of the other rooms' windows that open on it: from the yard you see in through them
 var _outer := {}            # room name -> its box with its outside walls: what a window can see of it
 var _nodes: Array[VisualInstance3D] = []   # everything a room draws, each switched on and off by its render layers
 var _layers := PackedInt32Array()          # each one's own layers, to give back when it is drawn
@@ -122,6 +127,11 @@ func begin(layout: Dictionary, main: Node) -> void:
 		var high := Vector2(box.end[across.x], box.end[across.y]) + Vector2.ONE * EYES
 		_windows_of[w.room].append(windows.size())
 		windows.append({"room": w.room, "corners": _corners(box), "axis": axis, "out": out, "face": face, "across": across, "low": low, "high": high})
+		var outside := box.get_center()   # the middle of its outside face: in a yard's box, or a wall's thickness short of it
+		outside[axis] = face
+		for yard: String in layout.get("yards", {}):
+			if yard != w.room and rooms.has(yard) and rooms[yard].grow(WALLS).has_point(outside):
+				_windows_into[yard] = _windows_into.get(yard, []) + [windows.size() - 1]
 	_sort_nodes()
 	on = true
 
@@ -277,6 +287,8 @@ func look(camera: Camera3D) -> void:
 		_seen[room] = true
 	for room: String in start:
 		_look_through(room, whole, -1, 0, to_view)
+		for i: int in _windows_into.get(room, []):
+			_look_in(i, whole, to_view)
 
 
 func _look_through(room: String, view: Rect2, came: int, deep: int, to_view: Transform3D) -> void:
@@ -304,6 +316,25 @@ func _look_through(room: String, view: Rect2, came: int, deep: int, to_view: Tra
 		var through := _through(windows[i].corners, view, to_view)
 		if through.size.x >= 0.0:
 			_look_out(i, through, to_view)
+
+
+# In through a window, from the yard it opens on: its room is drawn, and the view goes on from there,
+# narrowed to the window, through that room's own openings.
+func _look_in(i: int, view: Rect2, to_view: Transform3D) -> void:
+	var window: Dictionary = windows[i]
+	if (_eye[window.axis] - window.face) * window.out <= 0.0:   # the eye is not out in front of its wall
+		return
+	var through := _through(window.corners, view, to_view)
+	if through.size.x < 0.0:   # not in view
+		return
+	_seen[window.room] = true
+	var tried: Array = _explored.get(window.room, [])
+	if tried.any(func(r: Rect2) -> bool: return r.encloses(through)):   # seen through as much already
+		return
+	tried.append(through)
+	_explored[window.room] = tried
+	_explored["window %d" % i] = [view]   # the eye is out here already: no looking back out through it
+	_look_through(window.room, through, -1, 1, to_view)
 
 
 # Out through a window: the rooms whose outside walls are in this view, out beyond the window's wall,

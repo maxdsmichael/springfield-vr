@@ -30,6 +30,10 @@ SLICE_NEEDS = {
     'audio': {'tv-room', 'kitchen'},
     'door-hands': {'garage', 'kitchen-hallway', 'barts-room', 'upstairs-hall'},
     'menu': {'tv-room', 'kitchen'},
+    'walk-cost': {'living-room', 'front-hall', 'tv-room'},
+    'house-time': {'kitchen', 'living-room', 'parents-bedroom'},
+    'scorch': {'living-room'},
+    'outlines': set(),
 }
 
 
