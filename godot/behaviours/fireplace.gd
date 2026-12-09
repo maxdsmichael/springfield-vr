@@ -2,7 +2,7 @@
 # Attached to `fireplace tools` in `living-room/spec.json` so `fireplace` keeps `mantel_clock`.
 #
 # - Places 3 split oak logs on iron andirons inside the living-room fireplace firebox.
-# - Touching the logs with any `Fire.GROUP` flame (`grill_lighter`, lit dining candlestick) ignites
+# - Applying the lighter to fueled logs ignites
 #   dancing cel-shaded hearth flames, loops `fire_crackle`, and bathes the living room in warm amber
 #   firelight (`house.set_glow(room, "fireplace", ...)`).
 # - Poking the burning logs with the loose `poker` iron showers bright orange ember sparks with a crisp
@@ -11,6 +11,7 @@
 extends Node3D
 
 const HEARTH_ROOM_POS := Vector3(0.30, 0.11, -2.38)   # room x=0.30, y=2.38, z=0.11 in room-local Godot space
+const IGNITION_FUEL := 0.01
 
 var app: Node
 var prop: Node3D
@@ -45,6 +46,8 @@ func setup(p: Node3D, main: Node) -> void:
 
 	_crackle = AudioStreamPlayer3D.new()
 	_crackle.stream = Sounds.stream("fire_crackle")
+	if _crackle.stream is AudioStreamWAV:
+		_crackle.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	_crackle.unit_size = 1.5
 	_crackle.max_distance = 9.0
 	_crackle.volume_db = -6.0
@@ -126,7 +129,7 @@ func add_lighter_fluid(amount: float) -> void:
 
 
 func ignite() -> void:
-	if lit:
+	if lit or fluid_litres < IGNITION_FUEL:
 		return
 	lit = true
 	fluid_litres = 0.0
@@ -148,8 +151,8 @@ func _update_glow() -> void:
 func _physics_process(dt: float) -> void:
 	var c := coals_world()
 	if not lit:
-		if get_tree().get_nodes_in_group(Fire.GROUP).size() > 1:
-			if Fire.any_flame_near(get_tree(), c + Vector3(0.02, 0.10, 0.0), 0.25, self):
+		if fluid_litres >= IGNITION_FUEL:
+			if Fire.any_flame_near(get_tree(), c + Vector3(0.02, 0.10, 0.0), 0.25, self, &"hearth_lighters"):
 				ignite()
 		return
 

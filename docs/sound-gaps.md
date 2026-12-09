@@ -1,5 +1,7 @@
 # Sounds that still need a real recording
 
+The [sound audit](sound-audit.md) has the complete current inventory and the headset review's sourcing list.
+
 Most of the house's sounds are now real recordings from Kenney's free packs ([godot/sounds/CREDITS.md](../godot/sounds/CREDITS.md)). These are still made from scratch, because Kenney has nothing like them. Each needs a recording that is **CC0** (best) or **CC BY** (then the maker is credited in [CREDITS.md](../CREDITS.md)). Nothing from the show or the game.
 
 [freesound.org](https://freesound.org) has most of these. Sign in, search for the words given, and in the filters on the left tick **Creative Commons 0** under "License". Prefer a clean, close, dry recording (no music, no talking, no echoey room) that is longer than needed: we cut it.
@@ -14,7 +16,6 @@ When one is found, it goes in as `godot/sounds/<name>.ogg` (or, for the two that
 | `duck_plop` | A small toy dropped into a bath: a light plop and splash | 0.2 to 0.4 s | `small object water plop` |
 | `washer_run` | A top-loading washer agitating: a motor hum with the water sloshing back and forth. It plays for about 6 s and stops when the lid opens | about 6 s | `washing machine agitate top loader` |
 | `dryer_run` | A tumble dryer running: a motor hum with clothes thudding softly round the drum | about 6 s | `clothes dryer tumbling` |
-| `garage_door_hum` | A garage door opener running: a motor droning with the chain rattling along its rail. It loops, so a steady middle part, and it must stay a `.wav` | about 1 to 2 s that loops cleanly | `garage door opener motor` |
 | `skateboard_roll` | Urethane skateboard wheels rolling on a floor: a steady rumble with small clicks at the seams. It is played over and over while the board rolls | about 1 s | `skateboard rolling` |
 | `pacifier_squeak` | A small rubber toy squeezed: a short squeak | 0.2 to 0.3 s | `squeaky toy squeeze` |
 | `paper_tear` | A sheet of toilet paper torn off along its perforation: a short, soft rip | about 0.3 s | `toilet paper tear` |
@@ -36,4 +37,4 @@ that script, delete its `.wav`, and move its row in `godot/sounds/CREDITS.md` to
 | `chandelier_jingle`, `chandelier_jingle_take2`, and the glass in `mirror_cabinet_shut` and `hutch_glass_shut` | Interface Sounds' `glass_` chimes, nearly pure tones: perhaps made rather than recorded | Crystal drops knocking together; bottles chinking in a cabinet; a glass door pane rattling as it shuts | `crystal chandelier tinkle`, `glass bottles clink` |
 | `spin_click`, `dimmer_click`, `mantel_clock_tick`, `laundry_drum` | Real recordings, but all cut from one door latch's clacks (RPG Audio `metalClick` and `metalLatch`) | A ratchet's tick, a dimmer's soft detent, a mantel clock's tick and tock, a washer drum's tick | `ratchet click`, `clock tick tock`, `dimmer switch` |
 
-The piano is no longer a gap: its notes are a real grand piano, the Salamander Grand Piano (CC BY 3.0), cut by `tools/salamander_notes.py`. The phone's tones, the TV's static, the alarm clock's beep, the laundry buzzer, the music box and the xylophone are made on purpose: those are electronic or nearly pure tones in real life too.
+The playable piano uses a real Kawai upright with soft and hard layers. The [recording credits](../godot/sounds/CREDITS.md) also document the new garage opener, drill, dishwasher, refrigerator and boiling sounds. The phone's tones, the TV's static, the alarm clock's beep and the laundry buzzer are synthesized on purpose.

@@ -46,7 +46,9 @@ const NOTE_STEP := 3
 const NOTE_NAMES := ["c", "cs", "d", "ds", "e", "f", "fs", "g", "gs", "a", "as", "b"]
 const RESTRIKE_FADE := 0.08       # seconds: a key struck again while its note rings fades the old note out this fast
 const DAMP := 0.3                 # seconds: a key let up has its damper fall on the string, and its note dies away this fast
-const BUS := "Piano room"         # the notes go through a small room's echo, as an upright in a carpeted living room
+const BUS := "Piano room"
+const SOFT_SPEED := 0.05          # metres per second into a key
+const HARD_SPEED := 1.4
 
 var app: Node
 var prop: Node3D
@@ -73,12 +75,23 @@ var _line_other := PackedFloat32Array()   # each corner's other end, and which s
 var _line_starts: Array[int] = [] # where each key's line corners start
 var _line_arrays := []
 var _held := {}                   # a fingertip (its hand, or a test's tip) -> the key it holds down
+var _previous_tips := {}
 var _pointing := {}               # hand -> true while its finger points over the keys
 var last_note := -1              # the MIDI note last played, for the room's test
 var _ringing := {}                # key -> the player still sounding its last note
 var _falling := false
 var _fall_speed := 0.0
 var _slam := 0.0                  # how fast the lid was falling when it shut
+var _folio: MeshInstance3D
+var _leaf: MeshInstance3D
+var _leaf_grip: Holdable
+var _leaf_rest: Transform3D
+var _leaf_edge: Vector3
+var _leaf_pivot: Vector3
+var _leaf_angle := 0.0
+var _leaf_offset := 0.0
+const FOLIO_AXIS := Vector3(-0.119145, 0.992877, 0.0)
+const FOLIO_SHUT := deg_to_rad(167.0)
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -97,31 +110,64 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		push_error("piano: no \"piano keys\" part")
 		return
 	_build_keys()
+	_folio_setup()
 	_apply_local_sheet_music()
 	print("PIANO %s: %d keys, %.2f m long, lid %s" % [prop.name, midi.size(), length, "found" if lid else "missing"])
 
 
 # Optional local user override: if the player drops their own sheet_music.png into Media.QUEST_DIR or
 # user://, lay it onto the cream paper pages of the piano's sheet music folio.
-func _apply_local_sheet_music() -> void:
-	var room := prop.get_parent()
-	if room == null:
+func _folio_setup() -> void:
+	_folio = prop.get_parent().find_child("sheet music", true, false) as MeshInstance3D
+	if _folio == null:
 		return
-	var folio := room.find_child("sheet music", true, false) as MeshInstance3D
-	if folio == null or folio.mesh == null:
+	_leaf = _folio.find_child("moving folio front", false, false) as MeshInstance3D
+	if _leaf == null:
+		return
+	var carried := _folio.get_meta("carried") as Carried
+	_leaf_rest = _leaf.transform
+	_leaf_pivot = Vector3(-0.003, 0.085, 0.0)
+	var edge := _leaf.mesh.get_aabb()
+	_leaf_edge = Vector3(edge.get_center().x, edge.get_center().y, edge.end.z)
+	_leaf_grip = Holdable.new()
+	_leaf_grip.within = 0.038
+	_leaf_grip.priority = 2
+	_leaf_grip.measure = func(point: Vector3) -> float: return point.distance_to(_leaf.to_global(_leaf_edge))
+	_leaf_grip.allowed = func(hand: XRController3D) -> bool:
+		return carried.holder != hand and (carried.holder != null or carried.body.freeze)
+	_leaf_grip.taken.connect(func(hand: XRController3D): _leaf_offset = _folio_hand(hand) - _leaf_angle)
+	_leaf.add_child(_leaf_grip)
+
+
+func _folio_hand(hand: XRController3D) -> float:
+	var line := _folio.to_local(hand.global_position) - _leaf_pivot
+	return atan2(line.x, line.z)
+
+
+func _fold_folio(angle_value: float) -> void:
+	_leaf_angle = angle_value
+	var turn := Basis(FOLIO_AXIS, _leaf_angle)
+	_leaf.transform = Transform3D(turn, _leaf_pivot - turn * _leaf_pivot) * _leaf_rest
+
+
+func _apply_local_sheet_music() -> void:
+	if _folio == null:
 		return
 	for candidate: String in [Media.QUEST_DIR + "sheet_music.png", "user://sheet_music.png"]:
 		if FileAccess.file_exists(candidate):
 			var img := Image.load_from_file(candidate)
 			if img and not img.is_empty():
 				var tex := ImageTexture.create_from_image(img)
-				for s in folio.mesh.get_surface_count():
-					var base := folio.mesh.surface_get_material(s)
-					if base is BaseMaterial3D and (base as BaseMaterial3D).albedo_color.v > 0.8:
-						var mat := (base as BaseMaterial3D).duplicate() as StandardMaterial3D
-						mat.albedo_texture = tex
-						mat.albedo_color = Color.WHITE
-						folio.set_surface_override_material(s, mat)
+				for page: MeshInstance3D in [_folio, _leaf]:
+					if page == null:
+						continue
+					for s in page.mesh.get_surface_count():
+						var base := page.mesh.surface_get_material(s)
+						if base is BaseMaterial3D and (base as BaseMaterial3D).albedo_color.v > 0.8:
+							var mat := (base as BaseMaterial3D).duplicate() as StandardMaterial3D
+							mat.albedo_texture = tex
+							mat.albedo_color = Color.WHITE
+							page.set_surface_override_material(s, mat)
 			return
 
 
@@ -293,8 +339,13 @@ static func sample_for(note: int) -> Array:
 # The note for a key: the nearest recorded one, pitched to it. It rings while the key is down (_let_go
 # damps it). The same key struck again strikes the same string: its old note fades out quickly under the
 # new one, so quick repeats don't pile up into a roar.
-func play(k: int, loud := 0.0) -> void:
-	var s := sample_for(midi[k])
+func play(k: int, speed := 0.25) -> void:
+	var note := midi[k]
+	var sample := sample_for(note)
+	var root: int = note - sample[1]
+	var force := clampf(inverse_lerp(SOFT_SPEED, HARD_SPEED, speed), 0.0, 1.0)
+	var layer := "soft" if force < 0.58 else "hard"
+	var loud := lerpf(-20.0, -8.0, force) if layer == "soft" else lerpf(-10.0, -3.0, force)
 	last_note = midi[k]
 	var old = _ringing.get(k)
 	if is_instance_valid(old) and old.playing:
@@ -302,15 +353,14 @@ func play(k: int, loud := 0.0) -> void:
 		fade.tween_property(old, "volume_db", old.volume_db - 30.0, RESTRIKE_FADE)
 		fade.tween_callback(old.queue_free)
 	var x := (spans[k].x + spans[k].y) / 2.0
-	var player := Sounds.note(s[0], _frame * Vector3(x, 0, -depth / 2.0), s[1], loud)
+	var pitch := pow(2.0, float(sample[1]) / 12.0)
+	var player := Sounds.play("upright_%d_%s" % [root, layer], _frame * Vector3(x, 0, -depth / 2.0), loud, pitch, _room())
 	if player:
-		player.bus = _room()
 		player.unit_size = 3.0   # quieter across the room than at the keys
 	_ringing[k] = player
 
 
-# The bus the notes play through: dry and direct (no added room reverb on top of Salamander's own
-# acoustic decay), with only the extreme top end rolled off for an upright cabinet's warmth. Made once.
+# Reserve mix headroom for chords and use the limiter only for unusually large peaks.
 static func _room() -> StringName:
 	if AudioServer.get_bus_index(BUS) >= 0:
 		return BUS
@@ -318,9 +368,12 @@ static func _room() -> StringName:
 	var i := AudioServer.bus_count - 1
 	AudioServer.set_bus_name(i, BUS)
 	AudioServer.set_bus_send(i, &"Master")
-	var dull := AudioEffectLowPassFilter.new()
-	dull.cutoff_hz = 8200.0
-	AudioServer.add_bus_effect(i, dull)
+	var trim := AudioEffectAmplify.new()
+	trim.volume_db = -8.0
+	AudioServer.add_bus_effect(i, trim)
+	var limit := AudioEffectHardLimiter.new()
+	limit.ceiling_db = -5.0
+	AudioServer.add_bus_effect(i, limit)
 	return BUS
 
 
@@ -334,11 +387,11 @@ func _damp(k: int) -> void:
 		fade.tween_callback(old.queue_free)
 
 
-func _press(k: int, loud: float) -> void:
+func _press(k: int, speed: float) -> void:
 	down[k] += 1
 	if down[k] == 1:
 		_show_key(k, true)
-		play(k, loud)
+		play(k, speed)
 
 
 func _let_go(k: int, damp := true) -> void:
@@ -360,11 +413,16 @@ func _tips() -> Array:
 	return tips
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	if _leaf_grip and _leaf_grip.holder:
+		var target := wrapf(_folio_hand(_leaf_grip.holder) - _leaf_offset, -PI * 0.25, PI * 1.75)
+		_fold_folio(clampf(target, 0.0, FOLIO_SHUT))
 	if keys == null or not _awake():
+		_previous_tips.clear()
 		return
 	var centre := _centre
 	var still := {}
+	var positions := {}
 	var playing := lid_open()
 	for tip: Array in _tips():
 		var who = tip[0]
@@ -372,6 +430,7 @@ func _process(_dt: float) -> void:
 		if at.distance_to(centre) > length / 2.0 + NEAR:
 			continue
 		var p := _frame.affine_inverse() * at
+		positions[who] = p.y
 		var found := _key_at(p) if playing else [-1, 0.0]
 		var k: int = found[0]
 		var below: float = found[1]
@@ -383,16 +442,18 @@ func _process(_dt: float) -> void:
 			_let_go(held)
 			_held.erase(who)
 		if k >= 0 and below > PRESS:
-			var loud := -6.0
+			var before: float = _previous_tips.get(who, p.y)
+			var speed := maxf((before - p.y) / maxf(dt, 0.001), 0.0)
 			if who is XRController3D:
 				Haptics.clack(who, clampf(0.18 + (below - PRESS) * 22.0, 0.18, 0.44))
-			_press(k, loud)
+			_press(k, speed)
 			_held[who] = k
 			still[who] = k
 	for who in _held.keys():   # a fingertip that went away lets its key up
 		if not still.has(who):
 			_let_go(_held[who])
 			_held.erase(who)
+	_previous_tips = positions
 	_point_fingers()
 
 
@@ -431,7 +492,7 @@ func hit(_by: Node3D, at: Vector3, speed: float) -> void:
 	var k: int = _key_at(p)[0]
 	if k < 0:
 		return
-	_press(k, linear_to_db(clampf(speed / 3.0, 0.15, 1.0)))
+	_press(k, speed)
 	get_tree().create_timer(0.15).timeout.connect(func(): _let_go(k, false))   # the key bobs back up...
 	get_tree().create_timer(0.5).timeout.connect(func(): if down[k] == 0: _damp(k))   # ...and its note rings a moment
 
@@ -469,6 +530,8 @@ func _on_lid_shut() -> void:
 
 func tidy() -> void:
 	_falling = false
+	if _leaf:
+		_fold_folio(0.0)
 	for who in _held.keys():
 		_let_go(_held[who])
 	_held.clear()

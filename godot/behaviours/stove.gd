@@ -76,6 +76,8 @@ func setup(p: Node3D, main: Node) -> void:
 
 	_boil_loop = AudioStreamPlayer3D.new()
 	_boil_loop.stream = Sounds.stream("water_boil")
+	if _boil_loop.stream is AudioStreamWAV:
+		_boil_loop.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	_boil_loop.unit_size = 1.1
 	_boil_loop.max_distance = 7.0
 	add_child(_boil_loop)
@@ -257,7 +259,7 @@ func _physics_process(dt: float) -> void:
 	_steam_cd = maxf(0.0, _steam_cd - dt)
 	_scorch_cd = maxf(0.0, _scorch_cd - dt)
 
-	var any_boiling := false
+	var boiling_at := Vector3.INF
 	for i in 4:
 		var lvl := burner_levels[i]
 		if lvl <= 0.0:
@@ -290,7 +292,8 @@ func _physics_process(dt: float) -> void:
 				var temp := clampf(float(v.get_meta("water_temp", 0.0)) + dt * 0.45 * lvl, 0.0, 1.0)
 				v.set_meta("water_temp", temp)
 				if temp >= 0.75:
-					any_boiling = true
+					if boiling_at == Vector3.INF:
+						boiling_at = v_pos + Vector3(0, 0.08, 0)
 					if _steam_cd <= 0.0:
 						_steam_cd = 0.16
 						Fire.spawn_puff(self, v_pos + Vector3(randf_range(-0.025, 0.025), 0.08, randf_range(-0.025, 0.025)),
@@ -325,7 +328,8 @@ func _physics_process(dt: float) -> void:
 				if absf(cp.x - cav.x) < 0.26 and absf(cp.y - cav.y) < 0.20 and absf(cp.z - cav.z) < 0.22:
 					Fire.scorch_carried(c, dt * 0.18)
 
-	if any_boiling:
+	if boiling_at != Vector3.INF:
+		_boil_loop.global_position = boiling_at
 		if not _boil_loop.playing and _boil_loop.stream != null:
 			_boil_loop.play()
 	elif _boil_loop.playing:

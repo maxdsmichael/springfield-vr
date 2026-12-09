@@ -19,12 +19,48 @@ func run(t: Node) -> void:
 	var stick := player.stick
 	await _sit(t, tv)
 	await _sit_holding(t, tv)
+	await _carry_tv(t, tv)
 	player.stick = stick
 	player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
 	await t._frames(5)
 	var feet := player.body.global_position
 	t.check("back at the start, standing (feet at %s)" % feet, not player.seated and player.body.enabled
 			and feet.distance_to(t.app.house.spawn_at) < 0.02 and absf(player.head.position.y - 1.6) < 0.001)
+
+
+func _carry_tv(t: Node, tv: Node) -> void:
+	var cabinet: Carried = t._holdable("Loose tv", ROOM)
+	t.check("the CRT is a heavy two-hand prop", cabinet != null and cabinet.needs_two_hands and cabinet.body.mass > 20.0)
+	if cabinet == null:
+		return
+	var home := cabinet.body.global_position
+	var jack: Vector3 = tv.cord_from
+	var centre := cabinet.body.to_global(cabinet.box.get_center())
+	await t._go(t.left, centre + Vector3(0.2, 0.0, 0.28), 12)
+	await t._go(t.right, centre + Vector3(0.2, 0.0, -0.28), 12)
+	t.squeezing[t.left] = true
+	t.app.grabber.take(t.left, cabinet)
+	await t._go(t.left, t.left.global_position + Vector3(0.35, 0.16, 0.0), 20)
+	t.check("a single hand leaves the set on its feet", cabinet.body.global_position.distance_to(home) < 0.04)
+	t.squeezing[t.right] = true
+	t.app.grabber.take(t.right, cabinet)
+	var left_from: Vector3 = t.left.global_position
+	var right_from: Vector3 = t.right.global_position
+	for i in range(1, 41):
+		var offset := Vector3(0.5, 0.28, 0.0) * (i / 40.0)
+		t.left.global_position = left_from + offset
+		t.right.global_position = right_from + offset
+		await t.get_tree().physics_frame
+	await t._frames(3)
+	var cabinet_move := cabinet.body.global_position.x - home.x
+	var jack_move: float = tv.cord_from.distance_to(jack)
+	t.check("two hands carry the set (%.2f m) and its cable jack (%.2f m)" % [cabinet_move, jack_move],
+			cabinet.second_holder == t.right and cabinet_move > 0.12 and jack_move > 0.12)
+	t.check("the speaker stays in the moving set", tv.feed.outs[0].global_position.distance_to(tv.tv.to_global(tv._speaker_at)) < 0.02)
+	await t._grip(t.left, false)
+	await t._grip(t.right, false)
+	t.app.house.tidy()
+	await t._frames(3)
 
 
 # Take the knob, twist the wrist clockwise: louder. Right round anticlockwise: silent. Back: it plays.

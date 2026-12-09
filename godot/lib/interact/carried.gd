@@ -52,6 +52,7 @@ var kind: Dictionary = Matter.KINDS.wood   # what it is made of (lib/matter.gd)
 var looks: Node3D            # what is seen of it, where that is not under its body: a room's mesh
 var broken := false
 var on_break: Callable       # optional (holder, speed) -> bool: custom break (a held bottle keeps its jagged neck)
+var needs_two_hands := false
 var second_holder: XRController3D   # optional second hand helping carry or steer a heavy or long prop
 var _shards: Shards
 var _grip: Transform3D       # where it sits in the first hand
@@ -222,6 +223,8 @@ func allows_two_hands(hand: XRController3D) -> bool:
 
 func take_second(c: XRController3D) -> void:
 	second_holder = c
+	if needs_two_hands:
+		body.gravity_scale = 0.0
 	_grip = holder.global_transform.affine_inverse() * body.global_transform
 	_second_grip = c.global_transform.affine_inverse() * body.global_transform
 	var to_body := body.global_transform.affine_inverse()
@@ -232,6 +235,8 @@ func take_second(c: XRController3D) -> void:
 
 func release_second(_c: XRController3D) -> void:
 	second_holder = null
+	if needs_two_hands:
+		body.gravity_scale = 1.0
 	if holder != null:
 		_grip = holder.global_transform.affine_inverse() * body.global_transform
 		_wanted = (holder.global_transform * _grip).origin
@@ -239,6 +244,8 @@ func release_second(_c: XRController3D) -> void:
 
 func promote_second() -> void:
 	holder = second_holder
+	if needs_two_hands:
+		body.gravity_scale = 1.0
 	second_holder = null
 	if holder != null:
 		_grip = holder.global_transform.affine_inverse() * body.global_transform
@@ -334,7 +341,7 @@ func _on_taken(c: XRController3D) -> void:
 	_wanted = (c.global_transform * _grip).origin
 	_leave_seat()
 	body.freeze = false
-	body.gravity_scale = 0.0
+	body.gravity_scale = 1.0 if needs_two_hands else 0.0
 
 
 func _on_released(c: XRController3D) -> void:
@@ -362,6 +369,8 @@ func _on_released(c: XRController3D) -> void:
 
 func _on_hit(_by: Node3D, _at: Vector3, how_fast: float) -> void:
 	body.set_deferred("freeze", false)   # knocked loose: from here physics carries it (deferred: we are inside the physics step)
+	if kind.has("impact") and how_fast > HIT_SPEED:
+		Sounds.play(kind.impact, _at, linear_to_db(clampf(how_fast / 4.0, 0.1, 1.0)))
 	if seat != null:
 		body.set_deferred("linear_velocity", seat.body.linear_velocity)
 		_leave_seat()
@@ -380,7 +389,7 @@ func _on_touch(other: Node) -> void:
 		return
 	# Louder the harder it lands, and higher the smaller it is.
 	var hit_share := clampf(speed / 4.0, 0.1, 1.0)
-	Sounds.play("land_" + kind.sound, body.global_position, linear_to_db(hit_share),
+	Sounds.play(kind.get("impact", "land_" + kind.sound), body.global_position, linear_to_db(hit_share),
 			clampf(0.3 / maxf(box.size.length(), 0.01), 0.7, 1.5) * randf_range(0.94, 1.06))
 	if holder:
 		Haptics.thud(holder, clampf(0.18 + hit_share * 0.55, 0.18, 0.8))
@@ -432,7 +441,7 @@ func _physics_process(dt: float) -> void:
 	_moving = body.linear_velocity
 	if seat != null:
 		body.global_transform = seat.body.global_transform * _on_seat
-	if holder == null:
+	if holder == null or (needs_two_hands and second_holder == null):
 		return
 	var want := _wanted_pose()
 	_hand_speed = want.origin.distance_to(_wanted) / dt
@@ -441,7 +450,7 @@ func _physics_process(dt: float) -> void:
 	var weight_share := clampf(KEEPS_UP / maxf(eff_mass, 0.01), 0.0, 1.0)
 	var snap_dist := LEFT_BEHIND if eff_mass <= KEEPS_UP else lerpf(0.65, LEFT_BEHIND, weight_share)
 	var lag := want.origin.distance_to(body.global_position)
-	if lag > snap_dist:
+	if lag > snap_dist and not needs_two_hands:
 		body.global_transform = want.orthonormalized()
 		body.linear_velocity = Vector3.ZERO
 		body.angular_velocity = Vector3.ZERO

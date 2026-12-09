@@ -6,9 +6,8 @@
 # silent, so a behaviour can ask for a sound before anyone has made or found one: add the file and it
 # is heard. Where every file came from is in sounds/README.md.
 #
-# A sound can have more than one take: toaster_ding, then toaster_ding_take2, toaster_ding_take3 and so
-# on. `play` picks one at random each time, so a door shut ten times doesn't make the same noise ten
-# times. `stream` always gives the first.
+# A sound can have numbered takes (`toaster_ding_1`, `_2`, etc.). The bare name and `_take2`
+# conventions are also supported. `play` avoids repeating the preceding take.
 #
 # Sounds fall off with distance, and walls, doors and floors muffle them (lib/sound_walls.gd).
 class_name Sounds
@@ -24,48 +23,66 @@ const CARRY := {"doorbell_ding": 6.0, "doorbell_dong": 6.0, "laundry_done": 5.0}
 
 static var _streams := {}
 static var _takes := {}
+static var _last_take := {}
 
 
 # The sound by that name, or null. For a sound that loops or is stopped, give this to a player of your own.
 static func stream(sound: String) -> AudioStream:
 	if not _streams.has(sound):
 		_streams[sound] = null
-		for ending in ["ogg", "wav"]:
-			var file := "res://sounds/%s.%s" % [sound, ending]
-			if ResourceLoader.exists(file):
-				_streams[sound] = load(file)
-				break
+		_streams[sound] = _load(sound)
+		if _streams[sound] == null:
+			_streams[sound] = _load(sound + "_1")
 	return _streams[sound]
 
 
-# Every take of the sound: the first, then <name>_take2, _take3 ... for as long as they go on.
+static func _load(sound: String) -> AudioStream:
+	for ending in ["ogg", "wav"]:
+		var file := "res://sounds/%s.%s" % [sound, ending]
+		if ResourceLoader.exists(file):
+			return load(file)
+	return null
+
+
+# Every take of the sound. Numbered families start at 1 and continue without gaps.
 static func takes(sound: String) -> Array[AudioStream]:
 	if not _takes.has(sound):
 		var found: Array[AudioStream] = []
-		var next := stream(sound)
+		var pattern := "%s_%d" if _load(sound + "_1") else "%s_take%d"
+		var next := _load(sound + "_1") if pattern == "%s_%d" else stream(sound)
 		while next != null:
 			found.append(next)
-			next = stream("%s_take%d" % [sound, found.size() + 1])
+			next = _load(pattern % [sound, found.size() + 1])
 		_takes[sound] = found
 	return _takes[sound]
 
 
 # `loud` is in decibels (0 as recorded); `pitch` 1 as recorded, 2 an octave up. Gives back the player, or
 # null when there is no such sound.
-static func play(sound: String, at: Vector3, loud := 0.0, pitch := 1.0) -> AudioStreamPlayer3D:
+static func play(sound: String, at: Vector3, loud := 0.0, pitch := 1.0, bus := &"Master") -> AudioStreamPlayer3D:
 	var all := takes(sound)
-	var found: AudioStream = all.pick_random() if not all.is_empty() else null
 	var tree := Engine.get_main_loop() as SceneTree
-	if found == null or tree == null or tree.current_scene == null:
+	if all.is_empty() or tree == null or tree.current_scene == null:
 		return null
+	var index := 0
+	if all.size() > 1:
+		var previous: int = _last_take.get(sound, -1)
+		index = randi_range(0, all.size() - 1 if previous < 0 else all.size() - 2)
+		if previous >= 0 and index >= previous:
+			index += 1
+		_last_take[sound] = index
 	var player := AudioStreamPlayer3D.new()
-	player.stream = found
+	player.stream = all[index]
+	player.bus = bus
 	player.volume_db = loud
 	player.pitch_scale = pitch
 	player.unit_size = CARRY.get(sound, REACH)
 	player.finished.connect(player.queue_free)
 	tree.current_scene.add_child(player)
 	player.global_position = at
+	var walls := tree.get_first_node_in_group(SoundWalls.GROUP) as SoundWalls
+	if walls:
+		walls.place(player)
 	player.play()
 	return player
 

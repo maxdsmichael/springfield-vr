@@ -122,12 +122,12 @@ func _tv() -> void:
 func _carried() -> void:
 	var p := await _sound("tv-room")
 	var running: AudioStreamOggVorbis = Sounds.stream("water_run").duplicate()
-	running.loop = true   # playing until stopped: one that isn't playing is not looked at
+	running.loop = true
 	p.stream = running
 	p.volume_db = -60.0
 	p.play()
 	p.global_position = _middle("kitchen", 1.0)
-	await t._frames(SoundWalls.LOOK_EVERY + 3)
+	await t._frames(3)
 	t.check("a sound carried into the kitchen goes through the kitchen's walls (%s)" % p.bus, p.bus == &"Walls kitchen")
 
 
@@ -140,10 +140,10 @@ func _started() -> void:
 	p.stream = running
 	p.volume_db = -60.0
 	p.play()
-	await t._frames(SoundWalls.LOOK_EVERY + 3)
+	await t._frames(3)
 	var before := p.bus
 	p.stop()
-	await t._frames(SoundWalls.LOOK_EVERY + 3)   # it has been seen to stop
+	await t._frames(3)
 	p.global_position = _middle("upstairs-hall", 1.0)
 	p.play()
 	await t.get_tree().physics_frame   # just before the next physics step, the one that starts it

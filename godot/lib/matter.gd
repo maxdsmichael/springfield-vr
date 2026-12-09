@@ -11,6 +11,7 @@
 #   friction  0 ice, 1 rubber on a table
 #   breaks    metres a second: landing faster than this, it shatters (lib/interact/carried.gd). Left out: never
 #   sound     what it sounds like when it lands, and when it breaks: sounds/land_<sound> and break_<sound> (lib/sounds.gd)
+#   impact    override for a drop or a strike when the assembly sounds different from its main material
 # Cloth only (lib/interact/cloth.gd):
 #   sheet     kilograms for a square metre
 #   stiff     0 stretches like a net, 1 hardly at all
@@ -21,6 +22,7 @@ extends RefCounted
 
 const KINDS := {
 	"wood": {"density": 40.0, "bounce": 0.2, "friction": 0.6, "sound": "wood"},
+	"picture_frame": {"density": 40.0, "bounce": 0.2, "friction": 0.6, "sound": "wood", "impact": "picture_knock"},
 	"metal": {"density": 150.0, "bounce": 0.15, "friction": 0.4, "sound": "metal"},
 	"glass": {"density": 400.0, "bounce": 0.1, "friction": 0.4, "sound": "glass", "breaks": 4.5},
 	"ceramic": {"density": 500.0, "bounce": 0.1, "friction": 0.5, "sound": "glass", "breaks": 5.0},

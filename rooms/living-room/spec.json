@@ -33,9 +33,10 @@
         "hinge": {"line": [[0.40, 1.497, 0.765], [0.40, 0.163, 0.765]], "max": 96}}]},
 
     {"name": "sheet music", "tag": "grabbable", "material": "paper", "mass": 0.18, "has_place": true,
-     "note": "An open hardbound cream music folio with crisp coplanar vector staves and public-domain minuet notation (models/sheet_music.glb, CC0), standing on the piano's music ledge well clear of the open fallboard.",
+     "note": "A hardbound cream music folio on the music ledge. The left leaf folds over the right at its spine.",
      "source": {"model": "sheet_music"},
-     "fit": {"y": 0.31, "z": 0.174}, "at": {"x": 0.408, "y": 0.83, "z": {"bottom": 0.949}}},
+     "fit": {"y": 0.31, "z": 0.174}, "at": {"x": 0.408, "y": 0.83, "z": {"bottom": 0.949}},
+     "split": [{"name": "moving folio front", "pieces": "whole", "box": [[0.37, 0.67, 0.947], [0.44, 0.829, 1.13]]}]},
 
     {"name": "piano bench", "tag": "grabbable", "material": "wood", "mass": 11.0,
      "source": {"game": [[[-18.3, -12.25, -0.05], [-17.5, -11.4, 0.6]]]},
@@ -61,24 +62,26 @@
     {"name": "mantel lighter", "tag": "grabbable", "material": "plastic", "mass": 0.14, "has_place": true, "behaviour": "grill_lighter",
      "note": "A handheld piezo hearth lighter (models/grill_lighter.glb, CC0) resting on the fireplace mantel beside the clock.",
      "source": {"model": "grill_lighter"}, "fit": {"x": 0.22}, "at": {"x": 0.18, "y": 2.48, "z": {"bottom": 1.202}}},
+    {"name": "hearth lighter fluid", "tag": "grabbable", "material": "plastic", "mass": 0.55, "has_place": true, "behaviour": "lighter_fluid",
+     "source": {"model": "lighter_fluid"}, "fit": {"z": 0.215}, "at": {"x": 0.32, "y": 2.38, "z": {"bottom": 1.202}}},
 
-    {"name": "photo marge", "tag": "grabbable", "material": "wood", "mass": 0.4,
+    {"name": "photo marge", "tag": "grabbable", "material": "picture_frame", "mass": 0.4,
      "source": {"game": [[[-18.95, -9.4, 1.695], [-18.55, -8.98, 2.2]]]},
      "fit": {"z": 0.24}, "at": {"x": 0.18, "y": 1.82, "z": {"bottom": 1.202}}},
 
-    {"name": "photo aunts", "tag": "grabbable", "material": "wood", "mass": 0.6,
+    {"name": "photo aunts", "tag": "grabbable", "material": "picture_frame", "mass": 0.6,
      "source": {"game": [[[-18.95, -8.95, 1.695], [-18.55, -8.2, 2.2]]]},
      "fit": {"z": 0.24}, "at": {"x": 0.2, "y": 2.22, "z": {"bottom": 1.202}}},
 
-    {"name": "photo lisa", "tag": "grabbable", "material": "wood", "mass": 0.4,
+    {"name": "photo lisa", "tag": "grabbable", "material": "picture_frame", "mass": 0.4,
      "source": {"game": [[[-18.95, -8.15, 1.695], [-18.55, -7.6, 2.2]]]},
      "fit": {"z": 0.24}, "at": {"x": 0.18, "y": 2.97, "z": {"bottom": 1.202}}},
 
-    {"name": "photo piano south", "tag": "grabbable", "material": "wood", "mass": 0.4,
+    {"name": "photo piano south", "tag": "grabbable", "material": "picture_frame", "mass": 0.4,
      "source": {"game": [[[-18.9, -12.5, 1.895], [-18.4, -12.1, 2.4]]]},
      "fit": {"z": 0.26}, "at": {"x": 0.2, "y": 0.46, "z": {"bottom": 1.202}}},
 
-    {"name": "photo piano north", "tag": "grabbable", "material": "wood", "mass": 0.4,
+    {"name": "photo piano north", "tag": "grabbable", "material": "picture_frame", "mass": 0.4,
      "source": {"game": [[[-18.9, -11.75, 1.895], [-18.4, -11.4, 2.4]]]},
      "fit": {"z": 0.26}, "at": {"x": 0.2, "y": 1.1, "z": {"bottom": 1.202}}},
 

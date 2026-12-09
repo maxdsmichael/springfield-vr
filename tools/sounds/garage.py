@@ -28,6 +28,6 @@ def hum(seconds: float) -> list[float]:
     return out
 
 
-write('garage_door_hum.wav', hum(1.0))
+replaced('garage_door_hum.wav', hum(1.0))
 replaced('garage_door_thud.wav', after(click(0.35, 85, 12, 0.45, rng), click(0.18, 420, 40, 0.5, rng), 0.06))
 replaced('garage_door_clunk.wav', after(click(0.2, 260, 30, 0.6, rng), click(0.04, 2200, 160, 0.4, rng), 0.25))

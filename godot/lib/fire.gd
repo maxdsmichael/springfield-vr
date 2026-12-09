@@ -6,7 +6,7 @@ extends RefCounted
 
 const GROUP := "fire_sources"   # nodes providing `flame_points() -> Array[Vector3]`
 const SCORCHED_META := "fire_orig_albedo"
-const FLAMMABLE_KINDS := ["paper", "wood", "cloth"]
+const FLAMMABLE_KINDS := ["paper", "wood", "picture_frame", "cloth"]
 
 static var _puff_mesh: SphereMesh
 static var _flame_mesh: PrismMesh
@@ -55,8 +55,8 @@ static func spawn_puff(parent: Node, at: Vector3, colour: Color, radius := 0.032
 
 
 # Checks if any active fire source (lit lighter, stove burner, candle, fireplace, BBQ) has a flame within `within` m of `at`.
-static func any_flame_near(tree: SceneTree, at: Vector3, within := 0.11, ignore: Node = null) -> bool:
-	for src in tree.get_nodes_in_group(GROUP):
+static func any_flame_near(tree: SceneTree, at: Vector3, within := 0.11, ignore: Node = null, sources := GROUP) -> bool:
+	for src in tree.get_nodes_in_group(sources):
 		if src == ignore or not src.has_method("flame_points"):
 			continue
 		for pt: Vector3 in src.flame_points():

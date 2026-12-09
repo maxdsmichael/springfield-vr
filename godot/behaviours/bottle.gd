@@ -13,7 +13,6 @@ const LABEL_RED := Color("#C93628")
 const CAP_GOLD := Color("#E8B83A")
 const DRINK_NEAR := 0.16        # metres from the headset's mouth to sip
 const DRINK_RATE := 0.11        # litres a second while sipping
-const SMACK_SPEED := 1.35       # metres a second: tapping the capped top on a counter pops the cap off
 
 var app: Node
 var prop: Node3D
@@ -30,6 +29,11 @@ var _jagged_root: Node3D
 var _cap_hold: Holdable
 var _loose_cap: RigidBody3D
 var _bottom_shards: Shards
+var _break_pending := false
+var _cap_trigger_ready := false
+var _intact_box: AABB
+var _intact_shapes: Array[CollisionShape3D] = []
+var _neck_shape: CollisionShape3D
 
 
 # Builds a complete cold bottle prop on a shelf (used by fridge.gd), or wires up one from a room spec.
@@ -65,6 +69,18 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		push_error("bottle: %s has no Carried" % prop.name)
 		return
 	body = carried.body
+	_intact_box = carried.box
+	for child in body.get_children():
+		if child is CollisionShape3D:
+			_intact_shapes.append(child)
+	_neck_shape = CollisionShape3D.new()
+	var neck := CylinderShape3D.new()
+	neck.radius = 0.025
+	neck.height = 0.10
+	_neck_shape.shape = neck
+	_neck_shape.position.y = 0.055
+	_neck_shape.disabled = true
+	body.add_child(_neck_shape)
 	vessel = _find_or_make_vessel()
 	vessel.holds = CAPACITY
 	vessel.water = CAPACITY
@@ -79,11 +95,12 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_update_mass_and_gauge()
 
 	carried.on_break = _on_bottle_break
-	carried.taken.connect(func(_h): set_process(true))
+	carried.taken.connect(func(hand):
+		_cap_trigger_ready = not app.grabber.pulling_trigger(hand)
+		set_process(true))
 	carried.released.connect(func(_h):
 		if vessel.water <= 0.0 or sealed:
 			set_process(false))
-	body.body_entered.connect(_on_tap_counter)
 	vessel.level_changed.connect(_update_mass_and_gauge)
 	set_process(false)
 
@@ -157,7 +174,7 @@ func _build_visuals() -> void:
 	# Off-hand holdable right on the cap: hold the bottle in one hand and pinch/flick the cap with the other.
 	_cap_hold = Holdable.new()
 	_cap_hold.part = _cap_mesh
-	_cap_hold.within = 0.06
+	_cap_hold.within = 0.025
 	_cap_hold.priority = 3
 	_cap_hold.allowed = func(hand: XRController3D) -> bool:
 		return sealed and not jagged and carried.holder != null and hand != carried.holder
@@ -227,9 +244,12 @@ func _process(dt: float) -> void:
 		return
 	var hand: XRController3D = carried.holder
 	# Pulling the trigger while holding a capped bottle flicks the cap off with your thumb.
-	if sealed and hand != null and app and app.grabber and app.grabber.pulling_trigger(hand):
-		uncap(hand)
-		return
+	if sealed and hand != null and app and app.grabber:
+		if not app.grabber.pulling_trigger(hand):
+			_cap_trigger_ready = true
+		elif _cap_trigger_ready:
+			uncap(hand)
+			return
 	# Open bottle held up to your mouth and tipped: drink from it!
 	if not sealed and hand != null and vessel.water > 0.0 and app and app.head:
 		var mouth_world := prop.global_transform * Vector3(0, 0.105, 0)
@@ -288,27 +308,6 @@ func _spawn_flying_cap(at: Vector3) -> void:
 	_loose_cap.angular_velocity = Vector3(randf_range(-12, 12), randf_range(-8, 8), randf_range(-12, 12))
 
 
-# Tapping the capped neck against a counter or table edge (hard enough to pry, softer than glass break) pops the cap.
-func _on_tap_counter(other: Node) -> void:
-	if not sealed or jagged or carried.holder == null or other == body or not (other is CollisionObject3D):
-		return
-	var speed := minf(carried._moving.length(), carried._hand_speed)
-	if speed < SMACK_SPEED or speed >= carried.kind.get("breaks", 4.5):
-		return
-	# Only pop the cap if the top rim / crown cap actually touched `other` (not sliding the bottle's base off a shelf).
-	var q := PhysicsShapeQueryParameters3D.new()
-	var ball := SphereShape3D.new()
-	ball.radius = 0.045
-	q.shape = ball
-	q.transform = Transform3D(Basis.IDENTITY, _cap_mesh.global_position)
-	q.collision_mask = (other as CollisionObject3D).collision_layer
-	q.exclude = [body.get_rid()]
-	for hit in get_world_3d().direct_space_state.intersect_shape(q, 6):
-		if hit.get("collider") == other:
-			uncap(carried.holder)
-			return
-
-
 func _update_mass_and_gauge() -> void:
 	if body and not jagged:
 		body.mass = EMPTY_MASS + clampf(vessel.water, 0.0, CAPACITY)
@@ -323,12 +322,15 @@ func _update_mass_and_gauge() -> void:
 # - Free-thrown / dropped: leaves a golden puddle proportional to `vessel.water` (none if empty!), then shatters whole.
 # - Held in a hand and smashed: bursts the bottom into shards + proportional puddle, while keeping the jagged neck in your hand!
 func _on_bottle_break(holder_now: XRController3D, _speed: float) -> bool:
+	if _break_pending:
+		return true
 	var remaining := vessel.water
 	vessel.water = 0.0
 	vessel.sealed = true
 	var where := body.global_position
 	var ignore: Array[RID] = [body.get_rid()]
 	if holder_now != null and not jagged:
+		_break_pending = true
 		_smash_into_neck.call_deferred(holder_now, where, remaining, ignore)
 		return true
 	if remaining > 0.005:
@@ -342,8 +344,9 @@ func _do_splash(where: Vector3, litres: float, ignore: Array[RID]) -> void:
 
 
 func _smash_into_neck(hand: XRController3D, where: Vector3, remaining: float, ignore: Array[RID]) -> void:
-	if jagged or carried.broken:
+	if not _break_pending or jagged or carried.broken:
 		return
+	_break_pending = false
 	jagged = true
 	sealed = false
 	Sounds.play("break_glass", where)
@@ -359,6 +362,10 @@ func _smash_into_neck(hand: XRController3D, where: Vector3, remaining: float, ig
 			p.visible = false
 	_cap_mesh.visible = false
 	_jagged_root.visible = true
+	for shape in _intact_shapes:
+		shape.disabled = true
+	_neck_shape.disabled = false
+	carried.box = AABB(Vector3(-0.025, 0.005, -0.025), Vector3(0.05, 0.10, 0.05))
 	body.mass = NECK_MASS
 	body.set_meta("sharp", true)
 	var bottom_box := AABB(Vector3(-0.034, -0.105, -0.034), Vector3(0.068, 0.11, 0.068))
@@ -370,10 +377,15 @@ func _smash_into_neck(hand: XRController3D, where: Vector3, remaining: float, ig
 
 
 func tidy() -> void:
+	_break_pending = false
 	jagged = false
 	sealed = true
 	if body:
 		body.remove_meta("sharp")
+	for shape in _intact_shapes:
+		shape.disabled = false
+	_neck_shape.disabled = true
+	carried.box = _intact_box
 	if prop is MeshInstance3D:
 		(prop as MeshInstance3D).material_override = _flat(GLASS_COLOUR)
 		for child in prop.get_children():

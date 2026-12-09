@@ -13,7 +13,6 @@ const SHELF := Color(0.72, 0.86, 0.90)
 
 var app: Node
 var fridge: Node3D
-var click: AudioStreamPlayer3D
 var bottles: Array[Bottle] = []
 var cartons: Array[Carried] = []
 var _fridge_liner_mat: StandardMaterial3D
@@ -32,9 +31,6 @@ func setup(prop: Node3D, main: Node) -> void:
 	var face: AABB = front.global_transform * (front as MeshInstance3D).mesh.get_aabb()
 	var openings := []
 	var all_shelves := []
-	click = AudioStreamPlayer3D.new()
-	click.stream = load("res://sounds/knob_click.wav")
-	add_child(click)
 	for spec in [["moving fridge door", 2, true], ["moving freezer door", 1, false]]:
 		var node := fridge.find_child(spec[0], true, false) as MeshInstance3D
 		assert(node != null, "fridge: the prop has no part called \"%s\"" % spec[0])
@@ -44,7 +40,8 @@ func setup(prop: Node3D, main: Node) -> void:
 		openings.append([built[0], built[1]])
 		all_shelves.append(built[2])
 		var hinge: Hinge = node.find_children("*", "Hinge", false, false)[0]
-		hinge.shut.connect(click.play)
+		hinge.opened.connect(func(): Sounds.play("fridge_door_open", node.global_position, -5.0))
+		hinge.shut.connect(func(): Sounds.play("fridge_door_close", node.global_position, -5.0))
 		if spec[2]:
 			_fridge_hinge = hinge
 			hinge.opened.connect(func(): _set_bulb(true))
@@ -53,7 +50,6 @@ func setup(prop: Node3D, main: Node) -> void:
 			hinge.set_angle(deg_to_rad(80.0))
 			if spec[2]:
 				_set_bulb(true)
-	click.global_position = fridge.global_position + Vector3(0, 1.0, 0)
 	face = face.grow(-0.002)   # just inside the cabinet's own sides: level with them, the two would flicker
 	# The front face: bands across, under, between and over the openings, and a strip down each side of each.
 	var x: float = openings[0][0].x

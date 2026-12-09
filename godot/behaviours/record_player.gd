@@ -99,6 +99,8 @@ var track := 0               # within the disc on the platter
 var stand: StaticBody3D      # the "now playing" stand
 var held := {}               # controller -> {kind: "item" / "slide" / "edge" / "cover" / "arm", ...}: what its hand is doing here
 var _lead := 0.0             # a head start for the next thing taken out of a pocket, metres
+var _lid_mount: Vector3
+var _stop_fade: Tween
 var volume_knob: Knob        # null for a player without one
 
 
@@ -108,14 +110,17 @@ func setup(prop: Node3D, main: Node) -> void:
 	assert(shelf.global_basis.is_equal_approx(Basis.IDENTITY), "record_player: the shelf must not be rotated for now")
 	lid = _part("moving record lid")
 	lid_hinge = lid.find_children("*", "Hinge", false, false)[0]
+	_lid_mount = lid_hinge.body.to_local(_at(HINGE))
 	# The lid is a dust cover of smoked clear plastic: you see the record turning under it.
-	var shell := lid as MeshInstance3D
-	for i in shell.mesh.get_surface_count():
-		var smoked: BaseMaterial3D = shell.get_active_material(i).duplicate()
-		smoked.cull_mode = BaseMaterial3D.CULL_DISABLED
-		smoked.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		smoked.albedo_color.a = LID_CLEAR
-		shell.set_surface_override_material(i, smoked)
+	var panels: Array[Node] = [lid]
+	panels.append_array(lid.find_children("record lid * pane", "MeshInstance3D", false, false))
+	for panel: MeshInstance3D in panels:
+		for i in panel.mesh.get_surface_count():
+			var smoked: BaseMaterial3D = panel.get_active_material(i).duplicate()
+			smoked.cull_mode = BaseMaterial3D.CULL_DISABLED
+			smoked.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			smoked.albedo_color.a = LID_CLEAR
+			panel.set_surface_override_material(i, smoked)
 	arm = _part("moving tone arm")
 	arm_rest = arm.global_transform
 	for key: String in BUTTONS:
@@ -543,6 +548,7 @@ func _drop_needle() -> void:
 	if on_platter == null or on_platter.tracks.is_empty():
 		return
 	needle = true
+	Sounds.play("needle_drop", _stylus(swing), -9.0)
 	swing = clampf(swing, swing_first, swing_last)
 	var count: int = on_platter.tracks.size()
 	track = mini(int((swing - swing_first) / (swing_last - swing_first) * count), count - 1)
@@ -555,6 +561,21 @@ func _lift_needle() -> void:
 	needle = false
 	paused = false
 	readout.text = ""
+	if _stop_fade and _stop_fade.is_running():
+		return
+	_stop_fade = null
+	for p: AudioStreamPlayer in players:
+		if p.playing and not p.stream_paused:
+			if _stop_fade == null:
+				_stop_fade = create_tween().set_parallel()
+			_stop_fade.tween_property(p, "volume_db", -60.0, 0.045)
+		else:
+			p.stop()
+	if _stop_fade:
+		_stop_fade.chain().tween_callback(_stop_players)
+
+
+func _stop_players() -> void:
 	for p: AudioStreamPlayer in players:
 		p.stop()
 
@@ -563,7 +584,10 @@ func _play() -> void:
 	var path: String = on_platter.tracks[track]
 	var stream := Media.audio(path)
 	paused = false
+	if _stop_fade:
+		_stop_fade.kill()
 	for p: AudioStreamPlayer in players:
+		p.volume_db = 0.0
 		p.stream = stream
 		p.stream_paused = false
 		p.play()
@@ -627,9 +651,10 @@ func _holdables() -> void:
 	lid_hinge.priority = 3
 	lid_hinge.within = GRAB
 	lid_hinge.shut_within = deg_to_rad(10.0)
-	lid_hinge.shut.connect(click.play)
+	lid_hinge.shut.connect(func(): Sounds.play("record_lid_down", lid.global_position, -7.0))
 	var arm_reach := func(p: Vector3) -> float: return _to_segment(p, _at(PIVOT), _stylus(swing))
-	var arm_grip := _grip(arm, 4, arm_reach, func(_c: XRController3D) -> bool: return _lid_up())
+	var arm_grip := _grip(arm, 4, arm_reach, func(c: XRController3D) -> bool:
+		return _lid_up() and Hands.reach(c, arm_reach) <= 0.02)
 	arm_grip.taken.connect(func(c: XRController3D):
 		_lift_needle()
 		held[c] = {"kind": "arm", "offset": _arm_hand(c) + swing})
@@ -639,9 +664,9 @@ func _holdables() -> void:
 	edge.taken.connect(_edge_taken)
 	for it: Dictionary in items:
 		var carried: Carried = it.carried
-		# Loose, anyone may take it. On the platter: only with the lid up, and not with the hand right on the arm.
+		# Give the arm priority only directly on it. The rest of the exposed rim is grabbable.
 		carried.allowed = func(c: XRController3D) -> bool:
-			return it.pocket == null and (not is_same(it, on_platter) or (_lid_up() and Hands.reach(c, arm_reach) > 0.03))
+			return it.pocket == null and (not is_same(it, on_platter) or (_lid_up() and Hands.reach(c, arm_reach) > 0.02))
 		carried.taken.connect(_item_taken.bind(it))
 		carried.released.connect(_item_released.bind(it))
 		carried.hit.connect(func(_by: Node3D, _where: Vector3, _how_fast: float): _knocked(it))
@@ -702,10 +727,13 @@ func _edge_taken(c: XRController3D) -> void:
 # A loose thing is in the hand (lib/interact/carried.gd carries it). It passes only through a sleeve
 # or album with an empty pocket for it.
 func _item_taken(c: XRController3D, it: Dictionary) -> void:
+	var clear_of_platter := true
 	for other: XRController3D in held.keys():   # passed from the other hand
 		if held[other].kind == "item" and is_same(held[other].item, it):
+			clear_of_platter = held[other].clear_of_platter
 			held.erase(other)
-	if is_same(it, on_platter):
+	var from_platter := is_same(it, on_platter)
+	if from_platter:
 		_lift_needle()
 		on_platter = null
 		print("RECORDS disc taken off the platter")
@@ -723,7 +751,7 @@ func _item_taken(c: XRController3D, it: Dictionary) -> void:
 			it.body.add_collision_exception_with(other.body)
 		else:
 			it.body.remove_collision_exception_with(other.body)
-	held[c] = {"kind": "item", "item": it}
+	held[c] = {"kind": "item", "item": it, "clear_of_platter": clear_of_platter and not from_platter}
 
 
 func _item_released(c: XRController3D, it: Dictionary) -> void:
@@ -821,6 +849,14 @@ func _process(dt: float) -> void:
 	readout.shown = app.settings.value("readouts") in ["both", "records"]
 
 
+func _physics_process(_dt: float) -> void:
+	# Correct only appreciable joint drift after a hard pull. Preserve the angle and its angular momentum.
+	var body := lid_hinge.body
+	var correction := _at(HINGE) - body.to_global(_lid_mount)
+	if correction.length_squared() > 0.000064:
+		body.global_position += correction
+
+
 # One of the four buttons on the front was pushed home (lib/interact/push_button.gd).
 func _pressed(key: String) -> void:
 	click.play()
@@ -849,8 +885,11 @@ func _handle(c: XRController3D, h: Dictionary) -> void:
 			var loose: Dictionary = h.item
 			var at: Vector3 = loose.body.global_position
 			var platter := _at(PLATTER)
-			# A disc brought level over the spindle drops onto it (_item_released puts it there).
-			if loose.kind == "disc" and on_platter == null and _lid_up() and _flat(at - platter).length() < 0.03 and at.y - platter.y < 0.05 and absf(loose.body.global_basis.y.y) > 0.9:
+			if not h.clear_of_platter and at.distance_to(platter) > 0.085:
+				h.clear_of_platter = true
+			# After lifting a disc, let it leave the spindle before it can snap back on. Otherwise
+			# the same squeeze can pick it up and immediately drop it every frame.
+			if loose.kind == "disc" and h.clear_of_platter and on_platter == null and _lid_up() and _flat(at - platter).length() < 0.03 and absf(at.y - platter.y) < 0.05 and absf(loose.body.global_basis.y.y) > 0.9:
 				Hands.buzz(c, 0.5, 0.06)
 				app.grabber.release(c)
 			else:
