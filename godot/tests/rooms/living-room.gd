@@ -93,6 +93,43 @@ func _piano(t: Node) -> void:
 	PushButton.fake_tips = []
 	await t._frames(2)
 
+	# Keybed collision & pointing hand physics: no hollow ConcavePolygonShape3D can trap curled fingers,
+	# squeezing grip over black keys to point never snatches the open fallboard lid, and a pointing
+	# collision hand sweeps a two-octave glissando without snagging on the keybed.
+	var has_concave := false
+	for sb in t.app.house._solids.get_children():
+		if sb is StaticBody3D and (sb as StaticBody3D).collision_layer == Layers.HAND_WORLD and sb.get_meta("prop", null) in [piano.prop, piano.keys_part]:
+			for cs in sb.get_children():
+				if cs is CollisionShape3D and (cs as CollisionShape3D).shape is ConcavePolygonShape3D:
+					has_concave = true
+	t.check("the piano's hand collision uses sealed convex boxes with zero hollow concave traps", not has_concave)
+	if lid != null:
+		await t._go(t.left, piano.key_top(c_sharp, 0.004))
+		await t._grip(t.left, true)
+		await t._frames(3)
+		t.check("squeezing grip while playing a black key does not grab the open piano lid", lid.holder == null)
+		await t._grip(t.left, false)
+	var seen_left := Hands.collision_hand(t.left)
+	if seen_left != null:
+		var c3: int = piano.midi.find(48)
+		var c5: int = piano.midi.find(72)
+		Hands.set_pose(t.left, piano, "Sign 1", "Sign 1")
+		Hands.sync_pointing_colliders(t.left, seen_left)
+		var tip_to_ctrl: Vector3 = (t.left as Node3D).global_position - Hands.fingertip(t.left)
+		var start_glide: Vector3 = piano.key_top(c3, 0.004) + tip_to_ctrl
+		var end_glide: Vector3 = piano.key_top(c5, 0.004) + tip_to_ctrl
+		t.left.global_position = start_glide
+		seen_left.global_transform = t.left.global_transform
+		await t._frames(3)
+		var worst_snag := 0.0
+		for step in 28:
+			t.left.global_position = start_glide.lerp(end_glide, float(step + 1) / 28.0)
+			await t._frames(1)
+			worst_snag = maxf(worst_snag, seen_left.global_position.distance_to(t.left.global_position))
+		Hands.clear_pose(t.left, piano)
+		Hands.sync_pointing_colliders(t.left, seen_left)
+		t.check("a pointing collision hand glides two octaves across the keybed without snagging (max lag %.3f m)" % worst_snag, worst_snag < 0.04)
+
 	if lid == null:
 		return
 	# The lid, taken by its front edge and brought down part way, falls shut when let go, and latches.

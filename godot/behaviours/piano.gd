@@ -35,7 +35,8 @@ const PRESS := 0.004              # a fingertip this far below a key's top press
 const LIFT := 0.0015              # ...and must come back up to this far below it to let it go
 const NEAR := 0.35                # metres: a fingertip further from the keys than this is ignored
 const AWAKE := 1.0                # metres: with no hand this near the keys, the piano does no work
-const POINT_NEAR := 0.14          # a knuckle this near the keys points its finger
+const POINT_NEAR := 0.14          # controller knuckles this near the keys enter index-pointing mode...
+const POINT_LEAVE := 0.175        # ...and must move past this hysteresis margin to leave it (no pose thrashing)
 const OPEN_ENOUGH := deg_to_rad(60.0)   # the lid must be open this far for the keys to play
 const BALANCE := deg_to_rad(82.0)       # let go below this, the lid falls shut
 const START := deg_to_rad(92.0)         # the lid stands open at the start and after "Tidy the room"
@@ -111,11 +112,26 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		lid.hit.connect(func(_by, _at, _speed): _watch_lid())
 		lid.taken.connect(func(_hand): _falling = false)
 		lid.shut.connect(_on_lid_shut)
+		if lid_part is MeshInstance3D and (lid_part as MeshInstance3D).mesh:
+			var lbox := (lid_part as MeshInstance3D).mesh.get_aabb()
+			var piv_local := (lid_part as Node3D).to_local(lid._pivot)
+			var free_hi := absf(lbox.end.x - piv_local.x) >= absf(lbox.position.x - piv_local.x)
+			var lip_x0 := maxf(lbox.position.x, lbox.end.x - 0.045) if free_hi else lbox.position.x
+			var lip_x1 := lbox.end.x if free_hi else minf(lbox.end.x, lbox.position.x + 0.045)
+			lid.measure = func(point: Vector3) -> float:
+				var lp := (lid.part as Node3D).to_local(point)
+				var cl := Vector3(
+					clampf(lp.x, lip_x0, lip_x1),
+					clampf(lp.y, lbox.position.y, lbox.end.y),
+					clampf(lp.z, lbox.position.z, lbox.end.z)
+				)
+				return point.distance_to((lid.part as Node3D).to_global(cl))
 		lid.set_angle(START)
 	if keys_part == null:
 		push_error("piano: no \"piano keys\" part")
 		return
 	_build_keys()
+	_seal_piano_collision()
 	_folio_setup()
 	_apply_local_sheet_music()
 	print("PIANO %s: %d keys, %.2f m long, lid %s" % [prop.name, midi.size(), length, "found" if lid else "missing"])
@@ -279,6 +295,60 @@ func _build_keys() -> void:
 	keys.add_child(lines)
 	app.house.line_nodes.append(lines)
 	_commit()
+
+
+# Replaces the ripped, hollow PS3 keybed ConcavePolygonShape3D (backface_collision = true, which could
+# trap finger colliders inside the cut-out key trough) with two solid convex boxes: the upright case
+# behind the keys, and a smooth keybed stop plane at bottom-of-key-stroke (-DIP) so a pointing finger
+# follows depressed keys down and glides across all 88 keys without snagging.
+func _seal_piano_collision() -> void:
+	if app == null or app.get("house") == null or app.house.get("_solids") == null or not (prop is MeshInstance3D):
+		return
+	var solids: Node3D = app.house._solids
+	var prop_body: StaticBody3D = null
+	for child in solids.get_children():
+		if child is StaticBody3D and (child as StaticBody3D).collision_layer == Layers.HAND_WORLD:
+			var who = child.get_meta("prop", null)
+			if who == prop:
+				prop_body = child as StaticBody3D
+			elif who == keys_part:
+				child.queue_free()
+	if prop_body == null:
+		return
+	for c in prop_body.get_children():
+		c.queue_free()
+	var pbox := (prop as MeshInstance3D).mesh.get_aabb()
+	var to_frame := _frame.affine_inverse() * prop.global_transform
+	var lo := Vector3(INF, INF, INF)
+	var hi := Vector3(-INF, -INF, -INF)
+	for i in 8:
+		var corner := pbox.position + pbox.size * Vector3(i & 1, (i >> 1) & 1, (i >> 2) & 1)
+		var fc := to_frame * corner
+		lo = lo.min(fc)
+		hi = hi.max(fc)
+	prop_body.global_transform = _frame
+
+	var back_z0 := minf(lo.z, -depth - 0.08)
+	var back_z1 := -depth - 0.002
+	if back_z1 > back_z0 + 0.01:
+		var back_shape := CollisionShape3D.new()
+		var back_box := BoxShape3D.new()
+		back_box.size = Vector3(maxf(hi.x - lo.x, length), maxf(hi.y - lo.y, 0.5), back_z1 - back_z0)
+		back_shape.shape = back_box
+		back_shape.position = Vector3((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5, (back_z0 + back_z1) * 0.5)
+		prop_body.add_child(back_shape)
+
+	var bed_y0 := minf(lo.y, -0.70)
+	var bed_y1 := -DIP
+	var bed_z0 := back_z1
+	var bed_z1 := maxf(hi.z, 0.004)
+	if bed_y1 > bed_y0 + 0.01 and bed_z1 > bed_z0 + 0.01:
+		var bed_shape := CollisionShape3D.new()
+		var bed_box := BoxShape3D.new()
+		bed_box.size = Vector3(maxf(hi.x - lo.x, length), bed_y1 - bed_y0, bed_z1 - bed_z0)
+		bed_shape.shape = bed_box
+		bed_shape.position = Vector3((lo.x + hi.x) * 0.5, (bed_y0 + bed_y1) * 0.5, (bed_z0 + bed_z1) * 0.5)
+		prop_body.add_child(bed_shape)
 
 
 # Twelve triangles of one key, 36 corners, so a key's corners are a run of 36 that move together.
@@ -519,13 +589,18 @@ func _awake() -> bool:
 
 
 # A hand over the keys points its index finger, as at a button, so it plays with a fingertip.
+# Measured from the pose-invariant controller knuckles with hysteresis so toggling the pose never shifts
+# the measured bone across the threshold.
 func _point_fingers() -> void:
 	for c: XRController3D in app.hands:
+		var already: bool = _pointing.get(c, false)
 		var want := false
 		if c.get_has_tracking_data() and Hands.model(c) and not app.grabber.holding.has(c):
-			var p := _frame.affine_inverse() * Hands.real_bone(c, "Index_Proximal")
-			want = p.x > -POINT_NEAR and p.x < length + POINT_NEAR and p.z < POINT_NEAR and p.z > -depth - POINT_NEAR and p.y > -0.05 and p.y < POINT_NEAR
-		if want != _pointing.get(c, false):
+			var margin := POINT_LEAVE if already else POINT_NEAR
+			var y_low := -0.10 if already else -0.06
+			var p := _frame.affine_inverse() * (c.global_transform * Hands.KNUCKLES)
+			want = p.x > -margin and p.x < length + margin and p.z < margin and p.z > -depth - margin and p.y > y_low and p.y < margin
+		if want != already:
 			_pointing[c] = want
 			if want:
 				Hands.set_pose(c, self, "Sign 1", "Sign 1")

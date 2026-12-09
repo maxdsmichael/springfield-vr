@@ -96,11 +96,49 @@ static func set_pose(c: XRController3D, owner: Object, animation: String, open_a
 	var settings := XRToolsHandPoseSettings.new()
 	settings.closed_pose = load(POSES % [side(c), animation])
 	settings.open_pose = load(POSES % [side(c), open_animation]) if open_animation else settings.closed_pose
-	model(c).add_pose_override(owner, 10, settings)
+	if model(c):
+		model(c).add_pose_override(owner, 10, settings)
+	var pointing_owners: Dictionary = c.get_meta("pointing_owners", {})
+	if animation == "Sign 1":
+		pointing_owners[owner] = true
+	else:
+		pointing_owners.erase(owner)
+	c.set_meta("pointing_owners", pointing_owners)
 
 
 static func clear_pose(c: XRController3D, owner: Object) -> void:
-	model(c).remove_pose_override(owner)
+	if model(c):
+		model(c).remove_pose_override(owner)
+	var pointing_owners: Dictionary = c.get_meta("pointing_owners", {})
+	if pointing_owners.erase(owner):
+		c.set_meta("pointing_owners", pointing_owners)
+
+
+# While a hand points its index finger ("Sign 1" pose override, or holding grip with trigger open on a
+# controller to poke buttons/keys), its curled middle, ring and thumb bones hang 4–5 cm below the index
+# finger. Disabling those curled-under digit colliders keeps them from teleporting inside hollow meshes
+# when the pose curls or blocking the index fingertip 4 cm short of keys, touchpads and switches.
+static func sync_pointing_colliders(c: XRController3D, seen: XRToolsCollisionHand) -> void:
+	if seen == null:
+		return
+	var owners: Dictionary = c.get_meta("pointing_owners", {})
+	var controller_point := seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE \
+			and c.get_has_tracking_data() and c.get_float("grip") > 0.45 and c.get_float("trigger") < 0.25
+	var pointing := not owners.is_empty() or controller_point
+	if seen.get_meta("pointing_colliders", false) == pointing:
+		return
+	seen.set_meta("pointing_colliders", pointing)
+	var palm := seen.get("_palm_collision_shape") as CollisionShape3D if "_palm_collision_shape" in seen else null
+	if palm:
+		palm.disabled = pointing
+	var digits: Dictionary = seen.get("_digit_collision_shapes") if "_digit_collision_shapes" in seen else {}
+	for bone_name: String in digits:
+		var shape := digits[bone_name] as CollisionShape3D
+		if shape:
+			shape.disabled = pointing and not bone_name.begins_with("Index_Distal")
+	var tips = seen.get_meta("finger_tips", null)
+	if tips and tips.has_method("set_pointing"):
+		tips.set_pointing(pointing)
 
 
 # The hand you see takes hold of `part` exactly where it is now, closes around it, and from then on moves

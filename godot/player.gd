@@ -350,6 +350,7 @@ func _physics_process(dt: float) -> void:
 		var seen := Hands.collision_hand(c)
 		if seen == null:
 			continue
+		Hands.sync_pointing_colliders(c, seen)
 		var off := seen.global_position.distance_to(c.global_position)
 		if seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE and off > HAND_SNAP and not _pressed_on_door(space, seen, c, off):
 			seen.global_transform = c.global_transform
