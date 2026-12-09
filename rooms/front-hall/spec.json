@@ -29,7 +29,7 @@
     {"name": "banister", "from": [1.23, 1.08, 0], "to": [1.23, 3.96, 2.53], "height": 1.11}
   ],
   "props": [
-    {"name": "coat rack", "tag": "fixed", "note": "Three wood pegs on a faced rail with a solid back. Hang each garment back by its collar.", "source": {"game": [[[-1.76, -8.72, 2.36], [-1.73, -8.67, 2.42]]]}, "colour": "#8A5A2B", "fit": {"x": 0.025, "y": 1.07, "z": 0.1}, "at": {"x": 0.019, "y": 0.565, "z": {"bottom": 1.62}}, "add": [
+    {"name": "coat rack", "tag": "fixed", "note": "Three wood pegs on a faced rail with a solid back. Hang each garment back by its collar.", "source": {"model": "wall_box"}, "colour": "#8A5A2B", "fit": {"x": 0.025, "y": 1.07, "z": 0.1}, "at": {"x": 0.019, "y": 0.565, "z": {"bottom": 1.62}}, "add": [
        {"name": "coat peg 1", "shape": "round", "axis": [1, 0, 0], "box": [[0.025, 0.279, 1.659], [0.09, 0.301, 1.681]], "colour": "#7A4A22"},
        {"name": "coat peg 1 end", "shape": "round", "axis": [1, 0, 0], "box": [[0.085, 0.274, 1.654], [0.098, 0.306, 1.686]], "colour": "#7A4A22"},
        {"name": "coat peg 2", "shape": "round", "axis": [1, 0, 0], "box": [[0.025, 0.589, 1.659], [0.14, 0.611, 1.681]], "colour": "#7A4A22"},
@@ -39,8 +39,8 @@
        {"name": "moving jacket brown", "shape": "box", "box": [[0.105, 0.04, 1.04], [0.111, 0.54, 1.686]], "colour": "#8A5A2B", "cloth": "rag", "look": "shirt", "rail": [[0.03, 0.274, 1.654], [0.098, 0.306, 1.686]]},
        {"name": "moving coat green", "shape": "box", "box": [[0.155, 0.37, 0.86], [0.161, 0.83, 1.686]], "colour": "#3F9B4A", "cloth": "rag", "look": "coat", "rail": [[0.03, 0.584, 1.654], [0.148, 0.616, 1.686]]},
        {"name": "moving jacket red", "shape": "box", "box": [[0.105, 0.73, 1.2], [0.111, 1.09, 1.686]], "colour": "#D8432F", "cloth": "rag", "look": "shirt", "rail": [[0.03, 0.894, 1.654], [0.098, 0.926, 1.686]]}]},
-    {"name": "side table", "tag": "fixed", "note": "The game's little wooden table from beside its front door, made hall-table height.", "source": {"game": [[[-7.0, -13.1, 0.0], [-6.0, -12.3, 0.6]]]}, "fit": {"x": 0.36, "y": 0.32, "z": 0.74}, "rot": 90, "at": {"y": 3.25, "flush": "west"}, "colour": "#B07A45"},
-    {"name": "doorbell chime", "tag": "fixed", "note": "The doorbell's chime box, high on the wall above the front door's latch side. Its bell push is outside, on the porch (rooms/front-porch): pushed, this rings ding, then dong. A game picture frame, painted white, is the box.", "source": {"game": [[[-8.95, -4.6, 2.1], [-8.92, -4.48, 2.3]]]}, "colour": "#F4F1E6", "fit": {"x": 0.06, "y": 0.28, "z": 0.15}, "rot": 90, "at": {"x": 2.1, "flush": "south", "z": {"centre": 2.055}}, "add": [
+    {"name": "side table", "tag": "fixed", "note": "Clean-room wooden hall table with four legs and lower shelf (models/hall_side_table.glb, CC0).", "source": {"model": "hall_side_table"}, "fit": {"x": 0.36, "y": 0.32, "z": 0.74}, "rot": 90, "at": {"y": 3.25, "flush": "west"}, "colour": "#B07A45"},
+    {"name": "doorbell chime", "tag": "fixed", "note": "The doorbell's chime box, high on the wall above the front door's latch side. Its bell push is outside, on the porch (rooms/front-porch): pushed, this rings ding, then dong.", "source": {"model": "wall_box"}, "colour": "#F4F1E6", "fit": {"x": 0.06, "y": 0.28, "z": 0.15}, "rot": 90, "at": {"x": 2.1, "flush": "south", "z": {"centre": 2.055}}, "add": [
        {"name": "doorbell chime tube 1", "shape": "round", "axis": [0, 0, 1], "box": [[2.02, 0.065, 1.7], [2.045, 0.09, 1.98]], "colour": "#D9B44A"},
        {"name": "doorbell chime tube 2", "shape": "round", "axis": [0, 0, 1], "box": [[2.155, 0.065, 1.76], [2.18, 0.09, 1.98]], "colour": "#D9B44A"}]}
   ],

@@ -296,6 +296,8 @@ func _say(top: String, bottom: String) -> void:
 
 
 func _start_episode() -> void:
+	if not seasons.has(season) or episode < 0 or episode >= seasons[season].size():
+		return
 	var path: String = seasons[season][episode]
 	var stream: VideoStream = null
 	if path.begins_with("res://"):
@@ -584,9 +586,20 @@ func hit(_by: Node3D, _at: Vector3, speed: float) -> void:
 		_step("episode", 1)
 
 
-func tidy() -> void:   # the plug has gone home with everything else, and the volume is back where it was
+func tidy() -> void:   # the plug has gone home with everything else, the volume is back, and the set switches off
 	plugged = plug == null or tv.to_global(_cord_jack).distance_to(socket) < CORD
 	_plug_clear = false
 	if volume_knob:
 		volume_knob.turn_to(0.0)
 		_volume()
+	var want_on := plugged and FileAccess.file_exists(Media.folder("episodes") + "/autostart")
+	if on and not want_on:
+		on = false
+		_switch_off()
+		off_left = 0.0
+		video.stop()
+		video.paused = false
+		picture.set_shader_parameter("mode", 0)
+		picture.set_shader_parameter("collapse", 0.0)
+	elif not on and want_on:
+		_power()

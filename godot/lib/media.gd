@@ -45,9 +45,35 @@ static func mount_optional_packs() -> void:
 			break
 	var root := QUEST_DIR if DirAccess.dir_exists_absolute(QUEST_DIR) else (OS.get_user_data_dir() + "/")
 	if DirAccess.dir_exists_absolute(root):
-		for sub: String in ["episodes", "music", "vhs"]:
+		for sub: String in ["episodes", "music", "vhs", "pictures", "models"]:
 			if not DirAccess.dir_exists_absolute(root + sub):
 				DirAccess.make_dir_recursive_absolute(root + sub)
+
+
+# Finds an optional user-supplied picture override (<slot>.png/.jpg/.jpeg/.webp) in Media.folder("pictures"), or "".
+static func find_picture_file(slot: String) -> String:
+	var dir := folder("pictures")
+	if not DirAccess.dir_exists_absolute(dir):
+		return ""
+	for ext: String in ["png", "jpg", "jpeg", "webp"]:
+		var candidate := dir + "/" + slot + "." + ext
+		if FileAccess.file_exists(candidate):
+			return candidate
+	return ""
+
+
+# Finds an optional user-supplied 3D model override (<room>__<prop>.glb or <prop>.glb) in Media.folder("models"), or "".
+static func find_model_file(room_name: String, prop_name: String) -> String:
+	var dir := folder("models")
+	if not DirAccess.dir_exists_absolute(dir):
+		return ""
+	var safe_prop := prop_name.to_lower().replace(" ", "_")
+	var safe_room := room_name.to_lower().replace("-", "_")
+	for stem: String in [safe_room + "__" + safe_prop, room_name + "__" + prop_name, safe_prop, prop_name]:
+		var candidate := dir + "/" + stem + ".glb"
+		if FileAccess.file_exists(candidate):
+			return candidate
+	return ""
 
 
 # A picture from your own files, or null if it isn't there.

@@ -6,7 +6,7 @@
 
 - Josh Weinstein's staff floor plan (downstairs) for where the hall and its stairs sit: one straight flight along the east wall, climbing from the front door toward the kitchen.
 - The show, seasons 3 to 8: pink walls, a lilac banister, an arched front door, coats by the door, the mystery closet at the far end.
-- The game's own front hall (game x -9 to -3, y -13 to -2): its little wooden table beside the front door, a sideboard, a grandfather clock and a green rug. Only the table is used (see Open questions).
+- The game's own front hall (game x -9 to -3, y -13 to -2): shows a little wooden table beside the front door, a sideboard, a grandfather clock and a green rug. Only the table's layout is kept, rebuilt as a clean-room model (`models/hall_side_table.glb`, CC0).
 
 ## Size and shell
 
@@ -30,10 +30,10 @@ Coming in the front door, the stairs are on your right. The door hangs on its we
 | Prop | Real size | Tag | From |
 |---|---|---|---|
 | front door | leaf 1.0 × 2.1, round top, brown, brass knobs and a thumb-turn deadbolt | opens | the shared doors part |
-| coat rack | board 1.07 m long, 10 cm tall, at 1.62 m; pegs 6.5 cm long (the middle one 11.5 cm), 31 cm apart, with a flat round end | fixed | built from sizes (a game picture frame, painted wood, is the board) |
+| coat rack | board 1.07 m long, 10 cm tall, at 1.62 m; pegs 6.5 cm long (the middle one 11.5 cm), 31 cm apart, with a flat round end | fixed | built from sizes (`models/wall_box.glb`, CC0, painted wood, is the board) |
 | brown jacket, green coat, red jacket | 50, 46 and 36 cm wide (a man's, a woman's, a boy's); hems at 0.95, 0.86 and 1.2 m | cloth (rags) drawn as coats | built from sizes |
-| side table | 0.36 × 0.32 × 0.74 | fixed | game (the little table by its front door), painted wood |
-| doorbell chime | 28 × 15 cm box with two brass tubes, at about 2 m | fixed | built from sizes (a game picture frame, painted off-white, is the box) |
+| side table | 0.36 × 0.32 × 0.74 | fixed | `models/hall_side_table.glb` (CC0), painted wood |
+| doorbell chime | 28 × 15 cm box with two brass tubes, at about 2 m | fixed | built from sizes (`models/wall_box.glb`, CC0, painted off-white, is the box) |
 | banister, closet | | fixed / opens | house-shell branch |
 
 ## Interactive

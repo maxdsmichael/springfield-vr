@@ -186,14 +186,16 @@ When the build finishes, open `godot/project.godot` in Godot:
 
 **First build without game files.** Run `python tools/get_addons.py`, then `python tools/setup.py`. Skip the game prompt and run `python tools/build.py gym`. On a fresh checkout, Play opens a practice room with working cupboards and loose blocks. With a furnished house already built, start Godot with `--path godot -- --gym` to enter it. Empty room shells can also be built individually.
 
-### Your episodes and music
+### Your episodes, music and wall pictures
 
 ```
-python tools/media.py episodes S03E02 S05E10     # converts and copies these episodes to the Quest
+python "Populate media.pyw"                      # desktop window to sync pictures, episodes, VHS covers and music
+python tools/media.py pictures [game_or_folder]  # extracts or copies the 22 framed house portraits & posters
+python tools/media.py episodes S03E02 S05E10     # converts and copies episodes (loose or season folders, S01–S10 titles)
 python tools/media.py music "Album Folder Name"  # copies one album
 ```
 
-The episode and music folders are set with `tools/setup.py`. On a PC, the app reads them from its user folder instead (on Windows that's `%APPDATA%\Godot\app_userdata\Springfield VR\episodes` and `...\music`). The TV wants episode files named like `S03E02`.
+The episode and music folders are set with `tools/setup.py` (or chosen directly in **Populate media.pyw**). On a PC, the app reads media from `./media/` beside the executable (if present) or its user folder (`%APPDATA%\Godot\app_userdata\Springfield VR\` on Windows). Wall pictures dropped into `media/pictures/` (see `media-template/pictures/README.md`) and custom `.glb` models in `media/models/` replace the house's default art and props at launch without rebuilding the app.
 
 ## Controls
 

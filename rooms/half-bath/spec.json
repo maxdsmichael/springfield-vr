@@ -21,8 +21,8 @@
   ],
   "props": [
     {"name": "toilet", "tag": "opens", "behaviour": "toilet", "colour": "#F4F1E6",
-     "note": "The bowl is the game's nappy pail from Maggie's room, white, wide and shallow, standing on a narrower pedestal as a toilet's bowl does. The pedestal, tank, seat, lid, handle and water are drawn from sizes.",
-     "source": {"game": [[[7.25, -1.55, 3.85], [7.85, -0.95, 4.42]]]}, "fit": {"x": 0.37, "y": 0.47, "z": 0.22}, "at": {"x": 0.52, "y": 1.545, "z": {"bottom": 0.17}},
+     "note": "Clean-room oval porcelain toilet bowl (models/toilet_bowl.glb, CC0); the pedestal, tank, seat, lid, handle and water are drawn from sizes.",
+     "source": {"model": "toilet_bowl"}, "fit": {"x": 0.37, "y": 0.47, "z": 0.22}, "at": {"x": 0.52, "y": 1.545, "z": {"bottom": 0.17}},
      "add": [
        {"name": "toilet pedestal", "shape": "round", "axis": [0, 0, 1], "box": [[0.415, 1.44, 0.0], [0.625, 1.75, 0.19]], "colour": "#F4F1E6"},
        {"name": "toilet pedestal foot", "shape": "round", "axis": [0, 0, 1], "box": [[0.395, 1.41, 0.0], [0.645, 1.77, 0.025]], "colour": "#F4F1E6"},
@@ -39,8 +39,8 @@
        {"name": "moving toilet lid", "shape": "round", "axis": [0, 0, 1], "box": [[0.335, 1.29, 0.412], [0.705, 1.765, 0.43]], "colour": "#F4F1E6",
         "hinge": {"line": [[0.7, 1.765, 0.421], [0.34, 1.765, 0.421]], "max": 105}}]},
     {"name": "sink", "tag": "opens", "behaviour": "tap", "colour": "#F4F1E6",
-     "note": "A pedestal sink. The pedestal is the game's waste bin from upstairs, white and stretched tall: it flares at the top like a real one. The basin (an oval bowl), its ledge, the taps and the spout are drawn from sizes.",
-     "source": {"game": [[[-9.7, -1.7, 3.8], [-9.2, -1.2, 4.5]]]}, "fit": {"x": 0.17, "y": 0.17, "z": 0.71}, "at": {"x": 0.97, "y": 1.06},
+     "note": "A pedestal sink on a flared porcelain column (models/sink_pedestal.glb, CC0). The basin (an oval bowl), its ledge, the taps and the spout are drawn from sizes.",
+     "source": {"model": "sink_pedestal"}, "fit": {"x": 0.17, "y": 0.17, "z": 0.71}, "at": {"x": 0.97, "y": 1.06},
      "tap": {"spout": [1.065, 1.06, 0.92], "basins": [[[0.82, 0.88, 0.74], [1.1, 1.24, 0.845]]], "round": true},
      "add": [
        {"name": "basin", "shape": "ring", "axis": [0, 0, 1], "hole": 0.78, "box": [[0.76, 0.82, 0.72], [1.16, 1.3, 0.85]], "colour": "#F4F1E6"},
@@ -54,20 +54,19 @@
        {"name": "moving tap cold", "shape": "round", "axis": [0, 0, 1], "box": [[1.125, 1.155, 0.87], [1.165, 1.195, 0.895]], "colour": "#D9E2E8", "mark": "#3F8FD9",
         "knob": {"axis": [0, 0, -1], "turns": [0, 90]}}]},
     {"name": "towel ring", "tag": "opens", "behaviour": "mirror", "colour": "#C9D1D6",
-     "note": "The wall rose is one of the game's kitchen tap handles, made small. The ring and the towel are drawn from sizes.",
-     "source": {"game": [[[-4.85, 7.37, 1.07], [-4.78, 7.42, 1.1]]]}, "fit": {"x": 0.035, "y": 0.035, "z": 0.03}, "rot": 270, "at": {"y": 1.6, "flush": "east", "z": {"bottom": 1.2}},
+     "note": "Clean-room chrome wall rose (models/wood_pole.glb, CC0); the ring and towel are drawn from sizes.",
+     "source": {"model": "wood_pole"}, "fit": {"x": 0.035, "y": 0.035, "z": 0.03}, "rot": 270, "at": {"y": 1.6, "flush": "east", "z": {"bottom": 1.2}},
      "add": [
        {"name": "towel ring stem", "shape": "box", "box": [[1.12, 1.59, 1.2], [1.18, 1.61, 1.22]], "colour": "#C9D1D6"},
        {"name": "towel ring hoop", "shape": "ring", "axis": [1, 0, 0], "hole": 0.82, "box": [[1.115, 1.52, 1.05], [1.13, 1.68, 1.21]], "colour": "#C9D1D6"},
        {"name": "moving hand towel", "shape": "box", "box": [[1.115, 1.48, 0.76], [1.125, 1.72, 1.06]], "colour": "#3FA7A0",
         "cloth": "rag", "rail": [[1.113, 1.56, 1.05], [1.132, 1.64, 1.064]]}]},
     {"name": "paper holder", "tag": "opens", "behaviour": "paper_roll", "colour": "#C9D1D6",
-     "note": "The game's kitchen paper-towel holder, made the size of a toilet-paper holder, without its hanging sheet: the behaviour draws the paper.",
-     "source": {"game": [[[-7.7, 6.9, 1.4], [-6.9, 7.3, 2.0]]]}, "fit": {"x": 0.125, "y": 0.12, "z": 0.212}, "rot": 90, "at": {"y": 1.08, "flush": "west", "z": {"bottom": 0.557}},
+     "note": "Clean-room wall-mounted toilet-paper bracket and roll (models/tp_holder.glb, CC0); the behaviour draws the hanging paper.",
+     "source": {"model": "tp_holder"}, "fit": {"x": 0.125, "y": 0.12, "z": 0.212}, "rot": 90, "at": {"y": 1.08, "flush": "west", "z": {"bottom": 0.557}},
      "split": [
        {"name": "moving paper roll", "box": [[-0.01, 1.0215, 0.618], [0.13, 1.1385, 0.742]], "colour": "#F4F1E6",
-        "spin": {"axis": [0, 1, 0], "drag": 1.2}},
-       {"name": "game paper sheet", "remove": true, "box": [[-0.01, 0.93, 0.5], [0.13, 1.23, 0.635]]}]},
+        "spin": {"axis": [0, 1, 0], "drag": 1.2}}]},
     {"name": "soap bar", "tag": "grabbable", "material": "plastic", "mass": 0.13, "has_place": true, "behaviour": "soap_bar",
      "note": "A pink bar of hand soap (models/soap_bar.glb, CC0) on the sink ledge: gets sudsy and slippery under water.",
      "source": {"model": "soap_bar"}, "fit": {"x": 0.072}, "rot": 90, "at": {"x": 1.148, "y": 0.858, "z": {"bottom": 0.871}}}

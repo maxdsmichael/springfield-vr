@@ -28,23 +28,23 @@
   ],
   "props": [
     {"name": "light switch", "tag": "moves", "behaviour": "light_switch",
-     "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]},
+     "source": {"model": "light_switch"},
      "fit": {"z": 0.115}, "rot": 270, "at": {"y": 1.95, "flush": "west", "z": {"centre": 1.2}}},
 
-    {"name": "ceiling lamp", "tag": "fixed", "behaviour": "lamp", "note": "The room's light. It has \"ceiling\" in its name, so it follows the light switch.",
-     "source": {"game": [[[-13.8, -0.3, 3.3], [-12.8, 0.7, 3.75]]]}, "fit": {"x": 0.4}, "at": {"x": 2.2, "y": 2.7, "z": "ceiling"}},
+    {"name": "ceiling lamp", "tag": "fixed", "behaviour": "lamp", "note": "Flush-mount frosted ceiling dome (models/ceiling_dome.glb, CC0); follows the room's light switch.",
+     "source": {"model": "ceiling_dome"}, "fit": {"x": 0.4}, "at": {"x": 2.2, "y": 2.7, "z": "ceiling"}},
 
     {"name": "window frame and curtains", "tag": "opens",
-     "note": "The TV room's window and yellow curtains from the game, the same size: the show's three back windows match.",
-     "source": {"game": [[[-16.15, 7.2, 1.0], [-11.95, 7.85, 3.35]]]},
+     "note": "Clean-room double-sash wooden window frame, curtain rod and two pleated yellow curtains (models/window_curtains.glb, CC0).",
+     "source": {"model": "window_curtains"},
      "fit": {"x": 2.5, "y": 0.14, "z": 1.68}, "at": {"x": 2.2, "flush": "north", "z": {"centre": 1.52}},
      "split": [
        {"name": "moving curtain west", "pieces": true, "cloth": "curtain", "box": [[1.03, 4.22, 0.67], [1.48, 4.32, 2.37]]},
        {"name": "moving curtain east", "pieces": true, "cloth": "curtain", "box": [[2.92, 4.22, 0.67], [3.39, 4.32, 2.37]]}]},
 
     {"name": "punching bag", "tag": "fixed", "behaviour": "punching_bag", "swings": "down",
-     "note": "The game has no punching bag: it is drawn round a round game pole, made short and thin for the shank of the eye bolt it hangs from, as the show draws it: a pale grey-green bag on a red rope, with a face scribbled on it. The rope is an added round part, so it reads red between its ink lines. The plate the bolt goes through is a box on the ceiling (bag hook plate), which stays still. It hangs from the ceiling and swings when hit.",
-     "source": {"game": [[[9.0, -11.2, 0.8], [9.15, -11.05, 2.0]]], "min_span": 1.0}, "colour": "#5E5A55",
+     "note": "Clean-room eye-bolt shank (models/wood_pole.glb, CC0) with pale grey-green bag on a red rope and scribbled face; swings when hit.",
+     "source": {"model": "wood_pole"}, "colour": "#5E5A55",
      "fit": {"x": 0.012, "y": 0.012, "z": 0.025}, "at": {"x": 2.6, "y": 1.3, "z": {"bottom": 2.415}},
      "add": [
        {"name": "bag hook eye", "shape": "ring", "axis": [1, 0, 0], "box": [[2.594, 1.265, 2.35], [2.606, 1.335, 2.42]], "colour": "#5E5A55", "hole": 0.55},
@@ -61,8 +61,8 @@
      ]},
 
     {"name": "toy box", "tag": "opens", "behaviour": "toy_box",
-     "note": "The game has no toy box. Its walls are boxes; its lid, its spots and the ball are added to this prop, which is the game's wall outlet hidden behind the box. The lid hinges along the back and stands up against the wall; the toys lie loose inside.",
-     "source": {"game": [[[-16.58, 1.7, 0.24], [-16.46, 1.94, 0.55]]]}, "fit": {"x": 0.016, "y": 0.08, "z": 0.12}, "at": {"y": 0.73, "flush": "east", "z": {"centre": 0.3}},
+     "note": "Spotted green toy box built from boxes; its hinged lid, spots and ball hang from a clean-room wall outlet (models/wall_outlet.glb, CC0) behind the box.",
+     "source": {"model": "wall_outlet"}, "fit": {"x": 0.016, "y": 0.08, "z": 0.12}, "at": {"y": 0.73, "flush": "east", "z": {"centre": 0.3}},
      "add": [
        {"name": "moving toy box lid", "shape": "box", "box": [[3.885, 0.285, 0.48], [4.385, 1.175, 0.52]], "colour": "#75BF1B",
         "hinge": {"line": [[4.385, 0.285, 0.52], [4.385, 1.175, 0.52]], "max": 85}},

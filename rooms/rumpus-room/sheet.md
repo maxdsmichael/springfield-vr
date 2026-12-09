@@ -8,7 +8,7 @@ The classic pink version (decision D7), from the approved bullets (2026-12-06).
 
 - The TheRealJims video stills in `springfield-vr-legacy/reference/video/` (listed in that repo's PLAN.md): `02-20` (seasons 1 to 5: pink walls, green carpet, arches, the hanging punching bag with a face scribbled on it, a lime toy box with dark spots behind it) and `03-16` (a later season: the teal carpet with red X's).
 - Josh Weinstein's staff floor plan: the rumpus room is the back right of the ground floor, behind the garage, with its own north window (one of the three back windows seen from the yard).
-- The game has no rumpus room. Its TV room supplies the window and curtains, the light switch, the ceiling lamp and the outlet.
+- The game has no rumpus room. Clean-room CC0 models (`models/window_curtains.glb`, `models/light_switch.glb`, `models/ceiling_dome.glb`, `models/wall_outlet.glb`, `models/wood_pole.glb`) supply the curtained window, light switch, ceiling dome, outlet and eye-bolt shank.
 
 ## Size and shell
 
@@ -29,13 +29,13 @@ Walk in through the arch from the hallway, facing east: the punching bag hangs s
 
 | Prop | Real size | Tag | From |
 |---|---|---|---|
-| punching bag | bag 0.38 across × 1.0 long, foot 0.55 off the floor, a red leather band round its top 8.5 cm deep; a red rope 3.6 cm thick, 0.77 m long, tied to an eye bolt in a 9 cm plate on the ceiling | fixed, swings | built from sizes round a game pole (the eye bolt's shank); the plate is a box and stays still |
-| toy box | 0.48 deep × 0.86 long × 0.52 high with its lid; walls 2 cm, floor 0.2 m up | opens (lid) | built from sizes: walls are `boxes`, the lid and spots added to a game outlet, squashed thin and hidden in the 2 cm gap behind the box |
+| punching bag | bag 0.38 across × 1.0 long, foot 0.55 off the floor, a red leather band round its top 8.5 cm deep; a red rope 3.6 cm thick, 0.77 m long, tied to an eye bolt in a 9 cm plate on the ceiling | fixed, swings | built from sizes round `models/wood_pole.glb` (CC0, the eye bolt's shank); the plate is a box and stays still |
+| toy box | 0.48 deep × 0.86 long × 0.52 high with its lid; walls 2 cm, floor 0.2 m up | opens (lid) | built from sizes: walls are `boxes`, the lid and spots added to `models/wall_outlet.glb` (CC0) behind the box |
 | four wooden blocks | 8 cm cubes, red, yellow, blue, orange | grabbable, wood | built from sizes (`boxes`) |
 | rubber ball | 16 cm, red | grabbable, rubber | built from sizes (an added loose part) |
-| window frame and yellow curtains | 2.5 wide, 1.68 tall | opens (cloth) | game, as in the TV room |
-| ceiling lamp | 0.4 across | fixed (lamp) | game |
-| light switch | 0.115 high | moves | game |
+| window frame and yellow curtains | 2.5 wide, 1.68 tall | opens (cloth) | `models/window_curtains.glb` (CC0) |
+| ceiling lamp | 0.4 across | fixed (lamp) | `models/ceiling_dome.glb` (CC0) |
+| light switch | 0.115 high | moves | `models/light_switch.glb` (CC0) |
 
 The bag and box are drawn from sizes because the game has neither. Real heavy bags are 0.35 to 0.4 m across and 0.9 to 1.2 m long; toy chests about 0.9 × 0.45 × 0.5 m.
 

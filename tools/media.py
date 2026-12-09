@@ -2,8 +2,9 @@
 
     python tools/media.py episodes S03E02 S04E12 ...        convert & push to Quest
     python tools/media.py episodes --pc S03E02 ...          convert & install for local PC VR
-    python tools/media.py episodes --per-season 2 [--pc]    two random episodes from each of seasons 1-9
-    python tools/media.py episodes --all [--pc]             every episode of seasons 1-9
+    python tools/media.py episodes --per-season 2 [--pc]    two random episodes from each of seasons 1-10
+    python tools/media.py episodes --all [--pc]             every episode of seasons 1-10
+    python tools/media.py pictures [game_or_dir] [--pc]     extract/copy wall pictures & posters to Quest or PC
     python tools/media.py music "<album folder>" [--pc]     one album from your music folder
     python tools/media.py vhs "<covers folder>" [--pc]      Season 1-10 VHS cover art (S01.jpg .. S10.png)
 
@@ -29,7 +30,9 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from config import OUT, ROOMS, adb, load_local  # noqa: E402
+from config import OUT, ROOMS, ROOT, adb, load_local  # noqa: E402
+from episode_titles import parse_episode_code  # noqa: E402
+import game_files  # noqa: E402
 from validate import safe_name  # noqa: E402
 
 QUEST = '/sdcard/Android/data/org.springfieldvr.app/files'   # must match godot/lib/media.gd
@@ -77,8 +80,18 @@ def run_adb(*args: str) -> str:
     return result.stdout
 
 
-def convert(source: Path) -> Path:
-    converted = OUT / 'episodes' / (EPISODE_CODE.search(source.name).group(0).upper() + '.ogv')
+def pop_option(args: list[str], opt: str) -> tuple[str, list[str]]:
+    if opt not in args:
+        return '', args
+    idx = args.index(opt)
+    if idx + 1 >= len(args):
+        sys.exit(f'{opt} expects a path')
+    return args[idx + 1], args[:idx] + args[idx + 2:]
+
+
+def convert(item: tuple[str, Path]) -> Path:
+    code, source = item
+    converted = OUT / 'episodes' / (code.upper() + '.ogv')
     if not converted.exists():
         partial = converted.with_suffix('.part.ogv')
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(source), '-map', '0:v:0', '-map', '0:a:0',
@@ -90,19 +103,28 @@ def convert(source: Path) -> Path:
     return converted
 
 
-def episode_files() -> dict[str, Path]:
-    return {EPISODE_CODE.search(f.name).group(0).upper(): f
-            for f in sorted(folder('episodes').rglob('*')) if f.suffix.lower() in VIDEO_TYPES and EPISODE_CODE.search(f.name)}
+def episode_files(explicit_dir: str = '') -> dict[str, Path]:
+    ep_dir = Path(explicit_dir) if explicit_dir else folder('episodes')
+    if not ep_dir.is_dir():
+        sys.exit(f'No episodes folder at "{ep_dir}".')
+    found: dict[str, Path] = {}
+    for f in sorted(ep_dir.rglob('*')):
+        if f.is_file() and f.suffix.lower() in VIDEO_TYPES:
+            code = parse_episode_code(f)
+            if code and code not in found:
+                found[code] = f
+    return found
 
 
 def episodes(args: list[str]) -> None:
     to_pc, args = pop_flag(args, '--pc')
-    found = episode_files()
+    ep_dir, args = pop_option(args, '--folder')
+    found = episode_files(ep_dir)
     if args[:1] == ['--all']:
-        wanted = [c for c in found if 1 <= int(EPISODE_CODE.search(c).group(1)) <= 9]
+        wanted = [c for c in found if 1 <= int(EPISODE_CODE.search(c).group(1)) <= 10]
     elif args[:1] == ['--per-season']:
         wanted = []
-        for season in range(1, 10):
+        for season in range(1, 11):
             codes = [c for c in found if c.startswith('S%02d' % season)]
             wanted += random.sample(codes, min(int(args[1]), len(codes)))
     else:
@@ -114,7 +136,7 @@ def episodes(args: list[str]) -> None:
         sys.exit(f'not in your episodes folder: {", ".join(missing)}')
     (OUT / 'episodes').mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(6) as pool:
-        files = list(pool.map(convert, [found[c] for c in sorted(wanted)]))
+        files = list(pool.map(convert, [(c, found[c]) for c in sorted(wanted)]))
     if to_pc:
         dest = pc_userdata_dir() / 'episodes'
         dest.mkdir(parents=True, exist_ok=True)
@@ -207,6 +229,132 @@ def vhs(args: list[str]) -> None:
     for f in built:
         run_adb('push', '--sync', str(f), f'{QUEST}/vhs/{f.name}')
     print('on the headset:', ' '.join(f.stem for f in built))
+
+
+def _warp_game_picture(image, corners: dict):
+    """Crops & rotates a raw PS3/FBX texture upright using Blender-UV corners {bl, br, tl, tr}."""
+    from PIL import Image
+    w, h = image.size
+    bl, br, tl, tr = corners['bl'], corners['br'], corners['tl'], corners['tr']
+    w_uv = ((br[0] - bl[0]) ** 2 + (br[1] - bl[1]) ** 2) ** 0.5
+    h_uv = ((tl[0] - bl[0]) ** 2 + (tl[1] - bl[1]) ** 2) ** 0.5
+    out_w = max(64, int(round(max(w_uv * w, 32) * 2)))
+    out_h = max(64, int(round(max(h_uv * h, 32) * 2)))
+    quad = (
+        tl[0] * w, (1.0 - tl[1]) * h,
+        bl[0] * w, (1.0 - bl[1]) * h,
+        br[0] * w, (1.0 - br[1]) * h,
+        tr[0] * w, (1.0 - tr[1]) * h,
+    )
+    return image.convert('RGBA').transform((out_w, out_h), Image.Transform.QUAD, quad, resample=Image.Resampling.BICUBIC)
+
+
+def extract_pictures(source_path: Path, cache_dir: Path) -> list[Path]:
+    """Populates cache_dir/<slot>.png from a PS3 folder/ZIP, FBX folder, or custom PNG/JPG folder."""
+    from tempfile import TemporaryDirectory
+    from PIL import Image
+    from ps3_stream import block, child, children, resources
+    from ps3_textures import decode
+
+    catalog = json.loads((ROOT / 'godot' / 'pictures_catalog.json').read_text(encoding='utf-8'))
+    cache_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. Check if source_path is already a folder of named <slot>.(png|jpg|jpeg|webp) files:
+    if source_path.is_dir():
+        direct: list[Path] = []
+        for entry in catalog:
+            slot = entry['slot']
+            for ext in IMAGE_TYPES:
+                cand = source_path / f'{slot}{ext}'
+                if cand.is_file():
+                    dest = cache_dir / f'{slot}.png'
+                    with Image.open(cand) as im:
+                        im.convert('RGBA').save(dest, format='PNG')
+                    direct.append(dest)
+                    break
+        if direct:
+            return direct
+
+    # 2. Otherwise inspect source_path via game_files.find (PS3 folder/ZIP or FBX export):
+    found = game_files.find(source_path)
+    wanted_names = {name.lower() for entry in catalog for name in entry.get('game_textures', [])}
+    raw_images: dict[str, Image.Image] = {}
+
+    if found.kind == 'ps3':
+        with TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            zone = tdir / 'zone13.str'
+            hub = tdir / 'hub.str'
+            zone.write_bytes(found.read())
+            hub.write_bytes(found.palette_archive().read())
+            for archive in (zone, hub):
+                for kind, _, data in resources(archive):
+                    if kind != b'rwID_TEXDICTIONARY':
+                        continue
+                    for native in children(child(data, 0x16), 0x15):
+                        tex = child(native, 1)
+                        tname = bytes(block(tex, 8, 32)).split(b'\0')[0].decode('ascii', errors='ignore')
+                        key = tname.lower()
+                        if key in wanted_names and key not in raw_images:
+                            raw_images[key] = decode(tex)
+    else:
+        tex_dir = found.path.parent
+        for img_file in sorted(tex_dir.iterdir()):
+            if not img_file.is_file() or not img_file.name.lower().endswith('.png'):
+                continue
+            stem = img_file.name.lower()
+            for suf in ('.png.png', '.png'):
+                if stem.endswith(suf):
+                    stem = stem[:-len(suf)]
+                    break
+            if stem in wanted_names and stem not in raw_images:
+                raw_images[stem] = Image.open(img_file).convert('RGBA')
+
+    built: list[Path] = []
+    for entry in catalog:
+        corners = entry.get('corners')
+        if not corners:
+            continue
+        src_im = None
+        for tname in entry.get('game_textures', []):
+            src_im = raw_images.get(tname.lower())
+            if src_im is not None:
+                break
+        if src_im is None:
+            continue
+        dest = cache_dir / f"{entry['slot']}.png"
+        _warp_game_picture(src_im, corners).save(dest, format='PNG')
+        built.append(dest)
+    return built
+
+
+def pictures(args: list[str]) -> None:
+    to_pc, args = pop_flag(args, '--pc')
+    no_push, args = pop_flag(args, '--no-push')
+    if args:
+        raw_src = args[0]
+    else:
+        cfg = load_local()
+        raw_src = cfg.get('game_source') or cfg.get('house_fbx') or cfg.get('game') or ''
+    if not raw_src or not Path(raw_src).exists():
+        sys.exit('Pass your PS3 game folder/ZIP or a folder of custom slot images: python tools/media.py pictures "<path>" [--pc]')
+    built = extract_pictures(Path(raw_src), OUT / 'pictures')
+    if not built:
+        sys.exit(f'No matching house pictures found in "{raw_src}".')
+    print(f'prepared {len(built)} house pictures:', ' '.join(f.stem for f in built), flush=True)
+    if no_push:
+        return
+    if to_pc:
+        dest = pc_userdata_dir() / 'pictures'
+        dest.mkdir(parents=True, exist_ok=True)
+        for f in built:
+            shutil.copy2(f, dest / f.name)
+        print(f'on PC ({dest}): {len(built)} pictures')
+        return
+    run_adb('shell', 'mkdir', '-p', f'{QUEST}/pictures')
+    for f in built:
+        run_adb('push', '--sync', str(f), f'{QUEST}/pictures/{f.name}')
+    print(f'on the headset: {len(built)} pictures')
 
 
 def fingerprint(source: Path, start: float = 0, seconds: float = 0, speed: float = 1.0) -> list[int]:
@@ -388,7 +536,7 @@ def clips(args: list[str]) -> None:
 
 
 if __name__ == '__main__':
-    commands = {'episodes': episodes, 'music': music, 'vhs': vhs, 'cue': cue, 'clips': clips, 'verify': verify}
+    commands = {'episodes': episodes, 'pictures': pictures, 'music': music, 'vhs': vhs, 'cue': cue, 'clips': clips, 'verify': verify}
     if len(sys.argv) < 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     commands[sys.argv[1]](sys.argv[2:])

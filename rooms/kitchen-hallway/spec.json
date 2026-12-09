@@ -29,12 +29,12 @@
   ],
   "props": [
     {"name": "light switch", "tag": "moves", "behaviour": "light_switch",
-     "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]},
+     "source": {"model": "light_switch"},
      "fit": {"z": 0.115}, "rot": 270, "at": {"y": 1.31, "flush": "west", "z": {"centre": 1.2}}},
 
     {"name": "outlet", "tag": "fixed",
-     "note": "A wall outlet low on the east wall. The broom closet's door hangs from it in the spec: the closet is built from boxes in the south-west corner, and its door is a door like a doorway's (\"door\" in its hinge).",
-     "source": {"game": [[[-16.58, 1.7, 0.24], [-16.46, 1.94, 0.55]]]}, "fit": {"z": 0.115}, "at": {"y": 2.7, "flush": "east", "z": {"centre": 0.3}},
+     "note": "A duplex wall outlet (models/wall_outlet.glb, CC0) low on the east wall; the broom closet's door hangs from it in the spec.",
+     "source": {"model": "wall_outlet"}, "fit": {"z": 0.115}, "at": {"y": 2.7, "flush": "east", "z": {"centre": 0.3}},
      "add": [
        {"name": "moving broom closet door", "shape": "box", "box": [[0.008, 0.25, 0.012], [0.284, 0.282, 2.085]], "colour": "#9B80CB",
         "hinge": {"line": [[0.284, 0.282, 2.085], [0.284, 0.282, 0.012]], "max": 110, "door": 0}},
@@ -42,12 +42,12 @@
        {"name": "broom closet knob neck", "shape": "round", "axis": [0, 1, 0], "box": [[0.053, 0.28, 0.991], [0.071, 0.299, 1.009]], "colour": "#A85FA0", "on": "moving broom closet door"}
      ]},
 
-    {"name": "ceiling lamp", "tag": "fixed", "behaviour": "lamp", "note": "The hallway's light. It has \"ceiling\" in its name, so it follows the light switch.",
-     "source": {"game": [[[-13.8, -0.3, 3.3], [-12.8, 0.7, 3.75]]]}, "fit": {"x": 0.32}, "at": {"x": 0.95, "y": 2.6, "z": "ceiling"}},
+    {"name": "ceiling lamp", "tag": "fixed", "behaviour": "lamp", "note": "Flush-mount frosted ceiling dome (models/ceiling_dome.glb, CC0); follows the light switch.",
+     "source": {"model": "ceiling_dome"}, "fit": {"x": 0.32}, "at": {"x": 0.95, "y": 2.6, "z": "ceiling"}},
 
     {"name": "basement door", "tag": "opens",
-     "note": "The door at the top of the basement stairs. It stands in a frame of its own (the boxes) across the head of the flight, so it is drawn here: the leaf is a door like a doorway's (\"door\" in its hinge), with a knob on each face riding on it. The prop itself is the game's air vent, over the door.",
-     "source": {"game": [[[-9.0, -3.15, 2.95], [-8.85, -2.3, 3.3]]]}, "cap": "#C96A93", "fit": {"y": 0.3}, "rot": 90, "at": {"x": 0.375, "y": 4.075, "z": {"centre": 2.24}},
+     "note": "The door at the top of the basement stairs, with a clean-room louvered air vent (models/air_vent.glb, CC0) over the door.",
+     "source": {"model": "air_vent"}, "fit": {"y": 0.3}, "rot": 90, "at": {"x": 0.375, "y": 4.075, "z": {"centre": 2.24}},
      "add": [
        {"name": "moving basement door", "shape": "box", "box": [[0.04, 3.985, 0.01], [0.67, 4.02, 2.02]], "colour": "#9B80CB",
         "hinge": {"line": [[0.045, 3.99, 2.02], [0.045, 3.99, 0.01]], "max": 85, "door": 0}},
@@ -58,8 +58,8 @@
      ]},
 
     {"name": "broom", "tag": "grabbable", "material": "wood", "colour": "#C8924A",
-     "note": "The handle is a game pole, made thin; the head is added and joined to it, so the broom is carried and lands as one thing.",
-     "source": {"game": [[[-15.9, -2.92, 0.6], [-15.8, -2.82, 1.5]]], "min_span": 0.5},
+     "note": "Clean-room wooden handle (models/wood_pole.glb, CC0) with bristles and band joined to it.",
+     "source": {"model": "wood_pole"},
      "fit": {"x": 0.028, "y": 0.028, "z": 1.0}, "at": {"x": 0.15, "y": 0.06, "z": {"bottom": 0.3}},
      "add": [
        {"name": "broom bristles", "shape": "box", "box": [[0.06, 0.035, 0.01], [0.24, 0.085, 0.26]], "colour": "#E2C25A"},
@@ -67,8 +67,8 @@
      ]},
 
     {"name": "mop", "tag": "grabbable", "material": "wood", "colour": "#C8924A",
-     "note": "A round game pole for the handle, with a round string head and a metal collar added and joined to it.",
-     "source": {"game": [[[9.0, -11.2, 0.8], [9.15, -11.05, 2.0]]], "min_span": 1.0},
+     "note": "Clean-room wooden handle (models/wood_pole.glb, CC0) with a round string head and metal collar joined to it.",
+     "source": {"model": "wood_pole"},
      "fit": {"x": 0.028, "y": 0.028, "z": 1.05}, "at": {"x": 0.15, "y": 0.165, "z": {"bottom": 0.23}},
      "add": [
        {"name": "mop head", "shape": "round", "axis": [0, 0, 1], "box": [[0.09, 0.105, 0.01], [0.21, 0.225, 0.17]], "colour": "#E8E4D8"},

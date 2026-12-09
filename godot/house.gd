@@ -89,6 +89,7 @@ func _finalize_house(app: Node, layout: Dictionary, gym: bool) -> void:
 	if not gym:
 		_step_down(layout)
 		_no_skies_in_yards(layout)
+	_apply_user_pictures()
 	_ground()
 	view.begin({} if gym else layout, app)
 	walls.begin(view)
@@ -135,11 +136,273 @@ func _prewarm_shaders() -> void:
 	)
 
 
+# Hot-swaps any optional user-supplied .glb model from Media.folder("models") before materials & collision build.
+func _apply_user_models(room_name: String, scene: Node3D) -> void:
+	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null:
+			continue
+		var glb_path := Media.find_model_file(room_name, String(mi.name))
+		if glb_path == "":
+			continue
+		var doc := GLTFDocument.new()
+		var state := GLTFState.new()
+		if doc.append_from_file(glb_path, state) != OK:
+			continue
+		var imported := doc.generate_scene(state)
+		if imported == null:
+			continue
+		var src_meshes := imported.find_children("*", "MeshInstance3D", true, false)
+		if imported is MeshInstance3D:
+			src_meshes.push_front(imported)
+		var target_box := mi.mesh.get_aabb()
+		var raw_box := AABB()
+		var has_box := false
+		for smi: MeshInstance3D in src_meshes:
+			if smi.mesh == null:
+				continue
+			var b := smi.transform * smi.mesh.get_aabb()
+			raw_box = b if not has_box else raw_box.merge(b)
+			has_box = true
+		if has_box and raw_box.size.length() > 0.0001:
+			var ratios := target_box.size / raw_box.size.max(Vector3.ONE * 0.0001)
+			var uniform := minf(ratios.x, minf(ratios.y, ratios.z))
+			var xform := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * uniform), target_box.get_center() - raw_box.get_center() * uniform)
+			var out_mesh := ArrayMesh.new()
+			for smi: MeshInstance3D in src_meshes:
+				if smi.mesh == null:
+					continue
+				var local_xf := xform * smi.transform
+				for s in smi.mesh.get_surface_count():
+					var st := SurfaceTool.new()
+					st.append_from(smi.mesh, s, local_xf)
+					var mat := smi.get_active_material(s)
+					out_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
+					if mat != null:
+						out_mesh.surface_set_material(out_mesh.get_surface_count() - 1, mat)
+			if out_mesh.get_surface_count() > 0:
+				mi.mesh = out_mesh
+		imported.free()
+
+
+# Hot-swaps optional user-supplied PNG/JPG/WebP wall paintings, portraits and posters from Media.folder("pictures").
+func _apply_user_pictures() -> void:
+	if not FileAccess.file_exists("res://pictures_catalog.json"):
+		return
+	var entries: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://pictures_catalog.json"))
+	if not entries is Array:
+		return
+	for entry: Dictionary in entries:
+		var slot := String(entry.get("slot", ""))
+		var room_name := String(entry.get("room", ""))
+		var node_name := String(entry.get("node", ""))
+		if slot == "" or not has_node(room_name):
+			continue
+		var pic_path := Media.find_picture_file(slot)
+		if pic_path == "":
+			continue
+		var tex := Media.picture(pic_path)
+		if tex == null:
+			continue
+		var room_node := get_node(room_name) as Node3D
+		var mi := room_node.find_child(node_name, true, false) as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		_apply_picture_to_mesh(mi, room_node, String(entry.get("surface_hint", "")), tex)
+
+
+func _apply_picture_to_mesh(mi: MeshInstance3D, room_node: Node3D, hint: String, tex: Texture2D) -> void:
+	var src_mesh := mi.mesh
+	if not src_mesh is ArrayMesh or src_mesh.get_surface_count() == 0:
+		return
+	var am := src_mesh as ArrayMesh
+	var target_s := -1
+	var hint_low := hint.to_lower()
+	for s in am.get_surface_count():
+		var sname := am.surface_get_name(s).to_lower()
+		var smat := am.surface_get_material(s)
+		var mname := smat.resource_name.to_lower() if smat != null else ""
+		if "canvas" in sname or "canvas" in mname:
+			target_s = s
+			break
+		if hint_low != "" and (hint_low in sname or hint_low in mname):
+			target_s = s
+	if target_s < 0:
+		for s in am.get_surface_count():
+			var ov := mi.get_surface_override_material(s)
+			if ov is BaseMaterial3D and (ov as BaseMaterial3D).albedo_texture != null:
+				if (ov as BaseMaterial3D).albedo_texture.get_width() > 64:
+					target_s = s
+					break
+	if target_s < 0:
+		target_s = 0
+
+	var arr := am.surface_get_arrays(target_s)
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	if verts.is_empty():
+		return
+	var norms: PackedVector3Array = arr[Mesh.ARRAY_NORMAL] if arr[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+	var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] if arr[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	if idx.is_empty():
+		idx.resize(verts.size())
+		for k in verts.size():
+			idx[k] = k
+
+	var sname_target := am.surface_get_name(target_s).to_lower()
+	var is_dedicated_canvas := "canvas" in sname_target
+	var room_center := room_node.global_position + Vector3(2.0, 1.2, -2.0)
+	var floor_mi := room_node.find_child("floor", false, false) as MeshInstance3D
+	if floor_mi and floor_mi.mesh:
+		room_center = (floor_mi.global_transform * floor_mi.mesh.get_aabb()).get_center() + Vector3(0.0, 1.2, 0.0)
+	var inward := (room_center - (mi.global_transform * am.get_aabb().get_center())).normalized()
+
+	var tri_count := idx.size() / 3
+	var uv_spans := PackedFloat32Array()
+	uv_spans.resize(tri_count)
+	var has_wide_uv := false
+	for t in tri_count:
+		if uvs.size() == verts.size():
+			var u0 := uvs[idx[t * 3]]
+			var u1 := uvs[idx[t * 3 + 1]]
+			var u2 := uvs[idx[t * 3 + 2]]
+			var sp := maxf(maxf(u0.x, maxf(u1.x, u2.x)) - minf(u0.x, minf(u1.x, u2.x)),
+					maxf(u0.y, maxf(u1.y, u2.y)) - minf(u0.y, minf(u1.y, u2.y)))
+			uv_spans[t] = sp
+			if sp > 0.12:
+				has_wide_uv = true
+
+	# Pick dominant canvas normal (facing into the room)
+	var best_n := inward
+	var best_score := -INF
+	for t in tri_count:
+		if has_wide_uv and uv_spans[t] <= 0.08:
+			continue
+		var w0 := mi.global_transform * verts[idx[t * 3]]
+		var w1 := mi.global_transform * verts[idx[t * 3 + 1]]
+		var w2 := mi.global_transform * verts[idx[t * 3 + 2]]
+		var cross_n := (w1 - w0).cross(w2 - w0)
+		var area := cross_n.length() * 0.5
+		if area < 0.000001:
+			continue
+		var wn := cross_n.normalized()
+		if wn.dot(inward) < -0.1:
+			wn = -wn
+		var score := area * (1.0 + maxf(wn.dot(inward), 0.0))
+		if score > best_score:
+			best_score = score
+			best_n = wn
+
+	var canvas_tris: Array[int] = []
+	var frame_tris: Array[int] = []
+	for t in tri_count:
+		if is_dedicated_canvas:
+			canvas_tris.append(t)
+			continue
+		var w0 := mi.global_transform * verts[idx[t * 3]]
+		var w1 := mi.global_transform * verts[idx[t * 3 + 1]]
+		var w2 := mi.global_transform * verts[idx[t * 3 + 2]]
+		var cross_n := (w1 - w0).cross(w2 - w0)
+		var wn := cross_n.normalized() if cross_n.length() > 0.000001 else best_n
+		var aligned := absf(wn.dot(best_n)) > 0.72
+		if has_wide_uv:
+			if uv_spans[t] > 0.08 and aligned:
+				canvas_tris.append(t)
+			else:
+				frame_tris.append(t)
+		else:
+			if wn.dot(best_n) > 0.72:
+				canvas_tris.append(t)
+			else:
+				frame_tris.append(t)
+
+	if canvas_tris.is_empty():
+		return
+
+	var up_dir := Vector3.FORWARD if absf(best_n.y) > 0.9 else (Vector3.UP - best_n * Vector3.UP.dot(best_n)).normalized()
+	var right_dir := (-best_n).cross(up_dir).normalized()
+	var r_min := INF
+	var r_max := -INF
+	var u_min := INF
+	var u_max := -INF
+	for t: int in canvas_tris:
+		for k in 3:
+			var wp := mi.global_transform * verts[idx[t * 3 + k]]
+			var rv := wp.dot(right_dir)
+			var uv_y := wp.dot(up_dir)
+			r_min = minf(r_min, rv)
+			r_max = maxf(r_max, rv)
+			u_min = minf(u_min, uv_y)
+			u_max = maxf(u_max, uv_y)
+
+	var r_span := maxf(r_max - r_min, 0.001)
+	var u_span := maxf(u_max - u_min, 0.001)
+
+	# Rebuild ArrayMesh preserving all other surfaces & override materials, splitting frame_tris if needed
+	var prev_overrides: Array[Material] = []
+	for s in am.get_surface_count():
+		prev_overrides.append(mi.get_surface_override_material(s))
+
+	var new_mesh := ArrayMesh.new()
+	var new_overrides: Array[Material] = []
+	for s in am.get_surface_count():
+		if s != target_s:
+			new_mesh.add_surface_from_arrays(am.surface_get_primitive_type(s), am.surface_get_arrays(s))
+			new_mesh.surface_set_name(new_mesh.get_surface_count() - 1, am.surface_get_name(s))
+			new_mesh.surface_set_material(new_mesh.get_surface_count() - 1, am.surface_get_material(s))
+			new_overrides.append(prev_overrides[s])
+			continue
+		if not frame_tris.is_empty():
+			var fst := SurfaceTool.new()
+			fst.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for t: int in frame_tris:
+				for k in 3:
+					var vi := idx[t * 3 + k]
+					if norms.size() == verts.size():
+						fst.set_normal(norms[vi])
+					if uvs.size() == verts.size():
+						fst.set_uv(uvs[vi])
+					fst.add_vertex(verts[vi])
+			new_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, fst.commit_to_arrays())
+			new_mesh.surface_set_name(new_mesh.get_surface_count() - 1, am.surface_get_name(s))
+			new_mesh.surface_set_material(new_mesh.get_surface_count() - 1, am.surface_get_material(s))
+			new_overrides.append(prev_overrides[s])
+
+		var cst := SurfaceTool.new()
+		cst.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for t: int in canvas_tris:
+			for k in 3:
+				var vi := idx[t * 3 + k]
+				var wp := mi.global_transform * verts[vi]
+				var cu := clampf((wp.dot(right_dir) - r_min) / r_span, 0.0, 1.0)
+				var cv := clampf(1.0 - (wp.dot(up_dir) - u_min) / u_span, 0.0, 1.0)
+				if norms.size() == verts.size():
+					cst.set_normal(norms[vi])
+				cst.set_uv(Vector2(cu, cv))
+				cst.add_vertex(verts[vi])
+		new_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, cst.commit_to_arrays())
+		new_mesh.surface_set_name(new_mesh.get_surface_count() - 1, "canvas")
+		var pic_mat := StandardMaterial3D.new()
+		pic_mat.albedo_color = Color.WHITE
+		pic_mat.albedo_texture = tex
+		pic_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		pic_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		pic_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		pic_mat.metallic = 0.0
+		pic_mat.roughness = 1.0
+		new_mesh.surface_set_material(new_mesh.get_surface_count() - 1, pic_mat)
+		new_overrides.append(pic_mat)
+
+	mi.mesh = new_mesh
+	for s in new_overrides.size():
+		mi.set_surface_override_material(s, new_overrides[s])
+
+
 func _load_room(room: String, app: Node) -> void:
 	var folder := GENERATED + room + "/"
 	var scene: Node3D = load(folder + "room.glb").instantiate()
 	scene.name = room
 	add_child(scene)
+	_apply_user_models(room, scene)
 	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		_flatten_materials(mi)
 		_add_collision(mi)

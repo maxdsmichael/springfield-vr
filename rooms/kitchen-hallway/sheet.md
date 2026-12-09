@@ -5,7 +5,7 @@
 ## References
 
 - The show's "mystery hallway" east of the kitchen: pink walls and the basement door. In the show (season 8, "Homer vs. the Eighteenth Amendment") the basement door is one plain door in a solid pink wall, with a dark, shut-in stairwell behind it: no railing and no open well on the ground floor. No reference shows a back door in this hall.
-- The game's house supplies the light switch, outlet, ceiling lamp, air vent and the poles the broom and mop are made from.
+- Clean-room CC0 models (`models/light_switch.glb`, `models/wall_outlet.glb`, `models/ceiling_dome.glb`, `models/air_vent.glb`, `models/wood_pole.glb`) supply the light switch, outlet, ceiling lamp, air vent and wooden handles for the broom and mop.
 
 ## Size and shell
 
@@ -36,12 +36,12 @@ The light switch is on the west wall between the kitchen arch and the stairwell'
 |---|---|---|---|
 | basement door | 0.63 × 2.01, a knob on a neck each side (a real one is 0.76 to 0.81) | opens (a door that is a part) | built from sizes, lavender like the kitchen's doors; hangs from the air vent prop over it |
 | broom closet door | 0.28 × 2.07 | opens (a door that is a part) | built from sizes, lavender; hangs from the outlet prop |
-| broom | 1.3 long, bristles 0.18 wide | grabbable, wood | game pole made thin, head added and joined |
-| mop | 1.28 long, round string head | grabbable, wood | game pole, head and collar added and joined |
-| light switch | 0.115 high | moves | game |
-| outlet | 0.115 high | fixed | game |
-| ceiling lamp | 0.32 across | fixed | game |
-| air vent | 0.3 wide, over the basement door | fixed | game |
+| broom | 1.3 long, bristles 0.18 wide | grabbable, wood | `models/wood_pole.glb` (CC0) handle, head added and joined |
+| mop | 1.28 long, round string head | grabbable, wood | `models/wood_pole.glb` (CC0) handle, head and collar added and joined |
+| light switch | 0.115 high | moves | `models/light_switch.glb` (CC0) |
+| outlet | 0.115 high | fixed | `models/wall_outlet.glb` (CC0) |
+| ceiling lamp | 0.32 across | fixed | `models/ceiling_dome.glb` (CC0) |
+| air vent | 0.3 wide, over the basement door | fixed | `models/air_vent.glb` (CC0) |
 | stairwell wall | 6 cm thick, floor to ceiling, L-shaped | fixed, solid to the body | built from sizes (one of `boxes` with `"wall": true` and a `plan`), with a skirting of the same shape on the hall side |
 
 The two doors that aren't in openings are parts of host props (a hinge with `"door"`), so they are real doors: knobs, latching, and they stop the body. Their hosts (outlet, air vent) are just things on the wall.

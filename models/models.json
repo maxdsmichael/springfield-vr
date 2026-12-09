@@ -156,5 +156,120 @@
     "licence": "CC0-1.0",
     "coloured": true,
     "notes": "Smooth rounded pink bath soap bar, built by tools/blender/make_hero_models.py."
+  },
+  "wall_box": {
+    "file": "wall_box.glb",
+    "title": "Beveled rectangular wall mounting block",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "notes": "Closed beveled block for wall rails, chime housings and doorbell plates, built by tools/blender/make_cleanroom_models.py."
+  },
+  "wood_pole": {
+    "file": "wood_pole.glb",
+    "title": "Round wooden dowel and handle pole",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "notes": "Closed cylindrical pole for broom/mop handles and wall mounting roses, built by tools/blender/make_cleanroom_models.py."
+  },
+  "round_plate": {
+    "file": "round_plate.glb",
+    "title": "Circular brass wall mounting plate",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Beveled round brass mounting disc, built by tools/blender/make_cleanroom_models.py."
+  },
+  "light_switch": {
+    "file": "light_switch.glb",
+    "title": "Ivory toggle wall light switch",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Beveled ivory wall switch plate with toggle lever and mounting screws, built by tools/blender/make_cleanroom_models.py."
+  },
+  "wall_outlet": {
+    "file": "wall_outlet.glb",
+    "title": "Ivory duplex electrical wall outlet",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Duplex ivory electrical receptacle plate with twin grounded sockets, built by tools/blender/make_cleanroom_models.py."
+  },
+  "ceiling_dome": {
+    "file": "ceiling_dome.glb",
+    "title": "Flush-mount frosted glass ceiling light",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Frosted glass dome ceiling fixture with brass collar and finial nut, built by tools/blender/make_cleanroom_models.py."
+  },
+  "air_vent": {
+    "file": "air_vent.glb",
+    "title": "Louvered metal wall air vent",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Painted steel return air grille with angled louvers and side mounting screws, built by tools/blender/make_cleanroom_models.py."
+  },
+  "hall_side_table": {
+    "file": "hall_side_table.glb",
+    "title": "Four-legged wooden hall side table",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Wooden hall end table with beveled top, apron and lower stretcher shelf, built by tools/blender/make_cleanroom_models.py."
+  },
+  "toilet_bowl": {
+    "file": "toilet_bowl.glb",
+    "title": "Porcelain oval toilet bowl",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Tapered oval porcelain toilet bowl shell, built by tools/blender/make_cleanroom_models.py."
+  },
+  "sink_pedestal": {
+    "file": "sink_pedestal.glb",
+    "title": "Flared porcelain bathroom sink pedestal",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Flared porcelain column base for pedestal washbasins, built by tools/blender/make_cleanroom_models.py."
+  },
+  "tp_holder": {
+    "file": "tp_holder.glb",
+    "title": "Wall-mounted toilet-paper holder and roll",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Chrome wall bracket with separate inner toilet-paper roll mesh, built by tools/blender/make_cleanroom_models.py."
+  },
+  "floor_lamp": {
+    "file": "floor_lamp.glb",
+    "title": "Gooseneck arch floor lamp",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Weighted iron gooseneck floor lamp with separate bell shade piece, built by tools/blender/make_cleanroom_models.py."
+  },
+  "window_curtains": {
+    "file": "window_curtains.glb",
+    "title": "Framed double-sash window with curtains",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Wooden window frame, mullion bars, curtain rod with finials and two separate pleated yellow curtains, built by tools/blender/make_cleanroom_models.py."
   }
 }
