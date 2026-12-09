@@ -20,7 +20,7 @@
     {"name": "hutch base", "face": "south", "drawers": 1, "doors": 2, "box": [[1.95, 4.53, 0.0], [3.1, 5.0, 0.8]]}
   ],
   "props": [
-    {"name": "rug", "note": "The game's pink rug from under its dining table, made smaller.", "tag": "fixed", "solid": false, "source": {"game": [[[3.5, -8.0, 0.05], [3.8, -7.6, 0.09]]], "min_span": 3.0}, "fit": {"x": 2.1, "y": 3.2}, "at": {"x": 1.6, "y": 2.35}},
+    {"name": "rug", "material": "cloth", "note": "The game's pink rug from under its dining table, made smaller.", "tag": "fixed", "solid": false, "source": {"game": [[[3.5, -8.0, 0.05], [3.8, -7.6, 0.09]]], "min_span": 3.0}, "fit": {"x": 2.1, "y": 3.2}, "at": {"x": 1.6, "y": 2.35}},
     {"name": "table", "note": "The game's dining table and its cloth, 3.8 m long there: drawn at a real six-seat size.", "tag": "fixed", "source": {"game": [[[2.5, -9.8, 0.1], [4.9, -5.7, 0.95]]]}, "fit": {"x": 0.95, "y": 1.8, "z": 0.75}, "at": {"x": 1.6, "y": 2.35}},
     {"name": "dining chair west south", "note": "The game's chairs are tall and thin; each is widened to a real dining chair's seat.", "tag": "grabbable", "source": {"game": [[[1.7, -8.9, 0.0], [2.45, -8.2, 1.6]]]}, "fit": {"x": 0.44, "y": 0.46, "z": 0.95}, "at": {"x": 0.9, "y": 2.0}},
     {"name": "dining chair west north", "tag": "grabbable", "source": {"game": [[[1.7, -7.3, 0.0], [2.45, -6.6, 1.6]]]}, "fit": {"x": 0.44, "y": 0.46, "z": 0.95}, "at": {"x": 0.9, "y": 2.7}},
@@ -76,7 +76,7 @@
        {"name": "chandelier cup 4", "shape": "round", "axis": [0, 0, 1], "box": [[1.57, 2.08, 1.735], [1.63, 2.14, 1.755]], "colour": "#C9A43A"},
        {"name": "chandelier candle 4", "shape": "round", "axis": [0, 0, 1], "box": [[1.588, 2.098, 1.755], [1.612, 2.122, 1.84]], "colour": "#F4F1E6"},
        {"name": "chandelier bulb 4", "shape": "ball", "box": [[1.586, 2.096, 1.84], [1.614, 2.124, 1.885]], "colour": "#FFD45A"}]},
-    {"name": "dimmer", "tag": "fixed", "behaviour": "dimmer", "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]}, "fit": {"z": 0.115}, "rot": 270, "at": {"y": 1.15, "flush": "west", "z": {"centre": 1.2}}, "note": "A round dimmer knob on the game's switch plate, its toggle taken off. Turned anticlockwise it darkens the room in steps; right round, the lights are off.",
+    {"name": "dimmer", "material": "plastic", "tag": "fixed", "behaviour": "dimmer", "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]}, "fit": {"z": 0.115}, "rot": 270, "at": {"y": 1.15, "flush": "west", "z": {"centre": 1.2}}, "note": "A round dimmer knob on the game's switch plate, its toggle taken off. Turned anticlockwise it darkens the room in steps; right round, the lights are off.",
      "split": [
        {"name": "game switch lever", "remove": true, "pieces": true, "box": [[0.017, 1.13, 1.184], [0.057, 1.17, 1.224]]}],
      "add": [

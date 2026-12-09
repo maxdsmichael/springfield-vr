@@ -37,7 +37,7 @@
      "colours": {"cabinet": "desk", "door": "desk drawer", "knob": "desk knob"}}
   ],
   "props": [
-    {"name": "bed", "tag": "fixed", "note": "The game's own bed for Bart, squeezed to a real single bed's width.",
+    {"name": "bed", "tag": "fixed", "material": "cloth", "note": "The game's own bed for Bart, squeezed to a real single bed's width.",
      "source": {"game": [[[2.73, 7.05, 3.85], [6.2, 9.08, 6.0]]]}, "fit": {"x": 2.05, "y": 1.05}, "at": {"x": 1.045, "flush": "north"}},
     {"name": "bedside table", "tag": "fixed", "behaviour": "mantel_clock", "note": "The game's, with Krusty's photo and the Krusty clock on it, whose hands tick to the real time.",
      "source": {"game": [[[2.73, 5.95, 3.85], [3.65, 7.03, 5.6]]]}, "fit": {"x": 0.53}, "at": {"y": 2.6, "flush": "west"},

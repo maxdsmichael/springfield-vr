@@ -42,6 +42,7 @@ func _ready() -> void:
 	add_child(house)
 	player.build(house.ink_material)
 	add_child(player)
+	player.grabber = grabber
 	grabber.hands = player.hands
 	PushButton.hands = player.hands
 	PushButton.grabber = grabber

@@ -27,7 +27,7 @@
     {"name": "block orange", "tag": "grabbable", "material": "wood", "colour": "block orange", "box": [[3.99, 0.62, 0.202], [4.07, 0.7, 0.282]]}
   ],
   "props": [
-    {"name": "light switch", "tag": "moves", "behaviour": "light_switch",
+    {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch",
      "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]},
      "fit": {"z": 0.115}, "rot": 270, "at": {"y": 1.95, "flush": "west", "z": {"centre": 1.2}}},
 

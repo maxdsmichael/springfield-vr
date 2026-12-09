@@ -71,7 +71,7 @@
     {"name": "porch light foot", "box": [[4.79, 7.84, 2.13], [4.91, 7.96, 2.16]], "colour": "brass"}
   ],
   "props": [
-    {"name": "doorbell", "tag": "fixed", "behaviour": "doorbell", "note": "The bell push, outside the front door by its latch side, at 1.2 m above the step. It rings the chime box inside in the front hall, so you hear it through the door. Its plate is one solid brass box, 14 mm proud of the wall, with a small game picture frame hidden inside it, because every prop needs a source.", "source": {"game": [[[-8.95, -4.6, 2.1], [-8.92, -4.48, 2.3]]]}, "colour": "#D9B44A", "fit": {"x": 0.008, "y": 0.06, "z": 0.1}, "rot": 90, "at": {"x": 6.4, "flush": "north", "z": {"centre": 1.54}}, "add": [
+    {"name": "doorbell", "material": "plastic", "tag": "fixed", "behaviour": "doorbell", "note": "The bell push, outside the front door by its latch side, at 1.2 m above the step. It rings the chime box inside in the front hall, so you hear it through the door. Its plate is one solid brass box, 14 mm proud of the wall, with a small game picture frame hidden inside it, because every prop needs a source.", "source": {"game": [[[-8.95, -4.6, 2.1], [-8.92, -4.48, 2.3]]]}, "colour": "#D9B44A", "fit": {"x": 0.008, "y": 0.06, "z": 0.1}, "rot": 90, "at": {"x": 6.4, "flush": "north", "z": {"centre": 1.54}}, "add": [
        {"name": "doorbell plate", "shape": "box", "box": [[6.362, 7.986, 1.482], [6.438, 8.002, 1.598]], "colour": "#D9B44A"},
        {"name": "moving doorbell button", "shape": "round", "axis": [0, 1, 0], "box": [[6.383, 7.972, 1.523], [6.417, 7.986, 1.557]], "colour": "#F4F1E6", "button": {"push": [0, 1, 0], "travel": 0.008}}]}
   ],

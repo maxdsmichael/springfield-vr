@@ -24,6 +24,8 @@ const RESEAT_NEAR := 0.3                     # ...with your head no further than
 const RESEAT_STILL := 1.5                    # ...and held at one height this long (seconds): you sat down or got up for real, so the view is set again
 const STILL := 0.04                          # metres: a head that moves up or down less than this is held still
 
+var grabber: HandGrabber
+var _surface_knocks := {}   # one contact and release history per hand
 var head: XRCamera3D
 var left: XRController3D
 var right: XRController3D
@@ -106,6 +108,7 @@ func build(ink: ShaderMaterial) -> void:
 		skin.next_pass = hand_ink
 		hand_skins[c] = skin
 		hand_singe[c] = 0.0
+		_surface_knocks[c] = SurfaceKnocks.new()
 		_hand_heat[c] = 0.0
 		_hand_hold[c] = 0.0
 		_hand_smoke_cd[c] = 0.0
@@ -353,6 +356,12 @@ func _physics_process(dt: float) -> void:
 		var off := seen.global_position.distance_to(c.global_position)
 		if seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE and off > HAND_SNAP and not _pressed_on_door(space, seen, c, off):
 			seen.global_transform = c.global_transform
+		var knocks: SurfaceKnocks = _surface_knocks[c]
+		var busy := grabber != null and (grabber.holding.has(c) or c in grabber.resting)
+		if c.get_has_tracking_data() and not busy and off < 0.18 and seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE:
+			knocks.step(space, global_transform, c.transform * Hands.KNUCKLES, dt)
+		else:
+			knocks.reset()
 		_feel_hinges(space, seen)
 		_step_hand_singe(c, seen, dt)
 	if seated:
@@ -437,6 +446,7 @@ func singe_level(c: XRController3D) -> float:
 func clear_singe() -> void:
 	for c in hands:
 		hand_singe[c] = 0.0
+		_surface_knocks[c] = SurfaceKnocks.new()
 		_hand_heat[c] = 0.0
 		_hand_hold[c] = 0.0
 		if hand_skins.has(c):

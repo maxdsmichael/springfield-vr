@@ -46,8 +46,7 @@ func _pop() -> void:
 		return
 	lever.stays = false
 	Sounds.play("toaster_pop", lever.part.global_position)
-	if Sounds.play("toaster_ding", lever.part.global_position) == null:
-		Sounds.play("doorbell_ding", lever.part.global_position, -3.0, 2.0)
+	Sounds.play("toaster_ding", lever.part.global_position)
 
 
 # "Tidy the room": cancel any toast in flight and bring the lever back up silently.

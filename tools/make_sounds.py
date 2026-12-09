@@ -160,7 +160,7 @@ if __name__ == '__main__':
         mains = 0.20 * math.sin(2 * math.pi * 60 * t) + 0.32 * math.sin(2 * math.pi * 120 * t) + 0.10 * math.sin(2 * math.pi * 180 * t)
         edge = min(1.0, i / 220, (hum_n - i) / 220)
         hum_air.append(0.45 * (mains + 0.14 * low_air) * edge)
-    write('microwave_hum.wav', hum_air)
+    replaced('microwave_hum.wav', hum_air)
     fizz_n = int(RATE * 0.52)
     fizz, prev = [], 0.0
     for i in range(fizz_n):

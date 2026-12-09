@@ -37,6 +37,58 @@ static func of(info: Dictionary) -> Dictionary:
 	return KINDS[info.get("material", "wood")]
 
 
+# The mesh keeps its spec extras even when its physics body lives under the house's solids.
+static func _struck_part(body: Node) -> Node:
+	var thing := Holdable.of(body)
+	if thing is Carried:
+		return (thing as Carried).looks
+	if thing:
+		return thing.part
+	return body.get_meta("prop") if body.has_meta("prop") else null
+
+
+static func surface(body: Node) -> String:
+	var carried := Holdable.of(body) as Carried
+	if carried:
+		# Runtime props such as a loose sheet can have a material without an imported mesh.
+		var material: Variant = KINDS.find_key(carried.kind)
+		if material != null:
+			return material
+	var part := _struck_part(body)
+	while part != null:
+		var info := House.extras(part)
+		if info.has("cloth"):
+			return "cloth"
+		if info.has("material"):
+			return info.material
+		if info.get("kind", "") in ["wall", "floor", "trim", "ceiling", "prop"]:
+			return "wood"
+		part = part.get_parent()
+	return ""
+
+
+# Doors, controls and playable instruments already voice their own hand contacts.
+static func knock_on(body: Node) -> String:
+	var thing := Holdable.of(body)
+	if thing is Door or thing is Knob:
+		return ""
+	var part := _struck_part(body)
+	while part != null:
+		var info := House.extras(part)
+		if info.has("button") or info.has("knob") or info.get("behaviour", "") in ["piano", "xylophone", "wall_picture", "punching_bag"]:
+			return ""
+		part = part.get_parent()
+	match surface(body):
+		"wood", "picture_frame": return "door_knock"
+		"metal": return "knock_metal"
+		"cloth": return "knock_cloth"
+		"ceramic": return "knock_ceramic"
+		"plastic": return "knock_plastic"
+		"glass": return "land_glass"
+		"paper", "rubber": return "land_soft"
+	return ""
+
+
 # Give a body the weight and feel of what the part's extras say it is made of.
 static func apply(body: RigidBody3D, size: AABB, info: Dictionary) -> void:
 	var kind := of(info)

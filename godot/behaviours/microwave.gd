@@ -115,10 +115,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_build_flush_control_panel()
 
 	_hum = AudioStreamPlayer3D.new()
-	_hum.stream = Sounds.stream("microwave_hum")
-	if _hum.stream is AudioStreamWAV:
-		_hum.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		_hum.stream.loop_end = int(_hum.stream.get_length() * _hum.stream.mix_rate)
+	_hum.stream = Sounds.looping("microwave_hum")
 	_hum.unit_size = 1.8
 	_hum.volume_db = -5.0
 	add_child(_hum)
@@ -258,7 +255,7 @@ func _press_pad_key(key: String) -> void:
 	_key_indicator.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), prop.to_local(spot_w) + Vector3(-0.0003, 0, 0))
 	_key_indicator.visible = true
 	_key_flash_left = 0.12
-	Sounds.play("knob_click", spot_w, -3.0, 1.45 if key.is_valid_int() else 1.15)
+	Sounds.play("microwave_key", spot_w, -4.0)
 	for hand: XRController3D in app.hands:
 		if Hands.fingertip(hand).distance_to(spot_w) < 0.035:
 			Haptics.tick(hand, 0.42, 200.0)
@@ -327,7 +324,7 @@ func _on_start_pressed(hand: XRController3D) -> void:
 		_set_clock()
 		return
 	if door_is_open():
-		Sounds.play("laundry_done", _cavity_box.get_center(), -8.0, 1.5)
+		Sounds.play("microwave_key", _cavity_box.get_center(), -4.0)
 		if hand:
 			Haptics.thud(hand, 0.55)
 		return
@@ -393,7 +390,7 @@ func _physics_process(dt: float) -> void:
 			sparked = true
 			_sparks.emitting = true
 			Sounds.play("tv_static", _cavity_box.get_center(), -2.0, 1.6)
-			Sounds.play("laundry_done", _cavity_box.get_center(), -5.0, 1.4)
+			Sounds.play("microwave_key", _cavity_box.get_center(), -2.0)
 			time_left = 0.0
 			readout.text = "ERR"
 			_stop_run(false)
@@ -435,7 +432,7 @@ func _set_clock() -> void:
 	var minute := int(typed_digits) % 100
 	typed_digits = ""
 	if hour > 23 or minute > 59:
-		Sounds.play("laundry_done", _cavity_box.get_center(), -8.0, 1.5)
+		Sounds.play("microwave_key", _cavity_box.get_center(), -4.0)
 	else:
 		if hour <= 12:
 			hour = hour % 12 + (12 if app.house.time_dict().hour >= 12 else 0)

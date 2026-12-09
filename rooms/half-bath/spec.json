@@ -20,7 +20,7 @@
     {"name": "mirror shine", "colour": "shine", "box": [[1.157, 0.88, 1.42], [1.16, 0.91, 1.7]]}
   ],
   "props": [
-    {"name": "toilet", "tag": "opens", "behaviour": "toilet", "colour": "#F4F1E6",
+    {"name": "toilet", "material": "ceramic", "tag": "opens", "behaviour": "toilet", "colour": "#F4F1E6",
      "note": "The bowl is the game's nappy pail from Maggie's room, white, wide and shallow, standing on a narrower pedestal as a toilet's bowl does. The pedestal, tank, seat, lid, handle and water are drawn from sizes.",
      "source": {"game": [[[7.25, -1.55, 3.85], [7.85, -0.95, 4.42]]]}, "fit": {"x": 0.37, "y": 0.47, "z": 0.22}, "at": {"x": 0.52, "y": 1.545, "z": {"bottom": 0.17}},
      "add": [
@@ -38,7 +38,7 @@
         "hinge": {"line": [[0.7, 1.75, 0.401], [0.34, 1.75, 0.401]], "max": 95}},
        {"name": "moving toilet lid", "shape": "round", "axis": [0, 0, 1], "box": [[0.335, 1.29, 0.412], [0.705, 1.765, 0.43]], "colour": "#F4F1E6",
         "hinge": {"line": [[0.7, 1.765, 0.421], [0.34, 1.765, 0.421]], "max": 105}}]},
-    {"name": "sink", "tag": "opens", "behaviour": "tap", "colour": "#F4F1E6",
+    {"name": "sink", "material": "ceramic", "tag": "opens", "behaviour": "tap", "colour": "#F4F1E6",
      "note": "A pedestal sink. The pedestal is the game's waste bin from upstairs, white and stretched tall: it flares at the top like a real one. The basin (an oval bowl), its ledge, the taps and the spout are drawn from sizes.",
      "source": {"game": [[[-9.7, -1.7, 3.8], [-9.2, -1.2, 4.5]]]}, "fit": {"x": 0.17, "y": 0.17, "z": 0.71}, "at": {"x": 0.97, "y": 1.06},
      "tap": {"spout": [1.065, 1.06, 0.92], "basins": [[[0.82, 0.88, 0.74], [1.1, 1.24, 0.845]]], "round": true},
@@ -53,7 +53,7 @@
         "knob": {"axis": [0, 0, 1], "turns": [0, 90]}},
        {"name": "moving tap cold", "shape": "round", "axis": [0, 0, 1], "box": [[1.125, 1.155, 0.87], [1.165, 1.195, 0.895]], "colour": "#D9E2E8", "mark": "#3F8FD9",
         "knob": {"axis": [0, 0, -1], "turns": [0, 90]}}]},
-    {"name": "towel ring", "tag": "opens", "behaviour": "mirror", "colour": "#C9D1D6",
+    {"name": "towel ring", "material": "metal", "tag": "opens", "behaviour": "mirror", "colour": "#C9D1D6",
      "note": "The wall rose is one of the game's kitchen tap handles, made small. The ring and the towel are drawn from sizes.",
      "source": {"game": [[[-4.85, 7.37, 1.07], [-4.78, 7.42, 1.1]]]}, "fit": {"x": 0.035, "y": 0.035, "z": 0.03}, "rot": 270, "at": {"y": 1.6, "flush": "east", "z": {"bottom": 1.2}},
      "add": [

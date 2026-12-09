@@ -48,12 +48,11 @@ func setup(p: Node3D, main: Node) -> void:
 	_build_charcoal_bed()
 
 	_crackle_loop = AudioStreamPlayer3D.new()
-	_crackle_loop.stream = Sounds.stream("fire_crackle")
+	_crackle_loop.stream = Sounds.looping("fire_crackle")
 	_crackle_loop.unit_size = 1.4
 	_crackle_loop.max_distance = 10.0
 	_crackle_loop.volume_db = -5.0
 	add_child(_crackle_loop)
-	_crackle_loop.finished.connect(func(): if lit: _crackle_loop.play())
 
 	set_physics_process(false)
 

@@ -30,7 +30,7 @@
     {"name": "box on shelf 4", "tag": "grabbable", "material": "paper", "mass": 3.8, "colour": "cardboard", "box": [[0.08, 0.50, 1.651], [0.36, 0.86, 1.90]]}
   ],
   "props": [
-    {"name": "garage door opener", "tag": "fixed", "behaviour": "garage_door",
+    {"name": "garage door opener", "material": "metal", "tag": "fixed", "behaviour": "garage_door",
      "note": "The wall button by the house door, and everything the big door is made of. The button's plate is one solid box, 14 mm proud of the wall and let 2 mm into it, so no face of it lies in the wall's plane. A small game picture frame sits hidden inside it, because every prop needs a source. The door, its ribs and handle, its tracks and their hangers, and the opener on the ceiling are parts of the prop, so the behaviour finds them.",
      "source": {"game": [[[-8.95, -4.6, 2.1], [-8.92, -4.48, 2.3]]]}, "colour": "#F2EEE2", "fit": {"x": 0.008, "y": 0.08, "z": 0.12}, "at": {"x": 0.003, "y": 3.75, "z": {"centre": 1.25}},
      "add": [
@@ -68,7 +68,7 @@
        {"name": "moving pull chain cord", "shape": "box", "box": [[3.8385, 2.9985, 1.955], [3.8415, 3.0015, 2.39]], "colour": "#C9A43A"}
      ]},
 
-    {"name": "marges car", "tag": "fixed", "behaviour": "marges_car",
+    {"name": "marges car", "material": "metal", "tag": "fixed", "behaviour": "marges_car",
      "note": "Marge's pink station wagon from the game, nose in, sized like a real 1980s wagon (4.9 m long, 1.95 m wide, 1.45 m high). The game's is wider and longer for its height. The game drew it as a shell with no floor: \"cap\" closes its underside, and the caps of its small pieces, so it is a closed body. Two axles join the wheels to the body through the wheel wells. The game's three grille bars and two of its tailgate strips stood 2 to 4 mm off the panel: an upright centre bar through the grille joins its three bars to the nose, and a small pad under each of the two strips joins it to the tailgate. Its own red tail-light lenses and white headlight lenses are parts, which the behaviour lights.",
      "source": {"game": [[[12.2, -12.5, -0.15], [15.2, -6.3, 2.5]]]}, "fit": {"x": 1.95, "y": 4.9, "z": 1.45}, "at": {"x": 2.3, "y": 2.7}, "cap": "#3A3540",
      "split": [

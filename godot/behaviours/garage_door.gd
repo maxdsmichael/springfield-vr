@@ -81,10 +81,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_wall.position = _wall_at
 	prop.add_child(_wall)
 	_hum = AudioStreamPlayer3D.new()
-	_hum.stream = Sounds.stream("garage_door_hum")
-	if _hum.stream is AudioStreamWAV:   # it hums for as long as the door moves
-		_hum.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		_hum.stream.loop_end = int(_hum.stream.get_length() * _hum.stream.mix_rate)
+	_hum.stream = Sounds.looping("garage_door_hum")
 	_hum.volume_db = HUM_LOUD
 	_hum.unit_size = 3.0
 	add_child(_hum)

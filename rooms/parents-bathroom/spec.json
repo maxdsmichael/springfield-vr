@@ -23,7 +23,7 @@
   ],
   "props": [
     {
-      "name": "tub",
+      "name": "tub", "material": "ceramic",
       "tag": "opens",
       "behaviour": "tap",
       "colour": "#C9D1D6",
@@ -50,7 +50,7 @@
       ]
     },
     {
-      "name": "shower rail",
+      "name": "shower rail", "material": "metal",
       "tag": "opens",
       "behaviour": "shower_curtain",
       "colour": "#C9D1D6",
@@ -66,7 +66,7 @@
       ]
     },
     {
-      "name": "toilet",
+      "name": "toilet", "material": "ceramic",
       "tag": "opens",
       "behaviour": "toilet",
       "colour": "#F4F1E6",

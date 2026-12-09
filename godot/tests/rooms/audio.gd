@@ -14,6 +14,7 @@ func run(tt: Node) -> void:
 	t = tt
 	walls = t.app.house.walls
 	view = t.app.house.view
+	await _material_audio()
 	t.check("the sound walls are on, with a bus for each room", walls.on and AudioServer.get_bus_index("Walls tv-room") > 0 and AudioServer.get_bus_index("Walls front-porch") > 0)
 	if not walls.on:
 		return
@@ -262,3 +263,53 @@ func _ears(room: String) -> void:
 func _middle(room: String, high: float) -> Vector3:
 	var box: AABB = view.rooms[room]
 	return Vector3(box.get_center().x, box.position.y + high, box.get_center().z)
+
+
+# Exercise the same swept knuckle path as the tracked hand, with a real physics collider.
+func _material_audio() -> void:
+	var house: House = t.app.house
+	var oven := t._holdable("moving oven door", "kitchen") as Hinge
+	t.check("the split oven door inherits the appliance's metal knock", oven != null and Matter.knock_on(oven.body) == "knock_metal")
+	var couch := house.get_node("tv-room").find_child("couch", true, false)
+	var found_couch := false
+	for solid in house._solids.get_children():
+		if solid.has_meta("prop") and solid.get_meta("prop") == couch:
+			found_couch = Matter.knock_on(solid) == "knock_cloth"
+			break
+	t.check("the built couch has the recorded upholstery impact", found_couch)
+
+	var wall := StaticBody3D.new()
+	wall.collision_layer = Layers.HAND_WORLD
+	var mesh := Node3D.new()
+	mesh.set_meta("extras", {"kind": "wall"})
+	wall.add_child(mesh)
+	wall.set_meta("prop", mesh)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1, 1, 0.2)
+	shape.shape = box
+	wall.add_child(shape)
+	t.add_child(wall)
+	wall.global_position = Vector3(60, 1, 60)
+	await t._frames(3)
+	var tracking := wall.global_transform
+	var space := wall.get_world_3d().direct_space_state
+	var hand := SurfaceKnocks.new()
+	var scene := t.get_tree().current_scene as Node
+	var before := scene.get_child_count()
+	for z: float in [0.18, 0.14, 0.09, 0.07, 0.09, 0.13]:
+		hand.step(space, tracking, Vector3(0, 0, z), 1.0 / 90.0)
+	var sound := scene.get_child(-1) as AudioStreamPlayer3D
+	t.check("one approach and withdrawal makes one front-door knock at the wall", scene.get_child_count() == before + 1 and sound != null and "door_knock" in sound.stream.resource_path and sound.global_position.distance_to(wall.global_position + Vector3.BACK * 0.1) < 0.02)
+	for i in 16:
+		hand.step(space, tracking, Vector3(0, 0, 0.19), 1.0 / 90.0)
+	hand.step(space, tracking, Vector3(0, 0, 0.09), 1.0 / 90.0)
+	t.check("pulling clear and knocking again makes a second impact", scene.get_child_count() == before + 2)
+	hand.reset()
+	for z: float in [0.30, 0.05, 0.06]:
+		hand.step(space, tracking, Vector3(0, 0, z), 1.0 / 90.0)
+	t.check("a tracking jump through the wall makes no knock", scene.get_child_count() == before + 2)
+	wall.queue_free()
+	var fan := Sounds.looping("hood_fan") as AudioStreamWAV
+	var tap := Sounds.looping("water_run") as AudioStreamOggVorbis
+	t.check("fan and tap repeat in the mixer across the full recording", fan.loop_mode == AudioStreamWAV.LOOP_FORWARD and absf(float(fan.loop_end) / fan.mix_rate - fan.get_length()) < 0.01 and fan.get_length() > 15 and tap.loop and tap.get_length() > 15)

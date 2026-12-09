@@ -480,13 +480,17 @@ func _on_touch(other: Node) -> void:
 	var speed := landing_speed()
 	if speed <= HIT_SPEED:
 		return
-	# Louder the harder it lands, and higher the smaller it is.
+	# A cushion damps the impact even when the thing that landed is hard.
 	var hit_share := clampf(speed / 4.0, 0.1, 1.0)
-	Sounds.play(kind.get("impact", "land_" + kind.sound), body.global_position, linear_to_db(hit_share),
-			clampf(0.3 / maxf(box.size.length(), 0.01), 0.7, 1.5) * randf_range(0.94, 1.06))
+	var at := _met(other)
+	var padded := Matter.surface(other) == "cloth"
+	var impact: String = "knock_cloth" if padded else kind.get("impact", "land_" + kind.sound)
+	# The door voices its own knock when strike reaches it below.
+	if not (Holdable.of(other) is Door):
+		Sounds.play(impact, at, linear_to_db(hit_share), randf_range(0.97, 1.03))
 	if holder:
 		Haptics.thud(holder, clampf(0.18 + hit_share * 0.55, 0.18, 0.8))
-	Holdable.strike(other, body, _met(other), speed)
+	Holdable.strike(other, body, at, speed)
 	for rider in riders:   # what sat on it is thrown off by a hard knock, not by being put down
 		if rider.seat == self and speed > THROWS_OFF:
 			rider.hit.emit(body, body.global_position, speed)

@@ -54,7 +54,7 @@
        {"name": "moving clock hour hand", "shape": "box", "box": [[0.286, 2.646, 1.35], [0.29, 2.654, 1.39]], "colour": "#1A1010"},
        {"name": "moving clock minute hand", "shape": "box", "box": [[0.291, 2.648, 1.35], [0.294, 2.652, 1.408]], "colour": "#1A1010"}]},
 
-    {"name": "fireplace tools", "tag": "fixed", "behaviour": "fireplace",
+    {"name": "fireplace tools", "material": "metal", "tag": "fixed", "behaviour": "fireplace",
      "source": {"game": [[[-18.98, -7.42, -0.05], [-18.45, -6.88, 1.2]]]},
      "fit": {"z": 0.75}, "at": {"x": 0.22, "y": 3.38},
      "split": [{"name": "poker", "pieces": true, "loose": true, "material": "metal", "box": [[0.07, 3.36, 0.0], [0.13, 3.42, 0.53]]}]},
@@ -85,7 +85,7 @@
      "source": {"game": [[[-18.9, -11.75, 1.895], [-18.4, -11.4, 2.4]]]},
      "fit": {"z": 0.26}, "at": {"x": 0.2, "y": 1.1, "z": {"bottom": 1.202}}},
 
-    {"name": "armchair", "tag": "fixed", "behaviour": "couch",
+    {"name": "armchair", "material": "cloth", "tag": "fixed", "behaviour": "couch",
      "source": {"game": [[[-15.5, -6.5, -0.05], [-13.7, -5.2, 1.4]]]},
      "fit": {"x": 0.92, "z": 0.95}, "rot": 315, "at": {"x": 1.4, "y": 3.85}},
 
@@ -112,7 +112,7 @@
      "source": {"game": [[[-13.9, -8.8, 3.3], [-12.9, -7.8, 3.75]]]},
      "fit": {"x": 0.45}, "at": {"x": 2.1, "y": 2.5, "z": "ceiling"}},
 
-    {"name": "light switch", "tag": "moves", "behaviour": "light_switch",
+    {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch",
      "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]},
      "fit": {"z": 0.115}, "rot": 90, "at": {"y": 3.25, "flush": "east", "z": {"centre": 1.2}}}
   ],

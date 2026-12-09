@@ -45,15 +45,12 @@ func setup(p: Node3D, main: Node) -> void:
 	_build_hearth_logs()
 
 	_crackle = AudioStreamPlayer3D.new()
-	_crackle.stream = Sounds.stream("fire_crackle")
-	if _crackle.stream is AudioStreamWAV:
-		_crackle.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	_crackle.stream = Sounds.looping("fire_crackle")
 	_crackle.unit_size = 1.5
 	_crackle.max_distance = 9.0
 	_crackle.volume_db = -6.0
 	add_child(_crackle)
 	_crackle.global_position = coals_world()
-	_crackle.finished.connect(func(): if lit: _crackle.play())
 
 	# Wake slowly every quarter-second via lightweight process check only when a fire source exists,
 	# or wake immediately when lighter fluid is added or fire sources enter the tree:

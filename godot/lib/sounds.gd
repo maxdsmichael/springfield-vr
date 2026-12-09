@@ -22,6 +22,7 @@ const REACH := 2.2
 const CARRY := {"doorbell_ding": 6.0, "doorbell_dong": 6.0, "laundry_done": 5.0}
 
 static var _streams := {}
+static var _loops := {}
 static var _takes := {}
 static var _last_take := {}
 
@@ -34,6 +35,23 @@ static func stream(sound: String) -> AudioStream:
 		if _streams[sound] == null:
 			_streams[sound] = _load(sound + "_1")
 	return _streams[sound]
+
+
+# Let the mixer wrap at the sample boundary. Waiting for finished adds a frame of silence.
+static func looping(sound: String) -> AudioStream:
+	if not _loops.has(sound):
+		var source := stream(sound)
+		if source == null:
+			return null
+		var loop := source.duplicate() as AudioStream
+		if loop is AudioStreamWAV:
+			loop.loop_begin = 0
+			loop.loop_end = roundi(loop.get_length() * loop.mix_rate)
+			loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		elif loop is AudioStreamOggVorbis:
+			loop.loop = true
+		_loops[sound] = loop
+	return _loops[sound]
 
 
 static func _load(sound: String) -> AudioStream:

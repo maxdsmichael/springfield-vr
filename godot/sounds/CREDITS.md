@@ -1,6 +1,6 @@
 # Where the recorded sounds came from
 
-Most of the house's clicks, knocks, thuds and creaks are cut from three free sound packs by [Kenney](https://kenney.nl). RPG Audio and Impact Sounds are recordings. Interface Sounds is a pack of sounds for menus and buttons: we use only its switch clicks and glass chimes, which are very short and clean and may be made rather than recorded, so they are listed as "could be better" in [docs/sound-gaps.md](../../docs/sound-gaps.md). (Its `click_` sounds are plainly made blips, so none is used.)
+Most of the house's clicks, knocks, thuds and creaks are cut from three free sound packs by [Kenney](https://kenney.nl). RPG Audio and Impact Sounds are recordings. Interface Sounds is a pack of sounds for menus and buttons: we use only its switch clicks, which are very short and clean and may be made rather than recorded, so they are listed as "could be better" in [docs/sound-gaps.md](../../docs/sound-gaps.md). (Its `click_` sounds are plainly made blips, so none is used.)
 
 | Pack | Page |
 |---|---|
@@ -53,18 +53,12 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 | `slide_shut_take2.wav` | Impact Sounds `impactWood_medium_004.ogg` + RPG Audio `metalLatch.ogg` (0.038 to 0.08 s, at 0.9 speed, 25 ms in, -8 dB) | -2 dB |
 | `toaster_down.wav` | Impact Sounds `impactTin_medium_002.ogg` + RPG Audio `metalClick.ogg` (0.07 to 0.2 s, -4 dB) | -4 dB |
 | `toaster_pop.wav` | RPG Audio `metalLatch.ogg` (0.03 to 0.24 s, -2 dB) + Impact Sounds `impactTin_medium_002.ogg` (0 to 0.16 s, 6 ms in, -4 dB) | -3 dB |
-| `toaster_ding.wav` | Impact Sounds `impactBell_heavy_001.ogg` (0 to 1.74 s, at 1.45 speed) + Interface Sounds `glass_001.ogg` (0 to 0.45 s, at 1.15 speed, 3 ms in, -9 dB) | -2 dB |
-| `microwave_ding.wav` | RPG Audio `metalClick.ogg` (0.266 to 0.31 s, -12 dB) + Impact Sounds `impactBell_heavy_001.ogg` (0 to 1.65 s, at 3.35 speed, 8 ms in) | -2 dB |
 | `bottle_pop.wav` | Impact Sounds `impactGlass_light_001.ogg` (0 to 0.14 s, at 1.25 speed, -4 dB) + RPG Audio `metalLatch.ogg` (0.035 to 0.11 s, at 1.45 speed, 6 ms in, -2 dB) + Interface Sounds `open_002.ogg` (0 to 0.12 s, 12 ms in, -6 dB) | -3 dB |
 | `laundry_shut.wav` | Impact Sounds `impactTin_medium_000.ogg` + RPG Audio `metalLatch.ogg` (15 ms in, -10 dB) | +0 dB |
 | `laundry_drum.wav` | RPG Audio `metalClick.ogg` (0.084 to 0.15 s: its first clack, at 0.9 speed) | -14 dB |
 | `mirror_cabinet_open.wav` | Interface Sounds `switch_006.ogg` (0 to 0.08 s) | -10 dB |
-| `mirror_cabinet_shut.wav` | Impact Sounds `impactWood_light_000.ogg` + RPG Audio `metalLatch.ogg` (-8 dB) + Interface Sounds `glass_002.ogg` (25 ms in, -16 dB) + Interface Sounds `glass_006.ogg` (60 ms in, -16 dB) | -4 dB |
 | `shower_curtain_rings.wav` | RPG Audio `drawKnife3.ogg` (0.08 to 0.38 s) + RPG Audio `beltHandle1.ogg` (-8 dB) | -6 dB |
 | `dimmer_click.wav` | RPG Audio `metalClick.ogg` (0.266 to 0.3 s, at 1.3 speed) | -10 dB |
-| `chandelier_jingle.wav` | Interface Sounds `glass_001.ogg` + Interface Sounds `glass_002.ogg` (at 1.2 speed, 60 ms in, -2.5 dB) + Interface Sounds `glass_003.ogg` (at 1.35 speed, 140 ms in, -5 dB) + Interface Sounds `glass_005.ogg` (at 1.1 speed, 230 ms in, -7.5 dB) + Interface Sounds `glass_006.ogg` (at 1.5 speed, 360 ms in, -10 dB) | -4 dB |
-| `chandelier_jingle_take2.wav` | Interface Sounds `glass_003.ogg` + Interface Sounds `glass_006.ogg` (at 1.3 speed, 50 ms in, -2.5 dB) + Interface Sounds `glass_001.ogg` (at 1.45 speed, 120 ms in, -5 dB) + Interface Sounds `glass_002.ogg` (at 1.15 speed, 210 ms in, -7.5 dB) + Interface Sounds `glass_005.ogg` (at 1.25 speed, 330 ms in, -10 dB) | -4 dB |
-| `hutch_glass_shut.wav` | Impact Sounds `impactWood_light_002.ogg` + Interface Sounds `glass_002.ogg` (12 ms in, -8 dB) | -3 dB |
 | `hutch_door_shut.wav` | Impact Sounds `impactWood_medium_003.ogg` + RPG Audio `metalClick.ogg` (0.266 to 0.31 s, 30 ms in, -8 dB) | -3 dB |
 | `garage_door_thud.wav` | Impact Sounds `impactPlank_medium_001.ogg` (0 to 0.3 s) + Impact Sounds `impactMetal_heavy_001.ogg` (10 ms in, -4 dB) | +2 dB |
 | `garage_door_clunk.wav` | Impact Sounds `impactMetal_heavy_002.ogg` + RPG Audio `metalLatch.ogg` (250 ms in, -12 dB) | +0 dB |
@@ -76,7 +70,6 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 | `vcr_insert.wav` | Impact Sounds `impactGeneric_light_001.ogg` (0 to 0.10 s, at 0.95 speed) + RPG Audio `beltHandle2.ogg` (0.02 to 0.42 s, at 1.18 speed, 30 ms in, -3 dB) + RPG Audio `drawKnife2.ogg` (0.06 to 0.34 s, at 0.85 speed, 50 ms in, -8 dB) | -4 dB |
 | `vcr_eject.wav` | RPG Audio `metalLatch.ogg` (0.035 to 0.12 s, at 1.08 speed, -3 dB) + RPG Audio `beltHandle1.ogg` (0.02 to 0.38 s, at 1.22 speed, 25 ms in, -2 dB) + Impact Sounds `impactGeneric_light_003.ogg` (0 to 0.12 s, 260 ms in, -4 dB) | -3 dB |
 | `vcr_latch.wav` | Impact Sounds `impactGeneric_light_000.ogg` (0 to 0.12 s, at 0.84 speed) + RPG Audio `metalLatch.ogg` (0.03 to 0.16 s, at 0.92 speed, 18 ms in, -1 dB) + RPG Audio `metalClick.ogg` (0.266 to 0.31 s, at 1.05 speed, 65 ms in, -5 dB) | -2 dB |
-| `toilet_clack.wav` | Impact Sounds `impactGeneric_light_001.ogg` + Impact Sounds `impactGlass_heavy_000.ogg` (-8 dB) | -2 dB |
 | `paper_rustle.wav` | RPG Audio `bookFlip3.ogg` | -10 dB |
 | `lisa_book_slide.wav` | RPG Audio `cloth4.ogg` (0 to 0.25 s, at 0.9 speed) | -8 dB |
 | `lisa_book_shelve.wav` | RPG Audio `bookPlace2.ogg` | -4 dB |
@@ -114,7 +107,6 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 | File | Made from | Licence |
 |---|---|---|
 | `break_glass.ogg` | [Glass Break](https://opengameart.org/content/glass-break) by Till Behrend: its first second, mixed down to mono | CC0 |
-| `water_run.ogg` | [Faucet water into sink](https://commons.wikimedia.org/wiki/File:Faucet_water_into_sink.ogg) by stephan, from PDSounds: three seconds of it, its end faded into its start so it loops, mono | public domain |
 
 ## The rubber duck
 
@@ -131,13 +123,42 @@ These sources are [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The
 | `fridge_door_open.ogg`, `fridge_door_close.ogg` | [Open fridge + fridge interior + close fridge](https://freesound.org/people/Breviceps/sounds/458402/) by Breviceps |
 | `water_boil.wav` | [Water boiling inside electric kettle 2](https://freesound.org/people/FOSSarts/sounds/740167/) by FOSSarts |
 | `garage_door_hum.wav` | [MrM_GarageDoorOpen](https://freesound.org/people/mrmccormack/sounds/116604/) by mrmccormack |
-| `drill_whir.wav` | [power drill](https://freesound.org/people/AlaskaRobotics/sounds/551504/) by AlaskaRobotics |
-| `fire_crackle.wav` | [Fireplace wood crackling](https://freesound.org/people/Sadiquecat/sounds/707262/) by Sadiquecat |
 | `bottle_pop_1.ogg` | [Beer bottle - Pop and cling](https://freesound.org/people/ldezem/sounds/386169/) by ldezem |
 | `break_glass_1.ogg`, `break_glass_2.ogg`, `break_glass_3.ogg` | [Glass Bottle Breaking](https://freesound.org/people/IENBA/sounds/607910/) by the IENBA Animation and Video Games class of 2021 |
 | `picture_knock_1.ogg`, `picture_knock_2.ogg`, `picture_knock_3.ogg`, `land_glass_1.ogg`, `land_glass_2.ogg`, `land_glass_3.ogg`, `record_lid_down.ogg`, `needle_drop.ogg` | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds). The lid and stylus use quiet recorded stand-ins. |
 
 The playable piano uses [Upright Piano KW, 2022-02-21](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html) by Gonzalo and Roberto of FreePats, a CC0 recording of a Kawai upright. The `upright_<MIDI note>_soft.ogg` and `upright_<MIDI note>_hard.ogg` files are 30 notes sampled at two strengths. Where a layer records a neighboring note, the preparation script transposes that sample to the required root. It trims the lead-in and tail, mixes to mono, sets peak headroom, and encodes Ogg Vorbis.
+
+## Household recordings
+
+These edits use Freesound's high-quality previews. Each cue is trimmed, mixed to mono and levelled. The microwave completion cue also filters out the low motor rumble underneath its bell. Continuous sounds overlap at the loop seam. The [edit list](../../tools/sounds/recordings/house_foley.py) gives the source times and levels. The game ships the finished cues.
+
+| Files | Recording and creator | License |
+|---|---|---|
+| `toaster_ding.wav` | [Toaster oven timer and ding.wav](https://freesound.org/people/sethlind/sounds/265022/) by sethlind | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `microwave_ding.wav` | [microwave.wav](https://freesound.org/people/Eirikr/sounds/185883/) by Eirikr | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `microwave_key.wav`, `microwave_hum.wav` | [Microwave oven (Open / Close + Operating sounds)](https://freesound.org/people/Breviceps/sounds/457029/) by Breviceps | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `hood_fan.wav` | [Operate the extractor hood](https://freesound.org/people/edhutschek/sounds/214354/) by edhutschek | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `blender_run.wav` | [Immersion Blender Mixing Tomato Sauce and Vegetables](https://freesound.org/people/MLVF2020/sounds/809281/) by MLVF2020 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `stove_burn.wav` | [Gas stovetop.wav](https://freesound.org/people/sethlind/sounds/264990/) by sethlind | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `skateboard_roll.wav` | [skate board rolling](https://freesound.org/people/bruno.auzet/sounds/836284/) by bruno.auzet | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `drill_whir.wav` | [Electric drill](https://freesound.org/people/Throndronis/sounds/799512/) by Throndronis | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `fire_crackle.wav` | [Fireplace wood crackling](https://freesound.org/people/Sadiquecat/sounds/707262/) by Sadiquecat | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `water_run.ogg` | [Running Water Into Metal Sink Basin](https://freesound.org/people/JakIsDead/sounds/171377/) by JakIsDead | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `knock_metal_1.ogg`, `knock_metal_2.ogg`, `knock_metal_3.ogg` | [Knuckles Hitting a Metal Box](https://freesound.org/people/bassimat/sounds/863059/) by bassimat | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `knock_cloth_1.ogg`, `knock_cloth_2.ogg`, `knock_cloth_3.ogg` | [Falling on ground 1.wav](https://freesound.org/people/studiobonk/sounds/648514/) by studiobonk | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `knock_ceramic_1.ogg`, `knock_ceramic_2.ogg`, `knock_ceramic_3.ogg` | [Tapping of nails on ceramic cup](https://freesound.org/people/Penny_1527/sounds/849319/) by Penny_1527 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `knock_plastic_1.ogg`, `knock_plastic_2.ogg` | [PLASTIC_TAPPING_44100](https://freesound.org/people/stevielematt/sounds/707823/) by stevielematt | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `knock_plastic_3.ogg` | [Plastic Container Tap](https://freesound.org/people/Foxfire-/sounds/844254/) by Foxfire- | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+
+The same [edit script](../../tools/sounds/recordings/house_foley.py) mixes the following credited CC0 recordings. It retains their recorded pitches.
+
+| Files | Recorded layers |
+|---|---|
+| `hutch_glass_shut.wav` | Kenney wood drawer knock followed by a quieter Kenney glass tap |
+| `mirror_cabinet_shut.wav` | Kenney wood door and latch followed by a quieter Kenney glass tap |
+| `chandelier_jingle.wav`, `chandelier_jingle_take2.wav` | Three Kenney light glass contacts in two different sequences |
+| `toilet_clack.wav` | stevielematt's plastic tap followed by a quieter ceramic tap by Penny_1527 |
 
 ## Legacy Salamander piano files
 
@@ -159,4 +180,4 @@ How it got here:
    - sets them all, by one amount, so middle C is about as loud as the landing sounds (the loudest note peak stays under -1 dBFS);
    - saves it as Ogg Vorbis, mono, 48 kHz.
 
-Every other sound in this folder is made from scratch by [tools/make_sounds.py](../../tools/make_sounds.py) or a room's script in [tools/sounds/](../../tools/sounds/README.md). Which ones, and why they are still made, is in [README.md](README.md).
+The remaining synthesized cues listed in the index are made from scratch by [tools/make_sounds.py](../../tools/make_sounds.py) or a room's script in [tools/sounds/](../../tools/sounds/README.md). Which ones, and why they are still made, is in [README.md](README.md).

@@ -131,11 +131,6 @@ RECIPES = {
     'toaster_down': (-4, [[Layer('impact/impactTin_medium_002'), Layer('rpg/metalClick', 0.07, 0.20, db=-4)]]),
     'toaster_pop': (-3, [[Layer('rpg/metalLatch', 0.03, 0.24, db=-2),
                           Layer('impact/impactTin_medium_002', 0.0, 0.16, at=0.006, db=-4)]]),
-    'toaster_ding': (-2, [[Layer('impact/impactBell_heavy_001', 0.0, 1.74, pitch=1.45, fade_out=0.25),
-                           Layer('ui/glass_001', 0.0, 0.45, at=0.003, db=-9, pitch=1.15)]]),
-    # The kitchen microwave finishing its run (a clean timer bell ping), and a bottle cap pried off glass.
-    'microwave_ding': (-2, [[Layer('rpg/metalClick', 0.266, 0.31, db=-12),
-                             Layer('impact/impactBell_heavy_001', 0.0, 1.65, at=0.008, db=0, pitch=3.35, fade_out=0.18)]]),
     'bottle_pop': (-3, [[Layer('impact/impactGlass_light_001', 0.0, 0.14, pitch=1.25, db=-4),
                          Layer('rpg/metalLatch', 0.035, 0.11, at=0.006, pitch=1.45, db=-2),
                          Layer('ui/open_002', 0.0, 0.12, at=0.012, db=-6)]]),
@@ -145,21 +140,10 @@ RECIPES = {
     # The bathrooms' mirror cabinet: the magnet catch letting go, and the door caught shut with the
     # bottles inside chinking.
     'mirror_cabinet_open': (-10, [[Layer('ui/switch_006', 0.0, 0.08)]]),
-    'mirror_cabinet_shut': (-4, [[Layer('impact/impactWood_light_000'), Layer('rpg/metalLatch', db=-8),
-                                  Layer('ui/glass_002', at=0.025, db=-16), Layer('ui/glass_006', at=0.06, db=-16)]]),
     # Metal rings sliding along the shower rod, played about three times a second while they move.
     'shower_curtain_rings': (-6, [[Layer('rpg/drawKnife3', 0.08, 0.38, fade_out=0.05), Layer('rpg/beltHandle1', db=-8)]]),
     # The dining room: the dimmer's detent, the chandelier's glass drops, the hutch doors shutting.
     'dimmer_click': (-10, [[Layer('rpg/metalClick', 0.266, 0.30, pitch=1.3, fade_in=0.001, fade_out=0.012)]]),
-    'chandelier_jingle': (-4, [
-        [Layer('ui/glass_001'), Layer('ui/glass_002', at=0.06, db=-2.5, pitch=1.2),
-         Layer('ui/glass_003', at=0.14, db=-5, pitch=1.35), Layer('ui/glass_005', at=0.23, db=-7.5, pitch=1.1),
-         Layer('ui/glass_006', at=0.36, db=-10, pitch=1.5)],
-        [Layer('ui/glass_003'), Layer('ui/glass_006', at=0.05, db=-2.5, pitch=1.3),
-         Layer('ui/glass_001', at=0.12, db=-5, pitch=1.45), Layer('ui/glass_002', at=0.21, db=-7.5, pitch=1.15),
-         Layer('ui/glass_005', at=0.33, db=-10, pitch=1.25)],
-    ]),
-    'hutch_glass_shut': (-3, [[Layer('impact/impactWood_light_002'), Layer('ui/glass_002', at=0.012, db=-8)]]),
     'hutch_door_shut': (-3, [[Layer('impact/impactWood_medium_003'),
                               Layer('rpg/metalClick', 0.266, 0.31, at=0.03, db=-8, fade_in=0.001, fade_out=0.015)]]),
     # The garage door landing on the floor (a deep thud, the panels clanking), stopping at the top,
@@ -189,7 +173,6 @@ RECIPES = {
                         Layer('rpg/metalLatch', 0.03, 0.16, at=0.018, db=-1, pitch=0.92),
                         Layer('rpg/metalClick', 0.266, 0.31, at=0.065, db=-5, pitch=1.05)]]),
     # The half bath: a toilet seat clacking down onto porcelain, and the paper roll rustling.
-    'toilet_clack': (-2, [[Layer('impact/impactGeneric_light_001'), Layer('impact/impactGlass_heavy_000', db=-8)]]),
     'paper_rustle': (-10, [[Layer('rpg/bookFlip3')]]),
     # Lisa's room: a book slid out of the shelf (a soft rub, the nearest Kenney has), pushed home, the globe.
     'lisa_book_slide': (-8, [[Layer('rpg/cloth4', 0.0, 0.25, pitch=0.9, fade_out=0.05)]]),

@@ -19,7 +19,7 @@
     {"name": "living room arch", "wall": "south", "type": "arch", "from": 1.0, "width": 1.8, "height": 2.1, "open": true}
   ],
   "props": [
-    {"name": "rug", "tag": "fixed", "solid": false,
+    {"name": "rug", "material": "cloth", "tag": "fixed", "solid": false,
      "source": {"game": [[[-13.9, -2.5, -0.05], [-11.3, 2.4, 0.2]]], "min_span": 1.5},
      "fit": {"x": 1.8, "y": 2.6}, "at": {"x": 2.05, "y": 1.9, "z": {"bottom": 0.004}}},
 
@@ -43,7 +43,7 @@
         "hinge": {"line": [[0.42, 2.47, 0.95], [0.52, 2.47, 0.95]], "min": -40, "max": 40}}
      ]},
 
-    {"name": "couch", "tag": "fixed", "colour": "#7A3A1C", "behaviour": "couch",
+    {"name": "couch", "material": "cloth", "tag": "fixed", "colour": "#7A3A1C", "behaviour": "couch",
      "source": {"model": "sofa"},
      "fit": {"x": 2.1}, "rot": 270, "at": {"y": 1.75, "flush": "east"},
      "add": [
@@ -154,7 +154,7 @@
        {"name": "doorknob neck", "shape": "round", "axis": [0, -1, 0], "box": [[3.082, 4.495, 0.843], [3.110, 4.537, 0.871]], "colour": "#D9A066"},
        {"name": "doorknob", "shape": "ball", "box": [[3.063, 4.452, 0.824], [3.129, 4.512, 0.890]], "colour": "#F5C49A"}]},
 
-    {"name": "doormat", "tag": "fixed", "solid": false,
+    {"name": "doormat", "material": "cloth", "tag": "fixed", "solid": false,
      "source": {"game": [[[-11.55, 5.75, 0.0], [-9.95, 6.9, 0.1]]]},
      "fit": {"x": 0.9}, "at": {"x": 3.45, "y": 4.1, "z": {"bottom": 0.004}}},
 
@@ -187,19 +187,19 @@
      "source": {"game": [[[-13.8, -0.3, 3.3], [-12.8, 0.7, 3.75]]]},
      "fit": {"x": 0.45}, "at": {"x": 2.1, "y": 2.3, "z": "ceiling"}},
 
-    {"name": "air vent", "tag": "fixed", "behaviour": "air_vent",
+    {"name": "air vent", "material": "metal", "tag": "fixed", "behaviour": "air_vent",
      "source": {"game": [[[-9.0, -3.15, 2.95], [-8.85, -2.3, 3.3]]]},
      "fit": {"y": 0.3}, "at": {"y": 0.45, "flush": "east", "z": {"centre": 2.2}}},
 
-    {"name": "light switch", "tag": "moves", "behaviour": "light_switch",
+    {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch",
      "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]},
      "fit": {"z": 0.115}, "at": {"x": 2.98, "flush": "south", "z": {"centre": 1.2}}},
 
-    {"name": "outlet west", "tag": "fixed",
+    {"name": "outlet west", "material": "plastic", "tag": "fixed",
      "source": {"game": [[[-16.58, 1.7, 0.24], [-16.46, 1.94, 0.55]]]},
      "fit": {"z": 0.115}, "at": {"y": 1.6, "flush": "west", "z": {"centre": 0.3}}},
 
-    {"name": "outlet south", "tag": "fixed",
+    {"name": "outlet south", "material": "plastic", "tag": "fixed",
      "source": {"game": [[[-13.74, -3.5, 0.24], [-13.5, -3.35, 0.55]]]},
      "fit": {"z": 0.115}, "at": {"x": 3.75, "flush": "south", "z": {"centre": 0.3}}}
   ],

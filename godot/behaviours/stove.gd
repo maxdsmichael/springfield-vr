@@ -80,17 +80,14 @@ func setup(p: Node3D, main: Node) -> void:
 	_build_oven_interior()
 
 	_burn_loop = AudioStreamPlayer3D.new()
-	_burn_loop.stream = Sounds.stream("stove_burn")
+	_burn_loop.stream = Sounds.looping("stove_burn")
 	_burn_loop.unit_size = 1.1
 	_burn_loop.max_distance = 7.0
 	add_child(_burn_loop)
 	_burn_loop.global_position = prop.to_global(Vector3(0.0, 0.98, 0.05))
-	_burn_loop.finished.connect(func(): if _any_burner_lit(): _burn_loop.play())
 
 	_boil_loop = AudioStreamPlayer3D.new()
-	_boil_loop.stream = Sounds.stream("water_boil")
-	if _boil_loop.stream is AudioStreamWAV:
-		_boil_loop.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	_boil_loop.stream = Sounds.looping("water_boil")
 	_boil_loop.unit_size = 1.1
 	_boil_loop.max_distance = 7.0
 	add_child(_boil_loop)
@@ -254,8 +251,14 @@ func _update_active_state() -> void:
 	var active := _any_burner_lit() or oven_on or oven_heat > 0.0
 	if _any_burner_lit():
 		var hottest := 0.0
-		for v in burner_levels:
-			hottest = maxf(hottest, v)
+		var position_sum := Vector3.ZERO
+		var total := 0.0
+		for i in burner_levels.size():
+			var level: float = burner_levels[i]
+			hottest = maxf(hottest, level)
+			position_sum += burner_roots[i].global_position * level
+			total += level
+		_burn_loop.global_position = position_sum / total
 		_burn_loop.volume_db = lerpf(-18.0, -9.0, hottest)
 		if not _burn_loop.playing and _burn_loop.stream != null:
 			_burn_loop.play()

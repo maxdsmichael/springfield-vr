@@ -114,10 +114,7 @@ func _setup_drill() -> void:
 	app.house.outline(_dir_bolt)
 
 	_whir = AudioStreamPlayer3D.new()
-	_whir.stream = Sounds.stream("drill_whir")
-	if _whir.stream is AudioStreamWAV:
-		_whir.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		_whir.stream.loop_end = int(_whir.stream.get_length() * _whir.stream.mix_rate)
+	_whir.stream = Sounds.looping("drill_whir")
 	_whir.unit_size = 1.6
 	drill_mesh.add_child(_whir)
 

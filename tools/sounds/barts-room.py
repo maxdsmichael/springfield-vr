@@ -53,4 +53,4 @@ if __name__ == '__main__':
     # The toy box lid falling shut: a deep, hollow wooden thud and the toys inside rattling.
     replaced('toy_chest_thud.wav', after(click(0.22, 110, 22, 0.45, rng), rattle(0.5, rng), 0.02))
     # The skateboard rolling: a short loop of wheel rumble, played over and over while it rolls.
-    write('skateboard_roll.wav', rumble(0.8, rng))
+    replaced('skateboard_roll.wav', rumble(0.8, rng))

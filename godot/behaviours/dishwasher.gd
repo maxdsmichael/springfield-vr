@@ -63,10 +63,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	prop.add_child(lamp)
 
 	_pump_sound = AudioStreamPlayer3D.new()
-	_pump_sound.stream = Sounds.stream("dishwasher_run")
-	if _pump_sound.stream is AudioStreamWAV:
-		_pump_sound.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		_pump_sound.stream.loop_end = int(_pump_sound.stream.get_length() * _pump_sound.stream.mix_rate)
+	_pump_sound.stream = Sounds.looping("dishwasher_run")
 	_pump_sound.unit_size = 1.6
 	add_child(_pump_sound)
 	_pump_sound.global_position = prop.to_global(TUB.get_center())   # the sound comes from the tub itself

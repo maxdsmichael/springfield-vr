@@ -287,12 +287,7 @@ func _ready() -> void:
 	_runoff_splash = _make_particles(drop, 8)
 
 	_sound = AudioStreamPlayer3D.new()
-	_sound.stream = Sounds.stream("water_run")
-	if _sound.stream is AudioStreamWAV:
-		_sound.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		_sound.stream.loop_end = int(_sound.stream.get_length() * _sound.stream.mix_rate)
-	elif _sound.stream is AudioStreamOggVorbis:
-		_sound.stream.loop = true
+	_sound.stream = Sounds.looping("water_run")
 	_sound.unit_size = 1.5
 	for made: Node3D in [_column, _sheet_column, _runoff_column, _splash, _runoff_splash, _sound]:
 		made.top_level = true
