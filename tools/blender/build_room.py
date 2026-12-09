@@ -36,6 +36,8 @@ from mathutils.bvhtree import BVHTree
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import picture_map  # noqa: E402  (plain arithmetic for "game_texture", shared with tools/test_tools.py)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import clean_props  # noqa: E402  (zero-asset clean-room procedural furniture & frames)
 
 GAP = 0.02           # floor-standing props stop this far short of a wall they are flush to
 # A door in a doorway (docs/room-spec.md, "Doors"), in metres
@@ -709,6 +711,16 @@ def show_game_picture(me, piece: dict, origin: Vector, game, spec: dict) -> None
     me.materials.append(material)
     face.material_index = len(me.materials) - 1
     print('PART', piece['name'], 'shows the game picture', material.name)
+
+
+def show_clean_canvas(me, piece: dict, origin: Vector, spec: dict) -> None:
+    """Paint a warm blank cream canvas on the front face of an added picture frame in `--clean` mode."""
+    normal, _ = picture_map.front(piece['box'], spec['size'])
+    face = max(me.polygons, key=lambda p: p.normal.dot(Vector(normal)))
+    if not me.uv_layers:
+        me.uv_layers.new(name='UVMap')
+    me.materials.append(flat_material('canvas ' + piece['name'], '#F6F1E3'))
+    face.material_index = len(me.materials) - 1
 
 
 def ring_mesh(b, hole: float, segments: int = 24) -> None:
@@ -1614,7 +1626,10 @@ def render_shots(scene, spec: dict, out: str) -> None:
 
 
 def main() -> None:
-    spec_path, out = map(os.path.abspath, sys.argv[sys.argv.index('--') + 1:][:2])
+    raw_args = sys.argv[sys.argv.index('--') + 1:]
+    clean = '--clean' in raw_args
+    pos_args = [a for a in raw_args if not a.startswith('--')]
+    spec_path, out = map(os.path.abspath, pos_args[:2])
     with open(spec_path, encoding='utf-8') as f:
         spec = json.load(f)
     with open(os.path.join(ROOT, 'models', 'models.json'), encoding='utf-8') as f:
@@ -1622,18 +1637,32 @@ def main() -> None:
     os.makedirs(out, exist_ok=True)
 
     game = None
-    if spec.get('textures') or any('game' in p['source'] for p in spec['props']):
+    if not clean and (spec.get('textures') or any('game' in p['source'] for p in spec['props'])):
         game = GameParts()   # read before switching to the room scene
     else:
         bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.data.scenes.new('room')
     bpy.context.window.scene = scene
     report = {'room': spec['room'], 'size': spec['size'], 'ceiling': spec['ceiling'], 'props': {}}
+    clean_helpers = {
+        'flat_material': flat_material,
+        'placement': placement,
+        'link': link,
+        'link_part': link_part,
+        'shape_mesh': shape_mesh,
+        'plain': plain,
+        'join': join,
+        'bounds': bounds,
+        'show_clean_canvas': show_clean_canvas,
+    }
     for prop in spec['props']:
-        build_prop(scene, prop, game, models, spec, report)
+        if clean and 'game' in prop['source']:
+            clean_props.build_clean_prop(scene, prop, spec, report, clean_helpers)
+        else:
+            build_prop(scene, prop, game, models, spec, report)
     if game:
         game.bm.free()
-    swap_textures(spec, os.path.dirname(spec_path))
+        swap_textures(spec, os.path.dirname(spec_path))
     build_shell(scene, spec, report)
     build_doors(scene, spec, report)
     build_fitted(scene, spec, report)
@@ -1653,8 +1682,9 @@ def main() -> None:
     report['placed'] = {ob.name: [round(v, 4) for v in ob.location] for ob in scene.objects if ob.parent is None}
     shutil.copy(spec_path, os.path.join(out, 'spec.json'))
     export(scene, out, report)
-    render_shots(scene, spec, out)
-    print('ROOM', spec['room'], 'built with', len(report['props']), 'props')
+    if not clean:
+        render_shots(scene, spec, out)
+    print('ROOM', spec['room'], 'built with', len(report['props']), 'props', '(clean-room)' if clean else '')
 
 
 main()

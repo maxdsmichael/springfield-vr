@@ -184,7 +184,7 @@ When the build finishes, open `godot/project.godot` in Godot:
 - **PC VR:** press Play with your headset connected (SteamVR or Meta Link).
 - **Quest:** use Project → Export → Quest. Plug in the headset and install with `adb install out/springfield-vr.apk`.
 
-**First build without game files.** Run `python tools/get_addons.py`, then `python tools/setup.py`. Skip the game prompt and run `python tools/build.py gym`. On a fresh checkout, Play opens a practice room with working cupboards and loose blocks. With a furnished house already built, start Godot with `--path godot -- --gym` to enter it. Empty room shells can also be built individually.
+**First build without game files.** Run `python tools/get_addons.py`, then `python tools/setup.py`. Skip the game prompt and run `python tools/build.py --clean` to build the entire 19-room house with procedural clean-room furniture, working appliances and blank wooden picture frames (or `python tools/build.py gym` for the practice room alone). With a furnished house already built, start Godot with `--path godot -- --gym` to enter the gym.
 
 ### Your episodes, music and wall pictures
 

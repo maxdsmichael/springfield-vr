@@ -6,8 +6,17 @@ extends RefCounted
 
 const QUEST_DIR := "/sdcard/Android/data/org.springfieldvr.app/files/"
 
+
+static func quest_dir() -> String:
+	if OS.get_name() == "Android":
+		for part: String in OS.get_user_data_dir().split("/", false):
+			if "." in part:
+				return "/sdcard/Android/data/" + part + "/files/"
+	return QUEST_DIR
+
+
 # Detailed local logs help with headset reports. The player chooses when they include tracking or media details.
-static var diagnostics := "--diagnostics" in OS.get_cmdline_user_args() or FileAccess.file_exists(QUEST_DIR + "diagnostics")
+static var diagnostics := "--diagnostics" in OS.get_cmdline_user_args() or FileAccess.file_exists(quest_dir() + "diagnostics")
 
 
 static func detail(message: String) -> void:
@@ -22,7 +31,7 @@ static func folder(kind: String) -> String:
 	var args := OS.get_cmdline_user_args()
 	if "--media" in args:
 		return args[args.find("--media") + 1] + "/" + kind
-	var quest := QUEST_DIR + kind
+	var quest := quest_dir() + kind
 	if DirAccess.dir_exists_absolute(quest):
 		return quest
 	if not OS.has_feature("editor"):
@@ -35,15 +44,16 @@ static func folder(kind: String) -> String:
 # Hot-mounts an optional user-built `house.pck` resource overlay (so an already-installed Quest APK or PC EXE can
 # load local room assets without rebuilding/re-signing) and ensures drop-in media subfolders exist after first boot.
 static func mount_optional_packs() -> void:
+	var qdir := quest_dir()
 	for pck: String in [
-		QUEST_DIR + "house.pck",
+		qdir + "house.pck",
 		OS.get_executable_path().get_base_dir() + "/house.pck",
 		OS.get_user_data_dir() + "/house.pck",
 	]:
 		if FileAccess.file_exists(pck):
 			ProjectSettings.load_resource_pack(pck, true)
 			break
-	var root := QUEST_DIR if DirAccess.dir_exists_absolute(QUEST_DIR) else (OS.get_user_data_dir() + "/")
+	var root := qdir if DirAccess.dir_exists_absolute(qdir) else (OS.get_user_data_dir() + "/")
 	if DirAccess.dir_exists_absolute(root):
 		for sub: String in ["episodes", "music", "vhs", "pictures", "models"]:
 			if not DirAccess.dir_exists_absolute(root + sub):

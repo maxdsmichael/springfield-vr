@@ -66,11 +66,20 @@ def import_game() -> None:
         sys.exit(str(exc))
 
 
-def build_room(room: str, needs_game: bool) -> bool:
-    print('building', room)
+def build_room(room: str, needs_game: bool, clean: bool = False) -> bool:
+    print('building', room, '(clean-room)' if clean else '')
     built = OUT / 'rooms' / room
-    run_blender('build_room.py', ROOMS / room / 'spec.json', built, blend=GAME_BLEND if needs_game else None)
+    extra = ['--clean'] if clean else []
+    run_blender('build_room.py', ROOMS / room / 'spec.json', built, *extra, blend=None if clean else (GAME_BLEND if needs_game else None))
     run_blender('bake_ink.py', GENERATED / room, blend=built / 'room.blend')
+    if clean:
+        spec = json.loads((ROOMS / room / 'spec.json').read_text(encoding='utf-8'))
+        report = json.loads((built / 'report.json').read_text(encoding='utf-8'))
+        problems = check.check_sizes(spec, report)
+        print('SIZES AND SOLIDS', 'ok' if not problems else 'FAILED')
+        for p in problems:
+            print('PROBLEM', p)
+        return not problems
     return check.main(room, approve=False) == 0
 
 
@@ -224,7 +233,9 @@ def import_into_godot() -> None:
         sys.exit('Godot import failed:\n' + log[-6000:])
 
 
-def main(rooms: list[str]) -> int:
+def main(rooms: list[str], clean: bool = False) -> int:
+    clean = clean or ('--clean' in rooms)
+    rooms = [r for r in rooms if r != '--clean']
     house = json.loads((ROOT / 'house.json').read_text(encoding='utf-8'))
     rooms = rooms or house['rooms'] + [house['gym']['room']]
     if validate.main(rooms) != 0:
@@ -232,11 +243,11 @@ def main(rooms: list[str]) -> int:
     needs_game = {}
     for room in rooms:
         spec = json.loads((ROOMS / room / 'spec.json').read_text(encoding='utf-8'))
-        needs_game[room] = bool(spec.get('textures')) or any('game' in p['source'] for p in spec['props'])
+        needs_game[room] = (not clean) and (bool(spec.get('textures')) or any('game' in p['source'] for p in spec['props']))
     if any(needs_game.values()):
         import_game()
     GENERATED.mkdir(parents=True, exist_ok=True)
-    failed = [room for room in rooms if not build_room(room, needs_game[room])]
+    failed = [room for room in rooms if not build_room(room, needs_game[room], clean=clean)]
     write_house_manifest(house)
     import_into_godot()
     print('built:', ', '.join(rooms), '| checks failed:', ', '.join(failed) if failed else 'none')
