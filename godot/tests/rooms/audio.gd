@@ -66,6 +66,8 @@ func run(tt: Node) -> void:
 	t.check("upstairs, a sound in the TV room is much quieter and only its bass comes through (%.1f dB, %.0f Hz)" % [above.x, above.y], above.x >= 22.0 and above.y <= 700.0 and above.x > arch.x + 15.0)
 	print("SOUND WALLS through (dB off, low-pass Hz): own room %s, open arch %s, shut door %s, the door open %s, upstairs %s" % [here, arch, shut, open, above])
 
+	await _shell_boundaries()
+	await _partition()
 	await _tv()
 	await _carried()
 	await _started()
@@ -78,6 +80,217 @@ func run(tt: Node) -> void:
 			n.queue_free()
 	camera.queue_free()
 	await t._frames(3)
+
+
+# Sample real built boundaries in both directions. The renderer may admit a
+# little extra light at an opening for stereo; stay clear of that edge here.
+func _shell_boundaries() -> void:
+	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://generated/house.json")).layout
+	var render := {}
+	var holes := {}
+	var pieces := 0
+	var opaque_pieces := 0
+	var missing: Array[String] = []
+	for room: String in view.rooms:
+		var shell = walls.shells[room]
+		holes[room] = House.RoomOccluder.openings(layout, room)
+		var instance: OccluderInstance3D = shell.render_shape(holes[room])
+		t.check("the fixed shell in %s supplies sound and render faces" % room, shell.acoustic != null and instance != null)
+		if instance == null:
+			return
+		var shape := instance.occluder as ArrayOccluder3D
+		var faces := PackedVector3Array()
+		var vertices := shape.vertices
+		for i in shape.indices:
+			faces.append(vertices[i])
+		var mesh := TriangleMesh.new()
+		mesh.create_from_faces(faces)
+		render[room] = mesh
+		instance.free()
+
+		# Include the outside faces, ground floors and top ceilings as well as
+		# shared boundaries. Pick a real triangle from each imported shell mesh.
+		var scene: Node3D = t.app.house.get_node(NodePath(room))
+		for part: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+			if House.extras(part).get("kind", "") not in ["wall", "floor", "ceiling"]:
+				continue
+			var verts := part.global_transform * part.mesh.get_faces()
+			var tested := false
+			for i in range(0, verts.size(), 3):
+				var normal := (verts[i+1] - verts[i]).cross(verts[i+2] - verts[i])
+				if normal.length_squared() < 0.00000001:
+					continue
+				var center := (verts[i] + verts[i+1] + verts[i+2]) / 3.0
+				var offset := normal.normalized() * 0.06
+				if not tested:
+					if not shell.blocks(center-offset, center+offset):
+						missing.append("audio %s" % part.get_path())
+					pieces += 1
+					tested = true
+				var in_opening := false
+				for box: AABB in holes[room]:
+					if box.has_point(center):
+						in_opening = true
+						break
+				if in_opening:
+					continue
+				# Mixed-material imports have their own per-surface test below.
+				var mat := part.get_active_material(0) as BaseMaterial3D
+				if part.mesh.get_surface_count() == 1 and mat and mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+					opaque_pieces += 1
+					if mesh.intersect_segment(scene.to_local(center-offset), scene.to_local(center+offset)).is_empty():
+						missing.append("render %s" % part.get_path())
+				break
+	print("SHELL MESHES ", pieces, " physical pieces, ", opaque_pieces, " opaque pieces sampled outside opening clearances, missing ", missing)
+	t.check("every imported structural mesh contributes to the physical shell", pieces > 0 and missing.is_empty())
+
+	var failures: Array[String] = []
+	var checked := 0
+	for a: String in view.rooms:
+		for b: String in view.rooms:
+			if b <= a or layout.yards.has(a) or layout.yards.has(b):
+				continue
+			var one: AABB = view.rooms[a]
+			var two: AABB = view.rooms[b]
+			for axis in 3:
+				var low := one.position.max(two.position)
+				var high := one.end.min(two.end)
+				var u := (axis + 1) % 3
+				var v := (axis + 2) % 3
+				if low[axis] - high[axis] < -0.01 or low[axis] - high[axis] > SoundWalls.TOUCH or high[u] - low[u] < 0.3 or high[v] - low[v] < 0.3:
+					continue
+				for fu: float in [0.18, 0.5, 0.82]:
+					for fv: float in [0.18, 0.5, 0.82]:
+						var mid := (low + high) * 0.5
+						mid[u] = lerpf(low[u], high[u], fu)
+						mid[v] = lerpf(low[v], high[v], fv)
+						var clearance := Vector3.ZERO
+						clearance[axis] = (low[axis] - high[axis]) * 0.5 + 0.4
+						var near := mid - clearance
+						var far := mid + clearance
+						var passage := false
+						for hole: AABB in holes[a] + holes[b]:
+							if hole.grow(0.02).intersects_segment(near, far) != null:
+								passage = true
+								break
+						if passage:
+							continue
+						checked += 1
+						var audible: bool = walls.shells[a].blocks(near, far) or walls.shells[b].blocks(near, far)
+						var visible: bool = not render[a].intersect_segment(near, far).is_empty() or not render[b].intersect_segment(near, far).is_empty()
+						if not audible or not visible:
+							failures.append("%s/%s %s sound=%s visual=%s" % [a,b,mid,audible,visible])
+	print("SHELL COVERAGE ", checked, " solid boundary samples across ", view.rooms.size(), " rooms; gaps ", failures)
+	t.check("solid shared walls, floors and ceilings cover the sampled room boundaries", checked > 200 and failures.is_empty())
+
+	var apertures: Array = layout.portals.duplicate()
+	for window: Dictionary in layout.windows:
+		apertures.append({"rooms": [window.room], "box": window.box})
+	var blocked: Array[String] = []
+	for opening: Dictionary in apertures:
+		var raw: Array = opening.box
+		var lo := Vector3(raw[0][0], raw[0][1], raw[0][2])
+		var hi := Vector3(raw[1][0], raw[1][1], raw[1][2])
+		var center := (lo + hi) * 0.5
+		var axis := (hi - lo).min_axis_index()
+		var across := Vector3.ZERO
+		across[axis] = (hi[axis] - lo[axis]) * 0.5 + 0.025
+		for room: String in opening.rooms:
+			var scene: Node3D = t.app.house.get_node(NodePath(room))
+			var near := center - across
+			var far := center + across
+			if walls.shells[room].blocks(near, far) or not render[room].intersect_segment(scene.to_local(near), scene.to_local(far)).is_empty():
+				blocked.append("%s at %s" % [room,center])
+	print("SHELL OPENINGS ", apertures.size(), " declared openings; obstructions ", blocked)
+	t.check("the fixed shell leaves each declared passage and window open", blocked.is_empty())
+
+	var living := await _sound("living-room")
+	var upper: AABB = view.rooms["parents-bedroom"]
+	# Four centimetres above the upstairs floor was also inside the lower room's visual margin.
+	camera.global_position = Vector3(upper.get_center().x, upper.position.y + 0.04, upper.get_center().z)
+	await t._frames(30)
+	var heard := walls.through(living)
+	print("SHELL UPSTAIRS living room: ", heard.x, " dB off, ", heard.y, " Hz")
+	t.check("the upstairs floor keeps the living room muffled at the seam", walls._ears == ["parents-bedroom"] and heard.x >= 20.0 and heard.y < 1200.0)
+	for portal: Dictionary in view.portals:
+		t.check("every declared moving barrier resolved", not portal.missing_barrier)
+
+
+# Renaming and nesting a fixed wall cannot change what it blocks. The two
+# speakers share their normal electronics but only one is behind this partition.
+func _partition() -> void:
+	var room := "living-room"
+	var old_shell = walls.shells[room]
+	var root := Node3D.new()
+	t.add_child(root)
+	root.position = _middle(room, 1.4)
+	var group := Node3D.new()
+	root.add_child(group)
+	group.rotation.y = 0.4
+	var wall := MeshInstance3D.new()
+	wall.name = "Any artist label"
+	wall.set_meta("extras", {"kind": "wall", "behaviour": "fixed fixture"})
+	wall.mesh = BoxMesh.new()
+	wall.mesh.size = Vector3(1.4, 1.2, 0.08)
+	group.add_child(wall)
+	var shell := House.RoomOccluder.new(root)
+	walls.shells[room] = shell
+	var empty: Array[AABB] = []
+	var render := shell.render_shape(empty)
+	t.check("a nested wall with an arbitrary label supplies a visual occluder", render != null)
+	if render:
+		render.free()
+	# Opaque and transparent surfaces can belong to the same mesh.
+	var mixed := ArrayMesh.new()
+	for x: float in [-1.0, 1.0]:
+		var vertices := PackedVector3Array([Vector3(x-0.25, -0.25, 0), Vector3(x+0.25, -0.25, 0), Vector3(x, 0.25, 0)])
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		mixed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var glass := StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mixed.surface_set_material(1, glass)
+	var sample := MeshInstance3D.new()
+	sample.mesh = mixed
+	sample.set_meta("extras", {"kind": "wall"})
+	var fixture := Node3D.new()
+	t.add_child(fixture)
+	fixture.add_child(sample)
+	var mixed_shell := House.RoomOccluder.new(fixture)
+	var mixed_render := mixed_shell.render_shape(empty)
+	t.check("a mixed wall keeps exactly its opaque render triangle and both acoustic faces", mixed_render != null and mixed_render.occluder.get_indices().size() == 3 and mixed_shell.acoustic.get_faces().size() == 6)
+	if mixed_render:
+		mixed_render.free()
+	fixture.free()
+
+	var custom := &"Partition test speaker"
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(AudioServer.bus_count - 1, custom)
+	camera.global_position = group.to_global(Vector3(0, 0, -0.45))
+	await t._frames(30)
+	var sources: Array[AudioStreamPlayer3D] = []
+	for z: float in [0.45, -0.3]:
+		var p := AudioStreamPlayer3D.new()
+		p.bus = custom
+		t.add_child(p)
+		p.global_position = group.to_global(Vector3(0, 0, z))
+		walls.place(p)
+		sources.append(p)
+	var blocked := walls.through(sources[0])
+	var clear := walls.through(sources[1])
+	t.check("one partition muffles only the speaker behind it", blocked.x >= SoundWalls.PARTITION.x and clear.x < 0.5 and blocked.y < clear.y)
+	sources[0].global_position = sources[1].global_position
+	await t._frames(3)
+	t.check("a speaker carried past the partition returns to its own bus", sources[0].bus == custom and walls.through(sources[0]).x < 0.5)
+	for p in sources:
+		p.free()
+	var filtered := AudioServer.get_bus_index(SoundWalls.LOCAL_PREFIX + custom)
+	if filtered > 0:
+		AudioServer.remove_bus(filtered)
+	AudioServer.remove_bus(AudioServer.get_bus_index(custom))
+	walls.shells[room] = old_shell
+	root.free()
 
 
 # The TV turned down is barely heard, if at all, in Lisa's room over it; turned right up, a murmur.

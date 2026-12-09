@@ -163,10 +163,19 @@ def house_layout(rooms: list[str]) -> dict:
         for (hx0, hy0), (hx1, hy1) in spec.get('floor_holes', []):
             ox, oy, oz = floor[room][:3]
             hole = (ox + hx0, oy + hy0, ox + hx1, oy + hy1)
-            below = [other for other, f in floor.items() if f[2] < oz - 0.5 and overlaps(hole, (f[0], f[1], f[3], f[4]))]
-            for other in below:
-                ceiling = floor[other][2] + specs[other]['ceiling']
-                layout['portals'].append({'rooms': [other, room], 'box': godot_box((hole[0], hole[1], min(ceiling, oz)), (hole[2], hole[3], oz))})
+            # The ceiling builder cuts only the footprint of stairs that rise through it.
+            # Join the common aperture to the landing the flight actually reaches.
+            for other, lower in specs.items():
+                x, y, z = floor[other][:3]
+                for stair in lower.get('stairs', []):
+                    if stair['rise'] <= lower['ceiling'] or abs(z + stair['rise'] - oz) > 0.01:
+                        continue
+                    (sx0, sy0), (sx1, sy1) = stair['box']
+                    opening = (max(hole[0], x + sx0), max(hole[1], y + sy0),
+                               min(hole[2], x + sx1), min(hole[3], y + sy1))
+                    if opening[0] < opening[2] and opening[1] < opening[3]:
+                        box = godot_box((opening[0], opening[1], z + lower['ceiling']), (opening[2], opening[3], oz))
+                        layout['portals'].append({'rooms': [other, room], 'box': box})
     return layout
 
 

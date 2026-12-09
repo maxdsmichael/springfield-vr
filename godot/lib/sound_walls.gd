@@ -7,9 +7,8 @@
 # and every 3D sound made in a room plays through its room's bus. When your head goes into another room,
 # or a door opens or shuts, the easiest way for sound to come to you from every room is worked out once:
 # a shortest path over the rooms, where each step costs what it passes (below). Each room's bus is then
-# turned down by what its way costs, and its low-pass brought down to match. So nothing is worked out
-# per sound each frame: a sound looks up its room once as it starts (and again if it is carried
-# somewhere else), and its room's bus does the rest for every sound in that room. A change glides over
+# turned down by what its way costs, and its low-pass brought down to match. Each sound follows its room bus. A nearby source also tests its direct path
+# against fixed partitions when it or the listener moves. A change glides over
 # about 0.15 s, so a door opening sweeps the sound open rather than switching it. The volume is the
 # Amplify effect's, not the bus's own: Godot jumps a bus's volume from one mix to the next, but the
 # Amplify effect slides across each mix, so a loud steady sound (the washer, the TV) has no zipper noise
@@ -46,11 +45,25 @@ const MOST := 80.0                     # decibels: never more off than this (it 
 const BRIGHT := 20000.0                # Hz: no low-pass
 const DULLEST := 150.0                 # Hz: the low-pass never comes down further than this
 const SMOOTH := 0.05                   # seconds: a change is 95% there after three times this
-const MOVED := 0.10                    # metres before doing another room lookup for a moving sound
-const DOORWAY := 0.2                   # metres: a sound this near a doorway's box is in whichever of its two rooms hears it better (a latch, a creak)
+const MOVED := 0.03                    # metres before rechecking an emitter against same-room partitions
 const OUTDOORS := "outdoors"           # in the ears' rooms: the head is outside every room, by the first one
 const STEPS := 10                      # how finely a door's openness is followed, from shut to AJAR
 const PREFIX := "Walls "
+
+# Indexed by room when its imported shell is loaded, before props start moving.
+var shells := {}
+const PARTITION := Vector2(12.0, 2.5)  # a fixed barrier in the same room: sound can still go round it
+const LOCAL_PREFIX := "Behind shell: "
+
+class Source:
+	var room: int
+	var point: Vector3
+	var dry_bus: StringName
+	var checked_from := Vector3.INF
+
+var _in_room := []  # emitters by room, so walking only tests local sources
+var _local_room := -1
+var _next_local := 0
 
 var on := false             # false: no layout (or the test room), so sounds are only given their reach
 var view: RoomView
@@ -61,12 +74,13 @@ var _names := PackedStringArray()
 var _number := {}           # room name -> its number
 var _buses: Array[StringName] = []   # each room's bus
 var _bus_at := PackedInt32Array()    # and where it is in the AudioServer's list now (_find_buses)
-var _doorways := []         # for each room: [[a doorway's box, grown by DOORWAY, the other room], ...]
+var _doorways := []         # for each room: exact box of each passage and the room across it
 var _filters: Array[AudioEffectLowPassFilter] = []
 var _filter_on := PackedByteArray()
 var _amps: Array[AudioEffectAmplify] = []   # each room's bus's volume
 var _windowed := PackedByteArray()  # for each room: 1 if it has a window, so it is heard from outside through glass
 var _outside_doors := []    # for each room: its doors in outside walls, by number in _doors
+var _seams := []            # slabs between exact room volumes, with the two rooms on their faces
 var _edges := []            # for each room: [[other room, cost: Vector2, its door's number in _doors or -1], ...]
 var _target := PackedVector2Array()  # for each room: (decibels off, octaves duller), what its bus should be
 var _now := PackedVector2Array()     # the same, as its bus is now, gliding toward _target
@@ -78,7 +92,7 @@ var _open := PackedInt32Array()      # ...how open each was then, 0 (shut) to ST
 var _wide := PackedVector2Array()    # ...and what each lets through when open (an open door over stairs: the stairs)
 var _next_door := 0
 var _sounds: Array[AudioStreamPlayer3D] = []
-var _at := {}               # a sound -> [its room's number, where it was when that was found]
+var _at := {}               # sound -> Source
 var _spent := 0             # microseconds spent this frame so far
 
 
@@ -104,6 +118,7 @@ func begin(the_view: RoomView) -> void:
 		for room: String in view.rooms:
 			_number[room] = _names.size()
 			_names.append(room)
+			_in_room.append([])
 		_target.resize(_names.size())
 		_now.resize(_names.size())
 		_make_buses()
@@ -112,6 +127,15 @@ func begin(the_view: RoomView) -> void:
 		for w: Dictionary in view.windows:
 			if _number.has(w.room):
 				_windowed[_number[w.room]] = 1
+		_ears = _ears_now()
+		for d in _doors.size():
+			_look_at_door(d)
+		_ways(_ears)
+		_local_room = int(_number[_ears[0]]) if _ears.size() == 1 else -1
+		for r in _names.size():
+			_now[r] = _target[r]
+			_apply(r, _now[r])
+		_settling.clear()
 	add_to_group(GROUP)
 	get_tree().node_added.connect(_added)
 	for p in get_tree().root.find_children("*", "AudioStreamPlayer3D", true, false):
@@ -182,6 +206,8 @@ func _make_edges() -> void:
 				if Doorways.stands_across(d, box):
 					leaf = d
 					break
+		if p.get("missing_barrier", false):
+			cost = DOOR_SHUT
 		var door := -1
 		if leaf:   # what it costs is worked out from how open it is (_ways); open, at least what the opening costs
 			door = _add_door(leaf, Vector2(maxf(cost.x, DOOR_OPEN.x), maxf(cost.y, DOOR_OPEN.y)))
@@ -189,8 +215,8 @@ func _make_edges() -> void:
 		var b: int = _number[p.rooms[1]]
 		_edges[a].append([b, cost, door])
 		_edges[b].append([a, cost, door])
-		_doorways[a].append([box.grow(DOORWAY), b])
-		_doorways[b].append([box.grow(DOORWAY), a])
+		_doorways[a].append([box, b])
+		_doorways[b].append([box, a])
 	for a in _names.size():
 		for b in range(a + 1, _names.size()):
 			var cost := _shared(_names[a], _names[b])
@@ -220,17 +246,24 @@ func _shared(a: String, b: String) -> Vector2:
 	for axis in 3:
 		var across := Vector2(gap[(axis + 1) % 3], gap[(axis + 2) % 3])
 		if gap[axis] > -0.05 and gap[axis] <= TOUCH and across.x < -0.3 and across.y < -0.3:
-			var cost := FLOOR if axis == 1 else (GLASS if _window_between(a, b) else WALL)
+			var low := one.position.max(two.position)
+			var high := one.end.min(two.end)
+			var seam := AABB(low.min(high), (high - low).abs()).grow(0.002)
+			var glass := axis != 1 and _window_between(a, b, axis, seam)
+			if not glass and not (shells[a].has_boundary(seam, axis) or shells[b].has_boundary(seam, axis)):
+				continue
+			_seams.append([seam, a, b])
+			var cost := FLOOR if axis == 1 else (GLASS if glass else WALL)
 			var area := across.x * across.y
 			return cost + Vector2(clampf(10.0 * log(FULL_WALL / area) / log(10.0), 0.0, 10.0), 0.0)
 	return Vector2.ZERO
 
 
-func _window_between(a: String, b: String) -> bool:
+func _window_between(a: String, b: String, axis: int, seam: AABB) -> bool:
 	for w: Dictionary in view.windows:
-		if w.room == a or w.room == b:
-			var glass := AABB(w.corners[0], w.corners[7] - w.corners[0]).grow(TOUCH)
-			if glass.intersects(view.rooms[b if w.room == a else a]):
+		if w.axis == axis and (w.room == a or w.room == b):
+			var glass := AABB(w.corners[0], w.corners[7] - w.corners[0])
+			if glass.intersects(seam):
 				return true
 	return false
 
@@ -252,6 +285,22 @@ func _process(dt: float) -> void:
 	if changed:
 		_ears = ears
 		_ways(ears)
+	var local := int(_number[ears[0]]) if ears.size() == 1 else -1
+	if local != _local_room:
+		var previous := _local_room
+		_local_room = local
+		if previous >= 0:
+			for p: AudioStreamPlayer3D in _in_room[previous]:
+				_local_path(p, _at[p], true)
+		if local >= 0:
+			for p: AudioStreamPlayer3D in _in_room[local]:
+				_local_path(p, _at[p], true)
+	elif local >= 0 and not _in_room[local].is_empty():
+		var sources: Array = _in_room[local]
+		for i in mini(6, sources.size()):
+			_next_local = (_next_local + 1) % sources.size()
+			var p: AudioStreamPlayer3D = sources[_next_local]
+			_local_path(p, _at[p])
 	if not _settling.is_empty():
 		_glide(dt)
 	_spent += Time.get_ticks_usec() - start
@@ -271,15 +320,28 @@ func _look_at_door(d: int) -> bool:
 	return true
 
 
-# The rooms the listener's head is in (two, in a doorway): the camera's, as Godot hears from it.
+# A listener has one acoustic room, including while crossing a doorway.
 # Outside every room (past the garage's far end, or with the head in a wall), the nearest room and OUTDOORS.
 func _ears_now() -> Array:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null or camera.global_position.distance_squared_to(_head) < 0.0004:   # moved less than 2 cm
 		return _ears
 	_head = camera.global_position
-	var found := view.rooms_at(_head)
-	return found if not found.is_empty() else [room_of(_head), OUTDOORS]
+	var room := room_of(_head)
+	if view.depth_in(room, _head) >= 0.0:
+		return [room]
+	# Only a real passage extends the interior through the thickness of a wall.
+	for opening: Array in _doorways[_number[room]]:
+		if (opening[0] as AABB).has_point(_head):
+			return [room]
+	# A head leaning into the thickness between two rooms is still on the side
+	# it entered from. Never route that interior seam through an exterior window.
+	for seam: Array in _seams:
+		if (seam[0] as AABB).has_point(_head):
+			if _ears.size() == 1 and (_ears[0] == seam[1] or _ears[0] == seam[2]):
+				return _ears
+			return [room]
+	return [room, OUTDOORS]
 
 
 # The easiest way from the ears to every room (Dijkstra, by decibels), and what each room's bus should be.
@@ -294,6 +356,7 @@ func _ways(ears: Array) -> void:
 	db.fill(INF)
 	var dull := PackedFloat32Array()
 	dull.resize(count)
+	dull.fill(8.0)
 	var done := PackedByteArray()
 	done.resize(count)
 	var todo := PackedInt32Array()   # rooms reached but not yet settled
@@ -367,16 +430,23 @@ func _apply(r: int, v: Vector2) -> void:
 
 # Find the room a sound is in again, and send it through that room's walls if it has changed.
 func _source_moved(p: AudioStreamPlayer3D, point: Vector3) -> void:
-	var seen: Array = _at.get(p, [])
-	if seen.is_empty() or point.distance_squared_to(seen[1]) <= MOVED * MOVED:
+	var source: Source = _at.get(p)
+	if source == null or point.is_equal_approx(source.point):
 		return
 	var start := Time.get_ticks_usec()
-	seen[1] = point
-	var room := _room_for(point)
-	if room != seen[0]:
-		seen[0] = room
-		_route(p, room)
+	var room: int = _number[room_of(point)]
+	if source.room != room or point.distance_squared_to(source.point) >= MOVED * MOVED:
+		source.point = point
+		if source.room != room:
+			_in_room[source.room].erase(p)
+			p.bus = source.dry_bus
+			source.room = room
+			_in_room[room].append(p)
+			_route(p, room)
+			source.dry_bus = p.bus
+		_local_path(p, source, true)
 	_spent += Time.get_ticks_usec() - start
+
 
 
 func _added(node: Node) -> void:
@@ -396,11 +466,16 @@ func _join(p) -> void:
 	if is_equal_approx(p.unit_size, 10.0):   # Godot's default: as loud across the house as next to it
 		p.unit_size = Sounds.REACH
 	if on:
-		var room := _room_for(p.global_position)
-		_at[p] = [room, p.global_position]
+		var source := Source.new()
+		source.point = p.global_position
+		source.room = _number[room_of(source.point)]
+		_at[p] = source
+		_in_room[source.room].append(p)
 		_sounds.append(p)
 		p.tree_exiting.connect(_left.bind(p), CONNECT_ONE_SHOT)
-		_route(p, room)
+		_route(p, source.room)
+		source.dry_bus = p.bus
+		_local_path(p, source, true)
 		var listener := EmitterPosition.new()
 		listener.walls = self
 		p.add_child(listener)
@@ -408,6 +483,7 @@ func _join(p) -> void:
 
 
 func _left(p: AudioStreamPlayer3D) -> void:
+	_in_room[_at[p].room].erase(p)
 	_at.erase(p)
 	_sounds.erase(p)
 
@@ -431,28 +507,37 @@ func _route(p: AudioStreamPlayer3D, room: int) -> void:
 		AudioServer.set_bus_send(i, walls)
 
 
-# The room a sound is in, by number. In a doorway, whichever of its two rooms hears it better now, so a
-# latch clicks as loud as it should on your side of the door.
-func _room_for(point: Vector3) -> int:
-	var inside: int = _number[room_of(point)]
-	var found := inside
-	for d: Array in _doorways[inside]:
-		if (d[0] as AABB).has_point(point) and _target[d[1]].x < _target[found].x:
-			found = d[1]
-	return found
+# A partition filter sits before the emitter's normal effects. Two stereo speakers can
+# therefore take different paths and still share their original volume knob and effects.
+func _local_path(p: AudioStreamPlayer3D, source: Source, force := false) -> void:
+	if not force and _head.distance_squared_to(source.checked_from) < 0.0036:
+		return
+	source.checked_from = _head
+	var room := _names[source.room]
+	var output := source.dry_bus
+	if source.room == _local_room and shells.has(room) and shells[room].blocks(source.point, _head):
+		output = StringName(LOCAL_PREFIX + source.dry_bus)
+		if AudioServer.get_bus_index(output) < 0:
+			var i := AudioServer.bus_count
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(i, output)
+			AudioServer.set_bus_send(i, source.dry_bus)
+			var filter := AudioEffectLowPassFilter.new()
+			filter.cutoff_hz = BRIGHT / pow(2.0, PARTITION.y)
+			AudioServer.add_bus_effect(i, filter)
+			AudioServer.set_bus_volume_db(i, -PARTITION.x)
+	if p.bus != output:
+		p.bus = output
 
 
-# The room a point is deepest inside, or nearest to when it is in none (inside a wall, out in the street).
-# It is measured 10 cm higher, so a thing on the floor is in its room and not the one below.
+# An ear and an emitter use the same physical room boundary. The renderer's
+# expanded visibility boxes may overlap through a closed wall or an entire slab.
 func room_of(point: Vector3) -> String:
-	var at := point + Vector3(0, 0.1, 0)
 	var found := ""
 	var deepest := -INF
 	for room: String in view.rooms:
-		var box: AABB = view.rooms[room]
-		var inside := (at - box.position).min(box.end - at)
-		var depth := minf(inside.x, minf(inside.y, inside.z))
-		if depth > deepest:
+		var depth := view.depth_in(room, point)
+		if depth > deepest or (depth == deepest and (view.rooms[room] as AABB).has_point(point)):
 			deepest = depth
 			found = room
 	return found
@@ -462,12 +547,16 @@ func room_of(point: Vector3) -> String:
 # Hz (BRIGHT for none). For the tests.
 func through(p: AudioStreamPlayer3D) -> Vector2:
 	var i := AudioServer.get_bus_index(p.bus)
+	var partition := Vector2.ZERO
 	for guard in 9:
 		if i <= 0:
 			break
+		if AudioServer.get_bus_name(i).begins_with(LOCAL_PREFIX):
+			partition = PARTITION
 		if AudioServer.get_bus_name(i).begins_with(PREFIX):
 			var cut: AudioEffectLowPassFilter = AudioServer.get_bus_effect(i, 0)
-			return Vector2(-_bus_db(i), cut.cutoff_hz if AudioServer.is_bus_effect_enabled(i, 0) else BRIGHT)
+			var hz := cut.cutoff_hz if AudioServer.is_bus_effect_enabled(i, 0) else BRIGHT
+			return Vector2(partition.x - _bus_db(i), minf(hz, BRIGHT / pow(2.0, partition.y)))
 		i = AudioServer.get_bus_index(AudioServer.get_bus_send(i))
 	return Vector2(0.0, BRIGHT)
 

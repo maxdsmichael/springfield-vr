@@ -425,6 +425,8 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
         me.set_sharp_from_angle(angle=math.radians(CREASE))
 
     properties = {'kind': 'prop', 'tag': prop['tag'], 'solid': prop.get('solid', True), 'closed': prop.get('closed', False)}
+    if any(op.get('shutter') == prop['name'] for op in spec['openings']):
+        properties['portal_key'] = prop['name']
     if 'behaviour' in prop:
         properties['behaviour'] = prop['behaviour']
     for key in ('swings', 'material', 'surface', 'mass', 'has_place'):
@@ -1238,6 +1240,7 @@ def build_doors(scene, spec: dict, report: dict) -> None:
         for key, value in {'kind': 'part', 'tag': 'moves', 'solid': True, 'hinge': [0.0, 0.0, 0.0, 0.0, 0.0, up],
                            'swing': [0, d.get('max', 100)], 'door': d.get('start', 0)}.items():
             leaf[key] = value
+        leaf['portal_key'] = op['name'] + ' door'   # stable manifest reference, independent of the imported node name
         if d.get('entrance'):   # the way into the house: one the player opens himself (godot/lib/interact/door.gd, Door.entrance)
             leaf['entrance'] = True
         report['props'][op['name'] + ' door'] = {'tag': 'moves', 'size': [round(v, 3) for v in (l1 - l0, LEAF, height - LINING - LEAF_GAP - FLOOR_GAP)],

@@ -109,18 +109,14 @@ func begin(layout: Dictionary, main: Node) -> void:
 		if not (rooms.has(p.rooms[0]) and rooms.has(p.rooms[1])):
 			continue
 		var box := AABB(_point(p.box[0]), _point(p.box[1]) - _point(p.box[0]))
-		var door: Door = null
-		if p.has("door"):
-			var leaf: Node = _scenes[p.door[0]][0].find_child(p.door[1], true, false)
-			var found := leaf.find_children("*", "Door", false, false) if leaf else []
-			door = found[0] if found else null
-		var shutter: Node = null   # what shuts it is no hinged door but a prop (a roll-up garage door): its behaviour, which has shut() and prop
-		if p.has("shutter"):
-			var its: Node = _scenes[p.shutter[0]][0].find_child(p.shutter[1], true, false)
-			shutter = its.get_meta("behaviour", null) if its else null
+		var door: Door = _portal_leaf(p.door, box, false) if p.has("door") else null
+		var shutter: Node = _portal_leaf(p.shutter, box, true) if p.has("shutter") else null
+		var missing := (p.has("door") and door == null) or (p.has("shutter") and shutter == null)
+		if missing:
+			push_error("Missing occlusion barrier for portal between %s" % str(p.rooms))
 		_of[p.rooms[0]].append(portals.size())
 		_of[p.rooms[1]].append(portals.size())
-		portals.append({"rooms": p.rooms, "box": box, "corners": _corners(box), "door": door, "shutter": shutter})
+		portals.append({"rooms": p.rooms, "box": box, "corners": _corners(box), "door": door, "shutter": shutter, "missing_barrier": missing})
 	for w: Dictionary in layout.get("windows", []):
 		if not rooms.has(w.room):
 			continue
@@ -140,6 +136,36 @@ func begin(layout: Dictionary, main: Node) -> void:
 				_windows_into[yard] = _windows_into.get(yard, []) + [windows.size() - 1]
 	_sort_nodes()
 	on = true
+
+
+# The manifest references a spec ID, independent of Godot's display names.
+# Older imports have no ID. Bind their closed geometry at the passage instead.
+func _portal_leaf(reference: Array, box: AABB, shutter: bool) -> Node:
+	var room: Node3D = _scenes[reference[0]][0]
+	var candidates: Array = _scenes[reference[0]] if shutter else get_tree().get_nodes_in_group(Holdable.GROUP)
+	var closest: Node
+	var distance := INF
+	for node: Node in candidates:
+		var part: Node3D
+		var center: Vector3
+		if shutter and node.has_method("shut") and node.has_method("closed_center"):
+			part = node.prop
+			center = node.closed_center()
+		elif not shutter and node is Door and room.is_ancestor_of(node.part):
+			part = node.part
+			center = node._rest * node._box.get_center()
+		else:
+			continue
+		var info := House.extras(part)
+		if info.has("portal_key"):
+			if info.portal_key == reference[1]:
+				return node
+		elif box.grow(0.25).has_point(center):
+			var separation := center.distance_squared_to(box.get_center())
+			if separation < distance:
+				closest = node
+				distance = separation
+	return closest
 
 
 static func _point(v: Array) -> Vector3:
@@ -246,6 +272,19 @@ func rooms_at(point: Vector3) -> Array:
 		if rooms[room].grow(NEAR).has_point(point) or _also[room].any(func(a: AABB) -> bool: return a.grow(NEAR).has_point(point)):
 			found.append(room)
 	return found
+
+
+# Signed depth in the physical room, including its extra yard volumes.
+func depth_in(room: String, point: Vector3) -> float:
+	var depth := _box_depth(rooms[room], point)
+	for box: AABB in _also[room]:
+		depth = maxf(depth, _box_depth(box, point))
+	return depth
+
+
+static func _box_depth(box: AABB, point: Vector3) -> float:
+	var inside := (point - box.position).min(box.end - point)
+	return minf(inside.x, minf(inside.y, inside.z))
 
 
 # The rooms that share an opening with this one, whether its door is open or shut.

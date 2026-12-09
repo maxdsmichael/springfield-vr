@@ -430,6 +430,22 @@ class GamePictures(unittest.TestCase):
 
 class HouseLayout(unittest.TestCase):
     """The rooms and openings the app uses to draw only what can be seen (godot/lib/room_view.gd)."""
+    def test_stair_portals_require_a_matching_open_ceiling_and_landing(self):
+        import build
+        with tempfile.TemporaryDirectory() as temp:
+            rooms = Path(temp)
+            for name, z in [('cellar', -3), ('hall', 0), ('landing', 3)]:
+                spec = {'size': [4, 4], 'offset': [0, 0, z], 'ceiling': 2.5, 'openings': []}
+                if name == 'landing':
+                    spec['floor_holes'] = [[[1, 1], [3, 3]]]
+                else:
+                    spec['stairs'] = [{'rise': 3, 'box': [[2, 2], [4, 4]]}]
+                (rooms / name).mkdir()
+                (rooms / name / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
+            with mock.patch.object(build, 'ROOMS', rooms):
+                layout = build.house_layout(['cellar', 'hall', 'landing'])
+            self.assertEqual(layout['portals'], [{'rooms': ['hall', 'landing'], 'box': [[2, 2.5, -3], [3, 3, -2]]}])
+
     def test_rooms_and_openings(self):
         import build
         rooms = json.loads((validate.ROOT / 'house.json').read_text(encoding='utf-8'))['rooms']

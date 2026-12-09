@@ -93,9 +93,11 @@ func _load_room(room: String, app: Node, layout: Dictionary = {}) -> void:
 	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		_flatten_materials(mi)
 		_add_collision(mi)
+	var shell := RoomOccluder.new(scene)
+	walls.shells[room] = shell
 	if get_viewport().use_xr:
 		var holes := RoomOccluder.openings(layout, room)
-		var occluder := RoomOccluder.build(scene, holes)
+		var occluder := shell.render_shape(holes)
 		if occluder:
 			scene.add_child(occluder)
 			get_viewport().use_occlusion_culling = true

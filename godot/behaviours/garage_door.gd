@@ -162,6 +162,10 @@ func angle() -> float:
 
 
 # Shut all the way: nothing can be seen through the doorway.
+func closed_center() -> Vector3:
+	return prop.to_global(_wall_at)
+
+
 func shut() -> bool:
 	return opening <= 0.0
 
