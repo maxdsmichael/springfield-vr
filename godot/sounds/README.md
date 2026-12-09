@@ -47,6 +47,7 @@ they are ours, under the repo's MIT licence.
 | `lighter_click_1`, `lighter_click_2`, `lighter_click_3` | Three recorded ignition takes | Freesound, CC0 |
 | `toaster_down`, `toaster_pop`, `toaster_ding` | Lever latch, spring release and the recorded timer bell at the toaster | Kenney mechanisms and sethlind's CC0 toaster recording |
 | `microwave_ding`, `microwave_key`, `microwave_hum` | Completion signal, keypad beep and running motor | Freesound, CC0 |
+| `knock_concrete_1`, `knock_concrete_2` | Knuckle and fist against concrete | newagesoup, CC0 |
 | `knock_metal_1`, `knock_metal_2`, `knock_metal_3` | Knuckles on a metal enclosure | bassimat, CC0 |
 | `knock_cloth_1`, `knock_cloth_2`, `knock_cloth_3` | A pillow striking couch upholstery | studiobonk, CC BY 4.0 |
 | `knock_ceramic_1`, `knock_ceramic_2`, `knock_ceramic_3` | Taps on a ceramic cup | Penny_1527, CC0 |

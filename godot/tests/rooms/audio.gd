@@ -15,6 +15,7 @@ func run(tt: Node) -> void:
 	walls = t.app.house.walls
 	view = t.app.house.view
 	await _material_audio()
+	await _object_contacts()
 	t.check("the sound walls are on, with a bus for each room", walls.on and AudioServer.get_bus_index("Walls tv-room") > 0 and AudioServer.get_bus_index("Walls front-porch") > 0)
 	if not walls.on:
 		return
@@ -313,3 +314,97 @@ func _material_audio() -> void:
 	var fan := Sounds.looping("hood_fan") as AudioStreamWAV
 	var tap := Sounds.looping("water_run") as AudioStreamOggVorbis
 	t.check("fan and tap repeat in the mixer across the full recording", fan.loop_mode == AudioStreamWAV.LOOP_FORWARD and absf(float(fan.loop_end) / fan.mix_rate - fan.get_length()) < 0.01 and fan.get_length() > 15 and tap.loop and tap.get_length() > 15)
+
+
+# Check the actual loaded colliders in every room, including scene-built appliance parts.
+func _object_contacts() -> void:
+	var house: House = t.app.house
+	var unresolved: Array[String] = []
+	var count := 0
+	var by_room := {}
+	for obj: Node in house.find_children("*", "CollisionObject3D", true, false):
+		var body := obj as CollisionObject3D
+		if body.collision_layer & (Layers.HAND_WORLD | Layers.MOVING | Layers.HINGED | Layers.ITEMS) == 0:
+			continue
+		for owner in body.get_shape_owners():
+			if body.is_shape_owner_disabled(owner) or body.shape_owner_get_shape_count(owner) == 0:
+				continue
+			var shape := body.shape_owner_get_shape_index(owner, 0)
+			var part := Matter._struck_part(body, shape)
+			var material := Matter.surface(body, shape)
+			count += 1
+			if Matter.contact_cue(material).is_empty():
+				unresolved.append(str(body.get_path()))
+			if part and part.get_parent() and part.get_parent().get_parent() == house:
+				by_room[str(part.get_parent().name) + "/" + str(part.name)] = material
+	print("SURFACES ", count, " collider shapes, unresolved ", unresolved)
+	t.check("each touchable house collider has an impact material", count > 500 and unresolved.is_empty())
+	for pair in [["garage/floor", "concrete"], ["bathroom/floor", "ceramic"], ["rumpus-room/floor", "carpet"],
+			["living-room/fireplace", "concrete"], ["tv-room/couch", "cloth"], ["kitchen/stove", "metal"],
+			["front-hall/wall south", "wood"], ["front-porch/driveway", "concrete"]]:
+		t.check("%s sounds like %s (got %s)" % [pair[0], pair[1], by_room.get(pair[0])], by_room.get(pair[0]) == pair[1])
+
+	var window := house.get_node("kitchen").find_child("window pane", true, false) as Node3D
+	var glass := false
+	if window:
+		var ray := PhysicsRayQueryParameters3D.create(window.global_position + Vector3.BACK * 0.025, window.global_position + Vector3.FORWARD * 0.025, Layers.HAND_WORLD)
+		var hit := window.get_world_3d().direct_space_state.intersect_ray(ray)
+		glass = not hit.is_empty() and Matter.knock_on(hit.collider, hit.shape) == "land_glass"
+	t.check("a knock at the clear kitchen window meets glass", glass)
+	var broom := t._holdable("broom", "kitchen-hallway") as Carried
+	if broom:
+		var info := House.extras(broom.looks)
+		var patches: Array = info.get("contact_boxes", [])
+		var names: PackedStringArray = str(info.get("contact_surfaces", "")).split("|")
+		var bristles := names.find("cloth")
+		var cue := ""
+		if bristles >= 0:
+			var i := bristles * 6
+			var local := Vector3(patches[i] + patches[i + 3], patches[i + 1] + patches[i + 4], patches[i + 2] + patches[i + 5]) * 0.5
+			cue = Matter.knock_on(broom.body, 0, "", broom.looks.to_global(local))
+		t.check("the bristles on a loose wood broom give a soft impact", cue == "knock_cloth")
+	var controller := XRController3D.new()
+	t.add_child(controller)
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = BoxMesh.new()
+	mesh.mesh.size = Vector3.ONE * 0.06
+	t.add_child(mesh)
+	mesh.global_position = Vector3(60, 2, 61)
+	var block := Carried.make(mesh, t, {"material": "wood"})
+	for trial in [["wood", "door_knock", false], ["metal", "knock_metal", false], ["cloth", "knock_cloth", true]]:
+		var platform := StaticBody3D.new()
+		platform.set_meta("surface", trial[0])
+		platform.collision_layer = Layers.HAND_WORLD
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		shape.shape.size = Vector3(1, 0.08, 1)
+		platform.add_child(shape)
+		t.add_child(platform)
+		platform.global_position = Vector3(60, 1, 61)
+		block.body.freeze = true
+		block.body.global_position = platform.global_position + Vector3.UP * 0.28
+		block.body.linear_velocity = Vector3.ZERO
+		await t._frames(4)
+		if trial[2]:
+			controller.global_transform = block.body.global_transform
+			block.holder = controller
+			block.taken.emit(controller)
+		else:
+			block.body.freeze = false
+			block.body.linear_velocity = Vector3.DOWN * 2
+		var heard := {}
+		for i in 17:
+			if trial[2]:
+				controller.position.y -= 0.025
+			await t._frames(1)
+			for node in t.get_tree().current_scene.get_children():
+				if node is AudioStreamPlayer3D and node.stream and node.global_position.distance_to(platform.global_position) < 0.4:
+					heard[node.get_instance_id()] = node.stream.resource_path.get_file()
+		t.check("one %s contact from the %s wood block (heard %s)" % [trial[1], "held" if trial[2] else "dropped", heard.values()], heard.size() == 1 and trial[1] in heard.values()[0])
+		block.holder = null
+		block.body.freeze = true
+		platform.queue_free()
+		await t._frames(48)
+	block.body.queue_free()
+	mesh.queue_free()
+	controller.queue_free()

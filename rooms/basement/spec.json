@@ -4,6 +4,7 @@
   "size": [9.77, 4.6],
   "offset": [0, 0, -2.74],
   "ceiling": 2.44,
+  "floor_surface": "concrete",
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
   "colours": {"wall": "#607B98", "skirting": "#4E6380", "floor": "#5F535F", "ceiling": "#17393C", "sky": "#8FC9F0", "beyond": "#7E8486",
@@ -30,21 +31,21 @@
     {"name": "workbench leg 4", "colour": "cabinet", "box": [[5.32, 0.6, 0.0], [5.38, 0.66, 0.86]]},
     {"name": "workbench shelf", "colour": "cabinet", "box": [[3.68, 0.06, 0.15], [4.86, 0.64, 0.18]]},
     {"name": "pegboard", "colour": "pegboard", "dots": {"step": 0.075, "size": 0.012, "colour": "#2A100A"}, "box": [[3.7, 0.0, 1.0], [5.3, 0.015, 1.75]]},
-    {"name": "peg hammer", "colour": "steel", "box": [[3.955, 0.015, 1.47], [3.975, 0.06, 1.48]]},
-    {"name": "peg wrench", "colour": "steel", "box": [[4.345, 0.015, 1.49], [4.355, 0.05, 1.5]]}
+    {"name": "peg hammer", "surface": "metal", "colour": "steel", "box": [[3.955, 0.015, 1.47], [3.975, 0.06, 1.48]]},
+    {"name": "peg wrench", "surface": "metal", "colour": "steel", "box": [[4.345, 0.015, 1.49], [4.355, 0.05, 1.5]]}
   ],
   "cupboards": [
     {"name": "workbench drawers", "box": [[4.86, 0.06, 0.0], [5.32, 0.64, 0.85]], "face": "north", "drawers": 3}
   ],
   "props": [
-    {"name": "ceiling light", "tag": "fixed", "behaviour": "lamp", "colour": "#F4F1E6",
+    {"name": "ceiling light", "surface": "metal", "tag": "fixed", "behaviour": "lamp", "colour": "#F4F1E6",
      "note": "A bare bulb in a porcelain holder, by the foot of the stairs: the game's ceiling lamp, made small, is the holder. It has \"ceiling\" in its name, so it is the room's light, and its pull chain switches the room.",
      "source": {"game": [[[-13.8, -0.3, 3.3], [-12.8, 0.7, 3.75]]]}, "fit": {"x": 0.11}, "at": {"x": 8.4, "y": 1.0, "z": "ceiling"},
      "add": [
-       {"name": "lamp socket", "shape": "round", "axis": [0, 0, 1], "box": [[8.375, 0.975, 2.32], [8.425, 1.025, 2.4]], "colour": "#3A3530"},
-       {"name": "light bulb", "shape": "ball", "box": [[8.365, 0.965, 2.21], [8.435, 1.035, 2.33]], "colour": "#DAD5C2"},
-       {"name": "moving pull chain", "shape": "ball", "box": [[8.4175, 0.9875, 1.95], [8.4425, 1.0125, 1.975]], "colour": "#C9A43A", "button": {"push": [0, 0, -1], "travel": 0.045}},
-       {"name": "moving pull chain cord", "shape": "box", "box": [[8.4285, 0.9985, 1.975], [8.4315, 1.0015, 2.34]], "colour": "#C9A43A"}
+       {"name": "lamp socket", "surface": "ceramic", "shape": "round", "axis": [0, 0, 1], "box": [[8.375, 0.975, 2.32], [8.425, 1.025, 2.4]], "colour": "#3A3530"},
+       {"name": "light bulb", "surface": "glass", "shape": "ball", "box": [[8.365, 0.965, 2.21], [8.435, 1.035, 2.33]], "colour": "#DAD5C2"},
+       {"name": "moving pull chain", "surface": "metal", "shape": "ball", "box": [[8.4175, 0.9875, 1.95], [8.4425, 1.0125, 1.975]], "colour": "#C9A43A", "button": {"push": [0, 0, -1], "travel": 0.045}},
+       {"name": "moving pull chain cord", "surface": "metal", "shape": "box", "box": [[8.4285, 0.9985, 1.975], [8.4315, 1.0015, 2.34]], "colour": "#C9A43A"}
      ]},
 
     {"name": "washer", "tag": "opens", "material": "metal", "behaviour": "laundry", "colour": "#F2F0E8",
@@ -66,16 +67,16 @@
         "spin": {"axis": [0, 0, 1], "drag": 0.6, "click": "laundry_drum"}},
        {"name": "washer drum shaft", "shape": "round", "axis": [0, 0, 1], "box": [[0.565, 4.18, 0.42], [0.625, 4.24, 0.462]], "colour": "#5F6A72"},
        {"name": "washer drum floor", "shape": "round", "axis": [0, 0, 1], "box": [[0.385, 4.0, 0.46], [0.805, 4.42, 0.48]], "colour": "#9AA4A8", "on": "moving washer drum"},
-       {"name": "washer agitator", "shape": "round", "axis": [0, 0, 1], "box": [[0.555, 4.17, 0.48], [0.635, 4.25, 0.78]], "colour": "#4F86C6", "on": "moving washer drum"},
-       {"name": "washer agitator fins", "shape": "box", "box": [[0.495, 4.195, 0.48], [0.695, 4.225, 0.6]], "colour": "#4F86C6", "on": "moving washer drum"},
+       {"name": "washer agitator", "surface": "plastic", "shape": "round", "axis": [0, 0, 1], "box": [[0.555, 4.17, 0.48], [0.635, 4.25, 0.78]], "colour": "#4F86C6", "on": "moving washer drum"},
+       {"name": "washer agitator fins", "surface": "plastic", "shape": "box", "box": [[0.495, 4.195, 0.48], [0.695, 4.225, 0.6]], "colour": "#4F86C6", "on": "moving washer drum"},
        {"name": "moving washer lid", "shape": "box", "box": [[0.3, 3.845, 0.91], [0.89, 4.4, 0.93]], "colour": "#F2F0E8",
         "hinge": {"line": [[0.89, 4.395, 0.93], [0.3, 4.395, 0.93]], "max": 95}},
-       {"name": "washer lid handle", "shape": "box", "box": [[0.545, 3.85, 0.93], [0.645, 3.875, 0.945]], "colour": "#9AA3A8", "on": "moving washer lid"},
+       {"name": "washer lid handle", "surface": "plastic", "shape": "box", "box": [[0.545, 3.85, 0.93], [0.645, 3.875, 0.945]], "colour": "#9AA3A8", "on": "moving washer lid"},
        {"name": "washer console", "shape": "box", "box": [[0.25, 4.46, 0.91], [0.94, 4.56, 1.17]], "colour": "#F2F0E8"},
-       {"name": "washer console panel", "shape": "box", "box": [[0.29, 4.455, 0.97], [0.9, 4.46, 1.14]], "colour": "#4C5A61"},
-       {"name": "moving washer dial", "shape": "round", "axis": [0, -1, 0], "box": [[0.74, 4.43, 1.02], [0.81, 4.455, 1.09]], "colour": "#E8E4D8", "mark": "#2E2A28",
+       {"name": "washer console panel", "surface": "plastic", "shape": "box", "box": [[0.29, 4.455, 0.97], [0.9, 4.46, 1.14]], "colour": "#4C5A61"},
+       {"name": "moving washer dial", "surface": "plastic", "shape": "round", "axis": [0, -1, 0], "box": [[0.74, 4.43, 1.02], [0.81, 4.455, 1.09]], "colour": "#E8E4D8", "mark": "#2E2A28",
         "knob": {"axis": [0, 1, 0]}},
-       {"name": "moving washer button", "shape": "round", "axis": [0, -1, 0], "box": [[0.37, 4.44, 1.035], [0.41, 4.455, 1.075]], "colour": "#D9443F",
+       {"name": "moving washer button", "surface": "plastic", "shape": "round", "axis": [0, -1, 0], "box": [[0.37, 4.44, 1.035], [0.41, 4.455, 1.075]], "colour": "#D9443F",
         "button": {"push": [0, 1, 0], "travel": 0.008}}
      ]},
 
@@ -101,13 +102,13 @@
        {"name": "dryer hinge", "shape": "box", "box": [[1.09, 3.832, 0.42], [1.12, 3.86, 0.54]], "colour": "#9AA3A8"},
        {"name": "moving dryer door", "shape": "round", "axis": [0, -1, 0], "box": [[1.11, 3.822, 0.225], [1.62, 3.842, 0.735]], "colour": "#F2F0E8",
         "hinge": {"line": [[1.11, 3.832, 0.735], [1.11, 3.832, 0.225]], "max": 120}},
-       {"name": "dryer door window", "shape": "round", "axis": [0, -1, 0], "box": [[1.19, 3.816, 0.305], [1.54, 3.822, 0.655]], "colour": "#5E7480", "on": "moving dryer door"},
-       {"name": "dryer door handle", "shape": "box", "box": [[1.575, 3.8, 0.44], [1.6, 3.822, 0.52]], "colour": "#9AA3A8", "on": "moving dryer door"},
+       {"name": "dryer door window", "surface": "glass", "shape": "round", "axis": [0, -1, 0], "box": [[1.19, 3.816, 0.305], [1.54, 3.822, 0.655]], "colour": "#5E7480", "on": "moving dryer door"},
+       {"name": "dryer door handle", "surface": "plastic", "shape": "box", "box": [[1.575, 3.8, 0.44], [1.6, 3.822, 0.52]], "colour": "#9AA3A8", "on": "moving dryer door"},
        {"name": "dryer console", "shape": "box", "box": [[1.02, 4.46, 0.91], [1.71, 4.56, 1.17]], "colour": "#F2F0E8"},
-       {"name": "dryer console panel", "shape": "box", "box": [[1.06, 4.455, 0.97], [1.67, 4.46, 1.14]], "colour": "#4C5A61"},
-       {"name": "moving dryer dial", "shape": "round", "axis": [0, -1, 0], "box": [[1.51, 4.43, 1.02], [1.58, 4.455, 1.09]], "colour": "#E8E4D8", "mark": "#2E2A28",
+       {"name": "dryer console panel", "surface": "plastic", "shape": "box", "box": [[1.06, 4.455, 0.97], [1.67, 4.46, 1.14]], "colour": "#4C5A61"},
+       {"name": "moving dryer dial", "surface": "plastic", "shape": "round", "axis": [0, -1, 0], "box": [[1.51, 4.43, 1.02], [1.58, 4.455, 1.09]], "colour": "#E8E4D8", "mark": "#2E2A28",
         "knob": {"axis": [0, 1, 0]}},
-       {"name": "moving dryer button", "shape": "round", "axis": [0, -1, 0], "box": [[1.14, 4.44, 1.035], [1.18, 4.455, 1.075]], "colour": "#D9443F",
+       {"name": "moving dryer button", "surface": "plastic", "shape": "round", "axis": [0, -1, 0], "box": [[1.14, 4.44, 1.035], [1.18, 4.455, 1.075]], "colour": "#D9443F",
         "button": {"push": [0, 1, 0], "travel": 0.008}}
      ]},
 
@@ -126,9 +127,9 @@
        {"name": "furnace louvre 1", "shape": "box", "box": [[4.16, 3.858, 0.54], [4.59, 3.865, 0.56]], "colour": "#3F4846", "on": "moving furnace burner door"},
        {"name": "furnace louvre 2", "shape": "box", "box": [[4.16, 3.858, 0.48], [4.59, 3.865, 0.5]], "colour": "#3F4846", "on": "moving furnace burner door"},
        {"name": "furnace louvre 3", "shape": "box", "box": [[4.16, 3.858, 0.42], [4.59, 3.865, 0.44]], "colour": "#3F4846", "on": "moving furnace burner door"},
-       {"name": "furnace flame window", "shape": "box", "box": [[4.3, 3.858, 0.22], [4.45, 3.865, 0.3]], "colour": "#F29A3A", "on": "moving furnace burner door"},
+       {"name": "furnace flame window", "surface": "glass", "shape": "box", "box": [[4.3, 3.858, 0.22], [4.45, 3.865, 0.3]], "colour": "#F29A3A", "on": "moving furnace burner door"},
        {"name": "furnace upper door", "shape": "box", "box": [[4.08, 3.865, 0.72], [4.67, 3.88, 1.38]], "colour": "#6E7B77"},
-       {"name": "furnace label", "shape": "box", "box": [[4.29, 3.858, 1.18], [4.46, 3.865, 1.27]], "colour": "#E8E4D8"}
+       {"name": "furnace label", "surface": "paper", "shape": "box", "box": [[4.29, 3.858, 1.18], [4.46, 3.865, 1.27]], "colour": "#E8E4D8"}
      ]},
 
     {"name": "tape measure", "tag": "grabbable", "material": "plastic", "mass": 0.38, "behaviour": "tape_measure",

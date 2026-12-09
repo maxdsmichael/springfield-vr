@@ -129,6 +129,9 @@ func build(ink: ShaderMaterial) -> void:
 		thumb.hand = c
 		solid.hand_skeleton.add_child(thumb)
 		FingerTips.add(solid, solid.hand_skeleton)   # fingertips stop at walls too
+		var index := Hands.bone_index(solid.hand_skeleton, "Index_Tip")
+		if index >= 0:
+			_surface_knocks[c].finger = solid.get_node_or_null(NodePath(solid.hand_skeleton.get_bone_name(index)))
 		Hands.add_pusher(solid, solid.hand_skeleton)
 
 
@@ -359,7 +362,8 @@ func _physics_process(dt: float) -> void:
 		var knocks: SurfaceKnocks = _surface_knocks[c]
 		var busy := grabber != null and (grabber.holding.has(c) or c in grabber.resting)
 		if c.get_has_tracking_data() and not busy and off < 0.18 and seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE:
-			knocks.step(space, global_transform, c.transform * Hands.KNUCKLES, dt)
+			var tip := knocks.finger.position if knocks.finger else Hands.FINGERS
+			knocks.step(space, global_transform, c.transform * Hands.KNUCKLES, dt, c.transform * Hands.PALM, c.transform * tip)
 		else:
 			knocks.reset()
 		_feel_hinges(space, seen)

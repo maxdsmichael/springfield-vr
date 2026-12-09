@@ -141,6 +141,7 @@ static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null, rail 
 		pattern.add_child(stop)
 		stop.global_transform = Transform3D(Basis.IDENTITY, box.get_center() - cloth._out * (box.size[thin] + BACKSTOP) / 2.0)
 		var back := StaticBody3D.new()   # and a slab that stops hands, or one would go on into the window and leave the cloth behind
+		back.set_meta("prop", pattern)
 		back.collision_layer = Layers.HAND_WORLD
 		back.collision_mask = 0
 		cloth._backing = CollisionShape3D.new()
@@ -250,7 +251,7 @@ func _hang() -> void:
 	soft.mesh = st.commit()
 	soft.material_override = _paint
 	soft.top_level = true   # its points live in the world, wherever the prop it belongs to stands
-	soft.collision_layer = 0   # nothing looks for it. On MOVING, the solid hand would press it against the wall, and squeeze it out past itself
+	soft.collision_layer = Layers.CLOTH_SOUND
 	# A hand's balls and thrown things push it from either side, and it stops at the block behind it
 	# (both PUSHERS). A curtain stops at the walls. A rag, once off its rail, also lies on the floor
 	# and the furniture.

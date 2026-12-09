@@ -66,7 +66,7 @@ func setup(open_degrees: float) -> void:
 	shut.connect(_on_door_shut)
 	hit.connect(func(by: Node3D, at: Vector3, speed: float):   # something held or thrown struck it
 		var thing := Holdable.of(by) as Carried
-		_knock(at, speed, thing.holder if thing else null))
+		_knock(at, speed, thing.holder if thing else null, Matter.surface(by)))
 	_find_lock.call_deferred()   # the lock's own Knob is added after this, with the rest of the room
 	if start != 0.0:
 		set_angle(start)
@@ -128,13 +128,13 @@ func feel() -> void:
 
 
 # One knock: louder and sharper in the hand the harder it was rapped.
-func _knock(at: Vector3, speed: float, hand: XRController3D) -> void:
+func _knock(at: Vector3, speed: float, hand: XRController3D, striker := "") -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - _knocked_at < KNOCK_GAP:
 		return
 	_knocked_at = now
 	var hard := clampf((speed - KNOCK_SPEED) / (KNOCK_HARD - KNOCK_SPEED), 0.0, 1.0)
-	Sounds.play("door_knock", at, lerpf(-14.0, 0.0, hard), randf_range(0.96, 1.05))
+	Sounds.play(Matter.contact_cue(Matter.surface(body), striker), at, lerpf(-14.0, 0.0, hard), randf_range(0.96, 1.05))
 	Haptics.tick(hand, lerpf(0.25, 0.85, hard), 150.0)
 	knocked.emit(hard)
 

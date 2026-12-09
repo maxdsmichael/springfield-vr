@@ -181,3 +181,5 @@ How it got here:
    - saves it as Ogg Vorbis, mono, 48 kHz.
 
 The remaining synthesized cues listed in the index are made from scratch by [tools/make_sounds.py](../../tools/make_sounds.py) or a room's script in [tools/sounds/](../../tools/sounds/README.md). Which ones, and why they are still made, is in [README.md](README.md).
+
+The concrete takes are by newagesoup under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Both are mono excerpts with trimmed tails and adjusted gain. `knock_concrete_1.ogg` uses [knuckles on concrete](https://freesound.org/people/newagesoup/sounds/369123/). `knock_concrete_2.ogg` uses [a fist on concrete](https://freesound.org/people/newagesoup/sounds/369080/).

@@ -17,6 +17,8 @@ else:
 
 # Output, Freesound ID, first and last seconds, peak dBFS, overlap at the loop seam.
 CUTS = [
+    ('knock_concrete_1.ogg', 369123, .084, .47, -11, 0),
+    ('knock_concrete_2.ogg', 369080, .023, .42, -11, 0),
     ('toaster_ding.wav', 265022, 50.255, 52.86, -8, 0),
     ('microwave_ding.wav', 185883, 5.196, 5.95, -9, 0),
     ('microwave_key.wav', 457029, 25.54, 25.89, -13, 0),

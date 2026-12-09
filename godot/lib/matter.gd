@@ -38,55 +38,90 @@ static func of(info: Dictionary) -> Dictionary:
 
 
 # The mesh keeps its spec extras even when its physics body lives under the house's solids.
-static func _struck_part(body: Node) -> Node:
+static func _struck_part(body: Node, shape_index := -1) -> Node:
+	if shape_index >= 0 and body is CollisionObject3D:
+		var owner: Object = body.shape_owner_get_owner(body.shape_find_owner(shape_index))
+		if owner and owner.has_meta("prop"):
+			return owner.get_meta("prop")
+	if body.has_meta("prop"):
+		return body.get_meta("prop")
 	var thing := Holdable.of(body)
 	if thing is Carried:
-		return (thing as Carried).looks
-	if thing:
-		return thing.part
-	return body.get_meta("prop") if body.has_meta("prop") else null
+		return thing.looks
+	return thing.part if thing else null
 
 
-static func surface(body: Node) -> String:
-	var carried := Holdable.of(body) as Carried
-	if carried:
-		# Runtime props such as a loose sheet can have a material without an imported mesh.
-		var material: Variant = KINDS.find_key(carried.kind)
-		if material != null:
-			return material
-	var part := _struck_part(body)
-	while part != null:
+static func surface(body: Node, shape_index := -1, at := Vector3.INF) -> String:
+	if body.has_meta("surface"):
+		return body.get_meta("surface")
+	var part := _struck_part(body, shape_index)
+	while part:
 		var info := House.extras(part)
+		if at.is_finite() and info.has("contact_boxes"):
+			var point: Vector3 = part.to_local(at)
+			var bounds: Array = info.contact_boxes
+			var names: PackedStringArray = info.contact_surfaces.split("|")
+			for i in names.size():
+				var j := i * 6
+				var lo := Vector3(bounds[j], bounds[j + 1], bounds[j + 2])
+				var hi := Vector3(bounds[j + 3], bounds[j + 4], bounds[j + 5])
+				if AABB(lo, hi - lo).grow(0.004).has_point(point):
+					return names[i]
 		if info.has("cloth"):
 			return "cloth"
-		if info.has("material"):
-			return info.material
-		if info.get("kind", "") in ["wall", "floor", "trim", "ceiling", "prop"]:
+		if info.has("surface") or info.has("material"):
+			return info.get("surface", info.get("material", "wood"))
+		if info.get("handle", false):
+			return "metal"
+		if info.get("kind", "") in ["wall", "floor", "trim", "ceiling", "beyond"]:
 			return "wood"
 		part = part.get_parent()
+	var thing := Holdable.of(body)
+	if thing is Cloth:
+		return "cloth"
+	if thing is Carried:
+		var material: Variant = KINDS.find_key(thing.kind)
+		if material != null:
+			return material
+	if thing or body.has_meta("prop"):
+		return "wood"
 	return ""
 
 
-# Doors, controls and playable instruments already voice their own hand contacts.
-static func knock_on(body: Node) -> String:
-	var thing := Holdable.of(body)
-	if thing is Door or thing is Knob:
+# Soft materials absorb a hard strike from either side. On a hard surface, hear what was struck.
+static func contact_cue(target: String, striker := "") -> String:
+	if target.is_empty():
 		return ""
-	var part := _struck_part(body)
-	while part != null:
-		var info := House.extras(part)
-		if info.has("button") or info.has("knob") or info.get("behaviour", "") in ["piano", "xylophone", "wall_picture", "punching_bag"]:
-			return ""
-		part = part.get_parent()
-	match surface(body):
-		"wood", "picture_frame": return "door_knock"
+	if target in ["cloth", "carpet"] or striker in ["cloth", "carpet"]:
+		return "knock_cloth"
+	if target in ["grass", "rubber"] or striker in ["grass", "rubber"]:
+		return "land_soft"
+	if target == "paper" or striker == "paper":
+		return "paper_rustle"
+	match target:
+		"wood": return "door_knock"
+		"picture_frame": return "picture_knock"
 		"metal": return "knock_metal"
-		"cloth": return "knock_cloth"
 		"ceramic": return "knock_ceramic"
+		"concrete": return "knock_concrete"
 		"plastic": return "knock_plastic"
 		"glass": return "land_glass"
-		"paper", "rubber": return "land_soft"
 	return ""
+
+
+# Door faces, hanging frames, the bag and musical keys have a dedicated contact voice.
+# The piano case and the xylophone frame still sound like the material that was hit.
+static func knock_on(body: Node, shape_index := -1, striker := "", at := Vector3.INF) -> String:
+	var part := _struck_part(body, shape_index)
+	if Holdable.of(body) is Door and (not striker.is_empty() or not (part and House.extras(part).get("handle", false))):
+		return ""
+	var piece := part
+	while piece:
+		var info := House.extras(piece)
+		if piece.get_meta("voices_contact", false) or info.get("behaviour", "") in ["punching_bag", "wall_picture"]:
+			return ""
+		piece = piece.get_parent()
+	return contact_cue(surface(body, shape_index, at), striker)
 
 
 # Give a body the weight and feel of what the part's extras say it is made of.

@@ -15,7 +15,9 @@ This is a source and code inventory for the shipped sound effects. Keep means th
 
 The chandelier now uses three short glass contacts at their recorded pitches. The glass-front hutch and bathroom cabinet close with wood first and a much quieter rattle. The toilet seat closes with plastic against ceramic.
 
-The default surface for unlabelled woodwork and room shells is wood. A compound mesh takes one material unless its parts have their own tags. Door hardware, pictures with their own knock and piano actions keep their own feedback. Rigid objects dropped on hard surfaces still use the object's landing sound. The hand, the falling object and the appliance timer are separate events.
+A hand, a held prop and a thrown prop use the surface at the contact point. Rap a wall with a wood block, move to the oven, then try the couch with the same block. The wall uses the front-door recordings, the oven uses metal taps, and the couch absorbs the strike. Soft objects also damp the surface they hit. A glass object can still shatter after a hard impact.
+
+Tile, carpet, concrete and the lawn have their own surface assignments. Windows have clear glass panes. A fridge shelf has a different response from its liner. The piano keys, toy xylophone bars, hanging frames and punching bag keep their own contact sounds. Their surrounding furniture follows its material.
 
 ## Continuous recordings
 
@@ -58,7 +60,7 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 
 ## Packaged effects
 
-The table covers all 267 .ogg and .wav files in godot/sounds. The [resource index](../godot/sounds/README.md) describes the game actions that use them.
+The table covers all 269 .ogg and .wav files in godot/sounds. The [resource index](../godot/sounds/README.md) describes the game actions that use them.
 
 | File | Verdict |
 |---|---|
@@ -140,6 +142,8 @@ The table covers all 267 .ogg and .wav files in godot/sounds. The [resource inde
 | `key_hash.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
 | `key_star.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
 | `microwave_key.wav` | Recorded Freesound edit. CC0. |
+| `knock_concrete_1.ogg` | Recorded concrete knuckle tap. CC0. |
+| `knock_concrete_2.ogg` | Recorded concrete fist thump. CC0. |
 | `knock_metal_1.ogg` | Recorded Freesound edit. CC0. |
 | `knock_metal_2.ogg` | Recorded Freesound edit. CC0. |
 | `knock_metal_3.ogg` | Recorded Freesound edit. CC0. |

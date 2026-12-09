@@ -92,7 +92,12 @@ def check_models(p: Problems) -> None:
             p.append(f'{path.relative_to(ROOT)}: missing model credit in models/models.json')
 
 
+def check_surface(p: Problems, where: str, surface) -> None:
+    p.need(surface in [*MATERIALS, 'concrete', 'carpet', 'grass'], where, f'unknown impact surface "{surface}"')
+
+
 def check_matter(p: Problems, where: str, thing: dict) -> None:
+    check_surface(p, where, thing.get('surface', 'wood'))
     p.need(thing.get('material', MATERIALS[0]) in MATERIALS, where, f'material must be one of {MATERIALS} (godot/lib/matter.gd)')
     p.need('mass' not in thing or (is_number(thing['mass']) and thing['mass'] > 0), where, '"mass" is kilograms')
 
@@ -106,7 +111,7 @@ def check_vessel(p: Problems, where: str, thing: dict) -> None:
 
 def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) -> None:
     check_keys(p, where, prop, {'name', 'tag', 'source', 'fit', 'at'},
-               {'rot', 'colour', 'solid', 'closed', 'grow', 'cap', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'mass', 'has_place', 'vessel', 'tap'})
+               {'rot', 'colour', 'solid', 'closed', 'grow', 'cap', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'surface', 'mass', 'has_place', 'vessel', 'tap'})
     p.need(isinstance(prop.get('has_place', False), bool), where, '"has_place" is true or false')
     p.need('cap' not in prop or (HEX.match(str(prop['cap'])) and 'game' in prop.get('source', {})), where,
            '"cap" is the colour, like #A1B2C3, that closes the holes in the shell of a game prop (its missing underside or back)')
@@ -167,8 +172,9 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
     for part in prop.get('add', []):
         pw = f'{where} add "{part.get("name")}"'
         check_keys(p, pw, part, {'name', 'shape', 'box', 'colour'}, {'axis', 'mark', 'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth',
-                                                                     'material', 'mass', 'pivot', 'on', 'span', 'vessel', 'rail', 'look', 'hole',
+                                                                     'material', 'surface', 'mass', 'pivot', 'on', 'span', 'vessel', 'rail', 'look', 'hole',
                                                                      'game_texture', 'crop'})
+        check_surface(p, pw, part.get('surface', 'wood'))
         names = part.get('game_texture')
         names = names if isinstance(names, list) and names else [names]
         p.need('game_texture' not in part or (part.get('shape') == 'box' and all(isinstance(n, str) and re.fullmatch(r'[a-z0-9_]+', n)
@@ -192,7 +198,7 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         pw = f'{where} {"add" if added else "split"} "{part.get("name")}"'
         if not added:
             check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'pieces', 'project', 'colour', 'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth',
-                                               'material', 'mass', 'pivot', 'on', 'span', 'remove', 'vessel', 'rail', 'look', 'cap'})
+                                               'material', 'surface', 'mass', 'pivot', 'on', 'span', 'remove', 'vessel', 'rail', 'look', 'cap'})
             p.need('cap' not in part or HEX.match(str(part['cap'])), pw, '"cap" is the colour, like #A1B2C3, that closes the holes in this part (a door that is a hollow tray)')
             p.need(part.get('remove', True) is True and not ('remove' in part and set(part) & {'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth', 'colour', 'project', 'cap'}),
                    pw, '"remove": true takes the faces away, and goes with nothing but how to choose them')
@@ -355,7 +361,8 @@ def check_room(name: str, models: dict) -> Problems:
         return p
     where = f'rooms/{name}/spec.json'
     check_keys(p, where, spec, {'room', 'size', 'ceiling', 'wall_thickness', 'skirting', 'colours', 'openings', 'props', 'cameras', 'checks'},
-               {'about', 'offset', 'floor_tiles', 'textures', 'boxes', 'cupboards', 'railings', 'stairs', 'floor_holes', 'outdoors'})
+               {'about', 'offset', 'floor_surface', 'floor_tiles', 'textures', 'boxes', 'cupboards', 'railings', 'stairs', 'floor_holes', 'outdoors'})
+    check_surface(p, where, spec.get('floor_surface', 'wood'))
     p.need(spec.get('room') == name, where, f'"room" must be "{name}", the folder name')
     p.need(is_point(spec.get('size'), 2), where, 'size is [width east-west, depth north-south] in metres')
     p.need(is_number(spec.get('ceiling')), where, 'ceiling is a height in metres')
@@ -390,7 +397,8 @@ def check_room(name: str, models: dict) -> Problems:
         p.need(on_floor(hole), where, 'each of floor_holes is [[x, y], [x, y]], low corner first, inside the room')
     for s in spec.get('stairs', []):
         sw = f'{where} stairs "{s.get("name")}"'
-        check_keys(p, sw, s, {'name', 'box', 'up', 'rise', 'steps'}, {'colour'})
+        check_surface(p, sw, s.get('surface', 'wood'))
+        check_keys(p, sw, s, {'name', 'box', 'up', 'rise', 'steps'}, {'colour', 'surface'})
         p.need(s.get('colour', 'floor') in colours, sw, '"colour" paints the whole flight in one of the room\'s colours')
         ok = p.need(on_floor(s.get('box')), sw, 'box is the flight\'s footprint on the floor: [[x, y], [x, y]], low corner first, inside the room')
         ok &= p.need(s.get('up') in WALLS, sw, f'"up" is the wall it climbs toward: one of {WALLS}')
@@ -433,6 +441,7 @@ def check_room(name: str, models: dict) -> Problems:
         p.need(is_point(r.get('from'), 3) and is_point(r.get('to'), 3), rw, '"from" and "to" are the two ends of its foot: [x, y, z] in metres')
         p.need('railing' in colours, rw, 'colours needs "railing"')
     for b in spec.get('boxes', []):
+        check_surface(p, f'{where} box "{b.get("name")}"', b.get('surface', 'wood'))
         if 'slope' in b:
             p.need(b['slope'] in WALLS and 'dots' not in b and b.get('tag', 'fixed') == 'fixed' and not b.get('wall'), f'{where} box "{b.get("name")}"',
                    f'"slope" is the wall a ramp climbs toward, one of {WALLS}: a fixed box, with no "dots" or "wall"')

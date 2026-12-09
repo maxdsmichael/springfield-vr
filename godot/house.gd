@@ -96,6 +96,16 @@ func _load_room(room: String, app: Node) -> void:
 	_add_lines(scene, folder, "")
 	var nodes := scene.find_children("*", "Node3D", true, false)
 	for node: Node3D in nodes:   # first, so a behaviour finds its parts' hinges ready
+		var pane: Array = extras(node).get("pane", [])
+		if not pane.is_empty():
+			var glass := StaticBody3D.new()
+			glass.collision_layer = Layers.HAND_WORLD
+			glass.collision_mask = 0
+			glass.set_meta("surface", "glass")
+			var box := BoxShape3D.new()
+			box.size = Vector3(pane[0], pane[1], pane[2])
+			glass.add_child(_shape(box))
+			node.add_child(glass)
 		_add_interactions(node)
 	_fill_drawers(scene)
 	print("HOUSE %s: %d things to hold" % [room, get_tree().get_nodes_in_group(Holdable.GROUP).size()])
@@ -361,6 +371,7 @@ func _no_skies_in_yards(layout: Dictionary) -> void:
 # open, so you can walk down them: the slab is cut into pieces round each well.
 func _ground() -> void:
 	var ground := StaticBody3D.new()
+	ground.set_meta("safety_ground", true)
 	ground.collision_layer = Layers.WORLD
 	_solids.add_child(ground)
 	var xs := [-30.0, 30.0]

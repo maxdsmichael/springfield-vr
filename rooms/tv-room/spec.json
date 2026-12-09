@@ -3,6 +3,7 @@
   "about": "The TV room: TV on the west wall, couch facing it, stereo shelf under the north window. Format: docs/room-spec.md.",
   "size": [4.2, 4.6],
   "ceiling": 2.44,
+  "floor_surface": "carpet",
   "wall_thickness": 0.12,
   "skirting": {"height": 0.10, "depth": 0.015},
   "colours": {
@@ -32,14 +33,14 @@
        {"name": "moving tv knob volume", "shape": "round", "axis": [1, 0, 0], "box": [[0.573, 2.623, 0.314], [0.598, 2.688, 0.379]],
         "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [1, 0, 0], "turns": [-45, 225], "ticks": 10}}],
      "split": [
-       {"name": "tv screen", "swatch": [0.38, 0.43], "project": true, "colour": "#28332F"},
+       {"name": "tv screen", "surface": "glass", "swatch": [0.38, 0.43], "project": true, "colour": "#28332F"},
        {"name": "moving tv knob top", "box": [[0.565, 2.60, 0.505], [0.635, 2.71, 0.605]], "knob": {"axis": [1, 0, 0]}},
        {"name": "moving tv knob bottom", "box": [[0.565, 2.60, 0.395], [0.635, 2.71, 0.485]], "knob": {"axis": [1, 0, 0]}},
-       {"name": "moving tv button left", "box": [[0.50, 2.29, 0.70], [0.56, 2.36, 0.76]], "button": {"push": [-1, 0, 0]}},
-       {"name": "moving tv button right", "box": [[0.51, 2.37, 0.70], [0.57, 2.44, 0.76]], "button": {"push": [-1, 0, 0]}},
-       {"name": "moving tv antenna south", "box": [[0.2, 1.85, 0.95], [0.36, 2.19, 1.25]],
+       {"name": "moving tv button left", "surface": "plastic", "box": [[0.50, 2.29, 0.70], [0.56, 2.36, 0.76]], "button": {"push": [-1, 0, 0]}},
+       {"name": "moving tv button right", "surface": "plastic", "box": [[0.51, 2.37, 0.70], [0.57, 2.44, 0.76]], "button": {"push": [-1, 0, 0]}},
+       {"name": "moving tv antenna south", "surface": "metal", "box": [[0.2, 1.85, 0.95], [0.36, 2.19, 1.25]],
         "hinge": {"line": [[0.33, 2.18, 0.97], [0.43, 2.18, 0.97]], "min": -40, "max": 40}},
-       {"name": "moving tv antenna north", "box": [[0.38, 2.46, 0.93], [0.56, 2.75, 1.2]],
+       {"name": "moving tv antenna north", "surface": "metal", "box": [[0.38, 2.46, 0.93], [0.56, 2.75, 1.2]],
         "hinge": {"line": [[0.42, 2.47, 0.95], [0.52, 2.47, 0.95]], "min": -40, "max": 40}}
      ]},
 
@@ -60,7 +61,7 @@
      "behaviour": "phone",
      "split": [
        {"name": "moving phone handset", "box": [[3.87, 0.24, 0.555], [3.895, 0.265, 0.575]], "pieces": true, "loose": true, "material": "plastic"},
-       {"name": "phone keypad", "box": [[3.76, 0.24, 0.525], [3.79, 0.26, 0.545]], "pieces": true, "project": true}
+       {"name": "phone keypad", "surface": "plastic", "box": [[3.76, 0.24, 0.525], [3.79, 0.26, 0.545]], "pieces": true, "project": true}
      ]},
 
     {"name": "magazine rack", "tag": "fixed",
@@ -73,7 +74,7 @@
        {"name": "rack magazine 4", "pieces": true, "loose": true, "material": "paper", "box": [[3.987, 3.0835, 0.1118], [3.995, 3.0915, 0.1198]]},
        {"name": "rack magazine 5", "pieces": true, "loose": true, "material": "paper", "box": [[3.9793, 3.0468, 0.0954], [3.9873, 3.0548, 0.1034]]}]},
 
-    {"name": "floor lamp", "tag": "fixed",
+    {"name": "floor lamp", "surface": "metal", "tag": "fixed",
      "source": {"game": [[[-10.45, -3.25, 0.9], [-8.98, -2.2, 2.85]]]},
      "fit": {"z": 1.6}, "rot": 301, "at": {"x": 3.45, "y": 0.48}},
 
@@ -100,8 +101,8 @@
        {"name": "shelf record sleeve 4", "pieces": true, "loose": true, "material": "paper", "box": [[1.4874, 4.1702, 0.2441], [1.4954, 4.1782, 0.2521]]},
        {"name": "shelf record sleeve 5", "pieces": true, "loose": true, "material": "paper", "box": [[1.5301, 4.1702, 0.244], [1.5381, 4.1782, 0.252]]},
        {"name": "shelf record sleeve 6", "pieces": true, "loose": true, "material": "paper", "box": [[1.5874, 4.1702, 0.2425], [1.5954, 4.1782, 0.2505]]},
-       {"name": "record deck top", "box": [[1.36, 3.98, 0.893], [1.88, 4.35, 0.897]]},
-       {"name": "tone arm rest", "any": [
+       {"name": "record deck top", "surface": "metal", "box": [[1.36, 3.98, 0.893], [1.88, 4.35, 0.897]]},
+       {"name": "tone arm rest", "surface": "metal", "any": [
          {"box": [[1.775, 4.085, 0.89], [1.795, 4.10, 0.93]]},
          {"box": [[1.797, 4.245, 0.89], [1.85, 4.30, 0.91]]}]},
        {"name": "old record lid", "remove": true, "any": [
@@ -113,28 +114,28 @@
          {"box": [[1.36, 3.98, 0.96], [1.88, 4.35, 1.0]]},
          {"box": [[1.36, 4.00, 0.899], [1.394, 4.33, 0.985]]},
          {"box": [[1.846, 4.00, 0.899], [1.88, 4.33, 0.985]]}]},
-       {"name": "moving record button previous", "pieces": true, "box": [[1.645, 3.975, 0.807], [1.677, 3.993, 0.839]], "button": {"push": [0, 1, 0], "travel": 0.006}},
-       {"name": "moving record button play", "pieces": true, "box": [[1.700, 3.975, 0.807], [1.732, 3.993, 0.839]], "button": {"push": [0, 1, 0], "travel": 0.006}},
-       {"name": "moving record button stop", "pieces": true, "box": [[1.756, 3.975, 0.807], [1.787, 3.993, 0.839]], "button": {"push": [0, 1, 0], "travel": 0.006}},
+       {"name": "moving record button previous", "surface": "plastic", "pieces": true, "box": [[1.645, 3.975, 0.807], [1.677, 3.993, 0.839]], "button": {"push": [0, 1, 0], "travel": 0.006}},
+       {"name": "moving record button play", "surface": "plastic", "pieces": true, "box": [[1.700, 3.975, 0.807], [1.732, 3.993, 0.839]], "button": {"push": [0, 1, 0], "travel": 0.006}},
+       {"name": "moving record button stop", "surface": "plastic", "pieces": true, "box": [[1.756, 3.975, 0.807], [1.787, 3.993, 0.839]], "button": {"push": [0, 1, 0], "travel": 0.006}},
        {"name": "moving record knob volume", "pieces": true, "box": [[1.568, 3.975, 0.846], [1.604, 3.995, 0.882]],
         "knob": {"axis": [0, -1, 0], "turns": [-135, 135], "ticks": 10}},
-       {"name": "moving record button next", "pieces": true, "box": [[1.813, 3.975, 0.807], [1.845, 3.993, 0.839]], "button": {"push": [0, 1, 0], "travel": 0.006}},
-       {"name": "moving tone arm", "any": [
+       {"name": "moving record button next", "surface": "plastic", "pieces": true, "box": [[1.813, 3.975, 0.807], [1.845, 3.993, 0.839]], "button": {"push": [0, 1, 0], "travel": 0.006}},
+       {"name": "moving tone arm", "surface": "metal", "any": [
          {"box": [[1.75, 4.02, 0.89], [1.87, 4.33, 0.955]], "swatch": [0.02, 0.49]},
          {"box": [[1.75, 4.02, 0.89], [1.87, 4.33, 0.955]], "swatch": [0.02, 0.48]}]}
      ],
      "add": [
-       {"name": "moving record lid", "shape": "box", "box": [[1.37, 3.984, 0.976], [1.874, 4.332, 0.981]], "colour": "#53505C", "hinge": {"line": [[1.9, 4.3323, 0.8955], [1.3, 4.3323, 0.8955]], "max": 75}},
-       {"name": "record lid west pane", "on": "moving record lid", "shape": "box", "box": [[1.37, 3.984, 0.901], [1.375, 4.332, 0.976]], "colour": "#53505C"},
-       {"name": "record lid east pane", "on": "moving record lid", "shape": "box", "box": [[1.869, 3.984, 0.901], [1.874, 4.332, 0.976]], "colour": "#53505C"},
-       {"name": "record lid front pane", "on": "moving record lid", "shape": "box", "box": [[1.375, 3.984, 0.901], [1.869, 3.989, 0.976]], "colour": "#53505C"},
-       {"name": "record lid hinge rail", "on": "moving record lid", "shape": "box", "box": [[1.375, 4.32, 0.895], [1.869, 4.332, 0.976]], "colour": "#48424F"}]},
+       {"name": "moving record lid", "surface": "plastic", "shape": "box", "box": [[1.37, 3.984, 0.976], [1.874, 4.332, 0.981]], "colour": "#53505C", "hinge": {"line": [[1.9, 4.3323, 0.8955], [1.3, 4.3323, 0.8955]], "max": 75}},
+       {"name": "record lid west pane", "surface": "plastic", "on": "moving record lid", "shape": "box", "box": [[1.37, 3.984, 0.901], [1.375, 4.332, 0.976]], "colour": "#53505C"},
+       {"name": "record lid east pane", "surface": "plastic", "on": "moving record lid", "shape": "box", "box": [[1.869, 3.984, 0.901], [1.874, 4.332, 0.976]], "colour": "#53505C"},
+       {"name": "record lid front pane", "surface": "plastic", "on": "moving record lid", "shape": "box", "box": [[1.375, 3.984, 0.901], [1.869, 3.989, 0.976]], "colour": "#53505C"},
+       {"name": "record lid hinge rail", "surface": "metal", "on": "moving record lid", "shape": "box", "box": [[1.375, 4.32, 0.895], [1.869, 4.332, 0.976]], "colour": "#48424F"}]},
 
-    {"name": "speaker left", "tag": "fixed", "closed": true,
+    {"name": "speaker left", "surface": "cloth", "tag": "fixed", "closed": true,
      "source": {"game": [[[-15.83, 6.55, 0.0], [-15.24, 7.24, 1.0]]]},
      "fit": {"z": 0.55}, "at": {"x": 0.82, "y": 4.25}},
 
-    {"name": "speaker right", "tag": "fixed", "closed": true,
+    {"name": "speaker right", "surface": "cloth", "tag": "fixed", "closed": true,
      "source": {"game": [[[-12.83, 6.55, 0.0], [-12.24, 7.24, 1.0]]]},
      "fit": {"z": 0.55}, "at": {"x": 2.68, "y": 4.25}},
 
@@ -151,25 +152,25 @@
      "note": "The game's doorknob is a flat disc. It is taken off, and a round knob on a neck added.",
      "split": [{"name": "game doorknob", "remove": true, "pieces": true, "box": [[3.04, 4.49, 0.79], [3.15, 4.54, 0.92]]}],
      "add": [
-       {"name": "doorknob neck", "shape": "round", "axis": [0, -1, 0], "box": [[3.082, 4.495, 0.843], [3.110, 4.537, 0.871]], "colour": "#D9A066"},
-       {"name": "doorknob", "shape": "ball", "box": [[3.063, 4.452, 0.824], [3.129, 4.512, 0.890]], "colour": "#F5C49A"}]},
+       {"name": "doorknob neck", "surface": "metal", "shape": "round", "axis": [0, -1, 0], "box": [[3.082, 4.495, 0.843], [3.110, 4.537, 0.871]], "colour": "#D9A066"},
+       {"name": "doorknob", "surface": "metal", "shape": "ball", "box": [[3.063, 4.452, 0.824], [3.129, 4.512, 0.890]], "colour": "#F5C49A"}]},
 
     {"name": "doormat", "material": "cloth", "tag": "fixed", "solid": false,
      "source": {"game": [[[-11.55, 5.75, 0.0], [-9.95, 6.9, 0.1]]]},
      "fit": {"x": 0.9}, "at": {"x": 3.45, "y": 4.1, "z": {"bottom": 0.004}}},
 
-    {"name": "plant", "tag": "fixed",
+    {"name": "plant", "surface": "ceramic", "tag": "fixed",
      "source": {"game": [[[-16.48, -3.52, 0.0], [-15.2, -2.38, 2.12]]]},
      "fit": {"z": 1.1}, "at": {"x": 0.37, "y": 3.78},
      "split": [
-       {"name": "moving plant stem", "pieces": "whole", "swings": "up", "span": 5, "pivot": [0.363, 3.826, 0.2], "box": [[0.34, 3.8, 0.17], [0.386, 3.852, 0.9]]},
-       {"name": "moving plant leaf west", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.48], "any": [{"box": [[0.039, 3.694, 0.407], [0.246, 3.833, 0.535]]}, {"box": [[0.222, 3.775, 0.468], [0.373, 3.832, 0.537]]}]},
-       {"name": "moving plant leaf north low", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.42], "any": [{"box": [[0.165, 3.905, 0.346], [0.31, 4.053, 0.471]]}, {"box": [[0.275, 3.82, 0.405], [0.373, 3.948, 0.472]]}]},
-       {"name": "moving plant leaf south high", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.69], "any": [{"box": [[0.211, 3.483, 0.684], [0.383, 3.702, 0.771]]}, {"box": [[0.313, 3.684, 0.671], [0.369, 3.824, 0.764]]}]},
-       {"name": "moving plant leaf south low", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.38], "any": [{"box": [[0.252, 3.533, 0.333], [0.41, 3.709, 0.442]]}, {"box": [[0.327, 3.691, 0.359], [0.379, 3.834, 0.439]]}]},
-       {"name": "moving plant leaf north high", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.66], "any": [{"box": [[0.261, 3.886, 0.613], [0.433, 4.077, 0.755]]}, {"box": [[0.344, 3.805, 0.639], [0.378, 3.903, 0.736]]}]},
-       {"name": "moving plant leaf east", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.47], "any": [{"box": [[0.506, 3.717, 0.447], [0.701, 3.886, 0.599]]}, {"box": [[0.366, 3.799, 0.451], [0.521, 3.836, 0.592]]}]},
-       {"name": "moving plant leaf top", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.86], "any": [{"box": [[0.327, 3.743, 0.838], [0.392, 3.91, 1.104]]}]}]},
+       {"name": "moving plant stem", "surface": "grass", "pieces": "whole", "swings": "up", "span": 5, "pivot": [0.363, 3.826, 0.2], "box": [[0.34, 3.8, 0.17], [0.386, 3.852, 0.9]]},
+       {"name": "moving plant leaf west", "surface": "grass", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.48], "any": [{"box": [[0.039, 3.694, 0.407], [0.246, 3.833, 0.535]]}, {"box": [[0.222, 3.775, 0.468], [0.373, 3.832, 0.537]]}]},
+       {"name": "moving plant leaf north low", "surface": "grass", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.42], "any": [{"box": [[0.165, 3.905, 0.346], [0.31, 4.053, 0.471]]}, {"box": [[0.275, 3.82, 0.405], [0.373, 3.948, 0.472]]}]},
+       {"name": "moving plant leaf south high", "surface": "grass", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.69], "any": [{"box": [[0.211, 3.483, 0.684], [0.383, 3.702, 0.771]]}, {"box": [[0.313, 3.684, 0.671], [0.369, 3.824, 0.764]]}]},
+       {"name": "moving plant leaf south low", "surface": "grass", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.38], "any": [{"box": [[0.252, 3.533, 0.333], [0.41, 3.709, 0.442]]}, {"box": [[0.327, 3.691, 0.359], [0.379, 3.834, 0.439]]}]},
+       {"name": "moving plant leaf north high", "surface": "grass", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.66], "any": [{"box": [[0.261, 3.886, 0.613], [0.433, 4.077, 0.755]]}, {"box": [[0.344, 3.805, 0.639], [0.378, 3.903, 0.736]]}]},
+       {"name": "moving plant leaf east", "surface": "grass", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.47], "any": [{"box": [[0.506, 3.717, 0.447], [0.701, 3.886, 0.599]]}, {"box": [[0.366, 3.799, 0.451], [0.521, 3.836, 0.592]]}]},
+       {"name": "moving plant leaf top", "surface": "grass", "pieces": "whole", "swings": "up", "span": 40, "on": "moving plant stem", "pivot": [0.363, 3.826, 0.86], "any": [{"box": [[0.327, 3.743, 0.838], [0.392, 3.91, 1.104]]}]}]},
 
     {"name": "walker", "tag": "grabbable", "material": "metal",
      "source": {"game": [[[-14.25, -2.55, 0.0], [-13.05, -1.3, 1.1]]]},
@@ -183,7 +184,7 @@
      "source": {"game": [[[-16.6, 4.45, 1.3], [-16.45, 5.3, 2.35]]]},
      "fit": {"z": 0.4}, "at": {"y": 3.7, "flush": "west", "z": {"centre": 1.5}}},
 
-    {"name": "ceiling light", "tag": "fixed",
+    {"name": "ceiling light", "surface": "metal", "tag": "fixed",
      "source": {"game": [[[-13.8, -0.3, 3.3], [-12.8, 0.7, 3.75]]]},
      "fit": {"x": 0.45}, "at": {"x": 2.1, "y": 2.3, "z": "ceiling"}},
 

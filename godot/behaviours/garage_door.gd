@@ -74,6 +74,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	var shape := CollisionShape3D.new()
 	shape.shape = block
 	_wall = StaticBody3D.new()
+	_wall.set_meta("surface", "metal")
 	_wall.collision_layer = Layers.DOORS
 	_wall.collision_mask = 0
 	_wall.add_child(shape)

@@ -109,6 +109,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	if keys_part == null:
 		push_error("piano: no \"piano keys\" part")
 		return
+	keys_part.set_meta("voices_contact", true)
 	_build_keys()
 	_folio_setup()
 	_apply_local_sheet_music()

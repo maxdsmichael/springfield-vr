@@ -71,6 +71,9 @@ var _second_grip: Transform3D
 var _grip_p1_local := Vector3.ZERO
 var _grip_p2_local := Vector3.ZERO
 var _home: Transform3D
+var _spin_before_hit := Vector3.ZERO
+var _last_impact_at := Vector3.INF
+var _last_impact_frame := -1000
 var _moving := Vector3.ZERO  # last step's speed, since a collision has already slowed it when we hear of it
 var _wanted: Vector3         # where the hand had it last step
 var _hand_speed := 0.0       # metres a second: how fast the hand that holds it is moving it
@@ -95,6 +98,7 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 			var more := CollisionShape3D.new()
 			more.shape = (part as MeshInstance3D).mesh.create_convex_shape(true, true)
 			more.transform = part.transform
+			more.set_meta("prop", part)
 			b.add_child(more)
 			size = size.merge(part.transform * (part as MeshInstance3D).mesh.get_aabb())
 	Matter.apply(b, size, info)
@@ -141,7 +145,8 @@ func _sit_down() -> bool:
 		level.origin = middle + Vector3.UP * 0.03 - level.basis * box.get_center()
 		var met := KinematicCollision3D.new()
 		var fall := Vector3.DOWN * (SEAT_ABOVE + 0.06)
-		if body.test_move(level, fall, met):
+		var landed := body.test_move(level, fall, met)
+		if landed:
 			level.origin += met.get_travel()
 		else:
 			level.origin.y = spot.y + (level.origin.y - 0.03 - under)   # nothing solid there: at the seat's own height
@@ -149,7 +154,9 @@ func _sit_down() -> bool:
 		body.global_transform = level
 		body.linear_velocity = Vector3.ZERO
 		body.angular_velocity = Vector3.ZERO
-		Sounds.play("land_" + kind.sound, level.origin, -10.0)
+		var support: Node = met.get_collider() if landed else seat[0]
+		var landing := Matter.contact_cue(Matter.surface(support, met.get_collider_shape_index() if landed else -1), Matter.surface(body))
+		Sounds.play(landing if landing else "land_" + kind.sound, level.origin, -10.0)
 		return true
 	return false
 
@@ -201,13 +208,14 @@ func _enter_tree() -> void:
 		return
 	body.set_meta("holdable", self)
 	body.collision_layer = (body.collision_layer & ~Layers.WORLD) | Layers.ITEMS   # not WORLD: the body would climb a cup on the floor
-	body.collision_mask = Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING | Layers.HINGED
+	body.collision_mask = Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING | Layers.HINGED | Layers.CLOTH_SOUND
 	body.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
 	body.freeze = true
 	body.continuous_cd = true
 	body.contact_monitor = true
 	body.max_contacts_reported = 4
 	body.body_entered.connect(_on_touch)
+	body.body_shape_entered.connect(_sound_contact)
 	body.sleeping_state_changed.connect(func():   # nudged awake by something else: it can press things again
 		if not body.sleeping and not body.freeze:
 			astir[self] = true)
@@ -450,7 +458,8 @@ func _on_released(c: XRController3D) -> void:
 		body.global_transform = place
 		body.linear_velocity = Vector3.ZERO
 		body.angular_velocity = Vector3.ZERO
-		Sounds.play("land_" + kind.sound, place.origin, -12.0, 1.15)
+		var cue := Matter.contact_cue(Matter.surface(_seat_home.body), Matter.surface(body)) if _seat_home else ""
+		Sounds.play(cue if cue else "land_" + kind.sound, place.origin, -12.0, 1.0)
 		Haptics.clack(c, 0.24)
 		put_back.emit()
 		return
@@ -462,7 +471,7 @@ func _on_released(c: XRController3D) -> void:
 
 func _on_hit(_by: Node3D, _at: Vector3, how_fast: float) -> void:
 	body.set_deferred("freeze", false)   # knocked loose: from here physics carries it (deferred: we are inside the physics step)
-	if kind.has("impact") and how_fast > HIT_SPEED:
+	if kind.has("impact") and how_fast > HIT_SPEED and not Holdable.of(_by) is Carried:
 		Sounds.play(kind.impact, _at, linear_to_db(clampf(how_fast / 4.0, 0.1, 1.0)))
 	astir[self] = true
 	if seat != null:
@@ -477,17 +486,11 @@ func _on_hit(_by: Node3D, _at: Vector3, how_fast: float) -> void:
 func _on_touch(other: Node) -> void:
 	if _lie_in(other):
 		return
-	var speed := landing_speed()
+	var at := _met(other)
+	var speed := impact_speed(at)
 	if speed <= HIT_SPEED:
 		return
-	# A cushion damps the impact even when the thing that landed is hard.
 	var hit_share := clampf(speed / 4.0, 0.1, 1.0)
-	var at := _met(other)
-	var padded := Matter.surface(other) == "cloth"
-	var impact: String = "knock_cloth" if padded else kind.get("impact", "land_" + kind.sound)
-	# The door voices its own knock when strike reaches it below.
-	if not (Holdable.of(other) is Door):
-		Sounds.play(impact, at, linear_to_db(hit_share), randf_range(0.97, 1.03))
 	if holder:
 		Haptics.thud(holder, clampf(0.18 + hit_share * 0.55, 0.18, 0.8))
 	Holdable.strike(other, body, at, speed)
@@ -498,12 +501,51 @@ func _on_touch(other: Node) -> void:
 		shatter.call_deferred()   # deferred: we are inside the physics step
 
 
+# A fast swing can move the tip of a long prop while its centre barely moves.
+func impact_speed(at: Vector3) -> float:
+	var spin := _spin_before_hit.cross(at - body.global_position)
+	var speed := (_moving + spin).length()
+	return minf(speed, _hand_speed + spin.length()) if holder else speed
+
+
+func _sound_contact(_rid: RID, other: Node, other_shape: int, local_shape: int) -> void:
+	var at := _met(other, other_shape, local_shape)
+	var speed := impact_speed(at)
+	if speed <= HIT_SPEED:
+		return
+	var target := Holdable.of(other) as Carried
+	if target:
+		var theirs := target.impact_speed(at)
+		if theirs > speed or (is_equal_approx(theirs, speed) and target.get_instance_id() < get_instance_id()):
+			return
+	sound_impact(other, at, speed, other_shape, local_shape)
+
+
+func sound_impact(other: Node, at: Vector3, speed: float, other_shape := -1, local_shape := -1) -> void:
+	if other.has_meta("safety_ground"):
+		# The safety slab coincides with the ground floor. Find the real floor or rug over it.
+		var query := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.04, at + Vector3.DOWN * 0.04, Layers.HAND_WORLD)
+		var floor_hit := body.get_world_3d().direct_space_state.intersect_ray(query)
+		if floor_hit:
+			other = floor_hit.collider
+			other_shape = floor_hit.shape
+	var cue := Matter.knock_on(other, other_shape, Matter.surface(body, local_shape, at), at)
+	if cue.is_empty():
+		return
+	var frame := Engine.get_physics_frames()
+	if frame - _last_impact_frame <= 2 and at.distance_to(_last_impact_at) < 0.18:
+		return
+	_last_impact_frame = frame
+	_last_impact_at = at
+	Sounds.play(cue, at, linear_to_db(clampf(speed / 4.0, 0.07, 1.0)), randf_range(0.97, 1.03))
+
+
 # Where it met `other`: the point of its own shape that touched, so a key or a button under that
 # point is the one struck, however big the thing. Its middle, if the physics no longer says.
-func _met(other: Node) -> Vector3:
+func _met(other: Node, other_shape := -1, local_shape := -1) -> Vector3:
 	var state := PhysicsServer3D.body_get_direct_state(body.get_rid())
 	for i in state.get_contact_count() if state else 0:
-		if state.get_contact_collider_object(i) == other:
+		if state.get_contact_collider_object(i) == other and (other_shape < 0 or (state.get_contact_collider_shape(i) == other_shape and state.get_contact_local_shape(i) == local_shape)):
 			return state.get_contact_collider_position(i)
 	return body.global_position
 
@@ -545,6 +587,7 @@ func _wanted_pose() -> Transform3D:
 
 
 func _physics_process(dt: float) -> void:
+	_spin_before_hit = body.angular_velocity
 	_moving = body.linear_velocity
 	if astir.has(self) and lies_still():   # come to rest: it presses nothing more
 		astir.erase(self)

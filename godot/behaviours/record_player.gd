@@ -217,6 +217,7 @@ func _deck() -> void:
 	deck.global_position = _at(DECK) - Vector3(0, 0.004, 0)
 	app.house.outline(deck)
 	var floor_of_deck := StaticBody3D.new()   # so neither a record nor a hand can get inside the player
+	floor_of_deck.set_meta("surface", "plastic")
 	floor_of_deck.collision_layer = Layers.HAND_WORLD
 	floor_of_deck.collision_mask = 0
 	var slab := CollisionShape3D.new()
@@ -263,6 +264,7 @@ func _stand() -> void:
 	wood.albedo_color = Color(0.45, 0.2, 0.5)
 	wood.roughness = 1.0
 	stand = StaticBody3D.new()
+	stand.set_meta("surface", "wood")
 	stand.collision_layer = Layers.HAND_WORLD
 	stand.collision_mask = 0
 	add_child(stand)
@@ -397,6 +399,7 @@ func _item(item_name: String, kind: String, size: float, thick: float, pictures:
 	_slab(body, kind, size, thick, pictures, colour, Vector3.ZERO)
 	add_child(body)
 	var carried := Carried.new()
+	carried.kind = Matter.KINDS.plastic if kind == "disc" else Matter.KINDS.paper
 	carried.box = AABB(Vector3(-size / 2.0, -0.003, -size / 2.0), Vector3(size, 0.006, size))
 	carried.within = GRAB
 	body.add_child(carried)

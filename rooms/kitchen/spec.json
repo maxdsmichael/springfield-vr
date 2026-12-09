@@ -4,6 +4,7 @@
   "offset": [4.44, 0.0],
   "size": [4.4, 4.6],
   "ceiling": 2.44,
+  "floor_surface": "ceramic",
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
   "floor_tiles": 0.3,
@@ -15,13 +16,13 @@
     {"name": "dining room arch", "wall": "south", "type": "arch", "from": 2.9, "width": 1.2, "height": 2.1, "open": true}
   ],
   "boxes": [
-    {"name": "counter over dishwasher", "colour": "counter", "box": [[0.7, 3.96, 0.87], [1.53, 4.6, 0.91]]},
-    {"name": "counter sink front", "colour": "counter", "box": [[1.53, 3.96, 0.87], [2.31, 4.035, 0.91]]},
+    {"name": "counter over dishwasher", "surface": "plastic", "colour": "counter", "box": [[0.7, 3.96, 0.87], [1.53, 4.6, 0.91]]},
+    {"name": "counter sink front", "surface": "plastic", "colour": "counter", "box": [[1.53, 3.96, 0.87], [2.31, 4.035, 0.91]]},
     {"name": "rail under sink front", "colour": "cabinet", "box": [[1.32, 3.98, 0.7], [2.52, 4.03, 0.87]]},
-    {"name": "counter sink back", "colour": "counter", "box": [[1.53, 4.43, 0.8], [2.31, 4.6, 0.91]]},
-    {"name": "counter right of sink", "colour": "counter", "box": [[2.31, 3.96, 0.87], [2.52, 4.6, 0.91]]},
-    {"name": "counter north east", "colour": "counter", "box": [[3.28, 3.96, 0.87], [4.4, 4.6, 0.91]]},
-    {"name": "counter east", "colour": "counter", "box": [[3.76, 2.3, 0.87], [4.4, 3.96, 0.91]]},
+    {"name": "counter sink back", "surface": "plastic", "colour": "counter", "box": [[1.53, 4.43, 0.8], [2.31, 4.6, 0.91]]},
+    {"name": "counter right of sink", "surface": "plastic", "colour": "counter", "box": [[2.31, 3.96, 0.87], [2.52, 4.6, 0.91]]},
+    {"name": "counter north east", "surface": "plastic", "colour": "counter", "box": [[3.28, 3.96, 0.87], [4.4, 4.6, 0.91]]},
+    {"name": "counter east", "surface": "plastic", "colour": "counter", "box": [[3.76, 2.3, 0.87], [4.4, 3.96, 0.91]]},
     {"name": "cereal box", "tag": "grabbable", "material": "paper", "colour": "floor", "box": [[3.44, 4.36, 1.402], [3.62, 4.44, 1.662]]}
   ],
   "cupboards": [
@@ -47,7 +48,7 @@
      "note": "A real dishwasher (models/dishwasher.glb, CC0), in place of the game's solid block: a hollow steel tub in a cabinet, a door that folds down flat about its bottom edge, two wire racks that slide out over the open door, and the start button on the control strip above the door.",
      "source": {"model": "dishwasher"}, "fit": {"z": 0.87}, "at": {"x": 1.02, "flush": "north"}, "split": [
        {"name": "moving dishwasher door", "pieces": true, "box": [[0.71, 3.9, 0.1], [1.33, 3.99, 0.75]], "hinge": {"line": [[0.725, 3.96, 0.11], [1.315, 3.96, 0.11]], "max": 90}},
-       {"name": "moving dishwasher button", "pieces": true, "box": [[1.19, 3.94, 0.79], [1.25, 3.965, 0.84]], "button": {"push": [0, 1, 0], "travel": 0.006}},
+       {"name": "moving dishwasher button", "surface": "plastic", "pieces": true, "box": [[1.19, 3.94, 0.79], [1.25, 3.965, 0.84]], "button": {"push": [0, 1, 0], "travel": 0.006}},
        {"name": "moving dishwasher rack lower", "pieces": true, "box": [[0.76, 3.99, 0.157], [1.28, 4.54, 0.285]], "slide": {"axis": [0, -1, 0], "max": 0.45, "inside": 0.5}},
        {"name": "moving dishwasher rack upper", "pieces": true, "box": [[0.76, 3.99, 0.4615], [1.28, 4.54, 0.575]], "slide": {"axis": [0, -1, 0], "max": 0.4, "inside": 0.5}}]},
     {"name": "stove", "material": "metal", "tag": "opens", "behaviour": "stove", "source": {"game": [[[-2.55, 6.5, 0.0], [-1.1, 7.7, 1.45]]]}, "fit": {"x": 0.76, "y": 0.64, "z": 1.3}, "at": {"x": 2.9, "flush": "north"}, "split": [
@@ -63,12 +64,12 @@
        {"name": "moving oven door", "cap": "#B1D9D2", "box": [[2.585, 3.93, 0.255], [3.215, 4.006, 0.757]], "hinge": {"line": [[2.59, 3.994, 0.261], [3.21, 3.994, 0.261]], "max": 88}}],
      "note": "The show's stove has round dials on the front; the game's flame-shaped knobs are taken off and dials added.",
      "add": [
-       {"name": "moving stove dial 1", "shape": "round", "axis": [0, -1, 0], "box": [[2.607, 3.990, 0.862], [2.653, 4.018, 0.908]], "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [0, 1, 0]}},
-       {"name": "moving stove dial 2", "shape": "round", "axis": [0, -1, 0], "box": [[2.697, 3.990, 0.862], [2.743, 4.018, 0.908]], "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [0, 1, 0]}},
-       {"name": "moving stove dial 3", "shape": "round", "axis": [0, -1, 0], "box": [[3.072, 3.990, 0.862], [3.118, 4.018, 0.908]], "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [0, 1, 0]}},
-       {"name": "moving stove dial 4", "shape": "round", "axis": [0, -1, 0], "box": [[3.157, 3.990, 0.862], [3.203, 4.018, 0.908]], "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [0, 1, 0]}},
-       {"name": "moving stove dial 5", "shape": "round", "axis": [0, -1, 0], "box": [[3.027, 4.44, 1.032], [3.083, 4.47, 1.088]], "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [0, 1, 0]}},
-       {"name": "moving stove dial 6", "shape": "round", "axis": [0, -1, 0], "box": [[3.157, 4.44, 1.032], [3.213, 4.47, 1.088]], "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [0, 1, 0]}}]},
+       {"name": "moving stove dial 1", "surface": "plastic", "shape": "round", "axis": [0, -1, 0], "box": [[2.607, 3.990, 0.862], [2.653, 4.018, 0.908]], "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [0, 1, 0]}},
+       {"name": "moving stove dial 2", "surface": "plastic", "shape": "round", "axis": [0, -1, 0], "box": [[2.697, 3.990, 0.862], [2.743, 4.018, 0.908]], "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [0, 1, 0]}},
+       {"name": "moving stove dial 3", "surface": "plastic", "shape": "round", "axis": [0, -1, 0], "box": [[3.072, 3.990, 0.862], [3.118, 4.018, 0.908]], "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [0, 1, 0]}},
+       {"name": "moving stove dial 4", "surface": "plastic", "shape": "round", "axis": [0, -1, 0], "box": [[3.157, 3.990, 0.862], [3.203, 4.018, 0.908]], "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [0, 1, 0]}},
+       {"name": "moving stove dial 5", "surface": "plastic", "shape": "round", "axis": [0, -1, 0], "box": [[3.027, 4.44, 1.032], [3.083, 4.47, 1.088]], "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [0, 1, 0]}},
+       {"name": "moving stove dial 6", "surface": "plastic", "shape": "round", "axis": [0, -1, 0], "box": [[3.157, 4.44, 1.032], [3.213, 4.47, 1.088]], "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [0, 1, 0]}}]},
     {"name": "oven", "material": "metal", "tag": "opens", "behaviour": "oven",
      "note": "The inside of the stove's oven (models/oven.glb, CC0), in place of the game's paper box: a hollow enamel cavity behind the oven door, a heating element on its floor, and two wire racks that slide out on runners over the open door.",
      "source": {"model": "oven"}, "fit": {"x": 0.645, "y": 0.5, "z": 0.52}, "at": {"x": 2.9, "y": 4.262, "z": {"bottom": 0.224}}, "split": [
@@ -77,8 +78,8 @@
        {"name": "moving oven rack 2", "pieces": true, "box": [[2.58, 4.0, 0.522], [3.22, 4.5, 0.54]], "slide": {"axis": [0, -1, 0], "max": 0.3, "inside": 0.42}}]},
     {"name": "range hood", "material": "metal", "tag": "fixed", "behaviour": "range_hood", "source": {"game": [[[-2.75, 6.7, 1.7], [-1.0, 7.6, 1.95]]]}, "fit": {"x": 0.76, "y": 0.5, "z": 0.12}, "at": {"x": 2.9, "flush": "north", "z": {"bottom": 1.6}},
      "add": [
-       {"name": "moving hood light button", "shape": "box", "box": [[2.76, 4.092, 1.622], [2.81, 4.104, 1.644]], "colour": "#F4F1E6", "button": {"push": [0, 1, 0], "travel": 0.006}},
-       {"name": "moving hood fan button", "shape": "box", "box": [[2.99, 4.092, 1.622], [3.04, 4.104, 1.644]], "colour": "#3F8FD9", "button": {"push": [0, 1, 0], "travel": 0.006}}
+       {"name": "moving hood light button", "surface": "plastic", "shape": "box", "box": [[2.76, 4.092, 1.622], [2.81, 4.104, 1.644]], "colour": "#F4F1E6", "button": {"push": [0, 1, 0], "travel": 0.006}},
+       {"name": "moving hood fan button", "surface": "plastic", "shape": "box", "box": [[2.99, 4.092, 1.622], [3.04, 4.104, 1.644]], "colour": "#3F8FD9", "button": {"push": [0, 1, 0], "travel": 0.006}}
      ]},
     {"name": "sink and tap", "material": "metal", "tag": "opens", "behaviour": "tap",
      "note": "The game's double sink, made deep and roomy: its basins grown front to back (20 to 30 cm) and down (9 to 20 cm deep), so a pot or a glass fits. The game's little taps and low spout are taken off. In their place a tall spout that swings (a pipe up from the back, an arm over the left basin, a nozzle 38 cm over the basins' floor), and two big bar handles, hot (red) and cold (blue), each 18 cm to the side of the spout, so a hand reaching for one never takes the spout. The cupboard under it is lower to make room for the basins, with a deeper panel above its doors.",
@@ -90,30 +91,30 @@
        {"name": "game spout", "remove": true, "pieces": true, "box": [[1.84, 4.24, 0.93], [1.98, 4.45, 1.02]]},
        {"name": "game tap plate", "remove": true, "box": [[1.85, 4.38, 0.91], [2.03, 4.435, 0.93]]}],
      "add": [
-       {"name": "moving spout", "shape": "round", "axis": [0, 0, 1], "box": [[1.926, 4.427, 0.91], [1.952, 4.453, 1.17]], "colour": "#D3DCE3",
+       {"name": "moving spout", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[1.926, 4.427, 0.91], [1.952, 4.453, 1.17]], "colour": "#D3DCE3",
         "hinge": {"line": [[1.939, 4.44, 0.91], [1.939, 4.44, 1.17]], "min": -35, "max": 70}},
-       {"name": "moving spout arm", "shape": "box", "box": [[1.928, 4.272, 1.145], [1.95, 4.44, 1.168]], "colour": "#D3DCE3", "on": "moving spout"},
-       {"name": "moving spout tip", "shape": "box", "box": [[1.862, 4.26, 1.145], [1.95, 4.284, 1.168]], "colour": "#D3DCE3", "on": "moving spout"},
-       {"name": "moving spout nozzle", "shape": "round", "axis": [0, 0, 1], "box": [[1.858, 4.26, 1.1], [1.882, 4.284, 1.152]], "colour": "#D3DCE3", "on": "moving spout"},
+       {"name": "moving spout arm", "surface": "metal", "shape": "box", "box": [[1.928, 4.272, 1.145], [1.95, 4.44, 1.168]], "colour": "#D3DCE3", "on": "moving spout"},
+       {"name": "moving spout tip", "surface": "metal", "shape": "box", "box": [[1.862, 4.26, 1.145], [1.95, 4.284, 1.168]], "colour": "#D3DCE3", "on": "moving spout"},
+       {"name": "moving spout nozzle", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[1.858, 4.26, 1.1], [1.882, 4.284, 1.152]], "colour": "#D3DCE3", "on": "moving spout"},
        {"name": "hot handle stem", "shape": "round", "axis": [0, 0, 1], "box": [[1.744, 4.425, 0.91], [1.774, 4.455, 0.95]], "colour": "#D3DCE3"},
        {"name": "cold handle stem", "shape": "round", "axis": [0, 0, 1], "box": [[2.104, 4.425, 0.91], [2.134, 4.455, 0.95]], "colour": "#D3DCE3"},
-       {"name": "moving tap hot", "shape": "box", "box": [[1.747, 4.38, 0.95], [1.771, 4.5, 0.972]], "colour": "#E0453A", "knob": {"axis": [0, 0, 1], "turns": [0, 90]}},
-       {"name": "moving tap cold", "shape": "box", "box": [[2.107, 4.38, 0.95], [2.131, 4.5, 0.972]], "colour": "#3F8FD9", "knob": {"axis": [0, 0, -1], "turns": [0, 90]}}],
+       {"name": "moving tap hot", "surface": "metal", "shape": "box", "box": [[1.747, 4.38, 0.95], [1.771, 4.5, 0.972]], "colour": "#E0453A", "knob": {"axis": [0, 0, 1], "turns": [0, 90]}},
+       {"name": "moving tap cold", "surface": "metal", "shape": "box", "box": [[2.107, 4.38, 0.95], [2.131, 4.5, 0.972]], "colour": "#3F8FD9", "knob": {"axis": [0, 0, -1], "turns": [0, 90]}}],
      "source": {"game": [[[-6.1, 6.7, 0.75], [-3.9, 7.5, 1.3]]]}, "fit": {"x": 0.8}, "at": {"x": 1.92, "y": 4.29, "z": {"bottom": 0.826}}},
     {"name": "window frame and curtains", "tag": "fixed", "source": {"game": [[[-6.6, 7.4, 1.3], [-3.2, 8.1, 3.1]]]}, "fit": {"x": 1.16, "y": 0.14, "z": 1.17}, "at": {"x": 1.92, "flush": "north", "z": {"centre": 1.58}}, "split": [
        {"name": "moving curtain west", "pieces": true, "cloth": "curtain", "box": [[1.38, 4.44, 0.99], [1.63, 4.5, 2.17]]},
        {"name": "moving curtain east", "pieces": true, "cloth": "curtain", "box": [[2.23, 4.44, 0.99], [2.48, 4.5, 2.17]]}]},
     {"name": "display cabinet", "tag": "fixed", "source": {"game": [[[-4.3, -2.1, 0.0], [-2.5, -1.3, 2.7]]]}, "fit": {"x": 0.9, "y": 0.4, "z": 1.9}, "at": {"x": 1.5, "flush": "south"}},
-    {"name": "hanging lamp", "tag": "fixed", "source": {"game": [[[-4.4, 1.6, 2.6], [-3.6, 2.45, 3.95]]]}, "fit": {"x": 0.5}, "at": {"x": 1.7, "y": 1.9, "z": "ceiling"}, "swings": "down",
+    {"name": "hanging lamp", "surface": "metal", "tag": "fixed", "source": {"game": [[[-4.4, 1.6, 2.6], [-3.6, 2.45, 3.95]]]}, "fit": {"x": 0.5}, "at": {"x": 1.7, "y": 1.9, "z": "ceiling"}, "swings": "down",
      "note": "The show's big orange dome over the table. The game's lamp is small and blue, and hung over the sink.",
-     "split": [{"name": "lamp shade", "pieces": true, "colour": "#F08A24", "box": [[1.6, 1.8, 2.0], [1.8, 2.0, 2.25]]}]},
+     "split": [{"name": "lamp shade", "surface": "cloth", "pieces": true, "colour": "#F08A24", "box": [[1.6, 1.8, 2.0], [1.8, 2.0, 2.25]]}]},
     {"name": "hanging fruit basket", "material": "metal", "tag": "fixed", "source": {"game": [[[-8.75, -2.1, 1.95], [-7.8, -1.15, 3.8]]]}, "fit": {"x": 0.3}, "at": {"x": 0.32, "y": 4.28, "z": "ceiling"}, "swings": "down"},
     {"name": "sunburst clock", "tag": "fixed", "behaviour": "mantel_clock", "source": {"game": [[[-8.8, 0.2, 2.0], [-8.6, 0.95, 2.7]]]}, "fit": {"z": 0.35}, "at": {"y": 1.5, "flush": "west", "z": {"centre": 1.8}},
      "add": [
-       {"name": "clock body", "shape": "round", "axis": [1, 0, 0], "box": [[0.012, 1.440, 1.740], [0.021, 1.560, 1.860]], "colour": "#D98A2B"},
-       {"name": "clock face", "shape": "round", "axis": [1, 0, 0], "box": [[0.021, 1.445, 1.745], [0.025, 1.555, 1.855]], "colour": "#F4F1E6"},
-       {"name": "moving clock hour hand", "shape": "box", "box": [[0.0255, 1.497, 1.800], [0.0285, 1.503, 1.834]], "colour": "#1A1010"},
-       {"name": "moving clock minute hand", "shape": "box", "box": [[0.0290, 1.498, 1.800], [0.0320, 1.502, 1.848]], "colour": "#1A1010"}
+       {"name": "clock body", "surface": "plastic", "shape": "round", "axis": [1, 0, 0], "box": [[0.012, 1.440, 1.740], [0.021, 1.560, 1.860]], "colour": "#D98A2B"},
+       {"name": "clock face", "surface": "glass", "shape": "round", "axis": [1, 0, 0], "box": [[0.021, 1.445, 1.745], [0.025, 1.555, 1.855]], "colour": "#F4F1E6"},
+       {"name": "moving clock hour hand", "surface": "metal", "shape": "box", "box": [[0.0255, 1.497, 1.800], [0.0285, 1.503, 1.834]], "colour": "#1A1010"},
+       {"name": "moving clock minute hand", "surface": "metal", "shape": "box", "box": [[0.0290, 1.498, 1.800], [0.0320, 1.502, 1.848]], "colour": "#1A1010"}
      ]},
     {"name": "toaster", "tag": "grabbable", "material": "metal", "behaviour": "toaster",
      "split": [{"name": "moving toaster lever", "box": [[3.553, 4.139, 1.006], [3.607, 4.181, 1.034]], "swatch": [0.32, 0.46], "button": {"push": [0, 0, -1], "travel": 0.05}}],
@@ -152,10 +153,10 @@
      "source": {"model": "bowl"}, "fit": {"x": 0.145}, "at": {"x": 1.13, "y": 4.43, "z": {"bottom": 1.756}}},
     {"name": "coffee maker", "tag": "grabbable", "material": "plastic", "behaviour": "coffee_maker",
      "note": "The rocker switch is the game's own, on the west face under the black dot: a fingertip pushes it in. The coffee drips from the bottom of the filter basket (4.1245, 3.488, 1.101), straight above the pot's lid.",
-     "split": [{"name": "moving coffee switch", "pieces": true, "box": [[4.02, 3.58, 0.945], [4.031, 3.596, 0.98]], "button": {"push": [1, 0, 0], "travel": 0.004}}, {"name": "coffee pot", "pieces": "whole", "loose": true, "material": "glass", "vessel": {}, "box": [[4.05, 3.39, 0.93], [4.2, 3.565, 1.09]]}], "source": {"game": [[[-8.7, 7.0, 0.95], [-8.25, 7.45, 1.5]]]}, "fit": {"z": 0.26}, "rot": 270, "at": {"x": 4.12, "y": 3.5, "z": {"bottom": 0.915}}},
-    {"name": "paper towel", "tag": "opens", "behaviour": "paper_roll", "source": {"game": [[[-7.65, 6.9, 1.45], [-7.0, 7.25, 1.92]]]}, "fit": {"x": 0.3}, "at": {"x": 1.02, "y": 4.4, "z": {"bottom": 1.148}},
+     "split": [{"name": "moving coffee switch", "surface": "plastic", "pieces": true, "box": [[4.02, 3.58, 0.945], [4.031, 3.596, 0.98]], "button": {"push": [1, 0, 0], "travel": 0.004}}, {"name": "coffee pot", "pieces": "whole", "loose": true, "material": "glass", "vessel": {}, "box": [[4.05, 3.39, 0.93], [4.2, 3.565, 1.09]]}], "source": {"game": [[[-8.7, 7.0, 0.95], [-8.25, 7.45, 1.5]]]}, "fit": {"z": 0.26}, "rot": 270, "at": {"x": 4.12, "y": 3.5, "z": {"bottom": 0.915}}},
+    {"name": "paper towel", "surface": "paper", "tag": "opens", "behaviour": "paper_roll", "source": {"game": [[[-7.65, 6.9, 1.45], [-7.0, 7.25, 1.92]]]}, "fit": {"x": 0.3}, "at": {"x": 1.02, "y": 4.4, "z": {"bottom": 1.148}},
      "split": [
-       {"name": "moving paper roll", "box": [[0.881, 4.338, 1.214], [1.159, 4.462, 1.334]], "colour": "#F4F1E6", "spin": {"axis": [1, 0, 0], "drag": 1.2}},
+       {"name": "moving paper roll", "surface": "paper", "box": [[0.881, 4.338, 1.214], [1.159, 4.462, 1.334]], "colour": "#F4F1E6", "spin": {"axis": [1, 0, 0], "drag": 1.2}},
        {"name": "game paper sheet", "remove": true, "box": [[0.878, 4.338, 1.145], [1.162, 4.462, 1.216]]}]},
     {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch", "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]}, "fit": {"z": 0.115}, "at": {"x": 2.6, "flush": "south", "z": {"centre": 1.2}}}
   ],
