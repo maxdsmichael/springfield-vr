@@ -4,6 +4,7 @@ extends RefCounted
 
 
 func run(t: Node) -> void:
+	await _counter_spill(t)
 	var heard: Array[String] = []
 	var take_re := RegEx.create_from_string("_(?:take)?\\d+$")
 	var listen := func(node: Node):
@@ -273,6 +274,7 @@ func run(t: Node) -> void:
 						stream.diverted and stream._runoff_column.visible and float(t.app.player.hand_singe.get(t.left, 0.0)) < singe_after)
 				t.left.global_basis = Basis.IDENTITY
 				stream.flow = 0.0
+				t.check("a shut tap stops its physics, splash and sound", not stream.is_physics_processing() and not stream._splash.emitting and not stream._sound.playing)
 		await t._go(t.left, front + Vector3(0, 0.2, 0.4))
 
 	var lever: PushButton = t._button("moving toaster lever", "kitchen")
@@ -740,3 +742,25 @@ func _clear_of(door: Hinge, rack: Slide) -> bool:
 				if door_box.has_point(to_door * (rack_box.position + rack_box.size * Vector3(i / 5.0, j / 5.0, k / 3.0))):
 					return false
 	return true
+
+
+# Start small, then feed a puddle on a raised shelf until it finds the edge.
+func _counter_spill(t: Node) -> void:
+	var shelf := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.6, 0.1, 1.2)
+	shape.shape = box
+	shelf.add_child(shape)
+	shelf.collision_layer = Layers.HAND_WORLD
+	t.add_child(shelf)
+	shelf.global_position = Vector3(60, 1, 65)
+	await t._frames(2)
+	var at := shelf.global_position + Vector3(0.10, 0.05, 0)
+	var puddle := Water.place_puddle(t, at, 0.005, Water.COLOUR, shelf)
+	t.check("a small spill stays on the shelf", not puddle.has_cliff and puddle._waterfall == null)
+	Water.place_puddle(t, at, 0.16, Water.COLOUR, shelf)
+	await t._frames(5)
+	t.check("a growing spill finds the shelf lip and runs off it", puddle.has_cliff and absf(puddle.nearest_cliff_m - 0.20) < 0.015 and puddle._waterfall != null and puddle._waterfall.flow > 0.0)
+	puddle.queue_free()
+	shelf.queue_free()

@@ -162,7 +162,15 @@ var _all_mats: Array[ShaderMaterial] = []
 var _fog_quad: MeshInstance3D
 var _fog_img: Image
 var _fog_tex: ImageTexture
+var _fog_is_uniform := true
 var _fog_dirty := false
+var _fog_time := 0.0
+var _fog_change := 0.0
+var _uniform_transform := Transform3D.IDENTITY
+var _uniform_count := 0
+var _uniform_clarity := -1.0
+var _room_taps: Array[Node] = []
+var _found_taps := false
 
 var _strokes_mesh: MeshInstance3D
 var _strokes_im: ImmediateMesh
@@ -467,13 +475,14 @@ func _build_reflected_avatars() -> void:
 	hair_loop.rings = 12
 	hair_loop.ring_segments = 6
 	for hz in [-0.006, 0.030]:
-		var h_basis := Basis(Vector3.FORWARD, PI * 0.5) * Basis(Vector3.RIGHT, deg_to_rad(-10.0))
+		var h_basis := Basis(Vector3.RIGHT, deg_to_rad(80.0))   # arches in the ear-to-ear (XY) plane
 		hair_st.append_from(hair_loop, 0, Transform3D(h_basis, Vector3(0.0, 0.128, hz)))
 	var side_hair := BoxMesh.new()
 	side_hair.size = Vector3(0.008, 0.026, 0.026)
 	for sx in [-0.089, 0.089]:
 		hair_st.append_from(side_hair, 0, Transform3D(Basis(Vector3.RIGHT, PI * 0.25), Vector3(sx, 0.030, 0.014)))
 	var hair_mi := MeshInstance3D.new()
+	hair_mi.name = "Hair"
 	hair_mi.mesh = hair_st.commit()
 	hair_mi.material_override = _make_refl_mat(Color(0.08, 0.06, 0.07), false)
 	_refl_head.add_child(hair_mi)
@@ -647,14 +656,24 @@ func reflection_transform() -> Transform3D:
 
 func _sync_uniforms() -> void:
 	var clar := clampf(1.0 - steam_level * 0.72, 0.22, 1.0)
-	for m in _all_mats:
-		m.set_shader_parameter("mirror_origin", _mirror_origin)
-		m.set_shader_parameter("mirror_normal", _mirror_normal)
-		m.set_shader_parameter("mirror_u", _mirror_u)
-		m.set_shader_parameter("mirror_v", _mirror_v)
-		m.set_shader_parameter("mirror_half", half_size)
-		m.set_shader_parameter("mirror_round", 1.0 if is_round else 0.0)
-		m.set_shader_parameter("clarity", clar)
+	var pose := glass_mesh.global_transform
+	var moved := not pose.is_equal_approx(_uniform_transform)
+	var steam_changed := not is_equal_approx(clar, _uniform_clarity)
+	var start := 0 if moved or steam_changed else _uniform_count
+	for i in range(start, _all_mats.size()):
+		var m := _all_mats[i]
+		if moved or i >= _uniform_count:
+			m.set_shader_parameter("mirror_origin", _mirror_origin)
+			m.set_shader_parameter("mirror_normal", _mirror_normal)
+			m.set_shader_parameter("mirror_u", _mirror_u)
+			m.set_shader_parameter("mirror_v", _mirror_v)
+			m.set_shader_parameter("mirror_half", half_size)
+			m.set_shader_parameter("mirror_round", 1.0 if is_round else 0.0)
+		if steam_changed or i >= _uniform_count:
+			m.set_shader_parameter("clarity", clar)
+	_uniform_transform = pose
+	_uniform_count = _all_mats.size()
+	_uniform_clarity = clar
 
 
 # Projects a world point onto the mirror: returns {inside: bool, dist: float, uv_m: Vector2}
@@ -733,6 +752,7 @@ func _paint_fog_circle(uv_center: Vector2, uv_rad: float, target_val: float, add
 	var x1 := mini(FOG_RES - 1, ceili(cx + r_px + 1.0))
 	var y0 := maxi(0, floori(cy - r_px - 1.0))
 	var y1 := mini(FOG_RES - 1, ceili(cy + r_px + 1.0))
+	var change := 0.0
 	for y in range(y0, y1 + 1):
 		for x in range(x0, x1 + 1):
 			var d := Vector2(float(x) - cx, float(y) - cy).length()
@@ -740,12 +760,21 @@ func _paint_fog_circle(uv_center: Vector2, uv_rad: float, target_val: float, add
 				var cur := _fog_img.get_pixel(x, y).r
 				var falloff := 1.0 - smoothstep(r_px * 0.45, r_px, d)
 				var next_v := clampf(cur + target_val * falloff, 0.0, 1.0) if add_mode else lerpf(cur, target_val, falloff)
-				_fog_img.set_pixel(x, y, Color(next_v, 0, 0, 1))
-	_fog_dirty = true
-	_recompute_steam_average()
+				if cur != next_v:
+					change += next_v - cur
+					_fog_img.set_pixel(x, y, Color(next_v, 0, 0, 1))
+	if change != 0:
+		_fog_is_uniform = false
+		steam_level = clampf(steam_level + change / float(FOG_RES * FOG_RES), 0.0, 1.0)
+		_fog_dirty = true
 
 
 func _fill_fog_uniformly(delta_fog: float) -> void:
+	if _fog_is_uniform:
+		steam_level = clampf(steam_level + delta_fog, 0.0, 1.0)
+		_fog_img.fill(Color(steam_level, 0, 0, 1))
+		_fog_dirty = true
+		return
 	var sum := 0.0
 	for y in FOG_RES:
 		for x in FOG_RES:
@@ -753,15 +782,8 @@ func _fill_fog_uniformly(delta_fog: float) -> void:
 			_fog_img.set_pixel(x, y, Color(v, 0, 0, 1))
 			sum += v
 	steam_level = sum / float(FOG_RES * FOG_RES)
+	_fog_is_uniform = sum == 0.0 or sum == float(FOG_RES * FOG_RES)
 	_fog_dirty = true
-
-
-func _recompute_steam_average() -> void:
-	var sum := 0.0
-	for y in FOG_RES:
-		for x in FOG_RES:
-			sum += _fog_img.get_pixel(x, y).r
-	steam_level = sum / float(FOG_RES * FOG_RES)
 
 
 func _rebuild_strokes_mesh() -> void:
@@ -811,13 +833,17 @@ func _add_quad_2d(a: Vector2, b: Vector2, hw: float) -> void:
 func _hot_tap_running_in_room() -> bool:
 	if app == null or app.house == null:
 		return false
-	var my_room := _room_root(prop)
-	for b: Node in app.house.behaviours:
-		if b.has_meta("room") and b.get_meta("room") == my_room and "water" in b and b.water is Water:
-			if (b.water as Water).flow > 0.1 and "handles" in b:
-				for k: Knob in b.handles:
-					if "hot" in String(k.part.name).to_lower() and absf(k.angle) > 0.12:
-						return true
+	if not _found_taps:
+		var my_room := _room_root(prop)
+		for b: Node in app.house.behaviours:
+			if b.has_meta("room") and b.get_meta("room") == my_room and "handles" in b and "water" in b and b.water is Water:
+				_room_taps.append(b)
+		_found_taps = true
+	for tap in _room_taps:
+		if tap.water.flow > 0.1:
+			for k: Knob in tap.handles:
+				if "hot" in String(k.part.name).to_lower() and absf(k.angle) > 0.12:
+					return true
 	return false
 
 
@@ -828,7 +854,7 @@ func _check_wipers() -> void:
 		for c: XRController3D in app.player.hands:
 			var palm := c.global_transform * Hands.PALM
 			wipe_at(palm, 0.075)
-	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
+	for h in get_tree().get_nodes_in_group(Water.WIPERS):
 		if h is Cloth and (h as Cloth).rag and (h as Cloth).loose:
 			wipe_at((h as Cloth).where(), 0.095)
 		elif h is Carried and (h as Carried).holder != null:
@@ -929,7 +955,6 @@ func _sync_reflection_poses() -> void:
 	_ensure_room_reflection()
 	active_reflection = true
 	_refl_root.visible = true
-	_sync_uniforms()
 
 	var refl := reflection_transform()
 	for pair: Dictionary in _room_pairs:
@@ -962,19 +987,24 @@ func _sync_reflection_poses() -> void:
 		_sync_hand_skeleton(src_skel, dst_skel)
 
 	_sync_dynamic_props(refl)
+	_sync_uniforms()
 
 
 func _physics_process(dt: float) -> void:
 	if glass_mesh == null or app == null or app.head == null:
 		return
-	_update_mirror_plane()
-
-	# Hot bathroom tap steams the mirror glass up; otherwise condensation slowly clears:
+	# Condensation changes slowly. Batch the texture work but integrate the exact tap-open time.
+	_fog_time += dt
 	if _hot_tap_running_in_room():
 		if steam_level < 0.98:
-			_fill_fog_uniformly(dt * 0.22)
+			_fog_change += dt * 0.22
 	elif steam_level > 0.005:
-		_fill_fog_uniformly(-dt * 0.025)
+		_fog_change -= dt * 0.025
+	if _fog_time >= 0.1:
+		if not is_zero_approx(_fog_change):
+			_fill_fog_uniformly(_fog_change)
+		_fog_time = 0.0
+		_fog_change = 0.0
 
 	_check_wipers()
 	if _fog_dirty:
@@ -982,15 +1012,15 @@ func _physics_process(dt: float) -> void:
 		_fog_tex.update(_fog_img)
 		_fog_quad.visible = steam_level > 0.012
 
+
+func _process(_dt: float) -> void:
 	_sync_reflection_poses()
 
 
-func _process(_dt: float) -> void:
-	if active_reflection:
-		_sync_reflection_poses()
-
-
 func tidy() -> void:
+	_fog_is_uniform = true
+	_fog_time = 0.0
+	_fog_change = 0.0
 	_strokes.clear()
 	stroke_points_count = 0
 	if _strokes_im:

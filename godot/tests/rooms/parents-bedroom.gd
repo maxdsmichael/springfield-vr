@@ -251,6 +251,19 @@ func _revolver_and_vanity_props(t: Node) -> void:
 		t.check("standing before Marge's vanity mirror activates its zero-lag 3D stereo reflection",
 				mirror_b.active_reflection and mirror_b._refl_root.visible)
 
+		# In head space X runs ear to ear. Exclude the two short pieces beside the ears.
+		var hair := mirror_b._refl_head.get_node("Hair") as MeshInstance3D
+		var crown := AABB()
+		var first := true
+		for vertex: Vector3 in hair.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if vertex.y > 0.09:
+				if first:
+					crown = AABB(vertex, Vector3.ZERO)
+					first = false
+				else:
+					crown = crown.expand(vertex)
+		t.check("the two crown loops arch across the head, in front of one another", crown.size.x > 0.08 and crown.size.z < 0.065)
+
 		# Draw a red lipstick stroke right across the vanity mirror glass:
 		var l_at := lip_c.body.global_transform * lip_c.box.get_center()
 		await t._go(t.right, l_at, 8)

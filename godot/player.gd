@@ -21,6 +21,7 @@ const STAND_STICK := 0.5                     # sitting, the stick pushed this fa
 const STAND_WALKED := 0.65                   # sitting, your head this far (across the floor) from where you sat: you walked off, so you stand
 const RESEAT_DROP := 0.25                    # sitting, your eyes this much lower or higher than the seat's...
 const RESEAT_NEAR := 0.3                     # ...with your head no further than this across the floor from them (not leaning out to reach)...
+const GROUP := &"house_player"
 const RESEAT_STILL := 1.5                    # ...and held at one height this long (seconds): you sat down or got up for real, so the view is set again
 const STILL := 0.04                          # metres: a head that moves up or down less than this is held still
 
@@ -63,6 +64,7 @@ var _ground: XRToolsGroundPhysicsSettings   # how the body takes the ground: its
 
 
 func build(ink: ShaderMaterial) -> void:
+	add_to_group(GROUP)
 	name = "XROrigin3D"
 	head = XRCamera3D.new()
 	head.name = "Camera"   # XR Tools finds these nodes by name

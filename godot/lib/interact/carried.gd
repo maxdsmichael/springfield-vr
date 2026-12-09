@@ -206,6 +206,9 @@ func _enter_tree() -> void:
 	body = part as RigidBody3D
 	if body.has_meta("holdable"):   # leaving and re-entering the tree
 		return
+	var item_name := String(body.name).to_lower()
+	if "mop" in item_name or "towel" in item_name or "tissue" in item_name or "paper" in item_name:
+		add_to_group(Water.WIPERS)
 	body.set_meta("holdable", self)
 	body.collision_layer = (body.collision_layer & ~Layers.WORLD) | Layers.ITEMS   # not WORLD: the body would climb a cup on the floor
 	body.collision_mask = Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING | Layers.HINGED | Layers.CLOTH_SOUND
