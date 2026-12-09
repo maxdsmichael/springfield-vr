@@ -19,6 +19,7 @@ const THIN := 0.003                # metres: the stream's radius at a trickle...
 const THICK := 0.0085              # ...and full on
 const FALLS := 4.0                 # metres: as far down as it looks for something to land on
 const PUDDLES := "puddles"
+const WIPERS := &"water_wipers"
 
 const STREAKS := """
 shader_type spatial;
@@ -174,10 +175,16 @@ void fragment() {
 }
 """
 
+static var _stream_shader: Shader
 static var _surface_shader: Shader
 static var _puddle_shader: Shader
 
-var flow := 0.0
+var flow := 0.0:
+	set(value):
+		var changed := (value > 0.0) != (flow > 0.0)
+		flow = value
+		if changed and is_node_ready():
+			_update_running()
 var liquid := COLOUR
 var past: Array[RID] = []
 var from: Vessel
@@ -257,12 +264,13 @@ static func place_puddle(scene_root: Node, at: Vector3, litres: float, colour :=
 	made.material_override = puddle_paint(colour, s)
 	made.colour = colour
 	made.water = litres
+	if collider is Node3D:
+		made.support = weakref(collider)
 	made.surface_bounds = _collider_top_bounds(collider, at)
 	made.scale = Vector3(0.001, 1, 0.001)
 	made.add_to_group(PUDDLES)
 	scene_root.add_child(made)
 	made.global_position = at + Vector3(0, 0.0025, 0)
-	made.probe_cliffs()
 	made.clamp_and_update(0.0)
 	return made
 
@@ -293,8 +301,10 @@ func _ready() -> void:
 	tube.radial_segments = 8
 	tube.rings = 0
 	_streaks = ShaderMaterial.new()
-	_streaks.shader = Shader.new()
-	_streaks.shader.code = STREAKS
+	if _stream_shader == null:
+		_stream_shader = Shader.new()
+		_stream_shader.code = STREAKS
+	_streaks.shader = _stream_shader
 	_streaks.set_shader_parameter("water", liquid)
 
 	_column = MeshInstance3D.new()
@@ -321,25 +331,34 @@ func _ready() -> void:
 	_runoff_splash = _make_particles(drop, 8)
 
 	_sound = AudioStreamPlayer3D.new()
-	_sound.stream = Sounds.stream("water_run")
-	if _sound.stream is AudioStreamWAV:
-		_sound.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		_sound.stream.loop_end = int(_sound.stream.get_length() * _sound.stream.mix_rate)
-	elif _sound.stream is AudioStreamOggVorbis:
-		_sound.stream.loop = true
+	_sound.stream = Sounds.looping("water_run")
 	_sound.unit_size = 1.5
-	for made: Node3D in [_column, _sheet_column, _runoff_column, _splash, _runoff_splash, _sound]:
+	for made: Node3D in [_column, _sheet_column, _runoff_column, _splash, _runoff_splash]:
 		made.top_level = true
 		add_child(made)
-	_column.visible = false
-	_sheet_column.visible = false
-	_runoff_column.visible = false
-	_splash.emitting = false
-	_runoff_splash.emitting = false
+	add_child(_sound)   # the idle emitter follows its spout
+	visibility_changed.connect(_update_running)
+	_update_running()
+
+
+func _update_running() -> void:
+	var active := flow > 0.0 and is_visible_in_tree()
+	set_physics_process(active)
+	if not active:
+		diverted = false
+		_column.hide()
+		_sheet_column.hide()
+		_runoff_column.hide()
+		_splash.emitting = false
+		_runoff_splash.emitting = false
+		if _sound.playing:
+			_sound.stop()
+		_sound.position = Vector3.ZERO
 
 
 func _make_particles(drop: SphereMesh, count: int) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
+	p.emitting = false
 	p.mesh = drop
 	p.amount = count
 	p.lifetime = 0.3
@@ -352,6 +371,8 @@ func _make_particles(drop: SphereMesh, count: int) -> CPUParticles3D:
 
 
 func set_liquid(colour: Color) -> void:
+	if liquid == colour:
+		return
 	liquid = colour
 	if _streaks:
 		_streaks.set_shader_parameter("water", liquid)
@@ -394,17 +415,18 @@ static func _true_palm_plane_normal(c: XRController3D, frame: Node3D) -> Vector3
 # Checks whether either VR hand intercepts the vertical stream between `top` and `floor_y`.
 # Returns Dictionary {hand, seen, hit_pt, spill_from, spill_xz, splash_dir} or empty {}.
 func _check_hand_interception(top: Vector3, floor_y: float) -> Dictionary:
-	var player_node := get_tree().root.find_child("XROrigin3D", true, false)
+	var player_node := get_tree().get_first_node_in_group(Player.GROUP) as Player
 	if player_node == null:
-		var origins := get_tree().root.find_children("*", "XROrigin3D", true, false)
-		player_node = origins[0] if not origins.is_empty() else null
-	if player_node == null or not ("hands" in player_node):
 		return {}
 	var best_y := -INF
 	var best := {}
 	for c: XRController3D in player_node.hands:
 		var seen := Hands.collision_hand(c)
 		var frame: Node3D = seen if seen != null else c
+		# Outside finger reach, this hand cannot intercept the vertical column.
+		var offset := frame.global_position - top
+		if absf(offset.x) > 0.32 or absf(offset.z) > 0.32:
+			continue
 		var candidates := [
 			[frame.to_global(Hands.PALM), 0.062],
 			[frame.to_global(Hands.KNUCKLES), 0.058],
@@ -449,9 +471,12 @@ func _check_hand_interception(top: Vector3, floor_y: float) -> Dictionary:
 	return best
 
 
-func _deliver_water(drop_from: Vector3, dt: float, share := 1.0) -> Vector3:
+func _landing_hit(drop_from: Vector3) -> Dictionary:
 	var ray := PhysicsRayQueryParameters3D.create(drop_from, drop_from + Vector3.DOWN * FALLS, Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS, past)
-	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	return get_world_3d().direct_space_state.intersect_ray(ray)
+
+
+func _deliver_water(drop_from: Vector3, hit: Dictionary, dt: float, share := 1.0) -> Vector3:
 	var end: Vector3 = hit.position if hit else drop_from + Vector3.DOWN * FALLS
 	var into: Vessel = null
 	var mouth := -INF
@@ -469,32 +494,24 @@ func _deliver_water(drop_from: Vector3, dt: float, share := 1.0) -> Vector3:
 	return end
 
 
-func _physics_process(dt: float) -> void:
-	var on := flow > 0.0 and is_visible_in_tree()
-	if not on:
-		diverted = false
-		_column.visible = false
-		_sheet_column.visible = false
-		_runoff_column.visible = false
-		_splash.emitting = false
-		_runoff_splash.emitting = false
-		if _sound.playing:
-			_sound.playing = false
-		return
-
+# Start on the landing spot's acoustic path on the first mixer frame.
+func _sound_at(point: Vector3) -> void:
+	_sound.global_position = point
 	if not _sound.playing and _sound.stream:
-		_sound.playing = true
-	if _streaks:
-		_streaks.set_shader_parameter("water", liquid)
-	if _drop_paint:
-		_drop_paint.albedo_color = liquid
+		var walls := get_tree().get_first_node_in_group(SoundWalls.GROUP) as SoundWalls
+		if walls:
+			walls.place(_sound)
+		_sound.play()
 
+
+func _physics_process(dt: float) -> void:
+	if flow <= 0.0 or not is_visible_in_tree():
+		return
 	var top := global_position
 	var thick := lerpf(THIN, THICK, minf(flow, 1.0))
 
 	# First check raw landing height beneath the spout so we only intercept hands ABOVE the sink/floor.
-	var probe_ray := PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * FALLS, Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS, past)
-	var probe_hit := get_world_3d().direct_space_state.intersect_ray(probe_ray)
+	var probe_hit := _landing_hit(top)
 	var raw_floor_y: float = probe_hit.position.y if probe_hit else (top.y - FALLS)
 
 	var hand_hit := _check_hand_interception(top, raw_floor_y)
@@ -526,13 +543,13 @@ func _physics_process(dt: float) -> void:
 		# 2. Glistening sheet across your tilted palm/fingers + diverted cascade off your fingertips:
 		_place_segment(_sheet_column, hit_pt, spill_from, thick * 1.15)
 		var drop_origin := Vector3(spill_xz.x, spill_from.y, spill_xz.z)
-		var land_end := _deliver_water(drop_origin, dt, 0.92)
+		var land_end := _deliver_water(drop_origin, _landing_hit(drop_origin), dt, 0.92)
 		diverted_to = land_end
 		_place_segment(_runoff_column, spill_from, land_end, thick * 0.86)
 		_runoff_splash.global_position = land_end
 		_runoff_splash.emitting = true
 
-		_sound.global_position = hit_pt
+		_sound_at(hit_pt)
 		_sound.volume_db = linear_to_db(lerpf(0.38, 1.0, minf(flow, 1.0)))
 		return
 
@@ -543,12 +560,12 @@ func _physics_process(dt: float) -> void:
 	_splash.direction = Vector3.UP
 	_splash.spread = 65.0
 
-	var end := _deliver_water(top, dt, 1.0)
+	var end := _deliver_water(top, probe_hit, dt)
 	diverted_to = end
 	_place_segment(_column, top, end, thick)
 	_splash.global_position = end
 	_splash.emitting = true
-	_sound.global_position = end
+	_sound_at(end)
 	_sound.volume_db = linear_to_db(lerpf(0.3, 1.0, minf(flow, 1.0)))
 
 
@@ -562,33 +579,44 @@ class Puddle extends MeshInstance3D:
 	var nearest_cliff_idx := 0
 	var nearest_cliff_m := 1.0
 	var _waterfall: Water
-	var _probed_radius := 0.0
+	var _probed_radius := -1.0
+	var _probe_origin := Vector3.INF
+	var support: WeakRef
+	var _support_transform := Transform3D.IDENTITY
+	var _probe_steps := 0
 	var _wipe_tick := 0
 
 	func set_colour(c: Color) -> void:
+		if colour == c:
+			return
 		colour = c
 		if material_override is ShaderMaterial:
 			(material_override as ShaderMaterial).set_shader_parameter("water", colour)
 		if _waterfall != null:
 			_waterfall.set_liquid(colour)
 
-	# Probes 8 radial compass directions with short downward raycasts to find the exact drop-off lip
-	# of ANY elevated surface (workbench, kitchen counter, table, Marge's car hood, stool) so the puddle
-	# never hangs in mid-air!
-	func probe_cliffs() -> void:
-		if not is_inside_tree() or get_world_3d() == null:
+	# Extend the eight support checks as a puddle spreads. Recheck from the centre if
+	# the puddle or its support moves. A growing puddle on a flat counter only tests each point once.
+	func probe_cliffs(radius: float, reset: bool) -> void:
+		var steps := clampi(ceili((radius + 0.075) / 0.035), 1, 16)
+		if reset:
+			_probe_steps = 0
+			cliff_m.fill(1.0)
+			has_cliff = false
+			nearest_cliff_m = 1.0
+			nearest_cliff_idx = 0
+		if steps <= _probe_steps:
 			return
 		var space := get_world_3d().direct_space_state
 		var c := global_position
-		has_cliff = false
-		nearest_cliff_m = 1.0
-		nearest_cliff_idx = 0
 		for k in 8:
+			if cliff_m[k] < 1.0:
+				continue
 			var ang := float(k) * PI * 0.25
 			var dir := Vector3(cos(ang), 0.0, sin(ang))
-			var last_ok := 0.0
+			var last_ok := _probe_steps * 0.035
 			var hit_edge := false
-			for s in range(1, 17):
+			for s in range(_probe_steps + 1, steps + 1):
 				var d := float(s) * 0.035
 				if _supported_at(space, c + dir * d, c.y):
 					last_ok = d
@@ -612,6 +640,8 @@ class Puddle extends MeshInstance3D:
 				if cliff_m[k] < nearest_cliff_m:
 					nearest_cliff_m = cliff_m[k]
 					nearest_cliff_idx = k
+
+		_probe_steps = steps
 
 	static func _supported_at(space: PhysicsDirectSpaceState3D, pt: Vector3, surface_y: float) -> bool:
 		var ray := PhysicsRayQueryParameters3D.create(
@@ -637,9 +667,14 @@ class Puddle extends MeshInstance3D:
 
 	func clamp_and_update(dt: float) -> void:
 		var across := minf(sqrt(maxf(water, 0.0) / 1.4), MAX_RADIUS)
-		if across > _probed_radius + 0.035:
+		var base := support.get_ref() as Node3D if support else null
+		var xf := base.global_transform if base else Transform3D.IDENTITY
+		var moved := not _probe_origin.is_finite() or not global_position.is_equal_approx(_probe_origin) or not xf.is_equal_approx(_support_transform)
+		if moved or across > _probed_radius + 0.035:
+			probe_cliffs(across, moved)
+			_probe_origin = global_position
+			_support_transform = xf
 			_probed_radius = across
-			probe_cliffs()
 
 		var rx := across
 		var rz := across
@@ -709,13 +744,10 @@ class Puddle extends MeshInstance3D:
 		if not is_inside_tree():
 			return false
 		var reach := maxf(scale.x, scale.z) + 0.14
-		for h in get_tree().get_nodes_in_group(Holdable.GROUP):
+		for h in get_tree().get_nodes_in_group(WIPERS):
 			if h is Cloth and (h as Cloth).rag and (h as Cloth).loose:
 				if (h as Cloth).where().distance_to(global_position) < reach:
 					return true
-			elif h is Carried:
-				var nm := String(h.part.name).to_lower()
-				if "mop" in nm or "towel" in nm or "tissue" in nm or "paper" in nm:
-					if (h as Carried).where().distance_to(global_position) < reach + 0.16:
-						return true
+			elif h is Carried and (h as Carried).where().distance_to(global_position) < reach + 0.16:
+				return true
 		return false

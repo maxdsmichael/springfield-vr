@@ -180,6 +180,7 @@ func _add_riders(mesh: MeshInstance3D) -> void:
 		var shape := CollisionShape3D.new()
 		shape.shape = piece.mesh.create_convex_shape()
 		shape.transform = at
+		shape.set_meta("prop", piece)
 		body.add_child(shape)
 
 

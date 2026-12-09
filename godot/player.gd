@@ -21,9 +21,12 @@ const STAND_STICK := 0.5                     # sitting, the stick pushed this fa
 const STAND_WALKED := 0.65                   # sitting, your head this far (across the floor) from where you sat: you walked off, so you stand
 const RESEAT_DROP := 0.25                    # sitting, your eyes this much lower or higher than the seat's...
 const RESEAT_NEAR := 0.3                     # ...with your head no further than this across the floor from them (not leaning out to reach)...
+const GROUP := &"house_player"
 const RESEAT_STILL := 1.5                    # ...and held at one height this long (seconds): you sat down or got up for real, so the view is set again
 const STILL := 0.04                          # metres: a head that moves up or down less than this is held still
 
+var grabber: HandGrabber
+var _surface_knocks := {}   # one contact and release history per hand
 var head: XRCamera3D
 var left: XRController3D
 var right: XRController3D
@@ -61,6 +64,7 @@ var _ground: XRToolsGroundPhysicsSettings   # how the body takes the ground: its
 
 
 func build(ink: ShaderMaterial) -> void:
+	add_to_group(GROUP)
 	name = "XROrigin3D"
 	head = XRCamera3D.new()
 	head.name = "Camera"   # XR Tools finds these nodes by name
@@ -106,6 +110,7 @@ func build(ink: ShaderMaterial) -> void:
 		skin.next_pass = hand_ink
 		hand_skins[c] = skin
 		hand_singe[c] = 0.0
+		_surface_knocks[c] = SurfaceKnocks.new()
 		_hand_heat[c] = 0.0
 		_hand_hold[c] = 0.0
 		_hand_smoke_cd[c] = 0.0
@@ -126,6 +131,9 @@ func build(ink: ShaderMaterial) -> void:
 		thumb.hand = c
 		solid.hand_skeleton.add_child(thumb)
 		FingerTips.add(solid, solid.hand_skeleton)   # fingertips stop at walls too
+		var index := Hands.bone_index(solid.hand_skeleton, "Index_Tip")
+		if index >= 0:
+			_surface_knocks[c].finger = solid.get_node_or_null(NodePath(solid.hand_skeleton.get_bone_name(index)))
 		Hands.add_pusher(solid, solid.hand_skeleton)
 
 
@@ -354,6 +362,13 @@ func _physics_process(dt: float) -> void:
 		var off := seen.global_position.distance_to(c.global_position)
 		if seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE and off > HAND_SNAP and not _pressed_on_door(space, seen, c, off):
 			seen.global_transform = c.global_transform
+		var knocks: SurfaceKnocks = _surface_knocks[c]
+		var busy := grabber != null and (grabber.holding.has(c) or c in grabber.resting)
+		if c.get_has_tracking_data() and not busy and off < 0.18 and seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE:
+			var tip := knocks.finger.position if knocks.finger else Hands.FINGERS
+			knocks.step(space, global_transform, c.transform * Hands.KNUCKLES, dt, c.transform * Hands.PALM, c.transform * tip)
+		else:
+			knocks.reset()
 		_feel_hinges(space, seen)
 		_step_hand_singe(c, seen, dt)
 	if seated:
@@ -438,6 +453,7 @@ func singe_level(c: XRController3D) -> float:
 func clear_singe() -> void:
 	for c in hands:
 		hand_singe[c] = 0.0
+		_surface_knocks[c] = SurfaceKnocks.new()
 		_hand_heat[c] = 0.0
 		_hand_hold[c] = 0.0
 		if hand_skins.has(c):

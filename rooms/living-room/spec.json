@@ -4,6 +4,7 @@
   "size": [4.2, 5.0],
   "offset": [0, -5.24],
   "ceiling": 2.44,
+  "floor_surface": "carpet",
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
   "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A"},
@@ -25,7 +26,7 @@
        {"name": "game sheet music", "remove": true, "pieces": true, "box": [[0.33, 0.58, 0.83], [0.37, 1.12, 1.03]]}
      ],
      "add": [
-       {"name": "piano keys", "shape": "box", "box": [[0.394, 0.168, 0.70], [0.556, 1.492, 0.724]], "colour": "#F4F1E6"},
+       {"name": "piano keys", "surface": "plastic", "shape": "box", "box": [[0.394, 0.168, 0.70], [0.556, 1.492, 0.724]], "colour": "#F4F1E6"},
        {"name": "piano key block south", "shape": "box", "box": [[0.394, 0.163, 0.70], [0.548, 0.168, 0.745]], "colour": "#263BB3"},
        {"name": "piano key block north", "shape": "box", "box": [[0.394, 1.492, 0.70], [0.548, 1.497, 0.745]], "colour": "#263BB3"},
        {"name": "piano music ledge", "shape": "box", "box": [[0.354, 0.63, 0.938], [0.434, 1.03, 0.948]], "colour": "#263BB3"},
@@ -36,25 +37,25 @@
      "note": "A hardbound cream music folio on the music ledge. The left leaf folds over the right at its spine.",
      "source": {"model": "sheet_music"},
      "fit": {"y": 0.31, "z": 0.174}, "at": {"x": 0.408, "y": 0.83, "z": {"bottom": 0.949}},
-     "split": [{"name": "moving folio front", "pieces": "whole", "box": [[0.37, 0.67, 0.947], [0.44, 0.829, 1.13]]}]},
+     "split": [{"name": "moving folio front", "surface": "paper", "pieces": "whole", "box": [[0.37, 0.67, 0.947], [0.44, 0.829, 1.13]]}]},
 
     {"name": "piano bench", "tag": "grabbable", "material": "wood", "mass": 11.0,
      "source": {"game": [[[-18.3, -12.25, -0.05], [-17.5, -11.4, 0.6]]]},
      "fit": {"x": 0.38, "y": 0.76, "z": 0.5}, "at": {"x": 0.9, "y": 0.83}},
 
-    {"name": "fireplace", "tag": "fixed", "behaviour": "mantel_clock",
+    {"name": "fireplace", "surface": "concrete", "tag": "fixed", "behaviour": "mantel_clock",
      "source": {"game": [[[-18.985, -9.85, -0.05], [-17.95, -7.425, 1.695]]]},
      "fit": {"y": 1.45, "z": 1.2}, "at": {"y": 2.38, "flush": "west"},
      "note": "The game has no mantel clock: it is drawn from sizes, a tambour clock whose hands show the real time.",
      "add": [
-       {"name": "clock base", "shape": "box", "box": [[0.15, 2.53, 1.2], [0.29, 2.77, 1.225]], "colour": "#7A3A1C"},
-       {"name": "clock body", "shape": "box", "box": [[0.16, 2.545, 1.225], [0.28, 2.755, 1.37]], "colour": "#A0562A"},
-       {"name": "clock top", "shape": "round", "axis": [1, 0, 0], "box": [[0.16, 2.545, 1.27], [0.28, 2.755, 1.48]], "colour": "#A0562A"},
-       {"name": "clock face", "shape": "round", "axis": [1, 0, 0], "box": [[0.28, 2.58, 1.28], [0.285, 2.72, 1.42]], "colour": "#F4F1E6"},
-       {"name": "moving clock hour hand", "shape": "box", "box": [[0.286, 2.646, 1.35], [0.29, 2.654, 1.39]], "colour": "#1A1010"},
-       {"name": "moving clock minute hand", "shape": "box", "box": [[0.291, 2.648, 1.35], [0.294, 2.652, 1.408]], "colour": "#1A1010"}]},
+       {"name": "clock base", "surface": "wood", "shape": "box", "box": [[0.15, 2.53, 1.2], [0.29, 2.77, 1.225]], "colour": "#7A3A1C"},
+       {"name": "clock body", "surface": "wood", "shape": "box", "box": [[0.16, 2.545, 1.225], [0.28, 2.755, 1.37]], "colour": "#A0562A"},
+       {"name": "clock top", "surface": "wood", "shape": "round", "axis": [1, 0, 0], "box": [[0.16, 2.545, 1.27], [0.28, 2.755, 1.48]], "colour": "#A0562A"},
+       {"name": "clock face", "surface": "glass", "shape": "round", "axis": [1, 0, 0], "box": [[0.28, 2.58, 1.28], [0.285, 2.72, 1.42]], "colour": "#F4F1E6"},
+       {"name": "moving clock hour hand", "surface": "metal", "shape": "box", "box": [[0.286, 2.646, 1.35], [0.29, 2.654, 1.39]], "colour": "#1A1010"},
+       {"name": "moving clock minute hand", "surface": "metal", "shape": "box", "box": [[0.291, 2.648, 1.35], [0.294, 2.652, 1.408]], "colour": "#1A1010"}]},
 
-    {"name": "fireplace tools", "tag": "fixed", "behaviour": "fireplace",
+    {"name": "fireplace tools", "material": "metal", "tag": "fixed", "behaviour": "fireplace",
      "source": {"game": [[[-18.98, -7.42, -0.05], [-18.45, -6.88, 1.2]]]},
      "fit": {"z": 0.75}, "at": {"x": 0.22, "y": 3.38},
      "split": [{"name": "poker", "pieces": true, "loose": true, "material": "metal", "box": [[0.07, 3.36, 0.0], [0.13, 3.42, 0.53]]}]},
@@ -85,20 +86,20 @@
      "source": {"game": [[[-18.9, -11.75, 1.895], [-18.4, -11.4, 2.4]]]},
      "fit": {"z": 0.26}, "at": {"x": 0.2, "y": 1.1, "z": {"bottom": 1.202}}},
 
-    {"name": "armchair", "tag": "fixed", "behaviour": "couch",
+    {"name": "armchair", "material": "cloth", "tag": "fixed", "behaviour": "couch",
      "source": {"game": [[[-15.5, -6.5, -0.05], [-13.7, -5.2, 1.4]]]},
      "fit": {"x": 0.92, "z": 0.95}, "rot": 315, "at": {"x": 1.4, "y": 3.85}},
 
-    {"name": "standing lamp", "tag": "fixed", "behaviour": "lamp",
+    {"name": "standing lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp",
      "source": {"game": [[[-10.45, -3.25, 0.9], [-8.98, -2.2, 2.85]]]},
      "fit": {"z": 1.6}, "rot": 180, "at": {"x": 0.495, "y": 4.597},
      "note": "The same lamp as the TV room's, turned so its shade arches out toward the armchair. A pull chain hangs under the shade.",
-     "split": [{"name": "lamp shade", "pieces": true, "box": [[0.45, 4.23, 1.03], [0.93, 4.72, 1.36]]}],
+     "split": [{"name": "lamp shade", "surface": "cloth", "pieces": true, "box": [[0.45, 4.23, 1.03], [0.93, 4.72, 1.36]]}],
      "add": [
-       {"name": "lamp bulb", "shape": "ball", "box": [[0.655, 4.44, 1.12], [0.725, 4.51, 1.19]], "colour": "#F4F1E6"},
-       {"name": "moving lamp chain", "shape": "ball", "box": [[0.6775, 4.4615, 0.92], [0.7025, 4.4865, 0.945]], "colour": "#C9A43A",
+       {"name": "lamp bulb", "surface": "glass", "shape": "ball", "box": [[0.655, 4.44, 1.12], [0.725, 4.51, 1.19]], "colour": "#F4F1E6"},
+       {"name": "moving lamp chain", "surface": "metal", "shape": "ball", "box": [[0.6775, 4.4615, 0.92], [0.7025, 4.4865, 0.945]], "colour": "#C9A43A",
         "button": {"push": [0, 0, -1], "travel": 0.045}},
-       {"name": "moving lamp chain cord", "shape": "box", "box": [[0.6885, 4.4725, 0.945], [0.6915, 4.4755, 1.12]], "colour": "#C9A43A"}]},
+       {"name": "moving lamp chain cord", "surface": "metal", "shape": "box", "box": [[0.6885, 4.4725, 0.945], [0.6915, 4.4755, 1.12]], "colour": "#C9A43A"}]},
 
     {"name": "bay curtains", "tag": "opens",
      "source": {"game": [[[-15.7, -13.19, 0.0], [-10.8, -12.8, 3.75]]]},
@@ -108,11 +109,11 @@
        {"name": "moving curtain west", "pieces": true, "cloth": "curtain", "box": [[0.62, 0.0, 0.0], [1.14, 0.07, 2.0]]},
        {"name": "moving curtain east", "pieces": true, "cloth": "curtain", "box": [[3.04, 0.0, 0.0], [3.56, 0.07, 2.0]]}]},
 
-    {"name": "ceiling lamp", "tag": "fixed", "behaviour": "lamp",
+    {"name": "ceiling lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp",
      "source": {"game": [[[-13.9, -8.8, 3.3], [-12.9, -7.8, 3.75]]]},
      "fit": {"x": 0.45}, "at": {"x": 2.1, "y": 2.5, "z": "ceiling"}},
 
-    {"name": "light switch", "tag": "moves", "behaviour": "light_switch",
+    {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch",
      "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]},
      "fit": {"z": 0.115}, "rot": 90, "at": {"y": 3.25, "flush": "east", "z": {"centre": 1.2}}}
   ],

@@ -76,13 +76,14 @@ func _open_hand_collision() -> void:
 				b.collision_layer &= ~Layers.HAND_WORLD
 
 
-func _add_wall_collider(low: Vector3, high: Vector3) -> void:
+func _add_wall_collider(low: Vector3, high: Vector3, surface := "plastic") -> void:
 	var solids: Node3D = app.house.get_node_or_null("Solids")
 	if solids == null:
 		return
 	var sb := StaticBody3D.new()
 	sb.collision_layer = Layers.HAND_WORLD
 	sb.set_meta("prop", fridge)
+	sb.set_meta("surface", surface)
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = (high - low).max(Vector3.ONE * 0.008)
@@ -144,7 +145,7 @@ func _inside(door: AABB, cabinet: AABB, shelves: int, main_compartment: bool) ->
 		shelf.global_position = Vector3((low.x + high.x) / 2.0 + 0.015, sy, (low.z + high.z) / 2.0)
 		app.house.outline(shelf)
 		app.house.box_lines(shelf, AABB(-sz / 2.0, sz))
-		_add_wall_collider(shelf.global_position - sz * 0.5, shelf.global_position + sz * 0.5)
+		_add_wall_collider(shelf.global_position - sz * 0.5, shelf.global_position + sz * 0.5, "glass")
 		shelf_tops.append(sy + sz.y * 0.5)
 	return [low, high, shelf_tops]
 

@@ -114,10 +114,7 @@ func _setup_drill() -> void:
 	app.house.outline(_dir_bolt)
 
 	_whir = AudioStreamPlayer3D.new()
-	_whir.stream = Sounds.stream("drill_whir")
-	if _whir.stream is AudioStreamWAV:
-		_whir.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		_whir.stream.loop_end = int(_whir.stream.get_length() * _whir.stream.mix_rate)
+	_whir.stream = Sounds.looping("drill_whir")
 	_whir.unit_size = 1.6
 	drill_mesh.add_child(_whir)
 
@@ -200,6 +197,68 @@ func _gap(out: float) -> Dictionary:
 	return {"middle": middle, "size": size, "along": along, "fixed": fixed, "opens": opens}
 
 
+# World [lo, hi] span along `gap.along` of the part of `carried` that actually lies between the vice jaws.
+# Measuring the clipped mesh triangles (rather than the axis-aligned box of a tilted bounding box) lets a
+# tool held at a natural VR hand angle seat flush against both jaws without an air gap.
+func _jaw_span(carried: Carried, gap: Dictionary) -> Vector2:
+	var along: int = gap.along
+	var u := (along + 1) % 3
+	var v := (along + 2) % 3
+	var u_lo: float = gap.middle[u] - gap.size[u] * 0.5
+	var u_hi: float = gap.middle[u] + gap.size[u] * 0.5
+	var v_lo: float = gap.middle[v] - gap.size[v] * 0.5
+	var v_hi: float = gap.middle[v] + gap.size[v] * 0.5
+	var lo := INF
+	var hi := -INF
+	var all_lo := INF
+	var all_hi := -INF
+	if carried.looks is MeshInstance3D and (carried.looks as MeshInstance3D).mesh != null:
+		var xf := (carried.looks as MeshInstance3D).global_transform
+		var faces := (carried.looks as MeshInstance3D).mesh.get_faces()
+		var n := faces.size()
+		var i := 0
+		while i + 2 < n:
+			var tri := [xf * faces[i], xf * faces[i + 1], xf * faces[i + 2]]
+			i += 3
+			for e in 3:
+				var p0: Vector3 = tri[e]
+				var p1: Vector3 = tri[(e + 1) % 3]
+				all_lo = minf(all_lo, p0[along])
+				all_hi = maxf(all_hi, p0[along])
+				var t0 := 0.0
+				var t1 := 1.0
+				var du := p1[u] - p0[u]
+				var dv := p1[v] - p0[v]
+				var ok := true
+				for side in [[-du, p0[u] - u_lo], [du, u_hi - p0[u]], [-dv, p0[v] - v_lo], [dv, v_hi - p0[v]]]:
+					var p_val: float = side[0]
+					var q_val: float = side[1]
+					if absf(p_val) < 1e-8:
+						if q_val < 0.0:
+							ok = false
+							break
+					else:
+						var r := q_val / p_val
+						if p_val < 0.0:
+							t0 = maxf(t0, r)
+						else:
+							t1 = minf(t1, r)
+						if t0 > t1:
+							ok = false
+							break
+				if ok:
+					var a0 := lerpf(p0[along], p1[along], t0)
+					var a1 := lerpf(p0[along], p1[along], t1)
+					lo = minf(lo, minf(a0, a1))
+					hi = maxf(hi, maxf(a0, a1))
+	if lo <= hi:
+		return Vector2(lo, hi)
+	if all_lo <= all_hi:
+		return Vector2(all_lo, all_hi)
+	var box: AABB = carried.body.global_transform * carried.box
+	return Vector2(box.position[along], box.end[along])
+
+
 # Winding in to `want` metres: the widest loose thing between the jaws that is wider than that is
 # pushed up against the bench's jaw and held there.
 func _close_on(want: float) -> void:
@@ -212,27 +271,28 @@ func _close_on(want: float) -> void:
 	var along: int = gap.along
 	var widest := want
 	var thing: Carried = null
+	var thing_span := Vector2.ZERO
 	for found: Dictionary in get_world_3d().direct_space_state.intersect_shape(ask):
 		var carried := found.collider.get_meta("holdable", null) as Carried
 		if carried == null or carried.broken:
 			continue
-		var box: AABB = carried.body.global_transform * carried.box
-		var wide := minf(box.size[along], vice_jaw.offset())
+		var span := _jaw_span(carried, gap)
+		var wide := minf(span.y - span.x, vice_jaw.offset())
 		if wide > widest:
 			widest = wide
 			thing = carried
+			thing_span = span
 	if thing == null:
 		return
 	if thing.holder:
 		app.grabber.release(thing.holder)
 	if thing.second_holder:
 		app.grabber.release(thing.second_holder)
-	var box: AABB = thing.body.global_transform * thing.box
 	var body := thing.body
 	body.freeze = true
 	body.linear_velocity = Vector3.ZERO
 	body.angular_velocity = Vector3.ZERO
-	body.global_position[along] += gap.fixed - (box.end[along] if gap.opens < 0.0 else box.position[along])
+	body.global_position[along] += gap.fixed - (thing_span.y if gap.opens < 0.0 else thing_span.x)
 	thing.enabled = false   # no hand takes it out of a shut vice
 	gripped = thing
 	_bite = widest

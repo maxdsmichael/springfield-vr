@@ -49,10 +49,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		if not body.sleeping:
 			set_physics_process(true))
 	_rumble = AudioStreamPlayer3D.new()
-	_rumble.stream = Sounds.stream("skateboard_roll")
-	_rumble.finished.connect(func():   # a short loop of wheel noise, played again while it rolls
-		if on_wheels() and absf(_along_speed()) > RUMBLE:
-			_rumble.play())
+	_rumble.stream = Sounds.looping("skateboard_roll")
 	body.add_child(_rumble)
 
 

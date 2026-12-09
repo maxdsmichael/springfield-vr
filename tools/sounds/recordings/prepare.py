@@ -18,8 +18,6 @@ CUTS = {
     'dishwasher_run': ('dishwasher', 2.0, 14.0, -9, 0.2),
     'water_boil': ('boil', 3.2, 10.3, -13, 0.22),
     'garage_door_hum': ('garage', 2.6, 10.4, -8, 0.20),
-    'drill_whir': ('drill', 0.25, 0.71, -7, 0.027),
-    'fire_crackle': ('fire', 17.5, 26.5, -9, 0.25),
     'fridge_door_open': ('fridge', 0.14, 1.11, -8, 0),
     'fridge_door_close': ('fridge', 8.26, 9.34, -8, 0),
     'bottle_pop_1': ('bottlecap', 0.421, 0.60, -10, 0),
@@ -40,11 +38,11 @@ KENNEY_CUTS = {
 }
 
 
-def decoded(source, start=0, duration=None, transpose=0):
+def decoded(source, start=0, duration=None, transpose=0, highpass_hz=28):
     command = ['ffmpeg', '-v', 'error', '-ss', str(start), '-i', str(source)]
     if duration is not None:
         command.extend(['-t', str(duration)])
-    filters = f'aresample={RATE},asetrate={round(RATE * 2 ** (transpose / 12))},highpass=f=28'
+    filters = f'aresample={RATE},asetrate={round(RATE * 2 ** (transpose / 12))},highpass=f={highpass_hz}'
     data = subprocess.check_output(command + ['-ac', '1', '-ar', str(RATE), '-af', filters, '-f', 'f32le', '-'])
     pcm = array.array('f', data)
     if not pcm or max(map(abs, pcm)) == 0:

@@ -698,9 +698,29 @@ func _rooms(only := "") -> void:
 		await _frames(5)
 
 
+# A wall spans four square metres. Cutting a centred one-metre opening must
+# retain exactly three, even when a triangle crosses several faces of the box.
+func _occlusion_opening() -> void:
+	var cut := AABB(Vector3(-0.5, -0.5, -0.1), Vector3(1, 1, 0.2))
+	var corners := PackedVector3Array([Vector3(-1,-1,0), Vector3(1,-1,0), Vector3(1,1,0), Vector3(-1,1,0)])
+	var remains: Array[PackedVector3Array] = []
+	for triangle in [[0,1,2], [0,2,3]]:
+		House.RoomOccluder._outside(PackedVector3Array([corners[triangle[0]], corners[triangle[1]], corners[triangle[2]]]), cut, remains)
+	var area := 0.0
+	var opening_clear := true
+	for piece in remains:
+		for i in range(1, piece.size() - 1):
+			area += (piece[i] - piece[0]).cross(piece[i+1] - piece[0]).length() * 0.5
+			var ray: Variant = Geometry3D.ray_intersects_triangle(Vector3(0.1, 0.1, 1), Vector3.FORWARD, piece[0], piece[i], piece[i+1])
+			if ray != null:
+				opening_clear = false
+	check("the wall occluder preserves the doorway and the wall around it", opening_clear and is_equal_approx(area, 3.0))
+
+
 # Only what can be seen is drawn, and rooms nobody is near rest (lib/room_view.gd). Points here are in
 # house coordinates (x east, y north, z up), as in a spec; upstairs is 2.74 higher.
 func _room_view() -> void:
+	_occlusion_opening()
 	var view: RoomView = app.house.view
 	var at := func(x: float, y: float, z: float) -> Vector3: return Vector3(x, z, -y)
 	check("the house knows its rooms and the openings between them", view.on and view.rooms.size() == 19 and view.portals.size() >= 19)

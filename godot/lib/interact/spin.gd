@@ -70,7 +70,8 @@ func build(axis: Vector3, pivot: Vector3, solids: Node3D) -> void:
 	for rider: Node in mesh.get_children():   # parts riding on it ("on" in the spec) are part of it: hands take it and push it by them too
 		if rider is MeshInstance3D:
 			var more := CollisionShape3D.new()
-			more.shape = (rider as MeshInstance3D).mesh.create_convex_shape()
+			more.shape = (rider as MeshInstance3D).mesh.create_convex_shape(true, true)
+			more.set_meta("prop", rider)
 			more.transform = (rider as MeshInstance3D).transform
 			body.add_child(more)
 			_box = _box.merge((rider as MeshInstance3D).transform * (rider as MeshInstance3D).mesh.get_aabb())

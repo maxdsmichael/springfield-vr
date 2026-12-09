@@ -32,10 +32,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_build_button_and_vortex()
 
 	_motor_sound = AudioStreamPlayer3D.new()
-	_motor_sound.stream = Sounds.stream("blender_run")
-	if _motor_sound.stream is AudioStreamWAV:
-		_motor_sound.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		_motor_sound.stream.loop_end = int(_motor_sound.stream.get_length() * _motor_sound.stream.mix_rate)
+	_motor_sound.stream = Sounds.looping("blender_run")
 	_motor_sound.unit_size = 1.5
 	prop.add_child(_motor_sound)
 

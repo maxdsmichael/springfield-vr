@@ -18,6 +18,7 @@ Metres. The origin is the room's **inside south-west corner at floor level**. **
 | `skirting` | yes | `{"height": 0.10, "depth": 0.015}` |
 | `offset` | | `[x, y]`: where the room's south-west corner is in the house. Default `[0, 0]`. A third number is the height of its floor, for a room on another floor: upstairs is `2.74`, the basement `-2.74` |
 | `colours` | yes | `wall`, `skirting`, `floor`, `ceiling`, `sky` (through windows), `beyond` (the placeholder behind arches), as `#RRGGBB`. Add `floor2` with `floor_tiles`, `cabinet`, `kick`, `door`, `knob` with `cupboards`, `door`, `knob` with a door in a doorway, and `railing` with `railings`. `threshold` paints the floor through the wall of an open opening (default `floor`). An outdoor room's windows need `trim` |
+| `floor_surface` | | What hands and loose objects hear on the floor and its thresholds. Defaults to wood. |
 | `floor_tiles` | | tile size for a chequered floor in `floor` and `floor2` |
 | `openings` | yes | windows, arches and square openings, and doors in them, below |
 | `stairs` | | flights of stairs going up from this room, below |
@@ -30,6 +31,8 @@ Metres. The origin is the room's **inside south-west corner at floor level**. **
 | `checks` | yes | real-world size ranges, below |
 
 Colours come from [style.md](style.md). Don't invent new ones for a single room.
+
+Use `surface` on a prop, part, fitted box or flight of stairs to set its impact sound. It takes a material name such as `wood`, `metal`, `glass` or `cloth`, or one of `concrete`, `carpet` and `grass`. Tiles use `ceramic`. A part inherits the prop's surface unless it has its own. Use `material` to set the weight and bounce of a loose object as well.
 
 ## Openings
 

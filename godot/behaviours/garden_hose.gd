@@ -37,6 +37,9 @@ const JET_STEP := 0.08      # seconds of flight between looks for what the strea
 const JET_FLIGHT := 2.4     # seconds: as long as a stream is followed
 const JET_GRAVITY := 9.8
 
+static var _tube_ring := {}
+static var _tube_indices := {}
+
 var app: Node
 var prop: Node3D
 var spigot_knob: Knob
@@ -65,6 +68,13 @@ var _drawn_to := Vector3.INF
 var _drawn_paid := -1.0
 var _doorway := AABB()                       # the garage's big door, shut: the hole the hose goes out by
 var _in_the_way: Array[Rect2] = []           # seen from above (x and z): the fixed things standing on this room's floor
+var _over_roof := false
+var _car_index := -1
+var _car_box := AABB()
+var _roof_heights := {}   # sampled only where a paid-out hose crosses the car
+var _door_panels: Array[MeshInstance3D] = []
+var _door_indices: Array[int] = []
+var _supports: Array[AABB] = []
 var _room_box := AABB()                      # this room, if the house knows it: a corner to turn must be inside it
 var _route_for := [Vector3.INF, Vector3.INF]   # the ends the last route was found for,
 var _route_is := PackedVector3Array()        # and that route
@@ -113,9 +123,42 @@ func _find_doorway() -> void:
 		var box: AABB = mi.global_transform * (mi as MeshInstance3D).mesh.get_aabb()
 		if box.position.y > ground + 0.3 or box.size.y < 0.5 or minf(box.size.x, box.size.z) < 0.4:
 			continue
-		for part: Node in mi.find_children("*", "MeshInstance3D", true, false):   # with what stands out from it: the bench's vice
-			box = box.merge((part as MeshInstance3D).global_transform * (part as MeshInstance3D).mesh.get_aabb())
-		_in_the_way.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(_radius + 0.04))
+		var is_car: bool = info.get("behaviour", "") == "marges_car"
+		for part: MeshInstance3D in mi.find_children("*", "MeshInstance3D", true, false):
+			if not part.mesh or not House.extras(part).has("kind"):
+				continue
+			if is_car and String(part.name).begins_with("moving car door"):
+				_door_panels.append(part)
+				continue
+			box = box.merge(part.global_transform * part.mesh.get_aabb())
+		if is_car:
+			_car_index = _in_the_way.size()
+			_car_box = box
+		_add_obstacle(box)
+	for door in _door_panels:
+		_door_indices.append(_in_the_way.size())
+		_add_obstacle(door.global_transform * door.get_aabb())
+
+
+func _add_obstacle(box: AABB) -> void:
+	_supports.append(box)
+	_in_the_way.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(_radius + 0.04))
+
+
+# A door can swing against slack hose even if the nozzle hasn't moved.
+func _update_car_doors() -> void:
+	for i in _door_panels.size():
+		var panel := _door_panels[i]
+		var box := panel.global_transform * panel.get_aabb()
+		var index := _door_indices[i]
+		if _supports[index].is_equal_approx(box):
+			continue
+		_supports[index] = box
+		_in_the_way[index] = Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(_radius + 0.04)
+		_route_for[0] = Vector3.INF
+		_route_is.clear()
+		_roof_heights.clear()
+		_drawn_paid = -1.0
 
 
 # A mesh of this behaviour's own, drawn in the world's frame.
@@ -318,13 +361,20 @@ func _wind_back() -> void:
 func _update_hose() -> void:
 	var dt := get_physics_process_delta_time()
 	var end := nozzle.body.to_global(_back)
+	if paid > 0.0 or not _hung_up():
+		_update_car_doors()
 	if _rewinding:
 		paid = move_toward(paid, 0.0, REWIND * dt)
 		_rewinding = paid > 0.0
 	elif not _hung_up():
 		paid = maxf(paid, 0.02)
-		while paid < length and paid < _run(_on_hook(length - paid), end) * SLACK:
-			paid = minf(paid + 0.04, length)
+		# The hook moves slightly as the hose unwinds. Re-evaluate the needed length a
+		# bounded number of times, even if the player moved several metres in a frame.
+		for attempt in 4:
+			var needed := minf(length, _run(_on_hook(length - paid), end) * SLACK)
+			if needed <= paid + 0.001:
+				break
+			paid = needed
 		var from := _on_hook(length - paid)
 		var over := _run(from, end) - paid
 		if over > 0.02:   # all of it is out, and taut: it holds the nozzle back
@@ -366,14 +416,39 @@ func _update_hose() -> void:
 	var droop := 0.53 * sqrt(maxf(paid * paid - taut * taut, 0.0))
 	var whole := 0.0
 	for i in range(1, stops.size()):
-		if i < stops.size() - 1:
+		if i < stops.size() - 1 and not _over_roof:
 			stops[i].y = maxf(stops[i].y - droop, _floor_under(stops[i]) + _radius)
 		whole += stops[i - 1].distance_to(stops[i])
 	for i in range(1, stops.size()):
 		var a_way := onward if i == 1 else (stops[i] - stops[i - 1]).normalized()
 		var b_way := into if i == stops.size() - 1 else (stops[i] - stops[i - 1]).normalized()
 		_hang(points, stops[i - 1], a_way, stops[i], b_way, paid * stops[i - 1].distance_to(stops[i]) / maxf(whole, 0.001))
+	_clear_open_panels(points)
 	tube(_hose.mesh, points, _radius, _radius, HOSE_SIDES, _swatch)
+
+
+func _clear_open_panels(points: PackedVector3Array) -> void:
+	# A swinging door cuts diagonally through its footprint. Check whole hose spans
+	# in the door's own frame so a thin leaf cannot pass between two samples.
+	for i in _door_panels.size():
+		var footprint := _in_the_way[_door_indices[i]]
+		if _in_the_way[_car_index].encloses(footprint):
+			continue
+		var panel := _door_panels[i]
+		var to_local := panel.global_transform.affine_inverse()
+		var solid := panel.get_aabb().grow(_radius + 0.012)
+		var top := _supports[_door_indices[i]].end.y + _radius + 0.012
+		for j in range(1, points.size()):
+			if minf(points[j].y, points[j-1].y) >= top:
+				continue
+			var span := Rect2(Vector2(points[j].x, points[j].z), Vector2.ZERO).expand(Vector2(points[j-1].x, points[j-1].z))
+			if not footprint.intersects(span, true):
+				continue
+			if solid.intersects_segment(to_local * points[j-1], to_local * points[j]) != null:
+				if j > 1:
+					points[j-1].y = maxf(points[j-1].y, top)
+				if j < points.size() - 1:
+					points[j].y = maxf(points[j].y, top)
 
 
 # Adds to `points` a run of hose `long` metres long from `a`, leaving it the way `a_way`, to `b`,
@@ -384,11 +459,51 @@ func _hang(points: PackedVector3Array, a: Vector3, a_way: Vector3, b: Vector3, b
 	var hang := Vector3.DOWN * 0.53 * sqrt(maxf(long * long - gap * gap, 0.0))
 	var floor_a := _floor_under(a)
 	var floor_b := _floor_under(b)
-	for i in range(1, HOSE_RUN + 1):
-		var t := float(i) / HOSE_RUN
+	var steps := clampi(ceili(gap / 0.10), 3, HOSE_RUN)
+	for i in range(1, steps + 1):
+		var t := float(i) / steps
 		var p := a.bezier_interpolate(a + a_way * reach + hang, b - b_way * reach + hang, b, t)
 		p.y = maxf(p.y, minf(lerpf(floor_a, floor_b, t) + _radius, lerpf(a.y, b.y, t)))   # it lies on the floor, not under it
+		# The route's straight spans are clear around corners. Don't let a curved
+		# nozzle tangent cut across the panel a few centimetres before the end.
+		var line := a.lerp(b, t)
+		if _car_index >= 0 and _in_the_way[_car_index].grow(0.35).has_point(Vector2(line.x, line.z)):
+			p.x = line.x
+			p.z = line.z
+		if i < steps and _over_roof:
+			p.y = maxf(p.y, _support_height(p))
 		points.append(p)
+
+
+# Under slack spans riding on top, use the actual surface height. That distinguishes
+# the hood from the roof, and the air beside an open door from the door itself.
+func _support_height(point: Vector3) -> float:
+	var flat := Vector2(point.x, point.z)
+	if _car_index < 0:
+		return -INF
+	var near := _in_the_way[_car_index].has_point(flat)
+	if not near:
+		for index in _door_indices:
+			if _in_the_way[index].has_point(flat):
+				near = true
+				break
+	if not near:
+		return -INF
+	# Support the whole width of the tube across a roof crease. Adjacent samples
+	# share corners, and revisiting the roof takes no new physics queries.
+	const CELL := 0.045
+	var cell := Vector2i((flat / CELL).floor())
+	var highest := -INF
+	for offset: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ONE]:
+		var key := cell + offset
+		if not _roof_heights.has(key):
+			var top := Vector3(key.x * CELL, _car_box.end.y + 0.20, key.y * CELL)
+			var bottom := Vector3(top.x, _car_box.position.y, top.z)
+			var ray := PhysicsRayQueryParameters3D.create(top, bottom, Layers.HAND_WORLD | Layers.HINGED)
+			var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+			_roof_heights[key] = float(hit.position.y) + _radius + 0.012 if hit else -INF
+		highest = maxf(highest, _roof_heights[key])
+	return highest
 
 
 # Where a hose from `a` to `b` must go through the big doorway to miss the wall beside or over it;
@@ -413,22 +528,26 @@ func _blocked(a: Vector2, b: Vector2, skip: Array) -> bool:
 	for i in _in_the_way.size():
 		if skip.has(i):
 			continue
-		var r := _in_the_way[i].grow(-0.005)   # so a line along its side, corner to corner, is clear of it
-		var t0 := 0.0
-		var t1 := 1.0
-		for axis in 2:   # cut the line down to the part of it between the rectangle's two pairs of sides
-			var d := b[axis] - a[axis]
-			if absf(d) < 0.000001:
-				if a[axis] <= r.position[axis] or a[axis] >= r.end[axis]:
-					t1 = -1.0
-			else:
-				var u := (r.position[axis] - a[axis]) / d
-				var v := (r.end[axis] - a[axis]) / d
-				t0 = maxf(t0, minf(u, v))
-				t1 = minf(t1, maxf(u, v))
-		if t1 > t0:
+		var interval := _crossing(a, b, _in_the_way[i].grow(-0.005))
+		if interval.y > interval.x:
 			return true
 	return false
+
+
+func _crossing(a: Vector2, b: Vector2, rect: Rect2) -> Vector2:
+	var entry := 0.0
+	var leave := 1.0
+	for axis in 2:
+		var d := b[axis] - a[axis]
+		if absf(d) < 0.000001:
+			if a[axis] <= rect.position[axis] or a[axis] >= rect.end[axis]:
+				return Vector2(-1, -1)
+		else:
+			var u := (rect.position[axis] - a[axis]) / d
+			var v := (rect.end[axis] - a[axis]) / d
+			entry = maxf(entry, minf(u, v))
+			leave = minf(leave, maxf(u, v))
+	return Vector2(entry, leave)
 
 
 # The turns a hose from `a` to `b` makes on its shortest way, pulled tight: round the corners of what
@@ -436,14 +555,57 @@ func _blocked(a: Vector2, b: Vector2, skip: Array) -> bool:
 func _route(a: Vector3, b: Vector3) -> PackedVector3Array:
 	if a.distance_to(_route_for[0]) < 0.02 and b.distance_to(_route_for[1]) < 0.02:
 		return _route_is
+	var previous := PackedVector3Array() if _over_roof else _route_is
 	_route_for = [a, b]
+	_over_roof = false
 	_route_is = PackedVector3Array()
 	var a2 := Vector2(a.x, a.z)
 	var b2 := Vector2(b.x, b.z)
 	var skip := range(_in_the_way.size()).filter(func(i: int) -> bool: return _in_the_way[i].has_point(a2) or _in_the_way[i].has_point(b2))
+	# Lift the nozzle over the roof and the hose can cross it. Otherwise it follows
+	# the footprint around the bumper. Crossing points keep the side of the car clear.
+	var car_cross := Vector2(-1.0, -1.0)
+	if _car_index >= 0 and (skip.has(_car_index) or b.y > _car_box.end.y + _radius):
+		car_cross = _crossing(a2, b2, _in_the_way[_car_index])
+		if car_cross.y > car_cross.x:
+			if not skip.has(_car_index):
+				skip.append(_car_index)
+			for index in _door_indices:
+				if b.y > _supports[index].end.y + _radius and not skip.has(index):
+					skip.append(index)
+	if _car_index >= 0:
+		for index in _door_indices:
+			if _in_the_way[_car_index].encloses(_in_the_way[index]) and not skip.has(index):
+				skip.append(index)
 	var straight := _through_doorway(a, b)
 	if straight == Vector3.INF and not _blocked(a2, b2, skip):
+		if car_cross.y > car_cross.x:
+			_over_roof = true
+			for fraction in [car_cross.x, car_cross.y]:
+				if fraction <= 0.001 or fraction >= 0.999:
+					continue
+				var rim := a.lerp(b, fraction)
+				var inside := a.lerp(b, lerpf(fraction, (car_cross.x + car_cross.y) * 0.5, 0.15))
+				rim.y = maxf(rim.y, _support_height(inside))
+				_route_is.append(rim)
 		return _route_is
+	# Keep the side the player dragged the hose around. Only rebuild the corner graph
+	# when the old turns stop connecting the ends, or the door swings across them.
+	if straight == Vector3.INF and not previous.is_empty():
+		var last := a
+		var retained := PackedVector3Array()
+		for i in previous.size():
+			var following := previous[i + 1] if i + 1 < previous.size() else b
+			if _clear_span(last, following, skip):
+				continue
+			if not _clear_span(last, previous[i], skip):
+				break
+			retained.append(previous[i])
+			last = previous[i]
+		if not retained.is_empty() and _clear_span(last, b, skip):
+			_route_is = retained
+			_set_route_heights(a, b)
+			return _route_is
 	# The places it can turn: each thing's corners, on the floor, and the doorway.
 	var spots := PackedVector3Array([a, b])
 	for i in _in_the_way.size():
@@ -491,21 +653,29 @@ func _route(a: Vector3, b: Vector3) -> PackedVector3Array:
 		at = came[at]
 		if at != 0:
 			_route_is.insert(0, spots[at])
+	_set_route_heights(a, b)
+	return _route_is
+
+
+func _clear_span(a: Vector3, b: Vector3, skip: Array) -> bool:
+	return _through_doorway(a, b) == Vector3.INF and not _blocked(Vector2(a.x, a.z), Vector2(b.x, b.z), skip)
+
+
+func _set_route_heights(a: Vector3, b: Vector3) -> void:
 	# Pulled tight, it climbs or falls evenly from one end to the other, under the doorway's top.
 	var gone := PackedFloat32Array()
-	var from := a2
+	var from := Vector2(a.x, a.z)
 	var all := 0.0
 	for stop: Vector3 in _route_is:
 		all += from.distance_to(Vector2(stop.x, stop.z))
 		gone.append(all)
 		from = Vector2(stop.x, stop.z)
-	all += from.distance_to(b2)
+	all += from.distance_to(Vector2(b.x, b.z))
 	var wall := 0 if _doorway.size.x < _doorway.size.z else 2
 	for i in _route_is.size():
 		_route_is[i].y = lerpf(a.y, b.y, gone[i] / maxf(all, 0.001))
 		if _doorway.size != Vector3.ZERO and absf(_route_is[i][wall] - _doorway.get_center()[wall]) < 0.001:
 			_route_is[i].y = clampf(_route_is[i].y, _doorway.position.y + _radius, _doorway.end.y - _radius)
-	return _route_is
 
 
 # How long the shortest way from `a` to `b` is.
@@ -540,7 +710,7 @@ func _physics_process(_dt: float) -> void:
 	var flow := spigot_flow() * (0.65 + 0.55 * squeeze) if nozzle_valve_open else 0.0
 	if flow <= 0.03:
 		_stop_water()
-		if hand == null and not _rewinding and nozzle.lies_still():
+		if hand == null and not _rewinding and nozzle.lies_still() and paid <= 0.0:
 			set_physics_process(false)
 		return
 	spraying = true
@@ -561,7 +731,8 @@ func _spray(flow: float, hand: XRController3D) -> void:
 	var v0 := (nozzle.body.global_basis * _tip).normalized() * lerpf(3.2, 7.6, clampf(flow, 0.0, 1.2))
 	var fall := Vector3.DOWN * 0.5 * JET_GRAVITY
 	var space := get_world_3d().direct_space_state
-	var ray := PhysicsRayQueryParameters3D.create(muzzle, muzzle, Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.DOORS, [nozzle.body.get_rid()])
+	var ray := PhysicsRayQueryParameters3D.create(muzzle, muzzle, Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.DOORS | Layers.HINGED | Layers.MOVING, [nozzle.body.get_rid()])
+	var struck: Node
 	var flight := JET_FLIGHT
 	var lands := muzzle + v0 * flight + fall * flight * flight
 	var off := Vector3.UP
@@ -572,6 +743,7 @@ func _spray(flow: float, hand: XRController3D) -> void:
 		var hit := space.intersect_ray(ray)
 		if hit:
 			flight = t + JET_STEP * ray.from.distance_to(hit.position) / maxf(ray.from.distance_to(ray.to), 0.001)
+			struck = hit.collider
 			lands = hit.position
 			off = hit.normal
 			break
@@ -584,10 +756,13 @@ func _spray(flow: float, hand: XRController3D) -> void:
 		for i in JET_POINTS:
 			var s := flight * i / (JET_POINTS - 1)
 			if s > 0.05 and palm.distance_to(muzzle + v0 * s + fall * s * s) < 0.09:
+				struck = null
 				flight = s
 				lands = palm + Vector3.UP * 0.02
 				off = Vector3.UP
 				break
+	if struck and struck.has_meta(&"car_wash"):
+		struck.get_meta(&"car_wash").spray(struck, lands, off, flow, get_physics_process_delta_time())
 	jet.resize(JET_POINTS)
 	for i in JET_POINTS:
 		var s := flight * i / (JET_POINTS - 1)
@@ -611,7 +786,28 @@ static func tube(mesh: ArrayMesh, points: PackedVector3Array, r0: float, r1: flo
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
-	var idx := PackedInt32Array()
+	if not _tube_ring.has(sides):
+		var directions := PackedVector2Array()
+		for k in sides:
+			directions.append(Vector2.from_angle(TAU * k / sides))
+		_tube_ring[sides] = directions
+	var ring: PackedVector2Array = _tube_ring[sides]
+	var key := Vector2i(n, sides)
+	if not _tube_indices.has(key):
+		var idx := PackedInt32Array()
+		idx.resize((n - 1) * sides * 6)
+		for i in n - 1:
+			for k in sides:
+				var a := i * sides + k
+				var b := i * sides + (k + 1) % sides
+				var start := a * 6
+				idx[start] = a
+				idx[start + 1] = a + sides
+				idx[start + 2] = b
+				idx[start + 3] = b
+				idx[start + 4] = a + sides
+				idx[start + 5] = b + sides
+		_tube_indices[key] = idx
 	var along := (points[1] - points[0]).normalized()
 	var out := along.cross(Vector3.UP)
 	out = (out if out.length() > 0.01 else along.cross(Vector3.RIGHT)).normalized()
@@ -623,22 +819,18 @@ static func tube(mesh: ArrayMesh, points: PackedVector3Array, r0: float, r1: flo
 		along = t
 		out = (out - t * out.dot(t)).normalized()
 		var r := lerpf(r0, r1, float(i) / (n - 1))
+		var across := t.cross(out)
 		for k in sides:
-			var normal := out.rotated(t, TAU * k / sides)
+			var normal := out * ring[k].x + across * ring[k].y
 			verts.append(points[i] + normal * r)
 			normals.append(normal)
 			uvs.append(Vector2(float(k) / sides, float(i) / (n - 1)) if banded else uv)
-	for i in n - 1:
-		for k in sides:
-			var a := i * sides + k
-			var b := i * sides + (k + 1) % sides
-			idx.append_array([a, a + sides, b, b, a + sides, b + sides])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_INDEX] = idx
+	arrays[Mesh.ARRAY_INDEX] = _tube_indices[key]
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
 

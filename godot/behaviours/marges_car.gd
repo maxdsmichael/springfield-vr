@@ -12,6 +12,9 @@
 # checks that every point of the rim is inside the body's shell.
 extends Node3D
 
+const Trim := preload("res://lib/car_trim.gd")
+const CarWash := preload("res://lib/car_wash.gd")
+
 const DRIVER_EYE_LOCAL := Vector3(-0.42, 1.10, -0.08)
 const DRIVER_STAND_LOCAL := Vector3(-1.28, 0.0, -0.22)
 const SEAT_GRAB_LOCAL := Vector3(-0.58, 0.84, -0.22)
@@ -26,6 +29,8 @@ var horn_button: PushButton
 var headlight_button: PushButton
 var headlights_on := false
 var honks := 0
+var doors: Array[Door] = []
+var wash := CarWash.new()
 
 var _beam_root: Node3D
 var _head_lenses: MeshInstance3D   # the car's own lenses: parts of the prop
@@ -39,9 +44,55 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	prop = the_prop as MeshInstance3D
 	_build_driver_seat()
 	_build_controls()
+	_build_bodywork()
 	_build_lights()
 	_apply_lights()
 	set_physics_process(false)
+
+
+# The cabin is one mesh and each liner travels on its own door. The shared hinges handle contact,
+# latching, handle grips and tidy. Wash rays need the sloping window and sill of each actual skin.
+func _build_bodywork() -> void:
+	var cabin := Trim.new().cabin(prop)
+	var interior := StaticBody3D.new()
+	interior.collision_layer = Layers.HAND_WORLD
+	interior.collision_mask = 0
+	interior.set_meta("surface", "cloth")
+	var seats := CollisionShape3D.new()
+	var seat_shape := cabin.mesh.create_trimesh_shape()
+	seat_shape.backface_collision = true
+	seats.shape = seat_shape
+	interior.add_child(seats)
+	cabin.add_child(interior)
+
+	var panels: Array = [prop]
+	for panel: MeshInstance3D in prop.find_children("moving car door *", "MeshInstance3D", false, false):
+		var hinges := panel.find_children("*", "Door", false, false)
+		if hinges.is_empty():
+			continue
+		var door := hinges[0] as Door
+		doors.append(door)
+		panels.append(panel)
+		var skin := door.body.get_child(0) as CollisionShape3D
+		skin.shape = panel.mesh.create_convex_shape()
+		skin.position = Vector3.ZERO
+		var side := -1.0 if String(panel.name).ends_with("left") else 1.0
+		var rear := "rear" in String(panel.name)
+		Trim.new().liner(prop, panel, side, rear)
+		if not rear:
+			var mirror_shape := CollisionShape3D.new()
+			var housing := BoxShape3D.new()
+			housing.size = Vector3(0.18, 0.10, 0.13)
+			mirror_shape.shape = housing
+			door.body.add_child(mirror_shape)
+			mirror_shape.global_position = prop.to_global(Vector3(side * 0.965, 0.90, -0.68))
+	add_child(wash)
+	wash.setup(prop, panels)
+	for door in doors:
+		wash.bind_body(door.body, door.part as MeshInstance3D)
+	for body in app.house._solids.get_children():
+		if body is StaticBody3D and body.get_meta("prop", null) == prop and body.collision_layer == Layers.HAND_WORLD:
+			wash.bind_body(body, prop)
 
 
 func _build_driver_seat() -> void:
@@ -62,11 +113,18 @@ func _build_driver_seat() -> void:
 		var box := AABB(prop.to_global(SEAT_GRAB_LOCAL) - Vector3(0.38, 0.28, 0.34), Vector3(0.76, 0.56, 0.68))
 		return p.distance_to(p.clamp(box.position, box.end))
 	driver_seat.allowed = func(_hand: XRController3D) -> bool:
-		return not eye.is_equal_approx(app.player.seat_eye)
+		return not eye.is_equal_approx(app.player.seat_eye) and _driver_door_open()
 	driver_seat.taken.connect(func(_hand: XRController3D):
 		app.player.sit(eye, 0.0, stand))
 	spot.add_child(driver_seat)
 	spot.add_to_group("seats")
+
+
+func _driver_door_open() -> bool:
+	for door in doors:
+		if door.part.name == &"moving car door front left":
+			return door.angle() > deg_to_rad(20.0)
+	return true
 
 
 func _build_controls() -> void:

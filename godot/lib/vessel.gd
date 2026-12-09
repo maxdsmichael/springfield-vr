@@ -129,6 +129,8 @@ func _ready() -> void:
 
 
 func set_liquid(colour: Color) -> void:
+	if liquid == colour:
+		return
 	liquid = colour
 	if _surface_mat:
 		_surface_mat.set_shader_parameter("water", liquid)
@@ -286,7 +288,6 @@ func _process(dt: float) -> void:
 		var max_rate := POURS * lerpf(0.68, 1.05, neck_ratio)
 		out = clampf(water - keeps, 0.0, max_rate * dt)
 		water -= out
-	_pour.set_liquid(liquid)
 	_pour.flow = out / dt / Water.FULL if dt > 0.0 else 0.0
 	var low := Vector2(down.x, down.z)   # the lowest point of the rim, just outside it
 	low = low.normalized() if low.length() > 0.05 else Vector2.RIGHT

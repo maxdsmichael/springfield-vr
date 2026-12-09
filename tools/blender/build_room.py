@@ -425,9 +425,11 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
         me.set_sharp_from_angle(angle=math.radians(CREASE))
 
     properties = {'kind': 'prop', 'tag': prop['tag'], 'solid': prop.get('solid', True), 'closed': prop.get('closed', False)}
+    if any(op.get('shutter') == prop['name'] for op in spec['openings']):
+        properties['portal_key'] = prop['name']
     if 'behaviour' in prop:
         properties['behaviour'] = prop['behaviour']
-    for key in ('swings', 'material', 'mass', 'has_place'):
+    for key in ('swings', 'material', 'surface', 'mass', 'has_place'):
         if key in prop:
             properties[key] = prop[key]
     if 'vessel' in prop:             # the way its mouth faces (godot/lib/vessel.gd)
@@ -455,18 +457,26 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
     for piece in prop.get('split', []):
         split_off(scene, ob, piece, prop)
     whole = [v.co.copy() for v in me.vertices]   # the prop with every part added to it, for checks.whole
+    contact_boxes, contact_surfaces = [], []
     for piece in prop.get('add', []):
         part = shape_mesh(piece, origin, spec)
         if 'game_texture' in piece:
             show_game_picture(part, piece, origin, game, spec)
         whole += [v.co.copy() for v in part.vertices]
         if prop['tag'] == 'grabbable' and plain(piece):   # joined in, so it is carried, and felt, as one thing
+            if 'surface' in piece:
+                lo, hi = bounds([v.co for v in part.vertices])
+                contact_boxes.extend([lo.x, lo.z, -hi.y, hi.x, hi.z, -lo.y])
+                contact_surfaces.append(piece['surface'])
             join(me, part)
             lo, hi = bounds([v.co for v in me.vertices])
             report['props'][prop['name']]['size'] = [round(v, 3) for v in hi - lo]
             report['props'][prop['name']]['at'] = [round(v, 3) for v in origin + Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))]
         else:
             link_part(scene, ob, piece, prop, part)
+    if contact_surfaces:
+        ob['contact_boxes'] = contact_boxes
+        ob['contact_surfaces'] = '|'.join(contact_surfaces)
     if prop.get('add') and whole:
         lo, hi = bounds(whole)
         report['props'][prop['name']]['whole'] = [round(v, 3) for v in hi - lo]
@@ -766,7 +776,7 @@ def link_part(scene, ob, piece: dict, prop: dict, part) -> None:
         tag = prop['tag']
     child = link(scene, piece['name'], part, centre, kind='part', tag=tag, solid=True)
     child.parent = ob
-    for key in ('swings', 'cloth', 'look', 'material', 'mass', 'on', 'span'):  # godot/lib/interact/swinging.gd, cloth.gd and matter.gd
+    for key in ('swings', 'cloth', 'look', 'material', 'surface', 'mass', 'on', 'span'):  # godot/lib/interact/swinging.gd, cloth.gd and matter.gd
         if key in piece:
             child[key] = piece[key]
     if 'rail' in piece:              # the bar a rag is folded over, in the part's own frame (godot/lib/interact/cloth.gd)
@@ -875,6 +885,8 @@ def build_shell(scene, spec: dict, report: dict) -> None:
         w = walls[wall]
         corners = [w['o'] + w['a'] * a + w['out'] * d + Vector((0, 0, z)) for a in (a0, a1) for d in (d0, d1) for z in (z0, z1)]
         me = box_mesh(name, *bounds(corners), material)
+        if kind == 'floor':
+            return link(scene, name, me, kind=kind, surface=spec.get('floor_surface', 'wood'))
         return link(scene, name, me, kind=kind) if kind else bpy.data.objects.new(name, me)
 
     if outdoors:
@@ -885,6 +897,9 @@ def build_shell(scene, spec: dict, report: dict) -> None:
         ceiling, _ = flat('ceiling', cuts(width, wells, 0), cuts(depth, wells, 1), height, wells, up=False)
         ceiling.materials.append(M['ceiling'])
         link(scene, 'ceiling', ceiling, kind='ceiling')
+    for ob in scene.objects:
+        if ob.get('kind') == 'floor':
+            ob['surface'] = spec.get('floor_surface', 'wood')
     for s in spec.get('stairs', []):
         build_stairs(scene, s, height, {**M, **{k: M[s['colour']] for k in ('floor', 'skirting', 'wall')}} if 'colour' in s else M)
 
@@ -896,6 +911,12 @@ def build_shell(scene, spec: dict, report: dict) -> None:
         no_skirting = []
         for op in (o for o in spec['openings'] if o['wall'] == wall):
             a0, a1 = op['from'], op['from'] + op['width']
+            if op['type'] == 'window' and (not outdoors or not window_behind(spec, op)):
+                # A clear pane stops hands and loose things. The view beyond it is separate.
+                z = op['sill'] + op['height'] / 2
+                centre = w['o'] + w['a'] * ((a0 + a1) / 2) + w['out'] * (thick / 2) + Vector((0, 0, z))
+                size = [abs(w['a'][i]) * op['width'] + abs(w['out'][i]) * 0.015 for i in (0, 1)]
+                link(scene, op['name'] + ' pane', None, centre, pane=[size[0], op['height'], size[1]])
             if op['type'] == 'window' and outdoors:   # the house's window seen from outside: a hole in a white frame
                 z0, z1 = op['sill'], op['sill'] + op['height']
                 # Where a room's own window stands right behind it, the two holes make one and nothing stands
@@ -1094,7 +1115,7 @@ def build_stairs(scene, s: dict, ceiling: float, M: dict) -> None:
     under, over = 0.25, 0.3
     ramp = [c for across in (0, 1) for along, z in ((-tread - under * tread / riser, -under), (run, rise), (run + over, rise), (run, -under))
             for c in point(across, along, z)]
-    link(scene, s['name'], me, kind='trim', tag='fixed', solid=True, ramp=ramp)
+    link(scene, s['name'], me, kind='trim', tag='fixed', solid=True, ramp=ramp, surface=s.get('surface', 'wood'))
 
     if rise > ceiling:   # the hole in the ceiling is lined, up to the floor above
         b = bmesh.new()
@@ -1234,6 +1255,7 @@ def build_doors(scene, spec: dict, report: dict) -> None:
         for key, value in {'kind': 'part', 'tag': 'moves', 'solid': True, 'hinge': [0.0, 0.0, 0.0, 0.0, 0.0, up],
                            'swing': [0, d.get('max', 100)], 'door': d.get('start', 0)}.items():
             leaf[key] = value
+        leaf['portal_key'] = op['name'] + ' door'   # stable manifest reference, independent of the imported node name
         if d.get('entrance'):   # the way into the house: one the player opens himself (godot/lib/interact/door.gd, Door.entrance)
             leaf['entrance'] = True
         report['props'][op['name'] + ' door'] = {'tag': 'moves', 'size': [round(v, 3) for v in (l1 - l0, LEAF, height - LINING - LEAF_GAP - FLOOR_GAP)],
@@ -1342,7 +1364,7 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
         foot = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))   # its own origin, so a "grabbable" box turns about itself
         if 'slope' in b:   # a wedge the body walks up: a driveway up to a garage floor
             me, ramp = wedge_mesh(b['name'], lo - foot, hi - foot, b['slope'], M[b['colour']])
-            link(scene, b['name'], me, foot, kind='trim', tag='fixed', solid=True, ramp=ramp)
+            link(scene, b['name'], me, foot, kind='trim', tag='fixed', solid=True, ramp=ramp, surface=b.get('surface', 'wood'))
             note(b['name'], b['box'][0], b['box'][1], 'fixed')
             continue
         if 'plan' in b:   # a wall with corners in it: its exact shape is what hands and the body meet, not one box round it
@@ -1353,7 +1375,7 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
             add_dots(me, b['name'], lo - foot, hi - foot, b['dots'])
         ob = link(scene, b['name'], me, foot,
                   kind='wall' if b.get('wall') else 'prop', tag=b.get('tag', 'fixed'), solid=True, closed='plan' not in b)
-        for key in ('material', 'mass'):   # a grabbable box made of something other than wood: a folded towel is cloth
+        for key in ('material', 'surface', 'mass'):   # a grabbable box made of something other than wood: a folded towel is cloth
             if key in b:
                 ob[key] = b[key]
         note(b['name'], b['box'][0], b['box'][1], b.get('tag', 'fixed'))

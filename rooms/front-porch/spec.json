@@ -4,6 +4,7 @@
   "size": [10.28, 8.0],
   "offset": [0, -13.48, -0.34],
   "ceiling": 5.64,
+  "floor_surface": "grass",
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
   "outdoors": {
@@ -31,22 +32,22 @@
     {"name": "maggies window", "wall": "north", "type": "window", "from": 9.42, "width": 1.6, "sill": 3.98, "height": 1.2}
   ],
   "stairs": [
-    {"name": "front steps", "box": [[4.64, 5.9], [6.64, 6.2]], "up": "north", "rise": 0.34, "steps": 2, "colour": "concrete"}
+    {"name": "front steps", "surface": "concrete", "box": [[4.64, 5.9], [6.64, 6.2]], "up": "north", "rise": 0.34, "steps": 2, "colour": "concrete"}
   ],
   "boxes": [
-    {"name": "front step", "box": [[4.44, 6.2, 0.0], [6.84, 8.0, 0.34]], "colour": "concrete", "wall": true},
-    {"name": "front walk", "box": [[5.04, 1.8, 0.0], [6.24, 5.9, 0.01]], "colour": "concrete", "wall": true},
-    {"name": "sidewalk", "box": [[-45.0, 0.4, 0.0], [55.0, 1.8, 0.01]], "colour": "concrete", "wall": true},
-    {"name": "kerb", "box": [[-45.0, 0.0, 0.0], [55.0, 0.15, 0.012]], "colour": "kerb", "wall": true},
-    {"name": "street", "box": [[-45.0, -7.0, 0.0], [55.0, 0.0, 0.006]], "colour": "street", "wall": true},
-    {"name": "far hedge", "box": [[-45.0, -8.4, 0.0], [55.0, -7.5, 1.1]], "colour": "hedge"},
-    {"name": "driveway", "box": [[10.87, 1.8, 0.0], [15.77, 4.0, 0.01]], "colour": "concrete", "wall": true},
-    {"name": "driveway slope", "box": [[10.87, 4.0, 0.0], [15.77, 8.0, 0.34]], "colour": "concrete", "slope": "north"},
-    {"name": "driveway apron", "box": [[10.87, 8.0, 0.0], [15.77, 9.72, 0.34]], "colour": "concrete", "wall": true},
-    {"name": "west hedge", "box": [[0.0, 2.1, 0.0], [0.5, 6.8, 0.9]], "colour": "hedge"},
-    {"name": "east hedge", "box": [[9.78, 2.1, 0.0], [10.28, 6.8, 0.9]], "colour": "hedge"},
-    {"name": "shrubs west", "box": [[0.8, 7.4, 0.0], [3.4, 8.0, 0.7]], "colour": "hedge"},
-    {"name": "shrubs east", "box": [[7.7, 7.4, 0.0], [9.66, 8.0, 0.75]], "colour": "hedge"},
+    {"name": "front step", "surface": "concrete", "box": [[4.44, 6.2, 0.0], [6.84, 8.0, 0.34]], "colour": "concrete", "wall": true},
+    {"name": "front walk", "surface": "concrete", "box": [[5.04, 1.8, 0.0], [6.24, 5.9, 0.01]], "colour": "concrete", "wall": true},
+    {"name": "sidewalk", "surface": "concrete", "box": [[-45.0, 0.4, 0.0], [55.0, 1.8, 0.01]], "colour": "concrete", "wall": true},
+    {"name": "kerb", "surface": "concrete", "box": [[-45.0, 0.0, 0.0], [55.0, 0.15, 0.012]], "colour": "kerb", "wall": true},
+    {"name": "street", "surface": "concrete", "box": [[-45.0, -7.0, 0.0], [55.0, 0.0, 0.006]], "colour": "street", "wall": true},
+    {"name": "far hedge", "surface": "grass", "box": [[-45.0, -8.4, 0.0], [55.0, -7.5, 1.1]], "colour": "hedge"},
+    {"name": "driveway", "surface": "concrete", "box": [[10.87, 1.8, 0.0], [15.77, 4.0, 0.01]], "colour": "concrete", "wall": true},
+    {"name": "driveway slope", "surface": "concrete", "box": [[10.87, 4.0, 0.0], [15.77, 8.0, 0.34]], "colour": "concrete", "slope": "north"},
+    {"name": "driveway apron", "surface": "concrete", "box": [[10.87, 8.0, 0.0], [15.77, 9.72, 0.34]], "colour": "concrete", "wall": true},
+    {"name": "west hedge", "surface": "grass", "box": [[0.0, 2.1, 0.0], [0.5, 6.8, 0.9]], "colour": "hedge"},
+    {"name": "east hedge", "surface": "grass", "box": [[9.78, 2.1, 0.0], [10.28, 6.8, 0.9]], "colour": "hedge"},
+    {"name": "shrubs west", "surface": "grass", "box": [[0.8, 7.4, 0.0], [3.4, 8.0, 0.7]], "colour": "hedge"},
+    {"name": "shrubs east", "surface": "grass", "box": [[7.7, 7.4, 0.0], [9.66, 8.0, 0.75]], "colour": "hedge"},
     {"name": "west corner", "box": [[-0.24, 8.0, 0.0], [-0.12, 9.5, 5.64]], "colour": "wall", "wall": true},
     {"name": "east corner", "box": [[10.4, 8.0, 0.0], [10.52, 9.72, 2.84]], "colour": "wall", "wall": true},
     {"name": "overhang under window", "box": [[10.4, 8.0, 2.96], [11.02, 8.12, 3.98]], "colour": "wall", "wall": true},
@@ -64,16 +65,16 @@
     {"name": "rumpus side", "box": [[15.04, 15.8, 0.0], [15.16, 20.5, 3.08]], "colour": "wall", "wall": true},
     {"name": "floor band", "box": [[-0.24, 7.96, 2.96], [10.4, 8.0, 3.08]], "colour": "trim", "wall": true},
     {"name": "eave band", "box": [[-0.24, 7.96, 5.5], [11.72, 8.0, 5.64]], "colour": "trim", "wall": true},
-    {"name": "porch light plate", "box": [[4.8, 7.985, 2.12], [4.9, 8.0, 2.44]], "colour": "brass"},
-    {"name": "porch light arm", "box": [[4.835, 7.97, 2.26], [4.865, 7.985, 2.29]], "colour": "brass"},
-    {"name": "porch light glass", "box": [[4.78, 7.83, 2.16], [4.92, 7.97, 2.38]], "colour": "glass"},
-    {"name": "porch light cap", "box": [[4.765, 7.815, 2.38], [4.935, 7.985, 2.42]], "colour": "brass"},
-    {"name": "porch light foot", "box": [[4.79, 7.84, 2.13], [4.91, 7.96, 2.16]], "colour": "brass"}
+    {"name": "porch light plate", "surface": "metal", "box": [[4.8, 7.985, 2.12], [4.9, 8.0, 2.44]], "colour": "brass"},
+    {"name": "porch light arm", "surface": "metal", "box": [[4.835, 7.97, 2.26], [4.865, 7.985, 2.29]], "colour": "brass"},
+    {"name": "porch light glass", "surface": "glass", "box": [[4.78, 7.83, 2.16], [4.92, 7.97, 2.38]], "colour": "glass"},
+    {"name": "porch light cap", "surface": "metal", "box": [[4.765, 7.815, 2.38], [4.935, 7.985, 2.42]], "colour": "brass"},
+    {"name": "porch light foot", "surface": "metal", "box": [[4.79, 7.84, 2.13], [4.91, 7.96, 2.16]], "colour": "brass"}
   ],
   "props": [
-    {"name": "doorbell", "tag": "fixed", "behaviour": "doorbell", "note": "The bell push, outside the front door by its latch side, at 1.2 m above the step. It rings the chime box inside in the front hall, so you hear it through the door. Its plate is one solid brass box, 14 mm proud of the wall.", "source": {"model": "wall_box"}, "colour": "#D9B44A", "fit": {"x": 0.008, "y": 0.06, "z": 0.1}, "rot": 90, "at": {"x": 6.4, "flush": "north", "z": {"centre": 1.54}}, "add": [
+    {"name": "doorbell", "material": "plastic", "tag": "fixed", "behaviour": "doorbell", "note": "The bell push, outside the front door by its latch side, at 1.2 m above the step. It rings the chime box inside in the front hall, so you hear it through the door. Its plate is one solid brass box, 14 mm proud of the wall.", "source": {"model": "wall_box"}, "colour": "#D9B44A", "fit": {"x": 0.008, "y": 0.06, "z": 0.1}, "rot": 90, "at": {"x": 6.4, "flush": "north", "z": {"centre": 1.54}}, "add": [
        {"name": "doorbell plate", "shape": "box", "box": [[6.362, 7.986, 1.482], [6.438, 8.002, 1.598]], "colour": "#D9B44A"},
-       {"name": "moving doorbell button", "shape": "round", "axis": [0, 1, 0], "box": [[6.383, 7.972, 1.523], [6.417, 7.986, 1.557]], "colour": "#F4F1E6", "button": {"push": [0, 1, 0], "travel": 0.008}}]}
+       {"name": "moving doorbell button", "surface": "plastic", "shape": "round", "axis": [0, 1, 0], "box": [[6.383, 7.972, 1.523], [6.417, 7.986, 1.557]], "colour": "#F4F1E6", "button": {"push": [0, 1, 0], "travel": 0.008}}]}
   ],
   "cameras": [
     {"name": "1-start", "eye": [6.0, 7.0, 1.94], "look": [5.64, 8.0, 1.5]},

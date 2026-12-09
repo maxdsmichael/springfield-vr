@@ -486,6 +486,7 @@ func _cord() -> void:
 	_cord_socket = Transform3D(Basis(Quaternion(Vector3.RIGHT, out)), socket)
 	body.global_transform = _cord_socket
 	plug = Carried.new()
+	plug.kind = Matter.KINDS.rubber
 	plug.box = AABB(-PLUG / 2.0, PLUG)
 	body.add_child(plug)
 	plug.taken.connect(func(_c: XRController3D): _unplug())

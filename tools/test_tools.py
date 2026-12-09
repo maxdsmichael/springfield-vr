@@ -120,19 +120,22 @@ class SoundCredits(unittest.TestCase):
 
 
 class RecordedSounds(unittest.TestCase):
-    """The sounds cut from Kenney's recordings by tools/kenney_sounds.py: every take is there and credited,
-    and no script that makes sounds from scratch writes over one."""
+    """Recorded cues must ship with credits and survive a run of the sound generators."""
     def setUp(self):
         import kenney_sounds
+        from sounds.recordings import house_foley
         self.sounds = Path(__file__).resolve().parent.parent / 'godot' / 'sounds'
         self.files = [f'{name}.wav' if n == 1 else f'{name}_take{n}.wav'
                       for name, (_, takes) in kenney_sounds.RECIPES.items() for n in range(1, len(takes) + 1)]
         self.files += [f'{name}.ogg' if n == 1 else f'{name}_take{n}.ogg'
                        for name, (_, files) in kenney_sounds.LANDINGS.items() for n in range(1, len(files) + 1)]
 
+        self.files.extend(cut[0] for cut in house_foley.CUTS)
+        self.files.extend(house_foley.MIXES)
+
     def test_every_take_is_there_and_credited(self):
         credits = (self.sounds / 'CREDITS.md').read_text(encoding='utf-8')
-        self.assertEqual([f for f in self.files if not (self.sounds / f).exists()], [], 'run tools/kenney_sounds.py')
+        self.assertEqual([f for f in self.files if not (self.sounds / f).exists()], [], 'render the missing recorded cues with their credited recipe')
         self.assertEqual([f for f in self.files if f'`{f}`' not in credits], [], 'list it in godot/sounds/CREDITS.md')
         self.assertTrue((self.sounds / 'kenney-license.txt').exists())
         made = ''.join(f.read_text(encoding='utf-8') for f in [ROOM_SOUNDS.parent / 'make_sounds.py', *ROOM_SOUNDS.glob('*.py')])
@@ -141,7 +144,7 @@ class RecordedSounds(unittest.TestCase):
         self.assertEqual([f for f in cut if not (self.sounds / f).exists()], [], 'run tools/duck_takes.py')
         stray = [f.name for f in self.sounds.glob('*_take*.*') if f.suffix != '.import' and f.name not in self.files
                  and f.name not in cut and f"write('{f.name}'" not in made]   # a take a sound script makes from scratch is ours
-        self.assertEqual(stray, [], 'a take that tools/kenney_sounds.py no longer makes')
+        self.assertEqual(stray, [], 'a take without a recording or synthesis recipe')
 
     def test_scripts_dont_overwrite_recordings(self):
         made = ''.join(f.read_text(encoding='utf-8') for f in [ROOM_SOUNDS.parent / 'make_sounds.py', *ROOM_SOUNDS.glob('*.py')])
@@ -429,6 +432,22 @@ class GamePictures(unittest.TestCase):
 
 class HouseLayout(unittest.TestCase):
     """The rooms and openings the app uses to draw only what can be seen (godot/lib/room_view.gd)."""
+    def test_stair_portals_require_a_matching_open_ceiling_and_landing(self):
+        import build
+        with tempfile.TemporaryDirectory() as temp:
+            rooms = Path(temp)
+            for name, z in [('cellar', -3), ('hall', 0), ('landing', 3)]:
+                spec = {'size': [4, 4], 'offset': [0, 0, z], 'ceiling': 2.5, 'openings': []}
+                if name == 'landing':
+                    spec['floor_holes'] = [[[1, 1], [3, 3]]]
+                else:
+                    spec['stairs'] = [{'rise': 3, 'box': [[2, 2], [4, 4]]}]
+                (rooms / name).mkdir()
+                (rooms / name / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
+            with mock.patch.object(build, 'ROOMS', rooms):
+                layout = build.house_layout(['cellar', 'hall', 'landing'])
+            self.assertEqual(layout['portals'], [{'rooms': ['hall', 'landing'], 'box': [[2, 2.5, -3], [3, 3, -2]]}])
+
     def test_rooms_and_openings(self):
         import build
         rooms = json.loads((validate.ROOT / 'house.json').read_text(encoding='utf-8'))['rooms']

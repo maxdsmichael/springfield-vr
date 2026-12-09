@@ -4,6 +4,7 @@
   "size": [3.3, 4.0],
   "offset": [3.44, 0.6, 2.74],
   "ceiling": 2.44,
+  "floor_surface": "carpet",
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
   "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A",
@@ -18,13 +19,13 @@
     {"name": "chest", "box": [[0.57, 3.5, 0], [1.43, 3.96, 0.8]], "face": "south", "drawers": 3}
   ],
   "boxes": [
-    {"name": "sax stand foot", "box": [[0.6, 1.4, 0], [0.86, 1.66, 0.025]], "colour": "stand"},
-    {"name": "sax stand cup", "box": [[0.68, 1.45, 0.025], [0.78, 1.65, 0.062]], "colour": "stand"},
-    {"name": "sax stand post", "box": [[0.62, 1.49, 0.025], [0.64, 1.51, 0.45]], "colour": "stand"},
-    {"name": "sax stand yoke", "box": [[0.64, 1.485, 0.42], [0.697, 1.515, 0.44]], "colour": "stand"}
+    {"name": "sax stand foot", "surface": "metal", "box": [[0.6, 1.4, 0], [0.86, 1.66, 0.025]], "colour": "stand"},
+    {"name": "sax stand cup", "surface": "metal", "box": [[0.68, 1.45, 0.025], [0.78, 1.65, 0.062]], "colour": "stand"},
+    {"name": "sax stand post", "surface": "metal", "box": [[0.62, 1.49, 0.025], [0.64, 1.51, 0.45]], "colour": "stand"},
+    {"name": "sax stand yoke", "surface": "metal", "box": [[0.64, 1.485, 0.42], [0.697, 1.515, 0.44]], "colour": "stand"}
   ],
   "props": [
-    {"name": "rug", "tag": "fixed", "solid": false,
+    {"name": "rug", "material": "cloth", "tag": "fixed", "solid": false,
      "source": {"game": [[[-1.2, 7.5, 3.84], [2.45, 11.0, 3.95]]], "min_span": 1.5},
      "fit": {"x": 1.25, "y": 1.9}, "at": {"x": 1.575, "y": 2.05, "z": {"bottom": 0.004}}, "colour": "#C9779F"},
 
@@ -35,11 +36,11 @@
     {"name": "bedside lamp", "tag": "fixed", "behaviour": "lamp",
      "source": {"game": [[[1.38, 7.2, 4.6], [2.42, 8.28, 5.6]]]},
      "fit": {"z": 0.42}, "rot": 90, "at": {"x": 2.0, "y": 3.74, "z": {"bottom": 0.563}},
-     "split": [{"name": "lamp shade", "box": [[1.85, 3.59, 0.735], [2.15, 3.89, 0.99]]}],
-     "add": [{"name": "moving pull chain", "shape": "ball", "box": [[1.9875, 3.6155, 0.69], [2.0125, 3.6405, 0.715]], "colour": "#C9A43A", "button": {"push": [0, 0, -1], "travel": 0.04}},
-             {"name": "moving pull chain cord", "shape": "box", "box": [[1.9985, 3.6265, 0.715], [2.0015, 3.6295, 0.77]], "colour": "#C9A43A"}]},
+     "split": [{"name": "lamp shade", "surface": "cloth", "box": [[1.85, 3.59, 0.735], [2.15, 3.89, 0.99]]}],
+     "add": [{"name": "moving pull chain", "surface": "metal", "shape": "ball", "box": [[1.9875, 3.6155, 0.69], [2.0125, 3.6405, 0.715]], "colour": "#C9A43A", "button": {"push": [0, 0, -1], "travel": 0.04}},
+             {"name": "moving pull chain cord", "surface": "metal", "shape": "box", "box": [[1.9985, 3.6265, 0.715], [2.0015, 3.6295, 0.77]], "colour": "#C9A43A"}]},
 
-    {"name": "bed", "tag": "fixed",
+    {"name": "bed", "material": "cloth", "tag": "fixed",
      "source": {"game": [[[-0.8, 7.9, 3.86], [2.33, 10.6, 5.8]]]},
      "fit": {"x": 2.05, "y": 1.05}, "rot": 90, "at": {"y": 2.955, "flush": "east"}},
 
@@ -57,14 +58,14 @@
      "source": {"game": [[[-8.9, 8.35, 3.86], [-7.9, 10.5, 7.0]]]},
      "fit": {"z": 1.55}, "at": {"y": 0.72, "flush": "west"},
      "split": [
-       {"name": "moving book 1", "pieces": true, "box": [[0.1, 0.272, 1.1], [0.2, 0.280, 1.16]], "slide": {"axis": [1, 0, 0], "max": 0.15}},
-       {"name": "moving book 2", "pieces": true, "box": [[0.1, 0.325, 1.1], [0.2, 0.333, 1.16]], "slide": {"axis": [1, 0, 0], "max": 0.15}},
-       {"name": "moving book 3", "pieces": true, "box": [[0.1, 0.351, 1.1], [0.2, 0.359, 1.16]], "slide": {"axis": [1, 0, 0], "max": 0.15}},
-       {"name": "moving book 4", "pieces": true, "box": [[0.1, 0.387, 1.1], [0.2, 0.395, 1.16]], "slide": {"axis": [1, 0, 0], "max": 0.15}},
-       {"name": "moving book 5", "pieces": true, "box": [[0.1, 0.426, 1.1], [0.2, 0.434, 1.16]], "slide": {"axis": [1, 0, 0], "max": 0.15}},
-       {"name": "moving book 6", "pieces": true, "box": [[0.1, 0.453, 1.1], [0.2, 0.461, 1.16]], "slide": {"axis": [1, 0, 0], "max": 0.15}},
-       {"name": "moving book 7", "pieces": true, "box": [[0.1, 0.496, 1.1], [0.2, 0.504, 1.16]], "slide": {"axis": [1, 0, 0], "max": 0.15}},
-       {"name": "moving book 8", "pieces": true, "box": [[0.1, 0.576, 1.1], [0.2, 0.584, 1.16]], "slide": {"axis": [1, 0, 0], "max": 0.15}},
+       {"name": "moving book 1", "surface": "paper", "pieces": true, "box": [[0.1, 0.272, 1.1], [0.2, 0.280, 1.16]], "slide": {"axis": [1, 0, 0], "max": 0.15}},
+       {"name": "moving book 2", "surface": "paper", "pieces": true, "box": [[0.1, 0.325, 1.1], [0.2, 0.333, 1.16]], "slide": {"axis": [1, 0, 0], "max": 0.15}},
+       {"name": "moving book 3", "surface": "paper", "pieces": true, "box": [[0.1, 0.351, 1.1], [0.2, 0.359, 1.16]], "slide": {"axis": [1, 0, 0], "max": 0.15}},
+       {"name": "moving book 4", "surface": "paper", "pieces": true, "box": [[0.1, 0.387, 1.1], [0.2, 0.395, 1.16]], "slide": {"axis": [1, 0, 0], "max": 0.15}},
+       {"name": "moving book 5", "surface": "paper", "pieces": true, "box": [[0.1, 0.426, 1.1], [0.2, 0.434, 1.16]], "slide": {"axis": [1, 0, 0], "max": 0.15}},
+       {"name": "moving book 6", "surface": "paper", "pieces": true, "box": [[0.1, 0.453, 1.1], [0.2, 0.461, 1.16]], "slide": {"axis": [1, 0, 0], "max": 0.15}},
+       {"name": "moving book 7", "surface": "paper", "pieces": true, "box": [[0.1, 0.496, 1.1], [0.2, 0.504, 1.16]], "slide": {"axis": [1, 0, 0], "max": 0.15}},
+       {"name": "moving book 8", "surface": "paper", "pieces": true, "box": [[0.1, 0.576, 1.1], [0.2, 0.584, 1.16]], "slide": {"axis": [1, 0, 0], "max": 0.15}},
        {"name": "loose book 1", "pieces": true, "loose": true, "material": "paper", "box": [[0.1, 0.414, 0.07], [0.2, 0.422, 0.11]]},
        {"name": "loose book 2", "pieces": true, "loose": true, "material": "paper", "box": [[0.1, 0.453, 0.07], [0.2, 0.461, 0.11]]},
        {"name": "loose book 3", "pieces": true, "loose": true, "material": "paper", "box": [[0.1, 0.494, 0.07], [0.2, 0.502, 0.11]]},
@@ -72,7 +73,7 @@
        {"name": "loose book 5", "pieces": true, "loose": true, "material": "paper", "box": [[0.1, 0.562, 0.07], [0.2, 0.571, 0.11]]},
        {"name": "loose book 6", "pieces": true, "loose": true, "material": "paper", "box": [[0.1, 0.597, 0.07], [0.2, 0.605, 0.11]]},
        {"name": "loose book 7", "pieces": true, "loose": true, "material": "paper", "box": [[0.1, 0.633, 0.07], [0.2, 0.641, 0.11]]},
-       {"name": "moving globe", "pieces": true, "box": [[0.17, 0.71, 1.2], [0.23, 0.77, 1.26]], "spin": {"axis": [0, 0, 1], "drag": 0.6, "click": "lisa_globe_tick"}}]},
+       {"name": "moving globe", "surface": "plastic", "pieces": true, "box": [[0.17, 0.71, 1.2], [0.23, 0.77, 1.26]], "spin": {"axis": [0, 0, 1], "drag": 0.6, "click": "lisa_globe_tick"}}]},
 
     {"name": "sax case", "tag": "grabbable", "material": "plastic", "mass": 2.6,
      "source": {"game": [[[-8.75, 7.75, 3.86], [-8.05, 8.42, 5.2]]]},
@@ -94,7 +95,7 @@
      "source": {"game": [[[2.3, 5.85, 5.75], [2.45, 6.95, 7.05]]]},
      "fit": {"y": 0.42}, "at": {"y": 1.4, "flush": "east", "z": {"centre": 1.5}}},
 
-    {"name": "jazz fest poster", "tag": "fixed",
+    {"name": "jazz fest poster", "surface": "paper", "tag": "fixed",
      "source": {"game": [[[2.38, 4.3, 5.6], [2.45, 5.75, 7.2]]]},
      "fit": {"y": 0.6}, "rot": 270, "at": {"x": 0.95, "flush": "south", "z": {"centre": 1.55}}},
 
@@ -103,7 +104,7 @@
      "source": {"model": "saxophone"},
      "fit": {"z": 0.715}, "at": {"x": 0.735, "y": 1.523, "z": {"bottom": 0.064}}},
 
-    {"name": "light switch", "tag": "moves", "behaviour": "light_switch",
+    {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch",
      "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]},
      "fit": {"z": 0.115}, "at": {"x": 1.72, "flush": "south", "z": {"centre": 1.2}}}
   ],

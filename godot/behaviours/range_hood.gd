@@ -36,13 +36,12 @@ func setup(p: Node3D, main: Node) -> void:
 	_lamp_panel.position = Vector3(0.0, 0.008, 0.05)
 
 	_fan_audio = AudioStreamPlayer3D.new()
-	_fan_audio.stream = Sounds.stream("hood_fan")
+	_fan_audio.stream = Sounds.looping("hood_fan")
 	_fan_audio.volume_db = -12.0
 	_fan_audio.unit_size = 1.3
 	_fan_audio.max_distance = 8.0
 	add_child(_fan_audio)
 	_fan_audio.global_position = _lamp_panel.global_position
-	_fan_audio.finished.connect(func(): if fan_on: _fan_audio.play())
 
 
 func toggle_light() -> void:

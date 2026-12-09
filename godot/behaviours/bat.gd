@@ -99,7 +99,7 @@ func _on_body_entered(other: Node) -> void:
 	var swing_dir := _tip_vel.normalized() if _tip_vel.length() > 0.25 else (tc.body.global_position - carried.body.global_position).normalized()
 	var launch := (swing_dir * minf(speed * 1.55 + 2.2, MAX_BAT_LAUNCH)) + Vector3(0.0, minf(speed * 0.30, 2.4), 0.0)
 	var hit_pt := tc.body.global_transform * tc.box.get_center()
-	Sounds.play("land_wood", hit_pt, 2.5, randf_range(1.12, 1.24))
+	carried.sound_impact(tc.body, hit_pt, speed)
 	Holdable.strike(tc.body, carried.body, hit_pt, speed * 1.4)
 	_apply_launch.call_deferred(tc, launch)
 	hits += 1

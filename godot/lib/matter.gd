@@ -37,6 +37,93 @@ static func of(info: Dictionary) -> Dictionary:
 	return KINDS[info.get("material", "wood")]
 
 
+# The mesh keeps its spec extras even when its physics body lives under the house's solids.
+static func _struck_part(body: Node, shape_index := -1) -> Node:
+	if shape_index >= 0 and body is CollisionObject3D:
+		var owner: Object = body.shape_owner_get_owner(body.shape_find_owner(shape_index))
+		if owner and owner.has_meta("prop"):
+			return owner.get_meta("prop")
+	if body.has_meta("prop"):
+		return body.get_meta("prop")
+	var thing := Holdable.of(body)
+	if thing is Carried:
+		return thing.looks
+	return thing.part if thing else null
+
+
+static func surface(body: Node, shape_index := -1, at := Vector3.INF) -> String:
+	if body.has_meta("surface"):
+		return body.get_meta("surface")
+	var part := _struck_part(body, shape_index)
+	while part:
+		var info := House.extras(part)
+		if at.is_finite() and info.has("contact_boxes"):
+			var point: Vector3 = part.to_local(at)
+			var bounds: Array = info.contact_boxes
+			var names: PackedStringArray = info.contact_surfaces.split("|")
+			for i in names.size():
+				var j := i * 6
+				var lo := Vector3(bounds[j], bounds[j + 1], bounds[j + 2])
+				var hi := Vector3(bounds[j + 3], bounds[j + 4], bounds[j + 5])
+				if AABB(lo, hi - lo).grow(0.004).has_point(point):
+					return names[i]
+		if info.has("cloth"):
+			return "cloth"
+		if info.has("surface") or info.has("material"):
+			return info.get("surface", info.get("material", "wood"))
+		if info.get("handle", false):
+			return "metal"
+		if info.get("kind", "") in ["wall", "floor", "trim", "ceiling", "beyond"]:
+			return "wood"
+		part = part.get_parent()
+	var thing := Holdable.of(body)
+	if thing is Cloth:
+		return "cloth"
+	if thing is Carried:
+		var material: Variant = KINDS.find_key(thing.kind)
+		if material != null:
+			return material
+	if thing or body.has_meta("prop"):
+		return "wood"
+	return ""
+
+
+# Soft materials absorb a hard strike from either side. On a hard surface, hear what was struck.
+static func contact_cue(target: String, striker := "") -> String:
+	if target.is_empty():
+		return ""
+	if target in ["cloth", "carpet"] or striker in ["cloth", "carpet"]:
+		return "knock_cloth"
+	if target in ["grass", "rubber"] or striker in ["grass", "rubber"]:
+		return "land_soft"
+	if target == "paper" or striker == "paper":
+		return "paper_rustle"
+	match target:
+		"wood": return "door_knock"
+		"picture_frame": return "picture_knock"
+		"metal": return "knock_metal"
+		"ceramic": return "knock_ceramic"
+		"concrete": return "knock_concrete"
+		"plastic": return "knock_plastic"
+		"glass": return "land_glass"
+	return ""
+
+
+# Door faces, hanging frames, the bag and musical keys have a dedicated contact voice.
+# The piano case and the xylophone frame still sound like the material that was hit.
+static func knock_on(body: Node, shape_index := -1, striker := "", at := Vector3.INF) -> String:
+	var part := _struck_part(body, shape_index)
+	if Holdable.of(body) is Door and (not striker.is_empty() or not (part and House.extras(part).get("handle", false))):
+		return ""
+	var piece := part
+	while piece:
+		var info := House.extras(piece)
+		if piece.get_meta("voices_contact", false) or info.get("behaviour", "") in ["punching_bag", "wall_picture"]:
+			return ""
+		piece = piece.get_parent()
+	return contact_cue(surface(body, shape_index, at), striker)
+
+
 # Give a body the weight and feel of what the part's extras say it is made of.
 static func apply(body: RigidBody3D, size: AABB, info: Dictionary) -> void:
 	var kind := of(info)

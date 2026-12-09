@@ -6,6 +6,7 @@
 class_name House
 extends Node3D
 
+const RoomOccluder := preload("res://lib/room_occluder.gd")
 const GENERATED := "res://generated/"
 const LIGHTS_OFF := Color(0.42, 0.45, 0.6)   # what a room's colours are multiplied by with its lights off by day
 const TIME_PALETTES := {
@@ -42,7 +43,7 @@ var _room_levels := {}          # room Node3D -> 0..1 indoor light switch/dimmer
 var _room_glows := {}           # room Node3D -> Dictionary {source_name: Color} of local glows (TV, open fridge, microwave)
 var _yards := {}                # outdoor room names (front-porch)
 var _clock_ahead := 0           # seconds the house's time is ahead of the real time: 0 until a clock is set
-var _pending_auto_ink: Array[MeshInstance3D] = []
+var _pending_auto_ink: Array[WeakRef] = []
 var _auto_ink_queued := false
 var _tree_hooked := false
 
@@ -83,7 +84,7 @@ func build(app: Node) -> void:
 	spawn_yaw = deg_to_rad(start.spawn_yaw)
 	var all_rooms: Array = [manifest.gym.room] if gym else manifest.rooms
 	for room: String in all_rooms:
-		_load_room(room, app)
+		_load_room(room, app, layout)
 	_finalize_house(app, layout, gym)
 	print("HOUSE built (%d rooms) in %d ms" % [all_rooms.size(), Time.get_ticks_msec() - boot_ms])
 
@@ -404,7 +405,7 @@ func _apply_picture_to_mesh(mi: MeshInstance3D, room_node: Node3D, hint: String,
 		mi.set_surface_override_material(s, new_overrides[s])
 
 
-func _load_room(room: String, app: Node) -> void:
+func _load_room(room: String, app: Node, layout: Dictionary = {}) -> void:
 	var folder := GENERATED + room + "/"
 	var scene: Node3D = load(folder + "room.glb").instantiate()
 	scene.name = room
@@ -413,10 +414,28 @@ func _load_room(room: String, app: Node) -> void:
 	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		_flatten_materials(mi)
 		_add_collision(mi)
+	var shell := RoomOccluder.new(scene)
+	walls.shells[room] = shell
+	if get_viewport().use_xr:
+		var holes := RoomOccluder.openings(layout, room)
+		var occluder := shell.render_shape(holes)
+		if occluder:
+			scene.add_child(occluder)
+			get_viewport().use_occlusion_culling = true
 	var ink := _add_ink(scene, folder)
 	_add_lines(scene, folder, "")
 	var nodes := scene.find_children("*", "Node3D", true, false)
 	for node: Node3D in nodes:   # first, so a behaviour finds its parts' hinges ready
+		var pane: Array = extras(node).get("pane", [])
+		if not pane.is_empty():
+			var glass := StaticBody3D.new()
+			glass.collision_layer = Layers.HAND_WORLD
+			glass.collision_mask = 0
+			glass.set_meta("surface", "glass")
+			var box := BoxShape3D.new()
+			box.size = Vector3(pane[0], pane[1], pane[2])
+			glass.add_child(_shape(box))
+			node.add_child(glass)
 		_add_interactions(node)
 	_fill_drawers(scene)
 	print("HOUSE %s: %d things to hold" % [room, get_tree().get_nodes_in_group(Holdable.GROUP).size()])
@@ -687,6 +706,7 @@ func _no_skies_in_yards(layout: Dictionary) -> void:
 # open, so you can walk down them: the slab is cut into pieces round each well.
 func _ground() -> void:
 	var ground := StaticBody3D.new()
+	ground.set_meta("safety_ground", true)
 	ground.collision_layer = Layers.WORLD
 	_solids.add_child(ground)
 	var xs := [-30.0, 30.0]
@@ -817,7 +837,7 @@ func _on_tree_node_added(node: Node) -> void:
 		var mi := node as MeshInstance3D
 		if mi.material_override == ink_material or mi.material_override == line_material:
 			return
-		_pending_auto_ink.append(mi)
+		_pending_auto_ink.append(weakref(mi))
 		if not _auto_ink_queued:
 			_auto_ink_queued = true
 			_flush_auto_ink.call_deferred()
@@ -827,8 +847,10 @@ func _flush_auto_ink() -> void:
 	_auto_ink_queued = false
 	var batch := _pending_auto_ink.duplicate()
 	_pending_auto_ink.clear()
-	for mi: MeshInstance3D in batch:
-		ensure_outline(mi)
+	for ref: WeakRef in batch:
+		var mi := ref.get_ref() as MeshInstance3D
+		if mi != null:
+			ensure_outline(mi)
 
 
 func _auto_ink_subtree(root: Node) -> void:

@@ -130,6 +130,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	if keys_part == null:
 		push_error("piano: no \"piano keys\" part")
 		return
+	keys_part.set_meta("voices_contact", true)
 	_build_keys()
 	_seal_piano_collision()
 	_folio_setup()

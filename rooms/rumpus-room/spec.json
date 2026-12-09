@@ -4,6 +4,7 @@
   "size": [4.4, 4.4],
   "offset": [10.52, 2.44],
   "ceiling": 2.44,
+  "floor_surface": "carpet",
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
   "colours": {"wall": "#E889B8", "skirting": "#CE748F", "floor": "#077240", "ceiling": "#F2BED8", "sky": "#8FC9F0", "beyond": "#B8869A",
@@ -15,7 +16,7 @@
     {"name": "side window", "wall": "east", "type": "window", "from": 1.4, "width": 1.6, "sill": 0.9, "height": 1.2}
   ],
   "boxes": [
-    {"name": "bag hook plate", "colour": "bag hook", "box": [[2.555, 1.255, 2.43], [2.645, 1.345, 2.44]]},
+    {"name": "bag hook plate", "surface": "metal", "colour": "bag hook", "box": [[2.555, 1.255, 2.43], [2.645, 1.345, 2.44]]},
     {"name": "toy box bottom", "colour": "toy box base", "box": [[3.9, 0.3, 0.0], [4.38, 1.16, 0.2]]},
     {"name": "toy box front", "colour": "toy box", "box": [[3.9, 0.3, 0.2], [3.92, 1.16, 0.48]]},
     {"name": "toy box back", "colour": "toy box", "box": [[4.36, 0.3, 0.2], [4.38, 1.16, 0.48]]},
@@ -27,11 +28,11 @@
     {"name": "block orange", "tag": "grabbable", "material": "wood", "colour": "block orange", "box": [[3.99, 0.62, 0.202], [4.07, 0.7, 0.282]]}
   ],
   "props": [
-    {"name": "light switch", "tag": "moves", "behaviour": "light_switch",
+    {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch",
      "source": {"model": "light_switch"},
      "fit": {"z": 0.115}, "rot": 270, "at": {"y": 1.95, "flush": "west", "z": {"centre": 1.2}}},
 
-    {"name": "ceiling lamp", "tag": "fixed", "behaviour": "lamp", "note": "Flush-mount frosted ceiling dome (models/ceiling_dome.glb, CC0); follows the room's light switch.",
+    {"name": "ceiling lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp", "note": "Flush-mount frosted ceiling dome (models/ceiling_dome.glb, CC0); follows the room's light switch.",
      "source": {"model": "ceiling_dome"}, "fit": {"x": 0.4}, "at": {"x": 2.2, "y": 2.7, "z": "ceiling"}},
 
     {"name": "window frame and curtains", "tag": "opens",
@@ -42,15 +43,15 @@
        {"name": "moving curtain west", "pieces": true, "cloth": "curtain", "box": [[1.03, 4.22, 0.67], [1.48, 4.32, 2.37]]},
        {"name": "moving curtain east", "pieces": true, "cloth": "curtain", "box": [[2.92, 4.22, 0.67], [3.39, 4.32, 2.37]]}]},
 
-    {"name": "punching bag", "tag": "fixed", "behaviour": "punching_bag", "swings": "down",
+    {"name": "punching bag", "surface": "cloth", "tag": "fixed", "behaviour": "punching_bag", "swings": "down",
      "note": "Clean-room eye-bolt shank (models/wood_pole.glb, CC0) with pale grey-green bag on a red rope and scribbled face; swings when hit.",
      "source": {"model": "wood_pole"}, "colour": "#5E5A55",
      "fit": {"x": 0.012, "y": 0.012, "z": 0.025}, "at": {"x": 2.6, "y": 1.3, "z": {"bottom": 2.415}},
      "add": [
-       {"name": "bag hook eye", "shape": "ring", "axis": [1, 0, 0], "box": [[2.594, 1.265, 2.35], [2.606, 1.335, 2.42]], "colour": "#5E5A55", "hole": 0.55},
-       {"name": "bag rope", "shape": "round", "axis": [0, 0, 1], "box": [[2.582, 1.282, 1.6], [2.618, 1.318, 2.37]], "colour": "#8C221E"},
-       {"name": "bag rope ring", "shape": "ring", "axis": [0, 0, 1], "box": [[2.57, 1.27, 1.74], [2.63, 1.33, 1.78]], "colour": "#8C221E", "hole": 0.6},
-       {"name": "bag strap plate", "shape": "round", "axis": [0, 0, 1], "box": [[2.5, 1.2, 1.55], [2.7, 1.4, 1.6]], "colour": "#8C221E"},
+       {"name": "bag hook eye", "surface": "metal", "shape": "ring", "axis": [1, 0, 0], "box": [[2.594, 1.265, 2.35], [2.606, 1.335, 2.42]], "colour": "#5E5A55", "hole": 0.55},
+       {"name": "bag rope", "surface": "cloth", "shape": "round", "axis": [0, 0, 1], "box": [[2.582, 1.282, 1.6], [2.618, 1.318, 2.37]], "colour": "#8C221E"},
+       {"name": "bag rope ring", "surface": "metal", "shape": "ring", "axis": [0, 0, 1], "box": [[2.57, 1.27, 1.74], [2.63, 1.33, 1.78]], "colour": "#8C221E", "hole": 0.6},
+       {"name": "bag strap plate", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[2.5, 1.2, 1.55], [2.7, 1.4, 1.6]], "colour": "#8C221E"},
        {"name": "bag top band", "shape": "round", "axis": [0, 0, 1], "box": [[2.404, 1.104, 1.47], [2.796, 1.496, 1.556]], "colour": "#8C221E"},
        {"name": "bag", "shape": "round", "axis": [0, 0, 1], "box": [[2.41, 1.11, 0.55], [2.79, 1.49, 1.55]], "colour": "#94CAB7"},
        {"name": "bag eye south", "shape": "round", "axis": [-1, 0, 0], "box": [[2.408, 1.245, 1.22], [2.416, 1.285, 1.26]], "colour": "#F4F1E6"},

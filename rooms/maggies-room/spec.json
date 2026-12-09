@@ -4,6 +4,7 @@
   "size": [2.56, 3.96],
   "offset": [8.92, -5.24, 2.74],
   "ceiling": 2.44,
+  "floor_surface": "carpet",
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
   "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A", "hall door": "#8E63B8", "hall knob": "#F2C230", "block red": "#D9443F", "block yellow": "#F2C230", "block blue": "#3F8FD9", "block green": "#5BB85B", "block orange": "#E0672B", "block purple": "#8E63B8"},
@@ -13,25 +14,25 @@
   ],
   "props": [
     {"name": "crib", "tag": "fixed", "note": "The game's crib, made a real cot's size: 1.37 m long inside a 0.74 m wide frame, its rails 0.95 m up.", "source": {"game": [[[14.1, -1.3, 3.85], [15.5, 1.3, 5.95]]]}, "fit": {"x": 0.74, "y": 1.37, "z": 1.05}, "at": {"y": 3.23, "flush": "east"}},
-    {"name": "mobile", "tag": "fixed", "behaviour": "mobile", "note": "The game's mobile, hung from the ceiling over the crib. It turns about its string (spin), and the cross arm with the sun and the ring rides on it. Its behaviour plays a music-box lullaby as it turns.", "source": {"game": [[[14.6, -0.45, 6.15], [14.9, 0.4, 8.0]]]}, "fit": {"z": 1.0}, "at": {"x": 2.17, "y": 3.23, "z": "ceiling"},
+    {"name": "mobile", "surface": "plastic", "tag": "fixed", "behaviour": "mobile", "note": "The game's mobile, hung from the ceiling over the crib. It turns about its string (spin), and the cross arm with the sun and the ring rides on it. Its behaviour plays a music-box lullaby as it turns.", "source": {"game": [[[14.6, -0.45, 6.15], [14.9, 0.4, 8.0]]]}, "fit": {"z": 1.0}, "at": {"x": 2.17, "y": 3.23, "z": "ceiling"},
      "split": [
-       {"name": "moving mobile", "pieces": true, "box": [[1.95, 2.9, 1.3], [2.4, 3.6, 2.385]], "spin": {"axis": [0, 0, 1], "drag": 0.35}, "pivot": [2.162, 3.25, 2.0]}
+       {"name": "moving mobile", "surface": "plastic", "pieces": true, "box": [[1.95, 2.9, 1.3], [2.4, 3.6, 2.385]], "spin": {"axis": [0, 0, 1], "drag": 0.35}, "pivot": [2.162, 3.25, 2.0]}
      ],
      "add": [
-       {"name": "moving mobile cross bar", "shape": "box", "box": [[1.98, 3.236, 1.695], [2.344, 3.264, 1.715]], "colour": "#7FA8E0", "on": "moving mobile"},
-       {"name": "moving mobile thread west", "shape": "box", "box": [[1.999, 3.249, 1.575], [2.003, 3.251, 1.695]], "colour": "#1A1010", "on": "moving mobile"},
-       {"name": "moving mobile thread east", "shape": "box", "box": [[2.321, 3.249, 1.575], [2.325, 3.251, 1.695]], "colour": "#1A1010", "on": "moving mobile"},
-       {"name": "moving mobile sun", "shape": "ball", "box": [[1.966, 3.215, 1.505], [2.036, 3.285, 1.575]], "colour": "#F2C230", "on": "moving mobile"},
-       {"name": "moving mobile ring", "shape": "ring", "axis": [1, 0, 0], "box": [[2.313, 3.215, 1.505], [2.333, 3.285, 1.575]], "hole": 0.5, "colour": "#E98FB0", "on": "moving mobile"}
+       {"name": "moving mobile cross bar", "surface": "plastic", "shape": "box", "box": [[1.98, 3.236, 1.695], [2.344, 3.264, 1.715]], "colour": "#7FA8E0", "on": "moving mobile"},
+       {"name": "moving mobile thread west", "surface": "plastic", "shape": "box", "box": [[1.999, 3.249, 1.575], [2.003, 3.251, 1.695]], "colour": "#1A1010", "on": "moving mobile"},
+       {"name": "moving mobile thread east", "surface": "plastic", "shape": "box", "box": [[2.321, 3.249, 1.575], [2.325, 3.251, 1.695]], "colour": "#1A1010", "on": "moving mobile"},
+       {"name": "moving mobile sun", "surface": "plastic", "shape": "ball", "box": [[1.966, 3.215, 1.505], [2.036, 3.285, 1.575]], "colour": "#F2C230", "on": "moving mobile"},
+       {"name": "moving mobile ring", "surface": "plastic", "shape": "ring", "axis": [1, 0, 0], "box": [[2.313, 3.215, 1.505], [2.333, 3.285, 1.575]], "hole": 0.5, "colour": "#E98FB0", "on": "moving mobile"}
      ]},
     {"name": "changing table", "tag": "fixed", "note": "The game's changing table: two drawers under a changing pad, and a shelf top with a cup and two safety pins. The game's pad is crumpled, with a torn-looking rim, so it is thrown away and drawn again: a pale pad with a soft roll down each long side. Its drawers don't open (an open question on the sheet).", "source": {"game": [[[7.105, -4.1, 3.85], [8.1, -1.6, 5.3]]]}, "fit": {"x": 0.5, "y": 1.3, "z": 0.9}, "at": {"y": 0.9, "flush": "west"},
      "split": [
        {"name": "game changing pad", "box": [[-0.02, 0.23, 0.70], [0.56, 1.11, 0.96]], "remove": true}
      ],
      "add": [
-       {"name": "changing pad", "shape": "box", "box": [[0.035, 0.265, 0.712], [0.505, 1.07, 0.84]], "colour": "#CFE6F2"},
-       {"name": "changing pad roll west", "shape": "round", "axis": [0, 1, 0], "box": [[0.035, 0.265, 0.82], [0.095, 1.07, 0.88]], "colour": "#CFE6F2"},
-       {"name": "changing pad roll east", "shape": "round", "axis": [0, 1, 0], "box": [[0.445, 0.265, 0.82], [0.505, 1.07, 0.88]], "colour": "#CFE6F2"}
+       {"name": "changing pad", "surface": "cloth", "shape": "box", "box": [[0.035, 0.265, 0.712], [0.505, 1.07, 0.84]], "colour": "#CFE6F2"},
+       {"name": "changing pad roll west", "surface": "cloth", "shape": "round", "axis": [0, 1, 0], "box": [[0.035, 0.265, 0.82], [0.095, 1.07, 0.88]], "colour": "#CFE6F2"},
+       {"name": "changing pad roll east", "surface": "cloth", "shape": "round", "axis": [0, 1, 0], "box": [[0.445, 0.265, 0.82], [0.505, 1.07, 0.88]], "colour": "#CFE6F2"}
      ]},
     {"name": "window frame and curtains", "tag": "opens", "note": "The game's window frame and curtains, the TV room's, made to fit this smaller window and turned to face north into the room.",
      "source": {"game": [[[-16.15, 7.2, 1.0], [-11.95, 7.85, 3.35]]]},
@@ -41,17 +42,17 @@
        {"name": "moving curtain east", "pieces": true, "cloth": "curtain", "colour": "#F5D76E", "box": [[1.95, 0.1, 0.7], [2.43, 0.15, 2.3]]}]},
     {"name": "xylophone", "tag": "fixed", "behaviour": "xylophone", "note": "The game's toy xylophone on wheels. Its six bars are push buttons that play C to A; the mallet or a thrown thing striking a bar plays it too.", "source": {"game": [[[10.15, -1.9, 3.88], [10.9, -1.45, 4.2]]]}, "fit": {"x": 0.4}, "rot": 180, "at": {"x": 1.3, "y": 0.75},
      "split": [
-       {"name": "moving xylophone bar 1", "pieces": true, "box": [[1.43, 0.6, 0.075], [1.505, 0.9, 0.105]], "button": {"push": [0, 0, -1], "travel": 0.004}},
-       {"name": "moving xylophone bar 2", "pieces": true, "box": [[1.35, 0.6, 0.075], [1.42, 0.9, 0.105]], "button": {"push": [0, 0, -1], "travel": 0.004}},
-       {"name": "moving xylophone bar 3", "pieces": true, "box": [[1.277, 0.6, 0.075], [1.341, 0.9, 0.105]], "button": {"push": [0, 0, -1], "travel": 0.004}},
-       {"name": "moving xylophone bar 4", "pieces": true, "box": [[1.209, 0.6, 0.075], [1.27, 0.9, 0.105]], "button": {"push": [0, 0, -1], "travel": 0.004}},
-       {"name": "moving xylophone bar 5", "pieces": true, "box": [[1.147, 0.6, 0.075], [1.205, 0.9, 0.105]], "button": {"push": [0, 0, -1], "travel": 0.004}},
-       {"name": "moving xylophone bar 6", "pieces": true, "box": [[1.095, 0.6, 0.075], [1.142, 0.9, 0.105]], "button": {"push": [0, 0, -1], "travel": 0.004}}
+       {"name": "moving xylophone bar 1", "surface": "metal", "pieces": true, "box": [[1.43, 0.6, 0.075], [1.505, 0.9, 0.105]], "button": {"push": [0, 0, -1], "travel": 0.004}},
+       {"name": "moving xylophone bar 2", "surface": "metal", "pieces": true, "box": [[1.35, 0.6, 0.075], [1.42, 0.9, 0.105]], "button": {"push": [0, 0, -1], "travel": 0.004}},
+       {"name": "moving xylophone bar 3", "surface": "metal", "pieces": true, "box": [[1.277, 0.6, 0.075], [1.341, 0.9, 0.105]], "button": {"push": [0, 0, -1], "travel": 0.004}},
+       {"name": "moving xylophone bar 4", "surface": "metal", "pieces": true, "box": [[1.209, 0.6, 0.075], [1.27, 0.9, 0.105]], "button": {"push": [0, 0, -1], "travel": 0.004}},
+       {"name": "moving xylophone bar 5", "surface": "metal", "pieces": true, "box": [[1.147, 0.6, 0.075], [1.205, 0.9, 0.105]], "button": {"push": [0, 0, -1], "travel": 0.004}},
+       {"name": "moving xylophone bar 6", "surface": "metal", "pieces": true, "box": [[1.095, 0.6, 0.075], [1.142, 0.9, 0.105]], "button": {"push": [0, 0, -1], "travel": 0.004}}
      ]},
     {"name": "pacifier", "tag": "grabbable", "behaviour": "squeaky", "material": "rubber", "colour": "#D9443F", "note": "The game's pull-toy ring, small and red, is its handle; the shield and the teat are added.", "source": {"game": [[[10.84, 1.39, 3.89], [10.92, 1.47, 3.94]]]}, "fit": {"x": 0.035}, "at": {"x": 0.2, "y": 1.405, "z": {"bottom": 0.716}},
      "add": [
-       {"name": "pacifier shield", "shape": "round", "axis": [0, 0, 1], "box": [[0.177, 1.412, 0.722], [0.223, 1.458, 0.729]], "colour": "#D9443F"},
-       {"name": "pacifier teat", "shape": "ball", "box": [[0.192, 1.427, 0.728], [0.208, 1.443, 0.752]], "colour": "#F2D7A0"}
+       {"name": "pacifier shield", "surface": "plastic", "shape": "round", "axis": [0, 0, 1], "box": [[0.177, 1.412, 0.722], [0.223, 1.458, 0.729]], "colour": "#D9443F"},
+       {"name": "pacifier teat", "surface": "rubber", "shape": "ball", "box": [[0.192, 1.427, 0.728], [0.208, 1.443, 0.752]], "colour": "#F2D7A0"}
      ]},
     {"name": "xylophone mallet", "tag": "grabbable", "material": "wood", "note": "Drawn from sizes: the game's waste bin, made tiny, only says where it goes, and is taken away.", "source": {"game": [[[7.3, -1.5, 3.85], [7.8, -1.0, 4.45]]]}, "fit": {"x": 0.035}, "at": {"x": 1.27, "y": 0.936, "z": "floor"},
      "split": [
@@ -59,7 +60,7 @@
      ],
      "add": [
        {"name": "mallet handle", "shape": "box", "box": [[1.18, 0.93, 0.009], [1.362, 0.942, 0.021]], "colour": "#E8C38A"},
-       {"name": "mallet head", "shape": "ball", "box": [[1.358, 0.921, 0.0], [1.388, 0.951, 0.03]], "colour": "#D9443F"}
+       {"name": "mallet head", "surface": "rubber", "shape": "ball", "box": [[1.358, 0.921, 0.0], [1.388, 0.951, 0.03]], "colour": "#D9443F"}
      ]}
   ],
   "boxes": [
