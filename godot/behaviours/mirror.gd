@@ -193,6 +193,9 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_shared_ink_mat = _make_refl_mat(Color.BLACK, true)
 
 	_build_reflected_avatars()
+	# The shader projects these meshes onto the glass from behind the wall.
+	for reflected: MeshInstance3D in _refl_root.find_children("*", "MeshInstance3D", true, false):
+		reflected.ignore_occlusion_culling = true
 	_build_fog_and_strokes()
 	_update_mirror_plane()
 	_sync_uniforms()
@@ -397,6 +400,7 @@ func _ensure_room_reflection() -> void:
 		if kind in ["sky", "beyond"]:
 			continue
 		var clone := MeshInstance3D.new()
+		clone.ignore_occlusion_culling = true
 		clone.name = "refl_room_" + String(mi.name)
 		_apply_refl_materials(clone, mi, false)
 		_refl_room_root.add_child(clone)

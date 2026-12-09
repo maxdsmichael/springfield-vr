@@ -6,6 +6,7 @@
 class_name House
 extends Node3D
 
+const RoomOccluder := preload("res://lib/room_occluder.gd")
 const GENERATED := "res://generated/"
 const LIGHTS_OFF := Color(0.42, 0.45, 0.6)   # what a room's colours are multiplied by with its lights off by day
 const TIME_PALETTES := {
@@ -75,7 +76,7 @@ func build(app: Node) -> void:
 	spawn_at = Vector3(start.spawn[0], start.spawn[1], start.spawn[2])
 	spawn_yaw = deg_to_rad(start.spawn_yaw)
 	for room: String in ([manifest.gym.room] if gym else manifest.rooms):
-		_load_room(room, app)
+		_load_room(room, app, manifest.get("layout", {}))
 	if not gym:
 		_step_down(manifest.get("layout", {}))
 		_no_skies_in_yards(manifest.get("layout", {}))
@@ -84,7 +85,7 @@ func build(app: Node) -> void:
 	walls.begin(view)
 
 
-func _load_room(room: String, app: Node) -> void:
+func _load_room(room: String, app: Node, layout: Dictionary = {}) -> void:
 	var folder := GENERATED + room + "/"
 	var scene: Node3D = load(folder + "room.glb").instantiate()
 	scene.name = room
@@ -92,6 +93,12 @@ func _load_room(room: String, app: Node) -> void:
 	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		_flatten_materials(mi)
 		_add_collision(mi)
+	if get_viewport().use_xr:
+		var holes := RoomOccluder.openings(layout, room)
+		var occluder := RoomOccluder.build(scene, holes)
+		if occluder:
+			scene.add_child(occluder)
+			get_viewport().use_occlusion_culling = true
 	var ink := _add_ink(scene, folder)
 	_add_lines(scene, folder, "")
 	var nodes := scene.find_children("*", "Node3D", true, false)
