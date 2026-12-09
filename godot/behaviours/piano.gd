@@ -342,11 +342,9 @@ static func sample_for(note: int) -> Array:
 func play(k: int, speed := 0.25) -> void:
 	var note := midi[k]
 	var sample := sample_for(note)
-	var root: int = note - sample[1]
 	var force := clampf(inverse_lerp(SOFT_SPEED, HARD_SPEED, speed), 0.0, 1.0)
-	var layer := "soft" if force < 0.58 else "hard"
-	var loud := lerpf(-20.0, -8.0, force) if layer == "soft" else lerpf(-10.0, -3.0, force)
-	last_note = midi[k]
+	var loud := lerpf(-14.0, -0.5, force)
+	last_note = note
 	var old = _ringing.get(k)
 	if is_instance_valid(old) and old.playing:
 		var fade := (old as Node).create_tween()
@@ -354,13 +352,14 @@ func play(k: int, speed := 0.25) -> void:
 		fade.tween_callback(old.queue_free)
 	var x := (spans[k].x + spans[k].y) / 2.0
 	var pitch := pow(2.0, float(sample[1]) / 12.0)
-	var player := Sounds.play("upright_%d_%s" % [root, layer], _frame * Vector3(x, 0, -depth / 2.0), loud, pitch, _room())
+	var player := Sounds.play(sample[0], _frame * Vector3(x, 0, -depth / 2.0), loud, pitch, _room())
 	if player:
 		player.unit_size = 3.0   # quieter across the room than at the keys
 	_ringing[k] = player
 
 
-# Reserve mix headroom for chords and use the limiter only for unusually large peaks.
+# Dry living-room upright voicing of the Salamander Grand Piano (ScoreMux): subtle top-end cabinet warmth,
+# chord headroom, and a safety peak limiter — zero artificial reverb so SoundWalls handles the house naturally.
 static func _room() -> StringName:
 	if AudioServer.get_bus_index(BUS) >= 0:
 		return BUS
@@ -368,8 +367,12 @@ static func _room() -> StringName:
 	var i := AudioServer.bus_count - 1
 	AudioServer.set_bus_name(i, BUS)
 	AudioServer.set_bus_send(i, &"Master")
+	var warm := AudioEffectLowPassFilter.new()
+	warm.cutoff_hz = 6800.0
+	warm.db = AudioEffectFilter.FILTER_6DB
+	AudioServer.add_bus_effect(i, warm)
 	var trim := AudioEffectAmplify.new()
-	trim.volume_db = -8.0
+	trim.volume_db = -3.5
 	AudioServer.add_bus_effect(i, trim)
 	var limit := AudioEffectHardLimiter.new()
 	limit.ceiling_db = -5.0

@@ -65,12 +65,12 @@ func build(axis: Vector3, pivot: Vector3, solids: Node3D) -> void:
 	body.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	body.center_of_mass = pivot       # a push turns it about its axle, and pulls on nothing else
 	var shape := CollisionShape3D.new()
-	shape.shape = mesh.mesh.create_convex_shape(true, true)
+	shape.shape = mesh.mesh.create_convex_shape()
 	body.add_child(shape)
 	for rider: Node in mesh.get_children():   # parts riding on it ("on" in the spec) are part of it: hands take it and push it by them too
 		if rider is MeshInstance3D:
 			var more := CollisionShape3D.new()
-			more.shape = (rider as MeshInstance3D).mesh.create_convex_shape(true, true)
+			more.shape = (rider as MeshInstance3D).mesh.create_convex_shape()
 			more.transform = (rider as MeshInstance3D).transform
 			body.add_child(more)
 			_box = _box.merge((rider as MeshInstance3D).transform * (rider as MeshInstance3D).mesh.get_aabb())

@@ -188,6 +188,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_build_fog_and_strokes()
 	_update_mirror_plane()
 	_sync_uniforms()
+	_refl_root.visible = false
+	_ensure_room_reflection.call_deferred()
 
 
 func _bootstrap_vcr_if_needed() -> void:

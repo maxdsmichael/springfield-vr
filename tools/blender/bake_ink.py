@@ -136,8 +136,14 @@ def main() -> None:
     inks += [bake([o], o.name, False, out) for o in meshes if own_outline(o)]
     for prop in [o for o in meshes if carrier(o) == o]:   # the prop first: the outline hangs on it
         inks.append(bake([prop] + [o for o in meshes if o != prop and carrier(o) == prop], prop.name, False, out))
-    for o in bpy.context.scene.objects:
-        o.select_set(o in inks)
+    ink_set = set(inks)
+    for o in list(bpy.data.objects):
+        if o not in ink_set:
+            bpy.data.objects.remove(o, do_unlink=True)
+    for o in inks:
+        o.hide_set(False)
+        o.hide_viewport = False
+        o.select_set(True)
     bpy.context.view_layer.objects.active = inks[0]
     bpy.ops.export_scene.gltf(filepath=os.path.join(out, 'ink.glb'), export_format='GLB', use_selection=True,
                               export_texcoords=False, export_materials='NONE', export_yup=True)

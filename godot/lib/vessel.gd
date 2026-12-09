@@ -188,6 +188,8 @@ func add(litres: float, colour := Water.COLOUR) -> void:
 	if after > 0.0001 and added > 0.0:
 		set_liquid(liquid.lerp(colour, clampf(added / after, 0.0, 1.0)))
 	water = after
+	if is_inside_tree() and _surface != null:
+		_process(0.0)
 
 
 # The middle of its water's surface, in the world.
@@ -203,6 +205,8 @@ func tidy() -> void:
 	for i in 3:
 		_drops[i] = Vector4(0, 0, 99, 0)
 	set_liquid(Water.COLOUR)
+	if _surface != null:
+		_surface.visible = false
 
 
 func _update_slosh(dt: float) -> void:

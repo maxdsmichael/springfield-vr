@@ -24,7 +24,7 @@ The TV stands against the west wall, facing east, with the couch on the east sid
 
 ## Props
 
-All from the game except the couch, which is [AiCherry's sofa](https://sketchfab.com/3d-models/30b0f334fc47410586018026ec1d2c49) (CC BY 4.0): it matches the show (round back, three buttons, three cushions) and is painted the style guide's brown.
+All from the game except the couch (`models/sofa.glb`, CC0-1.0, built by `tools/blender/make_sofa.py`): it matches the show (round back, three buttons, three cushions) in 2,032 triangles and is painted the style guide's brown.
 
 | Prop | Real size | Tag |
 |---|---|---|

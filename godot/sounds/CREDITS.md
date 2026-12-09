@@ -137,11 +137,9 @@ These sources are [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The
 | `break_glass_1.ogg`, `break_glass_2.ogg`, `break_glass_3.ogg` | [Glass Bottle Breaking](https://freesound.org/people/IENBA/sounds/607910/) by the IENBA Animation and Video Games class of 2021 |
 | `picture_knock_1.ogg`, `picture_knock_2.ogg`, `picture_knock_3.ogg`, `land_glass_1.ogg`, `land_glass_2.ogg`, `land_glass_3.ogg`, `record_lid_down.ogg`, `needle_drop.ogg` | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds). The lid and stylus use quiet recorded stand-ins. |
 
-The playable piano uses [Upright Piano KW, 2022-02-21](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html) by Gonzalo and Roberto of FreePats, a CC0 recording of a Kawai upright. The `upright_<MIDI note>_soft.ogg` and `upright_<MIDI note>_hard.ogg` files are 30 notes sampled at two strengths. Where a layer records a neighboring note, the preparation script transposes that sample to the required root. It trims the lead-in and tail, mixes to mono, sets peak headroom, and encodes Ogg Vorbis.
+## Salamander Grand Piano (ScoreMux)
 
-## Legacy Salamander piano files
-
-The 30 `piano_*.ogg` notes are legacy recordings. The lid sound recipe uses three of their tails. They come from the [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, a Yamaha C5 grand recorded note by note. The [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) licence text is in [salamander-license.txt](salamander-license.txt).
+The playable living-room piano's 30 `piano_*.ogg` notes (and the three low-note tails in the lid-slam recipe) come from the [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, a Yamaha C5 grand recorded note by note. The [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) licence text is in [salamander-license.txt](salamander-license.txt).
 
 How it got here:
 

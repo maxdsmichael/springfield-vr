@@ -88,12 +88,12 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 		_add_hollow_container_shapes(b, mesh, size, info)
 	else:
 		var shape := CollisionShape3D.new()
-		shape.shape = mesh.mesh.create_convex_shape(true, true)
+		shape.shape = mesh.mesh.create_convex_shape()
 		b.add_child(shape)
 	for part: Node in mesh.get_children():   # its plain parts are fixed to it (a decanter's stopper): a hand takes it by them too
 		if part is MeshInstance3D and part.get_meta("extras", {}).get("tag", "") == "fixed":
 			var more := CollisionShape3D.new()
-			more.shape = (part as MeshInstance3D).mesh.create_convex_shape(true, true)
+			more.shape = (part as MeshInstance3D).mesh.create_convex_shape()
 			more.transform = part.transform
 			b.add_child(more)
 			size = size.merge(part.transform * (part as MeshInstance3D).mesh.get_aabb())
@@ -457,7 +457,11 @@ func _on_released(c: XRController3D) -> void:
 	for other in body.get_colliding_bodies():   # let go lying in a drawer
 		if _lie_in(other):
 			return
-	_sit_down()   # or set down on a seat: a pot on a burner
+	if _sit_down():   # or set down on a seat: a pot on a burner
+		return
+	# Prevent a vertical thin rod (like a screwdriver) dropped with synthetic zero angular velocity from balancing on its point.
+	if box.size.y > maxf(box.size.x, box.size.z) * 3.5 and absf(body.global_basis.y.normalized().y) > 0.92 and body.angular_velocity.length_squared() < 0.04:
+		body.angular_velocity += Vector3(0.35, 0.0, 0.22)
 
 
 func _on_hit(_by: Node3D, _at: Vector3, how_fast: float) -> void:

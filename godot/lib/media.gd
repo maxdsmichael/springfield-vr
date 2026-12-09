@@ -15,14 +15,39 @@ static func detail(message: String) -> void:
 		print(message)
 
 
-# "episodes", "music", or a clips folder like "clips/tv-room/phone". Starting with "-- --media <folder>" looks
-# in that folder instead (tests do).
+# "episodes", "music", "vhs", or a clips folder like "clips/tv-room/phone". Starting with "-- --media <folder>" looks
+# in that folder instead (tests do). On PC builds, a "./media/" folder beside the executable takes precedence over
+# hidden %APPDATA% userdata so players can drag-and-drop files straight in.
 static func folder(kind: String) -> String:
 	var args := OS.get_cmdline_user_args()
 	if "--media" in args:
 		return args[args.find("--media") + 1] + "/" + kind
 	var quest := QUEST_DIR + kind
-	return quest if DirAccess.dir_exists_absolute(quest) else OS.get_user_data_dir() + "/" + kind
+	if DirAccess.dir_exists_absolute(quest):
+		return quest
+	if not OS.has_feature("editor"):
+		var beside_exe := OS.get_executable_path().get_base_dir() + "/media/" + kind
+		if DirAccess.dir_exists_absolute(beside_exe):
+			return beside_exe
+	return OS.get_user_data_dir() + "/" + kind
+
+
+# Hot-mounts an optional user-built `house.pck` resource overlay (so an already-installed Quest APK or PC EXE can
+# load local room assets without rebuilding/re-signing) and ensures drop-in media subfolders exist after first boot.
+static func mount_optional_packs() -> void:
+	for pck: String in [
+		QUEST_DIR + "house.pck",
+		OS.get_executable_path().get_base_dir() + "/house.pck",
+		OS.get_user_data_dir() + "/house.pck",
+	]:
+		if FileAccess.file_exists(pck):
+			ProjectSettings.load_resource_pack(pck, true)
+			break
+	var root := QUEST_DIR if DirAccess.dir_exists_absolute(QUEST_DIR) else (OS.get_user_data_dir() + "/")
+	if DirAccess.dir_exists_absolute(root):
+		for sub: String in ["episodes", "music", "vhs"]:
+			if not DirAccess.dir_exists_absolute(root + sub):
+				DirAccess.make_dir_recursive_absolute(root + sub)
 
 
 # A picture from your own files, or null if it isn't there.

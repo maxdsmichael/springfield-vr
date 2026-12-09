@@ -17,6 +17,7 @@ const CYCLE_SECONDS := 900.0   # 15-minute full 24-hour day/night loop when Time
 
 signal lit(room: Node3D, on: bool)   # a room's lights went off or on (light()): its switches and ceiling lamps follow
 signal time_set                      # a clock was set (set_time()): every clock shows the new time at once
+signal finished_loading              # every room, portal and sound wall is in place
 
 var spawn_at := Vector3.ZERO
 var spawn_yaw := 0.0
@@ -54,6 +55,8 @@ func _init() -> void:
 
 # `app` is main.gd: behaviours read the player's hands and head from it.
 func build(app: Node) -> void:
+	var boot_ms := Time.get_ticks_msec()
+	Media.mount_optional_packs()
 	_solids = Node3D.new()
 	_solids.name = "Solids"
 	add_child(_solids)
@@ -70,18 +73,66 @@ func build(app: Node) -> void:
 	# or put a file called "gym" in the app's folder on the headset (like the TV's "autostart").
 	var gym: bool = manifest.has("gym") and ("--gym" in OS.get_cmdline_user_args() or FileAccess.file_exists(Media.QUEST_DIR + "gym"))
 	var start: Dictionary = manifest.gym if gym else manifest
-	for yard_name: String in manifest.get("layout", {}).get("yards", {}).keys():
+	var layout: Dictionary = manifest.get("layout", {})
+	for yard_name: String in layout.get("yards", {}).keys():
 		_yards[yard_name] = true
 	spawn_at = Vector3(start.spawn[0], start.spawn[1], start.spawn[2])
 	spawn_yaw = deg_to_rad(start.spawn_yaw)
-	for room: String in ([manifest.gym.room] if gym else manifest.rooms):
+	var all_rooms: Array = [manifest.gym.room] if gym else manifest.rooms
+	for room: String in all_rooms:
 		_load_room(room, app)
+	_finalize_house(app, layout, gym)
+	print("HOUSE built (%d rooms) in %d ms" % [all_rooms.size(), Time.get_ticks_msec() - boot_ms])
+
+
+func _finalize_house(app: Node, layout: Dictionary, gym: bool) -> void:
 	if not gym:
-		_step_down(manifest.get("layout", {}))
-		_no_skies_in_yards(manifest.get("layout", {}))
+		_step_down(layout)
+		_no_skies_in_yards(layout)
 	_ground()
-	view.begin({} if gym else manifest.get("layout", {}), app)
+	view.begin({} if gym else layout, app)
 	walls.begin(view)
+	_prewarm_shaders()
+	finished_loading.emit()
+
+
+# Pre-compiles dynamic gl_compatibility shaders (water streams/surfaces/puddles, scorch marks, Homer's fireball,
+# and mirror glass/fog) on frame 1 under the spawn fade-in so Quest 3 Adreno GPUs never stutter on first use.
+func _prewarm_shaders() -> void:
+	if DisplayServer.get_name() == "headless" or "--shot" in OS.get_cmdline_user_args():
+		return
+	var rig := Node3D.new()
+	rig.name = "ShaderWarmup"
+	rig.position = spawn_at + Vector3(0.0, 1.55, 0.0) - Vector3(sin(spawn_yaw), 0.0, cos(spawn_yaw)) * 0.25
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.0002, 0.0002)
+	var codes: Array[String] = [Water.STREAKS, Water.SURFACE_SHADER, Water.PUDDLE_SHADER, Fire.MARK_SHADER]
+	var mirror_script: GDScript = load("res://behaviours/mirror.gd")
+	if mirror_script != null:
+		codes.append(mirror_script.REFLECT_SHADER)
+		codes.append(mirror_script.FOG_SHADER)
+	var shaders: Array[Shader] = []
+	for code: String in codes:
+		var sh := Shader.new()
+		sh.code = code
+		shaders.append(sh)
+	if ResourceLoader.exists("res://shaders/fireball.gdshader"):
+		shaders.append(load("res://shaders/fireball.gdshader"))
+	for sh: Shader in shaders:
+		if sh == null:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		var sm := ShaderMaterial.new()
+		sm.shader = sh
+		mi.material_override = sm
+		mi.extra_cull_margin = 50.0
+		rig.add_child(mi)
+	add_child(rig)
+	get_tree().create_timer(0.15).timeout.connect(func():
+		if is_instance_valid(rig):
+			rig.queue_free()
+	)
 
 
 func _load_room(room: String, app: Node) -> void:
@@ -285,16 +336,21 @@ func _add_collision(mi: MeshInstance3D) -> void:
 				var corner := mi.global_transform * c[i]
 				well = well.expand(Vector2(corner.x, corner.z))
 			_wells.append(well)
+	var exact_faces := PackedVector3Array()
 	if info.get("closed", false):   # a shut box: a hand that got inside its hollow shell would be trapped there
 		_static_body(mi, Layers.HAND_WORLD, true).add_child(_box(mi))
 	else:
-		var exact := mi.mesh.create_trimesh_shape()
+		exact_faces = mi.mesh.get_faces()
+		var exact := ConcavePolygonShape3D.new()
 		exact.backface_collision = true
+		exact.set_faces(exact_faces)
 		_static_body(mi, Layers.HAND_WORLD, true).add_child(_shape(exact))
 	if kind == "part" or kind == "trim" or not info.get("solid", true):
 		return
 	if kind in ["wall", "floor", "ceiling", "beyond"]:
-		_static_body(mi, Layers.WORLD, true).add_child(_shape(mi.mesh.create_trimesh_shape()))
+		var world_shape := ConcavePolygonShape3D.new()
+		world_shape.set_faces(exact_faces if not exact_faces.is_empty() else mi.mesh.get_faces())
+		_static_body(mi, Layers.WORLD, true).add_child(_shape(world_shape))
 	else:
 		_static_body(mi, Layers.FURNITURE, true).add_child(_box(mi))
 

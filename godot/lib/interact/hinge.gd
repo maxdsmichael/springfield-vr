@@ -178,7 +178,7 @@ func _add_riders(mesh: MeshInstance3D) -> void:
 		if _box.grow(0.01).encloses(at * piece.mesh.get_aabb()):
 			continue
 		var shape := CollisionShape3D.new()
-		shape.shape = piece.mesh.create_convex_shape(true, true)
+		shape.shape = piece.mesh.create_convex_shape()
 		shape.transform = at
 		body.add_child(shape)
 

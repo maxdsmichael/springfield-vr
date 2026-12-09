@@ -36,8 +36,7 @@ func _piano(t: Node) -> void:
 	var silent := []
 	for note: int in piano.midi:
 		var s: Array = piano.sample_for(note)
-		var root: int = note - s[1]
-		if absi(s[1]) > 1 or Sounds.stream("upright_%d_soft" % root) == null or Sounds.stream("upright_%d_hard" % root) == null:
+		if absi(s[1]) > 1 or Sounds.stream(s[0]) == null:
 			silent.append(note)
 	t.check("every key's note loads and is pitched a semitone at most (%d not)" % silent.size(), silent.is_empty())
 	t.check("middle C plays the recorded middle C as it is, and C sharp it a semitone up",

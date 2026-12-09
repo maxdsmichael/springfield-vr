@@ -214,66 +214,6 @@ The table covers every .ogg and .wav in godot/sounds. The [resource index](../go
 | `toy_chest_creak.wav` | Keep. Previously credited recording or layered recording. |
 | `toy_chest_thud.wav` | Keep. Previously credited recording or layered recording. |
 | `tv_static.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
-| `upright_102_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_102_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_105_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_105_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_108_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_108_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_21_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_21_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_24_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_24_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_27_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_27_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_30_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_30_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_33_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_33_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_36_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_36_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_39_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_39_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_42_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_42_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_45_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_45_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_48_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_48_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_51_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_51_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_54_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_54_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_57_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_57_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_60_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_60_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_63_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_63_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_66_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_66_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_69_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_69_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_72_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_72_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_75_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_75_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_78_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_78_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_81_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_81_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_84_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_84_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_87_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_87_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_90_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_90_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_93_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_93_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_96_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_96_soft.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_99_hard.ogg` | Keep. Playable CC0 upright piano layer. |
-| `upright_99_soft.ogg` | Keep. Playable CC0 upright piano layer. |
 | `vcr_eject.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `vcr_insert.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `vcr_latch.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
