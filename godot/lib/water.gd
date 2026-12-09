@@ -299,9 +299,10 @@ func _ready() -> void:
 	_sound = AudioStreamPlayer3D.new()
 	_sound.stream = Sounds.looping("water_run")
 	_sound.unit_size = 1.5
-	for made: Node3D in [_column, _sheet_column, _runoff_column, _splash, _runoff_splash, _sound]:
+	for made: Node3D in [_column, _sheet_column, _runoff_column, _splash, _runoff_splash]:
 		made.top_level = true
 		add_child(made)
+	add_child(_sound)   # the idle emitter follows its spout
 	visibility_changed.connect(_update_running)
 	_update_running()
 
@@ -318,6 +319,7 @@ func _update_running() -> void:
 		_runoff_splash.emitting = false
 		if _sound.playing:
 			_sound.stop()
+		_sound.position = Vector3.ZERO
 
 
 func _make_particles(drop: SphereMesh, count: int) -> CPUParticles3D:
@@ -458,11 +460,19 @@ func _deliver_water(drop_from: Vector3, hit: Dictionary, dt: float, share := 1.0
 	return end
 
 
+# Start on the landing spot's acoustic path on the first mixer frame.
+func _sound_at(point: Vector3) -> void:
+	_sound.global_position = point
+	if not _sound.playing and _sound.stream:
+		var walls := get_tree().get_first_node_in_group(SoundWalls.GROUP) as SoundWalls
+		if walls:
+			walls.place(_sound)
+		_sound.play()
+
+
 func _physics_process(dt: float) -> void:
 	if flow <= 0.0 or not is_visible_in_tree():
 		return
-	if not _sound.playing and _sound.stream:
-		_sound.play()
 	var top := global_position
 	var thick := lerpf(THIN, THICK, minf(flow, 1.0))
 
@@ -505,7 +515,7 @@ func _physics_process(dt: float) -> void:
 		_runoff_splash.global_position = land_end
 		_runoff_splash.emitting = true
 
-		_sound.global_position = hit_pt
+		_sound_at(hit_pt)
 		_sound.volume_db = linear_to_db(lerpf(0.38, 1.0, minf(flow, 1.0)))
 		return
 
@@ -521,7 +531,7 @@ func _physics_process(dt: float) -> void:
 	_place_segment(_column, top, end, thick)
 	_splash.global_position = end
 	_splash.emitting = true
-	_sound.global_position = end
+	_sound_at(end)
 	_sound.volume_db = linear_to_db(lerpf(0.3, 1.0, minf(flow, 1.0)))
 
 

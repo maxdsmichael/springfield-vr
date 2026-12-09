@@ -204,7 +204,14 @@ func _shell_boundaries() -> void:
 	print("SHELL OPENINGS ", apertures.size(), " declared openings; obstructions ", blocked)
 	t.check("the fixed shell leaves each declared passage and window open", blocked.is_empty())
 
-	var living := await _sound("living-room")
+	var fireplace: Node = t._behaviour("fireplace")
+	var living: AudioStreamPlayer3D = fireplace._crackle
+	t.check("the fireplace crackles at its coals in the living room", walls.room_of(living.global_position) == "living-room" and living.global_position.is_equal_approx(fireplace.coals_world()))
+	for tap: Node in t.app.house.behaviours:
+		if tap.has_method("_set_flow") and tap.get("water") is Water:
+			var water: Water = tap.water
+			if water.flow == 0.0:
+				t.check("an idle tap keeps its emitter at the spout", water._sound.global_position.is_equal_approx(water.global_position))
 	var upper: AABB = view.rooms["parents-bedroom"]
 	# Four centimetres above the upstairs floor was also inside the lower room's visual margin.
 	camera.global_position = Vector3(upper.get_center().x, upper.position.y + 0.04, upper.get_center().z)

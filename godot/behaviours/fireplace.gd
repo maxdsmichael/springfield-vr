@@ -10,7 +10,7 @@
 # - Singes hands held in the flames and scorches flammable props tossed into the hearth.
 extends Node3D
 
-const HEARTH_ROOM_POS := Vector3(0.30, 0.11, -2.38)   # room x=0.30, y=2.38, z=0.11 in room-local Godot space
+const COALS_FROM_TOOLS := Vector3(0.08, 0.11, 1.0)   # the firebox relative to the fixed tool stand
 const IGNITION_FUEL := 0.01
 
 var app: Node
@@ -49,8 +49,7 @@ func setup(p: Node3D, main: Node) -> void:
 	_crackle.unit_size = 1.5
 	_crackle.max_distance = 9.0
 	_crackle.volume_db = -6.0
-	add_child(_crackle)
-	_crackle.global_position = coals_world()
+	_hearth_root.add_child(_crackle)
 
 	# Wake slowly every quarter-second via lightweight process check only when a fire source exists,
 	# or wake immediately when lighter fluid is added or fire sources enter the tree:
@@ -60,11 +59,8 @@ func setup(p: Node3D, main: Node) -> void:
 func _build_hearth_logs() -> void:
 	_hearth_root = Node3D.new()
 	_hearth_root.name = "HearthLogs"
-	add_child(_hearth_root)
-	if room != null:
-		_hearth_root.global_position = room.to_global(HEARTH_ROOM_POS)
-	else:
-		_hearth_root.global_position = prop.global_position + Vector3(0.08, 0.11, 1.0)
+	prop.add_child(_hearth_root)
+	_hearth_root.position = COALS_FROM_TOOLS
 
 	_log_mat = StandardMaterial3D.new()
 	_log_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -133,7 +129,6 @@ func ignite() -> void:
 	for fl in _flames:
 		fl.visible = true
 	Sounds.play("stove_ignite", coals_world(), -4.0, 0.92)
-	_crackle.global_position = coals_world()
 	if not _crackle.playing:
 		_crackle.play()
 	_update_glow()

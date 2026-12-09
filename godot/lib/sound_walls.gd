@@ -65,7 +65,7 @@ var _in_room := []  # emitters by room, so walking only tests local sources
 var _local_room := -1
 var _next_local := 0
 
-var on := false             # false: no layout (or the test room), so sounds are only given their reach
+var on := false             # a standalone room needs only its own shell
 var view: RoomView
 var cost_us := 0            # microseconds this took last frame (sounds starting, and the frame's own work)
 var slowest_us := 0         # the most it took in a frame since the log last read it (main.gd sets it back to 0)
@@ -113,9 +113,9 @@ class EmitterPosition extends Node3D:
 # through its room's walls.
 func begin(the_view: RoomView) -> void:
 	view = the_view
-	on = view.on
+	on = view.on or shells.size() == 1
 	if on:
-		for room: String in view.rooms:
+		for room: String in (view.rooms.keys() if view.on else shells.keys()):
 			_number[room] = _names.size()
 			_names.append(room)
 			_in_room.append([])
@@ -328,6 +328,8 @@ func _ears_now() -> Array:
 		return _ears
 	_head = camera.global_position
 	var room := room_of(_head)
+	if view.rooms.is_empty():   # standalone scene, with no room-to-room visibility graph
+		return [room]
 	if view.depth_in(room, _head) >= 0.0:
 		return [room]
 	# Only a real passage extends the interior through the thickness of a wall.
@@ -456,7 +458,10 @@ func _added(node: Node) -> void:
 
 # One-shots already know their point and bus, so the very first sample can go through the right room.
 func place(player: AudioStreamPlayer3D) -> void:
-	_join(player)
+	if _at.has(player):
+		_source_moved(player, player.global_position)
+	else:
+		_join(player)
 
 
 func _join(p) -> void:
@@ -533,6 +538,8 @@ func _local_path(p: AudioStreamPlayer3D, source: Source, force := false) -> void
 # An ear and an emitter use the same physical room boundary. The renderer's
 # expanded visibility boxes may overlap through a closed wall or an entire slab.
 func room_of(point: Vector3) -> String:
+	if _names.size() == 1:
+		return _names[0]
 	var found := ""
 	var deepest := -INF
 	for room: String in view.rooms:
