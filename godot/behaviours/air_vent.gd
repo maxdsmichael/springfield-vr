@@ -7,8 +7,8 @@
 extends Node3D
 
 const SCREW_OFFSETS := [Vector3(-0.0165, 0.0505, -0.126), Vector3(-0.0165, 0.0505, 0.126)]
-const UNSCREW_TIME := 0.42
-const TOOL_REACH := 0.085
+const UNSCREW_TIME := 0.35
+const TOOL_REACH := 0.088
 
 var app: Node
 var prop: MeshInstance3D

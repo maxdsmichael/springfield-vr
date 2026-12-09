@@ -3,16 +3,20 @@
 #
 # Put a hand under a running tap, hose or pouring bottle and the stream hits your skin, flares a splash
 # crown off your palm, patters softly in your controller's TruTouch haptics, washes soot off a singed hand,
-# sheets downhill across your tilted palm/fingers, and cascades off your low fingertips as a diverted stream
-# into whatever mug, basin or floor your tilted hand directs it toward.
+# sheets downhill across your tilted palm/fingers (using the true 3D knuckle plane normal!), and cascades
+# off your low fingertips into whatever mug, basin or floor your tilted hand directs it toward.
+# Puddles on elevated tables, counters, workbenches or car hoods probe 8 directional cliff radii so they
+# never hang in mid-air—instead clamping cleanly to the lip and spilling over the nearest edge as a live
+# waterfall onto the floor below!
 class_name Water
 extends Node3D
 
 const COLOUR := Color("#bfe8fb")   # paler than the kitchen counter, so a pool reads as water
 const AMBER := Color("#e6a124")    # golden malt beverage
-const FULL := 0.15                 # litres a second at flow 1
+const COFFEE := Color("#1e1008")   # dark roast coffee
+const FULL := 0.28                 # litres a second at flow 1 (a mug fills in ~1.8 s, a pot proportionally)
 const THIN := 0.003                # metres: the stream's radius at a trickle...
-const THICK := 0.008               # ...and full on
+const THICK := 0.0085              # ...and full on
 const FALLS := 4.0                 # metres: as far down as it looks for something to land on
 const PUDDLES := "puddles"
 
@@ -21,8 +25,10 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform vec3 water : source_color;
 void fragment() {
-	float streak = step(0.68, fract(UV.x * 3.0 + sin(UV.y * 12.0 - TIME * 16.0) * 0.1));
-	ALBEDO = mix(water, vec3(1.0), streak * 0.58);
+	float wave = sin(UV.y * 16.0 - TIME * 18.0) * 0.09;
+	float streak = step(0.66, fract(UV.x * 3.0 + wave));
+	float core = smoothstep(0.45, 0.05, abs(UV.x - 0.5));
+	ALBEDO = mix(water, vec3(1.0), clamp(streak * 0.55 + core * 0.18, 0.0, 0.78));
 }
 """
 
@@ -32,16 +38,54 @@ render_mode unshaded, cull_disabled;
 uniform vec3 water : source_color = vec3(0.75, 0.91, 0.98);
 uniform float ripple = 0.0;
 uniform float round_shape = 1.0;
+uniform vec4 drop_0 = vec4(0.0, 0.0, 99.0, 0.0);
+uniform vec4 drop_1 = vec4(0.0, 0.0, 99.0, 0.0);
+uniform vec4 drop_2 = vec4(0.0, 0.0, 99.0, 0.0);
+
+float caustic_cell(vec2 q) {
+	vec2 i = floor(q);
+	vec2 f = fract(q);
+	float d = 1.5;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			vec2 h = fract(sin(vec2(dot(i + g, vec2(127.1, 311.7)), dot(i + g, vec2(269.5, 183.3)))) * 43758.5453);
+			vec2 o = 0.5 + 0.36 * sin(TIME * 2.2 + 6.2831 * h);
+			d = min(d, length(g + o - f));
+		}
+	}
+	return smoothstep(0.42, 0.58, d);
+}
+
+float impact_ring(vec2 p, vec4 drop) {
+	if (drop.w <= 0.005 || drop.z > 1.35) {
+		return 0.0;
+	}
+	float dist = length(p - drop.xy);
+	float front = drop.z * 1.35;
+	float band = exp(-abs(dist - front) * 9.0);
+	float wave = step(0.45, sin((dist - front) * 34.0));
+	float fade = (1.0 - clamp(drop.z / 1.35, 0.0, 1.0)) * drop.w;
+	return band * (0.45 + 0.55 * wave) * fade;
+}
+
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float edge = mix(max(abs(p.x), abs(p.y)), length(p), round_shape);
 	if (round_shape > 0.5 && edge > 1.0) {
 		discard;
 	}
-	float rim = smoothstep(0.84, 0.98, edge);
-	float rings = ripple * step(0.72, sin(length(p) * 20.0 - TIME * 11.0)) * (1.0 - smoothstep(0.15, 0.9, edge));
-	vec3 foam = mix(water, vec3(1.0), 0.62);
-	ALBEDO = mix(water, foam, clamp(rim * 0.75 + rings * 0.45, 0.0, 1.0));
+	float rim = smoothstep(0.84, 0.985, edge);
+	float caust = caustic_cell(p * 2.8 + vec2(TIME * 0.14, -TIME * 0.11)) * 0.18;
+	float rings = impact_ring(p, drop_0) + impact_ring(p, drop_1) + impact_ring(p, drop_2);
+	if (rings < 0.02 && ripple > 0.01) {
+		rings = ripple * step(0.72, sin(length(p) * 20.0 - TIME * 11.0)) * (1.0 - smoothstep(0.15, 0.92, edge));
+	}
+	rings *= (1.0 - smoothstep(0.78, 0.99, edge));
+	vec3 deep_tint = water * 0.94;
+	vec3 foam = mix(water, vec3(1.0), 0.72);
+	float bright = clamp(caust + rim * 0.78 + rings * 0.68, 0.0, 1.0);
+	ALBEDO = mix(deep_tint, foam, bright);
 }
 """
 
@@ -51,20 +95,49 @@ render_mode unshaded, cull_disabled;
 uniform vec3 water : source_color = vec3(0.75, 0.91, 0.98);
 uniform float seed = 1.0;
 uniform float wet = 1.0;
+uniform vec4 cliff_a = vec4(2.0, 2.0, 2.0, 2.0);
+uniform vec4 cliff_b = vec4(2.0, 2.0, 2.0, 2.0);
+
+float octant_val(int idx) {
+	int k = idx & 7;
+	if (k == 0) return cliff_a.x;
+	if (k == 1) return cliff_a.y;
+	if (k == 2) return cliff_a.z;
+	if (k == 3) return cliff_a.w;
+	if (k == 4) return cliff_b.x;
+	if (k == 5) return cliff_b.y;
+	if (k == 6) return cliff_b.z;
+	return cliff_b.w;
+}
+
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float a = atan(p.y, p.x);
-	float lobe = 0.84 + 0.10 * sin(a * 3.0 + seed) + 0.06 * cos(a * 5.0 - seed * 1.7) + 0.03 * sin(a * 7.0 + seed * 2.3);
-	if (r > lobe) {
+	float a_pos = mod(a + 6.2831853, 6.2831853);
+	float oct_f = a_pos / 0.78539816;
+	int i0 = int(floor(oct_f));
+	float a0 = float(i0) * 0.78539816;
+	float a1 = a0 + 0.78539816;
+	vec2 q0 = vec2(cos(a0), sin(a0)) * (octant_val(i0) * 0.91);
+	vec2 q1 = vec2(cos(a1), sin(a1)) * (octant_val(i0 + 1) * 0.91);
+	vec2 n_chord = vec2(q1.y - q0.y, q0.x - q1.x);
+	vec2 dir_p = (r > 0.0001) ? (p / r) : vec2(1.0, 0.0);
+	float denom_c = dot(dir_p, n_chord);
+	float cliff_lim = (abs(denom_c) > 0.0001) ? abs(dot(q0, n_chord) / denom_c) : min(octant_val(i0), octant_val(i0 + 1)) * 0.88;
+
+	float organic = 0.84 + 0.10 * sin(a * 3.0 + seed) + 0.06 * cos(a * 5.0 - seed * 1.7) + 0.03 * sin(a * 7.0 + seed * 2.3);
+	float lobe = min(organic, cliff_lim);
+	if (r > lobe || lobe < 0.04) {
 		discard;
 	}
 	float norm_r = r / max(lobe, 0.001);
-	float highlight = step(0.86, norm_r) * 0.55;
-	float outline = step(0.955, norm_r);
-	vec3 body = mix(water, vec3(1.0), highlight);
-	vec3 rim_ink = mix(water * 0.62, vec3(0.10, 0.063, 0.063), 0.35 * wet);
-	ALBEDO = mix(body, rim_ink, outline * 0.65);
+	float shimmer = step(0.62, sin(p.x * 9.0 + seed) * cos(p.y * 9.0 - seed * 0.7 + TIME * 1.4)) * 0.14;
+	float highlight = step(0.84, norm_r) * 0.56 + shimmer * (1.0 - norm_r);
+	float outline = step(0.945, norm_r);
+	vec3 body = mix(water, vec3(1.0), clamp(highlight, 0.0, 0.75));
+	vec3 rim_ink = mix(water * 0.56, vec3(0.10, 0.063, 0.063), 0.42 * wet);
+	ALBEDO = mix(body, rim_ink, outline * 0.70);
 }
 """
 
@@ -137,7 +210,7 @@ static func place_puddle(scene_root: Node, at: Vector3, litres: float, colour :=
 	if tree:
 		for puddle: Puddle in tree.get_nodes_in_group(PUDDLES):
 			var away := puddle.global_position - at
-			if absf(away.y) < 0.03 and Vector2(away.x, away.z).length() < maxf(0.14, maxf(puddle.scale.x, puddle.scale.z) * 1.15):
+			if absf(away.y) < 0.035 and Vector2(away.x, away.z).length() < maxf(0.14, maxf(puddle.scale.x, puddle.scale.z) * 1.15):
 				var total := maxf(puddle.water + litres, 0.0001)
 				puddle.set_colour(puddle.colour.lerp(colour, clampf(litres / total, 0.0, 1.0)))
 				puddle.water += litres
@@ -155,6 +228,7 @@ static func place_puddle(scene_root: Node, at: Vector3, litres: float, colour :=
 	made.add_to_group(PUDDLES)
 	scene_root.add_child(made)
 	made.global_position = at + Vector3(0, 0.0025, 0)
+	made.probe_cliffs()
 	made.clamp_and_update(0.0)
 	return made
 
@@ -163,18 +237,16 @@ static func _collider_top_bounds(collider: Object, at: Vector3) -> Rect2:
 	if not collider is CollisionObject3D:
 		return Rect2()
 	var co := collider as CollisionObject3D
-	if co.collision_layer & Layers.WORLD:
-		return Rect2()
 	var merged := AABB()
 	var any := false
 	for child in co.get_children():
 		if child is CollisionShape3D and child.shape is BoxShape3D:
 			var sz: Vector3 = (child.shape as BoxShape3D).size
 			var world_box: AABB = (child as CollisionShape3D).global_transform * AABB(-sz * 0.5, sz)
-			if world_box.end.y - world_box.position.y > 0.01 and absf(world_box.end.y - at.y) < 0.06:
+			if world_box.end.y - world_box.position.y > 0.01 and absf(world_box.end.y - at.y) < 0.06 and world_box.size.x <= 5.5 and world_box.size.z <= 5.5:
 				merged = world_box if not any else merged.merge(world_box)
 				any = true
-	if not any or merged.size.x > 6.0 or merged.size.z > 6.0:
+	if not any or merged.size.x > 5.5 or merged.size.z > 5.5:
 		return Rect2()
 	return Rect2(Vector2(merged.position.x, merged.position.z), Vector2(merged.size.x, merged.size.z))
 
@@ -265,6 +337,26 @@ func _place_segment(mi: MeshInstance3D, a: Vector3, b: Vector3, radius: float) -
 	mi.global_transform = Transform3D(basis, (a + b) * 0.5)
 
 
+static func _true_palm_plane_normal(c: XRController3D, frame: Node3D) -> Vector3:
+	# Compute the exact geometric normal of the flat hand triangle (Wrist -> Index knuckle x Wrist -> Ring knuckle)
+	# so rolling your palm left ALWAYS deflects water left and rolling right ALWAYS deflects water right!
+	var skel := Hands.skeleton(c)
+	if skel != null:
+		var bw := Hands.bone_index(skel, "Wrist")
+		var bi := Hands.bone_index(skel, "Index_Proximal")
+		var br := Hands.bone_index(skel, "Ring_Proximal")
+		if bw >= 0 and bi >= 0 and br >= 0:
+			var pw := skel.global_transform * skel.get_bone_global_pose(bw).origin
+			var pi := skel.global_transform * skel.get_bone_global_pose(bi).origin
+			var pr := skel.global_transform * skel.get_bone_global_pose(br).origin
+			var tri_n := (pi - pw).cross(pr - pw)
+			if tri_n.length_squared() > 1e-7:
+				tri_n = tri_n.normalized()
+				return tri_n if tri_n.y >= 0.0 else -tri_n
+	var fallback := frame.global_basis.y.normalized()
+	return fallback if fallback.y >= 0.0 else -fallback
+
+
 # Checks whether either VR hand intercepts the vertical stream between `top` and `floor_y`.
 # Returns Dictionary {hand, seen, hit_pt, spill_from, spill_xz, splash_dir} or empty {}.
 func _check_hand_interception(top: Vector3, floor_y: float) -> Dictionary:
@@ -293,24 +385,24 @@ func _check_hand_interception(top: Vector3, floor_y: float) -> Dictionary:
 				continue
 			if Vector2(pt.x - top.x, pt.z - top.z).length() <= rad and pt.y > best_y:
 				best_y = pt.y
-				# Upward-facing normal of the hand's flat palm/back plane:
-				var hand_n := frame.global_basis.y.normalized()
-				if hand_n.y < 0.0:
-					hand_n = -hand_n
+				var hand_n := _true_palm_plane_normal(c, frame)
 				var downhill := Vector3.DOWN - hand_n * Vector3.DOWN.dot(hand_n)
 				var horiz := Vector3(downhill.x, 0.0, downhill.z)
 				var tilt := clampf(horiz.length(), 0.0, 1.0)
-				if horiz.length_squared() < 0.012:
-					# Nearly level palm: water sheets forward off the fingertips (-Z of hand).
-					var fwd := -frame.global_basis.z
-					horiz = Vector3(fwd.x, 0.0, fwd.z)
+				if horiz.length_squared() < 0.010:
+					# Nearly level palm: water sheets forward off the fingertips.
+					var tip_fwd := Hands.seen_bone(c, "Middle_Tip") - Hands.seen_bone(c, "Wrist")
+					horiz = Vector3(tip_fwd.x, 0.0, tip_fwd.z)
+					if horiz.length_squared() < 0.001:
+						var fwd := -frame.global_basis.z
+						horiz = Vector3(fwd.x, 0.0, fwd.z)
 					if horiz.length_squared() < 0.001:
 						horiz = Vector3.RIGHT
 					tilt = 0.25
 				var out_dir := horiz.normalized()
 				var hit_pt := Vector3(top.x, pt.y + 0.012, top.z)
-				var spill_from := hit_pt + out_dir * (0.052 + 0.025 * tilt) - Vector3(0, 0.018 + 0.024 * tilt, 0)
-				var throw_out := 0.035 + 0.115 * tilt
+				var spill_from := hit_pt + out_dir * (0.052 + 0.028 * tilt) - Vector3(0, 0.018 + 0.024 * tilt, 0)
+				var throw_out := 0.036 + 0.120 * tilt
 				var spill_xz := spill_from + out_dir * throw_out
 				best = {
 					"hand": c,
@@ -336,8 +428,8 @@ func _deliver_water(drop_from: Vector3, dt: float, share := 1.0) -> Vector3:
 			into = vessel
 	if into and mouth > end.y - 0.02:
 		into.add(flow * FULL * share * dt, liquid)
-		into.stir_ripples()
 		end.y = into.surface().y
+		into.stir_ripples_at(Vector3(drop_from.x, end.y, drop_from.z))
 	elif hit and hit.normal.y > 0.7:
 		place_puddle(get_tree().current_scene, end, flow * FULL * share * dt, liquid, hit.get("collider"))
 	return end
@@ -427,15 +519,74 @@ func _physics_process(dt: float) -> void:
 
 
 class Puddle extends MeshInstance3D:
+	const MAX_RADIUS := 0.52
 	var water := 0.0
 	var colour := Water.COLOUR
 	var surface_bounds := Rect2()
+	var cliff_m := PackedFloat32Array([1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
+	var has_cliff := false
+	var nearest_cliff_idx := 0
+	var nearest_cliff_m := 1.0
+	var _waterfall: Water
+	var _probed_radius := 0.0
 	var _wipe_tick := 0
 
 	func set_colour(c: Color) -> void:
 		colour = c
 		if material_override is ShaderMaterial:
 			(material_override as ShaderMaterial).set_shader_parameter("water", colour)
+		if _waterfall != null:
+			_waterfall.set_liquid(colour)
+
+	# Probes 8 radial compass directions with short downward raycasts to find the exact drop-off lip
+	# of ANY elevated surface (workbench, kitchen counter, table, Marge's car hood, stool) so the puddle
+	# never hangs in mid-air!
+	func probe_cliffs() -> void:
+		if not is_inside_tree() or get_world_3d() == null:
+			return
+		var space := get_world_3d().direct_space_state
+		var c := global_position
+		has_cliff = false
+		nearest_cliff_m = 1.0
+		nearest_cliff_idx = 0
+		for k in 8:
+			var ang := float(k) * PI * 0.25
+			var dir := Vector3(cos(ang), 0.0, sin(ang))
+			var last_ok := 0.0
+			var hit_edge := false
+			for s in range(1, 17):
+				var d := float(s) * 0.035
+				if _supported_at(space, c + dir * d, c.y):
+					last_ok = d
+				else:
+					hit_edge = true
+					var lo := last_ok
+					var hi := d
+					for _b in 3:
+						var mid := (lo + hi) * 0.5
+						if _supported_at(space, c + dir * mid, c.y):
+							lo = mid
+						else:
+							hi = mid
+					last_ok = lo
+					break
+			if not hit_edge:
+				cliff_m[k] = 1.0
+			else:
+				has_cliff = true
+				cliff_m[k] = maxf(last_ok, 0.020)
+				if cliff_m[k] < nearest_cliff_m:
+					nearest_cliff_m = cliff_m[k]
+					nearest_cliff_idx = k
+
+	static func _supported_at(space: PhysicsDirectSpaceState3D, pt: Vector3, surface_y: float) -> bool:
+		var ray := PhysicsRayQueryParameters3D.create(
+			Vector3(pt.x, surface_y + 0.030, pt.z),
+			Vector3(pt.x, surface_y - 0.022, pt.z),
+			Layers.WORLD | Layers.HAND_WORLD
+		)
+		var hit := space.intersect_ray(ray)
+		return not hit.is_empty() and hit.normal.y > 0.93 and absf(hit.position.y - surface_y) < 0.012
 
 	func _physics_process(dt: float) -> void:
 		var dry_rate := 0.018 + water * 0.18
@@ -444,15 +595,51 @@ class Puddle extends MeshInstance3D:
 			dry_rate = 0.85 + water * 3.6
 		water -= dry_rate * dt
 		if water <= 0.0005:
+			if _waterfall != null:
+				_waterfall.flow = 0.0
 			queue_free()
 			return
 		clamp_and_update(dt)
 
-	func clamp_and_update(_dt: float) -> void:
-		var across := minf(sqrt(maxf(water, 0.0) / 1.4), 0.52)
+	func clamp_and_update(dt: float) -> void:
+		var across := minf(sqrt(maxf(water, 0.0) / 1.4), MAX_RADIUS)
+		if across > _probed_radius + 0.035:
+			_probed_radius = across
+			probe_cliffs()
+
 		var rx := across
 		var rz := across
-		if surface_bounds.size.x > 0.02 and surface_bounds.size.y > 0.02:
+		var spilling := false
+
+		if has_cliff and across > nearest_cliff_m + 0.012 and water > 0.018 and is_inside_tree():
+			# Elevated puddle reached the lip of the counter/workbench/table: cascade excess water over the nearest edge!
+			var ang := float(nearest_cliff_idx) * PI * 0.25
+			var edge_dir := Vector3(cos(ang), 0.0, sin(ang))
+			var drop_pos := global_position + edge_dir * (nearest_cliff_m + 0.028) - Vector3(0.0, 0.012, 0.0)
+			if dt > 0.0:
+				spilling = true
+				if _waterfall == null:
+					_waterfall = Water.new()
+					_waterfall.name = "puddle edge waterfall"
+					_waterfall.top_level = true
+					_waterfall.set_liquid(colour)
+					add_child(_waterfall)
+				var excess := maxf(across - nearest_cliff_m, 0.005)
+				var spill_flow := clampf(excess * 4.2, 0.12, 0.85)
+				var drained := minf(water - 0.014, spill_flow * Water.FULL * dt)
+				water -= maxf(drained, 0.0)
+				_waterfall.set_liquid(colour)
+				_waterfall.global_position = drop_pos
+				_waterfall.flow = spill_flow if drained > 0.00005 else 0.0
+			else:
+				var instant_spill := (water - 0.018) * 0.35
+				if instant_spill > 0.003:
+					water -= instant_spill
+					Water.splash(get_world_3d(), get_tree().current_scene, drop_pos, instant_spill, colour)
+			across = minf(sqrt(maxf(water, 0.0) / 1.4), MAX_RADIUS)
+			rx = across
+			rz = across
+		elif surface_bounds.size.x > 0.02 and surface_bounds.size.y > 0.02:
 			var margin := 0.012
 			var bx0 := surface_bounds.position.x + margin
 			var bx1 := surface_bounds.end.x - margin
@@ -463,21 +650,26 @@ class Puddle extends MeshInstance3D:
 			pos.z = clampf(pos.z, bz0, bz1)
 			var max_rx := maxf(minf(pos.x - bx0, bx1 - pos.x), 0.015)
 			var max_rz := maxf(minf(pos.z - bz0, bz1 - pos.z), 0.015)
-			if across > minf(max_rx, max_rz) + 0.02 and water > 0.04 and is_inside_tree():
-				var spill := (water - 0.04) * 0.25
-				water -= spill
-				var drop_at := pos
-				if max_rx <= max_rz:
-					drop_at.x = (surface_bounds.position.x - 0.04) if (pos.x - bx0 < bx1 - pos.x) else (surface_bounds.end.x + 0.04)
-				else:
-					drop_at.z = (surface_bounds.position.y - 0.04) if (pos.z - bz0 < bz1 - pos.z) else (surface_bounds.end.y + 0.04)
-				Water.splash(get_world_3d(), get_tree().current_scene, Vector3(drop_at.x, pos.y - 0.05, drop_at.z), spill, colour)
 			rx = minf(across, max_rx)
 			rz = minf(across, max_rz)
 			global_position = pos
-		scale = Vector3(maxf(rx, 0.005), 1.0, maxf(rz, 0.005))
+
+		if not spilling and _waterfall != null and _waterfall.flow > 0.0:
+			_waterfall.flow = 0.0
+
+		var sx := maxf(rx, 0.005)
+		var sz := maxf(rz, 0.005)
+		scale = Vector3(sx, 1.0, sz)
 		if material_override is ShaderMaterial:
-			(material_override as ShaderMaterial).set_shader_parameter("wet", clampf(water / 0.04, 0.25, 1.0))
+			var sm := material_override as ShaderMaterial
+			sm.set_shader_parameter("wet", clampf(water / 0.04, 0.25, 1.0))
+			if has_cliff:
+				var ref_s := maxf(maxf(sx, sz), 0.01)
+				sm.set_shader_parameter("cliff_a", Vector4(cliff_m[0] / ref_s, cliff_m[1] / ref_s, cliff_m[2] / ref_s, cliff_m[3] / ref_s))
+				sm.set_shader_parameter("cliff_b", Vector4(cliff_m[4] / ref_s, cliff_m[5] / ref_s, cliff_m[6] / ref_s, cliff_m[7] / ref_s))
+			else:
+				sm.set_shader_parameter("cliff_a", Vector4(2.0, 2.0, 2.0, 2.0))
+				sm.set_shader_parameter("cliff_b", Vector4(2.0, 2.0, 2.0, 2.0))
 
 	func _wiped_nearby() -> bool:
 		if not is_inside_tree():

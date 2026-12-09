@@ -1,10 +1,11 @@
-"""Puts your own episodes, music and cut show clips on the Quest (or in your local PC VR user folder).
+"""Puts your own episodes, music, VHS season covers and cut show clips on the Quest (or in your local PC VR user folder).
 
     python tools/media.py episodes S03E02 S04E12 ...        convert & push to Quest
     python tools/media.py episodes --pc S03E02 ...          convert & install for local PC VR
     python tools/media.py episodes --per-season 2 [--pc]    two random episodes from each of seasons 1-9
     python tools/media.py episodes --all [--pc]             every episode of seasons 1-9
     python tools/media.py music "<album folder>" [--pc]     one album from your music folder
+    python tools/media.py vhs "<covers folder>" [--pc]      Season 1-10 VHS cover art (S01.jpg .. S10.png)
 
 Folders come from local.json (tools/setup.py). Episodes are converted to the only video format Godot
 plays, Ogg Theora (320x240 mono, ~45 MB per episode), cached in out/episodes. Needs ffmpeg on PATH.
@@ -36,6 +37,8 @@ APP_NAME = 'Springfield VR'
 EPISODE_CODE = re.compile(r'S(\d\d)E(\d\d)', re.I)
 VIDEO_TYPES = ('.mkv', '.mp4', '.avi', '.m4v')
 AUDIO_TYPES = ('.mp3', '.ogg', '.wav')
+IMAGE_TYPES = ('.png', '.jpg', '.jpeg', '.webp')
+VHS_SEASON = re.compile(r'(?:^|[^0-9A-Z])(?:S|SEASON[\s_-]*)0?(10|[1-9])(?=$|[^0-9])', re.I)
 CUE_SECONDS = 8                   # how much of a clip's start its fingerprint covers
 STEP = 4096 / 3 / 11025           # seconds between Chromaprint's fingerprint values (its default algorithm)
 MATCH = 0.2                       # most bits that may differ for a match; copies of the same audio differ in
@@ -143,6 +146,67 @@ def music(args: list[str]) -> None:
     run_adb('shell', 'mkdir', '-p', f'{QUEST}/music')
     run_adb('push', str(album), f'{QUEST}/music/')
     print(f'on the headset: {album.name}, {len(tracks)} tracks')
+
+
+def format_vhs_cover(source: Path, dest: Path) -> Path:
+    """Formats a user-supplied season poster/slipcase image into a crisp 512x288 VHS label texture."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        from PIL import Image, ImageOps
+        with Image.open(source) as im:
+            rgb = im.convert('RGB')
+            # Fit cleanly onto a 512x288 (16:9 VHS top-face slipcase ratio) canvas without cropping key text:
+            fitted = ImageOps.pad(rgb, (512, 288), color=(24, 22, 28))
+            fitted.save(dest, format='PNG')
+    except ImportError:
+        shutil.copy2(source, dest)
+    return dest
+
+
+def vhs(args: list[str]) -> None:
+    to_pc, args = pop_flag(args, '--pc')
+    sources: list[Path] = []
+    if args:
+        for raw in args:
+            p = Path(raw)
+            if p.is_dir():
+                sources.extend(sorted(f for f in p.iterdir() if f.is_file() and f.suffix.lower() in IMAGE_TYPES))
+            elif p.is_file() and p.suffix.lower() in IMAGE_TYPES:
+                sources.append(p)
+            else:
+                sys.exit(f'no VHS cover folder or image at "{raw}"')
+    else:
+        src_dir = folder('vhs')
+        sources = sorted(f for f in src_dir.iterdir() if f.is_file() and f.suffix.lower() in IMAGE_TYPES)
+
+    matched: dict[int, Path] = {}
+    for f in sources:
+        m = VHS_SEASON.search(f.stem)
+        if m:
+            s_num = int(m.group(1))
+            if 1 <= s_num <= 10 and s_num not in matched:
+                matched[s_num] = f
+    if not matched:
+        sys.exit('no Season 1-10 images found (name files S01.jpg .. S10.png or "Season 1.jpg")')
+
+    cache_dir = OUT / 'vhs'
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    built: list[Path] = []
+    for s_num in sorted(matched):
+        out_png = cache_dir / f'S{s_num:02d}.png'
+        built.append(format_vhs_cover(matched[s_num], out_png))
+
+    if to_pc:
+        dest = pc_userdata_dir() / 'vhs'
+        dest.mkdir(parents=True, exist_ok=True)
+        for f in built:
+            shutil.copy2(f, dest / f.name)
+        print(f'on PC ({dest}):', ' '.join(f.stem for f in built))
+        return
+    run_adb('shell', 'mkdir', '-p', f'{QUEST}/vhs')
+    for f in built:
+        run_adb('push', '--sync', str(f), f'{QUEST}/vhs/{f.name}')
+    print('on the headset:', ' '.join(f.stem for f in built))
 
 
 def fingerprint(source: Path, start: float = 0, seconds: float = 0, speed: float = 1.0) -> list[int]:
@@ -324,7 +388,7 @@ def clips(args: list[str]) -> None:
 
 
 if __name__ == '__main__':
-    commands = {'episodes': episodes, 'music': music, 'cue': cue, 'clips': clips, 'verify': verify}
+    commands = {'episodes': episodes, 'music': music, 'vhs': vhs, 'cue': cue, 'clips': clips, 'verify': verify}
     if len(sys.argv) < 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     commands[sys.argv[1]](sys.argv[2:])

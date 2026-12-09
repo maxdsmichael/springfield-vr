@@ -1,6 +1,9 @@
 # Behaviour "tape_measure": a pullable, one-hand-lockable, spring-retracting contractor tape measure.
 #
 # How it feels:
+#   - The yellow 19 mm cambered steel blade exits strictly straight out of the narrow rigid mouth slit
+#     (zero unnatural sideways plane-yaw wobbling!). When held in one hand while pulling at an angle with
+#     the other hand in VR, the tape housing naturally pivots in your palm to aim the slit toward your pull!
 #   - Hold the tape measure in one hand and pinch either the metal end-tang OR any spot along the extended
 #     yellow steel blade with your other hand: pull hand-over-hand out to the full 2.5 m with real centimetre
 #     and inch markings, ticking physically every 4.5 cm.
@@ -15,7 +18,7 @@ extends Node3D
 const MOUTH := Vector3(-0.041, 0.013, 0.0)       # where the blade leaves the front-bottom nose (prop frame)
 const LOCK_UP := Vector3(-0.040, 0.046, 0.0)     # thumb-lock slider position when unlocked
 const LOCK_DOWN := Vector3(-0.042, 0.039, 0.0)   # thumb-lock slider position when locked
-const OUT_DIR := Vector3.LEFT                    # default blade direction out of the mouth (-X)
+const OUT_DIR := Vector3.LEFT                    # rigid mouth slit direction (-X in prop frame)
 const MAX_LENGTH := 2.5                          # metres of steel tape
 const TICK_STEP := 0.045                         # metres between spring-coil ticks
 const RETRACT_ACCEL := 18.0                      # m/s^2 coil spring pull
@@ -83,7 +86,7 @@ class BladeGrip extends Holdable:
 			if owner_tape.extended > 0.02:
 				target = Geometry3D.get_closest_point_to_segment(palm, mouth_w, tang_w)
 				var along := clampf(mouth_w.distance_to(target), 0.0, owner_tape.extended)
-				grab_spot.position = owner_tape.MOUTH + owner_tape._dir_local * along
+				grab_spot.position = owner_tape.MOUTH + owner_tape.OUT_DIR * along
 			else:
 				grab_spot.position = owner_tape._tang_root.position
 			return hand.translated(target - palm)
@@ -99,7 +102,7 @@ var locked := false                # whether the thumb lock holds the blade exte
 var chunk_count := 0               # how many times the retracting tang has CHUNKed home, for tests
 var tick_count := 0                # how many pull/retract ticks have fired, for tests
 
-var _dir_local := OUT_DIR          # current blade unit vector in prop's local space
+var _dir_local := OUT_DIR          # strictly locked to OUT_DIR (rigid housing slit)
 var _retract_speed := 0.0
 var _retract_start_len := 0.0
 var _last_tick_at := 0.0
@@ -139,9 +142,23 @@ func _build_parts() -> void:
 	steel_mat.albedo_color = Color(0.76, 0.80, 0.83)
 	steel_mat.roughness = 0.45
 
+	var slit_mat := StandardMaterial3D.new()
+	slit_mat.albedo_color = Color(0.12, 0.11, 0.12)
+	slit_mat.roughness = 0.9
+
 	var lock_mat := StandardMaterial3D.new()
 	lock_mat.albedo_color = Color(0.84, 0.20, 0.16)
 	lock_mat.roughness = 0.8
+
+	# Visible rigid rectangular mouth-slit bezel on the nose where the 19 mm blade emerges:
+	var slit_mesh := MeshInstance3D.new()
+	slit_mesh.name = "tape_mouth_slit"
+	var s_box := BoxMesh.new()
+	s_box.size = Vector3(0.003, 0.005, BLADE_HALF_W * 2.25)
+	slit_mesh.mesh = s_box
+	slit_mesh.material_override = slit_mat
+	slit_mesh.position = MOUTH + Vector3(0.001, 0.0005, 0.0)
+	prop.add_child(slit_mesh)
 
 	_lock_mesh = MeshInstance3D.new()
 	_lock_mesh.name = "tape_lock"
@@ -216,6 +233,7 @@ func _build_parts() -> void:
 func _on_blade_taken(hand: XRController3D) -> void:
 	_retract_speed = 0.0
 	_zip_played = false
+	_dir_local = OUT_DIR
 	var mouth_w := prop.to_global(MOUTH)
 	var tang_w := _tang_root.global_position
 	if extended > 0.02:
@@ -223,7 +241,7 @@ func _on_blade_taken(hand: XRController3D) -> void:
 		var along := clampf(mouth_w.distance_to(closest), 0.0, extended)
 		# Grabbing closer to the mouth lets you pull another full arm-span stroke out of the case!
 		_grab_extra_len = maxf(0.0, extended - along)
-		_grab_spot.position = MOUTH + _dir_local * along
+		_grab_spot.position = MOUTH + OUT_DIR * along
 	else:
 		_grab_extra_len = 0.0
 		_grab_spot.position = _tang_root.position
@@ -292,16 +310,36 @@ func _check_lock_inputs() -> void:
 	_finger_on_lock = near_tip
 
 
+# When holding the case in a tracked VR hand and pulling the blade off-axis with the other hand, pivot the
+# case naturally in your grip toward the pulling hand so the blade ALWAYS exits straight out of the rigid slit!
+func _steer_case_toward_pull(dt: float) -> void:
+	if carried == null or carried.holder == null or tang_grip.holder == null:
+		return
+	if not carried.holder.get_has_tracking_data():
+		return
+	var mouth_w := prop.to_global(MOUTH)
+	var to_pull := tang_grip.holder.global_position - mouth_w
+	var pull_len := to_pull.length()
+	if pull_len < 0.09:
+		return
+	var cur_out_w := (carried.body.global_basis * OUT_DIR).normalized()
+	var wanted_out_w := (to_pull / pull_len)
+	var turn_q := Quaternion(cur_out_w, cur_out_w.slerp(wanted_out_w, clampf(12.0 * dt, 0.0, 1.0)).normalized())
+	var cur_xf := carried.holder.global_transform * carried._grip
+	var pivot_w := cur_xf * carried.box.get_center()
+	var new_basis := (Basis(turn_q) * cur_xf.basis).orthonormalized()
+	var new_origin := pivot_w - new_basis * carried.box.get_center()
+	carried._grip = carried.holder.global_transform.affine_inverse() * Transform3D(new_basis, new_origin)
+
+
 func _update_blade_visual() -> void:
-	_tang_root.position = MOUTH + _dir_local * extended
+	_dir_local = OUT_DIR
+	_tang_root.position = MOUTH + OUT_DIR * extended
 	if tang_grip and tang_grip.holder == null:
 		_grab_spot.position = _tang_root.position
-	var up := Vector3.UP
-	if absf(_dir_local.dot(up)) > 0.92:
-		up = Vector3.BACK
-	var width_ax := _dir_local.cross(up).normalized()
-	var normal_ax := width_ax.cross(_dir_local).normalized()
-	_tang_root.basis = Basis(-_dir_local, normal_ax, width_ax)
+	var width_ax := Vector3.BACK       # +Z across the 19 mm width
+	var normal_ax := Vector3.UP        # +Y camber upward
+	_tang_root.basis = Basis(-OUT_DIR, normal_ax, width_ax)
 
 	if extended <= 0.003:
 		_blade_mesh.visible = false
@@ -345,26 +383,20 @@ func _process(dt: float) -> void:
 	_check_lock_inputs()
 
 	if tang_grip.holder != null:
+		_steer_case_toward_pull(dt)
+		_dir_local = OUT_DIR
 		var local_pull := prop.global_transform.affine_inverse() * tang_grip.holder.global_position - MOUTH
-		var raw_len := local_pull.length()
-		if raw_len > 0.008:
-			var dir := local_pull / raw_len
-			if dir.dot(OUT_DIR) < 0.35:
-				dir = (dir - OUT_DIR * dir.dot(OUT_DIR)).normalized() * 0.936 + OUT_DIR * 0.35
-			_dir_local = dir.normalized()
-			var hand_dist := maxf(local_pull.dot(_dir_local), 0.0)
-			# Hand-over-hand pulling works even if locked (pulling overcomes the friction shoe slightly; pushing back while locked holds!).
+		var hand_dist := maxf(local_pull.dot(OUT_DIR), 0.0)
+		if hand_dist > 0.004 or _grab_extra_len > 0.0:
 			var candidate := clampf(hand_dist + _grab_extra_len, 0.0, MAX_LENGTH)
 			if locked and candidate < extended:
-				# Pushing inward while locked feeds slack only if unlocked; keep locked length steady
 				_grab_extra_len = maxf(0.0, extended - hand_dist)
 			else:
 				extended = candidate
-			_grab_spot.position = MOUTH + _dir_local * clampf(hand_dist, 0.0, extended)
+			_grab_spot.position = MOUTH + OUT_DIR * clampf(hand_dist, 0.0, extended)
 		else:
 			if not locked:
-				extended = clampf(_grab_extra_len, 0.0, MAX_LENGTH)
-			_dir_local = OUT_DIR
+				extended = 0.0
 			_grab_spot.position = MOUTH
 		if absf(extended - _last_tick_at) >= TICK_STEP:
 			_last_tick_at = extended
@@ -383,7 +415,7 @@ func _process(dt: float) -> void:
 			Sounds.play("tape_zip", prop.global_transform * MOUTH, -3.0, randf_range(0.96, 1.05))
 		_retract_speed = minf(_retract_speed + RETRACT_ACCEL * dt, RETRACT_TOP)
 		extended = maxf(0.0, extended - _retract_speed * dt)
-		_dir_local = _dir_local.lerp(OUT_DIR, clampf(14.0 * dt, 0.0, 1.0)).normalized()
+		_dir_local = OUT_DIR
 
 		if absf(extended - _last_tick_at) >= TICK_STEP:
 			_last_tick_at = extended
@@ -393,7 +425,6 @@ func _process(dt: float) -> void:
 			if _haptic_clock <= 0.0:
 				var speed_share := clampf(_retract_speed / 3.8, 0.0, 1.0)
 				_haptic_clock = lerpf(0.046, 0.028, speed_share)
-				# Realistic rising coil-whir momentum into your palm (36% -> 86% as the steel blade accelerates!).
 				Haptics.pulse(carried.holder, lerpf(0.36, 0.86, speed_share), 0.024, lerpf(138.0, 192.0, speed_share))
 
 		if extended <= 0.0:
@@ -406,7 +437,6 @@ func _process(dt: float) -> void:
 				var loud := linear_to_db(lerpf(0.45, 1.0, impact_share))
 				Sounds.play("tape_chunk", prop.global_transform * MOUTH, loud, randf_range(0.97, 1.03))
 				if carried and carried.holder:
-					# Heavy two-stage steel tang CHUNK scaled to retraction momentum (0.55 on short pull -> 1.00 on full zip!).
 					var punch := lerpf(0.55, 1.0, impact_share)
 					Haptics.play(carried.holder, [
 						[158.0, punch, 0.062],
