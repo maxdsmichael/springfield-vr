@@ -46,12 +46,12 @@ This is a room-by-room playtest list for controls and moving parts a visitor can
 | 40 | Rumpus room toy box | Open the lid, remove a toy and check the lid falls back onto its catch. Implemented. |
 | 41 | Rumpus room punching bag and light | Push the bag and follow its swing and sound. Toggle the light. Implemented. |
 | 42 | Garage door opener | Open, stop, reverse and close the door. Confirm the motor stops when the panels do. Inspect the button panel and outside end. Review cards 54–55 and 57. |
-| 43 | Garage car | Test the steering wheel, brake lights and horn. Check the wheel stays inside the cabin and the lamps stay on the body. Review cards 53 and 56. |
+| 43 | Garage car | Open and latch all four doors. Wash a patch, swing the door and check that the patch moves with it. Test the steering wheel, brake lights and horn. Check the wheel stays inside the cabin and the lamps stay on the body. Review cards 53 and 56. |
 | 44 | Garage workbench clamp | Turn its handle through the full travel. Check whether the jaw can grip something. Review card 60. |
 | 45 | Garage drill | Squeeze and release the variable-speed trigger. Check pitch, chuck, grip and board mount. Review cards 61–62. |
 | 46 | Garage tape measure | Lift it from its peg, extend and retract it, and return it. Review cards 50 and 52. |
 | 47 | Garage saw | Inspect both faces, handle and teeth from a hand and on the board. Review card 51. |
-| 48 | Garage hose | Turn the tap and unspool the hose. Trace both ends, the nozzle and the stream. Review cards 58–59. |
+| 48 | Garage hose | Twist the wall tap left to open and right to close. Carry the nozzle past the car with the water off and on. Pull the hose around a bumper and lift it over the roof. Aim at the doors and hood and check that dirt comes off only where the jet lands. Review cards 58–59. |
 | 49 | Garage barbecue | Lift its lid, use the virtual starter and lighter, and carry the tools. Check that the source of crackle is the coals. Implemented. |
 | 50 | Basement washer | Raise the lid, turn the drum and start a cycle. Lift the lid mid-cycle to stop it. Implemented. |
 | 51 | Basement dryer | Open the round door and test the dial, button, drum and opening interlock. Implemented. |

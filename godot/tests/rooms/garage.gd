@@ -14,13 +14,84 @@ func run(t: Node) -> void:
 	await _driveway(t)
 	await _joined(t)
 	await _house_door(t)
+	await _car_doors(t)
 	await _tools(t)
 	await _level_and_tape(t)
+	await _wash_car(t)
 	await _yard_tools_and_heavy_props(t)
 	await _drill_hose_car_and_vent(t)
 	await _vice_hose_and_drill_fit(t)
 	await _barbecue_and_fireball(t)
 	await _bulb(t)
+
+
+func _car_doors(t: Node) -> void:
+	var car: Node = t._behaviour("marges_car (marges car)")
+	t.check("the wagon has four separate passenger doors", car != null and car.doors.size() == 4)
+	if car == null:
+		return
+	for door: Door in car.doors:
+		var label := String(door.part.name)
+		t.check(label + " has its own handle", door.knobs.size() == 1)
+		if door.knobs.is_empty():
+			continue
+		var handle: Vector3 = door.knobs[0].global_position
+		await t._go(t.left, handle)
+		await t._grip(t.left, true)
+		t.check("a hand takes " + label + " by its handle", door.holder == t.left)
+		await t._swing(t.left, door, handle, 52)
+		t.check(label + " opens outward with the hand", door.angle() > deg_to_rad(45.0) and absf(door.knobs[0].global_position.x - handle.x) > 0.35)
+		var side := -1.0 if label.ends_with("left") else 1.0
+		var z := 0.72 if "rear" in label else -0.27
+		var ray := PhysicsRayQueryParameters3D.create(car.prop.to_global(Vector3(side*1.10, .72, z)), car.prop.to_global(Vector3(side*.78, .72, z)), Layers.HAND_WORLD | Layers.HINGED)
+		var hit: Dictionary = car.prop.get_world_3d().direct_space_state.intersect_ray(ray)
+		t.check(label + " leaves a real opening into the cabin", hit.is_empty())
+		await t._swing(t.left, door, handle, 2, 52)
+		await t._grip(t.left, false)
+		await t._frames(40)
+		t.check(label + " latches again", door.body.freeze and absf(door.angle()) < .02)
+	t.app.house.tidy()
+
+
+
+# Aim the real nozzle at the hood to cover jet collision and wash registration together.
+func _wash_car(t: Node) -> void:
+	var car: Node = t._behaviour("marges_car (marges car)")
+	var hose: Node = t._behaviour("garden_hose (garden hose)")
+	if not car or not hose:
+		t.check("the garage has a car and hose to wash it", false)
+		return
+	var above: Vector3 = car.prop.to_global(Vector3(0.0, 1.72, -1.70))
+	var ray := PhysicsRayQueryParameters3D.create(above, above + Vector3.DOWN * 1.6, Layers.HAND_WORLD | Layers.HINGED)
+	var hit: Dictionary = car.prop.get_world_3d().direct_space_state.intersect_ray(ray)
+	t.check("the hood catches the stream on its washable surface", hit.has("collider") and hit.collider.get_meta(&"car_wash", null) == car.wash)
+	if hit.is_empty() or hit.collider.get_meta(&"car_wash", null) != car.wash:
+		return
+	var before: Transform3D = hose.nozzle.body.global_transform
+	var aim := Basis(Quaternion((hose._tip as Vector3).normalized(), Vector3.DOWN))
+	hose.nozzle.body.global_transform = Transform3D(aim, above - aim * hose._mouth)
+	var dirt: float = car.wash.remaining_at(hit.collider, hit.position)
+	hose._spray(1.0, null)
+	var partial: float = car.wash.remaining_at(hit.collider, hit.position)
+	t.check("the first splash starts lifting dirt at the actual jet tip", partial < dirt and partial > 0.0)
+	hose._stop_water()
+	hose.nozzle.body.global_transform = before
+	for i in 60:
+		car.wash.spray(hit.collider, hit.position, hit.normal, 1.0, 1.0 / 72.0)
+	t.check("the washed spot reaches clean and the paint beside it stays dirty",
+		car.wash.remaining_at(hit.collider, hit.position) < 0.01 and car.wash.remaining_at(hit.collider, hit.position + Vector3.RIGHT * 0.45) > 0.99)
+	if car.doors.is_empty():
+		return
+	var door: Door = car.doors[0]
+	var panel := door.part as MeshInstance3D
+	var middle := panel.mesh.get_aabb().get_center()
+	door.set_angle(door.high * 0.60)
+	await t._frames(4)
+	for i in 60:
+		car.wash.spray(door.body, panel.to_global(middle), Vector3.LEFT, 1.0, 1.0 / 72.0)
+	door.set_angle(0.0)
+	await t._frames(4)
+	t.check("a spot washed on an open door stays clean when it closes", car.wash.remaining_at(door.body, panel.to_global(middle)) < 0.01)
 
 
 # A point in the garage's own metres (x east, y north, z up) in Godot's axes.
@@ -287,6 +358,8 @@ func _joined(t: Node) -> void:
 	var hose_b: Node = t._behaviour("garden_hose (garden hose)")
 	if hose_b:
 		t.check("the hose's tap is turned by its own handle", String(hose_b.spigot_knob.get_parent().name) == "moving hose tap")
+		var tap: Knob = hose_b.spigot_knob
+		t.check("the horizontal tap handle turns about its upright stem", (tap.part.global_basis * tap.axis).normalized().dot(Vector3.UP) > 0.999)
 
 
 # The door to the kitchen hallway swings into the garage on its knob and latches again. Opened all the
