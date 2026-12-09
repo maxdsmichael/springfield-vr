@@ -114,10 +114,11 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
     check_vessel(p, where, prop)
     if 'tap' in prop or prop.get('behaviour') == 'tap':
         t = prop.get('tap')
-        p.need(isinstance(t, dict) and set(t) <= {'spout', 'basins', 'round', 'fills', 'drain'} and is_point(t.get('spout')) and isinstance(t.get('basins', []), list)
+        p.need(isinstance(t, dict) and set(t) <= {'spout', 'shower', 'basins', 'round', 'fills', 'drain'} and is_point(t.get('spout'))
+               and ('shower' not in t or is_point(t.get('shower'))) and isinstance(t.get('basins', []), list)
                and all(is_box(box) for box in t.get('basins', [])) and isinstance(t.get('round', False), bool)
                and all(is_number(t.get(k, 1)) and t.get(k, 1) > 0 for k in ('fills', 'drain')), where,
-               'a tap needs "tap": {"spout": [x,y,z], "basins": [[[x,y,z],[x,y,z]], ...]} ("basins" is optional, "round": true makes them oval, '
+               'a tap needs "tap": {"spout": [x,y,z], "basins": [[[x,y,z],[x,y,z]], ...]} ("shower": [x,y,z] and "basins" are optional, "round": true makes them oval, '
                '"fills": seconds puts a plug in them, and "drain" is the share of their water that runs away each second with a drain lever turned over)')
         lever = any(str(q.get('name', '')).startswith('moving drain') for q in prop.get('split', []) + prop.get('add', []))
         p.need(not lever or (isinstance(t, dict) and 'fills' in t), where, 'a drain lever ("moving drain ...") pulls a plug: the tap needs "fills"')
@@ -207,9 +208,9 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         others = prop.get('split', []) + prop.get('add', [])
         before = others[:others.index(part)] if part in others else []
         p.need('on' not in part or part['on'] in [q.get('name') for q in others if q is not part and ('swings' in q or 'cloth' in part)]
-               or (not ('swings' in part or 'cloth' in part) and part['on'] in [q.get('name') for q in before if {'hinge', 'slide', 'spin'} & set(q)]), pw,
+               or (not ('swings' in part or 'cloth' in part) and part['on'] in [q.get('name') for q in before if {'hinge', 'slide', 'spin', 'knob'} & set(q)]), pw,
                '"on" names another part of this prop: for cloth, any; for a part that swings, one that swings too; '
-               'for anything else, a part with a hinge, a slide or a spin listed before it, which it rides on')
+               'for anything else, a part with a hinge, a slide, a spin or a knob listed before it, which it rides on')
         p.need(part.get('swings', 'down') in ('down', 'up'), pw, '"swings" must be "down" (it hangs) or "up" (it stands)')
         p.need(part.get('cloth', 'curtain') in ('curtain', 'rag'), pw, '"cloth" must be "curtain" (it stays hung) or "rag" (it comes off)')
         p.need('look' not in part or (part.get('cloth') == 'rag' and part['look'] in ('coat', 'shirt')),

@@ -201,10 +201,13 @@ func _bath(t: Node) -> void:
 	var bath: Vessel = tap.basins[0]
 	t.check("the bath holds about 300 litres to its brim (%.0f)" % bath.holds, bath.holds > 250 and bath.holds < 350)
 	t.check("its drain starts shut: the plug is in, and it keeps its water (drains %.4f a second)" % bath.drains, not tap.draining() and bath.drains < 0.002)
+	t.check("facing the east tub wall, hot is on the left (CCW) and cold is on the right (CW)",
+			hot.part.global_position.z < cold.part.global_position.z
+			and (hot.part.global_basis * hot.axis).x < -0.9 and (cold.part.global_basis * cold.axis).x > 0.9)
 	var before := bath.water
 	for knob: Knob in [hot, cold]:
 		var which := "hot" if knob == hot else "cold"
-		var on := 80.0 if knob == hot else -80.0   # the hot tap turns one way, the cold the other
+		var on := -80.0 if knob == hot else 80.0   # facing +X (east): hot turns CCW (-X), cold turns CW (+X)
 		await _twist(t, knob, on)
 		await t._frames(144)
 		t.check("turned, the %s tap runs into the bath, fast (flow %.2f, %.0f litres)" % [which, tap.water.flow, bath.water], tap.water.flow > 0.5 and bath.water > before + 5.0)
@@ -236,6 +239,16 @@ func _bath(t: Node) -> void:
 			bath.water < bath.holds and spilt == 0.0)
 	tap.run(false)
 	bath.water = 0.0
+	if tap.diverter != null:
+		tap.run(true)
+		tap.diverter.set_offset(tap.diverter.high)
+		tap._sync_shower(false)
+		await t._frames(6)
+		t.check("pulling up the tub spout's diverter pin sends the stream out of the overhead shower head",
+				tap.showering() and tap._shower_spray.visible and tap.water.global_position.y > bath.global_position.y + 1.2)
+		tap.run(false)
+		t.check("shutting off the taps drops the shower diverter pin back down", not tap.showering() and tap.diverter.offset() < 0.002)
+		bath.water = 0.0
 
 
 # A hand takes a handle on the tub's end wall from the room's side, twists it that many degrees about

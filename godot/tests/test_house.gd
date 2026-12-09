@@ -460,12 +460,15 @@ func _kitchen_things() -> void:
 
 	# Water: the tap runs into the basin, which drains. A glass under it fills, and pours out when tipped.
 	var tap := _behaviour("tap")
+	var spout: Hinge = _holdable("moving spout")   # centered straight-ahead spout: swings left or right across both basins
 	var basin: Vessel = tap.basins[0]
 	var vessel: Vessel = tumbler.looks.find_children("*", "Vessel", false, false)[0]
 	check("a glass upside down in the rack catches nothing", vessel.catches(vessel.global_position + Vector3(0, 0.3, 0)) == -INF)
 	tap.run(true)
 	await _frames(72)
 	check("the tap on, water runs into the basin (%.2f l)" % basin.water, tap.water.flow == 1.0 and basin.water > 0.05 and basin._surface.visible)
+	spout.set_angle(deg_to_rad(-35.0))   # swing over the middle of the left bowl so the glass stands clear of the centre divider
+	await _frames(4)
 	tumbler.seat = null
 	var stands := basin.global_position + Vector3(0, vessel.deep / 2.0 + 0.002, 0)   # on the basin's floor...
 	stands.x = tap.water.global_position.x                                           # ...under the spout, mouth up
@@ -478,7 +481,8 @@ func _kitchen_things() -> void:
 	tap.run(false)
 	await _frames(72 * 5)
 	check("the tap off, the basin drains (%.3f l)" % basin.water, tap.water.flow == 0.0 and basin.water < 0.01)
-	var spout: Hinge = _holdable("moving spout")   # it swings across, and takes the water with it
+	spout.set_angle(0.0)
+	await _frames(4)
 	var spout_end: Vector3 = tap.water.global_position
 	await _go(left, spout_end + Vector3(-0.3, 0.02, 0), 30)
 	await _go(left, spout_end + Vector3(0.3, 0.02, 0), 40)   # an open hand knocks through it
@@ -491,7 +495,7 @@ func _kitchen_things() -> void:
 	await _go(left, spout_end + Vector3(0, 0.3, 0.3), 20)
 	await _frames(30)
 	check("taken in a hand it swings, and stays where it is left (%.1f degrees)" % rad_to_deg(spout.angle()), absf(rad_to_deg(spout.angle()) - 40.0) < 8.0)
-	spout.set_angle(deg_to_rad(50))
+	spout.set_angle(deg_to_rad(45))
 	tap.run(true)
 	await _frames(72)
 	check("the spout swung across, water runs into the other basin (%.2f l)" % tap.basins[1].water, tap.basins[1].water > 0.05 and basin.water < 0.01)

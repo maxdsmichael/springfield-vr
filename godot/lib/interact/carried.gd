@@ -129,12 +129,21 @@ func _sit_down() -> bool:
 	if upward.y < SEAT_TILT or _hand_speed > SEAT_SPEED:
 		return false
 	var middle := body.global_transform * box.get_center()
+	var bowl_pos := middle
+	if looks != null:
+		for child in looks.get_children():
+			if child is Vessel:
+				bowl_pos = (child as Vessel).global_position
+				break
 	var under := middle.y - box.size.y * 0.5 * body.global_basis.y.length()
 	for seat: Array in seats:
 		if not is_instance_valid(seat[0]) or not (seat[0] as Node3D).is_inside_tree():
 			continue
 		var spot: Vector3 = (seat[0] as Node3D).global_transform * seat[1]
-		if Vector2(middle.x - spot.x, middle.z - spot.z).length() > seat[2] or under - spot.y > SEAT_ABOVE or under - spot.y < -SEAT_ABOVE * 0.5:
+		var across: float = float(seat[2])
+		var near_box: bool = Vector2(middle.x - spot.x, middle.z - spot.z).length() <= across
+		var near_bowl: bool = Vector2(bowl_pos.x - spot.x, bowl_pos.z - spot.z).length() <= across
+		if (not near_box and not near_bowl) or under - spot.y > SEAT_ABOVE or under - spot.y < -SEAT_ABOVE * 0.5:
 			continue
 		# Stood level, turned about its own middle, then lowered from a little above onto whatever is there.
 		var level := Transform3D(Basis(Quaternion(upward, Vector3.UP)) * body.global_basis, Vector3.ZERO)

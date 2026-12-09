@@ -49,6 +49,7 @@ var _boil_loop: AudioStreamPlayer3D
 var _pulse_t := 0.0
 var _steam_cd := 0.0
 var _scorch_cd := 0.0
+var _boil_hot := false
 
 
 func setup(p: Node3D, main: Node) -> void:
@@ -91,10 +92,14 @@ func setup(p: Node3D, main: Node) -> void:
 	_boil_loop.stream = Sounds.stream("water_boil")
 	if _boil_loop.stream is AudioStreamWAV:
 		_boil_loop.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		_boil_loop.stream.loop_end = int(_boil_loop.stream.get_length() * _boil_loop.stream.mix_rate)
+	elif _boil_loop.stream is AudioStreamOggVorbis:
+		_boil_loop.stream.loop = true
 	_boil_loop.unit_size = 1.1
 	_boil_loop.max_distance = 7.0
 	add_child(_boil_loop)
 	_boil_loop.global_position = _burn_loop.global_position
+	_boil_loop.finished.connect(func(): if _boil_hot: _boil_loop.play())
 
 	set_physics_process(false)
 
@@ -276,6 +281,8 @@ func _physics_process(dt: float) -> void:
 	_scorch_cd = maxf(0.0, _scorch_cd - dt)
 
 	var boiling_at := Vector3.INF
+	var hottest_boil := 0.0
+	var now_ms := Time.get_ticks_msec()
 	for i in 4:
 		var lvl := burner_levels[i]
 		if lvl <= 0.0:
@@ -298,22 +305,30 @@ func _physics_process(dt: float) -> void:
 					app.player.singe_hand(hand, dt, lvl)
 					break
 
-		# 2. Heat water-filled vessels placed on this burner -> simmering steam & boil sound!
+		# 2. Heat water-filled vessels placed on this burner -> simmering bubbles, rolling boil & steam plumes!
 		for v_node in get_tree().get_nodes_in_group(Vessel.GROUP):
 			var v := v_node as Vessel
 			if v == null or v.water <= 0.01:
 				continue
 			var v_pos := v.global_position
 			if Vector2(v_pos.x - b_pos.x, v_pos.z - b_pos.z).length() < PROP_RADIUS and absf(v_pos.y - b_pos.y) < 0.20:
-				var temp := clampf(float(v.get_meta("water_temp", 0.0)) + dt * 0.45 * lvl, 0.0, 1.0)
+				var temp := clampf(float(v.get_meta("water_temp", 0.0)) + dt * 0.52 * lvl, 0.0, 1.0)
 				v.set_meta("water_temp", temp)
-				if temp >= 0.75:
-					if boiling_at == Vector3.INF:
-						boiling_at = v_pos + Vector3(0, 0.08, 0)
+				v.set_meta("heated_ms", now_ms)
+				if temp >= 0.45:
+					var top_pt := v.surface() + Vector3(0.0, 0.012, 0.0)
+					if temp > hottest_boil:
+						hottest_boil = temp
+						boiling_at = top_pt
 					if _steam_cd <= 0.0:
-						_steam_cd = 0.16
-						Fire.spawn_puff(self, v_pos + Vector3(randf_range(-0.025, 0.025), 0.08, randf_range(-0.025, 0.025)),
-								Color(0.95, 0.97, 1.0), 0.030, 0.42, 1.05, false)
+						var intense := clampf((temp - 0.45) / 0.55, 0.0, 1.0)
+						_steam_cd = lerpf(0.20, 0.085, intense)
+						var spread_r := clampf(v.mouth.x * 0.68, 0.015, 0.075)
+						var puffs := 2 if (intense > 0.55 and v.mouth.x > 0.06) else 1
+						for _p in puffs:
+							Fire.spawn_puff(self, top_pt + Vector3(randf_range(-spread_r, spread_r), 0.008, randf_range(-spread_r, spread_r)),
+									Color(0.96, 0.98, 1.0), lerpf(0.020, 0.036, intense) * clampf(v.mouth.x / 0.055, 0.85, 1.35),
+									lerpf(0.28, 0.48, intense), lerpf(0.85, 1.20, intense), false)
 
 		# 3. Scorch flammable loose props left on a lit burner!
 		for h in get_tree().get_nodes_in_group(Holdable.GROUP):
@@ -336,12 +351,15 @@ func _physics_process(dt: float) -> void:
 			if v.water > 0.01 and in_oven(v.global_position):
 				var temp := clampf(float(v.get_meta("water_temp", 0.0)) + dt * 0.3 * oven_heat, 0.0, 1.0)
 				v.set_meta("water_temp", temp)
-				if temp >= 0.75:
-					if boiling_at == Vector3.INF:
-						boiling_at = v.global_position + Vector3(0, 0.08, 0)
+				v.set_meta("heated_ms", now_ms)
+				if temp >= 0.55:
+					var top_pt := v.surface() + Vector3(0.0, 0.012, 0.0)
+					if temp > hottest_boil:
+						hottest_boil = temp
+						boiling_at = top_pt
 					if _steam_cd <= 0.0:
 						_steam_cd = 0.16
-						Fire.spawn_puff(self, v.global_position + Vector3(0, 0.08, 0), Color(0.95, 0.97, 1.0), 0.030, 0.2, 1.05, false)
+						Fire.spawn_puff(self, top_pt, Color(0.95, 0.97, 1.0), 0.028, 0.22, 1.05, false)
 		if oven_heat > OVEN_SCORCHES:
 			for h in get_tree().get_nodes_in_group(Holdable.GROUP):
 				if h is Carried and _burns(h) and in_oven(h.body.global_transform * h.box.get_center()):
@@ -353,8 +371,10 @@ func _physics_process(dt: float) -> void:
 	elif not oven_on and not _any_burner_lit():
 		set_physics_process(false)   # cold again, and everything off
 
-	if boiling_at != Vector3.INF:
+	_boil_hot = boiling_at != Vector3.INF and hottest_boil >= 0.55
+	if _boil_hot:
 		_boil_loop.global_position = boiling_at
+		_boil_loop.volume_db = lerpf(-14.0, -3.0, clampf((hottest_boil - 0.55) / 0.45, 0.0, 1.0))
 		if not _boil_loop.playing and _boil_loop.stream != null:
 			_boil_loop.play()
 	elif _boil_loop.playing:
@@ -387,6 +407,7 @@ func tidy() -> void:
 		oven_dial.turn_to(0.0)
 	_oven_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	_oven_mat.albedo_color = ELEMENT_COLD
+	_boil_hot = false
 	_burn_loop.stop()
 	_boil_loop.stop()
 	var room: Node3D = get_meta("room", null)

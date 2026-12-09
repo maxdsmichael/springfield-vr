@@ -27,12 +27,12 @@
       "tag": "opens",
       "behaviour": "tap",
       "colour": "#C9D1D6",
-      "note": "An alcove tub drawn from sizes: the game has no bath. The prop itself is the game's kitchen tap handle, made the spout's wall rose; the tub, the spout, the taps and the drain lever are added. It has a plug in (\"fills\"): three quarters full in about a minute, full on, not half an hour, and it settles under the brim; its drain lever pulls the plug and empties it in about half a minute (\"drain\").",
+      "note": "An alcove tub drawn from sizes: the game has no bath. The prop itself is the game's kitchen tap handle, made the spout's wall rose; the tub, the spout, the diverter pin, the shower head, the mirrored hot (left, CCW) and cold (right, CW) taps and the drain lever are added. It has a plug in (\"fills\": 28): three quarters full in under half a minute, full on, and it settles under the brim; its drain lever pulls the plug and empties it in about half a minute (\"drain\").",
       "source": {"game": [[[-4.85, 7.37, 1.07], [-4.78, 7.42, 1.1]]]},
       "fit": {"x": 0.05, "y": 0.05, "z": 0.045},
       "rot": 90,
       "at": {"x": 1.495, "y": 3.62, "z": {"centre": 0.635}},
-      "tap": {"spout": [1.345, 3.62, 0.585], "basins": [[[0.1, 3.32, 0.1], [1.4, 3.92, 0.495]]], "fills": 60, "drain": 0.2},
+      "tap": {"spout": [1.345, 3.62, 0.585], "shower": [1.28, 3.62, 1.63], "basins": [[[0.1, 3.32, 0.1], [1.4, 3.92, 0.495]]], "fills": 28, "drain": 0.2},
       "add": [
         {"name": "tub base", "shape": "box", "box": [[0.0, 3.24, 0.0], [1.52, 3.995, 0.1]], "colour": "#F4F1E6"},
         {"name": "tub bottom", "shape": "box", "box": [[0.1, 3.32, 0.1], [1.4, 3.92, 0.105]], "colour": "#E4E0D3"},
@@ -43,8 +43,11 @@
         {"name": "tub east end", "shape": "box", "box": [[1.4, 3.32, 0.1], [1.52, 3.92, 0.5]], "colour": "#F4F1E6"},
         {"name": "spout arm", "shape": "box", "box": [[1.34, 3.6, 0.615], [1.515, 3.64, 0.65]], "colour": "#C9D1D6"},
         {"name": "spout tip", "shape": "box", "box": [[1.33, 3.6, 0.59], [1.37, 3.64, 0.65]], "colour": "#C9D1D6"},
-        {"name": "moving tap hot", "shape": "round", "axis": [-1, 0, 0], "box": [[1.49, 3.45, 0.74], [1.515, 3.51, 0.8]], "colour": "#D9E2E8", "mark": "#E0453A", "knob": {"axis": [1, 0, 0], "turns": [0, 90]}},
-        {"name": "moving tap cold", "shape": "round", "axis": [-1, 0, 0], "box": [[1.49, 3.73, 0.74], [1.515, 3.79, 0.8]], "colour": "#D9E2E8", "mark": "#3F8FD9", "knob": {"axis": [-1, 0, 0], "turns": [0, 90]}},
+        {"name": "moving shower diverter", "shape": "round", "axis": [0, 0, 1], "box": [[1.34, 3.608, 0.646], [1.364, 3.632, 0.672]], "colour": "#D9E2E8", "slide": {"axis": [0, 0, 1], "max": 0.022}},
+        {"name": "moving tap hot", "shape": "round", "axis": [-1, 0, 0], "box": [[1.49, 3.73, 0.74], [1.515, 3.79, 0.8]], "colour": "#D9E2E8", "mark": "#E0453A", "knob": {"axis": [-1, 0, 0], "turns": [0, 90]}},
+        {"name": "moving tap cold", "shape": "round", "axis": [-1, 0, 0], "box": [[1.49, 3.45, 0.74], [1.515, 3.51, 0.8]], "colour": "#D9E2E8", "mark": "#3F8FD9", "knob": {"axis": [1, 0, 0], "turns": [0, 90]}},
+        {"name": "shower arm", "shape": "box", "box": [[1.36, 3.608, 1.69], [1.515, 3.632, 1.714]], "colour": "#C9D1D6"},
+        {"name": "shower head", "shape": "round", "axis": [-1, 0, -0.6], "box": [[1.31, 3.575, 1.63], [1.38, 3.665, 1.72]], "colour": "#C9D1D6"},
         {"name": "drain plate", "shape": "round", "axis": [-1, 0, 0], "box": [[1.393, 3.58, 0.32], [1.4, 3.66, 0.4]], "colour": "#C9D1D6"},
         {"name": "moving drain lever", "shape": "round", "axis": [-1, 0, 0], "box": [[1.375, 3.595, 0.335], [1.393, 3.645, 0.385]], "colour": "#D9E2E8", "mark": "#9AA4AB", "knob": {"axis": [1, 0, 0], "turns": [0, 90]}}
       ]

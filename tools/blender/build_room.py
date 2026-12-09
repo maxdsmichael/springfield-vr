@@ -435,6 +435,8 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
     if 'tap' in prop:                # the spout, then each basin's two corners, in the prop's frame (godot/behaviours/tap.gd)
         points = [prop['tap']['spout']] + [corner for box in prop['tap'].get('basins', []) for corner in box]
         properties['tap'] = [c for point in points for c in Vector(point) - origin]
+        if 'shower' in prop['tap']:
+            properties['tap_shower'] = list(Vector(prop['tap']['shower']) - origin)
         if prop['tap'].get('round'):  # its basins are oval, not square
             properties['tap_round'] = True
         for key in ('fills', 'drain'):   # a plug in its basins, filled in about that many seconds (a bath); how fast a drain lever empties them
@@ -454,7 +456,7 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
         split_off(scene, ob, piece, prop)
     whole = [v.co.copy() for v in me.vertices]   # the prop with every part added to it, for checks.whole
     for piece in prop.get('add', []):
-        part = shape_mesh(piece, origin)
+        part = shape_mesh(piece, origin, spec)
         if 'game_texture' in piece:
             show_game_picture(part, piece, origin, game, spec)
         whole += [v.co.copy() for v in part.vertices]
@@ -608,7 +610,7 @@ def split_off(scene, ob, piece: dict, prop: dict) -> None:
     link_part(scene, ob, piece, prop, part)
 
 
-def shape_mesh(piece: dict, origin: Vector) -> bpy.types.Mesh:
+def shape_mesh(piece: dict, origin: Vector, spec: dict | None = None) -> bpy.types.Mesh:
     """New geometry for a part a spec adds to a prop, filling "box" (room metres, as placed): a "box",
     a "ball", a "round": a short cylinder whose flat face looks along "axis", or a "ring": a round with
     a hole through it, "hole" its share of the width (a towel ring, a toilet seat), or a "star": a flat
@@ -628,11 +630,24 @@ def shape_mesh(piece: dict, origin: Vector) -> bpy.types.Mesh:
         star_mesh(b, Vector(piece['axis']).normalized())
     else:
         bmesh.ops.create_cone(b, cap_ends=True, segments=20, radius1=0.5, radius2=0.5, depth=1.0)
+        ax = Vector(piece['axis']).normalized()
         if 'mark' in piece:
             stripe = bmesh.ops.create_cube(b, size=1.0, matrix=Matrix.Translation((0, 0.24, 0.5)) @ Matrix.Diagonal((0.14, 0.46, 0.06, 1)))['verts']
             for f in {f for v in stripe for f in v.link_faces}:
                 f.material_index = 1
-        turn = Vector((0, 0, 1)).rotation_difference(Vector(piece['axis']).normalized()).to_matrix()
+            if abs(ax.z) < 0.9:
+                mark_dir = (Vector((0, 0, 1)) - ax * ax.z).normalized()   # 12 o'clock on any wall dial/tap is straight up
+            elif spec and 'size' in spec and 'knob' in piece:
+                normal, _ = picture_map.front(piece['box'], spec['size'])
+                wall_back = -Vector(normal)
+                mark_dir = (wall_back - ax * wall_back.dot(ax)).normalized() if (wall_back - ax * wall_back.dot(ax)).length > 0.1 else Vector((0, 1, 0))
+            else:
+                mark_dir = Vector((0, 1, 0))
+            right_dir = mark_dir.cross(ax).normalized()
+            mark_dir = ax.cross(right_dir).normalized()
+            turn = Matrix((right_dir, mark_dir, ax)).transposed()
+        else:
+            turn = Vector((0, 0, 1)).rotation_difference(ax).to_matrix()
         bmesh.ops.rotate(b, cent=(0, 0, 0), matrix=turn, verts=b.verts)
     bmesh.ops.scale(b, vec=hi - lo, verts=b.verts)
     bmesh.ops.translate(b, vec=(lo + hi) / 2, verts=b.verts)

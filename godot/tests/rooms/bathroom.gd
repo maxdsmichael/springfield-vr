@@ -181,6 +181,9 @@ func _sink(t: Node) -> void:
 		return
 	var basin: Vessel = tap.basins[0]
 	t.check("its basin is oval, and drains", basin.round and basin.drains == 1.0)
+	t.check("facing the west-wall sink, hot is on the left (CCW) and cold is on the right (CW)",
+			hot.part.global_position.z > cold.part.global_position.z
+			and (hot.part.global_basis * hot.axis).y > 0.9 and (cold.part.global_basis * cold.axis).y < -0.9)
 	for knob: Knob in [hot, cold]:
 		var which := "hot" if knob == hot else "cold"
 		var on := 80.0 if knob == hot else -80.0   # the hot tap turns one way, the cold the other
@@ -262,6 +265,9 @@ func _tub(t: Node) -> void:
 		return
 	var tub: Vessel = tap.basins[0]
 	t.check("the tub is square, and has a plug in (drains %.4f a second, each litre counts %.0f)" % [tub.drains, tub.gain], not tub.round and tub.drains < 0.002 and tub.gain > 10.0)
+	t.check("facing the west tub wall, hot is on the left (CCW) and cold is on the right (CW)",
+			hot.part.global_position.z > cold.part.global_position.z
+			and (hot.part.global_basis * hot.axis).x > 0.9 and (cold.part.global_basis * cold.axis).x < -0.9)
 	await _twist(t, hot, 80.0, Vector3.RIGHT, Vector3.RIGHT)
 	t.check("turned, the tub's hot tap runs (flow %.2f)" % tap.water.flow, tap.water.flow > 0.5)
 	await _twist(t, cold, -80.0, Vector3.RIGHT, Vector3.RIGHT)
@@ -298,9 +304,18 @@ func _tub(t: Node) -> void:
 	t.check("half on, it stays there too: it only fills slower (flow %.2f, %.1f%% full)" % [tap.water.flow, tub.water / tub.holds * 100],
 			tap.water.flow < 0.6 and absf(tub.water / tub.holds - tap.BRIM) < 0.01)
 	var settles: float = tub.gain * Water.FULL / tap.overflows / tub.holds   # where the water comes to rest, running: in = out
-	var after: float = settles * (1.0 - exp(-tap.overflows * 45.0))
-	t.check("full on from empty, it would be %.0f%% full after its 45 seconds and settle at %.0f%%, under the brim" % [after * 100, settles * 100],
+	var after: float = settles * (1.0 - exp(-tap.overflows * 25.0))
+	t.check("full on from empty, it would be %.0f%% full after its 25 seconds and settle at %.0f%%, under the brim" % [after * 100, settles * 100],
 			after > 0.7 and settles < 0.9)
+	if tap.diverter != null:
+		tap.run(true)
+		tap.diverter.set_offset(tap.diverter.high)
+		tap._sync_shower(false)
+		await t._frames(6)
+		t.check("pulling up the tub spout's diverter pin sends the stream out of the overhead shower head",
+				tap.showering() and tap._shower_spray.visible and tap.water.global_position.y > tub.global_position.y + 1.2)
+		tap.run(false)
+		t.check("shutting off the taps drops the shower diverter pin back down", not tap.showering() and tap.diverter.offset() < 0.002)
 	tap.run(false)
 	tub.water = 0.0
 

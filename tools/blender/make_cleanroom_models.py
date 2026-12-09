@@ -208,30 +208,56 @@ def build_hall_side_table():
 
 
 def build_toilet_bowl():
-    """Smooth oval porcelain toilet bowl shell (0.37 x 0.47 x 0.22)."""
+    """Watertight hollow oval porcelain toilet bowl shell (0.37 x 0.47 x 0.22) with concave inner basin."""
     reset_scene()
     porcelain = hex_mat("porcelain", "#F4F1E6")
-    # Outer tapered oval bowl with recessed inner basin so lid/seat/water fit cleanly
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=22, ring_count=12, radius=0.5, location=(0.0, 0.0, 0.22))
-    bowl = bpy.context.active_object
-    bowl.name = "toilet_bowl"
-    bpy.ops.object.mode_set(mode="EDIT")
-    bm = bmesh.from_edit_mesh(bowl.data)
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > 0.221], context="VERTS")
-    boundary = [e for e in bm.edges if e.is_boundary]
-    if boundary:
-        bmesh.ops.contextual_create(bm, geom=boundary)
-    bmesh.update_edit_mesh(bowl.data)
-    bpy.ops.object.mode_set(mode="OBJECT")
-    bowl.scale = (0.37, 0.47, 0.44)
-    bpy.ops.object.transform_apply(scale=True)
-    # Shift bottom cleanly to z=0, top at z=0.22
-    vs = [v.co.z for v in bowl.data.vertices]
-    zmin, zmax = min(vs), max(vs)
-    for v in bowl.data.vertices:
-        v.co.z = (v.co.z - zmin) / max(zmax - zmin, 1e-5) * 0.22
+    bm = bmesh.new()
+    segs = 28
+    # Closed cross-section loop revolved around Z (0..0.22), centered slightly forward (-0.012 Y) inside the cavity:
+    # Outer profile (bottom foot -> flared rim) + rolled top rim + concave inner bowl -> deep siphon well!
+    profile = [
+        # (rx, ry, y_off, z) — from outer bottom center up outer wall, across rim, down inner bowl to inner bottom center
+        (0.000, 0.000,  0.000, 0.000),
+        (0.098, 0.128,  0.000, 0.000),
+        (0.132, 0.172,  0.000, 0.045),
+        (0.162, 0.210,  0.000, 0.110),
+        (0.179, 0.229,  0.000, 0.175),
+        (0.185, 0.235,  0.000, 0.212),
+        (0.181, 0.231,  0.000, 0.220),
+        (0.148, 0.190, -0.010, 0.220),
+        (0.140, 0.180, -0.012, 0.185),
+        (0.116, 0.150, -0.014, 0.130),
+        (0.102, 0.132, -0.015, 0.095),
+        (0.072, 0.092, -0.015, 0.045),
+        (0.038, 0.046, -0.015, 0.012),
+        (0.000, 0.000, -0.015, 0.008),
+    ]
+    bot_outer = bm.verts.new((0.0, profile[0][2], profile[0][3]))
+    bot_inner = bm.verts.new((0.0, profile[-1][2], profile[-1][3]))
+    rings = []
+    for rx, ry, y_off, z in profile[1:-1]:
+        ring = []
+        for i in range(segs):
+            a = 2.0 * math.pi * i / segs
+            ring.append(bm.verts.new((math.cos(a) * rx, math.sin(a) * ry + y_off, z)))
+        rings.append(ring)
+    for i in range(segs):
+        j = (i + 1) % segs
+        bm.faces.new((bot_outer, rings[0][j], rings[0][i]))
+        for r in range(len(rings) - 1):
+            bm.faces.new((rings[r][i], rings[r][j], rings[r + 1][j], rings[r + 1][i]))
+        bm.faces.new((rings[-1][i], rings[-1][j], bot_inner))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("toilet_bowl")
+    bm.to_mesh(me)
+    bm.free()
+    bowl = bpy.data.objects.new("toilet_bowl", me)
+    bpy.context.collection.objects.link(bowl)
+    bpy.context.view_layer.objects.active = bowl
+    bowl.select_set(True)
     bowl.data.materials.append(porcelain)
     bpy.ops.object.shade_smooth()
+    me.set_sharp_from_angle(angle=math.radians(42.0))
     export_glb("toilet_bowl.glb")
 
 

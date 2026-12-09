@@ -795,7 +795,7 @@ func _line_mesh(parent: Node3D, verts: PackedVector3Array, other: PackedFloat32A
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
 			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	var node := MeshInstance3D.new()
-	node.name = "InkLines"
+	node.name = "Lines"
 	node.mesh = mesh
 	if parent is VisualInstance3D:
 		node.layers = (parent as VisualInstance3D).layers

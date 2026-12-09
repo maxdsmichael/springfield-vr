@@ -81,8 +81,8 @@
        {"name": "moving hood fan button", "shape": "box", "box": [[2.99, 4.092, 1.622], [3.04, 4.104, 1.644]], "colour": "#3F8FD9", "button": {"push": [0, 1, 0], "travel": 0.006}}
      ]},
     {"name": "sink and tap", "tag": "opens", "behaviour": "tap",
-     "note": "The game's double sink, made deep and roomy: its basins grown front to back (20 to 30 cm) and down (9 to 20 cm deep), so a pot or a glass fits. The game's little taps and low spout are taken off. In their place a tall spout that swings (a pipe up from the back, an arm over the left basin, a nozzle 38 cm over the basins' floor), and two big bar handles, hot (red) and cold (blue), each 18 cm to the side of the spout, so a hand reaching for one never takes the spout. The cupboard under it is lower to make room for the basins, with a deeper panel above its doors.",
-     "tap": {"spout": [1.87, 4.272, 1.1], "basins": [[[1.547, 4.07, 0.72], [1.919, 4.374, 0.916]], [[1.959, 4.07, 0.72], [2.293, 4.374, 0.916]]]},
+     "note": "The game's double sink, made deep and roomy: its basins grown front to back (20 to 30 cm) and down (9 to 20 cm deep), so a pot or a glass fits. The game's little taps and low spout are taken off. In their place a tall straight-ahead centered spout that pivots left or right across both basins (a pipe up from the back, a straight forward arm, a nozzle 38 cm over the basins' floor), and two mirrored quarter-turn wrist-lever handles, hot on the left (red, turning CCW forward) and cold on the right (blue, turning CW forward), each 18 cm to the side of the spout.",
+     "tap": {"spout": [1.939, 4.224, 1.1], "basins": [[[1.547, 4.07, 0.72], [1.944, 4.374, 0.916]], [[1.944, 4.07, 0.72], [2.293, 4.374, 0.916]]]},
      "grow": {"box": [[1.5, 4.0, 0.8], [2.34, 4.383, 0.917]], "about": [1.92, 4.378, 0.916], "by": [1, 1.5, 2.18]},
      "split": [
        {"name": "game tap hot", "remove": true, "pieces": true, "box": [[1.84, 4.36, 0.93], [1.93, 4.45, 0.97]]},
@@ -91,14 +91,15 @@
        {"name": "game tap plate", "remove": true, "box": [[1.85, 4.38, 0.91], [2.03, 4.435, 0.93]]}],
      "add": [
        {"name": "moving spout", "shape": "round", "axis": [0, 0, 1], "box": [[1.926, 4.427, 0.91], [1.952, 4.453, 1.17]], "colour": "#D3DCE3",
-        "hinge": {"line": [[1.939, 4.44, 0.91], [1.939, 4.44, 1.17]], "min": -35, "max": 70}},
-       {"name": "moving spout arm", "shape": "box", "box": [[1.928, 4.272, 1.145], [1.95, 4.44, 1.168]], "colour": "#D3DCE3", "on": "moving spout"},
-       {"name": "moving spout tip", "shape": "box", "box": [[1.862, 4.26, 1.145], [1.95, 4.284, 1.168]], "colour": "#D3DCE3", "on": "moving spout"},
-       {"name": "moving spout nozzle", "shape": "round", "axis": [0, 0, 1], "box": [[1.858, 4.26, 1.1], [1.882, 4.284, 1.152]], "colour": "#D3DCE3", "on": "moving spout"},
+        "hinge": {"line": [[1.939, 4.44, 0.91], [1.939, 4.44, 1.17]], "min": -58, "max": 58}},
+       {"name": "moving spout arm", "shape": "box", "box": [[1.928, 4.212, 1.145], [1.95, 4.44, 1.168]], "colour": "#D3DCE3", "on": "moving spout"},
+       {"name": "moving spout nozzle", "shape": "round", "axis": [0, 0, 1], "box": [[1.927, 4.212, 1.1], [1.951, 4.236, 1.152]], "colour": "#D3DCE3", "on": "moving spout"},
        {"name": "hot handle stem", "shape": "round", "axis": [0, 0, 1], "box": [[1.744, 4.425, 0.91], [1.774, 4.455, 0.95]], "colour": "#D3DCE3"},
        {"name": "cold handle stem", "shape": "round", "axis": [0, 0, 1], "box": [[2.104, 4.425, 0.91], [2.134, 4.455, 0.95]], "colour": "#D3DCE3"},
-       {"name": "moving tap hot", "shape": "box", "box": [[1.747, 4.38, 0.95], [1.771, 4.5, 0.972]], "colour": "#E0453A", "knob": {"axis": [0, 0, 1], "turns": [0, 90]}},
-       {"name": "moving tap cold", "shape": "box", "box": [[2.107, 4.38, 0.95], [2.131, 4.5, 0.972]], "colour": "#3F8FD9", "knob": {"axis": [0, 0, -1], "turns": [0, 90]}}],
+       {"name": "moving tap hot", "shape": "round", "axis": [0, 0, 1], "box": [[1.741, 4.422, 0.946], [1.777, 4.458, 0.974]], "colour": "#D3DCE3", "mark": "#E0453A", "knob": {"axis": [0, 0, 1], "turns": [0, 90]}},
+       {"name": "moving hot lever", "shape": "box", "box": [[1.669, 4.431, 0.952], [1.75, 4.449, 0.97]], "colour": "#E0453A", "on": "moving tap hot"},
+       {"name": "moving tap cold", "shape": "round", "axis": [0, 0, 1], "box": [[2.101, 4.422, 0.946], [2.137, 4.458, 0.974]], "colour": "#D3DCE3", "mark": "#3F8FD9", "knob": {"axis": [0, 0, -1], "turns": [0, 90]}},
+       {"name": "moving cold lever", "shape": "box", "box": [[2.128, 4.431, 0.952], [2.209, 4.449, 0.97]], "colour": "#3F8FD9", "on": "moving tap cold"}],
      "source": {"game": [[[-6.1, 6.7, 0.75], [-3.9, 7.5, 1.3]]]}, "fit": {"x": 0.8}, "at": {"x": 1.92, "y": 4.29, "z": {"bottom": 0.826}}},
     {"name": "window frame and curtains", "tag": "fixed", "source": {"game": [[[-6.6, 7.4, 1.3], [-3.2, 8.1, 3.1]]]}, "fit": {"x": 1.16, "y": 0.14, "z": 1.17}, "at": {"x": 1.92, "flush": "north", "z": {"centre": 1.58}}, "split": [
        {"name": "moving curtain west", "pieces": true, "cloth": "curtain", "box": [[1.38, 4.44, 0.99], [1.63, 4.5, 2.17]]},

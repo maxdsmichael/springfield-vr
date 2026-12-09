@@ -404,9 +404,16 @@ func _working_checks(t: Node, heard: Array[String], tap_beh: Node, dw_b: Node, c
 		t.check("its button stops a wash that is running", not dw_b.running and not dw_b.paused)
 		dw_b.tidy()
 
-	# Card 31: a handle turned by a hand runs the water, and the stream leaves the nozzle wherever the spout is swung.
+	# Card 31: mirrored US handles (hot left CCW, cold right CW), straight-ahead centered spout pivoting left and right.
 	var spout: Hinge = t._holdable("moving spout", "kitchen")
-	if tap_beh and spout and nozzle and cold:
+	var hot: Knob = t._holdable("moving tap hot", "kitchen")
+	if tap_beh and spout and nozzle and cold and hot:
+		spout.set_angle(0.0)
+		await t._frames(2)
+		t.check("the kitchen sink's spout points straight ahead with no sideways Z-offset, and its hot (left, CCW) and cold (right, CW) taps are mirrored",
+				absf(nozzle.global_position.x - spout.part.global_position.x) < 0.005
+				and hot.part.global_position.x < spout.part.global_position.x and cold.part.global_position.x > spout.part.global_position.x
+				and (hot.part.global_basis * hot.axis).y > 0.9 and (cold.part.global_basis * cold.axis).y < -0.9)
 		var stream: Water = tap_beh.water
 		var at: Vector3 = cold.part.global_position
 		await t._go(t.right, at + Vector3(0, 0.2, 0.2), 10)
@@ -418,11 +425,11 @@ func _working_checks(t: Node, heard: Array[String], tap_beh: Node, dw_b: Node, c
 		await t._grip(t.right, false)
 		t.right.global_basis = Basis.IDENTITY
 		await t._go(t.right, at + Vector3(0, 0.3, 0.3), 10)
-		t.check("a hand turns the cold handle and the water runs (taken %s, %.0f degrees, flow %.2f)" % [took, rad_to_deg(cold.angle), stream.flow],
+		t.check("a hand turns the cold handle clockwise and the water runs (taken %s, %.0f degrees, flow %.2f)" % [took, rad_to_deg(cold.angle), stream.flow],
 				took and stream.flow > 0.3)
 		var worst := 0.0
 		var landed := 0
-		for degrees: float in [-30.0, 0.0, 60.0]:
+		for degrees: float in [-40.0, 0.0, 40.0]:
 			spout.set_angle(deg_to_rad(degrees))
 			for basin: Vessel in tap_beh.basins:
 				basin.water = 0.0
@@ -468,6 +475,19 @@ func _working_checks(t: Node, heard: Array[String], tap_beh: Node, dw_b: Node, c
 				not stove.oven_on and stove.oven_heat < 1.0 and stove.oven_heat > 0.9 and stove.is_physics_processing())
 		for thing: Carried in [mug, box]:
 			thing.body.freeze = false
+		stove.tidy()
+		# Boiling on a lit stove burner drives visible surface boil bubbles on the water shader.
+		cup.water = cup.holds * 0.6
+		cup.set_meta("water_temp", 0.0)
+		mug.body.freeze = true
+		mug.body.global_transform = Transform3D(Basis.IDENTITY, stove.burner_roots[0].global_position + Vector3(0, 0.04, 0))
+		stove.set_burner(0, 1.0)
+		await t._frames(130)
+		var surf_boil := float(cup._surface_mat.get_shader_parameter("boil")) if cup._surface_mat else 0.0
+		t.check("water heated on a lit burner reaches a visible rolling boil (temp %.2f, shader boil %.2f)" % [float(cup.get_meta("water_temp", 0.0)), surf_boil],
+				float(cup.get_meta("water_temp", 0.0)) > 0.7 and surf_boil > 0.5)
+		mug.body.freeze = false
+		stove.tidy()
 		stove.tidy()
 
 	# Card 40: the brewer's switch is the rocker the game drew, and the coffee leaves the filter basket over the pot.

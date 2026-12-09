@@ -173,6 +173,9 @@ func _sink(t: Node) -> void:
 		return
 	var basin: Vessel = tap.basins[0]
 	t.check("its basin is oval", basin.round)
+	t.check("facing the east-wall sink, hot is on the left (CCW) and cold is on the right (CW)",
+			hot.part.global_position.z < cold.part.global_position.z
+			and (hot.part.global_basis * hot.axis).y > 0.9 and (cold.part.global_basis * cold.axis).y < -0.9)
 	for knob: Knob in [hot, cold]:
 		var which := "hot" if knob == hot else "cold"
 		var on := 80.0 if knob == hot else -80.0   # the hot tap turns one way, the cold the other

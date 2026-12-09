@@ -341,17 +341,19 @@ class PartialBuild(unittest.TestCase):
         self.assertTrue(any('checks.whole names "bath"' in p for p in problems), problems)
 
     def test_stairs_too_steep_to_walk_are_reported(self):
+        models = validate.load_models()
         spec = json.loads((validate.ROOMS / 'front-hall' / 'spec.json').read_text(encoding='utf-8'))
-        self.assertEqual(validate.check_room('front-hall', {}), [])
+        self.assertEqual(validate.check_room('front-hall', models), [])
         spec['stairs'][0]['box'][0][1] += 1.0   # the same climb in a metre less
         with tempfile.TemporaryDirectory() as rooms, mock.patch.object(validate, 'ROOMS', Path(rooms)):
             (Path(rooms) / 'front-hall').mkdir()
             (Path(rooms) / 'front-hall' / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
-            self.assertTrue(any('too steep' in p for p in validate.check_room('front-hall', {})))
+            self.assertTrue(any('too steep' in p for p in validate.check_room('front-hall', models)))
 
     def test_cupboard_colours_are_checked(self):
         # Bart's desk repaints its cupboard in the room's desk colours; a part or a colour the room hasn't is reported.
-        self.assertEqual(validate.check_room('barts-room', {}), [])
+        models = validate.load_models()
+        self.assertEqual(validate.check_room('barts-room', models), [])
         spec = json.loads((validate.ROOMS / 'barts-room' / 'spec.json').read_text(encoding='utf-8'))
         desk = next(c for c in spec['cupboards'] if 'colours' in c)
         desk['colours'] = {'shelf': next(iter(desk['colours'].values())), 'door': 'nope'}
@@ -359,7 +361,7 @@ class PartialBuild(unittest.TestCase):
             shutil.copytree(validate.ROOMS / 'barts-room', Path(rooms) / 'barts-room')
             (Path(rooms) / 'barts-room' / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
             with mock.patch.object(validate, 'ROOMS', Path(rooms)):
-                problems = [p for p in validate.check_room('barts-room', {}) if '"colours" repaints' in p]
+                problems = [p for p in validate.check_room('barts-room', models) if '"colours" repaints' in p]
         self.assertTrue(any('"shelf"' in p for p in problems), problems)
         self.assertTrue(any('"nope"' in p for p in problems), problems)
 

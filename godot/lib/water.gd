@@ -14,7 +14,7 @@ extends Node3D
 const COLOUR := Color("#bfe8fb")   # paler than the kitchen counter, so a pool reads as water
 const AMBER := Color("#e6a124")    # golden malt beverage
 const COFFEE := Color("#1e1008")   # dark roast coffee
-const FULL := 0.28                 # litres a second at flow 1 (a mug fills in ~1.8 s, a pot proportionally)
+const FULL := 0.42                 # litres a second at flow 1 (a mug fills in ~0.8 s, a saucepan in ~4.5 s)
 const THIN := 0.003                # metres: the stream's radius at a trickle...
 const THICK := 0.0085              # ...and full on
 const FALLS := 4.0                 # metres: as far down as it looks for something to land on
@@ -37,6 +37,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform vec3 water : source_color = vec3(0.75, 0.91, 0.98);
 uniform float ripple = 0.0;
+uniform float boil = 0.0;
 uniform float round_shape = 1.0;
 uniform vec4 drop_0 = vec4(0.0, 0.0, 99.0, 0.0);
 uniform vec4 drop_1 = vec4(0.0, 0.0, 99.0, 0.0);
@@ -49,12 +50,33 @@ float caustic_cell(vec2 q) {
 	for (int y = -1; y <= 1; y++) {
 		for (int x = -1; x <= 1; x++) {
 			vec2 g = vec2(float(x), float(y));
-			vec2 h = fract(sin(vec2(dot(i + g, vec2(127.1, 311.7)), dot(i + g, vec2(269.5, 183.3)))) * 43758.5453);
+			vec2 h = fract(sin(vec2(dot(i + g, vec2(127.1, 311.7)), dot(i + g, 269.5 * vec2(1.0, 0.68)))) * 43758.5453);
 			vec2 o = 0.5 + 0.36 * sin(TIME * 2.2 + 6.2831 * h);
 			d = min(d, length(g + o - f));
 		}
 	}
 	return smoothstep(0.42, 0.58, d);
+}
+
+float boil_bubbles(vec2 q, float rate, float amount) {
+	vec2 i = floor(q);
+	vec2 f = fract(q);
+	float hit = 0.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			vec2 h = fract(sin(vec2(dot(i + g, vec2(93.7, 241.3)), dot(i + g, vec2(179.1, 331.9)))) * 43758.5453);
+			float life = fract(rate + h.x * 1.37 + h.y * 0.73);
+			vec2 center = 0.25 + 0.5 * h + 0.12 * vec2(sin(rate * 3.1 + h.y * 6.28), cos(rate * 2.7 + h.x * 6.28));
+			float rad = (0.10 + 0.27 * life) * amount;
+			float d = length(g + center - f);
+			float pop = 1.0 - smoothstep(0.76, 0.99, life);
+			float ring = step(rad * 0.42, d) * (1.0 - step(rad, d));
+			float spec = (1.0 - step(rad * 0.34, length(g + center - vec2(0.05, 0.05) - f)));
+			hit = max(hit, clamp(ring * 0.92 + spec * 0.85, 0.0, 1.0) * pop);
+		}
+	}
+	return hit;
 }
 
 float impact_ring(vec2 p, vec4 drop) {
@@ -75,16 +97,27 @@ void fragment() {
 	if (round_shape > 0.5 && edge > 1.0) {
 		discard;
 	}
-	float rim = smoothstep(0.84, 0.985, edge);
-	float caust = caustic_cell(p * 2.8 + vec2(TIME * 0.14, -TIME * 0.11)) * 0.18;
+	float rim = smoothstep(0.84 - 0.08 * boil, 0.985, edge);
+	float speed = 1.0 + boil * 3.4;
+	float caust = caustic_cell(p * 2.8 + vec2(TIME * 0.14 * speed, -TIME * 0.11 * speed)) * (0.18 + 0.16 * boil);
 	float rings = impact_ring(p, drop_0) + impact_ring(p, drop_1) + impact_ring(p, drop_2);
 	if (rings < 0.02 && ripple > 0.01) {
 		rings = ripple * step(0.72, sin(length(p) * 20.0 - TIME * 11.0)) * (1.0 - smoothstep(0.15, 0.92, edge));
 	}
 	rings *= (1.0 - smoothstep(0.78, 0.99, edge));
-	vec3 deep_tint = water * 0.94;
-	vec3 foam = mix(water, vec3(1.0), 0.72);
-	float bright = clamp(caust + rim * 0.78 + rings * 0.68, 0.0, 1.0);
+	float bubbling = 0.0;
+	if (boil > 0.02) {
+		float simmer = clamp(boil * 1.8, 0.0, 1.0);
+		float rolling = clamp((boil - 0.32) / 0.68, 0.0, 1.0);
+		float micro = boil_bubbles(p * 5.8, TIME * 1.45, 0.55 + 0.35 * simmer) * simmer * 0.65;
+		float big_a = boil_bubbles(p * 3.1, TIME * 2.25, 0.72 + 0.42 * rolling) * rolling;
+		float big_b = boil_bubbles(p * 4.3 + vec2(1.9, -2.4), TIME * 2.85 + 0.4, 0.68 + 0.36 * rolling) * rolling * 0.88;
+		float churn = rolling * step(0.68, sin(length(p) * 16.0 - TIME * 17.5 + sin(atan(p.y, p.x) * 4.0) * 0.9)) * 0.42;
+		bubbling = clamp(max(micro, max(big_a, big_b)) + churn, 0.0, 1.0) * (1.0 - smoothstep(0.88, 0.995, edge));
+	}
+	vec3 deep_tint = water * (0.94 - 0.05 * boil);
+	vec3 foam = mix(water, vec3(1.0), 0.72 + 0.20 * boil);
+	float bright = clamp(caust + rim * (0.78 + 0.18 * boil) + rings * 0.68 + bubbling * 0.95, 0.0, 1.0);
 	ALBEDO = mix(deep_tint, foam, bright);
 }
 """
@@ -178,6 +211,7 @@ static func surface_paint(colour := COLOUR, is_round := true) -> ShaderMaterial:
 	m.set_shader_parameter("water", colour)
 	m.set_shader_parameter("round_shape", 1.0 if is_round else 0.0)
 	m.set_shader_parameter("ripple", 0.0)
+	m.set_shader_parameter("boil", 0.0)
 	return m
 
 

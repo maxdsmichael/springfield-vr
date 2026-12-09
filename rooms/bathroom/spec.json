@@ -44,11 +44,12 @@
   ],
   "props": [
     {"name": "bath taps", "tag": "opens", "behaviour": "tap", "colour": "#C9D1D6", "source": {"game": [[[-4.85, 7.37, 1.07], [-4.78, 7.42, 1.1]]]}, "fit": {"x": 0.05, "y": 0.05, "z": 0.012}, "rot": 90, "at": {"y": 0.39, "flush": "west", "z": {"bottom": 0.5}},
-     "note": "The tub's spout, hot and cold handles and shower head, on the west end wall over the tub. The wall plate under the spout is one of the game's kitchen tap handles, made small; the rest is drawn from sizes. The tub has a plug in: a full stream fills it near the brim in about 45 seconds (\"fills\"), and it empties slowly once the taps are shut.",
-     "tap": {"spout": [0.135, 0.39, 0.49], "basins": [[[0.09, 0.09, 0.06], [1.51, 0.69, 0.43]]], "fills": 45},
+     "note": "The tub's spout, pull-up shower diverter pin, mirrored hot (left, CCW) and cold (right, CW) handles and overhead shower head, on the west end wall over the tub. The wall plate under the spout is one of the game's kitchen tap handles, made small; the rest is drawn from sizes. The tub has a plug in: a full stream fills it near the brim in about 25 seconds (\"fills\"), and it empties slowly once the taps are shut.",
+     "tap": {"spout": [0.135, 0.39, 0.49], "shower": [0.24, 0.39, 1.84], "basins": [[[0.09, 0.09, 0.06], [1.51, 0.69, 0.43]]], "fills": 25},
      "add": [
        {"name": "bath spout arm", "shape": "box", "box": [[0.0, 0.372, 0.515], [0.15, 0.408, 0.55]], "colour": "#C9D1D6"},
        {"name": "bath spout nose", "shape": "box", "box": [[0.115, 0.372, 0.495], [0.155, 0.408, 0.55]], "colour": "#C9D1D6"},
+       {"name": "moving shower diverter", "shape": "round", "axis": [0, 0, 1], "box": [[0.123, 0.378, 0.546], [0.147, 0.402, 0.572]], "colour": "#D9E2E8", "slide": {"axis": [0, 0, 1], "max": 0.022}},
        {"name": "bath tap hot rose", "shape": "round", "axis": [1, 0, 0], "box": [[0.0, 0.205, 0.655], [0.012, 0.285, 0.735]], "colour": "#C9D1D6"},
        {"name": "bath tap cold rose", "shape": "round", "axis": [1, 0, 0], "box": [[0.0, 0.495, 0.655], [0.012, 0.575, 0.735]], "colour": "#C9D1D6"},
        {"name": "moving tap bath hot", "shape": "round", "axis": [1, 0, 0], "box": [[0.012, 0.212, 0.662], [0.047, 0.278, 0.728]], "colour": "#D9E2E8", "mark": "#E0453A", "knob": {"axis": [1, 0, 0], "turns": [0, 90]}},

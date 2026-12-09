@@ -9,8 +9,8 @@ class_name Vessel
 extends Node3D
 
 const GROUP := "vessels"
-const POURS := 0.24            # litres a second: peak pour rate of a tipped open cup
-const WALL := 0.9              # the inside is this much of the outside
+const POURS := 0.30            # litres a second: peak pour rate of a tipped open cup or pot
+const WALL := 0.86             # the inside is this much of the outside (accounts for ceramic/steel wall thickness)
 const TELLS := 0.01            # metres: emits `level_changed` each time its water moves this much
 const MENISCUS_HOLD := 0.055   # brim surface-tension + lip margin so a full cup or bottle doesn't dribble at 2° tilt
 
@@ -181,12 +181,15 @@ func catches(from: Vector3) -> float:
 	return (global_transform * enters).y if inside else -INF
 
 
-# Liquid poured into it, each litre counting `gain` litres. Blends the liquid colour by volume.
+# Liquid poured into it, each litre counting `gain` litres. Blends the liquid colour (and temperature) by volume.
 func add(litres: float, colour := Water.COLOUR) -> void:
+	var prev := water
 	var added := litres * gain
 	var after := minf(water + added, maxf(water, holds + POURS))
 	if after > 0.0001 and added > 0.0:
 		set_liquid(liquid.lerp(colour, clampf(added / after, 0.0, 1.0)))
+		if has_meta("water_temp"):
+			set_meta("water_temp", float(get_meta("water_temp", 0.0)) * clampf(prev / after, 0.0, 1.0))
 	water = after
 	if is_inside_tree() and _surface != null:
 		_process(0.0)
@@ -199,12 +202,16 @@ func surface() -> Vector3:
 
 func tidy() -> void:
 	water = 0.0
+	if has_meta("water_temp"):
+		set_meta("water_temp", 0.0)
 	_slosh = Vector2.ZERO
 	_slosh_vel = Vector2.ZERO
 	_has_motion_sample = false
 	for i in 3:
 		_drops[i] = Vector4(0, 0, 99, 0)
 	set_liquid(Water.COLOUR)
+	if _surface_mat != null:
+		_surface_mat.set_shader_parameter("boil", 0.0)
 	if _surface != null:
 		_surface.visible = false
 
@@ -240,12 +247,22 @@ func _process(dt: float) -> void:
 		return   # empty, and already drawn so: nothing to do this frame
 	water = maxf(water - water * drains * dt, 0.0)
 	_ring_cd = maxf(_ring_cd - dt, 0.0)
-	_ripple = move_toward(_ripple, 0.0, dt * 1.4)
+	var temp := float(get_meta("water_temp", 0.0)) if has_meta("water_temp") else 0.0
+	if temp > 0.001:
+		if water <= 0.002:
+			temp = 0.0
+			set_meta("water_temp", 0.0)
+		elif dt > 0.0 and Time.get_ticks_msec() - int(get_meta("heated_ms", 0)) > 180:
+			temp = move_toward(temp, 0.0, dt * 0.055)
+			set_meta("water_temp", temp)
+	var boil := clampf((temp - 0.24) / 0.76, 0.0, 1.0)
+	_ripple = maxf(move_toward(_ripple, 0.0, dt * 1.4), boil * 0.55)
 	for i in 3:
 		if _drops[i].z < 2.0:
 			_drops[i].z += dt
 	if _surface_mat:
 		_surface_mat.set_shader_parameter("ripple", _ripple)
+		_surface_mat.set_shader_parameter("boil", boil)
 		_surface_mat.set_shader_parameter("round_shape", 1.0 if round else 0.0)
 		_surface_mat.set_shader_parameter("drop_0", _drops[0])
 		_surface_mat.set_shader_parameter("drop_1", _drops[1])
@@ -287,7 +304,8 @@ func _process(dt: float) -> void:
 	var slosh_up := Vector3(_slosh.x, 1.0, _slosh.y).normalized()
 	var slosh_q := Quaternion(Vector3.UP, slosh_up)
 	var flat := Basis(slosh_q) if round else (Basis(slosh_q) * global_basis.orthonormalized())
-	_surface.global_transform = Transform3D(flat.scaled_local(Vector3(maxf(half.x, 0.002), 1.0, maxf(half.y, 0.002))), surface())
+	var bob := Vector3(0.0, sin(float(Time.get_ticks_msec()) * 0.024) * 0.0012 * boil, 0.0) if boil > 0.1 else Vector3.ZERO
+	_surface.global_transform = Transform3D(flat.scaled_local(Vector3(maxf(half.x, 0.002), 1.0, maxf(half.y, 0.002))), surface() + bob)
 	var height := level * deep
 	if absf(height - _told) >= TELLS or (height > 0.0) != (_told > 0.0):
 		_told = height
