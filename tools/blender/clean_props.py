@@ -1260,14 +1260,14 @@ def _build_parent_body(room_name: str, prop: dict, size: Vector, origin: Vector,
         return _mesh_from_bmesh(name, b, mats)
 
     if low == 'sink and tap':
-        # Double-basin stainless steel sink rim + divider + recessed bottoms so basin water shows!
-        rim_z0, rim_z1 = 0.07, 0.092
+        # Double-basin stainless steel sink rim + 3 cm center divider (x_room = 1.924..1.954, z_room = 0.915) + recessed bottoms
+        rim_z0, rim_z1 = 0.089, 0.092
         _add_box(b, (-hx, -hy, 0.0), (hx, hy, 0.018), 2)   # recessed basin bottom
         _add_box(b, (-hx, -hy, 0.0), (-hx + 0.025, hy, rim_z1), 2)
         _add_box(b, (hx - 0.025, -hy, 0.0), (hx, hy, rim_z1), 2)
         _add_box(b, (-hx, -hy, 0.0), (hx, -hy + 0.035, rim_z1), 2)
         _add_box(b, (-hx, hy - 0.07, 0.0), (hx, hy, rim_z1), 2)
-        _add_box(b, (-0.02, -hy + 0.035, 0.0), (0.02, hy - 0.07, rim_z0), 2)  # center divider
+        _add_box(b, (0.004, -hy + 0.035, 0.0), (0.034, hy - 0.07, rim_z0), 2)  # center divider aligned with x_room = 1.924..1.954
         return _mesh_from_bmesh(name, b, mats)
 
     if low == 'microwave':
@@ -1674,6 +1674,20 @@ def _build_split_mesh(prop: dict, piece: dict, origin: Vector, prop_size: Vector
         _add_hollow_box(b, (lo_r.x + 0.015, lo_r.y + 0.015, lo_r.z), (hi_r.x - 0.015, hi_r.y - 0.03, hi_r.z - 0.01), '+z', 0.01, 0)
         _add_box(b, ((lo_r.x + hi_r.x) * 0.5 - 0.01, hi_r.y - 0.03, lo_r.z + 0.02),
                  ((lo_r.x + hi_r.x) * 0.5 + 0.01, hi_r.y, hi_r.z - 0.02), 1)
+        return _mesh_from_bmesh(pname, b, mats)
+
+    if low == 'moving microwave door' and unique_boxes:
+        lo_r, hi_r = Vector(unique_boxes[0][0]) - origin, Vector(unique_boxes[0][1]) - origin
+        # 4-sided microwave door frame around the glass window opening + vertical pull handle on south side
+        wy0, wy1 = 2.8425 - origin.y, 2.9745 - origin.y
+        wz0, wz1 = 0.9745 - origin.z, 1.1205 - origin.z
+        fx0, fx1 = lo_r.x + 0.014, hi_r.x
+        _add_box(b, (fx0, lo_r.y, lo_r.z), (fx1, hi_r.y, wz0), 0)
+        _add_box(b, (fx0, lo_r.y, wz1), (fx1, hi_r.y, hi_r.z), 0)
+        _add_box(b, (fx0, lo_r.y, wz0), (fx1, wy0, wz1), 0)
+        _add_box(b, (fx0, wy1, wz0), (fx1, hi_r.y, wz1), 0)
+        # Pull handle bar on the front-south bezel
+        _add_box(b, (lo_r.x, lo_r.y + 0.018, lo_r.z + 0.025), (fx0, lo_r.y + 0.044, hi_r.z - 0.025), 1)
         return _mesh_from_bmesh(pname, b, mats)
 
     if low == 'barbecue lid' and unique_boxes:

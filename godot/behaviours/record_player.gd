@@ -54,7 +54,7 @@ const STAND := Vector3(0.35, 0.799, -0.06)          # the "now playing" stand, m
 
 const GRAB := 0.09                  # how near a hand must be to take something
 const LID_OPEN := deg_to_rad(40.0)  # the lid must be up this far to reach the platter
-const LID_CLEAR := 0.45               # how solid the lid looks: 0 is not there, 1 hides the record
+const LID_CLEAR := 0.28             # how solid the smoked acrylic dust cover looks: crystal-clear enough to watch the record spin
 const RPM := 33.33
 const RECORD_EDGE := 0.145          # needle this far from the spindle: start of the record
 const RECORD_LABEL := 0.062         # and this far: the label
@@ -111,15 +111,17 @@ func setup(prop: Node3D, main: Node) -> void:
 	lid = _part("moving record lid")
 	lid_hinge = lid.find_children("*", "Hinge", false, false)[0]
 	_lid_mount = lid_hinge.body.to_local(_at(HINGE))
-	# The lid is a dust cover of smoked clear plastic: you see the record turning under it.
+	# The lid is a dust cover of smoked clear acrylic: each 5 mm box pane uses CULL_BACK (not double-sided
+	# CULL_DISABLED, which would double-stack alpha across both faces of the 5 mm sheet) so you clearly see
+	# the record platter, label and tone arm turning underneath.
 	var panels: Array[Node] = [lid]
 	panels.append_array(lid.find_children("record lid * pane", "MeshInstance3D", false, false))
 	for panel: MeshInstance3D in panels:
 		for i in panel.mesh.get_surface_count():
 			var smoked: BaseMaterial3D = panel.get_active_material(i).duplicate()
-			smoked.cull_mode = BaseMaterial3D.CULL_DISABLED
+			smoked.cull_mode = BaseMaterial3D.CULL_BACK
 			smoked.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			smoked.albedo_color.a = LID_CLEAR
+			smoked.albedo_color = Color(0.46, 0.48, 0.55, LID_CLEAR)
 			panel.set_surface_override_material(i, smoked)
 	arm = _part("moving tone arm")
 	arm_rest = arm.global_transform

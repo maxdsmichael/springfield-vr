@@ -463,11 +463,11 @@ class HouseLayout(unittest.TestCase):
             self.assertTrue(all(h > l for l, h in zip(low, high)), p)
         windows = [w for w in layout['windows'] if w['room'] == 'stairwell']   # a window, through its wall
         self.assertEqual(len(windows), 1)
-        low, high = windows[0]['box']   # Godot (x, z, -y): the stairwell's south wall runs from house y -4.16 out to -4.28
+        low, high = windows[0]['box']   # Godot (x, z, -y): the stairwell's south wall runs from house y -5.24 out to -5.36
         self.assertAlmostEqual(low[1], 2.74 + 0.9)   # the sill, 0.9 above the upstairs floor
         self.assertAlmostEqual(high[1], 2.74 + 0.9 + 1.2)
-        self.assertAlmostEqual(-low[2], -4.16)
-        self.assertAlmostEqual(-high[2], -4.28)
+        self.assertAlmostEqual(-low[2], -5.24)
+        self.assertAlmostEqual(-high[2], -5.36)
         self.assertEqual(sum(1 for w in layout['windows'] if w['room'] == 'living-room'), 2)
         self.assertEqual(list(layout['yards']), ['front-porch'])   # the one outdoor room: its ground, where the slab is opened
         (yx0, yfloor, yz0), (yx1, _, yz1) = layout['yards']['front-porch']

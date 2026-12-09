@@ -828,6 +828,13 @@ func _vice_hose_and_drill_fit(t: Node) -> void:
 		var nozzle: Carried = hose_b.nozzle
 		var tail := room.find_child("hose tail", true, false) as MeshInstance3D
 		t.check("the hose's nozzle is the one that hangs on the wall", nozzle != null and nozzle == t._holdable("Loose hose nozzle", ROOM))
+		var east_wall_x := at(5.6, 0, 0).x
+		var tail_box: AABB = tail.global_transform * tail.mesh.get_aabb()
+		var noz_box: AABB = nozzle.body.global_transform * nozzle.box
+		var protrude_m := east_wall_x - minf(tail_box.position.x, noz_box.position.x)
+		var noz_dir: Vector3 = (nozzle.body.global_basis * hose_b._tip).normalized()
+		t.check("at rest, the garden hose tail and nozzle drape flat along the east wall instead of jutting out (%.0f mm from wall, tip.y=%.2f)" % [protrude_m * 1000.0, noz_dir.y],
+				protrude_m < 0.22 and noz_dir.y < -0.90)
 		t.check("hung up, all three loops are on the hook and no water runs", hose_b.loops_on_hook() == 3 and hose_b.paid == 0.0 and tail.visible and hose_b.water.flow == 0.0)
 		opener.seconds = 0.3
 		opener.press()

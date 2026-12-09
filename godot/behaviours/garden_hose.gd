@@ -197,31 +197,91 @@ func _measure(nozzle_mesh: MeshInstance3D) -> void:
 			_stored.append(bins[i])
 		_stored.append(top)
 	_starts.append(_stored.size())
-	var first := 0
-	while first < 4 and not tail_bins.has(first):
-		first += 1
-	while tail_bins.has(first):   # from the top, as far round as it runs
-		_stored.append(tail_bins[first])
-		first += 1
-
 	# The nozzle: the hose goes in at the end nearest the tail, and the water leaves at the other.
-	var tail_end := _stored[_stored.size() - 1]
+	var orig_tail_bins := tail_bins
+	var orig_first := 0
+	while orig_first < 4 and not orig_tail_bins.has(orig_first):
+		orig_first += 1
+	var orig_last := orig_first
+	while orig_tail_bins.has(orig_last + 1):
+		orig_last += 1
+	var orig_tail_end: Vector3 = orig_tail_bins.get(orig_last, _stored[_stored.size() - 1])
 	var to_local := nozzle_mesh.global_transform.affine_inverse()
 	var faces := nozzle_mesh.mesh.get_faces()
 	var far := 0.0
 	var near_sum := Vector3.ZERO
 	var near_count := 0
 	for v: Vector3 in faces:
-		var d := (to_local * tail_end).distance_to(v)
+		var d := (to_local * orig_tail_end).distance_to(v)
 		if d > far:
 			far = d
 			_mouth = v
 		if d < _radius * 1.6:
 			near_sum += v
 			near_count += 1
-	_back = near_sum / maxf(near_count, 1.0) if near_count > 0 else to_local * tail_end
+	_back = near_sum / maxf(near_count, 1.0) if near_count > 0 else to_local * orig_tail_end
 	_tip = (_mouth - _back).normalized()
 	_mouth = _back + _tip * (_mouth - _back).dot(_tip)   # on the nozzle's middle line
+
+	# Rest the tail and nozzle flat along the wall under gravity instead of protruding 32 cm horizontally
+	# out from the wall: curve down the front side of the outer loop while tucking smoothly back to the
+	# inner loop's wall plane, then drape straight downward with the brass nozzle hanging vertically.
+	var inner_c: Vector3 = (_wraps[0].global_transform * _wraps[0].mesh.get_aabb()).get_center()
+	var outer_c: Vector3 = (_wraps[2].global_transform * _wraps[2].mesh.get_aabb()).get_center()
+	var wall_x_plane := inner_c.dot(flat)
+	var outer_bins := _bins(_wraps[2], centre, side)
+	var outer_top := _stored[_starts[3] - 1]
+	var tail_pts := PackedVector3Array()
+	tail_pts.append(outer_top)
+	var last_loop_pt := outer_top
+	for b_idx in range(1, 8):
+		if outer_bins.has(b_idx):
+			var p: Vector3 = outer_bins[b_idx]
+			var tuck := clampf(float(b_idx) / 7.0, 0.0, 1.0)
+			var cur_x := p.dot(flat)
+			p += flat * ((wall_x_plane - cur_x) * tuck)
+			tail_pts.append(p)
+			last_loop_pt = p
+	var hang_bottom := last_loop_pt + Vector3.DOWN * 0.24 + side * 0.025
+	var p_ctrl1 := last_loop_pt + (Vector3.DOWN * 0.10 + side * 0.03)
+	var p_ctrl2 := hang_bottom + Vector3.UP * 0.09
+	for s_i in range(1, 9):
+		var u := float(s_i) / 8.0
+		tail_pts.append(last_loop_pt.bezier_interpolate(p_ctrl1, p_ctrl2, hang_bottom, u))
+
+	for tp: Vector3 in tail_pts:
+		_stored.append(tp)
+
+	# Replace `hose tail`'s mesh in its own local frame so its child outline stays attached cleanly:
+	var tail_mi := _wraps[3]
+	var tail_inv := tail_mi.global_transform.affine_inverse()
+	var local_tail_pts := PackedVector3Array()
+	for tp: Vector3 in tail_pts:
+		local_tail_pts.append(tail_inv * tp)
+	var tail_mat := _wraps[0].get_active_material(0)
+	var new_tail_mesh := ArrayMesh.new()
+	tube(new_tail_mesh, local_tail_pts, _radius, _radius, HOSE_SIDES, _swatch)
+	if tail_mat != null and new_tail_mesh.get_surface_count() > 0:
+		new_tail_mesh.surface_set_material(0, tail_mat)
+	tail_mi.mesh = new_tail_mesh
+	for child in tail_mi.get_children():
+		if child is MeshInstance3D and child.material_override == app.house.ink_material:
+			(child as MeshInstance3D).mesh = new_tail_mesh
+		elif child is MeshInstance3D and child.material_override == app.house.line_material:
+			(child as MeshInstance3D).mesh = ArrayMesh.new()
+
+	# Hang the loose brass nozzle vertically at the bottom of the resting tail, flat against the wall:
+	var wanted_tip := (Vector3.DOWN * 0.985 + side * 0.12).normalized()
+	var rot_q := Quaternion(_tip, wanted_tip)
+	var rest_basis := Basis(rot_q)
+	var nozzle_local_in_body := nozzle.body.global_transform.affine_inverse() * nozzle_mesh.global_transform
+	var back_in_body := nozzle_local_in_body * _back
+	var new_body_basis := rest_basis * nozzle_local_in_body.basis.inverse()
+	var new_body_origin := hang_bottom - new_body_basis * back_in_body
+	var new_home := Transform3D(new_body_basis.orthonormalized(), new_body_origin)
+	nozzle.body.global_transform = new_home
+	nozzle._home = new_home
+
 	_stored.append(nozzle_mesh.global_transform * _back)
 	_starts.append(_stored.size() - 1)
 	_along.resize(_stored.size())
@@ -269,9 +329,8 @@ func loops_on_hook() -> int:
 	return whole
 
 
-# The hose from the spout to the coil: down out of the spout, back under the pipe through the loops,
-# and up onto the inner loop's far shoulder, then along that loop to its top, where the hose on the
-# hook begins.
+# The hose from the spout to the coil: tucks tightly back toward the wall right underneath the spigot
+# pipe and up into the inner loop's crown so no diagonal bar cuts across the open middle of the coil.
 func _add_lead() -> void:
 	var tap := prop as MeshInstance3D
 	var low := INF
@@ -285,13 +344,15 @@ func _add_lead() -> void:
 			spout += p
 			count += 1
 	spout /= float(count)
-	var top := _starts[1] - 1   # the inner loop's last point: its top
-	var meets := mini(1 + LEAD_JOINS, top - 2)
+	var top := _starts[1] - 1   # the inner loop's last point: its top crown right behind the spigot
+	var meets := maxi(1, top - 2)
 	var joins := _stored[meets]
-	var onward := (_stored[meets + 1] - joins).normalized()
 	var points := PackedVector3Array()
-	for i in 17:
-		points.append((spout + Vector3.UP * _radius).bezier_interpolate(spout + Vector3.DOWN * 0.12, joins - onward * 0.15, joins, i / 16.0))
+	var c0 := spout + Vector3.UP * (_radius * 0.7)
+	var c1 := spout + Vector3.DOWN * 0.042
+	var c2 := Vector3(joins.x, minf(spout.y - 0.030, joins.y - 0.045), joins.z)
+	for i in 15:
+		points.append(c0.bezier_interpolate(c1, c2, joins, float(i) / 14.0))
 	for i in range(meets + 1, top + 1):
 		points.append(_stored[i])
 	var lead := _drawn("hose lead", _wraps[0].get_active_material(0))   # it stays in the garage
@@ -748,18 +809,21 @@ func _spray(flow: float, hand: XRController3D) -> void:
 			off = hit.normal
 			break
 		t += JET_STEP
-	# A hand of yours in the stream stops it there: the water runs off the hand (Water does that).
+	# A hand of yours in the stream stops it there on the actual visible hand mesh: the water runs off the hand.
 	for c: XRController3D in (app.player.hands if app.player else []):
 		if c == hand:
 			continue
-		var palm := c.global_transform * Hands.PALM
 		for i in JET_POINTS:
 			var s := flight * i / (JET_POINTS - 1)
-			if s > 0.05 and palm.distance_to(muzzle + v0 * s + fall * s * s) < 0.09:
+			if s <= 0.05:
+				continue
+			var jet_pt := muzzle + v0 * s + fall * s * s
+			var h_hit := Water.hand_skin_hit_3d(c, jet_pt, 0.009)
+			if not h_hit.is_empty():
 				struck = null
 				flight = s
-				lands = palm + Vector3.UP * 0.02
-				off = Vector3.UP
+				lands = h_hit.surface_pt
+				off = h_hit.normal
 				break
 	if struck and struck.has_meta(&"car_wash"):
 		struck.get_meta(&"car_wash").spray(struck, lands, off, flow, get_physics_process_delta_time())

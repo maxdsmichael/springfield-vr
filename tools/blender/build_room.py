@@ -1314,14 +1314,16 @@ def build_doors(scene, spec: dict, report: dict) -> None:
 
 # ---------- built-in furniture drawn from sizes ----------
 
-def railing_mesh(r: dict, ceiling: float, material) -> bpy.types.Mesh:
+def railing_mesh(r: dict, ceiling: float, material, placed_posts: list | None = None) -> bpy.types.Mesh:
     """A banister: a handrail on square balusters, between two newel posts with a ball on top. "from"
     and "to" are the two ends of its foot, so one that climbs a flight slopes. What would pass the
-    ceiling is cut off there: a flight's rail runs into the ceiling it climbs through."""
+    ceiling is cut off there: a flight's rail runs into the ceiling it climbs through. If an endpoint
+    shares a corner with an earlier railing's newel post, it joins into that post cleanly without doubling."""
     post, rail, bar, gap = 0.09, 0.06, 0.03, 0.12
     a, c = Vector(r['from']), Vector(r['to'])
     height = r.get('height', 0.9)
     b = bmesh.new()
+    posts = placed_posts if placed_posts is not None else []
 
     def upright(foot: Vector, top: float, width: float) -> None:
         made = bmesh.ops.create_cube(b, size=1.0)['verts']
@@ -1330,20 +1332,26 @@ def railing_mesh(r: dict, ceiling: float, material) -> bpy.types.Mesh:
 
     # How far along it gets before its rail meets the ceiling: 1 is all the way.
     reach = 1.0 if c.z + height <= ceiling else max(0.0, (ceiling - a.z - height) / (c.z - a.z))
-    for end, at in ((a, 0.0), (c, 1.0)):
-        if at <= reach:
+    shared_a = any((a - p).length < 0.01 for p in posts)
+    shared_c = any((c - p).length < 0.01 for p in posts)
+    for end, at, shared in ((a, 0.0, shared_a), (c, 1.0, shared_c)):
+        if at <= reach and not shared:
             upright(end, end.z + height + 0.04, post)
             bmesh.ops.create_uvsphere(b, u_segments=10, v_segments=6, radius=post * 0.6,
                                       matrix=Matrix.Translation(end + Vector((0, 0, height + 0.04 + post * 0.4))))
+            posts.append(end.copy())
     steps = max(1, round((c - a).length / gap))
     for i in range(1, steps):
         foot = a.lerp(c, i / steps)
         top = min(foot.z + height - rail / 2, ceiling)
         if top - foot.z > 0.25:   # on a flight the foot is inside the steps, a riser down. Less than this never shows
             upright(foot, top, bar)
-    run = a.lerp(c, reach) - a
+    along_dir = (c - a).normalized() if (c - a).length > 1e-6 else Vector((1, 0, 0))
+    ra = a + along_dir * (post / 2 + 0.001) if shared_a else a
+    rc = a.lerp(c, reach) - (along_dir * (post / 2 + 0.001) if (shared_c and reach >= 1.0) else Vector((0, 0, 0)))
+    run = rc - ra
     if run.length > 0.01:
-        middle = a + run / 2 + Vector((0, 0, height - rail / 2))
+        middle = ra + run / 2 + Vector((0, 0, height - rail / 2))
         bmesh.ops.create_cube(b, size=1.0, matrix=Matrix.Translation(middle) @ run.to_track_quat('Y', 'Z').to_matrix().to_4x4()
                               @ Matrix.Diagonal((rail, run.length, rail, 1.0)))
     bmesh.ops.recalc_face_normals(b, faces=b.faces)
@@ -1481,8 +1489,9 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
                  hinge=[0.0, 0.0, 0.0, 0.0, 0.0, up], swing=[0, c.get('swing', 110)])
 
     M = fitted
+    placed_posts = []
     for r in spec.get('railings', []):   # solid to the body like a wall, or leaning on one drops you down the stairwell
-        me = railing_mesh(r, spec['ceiling'], M['railing'])
+        me = railing_mesh(r, spec['ceiling'], M['railing'], placed_posts)
         link(scene, r['name'], me, kind='wall', tag='fixed', solid=True)
         note(r['name'], *bounds([v.co for v in me.vertices]), 'fixed')
 

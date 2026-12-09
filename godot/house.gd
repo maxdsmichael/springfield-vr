@@ -95,6 +95,7 @@ func _finalize_house(app: Node, layout: Dictionary, gym: bool) -> void:
 		_no_skies_in_yards(layout)
 	_apply_user_pictures()
 	_auto_ink_subtree(self)
+	_suppress_transparent_ink(self)
 	if not _tree_hooked and is_inside_tree():
 		get_tree().node_added.connect(_on_tree_node_added)
 		_tree_hooked = true
@@ -856,6 +857,37 @@ func _flush_auto_ink() -> void:
 func _auto_ink_subtree(root: Node) -> void:
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		ensure_outline(mi)
+
+
+# Transparent panes (such as a record player's smoked acrylic dust cover or glass windows) keep their
+# crisp edge `Lines` wireframe, while clearing any baked back-face `Ink` hull triangles that would render
+# as an opaque black wall behind the transparent surface.
+func _suppress_transparent_ink(root: Node) -> void:
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if not is_instance_valid(mi) or mi.mesh == null:
+			continue
+		if mi.material_override == ink_material or mi.material_override == line_material:
+			continue
+		if not _all_surfaces_transparent(mi):
+			continue
+		for child in mi.get_children():
+			if child is MeshInstance3D and child.material_override == ink_material:
+				(child as MeshInstance3D).mesh = ArrayMesh.new()
+
+
+static func _all_surfaces_transparent(mi: MeshInstance3D) -> bool:
+	if mi.material_override != null:
+		return mi.material_override is BaseMaterial3D and (mi.material_override as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
+	var count := mi.mesh.get_surface_count() if mi.mesh != null else 0
+	if count <= 0:
+		return false
+	for s in count:
+		var mat: Material = mi.get_surface_override_material(s)
+		if mat == null:
+			mat = mi.mesh.surface_get_material(s)
+		if not (mat is BaseMaterial3D) or (mat as BaseMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+			return false
+	return true
 
 
 func ensure_outline(mi: MeshInstance3D) -> void:

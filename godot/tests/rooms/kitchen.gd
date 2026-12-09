@@ -442,6 +442,29 @@ func _working_checks(t: Node, heard: Array[String], tap_beh: Node, dw_b: Node, c
 				landed += 1
 		t.check("swung left, middle and right, the stream leaves the nozzle (at most %.3f m from its middle) and lands in a basin (%d of 3)" % [worst, landed],
 				worst < 0.012 and landed == 3)
+		# Aimed straight ahead onto the middle sink divider (0 deg), water pools on the saddle and splits into BOTH basins:
+		spout.set_angle(0.0)
+		for basin: Vessel in tap_beh.basins:
+			basin.water = 0.0
+		await t._frames(18)
+		t.check("aimed at the middle sink divider, water pools on the divider and splits into both basins simultaneously (west=%.3f L, east=%.3f L)" % [tap_beh.basins[0].water, tap_beh.basins[1].water],
+				stream.split_active and stream._divider_pool.visible and stream._sheet_column.visible and stream._runoff_column.visible
+				and tap_beh.basins[0].water > 0.01 and tap_beh.basins[1].water > 0.01)
+
+		# Water hand-hit precision: touching with an extended visible fingertip diverts, while 4 cm clear of visible fingers misses!
+		spout.set_angle(deg_to_rad(-36.0))
+		await t._frames(4)
+		var sp_pt: Vector3 = stream.global_position
+		var tip_off: Vector3 = Hands.seen_bone(t.left, "Index_Tip") - t.left.global_position
+		await t._go(t.left, sp_pt + Vector3(0.0, -0.09, 0.0) - tip_off, 6)
+		await t._frames(6)
+		var hit_on_finger: bool = stream.diverted
+		await t._go(t.left, sp_pt + Vector3(0.045, -0.09, 0.045) - tip_off, 6)
+		await t._frames(6)
+		var hit_in_air_beside_finger: bool = stream.diverted
+		t.check("water intercepts right on the visible VR finger mesh and does not trigger in empty air beside the finger (on=%s, beside=%s)" % [hit_on_finger, hit_in_air_beside_finger],
+				hit_on_finger and not hit_in_air_beside_finger)
+		await t._go(t.left, sp_pt + Vector3(0.0, 0.3, 0.4), 6)
 		tap_beh.tidy()
 		spout.tidy()
 
@@ -563,6 +586,10 @@ func _working_checks(t: Node, heard: Array[String], tap_beh: Node, dw_b: Node, c
 		var start: PushButton = t._button("moving microwave start", "kitchen")
 		await t._press(start)
 		t.check("a fingertip on START still starts it, through the solid control column", mw.running)
+		var glass_pane := mw_door.part.find_child("microwave door glass", false, false) as MeshInstance3D
+		var glass_mat := glass_pane.material_override as BaseMaterial3D if glass_pane else null
+		t.check("the microwave door has a see-through smoked glass window revealing the lit cavity",
+				glass_pane != null and glass_mat != null and glass_mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and glass_mat.albedo_color.a < 0.40)
 		mw.tidy()
 
 

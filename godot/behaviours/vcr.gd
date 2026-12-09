@@ -18,6 +18,8 @@ extends Node3D
 
 const TAPE_SIZE := Vector3(0.188, 0.025, 0.104)   # real VHS cassette: 18.8 cm wide x 2.5 cm thick x 10.4 cm deep
 const SLOT_CATCH_DIST := 0.082                    # metres from slot mouth where motorized rollers catch a held tape
+const PERCH_Z := 0.080                            # metres out from slot frame when ejected: ~77% of tape protruding cleanly to grab
+const EJECT_CLEAR_Z := 0.145                      # metres: an ejected tape must pull clear past this before auto-insert re-arms
 const PULL_IN_TIME := 0.40                        # seconds: horizontal roller feed into throat
 const DROP_DOWN_TIME := 0.18                      # seconds: vertical carriage drop onto spindle
 const EJECT_LIFT_TIME := 0.16                     # seconds: carriage lift off spindle
@@ -43,7 +45,8 @@ var tv: Node3D
 var tv_b: Node
 var tapes: Array[Dictionary] = []   # [{season, body, carried, visual, reel_l, reel_r, home_xf}, ...]
 var loaded_tape: Dictionary = {}
-var perched_tape: Dictionary = {}   # ejected halfway out of the slot mouth, waiting to be grabbed
+var perched_tape: Dictionary = {}   # ejected out of the slot mouth, waiting to be grabbed
+var _ejected_must_clear: Dictionary = {}   # prevents an ejected tape from re-triggering slot catch before being pulled free
 
 var state := "empty"                # "empty", "loading_pull", "loading_drop", "loaded", "ejecting_lift", "ejecting_push", "perched"
 var _anim_t := 0.0
@@ -165,14 +168,14 @@ func _build_vcr_slot_and_buttons() -> void:
 		var cap := MeshInstance3D.new()
 		cap.name = item[0]
 		var bm := BoxMesh.new()
-		bm.size = Vector3(0.034, 0.013, 0.012)
+		bm.size = Vector3(0.036, 0.015, 0.013)
 		cap.mesh = bm
 		var bmat := StandardMaterial3D.new()
 		bmat.albedo_color = item[2]
 		bmat.roughness = 0.7
 		bmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 		cap.material_override = bmat
-		cap.position = Vector3(float(item[1]), 0.022, 0.004)
+		cap.position = Vector3(float(item[1]), 0.023, 0.0065)
 		_deck_root.add_child(cap)
 		app.house.outline(cap)
 
@@ -183,12 +186,12 @@ func _build_vcr_slot_and_buttons() -> void:
 		lbl.modulate = Color("#F5F3EB")
 		lbl.outline_size = 0
 		lbl.shaded = false
-		lbl.position = Vector3(0.0, 0.0, 0.0064)
+		lbl.position = Vector3(0.0, 0.0, 0.0069)
 		cap.add_child(lbl)
 
 		var pb := PushButton.new()
 		cap.add_child(pb)
-		pb.build(Vector3(0.0, 0.0, -1.0), 0.0055)
+		pb.build(Vector3(0.0, 0.0, -1.0), 0.0065)
 		made_btns.append(pb)
 
 	btn_rew = made_btns[0]
@@ -299,6 +302,10 @@ func _make_vhs_cassette(season_num: int, shell_col: Color, home_xf: Transform3D)
 	body.add_child(shape)
 	var box := AABB(-TAPE_SIZE * 0.5, TAPE_SIZE)
 	Matter.apply(body, box, {"material": "plastic", "mass": 0.19})
+	if tv != null and tv.has_meta("carried"):
+		var tv_c := tv.get_meta("carried") as Carried
+		if tv_c != null and tv_c.body != null:
+			body.add_collision_exception_with(tv_c.body)
 	add_child(body)
 	body.global_transform = home_xf
 
@@ -417,7 +424,8 @@ func _make_vhs_cassette(season_num: int, shell_col: Color, home_xf: Transform3D)
 	carried.box = box
 	carried.kind = Matter.KINDS.plastic
 	carried.has_place = true
-	carried.within = 0.025
+	carried.priority = 2
+	carried.within = 0.036
 	body.add_child(carried)
 
 	var entry := {
@@ -473,30 +481,42 @@ static func _make_retro_vhs_label_texture() -> ImageTexture:
 func _on_tape_taken(entry: Dictionary, hand: XRController3D) -> void:
 	if entry.has("shape") and entry.shape != null:
 		(entry.shape as CollisionShape3D).set_deferred("disabled", false)
-	if not perched_tape.is_empty() and perched_tape.get("season", -1) == entry.season:
+	var c: Carried = entry.carried
+	c.priority = 2
+	c.within = 0.036
+	var was_perched: bool = not perched_tape.is_empty() and int(perched_tape.get("season", -1)) == int(entry.season)
+	if was_perched:
+		_ejected_must_clear = entry
 		perched_tape = {}
 		state = "empty"
 		Sounds.play("knob_click", slot_mouth_world(), -4.0, 1.15)
 	if hand != null and hand.get_has_tracking_data():
-		# Align the VHS cassette horizontally in your hand with its front guard-edge (-Z) pointing forward
-		# so sliding it straight into the VCR slot feels effortless!
-		var c: Carried = entry.carried
-		var up_ax := hand.global_basis.y.normalized()
-		var fwd_ax := (-hand.global_basis.z).normalized()
-		var right_ax := fwd_ax.cross(up_ax)
-		if right_ax.length_squared() < 0.01:
-			right_ax = hand.global_basis.x
-		right_ax = right_ax.normalized()
-		var true_up := right_ax.cross(fwd_ax).normalized()
-		var world_basis := Basis(right_ax, true_up, -fwd_ax).orthonormalized()
-		var grip_pos := hand.global_transform * Hands.GRIP + fwd_ax * 0.032
-		c._grip = hand.global_transform.affine_inverse() * Transform3D(world_basis, grip_pos)
+		if was_perched:
+			# Keep the exact pinch offset on the protruding spine so pulling your hand back slides the
+			# cassette straight out of the VCR mouth instead of snapping it forward toward the rollers.
+			c._grip = hand.global_transform.affine_inverse() * (entry.body as RigidBody3D).global_transform
+		else:
+			# Taking from the tower or floor: align horizontally with front guard-edge (-Z) pointing forward.
+			var up_ax := hand.global_basis.y.normalized()
+			var fwd_ax := (-hand.global_basis.z).normalized()
+			var right_ax := fwd_ax.cross(up_ax)
+			if right_ax.length_squared() < 0.01:
+				right_ax = hand.global_basis.x
+			right_ax = right_ax.normalized()
+			var true_up := right_ax.cross(fwd_ax).normalized()
+			var world_basis := Basis(right_ax, true_up, -fwd_ax).orthonormalized()
+			var grip_pos := hand.global_transform * Hands.GRIP + fwd_ax * 0.032
+			c._grip = hand.global_transform.affine_inverse() * Transform3D(world_basis, grip_pos)
 
 
 func insert_tape(entry: Dictionary) -> void:
 	if state != "empty" or entry.is_empty():
 		return
+	if not _ejected_must_clear.is_empty() and int(_ejected_must_clear.get("season", -1)) == int(entry.get("season", -2)):
+		_ejected_must_clear = {}
 	var c: Carried = entry.carried
+	c.priority = 2
+	c.within = 0.036
 	var hand: XRController3D = c.holder
 	if hand != null and app != null and app.grabber != null:
 		app.grabber.release(hand)
@@ -508,6 +528,8 @@ func insert_tape(entry: Dictionary) -> void:
 	body.freeze = true
 	body.linear_velocity = Vector3.ZERO
 	body.angular_velocity = Vector3.ZERO
+	if entry.has("shape") and entry.shape != null:
+		(entry.shape as CollisionShape3D).set_deferred("disabled", true)
 
 	_anim_tape = entry
 	_anim_from = _slot_frame().affine_inverse() * body.global_transform
@@ -518,15 +540,29 @@ func insert_tape(entry: Dictionary) -> void:
 
 
 func eject() -> void:
+	if state in ["loading_pull", "loading_drop"] and not _anim_tape.is_empty():
+		_stop_shuttle()
+		_ejected_must_clear = _anim_tape
+		var body_mid: RigidBody3D = _anim_tape.body
+		body_mid.visible = true
+		body_mid.freeze = true
+		_anim_t = 0.0
+		state = "ejecting_push"
+		var sfx_mid := "vcr_eject" if Sounds.stream("vcr_eject") != null else "tape_zip"
+		Sounds.play(sfx_mid, slot_mouth_world(), -2.5, 0.92)
+		return
 	if state != "loaded" or loaded_tape.is_empty():
 		Sounds.play("knob_click", slot_mouth_world(), -5.0, 0.9)
 		return
 	_stop_shuttle()
 	_anim_tape = loaded_tape
+	_ejected_must_clear = _anim_tape
 	loaded_tape = {}
 	var body: RigidBody3D = _anim_tape.body
 	body.visible = true
 	body.freeze = true
+	if _anim_tape.has("shape") and _anim_tape.shape != null:
+		(_anim_tape.shape as CollisionShape3D).set_deferred("disabled", true)
 	_anim_t = 0.0
 	state = "ejecting_lift"
 	if tv_b != null and tv_b.on and tv_b.video != null:
@@ -641,13 +677,26 @@ func _update_vcr_counter(force := false) -> void:
 
 
 func _check_slot_insertion() -> void:
-	if state != "empty":
-		return
 	var sf := _slot_frame()
 	var sf_inv := sf.affine_inverse()
+	if not _ejected_must_clear.is_empty():
+		var ej_body := _ejected_must_clear.get("body", null) as RigidBody3D
+		if ej_body == null or not is_instance_valid(ej_body):
+			_ejected_must_clear = {}
+		else:
+			var na := sf_inv * (ej_body.global_position - ej_body.global_basis.z * (TAPE_SIZE.z * 0.45))
+			var nb := sf_inv * (ej_body.global_position + ej_body.global_basis.z * (TAPE_SIZE.z * 0.45))
+			var en := na if na.distance_to(Vector3(0, 0, 0.02)) <= nb.distance_to(Vector3(0, 0, 0.02)) else nb
+			var at_tower := ej_body.freeze and ej_body.global_position.distance_to((_ejected_must_clear.home_xf as Transform3D).origin) < 0.025
+			if at_tower or en.z > EJECT_CLEAR_Z or absf(en.x) > 0.14 or absf(en.y) > 0.085:
+				_ejected_must_clear = {}
+	if state != "empty":
+		return
 	for entry: Dictionary in tapes:
 		var c: Carried = entry.carried
 		if c.broken:
+			continue
+		if not _ejected_must_clear.is_empty() and int(_ejected_must_clear.get("season", -1)) == int(entry.season):
 			continue
 		# Check both the tape center and its leading guard edge (-Z or +Z, whichever is aimed at the throat):
 		var body: RigidBody3D = entry.body
@@ -709,21 +758,27 @@ func _process(dt: float) -> void:
 			_anim_t += dt
 			var u := clampf(_anim_t / EJECT_OUT_TIME, 0.0, 1.0)
 			var ease_out := 1.0 - pow(1.0 - u, 2.4)
-			var pos := Vector3(0.0, 0.0, lerpf(-0.036, 0.066, ease_out))
+			var pos := Vector3(0.0, 0.0, lerpf(-0.036, PERCH_Z, ease_out))
 			(_anim_tape.body as RigidBody3D).global_transform = sf * Transform3D(Basis.IDENTITY, pos)
 			_spin_reels(_anim_tape, -dt * 7.0)
 			if u >= 1.0:
 				perched_tape = _anim_tape
+				var pc: Carried = perched_tape.carried
+				pc.priority = 4
+				pc.within = 0.056
 				_anim_tape = {}
 				state = "perched"
 		"perched":
 			if not perched_tape.is_empty():
 				var c: Carried = perched_tape.carried
 				if c.holder != null:
+					_ejected_must_clear = perched_tape
+					c.priority = 2
+					c.within = 0.036
 					perched_tape = {}
 					state = "empty"
 				else:
-					(perched_tape.body as RigidBody3D).global_transform = sf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.066))
+					(perched_tape.body as RigidBody3D).global_transform = sf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, PERCH_Z))
 
 	# Continuous high-speed shuttle REW / FF while button stays held down:
 	if _shuttle_dir != 0:
@@ -756,6 +811,7 @@ func tidy() -> void:
 	_stop_shuttle()
 	loaded_tape = {}
 	perched_tape = {}
+	_ejected_must_clear = {}
 	_anim_tape = {}
 	state = "empty"
 	_flap_angle = 0.0
@@ -764,6 +820,8 @@ func tidy() -> void:
 	for entry: Dictionary in tapes:
 		var body: RigidBody3D = entry.body
 		var c: Carried = entry.carried
+		c.priority = 2
+		c.within = 0.036
 		if c.holder != null and app != null and app.grabber != null:
 			app.grabber.release(c.holder)
 		if entry.has("shape") and entry.shape != null:

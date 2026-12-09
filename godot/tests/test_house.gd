@@ -502,7 +502,7 @@ func _kitchen_things() -> void:
 	tap.run(false)
 	spout.tidy()
 	await _frames(10)
-	check("tidied, the spout is back over the first basin", basin.catches(tap.water.global_position) > -INF)
+	check("tidied, the centered spout points straight ahead over the middle divider", absf(spout.angle()) < 0.001 and not tap.water._find_divider_split(Vector3(tap.water.global_position.x, basin.global_position.y + basin.deep, tap.water.global_position.z)).is_empty())
 	# Room under the spout: a tall glass or a pot fits. The handles stand well apart from the spout, so a
 	# hand on a handle takes the handle, never the spout, and turns it.
 	var under: float = tap.water.global_position.y - basin.global_position.y
@@ -765,10 +765,11 @@ func _room_view() -> void:
 	await _frames(60)
 	check("and then put away", drawn_in.call("basement") == 0)
 
-	# Through windows: where the house bends round, another room's outside wall shows through the glass.
-	camera.look_at_from_position(at.call(5.1, -4.0, 4.5), at.call(7.2, -5.0, 3.6))
+	# Through windows: the upstairs stairwell's street-facing window opens straight onto the front yard,
+	# and where the house bends round, another room's outside wall shows through the glass.
+	camera.look_at_from_position(at.call(5.64, -4.5, 4.3), at.call(5.64, -10.5, 1.5))
 	await _frames(3)
-	check("out of the stairwell window the bathroom's outside wall is drawn", view.drawn.has("room bathroom") and not "bathroom" in view.neighbours("stairwell"))
+	check("out of the stairwell's street window the front yard is drawn, not a sky box", view.drawn.has("room front-porch") and not "front-porch" in view.neighbours("stairwell"))
 	camera.look_at_from_position(at.call(14.6, 5.2, 1.6), at.call(15.6, 2.3, 1.0))
 	await _frames(3)
 	check("and out of the rumpus room's east window, the garage's", view.drawn.has("room garage") and not "garage" in view.neighbours("rumpus-room"))
@@ -782,7 +783,7 @@ func _room_view() -> void:
 	check("nor the half bath, from the kitchen out of its window", view.drawn.has("room kitchen") and not view.drawn.has("room half-bath"))
 
 	# In through windows, from the yard: on the front lawn, looking at the living room's bay window.
-	check("the front windows open on the porch (%d)" % view._windows_into.get("front-porch", []).size(), view._windows_into.get("front-porch", []).size() >= 5)
+	check("all six front windows open on the porch (%d)" % view._windows_into.get("front-porch", []).size(), view._windows_into.get("front-porch", []).size() >= 6)
 	camera.look_at_from_position(at.call(2.2, -8.0, 1.3), at.call(2.1, -5.3, 1.6))
 	await _frames(3)
 	check("from the front lawn the living room is drawn through its bay window", view.drawn.has("room front-porch") and view.drawn.has("room living-room") and drawn_in.call("living-room") > 20)

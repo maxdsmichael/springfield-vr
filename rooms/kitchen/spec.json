@@ -83,7 +83,7 @@
      ]},
     {"name": "sink and tap", "material": "metal", "tag": "opens", "behaviour": "tap",
      "note": "The game's double sink, made deep and roomy: its basins grown front to back (20 to 30 cm) and down (9 to 20 cm deep), so a pot or a glass fits. The game's little taps and low spout are taken off. In their place a tall straight-ahead centered spout that pivots left or right across both basins (a pipe up from the back, a straight forward arm, a nozzle 38 cm over the basins' floor), and two mirrored quarter-turn wrist-lever handles, hot on the left (red, turning CCW forward) and cold on the right (blue, turning CW forward), each 18 cm to the side of the spout.",
-     "tap": {"spout": [1.939, 4.224, 1.1], "basins": [[[1.547, 4.07, 0.72], [1.944, 4.374, 0.916]], [[1.944, 4.07, 0.72], [2.293, 4.374, 0.916]]]},
+     "tap": {"spout": [1.939, 4.224, 1.1], "basins": [[[1.547, 4.07, 0.72], [1.924, 4.374, 0.915]], [[1.954, 4.07, 0.72], [2.293, 4.374, 0.915]]]},
      "grow": {"box": [[1.5, 4.0, 0.8], [2.34, 4.383, 0.917]], "about": [1.92, 4.378, 0.916], "by": [1, 1.5, 2.18]},
      "split": [
        {"name": "game tap hot", "remove": true, "pieces": true, "box": [[1.84, 4.36, 0.93], [1.93, 4.45, 0.97]]},
