@@ -19,6 +19,10 @@
 # A loose part of a prop has a place: the pot in its maker, a handset on its cradle, a plate in the
 # rack. Let go within a few centimetres of that place, it goes back into it and says `put_back`.
 #
+# A seat is a spot that takes whatever is set down on it: a stove's burner (add_seat). A thing let go
+# there, the right way up or nearly, is stood level on what is under it and stays, as on its shelf:
+# a pot on a burner's grate doesn't rock or tip. It stays until a hand takes it or something knocks it.
+#
 # A prop tagged "grabbable" in a room spec gets one from House. A behaviour that makes its own loose
 # things (records) adds a Carried as a child of each RigidBody3D.
 class_name Carried
@@ -32,12 +36,19 @@ const TOP_SPEED := 12.0      # metres a second: the fastest it chases the hand
 const TOP_SPIN := 30.0       # radians a second
 const LEFT_BEHIND := 0.25    # caught on something, this far behind the hand, it comes to the hand
 const HIT_SPEED := 0.6       # metres a second: slower touches are not a hit
+const PUSHING := 0.3         # metres a second: a hand slower than this, with the thing it holds stopped short of it, is pushing the thing on (pushed_toward)
 const THROWS_OFF := 1.5     # metres a second: striking something this fast, it loses what sits on it
 const KEEPS_UP := 1.5        # kilograms: up to this it follows the hand at once; heavier things lag
 const TWO_HAND_SIZE := 0.30  # metres: long tools and wide boxes can be held with both hands at once
 const TWO_HAND_MASS := 2.5   # kilograms: heavy things can be lifted with both hands to halve the weight lag
 const PALM_OUT := 0.08      # metres: a palm this far from the outside of a thing or less is put on it. Further inside, it is a big hollow thing (a chair)
 const BIG := 0.4             # metres: taller loose things stop the walking body. Smaller ones would trip it
+const SEAT_TILT := 0.75      # set down on a seat tipped further than this (the cosine: about 40 degrees), it is being poured or dropped, not put down
+const SEAT_ABOVE := 0.1      # metres: let go with its underside this far above a seat or less (or a little into it), it is put down on it
+const SEAT_SPEED := 1.0      # metres a second: let go moving faster than this, it is thrown, not put down
+
+static var astir := {}       # the loose things in a hand or on the move, as keys: what can press a button now (PushButton)
+static var seats := []       # [[what it is on, where on that, how far across], ...] (add_seat)
 
 var has_place := false       # it goes back into its place when let go near it: loose parts of a prop
 var seat = null              # the loose thing (a Carried) or the drawer (a Slide) it rides on, until taken or knocked
@@ -104,6 +115,45 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 	return carried
 
 
+# A spot on `on` (in its own frame, at the height things stand at) that takes what is set down within
+# `across` metres of its middle: a burner. Seats on a thing that has gone are forgotten.
+static func add_seat(on: Node3D, at: Vector3, across: float) -> void:
+	seats = seats.filter(func(seat: Array) -> bool: return is_instance_valid(seat[0]))
+	seats.append([on, at, across])
+
+
+# Let go over a seat, the right way up or nearly: it is stood level on what is under it, and stays.
+# Tipped further (poured out, or dropped on its side) it is left to fall as it will.
+func _sit_down() -> bool:
+	var upward := body.global_basis.y.normalized()   # its own way up, as the room built it
+	if upward.y < SEAT_TILT or _hand_speed > SEAT_SPEED:
+		return false
+	var middle := body.global_transform * box.get_center()
+	var under := middle.y - box.size.y * 0.5 * body.global_basis.y.length()
+	for seat: Array in seats:
+		if not is_instance_valid(seat[0]) or not (seat[0] as Node3D).is_inside_tree():
+			continue
+		var spot: Vector3 = (seat[0] as Node3D).global_transform * seat[1]
+		if Vector2(middle.x - spot.x, middle.z - spot.z).length() > seat[2] or under - spot.y > SEAT_ABOVE or under - spot.y < -SEAT_ABOVE * 0.5:
+			continue
+		# Stood level, turned about its own middle, then lowered from a little above onto whatever is there.
+		var level := Transform3D(Basis(Quaternion(upward, Vector3.UP)) * body.global_basis, Vector3.ZERO)
+		level.origin = middle + Vector3.UP * 0.03 - level.basis * box.get_center()
+		var met := KinematicCollision3D.new()
+		var fall := Vector3.DOWN * (SEAT_ABOVE + 0.06)
+		if body.test_move(level, fall, met):
+			level.origin += met.get_travel()
+		else:
+			level.origin.y = spot.y + (level.origin.y - 0.03 - under)   # nothing solid there: at the seat's own height
+		body.freeze = true
+		body.global_transform = level
+		body.linear_velocity = Vector3.ZERO
+		body.angular_velocity = Vector3.ZERO
+		Sounds.play("land_" + kind.sound, level.origin, -10.0)
+		return true
+	return false
+
+
 # It rides on `other`, a Carried or a Slide, from where it is now. `home`: the room put it there, so
 # it goes back there when tidied or put back.
 func sit_on(other, home := true) -> void:
@@ -158,6 +208,9 @@ func _enter_tree() -> void:
 	body.contact_monitor = true
 	body.max_contacts_reported = 4
 	body.body_entered.connect(_on_touch)
+	body.sleeping_state_changed.connect(func():   # nudged awake by something else: it can press things again
+		if not body.sleeping and not body.freeze:
+			astir[self] = true)
 	taken.connect(_on_taken)
 	released.connect(_on_released)
 	hit.connect(_on_hit)
@@ -168,10 +221,48 @@ func _ready() -> void:
 	_home = body.global_transform
 
 
+func _exit_tree() -> void:
+	astir.erase(self)
+
+
 # How fast it was going one physics step ago: when it strikes something, that is the speed it struck at,
 # since by the time anyone hears of the strike, the physics has already slowed it (a squeaky toy landing).
 func moving() -> Vector3:
 	return _moving
+
+
+# How fast it is going when it meets something. In a hand it lands no harder than the hand moves:
+# caught on a rack and coming free, it flies to catch up.
+func landing_speed() -> float:
+	return minf(_moving.length(), _hand_speed) if holder else _moving.length()
+
+
+# Where a point of it would be in your real hand. Held against something it stops there (R5) while
+# your hand goes on: a button under it goes in by as far as your hand pushes on (PushButton).
+func real(point: Vector3) -> Vector3:
+	return _wanted_pose() * (body.global_transform.affine_inverse() * point) if holder else point
+
+
+# How far the hand pushes it on toward a point in the world, in metres: in a hand and up against
+# something, the hand has gone on this far past where the thing stopped (R5), measured the way from the
+# thing to the point. A touch point under it is pressed by that (lib/touch_points.gd). 0 or less when it
+# is in no hand, touches nothing, is being drawn away from the point, or the hand is still on its way
+# (faster than PUSHING): a thing that drags behind a moving hand as it slides over something is not
+# being pushed onto it. The hand's speed is asked, not the thing's: a thing held hard against a wall
+# never lies quite still.
+func pushed_toward(point: Vector3) -> float:
+	if holder == null or _hand_speed > PUSHING or body.get_colliding_bodies().is_empty():
+		return 0.0
+	var local := body.global_transform.affine_inverse() * point
+	var way := point - body.global_transform * local.clamp(box.position, box.end)   # from the nearest of its box
+	if way.length() < 0.001:   # the point is in its box: from its middle
+		way = point - body.global_transform * box.get_center()
+	return (_wanted - body.global_position).dot(way.normalized())
+
+
+# Whether any of it could be within `near` metres of a point: a quick test, to a ball round its box.
+func near_to(point: Vector3, near: float) -> bool:
+	return point.distance_to(body.global_transform * box.get_center()) < box.size.length() * 0.5 * body.global_basis.x.length() + near
 
 
 func reach(point: Vector3) -> float:
@@ -342,6 +433,7 @@ func _on_taken(c: XRController3D) -> void:
 	_leave_seat()
 	body.freeze = false
 	body.gravity_scale = 1.0 if needs_two_hands else 0.0
+	astir[self] = true
 
 
 func _on_released(c: XRController3D) -> void:
@@ -365,12 +457,14 @@ func _on_released(c: XRController3D) -> void:
 	for other in body.get_colliding_bodies():   # let go lying in a drawer
 		if _lie_in(other):
 			return
+	_sit_down()   # or set down on a seat: a pot on a burner
 
 
 func _on_hit(_by: Node3D, _at: Vector3, how_fast: float) -> void:
 	body.set_deferred("freeze", false)   # knocked loose: from here physics carries it (deferred: we are inside the physics step)
 	if kind.has("impact") and how_fast > HIT_SPEED:
 		Sounds.play(kind.impact, _at, linear_to_db(clampf(how_fast / 4.0, 0.1, 1.0)))
+	astir[self] = true
 	if seat != null:
 		body.set_deferred("linear_velocity", seat.body.linear_velocity)
 		_leave_seat()
@@ -383,8 +477,7 @@ func _on_hit(_by: Node3D, _at: Vector3, how_fast: float) -> void:
 func _on_touch(other: Node) -> void:
 	if _lie_in(other):
 		return
-	# In a hand it lands no harder than the hand moves: caught on a rack and coming free, it flies to catch up.
-	var speed := minf(_moving.length(), _hand_speed) if holder else _moving.length()
+	var speed := landing_speed()
 	if speed <= HIT_SPEED:
 		return
 	# Louder the harder it lands, and higher the smaller it is.
@@ -393,12 +486,22 @@ func _on_touch(other: Node) -> void:
 			clampf(0.3 / maxf(box.size.length(), 0.01), 0.7, 1.5) * randf_range(0.94, 1.06))
 	if holder:
 		Haptics.thud(holder, clampf(0.18 + hit_share * 0.55, 0.18, 0.8))
-	Holdable.strike(other, body, body.global_position, speed)
+	Holdable.strike(other, body, _met(other), speed)
 	for rider in riders:   # what sat on it is thrown off by a hard knock, not by being put down
 		if rider.seat == self and speed > THROWS_OFF:
 			rider.hit.emit(body, body.global_position, speed)
 	if speed > kind.get("breaks", INF):
 		shatter.call_deferred()   # deferred: we are inside the physics step
+
+
+# Where it met `other`: the point of its own shape that touched, so a key or a button under that
+# point is the one struck, however big the thing. Its middle, if the physics no longer says.
+func _met(other: Node) -> Vector3:
+	var state := PhysicsServer3D.body_get_direct_state(body.get_rid())
+	for i in state.get_contact_count() if state else 0:
+		if state.get_contact_collider_object(i) == other:
+			return state.get_contact_collider_position(i)
+	return body.global_position
 
 
 # It breaks: it is gone from the hand and the room, and its pieces lie where they fall.
@@ -439,6 +542,8 @@ func _wanted_pose() -> Transform3D:
 
 func _physics_process(dt: float) -> void:
 	_moving = body.linear_velocity
+	if astir.has(self) and lies_still():   # come to rest: it presses nothing more
+		astir.erase(self)
 	if seat != null:
 		body.global_transform = seat.body.global_transform * _on_seat
 	if holder == null or (needs_two_hands and second_holder == null):

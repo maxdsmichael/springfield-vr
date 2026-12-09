@@ -8,6 +8,11 @@
 # it is; the next press sends it the other way. A thrown thing that strikes the button presses it too.
 # Nothing stops the door: a hand or a thing in its way is passed through.
 #
+# The doorway leads out onto the driveway (rooms/front-porch). The door stops the body like a wall
+# while any of it hangs in the doorway: a block as big as the shut door rides up with its bottom edge,
+# so you walk under it once it is high enough, and it is gone when the door is all the way up. Shut, the
+# door hides the garage from the driveway and the driveway from the garage (RoomView asks shut()).
+#
 # Why sections: a door in one piece, its foot in the side tracks and its top in the ceiling tracks,
 # sweeps a long way into the garage as it tips (a ladder sliding down a wall), through the back of the
 # car. Sections bend round the corner of the track and stay close to it.
@@ -39,6 +44,8 @@ var _shut: Array[Transform3D] = []   # each section's place when shut, in the pr
 var _feet: Array[Vector3] = []       # the middle of each section's bottom edge on the doorway side, shut, in the prop's frame
 var _height := 0.0          # metres, the whole door's height
 var _hum: AudioStreamPlayer3D
+var _wall: StaticBody3D     # what stops the body: as big as the shut door, riding up with its bottom edge
+var _wall_at := Vector3.ZERO   # where it stands when the door is shut, in the prop's frame
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -59,6 +66,20 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		_shut.append(section.transform)
 		_feet.append(section.transform * Vector3(box.get_center().x, box.position.y, box.end.z))   # +z is south: the doorway side
 		_height += box.size.y
+	var whole := _shut[0] * sections[0].mesh.get_aabb()
+	for i in sections.size():
+		whole = whole.merge(_shut[i] * sections[i].mesh.get_aabb())
+	var block := BoxShape3D.new()
+	block.size = Vector3(whole.size.x, whole.size.y, maxf(whole.size.z, 0.1))
+	var shape := CollisionShape3D.new()
+	shape.shape = block
+	_wall = StaticBody3D.new()
+	_wall.collision_layer = Layers.DOORS
+	_wall.collision_mask = 0
+	_wall.add_child(shape)
+	_wall_at = whole.get_center()
+	_wall.position = _wall_at
+	prop.add_child(_wall)
 	_hum = AudioStreamPlayer3D.new()
 	_hum.stream = Sounds.stream("garage_door_hum")
 	if _hum.stream is AudioStreamWAV:   # it hums for as long as the door moves
@@ -124,6 +145,8 @@ func _track(along: float) -> Vector2:
 func _place() -> void:
 	var run := (_height + PI / 2 * CORNER) * smoothstep(0.0, 1.0, opening)
 	var along := run
+	_wall.position = _wall_at + Vector3(0, minf(run, _height), 0)
+	_wall.get_child(0).disabled = opening >= 1.0
 	for i in sections.size():
 		var tall := _feet[i + 1].y - _feet[i].y if i + 1 < sections.size() else _height - (_feet[i].y - _feet[0].y)
 		var low := _track(along)
@@ -138,6 +161,11 @@ func _place() -> void:
 func angle() -> float:
 	var top := sections[-1]
 	return rad_to_deg(top.transform.basis.y.angle_to(_shut[-1].basis.y))
+
+
+# Shut all the way: nothing can be seen through the doorway.
+func shut() -> bool:
+	return opening <= 0.0
 
 
 # The box round the whole door as it is now, in the world.

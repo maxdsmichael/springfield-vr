@@ -1,0 +1,173 @@
+# Not a room: the house has one time (house.gd time_dict), every clock shows it, and setting one clock
+# sets them all. The clocks with hands, the alarm clock and the microwave's idle display are checked
+# together; then each kind is set as a hand would: the living room's clock by its minute hand, the
+# microwave by four digits and START, the alarm clock by its knob with the bar held in. And the
+# microwave goes back to the time after END. Run it alone with `--room house-time`.
+extends RefCounted
+
+
+func run(t: Node) -> void:
+	var house: House = t.app.house
+	var with_hands := []
+	var alarm: Node = null
+	var microwave: Node = null
+	for b: Node in house.behaviours:
+		if String(b.name).begins_with("mantel_clock"):
+			with_hands.append(b)
+		elif String(b.name).begins_with("alarm_clock"):
+			alarm = b
+		elif String(b.name).begins_with("microwave"):
+			microwave = b
+	t.check("the house has clocks with hands, an alarm clock and a microwave (%d with hands)" % with_hands.size(),
+			with_hands.size() >= 2 and alarm != null and microwave != null)
+	if with_hands.is_empty() or alarm == null or microwave == null:
+		return
+
+	var real := Time.get_time_dict_from_system()
+	t.check("until a clock is set, the house's time is the real time", _apart(house.time_dict(), real) <= 2)
+	t.check("and the microwave's idle display shows it, not 12:00 (\"%s\")" % microwave.readout.text,
+			microwave.readout.text == House.time_text(house.time_dict()) or microwave.readout.text == House.time_text(real))
+
+	# Set through the house: every clock shows it at once.
+	house.set_time(15, 0)
+	t.check("set to three o'clock, the house's time is 15:00", house.time_dict().hour == 15 and house.time_dict().minute == 0)
+	for clock: Node in with_hands:
+		var hour := rad_to_deg(clock.hand_angle(clock.hour_hand, clock._hour_rest))
+		var minute := rad_to_deg(clock.hand_angle(clock.minute_hand, clock._minute_rest))
+		t.check("%s points to three (hour hand %.1f degrees round, minute hand %.1f)" % [clock.name, hour, minute],
+				absf(hour - 90.0) < 2.0 and (minute < 3.0 or minute > 359.0))
+	t.check("the alarm clock says 3:00 (\"%s\")" % alarm.readout.text, alarm.readout.text == "3:00")
+	t.check("the microwave says 3:00 (\"%s\")" % microwave.readout.text, microwave.readout.text == "3:00")
+
+	# A countdown takes the microwave's display, and the clock comes back after it.
+	microwave._on_start_pressed(null)
+	await t._frames(3)
+	t.check("started, the microwave counts down in place of the time (\"%s\")" % microwave.readout.text,
+			microwave.running and microwave.readout.text != "3:00")
+	house.set_time(16, 30)
+	await t._frames(3)
+	t.check("a clock set meanwhile does not take the countdown off the display (\"%s\"), but the alarm clock follows (\"%s\")" % [microwave.readout.text, alarm.readout.text],
+			microwave.readout.text != "4:30" and alarm.readout.text == "4:30")
+	microwave.tidy()
+	house.set_time(16, 30)
+	t.check("stopped and cleared, it is a clock again, at the new time (\"%s\")" % microwave.readout.text, microwave.readout.text == "4:30")
+
+	# Set by hand: take a clock's minute hand and turn it round the face.
+	var clock: Node = with_hands[0]
+	for c: Node in with_hands:
+		if String(c.get_meta("room").name) == "living-room":
+			clock = c
+	house.set_time(15, 0)
+	var hand_mesh := clock.minute_hand as MeshInstance3D
+	await t._go(t.left, hand_mesh.global_transform * hand_mesh.mesh.get_aabb().get_center())
+	await t._grip(t.left, true)
+	t.check("a hand takes the minute hand of %s" % clock.name, clock.setter.holder == t.left)
+	if clock.setter.holder == t.left:
+		var up: Vector3 = clock._minute_rest.basis * Vector3.UP
+		var at := func(minutes: float) -> Vector3:   # a point on the face, that many minutes round from twelve
+			return clock._pivot + Basis(clock._axis, -minutes / 60.0 * TAU) * up * 0.06
+		await t._go(t.left, at.call(0.5), 10)
+		for minutes in [15.5, 30.5, 45.5]:
+			await t._go(t.left, at.call(minutes), 20)
+		var now := house.time_dict()
+		t.check("turned three quarters round, it is 3:45 (%d:%02d)" % [now.hour, now.minute], now.hour == 15 and now.minute == 45)
+		await t._go(t.left, at.call(60.5), 20)
+		await t._go(t.left, at.call(65.5), 10)
+		now = house.time_dict()
+		t.check("turned on past twelve, the hour goes with it: 4:05 (%d:%02d)" % [now.hour, now.minute], now.hour == 16 and now.minute == 5)
+		var minute := rad_to_deg(clock.hand_angle(clock.minute_hand, clock._minute_rest))
+		t.check("its minute hand points where the hand has it, at five past (%.0f degrees round)" % minute, absf(minute - 30.0) < 4.0)
+		t.check("and the alarm clock and the microwave were set with it (\"%s\", \"%s\")" % [alarm.readout.text, microwave.readout.text],
+				alarm.readout.text == "4:05" and microwave.readout.text == "4:05")
+		for other: Node in with_hands:
+			var hour := rad_to_deg(other.hand_angle(other.hour_hand, other._hour_rest))
+			t.check("%s shows it too (hour hand %.0f degrees round)" % [other.name, hour], absf(hour - 122.5) < 3.0)
+	await t._grip(t.left, false)
+	t.check("let go, the clock is done being set", not clock.is_processing())
+
+	# Every clock can be set, not only the ones with hands. The microwave: four digits and START.
+	house.set_time(15, 0)
+	for key: String in ["stop", "0", "7", "3", "0"]:
+		microwave._press_pad_key(key)
+	t.check("0-7-3-0 punched on the microwave shows as 7:30 (\"%s\")" % microwave.readout.text, microwave.readout.text == "7:30")
+	microwave._press_pad_key("start")
+	var now_is := house.time_dict()
+	t.check("START sets the house to it, in the half of the day it was (%d:%02d), and nothing cooks" % [now_is.hour, now_is.minute],
+			now_is.hour == 19 and now_is.minute == 30 and not microwave.running and microwave.time_left == 0.0)
+	t.check("and every clock shows it (\"%s\", \"%s\", hour hand of %s %.0f degrees round)" % [microwave.readout.text, alarm.readout.text, clock.name, rad_to_deg(clock.hand_angle(clock.hour_hand, clock._hour_rest))],
+			microwave.readout.text == "7:30" and alarm.readout.text == "7:30" and absf(rad_to_deg(clock.hand_angle(clock.hour_hand, clock._hour_rest)) - 225.0) < 2.0)
+	for key: String in ["2", "5", "7", "0", "start"]:
+		microwave._press_pad_key(key)
+	t.check("25:70 is no time of day: the clock stays as it was (\"%s\")" % microwave.readout.text, house.time_dict().hour == 19 and microwave.readout.text == "7:30")
+	for key: String in ["1", "3", "0", "5", "start"]:
+		microwave._press_pad_key(key)
+	t.check("13:05 is five past one in the afternoon whatever the time was", house.time_dict().hour == 13 and house.time_dict().minute == 5)
+	for key: String in ["1", "5"]:
+		microwave._press_pad_key(key)
+	t.check("three digits or fewer are still a cooking time (\"%s\")" % microwave.readout.text, microwave.readout.text == "0:15" and house.time_dict().hour == 13)
+	microwave._press_pad_key("stop")
+
+	# After a cook it says END for a few seconds, and then it is a clock again; at once if the door is opened.
+	microwave.door.set_angle(0.0)
+	microwave._on_start_pressed(null)
+	microwave.time_left = 0.05
+	await t._frames(12)
+	t.check("a cook over, the microwave says END (\"%s\")" % microwave.readout.text, not microwave.running and microwave.readout.text == "END")
+	microwave._keep_time()
+	t.check("a second later it still does", microwave.readout.text == "END")
+	for i in microwave.WORD_SECONDS:
+		microwave._keep_time()
+	t.check("after %d seconds it is a clock again (\"%s\")" % [microwave.WORD_SECONDS, microwave.readout.text], microwave.readout.text == House.time_text(house.time_dict()))
+	microwave._on_start_pressed(null)
+	microwave.time_left = 0.05
+	await t._frames(12)
+	microwave._on_door_opened()
+	t.check("END, and the door opened: a clock again at once (\"%s\")" % microwave.readout.text, microwave.readout.text == House.time_text(house.time_dict()))
+	microwave.tidy()
+
+	# The alarm clock: its knob sets the alarm; turned while the bar is held in, it sets the time.
+	house.set_time(15, 2)
+	t.check("the alarm clock has its knob", alarm.set_knob != null)
+	var counted := [alarm.rings, alarm.snoozes]   # the bedroom's own test counts them from nothing
+	if alarm.set_knob != null:
+		alarm.set_knob.turned.emit(1)
+		t.check("its knob turned alone sets the alarm, not the time (alarm at %d minutes)" % alarm.alarm_minutes,
+				alarm.alarm_minutes == 15 * 60 + 5 and house.time_dict().hour == 15 and house.time_dict().minute == 2)
+		alarm.button.stays = true   # a finger holds the bar in
+		alarm.button.press(t.left)
+		t.check("the bar pushed, the alarm goes off as ever", alarm.ringing)
+		alarm.set_knob.turned.emit(2)
+		now_is = house.time_dict()
+		t.check("turned two clicks with the bar held in, it sets the house's time ten minutes on, to 3:10 (%d:%02d), and the alarm is quiet" % [now_is.hour, now_is.minute],
+				now_is.hour == 15 and now_is.minute == 10 and not alarm.ringing and not alarm.snoozed and alarm.alarm_minutes == 15 * 60 + 5)
+		alarm.set_knob.turned.emit(-3)
+		t.check("and back: 2:55, on the alarm clock, the microwave and the clocks with hands (\"%s\", \"%s\", minute hand %.0f degrees round)" % [alarm.readout.text, microwave.readout.text, rad_to_deg(clock.hand_angle(clock.minute_hand, clock._minute_rest))],
+				alarm.readout.text == "2:55" and microwave.readout.text == "2:55" and absf(rad_to_deg(clock.hand_angle(clock.minute_hand, clock._minute_rest)) - 330.0) < 2.0)
+		alarm.button.press()   # held in by a thing thrown at it, not by a finger: the knob sets the alarm as ever
+		alarm.set_knob.turned.emit(1)
+		t.check("the bar knocked in by a thrown thing, the knob still sets the alarm (%d minutes) and not the time" % alarm.alarm_minutes,
+				alarm.alarm_minutes == 15 * 60 + 10 and house.time_dict().hour == 14 and house.time_dict().minute == 55)
+		alarm.button.stays = false
+		alarm.button.down = false
+		alarm.tidy()
+	alarm.rings = counted[0]
+	alarm.snoozes = counted[1]
+
+	# The sky follows the house's time when Time of day is "local".
+	house.set_time_of_day("local")
+	house.set_time(23, 0)
+	t.check("with Time of day on local, the sky is at the house's time (hour %.2f)" % house.solar_hour, absf(house.solar_hour - 23.0) < 0.05)
+	t.app._apply_settings()   # the time of day as the settings have it
+
+	# Tidying puts the clocks right.
+	house.tidy()
+	real = Time.get_time_dict_from_system()
+	t.check("tidying puts the house back on the real time", _apart(house.time_dict(), real) <= 2)
+	t.check("and the clocks show it (\"%s\", \"%s\")" % [alarm.readout.text, microwave.readout.text],
+			alarm.readout.text == House.time_text(real) and microwave.readout.text == House.time_text(real))
+
+
+# Seconds between two times of day, the short way round midnight.
+static func _apart(a: Dictionary, b: Dictionary) -> int:
+	var d := posmod(a.hour * 3600 + a.minute * 60 + a.second - b.hour * 3600 - b.minute * 60 - b.second, 86400)
+	return mini(d, 86400 - d)

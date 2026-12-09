@@ -100,6 +100,15 @@ RECIPES = {
     ]),
     # A locked door's knob tried: two metal clacks, a little lower than recorded for a heavier knob.
     'door_rattle': (-4, [[Layer('rpg/metalClick', 0.07, 0.38, pitch=0.85)]]),
+    # Rapping knuckles on a wooden door panel: three hollow-panel wood takes so repeated knocks vary naturally.
+    'door_knock': (-2, [
+        [Layer('impact/impactWood_medium_001', 0.0, 0.18, fade_out=0.04),
+         Layer('impact/impactPlank_medium_000', 0.0, 0.22, at=0.005, db=-6, pitch=1.08, fade_out=0.05)],
+        [Layer('impact/impactWood_medium_002', 0.0, 0.18, fade_out=0.04),
+         Layer('impact/impactPlank_medium_002', 0.0, 0.22, at=0.005, db=-6, pitch=1.04, fade_out=0.05)],
+        [Layer('impact/impactWood_medium_004', 0.0, 0.18, fade_out=0.04),
+         Layer('impact/impactPlank_medium_003', 0.0, 0.22, at=0.004, db=-6, pitch=1.12, fade_out=0.05)],
+    ]),
     # The thumb-turn reaching its stop, the TV's channel knob, the phone's cradle: a chunky click.
     'knob_chunk': (-4, [[Layer('ui/switch_003', 0.0, 0.10, fade_out=0.01)]]),
     # A small switch or knob: wall switches, the record player, the TV's power knob, the fridge door.
@@ -118,11 +127,12 @@ RECIPES = {
         [Layer('impact/impactWood_medium_002'), Layer('rpg/metalLatch', 0.038, 0.08, at=0.02, db=-8, fade_in=0.001, fade_out=0.015)],
         [Layer('impact/impactWood_medium_004'), Layer('rpg/metalLatch', 0.038, 0.08, at=0.025, db=-8, pitch=0.9, fade_in=0.001, fade_out=0.015)],
     ]),
-    # The toaster: a sheet-metal lever clacking into its catch; then a spring snap, carriage pop, and real bell ding.
+    # The toaster: a sheet-metal lever clacking into its catch; then a spring snap/carriage pop, and a clear timer bell ding.
     'toaster_down': (-4, [[Layer('impact/impactTin_medium_002'), Layer('rpg/metalClick', 0.07, 0.20, db=-4)]]),
-    'toaster_pop': (-2, [[Layer('rpg/metalLatch', 0.03, 0.24, db=-5),
-                          Layer('impact/impactTin_medium_002', 0.0, 0.14, at=0.008, db=-7),
-                          Layer('impact/impactBell_heavy_000', 0.0, 1.35, at=0.016, db=0, pitch=3.1, fade_out=0.14)]]),
+    'toaster_pop': (-3, [[Layer('rpg/metalLatch', 0.03, 0.24, db=-2),
+                          Layer('impact/impactTin_medium_002', 0.0, 0.16, at=0.006, db=-4)]]),
+    'toaster_ding': (-2, [[Layer('impact/impactBell_heavy_001', 0.0, 1.74, pitch=1.45, fade_out=0.25),
+                           Layer('ui/glass_001', 0.0, 0.45, at=0.003, db=-9, pitch=1.15)]]),
     # The kitchen microwave finishing its run (a clean timer bell ping), and a bottle cap pried off glass.
     'microwave_ding': (-2, [[Layer('rpg/metalClick', 0.266, 0.31, db=-12),
                              Layer('impact/impactBell_heavy_001', 0.0, 1.65, at=0.008, db=0, pitch=3.35, fade_out=0.18)]]),
@@ -162,6 +172,22 @@ RECIPES = {
     'tape_chunk': (0, [[Layer('impact/impactGeneric_light_000', 0.0, 0.14, pitch=0.88, db=0),
                         Layer('rpg/metalLatch', 0.035, 0.14, at=0.003, pitch=0.95, db=-1),
                         Layer('impact/impactMetal_light_001', 0.0, 0.16, at=0.006, pitch=1.1, db=-3, fade_out=0.05)]]),
+    'hose_rewind': (-4, [[Layer('rpg/beltHandle1', 0.0, 0.45, pitch=0.92, fade_out=0.06),
+                          Layer('rpg/clothBelt2', 0.0, 0.50, at=0.08, db=-3, pitch=0.88, fade_out=0.08),
+                          Layer('impact/impactSoft_medium_001', 0.0, 0.22, at=0.26, db=-5)]]),
+    'vice_grip': (-2, [[Layer('impact/impactMetal_medium_003', 0.0, 0.20, pitch=0.86, fade_out=0.05),
+                        Layer('rpg/metalClick', 0.084, 0.15, at=0.012, db=-3, pitch=0.82),
+                        Layer('impact/impactWood_light_003', 0.0, 0.12, at=0.004, db=-6)]]),
+    # The TV room's slot-loading VCR pulling a VHS cassette in, dropping onto the reel spindles, and ejecting it.
+    'vcr_insert': (-4, [[Layer('impact/impactGeneric_light_001', 0.0, 0.10, pitch=0.95),
+                         Layer('rpg/beltHandle2', 0.02, 0.42, at=0.03, db=-3, pitch=1.18, fade_out=0.06),
+                         Layer('rpg/drawKnife2', 0.06, 0.34, at=0.05, db=-8, pitch=0.85, fade_out=0.05)]]),
+    'vcr_eject': (-3, [[Layer('rpg/metalLatch', 0.035, 0.12, db=-3, pitch=1.08),
+                        Layer('rpg/beltHandle1', 0.02, 0.38, at=0.025, db=-2, pitch=1.22, fade_out=0.05),
+                        Layer('impact/impactGeneric_light_003', 0.0, 0.12, at=0.26, db=-4)]]),
+    'vcr_latch': (-2, [[Layer('impact/impactGeneric_light_000', 0.0, 0.12, pitch=0.84),
+                        Layer('rpg/metalLatch', 0.03, 0.16, at=0.018, db=-1, pitch=0.92),
+                        Layer('rpg/metalClick', 0.266, 0.31, at=0.065, db=-5, pitch=1.05)]]),
     # The half bath: a toilet seat clacking down onto porcelain, and the paper roll rustling.
     'toilet_clack': (-2, [[Layer('impact/impactGeneric_light_001'), Layer('impact/impactGlass_heavy_000', db=-8)]]),
     'paper_rustle': (-10, [[Layer('rpg/bookFlip3')]]),

@@ -101,10 +101,14 @@ func setup(prop: Node3D, main: Node) -> void:
 	_build_walnut_tower_and_tapes()
 
 
+func _slot_local() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, PI / 2.0 - 0.077), Vector3(0.1658, 0.74875, 0.182))
+
+
 func _slot_frame() -> Transform3D:
 	# Exact coordinates of the 19.15 cm x 2.51 cm cassette throat on the blue VCR box atop the TV (tv.gd:415):
 	# In this frame: +X is right across the slot, +Y is up, +Z points outward from the VCR face into the room.
-	return tv.global_transform * Transform3D(Basis(Vector3.UP, PI / 2.0 - 0.077), Vector3(0.1658, 0.74875, 0.182))
+	return _deck_root.global_transform if _deck_root != null and _deck_root.is_inside_tree() else tv.global_transform * _slot_local()
 
 
 func slot_mouth_world() -> Vector3:
@@ -114,8 +118,8 @@ func slot_mouth_world() -> Vector3:
 func _build_vcr_slot_and_buttons() -> void:
 	_deck_root = Node3D.new()
 	_deck_root.name = "vcr deck assembly"
-	add_child(_deck_root)
-	_deck_root.global_transform = _slot_frame()
+	_deck_root.transform = _slot_local()
+	tv.add_child(_deck_root)
 
 	# Smoked charcoal hinged VHS dust flap set just behind the upper Readout plane so nothing flickers:
 	_flap_pivot = Node3D.new()
@@ -658,9 +662,6 @@ func _check_slot_insertion() -> void:
 
 
 func _process(dt: float) -> void:
-	if _deck_root != null:
-		_deck_root.global_transform = _slot_frame()
-
 	_check_slot_insertion()
 
 	# Smoothly animate the smoked plastic dust flap:

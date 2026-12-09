@@ -1082,6 +1082,86 @@ def build_soap_bar() -> None:
     export_glb('soap_bar.glb')
 
 
+# ---------- 14. Carpenter's Hand Saw (real teeth, both faces, closed wooden handle with a grip hole) ----------
+def build_hand_saw() -> None:
+    """A hand saw as it hangs on a pegboard: blade down, handle up, flat in the x-z plane, y its
+    thickness. Every part is a closed solid: a steel blade 2.4 mm thick whose teeth are cut into its
+    outline, a wooden handle with a grip hole right through it (the hook goes through the hole, whose
+    top is at z = 0.595), and three brass rivets through the handle's cheek and the blade's heel."""
+    clear_scene()
+    mats = [
+        make_mat('saw_steel', '#B8C2C8'),   # 0: the blade
+        make_mat('saw_wood', '#B5763A'),    # 1: the handle
+        make_mat('saw_brass', '#C9A43A'),   # 2: the rivets
+    ]
+    bm = bmesh.new()
+
+    # The blade's outline, seen from the front (-y): up the toothed edge, across the heel (hidden in
+    # the handle), down the straight back, and along the narrow toe.
+    teeth, pitch, first = 40, 0.0115, 0.012
+    outline = [(-0.053, 0.0)]
+    for i in range(teeth):
+        outline += [(-0.053, first + i * pitch), (-0.060, first + (i + 0.7) * pitch)]   # each tooth leans toward the toe: it cuts on the push
+    outline += [(-0.053, first + teeth * pitch), (-0.053, 0.535), (0.060, 0.535), (-0.005, 0.0)]
+    half = 0.0012
+    front = [bm.verts.new(Vector((x, -half, z))) for x, z in outline]
+    back = [bm.verts.new(Vector((x, half, z))) for x, z in outline]
+    n = len(outline)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((front[i], front[j], back[j], back[i])).material_index = 0
+    # The two faces, cut into triangles by hand. Each tooth is one triangle on the edge of the body, and
+    # the body is a fan from the heel's back corner over the points along the toothed edge. Left to a
+    # triangulator, the tooth roots (all on one straight line) gave triangles with no area, which have
+    # no facing, so the ink drew every one of their edges: a black fan across the blade.
+    corner, roots = n - 2, [0] + list(range(1, 2 * teeth + 2, 2)) + [n - 3]   # roots run toe to heel along x = -0.053
+    tris = [(corner, n - 1, 0)] + [(corner, a, b) for a, b in zip(roots, roots[1:])]
+    tris += [(2 * i + 1, 2 * i + 2, 2 * i + 3) for i in range(teeth)]
+    for side in (front, back):
+        for a, b, c in tris:
+            bm.faces.new((side[a], side[b], side[c])).material_index = 0
+
+    # The handle: a ring of wood round the grip hole. Its outside and the hole are each an oval drawn
+    # from the same angles, so the two faces are bands of quads between them. The edges are eased.
+    def oval(cx: float, cz: float, a: float, b: float, y: float, grow: float) -> list:
+        ring = []
+        for k in range(28):
+            t = 2 * math.pi * k / 28
+            c, s_ = math.cos(t), math.sin(t)
+            ring.append(bm.verts.new(Vector((cx + (a + grow) * math.copysign(abs(c) ** 0.6, c), y,
+                                             cz + (b + grow) * math.copysign(abs(s_) ** 0.6, s_)))))
+        return ring
+
+    thick, ease = 0.011, 0.003
+    outer = [oval(0.0, 0.565, 0.070, 0.062, y, g) for y, g in ((-thick, -ease), (-thick + ease, 0.0), (thick - ease, 0.0), (thick, -ease))]
+    inner = [oval(0.0, 0.571, 0.040, 0.024, y, g) for y, g in ((-thick, ease), (-thick + ease, 0.0), (thick - ease, 0.0), (thick, ease))]
+    for rings in (outer, inner):
+        for r in range(3):
+            for k in range(28):
+                j = (k + 1) % 28
+                bm.faces.new((rings[r][k], rings[r][j], rings[r + 1][j], rings[r + 1][k])).material_index = 1
+    for r in (0, 3):   # the two faces
+        for k in range(28):
+            j = (k + 1) % 28
+            bm.faces.new((outer[r][k], outer[r][j], inner[r][j], inner[r][k])).material_index = 1
+
+    # Three brass rivets through the cheek, a little proud of both faces.
+    for x in (-0.036, 0.0, 0.036):
+        made = bmesh.ops.create_cone(bm, cap_ends=True, segments=12, radius1=0.006, radius2=0.006, depth=2 * thick + 0.002,
+                                     matrix=Matrix.Translation((x, 0.0, 0.521)) @ Matrix.Rotation(math.pi / 2, 4, 'X'))['verts']
+        for f in {f for v in made for f in v.link_faces}:
+            f.material_index = 2
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('hand_saw')
+    for m in mats:
+        me.materials.append(m)
+    bm.to_mesh(me)
+    bm.free()
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new('hand_saw', me))
+    export_glb('hand_saw.glb')
+
+
 build_saxophone()
 build_rubber_duck()
 build_mug()
@@ -1095,3 +1175,4 @@ build_lighter_fluid()
 build_grill_lighter()
 build_saucepan()
 build_soap_bar()
+build_hand_saw()

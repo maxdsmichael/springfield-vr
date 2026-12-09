@@ -29,6 +29,7 @@ func run(test: Node) -> void:
 	await _no_sky_slabs()
 	await _from_the_street()
 	await _kept_in_the_yard()
+	await _driveway()
 	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
 	await t._frames(10)
 
@@ -172,6 +173,29 @@ func _front_steps() -> void:
 	stick.free()
 
 
+# The driveway is part of the yard (outdoors.also): you stand on it at the lawn's level, and the
+# sidewalk leads from it round to the front walk.
+func _driveway() -> void:
+	var body: XRToolsPlayerBody = t.app.player.body
+	var stick := Stick.new()
+	body._movement_providers.append(stick)
+	t.app.player.spawn(Vector3(13.3, -0.33, 12.4), PI / 2)   # on the drive where it meets the sidewalk, facing west
+	await t._frames(30)
+	var at := body.global_position
+	t.check("on the drive you stand at the lawn's level, not on the slab under the house (%.2f m)" % at.y, absf(at.y + 0.33) < 0.03)
+	t.check("and you are in the front yard", t.app.house.view.rooms_at(at + Vector3(0, 1.6, 0)) == [ROOM])
+	stick.push = Vector2(0, t.app.player.walker.max_speed)
+	for i in 900:
+		await t.app.get_tree().physics_frame
+		if body.global_position.x < 6.0:
+			break
+	at = body.global_position
+	t.check("the sidewalk leads from the drive round to the front walk (you are at %s)" % at, at.x < 6.0 and absf(at.y + 0.33) < 0.03)
+	stick.push = Vector2.ZERO
+	body._movement_providers.erase(stick)
+	stick.free()
+
+
 # From the start, the porch is drawn, and of the hall only the shut door's doorway. Open the door and
 # the hall is drawn. From the hall, looking out of the open door, the porch is.
 func _what_is_drawn() -> void:
@@ -190,7 +214,7 @@ func _what_is_drawn() -> void:
 	await t._frames(3)
 	view.settle()
 	t.check("from the start, the porch is drawn", view.drawn.has("room " + ROOM))
-	t.check("and the hall isn't, behind the shut door", not view.drawn.has("room front-hall") and not view.drawn.has("room living-room"))
+	t.check("and the hall isn't, behind the shut door", not view.drawn.has("room front-hall"))
 	door.set_angle(deg_to_rad(80.0))
 	await t._frames(3)
 	t.check("open the door and the hall is drawn", view.drawn.has("room front-hall"))
@@ -205,7 +229,7 @@ func _what_is_drawn() -> void:
 
 # A window's sky panel stands just outside the house wall. Out front, the porch is there, and the
 # panel would stand on the lawn: a blue slab in front of the house, whenever its room is drawn through
-# the open door. So the panels out there are hidden, and the porch's own glass is the view out.
+# the open door. So the panels out there are hidden: the windows there are clear, and the yard is the view out.
 func _no_sky_slabs() -> void:
 	var view: RoomView = t.app.house.view
 	var porch: AABB = view.rooms.get(ROOM, AABB())
@@ -221,7 +245,14 @@ func _no_sky_slabs() -> void:
 	var living: Array = t.app.house.get_node("living-room").find_children("sky*", "MeshInstance3D", true, false)
 	t.check("the living room's other window, on the west wall, keeps its panel", living.any(func(mi: Node3D) -> bool: return mi.is_visible_in_tree()))
 	var glass: Array = t.app.house.get_node(ROOM).find_children("glass*", "MeshInstance3D", true, false)
-	t.check("the porch's glass in the front windows is there (%d)" % glass.size(), glass.size() >= 6 and glass.all(func(mi: Node3D) -> bool: return mi.is_visible_in_tree()))
+	var frames: Array = t.app.house.get_node(ROOM).find_children("* frame sill", "MeshInstance3D", true, false)   # one to a window
+	var looked_in: int = view._windows_into.get(ROOM, []).size()
+	t.check("each of the porch's %d windows is clear with its room looked into (%d), or has sky glass (%d), and those show" % [frames.size(), looked_in, glass.size()],
+		frames.size() >= 6 and looked_in >= 5 and looked_in + glass.size() == frames.size() and glass.all(func(mi: Node3D) -> bool: return mi.is_visible_in_tree()))
+	for i: int in view._windows_into.get(ROOM, []):   # no glass stands in a window that is looked into
+		var corners: Array = view.windows[i].corners
+		var hole := AABB(corners[0], corners[7] - corners[0]).grow(RoomView.WALLS)
+		t.check("the %s's front window has no glass in it" % view.windows[i].room, not glass.any(func(mi: MeshInstance3D) -> bool: return hole.intersects(mi.global_transform * mi.get_aabb())))
 	var door: Door = t._holdable("front door", "front-hall")
 	var camera := Camera3D.new()
 	camera.fov = 90.0
@@ -252,7 +283,10 @@ func _from_the_street() -> void:
 	camera.look_at_from_position(Vector3(5.64, 1.6, 16.5), Vector3(5.64, 2.4, 5.0))   # in the street, looking at the house
 	await t._frames(3)
 	var rooms: Array = view.drawn.keys().filter(func(k: String) -> bool: return k.begins_with("room "))
-	t.check("from the street, the door shut, only the porch is drawn (%s)" % ", ".join(rooms), rooms == ["room " + ROOM])
+	var behind := ["living-room", "dining-room", "parents-bedroom", "bathroom", "maggies-room"]   # the rooms with a front window
+	var far := ["kitchen", "kitchen-hallway", "rumpus-room", "garage", "basement", "half-bath", "lisas-room", "barts-room", "parents-bathroom"]
+	t.check("from the street, the door shut, the rooms behind the front windows are drawn, and none far behind them (%s)" % ", ".join(rooms),
+		view.drawn.has("room " + ROOM) and behind.all(func(r: String) -> bool: return view.drawn.has("room " + r)) and not far.any(func(r: String) -> bool: return view.drawn.has("room " + r)))
 	t.app.head.make_current()
 	camera.queue_free()
 	await t._frames(2)

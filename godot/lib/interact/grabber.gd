@@ -7,6 +7,9 @@
 #     touches, it touches
 #   - squeezing a moment before the hand arrives still takes hold, for WINDOW seconds. After that a shut
 #     hand takes nothing, so walking into a door with a fist doesn't grab it
+#   - a thing smaller than a hand (Holdable.small: a pull chain's ball, a lever, a lipstick) is taken only
+#     by a squeeze begun on it, or SMALL_WINDOW before: a shut hand sweeping past doesn't catch it
+#   - the fingers of the hand you see go round a loose thing, never into it (FingerWrap.clear_of)
 #   - an open, empty hand feels a small tick when something comes within reach
 #
 # Behaviours never read the squeeze themselves. They listen to a Holdable's `taken` and `released`, or
@@ -18,6 +21,7 @@ extends Node
 const TAKE := 0.6   # squeeze this hard to take something...
 const KEEP := 0.4   # ...and stay above this to keep it, so a hand resting near the edge doesn't flutter
 const WINDOW := 0.5 # seconds a squeeze keeps trying to take something
+const SMALL_WINDOW := 0.25   # and a thing smaller than a hand: the squeeze must begin on it, or this long before (a reach that shuts as it arrives)
 
 var hands: Array[XRController3D] = []
 var holding := {}                           # hand -> {thing: Holdable, anchor: Node3D or null}
@@ -43,7 +47,7 @@ func _process(dt: float) -> void:
 		if on and not _was.get(c, false):
 			_until[c] = _clock + WINDOW
 		if on and not holding.has(c) and _clock < _until.get(c, 0.0):
-			take(c, nearest(c, nearby))
+			take(c, nearest(c, nearby, _clock < _until[c] - WINDOW + SMALL_WINDOW))
 		elif not on and holding.has(c):
 			release(c)
 		_was[c] = on
@@ -67,12 +71,22 @@ func pressing_thumb(c: XRController3D) -> bool:
 	return thumb.call(c)
 
 
+# Whether this hand is taking `thing`, for a button that rides on it (PushButton): it holds the thing, or
+# it has just shut and is still trying to take hold of something. A hand shut long ago (pointing with
+# its grip held) is not.
+func taking(c: XRController3D, thing: Holdable) -> bool:
+	if holding.has(c):
+		return holding[c].thing == thing
+	return _was.get(c, false) and _clock < _until.get(c, 0.0)
+
+
 # What this hand would take: of the things within reach, the highest priority, then the nearest.
 # It runs for each open hand every frame, over every holdable in the house, so it is kept cheap: the
 # hand's reach points are worked out once, and a quick test (Holdable.far_from) passes over anything
 # clearly out of reach before the exact measure. That test never skips a thing a hand could take.
 # `among`: the things to look at, if the caller has already narrowed them down (_nearby).
-func nearest(c: XRController3D, among = null) -> Holdable:
+# `fresh`: the squeeze has only just begun. A squeeze begun a while ago passes over small things.
+func nearest(c: XRController3D, among = null, fresh := true) -> Holdable:
 	var best: Holdable = null
 	var best_distance := INF
 	var points := Hands.reach_points(c)
@@ -81,7 +95,7 @@ func nearest(c: XRController3D, among = null) -> Holdable:
 	for p: Vector3 in points:
 		spread = maxf(spread, p.distance_to(middle))
 	for thing: Holdable in among if among != null else get_tree().get_nodes_in_group(Holdable.GROUP):
-		if (best and thing.priority < best.priority) or thing.far_from(middle, spread) or not thing.takeable(c):
+		if (best and thing.priority < best.priority) or thing.far_from(middle, spread) or not thing.takeable(c) or (not fresh and thing.small()):
 			continue
 		var d := Hands.reach(c, thing.distance, points)
 		if d < thing.within and (d < best_distance or thing.priority > best.priority):
@@ -115,11 +129,15 @@ func take(c: XRController3D, thing: Holdable) -> void:
 	release(c)
 	var second_hand := thing is Carried and thing.holder != null and thing.holder != c and (thing as Carried).allows_two_hands(c)
 	if thing.holder and not second_hand:   # passed from the other hand: it was never let go, so no `released`
+		_until.erase(thing.holder)   # that hand's squeeze is spent: still shut, it doesn't snatch the thing straight back
 		_unlock(thing.holder)
 	var anchor: Node3D = null
 	if Hands.collision_hand(c):   # no hand model in headless tests
 		if thing.locks_hand:
-			anchor = Hands.hold_on(c, thing.part, self, thing.grip_at(Hands.collision_hand(c).global_transform), thing.touches)
+			var at := thing.grip_at(Hands.collision_hand(c).global_transform)
+			if thing is Carried and Hands.fingers(c):   # turned about the palm until no finger starts inside the thing
+				at = Hands.fingers(c).clear_of(thing.touches, at)
+			anchor = Hands.hold_on(c, thing.part, self, at, thing.touches)
 		else:   # the hand stays your own, shut on the thing
 			Hands.set_pose(c, self, Hands.HOLDING)
 		if thing is Carried and (thing as Carried).body and (thing as Carried).body.mass > 1.2:

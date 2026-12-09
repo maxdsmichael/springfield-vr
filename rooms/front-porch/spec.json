@@ -11,7 +11,8 @@
     "sky": "textures/sky.png",
     "radius": 45,
     "view": [[-1.5, -8.4], [11.78, 8.0]],
-    "house": [[[-0.24, 8.0], [10.52, 20.5]], [[10.4, 9.6], [16.36, 20.5]]],
+    "also": [[[10.28, 0.0], [17.0, 8.0]], [[10.52, 8.0], [17.0, 9.72]]],
+    "house": [[[-0.24, 8.0], [10.52, 20.5]], [[10.4, 9.6], [16.36, 15.8]], [[10.4, 15.8], [15.16, 20.5]]],
     "roofs": [
       {"name": "roof", "box": [[-0.64, 7.6], [12.12, 16.4]], "eave": 5.64, "ridge": 9.4, "colour": "roof"},
       {"name": "garage roof", "box": [[11.72, 9.3], [16.76, 15.3]], "eave": 3.08, "ridge": 4.8, "colour": "roof"}
@@ -19,7 +20,7 @@
   },
   "colours": {"wall": "#F2A07B", "skirting": "#F4F1E6", "floor": "#6CBF4E", "ceiling": "#8FC9F0", "sky": "#8FC9F0", "beyond": "#8FC9F0",
               "trim": "#F4F1E6", "threshold": "#C8C3B8", "concrete": "#C8C3B8", "kerb": "#D8D4CC", "street": "#6B6E75", "hedge": "#3F8F3A",
-              "roof": "#6E5249", "brass": "#D9B44A", "glass": "#FFF2B8", "garage door": "#EAE3CF", "garage rib": "#D3CAB1"},
+              "roof": "#6E5249", "brass": "#D9B44A", "glass": "#FFF2B8"},
   "openings": [
     {"name": "front", "wall": "north", "type": "arch", "from": 5.14, "width": 1.0, "height": 2.1, "sill": 0.34, "open": true},
     {"name": "bay window", "wall": "north", "type": "window", "from": 1.0, "width": 2.2, "sill": 0.94, "height": 1.5},
@@ -39,7 +40,9 @@
     {"name": "kerb", "box": [[-45.0, 0.0, 0.0], [55.0, 0.15, 0.012]], "colour": "kerb", "wall": true},
     {"name": "street", "box": [[-45.0, -7.0, 0.0], [55.0, 0.0, 0.006]], "colour": "street", "wall": true},
     {"name": "far hedge", "box": [[-45.0, -8.4, 0.0], [55.0, -7.5, 1.1]], "colour": "hedge"},
-    {"name": "driveway", "box": [[10.87, 1.8, 0.0], [15.77, 9.6, 0.01]], "colour": "concrete", "wall": true},
+    {"name": "driveway", "box": [[10.87, 1.8, 0.0], [15.77, 4.0, 0.01]], "colour": "concrete", "wall": true},
+    {"name": "driveway slope", "box": [[10.87, 4.0, 0.0], [15.77, 8.0, 0.34]], "colour": "concrete", "slope": "north"},
+    {"name": "driveway apron", "box": [[10.87, 8.0, 0.0], [15.77, 9.72, 0.34]], "colour": "concrete", "wall": true},
     {"name": "west hedge", "box": [[0.0, 2.1, 0.0], [0.5, 6.8, 0.9]], "colour": "hedge"},
     {"name": "east hedge", "box": [[9.78, 2.1, 0.0], [10.28, 6.8, 0.9]], "colour": "hedge"},
     {"name": "shrubs west", "box": [[0.8, 7.4, 0.0], [3.4, 8.0, 0.7]], "colour": "hedge"},
@@ -49,17 +52,16 @@
     {"name": "overhang under window", "box": [[10.4, 8.0, 2.96], [11.02, 8.12, 3.98]], "colour": "wall", "wall": true},
     {"name": "overhang over window", "box": [[10.4, 8.0, 5.18], [11.02, 8.12, 5.64]], "colour": "wall", "wall": true},
     {"name": "overhang east", "box": [[11.02, 8.0, 2.96], [11.72, 8.12, 5.64]], "colour": "wall", "wall": true},
-    {"name": "overhang side", "box": [[11.6, 8.12, 2.96], [11.72, 9.72, 5.64]], "colour": "wall", "wall": true},
+    {"name": "overhang side", "box": [[11.6, 8.12, 2.96], [11.72, 12.32, 5.64]], "colour": "wall", "wall": true},
+    {"name": "upper east side", "box": [[10.4, 12.32, 3.08], [10.52, 16.4, 5.64]], "colour": "wall", "wall": true},
     {"name": "overhang soffit", "box": [[10.4, 8.0, 2.84], [11.72, 9.72, 2.96]], "colour": "trim", "wall": true},
     {"name": "garage front west", "box": [[10.4, 9.6, 0.0], [10.87, 9.72, 2.84]], "colour": "wall", "wall": true},
     {"name": "garage front over west", "box": [[10.87, 9.6, 2.47], [11.72, 9.72, 2.84]], "colour": "wall", "wall": true},
     {"name": "garage front over", "box": [[11.72, 9.6, 2.47], [15.77, 9.72, 3.08]], "colour": "wall", "wall": true},
     {"name": "garage front east", "box": [[15.77, 9.6, 0.0], [16.36, 9.72, 3.08]], "colour": "wall", "wall": true},
-    {"name": "garage side", "box": [[16.24, 9.72, 0.0], [16.36, 15.0, 3.08]], "colour": "wall", "wall": true},
-    {"name": "garage door", "box": [[10.87, 9.64, 0.0], [15.77, 9.68, 2.47]], "colour": "garage door", "wall": true},
-    {"name": "garage door rib 1", "box": [[10.87, 9.62, 0.6], [15.77, 9.64, 0.64]], "colour": "garage rib"},
-    {"name": "garage door rib 2", "box": [[10.87, 9.62, 1.22], [15.77, 9.64, 1.26]], "colour": "garage rib"},
-    {"name": "garage door rib 3", "box": [[10.87, 9.62, 1.84], [15.77, 9.64, 1.88]], "colour": "garage rib"},
+    {"name": "garage side", "box": [[16.24, 9.72, 0.0], [16.36, 15.8, 3.08]], "colour": "wall", "wall": true},
+    {"name": "garage back", "box": [[15.04, 15.68, 0.0], [16.24, 15.8, 3.08]], "colour": "wall", "wall": true},
+    {"name": "rumpus side", "box": [[15.04, 15.8, 0.0], [15.16, 20.5, 3.08]], "colour": "wall", "wall": true},
     {"name": "floor band", "box": [[-0.24, 7.96, 2.96], [10.4, 8.0, 3.08]], "colour": "trim", "wall": true},
     {"name": "eave band", "box": [[-0.24, 7.96, 5.5], [11.72, 8.0, 5.64]], "colour": "trim", "wall": true},
     {"name": "porch light plate", "box": [[4.8, 7.985, 2.12], [4.9, 8.0, 2.44]], "colour": "brass"},
@@ -69,14 +71,19 @@
     {"name": "porch light foot", "box": [[4.79, 7.84, 2.13], [4.91, 7.96, 2.16]], "colour": "brass"}
   ],
   "props": [
-    {"name": "doorbell", "tag": "fixed", "behaviour": "doorbell", "note": "The bell push, outside the front door by its latch side, at 1.2 m above the step. It rings the chime box inside in the front hall, so you hear it through the door. A game picture frame, painted brass, is its plate.", "source": {"game": [[[-8.95, -4.6, 2.1], [-8.92, -4.48, 2.3]]]}, "colour": "#D9B44A", "fit": {"x": 0.012, "y": 0.07, "z": 0.11}, "rot": 90, "at": {"x": 6.4, "flush": "north", "z": {"centre": 1.54}}, "add": [
-       {"name": "moving doorbell button", "shape": "round", "axis": [0, 1, 0], "box": [[6.383, 7.974, 1.523], [6.417, 7.988, 1.557]], "colour": "#F4F1E6", "button": {"push": [0, 1, 0], "travel": 0.008}}]}
+    {"name": "doorbell", "tag": "fixed", "behaviour": "doorbell", "note": "The bell push, outside the front door by its latch side, at 1.2 m above the step. It rings the chime box inside in the front hall, so you hear it through the door. Its plate is one solid brass box, 14 mm proud of the wall, with a small game picture frame hidden inside it, because every prop needs a source.", "source": {"game": [[[-8.95, -4.6, 2.1], [-8.92, -4.48, 2.3]]]}, "colour": "#D9B44A", "fit": {"x": 0.008, "y": 0.06, "z": 0.1}, "rot": 90, "at": {"x": 6.4, "flush": "north", "z": {"centre": 1.54}}, "add": [
+       {"name": "doorbell plate", "shape": "box", "box": [[6.362, 7.986, 1.482], [6.438, 8.002, 1.598]], "colour": "#D9B44A"},
+       {"name": "moving doorbell button", "shape": "round", "axis": [0, 1, 0], "box": [[6.383, 7.972, 1.523], [6.417, 7.986, 1.557]], "colour": "#F4F1E6", "button": {"push": [0, 1, 0], "travel": 0.008}}]}
   ],
   "cameras": [
     {"name": "1-start", "eye": [6.0, 7.0, 1.94], "look": [5.64, 8.0, 1.5]},
     {"name": "2-street", "eye": [5.64, 0.6, 1.6], "look": [5.64, 8.0, 2.6]},
     {"name": "3-doorbell", "eye": [6.0, 7.2, 1.9], "look": [6.4, 8.0, 1.5]},
-    {"name": "4-west-lawn", "eye": [1.6, 3.0, 1.6], "look": [6.4, 8.0, 2.4]}
+    {"name": "4-west-lawn", "eye": [1.6, 3.0, 1.6], "look": [6.4, 8.0, 2.4]},
+    {"name": "5-driveway", "eye": [13.3, 0.9, 1.6], "look": [13.3, 9.7, 1.3]},
+    {"name": "6-driveway-from-the-lawn", "eye": [8.6, 7.2, 1.6], "look": [13.6, 8.3, 0.4]},
+    {"name": "7-overhang-from-the-driveway", "eye": [14.5, 3.0, 1.94], "look": [11.6, 10.5, 4.3]},
+    {"name": "8-garage-east-side", "eye": [16.8, 8.9, 1.94], "look": [16.7, 16.0, 0.6]}
   ],
   "checks": {"ceiling": [5.5, 5.8], "sizes": {"doorbell": {"z": [0.08, 0.14]}}, "tops": {"front step": [0.32, 0.36]}}
 }

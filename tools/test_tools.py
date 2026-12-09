@@ -262,7 +262,8 @@ class PartialBuild(unittest.TestCase):
     def test_backdrops_and_doors_on_parts_are_checked(self):
         spec = json.loads((validate.ROOMS / 'kitchen-hallway' / 'spec.json').read_text(encoding='utf-8'))
         self.assertEqual(validate.check_room('kitchen-hallway', validate.load_models()), [])
-        back = next(op for op in spec['openings'] if 'backdrop' in op)
+        back = spec['openings'][0]               # no room has a backdrop any more, so give an open arch one
+        back['backdrop'] = 'sky'
         back['open'] = True                      # a backdrop is for an opening into nothing yet
         door = next(prop for prop in spec['props'] if prop['name'] == 'basement door')
         leaf, knob = door['add'][0], door['add'][1]

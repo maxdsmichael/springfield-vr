@@ -2,19 +2,34 @@
 #
 # Cordless drill (one-handed VR tool):
 #   - Grabbing the drill off the backboard seats its pistol handle naturally in your palm with the chuck
-#     and steel bit pointing along your aim line.
+#     and steel bit pointing along your aim line. The hand you see holds the handle: palm on its side,
+#     fingers round its front under the trigger guard. So that fingers can close into the crook
+#     between handle and barrel, the drill is felt as its real pieces (handle, barrel, guard, trigger,
+#     chuck and bit), not as one lump round them all.
 #   - Analog index trigger controls variable chuck speed, pitch-modulated motor whine ("drill_whir"),
 #     and Quest 3 VCM motor-torque vibration.
 #   - Top thumb button on the holding hand clicks the 3D cross-bolt forward/reverse selector one-handed!
 #   - Touching the spinning bit to the TV room air vent's mounting screws backs them right out.
 #
 # Bench vice:
-#   - Turning the steel T-bar crank on the front of the bench slides the movable vice jaw in and out.
+#   - Turning the vice's own handle (the spec's part "moving vice handle", a knob between two stops)
+#     winds its jaw ("moving vice jaw", a slide) out and in on its screw: VICE_TURNS whole turns for
+#     the jaw's whole run, anticlockwise to open. Only the handle moves the jaw: a hand can't pull it.
+#   - Wound in onto a loose thing that lies between the jaws, the jaw stops at it and holds it: the
+#     handle turns no further in, and no hand can take the thing until the handle is wound back.
 extends Node3D
 
+# In the drill's own frame: it hangs bit down (-y), its handle sticking out north (-z).
 const BIT_TIP_LOCAL := Vector3(0.002, -0.253, 0.063)
-const CHUCK_LOCAL := Vector3(0.002, -0.045, 0.063)
-const HANDLE_LOCAL := Vector3(0.0, 0.155, -0.045)
+const CHUCK_LOCAL := Vector3(0.002, -0.0175, 0.0635)   # the middle of its chuck
+const HANDLE_LOCAL := Vector3(0.0, 0.214, -0.065)      # the middle of its handle
+const HANDLE_THICK := 0.076
+const SELECTOR_LOCAL := Vector3(0.0, 0.143, 0.035)     # through the barrel, over the trigger
+# Where the middle of the handle lies in the hand you see (lib/hands.gd): beside the palm, which
+# faces -x on a right hand, with its front edge at the knuckles, so the fingers go round its front.
+const IN_HAND := Vector3(-HANDLE_THICK / 2.0 - 0.012, -0.012, 0.008)
+const VICE_TURNS := 2.0
+const VICE_LOOSE := 0.003   # metres the jaw is wound back off a thing before it lets go of it
 
 var app: Node
 var prop: Node3D
@@ -24,14 +39,15 @@ var direction := 1             # +1 forward (clockwise), -1 reverse (unscrew)
 var drill_speed := 0.0         # 0..1 current variable trigger speed
 var direction_toggles := 0
 var vice_knob: Knob
+var gripped: Carried           # what the vice holds
 
 var _chuck_spinner: Node3D
 var _dir_bolt: MeshInstance3D
 var _whir: AudioStreamPlayer3D
 var _thumb_was := false
 var _buzz_cd := 0.0
-var _vice_jaw: MeshInstance3D
-var _vice_jaw_rest := Vector3.ZERO
+var vice_jaw: Slide
+var _bite := 0.0               # how far out the jaw stands on what it holds
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -58,44 +74,44 @@ func _setup_drill() -> void:
 	drill_carried.body.set_meta("drill_speed", 0.0)
 	drill_carried.body.set_meta("drill_direction", direction)
 
-	# 3D spinning keyless chuck collar + fluted bit sleeve around the drill's -Y shaft:
+	_feel_drill_pieces()
+
+	# The chuck's sleeve, which is what is seen to spin: six-sided, and wide enough to hold the whole
+	# of the game's chuck inside it, so nothing of that shows through. It ends flat against the
+	# collar above, and the bit comes out of its other end.
 	_chuck_spinner = Node3D.new()
 	_chuck_spinner.name = "drill chuck spinner"
 	_chuck_spinner.position = CHUCK_LOCAL
 	drill_mesh.add_child(_chuck_spinner)
-
-	var collar := MeshInstance3D.new()
+	var sleeve := MeshInstance3D.new()
+	sleeve.name = "drill chuck sleeve"
 	var cm := CylinderMesh.new()
-	cm.top_radius = 0.019
-	cm.bottom_radius = 0.015
-	cm.height = 0.044
-	cm.radial_segments = 8
-	collar.mesh = cm
+	cm.top_radius = 0.027
+	cm.bottom_radius = 0.027
+	cm.height = 0.058
+	cm.radial_segments = 6
+	cm.rings = 0
+	sleeve.mesh = cm
 	var dark_mat := StandardMaterial3D.new()
 	dark_mat.albedo_color = Color("#2B2E33")
 	dark_mat.roughness = 0.7
-	collar.material_override = dark_mat
-	_chuck_spinner.add_child(collar)
-	app.house.outline(collar)
+	sleeve.material_override = dark_mat
+	_chuck_spinner.add_child(sleeve)
+	app.house.outline(sleeve)
 
-	var fin := MeshInstance3D.new()
-	var fm := BoxMesh.new()
-	fm.size = Vector3(0.041, 0.028, 0.006)
-	fin.mesh = fm
-	fin.material_override = dark_mat
-	_chuck_spinner.add_child(fin)
-
-	# 3D cross-bolt forward/reverse selector above the trigger:
+	# The forward/reverse selector: a bolt right through the barrel over the trigger, a little
+	# longer than the barrel is thick. It stands out on the side it is pushed to.
 	_dir_bolt = MeshInstance3D.new()
 	_dir_bolt.name = "direction selector"
 	var bm := BoxMesh.new()
-	bm.size = Vector3(0.088, 0.012, 0.014)
+	bm.size = Vector3(HANDLE_THICK + 0.008, 0.012, 0.012)
 	_dir_bolt.mesh = bm
 	var bmat := StandardMaterial3D.new()
 	bmat.albedo_color = Color("#D93B2B")
 	_dir_bolt.material_override = bmat
-	_dir_bolt.position = Vector3(0.008 * direction, 0.115, -0.012)
+	_dir_bolt.position = SELECTOR_LOCAL + Vector3(0.008 * direction, 0, 0)
 	drill_mesh.add_child(_dir_bolt)
+	app.house.outline(_dir_bolt)
 
 	_whir = AudioStreamPlayer3D.new()
 	_whir.stream = Sounds.stream("drill_whir")
@@ -109,53 +125,140 @@ func _setup_drill() -> void:
 	drill_carried.released.connect(_on_drill_released)
 
 
+# The drill's body is one lump round all of it as the house makes it, which fills the crook between
+# handle and barrel: fingers stop at the lump, and lie flat in the air. Here it is felt as six
+# pieces, each the shape of its own part of the mesh.
+func _feel_drill_pieces() -> void:
+	var groups: Array[PackedVector3Array] = []
+	for i in 6:
+		groups.append(PackedVector3Array())
+	var faces := drill_mesh.mesh.get_faces()
+	for i in range(0, faces.size(), 3):
+		var mid := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
+		var wide := maxf(absf(faces[i].x), maxf(absf(faces[i + 1].x), absf(faces[i + 2].x)))
+		var g := 2   # the barrel
+		if mid.y < 0.04:
+			g = 0   # collar, chuck and bit
+		elif wide < 0.015 and mid.y < 0.168 and mid.z < 0.02:   # the thin parts in the crook:
+			g = 5 if mid.z > -0.02 and mid.y > 0.125 else (3 if mid.z < -0.04 else 4)   # the trigger, the guard's upright, its bar
+		elif mid.z < 0.0 and mid.y > 0.168:
+			g = 1   # the handle
+		for k in 3:
+			groups[g].append(faces[i + k])
+	var body := drill_carried.body
+	for old in body.find_children("*", "CollisionShape3D", false, false):
+		old.free()
+	for points: PackedVector3Array in groups:
+		if points.size() < 4:
+			continue
+		var shape := CollisionShape3D.new()
+		shape.shape = ConvexPolygonShape3D.new()
+		shape.shape.points = points
+		body.add_child(shape)
+
+
 func _setup_vice() -> void:
-	# Movable steel vice jaw + T-bar crank at the south-west corner of the workbench top:
-	var crank_part := MeshInstance3D.new()
-	crank_part.name = "moving vice crank"
-	var bar := CylinderMesh.new()
-	bar.top_radius = 0.007
-	bar.bottom_radius = 0.007
-	bar.height = 0.18
-	bar.radial_segments = 8
-	crank_part.mesh = bar
-	var steel := StandardMaterial3D.new()
-	steel.albedo_color = Color("#7C858C")
-	steel.roughness = 0.45
-	crank_part.material_override = steel
-	crank_part.position = Vector3(0.115, 0.915, 0.62)
-	prop.add_child(crank_part)
-	app.house.outline(crank_part)
+	vice_jaw = prop.find_child("moving vice jaw", false, false).find_children("*", "Slide", false, false)[0]
+	vice_knob = prop.find_child("moving vice handle", true, false).find_children("*", "Knob", false, false)[0]
+	vice_jaw.enabled = false       # the screw holds the jaw: only the handle moves it
+	vice_jaw.shut_within = 0.0
+	vice_jaw.body.freeze = true
+	vice_knob.measure = vice_knob.box_reach   # taken anywhere along its bar, not only at its hub
+	vice_knob.turned.connect(func(_steps: int): _wind())
 
-	_vice_jaw = MeshInstance3D.new()
-	_vice_jaw.name = "vice jaw"
-	var jm := BoxMesh.new()
-	jm.size = Vector3(0.028, 0.065, 0.115)
-	_vice_jaw.mesh = jm
-	_vice_jaw.material_override = steel
-	_vice_jaw_rest = Vector3(0.135, 0.955, 0.62)
-	_vice_jaw.position = _vice_jaw_rest
-	prop.add_child(_vice_jaw)
-	app.house.box_lines(_vice_jaw, AABB(-jm.size * 0.5, jm.size))
 
-	vice_knob = Knob.new()
-	vice_knob.axis = Vector3.LEFT
+# The handle has turned: the jaw goes where its screw puts it, unless something is in the way.
+func _wind() -> void:
+	var want := clampf(vice_knob.angle / (VICE_TURNS * TAU), 0.0, 1.0) * vice_jaw.high
+	if gripped:
+		if want > _bite + VICE_LOOSE:
+			_let_go()
+		else:
+			want = _bite
+	elif want < vice_jaw.offset():
+		_close_on(want)
+		if gripped:
+			want = _bite
+	vice_jaw.set_offset(want)
+	vice_jaw.body.freeze = true   # it stands where the screw has it, whatever leans on it
+	if gripped and vice_knob.angle < vice_knob.low:
+		vice_knob.turn_to(vice_knob.low)
+
+
+# The gap between the jaws while the jaw stands `out` metres out, in the world: [where it is, how big].
+# `along` is the world axis the jaw runs on, and `fixed` where the bench's own jaw face is on it.
+func _gap(out: float) -> Dictionary:
+	var jaw := vice_jaw.part as MeshInstance3D
+	var at_rest: AABB = vice_jaw._rest * jaw.mesh.get_aabb()
+	var along: int = vice_jaw._axis.abs().max_axis_index()
+	var opens := signf(vice_jaw._axis[along])
+	var fixed := at_rest.end[along] if opens < 0.0 else at_rest.position[along]
+	var middle := at_rest.get_center()
+	middle[along] = fixed + opens * out / 2.0
+	var size := at_rest.size
+	size[along] = out
+	return {"middle": middle, "size": size, "along": along, "fixed": fixed, "opens": opens}
+
+
+# Winding in to `want` metres: the widest loose thing between the jaws that is wider than that is
+# pushed up against the bench's jaw and held there.
+func _close_on(want: float) -> void:
+	var gap := _gap(vice_jaw.offset())
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = BoxShape3D.new()
+	ask.shape.size = gap.size
+	ask.transform.origin = gap.middle
+	ask.collision_mask = Layers.ITEMS
+	var along: int = gap.along
+	var widest := want
+	var thing: Carried = null
+	for found: Dictionary in get_world_3d().direct_space_state.intersect_shape(ask):
+		var carried := found.collider.get_meta("holdable", null) as Carried
+		if carried == null or carried.broken:
+			continue
+		var box: AABB = carried.body.global_transform * carried.box
+		var wide := minf(box.size[along], vice_jaw.offset())
+		if wide > widest:
+			widest = wide
+			thing = carried
+	if thing == null:
+		return
+	if thing.holder:
+		app.grabber.release(thing.holder)
+	if thing.second_holder:
+		app.grabber.release(thing.second_holder)
+	var box: AABB = thing.body.global_transform * thing.box
+	var body := thing.body
+	body.freeze = true
+	body.linear_velocity = Vector3.ZERO
+	body.angular_velocity = Vector3.ZERO
+	body.global_position[along] += gap.fixed - (box.end[along] if gap.opens < 0.0 else box.position[along])
+	thing.enabled = false   # no hand takes it out of a shut vice
+	gripped = thing
+	_bite = widest
+	vice_knob.low = _bite / vice_jaw.high * VICE_TURNS * TAU   # the handle turns no further in
+	Sounds.play("vice_grip", gap.middle, -6.0)
+	if vice_knob.holder:
+		Haptics.thud(vice_knob.holder, 0.7)
+
+
+# Wound back off it: the thing lies loose between the jaws, as on a shelf, for a hand to take.
+func _let_go() -> void:
+	if gripped:
+		gripped.enabled = true
+	gripped = null
+	_bite = 0.0
 	vice_knob.low = 0.0
-	vice_knob.high = deg_to_rad(360.0)
-	vice_knob.ticks = 12
-	crank_part.add_child(vice_knob)
-	vice_knob.turned.connect(func(_steps: int):
-		var open_t := clampf(vice_knob.angle / deg_to_rad(360.0), 0.0, 1.0)
-		_vice_jaw.position = _vice_jaw_rest + Vector3(-0.075 * open_t, 0.0, 0.0))
 
 
 func _on_drill_taken(hand: XRController3D) -> void:
 	_thumb_was = app.grabber.pressing_thumb(hand)
-	# Align drill bit (-Y_local) with controller forward (-Z) and pistol handle (-Z_local) with controller down (-Y):
-	# Right-handed frame (det = +1): LEFT x BACK = UP, mapping drill -Y bit to controller -Z and -Z handle to controller -Y!
-	var drill_frame := Basis(Vector3.LEFT, Vector3.BACK, Vector3.UP).orthonormalized()
-	var grip_basis := Basis(Vector3.RIGHT, deg_to_rad(-10.0)) * drill_frame.inverse()
-	var grip_origin := Hands.GRIP - grip_basis * HANDLE_LOCAL
+	# The bit (the drill's -y) points where the hand points (-z) and the handle (its -z) hangs down
+	# in the fist (-y), nose down a little as a pistol sits. The handle lies beside the palm, on the
+	# side the palm faces: -x on a right hand, +x on a left.
+	var grip_basis := Basis(Vector3.RIGHT, deg_to_rad(-10.0)) * Basis(Vector3.LEFT, Vector3.BACK, Vector3.UP)
+	var in_hand := IN_HAND * Vector3(-1.0 if Hands.side(hand) == "left" else 1.0, 1, 1)
+	var grip_origin := in_hand - grip_basis * HANDLE_LOCAL
 	drill_carried._grip = Transform3D(grip_basis, grip_origin)
 	drill_carried._wanted = (hand.global_transform * drill_carried._grip).origin
 	var held_entry: Dictionary = app.grabber.holding.get(hand, {})
@@ -176,7 +279,7 @@ func toggle_direction(hand: XRController3D = null) -> void:
 	direction = -direction
 	direction_toggles += 1
 	if _dir_bolt:
-		_dir_bolt.position.x = 0.008 * direction
+		_dir_bolt.position.x = SELECTOR_LOCAL.x + 0.008 * direction
 		(_dir_bolt.material_override as StandardMaterial3D).albedo_color = Color("#D93B2B") if direction > 0 else Color("#3FB964")
 	if drill_carried:
 		drill_carried.body.set_meta("drill_direction", direction)
@@ -241,10 +344,10 @@ func tidy() -> void:
 	_stop_drill()
 	direction = 1
 	if _dir_bolt:
-		_dir_bolt.position.x = 0.008
+		_dir_bolt.position.x = SELECTOR_LOCAL.x + 0.008
 		(_dir_bolt.material_override as StandardMaterial3D).albedo_color = Color("#D93B2B")
-	if vice_knob:
-		vice_knob.turn_to(0.0)
-	if _vice_jaw:
-		_vice_jaw.position = _vice_jaw_rest
+	_let_go()
+	vice_knob.turn_to(0.0)
+	vice_jaw.set_offset(0.0)
+	vice_jaw.body.freeze = true
 	set_physics_process(false)

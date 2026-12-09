@@ -129,6 +129,8 @@ func _physics_process(dt: float) -> void:
 	var up := Vector3(sin(_flicker_t * 1.2) * 0.07, 1.0, cos(_flicker_t * 0.9) * 0.07).normalized()
 	var side := up.cross(Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
 	_flame_root.global_transform = Transform3D(Basis(side, up * (1.0 + 0.10 * sin(_flicker_t * 2.1)), side.cross(up).normalized()), w)
+	# Held to anything solid, the flame leaves a scorch mark on it, as the lighter's does.
+	Fire.scorch_mark(prop.get_world_3d(), w + Vector3(0.0, 0.015, 0.0), carried.body if carried != null else null, dt)
 
 	# Swing fast or tip upside-down -> candle blows out!
 	if carried != null and carried.body != null:

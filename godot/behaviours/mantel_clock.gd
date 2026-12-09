@@ -1,8 +1,11 @@
-# Behaviour "mantel_clock": a clock on the mantel whose hands show the real time, and which ticks softly.
+# Behaviour "mantel_clock": a clock on the mantel whose hands show the house's time (house.gd time_dict),
+# and which ticks softly. Take the minute hand and turn it round the face: that sets the time, on this
+# clock and on every other clock in the house, the hours carrying as the hand passes twelve.
 #
 # What the spec gives the prop: "moving clock hour hand" and "moving clock minute hand", thin parts
 # drawn pointing at twelve from the middle of "clock face". They turn about the face's middle, clockwise
-# as you look at it. Once a second it ticks and moves the hands: no work in between.
+# as you look at it. Once a second it ticks and moves the hands: no work in between, but while a hand
+# is setting it.
 extends Node3D
 
 var app: Node
@@ -14,6 +17,8 @@ var _hour_rest: Transform3D
 var _minute_rest: Transform3D
 var _tick := AudioStreamPlayer3D.new()
 var _timer := Timer.new()
+var setter := Holdable.new()      # on the minute hand: the hand that takes it turns it, and so sets the time
+var _set_minutes := 0             # while it is being set: the time it has been turned to, in minutes since midnight
 
 
 func setup(prop: Node3D, main: Node) -> void:
@@ -47,16 +52,42 @@ func setup(prop: Node3D, main: Node) -> void:
 	_timer.timeout.connect(_on_second)
 	add_child(_timer)
 	_timer.start()
-	show_time(Time.get_time_dict_from_system())
+	setter.priority = 1   # a hand at the minute hand takes it, not the clock it is on...
+	setter.within = 0.03  # ...but only a hand right on it: one reaching for the lighter beside the clock takes the lighter
+	minute_hand.add_child(setter)
+	setter.taken.connect(func(_hand: XRController3D) -> void:
+		var now: Dictionary = app.house.time_dict()
+		_set_minutes = now.hour * 60 + now.minute
+		set_process(true))
+	setter.released.connect(func(_hand: XRController3D) -> void: set_process(false))
+	set_process(false)
+	app.house.time_set.connect(func() -> void: show_time(app.house.time_dict()))   # set on any clock, it shows here at once
+	show_time(app.house.time_dict())
 
 
 func _on_second() -> void:
-	show_time(Time.get_time_dict_from_system())
+	show_time(app.house.time_dict())
 	if _tick.stream:
 		_tick.play()
 
 
-# Puts the hands at a time: {"hour": 0-23, "minute": 0-59, "second": 0-59}, as the system clock gives it.
+# A hand has the minute hand: it points at that hand, and the house's time goes round with it.
+func _process(_dt: float) -> void:
+	if setter.holder == null:
+		return
+	var to := setter.holder.global_position - _pivot
+	to -= _axis * _axis.dot(to)   # on the face
+	if to.length() < 0.02:   # at the middle there is no telling which way it points
+		return
+	var up := _minute_rest.basis * Vector3.UP
+	var minute := int(wrapf(-atan2(_axis.dot(up.cross(to)), up.dot(to)), 0.0, TAU) / TAU * 60.0)
+	var step := wrapi(minute - _set_minutes % 60, -30, 30)   # the short way round: past twelve, the hour goes with it
+	if step != 0:
+		_set_minutes = posmod(_set_minutes + step, 1440)
+		app.house.set_time(_set_minutes / 60, _set_minutes % 60)
+
+
+# Puts the hands at a time: {"hour": 0-23, "minute": 0-59, "second": 0-59}, as the house gives it.
 func show_time(time: Dictionary) -> void:
 	var minutes: float = time.minute + time.second / 60.0
 	var hours: float = fmod(time.hour, 12.0) + minutes / 60.0

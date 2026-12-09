@@ -15,9 +15,9 @@
 # Amplify effect slides across each mix, so a loud steady sound (the washer, the TV) has no zipper noise
 # as a door swings.
 #
-# A door is any door in a doorway, and also the basement door at the head of its stairs (a prop's door
-# that stands across an opening, as lib/doorways.gd finds them). A door hung in an outside wall (the back
-# door) lets the house out to you when you stand outside every room.
+# A door is any door in a doorway, a roll-up shutter across a garage opening, and also the basement door
+# at the head of its stairs (a prop's door that stands across an opening, as lib/doorways.gd finds them).
+# A door hung in an outside wall lets the house out to you when you stand outside every room.
 #
 # A sound on a bus of its own (a speaker's, whose volume is the knob, or the piano's) keeps it: the
 # last bus on its way to Master is sent through its room's walls instead, so the knob and the walls
@@ -66,14 +66,14 @@ var _filters: Array[AudioEffectLowPassFilter] = []
 var _filter_on := PackedByteArray()
 var _amps: Array[AudioEffectAmplify] = []   # each room's bus's volume
 var _windowed := PackedByteArray()  # for each room: 1 if it has a window, so it is heard from outside through glass
-var _outside_doors := []    # for each room: its doors in outside walls, by number in _doors (the back door)
+var _outside_doors := []    # for each room: its doors in outside walls, by number in _doors
 var _edges := []            # for each room: [[other room, cost: Vector2, its door's number in _doors or -1], ...]
 var _target := PackedVector2Array()  # for each room: (decibels off, octaves duller), what its bus should be
 var _now := PackedVector2Array()     # the same, as its bus is now, gliding toward _target
 var _settling := {}         # rooms whose bus hasn't reached its target yet
 var _ears := []             # the rooms the head was in when the ways were last worked out
 var _head := Vector3.INF    # where it was when they were last looked up
-var _doors: Array[Door] = []         # the doors in doorways and outside walls...
+var _doors: Array[Node] = []         # the doors and shutters in doorways and outside walls...
 var _open := PackedInt32Array()      # ...how open each was then, 0 (shut) to STEPS (AJAR or more); -1 not looked at yet
 var _wide := PackedVector2Array()    # ...and what each lets through when open (an open door over stairs: the stairs)
 var _next_door := 0
@@ -176,7 +176,7 @@ func _make_edges() -> void:
 		var cost := ARCH
 		if box.size.y < minf(box.size.x, box.size.z):   # thin from top to bottom: a hole in a floor
 			cost = STAIRS
-		var leaf: Door = p.door
+		var leaf: Node = p.door if p.door else p.get("shutter", null)
 		if leaf == null:
 			for d in props:
 				if Doorways.stands_across(d, box):
@@ -197,13 +197,13 @@ func _make_edges() -> void:
 			if cost != Vector2.ZERO:
 				_edges[a].append([b, cost, -1])
 				_edges[b].append([a, cost, -1])
-	for h in hung:   # the rest lead outside: the back door
+	for h in hung:   # any non-entrance exterior wall doors
 		if not h.entrance and h not in _doors:
 			var r: int = _number[room_of(h.body.global_transform * h._box.get_center())]
 			_outside_doors[r].append(_add_door(h, DOOR_OPEN))
 
 
-func _add_door(door: Door, wide: Vector2) -> int:
+func _add_door(door: Node, wide: Vector2) -> int:
 	_doors.append(door)
 	_open.append(-1)
 	_wide.append(wide)
@@ -260,9 +260,11 @@ func _process(dt: float) -> void:
 	_spent = 0
 
 
-# Whether a door has opened or shut a step since it was last looked at.
+# Whether a door or roll-up shutter has opened or shut a step since it was last looked at.
 func _look_at_door(d: int) -> bool:
-	var open := roundi(clampf(absf(_doors[d].angle()) / AJAR, 0.0, 1.0) * STEPS)
+	var node: Node = _doors[d]
+	var share := clampf(absf((node as Door).angle()) / AJAR, 0.0, 1.0) if node is Door else clampf(float(node.get("opening")) / 0.15, 0.0, 1.0)
+	var open := roundi(share * STEPS)
 	if open == _open[d]:
 		return false
 	_open[d] = open

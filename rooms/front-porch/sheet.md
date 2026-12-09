@@ -21,11 +21,13 @@
 
 The front step is 2.4 m wide and 1.8 m deep, at the door. Two steps go down from it to the front walk, which runs straight to the sidewalk. The kerb and the street are beyond, and a hedge across the street. Hedges run down each side of the yard, and shrubs stand under the two front windows. The porch light hangs west of the door, and the bell push is east of it, by the latch. The roof is a low gable, its ridge running east to west. To the east, Maggie's room hangs over the driveway, and the garage door is set back under it.
 
+The driveway is east of the east hedge, 4.9 m wide, from the sidewalk to the garage door. It is level with the lawn for its first 2.2 m, rises 34 cm over the next 4 m (a `slope` box), and its last 1.72 m, the apron, is level with the garage floor. It is part of this yard (`outdoors.also`): you walk on it, and from it round by the sidewalk to the front walk. The garage door itself is the garage's (`rooms/garage`): this room builds only the wall round the doorway.
+
 ## Props
 
 | Prop | Real size | Tag | From |
 |---|---|---|---|
-| doorbell push | plate 7 × 11 cm, centre 1.2 m above the step; button 3.4 cm round | fixed, the button pushes in | built from sizes (a game picture frame, painted brass, is the plate) |
+| doorbell push | plate 7.6 × 11.6 cm, 14 mm proud of the wall, centre 1.2 m above the step; button 3.4 cm round | fixed, the button pushes in | one solid brass box for the plate, the button on its face |
 | porch light | 14 × 14 × 26 cm lantern on a wall plate, about 2.3 m up | fixed | built from sizes |
 | front step, walk, sidewalk, kerb, street, hedges, shrubs | | fixed | built from sizes |
 | roofs, garage front, Maggie's overhang | | fixed | built from sizes |
@@ -43,13 +45,13 @@ None.
 ## Checks
 
 - Ceiling (the eave height) 5.5 to 5.8 m. Doorbell plate 8 to 14 cm tall. Front step's top 0.32 to 0.36 m.
-- Four cameras: the start, looking at the door; from the sidewalk, the whole front; close on the doorbell; from the west lawn across to the door.
+- Eight cameras: the start, looking at the door; from the sidewalk, the whole front; close on the doorbell; from the west lawn across to the door; up the driveway from the sidewalk to the garage doorway; the drive's slope and apron from the lawn by the house; up at Maggie's overhang from the driveway; north along the garage's east wall from beside the apron.
 
 ## Open questions
 
 - The colours are picked by eye, not sampled from frames of the show.
 - There is no show reference for the step or the porch roof. The roof is a plain gable, its shape a guess.
-- The garage and Maggie's overhang are drawn from outside as fronts only. Nothing is behind them.
+- Maggie's overhang is drawn from outside as a front and an east side, which runs back over the garage roof as far as her room does; behind that the upper storey has an east wall to the end of the roof. The garage's east wall runs its whole length to the ground, then steps in along the rumpus room. Nothing is built for the back of the house: no one can stand there. The garage's front has a real doorway, into the garage.
 - From inside Maggie's room, her window shows the porch's sky-coloured glass, as before.
 - From outside, the door frame's lining is white, not the hall's pink.
 - The bell is about 1.06 m from the start: a lean or a half step. To have it right at hand, start closer (house.json, "spawn"), but then the door fills the view.

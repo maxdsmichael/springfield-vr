@@ -1,5 +1,5 @@
-# The kitchen hallway's own test, run by tests/test_house.gd (see README.md here): its three doors, the
-# broom and the mop in the closet, the light switch and its ceiling lamp, and the stairs down to the
+# The kitchen hallway's own test, run by tests/test_house.gd (see README.md here): its two doors, the walls
+# round the basement stairs, the broom and the mop in the closet, the light switch and its ceiling lamp, and the stairs down to the
 # basement with the light at their foot.
 extends RefCounted
 
@@ -11,12 +11,13 @@ func run(t: Node) -> void:
 	await _broom_and_mop(t)
 	await _lights(t)
 	await _basement_light(t)
+	await _walkway(t)
 	await _stairs(t)
 
 
 # Each door, taken by its knob on this side and swung, opens; let go nearly shut, it latches again.
 func _doors(t: Node) -> void:
-	for name in ["back yard door", "moving broom closet door", "moving basement door"]:
+	for name in ["moving broom closet door", "moving basement door"]:
 		var door: Door = t._holdable(name, ROOM)
 		t.check("the hallway has a %s that is a door" % name, door != null)
 		if door == null:
@@ -44,24 +45,28 @@ func _doors(t: Node) -> void:
 	# Opened all the way, each door stops short of the walls: its joint's limit is all that stops it.
 	await _wide_open_clear(t)
 
-	# Behind the back door is a painted yard just beyond the wall (sky, a fence, grass): the yard isn't built yet.
+	# The basement stairs are shut in by walls, floor to ceiling, with the one door at their head: no open
+	# rail to look over, and no back door (the hall has no outside wall).
 	var room: Node = t.app.house.get_node(ROOM)
-	var doorway := AABB(Vector3(9.48, 0.0, 0.0), Vector3(0.76, 2.03, 0.12))   # the back doorway, through the wall
-	for name in ["beyond back yard back", "back yard fence", "back yard grass"]:
-		var panel: MeshInstance3D = room.find_child(name, true, false)
-		var box := panel.global_transform * panel.mesh.get_aabb() if panel else AABB()
-		t.check("behind the back door, in its doorway, is the %s (%s)" % [name, box], panel != null and doorway.grow(0.01).encloses(box))
-	var sky: MeshInstance3D = room.find_child("beyond back yard back", true, false)
-	if sky:
-		var box := sky.global_transform * sky.mesh.get_aabb()
-		t.check("the sky panel fills the doorway, top to bottom", box.size.x > 0.74 and box.size.y > 2.0)
+	t.check("the hallway has no stair rail and no back door",
+		room.find_child("stair rail*", true, false) == null and room.find_child("back yard*", true, false) == null)
+	var boxes := {}
+	for name in ["stairwell wall", "basement door jamb east", "basement door header"]:
+		var mesh: MeshInstance3D = room.find_child(name, true, false)
+		boxes[name] = mesh.global_transform * mesh.mesh.get_aabb() if mesh else AABB()
+	var wall: AABB = boxes["stairwell wall"]   # one piece round the corner: south end and east side
+	t.check("the stairwell wall stands from the floor to the ceiling, round the south end and the east side of the stairs (%s)" % wall,
+		wall.position.y < 0.01 and wall.end.y > 2.43 and wall.size.x > 0.74 and wall.size.z > 2.6)
+	var east := AABB(Vector3(9.08 + 0.69, 0, -4.06), Vector3(0.06, 2.44, 2.62))   # its east side: the door's frame is set in it
+	for name in ["basement door jamb east", "basement door header"]:
+		var other: AABB = boxes[name]
+		t.check("the stairwell wall meets the %s with no gap" % name,
+			other.has_volume() and east.grow(0.002).intersects(other) and not east.grow(-0.002).intersects(other))
 
 
-# Each door swung to its limit: the basement door's leaf and its far knob stay off the west wall, and the
-# back door stays this side of the east wall. Then they are shut again.
+# The basement door swung to its limit: its leaf and its far knob stay off the west wall. Then it is shut again.
 func _wide_open_clear(t: Node) -> void:
-	var west := 9.08          # the hallway's walls, in the house's x
-	var east := 9.08 + 1.2
+	var west := 9.08          # the hallway's west wall, in the house's x
 	var door: Door = t._holdable("moving basement door", ROOM)
 	door.set_angle(door.high)
 	await t._frames(2)
@@ -72,13 +77,6 @@ func _wide_open_clear(t: Node) -> void:
 	t.check("opened to its limit (%.0f degrees), the basement door and its knobs stay off the west wall (%.3f m)" % [rad_to_deg(door.high), nearest - west],
 		rad_to_deg(door.high) <= 90.0 and nearest > west)
 	door.set_angle(0)
-	var back: Door = t._holdable("back yard door", ROOM)
-	back.set_angle(back.high)
-	await t._frames(2)
-	leaf = back.part.global_transform * (back.part as MeshInstance3D).mesh.get_aabb()
-	t.check("opened to its limit (%.0f degrees), the back door stands this side of the east wall (%.3f m short)" % [rad_to_deg(back.high), east - leaf.end.x],
-		leaf.end.x < east)
-	back.set_angle(0)
 	await t._frames(2)
 
 
@@ -164,6 +162,36 @@ func _basement_light(t: Node) -> void:
 	t.check("pulled, the basement light goes out", lamp != null and not lamp.on)
 	await t._press(chain)
 	t.check("pulled again, it comes back on", lamp != null and lamp.on)
+
+
+# The walkway beside the walled stairs: the stick walks it end to end, and the stairwell wall stops the
+# body from the walkway side and from the kitchen arch end. Nothing gets onto the stairs but by the door.
+func _walkway(t: Node) -> void:
+	var body: XRToolsPlayerBody = t.app.player.body
+	var stick = load("res://tests/test_house.gd").Stick.new()   # the house test's stick
+	body._movement_providers.append(stick)
+	var speed: float = t.app.player.walker.max_speed
+	var face := 9.08 + 0.765   # the wall's skirting on the walkway side, in the house's x
+	# [what, start x, start north, facing, push, a test of where you end up (x, north, up)]
+	var walks := [
+		["the stick walks you the length of the walkway beside the stairwell, south to north", 10.055, 0.8, 0.0, Vector2(0, speed),
+			func(x: float, north: float, up: float) -> bool: return north > 4.2 and x > face and absf(up) < 0.05],
+		["pushed at the stairwell wall from the walkway, you stay in the walkway", 10.055, 2.7, PI, Vector2(speed, 0),
+			func(x: float, north: float, up: float) -> bool: return x > face and absf(up) < 0.05],
+		["walking north from the kitchen arch, the stairwell wall's south end stops you", 9.43, 0.8, 0.0, Vector2(0, speed),
+			func(x: float, north: float, up: float) -> bool: return north < 1.365 and absf(up) < 0.05],
+	]
+	for w: Array in walks:
+		t.app.player.spawn(Vector3(w[1], 0, -w[2]), w[3])
+		await t._frames(20)
+		stick.push = w[4]
+		await t._frames(240)
+		stick.push = Vector2.ZERO
+		var at := body.global_position
+		t.check("%s (you are at x %.2f, north %.2f, up %.2f)" % [w[0], at.x, -at.z, at.y], w[5].call(at.x, -at.z, at.y))
+	body._movement_providers.erase(stick)
+	stick.free()
+	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
 
 
 # The stick walks the body from the hallway, through the open basement door, down the stairs to the

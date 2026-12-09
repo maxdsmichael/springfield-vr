@@ -57,6 +57,7 @@ var _held_for := 0.0          # ...for how long, while it is far from the seat's
 var _find_floor_left := 0.0   # seconds left of "Find my floor"
 var _lowest_controller := INF
 var _feeler: PhysicsShapeQueryParameters3D   # the sphere round each hand you see that finds doors near it
+var _ground: XRToolsGroundPhysicsSettings   # how the body takes the ground: its "stop on slope" is on only while the stick is pushed
 
 
 func build(ink: ShaderMaterial) -> void:
@@ -90,6 +91,8 @@ func build(ink: ShaderMaterial) -> void:
 	body.body_forward_mix = 0.0            # facing comes from the head alone; hands cross over when handling things
 	body.player_radius = 0.12              # how near a wall your eyes can get
 	body.head_behavior_mode = 2            # no fade or push when your head goes into a wall
+	_ground = XRToolsGroundPhysicsSettings.new()   # XR Tools' own values, but ours to change: see _hold_on_stairs
+	body.physics = _ground
 	add_child(body)
 	head.add_child(load(XRT + "effects/fade.tscn").instantiate())   # sitting down and standing up fade the view (XRToolsFade)
 
@@ -355,6 +358,7 @@ func _physics_process(dt: float) -> void:
 	if seated:
 		_seated_step(dt)
 		return
+	_hold_on_stairs()
 	var walking: bool = stick.call().length() > 0.1
 	if not walking:
 		body.collision_mask &= ~Layers.FURNITURE
@@ -373,6 +377,19 @@ func _physics_process(dt: float) -> void:
 	query.collision_mask = Layers.FURNITURE
 	if get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
 		body.collision_mask |= Layers.FURNITURE
+
+
+# No stair escalator. With the stick let go on the slope over a flight (decision R7), you stay exactly
+# where you are. XR Tools' "stop on slope" pulls a standing body into the slope instead of straight
+# down, and the body's slide turns the sideways part of that pull into walking: it carried you up a
+# flight at 1.2 m/s, hands off. So that pull is on only while the stick is pushed (the glide up is as
+# it was). Let go, gravity is straight down, which Godot's own floor_stop_on_slope holds still, and
+# what speed you had on the slope is dropped at once, so you neither coast on up nor slip back.
+func _hold_on_stairs() -> void:
+	var pushed := body.ground_control_velocity.length() >= 0.1   # what the stick gave the body this step, as XR Tools reads it
+	_ground.stop_on_slope = pushed
+	if not pushed and body.on_ground and body.ground_angle > 1.0:
+		body.velocity = Vector3.ZERO
 
 
 # Called by stove burners, fireplaces or BBQs while `c` is held inside a live flame (`intensity` 0..1).

@@ -1,13 +1,17 @@
 # Behaviour "coffee_maker": the countertop drip coffee brewer on the kitchen's east counter.
 #
-# Press the illuminated red rocker switch ("moving coffee switch") with a fingertip—or tap the top thumb
-# button one-handed while holding the brewer—to percolate a hot stream of dark-roast coffee directly into
-# the glass "coffee pot" Vessel sitting on the warming plate! Lift the filled carafe out to pour steaming
-# coffee into Homer's or Marge's ceramic mugs.
+# The rocker switch on its front is the game's own, split off in the room's spec ("moving coffee switch",
+# a button). Push it with a fingertip (or press the thumb button while holding the brewer) and it lights
+# up, and coffee drips from the bottom of the filter basket straight down into the glass "coffee pot"
+# standing under it, a Vessel. With the pot taken away it drips onto the warming plate, as a real one
+# does. It switches itself off after BREW_SECONDS, or when the pot is full; push the switch again to stop
+# it sooner. The stream is lib/water.gd, told the coffee's colour, which the pot takes on as it fills.
 extends Node3D
 
-const COFFEE_COLOUR := Color(0.20, 0.10, 0.05)
-const DRIP_LOCAL := Vector3(0.004, 0.148, 0.012)
+const COFFEE_COLOUR := Water.COFFEE
+const DRIP_LOCAL := Vector3(0.0045, 0.186, 0.012)   # the middle of the underside of the filter basket, in the prop's own frame
+const SWITCH_OFF := Color("#7A2220")
+const SWITCH_ON := Color(1.0, 0.28, 0.18)
 const BREW_SECONDS := 10.0
 
 var app: Node
@@ -53,22 +57,11 @@ func setup(the_prop: Node3D, main: Node) -> void:
 
 
 func _build_switch_and_drip() -> void:
-	var sw := MeshInstance3D.new()
-	sw.name = "moving coffee switch"
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.012, 0.024, 0.016)
-	sw.mesh = bm
-	_switch_mat = StandardMaterial3D.new()
-	_switch_mat.albedo_color = Color("#7A2220")
+	var sw := prop.find_child("moving coffee switch", true, false) as MeshInstance3D
+	_switch_mat = StandardMaterial3D.new()   # its own paint, so it can light up
+	_switch_mat.albedo_color = SWITCH_OFF
 	sw.material_override = _switch_mat
-	# Coffee maker faces west (-X_godot): place switch on front-west lower corner:
-	sw.position = Vector3(-0.094, 0.052, -0.062)
-	prop.add_child(sw)
-	app.house.box_lines(sw, AABB(-bm.size * 0.5, bm.size))
-
-	brew_button = PushButton.new()
-	sw.add_child(brew_button)
-	brew_button.build(Vector3.RIGHT, 0.005)
+	brew_button = PushButton.on(sw)
 	brew_button.pressed.connect(func(hand):
 		toggle_brew(hand))
 
@@ -93,10 +86,10 @@ func _set_brewing(on_now: bool, hand: Node = null) -> void:
 		brews += 1
 		_time_left = BREW_SECONDS
 		_switch_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_switch_mat.albedo_color = Color(1.0, 0.28, 0.18)
+		_switch_mat.albedo_color = SWITCH_ON
 	else:
 		_switch_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-		_switch_mat.albedo_color = Color("#7A2220")
+		_switch_mat.albedo_color = SWITCH_OFF
 	if water:
 		water.set_liquid(COFFEE_COLOUR)
 		water.flow = 0.36 if brewing else 0.0

@@ -49,7 +49,7 @@ The stairs come up at the west end, on the south side, through the [stairwell](.
 | Laundry hamper on the closet floor | 0.38 × 0.30 × 0.40 m | fixed | the game's upstairs waste bin, painted wicker |
 | Side table | 0.55 × 0.40 m, 0.72 m tall | fixed | the game's own upstairs hall table, painted red |
 | Green rug | 1.3 × 0.9 m | fixed, walked over | the game's doormat, made rug-sized and painted green |
-| Family photos, three | 0.18 to 0.20 m tall | grabbable | the game's living room photos (Marge, Lisa twice) |
+| Family photos, three | 0.18 to 0.20 m tall | grabbable | the game's living room photos (Marge, Lisa twice). The game drew the piano one with no back: it is closed (`cap`), so it isn't see-through from behind in a hand |
 | Family picture frame | 0.52 × 0.35 m | opens (tilts) | frame and mat from sizes; on the panel, the game's own family portrait (the top left of its sheet of family pictures: `shelves_simpsonsmaggie` in the PS3 files, `shelves_simpsons_noesisdupname_017` in the FBX export) |
 | Three more picture frames | landscape 0.34 × 0.44, sailboat 0.43 × 0.32, Maggie 0.27 × 0.38 m | opens (tilts) | frames and mats from sizes, each shaped to its picture; on the panels, the game's own paintings (`picture_landscap`, `picture_bartboat`, `picture_maggie`) |
 | Ceiling lamps, two | 0.32 m across | fixed | the game's ceiling lamps |

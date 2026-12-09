@@ -10,6 +10,9 @@
 #   tools/draw_microwave_pad.py and wired with real fingertip TouchPoints + depressing 3D Start/Stop/Open
 #   controls: punch in digits (e.g. 1-5 -> "0:15") and tap START, or tap START directly for +5 s; tap
 #   STOP to cancel/clear; push the mechanical DOOR release bar at the bottom to pop the latch open 28 deg.
+# - Idle, the display is a clock: the house's one time. Four digits and START set it, for the whole house
+#   (1-2-3-0, START: half past twelve); a cooking time is three digits at most. END and ERR go back to
+#   the time after a few seconds, or when the door is opened.
 extends Node3D
 
 const STEP_SECONDS := 5.0
@@ -50,6 +53,9 @@ var _key_indicator: MeshInstance3D
 var _key_flash_left := 0.0
 var _pad_spots := {}
 var _spinning_items: Array[Carried] = []
+var _time_shown := ""        # the house's time as the idle display last showed it: while it still says that, it keeps time
+var _word_seconds := 0       # how long the idle display has said END or ERR in place of the time
+const WORD_SECONDS := 4      # after that long it is a clock again
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -165,7 +171,12 @@ func _build_flush_control_panel() -> void:
 	readout = Readout.new(Vector2(vfd_w * 0.88, vfd_h * 0.72), 5, Color("#58F08A"))
 	add_child(readout)
 	readout.global_transform = prop.global_transform * Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(vfd_surface_x - 0.0004, vfd_y, PAD_CENTER.z))
-	readout.text = "12:00"
+	_show_time()
+	var minute := Timer.new()   # idle, it is a clock: it looks at the house's time once a second, like the alarm clock
+	minute.timeout.connect(_keep_time)
+	add_child(minute)
+	minute.start(1.0)
+	app.house.time_set.connect(_keep_time)
 
 	# Subtle tactile depression highlight ring when a membrane key is pressed.
 	_key_indicator = MeshInstance3D.new()
@@ -259,10 +270,10 @@ func _press_pad_key(key: String) -> void:
 			typed_digits = ""
 			time_left = 0.0
 			sparked = false
-			readout.text = "12:00"
+			_show_time()
 		return
 	if key.is_valid_int() and not running:
-		if typed_digits.length() >= 3:
+		if typed_digits.length() >= 4:   # three are a cooking time, four a time of day for the clock
 			typed_digits = typed_digits.substr(1)
 		typed_digits += key
 		var val := int(typed_digits)
@@ -299,6 +310,8 @@ func _on_door_opened() -> void:
 	if running:
 		_stop_run(false)
 	_set_light(true)
+	if time_left <= 0.0 and typed_digits == "":   # END or ERR, and the food is being taken out: it is a clock again
+		_show_time()
 
 
 func _on_door_shut() -> void:
@@ -310,6 +323,9 @@ func _on_start_pressed(hand: XRController3D) -> void:
 	Sounds.play("knob_click", start_button.part.global_position, -3.0, 1.35)
 	if hand:
 		Haptics.clack(hand, 0.58)
+	if not running and typed_digits.length() == 4:
+		_set_clock()
+		return
 	if door_is_open():
 		Sounds.play("laundry_done", _cavity_box.get_center(), -8.0, 1.5)
 		if hand:
@@ -390,6 +406,43 @@ func _physics_process(dt: float) -> void:
 		_stop_run(true)
 
 
+# With no timer set or running, the display is a clock: the house's one time (house.gd time_dict), as
+# every clock in the house shows it.
+func _show_time() -> void:
+	_time_shown = House.time_text(app.house.time_dict())
+	readout.text = _time_shown
+	_word_seconds = 0
+
+
+# Once a second, and when a clock is set: the clock moves on, unless the display has something else to
+# say (a time being punched in, a countdown, one stopped part way). END and ERR are said for a few
+# seconds, and then it is a clock again.
+func _keep_time() -> void:
+	if running or typed_digits != "" or time_left > 0.0:
+		return
+	if readout.text != _time_shown:
+		_word_seconds += 1
+		if _word_seconds < WORD_SECONDS:
+			return
+	_show_time()
+
+
+# Four digits and START: that is the time, on this clock and every other in the house (house.gd
+# set_time). As a twelve-hour clock is set, one to twelve o'clock stays in the half of the day it is now;
+# thirteen to twenty-three is the afternoon. Not a time of day (2-5-7-0): it beeps and stays as it was.
+func _set_clock() -> void:
+	var hour := int(typed_digits) / 100
+	var minute := int(typed_digits) % 100
+	typed_digits = ""
+	if hour > 23 or minute > 59:
+		Sounds.play("laundry_done", _cavity_box.get_center(), -8.0, 1.5)
+	else:
+		if hour <= 12:
+			hour = hour % 12 + (12 if app.house.time_dict().hour >= 12 else 0)
+		app.house.set_time(hour, minute)
+	_show_time()
+
+
 func _update_clock() -> void:
 	var secs := ceili(time_left)
 	if secs <= 0:
@@ -426,7 +479,7 @@ func tidy() -> void:
 	if _key_indicator:
 		_key_indicator.visible = false
 	if readout:
-		readout.text = "12:00"
+		_show_time()
 
 
 static func _flat(colour: Color) -> StandardMaterial3D:

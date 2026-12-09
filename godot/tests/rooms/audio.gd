@@ -175,13 +175,8 @@ func _basement() -> void:
 
 
 # Outside every room (here past the garage's far wall), the nearest room is heard through its outside
-# wall, not as if you were in it. The back door (a door in an outside wall) is followed too: standing
-# outside it, the kitchen hallway would be heard through it. Just beyond it is the dining room's box, so
-# there it is the dining room you are in.
+# wall, not as if you were in it.
 func _outdoors() -> void:
-	var door: Door = t._holdable("back yard door", "kitchen-hallway")
-	var d := walls._doors.find(door) if door else -1
-	t.check("the back door is followed as the kitchen hallway's door to outside", d >= 0 and d in walls._outside_doors[walls._number["kitchen-hallway"]])
 	var garage := await _sound("garage")
 	var box: AABB = view.rooms["garage"]
 	camera.global_position = Vector3(box.end.x + 1.0, box.position.y + 1.6, box.get_center().z)

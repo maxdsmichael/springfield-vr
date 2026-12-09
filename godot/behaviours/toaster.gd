@@ -1,5 +1,11 @@
 # Behaviour "toaster": push or pull the lever down and it latches in. Two seconds later it pops up with a
-# spring snap and a bright bell ding.
+# spring snap ("toaster_pop") and its bell rings ("toaster_ding").
+#
+# The snap alone is a quarter-second clunk, which nobody hears as a ding: the bell is a cue of its own,
+# with a ring to it. Until it has a recording, the doorbell's bell rings an octave up in its place.
+#
+# The lever is all of the game's lever, its knob and the stem behind it, and runs straight down the slot
+# in the toaster's end: the spec gives it the travel, and the button holds it near the bottom (`stays`).
 #
 # The prop needs one split part with a "button" that is pushed down (rooms/kitchen/spec.json):
 #   "moving toaster lever"
@@ -40,6 +46,8 @@ func _pop() -> void:
 		return
 	lever.stays = false
 	Sounds.play("toaster_pop", lever.part.global_position)
+	if Sounds.play("toaster_ding", lever.part.global_position) == null:
+		Sounds.play("doorbell_ding", lever.part.global_position, -3.0, 2.0)
 
 
 # "Tidy the room": cancel any toast in flight and bring the lever back up silently.

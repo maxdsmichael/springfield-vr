@@ -16,6 +16,7 @@ const TIME_PALETTES := {
 const CYCLE_SECONDS := 900.0   # 15-minute full 24-hour day/night loop when Time of day is "cycle"
 
 signal lit(room: Node3D, on: bool)   # a room's lights went off or on (light()): its switches and ceiling lamps follow
+signal time_set                      # a clock was set (set_time()): every clock shows the new time at once
 
 var spawn_at := Vector3.ZERO
 var spawn_yaw := 0.0
@@ -39,6 +40,7 @@ var _wells: Array[Rect2] = []   # where a flight goes down from the ground floor
 var _room_levels := {}          # room Node3D -> 0..1 indoor light switch/dimmer level
 var _room_glows := {}           # room Node3D -> Dictionary {source_name: Color} of local glows (TV, open fridge, microwave)
 var _yards := {}                # outdoor room names (front-porch)
+var _clock_ahead := 0           # seconds the house's time is ahead of the real time: 0 until a clock is set
 
 
 func _init() -> void:
@@ -92,8 +94,6 @@ func _load_room(room: String, app: Node) -> void:
 		_add_collision(mi)
 	var ink := _add_ink(scene, folder)
 	_add_lines(scene, folder, "")
-	for part: MeshInstance3D in _moving_parts(scene):
-		_add_lines(part, folder, String(part.name) + "_")
 	var nodes := scene.find_children("*", "Node3D", true, false)
 	for node: Node3D in nodes:   # first, so a behaviour finds its parts' hinges ready
 		_add_interactions(node)
@@ -204,16 +204,6 @@ static func _loose(info: Dictionary) -> bool:
 
 static func extras(node: Node) -> Dictionary:
 	return node.get_meta("extras", {})
-
-
-# What the app moves has its own outline, hung under it (tools/blender/bake_ink.py): a thing that
-# turns, swings or is carried, and the parts that ride on one.
-func _moving_parts(scene: Node) -> Array:
-	var moves := func(node: Node) -> bool:
-		var info := extras(node)
-		return info.get("tag", "") == "moves" or info.has("swings") or _loose(info)
-	return scene.find_children("*", "MeshInstance3D", true, false).filter(
-		func(mi): return moves.call(mi) or moves.call(mi.get_parent()))
 
 
 # The cartoon look: no gloss, no transparency sorting problems, pixel-sharp palette colours.
@@ -341,8 +331,10 @@ func _shape(shape: Shape3D) -> CollisionShape3D:
 # on that ground and not on the slab. The slab's edge round it, a step high, keeps you in the yard.
 func _step_down(layout: Dictionary) -> void:
 	var grounds: Dictionary = layout.get("yards", layout.get("rooms", {}))   # a yard's own ground; its room box reaches further, for the eye
-	for room: String in grounds:
-		var b: Array = grounds[room]   # Godot's low and high corners: [x, floor, z]
+	var boxes: Array = grounds.values()
+	for more: Array in layout.get("also", {}).values():   # and more of a yard's ground beside it (outdoors.also: a driveway)
+		boxes += more
+	for b: Array in boxes:   # Godot's low and high corners: [x, floor, z]
 		if b[0][1] < -0.05 and b[0][1] > -1.0:
 			_wells.append(Rect2(Vector2(b[0][0], b[0][2]), Vector2(b[1][0] - b[0][0], b[1][2] - b[0][2])))
 
@@ -390,8 +382,11 @@ func _ground() -> void:
 			ground.add_child(shape)
 
 
-# Silhouette outlines, baked by tools/blender/bake_ink.py: one hull for the fixed room, and one per
-# moving part, which is hung under that part so it turns and travels with it.
+# Outlines, baked by tools/blender/bake_ink.py: one silhouette hull and one mesh of edge lines for the
+# fixed room, and a pair of its own for everything the app can move or hide. This is the one place a
+# built thing gets its outline: both are hung under it, so they turn, travel and hide with it. Which
+# things have their own is the bake's rule alone (moves, own_outline and carrier there);
+# tests/rooms/outlines.gd checks that nothing that moves was left in the fixed pair.
 func _add_ink(scene: Node3D, folder: String) -> Node3D:
 	var ink: Node3D = load(folder + "ink.glb").instantiate()
 	ink.name = "Ink " + scene.name
@@ -401,10 +396,15 @@ func _add_ink(scene: Node3D, folder: String) -> Node3D:
 		ink_nodes.append(mi)
 		var part_name := String(mi.name).trim_prefix("Ink ")
 		if part_name != "Ink":
-			var part := scene.find_child(part_name, true, false)
+			var part := scene.find_child(part_name, true, false) as Node3D
 			if part:
 				mi.reparent(part, false)
 				mi.transform = Transform3D.IDENTITY
+				_add_lines(part, folder, part_name + "_")
+			else:   # a stale bake: an outline with nothing to follow would stand in the room by itself
+				push_error("%s: no part \"%s\" for its outline to follow. Build the room again." % [scene.name, part_name])
+				ink_nodes.erase(mi)
+				mi.queue_free()
 	return ink
 
 
@@ -470,9 +470,11 @@ func _line_mesh(parent: Node3D, verts: PackedVector3Array, other: PackedFloat32A
 
 func show_ink(silhouette: float, line_width: float) -> void:
 	for n in ink_nodes:
-		n.visible = silhouette > 0.0
+		if is_instance_valid(n):   # an outline goes when the thing it hangs on is removed (a cloth made afresh)
+			n.visible = silhouette > 0.0
 	for n in line_nodes:
-		n.visible = line_width > 0.0
+		if is_instance_valid(n):
+			n.visible = line_width > 0.0
 	ink_material.set_shader_parameter("ink", silhouette)
 	line_material.set_shader_parameter("width_px", line_width)
 
@@ -503,8 +505,7 @@ func set_time_of_day(mode: String) -> Color:
 		solar_hour = fposmod(float(mode), 24.0)
 	elif mode == "local":
 		time_of_day = "local"
-		var now := Time.get_time_dict_from_system()
-		solar_hour = float(now.hour) + float(now.minute) / 60.0 + float(now.second) / 3600.0
+		solar_hour = _clock_hour()
 	elif mode == "cycle":
 		time_of_day = "cycle"
 	elif mode == "twilight":
@@ -518,6 +519,41 @@ func set_time_of_day(mode: String) -> Color:
 		solar_hour = 13.2
 	_cycle_accum = 0.0
 	return _apply_solar_hour(true)
+
+
+# The house's one time: {"hour": 0-23, "minute": 0-59, "second": 0-59}. Every clock in the house shows
+# it (the clocks with hands, the alarm clock, the microwave), and so does the sky when Time of day is
+# "local". It is the real time where you are, until a clock is set.
+func time_dict() -> Dictionary:
+	var real := Time.get_time_dict_from_system()
+	var s := posmod(int(real.hour) * 3600 + int(real.minute) * 60 + int(real.second) + _clock_ahead, 86400)
+	return {"hour": s / 3600, "minute": s / 60 % 60, "second": s % 60}
+
+
+# Setting one clock sets them all: the house's time is now this, and runs on from here. "Tidy the room"
+# puts it back to the real time.
+func set_time(hour: int, minute: int, second := 0) -> void:
+	var real := Time.get_time_dict_from_system()
+	_clock_ahead = posmod(hour * 3600 + minute * 60 + second - int(real.hour) * 3600 - int(real.minute) * 60 - int(real.second), 86400)
+	_time_was_set()
+
+
+func _time_was_set() -> void:
+	time_set.emit()
+	if time_of_day == "local":
+		solar_hour = _clock_hour()
+		_apply_solar_hour(true)
+
+
+func _clock_hour() -> float:
+	var now := time_dict()
+	return now.hour + now.minute / 60.0 + now.second / 3600.0
+
+
+# A time as a clock with figures shows it, twelve hours: "7:05", "12:30".
+static func time_text(time: Dictionary) -> String:
+	var hour: int = int(time.hour) % 12
+	return "%d:%02d" % [12 if hour == 0 else hour, time.minute]
 
 
 func _palette_for_hour(h: float) -> Dictionary:
@@ -575,8 +611,7 @@ func _process(dt: float) -> void:
 		_cycle_accum += dt
 		if _cycle_accum >= 5.0:
 			_cycle_accum = 0.0
-			var now := Time.get_time_dict_from_system()
-			solar_hour = float(now.hour) + float(now.minute) / 60.0 + float(now.second) / 3600.0
+			solar_hour = _clock_hour()
 			_apply_solar_hour(false)
 			return
 	if dirty_sky:
@@ -650,6 +685,9 @@ func tidy() -> void:
 	_sky_flash = Color.BLACK
 	_push_sky_uniforms()
 	Fire.restore_all_scorched(get_tree())
+	if _clock_ahead != 0:   # the clocks go back to the real time
+		_clock_ahead = 0
+		_time_was_set()
 	var player_node := get_parent().find_child("XROrigin3D", false, false)
 	if player_node and player_node.has_method("clear_singe"):
 		player_node.clear_singe()

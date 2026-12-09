@@ -47,6 +47,9 @@ The table covers every .ogg and .wav in godot/sounds. The [resource index](../go
 | `door_creak.wav` | Keep. Previously credited recording or layered recording. |
 | `door_creak_take2.wav` | Keep. Previously credited recording or layered recording. |
 | `door_creak_take3.wav` | Keep. Previously credited recording or layered recording. |
+| `door_knock.wav` | Keep. Layered CC0 wood-panel knock recording. |
+| `door_knock_take2.wav` | Keep. Layered CC0 wood-panel knock recording. |
+| `door_knock_take3.wav` | Keep. Layered CC0 wood-panel knock recording. |
 | `door_latch.wav` | Keep. Previously credited recording or layered recording. |
 | `door_latch_take2.wav` | Keep. Previously credited recording or layered recording. |
 | `door_latch_take3.wav` | Keep. Previously credited recording or layered recording. |
@@ -87,6 +90,7 @@ The table covers every .ogg and .wav in godot/sounds. The [resource index](../go
 | `garage_door_thud.wav` | Keep. Previously credited recording or layered recording. |
 | `hand_sizzle.wav` | Replace. Currently synthesized or approximate. |
 | `hood_fan.wav` | Replace. Currently synthesized or approximate. |
+| `hose_rewind.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `hutch_door_shut.wav` | Keep. Previously credited recording or layered recording. |
 | `hutch_glass_shut.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `key_0.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
@@ -200,6 +204,7 @@ The table covers every .ogg and .wav in godot/sounds. The [resource index](../go
 | `tape_tick.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `tape_zip.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `toaster_down.wav` | Keep. Previously credited recording or layered recording. |
+| `toaster_ding.wav` | Keep. Layered CC0 metallic timer-bell chime. |
 | `toaster_pop.wav` | Keep. Previously credited recording or layered recording. |
 | `toilet_clack.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `toilet_flush.wav` | Replace. Currently synthesized or approximate. |
@@ -269,6 +274,10 @@ The table covers every .ogg and .wav in godot/sounds. The [resource index](../go
 | `upright_96_soft.ogg` | Keep. Playable CC0 upright piano layer. |
 | `upright_99_hard.ogg` | Keep. Playable CC0 upright piano layer. |
 | `upright_99_soft.ogg` | Keep. Playable CC0 upright piano layer. |
+| `vcr_eject.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
+| `vcr_insert.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
+| `vcr_latch.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
+| `vice_grip.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `washer_run.wav` | Replace. Currently synthesized or approximate. |
 | `water_boil.wav` | Keep. Direct CC0 recording edited for playback. |
 | `water_run.ogg` | Keep. Public-domain running-water recording. |

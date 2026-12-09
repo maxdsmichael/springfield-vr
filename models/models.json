@@ -121,6 +121,33 @@
     "coloured": true,
     "notes": "Hollow lathed stainless-steel saucepan with long handle, built by tools/blender/make_hero_models.py."
   },
+  "dishwasher": {
+    "file": "dishwasher.glb",
+    "title": "Under-counter dishwasher",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_kitchen_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "A hollow steel tub in a cabinet, a fold-down door with a bar handle, a control strip with a button, a spray arm and two wire racks, each its own loose piece. Drawn from sizes by tools/blender/make_kitchen_models.py."
+  },
+  "oven": {
+    "file": "oven.glb",
+    "title": "Oven cavity with racks",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_kitchen_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "The inside of an oven: a hollow enamel cavity open at the front, runners, a heating element and two wire racks, each its own loose piece. Drawn from sizes by tools/blender/make_kitchen_models.py."
+  },
+  "hand_saw": {
+    "file": "hand_saw.glb",
+    "title": "Carpenter's hand saw",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "A steel blade with forty real teeth cut into its edge, both faces, and a closed wooden handle with a grip hole right through it and three brass rivets. Every part is a closed solid. Built by build_hand_saw in tools/blender/make_hero_models.py."
+  },
   "soap_bar": {
     "file": "soap_bar.glb",
     "title": "Molded oval bar of bath soap",

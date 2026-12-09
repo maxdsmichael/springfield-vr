@@ -410,6 +410,7 @@ func _tips() -> Array:
 			tips.append([c, Hands.fingertip(c)])
 	for i in PushButton.fake_tips.size():
 		tips.append(["test %d" % i, PushButton.fake_tips[i][0]])
+	tips.append_array(PushButton.things_on_keys(_frame, length, depth, WHITE))
 	return tips
 
 
@@ -460,7 +461,7 @@ func _process(dt: float) -> void:
 # Is there anything to do? Only while a hand is near (a test's fingertip counts), a key is held down,
 # or a finger still points. Two distances a frame, from where the hands are, not their finger bones.
 func _awake() -> bool:
-	if not PushButton.fake_tips.is_empty() or not _held.is_empty() or _pointing.values().has(true):
+	if not PushButton.fake_tips.is_empty() or not Carried.astir.is_empty() or not _held.is_empty() or _pointing.values().has(true):
 		return true
 	for c: XRController3D in app.hands:
 		if c.global_position.distance_to(_centre) < length / 2.0 + AWAKE:

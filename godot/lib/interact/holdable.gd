@@ -13,6 +13,7 @@ signal released(hand: XRController3D)
 signal hit(by: Node3D, at: Vector3, speed: float)
 
 const GROUP := "holdables"   # the Grabber looks here
+const SMALL := 0.05          # metres: a thing whose box fits in a ball this big is smaller than a hand (small)
 
 var part: Node3D             # what moves, and what the hand you see locks onto. Default: this node's parent
 var within := 0.08           # how near a hand must be to take it, metres
@@ -79,6 +80,14 @@ func far_from(point: Vector3, spread: float) -> bool:
 	return point.distance_to(_frame.global_transform * _centre) - _radius - spread >= within * _scale
 
 
+# Smaller than a hand: a pull chain's ball, a lever, a lipstick. A shut hand sweeping past takes such
+# a thing too easily, so the Grabber takes it only on a squeeze begun on it, or a blink before.
+func small() -> bool:
+	if _radius < 0.0:
+		far_from(Vector3.ZERO, 0.0)   # measures it
+	return _radius >= 0.0 and _radius < SMALL and not measure.is_valid()
+
+
 # For RoomView (lib/room_view.gd), which draws each room only while it can be seen and lets far rooms
 # rest. A kind that can leave its room (a loose thing, a rag) says so with roams(). Then it is drawn
 # with the room it lies in now, always drawn while in a hand or on the move, and never rests once
@@ -114,13 +123,35 @@ func touches(point: Vector3, near: float) -> bool:
 	return reach(point) < near
 
 
+# The holdable whose body this is (a door's, a loose thing's), or null.
+static func of(body: Node) -> Holdable:
+	return body.get_meta("holdable") if body and body.has_meta("holdable") else null
+
+
 # Tell whatever owns a physics body that it was struck: `by` what, where in the world, how fast in
 # metres a second. Anything that throws, shoots or swings calls this with the body it touched.
 #   - a holdable's body (a door, a loose thing): the holdable sends `hit`
 #   - a fixed prop: its behaviour's hit(by, at, speed) is called, if it has one
+# Then any button it landed on is knocked home (PushButton.struck): one rule for every button, whatever
+# it is on. A button its own prop's hit() has just worked is down already, and is left alone.
+# A touch point it landed on is touched (TouchPoints.struck): that is its press, so the hit is not told
+# to the prop as well.
 static func strike(collider: Node, by: Node3D, at: Vector3, speed: float) -> void:
+	TouchPoints.struck(by, at)
+	if not TouchPoints.on_point(by):   # a thing on a touch point has pressed it: its knock is not told as well, or that is two presses
+		_tell(collider, by, at, speed)
+	PushButton.struck(by, at)
+
+
+static func _tell(collider: Node, by: Node3D, at: Vector3, speed: float) -> void:
 	if collider.has_meta("holdable"):
-		collider.get_meta("holdable").hit.emit(by, at, speed)
+		var h: Holdable = collider.get_meta("holdable")
+		h.hit.emit(by, at, speed)
+		var seen := h.seen()
+		if seen and seen.has_meta("behaviour"):
+			var behaviour: Node = seen.get_meta("behaviour")
+			if behaviour.has_method("hit"):
+				behaviour.hit(by, at, speed)
 		return
 	var prop: Node = collider.get_meta("prop") if collider.has_meta("prop") else null
 	while prop:   # a part passes it up to its prop
