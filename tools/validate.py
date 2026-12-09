@@ -209,7 +209,8 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
                'for anything else, a part with a hinge, a slide or a spin listed before it, which it rides on')
         p.need(part.get('swings', 'down') in ('down', 'up'), pw, '"swings" must be "down" (it hangs) or "up" (it stands)')
         p.need(part.get('cloth', 'curtain') in ('curtain', 'rag'), pw, '"cloth" must be "curtain" (it stays hung) or "rag" (it comes off)')
-        p.need('look' not in part or (part.get('cloth') == 'rag' and part['look'] == 'coat'), pw, '"look": "coat" goes on a "cloth": "rag"')
+        p.need('look' not in part or (part.get('cloth') == 'rag' and part['look'] in ('coat', 'shirt')),
+               pw, '"look": "coat" or "shirt" goes on a "cloth": "rag"')
         p.need(sum(key in part for key in ('hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth')) <= 1, pw,
                'a part is one of: hinge, slide, spin, knob, button, loose, swings, cloth')
         if 'button' in part:

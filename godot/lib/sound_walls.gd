@@ -28,6 +28,8 @@
 class_name SoundWalls
 extends Node
 
+const GROUP := &"sound_walls"
+
 # What each step between two rooms takes away: x decibels quieter, y octaves duller (the low-pass comes
 # down from 20 kHz by that many halvings). Along a way they add up.
 const ARCH := Vector2(4.0, 0.7)        # an arch or a square opening: to about 12 kHz
@@ -44,8 +46,7 @@ const MOST := 80.0                     # decibels: never more off than this (it 
 const BRIGHT := 20000.0                # Hz: no low-pass
 const DULLEST := 150.0                 # Hz: the low-pass never comes down further than this
 const SMOOTH := 0.05                   # seconds: a change is 95% there after three times this
-const LOOK_EVERY := 18                 # frames (a quarter of a second): each sound is looked at this often, in case it was carried to another room
-const MOVED := 0.25                    # metres: moved this far since its room was found, its room is looked up again
+const MOVED := 0.10                    # metres before doing another room lookup for a moving sound
 const DOORWAY := 0.2                   # metres: a sound this near a doorway's box is in whichever of its two rooms hears it better (a latch, a creak)
 const OUTDOORS := "outdoors"           # in the ears' rooms: the head is outside every room, by the first one
 const STEPS := 10                      # how finely a door's openness is followed, from shut to AJAR
@@ -62,6 +63,7 @@ var _buses: Array[StringName] = []   # each room's bus
 var _bus_at := PackedInt32Array()    # and where it is in the AudioServer's list now (_find_buses)
 var _doorways := []         # for each room: [[a doorway's box, grown by DOORWAY, the other room], ...]
 var _filters: Array[AudioEffectLowPassFilter] = []
+var _filter_on := PackedByteArray()
 var _amps: Array[AudioEffectAmplify] = []   # each room's bus's volume
 var _windowed := PackedByteArray()  # for each room: 1 if it has a window, so it is heard from outside through glass
 var _outside_doors := []    # for each room: its doors in outside walls, by number in _doors (the back door)
@@ -76,10 +78,21 @@ var _open := PackedInt32Array()      # ...how open each was then, 0 (shut) to ST
 var _wide := PackedVector2Array()    # ...and what each lets through when open (an open door over stairs: the stairs)
 var _next_door := 0
 var _sounds: Array[AudioStreamPlayer3D] = []
-var _at := {}               # a sound -> [its room's number, where it was when that was found, whether it is in _quiet]
-var _quiet: Array[AudioStreamPlayer3D] = []   # sounds not playing when last looked at: watched to see one start
-var _turn := 0              # which sound the look round is up to
+var _at := {}               # a sound -> [its room's number, where it was when that was found]
 var _spent := 0             # microseconds spent this frame so far
+
+
+# A child of an emitter receives its movement notifications, including movement inherited from a prop.
+# Idle sources cost nothing per frame and a stopped source changes rooms as it moves.
+class EmitterPosition extends Node3D:
+	var walls: SoundWalls
+
+	func _ready() -> void:
+		set_notify_transform(true)
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_TRANSFORM_CHANGED and is_inside_tree() and is_instance_valid(walls):
+			walls._source_moved(get_parent() as AudioStreamPlayer3D, global_position)
 
 
 # After RoomView.begin. Every 3D sound in the tree now, and every one added from now on, plays
@@ -99,8 +112,7 @@ func begin(the_view: RoomView) -> void:
 		for w: Dictionary in view.windows:
 			if _number.has(w.room):
 				_windowed[_number[w.room]] = 1
-	# Before the sounds' own physics step, so one started since the last is in its room as it starts.
-	process_physics_priority = -100
+	add_to_group(GROUP)
 	get_tree().node_added.connect(_added)
 	for p in get_tree().root.find_children("*", "AudioStreamPlayer3D", true, false):
 		_join(p)
@@ -125,6 +137,7 @@ func _make_buses() -> void:
 		AudioServer.set_bus_volume_db(i, 0.0)   # the Amplify effect turns it down
 		_buses.append(bus)
 		_filters.append(AudioServer.get_bus_effect(i, 0))
+		_filter_on.append(int(AudioServer.is_bus_effect_enabled(i, 0)))
 		_amps.append(AudioServer.get_bus_effect(i, 1))
 		at = i + 1
 	_find_buses()
@@ -241,7 +254,6 @@ func _process(dt: float) -> void:
 		_ways(ears)
 	if not _settling.is_empty():
 		_glide(dt)
-	_look_round()
 	_spent += Time.get_ticks_usec() - start
 	cost_us = _spent
 	slowest_us = maxi(slowest_us, _spent)
@@ -255,21 +267,6 @@ func _look_at_door(d: int) -> bool:
 		return false
 	_open[d] = open
 	return true
-
-
-# A sound that wasn't playing and now is (an alarm going off, a skateboard set rolling after it was
-# carried) is put in the room it is in now, before its first sound goes out.
-func _physics_process(_dt: float) -> void:
-	if not on or _quiet.is_empty():
-		return
-	var start := Time.get_ticks_usec()
-	for k in range(_quiet.size() - 1, -1, -1):
-		var p := _quiet[k]
-		if p.playing:
-			_quiet.remove_at(k)
-			_at[p][2] = false
-			_relook(p)
-	_spent += Time.get_ticks_usec() - start
 
 
 # The rooms the listener's head is in (two, in a doorway): the camera's, as Godot hears from it.
@@ -357,42 +354,37 @@ func _glide(dt: float) -> void:
 
 
 func _apply(r: int, v: Vector2) -> void:
-	var i := _bus_at[r]
 	_amps[r].volume_db = -v.x
 	_filters[r].cutoff_hz = maxf(BRIGHT / pow(2.0, v.y), DULLEST)
-	AudioServer.set_bus_effect_enabled(i, 0, v.y > 0.02)   # in your own room the filter is off, and the sound as it was
-
-
-# A few sounds each frame, so each is looked at every LOOK_EVERY frames: one carried into another room
-# plays through that room's walls from then on, playing or not. One that has stopped is watched from
-# then on (_physics_process), so it is put right the moment it starts again.
-func _look_round() -> void:
-	if _sounds.is_empty():
-		return
-	for j in ceili(_sounds.size() / float(LOOK_EVERY)):
-		_turn = (_turn + 1) % _sounds.size()
-		var p := _sounds[_turn]
-		var seen: Array = _at[p]
-		if not seen[2] and not p.playing:
-			seen[2] = true
-			_quiet.append(p)
-		if p.global_position.distance_squared_to(seen[1]) > MOVED * MOVED:
-			_relook(p)
+	var enabled := v.y > 0.02
+	# The effect has to change state only at the start or end of a glide.
+	if _filter_on[r] != int(enabled):
+		_filter_on[r] = int(enabled)
+		AudioServer.set_bus_effect_enabled(_bus_at[r], 0, enabled)
 
 
 # Find the room a sound is in again, and send it through that room's walls if it has changed.
-func _relook(p: AudioStreamPlayer3D) -> void:
-	var seen: Array = _at[p]
-	seen[1] = p.global_position
-	var room := _room_for(seen[1])
+func _source_moved(p: AudioStreamPlayer3D, point: Vector3) -> void:
+	var seen: Array = _at.get(p, [])
+	if seen.is_empty() or point.distance_squared_to(seen[1]) <= MOVED * MOVED:
+		return
+	var start := Time.get_ticks_usec()
+	seen[1] = point
+	var room := _room_for(point)
 	if room != seen[0]:
 		seen[0] = room
 		_route(p, room)
+	_spent += Time.get_ticks_usec() - start
 
 
 func _added(node: Node) -> void:
 	if node is AudioStreamPlayer3D:
 		_join.call_deferred(node)   # at the end of the frame: whoever made it has placed it and chosen its bus
+
+
+# One-shots already know their point and bus, so the very first sample can go through the right room.
+func place(player: AudioStreamPlayer3D) -> void:
+	_join(player)
 
 
 func _join(p) -> void:
@@ -403,18 +395,17 @@ func _join(p) -> void:
 		p.unit_size = Sounds.REACH
 	if on:
 		var room := _room_for(p.global_position)
-		_at[p] = [room, p.global_position, not p.playing]
+		_at[p] = [room, p.global_position]
 		_sounds.append(p)
-		if not p.playing:
-			_quiet.append(p)
 		p.tree_exiting.connect(_left.bind(p), CONNECT_ONE_SHOT)
 		_route(p, room)
+		var listener := EmitterPosition.new()
+		listener.walls = self
+		p.add_child(listener)
 	_spent += Time.get_ticks_usec() - start
 
 
 func _left(p: AudioStreamPlayer3D) -> void:
-	if _at.has(p) and _at[p][2]:
-		_quiet.erase(p)
 	_at.erase(p)
 	_sounds.erase(p)
 

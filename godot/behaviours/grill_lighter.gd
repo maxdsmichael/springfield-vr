@@ -30,6 +30,7 @@ func setup(p: Node3D, main: Node) -> void:
 	app = main
 	prop = p as MeshInstance3D
 	add_to_group(Fire.GROUP)
+	add_to_group(&"hearth_lighters")
 
 	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
 		if h is Carried and (h as Carried).looks == prop:

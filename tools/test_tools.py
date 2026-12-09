@@ -4,6 +4,7 @@
 """
 import json
 import math
+import re
 import runpy
 import shutil
 import tempfile
@@ -100,6 +101,14 @@ class PublicShots(unittest.TestCase):
 
 
 class SoundCredits(unittest.TestCase):
+    def test_sound_audit_covers_the_shipped_library(self):
+        root = Path(__file__).resolve().parent.parent
+        shipped = {path.name for path in (root / 'godot' / 'sounds').iterdir()
+                   if path.suffix in ('.ogg', '.wav')}
+        audit = (root / 'docs' / 'sound-audit.md').read_text(encoding='utf-8')
+        entries = re.findall(r'^\| `([^`]+\.(?:ogg|wav))` \|', audit, re.M)
+        self.assertCountEqual(entries, shipped)
+
     def test_every_sound_is_listed_with_its_source(self):
         sounds = Path(__file__).resolve().parent.parent / 'godot' / 'sounds'
         listed = (sounds / 'README.md').read_text(encoding='utf-8')

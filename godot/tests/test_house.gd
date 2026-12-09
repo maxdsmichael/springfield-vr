@@ -142,6 +142,8 @@ func _record_player() -> void:
 	await _go(left, on_disc)
 	await _grip(left, true)
 	check("the disc comes off the platter and the music stops", rp.on_platter == null and not rp.needle and rp.held.has(left) and rp.held[left].kind == "item")
+	await _frames(6)
+	check("a disc stays in your hand until it clears the spindle", rp.on_platter == null and rp.held.has(left))
 	await _go(left, on_disc + Vector3(0, 0.3, 0.3))
 	await _grip(left, false)
 

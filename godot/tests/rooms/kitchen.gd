@@ -5,7 +5,7 @@ extends RefCounted
 
 func run(t: Node) -> void:
 	var heard: Array[String] = []
-	var take_re := RegEx.create_from_string("_take\\d+$")
+	var take_re := RegEx.create_from_string("_(?:take)?\\d+$")
 	var listen := func(node: Node):
 		if node is AudioStreamPlayer3D and node.stream:
 			heard.append(take_re.sub(node.stream.resource_path.get_file().get_basename(), ""))
@@ -76,6 +76,7 @@ func run(t: Node) -> void:
 		await t._go(t.left, b1_at + Vector3(-0.65, 0.02, 0), 20)
 		await t._go(t.left, Vector3(7.35, 1.15, -1.2), 20)
 		t.check("a hand takes a cold malt bottle off the fridge shelf", b1.carried.holder == t.left)
+		t.check("a bottle stays capped while it is taken off the shelf", b1.sealed)
 
 		var since_uncap := heard.size()
 		b1.uncap(t.left)
@@ -102,7 +103,8 @@ func run(t: Node) -> void:
 		await t._frames(4)
 		var neck_puddles := t.get_tree().get_nodes_in_group(Water.PUDDLES)
 		t.check("smashing a held bottle leaves a jagged broken-bottle neck in your hand and spills its liquid",
-				b1.jagged and not b1.carried.broken and b1.carried.holder == t.left and b1.body.has_meta("sharp") and not neck_puddles.is_empty())
+				b1.jagged and not b1.carried.broken and b1.carried.holder == t.left and b1.body.has_meta("sharp") and not neck_puddles.is_empty()
+				and not b1._neck_shape.disabled and b1._intact_shapes.all(func(s): return s.disabled))
 		await t._grip(t.left, false)
 		await t._frames(5)
 

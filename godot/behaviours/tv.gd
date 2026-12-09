@@ -83,9 +83,14 @@ var plug: Carried            # null when the room has no outlet
 var plugged := true
 var socket: Vector3          # where the plug sits when it is in
 var cord_from: Vector3       # where the cord leaves the set
+var _cord_jack: Vector3      # the same point in the cabinet's own frame
 var cord := []               # the pieces of cord you see
 var _plug_clear := false
 var _cord_to := Vector3.INF
+var _cord_start := Vector3.INF
+var _cord_socket: Transform3D
+var _speaker_at: Vector3
+var _set_body: Carried
 var volume_knob: Knob        # null for a set without one
 var remote: RemoteControl    # null when the room has no "tv remote"
 
@@ -93,16 +98,21 @@ var remote: RemoteControl    # null when the room has no "tv remote"
 func setup(prop: Node3D, main: Node) -> void:
 	app = main
 	tv = prop
+	_set_body = prop.get_meta("carried", null) as Carried
+	if _set_body:
+		_set_body.needs_two_hands = true
 	assert(tv.global_basis.is_equal_approx(Basis.IDENTITY), "tv: the set must face east (rot 0) for now")
 	screen = _part("tv screen")
 	for which: Array in [["season", "moving tv knob top"], ["episode", "moving tv knob bottom"]]:
 		var knob: Knob = _part(which[1]).find_children("*", "Knob", false, false)[0]
+		knob.priority = 1
 		knob.turned.connect(_knob_turned.bind(which[0]))
 	on_button = PushButton.on(_part("moving tv button left"))
 	off_button = PushButton.on(_part("moving tv button right"))
 	var volume := tv.find_child("moving tv knob volume", true, false)
 	if volume:
 		volume_knob = volume.find_children("*", "Knob", false, false)[0]
+		volume_knob.priority = 1
 		volume_knob.turned.connect(func(_way: int): _volume())
 	on_button.pressed.connect(func(_hand):   # ON while off, or OFF while on; other presses do nothing
 		if not on:
@@ -117,9 +127,14 @@ func setup(prop: Node3D, main: Node) -> void:
 	for part_name in ["moving tv antenna south", "moving tv antenna north"]:
 		var part := tv.find_child(part_name, true, false)
 		if part:
-			antennas.append(part.find_children("*", "Hinge", false, false)[0])
+			var antenna: Hinge = part.find_children("*", "Hinge", false, false)[0]
+			antenna.priority = 1
+			antennas.append(antenna)
+			if _set_body:
+				antenna.mount_on(_set_body.body)
 	# The speaker grille is under the knobs.
-	feed = SpeakerFeed.new("TV", [_part("moving tv knob bottom").global_position + Vector3(0, -0.17, 0)], 1.5)
+	_speaker_at = tv.to_local(_part("moving tv knob bottom").global_position) + Vector3(0, -0.17, 0)
+	feed = SpeakerFeed.new("TV", [tv.to_global(_speaker_at)], 1.5)
 	add_child(feed)
 	video = VideoStreamPlayer.new()
 	video.bus = feed.bus
@@ -340,7 +355,17 @@ func _process(dt: float) -> void:
 		hiss.playing = hissing
 	_menu_choices()
 	_plug_and_cord()
+	var speaker := tv.to_global(_speaker_at)
+	feed.outs[0].global_position = speaker
+	click.global_position = speaker
+	chunk.global_position = speaker
+	hiss.global_position = speaker
 	on_button.stays = on
+
+
+func _physics_process(_dt: float) -> void:
+	for antenna in antennas:
+		antenna.sync_mount()
 
 
 # ---------- volume and the remote ----------
@@ -414,8 +439,8 @@ func _readouts() -> void:
 	# readout lies on that surface itself (0.4 mm proud, so the two don't flicker), not in front of it.
 	for strip in [[0.74875, 0.0251, 0.1658, 0.1915], [0.7071, 0.0296, 0.184, 0.19]]:   # height of its middle, how tall, how far forward, how wide
 		var line := Readout.new(Vector2(strip[3], strip[1]), 12)
-		add_child(line)
-		line.global_transform = tv.global_transform * Transform3D(Basis(Vector3.UP, PI / 2.0 - 0.077), Vector3(strip[2], strip[0], 0.182))
+		tv.add_child(line)
+		line.transform = Transform3D(Basis(Vector3.UP, PI / 2.0 - 0.077), Vector3(strip[2], strip[0], 0.182))
 		lines.append(line)
 
 
@@ -437,8 +462,11 @@ func _cord() -> void:
 	if out.dot(tv.global_transform * (tv as MeshInstance3D).mesh.get_aabb().get_center() - plate.get_center()) < 0.0:
 		out = -out
 	socket = plate.get_center() + out * (plate.size[plate.size.min_axis_index()] + PLUG.x) / 2.0 + Vector3(0, 0.02, 0)
-	var set_box := tv.global_transform * (tv as MeshInstance3D).mesh.get_aabb()
-	cord_from = Vector3(set_box.position.x + 0.05, 0.25, clampf(socket.z, set_box.position.z + 0.05, set_box.end.z - 0.05))
+	var set_box := (tv as MeshInstance3D).mesh.get_aabb()
+	var socket_local := tv.to_local(socket)
+	_cord_jack = Vector3(set_box.position.x + 0.022, set_box.position.y + 0.22,
+			clampf(socket_local.z, set_box.position.z + 0.12, set_box.end.z - 0.12))
+	cord_from = tv.to_global(_cord_jack)
 
 	var body := RigidBody3D.new()
 	body.name = "tv plug"
@@ -453,7 +481,8 @@ func _cord() -> void:
 	look.material_override = _cord_paint()
 	body.add_child(look)
 	add_child(body)
-	body.global_transform = Transform3D(Basis(Quaternion(Vector3.RIGHT, out)), socket)
+	_cord_socket = Transform3D(Basis(Quaternion(Vector3.RIGHT, out)), socket)
+	body.global_transform = _cord_socket
 	plug = Carried.new()
 	plug.box = AABB(-PLUG / 2.0, PLUG)
 	body.add_child(plug)
@@ -495,35 +524,46 @@ func _unplug() -> void:
 func _plug_and_cord() -> void:
 	if plug == null:
 		return
+	cord_from = tv.to_global(_cord_jack)
+	var start := cord_from
 	var at := plug.body.global_position
-	# The cord is only so long: at its end the plug is pulled out of your hand.
-	var pull := at - cord_from
+	var pull := at - start
 	if pull.length() > CORD:
 		if plug.holder:
 			app.grabber.release(plug.holder)
-		at = cord_from + pull.normalized() * CORD
+		if plugged:
+			_unplug()
+			plug.body.freeze = false
+			_plug_clear = true
+		var along := pull.normalized()
+		at = start + along * CORD
 		plug.body.global_position = at
-		plug.body.linear_velocity -= pull.normalized() * maxf(plug.body.linear_velocity.dot(pull.normalized()), 0.0)
+		plug.body.linear_velocity -= along * maxf(plug.body.linear_velocity.dot(along), 0.0)
 	var away := at.distance_to(socket)
 	if not plugged and away > PLUG_CLEAR:
 		_plug_clear = true
-	elif not plugged and _plug_clear and away < PLUG_IN:
+	elif not plugged and _plug_clear and away < PLUG_IN and start.distance_to(socket) < CORD - PLUG_IN:
 		if plug.holder:
 			Hands.buzz(plug.holder, 0.8, 0.08)
 			app.grabber.release(plug.holder)
 		plug.tidy()
+		plug.body.global_transform = _cord_socket
+		at = socket
 		plugged = true
 		click.play()
 		print("TV plugged in")
-	if at.is_equal_approx(_cord_to):
+	# The cable leaves the rear of the set and joins the outer face of the plug.
+	at += plug.body.global_basis.x * (PLUG.x * 0.49)
+	if at.is_equal_approx(_cord_to) and start.is_equal_approx(_cord_start):
 		return
 	_cord_to = at
+	_cord_start = start
 	# The cord hangs in a curve between the set and the plug: the more slack, the deeper.
-	var sag := sqrt(maxf(CORD * CORD - pull.length_squared(), 0.0)) * 0.5
+	var sag := sqrt(maxf(CORD * CORD - start.distance_squared_to(at), 0.0)) * 0.5
 	var points := []
 	for i in CORD_BITS + 1:
 		var t := float(i) / CORD_BITS
-		var p := cord_from.lerp(at, t) - Vector3(0, sag * 4.0 * t * (1.0 - t), 0)
+		var p := start.lerp(at, t) - Vector3(0, sag * 4.0 * t * (1.0 - t), 0)
 		p.y = maxf(p.y, 0.012)   # it lies on the floor
 		points.append(p)
 	for i in CORD_BITS:
@@ -545,7 +585,7 @@ func hit(_by: Node3D, _at: Vector3, speed: float) -> void:
 
 
 func tidy() -> void:   # the plug has gone home with everything else, and the volume is back where it was
-	plugged = true
+	plugged = plug == null or tv.to_global(_cord_jack).distance_to(socket) < CORD
 	_plug_clear = false
 	if volume_knob:
 		volume_knob.turn_to(0.0)

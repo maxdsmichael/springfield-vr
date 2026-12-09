@@ -18,7 +18,7 @@ All three are [CC0](https://creativecommons.org/publicdomain/zero/1.0/): anyone 
 - plays it slower or faster where a speed is given (0.9 is a little lower and longer, as a tape played slow);
 - fades it in and out, so it starts and stops without a click, and cuts off the silence before and after;
 - mixes the layers of a sound, each starting where given and that many dB under the first, each first brought to its own peak;
-- sets the result's loudness against the landing sounds (the `land_*` files, as Kenney recorded them), so a door shutting is no louder than a plate landing. "Level" below is that difference, in dB. The game turns some down again as it plays them. No peak goes above -1 dBFS, measured in the saved file and between its samples (true peak), so nothing clips however it is played; a sharp sound is turned down until it fits, so it ends up a little quieter than its level;
+- sets the result's loudness against the landing sounds (the `land_*` files, as Kenney recorded them), so a door shutting is no louder than a plate landing. "Level" below is that difference, in dB. The game turns some down again as it plays them. Peaks in the saved file, including estimated peaks between samples, stay below -1 dBFS. A sharp sound is turned down until it fits;
 - saves it as a 16-bit mono .wav at 44.1 kHz.
 
 The landing sounds themselves (`land_*.ogg`) are Kenney's recordings as they are, only mixed down to mono (Ogg Vorbis, 44.1 kHz) and turned down as far as the loudest peak among each material's takes needs, all of that material's takes alike. "Level" for them is how far that was.
@@ -111,9 +111,28 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 
 The duck's fifteen squeezes, `duck_squeak.ogg` and `duck_squeak_take2.ogg` to `duck_squeak_take15.ogg`, are cut from [ruber duck big 1](https://freesound.org/people/ermfilm/sounds/130014/) by ermfilm on Freesound, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [tools/duck_takes.py](../../tools/duck_takes.py) cut them from Freesound's high-quality preview of it (Ogg, 48 kHz mono): each squeeze from 15 ms before it starts to its end, faded out over its last 40 ms, set to a peak of -9 dBFS, and saved as Ogg Vorbis. The recording itself is not in the repo.
 
-## The piano
+## Headset review recordings
 
-The living-room piano's 30 notes, `piano_a0.ogg`, `piano_c1.ogg`, `piano_ds1.ogg` and so on up to `piano_c8.ogg` (every third key from A0 to C8), are from the [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm: a Yamaha C5 grand, recorded note by note. It is licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), so it may be shared and changed, as long as he is credited and the changes are said. The licence text is in [salamander-license.txt](salamander-license.txt).
+These sources are [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The short effects and loops are trimmed from the creators’ public previews, mixed to mono, high-pass filtered and peak matched. The loops use a crossfade at the seam. Exact cuts and levels are in [the preparation script](../../tools/sounds/recordings/prepare.py).
+
+| Game files | Original |
+|---|---|
+| `lighter_click_1.ogg`, `lighter_click_2.ogg`, `lighter_click_3.ogg` | [Lighter](https://freesound.org/people/Colonnades/sounds/792724/) by Colonnades |
+| `dishwasher_run.wav` | [Dishwasher (loop)](https://freesound.org/people/NickTayloe/sounds/790481/) by NickTayloe |
+| `fridge_door_open.ogg`, `fridge_door_close.ogg` | [Open fridge + fridge interior + close fridge](https://freesound.org/people/Breviceps/sounds/458402/) by Breviceps |
+| `water_boil.wav` | [Water boiling inside electric kettle 2](https://freesound.org/people/FOSSarts/sounds/740167/) by FOSSarts |
+| `garage_door_hum.wav` | [MrM_GarageDoorOpen](https://freesound.org/people/mrmccormack/sounds/116604/) by mrmccormack |
+| `drill_whir.wav` | [power drill](https://freesound.org/people/AlaskaRobotics/sounds/551504/) by AlaskaRobotics |
+| `fire_crackle.wav` | [Fireplace wood crackling](https://freesound.org/people/Sadiquecat/sounds/707262/) by Sadiquecat |
+| `bottle_pop_1.ogg` | [Beer bottle - Pop and cling](https://freesound.org/people/ldezem/sounds/386169/) by ldezem |
+| `break_glass_1.ogg`, `break_glass_2.ogg`, `break_glass_3.ogg` | [Glass Bottle Breaking](https://freesound.org/people/IENBA/sounds/607910/) by the IENBA Animation and Video Games class of 2021 |
+| `picture_knock_1.ogg`, `picture_knock_2.ogg`, `picture_knock_3.ogg`, `land_glass_1.ogg`, `land_glass_2.ogg`, `land_glass_3.ogg`, `record_lid_down.ogg`, `needle_drop.ogg` | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds). The lid and stylus use quiet recorded stand-ins. |
+
+The playable piano uses [Upright Piano KW, 2022-02-21](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html) by Gonzalo and Roberto of FreePats, a CC0 recording of a Kawai upright. The `upright_<MIDI note>_soft.ogg` and `upright_<MIDI note>_hard.ogg` files are 30 notes sampled at two strengths. Where a layer records a neighboring note, the preparation script transposes that sample to the required root. It trims the lead-in and tail, mixes to mono, sets peak headroom, and encodes Ogg Vorbis.
+
+## Legacy Salamander piano files
+
+The 30 `piano_*.ogg` notes are legacy recordings. The lid sound recipe uses three of their tails. They come from the [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, a Yamaha C5 grand recorded note by note. The [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) licence text is in [salamander-license.txt](salamander-license.txt).
 
 How it got here:
 
@@ -130,7 +149,5 @@ How it got here:
    - evens out the loudness: a few recordings were struck harder than their neighbours (up to about 6 dB), so each note is set onto a smooth curve across the keyboard;
    - sets them all, by one amount, so middle C is about as loud as the landing sounds (the loudest note peak stays under -1 dBFS);
    - saves it as Ogg Vorbis, mono, 48 kHz.
-
-The game plays each of the 88 keys with the nearest of these notes, pitched at most one semitone up or down ([behaviours/piano.gd](../behaviours/piano.gd)).
 
 Every other sound in this folder is made from scratch by [tools/make_sounds.py](../../tools/make_sounds.py) or a room's script in [tools/sounds/](../../tools/sounds/README.md). Which ones, and why they are still made, is in [README.md](README.md).

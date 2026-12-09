@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from make_sounds import RATE, write  # noqa: E402
+from make_sounds import RATE, replaced, write  # noqa: E402
 
 rng = random.Random(74202)
 
@@ -232,20 +232,20 @@ def spray_mist() -> list[float]:
 
 
 write('stove_tick.wav', piezo_click(False))
-write('lighter_click.wav', piezo_click(True))
+replaced('lighter_click.wav', piezo_click(True))
 write('stove_ignite.wav', stove_ignite())
 write('stove_burn.wav', filtered_loop(0.76, 0.36))
 write('hood_fan.wav', filtered_loop(0.84, 0.32, 120.0))
 write('hand_sizzle.wav', hand_sizzle())
-write('water_boil.wav', water_boil())
+replaced('water_boil.wav', water_boil())
 write('fluid_squirt.wav', fluid_squirt())
-write('fire_crackle.wav', fire_crackle())
+replaced('fire_crackle.wav', fire_crackle())
 write('fireball_boom.wav', fireball_boom())
-write('drill_whir.wav', drill_whir())
+replaced('drill_whir.wav', drill_whir())
 write('car_horn.wav', car_horn())
 write('slingshot_twang.wav', slingshot_twang())
 write('revolver_shot.wav', revolver_shot())
 write('soap_slip.wav', soap_slip())
 write('spray_mist.wav', spray_mist())
 write('blender_run.wav', filtered_loop(0.65, 0.40, 180.0))
-write('dishwasher_run.wav', filtered_loop(0.86, 0.34, 60.0))
+replaced('dishwasher_run.wav', filtered_loop(0.86, 0.34, 60.0))

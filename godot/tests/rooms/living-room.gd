@@ -36,7 +36,8 @@ func _piano(t: Node) -> void:
 	var silent := []
 	for note: int in piano.midi:
 		var s: Array = piano.sample_for(note)
-		if Sounds.stream(s[0]) == null or absi(s[1]) > 1:
+		var root: int = note - s[1]
+		if absi(s[1]) > 1 or Sounds.stream("upright_%d_soft" % root) == null or Sounds.stream("upright_%d_hard" % root) == null:
 			silent.append(note)
 	t.check("every key's note loads and is pitched a semitone at most (%d not)" % silent.size(), silent.is_empty())
 	t.check("middle C plays the recorded middle C as it is, and C sharp it a semitone up",
@@ -114,13 +115,17 @@ func _piano(t: Node) -> void:
 	await t._frames(60)
 	t.check("lifted past upright and let go, the lid stays open (%.0f degrees)" % rad_to_deg(lid.angle()), rad_to_deg(lid.angle()) > 85)
 
-	# The piano's bus is dry (no artificial room reverb stacked on top of the Salamander recordings).
+	# The piano's bus is dry and has a peak limiter for chords.
 	var bus_idx := AudioServer.get_bus_index("Piano room")
 	var has_reverb := false
+	var has_limiter := false
 	for e_i in range(AudioServer.get_bus_effect_count(bus_idx)) if bus_idx >= 0 else []:
-		if AudioServer.get_bus_effect(bus_idx, e_i) is AudioEffectReverb:
+		var effect := AudioServer.get_bus_effect(bus_idx, e_i)
+		if effect is AudioEffectReverb:
 			has_reverb = true
-	t.check("the piano plays dry through its bus without extra room reverb", bus_idx >= 0 and not has_reverb)
+		if effect is AudioEffectHardLimiter:
+			has_limiter = effect.ceiling_db <= -5.0
+	t.check("the piano plays dry with a chord limiter below full scale", bus_idx >= 0 and not has_reverb and has_limiter)
 
 	# Something thrown onto the keys plays the one it lands on.
 	piano.last_note = -1
@@ -303,7 +308,14 @@ func _fireplace_and_armchair(t: Node) -> void:
 		lighter.set_lit(true)
 		lighter.prop.global_position = fp.coals_world() + Vector3(0.0, 0.06, 0.0)
 		await t._frames(5)
-		t.check("touching a flame to the living-room hearth logs lights the fireplace", fp.lit)
+		t.check("a flame on dry hearth logs leaves the fireplace off", not fp.lit)
+		lighter.set_lit(false)
+		fp.add_lighter_fluid(0.02)
+		await t._frames(5)
+		t.check("fuel on its own leaves the fireplace off", not fp.lit)
+		lighter.set_lit(true)
+		await t._frames(5)
+		t.check("a flame lights the fueled hearth and consumes the starter fuel", fp.lit and fp.fluid_litres == 0.0)
 		t.app.house.tidy()
 		await t._frames(3)
 

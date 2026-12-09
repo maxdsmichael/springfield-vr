@@ -23,7 +23,7 @@
      "source": {"game": [[[-13.9, -2.5, -0.05], [-11.3, 2.4, 0.2]]], "min_span": 1.5},
      "fit": {"x": 1.8, "y": 2.6}, "at": {"x": 2.05, "y": 1.9, "z": {"bottom": 0.004}}},
 
-    {"name": "tv", "tag": "opens", "behaviour": "tv",
+    {"name": "tv", "tag": "grabbable", "material": "plastic", "mass": 28.0, "behaviour": "tv",
      "source": {"game": [[[-16.33, 0.15, 0.0], [-15.25, 1.65, 1.95]]]},
      "fit": {"y": 0.9}, "at": {"y": 2.3, "flush": "west"},
      "note": "The speaker grille is squashed down a little to make room for a volume knob above it.",
@@ -50,7 +50,7 @@
        {"name": "tv remote", "shape": "box", "box": [[3.56, 0.812, 0.522], [3.76, 0.866, 0.545]], "colour": "#3B3640",
         "loose": true, "material": "plastic"}]},
 
-    {"name": "sailboat picture", "tag": "grabbable",
+    {"name": "sailboat picture", "tag": "grabbable", "material": "picture_frame",
      "source": {"game": [[[-9.05, -1.3, 1.8], [-8.85, 0.1, 3.0]]]},
      "fit": {"y": 0.9}, "at": {"y": 1.75, "flush": "east", "z": {"centre": 1.6}}},
 
@@ -65,7 +65,13 @@
 
     {"name": "magazine rack", "tag": "fixed",
      "source": {"game": [[[-10.62, -3.4, 0.0], [-9.62, -2.7, 0.9]]]},
-     "fit": {"z": 0.4}, "rot": 90, "at": {"y": 3.02, "flush": "east"}},
+     "fit": {"z": 0.4}, "rot": 90, "at": {"y": 3.02, "flush": "east"},
+     "split": [
+       {"name": "rack magazine 1", "pieces": true, "loose": true, "material": "paper", "box": [[4.0365, 3.0477, 0.169], [4.0445, 3.0557, 0.177]]},
+       {"name": "rack magazine 2", "pieces": true, "loose": true, "material": "paper", "box": [[4.0706, 3.0346, 0.1859], [4.0786, 3.0426, 0.1939]]},
+       {"name": "rack magazine 3", "pieces": true, "loose": true, "material": "paper", "box": [[4.0053, 3.0578, 0.1526], [4.0133, 3.0658, 0.1606]]},
+       {"name": "rack magazine 4", "pieces": true, "loose": true, "material": "paper", "box": [[3.987, 3.0835, 0.1118], [3.995, 3.0915, 0.1198]]},
+       {"name": "rack magazine 5", "pieces": true, "loose": true, "material": "paper", "box": [[3.9793, 3.0468, 0.0954], [3.9873, 3.0548, 0.1034]]}]},
 
     {"name": "floor lamp", "tag": "fixed",
      "source": {"game": [[[-10.45, -3.25, 0.9], [-8.98, -2.2, 2.85]]]},
@@ -77,17 +83,36 @@
      "fit": {"x": 1.4}, "at": {"x": 1.75, "y": 4.16},
      "grow": {"box": [[1.39, 4.02, 0.7995], [1.85, 4.35, 0.97]], "about": [1.6185, 4.338, 0.80], "by": 1.15},
      "split": [
+       {"name": "shelf book 1", "pieces": true, "loose": true, "material": "paper", "box": [[1.1837, 4.1413, 0.6085], [1.1917, 4.1493, 0.6165]]},
+       {"name": "shelf book 2", "pieces": true, "loose": true, "material": "paper", "box": [[1.2668, 4.1207, 0.5992], [1.2748, 4.1286, 0.6072]]},
+       {"name": "shelf book 3", "pieces": true, "loose": true, "material": "paper", "box": [[1.3916, 4.1962, 0.5978], [1.3996, 4.2042, 0.6058]]},
+       {"name": "shelf book 4", "pieces": true, "loose": true, "material": "paper", "box": [[1.4849, 4.1928, 0.6268], [1.4929, 4.2007, 0.6348]]},
+       {"name": "shelf book 5", "pieces": true, "loose": true, "material": "paper", "box": [[1.5859, 4.221, 0.6268], [1.5939, 4.2289, 0.6348]]},
+       {"name": "shelf book 6", "pieces": true, "loose": true, "material": "paper", "box": [[1.7937, 4.2209, 0.5355], [1.8017, 4.2289, 0.5435]]},
+       {"name": "shelf book 7", "pieces": true, "loose": true, "material": "paper", "box": [[2.305, 4.1413, 0.6137], [2.313, 4.1493, 0.6217]]},
+       {"name": "shelf book 8", "pieces": true, "loose": true, "material": "paper", "box": [[1.801, 4.1411, 0.2089], [1.809, 4.149, 0.217]]},
+       {"name": "shelf book 9", "pieces": true, "loose": true, "material": "paper", "box": [[1.7955, 4.0992, 0.082], [1.8035, 4.1071, 0.0901]]},
+       {"name": "shelf book 10", "pieces": true, "loose": true, "material": "paper", "box": [[1.819, 4.1211, 0.2782], [1.827, 4.129, 0.2862]]},
+       {"name": "shelf book 11", "pieces": true, "loose": true, "material": "paper", "box": [[1.8087, 4.1272, 0.149], [1.8167, 4.1351, 0.157]]},
+       {"name": "shelf record sleeve 1", "pieces": true, "loose": true, "material": "paper", "box": [[1.3495, 4.1702, 0.2425], [1.3575, 4.1782, 0.2505]]},
+       {"name": "shelf record sleeve 2", "pieces": true, "loose": true, "material": "paper", "box": [[1.3983, 4.1702, 0.243], [1.4063, 4.1782, 0.251]]},
+       {"name": "shelf record sleeve 3", "pieces": true, "loose": true, "material": "paper", "box": [[1.4469, 4.1702, 0.244], [1.4549, 4.1782, 0.252]]},
+       {"name": "shelf record sleeve 4", "pieces": true, "loose": true, "material": "paper", "box": [[1.4874, 4.1702, 0.2441], [1.4954, 4.1782, 0.2521]]},
+       {"name": "shelf record sleeve 5", "pieces": true, "loose": true, "material": "paper", "box": [[1.5301, 4.1702, 0.244], [1.5381, 4.1782, 0.252]]},
+       {"name": "shelf record sleeve 6", "pieces": true, "loose": true, "material": "paper", "box": [[1.5874, 4.1702, 0.2425], [1.5954, 4.1782, 0.2505]]},
        {"name": "record deck top", "box": [[1.36, 3.98, 0.893], [1.88, 4.35, 0.897]]},
        {"name": "tone arm rest", "any": [
          {"box": [[1.775, 4.085, 0.89], [1.795, 4.10, 0.93]]},
          {"box": [[1.797, 4.245, 0.89], [1.85, 4.30, 0.91]]}]},
-       {"name": "moving record lid", "hinge": {"line": [[1.9, 4.3323, 0.8955], [1.3, 4.3323, 0.8955]], "max": 75}, "any": [
+       {"name": "old record lid", "remove": true, "any": [
          {"box": [[1.36, 3.98, 0.89], [1.88, 4.35, 0.99]], "swatch": [0.38, 0.35]},
          {"box": [[1.36, 3.98, 0.89], [1.88, 4.35, 0.99]], "swatch": [0.38, 0.41]},
          {"box": [[1.36, 3.98, 0.89], [1.88, 4.35, 0.99]], "swatch": [0.40, 0.40]},
          {"box": [[1.36, 3.98, 0.89], [1.88, 4.35, 0.99]], "swatch": [0.40, 0.34]},
          {"box": [[1.36, 3.98, 0.89], [1.88, 4.35, 0.99]], "swatch": [0.10, 0.38]},
-         {"box": [[1.36, 3.98, 0.96], [1.88, 4.35, 1.0]]}]},
+         {"box": [[1.36, 3.98, 0.96], [1.88, 4.35, 1.0]]},
+         {"box": [[1.36, 4.00, 0.899], [1.394, 4.33, 0.985]]},
+         {"box": [[1.846, 4.00, 0.899], [1.88, 4.33, 0.985]]}]},
        {"name": "moving record button previous", "pieces": true, "box": [[1.645, 3.975, 0.807], [1.677, 3.993, 0.839]], "button": {"push": [0, 1, 0], "travel": 0.006}},
        {"name": "moving record button play", "pieces": true, "box": [[1.700, 3.975, 0.807], [1.732, 3.993, 0.839]], "button": {"push": [0, 1, 0], "travel": 0.006}},
        {"name": "moving record button stop", "pieces": true, "box": [[1.756, 3.975, 0.807], [1.787, 3.993, 0.839]], "button": {"push": [0, 1, 0], "travel": 0.006}},
@@ -97,7 +122,13 @@
        {"name": "moving tone arm", "any": [
          {"box": [[1.75, 4.02, 0.89], [1.87, 4.33, 0.955]], "swatch": [0.02, 0.49]},
          {"box": [[1.75, 4.02, 0.89], [1.87, 4.33, 0.955]], "swatch": [0.02, 0.48]}]}
-     ]},
+     ],
+     "add": [
+       {"name": "moving record lid", "shape": "box", "box": [[1.37, 3.984, 0.976], [1.874, 4.332, 0.981]], "colour": "#53505C", "hinge": {"line": [[1.9, 4.3323, 0.8955], [1.3, 4.3323, 0.8955]], "max": 75}},
+       {"name": "record lid west pane", "on": "moving record lid", "shape": "box", "box": [[1.37, 3.984, 0.901], [1.375, 4.332, 0.976]], "colour": "#53505C"},
+       {"name": "record lid east pane", "on": "moving record lid", "shape": "box", "box": [[1.869, 3.984, 0.901], [1.874, 4.332, 0.976]], "colour": "#53505C"},
+       {"name": "record lid front pane", "on": "moving record lid", "shape": "box", "box": [[1.375, 3.984, 0.901], [1.869, 3.989, 0.976]], "colour": "#53505C"},
+       {"name": "record lid hinge rail", "on": "moving record lid", "shape": "box", "box": [[1.375, 4.32, 0.895], [1.869, 4.332, 0.976]], "colour": "#48424F"}]},
 
     {"name": "speaker left", "tag": "fixed", "closed": true,
      "source": {"game": [[[-15.83, 6.55, 0.0], [-15.24, 7.24, 1.0]]]},
