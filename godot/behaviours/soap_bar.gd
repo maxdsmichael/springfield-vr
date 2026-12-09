@@ -58,6 +58,7 @@ func _build_lather_bubbles() -> void:
 	]
 	for item: Array in offsets:
 		var b := MeshInstance3D.new()
+		b.set_meta("no_ink", true)
 		var sm := SphereMesh.new()
 		sm.radius = item[1]
 		sm.height = float(item[1]) * 2.0

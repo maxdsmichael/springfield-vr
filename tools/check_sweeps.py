@@ -1045,11 +1045,6 @@ def sweep_outline(room: str, parts: list[Part], folder: Path) -> list[dict]:
                 continue
             if re.search(r'\b%s\.(position|rotation|rotation_degrees|transform|basis|quaternion|global_position|global_transform|global_rotation)\b[^=\n]*[^=!<>]=[^=]|\b%s\.(rotate|translate|rotate_object_local|look_at)\w*\(' % (var, var), text):
                 out.append(finding(room, target, 'outline', 'moved by %s (as `%s`) but has no outline of its own, so its lines stay behind' % (script.name, var), 3.0, script=script.name))
-        # What a behaviour makes itself (a cord, a blade, a tray) gets an outline only if the script asks
-        # house.gd for one. Flames, glows and water rightly have none: this one is a list to look through.
-        made = len(re.findall(r'MeshInstance3D\.new\(\)', text))
-        if made and not re.search(r'ink_material|\.outline\(|box_lines\(|line_material|ink_nodes', text):
-            out.append(finding(room, part, 'outline', 'to look at: %s makes %d mesh(es) of its own and gives none an outline' % (script.name, made), 0.5, script=script.name, meshes=made))
     return out
 
 

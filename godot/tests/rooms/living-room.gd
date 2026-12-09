@@ -51,16 +51,27 @@ func _piano(t: Node) -> void:
 	await t._go(t.left, keys_at + Vector3(0.5, 0.3, 0), 5)
 	t.check("a hand coming near wakes it", piano._awake())
 
-	# A fingertip pushed into middle C plays it, and holds the key down until it lifts.
+	# A fingertip pushed into middle C plays it, and holds the key down until it lifts; its ink lines pivot with it
+	# and stop clear of the wooden keybed rail below.
+	var c4_line_before: Vector3 = piano._line_verts[piano._line_starts[c4] + 4]
 	PushButton.fake_tips = [[piano.key_top(c4, 0.008), piano.key_top(c4, 0.008)]]
 	await t._frames(3)
+	var c4_line_down: Vector3 = piano._line_verts[piano._line_starts[c4] + 4]
+	var c4_lowest := INF
+	for vi in range(c4 * 36, c4 * 36 + 36):
+		c4_lowest = minf(c4_lowest, piano._verts[vi].y)
 	t.check("a fingertip pressing middle C plays it (note %d) and the key goes down" % piano.last_note, piano.last_note == 60 and piano.key_is_down(c4))
+	t.check("middle C's ink outline pivots down with the key (%.1f mm) and stays above the keybed rail" % ((c4_line_before.y - c4_line_down.y) * 1000.0),
+			c4_line_before.y - c4_line_down.y > 0.007 and c4_lowest >= -piano.high + 0.0004)
 	PushButton.fake_tips = [[piano.key_top(c4, -0.05), piano.key_top(c4, -0.05)]]
 	await t._frames(3)
-	t.check("lifted off, the key comes back up", not piano.key_is_down(c4))
+	t.check("lifted off, the key and its ink outline come back up", not piano.key_is_down(c4) and piano._line_verts[piano._line_starts[c4] + 4].is_equal_approx(c4_line_before))
+	var cs_line_before: Vector3 = piano._line_verts[piano._line_starts[c_sharp] + 4]
 	PushButton.fake_tips = [[piano.key_top(c_sharp, 0.008), piano.key_top(c_sharp, 0.008)]]
 	await t._frames(3)
-	t.check("the black key behind it plays C sharp (note %d)" % piano.last_note, piano.last_note == 61 and piano.key_is_down(c_sharp))
+	var cs_line_down: Vector3 = piano._line_verts[piano._line_starts[c_sharp] + 4]
+	t.check("the black key behind it plays C sharp (note %d) and its outline pivots down with it (%.1f mm)" % [piano.last_note, (cs_line_before.y - cs_line_down.y) * 1000.0],
+			piano.last_note == 61 and piano.key_is_down(c_sharp) and cs_line_before.y - cs_line_down.y > 0.005)
 	PushButton.fake_tips = [[piano.key_top(c_sharp, -0.05), piano.key_top(c_sharp, -0.05)]]
 	await t._frames(3)
 	# Struck again while it still rings, a key's old note fades out under the new one rather than piling up.

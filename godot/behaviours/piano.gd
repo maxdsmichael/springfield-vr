@@ -25,7 +25,9 @@ extends Node3D
 const WHITE := 52
 const FIRST := 21                 # the lowest key, A0, as a MIDI note number
 const GAP := 0.0016               # metres between two white keys
-const DIP := 0.009                # how far a key goes down
+const DIP := 0.009                # how far a white key's front lip pivots down
+const BLACK_DIP := 0.0072         # how far a black key's front nose pivots down
+const KEYBED_CLEAR := 0.010       # recessed felt key-dip clearance above the wooden keybed rail
 const BLACK_WIDE := 0.55          # a black key's width, as a share of a white key's
 const BLACK_LONG := 0.1           # metres of a black key, from the back
 const BLACK_HIGH := 0.0135        # how far a black key stands above the white ones
@@ -68,10 +70,14 @@ var _frame := Transform3D()       # the keyboard's frame: x along it (low to hig
 var _verts := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _colours := PackedColorArray()
+var _rest_verts := PackedVector3Array()
+var _rest_normals := PackedVector3Array()
 var _arrays := []
 var lines: MeshInstance3D         # the keys' ink lines, which go down with them
 var _line_verts := PackedVector3Array()
 var _line_other := PackedFloat32Array()   # each corner's other end, and which side of the line it is
+var _rest_line_verts := PackedVector3Array()
+var _rest_line_other := PackedFloat32Array()
 var _line_starts: Array[int] = [] # where each key's line corners start
 var _line_arrays := []
 var _held := {}                   # a fingertip (its hand, or a test's tip) -> the key it holds down
@@ -212,15 +218,20 @@ func _build_keys() -> void:
 	down.resize(midi.size())
 	down.fill(0)
 
+	var lip_high := maxf(high - KEYBED_CLEAR, 0.012)
 	for k in midi.size():
 		var white := k < WHITE
 		var s := spans[k]
-		var lo := Vector3(s.x, -high, -depth) if white else Vector3(s.x, 0.0, -depth)
+		var lo := Vector3(s.x, -lip_high, -depth) if white else Vector3(s.x, 0.0, -depth)
 		var hi := Vector3(s.y, 0.0, 0.0) if white else Vector3(s.y, BLACK_HIGH, -depth + BLACK_LONG)
-		_box(lo, hi, Color(0.96, 0.95, 0.9) if white else Color(0.1, 0.07, 0.07))
+		_box(lo, hi, Color(0.96, 0.95, 0.9) if white else Color(0.20, 0.18, 0.23))
 		_line_starts.append(_line_verts.size())
 		_edges(lo, hi)
 	_line_starts.append(_line_verts.size())
+	_rest_verts = _verts.duplicate()
+	_rest_normals = _normals.duplicate()
+	_rest_line_verts = _line_verts.duplicate()
+	_rest_line_other = _line_other.duplicate()
 	_arrays.resize(Mesh.ARRAY_MAX)
 	_arrays[Mesh.ARRAY_VERTEX] = _verts
 	_arrays[Mesh.ARRAY_NORMAL] = _normals
@@ -236,6 +247,23 @@ func _build_keys() -> void:
 	keys.material_override = paint
 	add_child(keys)
 	keys.global_transform = _frame
+
+	# Dark recessed keybed felt well under the keys so depressed keys dip cleanly into the shadow slot
+	# without ever clipping through the blue wooden keybed rail below.
+	var felt := MeshInstance3D.new()
+	felt.name = "piano keybed felt"
+	felt.set_meta("no_ink", true)
+	var felt_box := BoxMesh.new()
+	var felt_depth := maxf(depth - 0.006, 0.02)
+	felt_box.size = Vector3(length, maxf(KEYBED_CLEAR - 0.0005, 0.004), felt_depth)
+	felt.mesh = felt_box
+	var felt_mat := StandardMaterial3D.new()
+	felt_mat.albedo_color = Color(0.11, 0.09, 0.14)
+	felt_mat.roughness = 1.0
+	felt_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	felt.material_override = felt_mat
+	felt.position = Vector3(length * 0.5, -lip_high - felt_box.size.y * 0.5, -depth + felt_depth * 0.5)
+	keys.add_child(felt)
 	# Ink: lines round each key's top and down its front, as the build draws edges (bake_ink.py), in
 	# one mesh. A silhouette round each key would be wider than the key and paint the keyboard black.
 	_line_arrays.resize(Mesh.ARRAY_MAX)
@@ -267,11 +295,12 @@ func _box(lo: Vector3, hi: Vector3, colour: Color) -> void:
 			_colours.append(colour)
 
 
-# The edges of a key's top and front, as quads the line shader widens on screen: four corners each,
-# laid out as house.gd's box_lines lays them.
+# All nine visible edges of a key (top perimeter, front vertical corners, front bottom lip, and left/right
+# bottom edges), as quads the line shader widens on screen, so both white and black keys carry complete
+# moving ink borders that pivot with the key.
 func _edges(lo: Vector3, hi: Vector3) -> void:
 	var corner := func(i: int) -> Vector3: return Vector3(hi.x if i & 1 else lo.x, hi.y if i & 2 else lo.y, hi.z if i & 4 else lo.z)
-	for e in [[2, 3], [6, 7], [2, 6], [3, 7], [4, 6], [5, 7], [4, 5]]:   # round the top, the front's two sides and its foot
+	for e in [[2, 3], [6, 7], [2, 6], [3, 7], [4, 6], [5, 7], [4, 5], [0, 4], [1, 5]]:
 		var a: Vector3 = corner.call(e[0])
 		var b: Vector3 = corner.call(e[1])
 		for c in [[a, b, 1.0], [a, b, -1.0], [b, a, -1.0], [b, a, 1.0]]:
@@ -291,14 +320,31 @@ func _commit() -> void:
 			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 
 
+func _key_xform(k: int, is_down: bool) -> Transform3D:
+	if not is_down:
+		return Transform3D.IDENTITY
+	var white := k < WHITE
+	var arm := maxf(depth if white else BLACK_LONG, 0.02)
+	var drop := DIP if white else BLACK_DIP
+	var turn := Basis(Vector3.RIGHT, atan2(drop, arm))
+	var pivot := Vector3(0.0, 0.0, -depth)
+	return Transform3D(turn, pivot - turn * pivot)
+
+
 func _show_key(k: int, is_down: bool) -> void:
-	var dy := -DIP if is_down else DIP
+	var xf := _key_xform(k, is_down)
+	var rot := xf.basis
 	for i in range(k * 36, k * 36 + 36):
-		_verts[i].y += dy
+		_verts[i] = xf * _rest_verts[i]
+		_normals[i] = rot * _rest_normals[i]
 	_arrays[Mesh.ARRAY_VERTEX] = _verts
+	_arrays[Mesh.ARRAY_NORMAL] = _normals
 	for i in range(_line_starts[k], _line_starts[k + 1]):
-		_line_verts[i].y += dy
-		_line_other[i * 4 + 1] += dy
+		_line_verts[i] = xf * _rest_line_verts[i]
+		var o := xf * Vector3(_rest_line_other[i * 4], _rest_line_other[i * 4 + 1], _rest_line_other[i * 4 + 2])
+		_line_other[i * 4] = o.x
+		_line_other[i * 4 + 1] = o.y
+		_line_other[i * 4 + 2] = o.z
 	_commit()
 
 

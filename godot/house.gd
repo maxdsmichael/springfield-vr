@@ -42,6 +42,9 @@ var _room_levels := {}          # room Node3D -> 0..1 indoor light switch/dimmer
 var _room_glows := {}           # room Node3D -> Dictionary {source_name: Color} of local glows (TV, open fridge, microwave)
 var _yards := {}                # outdoor room names (front-porch)
 var _clock_ahead := 0           # seconds the house's time is ahead of the real time: 0 until a clock is set
+var _pending_auto_ink: Array[MeshInstance3D] = []
+var _auto_ink_queued := false
+var _tree_hooked := false
 
 
 func _init() -> void:
@@ -90,6 +93,10 @@ func _finalize_house(app: Node, layout: Dictionary, gym: bool) -> void:
 		_step_down(layout)
 		_no_skies_in_yards(layout)
 	_apply_user_pictures()
+	_auto_ink_subtree(self)
+	if not _tree_hooked and is_inside_tree():
+		get_tree().node_added.connect(_on_tree_node_added)
+		_tree_hooked = true
 	_ground()
 	view.begin({} if gym else layout, app)
 	walls.begin(view)
@@ -741,13 +748,21 @@ func _add_lines(parent: Node3D, folder: String, prefix: String) -> void:
 	_line_mesh(parent, verts, other, idx)
 
 
-# Ink for what a behaviour makes itself (a stand, a fridge's shelves), so it is drawn like the built
-# house. `outline` gives a mesh its dark silhouette. `box_lines` draws the twelve edges of a box, given
-# in `parent`'s own frame.
+# Ink for what a behaviour makes itself (a stand, a fridge's shelves, a cord, a plug, a lock slider),
+# so every runtime mesh carries its own outline child and moves, turns and hides with it automatically.
+# `outline` gives a mesh its dark silhouette. `box_lines` draws the twelve edges of a box in `parent`'s frame.
 func outline(mi: MeshInstance3D) -> void:
+	for child in mi.get_children():
+		if child is MeshInstance3D and child.material_override == ink_material:
+			return
 	var hull := MeshInstance3D.new()
+	hull.name = "InkHull"
 	hull.mesh = mi.mesh
+	hull.layers = mi.layers
 	hull.material_override = ink_material
+	var ink_w = ink_material.get_shader_parameter("ink")
+	if ink_w != null:
+		hull.visible = float(ink_w) > 0.0
 	mi.add_child(hull)
 	ink_nodes.append(hull)
 
@@ -780,11 +795,89 @@ func _line_mesh(parent: Node3D, verts: PackedVector3Array, other: PackedFloat32A
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
 			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	var node := MeshInstance3D.new()
+	node.name = "InkLines"
 	node.mesh = mesh
+	if parent is VisualInstance3D:
+		node.layers = (parent as VisualInstance3D).layers
 	node.material_override = line_material
 	node.extra_cull_margin = 1.0
+	var line_w = line_material.get_shader_parameter("width_px")
+	if line_w != null:
+		node.visible = float(line_w) > 0.0
 	parent.add_child(node)
 	line_nodes.append(node)
+
+
+# Engine-level guarantee for runtime-created meshes: any opaque, shaded MeshInstance3D added inside the
+# house (either during behaviour setup() or spawned mid-game like shards, plugs, buttons or cords)
+# automatically receives its own child outline attached to that MeshInstance3D unless it already has one
+# or opts out (FX shaders, unshaded lights/flames, transparent glass/water, SoftBody3D cloth, or `no_ink`).
+func _on_tree_node_added(node: Node) -> void:
+	if node is MeshInstance3D and not (node is SoftBody3D) and is_ancestor_of(node):
+		var mi := node as MeshInstance3D
+		if mi.material_override == ink_material or mi.material_override == line_material:
+			return
+		_pending_auto_ink.append(mi)
+		if not _auto_ink_queued:
+			_auto_ink_queued = true
+			_flush_auto_ink.call_deferred()
+
+
+func _flush_auto_ink() -> void:
+	_auto_ink_queued = false
+	var batch := _pending_auto_ink.duplicate()
+	_pending_auto_ink.clear()
+	for mi: MeshInstance3D in batch:
+		ensure_outline(mi)
+
+
+func _auto_ink_subtree(root: Node) -> void:
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		ensure_outline(mi)
+
+
+func ensure_outline(mi: MeshInstance3D) -> void:
+	if not is_instance_valid(mi) or mi is SoftBody3D or not is_ancestor_of(mi) or mi.mesh == null:
+		return
+	if mi.material_override == ink_material or mi.material_override == line_material:
+		return
+	if (mi.layers & 1) == 0:
+		return
+	if mi.owner != null and mi.owner.get_parent() == self:
+		return   # built meshes from room.glb already get their baked Ink/lines in _add_ink()
+	var n: Node = mi
+	while n != null and n != self:
+		if n.get_meta("no_ink", false):
+			return
+		n = n.get_parent()
+	var info := extras(mi)
+	if info.get("kind", "") == "sky" or bool(info.get("dome", false)):
+		return
+	for child in mi.get_children():
+		if child is MeshInstance3D and (child.material_override == ink_material or child.material_override == line_material):
+			return
+	var mat: Material = mi.material_override
+	if mat == null and mi.mesh.get_surface_count() > 0:
+		mat = mi.get_surface_override_material(0)
+		if mat == null:
+			mat = mi.mesh.surface_get_material(0)
+	if mat is ShaderMaterial:
+		return
+	if mat is BaseMaterial3D:
+		var bm := mat as BaseMaterial3D
+		if bm.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+			return
+		if bm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			return
+	if not (mi.mesh is ImmediateMesh) and mi.mesh.get_surface_count() > 0:
+		var sz := mi.mesh.get_aabb().size
+		if maxf(sz.x, maxf(sz.y, sz.z)) < 0.008 or minf(sz.x, minf(sz.y, sz.z)) < 0.0018:
+			return
+	outline(mi)
+	if mi.mesh is BoxMesh:
+		var bsz := (mi.mesh as BoxMesh).size
+		if minf(bsz.x, minf(bsz.y, bsz.z)) >= 0.003:
+			box_lines(mi, AABB(-bsz * 0.5, bsz))
 
 
 func show_ink(silhouette: float, line_width: float) -> void:

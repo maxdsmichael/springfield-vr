@@ -72,6 +72,7 @@ func _build_whirl() -> void:
 	cone.cap_bottom = false
 	whirl = MeshInstance3D.new()
 	whirl.name = "toilet whirlpool"
+	whirl.set_meta("no_ink", true)
 	whirl.mesh = cone
 	var paint := StandardMaterial3D.new()
 	var wet := water.get_active_material(0)

@@ -152,6 +152,53 @@ func run(t: Node) -> void:
 		print("OUTLINE STRAY ", line)
 	t.check("no outline is left loose in the house, away from what it outlines (%d are)" % strays.size(), strays.is_empty())
 
+	# 5. Runtime-created solid shaded meshes (cords, plugs, buttons, locks, hooks, shelves, keys) also carry
+	# an outline child hung directly on them so runtime-built parts never move un-inked or leave ink behind.
+	var runtime_offenders := []
+	var runtime_checked := 0
+	for mi: MeshInstance3D in house.find_children("*", "MeshInstance3D", true, false):
+		if not is_instance_valid(mi) or mi is SoftBody3D or _is_outline(mi, house) or mi.mesh == null:
+			continue
+		if mi.owner != null and mi.owner in rooms:
+			continue
+		if (mi.layers & 1) == 0:
+			continue
+		var skip := false
+		var cur: Node = mi
+		while cur != null and cur != house:
+			if cur.get_meta("no_ink", false):
+				skip = true
+				break
+			cur = cur.get_parent()
+		if skip:
+			continue
+		var mat: Material = mi.material_override
+		if mat == null and mi.mesh.get_surface_count() > 0:
+			mat = mi.get_surface_override_material(0)
+			if mat == null:
+				mat = mi.mesh.surface_get_material(0)
+		if mat is ShaderMaterial:
+			continue
+		if mat is BaseMaterial3D:
+			var bm := mat as BaseMaterial3D
+			if bm.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED or bm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+				continue
+		if not (mi.mesh is ImmediateMesh) and mi.mesh.get_surface_count() > 0:
+			var sz := mi.mesh.get_aabb().size
+			if maxf(sz.x, maxf(sz.y, sz.z)) < 0.008 or minf(sz.x, minf(sz.y, sz.z)) < 0.0018:
+				continue
+		runtime_checked += 1
+		var has_own := false
+		for child in mi.get_children():
+			if child is MeshInstance3D and _is_outline(child, house):
+				has_own = true
+				break
+		if not has_own:
+			runtime_offenders.append(String(house.get_path_to(mi)))
+	for line: String in runtime_offenders:
+		print("RUNTIME OUTLINE OFFENDER ", line)
+	t.check("every solid runtime mesh (%d checked) carries its own attached outline (%d missing)" % [runtime_checked, runtime_offenders.size()], runtime_offenders.is_empty())
+
 	# The house as it was found, for the tests after this one.
 	house.tidy()
 	await t._frames(30)

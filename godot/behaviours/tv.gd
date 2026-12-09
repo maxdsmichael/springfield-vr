@@ -507,8 +507,9 @@ func _cord() -> void:
 
 func _cord_paint() -> StandardMaterial3D:
 	var paint := StandardMaterial3D.new()
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.albedo_color = Color(0.16, 0.1, 0.2)
+	paint.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	paint.roughness = 1.0
+	paint.albedo_color = Color(0.22, 0.16, 0.26)
 	return paint
 
 
