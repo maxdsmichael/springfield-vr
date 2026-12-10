@@ -39,6 +39,7 @@ var _base_scale := Vector3.ONE
 var _look: Timer             # asks four times a second whether it is in water, only while it might be
 var _waits_on: Vessel        # the tub it lies in, dry or floating still, waiting for its water to change
 var _still := 0.0            # seconds it has sat still on the water
+var _grip_squeeze_ready := false
 
 
 func setup(prop: Node3D, main: Node) -> void:
@@ -47,8 +48,9 @@ func setup(prop: Node3D, main: Node) -> void:
 	body = carried.body
 	if carried.looks:
 		_base_scale = carried.looks.scale
-	carried.taken.connect(func(_hand: XRController3D):
+	carried.taken.connect(func(hand: XRController3D):
 		squeezed = false
+		_grip_squeeze_ready = Hands.grip_pressure(hand) < 0.72
 		_bounces_left = 0
 		_off_the_water()
 		set_process(true))
@@ -88,7 +90,10 @@ func _process(_dt: float) -> void:
 		_show_squash(false)
 		set_process(false)
 		return
-	var want: bool = (app != null and app.grabber != null and app.grabber.pulling_trigger(hand)) or Hands.grip_pressure(hand) > EXTRA_SQUEEZE
+	var gp := Hands.grip_pressure(hand)
+	if gp < 0.72:
+		_grip_squeeze_ready = true
+	var want: bool = (app != null and app.grabber != null and app.grabber.pulling_trigger(hand)) or (_grip_squeeze_ready and gp > EXTRA_SQUEEZE)
 	if want and not squeezed:
 		squeezed = true
 		_show_squash(true)

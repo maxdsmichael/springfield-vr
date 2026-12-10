@@ -81,6 +81,10 @@ var _strain_clock := 0.0     # throttles low-frequency weight-strain haptics on 
 static var _probe := PhysicsShapeQueryParameters3D.new()   # a ball that asks the physics what is at a point (touches)
 
 
+func _init() -> void:
+	latchable = true
+
+
 # For a prop from a room: a body the shape of its mesh, which the mesh then follows.
 # `info` is the part's extras: "material", "mass", "solid".
 static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:

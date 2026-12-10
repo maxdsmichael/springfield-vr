@@ -34,7 +34,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 
 	carried.taken.connect(func(hand: XRController3D):
 		_align_forward_grip(hand)
-		_trigger_was = app.grabber.trigger.call(hand)
+		_trigger_was = app.grabber.pulling_trigger(hand)
 		_thumb_was = app.grabber.pressing_thumb(hand)
 		set_physics_process(true))
 	carried.released.connect(func(_hand: XRController3D):
@@ -162,7 +162,7 @@ func _physics_process(_dt: float) -> void:
 		set_physics_process(false)
 		return
 	var hand := carried.holder
-	var trig_now: bool = app.grabber.trigger.call(hand)
+	var trig_now: bool = app.grabber.pulling_trigger(hand)
 	var thumb_now: bool = app.grabber.pressing_thumb(hand)
 	if (trig_now and not _trigger_was) or (thumb_now and not _thumb_was):
 		spray(hand)

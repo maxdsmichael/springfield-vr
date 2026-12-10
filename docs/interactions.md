@@ -16,7 +16,11 @@ Behaviours              what is special about one prop: "needle down, play the t
 
 `godot/lib/interact/grabber.gd` (the class is `HandGrabber`, because XR Tools already has a `Grabber`). There is one, at `app.grabber`.
 
-- When a hand squeezes (grip or trigger), it takes the **nearest holdable within reach**.
+- **Two ways to hold portable things (`Carried`, loose `Cloth` rags/garments, tape-measure blade):**
+  - **Trigger = temporary hold.** Squeeze the index trigger on a holdable to take it temporarily, and let go of the trigger to drop or throw it immediately. While a hand is holding an item purely by this temporary trigger pinch, `pulling_trigger(hand)` and `trigger_analog(hand)` return `false` / `0.0`, so picking up a drill, remote, spray bottle, lighter or revolver by its trigger to move or toss it never fires it by accident.
+  - **Grip = latch hold.** Click the side grip on the same hold area and the portable item latches onto your hand (`HandGrabber.is_latched(hand)`): you can relax your fingers completely while carrying it around the house, and pull the trigger freely to operate any tool. Click grip a second time to unlatch and set it down (or release an unbroken initial grip squeeze mid-whip at `>= 2.15 m/s` to throw naturally). Clicking grip while holding an item temporarily by trigger upgrades the hold into a latch.
+  - **World-anchored fixtures never latch.** Doors, cupboards, drawers, knobs, wheels, curtains on rails, pull chains and the slingshot pouch (`can_latch() == false`) stay momentary on both grip and trigger so your hand is never left tethered to a wall when you walk away.
+  - The **Holding** option in Settings switches between **Grip latches** (default), **Hold both** (continuous squeeze on both inputs), and **Both latch** (accessibility toggle on either input).
 - A hand holds one thing. Small loose things pass from hand to hand; long tools (`>= 0.30 m`) and heavy props (`>= 2.5 kg`) let the second hand grab on too (`Carried.second_holder`), steering between both hands and more than halving the weight lag.
 - The hand you see locks onto the thing and moves with it until you let go (decision R6).
 - Its fingers close round the thing: each one shuts until it touches it (`godot/lib/finger_wrap.gd`). Tight round a thin handle, loose round a wide glass. No thing needs a pose of its own.
@@ -32,7 +36,7 @@ The Grabber looks for something to take for every open hand, every frame, among 
 
 A behaviour can pass a hand from one thing to another with `app.grabber.take(hand, thing)` and `app.grabber.release(hand)`. A sleeve sliding out of the album does this: the hand holds the sleeve-in-its-pocket, and when it comes free, the loose sleeve.
 
-A held thing that does something when you pull the trigger asks `app.grabber.pulling_trigger(hand)`, and any held tool with a thumb lock, safety, or direction switch asks `app.grabber.pressing_thumb(hand)` (the controller's top thumb face button `A`/`X`, or `B` on the right hand), so every single-handed tool can be operated comfortably with one hand and no behaviour reads a controller itself. Tests swap in fakes with `app.grabber.trigger` and `app.grabber.thumb`, as they do the squeeze.
+A held thing that does something when you pull the trigger asks `app.grabber.pulling_trigger(hand)` (or `app.grabber.trigger_analog(hand)` for variable-speed analog tools like the cordless drill and garden hose nozzle), and any held tool with a thumb lock, safety, or direction switch asks `app.grabber.pressing_thumb(hand)` (the controller's top thumb face button `A`/`X`, or `B` on the right hand), so every single-handed tool can be latched comfortably with grip and operated with one hand, and no behaviour reads a controller itself. Tests swap in fakes with `app.grabber.grip`, `app.grabber.trigger_hold`, `app.grabber.trigger` and `app.grabber.thumb` (or legacy `app.grabber.squeeze`).
 
 An open, empty hand feels a small tick when something comes within reach. A hand pointing at the menu takes nothing.
 

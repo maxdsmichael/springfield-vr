@@ -134,7 +134,7 @@ func _physics_process(dt: float) -> void:
 			toggle(holder)
 		_thumb_was = thumb_now
 
-		var trig_now: bool = app.grabber.trigger.call(holder)
+		var trig_now: bool = app.grabber.pulling_trigger(holder)
 		if trig_now and not running:
 			_pulse_held = true
 			_set_running(true, holder)

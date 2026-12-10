@@ -217,6 +217,16 @@ static func squeezing(c: XRController3D, threshold := 0.5) -> bool:
 	return c.get_has_tracking_data() and maxf(c.get_float("grip"), c.get_float("trigger")) > threshold
 
 
+# Side grip squeeze on its own: clicking grip latches portable items onto the hand until grip is clicked again.
+static func gripping(c: XRController3D, threshold := 0.5) -> bool:
+	return c != null and c.get_has_tracking_data() and c.get_float("grip") > threshold
+
+
+# Index trigger squeeze on its own: holding trigger gives a temporary hold that lets go as soon as released.
+static func trigger_holding(c: XRController3D, threshold := 0.5) -> bool:
+	return c != null and c.get_has_tracking_data() and c.get_float("trigger") > threshold
+
+
 # The trigger on its own, pulled most of the way (HandGrabber.pulling_trigger asks this).
 static func trigger_pulled(c: XRController3D) -> bool:
 	return c.get_has_tracking_data() and c.get_float("trigger") > 0.6
@@ -239,9 +249,9 @@ static func thumb_pressed(c: XRController3D) -> bool:
 	return false
 
 
-# How hard the hand is squeezing right now, 0 to 1, for props that care about extra pressure once held.
+# How hard the side grip is being squeezed right now, 0 to 1, for props that care about extra grip pressure once held.
 static func grip_pressure(c: XRController3D) -> float:
-	return maxf(c.get_float("grip"), c.get_float("trigger")) if c and c.get_has_tracking_data() else 0.0
+	return c.get_float("grip") if c and c.get_has_tracking_data() else 0.0
 
 
 static func buzz(c: XRController3D, strength: float, seconds: float, frequency := 170.0) -> void:

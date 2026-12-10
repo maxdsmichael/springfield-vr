@@ -236,6 +236,7 @@ func _apply_settings() -> void:
 	var sky := house.set_time_of_day(String(settings.value("time")))
 	if _env:
 		_env.background_color = sky
+	grabber.set_grip_mode(String(settings.value("holding")))
 	player.apply(settings, ink[0])
 	for o: Dictionary in Settings.OPTIONS:
 		panel.show_value(o.key, settings.shown(o.key))

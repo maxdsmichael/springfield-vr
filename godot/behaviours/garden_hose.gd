@@ -765,8 +765,7 @@ func _physics_process(_dt: float) -> void:
 			Sounds.play("knob_click", nozzle.body.global_position, -4.0, 1.2 if nozzle_valve_open else 0.9)
 			Haptics.tick(hand, 0.55)
 		_thumb_was = thumb_now
-		var raw := hand.get_float("trigger")
-		squeeze = raw if raw > 0.02 else (1.0 if app.grabber.trigger.call(hand) else 0.0)
+		squeeze = app.grabber.trigger_analog(hand)
 
 	var flow := spigot_flow() * (0.65 + 0.55 * squeeze) if nozzle_valve_open else 0.0
 	if flow <= 0.03:

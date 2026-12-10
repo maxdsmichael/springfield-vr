@@ -64,6 +64,7 @@ func _ready() -> void:
 	await _spin_checks(0.0)
 	await _spin_checks(PI / 2)   # stood on its edge, facing sideways
 	_grip_checks()
+	await _latch_and_trigger_hold_checks()
 	_knob_checks()
 
 	var hung := Cord.coil(Vector3.ZERO, Vector3(0.5, 0, 0), 0.6, 60)
@@ -287,6 +288,166 @@ func _grip_checks() -> void:
 	check("on a thin flat sheet, perpendicular fingers tilt into an edge pinch",
 			absf((-pinched.basis.z).normalized().dot(Vector3.BACK)) < 0.6)
 	cup.free()
+
+
+func _latch_and_trigger_hold_checks() -> void:
+	var saved_squeeze := grabber.squeeze
+	var saved_grip := grabber.grip
+	var saved_trig_hold := grabber.trigger_hold
+	var saved_trigger := grabber.trigger
+	var g_val := {}
+	var t_val := {}
+	grabber.squeeze = Hands.squeezing   # enable real dual-input (grip vs trigger_hold) path
+	grabber.grip = func(c: XRController3D, th: float) -> bool: return float(g_val.get(c, 0.0)) > th
+	grabber.trigger_hold = func(c: XRController3D, th: float) -> bool: return float(t_val.get(c, 0.0)) > th
+	grabber.trigger = func(c: XRController3D) -> bool: return float(t_val.get(c, 0.0)) > 0.6
+	grabber.set_grip_mode("grip_latch")
+
+	var spot := Vector3(12, 1.2, 0)
+	var mug_body := _loose_cube(spot)
+	mug_body.gravity_scale = 0.0
+	var mug: Carried = mug_body.get_meta("holdable")
+	var wall_part := Node3D.new()
+	add_child(wall_part)
+	wall_part.global_position = Vector3(12.6, 1.2, 0)
+	var wall_knob := Knob.new()
+	wall_part.add_child(wall_knob)
+
+	var step_dual := func(dt := 0.02) -> void:
+		grabber._process(dt)
+
+	left_hand.global_position = spot
+	right_hand.global_position = Vector3(15, 1.2, 0)
+	step_dual.call(0.02)
+
+	# 1. Trigger = temporary hold: releasing trigger drops immediately, and tool trigger stays suppressed while pinching by trigger.
+	t_val[left_hand] = 1.0
+	step_dual.call(0.02)
+	check("pulling trigger on a portable item takes a temporary (unlatched) hold",
+			mug.holder == left_hand and not grabber.is_latched(left_hand) and grabber.holding_by_trigger(left_hand))
+	check("while held purely by a temporary trigger pinch, tool trigger actions stay suppressed",
+			not grabber.pulling_trigger(left_hand) and is_zero_approx(grabber.trigger_analog(left_hand)))
+	t_val[left_hand] = 0.0
+	step_dual.call(0.02)
+	check("releasing trigger lets go of the temporary hold immediately", mug.holder == null)
+
+	# 2. Grip = latch hold: relaxing grip keeps the item held hands-free, trigger operates tools without dropping, second grip click unlatches.
+	mug_body.global_position = spot
+	left_hand.global_position = spot
+	g_val[left_hand] = 1.0
+	step_dual.call(0.02)
+	check("clicking grip on a portable item latches it onto the hand",
+			mug.holder == left_hand and grabber.is_latched(left_hand))
+	g_val[left_hand] = 0.0
+	step_dual.call(0.02)
+	check("relaxing grip leaves the item securely latched hands-free",
+			mug.holder == left_hand and grabber.is_latched(left_hand))
+	t_val[left_hand] = 1.0
+	step_dual.call(0.02)
+	var tool_fired := grabber.pulling_trigger(left_hand) and grabber.trigger_analog(left_hand) > 0.9
+	t_val[left_hand] = 0.0
+	step_dual.call(0.02)
+	check("while grip-latched, pulling and releasing trigger works tool actions without dropping the item",
+			tool_fired and mug.holder == left_hand and grabber.is_latched(left_hand))
+
+	# Fast swing of an ALREADY latched tool/bat never drops it:
+	for i in 5:
+		left_hand.global_position += Vector3(0.08, 0.0, 0.0)   # 4.0 m/s swing with relaxed fingers
+		step_dual.call(0.02)
+	check("swinging an already-latched bat or tool fast with relaxed fingers keeps it latched",
+			mug.holder == left_hand and grabber.is_latched(left_hand))
+
+	# Opening the settings menu (`resting`) keeps a latched item safe in hand while suppressing tool trigger clicks:
+	grabber.resting.append(left_hand)
+	t_val[left_hand] = 1.0
+	step_dual.call(0.02)
+	check("opening the menu does not drop a grip-latched item and blocks tool trigger fire",
+			mug.holder == left_hand and not grabber.pulling_trigger(left_hand))
+	t_val[left_hand] = 0.0
+	grabber.resting.erase(left_hand)
+	step_dual.call(0.02)
+
+	# Clicking grip a second time unlatches immediately and does not re-grab while still held down:
+	mug_body.global_position = left_hand.global_position
+	g_val[left_hand] = 1.0
+	step_dual.call(0.02)
+	check("clicking grip a second time unlatches and releases the item", mug.holder == null)
+	step_dual.call(0.02)
+	check("holding that unlatch grip press down does not re-grab the dropped item", mug.holder == null)
+	g_val[left_hand] = 0.0
+	step_dual.call(0.02)
+
+	# 3. Mid-hold upgrade: temporary trigger hold + grip click upgrades into a hands-free latch!
+	mug_body.global_position = spot
+	left_hand.global_position = spot
+	step_dual.call(0.02)
+	t_val[left_hand] = 1.0
+	step_dual.call(0.02)
+	g_val[left_hand] = 1.0
+	step_dual.call(0.02)
+	g_val[left_hand] = 0.0
+	t_val[left_hand] = 0.0
+	step_dual.call(0.02)
+	check("clicking grip while holding an item temporarily with trigger upgrades it into a latch",
+			mug.holder == left_hand and grabber.is_latched(left_hand))
+
+	# 4. Hand-to-hand pass: taking a latched item out of left hand with right hand's trigger transfers cleanly to temporary hold!
+	mug_body.global_position = spot
+	right_hand.global_position = spot
+	t_val[right_hand] = 1.0
+	step_dual.call(0.02)
+	check("taking a latched item with the other hand's trigger clears the first hand's latch and holds temporarily",
+			mug.holder == right_hand and not grabber.holding.has(left_hand) and not grabber.is_latched(right_hand))
+	t_val[right_hand] = 0.0
+	step_dual.call(0.02)
+	check("releasing the second hand's trigger drops the passed item", mug.holder == null)
+	right_hand.global_position = Vector3(15, 1.2, 0)
+
+	# 5. Hybrid instinctive throw: continuous initial grip squeeze + high-speed whip release lets go mid-throw!
+	mug_body.global_position = spot
+	left_hand.global_position = spot
+	step_dual.call(0.02)
+	g_val[left_hand] = 1.0
+	step_dual.call(0.02)
+	for i in 8:
+		left_hand.global_position += Vector3(0.065, 0.0, 0.0)   # 3.25 m/s continuous whip for 0.16 s
+		step_dual.call(0.02)
+	g_val[left_hand] = 0.0
+	step_dual.call(0.02)
+	check("releasing an unbroken initial grip squeeze mid-whip throws the item naturally", mug.holder == null)
+
+	# 6. World-anchored fixtures (knobs, doors, drawers, curtains) never latch on grip:
+	left_hand.global_position = wall_part.global_position
+	step_dual.call(0.02)
+	g_val[left_hand] = 1.0
+	step_dual.call(0.02)
+	var took_knob := wall_knob.holder == left_hand and not grabber.is_latched(left_hand)
+	g_val[left_hand] = 0.0
+	step_dual.call(0.02)
+	check("world-anchored fixtures like knobs and doors hold momentarily on grip and never latch your hand to the wall",
+			took_knob and wall_knob.holder == null)
+
+	# 7. Switching grip_mode to "hold_both" releases hands-free latches and makes grip momentary:
+	mug_body.global_position = spot
+	left_hand.global_position = spot
+	step_dual.call(0.02)
+	g_val[left_hand] = 1.0
+	step_dual.call(0.02)
+	g_val[left_hand] = 0.0
+	step_dual.call(0.02)
+	grabber.set_grip_mode("hold_both")
+	check("switching Holding to Hold both releases an open-handed latch cleanly", mug.holder == null)
+
+	await _frames(1)
+	wall_part.free()
+	mug_body.free()
+	grabber.set_grip_mode("grip_latch")
+	grabber.grip = saved_grip
+	grabber.trigger_hold = saved_trig_hold
+	grabber.trigger = saved_trigger
+	grabber.squeeze = saved_squeeze
+	left_hand.global_position = Vector3(2, 1, 0)
+	right_hand.global_position = Vector3(2, 1, 0)
 
 
 func _go_to(thing: Node3D, to: Vector3, frames: int) -> void:

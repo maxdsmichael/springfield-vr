@@ -78,6 +78,10 @@ var _shirt := false
 var _backing: CollisionShape3D   # what stops a hand behind a curtain: as wide as the curtain is drawn
 
 
+func can_latch() -> bool:
+	return rag   # loose rags, coats and towels latch on grip; curtains on a fixed rail let go when the hand opens
+
+
 # `on` is the part it hangs on, when that part moves (a rag on an oven door's bar): its pins go along.
 # `rail` is the bar a rag is folded over, in the world. None: it is folded where the pattern's top is.
 # `look` "coat" draws a coat on a rag's front: a collar, a row of buttons, sleeves and pockets.

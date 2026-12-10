@@ -73,6 +73,9 @@ class BladeGrip extends Holdable:
 	var owner_tape: Node3D
 	var grab_spot: Node3D
 
+	func _init() -> void:
+		latchable = true
+
 	func _reach_box() -> AABB:
 		var r: float = (float(owner_tape.get("extended")) + 0.18) if owner_tape != null else 0.2
 		return AABB(Vector3(-r, -r, -r), Vector3(r * 2.0, r * 2.0, r * 2.0))

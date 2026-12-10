@@ -351,10 +351,7 @@ func toggle_direction(hand: XRController3D = null) -> void:
 
 
 func _read_trigger_analog(hand: XRController3D) -> float:
-	var val := hand.get_float("trigger")
-	if val > 0.02:
-		return clampf(val, 0.0, 1.0)
-	return 1.0 if app.grabber.trigger.call(hand) else 0.0
+	return app.grabber.trigger_analog(hand)
 
 
 func _stop_drill() -> void:

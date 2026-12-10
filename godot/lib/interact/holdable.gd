@@ -18,6 +18,7 @@ const SMALL := 0.05          # metres: a thing whose box fits in a ball this big
 var part: Node3D             # what moves, and what the hand you see locks onto. Default: this node's parent
 var within := 0.08           # how near a hand must be to take it, metres
 var enabled := true
+var latchable := false       # true for portable things held in the hand: clicking grip latches them on, trigger holds temporarily
 var priority := 0            # where several things are in reach, the highest is taken; then the nearest
 var locks_hand := true       # the hand you see locks onto the part. False for what the hand carries along instead (cloth)
 var measure: Callable        # optional: a behaviour's own reach, (point) -> metres, used in place of reach()
@@ -209,3 +210,7 @@ func distance(point: Vector3) -> float:
 
 func takeable(hand: XRController3D) -> bool:
 	return enabled and can_take(hand) and (not allowed.is_valid() or allowed.call(hand))
+
+
+func can_latch() -> bool:
+	return latchable

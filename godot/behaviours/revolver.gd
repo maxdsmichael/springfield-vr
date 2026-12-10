@@ -154,7 +154,7 @@ func _build_muzzle_flash() -> void:
 
 
 func _on_taken(hand: XRController3D) -> void:
-	_trigger_was = app.grabber.trigger.call(hand)
+	_trigger_was = app.grabber.pulling_trigger(hand)
 	_thumb_was = app.grabber.pressing_thumb(hand)
 	# Seat the pistol grip upright in the VR palm so the barrel points straight forward (-Z of controller)!
 	var side_local := _up_local.cross(-_aim_local).normalized()
@@ -247,7 +247,7 @@ func _physics_process(dt: float) -> void:
 		spin_cylinder(hand)
 	_thumb_was = thumb_now
 
-	var trig_now: bool = app.grabber.trigger.call(hand)
+	var trig_now: bool = app.grabber.pulling_trigger(hand)
 	if trig_now and not _trigger_was:
 		fire(hand)
 	_trigger_was = trig_now

@@ -30,7 +30,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_build_lather_bubbles()
 
 	carried.taken.connect(func(hand: XRController3D):
-		_trigger_was = app.grabber.trigger.call(hand)
+		_trigger_was = app.grabber.pulling_trigger(hand)
 		if int(hand.get_meta("wet_until_ms", 0)) > Time.get_ticks_msec():
 			wet(0.75)
 		set_physics_process(true))
@@ -130,7 +130,7 @@ func _physics_process(dt: float) -> void:
 
 	var hand := carried.holder
 	if hand != null:
-		var trig_now: bool = app.grabber.trigger.call(hand)
+		var trig_now: bool = app.grabber.pulling_trigger(hand)
 		var squeezed := trig_now and not _trigger_was
 		_trigger_was = trig_now
 		if wetness > 0.22 and (squeezed or carried.moving().length() > SLIP_HAND_SPEED):

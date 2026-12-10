@@ -18,6 +18,7 @@ func run(test: Node) -> void:
 	t.app._show_menu(true)
 	await t._frames(3)
 	await _fits()
+	await _holding_mode()
 	await _time_of_day()
 	await _doors()
 	t.app._show_menu(false)
@@ -71,6 +72,18 @@ func _click_row(key: String) -> void:
 
 func _click_doors() -> void:
 	await _click_row("doors")
+
+
+func _holding_mode() -> void:
+	var app: Node = t.app
+	t.check("Holding defaults to Grip latches", app.settings.value("holding") == "grip_latch" and app.grabber.grip_mode == "grip_latch")
+	await _click_row("holding")
+	t.check("clicking Holding steps to Hold both", app.settings.value("holding") == "hold_both" and app.grabber.grip_mode == "hold_both")
+	await _click_row("holding")
+	t.check("clicking Holding again steps to Both latch", app.settings.value("holding") == "both_latch" and app.grabber.grip_mode == "both_latch")
+	await _click_row("holding")
+	t.check("clicking Holding a third time returns to Grip latches", app.settings.value("holding") == "grip_latch" and app.grabber.grip_mode == "grip_latch")
+	app.settings.save()
 
 
 func _time_of_day() -> void:

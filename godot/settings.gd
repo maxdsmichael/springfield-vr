@@ -12,6 +12,9 @@ const OPTIONS := [
 	 "names": ["60 deg/s", "90 deg/s", "120 deg/s", "180 deg/s"], "default": 1},
 	{"key": "speed", "group": "Getting around", "label": "Walk speed", "values": [1.0, 1.6, 2.2, 3.0],
 	 "names": ["Slow", "Normal", "Fast", "Very fast"], "default": 1},
+	# Grip latches portable items onto the hand while trigger holds temporarily; or classic hold-both / toggle-both.
+	{"key": "holding", "group": "Getting around", "label": "Holding", "values": ["grip_latch", "hold_both", "both_latch"],
+	 "names": ["Grip latches", "Hold both", "Both latch"], "default": 0},
 	# [silhouette growth per metre of distance, crease line width in pixels]
 	{"key": "ink", "group": "Look and sound", "label": "Outlines", "values": [[0.0, 0.0], [0.002, 1.5], [0.0035, 2.0], [0.005, 3.0]],
 	 "names": ["Off", "Thin", "Medium", "Thick"], "default": 2},
