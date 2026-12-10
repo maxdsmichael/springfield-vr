@@ -150,7 +150,7 @@ Places are added here as people propose them. Each gets its own block once it ha
 
 <!-- status:end -->
 
-✅ the step is finished. 🔶 part of it is. Blank: not started. Nothing leads to the basement until its stairs exist.
+✅ the step is finished. 🔶 part of it is. Blank: not started.
 
 A room is never "done". It is as far up these steps as its sheet has been built and checked, and a new idea for it is a new line on its sheet. What each step means, and the yards and the rest of Springfield, are in [ROADMAP.md](ROADMAP.md). To help, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -177,12 +177,12 @@ python -m pip install pillow
 python "Build house.pyw"
 ```
 
-On Windows you can also double-click **Build house.pyw** after installing the tools above. Click **Folder…** or **ZIP…**, choose your PS3 game files, and click **Build house**. If Blender or Godot was not found, use **Browse…** to select its executable. The first build downloads two Godot add-ons. The furniture and textures are read locally.
+Works on **Windows, macOS, and Linux**. On Windows you can also double-click **Build house.pyw** after installing the tools above. Click **Folder…** or **ZIP…**, choose your PS3 game files, and click **Build house**. Blender and Godot are detected automatically in standard install locations (including `/Applications` on macOS); if one is not found, use **Browse…** to select it. The first build downloads two Godot add-ons. The furniture and textures are read locally.
 
 When the build finishes, open `godot/project.godot` in Godot:
 
-- **PC VR:** press Play with your headset connected (SteamVR or Meta Link).
-- **Quest:** use Project → Export → Quest. Plug in the headset and install with `adb install out/springfield-vr.apk`.
+- **Quest (Windows, macOS, Linux):** use Project → Export → Quest. Plug in the headset and install with `adb install out/springfield-vr.apk`.
+- **PC VR (Windows, Linux):** press Play with your headset connected (SteamVR, Meta Link, or Linux OpenXR such as Monado/WiVRn/ALVR).
 
 **First build without game files.** Run `python tools/get_addons.py`, then `python tools/setup.py`. Skip the game prompt and run `python tools/build.py gym`. On a fresh checkout, Play opens a practice room with working cupboards and loose blocks. With a furnished house already built, start Godot with `--path godot -- --gym` to enter it. Empty room shells can also be built individually.
 
@@ -193,7 +193,7 @@ python tools/media.py episodes S03E02 S05E10     # converts and copies these epi
 python tools/media.py music "Album Folder Name"  # copies one album
 ```
 
-The episode and music folders are set with `tools/setup.py`. On a PC, the app reads them from its user folder instead (on Windows that's `%APPDATA%\Godot\app_userdata\Springfield VR\episodes` and `...\music`). The TV wants episode files named like `S03E02`.
+The episode and music folders are set with `tools/setup.py`. On a PC, the app reads them from its user folder instead (`%APPDATA%\Godot\app_userdata\Springfield VR\` on Windows, `~/.local/share/godot/app_userdata/Springfield VR/` on Linux, `~/Library/Application Support/Godot/app_userdata/Springfield VR/` on macOS, under `episodes` and `music`). The TV wants episode files named like `S03E02`.
 
 ## Controls
 

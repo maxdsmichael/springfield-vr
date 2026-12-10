@@ -584,5 +584,33 @@ class Pull(unittest.TestCase):
         self.assertEqual(pull.rewrite(once, pull.located(once, edits)), once)
 
 
+class ProgramDefaults(unittest.TestCase):
+    def test_default_paths_cover_macos_and_linux(self):
+        import config
+        blender = [p.replace('\\', '/') for p in config.default_paths('blender')]
+        godot = [p.replace('\\', '/') for p in config.default_paths('godot')]
+        adb = [p.replace('\\', '/') for p in config.default_paths('adb')]
+        self.assertTrue(any(p.endswith('/Applications/Blender.app/Contents/MacOS/Blender') for p in blender))
+        self.assertTrue(any(p.endswith('/Applications/Godot.app/Contents/MacOS/Godot') for p in godot))
+        self.assertTrue(any(p.endswith('Library/Android/sdk/platform-tools/adb') for p in adb))
+        self.assertTrue(any(p.endswith('Android/Sdk/platform-tools/adb') for p in adb))
+
+    def test_setup_guess_uses_default_paths(self):
+        import setup
+        target = '/Applications/Godot.app/Contents/MacOS/Godot'
+        with mock.patch.dict(setup.os.environ, {'GODOT': ''}), \
+             mock.patch.object(setup.shutil, 'which', side_effect=lambda p: target if p.replace('\\', '/') == target else None):
+            self.assertEqual(setup.guess('godot', ['godot', 'godot4']), target)
+
+    def test_macos_app_bundle_resolves_to_binary(self):
+        import setup
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        binary = tmp / 'Blender.app' / 'Contents' / 'MacOS' / 'Blender'
+        binary.parent.mkdir(parents=True)
+        binary.write_bytes(b'bin')
+        self.assertEqual(setup.resolve_executable('blender', str(tmp / 'Blender.app')), str(binary))
+
+
 if __name__ == '__main__':
     unittest.main()

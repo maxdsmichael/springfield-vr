@@ -31,11 +31,37 @@ def save_local(settings: dict) -> None:
     LOCAL_FILE.write_text(json.dumps(settings, indent=2) + '\n', encoding='utf-8')
 
 
+def default_paths(key: str) -> list[str]:
+    """Where a tool usually lives when it isn't on PATH: Windows, macOS and Linux defaults."""
+    home = Path.home()
+    if key == 'blender':
+        paths = [
+            *sorted(Path('C:/Program Files/Blender Foundation').glob('Blender */blender.exe'), reverse=True),
+            Path('/Applications/Blender.app/Contents/MacOS/Blender'),
+            home / 'Applications/Blender.app/Contents/MacOS/Blender',
+        ]
+    elif key == 'godot':
+        paths = [
+            Path('/Applications/Godot.app/Contents/MacOS/Godot'),
+            home / 'Applications/Godot.app/Contents/MacOS/Godot',
+            *sorted(Path('/Applications').glob('Godot*.app/Contents/MacOS/Godot'), reverse=True),
+        ]
+    elif key == 'adb':
+        sdks = [Path(os.environ[e]) for e in ('ANDROID_HOME', 'ANDROID_SDK_ROOT') if os.environ.get(e)]
+        if os.environ.get('LOCALAPPDATA'):
+            sdks.append(Path(os.environ['LOCALAPPDATA']) / 'Android/Sdk')
+        sdks += [home / 'Library/Android/sdk', home / 'Android/Sdk']
+        paths = [sdk / 'platform-tools/adb' for sdk in sdks]
+    else:
+        return []
+    return [str(p) for p in paths]
+
+
 def find_program(key: str, env: str, names: list[str], hint: str) -> str:
-    """A program's path: from local.json, then an environment variable, then PATH."""
+    """A program's path: from local.json, then an environment variable, then PATH or standard installs."""
     path = load_local().get(key) or os.environ.get(env)
     if not path:
-        path = next((shutil.which(n) for n in names if shutil.which(n)), None)
+        path = next((found for n in [*names, *default_paths(key)] if (found := shutil.which(n))), None)
     if not path or not Path(path).exists():
         sys.exit(f'Cannot find {key}. {hint}')
     return path
@@ -52,8 +78,7 @@ def godot() -> str:
 
 
 def adb() -> str:
-    android_studio = Path(os.environ.get('LOCALAPPDATA', '~')).expanduser() / 'Android/Sdk/platform-tools/adb'
-    return find_program('adb', 'ADB', ['adb', str(android_studio)],   # Android Studio's default place on Windows
+    return find_program('adb', 'ADB', ['adb'],
                         'Install the Android platform tools, then run "python tools/setup.py".')
 
 

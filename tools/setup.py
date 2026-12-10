@@ -19,27 +19,35 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import game_files  # noqa: E402
-from config import load_local, save_local  # noqa: E402
+from config import default_paths, load_local, save_local  # noqa: E402
 
 QUESTIONS = [
-    ('blender', 'Blender (blender.exe on Windows)', ['blender']),
+    ('blender', 'Blender', ['blender']),
     ('godot', 'Godot 4.7, optional', ['godot', 'godot4']),
     ('adb', 'adb from the Android platform tools, optional', ['adb']),
     ('episodes', 'Folder of your episode files (named like S03E02), optional', ['']),
     ('music', 'Folder of your album folders, optional', ['']),
 ]
+MAC_APP_BINS = {'blender': 'Blender', 'godot': 'Godot'}
+
+
+def resolve_executable(key: str, path: str) -> str:
+    """If a macOS .app bundle is given, point at the binary inside Contents/MacOS/."""
+    if not path:
+        return ''
+    p = Path(path).expanduser()
+    if p.suffix.lower() == '.app' and p.is_dir() and key in MAC_APP_BINS:
+        binary = p / 'Contents' / 'MacOS' / MAC_APP_BINS[key]
+        if binary.is_file():
+            return str(binary)
+    return str(p)
 
 
 def guess(key: str, names: list[str]) -> str:
     if key in ('blender', 'godot') and os.environ.get(key.upper()):
-        return os.environ[key.upper()]
-    found = next((shutil.which(n) for n in names if n and shutil.which(n)), None)
-    if found:
-        return found
-    if key == 'blender':   # the Windows installer doesn't add Blender to PATH
-        installs = sorted(Path('C:/Program Files/Blender Foundation').glob('Blender */blender.exe'))
-        return str(installs[-1]) if installs else ''
-    return ''
+        return resolve_executable(key, os.environ[key.upper()])
+    candidates = [n for n in names if n] + default_paths(key)
+    return next((found for n in candidates if (found := shutil.which(n))), '')
 
 
 def select_source(settings: dict, source: str):
@@ -78,7 +86,7 @@ def build_house(args):
     settings = load_local()
     select_source(settings, args.build_house)
     for key, names in [('blender', ['blender']), ('godot', ['godot', 'godot4'])]:
-        path = getattr(args, key) or settings.get(key) or guess(key, names)
+        path = resolve_executable(key, getattr(args, key) or settings.get(key) or guess(key, names))
         if path and not Path(path).is_file():
             sys.exit(f'Choose a valid {key} executable.')
         if key == 'blender' and not path:
@@ -104,7 +112,7 @@ def main() -> None:
     for key, question, names in QUESTIONS:
         current = settings.get(key) or guess(key, names)
         answer = input(f'{question}\n  [{current}] ').strip().strip('"')
-        value = answer or current
+        value = resolve_executable(key, answer or current)
         if value and not Path(value).exists():
             print(f'  ! {value} does not exist; saved anyway, fix it by running setup again')
         if value:
