@@ -808,6 +808,36 @@ CLEAN_SIZES = {
     0.208,
     0.03,
     0.03
+  ],
+  "rumpus-room/ceiling lamp": [
+    0.4,
+    0.4,
+    0.18
+  ],
+  "rumpus-room/window frame and curtains": [
+    2.5,
+    0.14,
+    1.68
+  ],
+  "rumpus-room/tv": [
+    0.6,
+    0.405,
+    0.809
+  ],
+  "rumpus-room/armchair": [
+    0.9,
+    0.9,
+    0.9
+  ],
+  "rumpus-room/poster": [
+    0.6,
+    0.024,
+    0.414
+  ],
+  "rumpus-room/portrait": [
+    0.319,
+    0.024,
+    0.4
   ]
 }
 
@@ -1150,14 +1180,19 @@ def _build_parent_body(room_name: str, prop: dict, size: Vector, origin: Vector,
         return _mesh_from_bmesh(name, b, mats)
 
     if low == 'armchair':
-        _add_box(b, (-hx, -hy, 0.08), (hx, hy, 0.42), 0)  # seat base
-        _add_box(b, (-hx, -hy, 0.42), (-hx + 0.24, hy, sz), 0)  # back (west)
-        _add_box(b, (-hx, -hy, 0.42), (hx, -hy + 0.18, 0.64), 0)  # arm south
-        _add_box(b, (-hx, hy - 0.18, 0.42), (hx, hy, 0.64), 0)  # arm north
+        rot_deg = prop.get('rot', 0) % 360
+        ax = hy if rot_deg in (90, 270) else hx
+        ay = hx if rot_deg in (90, 270) else hy
+        _add_box(b, (-ax, -ay, 0.08), (ax, ay, 0.42), 0)  # seat base
+        _add_box(b, (-ax, -ay, 0.42), (-ax + 0.24, ay, sz), 0)  # back (west in unrotated frame)
+        _add_box(b, (-ax, -ay, 0.42), (ax, -ay + 0.18, 0.64), 0)  # arm south
+        _add_box(b, (-ax, ay - 0.18, 0.42), (ax, ay, 0.64), 0)  # arm north
         for sx_s in (-1, 1):
             for sy_s in (-1, 1):
-                _add_box(b, (sx_s * (hx - 0.06) - 0.03, sy_s * (hy - 0.06) - 0.03, 0.0),
-                         (sx_s * (hx - 0.06) + 0.03, sy_s * (hy - 0.06) + 0.03, 0.08), 1)
+                _add_box(b, (sx_s * (ax - 0.06) - 0.03, sy_s * (ay - 0.06) - 0.03, 0.0),
+                         (sx_s * (ax - 0.06) + 0.03, sy_s * (ay - 0.06) + 0.03, 0.08), 1)
+        if rot_deg:
+            bmesh.ops.rotate(b, cent=(0.0, 0.0, 0.0), matrix=Matrix.Rotation(math.radians(rot_deg), 3, 'Z'), verts=b.verts)
         return _mesh_from_bmesh(name, b, mats)
 
     # 5. Beds & crib
@@ -1202,21 +1237,28 @@ def _build_parent_body(room_name: str, prop: dict, size: Vector, origin: Vector,
             _add_box(b, (hx - 0.03, -hy, rz), (hx, hy, rz + 0.04), 4)
         return _mesh_from_bmesh(name, b, mats)
 
-    # 6. TV room CRT Television (faces +X)
+    # 6. CRT Television (canonical +X facing, rotated by prop['rot'] and scaled by width / 0.9)
     if low == 'tv':
-        cab_top = 0.93
+        rot_deg = prop.get('rot', 0) % 360
+        hd = hy if rot_deg in (90, 270) else hx
+        hw = hx if rot_deg in (90, 270) else hy
+        s = (hw * 2.0) / 0.9
+        cab_top = 0.93 * s
+        leg_h = 0.12 * s
         for sx_s in (-1, 1):
             for sy_s in (-1, 1):
-                _add_box(b, (sx_s * (hx - 0.07) - 0.03, sy_s * (hy - 0.07) - 0.03, 0.0),
-                         (sx_s * (hx - 0.07) + 0.03, sy_s * (hy - 0.07) + 0.03, 0.12), 1)
-        _add_box(b, (-hx, -hy, 0.12), (hx - 0.035, hy, cab_top), 0)
-        # Front bezel surrounding the CRT screen (screen sits at y_local in [-0.38..0.22], z in [0.28..0.68])
-        _add_box(b, (hx - 0.035, -hy, 0.12), (hx, hy, 0.27), 0)
-        _add_box(b, (hx - 0.035, -hy, 0.69), (hx, hy, cab_top), 0)
-        _add_box(b, (hx - 0.035, -hy, 0.27), (hx, -0.38, 0.69), 0)
-        _add_box(b, (hx - 0.035, 0.22, 0.27), (hx, hy, 0.69), 0)
+                _add_box(b, (sx_s * (hd - 0.07 * s) - 0.03 * s, sy_s * (hw - 0.07 * s) - 0.03 * s, 0.0),
+                         (sx_s * (hd - 0.07 * s) + 0.03 * s, sy_s * (hw - 0.07 * s) + 0.03 * s, leg_h), 1)
+        _add_box(b, (-hd, -hw, leg_h), (hd - 0.035 * s, hw, cab_top), 0)
+        # Front bezel surrounding the CRT screen (screen sits at y_local in [-0.38*s..0.22*s], z in [0.28*s..0.68*s])
+        _add_box(b, (hd - 0.035 * s, -hw, leg_h), (hd, hw, 0.27 * s), 0)
+        _add_box(b, (hd - 0.035 * s, -hw, 0.69 * s), (hd, hw, cab_top), 0)
+        _add_box(b, (hd - 0.035 * s, -hw, 0.27 * s), (hd, -0.38 * s, 0.69 * s), 0)
+        _add_box(b, (hd - 0.035 * s, 0.22 * s, 0.27 * s), (hd, hw, 0.69 * s), 0)
         # Rabbit-ear antenna base dome on top of cabinet
-        _add_cyl(b, (-0.08, -0.08, cab_top), (0.08, 0.08, cab_top + 0.045), 'z', 14, 3)
+        _add_cyl(b, (-0.08 * s, -0.08 * s, cab_top), (0.08 * s, 0.08 * s, cab_top + 0.045 * s), 'z', 14, 3)
+        if rot_deg:
+            bmesh.ops.rotate(b, cent=(0.0, 0.0, 0.0), matrix=Matrix.Rotation(math.radians(rot_deg), 3, 'Z'), verts=b.verts)
         return _mesh_from_bmesh(name, b, mats)
 
     # 7. Living-room Upright Piano (faces +X, recessed keybed at x > 0.01, z = 0.68..0.88)
@@ -1629,11 +1671,15 @@ def _build_split_mesh(prop: dict, piece: dict, origin: Vector, prop_size: Vector
 
     # Special swatch-only splits without a `box`
     if low == 'tv screen':
-        # Slightly convex CRT picture tube on the +X face of the TV cabinet (y: 1.92..2.52, z: 0.28..0.68)
-        x_rim = (origin.x + prop_size.x * 0.5) - 0.026 - origin.x
-        x_mid = x_rim + 0.022
-        y0, y1 = 1.92 - origin.y, 2.52 - origin.y
-        z0, z1 = 0.28 - origin.z, 0.68 - origin.z
+        # Slightly convex CRT picture tube on the canonical +X face of the TV cabinet, scaled & rotated with `prop`
+        rot_deg = prop.get('rot', 0) % 360
+        hd = (prop_size.y if rot_deg in (90, 270) else prop_size.x) * 0.5
+        hw = (prop_size.x if rot_deg in (90, 270) else prop_size.y) * 0.5
+        s = (hw * 2.0) / 0.9
+        x_rim = hd - 0.026 * s
+        x_mid = x_rim + 0.022 * s
+        y0, y1 = -0.38 * s, 0.22 * s
+        z0, z1 = 0.28 * s, 0.68 * s
         ym, zm = (y0 + y1) * 0.5, (z0 + z1) * 0.5
         corners = [
             b.verts.new((x_rim, y0, z0)),
@@ -1644,6 +1690,8 @@ def _build_split_mesh(prop: dict, piece: dict, origin: Vector, prop_size: Vector
         ]
         for a, c in ((0, 1), (1, 2), (2, 3), (3, 0)):
             b.faces.new((corners[a], corners[c], corners[4])).material_index = 0
+        if rot_deg:
+            bmesh.ops.rotate(b, cent=(0.0, 0.0, 0.0), matrix=Matrix.Rotation(math.radians(rot_deg), 3, 'Z'), verts=b.verts)
         return _mesh_from_bmesh(pname, b, mats)
 
     if low == 'hutch body':

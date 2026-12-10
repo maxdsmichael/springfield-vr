@@ -365,7 +365,7 @@ func toggle_direction(hand: XRController3D = null) -> void:
 
 
 func _read_trigger_analog(hand: XRController3D) -> float:
-	var raw := app.grabber.trigger_analog(hand)
+	var raw: float = float(app.grabber.trigger_analog(hand))
 	if raw <= 0.0:
 		return 0.0
 	if raw > 0.03 and Hands.trigger_amount(hand) > 0.02:

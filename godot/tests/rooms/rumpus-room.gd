@@ -1,6 +1,7 @@
 # The rumpus room's own test, run by tests/test_house.gd (see README.md here): the punching bag batted by
-# a hand, pulled aside and hit by a thrown block; the toy box's lid lifted, the toys taken out and the lid
-# let down shut; the yellow curtains drawn; the light switch; then "Tidy the room" puts it all back.
+# a hand, pulled aside and hit by a thrown block and a thrown teddy bear; the toy box's lid lifted, the toys
+# taken out and the lid let down shut; the den's sizes, its TV switched on and off, a cupboard and the
+# window seat opened; the curtains drawn; the light switch; then "Tidy the room" puts it all back.
 extends RefCounted
 
 const ROOM := "rumpus-room"
@@ -14,6 +15,7 @@ func run(t: Node) -> void:
 	await _toy_box(t)
 	await _bag_hit_by_a_block(t)
 	await _ball_bounces(t)
+	await _den(t)
 	await _curtains(t)
 	await _switch(t)
 	await _tidy(t)
@@ -52,8 +54,8 @@ func _sizes(t: Node) -> void:
 	t.check("the toy box has a lid on a hinge", lid != null)
 	if lid:
 		var box: AABB = lid.part.global_transform * (lid.part as MeshInstance3D).get_aabb()
-		t.check("the toy box is %.2f m long, %.2f m deep and %.2f m high (0.8-1.0, 0.4-0.6, 0.45-0.6)" % [box.size.z, box.size.x, box.end.y],
-				box.size.z > 0.8 and box.size.z < 1.0 and box.size.x > 0.4 and box.size.x < 0.6 and box.end.y > 0.45 and box.end.y < 0.6)
+		t.check("the toy box is %.2f m long, %.2f m deep and %.2f m high (0.8-1.0, 0.4-0.6, 0.45-0.6)" % [box.size.x, box.size.z, box.end.y],
+				box.size.x > 0.8 and box.size.x < 1.0 and box.size.z > 0.4 and box.size.z < 0.6 and box.end.y > 0.45 and box.end.y < 0.6)
 
 
 # A hand swiping through the bag sets it swinging with a thump, and it settles back by itself.
@@ -64,7 +66,7 @@ func _bag_batted(t: Node) -> void:
 	if bag == null or body == null:
 		return
 	t.check("its thump has been made", Sounds.stream("punching_bag_thump") != null)
-	var middle := _at(2.6, 1.3, 1.1)
+	var middle := _at(3.5, 0.9, 1.1)
 	await t._go(t.right, middle + Vector3(-0.6, 0.5, 0))   # above and to the west, then down beside it
 	await t._go(t.right, middle + Vector3(-0.6, 0, 0))
 	await t._frames(30)
@@ -75,8 +77,8 @@ func _bag_batted(t: Node) -> void:
 	var swung := body.global_basis.y.angle_to(rest.basis.y)
 	t.check("punched, the bag swings (%.1f degrees)" % rad_to_deg(swung), swung > deg_to_rad(2.0))
 	t.check("and thumps (%d)" % (bag.thumps - before), bag.thumps > before)
-	await t._go(t.right, middle + Vector3(0.5, -0.8, 1.0), 6)   # down and away south, out of its way
-	await t._go(t.right, middle + Vector3(-0.8, -0.5, 1.0))
+	await t._go(t.right, middle + Vector3(0.5, -0.8, -1.0), 6)   # down and away north, out of its way
+	await t._go(t.right, middle + Vector3(-0.8, -0.5, -1.0))
 	var peak := 0.0
 	for i in 90:
 		await t.get_tree().physics_frame
@@ -94,7 +96,7 @@ func _bag_pulled(t: Node) -> void:
 	if swinging == null:
 		return
 	var rest := swinging.body.global_transform
-	var side := _at(2.6, 1.3, 1.0) + Vector3(0, 0, 0.2)   # its south face, a little below the middle
+	var side := _at(3.5, 0.9, 1.0) + Vector3(0, 0, 0.2)   # its south face, a little below the middle
 	await t._go(t.left, side + Vector3(0, 0, 0.3))
 	await t._go(t.left, side + Vector3(0, 0, 0.02))
 	await t._grip(t.left, true)
@@ -125,8 +127,8 @@ func _toy_box(t: Node) -> void:
 		return
 	t.check("its sounds have been made", Sounds.stream("toy_box_creak") != null and Sounds.stream("toy_box_shut") != null)
 	t.check("the lid starts shut", absf(lid.angle()) < 0.01)
-	var front := _at(3.895, 0.73, 0.505)   # the middle of its front edge
-	var away := Vector3(-0.3, 0.1, 0)      # out into the room, west
+	var front := _at(1.93, 0.505, 0.505)   # the middle of its front edge
+	var away := Vector3(0, 0.1, -0.3)      # out into the room, north
 	await t._go(t.left, front + away)
 	await t._go(t.left, front)
 	await t._grip(t.left, true)
@@ -138,11 +140,11 @@ func _toy_box(t: Node) -> void:
 	await t._swing(t.left, lid, front, 120, 80)
 	t.check("it opens no further than its stop, upright by the wall (%.0f degrees)" % rad_to_deg(lid.angle()), rad_to_deg(lid.angle()) < 88)
 	var top: AABB = lid.part.global_transform * (lid.part as MeshInstance3D).get_aabb()
-	t.check("and stays off the wall behind it (%.3f m)" % (OFFSET.x + 4.4 - top.end.x), top.end.x < OFFSET.x + 4.4)
+	t.check("and stays off the wall behind it (%.3f m)" % (-OFFSET.y - top.end.z), top.end.z < -OFFSET.y)
 	await t._swing(t.left, lid, front, 70, 120)   # back a little from the stop, and let go there
 	await t._grip(t.left, false)
 	var out_from_lid: Vector3 = (t.left.global_position - lid._pivot).normalized()
-	await t._go(t.left, t.left.global_position + out_from_lid * 0.3 + Vector3(-0.3, 0, 0))   # away from it, never through it
+	await t._go(t.left, t.left.global_position + out_from_lid * 0.3 + Vector3(0, 0, -0.3))   # away from it, never through it
 	await t._frames(30)
 	t.check("let go, the lid stays up (%.0f degrees)" % rad_to_deg(lid.angle()), rad_to_deg(lid.angle()) > 60)
 
@@ -154,12 +156,12 @@ func _toy_box(t: Node) -> void:
 		if thing == null:
 			continue
 		var at: Vector3 = thing.body.global_transform * thing.box.get_center()
-		t.check("the %s lies inside the box, below its rim (%.2f m up)" % [toy, at.y], at.y < 0.45 and at.x > OFFSET.x + 3.9)
+		t.check("the %s lies inside the box, below its rim (%.2f m up)" % [toy, at.y], at.y < 0.45 and at.z > -(OFFSET.y + 0.5))
 		await t._go(t.right, at + Vector3(0, 0.45, 0))
 		await t._go(t.right, at)
 		await t._grip(t.right, true)
 		t.check("a hand takes the %s" % toy, thing.holder == t.right)
-		var down := _at(3.4, 0.5 + spot * 0.18, 0.12)
+		var down := _at(1.5 + spot * 0.18, 0.9, 0.12)
 		await t._go(t.right, at + Vector3(0, 0.45, 0), 20)
 		await t._go(t.right, down + Vector3(0, 0.1, 0), 25)
 		await t._frames(10)
@@ -174,7 +176,7 @@ func _toy_box(t: Node) -> void:
 		t.check("a block set down lies on the carpet (%.2f m up)" % red.body.global_position.y, red.body.global_position.y < 0.1)
 
 	# Pushed nearly shut, the lid closes itself, with a thud.
-	await t._go(t.left, front + Vector3(-0.3, 0.5, 0))
+	await t._go(t.left, front + Vector3(0, 0.5, -0.3))
 	var open_front := lid._pivot + Basis(lid._axis, lid.angle()) * (front - lid._pivot)
 	await t._go(t.left, open_front)
 	await t._grip(t.left, true)
@@ -182,7 +184,7 @@ func _toy_box(t: Node) -> void:
 	var thuds: int = box.thuds
 	await t._swing(t.left, lid, front, 0, rad_to_deg(lid.angle()))   # down to shut: it stops a little short, on the hand
 	await t._grip(t.left, false)
-	await t._go(t.left, front + Vector3(-0.3, 0, 0))   # straight out from its front edge
+	await t._go(t.left, front + Vector3(0, 0, -0.3))   # straight out from its front edge
 	await t._frames(60)
 	t.check("let go nearly shut, the lid closes (%.1f degrees)" % rad_to_deg(lid.angle()), absf(lid.angle()) < 0.01)
 	t.check("with a thud", box.thuds - thuds == 1)
@@ -202,12 +204,12 @@ func _bag_hit_by_a_block(t: Node) -> void:
 	await t._go(t.right, at)
 	await t._grip(t.right, true)
 	t.check("a hand picks the yellow block up off the carpet", block.holder == t.right)
-	var start := _at(1.6, 1.3, 1.1)   # a metre west of the bag, level with its middle
+	var start := _at(2.5, 0.9, 1.1)   # a metre west of the bag, level with its middle
 	await t._go(t.right, start + Vector3(0, 0.3, 0), 30)
 	await t._go(t.right, start, 15)
 	var before: int = bag.thumps
 	await t.get_tree().create_timer(0.3).timeout   # past the last thump's quiet time
-	await _throw(t, t.right, _at(2.1, 1.3, 1.1))
+	await _throw(t, t.right, _at(3.0, 0.9, 1.1))
 	await t._frames(20)
 	t.check("the block thrown at the bag strikes it", struck.has(block.body))
 	t.check("and the bag thumps (%d)" % (bag.thumps - before), bag.thumps > before)
@@ -224,7 +226,7 @@ func _ball_bounces(t: Node) -> void:
 	await t._go(t.right, at)
 	await t._grip(t.right, true)
 	t.check("a hand picks up the ball", ball.holder == t.right)
-	var high := _at(3.2, 2.6, 1.1)   # out in the open, clear of the bag and the box
+	var high := _at(0.8, 2.6, 1.1)   # out in the open, west of the TV
 	await t._go(t.right, high, 30)
 	await t._frames(20)
 	await t._grip(t.right, false)
@@ -241,7 +243,82 @@ func _ball_bounces(t: Node) -> void:
 	t.check("let go, the rubber ball bounces back up off the carpet (to %.2f m)" % up_again, landed and up_again > 0.3)
 
 
-# Each yellow curtain is cloth, faces into the room, and taken by its hem near the middle of the window
+# The TV den (rooms/rumpus-room/sheet.md): real sizes, the set facing the armchair and working, the
+# cupboards and the window seat opening, and a teddy bear to throw at the bag.
+func _den(t: Node) -> void:
+	var room: Node = t.app.house.get_node(ROOM)
+	var box := func(part: String) -> AABB:
+		var m := room.find_child(part, true, false) as MeshInstance3D
+		return m.global_transform * m.get_aabb() if m else AABB()
+	var cupboard: AABB = box.call("cupboard west")
+	t.check("the built-in cupboards are %.2f m high and %.2f m deep (2.4-2.5, 0.4-0.5)" % [cupboard.end.y, cupboard.size.z],
+			cupboard.end.y > 2.4 and cupboard.end.y < 2.5 and cupboard.size.z > 0.4 and cupboard.size.z < 0.5)
+	var seat: AABB = box.call("window seat cushion")
+	t.check("the window seat is %.2f m high (0.45-0.55)" % seat.end.y, seat.end.y > 0.45 and seat.end.y < 0.55)
+	var table: AABB = box.call("tv table top")
+	t.check("the TV table is %.2f m high (0.35-0.45)" % table.end.y, table.end.y > 0.35 and table.end.y < 0.45)
+	var board: AABB = box.call("dartboard")
+	t.check("the dartboard's middle is %.2f m up (1.70-1.76)" % board.get_center().y, board.get_center().y > 1.70 and board.get_center().y < 1.76)
+	var bag: AABB = box.call("bag")
+	var toy_box: AABB = box.call("toy box front")
+	var gaps := [OFFSET.x + 4.4 - bag.get_center().x, -OFFSET.y - bag.get_center().z, bag.get_center().x - toy_box.end.x]
+	t.check("the bag hangs %.2f m from the east wall, %.2f m from the south wall and %.2f m from the toy box (0.85 or more)" % gaps, gaps.min() >= 0.85)
+
+	var tv: Node = _mine(t, "tv")
+	t.check("the den has a TV", tv != null)
+	if tv:
+		t.check("it faces south, to the armchair (%s), at two thirds the size of the TV room's (%.2f)" % [tv.front, tv.set_scale],
+				tv.front.dot(Vector3.BACK) > 0.9 and absf(tv.set_scale - 0.667) < 0.03)
+		var tube: AABB = tv.screen.global_transform * (tv.screen as MeshInstance3D).get_aabb()
+		t.check("its screen is on its south face, %.2f m up" % tube.get_center().y, tube.get_center().y > 0.5 and tube.get_center().y < 0.9 and tube.get_center().z > tv.tv.global_position.z)
+		await t._press(tv.on_button)
+		t.check("its ON button switches it on", tv.on)
+		await t._press(tv.off_button)
+		t.check("and its OFF button off", not tv.on)
+
+	# A cupboard door and a window seat door, each taken by its knob and swung open.
+	for which: Array in [["cupboard west door 1", _at(0.388, 3.92, 1.0)], ["window seat door 1", _at(1.713, 3.92, 0.295)]]:
+		var door: Hinge = t._holdable(which[0], ROOM)
+		t.check("the %s is on a hinge" % which[0], door != null)
+		if door == null:
+			continue
+		var knob: Vector3 = which[1]
+		await t._go(t.left, knob + Vector3(0, 0, 0.3))
+		await t._go(t.left, knob)
+		await t._grip(t.left, true)
+		t.check("a hand takes the %s by its knob" % which[0], door.holder == t.left)
+		await t._swing(t.left, door, knob, 70)
+		t.check("and it swings open (%.0f degrees)" % rad_to_deg(absf(door.angle())), absf(rad_to_deg(door.angle())) > 50)
+		await t._swing(t.left, door, knob, 0, 70)
+		await t._grip(t.left, false)
+		await t._go(t.left, knob + Vector3(0, 0, 0.3))
+		await t._frames(30)
+		t.check("shut again, it stays shut (%.1f degrees)" % rad_to_deg(door.angle()), absf(door.angle()) < 0.05)
+
+	# The teddy bear is thrown at the bag, from the north.
+	var bear: Carried = t._holdable("Loose teddy bear", ROOM)
+	var swinging: Swinging = t._holdable("Swinging punching bag")
+	t.check("the teddy bear is a loose thing on the carpet", bear != null)
+	if bear and swinging:
+		var struck := []
+		var note := func(by: Node3D, _where: Vector3, _speed: float): struck.append(by)
+		swinging.hit.connect(note)
+		var at: Vector3 = bear.body.global_transform * bear.box.get_center()
+		await t._go(t.right, at + Vector3(0, 0.4, 0))
+		await t._go(t.right, at)
+		await t._grip(t.right, true)
+		t.check("a hand picks the bear up", bear.holder == t.right)
+		var start := _at(3.5, 2.0, 1.1)
+		await t._go(t.right, start + Vector3(0, 0.3, 0), 30)
+		await t._go(t.right, start, 15)
+		await _throw(t, t.right, _at(3.5, 1.5, 1.1))
+		await t._frames(20)
+		t.check("thrown at the bag, the bear strikes it", struck.has(bear.body))
+		swinging.hit.disconnect(note)
+		await t._frames(72 * 6)
+
+
+# Each curtain is cloth, faces into the room, and taken by its hem near the middle of the window
 # it draws aside and stays.
 func _curtains(t: Node) -> void:
 	for side in ["west", "east"]:

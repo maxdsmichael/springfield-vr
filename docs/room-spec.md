@@ -21,6 +21,7 @@ Metres. The origin is the room's **inside south-west corner at floor level**. **
 | `floor_surface` | | What hands and loose objects hear on the floor and its thresholds. Defaults to wood. |
 | `floor_tiles` | | tile size for a chequered floor in `floor` and `floor2` |
 | `floor_joints` | | `{"x": [...], "y": [...], "width": 0.014, "apron": 0.14}`: poured-concrete saw-cut expansion joints in `joint` and an optional south doorway apron in `apron` across a monolithic `floor` slab |
+| `floor_picture` | | a picture laid across the whole floor, its top edge north: a patterned carpet. A file in the room folder, drawn by a script of ours (`tools/draw_rumpus_carpet.py`). Never the game's or the show's own |
 | `openings` | yes | windows, arches and square openings, and doors in them, below |
 | `stairs` | | flights of stairs going up from this room, below |
 | `floor_holes` | | `[[[x, y], [x, y]], ...]`: rectangles left out of the floor, where stairs come up from the room below |

@@ -227,8 +227,8 @@ func _loose_things() -> void:
 
 
 func _tv() -> void:
-	var knob: Knob = _holdable("moving tv knob top")
-	var tv: Node = _behaviour("tv")
+	var knob: Knob = _holdable("moving tv knob top", "tv-room")
+	var tv: Node = _behaviour("tv", "tv-room")
 	await _go(left, knob.part.global_position + Vector3(0.3, 0, 0))
 	await _go(left, knob.part.global_position + Vector3(0.03, 0, 0))
 	await _grip(left, true)
@@ -242,7 +242,7 @@ func _tv() -> void:
 			tv.video.bus == tv.feed.bus and tv.feed.outs.size() == 1 and (tv.seasons.is_empty() or tv.lines[0].text.begins_with("SEASON")))
 
 	# An antenna swung out of its middle spoils the picture, and stays where it is left.
-	var ear: Hinge = _holdable("moving tv antenna north")
+	var ear: Hinge = _holdable("moving tv antenna north", "tv-room")
 	var tip: Vector3 = ear.part.global_transform * (ear.part as MeshInstance3D).mesh.get_aabb().get_center()
 	await _go(left, tip + Vector3(0.3, 0.1, 0))
 	await _go(left, tip)
@@ -459,8 +459,8 @@ func _kitchen_things() -> void:
 	check("tidying makes it whole, back in the rack", not tumbler.broken and tumbler.looks.visible and tumbler.body.global_position.distance_to(rack) < 0.01)
 
 	# Water: the tap runs into the basin, which drains. A glass under it fills, and pours out when tipped.
-	var tap := _behaviour("tap")
-	var spout: Hinge = _holdable("moving spout")   # centered straight-ahead spout: swings left or right across both basins
+	var tap := _behaviour("tap", "kitchen")
+	var spout: Hinge = _holdable("moving spout", "kitchen")   # centered straight-ahead spout: swings left or right across both basins
 	var basin: Vessel = tap.basins[0]
 	var vessel: Vessel = tumbler.looks.find_children("*", "Vessel", false, false)[0]
 	check("a glass upside down in the rack catches nothing", vessel.catches(vessel.global_position + Vector3(0, 0.3, 0)) == -INF)
@@ -983,9 +983,9 @@ func check(what: String, ok: bool) -> void:
 		print("FAILED: ", what)
 
 
-func _behaviour(script_name: String) -> Node:
+func _behaviour(script_name: String, room := "") -> Node:
 	for b: Node in app.house.behaviours:
-		if String(b.name).begins_with(script_name):
+		if String(b.name).begins_with(script_name) and (room == "" or b.get_meta("room").name == room):
 			return b
 	return null
 

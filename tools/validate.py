@@ -362,7 +362,7 @@ def check_room(name: str, models: dict) -> Problems:
         return p
     where = f'rooms/{name}/spec.json'
     check_keys(p, where, spec, {'room', 'size', 'ceiling', 'wall_thickness', 'skirting', 'colours', 'openings', 'props', 'cameras', 'checks'},
-               {'about', 'offset', 'floor_surface', 'floor_tiles', 'floor_joints', 'textures', 'boxes', 'cupboards', 'railings', 'stairs', 'floor_holes', 'outdoors'})
+               {'about', 'offset', 'floor_surface', 'floor_tiles', 'floor_joints', 'floor_picture', 'textures', 'boxes', 'cupboards', 'railings', 'stairs', 'floor_holes', 'outdoors'})
     check_surface(p, where, spec.get('floor_surface', 'wood'))
     p.need(spec.get('room') == name, where, f'"room" must be "{name}", the folder name')
     p.need(is_point(spec.get('size'), 2), where, 'size is [width east-west, depth north-south] in metres')
@@ -475,6 +475,11 @@ def check_room(name: str, models: dict) -> Problems:
     for tex, file in spec.get('textures', {}).items():
         p.need(local_asset(ROOMS / name, file, {'.png', '.jpg', '.jpeg', '.webp'}), where,
                f'texture "{tex}" must be an image file inside its room')
+    if 'floor_picture' in spec:
+        p.need(local_asset(ROOMS / name, spec['floor_picture'], {'.png', '.jpg', '.jpeg', '.webp'}), where,
+               f'floor picture rooms/{name}/{spec["floor_picture"]} is missing')
+        p.need('floor_tiles' not in spec and 'floor_joints' not in spec, where,
+               'a floor has "floor_tiles", "floor_joints" or a "floor_picture", not more than one')
     for key in ('boxes', 'cupboards'):
         for fitted in spec.get(key, []):
             fw = f'{where} {key} "{fitted.get("name")}"'

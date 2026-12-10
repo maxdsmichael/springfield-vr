@@ -7,7 +7,9 @@
 #   "moving tv button left"   ON, a push button that stays in while the set is on
 #   "moving tv button right"  OFF
 #   "moving tv knob volume"   optional: a knob with "turns", for the volume. Clockwise is louder
-# The set faces east in its own frame (+x), and its knobs turn about that axis.
+# The set may face any of the four walls ("rot" 0, 90, 180 or 270 in the spec) and be any size: which way
+# is worked out from where the screen is on it, and how big from its width (the game's set is 0.9 m wide
+# in the TV room, where its readouts were measured). Its knobs turn about the way it faces.
 #
 # How it feels: buttons are pushed with a fingertip; a hand coming near them points its index finger by
 # itself. The knobs are shared Knobs (lib/interact/knob.gd), switched on in the spec: twist one and it
@@ -93,18 +95,28 @@ var _speaker_at: Vector3
 var _set_body: Carried
 var volume_knob: Knob        # null for a set without one
 var remote: RemoteControl    # null when the room has no "tv remote"
-var _is_portable := false    # true for compact tabletop portable CRT sets (< 0.65 m tall)
+var _is_portable := false    # true for compact tabletop portable CRT sets (< 0.38 m tall)
+var front := Vector3.RIGHT   # the way the screen faces, in the world: along x or z
+var _front_local := Vector3.RIGHT
+var set_scale := 1.0         # its size, as a share of the TV room's set
 
 
 func setup(prop: Node3D, main: Node) -> void:
 	app = main
 	tv = prop
-	_set_body = prop.get_meta("carried", null) as Carried
-	if _set_body and (tv is MeshInstance3D and (tv as MeshInstance3D).mesh != null and (tv as MeshInstance3D).mesh.get_aabb().size.y >= 0.65):
+	_set_body = prop.get_meta("carried") as Carried if prop.has_meta("carried") else null
+	if _set_body and (tv is MeshInstance3D and (tv as MeshInstance3D).mesh != null and (tv as MeshInstance3D).mesh.get_aabb().size.y >= 0.45):
 		_set_body.needs_two_hands = true
 	if tv is MeshInstance3D and (tv as MeshInstance3D).mesh != null:
-		_is_portable = (tv as MeshInstance3D).mesh.get_aabb().size.y < 0.65
+		_is_portable = (tv as MeshInstance3D).mesh.get_aabb().size.y < 0.38
 	screen = _part("tv screen")
+	var tube := screen.global_transform * (screen as MeshInstance3D).mesh.get_aabb()
+	var cabinet := tv.global_transform * (tv as MeshInstance3D).mesh.get_aabb()
+	var thin := 0 if tube.size.x < tube.size.z else 2   # the screen is a thin sheet on the front of the cabinet
+	front = Vector3.ZERO
+	front[thin] = signf(tube.get_center()[thin] - cabinet.get_center()[thin])
+	_front_local = (tv.global_basis.inverse() * front).normalized()
+	set_scale = cabinet.size[2 - thin] / 0.9
 	for which: Array in [["season", "moving tv knob top"], ["episode", "moving tv knob bottom"]]:
 		var knob: Knob = _part(which[1]).find_children("*", "Knob", false, false)[0]
 		knob.priority = 1
@@ -135,7 +147,7 @@ func setup(prop: Node3D, main: Node) -> void:
 			if _set_body:
 				antenna.mount_on(_set_body.body)
 	# The speaker grille is under the knobs.
-	_speaker_at = tv.to_local(_part("moving tv knob bottom").global_position) + Vector3(0, -0.06 if _is_portable else -0.17, 0)
+	_speaker_at = tv.to_local(_part("moving tv knob bottom").global_position) + Vector3(0, -0.06 if _is_portable else -0.17 * set_scale, 0)
 	feed = SpeakerFeed.new("TV", [tv.to_global(_speaker_at)], 1.5)
 	add_child(feed)
 	video = VideoStreamPlayer.new()
@@ -200,9 +212,12 @@ func _scan(folder: String) -> void:
 # smooth raised rim covers that join, like the mask around a real tube: a dark band with an ink line
 # along its inner edge. Sizes are shares of the tube's own width and height.
 func _rim() -> void:
-	var tube := (screen as MeshInstance3D).mesh.get_aabb()   # the tube faces +x; its edge is its lowest x
+	var tube := (screen as MeshInstance3D).mesh.get_aabb()   # the tube bulges the way the set faces; its edge is its back
 	var mid := tube.get_center()
-	var half := Vector2(tube.size.z, tube.size.y) / 2.0
+	var thin := 0 if absf(_front_local.x) > absf(_front_local.z) else 2
+	var across := 2 - thin
+	var half := Vector2(tube.size[across], tube.size.y) / 2.0
+	var back := tube.position[thin] if _front_local[thin] > 0.0 else tube.end[thin]
 	# inner edge (across, up), outer edge (across, up), how far in front of the tube's edge, colour
 	var outer_mask_col := Color(0.19, 0.22, 0.25) if _is_portable else Color(0.3, 0.17, 0.36)
 	for band in [[Vector2(0.954, 0.935), Vector2(1.07, 1.10), 0.013, outer_mask_col],
@@ -214,7 +229,10 @@ func _rim() -> void:
 			var round_box := Vector2(signf(cos(t)) * pow(absf(cos(t)), 0.4), signf(sin(t)) * pow(absf(sin(t)), 0.4))
 			for edge: Vector2 in [band[0], band[1]]:
 				var p := round_box * half * edge
-				st.add_vertex(Vector3(tube.position.x + band[2], mid.y + p.y, mid.z + p.x))
+				var at := Vector3(0, mid.y + p.y, 0)
+				at[thin] = back + signf(_front_local[thin]) * band[2] * set_scale
+				at[across] = mid[across] + p.x
+				st.add_vertex(at)
 		var ring := MeshInstance3D.new()
 		ring.mesh = st.commit()
 		var paint := StandardMaterial3D.new()
@@ -439,22 +457,24 @@ func _menu_choices() -> void:
 
 # Two lines on the dark strips of the box that sits on the set: the season, and the episode.
 func _readouts() -> void:
+	var facing := Basis(Vector3.UP, atan2(-_front_local.z, _front_local.x))   # from the east, where they were measured, to the way this set faces
 	if _is_portable:
 		var box := (tv as MeshInstance3D).mesh.get_aabb()
 		var top_y := box.end.y + 0.002
-		for strip in [[top_y + 0.020, 0.015, box.end.x - 0.02, 0.12], [top_y + 0.004, 0.015, box.end.x - 0.02, 0.12]]:
+		var depth_half := absf(_front_local.dot(box.size)) * 0.5
+		for strip in [[top_y + 0.020, 0.015, depth_half - 0.02, 0.12], [top_y + 0.004, 0.015, depth_half - 0.02, 0.12]]:
 			var line := Readout.new(Vector2(strip[3], strip[1]), 12)
 			tv.add_child(line)
-			line.transform = Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(strip[2], strip[0], box.get_center().z))
+			line.transform = Transform3D(facing, Vector3(box.get_center().x, 0.0, box.get_center().z)) * Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(strip[2], strip[0], 0.0))
 			lines.append(line)
 		return
 	# Measured on the game's set, in its own frame: the box's front is turned a little to the south.
 	# The upper strip is a window set 1 cm into the box; the lower one is the face of a raised block. Each
 	# readout lies on that surface itself (0.4 mm proud, so the two don't flicker), not in front of it.
 	for strip in [[0.74875, 0.0251, 0.1658, 0.1915], [0.7071, 0.0296, 0.184, 0.19]]:   # height of its middle, how tall, how far forward, how wide
-		var line := Readout.new(Vector2(strip[3], strip[1]), 12)
+		var line := Readout.new(Vector2(strip[3], strip[1]) * set_scale, 12)
 		tv.add_child(line)
-		line.transform = Transform3D(Basis(Vector3.UP, PI / 2.0 - 0.077), Vector3(strip[2], strip[0], 0.182))
+		line.transform = Transform3D(facing, Vector3.ZERO) * Transform3D(Basis(Vector3.UP, PI / 2.0 - 0.077), Vector3(strip[2], strip[0], 0.182) * set_scale)
 		lines.append(line)
 
 
@@ -478,8 +498,11 @@ func _cord() -> void:
 	socket = plate.get_center() + out * (plate.size[plate.size.min_axis_index()] + PLUG.x) / 2.0 + Vector3(0, 0.02, 0)
 	var set_box := (tv as MeshInstance3D).mesh.get_aabb()
 	var socket_local := tv.to_local(socket)
-	_cord_jack = Vector3(set_box.position.x + 0.022, set_box.position.y + minf(0.22, set_box.size.y * 0.32),
-			clampf(socket_local.z, set_box.position.z + minf(0.12, set_box.size.z * 0.25), set_box.end.z - minf(0.12, set_box.size.z * 0.25)))
+	var across := 2 if absf(_front_local.x) > absf(_front_local.z) else 0   # out of the back of the set, low down, as near the outlet as its width allows
+	_cord_jack = set_box.get_center() - _front_local * (absf(_front_local.dot(set_box.size)) / 2.0 - 0.022)
+	_cord_jack.y = set_box.position.y + minf(0.22 * set_scale, set_box.size.y * 0.32)
+	var margin := minf(0.12 * set_scale, set_box.size[across] * 0.25)
+	_cord_jack[across] = clampf(socket_local[across], set_box.position[across] + margin, set_box.end[across] - margin)
 	cord_from = tv.to_global(_cord_jack)
 
 	var body := RigidBody3D.new()

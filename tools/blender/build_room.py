@@ -1048,11 +1048,16 @@ def link_part(scene, ob, piece: dict, prop: dict, part) -> None:
     lo, hi = bounds([v.co for v in part.vertices])
     centre = (lo + hi) / 2           # the part's own origin is its middle: the axis a knob turns on
     part.transform(Matrix.Translation(-centre))
-    if piece.get('project'):         # lay a picture flat across it, seen from the east: north is right, up is up
+    if piece.get('project'):         # lay a picture flat across it, seen from in front: up is up
         size = hi - lo
+        whole = bounds([v.co for v in ob.data.vertices])
+        thin = 0 if size.x < size.y else 1                                   # the way it faces: out of the prop's middle
+        front = 1.0 if centre[thin] > (whole[0][thin] + whole[1][thin]) / 2 else -1.0
+        across = 1 - thin
+        right = front if thin == 0 else -front                               # facing east, north is right; facing south, east is
         for loop, d in zip(part.loops, part.uv_layers.active.data):
             c = part.vertices[loop.vertex_index].co
-            d.uv = (c.y / size.y + 0.5, c.z / size.z + 0.5)
+            d.uv = (right * c[across] / size[across] + 0.5, c.z / size.z + 0.5)
     if 'colour' in piece and 'shape' not in piece:
         part.materials.clear()
         part.materials.append(flat_material('part ' + piece['name'], piece['colour']))
@@ -1323,7 +1328,19 @@ def floor_mesh(scene, spec: dict, M: dict) -> None:
                 poly.material_index = 0
     else:
         me, _ = flat('floor', cuts(width, holes, 0), cuts(depth, holes, 1), 0, holes)
-        me.materials.append(M['floor'])
+        paint = M['floor']
+        if 'floor_picture' in spec:   # a patterned carpet: one picture across the whole floor, its top edge north
+            paint = paint.copy()      # the stairs' treads keep the plain colour
+            uv = me.uv_layers.new(name='UVMap')
+            for loop in me.loops:
+                c = me.vertices[loop.vertex_index].co
+                uv.data[loop.index].uv = (c.x / width, c.y / depth)
+            picture = paint.node_tree.nodes.new('ShaderNodeTexImage')
+            picture.image = bpy.data.images.load(os.path.join(ROOT, 'rooms', spec['room'], spec['floor_picture']))
+            picture.image.pack()
+            shader = next(n for n in paint.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+            paint.node_tree.links.new(picture.outputs['Color'], shader.inputs['Base Color'])
+        me.materials.append(paint)
     link(scene, 'floor', me, kind='floor')
 
 
@@ -1897,9 +1914,10 @@ def export(scene, out: str, report: dict) -> None:
 
 def render_shots(scene, spec: dict, out: str) -> None:
     """The spec's fixed cameras, for comparing builds. Flat light and ink lines, close to what the app
-    draws. Anything textured is drawn in plain clay, so the shots contain no game art."""
+    draws. Anything textured is drawn in plain clay, so the shots contain no game art. The floor's own
+    picture is ours (docs/room-spec.md, "Redrawn textures"), so it stays."""
     for m in bpy.data.materials:
-        if m.node_tree and any(n.type == 'TEX_IMAGE' for n in m.node_tree.nodes):
+        if m.node_tree and not m.name.startswith('shell ') and any(n.type == 'TEX_IMAGE' for n in m.node_tree.nodes):
             shader = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
             if shader:
                 for name in ('Base Color', 'Alpha'):

@@ -34,6 +34,7 @@ SLICE_NEEDS = {
     'house-time': {'kitchen', 'living-room', 'parents-bedroom'},
     'scorch': {'living-room'},
     'outlines': set(),
+    'back-yard': {'back-yard', 'tv-room', 'kitchen', 'lisas-room', 'barts-room', 'half-bath', 'rumpus-room'},
 }
 
 

@@ -44,6 +44,14 @@ When you have no converted episodes of your own, the TV plays a plain-text Chann
 - The sounds in `godot/sounds/` that aren't recordings: TV static, the phone's tones, the music box and xylophone notes, buzzers and the sounds still waiting for a recording ([docs/sound-gaps.md](docs/sound-gaps.md)), made from scratch by `tools/make_sounds.py` and `tools/sounds/`.
 - `godot/textures/phone_keypad.png`: the phone's keypad, drawn from scratch by `tools/draw_keypad.py`.
 
+## Layout and furnishing references
+
+Work by other people that we studied and built on. None of their files are in this repo; our written notes on them are.
+
+- **Josh Weinstein** (writer and showrunner on the show): his hand-drawn staff floor plan is our canon for which rooms go where ([decision D6](docs/decisions.md)).
+- **TheRealJims**, [Simpsons Mysteries – 742 Evergreen Terrace](https://www.youtube.com/watch?v=PKQ6CmIDV1g) ([youtube.com/@TheRealJims](https://www.youtube.com/@TheRealJims)): their walk through the house's contradictions across the seasons is where we learned which layout questions exist and how to settle them, including the half bath by the rumpus room off the kitchen hallway and the basement stairs at the end of that hallway, and every version of the rumpus room. Notes: [docs/references/therealjims-742.md](docs/references/therealjims-742.md).
+- **Flavia Romaro**, [The Simpsons 3D House Tour](https://www.youtube.com/watch?v=VFC-RYqhno8) ([youtube.com/@flaviaromaro](https://www.youtube.com/@flaviaromaro)): their 3D model of the house is a reference for which room joins which and what furniture sits where. Notes: [docs/references/flavia-romaro-tour.md](docs/references/flavia-romaro-tour.md).
+
 ## Not in this repo: you supply these
 
 - Game files from your own copy of *The Simpsons Game* (2007). See [docs/game-files.md](docs/game-files.md).

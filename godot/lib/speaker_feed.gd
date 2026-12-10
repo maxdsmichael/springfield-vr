@@ -25,11 +25,14 @@ var _spots: Array
 func _init(feed_name: String, spots: Array, reach := 3.0) -> void:
 	name = feed_name
 	_spots = spots
-	bus = feed_name + " in"
-	out_bus = feed_name + " out"
-	for b in [bus, out_bus]:
-		AudioServer.add_bus()
-		AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
+	var in_idx := AudioServer.bus_count
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(in_idx, feed_name + " in")
+	bus = AudioServer.get_bus_name(in_idx)   # keeps Godot's disambiguated name when a second room also has a TV
+	var out_idx := AudioServer.bus_count
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(out_idx, feed_name + " out")
+	out_bus = AudioServer.get_bus_name(out_idx)
 	var i := AudioServer.get_bus_index(bus)
 	AudioServer.add_bus_effect(i, _capture)
 	var hush := AudioEffectAmplify.new()   # after the copy is taken, nothing goes on to your ears from here

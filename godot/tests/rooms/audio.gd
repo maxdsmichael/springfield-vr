@@ -302,7 +302,7 @@ func _partition() -> void:
 
 # The TV turned down is barely heard, if at all, in Lisa's room over it; turned right up, a murmur.
 func _tv() -> void:
-	var tv: Node = t._behaviour("tv")
+	var tv: Node = t._behaviour("tv", "tv-room")
 	var knob: Knob = tv.volume_knob
 	t.check("the TV has a volume knob", knob != null)
 	if knob == null:
