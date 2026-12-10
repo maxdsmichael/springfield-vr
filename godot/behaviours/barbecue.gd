@@ -14,9 +14,30 @@
 #     ceiling-hugging rolling fireball + warm orange garage flash if set off with the door shut).
 extends Node3D
 
-const COALS_LOCAL := Vector3(0.059, 0.562, 0.168)
 const FIREBALL_THRESHOLD := 0.18   # litres of lighter fluid needed for the giant Homer mushroom cloud
 const MAX_SOAK := 0.65
+
+const WET_SHEEN_SHADER := """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
+uniform float soak : hint_range(0.0, 1.0) = 0.0;
+
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p);
+	float wob = 0.06 * sin(atan(p.y, p.x) * 5.0 + TIME * 1.8) + 0.04 * cos(r * 14.0 - TIME * 2.6);
+	float edge = clamp(soak * 0.96 + wob * soak, 0.08, 1.0);
+	if (r > edge) {
+		discard;
+	}
+	float rim = smoothstep(edge - 0.12, edge - 0.02, r);
+	float glint = smoothstep(0.62, 0.96, sin(p.x * 16.0 - p.y * 12.0 + TIME * 3.2) * 0.5 + 0.5);
+	vec3 base = mix(vec3(0.72, 0.84, 0.95), vec3(1.0, 0.95, 0.78), glint);
+	base = mix(base, vec3(0.10, 0.14, 0.18), rim * 0.78);
+	ALBEDO = base;
+	ALPHA = clamp((0.28 + 0.34 * glint + 0.36 * rim) * smoothstep(0.0, 0.14, soak), 0.0, 0.84);
+}
+"""
 
 var app: Node
 var prop: MeshInstance3D
@@ -25,20 +46,30 @@ var fluid_litres := 0.0
 var lit := false
 var fireball_count := 0
 
+var _coals_local := Vector3(0.0, 0.562, 0.0)
 var _coals_root: Node3D
 var _coal_mat: StandardMaterial3D
-var _flame_tongues: Array[MeshInstance3D] = []
+var _ash_dust_mat: StandardMaterial3D
+var _wet_sheen: MeshInstance3D
+var _wet_sheen_mat: ShaderMaterial
+var _flame_tongues: Array[Node3D] = []
 var _crackle_loop: AudioStreamPlayer3D
 var _flicker_t := 0.0
 var _smoke_cd := 0.0
 var _vapour_cd := 0.0
 var _glow_fade := 0.0
+var _burn_heat := 0.0
 
 
 func setup(p: Node3D, main: Node) -> void:
 	app = main
 	prop = p as MeshInstance3D
 	add_to_group(Fire.GROUP)
+
+	if prop != null and prop.mesh != null:
+		var bowl_xz := Carried.kettle_bowl_center(prop.mesh)
+		_coals_local = Vector3(bowl_xz.x, 0.562, bowl_xz.y)
+		Carried.add_seat(prop, Vector3(bowl_xz.x, 0.805, bowl_xz.y), 0.25)
 
 	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
 		if h is Carried and (h as Carried).looks == prop:
@@ -61,69 +92,276 @@ func _build_charcoal_bed() -> void:
 	_coals_root = Node3D.new()
 	_coals_root.name = "CharcoalBed"
 	prop.add_child(_coals_root)
-	_coals_root.position = COALS_LOCAL
+	_coals_root.position = _coals_local
 
-	_coal_mat = StandardMaterial3D.new()
-	_coal_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_coal_mat.albedo_color = Color(0.18, 0.17, 0.19)
-
-	# Dark ash grate disc + 14 cel briquettes:
+	# 1. Dark soot floor pan beneath the charcoal grate:
 	var ash := MeshInstance3D.new()
+	ash.name = "AshBed"
 	var ash_cyl := CylinderMesh.new()
-	ash_cyl.top_radius = 0.27
-	ash_cyl.bottom_radius = 0.25
-	ash_cyl.height = 0.018
-	ash_cyl.radial_segments = 14
+	ash_cyl.top_radius = 0.295
+	ash_cyl.bottom_radius = 0.270
+	ash_cyl.height = 0.016
+	ash_cyl.radial_segments = 22
 	ash.mesh = ash_cyl
+	ash.position = Vector3(0.0, -0.010, 0.0)
 	var ash_mat := StandardMaterial3D.new()
-	ash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ash_mat.albedo_color = Color(0.13, 0.12, 0.14)
+	ash_mat.albedo_color = Color(0.14, 0.13, 0.15)
+	ash_mat.roughness = 0.98
 	ash.material_override = ash_mat
 	_coals_root.add_child(ash)
 
-	var briq_mesh := BoxMesh.new()
-	briq_mesh.size = Vector3(0.062, 0.032, 0.056)
-	var offsets := [
-		Vector3(0.00, 0.018, 0.00),
-		Vector3(0.08, 0.016, 0.02), Vector3(-0.08, 0.017, -0.02),
-		Vector3(0.02, 0.016, 0.09), Vector3(-0.03, 0.017, -0.09),
-		Vector3(0.14, 0.014, -0.07), Vector3(-0.14, 0.014, 0.07),
-		Vector3(0.13, 0.014, 0.10), Vector3(-0.12, 0.015, -0.11),
-		Vector3(0.05, 0.030, -0.04), Vector3(-0.05, 0.029, 0.04),
-		Vector3(0.18, 0.012, 0.01), Vector3(-0.18, 0.012, -0.01),
-		Vector3(0.00, 0.013, 0.17),
-	]
-	for i in offsets.size():
-		var b := MeshInstance3D.new()
-		b.mesh = briq_mesh
-		b.material_override = _coal_mat
-		b.position = offsets[i]
-		b.rotation = Vector3(sin(float(i) * 1.7) * 0.18, float(i) * 0.65, cos(float(i) * 1.3) * 0.16)
-		_coals_root.add_child(b)
+	# 2. Steel wire charcoal grate (single combined ArrayMesh -> 1 draw call + crisp cel outline):
+	var grate := MeshInstance3D.new()
+	grate.name = "CharcoalGrate"
+	grate.mesh = _make_wire_grate_mesh(0.292, 0.0045)
+	grate.position = Vector3(0.0, 0.002, 0.0)
+	var grate_mat := StandardMaterial3D.new()
+	grate_mat.albedo_color = Color(0.38, 0.41, 0.44)
+	grate_mat.roughness = 0.65
+	grate.material_override = grate_mat
+	_coals_root.add_child(grate)
 
-	# 6 cel cooking flame tongues (hidden until lit):
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.004
-	cone.bottom_radius = 0.042
-	cone.height = 0.16
-	cone.radial_segments = 7
-	var flame_mat := StandardMaterial3D.new()
-	flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	flame_mat.albedo_color = Color(1.0, 0.56, 0.12)
-	for i in 6:
+	# 3. 24 sculpted pillowed superellipsoid charcoal briquettes mounded in an organic pyramid
+	#    (combined into 1 two-surface ArrayMesh -> 1 mesh + 1 cel-outlined InkHull for Quest 3 >= 72 Hz!):
+	_coal_mat = StandardMaterial3D.new()
+	_coal_mat.albedo_color = Color(0.19, 0.18, 0.21)
+	_coal_mat.roughness = 0.92
+
+	_ash_dust_mat = StandardMaterial3D.new()
+	_ash_dust_mat.albedo_color = Color(0.46, 0.45, 0.48)
+	_ash_dust_mat.roughness = 0.96
+
+	var offsets: Array[Vector3] = [
+		# Bottom ring (outer circle on the wire grate)
+		Vector3( 0.195, 0.016,  0.015), Vector3(-0.192, 0.016, -0.020),
+		Vector3( 0.020, 0.016,  0.192), Vector3(-0.025, 0.016, -0.190),
+		Vector3( 0.142, 0.017,  0.132), Vector3(-0.140, 0.016,  0.135),
+		Vector3( 0.138, 0.016, -0.136), Vector3(-0.136, 0.017, -0.138),
+		Vector3( 0.182, 0.016, -0.072), Vector3(-0.178, 0.016,  0.074),
+		# Mid ring (nestled inward & slightly tilted)
+		Vector3( 0.095, 0.022,  0.028), Vector3(-0.096, 0.022, -0.026),
+		Vector3( 0.026, 0.022,  0.098), Vector3(-0.030, 0.022, -0.095),
+		Vector3( 0.078, 0.023, -0.076), Vector3(-0.076, 0.023,  0.078),
+		Vector3( 0.082, 0.021,  0.084), Vector3(-0.082, 0.021, -0.080),
+		# Upper mounded crown briquettes
+		Vector3( 0.000, 0.026,  0.000),
+		Vector3( 0.052, 0.038, -0.018), Vector3(-0.050, 0.037,  0.022),
+		Vector3( 0.014, 0.039,  0.050), Vector3(-0.016, 0.038, -0.048),
+		Vector3( 0.004, 0.049,  0.002),
+	]
+	var coals_mi := MeshInstance3D.new()
+	coals_mi.name = "PillowedBriquettes"
+	var coals_mesh := _make_briquette_mound_mesh(offsets)
+	coals_mesh.surface_set_material(0, _coal_mat)
+	if coals_mesh.get_surface_count() > 1:
+		coals_mesh.surface_set_material(1, _ash_dust_mat)
+	coals_mi.mesh = coals_mesh
+	_coals_root.add_child(coals_mi)
+
+	# 4. Glistening wet lighter-fluid sheen pool across the coals (visible as soon as fluid is squirted!):
+	_wet_sheen = MeshInstance3D.new()
+	_wet_sheen.name = "FluidSheen"
+	_wet_sheen.set_meta("no_ink", true)
+	var sheen_quad := PlaneMesh.new()
+	sheen_quad.size = Vector2(0.46, 0.46)
+	_wet_sheen.mesh = sheen_quad
+	_wet_sheen.position = Vector3(0.0, 0.026, 0.0)
+	_wet_sheen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sh := Shader.new()
+	sh.code = WET_SHEEN_SHADER
+	_wet_sheen_mat = ShaderMaterial.new()
+	_wet_sheen_mat.shader = sh
+	_wet_sheen.material_override = _wet_sheen_mat
+	_wet_sheen.visible = false
+	_coals_root.add_child(_wet_sheen)
+
+	# 5. Seven two-layer sculpted Simpsons cartoon flame tongues (outer vibrant orange + inner bright yellow):
+	var tongue_mesh := _make_flame_tongue_mesh()
+	var outer_mat := StandardMaterial3D.new()
+	outer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	outer_mat.albedo_color = Color(1.0, 0.50, 0.10)
+	var inner_mat := StandardMaterial3D.new()
+	inner_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	inner_mat.albedo_color = Color(1.0, 0.90, 0.24)
+	for i in 7:
 		var ang := TAU * float(i) / 6.0
-		var r := 0.09 if i < 5 else 0.0
-		var fl := MeshInstance3D.new()
-		fl.mesh = cone
-		fl.material_override = flame_mat
-		fl.position = Vector3(cos(ang) * r, 0.08, sin(ang) * r)
-		fl.visible = false
-		_coals_root.add_child(fl)
-		_flame_tongues.append(fl)
+		var r := 0.095 if i < 6 else 0.0
+		var holder := Node3D.new()
+		holder.position = Vector3(cos(ang) * r, 0.036, sin(ang) * r)
+		holder.visible = false
+		_coals_root.add_child(holder)
+
+		var outer_fl := MeshInstance3D.new()
+		outer_fl.set_meta("no_ink", true)
+		outer_fl.mesh = tongue_mesh
+		outer_fl.material_override = outer_mat
+		outer_fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(outer_fl)
+
+		var inner_fl := MeshInstance3D.new()
+		inner_fl.set_meta("no_ink", true)
+		inner_fl.mesh = tongue_mesh
+		inner_fl.material_override = inner_mat
+		inner_fl.scale = Vector3(0.56, 0.62, 0.56)
+		inner_fl.position = Vector3(0.0, 0.004, 0.0)
+		inner_fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(inner_fl)
+
+		_flame_tongues.append(holder)
+
+
+static func _append_tube_segment(st: SurfaceTool, a: Vector3, b: Vector3, rad: float, sides := 6) -> void:
+	var dir := b - a
+	var len_ab := dir.length()
+	if len_ab < 0.0005:
+		return
+	var t := dir / len_ab
+	var ref := Vector3.UP if absf(t.y) < 0.9 else Vector3.RIGHT
+	var u := t.cross(ref).normalized()
+	var v := t.cross(u).normalized()
+	for s in sides:
+		var a0 := TAU * float(s) / float(sides)
+		var a1 := TAU * float(s + 1) / float(sides)
+		var n0 := u * cos(a0) + v * sin(a0)
+		var n1 := u * cos(a1) + v * sin(a1)
+		var p00 := a + n0 * rad
+		var p01 := a + n1 * rad
+		var p10 := b + n0 * rad
+		var p11 := b + n1 * rad
+		st.set_normal(n0); st.add_vertex(p00)
+		st.set_normal(n1); st.add_vertex(p01)
+		st.set_normal(n1); st.add_vertex(p11)
+		st.set_normal(n0); st.add_vertex(p00)
+		st.set_normal(n1); st.add_vertex(p11)
+		st.set_normal(n0); st.add_vertex(p10)
+
+
+static func _make_wire_grate_mesh(radius: float, wire_r: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 24
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		_append_tube_segment(st, Vector3(cos(a0) * radius, 0.0, sin(a0) * radius),
+			Vector3(cos(a1) * radius, 0.0, sin(a1) * radius), wire_r, 6)
+	for k in range(-3, 4):
+		var z := float(k) * (radius * 0.25)
+		var x_half := sqrt(maxf(0.0, radius * radius - z * z)) - wire_r * 0.5
+		if x_half > 0.03:
+			_append_tube_segment(st, Vector3(-x_half, 0.0, z), Vector3(x_half, 0.0, z), wire_r * 0.82, 6)
+	return st.commit()
+
+
+static func _briquette_point(theta: float, phi: float, sx: float, sy: float, sz: float) -> Vector3:
+	# Superellipsoid pillowed charcoal briquette (square rounded plan + plump cushion dome + subtle top twin-groove):
+	var cp := cos(phi)
+	var sp := sin(phi)
+	var ct := cos(theta)
+	var st_v := sin(theta)
+	var px := signf(ct) * pow(absf(ct), 0.68) * pow(maxf(absf(cp), 0.0001), 0.76) * sx
+	var pz := signf(st_v) * pow(absf(st_v), 0.68) * pow(maxf(absf(cp), 0.0001), 0.76) * sz
+	var py := signf(sp) * pow(absf(sp), 0.80) * sy
+	if sp > 0.25:
+		var groove := exp(-pow((absf(px) - sx * 0.34) / maxf(sx * 0.16, 0.001), 2.0))
+		py -= sy * 0.13 * groove * ((sp - 0.25) / 0.75)
+	return Vector3(px, py, pz)
+
+
+static func _make_briquette_mound_mesh(offsets: Array[Vector3]) -> ArrayMesh:
+	var st_coal := SurfaceTool.new()
+	st_coal.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_ash := SurfaceTool.new()
+	st_ash.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var u_segs := 12
+	var v_segs := 7
+	for idx in offsets.size():
+		var scale_jit := 0.92 + 0.15 * absf(sin(float(idx) * 2.17))
+		var sx := 0.031 * scale_jit
+		var sy := 0.017 * (0.94 + 0.12 * cos(float(idx) * 1.43))
+		var sz := 0.029 * scale_jit
+		var rot := Basis.from_euler(Vector3(
+			sin(float(idx) * 1.71) * 0.24,
+			float(idx) * 0.83,
+			cos(float(idx) * 1.37) * 0.22
+		))
+		var pos := offsets[idx]
+		var grid: Array = []
+		var norms: Array = []
+		for iv in range(v_segs + 1):
+			var phi := -PI * 0.5 + PI * float(iv) / float(v_segs)
+			var row_p: Array[Vector3] = []
+			var row_n: Array[Vector3] = []
+			for iu in range(u_segs):
+				var theta := TAU * float(iu) / float(u_segs)
+				var lp := _briquette_point(theta, phi, sx, sy, sz)
+				var ln := Vector3(lp.x / (sx * sx), lp.y / (sy * sy), lp.z / (sz * sz)).normalized()
+				row_p.append(pos + rot * lp)
+				row_n.append((rot * ln).normalized())
+			grid.append(row_p)
+			norms.append(row_n)
+		var has_ash_cap := (idx % 3 == 0)
+		for iv in range(v_segs):
+			var top_cap := has_ash_cap and (iv >= v_segs - 2)
+			var dst := st_ash if top_cap else st_coal
+			var r0: Array[Vector3] = grid[iv]
+			var r1: Array[Vector3] = grid[iv + 1]
+			var n0: Array[Vector3] = norms[iv]
+			var n1: Array[Vector3] = norms[iv + 1]
+			for iu in range(u_segs):
+				var iun := (iu + 1) % u_segs
+				dst.set_normal(n0[iu]); dst.add_vertex(r0[iu])
+				dst.set_normal(n0[iun]); dst.add_vertex(r0[iun])
+				dst.set_normal(n1[iun]); dst.add_vertex(r1[iun])
+				dst.set_normal(n0[iu]); dst.add_vertex(r0[iu])
+				dst.set_normal(n1[iun]); dst.add_vertex(r1[iun])
+				dst.set_normal(n1[iu]); dst.add_vertex(r1[iu])
+	var mesh := st_coal.commit()
+	st_ash.commit(mesh)
+	return mesh
+
+
+static func _make_flame_tongue_mesh() -> ArrayMesh:
+	# Smooth sculpted cartoon teardrop flame tongue (base at y = 0, curved tip at y = 0.165 m):
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var prof := [
+		Vector2(0.008, 0.000),
+		Vector2(0.036, 0.022),
+		Vector2(0.040, 0.052),
+		Vector2(0.030, 0.090),
+		Vector2(0.017, 0.128),
+		Vector2(0.006, 0.154),
+		Vector2(0.0005, 0.168),
+	]
+	var sides := 9
+	var rings: Array = []
+	for k in prof.size():
+		var r: float = prof[k].x
+		var y: float = prof[k].y
+		var bend_x := 0.007 * sin(y * 22.0)
+		var ring: Array[Vector3] = []
+		for s in sides:
+			var a := TAU * float(s) / float(sides)
+			ring.append(Vector3(bend_x + cos(a) * r, y, sin(a) * r * 0.82))
+		rings.append(ring)
+	for k in range(prof.size() - 1):
+		var r0: Array[Vector3] = rings[k]
+		var r1: Array[Vector3] = rings[k + 1]
+		for s in sides:
+			var sn := (s + 1) % sides
+			st.add_vertex(r0[s])
+			st.add_vertex(r1[sn])
+			st.add_vertex(r0[sn])
+			st.add_vertex(r0[s])
+			st.add_vertex(r1[s])
+			st.add_vertex(r1[sn])
+	st.generate_normals()
+	return st.commit()
 
 
 func coals_world() -> Vector3:
-	return prop.to_global(COALS_LOCAL) if prop != null else global_position
+	return prop.to_global(_coals_local) if prop != null else global_position
 
 
 func flame_points() -> Array[Vector3]:
@@ -143,7 +381,8 @@ func add_lighter_fluid(amount: float) -> void:
 			ignite()
 		else:
 			fluid_litres = maxf(0.0, fluid_litres - amount * 0.8)
-			Sounds.play("stove_ignite", coals_world(), -3.0, 0.92)
+			Sounds.play("fluid_ignite", coals_world(), -0.5, randf_range(0.95, 1.06))
+			Sounds.play("fireball_boom", coals_world(), -14.5, 1.72)
 			Fire.spawn_puff(self, coals_world() + Vector3(0.0, 0.14, 0.0), Color(1.0, 0.58, 0.12), 0.16, 1.05, 0.65, true)
 	else:
 		_update_coal_colour()
@@ -155,10 +394,28 @@ func _update_coal_colour() -> void:
 		return
 	if lit:
 		var pulse := 0.5 + 0.5 * sin(_flicker_t * 3.1)
-		_coal_mat.albedo_color = Color(0.74, 0.20, 0.06).lerp(Color(1.0, 0.44, 0.10), pulse)
+		var ember_col := Color(0.76, 0.20, 0.06).lerp(Color(1.0, 0.48, 0.10), pulse)
+		_coal_mat.albedo_color = Color(0.28, 0.12, 0.08).lerp(ember_col, 0.72)
+		_coal_mat.roughness = 0.85
+		_coal_mat.emission_enabled = true
+		_coal_mat.emission = ember_col * lerpf(0.65, 1.15, pulse)
+		if _ash_dust_mat != null:
+			_ash_dust_mat.albedo_color = Color(0.66, 0.62, 0.58)
+			_ash_dust_mat.emission_enabled = true
+			_ash_dust_mat.emission = Color(0.52, 0.18, 0.04) * pulse
+		if _wet_sheen != null:
+			_wet_sheen.visible = false
 	else:
+		_coal_mat.emission_enabled = false
 		var wet := clampf(fluid_litres / FIREBALL_THRESHOLD, 0.0, 1.0)
-		_coal_mat.albedo_color = Color(0.18, 0.17, 0.19).lerp(Color(0.07, 0.08, 0.10), wet)
+		_coal_mat.albedo_color = Color(0.19, 0.18, 0.21).lerp(Color(0.06, 0.07, 0.09), wet)
+		_coal_mat.roughness = lerpf(0.92, 0.18, wet)
+		if _ash_dust_mat != null:
+			_ash_dust_mat.emission_enabled = false
+			_ash_dust_mat.albedo_color = Color(0.46, 0.45, 0.48).lerp(Color(0.16, 0.17, 0.20), wet)
+		if _wet_sheen != null and _wet_sheen_mat != null:
+			_wet_sheen.visible = fluid_litres > 0.004
+			_wet_sheen_mat.set_shader_parameter("soak", clampf(fluid_litres / (FIREBALL_THRESHOLD * 1.15), 0.0, 1.0))
 
 
 func _is_outdoors_or_vented() -> Dictionary:
@@ -192,6 +449,7 @@ func ignite() -> void:
 	var c := coals_world()
 	var soaked := fluid_litres >= FIREBALL_THRESHOLD
 	lit = true
+	_burn_heat = 1.0
 	for fl in _flame_tongues:
 		fl.visible = true
 	_crackle_loop.global_position = c
@@ -204,8 +462,10 @@ func ignite() -> void:
 		fireball_count += 1
 		_unleash_homer_fireball(c, fuel)
 	else:
+		var had_fluid := fluid_litres > 0.002
 		fluid_litres = 0.0
-		Sounds.play("stove_ignite", c, -2.5, 0.88)
+		Sounds.play("fluid_ignite", c, 0.0 if had_fluid else -2.5, randf_range(0.96, 1.04))
+		Sounds.play("fireball_boom", c, -13.0, 1.58)
 		for k in 3:
 			Fire.spawn_puff(self, c + Vector3(randf_range(-0.08, 0.08), 0.12 + k * 0.08, randf_range(-0.08, 0.08)),
 				Color(1.0, 0.56, 0.14), 0.13, 0.85, 0.65, true)
@@ -221,7 +481,8 @@ func _unleash_homer_fireball(origin: Vector3, fuel: float) -> void:
 	var max_h: float = 3.80 if bool(env.rolled_outside) else (3.55 if outdoors else minf(float(env.ceiling_clear), 1.68))
 	var scale_boost := clampf(fuel / FIREBALL_THRESHOLD, 1.0, 1.45)
 
-	# Deep bass explosion + turbulent roar (strictly zero smoke alarm!):
+	# Volatile lighter-fluid ignition flash transient + deep bass explosion & turbulent roar (strictly zero smoke alarm!):
+	Sounds.play("fluid_ignite", origin, 1.0, 0.92)
 	Sounds.play("fireball_boom", origin, 0.0, randf_range(0.95, 1.03))
 
 	# Sky & house lighting flash!
@@ -301,7 +562,7 @@ func _physics_process(dt: float) -> void:
 
 	for i in _flame_tongues.size():
 		var fl := _flame_tongues[i]
-		var s := 0.85 + 0.30 * sin(_flicker_t * 2.2 + float(i) * 1.3)
+		var s := (0.85 + 0.30 * sin(_flicker_t * 2.2 + float(i) * 1.3)) * clampf(_burn_heat, 0.22, 1.0)
 		fl.scale = Vector3(0.9 + 0.15 * cos(_flicker_t + i), s, 0.9 + 0.15 * sin(_flicker_t + i))
 
 	if _glow_fade > 0.0:
@@ -336,8 +597,37 @@ func _physics_process(dt: float) -> void:
 						break
 
 
+func douse_at(at: Vector3, radius: float, litres: float) -> bool:
+	var c := coals_world()
+	if Vector2(at.x - c.x, at.z - c.z).length() > radius + 0.30 or absf(at.y - c.y) > radius + 0.34:
+		return false
+	if not lit:
+		if fluid_litres > 0.0:
+			fluid_litres = maxf(0.0, fluid_litres - litres * 1.6)
+			_update_coal_colour()
+		return false
+	_burn_heat = maxf(0.0, _burn_heat - litres * 18.0)
+	Fire.spawn_steam_burst(self, c + Vector3(0.0, 0.12, 0.0), clampf(litres * 22.0, 0.45, 1.0))
+	if _burn_heat > 0.001:
+		return false
+	lit = false
+	_burn_heat = 0.0
+	fluid_litres = 0.0
+	_glow_fade = 0.0
+	for fl in _flame_tongues:
+		fl.visible = false
+	if _crackle_loop != null:
+		_crackle_loop.stop()
+	_update_coal_colour()
+	_refresh_room_glow(0.0)
+	Fire.spawn_steam_burst(self, c + Vector3(0.0, 0.16, 0.0), 1.0)
+	set_physics_process(false)
+	return true
+
+
 func tidy() -> void:
 	lit = false
+	_burn_heat = 0.0
 	fluid_litres = 0.0
 	_glow_fade = 0.0
 	for fl in _flame_tongues:

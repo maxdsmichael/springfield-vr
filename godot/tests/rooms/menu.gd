@@ -114,8 +114,8 @@ func _doors() -> void:
 	var named := doorways.doors.map(func(d: Door) -> String: return String(d.part.name))
 	var closets := ["moving broom closet door", "moving linen closet door west", "moving linen closet door east"]
 	var front: Door = t._holdable("front door", "front-hall")
-	t.check("9 doors stand in doorways, the basement door among them, and no closet's, nor the front door (%s)" % [named],
-			doorways.doors.size() == 9 and "moving basement door" in named and not closets.any(func(c: String) -> bool: return c in named) and front != null and not front in doorways.doors)
+	t.check("10 doors stand in doorways, the basement door among them, and no closet's, nor the front door (%s)" % [named],
+			doorways.doors.size() == 10 and "moving basement door" in named and not closets.any(func(c: String) -> bool: return c in named) and front != null and not front in doorways.doors)
 	var bathroom: Door = t._holdable("upstairs hall door", "bathroom")
 	bathroom.lock.turn_to(bathroom.lock.high)
 	t.check("the bathroom door starts locked", bathroom.locked())

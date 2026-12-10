@@ -469,7 +469,7 @@ class HouseLayout(unittest.TestCase):
         self.assertAlmostEqual(-low[2], -5.24)
         self.assertAlmostEqual(-high[2], -5.36)
         self.assertEqual(sum(1 for w in layout['windows'] if w['room'] == 'living-room'), 2)
-        self.assertEqual(list(layout['yards']), ['front-porch'])   # the one outdoor room: its ground, where the slab is opened
+        self.assertEqual(list(layout['yards']), ['front-porch', 'back-yard'])   # the outdoor rooms: their ground, where the slab is opened
         (yx0, yfloor, yz0), (yx1, _, yz1) = layout['yards']['front-porch']
         (vx0, vfloor, vz0), (vx1, _, vz1) = layout['rooms']['front-porch']   # its box: wherever an eye can be
         self.assertEqual((yfloor, vfloor), (-0.34, -0.34))

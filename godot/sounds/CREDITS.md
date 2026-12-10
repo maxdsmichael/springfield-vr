@@ -148,6 +148,9 @@ These edits use Freesound's high-quality previews. Each cue is trimmed, mixed to
 | `knock_ceramic_1.ogg`, `knock_ceramic_2.ogg`, `knock_ceramic_3.ogg` | [Tapping of nails on ceramic cup](https://freesound.org/people/Penny_1527/sounds/849319/) by Penny_1527 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `knock_plastic_1.ogg`, `knock_plastic_2.ogg` | [PLASTIC_TAPPING_44100](https://freesound.org/people/stevielematt/sounds/707823/) by stevielematt | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `knock_plastic_3.ogg` | [Plastic Container Tap](https://freesound.org/people/Foxfire-/sounds/844254/) by Foxfire- | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `fluid_ignite.ogg` | [lighterfluid02.wav](https://freesound.org/people/edwin_p_manchester/sounds/2016/) by edwin_p_manchester | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `fluid_squirt_1.ogg`, `fluid_squirt_2.ogg`, `fluid_squirt_3.ogg`, `fluid_squirt_loop.wav`, `fluid_glug_1.ogg`, `fluid_glug_2.ogg` | [Water Squirt Single Long.mp3](https://freesound.org/people/belanhud/sounds/537919/) by belanhud | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `fluid_empty_1.ogg`, `fluid_empty_2.ogg`, `fluid_empty_3.ogg`, `fluid_empty_4.ogg` | [Squeezy Sniffy Bottle](https://freesound.org/people/jhumbucker/sounds/193819/) by jhumbucker | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
 The same [edit script](../../tools/sounds/recordings/house_foley.py) mixes the following credited CC0 recordings. It retains their recorded pitches.
 

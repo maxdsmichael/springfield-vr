@@ -27,6 +27,7 @@ var _crackle: AudioStreamPlayer3D
 var _flicker_t := 0.0
 var _smoke_cd := 0.0
 var _poke_cd := 0.0
+var _burn_heat := 0.0
 
 
 func setup(p: Node3D, main: Node) -> void:
@@ -116,7 +117,8 @@ func flame_points() -> Array[Vector3]:
 func add_lighter_fluid(amount: float) -> void:
 	fluid_litres = clampf(fluid_litres + amount, 0.0, 0.40)
 	if lit:
-		Sounds.play("stove_ignite", coals_world(), -3.5, 0.94)
+		Sounds.play("fluid_ignite", coals_world(), -1.0, randf_range(0.95, 1.06))
+		Sounds.play("fireball_boom", coals_world(), -15.5, 1.72)
 		Fire.spawn_puff(self, coals_world() + Vector3(0.04, 0.18, 0.0), Color(1.0, 0.58, 0.12), 0.14, 0.85, 0.55, true)
 		fluid_litres = 0.0
 
@@ -125,10 +127,12 @@ func ignite() -> void:
 	if lit or fluid_litres < IGNITION_FUEL:
 		return
 	lit = true
+	_burn_heat = 1.0
 	fluid_litres = 0.0
 	for fl in _flames:
 		fl.visible = true
-	Sounds.play("stove_ignite", coals_world(), -4.0, 0.92)
+	Sounds.play("fluid_ignite", coals_world(), -1.0, randf_range(0.95, 1.04))
+	Sounds.play("fireball_boom", coals_world(), -14.5, 1.62)
 	if not _crackle.playing:
 		_crackle.play()
 	_update_glow()
@@ -152,7 +156,7 @@ func _physics_process(dt: float) -> void:
 	_log_mat.albedo_color = Color(0.36, 0.18, 0.09).lerp(Color(0.68, 0.25, 0.08), 0.5 + 0.5 * sin(_flicker_t * 2.1))
 	for i in _flames.size():
 		var fl := _flames[i]
-		fl.scale = Vector3(0.9, 0.82 + 0.34 * sin(_flicker_t * 2.4 + float(i) * 1.4), 0.9)
+		fl.scale = Vector3(0.9, (0.82 + 0.34 * sin(_flicker_t * 2.4 + float(i) * 1.4)) * clampf(_burn_heat, 0.22, 1.0), 0.9)
 	_update_glow()
 
 	_smoke_cd -= dt
@@ -180,8 +184,34 @@ func _physics_process(dt: float) -> void:
 				app.player.singe_hand(hand, dt, 1.0)
 
 
+func douse_at(at: Vector3, radius: float, litres: float) -> bool:
+	var c := coals_world()
+	if Vector2(at.x - c.x, at.z - c.z).length() > radius + 0.28 or absf(at.y - c.y) > radius + 0.32:
+		return false
+	if not lit:
+		fluid_litres = maxf(0.0, fluid_litres - litres * 1.6)
+		return false
+	_burn_heat = maxf(0.0, _burn_heat - litres * 18.0)
+	Fire.spawn_steam_burst(self, c + Vector3(0.04, 0.14, 0.0), clampf(litres * 22.0, 0.45, 1.0))
+	if _burn_heat > 0.001:
+		return false
+	lit = false
+	_burn_heat = 0.0
+	fluid_litres = 0.0
+	for fl in _flames:
+		fl.visible = false
+	if _crackle != null:
+		_crackle.stop()
+	if _log_mat != null:
+		_log_mat.albedo_color = Color(0.24, 0.16, 0.10)
+	_update_glow()
+	Fire.spawn_steam_burst(self, c + Vector3(0.04, 0.18, 0.0), 0.95)
+	return true
+
+
 func tidy() -> void:
 	lit = false
+	_burn_heat = 0.0
 	fluid_litres = 0.0
 	for fl in _flames:
 		fl.visible = false

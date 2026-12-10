@@ -723,7 +723,7 @@ func _room_view() -> void:
 	_occlusion_opening()
 	var view: RoomView = app.house.view
 	var at := func(x: float, y: float, z: float) -> Vector3: return Vector3(x, z, -y)
-	check("the house knows its rooms and the openings between them", view.on and view.rooms.size() == 19 and view.portals.size() >= 19)
+	check("the house knows its rooms and the openings between them", view.on and view.rooms.size() == 20 and view.portals.size() >= 20)
 	var camera := Camera3D.new()
 	camera.fov = 90.0
 	add_child(camera)

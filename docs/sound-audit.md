@@ -29,7 +29,7 @@ Times are seconds of distinct audio before playback wraps at normal speed. The e
 | Extractor fan above the stove | 1.0 | 19.9 |
 | Blender motor on the appliance | 1.0 | 23.7 |
 | Gas flame at the lit burner (between them when several burn) | 1.0 | 12.4 |
-| Drill motor on the tool | 0.43 | 7.9 |
+| Drill motor on the tool | 0.43 | 6.2 |
 | Wheels on the moving skateboard | 0.8 | 25.7 |
 | Fire at the hearth or barbecue coals | 8.8 | 35.2 |
 | Running water at the splash point | about 3 | 16.8 |
@@ -54,19 +54,24 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 | Coffee machine gurgle and rocker | The coffee maker currently shares the tap stream. Source a drip brewer filling its pot and the rocker switch. |
 | Toaster lowering, release and ding | The timer bell now comes from a recorded toaster oven. The lever and release still use edited mechanical recordings. |
 | Garage door opener, relay and button | The opener loop is a real recording. Source its relay/button and impact at each end of travel. |
-| Drill from slow to full speed and biting into wood, tape pull and retract, saw and clamp | The drill uses a recorded motor segment driven by the trigger. The running section is now 7.9 s. Source the separate sound of the bit biting into wood. Tape sounds are stand-ins. Saw and clamp need their own recordings. |
-| Hose spray, perfume spritz and squeeze-bottle stream | The hose shares the running-water stream. Source the nozzle opening, sustained spray on grass and nozzle closing. |
+| Drill from slow to full speed and biting into wood, tape pull and retract, saw and clamp | The drill uses a steady-state recorded motor segment driven directly by the analog trigger with instant torque and low-RPM feathering (6.2 s loop). Source the separate sound of the bit biting into wood. Tape sounds are stand-ins. Saw and clamp need their own recordings. |
+| Hose spray, perfume spritz and squeeze-bottle stream | The squeeze bottle now uses direct recordings for short squirts, sustained squeeze stream, wet release suck-back and empty plastic puffs. The hose shares the running-water stream; source nozzle open/close and perfume spritz. |
 | Rubber squeak, bath plop, toilet flush/refill, washer, dryer, sax, skateboard and paper tear | The duck already has 15 recorded squeezes. The other cues still use synthesis or generic effects. |
 
 ## Packaged effects
 
-The table covers all 269 .ogg and .wav files in godot/sounds. The [resource index](../godot/sounds/README.md) describes the game actions that use them.
+The table covers all 273 .ogg and .wav files in godot/sounds. The [resource index](../godot/sounds/README.md) describes the game actions that use them.
 
 | File | Verdict |
 |---|---|
 | `alarm_clock_buzz.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
 | `alarm_clock_click.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
+| `beanbag_plop_1.wav` | Keep. Synthesized vinyl cushion and polystyrene bead settle. |
+| `beanbag_plop_2.wav` | Keep. Synthesized vinyl cushion and polystyrene bead settle. |
 | `blender_run.wav` | Recorded Freesound edit. CC0. |
+| `bop_hit_1.wav` | Keep. Synthesized inflatable vinyl bop-bag bounce and reed squeak. |
+| `bop_hit_2.wav` | Keep. Synthesized inflatable vinyl bop-bag bounce and reed squeak. |
+| `bop_hit_3.wav` | Keep. Synthesized inflatable vinyl bop-bag bounce and reed squeak. |
 | `bottle_fizz.wav` | Replace. Currently synthesized or approximate. |
 | `bottle_pop.wav` | Legacy recording. The corresponding gameplay cue has numbered takes. |
 | `bottle_pop_1.ogg` | Keep. Direct CC0 recording edited for playback. |
@@ -118,7 +123,17 @@ The table covers all 269 .ogg and .wav files in godot/sounds. The [resource inde
 | `duck_squeak_take9.ogg` | Keep. Recorded CC BY rubber-duck squeeze. |
 | `fire_crackle.wav` | Recorded Freesound edit. CC0. |
 | `fireball_boom.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
-| `fluid_squirt.wav` | Replace. Currently synthesized or approximate. |
+| `fluid_empty_1.ogg` | Recorded Freesound edit. CC0. |
+| `fluid_empty_2.ogg` | Recorded Freesound edit. CC0. |
+| `fluid_empty_3.ogg` | Recorded Freesound edit. CC0. |
+| `fluid_empty_4.ogg` | Recorded Freesound edit. CC0. |
+| `fluid_glug_1.ogg` | Recorded Freesound edit. CC0. |
+| `fluid_glug_2.ogg` | Recorded Freesound edit. CC0. |
+| `fluid_ignite.ogg` | Recorded Freesound edit. CC BY 4.0. |
+| `fluid_squirt_1.ogg` | Recorded Freesound edit. CC0. |
+| `fluid_squirt_2.ogg` | Recorded Freesound edit. CC0. |
+| `fluid_squirt_3.ogg` | Recorded Freesound edit. CC0. |
+| `fluid_squirt_loop.wav` | Recorded Freesound edit. CC0. |
 | `fridge_door_close.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `fridge_door_open.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `garage_door_clunk.wav` | Keep. Previously credited recording or layered recording. |
@@ -236,6 +251,8 @@ The table covers all 269 .ogg and .wav files in godot/sounds. The [resource inde
 | `punching_bag_thump_take2.wav` | Keep. Previously credited recording or layered recording. |
 | `punching_bag_thump_take3.wav` | Keep. Previously credited recording or layered recording. |
 | `record_lid_down.ogg` | Replace with a recording of the actual part. Current recorded stand-in. |
+| `reflex_hit_1.wav` | Keep. Synthesized reflex punching ball smack and coil-spring oscillation. |
+| `reflex_hit_2.wav` | Keep. Synthesized reflex punching ball smack and coil-spring oscillation. |
 | `revolver_shot.wav` | Replace. Currently synthesized or approximate. |
 | `sax_note.wav` | Replace. Currently synthesized or approximate. |
 | `shower_curtain_rings.wav` | Replace with a recording of the actual part. Current recorded stand-in. |

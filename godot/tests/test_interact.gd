@@ -65,6 +65,7 @@ func _ready() -> void:
 	await _spin_checks(PI / 2)   # stood on its edge, facing sideways
 	_grip_checks()
 	_knob_checks()
+	await _rumpus_prop_checks()
 
 	var hung := Cord.coil(Vector3.ZERO, Vector3(0.5, 0, 0), 0.6, 60)
 	check("a slack cord runs from one end to the other and hangs between", hung[0].is_zero_approx() and hung[60].is_equal_approx(Vector3(0.5, 0, 0)) and hung[30].y < -0.05)
@@ -1636,6 +1637,90 @@ func _loose_cube(at: Vector3) -> RigidBody3D:
 	carried.box = AABB(Vector3.ONE * -0.05, Vector3.ONE * 0.1)
 	b.add_child(carried)
 	return b
+
+
+# Checks the Rumpus Room kit behaviours (`beanbag`, `bop_bag` on standing `"swings": "up"` joints, and
+# `soda_can` pop-tab + `Vessel`) in isolation without altering `rooms/rumpus-room/spec.json` yet.
+func _rumpus_prop_checks() -> void:
+	var root := Node3D.new()
+	root.position = Vector3(-25, 0, -25)
+	add_child(root)
+	var solids := Node3D.new()
+	root.add_child(solids)
+
+	# 1. Beanbag chair: detects seat scoop, squashes + plops when patted, and returns to rest when idle.
+	var bag_mi := MeshInstance3D.new()
+	bag_mi.name = "beanbag chair"
+	var bag_box := BoxMesh.new()
+	bag_box.size = Vector3(0.88, 0.68, 0.88)
+	bag_mi.mesh = bag_box
+	root.add_child(bag_mi)
+	bag_mi.position = Vector3(0.0, 0.34, 0.0)
+	var beanbag_b: Node = (load("res://behaviours/beanbag.gd") as GDScript).new()
+	root.add_child(beanbag_b)
+	beanbag_b.setup(bag_mi, null)
+	check("beanbag chair registers a lounging seat holdable in the seats group", beanbag_b.seat != null and beanbag_b.seats.size() == 1)
+	beanbag_b.plop(bag_mi.global_position, 2.5)
+	await _frames(3)
+	check("patting or sitting in the beanbag chair squashes it and plays beanbag_plop", beanbag_b.plops == 1 and bag_mi.scale.y < 0.96)
+	beanbag_b.tidy()
+	check("tidying restores the beanbag chair's rest shape and puts it to sleep", bag_mi.scale.is_equal_approx(Vector3.ONE) and not beanbag_b.is_physics_processing())
+
+	# 2. Standing self-righting roly-poly clown bop-bag & spring-pole reflex bag (`Swinging.make(..., true)`):
+	for kind_name: String in ["clown bop bag", "reflex bag"]:
+		var bop_mi := MeshInstance3D.new()
+		bop_mi.name = kind_name
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.16
+		cyl.bottom_radius = 0.18
+		cyl.height = 0.92
+		bop_mi.mesh = cyl
+		root.add_child(bop_mi)
+		bop_mi.position = Vector3(1.5 if "clown" in kind_name else 3.0, 0.46, 0.0)
+		var sw := Swinging.make(bop_mi, solids, true, {"span": 55.0})
+		bop_mi.set_meta("swinging", sw)
+		var bop_b: Node = (load("res://behaviours/bop_bag.gd") as GDScript).new()
+		root.add_child(bop_b)
+		bop_b.setup(bop_mi, null)
+		await _frames(3)
+		sw.hit.emit(root, bop_mi.global_position + Vector3(0.0, 0.35, 0.0), 3.4)
+		sw.body.apply_torque_impulse(Vector3(0.0, 0.0, -0.75 * sw.body.mass))
+		await _frames(8)
+		var tilted := bop_mi.global_basis.y.x > 0.05
+		var swung_back := false
+		for _step_i in 120:
+			await get_tree().physics_frame
+			if bop_mi.global_basis.y.x < 0.02:
+				swung_back = true
+				break
+		await _frames(160)
+		var righted := bop_mi.global_basis.y.y > 0.985
+		check("%s tilts when struck, swings back across vertical, and self-rights upright on its standing joint (hits=%d, tilted=%s, swung_back=%s, righted=%s)" % [
+				kind_name, bop_b.hits, tilted, swung_back, righted], bop_b.hits == 1 and tilted and swung_back and righted)
+
+	# 3. Crimson pop-top soda can (`soda_can.gd`): starts sealed at 0.355 L, pops open into an unsealed Vessel, and tidies shut.
+	var can_mi := MeshInstance3D.new()
+	can_mi.name = "soda can"
+	var can_cyl := CylinderMesh.new()
+	can_cyl.top_radius = 0.033
+	can_cyl.bottom_radius = 0.033
+	can_cyl.height = 0.122
+	can_mi.mesh = can_cyl
+	root.add_child(can_mi)
+	can_mi.position = Vector3(4.5, 0.5, 0.0)
+	var can_c := Carried.make(can_mi, solids, {"tag": "grabbable", "kind": "prop", "material": "metal", "mass": 0.38})
+	can_mi.set_meta("carried", can_c)
+	var can_b: Node = (load("res://behaviours/soda_can.gd") as GDScript).new()
+	root.add_child(can_b)
+	can_b.setup(can_mi, null)
+	check("a soda can starts sealed and full of 0.355 L amber beverage", can_b.sealed and can_b.vessel != null and can_b.vessel.sealed and is_equal_approx(can_b.vessel.water, 0.355))
+	can_b.open_can()
+	check("popping the soda can tab unseals its Vessel and reveals the drink opening", not can_b.sealed and not can_b.vessel.sealed)
+	can_b.tidy()
+	check("tidying reseals and refills the soda can", can_b.sealed and can_b.vessel.sealed and is_equal_approx(can_b.vessel.water, 0.355))
+
+	root.queue_free()
+	await _frames(2)
 
 
 func _fixed_box(at: Vector3, size: Vector3, layer: int) -> StaticBody3D:

@@ -58,6 +58,9 @@ they are ours, under the repo's MIT licence.
 | `picture_knock_1`, `picture_knock_2`, `picture_knock_3`, `land_glass_1`, `land_glass_2`, `land_glass_3` | Quiet frame taps and light glass clinks | Kenney Impact Sounds, CC0 |
 | `record_lid_down`, `needle_drop` | Lid closing and stylus landing | Kenney Impact Sounds, CC0 stand-ins |
 | `bottle_pop_1`, `break_glass_1`, `break_glass_2`, `break_glass_3` | Crown cap coming off and three glass breaks | Freesound, CC0 |
+| `fluid_squirt_1`, `fluid_squirt_2`, `fluid_squirt_3`, `fluid_squirt_loop`, `fluid_glug_1`, `fluid_glug_2` | Squeezing a filled lighter-fluid bottle (short bursts and continuous stream) and the wet suck-back glug when releasing a still-filled bottle ([behaviours/lighter_fluid.gd](../behaviours/lighter_fluid.gd)) | belanhud on Freesound, CC0 |
+| `fluid_empty_1`, `fluid_empty_2`, `fluid_empty_3`, `fluid_empty_4` | Squeezing an empty plastic lighter-fluid bottle: four hollow air-puff and plastic rebound takes ([behaviours/lighter_fluid.gd](../behaviours/lighter_fluid.gd)) | jhumbucker on Freesound, CC0 |
+| `fluid_ignite` | Volatile lighter-fluid flash transient layered into coal, hearth and mid-air flame ignition ([behaviours/barbecue.gd](../behaviours/barbecue.gd), [behaviours/fireplace.gd](../behaviours/fireplace.gd)) | edwin_p_manchester on Freesound, CC BY 4.0 |
 
 ## Still made from scratch
 
@@ -82,8 +85,9 @@ have nothing like them; each of those needs a real recording, listed with what t
 | `pacifier_squeak` | Maggie's pacifier squeezed ([sheet](../../rooms/maggies-room/sheet.md)) | [maggies-room.py](../../tools/sounds/maggies-room.py) | Gap: Kenney has no rubber squeaks |
 | `duck_plop`, `drain_gurgle` | The rubber duck dropping into the bath; the bath draining ([sheet](../../rooms/parents-bathroom/sheet.md)). The duck's squeezes are a recording, cut by [duck_takes.py](../../tools/duck_takes.py) ([CREDITS.md](CREDITS.md)): `duck_squeak`, `duck_squeak_take2`, `duck_squeak_take3`, `duck_squeak_take4`, `duck_squeak_take5`, `duck_squeak_take6`, `duck_squeak_take7`, `duck_squeak_take8`, `duck_squeak_take9`, `duck_squeak_take10`, `duck_squeak_take11`, `duck_squeak_take12`, `duck_squeak_take13`, `duck_squeak_take14`, `duck_squeak_take15` | [parents-bathroom.py](../../tools/sounds/parents-bathroom.py) | Gap: Kenney has no water |
 | `stove_tick`, `stove_ignite`, `hand_sizzle` | Stove spark, ignition and hand sizzle | [fire_and_kitchen.py](../../tools/sounds/fire_and_kitchen.py) | Synthesized flame and air transients |
-| `fluid_squirt`, `fireball_boom` | Starter-fluid stream and the virtual barbecue's dramatic boom | [fire_and_kitchen.py](../../tools/sounds/fire_and_kitchen.py) | Synthesized stream and shockwave |
+| `fireball_boom` | The barbecue's dramatic mushroom-cloud fireball boom and low combustion roar | [fire_and_kitchen.py](../../tools/sounds/fire_and_kitchen.py) | Synthesized shockwave layered behind `fluid_ignite` |
 | `car_horn`, `slingshot_twang`, `revolver_shot`, `soap_slip`, `spray_mist` | Prop motors and mechanisms | [fire_and_kitchen.py](../../tools/sounds/fire_and_kitchen.py) | Synthesized effects |
+| `beanbag_plop_1`, `beanbag_plop_2`, `bop_hit_1`, `bop_hit_2`, `bop_hit_3`, `reflex_hit_1`, `reflex_hit_2` | Beanbag chair vinyl-and-beads plop, inflatable clown bop-bag vinyl bounce + squeak, and spring-pole reflex ball twang | [rumpus-room.py](../../tools/sounds/rumpus-room.py) | Synthesized rumpus-room prop effects |
 
 ## Replacing one with a recording
 
