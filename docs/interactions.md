@@ -235,6 +235,12 @@ Its buttons are drawn under the remote, so they move with it. Like every button 
 
 The seated height is the same however tall you are and whether you sit or stand in your real room. It is measured as you sit, from how high the headset is. If you then sit down for real (or get up for real), your head stays well away from the seat's eye height: 0.25 m or more (`Player.RESEAT_DROP`), with your head still over the seat (within 0.3 m across the floor). After 1.5 s of that (`RESEAT_STILL`), the view fades and your eyes are put back at the seat's. A quick duck does not count, and nor does leaning out to the arm or a table. Sit down for real first and the view never needs it.
 
+### Climbing
+
+A fixed box tagged `"climb": true` can be taken like any other holdable. After the Grabber locks the visible hand to it, an XR Tools movement provider (`ClimbMovement`, `godot/lib/interact/climb_movement.gd`) uses the tracked controller to pull the body in the opposite direction. The latest held rung leads while two hands are on the ladder. Let both go and gravity resumes. Climbing uses body collisions, limits how fast a pull can move you and adds no launch velocity when you let go.
+
+The treehouse has extra handholds beside the landing railing so you can pull yourself above the deck and forward onto the landing. Sit on the hammock using the same fade as a couch. The fabric keeps still while you sit.
+
 ### Cords
 
 `Cord` (`godot/lib/cord.gd`) draws a curly cord between two things: a tight coil at rest that stretches and sags as its ends part. `cord.join(phone, point, handset, point, colour)`, each point in that node's own frame. It is drawn, not simulated: it pulls on nothing.

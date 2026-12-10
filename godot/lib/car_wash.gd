@@ -38,6 +38,8 @@ class Coat:
 	func flat_index(x: int, y: int, z: int) -> int:
 		return (y * cells.z + z) * cells.x + x
 
+var _car: MeshInstance3D
+var _car_bounds := AABB()
 var _coats := {}
 var _bodies := {}
 var _pending: Array[Coat] = []
@@ -49,13 +51,18 @@ var all_clean := false
 
 func setup(car: MeshInstance3D, panels: Array) -> void:
 	set_process(false)
+	_car = car
+	if car != null and car.mesh != null:
+		_car_bounds = car.mesh.get_aabb()
 	for mesh: MeshInstance3D in panels:
 		if mesh == null or mesh.mesh == null or _coats.has(mesh):
 			continue
 		var coat := Coat.new()
 		coat.mesh = mesh
 		coat.rest = car.global_transform.affine_inverse() * mesh.global_transform
-		var bounds: AABB = (coat.rest * mesh.mesh.get_aabb()).grow(0.06)
+		var local_box: AABB = coat.rest * mesh.mesh.get_aabb()
+		_car_bounds = local_box if _car_bounds.size == Vector3.ZERO else _car_bounds.merge(local_box)
+		var bounds: AABB = local_box.grow(0.06)
 		coat.lower = bounds.position
 		coat.cells = Vector3i((bounds.size * DENSITY).ceil()) + Vector3i.ONE
 		coat.image = Image.create_empty(coat.cells.x * COLUMNS, coat.cells.z * ceili(float(coat.cells.y) / COLUMNS), false, Image.FORMAT_RG8)
@@ -120,12 +127,49 @@ func _build_surface_mask(coat: Coat) -> void:
 		var b := (coat.rest * faces[i + 1] - coat.lower) * DENSITY
 		var c := (coat.rest * faces[i + 2] - coat.lower) * DENSITY
 		i += 3
-		for s in [a, b, c, (a + b) * 0.5, (b + c) * 0.5, (c + a) * 0.5, (a + b + c) / 3.0]:
-			var p := Vector3i((s as Vector3).round()).clamp(Vector3i.ZERO, max_idx)
-			var idx := coat.flat_index(p.x, p.y, p.z)
-			if coat.surface_mask[idx] == 0:
-				coat.surface_mask[idx] = 1
-				coat.surface_total += 1
+		# Subdivide large hood, roof and windshield triangles densely so every surface voxel is tracked:
+		var max_edge := maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a)))
+		var divs := clampi(ceili(max_edge / 0.85), 1, 28)
+		for iu in range(divs + 1):
+			var fu := float(iu) / float(divs)
+			for iv in range(divs + 1 - iu):
+				var fv := float(iv) / float(divs)
+				var fw := maxf(0.0, 1.0 - fu - fv)
+				var s := a * fw + b * fu + c * fv
+				var p := Vector3i(s.round()).clamp(Vector3i.ZERO, max_idx)
+				var idx := coat.flat_index(p.x, p.y, p.z)
+				if coat.surface_mask[idx] == 0:
+					coat.surface_mask[idx] = 1
+					coat.surface_total += 1
+
+
+# Projects an exterior wash hit on curved/sunken bodywork (such as the hood valley between raised fenders,
+# roof, or windshield) out to the nearest lower rocker sill or bumper drip lip so muddy runoff cascades
+# onto the garage floor instead of forming trapped puddles on the hood or leaking into the cabin!
+func shed_point(world_point: Vector3, world_normal: Vector3) -> Vector3:
+	if _car == null or _car_bounds.size == Vector3.ZERO:
+		return world_point + Vector3(world_normal.x, 0.0, world_normal.z) * 0.08
+	var lp := _car.to_local(world_point)
+	var x0 := _car_bounds.position.x
+	var x1 := _car_bounds.end.x
+	var z0 := _car_bounds.position.z
+	var z1 := _car_bounds.end.z
+	var d_left := absf(lp.x - x0)
+	var d_right := absf(x1 - lp.x)
+	var d_front := absf(lp.z - z0)
+	var d_rear := absf(z1 - lp.z)
+	var drip := lp
+	var min_d := minf(minf(d_left, d_right), minf(d_front, d_rear))
+	if min_d == d_right:
+		drip.x = x1 + 0.045
+	elif min_d == d_left:
+		drip.x = x0 - 0.045
+	elif min_d == d_front:
+		drip.z = z0 - 0.045
+	else:
+		drip.z = z1 + 0.045
+	drip.y = clampf(minf(lp.y - 0.04, 0.24), 0.14, 0.26)
+	return _car.to_global(drip)
 
 
 func bind_body(body: CollisionObject3D, mesh: MeshInstance3D) -> void:
@@ -159,24 +203,40 @@ func clean_progress() -> float:
 
 # Sprays pressurized water onto `body` at `world_point`, stripping grime and returning normalized
 # dirt removed [0..1] this step so runoff water carries visible brown mud down to the garage floor drain!
-func spray(body: CollisionObject3D, world_point: Vector3, _normal: Vector3, flow: float, dt: float) -> float:
+# On top-facing panels like the hood and roof, grazing spray fans forward along `jet_dir` so raised
+# fender ridges never shadow the sunken hood valley when spraying from waist/chest height beside the car!
+func spray(body: CollisionObject3D, world_point: Vector3, normal: Vector3, flow: float, dt: float, jet_dir := Vector3.ZERO) -> float:
 	var coat: Coat = _bodies.get(body)
 	if coat == null or flow <= 0.0 or dt <= 0.0:
 		return 0.0
-	var centre := _grid_point(coat, world_point)
 	var pressure := clampf(flow / 1.85, 0.0, 1.0)
-	var radius := lerpf(0.105, 0.185, pressure) * DENSITY
+	var radius := lerpf(0.145, 0.245, pressure) * DENSITY
+	var centre := _grid_point(coat, world_point)
+	var fwd_axis := Vector2.ZERO
+	var fwd_stretch := 1.0
+	if normal.y > 0.48 and jet_dir.length_squared() > 0.01:
+		var local_dir := (coat.rest.basis * (coat.mesh.global_transform.basis.inverse() * jet_dir)).normalized()
+		var h2 := Vector2(local_dir.x, local_dir.z)
+		var grazing := clampf(h2.length(), 0.0, 1.0)
+		if grazing > 0.20:
+			fwd_axis = h2 / grazing
+			# Shift and elongate the pressurized fan forward over raised fender ridges into the hood valley:
+			var shift := lerpf(0.06, 0.17, pressure) * grazing * DENSITY
+			centre += Vector3(fwd_axis.x * shift, -0.015 * DENSITY, fwd_axis.y * shift)
+			fwd_stretch = 1.0 + 0.85 * grazing
+	var reach_xz := radius * fwd_stretch
 	var r2 := radius * radius
-	var low := Vector3i((centre - Vector3.ONE * radius).ceil()).max(Vector3i.ZERO)
-	var high := Vector3i((centre + Vector3.ONE * radius).floor()).min(coat.cells - Vector3i.ONE)
+	var ry := radius * 1.45
+	var low := Vector3i((centre - Vector3(reach_xz, ry, reach_xz)).ceil()).max(Vector3i.ZERO)
+	var high := Vector3i((centre + Vector3(reach_xz, ry, reach_xz)).floor()).min(coat.cells - Vector3i.ONE)
 	# High spigot opening + trigger squeeze surges stripping power like a real pressure washer:
-	var strength := minf(dt, 0.08) * flow * lerpf(3.2, 5.4, pressure)
+	var strength := minf(dt, 0.08) * flow * lerpf(3.8, 6.4, pressure)
 	var changed := false
 	var stripped_dirt := 0.0
 	var sx := coat.cells.x
 	var sz := coat.cells.z
 	for y in range(low.y, high.y + 1):
-		var dy := float(y) - centre.y
+		var dy := (float(y) - centre.y) * 0.68
 		var yz_base := y * sz
 		for z in range(low.z, high.z + 1):
 			var dz := float(z) - centre.z
@@ -184,7 +244,16 @@ func spray(body: CollisionObject3D, world_point: Vector3, _normal: Vector3, flow
 			var flat_row := (yz_base + z) * sx
 			for x in range(low.x, high.x + 1):
 				var dx := float(x) - centre.x
-				var d2 := dx * dx + dy * dy + dz * dz
+				var eff_dx := dx
+				var eff_dz := dz
+				if fwd_stretch > 1.01:
+					var along := dx * fwd_axis.x + dz * fwd_axis.y
+					var perp_x := dx - fwd_axis.x * along
+					var perp_z := dz - fwd_axis.y * along
+					var scaled_along := along / fwd_stretch
+					eff_dx = perp_x + fwd_axis.x * scaled_along
+					eff_dz = perp_z + fwd_axis.y * scaled_along
+				var d2 := eff_dx * eff_dx + dy * dy + eff_dz * eff_dz
 				if d2 >= r2:
 					continue
 				var norm_d := sqrt(d2 / r2)

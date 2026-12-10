@@ -43,8 +43,8 @@ void fragment() {
 	// Sub-cell organic meniscus wobble so cellular spreading reads with crisp high-res fluid lobes:
 	float wobble = 0.014 * sin(world_xz.x * 22.0 + TIME * 1.4) * cos(world_xz.y * 22.0 - TIME * 1.1)
 		+ 0.008 * sin((world_xz.x + world_xz.y) * 37.0 - TIME * 1.9);
-	float depth = cell.a + wobble * smoothstep(0.015, 0.09, cell.a);
-	if (depth < 0.048) {
+	float depth = cell.a + wobble * smoothstep(0.012, 0.08, cell.a);
+	if (depth < 0.034) {
 		discard;
 	}
 	vec2 px = 1.0 / vec2(textureSize(grid_tex, 0));
@@ -54,27 +54,27 @@ void fragment() {
 	if (drain_uv.x > -1.0) {
 		vec2 to_drain = drain_uv - sheet_uv;
 		float d_len = length(to_drain);
-		if (d_len > 0.001 && d_len < 0.45) {
-			flow_dir += (to_drain / d_len) * 0.35;
+		if (d_len > 0.001 && d_len < 0.95) {
+			flow_dir += (to_drain / d_len) * 0.65;
 		}
 	}
 	float flow_mag = length(flow_dir);
-	vec2 drift = (flow_mag > 0.001 ? normalize(flow_dir) : vec2(0.7, 0.7)) * TIME * (0.35 + min(flow_mag * 3.5, 1.4));
+	vec2 drift = (flow_mag > 0.001 ? normalize(flow_dir) : vec2(0.7, 0.7)) * TIME * (0.45 + min(flow_mag * 3.8, 1.65));
 	vec2 q = world_xz * 7.5 - drift;
-	float ripple = step(0.68, sin(q.x * 2.3 + sin(q.y * 2.1)) * cos(q.y * 2.4 - cos(q.x * 1.9)));
+	float ripple = step(0.66, sin(q.x * 2.3 + sin(q.y * 2.1)) * cos(q.y * 2.4 - cos(q.x * 1.9)));
 	float swirl = 0.0;
 	if (drain_uv.x > -1.0) {
 		vec2 rel = (sheet_uv - drain_uv) * sheet_span;
 		float dr = length(rel);
-		if (dr < 0.36) {
+		if (dr < 0.42) {
 			float ang = atan(rel.y, rel.x);
-			swirl = (1.0 - dr / 0.36) * step(0.45, sin(ang * 4.0 + dr * 28.0 - TIME * 9.5));
+			swirl = (1.0 - dr / 0.42) * step(0.42, sin(ang * 4.0 + dr * 28.0 - TIME * 10.5));
 		}
 	}
 
 	// Simpsons cel-shaded outer ink contour + bright inner meniscus highlight + rich liquid/mud body:
-	float outer_ink = 1.0 - smoothstep(0.048, 0.072, depth);
-	float inner_rim = smoothstep(0.070, 0.088, depth) * (1.0 - smoothstep(0.095, 0.135, depth));
+	float outer_ink = 1.0 - smoothstep(0.034, 0.058, depth);
+	float inner_rim = smoothstep(0.056, 0.076, depth) * (1.0 - smoothstep(0.085, 0.125, depth));
 	vec3 liq = cell.rgb;
 	float mud_share = clamp((liq.r - liq.b * 0.55) * 2.2, 0.0, 1.0);
 	vec3 highlight_col = mix(vec3(1.0), vec3(0.88, 0.76, 0.62), mud_share * 0.65);
@@ -314,11 +314,23 @@ static func splash(world: World3D, scene_root: Node, at: Vector3, litres: float,
 		return null
 	if scene_root.is_inside_tree():
 		Fire.douse(scene_root.get_tree(), at, 0.18, litres)
-	var ray := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.08, 0), at + Vector3.DOWN * FALLS, Layers.WORLD | Layers.HAND_WORLD, ignore)
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.08, 0), at + Vector3.DOWN * FALLS, Layers.WORLD | Layers.HAND_WORLD | Layers.DOORS | Layers.HINGED, ignore)
 	var hit := world.direct_space_state.intersect_ray(ray)
-	if hit.is_empty() or hit.normal.y <= 0.65:
+	if hit.is_empty():
 		return null
-	return place_puddle(scene_root, hit.position, litres, colour, hit.get("collider"))
+	var col_obj: Object = hit.get("collider")
+	if col_obj is Object and col_obj.has_meta(&"car_wash"):
+		var cw = col_obj.get_meta(&"car_wash")
+		if cw != null and cw.has_method("shed_point"):
+			var drip_pt: Vector3 = cw.shed_point(hit.position, hit.normal)
+			var floor_ray := PhysicsRayQueryParameters3D.create(drip_pt + Vector3(0, 0.06, 0), drip_pt + Vector3.DOWN * FALLS, Layers.WORLD | Layers.HAND_WORLD, ignore)
+			var fhit := world.direct_space_state.intersect_ray(floor_ray)
+			if not fhit.is_empty() and fhit.normal.y > 0.65:
+				return place_puddle(scene_root, fhit.position, litres, colour, fhit.get("collider"))
+		return null
+	if hit.normal.y <= 0.65:
+		return null
+	return place_puddle(scene_root, hit.position, litres, colour, col_obj)
 
 
 static func _use_floor_sheet(at: Vector3, collider: Object) -> bool:
@@ -914,7 +926,7 @@ func _compute_object_deflection(hit: Dictionary, in_dir: Vector3) -> Dictionary:
 	if hit.is_empty():
 		return {}
 	var collider := hit.get("collider") as CollisionObject3D
-	if collider == null:
+	if collider == null or collider.has_meta(&"car_wash"):
 		return {}
 	var hit_pt: Vector3 = hit["position"]
 	var n: Vector3 = (hit["normal"] as Vector3).normalized()
@@ -1033,7 +1045,7 @@ func _pulse_water_patter(hand: XRController3D, dt: float, strength_scale := 1.0)
 	_patter_cds[key] = rem
 
 
-func _deliver_terminal(seg_start: Vector3, seg_end: Vector3, hit: Dictionary, into: Vessel, dt: float, share := 1.0) -> Vector3:
+func _deliver_terminal(seg_start: Vector3, seg_end: Vector3, hit: Dictionary, into: Vessel, dt: float, share := 1.0, stage_past: Array[RID] = []) -> Vector3:
 	var end: Vector3 = hit["position"] if not hit.is_empty() else seg_end
 	var litres := flow * FULL * share * dt
 	var tree := get_tree()
@@ -1045,8 +1057,22 @@ func _deliver_terminal(seg_start: Vector3, seg_end: Vector3, hit: Dictionary, in
 		var at_surf := _point_at_y(seg_start, seg_end, surf_y)
 		end = Vector3(at_surf.x, surf_y, at_surf.z)
 		into.stir_ripples_at(end)
-	elif not hit.is_empty() and (hit["normal"] as Vector3).y > 0.7:
-		place_puddle(tree.current_scene, end, litres, liquid, hit.get("collider"))
+	elif not hit.is_empty():
+		var hit_col: Object = hit.get("collider")
+		if hit_col != null and hit_col.has_meta(&"car_wash"):
+			# Curved/sloped vehicle bodywork sheds water off the nearest rocker sill or bumper onto the floor
+			# instead of trapping tabletop puddles in the sunken hood valley!
+			var cw = hit_col.get_meta(&"car_wash")
+			if cw != null and cw.has_method("shed_point"):
+				var drip_pt: Vector3 = cw.shed_point(end, hit["normal"])
+				var floor_ray := PhysicsRayQueryParameters3D.create(drip_pt + Vector3(0, 0.05, 0), drip_pt + Vector3.DOWN * FALLS, Layers.WORLD | Layers.HAND_WORLD, stage_past)
+				var fhit := get_world_3d().direct_space_state.intersect_ray(floor_ray)
+				if not fhit.is_empty() and (fhit["normal"] as Vector3).y > 0.65:
+					place_puddle(tree.current_scene, fhit["position"], litres, liquid, fhit.get("collider"))
+		elif (hit["normal"] as Vector3).y > 0.7:
+			place_puddle(tree.current_scene, end, litres, liquid, hit_col)
+		elif tree and litres > 0.0:
+			Fire.douse(tree, end, 0.16, litres)
 	elif tree and litres > 0.0:
 		Fire.douse(tree, end, 0.16, litres)
 	return end
@@ -1301,8 +1327,24 @@ func _physics_process(dt: float) -> void:
 				_sound.volume_db = linear_to_db(lerpf(0.32, 1.0, minf(flow, 1.0)))
 				return
 
-		var land_end := _deliver_terminal(seg_start, seg_end, probe_hit, catching, dt, cur_share)
-		_place_segment(_fall_columns[used_falls], seg_start, land_end, cur_thick)
+		var land_end := _deliver_terminal(seg_start, seg_end, probe_hit, catching, dt, cur_share, stage_past)
+		var struck_car := false
+		var car_sill_pt := Vector3.ZERO
+		var car_floor_hit := {}
+		if not probe_hit.is_empty() and catching == null:
+			var p_col: Object = probe_hit.get("collider")
+			if p_col != null and p_col.has_meta(&"car_wash"):
+				struck_car = true
+				var cw = p_col.get_meta(&"car_wash")
+				if cw != null and cw.has_method("shed_point"):
+					car_sill_pt = cw.shed_point(land_end, probe_hit["normal"])
+					var fray := PhysicsRayQueryParameters3D.create(car_sill_pt + Vector3(0, 0.05, 0), car_sill_pt + Vector3.DOWN * FALLS, Layers.WORLD | Layers.HAND_WORLD, stage_past)
+					car_floor_hit = get_world_3d().direct_space_state.intersect_ray(fray)
+
+		if struck_car and seg_start.distance_to(land_end) < 0.08:
+			_fall_columns[used_falls].visible = false
+		else:
+			_place_segment(_fall_columns[used_falls], seg_start, land_end, cur_thick)
 		used_falls += 1
 
 		var sp_end := _splashes[mini(used_splashes, _splashes.size() - 1)]
@@ -1311,6 +1353,18 @@ func _physics_process(dt: float) -> void:
 		sp_end.global_position = land_end
 		sp_end.emitting = true
 		used_splashes = mini(used_splashes + 1, _splashes.size())
+
+		if not car_floor_hit.is_empty() and used_falls < _fall_columns.size():
+			var f_pos: Vector3 = car_floor_hit["position"]
+			_place_segment(_fall_columns[used_falls], car_sill_pt, f_pos, cur_thick * 0.72)
+			used_falls += 1
+			if used_splashes < _splashes.size():
+				var sp_car := _splashes[used_splashes]
+				sp_car.direction = Vector3.UP
+				sp_car.spread = 65.0
+				sp_car.global_position = f_pos
+				sp_car.emitting = true
+				used_splashes += 1
 
 		deflection_count = deflectors.size()
 		diverted = deflection_count > 0
@@ -1399,7 +1453,7 @@ class Puddle extends MeshInstance3D:
 		var ray := PhysicsRayQueryParameters3D.create(
 			Vector3(pt.x, surface_y + 0.030, pt.z),
 			Vector3(pt.x, surface_y - 0.022, pt.z),
-			Layers.WORLD | Layers.HAND_WORLD
+			Layers.WORLD | Layers.HAND_WORLD | Layers.DOORS | Layers.HINGED
 		)
 		var hit := space.intersect_ray(ray)
 		return not hit.is_empty() and hit.normal.y > 0.93 and absf(hit.position.y - surface_y) < 0.012
@@ -1613,7 +1667,7 @@ class WaterSheet extends Puddle:
 	func wet_at(at: Vector3) -> bool:
 		if absf(at.y - sheet_y) > 0.04:
 			return false
-		return depth_at(at) >= 0.05
+		return depth_at(at) >= 0.036
 
 	func depth_at(at: Vector3) -> float:
 		if absf(at.x - origin_xz.x) >= SPAN_M * 0.5 or absf(at.z - origin_xz.y) >= SPAN_M * 0.5:
@@ -1668,10 +1722,12 @@ class WaterSheet extends Puddle:
 		if st != 0:
 			return st
 		var wp := _cell_to_world(cx, cz)
+		# Use WORLD | HAND_WORLD (exact mesh colliders, NOT coarse FURNITURE AABB boxes) so water flows
+		# freely underneath Marge's station wagon chassis around its four rubber tires toward the drain!
 		var ray := PhysicsRayQueryParameters3D.create(
 			Vector3(wp.x, sheet_y + 0.09, wp.z),
 			Vector3(wp.x, sheet_y - 0.04, wp.z),
-			Layers.WORLD | Layers.HAND_WORLD | Layers.FURNITURE
+			Layers.WORLD | Layers.HAND_WORLD
 		)
 		var hit := space.intersect_ray(ray)
 		if hit.is_empty():
@@ -1779,8 +1835,8 @@ class WaterSheet extends Puddle:
 		var cliff_spill_col := Water.COLOUR
 
 		const DIRS := [
-			[1, 0, 1.0], [-1, 0, 1.0], [0, 1, 1.0], [0, -1, 1.0],
-			[1, 1, 0.55], [-1, 1, 0.55], [1, -1, 0.55], [-1, -1, 0.55]
+			[1, 0, 1.0, 1.0], [-1, 0, 1.0, 1.0], [0, 1, 1.0, 1.0], [0, -1, 1.0, 1.0],
+			[1, 1, 0.58, 1.4142], [-1, 1, 0.58, 1.4142], [1, -1, 0.58, 1.4142], [-1, -1, 0.58, 1.4142]
 		]
 
 		for cz in range(maxi(_min_cz, 0), mini(_max_cz, GRID_N - 1) + 1):
@@ -1788,47 +1844,84 @@ class WaterSheet extends Puddle:
 			for cx in range(maxi(_min_cx, 0), mini(_max_cx, GRID_N - 1) + 1):
 				var idx := row + cx
 				var d := _depth[idx]
-				if d <= 0.001:
+				if d <= 0.0015:
 					continue
 				var wp := _cell_to_world(cx, cz)
-				if d <= MIN_SPREAD:
+				var dist_here := Vector2(wp.x - drain_pos.x, wp.z - drain_pos.z).length() if has_drain else INF
+				var in_drain_basin := has_drain and dist_here < drain_slope_r and dist_here > CELL_M * 0.45
+
+				# 1. Active downhill gravity advection toward the floor drain across the sloped slab
+				#    (operates even on thin films so water and mud visibly stream into the drain instead of sitting!):
+				var advected := 0.0
+				if in_drain_basin:
+					var down_nbs: Array = []
+					var w_sum := 0.0
+					for nb in DIRS:
+						var nx_d: int = cx + int(nb[0])
+						var nz_d: int = cz + int(nb[1])
+						if nx_d < 0 or nx_d >= GRID_N or nz_d < 0 or nz_d >= GRID_N:
+							continue
+						var nwp_d := _cell_to_world(nx_d, nz_d)
+						var dist_nb := Vector2(nwp_d.x - drain_pos.x, nwp_d.z - drain_pos.z).length()
+						var st_d := 1 if dist_nb <= drain_cap + 0.06 else (_cell_state(space, nx_d, nz_d) if space != null else 1)
+						if st_d != 1:
+							continue
+						var advance := (dist_here - dist_nb) / (CELL_M * float(nb[3]))
+						if advance > 0.12:
+							var w := pow(advance, 2.2)
+							down_nbs.append([nz_d * GRID_N + nx_d, w])
+							w_sum += w
+					if w_sum > 0.0001:
+						var move_frac := clampf((0.30 + 0.22 * minf(d, 1.6)) * (step_dt / 0.05), 0.10, 0.62)
+						advected = d * move_frac
+						_next_depth[idx] -= advected
+						for item in down_nbs:
+							var n_idx_d: int = item[0]
+							var flux_d: float = advected * (float(item[1]) / w_sum)
+							var after_d := _next_depth[n_idx_d] + flux_d
+							_next_depth[n_idx_d] = after_d
+							if after_d > 0.0001:
+								var adv_c := clampf(flux_d / after_d, 0.0, 1.0)
+								_next_r[n_idx_d] = lerpf(_next_r[n_idx_d], _col_r[idx], adv_c)
+								_next_g[n_idx_d] = lerpf(_next_g[n_idx_d], _col_g[idx], adv_c)
+								_next_b[n_idx_d] = lerpf(_next_b[n_idx_d], _col_b[idx], adv_c)
+
+				# 2. Isotropic pressure/surface-tension spreading around obstacles:
+				var rem_d := d - advected
+				var spread_floor := 0.030 if in_drain_basin else MIN_SPREAD
+				if rem_d <= spread_floor:
 					continue
-				var grade_here := 0.0
-				if has_drain:
-					var dist_here := Vector2(wp.x - drain_pos.x, wp.z - drain_pos.z).length()
-					grade_here = 0.34 * clampf(dist_here / drain_slope_r, 0.0, 1.0)
-				var h_here := d + grade_here
-				var budget := (d - MIN_SPREAD * 0.55) * 0.72
+				var grade_here := (1.35 * clampf(dist_here / drain_slope_r, 0.0, 1.0)) if has_drain else 0.0
+				var h_here := rem_d + grade_here
+				var budget := (rem_d - spread_floor * 0.55) * 0.72
 				var out_total := 0.0
 				for nb in DIRS:
 					var nx: int = cx + int(nb[0])
 					var nz: int = cz + int(nb[1])
 					if nx < 0 or nx >= GRID_N or nz < 0 or nz >= GRID_N:
 						continue
-					var st := _cell_state(space, nx, nz) if space != null else 1
+					var nwp := _cell_to_world(nx, nz)
+					var st := 1 if (has_drain and Vector2(nwp.x - drain_pos.x, nwp.z - drain_pos.z).length() <= drain_cap + 0.06) else (_cell_state(space, nx, nz) if space != null else 1)
 					if st == 2:
 						continue
 					if st == 3:
 						# Cliff edge: cascade excess water over the drop-off!
-						var spill := minf((d - MIN_SPREAD) * 0.22, budget - out_total)
+						var spill := minf((rem_d - spread_floor) * 0.22, budget - out_total)
 						if spill > 0.002:
 							_next_depth[idx] -= spill
 							out_total += spill
 							cliff_spill_l += spill * CELL_FULL_L
-							cliff_spill_pos = _cell_to_world(nx, nz) - Vector3(0.0, 0.02, 0.0)
+							cliff_spill_pos = nwp - Vector3(0.0, 0.02, 0.0)
 							cliff_spill_col = Color(_col_r[idx], _col_g[idx], _col_b[idx], 1.0)
 						continue
 					var n_idx := nz * GRID_N + nx
 					var nd := _depth[n_idx]
-					var grade_nb := 0.0
-					if has_drain:
-						var nwp := _cell_to_world(nx, nz)
-						grade_nb = 0.34 * clampf(Vector2(nwp.x - drain_pos.x, nwp.z - drain_pos.z).length() / drain_slope_r, 0.0, 1.0)
+					var grade_nb := (1.35 * clampf(Vector2(nwp.x - drain_pos.x, nwp.z - drain_pos.z).length() / drain_slope_r, 0.0, 1.0)) if has_drain else 0.0
 					var diff := h_here - (nd + grade_nb)
-					if diff <= 0.006:
+					if diff <= 0.004:
 						continue
-					var flux := minf(diff * 0.19 * float(nb[2]), (budget - out_total) * 0.34)
-					if flux <= 0.0005:
+					var flux := minf(diff * 0.20 * float(nb[2]), (budget - out_total) * 0.34)
+					if flux <= 0.0004:
 						continue
 					out_total += flux
 					_next_depth[idx] -= flux
@@ -1866,15 +1959,15 @@ class WaterSheet extends Puddle:
 				if has_drain:
 					var d_drain := Vector2(wp.x - drain_pos.x, wp.z - drain_pos.z).length()
 					if d_drain <= drain_cap:
-						var swallow := minf(nd, (0.55 + nd * 4.8) * step_dt * (1.15 - 0.5 * (d_drain / maxf(drain_cap, 0.01))))
+						var swallow := minf(nd, (1.25 + nd * 6.8) * step_dt * (1.25 - 0.45 * (d_drain / maxf(drain_cap, 0.01))))
 						nd -= swallow
 						var l_swallowed := swallow * CELL_FULL_L
 						drained_step_l += l_swallowed
 						drained_col += Color(_next_r[idx], _next_g[idx], _next_b[idx], 1.0) * l_swallowed
 						drained_w += l_swallowed
 
-				# Natural evaporation + cloth/mop wiping:
-				var dry := (0.052 + nd * 0.22) * step_dt
+				# Keep evaporation slow on drained slabs so runoff travels visibly into the drain rather than drying in place:
+				var dry := ((0.008 + nd * 0.025) if has_drain else (0.052 + nd * 0.22)) * step_dt
 				for w_pt in wipers:
 					if Vector2(wp.x - w_pt.x, wp.z - w_pt.z).length() < 0.24:
 						dry = (1.4 + nd * 4.5) * step_dt

@@ -1,6 +1,6 @@
 # Room sheet: Back yard (and Bart's treehouse)
 
-**Status:** working. Walk out the glazed patio door from the TV room onto the concrete back patio of 742 Evergreen Terrace, fire up Homer's kettle barbecue under the open sky dome, douse the coals with water from the outdoor patio tap, lounge in Homer's hammock by Ned Flanders' fence, or look up into Bart's treehouse.
+**Status:** working. Walk out the glazed patio door from the TV room (or stroll around the west side garden path from the front sidewalk) onto the concrete back patio of 742 Evergreen Terrace, fire up Homer's kettle barbecue under the open sky dome, douse the coals with water from the outdoor patio tap, lounge in Homer's striped canvas hammock by Ned Flanders' fence, or climb hand-over-hand up the bolted oak rungs into Bart's treehouse clubhouse.
 
 ## References
 
@@ -10,7 +10,7 @@
 
 ## Size and shell
 
-- **Room:** L-shaped lawn wrapping behind the main two-storey rear wall (`8.84 × 10.6 m` at `offset` `[0.0, 4.84, -0.338]`) and the single-storey half-bath / rumpus-room east wing (`outdoors.also` `[8.84..15.80, 2.24..10.60]`), with exterior wing walls offset outside `half-bath` and `barts-room` so interior/exterior walls never share planes.
+- **Room:** L-shaped lawn wrapping behind the main two-storey rear wall (`8.84 × 12.6 m` at `offset` `[0.0, 4.84, -0.34]`), the west side garden path (`-2.45..0.0`), and the single-storey half-bath / rumpus-room east wing (`outdoors.also` `[8.84..15.80, 2.24..12.60]`), with seamless coplanar-merged exterior stucco walls and non-overlapping ground slabs.
 - **Ground & sky:** grass lawn two 17 cm steps below the house floor, enclosed by a 1.78 m wooden privacy fence and low boxwood hedges under a 44.5 m 3D cel sky dome (`textures/sky.png`).
 - **Openings & clear two-way windows:**
   - Walkable glazed **patio door** (`tv-room` north wall ↔ `back-yard` south wall) opening onto the raised concrete patio landing and two steps down to the patio slab.
@@ -23,8 +23,8 @@
 | Homer's `barbecue` + `barbecue lid` | Open-bowl hollow kettle charcoal grill with loose lid on the concrete patio outside the kitchen window | grabbable, `barbecue` |
 | `patio lighter fluid` & `patio lighter` | Squeezable charcoal lighter fluid bottle and one-handed piezo clicker lighter on the wooden patio side table | grabbable, `lighter_fluid`, `grill_lighter` |
 | `patio tap` & `yard bucket` | Brass exterior hose bib under the kitchen window with quarter-turn wheel handle and deep metal water pail (`vessel`) | opens (`tap`), grabbable (`vessel`) |
-| Bart's oak treehouse | Gnarled oak trunk, roots, spreading boughs, multi-tiered green canopy, nailed wooden ladder rungs, timber deck & railings, scrap-wood fort walls, pitched red roof, and sign board | fixed |
-| Homer's `hammock` | Canvas hammock with wooden spreader bars and pillow strung between two shade trees along Ned Flanders' west fence | fixed, `hammock` (sittable!) |
+| Bart's climbable oak treehouse | Swept organic gnarled oak trunk, roots, spreading boughs and multi-lobe crown (`plantings`), 8 bolted wooden climbing rungs (`treehouse rung 01..08`, `"climb": true`), landing railings & vertical handholds (`landing west/east grip`), 3-tone plank clubhouse walls with east/north/west window ledges, pitched crimson roof, interior bench, and 3 grabbable wooden toy blocks | climbable, fixed / grabbable |
+| Homer's `canvas hammock` | Striped catenary canvas hammock and suspension cords (`hammocks`) strung between two organic shade trees along Ned Flanders' west fence | fixed, `hammock` (sittable!) |
 | Santa's Little Helper's doghouse, `dog bowl` & `chew bone` | Red-roofed A-frame doghouse by the patio path with fill-able red water bowl (`vessel`) and grabbable rubber chew bone | fixed / grabbable |
 | Maggie's sandbox & `sand bucket` | Timber-framed sandbox with corner seats, sand fill, and grabbable yellow sand pail (`vessel`) | fixed / grabbable |
 | `cellar bulkhead` | Slanted double-leaf steel basement cellar doors (`moving cellar door west/east`) against the back-west foundation | opens (hinged) |
@@ -34,5 +34,6 @@
 
 - **TV-room patio door** (`behaviours/patio_door.gd`): look straight through its glass window between the TV room and back yard even while shut; turn/pull either brass knob to swing it open and walk out onto the back patio.
 - **Homer's barbecue** (`behaviours/barbecue.gd`): toss props onto the hollow charcoal bed without clipping, squirt `patio lighter fluid` and ignite with `patio lighter` (soaking `>= 0.18 L` unleashes the full 3.8 m *Treehouse of Horror I* mushroom-cloud fireball and flashes the sky!), and pour water from `yard bucket` (filled at `patio tap`) to **douse the burning coals in sizzling white steam**.
-- **Homer's hammock** (`behaviours/hammock.gd`): pat or grab the sling to lounge in the hammock looking across the yard at Bart's treehouse; push the stick to hop out onto the grass.
+- **Bart's climbable treehouse** (`godot/lib/interact/climb_movement.gd`): grip any of the 8 bolted trunk rungs (`treehouse rung 01..08`) and pull yourself hand-over-hand up the oak tree, grab `landing west grip` or `landing east grip` to pull onto the deck, and walk inside the clubhouse to sit or toss the wooden toy blocks.
+- **Homer's hammock** (`behaviours/hammock.gd`): pat or grab the striped canvas sling to lounge in the hammock looking across the yard at Bart's treehouse; push the stick to hop out onto the grass.
 - **Cellar doors**: pull open both hinged steel bulkhead doors (`moving cellar door west`, `moving cellar door east`).

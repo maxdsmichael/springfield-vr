@@ -10,19 +10,20 @@
 extends RefCounted
 
 const ROOM := "back-yard"
-const OFFSET := Vector3(0.0, -0.338, -4.84)   # house (0, 4.84, -0.338) -> Godot (x, z, -y)
+const OFFSET := Vector3(0.0, -0.34, -4.84)   # house (0, 4.84, -0.34) -> Godot (x, z, -y)
 
 
 static func at(x: float, y: float, z: float) -> Vector3:
-	return Vector3(x, -0.338 + z, -(4.84 + y))
+	return Vector3(x, -0.34 + z, -(4.84 + y))
 
 
 func run(t: Node) -> void:
 	await _patio_door_and_kitchen_window_sky(t)
+	await _west_path_and_treehouse_climb(t)
 	await _barbecue_retention_fireball_and_water_douse(t)
 	await _hammock_cellar_and_yard_props(t)
-	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
-	await t._frames(6)
+	t.app._spawn()
+	await t._frames(8)
 
 
 func _patio_door_and_kitchen_window_sky(t: Node) -> void:
@@ -93,6 +94,98 @@ func _patio_door_and_kitchen_window_sky(t: Node) -> void:
 	await t._frames(3)
 
 
+func _take_rung(t: Node, hand: XRController3D, rung: Holdable) -> bool:
+	if rung == null:
+		t.check("the climbable board exists", false)
+		return false
+	var box: AABB = (rung.part as MeshInstance3D).get_aabb()
+	var point := rung.part.to_global(Vector3(box.get_center().x, box.get_center().y, box.end.z + 0.024))
+	await t._go(hand, point)
+	await t._grip(hand, true)
+	t.check("gripping takes %s" % rung.part.name, rung.holder == hand)
+	return rung.holder == hand
+
+
+func _west_path_and_treehouse_climb(t: Node) -> void:
+	var player: Player = t.app.player
+	var body: XRToolsPlayerBody = player.body
+
+	# 1. Walk along the west garden path from the front yard past the brick chimney into the back yard:
+	var stick: XRToolsMovementProvider = t.Stick.new()
+	body._movement_providers.append(stick)
+	player.spawn(Vector3(-1.50, -0.34, 5.8), 0.0)
+	stick.push = Vector2(0, 2.0)
+	for i in 700:
+		await t.get_tree().physics_frame
+		if body.global_position.z < -7.7:
+			break
+	var feet := body.global_position
+	stick.push = Vector2.ZERO
+	t.check("the west side garden path reaches the backyard lawn at the same height (%s)" % feet,
+			feet.z < -7.7 and absf(feet.y + 0.34) < 0.04 and ROOM in t.app.house.view.rooms_at(feet + Vector3.UP))
+	body._movement_providers.erase(stick)
+	stick.free()
+
+	# 2. Verify all 8 bolted treehouse rungs are built and seated against the swept oak trunk:
+	var space: PhysicsDirectSpaceState3D = t.get_world_3d().direct_space_state
+	for i in range(1, 9):
+		var rung: Holdable = t._holdable("treehouse rung %02d" % i, ROOM)
+		if rung == null:
+			t.check("rung %d is built" % i, false)
+			continue
+		var rbox: AABB = (rung.part as MeshInstance3D).get_aabb()
+		var middle := rbox.get_center()
+		var face := rung.part.to_global(Vector3(middle.x, middle.y, rbox.end.z))
+		var behind := rung.part.to_global(Vector3(middle.x, middle.y, rbox.position.z))
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(face, behind, Layers.WORLD))
+		t.check("rung %d is seated in the oak trunk" % i, not hit.is_empty() and face.distance_to(hit.position) <= 0.14)
+
+	# 3. Hand-over-hand VR climbing up Bart's treehouse ladder rungs + landing grip onto the deck and into the clubhouse:
+	player.spawn(Vector3(8.4, -0.34, -12.92), 0.0)
+	await t._frames(12)
+	var hand: XRController3D = t.left
+	var other: XRController3D = t.right
+	for number in [3, 4, 5, 7, 8]:
+		var rung: Holdable = t._holdable("treehouse rung %02d" % number, ROOM)
+		if not await _take_rung(t, hand, rung):
+			break
+		await t._grip(other, false)
+		var height := body.global_position.y
+		hand.position.y -= 0.46
+		await t._frames(31)
+		t.check("pulling down on rung %d raises the body (%s)" % [number, body.global_position],
+				absf(body.global_position.y - height - 0.46) < 0.045)
+		var previous := hand
+		hand = other
+		other = previous
+
+	var rail: Holdable = t._holdable("landing east grip", ROOM)
+	if await _take_rung(t, hand, rail):
+		await t._grip(other, false)
+		hand.position.y -= 0.61
+		await t._frames(33)
+		hand.position.z += 0.67
+		await t._frames(34)
+		await t._grip(hand, false)
+		await t._frames(35)
+		t.check("letting go lands on Bart's treehouse deck without a fling (%s)" % body.global_position,
+				body.global_position.z < -13.52 and absf(body.global_position.y - 2.48) < 0.062)
+
+		var walk_in: XRToolsMovementProvider = t.Stick.new()
+		walk_in.push = Vector2(0, 1.25)
+		body._movement_providers.append(walk_in)
+		await t._frames(112)
+		body._movement_providers.erase(walk_in)
+		walk_in.free()
+		t.check("the front doorway leads inside Bart's treehouse clubhouse (%s)" % body.global_position,
+				body.global_position.z < -14.45 and absf(body.global_position.y - 2.48) < 0.062)
+	var block_r: Carried = t._holdable("Loose wooden block red", ROOM)
+	t.check("Bart's treehouse interior has grabbable wooden toy blocks", block_r != null)
+	t.app.grabber.release_all()
+	await t._grip(t.left, false)
+	await t._grip(t.right, false)
+
+
 func _barbecue_retention_fireball_and_water_douse(t: Node) -> void:
 	var bbq_b: Node = null
 	var fluid_b: Node = null
@@ -159,6 +252,14 @@ func _barbecue_retention_fireball_and_water_douse(t: Node) -> void:
 	var f_at := fluid_c.body.global_transform * fluid_c.box.get_center()
 	await t._go(t.left, f_at, 6)
 	await t._grip(t.left, true)
+	# Pointing the bottle upside-down without squeezing must NOT auto-drain the bottle:
+	t.left.global_basis = Basis(Vector3.RIGHT, PI)
+	await t._frames(6)
+	t.check("pointing the lighter-fluid bottle downward without squeezing does not auto-pour fluid",
+			is_equal_approx(fluid_b.fluid_left, fluid_b.CAPACITY) and stream_mi != null and not stream_mi.visible)
+	t.left.global_basis = Basis.IDENTITY
+	await t._frames(2)
+
 	var full_gauge_h := gauge_mi.scale.y if gauge_mi != null else 0.0
 	t.triggering[t.left] = true
 	await t._frames(6)
@@ -170,8 +271,9 @@ func _barbecue_retention_fireball_and_water_douse(t: Node) -> void:
 				squirt_sfx = true
 	var loop_running := squirt_loop != null and squirt_loop.playing
 	var drained_gauge_h := gauge_mi.scale.y if gauge_mi != null else 0.0
+	var after_first_pump: float = fluid_b.fluid_left
 	t.check("squeezing a full lighter fluid bottle renders the continuous clear no_ink stream, drains the sight gauge, and plays fluid_squirt + continuous squirt loop",
-			stream_shown and squirt_sfx and loop_running and drained_gauge_h < full_gauge_h)
+			stream_shown and squirt_sfx and loop_running and drained_gauge_h < full_gauge_h and after_first_pump > 0.30)
 	t.triggering[t.left] = false
 	await t._frames(3)
 	var glug_players := 0
@@ -179,8 +281,17 @@ func _barbecue_retention_fireball_and_water_douse(t: Node) -> void:
 		if p_snd is AudioStreamPlayer3D and (p_snd as AudioStreamPlayer3D).stream != null:
 			if "fluid_glug" in (p_snd as AudioStreamPlayer3D).stream.resource_path:
 				glug_players += 1
-	t.check("releasing a still-filled lighter fluid bottle stops the squirt loop and plays fluid_glug",
-			glug_players >= 1 and squirt_loop != null and not squirt_loop.playing)
+	t.check("releasing a still-filled lighter fluid bottle stops the stream/loop, preserves remaining fluid, and plays fluid_glug",
+			glug_players >= 1 and squirt_loop != null and not squirt_loop.playing and not stream_mi.visible and is_equal_approx(fluid_b.fluid_left, after_first_pump))
+
+	# Second squeeze-and-release pump works cleanly back-to-back:
+	t.triggering[t.left] = true
+	await t._frames(5)
+	var second_pump_active: bool = stream_mi != null and stream_mi.visible and float(fluid_b.fluid_left) < after_first_pump - 0.005
+	t.triggering[t.left] = false
+	await t._frames(3)
+	t.check("pumping the lighter-fluid bottle a second time squeezes out another burst and stops cleanly on release",
+			second_pump_active and not stream_mi.visible and float(fluid_b.fluid_left) > 0.20)
 
 	# Empty the bottle and squeeze again -> stream & gauge hide, `fluid_empty` plays, and releasing adds NO wet glug!
 	fluid_b.fluid_left = 0.0
@@ -274,17 +385,21 @@ func _hammock_cellar_and_yard_props(t: Node) -> void:
 	if hammock_b and hammock_b.seat:
 		var player: Player = t.app.player
 		var hprop := hammock_b.prop as MeshInstance3D
-		var pat: Vector3 = (hprop.global_transform * hprop.mesh.get_aabb()).get_center() + Vector3(0, 0.08, 0)
+		var spot := hprop.get_node_or_null("hammock seat") as Node3D
+		var pat: Vector3 = spot.global_position if spot != null else (hprop.global_transform * hprop.mesh.get_aabb()).get_center()
+		player.spawn(pat + Vector3(0.85, -0.59, 0.0), -PI * 0.5)
+		await t._frames(6)
 		await t._go(t.left, pat + Vector3(0.3, 0.25, 0), 8)
 		await t._go(t.left, pat, 6)
 		await t._grip(t.left, true)
 		await t._frames(int(Player.SIT_FADE * 2.0 * 60.0) + 20)
 		await t._grip(t.left, false)
-		t.check("patting Homer's backyard hammock reclines you in it facing the treehouse", player.seated)
+		t.check("patting Homer's striped canvas hammock reclines you in it facing the treehouse", player.seated)
 		var real_stick: Callable = player.stick
 		player.stick = func() -> Vector2: return Vector2(0, 1)
 		await t._frames(int(Player.SIT_FADE * 2.0 * 60.0) + 20)
 		player.stick = real_stick
-		t.check("pushing the stick stands you back up onto the backyard grass beside the hammock", not player.seated)
+		t.check("pushing the stick stands you back up onto the backyard grass beside the hammock",
+				not player.seated and absf(player.body.global_position.y + 0.34) < 0.05)
 	t.app.house.tidy()
 	await t._frames(4)

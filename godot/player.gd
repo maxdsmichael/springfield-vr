@@ -25,7 +25,12 @@ const GROUP := &"house_player"
 const RESEAT_STILL := 1.5                    # ...and held at one height this long (seconds): you sat down or got up for real, so the view is set again
 const STILL := 0.04                          # metres: a head that moves up or down less than this is held still
 
-var grabber: HandGrabber
+var grabber: HandGrabber:
+	set(value):
+		grabber = value
+		if climber != null:
+			climber.grabber = value
+var climber: ClimbMovement
 var _surface_knocks := {}   # one contact and release history per hand
 var head: XRCamera3D
 var left: XRController3D
@@ -64,7 +69,9 @@ var _feeler: PhysicsShapeQueryParameters3D   # the sphere round each hand you se
 var _ground: XRToolsGroundPhysicsSettings   # how the body takes the ground: its "stop on slope" is on only while the stick is pushed
 
 
-func build(ink: ShaderMaterial) -> void:
+func build(ink: ShaderMaterial, the_grabber: HandGrabber = null) -> void:
+	if the_grabber != null:
+		grabber = the_grabber
 	add_to_group(GROUP)
 	name = "XROrigin3D"
 	head = XRCamera3D.new()
@@ -98,6 +105,10 @@ func build(ink: ShaderMaterial) -> void:
 	body.head_behavior_mode = 2            # no fade or push when your head goes into a wall
 	_ground = XRToolsGroundPhysicsSettings.new()   # XR Tools' own values, but ours to change: see _hold_on_stairs
 	body.physics = _ground
+	climber = ClimbMovement.new()
+	climber.grabber = grabber
+	climber.add_to_group("movement_providers")
+	add_child(climber)
 	add_child(body)
 	head.add_child(load(XRT + "effects/fade.tscn").instantiate())   # sitting down and standing up fade the view (XRToolsFade)
 

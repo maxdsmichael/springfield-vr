@@ -94,6 +94,19 @@ func _build_bodywork() -> void:
 		wash.bind_body(door.body, door.part as MeshInstance3D)
 	for body in app.house._solids.get_children():
 		if body is StaticBody3D and body.get_meta("prop", null) == prop and body.collision_layer == Layers.HAND_WORLD:
+			# Add an inset weatherstrip seal under the windshield cowl, roof headliner, and rear hatch glass
+			# so high-pressure wash rays grazing acute pillar/door seams can never leak into the cabin:
+			for seal_cfg in [
+				[Vector3(1.36, 0.06, 2.02), Vector3(0.0, 1.25, 0.62), 0.0],
+				[Vector3(1.42, 0.06, 0.76), Vector3(0.0, 1.02, -0.66), deg_to_rad(37.0)],
+				[Vector3(1.38, 0.06, 0.72), Vector3(0.0, 1.00, 1.92), deg_to_rad(-42.0)],
+			]:
+				var scs := CollisionShape3D.new()
+				var sbox := BoxShape3D.new()
+				sbox.size = seal_cfg[0]
+				scs.shape = sbox
+				scs.transform = Transform3D(Basis(Vector3.RIGHT, float(seal_cfg[2])), seal_cfg[1])
+				body.add_child(scs)
 			wash.bind_body(body, prop)
 
 

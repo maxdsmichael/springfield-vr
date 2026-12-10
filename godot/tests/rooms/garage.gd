@@ -723,30 +723,68 @@ func _car_wash_drain_and_glass(t: Node) -> void:
 		await t._frames(14)
 		t.check("spraying water across an open flame extinguishes it systemically via Fire.douse", not lighter_b.lit)
 
-	# 4. Power-washing dirty car panels strips grime, tints floor runoff muddy brown on the spreading WaterSheet,
-	#    and drains the muddy water down the garage floor drain!
+	# 4. Power-washing Marge's hood, windshield/roof seam, and right doors strips grime cleanly (including
+	#    the sunken hood valley!), forms ZERO puddles on the hood or inside the car cabin, and sends muddy
+	#    runoff streaming across the concrete floor into the floor drain all on its own!
 	t.app.house.tidy()
 	await t._frames(4)
 	hose_b.open_spigot(1.0)
-	var drain_pt: Vector3 = drain_b.drain_world()
-	# Aim nozzle at the dirty right flank of Marge's car right beside the floor drain so runoff splashes & streams straight toward the drain:
-	var car_target: Vector3 = car_b.prop.to_global(Vector3(0.88, 0.72, 0.35))
-	var spray_dir := (car_target - (car_target + Vector3(0.55, 0.25, 0.0))).normalized()
-	var aim_car := Basis(Quaternion((hose_b._tip as Vector3).normalized(), spray_dir))
 	hose_b.nozzle.body.freeze = true
-	hose_b.nozzle.body.global_transform = Transform3D(aim_car, car_target + Vector3(0.55, 0.25, 0.0) - aim_car * hose_b._mouth)
-	for step in 95:
-		# Sweep across fresh dirty paint on the right doors so grime keeps stripping into the runoff stream:
-		var sweep_z := lerpf(-0.65, 0.85, float(step) / 94.0)
-		var pt: Vector3 = car_b.prop.to_global(Vector3(0.88, 0.72, sweep_z))
-		hose_b.nozzle.body.global_position = pt + Vector3(0.52, 0.22, 0.0) - aim_car * hose_b._mouth
+	var car_body_col: CollisionObject3D = null
+	for b_col in t.app.house._solids.get_children():
+		if b_col is StaticBody3D and b_col.get_meta("prop", null) == car_b.prop and b_col.collision_layer == Layers.HAND_WORLD:
+			car_body_col = b_col
+			break
+
+	# 4a. Wash across the sunken hood valley (from realistic waist height beside the raised fender ridge!),
+	#     the hood crown, and the windshield/A-pillar/roof-to-door window seam:
+	for step in 72:
+		var local_target: Vector3
+		var from_pt: Vector3
+		if step < 44:
+			# Spray from waist height (y = 1.02 m) beside the right fender across the raised fender ridge into the hood:
+			var su := float(step) / 43.0
+			local_target = Vector3(lerpf(0.66, -0.10, su), 0.81, -1.55)
+			from_pt = car_b.prop.to_global(Vector3(1.38, 1.03, -1.55))
+		else:
+			# Sweep right across the windshield, A-pillar, and roof-to-door window seam (|x| = 0.78, z = -0.82 .. +0.45):
+			var wu := float(step - 44) / 27.0
+			local_target = Vector3(lerpf(-0.80, 0.80, wu), 1.12, lerpf(-0.82, 0.35, wu))
+			from_pt = car_b.prop.to_global(local_target) + Vector3(0.32, 0.48, -0.18)
+		var world_target: Vector3 = car_b.prop.to_global(local_target)
+		var aim_dir := (world_target - from_pt).normalized()
+		var aim_basis := Basis(Quaternion((hose_b._tip as Vector3).normalized(), aim_dir))
+		hose_b.nozzle.body.global_transform = Transform3D(aim_basis, from_pt - aim_basis * hose_b._mouth)
 		await t._frames(1)
-	# Also hose the muddy sheet toward the floor drain for a moment, like rinsing a garage floor:
-	var aim_floor := Basis(Quaternion((hose_b._tip as Vector3).normalized(), (drain_pt - (drain_pt + Vector3(-0.35, 0.75, 0.0))).normalized()))
-	hose_b.nozzle.body.global_transform = Transform3D(aim_floor, drain_pt + Vector3(-0.35, 0.75, 0.0) - aim_floor * hose_b._mouth)
-	await t._frames(55)
+
+	var hood_gutter_clean := true
+	if car_body_col != null:
+		var rem_center: float = car_b.wash.remaining_at(car_body_col, car_b.prop.to_global(Vector3(0.0, 0.82, -1.55)))
+		var rem_gutter: float = car_b.wash.remaining_at(car_body_col, car_b.prop.to_global(Vector3(0.58, 0.80, -1.55)))
+		hood_gutter_clean = rem_center < 0.35 and rem_gutter < 0.35
+	var elevated_car_puddles := 0
+	var car_world_box: AABB = (car_b.prop.global_transform * car_b.prop.mesh.get_aabb()).grow(0.05)
+	for p_node: Node in t.get_tree().get_nodes_in_group(Water.PUDDLES):
+		if not (p_node is Water.WaterSheet) and p_node is Node3D:
+			var pp := (p_node as Node3D).global_position
+			if pp.y > 0.14 and car_world_box.has_point(pp):
+				elevated_car_puddles += 1
+	t.check("washing Marge's hood, windshield and roof seams cleans the sunken hood gutter and traps zero puddles on the hood or inside the cabin (elevated_puddles=%d)" % elevated_car_puddles,
+			hood_gutter_clean and elevated_car_puddles == 0)
+
+	# 4b. Sweep the right passenger doors/fenders and shut the hose OFF — muddy water on the garage floor
+	#     must actively flow across the concrete slab into the floor drain on its own!
+	for step in 55:
+		var sweep_z := lerpf(-0.95, 0.95, float(step) / 54.0)
+		var pt: Vector3 = car_b.prop.to_global(Vector3(0.88, 0.72, sweep_z))
+		var from_r := pt + Vector3(0.52, 0.24, 0.0)
+		var aim_r := Basis(Quaternion((hose_b._tip as Vector3).normalized(), (pt - from_r).normalized()))
+		hose_b.nozzle.body.global_transform = Transform3D(aim_r, from_r - aim_r * hose_b._mouth)
+		await t._frames(1)
+	hose_b.open_spigot(0.0)
+	await t._frames(75)
 	var sheets := t.get_tree().get_nodes_in_group(Water.PUDDLES).filter(func(n: Node) -> bool: return n is Water.WaterSheet)
-	t.check("washing Marge's car spreads a high-resolution WaterSheet across the garage floor and drains muddy runoff into the floor drain (sheets=%d, drained=%.3f L, mud=%.4f)" % [
+	t.check("car-wash runoff actively streams across the sloped concrete floor into the garage floor drain on its own (sheets=%d, drained=%.3f L, mud=%.4f)" % [
 			sheets.size(), drain_b.drained_litres, drain_b.mud_drained],
 			not sheets.is_empty() and drain_b.drained_litres > 0.02 and drain_b.mud_drained > 0.0005)
 
@@ -952,6 +990,37 @@ func _vice_hose_and_drill_fit(t: Node) -> void:
 		t.check("held on the far side of the car, the hose goes round it: %d of its %d points are inside the car's box, %.2f m out" % [inside, drawn.size(), hose_b.paid],
 				nozzle.holder == t.right and drawn.size() > 100 and inside == 0 and hose_b.paid > 4.0)
 		t.check("and it lies on the floor, not under it (lowest point %.3f m)" % lowest, lowest > -0.005)
+
+		# Walk all the way around the front bumper, down the entire west driver side, and around the rear
+		# tailgate — the hose telescopes smoothly past its wall-coil length without dropping grip, then
+		# collapses back into itself like an extendable baton as you retrace your steps!
+		var wrap_path: Array[Vector3] = [
+			at(3.8, 5.45, 1.0),
+			at(1.05, 5.45, 1.0),
+			at(0.92, 2.70, 1.0),
+			at(0.95, 0.15, 1.0),
+			at(2.40, 0.10, 1.0),
+		]
+		for wp_stop: Vector3 in wrap_path:
+			await t._go(t.right, wp_stop, 16)
+		await t._frames(6)
+		var peak_extended_paid: float = hose_b.paid
+		var wrap_inside := 0
+		var wrap_verts: PackedVector3Array = hose_b._hose.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if hose_b._hose.mesh.get_surface_count() > 0 else PackedVector3Array()
+		for v: Vector3 in wrap_verts:
+			if car_box.grow(-0.01).has_point(v):
+				wrap_inside += 1
+		t.check("wrapping all the way around Marge's car extends the hose smoothly without pulling out of the hand (paid=%.2f m > base %.2f m, inside=%d)" % [
+				peak_extended_paid, hose_b.length, wrap_inside],
+				nozzle.holder == t.right and peak_extended_paid > hose_b.length + 3.0 and wrap_inside == 0)
+		for idx_back in [3, 2, 1, 0]:
+			await t._go(t.right, wrap_path[idx_back], 16)
+		await t._go(t.right, at(4.2, 2.0, 1.0), 18)
+		await t._frames(12)
+		t.check("walking back around the car collapses the extended hose length smoothly back into itself (%.2f m -> %.2f m)" % [
+				peak_extended_paid, hose_b.paid],
+				nozzle.holder == t.right and hose_b.paid < peak_extended_paid - 3.0)
+
 		await t._grip(t.right, false)
 		t.app.house.tidy()
 		await t._frames(4)

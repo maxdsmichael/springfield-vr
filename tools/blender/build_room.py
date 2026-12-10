@@ -39,6 +39,7 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import picture_map  # noqa: E402  (plain arithmetic for "game_texture", shared with tools/test_tools.py)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import clean_props  # noqa: E402  (zero-asset clean-room procedural furniture & frames)
+import yard_meshes  # noqa: E402  (organic swept trees, multi-lobe foliage crowns, and striped catenary hammocks)
 
 GAP = 0.02           # floor-standing props stop this far short of a wall they are flush to
 # A door in a doorway (docs/room-spec.md, "Doors"), in metres
@@ -1908,8 +1909,13 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
         report['props'][name] = {'tag': tag, 'size': [round(v, 3) for v in hi - lo],
                                  'at': [round(v, 3) for v in ((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z)], 'parts': 1, 'faces': 6}
 
+    batches = {}
     for b in spec.get('boxes', []):
         lo, hi = Vector(b['box'][0]), Vector(b['box'][1])
+        if 'batch' in b:
+            batches.setdefault(b['batch'], []).append(b)
+            note(b['name'], lo, hi, 'fixed')
+            continue
         foot = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))   # its own origin, so a "grabbable" box turns about itself
         if 'slope' in b:   # a wedge the body walks up: a driveway up to a garage floor
             me, ramp = wedge_mesh(b['name'], lo - foot, hi - foot, b['slope'], M[b['colour']])
@@ -1924,10 +1930,35 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
             add_dots(me, b['name'], lo - foot, hi - foot, b['dots'])
         ob = link(scene, b['name'], me, foot,
                   kind='wall' if b.get('wall') else 'prop', tag=b.get('tag', 'fixed'), solid=True, closed='plan' not in b)
-        for key in ('material', 'surface', 'mass'):   # a grabbable box made of something other than wood: a folded towel is cloth
+        for key in ('material', 'surface', 'mass', 'climb', 'decoration'):   # a grabbable box made of something other than wood: a folded towel is cloth
             if key in b:
                 ob[key] = b[key]
         note(b['name'], b['box'][0], b['box'][1], b.get('tag', 'fixed'))
+
+    for bname, boxes in batches.items():
+        materials = list(dict.fromkeys(M[box['colour']] for box in boxes))
+        batch_bm = bmesh.new()
+        for box in boxes:
+            material = M[box['colour']]
+            piece = box_mesh(box['name'], *box['box'], material)
+            start = len(batch_bm.faces)
+            batch_bm.from_mesh(piece)
+            batch_bm.faces.ensure_lookup_table()
+            for face in batch_bm.faces[start:]:
+                face.material_index = materials.index(material)
+            bpy.data.meshes.remove(piece)
+        first = boxes[0]
+        link(scene, bname, yard_meshes.mesh(bname, batch_bm, materials),
+             kind='wall' if first.get('wall') else 'trim',
+             decoration=first.get('decoration', False),
+             surface=first.get('surface', 'wood'),
+             batched=True,
+             tag='fixed')
+
+    for plant in spec.get('plantings', []):
+        yard_meshes.build_planting(scene, plant, M, link)
+    for hammock in spec.get('hammocks', []):
+        yard_meshes.build_hammock(scene, hammock, M, link)
 
     faces = {'south': (Vector((1, 0, 0)), Vector((0, -1, 0))), 'north': (Vector((1, 0, 0)), Vector((0, 1, 0))),
              'west': (Vector((0, 1, 0)), Vector((-1, 0, 0))), 'east': (Vector((0, 1, 0)), Vector((1, 0, 0)))}
@@ -2057,6 +2088,118 @@ def build_drawer(scene, name: str, M: dict, front: Vector, along: Vector, out: V
         me.materials.append(M[key])
     ob = link(scene, name, me, origin, kind='part', tag='moves', solid=True)
     slide_extras(ob, {'axis': list(out), 'max': round(DRAWER_OUT * depth, 3), 'inside': depth})
+
+
+def merge_coplanar_walls(scene) -> None:
+    """Fuse abutting/overlapping static architectural wall segments (shell walls and `colour: "wall"`, `wall: true`
+    boxes such as upper-floor window overhangs, garage fronts, side facades, and closet headers) into seamless
+    manifold shells and dissolve coplanar faces, so neither Freestyle clay shots nor VR ink outlines draw fake
+    vertical/horizontal butt-joint lines cutting through windows or flat walls."""
+    bpy.context.view_layer.update()
+    candidates = []
+    boxes = []
+    for ob in list(scene.objects):
+        if ob.type != 'MESH' or ob.parent is not None or ob.children or not ob.data.polygons:
+            continue
+        if ob.get('kind') != 'wall' or ob.get('tag', 'fixed') != 'fixed':
+            continue
+        if ob.get('batched') or ob.get('climb') or ob.get('decoration') or ob.get('silhouette'):
+            continue
+        if 'behaviour' in ob or 'ramp' in ob or ob.name.endswith(' well'):
+            continue
+        mats = [m for m in ob.data.materials if m is not None]
+        if len(mats) != 1 or mats[0].name not in ('shell wall', 'fitted wall'):
+            continue
+        lo, hi = bounds([ob.matrix_world @ v.co for v in ob.data.vertices])
+        candidates.append(ob)
+        boxes.append((lo, hi))
+
+    if len(candidates) < 2:
+        return
+
+    def shares_wall_seam(ia: int, ib: int) -> bool:
+        lo_a, hi_a = boxes[ia]
+        lo_b, hi_b = boxes[ib]
+        overlaps = [min(hi_a[i], hi_b[i]) - max(lo_a[i], lo_b[i]) for i in range(3)]
+        if any(ov < -0.0015 for ov in overlaps):
+            return False
+        # Require real 2D face contact or 3D overlap (at least 2 axes overlapping by > 5 mm), never just a 1D corner kiss:
+        return sum(1 for ov in overlaps if ov > 0.005) >= 2
+
+    # Compute all connected components by integer index before modifying any Blender object:
+    visited = set()
+    components = []
+    for start in range(len(candidates)):
+        if start in visited:
+            continue
+        comp_idx = []
+        stack = [start]
+        visited.add(start)
+        while stack:
+            cur = stack.pop()
+            comp_idx.append(cur)
+            for other in range(len(candidates)):
+                if other not in visited and shares_wall_seam(cur, other):
+                    visited.add(other)
+                    stack.append(other)
+        if len(comp_idx) >= 2:
+            components.append([candidates[i] for i in comp_idx])
+
+    for comp in components:
+        # Keep shell wall names (`wall north`, `wall south`, ...) as the host object so room tests find them.
+        comp.sort(key=lambda o: (0 if o.name.startswith('wall ') else 1, o.name))
+        host = comp[0]
+        others = comp[1:]
+        wall_mat = next(m for m in host.data.materials if m is not None)
+        host_loc = host.location.copy()
+        for o in comp:
+            o.data.transform(o.matrix_world)
+            o.matrix_world.identity()
+            for v in o.data.vertices:
+                v.co = Vector((round(v.co.x, 4), round(v.co.y, 4), round(v.co.z, 4)))
+            o.data.materials.clear()
+            o.data.materials.append(wall_mat)
+            for poly in o.data.polygons:
+                poly.material_index = 0
+
+        col = bpy.data.collections.new('_wall_union')
+        scene.collection.children.link(col)
+        for o in others:
+            col.objects.link(o)
+
+        mod = host.modifiers.new('wall_union', 'BOOLEAN')
+        mod.operation = 'UNION'
+        mod.solver = 'EXACT'
+        mod.operand_type = 'COLLECTION'
+        mod.collection = col
+        mod.use_self = True
+        bpy.context.view_layer.objects.active = host
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+
+        for o in others:
+            me_o = o.data
+            bpy.data.objects.remove(o, do_unlink=True)
+            if me_o.users == 0:
+                bpy.data.meshes.remove(me_o)
+        scene.collection.children.unlink(col)
+        bpy.data.collections.remove(col)
+
+        bm = bmesh.new()
+        bm.from_mesh(host.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        if host_loc.length_squared > 1e-12:
+            bmesh.ops.translate(bm, vec=-host_loc, verts=bm.verts)
+            host.location = host_loc
+        for f in bm.faces:
+            f.material_index = 0
+            f.smooth = False
+        host.data.materials.clear()
+        host.data.materials.append(wall_mat)
+        bm.to_mesh(host.data)
+        bm.free()
+        host['closed'] = False
+        print('WALL UNION', host.name, 'merged', len(others), 'coplanar/touching wall blocks')
 
 
 # ---------- solid things ----------
@@ -2206,6 +2349,7 @@ def main() -> None:
     build_shell(scene, spec, report)
     build_doors(scene, spec, report)
     build_fitted(scene, spec, report)
+    merge_coplanar_walls(scene)
     find_overlaps(scene, report)
 
     offset = Vector((list(spec.get('offset', [0, 0])) + [0])[:3])   # [x, y], or [x, y, z] for a room on another floor

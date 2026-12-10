@@ -28,12 +28,14 @@ const WRAPS := ["hose loop 3", "hose loop 2", "hose loop 1", "hose tail"]
 const BINS := 24            # points found round one loop
 const LEAD_JOINS := 20      # the lead from the spout meets the inner loop at this point of it, on its far shoulder
 const HOSE_SIDES := 8
-const HOSE_RUN := 28        # points along the run from the hook to the nozzle
+const HOSE_RUN := 96        # max subdivisions per straight span so long wraps stay smooth around corners
 const SLACK := 1.03         # hose paid out for each metre the nozzle is from the coil
-const REWIND := 4.0         # metres a second, winding back
+const MAX_EXTEND := 28.0    # telescopic snake/baton reach so the hose can wrap all 4 sides of Marge's car
+const RETRACT_SPEED := 10.5 # metres a second: smooth baton collapse of extended hose as you walk back
+const REWIND := 6.5         # metres a second, winding back onto the wall hook
 const JET_SIDES := 6
-const JET_POINTS := 40      # along the stream
-const JET_STEP := 0.08      # seconds of flight between looks for what the stream strikes
+const JET_POINTS := 48      # along the stream
+const JET_STEP := 0.025     # fine ballistic step so high-pressure jets never tunnel across seams
 const JET_FLIGHT := 2.4     # seconds: as long as a stream is followed
 const JET_GRAVITY := 9.8
 
@@ -432,24 +434,28 @@ func _update_hose() -> void:
 	if paid > 0.0 or not _hung_up():
 		_update_car_doors()
 	if _rewinding:
-		paid = move_toward(paid, 0.0, REWIND * dt)
+		var rate := maxf(REWIND, RETRACT_SPEED) if paid > length else REWIND
+		paid = move_toward(paid, 0.0, rate * dt)
 		_rewinding = paid > 0.0
 	elif not _hung_up():
 		paid = maxf(paid, 0.02)
-		# The hook moves slightly as the hose unwinds. Re-evaluate the needed length a
-		# bounded number of times, even if the player moved several metres in a frame.
+		# Pay out the three wall loops first, then telescope smoothly out of itself up to MAX_EXTEND
+		# so the player can wrap all four sides of Marge's car without the nozzle ever pulling free;
+		# walking back collapses any extended length right back into the hose like an extendable baton!
+		var needed := 0.02
 		for attempt in 4:
-			var needed := minf(length, _run(_on_hook(length - paid), end) * SLACK)
+			var hook_kept := clampf(length - paid, 0.0, length)
+			needed = minf(MAX_EXTEND, _run(_on_hook(hook_kept), end) * SLACK)
 			if needed <= paid + 0.001:
 				break
 			paid = needed
-		var from := _on_hook(length - paid)
+		if paid > length and needed < paid - 0.01:
+			paid = maxf(length, move_toward(paid, maxf(length, needed), RETRACT_SPEED * dt))
+		var from := _on_hook(clampf(length - paid, 0.0, length))
 		var over := _run(from, end) - paid
-		if over > 0.02:   # all of it is out, and taut: it holds the nozzle back
+		if over > 0.05 and paid >= MAX_EXTEND - 0.01:   # beyond 28 m safety limit: hold nozzle without dropping grip
 			var way := _route(from, end)
 			var pull := (end - (way[way.size() - 1] if way.size() > 0 else from)).normalized()
-			if nozzle.holder:
-				app.grabber.release(nozzle.holder)
 			nozzle.body.global_position -= pull * over
 			nozzle.body.linear_velocity -= pull * maxf(nozzle.body.linear_velocity.dot(pull), 0.0)
 			end = nozzle.body.to_global(_back)
@@ -458,20 +464,22 @@ func _update_hose() -> void:
 	_drawn_paid = paid
 	_drawn_to = end
 	var kept := length - paid
+	var hook_kept_draw := clampf(kept, 0.0, length)
 	for w in 4:
 		_wraps[w].visible = paid <= 0.0 or kept >= _along[_starts[w + 1] - (1 if w < 3 else 0)] - 0.001
 	_hose.visible = paid > 0.0
 	if paid <= 0.0:
 		return
 	# As much of the wrap being paid out as is still on the hook...
-	var at := _index_at(kept)
+	var at := _index_at(hook_kept_draw)
 	var wrap := 3
 	while wrap > 0 and _starts[wrap] > at:
 		wrap -= 1
 	var points := PackedVector3Array()
-	for i in range(_starts[wrap], at + 1):
-		points.append(_stored[i])
-	var leaves := _on_hook(kept)
+	if kept > 0.001:
+		for i in range(_starts[wrap], at + 1):
+			points.append(_stored[i])
+	var leaves := _on_hook(hook_kept_draw)
 	if points.is_empty() or points[points.size() - 1].distance_to(leaves) > 0.005:
 		points.append(leaves)
 	# ...and the run from there to the nozzle, hanging by as much as is out and not needed.
@@ -657,24 +665,54 @@ func _route(a: Vector3, b: Vector3) -> PackedVector3Array:
 				rim.y = maxf(rim.y, _support_height(inside))
 				_route_is.append(rim)
 		return _route_is
-	# Keep the side the player dragged the hose around. Only rebuild the corner graph
-	# when the old turns stop connecting the ends, or the door swings across them.
+	# Keep the side(s) the player dragged the hose around (snake-style multi-corner wrapping!),
+	# peeling corners off as the player retraces their steps and extending around new corners as they continue!
 	if straight == Vector3.INF and not previous.is_empty():
 		var last := a
 		var retained := PackedVector3Array()
+		var chain_valid := true
 		for i in previous.size():
 			var following := previous[i + 1] if i + 1 < previous.size() else b
 			if _clear_span(last, following, skip):
 				continue
 			if not _clear_span(last, previous[i], skip):
+				chain_valid = false
+				break
+			if retained.size() >= 8:
+				chain_valid = false
 				break
 			retained.append(previous[i])
 			last = previous[i]
-		if not retained.is_empty() and _clear_span(last, b, skip):
-			_route_is = retained
-			_set_route_heights(a, b)
-			return _route_is
-	# The places it can turn: each thing's corners, on the floor, and the doorway.
+		if chain_valid and not retained.is_empty():
+			if _clear_span(last, b, skip):
+				_route_is = retained
+				_set_route_heights(a, b)
+				return _route_is
+			# Player stepped around the next corner of the car: route from `last` to `b` so the
+			# existing wrap around the car stays anchored instead of flipping through the car!
+			var tail_corners := _dijkstra_corners(last, b, skip)
+			if not tail_corners.is_empty():
+				var combined := retained + tail_corners
+				var total_d := 0.0
+				var prev_pt := a
+				for cp: Vector3 in combined:
+					total_d += prev_pt.distance_to(cp)
+					prev_pt = cp
+				total_d += prev_pt.distance_to(b)
+				if combined.size() <= 8 and total_d < MAX_EXTEND * 0.92:
+					_route_is = combined
+					_set_route_heights(a, b)
+					return _route_is
+	_route_is = _dijkstra_corners(a, b, skip)
+	if _route_is.is_empty() and straight != Vector3.INF:
+		_route_is.append(straight)
+	if not _route_is.is_empty():
+		_set_route_heights(a, b)
+	return _route_is
+
+
+func _dijkstra_corners(a: Vector3, b: Vector3, skip: Array) -> PackedVector3Array:
+	var result := PackedVector3Array()
 	var spots := PackedVector3Array([a, b])
 	for i in _in_the_way.size():
 		if skip.has(i):
@@ -683,7 +721,6 @@ func _route(a: Vector3, b: Vector3) -> PackedVector3Array:
 		for c: Vector2 in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
 			if _room_box.size == Vector3.ZERO or _room_box.has_point(Vector3(c.x, _room_box.get_center().y, c.y)):
 				spots.append(Vector3(c.x, a.y, c.y))
-	# The shortest way over those, each step a straight line clear of everything (Dijkstra's method).
 	var far := PackedFloat32Array()
 	var came := PackedInt32Array()
 	var done := PackedByteArray()
@@ -709,20 +746,17 @@ func _route(a: Vector3, b: Vector3) -> PackedVector3Array:
 			if far[near] + step < far[i]:
 				far[i] = far[near] + step
 				came[i] = near
-	if came[1] < 0:   # no way round was found: straight, as before
-		if straight != Vector3.INF:
-			_route_is.append(straight)
-		return _route_is
+	if came[1] < 0:
+		return result
 	var at := 1
 	while came[at] >= 0:
 		var via := _through_doorway(spots[came[at]], spots[at])
 		if via != Vector3.INF:
-			_route_is.insert(0, via)
+			result.insert(0, via)
 		at = came[at]
 		if at != 0:
-			_route_is.insert(0, spots[at])
-	_set_route_heights(a, b)
-	return _route_is
+			result.insert(0, spots[at])
+	return result
 
 
 func _clear_span(a: Vector3, b: Vector3, skip: Array) -> bool:
@@ -843,7 +877,7 @@ func _spray(flow: float, hand: XRController3D) -> void:
 				break
 	var dirt_removed := 0.0
 	if struck and struck.has_meta(&"car_wash"):
-		var washed = struck.get_meta(&"car_wash").spray(struck, lands, off, flow, dt)
+		var washed = struck.get_meta(&"car_wash").spray(struck, lands, off, flow, dt, v0.normalized())
 		if washed is float or washed is int:
 			dirt_removed = float(washed)
 	var target_tint := clampf(dirt_removed * 1.35, 0.0, 1.0)

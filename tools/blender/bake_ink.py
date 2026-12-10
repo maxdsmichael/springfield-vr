@@ -26,7 +26,7 @@ import bmesh
 import bpy
 
 CREASE = math.radians(30)   # edges sharper than this get a line
-SHARED = ('hinge', 'slide', 'spin', 'knob', 'button', 'cloth', 'swings')   # shared interaction drivers in godot/lib/interact
+SHARED = ('hinge', 'slide', 'spin', 'knob', 'knocker', 'button', 'cloth', 'swings')   # shared interaction drivers in godot/lib/interact
 
 
 def moves(o) -> bool:
@@ -57,16 +57,23 @@ def bake(objects: list, name: str, in_world: bool, out: str) -> bpy.types.Object
     """Lines and an ink hull for a group of objects. What moves (in_world False) is baked in the space of
     the first of them, the one its outline will hang on."""
     bm = bmesh.new()
+    silhouette = bm.faces.layers.int.new('silhouette')
     space = objects[0].matrix_world.inverted() if not in_world and objects else None
     for o in objects:
         me = o.data.copy()
         me.transform(o.matrix_world if in_world else space @ o.matrix_world)
+        if o.get('silhouette'):
+            # This flag follows faces through the weld so organic lobes only get the hull.
+            layer = me.attributes.new('silhouette', 'INT', 'FACE')
+            layer.data.foreach_set('value', [1] * len(me.polygons))
         bm.from_mesh(me)
         bpy.data.meshes.remove(me)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.001)
 
     pos, other, idx = [], [], []
     for e in bm.edges:
+        if e.link_faces and all(f[silhouette] for f in e.link_faces):
+            continue
         if len(e.link_faces) == 2 and e.calc_face_angle(0) < CREASE:
             continue
         a, b = y_up(e.verts[0].co), y_up(e.verts[1].co)

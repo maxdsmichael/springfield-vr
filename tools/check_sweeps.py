@@ -55,7 +55,7 @@ STEP_DEG = 3.0       # a hinge is tried every so many degrees
 STEP_SLIDE = 0.02    # a drawer every so many metres
 SHELL = ('wall', 'floor', 'ceiling', 'beyond', 'trim', 'sky')
 CLEAR = 0.012        # the gap a door has round it in its frame, a drawer in its carcass
-MOTION = ('hinge', 'slide', 'spin', 'knob', 'button', 'swings', 'cloth')   # extras the app moves a part by (godot/house.gd `_add_interactions`)
+MOTION = ('hinge', 'slide', 'spin', 'knob', 'knocker', 'button', 'swings', 'cloth')   # extras the app moves a part by (godot/house.gd `_add_interactions`)
 MOTION_SET = set(MOTION)
 # Names that say a thing joins two others, so both its ends must touch something.
 JOINS = re.compile(r'\b(cord|cable|wire|hose|pipe|rail|rod|bar|track|hanger|bracket|strap|flex|lead)\b')

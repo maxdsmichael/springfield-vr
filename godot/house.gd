@@ -553,6 +553,8 @@ func _add_interactions(node: Node3D) -> void:
 		if hinge is Door:
 			hinge.setup(info.door)
 			hinge.entrance = info.get("entrance", false)
+	elif info.get("climb", false):
+		ClimbMovement.add_rung(node)
 	elif info.has("slide"):
 		var s: Array = info.slide   # the way it opens, how far, and how much of it is hidden when shut
 		var slide := Slide.new()
@@ -712,7 +714,7 @@ func _flatten_materials(mi: MeshInstance3D) -> void:
 func _add_collision(mi: MeshInstance3D) -> void:
 	var info := extras(mi)
 	var kind: String = info.get("kind", "prop")
-	if kind == "sky":
+	if kind == "sky" or info.get("decoration", false):
 		return
 	if info.has("hinge") or info.has("slide") or info.has("spin") or info.has("swings") or info.has("cloth") or _loose(info):   # a door, a drawer, a wheel, a hanging lamp, a curtain or a loose thing has a body of its own
 		return
@@ -767,7 +769,7 @@ func _add_collision(mi: MeshInstance3D) -> void:
 		exact.backface_collision = true
 		exact.set_faces(exact_faces)
 		_static_body(mi, Layers.HAND_WORLD, true).add_child(_shape(exact))
-	if kind == "part" or kind == "trim" or not info.get("solid", true):
+	if kind == "part" or kind == "trim" or info.get("climb", false) or not info.get("solid", true):
 		return
 	if kind in ["wall", "floor", "ceiling", "beyond"]:
 		var world_shape := ConcavePolygonShape3D.new()

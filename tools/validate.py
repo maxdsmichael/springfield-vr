@@ -352,6 +352,42 @@ def check_neighbours(rooms: list[str]) -> Problems:
     return p
 
 
+def check_yard_meshes(p: Problems, where: str, spec: dict, colours: dict) -> None:
+    def paint(keys, count=1):
+        return (isinstance(keys, list) and len(keys) >= count
+                and all(isinstance(k, str) and k in colours for k in keys))
+
+    for plant in spec.get('plantings', []):
+        pw = f'{where} planting "{plant.get("name")}"'
+        check_keys(p, pw, plant, {'name', 'at', 'size', 'foliage'}, {'to', 'bottom', 'bark', 'branches'})
+        p.need(safe_name(plant.get('name')) and is_point(plant.get('at'), 2), pw, 'give a name and an [x, y] position')
+        p.need(is_point(plant.get('size')) and all(v > 0 for v in plant['size']), pw, 'size is [width, depth, foliage height], all greater than zero')
+        p.need(paint(plant.get('foliage'), 3) and len(plant['foliage']) == 3, pw, 'foliage lists three room colours')
+        p.need(is_number(plant.get('bottom', 0)) and plant.get('bottom', 0) >= 0, pw, 'bottom is the height of the foliage above ground')
+        if 'to' in plant:
+            p.need(is_point(plant['to'], 2) and 'bark' not in plant, pw, 'to is the [x, y] far end of a hedge')
+        if 'bark' in plant:
+            p.need(paint([plant['bark']]) and is_number(plant.get('bottom')) and plant['bottom'] > 0, pw,
+                   'a tree needs a bark colour and a positive bottom height')
+        if 'branches' in plant:
+            def branch(path):
+                return (isinstance(path, list) and len(path) >= 2 and all(
+                    isinstance(k, list) and len(k) == 2 and is_point(k[0]) and is_number(k[1]) and k[1] > 0 for k in path)
+                    and all(a[0] != b[0] for a, b in zip(path, path[1:])))
+            paths = plant['branches']
+            p.need('bark' in plant and isinstance(paths, list) and paths and all(branch(path) for path in paths), pw,
+                   'branches list paths of [[x, y, z], radius] knots with distinct points and positive radii')
+    for bed in spec.get('hammocks', []):
+        hw = f'{where} hammock "{bed.get("name")}"'
+        check_keys(p, hw, bed, {'name', 'ends', 'sag', 'width', 'fabric', 'rope'}, set())
+        ends = bed.get('ends')
+        p.need(safe_name(bed.get('name')) and isinstance(ends, list) and len(ends) == 2 and all(is_point(e) for e in ends)
+               and ends[0][:2] != ends[1][:2], hw, 'give a name and two tie points apart on the ground plane')
+        p.need(is_number(bed.get('sag')) and bed['sag'] > 0 and is_number(bed.get('width')) and bed['width'] > 0, hw,
+               'sag and width are positive metres')
+        p.need(paint(bed.get('fabric')) and paint([bed.get('rope')]), hw, 'fabric and rope use room colours')
+
+
 def check_room(name: str, models: dict) -> Problems:
     p = Problems()
     if not p.need(safe_name(name), 'room', 'use a room folder name with letters, digits, spaces or dashes'):
@@ -364,7 +400,7 @@ def check_room(name: str, models: dict) -> Problems:
         return p
     where = f'rooms/{name}/spec.json'
     check_keys(p, where, spec, {'room', 'size', 'ceiling', 'wall_thickness', 'skirting', 'colours', 'openings', 'props', 'cameras', 'checks'},
-               {'about', 'offset', 'floor_surface', 'floor_tiles', 'floor_joints', 'floor_picture', 'textures', 'boxes', 'cupboards', 'railings', 'stairs', 'floor_holes', 'outdoors'})
+               {'about', 'offset', 'floor_surface', 'floor_tiles', 'floor_joints', 'floor_picture', 'textures', 'boxes', 'cupboards', 'railings', 'stairs', 'floor_holes', 'outdoors', 'plantings', 'hammocks'})
     check_surface(p, where, spec.get('floor_surface', 'wood'))
     p.need(spec.get('room') == name, where, f'"room" must be "{name}", the folder name')
     p.need(is_point(spec.get('size'), 2), where, 'size is [width east-west, depth north-south] in metres')
@@ -474,6 +510,7 @@ def check_room(name: str, models: dict) -> Problems:
                    and all([min(c[i] for c in pl), max(c[i] for c in pl)] == [b['box'][0][i], b['box'][1][i]] for i in (0, 1)),
                    f'{where} box "{b.get("name")}"',
                    '"plan" is the outline of a "wall": true box seen from above, [[x, y], ...] corner by corner, and its "box" is the box round it')
+    check_yard_meshes(p, where, spec, colours)
     for tex, file in spec.get('textures', {}).items():
         p.need(local_asset(ROOMS / name, file, {'.png', '.jpg', '.jpeg', '.webp'}), where,
                f'texture "{tex}" must be an image file inside its room')
@@ -482,6 +519,7 @@ def check_room(name: str, models: dict) -> Problems:
                f'floor picture rooms/{name}/{spec["floor_picture"]} is missing')
         p.need('floor_tiles' not in spec and 'floor_joints' not in spec, where,
                'a floor has "floor_tiles", "floor_joints" or a "floor_picture", not more than one')
+    batches = {}
     for key in ('boxes', 'cupboards'):
         for fitted in spec.get(key, []):
             fw = f'{where} {key} "{fitted.get("name")}"'
@@ -490,6 +528,20 @@ def check_room(name: str, models: dict) -> Problems:
             if key == 'boxes':
                 p.need(fitted.get('colour') in colours, fw, 'name a colour in this room')
                 p.need(fitted.get('tag', 'fixed') in TAGS, fw, 'unknown object tag')
+                if 'batch' in fitted:
+                    bname = fitted['batch']
+                    role = (fitted.get('wall', False), fitted.get('decoration', False))
+                    if p.need(safe_name(bname), fw, '"batch" names a group of boxes'):
+                        p.need(batches.setdefault(bname, role) == role and any(role)
+                               and fitted.get('tag', 'fixed') == 'fixed' and not fitted.get('climb') and 'dots' not in fitted and 'slope' not in fitted and 'plan' not in fitted,
+                               fw, 'batched boxes must all be fixed walls or all visual decorations')
+                if 'climb' in fitted:
+                    p.need(type(fitted['climb']) is bool and fitted.get('tag', 'fixed') == 'fixed'
+                           and not fitted.get('wall') and not fitted.get('decoration'), fw,
+                           '"climb" marks a fixed, hand-solid box that the body can slide past')
+                if 'decoration' in fitted:
+                    p.need(type(fitted['decoration']) is bool and fitted.get('tag', 'fixed') == 'fixed'
+                           and not fitted.get('wall'), fw, '"decoration" marks a fixed, visual-only box')
             else:
                 p.need(fitted.get('face') in WALLS, fw, 'face must name a wall direction')
                 doors = fitted.get('doors', 0)

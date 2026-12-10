@@ -9,7 +9,7 @@
 
 ## Size and shell
 
-- **Room:** 10.28 m west to east by 8.0 m south to north, plus the east driveway and west side-yard strip (`outdoors.also`) looking across to Ned Flanders' house.
+- **Room:** 10.28 m west to east by 8.0 m south to north, plus the east driveway and walkable west side-yard garden path (`outdoors.also`) connecting around the house into the back yard.
 - **Ground:** the lawn is two 17 cm steps below the house floor (`offset` `[0, -13.48, -0.34]`). Two concrete steps rise to the covered front porch landing level with the front hall.
 - **Walls:** the north wall is the two-storey house front seen from outside, with clear two-way see-through windows into the living room, dining room, parents' bedroom, stairwell landing, bathroom and Maggie's nursery, plus the garage doorway and Ned Flanders' gable glimpsed across the west hedge.
 
@@ -21,7 +21,7 @@
 | porch light & gable awning | Brass porch lantern under the pitched porch roof supported by white trim pillars | fixed |
 | mailbox | Rural post-mounted mailbox by the sidewalk with hinged front lid, pivoting red flag, and grabbable rolled-up *morning newspaper* inside | opens, grabbable part |
 | birdbath | Sculpted stone pedestal birdbath on the east lawn (`vessel`: fills with rippling water from the garden hose) | fixed, vessel |
-| flowerbeds, shade tree, stepping stones, brick chimney, Flanders' house | Brick-edged foundation flowerbeds with blooms, west shade tree, stepping stones to the driveway, living-room brick chimney, and 744 Evergreen Terrace next door | fixed |
+| flowerbeds, organic trees & shrubs, stepping stones, side garden path, brick chimney, Flanders' house | Brick-edged foundation flowerbeds with organic multi-lobe shrubs and blooms, swept west & east lawn shade trees (`plantings`), stepping stones to the driveway, concrete west garden path to the backyard, living-room brick chimney, seamless coplanar-merged house facade, and 744 Evergreen Terrace next door | fixed |
 
 ## Interactive
 

@@ -71,6 +71,10 @@ var _empty_armed := true
 var _wet_squeezing := false
 var _wet_hold_t := 0.0
 var _peak_wet_squeeze := 0.0
+var _smooth_squeeze := 0.0
+var _trigger_latched_on_take := false
+var _grip_latched_on_take := false
+var _thumb_latched_on_take := false
 var _squirt_loop: AudioStreamPlayer3D
 var _onset_player: AudioStreamPlayer3D
 
@@ -152,7 +156,7 @@ func setup(p: Node3D, main: Node) -> void:
 		walls.place(_squirt_loop)
 
 	if carried != null:
-		carried.taken.connect(func(_h): set_physics_process(true))
+		carried.taken.connect(_on_taken)
 		carried.released.connect(_on_released)
 
 	set_physics_process(false)
@@ -187,11 +191,82 @@ func _update_fluid_gauge() -> void:
 		_gauge_mi.position = Vector3(_gauge_x, _gauge_base_y + h * 0.5, 0.0)
 
 
+func _on_taken(hand: XRController3D) -> void:
+	var raw_trig := Hands.trigger_amount(hand)
+	var raw_grip := clampf(hand.get_float("grip"), 0.0, 1.0) if hand != null and hand.get_has_tracking_data() else 0.0
+	var trig_on: bool = raw_trig > 0.30 or (app != null and "grabber" in app and bool(app.grabber.pulling_trigger(hand)))
+	var grip_on := raw_grip > 0.35
+	# Prevent auto-dumping the bottle on pickup if the player grabbed it using the trigger or a full fist;
+	# any free actuator works right away, and releasing a latched finger immediately arms it for pumping!
+	_trigger_latched_on_take = trig_on
+	_grip_latched_on_take = grip_on
+	_thumb_latched_on_take = app != null and "grabber" in app and bool(app.grabber.pressing_thumb(hand))
+	_empty_armed = true
+	_empty_cd = 0.0
+	_smooth_squeeze = 0.0
+	_align_bottle_grip(hand)
+	set_physics_process(true)
+
+
+func _align_bottle_grip(hand: XRController3D) -> void:
+	if hand == null or carried == null or prop == null or not hand.get_has_tracking_data():
+		return
+	# Seat the bottle comfortably in the palm tilted ~52 deg forward along your aim line (-hand.z)
+	# so pointing and squeezing onto the coals feels natural without twisting your wrist upside-down:
+	var aim_basis := Basis(Vector3.RIGHT, deg_to_rad(-52.0))
+	var world_basis := (hand.global_transform.basis * aim_basis).orthonormalized()
+	var center_offset := carried.box.get_center()
+	var grip_origin := hand.global_transform * Hands.GRIP - world_basis * center_offset
+	carried._grip = hand.global_transform.affine_inverse() * Transform3D(world_basis, grip_origin)
+	carried._wanted = (hand.global_transform * carried._grip).origin
+	var seen_hand := Hands.collision_hand(hand)
+	if seen_hand != null:
+		var anchor := seen_hand.get_parent() as Node3D
+		if anchor != null and anchor != hand:
+			anchor.transform = carried._grip.affine_inverse()
+
+
+func _read_bottle_squeeze(hand: XRController3D) -> float:
+	if hand == null or app == null or not ("grabber" in app):
+		return 0.0
+	var raw_trig := Hands.trigger_amount(hand)
+	var trig_bool: bool = app.grabber.pulling_trigger(hand)
+	var thumb_bool: bool = app.grabber.pressing_thumb(hand)
+	var tracked := hand.get_has_tracking_data()
+	var raw_grip := clampf(hand.get_float("grip"), 0.0, 1.0) if tracked else 1.0
+
+	if _trigger_latched_on_take and raw_trig < 0.20 and not trig_bool:
+		_trigger_latched_on_take = false
+	if _grip_latched_on_take and raw_grip < 0.22:
+		_grip_latched_on_take = false
+	if _thumb_latched_on_take and not thumb_bool:
+		_thumb_latched_on_take = false
+
+	var sq := 0.0
+	# 1. Standard VR hold (Grip holds the bottle -> Index Trigger squeezes analog 0..1, repeatable or held):
+	if not _trigger_latched_on_take:
+		if tracked and raw_trig > 0.02:
+			sq = maxf(sq, raw_trig)
+		elif trig_bool:
+			sq = maxf(sq, 0.90)
+	# 2. Alternate VR hold (Trigger alone holds the bottle -> Grip fingers squeeze analog 0..1):
+	if tracked and _trigger_latched_on_take and not _grip_latched_on_take and raw_grip > 0.08:
+		sq = maxf(sq, clampf((raw_grip - 0.08) / 0.85, 0.0, 1.0))
+	# 3. Thumb button (A/X/B) also squeezes cleanly for one-button pumping or holding:
+	if thumb_bool and not _thumb_latched_on_take:
+		sq = 1.0
+	return clampf(sq, 0.0, 1.0)
+
+
 func _on_released(_hand: XRController3D) -> void:
 	if prop != null:
 		prop.scale = _rest_scale
 	_stop_squirt_audio(false)
 	_peak_wet_squeeze = 0.0
+	_smooth_squeeze = 0.0
+	_trigger_latched_on_take = false
+	_grip_latched_on_take = false
+	_thumb_latched_on_take = false
 	_empty_armed = true
 	_hide_stream()
 	if _droplets.is_empty() and _splashes.is_empty():
@@ -255,25 +330,15 @@ func _nearest_fire_target(at: Vector3, radius := 0.52) -> Node:
 
 func _physics_process(dt: float) -> void:
 	var hand: XRController3D = carried.holder if carried != null else null
-	var squeeze := 0.0
-	if hand != null and app != null and "grabber" in app:
-		squeeze = Hands.trigger_amount(hand)
-		if app.grabber.pulling_trigger(hand):
-			squeeze = maxf(squeeze, 0.85)
-		if app.grabber.pressing_thumb(hand):
-			squeeze = 1.0
-		# Tipping a non-empty bottle upside down also lets a slow gravity drip/stream out:
-		if fluid_left > 0.0005:
-			var tip_down := clampf(-spout_dir().y, 0.0, 1.0)
-			if tip_down > 0.35 and squeeze < 0.25:
-				squeeze = maxf(squeeze, tip_down * 0.32)
+	var squeeze := _read_bottle_squeeze(hand)
+	_smooth_squeeze = move_toward(_smooth_squeeze, squeeze, dt * (18.0 if squeeze >= _smooth_squeeze else 14.0))
 
 	var is_empty := fluid_left <= 0.0005
 	if prop != null:
-		# Hollow empty plastic squashes a little deeper than a liquid-backed bottle!
-		var max_dent := 0.23 if is_empty else 0.16
-		var dent := 1.0 - max_dent * squeeze
-		var bulge := 1.0 + (0.09 if is_empty else 0.07) * squeeze
+		# Hollow empty plastic squashes a little deeper than a liquid-backed bottle and springs right back on release!
+		var max_dent := 0.24 if is_empty else 0.17
+		var dent := 1.0 - max_dent * _smooth_squeeze
+		var bulge := 1.0 + (0.10 if is_empty else 0.075) * _smooth_squeeze
 		prop.scale = Vector3(_rest_scale.x * bulge, _rest_scale.y, _rest_scale.z * dent)
 
 	_empty_cd = maxf(0.0, _empty_cd - dt)
@@ -338,11 +403,12 @@ func _physics_process(dt: float) -> void:
 
 		if squeeze < 0.12:
 			_empty_armed = true
+			_empty_cd = minf(_empty_cd, 0.05)
 
 		_hide_stream()
-		if is_empty and squeeze > 0.22 and (_empty_armed or _empty_cd <= 0.0):
+		if is_empty and squeeze > 0.20 and _empty_armed and _empty_cd <= 0.0:
 			_empty_armed = false
-			_empty_cd = 0.42
+			_empty_cd = 0.12
 			Sounds.play("fluid_empty", spout_world(), -4.0, lerpf(0.95, 1.08, squeeze))
 			if hand != null:
 				Haptics.pulse(hand, 0.32 * squeeze, 0.026, 92.0)

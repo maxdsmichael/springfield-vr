@@ -45,7 +45,7 @@ func _ready() -> void:
 		push_warning("OpenXR not initialised; running flat")
 	_lights()
 	add_child(house)
-	player.build(house.ink_material)
+	player.build(house.ink_material, grabber)
 	add_child(player)
 	player.grabber = grabber
 	grabber.hands = player.hands
@@ -211,6 +211,10 @@ func _shot_sit(near: Vector3) -> void:
 
 
 func _spawn() -> void:
+	for hand: XRController3D in grabber.holding.keys():
+		var held: Holdable = grabber.holding[hand].thing
+		if is_instance_valid(held) and held.part.has_meta(ClimbMovement.ANCHOR):
+			grabber.release(hand)
 	player.spawn(house.spawn_at, house.spawn_yaw)
 	_height_track_left = 0.0
 	_menu_player_y = player.global_position.y

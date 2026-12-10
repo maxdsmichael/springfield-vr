@@ -7,8 +7,8 @@ extends Node3D
 
 var app: Node
 var prop: Node3D
-var capture_radius := 0.19       # grate mouth radius where water actively drains into the sump
-var slope_radius := 5.2          # surrounding floor drainage basin radius sloping gently toward the grate
+var capture_radius := 0.24       # grate mouth + bevel apron radius where water actively swirls into the sump
+var slope_radius := 6.8          # full garage slab drainage basin sloping gently toward the grate
 var drained_litres := 0.0
 var mud_drained := 0.0
 var draining_rate := 0.0

@@ -116,6 +116,13 @@ A room outside the house: a porch, a yard. `rooms/front-porch` is the example. I
 - An outdoor room a step or two below the house floor (a third number in `offset` between 0 and -1) has its own ground: the app leaves its safety ground under the house open over it, so you stand on the lawn. The edge of that safety ground, a step high, keeps you in the yard. The porch is `[0, -13.48, -0.34]`: two steps of 17 cm down from the hall.
 - **Also**: more of the yard, beside the room's own floor: `"also": [[[x, y], [x, y]], ...]`, rectangles in this room's metres. The app leaves its safety ground open over each, so you walk there on the yard's ground, and an eye there is in the yard, as in `view`. The porch's driveway, east of the lawn and up to the garage door, is two of them. Build what stands there with `boxes`, as anywhere.
 - **A slope**: a box with `"slope": "north"` (or another wall) is a wedge: flat at the ground along its opposite edge, rising to the box's full height along the edge toward that wall. The body walks up and down it as it does a flight of stairs. The porch's driveway rises 34 cm over 4 m to the garage floor on one.
+- **Seamless walls & batched boxes**: abutting static architectural wall blocks (`"colour": "wall", "wall": true`) fuse automatically with the room's shell walls so coplanar faces dissolve without fake butt-joint lines. Fixed boxes sharing `"batch": "<group name>"` (all `"wall": true` or all `"decoration": true`) combine into a single mesh (such as multi-tone treehouse wall planks or bolt heads). `"climb": true` marks a fixed handhold rung that hands can grip to climb while the body capsule slides smoothly past; `"decoration": true` marks visual-only trim with no collision shapes.
+
+### Plantings and hammocks
+
+A `plantings` entry gives its `name`, `at` position `[x, y]`, `size` as `[width, depth, foliage height]`, and three `foliage` colours from the room's palette. Add `to` for the far `[x, y]` end of a hedge. Add `bark` and a positive `bottom` to give a tree a swept trunk and raise its multi-lobe crown. A custom tree can give `branches`, a list of paths with knots `[[x, y, z], radius]` measured from its base. Only the timber has collision; smooth organic crowns get an outer cartoon silhouette without internal facet lines.
+
+A `hammocks` entry gives a `name`, two 3D tie points in `ends`, the fabric's `width` and `sag` in metres, a list of `fabric` colours for the stripes and a `rope` colour. Grabbing the middle of the fabric seats you in it.
 
 ## Props
 
