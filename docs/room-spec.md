@@ -19,6 +19,7 @@ Metres. The origin is the room's **inside south-west corner at floor level**. **
 | `offset` | | `[x, y]`: where the room's south-west corner is in the house. Default `[0, 0]`. A third number is the height of its floor, for a room on another floor: upstairs is `2.74`, the basement `-2.74` |
 | `colours` | yes | `wall`, `skirting`, `floor`, `ceiling`, `sky` (through windows), `beyond` (the placeholder behind arches), as `#RRGGBB`. Add `floor2` with `floor_tiles`, `cabinet`, `kick`, `door`, `knob` with `cupboards`, `door`, `knob` with a door in a doorway, and `railing` with `railings` |
 | `floor_tiles` | | tile size for a chequered floor in `floor` and `floor2` |
+| `floor_picture` | | a picture laid across the whole floor, its top edge north: a patterned carpet. A file in the room folder, drawn by a script of ours (`tools/draw_rumpus_carpet.py`). Never the game's or the show's own |
 | `openings` | yes | windows, arches and square openings, and doors in them, below |
 | `stairs` | | flights of stairs going up from this room, below |
 | `floor_holes` | | `[[[x, y], [x, y]], ...]`: rectangles left out of the floor, where stairs come up from the room below |

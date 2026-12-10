@@ -293,7 +293,7 @@ def check_room(name: str, models: dict) -> Problems:
         return p
     where = f'rooms/{name}/spec.json'
     check_keys(p, where, spec, {'room', 'size', 'ceiling', 'wall_thickness', 'skirting', 'colours', 'openings', 'props', 'cameras', 'checks'},
-               {'about', 'offset', 'floor_tiles', 'textures', 'boxes', 'cupboards', 'railings', 'stairs', 'floor_holes'})
+               {'about', 'offset', 'floor_tiles', 'floor_picture', 'textures', 'boxes', 'cupboards', 'railings', 'stairs', 'floor_holes'})
     p.need(spec.get('room') == name, where, f'"room" must be "{name}", the folder name')
     p.need(is_point(spec.get('size'), 2), where, 'size is [width east-west, depth north-south] in metres')
     p.need(is_number(spec.get('ceiling')), where, 'ceiling is a height in metres')
@@ -344,6 +344,9 @@ def check_room(name: str, models: dict) -> Problems:
                    '"dots" is {"step": m, "size": m, "colour": "#A1B2C3"}, each dot smaller than the step between them')
     for tex, file in spec.get('textures', {}).items():
         p.need((ROOMS / name / file).is_file(), where, f'texture file rooms/{name}/{file} is missing')
+    if 'floor_picture' in spec:
+        p.need((ROOMS / name / str(spec['floor_picture'])).is_file(), where, f'floor picture rooms/{name}/{spec["floor_picture"]} is missing')
+        p.need('floor_tiles' not in spec, where, 'a floor has "floor_tiles" or a "floor_picture", not both')
     for c in spec.get('cupboards', []):
         cw = f'{where} cupboard "{c.get("name")}"'
         check_keys(p, cw, c, {'name', 'box', 'face'}, {'doors', 'drawers', 'closet', 'colours'})
