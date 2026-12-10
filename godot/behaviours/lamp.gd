@@ -1,7 +1,8 @@
 # Behaviour "lamp": a lamp switched on and off by a push button or a pull chain.
 #
-# How it feels: press its button, or hook a finger over the little ball on its chain and pull it down,
-# and it clicks. The lamp lights up: its shade and bulb glow, a warm, flat colour that the room's own
+# How it feels: press its button, or take the little ball on its chain in your hand and pull it down,
+# and it clicks. The chain is only ever pulled by a hand that has taken it: a hand passing by, or its
+# fingers brushing the ball, move nothing. One pull is one click. The lamp lights up: its shade and bulb glow, a warm, flat colour that the room's own
 # lights don't touch, so with the room dark it stands out like the TV picture. Press again and it goes
 # out. Anything thrown at the button or the chain works it too.
 #
@@ -45,6 +46,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		_glow.append(_glow_for(mi))
 	for button: PushButton in prop.find_children("*", "PushButton", true, false):
 		switches.append(button)
+		button.by_grab = button.grip != null   # a long-travel button is the chain: taken and pulled, never pushed
 		button.pressed.connect(func(_hand): switch())
 		var cord := button.part.get_parent().find_child(String(button.part.name) + " cord", false, false)
 		if cord:   # the chain rides on its ball
@@ -93,7 +95,7 @@ func hit(_by: Node3D, at: Vector3, _speed: float) -> void:
 	if now < _quiet_until:
 		return
 	for button in switches:
-		if not _near(button.part, at):
+		if button.down or not _near(button.part, at):   # down: pulled already
 			continue
 		_quiet_until = now + QUIET
 		button.stays = true   # the chain is seen to go down, and comes back up

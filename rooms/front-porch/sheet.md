@@ -1,59 +1,31 @@
-# Room sheet: Front porch
+# Room sheet: Front porch (Front yard and driveway)
 
-**Status:** built (first pass). The app starts here. You ring the bell, open the front door from outside, and walk into the house.
+**Status:** working. The app starts here: on the covered front porch step of 742 Evergreen Terrace. You ring the bell, check the mailbox for *The Springfield Shopper*, walk across the lawn or down the sloped driveway, and step inside the house.
 
 ## References
 
-- The show, seasons 3 to 8, the opening and the many shots of the family at the front door: a salmon house front, white trim, an arched brown door, a hedge each side, a walk straight down to the sidewalk.
-- Josh Weinstein's staff floor plan (downstairs and upstairs), for where the front windows fall.
-- The game has no house front. It has only the inside and the ground pieces, so the porch is built from sizes.
+- The show, seasons 3 to 8, the opening title sequence and establishing shots of 742 Evergreen Terrace: salmon house front, white window frames, covered front porch gable awning on white pillars, exterior brick chimney rising up the west wall, curbside rural mailbox with red signal flag, foundation flowerbeds, shade tree, stone birdbath, sloped concrete driveway to the garage, and Ned Flanders' olive-green house (744 Evergreen Terrace) next door to the west.
+- Josh Weinstein's staff floor plan and TheRealJims' *Simpsons Mysteries — 742 Evergreen Terrace* architectural breakdown.
 
 ## Size and shell
 
-- **Room:** 10.28 m west to east by 8.0 m south to north. It is the width of the house front, and reaches from the far side of the street to the house.
-- **Ground:** the lawn is two 17 cm steps below the house floor (offset z -0.34). A step at the door brings you up level with the hall.
-- **Walls:** only the north wall, which is the house front seen from outside. No ceiling and no floor: the ground is a lawn sheet, with our own sky dome over it (`textures/sky.png`, drawn by `tools/draw_sky.py`).
-- **Colours:** docs/style.md, "Front porch".
-- **Openings:** the front door's doorway (north wall, 5.14 m along, 1.0 m wide, 2.1 m high, round-topped, its sill at 0.34 m), and the front windows of the rooms behind: the bay window, the dining room, and upstairs the bedroom, the landing, the bathroom and Maggie's room. Their glass is the sky colour, set at the back of the hole, so from inside the house the windows look as they always did.
-- **Where it sits in the house:** offset `[0, -13.48, -0.34]`. Its one doorway is the front door into the front hall.
+- **Room:** 10.28 m west to east by 8.0 m south to north, plus the east driveway and walkable west side-yard garden path (`outdoors.also`) connecting around the house into the back yard.
+- **Ground:** the lawn is two 17 cm steps below the house floor (`offset` `[0, -13.48, -0.34]`). Two concrete steps rise to the covered front porch landing level with the front hall.
+- **Walls:** the north wall is the two-storey house front seen from outside, with clear two-way see-through windows into the living room, dining room, parents' bedroom, stairwell landing, bathroom and Maggie's nursery, plus the garage doorway and Ned Flanders' gable glimpsed across the west hedge.
 
-## Layout
+## Props and landmarks
 
-The front step is 2.4 m wide and 1.8 m deep, at the door. Two steps go down from it to the front walk, which runs straight to the sidewalk. The kerb and the street are beyond, and a hedge across the street. Hedges run down each side of the yard, and shrubs stand under the two front windows. The porch light hangs west of the door, and the bell push is east of it, by the latch. The roof is a low gable, its ridge running east to west. To the east, Maggie's room hangs over the driveway, and the garage door is set back under it.
-
-## Props
-
-| Prop | Real size | Tag | From |
-|---|---|---|---|
-| doorbell push | plate 7 × 11 cm, centre 1.2 m above the step; button 3.4 cm round | fixed, the button pushes in | built from sizes (a game picture frame, painted brass, is the plate) |
-| porch light | 14 × 14 × 26 cm lantern on a wall plate, about 2.3 m up | fixed | built from sizes |
-| front step, walk, sidewalk, kerb, street, hedges, shrubs | | fixed | built from sizes |
-| roofs, garage front, Maggie's overhang | | fixed | built from sizes |
+| Prop | Details | Tag |
+|---|---|---|
+| doorbell push | Brass wall plate and push button by the front door latch | fixed, button |
+| porch light & gable awning | Brass porch lantern under the pitched porch roof supported by white trim pillars | fixed |
+| mailbox | Rural post-mounted mailbox by the sidewalk with hinged front lid, pivoting red flag, and grabbable rolled-up *morning newspaper* inside | opens, grabbable part |
+| birdbath | Sculpted stone pedestal birdbath on the east lawn (`vessel`: fills with rippling water from the garden hose) | fixed, vessel |
+| flowerbeds, organic trees & shrubs, stepping stones, side garden path, brick chimney, Flanders' house | Brick-edged foundation flowerbeds with organic multi-lobe shrubs and blooms, swept west & east lawn shade trees (`plantings`), stepping stones to the driveway, concrete west garden path to the backyard, living-room brick chimney, seamless coplanar-merged house facade, and 744 Evergreen Terrace next door | fixed |
 
 ## Interactive
 
-- **Doorbell** (`behaviours/doorbell.gd`). Push the button with a fingertip: the chime box inside the front hall rings "ding" as it goes in and "dong" as it comes out. You hear it through the door. A thing thrown at the button rings it too.
-- **Front door** (the front hall's door). It is not locked at the start. Take it by its outside knob and push: it swings into the hall. It is the house's entrance (`Door.entrance`), so a setting that opens every door leaves this one for you.
-- **Start.** You start on the front step, 1.2 m from the door (a metre from the wall), a little to the bell's side, facing the door. The bell push is about 1.06 m off: a lean or a half step. "Back to start" brings you here. A dev shot with no `--eye` is taken from here.
-
-## Easter eggs
-
-None.
-
-## Checks
-
-- Ceiling (the eave height) 5.5 to 5.8 m. Doorbell plate 8 to 14 cm tall. Front step's top 0.32 to 0.36 m.
-- Four cameras: the start, looking at the door; from the sidewalk, the whole front; close on the doorbell; from the west lawn across to the door.
-
-## Open questions
-
-- The colours are picked by eye, not sampled from frames of the show.
-- There is no show reference for the step or the porch roof. The roof is a plain gable, its shape a guess.
-- The garage and Maggie's overhang are drawn from outside as fronts only. Nothing is behind them.
-- From inside Maggie's room, her window shows the porch's sky-coloured glass, as before.
-- From outside, the door frame's lining is white, not the hall's pink.
-- The bell is about 1.06 m from the start: a lean or a half step. To have it right at hand, start closer (house.json, "spawn"), but then the door fills the view.
-- The menu's "open all doors" should skip `Door.entrance`.
-- No trees, no neighbours' houses, no cars. The yard is closed only by the lip of the ground under the house: you stop at the kerb, and at the yard's sides, and can't walk into the street.
-- The porch's box for what is drawn (`outdoors.view`) reaches across the street and 1.5 m past each side of the yard. A head leaning out past that, under Maggie's overhang by the garage, is outside every room, and the app draws every room for that moment.
-- The front door has no window. On the show it has a small one near the top.
+- **Doorbell** (`behaviours/doorbell.gd`): push or strike with a thrown prop to chime "ding-dong" inside the front hall.
+- **Front door**: opens into the front hall via its outside brass knob (`Door.entrance`), and sports the Simpsons' brass spread-wing eagle door knocker on its upper panel (`DoorKnocker`).
+- **Mailbox**: fold down `moving mailbox door` to grab the rolled-up `morning newspaper`, and flip `moving mailbox flag` up or down.
+- **Stone birdbath**: catches water sprayed out onto the lawn from the garage garden hose.

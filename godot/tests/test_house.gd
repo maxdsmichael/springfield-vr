@@ -8,6 +8,8 @@ extends Node3D
 var app: Node
 var failed := 0
 var squeezing := {}
+var triggering := {}
+var thumbing := {}
 var left: XRController3D
 var right: XRController3D
 
@@ -21,13 +23,16 @@ func _ready() -> void:
 		app.doorways.set_all(false, true)
 		app._apply_settings()
 	app.grabber.squeeze = func(c: XRController3D, _threshold: float) -> bool: return squeezing.get(c, false)
+	app.grabber.trigger = func(c: XRController3D) -> bool: return triggering.get(c, false)
+	app.grabber.thumb = func(c: XRController3D) -> bool: return thumbing.get(c, false)
 	left = app.hands[0]
 	right = app.hands[1]
 	for c in app.hands:
 		c.global_position = Vector3(2, 1.5, -2)
 	var args := OS.get_cmdline_user_args()
 	var only := args[args.find("--room") + 1] if "--room" in args else ""   # --room garage: just that room's own test, quickly
-	if only == "":
+	var wanted := only.split(",") if only != "" else PackedStringArray()
+	if only == "" or "core" in wanted:
 		await _curtains()
 		await _record_player()
 		await _fridge()
@@ -36,10 +41,10 @@ func _ready() -> void:
 		await _lights()
 		_switches_flat()
 		await _kitchen_things()
-	if only == "" or only == "view":   # --room view: just this
+	if only == "" or "view" in wanted:   # --room view: just this
 		await _room_view()
 	await _rooms(only)
-	if only == "":
+	if only == "" or "stairs" in wanted:
 		await _stairs()   # last: it moves the body, and the hands with it
 	print("HOUSE TEST %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
 	get_tree().quit(1 if failed else 0)
@@ -137,6 +142,8 @@ func _record_player() -> void:
 	await _go(left, on_disc)
 	await _grip(left, true)
 	check("the disc comes off the platter and the music stops", rp.on_platter == null and not rp.needle and rp.held.has(left) and rp.held[left].kind == "item")
+	await _frames(6)
+	check("a disc stays in your hand until it clears the spindle", rp.on_platter == null and rp.held.has(left))
 	await _go(left, on_disc + Vector3(0, 0.3, 0.3))
 	await _grip(left, false)
 
@@ -220,8 +227,8 @@ func _loose_things() -> void:
 
 
 func _tv() -> void:
-	var knob: Knob = _holdable("moving tv knob top")
-	var tv: Node = _behaviour("tv")
+	var knob: Knob = _holdable("moving tv knob top", "tv-room")
+	var tv: Node = _behaviour("tv", "tv-room")
 	await _go(left, knob.part.global_position + Vector3(0.3, 0, 0))
 	await _go(left, knob.part.global_position + Vector3(0.03, 0, 0))
 	await _grip(left, true)
@@ -235,7 +242,7 @@ func _tv() -> void:
 			tv.video.bus == tv.feed.bus and tv.feed.outs.size() == 1 and (tv.seasons.is_empty() or tv.lines[0].text.begins_with("SEASON")))
 
 	# An antenna swung out of its middle spoils the picture, and stays where it is left.
-	var ear: Hinge = _holdable("moving tv antenna north")
+	var ear: Hinge = _holdable("moving tv antenna north", "tv-room")
 	var tip: Vector3 = ear.part.global_transform * (ear.part as MeshInstance3D).mesh.get_aabb().get_center()
 	await _go(left, tip + Vector3(0.3, 0.1, 0))
 	await _go(left, tip)
@@ -452,13 +459,16 @@ func _kitchen_things() -> void:
 	check("tidying makes it whole, back in the rack", not tumbler.broken and tumbler.looks.visible and tumbler.body.global_position.distance_to(rack) < 0.01)
 
 	# Water: the tap runs into the basin, which drains. A glass under it fills, and pours out when tipped.
-	var tap := _behaviour("tap")
+	var tap := _behaviour("tap", "kitchen")
+	var spout: Hinge = _holdable("moving spout", "kitchen")   # centered straight-ahead spout: swings left or right across both basins
 	var basin: Vessel = tap.basins[0]
 	var vessel: Vessel = tumbler.looks.find_children("*", "Vessel", false, false)[0]
 	check("a glass upside down in the rack catches nothing", vessel.catches(vessel.global_position + Vector3(0, 0.3, 0)) == -INF)
 	tap.run(true)
 	await _frames(72)
 	check("the tap on, water runs into the basin (%.2f l)" % basin.water, tap.water.flow == 1.0 and basin.water > 0.05 and basin._surface.visible)
+	spout.set_angle(deg_to_rad(-35.0))   # swing over the middle of the left bowl so the glass stands clear of the centre divider
+	await _frames(4)
 	tumbler.seat = null
 	var stands := basin.global_position + Vector3(0, vessel.deep / 2.0 + 0.002, 0)   # on the basin's floor...
 	stands.x = tap.water.global_position.x                                           # ...under the spout, mouth up
@@ -471,7 +481,8 @@ func _kitchen_things() -> void:
 	tap.run(false)
 	await _frames(72 * 5)
 	check("the tap off, the basin drains (%.3f l)" % basin.water, tap.water.flow == 0.0 and basin.water < 0.01)
-	var spout: Hinge = _holdable("moving spout")   # it swings across, and takes the water with it
+	spout.set_angle(0.0)
+	await _frames(4)
 	var spout_end: Vector3 = tap.water.global_position
 	await _go(left, spout_end + Vector3(-0.3, 0.02, 0), 30)
 	await _go(left, spout_end + Vector3(0.3, 0.02, 0), 40)   # an open hand knocks through it
@@ -484,14 +495,14 @@ func _kitchen_things() -> void:
 	await _go(left, spout_end + Vector3(0, 0.3, 0.3), 20)
 	await _frames(30)
 	check("taken in a hand it swings, and stays where it is left (%.1f degrees)" % rad_to_deg(spout.angle()), absf(rad_to_deg(spout.angle()) - 40.0) < 8.0)
-	spout.set_angle(deg_to_rad(50))
+	spout.set_angle(deg_to_rad(45))
 	tap.run(true)
 	await _frames(72)
 	check("the spout swung across, water runs into the other basin (%.2f l)" % tap.basins[1].water, tap.basins[1].water > 0.05 and basin.water < 0.01)
 	tap.run(false)
 	spout.tidy()
 	await _frames(10)
-	check("tidied, the spout is back over the first basin", basin.catches(tap.water.global_position) > -INF)
+	check("tidied, the centered spout points straight ahead over the middle divider", absf(spout.angle()) < 0.001 and not tap.water._find_divider_split(Vector3(tap.water.global_position.x, basin.global_position.y + basin.deep, tap.water.global_position.z)).is_empty())
 	# Room under the spout: a tall glass or a pot fits. The handles stand well apart from the spout, so a
 	# hand on a handle takes the handle, never the spout, and turns it.
 	var under: float = tap.water.global_position.y - basin.global_position.y
@@ -687,12 +698,32 @@ func _rooms(only := "") -> void:
 		await _frames(5)
 
 
+# A wall spans four square metres. Cutting a centred one-metre opening must
+# retain exactly three, even when a triangle crosses several faces of the box.
+func _occlusion_opening() -> void:
+	var cut := AABB(Vector3(-0.5, -0.5, -0.1), Vector3(1, 1, 0.2))
+	var corners := PackedVector3Array([Vector3(-1,-1,0), Vector3(1,-1,0), Vector3(1,1,0), Vector3(-1,1,0)])
+	var remains: Array[PackedVector3Array] = []
+	for triangle in [[0,1,2], [0,2,3]]:
+		House.RoomOccluder._outside(PackedVector3Array([corners[triangle[0]], corners[triangle[1]], corners[triangle[2]]]), cut, remains)
+	var area := 0.0
+	var opening_clear := true
+	for piece in remains:
+		for i in range(1, piece.size() - 1):
+			area += (piece[i] - piece[0]).cross(piece[i+1] - piece[0]).length() * 0.5
+			var ray: Variant = Geometry3D.ray_intersects_triangle(Vector3(0.1, 0.1, 1), Vector3.FORWARD, piece[0], piece[i], piece[i+1])
+			if ray != null:
+				opening_clear = false
+	check("the wall occluder preserves the doorway and the wall around it", opening_clear and is_equal_approx(area, 3.0))
+
+
 # Only what can be seen is drawn, and rooms nobody is near rest (lib/room_view.gd). Points here are in
 # house coordinates (x east, y north, z up), as in a spec; upstairs is 2.74 higher.
 func _room_view() -> void:
+	_occlusion_opening()
 	var view: RoomView = app.house.view
 	var at := func(x: float, y: float, z: float) -> Vector3: return Vector3(x, z, -y)
-	check("the house knows its rooms and the openings between them", view.on and view.rooms.size() == 19 and view.portals.size() >= 19)
+	check("the house knows its rooms and the openings between them", view.on and view.rooms.size() == 20 and view.portals.size() >= 20)
 	var camera := Camera3D.new()
 	camera.fov = 90.0
 	add_child(camera)
@@ -734,10 +765,11 @@ func _room_view() -> void:
 	await _frames(60)
 	check("and then put away", drawn_in.call("basement") == 0)
 
-	# Through windows: where the house bends round, another room's outside wall shows through the glass.
-	camera.look_at_from_position(at.call(5.1, -4.0, 4.5), at.call(7.2, -5.0, 3.6))
+	# Through windows: the upstairs stairwell's street-facing window opens straight onto the front yard,
+	# and where the house bends round, another room's outside wall shows through the glass.
+	camera.look_at_from_position(at.call(5.64, -4.5, 4.3), at.call(5.64, -10.5, 1.5))
 	await _frames(3)
-	check("out of the stairwell window the bathroom's outside wall is drawn", view.drawn.has("room bathroom") and not "bathroom" in view.neighbours("stairwell"))
+	check("out of the stairwell's street window the front yard is drawn, not a sky box", view.drawn.has("room front-porch") and not "front-porch" in view.neighbours("stairwell"))
 	camera.look_at_from_position(at.call(14.6, 5.2, 1.6), at.call(15.6, 2.3, 1.0))
 	await _frames(3)
 	check("and out of the rumpus room's east window, the garage's", view.drawn.has("room garage") and not "garage" in view.neighbours("rumpus-room"))
@@ -749,6 +781,24 @@ func _room_view() -> void:
 	camera.look_at_from_position(at.call(8.4, 0.5, 1.6), at.call(6.3, 4.8, 1.4))
 	await _frames(3)
 	check("nor the half bath, from the kitchen out of its window", view.drawn.has("room kitchen") and not view.drawn.has("room half-bath"))
+
+	# In through windows, from the yard: on the front lawn, looking at the living room's bay window.
+	check("all six front windows open on the porch (%d)" % view._windows_into.get("front-porch", []).size(), view._windows_into.get("front-porch", []).size() >= 6)
+	camera.look_at_from_position(at.call(2.2, -8.0, 1.3), at.call(2.1, -5.3, 1.6))
+	await _frames(3)
+	check("from the front lawn the living room is drawn through its bay window", view.drawn.has("room front-porch") and view.drawn.has("room living-room") and drawn_in.call("living-room") > 20)
+	var bay: Dictionary = view.windows.filter(func(w: Dictionary) -> bool: return w.room == "living-room" and w.axis == 2)[0]
+	var hole := AABB(bay.corners[0], bay.corners[7] - bay.corners[0]).grow(RoomView.WALLS)   # the window, through both walls and a little out
+	var panes := []   # glass or a sky panel drawn across it would hide the room
+	for mi: MeshInstance3D in app.house.find_children("*", "MeshInstance3D", true, false):
+		var info := House.extras(mi)
+		if info.get("kind", "") == "sky" and not info.get("dome", false) and mi.is_visible_in_tree() and mi.layers != 0 and hole.intersects(mi.global_transform * mi.get_aabb()):
+			panes.append(String(mi.name))
+	check("and nothing stands in the window to hide it (%s)" % ", ".join(panes), panes.is_empty())
+	check("the TV room shows on through the living room's arch", view.drawn.has("room tv-room"))
+	camera.look_at_from_position(at.call(2.2, -8.0, 1.3), at.call(2.2, -13.0, 1.3))
+	await _frames(3)
+	check("looking at the street, only the porch is drawn", view.drawn.keys() == ["room front-porch"])
 
 	# A room that comes into view is awake in the frame it is first drawn. From the garage, everything
 	# upstairs rests. Then from the foot of the front stairs the upstairs hall is drawn, though it is not
@@ -864,6 +914,7 @@ func _stairs() -> void:
 			break
 	at = body.global_position
 	check("and back down them to the front hall (you are at %s)" % at, at.z > 4.6 and absf(at.y) < 0.05)
+	await _stairs_hold_still(body, stick)
 	app.player.spawn(Vector3(6.24, 0, 0.6), PI)   # behind the flight, facing south into its back
 	await _frames(20)
 	stick.push = Vector2(0, app.player.walker.max_speed)
@@ -880,15 +931,61 @@ func _stairs() -> void:
 	app.player.spawn(app.house.spawn_at, app.house.spawn_yaw)
 
 
+# No stair escalator: on every flight in the house (each slope on the STEPS layer), the stick walks you
+# up to the middle; let go and you stop there, and five seconds later you have not moved a millimetre.
+# The same again walking down to the middle. Then the stick still climbs from there.
+func _stairs_hold_still(body: XRToolsPlayerBody, stick: Stick) -> void:
+	var speed: float = app.player.walker.max_speed
+	var flights := 0
+	for slope in app.house.find_child("Solids", false, false).get_children():
+		if not (slope is StaticBody3D and slope.collision_layer == Layers.STEPS):
+			continue
+		flights += 1
+		var faces: PackedVector3Array = slope.get_child(0).shape.get_faces()   # as house.gd makes them: foot, top, the far side's top
+		var foot: Vector3 = slope.global_transform * ((faces[0] + faces[5]) / 2)   # faces[5] is the far side's foot
+		var top: Vector3 = slope.global_transform * ((faces[1] + faces[2]) / 2)
+		var up := Vector3(top.x - foot.x, 0, top.z - foot.z).normalized()
+		var yaw := atan2(-up.x, -up.z)
+		var mid := (foot + top) / 2
+		for from_top in [false, true]:
+			app.player.spawn(foot.lerp(top, 0.85 if from_top else 0.15) + Vector3(0, 0.02, 0), yaw)   # on the slope, near one end
+			await _frames(20)
+			stick.push = Vector2(0, -speed if from_top else speed)
+			for i in 700:
+				await get_tree().physics_frame
+				if (body.global_position.y < mid.y) if from_top else (body.global_position.y > mid.y):
+					break
+			stick.push = Vector2.ZERO
+			var let_go := body.global_position
+			await _frames(36)   # half a second to come to rest
+			var rest := body.global_position
+			var furthest := 0.0
+			for i in 360:   # five seconds
+				await get_tree().physics_frame
+				furthest = maxf(furthest, body.global_position.distance_to(rest))
+			var where := "flight %d (foot %s), walking %s" % [flights, foot, "down" if from_top else "up"]
+			check("%s: you got to the middle of it (you are at %s, the middle is %s)" % [where, rest, mid], absf(rest.y - mid.y) < 0.5)
+			check("%s: let go, you stop within a step (you went on %.3f m)" % [where, let_go.distance_to(rest)], let_go.distance_to(rest) < 0.3)
+			check("%s: and you don't move a millimetre in five seconds (you moved %.4f m)" % [where, furthest], furthest < 0.001)
+			print("STAIRS %s: coast %.3f m, then moved %.5f m in 5 s" % [where, let_go.distance_to(rest), furthest])
+		stick.push = Vector2(0, speed)   # from the middle, where you stopped, the stick still climbs
+		var before := body.global_position.y
+		await _frames(72)
+		check("flight %d: the stick still climbs from the middle (you rose %.2f m in a second, from %.2f on a flight from %.2f to %.2f)" % [flights, body.global_position.y - before, before, foot.y, top.y], body.global_position.y - before > minf(0.3, (top.y - before) * 0.5))   # two porch steps have less than 0.3 m left to climb
+		stick.push = Vector2.ZERO
+	var built := 2 if app.house.has_node("basement") else 1   # a house with only the stairs' own rooms built has no basement
+	check("the house has its flights of stairs, the front hall's and (if it is built) the basement's (%d found, %d built)" % [flights, built], flights >= built)
+
+
 func check(what: String, ok: bool) -> void:
 	if not ok:
 		failed += 1
 		print("FAILED: ", what)
 
 
-func _behaviour(script_name: String) -> Node:
+func _behaviour(script_name: String, room := "") -> Node:
 	for b: Node in app.house.behaviours:
-		if String(b.name).begins_with(script_name):
+		if String(b.name).begins_with(script_name) and (room == "" or b.get_meta("room").name == room):
 			return b
 	return null
 
@@ -919,12 +1016,25 @@ func _in_room(node: Node, room: String) -> bool:
 # A fingertip pushes a button home and lifts off again. Nothing tracks the fake hands, so the buttons are
 # told where the fingertip is (PushButton.fake_tips).
 func _press(button: PushButton) -> void:
+	if button.by_grab:   # a pull chain: a hand takes its ball and pulls it down, then lets go
+		var ball := button.part.global_position
+		await _go(left, ball + Vector3(0, 0, 0.15))
+		await _go(left, ball)
+		await _grip(left, true)
+		await _go(left, ball + button._into * (button.travel + 0.01), 10)
+		await _frames(3)
+		await _grip(left, false)
+		await _go(left, ball + Vector3(0, 0, 0.15))
+		await _frames(6)
+		return
 	var out := button._out_at()
 	var home := out - button._into * (button._face - button.travel - 0.002)
 	var off := out - button._into * (button._face + 0.05)
 	PushButton.fake_tips = [[home, home]]
+	await get_tree().process_frame   # wakes a sleeping room via RoomView._rest before reading the button
 	await _frames(3)
 	PushButton.fake_tips = [[off, off]]
+	await get_tree().process_frame
 	await _frames(3)
 	PushButton.fake_tips = []
 

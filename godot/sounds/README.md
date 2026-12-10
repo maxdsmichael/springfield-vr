@@ -2,17 +2,13 @@
 
 Every sound effect in the app, and where it came from. Code asks for a sound by name
 (`Sounds.play("toaster_pop", where)`, [lib/sounds.gd](../lib/sounds.gd)) and gets `<name>.ogg`, or else `<name>.wav`.
-A sound can have more takes, `<name>_take2`, `<name>_take3` and so on: `Sounds.play` picks one at random each time, so a
-door shut again and again doesn't make exactly the same noise.
+New sound families use `<name>_1`, `<name>_2`, and so on. The older `_take2` families still play. `Sounds.play` avoids repeating the previous take whenever a family has a choice.
 
 Most are cut from Kenney's free [CC0](https://creativecommons.org/publicdomain/zero/1.0/) sound packs and levelled by
-[tools/kenney_sounds.py](../../tools/kenney_sounds.py), and two are other CC0 or public-domain recordings. The piano's notes are a real
-grand piano, the Salamander Grand Piano by Alexander Holm (CC BY 3.0), cut by [tools/salamander_notes.py](../../tools/salamander_notes.py). Exactly which
-recording, which part of it and what was done to it is in [CREDITS.md](CREDITS.md). Kenney's RPG Audio and Impact Sounds
-are real recordings. The few clicks and chimes from his Interface Sounds (a pack for menus and buttons) may be made
+[tools/kenney_sounds.py](../../tools/kenney_sounds.py). The playable living-room piano uses the [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) (ScoreMux SoundFont, CC BY 3.0). See [credits](CREDITS.md) for the sources and edits and the [sound audit](../../docs/sound-audit.md) for a verdict for every shipped sound file. Kenney's RPG Audio and Impact Sounds
+are real recordings. The few switch clicks from his Interface Sounds (a pack for menus and buttons) may be made
 rather than recorded, and some recordings are stand-ins for the real thing (a cloth rub for a book sliding out, a knife's
-draw for curtain rings): those are listed under "could be better" in [docs/sound-gaps.md](../../docs/sound-gaps.md). The
-rest are made from scratch by [tools/make_sounds.py](../../tools/make_sounds.py) or a room's script in [tools/sounds/](../../tools/sounds/README.md), so
+draw for curtain rings): those are listed under "could be better" in [docs/sound-gaps.md](../../docs/sound-gaps.md). The household appliance, water, wheel and hand-contact recordings are individually credited in [CREDITS.md](CREDITS.md). Synthesized cues are made from scratch by [tools/make_sounds.py](../../tools/make_sounds.py) or a room's script in [tools/sounds/](../../tools/sounds/README.md), so
 they are ours, under the repo's MIT licence.
 
 ## Recordings
@@ -20,30 +16,51 @@ they are ours, under the repo's MIT licence.
 | Sound | What it is | From |
 |---|---|---|
 | `door_creak`, `door_creak_take2`, `door_creak_take3` | A door's hinge creaking once as it swings fast ([lib/interact/door.gd](../lib/interact/door.gd)) | Kenney, RPG Audio |
-| `door_latch`, `door_latch_take2` | A door meeting its frame and the latch snapping home | Kenney, RPG Audio |
+| `door_latch`, `door_latch_take2`, `door_latch_take3` | A door meeting its frame and the latch snapping home | Kenney, RPG Audio |
+| `door_unlatch`, `door_unlatch_take2` | A shut door's knob turning and drawing the latch bolt back | Kenney, RPG Audio |
+| `door_slam`, `door_slam_take2` | A door swung hard into its frame | Kenney, RPG Audio and Impact Sounds |
 | `door_rattle` | A locked door's knob being tried: two metal clacks | Kenney, RPG Audio |
+| `door_knock`, `door_knock_take2`, `door_knock_take3` | Knuckles rapping on a wooden door panel ([lib/interact/door.gd](../lib/interact/door.gd)) | Kenney, Impact Sounds |
 | `knob_chunk` | A chunky click: a door's thumb-turn reaching its stop, the TV's channel knob, the phone's cradle | Kenney, Interface Sounds |
-| `knob_click` | A small switch or knob: wall switches, the record player, the TV's power and volume, a volume knob's ticks, the TV remote's buttons, the fridge door, the hutch doors opening | Kenney, Interface Sounds |
+| `knob_click` | A small switch or knob: wall switches, the record player, the TV's power and volume, a volume knob's ticks, the TV remote's buttons, the hutch doors opening | Kenney, Interface Sounds |
 | `lamp_click` | A lamp's switch or pull chain: click-clack (`behaviours/lamp.gd`) | Kenney, Interface Sounds |
 | `spin_click` | A ratchet's tick as something that spins passes each of its teeth ([lib/interact/spin.gd](../lib/interact/spin.gd)) | Kenney, RPG Audio |
 | `slide_knock`, `slide_knock_take2`, `slide_shut`, `slide_shut_take2` | A drawer or a sliding door knocking softly at the end of its run, and bumping home with a little catch ([lib/interact/slide.gd](../lib/interact/slide.gd)) | Kenney, Impact Sounds and RPG Audio |
-| `toaster_down`, `toaster_pop` | The toaster's lever catching, then popping up with a ding | Kenney, RPG Audio and Impact Sounds |
+| `bottle_pop` | A crown cap pried off a glass bottle | Kenney, Impact Sounds, RPG Audio and Interface Sounds |
 | `land_glass`, `land_metal`, `land_plastic`, `land_soft`, `land_wood`, and each one's `_take2` and `_take3` (`land_glass_take2`, `land_glass_take3`, `land_metal_take2`, `land_metal_take3`, `land_plastic_take2`, `land_plastic_take3`, `land_soft_take2`, `land_soft_take3`, `land_wood_take2`, `land_wood_take3`) | Something of that material landing ([lib/matter.gd](../lib/matter.gd)) | Kenney, Impact Sounds |
 | `break_glass` | Glass or china shattering | [Glass Break](https://opengameart.org/content/glass-break) by Till Behrend, CC0 |
-| `water_run` | Running water. It loops | [Faucet water into sink](https://commons.wikimedia.org/wiki/File:Faucet_water_into_sink.ogg) by stephan, public domain |
 | `toy_chest_creak`, `toy_chest_thud` | Bart's toy chest: its lid's hinge creaking, and the lid landing with the toys rattling ([sheet](../../rooms/barts-room/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
 | `laundry_shut`, `laundry_drum` | The basement: the washer lid or dryer door shutting, a drum's soft tick ([sheet](../../rooms/basement/sheet.md)) | Kenney, Impact Sounds and RPG Audio |
 | `mirror_cabinet_open`, `mirror_cabinet_shut`, `shower_curtain_rings` | The bathrooms: the mirror cabinet's catch letting go and its door caught shut, the shower curtain's rings ([sheet](../../rooms/bathroom/sheet.md)) | Kenney, all three packs |
 | `chandelier_jingle`, `chandelier_jingle_take2`, `dimmer_click`, `hutch_door_shut`, `hutch_glass_shut` | The dining room: the chandelier knocked, the dimmer, the hutch doors shutting ([sheet](../../rooms/dining-room/sheet.md)) | Kenney, all three packs |
-| `garage_door_clunk`, `garage_door_thud` | The garage door stopping at the top, and landing on the floor ([sheet](../../rooms/garage/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
-| `paper_rustle`, `toilet_clack` | The half bath: the paper roll pulled, a toilet seat or lid clacking down ([sheet](../../rooms/half-bath/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
+| `garage_door_clunk`, `garage_door_thud`, `tape_chunk`, `tape_tick`, `tape_zip`, `hose_rewind`, `vice_grip` | The garage door stopping at the top and landing on the floor; the tape measure ticking out, zipping back, and chunking home; the garden hose winding back onto its bracket and the bench vice clamping a workpiece ([sheet](../../rooms/garage/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
+| `vcr_insert`, `vcr_eject`, `vcr_latch` | The TV room's slot-loading VCR drawing a VHS cassette in, seating it on the reel spindles, and ejecting it ([behaviours/vcr.gd](../behaviours/vcr.gd)) | Kenney, RPG Audio and Impact Sounds |
+| `paper_rustle`, `toilet_clack` | The half bath: the paper roll pulled, a toilet seat or lid clacking down ([sheet](../../rooms/half-bath/sheet.md)) | Kenney paper and Freesound plastic and ceramic recordings, CC0 |
 | `lisa_book_shelve`, `lisa_book_slide`, `lisa_globe_tick` | Lisa's room: a book pushed home and slid out, the globe ticking round ([sheet](../../rooms/lisas-room/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
 | `mantel_clock_tick`, `piano_lid_shut` | The living room: the clock's tick, the piano's lid slamming. The strings humming after the slam are the tails of three low notes of the piano below ([sheet](../../rooms/living-room/sheet.md)) | Kenney, Impact Sounds and RPG Audio; the hum, Salamander Grand Piano |
-| `piano_a0`, `piano_c1`, `piano_ds1`, `piano_fs1`, `piano_a1`, `piano_c2`, `piano_ds2`, `piano_fs2`, `piano_a2`, `piano_c3`, `piano_ds3`, `piano_fs3`, `piano_a3`, `piano_c4`, `piano_ds4`, `piano_fs4`, `piano_a4`, `piano_c5`, `piano_ds5`, `piano_fs5`, `piano_a5`, `piano_c6`, `piano_ds6`, `piano_fs6`, `piano_a6`, `piano_c7`, `piano_ds7`, `piano_fs7`, `piano_a7`, `piano_c8` | The living-room piano: every third key from A0 to C8. Each key plays the nearest, pitched up or down a semitone at most ([behaviours/piano.gd](../behaviours/piano.gd)) | [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, CC BY 3.0, through ScoreMux's SoundFont ([CREDITS.md](CREDITS.md)) |
+| `piano_a0`, `piano_c1`, `piano_ds1`, `piano_fs1`, `piano_a1`, `piano_c2`, `piano_ds2`, `piano_fs2`, `piano_a2`, `piano_c3`, `piano_ds3`, `piano_fs3`, `piano_a3`, `piano_c4`, `piano_ds4`, `piano_fs4`, `piano_a4`, `piano_c5`, `piano_ds5`, `piano_fs5`, `piano_a5`, `piano_c6`, `piano_ds6`, `piano_fs6`, `piano_a6`, `piano_c7`, `piano_ds7`, `piano_fs7`, `piano_a7`, `piano_c8` | The living-room piano's 30 recorded notes across A0–C8, plus three low-note tails in the lid-slam recipe. | [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, CC BY 3.0, through ScoreMux's SoundFont ([CREDITS.md](CREDITS.md)) |
 | `drain_lever` | The big bathroom: the bath's drain lever ([sheet](../../rooms/parents-bathroom/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
 | `alarm_clock_click` | The bedroom: the clock radio's snooze bar ([sheet](../../rooms/parents-bedroom/sheet.md)) | Kenney, Interface Sounds |
 | `punching_bag_thump`, `punching_bag_thump_take2`, `punching_bag_thump_take3`, `toy_box_creak`, `toy_box_shut` | The rumpus room: the punching bag hit, the toy box lid ([sheet](../../rooms/rumpus-room/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
 | `picture_knock` | The upstairs hall: a picture frame knocked against the wall ([sheet](../../rooms/upstairs-hall/sheet.md)) | Kenney, Impact Sounds |
+
+| `lighter_click_1`, `lighter_click_2`, `lighter_click_3` | Three recorded ignition takes | Freesound, CC0 |
+| `toaster_down`, `toaster_pop`, `toaster_ding` | Lever latch, spring release and the recorded timer bell at the toaster | Kenney mechanisms and sethlind's CC0 toaster recording |
+| `microwave_ding`, `microwave_key`, `microwave_hum` | Completion signal, keypad beep and running motor | Freesound, CC0 |
+| `knock_concrete_1`, `knock_concrete_2` | Knuckle and fist against concrete | newagesoup, CC0 |
+| `knock_metal_1`, `knock_metal_2`, `knock_metal_3` | Knuckles on a metal enclosure | bassimat, CC0 |
+| `knock_cloth_1`, `knock_cloth_2`, `knock_cloth_3` | A pillow striking couch upholstery | studiobonk, CC BY 4.0 |
+| `knock_ceramic_1`, `knock_ceramic_2`, `knock_ceramic_3` | Taps on a ceramic cup | Penny_1527, CC0 |
+| `knock_plastic_1`, `knock_plastic_2`, `knock_plastic_3` | Taps on plastic containers | stevielematt and Foxfire-, CC0 |
+| `blender_run`, `stove_burn`, `hood_fan`, `skateboard_roll`, `water_run` | Blender motor, gas flame, kitchen extractor, rolling wheels and running water | Freesound, CC0 |
+| `dishwasher_run`, `water_boil`, `garage_door_hum`, `drill_whir`, `fire_crackle` | Appliance, tool and hearth loops | Freesound, CC0 |
+| `fridge_door_open`, `fridge_door_close` | The opening seal and closing latch | Freesound, CC0 |
+| `picture_knock_1`, `picture_knock_2`, `picture_knock_3`, `land_glass_1`, `land_glass_2`, `land_glass_3` | Quiet frame taps and light glass clinks | Kenney Impact Sounds, CC0 |
+| `record_lid_down`, `needle_drop` | Lid closing and stylus landing | Kenney Impact Sounds, CC0 stand-ins |
+| `bottle_pop_1`, `break_glass_1`, `break_glass_2`, `break_glass_3` | Crown cap coming off and three glass breaks | Freesound, CC0 |
+| `fluid_squirt_1`, `fluid_squirt_2`, `fluid_squirt_3`, `fluid_squirt_loop`, `fluid_glug_1`, `fluid_glug_2` | Squeezing a filled lighter-fluid bottle (short bursts and continuous stream) and the wet suck-back glug when releasing a still-filled bottle ([behaviours/lighter_fluid.gd](../behaviours/lighter_fluid.gd)) | belanhud on Freesound, CC0 |
+| `fluid_empty_1`, `fluid_empty_2`, `fluid_empty_3`, `fluid_empty_4` | Squeezing an empty plastic lighter-fluid bottle: four hollow air-puff and plastic rebound takes ([behaviours/lighter_fluid.gd](../behaviours/lighter_fluid.gd)) | jhumbucker on Freesound, CC0 |
+| `fluid_ignite` | Volatile lighter-fluid flash transient layered into coal, hearth and mid-air flame ignition ([behaviours/barbecue.gd](../behaviours/barbecue.gd), [behaviours/fireplace.gd](../behaviours/fireplace.gd)) | edwin_p_manchester on Freesound, CC BY 4.0 |
 
 ## Still made from scratch
 
@@ -56,25 +73,28 @@ have nothing like them; each of those needs a real recording, listed with what t
 | `dial_tone` | The phone's dial tone. It loops | make_sounds.py | The real thing is two exact tones (350 + 440 Hz) |
 | `key_0` … `key_9`, `key_star`, `key_hash` | The phone's touch-tone keys | make_sounds.py | The real thing is two exact tones per key |
 | `tv_static` | Snow on the television, between channels and with the aerials knocked out: soft, filtered noise | make_sounds.py | TV static is noise, so made noise is right |
+| `bottle_fizz` | Carbonated foam hiss right after cracking open a cold bottle | make_sounds.py | Filtered high-frequency effervescence |
 | `note_music_box` | One note of a music box, C5 | make_sounds.py | A music box's tine is nearly pure tones anyway |
 | `xylophone_c5` | Maggie's toy xylophone ([sheet](../../rooms/maggies-room/sheet.md)) | [maggies-room.py](../../tools/sounds/maggies-room.py) | Built from a real bar's partials; Kenney has no mallet instruments |
 | `alarm_clock_buzz` | The clock radio's alarm beeping ([sheet](../../rooms/parents-bedroom/sheet.md)) | [parents-bedroom.py](../../tools/sounds/parents-bedroom.py) | A clock radio's alarm really is an electronic beep |
 | `laundry_done` | The washer's or dryer's buzzer ([sheet](../../rooms/basement/sheet.md)) | [basement.py](../../tools/sounds/basement.py) | An electric buzzer really is a plain tone |
 | `sax_note` | Lisa's saxophone, C4 ([sheet](../../rooms/lisas-room/sheet.md)) | [lisas-room.py](../../tools/sounds/lisas-room.py) | Gap: needs a real sax note |
-| `skateboard_roll` | Bart's skateboard rolling ([sheet](../../rooms/barts-room/sheet.md)) | [barts-room.py](../../tools/sounds/barts-room.py) | Gap: nothing in Kenney rolls |
 | `washer_run`, `dryer_run` | The washer and dryer running ([sheet](../../rooms/basement/sheet.md)) | [basement.py](../../tools/sounds/basement.py) | Gap: Kenney has no machines |
 | `doorbell_ding`, `doorbell_dong` | The front door's two-note chime ([sheet](../../rooms/front-hall/sheet.md)) | [front-hall.py](../../tools/sounds/front-hall.py) | Gap: Kenney's bells are heavy clangs, not a chime |
-| `garage_door_hum` | The garage door opener's motor. It loops ([sheet](../../rooms/garage/sheet.md)) | [garage.py](../../tools/sounds/garage.py) | Gap: Kenney has no motors |
 | `toilet_flush`, `toilet_refill`, `paper_tear` | The toilet flushing and its tank refilling, a sheet of paper torn off ([sheet](../../rooms/half-bath/sheet.md)) | [half-bath.py](../../tools/sounds/half-bath.py) | Gap: Kenney has no water, and no tearing |
 | `pacifier_squeak` | Maggie's pacifier squeezed ([sheet](../../rooms/maggies-room/sheet.md)) | [maggies-room.py](../../tools/sounds/maggies-room.py) | Gap: Kenney has no rubber squeaks |
 | `duck_plop`, `drain_gurgle` | The rubber duck dropping into the bath; the bath draining ([sheet](../../rooms/parents-bathroom/sheet.md)). The duck's squeezes are a recording, cut by [duck_takes.py](../../tools/duck_takes.py) ([CREDITS.md](CREDITS.md)): `duck_squeak`, `duck_squeak_take2`, `duck_squeak_take3`, `duck_squeak_take4`, `duck_squeak_take5`, `duck_squeak_take6`, `duck_squeak_take7`, `duck_squeak_take8`, `duck_squeak_take9`, `duck_squeak_take10`, `duck_squeak_take11`, `duck_squeak_take12`, `duck_squeak_take13`, `duck_squeak_take14`, `duck_squeak_take15` | [parents-bathroom.py](../../tools/sounds/parents-bathroom.py) | Gap: Kenney has no water |
+| `stove_tick`, `stove_ignite`, `hand_sizzle` | Stove spark, ignition and hand sizzle | [fire_and_kitchen.py](../../tools/sounds/fire_and_kitchen.py) | Synthesized flame and air transients |
+| `fireball_boom` | The barbecue's dramatic mushroom-cloud fireball boom and low combustion roar | [fire_and_kitchen.py](../../tools/sounds/fire_and_kitchen.py) | Synthesized shockwave layered behind `fluid_ignite` |
+| `car_horn`, `slingshot_twang`, `revolver_shot`, `soap_slip`, `spray_mist` | Prop motors and mechanisms | [fire_and_kitchen.py](../../tools/sounds/fire_and_kitchen.py) | Synthesized effects |
+| `beanbag_plop_1`, `beanbag_plop_2`, `bop_hit_1`, `bop_hit_2`, `bop_hit_3`, `reflex_hit_1`, `reflex_hit_2` | Beanbag chair vinyl-and-beads plop, inflatable clown bop-bag vinyl bounce + squeak, and spring-pole reflex ball twang | [rumpus-room.py](../../tools/sounds/rumpus-room.py) | Synthesized rumpus-room prop effects |
 
 ## Replacing one with a recording
 
 A real recording usually sounds better than a made one. To swap one in:
 
-1. Use only **CC0** or **CC BY** recordings (or your own). Nothing from the show or the game.
-2. Trim it, mix it to mono and keep it short. A sound cut from Kenney's packs goes in the recipes in
+1. Use Freesound or another source that releases the recording under **CC0** or **CC BY**. For your own recording, choose one of those licenses. Commit the edited cue so the game works from a checkout without downloading packs.
+2. Trim one-shots to the action and mix them to mono. For a loop, keep a long, uninterrupted take and overlap its ends. A sound cut from Kenney's packs goes in the recipes in
    [tools/kenney_sounds.py](../../tools/kenney_sounds.py), which also sets its loudness to match the others. Anything else:
    save it as `<name>.ogg` here, under 100 KB if you can; it is used in place of the `.wav`.
 3. Mark it `replaced(...)` in the script that made it (tools/sounds/README.md), so running that script can't write over it.
@@ -82,7 +102,7 @@ A real recording usually sounds better than a made one. To swap one in:
    repo's [CREDITS.md](../../CREDITS.md).
 
 Some code loads a `.wav` by its full path rather than through `Sounds`, so these must stay `.wav` files (or the code must
-change): `knob_click` (fridge, light switches, record player, TV), `knob_chunk` (TV, phone), `tv_static` (TV), `dial_tone`
-and the `key_` tones (phone). `garage_door_hum` and `dial_tone` loop only as a `.wav`; `water_run` must stay an `.ogg`.
+change): `knob_click` (light switches, record player, TV), `knob_chunk` (TV, phone), `tv_static` (TV), `dial_tone`
+and the `key_` tones (phone). The shared loop player accepts WAV and Ogg.
 
 To add a new sound, add the file and a row. A name with no file is silent, so code can ask for a sound before anyone has made it.

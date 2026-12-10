@@ -22,6 +22,10 @@ Using Claude, Codex or another coding agent is welcome. Point it at [AGENTS.md](
 
 Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md). To report a security problem, see [SECURITY.md](SECURITY.md).
 
+## Contributing a recording
+
+Use an original recording released under CC0 or CC BY, or an individual recording under either license from Freesound or another library. Commit the edited cue, its source page, creator, license and a description of the edit. A clean checkout includes the playable sound. See the [sound credits](godot/sounds/CREDITS.md) for examples.
+
 ## Adding a room
 
 For a first contribution, pick a draft sheet in the house section of [the roadmap](ROADMAP.md). Search open room issues and name the room in your proposal. A sheet with measurements, references and the neighbouring doorways can be reviewed without Blender, a headset or game files. To try the build tools first, follow the [practice room quick start](README.md#quick-start).
@@ -66,7 +70,7 @@ An egg that needs a moment from the show itself, like a line of dialogue, uses a
 - Python: standard library first; Pillow is the only extra. Blender scripts use only `bpy`, `bmesh` and `mathutils`.
 - GDScript: typed where Godot can infer it, tabs for indentation, one class per file.
 - Nothing about one person's computer goes in the repo: no paths, server addresses, or names. Those belong in `local.json`, which git ignores.
-- Every PR must pass `python tools/validate.py` and `python -m unittest discover tools`. CI runs both.
+- Every PR must pass `python tools/validate.py` and `python -m unittest discover tools` locally before opening (plus `python tools/test_godot.py --room <room>` for any room or behaviour you changed). The project does not use GitHub Actions or cloud CI.
 
 ## Decisions
 

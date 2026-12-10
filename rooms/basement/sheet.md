@@ -26,7 +26,7 @@ Along the north wall: the washer and dryer side by side in the north-west corner
 
 | Prop | Real size | Tag | From |
 |---|---|---|---|
-| stairs and banister | 14 steps, 2.74 m rise | fixed | built by the kitchen hallway's room (spec `stairs`, `railings`) |
+| stairs and banister | 14 steps, 2.74 m rise; the banister stands 5 mm in from the flight's open side | fixed | built by the kitchen hallway's room (spec `stairs`, `railings`) |
 | bare bulb (`ceiling light`), holder, socket, pull chain | holder 0.11 across; bulb 7 × 12 cm; chain to 1.95 m | fixed, lamp | game ceiling lamp made small (holder); the rest from sizes (`add`) |
 | washer (top-loader) | 0.69 × 0.7, top at 0.91, panel to 1.17 | opens | a game box (its foot); the rest from sizes (`add`) |
 | washer lid, drum, agitator, dial, start button | lid 0.59 × 0.56; drum 0.44 across | hinge, spin, knob, button | built from sizes |
@@ -38,7 +38,7 @@ Along the north wall: the washer and dryer side by side in the north-west corner
 | tape measure | 7 × 7 × 6 cm, in the top drawer | grabbable | built from sizes (`boxes`) |
 | pegboard and two pegs | 1.6 × 0.75, holes 7.5 cm apart | fixed | built from sizes (`boxes`, with `dots` for the holes) |
 | bench hammer | 0.3 long | grabbable, metal | a game box (the handle); head added and joined |
-| bench wrench | 0.25 long, ring 6 cm across | grabbable, metal | a game box (the shank); its ring end, which hangs on the peg, and its open jaw added and joined |
+| bench wrench | 0.245 long | grabbable, metal, `has_place` | `models/wrench.glb` (CC0): forged combination spanner hanging on its peg |
 | box big, box small, box tall, box under bench | 0.42 to 0.55 wide, 1.5 to 2.5 kg | grabbable, paper | game boxes, coloured cardboard, with taped tops (added and joined) |
 | beam and three posts | 0.12 × 0.2 beam; 0.1 posts, wooden | fixed (walls) | built from sizes |
 
@@ -47,9 +47,11 @@ Along the north wall: the washer and dryer side by side in the north-west corner
 - **Washer** (shared hinge and spin, behaviour `laundry`). Lift the lid by its front lip; it stays where you leave it, and shuts with a clunk. Reach in and take the drum by its rim: it turns with the hand round the blue agitator, ticking, and runs on a little when let go. Twist the dial: it clicks round from setting to setting. Press the red button with the lid down: the drum turns by itself, sloshing and humming, for six seconds, then the buzzer. Lift the lid mid-run and it stops; press the button with the lid up and it only gives a short buzz. With the lid up it stands in front of the dial, as a real top-loader's lid rests against its backsplash, so shut it to reach the dial.
 - **Dryer** (the same). The round door swings out on its west side, up to 120 degrees. The drum, with its two vanes, turns with a hand on its rim; the dial clicks; the button runs it, tumbling, while the door is shut.
 - **Bare bulb** (behaviour `lamp`). Hook a finger over the little ball and pull: the bulb goes out and the basement goes dark; pull again and it lights. It is the room's light (it has "ceiling" in its name). The basement has no wall switch.
-- **Workbench drawers** (shared drawers). Each slides out with the hand; the tape measure rides out in the top one and can be taken.
+- **Workbench drawers & locking tape measure** (shared drawers + `behaviours/tape_measure.gd`). Each slides out with the hand; Homer's 3D locking contractor tape measure (`models/tape_measure.glb`) rides out in the top drawer with full pull-lock-retract steel blade action.
+- **Gas furnace** (`behaviours/furnace.gd`). Swing open the hinged sheet-metal lower burner door (`moving furnace burner door`) to reveal the dark firebox and four roaring blue-and-orange cel gas burner ribbons (`Fire.GROUP`).
 - **Hammer and wrench** hang on the pegboard until taken; carried, they are metal, and clank when dropped.
 - **Cardboard boxes** can be picked up, carried and thrown: paper, light (1.5 to 2.5 kg), landing dead. They aren't stacked: a box taken from under another would leave the top one standing in the air until something knocked it.
+- **Shut all round.** The game's plain boxes have no underside, and some no side. The cardboard boxes and the hammer's handle are closed (`cap`), the furnace has a west side and a floor, and the dryer a floor and a west side that reaches its back, so nothing is see-through when picked up or seen from the side. Each drum turns on a short shaft that joins it to its machine.
 - **Tidy the room:** the lid and door shut, the drums stop and turn back, the machines stop, the drawers shut with the tape measure back in, the tools hang on their pegs again, the boxes go back, and the bulb comes on.
 
 ### Spec of a laundry machine (behaviour `laundry`)
@@ -72,7 +74,8 @@ None.
 - The show's basement has had other things over the years (a water heater, a laundry sink, a ping-pong table, Homer's various projects). None are in the approved list, so none are built.
 - The furnace does nothing. A glowing flame window or a hum when it runs would be easy to add.
 - A hinge follows a hand a little behind it, more so for a big lid like the washer's (the shared hinge sets only its turn, and the joint takes some of it). It catches up in a fraction of a second; noticed while writing the test, not changed here.
-- Looking up the stairwell from the foot of the stairs, a strip of the kitchen hallway (its purple balusters, pink walls and floor) shows above the basement ceiling. That is the hallway itself, seen up the opening: the well is lined from the basement ceiling (2.44) to the hallway floor (2.74) on all four sides. In the build's check shot 3 the banister's upper balusters, seen end-on, draw as a dark zigzag; the app draws them cleanly.
+- Looking up the stairwell from the foot of the stairs, the kitchen hallway's stairwell (pink walls, and the basement door at the top) shows above the basement ceiling. That is the hallway itself, seen up the opening: the well is lined from the basement ceiling (2.44) to the hallway floor (2.74) on all four sides. In the build's check shot 3 the banister's upper balusters, seen end-on, draw as a dark zigzag; the app draws them cleanly.
+- The well in the basement ceiling is as long as the flight (y 0.66 to 4.0), but the hole in the hallway floor above it starts at y 1.44. A lid in the ceiling colour (`stairwell lid`, a box just under the hallway floor) closes the top of the well south of the hole, so looking up from the stairs you see ceiling there, not a black patch.
 - The bulb is the only light. A light switch at the top or foot of the stairs isn't in the approved list.
 
 ## Sounds

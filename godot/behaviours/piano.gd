@@ -17,14 +17,17 @@
 #
 # The notes are a real grand piano, the Salamander Grand Piano (sounds/CREDITS.md): every third key is
 # recorded, and a key plays the nearest, pitched a semitone up or down at most, so it still sounds natural.
-# No sustain pedal: a note rings while its key is held, and dies away when the key comes up. The grand
-# was recorded close up in a hall; here it plays through a living room's short echo, a little duller.
+# No sustain pedal: a note rings while its key is held, and dies away when the key comes up. The Salamander
+# recordings already carry natural studio decay, and SoundWalls muffles them between rooms, so the bus plays
+# dry with only the top brightness softened to match a living-room upright's wooden cabinet.
 extends Node3D
 
 const WHITE := 52
 const FIRST := 21                 # the lowest key, A0, as a MIDI note number
 const GAP := 0.0016               # metres between two white keys
-const DIP := 0.009                # how far a key goes down
+const DIP := 0.009                # how far a white key's front lip pivots down
+const BLACK_DIP := 0.0072         # how far a black key's front nose pivots down
+const KEYBED_CLEAR := 0.010       # recessed felt key-dip clearance above the wooden keybed rail
 const BLACK_WIDE := 0.55          # a black key's width, as a share of a white key's
 const BLACK_LONG := 0.1           # metres of a black key, from the back
 const BLACK_HIGH := 0.0135        # how far a black key stands above the white ones
@@ -32,7 +35,8 @@ const PRESS := 0.004              # a fingertip this far below a key's top press
 const LIFT := 0.0015              # ...and must come back up to this far below it to let it go
 const NEAR := 0.35                # metres: a fingertip further from the keys than this is ignored
 const AWAKE := 1.0                # metres: with no hand this near the keys, the piano does no work
-const POINT_NEAR := 0.14          # a knuckle this near the keys points its finger
+const POINT_NEAR := 0.14          # controller knuckles this near the keys enter index-pointing mode...
+const POINT_LEAVE := 0.175        # ...and must move past this hysteresis margin to leave it (no pose thrashing)
 const OPEN_ENOUGH := deg_to_rad(60.0)   # the lid must be open this far for the keys to play
 const BALANCE := deg_to_rad(82.0)       # let go below this, the lid falls shut
 const START := deg_to_rad(92.0)         # the lid stands open at the start and after "Tidy the room"
@@ -45,7 +49,9 @@ const NOTE_STEP := 3
 const NOTE_NAMES := ["c", "cs", "d", "ds", "e", "f", "fs", "g", "gs", "a", "as", "b"]
 const RESTRIKE_FADE := 0.08       # seconds: a key struck again while its note rings fades the old note out this fast
 const DAMP := 0.3                 # seconds: a key let up has its damper fall on the string, and its note dies away this fast
-const BUS := "Piano room"         # the notes go through a small room's echo, as an upright in a carpeted living room
+const BUS := "Piano room"
+const SOFT_SPEED := 0.05          # metres per second into a key
+const HARD_SPEED := 1.4
 
 var app: Node
 var prop: Node3D
@@ -65,19 +71,34 @@ var _frame := Transform3D()       # the keyboard's frame: x along it (low to hig
 var _verts := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _colours := PackedColorArray()
+var _rest_verts := PackedVector3Array()
+var _rest_normals := PackedVector3Array()
 var _arrays := []
 var lines: MeshInstance3D         # the keys' ink lines, which go down with them
 var _line_verts := PackedVector3Array()
 var _line_other := PackedFloat32Array()   # each corner's other end, and which side of the line it is
+var _rest_line_verts := PackedVector3Array()
+var _rest_line_other := PackedFloat32Array()
 var _line_starts: Array[int] = [] # where each key's line corners start
 var _line_arrays := []
 var _held := {}                   # a fingertip (its hand, or a test's tip) -> the key it holds down
+var _previous_tips := {}
 var _pointing := {}               # hand -> true while its finger points over the keys
 var last_note := -1              # the MIDI note last played, for the room's test
 var _ringing := {}                # key -> the player still sounding its last note
 var _falling := false
 var _fall_speed := 0.0
 var _slam := 0.0                  # how fast the lid was falling when it shut
+var _folio: MeshInstance3D
+var _leaf: MeshInstance3D
+var _leaf_grip: Holdable
+var _leaf_rest: Transform3D
+var _leaf_edge: Vector3
+var _leaf_pivot: Vector3
+var _leaf_angle := 0.0
+var _leaf_offset := 0.0
+const FOLIO_AXIS := Vector3(-0.119145, 0.992877, 0.0)
+const FOLIO_SHUT := deg_to_rad(167.0)
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -91,12 +112,86 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		lid.hit.connect(func(_by, _at, _speed): _watch_lid())
 		lid.taken.connect(func(_hand): _falling = false)
 		lid.shut.connect(_on_lid_shut)
+		if lid_part is MeshInstance3D and (lid_part as MeshInstance3D).mesh:
+			var lbox := (lid_part as MeshInstance3D).mesh.get_aabb()
+			var piv_local := (lid_part as Node3D).to_local(lid._pivot)
+			var free_hi := absf(lbox.end.x - piv_local.x) >= absf(lbox.position.x - piv_local.x)
+			var lip_x0 := maxf(lbox.position.x, lbox.end.x - 0.045) if free_hi else lbox.position.x
+			var lip_x1 := lbox.end.x if free_hi else minf(lbox.end.x, lbox.position.x + 0.045)
+			lid.measure = func(point: Vector3) -> float:
+				var lp := (lid.part as Node3D).to_local(point)
+				var cl := Vector3(
+					clampf(lp.x, lip_x0, lip_x1),
+					clampf(lp.y, lbox.position.y, lbox.end.y),
+					clampf(lp.z, lbox.position.z, lbox.end.z)
+				)
+				return point.distance_to((lid.part as Node3D).to_global(cl))
 		lid.set_angle(START)
 	if keys_part == null:
 		push_error("piano: no \"piano keys\" part")
 		return
+	keys_part.set_meta("voices_contact", true)
 	_build_keys()
+	_seal_piano_collision()
+	_folio_setup()
+	_apply_local_sheet_music()
 	print("PIANO %s: %d keys, %.2f m long, lid %s" % [prop.name, midi.size(), length, "found" if lid else "missing"])
+
+
+# Optional local user override: if the player drops their own sheet_music.png into Media.QUEST_DIR or
+# user://, lay it onto the cream paper pages of the piano's sheet music folio.
+func _folio_setup() -> void:
+	_folio = prop.get_parent().find_child("sheet music", true, false) as MeshInstance3D
+	if _folio == null:
+		return
+	_leaf = _folio.find_child("moving folio front", false, false) as MeshInstance3D
+	if _leaf == null:
+		return
+	var carried := _folio.get_meta("carried") as Carried
+	_leaf_rest = _leaf.transform
+	_leaf_pivot = Vector3(-0.003, 0.085, 0.0)
+	var edge := _leaf.mesh.get_aabb()
+	_leaf_edge = Vector3(edge.get_center().x, edge.get_center().y, edge.end.z)
+	_leaf_grip = Holdable.new()
+	_leaf_grip.within = 0.038
+	_leaf_grip.priority = 2
+	_leaf_grip.measure = func(point: Vector3) -> float: return point.distance_to(_leaf.to_global(_leaf_edge))
+	_leaf_grip.allowed = func(hand: XRController3D) -> bool:
+		return carried.holder != hand and (carried.holder != null or carried.body.freeze)
+	_leaf_grip.taken.connect(func(hand: XRController3D): _leaf_offset = _folio_hand(hand) - _leaf_angle)
+	_leaf.add_child(_leaf_grip)
+
+
+func _folio_hand(hand: XRController3D) -> float:
+	var line := _folio.to_local(hand.global_position) - _leaf_pivot
+	return atan2(line.x, line.z)
+
+
+func _fold_folio(angle_value: float) -> void:
+	_leaf_angle = angle_value
+	var turn := Basis(FOLIO_AXIS, _leaf_angle)
+	_leaf.transform = Transform3D(turn, _leaf_pivot - turn * _leaf_pivot) * _leaf_rest
+
+
+func _apply_local_sheet_music() -> void:
+	if _folio == null:
+		return
+	for candidate: String in [Media.QUEST_DIR + "sheet_music.png", "user://sheet_music.png"]:
+		if FileAccess.file_exists(candidate):
+			var img := Image.load_from_file(candidate)
+			if img and not img.is_empty():
+				var tex := ImageTexture.create_from_image(img)
+				for page: MeshInstance3D in [_folio, _leaf]:
+					if page == null:
+						continue
+					for s in page.mesh.get_surface_count():
+						var base := page.mesh.surface_get_material(s)
+						if base is BaseMaterial3D and (base as BaseMaterial3D).albedo_color.v > 0.8:
+							var mat := (base as BaseMaterial3D).duplicate() as StandardMaterial3D
+							mat.albedo_texture = tex
+							mat.albedo_color = Color.WHITE
+							page.set_surface_override_material(s, mat)
+			return
 
 
 # The keyboard's frame from the box of "piano keys": its long side runs along the keyboard, and its
@@ -140,15 +235,20 @@ func _build_keys() -> void:
 	down.resize(midi.size())
 	down.fill(0)
 
+	var lip_high := maxf(high - KEYBED_CLEAR, 0.012)
 	for k in midi.size():
 		var white := k < WHITE
 		var s := spans[k]
-		var lo := Vector3(s.x, -high, -depth) if white else Vector3(s.x, 0.0, -depth)
+		var lo := Vector3(s.x, -lip_high, -depth) if white else Vector3(s.x, 0.0, -depth)
 		var hi := Vector3(s.y, 0.0, 0.0) if white else Vector3(s.y, BLACK_HIGH, -depth + BLACK_LONG)
-		_box(lo, hi, Color(0.96, 0.95, 0.9) if white else Color(0.1, 0.07, 0.07))
+		_box(lo, hi, Color(0.96, 0.95, 0.9) if white else Color(0.20, 0.18, 0.23))
 		_line_starts.append(_line_verts.size())
 		_edges(lo, hi)
 	_line_starts.append(_line_verts.size())
+	_rest_verts = _verts.duplicate()
+	_rest_normals = _normals.duplicate()
+	_rest_line_verts = _line_verts.duplicate()
+	_rest_line_other = _line_other.duplicate()
 	_arrays.resize(Mesh.ARRAY_MAX)
 	_arrays[Mesh.ARRAY_VERTEX] = _verts
 	_arrays[Mesh.ARRAY_NORMAL] = _normals
@@ -164,6 +264,23 @@ func _build_keys() -> void:
 	keys.material_override = paint
 	add_child(keys)
 	keys.global_transform = _frame
+
+	# Dark recessed keybed felt well under the keys so depressed keys dip cleanly into the shadow slot
+	# without ever clipping through the blue wooden keybed rail below.
+	var felt := MeshInstance3D.new()
+	felt.name = "piano keybed felt"
+	felt.set_meta("no_ink", true)
+	var felt_box := BoxMesh.new()
+	var felt_depth := maxf(depth - 0.006, 0.02)
+	felt_box.size = Vector3(length, maxf(KEYBED_CLEAR - 0.0005, 0.004), felt_depth)
+	felt.mesh = felt_box
+	var felt_mat := StandardMaterial3D.new()
+	felt_mat.albedo_color = Color(0.11, 0.09, 0.14)
+	felt_mat.roughness = 1.0
+	felt_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	felt.material_override = felt_mat
+	felt.position = Vector3(length * 0.5, -lip_high - felt_box.size.y * 0.5, -depth + felt_depth * 0.5)
+	keys.add_child(felt)
 	# Ink: lines round each key's top and down its front, as the build draws edges (bake_ink.py), in
 	# one mesh. A silhouette round each key would be wider than the key and paint the keyboard black.
 	_line_arrays.resize(Mesh.ARRAY_MAX)
@@ -181,6 +298,60 @@ func _build_keys() -> void:
 	_commit()
 
 
+# Replaces the ripped, hollow PS3 keybed ConcavePolygonShape3D (backface_collision = true, which could
+# trap finger colliders inside the cut-out key trough) with two solid convex boxes: the upright case
+# behind the keys, and a smooth keybed stop plane at bottom-of-key-stroke (-DIP) so a pointing finger
+# follows depressed keys down and glides across all 88 keys without snagging.
+func _seal_piano_collision() -> void:
+	if app == null or app.get("house") == null or app.house.get("_solids") == null or not (prop is MeshInstance3D):
+		return
+	var solids: Node3D = app.house._solids
+	var prop_body: StaticBody3D = null
+	for child in solids.get_children():
+		if child is StaticBody3D and (child as StaticBody3D).collision_layer == Layers.HAND_WORLD:
+			var who = child.get_meta("prop", null)
+			if who == prop:
+				prop_body = child as StaticBody3D
+			elif who == keys_part:
+				child.queue_free()
+	if prop_body == null:
+		return
+	for c in prop_body.get_children():
+		c.queue_free()
+	var pbox := (prop as MeshInstance3D).mesh.get_aabb()
+	var to_frame := _frame.affine_inverse() * prop.global_transform
+	var lo := Vector3(INF, INF, INF)
+	var hi := Vector3(-INF, -INF, -INF)
+	for i in 8:
+		var corner := pbox.position + pbox.size * Vector3(i & 1, (i >> 1) & 1, (i >> 2) & 1)
+		var fc := to_frame * corner
+		lo = lo.min(fc)
+		hi = hi.max(fc)
+	prop_body.global_transform = _frame
+
+	var back_z0 := minf(lo.z, -depth - 0.08)
+	var back_z1 := -depth - 0.002
+	if back_z1 > back_z0 + 0.01:
+		var back_shape := CollisionShape3D.new()
+		var back_box := BoxShape3D.new()
+		back_box.size = Vector3(maxf(hi.x - lo.x, length), maxf(hi.y - lo.y, 0.5), back_z1 - back_z0)
+		back_shape.shape = back_box
+		back_shape.position = Vector3((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5, (back_z0 + back_z1) * 0.5)
+		prop_body.add_child(back_shape)
+
+	var bed_y0 := minf(lo.y, -0.70)
+	var bed_y1 := -DIP
+	var bed_z0 := back_z1
+	var bed_z1 := maxf(hi.z, 0.004)
+	if bed_y1 > bed_y0 + 0.01 and bed_z1 > bed_z0 + 0.01:
+		var bed_shape := CollisionShape3D.new()
+		var bed_box := BoxShape3D.new()
+		bed_box.size = Vector3(maxf(hi.x - lo.x, length), bed_y1 - bed_y0, bed_z1 - bed_z0)
+		bed_shape.shape = bed_box
+		bed_shape.position = Vector3((lo.x + hi.x) * 0.5, (bed_y0 + bed_y1) * 0.5, (bed_z0 + bed_z1) * 0.5)
+		prop_body.add_child(bed_shape)
+
+
 # Twelve triangles of one key, 36 corners, so a key's corners are a run of 36 that move together.
 func _box(lo: Vector3, hi: Vector3, colour: Color) -> void:
 	var faces := [[Vector3.RIGHT, [1, 3, 7, 5]], [Vector3.LEFT, [0, 4, 6, 2]], [Vector3.UP, [2, 6, 7, 3]],
@@ -195,11 +366,12 @@ func _box(lo: Vector3, hi: Vector3, colour: Color) -> void:
 			_colours.append(colour)
 
 
-# The edges of a key's top and front, as quads the line shader widens on screen: four corners each,
-# laid out as house.gd's box_lines lays them.
+# All nine visible edges of a key (top perimeter, front vertical corners, front bottom lip, and left/right
+# bottom edges), as quads the line shader widens on screen, so both white and black keys carry complete
+# moving ink borders that pivot with the key.
 func _edges(lo: Vector3, hi: Vector3) -> void:
 	var corner := func(i: int) -> Vector3: return Vector3(hi.x if i & 1 else lo.x, hi.y if i & 2 else lo.y, hi.z if i & 4 else lo.z)
-	for e in [[2, 3], [6, 7], [2, 6], [3, 7], [4, 6], [5, 7], [4, 5]]:   # round the top, the front's two sides and its foot
+	for e in [[2, 3], [6, 7], [2, 6], [3, 7], [4, 6], [5, 7], [4, 5], [0, 4], [1, 5]]:
 		var a: Vector3 = corner.call(e[0])
 		var b: Vector3 = corner.call(e[1])
 		for c in [[a, b, 1.0], [a, b, -1.0], [b, a, -1.0], [b, a, 1.0]]:
@@ -219,14 +391,31 @@ func _commit() -> void:
 			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 
 
+func _key_xform(k: int, is_down: bool) -> Transform3D:
+	if not is_down:
+		return Transform3D.IDENTITY
+	var white := k < WHITE
+	var arm := maxf(depth if white else BLACK_LONG, 0.02)
+	var drop := DIP if white else BLACK_DIP
+	var turn := Basis(Vector3.RIGHT, atan2(drop, arm))
+	var pivot := Vector3(0.0, 0.0, -depth)
+	return Transform3D(turn, pivot - turn * pivot)
+
+
 func _show_key(k: int, is_down: bool) -> void:
-	var dy := -DIP if is_down else DIP
+	var xf := _key_xform(k, is_down)
+	var rot := xf.basis
 	for i in range(k * 36, k * 36 + 36):
-		_verts[i].y += dy
+		_verts[i] = xf * _rest_verts[i]
+		_normals[i] = rot * _rest_normals[i]
 	_arrays[Mesh.ARRAY_VERTEX] = _verts
+	_arrays[Mesh.ARRAY_NORMAL] = _normals
 	for i in range(_line_starts[k], _line_starts[k + 1]):
-		_line_verts[i].y += dy
-		_line_other[i * 4 + 1] += dy
+		_line_verts[i] = xf * _rest_line_verts[i]
+		var o := xf * Vector3(_rest_line_other[i * 4], _rest_line_other[i * 4 + 1], _rest_line_other[i * 4 + 2])
+		_line_other[i * 4] = o.x
+		_line_other[i * 4 + 1] = o.y
+		_line_other[i * 4 + 2] = o.z
 	_commit()
 
 
@@ -267,23 +456,27 @@ static func sample_for(note: int) -> Array:
 # The note for a key: the nearest recorded one, pitched to it. It rings while the key is down (_let_go
 # damps it). The same key struck again strikes the same string: its old note fades out quickly under the
 # new one, so quick repeats don't pile up into a roar.
-func play(k: int, loud := 0.0) -> void:
-	var s := sample_for(midi[k])
-	last_note = midi[k]
+func play(k: int, speed := 0.25) -> void:
+	var note := midi[k]
+	var sample := sample_for(note)
+	var force := clampf(inverse_lerp(SOFT_SPEED, HARD_SPEED, speed), 0.0, 1.0)
+	var loud := lerpf(-14.0, -0.5, force)
+	last_note = note
 	var old = _ringing.get(k)
 	if is_instance_valid(old) and old.playing:
 		var fade := (old as Node).create_tween()
 		fade.tween_property(old, "volume_db", old.volume_db - 30.0, RESTRIKE_FADE)
 		fade.tween_callback(old.queue_free)
 	var x := (spans[k].x + spans[k].y) / 2.0
-	var player := Sounds.note(s[0], _frame * Vector3(x, 0, -depth / 2.0), s[1], loud)
+	var pitch := pow(2.0, float(sample[1]) / 12.0)
+	var player := Sounds.play(sample[0], _frame * Vector3(x, 0, -depth / 2.0), loud, pitch, _room())
 	if player:
-		player.bus = _room()
 		player.unit_size = 3.0   # quieter across the room than at the keys
 	_ringing[k] = player
 
 
-# The bus the notes play through: a short, soft echo and the top end rolled off. Made once.
+# Dry living-room upright voicing of the Salamander Grand Piano (ScoreMux): subtle top-end cabinet warmth,
+# chord headroom, and a safety peak limiter — zero artificial reverb so SoundWalls handles the house naturally.
 static func _room() -> StringName:
 	if AudioServer.get_bus_index(BUS) >= 0:
 		return BUS
@@ -291,18 +484,16 @@ static func _room() -> StringName:
 	var i := AudioServer.bus_count - 1
 	AudioServer.set_bus_name(i, BUS)
 	AudioServer.set_bus_send(i, &"Master")
-	var echo := AudioEffectReverb.new()
-	echo.room_size = 0.3
-	echo.damping = 0.7
-	echo.spread = 0.6
-	echo.predelay_msec = 12.0
-	echo.hipass = 0.15
-	echo.dry = 1.0
-	echo.wet = 0.16
-	AudioServer.add_bus_effect(i, echo)
-	var dull := AudioEffectLowPassFilter.new()
-	dull.cutoff_hz = 7000.0
-	AudioServer.add_bus_effect(i, dull)
+	var warm := AudioEffectLowPassFilter.new()
+	warm.cutoff_hz = 6800.0
+	warm.db = AudioEffectFilter.FILTER_6DB
+	AudioServer.add_bus_effect(i, warm)
+	var trim := AudioEffectAmplify.new()
+	trim.volume_db = -3.5
+	AudioServer.add_bus_effect(i, trim)
+	var limit := AudioEffectHardLimiter.new()
+	limit.ceiling_db = -5.0
+	AudioServer.add_bus_effect(i, limit)
 	return BUS
 
 
@@ -316,11 +507,11 @@ func _damp(k: int) -> void:
 		fade.tween_callback(old.queue_free)
 
 
-func _press(k: int, loud: float) -> void:
+func _press(k: int, speed: float) -> void:
 	down[k] += 1
 	if down[k] == 1:
 		_show_key(k, true)
-		play(k, loud)
+		play(k, speed)
 
 
 func _let_go(k: int, damp := true) -> void:
@@ -339,14 +530,20 @@ func _tips() -> Array:
 			tips.append([c, Hands.fingertip(c)])
 	for i in PushButton.fake_tips.size():
 		tips.append(["test %d" % i, PushButton.fake_tips[i][0]])
+	tips.append_array(PushButton.things_on_keys(_frame, length, depth, WHITE))
 	return tips
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	if _leaf_grip and _leaf_grip.holder:
+		var target := wrapf(_folio_hand(_leaf_grip.holder) - _leaf_offset, -PI * 0.25, PI * 1.75)
+		_fold_folio(clampf(target, 0.0, FOLIO_SHUT))
 	if keys == null or not _awake():
+		_previous_tips.clear()
 		return
 	var centre := _centre
 	var still := {}
+	var positions := {}
 	var playing := lid_open()
 	for tip: Array in _tips():
 		var who = tip[0]
@@ -354,6 +551,7 @@ func _process(_dt: float) -> void:
 		if at.distance_to(centre) > length / 2.0 + NEAR:
 			continue
 		var p := _frame.affine_inverse() * at
+		positions[who] = p.y
 		var found := _key_at(p) if playing else [-1, 0.0]
 		var k: int = found[0]
 		var below: float = found[1]
@@ -365,23 +563,25 @@ func _process(_dt: float) -> void:
 			_let_go(held)
 			_held.erase(who)
 		if k >= 0 and below > PRESS:
-			var loud := -6.0
+			var before: float = _previous_tips.get(who, p.y)
+			var speed := maxf((before - p.y) / maxf(dt, 0.001), 0.0)
 			if who is XRController3D:
-				Hands.buzz(who, 0.3, 0.03)
-			_press(k, loud)
+				Haptics.clack(who, clampf(0.18 + (below - PRESS) * 22.0, 0.18, 0.44))
+			_press(k, speed)
 			_held[who] = k
 			still[who] = k
 	for who in _held.keys():   # a fingertip that went away lets its key up
 		if not still.has(who):
 			_let_go(_held[who])
 			_held.erase(who)
+	_previous_tips = positions
 	_point_fingers()
 
 
 # Is there anything to do? Only while a hand is near (a test's fingertip counts), a key is held down,
 # or a finger still points. Two distances a frame, from where the hands are, not their finger bones.
 func _awake() -> bool:
-	if not PushButton.fake_tips.is_empty() or not _held.is_empty() or _pointing.values().has(true):
+	if not PushButton.fake_tips.is_empty() or not Carried.astir.is_empty() or not _held.is_empty() or _pointing.values().has(true):
 		return true
 	for c: XRController3D in app.hands:
 		if c.global_position.distance_to(_centre) < length / 2.0 + AWAKE:
@@ -390,13 +590,18 @@ func _awake() -> bool:
 
 
 # A hand over the keys points its index finger, as at a button, so it plays with a fingertip.
+# Measured from the pose-invariant controller knuckles with hysteresis so toggling the pose never shifts
+# the measured bone across the threshold.
 func _point_fingers() -> void:
 	for c: XRController3D in app.hands:
+		var already: bool = _pointing.get(c, false)
 		var want := false
 		if c.get_has_tracking_data() and Hands.model(c) and not app.grabber.holding.has(c):
-			var p := _frame.affine_inverse() * Hands.real_bone(c, "Index_Proximal")
-			want = p.x > -POINT_NEAR and p.x < length + POINT_NEAR and p.z < POINT_NEAR and p.z > -depth - POINT_NEAR and p.y > -0.05 and p.y < POINT_NEAR
-		if want != _pointing.get(c, false):
+			var margin := POINT_LEAVE if already else POINT_NEAR
+			var y_low := -0.10 if already else -0.06
+			var p := _frame.affine_inverse() * (c.global_transform * Hands.KNUCKLES)
+			want = p.x > -margin and p.x < length + margin and p.z < margin and p.z > -depth - margin and p.y > y_low and p.y < margin
+		if want != already:
 			_pointing[c] = want
 			if want:
 				Hands.set_pose(c, self, "Sign 1", "Sign 1")
@@ -413,7 +618,7 @@ func hit(_by: Node3D, at: Vector3, speed: float) -> void:
 	var k: int = _key_at(p)[0]
 	if k < 0:
 		return
-	_press(k, linear_to_db(clampf(speed / 3.0, 0.15, 1.0)))
+	_press(k, speed)
 	get_tree().create_timer(0.15).timeout.connect(func(): _let_go(k, false))   # the key bobs back up...
 	get_tree().create_timer(0.5).timeout.connect(func(): if down[k] == 0: _damp(k))   # ...and its note rings a moment
 
@@ -451,6 +656,8 @@ func _on_lid_shut() -> void:
 
 func tidy() -> void:
 	_falling = false
+	if _leaf:
+		_fold_folio(0.0)
 	for who in _held.keys():
 		_let_go(_held[who])
 	_held.clear()

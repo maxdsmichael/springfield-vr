@@ -1,22 +1,22 @@
-# The fridge: two doors that swing open, the fridge below and the freezer above.
+# The fridge: two doors that swing open (the fridge below and the freezer above), a lit hollow cabinet
+# with solid shelves hands can reach onto, and cold drinks and cartons stocked inside.
 #
 # Parts it expects in the prop (split off in the room's spec.json):
 #   "moving fridge door", "moving freezer door"   each door with its handle and whatever is stuck on it
 #   "fridge front"                                 the game's solid wall behind the doors, which is hidden
-#
-# The doors swing on hinges given in the spec (lib/interact/hinge.gd): this script never touches the
-# hands. It adds what is the fridge's own: a pale liner with shelves inside, drawn in ink like the
-# rest of the house, the cabinet's front face round the two openings (so nothing shows through the gaps
-# round the shut doors), and the click as a door shuts. Nothing in there can be picked up yet.
 extends Node3D
 
 const WALL := 0.035                  # thickness of the cabinet around the liner
-const LINER := Color(0.87, 0.93, 0.9)
-const SHELF := Color(0.72, 0.86, 0.9)
+const LINER_LIT := Color(0.98, 0.96, 0.84)   # warm bulb glow when the fridge door opens
+const LINER_OFF := Color(0.82, 0.89, 0.88)
+const SHELF := Color(0.72, 0.86, 0.90)
 
 var app: Node
 var fridge: Node3D
-var click: AudioStreamPlayer3D
+var bottles: Array[Bottle] = []
+var cartons: Array[Carried] = []
+var _fridge_liner_mat: StandardMaterial3D
+var _fridge_hinge: Hinge
 
 
 func setup(prop: Node3D, main: Node) -> void:
@@ -26,23 +26,31 @@ func setup(prop: Node3D, main: Node) -> void:
 	var front := fridge.find_child("fridge front", true, false) as Node3D
 	if front:
 		front.visible = false
+	_open_hand_collision()
 	var cabinet: AABB = fridge.global_transform * (fridge as MeshInstance3D).mesh.get_aabb()
 	var face: AABB = front.global_transform * (front as MeshInstance3D).mesh.get_aabb()
 	var openings := []
-	click = AudioStreamPlayer3D.new()
-	click.stream = load("res://sounds/knob_click.wav")
-	add_child(click)
-	for spec in [["moving fridge door", 2], ["moving freezer door", 1]]:
+	var all_shelves := []
+	for spec in [["moving fridge door", 2, true], ["moving freezer door", 1, false]]:
 		var node := fridge.find_child(spec[0], true, false) as MeshInstance3D
 		assert(node != null, "fridge: the prop has no part called \"%s\"" % spec[0])
 		var box: AABB = node.global_transform * node.mesh.get_aabb()
 		face = face.merge(box.grow(-0.004))
-		openings.append(_inside(box, cabinet, spec[1]))
+		var built := _inside(box, cabinet, spec[1], spec[2])
+		openings.append([built[0], built[1]])
+		all_shelves.append(built[2])
 		var hinge: Hinge = node.find_children("*", "Hinge", false, false)[0]
-		hinge.shut.connect(click.play)
+		_fit_door_liner(node, spec[2])
+		hinge.opened.connect(func(): Sounds.play("fridge_door_open", node.global_position, -5.0))
+		hinge.shut.connect(func(): Sounds.play("fridge_door_close", node.global_position, -5.0))
+		if spec[2]:
+			_fridge_hinge = hinge
+			hinge.opened.connect(func(): _set_bulb(true))
+			hinge.shut.connect(func(): _set_bulb(false))
 		if FileAccess.file_exists(Media.QUEST_DIR + "fridge_open"):   # test hook, like the TV's autostart: both doors start open
 			hinge.set_angle(deg_to_rad(80.0))
-	click.global_position = fridge.global_position + Vector3(0, 1.0, 0)
+			if spec[2]:
+				_set_bulb(true)
 	face = face.grow(-0.002)   # just inside the cabinet's own sides: level with them, the two would flicker
 	# The front face: bands across, under, between and over the openings, and a strip down each side of each.
 	var x: float = openings[0][0].x
@@ -53,39 +61,250 @@ func setup(prop: Node3D, main: Node) -> void:
 			_slab(Vector3(x, opening[0].y, face.position.z), Vector3(x, opening[1].y, opening[0].z))
 			_slab(Vector3(x, opening[0].y, opening[1].z), Vector3(x, opening[1].y, face.end.z))
 			up = opening[1].y
+	_stock_fridge(openings[0], all_shelves[0], openings[1], all_shelves[1])
+
+
+# House gave `fridge` one solid closed box on HAND_WORLD because its raw game mesh is hollow. Replace that
+# front-blocking box with the real cabinet walls and shelves in _inside(), so hands reach onto the shelves.
+func _open_hand_collision() -> void:
+	var solids: Node3D = app.house.get_node_or_null("Solids")
+	if solids == null:
+		return
+	for b in solids.get_children():
+		if b is StaticBody3D and (b.collision_layer & Layers.HAND_WORLD):
+			var p: Node = b.get_meta("prop", null)
+			if p != null and (p == fridge or fridge.is_ancestor_of(p)):
+				b.collision_layer &= ~Layers.HAND_WORLD
+
+
+func _add_wall_collider(low: Vector3, high: Vector3, surface := "plastic") -> void:
+	var solids: Node3D = app.house.get_node_or_null("Solids")
+	if solids == null:
+		return
+	var sb := StaticBody3D.new()
+	sb.collision_layer = Layers.HAND_WORLD
+	sb.set_meta("prop", fridge)
+	sb.set_meta("surface", surface)
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = (high - low).max(Vector3.ONE * 0.008)
+	cs.shape = box
+	sb.add_child(cs)
+	solids.add_child(sb)
+	sb.global_position = (low + high) * 0.5
+
+
+func _set_bulb(on: bool) -> void:
+	if _fridge_liner_mat:
+		_fridge_liner_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if on else BaseMaterial3D.SHADING_MODE_PER_PIXEL
+		_fridge_liner_mat.albedo_color = LINER_LIT if on else LINER_OFF
+	if app and app.house:
+		app.house.set_glow(get_meta("room", null), "fridge", Color(0.18, 0.15, 0.08) if on else Color.BLACK)
 
 
 func _slab(low: Vector3, high: Vector3) -> void:
 	var slab := MeshInstance3D.new()
 	slab.mesh = BoxMesh.new()
 	slab.mesh.size = high - low + Vector3(0.004, 0, 0)
-	slab.material_override = _paint(LINER)
+	slab.material_override = _paint(LINER_OFF)
 	add_child(slab)
 	slab.global_position = (low + high) / 2.0 + Vector3(0.003, 0, 0)   # clear of the backs of the doors, or the two flicker
 
 
-# The compartment behind a door: a pale box seen from inside, with shelves. Returns its low and high corners.
-func _inside(door: AABB, cabinet: AABB, shelves: int) -> Array:
+func _fit_door_liner(door_node: MeshInstance3D, main_compartment: bool) -> void:
+	# Moulded inner fridge/freezer door liner + perimeter magnetic rubber gasket on the +X inside face
+	# (projects 10 mm inward, well clear of the 32 mm-recessed interior shelves).
+	var dbox := door_node.mesh.get_aabb()
+	var x_back := dbox.end.x
+	var y0 := dbox.position.y + 0.024
+	var y1 := dbox.end.y - 0.024
+	var z0 := dbox.position.z + 0.028
+	var z1 := dbox.end.z - 0.036
+	if y1 - y0 < 0.12 or z1 - z0 < 0.16:
+		return
+	var gasket_mat := _paint(Color("#8E9C9A"))
+	var liner_mat := _paint(Color("#E9F2F1"))
+	var g_thick := 0.005
+	var g_wide := 0.016
+	for strip: Array in [
+		[Vector3(g_thick, g_wide, z1 - z0), Vector3(x_back + g_thick * 0.5, y0 + g_wide * 0.5, (z0 + z1) * 0.5)],
+		[Vector3(g_thick, g_wide, z1 - z0), Vector3(x_back + g_thick * 0.5, y1 - g_wide * 0.5, (z0 + z1) * 0.5)],
+		[Vector3(g_thick, y1 - y0 - g_wide * 2.0, g_wide), Vector3(x_back + g_thick * 0.5, (y0 + y1) * 0.5, z0 + g_wide * 0.5)],
+		[Vector3(g_thick, y1 - y0 - g_wide * 2.0, g_wide), Vector3(x_back + g_thick * 0.5, (y0 + y1) * 0.5, z1 - g_wide * 0.5)],
+	]:
+		var gm := MeshInstance3D.new()
+		var gb := BoxMesh.new()
+		gb.size = strip[0]
+		gm.mesh = gb
+		gm.material_override = gasket_mat
+		gm.position = strip[1]
+		door_node.add_child(gm)
+		app.house.outline(gm)
+	var panel := MeshInstance3D.new()
+	var pb := BoxMesh.new()
+	pb.size = Vector3(0.008, y1 - y0 - g_wide * 2.4, z1 - z0 - g_wide * 2.4)
+	panel.mesh = pb
+	panel.material_override = liner_mat
+	panel.position = Vector3(x_back + 0.004, (y0 + y1) * 0.5, (z0 + z1) * 0.5)
+	door_node.add_child(panel)
+	app.house.outline(panel)
+	var bar_shares := [0.22, 0.58] if main_compartment else [0.28]
+	for sh: float in bar_shares:
+		var rail := MeshInstance3D.new()
+		var rb := BoxMesh.new()
+		rb.size = Vector3(0.014, 0.024, pb.size.z - 0.024)
+		rail.mesh = rb
+		rail.material_override = _paint(SHELF)
+		rail.position = Vector3(x_back + 0.009, lerpf(y0 + g_wide, y1 - g_wide, sh), (z0 + z1) * 0.5)
+		door_node.add_child(rail)
+		app.house.outline(rail)
+
+
+# The compartment behind a door: a pale box seen from inside, with solid shelves.
+func _inside(door: AABB, cabinet: AABB, shelves: int, main_compartment: bool) -> Array:
 	var low := Vector3(door.end.x + 0.002, door.position.y + WALL, door.position.z + WALL + 0.02)
 	var high := Vector3(cabinet.end.x - WALL, door.end.y - WALL, door.end.z - WALL)
 	var liner := MeshInstance3D.new()
 	liner.mesh = BoxMesh.new()
 	liner.mesh.size = high - low
 	liner.mesh.flip_faces = true   # you look at it from inside
-	liner.material_override = _paint(LINER)
+	var mat := _paint(LINER_OFF)
+	if main_compartment:
+		_fridge_liner_mat = mat
+	liner.material_override = mat
 	add_child(liner)
 	liner.global_position = (low + high) / 2.0
 	app.house.box_lines(liner, AABB(-liner.mesh.size / 2.0, liner.mesh.size))
+	# Five solid walls (back, floor, ceiling, south side, north side), leaving the west doorway open.
+	_add_wall_collider(Vector3(high.x, low.y, low.z), Vector3(high.x + WALL, high.y, high.z))
+	_add_wall_collider(Vector3(low.x, low.y - WALL, low.z), Vector3(high.x, low.y, high.z))
+	_add_wall_collider(Vector3(low.x, high.y, low.z), Vector3(high.x, high.y + WALL, high.z))
+	_add_wall_collider(Vector3(low.x, low.y, low.z - WALL), Vector3(high.x, high.y, low.z))
+	_add_wall_collider(Vector3(low.x, low.y, high.z), Vector3(high.x, high.y, high.z + WALL))
+	var shelf_tops: Array[float] = [low.y]
 	for i in shelves:
+		# Give the middle bottle shelf generous headroom (0.33 and 0.73) so tall bottles and their crown caps sit well clear of the upper shelf.
+		var share := (0.33 if i == 0 else 0.73) if (main_compartment and shelves == 2) else (i + 1.0) / (shelves + 1.0)
+		var sy := lerpf(low.y, high.y, share)
 		var shelf := MeshInstance3D.new()
 		shelf.mesh = BoxMesh.new()
-		shelf.mesh.size = Vector3(high.x - low.x - 0.03, 0.015, high.z - low.z)
+		var sz := Vector3(high.x - low.x - 0.03, 0.015, high.z - low.z)
+		shelf.mesh.size = sz
 		shelf.material_override = _paint(SHELF)
 		add_child(shelf)
-		shelf.global_position = Vector3((low.x + high.x) / 2.0 + 0.015, lerpf(low.y, high.y, (i + 1.0) / (shelves + 1.0)), (low.z + high.z) / 2.0)
+		shelf.global_position = Vector3((low.x + high.x) / 2.0 + 0.015, sy, (low.z + high.z) / 2.0)
 		app.house.outline(shelf)
-		app.house.box_lines(shelf, AABB(-shelf.mesh.size / 2.0, shelf.mesh.size))
-	return [low, high]
+		app.house.box_lines(shelf, AABB(-sz / 2.0, sz))
+		_add_wall_collider(shelf.global_position - sz * 0.5, shelf.global_position + sz * 0.5, "glass")
+		shelf_tops.append(sy + sz.y * 0.5)
+	return [low, high, shelf_tops]
+
+
+func _stock_fridge(main_box: Array, main_shelves: Array, freezer_box: Array, freezer_shelves: Array) -> void:
+	var room_scene: Node3D = get_meta("room") if has_meta("room") else fridge.get_parent()
+	var solids: Node3D = app.house.get_node_or_null("Solids")
+	if room_scene == null or solids == null:
+		return
+	var low: Vector3 = main_box[0]
+	var high: Vector3 = main_box[1]
+	var x_front := lerpf(low.x, high.x, 0.34)
+	var x_back := lerpf(low.x, high.x, 0.66)
+	# Four cold malt bottles on the middle shelf (shelf index 1), easy to grab as soon as the door swings open.
+	if main_shelves.size() >= 2:
+		var shelf_y: float = float(main_shelves[1]) + 0.109
+		var spots := [
+			Vector3(x_front, shelf_y, lerpf(low.z, high.z, 0.25)),
+			Vector3(x_front, shelf_y, lerpf(low.z, high.z, 0.50)),
+			Vector3(x_front, shelf_y, lerpf(low.z, high.z, 0.75)),
+			Vector3(x_back,  shelf_y, lerpf(low.z, high.z, 0.38)),
+		]
+		for i in spots.size():
+			bottles.append(Bottle.make_on_shelf(app, room_scene, solids, "malt bottle %d" % (i + 1), spots[i]))
+
+	# Bottom compartment floor: a milk carton and an orange juice carton.
+	var floor_y: float = main_shelves[0]
+	cartons.append(_make_carton(room_scene, solids, "milk carton", Vector3(x_front, floor_y + 0.095, lerpf(low.z, high.z, 0.32)),
+			Vector3(0.075, 0.19, 0.075), Color("#F6F5EE"), Color("#4FA6DC"), "paper", 0.65))
+	cartons.append(_make_carton(room_scene, solids, "orange juice", Vector3(x_front, floor_y + 0.095, lerpf(low.z, high.z, 0.68)),
+			Vector3(0.075, 0.19, 0.075), Color("#F5EDE0"), Color("#F08A24"), "paper", 0.70))
+
+	# Freezer shelf: a round strawberry ice-cream tub.
+	if freezer_shelves.size() >= 2:
+		var f_low: Vector3 = freezer_box[0]
+		var f_high: Vector3 = freezer_box[1]
+		cartons.append(_make_tub(room_scene, solids, "ice cream tub",
+				Vector3(lerpf(f_low.x, f_high.x, 0.38), float(freezer_shelves[1]) + 0.056, lerpf(f_low.z, f_high.z, 0.5)),
+				0.062, 0.11, Color("#E98FB0"), Color("#F4F1E6")))
+
+
+func _make_carton(room_scene: Node3D, solids: Node3D, item_name: String, at: Vector3, sz: Vector3, base: Color, stripe_col: Color, mat_kind: String, kg: float) -> Carried:
+	var mi := MeshInstance3D.new()
+	mi.name = item_name
+	var box := BoxMesh.new()
+	box.size = sz
+	mi.mesh = box
+	mi.material_override = _paint(base)
+	room_scene.add_child(mi)
+	mi.global_position = at
+	var band := MeshInstance3D.new()
+	var band_box := BoxMesh.new()
+	band_box.size = Vector3(sz.x + 0.002, sz.y * 0.38, sz.z + 0.002)
+	band.mesh = band_box
+	band.material_override = _paint(stripe_col)
+	band.set_meta("extras", {"tag": "fixed"})
+	mi.add_child(band)
+	var spout := MeshInstance3D.new()
+	var prism := PrismMesh.new()
+	prism.size = Vector3(sz.x * 0.96, 0.036, sz.z * 0.96)
+	spout.mesh = prism
+	spout.material_override = _paint(stripe_col)
+	spout.position = Vector3(0, sz.y * 0.5 + 0.018, 0)
+	spout.set_meta("extras", {"tag": "fixed"})
+	mi.add_child(spout)
+	app.house.outline(mi)
+	app.house.box_lines(mi, AABB(-sz * 0.5, sz))
+	var info := {"tag": "grabbable", "kind": "prop", "material": mat_kind, "mass": kg}
+	mi.set_meta("extras", info)
+	var c := Carried.make(mi, solids, info)
+	mi.set_meta("carried", c)
+	return c
+
+
+func _make_tub(room_scene: Node3D, solids: Node3D, item_name: String, at: Vector3, radius: float, height: float, base: Color, lid_col: Color) -> Carried:
+	var mi := MeshInstance3D.new()
+	mi.name = item_name
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = radius
+	cyl.bottom_radius = radius * 0.86
+	cyl.height = height
+	cyl.radial_segments = 14
+	cyl.rings = 0
+	mi.mesh = cyl
+	mi.material_override = _paint(base)
+	room_scene.add_child(mi)
+	mi.global_position = at
+	var lid := MeshInstance3D.new()
+	var lid_cyl := CylinderMesh.new()
+	lid_cyl.top_radius = radius * 1.04
+	lid_cyl.bottom_radius = radius * 1.04
+	lid_cyl.height = 0.014
+	lid_cyl.radial_segments = 14
+	lid_cyl.rings = 0
+	lid.mesh = lid_cyl
+	lid.material_override = _paint(lid_col)
+	lid.position = Vector3(0, height * 0.5 + 0.004, 0)
+	lid.set_meta("extras", {"tag": "fixed"})
+	mi.add_child(lid)
+	app.house.outline(mi)
+	var info := {"tag": "grabbable", "kind": "prop", "material": "plastic", "mass": 0.45}
+	mi.set_meta("extras", info)
+	var c := Carried.make(mi, solids, info)
+	mi.set_meta("carried", c)
+	return c
+
+
+func tidy() -> void:
+	_set_bulb(_fridge_hinge != null and _fridge_hinge.angle() > 0.03)
 
 
 func _paint(colour: Color) -> StandardMaterial3D:

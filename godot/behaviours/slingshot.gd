@@ -1,0 +1,470 @@
+# Behaviour "slingshot": Bart's wooden Y-fork slingshot in his toy box.
+#
+# How it feels in VR:
+#   - Hold the wooden Y-frame in one hand.
+#   - Tap the holding hand's top thumb button to pop a glossy bouncy marble right into the leather pouch
+#     one-handed—or bring any small loose prop (Bart's yellow rubber ball, Maggie's blocks, etc.) near the
+#     pouch with your off-hand to seat it as ammunition.
+#   - Pinch the leather pouch with your off-hand, draw back up to half a metre against progressive rubber
+#     stretch ticks in both hands, sight through the wooden Y-fork, and release to launch! (Pulling and
+#     snapping an empty pouch automatically launches a pocket marble so every draw fires cleanly.)
+#   - Sleeps at zero CPU cost whenever resting in the toy box or on the floor.
+extends Node3D
+
+const FORK_L := Vector3(-0.036, 0.218, 0.0)
+const FORK_R := Vector3(0.036, 0.218, 0.0)
+const POUCH_REST := Vector3(0.0, 0.198, 0.0)
+const MIN_FIRE_DRAW := 0.11
+const MAX_DRAW := 0.54
+const MAX_LAUNCH_SPEED := 16.5
+const MAX_AMMO_SIZE := 0.24
+const MAX_MARBLES := 10
+const BAND_COLOUR := Color("#E2A83C")
+const POUCH_COLOUR := Color("#6B3E24")
+const MARBLE_COLOUR := Color("#3B9AE8")
+
+var app: Node
+var prop: MeshInstance3D
+var carried: Carried
+var pouch_grip: Holdable
+var loaded_item: Carried
+var shots := 0
+var marbles: Array[Carried] = []
+
+var _pouch_node: Node3D
+var _pouch_mesh: MeshInstance3D
+var _band_l: MeshInstance3D
+var _band_r: MeshInstance3D
+var _fork_l_local := FORK_L
+var _fork_r_local := FORK_R
+var _pouch_rest_local := POUCH_REST
+var _handle_local := Vector3(0.0, -0.05, 0.0)
+var _fork_right_local := Vector3.RIGHT
+var _pouch_world := Vector3.ZERO
+var _draw_dist := 0.0
+var _last_tick_dist := 0.0
+var _thumb_was := false
+var _fire_cooldown := 0.0
+
+
+class PouchGrip extends Holdable:
+	var owner_slingshot: Node
+
+	func _init(s: Node) -> void:
+		owner_slingshot = s
+		priority = 3
+		within = 0.085
+		locks_hand = true
+
+	func can_take(hand: XRController3D) -> bool:
+		return owner_slingshot != null and owner_slingshot.carried != null \
+				and owner_slingshot.carried.holder != null \
+				and hand != owner_slingshot.carried.holder and hand != holder
+
+	func reach(point: Vector3) -> float:
+		return point.distance_to((owner_slingshot._pouch_node as Node3D).global_position)
+
+	func _reach_frame() -> Node3D:
+		return owner_slingshot._pouch_node
+
+	func _reach_box() -> AABB:
+		return AABB(Vector3(-0.03, -0.03, -0.03), Vector3(0.06, 0.06, 0.06))
+
+	func where() -> Vector3:
+		return (owner_slingshot._pouch_node as Node3D).global_position
+
+	func grip_at(hand: Transform3D) -> Transform3D:
+		var palm := hand * Hands.GRIP
+		return hand.translated((owner_slingshot._pouch_node as Node3D).global_position - palm)
+
+
+func setup(the_prop: Node3D, main: Node) -> void:
+	app = main
+	prop = the_prop as MeshInstance3D
+	carried = prop.get_meta("carried", null)
+	if carried == null:
+		set_physics_process(false)
+		return
+	_measure_forks()
+
+	_pouch_node = Node3D.new()
+	_pouch_node.name = "slingshot pouch"
+	_pouch_node.top_level = true
+	add_child(_pouch_node)
+
+	_pouch_mesh = MeshInstance3D.new()
+	var pm := BoxMesh.new()
+	pm.size = Vector3(0.044, 0.026, 0.016)
+	_pouch_mesh.mesh = pm
+	_pouch_mesh.material_override = _flat_mat(POUCH_COLOUR)
+	_pouch_node.add_child(_pouch_mesh)
+	app.house.box_lines(_pouch_mesh, AABB(-pm.size * 0.5, pm.size))
+
+	var band_cyl := CylinderMesh.new()
+	band_cyl.top_radius = 0.0038
+	band_cyl.bottom_radius = 0.0038
+	band_cyl.height = 1.0
+	band_cyl.radial_segments = 6
+	band_cyl.rings = 0
+	var band_mat := _flat_mat(BAND_COLOUR)
+	_band_l = _make_band(band_cyl, band_mat, "band left")
+	_band_r = _make_band(band_cyl, band_mat, "band right")
+
+	pouch_grip = PouchGrip.new(self)
+	_pouch_node.add_child(pouch_grip)
+	pouch_grip.taken.connect(_on_pouch_taken)
+	pouch_grip.released.connect(_on_pouch_released)
+
+	carried.taken.connect(func(c: XRController3D):
+		_thumb_was = false
+		_seat_upright_grip(c)
+		set_physics_process(true))
+	carried.released.connect(func(_c: XRController3D):
+		if pouch_grip.holder != null:
+			app.grabber.release(pouch_grip.holder)
+		_release_unfired_ammo()
+		_sync_idle_bands()
+		set_physics_process(false))
+
+	_sync_idle_bands()
+	set_physics_process(false)
+
+
+func _flat_mat(col: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = 0.9
+	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	return m
+
+
+func _make_band(mesh: CylinderMesh, mat: StandardMaterial3D, band_name: String) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = band_name
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.top_level = true
+	add_child(mi)
+	return mi
+
+
+func _measure_forks() -> void:
+	if prop.mesh == null:
+		return
+	var box := prop.mesh.get_aabb()
+	var mid := box.get_center()
+	_handle_local = Vector3(mid.x, box.position.y + box.size.y * 0.17, mid.z)
+	if prop.mesh.get_surface_count() == 0:
+		_fork_l_local = Vector3(mid.x - box.size.x * 0.38, box.position.y + box.size.y * 0.62, mid.z)
+		_fork_r_local = Vector3(mid.x + box.size.x * 0.38, box.position.y + box.size.y * 0.62, mid.z)
+		_pouch_rest_local = (_fork_l_local + _fork_r_local) * 0.5 - Vector3(0.0, box.size.y * 0.05, 0.0)
+		return
+	var all_verts := PackedVector3Array()
+	for s in prop.mesh.get_surface_count():
+		var sv: PackedVector3Array = prop.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+		all_verts.append_array(sv)
+	var axis := 0 if box.size.x >= box.size.z else 2
+	_fork_right_local = Vector3.RIGHT if axis == 0 else Vector3.BACK
+	# Find the height band (42%..96% of height) where the two wooden Y-fork tips reach maximum spread:
+	var best_span := -1.0
+	var best_slice_verts: Array[Vector3] = []
+	var best_split := mid[axis]
+	for band in 8:
+		var t0 := 0.42 + 0.54 * (float(band) / 8.0)
+		var t1 := t0 + 0.10
+		var y0 := box.position.y + box.size.y * t0
+		var y1 := box.position.y + box.size.y * t1
+		var lo := INF
+		var hi := -INF
+		var slice_v: Array[Vector3] = []
+		for v in all_verts:
+			if v.y >= y0 and v.y <= y1:
+				slice_v.append(v)
+				lo = minf(lo, v[axis])
+				hi = maxf(hi, v[axis])
+		if slice_v.size() >= 4 and (hi - lo) > best_span:
+			best_span = hi - lo
+			best_slice_verts = slice_v
+			best_split = (lo + hi) * 0.5
+	var sum_l := Vector3.ZERO
+	var n_l := 0
+	var sum_r := Vector3.ZERO
+	var n_r := 0
+	for v in best_slice_verts:
+		if v[axis] <= best_split:
+			sum_l += v
+			n_l += 1
+		else:
+			sum_r += v
+			n_r += 1
+	if n_l > 0 and n_r > 0:
+		_fork_l_local = sum_l / float(n_l)
+		_fork_r_local = sum_r / float(n_r)
+	else:
+		_fork_l_local = Vector3(mid.x - box.size.x * 0.38, box.position.y + box.size.y * 0.62, mid.z)
+		_fork_r_local = Vector3(mid.x + box.size.x * 0.38, box.position.y + box.size.y * 0.62, mid.z)
+	_pouch_rest_local = (_fork_l_local + _fork_r_local) * 0.5 - Vector3(0.0, box.size.y * 0.05, 0.0)
+
+
+func _seat_upright_grip(hand: XRController3D) -> void:
+	# Right-handed frame (det = +1): X = fork_r, Y = UP, Z = fork_r x UP, so wooden Y-fork stands upright in the fist!
+	var fork_r := _fork_right_local.normalized()
+	var fork_back := fork_r.cross(Vector3.UP).normalized()
+	var sling_frame := Basis(fork_r, Vector3.UP, fork_back).orthonormalized()
+	var grip_basis := sling_frame.inverse()
+	var grip_origin := Hands.GRIP - grip_basis * _handle_local
+	carried._grip = Transform3D(grip_basis, grip_origin)
+	carried._wanted = (hand.global_transform * carried._grip).origin
+	var held_entry: Dictionary = app.grabber.holding.get(hand, {})
+	var anchor: Node3D = held_entry.get("anchor", null)
+	if is_instance_valid(anchor):
+		anchor.transform = carried._grip.affine_inverse()
+		if Hands.fingers(hand):
+			Hands.fingers(hand).close_round(carried.touches, anchor.global_transform)
+
+
+func _fork_mid_world() -> Vector3:
+	return prop.to_global((_fork_l_local + _fork_r_local) * 0.5)
+
+
+func _sync_idle_bands() -> void:
+	_pouch_world = prop.to_global(_pouch_rest_local)
+	_pouch_node.global_transform = Transform3D(prop.global_basis, _pouch_world)
+	_place_band(_band_l, prop.to_global(_fork_l_local), _pouch_world, 1.0)
+	_place_band(_band_r, prop.to_global(_fork_r_local), _pouch_world, 1.0)
+
+
+func _place_band(mi: MeshInstance3D, a: Vector3, b: Vector3, thin_scale: float) -> void:
+	var seg := b - a
+	var len_m := maxf(seg.length(), 0.004)
+	var dir := seg / len_m
+	var basis := Basis(Quaternion(Vector3.UP, dir)).scaled_local(Vector3(thin_scale, len_m, thin_scale))
+	mi.global_transform = Transform3D(basis, (a + b) * 0.5)
+
+
+func _on_pouch_taken(hand: XRController3D) -> void:
+	_last_tick_dist = 0.0
+	Haptics.tap(hand, 0.35)
+	_try_capture_nearby_ammo()
+	set_physics_process(true)
+
+
+func _on_pouch_released(hand: XRController3D) -> void:
+	var fork_mid := _fork_mid_world()
+	var pull_vec := fork_mid - _pouch_world
+	var dist := pull_vec.length()
+	if dist >= MIN_FIRE_DRAW and carried.holder != null:
+		_fire(pull_vec / dist, clampf(dist / MAX_DRAW, 0.0, 1.0), hand)
+	else:
+		_release_unfired_ammo()
+	_draw_dist = 0.0
+	_sync_idle_bands()
+
+
+func load_ammo(item: Carried) -> bool:
+	if item == null or item == carried or item.broken:
+		return false
+	if item.box.get_longest_axis_size() > MAX_AMMO_SIZE:
+		return false
+	if item.holder != null:
+		app.grabber.release(item.holder)
+	loaded_item = item
+	loaded_item.body.freeze = false
+	loaded_item.body.gravity_scale = 0.0
+	loaded_item.body.collision_layer = 0
+	loaded_item.body.collision_mask = 0
+	loaded_item.body.linear_velocity = Vector3.ZERO
+	loaded_item.body.angular_velocity = Vector3.ZERO
+	if carried.holder:
+		Haptics.tick(carried.holder, 0.42)
+	return true
+
+
+func spawn_marble() -> Carried:
+	if loaded_item != null and is_instance_valid(loaded_item.body):
+		return loaded_item
+	var body := RigidBody3D.new()
+	body.name = "Loose slingshot marble"
+	var col := CollisionShape3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = 0.017
+	col.shape = sph
+	body.add_child(col)
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.017
+	sm.height = 0.034
+	sm.radial_segments = 12
+	sm.rings = 6
+	mi.mesh = sm
+	mi.material_override = _flat_mat(MARBLE_COLOUR)
+	body.add_child(mi)
+	app.house.outline(mi)
+	var box := AABB(Vector3.ONE * -0.017, Vector3.ONE * 0.034)
+	Matter.apply(body, box, {"material": "rubber", "mass": 0.045})
+	add_child(body)
+	body.global_position = _pouch_world
+	var c := Carried.new()
+	c.box = box
+	c.kind = Matter.of({"material": "rubber"})
+	body.add_child(c)
+	marbles.append(c)
+	while marbles.size() > MAX_MARBLES:
+		var old: Carried = marbles.pop_front()
+		if is_instance_valid(old) and is_instance_valid(old.body):
+			if old.holder:
+				app.grabber.release(old.holder)
+			for lines in old.body.find_children("*", "MeshInstance3D", true, false):
+				app.house.line_nodes.erase(lines)
+			old.body.queue_free()
+	load_ammo(c)
+	return c
+
+
+func _try_capture_nearby_ammo() -> void:
+	if _fire_cooldown > 0.0:
+		return
+	if loaded_item != null and is_instance_valid(loaded_item.body):
+		return
+	var best: Carried = null
+	var best_d := 0.11
+	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if h is Carried and h != carried and not (h as Carried).broken:
+			var c := h as Carried
+			if c.holder == carried.holder:
+				continue
+			if c in marbles and c.holder == null:
+				continue
+			if not c.body.freeze and c.body.linear_velocity.length() > 0.75:
+				continue
+			if c.box.get_longest_axis_size() > MAX_AMMO_SIZE:
+				continue
+			var d := (c.body.global_transform * c.box.get_center()).distance_to(_pouch_node.global_position)
+			if d < best_d:
+				best_d = d
+				best = c
+	if best != null:
+		load_ammo(best)
+
+
+func _release_unfired_ammo() -> void:
+	if loaded_item != null and is_instance_valid(loaded_item.body):
+		loaded_item.body.freeze = false
+		loaded_item.body.gravity_scale = 1.0
+		loaded_item.body.collision_layer = Layers.ITEMS
+		loaded_item.body.collision_mask = Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING | Layers.HINGED
+	loaded_item = null
+
+
+func _fire(aim_dir: Vector3, power: float, release_hand: XRController3D = null) -> void:
+	if loaded_item == null or not is_instance_valid(loaded_item.body):
+		spawn_marble()
+	var projectile := loaded_item
+	loaded_item = null
+	if projectile == null or not is_instance_valid(projectile.body):
+		return
+	var fork_mid := _fork_mid_world()
+	var launch_speed := lerpf(4.5, MAX_LAUNCH_SPEED, power)
+	var ignore_bodies: Array[PhysicsBody3D] = [carried.body]
+	for h_ctrl in [carried.holder, release_hand]:
+		if h_ctrl != null:
+			var seen_hand := Hands.collision_hand(h_ctrl) as PhysicsBody3D
+			if seen_hand != null and not seen_hand in ignore_bodies:
+				ignore_bodies.append(seen_hand)
+	for ib in ignore_bodies:
+		projectile.body.add_collision_exception_with(ib)
+	projectile.body.freeze = false
+	projectile.body.gravity_scale = 1.0
+	projectile.body.collision_layer = Layers.ITEMS
+	projectile.body.collision_mask = Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING | Layers.HINGED
+	projectile.body.global_position = fork_mid + aim_dir * 0.065
+	projectile.body.sleeping = false
+	projectile.body.linear_velocity = aim_dir * launch_speed
+	projectile.body.angular_velocity = Vector3.ZERO
+	_fire_cooldown = 0.30
+	shots += 1
+	Sounds.play("slingshot_twang", fork_mid, linear_to_db(lerpf(0.55, 1.0, power)), lerpf(0.92, 1.12, power))
+	if carried.holder:
+		Haptics.hard_stop(carried.holder, lerpf(0.55, 0.95, power))
+	if release_hand:
+		Haptics.clack(release_hand, lerpf(0.45, 0.85, power))
+	get_tree().create_timer(0.25).timeout.connect(func():
+		if is_instance_valid(projectile) and is_instance_valid(projectile.body):
+			for ib in ignore_bodies:
+				if is_instance_valid(ib):
+					projectile.body.remove_collision_exception_with(ib))
+
+
+func _physics_process(dt: float) -> void:
+	if _fire_cooldown > 0.0:
+		_fire_cooldown = maxf(0.0, _fire_cooldown - dt)
+	if carried == null or (carried.holder == null and pouch_grip.holder == null):
+		_sync_idle_bands()
+		set_physics_process(false)
+		return
+
+	# One-handed top thumb button pops a bouncy marble straight into the pouch!
+	if carried.holder != null:
+		var thumb_now: bool = app.grabber.pressing_thumb(carried.holder)
+		if thumb_now and not _thumb_was:
+			spawn_marble()
+			Sounds.play("knob_click", _pouch_node.global_position, -8.0, 1.25)
+		_thumb_was = thumb_now
+
+	var fork_l := prop.to_global(_fork_l_local)
+	var fork_r := prop.to_global(_fork_r_local)
+	var fork_mid := (fork_l + fork_r) * 0.5
+
+	if pouch_grip.holder != null:
+		var raw_target: Vector3 = pouch_grip.holder.global_transform * Hands.GRIP
+		var pull := raw_target - fork_mid
+		_draw_dist = minf(pull.length(), MAX_DRAW)
+		_pouch_world = fork_mid + (pull.normalized() * _draw_dist if pull.length() > 0.001 else Vector3.ZERO)
+		var forward := (fork_mid - _pouch_world).normalized() if _draw_dist > 0.01 else -prop.global_basis.z
+		var right := (fork_r - fork_l).normalized()
+		var up := right.cross(forward).normalized()
+		if up.length_squared() < 0.01:
+			up = Vector3.UP
+		_pouch_node.global_transform = Transform3D(Basis(right, up, -forward).orthonormalized(), _pouch_world)
+		if absf(_draw_dist - _last_tick_dist) >= 0.065:
+			_last_tick_dist = _draw_dist
+			var strain := clampf(_draw_dist / MAX_DRAW, 0.15, 1.0)
+			Haptics.pulse(pouch_grip.holder, lerpf(0.18, 0.52, strain), 0.026, lerpf(125.0, 185.0, strain))
+			if carried.holder:
+				Haptics.pulse(carried.holder, lerpf(0.14, 0.40, strain), 0.022, lerpf(120.0, 175.0, strain))
+	else:
+		_draw_dist = 0.0
+		_pouch_world = prop.to_global(_pouch_rest_local)
+		_pouch_node.global_transform = Transform3D(prop.global_basis, _pouch_world)
+		_try_capture_nearby_ammo()
+
+	var thin := lerpf(1.0, 0.62, clampf(_draw_dist / MAX_DRAW, 0.0, 1.0))
+	_place_band(_band_l, fork_l, _pouch_world, thin)
+	_place_band(_band_r, fork_r, _pouch_world, thin)
+
+	if loaded_item != null:
+		if not is_instance_valid(loaded_item.body) or loaded_item.holder != null:
+			loaded_item = null
+		else:
+			var aim := (fork_mid - _pouch_world).normalized() if _draw_dist > 0.015 else prop.global_basis.z
+			var center_off := loaded_item.box.get_center()
+			loaded_item.body.global_transform = Transform3D( _pouch_node.global_basis, _pouch_world + aim * 0.018 - _pouch_node.global_basis * center_off)
+
+
+func tidy() -> void:
+	if pouch_grip and pouch_grip.holder:
+		app.grabber.release(pouch_grip.holder)
+	if loaded_item and not loaded_item in marbles:
+		loaded_item.tidy()
+	loaded_item = null
+	for m in marbles:
+		if is_instance_valid(m) and is_instance_valid(m.body):
+			if m.holder:
+				app.grabber.release(m.holder)
+			for lines in m.body.find_children("*", "MeshInstance3D", true, false):
+				app.house.line_nodes.erase(lines)
+			m.body.queue_free()
+	marbles.clear()
+	_draw_dist = 0.0
+	_sync_idle_bands()
+	set_physics_process(false)

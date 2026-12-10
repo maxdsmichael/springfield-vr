@@ -1,0 +1,654 @@
+# Behaviour "lighter_fluid": squeezable Simpsons charcoal lighter fluid bottle (Treehouse of Horror I, S02E03!).
+#
+# - Operable one-handed while held: squeeze the analog index trigger OR press the top thumb button (A/X/B)
+#   to squash the yellow plastic bottle, play `fluid_squirt` + resonant 142 Hz TruTouch jet haptics, and
+#   shoot a crystal-clear, continuous parabolic liquid stream (`no_ink = true`, glossy Fresnel-rimmed liquid
+#   shader with travelling refraction highlights + glistening droplets & splash ring) out of the nozzle.
+# - Live vertical fluid-level sight gauge on the bottle's +X flank drains visibly from full to empty.
+# - When empty (`fluid_left <= 0`), squeezing squashes the hollow plastic walls deeper and plays `fluid_empty`
+#   (authentic hollow HDPE crinkle/buckle + dry air puff through the tiny nozzle) with a light air puff.
+# - Stream or droplets landing in/over the hollow kettle `barbecue` bowl (or living-room `fireplace`) soak
+#   the coals (`add_lighter_fluid(litres)`): a light squirt lights a normal barbecue fire, while soaking the
+#   coals (`>= 0.18 L`) primes Homer's iconic towering mushroom-cloud fireball!
+# - Squirting directly onto an ALREADY lit fire flares an immediate orange whoosh puff!
+# - Holds 0.50 L per bottle (Tidy refills).
+extends Node3D
+
+const CAPACITY := 0.50          # litres in a full bottle
+const FLOW_RATE := 0.20         # litres per second at full squeeze
+const JET_SPEED_MIN := 1.85     # m/s
+const JET_SPEED_MAX := 4.10     # m/s
+const STREAM_STEPS := 16
+const STREAM_SIDES := 8
+
+const FLUID_STREAM_SHADER := """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
+uniform float sputter : hint_range(0.0, 1.0) = 0.0;
+
+void fragment() {
+	float ndv = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
+	float flow = UV.y * 5.5 - TIME * 9.5;
+	float streak = smoothstep(0.45, 0.95, 0.5 + 0.5 * sin(flow * 6.28318 + UV.x * 12.56636));
+	float highlight = smoothstep(0.60, 0.92, ndv) * (0.55 + 0.45 * streak);
+	float rim = 1.0 - smoothstep(0.14, 0.40, ndv);
+
+	// Sputtering air-gap breakup during the final drops in the bottle:
+	if (sputter > 0.02) {
+		float gap = 0.5 + 0.5 * sin(flow * 11.0);
+		if (gap < sputter * 0.62 && UV.y > 0.10) {
+			discard;
+		}
+	}
+
+	vec3 liquid_body = vec3(0.84, 0.94, 1.0);
+	vec3 liquid_gleam = vec3(1.0, 0.98, 0.86);
+	vec3 ink_rim = vec3(0.14, 0.21, 0.28);
+	vec3 col = mix(liquid_body, liquid_gleam, highlight);
+	col = mix(col, ink_rim, rim * 0.85);
+
+	float tip_fade = 1.0 - smoothstep(0.82, 1.0, UV.y);
+	float alpha = clamp((0.46 + 0.34 * highlight + 0.40 * rim) * tip_fade, 0.0, 0.92);
+	ALBEDO = col;
+	ALPHA = alpha;
+}
+"""
+
+var app: Node
+var prop: MeshInstance3D
+var carried: Carried
+var fluid_left := CAPACITY
+
+var _spout_local := Vector3(0.0, 0.216, 0.0)
+var _rest_scale := Vector3.ONE
+var _drop_cd := 0.0
+var _splash_cd := 0.0
+var _haptic_cd := 0.0
+var _sputter_cd := 0.0
+var _flare_cd := 0.0
+var _empty_cd := 0.0
+var _empty_armed := true
+var _wet_squeezing := false
+var _wet_hold_t := 0.0
+var _peak_wet_squeeze := 0.0
+var _smooth_squeeze := 0.0
+var _trigger_latched_on_take := false
+var _grip_latched_on_take := false
+var _thumb_latched_on_take := false
+var _squirt_loop: AudioStreamPlayer3D
+var _onset_player: AudioStreamPlayer3D
+
+var _stream_mi: MeshInstance3D
+var _stream_mesh: ImmediateMesh
+var _stream_mat: ShaderMaterial
+
+var _gauge_mi: MeshInstance3D
+var _gauge_base_y := 0.026
+var _gauge_span_y := 0.097
+var _gauge_x := 0.0402
+
+var _droplets: Array[Dictionary] = []   # {mesh, pos, vel, litres, age}
+var _splashes: Array[Dictionary] = []   # {mesh, mat, age, life}
+var _drop_mesh: SphereMesh
+var _splash_mesh: PlaneMesh
+var _splash_base_mat: StandardMaterial3D
+
+
+func setup(p: Node3D, main: Node) -> void:
+	app = main
+	prop = p as MeshInstance3D
+	if prop != null:
+		_rest_scale = prop.scale
+		if prop.mesh != null:
+			var box := prop.mesh.get_aabb()
+			_spout_local = Vector3(box.get_center().x, box.end.y + 0.003, box.get_center().z)
+			_gauge_x = box.end.x - 0.0002
+			_gauge_base_y = box.position.y + box.size.y * 0.12
+			_gauge_span_y = box.size.y * 0.45
+
+	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if h is Carried and (h as Carried).looks == prop:
+			carried = h as Carried
+			break
+
+	var sh := Shader.new()
+	sh.code = FLUID_STREAM_SHADER
+	_stream_mat = ShaderMaterial.new()
+	_stream_mat.shader = sh
+
+	_stream_mesh = ImmediateMesh.new()
+	_stream_mi = MeshInstance3D.new()
+	_stream_mi.name = "FluidStreamArc"
+	_stream_mi.set_meta("no_ink", true)
+	_stream_mi.mesh = _stream_mesh
+	_stream_mi.material_override = _stream_mat
+	_stream_mi.top_level = true
+	_stream_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_stream_mi.visible = false
+	add_child(_stream_mi)
+
+	_drop_mesh = SphereMesh.new()
+	_drop_mesh.radius = 0.0052
+	_drop_mesh.height = 0.016
+	_drop_mesh.radial_segments = 8
+	_drop_mesh.rings = 4
+
+	_splash_mesh = PlaneMesh.new()
+	_splash_mesh.size = Vector2(0.085, 0.085)
+	_splash_base_mat = StandardMaterial3D.new()
+	_splash_base_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_splash_base_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_splash_base_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_splash_base_mat.albedo_color = Color(0.86, 0.95, 1.0, 0.62)
+
+	_build_fluid_gauge()
+	_update_fluid_gauge()
+
+	_squirt_loop = AudioStreamPlayer3D.new()
+	_squirt_loop.name = "FluidSquirtLoop"
+	_squirt_loop.stream = Sounds.looping("fluid_squirt_loop")
+	_squirt_loop.unit_size = Sounds.REACH
+	_squirt_loop.max_distance = 9.0
+	_squirt_loop.volume_db = -24.0
+	add_child(_squirt_loop)
+	var walls := get_tree().get_first_node_in_group(SoundWalls.GROUP) as SoundWalls
+	if walls != null:
+		walls.place(_squirt_loop)
+
+	if carried != null:
+		carried.taken.connect(_on_taken)
+		carried.released.connect(_on_released)
+
+	set_physics_process(false)
+
+
+func _build_fluid_gauge() -> void:
+	if prop == null:
+		return
+	_gauge_mi = MeshInstance3D.new()
+	_gauge_mi.name = "FluidSightGauge"
+	_gauge_mi.set_meta("no_ink", true)
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.0022, 1.0, 0.0068)
+	_gauge_mi.mesh = bm
+	_gauge_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var gmat := StandardMaterial3D.new()
+	gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gmat.albedo_color = Color(0.95, 0.72, 0.14, 0.86)
+	_gauge_mi.material_override = gmat
+	prop.add_child(_gauge_mi)
+
+
+func _update_fluid_gauge() -> void:
+	if _gauge_mi == null:
+		return
+	var fill := clampf(fluid_left / CAPACITY, 0.0, 1.0)
+	_gauge_mi.visible = fill > 0.015
+	if _gauge_mi.visible:
+		var h := maxf(0.003, _gauge_span_y * fill)
+		_gauge_mi.scale = Vector3(1.0, h, 1.0)
+		_gauge_mi.position = Vector3(_gauge_x, _gauge_base_y + h * 0.5, 0.0)
+
+
+func _on_taken(hand: XRController3D) -> void:
+	var raw_trig := Hands.trigger_amount(hand)
+	var raw_grip := clampf(hand.get_float("grip"), 0.0, 1.0) if hand != null and hand.get_has_tracking_data() else 0.0
+	var trig_on: bool = raw_trig > 0.30 or (app != null and "grabber" in app and bool(app.grabber.pulling_trigger(hand)))
+	var grip_on := raw_grip > 0.35
+	# Prevent auto-dumping the bottle on pickup if the player grabbed it using the trigger or a full fist;
+	# any free actuator works right away, and releasing a latched finger immediately arms it for pumping!
+	_trigger_latched_on_take = trig_on
+	_grip_latched_on_take = grip_on
+	_thumb_latched_on_take = app != null and "grabber" in app and bool(app.grabber.pressing_thumb(hand))
+	_empty_armed = true
+	_empty_cd = 0.0
+	_smooth_squeeze = 0.0
+	_align_bottle_grip(hand)
+	set_physics_process(true)
+
+
+func _align_bottle_grip(hand: XRController3D) -> void:
+	if hand == null or carried == null or prop == null or not hand.get_has_tracking_data():
+		return
+	# Seat the bottle comfortably in the palm tilted ~52 deg forward along your aim line (-hand.z)
+	# so pointing and squeezing onto the coals feels natural without twisting your wrist upside-down:
+	var aim_basis := Basis(Vector3.RIGHT, deg_to_rad(-52.0))
+	var world_basis := (hand.global_transform.basis * aim_basis).orthonormalized()
+	var center_offset := carried.box.get_center()
+	var grip_origin := hand.global_transform * Hands.GRIP - world_basis * center_offset
+	carried._grip = hand.global_transform.affine_inverse() * Transform3D(world_basis, grip_origin)
+	carried._wanted = (hand.global_transform * carried._grip).origin
+	var seen_hand := Hands.collision_hand(hand)
+	if seen_hand != null:
+		var anchor := seen_hand.get_parent() as Node3D
+		if anchor != null and anchor != hand:
+			anchor.transform = carried._grip.affine_inverse()
+
+
+func _read_bottle_squeeze(hand: XRController3D) -> float:
+	if hand == null or app == null or not ("grabber" in app):
+		return 0.0
+	var raw_trig := Hands.trigger_amount(hand)
+	var trig_bool: bool = app.grabber.pulling_trigger(hand)
+	var thumb_bool: bool = app.grabber.pressing_thumb(hand)
+	var tracked := hand.get_has_tracking_data()
+	var raw_grip := clampf(hand.get_float("grip"), 0.0, 1.0) if tracked else 1.0
+
+	if _trigger_latched_on_take and raw_trig < 0.20 and not trig_bool:
+		_trigger_latched_on_take = false
+	if _grip_latched_on_take and raw_grip < 0.22:
+		_grip_latched_on_take = false
+	if _thumb_latched_on_take and not thumb_bool:
+		_thumb_latched_on_take = false
+
+	var sq := 0.0
+	# 1. Standard VR hold (Grip holds the bottle -> Index Trigger squeezes analog 0..1, repeatable or held):
+	if not _trigger_latched_on_take:
+		if tracked and raw_trig > 0.02:
+			sq = maxf(sq, raw_trig)
+		elif trig_bool:
+			sq = maxf(sq, 0.90)
+	# 2. Alternate VR hold (Trigger alone holds the bottle -> Grip fingers squeeze analog 0..1):
+	if tracked and _trigger_latched_on_take and not _grip_latched_on_take and raw_grip > 0.08:
+		sq = maxf(sq, clampf((raw_grip - 0.08) / 0.85, 0.0, 1.0))
+	# 3. Thumb button (A/X/B) also squeezes cleanly for one-button pumping or holding:
+	if thumb_bool and not _thumb_latched_on_take:
+		sq = 1.0
+	return clampf(sq, 0.0, 1.0)
+
+
+func _on_released(_hand: XRController3D) -> void:
+	if prop != null:
+		prop.scale = _rest_scale
+	_stop_squirt_audio(false)
+	_peak_wet_squeeze = 0.0
+	_smooth_squeeze = 0.0
+	_trigger_latched_on_take = false
+	_grip_latched_on_take = false
+	_thumb_latched_on_take = false
+	_empty_armed = true
+	_hide_stream()
+	if _droplets.is_empty() and _splashes.is_empty():
+		set_physics_process(false)
+
+
+func _stop_squirt_audio(trim_short_onset: bool) -> void:
+	if _squirt_loop != null and _squirt_loop.playing:
+		_squirt_loop.stop()
+	if trim_short_onset and _wet_hold_t < 0.24 and _onset_player != null and is_instance_valid(_onset_player) and _onset_player.playing:
+		_onset_player.volume_db -= 8.0
+	_onset_player = null
+	_wet_squeezing = false
+	_wet_hold_t = 0.0
+
+
+func _hide_stream() -> void:
+	if _stream_mi != null and _stream_mi.visible:
+		_stream_mesh.clear_surfaces()
+		_stream_mi.visible = false
+
+
+func spout_world() -> Vector3:
+	return prop.to_global(_spout_local) if prop != null else global_position
+
+
+func spout_dir() -> Vector3:
+	return prop.global_basis.y.normalized() if prop != null else Vector3.UP
+
+
+# Deterministic helper for tests or direct pours, plus used when stream/droplets strike a target.
+func squirt(litres: float, explicit_target: Node = null) -> float:
+	var used := clampf(litres, 0.0, fluid_left)
+	if used <= 0.0:
+		_update_fluid_gauge()
+		return 0.0
+	fluid_left -= used
+	_update_fluid_gauge()
+	var target := explicit_target if explicit_target != null else _nearest_fire_target(spout_world() + spout_dir() * 0.42, 0.72)
+	if target != null and target.has_method("add_lighter_fluid"):
+		target.add_lighter_fluid(used)
+	return used
+
+
+func _nearest_fire_target(at: Vector3, radius := 0.52) -> Node:
+	if app == null or not ("house" in app) or app.house == null:
+		return null
+	var best: Node = null
+	var best_d := radius
+	for b: Node in app.house.behaviours:
+		if not b.has_method("add_lighter_fluid"):
+			continue
+		var pt: Vector3 = b.coals_world() if b.has_method("coals_world") else (b as Node3D).global_position
+		var d := Vector2(at.x - pt.x, at.z - pt.z).length()
+		var dy := absf(at.y - pt.y)
+		if d < best_d and dy < 0.65:
+			best_d = d
+			best = b
+	return best
+
+
+func _physics_process(dt: float) -> void:
+	var hand: XRController3D = carried.holder if carried != null else null
+	var squeeze := _read_bottle_squeeze(hand)
+	_smooth_squeeze = move_toward(_smooth_squeeze, squeeze, dt * (18.0 if squeeze >= _smooth_squeeze else 14.0))
+
+	var is_empty := fluid_left <= 0.0005
+	if prop != null:
+		# Hollow empty plastic squashes a little deeper than a liquid-backed bottle and springs right back on release!
+		var max_dent := 0.24 if is_empty else 0.17
+		var dent := 1.0 - max_dent * _smooth_squeeze
+		var bulge := 1.0 + (0.10 if is_empty else 0.075) * _smooth_squeeze
+		prop.scale = Vector3(_rest_scale.x * bulge, _rest_scale.y, _rest_scale.z * dent)
+
+	_empty_cd = maxf(0.0, _empty_cd - dt)
+	_sputter_cd = maxf(0.0, _sputter_cd - dt)
+	_flare_cd = maxf(0.0, _flare_cd - dt)
+
+	if squeeze > 0.10 and not is_empty:
+		if not _wet_squeezing:
+			_wet_squeezing = true
+			_wet_hold_t = 0.0
+			_peak_wet_squeeze = squeeze
+			_onset_player = Sounds.play("fluid_squirt", spout_world(), lerpf(-8.5, -3.5, squeeze), lerpf(0.94, 1.12, squeeze))
+			if _squirt_loop != null and _squirt_loop.stream != null:
+				_squirt_loop.global_position = spout_world()
+				_squirt_loop.volume_db = -24.0
+				_squirt_loop.pitch_scale = lerpf(0.94, 1.12, squeeze)
+				if not _squirt_loop.playing:
+					_squirt_loop.play()
+		else:
+			_wet_hold_t += dt
+			_peak_wet_squeeze = maxf(_peak_wet_squeeze, squeeze)
+
+		var sputter := clampf(1.0 - fluid_left / 0.04, 0.0, 1.0)
+		var pour := minf(FLOW_RATE * squeeze * dt, fluid_left)
+		fluid_left -= pour
+		_update_fluid_gauge()
+
+		if _squirt_loop != null and _squirt_loop.playing:
+			_squirt_loop.global_position = spout_world()
+			var sustain_blend := clampf(_wet_hold_t / 0.18, 0.0, 1.0)
+			var sputter_dip := sputter * (3.5 + 3.5 * sin(_wet_hold_t * 34.0))
+			var target_db := lerpf(-10.5, -4.0, squeeze) - sputter_dip
+			_squirt_loop.volume_db = lerpf(-24.0, target_db, sustain_blend)
+			_squirt_loop.pitch_scale = lerpf(0.93, 1.13, squeeze)
+
+		if sputter > 0.55 and _sputter_cd <= 0.0:
+			_sputter_cd = 0.24
+			Sounds.play("fluid_empty", spout_world(), -7.5, lerpf(1.04, 1.18, squeeze))
+
+		if hand != null:
+			_haptic_cd -= dt
+			if _haptic_cd <= 0.0:
+				_haptic_cd = 0.036
+				Haptics.pulse(hand, 0.22 + 0.28 * squeeze, 0.032, 142.0)
+
+		_update_continuous_stream(squeeze, sputter, dt)
+
+		_drop_cd -= dt
+		if _drop_cd <= 0.0:
+			_drop_cd = 0.034
+			_spawn_droplet(squeeze, FLOW_RATE * squeeze * 0.034)
+	else:
+		if _wet_squeezing:
+			var peak_sq := _peak_wet_squeeze
+			_stop_squirt_audio(true)
+			# Releasing a still-filled bottle plays the wet suck-back & slosh glug to signify fluid remains!
+			if squeeze <= 0.10 and fluid_left > 0.010 and peak_sq > 0.18:
+				Sounds.play("fluid_glug", spout_world(), lerpf(-8.5, -3.5, peak_sq), randf_range(0.96, 1.05))
+			_peak_wet_squeeze = 0.0
+			if is_empty:
+				_empty_armed = true
+
+		if squeeze < 0.12:
+			_empty_armed = true
+			_empty_cd = minf(_empty_cd, 0.05)
+
+		_hide_stream()
+		if is_empty and squeeze > 0.20 and _empty_armed and _empty_cd <= 0.0:
+			_empty_armed = false
+			_empty_cd = 0.12
+			Sounds.play("fluid_empty", spout_world(), -4.0, lerpf(0.95, 1.08, squeeze))
+			if hand != null:
+				Haptics.pulse(hand, 0.32 * squeeze, 0.026, 92.0)
+			# Subtle dry air puff out the tiny nozzle orifice:
+			var puff_at := spout_world() + spout_dir() * 0.025
+			Fire.spawn_puff(self, puff_at, Color(0.92, 0.95, 0.98), 0.014, 0.045, 0.22, false)
+
+	_step_droplets(dt)
+	_step_splashes(dt)
+
+	if hand == null and _droplets.is_empty() and _splashes.is_empty():
+		_hide_stream()
+		set_physics_process(false)
+
+
+func _update_continuous_stream(squeeze: float, sputter: float, dt: float) -> void:
+	if _stream_mi == null or _stream_mesh == null:
+		return
+	var dir := spout_dir()
+	var speed := lerpf(JET_SPEED_MIN, JET_SPEED_MAX, squeeze)
+	var v0 := dir * speed
+	var start := spout_world() + dir * 0.006
+	var pts: Array[Vector3] = [start]
+	var step_t := 0.024
+	var prev := start
+	var hit_point := Vector3.INF
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state if get_world_3d() != null else null
+	var excl: Array[RID] = []
+	if carried != null and carried.body != null:
+		excl.append(carried.body.get_rid())
+
+	for k in range(1, STREAM_STEPS + 1):
+		var t := float(k) * step_t
+		var nxt := start + v0 * t + Vector3(0.0, -4.9 * t * t, 0.0)
+		var fire_t := _nearest_fire_target(nxt, 0.36)
+		if fire_t != null:
+			var c_pt: Vector3 = fire_t.coals_world() if fire_t.has_method("coals_world") else (fire_t as Node3D).global_position
+			if nxt.y <= c_pt.y + 0.035:
+				pts.append(nxt)
+				hit_point = nxt
+				break
+		if space != null:
+			var q := PhysicsRayQueryParameters3D.create(prev, nxt, 1)
+			q.exclude = excl
+			var hit := space.intersect_ray(q)
+			if not hit.is_empty():
+				var hp: Vector3 = hit.position
+				pts.append(hp)
+				hit_point = hp
+				break
+		pts.append(nxt)
+		prev = nxt
+
+	if pts.size() < 2:
+		_hide_stream()
+		return
+
+	_stream_mat.set_shader_parameter("sputter", sputter)
+	_build_stream_tube(pts, squeeze)
+	_stream_mi.global_transform = Transform3D.IDENTITY
+	_stream_mi.visible = true
+
+	if hit_point != Vector3.INF:
+		_splash_cd -= dt
+		if _splash_cd <= 0.0:
+			_splash_cd = 0.065
+			_spawn_splash(hit_point)
+
+
+func _build_stream_tube(pts: Array[Vector3], squeeze: float) -> void:
+	_stream_mesh.clear_surfaces()
+	var n := pts.size()
+	var rings: Array = []
+	var up_prev := Vector3.RIGHT if absf(spout_dir().dot(Vector3.RIGHT)) < 0.85 else Vector3.FORWARD
+	for i in n:
+		var tang: Vector3
+		if i == 0:
+			tang = (pts[1] - pts[0]).normalized()
+		elif i == n - 1:
+			tang = (pts[n - 1] - pts[n - 2]).normalized()
+		else:
+			var s_dir := (pts[i + 1] - pts[i - 1])
+			tang = s_dir.normalized() if s_dir.length_squared() > 1e-6 else Vector3.DOWN
+		if tang.length_squared() < 0.1:
+			tang = Vector3.DOWN
+		var side := up_prev - tang * up_prev.dot(tang)
+		if side.length_squared() < 1e-5:
+			var fb := Vector3.UP if absf(tang.y) < 0.9 else Vector3.RIGHT
+			side = (fb - tang * fb.dot(tang)).normalized()
+		else:
+			side = side.normalized()
+		up_prev = side
+		var bino := tang.cross(side).normalized()
+		var v_frac := float(i) / float(maxi(n - 1, 1))
+		var r := lerpf(0.0024, 0.0056 + 0.0016 * squeeze, smoothstep(0.0, 0.55, v_frac)) * (1.0 - 0.30 * smoothstep(0.75, 1.0, v_frac))
+		var ring_p: Array[Vector3] = []
+		var ring_n: Array[Vector3] = []
+		for s in range(STREAM_SIDES + 1):
+			var ang := TAU * float(s % STREAM_SIDES) / float(STREAM_SIDES)
+			var nrm := side * cos(ang) + bino * sin(ang)
+			ring_n.append(nrm)
+			ring_p.append(pts[i] + nrm * r)
+		rings.append([ring_p, ring_n, v_frac])
+
+	_stream_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(n - 1):
+		var p0: Array[Vector3] = rings[i][0]
+		var n0: Array[Vector3] = rings[i][1]
+		var v0: float = rings[i][2]
+		var p1: Array[Vector3] = rings[i + 1][0]
+		var n1: Array[Vector3] = rings[i + 1][1]
+		var v1: float = rings[i + 1][2]
+		for s in STREAM_SIDES:
+			var u0 := float(s) / float(STREAM_SIDES)
+			var u1 := float(s + 1) / float(STREAM_SIDES)
+			_stream_mesh.surface_set_normal(n0[s]); _stream_mesh.surface_set_uv(Vector2(u0, v0)); _stream_mesh.surface_add_vertex(p0[s])
+			_stream_mesh.surface_set_normal(n0[s + 1]); _stream_mesh.surface_set_uv(Vector2(u1, v0)); _stream_mesh.surface_add_vertex(p0[s + 1])
+			_stream_mesh.surface_set_normal(n1[s + 1]); _stream_mesh.surface_set_uv(Vector2(u1, v1)); _stream_mesh.surface_add_vertex(p1[s + 1])
+
+			_stream_mesh.surface_set_normal(n0[s]); _stream_mesh.surface_set_uv(Vector2(u0, v0)); _stream_mesh.surface_add_vertex(p0[s])
+			_stream_mesh.surface_set_normal(n1[s + 1]); _stream_mesh.surface_set_uv(Vector2(u1, v1)); _stream_mesh.surface_add_vertex(p1[s + 1])
+			_stream_mesh.surface_set_normal(n1[s]); _stream_mesh.surface_set_uv(Vector2(u0, v1)); _stream_mesh.surface_add_vertex(p1[s])
+	_stream_mesh.surface_end()
+
+
+func _spawn_splash(at: Vector3) -> void:
+	if _splashes.size() >= 8:
+		return
+	var mi := MeshInstance3D.new()
+	mi.set_meta("no_ink", true)
+	mi.mesh = _splash_mesh
+	var mat := _splash_base_mat.duplicate() as StandardMaterial3D
+	mi.material_override = mat
+	mi.top_level = true
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	mi.global_position = at + Vector3(0.0, 0.004, 0.0)
+	mi.rotation.y = randf() * TAU
+	mi.scale = Vector3(0.35, 1.0, 0.35)
+	_splashes.append({"mesh": mi, "mat": mat, "age": 0.0, "life": 0.24})
+
+
+func _step_splashes(dt: float) -> void:
+	var i := _splashes.size() - 1
+	while i >= 0:
+		var sp := _splashes[i]
+		var age := float(sp.age) + dt
+		var life := float(sp.life)
+		sp.age = age
+		var mi: MeshInstance3D = sp.mesh
+		if age >= life or not is_instance_valid(mi):
+			if is_instance_valid(mi):
+				mi.queue_free()
+			_splashes.remove_at(i)
+		else:
+			var t := age / life
+			var sc := lerpf(0.35, 1.25, t)
+			mi.scale = Vector3(sc, 1.0, sc)
+			var mat: StandardMaterial3D = sp.mat
+			mat.albedo_color.a = 0.58 * (1.0 - t)
+		i -= 1
+
+
+func _spawn_droplet(squeeze: float, litres: float) -> void:
+	var dir := spout_dir()
+	var speed := lerpf(JET_SPEED_MIN, JET_SPEED_MAX, squeeze)
+	var jitter := Vector3(randf_range(-0.05, 0.05), randf_range(-0.035, 0.035), randf_range(-0.05, 0.05))
+	var mi := MeshInstance3D.new()
+	mi.set_meta("no_ink", true)
+	mi.mesh = _drop_mesh
+	mi.material_override = _stream_mat
+	mi.top_level = true
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	var start := spout_world() + dir * 0.012
+	mi.global_position = start
+	_droplets.append({
+		"mesh": mi,
+		"pos": start,
+		"vel": dir * speed + jitter,
+		"litres": litres,
+		"age": 0.0,
+	})
+
+
+func _step_droplets(dt: float) -> void:
+	var i := _droplets.size() - 1
+	while i >= 0:
+		var d := _droplets[i]
+		d.age = float(d.age) + dt
+		var vel: Vector3 = d.vel + Vector3(0.0, -9.8, 0.0) * dt
+		var next_pos: Vector3 = d.pos + vel * dt
+		d.vel = vel
+		d.pos = next_pos
+		var mi: MeshInstance3D = d.mesh
+		if is_instance_valid(mi):
+			mi.global_position = next_pos
+			if vel.length() > 0.2:
+				var up := vel.normalized()
+				var side := up.cross(Vector3.RIGHT if absf(up.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD).normalized()
+				mi.global_basis = Basis(side, up * 1.65, side.cross(up).normalized())
+
+		var hit_target := _nearest_fire_target(next_pos, 0.46)
+		var hit_flame := Fire.any_flame_near(get_tree(), next_pos, 0.14)
+		if hit_target != null:
+			hit_target.add_lighter_fluid(float(d.litres))
+			_retire_droplet(i)
+		elif hit_flame:
+			if _flare_cd <= 0.0:
+				_flare_cd = 0.14
+				Sounds.play("fluid_ignite", next_pos, -4.5, randf_range(1.04, 1.18))
+			Fire.spawn_puff(self, next_pos, Color(1.0, 0.56, 0.12), 0.075, 0.65, 0.42, true)
+			_retire_droplet(i)
+		elif next_pos.y <= 0.02 or float(d.age) > 1.35:
+			_retire_droplet(i)
+		i -= 1
+
+
+func _retire_droplet(idx: int) -> void:
+	var mi: MeshInstance3D = _droplets[idx].mesh
+	if is_instance_valid(mi):
+		mi.queue_free()
+	_droplets.remove_at(idx)
+
+
+func tidy() -> void:
+	fluid_left = CAPACITY
+	_stop_squirt_audio(false)
+	_peak_wet_squeeze = 0.0
+	_empty_armed = true
+	_update_fluid_gauge()
+	_hide_stream()
+	if prop != null:
+		prop.scale = _rest_scale
+	for d in _droplets:
+		if is_instance_valid(d.mesh):
+			(d.mesh as Node).queue_free()
+	_droplets.clear()
+	for sp in _splashes:
+		if is_instance_valid(sp.mesh):
+			(sp.mesh as Node).queue_free()
+	_splashes.clear()
+	set_physics_process(false)

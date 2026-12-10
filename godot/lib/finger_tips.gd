@@ -25,8 +25,15 @@ static func add(hand: XRToolsCollisionHand, skeleton: Skeleton3D) -> void:
 			hand.add_child(ball)
 			tips._balls[bone] = ball
 	hand.add_child(tips)
+	hand.set_meta("finger_tips", tips)
 	skeleton.skeleton_updated.connect(tips._follow)
 	tips._follow()
+
+
+func set_pointing(pointing: bool) -> void:
+	for bone: int in _balls:
+		var bone_name := _skeleton.get_bone_name(bone)
+		(_balls[bone] as CollisionShape3D).disabled = pointing and not bone_name.begins_with("Index")
 
 
 func _follow() -> void:

@@ -18,8 +18,8 @@
 # A picture at rest sleeps, as every hinge does: no work each frame until something touches it.
 extends Node3D
 
-const KICK := 0.35      # radians a second of turn for each metre a second the thing struck it at
-const MOST := 1.6       # radians a second: the hardest kick. The hinge's stiffness makes this about 20 degrees
+const KICK := 0.45      # radians a second of turn for each metre a second the thing struck it at
+const MOST := 2.4       # radians a second: the hardest kick, stopped within the hinge's limits
 const HAND := 2.0       # metres a second: how hard a hand's bump sounds
 const SETTLE := 300     # milliseconds: a hand sliding across a frame touches it more than once; it knocks once
 

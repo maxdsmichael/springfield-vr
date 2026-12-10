@@ -13,6 +13,10 @@
 # out beyond its wall, is drawn too. Only the part of the box past the wall is measured. The view does not go on into those rooms through their own
 # windows: each window has a sky panel just outside it, so you can't see in.
 #
+# From a yard (the front porch) you do see in: the house's windows there are clear holes. Each window
+# that opens on the yard the eye is in, and is in view, draws its room, and the view goes on from
+# there narrowed to the window, as through a doorway. Windows out of view draw nothing.
+#
 # When the view changes, what comes into view is drawn that same frame. What goes out of view stays
 # drawn for half a second, then is put away a few hundred things a frame. So one big change does not
 # make one slow frame, and a head moving back and forth at the edge of a doorway costs nothing. In the
@@ -43,6 +47,8 @@ const ROOMS_DEEP := 8       # the most openings looked through, one behind anoth
 const SHUT := 0.02          # radians: a door nearer shut than this hides what is behind it
 const WALLS := 0.35         # metres: a room's outside walls stand this far out from its box, at most
 const EYES := 0.06          # metres: a window's opening counts this much bigger all round, for either eye (3 cm to the side) and a head moving during the frame
+const WINDOW_ARCH_DIST := 4.6  # metres: peering in close through an exterior window draws interior arches behind it (up to 2 hops)
+const WINDOW_CULL_DIST := 8.5  # metres: beyond this (once window_glass.gdshader reaches 100% 3D interior mapping at 8.3 m), the 3D room is culled
 const HIDE_PER_FRAME := 200 # things put away each frame, at most, after they go out of view
 const HIDE_AFTER := 36      # frames (half a second) a thing stays drawn after it goes out of view: a head
                             # moving back and forth at the edge of a doorway costs nothing
@@ -53,13 +59,16 @@ const AHEAD := 0.15         # seconds: a thing in flight wakes the room it will 
 var on := false             # false: everything is drawn and nothing rests (no layout, or the test room)
 var app: Node               # main.gd: the head and hands
 var rooms := {}             # room name -> AABB, from its floor to the floor above
-var portals := []           # {rooms: [a, b], box: AABB, corners: [8 points], door: Door or null}
+var portals := []           # {rooms: [a, b], box: AABB, corners: [8 points], door: Door or null, shutter: a behaviour or null}
+var _also := {}             # room name -> more boxes an eye there is in (a yard's driveway: "also" in the layout)
 var windows := []           # {room, corners: [8 points], axis: 0 x or 2 z, out: +1 or -1, face: where its wall's outside face is,
                             #  across: the other two axes, low and high: the opening's corners along them}
 var drawn := {}             # what was drawn last frame: room name -> true for a whole room, and "door <i> <room>" for a doorway
 var awake := {}             # room name -> true while its things are working
+var impostor_rooms := {}    # room name -> true when in view through a distant window (> WINDOW_CULL_DIST) and rendered by 1-quad 3D interior mapping
 var _of := {}               # room name -> indices of its portals
 var _windows_of := {}       # room name -> indices of its windows
+var _windows_into := {}     # yard name -> indices of the other rooms' windows that open on it: from the yard you see in through them
 var _outer := {}            # room name -> its box with its outside walls: what a window can see of it
 var _nodes: Array[VisualInstance3D] = []   # everything a room draws, each switched on and off by its render layers
 var _layers := PackedInt32Array()          # each one's own layers, to give back when it is drawn
@@ -75,6 +84,7 @@ var _flying := []           # the entries of things in a hand or on the move: th
 var _workers := {}          # room name -> its holdables and buttons, which rest with it
 var _scenes := {}           # room name -> the nodes it draws (its scene, its outlines, its behaviours)
 var _seen := {}             # this frame's look: room -> true
+var _seen_portal := {}      # rooms reached directly or through open portals (not merely glimpsed through a closed exterior window)
 var _doorways := {}         # this frame's look: "door <i> <room>" -> true
 var _explored := {}         # room (or "window <i>") -> the views already looked through into it (or out of it) this frame
 var _eye := Vector3.ZERO    # this frame's eye
@@ -98,18 +108,21 @@ func begin(layout: Dictionary, main: Node) -> void:
 		_of[room] = []
 		_windows_of[room] = []
 		_outer[room] = rooms[room].grow(WALLS)
+		_also[room] = layout.get("also", {}).get(room, []).map(func(a: Array) -> AABB: return AABB(_point(a[0]), _point(a[1]) - _point(a[0])))
+		for ab: AABB in _also[room]:
+			_outer[room] = _outer[room].merge(ab.grow(WALLS))
 	for p: Dictionary in layout.portals:
 		if not (rooms.has(p.rooms[0]) and rooms.has(p.rooms[1])):
 			continue
 		var box := AABB(_point(p.box[0]), _point(p.box[1]) - _point(p.box[0]))
-		var door: Door = null
-		if p.has("door"):
-			var leaf: Node = _scenes[p.door[0]][0].find_child(p.door[1], true, false)
-			var found := leaf.find_children("*", "Door", false, false) if leaf else []
-			door = found[0] if found else null
+		var door: Door = _portal_leaf(p.door, box, false) if p.has("door") else null
+		var shutter: Node = _portal_leaf(p.shutter, box, true) if p.has("shutter") else null
+		var missing := (p.has("door") and door == null) or (p.has("shutter") and shutter == null)
+		if missing:
+			push_error("Missing occlusion barrier for portal between %s" % str(p.rooms))
 		_of[p.rooms[0]].append(portals.size())
 		_of[p.rooms[1]].append(portals.size())
-		portals.append({"rooms": p.rooms, "box": box, "corners": _corners(box), "door": door})
+		portals.append({"rooms": p.rooms, "box": box, "corners": _corners(box), "door": door, "shutter": shutter, "missing_barrier": missing})
 	for w: Dictionary in layout.get("windows", []):
 		if not rooms.has(w.room):
 			continue
@@ -121,9 +134,51 @@ func begin(layout: Dictionary, main: Node) -> void:
 		var low := Vector2(box.position[across.x], box.position[across.y]) - Vector2.ONE * EYES
 		var high := Vector2(box.end[across.x], box.end[across.y]) + Vector2.ONE * EYES
 		_windows_of[w.room].append(windows.size())
-		windows.append({"room": w.room, "corners": _corners(box), "axis": axis, "out": out, "face": face, "across": across, "low": low, "high": high})
+		windows.append({"room": w.room, "box": box, "center": box.get_center(), "corners": _corners(box), "axis": axis, "out": out, "face": face, "across": across, "low": low, "high": high})
+		var outside := box.get_center()   # the middle of its outside face: in a yard's box, or a wall's thickness short of it
+		outside[axis] = face
+		for yard: String in layout.get("yards", {}):
+			if yard != w.room and rooms.has(yard):
+				var in_yard: bool = rooms[yard].grow(WALLS).has_point(outside)
+				if not in_yard:
+					for ab: AABB in _also.get(yard, []):
+						if ab.grow(WALLS).has_point(outside):
+							in_yard = true
+							break
+				if in_yard:
+					_windows_into[yard] = _windows_into.get(yard, []) + [windows.size() - 1]
 	_sort_nodes()
 	on = true
+
+
+# The manifest references a spec ID, independent of Godot's display names.
+# Older imports have no ID. Bind their closed geometry at the passage instead.
+func _portal_leaf(reference: Array, box: AABB, shutter: bool) -> Node:
+	var room: Node3D = _scenes[reference[0]][0]
+	var candidates: Array = _scenes[reference[0]] if shutter else get_tree().get_nodes_in_group(Holdable.GROUP)
+	var closest: Node
+	var distance := INF
+	for node: Node in candidates:
+		var part: Node3D
+		var center: Vector3
+		if shutter and node.has_method("shut") and node.has_method("closed_center"):
+			part = node.prop
+			center = node.closed_center()
+		elif not shutter and node is Door and room.is_ancestor_of(node.part):
+			part = node.part
+			center = node._rest * node._box.get_center()
+		else:
+			continue
+		var info := House.extras(part)
+		if info.has("portal_key"):
+			if info.portal_key == reference[1]:
+				return node
+		elif box.grow(0.25).has_point(center):
+			var separation := center.distance_squared_to(box.get_center())
+			if separation < distance:
+				closest = node
+				distance = separation
+	return closest
 
 
 static func _point(v: Array) -> Vector3:
@@ -180,9 +235,9 @@ func _sort_nodes() -> void:
 	for i in portals.size():
 		var p: Dictionary = portals[i]
 		var near: AABB = p.box.grow(0.1)
-		if p.door:   # the door, with its knobs and outlines, belongs to both rooms
+		if p.door or p.shutter:   # the door, with its knobs and outlines, belongs to both rooms
 			var leaf := PackedInt32Array()
-			for vi in _visuals(p.door.part):
+			for vi in _visuals(p.door.part if p.door else p.shutter.prop):
 				leaf.append(_index(vi))
 			for room: String in p.rooms:
 				_groups["room " + room] += leaf
@@ -196,6 +251,26 @@ func _sort_nodes() -> void:
 			for entry: Dictionary in _loose:
 				if entry.home == room and entry.nodes.size() > 0 and near.intersects(_nodes[entry.nodes[0]].global_transform * _nodes[entry.nodes[0]].get_aabb()):
 					entry.doors.append("door %d %s" % [i, room])
+	# Exterior window panes belong to BOTH their indoor room and the outdoor yard they face so that when
+	# a distant building's interior room is culled (> WINDOW_CULL_DIST), its 2-triangle 3D interior-mapping
+	# window quad stays visible on the building facade.
+	for yard: String in _windows_into:
+		if not _groups.has("room " + yard):
+			continue
+		var yard_panes := PackedInt32Array()
+		for wi: int in _windows_into[yard]:
+			var w: Dictionary = windows[wi]
+			if not _scenes.has(w.room):
+				continue
+			var hole: AABB = (w.box as AABB).grow(WALLS)
+			var room_root: Node3D = _scenes[w.room][0]
+			for vi in _visuals(room_root):
+				if vi.get_meta("window_pane", false) and hole.has_point(vi.global_position):
+					var idx := _index(vi)
+					if not (idx in yard_panes):
+						yard_panes.append(idx)
+		if not yard_panes.is_empty():
+			_groups["room " + yard] += yard_panes
 	_wants.resize(_nodes.size())
 	_wants.fill(0)
 	_shown.resize(_nodes.size())
@@ -227,9 +302,22 @@ func _index(vi: VisualInstance3D) -> int:
 func rooms_at(point: Vector3) -> Array:
 	var found := []
 	for room: String in rooms:
-		if rooms[room].grow(NEAR).has_point(point):
+		if rooms[room].grow(NEAR).has_point(point) or _also[room].any(func(a: AABB) -> bool: return a.grow(NEAR).has_point(point)):
 			found.append(room)
 	return found
+
+
+# Signed depth in the physical room, including its extra yard volumes.
+func depth_in(room: String, point: Vector3) -> float:
+	var depth := _box_depth(rooms[room], point)
+	for box: AABB in _also[room]:
+		depth = maxf(depth, _box_depth(box, point))
+	return depth
+
+
+static func _box_depth(box: AABB, point: Vector3) -> float:
+	var inside := (point - box.position).min(box.end - point)
+	return minf(inside.x, minf(inside.y, inside.z))
 
 
 # The rooms that share an opening with this one, whether its door is open or shut.
@@ -257,6 +345,8 @@ func _process(_dt: float) -> void:
 # From outside every room, everything is drawn.
 func look(camera: Camera3D) -> void:
 	_seen.clear()
+	_seen_portal.clear()
+	impostor_rooms.clear()
 	_doorways.clear()
 	_explored.clear()
 	var eye := camera.global_transform
@@ -265,6 +355,7 @@ func look(camera: Camera3D) -> void:
 	if start.is_empty():
 		for room: String in rooms:
 			_seen[room] = true
+			_seen_portal[room] = true
 		return
 	var tan_half := XR_TAN
 	if not (camera is XRCamera3D and get_viewport().use_xr):   # a flat camera: the dev shot, the desktop window
@@ -275,11 +366,14 @@ func look(camera: Camera3D) -> void:
 	var whole := Rect2(-tan_half, tan_half * 2.0)
 	for room: String in start:
 		_seen[room] = true
+		_seen_portal[room] = true
 	for room: String in start:
-		_look_through(room, whole, -1, 0, to_view)
+		_look_through(room, whole, -1, 0, to_view, false)
+		for i: int in _windows_into.get(room, []):
+			_look_in(i, whole, to_view)
 
 
-func _look_through(room: String, view: Rect2, came: int, deep: int, to_view: Transform3D) -> void:
+func _look_through(room: String, view: Rect2, came: int, deep: int, to_view: Transform3D, via_window := false) -> void:
 	if deep >= ROOMS_DEEP:
 		return
 	for i: int in _of[room]:
@@ -290,20 +384,57 @@ func _look_through(room: String, view: Rect2, came: int, deep: int, to_view: Tra
 		var through := _through(p.corners, view, to_view)
 		if through.size.x < 0.0:   # not in view
 			continue
-		if p.door and absf(p.door.angle()) < SHUT:   # a shut door: only its doorway shows
+		if (p.door and absf(p.door.angle()) < SHUT) or (p.shutter and p.shutter.shut()):   # a shut door: only its doorway shows
 			_doorways["door %d %s" % [i, beyond]] = true
 			continue
 		_seen[beyond] = true
+		if not via_window:
+			_seen_portal[beyond] = true
 		var tried: Array = _explored.get(beyond, [])
 		if tried.any(func(r: Rect2) -> bool: return r.encloses(through)):   # seen through as much already
 			continue
 		tried.append(through)
 		_explored[beyond] = tried
-		_look_through(beyond, through, i, deep + 1, to_view)
+		_look_through(beyond, through, i, deep + 1, to_view, via_window)
 	for i: int in _windows_of[room]:
 		var through := _through(windows[i].corners, view, to_view)
 		if through.size.x >= 0.0:
 			_look_out(i, through, to_view)
+
+
+# In through a window, from the yard it opens on:
+# - Close (<= WINDOW_ARCH_DIST): draw the room and up to 2 interior portal hops behind it.
+# - Mid (WINDOW_ARCH_DIST..WINDOW_CULL_DIST): draw the window's own room without chaining deeper through
+#   2nd/3rd-hop interior arches while window_glass.gdshader smoothly cross-fades in across 6.2..8.3 m.
+# - Far (> WINDOW_CULL_DIST, or steep sidewalk grazing angles): skip the 3D interior room completely and
+#   let the window's 2-triangle 3D Stereoscopic Interior Mapping shader stand in for it.
+func _look_in(i: int, view: Rect2, to_view: Transform3D) -> void:
+	var window: Dictionary = windows[i]
+	var perp: float = (_eye[window.axis] - window.face) * window.out
+	if perp <= 0.0:   # the eye is not out in front of its wall
+		return
+	var through := _through(window.corners, view, to_view)
+	if through.size.x < 0.0:   # not in view
+		return
+	var wbox: AABB = window.box
+	var nearest := _eye.clamp(wbox.position, wbox.end)
+	var dist := _eye.distance_to(nearest)
+	var center_dist := maxf(_eye.distance_to(window.center), 0.001)
+	var cos_inc := perp / center_dist
+	if dist > WINDOW_CULL_DIST or (dist > 5.7 and cos_inc < 0.14):
+		impostor_rooms[window.room] = true
+		return
+	_seen[window.room] = true
+	impostor_rooms.erase(window.room)
+	if dist > WINDOW_ARCH_DIST:
+		return
+	var tried: Array = _explored.get(window.room, [])
+	if tried.any(func(r: Rect2) -> bool: return r.encloses(through)):   # seen through as much already
+		return
+	tried.append(through)
+	_explored[window.room] = tried
+	_explored["window %d" % i] = [view]   # the eye is out here already: no looking back out through it
+	_look_through(window.room, through, -1, maxi(1, ROOMS_DEEP - 2), to_view, true)
 
 
 # Out through a window: the rooms whose outside walls are in this view, out beyond the window's wall,
@@ -589,12 +720,19 @@ func _rest(camera: Camera3D, most_resting := 1) -> void:
 		points.append(tip[0])
 	var want := {}
 	for d: String in drawn:
-		want[d.get_slice(" ", d.get_slice_count(" ") - 1) if d.begins_with("door ") else d.trim_prefix("room ")] = true
+		if d.begins_with("door "):
+			want[d.get_slice(" ", d.get_slice_count(" ") - 1)] = true
+		else:
+			var rname := d.trim_prefix("room ")
+			if _seen_portal.has(rname):   # seeing a window from across a yard does not wake indoor buttons/holdables
+				want[rname] = true
 	for point: Vector3 in points:
 		for room: String in rooms_at(point):
 			want[room] = true
-			for other: String in neighbours(room):
-				want[other] = true
+			for i: int in _of.get(room, []):
+				var p: Dictionary = portals[i]
+				if not (p.shutter and p.shutter.shut()):   # a shut roll-up door has no handle on the far side: nothing there to reach for
+					want[p.rooms[1] if p.rooms[0] == room else p.rooms[0]] = true
 	for entry: Dictionary in _flying:   # so a button struck by a thrown thing works, in a room nobody is near
 		var thing: Holdable = entry.thing
 		for point: Vector3 in [thing.where(), thing.heading(AHEAD)]:

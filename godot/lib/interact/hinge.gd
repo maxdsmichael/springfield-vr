@@ -56,6 +56,10 @@ var _felt := -100                     # the physics step a hand was last near
 var _held_side := 0.0                 # which face the holding hand took it from: +1 or -1, along _face
 var _hand_was := 0.0                  # the holding hand's angle round the hinge, last step
 var _hand_speed := 0.0                # and how fast it is going round, in radians a second
+var closing_speed := 0.0              # radians a second: how fast it came into its frame as it latched
+var _joint: HingeJoint3D
+var _mount: RigidBody3D
+var _mount_pose: Transform3D
 
 
 # `from` and `to` are two points on the hinge line, in the part's own frame. It opens by turning
@@ -116,6 +120,7 @@ func build(from: Vector3, to: Vector3, swing: Array, solids: Node3D) -> void:
 	# The joint turns about its own z, and measures the world against the body, so its z points
 	# against our axis for its limits to mean "low to high, opening".
 	var joint := HingeJoint3D.new()
+	_joint = joint
 	solids.add_child(joint)
 	joint.global_transform = Transform3D(Basis(_across, _across.cross(_axis), -_axis), _pivot)
 	joint.node_a = joint.get_path_to(body)
@@ -131,6 +136,36 @@ func build(from: Vector3, to: Vector3, swing: Array, solids: Node3D) -> void:
 			set_physics_process(true))
 
 
+# Give a hinge a moving base, such as a television cabinet. The physics joint retains its local anchor.
+func mount_on(base: RigidBody3D) -> void:
+	_mount = base
+	_mount_pose = base.global_transform
+	_joint.reparent(base)
+	body.add_collision_exception_with(base)
+	_connect_mount(not body.freeze)
+
+
+func _connect_mount(active: bool) -> void:
+	# A frozen leaf already follows the mounting pose. A joint to it would pin the cabinet to the world.
+	_joint.node_a = _joint.get_path_to(body) if active else NodePath()
+	_joint.node_b = _joint.get_path_to(_mount) if active else NodePath()
+
+
+func sync_mount() -> void:
+	if _mount == null or _mount_pose.is_equal_approx(_mount.global_transform):
+		return
+	var delta := _mount.global_transform * _mount_pose.affine_inverse()
+	_mount_pose = _mount.global_transform
+	_rest = delta * _rest
+	_pivot = delta * _pivot
+	_axis = delta.basis * _axis
+	_across = delta.basis * _across
+	_face = delta.basis * _face
+	if body.freeze:
+		body.global_transform = delta * body.global_transform
+	_balls.clear()
+
+
 # What rides on the leaf and stands out of it (a door's knobs and lock, a cupboard's handle, a dryer's
 # window) is part of its body, so it moves with the door and is solid when the door is. What lies flat
 # on its face (a mirror, a picture's mat) is already inside the leaf's box.
@@ -143,8 +178,9 @@ func _add_riders(mesh: MeshInstance3D) -> void:
 		if _box.grow(0.01).encloses(at * piece.mesh.get_aabb()):
 			continue
 		var shape := CollisionShape3D.new()
-		shape.shape = piece.mesh.create_convex_shape(true, true)
+		shape.shape = piece.mesh.create_convex_shape()
 		shape.transform = at
+		shape.set_meta("prop", piece)
 		body.add_child(shape)
 
 
@@ -174,6 +210,8 @@ func tidy() -> void:
 # Latched (frozen), it stands still and stops hands like a wall: it joins the shapes hands feel.
 # Unlatched, hands don't bump into it: it turns out of their way itself (_push).
 func _latch(on: bool) -> void:
+	if _mount != null and on != body.freeze:
+		_connect_mount(not on)
 	body.freeze = on
 	if _in_face:
 		body.collision_layer = (body.collision_layer | Layers.HAND_WORLD) if on else (body.collision_layer & ~Layers.HAND_WORLD)
@@ -249,6 +287,7 @@ func _pushers() -> Array:
 
 func _on_taken(c: XRController3D) -> void:
 	_latch(false)
+	closing_speed = 0.0
 	set_physics_process(true)
 	_offset = _hand_angle(c) - angle()
 	_hand_was = _hand_angle(c)
@@ -325,18 +364,26 @@ func _physics_process(dt: float) -> void:
 			want = a
 		want = _held_limit(want, a)
 		body.sleeping = false
-		_swing_at(clampf((want - a) * FOLLOW, -TOP_SPEED, TOP_SPEED))
+		var swing := clampf((want - a) * FOLLOW, -TOP_SPEED, TOP_SPEED)
+		_swing_at(swing)
 		var turn := _hand_angle(holder)
 		_hand_speed = lerpf(_hand_speed, wrapf(turn - _hand_was, -PI, PI) / dt * minf(1.0, _from_line(holder.global_position) / LEVER), 0.5)
 		_hand_was = turn
+		if absf(a) < shut_within and -signf(a) * _hand_speed > 0.0:
+			closing_speed = maxf(closing_speed, absf(_hand_speed))
+		Haptics.rub(holder, absf(_hand_speed), 3.2, 0.08, 85.0)
 	elif shut_within > 0.0 and absf(a) < LATCHED:
+		closing_speed = maxf(closing_speed, absf(body.angular_velocity.dot(_axis)))
 		_let_hands_out()
 		set_angle(0.0)
 		shut.emit()
 		return
 	elif absf(a) < shut_within:
 		body.sleeping = false
-		_swing_at(-signf(a) * CLOSING)
+		var toward := -signf(a)
+		var speed := maxf(CLOSING, toward * body.angular_velocity.dot(_axis))   # a slammed door keeps its speed into the frame
+		closing_speed = maxf(closing_speed, speed)
+		_swing_at(toward * speed)
 	if _in_face and (felt or not _balls.is_empty()):
 		_push(a, dt)
 	if not _open and absf(a) > maxf(shut_within, LATCHED):

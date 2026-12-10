@@ -21,6 +21,7 @@ const PAPER := Color(0.96, 0.95, 0.9)
 
 var app: Node
 var roll: Spin
+var wide := WIDE                   # metres across: wider for a kitchen paper towel than a toilet roll
 var length := END                  # metres of paper off the roll
 var pieces: Array[Carried] = []    # torn off, newest last
 var strip: MeshInstance3D          # the paper hanging from the roll
@@ -46,6 +47,7 @@ func setup(prop: Node3D, main: Node) -> void:
 	_axis = Vector3(s[0], s[2], -s[1]).normalized()
 	var box := part.global_transform * part.mesh.get_aabb()
 	_centre = box.get_center()
+	wide = clampf(box.size.dot(_axis.abs()), 0.09, 0.28)
 	var across := box.size - box.size * _axis.abs()   # its size square to the axle
 	_radius = maxf(across.x, maxf(across.y, across.z)) / 2.0
 	# Into the room: level and square to the axle, on the side where the room's floor mostly lies.
@@ -106,7 +108,7 @@ func _hang(tip: Vector3) -> void:
 	var along := down / long
 	var side := _axis - along * _axis.dot(along)
 	side = side.normalized() if side.length() > 0.01 else _front.cross(along).normalized()
-	strip.global_transform = Transform3D(Basis(side * WIDE, along * long, side.cross(along) * THIN), top + down / 2.0)
+	strip.global_transform = Transform3D(Basis(side * wide, along * long, side.cross(along) * THIN), top + down / 2.0)
 	end.part.global_position = tip
 
 
@@ -119,7 +121,7 @@ func _reach(point: Vector3) -> float:
 	var t := clampf((point - tip).dot(up) / maxf(up.length_squared(), 0.0001), 0.0, 1.0)
 	var off := point - (tip + up * t)
 	var sideways := off.dot(_axis)
-	return Vector2(maxf(absf(sideways) - WIDE / 2.0, 0.0), (off - _axis * sideways).length()).length()
+	return Vector2(maxf(absf(sideways) - wide / 2.0, 0.0), (off - _axis * sideways).length()).length()
 
 
 func _on_taken(hand: XRController3D) -> void:
@@ -183,12 +185,12 @@ func _tear(hand: XRController3D, tip: Vector3) -> void:
 # A loose piece of paper, the shape of the strip between two points.
 func _piece(top: Vector3, tip: Vector3) -> Carried:
 	var long := maxf(top.distance_to(tip), 0.03)
-	var size := Vector3(WIDE, long, THIN * 2.0)
+	var size := Vector3(wide, long, THIN * 2.0)
 	var body := RigidBody3D.new()
 	body.name = "Loose paper"
 	var shape := CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()
-	shape.shape.size = Vector3(WIDE, long, 0.006)   # a little thicker than it looks, so it lies on things
+	shape.shape.size = Vector3(wide, long, 0.006)   # a little thicker than it looks, so it lies on things
 	body.add_child(shape)
 	var looks := MeshInstance3D.new()
 	looks.mesh = BoxMesh.new()

@@ -21,9 +21,17 @@ const STAND_STICK := 0.5                     # sitting, the stick pushed this fa
 const STAND_WALKED := 0.65                   # sitting, your head this far (across the floor) from where you sat: you walked off, so you stand
 const RESEAT_DROP := 0.25                    # sitting, your eyes this much lower or higher than the seat's...
 const RESEAT_NEAR := 0.3                     # ...with your head no further than this across the floor from them (not leaning out to reach)...
+const GROUP := &"house_player"
 const RESEAT_STILL := 1.5                    # ...and held at one height this long (seconds): you sat down or got up for real, so the view is set again
 const STILL := 0.04                          # metres: a head that moves up or down less than this is held still
 
+var grabber: HandGrabber:
+	set(value):
+		grabber = value
+		if climber != null:
+			climber.grabber = value
+var climber: ClimbMovement
+var _surface_knocks := {}   # one contact and release history per hand
 var head: XRCamera3D
 var left: XRController3D
 var right: XRController3D
@@ -33,6 +41,15 @@ var walker: XRToolsMovementDirect
 var turner: XRToolsMovementTurn
 var pointer: XRToolsFunctionPointer
 var hand_ink: ShaderMaterial
+var hand_skins := {}          # XRController3D -> ShaderMaterial (hand_skin.gdshader)
+var hand_shadows := {}        # XRController3D -> HandShadow proximity contact shadow decal
+var hand_singe := {}          # XRController3D -> 0..1 charcoal soot level
+var _hand_heat := {}          # XRController3D -> seconds spent in a flame before singeing starts
+var _hand_in_flame := {}      # XRController3D -> true on any physics step where a flame heated this hand
+var _hand_hold := {}          # XRController3D -> seconds soot lingers before fading back to yellow
+var _hand_smoke_cd := {}      # XRController3D -> cooldown between finger smoke wisps
+var _hand_sizzle_cd := {}     # XRController3D -> cooldown between sizzle SFX & buzz pulses
+var _hand_prev_pos := {}      # XRController3D -> previous world position (waving clears soot faster)
 
 var stick: Callable = func() -> Vector2: return left.get_vector2("primary")   # the walking stick. Tests swap in a fake
 var seated := false           # sitting on a seat (sit()): the body is switched off and your view is lowered
@@ -49,9 +66,13 @@ var _held_for := 0.0          # ...for how long, while it is far from the seat's
 var _find_floor_left := 0.0   # seconds left of "Find my floor"
 var _lowest_controller := INF
 var _feeler: PhysicsShapeQueryParameters3D   # the sphere round each hand you see that finds doors near it
+var _ground: XRToolsGroundPhysicsSettings   # how the body takes the ground: its "stop on slope" is on only while the stick is pushed
 
 
-func build(ink: ShaderMaterial) -> void:
+func build(ink: ShaderMaterial, the_grabber: HandGrabber = null) -> void:
+	if the_grabber != null:
+		grabber = the_grabber
+	add_to_group(GROUP)
 	name = "XROrigin3D"
 	head = XRCamera3D.new()
 	head.name = "Camera"   # XR Tools finds these nodes by name
@@ -82,15 +103,31 @@ func build(ink: ShaderMaterial) -> void:
 	body.body_forward_mix = 0.0            # facing comes from the head alone; hands cross over when handling things
 	body.player_radius = 0.12              # how near a wall your eyes can get
 	body.head_behavior_mode = 2            # no fade or push when your head goes into a wall
+	_ground = XRToolsGroundPhysicsSettings.new()   # XR Tools' own values, but ours to change: see _hold_on_stairs
+	body.physics = _ground
+	climber = ClimbMovement.new()
+	climber.grabber = grabber
+	climber.add_to_group("movement_providers")
+	add_child(climber)
 	add_child(body)
 	head.add_child(load(XRT + "effects/fade.tscn").instantiate())   # sitting down and standing up fade the view (XRToolsFade)
 
-	var skin := StandardMaterial3D.new()
-	skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	skin.albedo_color = HAND_COLOR
 	hand_ink = ink.duplicate()
-	skin.next_pass = hand_ink
+	var skin_shader: Shader = load("res://shaders/hand_skin.gdshader")
 	for c in hands:   # added after the body so the hands follow it
+		var skin := ShaderMaterial.new()
+		skin.shader = skin_shader
+		skin.set_shader_parameter("skin_color", HAND_COLOR)
+		skin.set_shader_parameter("singe", 0.0)
+		skin.next_pass = hand_ink
+		hand_skins[c] = skin
+		hand_singe[c] = 0.0
+		_surface_knocks[c] = SurfaceKnocks.new()
+		_hand_heat[c] = 0.0
+		_hand_hold[c] = 0.0
+		_hand_smoke_cd[c] = 0.0
+		_hand_sizzle_cd[c] = 0.0
+		_hand_prev_pos[c] = Vector3.ZERO
 		var solid: XRToolsCollisionHand = load(XRT + "hands/scenes/collision/collision_hand_%s.tscn" % Hands.side(c)).instantiate()
 		solid.collision_mask = Layers.HAND_WORLD | Layers.MOVING   # drawers and wheels stop the hand, and it pushes them. Not doors: they turn out of its way (Hinge)
 		c.add_child(solid)
@@ -106,7 +143,14 @@ func build(ink: ShaderMaterial) -> void:
 		thumb.hand = c
 		solid.hand_skeleton.add_child(thumb)
 		FingerTips.add(solid, solid.hand_skeleton)   # fingertips stop at walls too
+		var index := Hands.bone_index(solid.hand_skeleton, "Index_Tip")
+		if index >= 0:
+			_surface_knocks[c].finger = solid.get_node_or_null(NodePath(solid.hand_skeleton.get_bone_name(index)))
 		Hands.add_pusher(solid, solid.hand_skeleton)
+		var shadow := HandShadow.new()
+		shadow.name = "HandShadow_%s" % Hands.side(c)
+		add_child(shadow)
+		hand_shadows[c] = shadow
 
 
 # `over_all`: drawn over everything, as the panel is. Otherwise the room hides it where it is behind a
@@ -138,7 +182,10 @@ func apply(settings: Settings, ink_width: float) -> void:
 	turner.smooth_turn_speed = deg_to_rad(float(settings.value("turn_speed")))
 	# XR Tools' height offset shortens (or lengthens) the body and moves your eyes with it, so what you
 	# see and what you bump into agree.
-	body.player_height_offset = settings.height_offset()
+	var next_offset := settings.height_offset()
+	if seated:
+		_stand_height += next_offset - body.player_height_offset
+	body.player_height_offset = next_offset
 	hand_ink.set_shader_parameter("ink", ink_width * HAND_INK_SCALE)
 
 
@@ -330,13 +377,31 @@ func _physics_process(dt: float) -> void:
 		var seen := Hands.collision_hand(c)
 		if seen == null:
 			continue
+		Hands.sync_pointing_colliders(c, seen)
 		var off := seen.global_position.distance_to(c.global_position)
 		if seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE and off > HAND_SNAP and not _pressed_on_door(space, seen, c, off):
 			seen.global_transform = c.global_transform
+		var knocks: SurfaceKnocks = _surface_knocks[c]
+		var busy := grabber != null and (grabber.holding.has(c) or c in grabber.resting)
+		if c.get_has_tracking_data() and not busy and off < 0.18 and seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE:
+			var tip := knocks.finger.position if knocks.finger else Hands.FINGERS
+			knocks.step(space, global_transform, c.transform * Hands.KNUCKLES, dt, c.transform * Hands.PALM, c.transform * tip)
+		else:
+			knocks.reset()
 		_feel_hinges(space, seen)
+		_step_hand_singe(c, seen, dt)
+		var shadow: HandShadow = hand_shadows.get(c)
+		if shadow != null:
+			if seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE and (c.get_has_tracking_data() or c.position.length_squared() > 0.0001):
+				var held = grabber.holding.get(c) if grabber != null else null
+				var held_body: CollisionObject3D = held.body if held is Carried else null
+				shadow.update_for_hand(space, c, seen, held_body)
+			else:
+				shadow.clear()
 	if seated:
 		_seated_step(dt)
 		return
+	_hold_on_stairs()
 	var walking: bool = stick.call().length() > 0.1
 	if not walking:
 		body.collision_mask &= ~Layers.FURNITURE
@@ -355,3 +420,100 @@ func _physics_process(dt: float) -> void:
 	query.collision_mask = Layers.FURNITURE
 	if get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
 		body.collision_mask |= Layers.FURNITURE
+
+
+# No stair escalator. With the stick let go on the slope over a flight (decision R7), you stay exactly
+# where you are. XR Tools' "stop on slope" pulls a standing body into the slope instead of straight
+# down, and the body's slide turns the sideways part of that pull into walking: it carried you up a
+# flight at 1.2 m/s, hands off. So that pull is on only while the stick is pushed (the glide up is as
+# it was). Let go, gravity is straight down, which Godot's own floor_stop_on_slope holds still, and
+# what speed you had on the slope is dropped at once, so you neither coast on up nor slip back.
+func _hold_on_stairs() -> void:
+	var pushed := body.ground_control_velocity.length() >= 0.1   # what the stick gave the body this step, as XR Tools reads it
+	_ground.stop_on_slope = pushed
+	if not pushed and body.on_ground and body.ground_angle > 1.0:
+		body.velocity = Vector3.ZERO
+
+
+# Called by stove burners, fireplaces or BBQs while `c` is held inside a live flame (`intensity` 0..1).
+func singe_hand(c: XRController3D, dt: float, intensity := 1.0) -> void:
+	if c == null:
+		return
+	if not hand_singe.has(c):
+		hand_singe[c] = 0.0
+	_hand_in_flame[c] = true
+	var heat: float = float(_hand_heat.get(c, 0.0)) + dt * maxf(intensity, 0.65)
+	_hand_heat[c] = minf(heat, 2.5)
+	if heat < 0.20:   # passing a hand quickly over a burner doesn't char it
+		return
+	var next := clampf(float(hand_singe[c]) + dt * 1.15 * maxf(intensity, 0.4), 0.0, 1.0)
+	hand_singe[c] = next
+	_hand_hold[c] = 1.6   # soot lingers for a few beats after pulling out, then fades clean
+	if hand_skins.has(c):
+		(hand_skins[c] as ShaderMaterial).set_shader_parameter("singe", next)
+	if float(_hand_sizzle_cd.get(c, 0.0)) <= 0.0:
+		_hand_sizzle_cd[c] = 0.38
+		var tip := Hands.fingertip(c)
+		Sounds.play("hand_sizzle", tip, -4.0, randf_range(0.94, 1.08))
+		Haptics.pulse(c, 0.68, 0.045, 165.0)
+	if float(_hand_smoke_cd.get(c, 0.0)) <= 0.0:
+		_hand_smoke_cd[c] = 0.14
+		var smoke_at := Hands.fingertip(c) + Vector3(randf_range(-0.02, 0.02), 0.015, randf_range(-0.02, 0.02))
+		Fire.spawn_puff(get_parent(), smoke_at, Color(0.32, 0.31, 0.33), 0.024, 0.34, 0.95)
+
+
+func wash_hand(c: XRController3D, dt: float) -> void:
+	if not hand_singe.has(c) or float(hand_singe[c]) <= 0.0:
+		return
+	var next := maxf(0.0, float(hand_singe[c]) - dt * 1.8)
+	hand_singe[c] = next
+	_hand_heat[c] = 0.0
+	_hand_hold[c] = 0.0
+	if hand_skins.has(c):
+		(hand_skins[c] as ShaderMaterial).set_shader_parameter("singe", next)
+
+
+func singe_level(c: XRController3D) -> float:
+	return float(hand_singe.get(c, 0.0))
+
+
+func clear_singe() -> void:
+	for c in hands:
+		hand_singe[c] = 0.0
+		_surface_knocks[c] = SurfaceKnocks.new()
+		_hand_heat[c] = 0.0
+		_hand_hold[c] = 0.0
+		if hand_skins.has(c):
+			(hand_skins[c] as ShaderMaterial).set_shader_parameter("singe", 0.0)
+
+
+func _step_hand_singe(c: XRController3D, seen: Node3D, dt: float) -> void:
+	if _hand_sizzle_cd.get(c, 0.0) > 0.0:
+		_hand_sizzle_cd[c] = maxf(0.0, float(_hand_sizzle_cd[c]) - dt)
+	if _hand_smoke_cd.get(c, 0.0) > 0.0:
+		_hand_smoke_cd[c] = maxf(0.0, float(_hand_smoke_cd[c]) - dt)
+	var cur_pos := seen.global_position
+	var prev_pos: Vector3 = _hand_prev_pos.get(c, cur_pos)
+	var speed := cur_pos.distance_to(prev_pos) / maxf(dt, 0.001)
+	_hand_prev_pos[c] = cur_pos
+	var in_flame := bool(_hand_in_flame.get(c, false))
+	_hand_in_flame[c] = false
+	var level := float(hand_singe.get(c, 0.0))
+	var hold := float(_hand_hold.get(c, 0.0))
+	if in_flame:
+		return
+	if hold > 0.0:
+		# Waving a singed hand rapidly shakes off the linger faster and puffs a tiny wisp of smoke.
+		var wave_boost := 2.4 if speed > 1.35 else 1.0
+		_hand_hold[c] = maxf(0.0, hold - dt * wave_boost)
+		if level > 0.35 and float(_hand_smoke_cd.get(c, 0.0)) <= 0.0 and randf() < 0.25:
+			_hand_smoke_cd[c] = 0.32
+			Fire.spawn_puff(get_parent(), Hands.fingertip(c) + Vector3(0, 0.01, 0), Color(0.45, 0.44, 0.46), 0.018, 0.26, 0.75)
+	elif level > 0.0:
+		_hand_heat[c] = maxf(0.0, float(_hand_heat.get(c, 0.0)) - dt * 1.5)
+		var fade_rate := 0.32 * (2.0 if speed > 1.35 else 1.0)   # fades cleanly over ~3.1 s after the 1.6 s linger
+		var next := maxf(0.0, level - dt * fade_rate)
+		hand_singe[c] = next
+		(hand_skins[c] as ShaderMaterial).set_shader_parameter("singe", next)
+	elif float(_hand_heat.get(c, 0.0)) > 0.0:
+		_hand_heat[c] = maxf(0.0, float(_hand_heat[c]) - dt * 1.2)

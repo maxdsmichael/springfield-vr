@@ -96,11 +96,49 @@ static func set_pose(c: XRController3D, owner: Object, animation: String, open_a
 	var settings := XRToolsHandPoseSettings.new()
 	settings.closed_pose = load(POSES % [side(c), animation])
 	settings.open_pose = load(POSES % [side(c), open_animation]) if open_animation else settings.closed_pose
-	model(c).add_pose_override(owner, 10, settings)
+	if model(c):
+		model(c).add_pose_override(owner, 10, settings)
+	var pointing_owners: Dictionary = c.get_meta("pointing_owners", {})
+	if animation == "Sign 1":
+		pointing_owners[owner] = true
+	else:
+		pointing_owners.erase(owner)
+	c.set_meta("pointing_owners", pointing_owners)
 
 
 static func clear_pose(c: XRController3D, owner: Object) -> void:
-	model(c).remove_pose_override(owner)
+	if model(c):
+		model(c).remove_pose_override(owner)
+	var pointing_owners: Dictionary = c.get_meta("pointing_owners", {})
+	if pointing_owners.erase(owner):
+		c.set_meta("pointing_owners", pointing_owners)
+
+
+# While a hand points its index finger ("Sign 1" pose override, or holding grip with trigger open on a
+# controller to poke buttons/keys), its curled middle, ring and thumb bones hang 4–5 cm below the index
+# finger. Disabling those curled-under digit colliders keeps them from teleporting inside hollow meshes
+# when the pose curls or blocking the index fingertip 4 cm short of keys, touchpads and switches.
+static func sync_pointing_colliders(c: XRController3D, seen: XRToolsCollisionHand) -> void:
+	if seen == null:
+		return
+	var owners: Dictionary = c.get_meta("pointing_owners", {})
+	var controller_point := seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE \
+			and c.get_has_tracking_data() and c.get_float("grip") > 0.45 and c.get_float("trigger") < 0.25
+	var pointing := not owners.is_empty() or controller_point
+	if seen.get_meta("pointing_colliders", false) == pointing:
+		return
+	seen.set_meta("pointing_colliders", pointing)
+	var palm := seen.get("_palm_collision_shape") as CollisionShape3D if "_palm_collision_shape" in seen else null
+	if palm:
+		palm.disabled = pointing
+	var digits: Dictionary = seen.get("_digit_collision_shapes") if "_digit_collision_shapes" in seen else {}
+	for bone_name: String in digits:
+		var shape := digits[bone_name] as CollisionShape3D
+		if shape:
+			shape.disabled = pointing and not bone_name.begins_with("Index_Distal")
+	var tips = seen.get_meta("finger_tips", null)
+	if tips and tips.has_method("set_pointing"):
+		tips.set_pointing(pointing)
 
 
 # The hand you see takes hold of `part` exactly where it is now, closes around it, and from then on moves
@@ -179,10 +217,42 @@ static func squeezing(c: XRController3D, threshold := 0.5) -> bool:
 	return c.get_has_tracking_data() and maxf(c.get_float("grip"), c.get_float("trigger")) > threshold
 
 
+# Side grip squeeze on its own: clicking grip latches portable items onto the hand until grip is clicked again.
+static func gripping(c: XRController3D, threshold := 0.5) -> bool:
+	return c != null and c.get_has_tracking_data() and c.get_float("grip") > threshold
+
+
+# Index trigger squeeze on its own: holding trigger gives a temporary hold that lets go as soon as released.
+static func trigger_holding(c: XRController3D, threshold := 0.5) -> bool:
+	return c != null and c.get_has_tracking_data() and c.get_float("trigger") > threshold
+
+
 # The trigger on its own, pulled most of the way (HandGrabber.pulling_trigger asks this).
 static func trigger_pulled(c: XRController3D) -> bool:
 	return c.get_has_tracking_data() and c.get_float("trigger") > 0.6
 
 
-static func buzz(c: XRController3D, strength: float, seconds: float) -> void:
-	c.trigger_haptic_pulse("haptic", 0.0, strength, seconds, 0.0)
+# Analog trigger pull (0..1) for variable-speed tools like the cordless drill.
+static func trigger_amount(c: XRController3D) -> float:
+	return clampf(c.get_float("trigger"), 0.0, 1.0) if c and c.get_has_tracking_data() else 0.0
+
+
+# Top face thumb button (A/X on either hand, or B on the right hand where B isn't bound to reset-spawn)
+# so a single hand holding a tape measure, drill, or revolver can click its thumb switch naturally.
+static func thumb_pressed(c: XRController3D) -> bool:
+	if c == null or not c.get_has_tracking_data():
+		return false
+	if c.is_button_pressed("ax_button"):
+		return true
+	if side(c) == "right" and c.is_button_pressed("by_button"):
+		return true
+	return false
+
+
+# How hard the side grip is being squeezed right now, 0 to 1, for props that care about extra grip pressure once held.
+static func grip_pressure(c: XRController3D) -> float:
+	return c.get_float("grip") if c and c.get_has_tracking_data() else 0.0
+
+
+static func buzz(c: XRController3D, strength: float, seconds: float, frequency := 170.0) -> void:
+	Haptics.pulse(c, strength, seconds, frequency)

@@ -8,18 +8,24 @@
 # with the right hand, pull the trigger), hold Y for one second to go back to the start.
 extends Node3D
 
-const RESET_HOLD := 1.0   # seconds Y must be held, so a stray press doesn't send you back
+const RESET_HOLD := 1.0          # seconds Y must be held, so a stray press doesn't send you back
+const HEIGHT_TRACK_SECONDS := 2.0 # seconds the open menu rides up or down with you after a height step
 
 var settings := Settings.new()
 var house := House.new()
 var player := Player.new()
 var grabber := HandGrabber.new()   # decides what each hand holds (docs/interactions.md)
 var doorways := Doorways.new()     # opens and shuts every door in a doorway, for the settings
+var perf_hud := PerfHud.new()      # view-space VR performance HUD + rolling frame-spike file logger
 var menu: XRToolsViewport2DIn3D
 var panel: Control        # the menu.tscn instance inside `menu`
 var _reset_held := 0.0
 var _menu_was_down := false
+var _menu_player_y := 0.0
+var _height_track_left := 0.0
 var _slowest_frame := 0.0
+var _env: Environment
+var _xr_metrics: Object
 
 # Behaviours read these, and `grabber`.
 var head: XRCamera3D:
@@ -29,16 +35,19 @@ var hands: Array[XRController3D]:
 
 
 func _ready() -> void:
+	process_physics_priority = 1   # after XRToolsPlayerBody moves XROrigin3D, so the open menu follows height steps in the same tick
 	var xr := XRServer.find_interface("OpenXR")
 	if xr and xr.is_initialized():
 		get_viewport().use_xr = true
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # the headset paces frames
+		_configure_quest_xr()
 	else:
 		push_warning("OpenXR not initialised; running flat")
 	_lights()
 	add_child(house)
-	player.build(house.ink_material)
+	player.build(house.ink_material, grabber)
 	add_child(player)
+	player.grabber = grabber
 	grabber.hands = player.hands
 	PushButton.hands = player.hands
 	PushButton.grabber = grabber
@@ -49,10 +58,18 @@ func _ready() -> void:
 	doorways.find(house)
 	if settings.value("doors") == "open":
 		doorways.set_all(true, true)
+	var cmd_args := OS.get_cmdline_user_args()
+	var is_test_or_shot := ("--shot" in cmd_args) or ("--run-shot-script" in cmd_args) or (get_parent() != get_tree().root)
+	perf_hud.xr_metrics = _xr_metrics
+	player.head.add_child(perf_hud)
+	perf_hud.setup(self, (not is_test_or_shot) or ("--perf-log" in cmd_args))
+	if _xr_metrics == null and perf_hud.xr_metrics != null:
+		_xr_metrics = perf_hud.xr_metrics
 	_build_menu()
 	_apply_settings()
 	player.floor_found.connect(func(message: String):
 		panel.say(message)
+		_height_track_left = HEIGHT_TRACK_SECONDS
 		_apply_settings()
 		settings.save())
 	# Head tracking isn't live on the first frames, so place the player now and again a second later.
@@ -88,6 +105,12 @@ func _ready() -> void:
 # take it. --pull pulls the right hand's trigger once (after --to), as if to press what it holds: a remote's power.
 func _dev_shot() -> void:
 	var args := OS.get_cmdline_user_args()
+	if "--run-shot-script" in args:
+		var runner: Node = load(args[args.find("--run-shot-script") + 1]).new()
+		add_child(runner)
+		await runner.run(self)
+		get_tree().quit()
+		return
 	if not "--shot" in args:
 		return
 	var value := func(key: String) -> String: return args[args.find(key) + 1]
@@ -107,6 +130,10 @@ func _dev_shot() -> void:
 				h.spin_at(6.0)
 	if "--doors" in args:
 		doorways.set_all(true, true)
+	if "--time" in args:
+		var sky := house.set_time_of_day(value.call("--time"))
+		if _env:
+			_env.background_color = sky
 	if "--taps" in args:
 		for b in house.behaviours:
 			if b.has_method("run"):
@@ -143,6 +170,9 @@ func _dev_shot() -> void:
 	var ahead := Basis(Vector3.UP, house.spawn_yaw) * Vector3(0, -0.35, -1.0)
 	camera.look_at_from_position(eye, point.call("--look") if "--look" in args else eye + ahead)
 	camera.make_current()
+	if "--perf-hud" in args:
+		perf_hud.attach_to_camera(camera)
+		perf_hud.set_mode(value.call("--perf-hud"))
 	if "--menu" in args:
 		_show_menu(true)
 		_place_menu(camera.global_transform)
@@ -181,19 +211,25 @@ func _shot_sit(near: Vector3) -> void:
 
 
 func _spawn() -> void:
+	for hand: XRController3D in grabber.holding.keys():
+		var held: Holdable = grabber.holding[hand].thing
+		if is_instance_valid(held) and held.part.has_meta(ClimbMovement.ANCHOR):
+			grabber.release(hand)
 	player.spawn(house.spawn_at, house.spawn_yaw)
+	_height_track_left = 0.0
+	_menu_player_y = player.global_position.y
 
 
 # Mostly ambient light so colours stay flat, and a weak sun so walls differ slightly in shade.
 func _lights() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.56, 0.79, 0.94)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color.WHITE
-	env.ambient_light_energy = 0.8
+	_env = Environment.new()
+	_env.background_mode = Environment.BG_COLOR
+	_env.background_color = Color(0.56, 0.79, 0.94)
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env.ambient_light_color = Color.WHITE
+	_env.ambient_light_energy = 0.8
 	var world := WorldEnvironment.new()
-	world.environment = env
+	world.environment = _env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.light_energy = 0.35
@@ -201,10 +237,33 @@ func _lights() -> void:
 	add_child(sun)
 
 
+# Quest 3 / Meta OpenXR hardware tuning: crisp compositor layer sharpening for 2 px cartoon ink lines,
+# REC709 colour gamut, and GPU frame-time telemetry for quest_measure.sh.
+func _configure_quest_xr() -> void:
+	if Engine.has_singleton("OpenXRFbCompositionLayerSettingsExtension"):
+		var layer_ext: Object = Engine.get_singleton("OpenXRFbCompositionLayerSettingsExtension")
+		if layer_ext and layer_ext.call("is_enabled"):
+			layer_ext.call("set_projection_layer_sharpening_mode", 2)      # SHARPENING_MODE_QUALITY
+			layer_ext.call("set_projection_layer_supersampling_mode", 1)   # SUPERSAMPLING_MODE_NORMAL
+	if Media.diagnostics and Engine.has_singleton("OpenXRVendorPerformanceMetrics"):
+		var pm: Object = Engine.get_singleton("OpenXRVendorPerformanceMetrics")
+		if pm and pm.call("is_enabled"):
+			pm.call("set_capture_performance_metrics", true)
+			_xr_metrics = pm
+
+
 func _apply_settings() -> void:
 	var ink: Array = settings.value("ink")
 	house.show_ink(ink[0], ink[1])
+	var sky := house.set_time_of_day(String(settings.value("time")))
+	if _env:
+		_env.background_color = sky
+	grabber.set_grip_mode(String(settings.value("holding")))
 	player.apply(settings, ink[0])
+	if perf_hud != null:
+		perf_hud.set_mode(String(settings.value("perf_hud")))
+		if _xr_metrics == null and perf_hud.xr_metrics != null:
+			_xr_metrics = perf_hud.xr_metrics
 	for o: Dictionary in Settings.OPTIONS:
 		panel.show_value(o.key, settings.shown(o.key))
 
@@ -228,6 +287,8 @@ func _build_menu() -> void:
 	panel.setup(Settings.OPTIONS)
 	panel.changed.connect(func(key: String, by: int):
 		settings.step(key, by)
+		if key == "floor" or key == "floor_fine":
+			_height_track_left = HEIGHT_TRACK_SECONDS
 		if key == "doors":   # only when this one changes: other settings leave the doors where they are
 			doorways.set_all(settings.value("doors") == "open")
 			panel.say("Opening every door in the house. Locked ones are unlocked." if settings.value("doors") == "open" else "Shutting every door in the house.")
@@ -263,6 +324,27 @@ func _place_menu(eye: Transform3D) -> void:
 	var ahead := Vector3(-eye.basis.z.x, 0, -eye.basis.z.z).normalized()
 	menu.global_position = eye.origin + ahead - Vector3(0, 0.15, 0)
 	menu.look_at(eye.origin, Vector3.UP, true)
+	_menu_player_y = player.global_position.y
+
+
+func _physics_process(dt: float) -> void:
+	var now_y := player.global_position.y
+	var dy := now_y - _menu_player_y
+	_menu_player_y = now_y
+	if _height_track_left <= 0.0:
+		return
+	_height_track_left = maxf(_height_track_left - dt, 0.0)
+	if menu and menu.visible and absf(dy) > 0.00001:
+		menu.global_position.y += dy
+		var body_node := menu.get_node_or_null("StaticBody3D") as CollisionObject3D
+		if body_node:
+			body_node.force_update_transform()
+		if player.pointer and player.pointer.enabled:
+			if player.pointer.last_target == body_node:
+				player.pointer.last_collided_at.y += dy
+			var ray := player.pointer.get_node_or_null("RayCast") as RayCast3D
+			if ray:
+				ray.force_raycast_update()
 
 
 func _process(dt: float) -> void:
@@ -287,10 +369,15 @@ func _log_performance(dt: float) -> void:
 	_slowest_frame = maxf(_slowest_frame, dt)
 	if Engine.get_process_frames() % 90 != 0:
 		return
-	print("POSE head=%.2f left_hand=%.2f right_hand=%.2f fps=%d slowest_ms=%.0f physics_ms=%.1f draws=%d rooms=%d awake=%d sound_us=%d" % [
+	var gpu_extra := ""
+	if _xr_metrics != null:
+		var gpu_state: Variant = _xr_metrics.call("query_performance_metrics_counter", "/perfmetrics_meta/app/gpu_time")
+		if gpu_state is Dictionary and int(gpu_state.get("counter_flags", 0)) & 4:
+			gpu_extra = " gpu_ms=%.1f" % float(gpu_state.get("float_value", 0.0))
+	print("POSE head=%.2f left_hand=%.2f right_hand=%.2f fps=%d slowest_ms=%.0f physics_ms=%.1f draws=%d rooms=%d awake=%d sound_us=%d%s" % [
 		player.head.position.y, player.left.position.y, player.right.position.y, Engine.get_frames_per_second(),
 		_slowest_frame * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-		house.view.drawn.keys().filter(func(k: String) -> bool: return k.begins_with("room ")).size(), house.view.awake.size(), house.walls.slowest_us])
+		house.view.drawn.keys().filter(func(k: String) -> bool: return k.begins_with("room ")).size(), house.view.awake.size(), house.walls.slowest_us, gpu_extra])
 	_slowest_frame = 0.0
 	house.walls.slowest_us = 0

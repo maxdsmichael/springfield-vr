@@ -1,0 +1,249 @@
+// Universal Simpsons cartoon window glass + scalable 3D Stereoscopic Interior Mapping LOD.
+//
+// Up close (indoors or peering in from < fade_start metres outdoors):
+//   - Completely see-through glass with signature Simpsons diagonal black-ink + white-glint cartoon streaks,
+//     a subtle sash-edge glass bevel, and a light grazing-angle Fresnel sheen so every window clearly reads
+//     as physical glass at a well-defined stereo depth plane.
+//
+// At street / neighbouring-house distance (> fade_end metres outdoors, or steep sidewalk grazing angles):
+//   - Smoothly cross-fades into a single-quad 3D Stereoscopic Interior-Mapped virtual room (ray-intersected
+//     per eye using INV_VIEW_MATRIX[3].xyz for real binocular stereo parallax), complete with room walls,
+//     floor, ceiling, skirting board, up to 4 auto-extracted hero furniture blocks, crisp #1A1010 cartoon
+//     edge ink lines, and live room light / TV glow / day-night sync via `tint`.
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
+
+uniform vec4 tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);          // auto-updated by House._paint()
+uniform vec2 pane_size = vec2(1.4, 1.2);                              // physical width, height in metres
+uniform vec3 pane_center = vec3(0.0);                                 // world centre of the window opening
+uniform vec3 pane_outward = vec3(0.0, 0.0, 1.0);                      // unit normal pointing OUT of the indoor room
+uniform float draw_streaks = 1.0;                                     // 0.0 if a game prop already supplies glass_whiteline
+uniform float streak_seed = 0.0;                                      // subtle per-window hand-drawn variation
+uniform float has_interior = 0.0;                                     // 1.0 when backed by a 3D room box
+uniform float fade_start = 6.2;                                       // metres where 3D interior mapping begins cross-fading in
+uniform float fade_end = 8.3;                                         // metres where 3D interior mapping reaches 100% (RoomView culls at 8.5 m)
+
+uniform vec3 room_min = vec3(-2.0, 0.0, -4.0);
+uniform vec3 room_max = vec3(2.0, 2.44, 0.0);
+uniform float skirting_h = 0.10;
+uniform vec3 wall_col : source_color = vec3(0.91, 0.56, 0.69);
+uniform vec3 skirt_col : source_color = vec3(0.79, 0.42, 0.58);
+uniform vec3 floor_col : source_color = vec3(0.18, 0.55, 0.45);
+uniform vec3 ceil_col : source_color = vec3(0.95, 0.73, 0.80);
+
+uniform int furn_count = 0;
+uniform vec3 furn_min[4];
+uniform vec3 furn_max[4];
+uniform vec3 furn_col[4];
+
+varying vec3 v_world_pos;
+varying vec3 v_world_normal;
+varying vec2 v_local_xy;
+
+float seg_sdf(vec2 p, vec2 a, vec2 b) {
+	vec2 pa = p - a;
+	vec2 ba = b - a;
+	float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+	return length(pa - ba * h);
+}
+
+float second_min3(vec3 v) {
+	return min(max(v.x, v.y), max(min(v.x, v.y), v.z));
+}
+
+// Evaluates Simpsons-style diagonal ~42-degree cartoon glass streaks in physical metres:
+// each streak is a crisp white cartoon ribbon wrapped all round by a #1A1010 black cartoon ink outline,
+// matching the kitchen / Maggie's room window panes pixel-for-pixel.
+// Returns vec2(fill_white_mask, border_ink_mask).
+vec2 eval_streaks(vec2 p, vec2 sz, float cam_dist, float seed) {
+	vec2 dir = normalize(vec2(1.0, 0.88));       // classic ~41.5 deg cel-animation glass slash
+	vec2 perp = vec2(-dir.y, dir.x);
+	float unit = clamp(min(sz.x, sz.y), 0.32, 1.35);
+	// Slight distance widening prevents sub-pixel shimmer on Quest 3 from across the yard.
+	float core_r = 0.0046 + clamp(cam_dist * 0.00065, 0.0, 0.0065);
+	float ink_t  = 0.0034 + clamp(cam_dist * 0.00055, 0.0, 0.0050);
+	float aa     = 0.0018 + clamp(cam_dist * 0.00040, 0.0, 0.0032);
+	vec2 jitter = vec2(sin(seed * 7.13), cos(seed * 5.71)) * (0.025 * unit);
+
+	float d = 1e5;
+	if (sz.x >= 1.10) {
+		// Twin-sash / wide window layout (left-pane pair + right-pane double-slash + lower-right accent).
+		vec2 c0 = vec2(-sz.x * 0.27,  sz.y * 0.21) + jitter;
+		vec2 c1 = vec2(-sz.x * 0.20, -sz.y * 0.20) - jitter * 0.7;
+		vec2 c2 = vec2( sz.x * 0.17,  sz.y * 0.16) + jitter * 0.8;
+		vec2 c3 = c2 - perp * (0.070 * unit) + dir * (0.025 * unit);
+		vec2 c4 = vec2( sz.x * 0.24, -sz.y * 0.21) - jitter * 0.6;
+
+		float l0 = 0.145 * unit;
+		float l1 = 0.175 * unit;
+		float l2 = 0.225 * unit;
+		float l3 = 0.145 * unit;
+		float l4 = 0.120 * unit;
+
+		d = min(d, seg_sdf(p, c0 - dir * l0, c0 + dir * l0));
+		d = min(d, seg_sdf(p, c1 - dir * l1, c1 + dir * l1));
+		d = min(d, seg_sdf(p, c2 - dir * l2, c2 + dir * l2));
+		d = min(d, seg_sdf(p, c3 - dir * l3, c3 + dir * l3));
+		d = min(d, seg_sdf(p, c4 - dir * l4, c4 + dir * l4));
+	} else {
+		// Single-pane / narrow window or glazed patio door layout.
+		vec2 c0 = vec2(-sz.x * 0.21,  sz.y * 0.22) + jitter * 0.5;
+		vec2 c1 = vec2( sz.x * 0.12,  sz.y * 0.17) - jitter * 0.4;
+		vec2 c2 = c1 - perp * (0.068 * unit) + dir * (0.02 * unit);
+		vec2 c3 = vec2(-sz.x * 0.13, -sz.y * 0.21) + jitter * 0.3;
+
+		float l0 = 0.125 * unit;
+		float l1 = 0.185 * unit;
+		float l2 = 0.125 * unit;
+		float l3 = 0.155 * unit;
+
+		d = min(d, seg_sdf(p, c0 - dir * l0, c0 + dir * l0));
+		d = min(d, seg_sdf(p, c1 - dir * l1, c1 + dir * l1));
+		d = min(d, seg_sdf(p, c2 - dir * l2, c2 + dir * l2));
+		d = min(d, seg_sdf(p, c3 - dir * l3, c3 + dir * l3));
+	}
+
+	// Keep streaks cleanly inset from the outer window trim.
+	vec2 border = sz * 0.5 - abs(p);
+	float inside = smoothstep(0.02, 0.055, min(border.x, border.y));
+	float outer_m = (1.0 - smoothstep(core_r + ink_t - aa, core_r + ink_t + aa, d)) * inside;
+	float white_m = (1.0 - smoothstep(core_r - aa, core_r + aa, d)) * inside;
+	float ink_m = clamp(outer_m - white_m, 0.0, 1.0);
+	return vec2(white_m, ink_m);
+}
+
+// Ray-traces a 3D stereoscopic cel-shaded virtual room behind the glass pane.
+vec3 trace_interior(vec3 ro_glass, vec3 rd, float cam_dist) {
+	vec3 ink_col = vec3(0.102, 0.063, 0.063);
+	vec3 margin = vec3(0.015);
+	vec3 rmin = min(room_min, room_max - vec3(0.2));
+	vec3 rmax = max(room_max, rmin + vec3(0.2));
+	vec3 ro = clamp(ro_glass - pane_outward * 0.08, rmin + margin, rmax - margin);
+
+	vec3 safe_rd = vec3(
+		abs(rd.x) < 1e-4 ? (rd.x >= 0.0 ? 1e-4 : -1e-4) : rd.x,
+		abs(rd.y) < 1e-4 ? (rd.y >= 0.0 ? 1e-4 : -1e-4) : rd.y,
+		abs(rd.z) < 1e-4 ? (rd.z >= 0.0 ? 1e-4 : -1e-4) : rd.z
+	);
+	vec3 inv_rd = 1.0 / safe_rd;
+
+	vec3 t0 = (rmin - ro) * inv_rd;
+	vec3 t1 = (rmax - ro) * inv_rd;
+	vec3 tmax = max(t0, t1);
+	float best_t = min(min(tmax.x, tmax.y), tmax.z);
+
+	vec3 hp = ro + safe_rd * best_t;
+	vec3 base_col = wall_col;
+	float line_w = 0.014 + clamp((cam_dist + best_t) * 0.0016, 0.0, 0.022);
+	float edge_ink = 0.0;
+
+	if (best_t >= tmax.y - 1e-4) {
+		base_col = safe_rd.y < 0.0 ? floor_col * 0.94 : ceil_col;
+	} else {
+		bool x_wall = best_t >= tmax.x - 1e-4;
+		float wall_shade = x_wall ? 0.94 : 1.0;
+		float skirt_top = rmin.y + skirting_h;
+		base_col = (hp.y < skirt_top ? skirt_col : wall_col) * wall_shade;
+		float d_skirt = abs(hp.y - skirt_top);
+		edge_ink = max(edge_ink, 1.0 - smoothstep(line_w * 0.55, line_w * 1.15, d_skirt));
+	}
+
+	vec3 d_room = min(abs(hp - rmin), abs(rmax - hp));
+	float room_corner_d = second_min3(d_room);
+	edge_ink = max(edge_ink, 1.0 - smoothstep(line_w * 0.65, line_w * 1.35, room_corner_d));
+
+	// Intersect up to 4 auto-extracted hero furniture silhouette boxes inside the room.
+	for (int k = 0; k < 4; k++) {
+		if (k >= furn_count) {
+			break;
+		}
+		vec3 f0 = (furn_min[k] - ro) * inv_rd;
+		vec3 f1 = (furn_max[k] - ro) * inv_rd;
+		vec3 fmin_t = min(f0, f1);
+		vec3 fmax_t = max(f0, f1);
+		float t_enter = max(max(fmin_t.x, fmin_t.y), fmin_t.z);
+		float t_exit_f = min(min(fmax_t.x, fmax_t.y), fmax_t.z);
+		if (t_exit_f > max(t_enter, 0.08) && t_enter < best_t) {
+			best_t = max(t_enter, 0.08);
+			vec3 fhp = ro + safe_rd * best_t;
+			vec3 fd = min(abs(fhp - furn_min[k]), abs(furn_max[k] - fhp));
+			float face_shade = (fd.y <= min(fd.x, fd.z) + 1e-3) ? 1.04 : (fd.x <= fd.z ? 0.91 : 0.98);
+			base_col = furn_col[k] * face_shade;
+			float f_edge_d = second_min3(fd);
+			edge_ink = 1.0 - smoothstep(line_w * 0.60, line_w * 1.25, f_edge_d);
+		}
+	}
+
+	// Subtle interior depth falloff so deep rooms read receding behind the glass.
+	float depth_dim = mix(1.0, 0.84, clamp(best_t / 6.5, 0.0, 1.0));
+	vec3 lit_room = clamp(base_col * depth_dim * tint.rgb, vec3(0.0), vec3(1.15));
+	return mix(lit_room, ink_col, clamp(edge_ink, 0.0, 1.0));
+}
+
+void vertex() {
+	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_world_normal = normalize((MODEL_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
+	v_local_xy = VERTEX.xy;
+}
+
+void fragment() {
+	vec3 cam = INV_VIEW_MATRIX[3].xyz;
+	vec3 to_frag = v_world_pos - cam;
+	float cam_dist = length(to_frag);
+	vec3 rd = to_frag / max(cam_dist, 1e-4);
+
+	// True only when viewing the window from OUTSIDE looking IN.
+	float out_side = dot(cam - pane_center, pane_outward);
+	float cos_inc = abs(dot(rd, normalize(v_world_normal)));
+
+	float interior_a = 0.0;
+	if (has_interior > 0.5 && out_side > 0.04) {
+		float dist_fade = smoothstep(fade_start, fade_end, cam_dist);
+		// Steep sidewalk grazing angles (> 4.5 m away, < ~13 deg to facade) also transition smoothly.
+		float graze_fade = smoothstep(4.2, 5.6, cam_dist) * (1.0 - smoothstep(0.14, 0.26, cos_inc));
+		interior_a = clamp(max(dist_fade, graze_fade), 0.0, 1.0);
+	}
+
+	// Subtle cool-glass tint + sash perimeter depth vignette + grazing Fresnel sheen.
+	vec2 border = pane_size * 0.5 - abs(v_local_xy);
+	float sash_rim = 1.0 - smoothstep(0.0, 0.045, min(border.x, border.y));
+	float fresnel = pow(clamp(1.0 - cos_inc, 0.0, 1.0), 3.2);
+	vec3 glass_sheen_col = mix(vec3(0.84, 0.93, 1.0), vec3(0.96, 0.99, 1.0), fresnel);
+	float glass_a = clamp(0.045 + sash_rim * 0.075 + fresnel * 0.14, 0.0, 0.30);
+
+	vec3 col = glass_sheen_col;
+	float alpha = glass_a;
+
+	if (interior_a > 0.002) {
+		vec3 room_rgb = trace_interior(v_world_pos, rd, cam_dist);
+		// Blend glass sheen gently over the virtual 3D room as interior_a approaches 1.0.
+		vec3 glazed_room = mix(room_rgb, glass_sheen_col, clamp(glass_a * 0.55, 0.0, 0.22));
+		col = mix(glass_sheen_col, glazed_room, interior_a);
+		alpha = mix(glass_a, 1.0, interior_a);
+	}
+
+	float streak_w = clamp(max(draw_streaks, interior_a), 0.0, 1.0);
+	if (streak_w > 0.01) {
+		// Mirror X when viewed from the indoor side so cel-animation streaks always slash bottom-left to top-right (/).
+		vec2 streak_p = vec2(out_side < 0.0 ? -v_local_xy.x : v_local_xy.x, v_local_xy.y);
+		vec2 sm = eval_streaks(streak_p, pane_size, cam_dist, streak_seed) * streak_w;
+		vec3 fill_col = vec3(0.96, 0.99, 1.0);
+		vec3 ink_col = vec3(0.102, 0.063, 0.063);
+
+		if (sm.x > 0.002) {
+			float wa = sm.x * 0.90;
+			float out_a = wa + alpha * (1.0 - wa);
+			col = (fill_col * wa + col * alpha * (1.0 - wa)) / max(out_a, 1e-4);
+			alpha = out_a;
+		}
+		if (sm.y > 0.002) {
+			float ia = sm.y * 0.94;
+			float out_a = ia + alpha * (1.0 - ia);
+			col = (ink_col * ia + col * alpha * (1.0 - ia)) / max(out_a, 1e-4);
+			alpha = out_a;
+		}
+	}
+
+	ALBEDO = col;
+	ALPHA = clamp(alpha, 0.0, 1.0);
+}

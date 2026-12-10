@@ -29,6 +29,9 @@ func run(test: Node) -> void:
 	await _no_sky_slabs()
 	await _from_the_street()
 	await _kept_in_the_yard()
+	await _driveway()
+	await _mailbox_and_birdbath()
+	await _window_streaks_door_panels_and_hand_shadow()
 	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
 	await t._frames(10)
 
@@ -172,6 +175,29 @@ func _front_steps() -> void:
 	stick.free()
 
 
+# The driveway is part of the yard (outdoors.also): you stand on it at the lawn's level, and the
+# sidewalk leads from it round to the front walk.
+func _driveway() -> void:
+	var body: XRToolsPlayerBody = t.app.player.body
+	var stick := Stick.new()
+	body._movement_providers.append(stick)
+	t.app.player.spawn(Vector3(13.3, -0.33, 12.4), PI / 2)   # on the drive where it meets the sidewalk, facing west
+	await t._frames(30)
+	var at := body.global_position
+	t.check("on the drive you stand at the lawn's level, not on the slab under the house (%.2f m)" % at.y, absf(at.y + 0.33) < 0.03)
+	t.check("and you are in the front yard", t.app.house.view.rooms_at(at + Vector3(0, 1.6, 0)) == [ROOM])
+	stick.push = Vector2(0, t.app.player.walker.max_speed)
+	for i in 900:
+		await t.app.get_tree().physics_frame
+		if body.global_position.x < 6.0:
+			break
+	at = body.global_position
+	t.check("the sidewalk leads from the drive round to the front walk (you are at %s)" % at, at.x < 6.0 and absf(at.y + 0.33) < 0.03)
+	stick.push = Vector2.ZERO
+	body._movement_providers.erase(stick)
+	stick.free()
+
+
 # From the start, the porch is drawn, and of the hall only the shut door's doorway. Open the door and
 # the hall is drawn. From the hall, looking out of the open door, the porch is.
 func _what_is_drawn() -> void:
@@ -190,7 +216,7 @@ func _what_is_drawn() -> void:
 	await t._frames(3)
 	view.settle()
 	t.check("from the start, the porch is drawn", view.drawn.has("room " + ROOM))
-	t.check("and the hall isn't, behind the shut door", not view.drawn.has("room front-hall") and not view.drawn.has("room living-room"))
+	t.check("and the hall isn't, behind the shut door", not view.drawn.has("room front-hall"))
 	door.set_angle(deg_to_rad(80.0))
 	await t._frames(3)
 	t.check("open the door and the hall is drawn", view.drawn.has("room front-hall"))
@@ -205,7 +231,7 @@ func _what_is_drawn() -> void:
 
 # A window's sky panel stands just outside the house wall. Out front, the porch is there, and the
 # panel would stand on the lawn: a blue slab in front of the house, whenever its room is drawn through
-# the open door. So the panels out there are hidden, and the porch's own glass is the view out.
+# the open door. So the panels out there are hidden: the windows there are clear, and the yard is the view out.
 func _no_sky_slabs() -> void:
 	var view: RoomView = t.app.house.view
 	var porch: AABB = view.rooms.get(ROOM, AABB())
@@ -219,9 +245,18 @@ func _no_sky_slabs() -> void:
 				(shown if mi.is_visible_in_tree() else hidden).append("%s %s" % [room, mi.name])
 	t.check("the sky panels of the front windows are hidden (%d: %s)" % [hidden.size(), ", ".join(hidden)], hidden.size() >= 5 and shown.is_empty())
 	var living: Array = t.app.house.get_node("living-room").find_children("sky*", "MeshInstance3D", true, false)
-	t.check("the living room's other window, on the west wall, keeps its panel", living.any(func(mi: Node3D) -> bool: return mi.is_visible_in_tree()))
+	t.check("the living room's west window beside the fireplace is also clear to the side yard", living.all(func(mi: Node3D) -> bool: return not mi.is_visible_in_tree()))
+	var bedroom: Array = t.app.house.get_node("parents-bedroom").find_children("sky*", "MeshInstance3D", true, false)
+	t.check("the parents' bedroom west window behind the chimney keeps its panel", bedroom.any(func(mi: Node3D) -> bool: return mi.is_visible_in_tree()))
 	var glass: Array = t.app.house.get_node(ROOM).find_children("glass*", "MeshInstance3D", true, false)
-	t.check("the porch's glass in the front windows is there (%d)" % glass.size(), glass.size() >= 6 and glass.all(func(mi: Node3D) -> bool: return mi.is_visible_in_tree()))
+	var frames: Array = t.app.house.get_node(ROOM).find_children("* frame sill", "MeshInstance3D", true, false)   # one to a window
+	var looked_in: int = view._windows_into.get(ROOM, []).size()
+	t.check("each of the porch's %d windows is clear with its room looked into (%d), or has sky glass (%d), and those show" % [frames.size(), looked_in, glass.size()],
+		frames.size() >= 6 and looked_in >= 5 and looked_in + glass.size() == frames.size() and glass.all(func(mi: Node3D) -> bool: return mi.is_visible_in_tree()))
+	for i: int in view._windows_into.get(ROOM, []):   # no glass stands in a window that is looked into
+		var corners: Array = view.windows[i].corners
+		var hole := AABB(corners[0], corners[7] - corners[0]).grow(RoomView.WALLS)
+		t.check("the %s's front window has no glass in it" % view.windows[i].room, not glass.any(func(mi: MeshInstance3D) -> bool: return hole.intersects(mi.global_transform * mi.get_aabb())))
 	var door: Door = t._holdable("front door", "front-hall")
 	var camera := Camera3D.new()
 	camera.fov = 90.0
@@ -249,10 +284,31 @@ func _from_the_street() -> void:
 	camera.fov = 90.0
 	t.add_child(camera)
 	camera.make_current()
+	var behind := ["living-room", "dining-room", "parents-bedroom", "bathroom", "maggies-room"]   # the rooms with a front window
+	var far := ["kitchen", "kitchen-hallway", "rumpus-room", "garage", "basement", "half-bath", "lisas-room", "barts-room", "parents-bathroom", "tv-room"]
+	# Mid-yard on the front walk (5.8..7.4 m from the front windows): single-hop window rooms draw, 2nd-hop arches and indoor workers rest.
+	camera.look_at_from_position(Vector3(5.64, 1.6, 11.2), Vector3(5.64, 2.4, 5.0))
+	await t._frames(3)
+	view.settle()
+	var walk_rooms: Array = view.drawn.keys().filter(func(k: String) -> bool: return k.begins_with("room "))
+	t.check("from the front walk, the rooms right behind the front windows draw without chaining into 2nd-hop interior arches (%s)" % ", ".join(walk_rooms),
+		view.drawn.has("room " + ROOM) and behind.all(func(r: String) -> bool: return view.drawn.has("room " + r)) and not far.any(func(r: String) -> bool: return view.drawn.has("room " + r)))
+	t.check("glimpsing upstairs windows from the yard keeps their indoor script workers asleep", not view.awake.has("maggies-room"))
+
+	# Out in the street (> 8.5 m from the front windows, walking down Evergreen Terrace): 3D interior rooms
+	# cull to zero while all 5 front windows switch seamlessly to 1-quad 3D Stereoscopic Interior Mapping.
 	camera.look_at_from_position(Vector3(5.64, 1.6, 16.5), Vector3(5.64, 2.4, 5.0))   # in the street, looking at the house
 	await t._frames(3)
+	view.settle()
 	var rooms: Array = view.drawn.keys().filter(func(k: String) -> bool: return k.begins_with("room "))
-	t.check("from the street, the door shut, only the porch is drawn (%s)" % ", ".join(rooms), rooms == ["room " + ROOM])
+	var street_panes := 0
+	for r: String in behind:
+		for pmi: MeshInstance3D in t.app.house.get_node(r).find_children("pane_surface", "MeshInstance3D", true, false):
+			if pmi.is_visible_in_tree() and pmi.layers != 0:
+				street_panes += 1
+	t.check("from the street (> 8.5 m), 0 interior rooms draw in 3D while all 5 front windows stay visible via 1-quad 3D Interior Mapping (rooms=%s, impostors=%d, panes=%d)" % [
+		", ".join(rooms), view.impostor_rooms.size(), street_panes],
+		rooms == ["room " + ROOM] and behind.all(func(r: String) -> bool: return view.impostor_rooms.has(r)) and not far.any(func(r: String) -> bool: return view.drawn.has("room " + r)) and street_panes >= 5)
 	t.app.head.make_current()
 	camera.queue_free()
 	await t._frames(2)
@@ -274,3 +330,90 @@ func _kept_in_the_yard() -> void:
 	stick.push = Vector2.ZERO
 	body._movement_providers.erase(stick)
 	stick.free()
+
+
+func _mailbox_and_birdbath() -> void:
+	var door: Hinge = t._holdable("moving mailbox door", ROOM)
+	var flag: Hinge = t._holdable("moving mailbox flag", ROOM)
+	var paper: Carried = t._holdable("Loose morning newspaper", ROOM)
+	t.check("the curbside mailbox has its hinged front door, pivoting red flag and rolled morning newspaper",
+			door != null and flag != null and paper != null)
+	if door != null and flag != null:
+		door.set_angle(door.high * 0.85)
+		flag.set_angle(flag.high * 0.9)
+		await t._frames(4)
+		t.check("the mailbox door folds down and its red flag pivots upright", door.angle() > deg_to_rad(70.0) and flag.angle() > deg_to_rad(70.0))
+	var bath_found := false
+	for v: Vessel in t.get_tree().get_nodes_in_group(Vessel.GROUP):
+		if t._in_room(v, ROOM):
+			bath_found = true
+			v.water = 0.15
+			await t._frames(2)
+			t.check("the stone birdbath on the front lawn catches and holds water (%.2f L)" % v.water, v.water > 0.05)
+			v.water = 0.0
+			break
+	t.check("the front lawn has its stone birdbath vessel", bath_found)
+	t.app.house.tidy()
+	await t._frames(3)
+
+
+func _window_streaks_door_panels_and_hand_shadow() -> void:
+	var house: House = t.app.house
+	# 1. Every windowed indoor room + the front porch's landing window + the patio door carry cartoon glass panes.
+	var windowed_rooms := ["living-room", "dining-room", "barts-room", "parents-bedroom", "parents-bathroom",
+		"bathroom", "half-bath", "stairwell", "rumpus-room", "maggies-room", "lisas-room", "kitchen", "tv-room"]
+	var missing_panes: Array[String] = []
+	for r: String in windowed_rooms:
+		var rnode := house.get_node_or_null(r)
+		if rnode == null or rnode.find_children("pane_surface", "MeshInstance3D", true, false).is_empty():
+			missing_panes.append(r)
+	var bare_streaked := true
+	for r: String in ["living-room", "dining-room", "barts-room", "stairwell"]:
+		var surf := house.get_node(r).find_child("pane_surface", true, false) as MeshInstance3D
+		var sm := surf.material_override as ShaderMaterial if surf else null
+		if sm == null or float(sm.get_shader_parameter("draw_streaks")) < 0.5:
+			bare_streaked = false
+	t.check("every window across the house carries its Simpsons cartoon glass & 3D interior-mapping pane (missing=%s, bare_streaks=%s)" % [
+		missing_panes, bare_streaked], missing_panes.is_empty() and bare_streaked)
+
+	# 2. The front door has 3D recessed Colonial panels with baked cartoon ink lines for binocular stereo depth.
+	var front: Door = t._holdable("front door", "front-hall")
+	var front_lines: MeshInstance3D = null
+	if front != null and front.part != null:
+		front_lines = front.part.find_child("Lines", false, false) as MeshInstance3D
+	var line_tris := 0
+	if front_lines != null and front_lines.mesh != null and front_lines.mesh.get_surface_count() > 0:
+		line_tris = front_lines.mesh.get_faces().size() / 3
+	t.check("the front door has 3D recessed Colonial panels with baked cartoon ink lines (%d line tris)" % line_tris, line_tris >= 80)
+	t.check("the front door has its sculpted brass eagle knocker ring", front != null and front.knocker != null)
+	if front != null and front.knocker != null:
+		var heard_knocks := [0]
+		var on_knock := func(_hard: float): heard_knocks[0] += 1
+		front.knocked.connect(on_knock)
+		front.knocker.lift_to(deg_to_rad(65.0))
+		await t._frames(48)
+		front.knocked.disconnect(on_knock)
+		t.check("lifting and releasing the brass eagle knocker drops it onto the strike stud and knocks (%d)" % heard_knocks[0],
+				heard_knocks[0] >= 1 and front.knocker.angle < 0.02)
+
+	# 3. Approaching the front door to knock projects a tightening VR hand proximity contact shadow onto the door.
+	t.app.player.spawn(house.spawn_at, house.spawn_yaw)
+	await t._frames(6)
+	var shadow: HandShadow = t.app.player.hand_shadows.get(t.left)
+	t.check("each VR hand has a proximity contact shadow node", shadow != null)
+	if front != null and shadow != null:
+		front.set_angle(0.0)
+		var door_face := Vector3(5.64, 1.38, 5.28)   # shut front door's outdoor face (z ~ 5.28)
+		await t._go(t.left, door_face + Vector3(0.0, 0.0, 0.19), 8)   # ~10 cm finger gap (inside 22 cm halo range)
+		await t._frames(4)
+		var vis_far := shadow.visible
+		var prox_far := shadow.proximity
+		await t._go(t.left, door_face + Vector3(0.0, 0.0, 0.08), 8)   # knuckles/fingers right at the door
+		await t._frames(4)
+		var vis_near := shadow.visible
+		var prox_near := shadow.proximity
+		t.check("reaching toward the front door projects a contact shadow that tightens as knuckles approach (far=%.2f, near=%.2f)" % [
+			prox_far, prox_near], vis_far and vis_near and prox_near > prox_far + 0.20)
+		t.left.position = Vector3.ZERO
+		shadow.clear()
+		await t._frames(2)

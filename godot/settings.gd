@@ -12,6 +12,9 @@ const OPTIONS := [
 	 "names": ["60 deg/s", "90 deg/s", "120 deg/s", "180 deg/s"], "default": 1},
 	{"key": "speed", "group": "Getting around", "label": "Walk speed", "values": [1.0, 1.6, 2.2, 3.0],
 	 "names": ["Slow", "Normal", "Fast", "Very fast"], "default": 1},
+	# Grip latches portable items onto the hand while trigger holds temporarily; or classic hold-both / toggle-both.
+	{"key": "holding", "group": "Getting around", "label": "Holding", "values": ["grip_latch", "hold_both", "both_latch"],
+	 "names": ["Grip latches", "Hold both", "Both latch"], "default": 0},
 	# [silhouette growth per metre of distance, crease line width in pixels]
 	{"key": "ink", "group": "Look and sound", "label": "Outlines", "values": [[0.0, 0.0], [0.002, 1.5], [0.0035, 2.0], [0.005, 3.0]],
 	 "names": ["Off", "Thin", "Medium", "Thick"], "default": 2},
@@ -26,9 +29,15 @@ const OPTIONS := [
 	# How the TV's one speaker sounds (behaviours/tv.gd).
 	{"key": "tv_sound", "group": "Look and sound", "label": "TV speaker", "values": ["clear", "small", "old"],
 	 "names": ["Clear", "Small", "Old and tinny"], "default": 1},
+	# Cartoon time-of-day palettes & cel sky (decision L2): fixed presets, local clock, or 15-minute loop.
+	{"key": "time", "group": "The house", "label": "Time of day", "values": ["day", "twilight", "night", "local", "cycle"],
+	 "names": ["Day", "Twilight", "Night", "Local time", "15m cycle"], "default": 0},
 	# Every door in a doorway swings open, or shut again (lib/doorways.gd). Cupboards and closets stay as they are.
 	{"key": "doors", "group": "The house", "label": "Doors", "values": ["shut", "open"],
 	 "names": ["All shut", "All open"], "default": 0},
+	# Compact VR view-space performance HUD (Quest 3 video-capture safe) + rolling telemetry/spike log.
+	{"key": "perf_hud", "group": "The house", "label": "Dev stats", "values": ["off", "compact", "detailed"],
+	 "names": ["Off", "Compact", "Detailed"], "default": 0},
 ]
 const FLOOR_LIMIT := 1.5   # metres: a measured floor correction beyond this is treated as a mistake
 

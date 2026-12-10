@@ -43,6 +43,65 @@ def resolve_executable(key: str, path: str) -> str:
     return str(p)
 
 
+def check_environment() -> int:
+    """Read-only preflight doctor for local contributors (`python tools/setup.py --check`)."""
+    import subprocess
+    from config import GODOT, ROOT
+
+    settings = load_local()
+    problems = 0
+
+    def report(label: str, ok: bool, detail: str, required: bool = True) -> None:
+        nonlocal problems
+        tag = 'OK' if ok else ('MISSING' if required else 'OPTIONAL')
+        print(f'  [{tag:8s}] {label}: {detail}')
+        if not ok and required:
+            problems += 1
+
+    print('Springfield VR local build check:')
+    try:
+        import PIL  # noqa: F401
+        report('Pillow (Python)', True, 'installed')
+    except ModuleNotFoundError:
+        report('Pillow (Python)', False, 'run `python -m pip install pillow`')
+
+    try:
+        import numpy  # noqa: F401
+        report('numpy (Python)', True, 'installed (enables audio peak & piano tests)', required=False)
+    except ModuleNotFoundError:
+        report('numpy (Python)', False, 'not installed (audio peak tests will skip)', required=False)
+
+    blender_bin = settings.get('blender') or guess('blender', ['blender'])
+    report('Blender', bool(blender_bin and Path(blender_bin).is_file()), blender_bin or 'set in local.json via setup.py')
+
+    godot_bin = settings.get('godot') or guess('godot', ['godot', 'godot4'])
+    report('Godot 4.7', bool(godot_bin and Path(godot_bin).is_file()), godot_bin or 'optional; needed to run app/tests', required=False)
+
+    xr_ok = (GODOT / 'addons' / 'godot-xr-tools' / 'plugin.cfg').is_file() and (GODOT / 'addons' / 'godotopenxrvendors').is_dir()
+    report('Godot XR add-ons', xr_ok, 'installed' if xr_ok else 'run `python tools/get_addons.py`', required=False)
+
+    ffmpeg_bin = shutil.which('ffmpeg')
+    chroma_ok = False
+    if ffmpeg_bin:
+        mux = subprocess.run([ffmpeg_bin, '-hide_banner', '-muxers'], capture_output=True, text=True, errors='replace')
+        chroma_ok = 'chromaprint' in mux.stdout
+    report('ffmpeg + chromaprint', bool(ffmpeg_bin and chroma_ok),
+           f'{ffmpeg_bin} (chromaprint={"yes" if chroma_ok else "no"})' if ffmpeg_bin else 'optional; needed for media.py',
+           required=False)
+
+    adb_bin = settings.get('adb') or guess('adb', ['adb']) or str(Path(os.environ.get('LOCALAPPDATA', '')) / 'Android/Sdk/platform-tools/adb.exe')
+    report('adb (Quest deploy)', bool(adb_bin and Path(adb_bin).is_file()), adb_bin if (adb_bin and Path(adb_bin).is_file()) else 'optional; use `media.py --pc` on PC', required=False)
+
+    game_src = settings.get('game_source') or settings.get('house_fbx') or settings.get('game')
+    report('Game files (local.json)', bool(game_src and Path(game_src).exists()),
+           'configured in local.json' if (game_src and Path(game_src).exists()) else 'optional for validate/unit tests; needed for full room builds',
+           required=False)
+
+    built = (GODOT / 'generated' / 'house.json').is_file()
+    report('Generated rooms', built, 'godot/generated/house.json present' if built else 'run `python tools/build.py`', required=False)
+    return 1 if problems else 0
+
+
 def guess(key: str, names: list[str]) -> str:
     if key in ('blender', 'godot') and os.environ.get(key.upper()):
         return resolve_executable(key, os.environ[key.upper()])
@@ -123,10 +182,13 @@ def main() -> None:
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check', action='store_true', help='check local tools and print what is ready')
     parser.add_argument('--build-house', metavar='FOLDER-OR-ZIP')
     parser.add_argument('--blender')
     parser.add_argument('--godot')
     args = parser.parse_args()
+    if args.check:
+        sys.exit(check_environment())
     if args.build_house:
         try:
             sys.exit(build_house(args))

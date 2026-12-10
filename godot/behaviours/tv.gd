@@ -7,7 +7,9 @@
 #   "moving tv button left"   ON, a push button that stays in while the set is on
 #   "moving tv button right"  OFF
 #   "moving tv knob volume"   optional: a knob with "turns", for the volume. Clockwise is louder
-# The set faces east in its own frame (+x), and its knobs turn about that axis.
+# The set may face any of the four walls ("rot" 0, 90, 180 or 270 in the spec) and be any size: which way
+# is worked out from where the screen is on it, and how big from its width (the game's set is 0.9 m wide
+# in the TV room, where its readouts were measured). Its knobs turn about the way it faces.
 #
 # How it feels: buttons are pushed with a fingertip; a hand coming near them points its index finger by
 # itself. The knobs are shared Knobs (lib/interact/knob.gd), switched on in the spec: twist one and it
@@ -37,6 +39,7 @@ const STATIC_SECONDS := 0.35            # the moment of snow between channels
 const STATIC_FADE := 0.12               # seconds: it fades out over its end, rather than stopping dead
 const STATIC_VOLUME := -14.0            # dB
 const EPISODE := "(?i)S(\\d+)E(\\d+)(.*)\\.ogv$"
+const DEFAULT_EPISODES := "res://episodes"   # shown when you have no episodes of your own (public domain, see its CREDITS.md)
 const OFF_SECONDS := 0.7                # the picture collapsing
 const DETUNED := deg_to_rad(25.0)       # an antenna this far out of place: nothing but snow
 const CORD := 1.4                       # metres of power cord
@@ -59,6 +62,7 @@ const REMOTE_BUTTONS := [
 var app: Node
 var tv: Node3D
 var seasons := {}            # season number -> sorted file paths
+var using_defaults := false  # true when playing built-in res://episodes placeholders
 var season := 0
 var episode := 0
 var on := false
@@ -81,26 +85,48 @@ var plug: Carried            # null when the room has no outlet
 var plugged := true
 var socket: Vector3          # where the plug sits when it is in
 var cord_from: Vector3       # where the cord leaves the set
+var _cord_jack: Vector3      # the same point in the cabinet's own frame
 var cord := []               # the pieces of cord you see
 var _plug_clear := false
 var _cord_to := Vector3.INF
+var _cord_start := Vector3.INF
+var _cord_socket: Transform3D
+var _speaker_at: Vector3
+var _set_body: Carried
 var volume_knob: Knob        # null for a set without one
 var remote: RemoteControl    # null when the room has no "tv remote"
+var _is_portable := false    # true for compact tabletop portable CRT sets (< 0.38 m tall)
+var front := Vector3.RIGHT   # the way the screen faces, in the world: along x or z
+var _front_local := Vector3.RIGHT
+var set_scale := 1.0         # its size, as a share of the TV room's set
 
 
 func setup(prop: Node3D, main: Node) -> void:
 	app = main
 	tv = prop
-	assert(tv.global_basis.is_equal_approx(Basis.IDENTITY), "tv: the set must face east (rot 0) for now")
+	_set_body = prop.get_meta("carried") as Carried if prop.has_meta("carried") else null
+	if _set_body and (tv is MeshInstance3D and (tv as MeshInstance3D).mesh != null and (tv as MeshInstance3D).mesh.get_aabb().size.y >= 0.45):
+		_set_body.needs_two_hands = true
+	if tv is MeshInstance3D and (tv as MeshInstance3D).mesh != null:
+		_is_portable = (tv as MeshInstance3D).mesh.get_aabb().size.y < 0.38
 	screen = _part("tv screen")
+	var tube := screen.global_transform * (screen as MeshInstance3D).mesh.get_aabb()
+	var cabinet := tv.global_transform * (tv as MeshInstance3D).mesh.get_aabb()
+	var thin := 0 if tube.size.x < tube.size.z else 2   # the screen is a thin sheet on the front of the cabinet
+	front = Vector3.ZERO
+	front[thin] = signf(tube.get_center()[thin] - cabinet.get_center()[thin])
+	_front_local = (tv.global_basis.inverse() * front).normalized()
+	set_scale = cabinet.size[2 - thin] / 0.9
 	for which: Array in [["season", "moving tv knob top"], ["episode", "moving tv knob bottom"]]:
 		var knob: Knob = _part(which[1]).find_children("*", "Knob", false, false)[0]
+		knob.priority = 1
 		knob.turned.connect(_knob_turned.bind(which[0]))
 	on_button = PushButton.on(_part("moving tv button left"))
 	off_button = PushButton.on(_part("moving tv button right"))
 	var volume := tv.find_child("moving tv knob volume", true, false)
 	if volume:
 		volume_knob = volume.find_children("*", "Knob", false, false)[0]
+		volume_knob.priority = 1
 		volume_knob.turned.connect(func(_way: int): _volume())
 	on_button.pressed.connect(func(_hand):   # ON while off, or OFF while on; other presses do nothing
 		if not on:
@@ -109,12 +135,20 @@ func setup(prop: Node3D, main: Node) -> void:
 		if on:
 			_power())
 	_scan(Media.folder("episodes"))
+	if seasons.is_empty():
+		_scan(DEFAULT_EPISODES)
+		using_defaults = not seasons.is_empty()
 	for part_name in ["moving tv antenna south", "moving tv antenna north"]:
 		var part := tv.find_child(part_name, true, false)
 		if part:
-			antennas.append(part.find_children("*", "Hinge", false, false)[0])
+			var antenna: Hinge = part.find_children("*", "Hinge", false, false)[0]
+			antenna.priority = 1
+			antennas.append(antenna)
+			if _set_body:
+				antenna.mount_on(_set_body.body)
 	# The speaker grille is under the knobs.
-	feed = SpeakerFeed.new("TV", [_part("moving tv knob bottom").global_position + Vector3(0, -0.17, 0)], 1.5)
+	_speaker_at = tv.to_local(_part("moving tv knob bottom").global_position) + Vector3(0, -0.06 if _is_portable else -0.17 * set_scale, 0)
+	feed = SpeakerFeed.new("TV", [tv.to_global(_speaker_at)], 1.5)
 	add_child(feed)
 	video = VideoStreamPlayer.new()
 	video.bus = feed.bus
@@ -149,11 +183,19 @@ func _part(part_name: String) -> Node3D:
 
 
 func _scan(folder: String) -> void:
-	if not DirAccess.dir_exists_absolute(folder):
-		Media.detail("TV no episodes folder at " + folder)
-		return
+	var files: Array = []
+	if folder.begins_with("res://"):
+		# In an exported APK, built-in episodes are packed resources listed via ResourceLoader.
+		files = Array(ResourceLoader.list_directory(folder)) if ResourceLoader.exists(folder) or DirAccess.dir_exists_absolute(folder) else []
+		if files.is_empty() and DirAccess.dir_exists_absolute(folder):
+			files = Array(DirAccess.get_files_at(folder))
+	else:
+		if not DirAccess.dir_exists_absolute(folder):
+			Media.detail("TV no episodes folder at " + folder)
+			return
+		files = Array(DirAccess.get_files_at(folder))
 	var pattern := RegEx.create_from_string(EPISODE)
-	for f in DirAccess.get_files_at(folder):
+	for f: String in files:
 		var m := pattern.search(f)
 		if m:
 			var s := int(m.get_string(1))
@@ -162,7 +204,7 @@ func _scan(folder: String) -> void:
 			seasons[s].append(folder + "/" + f)
 	for s in seasons:
 		seasons[s].sort()
-	var count: int = seasons.values().reduce(func(n, files): return n + files.size(), 0)
+	var count: int = seasons.values().reduce(func(n, list): return n + list.size(), 0)
 	Media.detail("TV found %d episodes in %d seasons in %s" % [count, seasons.size(), folder])
 
 
@@ -170,11 +212,15 @@ func _scan(folder: String) -> void:
 # smooth raised rim covers that join, like the mask around a real tube: a dark band with an ink line
 # along its inner edge. Sizes are shares of the tube's own width and height.
 func _rim() -> void:
-	var tube := (screen as MeshInstance3D).mesh.get_aabb()   # the tube faces +x; its edge is its lowest x
+	var tube := (screen as MeshInstance3D).mesh.get_aabb()   # the tube bulges the way the set faces; its edge is its back
 	var mid := tube.get_center()
-	var half := Vector2(tube.size.z, tube.size.y) / 2.0
+	var thin := 0 if absf(_front_local.x) > absf(_front_local.z) else 2
+	var across := 2 - thin
+	var half := Vector2(tube.size[across], tube.size.y) / 2.0
+	var back := tube.position[thin] if _front_local[thin] > 0.0 else tube.end[thin]
 	# inner edge (across, up), outer edge (across, up), how far in front of the tube's edge, colour
-	for band in [[Vector2(0.954, 0.935), Vector2(1.07, 1.10), 0.013, Color(0.3, 0.17, 0.36)],
+	var outer_mask_col := Color(0.19, 0.22, 0.25) if _is_portable else Color(0.3, 0.17, 0.36)
+	for band in [[Vector2(0.954, 0.935), Vector2(1.07, 1.10), 0.013, outer_mask_col],
 			[Vector2(0.936, 0.91), Vector2(0.96, 0.943), 0.014, Color(0.10, 0.063, 0.063)]]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
@@ -183,7 +229,10 @@ func _rim() -> void:
 			var round_box := Vector2(signf(cos(t)) * pow(absf(cos(t)), 0.4), signf(sin(t)) * pow(absf(sin(t)), 0.4))
 			for edge: Vector2 in [band[0], band[1]]:
 				var p := round_box * half * edge
-				st.add_vertex(Vector3(tube.position.x + band[2], mid.y + p.y, mid.z + p.x))
+				var at := Vector3(0, mid.y + p.y, 0)
+				at[thin] = back + signf(_front_local[thin]) * band[2] * set_scale
+				at[across] = mid[across] + p.x
+				st.add_vertex(at)
 		var ring := MeshInstance3D.new()
 		ring.mesh = st.commit()
 		var paint := StandardMaterial3D.new()
@@ -212,6 +261,7 @@ func _power() -> void:
 	if not on:
 		_switch_off()
 		return
+	app.house.set_glow(get_meta("room", null), "tv", Color(0.14, 0.20, 0.32))
 	off_left = 0.0
 	video.stop()
 	video.paused = false
@@ -225,6 +275,7 @@ func _power() -> void:
 
 # The picture stands still and collapses; _process finishes the job.
 func _switch_off() -> void:
+	app.house.set_glow(get_meta("room", null), "tv", Color.BLACK)
 	video.paused = true
 	static_left = 0.0
 	off_left = OFF_SECONDS
@@ -266,15 +317,28 @@ func _say(top: String, bottom: String) -> void:
 
 
 func _start_episode() -> void:
-	var stream := VideoStreamTheora.new()
-	stream.file = seasons[season][episode]
+	if not seasons.has(season) or episode < 0 or episode >= seasons[season].size():
+		return
+	var path: String = seasons[season][episode]
+	var stream: VideoStream = null
+	if path.begins_with("res://"):
+		stream = load(path) as VideoStream
+	if stream == null:
+		var theora := VideoStreamTheora.new()
+		theora.file = path
+		stream = theora
 	video.stream = stream
 	video.play()
-	if video.get_stream_length() > SKIP_INTRO * 2.0 or video.get_stream_length() == 0.0:
+	# Full 22-minute user episodes (> 5 MB) start past the 90 s opening titles; short test/default clips start at 0.
+	var is_full_episode := not using_defaults and not path.begins_with("res://") and FileAccess.file_exists(path) and FileAccess.get_file_as_bytes(path) != null
+	if not using_defaults and not path.begins_with("res://"):
+		var fa := FileAccess.open(path, FileAccess.READ)
+		is_full_episode = fa != null and fa.get_length() > 5_000_000
+	if is_full_episode and (video.get_stream_length() > SKIP_INTRO * 2.0 or video.get_stream_length() == 0.0):
 		video.stream_position = SKIP_INTRO
 	picture.set_shader_parameter("tex", video.get_video_texture())
 	picture.set_shader_parameter("mode", 1)
-	Media.detail("TV playing %s" % stream.file.get_file())
+	Media.detail("TV playing %s" % path.get_file())
 
 
 # ---------- knobs ----------
@@ -314,7 +378,17 @@ func _process(dt: float) -> void:
 		hiss.playing = hissing
 	_menu_choices()
 	_plug_and_cord()
+	var speaker := tv.to_global(_speaker_at)
+	feed.outs[0].global_position = speaker
+	click.global_position = speaker
+	chunk.global_position = speaker
+	hiss.global_position = speaker
 	on_button.stays = on
+
+
+func _physics_process(_dt: float) -> void:
+	for antenna in antennas:
+		antenna.sync_mount()
 
 
 # ---------- volume and the remote ----------
@@ -383,13 +457,24 @@ func _menu_choices() -> void:
 
 # Two lines on the dark strips of the box that sits on the set: the season, and the episode.
 func _readouts() -> void:
+	var facing := Basis(Vector3.UP, atan2(-_front_local.z, _front_local.x))   # from the east, where they were measured, to the way this set faces
+	if _is_portable:
+		var box := (tv as MeshInstance3D).mesh.get_aabb()
+		var top_y := box.end.y + 0.002
+		var depth_half := absf(_front_local.dot(box.size)) * 0.5
+		for strip in [[top_y + 0.020, 0.015, depth_half - 0.02, 0.12], [top_y + 0.004, 0.015, depth_half - 0.02, 0.12]]:
+			var line := Readout.new(Vector2(strip[3], strip[1]), 12)
+			tv.add_child(line)
+			line.transform = Transform3D(facing, Vector3(box.get_center().x, 0.0, box.get_center().z)) * Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(strip[2], strip[0], 0.0))
+			lines.append(line)
+		return
 	# Measured on the game's set, in its own frame: the box's front is turned a little to the south.
 	# The upper strip is a window set 1 cm into the box; the lower one is the face of a raised block. Each
 	# readout lies on that surface itself (0.4 mm proud, so the two don't flicker), not in front of it.
 	for strip in [[0.74875, 0.0251, 0.1658, 0.1915], [0.7071, 0.0296, 0.184, 0.19]]:   # height of its middle, how tall, how far forward, how wide
-		var line := Readout.new(Vector2(strip[3], strip[1]), 12)
-		add_child(line)
-		line.global_transform = tv.global_transform * Transform3D(Basis(Vector3.UP, PI / 2.0 - 0.077), Vector3(strip[2], strip[0], 0.182))
+		var line := Readout.new(Vector2(strip[3], strip[1]) * set_scale, 12)
+		tv.add_child(line)
+		line.transform = Transform3D(facing, Vector3.ZERO) * Transform3D(Basis(Vector3.UP, PI / 2.0 - 0.077), Vector3(strip[2], strip[0], 0.182) * set_scale)
 		lines.append(line)
 
 
@@ -411,8 +496,14 @@ func _cord() -> void:
 	if out.dot(tv.global_transform * (tv as MeshInstance3D).mesh.get_aabb().get_center() - plate.get_center()) < 0.0:
 		out = -out
 	socket = plate.get_center() + out * (plate.size[plate.size.min_axis_index()] + PLUG.x) / 2.0 + Vector3(0, 0.02, 0)
-	var set_box := tv.global_transform * (tv as MeshInstance3D).mesh.get_aabb()
-	cord_from = Vector3(set_box.position.x + 0.05, 0.25, clampf(socket.z, set_box.position.z + 0.05, set_box.end.z - 0.05))
+	var set_box := (tv as MeshInstance3D).mesh.get_aabb()
+	var socket_local := tv.to_local(socket)
+	var across := 2 if absf(_front_local.x) > absf(_front_local.z) else 0   # out of the back of the set, low down, as near the outlet as its width allows
+	_cord_jack = set_box.get_center() - _front_local * (absf(_front_local.dot(set_box.size)) / 2.0 - 0.022)
+	_cord_jack.y = set_box.position.y + minf(0.22 * set_scale, set_box.size.y * 0.32)
+	var margin := minf(0.12 * set_scale, set_box.size[across] * 0.25)
+	_cord_jack[across] = clampf(socket_local[across], set_box.position[across] + margin, set_box.end[across] - margin)
+	cord_from = tv.to_global(_cord_jack)
 
 	var body := RigidBody3D.new()
 	body.name = "tv plug"
@@ -427,8 +518,10 @@ func _cord() -> void:
 	look.material_override = _cord_paint()
 	body.add_child(look)
 	add_child(body)
-	body.global_transform = Transform3D(Basis(Quaternion(Vector3.RIGHT, out)), socket)
+	_cord_socket = Transform3D(Basis(Quaternion(Vector3.RIGHT, out)), socket)
+	body.global_transform = _cord_socket
 	plug = Carried.new()
+	plug.kind = Matter.KINDS.rubber
 	plug.box = AABB(-PLUG / 2.0, PLUG)
 	body.add_child(plug)
 	plug.taken.connect(func(_c: XRController3D): _unplug())
@@ -450,8 +543,9 @@ func _cord() -> void:
 
 func _cord_paint() -> StandardMaterial3D:
 	var paint := StandardMaterial3D.new()
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.albedo_color = Color(0.16, 0.1, 0.2)
+	paint.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	paint.roughness = 1.0
+	paint.albedo_color = Color(0.22, 0.16, 0.26)
 	return paint
 
 
@@ -469,35 +563,46 @@ func _unplug() -> void:
 func _plug_and_cord() -> void:
 	if plug == null:
 		return
+	cord_from = tv.to_global(_cord_jack)
+	var start := cord_from
 	var at := plug.body.global_position
-	# The cord is only so long: at its end the plug is pulled out of your hand.
-	var pull := at - cord_from
+	var pull := at - start
 	if pull.length() > CORD:
 		if plug.holder:
 			app.grabber.release(plug.holder)
-		at = cord_from + pull.normalized() * CORD
+		if plugged:
+			_unplug()
+			plug.body.freeze = false
+			_plug_clear = true
+		var along := pull.normalized()
+		at = start + along * CORD
 		plug.body.global_position = at
-		plug.body.linear_velocity -= pull.normalized() * maxf(plug.body.linear_velocity.dot(pull.normalized()), 0.0)
+		plug.body.linear_velocity -= along * maxf(plug.body.linear_velocity.dot(along), 0.0)
 	var away := at.distance_to(socket)
 	if not plugged and away > PLUG_CLEAR:
 		_plug_clear = true
-	elif not plugged and _plug_clear and away < PLUG_IN:
+	elif not plugged and _plug_clear and away < PLUG_IN and start.distance_to(socket) < CORD - PLUG_IN:
 		if plug.holder:
 			Hands.buzz(plug.holder, 0.8, 0.08)
 			app.grabber.release(plug.holder)
 		plug.tidy()
+		plug.body.global_transform = _cord_socket
+		at = socket
 		plugged = true
 		click.play()
 		print("TV plugged in")
-	if at.is_equal_approx(_cord_to):
+	# The cable leaves the rear of the set and joins the outer face of the plug.
+	at += plug.body.global_basis.x * (PLUG.x * 0.49)
+	if at.is_equal_approx(_cord_to) and start.is_equal_approx(_cord_start):
 		return
 	_cord_to = at
+	_cord_start = start
 	# The cord hangs in a curve between the set and the plug: the more slack, the deeper.
-	var sag := sqrt(maxf(CORD * CORD - pull.length_squared(), 0.0)) * 0.5
+	var sag := sqrt(maxf(CORD * CORD - start.distance_squared_to(at), 0.0)) * 0.5
 	var points := []
 	for i in CORD_BITS + 1:
 		var t := float(i) / CORD_BITS
-		var p := cord_from.lerp(at, t) - Vector3(0, sag * 4.0 * t * (1.0 - t), 0)
+		var p := start.lerp(at, t) - Vector3(0, sag * 4.0 * t * (1.0 - t), 0)
 		p.y = maxf(p.y, 0.012)   # it lies on the floor
 		points.append(p)
 	for i in CORD_BITS:
@@ -507,9 +612,31 @@ func _plug_and_cord() -> void:
 		cord[i].global_transform = Transform3D(Basis(Quaternion(Vector3.UP, along.normalized())).scaled_local(Vector3(1, along.length(), 1)), (points[i] + points[i + 1]) / 2.0)
 
 
-func tidy() -> void:   # the plug has gone home with everything else, and the volume is back where it was
-	plugged = true
+# Shot from across the room (Homer's revolver!) or struck hard: switches the set on, or steps the channel.
+func hit(_by: Node3D, _at: Vector3, speed: float) -> void:
+	if speed < 8.0 or not plugged:
+		return
+	if not on:
+		_power()
+	elif not seasons.is_empty():
+		chunk.play()
+		_step("episode", 1)
+
+
+func tidy() -> void:   # the plug has gone home with everything else, the volume is back, and the set switches off
+	plugged = plug == null or tv.to_global(_cord_jack).distance_to(socket) < CORD
 	_plug_clear = false
 	if volume_knob:
 		volume_knob.turn_to(0.0)
 		_volume()
+	var want_on := plugged and FileAccess.file_exists(Media.folder("episodes") + "/autostart")
+	if on and not want_on:
+		on = false
+		_switch_off()
+		off_left = 0.0
+		video.stop()
+		video.paused = false
+		picture.set_shader_parameter("mode", 0)
+		picture.set_shader_parameter("collapse", 0.0)
+	elif not on and want_on:
+		_power()

@@ -14,5 +14,352 @@
     "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_revolver.py",
     "licence": "CC0-1.0",
     "notes": "Drawn from sizes by tools/blender/make_revolver.py: a small cartoon revolver lying on its side, 86 faces."
+  },
+  "saxophone": {
+    "file": "saxophone.glb",
+    "title": "Alto saxophone",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Swept tubular alto saxophone with flared bell, curved gooseneck, ebonite mouthpiece and pearl key cups, built by tools/blender/make_hero_models.py."
+  },
+  "rubber_duck": {
+    "file": "rubber_duck.glb",
+    "title": "Cartoon rubber duck",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Smooth sculpted cartoon rubber duck with contoured orange bill, wings and eyes, built by tools/blender/make_hero_models.py."
+  },
+  "mug": {
+    "file": "mug.glb",
+    "title": "Ceramic mug",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "notes": "Hollow thick-walled ceramic mug with swept C-handle, built by tools/blender/make_hero_models.py."
+  },
+  "bowl": {
+    "file": "bowl.glb",
+    "title": "Ceramic bowl",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "notes": "Hollow lathed cereal and soup bowl with foot ring, built by tools/blender/make_hero_models.py."
+  },
+  "sheet_music": {
+    "file": "sheet_music.glb",
+    "title": "Open piano sheet music folio",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Two-page hardbound cream music folio with raised vector staves, barlines, clefs and public-domain minuet notation, built by tools/blender/make_hero_models.py."
+  },
+  "wrench": {
+    "file": "wrench.glb",
+    "title": "Forged combination spanner",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Chrome combination spanner with 15-degree angled open jaw, recessed I-beam grip panel and 12-point box ring, built by tools/blender/make_hero_models.py."
+  },
+  "spirit_level": {
+    "file": "spirit_level.glb",
+    "title": "Carpenter's I-beam spirit level",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Yellow and brushed-aluminium I-beam carpenter's level with rubber end caps, hang holes and three framed vial windows, built by tools/blender/make_hero_models.py."
+  },
+  "tape_measure": {
+    "file": "tape_measure.glb",
+    "title": "Locking contractor tape measure",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Rounded D-profile yellow and black rubberized tape measure housing with steel belt clip, hang loop and mouth slot, built by tools/blender/make_hero_models.py."
+  },
+  "trash_can": {
+    "file": "trash_can.glb",
+    "title": "Corrugated galvanized steel trash can",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Hollow corrugated galvanized-steel garage trash can with rolled rim and dual U-loop side handles, built by tools/blender/make_hero_models.py."
+  },
+  "lighter_fluid": {
+    "file": "lighter_fluid.glb",
+    "title": "Squeezable charcoal lighter fluid bottle",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Smooth pillowed yellow and crimson squeeze bottle with ergonomic waist, sculpted 3D cartoon flame emblem, side fluid-level sight strip, ribbed white screw cap and red-tipped squirt spout, built by tools/blender/make_hero_models.py."
+  },
+  "grill_lighter": {
+    "file": "grill_lighter.glb",
+    "title": "Handheld piezo BBQ and fireplace lighter",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Contoured cherry-red ergonomic wand lighter with swept D-shaped trigger guard, squeeze trigger, top latch switch, rear hang loop, amber fuel window and brushed steel wand with vented nozzle shroud, built by tools/blender/make_hero_models.py."
+  },
+  "saucepan": {
+    "file": "saucepan.glb",
+    "title": "Stainless-steel kitchen saucepan",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Hollow lathed stainless-steel saucepan with long handle, built by tools/blender/make_hero_models.py."
+  },
+  "dishwasher": {
+    "file": "dishwasher.glb",
+    "title": "Under-counter dishwasher",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_kitchen_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "A hollow steel tub in a cabinet, a fold-down door with a bar handle, a control strip with a button, a spray arm and two wire racks, each its own loose piece. Drawn from sizes by tools/blender/make_kitchen_models.py."
+  },
+  "oven": {
+    "file": "oven.glb",
+    "title": "Oven cavity with racks",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_kitchen_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "The inside of an oven: a hollow enamel cavity open at the front, runners, a heating element and two wire racks, each its own loose piece. Drawn from sizes by tools/blender/make_kitchen_models.py."
+  },
+  "hand_saw": {
+    "file": "hand_saw.glb",
+    "title": "Carpenter's hand saw",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "A steel blade with forty real teeth cut into its edge, both faces, and a closed wooden handle with a grip hole right through it and three brass rivets. Every part is a closed solid. Built by build_hand_saw in tools/blender/make_hero_models.py."
+  },
+  "soap_bar": {
+    "file": "soap_bar.glb",
+    "title": "Molded oval bar of bath soap",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Smooth rounded pink bath soap bar, built by tools/blender/make_hero_models.py."
+  },
+  "wall_box": {
+    "file": "wall_box.glb",
+    "title": "Beveled rectangular wall mounting block",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "notes": "Closed beveled block for wall rails, chime housings and doorbell plates, built by tools/blender/make_cleanroom_models.py."
+  },
+  "wood_pole": {
+    "file": "wood_pole.glb",
+    "title": "Round wooden dowel and handle pole",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "notes": "Closed cylindrical pole for broom/mop handles and wall mounting roses, built by tools/blender/make_cleanroom_models.py."
+  },
+  "round_plate": {
+    "file": "round_plate.glb",
+    "title": "Circular brass wall mounting plate",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Beveled round brass mounting disc, built by tools/blender/make_cleanroom_models.py."
+  },
+  "light_switch": {
+    "file": "light_switch.glb",
+    "title": "Ivory toggle wall light switch",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Beveled ivory wall switch plate with toggle lever and mounting screws, built by tools/blender/make_cleanroom_models.py."
+  },
+  "wall_outlet": {
+    "file": "wall_outlet.glb",
+    "title": "Ivory duplex electrical wall outlet",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Duplex ivory electrical receptacle plate with twin grounded sockets, built by tools/blender/make_cleanroom_models.py."
+  },
+  "ceiling_dome": {
+    "file": "ceiling_dome.glb",
+    "title": "Flush-mount frosted glass ceiling light",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Frosted glass dome ceiling fixture with brass collar and finial nut, built by tools/blender/make_cleanroom_models.py."
+  },
+  "air_vent": {
+    "file": "air_vent.glb",
+    "title": "Louvered metal wall air vent",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Painted steel return air grille with angled louvers and side mounting screws, built by tools/blender/make_cleanroom_models.py."
+  },
+  "hall_side_table": {
+    "file": "hall_side_table.glb",
+    "title": "Four-legged wooden hall side table",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Wooden hall end table with beveled top, apron and lower stretcher shelf, built by tools/blender/make_cleanroom_models.py."
+  },
+  "toilet_bowl": {
+    "file": "toilet_bowl.glb",
+    "title": "Porcelain oval toilet bowl",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Tapered oval porcelain toilet bowl shell, built by tools/blender/make_cleanroom_models.py."
+  },
+  "sink_pedestal": {
+    "file": "sink_pedestal.glb",
+    "title": "Flared porcelain bathroom sink pedestal",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Flared porcelain column base for pedestal washbasins, built by tools/blender/make_cleanroom_models.py."
+  },
+  "tp_holder": {
+    "file": "tp_holder.glb",
+    "title": "Wall-mounted toilet-paper holder and roll",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Chrome wall bracket with separate inner toilet-paper roll mesh, built by tools/blender/make_cleanroom_models.py."
+  },
+  "floor_lamp": {
+    "file": "floor_lamp.glb",
+    "title": "Gooseneck arch floor lamp",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Weighted iron gooseneck floor lamp with separate bell shade piece, built by tools/blender/make_cleanroom_models.py."
+  },
+  "window_curtains": {
+    "file": "window_curtains.glb",
+    "title": "Framed double-sash window with curtains",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Wooden window frame, mullion bars, curtain rod with finials and two separate pleated yellow curtains, built by tools/blender/make_cleanroom_models.py."
+  },
+  "barbecue": {
+    "file": "barbecue.glb",
+    "title": "Crimson kettle charcoal barbecue grill and domed lid",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Hollow crimson-red hemispherical kettle grill with rolled chrome rim, wooden side handles, tripod steel legs, whitewall rear wheels, triangular wire rack, aluminum ash-catcher saucer and separate domed lid with daisy-wheel damper vent and wooden arch handle, built by tools/blender/make_hero_models.py."
+  },
+  "beanbag_chair": {
+    "file": "beanbag_chair.glb",
+    "title": "Plump burnt-orange beanbag lounge chair",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_rumpus_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Pear-shaped burnt-orange beanbag chair with sunken seat bowl, puffed horseshoe backrest, six-panel radial seam folds and top tuft button, built by tools/blender/make_rumpus_models.py."
+  },
+  "clown_bop_bag": {
+    "file": "clown_bop_bag.glb",
+    "title": "Weighted roly-poly inflatable carnival clown bop-bag",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_rumpus_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Clean-room weighted roly-poly clown punching bag with lime hemisphere base, lilac shirt, white gloved hands, blue bow tie, cheerful painted face, red bulb nose, teal side hair tufts and orange party cap, built by tools/blender/make_rumpus_models.py."
+  },
+  "portable_tv": {
+    "file": "portable_tv.glb",
+    "title": "1980s tabletop portable CRT television with coat-hanger antenna",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_rumpus_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Compact cool blue-grey portable CRT television with separate curved 4:3 screen, tuning and volume knobs, ON/OFF push buttons and crooked bent wire coat-hanger antenna, built by tools/blender/make_rumpus_models.py."
+  },
+  "rumpus_table": {
+    "file": "rumpus_table.glb",
+    "title": "Molded orange plastic rumpus play and TV table",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_rumpus_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Smooth rounded-corner molded orange plastic table with curved apron skirt and four splayed tapered legs, built by tools/blender/make_rumpus_models.py."
+  },
+  "reflex_bag": {
+    "file": "reflex_bag.glb",
+    "title": "Floor-standing spring-pole reflex punching speed-ball",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_rumpus_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Weighted round floor base with separate coiled steel spring, slender pole stem and crimson pear-shaped reflex punching ball, built by tools/blender/make_rumpus_models.py."
+  },
+  "toy_phone": {
+    "file": "toy_phone.glb",
+    "title": "Bubblegum-pink retro desk and floor telephone",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_rumpus_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Rounded trapezoid pink telephone with chrome cradle plungers, separate sloped mint-grey keypad faceplate and separate pink bone-shaped handset, built by tools/blender/make_rumpus_models.py."
+  },
+  "soda_can": {
+    "file": "soda_can.glb",
+    "title": "Crimson pop-top aluminum beverage can",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_rumpus_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Crimson-red and white-striped 355 ml aluminum beverage can with necked-in brushed-silver lid, scored aperture and 3D pull-ring tab, built by tools/blender/make_rumpus_models.py."
+  },
+  "smoke_detector": {
+    "file": "smoke_detector.glb",
+    "title": "Round cream-tan ceiling and wall smoke alarm",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_rumpus_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Domed round smoke alarm with radial vent slots, raised test push-button and red status LED, built by tools/blender/make_rumpus_models.py."
+  },
+  "wall_register": {
+    "file": "wall_register.glb",
+    "title": "Wide rectangular louvered HVAC wall return register",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_rumpus_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Wide pale-grey beveled steel return-air wall register grille with fourteen angled vertical louvers and dark duct backing, built by tools/blender/make_rumpus_models.py."
   }
 }

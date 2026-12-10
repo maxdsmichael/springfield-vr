@@ -217,6 +217,12 @@ func _pacifier(t: Node) -> void:
 	await t._go(t.left, at)
 	await t._grip(t.left, true)
 	t.check("squeezed in the hand, it squeaks", dummy.holder == t.left and squeaky.squeaks == before + 1)
+	# Lifting Maggie's pacifier to the player's mouth triggers her rhythmic double-suck!
+	var mouth_pt: Vector3 = t.app.head.global_transform * squeaky.MOUTH
+	await t._go(t.left, t.left.global_position + (mouth_pt - (dummy.body.global_transform * dummy.box.get_center())), 16)
+	await t._frames(40)
+	t.check("brought to the mouth, Maggie's pacifier sucks rhythmically (%d mouth sucks)" % squeaky.mouth_sucks,
+			squeaky.mouth_sucks >= 2)
 	await t._go(t.left, at + Vector3(0.6, 0.2, 0), 30)
 	before = squeaky.squeaks
 	await t._grip(t.left, false)

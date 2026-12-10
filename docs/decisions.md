@@ -7,14 +7,15 @@ Choices the project has made, one line each, newest at the bottom of each sectio
 - D1. **Specs are the source of truth.** Each room is one spec file. Scripts rebuild it; nobody hand-edits generated output.
 - D2. **New shell, game props.** Walls, floors, openings and trim are built fresh at real human sizes. Furniture and objects come from the game, each resized on its own.
 - D3. **A sheet before a room.** A room is designed in a one-page sheet (size, openings, layout, props, interactions, references) before it's built.
-- D4. **Regression checks on every build:** real-world size ranges per room, and fixed-camera shots compared with the approved set. Shots are clay renders with no game textures, so they can be committed.
+- D4. **Regression checks on every build:** real-world size ranges per room, and fixed-camera shots compared with the approved set. Shots are clay renders with no game textures, so they can be committed. (A floor's own picture, drawn by one of our scripts, does show: the rumpus room's carpet, 2026-12-10.)
 - D5. **Every prop is its own named object with a tag** (fixed, opens, grabbable) from the start, even before it does anything.
 - D6. **Layout canon:** Josh Weinstein's staff floor plan for which rooms go where. Sizes come from real-world references, since that plan isn't to scale.
-- D7. **First complete house:** every room on that plan on both floors, including the rumpus room (the classic pink version) and the kitchen hallway, plus the garage, the basement (stairs at the end of the kitchen hallway) and a downstairs half bath.
+- D7. **First complete house:** every room on that plan on both floors, including the rumpus room (the TV den, the version the show draws most, with the punching bag kept in a corner; 2026-12-10, replacing "the classic pink version") and the kitchen hallway, plus the garage, the basement (stairs at the end of the kitchen hallway) and a downstairs half bath.
 - D8. **Order:** the house, then the back and front yards, then the rest of Springfield.
 - D9. **Ideas before PRs.** Rooms and easter eggs start as an issue and get a yes first. Accepted easter eggs are listed in their room's sheet, a few per room, each found by doing something ordinary.
 - D10. **People can place things by hand, and the spec is still the truth.** Things moved in Blender are read back into the spec by `tools/pull.py` ([placing-by-hand.md](placing-by-hand.md)). The `.blend` is never the source: it holds game files, and nobody can review it. D1 stands.
 - D11. **Solid things can't pass through each other, and the build says so.** Every loose thing is tried against everything else in its room, where it lies and where its drawer carries it. A build with one thing through another fails and names both. Nobody fixes these by eye. Drawer bays are real hollows in their cupboard for the same reason.
+- D12. **No GitHub Actions or cloud CI.** All checks, builds and tests run locally (`tools/validate.py`, `unittest`, `tools/test_godot.py`, `tools/build.py`). Why: avoid hosted runner quotas, billing limits and paid CI tiers. (2026-12-08)
 
 ## Look
 
@@ -31,6 +32,7 @@ Choices the project has made, one line each, newest at the bottom of each sectio
 - R6. **Hands take hold of what they grab.** On a knob, a lid or a record, the hand you see locks onto the part where it was and moves with it until you let go.
 - R7. **Stairs are the one place the app moves you up and down.** Push the stick at a flight and your view glides up a smooth slope over the steps, at walking speed, with no jolt at each step and no teleport. Everywhere else R3 holds: furniture never lifts you. (2026-12-06. This narrows R3; it does not replace it.)
 - R8. **Sitting on a couch is the other place the app lowers you.** Squeeze a hand on a seat cushion and the view fades to black, then back with you sitting there: eyes 1.15 m over the floor, facing the room's TV. It is the same whether you really sit or stand, because you can't walk into a couch to sit down. It is measured as you sit, and again if you then sit down or get up for real and your head stays at its new height for 1.5 s (a fade). The stick or a step away in your real room stands you up again, with a fade, in front of the couch. Why: a showcase ends on the couch with the TV on, and walking into the couch box was impossible. (2026-12-07. This narrows R3 as R7 does; it does not replace it.)
+- R9. **Fixed handholds let tracked hands move the body.** This adds an exception to R7 while you grip a climbing board. Pull down to rise, let go to fall. The body stays solid, movement speed is capped, and letting go adds no throw.
 
 ## Interactions
 

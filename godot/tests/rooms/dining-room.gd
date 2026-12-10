@@ -206,6 +206,13 @@ func _candlestick(t: Node) -> void:
 	await t._frames(60)
 	t.check("set down again, it stands on the table", absf(stick.body.global_position.y - home_y) < 0.03 and stick.body.global_basis.y.angle_to(Vector3.UP) < 0.2)
 	await t._go(t.left, t.left.global_position + Vector3(0, 0.5, 0))
+	var south_candle: Node = t._behaviour("candlestick (dining candlestick south)")
+	var north_candle: Node = t._behaviour("candlestick (dining candlestick north)")
+	t.check("both dining-room candlesticks have lightable taper wicks", south_candle != null and north_candle != null)
+	if south_candle:
+		south_candle.set_lit(true)
+		t.check("lit, the dining candlestick exposes its flame to Fire.GROUP", south_candle.lit and south_candle.flame_points().size() == 1)
+		south_candle.tidy()
 
 
 # The chandelier: a hand batting it sets it swinging, with a jingle, and so does a candlestick thrown at

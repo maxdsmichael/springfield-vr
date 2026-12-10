@@ -1,20 +1,18 @@
-# Something that holds water: a cup, a sink's basin.
+# Something that holds liquid: a cup, a bottle, a sink's basin, a bath.
 #
-# Water that falls into its mouth fills it (lib/water.gd). You see the water's surface rise. Tip it,
-# and what it can no longer hold runs out at the lowest point of its rim, as a stream of its own:
-# into the sink, another cup, or onto the floor. One that `drains` (a basin) empties by itself.
-#
-# A room spec makes one by giving a prop or a part a "vessel" (docs/room-spec.md); a tap's basins are
-# made by behaviours/tap.gd. Its own frame: the middle of its bottom, with +y toward its mouth.
-#
-# Not a simulation: the water is a flat disc that stays level, and a number of litres.
+# Liquid that falls into its mouth fills it (lib/water.gd) and blends its colour (clear tap water,
+# golden malt beer, dark roast coffee). Expanding cel rings radiate outward from the exact spot where
+# the stream hits the water surface, and carried cups/pots slosh with damped inertia when swirled.
+# Tip it past its geometric fill & neck-headspace angle, and what it can no longer hold runs out at
+# the lowest point of its rim as a stream of its own: into the sink, another cup, or onto the floor.
 class_name Vessel
 extends Node3D
 
 const GROUP := "vessels"
-const POURS := 0.2    # litres a second: the most that runs out of a tipped cup
-const WALL := 0.9     # the inside is this much of the outside
-const TELLS := 0.01   # metres: it says `level_changed` each time its water has gone up or down this much
+const POURS := 0.30            # litres a second: peak pour rate of a tipped open cup or pot
+const WALL := 0.86             # the inside is this much of the outside (accounts for ceramic/steel wall thickness)
+const TELLS := 0.01            # metres: emits `level_changed` each time its water moves this much
+const MENISCUS_HOLD := 0.055   # brim surface-tension + lip margin so a full cup or bottle doesn't dribble at 2° tilt
 
 signal level_changed  # its water rose or fell by TELLS since it last said so, or came or went: for a duck floating on it
 
@@ -23,35 +21,73 @@ var water := 0.0      # litres in it now
 var drains := 0.0     # the share of its water that runs away each second (a basin with no plug). 0: it keeps it
 var gain := 1.0       # each litre that falls in counts as this many: a bath fills in a minute, not half an hour
 var round := true     # a disc of water, or a rectangle
+var sealed := false   # a capped bottle neither catches drops nor pours out until uncapped
+var liquid := Water.COLOUR
 var deep := 0.1       # metres from its bottom to its mouth
 var bottom := Vector2(0.03, 0.03)   # half its width and length inside, at the bottom...
 var mouth := Vector2(0.04, 0.04)    # ...and at the mouth
 var body: CollisionObject3D         # its own solid shape, which its water falls past
 var _surface: MeshInstance3D
+var _surface_mat: ShaderMaterial
 var _pour: Water
+var _ripple := 0.0
+var _drops: Array[Vector4] = [Vector4(0, 0, 99, 0), Vector4(0, 0, 99, 0), Vector4(0, 0, 99, 0)]
+var _drop_slot := 0
+var _ring_cd := 0.0
+var _slosh := Vector2.ZERO
+var _slosh_vel := Vector2.ZERO
+var _last_world_pos := Vector3.ZERO
+var _prev_world_vel := Vector3.ZERO
+var _has_motion_sample := false
 var _told := 0.0      # how high its water stood, in metres, when it last said level_changed
 
 
-# For a cup: its shape is measured from its mesh. `way` is the way its mouth faces, in the mesh's own frame.
+# For a cup or bottle: its shape is measured from its mesh. `way` is the way its mouth faces, in the mesh's own frame.
 static func of(part: MeshInstance3D, way: Vector3) -> Vessel:
 	var vessel := Vessel.new()
 	var box := part.mesh.get_aabb()
 	var up := way.normalized()
 	var side := Vector3.FORWARD if absf(up.x) > 0.9 else Vector3.RIGHT
 	side = (side - up * side.dot(up)).normalized()
+	var fwd := side.cross(up).normalized()
 	vessel.deep = box.size.dot(up.abs())
-	vessel.transform = Transform3D(Basis(side, up, side.cross(up)), box.get_center() - up * vessel.deep / 2.0)
+	var max_bowl_r := minf(box.size.dot(side.abs()), box.size.dot(fwd.abs())) * 0.5
+	# Centre on the vessel's bottom footprint so a side handle (mug, coffee pot, saucepan) never shifts or widens the water disc!
+	var base_origin := box.get_center() - up * (vessel.deep * 0.5)
+	var base_basis := Basis(side, up, fwd)
+	var probe_inv := Transform3D(base_basis, base_origin).affine_inverse()
+	var foot_min := Vector2(INF, INF)
+	var foot_max := Vector2(-INF, -INF)
+	var foot_n := 0
+	for surface in part.mesh.get_surface_count():
+		for corner: Vector3 in part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+			var p := probe_inv * corner
+			if p.y < vessel.deep * 0.16:
+				foot_min = foot_min.min(Vector2(p.x, p.z))
+				foot_max = foot_max.max(Vector2(p.x, p.z))
+				foot_n += 1
+	if foot_n > 0:
+		var foot_mid := (foot_min + foot_max) * 0.5
+		base_origin += side * foot_mid.x + fwd * foot_mid.y
+	vessel.transform = Transform3D(base_basis, base_origin)
 	var ends := [0.0, 0.0]   # how wide it is at the bottom and at the mouth
 	var to_own := vessel.transform.affine_inverse()
 	for surface in part.mesh.get_surface_count():
 		for corner: Vector3 in part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
 			var p := to_own * corner
+			var r := Vector2(p.x, p.z).length()
+			if r > max_bowl_r * 1.06:   # ignore protruding handles
+				continue
 			var end := 0 if p.y < vessel.deep * 0.2 else 1 if p.y > vessel.deep * 0.8 else -1
 			if end >= 0:
-				ends[end] = maxf(ends[end], Vector2(p.x, p.z).length())
-	vessel.bottom = Vector2.ONE * ends[0] * WALL
-	vessel.mouth = Vector2.ONE * ends[1] * WALL
-	vessel.holds = PI * vessel.deep / 3.0 * (ends[0] * ends[0] + ends[0] * ends[1] + ends[1] * ends[1]) * WALL * WALL * 1000.0
+				ends[end] = maxf(ends[end], minf(r, max_bowl_r))
+	if ends[1] <= 0.005:
+		ends[1] = max_bowl_r
+	if ends[0] <= 0.005:
+		ends[0] = ends[1]
+	vessel.bottom = Vector2.ONE * maxf(ends[0], 0.012) * WALL
+	vessel.mouth = Vector2.ONE * maxf(ends[1], 0.010) * WALL
+	vessel.holds = maxf(PI * vessel.deep / 3.0 * (ends[0] * ends[0] + ends[0] * ends[1] + ends[1] * ends[1]) * WALL * WALL * 1000.0, 0.05)
 	if part.has_meta("carried"):
 		vessel.body = part.get_meta("carried").body
 	part.add_child(vessel)
@@ -76,32 +112,65 @@ static func basin(prop: Node3D, box: AABB, oval := false) -> Vessel:
 func _ready() -> void:
 	add_to_group(GROUP)
 	_surface = MeshInstance3D.new()
-	if round:
-		var disc := CylinderMesh.new()
-		disc.top_radius = 1.0
-		disc.bottom_radius = 1.0
-		disc.height = 0.001
-		disc.radial_segments = 16
-		disc.rings = 0
-		_surface.mesh = disc
-	else:
-		var sheet := BoxMesh.new()
-		sheet.size = Vector3(2, 0.001, 2)
-		_surface.mesh = sheet
-	_surface.material_override = Water.paint()
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2(2.0, 2.0)
+	_surface.mesh = sheet
+	_surface_mat = Water.surface_paint(liquid, round)
+	_surface.material_override = _surface_mat
 	_surface.top_level = true
 	_surface.visible = false
 	add_child(_surface)
 	_pour = Water.new()
 	_pour.from = self
+	_pour.liquid = liquid
 	if body:
 		_pour.past = [body.get_rid()]
 	add_child(_pour)
 
 
+func set_liquid(colour: Color) -> void:
+	if liquid == colour:
+		return
+	liquid = colour
+	if _surface_mat:
+		_surface_mat.set_shader_parameter("water", liquid)
+	if _pour:
+		_pour.set_liquid(liquid)
+
+
+func stir_ripples() -> void:
+	_ripple = 1.0
+	_push_drop_uv(Vector2.ZERO, 0.75)
+
+
+func stir_ripples_at(world_pt: Vector3) -> void:
+	_ripple = 1.0
+	if _ring_cd > 0.0:
+		return
+	_ring_cd = 0.14
+	var uv := Vector2.ZERO
+	if _surface != null and _surface.visible:
+		var loc := _surface.global_transform.affine_inverse() * world_pt
+		uv = Vector2(clampf(loc.x, -0.86, 0.86), clampf(loc.z, -0.86, 0.86))
+	else:
+		var own := global_transform.affine_inverse() * world_pt
+		uv = Vector2(
+			clampf(own.x / maxf(mouth.x, 0.01), -0.86, 0.86),
+			clampf(own.z / maxf(mouth.y, 0.01), -0.86, 0.86)
+		)
+	_push_drop_uv(uv, 1.0)
+
+
+func _push_drop_uv(uv: Vector2, amp: float) -> void:
+	_drops[_drop_slot] = Vector4(uv.x, uv.y, 0.0, amp)
+	_drop_slot = (_drop_slot + 1) % 3
+
+
 # Where a drop falling straight down from `from` would enter its mouth: how high that is in the world,
-# or -INF if it would miss, or the mouth is turned away.
+# or -INF if it would miss, or the mouth is turned away or sealed.
 func catches(from: Vector3) -> float:
+	if sealed:
+		return -INF
 	var to_own := global_transform.affine_inverse()
 	var start := to_own * from
 	var down := to_own.basis * Vector3.DOWN
@@ -114,43 +183,130 @@ func catches(from: Vector3) -> float:
 	return (global_transform * enters).y if inside else -INF
 
 
-# Water poured into it, each litre counting `gain` litres. A full one keeps no more than it holds, and a
-# moment's spill over its brim: a cup under a tap left on spills a trickle onto the floor, not all the tap gives.
-func add(litres: float) -> void:
-	water = minf(water + litres * gain, maxf(water, holds + POURS))
+# Liquid poured into it, each litre counting `gain` litres. Blends the liquid colour (and temperature) by volume.
+func add(litres: float, colour := Water.COLOUR) -> void:
+	var prev := water
+	var added := litres * gain
+	var after := minf(water + added, maxf(water, holds + POURS))
+	if after > 0.0001 and added > 0.0:
+		set_liquid(liquid.lerp(colour, clampf(added / after, 0.0, 1.0)))
+		if has_meta("water_temp"):
+			set_meta("water_temp", float(get_meta("water_temp", 0.0)) * clampf(prev / after, 0.0, 1.0))
+	water = after
+	if is_inside_tree() and _surface != null:
+		_process(0.0)
 
 
 # The middle of its water's surface, in the world.
 func surface() -> Vector3:
-	return global_transform * Vector3(0, maxf(0.003, clampf(water / holds, 0.0, 1.0) * deep), 0)
+	return global_transform * Vector3(0, maxf(0.004, clampf(water / holds, 0.0, 1.0) * deep), 0)
 
 
 func tidy() -> void:
 	water = 0.0
+	if has_meta("water_temp"):
+		set_meta("water_temp", 0.0)
+	_slosh = Vector2.ZERO
+	_slosh_vel = Vector2.ZERO
+	_has_motion_sample = false
+	for i in 3:
+		_drops[i] = Vector4(0, 0, 99, 0)
+	set_liquid(Water.COLOUR)
+	if _surface_mat != null:
+		_surface_mat.set_shader_parameter("boil", 0.0)
+	if _surface != null:
+		_surface.visible = false
+
+
+func _update_slosh(dt: float) -> void:
+	if drains > 0.05 or dt <= 0.0001:
+		_slosh = Vector2.ZERO
+		_slosh_vel = Vector2.ZERO
+		return
+	var cur_pos := global_position
+	if not _has_motion_sample:
+		_last_world_pos = cur_pos
+		_prev_world_vel = Vector3.ZERO
+		_has_motion_sample = true
+		return
+	var vel := (cur_pos - _last_world_pos) / dt
+	_last_world_pos = cur_pos
+	var accel := ((vel - _prev_world_vel) / dt).limit_length(18.0)
+	_prev_world_vel = vel
+	var kick := Vector2(-accel.x, -accel.z) * 0.022
+	_slosh_vel += (kick - _slosh * 28.0 - _slosh_vel * 5.8) * dt
+	_slosh = (_slosh + _slosh_vel * dt).limit_length(0.28)
+	if _slosh_vel.length() > 0.55 and _ripple < 0.45:
+		_ripple = minf(_ripple + _slosh_vel.length() * dt * 0.6, 0.75)
 
 
 func _process(dt: float) -> void:
-	if not is_visible_in_tree():   # it broke
+	var holder_part := get_parent() as Node3D
+	var owner_carried: Carried = holder_part.get_meta("carried") if holder_part and holder_part.has_meta("carried") else null
+	if (owner_carried and owner_carried.broken) or (holder_part and not holder_part.visible):   # it broke (ignore RoomView hiding whole rooms)
 		water = 0.0
 	if water <= 0.0 and _told == 0.0 and _pour.flow == 0.0 and not _surface.visible:
 		return   # empty, and already drawn so: nothing to do this frame
-	water -= water * drains * dt
-	# Tipped, it keeps less; over the brim, none of the extra.
+	water = maxf(water - water * drains * dt, 0.0)
+	_ring_cd = maxf(_ring_cd - dt, 0.0)
+	var temp := float(get_meta("water_temp", 0.0)) if has_meta("water_temp") else 0.0
+	if temp > 0.001:
+		if water <= 0.002:
+			temp = 0.0
+			set_meta("water_temp", 0.0)
+		elif dt > 0.0 and Time.get_ticks_msec() - int(get_meta("heated_ms", 0)) > 180:
+			temp = move_toward(temp, 0.0, dt * 0.055)
+			set_meta("water_temp", temp)
+	var boil := clampf((temp - 0.24) / 0.76, 0.0, 1.0)
+	_ripple = maxf(move_toward(_ripple, 0.0, dt * 1.4), boil * 0.55)
+	for i in 3:
+		if _drops[i].z < 2.0:
+			_drops[i].z += dt
+	if _surface_mat:
+		_surface_mat.set_shader_parameter("ripple", _ripple)
+		_surface_mat.set_shader_parameter("boil", boil)
+		_surface_mat.set_shader_parameter("round_shape", 1.0 if round else 0.0)
+		_surface_mat.set_shader_parameter("drop_0", _drops[0])
+		_surface_mat.set_shader_parameter("drop_1", _drops[1])
+		_surface_mat.set_shader_parameter("drop_2", _drops[2])
+
+	_update_slosh(dt)
+
+	# Realistic fill-dependent & neck-headspace tilt pour:
+	# Narrow-necked bottles and brim-full cups hold their liquid under slight hand tilt (~20-28 degrees),
+	# then pour smoothly once the tilted liquid plane crests the rim!
+	var out := 0.0
+	var neck_ratio := clampf(mouth.x / maxf(bottom.x, 0.008), 0.25, 1.0)
 	var down := global_basis.orthonormalized().inverse() * Vector3.DOWN
-	var tip := mouth.x / deep * Vector2(down.x, down.z).length() / maxf(-down.y, 0.0001) if down.y < 0.0 else INF   # the tangent of how far it leans, times how squat it is
-	var keeps := holds * (1.0 - tip if tip < 0.5 else 0.25 / tip)
-	var out := clampf(water - keeps, 0.0, POURS * dt)
-	water -= out
+	if not sealed:
+		var body_r := maxf(mouth.x, bottom.x * 0.85)
+		var tan_tilt := Vector2(down.x, down.z).length() / maxf(-down.y, 0.0001) if down.y < -0.001 else INF
+		var raw_tip := (body_r / maxf(deep, 0.01)) * tan_tilt
+		var neck_margin := MENISCUS_HOLD + (1.0 - neck_ratio) * 0.095
+		var eff_tip := maxf(raw_tip - neck_margin, 0.0) if down.y < -0.001 else INF
+		var keeps := 0.0 if eff_tip == INF else holds * (1.0 - eff_tip if eff_tip < 0.5 else 0.25 / maxf(eff_tip, 0.01))
+		var max_rate := POURS * lerpf(0.68, 1.05, neck_ratio)
+		out = clampf(water - keeps, 0.0, max_rate * dt)
+		water -= out
 	_pour.flow = out / dt / Water.FULL if dt > 0.0 else 0.0
 	var low := Vector2(down.x, down.z)   # the lowest point of the rim, just outside it
 	low = low.normalized() if low.length() > 0.05 else Vector2.RIGHT
 	_pour.position = Vector3(low.x, 0, low.y) * (mouth.x + 0.006) + Vector3(0, deep, 0)
-	# The surface: level in the world, as wide as the vessel is there. The last of a basin's water draws in toward its drain.
-	var level := clampf(water / holds, 0.0, 1.0)
-	_surface.visible = water > 0.002
-	var half := bottom.lerp(mouth, level) * (minf(1.0, sqrt(water / (holds * 0.03))) if drains > 0.0 else 1.0)
-	var flat := Basis.IDENTITY if round else global_basis.orthonormalized()
-	_surface.global_transform = Transform3D(flat.scaled_local(Vector3(half.x, 1, half.y)), surface())
+
+	# The surface: level in the world (with subtle inertia slosh tilt when carried!). A draining sink basin
+	# wets right across its bottom as soon as a tap runs (~0.07 L), then draws smoothly inward into the drain.
+	var level := clampf(water / maxf(holds, 0.001), 0.0, 1.0)
+	_surface.visible = water > 0.0015 and not sealed
+	var spread := 1.0
+	if drains > 0.05:
+		var wet_full := clampf(holds * 0.008, 0.025, 0.08)
+		spread = minf(0.97, pow(clampf(water / wet_full, 0.0, 1.0), 0.36))
+	var half := bottom.lerp(mouth, level) * spread
+	var slosh_up := Vector3(_slosh.x, 1.0, _slosh.y).normalized()
+	var slosh_q := Quaternion(Vector3.UP, slosh_up)
+	var flat := Basis(slosh_q) if round else (Basis(slosh_q) * global_basis.orthonormalized())
+	var bob := Vector3(0.0, sin(float(Time.get_ticks_msec()) * 0.024) * 0.0012 * boil, 0.0) if boil > 0.1 else Vector3.ZERO
+	_surface.global_transform = Transform3D(flat.scaled_local(Vector3(maxf(half.x, 0.002), 1.0, maxf(half.y, 0.002))), surface() + bob)
 	var height := level * deep
 	if absf(height - _told) >= TELLS or (height > 0.0) != (_told > 0.0):
 		_told = height

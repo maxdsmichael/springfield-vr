@@ -7,7 +7,7 @@
 - Josh Weinstein's staff floor plan leaves the half bath out. Decision D7 puts one downstairs; fan layouts put it off the kitchen hallway by the rumpus room, which is where it is.
 - The show has no clear look for a downstairs powder room, so it takes the house's pink walls, as the hallway outside has, with a white and teal tiled floor, the classic look of a small American bathroom of the time.
 - Real sizes: a toilet's seat is 0.40 to 0.43 m high and its bowl about 0.37 m wide and 0.7 m deep with the tank; a pedestal sink's rim is 0.83 to 0.86 m high; a toilet-paper holder is about 0.65 m up, a little in front of the bowl; a towel ring about 1.1 m up.
-- The game has no toilet or bathroom sink. It supplies a nappy pail (the toilet's bowl), a waste bin (the sink's pedestal), its kitchen paper-towel holder (the paper holder) and a kitchen tap handle (the towel ring's wall rose).
+- The game has no toilet or bathroom sink; clean-room CC0 models (`models/toilet_bowl.glb`, `models/sink_pedestal.glb`, `models/tp_holder.glb`, `models/wood_pole.glb`) supply the porcelain bowl, fluted pedestal, recessed paper holder and roll, and towel-ring wall rose.
 
 ## Size and shell
 
@@ -26,28 +26,30 @@ The toilet stands against the north wall under the window, a little west of the 
 
 | Prop | Real size | Tag | From |
 |---|---|---|---|
-| toilet: bowl | 0.37 × 0.47 × 0.22, from 0.17 to 0.39 up | opens | game (the nappy pail, white, wide and shallow) |
+| toilet: bowl | 0.37 × 0.47 × 0.22, from 0.17 to 0.39 up | opens | `models/toilet_bowl.glb` (CC0, contoured porcelain bowl) |
 | toilet: pedestal and its foot | 0.21 × 0.31, 0.19 high | fixed | built from sizes (`add`, rounds) |
 | toilet: tank and its lid, foot | 0.5 × 0.2, top at 0.79 | fixed | built from sizes (`add`) |
 | toilet: seat (a ring) and lid | 0.37 × 0.46, seat top 0.41, lid top 0.43 | hinged | built from sizes (`add`) |
 | toilet: flush handle | 8 cm lever on the tank's front left | button | built from sizes (`add`) |
 | toilet: water | in the bowl, 0.12 m below the rim | moves | built from sizes (`add`) |
-| sink: pedestal | 0.17 across, 0.71 high, flaring at the top | opens | game (the waste bin, white) |
+| sink: pedestal | 0.17 across, 0.71 high, flaring at the top | opens | `models/sink_pedestal.glb` (CC0, fluted porcelain column) |
 | sink: basin (an oval bowl), its floor and drain, and the ledge | 0.48 × 0.40, rim at 0.85 | fixed | built from sizes (`add`: a `ring`, rounds and a box) |
 | sink: hot and cold taps, spout | | knobs | built from sizes (`add`) |
 | mirror and frame | 0.54 × 0.70, from 1.1 to 1.8 m | fixed | built from sizes (`boxes`) |
-| towel ring and its rose | ring 0.16 across, top at 1.21 | fixed | game rose, ring built from sizes (`add`, a `ring`) |
+| towel ring and its rose | ring 0.16 across, top at 1.21 | fixed | `models/wood_pole.glb` (CC0) chrome rose, ring built from sizes (`add`, a `ring`) |
 | hand towel | 0.24 × 0.3 hanging | cloth (rag) | built from sizes |
-| paper holder | 0.13 wide, roll 0.12 across, centre at 0.68, 1.08 m from the south wall | opens | game (the kitchen paper-towel holder, small) |
-| paper roll | | spins | game, split from the holder |
+| paper holder | 0.13 wide, roll 0.12 across, centre at 0.68, 1.08 m from the south wall | opens | `models/tp_holder.glb` (CC0, wall bracket and paper roll) |
+| paper roll | | spins | `models/tp_holder.glb` (`paper_roll` mesh, split from the holder) |
 
 ## Interactive
 
 - **Door** (shared doors part). Take a knob and swing it; it latches shut with a click. Turn the thumb-turn a quarter on the inside and the shut door won't open.
 - **Toilet lid and seat** (hinges, behaviour `toilet`). Lift the lid by its front edge and it stays up, leaning on the tank. The seat lies under the lid, so a hand gets at it only once the lid is well up (60 degrees); lift it too. With the lid only part way up, the seat stops just under it, not through it. The lid comes down only onto a lowered seat. Each clacks when it shuts.
-- **Flush** (behaviour `toilet`). Push the handle down with a finger (a button with 3 cm of travel). A rush of water: a whirlpool opens in the bowl and deepens, the water swirling round faster and faster as it goes down it; then the bowl fills again with a hiss, slowing to a stop, and the valve knocks shut. Pressing again mid-flush does nothing. About six seconds in all.
-- **Taps** (behaviour `tap`, as the kitchen sink's). Turn the hot (red) or cold (blue) handle: water runs from the spout into the oval basin, more the further you turn, and the basin drains when you turn it off.
+- **Flush** (behaviour `toilet`). Push the handle down with a finger (a button with 3 cm of travel). A rush of water: a curved cel-shaded spiral whirlpool funnel and aerated rim-jet foam wash open in the bowl and deepen, the water swirling round faster and faster as it goes down the siphon; then the bowl fills again with a hiss and expanding refill rings, slowing to a stop. Pressing again mid-flush does nothing. About six seconds in all.
+- **Taps** (behaviour `tap`, as the kitchen sink's). Turn the mirrored left hot (red, counter-clockwise) or right cold (blue, clockwise) handle: water runs from the spout into the oval basin, more the further you turn, and the basin drains when you turn it off.
 - **Hand towel** (cloth, a rag on the ring's lower bar). Take it, or knock it: it comes off and lies where it lands. "Tidy the room" hangs it back.
+- **3D stereo mirror & steam fogging** (`behaviours/mirror.gd`). Reflects your yellow VR hands, head silhouette and held props in zero-lag 3D stereo; running the hot tap steams up the glass, and wiping with a hand, towel or torn paper clears streaks in the condensation and erases lipstick drawings.
+- **Slippery soap bar** (`behaviours/soap_bar.gd`, `models/soap_bar.glb`). Sits on the sink ledge; wets and lathers under running water, and shoots out of your fist with a cartoon `soap_slip` FWOOP when squeezed or waved briskly while wet!
 - **Paper roll** (shared spin, behaviour `paper_roll`). A short end of paper hangs from the roll, over the top on the side facing the room. Spin the roll and paper unrolls (spun the other way, it rolls back up). Take the end and pull gently: the paper comes out with your hand and the roll turns to let it go. A sharp tug (faster than about 1 m a second) or pulling it past a metre tears it: your hand holds a loose piece of paper, and a short end hangs again. A few torn pieces can lie about; the oldest goes after eight. "Tidy the room" clears them.
 - **Tidy the room:** the door shuts and unlocks, the lid and seat close, the water is still, the taps are off, the towel goes back on its ring, the roll is as it was and the torn paper is gone.
 

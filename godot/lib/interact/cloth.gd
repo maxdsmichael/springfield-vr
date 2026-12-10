@@ -34,7 +34,8 @@ const LINE := 0.006          # metres: its drawn edge and fold lines
 const DROPS := 0.3           # seconds a rag falls before it can catch on furniture again
 const BEHIND := 0.45         # how much of a rag hangs behind its rail, as a share of what hangs in front
 const CLEAR := 0.005         # metres: how far a folded rag stands off its rail, front and back
-const LIFT := 0.008          # metres: it is drawn this far above its points, clear of what it lies on (they sink a few mm into it)
+const LIFT := 0.008          # metres: a loose rag on the floor is drawn this far above its points, clear of what it lies on
+const COLLAR_DROP := 0.036   # metres: how far a peg-hung coat's collar and shoulders curve down off the peg
 const LIGHTEST := 0.1        # kilograms: a lighter cloth than this flutters about
 const BRUSHES := 0.002       # metres a step: a hand moving along the wall faster than this draws the curtain it touches
 const SLACK := 0.02          # metres: a curtain's ring slides once the cloth under it hangs this far to one side
@@ -73,7 +74,14 @@ var _wall: Vector3           # a point on the back of the pattern: a curtain goe
 var _pushed := {}            # a hand's ball near a curtain, by id -> where it was last step
 var _rings: Array[float] = []   # how far along the rail each of a curtain's pins is, metres
 var _slid := false           # a ring has moved this step
+var _rehang := Vector3.INF    # a coat can be returned by putting its collar over the peg
+var _shirt := false
+var _garment := false
 var _backing: CollisionShape3D   # what stops a hand behind a curtain: as wide as the curtain is drawn
+
+
+func can_latch() -> bool:
+	return rag   # loose rags, coats and towels latch on grip; curtains on a fixed rail let go when the hand opens
 
 
 # `on` is the part it hangs on, when that part moves (a rag on an oven door's bar): its pins go along.
@@ -83,6 +91,8 @@ static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null, rail 
 	var cloth := Cloth.new()
 	cloth._on = on
 	cloth.rag = sort == "rag"
+	cloth._shirt = look == "shirt"
+	cloth._garment = cloth.rag and (look == "coat" or cloth._shirt)
 	cloth._pattern = pattern
 	# The pattern is a thin upright sheet: its thin side is the way it faces, its height is the drop.
 	var box := pattern.global_transform * pattern.mesh.get_aabb()
@@ -106,22 +116,27 @@ static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null, rail 
 		cloth._corner[thin] = cloth._wall[thin] + cloth._out[thin] * HANGS_OFF
 	if cloth.rag:   # folded over its rail: it lies on the rail's top and hangs just clear of its front and back
 		var over := rail if rail.has_volume() else box
-		cloth._fold = over.size[thin] + 2.0 * CLEAR
-		cloth._corner.y = over.end.y
+		var clear := 0.001 if cloth._garment else CLEAR
+		cloth._fold = over.size[thin] + 2.0 * clear
+		cloth._corner.y = over.end.y + (0.001 if cloth._garment else 0.0)
 		cloth._corner[thin] = over.get_center()[thin] + cloth._out[thin] * cloth._fold / 2.0
-		cloth._down.y = box.position.y - over.end.y   # its hem stays where the pattern's is
+		cloth._down.y = box.position.y - cloth._corner.y   # its hem stays where the pattern's is
 	cloth._columns = maxi(2, roundi(box.size[wide] / WEAVE)) + 1
+	if cloth._garment and cloth._columns % 2 == 0:
+		cloth._columns += 1   # a column dead-centre on the peg, so the collar hooks straight over it
 	cloth._rows = maxi(2, roundi(-cloth._down.y / WEAVE)) + 1
 	cloth._paint = ShaderMaterial.new()
 	cloth._paint.shader = load("res://shaders/cloth.gdshader")
-	cloth._flap = maxi(1, roundi((cloth._rows - 1) * BEHIND)) if cloth.rag else 0
+	cloth._flap = (1 if cloth._garment else maxi(1, roundi((cloth._rows - 1) * BEHIND))) if cloth.rag else 0
 	cloth._total = cloth._rows + (cloth._flap + 1 if cloth.rag else 0)
 	var drop := -cloth._down.y * (cloth._total - 1.0) / (cloth._rows - 1.0)   # the whole sheet, both sides of the rail
 	cloth._paint.set_shader_parameter("tint", Color.WHITE)
-	cloth._paint.set_shader_parameter("lift", LIFT)
+	cloth._paint.set_shader_parameter("lift", 0.0 if cloth.rag else LIFT)
 	var picture := _drawing(Matter.colour_of(pattern), Vector2(box.size[wide], drop), 0 if cloth.rag else roundi(box.size[wide] / 0.08))   # no fold strokes on a rag: one would run over the rail and look like a slit
-	if look == "coat" and cloth.rag:   # the front starts at the row just past the rail
-		_coat(picture, Matter.colour_of(pattern), (cloth._flap + 1.0) / (cloth._total - 1.0))
+	if (look == "coat" or cloth._shirt) and cloth.rag:   # the front starts just past the rail
+		_coat(picture, Matter.colour_of(pattern), (cloth._flap + 1.0) / (cloth._total - 1.0), cloth._shirt)
+		if rail.has_volume():
+			cloth._rehang = rail.get_center()
 	picture.generate_mipmaps()
 	cloth._paint.set_shader_parameter("picture", ImageTexture.create_from_image(picture))
 	pattern.visible = false
@@ -136,6 +151,7 @@ static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null, rail 
 		pattern.add_child(stop)
 		stop.global_transform = Transform3D(Basis.IDENTITY, box.get_center() - cloth._out * (box.size[thin] + BACKSTOP) / 2.0)
 		var back := StaticBody3D.new()   # and a slab that stops hands, or one would go on into the window and leave the cloth behind
+		back.set_meta("prop", pattern)
 		back.collision_layer = Layers.HAND_WORLD
 		back.collision_mask = 0
 		cloth._backing = CollisionShape3D.new()
@@ -167,7 +183,7 @@ static func _drawing(colour: Color, size: Vector2, folds: int) -> Image:
 # A coat, drawn on the part of a rag that hangs in front of its rail (from `front`, a share of the
 # picture's height, to its foot): a collar turned down over the rail, lapels in a V, a row of buttons
 # down the middle, a sleeve hanging at each side and two pockets. Places are shares of the front.
-static func _coat(picture: Image, colour: Color, front: float) -> void:
+static func _coat(picture: Image, colour: Color, front: float, shirt := false) -> void:
 	var w := picture.get_width()
 	var h := picture.get_height()
 	var line := maxi(2, int(LINE * DRAWN))
@@ -187,9 +203,11 @@ static func _coat(picture: Image, colour: Color, front: float) -> void:
 	for y in range(band.y, v.y):   # the opening between the lapels, in the collar's shade
 		var half := int((v.y - y) / float(v.y - top.y) * (at.call(0.72, 0.0).x - v.x))
 		picture.fill_rect(Rect2i(v.x - half, y, 2 * half + line, 1), shade)
-	for edge: Array in [[Vector2(0, 0.1), Vector2(1, 0.1)], [Vector2(0.28, 0), Vector2(0.5, 0.34)], [Vector2(0.72, 0), Vector2(0.5, 0.34)],
-			[Vector2(0.5, 0.34), Vector2(0.5, 1)], [Vector2(0.17, 0.12), Vector2(0.17, 0.9)], [Vector2(0.83, 0.12), Vector2(0.83, 0.9)],
-			[Vector2(0, 0.9), Vector2(0.17, 0.9)], [Vector2(0.83, 0.9), Vector2(1, 0.9)],
+	var cuff := 0.29 if shirt else 0.9
+	for edge: Array in [[Vector2(0, 0), Vector2(1, 0)], [Vector2(0, 0.1), Vector2(0.35, 0.1)], [Vector2(0.65, 0.1), Vector2(1, 0.1)],
+			[Vector2(0.28, 0), Vector2(0.5, 0.34)], [Vector2(0.72, 0), Vector2(0.5, 0.34)],
+			[Vector2(0.5, 0.34), Vector2(0.5, 1)], [Vector2(0.17, 0.14), Vector2(0.17, cuff)], [Vector2(0.83, 0.14), Vector2(0.83, cuff)],
+			[Vector2(0, cuff), Vector2(0.17, cuff)], [Vector2(0.83, cuff), Vector2(1, cuff)],
 			[Vector2(0.24, 0.66), Vector2(0.42, 0.66)], [Vector2(0.58, 0.66), Vector2(0.76, 0.66)]]:
 		stroke.call(edge[0], edge[1])
 	var button := maxi(4, int(0.022 * DRAWN))
@@ -199,6 +217,8 @@ static func _coat(picture: Image, colour: Color, front: float) -> void:
 
 
 func _ready() -> void:
+	if rag:
+		add_to_group(Water.WIPERS)
 	part = _pattern
 	within = 0.07
 	locks_hand = false   # the cloth comes with the hand, not the hand with the cloth
@@ -214,22 +234,50 @@ func _hang() -> void:
 		soft.queue_free()
 	_point = -1
 	loose = false
+	if rag:
+		_paint.set_shader_parameter("lift", 0.0)
 	# A curtain hangs from its top row. A rag is folded over its rail: a flap behind, the rest in front,
 	# held by a row on each side of the rail's top (hung from one row, the two halves would hang as one
-	# sheet). Rows run from the flap's hem up to the rail, across it, and down the front.
+	# sheet). Rows run from the flap's hem up to the rail, across it, and down the front. A garment on a
+	# narrow wall peg hooks its collar over the peg shaft behind the peg's knob, with its shoulders
+	# sloping downward and back toward the wall on either side rather than hovering as a flat bar.
 	var rows := _total
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for row in rows:
 		var behind := rag and row <= _flap
 		var below := float(_flap - row if behind else row - (_flap + 1 if rag else 0))   # rows below the rail
+		var t := below / (_rows - 1.0)
+		var width := lerpf(1.0, 0.66, smoothstep(0.27, 0.45, t)) if _shirt else 1.0
+		if _garment:
+			var shoulder_arc := sin(clampf(t / 0.26, 0.0, 1.0) * PI * 0.5)
+			var shoulder_taper := 0.28 if behind else lerpf(0.28, 1.0, shoulder_arc)
+			width = shoulder_taper * (width if not behind else 1.0)
 		for column in _columns:
+			var u := column / (_columns - 1.0)
+			var d := absf(u - 0.5) * 2.0
 			var pleat := _out * (PLEAT if column % 2 == 0 else -PLEAT) * minf(below, 1.0)
 			if rag:   # a rag's folds stand out from its rail on both sides, never into it
 				pleat = _out * (PLEAT if column % 2 == 0 else 0.0) * minf(below, 1.0) * (-1.0 if behind else 1.0)
 			st.set_normal(_out)
-			st.set_uv(Vector2(column / (_columns - 1.0), row / (rows - 1.0)))
-			st.add_vertex(_corner + _across * column / (_columns - 1.0) + _down * below / (_rows - 1.0) + pleat - (_out * _fold if behind else Vector3.ZERO))
+			st.set_uv(Vector2(u, row / (rows - 1.0)))
+			var across := _across * u
+			if _shirt or _garment:
+				across = _across * 0.5 + (across - _across * 0.5) * width
+			var pos := _corner + across + _down * t + pleat - (_out * _fold if behind else Vector3.ZERO)
+			if _garment:
+				var span_ratio := absf(across.length() - _across.length() * 0.5) if false else (across - _across * 0.5).length() / maxf(_across.length() * 0.5, 0.001)
+				var peg_clear := smoothstep(0.10, 0.28, maxf(span_ratio, (below - 1.4) * 0.22))
+				var gar_pleat := Vector3.ZERO if behind else pleat * 0.65 * peg_clear
+				var slope := COLLAR_DROP * (d * d if behind or t < 0.001 else lerpf(d * d, span_ratio * 0.35, minf(t * 3.0, 1.0)))
+				var recess := -_out * (0.028 * smoothstep(0.12, 0.85, span_ratio))
+				var drop_vec := _down * t
+				if behind:
+					var tab := (0.028 * (1.0 - smoothstep(0.15, 0.65, d)) + 0.004) * below
+					drop_vec = Vector3(0.0, -tab, 0.0)
+				var back_fold := _fold * lerpf(1.0, 0.20, smoothstep(0.20, 0.75, d)) if behind else 0.0
+				pos = _corner + across + drop_vec + Vector3(0.0, -slope, 0.0) + recess + gar_pleat - _out * back_fold
+			st.add_vertex(pos)
 	for row in rows - 1:
 		for column in _columns - 1:
 			var i := row * _columns + column
@@ -240,7 +288,7 @@ func _hang() -> void:
 	soft.mesh = st.commit()
 	soft.material_override = _paint
 	soft.top_level = true   # its points live in the world, wherever the prop it belongs to stands
-	soft.collision_layer = 0   # nothing looks for it. On MOVING, the solid hand would press it against the wall, and squeeze it out past itself
+	soft.collision_layer = Layers.CLOTH_SOUND
 	# A hand's balls and thrown things push it from either side, and it stops at the block behind it
 	# (both PUSHERS). A curtain stops at the walls. A rag, once off its rail, also lies on the floor
 	# and the furniture.
@@ -255,16 +303,21 @@ func _hang() -> void:
 	_pattern.get_parent().add_child(soft)
 	soft.global_transform = Transform3D.IDENTITY
 	_pins.clear()
-	for pinned_row in ([_flap, _flap + 1] if rag else [0]):
+	var pin_rows: Array = [_flap, _flap + 1] if rag else [0]
+	if _garment:
+		for extra in range(2, mini(5, _rows)):
+			pin_rows.append(_flap + extra)
+	for pinned_row in pin_rows:
 		for column in _columns:
+			if _garment and pinned_row > _flap + 1 and column > 1 and column < _columns - 2:
+				continue   # only the outer shoulder curve stays shaped; the chest and body sway freely
 			_pins.append(pinned_row * _columns + column)
 			soft.set_point_pinned(_pins.back(), true)
 	_rings.assign(range(_columns).map(func(column: int) -> float: return _across.length() * column / (_columns - 1.0)))
 	_back()
 	_on_part = _pins.map(func(pin): return _on.global_transform.affine_inverse() * soft.get_point_transform(pin)) if _on else []
 	_foot = (rows - 1) * _columns + _columns / 2
-	_foot_rest = _corner + _across * (_columns / 2) / (_columns - 1.0) + _down
-	_foot_rest -= soft.get_point_transform(_pins[0])   # measured from a pin: what it hangs on may move (an oven door)
+	_foot_rest = soft.get_point_transform(_foot) - soft.get_point_transform(_pins[0])   # measured from a pin: what it hangs on may move (an oven door)
 
 
 func tidy() -> void:
@@ -329,6 +382,11 @@ func _on_taken(c: XRController3D) -> void:
 
 
 func _on_released(_c: XRController3D) -> void:
+	if loose and _point >= 0 and _rehang != Vector3.INF:
+		var collar := (_flap + 1) * _columns + floori(_columns * 0.5)
+		if soft.get_point_transform(collar).distance_to(_rehang) < 0.11:
+			_hang()
+			return
 	_let_go()
 
 
@@ -343,6 +401,7 @@ func _come_off() -> void:
 	if loose:
 		return
 	loose = true
+	_paint.set_shader_parameter("lift", LIFT)
 	soft.collision_mask |= Layers.WORLD   # the floor and the walls
 	for pin in _pins:
 		soft.set_point_pinned(pin, false)

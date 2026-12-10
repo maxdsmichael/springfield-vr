@@ -18,6 +18,10 @@ func run(test: Node) -> void:
 	t.app._show_menu(true)
 	await t._frames(3)
 	await _fits()
+	await _holding_mode()
+	await _perf_hud_toggle()
+	await _height_tracks_menu()
+	await _time_of_day()
 	await _doors()
 	t.app._show_menu(false)
 
@@ -51,10 +55,10 @@ func _fits() -> void:   # with a long message at the bottom, two lines of it
 	t.check("every value fits its box (%s)" % [long], long.is_empty())
 
 
-# The arrow on the Doors row, clicked as the laser clicks: a press and a release on the panel.
-func _click_doors() -> void:
+# The arrow on a row (`key`), clicked as the laser clicks: a press and a release on the panel.
+func _click_row(key: String) -> void:
 	var panel: Control = t.app.panel
-	var row: Control = panel.values["doors"].get_parent().get_parent()
+	var row: Control = panel.values[key].get_parent().get_parent()
 	var arrow: Button = row.get_children().filter(func(c: Node) -> bool: return c is Button).back()
 	var at: Vector2 = arrow.get_global_rect().get_center()
 	var viewport: SubViewport = t.app.menu.get_node("Viewport")
@@ -66,6 +70,151 @@ func _click_doors() -> void:
 		click.global_position = at
 		viewport.push_input(click)
 		await t._frames(1)
+
+
+func _click_doors() -> void:
+	await _click_row("doors")
+
+
+func _holding_mode() -> void:
+	var app: Node = t.app
+	t.check("Holding defaults to Grip latches", app.settings.value("holding") == "grip_latch" and app.grabber.grip_mode == "grip_latch")
+	await _click_row("holding")
+	t.check("clicking Holding steps to Hold both", app.settings.value("holding") == "hold_both" and app.grabber.grip_mode == "hold_both")
+	await _click_row("holding")
+	t.check("clicking Holding again steps to Both latch", app.settings.value("holding") == "both_latch" and app.grabber.grip_mode == "both_latch")
+	await _click_row("holding")
+	t.check("clicking Holding a third time returns to Grip latches", app.settings.value("holding") == "grip_latch" and app.grabber.grip_mode == "grip_latch")
+	app.settings.save()
+
+
+func _perf_hud_toggle() -> void:
+	var app: Node = t.app
+	t.check("Dev stats defaults to Off", app.settings.value("perf_hud") == "off" and not app.perf_hud.visible)
+	await _click_row("perf_hud")
+	t.check("clicking Dev stats turns on Compact view-space HUD", app.settings.value("perf_hud") == "compact" and app.perf_hud.visible and app.perf_hud.mode == "compact")
+	await _click_row("perf_hud")
+	t.check("clicking Dev stats again switches to Detailed HUD", app.settings.value("perf_hud") == "detailed" and app.perf_hud.visible and app.perf_hud.mode == "detailed")
+	await _click_row("perf_hud")
+	t.check("clicking Dev stats a third time turns it Off again", app.settings.value("perf_hud") == "off" and not app.perf_hud.visible)
+	app.settings.save()
+
+
+func _aim_laser_at_arrow(key: String, dir: int) -> Vector2:
+	var app: Node = t.app
+	var row: Control = app.panel.values[key].get_parent().get_parent()
+	var arrows := row.get_children().filter(func(c: Node) -> bool: return c is Button)
+	var arrow: Button = arrows[0] if dir < 0 else arrows.back()
+	var px: Vector2 = arrow.get_global_rect().get_center()
+	var uv := Vector2(px.x / Menu.SIZE.x, px.y / Menu.SIZE.y)
+	var spot: Vector3 = app.menu.global_transform * Vector3((uv.x - 0.5) * app.menu.screen_size.x, (0.5 - uv.y) * app.menu.screen_size.y, 0.0)
+	var hand: Vector3 = app.player.head.global_transform * Vector3(0.18, -0.3, -0.3)
+	var aim := Transform3D(Basis.looking_at(spot - hand), hand)
+	var ray: RayCast3D = app.player.pointer.get_node("RayCast")
+	app.player.right.global_transform = aim * (app.player.right.global_transform.affine_inverse() * ray.global_transform).affine_inverse()
+	ray.force_raycast_update()
+	await t._frames(2)
+	return px
+
+
+func _pull_laser_trigger() -> void:
+	var pointer: XRToolsFunctionPointer = t.app.player.pointer
+	pointer._button_pressed()
+	await t._frames(2)
+	pointer._button_released()
+	await t._frames(3)
+
+
+func _height_tracks_menu() -> void:
+	var app: Node = t.app
+	app.settings.floor_measured = 0.0
+	app.settings.reset("floor")
+	app.settings.reset("floor_fine")
+	app._apply_settings()
+	await t._frames(20)
+	app._place_menu(app.player.head.global_transform)
+	await t._frames(3)
+
+	var ray: RayCast3D = app.player.pointer.get_node("RayCast")
+	var menu_body: Node = app.menu.get_node("StaticBody3D")
+	var start_player_y: float = app.player.global_position.y
+	var start_menu_y: float = app.menu.global_position.y
+
+	# Aim the right controller's 3D laser ONCE at the "My height" down arrow ('>'), then spam 6 clicks (-60 cm)
+	# mid-fall without ever re-aiming the hand in local tracking space.
+	var down_px := await _aim_laser_at_arrow("floor", 1)
+	for _i in 6:
+		await _pull_laser_trigger()
+	await t._frames(35)
+	ray.force_raycast_update()
+	var player_drop: float = app.player.global_position.y - start_player_y
+	var menu_drop: float = app.menu.global_position.y - start_menu_y
+	var hit_down_px: Vector2 = menu_body.call("global_to_viewport", ray.get_collision_point()) if ray.is_colliding() else Vector2(-999, -999)
+	t.check("spamming My height down 6 times with a stationary hand clicks every step to -60 cm (got %s)" % [app.settings.shown("floor")],
+			is_equal_approx(float(app.settings.value("floor")), -0.6))
+	t.check("the open menu tracks the player's %.2f m height drop 1:1 (menu moved %.2f m, laser drift %.2f px)" % [player_drop, menu_drop, hit_down_px.distance_to(down_px)],
+			absf(player_drop + 0.6) < 0.03 and absf(menu_drop - player_drop) < 0.002 and hit_down_px.distance_to(down_px) < 3.0)
+
+	# Aim ONCE at the "My height" up arrow ('<'), then spam 6 clicks (+60 cm) back up to As tracked without re-aiming.
+	var up_px := await _aim_laser_at_arrow("floor", -1)
+	for _i in 6:
+		await _pull_laser_trigger()
+	await t._frames(25)
+	ray.force_raycast_update()
+	var hit_up_px: Vector2 = menu_body.call("global_to_viewport", ray.get_collision_point()) if ray.is_colliding() else Vector2(-999, -999)
+	t.check("spamming My height back up 6 times returns to As tracked with the laser still on the arrow (drift %.2f px)" % hit_up_px.distance_to(up_px),
+			is_zero_approx(float(app.settings.value("floor"))) and absf((app.menu.global_position.y - start_menu_y) - (app.player.global_position.y - start_player_y)) < 0.002 and hit_up_px.distance_to(up_px) < 3.0)
+
+	# Fine tune arrows track height the same way.
+	var fine_up_px := await _aim_laser_at_arrow("floor_fine", -1)
+	for _i in 4:
+		await _pull_laser_trigger()
+	await t._frames(15)
+	ray.force_raycast_update()
+	var hit_fine_px: Vector2 = menu_body.call("global_to_viewport", ray.get_collision_point()) if ray.is_colliding() else Vector2(-999, -999)
+	t.check("spamming Fine tune up 4 times steps to +4 cm without laser drift (%.2f px)" % hit_fine_px.distance_to(fine_up_px),
+			is_equal_approx(float(app.settings.value("floor_fine")), 0.04) and hit_fine_px.distance_to(fine_up_px) < 3.0)
+	await _aim_laser_at_arrow("floor_fine", 1)
+	for _i in 4:
+		await _pull_laser_trigger()
+	await t._frames(15)
+	t.check("spamming Fine tune back down 4 times returns to 0", is_zero_approx(float(app.settings.value("floor_fine"))))
+	app.settings.save()
+
+
+func _time_of_day() -> void:
+	var app: Node = t.app
+	var porch: Node3D = app.house.get_node("front-porch")
+	var porch_mesh: MeshInstance3D = porch.find_child("ground*", true, false)
+	if porch_mesh == null:
+		porch_mesh = porch.find_children("*", "MeshInstance3D", true, false)[0]
+	var porch_mat := porch_mesh.get_surface_override_material(0) as BaseMaterial3D
+	var day_col := porch_mat.albedo_color
+	await _click_row("time")
+	t.check("clicking Time of day steps to Twilight", app.settings.value("time") == "twilight" and app.house.time_of_day == "twilight")
+	await _click_row("time")
+	t.check("clicking again steps to Night, cooling and darkening the yard",
+			app.settings.value("time") == "night" and porch_mat.albedo_color.v < day_col.v * 0.75)
+	# Local appliance glow in a dark room at night lifts the room's flat colours.
+	var kitchen: Node3D = app.house.get_node("kitchen")
+	var kwall: MeshInstance3D = kitchen.find_child("wall*", true, false)
+	var kmat := kwall.get_surface_override_material(0) as BaseMaterial3D
+	app.house.light(kitchen, false)
+	var dark_night := kmat.albedo_color
+	app.house.set_glow(kitchen, "fridge", Color(0.18, 0.15, 0.08))
+	t.check("an open fridge in a dark kitchen at night warms the room's walls", kmat.albedo_color.r > dark_night.r + 0.10)
+	app.house.set_glow(kitchen, "fridge", Color.BLACK)
+	app.house.light(kitchen, true)
+	await _click_row("time")
+	t.check("clicking Time of day steps to Local time", app.settings.value("time") == "local" and app.house.time_of_day == "local")
+	await _click_row("time")
+	t.check("clicking Time of day steps to 15m cycle", app.settings.value("time") == "cycle" and app.house.time_of_day == "cycle")
+	var h_before: float = app.house.solar_hour
+	await t._frames(15)
+	t.check("the 15m cycle advances the sky's solar hour smoothly", app.house.solar_hour != h_before and not app.house.sky_materials.is_empty())
+	await _click_row("time")
+	t.check("clicking Time of day again returns to Day", app.settings.value("time") == "day" and porch_mat.albedo_color.is_equal_approx(day_col))
+	app.settings.save()
 
 
 func _doors() -> void:

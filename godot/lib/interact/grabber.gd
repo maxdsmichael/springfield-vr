@@ -1,63 +1,257 @@
 # The one place that decides what each hand holds (docs/interactions.md, decision I1).
 #
-# When a hand squeezes (grip or trigger), the nearest Holdable within reach is taken: the hand you see
-# locks onto it (decision R6) and stays until the squeeze is let go. Each hand holds one thing, and each
-# thing is held by one hand. How grabbing feels is tuned here and nowhere else:
+# Two distinct ways to hold portable things (Carried props, loose rags/garments, tape-measure blade):
+#   - Trigger = temporary hold: squeeze the trigger to take hold, let go of the trigger to drop or throw.
+#     While a thing is held solely by this temporary trigger pinch, pulling_trigger() and trigger_analog()
+#     stay false/0 so moving a drill, remote, spray bottle or revolver by its trigger never fires it.
+#   - Grip = latch hold: click the side grip on the same hold area and the thing latches onto your hand so
+#     you can relax your fingers completely, carry it anywhere, and pull the trigger freely to work tools.
+#     Click grip a second time to unlatch and let go (or whip your arm fast while releasing an unbroken
+#     initial grip squeeze to throw naturally). Clicking grip while holding temporarily by trigger upgrades
+#     the hold into a latch.
+# World-anchored fixtures (doors, cupboards, drawers, knobs, curtains, pull chains, slingshot pouch) never
+# latch: both grip and trigger hold them momentarily so your hand is never left tethered to a wall.
+#
+# How grabbing feels is tuned here and nowhere else:
 #   - reach is measured from your real hand and from the hand you see (Hands.reach): if it looks like it
 #     touches, it touches
 #   - squeezing a moment before the hand arrives still takes hold, for WINDOW seconds. After that a shut
 #     hand takes nothing, so walking into a door with a fist doesn't grab it
+#   - a thing smaller than a hand (Holdable.small: a pull chain's ball, a lever, a lipstick) is taken only
+#     by a squeeze begun on it, or SMALL_WINDOW before: a shut hand sweeping past doesn't catch it
+#   - the fingers of the hand you see go round a loose thing, never into it (FingerWrap.clear_of)
 #   - an open, empty hand feels a small tick when something comes within reach
 #
 # Behaviours never read the squeeze themselves. They listen to a Holdable's `taken` and `released`, or
 # call take() and release() to pass a hand from one thing to another. A held thing that answers the
-# trigger asks pulling_trigger().
+# trigger asks pulling_trigger() or trigger_analog().
 class_name HandGrabber   # XR Tools already has a class called Grabber
 extends Node
 
-const TAKE := 0.6   # squeeze this hard to take something...
-const KEEP := 0.4   # ...and stay above this to keep it, so a hand resting near the edge doesn't flutter
-const WINDOW := 0.5 # seconds a squeeze keeps trying to take something
+const TAKE := 0.6            # squeeze this hard to take something (or click to unlatch)...
+const KEEP := 0.4            # ...and stay above this to keep an unlatched hold without edge flutter
+const WINDOW := 0.5          # seconds a press keeps trying to take something
+const SMALL_WINDOW := 0.25   # and a thing smaller than a hand: the press must begin on it, or this long before
+const THROW_UNLATCH_SPEED := 2.15   # m/s: releasing a continuous initial grip squeeze mid-whip throws naturally
+const THROW_MIN_HOLD := 0.12        # seconds of continuous initial grip hold before whip-release counts as a throw
 
 var hands: Array[XRController3D] = []
-var holding := {}                           # hand -> {thing: Holdable, anchor: Node3D or null}
-var squeeze: Callable = Hands.squeezing     # (hand, threshold) -> bool. Tests swap in a fake
-var trigger: Callable = Hands.trigger_pulled  # (hand) -> bool. Tests swap in a fake
-var _was := {}                              # hand -> was squeezing last frame
-var _until := {}                            # hand -> when its squeeze stops trying (on _clock)
+var holding := {}                             # hand -> {thing, anchor, source, latched, latch_armed, taken_at}
+var grip_mode := "grip_latch"                 # "grip_latch" (default), "hold_both", or "both_latch"
+var grip: Callable = Hands.gripping           # (hand, threshold) -> bool: side grip button
+var trigger_hold: Callable = Hands.trigger_holding   # (hand, threshold) -> bool: index trigger as temporary grab
+var squeeze: Callable = Hands.squeezing       # (hand, threshold) -> bool: legacy combined hook used by fake-hand tests
+var trigger: Callable = Hands.trigger_pulled  # (hand) -> bool: tool trigger action
+var thumb: Callable = Hands.thumb_pressed     # (hand) -> bool: top thumb button (A/X/B) for one-handed tool switches
+var _was := {}                                # hand -> was legacy squeeze active last frame
+var _grip_was := {}                           # hand -> was side grip active last frame
+var _trig_was := {}                           # hand -> was trigger hold active last frame
+var _pending_source := {}                     # hand -> "grip" | "trigger" | "squeeze" for an active grab window
+var _last_source := {}                        # hand -> most recent grab source (preserved across deferred take() handoffs)
+var _until := {}                              # hand -> when its press stops trying to take something (on _clock)
+var _prev_pos := {}                           # hand -> last controller world position, for throw-release speed
+var _speeds := {}                             # hand -> smoothed controller speed in m/s
 var _clock := 0.0
-var resting: Array[XRController3D] = []     # hands busy with something else (the menu's pointer): they take nothing
-var _near := {}                             # hand -> the thing an open hand is within reach of
+var resting: Array[XRController3D] = []       # hands busy with the menu's laser pointer: they start no new grabs
+var _near := {}                               # hand -> the thing an open hand is within reach of
+
+
+func set_grip_mode(mode: String) -> void:
+	if grip_mode == mode:
+		return
+	grip_mode = mode
+	if grip_mode == "hold_both":
+		for c: XRController3D in holding.keys():
+			var h: Dictionary = holding[c]
+			if h.get("latched", false):
+				h["latched"] = false
+				h["latch_armed"] = false
+				if not _input_active_for_source(c, String(h.get("source", "grip"))):
+					release(c)
+
+
+func _source_latches(source: String) -> bool:
+	match grip_mode:
+		"grip_latch":
+			return source == "grip"
+		"both_latch":
+			return source == "grip" or source == "trigger"
+		_:
+			return false
+
+
+func _input_active_for_source(c: XRController3D, source: String) -> bool:
+	if squeeze != Hands.squeezing:
+		return bool(squeeze.call(c, KEEP))
+	match source:
+		"grip":
+			return bool(_grip_was.get(c, false))
+		"trigger":
+			return bool(_trig_was.get(c, false))
+		_:
+			return bool(_grip_was.get(c, false)) or bool(_trig_was.get(c, false))
+
+
+func _update_hand_speed(c: XRController3D, dt: float) -> void:
+	var pos := c.global_position
+	if _prev_pos.has(c) and dt > 0.0001:
+		var inst := pos.distance_to(_prev_pos[c]) / dt
+		# Keep recent peak throw speed across ~80 ms of finger-opening travel so wrist deceleration
+		# during the final 1–3 frames of opening grip never swallows a real throw.
+		var decayed := float(_speeds.get(c, 0.0)) * exp(-dt * 11.0)
+		_speeds[c] = maxf(inst, decayed)
+	_prev_pos[c] = pos
+
+
+func is_latched(c: XRController3D) -> bool:
+	return holding.has(c) and bool(holding[c].get("latched", false))
+
+
+func holding_by_trigger(c: XRController3D) -> bool:
+	return holding.has(c) and not bool(holding[c].get("latched", false)) and String(holding[c].get("source", "")) == "trigger"
 
 
 func _process(dt: float) -> void:
 	_clock += dt
 	var nearby := _nearby()
+	var legacy_squeeze := squeeze != Hands.squeezing
 	for c in hands:
+		_update_hand_speed(c, dt)
 		if holding.has(c) and not is_instance_valid(holding[c].thing):   # the thing was removed while held
 			holding.erase(c)
 		elif holding.has(c) and not holding[c].thing.enabled:   # it was switched off in the hand: a glass that broke
 			release(c)
-		var on: bool = squeeze.call(c, KEEP if holding.has(c) else TAKE) and not c in resting
-		if on and not _was.get(c, false):
+
+		if legacy_squeeze:
+			var on: bool = bool(squeeze.call(c, KEEP if holding.has(c) else TAKE)) and not c in resting
+			if on and not _was.get(c, false):
+				_until[c] = _clock + WINDOW
+				_pending_source[c] = "squeeze"
+				_last_source[c] = "squeeze"
+			if on and not holding.has(c) and _clock < _until.get(c, 0.0):
+				_take_with_source(c, nearest(c, nearby, _clock < _until[c] - WINDOW + SMALL_WINDOW), "squeeze")
+			elif not on and holding.has(c):
+				release(c)
+			_was[c] = on
+			if not on and not holding.has(c):
+				_hover_haptic(c, nearby)
+			continue
+
+		var grip_prev: bool = bool(_grip_was.get(c, false))
+		var trig_prev: bool = bool(_trig_was.get(c, false))
+		var grip_now: bool = bool(grip.call(c, KEEP if grip_prev else TAKE))
+		var trig_now: bool = bool(trigger_hold.call(c, KEEP if trig_prev else TAKE))
+		var grip_just_pressed := grip_now and not grip_prev
+		var trig_just_pressed := trig_now and not trig_prev
+		_grip_was[c] = grip_now
+		_trig_was[c] = trig_now
+
+		if c in resting:
+			_until.erase(c)
+			if holding.has(c) and not bool(holding[c].get("latched", false)):
+				release(c)
+			continue
+
+		if holding.has(c):
+			var h: Dictionary = holding[c]
+			var thing: Holdable = h.thing
+			var src: String = String(h.get("source", "grip"))
+			if bool(h.get("latched", false)):
+				var latch_down := grip_now if src == "grip" else trig_now
+				var unlatch_clicked := grip_just_pressed or (grip_mode == "both_latch" and src == "trigger" and trig_just_pressed)
+				if not bool(h.get("latch_armed", false)):
+					if not latch_down:
+						# Opening grip mid-whip on the initial continuous squeeze throws naturally;
+						# relaxing at normal speed arms the latch so the item stays held hands-free.
+						if thing is Carried and (_clock - float(h.get("taken_at", _clock))) >= THROW_MIN_HOLD and float(_speeds.get(c, 0.0)) >= THROW_UNLATCH_SPEED:
+							release(c)
+						else:
+							h["latch_armed"] = true
+				elif unlatch_clicked:
+					release(c)
+					_until.erase(c)   # this click unlatched; don't re-grab until released and clicked again
+			else:
+				# Temporary hold (or non-latchable fixture): clicking grip mid-hold on a portable item upgrades to a latch!
+				if src == "trigger" and grip_just_pressed and thing.can_latch() and _source_latches("grip"):
+					h["source"] = "grip"
+					h["latched"] = true
+					h["latch_armed"] = false
+					h["taken_at"] = _clock
+					_last_source[c] = "grip"
+					if Hands.collision_hand(c):
+						Haptics.tick(c, 0.22, 215.0)
+				else:
+					var still_held := grip_now if src == "grip" else (trig_now if src == "trigger" else (grip_now or trig_now))
+					if not still_held:
+						release(c)
+			continue
+
+		# Empty hand: open or refresh grab reach window on a fresh grip or trigger press.
+		if grip_just_pressed:
 			_until[c] = _clock + WINDOW
-		if on and not holding.has(c) and _clock < _until.get(c, 0.0):
-			take(c, nearest(c, nearby))
-		elif not on and holding.has(c):
-			release(c)
-		_was[c] = on
-		if not on and not holding.has(c):
-			var in_reach := nearest(c, nearby)
-			if in_reach and in_reach != _near.get(c) and Hands.collision_hand(c):
-				Hands.buzz(c, 0.15, 0.02)
-			_near[c] = in_reach
+			_pending_source[c] = "grip"
+			_last_source[c] = "grip"
+		elif trig_just_pressed:
+			_until[c] = _clock + WINDOW
+			_pending_source[c] = "trigger"
+			_last_source[c] = "trigger"
+
+		var p_src: String = String(_pending_source.get(c, ""))
+		var p_active := (p_src == "grip" and grip_now) or (p_src == "trigger" and trig_now)
+		if p_active and _clock < float(_until.get(c, 0.0)):
+			var found := nearest(c, nearby, _clock < float(_until[c]) - WINDOW + SMALL_WINDOW)
+			if found != null:
+				_take_with_source(c, found, p_src)
+
+		if not grip_now and not trig_now and not holding.has(c):
+			_hover_haptic(c, nearby)
 
 
-# Whether this hand's trigger is pulled: for a thing that does something on the trigger while it is
-# held (Lisa's saxophone plays a note), so no behaviour reads a controller itself. A hand holding the
-# thing by its trigger alone has it pulled all the time.
+func _hover_haptic(c: XRController3D, nearby: Array) -> void:
+	var in_reach := nearest(c, nearby)
+	if in_reach and in_reach != _near.get(c) and Hands.collision_hand(c):
+		Haptics.tick(c, 0.14, 240.0)
+	_near[c] = in_reach
+
+
+# Whether this hand's trigger is pulled for a tool's action while held (drill, remote, spray bottle,
+# saxophone, lighter, revolver). While the hand is holding the item purely by a temporary trigger hold
+# (or pointing at the settings menu), the trigger is busy holding/clicking and does not fire the tool.
 func pulling_trigger(c: XRController3D) -> bool:
-	return trigger.call(c)
+	if c == null or c in resting or holding_by_trigger(c):
+		return false
+	return bool(trigger.call(c))
+
+
+# Analog 0..1 trigger pull for variable-speed tools (cordless drill, garden hose nozzle). Returns 0 while
+# the trigger is acting as a temporary grab hold or menu laser click.
+func trigger_analog(c: XRController3D) -> float:
+	if c == null or c in resting or holding_by_trigger(c):
+		return 0.0
+	var val := Hands.trigger_amount(c)
+	if val > 0.02:
+		return val
+	return 1.0 if bool(trigger.call(c)) else 0.0
+
+
+# Whether this hand's top thumb button (A/X, or B on right hand) is pressed: lets a hand holding a tool
+# click its thumb lock or direction switch with one hand.
+func pressing_thumb(c: XRController3D) -> bool:
+	return thumb.call(c)
+
+
+# Whether this hand is taking `thing`, for a button that rides on it (PushButton): it holds the thing, or
+# it has just shut and is still trying to take hold of something. A hand shut long ago (pointing with
+# its grip held) is not.
+func taking(c: XRController3D, thing: Holdable) -> bool:
+	if holding.has(c):
+		return holding[c].thing == thing
+	if _clock >= float(_until.get(c, 0.0)):
+		return false
+	if squeeze != Hands.squeezing:
+		return bool(_was.get(c, false))
+	var p_src: String = String(_pending_source.get(c, ""))
+	return (p_src == "grip" and bool(_grip_was.get(c, false))) or (p_src == "trigger" and bool(_trig_was.get(c, false)))
 
 
 # What this hand would take: of the things within reach, the highest priority, then the nearest.
@@ -65,7 +259,8 @@ func pulling_trigger(c: XRController3D) -> bool:
 # hand's reach points are worked out once, and a quick test (Holdable.far_from) passes over anything
 # clearly out of reach before the exact measure. That test never skips a thing a hand could take.
 # `among`: the things to look at, if the caller has already narrowed them down (_nearby).
-func nearest(c: XRController3D, among = null) -> Holdable:
+# `fresh`: the squeeze has only just begun. A squeeze begun a while ago passes over small things.
+func nearest(c: XRController3D, among = null, fresh := true) -> Holdable:
 	var best: Holdable = null
 	var best_distance := INF
 	var points := Hands.reach_points(c)
@@ -74,7 +269,7 @@ func nearest(c: XRController3D, among = null) -> Holdable:
 	for p: Vector3 in points:
 		spread = maxf(spread, p.distance_to(middle))
 	for thing: Holdable in among if among != null else get_tree().get_nodes_in_group(Holdable.GROUP):
-		if (best and thing.priority < best.priority) or thing.far_from(middle, spread) or not thing.takeable(c):
+		if (best and thing.priority < best.priority) or thing.far_from(middle, spread) or not thing.takeable(c) or (not fresh and thing.small()):
 			continue
 		var d := Hands.reach(c, thing.distance, points)
 		if d < thing.within and (d < best_distance or thing.priority > best.priority):
@@ -103,19 +298,55 @@ func _nearby() -> Array:
 
 
 func take(c: XRController3D, thing: Holdable) -> void:
+	var inherited_source := ""
+	if holding.has(c):
+		inherited_source = String(holding[c].get("source", ""))
+	elif squeeze != Hands.squeezing:
+		inherited_source = "squeeze"
+	elif bool(_grip_was.get(c, false)):
+		inherited_source = "grip"
+	elif bool(_trig_was.get(c, false)):
+		inherited_source = "trigger"
+	else:
+		inherited_source = String(_last_source.get(c, "grip"))
+	_take_with_source(c, thing, inherited_source)
+
+
+func _take_with_source(c: XRController3D, thing: Holdable, source: String) -> void:
 	if thing == null:
 		return
 	release(c)
-	if thing.holder:   # passed from the other hand: it was never let go, so no `released`
+	var second_hand := thing is Carried and thing.holder != null and thing.holder != c and (thing as Carried).allows_two_hands(c)
+	if thing.holder and not second_hand:   # passed from the other hand: it was never let go, so no `released`
+		_until.erase(thing.holder)   # that hand's squeeze is spent: still shut, it doesn't snatch the thing straight back
 		_unlock(thing.holder)
 	var anchor: Node3D = null
 	if Hands.collision_hand(c):   # no hand model in headless tests
 		if thing.locks_hand:
-			anchor = Hands.hold_on(c, thing.part, self, thing.grip_at(Hands.collision_hand(c).global_transform), thing.touches)
+			var at := thing.grip_at(Hands.collision_hand(c).global_transform)
+			if thing is Carried and Hands.fingers(c):   # turned about the palm until no finger starts inside the thing
+				at = Hands.fingers(c).clear_of(thing.touches, at)
+			anchor = Hands.hold_on(c, thing.part, self, at, thing.touches)
 		else:   # the hand stays your own, shut on the thing
 			Hands.set_pose(c, self, Hands.HOLDING)
-		Hands.buzz(c, 0.3, 0.04)
-	holding[c] = {"thing": thing, "anchor": anchor}
+		if thing is Carried and (thing as Carried).body and (thing as Carried).body.mass > 1.2:
+			Haptics.pulse(c, clampf(0.28 + (thing as Carried).body.mass * 0.06, 0.28, 0.6), 0.032, 95.0)
+		else:
+			Haptics.pulse(c, 0.28, 0.024, 195.0)
+	var use_latch := (squeeze == Hands.squeezing) and thing.can_latch() and _source_latches(source)
+	var btn_currently_down := (source == "grip" and bool(_grip_was.get(c, false))) or (source == "trigger" and bool(_trig_was.get(c, false)))
+	holding[c] = {
+		"thing": thing,
+		"anchor": anchor,
+		"source": source,
+		"latched": use_latch,
+		"latch_armed": use_latch and not btn_currently_down,
+		"taken_at": _clock,
+	}
+	_last_source[c] = source
+	if second_hand:
+		(thing as Carried).take_second(c)
+		return
 	thing.holder = c
 	thing.taken.emit(c)
 
@@ -124,6 +355,14 @@ func release(c: XRController3D) -> void:
 	if not holding.has(c):
 		return
 	var thing: Holdable = _unlock(c)
+	if thing is Carried:
+		var carried := thing as Carried
+		if c == carried.second_holder:
+			carried.release_second(c)
+			return
+		if c == carried.holder and carried.second_holder != null:
+			carried.promote_second()
+			return
 	thing.holder = null
 	thing.released.emit(c)
 

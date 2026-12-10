@@ -11,6 +11,7 @@ You're working on Springfield VR, a free fan-made VR walkthrough of the Simpsons
 5. **Reuse before writing.** Godot XR Tools handles movement, turning, pointing and hand poses. `godot/lib/hands.gd` has the shared hand helpers, and `godot/lib/interact/` has grabbing itself. A behaviour never reads the squeeze or decides what a hand takes: the Grabber does (docs/interactions.md).
 6. **Models need a licence.** A new model goes in `models/` with an entry in `models/models.json` (creator, URL, CC BY 4.0 or CC0). No licence, no model.
 7. **Nothing personal.** No local paths, server addresses, usernames or personal notes in code, comments or docs. Machine-specific settings go in `local.json` (git-ignored) through `tools/setup.py`.
+8. **No GitHub Actions or cloud CI.** All checks, builds and tests run locally (`python tools/validate.py`, `python -m unittest discover tools`, `python tools/test_godot.py`, `python tools/build.py`). Don't add or rely on `.github/workflows/` or other hosted CI services.
 
 ## Where things are
 

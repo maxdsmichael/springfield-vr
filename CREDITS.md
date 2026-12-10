@@ -8,8 +8,16 @@ Each model in `models/` is listed in `models/models.json` with its creator, page
 
 | Model | Creator | Licence | Used for |
 |---|---|---|---|
-| [Sofa, from 'The Simpsons'](https://sketchfab.com/3d-models/30b0f334fc47410586018026ec1d2c49) | AiCherry | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | the TV room couch, resized and painted brown |
+| [Three-cushion family sofa](tools/blender/make_sofa.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the TV room couch, drawn from sizes in 2,032 triangles |
 | [Revolver](tools/blender/make_revolver.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Homer's revolver, in the dresser in his bedroom |
+| [Alto saxophone](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Lisa's saxophone, in its stand in her bedroom |
+| [Rubber duck](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the rubber duck on the bath rim in Homer and Marge's bathroom |
+| [Ceramic mug and bowl](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the mugs and cereal bowls in the kitchen wall cupboards |
+| [Piano sheet music folio](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the open sheet music folio on the living-room piano |
+| [Garage tools, saws and trash can](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the combination spanner, spirit level, locking tape measure, carpenter's hand saws and galvanized trash can |
+| [Lighter fluid, grill lighter, saucepan and soap bar](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the squeezable BBQ lighter fluid, piezo lighter, kitchen saucepan and bathroom soap bars |
+| [Dishwasher and oven cavity](tools/blender/make_kitchen_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the hollow under-counter dishwasher and oven with sliding wire racks |
+| [House fixtures, lamps, windows, table and bathware](tools/blender/make_cleanroom_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | clean-room light switches, wall outlets, ceiling domes, air vents, floor lamps, window frames with curtains, hall side table, toilet bowl, sink pedestal and toilet-paper holder |
 
 These candidates are outside the build. Check the source, creator and current licence before adding one.
 
@@ -21,12 +29,28 @@ These candidates are outside the build. Check the source, creator and current li
 
 ## Sounds in this repo
 
-Every sound in `godot/sounds/` is listed in [its README](godot/sounds/README.md), and every recording, with what was cut from it, in [its CREDITS.md](godot/sounds/CREDITS.md). Most of the clicks, knocks, thuds and creaks, and the landing sounds, are from Kenney's [RPG Audio](https://kenney.nl/assets/rpg-audio), [Impact Sounds](https://kenney.nl/assets/impact-sounds) and [Interface Sounds](https://kenney.nl/assets/interface-sounds) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/); their licence notes are in `godot/sounds/kenney-license.txt`), breaking glass is [Glass Break](https://opengameart.org/content/glass-break) by Till Behrend (CC0), and running water is [Faucet water into sink](https://commons.wikimedia.org/wiki/File:Faucet_water_into_sink.ogg) by stephan (public domain). The living-room piano's notes are from the [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); licence text in `godot/sounds/salamander-license.txt`), with its SFZ mapping by kinwie, converted to a SoundFont by ScoreMux and cut into single notes by `tools/salamander_notes.py`. The rubber duck's squeezes are cut from [ruber duck big 1](https://freesound.org/people/ermfilm/sounds/130014/) by ermfilm ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) by `tools/duck_takes.py`. The rest are made from scratch by `tools/make_sounds.py` and the room scripts in `tools/sounds/`.
+The [audio credits](godot/sounds/CREDITS.md) list recordings, authors, licenses and edits. Kenney supplied the [RPG Audio](https://kenney.nl/assets/rpg-audio), [Impact Sounds](https://kenney.nl/assets/impact-sounds) and [Interface Sounds](https://kenney.nl/assets/interface-sounds) recordings under CC0. The legacy glass break is [Glass Break](https://opengameart.org/content/glass-break) by Till Behrend (CC0). The playable upright piano notes and lid resonance use close-mic recordings from Alexander Holm's [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) (sourced via ScoreMux's CC BY 3.0 distribution). The duck uses excerpts of [ruber duck big 1](https://freesound.org/people/ermfilm/sounds/130014/) by ermfilm under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+The upholstery impacts are three trimmed, mono, level-adjusted excerpts of [Falling on ground 1.wav](https://freesound.org/people/studiobonk/sounds/648514/) by studiobonk, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+The lighter-fluid ignition flash is a trimmed, mono, level-adjusted excerpt of [lighterfluid02.wav](https://freesound.org/people/edwin_p_manchester/sounds/2016/) by edwin_p_manchester, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## Default TV channels in this repo
+
+When you have no converted episodes of your own, the TV plays a plain-text Channel 1 setup card (`tools/make_tv_setup_card.py`, CC0) and three short Public Domain film excerpts in `godot/episodes/`: Ub Iwerks' *Fiddlesticks* (1930), George A. Romero's *Night of the Living Dead* theatrical trailer (1968), and NASA's *Apollo 11* Saturn V liftoff film (1969). Full sources, rights notes and timestamps are in [godot/episodes/CREDITS.md](godot/episodes/CREDITS.md), and instructions for converting your own episodes are in [media-template/episodes/README.md](media-template/episodes/README.md).
 
 ## Made for this project
 
 - The sounds in `godot/sounds/` that aren't recordings: TV static, the phone's tones, the music box and xylophone notes, buzzers and the sounds still waiting for a recording ([docs/sound-gaps.md](docs/sound-gaps.md)), made from scratch by `tools/make_sounds.py` and `tools/sounds/`.
 - `godot/textures/phone_keypad.png`: the phone's keypad, drawn from scratch by `tools/draw_keypad.py`.
+
+## Layout and furnishing references
+
+Work by other people that we studied and built on. None of their files are in this repo; our written notes on them are.
+
+- **Josh Weinstein** (writer and showrunner on the show): his hand-drawn staff floor plan is our canon for which rooms go where ([decision D6](docs/decisions.md)).
+- **TheRealJims**, [Simpsons Mysteries – 742 Evergreen Terrace](https://www.youtube.com/watch?v=PKQ6CmIDV1g) ([youtube.com/@TheRealJims](https://www.youtube.com/@TheRealJims)): their walk through the house's contradictions across the seasons is where we learned which layout questions exist and how to settle them, including the half bath by the rumpus room off the kitchen hallway and the basement stairs at the end of that hallway, and every version of the rumpus room. Notes: [docs/references/therealjims-742.md](docs/references/therealjims-742.md).
+- **Flavia Romaro**, [The Simpsons 3D House Tour](https://www.youtube.com/watch?v=VFC-RYqhno8) ([youtube.com/@flaviaromaro](https://www.youtube.com/@flaviaromaro)): their 3D model of the house is a reference for which room joins which and what furniture sits where. Notes: [docs/references/flavia-romaro-tour.md](docs/references/flavia-romaro-tour.md).
 
 ## Not in this repo: you supply these
 

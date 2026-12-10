@@ -29,6 +29,7 @@ func setup(prop: Node3D, _main: Node) -> void:
 		if bar == null:
 			push_error("xylophone: no \"moving xylophone bar %d\"" % (i + 1))
 			return
+		bar.set_meta("voices_contact", true)
 		bars.append(bar)
 		PushButton.on(bar).pressed.connect(func(_hand): ring(i, 0.0))
 

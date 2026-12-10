@@ -45,6 +45,7 @@ func _ready() -> void:
 	check("a removed thing leaves the hand empty", not grabber.holding.has(left))
 
 	left_hand = left
+	right_hand = right
 	_squeeze(left, Vector3(2, 1, 0), false)
 	await _hinge_checks(0.0)
 	await _hinge_checks(PI / 2)   # the same door on a prop turned a quarter: nothing may depend on which way it faces
@@ -52,14 +53,20 @@ func _ready() -> void:
 	await _carried_checks()
 	await _cloth_checks()
 	await _button_checks()
+	await _press_rule_checks()
+	await _remote_checks()
 	await _lamp_checks()
+	await _seat_checks()
+	await _wrap_checks()
 	await _door_checks()
 	await _slide_checks(0.0)
 	await _slide_checks(PI / 2)   # on a turned prop too
 	await _spin_checks(0.0)
 	await _spin_checks(PI / 2)   # stood on its edge, facing sideways
 	_grip_checks()
+	await _latch_and_trigger_hold_checks()
 	_knob_checks()
+	await _rumpus_prop_checks()
 
 	var hung := Cord.coil(Vector3.ZERO, Vector3(0.5, 0, 0), 0.6, 60)
 	check("a slack cord runs from one end to the other and hangs between", hung[0].is_zero_approx() and hung[60].is_equal_approx(Vector3(0.5, 0, 0)) and hung[30].y < -0.05)
@@ -200,6 +207,57 @@ func _carried_checks() -> void:
 	check("tidying puts it back", cube.global_position.distance_to(origin) < 0.001 and cube.freeze)
 	listener.free()
 
+	# A heavy bench (11 kg, 80 cm wide): lags behind one fast hand, takes a second hand on the other end
+	# to share the weight and tilt between both hands, and promotes the second hand cleanly if the first lets go.
+	var bench_pos := Vector3(-8, 1, -5)
+	var bench := RigidBody3D.new()
+	bench.mass = 11.0
+	var bench_shape := CollisionShape3D.new()
+	bench_shape.shape = BoxShape3D.new()
+	(bench_shape.shape as BoxShape3D).size = Vector3(0.8, 0.45, 0.35)
+	bench.add_child(bench_shape)
+	add_child(bench)
+	bench.global_position = bench_pos
+	var bench_c := Carried.new()
+	bench_c.box = AABB(Vector3(-0.4, -0.225, -0.175), Vector3(0.8, 0.45, 0.35))
+	bench.add_child(bench_c)
+	await _frames(2)
+
+	var left_end := bench_pos + Vector3(-0.36, 0, 0)
+	var right_end := bench_pos + Vector3(0.36, 0, 0)
+	_squeeze(left_hand, left_end, true, 0.02)
+	await _frames(2)
+	check("one hand takes one end of a heavy bench", bench_c.holder == left_hand and bench_c.second_holder == null)
+	_squeeze(left_hand, left_end + Vector3(0, 0.38, 0), true, 0.02)
+	await _frames(8)
+	var one_hand_gain := bench.global_position.y - bench_pos.y
+	var one_hand_lag := (bench_pos.y + 0.38) - bench.global_position.y
+	check("an 11 kg bench visibly lags behind one fast hand without snapping (gain %.2f m, lag %.2f m)" % [one_hand_gain, one_hand_lag],
+			one_hand_gain > 0.04 and one_hand_lag > 0.08)
+
+	_squeeze(left_hand, left_end, false, 0.02)
+	bench_c.tidy()
+	await _frames(2)
+	_squeeze(left_hand, left_end, true, 0.02)
+	_squeeze(right_hand, right_end, true, 0.02)
+	await _frames(2)
+	check("the second hand grabs the other end instead of stealing it", bench_c.holder == left_hand and bench_c.second_holder == right_hand)
+	_squeeze(left_hand, left_end + Vector3(0, 0.38, 0), true, 0.02)
+	_squeeze(right_hand, right_end + Vector3(0, 0.38, 0), true, 0.02)
+	await _frames(8)
+	var two_hand_gain := bench.global_position.y - bench_pos.y
+	check("lifting with two hands reduces weight lag (%.2f m vs %.2f m one-handed)" % [two_hand_gain, one_hand_gain],
+			two_hand_gain > one_hand_gain * 1.45)
+	_squeeze(right_hand, right_end + Vector3(0, 0.65, 0), true, 0.02)
+	await _frames(18)
+	check("raising one hand tilts the two-handed prop between both hands (tilt %.2f)" % bench.global_basis.x.y,
+			bench.global_basis.x.y > 0.15)
+	_squeeze(left_hand, Vector3(2, 1, 0), false, 0.02)
+	check("letting go with the first hand leaves the second hand holding it", bench_c.holder == right_hand and bench_c.second_holder == null)
+	_squeeze(right_hand, Vector3(2, 1, 0), false, 0.02)
+	check("letting go with the remaining hand releases it", bench_c.holder == null)
+	bench.free()
+
 
 # A curtain 0.5 m wide and 1.2 m long, facing +z, with a wall 10 cm behind it.
 # The hand you see takes hold of a small thing from outside it.
@@ -215,7 +273,182 @@ func _grip_checks() -> void:
 	check("a hand a little off it is put on it", (carried.grip_at(off) * Hands.GRIP).is_equal_approx(Vector3(8.05, 1.02, 0)))
 	var far := Transform3D(Basis.IDENTITY, Vector3(8.3, 1, 0))
 	check("a hand not in it is left where it is", carried.grip_at(far) == far)
+	carried.box = AABB(Vector3(-0.035, -0.10, -0.035), Vector3(0.07, 0.20, 0.07))   # a tall narrow glass or bottle
+	var steep := Transform3D(Basis.looking_at(Vector3(0.2, -1.0, 0.0).normalized(), Vector3.FORWARD), Vector3(8.05, 1, 0) - Hands.GRIP)
+	var wrapped := carried.grip_at(steep)
+	check("on a narrow upright cylinder, a steeply angled hand turns so fingers wrap across it",
+			absf((-wrapped.basis.z).normalized().dot(Vector3.UP)) < 0.2)
+	carried.box = AABB(Vector3(-0.25, -0.025, -0.025), Vector3(0.50, 0.05, 0.05))   # a horizontal tool handle or level
+	var upright_hand := Transform3D(Basis.IDENTITY, Vector3(8.0, 1.03, 0) - Hands.GRIP)
+	var wrapped_bar := carried.grip_at(upright_hand)
+	check("on a horizontal tool shaft, the fist aligns along the bar so fingers curl round it",
+			absf(wrapped_bar.basis.y.normalized().dot(Vector3.RIGHT)) > 0.98)
+	carried.box = AABB(Vector3(-0.16, -0.12, -0.006), Vector3(0.32, 0.24, 0.012))   # a flat folio or sheet music
+	var stabbing := Transform3D(Basis.IDENTITY, Vector3(8.0, 1.0, 0.02) - Hands.GRIP)   # fingers (-Z) stabbing straight through thin Z face
+	var pinched := carried.grip_at(stabbing)
+	check("on a thin flat sheet, perpendicular fingers tilt into an edge pinch",
+			absf((-pinched.basis.z).normalized().dot(Vector3.BACK)) < 0.6)
 	cup.free()
+
+
+func _latch_and_trigger_hold_checks() -> void:
+	var saved_squeeze := grabber.squeeze
+	var saved_grip := grabber.grip
+	var saved_trig_hold := grabber.trigger_hold
+	var saved_trigger := grabber.trigger
+	var g_val := {}
+	var t_val := {}
+	grabber.squeeze = Hands.squeezing   # enable real dual-input (grip vs trigger_hold) path
+	grabber.grip = func(c: XRController3D, th: float) -> bool: return float(g_val.get(c, 0.0)) > th
+	grabber.trigger_hold = func(c: XRController3D, th: float) -> bool: return float(t_val.get(c, 0.0)) > th
+	grabber.trigger = func(c: XRController3D) -> bool: return float(t_val.get(c, 0.0)) > 0.6
+	grabber.set_grip_mode("grip_latch")
+
+	var spot := Vector3(12, 1.2, 0)
+	var mug_body := _loose_cube(spot)
+	mug_body.gravity_scale = 0.0
+	var mug: Carried = mug_body.get_meta("holdable")
+	var wall_part := Node3D.new()
+	add_child(wall_part)
+	wall_part.global_position = Vector3(12.6, 1.2, 0)
+	var wall_knob := Knob.new()
+	wall_part.add_child(wall_knob)
+
+	var step_dual := func(dt := 0.02) -> void:
+		grabber._process(dt)
+
+	left_hand.global_position = spot
+	right_hand.global_position = Vector3(15, 1.2, 0)
+	step_dual.call(0.02)
+
+	# 1. Trigger = temporary hold: releasing trigger drops immediately, and tool trigger stays suppressed while pinching by trigger.
+	t_val[left_hand] = 1.0
+	step_dual.call(0.02)
+	check("pulling trigger on a portable item takes a temporary (unlatched) hold",
+			mug.holder == left_hand and not grabber.is_latched(left_hand) and grabber.holding_by_trigger(left_hand))
+	check("while held purely by a temporary trigger pinch, tool trigger actions stay suppressed",
+			not grabber.pulling_trigger(left_hand) and is_zero_approx(grabber.trigger_analog(left_hand)))
+	t_val[left_hand] = 0.0
+	step_dual.call(0.02)
+	check("releasing trigger lets go of the temporary hold immediately", mug.holder == null)
+
+	# 2. Grip = latch hold: relaxing grip keeps the item held hands-free, trigger operates tools without dropping, second grip click unlatches.
+	mug_body.global_position = spot
+	left_hand.global_position = spot
+	g_val[left_hand] = 1.0
+	step_dual.call(0.02)
+	check("clicking grip on a portable item latches it onto the hand",
+			mug.holder == left_hand and grabber.is_latched(left_hand))
+	g_val[left_hand] = 0.0
+	step_dual.call(0.02)
+	check("relaxing grip leaves the item securely latched hands-free",
+			mug.holder == left_hand and grabber.is_latched(left_hand))
+	t_val[left_hand] = 1.0
+	step_dual.call(0.02)
+	var tool_fired := grabber.pulling_trigger(left_hand) and grabber.trigger_analog(left_hand) > 0.9
+	t_val[left_hand] = 0.0
+	step_dual.call(0.02)
+	check("while grip-latched, pulling and releasing trigger works tool actions without dropping the item",
+			tool_fired and mug.holder == left_hand and grabber.is_latched(left_hand))
+
+	# Fast swing of an ALREADY latched tool/bat never drops it:
+	for i in 5:
+		left_hand.global_position += Vector3(0.08, 0.0, 0.0)   # 4.0 m/s swing with relaxed fingers
+		step_dual.call(0.02)
+	check("swinging an already-latched bat or tool fast with relaxed fingers keeps it latched",
+			mug.holder == left_hand and grabber.is_latched(left_hand))
+
+	# Opening the settings menu (`resting`) keeps a latched item safe in hand while suppressing tool trigger clicks:
+	grabber.resting.append(left_hand)
+	t_val[left_hand] = 1.0
+	step_dual.call(0.02)
+	check("opening the menu does not drop a grip-latched item and blocks tool trigger fire",
+			mug.holder == left_hand and not grabber.pulling_trigger(left_hand))
+	t_val[left_hand] = 0.0
+	grabber.resting.erase(left_hand)
+	step_dual.call(0.02)
+
+	# Clicking grip a second time unlatches immediately and does not re-grab while still held down:
+	mug_body.global_position = left_hand.global_position
+	g_val[left_hand] = 1.0
+	step_dual.call(0.02)
+	check("clicking grip a second time unlatches and releases the item", mug.holder == null)
+	step_dual.call(0.02)
+	check("holding that unlatch grip press down does not re-grab the dropped item", mug.holder == null)
+	g_val[left_hand] = 0.0
+	step_dual.call(0.02)
+
+	# 3. Mid-hold upgrade: temporary trigger hold + grip click upgrades into a hands-free latch!
+	mug_body.global_position = spot
+	left_hand.global_position = spot
+	step_dual.call(0.02)
+	t_val[left_hand] = 1.0
+	step_dual.call(0.02)
+	g_val[left_hand] = 1.0
+	step_dual.call(0.02)
+	g_val[left_hand] = 0.0
+	t_val[left_hand] = 0.0
+	step_dual.call(0.02)
+	check("clicking grip while holding an item temporarily with trigger upgrades it into a latch",
+			mug.holder == left_hand and grabber.is_latched(left_hand))
+
+	# 4. Hand-to-hand pass: taking a latched item out of left hand with right hand's trigger transfers cleanly to temporary hold!
+	mug_body.global_position = spot
+	right_hand.global_position = spot
+	t_val[right_hand] = 1.0
+	step_dual.call(0.02)
+	check("taking a latched item with the other hand's trigger clears the first hand's latch and holds temporarily",
+			mug.holder == right_hand and not grabber.holding.has(left_hand) and not grabber.is_latched(right_hand))
+	t_val[right_hand] = 0.0
+	step_dual.call(0.02)
+	check("releasing the second hand's trigger drops the passed item", mug.holder == null)
+	right_hand.global_position = Vector3(15, 1.2, 0)
+
+	# 5. Hybrid instinctive throw: continuous initial grip squeeze + high-speed whip release lets go mid-throw!
+	mug_body.global_position = spot
+	left_hand.global_position = spot
+	step_dual.call(0.02)
+	g_val[left_hand] = 1.0
+	step_dual.call(0.02)
+	for i in 8:
+		left_hand.global_position += Vector3(0.065, 0.0, 0.0)   # 3.25 m/s continuous whip for 0.16 s
+		step_dual.call(0.02)
+	g_val[left_hand] = 0.0
+	step_dual.call(0.02)
+	check("releasing an unbroken initial grip squeeze mid-whip throws the item naturally", mug.holder == null)
+
+	# 6. World-anchored fixtures (knobs, doors, drawers, curtains) never latch on grip:
+	left_hand.global_position = wall_part.global_position
+	step_dual.call(0.02)
+	g_val[left_hand] = 1.0
+	step_dual.call(0.02)
+	var took_knob := wall_knob.holder == left_hand and not grabber.is_latched(left_hand)
+	g_val[left_hand] = 0.0
+	step_dual.call(0.02)
+	check("world-anchored fixtures like knobs and doors hold momentarily on grip and never latch your hand to the wall",
+			took_knob and wall_knob.holder == null)
+
+	# 7. Switching grip_mode to "hold_both" releases hands-free latches and makes grip momentary:
+	mug_body.global_position = spot
+	left_hand.global_position = spot
+	step_dual.call(0.02)
+	g_val[left_hand] = 1.0
+	step_dual.call(0.02)
+	g_val[left_hand] = 0.0
+	step_dual.call(0.02)
+	grabber.set_grip_mode("hold_both")
+	check("switching Holding to Hold both releases an open-handed latch cleanly", mug.holder == null)
+
+	await _frames(1)
+	wall_part.free()
+	mug_body.free()
+	grabber.set_grip_mode("grip_latch")
+	grabber.grip = saved_grip
+	grabber.trigger_hold = saved_trig_hold
+	grabber.trigger = saved_trigger
+	grabber.squeeze = saved_squeeze
+	left_hand.global_position = Vector3(2, 1, 0)
+	right_hand.global_position = Vector3(2, 1, 0)
 
 
 func _go_to(thing: Node3D, to: Vector3, frames: int) -> void:
@@ -385,6 +618,538 @@ func _button_checks() -> void:
 	PushButton.fake_tips = []
 	prop.free()
 
+	# A long-travel lever (like the toaster's 4 cm carriage): forgives sideways finger drift once moving,
+	# and can also be pinched and pulled down as a Holdable without grabbing the appliance behind it.
+	var toaster := Node3D.new()
+	toaster.position = Vector3(5, 2, 0)
+	add_child(toaster)
+	var lever_mesh := MeshInstance3D.new()
+	lever_mesh.mesh = BoxMesh.new()
+	(lever_mesh.mesh as BoxMesh).size = Vector3(0.05, 0.025, 0.03)
+	toaster.add_child(lever_mesh)
+	var lever := PushButton.new()
+	lever_mesh.add_child(lever)
+	lever.build(Vector3(0, -1, 0), 0.04)
+	var lever_clicks := [0]
+	lever.pressed.connect(func(_h): lever_clicks[0] += 1)
+	var top_face := toaster.global_position + Vector3(0, 0.0125, 0)
+	PushButton.fake_tips = [[top_face - Vector3(0, 0.01, 0), top_face - Vector3(0, 0.01, 0)]]
+	await _frames(2)
+	PushButton.fake_tips = [[top_face - Vector3(-0.045, 0.038, 0), top_face - Vector3(-0.045, 0.038, 0)]]   # drifted 4.5 cm sideways mid-push
+	await _frames(2)
+	check("a long lever keeps tracking a finger that drifts a little sideways mid-stroke", lever_clicks[0] == 1 and lever.depth > 0.032)
+	PushButton.fake_tips = []
+	await _frames(6)
+	check("let go, the lever springs smoothly back out", is_zero_approx(lever.depth) and not lever.down)
+	_squeeze(left_hand, toaster.global_position, true)
+	check("squeezing right on a long lever pinches the lever itself", lever.grip != null and lever.grip.holder == left_hand)
+	_squeeze(left_hand, toaster.global_position + Vector3(0, -0.04, 0), true)
+	await _frames(2)
+	check("pulling a pinched lever down presses it home", lever_clicks[0] == 2 and is_equal_approx(lever.depth, 0.04))
+	_squeeze(left_hand, toaster.global_position + Vector3(0, 0.5, 0), false)
+	toaster.free()
+
+
+# The rule for everything pressable (review card 13): a press comes at the face from in front, and the
+# real shape of a loose thing presses as a fingertip does. A 4 cm button faces up, on a solid block.
+func _press_rule_checks() -> void:
+	var origin := Vector3(11, 1, 0)
+	var block := _fixed_box(origin + Vector3(0, -0.05, 0), Vector3(0.3, 0.1, 0.3), Layers.HAND_WORLD)   # its top is level with the button's face: the button is solid to things
+	var part := MeshInstance3D.new()
+	part.mesh = BoxMesh.new()
+	(part.mesh as BoxMesh).size = Vector3(0.04, 0.02, 0.04)
+	block.add_child(part)
+	part.global_position = origin + Vector3(0, -0.01, 0)   # the button's face is at `origin`
+	var button := PushButton.new()
+	part.add_child(button)
+	button.build(Vector3.DOWN)
+	var clicks := [0]
+	button.pressed.connect(func(_hand): clicks[0] += 1)
+	var tip := func(at: Vector3, frames := 3) -> void:
+		PushButton.fake_tips = [[at, at]]
+		await _frames(frames)
+
+	await tip.call(origin + Vector3(0.06, -0.008, 0))   # beside it, and already lower than its face
+	await tip.call(origin + Vector3(0.03, -0.008, 0), 1)
+	await tip.call(origin + Vector3(0, -0.02, 0))
+	check("a fingertip that slides onto a button from the side, past its face, doesn't press it", clicks[0] == 0 and is_zero_approx(button.depth))
+	await tip.call(origin + Vector3(0, 0.03, 0))
+	await tip.call(origin + Vector3(0, -0.02, 0))
+	check("lifted out in front of it and pushed, it does", clicks[0] == 1)
+	PushButton.fake_tips = []
+	await _frames(8)
+	await tip.call(origin + Vector3(0, -0.15, 0))   # first seen far behind its face, inside the block
+	for i in 14:
+		await tip.call(origin + Vector3(0, -0.15 + 0.01 * (i + 1), 0), 1)   # and coming up through it
+	check("nor does one that comes up at it from behind (%d clicks)" % clicks[0], clicks[0] == 1)
+	PushButton.fake_tips = []
+	await _frames(8)
+
+	# A 10 cm cube in the hand: its flat underside, far wider than the button, comes down onto it. The
+	# cube is stopped by the block the button is on; the button goes in as far as the hand pushes on.
+	var cube := _loose_cube(origin + Vector3(0, 0.3, 0))
+	var thing: Carried = cube.get_meta("holdable")
+	await _hold(origin + Vector3(0, 0.3, 0), true, 2)
+	check("a cube is taken, and counts as on the move", thing.holder == left_hand and Carried.astir.has(thing))
+	for i in 50:   # down half a centimetre a frame until the cube's underside is on the button's face
+		await _hold(origin + Vector3(0, 0.3 - 0.005 * (i + 1), 0), true, 1)
+	await _frames(5)
+	check("a thing resting on a button, not pushed, doesn't click it (%d, in %.4f m)" % [clicks[0], button.depth], clicks[0] == 1 and button.depth < button.travel * 0.5)
+	await _hold(origin + Vector3(0, 0.035, 0), true, 6)   # the hand pushes on 1.5 cm: the cube can't follow
+	check("pushed on, the thing's own shape presses the button home (%d clicks, in %.4f m, cube at %.3f)" % [clicks[0], button.depth, cube.global_position.y - origin.y],
+			clicks[0] == 2 and is_equal_approx(button.depth, button.travel))
+	await _hold(origin + Vector3(0, 0.035, 0), true, 10)
+	check("held there, it clicks once", clicks[0] == 2)
+	await _hold(origin + Vector3(0, 0.3, 0), true, 20)
+	check("lifted off, the button comes back out", is_zero_approx(button.depth) and not button.down)
+	await _hold(origin + Vector3(0.2, 0.3, 0), true, 15)
+	for i in 54:
+		await _hold(origin + Vector3(0.2, 0.3 - 0.005 * (i + 1), 0), true, 1)   # pushed down beside the button, 2 cm into the block
+	await _frames(5)
+	check("a thing pushed down beside the button presses nothing", clicks[0] == 2 and is_zero_approx(button.depth))
+
+	# Dropped on it from half a metre: it strikes the block, and the button under it is knocked home.
+	await _hold(origin + Vector3(0, 0.55, 0), true, 30)
+	await _hold(origin + Vector3(0, 0.55, 0), false, 1)
+	var went_in := 0.0
+	for i in 45:
+		await _frames(1)
+		went_in = maxf(went_in, button.depth)
+	check("a thing dropped onto a button knocks it home once, and it is seen to go in (%d clicks, %.4f m)" % [clicks[0], went_in], clicks[0] == 3 and went_in > button.travel * 0.7)
+	await _frames(40)
+	check("and it comes back out, with the thing lying on it at rest", is_zero_approx(button.depth) and not button.down)
+	check("a thing at rest is no longer on the move", not Carried.astir.has(thing))
+
+	# A row of keys that are not buttons (the piano's) asks the same rule where things press on it: the
+	# block's top is the keys' tops, 2.5 cm a key, 12 keys from its west edge, the front at its south edge.
+	var keys_top := Transform3D(Basis.IDENTITY, origin + Vector3(-0.15, 0, 0.15))
+	await _hold(cube.global_position, true, 2)
+	await _hold(origin + Vector3(0.05, 0.3, 0), true, 30)
+	check("a thing held well above a row of keys presses none", PushButton.things_on_keys(keys_top, 0.3, 0.3, 12).is_empty())
+	for i in 50:
+		await _hold(origin + Vector3(0.05, 0.3 - 0.005 * (i + 1), 0), true, 1)
+	await _hold(origin + Vector3(0.05, 0.04, 0), true, 6)   # resting on the keys, the hand pushes on 1 cm
+	var on_keys := PushButton.things_on_keys(keys_top, 0.3, 0.3, 12)
+	var which := {}
+	var lowest := 0.0
+	for under: Array in on_keys:
+		which[int((under[1].x - keys_top.origin.x) / 0.025)] = true
+		lowest = minf(lowest, under[1].y - origin.y)
+	var pressed_keys := which.keys()
+	pressed_keys.sort()
+	check("a thing pushed down onto a row of keys presses the keys under its own shape, and no others (%s, %.3f m down)" % [pressed_keys, lowest],
+			pressed_keys == [6, 7, 8, 9] and lowest < -0.006 and lowest > -0.02)
+	await _hold(origin + Vector3(0.05, 0.3, 0), true, 20)
+
+	# A touch point (a light switch, a keypad key) follows the same rule. It is set up as a wall switch is:
+	# the point is the middle of a plate 5.4 cm deep whose face is level with a wall (here a block's top),
+	# so a thing lying on the plate is 2.7 cm from the point. The wall's prop hears hits, as a switch does:
+	# a switch flips on a touch and on a hit, so one push must be one or the other, never both.
+	var wall := _fixed_box(origin + Vector3(0.6, -0.05, 0), Vector3(0.3, 0.1, 0.3), Layers.HAND_WORLD)
+	var listener := HitListener.new()
+	var prop := Node3D.new()
+	add_child(prop)
+	prop.set_meta("behaviour", listener)
+	wall.set_meta("prop", prop)
+	var at_switch := origin + Vector3(0.6, 0, 0)
+	var points := TouchPoints.new({"switch": at_switch + Vector3.DOWN * 0.027}, 0.045)
+	var touches := [0]
+	var watch := func(at: Vector3, frames: int) -> void:   # the hand holds the cube at `at` while the switch looks, each frame
+		for i in frames:
+			_squeeze(left_hand, at, true)
+			await _frames(1)
+			touches[0] += points.poll([]).size()
+	var push := func(a_step: float) -> void:   # down onto the switch, `a_step` metres a frame, 3 cm on past where the cube stops, held there, and lifted off
+		for i in int(0.38 / a_step):
+			await watch.call(at_switch + Vector3.UP * (0.4 - a_step * (i + 1)), 1)
+		await watch.call(at_switch + Vector3.UP * 0.02, 30)
+		for i in 19:
+			await watch.call(at_switch + Vector3.UP * (0.02 + 0.02 * (i + 1)), 1)
+	await _hold(cube.global_position, true, 2)
+	await watch.call(at_switch + Vector3.UP * 0.4, 30)
+	check("a thing held well off a touch point doesn't touch it", touches[0] == 0 and listener.hits.is_empty())
+	await push.call(0.005)   # a third of a metre a second
+	check("a thing brought slowly onto a switch, held there and taken off again, presses it once (%d touches, %d hits)" % [touches[0], listener.hits.size()],
+			touches[0] + listener.hits.size() == 1)
+	await watch.call(at_switch + Vector3.UP * 0.4, 30)
+	await push.call(0.015)   # over a metre a second: it strikes the wall, and rattles on it while the hand pushes on
+	check("pushed onto it hard, it presses it once too: its knock on the wall is not a second press (%d touches, %d hits)" % [touches[0], listener.hits.size()],
+			touches[0] + listener.hits.size() == 2)
+	# Left lying on a point (a handset by its keys), then lifted and carried about just over it: it presses
+	# nothing, however near it passes. Only pushed down onto it does it press.
+	await watch.call(at_switch + Vector3.UP * 0.4, 30)
+	for i in 70:
+		await _hold(at_switch + Vector3.UP * (0.4 - 0.005 * (i + 1)), true, 1)
+	await _hold(at_switch + Vector3.UP * 0.05, false, 1)
+	for i in 120:
+		if not Carried.astir.has(thing):
+			break
+		await _frames(1)
+	var keys := TouchPoints.new({"key": cube.global_position + Vector3.DOWN * 0.07}, 0.045)   # a key right under where it lies
+	var typed := []
+	var carry := func(to: Vector3, frames: int) -> void:   # the hand takes the cube there in a straight line, while the keys look
+		var from := left_hand.global_position
+		for i in frames:
+			_squeeze(left_hand, from.lerp(to, float(i + 1) / frames), true)
+			await _frames(1)
+			typed.append_array(keys.poll([]))
+	await _hold(cube.global_position, true, 1)
+	check("premise: the thing came to rest on the point, and is taken from there", thing.holder == left_hand and Carried.astir.has(thing))
+	await carry.call(cube.global_position + Vector3.UP * 0.01, 10)
+	await carry.call(at_switch + Vector3(0.3, 0.06, 0), 25)    # lifted a centimetre and carried off sideways, quickly
+	await carry.call(at_switch + Vector3(-0.3, 0.06, 0), 50)   # and back across, a centimetre over the point
+	await carry.call(at_switch + Vector3(0, 0.06, 0), 25)
+	check("a thing lifted off a point and carried to and fro just over it doesn't press it (%s)" % [typed], typed.is_empty())
+	await carry.call(at_switch + Vector3(0, 0.03, 0), 12)   # set down, and the hand pushes on 2 cm
+	await carry.call(at_switch + Vector3(0, 0.03, 0), 10)
+	check("pushed down onto it, it does, once (%s)" % [typed], typed == ["key"])
+	await _hold(at_switch + Vector3(0, 0.5, 0), false, 2)
+	wall.free()
+	prop.free()
+	listener.free()
+	cube.free()
+	block.free()
+
+
+# Buttons on a thing you carry (review card 18): the hand that holds it presses none of them, the other
+# hand's fingertip does, and taking it or passing it from hand to hand presses nothing.
+func _remote_checks() -> void:
+	var app := FakeApp.new()
+	add_child(app)
+	var origin := Vector3(14, 1, 0)
+	var body := RigidBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(0.17, 0.02, 0.05)
+	body.add_child(shape)
+	add_child(body)
+	body.global_position = origin
+	var carried := Carried.new()
+	carried.box = AABB(Vector3(-0.085, -0.01, -0.025), Vector3(0.17, 0.02, 0.05))
+	body.add_child(carried)
+	var remote := RemoteControl.make(carried, [["power", Color.RED, Vector2(-0.06, 0)], ["channel up", Color.WHITE, Vector2(-0.03, 0)]], app.house)
+	var keys := []
+	remote.pressed.connect(func(key: String): keys.append(key))
+	var pulled := {}
+	var real_trigger := grabber.trigger
+	grabber.trigger = func(c: XRController3D) -> bool: return pulled.get(c, false)
+	PushButton.grabber = grabber
+	await _frames(2)
+	var power: PushButton = remote.buttons["power"]
+	check("a remote's buttons know the thing they ride on, and are no wider than themselves", power.thing == carried and power.radius <= 0.008)
+
+	_squeeze(left_hand, origin + Vector3(0.05, 0, 0), false)
+	_squeeze(left_hand, origin + Vector3(0.05, 0, 0), true)
+	pulled[left_hand] = true   # the hand closes on it: grip, then trigger a blink later
+	await _frames(6)
+	check("taking it presses nothing, though the trigger shuts as the hand closes", carried.holder == left_hand and keys.is_empty())
+	pulled[left_hand] = false
+	await _frames(3)
+	var face := func(button: PushButton) -> Vector3: return button._out_at() + Vector3.UP * button._face
+	var push := func(button: PushButton, hand = null) -> void:
+		var above: Vector3 = face.call(button) + Vector3.UP * 0.02
+		var home: Vector3 = face.call(button) + Vector3.DOWN * 0.004
+		PushButton.fake_tips = [[above, above, hand]] if hand else [[above, above]]
+		await _frames(2)
+		PushButton.fake_tips = [[home, home, hand]] if hand else [[home, home]]
+		await _frames(3)
+		PushButton.fake_tips = []
+		await _frames(4)
+	await push.call(power, left_hand)
+	check("the hand that holds it doesn't press its buttons", keys.is_empty())
+	await push.call(power, right_hand)
+	check("the other hand's fingertip does", keys == ["power"])
+	var beside: Vector3 = face.call(power) + Vector3(0, -0.003, 0.03)
+	PushButton.fake_tips = [[beside, beside, right_hand]]
+	await _frames(2)
+	for i in 6:   # a finger drawn across the top of the remote, just under the buttons' faces
+		beside.z -= 0.01
+		PushButton.fake_tips = [[beside, beside, right_hand]]
+		await _frames(1)
+	PushButton.fake_tips = []
+	await _frames(3)
+	check("a finger sliding across it presses nothing", keys == ["power"])
+
+	# The holding hand's fingertip lies on a button, pushed in, while the other hand takes the remote from it.
+	var tip_on := func(button: PushButton, hand: XRController3D, frames: int) -> void:   # it rides along with the remote
+		for i in frames:
+			var on: Vector3 = face.call(button) + Vector3.DOWN * 0.004
+			PushButton.fake_tips = [[on, on, hand]]
+			await _frames(1)
+	await tip_on.call(power, left_hand, 4)
+	_squeeze(right_hand, body.global_position + Vector3(-0.05, 0, 0), false)
+	_squeeze(right_hand, body.global_position + Vector3(-0.05, 0, 0), true)
+	await tip_on.call(power, left_hand, 14)
+	check("taken out of a hand whose fingertip lies on a button, it presses nothing (%s)" % [keys], carried.holder == right_hand and keys == ["power"])
+	PushButton.fake_tips = []
+	_squeeze(left_hand, origin + Vector3(1, 0, 0), false)
+	await _frames(4)
+	# The left hand comes back for it: its fingertip lands on a button, and then the hand closes on the remote.
+	var up: PushButton = remote.buttons["channel up"]
+	var over: Vector3 = face.call(up) + Vector3.UP * 0.02
+	PushButton.fake_tips = [[over, over, left_hand]]
+	await _frames(2)
+	over = face.call(up) + Vector3.DOWN * 0.004
+	PushButton.fake_tips = [[over, over, left_hand]]
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check("premise: the fingertip has clicked the button in, and the click waits", up.down and up._waiting >= 0.0)
+	_squeeze(left_hand, body.global_position + Vector3(0.05, 0, 0), false)
+	_squeeze(left_hand, body.global_position + Vector3(0.05, 0, 0), true)
+	await tip_on.call(up, left_hand, 14)
+	check("a fingertip that lands on a button as its hand takes the remote presses nothing (%s, held by left %s right %s second %s)" % [keys, carried.holder == left_hand, carried.holder == right_hand, carried.second_holder], carried.holder == left_hand and keys == ["power"])
+	PushButton.fake_tips = []
+	await _frames(4)
+	_squeeze(right_hand, origin + Vector3(1, 0, 0), false)
+	var tap: Vector3 = face.call(up) + Vector3.UP * 0.02
+	PushButton.fake_tips = [[tap, tap, right_hand]]
+	await _frames(2)
+	for i in 14:   # pressed and held, longer than the wait
+		tap = face.call(up) + Vector3.DOWN * 0.004
+		PushButton.fake_tips = [[tap, tap, right_hand]]
+		await _frames(1)
+	check("a fingertip of the other hand, which is not taking it, presses the button it is held on (%s)" % [keys], keys == ["power", "channel up"])
+	PushButton.fake_tips = []
+	await _frames(4)
+	keys.remove_at(1)
+
+	# Passed to the other hand, which closes grip then trigger: nothing. Then a real pull of the trigger: power.
+	_squeeze(right_hand, body.global_position + Vector3(-0.05, 0, 0), false)
+	_squeeze(right_hand, body.global_position + Vector3(-0.05, 0, 0), true)
+	check("it passes to the other hand", carried.holder == right_hand)
+	await _frames(2)
+	pulled[right_hand] = true
+	await _frames(6)
+	check("passing it from hand to hand presses nothing", keys == ["power"])
+	_squeeze(left_hand, origin + Vector3(1, 0, 0), false)
+	pulled[right_hand] = false
+	await get_tree().create_timer(RemoteControl.SETTLE + 0.1).timeout
+	pulled[right_hand] = true
+	await _frames(4)
+	check("held a moment, a pull of that hand's trigger presses power, once (%s)" % [keys], keys == ["power", "power"])
+	pulled[right_hand] = false
+	_squeeze(right_hand, origin + Vector3(1, 0, 0), false)
+	await _frames(2)
+	grabber.trigger = real_trigger
+	PushButton.grabber = null
+	body.free()
+	app.house.free()
+	app.free()
+
+
+# A seat takes what is set down on it (review card 48): a pot let go on a burner, tipped as the hand
+# had it, is stood level on the grate and stays. Elsewhere, or tipped right over, it falls as always.
+func _seat_checks() -> void:
+	var origin := Vector3(17, 1, 0)
+	var hob := _fixed_box(origin + Vector3(0, -0.05, 0), Vector3(0.6, 0.1, 0.6), Layers.HAND_WORLD)   # its top is at `origin`
+	var ridge := _fixed_box(origin + Vector3(0.03, 0.006, 0), Vector3(0.012, 0.012, 0.2), Layers.HAND_WORLD)   # one bar of a grate, off-centre: a pot rocks on it
+	var before := Carried.seats.size()
+	Carried.add_seat(hob, Vector3(0, 0.05, 0), 0.11)
+	var pot := _loose_cube(origin + Vector3(0, 0.4, 0))
+	var thing: Carried = pot.get_meta("holdable")
+	var set_down := func(at: Vector3, tilt: float) -> void:
+		left_hand.global_basis = Basis.IDENTITY
+		await _hold(pot.global_position, true, 2)
+		await _hold(at + Vector3(0, 0.3, 0), true, 25)
+		left_hand.global_basis = Basis(Vector3.BACK, tilt)
+		await _hold(at + Vector3(0, 0.3, 0), true, 10)
+		await _hold(at, true, 25)
+		await _hold(at, false, 2)
+		left_hand.global_basis = Basis.IDENTITY
+
+	await set_down.call(origin + Vector3(0.02, 0.07, 0), deg_to_rad(20))
+	var lean := rad_to_deg(acos(clampf(pot.global_basis.y.normalized().y, -1.0, 1.0)))
+	var under := pot.global_position.y - 0.05 - origin.y
+	check("a pot set down tipped on a burner is stood level and stays (leaning %.1f degrees, its underside %.3f m above the hob, frozen %s)" % [lean, under, pot.freeze],
+			pot.freeze and lean < 0.5 and under > 0.005 and under < 0.03)
+	var where := pot.global_transform
+	await _frames(60)
+	check("a second later it has not moved", pot.global_transform.is_equal_approx(where))
+	await _hold(pot.global_position, true, 3)
+	check("a hand takes it off again", thing.holder == left_hand and not pot.freeze)
+	await set_down.call(origin + Vector3(0.02, 0.07, 0), deg_to_rad(70))
+	check("tipped right over, it is being poured out, not put down: it isn't stood up", not pot.freeze)
+	await _frames(30)
+	await set_down.call(origin + Vector3(0.2, 0.07, 0), deg_to_rad(20))
+	check("set down beside the burner, it lies as it falls", not pot.freeze)
+
+	# The stove's own burners are seats: the behaviour says so for each.
+	var app := FakeApp.new()
+	add_child(app)
+	var range_prop := Node3D.new()
+	add_child(range_prop)
+	range_prop.global_position = origin + Vector3(3, -1, 0)
+	var stove: Node3D = load("res://behaviours/stove.gd").new()
+	add_child(stove)
+	stove.setup(range_prop, app)
+	var burners := Carried.seats.filter(func(seat: Array) -> bool: return seat[0] == range_prop)
+	check("each of a stove's four burners is a seat (%d)" % burners.size(), burners.size() == 4 and burners[0][1] == stove.BURNER_OFFSETS[0])
+	stove.free()
+	range_prop.free()
+	Carried.add_seat(hob, Vector3.ZERO, 0.0)   # drops the stove's seats, now that it is gone...
+	Carried.seats = Carried.seats.filter(func(seat: Array) -> bool: return seat[0] != hob)   # ...and the test's own
+	check("seats on a thing that has gone are forgotten", Carried.seats.size() == before)
+	pot.free()
+	ridge.free()
+	hob.free()
+	app.house.free()
+	app.free()
+
+
+# Fingers go round a round thing, never into it (review card 32). A real hand model, as the player has,
+# takes a glass with its fingers pointing straight at the middle of the glass.
+func _wrap_checks() -> void:
+	var origin := Vector3(20, 1, -8)
+	var c := XRController3D.new()
+	c.tracker = "left_hand"
+	add_child(c)
+	var solid: XRToolsCollisionHand = load(Player.XRT + "hands/scenes/collision/collision_hand_left.tscn").instantiate()
+	solid.collision_mask = 0
+	c.add_child(solid)
+	var hand: XRToolsHand = load(Player.XRT + "hands/scenes/lowpoly/left_hand_low.tscn").instantiate()
+	solid.add_child(hand)
+	var skeleton: Skeleton3D = hand.find_child("Skeleton3D", true, false)
+	var wrap := FingerWrap.new()
+	wrap.hand = c
+	skeleton.add_child(wrap)
+	var glass := RigidBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = CylinderShape3D.new()
+	shape.shape.radius = 0.035
+	shape.shape.height = 0.12
+	glass.add_child(shape)
+	add_child(glass)
+	glass.global_position = origin
+	var carried := Carried.new()
+	carried.box = AABB(Vector3(-0.035, -0.06, -0.035), Vector3(0.07, 0.12, 0.07))
+	glass.add_child(carried)
+	await _frames(3)
+	# The palm is on the glass's east side; the fingers (the hand's -z) point west, at its middle.
+	var stabbing := Transform3D(Basis(Vector3.UP, PI / 2), Vector3.ZERO)
+	stabbing.origin = origin + Vector3(0.035, 0, 0) - stabbing.basis * Hands.GRIP
+	# Every joint of every finger, in the world, as the hand you see would hold the glass placed at `seen`.
+	var deepest := func(seen: Transform3D) -> float:   # how far the deepest finger joint is inside the glass, metres (0: none is)
+		wrap.close_round(carried.touches, seen)
+		var to_world := seen * solid.global_transform.affine_inverse() * skeleton.global_transform
+		var worst := 0.0
+		for finger: String in wrap._poses:
+			var was: Array = wrap._poses[finger].map(func(pose: Array) -> Quaternion: return skeleton.get_bone_pose_rotation(pose[0]))
+			if not wrap.curl.is_empty():
+				wrap._bend(finger, wrap.curl[finger], 1.0)
+			for bone: int in wrap._joints[finger]:
+				var p: Vector3 = to_world * skeleton.get_bone_global_pose(bone).origin - origin
+				if absf(p.y) < 0.06:
+					worst = maxf(worst, 0.035 - Vector2(p.x, p.z).length())
+			for i in was.size():
+				skeleton.set_bone_pose_rotation(wrap._poses[finger][i][0], was[i])
+		return worst
+	var before: float = deepest.call(stabbing)
+	check("premise: taken head-on, the fingers would be inside the glass (%.3f m deep)" % before, before > 0.01 and wrap._open_inside(carried.touches, stabbing) > 0)
+	var placed := wrap.clear_of(carried.touches, stabbing)
+	var after: float = deepest.call(placed)
+	check("the hand is turned about its palm so the fingers go round the glass (deepest joint %.3f m inside, %d fingers shut on it)" % [after, wrap.curl.size()],
+			after < 0.002 and wrap.curl.size() >= 3 and not placed.is_equal_approx(stabbing) and (placed * Hands.GRIP).is_equal_approx(stabbing * Hands.GRIP))
+	check("and the fingers have shut onto it or lie along it, not into a fist (%s)" % [wrap.curl], ["Index", "Middle", "Ring"].all(func(finger: String) -> bool: return wrap.curl[finger] >= 0.0 and wrap.curl[finger] < 1.0)
+			and ["Index", "Middle", "Ring"].filter(func(finger: String) -> bool: return wrap.curl[finger] > 0.05).size() >= 2)
+	print("WRAP a 7 cm glass taken head-on: hand turned %.0f degrees, fingers shut %s" % [rad_to_deg(stabbing.basis.get_rotation_quaternion().angle_to(placed.basis.get_rotation_quaternion())), wrap.curl])
+	var good := wrap.clear_of(carried.touches, placed)
+	check("a hand already round the glass is left as it is", good.is_equal_approx(placed))
+	# The same through the Grabber, which is where a hand takes hold.
+	c.global_transform = stabbing
+	solid.global_transform = stabbing
+	grabber.take(c, carried)
+	var anchor: Node3D = grabber.holding[c].anchor
+	check("the Grabber puts the hand you see on the glass that way round", anchor != null and deepest.call(anchor.global_transform) < 0.002)
+	grabber.release(c)
+	glass.free()
+	await _wrap_sweep(wrap, solid, skeleton, origin)
+	c.free()
+
+
+# The same for other shapes, big and small, round and flat, with the hand coming at each from every side
+# and turned every way (288 ways a shape): wherever the hand is put (Carried.grip_at, FingerWrap.clear_of)
+# and shut (close_round), no joint of a finger or of the thumb ends inside the thing, and no finger is
+# bent back past open.
+func _wrap_sweep(wrap: FingerWrap, solid: Node3D, skeleton: Skeleton3D, origin: Vector3) -> void:
+	var ways := []
+	for yaw in 4:
+		for pitch: int in [-90, 0, 90]:
+			for roll in 4:
+				ways.append(Basis(Vector3.UP, yaw * PI / 2) * Basis(Vector3.RIGHT, deg_to_rad(pitch)) * Basis(Vector3.BACK, roll * PI / 2))
+	for shape: Array in [["a 7 cm glass", 0.035, 0.12], ["a 9 cm mug", 0.045, 0.10], ["a 20 cm ball", 0.10], ["a cereal box", Vector3(0.19, 0.28, 0.06)]]:
+		var body := RigidBody3D.new()
+		body.gravity_scale = 0.0
+		var solid_shape := CollisionShape3D.new()
+		var half := Vector3.ZERO
+		if shape.size() == 3:
+			solid_shape.shape = CylinderShape3D.new()
+			solid_shape.shape.radius = shape[1]
+			solid_shape.shape.height = shape[2]
+			half = Vector3(shape[1], shape[2] * 0.5, shape[1])
+		elif shape[1] is float:
+			solid_shape.shape = SphereShape3D.new()
+			solid_shape.shape.radius = shape[1]
+			half = Vector3.ONE * shape[1]
+		else:
+			solid_shape.shape = BoxShape3D.new()
+			solid_shape.shape.size = shape[1]
+			half = shape[1] * 0.5
+		body.add_child(solid_shape)
+		add_child(body)
+		body.global_position = origin
+		var carried := Carried.new()
+		carried.box = AABB(-half, half * 2.0)
+		body.add_child(carried)
+		await _frames(3)
+		var inside := func(p: Vector3) -> float:   # how deep a point is in the shape, metres (less than 0: outside)
+			if shape.size() == 3:
+				return minf(half.x - Vector2(p.x, p.z).length(), half.y - absf(p.y))
+			if shape[1] is float:
+				return half.x - p.length()
+			var q := half - p.abs()
+			return minf(q.x, minf(q.y, q.z))
+		var stabbing := 0
+		var in_finger := 0
+		var in_thumb := 0
+		var bent_back := 0
+		var open_hands := 0
+		var deepest := 0.0
+		for way: Basis in ways:
+			for from: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:
+				var hand := Transform3D(way, Vector3.ZERO)
+				hand.origin = body.global_position + from * ((from.abs() * half).length() + 0.02) - way * Hands.GRIP
+				var at := carried.grip_at(hand)
+				if wrap._open_inside(carried.touches, at) > 0:
+					stabbing += 1
+				var placed := wrap.clear_of(carried.touches, at)
+				wrap.close_round(carried.touches, placed)
+				if wrap.curl.is_empty():
+					open_hands += 1
+				var to_world := placed * solid.global_transform.affine_inverse() * skeleton.global_transform
+				for finger: String in wrap._poses:
+					var was := wrap._pose_of(finger)
+					if not wrap.curl.is_empty():
+						wrap._bend(finger, wrap.curl[finger], 1.0)
+						if finger != "Thumb" and wrap.curl[finger] < 0.0:
+							bent_back += 1
+					var deep := 0.0
+					for bone: int in wrap._joints[finger]:
+						deep = maxf(deep, inside.call(to_world * skeleton.get_bone_global_pose(bone).origin - body.global_position))
+					wrap._put_back(finger, was)
+					deepest = maxf(deepest, deep)
+					if deep > 0.003:
+						if finger == "Thumb":
+							in_thumb += 1
+						else:
+							in_finger += 1
+		wrap.open()
+		print("WRAP %s: %d of %d ways had a finger starting inside it; after: %d fingers and %d thumbs inside, deepest %.4f m, %d bent back, %d hands left unshut" % [shape[0], stabbing, ways.size() * 6, in_finger, in_thumb, deepest, bent_back, open_hands])
+		check("premise: taken any old way, fingers would often start inside %s (%d ways)" % [shape[0], stabbing], stabbing >= 40)
+		check("however a hand takes %s, no finger ends inside it (%d do, deepest %.3f m)" % [shape[0], in_finger, deepest], in_finger == 0)
+		check("nor does the thumb (%d)" % in_thumb, in_thumb == 0)
+		check("and no finger is bent back past open (%d)" % bent_back, bent_back == 0)
+		body.free()
+
 
 # What a lamp's behaviour reads from the app: the house, for House.light.
 class FakeApp extends Node:
@@ -429,24 +1194,64 @@ func _lamp_checks() -> void:
 	check("a ceiling lamp starts on, and glows", lamp.on and lamp.lights_room and ceiling.material_override is ShaderMaterial)
 	check("its cord rides on the chain's ball", cord.get_parent() == ball)
 
+	# The chain is pulled by a hand that takes its ball, and by nothing else (review card 14).
 	var top := ball.global_position + Vector3.UP * 0.0125   # the top of the ball
+	var at_ball := ball.global_position
+	var away := at_ball + Vector3(0.6, 0, 0)
 	var cord_was := cord.global_position
+	var pulls := [0]
+	chain.pressed.connect(func(_hand): pulls[0] += 1)
+	check("a lamp's chain is worked only by a hand that takes it", chain.by_grab and chain.grip != null and chain.grip.small())
 	PushButton.fake_tips = [[top + Vector3.UP * 0.03, top + Vector3.UP * 0.03]]
 	await _frames(3)
-	check("a finger above the chain doesn't pull it", lamp.on and is_zero_approx(chain.depth))
 	PushButton.fake_tips = [[top + Vector3.DOWN * 0.045, top + Vector3.DOWN * 0.045]]
+	await _frames(3)
+	check("a fingertip coming down over the chain's ball doesn't pull it", lamp.on and is_zero_approx(chain.depth) and pulls[0] == 0)
+	PushButton.fake_tips = []
+	_squeeze(left_hand, away, false)
+	_squeeze(left_hand, away, true)
+	_squeeze(left_hand, at_ball, true, 0.3)   # shut for a third of a second, then swept onto the ball
+	await _frames(2)
+	check("a hand already shut, brushing past the ball, doesn't take it", chain.grip.holder == null and pulls[0] == 0)
+	_squeeze(left_hand, away, false)
+	_squeeze(left_hand, away, true)
+	_squeeze(left_hand, at_ball, true, 0.2)   # the ordinary reach: the hand shuts as it arrives
+	check("a hand that shuts a fifth of a second before it is on the ball takes it", chain.grip.holder == left_hand and pulls[0] == 0)
+	_squeeze(left_hand, at_ball, false)
+	var big := _loose_cube(at_ball + Vector3(0.6, 0.5, 0))   # a 10 cm cube: not small
+	_squeeze(left_hand, away, false)
+	_squeeze(left_hand, away, true)
+	_squeeze(left_hand, big.global_position, true, 0.3)
+	check("the same shut hand still takes a thing as big as a hand", (big.get_meta("holdable") as Carried).holder == left_hand)
+	_squeeze(left_hand, away, false)
+	big.free()
+	_squeeze(left_hand, at_ball, false)
+	_squeeze(left_hand, at_ball, true)
+	check("a squeeze begun on the ball takes it", chain.grip.holder == left_hand)
+	_squeeze(left_hand, at_ball + Vector3.DOWN * 0.045, true)
 	await _frames(3)
 	var dark := (wall.get_surface_override_material(0) as BaseMaterial3D).albedo_color
 	check("pulled down, the chain switches the lamp off and darkens the room", not lamp.on and ceiling.material_override == null and dark.v < lit_wall.v * 0.7)
 	check("and the chain goes down, cord and all (%.3f m)" % (cord_was.y - cord.global_position.y), cord_was.y - cord.global_position.y > 0.035)
-	PushButton.fake_tips = [[top + Vector3.UP * 0.05, top + Vector3.UP * 0.05]]
-	await _frames(3)
+	_squeeze(left_hand, at_ball + Vector3.DOWN * 0.045, false)   # let go at the bottom of the pull
+	await _frames(6)
 	check("let go, it springs back up", is_zero_approx(chain.depth) and cord.global_position.is_equal_approx(cord_was) and not lamp.on)
-	PushButton.fake_tips = [[top + Vector3.DOWN * 0.045, top + Vector3.DOWN * 0.045]]
-	await _frames(3)
+	# The hand that pulled is now under the ball, and goes back up past it: its fingers must not pull it again.
+	for i in 12:
+		var tip := at_ball + Vector3.DOWN * (0.06 - 0.01 * i)
+		PushButton.fake_tips = [[tip, tip]]
+		await _frames(1)
 	PushButton.fake_tips = []
 	await _frames(3)
-	check("pulled again, the lamp and the room light up", lamp.on and (wall.get_surface_override_material(0) as BaseMaterial3D).albedo_color.is_equal_approx(lit_wall))
+	check("one pull is one click: the hand going back up past the ball pulls nothing (%d)" % pulls[0], pulls[0] == 1 and not lamp.on)
+	_squeeze(left_hand, at_ball, false)
+	_squeeze(left_hand, at_ball, true)
+	_squeeze(left_hand, at_ball + chain._into * chain.travel, true)
+	await _frames(3)
+	_squeeze(left_hand, at_ball + chain._into * chain.travel, false)
+	await _frames(6)
+	check("pulled again, the lamp and the room light up", pulls[0] == 2 and lamp.on and (wall.get_surface_override_material(0) as BaseMaterial3D).albedo_color.is_equal_approx(lit_wall))
+	_squeeze(left_hand, away, false)
 	app.house.light(room, false)   # as the room's light switch does
 	check("the room's lights switched off elsewhere put the ceiling lamp out too", not lamp.on and ceiling.material_override == null)
 	app.house.light(room, true)
@@ -527,6 +1332,8 @@ func _door_checks() -> void:
 	door.shut.connect(func(): heard.append("shut"))
 	var round_to := func(degrees: float) -> Vector3:   # where the hand on the knob is with the door open that far
 		return door._pivot + Basis(door._axis, deg_to_rad(degrees)) * (at - door._pivot)
+
+	await _knock_checks(door, at)
 
 	await _hold(at + Vector3(0, 0.3, 0), false, 2)
 	await _hold(at + Vector3(0, 0, -0.2), false, 2)
@@ -617,6 +1424,72 @@ func _door_checks() -> void:
 	await _wheel_checks()
 	house.queue_free()
 	app.queue_free()
+
+# Knocking (review card 1): a rap on a shut door knocks, louder for a harder rap, with a tick in the hand.
+# The door stays latched. A slow touch, or a hand going to the knob, is no knock. `knob`: where a knob is.
+# The fake hand gets one ball, as a real hand has three (Hands.add_pusher); the test tells the door a hand
+# is near each physics step, as Player does.
+func _knock_checks(door: Door, knob: Vector3) -> void:
+	var seen := Node3D.new()
+	left_hand.add_child(seen)
+	var ball := Node3D.new()
+	ball.add_to_group(Hands.PUSHERS)
+	seen.add_child(ball)
+	var knocks := []
+	door.knocked.connect(func(how_hard: float): knocks.append(how_hard))
+	var out: Vector3 = door._face * (1.0 if door._out_of_face(knob, 0.0) > 0.0 else -1.0)   # out of the door, on the knob's side
+	var panel := door._middle() + Vector3(0, 0.35, 0)   # the middle of the door, above the knob
+	# The hand comes straight at the face from 30 cm off, `a_step` metres each physics step, goes on `past`
+	# metres beyond the door's middle (your real hand goes through a shut door), and is drawn back out.
+	var rap := func(on: Vector3, a_step: float, past := 0.04) -> void:
+		left_hand.global_position = on + out * 0.3
+		for way: float in [-1.0, 1.0]:
+			for i in int((0.3 + past) / a_step):
+				await _frames(1)
+				left_hand.global_position += out * a_step * way
+				door.feel()
+		await _frames(1)
+	Haptics.clear_recorded()
+	Haptics.recording = true
+	await rap.call(panel, 0.004)   # a quarter of a metre a second
+	check("a hand that comes slowly to a door doesn't knock", knocks.is_empty())
+	await rap.call(panel, 0.02)   # 1.2 metres a second
+	check("a rap on a shut door knocks, once: drawing the hand back is no second knock (%s)" % [knocks], knocks.size() == 1 and knocks[0] > 0.1 and knocks[0] < 0.6)
+	check("with a tick in the hand that rapped", Haptics.recorded.any(func(pulse: Dictionary) -> bool: return pulse.hand == left_hand))
+	check("and the door stays shut and latched", absf(door.angle()) < 0.001 and door.body.freeze)
+	await _frames(10)
+	await rap.call(panel, 0.05)   # 3 metres a second
+	check("a harder rap is a louder knock (%s)" % [knocks], knocks.size() == 2 and knocks[1] > knocks[0] + 0.3)
+	await _frames(10)
+	for i in 3:
+		await rap.call(panel, 0.02, 0.0)
+	check("knock, knock, knock is three knocks (%d)" % (knocks.size() - 2), knocks.size() == 5)
+	await _frames(10)
+	await rap.call(panel, 0.02, 0.15)   # the hand goes right through the door and out the far side, and comes back
+	check("a hand that goes right through and comes back knocks once (%d)" % (knocks.size() - 5), knocks.size() == 6)
+	await _frames(10)
+	left_hand.global_position = panel + out * 0.3
+	await _frames(1)
+	door.feel()
+	left_hand.global_position = panel - out * 0.3   # in one step: a snap turn, not a rap
+	await _frames(1)
+	door.feel()
+	left_hand.global_position = panel - out * 0.25
+	await _frames(1)
+	door.feel()
+	check("a hand that jumps across the door doesn't knock", knocks.size() == 6)
+	await _frames(10)
+	await rap.call(knob, 0.02)
+	check("a hand going to the knob as fast doesn't knock", knocks.size() == 6)
+	await _frames(10)
+	var cube := _loose_cube(panel + out * 2.0)
+	door.hit.emit(cube, panel, 2.0)   # as a thing in the hand, or thrown, strikes it (Holdable.strike)
+	check("a thing rapped on the door knocks too", knocks.size() == 7 and absf(door.angle()) < 0.001 and door.body.freeze)
+	Haptics.recording = false
+	cube.free()
+	seen.free()
+	left_hand.global_position = knob + Vector3(0, 0.3, 0)
+
 
 # The gym's chest of drawers, as the build makes it, with a block lying in its top drawer. A hand pulls
 # the drawer out by its front: the block rides along, and the drawer stops at its end. The block taken
@@ -846,12 +1719,22 @@ func _knob_checks() -> void:
 		left_hand.global_basis = Basis(Vector3.RIGHT, deg_to_rad(degrees))
 		grabber._process(0.0)
 		knob._process(0.0)
+	Haptics.recording = true
+	Haptics.clear_recorded()
 	_squeeze(left_hand, at, true)
 	check("a hand takes a knob", knob.holder == left_hand)
+	Haptics.clear_recorded()
 	roll.call(10)
 	check("a small twist strains it without a click", clicks == [] and absf(part.rotation.x - deg_to_rad(3.5)) < 0.01)
+	var strain_pulses := Haptics.recorded.duplicate()
+	check("straining a spring knob sends tension grain pulses", strain_pulses.size() >= 1 and strain_pulses[0].frequency >= 70.0)
+	Haptics.clear_recorded()
 	roll.call(25)
 	check("a full twist clicks it one position on", clicks == [1] and absf(part.rotation.x - deg_to_rad(30)) < 0.01)
+	check("clicking a spring knob fires a strong Quest-resonant spring snap",
+			Haptics.recorded.size() >= 1 and Haptics.recorded[0].frequency >= 165.0 and Haptics.recorded[0].frequency <= 225.0
+			and Haptics.recorded[0].strength >= 0.75 and Haptics.recorded[0].seconds >= 0.035)
+	Haptics.recording = false
 	roll.call(35)
 	check("the next click needs a fresh twist", clicks == [1])
 	roll.call(0)
@@ -917,6 +1800,90 @@ func _loose_cube(at: Vector3) -> RigidBody3D:
 	return b
 
 
+# Checks the Rumpus Room kit behaviours (`beanbag`, `bop_bag` on standing `"swings": "up"` joints, and
+# `soda_can` pop-tab + `Vessel`) in isolation without altering `rooms/rumpus-room/spec.json` yet.
+func _rumpus_prop_checks() -> void:
+	var root := Node3D.new()
+	root.position = Vector3(-25, 0, -25)
+	add_child(root)
+	var solids := Node3D.new()
+	root.add_child(solids)
+
+	# 1. Beanbag chair: detects seat scoop, squashes + plops when patted, and returns to rest when idle.
+	var bag_mi := MeshInstance3D.new()
+	bag_mi.name = "beanbag chair"
+	var bag_box := BoxMesh.new()
+	bag_box.size = Vector3(0.88, 0.68, 0.88)
+	bag_mi.mesh = bag_box
+	root.add_child(bag_mi)
+	bag_mi.position = Vector3(0.0, 0.34, 0.0)
+	var beanbag_b: Node = (load("res://behaviours/beanbag.gd") as GDScript).new()
+	root.add_child(beanbag_b)
+	beanbag_b.setup(bag_mi, null)
+	check("beanbag chair registers a lounging seat holdable in the seats group", beanbag_b.seat != null and beanbag_b.seats.size() == 1)
+	beanbag_b.plop(bag_mi.global_position, 2.5)
+	await _frames(3)
+	check("patting or sitting in the beanbag chair squashes it and plays beanbag_plop", beanbag_b.plops == 1 and bag_mi.scale.y < 0.96)
+	beanbag_b.tidy()
+	check("tidying restores the beanbag chair's rest shape and puts it to sleep", bag_mi.scale.is_equal_approx(Vector3.ONE) and not beanbag_b.is_physics_processing())
+
+	# 2. Standing self-righting roly-poly clown bop-bag & spring-pole reflex bag (`Swinging.make(..., true)`):
+	for kind_name: String in ["clown bop bag", "reflex bag"]:
+		var bop_mi := MeshInstance3D.new()
+		bop_mi.name = kind_name
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.16
+		cyl.bottom_radius = 0.18
+		cyl.height = 0.92
+		bop_mi.mesh = cyl
+		root.add_child(bop_mi)
+		bop_mi.position = Vector3(1.5 if "clown" in kind_name else 3.0, 0.46, 0.0)
+		var sw := Swinging.make(bop_mi, solids, true, {"span": 55.0})
+		bop_mi.set_meta("swinging", sw)
+		var bop_b: Node = (load("res://behaviours/bop_bag.gd") as GDScript).new()
+		root.add_child(bop_b)
+		bop_b.setup(bop_mi, null)
+		await _frames(3)
+		sw.hit.emit(root, bop_mi.global_position + Vector3(0.0, 0.35, 0.0), 3.4)
+		sw.body.apply_torque_impulse(Vector3(0.0, 0.0, -0.75 * sw.body.mass))
+		await _frames(8)
+		var tilted := bop_mi.global_basis.y.x > 0.05
+		var swung_back := false
+		for _step_i in 120:
+			await get_tree().physics_frame
+			if bop_mi.global_basis.y.x < 0.02:
+				swung_back = true
+				break
+		await _frames(160)
+		var righted := bop_mi.global_basis.y.y > 0.985
+		check("%s tilts when struck, swings back across vertical, and self-rights upright on its standing joint (hits=%d, tilted=%s, swung_back=%s, righted=%s)" % [
+				kind_name, bop_b.hits, tilted, swung_back, righted], bop_b.hits == 1 and tilted and swung_back and righted)
+
+	# 3. Crimson pop-top soda can (`soda_can.gd`): starts sealed at 0.355 L, pops open into an unsealed Vessel, and tidies shut.
+	var can_mi := MeshInstance3D.new()
+	can_mi.name = "soda can"
+	var can_cyl := CylinderMesh.new()
+	can_cyl.top_radius = 0.033
+	can_cyl.bottom_radius = 0.033
+	can_cyl.height = 0.122
+	can_mi.mesh = can_cyl
+	root.add_child(can_mi)
+	can_mi.position = Vector3(4.5, 0.5, 0.0)
+	var can_c := Carried.make(can_mi, solids, {"tag": "grabbable", "kind": "prop", "material": "metal", "mass": 0.38})
+	can_mi.set_meta("carried", can_c)
+	var can_b: Node = (load("res://behaviours/soda_can.gd") as GDScript).new()
+	root.add_child(can_b)
+	can_b.setup(can_mi, null)
+	check("a soda can starts sealed and full of 0.355 L amber beverage", can_b.sealed and can_b.vessel != null and can_b.vessel.sealed and is_equal_approx(can_b.vessel.water, 0.355))
+	can_b.open_can()
+	check("popping the soda can tab unseals its Vessel and reveals the drink opening", not can_b.sealed and not can_b.vessel.sealed)
+	can_b.tidy()
+	check("tidying reseals and refills the soda can", can_b.sealed and can_b.vessel.sealed and is_equal_approx(can_b.vessel.water, 0.355))
+
+	root.queue_free()
+	await _frames(2)
+
+
 func _fixed_box(at: Vector3, size: Vector3, layer: int) -> StaticBody3D:
 	var b := StaticBody3D.new()
 	b.collision_layer = layer
@@ -930,6 +1897,7 @@ func _fixed_box(at: Vector3, size: Vector3, layer: int) -> StaticBody3D:
 
 
 var left_hand: XRController3D
+var right_hand: XRController3D
 
 
 # The left hand goes to `at`, shut or open, and stays there for some physics frames.

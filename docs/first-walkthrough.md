@@ -73,7 +73,7 @@ Open questions:
 
 ### Kitchen hallway
 
-- [ ] All three doors open by the knob with the shared doors part and latch when let go nearly shut. The basement door opens onto the stairs; the back door onto the sky panel
+- [ ] All three doors open by the knob with the shared doors part and latch when let go nearly shut. The basement door opens onto the stairs, which have walls round them
 - [ ] The broom and mop come out of the closet in a hand, carried as one thing with their heads, and land as wood. "Tidy the room" stands them back in the closet
 - [ ] A fingertip on the light switch darkens the hallway and the ceiling lamp goes out with it
 - [ ] Walking: shut, the basement door stops you at the top; open, you walk down the flight to the basement floor and back up
@@ -81,7 +81,6 @@ Open questions:
 
 Open questions:
 - The hall is too narrow for real sizes: it is 1.2 m wide inside.
-- The back door is in the south wall, where the dining room is.
 - The broom closet is a slim cupboard in the corner because there's no room behind any wall 
 - The wall phone by the arch isn't built
 
@@ -126,7 +125,7 @@ Open questions:
 Open questions:
 - Only Marge's car: the room is 5.6 m wide, a little narrow for two cars 
 - The colours are from the game's garage, not sampled from the show.
-- The big door opens onto a painted street on a flat panel, as the back door does.
+- The big door rolls up onto the real driveway, which is part of the front yard.
 - The game's barbecue, hose and garden-tool rack are there as set dressing and do nothing.
 - A wall light switch by the house door, as well as the chain?
 

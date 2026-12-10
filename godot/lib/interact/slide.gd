@@ -170,7 +170,10 @@ func _physics_process(_dt: float) -> void:
 	var at_end := s > high - LATCHED or (s < LATCHED and shut_within == 0.0)
 	if at_end and not _knocked and absf(_speed) > KNOCK_SPEED and absf(now) < absf(_speed) * 0.5:
 		_knocked = true
-		Sounds.play("slide_knock", _middle(), linear_to_db(clampf(absf(_speed), 0.2, 1.0)))
+		var hit_share := clampf(absf(_speed), 0.2, 1.0)
+		Sounds.play("slide_knock", _middle(), linear_to_db(hit_share))
+		if holder:
+			Haptics.thud(holder, 0.25 + hit_share * 0.5)
 	elif not at_end and s > LATCHED * 5.0 and s < high - LATCHED * 5.0:
 		_knocked = false
 	_speed = now
@@ -179,6 +182,8 @@ func _physics_process(_dt: float) -> void:
 		body.sleeping = false
 		body.linear_velocity = _axis * clampf((want - s) * FOLLOW, -TOP_SPEED, TOP_SPEED)
 		_speed = body.linear_velocity.dot(_axis)
+		if not at_end:
+			Haptics.rub(holder, absf(_speed), 0.9, 0.12, 95.0)
 	elif shut_within > 0.0 and s < LATCHED:
 		Sounds.play("slide_shut", _middle(), linear_to_db(clampf(absf(_speed) / 0.5, 0.3, 1.0)))
 		set_offset(0.0)
@@ -186,8 +191,9 @@ func _physics_process(_dt: float) -> void:
 		return
 	elif s < shut_within:
 		body.sleeping = false
-		body.linear_velocity = _axis * -CLOSING
-		_speed = -CLOSING
+		var pull_in := minf(now, -CLOSING)   # a drawer shoved shut fast keeps its speed rather than braking
+		body.linear_velocity = _axis * pull_in
+		_speed = pull_in
 	if not _open and s > maxf(shut_within, LATCHED):
 		_open = true
 		opened.emit()

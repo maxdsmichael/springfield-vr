@@ -46,6 +46,7 @@ static func make(mesh: MeshInstance3D, solids: Node3D, up: bool, info := {}, on:
 		if piece.mesh.get_surface_count() == 0 or piece.material_override is ShaderMaterial:   # not its outlines
 			continue
 		var shape := CollisionShape3D.new()
+		shape.set_meta("prop", piece)
 		shape.shape = piece.mesh.create_convex_shape(true, true)
 		if piece != mesh:
 			shape.transform = piece.transform

@@ -4,9 +4,15 @@
 # It is worked out once, when the hand takes hold (Hands.hold_on). The hand is locked onto the thing
 # from then on, so it stays right. It runs after the hand's pose is applied, like lib/four_fingers.gd.
 #
-# A finger that finds nothing to shut on (it starts inside the thing, or shuts on air) does as the
-# others do. If none finds anything, the hand keeps the pose it had: Hands.HOLDING.
-# ponytail: the hand is not turned to suit the thing. Laid flat along a glass, the fingers stay flat.
+# Fingers go round a thing, never into it. A hand that takes a glass with its fingers pointing at the
+# middle of the glass would have them start inside it, with nothing to shut on. So before the hand
+# you see is put on a loose thing, it is turned about its palm, as little as will do, until every
+# open finger and the thumb are clear of the thing and at least two of them shut onto it or lie along
+# it (clear_of). It asks only where the thing is, so it works for a glass, a ball, a bottle or a box alike.
+#
+# A finger that lies along the thing already, open (a flat hand on a box, or on a big ball), stays
+# open: shutting would push it in. A finger that finds nothing to shut on (it shuts on air) does as
+# the others do. If none finds anything, the hand keeps the pose it had: Hands.HOLDING.
 class_name FingerWrap
 extends SkeletonModifier3D
 
@@ -16,12 +22,18 @@ const FINGERS := ["Thumb", "Index", "Middle", "Ring"]   # the little finger is n
 const STEPS := 16         # how finely a finger's closing is tried
 const THICK := 0.008      # metres: half a finger's thickness
 const SPEED := 10.0       # the fingers close in a tenth of a second
+const INSIDE := 0.002     # metres: an open finger's joint whose middle is in the thing, or this near it, starts inside it
+const TURNS := [20, -20, 40, -40, 60, -60, 80, -80, 100, -100, 120, -120]   # degrees: the turns about the palm that are tried, least first
+const THUMB_BACK := -12   # steps: the thumb starts this far further open than the open hand (as far back as it goes), so it comes onto the near side of a thing the open thumb would be inside
+const TRIES := 6          # how many of those turns may be closed on in full: the rest are passed over, so taking hold never stalls
 
 var hand: XRController3D
 var curl := {}            # finger -> how far shut, 0 to 1. Empty when it holds nothing
 var _poses := {}          # finger -> [[bone, how it is turned open, and in a fist], ...]
 var _joints := {}         # finger -> its bones past the knuckle: the ones that touch. The knuckle is in the palm, which is on the thing already
 var _closed := 0.0        # how far the closing has got, 0 to 1
+var _fitted := Transform3D()   # the placing the fingers were last tried on (clear_of), and what they found there,
+var _fit := {}                 # so close_round does not work it out a second time
 
 
 func _ready() -> void:
@@ -41,27 +53,110 @@ func _ready() -> void:
 			_joints.get_or_add(named[0], []).append(bone)
 
 
+# Where the hand you see should sit on a thing so that its fingers go round it: `seen` (where it was
+# going to sit) if no open finger starts inside the thing there. Otherwise `seen` turned about its palm,
+# which stays where it is on the thing: the least turn at which no finger is inside the thing and two
+# or more shut onto it or lie along it. Three ways of turning are tried, in this order: about the line
+# of the knuckles (the fingers swing out of a glass), about the fingers' own line (a hand that met a
+# box edge-on rolls flat onto it), and about the line through the palm. If no turn does, `seen` as it
+# was. `touches` as for close_round.
+func clear_of(touches: Callable, seen: Transform3D) -> Transform3D:
+	if _open_inside(touches, seen) == 0:
+		return seen
+	var palm := seen * Hands.GRIP
+	var tries := 0
+	for about: Vector3 in [seen.basis.y, seen.basis.z, seen.basis.x]:
+		for degrees: int in TURNS:
+			var turned_basis := Basis(about.normalized(), deg_to_rad(degrees)) * seen.basis
+			var turned := Transform3D(turned_basis, palm - turned_basis * Hands.GRIP)
+			if _open_inside(touches, turned) > 0:
+				continue
+			if _shut_on(touches, turned).size() >= 2:   # fewer: clear of it, but shutting on air, the back of the hand to the thing
+				return turned
+			tries += 1
+			if tries >= TRIES:
+				return seen
+	return seen
+
+
+# How open a finger is before it starts to shut, in steps: the thumb starts drawn right back.
+func _first(finger: String) -> int:
+	return THUMB_BACK if finger == "Thumb" else 0
+
+
+# Whether a finger bent `step` steps shut has a joint within `near` of the thing.
+func _on_thing(touches: Callable, to_world: Transform3D, finger: String, step: int, near: float) -> bool:
+	var skeleton := get_skeleton()
+	_bend(finger, float(step) / STEPS, 1.0)
+	return _joints[finger].any(func(bone: int) -> bool: return touches.call(to_world * skeleton.get_bone_global_pose(bone).origin, near))
+
+
+func _pose_of(finger: String) -> Array:   # how its bones are turned now, to put back after trying (_put_back)
+	var skeleton := get_skeleton()
+	return _poses[finger].map(func(pose: Array) -> Quaternion: return skeleton.get_bone_pose_rotation(pose[0]))
+
+
+func _put_back(finger: String, was: Array) -> void:
+	for i in was.size():
+		get_skeleton().set_bone_pose_rotation(_poses[finger][i][0], was[i])
+
+
+# How many fingers would start inside the thing, as open as they go, with the hand you see placed at
+# `seen`. The thumb counts too, drawn right back.
+func _open_inside(touches: Callable, seen: Transform3D) -> int:
+	var to_world := seen * Hands.collision_hand(hand).global_transform.affine_inverse() * get_skeleton().global_transform
+	var inside := 0
+	for finger: String in _poses:
+		var was := _pose_of(finger)
+		if _on_thing(touches, to_world, finger, _first(finger), INSIDE):
+			inside += 1
+		_put_back(finger, was)
+	return inside
+
+
+# How far each finger shuts before it touches the thing, 0 to 1, with the hand you see placed at `seen`.
+# The thumb lies across the palm's side of the thing even on an open hand, so it starts drawn right
+# back (less than 0) and comes in. A finger that touches the thing while still open, and still does a
+# little further shut, lies along it or is in it: it stays open. One that touches it open and then
+# leaves it has its back to it: it is looked at as it goes on shutting. A finger that shuts on air is
+# left out.
+func _shut_on(touches: Callable, seen: Transform3D) -> Dictionary:
+	if seen.is_equal_approx(_fitted) and not _fit.is_empty():
+		return _fit
+	var to_world := seen * Hands.collision_hand(hand).global_transform.affine_inverse() * get_skeleton().global_transform
+	var found := {}
+	for finger: String in _poses:
+		var was := _pose_of(finger)
+		var first := _first(finger)
+		var from := first + 1
+		if _on_thing(touches, to_world, finger, first, THICK):
+			if _on_thing(touches, to_world, finger, first + 2, THICK):
+				found[finger] = float(first) / STEPS
+				from = STEPS + 1
+			else:
+				from = first + 3
+		for step in range(from, STEPS + 1):
+			if _on_thing(touches, to_world, finger, step, THICK):
+				found[finger] = float(step) / STEPS
+				break
+		_put_back(finger, was)
+	_fitted = seen
+	_fit = found
+	return found
+
+
 # `touches` takes a point in the world and how near counts, and says whether the thing is there.
 # `seen` is where the hand you see is going to sit on the thing.
 func close_round(touches: Callable, seen: Transform3D) -> void:
-	var skeleton := get_skeleton()
-	var to_world := seen * Hands.collision_hand(hand).global_transform.affine_inverse() * skeleton.global_transform
-	var found := {}
-	for finger: String in _poses:
-		var was: Array = _poses[finger].map(func(pose: Array) -> Quaternion: return skeleton.get_bone_pose_rotation(pose[0]))
-		for step in STEPS + 1:
-			_bend(finger, float(step) / STEPS, 1.0)
-			if _joints[finger].any(func(bone: int) -> bool: return touches.call(to_world * skeleton.get_bone_global_pose(bone).origin, THICK)):
-				if step > 0:
-					found[finger] = float(step) / STEPS
-				break
-		for i in was.size():
-			skeleton.set_bone_pose_rotation(_poses[finger][i][0], was[i])
+	var found := _shut_on(touches, seen)
+	_fit = {}   # the thing may have moved by the next time
 	curl.clear()
 	_closed = 0.0
 	if found.is_empty():
 		return
-	var mean: float = found.values().reduce(func(sum: float, shut: float) -> float: return sum + shut, 0.0) / found.size()
+	# A finger on air does as the others do: the mean of how far they shut. The thumb's drawing back is
+	# its own, and counts as open there, or the others would bend backwards.
+	var mean: float = found.values().reduce(func(sum: float, shut: float) -> float: return sum + maxf(shut, 0.0), 0.0) / found.size()
 	for finger: String in _poses:
 		curl[finger] = found.get(finger, mean)
 

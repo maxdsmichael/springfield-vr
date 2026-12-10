@@ -1,9 +1,10 @@
-"""Checks for the parts of the pipeline that run without Blender or game files. CI runs these:
+"""Checks for the parts of the pipeline that run locally without Blender or game files:
 
     python -m unittest discover tools
 """
 import json
 import math
+import re
 import runpy
 import shutil
 import tempfile
@@ -100,6 +101,14 @@ class PublicShots(unittest.TestCase):
 
 
 class SoundCredits(unittest.TestCase):
+    def test_sound_audit_covers_the_shipped_library(self):
+        root = Path(__file__).resolve().parent.parent
+        shipped = {path.name for path in (root / 'godot' / 'sounds').iterdir()
+                   if path.suffix in ('.ogg', '.wav')}
+        audit = (root / 'docs' / 'sound-audit.md').read_text(encoding='utf-8')
+        entries = re.findall(r'^\| `([^`]+\.(?:ogg|wav))` \|', audit, re.M)
+        self.assertCountEqual(entries, shipped)
+
     def test_every_sound_is_listed_with_its_source(self):
         sounds = Path(__file__).resolve().parent.parent / 'godot' / 'sounds'
         listed = (sounds / 'README.md').read_text(encoding='utf-8')
@@ -111,19 +120,22 @@ class SoundCredits(unittest.TestCase):
 
 
 class RecordedSounds(unittest.TestCase):
-    """The sounds cut from Kenney's recordings by tools/kenney_sounds.py: every take is there and credited,
-    and no script that makes sounds from scratch writes over one."""
+    """Recorded cues must ship with credits and survive a run of the sound generators."""
     def setUp(self):
         import kenney_sounds
+        from sounds.recordings import house_foley
         self.sounds = Path(__file__).resolve().parent.parent / 'godot' / 'sounds'
         self.files = [f'{name}.wav' if n == 1 else f'{name}_take{n}.wav'
                       for name, (_, takes) in kenney_sounds.RECIPES.items() for n in range(1, len(takes) + 1)]
         self.files += [f'{name}.ogg' if n == 1 else f'{name}_take{n}.ogg'
                        for name, (_, files) in kenney_sounds.LANDINGS.items() for n in range(1, len(files) + 1)]
 
+        self.files.extend(cut[0] for cut in house_foley.CUTS)
+        self.files.extend(house_foley.MIXES)
+
     def test_every_take_is_there_and_credited(self):
         credits = (self.sounds / 'CREDITS.md').read_text(encoding='utf-8')
-        self.assertEqual([f for f in self.files if not (self.sounds / f).exists()], [], 'run tools/kenney_sounds.py')
+        self.assertEqual([f for f in self.files if not (self.sounds / f).exists()], [], 'render the missing recorded cues with their credited recipe')
         self.assertEqual([f for f in self.files if f'`{f}`' not in credits], [], 'list it in godot/sounds/CREDITS.md')
         self.assertTrue((self.sounds / 'kenney-license.txt').exists())
         made = ''.join(f.read_text(encoding='utf-8') for f in [ROOM_SOUNDS.parent / 'make_sounds.py', *ROOM_SOUNDS.glob('*.py')])
@@ -132,7 +144,7 @@ class RecordedSounds(unittest.TestCase):
         self.assertEqual([f for f in cut if not (self.sounds / f).exists()], [], 'run tools/duck_takes.py')
         stray = [f.name for f in self.sounds.glob('*_take*.*') if f.suffix != '.import' and f.name not in self.files
                  and f.name not in cut and f"write('{f.name}'" not in made]   # a take a sound script makes from scratch is ours
-        self.assertEqual(stray, [], 'a take that tools/kenney_sounds.py no longer makes')
+        self.assertEqual(stray, [], 'a take without a recording or synthesis recipe')
 
     def test_scripts_dont_overwrite_recordings(self):
         made = ''.join(f.read_text(encoding='utf-8') for f in [ROOM_SOUNDS.parent / 'make_sounds.py', *ROOM_SOUNDS.glob('*.py')])
@@ -142,8 +154,10 @@ class RecordedSounds(unittest.TestCase):
         import kenney_sounds
         if kenney_sounds.np is None or not shutil.which('ffmpeg'):
             self.skipTest('needs numpy and ffmpeg')
-        loud = {f: round(20 * math.log10(kenney_sounds.true_peak(self.sounds / f)), 2) for f in self.files}
-        self.assertEqual({f: db for f, db in loud.items() if db >= -1.0}, {}, 'true peak in dBFS: run tools/kenney_sounds.py')
+        all_audio = [f.name for f in self.sounds.iterdir() if f.suffix in ('.wav', '.ogg')]
+        loud = {f: round(20 * math.log10(max(kenney_sounds.true_peak(self.sounds / f), 1e-9)), 2) for f in all_audio}
+        self.assertEqual({f: db for f, db in loud.items() if db >= -1.0}, {}, 'true peak in dBFS must stay under -1.0')
+        self.assertEqual([f for f, db in loud.items() if db < -60.0], [], 'silent or broken audio file in godot/sounds')
 
 
 class RoomSounds(unittest.TestCase):
@@ -251,7 +265,8 @@ class PartialBuild(unittest.TestCase):
     def test_backdrops_and_doors_on_parts_are_checked(self):
         spec = json.loads((validate.ROOMS / 'kitchen-hallway' / 'spec.json').read_text(encoding='utf-8'))
         self.assertEqual(validate.check_room('kitchen-hallway', validate.load_models()), [])
-        back = next(op for op in spec['openings'] if 'backdrop' in op)
+        back = spec['openings'][0]               # no room has a backdrop any more, so give an open arch one
+        back['backdrop'] = 'sky'
         back['open'] = True                      # a backdrop is for an opening into nothing yet
         door = next(prop for prop in spec['props'] if prop['name'] == 'basement door')
         leaf, knob = door['add'][0], door['add'][1]
@@ -329,17 +344,19 @@ class PartialBuild(unittest.TestCase):
         self.assertTrue(any('checks.whole names "bath"' in p for p in problems), problems)
 
     def test_stairs_too_steep_to_walk_are_reported(self):
+        models = validate.load_models()
         spec = json.loads((validate.ROOMS / 'front-hall' / 'spec.json').read_text(encoding='utf-8'))
-        self.assertEqual(validate.check_room('front-hall', {}), [])
+        self.assertEqual(validate.check_room('front-hall', models), [])
         spec['stairs'][0]['box'][0][1] += 1.0   # the same climb in a metre less
         with tempfile.TemporaryDirectory() as rooms, mock.patch.object(validate, 'ROOMS', Path(rooms)):
             (Path(rooms) / 'front-hall').mkdir()
             (Path(rooms) / 'front-hall' / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
-            self.assertTrue(any('too steep' in p for p in validate.check_room('front-hall', {})))
+            self.assertTrue(any('too steep' in p for p in validate.check_room('front-hall', models)))
 
     def test_cupboard_colours_are_checked(self):
         # Bart's desk repaints its cupboard in the room's desk colours; a part or a colour the room hasn't is reported.
-        self.assertEqual(validate.check_room('barts-room', {}), [])
+        models = validate.load_models()
+        self.assertEqual(validate.check_room('barts-room', models), [])
         spec = json.loads((validate.ROOMS / 'barts-room' / 'spec.json').read_text(encoding='utf-8'))
         desk = next(c for c in spec['cupboards'] if 'colours' in c)
         desk['colours'] = {'shelf': next(iter(desk['colours'].values())), 'door': 'nope'}
@@ -347,7 +364,7 @@ class PartialBuild(unittest.TestCase):
             shutil.copytree(validate.ROOMS / 'barts-room', Path(rooms) / 'barts-room')
             (Path(rooms) / 'barts-room' / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
             with mock.patch.object(validate, 'ROOMS', Path(rooms)):
-                problems = [p for p in validate.check_room('barts-room', {}) if '"colours" repaints' in p]
+                problems = [p for p in validate.check_room('barts-room', models) if '"colours" repaints' in p]
         self.assertTrue(any('"shelf"' in p for p in problems), problems)
         self.assertTrue(any('"nope"' in p for p in problems), problems)
 
@@ -415,6 +432,22 @@ class GamePictures(unittest.TestCase):
 
 class HouseLayout(unittest.TestCase):
     """The rooms and openings the app uses to draw only what can be seen (godot/lib/room_view.gd)."""
+    def test_stair_portals_require_a_matching_open_ceiling_and_landing(self):
+        import build
+        with tempfile.TemporaryDirectory() as temp:
+            rooms = Path(temp)
+            for name, z in [('cellar', -3), ('hall', 0), ('landing', 3)]:
+                spec = {'size': [4, 4], 'offset': [0, 0, z], 'ceiling': 2.5, 'openings': []}
+                if name == 'landing':
+                    spec['floor_holes'] = [[[1, 1], [3, 3]]]
+                else:
+                    spec['stairs'] = [{'rise': 3, 'box': [[2, 2], [4, 4]]}]
+                (rooms / name).mkdir()
+                (rooms / name / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
+            with mock.patch.object(build, 'ROOMS', rooms):
+                layout = build.house_layout(['cellar', 'hall', 'landing'])
+            self.assertEqual(layout['portals'], [{'rooms': ['hall', 'landing'], 'box': [[2, 2.5, -3], [3, 3, -2]]}])
+
     def test_rooms_and_openings(self):
         import build
         rooms = json.loads((validate.ROOT / 'house.json').read_text(encoding='utf-8'))['rooms']
@@ -430,13 +463,13 @@ class HouseLayout(unittest.TestCase):
             self.assertTrue(all(h > l for l, h in zip(low, high)), p)
         windows = [w for w in layout['windows'] if w['room'] == 'stairwell']   # a window, through its wall
         self.assertEqual(len(windows), 1)
-        low, high = windows[0]['box']   # Godot (x, z, -y): the stairwell's south wall runs from house y -4.16 out to -4.28
+        low, high = windows[0]['box']   # Godot (x, z, -y): the stairwell's south wall runs from house y -5.24 out to -5.36
         self.assertAlmostEqual(low[1], 2.74 + 0.9)   # the sill, 0.9 above the upstairs floor
         self.assertAlmostEqual(high[1], 2.74 + 0.9 + 1.2)
-        self.assertAlmostEqual(-low[2], -4.16)
-        self.assertAlmostEqual(-high[2], -4.28)
+        self.assertAlmostEqual(-low[2], -5.24)
+        self.assertAlmostEqual(-high[2], -5.36)
         self.assertEqual(sum(1 for w in layout['windows'] if w['room'] == 'living-room'), 2)
-        self.assertEqual(list(layout['yards']), ['front-porch'])   # the one outdoor room: its ground, where the slab is opened
+        self.assertEqual(list(layout['yards']), ['front-porch', 'back-yard'])   # the outdoor rooms: their ground, where the slab is opened
         (yx0, yfloor, yz0), (yx1, _, yz1) = layout['yards']['front-porch']
         (vx0, vfloor, vz0), (vx1, _, vz1) = layout['rooms']['front-porch']   # its box: wherever an eye can be
         self.assertEqual((yfloor, vfloor), (-0.34, -0.34))
@@ -454,6 +487,21 @@ class HouseLayout(unittest.TestCase):
             with mock.patch.object(validate, 'ROOMS', Path(rooms)):
                 problems = [p for p in validate.check_room('front-porch', {}) if '"view"' in p]
         self.assertTrue(problems)
+
+    def test_grabbable_prop_rejects_primitive_slop(self):
+        spec = json.loads((validate.ROOMS / 'lisas-room' / 'spec.json').read_text(encoding='utf-8'))
+        sax = next(p for p in spec['props'] if p['name'] == 'saxophone')
+        sax['add'] = [
+            {'name': f'ball {i}', 'shape': 'ball', 'box': [[0.7, 1.5, 0.1 + i * 0.02], [0.74, 1.54, 0.14 + i * 0.02]], 'colour': '#E8B83A'}
+            for i in range(12)
+        ]
+        with tempfile.TemporaryDirectory() as rooms:
+            shutil.copytree(validate.ROOMS / 'lisas-room', Path(rooms) / 'lisas-room')
+            (Path(rooms) / 'lisas-room' / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
+            with mock.patch.object(validate, 'ROOMS', Path(rooms)):
+                models = json.loads((validate.MODELS / 'models.json').read_text(encoding='utf-8'))
+                problems = [p for p in validate.check_room('lisas-room', models) if 'too many "add" shapes' in p]
+        self.assertEqual(len(problems), 1)
 
 
 class ApprovedShots(unittest.TestCase):
@@ -610,6 +658,72 @@ class ProgramDefaults(unittest.TestCase):
         binary.parent.mkdir(parents=True)
         binary.write_bytes(b'bin')
         self.assertEqual(setup.resolve_executable('blender', str(tmp / 'Blender.app')), str(binary))
+
+
+class ClipCuesAndTestShards(unittest.TestCase):
+    def _valid_fp(self, seed: int = 100, count: int = 43) -> str:
+        import base64
+        import struct
+        vals = [((seed + i * 2654435761) & 0xFFFFFFFF) for i in range(count)]
+        return base64.b64encode(struct.pack(f'<{count}I', *vals)).decode()
+
+    def _problems(self, data) -> list[str]:
+        p = validate.Problems()
+        validate.check_clips_data(p, data, 'rooms/tv-room/clips.json')
+        return list(p)
+
+    def test_valid_clips_json_passes(self):
+        data = {'about': 'Show clips.', 'phone': [
+            {'episode': 'S01E03', 'seconds': 17.0, 'fingerprint': self._valid_fp(1), 'note': 'Prank call'}
+        ]}
+        self.assertEqual(self._problems(data), [])
+
+    def test_rejects_bad_episode_degenerate_length_empty_note_and_duplicates(self):
+        import base64
+        import struct
+        fp = self._valid_fp(7)
+        zeros = base64.b64encode(struct.pack('<43I', *([0] * 43))).decode()
+        too_long = self._valid_fp(9, count=90)
+        self.assertTrue(self._problems({'phone': [{'episode': '1x03', 'seconds': 10, 'fingerprint': fp, 'note': 'x'}]}))
+        self.assertTrue(self._problems({'phone': [{'episode': 'S01E03', 'seconds': 10, 'fingerprint': fp, 'note': '  '}]}))
+        self.assertTrue(self._problems({'phone': [{'episode': 'S01E03', 'seconds': 10, 'fingerprint': zeros, 'note': 'x'}]}))
+        self.assertTrue(self._problems({'phone': [{'episode': 'S01E03', 'seconds': 10, 'fingerprint': too_long, 'note': 'x'}]}))
+        self.assertTrue(self._problems({'phone': [
+            {'episode': 'S01E03', 'seconds': 10, 'fingerprint': fp, 'note': 'first'},
+            {'episode': 'S01E03', 'seconds': 12, 'fingerprint': fp, 'note': 'dup'},
+        ]}))
+
+    def test_find_start_ranked_and_stamp_invalidation(self):
+        import media
+        ep = [((i * 1103515245 + 12345) & 0xFFFFFFFF) for i in range(400)]
+        cue_vals = [v ^ 0x00010001 for v in ep[120:163]]   # 2 bits flipped per word (~6.25% bit difference)
+        sec, differ, _sec2, diff2 = media.find_start_ranked(cue_vals, ep)
+        self.assertAlmostEqual(sec, 120 * media.STEP, places=4)
+        self.assertLess(differ, 0.1)
+        self.assertGreater(diff2, 0.3)
+
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            clip = tmp / '1.ogg'
+            clip.write_bytes(b'ogg')
+            item = {'episode': 'S01E03', 'seconds': 17.0, 'fingerprint': self._valid_fp(3)}
+            self.assertFalse(media.clip_cache_fresh(clip, item))
+            media.write_clip_stamp(clip, item)
+            self.assertTrue(media.clip_cache_fresh(clip, item))
+            edited = dict(item, seconds=19.5)
+            self.assertFalse(media.clip_cache_fresh(clip, edited))
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_partial_build_slice_filtering(self):
+        import test_godot
+        to_run, skipped = test_godot.runnable_slices({'kitchen', 'tv-room'})
+        self.assertIn('core', to_run)
+        self.assertIn('kitchen', to_run)
+        self.assertIn('tv-room', to_run)
+        self.assertNotIn('garage', to_run)
+        self.assertNotIn('stairs', to_run)
+        self.assertTrue(any(s.startswith('garage') for s in skipped))
 
 
 if __name__ == '__main__':

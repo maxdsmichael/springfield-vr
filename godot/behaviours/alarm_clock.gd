@@ -1,17 +1,19 @@
-# Behaviour "alarm_clock": a bedside clock radio with red figures that show the real time, and a snooze
+# Behaviour "alarm_clock": a bedside clock radio with red figures that show the house's time, and a snooze
 # bar on top.
 #
-# How it feels: the figures glow red on the clock's dark face, the time on the system clock, as
+# How it feels: the figures glow red on the clock's dark face, the house's one time (house.gd time_dict), as
 # "7:05". Push the bar on top and it clicks: the alarm goes off, beep-beep-beep-beep, and the figures
 # flash. Push it again while it rings and it snoozes: it goes quiet, the face says "ZZZ" for a moment,
 # and a minute later it rings again, as a snoozed alarm does. Left ringing, it gives up by itself after a
-# while. Anything thrown at the bar pushes it too.
+# while. Anything thrown at the bar pushes it too. The knob on its side sets the alarm, five minutes a
+# click. Turned while the bar is held in, it sets the time instead, on this clock and on every other clock
+# in the house (house.gd set_time), and the alarm the bar set off goes quiet.
 #
 # What the spec gives the prop (rooms/parents-bedroom/spec.json):
 #   "alarm clock face"            a thin dark part on the front: the figures are drawn on it
 #   "alarm clock body"            the box behind the face, so the clock knows which way the face looks
 #   "moving alarm clock button"   a part with a "button": the snooze bar
-# Between times it does no work: a timer looks at the system clock once a second, and only while it
+# Between times it does no work: a timer looks at the house's time once a second, and only while it
 # rings does it flash and beep.
 extends Node3D
 
@@ -21,10 +23,14 @@ const FLASH := 0.5       # seconds the figures are lit, then dark, while it ring
 const RED := Color(1.0, 0.18, 0.12)
 
 var app: Node
+var prop: Node3D
 var button: PushButton
+var set_knob: Knob
 var readout: Readout
 var ringing := false
 var snoozed := false     # snoozing: it will ring again when the snooze is over
+var alarm_minutes := -1  # >= 0 when user dialled an alarm time (minutes since midnight, 0..1439)
+var _last_alarm_fired := -1
 var rings := 0           # how many times it has gone off, and been snoozed: for the room's test
 var snoozes := 0
 var _beeps: AudioStreamPlayer3D
@@ -33,13 +39,21 @@ var _ring := Timer.new()     # how long it rings, or how long a snooze lasts
 var _flash := Timer.new()    # the figures flash while it rings
 var _lit := true
 var _note_until := 0.0       # until when the face shows a word ("ZZZ") in place of the time
+var _finger_on_bar := false  # the bar was last pushed by a hand: held in, the knob sets the time
 
 
-func setup(prop: Node3D, main: Node) -> void:
+func setup(p: Node3D, main: Node) -> void:
 	app = main
+	prop = p
 	var face := prop.find_child("alarm clock face", false, false) as MeshInstance3D
 	var body := prop.find_child("alarm clock body", false, false) as MeshInstance3D
 	button = PushButton.on(prop.find_child("moving alarm clock button", false, false))
+	var dial_part := prop.find_child("moving alarm set knob", false, false)
+	if dial_part:
+		var knobs := dial_part.find_children("*", "Knob", false, false)
+		if not knobs.is_empty():
+			set_knob = knobs[0]
+			set_knob.turned.connect(_on_alarm_dial)
 	if face == null or body == null:
 		push_error("alarm_clock: %s needs an alarm clock face and body" % prop.name)
 		return
@@ -73,26 +87,58 @@ func setup(prop: Node3D, main: Node) -> void:
 	for timer in [_second, _ring, _flash]:
 		timer.one_shot = timer != _second and timer != _flash
 		add_child(timer)
-	_second.wait_time = 1.0
+	_second.process_mode = Node.PROCESS_MODE_ALWAYS
+	_second.wait_time = 0.2
 	_second.timeout.connect(_show_time)
 	_second.start()
 	_flash.wait_time = FLASH
 	_flash.timeout.connect(_blink)
 	_ring.timeout.connect(_ring_over)
-	button.pressed.connect(func(_hand): push())
+	button.pressed.connect(func(hand: XRController3D) -> void:
+		_finger_on_bar = hand != null   # not a thing thrown at it
+		push())
+	app.house.time_set.connect(_show_time)   # another clock was set: this one shows it at once
 	_show_time()
 
 
-# The time on the system clock, as a bedside clock shows it: "7:05", "12:30".
+# A time as a bedside clock shows it: "7:05", "12:30".
 static func time_text(time: Dictionary) -> String:
-	var hour: int = time.hour % 12
-	return "%d:%02d" % [12 if hour == 0 else hour, time.minute]
+	return House.time_text(time)
 
 
 func _show_time() -> void:
+	var sys: Dictionary = app.house.time_dict()
+	var now_min := int(sys.hour) * 60 + int(sys.minute)
+	if alarm_minutes >= 0 and now_min == alarm_minutes and _last_alarm_fired != now_min and not ringing and not snoozed:
+		_last_alarm_fired = now_min
+		ring()
+	elif now_min != alarm_minutes:
+		_last_alarm_fired = -1
 	if Time.get_ticks_msec() / 1000.0 < _note_until:
 		return
-	readout.text = time_text(Time.get_time_dict_from_system()) if _lit else ""
+	readout.text = time_text(sys) if _lit else ""
+
+
+func _on_alarm_dial(steps: int) -> void:
+	if button.down and _finger_on_bar:   # the bar held in: the knob sets the time, to the five minutes
+		if ringing:
+			_stop()
+		_ring.stop()
+		snoozed = false
+		_note_until = 0.0
+		var now: Dictionary = app.house.time_dict()
+		var minutes := posmod((int(now.hour) * 60 + int(now.minute)) / 5 * 5 + steps * 5, 1440)
+		Sounds.play("knob_click", set_knob.part.global_position)
+		app.house.set_time(minutes / 60, minutes % 60)
+		return
+	if alarm_minutes < 0:
+		var sys: Dictionary = app.house.time_dict()
+		alarm_minutes = ((int(sys.hour) * 60 + int(sys.minute)) / 5) * 5
+	alarm_minutes = posmod(alarm_minutes + steps * 5, 1440)
+	_last_alarm_fired = -1
+	Sounds.play("knob_click", set_knob.part.global_position if set_knob else prop.global_position)
+	_note_until = Time.get_ticks_msec() / 1000.0 + 2.0
+	readout.text = time_text({"hour": alarm_minutes / 60, "minute": alarm_minutes % 60})
 
 
 # The snooze bar is pushed: quiet, it sets the alarm off; ringing, it snoozes.
@@ -161,6 +207,8 @@ func tidy() -> void:
 	button.stays = false
 	_stop()
 	snoozed = false
+	alarm_minutes = -1
+	_last_alarm_fired = -1
 	_ring.stop()
 	_note_until = 0.0
 	_show_time()

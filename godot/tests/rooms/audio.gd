@@ -14,6 +14,8 @@ func run(tt: Node) -> void:
 	t = tt
 	walls = t.app.house.walls
 	view = t.app.house.view
+	await _material_audio()
+	await _object_contacts()
 	t.check("the sound walls are on, with a bus for each room", walls.on and AudioServer.get_bus_index("Walls tv-room") > 0 and AudioServer.get_bus_index("Walls front-porch") > 0)
 	if not walls.on:
 		return
@@ -64,6 +66,8 @@ func run(tt: Node) -> void:
 	t.check("upstairs, a sound in the TV room is much quieter and only its bass comes through (%.1f dB, %.0f Hz)" % [above.x, above.y], above.x >= 22.0 and above.y <= 700.0 and above.x > arch.x + 15.0)
 	print("SOUND WALLS through (dB off, low-pass Hz): own room %s, open arch %s, shut door %s, the door open %s, upstairs %s" % [here, arch, shut, open, above])
 
+	await _shell_boundaries()
+	await _partition()
 	await _tv()
 	await _carried()
 	await _started()
@@ -78,9 +82,227 @@ func run(tt: Node) -> void:
 	await t._frames(3)
 
 
+# Sample real built boundaries in both directions. The renderer may admit a
+# little extra light at an opening for stereo; stay clear of that edge here.
+func _shell_boundaries() -> void:
+	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://generated/house.json")).layout
+	var render := {}
+	var holes := {}
+	var pieces := 0
+	var opaque_pieces := 0
+	var missing: Array[String] = []
+	for room: String in view.rooms:
+		var shell = walls.shells[room]
+		holes[room] = House.RoomOccluder.openings(layout, room)
+		var instance: OccluderInstance3D = shell.render_shape(holes[room])
+		t.check("the fixed shell in %s supplies sound and render faces" % room, shell.acoustic != null and instance != null)
+		if instance == null:
+			return
+		var shape := instance.occluder as ArrayOccluder3D
+		var faces := PackedVector3Array()
+		var vertices := shape.vertices
+		for i in shape.indices:
+			faces.append(vertices[i])
+		var mesh := TriangleMesh.new()
+		mesh.create_from_faces(faces)
+		render[room] = mesh
+		instance.free()
+
+		# Include the outside faces, ground floors and top ceilings as well as
+		# shared boundaries. Pick a real triangle from each imported shell mesh.
+		var scene: Node3D = t.app.house.get_node(NodePath(room))
+		for part: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+			if House.extras(part).get("kind", "") not in ["wall", "floor", "ceiling"]:
+				continue
+			var verts := part.global_transform * part.mesh.get_faces()
+			var tested := false
+			for i in range(0, verts.size(), 3):
+				var normal := (verts[i+1] - verts[i]).cross(verts[i+2] - verts[i])
+				if normal.length_squared() < 0.00000001:
+					continue
+				var center := (verts[i] + verts[i+1] + verts[i+2]) / 3.0
+				var offset := normal.normalized() * 0.06
+				if not tested:
+					if not shell.blocks(center-offset, center+offset):
+						missing.append("audio %s" % part.get_path())
+					pieces += 1
+					tested = true
+				var in_opening := false
+				for box: AABB in holes[room]:
+					if box.has_point(center):
+						in_opening = true
+						break
+				if in_opening:
+					continue
+				# Mixed-material imports have their own per-surface test below.
+				var mat := part.get_active_material(0) as BaseMaterial3D
+				if part.mesh.get_surface_count() == 1 and mat and mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+					opaque_pieces += 1
+					if mesh.intersect_segment(scene.to_local(center-offset), scene.to_local(center+offset)).is_empty():
+						missing.append("render %s" % part.get_path())
+				break
+	print("SHELL MESHES ", pieces, " physical pieces, ", opaque_pieces, " opaque pieces sampled outside opening clearances, missing ", missing)
+	t.check("every imported structural mesh contributes to the physical shell", pieces > 0 and missing.is_empty())
+
+	var failures: Array[String] = []
+	var checked := 0
+	for a: String in view.rooms:
+		for b: String in view.rooms:
+			if b <= a or layout.yards.has(a) or layout.yards.has(b):
+				continue
+			var one: AABB = view.rooms[a]
+			var two: AABB = view.rooms[b]
+			for axis in 3:
+				var low := one.position.max(two.position)
+				var high := one.end.min(two.end)
+				var u := (axis + 1) % 3
+				var v := (axis + 2) % 3
+				if low[axis] - high[axis] < -0.01 or low[axis] - high[axis] > SoundWalls.TOUCH or high[u] - low[u] < 0.3 or high[v] - low[v] < 0.3:
+					continue
+				for fu: float in [0.18, 0.5, 0.82]:
+					for fv: float in [0.18, 0.5, 0.82]:
+						var mid := (low + high) * 0.5
+						mid[u] = lerpf(low[u], high[u], fu)
+						mid[v] = lerpf(low[v], high[v], fv)
+						var clearance := Vector3.ZERO
+						clearance[axis] = (low[axis] - high[axis]) * 0.5 + 0.4
+						var near := mid - clearance
+						var far := mid + clearance
+						var passage := false
+						for hole: AABB in holes[a] + holes[b]:
+							if hole.grow(0.02).intersects_segment(near, far) != null:
+								passage = true
+								break
+						if passage:
+							continue
+						checked += 1
+						var audible: bool = walls.shells[a].blocks(near, far) or walls.shells[b].blocks(near, far)
+						var visible: bool = not render[a].intersect_segment(near, far).is_empty() or not render[b].intersect_segment(near, far).is_empty()
+						if not audible or not visible:
+							failures.append("%s/%s %s sound=%s visual=%s" % [a,b,mid,audible,visible])
+	print("SHELL COVERAGE ", checked, " solid boundary samples across ", view.rooms.size(), " rooms; gaps ", failures)
+	t.check("solid shared walls, floors and ceilings cover the sampled room boundaries", checked > 200 and failures.is_empty())
+
+	var apertures: Array = layout.portals.duplicate()
+	for window: Dictionary in layout.windows:
+		apertures.append({"rooms": [window.room], "box": window.box})
+	var blocked: Array[String] = []
+	for opening: Dictionary in apertures:
+		var raw: Array = opening.box
+		var lo := Vector3(raw[0][0], raw[0][1], raw[0][2])
+		var hi := Vector3(raw[1][0], raw[1][1], raw[1][2])
+		var center := (lo + hi) * 0.5
+		var axis := (hi - lo).min_axis_index()
+		var across := Vector3.ZERO
+		across[axis] = (hi[axis] - lo[axis]) * 0.5 + 0.025
+		for room: String in opening.rooms:
+			var scene: Node3D = t.app.house.get_node(NodePath(room))
+			var near := center - across
+			var far := center + across
+			if walls.shells[room].blocks(near, far) or not render[room].intersect_segment(scene.to_local(near), scene.to_local(far)).is_empty():
+				blocked.append("%s at %s" % [room,center])
+	print("SHELL OPENINGS ", apertures.size(), " declared openings; obstructions ", blocked)
+	t.check("the fixed shell leaves each declared passage and window open", blocked.is_empty())
+
+	var fireplace: Node = t._behaviour("fireplace")
+	var living: AudioStreamPlayer3D = fireplace._crackle
+	t.check("the fireplace crackles at its coals in the living room", walls.room_of(living.global_position) == "living-room" and living.global_position.is_equal_approx(fireplace.coals_world()))
+	for tap: Node in t.app.house.behaviours:
+		if tap.has_method("_set_flow") and tap.get("water") is Water:
+			var water: Water = tap.water
+			if water.flow == 0.0:
+				t.check("an idle tap keeps its emitter at the spout", water._sound.global_position.is_equal_approx(water.global_position))
+	var upper: AABB = view.rooms["parents-bedroom"]
+	# Four centimetres above the upstairs floor was also inside the lower room's visual margin.
+	camera.global_position = Vector3(upper.get_center().x, upper.position.y + 0.04, upper.get_center().z)
+	await t._frames(30)
+	var heard := walls.through(living)
+	print("SHELL UPSTAIRS living room: ", heard.x, " dB off, ", heard.y, " Hz")
+	t.check("the upstairs floor keeps the living room muffled at the seam", walls._ears == ["parents-bedroom"] and heard.x >= 20.0 and heard.y < 1200.0)
+	for portal: Dictionary in view.portals:
+		t.check("every declared moving barrier resolved", not portal.missing_barrier)
+
+
+# Renaming and nesting a fixed wall cannot change what it blocks. The two
+# speakers share their normal electronics but only one is behind this partition.
+func _partition() -> void:
+	var room := "living-room"
+	var old_shell = walls.shells[room]
+	var root := Node3D.new()
+	t.add_child(root)
+	root.position = _middle(room, 1.4)
+	var group := Node3D.new()
+	root.add_child(group)
+	group.rotation.y = 0.4
+	var wall := MeshInstance3D.new()
+	wall.name = "Any artist label"
+	wall.set_meta("extras", {"kind": "wall", "behaviour": "fixed fixture"})
+	wall.mesh = BoxMesh.new()
+	wall.mesh.size = Vector3(1.4, 1.2, 0.08)
+	group.add_child(wall)
+	var shell := House.RoomOccluder.new(root)
+	walls.shells[room] = shell
+	var empty: Array[AABB] = []
+	var render := shell.render_shape(empty)
+	t.check("a nested wall with an arbitrary label supplies a visual occluder", render != null)
+	if render:
+		render.free()
+	# Opaque and transparent surfaces can belong to the same mesh.
+	var mixed := ArrayMesh.new()
+	for x: float in [-1.0, 1.0]:
+		var vertices := PackedVector3Array([Vector3(x-0.25, -0.25, 0), Vector3(x+0.25, -0.25, 0), Vector3(x, 0.25, 0)])
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		mixed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var glass := StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mixed.surface_set_material(1, glass)
+	var sample := MeshInstance3D.new()
+	sample.mesh = mixed
+	sample.set_meta("extras", {"kind": "wall"})
+	var fixture := Node3D.new()
+	t.add_child(fixture)
+	fixture.add_child(sample)
+	var mixed_shell := House.RoomOccluder.new(fixture)
+	var mixed_render := mixed_shell.render_shape(empty)
+	t.check("a mixed wall keeps exactly its opaque render triangle and both acoustic faces", mixed_render != null and mixed_render.occluder.get_indices().size() == 3 and mixed_shell.acoustic.get_faces().size() == 6)
+	if mixed_render:
+		mixed_render.free()
+	fixture.free()
+
+	var custom := &"Partition test speaker"
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(AudioServer.bus_count - 1, custom)
+	camera.global_position = group.to_global(Vector3(0, 0, -0.45))
+	await t._frames(30)
+	var sources: Array[AudioStreamPlayer3D] = []
+	for z: float in [0.45, -0.3]:
+		var p := AudioStreamPlayer3D.new()
+		p.bus = custom
+		t.add_child(p)
+		p.global_position = group.to_global(Vector3(0, 0, z))
+		walls.place(p)
+		sources.append(p)
+	var blocked := walls.through(sources[0])
+	var clear := walls.through(sources[1])
+	t.check("one partition muffles only the speaker behind it", blocked.x >= SoundWalls.PARTITION.x and clear.x < 0.5 and blocked.y < clear.y)
+	sources[0].global_position = sources[1].global_position
+	await t._frames(3)
+	t.check("a speaker carried past the partition returns to its own bus", sources[0].bus == custom and walls.through(sources[0]).x < 0.5)
+	for p in sources:
+		p.free()
+	var filtered := AudioServer.get_bus_index(SoundWalls.LOCAL_PREFIX + custom)
+	if filtered > 0:
+		AudioServer.remove_bus(filtered)
+	AudioServer.remove_bus(AudioServer.get_bus_index(custom))
+	walls.shells[room] = old_shell
+	root.free()
+
+
 # The TV turned down is barely heard, if at all, in Lisa's room over it; turned right up, a murmur.
 func _tv() -> void:
-	var tv: Node = t._behaviour("tv")
+	var tv: Node = t._behaviour("tv", "tv-room")
 	var knob: Knob = tv.volume_knob
 	t.check("the TV has a volume knob", knob != null)
 	if knob == null:
@@ -122,12 +344,12 @@ func _tv() -> void:
 func _carried() -> void:
 	var p := await _sound("tv-room")
 	var running: AudioStreamOggVorbis = Sounds.stream("water_run").duplicate()
-	running.loop = true   # playing until stopped: one that isn't playing is not looked at
+	running.loop = true
 	p.stream = running
 	p.volume_db = -60.0
 	p.play()
 	p.global_position = _middle("kitchen", 1.0)
-	await t._frames(SoundWalls.LOOK_EVERY + 3)
+	await t._frames(3)
 	t.check("a sound carried into the kitchen goes through the kitchen's walls (%s)" % p.bus, p.bus == &"Walls kitchen")
 
 
@@ -140,10 +362,10 @@ func _started() -> void:
 	p.stream = running
 	p.volume_db = -60.0
 	p.play()
-	await t._frames(SoundWalls.LOOK_EVERY + 3)
+	await t._frames(3)
 	var before := p.bus
 	p.stop()
-	await t._frames(SoundWalls.LOOK_EVERY + 3)   # it has been seen to stop
+	await t._frames(3)
 	p.global_position = _middle("upstairs-hall", 1.0)
 	p.play()
 	await t.get_tree().physics_frame   # just before the next physics step, the one that starts it
@@ -175,13 +397,8 @@ func _basement() -> void:
 
 
 # Outside every room (here past the garage's far wall), the nearest room is heard through its outside
-# wall, not as if you were in it. The back door (a door in an outside wall) is followed too: standing
-# outside it, the kitchen hallway would be heard through it. Just beyond it is the dining room's box, so
-# there it is the dining room you are in.
+# wall, not as if you were in it.
 func _outdoors() -> void:
-	var door: Door = t._holdable("back yard door", "kitchen-hallway")
-	var d := walls._doors.find(door) if door else -1
-	t.check("the back door is followed as the kitchen hallway's door to outside", d >= 0 and d in walls._outside_doors[walls._number["kitchen-hallway"]])
 	var garage := await _sound("garage")
 	var box: AABB = view.rooms["garage"]
 	camera.global_position = Vector3(box.end.x + 1.0, box.position.y + 1.6, box.get_center().z)
@@ -267,3 +484,147 @@ func _ears(room: String) -> void:
 func _middle(room: String, high: float) -> Vector3:
 	var box: AABB = view.rooms[room]
 	return Vector3(box.get_center().x, box.position.y + high, box.get_center().z)
+
+
+# Exercise the same swept knuckle path as the tracked hand, with a real physics collider.
+func _material_audio() -> void:
+	var house: House = t.app.house
+	var oven := t._holdable("moving oven door", "kitchen") as Hinge
+	t.check("the split oven door inherits the appliance's metal knock", oven != null and Matter.knock_on(oven.body) == "knock_metal")
+	var couch := house.get_node("tv-room").find_child("couch", true, false)
+	var found_couch := false
+	for solid in house._solids.get_children():
+		if solid.has_meta("prop") and solid.get_meta("prop") == couch:
+			found_couch = Matter.knock_on(solid) == "knock_cloth"
+			break
+	t.check("the built couch has the recorded upholstery impact", found_couch)
+
+	var wall := StaticBody3D.new()
+	wall.collision_layer = Layers.HAND_WORLD
+	var mesh := Node3D.new()
+	mesh.set_meta("extras", {"kind": "wall"})
+	wall.add_child(mesh)
+	wall.set_meta("prop", mesh)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1, 1, 0.2)
+	shape.shape = box
+	wall.add_child(shape)
+	t.add_child(wall)
+	wall.global_position = Vector3(60, 1, 60)
+	await t._frames(3)
+	var tracking := wall.global_transform
+	var space := wall.get_world_3d().direct_space_state
+	var hand := SurfaceKnocks.new()
+	var scene := t.get_tree().current_scene as Node
+	var before := scene.get_child_count()
+	for z: float in [0.18, 0.14, 0.09, 0.07, 0.09, 0.13]:
+		hand.step(space, tracking, Vector3(0, 0, z), 1.0 / 90.0)
+	var sound := scene.get_child(-1) as AudioStreamPlayer3D
+	t.check("one approach and withdrawal makes one front-door knock at the wall", scene.get_child_count() == before + 1 and sound != null and "door_knock" in sound.stream.resource_path and sound.global_position.distance_to(wall.global_position + Vector3.BACK * 0.1) < 0.02)
+	for i in 16:
+		hand.step(space, tracking, Vector3(0, 0, 0.19), 1.0 / 90.0)
+	hand.step(space, tracking, Vector3(0, 0, 0.09), 1.0 / 90.0)
+	t.check("pulling clear and knocking again makes a second impact", scene.get_child_count() == before + 2)
+	hand.reset()
+	for z: float in [0.30, 0.05, 0.06]:
+		hand.step(space, tracking, Vector3(0, 0, z), 1.0 / 90.0)
+	t.check("a tracking jump through the wall makes no knock", scene.get_child_count() == before + 2)
+	wall.queue_free()
+	var fan := Sounds.looping("hood_fan") as AudioStreamWAV
+	var tap := Sounds.looping("water_run") as AudioStreamOggVorbis
+	t.check("fan and tap repeat in the mixer across the full recording", fan.loop_mode == AudioStreamWAV.LOOP_FORWARD and absf(float(fan.loop_end) / fan.mix_rate - fan.get_length()) < 0.01 and fan.get_length() > 15 and tap.loop and tap.get_length() > 15)
+
+
+# Check the actual loaded colliders in every room, including scene-built appliance parts.
+func _object_contacts() -> void:
+	var house: House = t.app.house
+	var unresolved: Array[String] = []
+	var count := 0
+	var by_room := {}
+	for obj: Node in house.find_children("*", "CollisionObject3D", true, false):
+		var body := obj as CollisionObject3D
+		if body.collision_layer & (Layers.HAND_WORLD | Layers.MOVING | Layers.HINGED | Layers.ITEMS) == 0:
+			continue
+		for owner in body.get_shape_owners():
+			if body.is_shape_owner_disabled(owner) or body.shape_owner_get_shape_count(owner) == 0:
+				continue
+			var shape := body.shape_owner_get_shape_index(owner, 0)
+			var part := Matter._struck_part(body, shape)
+			var material := Matter.surface(body, shape)
+			count += 1
+			if Matter.contact_cue(material).is_empty():
+				unresolved.append(str(body.get_path()))
+			if part and part.get_parent() and part.get_parent().get_parent() == house:
+				by_room[str(part.get_parent().name) + "/" + str(part.name)] = material
+	print("SURFACES ", count, " collider shapes, unresolved ", unresolved)
+	t.check("each touchable house collider has an impact material", count > 500 and unresolved.is_empty())
+	for pair in [["garage/floor", "concrete"], ["bathroom/floor", "ceramic"], ["rumpus-room/floor", "carpet"],
+			["living-room/fireplace", "concrete"], ["tv-room/couch", "cloth"], ["kitchen/stove", "metal"],
+			["front-hall/wall south", "wood"], ["front-porch/driveway", "concrete"]]:
+		t.check("%s sounds like %s (got %s)" % [pair[0], pair[1], by_room.get(pair[0])], by_room.get(pair[0]) == pair[1])
+
+	var window := house.get_node("kitchen").find_child("window pane", true, false) as Node3D
+	var glass := false
+	if window:
+		var ray := PhysicsRayQueryParameters3D.create(window.global_position + Vector3.BACK * 0.025, window.global_position + Vector3.FORWARD * 0.025, Layers.HAND_WORLD)
+		var hit := window.get_world_3d().direct_space_state.intersect_ray(ray)
+		glass = not hit.is_empty() and Matter.knock_on(hit.collider, hit.shape) == "land_glass"
+	t.check("a knock at the clear kitchen window meets glass", glass)
+	var broom := t._holdable("broom", "kitchen-hallway") as Carried
+	if broom:
+		var info := House.extras(broom.looks)
+		var patches: Array = info.get("contact_boxes", [])
+		var names: PackedStringArray = str(info.get("contact_surfaces", "")).split("|")
+		var bristles := names.find("cloth")
+		var cue := ""
+		if bristles >= 0:
+			var i := bristles * 6
+			var local := Vector3(patches[i] + patches[i + 3], patches[i + 1] + patches[i + 4], patches[i + 2] + patches[i + 5]) * 0.5
+			cue = Matter.knock_on(broom.body, 0, "", broom.looks.to_global(local))
+		t.check("the bristles on a loose wood broom give a soft impact", cue == "knock_cloth")
+	var controller := XRController3D.new()
+	t.add_child(controller)
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = BoxMesh.new()
+	mesh.mesh.size = Vector3.ONE * 0.06
+	t.add_child(mesh)
+	mesh.global_position = Vector3(60, 2, 61)
+	var block := Carried.make(mesh, t, {"material": "wood"})
+	for trial in [["wood", "door_knock", false], ["metal", "knock_metal", false], ["cloth", "knock_cloth", true]]:
+		var platform := StaticBody3D.new()
+		platform.set_meta("surface", trial[0])
+		platform.collision_layer = Layers.HAND_WORLD
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		shape.shape.size = Vector3(1, 0.08, 1)
+		platform.add_child(shape)
+		t.add_child(platform)
+		platform.global_position = Vector3(60, 1, 61)
+		block.body.freeze = true
+		block.body.global_position = platform.global_position + Vector3.UP * 0.28
+		block.body.linear_velocity = Vector3.ZERO
+		await t._frames(4)
+		if trial[2]:
+			controller.global_transform = block.body.global_transform
+			block.holder = controller
+			block.taken.emit(controller)
+		else:
+			block.body.freeze = false
+			block.body.linear_velocity = Vector3.DOWN * 2
+		var heard := {}
+		for i in 17:
+			if trial[2]:
+				controller.position.y -= 0.025
+			await t._frames(1)
+			for node in t.get_tree().current_scene.get_children():
+				if node is AudioStreamPlayer3D and node.stream and node.global_position.distance_to(platform.global_position) < 0.4:
+					heard[node.get_instance_id()] = node.stream.resource_path.get_file()
+		t.check("one %s contact from the %s wood block (heard %s)" % [trial[1], "held" if trial[2] else "dropped", heard.values()], heard.size() == 1 and trial[1] in heard.values()[0])
+		block.holder = null
+		block.body.freeze = true
+		platform.queue_free()
+		await t._frames(48)
+	block.body.queue_free()
+	mesh.queue_free()
+	controller.queue_free()

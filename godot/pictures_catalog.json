@@ -1,0 +1,209 @@
+[
+  {
+    "slot": "tv_room_sailboat",
+    "room": "tv-room",
+    "node": "sailboat picture",
+    "surface_hint": "picture_bartboat",
+    "about": "Framed sailboat painting above the TV room couch",
+    "game_textures": ["picture_bartboat"],
+    "corners": {"bl": [0.0015, 0.0058], "br": [0.6635, 0.0058], "tl": [0.0015, 0.9985], "tr": [0.6635, 0.9985]}
+  },
+  {
+    "slot": "tv_room_homer",
+    "room": "tv-room",
+    "node": "portrait homer",
+    "surface_hint": "sim_pic_homer",
+    "about": "Upper oval portrait on the TV room west wall",
+    "game_textures": ["sim_pic_homer"],
+    "corners": {"bl": [0.1407, 0.0055], "br": [0.8621, 0.0055], "tl": [0.1406, 0.9959], "tr": [0.862, 0.9959]}
+  },
+  {
+    "slot": "tv_room_marge",
+    "room": "tv-room",
+    "node": "portrait marge",
+    "surface_hint": "picture_marge_round",
+    "about": "Lower oval portrait on the TV room west wall",
+    "game_textures": ["picture_marge_round"],
+    "corners": {"bl": [0.1697, 0.0], "br": [0.8774, 0.0], "tl": [0.1697, 1.0], "tr": [0.8774, 1.0]}
+  },
+  {
+    "slot": "living_room_marge",
+    "room": "living-room",
+    "node": "photo marge",
+    "surface_hint": "fireplace",
+    "about": "Small framed mantel photo on the left of the living room fireplace",
+    "game_textures": ["fireplace_simpsonsliving", "fireplace_simpso"],
+    "corners": {"bl": [0.0056, 0.2959], "br": [0.3496, 0.2959], "tl": [0.0068, 0.6221], "tr": [0.3508, 0.6221]}
+  },
+  {
+    "slot": "living_room_aunts",
+    "room": "living-room",
+    "node": "photo aunts",
+    "surface_hint": "fireplace",
+    "about": "Wide framed mantel photo in the middle of the living room fireplace",
+    "game_textures": ["fireplace_simpsonsliving", "fireplace_simpso"],
+    "corners": {"bl": [0.006, 0.6381], "br": [0.6487, 0.6381], "tl": [0.006, 0.9923], "tr": [0.6487, 0.9923]}
+  },
+  {
+    "slot": "living_room_lisa",
+    "room": "living-room",
+    "node": "photo lisa",
+    "surface_hint": "fireplace",
+    "about": "Framed mantel photo on the right of the living room fireplace",
+    "game_textures": ["fireplace_simpsonsliving", "fireplace_simpso"],
+    "corners": {"bl": [0.6646, 0.635], "br": [0.9902, 0.635], "tl": [0.6638, 0.9923], "tr": [0.9894, 0.9923]}
+  },
+  {
+    "slot": "living_room_grandpa",
+    "room": "living-room",
+    "node": "photo piano north",
+    "surface_hint": "picture_grandpa",
+    "about": "Framed portrait standing on the north end of the piano top",
+    "game_textures": ["picture_grandpa"],
+    "corners": {"bl": [0.0, 0.0004], "br": [0.9994, 0.0], "tl": [0.0007, 1.0], "tr": [1.0, 0.9995]}
+  },
+  {
+    "slot": "living_room_maggie",
+    "room": "living-room",
+    "node": "photo piano south",
+    "surface_hint": "picture_maggie",
+    "about": "Framed baby portrait standing on the south end of the piano top",
+    "game_textures": ["picture_maggie"],
+    "corners": {"bl": [0.9921, 0.0051], "br": [0.9918, 0.9959], "tl": [0.0081, 0.0041], "tr": [0.0078, 0.9948]}
+  },
+  {
+    "slot": "upstairs_hall_family",
+    "room": "upstairs-hall",
+    "node": "moving picture family picture",
+    "surface_hint": "FamilySimpsons",
+    "about": "Large family portrait hanging at the east end of the upstairs hall",
+    "game_textures": ["shelves_simpsonsmaggie", "shelves_simpsons_noesisdupname_017"],
+    "corners": {"bl": [0.004, 0.61], "br": [0.664, 0.61], "tl": [0.004, 0.996], "tr": [0.664, 0.996]}
+  },
+  {
+    "slot": "upstairs_hall_landscape",
+    "room": "upstairs-hall",
+    "node": "moving picture landscape picture",
+    "surface_hint": "Landscap",
+    "about": "Framed landscape painting on the south wall of the upstairs hall",
+    "game_textures": ["picture_landscape", "picture_landscap"],
+    "corners": {"bl": [0.0, 0.0], "br": [1.0, 0.0], "tl": [0.0, 1.0], "tr": [1.0, 1.0]}
+  },
+  {
+    "slot": "upstairs_hall_sailboat",
+    "room": "upstairs-hall",
+    "node": "moving picture sailboat picture",
+    "surface_hint": "Boat",
+    "about": "Framed sailboat painting on the north wall of the upstairs hall",
+    "game_textures": ["picture_bartboat"],
+    "corners": {"bl": [0.0, 0.0], "br": [0.6559, 0.0], "tl": [0.0, 1.0], "tr": [0.6559, 1.0]}
+  },
+  {
+    "slot": "upstairs_hall_maggie",
+    "room": "upstairs-hall",
+    "node": "moving picture maggie picture",
+    "surface_hint": "Maggie",
+    "about": "Framed baby portrait on the north wall of the upstairs hall",
+    "game_textures": ["picture_maggie"],
+    "corners": {"bl": [0.9921, 0.0051], "br": [0.9918, 0.9959], "tl": [0.0081, 0.0041], "tr": [0.0078, 0.9948]}
+  },
+  {
+    "slot": "upstairs_hall_marge",
+    "room": "upstairs-hall",
+    "node": "photo marge",
+    "surface_hint": "Fireplace",
+    "about": "Small framed photo on the south side of the upstairs hall table",
+    "game_textures": ["fireplace_simpsonsliving", "fireplace_simpso"],
+    "corners": {"bl": [0.0043, 0.3027], "br": [0.3309, 0.3048], "tl": [0.0062, 0.6137], "tr": [0.3328, 0.6158]}
+  },
+  {
+    "slot": "upstairs_hall_piano",
+    "room": "upstairs-hall",
+    "node": "photo piano",
+    "surface_hint": "Fireplace",
+    "about": "Center framed photo on the upstairs hall table",
+    "game_textures": ["fireplace_simpsonsliving", "fireplace_simpso"],
+    "corners": {"bl": [0.7106, 0.6434], "br": [0.998, 0.6435], "tl": [0.7093, 0.9986], "tr": [0.9967, 0.9987]}
+  },
+  {
+    "slot": "upstairs_hall_lisa",
+    "room": "upstairs-hall",
+    "node": "photo lisa",
+    "surface_hint": "Fireplace",
+    "about": "Small framed photo on the north side of the upstairs hall table",
+    "game_textures": ["fireplace_simpsonsliving", "fireplace_simpso"],
+    "corners": {"bl": [0.6528, 0.643], "br": [0.999, 0.6444], "tl": [0.655, 0.9978], "tr": [1.0, 0.9992]}
+  },
+  {
+    "slot": "barts_room_krusty_poster",
+    "room": "barts-room",
+    "node": "krusty poster",
+    "surface_hint": "Krusty",
+    "about": "Large wall poster on Bart's west wall",
+    "game_textures": ["sim_krustywaveposter", "sim_krustywavepo"],
+    "corners": {"bl": [0.1822, 0.0], "br": [0.8293, 0.0], "tl": [0.181, 1.0], "tr": [0.8281, 1.0]}
+  },
+  {
+    "slot": "barts_room_rocket_poster",
+    "room": "barts-room",
+    "node": "rocket poster",
+    "surface_hint": "Rocket",
+    "about": "Rocket poster on Bart's west wall",
+    "game_textures": ["house_prop_bb_picture_rocket", "house_prop_bb_pi"],
+    "corners": {"bl": [0.0295, 0.0223], "br": [0.9705, 0.0223], "tl": [0.0295, 0.9777], "tr": [0.9705, 0.9777]}
+  },
+  {
+    "slot": "barts_room_rad_poster",
+    "room": "barts-room",
+    "node": "rad poster",
+    "surface_hint": "poster",
+    "about": "Poster sheet on Bart's east wall (customizable comic/hero poster)",
+    "game_textures": [],
+    "corners": null
+  },
+  {
+    "slot": "barts_room_krusty_photo",
+    "room": "barts-room",
+    "node": "bedside table",
+    "surface_hint": "KrustyFrame",
+    "about": "Framed bedside photo on Bart's nightstand",
+    "game_textures": ["sim_krustyframedpicture", "sim_krustyframed"],
+    "corners": {"bl": [0.0119, 0.0], "br": [0.9962, 0.0], "tl": [0.0112, 1.0], "tr": [0.9955, 1.0]}
+  },
+  {
+    "slot": "barts_room_krusty_clock",
+    "room": "barts-room",
+    "node": "bookshelf",
+    "surface_hint": "KrustyRadon",
+    "about": "Round face graphic on Bart's bookshelf toy",
+    "game_textures": ["sim_krustyradondetect", "sim_krustyradond"],
+    "corners": {"bl": [0.1634, 0.1636], "br": [0.8368, 0.1637], "tl": [0.1632, 0.8366], "tr": [0.8366, 0.8367]}
+  },
+  {
+    "slot": "lisas_room_pony",
+    "room": "lisas-room",
+    "node": "pony picture",
+    "surface_hint": "Elf",
+    "about": "Framed picture above Lisa's desk",
+    "game_textures": ["sim_elfpicture"],
+    "corners": {"bl": [0.0, 0.3279], "br": [1.0, 0.328], "tl": [0.0, 1.0], "tr": [1.0, 1.0]}
+  },
+  {
+    "slot": "lisas_room_jazz",
+    "room": "lisas-room",
+    "node": "jazz picture",
+    "surface_hint": "Murphy",
+    "about": "Framed jazz musician portrait in Lisa's room",
+    "game_textures": ["sim_lisa_bleedinggumsphoto", "sim_lisa_bleedin"],
+    "corners": {"bl": [0.0, 0.0], "br": [0.8867, 0.0], "tl": [0.0, 1.0], "tr": [0.8867, 1.0]}
+  },
+  {
+    "slot": "lisas_room_jazz_fest",
+    "room": "lisas-room",
+    "node": "jazz fest poster",
+    "surface_hint": "Saxophone",
+    "about": "Jazz festival wall poster in Lisa's room",
+    "game_textures": ["sim_lisa_jazzfestposter", "sim_lisa_jazzfes"],
+    "corners": {"bl": [0.0019, 0.0124], "br": [0.9301, 0.0], "tl": [0.0055, 1.0], "tr": [0.9337, 1.0]}
+  }
+]

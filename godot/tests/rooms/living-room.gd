@@ -12,7 +12,9 @@ func run(t: Node) -> void:
 	await _poker_and_photos(t)
 	await _switch(t)
 	_clock(t)
+	await _fireplace_and_armchair(t)
 	await _curtains(t)
+	await _music_and_bench(t)
 	await _tidy(t)
 
 
@@ -34,7 +36,7 @@ func _piano(t: Node) -> void:
 	var silent := []
 	for note: int in piano.midi:
 		var s: Array = piano.sample_for(note)
-		if Sounds.stream(s[0]) == null or absi(s[1]) > 1:
+		if absi(s[1]) > 1 or Sounds.stream(s[0]) == null:
 			silent.append(note)
 	t.check("every key's note loads and is pitched a semitone at most (%d not)" % silent.size(), silent.is_empty())
 	t.check("middle C plays the recorded middle C as it is, and C sharp it a semitone up",
@@ -49,16 +51,27 @@ func _piano(t: Node) -> void:
 	await t._go(t.left, keys_at + Vector3(0.5, 0.3, 0), 5)
 	t.check("a hand coming near wakes it", piano._awake())
 
-	# A fingertip pushed into middle C plays it, and holds the key down until it lifts.
+	# A fingertip pushed into middle C plays it, and holds the key down until it lifts; its ink lines pivot with it
+	# and stop clear of the wooden keybed rail below.
+	var c4_line_before: Vector3 = piano._line_verts[piano._line_starts[c4] + 4]
 	PushButton.fake_tips = [[piano.key_top(c4, 0.008), piano.key_top(c4, 0.008)]]
 	await t._frames(3)
+	var c4_line_down: Vector3 = piano._line_verts[piano._line_starts[c4] + 4]
+	var c4_lowest := INF
+	for vi in range(c4 * 36, c4 * 36 + 36):
+		c4_lowest = minf(c4_lowest, piano._verts[vi].y)
 	t.check("a fingertip pressing middle C plays it (note %d) and the key goes down" % piano.last_note, piano.last_note == 60 and piano.key_is_down(c4))
+	t.check("middle C's ink outline pivots down with the key (%.1f mm) and stays above the keybed rail" % ((c4_line_before.y - c4_line_down.y) * 1000.0),
+			c4_line_before.y - c4_line_down.y > 0.007 and c4_lowest >= -piano.high + 0.0004)
 	PushButton.fake_tips = [[piano.key_top(c4, -0.05), piano.key_top(c4, -0.05)]]
 	await t._frames(3)
-	t.check("lifted off, the key comes back up", not piano.key_is_down(c4))
+	t.check("lifted off, the key and its ink outline come back up", not piano.key_is_down(c4) and piano._line_verts[piano._line_starts[c4] + 4].is_equal_approx(c4_line_before))
+	var cs_line_before: Vector3 = piano._line_verts[piano._line_starts[c_sharp] + 4]
 	PushButton.fake_tips = [[piano.key_top(c_sharp, 0.008), piano.key_top(c_sharp, 0.008)]]
 	await t._frames(3)
-	t.check("the black key behind it plays C sharp (note %d)" % piano.last_note, piano.last_note == 61 and piano.key_is_down(c_sharp))
+	var cs_line_down: Vector3 = piano._line_verts[piano._line_starts[c_sharp] + 4]
+	t.check("the black key behind it plays C sharp (note %d) and its outline pivots down with it (%.1f mm)" % [piano.last_note, (cs_line_before.y - cs_line_down.y) * 1000.0],
+			piano.last_note == 61 and piano.key_is_down(c_sharp) and cs_line_before.y - cs_line_down.y > 0.005)
 	PushButton.fake_tips = [[piano.key_top(c_sharp, -0.05), piano.key_top(c_sharp, -0.05)]]
 	await t._frames(3)
 	# Struck again while it still rings, a key's old note fades out under the new one rather than piling up.
@@ -79,6 +92,43 @@ func _piano(t: Node) -> void:
 	t.check("a fingertip resting on a key plays nothing", piano.last_note == -1)
 	PushButton.fake_tips = []
 	await t._frames(2)
+
+	# Keybed collision & pointing hand physics: no hollow ConcavePolygonShape3D can trap curled fingers,
+	# squeezing grip over black keys to point never snatches the open fallboard lid, and a pointing
+	# collision hand sweeps a two-octave glissando without snagging on the keybed.
+	var has_concave := false
+	for sb in t.app.house._solids.get_children():
+		if sb is StaticBody3D and (sb as StaticBody3D).collision_layer == Layers.HAND_WORLD and sb.get_meta("prop", null) in [piano.prop, piano.keys_part]:
+			for cs in sb.get_children():
+				if cs is CollisionShape3D and (cs as CollisionShape3D).shape is ConcavePolygonShape3D:
+					has_concave = true
+	t.check("the piano's hand collision uses sealed convex boxes with zero hollow concave traps", not has_concave)
+	if lid != null:
+		await t._go(t.left, piano.key_top(c_sharp, 0.004))
+		await t._grip(t.left, true)
+		await t._frames(3)
+		t.check("squeezing grip while playing a black key does not grab the open piano lid", lid.holder == null)
+		await t._grip(t.left, false)
+	var seen_left := Hands.collision_hand(t.left)
+	if seen_left != null:
+		var c3: int = piano.midi.find(48)
+		var c5: int = piano.midi.find(72)
+		Hands.set_pose(t.left, piano, "Sign 1", "Sign 1")
+		Hands.sync_pointing_colliders(t.left, seen_left)
+		var tip_to_ctrl: Vector3 = (t.left as Node3D).global_position - Hands.fingertip(t.left)
+		var start_glide: Vector3 = piano.key_top(c3, 0.004) + tip_to_ctrl
+		var end_glide: Vector3 = piano.key_top(c5, 0.004) + tip_to_ctrl
+		t.left.global_position = start_glide
+		seen_left.global_transform = t.left.global_transform
+		await t._frames(3)
+		var worst_snag := 0.0
+		for step in 28:
+			t.left.global_position = start_glide.lerp(end_glide, float(step + 1) / 28.0)
+			await t._frames(1)
+			worst_snag = maxf(worst_snag, seen_left.global_position.distance_to(t.left.global_position))
+		Hands.clear_pose(t.left, piano)
+		Hands.sync_pointing_colliders(t.left, seen_left)
+		t.check("a pointing collision hand glides two octaves across the keybed without snagging (max lag %.3f m)" % worst_snag, worst_snag < 0.04)
 
 	if lid == null:
 		return
@@ -112,12 +162,68 @@ func _piano(t: Node) -> void:
 	await t._frames(60)
 	t.check("lifted past upright and let go, the lid stays open (%.0f degrees)" % rad_to_deg(lid.angle()), rad_to_deg(lid.angle()) > 85)
 
+	# The piano's bus is dry and has a peak limiter for chords.
+	var bus_idx := AudioServer.get_bus_index("Piano room")
+	var has_reverb := false
+	var has_limiter := false
+	for e_i in range(AudioServer.get_bus_effect_count(bus_idx)) if bus_idx >= 0 else []:
+		var effect := AudioServer.get_bus_effect(bus_idx, e_i)
+		if effect is AudioEffectReverb:
+			has_reverb = true
+		if effect is AudioEffectHardLimiter:
+			has_limiter = effect.ceiling_db <= -5.0
+	t.check("the piano plays dry with a chord limiter below full scale", bus_idx >= 0 and not has_reverb and has_limiter)
+
 	# Something thrown onto the keys plays the one it lands on.
 	piano.last_note = -1
 	piano.hit(null, piano.key_top(c4, -0.01), 3.0)
 	t.check("a thing thrown onto middle C plays it", piano.last_note == 60)
 	await t._frames(20)
 	t.check("and the key bobs back up", not piano.key_is_down(c4))
+
+
+func _music_and_bench(t: Node) -> void:
+	# The open sheet music folio on the piano's ledge is loose paper, stays undisturbed by the lid,
+	# can be lifted off, and snaps back onto its ledge when placed near home.
+	var music: Carried = t._holdable("Loose sheet music", ROOM)
+	t.check("the piano's sheet music folio is a loose paper prop with a home on the music ledge",
+			music != null and music.kind == Matter.KINDS.paper and music.has_place and music.body.freeze)
+	if music:
+		var music_at := music.body.global_transform * music.box.get_center()
+		await t._go(t.left, music_at + Vector3(0.25, 0, 0))
+		await t._go(t.left, music_at)
+		await t._grip(t.left, true)
+		t.check("a hand takes the sheet music off the piano", music.holder == t.left)
+		await t._go(t.left, music_at + Vector3(0.30, 0.05, 0), 15)
+		await t._go(t.left, music_at, 15)
+		await t._grip(t.left, false)
+		await t._frames(5)
+		t.check("placed back on the piano's music ledge, the sheet music stays there", music.body.freeze)
+		await t._go(t.left, music_at + Vector3(0.35, 0.2, 0), 10)
+
+	# The piano bench is movable (11 kg wood) and supports two-handed carrying.
+	var bench: Carried = t._holdable("Loose piano bench", ROOM)
+	t.check("the piano bench is movable heavy wood (>= 10 kg)", bench != null and bench.body.mass >= 10.0)
+	if bench:
+		var b_mid := bench.body.global_transform * bench.box.get_center()
+		var south_end := b_mid + Vector3(0, 0.1, 0.30)
+		var north_end := b_mid + Vector3(0, 0.1, -0.30)
+		await t._go(t.left, south_end + Vector3(0.25, 0.1, 0))
+		await t._go(t.left, south_end)
+		await t._grip(t.left, true)
+		await t._go(t.right, north_end + Vector3(0.25, 0.1, 0))
+		await t._go(t.right, north_end)
+		await t._grip(t.right, true)
+		t.check("both hands hold the heavy piano bench at once", bench.holder == t.left and bench.second_holder == t.right)
+		await t._go(t.left, south_end + Vector3(0.25, 0.18, 0), 15)
+		await t._go(t.right, north_end + Vector3(0.25, 0.18, 0), 15)
+		await t._frames(10)
+		t.check("two hands carry the piano bench back from the piano", bench.body.global_position.x > b_mid.x + 0.12)
+		await t._grip(t.left, false)
+		await t._grip(t.right, false)
+		await t._frames(30)
+		await t._go(t.left, b_mid + Vector3(0.5, 0.6, 0.3), 10)
+		await t._go(t.right, b_mid + Vector3(0.5, 0.6, -0.3), 10)
 
 
 # The lid's front edge, in the world, when it is shut: as far again from the hinge line as its middle.
@@ -239,6 +345,28 @@ func _clock(t: Node) -> void:
 	clock.show_time(Time.get_time_dict_from_system())
 
 
+func _fireplace_and_armchair(t: Node) -> void:
+	var fp: Node = _mine(t, "fireplace")
+	var chair_seat: Node = _mine(t, "couch")
+	var lighter: Node = _mine(t, "grill_lighter", "mantel lighter")
+	t.check("the living room has a lightable hearth fireplace, mantel lighter and sittable armchair",
+			fp != null and chair_seat != null and chair_seat.seats.size() >= 1 and lighter != null)
+	if fp and lighter:
+		lighter.set_lit(true)
+		lighter.prop.global_position = fp.coals_world() + Vector3(0.0, 0.06, 0.0)
+		await t._frames(5)
+		t.check("a flame on dry hearth logs leaves the fireplace off", not fp.lit)
+		lighter.set_lit(false)
+		fp.add_lighter_fluid(0.02)
+		await t._frames(5)
+		t.check("fuel on its own leaves the fireplace off", not fp.lit)
+		lighter.set_lit(true)
+		await t._frames(5)
+		t.check("a flame lights the fueled hearth and consumes the starter fuel", fp.lit and fp.fluid_litres == 0.0)
+		t.app.house.tidy()
+		await t._frames(3)
+
+
 # Each bay curtain: an open hand pressed on it rests on it, in front of the window (it hangs behind the
 # pelmet, so this is where it must know which way is into the room), and taken by its hem it draws aside.
 func _curtains(t: Node) -> void:
@@ -296,7 +424,7 @@ func _tidy(t: Node) -> void:
 		curtains.append(t._holdable("moving curtain " + side, ROOM))
 	t.app.house.tidy()
 	await t._frames(72)
-	for part_name in ["Loose photo aunts", "Loose photo lisa", "Loose poker"]:
+	for part_name in ["Loose photo aunts", "Loose photo lisa", "Loose poker", "Loose piano bench", "Loose sheet music"]:
 		var thing: Carried = t._holdable(part_name, ROOM)
 		if thing:
 			t.check("tidying puts the %s back" % part_name.trim_prefix("Loose "),

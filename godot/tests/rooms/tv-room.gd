@@ -19,12 +19,49 @@ func run(t: Node) -> void:
 	var stick := player.stick
 	await _sit(t, tv)
 	await _sit_holding(t, tv)
+	await _carry_tv(t, tv)
+	await _record_lid_and_vhs_eject(t, tv, records)
 	player.stick = stick
 	player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
 	await t._frames(5)
 	var feet := player.body.global_position
 	t.check("back at the start, standing (feet at %s)" % feet, not player.seated and player.body.enabled
 			and feet.distance_to(t.app.house.spawn_at) < 0.02 and absf(player.head.position.y - 1.6) < 0.001)
+
+
+func _carry_tv(t: Node, tv: Node) -> void:
+	var cabinet: Carried = t._holdable("Loose tv", ROOM)
+	t.check("the CRT is a heavy two-hand prop", cabinet != null and cabinet.needs_two_hands and cabinet.body.mass > 20.0)
+	if cabinet == null:
+		return
+	var home := cabinet.body.global_position
+	var jack: Vector3 = tv.cord_from
+	var centre := cabinet.body.to_global(cabinet.box.get_center())
+	await t._go(t.left, centre + Vector3(0.2, 0.0, 0.28), 12)
+	await t._go(t.right, centre + Vector3(0.2, 0.0, -0.28), 12)
+	t.squeezing[t.left] = true
+	t.app.grabber.take(t.left, cabinet)
+	await t._go(t.left, t.left.global_position + Vector3(0.35, 0.16, 0.0), 20)
+	t.check("a single hand leaves the set on its feet", cabinet.body.global_position.distance_to(home) < 0.04)
+	t.squeezing[t.right] = true
+	t.app.grabber.take(t.right, cabinet)
+	var left_from: Vector3 = t.left.global_position
+	var right_from: Vector3 = t.right.global_position
+	for i in range(1, 41):
+		var offset := Vector3(0.5, 0.28, 0.0) * (i / 40.0)
+		t.left.global_position = left_from + offset
+		t.right.global_position = right_from + offset
+		await t.get_tree().physics_frame
+	await t._frames(3)
+	var cabinet_move := cabinet.body.global_position.x - home.x
+	var jack_move: float = tv.cord_from.distance_to(jack)
+	t.check("two hands carry the set (%.2f m) and its cable jack (%.2f m)" % [cabinet_move, jack_move],
+			cabinet.second_holder == t.right and cabinet_move > 0.12 and jack_move > 0.12)
+	t.check("the speaker stays in the moving set", tv.feed.outs[0].global_position.distance_to(tv.tv.to_global(tv._speaker_at)) < 0.02)
+	await t._grip(t.left, false)
+	await t._grip(t.right, false)
+	t.app.house.tidy()
+	await t._frames(3)
 
 
 # Take the knob, twist the wrist clockwise: louder. Right round anticlockwise: silent. Back: it plays.
@@ -297,6 +334,64 @@ func _sit_holding(t: Node, tv: Node) -> void:
 	await t._frames(5)
 	t.app.house.tidy()
 	await t._frames(5)
+
+
+func _record_lid_and_vhs_eject(t: Node, tv: Node, records: Node) -> void:
+	# 1. Record player dust cover panes are see-through (TRANSPARENCY_ALPHA, CULL_BACK) with no opaque black Ink hull blocking the platter.
+	var lid_mi := records.lid as MeshInstance3D
+	t.check("the record player has its dust cover lid", lid_mi != null)
+	if lid_mi != null:
+		var panes: Array[Node] = [lid_mi]
+		panes.append_array(lid_mi.find_children("record lid * pane", "MeshInstance3D", false, false))
+		var all_clear := true
+		var ink_faces := 0
+		for p: MeshInstance3D in panes:
+			var m := p.get_active_material(0) as BaseMaterial3D
+			if m == null or m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED or m.albedo_color.a > 0.40:
+				all_clear = false
+			for ch in p.get_children():
+				if ch is MeshInstance3D and ch.material_override == t.app.house.ink_material and ch.mesh != null:
+					ink_faces += ch.mesh.get_faces().size() / 3
+		t.check("every record player dust-cover pane is translucent and carries 0 opaque black silhouette faces (%d panes, %d ink faces)" % [panes.size(), ink_faces],
+				panes.size() >= 4 and all_clear and ink_faces == 0)
+
+	# 2. VHS cassette loads, ejects ~9 cm out of the VCR flap, and can be grabbed and pulled free without re-swallowing.
+	var vcr: Node = tv.tv.get_meta("vcr_behaviour", null)
+	t.check("the TV has its VCR deck and 10 VHS cassettes", vcr != null and vcr.tapes.size() == 10)
+	if vcr != null and not vcr.tapes.is_empty():
+		vcr.tidy()
+		await t._frames(3)
+		var tape1: Dictionary = vcr.tapes[0]
+		var tape_c: Carried = tape1.carried
+		var tape_body: RigidBody3D = tape1.body
+		vcr.insert_tape(tape1)
+		await t._frames(45)
+		t.check("inserting Season 1 loads the cassette into the VCR", vcr.state == "loaded" and not vcr.loaded_tape.is_empty())
+
+		await t._press(vcr.btn_eject)
+		await t._frames(40)
+		var perch_loc: Vector3 = vcr._slot_frame().affine_inverse() * tape_body.global_position
+		t.check("pressing EJECT spits the cassette cleanly out into the perch (state=%s, z=%.3f m)" % [vcr.state, perch_loc.z],
+				vcr.state == "perched" and not vcr.perched_tape.is_empty() and perch_loc.z > 0.074)
+
+		# Grab the perched cassette and pause briefly right at the slot mouth: it must NOT be sucked back in!
+		var sf: Transform3D = vcr._slot_frame()
+		var grab_pt: Vector3 = tape_body.global_position + sf.basis.z * 0.03
+		await t._go(t.right, grab_pt + sf.basis.z * 0.16, 6)
+		await t._go(t.right, grab_pt, 6)
+		await t._grip(t.right, true)
+		await t._frames(12)
+		t.check("grabbing the ejected cassette holds it in your hand without re-swallowing into the VCR (holder=%s, state=%s)" % [tape_c.holder, vcr.state],
+				tape_c.holder == t.right and vcr.state == "empty" and vcr.loaded_tape.is_empty())
+
+		# Pull the cassette 24 cm clear of the slot mouth:
+		await t._go(t.right, grab_pt + sf.basis.z * 0.24, 14)
+		await t._frames(6)
+		t.check("pulling the cassette clear of the VCR mouth keeps it smoothly in hand and clears the eject latch",
+				tape_c.holder == t.right and vcr.state == "empty" and vcr._ejected_must_clear.is_empty())
+		await t._grip(t.right, false)
+		vcr.tidy()
+		await t._frames(4)
 
 
 # This room's behaviour of that script.

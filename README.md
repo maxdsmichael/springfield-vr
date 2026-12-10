@@ -31,7 +31,7 @@ Click a place to open or close it.
 <!-- status:start -->
 
 <details open>
-<summary><b>The Simpsons' house</b> — 18 rooms: 18 shells, 17 designed, 17 furnished, 16 working</summary>
+<summary><b>The Simpsons' house</b> — 18 rooms: 18 shells, 17 designed, 17 furnished, 17 working</summary>
 
 Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)), which settles the final list. Every room's name links to its sheet.
 
@@ -40,7 +40,7 @@ Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)
 | Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
 |---|:-:|:-:|:-:|:-:|:-:|---|
 | [TV room](rooms/tv-room/sheet.md) | ✅ | ✅ | ✅ | ✅ | 🔶 | Other records and books on the shelf |
-| [Kitchen](rooms/kitchen/sheet.md) | ✅ | ✅ | ✅ | 🔶 | 🔶 | Sink, dishwasher, stove knobs, insides of the cupboards and the fridge |
+| [Kitchen](rooms/kitchen/sheet.md) | ✅ | ✅ | ✅ | ✅ | 🔶 | Headset walkthrough. Open: wall phone, corn-cob pattern on curtains |
 | [Living room](rooms/living-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: piano height, a sofa |
 | [Dining room](rooms/dining-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: the bare east wall, rug |
 | [Front hall and stairs](rooms/front-hall/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: coats read as flat sheets |
@@ -68,12 +68,12 @@ The stairs in the front hall lead up to them.
 </details>
 
 <details>
-<summary><b>The Simpsons' yards</b> — 2 places: 1 shells, 1 designed, 1 furnished, 1 working</summary>
+<summary><b>The Simpsons' yards</b> — 2 places: 2 shells, 2 designed, 2 furnished, 2 working</summary>
 
 | Place | Shell | Designed | Furnished | Working | Headset-checked | Next |
 |---|:-:|:-:|:-:|:-:|:-:|---|
-| [Front yard and driveway](rooms/front-porch/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: driveway, trees, sampled colours |
-| Back yard |  |  |  |  |  | A design sheet. Includes the treehouse |
+| [Front yard and driveway](rooms/front-porch/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough |
+| [Back yard](rooms/back-yard/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Includes Bart's treehouse and Homer's barbecue |
 
 </details>
 
@@ -184,16 +184,18 @@ When the build finishes, open `godot/project.godot` in Godot:
 - **Quest (Windows, macOS, Linux):** use Project → Export → Quest. Plug in the headset and install with `adb install out/springfield-vr.apk`.
 - **PC VR (Windows, Linux):** press Play with your headset connected (SteamVR, Meta Link, or Linux OpenXR such as Monado/WiVRn/ALVR).
 
-**First build without game files.** Run `python tools/get_addons.py`, then `python tools/setup.py`. Skip the game prompt and run `python tools/build.py gym`. On a fresh checkout, Play opens a practice room with working cupboards and loose blocks. With a furnished house already built, start Godot with `--path godot -- --gym` to enter it. Empty room shells can also be built individually.
+**First build without game files.** Run `python tools/get_addons.py`, then `python tools/setup.py`. Skip the game prompt and run `python tools/build.py --clean` to build the entire 19-room house with procedural clean-room furniture, working appliances and blank wooden picture frames (or `python tools/build.py gym` for the practice room alone). With a furnished house already built, start Godot with `--path godot -- --gym` to enter the gym.
 
-### Your episodes and music
+### Your episodes, music and wall pictures
 
 ```
-python tools/media.py episodes S03E02 S05E10     # converts and copies these episodes to the Quest
+python "Populate media.pyw"                      # desktop window to sync pictures, episodes, VHS covers and music
+python tools/media.py pictures [game_or_folder]  # extracts or copies the 22 framed house portraits & posters
+python tools/media.py episodes S03E02 S05E10     # converts and copies episodes (loose or season folders, S01–S10 titles)
 python tools/media.py music "Album Folder Name"  # copies one album
 ```
 
-The episode and music folders are set with `tools/setup.py`. On a PC, the app reads them from its user folder instead (`%APPDATA%\Godot\app_userdata\Springfield VR\` on Windows, `~/.local/share/godot/app_userdata/Springfield VR/` on Linux, `~/Library/Application Support/Godot/app_userdata/Springfield VR/` on macOS, under `episodes` and `music`). The TV wants episode files named like `S03E02`.
+The episode and music folders are set with `tools/setup.py` (or chosen directly in **Populate media.pyw**). On a PC, the app reads media from `./media/` beside the executable (if present) or its user folder (`%APPDATA%\Godot\app_userdata\Springfield VR\` on Windows, `~/.local/share/godot/app_userdata/Springfield VR/` on Linux, `~/Library/Application Support/Godot/app_userdata/Springfield VR/` on macOS). Wall pictures dropped into `media/pictures/` (see `media-template/pictures/README.md`) and custom `.glb` models in `media/models/` replace the house's default art and props at launch without rebuilding the app.
 
 ## Controls
 

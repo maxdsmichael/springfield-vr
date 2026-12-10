@@ -39,7 +39,7 @@ The middle of the room, between the hall door and the window, stays open to walk
 | Bookshelf, with its books and toys | 1.12 m wide, 0.36 m deep | fixed | game (its tank, slingshot and bat taken off it) |
 | Desk: two pedestals of three drawers and a middle drawer, a wooden top | 0.65 m deep, 1.34 m long, top 0.755 m | built in | spec `cupboards` with `colours` |
 | Comic book, in the north pedestal's top drawer | 26 x 17 cm | grabbable | spec box |
-| Chair | 0.5 m deep, 0.48 m wide, 0.86 m tall | fixed | game, narrowed to a kid's chair |
+| Chair | 0.5 m deep, 0.48 m wide, 0.86 m tall | grabbable (wood, 6.0 kg) | game, narrowed to a kid's chair |
 | Desk lamp, with a push button on its base | 0.5 m tall | lamp | game, button added |
 | Corkboard | 1.1 m wide | fixed | game |
 | Krusty poster | 0.95 m tall | fixed | game |
@@ -56,11 +56,13 @@ The game's toy car (a flat cut-out) and football (half a ball) were left out. It
 
 - **Desk drawers.** Each of the seven drawers slides out three quarters of its depth and pulls itself shut when pushed nearly closed (built-in cupboard drawers). The comic book in the north pedestal's top drawer rides out with it and can be taken out and read.
 - **Toy box** (`behaviours/toy_chest.gd`). Lift the lid by its front edge: it creaks. Push it back past upright (86°) and it tips back to rest against its stop at 100°, leaning a little over the bed's foot, clear of the footboard (seen in a dev shot, 2026-12-07). Let go lower, or knock it, and it falls shut, faster and faster, with a hollow thud and a rattle of toys, louder the further it fell. It works only while the lid falls.
-- **Toys.** The tank, the slingshot and the rubber ball lie loose in the box and can be taken out, carried and thrown.
+- **Toys & Slingshot** (`behaviours/slingshot.gd`). The tank, the wooden Y-fork slingshot and the yellow rubber ball lie loose in the box. Hold the slingshot in one hand and tap its top thumb button to pop a glossy bouncy marble into the leather pouch (or load the rubber ball or any small loose prop), draw the surgical-rubber bands back with your off-hand against progressive stretch ticks, and release to launch (`slingshot_twang`).
+- **Bat** (`behaviours/bat.gd`). Leaning in the corner; swung one-handed or two-handed into a ball or loose prop, it transfers crisp batting momentum with a wooden home-run crack and resonant handle shock.
+- **Bedside clock** (`behaviours/mantel_clock.gd`). Ticks to the user's real local time.
 - **Skateboard** (`behaviours/skateboard.gd`). Pick it up and carry it like anything. Set it down moving, or let go of it low as your hand swings along its length, and it rolls on along its length, rumbling, slowing gently until it stops or hits something. Its wheels grip sideways, so pushed across it barely moves. Upside down or on its edge it is a plank of wood and slides to a stop. It does nothing while it lies still. The wheels don't visibly spin.
 - **Desk lamp.** Press the red button on its base: the shade glows. Press again: off. It doesn't light the room.
 - **Bat.** Grabbable, leaning in the corner.
-- **Closet.** Its door swings, as before.
+- **Closet.** Its door swings up to 95 degrees onto a hollow shelved closet interior (`"shelves": 1`).
 
 The room test is `godot/tests/rooms/barts-room.gd`: it pulls the drawers and takes the comic, lifts and drops the lid, pushes it open, knocks it shut, takes out each toy, carries, drops, swings and lets go of, rolls, pushes and flips the skateboard, takes the bat, switches the lamp and opens the closet, then tidies the room and checks it all went home.
 

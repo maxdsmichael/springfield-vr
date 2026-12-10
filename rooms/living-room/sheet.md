@@ -28,13 +28,15 @@ The piano stands against the west wall in the south-west corner, beside the bay,
 |---|---|---|---|
 | Upright piano | 1.5 m wide, 0.62 m deep, 1.2 m tall, keys at 0.72 m | opens | the game's living room, redrawn to a real upright's size: squeezed in depth and its top squashed down (`grow`) |
 | Piano keys, 88 | 1.32 m of keyboard, white keys 25.5 mm wide, 16 cm deep | opens | drawn by `behaviours/piano.gd`; the game's keys are taken off |
-| Piano lid (fallboard) and key cheeks | 1.33 m wide | opens | drawn from sizes |
-| Piano bench | 0.76 m long, 0.38 m deep, 0.5 m tall | fixed | the game's living room |
+| Piano lid (fallboard), key cheeks and music ledge | 1.33 m wide | opens | drawn from sizes |
+| Sheet music folio | 0.31 m wide, 0.185 m tall | grabbable (paper, `has_place`) | `models/sheet_music.glb` (CC0): raised vector staves and public-domain minuet notation; replaces the game's blurry squashed sheet music |
+| Piano bench | 0.76 m long, 0.38 m deep, 0.5 m tall | grabbable (wood, 11 kg) | the game's living room; heavy enough to lag one-handed and lift cleanly with two hands |
 | Fireplace with mantel | 1.45 m wide, 1.2 m tall | fixed | the game's living room |
 | Mantel clock (tambour) | 0.24 m wide, 0.28 m tall | fixed | drawn from sizes; the game has none |
 | Five family photos | 0.24 to 0.26 m tall | grabbable | the game's living room (mantel and piano top) |
-| Fire tools stand, with a loose poker | 0.75 m tall, poker 0.53 m | fixed / grabbable | the game's living room |
-| Armchair | 0.92 m wide, 0.95 m tall | fixed | the game's living room |
+| Fire tools stand, with a loose poker & hearth logs | 0.75 m tall, poker 0.53 m | fixed (`fireplace`) / grabbable | the game's living room + split oak logs in the firebox |
+| Mantel lighter | 0.22 m long | grabbable (`grill_lighter`) | `models/grill_lighter.glb` (CC0) on the mantel beside the clock |
+| Armchair | 0.92 m wide, 0.95 m tall | fixed (`couch`) | the game's living room; pat the seat cushion to sit facing the hearth |
 | Standing lamp | 1.6 m tall | fixed | the game's lamp (the TV room's), turned round |
 | Lamp pull chain | 2.5 cm ball | moves | drawn from sizes |
 | Bay curtains and pelmet | 3.0 m wide, 2.25 m tall | opens | the game's bay, without the bay |
@@ -43,11 +45,11 @@ The piano stands against the west wall in the south-west corner, beside the bay,
 
 ## Interactive
 
-- **Piano** (`behaviours/piano.gd`). The game's keys are taken off and 88 real keys drawn in their place: 52 white, 36 black, A0 to C8, 1.32 m from cheek to cheek, a little bigger than a real piano's 1.22 m so a fingertip finds a key more easily. A fingertip pushed into a key plays its note and holds the key down until it lifts; the note rings while the key is down and dies away when it comes up (no sustain pedal); resting on a key plays nothing. Each note is the nearest of 30 recorded notes (every third key of a real grand piano), pitched a semitone up or down at most, through a living room's short echo. Something thrown onto the keys plays the one it lands on. With no hand within a metre of the keys, it does no work.
+- **Piano** (`behaviours/piano.gd`). The game's keys are taken off and 88 real keys drawn in their place: 52 white, 36 black, A0 to C8, 1.32 m from cheek to cheek, a little bigger than a real piano's 1.22 m so a fingertip finds a key more easily. A fingertip pushed into a key plays its note and holds the key down until it lifts; the note rings while the key is down and dies away when it comes up (no sustain pedal); resting on a key plays nothing. Each note is the nearest of 30 recorded notes (every third key of a real grand piano), pitched a semitone up or down at most, played dry without extra synthetic room reverb (the Salamander samples already carry natural decay, and `SoundWalls` muffles them across rooms). An open cream **sheet music folio** (`models/sheet_music.glb`) stands on the music ledge above the fallboard and can be lifted off and placed back (with an optional local `sheet_music.png` override). The **piano bench** (11 kg) is movable with weight lag or two-handed carrying. Something thrown onto the keys plays the one it lands on. With no hand within a metre of the keys, it does no work.
 - **Piano lid** (the fallboard). It lifts on a hinge. Let go below upright, it falls shut with a thud and a hum from the strings, louder for a harder fall; lifted past upright, it stays open. With it shut the keys play nothing. Tidying stands it open again.
 - **Standing lamp.** Hook a finger over the ball on the chain under the shade and pull it down about 4 cm: the lamp lights. Pull again: it goes out. A finger only resting on the ball does nothing, as with every pull chain in the house.
 - **Bay curtains.** Cloth: a hand pushes them and rests on them, and taken by the hem they draw along the rail and stay.
-- **Photos and poker.** All five photos and the poker can be picked up. A photo hit by something thrown tilts or falls. Tidying puts them back.
+- **Photos, fireplace and armchair.** All five photos, the mantel lighter and the poker can be picked up. Lighting the mantel lighter one-handed and touching the hearth logs ignites a crackling living-room fire (`behaviours/fireplace.gd`) that bathes the room in warm amber light and showers ember sparks when poked with the iron poker. Reaching down and patting the armchair cushion sits you comfortably by the fire (`behaviours/couch.gd`). Tidying puts everything back and extinguishes the hearth.
 - **Light switch** by the front hall arch: a fingertip on the plate darkens the room and the ceiling lamp, and lights them again.
 - **Mantel clock** (`behaviours/mantel_clock.gd`). Its hands show the real time, and it ticks softly once a second.
 

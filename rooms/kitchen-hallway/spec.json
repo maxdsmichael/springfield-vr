@@ -1,88 +1,87 @@
 {
   "room": "kitchen-hallway",
-  "about": "The kitchen hallway (the 'mystery hallway'): a pink passage east of the kitchen, with the back door at its south end, a narrow broom closet in its south-west corner, and the stairs down to the basement along its west wall behind a railing, with the basement door at their top. The garage door and the rumpus room arch are in the east wall, the half bath door in the north wall. Format: docs/room-spec.md.",
+  "about": "The kitchen hallway (the 'mystery hallway'): a pink passage east of the kitchen, with a narrow broom closet in its south-west corner, and the stairs down to the basement along its west wall behind a wall of their own, with the basement door at their top. The hall has no back door. The garage door and the rumpus room arch are in the east wall, the half bath door in the north wall. Format: docs/room-spec.md.",
   "size": [1.2, 4.6],
   "offset": [9.08, 0],
   "ceiling": 2.44,
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
   "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A",
-              "cabinet": "#2B2530", "door": "#9B80CB", "knob": "#A85FA0", "railing": "#9A8FD6", "outside door": "#F2E6C4",
-              "grass": "#6CBF4E", "fence": "#B98A55"},
+              "cabinet": "#2B2530", "door": "#9B80CB", "knob": "#A85FA0"},
   "openings": [
     {"name": "kitchen arch", "wall": "west", "type": "arch", "from": 0.25, "width": 1.0, "height": 2.1, "open": true},
     {"name": "garage door", "wall": "east", "type": "arch", "from": 0.4, "width": 0.9, "height": 2.03, "open": true},
     {"name": "rumpus room arch", "wall": "east", "type": "arch", "from": 3.2, "width": 1.0, "height": 2.1, "open": true},
-    {"name": "half bath door", "wall": "north", "type": "arch", "from": 0.2, "width": 0.8, "height": 2.03, "open": true},
-    {"name": "back yard", "wall": "south", "type": "square", "from": 0.4, "width": 0.76, "height": 2.03, "backdrop": "sky",
-     "door": {"hinge": "east", "opens": "in", "max": 90, "colour": "outside door"}}
+    {"name": "half bath door", "wall": "north", "type": "arch", "from": 0.2, "width": 0.8, "height": 2.03, "open": true}
   ],
-  "floor_holes": [[[0, 1.38], [0.69, 4.0]]],
+  "floor_holes": [[[0, 1.44], [0.69, 4.0]]],
   "boxes": [
-    {"name": "basement door header", "colour": "wall", "wall": true, "box": [[0, 3.98, 2.03], [0.75, 4.06, 2.44]]},
+    {"name": "basement door header", "colour": "wall", "wall": true, "box": [[0, 3.98, 2.03], [0.69, 4.06, 2.44]]},
     {"name": "basement door jamb west", "colour": "skirting", "wall": true, "box": [[0, 3.98, 0], [0.035, 4.06, 2.03]]},
-    {"name": "basement door jamb east", "colour": "skirting", "wall": true, "box": [[0.675, 3.98, 0], [0.75, 4.06, 2.03]]},
-    {"name": "broom closet side", "colour": "wall", "wall": true, "box": [[0.29, 0, 0], [0.31, 0.25, 2.1]]},
+    {"name": "basement door jamb east", "colour": "skirting", "wall": true, "box": [[0.675, 3.98, 0], [0.69, 4.06, 2.03]]},
+    {"name": "broom closet side", "colour": "wall", "wall": true, "box": [[0.287, 0, 0], [0.31, 0.25, 2.1]]},
     {"name": "broom closet top", "colour": "wall", "wall": true, "box": [[0, 0, 2.1], [0.31, 0.25, 2.44]]},
-    {"name": "back yard grass", "colour": "grass", "box": [[0.4, -0.09, 0], [1.16, -0.088, 0.95]]},
-    {"name": "back yard fence", "colour": "fence", "box": [[0.4, -0.088, 0.95], [1.16, -0.086, 1.25]]},
-    {"name": "broom closet floor", "colour": "cabinet", "box": [[0.0, 0.0, 0.0], [0.29, 0.25, 0.01]]}
-  ],
-  "railings": [
-    {"name": "stair rail east", "from": [0.735, 1.335, 0], "to": [0.735, 3.935, 0], "height": 0.9},
-    {"name": "stair rail south", "from": [0.05, 1.335, 0], "to": [0.735, 1.335, 0], "height": 0.9}
+    {"name": "stairwell wall", "colour": "wall", "wall": true, "box": [[0, 1.38, 0], [0.75, 4.06, 2.44]],
+     "plan": [[0, 1.38], [0.75, 1.38], [0.75, 4.06], [0.69, 4.06], [0.69, 1.44], [0, 1.44]]},
+    {"name": "stairwell skirting", "colour": "skirting", "wall": true, "box": [[0, 1.365, 0], [0.765, 4.06, 0.1]],
+     "plan": [[0, 1.365], [0.765, 1.365], [0.765, 4.06], [0.75, 4.06], [0.75, 1.38], [0, 1.38]]},
+    {"name": "broom closet floor", "colour": "cabinet", "box": [[0.0, 0.0, 0.0], [0.287, 0.25, 0.01]]}
   ],
   "props": [
-    {"name": "light switch", "tag": "moves", "behaviour": "light_switch",
-     "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]},
+    {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch",
+     "source": {"model": "light_switch"},
      "fit": {"z": 0.115}, "rot": 270, "at": {"y": 1.31, "flush": "west", "z": {"centre": 1.2}}},
 
-    {"name": "outlet", "tag": "fixed",
-     "note": "A wall outlet low on the east wall. The broom closet's door hangs from it in the spec: the closet is built from boxes in the south-west corner, and its door is a door like a doorway's (\"door\" in its hinge).",
-     "source": {"game": [[[-16.58, 1.7, 0.24], [-16.46, 1.94, 0.55]]]}, "fit": {"z": 0.115}, "at": {"y": 2.7, "flush": "east", "z": {"centre": 0.3}},
+    {"name": "outlet", "material": "plastic", "tag": "fixed",
+     "note": "A duplex wall outlet (models/wall_outlet.glb, CC0) low on the east wall; the broom closet's door hangs from it in the spec.",
+     "source": {"model": "wall_outlet"}, "fit": {"z": 0.115}, "at": {"y": 2.7, "flush": "east", "z": {"centre": 0.3}},
      "add": [
        {"name": "moving broom closet door", "shape": "box", "box": [[0.008, 0.25, 0.012], [0.284, 0.282, 2.085]], "colour": "#9B80CB",
         "hinge": {"line": [[0.284, 0.282, 2.085], [0.284, 0.282, 0.012]], "max": 110, "door": 0}},
-       {"name": "moving broom closet knob", "shape": "ball", "box": [[0.034, 0.294, 0.972], [0.09, 0.35, 1.028]], "colour": "#A85FA0", "on": "moving broom closet door"}
+       {"name": "moving broom closet knob", "surface": "metal", "shape": "ball", "box": [[0.034, 0.294, 0.972], [0.09, 0.35, 1.028]], "colour": "#A85FA0", "on": "moving broom closet door"},
+       {"name": "broom closet knob neck", "surface": "metal", "shape": "round", "axis": [0, 1, 0], "box": [[0.053, 0.28, 0.991], [0.071, 0.299, 1.009]], "colour": "#A85FA0", "on": "moving broom closet door"}
      ]},
 
-    {"name": "ceiling lamp", "tag": "fixed", "behaviour": "lamp", "note": "The hallway's light. It has \"ceiling\" in its name, so it follows the light switch.",
-     "source": {"game": [[[-13.8, -0.3, 3.3], [-12.8, 0.7, 3.75]]]}, "fit": {"x": 0.32}, "at": {"x": 0.95, "y": 2.6, "z": "ceiling"}},
+    {"name": "ceiling lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp", "note": "Flush-mount frosted ceiling dome (models/ceiling_dome.glb, CC0); follows the light switch.",
+     "source": {"model": "ceiling_dome"}, "fit": {"x": 0.32}, "at": {"x": 0.95, "y": 2.6, "z": "ceiling"}},
 
     {"name": "basement door", "tag": "opens",
-     "note": "The door at the top of the basement stairs. It stands in a frame of its own (the boxes) across the head of the flight, so it is drawn here: the leaf is a door like a doorway's (\"door\" in its hinge), with a knob on each face riding on it. The prop itself is the game's air vent, over the door.",
-     "source": {"game": [[[-9.0, -3.15, 2.95], [-8.85, -2.3, 3.3]]]}, "fit": {"y": 0.3}, "rot": 90, "at": {"x": 0.375, "y": 4.075, "z": {"centre": 2.24}},
+     "note": "The door at the top of the basement stairs, with a clean-room louvered air vent (models/air_vent.glb, CC0) over the door.",
+     "source": {"model": "air_vent"}, "fit": {"y": 0.3}, "rot": 90, "at": {"x": 0.375, "y": 4.075, "z": {"centre": 2.24}},
      "add": [
        {"name": "moving basement door", "shape": "box", "box": [[0.04, 3.985, 0.01], [0.67, 4.02, 2.02]], "colour": "#9B80CB",
         "hinge": {"line": [[0.045, 3.99, 2.02], [0.045, 3.99, 0.01]], "max": 85, "door": 0}},
-       {"name": "moving basement door knob", "shape": "ball", "box": [[0.577, 4.037, 0.922], [0.633, 4.093, 0.978]], "colour": "#A85FA0", "on": "moving basement door"},
-       {"name": "moving basement door knob beyond", "shape": "ball", "box": [[0.577, 3.912, 0.922], [0.633, 3.968, 0.978]], "colour": "#A85FA0", "on": "moving basement door"}
+       {"name": "moving basement door knob", "surface": "metal", "shape": "ball", "box": [[0.577, 4.037, 0.922], [0.633, 4.093, 0.978]], "colour": "#A85FA0", "on": "moving basement door"},
+       {"name": "moving basement door knob beyond", "surface": "metal", "shape": "ball", "box": [[0.577, 3.912, 0.922], [0.633, 3.968, 0.978]], "colour": "#A85FA0", "on": "moving basement door"},
+       {"name": "basement door knob neck", "surface": "metal", "shape": "round", "axis": [0, 1, 0], "box": [[0.596, 4.018, 0.941], [0.614, 4.042, 0.959]], "colour": "#A85FA0", "on": "moving basement door"},
+       {"name": "basement door knob neck beyond", "surface": "metal", "shape": "round", "axis": [0, 1, 0], "box": [[0.596, 3.963, 0.941], [0.614, 3.987, 0.959]], "colour": "#A85FA0", "on": "moving basement door"}
      ]},
 
     {"name": "broom", "tag": "grabbable", "material": "wood", "colour": "#C8924A",
-     "note": "The handle is a game pole, made thin; the head is added and joined to it, so the broom is carried and lands as one thing.",
-     "source": {"game": [[[-15.9, -2.92, 0.6], [-15.8, -2.82, 1.5]]], "min_span": 0.5},
+     "note": "Clean-room wooden handle (models/wood_pole.glb, CC0) with bristles and band joined to it.",
+     "source": {"model": "wood_pole"},
      "fit": {"x": 0.028, "y": 0.028, "z": 1.0}, "at": {"x": 0.15, "y": 0.06, "z": {"bottom": 0.3}},
      "add": [
-       {"name": "broom bristles", "shape": "box", "box": [[0.06, 0.035, 0.01], [0.24, 0.085, 0.26]], "colour": "#E2C25A"},
-       {"name": "broom band", "shape": "box", "box": [[0.1, 0.045, 0.26], [0.2, 0.075, 0.3]], "colour": "#D9443F"}
+       {"name": "broom bristles", "surface": "cloth", "shape": "box", "box": [[0.06, 0.035, 0.01], [0.24, 0.085, 0.26]], "colour": "#E2C25A"},
+       {"name": "broom band", "surface": "metal", "shape": "box", "box": [[0.1, 0.045, 0.26], [0.2, 0.075, 0.305]], "colour": "#D9443F"}
      ]},
 
     {"name": "mop", "tag": "grabbable", "material": "wood", "colour": "#C8924A",
-     "note": "A round game pole for the handle, with a round string head and a metal collar added and joined to it.",
-     "source": {"game": [[[9.0, -11.2, 0.8], [9.15, -11.05, 2.0]]], "min_span": 1.0},
+     "note": "Clean-room wooden handle (models/wood_pole.glb, CC0) with a round string head and metal collar joined to it.",
+     "source": {"model": "wood_pole"},
      "fit": {"x": 0.028, "y": 0.028, "z": 1.05}, "at": {"x": 0.15, "y": 0.165, "z": {"bottom": 0.23}},
      "add": [
-       {"name": "mop head", "shape": "round", "axis": [0, 0, 1], "box": [[0.09, 0.105, 0.01], [0.21, 0.225, 0.17]], "colour": "#E8E4D8"},
-       {"name": "mop collar", "shape": "round", "axis": [0, 0, 1], "box": [[0.13, 0.145, 0.17], [0.17, 0.185, 0.23]], "colour": "#9AA3A8"}
+       {"name": "mop head", "surface": "cloth", "shape": "round", "axis": [0, 0, 1], "box": [[0.09, 0.105, 0.01], [0.21, 0.225, 0.17]], "colour": "#E8E4D8"},
+       {"name": "mop collar", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[0.13, 0.145, 0.17], [0.17, 0.185, 0.235]], "colour": "#9AA3A8"}
      ]}
   ],
   "cameras": [
     {"name": "1-from-the-kitchen-arch", "eye": [0.9, 0.7, 1.6], "look": [0.6, 4.4, 1.0]},
     {"name": "2-from-the-half-bath", "eye": [0.95, 4.45, 1.6], "look": [0.55, 0.0, 0.9]},
-    {"name": "3-down-the-basement-stairs", "eye": [0.95, 4.35, 1.75], "look": [0.35, 2.2, -0.9]},
+    {"name": "3-down-the-basement-stairs", "eye": [0.35, 3.8, 1.7], "look": [0.35, 1.6, -1.2]},
     {"name": "4-across-to-the-broom-closet", "eye": [1.0, 1.6, 1.55], "look": [0.1, 0.1, 0.9]},
-    {"name": "5-back-door", "eye": [0.85, 2.6, 1.6], "look": [0.6, 0.0, 1.0]}
+    {"name": "5-stairwell-wall", "eye": [0.6, 0.45, 1.6], "look": [0.95, 4.5, 1.1]},
+    {"name": "6-south-end", "eye": [0.85, 2.6, 1.6], "look": [0.6, 0.0, 1.0]}
   ],
   "checks": {"ceiling": [2.4, 2.5],
              "sizes": {"broom": {"z": [1.2, 1.45]}, "mop": {"z": [1.15, 1.4]}, "ceiling lamp": {"x": [0.25, 0.45]}, "light switch": {"z": [0.1, 0.13]}}}
