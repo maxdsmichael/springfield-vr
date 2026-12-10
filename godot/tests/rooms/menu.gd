@@ -19,6 +19,7 @@ func run(test: Node) -> void:
 	await t._frames(3)
 	await _fits()
 	await _holding_mode()
+	await _height_tracks_menu()
 	await _time_of_day()
 	await _doors()
 	t.app._show_menu(false)
@@ -83,6 +84,85 @@ func _holding_mode() -> void:
 	t.check("clicking Holding again steps to Both latch", app.settings.value("holding") == "both_latch" and app.grabber.grip_mode == "both_latch")
 	await _click_row("holding")
 	t.check("clicking Holding a third time returns to Grip latches", app.settings.value("holding") == "grip_latch" and app.grabber.grip_mode == "grip_latch")
+	app.settings.save()
+
+
+func _aim_laser_at_arrow(key: String, dir: int) -> Vector2:
+	var app: Node = t.app
+	var row: Control = app.panel.values[key].get_parent().get_parent()
+	var arrows := row.get_children().filter(func(c: Node) -> bool: return c is Button)
+	var arrow: Button = arrows[0] if dir < 0 else arrows.back()
+	var px: Vector2 = arrow.get_global_rect().get_center()
+	var uv := Vector2(px.x / Menu.SIZE.x, px.y / Menu.SIZE.y)
+	var spot: Vector3 = app.menu.global_transform * Vector3((uv.x - 0.5) * app.menu.screen_size.x, (0.5 - uv.y) * app.menu.screen_size.y, 0.0)
+	var hand: Vector3 = app.player.head.global_transform * Vector3(0.18, -0.3, -0.3)
+	var aim := Transform3D(Basis.looking_at(spot - hand), hand)
+	var ray: RayCast3D = app.player.pointer.get_node("RayCast")
+	app.player.right.global_transform = aim * (app.player.right.global_transform.affine_inverse() * ray.global_transform).affine_inverse()
+	ray.force_raycast_update()
+	await t._frames(2)
+	return px
+
+
+func _pull_laser_trigger() -> void:
+	var pointer: XRToolsFunctionPointer = t.app.player.pointer
+	pointer._button_pressed()
+	await t._frames(2)
+	pointer._button_released()
+	await t._frames(3)
+
+
+func _height_tracks_menu() -> void:
+	var app: Node = t.app
+	app.settings.floor_measured = 0.0
+	app.settings.reset("floor")
+	app.settings.reset("floor_fine")
+	app._apply_settings()
+	await t._frames(20)
+	app._place_menu(app.player.head.global_transform)
+	await t._frames(3)
+
+	var ray: RayCast3D = app.player.pointer.get_node("RayCast")
+	var menu_body: Node = app.menu.get_node("StaticBody3D")
+	var start_player_y: float = app.player.global_position.y
+	var start_menu_y: float = app.menu.global_position.y
+
+	# Aim the right controller's 3D laser ONCE at the "My height" down arrow ('>'), then spam 6 clicks (-60 cm)
+	# mid-fall without ever re-aiming the hand in local tracking space.
+	var down_px := await _aim_laser_at_arrow("floor", 1)
+	for _i in 6:
+		await _pull_laser_trigger()
+	await t._frames(35)
+	var player_drop: float = app.player.global_position.y - start_player_y
+	var menu_drop: float = app.menu.global_position.y - start_menu_y
+	var hit_down_px: Vector2 = menu_body.call("global_to_viewport", ray.get_collision_point()) if ray.is_colliding() else Vector2(-999, -999)
+	t.check("spamming My height down 6 times with a stationary hand clicks every step to -60 cm (got %s)" % [app.settings.shown("floor")],
+			is_equal_approx(float(app.settings.value("floor")), -0.6))
+	t.check("the open menu tracks the player's %.2f m height drop 1:1 (menu moved %.2f m, laser drift %.2f px)" % [player_drop, menu_drop, hit_down_px.distance_to(down_px)],
+			absf(player_drop + 0.6) < 0.03 and absf(menu_drop - player_drop) < 0.002 and hit_down_px.distance_to(down_px) < 1.5)
+
+	# Aim ONCE at the "My height" up arrow ('<'), then spam 6 clicks (+60 cm) back up to As tracked without re-aiming.
+	var up_px := await _aim_laser_at_arrow("floor", -1)
+	for _i in 6:
+		await _pull_laser_trigger()
+	await t._frames(25)
+	var hit_up_px: Vector2 = menu_body.call("global_to_viewport", ray.get_collision_point()) if ray.is_colliding() else Vector2(-999, -999)
+	t.check("spamming My height back up 6 times returns to As tracked with the laser still on the arrow (drift %.2f px)" % hit_up_px.distance_to(up_px),
+			is_zero_approx(float(app.settings.value("floor"))) and absf((app.menu.global_position.y - start_menu_y) - (app.player.global_position.y - start_player_y)) < 0.002 and hit_up_px.distance_to(up_px) < 1.5)
+
+	# Fine tune arrows track height the same way.
+	var fine_up_px := await _aim_laser_at_arrow("floor_fine", -1)
+	for _i in 4:
+		await _pull_laser_trigger()
+	await t._frames(15)
+	var hit_fine_px: Vector2 = menu_body.call("global_to_viewport", ray.get_collision_point()) if ray.is_colliding() else Vector2(-999, -999)
+	t.check("spamming Fine tune up 4 times steps to +4 cm without laser drift (%.2f px)" % hit_fine_px.distance_to(fine_up_px),
+			is_equal_approx(float(app.settings.value("floor_fine")), 0.04) and hit_fine_px.distance_to(fine_up_px) < 1.5)
+	await _aim_laser_at_arrow("floor_fine", 1)
+	for _i in 4:
+		await _pull_laser_trigger()
+	await t._frames(15)
+	t.check("spamming Fine tune back down 4 times returns to 0", is_zero_approx(float(app.settings.value("floor_fine"))))
 	app.settings.save()
 
 

@@ -166,7 +166,10 @@ func apply(settings: Settings, ink_width: float) -> void:
 	turner.smooth_turn_speed = deg_to_rad(float(settings.value("turn_speed")))
 	# XR Tools' height offset shortens (or lengthens) the body and moves your eyes with it, so what you
 	# see and what you bump into agree.
-	body.player_height_offset = settings.height_offset()
+	var next_offset := settings.height_offset()
+	if seated:
+		_stand_height += next_offset - body.player_height_offset
+	body.player_height_offset = next_offset
 	hand_ink.set_shader_parameter("ink", ink_width * HAND_INK_SCALE)
 
 

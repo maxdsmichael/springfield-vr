@@ -8,7 +8,8 @@
 # with the right hand, pull the trigger), hold Y for one second to go back to the start.
 extends Node3D
 
-const RESET_HOLD := 1.0   # seconds Y must be held, so a stray press doesn't send you back
+const RESET_HOLD := 1.0          # seconds Y must be held, so a stray press doesn't send you back
+const HEIGHT_TRACK_SECONDS := 2.0 # seconds the open menu rides up or down with you after a height step
 
 var settings := Settings.new()
 var house := House.new()
@@ -19,6 +20,8 @@ var menu: XRToolsViewport2DIn3D
 var panel: Control        # the menu.tscn instance inside `menu`
 var _reset_held := 0.0
 var _menu_was_down := false
+var _menu_player_y := 0.0
+var _height_track_left := 0.0
 var _slowest_frame := 0.0
 var _env: Environment
 var _xr_metrics: Object
@@ -31,6 +34,7 @@ var hands: Array[XRController3D]:
 
 
 func _ready() -> void:
+	process_physics_priority = 1   # after XRToolsPlayerBody moves XROrigin3D, so the open menu follows height steps in the same tick
 	var xr := XRServer.find_interface("OpenXR")
 	if xr and xr.is_initialized():
 		get_viewport().use_xr = true
@@ -57,6 +61,7 @@ func _ready() -> void:
 	_apply_settings()
 	player.floor_found.connect(func(message: String):
 		panel.say(message)
+		_height_track_left = HEIGHT_TRACK_SECONDS
 		_apply_settings()
 		settings.save())
 	# Head tracking isn't live on the first frames, so place the player now and again a second later.
@@ -196,6 +201,8 @@ func _shot_sit(near: Vector3) -> void:
 
 func _spawn() -> void:
 	player.spawn(house.spawn_at, house.spawn_yaw)
+	_height_track_left = 0.0
+	_menu_player_y = player.global_position.y
 
 
 # Mostly ambient light so colours stay flat, and a weak sun so walls differ slightly in shade.
@@ -261,6 +268,8 @@ func _build_menu() -> void:
 	panel.setup(Settings.OPTIONS)
 	panel.changed.connect(func(key: String, by: int):
 		settings.step(key, by)
+		if key == "floor" or key == "floor_fine":
+			_height_track_left = HEIGHT_TRACK_SECONDS
 		if key == "doors":   # only when this one changes: other settings leave the doors where they are
 			doorways.set_all(settings.value("doors") == "open")
 			panel.say("Opening every door in the house. Locked ones are unlocked." if settings.value("doors") == "open" else "Shutting every door in the house.")
@@ -296,6 +305,27 @@ func _place_menu(eye: Transform3D) -> void:
 	var ahead := Vector3(-eye.basis.z.x, 0, -eye.basis.z.z).normalized()
 	menu.global_position = eye.origin + ahead - Vector3(0, 0.15, 0)
 	menu.look_at(eye.origin, Vector3.UP, true)
+	_menu_player_y = player.global_position.y
+
+
+func _physics_process(dt: float) -> void:
+	var now_y := player.global_position.y
+	var dy := now_y - _menu_player_y
+	_menu_player_y = now_y
+	if _height_track_left <= 0.0:
+		return
+	_height_track_left = maxf(_height_track_left - dt, 0.0)
+	if menu and menu.visible and absf(dy) > 0.00001:
+		menu.global_position.y += dy
+		var body_node := menu.get_node_or_null("StaticBody3D") as CollisionObject3D
+		if body_node:
+			body_node.force_update_transform()
+		if player.pointer and player.pointer.enabled:
+			if player.pointer.last_target == body_node:
+				player.pointer.last_collided_at.y += dy
+			var ray := player.pointer.get_node_or_null("RayCast") as RayCast3D
+			if ray:
+				ray.force_raycast_update()
 
 
 func _process(dt: float) -> void:
