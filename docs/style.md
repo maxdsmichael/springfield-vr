@@ -33,7 +33,13 @@ Sampled from a season 1 to 5 frame of the room (the punching bag in front of the
 |---|---|---|---|
 | Walls | `#E889B8` | `#C5749C` | a little more violet than the house's pink |
 | Skirting | `#CE748F` | `#AF6279` | |
-| Carpet | `#077240` | `#066136` | green, not the house's teal |
+| Carpet | `#2F8C74` | | the house's teal, with a noughts-and-crosses pattern: a navy grid `#1F3A6B`, pink crosses `#E889B8`, purple noughts `#8E63B8`. Picked, not sampled. It was green, `#077240`, before the room became the TV den |
+| Built-in cupboards | `#C77BD0`, knobs and kick `#8E63B8` | | lilac and purple, as the upstairs chest of drawers. Picked |
+| Armchair | `#4FA35A` | | green. Picked |
+| Beanbag | `#D9502B` | | red-orange. Picked |
+| TV table | `#E0672B` | | orange. Picked |
+| Curtains | `#CE748F` | | the skirting's pink |
+| Window seat cushion | `#579121` | | the toy box base's green |
 | Ceiling | `#F2BED8` | | a lighter step of the walls |
 | Punching bag | `#94CAB7` | `#7DAB9B` | pale grey-green |
 | Its rope and straps | `#8C221E` | `#771D19` | dark red |

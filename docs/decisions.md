@@ -7,10 +7,10 @@ Choices the project has made, one line each, newest at the bottom of each sectio
 - D1. **Specs are the source of truth.** Each room is one spec file. Scripts rebuild it; nobody hand-edits generated output.
 - D2. **New shell, game props.** Walls, floors, openings and trim are built fresh at real human sizes. Furniture and objects come from the game, each resized on its own.
 - D3. **A sheet before a room.** A room is designed in a one-page sheet (size, openings, layout, props, interactions, references) before it's built.
-- D4. **Regression checks on every build:** real-world size ranges per room, and fixed-camera shots compared with the approved set. Shots are clay renders with no game textures, so they can be committed.
+- D4. **Regression checks on every build:** real-world size ranges per room, and fixed-camera shots compared with the approved set. Shots are clay renders with no game textures, so they can be committed. (A floor's own picture, drawn by one of our scripts, does show: the rumpus room's carpet, 2026-12-10.)
 - D5. **Every prop is its own named object with a tag** (fixed, opens, grabbable) from the start, even before it does anything.
 - D6. **Layout canon:** Josh Weinstein's staff floor plan for which rooms go where. Sizes come from real-world references, since that plan isn't to scale.
-- D7. **First complete house:** every room on that plan on both floors, including the rumpus room (the classic pink version) and the kitchen hallway, plus the garage, the basement (stairs at the end of the kitchen hallway) and a downstairs half bath.
+- D7. **First complete house:** every room on that plan on both floors, including the rumpus room (the TV den, the version the show draws most, with the punching bag kept in a corner; 2026-12-10, replacing "the classic pink version") and the kitchen hallway, plus the garage, the basement (stairs at the end of the kitchen hallway) and a downstairs half bath.
 - D8. **Order:** the house, then the back and front yards, then the rest of Springfield.
 - D9. **Ideas before PRs.** Rooms and easter eggs start as an issue and get a yes first. Accepted easter eggs are listed in their room's sheet, a few per room, each found by doing something ordinary.
 
