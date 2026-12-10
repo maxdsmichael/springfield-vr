@@ -1872,6 +1872,9 @@ def _build_split_mesh(prop: dict, piece: dict, origin: Vector, prop_size: Vector
             bmesh.ops.translate(b, vec=(p0 + p1) * 0.5, verts=res['verts'])
             for f in {f for v in res['verts'] for f in v.link_faces}:
                 f.material_index = 0
+        elif low == 'moving patio door':
+            ym = (lo_r.y + hi_r.y) * 0.5
+            _add_box(b, (lo_r.x, ym - 0.02, lo_r.z), (hi_r.x, ym + 0.02, hi_r.z), 0)
         else:
             _add_box(b, lo_r, hi_r, idx_b % 2)
 
@@ -1936,6 +1939,8 @@ def build_clean_prop(scene, prop: dict, spec: dict, report: dict, helpers: dict)
         if piece.get('remove'):
             continue
         part = _build_split_mesh(prop, piece, origin, size, flat_material)
+        if 'hole' in piece and 'hole' in helpers:
+            helpers['hole'](part, piece['hole'], origin)
         link_part(scene, ob, piece, prop, part)
 
     whole = [v.co.copy() for v in me.vertices]

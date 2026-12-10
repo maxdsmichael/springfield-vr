@@ -37,6 +37,7 @@ var turner: XRToolsMovementTurn
 var pointer: XRToolsFunctionPointer
 var hand_ink: ShaderMaterial
 var hand_skins := {}          # XRController3D -> ShaderMaterial (hand_skin.gdshader)
+var hand_shadows := {}        # XRController3D -> HandShadow proximity contact shadow decal
 var hand_singe := {}          # XRController3D -> 0..1 charcoal soot level
 var _hand_heat := {}          # XRController3D -> seconds spent in a flame before singeing starts
 var _hand_in_flame := {}      # XRController3D -> true on any physics step where a flame heated this hand
@@ -135,6 +136,10 @@ func build(ink: ShaderMaterial) -> void:
 		if index >= 0:
 			_surface_knocks[c].finger = solid.get_node_or_null(NodePath(solid.hand_skeleton.get_bone_name(index)))
 		Hands.add_pusher(solid, solid.hand_skeleton)
+		var shadow := HandShadow.new()
+		shadow.name = "HandShadow_%s" % Hands.side(c)
+		add_child(shadow)
+		hand_shadows[c] = shadow
 
 
 # `over_all`: drawn over everything, as the panel is. Otherwise the room hides it where it is behind a
@@ -374,6 +379,14 @@ func _physics_process(dt: float) -> void:
 			knocks.reset()
 		_feel_hinges(space, seen)
 		_step_hand_singe(c, seen, dt)
+		var shadow: HandShadow = hand_shadows.get(c)
+		if shadow != null:
+			if seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE and (c.get_has_tracking_data() or c.position.length_squared() > 0.0001):
+				var held = grabber.holding.get(c) if grabber != null else null
+				var held_body: CollisionObject3D = held.body if held is Carried else null
+				shadow.update_for_hand(space, c, seen, held_body)
+			else:
+				shadow.clear()
 	if seated:
 		_seated_step(dt)
 		return

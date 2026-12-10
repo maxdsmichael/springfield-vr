@@ -25,6 +25,7 @@ var spawn_yaw := 0.0
 var time_of_day := "day"
 var solar_hour := 13.2
 var sky_shader: Shader
+var window_glass_shader: Shader
 var sky_materials: Array[ShaderMaterial] = []
 var _cycle_accum := 0.0
 var _last_paint_hour := -99.0
@@ -55,6 +56,7 @@ func _init() -> void:
 	line_material = ShaderMaterial.new()
 	line_material.shader = load("res://shaders/line.gdshader")
 	sky_shader = load("res://shaders/sky_cel.gdshader")
+	window_glass_shader = load("res://shaders/window_glass.gdshader")
 
 
 # `app` is main.gd: behaviours read the player's hands and head from it.
@@ -94,8 +96,10 @@ func _finalize_house(app: Node, layout: Dictionary, gym: bool) -> void:
 		_step_down(layout)
 		_no_skies_in_yards(layout)
 	_apply_user_pictures()
+	_setup_window_panes(layout)
 	_auto_ink_subtree(self)
 	_suppress_transparent_ink(self)
+	_apply_distance_lod()
 	if not _tree_hooked and is_inside_tree():
 		get_tree().node_added.connect(_on_tree_node_added)
 		_tree_hooked = true
@@ -116,7 +120,7 @@ func _prewarm_shaders() -> void:
 	rig.position = spawn_at + Vector3(0.0, 1.55, 0.0) - Vector3(sin(spawn_yaw), 0.0, cos(spawn_yaw)) * 0.25
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.0002, 0.0002)
-	var codes: Array[String] = [Water.STREAKS, Water.SURFACE_SHADER, Water.PUDDLE_SHADER, Water.SHEET_SHADER, Fire.MARK_SHADER]
+	var codes: Array[String] = [Water.STREAKS, Water.SURFACE_SHADER, Water.PUDDLE_SHADER, Water.SHEET_SHADER, Fire.MARK_SHADER, HandShadow.SHADER_CODE]
 	var mirror_script: GDScript = load("res://behaviours/mirror.gd")
 	if mirror_script != null:
 		codes.append(mirror_script.REFLECT_SHADER)
@@ -130,6 +134,8 @@ func _prewarm_shaders() -> void:
 		shaders.append(load("res://shaders/fireball.gdshader"))
 	if ResourceLoader.exists("res://shaders/concrete_slab.gdshader"):
 		shaders.append(load("res://shaders/concrete_slab.gdshader"))
+	if window_glass_shader != null:
+		shaders.append(window_glass_shader)
 	for sh: Shader in shaders:
 		if sh == null:
 			continue
@@ -723,6 +729,291 @@ func _step_down(layout: Dictionary) -> void:
 	for b: Array in boxes:   # Godot's low and high corners: [x, floor, z]
 		if b[0][1] < -0.05 and b[0][1] > -1.0:
 			_wells.append(Rect2(Vector2(b[0][0], b[0][2]), Vector2(b[1][0] - b[0][0], b[1][2] - b[0][2])))
+
+
+# Attaches universal Simpsons cartoon glass streaks + 3D Stereoscopic Interior Mapping quads to every
+# window opening across every building, plus cartoon glass streaks on unbacked exterior facade windows.
+func _setup_window_panes(layout: Dictionary) -> void:
+	if window_glass_shader == null:
+		return
+	var img_cache := {}
+	var rooms_layout: Dictionary = layout.get("rooms", {})
+	var streak_idx := 0
+	for child in get_children():
+		if not (child is Node3D) or child == _solids or child == view or child == walls or child in behaviours:
+			continue
+		var room_node := child as Node3D
+		var rname := String(room_node.name)
+		if rname.begins_with("Ink ") or rname == "ShaderWarmup":
+			continue
+		if _yards.has(rname):
+			var yard_mid := room_node.global_position
+			if rooms_layout.has(rname):
+				var yb: Array = rooms_layout[rname]
+				yard_mid = (Vector3(yb[0][0], yb[0][1], yb[0][2]) + Vector3(yb[1][0], yb[1][1], yb[1][2])) * 0.5
+			for gmi: MeshInstance3D in room_node.find_children("glass *", "MeshInstance3D", true, false):
+				if gmi.mesh == null or extras(gmi).get("kind", "") != "sky":
+					continue
+				var wb := gmi.global_transform * gmi.mesh.get_aabb()
+				var g_axis := 0 if wb.size.x < wb.size.z else 2
+				var g_pw := wb.size.z if g_axis == 0 else wb.size.x
+				var g_ph := wb.size.y
+				var g_sign := 1.0 if yard_mid[g_axis] >= wb.get_center()[g_axis] else -1.0
+				var g_out := Vector3(g_sign, 0.0, 0.0) if g_axis == 0 else Vector3(0.0, 0.0, g_sign)
+				var g_surf := MeshInstance3D.new()
+				g_surf.name = "pane_surface"
+				g_surf.set_meta("no_ink", true)
+				var g_qm := QuadMesh.new()
+				g_qm.size = Vector2(g_pw, g_ph)
+				g_surf.mesh = g_qm
+				var g_sm := ShaderMaterial.new()
+				g_sm.shader = window_glass_shader
+				g_sm.set_shader_parameter("pane_size", Vector2(g_pw, g_ph))
+				g_sm.set_shader_parameter("pane_center", wb.get_center())
+				g_sm.set_shader_parameter("pane_outward", g_out)
+				g_sm.set_shader_parameter("draw_streaks", 1.0)
+				g_sm.set_shader_parameter("streak_seed", float(streak_idx) * 1.37)
+				g_sm.set_shader_parameter("has_interior", 0.0)
+				g_surf.material_override = g_sm
+				room_node.add_child(g_surf)
+				g_surf.global_transform = Transform3D(Basis.looking_at(-g_out, Vector3.UP), wb.get_center() + g_out * 0.012)
+				streak_idx += 1
+			continue
+
+		# Indoor room: gather room AABB, shell palette colours, and top 4 hero furniture silhouette blocks.
+		var pane_nodes: Array[Node3D] = []
+		for n: Node3D in room_node.find_children("*", "Node3D", true, false):
+			if not extras(n).get("pane", []).is_empty():
+				pane_nodes.append(n)
+		if pane_nodes.is_empty():
+			continue
+
+		var room_box := AABB()
+		var has_rbox := false
+		if rooms_layout.has(rname):
+			var rb: Array = rooms_layout[rname]
+			var p0 := Vector3(rb[0][0], rb[0][1], rb[0][2])
+			var p1 := Vector3(rb[1][0], rb[1][1], rb[1][2])
+			room_box = AABB(p0, p1 - p0)
+			has_rbox = true
+
+		var wall_col := Color("#E98FB0")
+		var skirt_col := Color("#C96A93")
+		var floor_col := Color("#2F8C74")
+		var ceil_col := Color("#F3B9CC")
+		var skirt_h := 0.10
+		var got_wall := false
+		var got_skirt := false
+		var got_floor := false
+		var got_ceil := false
+		var furn_candidates: Array = []
+
+		for mi: MeshInstance3D in room_node.find_children("*", "MeshInstance3D", true, false):
+			if mi.mesh == null or mi.material_override == ink_material or mi.material_override == line_material:
+				continue
+			var info := extras(mi)
+			var kind := String(info.get("kind", "prop"))
+			var wb := mi.global_transform * mi.mesh.get_aabb()
+			if not has_rbox and kind in ["wall", "floor", "ceiling"]:
+				room_box = wb if room_box.size == Vector3.ZERO else room_box.merge(wb)
+			var mlow := String(mi.name).to_lower()
+			var c := _sample_mesh_colour(mi, img_cache)
+			if kind == "wall" and not got_wall:
+				wall_col = c
+				got_wall = true
+			elif kind == "floor" and not got_floor and not mlow.begins_with("threshold"):
+				floor_col = c
+				got_floor = true
+			elif kind == "ceiling" and not got_ceil:
+				ceil_col = c
+				got_ceil = true
+			elif "skirting" in mlow and not got_skirt:
+				skirt_col = c
+				skirt_h = clampf(wb.size.y, 0.06, 0.22)
+				got_skirt = true
+			elif kind == "prop" and not bool(info.get("dome", false)) and not _all_surfaces_transparent(mi):
+				if "window" in mlow or "curtain" in mlow or "rug" in mlow or "carpet" in mlow or "outlet" in mlow or "switch" in mlow:
+					continue
+				var vol := wb.get_volume()
+				if vol >= 0.035 and maxf(wb.size.x, maxf(wb.size.y, wb.size.z)) >= 0.35:
+					furn_candidates.append({"box": wb, "vol": vol, "col": c})
+
+		if not got_skirt:
+			skirt_col = wall_col.darkened(0.16)
+		furn_candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.vol) > float(b.vol))
+		var furn_mins := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+		var furn_maxs := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+		var furn_cols := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+		var picked_centers: Array[Vector3] = []
+		var fcount := 0
+		for cand: Dictionary in furn_candidates:
+			if fcount >= 4:
+				break
+			var cb: AABB = cand.box
+			if room_box.size != Vector3.ZERO:
+				cb = cb.intersection(room_box)
+			if cb.get_volume() < 0.025:
+				continue
+			var cc := cb.get_center()
+			if picked_centers.any(func(pc: Vector3) -> bool: return pc.distance_to(cc) < 0.38):
+				continue
+			picked_centers.append(cc)
+			furn_mins[fcount] = cb.position
+			furn_maxs[fcount] = cb.end
+			var col_c: Color = cand.col
+			furn_cols[fcount] = Vector3(col_c.r, col_c.g, col_c.b)
+			fcount += 1
+
+		for pnode: Node3D in pane_nodes:
+			var pane: Array = extras(pnode).get("pane", [])
+			var psize := Vector3(float(pane[0]), float(pane[1]), float(pane[2]))
+			var axis := 0 if psize.x < psize.z else 2
+			var pw := psize.z if axis == 0 else psize.x
+			var ph := psize.y
+			var pcenter := pnode.global_position
+			var rmid := room_box.get_center() if room_box.size != Vector3.ZERO else room_node.global_position
+			var out_s := 1.0 if pcenter[axis] >= rmid[axis] else -1.0
+			var outward := Vector3(out_s, 0.0, 0.0) if axis == 0 else Vector3(0.0, 0.0, out_s)
+			var probe := AABB(pcenter - psize * 0.5, psize).grow(0.26)
+			var has_prop_streaks := false
+			for fmi: MeshInstance3D in room_node.find_children("*window frame*", "MeshInstance3D", true, false):
+				if fmi.mesh == null or not probe.intersects(fmi.global_transform * fmi.mesh.get_aabb()):
+					continue
+				for s in fmi.mesh.get_surface_count():
+					var fmat := fmi.get_surface_override_material(s) as BaseMaterial3D
+					if fmat == null:
+						fmat = fmi.mesh.surface_get_material(s) as BaseMaterial3D
+					if fmat != null and fmat.albedo_texture != null:
+						has_prop_streaks = true
+						break
+				if has_prop_streaks:
+					break
+
+			var surf := MeshInstance3D.new()
+			surf.name = "pane_surface"
+			surf.set_meta("no_ink", true)
+			surf.set_meta("window_pane", true)
+			var qm := QuadMesh.new()
+			qm.size = Vector2(pw, ph)
+			surf.mesh = qm
+			var sm := ShaderMaterial.new()
+			sm.shader = window_glass_shader
+			sm.set_shader_parameter("tint", Color.WHITE)
+			sm.set_shader_parameter("pane_size", Vector2(pw, ph))
+			sm.set_shader_parameter("pane_center", pcenter)
+			sm.set_shader_parameter("pane_outward", outward)
+			sm.set_shader_parameter("draw_streaks", 0.0 if has_prop_streaks else 1.0)
+			sm.set_shader_parameter("streak_seed", float(streak_idx) * 1.73)
+			sm.set_shader_parameter("has_interior", 1.0 if room_box.size != Vector3.ZERO else 0.0)
+			sm.set_shader_parameter("room_min", room_box.position)
+			sm.set_shader_parameter("room_max", room_box.end)
+			sm.set_shader_parameter("skirting_h", skirt_h)
+			sm.set_shader_parameter("wall_col", wall_col)
+			sm.set_shader_parameter("skirt_col", skirt_col)
+			sm.set_shader_parameter("floor_col", floor_col)
+			sm.set_shader_parameter("ceil_col", ceil_col)
+			sm.set_shader_parameter("furn_count", fcount)
+			sm.set_shader_parameter("furn_min", furn_mins)
+			sm.set_shader_parameter("furn_max", furn_maxs)
+			sm.set_shader_parameter("furn_col", furn_cols)
+			surf.material_override = sm
+			pnode.add_child(surf)
+			surf.global_transform = Transform3D(Basis.looking_at(-outward, Vector3.UP), pcenter)
+			streak_idx += 1
+
+
+static func _sample_mesh_colour(mi: MeshInstance3D, img_cache: Dictionary) -> Color:
+	if mi.mesh == null or mi.mesh.get_surface_count() == 0:
+		return Color(0.75, 0.72, 0.70)
+	var mat := mi.material_override as BaseMaterial3D
+	if mat == null:
+		mat = mi.get_surface_override_material(0) as BaseMaterial3D
+	if mat == null:
+		mat = mi.mesh.surface_get_material(0) as BaseMaterial3D
+	if mat == null:
+		return Color(0.75, 0.72, 0.70)
+	var base := mat.albedo_color
+	var tex := mat.albedo_texture
+	if tex == null:
+		return Color(base.r, base.g, base.b, 1.0)
+	var img: Image = img_cache.get(tex)
+	if img == null:
+		img = tex.get_image()
+		if img != null:
+			if img.is_compressed():
+				img.decompress()
+			img_cache[tex] = img
+	if img == null or img.is_empty():
+		return Color(base.r, base.g, base.b, 1.0)
+	if mi.mesh is ArrayMesh:
+		var arr := (mi.mesh as ArrayMesh).surface_get_arrays(0)
+		var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] if arr.size() > Mesh.ARRAY_TEX_UV and arr[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+		if not uvs.is_empty():
+			var acc := Color(0, 0, 0, 0)
+			var samples := mini(uvs.size(), 12)
+			var step := maxi(1, uvs.size() / samples)
+			var count := 0
+			var w := img.get_width()
+			var h := img.get_height()
+			for idx in range(0, uvs.size(), step):
+				if count >= samples:
+					break
+				var uv := uvs[idx]
+				var px := clampi(int(fposmod(uv.x, 1.0) * float(w)), 0, w - 1)
+				var py := clampi(int(fposmod(uv.y, 1.0) * float(h)), 0, h - 1)
+				var pc := img.get_pixel(px, py)
+				acc += pc
+				count += 1
+			if count > 0:
+				acc /= float(count)
+				return Color(acc.r * base.r, acc.g * base.g, acc.b * base.b, 1.0)
+	var mid := img.get_pixel(img.get_width() / 2, img.get_height() / 2)
+	return Color(mid.r * base.r, mid.g * base.g, mid.b * base.b, 1.0)
+
+
+# C++ hardware distance culling (GeometryInstance3D.visibility_range_end) for small interior clutter and
+# distant prop 3x outlines, so looking across multi-room arches or mid-distance windows sheds tiny clutter
+# and sub-pixel outline shimmer before draw calls are even submitted to GLES3.
+func _apply_distance_lod() -> void:
+	for child in get_children():
+		if not (child is Node3D) or child == _solids or child == view or child == walls or child in behaviours:
+			continue
+		var room_node := child as Node3D
+		var rname := String(room_node.name)
+		if rname.begins_with("Ink ") or rname == "ShaderWarmup" or _yards.has(rname):
+			continue
+		for mi: MeshInstance3D in room_node.find_children("*", "MeshInstance3D", true, false):
+			if mi.mesh == null or mi.material_override == ink_material or mi.material_override == line_material:
+				continue
+			if mi.get_meta("window_pane", false):
+				continue
+			var info := extras(mi)
+			var kind := String(info.get("kind", "prop"))
+			if kind in ["wall", "floor", "ceiling", "beyond", "trim", "sky"] or bool(info.get("dome", false)):
+				continue
+			if info.has("door") or info.has("portal_key"):
+				continue
+			var diag := mi.mesh.get_aabb().size.length()
+			if diag <= 0.001 or diag >= 1.15:
+				continue
+			var roams := _loose(info)
+			var mesh_end := 0.0
+			var outline_end := 0.0
+			if diag < 0.22:
+				mesh_end = 14.0 if roams else 7.5
+				outline_end = 5.5
+			elif diag < 0.55:
+				mesh_end = 16.0 if roams else 12.5
+				outline_end = 8.5
+			else:
+				mesh_end = 0.0
+				outline_end = 14.0
+			if mesh_end > 0.0:
+				mi.visibility_range_end = mesh_end
+			if outline_end > 0.0:
+				for sub in mi.get_children():
+					if sub is MeshInstance3D and (sub.material_override == ink_material or sub.material_override == line_material):
+						(sub as MeshInstance3D).visibility_range_end = outline_end
 
 
 # A window's sky panel stands just outside the house wall, so you can't see out past it. Where a yard

@@ -1544,12 +1544,93 @@ def door_ring(b, place, inner: list, outer: list, d0: float, d1: float, material
         b.faces.new(f).material_index = material
 
 
-def door_slab(b, place, outline: list, d0: float, d1: float, material: int) -> None:
-    """A solid shape with that outline (which must bulge outward everywhere), d0 to d1 thick: the leaf."""
+def darken_hex(hex_colour: str, factor: float = 0.87) -> str:
+    """Slightly deeper sRGB swatch for bevelled Colonial door moulding recesses."""
+    c = [max(0, min(255, round(int(hex_colour[i:i + 2], 16) * factor))) for i in (1, 3, 5)]
+    return '#%02X%02X%02X' % (c[0], c[1], c[2])
+
+
+def door_panels(a0: float, a1: float, height: float, round_top: bool) -> list[tuple[list, list]]:
+    """Recessed Colonial door panels in (along-wall, up) coordinates, keeping clear of the stile,
+    kick rail, and middle lock/knob rail (0.84..1.17 m). Returns [(outer_cw, inner_cw), ...]."""
+    l0, l1 = a0 + LINING + LEAF_GAP, a1 - LINING - LEAF_GAP
+    w_leaf = l1 - l0
+    stile, bevel = 0.115, 0.010
+    if w_leaf < 2 * (stile + bevel) + 0.14 or height < 1.55:
+        return []
+    mid = (a0 + a1) / 2
+    mullion_half = 0.032
+
+    def rect_pair(x0: float, x1: float, z0: float, z1: float) -> tuple[list, list]:
+        outer = [(x0, z0), (x0, z1), (x1, z1), (x1, z0)]
+        inner = [(x0 + bevel, z0 + bevel), (x0 + bevel, z1 - bevel), (x1 - bevel, z1 - bevel), (x1 - bevel, z0 + bevel)]
+        return (outer, inner)
+
+    panels: list[tuple[list, list]] = []
+    # Lower Colonial panel(s), safely below the 0.95 m doorknob.
+    z_lo0, z_lo1 = 0.20, 0.84
+    if w_leaf >= 0.70:
+        panels.append(rect_pair(l0 + stile, mid - mullion_half, z_lo0, z_lo1))
+        panels.append(rect_pair(mid + mullion_half, l1 - stile, z_lo0, z_lo1))
+    else:
+        panels.append(rect_pair(l0 + stile, l1 - stile, z_lo0, z_lo1))
+
+    # Upper Colonial panel(s), right at eye & knuckle knocking height (above the 1.10 m lock).
+    z_up0 = 1.17
+    if round_top:
+        spring = height - (a1 - a0) / 2
+        if spring > z_up0 + bevel + 0.08:
+            outer_up = door_outline(a0, a1, height, True, -LINING - LEAF_GAP - stile, z_up0)
+            inner_up = door_outline(a0, a1, height, True, -LINING - LEAF_GAP - stile - bevel, z_up0 + bevel)
+            panels.append((outer_up, inner_up))
+    else:
+        z_up1 = height - LINING - LEAF_GAP - 0.125
+        if z_up1 > z_up0 + 2 * bevel + 0.12:
+            if w_leaf >= 0.70:
+                panels.append(rect_pair(l0 + stile, mid - mullion_half, z_up0, z_up1))
+                panels.append(rect_pair(mid + mullion_half, l1 - stile, z_up0, z_up1))
+            else:
+                panels.append(rect_pair(l0 + stile, l1 - stile, z_up0, z_up1))
+    return panels
+
+
+def door_slab(b, place, outline: list, d0: float, d1: float, material: int,
+              panels: list | None = None, bevel_material: int | None = None) -> None:
+    """A solid shape with that outline (which must bulge outward everywhere), d0 to d1 thick: the leaf.
+    When `panels` is supplied, carves manifold bevelled Colonial recesses into both faces so bake_ink.py
+    bakes crisp cartoon moulding lines for VR stereo depth perception."""
     front = [b.verts.new(place(a, z, d0)) for a, z in outline]
     back = [b.verts.new(place(a, z, d1)) for a, z in outline]
-    for face in [front, back[::-1]] + [(front[k], back[k], back[k - 1], front[k - 1]) for k in range(len(outline))]:
-        b.faces.new(face).material_index = material
+    for k in range(len(outline)):
+        b.faces.new((front[k], back[k], back[k - 1], front[k - 1])).material_index = material
+    if not panels:
+        b.faces.new(front).material_index = material
+        b.faces.new(back[::-1]).material_index = material
+        return
+
+    bev_mat = material if bevel_material is None else bevel_material
+    recess = 0.008 if d1 > d0 else -0.008   # 8 mm inward on each face of the 40 mm leaf (~39 deg bevel > 30 deg CREASE)
+    for outer_vs, d_surf, d_in in ((front, d0, d0 + recess), (back, d1, d1 - recess)):
+        polylines = [[Vector((a, z, 0.0)) for a, z in reversed(outline)]]
+        flat_vs = list(reversed(outer_vs))
+        for p_out_cw, p_in_cw in panels:
+            out_ring = [b.verts.new(place(a, z, d_surf)) for a, z in p_out_cw]
+            in_ring = [b.verts.new(place(a, z, d_in)) for a, z in p_in_cw]
+            polylines.append([Vector((a, z, 0.0)) for a, z in p_out_cw])
+            flat_vs.extend(out_ring)
+            n_ring = len(out_ring)
+            for m in range(n_ring):
+                m2 = (m + 1) % n_ring
+                b.faces.new((out_ring[m], out_ring[m2], in_ring[m2], in_ring[m])).material_index = bev_mat
+            b.faces.new(in_ring).material_index = material
+        for i0, i1, i2 in tessellate_polygon(polylines):
+            va, vb, vc = flat_vs[i0], flat_vs[i1], flat_vs[i2]
+            if va is vb or vb is vc or vc is va:
+                continue
+            try:
+                b.faces.new((va, vb, vc)).material_index = material
+            except ValueError:
+                pass
 
 
 def door_mesh(name: str, b, origin: Vector, materials: list) -> bpy.types.Mesh:
@@ -1608,8 +1689,11 @@ def build_doors(scene, spec: dict, report: dict) -> None:
         back = LEAF if inward else -LEAF                  # how far into the doorway it reaches from there
         hinge_point = place(l0 if hinge_low else l1, FLOOR_GAP, face)
         b = bmesh.new()
-        door_slab(b, place, door_outline(a0, a1, height, round_top, -LINING - LEAF_GAP, FLOOR_GAP), face, face + back, 0)
-        leaf = link(scene, op['name'] + ' door', door_mesh(op['name'] + ' door', b, hinge_point, [M[d.get('colour', 'door')]]), hinge_point)
+        colour_key = d.get('colour', 'door')
+        bevel_mat = flat_material('door bevel ' + colour_key, darken_hex(spec['colours'][colour_key], 0.87))
+        door_slab(b, place, door_outline(a0, a1, height, round_top, -LINING - LEAF_GAP, FLOOR_GAP), face, face + back, 0,
+                  panels=door_panels(a0, a1, height, round_top), bevel_material=1)
+        leaf = link(scene, op['name'] + ' door', door_mesh(op['name'] + ' door', b, hinge_point, [M[colour_key], bevel_mat]), hinge_point)
         # It swings counter-clockwise about the hinge line seen from above when, from the hinge, the door
         # lies along `away` with the way it opens to the left of that; otherwise the line points down.
         away = w['a'] if hinge_low else -w['a']
@@ -2015,6 +2099,7 @@ def main() -> None:
         'join': join,
         'bounds': bounds,
         'show_clean_canvas': show_clean_canvas,
+        'hole': hole,
     }
     for prop in spec['props']:
         if clean and 'game' in prop['source']:
