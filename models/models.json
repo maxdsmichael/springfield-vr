@@ -101,7 +101,7 @@
     "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
     "licence": "CC0-1.0",
     "coloured": true,
-    "notes": "Yellow and red squeezable charcoal lighter fluid bottle with tapered white squirt spout, built by tools/blender/make_hero_models.py."
+    "notes": "Smooth pillowed yellow and crimson squeeze bottle with ergonomic waist, sculpted 3D cartoon flame emblem, side fluid-level sight strip, ribbed white screw cap and red-tipped squirt spout, built by tools/blender/make_hero_models.py."
   },
   "grill_lighter": {
     "file": "grill_lighter.glb",
@@ -110,7 +110,7 @@
     "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
     "licence": "CC0-1.0",
     "coloured": true,
-    "notes": "Red ergonomic clicker lighter with steel ignition wand, built by tools/blender/make_hero_models.py."
+    "notes": "Contoured cherry-red ergonomic wand lighter with swept D-shaped trigger guard, squeeze trigger, top latch switch, rear hang loop, amber fuel window and brushed steel wand with vented nozzle shroud, built by tools/blender/make_hero_models.py."
   },
   "saucepan": {
     "file": "saucepan.glb",
@@ -271,5 +271,95 @@
     "licence": "CC0-1.0",
     "coloured": true,
     "notes": "Wooden window frame, mullion bars, curtain rod with finials and two separate pleated yellow curtains, built by tools/blender/make_cleanroom_models.py."
+  },
+  "barbecue": {
+    "file": "barbecue.glb",
+    "title": "Crimson kettle charcoal barbecue grill and domed lid",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Hollow crimson-red hemispherical kettle grill with rolled chrome rim, wooden side handles, tripod steel legs, whitewall rear wheels, triangular wire rack, aluminum ash-catcher saucer and separate domed lid with daisy-wheel damper vent and wooden arch handle, built by tools/blender/make_hero_models.py."
+  },
+  "beanbag_chair": {
+    "file": "beanbag_chair.glb",
+    "title": "Plump burnt-orange beanbag lounge chair",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_rumpus_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Pear-shaped burnt-orange beanbag chair with sunken seat bowl, puffed horseshoe backrest, six-panel radial seam folds and top tuft button, built by tools/blender/make_rumpus_models.py."
+  },
+  "clown_bop_bag": {
+    "file": "clown_bop_bag.glb",
+    "title": "Weighted roly-poly inflatable carnival clown bop-bag",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_rumpus_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Clean-room weighted roly-poly clown punching bag with lime hemisphere base, lilac shirt, white gloved hands, blue bow tie, cheerful painted face, red bulb nose, teal side hair tufts and orange party cap, built by tools/blender/make_rumpus_models.py."
+  },
+  "portable_tv": {
+    "file": "portable_tv.glb",
+    "title": "1980s tabletop portable CRT television with coat-hanger antenna",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_rumpus_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Compact cool blue-grey portable CRT television with separate curved 4:3 screen, tuning and volume knobs, ON/OFF push buttons and crooked bent wire coat-hanger antenna, built by tools/blender/make_rumpus_models.py."
+  },
+  "rumpus_table": {
+    "file": "rumpus_table.glb",
+    "title": "Molded orange plastic rumpus play and TV table",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_rumpus_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Smooth rounded-corner molded orange plastic table with curved apron skirt and four splayed tapered legs, built by tools/blender/make_rumpus_models.py."
+  },
+  "reflex_bag": {
+    "file": "reflex_bag.glb",
+    "title": "Floor-standing spring-pole reflex punching speed-ball",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_rumpus_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Weighted round floor base with separate coiled steel spring, slender pole stem and crimson pear-shaped reflex punching ball, built by tools/blender/make_rumpus_models.py."
+  },
+  "toy_phone": {
+    "file": "toy_phone.glb",
+    "title": "Bubblegum-pink retro desk and floor telephone",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_rumpus_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Rounded trapezoid pink telephone with chrome cradle plungers, separate sloped mint-grey keypad faceplate and separate pink bone-shaped handset, built by tools/blender/make_rumpus_models.py."
+  },
+  "soda_can": {
+    "file": "soda_can.glb",
+    "title": "Crimson pop-top aluminum beverage can",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_rumpus_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Crimson-red and white-striped 355 ml aluminum beverage can with necked-in brushed-silver lid, scored aperture and 3D pull-ring tab, built by tools/blender/make_rumpus_models.py."
+  },
+  "smoke_detector": {
+    "file": "smoke_detector.glb",
+    "title": "Round cream-tan ceiling and wall smoke alarm",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_rumpus_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Domed round smoke alarm with radial vent slots, raised test push-button and red status LED, built by tools/blender/make_rumpus_models.py."
+  },
+  "wall_register": {
+    "file": "wall_register.glb",
+    "title": "Wide rectangular louvered HVAC wall return register",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_rumpus_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Wide pale-grey beveled steel return-air wall register grille with fourteen angled vertical louvers and dark duct backing, built by tools/blender/make_rumpus_models.py."
   }
 }
