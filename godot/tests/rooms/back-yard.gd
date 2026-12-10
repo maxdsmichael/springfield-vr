@@ -83,13 +83,29 @@ func _patio_door_and_kitchen_window_sky(t: Node) -> void:
 	t.check("from the kitchen sink, looking out the window draws the 3D back yard and distant sky dome",
 			view.drawn.has("room " + ROOM) and dome_vis)
 
-	# 4. Open the patio door and verify the TV room and back yard see each other through the doorway.
-	pdoor.set_angle(deg_to_rad(80.0))
+	# 4. Open the patio door, verify visibility AND physically walk the player out through the patio doorway onto the patio.
+	pdoor.set_angle(deg_to_rad(88.0))
 	camera.look_at_from_position(Vector3(3.45, 1.6, -3.6), Vector3(3.45, 1.4, -7.5))
 	await t._frames(3)
 	t.check("opening the patio door draws the back yard from the TV room", view.drawn.has("room " + ROOM))
 	t.app.head.make_current()
 	camera.queue_free()
+
+	var p_stick: XRToolsMovementProvider = t.Stick.new()
+	t.app.player.body._movement_providers.append(p_stick)
+	t.app.player.spawn(Vector3(3.45, 0.0, -3.8), 0.0)
+	p_stick.push = Vector2(0, 1.5)
+	for _step in 120:
+		await t.get_tree().physics_frame
+		if t.app.player.body.global_position.z < -5.35:
+			break
+	var out_feet: Vector3 = t.app.player.body.global_position
+	p_stick.push = Vector2.ZERO
+	t.app.player.body._movement_providers.erase(p_stick)
+	p_stick.free()
+	t.check("with the patio door open, the player walks straight out of the TV room onto the back patio without hitting an invisible doorframe box (%s)" % out_feet,
+			out_feet.z < -5.35)
+
 	pdoor.tidy()
 	await t._frames(3)
 

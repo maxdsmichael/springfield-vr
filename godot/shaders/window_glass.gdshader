@@ -20,8 +20,8 @@ uniform vec3 pane_outward = vec3(0.0, 0.0, 1.0);                      // unit no
 uniform float draw_streaks = 1.0;                                     // 0.0 if a game prop already supplies glass_whiteline
 uniform float streak_seed = 0.0;                                      // subtle per-window hand-drawn variation
 uniform float has_interior = 0.0;                                     // 1.0 when backed by a 3D room box
-uniform float fade_start = 6.2;                                       // metres where 3D interior mapping begins cross-fading in
-uniform float fade_end = 8.3;                                         // metres where 3D interior mapping reaches 100% (RoomView culls at 8.5 m)
+uniform float fade_start = 5.0;                                       // metres where 3D interior mapping begins cross-fading in
+uniform float fade_end = 6.6;                                         // metres where 3D interior mapping reaches 100% (RoomView culls at 6.8 m)
 
 uniform vec3 room_min = vec3(-2.0, 0.0, -4.0);
 uniform vec3 room_max = vec3(2.0, 2.44, 0.0);
@@ -199,9 +199,11 @@ void fragment() {
 	float interior_a = 0.0;
 	if (has_interior > 0.5 && out_side > 0.04) {
 		float dist_fade = smoothstep(fade_start, fade_end, cam_dist);
-		// Steep sidewalk grazing angles (> 4.5 m away, < ~13 deg to facade) also transition smoothly.
-		float graze_fade = smoothstep(4.2, 5.6, cam_dist) * (1.0 - smoothstep(0.14, 0.26, cos_inc));
-		interior_a = clamp(max(dist_fade, graze_fade), 0.0, 1.0);
+		// Steep sidewalk grazing angles (> 3.8 m away) and high 2nd-storey windows viewed from ground level transition smoothly.
+		float graze_fade = smoothstep(3.8, 4.9, cam_dist) * (1.0 - smoothstep(0.16, 0.28, cos_inc));
+		float sill_y = pane_center.y - pane_size.y * 0.5;
+		float high_fade = smoothstep(0.90, 1.36, sill_y - cam.y);
+		interior_a = clamp(max(max(dist_fade, graze_fade), high_fade), 0.0, 1.0);
 	}
 
 	// Subtle cool-glass tint + sash perimeter depth vignette + grazing Fresnel sheen.

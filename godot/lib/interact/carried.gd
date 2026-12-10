@@ -434,6 +434,8 @@ func grip_at(hand: Transform3D) -> Transform3D:
 
 
 func tidy() -> void:
+	if not broken and holder == null and second_holder == null and body.freeze and seat == _seat_home and body.global_transform.is_equal_approx(_home):
+		return
 	if broken:   # whole again
 		broken = false
 		enabled = true

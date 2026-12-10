@@ -504,12 +504,6 @@ func _load_room(room: String, app: Node, layout: Dictionary = {}) -> void:
 		_add_collision(mi)
 	var shell := RoomOccluder.new(scene)
 	walls.shells[room] = shell
-	if get_viewport().use_xr:
-		var holes := RoomOccluder.openings(layout, room)
-		var occluder := shell.render_shape(holes)
-		if occluder:
-			scene.add_child(occluder)
-			get_viewport().use_occlusion_culling = true
 	var ink := _add_ink(scene, folder)
 	_add_lines(scene, folder, "")
 	var nodes := scene.find_children("*", "Node3D", true, false)
@@ -1575,9 +1569,11 @@ func _paint(room: Node3D, tint: Color, sky_colour := Color("#8FC9F0"), yard_tint
 
 func tidy() -> void:
 	view.tidy()
+	var glow_rooms: Array = _room_glows.keys()
 	_room_glows.clear()
-	_sky_flash = Color.BLACK
-	_push_sky_uniforms()
+	if _sky_flash != Color.BLACK:
+		_sky_flash = Color.BLACK
+		_push_sky_uniforms()
 	Fire.restore_all_scorched(get_tree())
 	if _clock_ahead != 0:   # the clocks go back to the real time
 		_clock_ahead = 0
@@ -1594,5 +1590,8 @@ func tidy() -> void:
 	for room: Node3D in _room_levels.keys():
 		if _room_levels[room] < 1.0:
 			light(room, true)
-		else:
+		elif room in glow_rooms:
+			_refresh_room_light(room)
+	for room in glow_rooms:
+		if room is Node3D and not _room_levels.has(room):
 			_refresh_room_light(room)

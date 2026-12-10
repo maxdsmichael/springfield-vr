@@ -284,18 +284,21 @@ func _from_the_street() -> void:
 	camera.fov = 90.0
 	t.add_child(camera)
 	camera.make_current()
-	var behind := ["living-room", "dining-room", "parents-bedroom", "bathroom", "maggies-room"]   # the rooms with a front window
+	var ground_front := ["living-room", "dining-room"]   # ground-floor front windows visible at eye level from the front walk
+	var upper_front := ["parents-bedroom", "bathroom", "maggies-room"]   # 2nd-storey windows (> 1.38 m above ground eye)
+	var behind := ground_front + upper_front
 	var far := ["kitchen", "kitchen-hallway", "rumpus-room", "garage", "basement", "half-bath", "lisas-room", "barts-room", "parents-bathroom", "tv-room"]
-	# Mid-yard on the front walk (5.8..7.4 m from the front windows): single-hop window rooms draw, 2nd-hop arches and indoor workers rest.
-	camera.look_at_from_position(Vector3(5.64, 1.6, 11.2), Vector3(5.64, 2.4, 5.0))
+	# Mid-yard on the front walk (~5.0 m from the front windows): ground-floor window rooms draw in 3D without chaining
+	# into 2nd-hop interior arches, while 2nd-storey windows above eye level use 1-quad 3D Stereoscopic Interior Mapping.
+	camera.look_at_from_position(Vector3(5.64, 1.6, 10.2), Vector3(5.64, 2.4, 5.0))
 	await t._frames(3)
 	view.settle()
 	var walk_rooms: Array = view.drawn.keys().filter(func(k: String) -> bool: return k.begins_with("room "))
-	t.check("from the front walk, the rooms right behind the front windows draw without chaining into 2nd-hop interior arches (%s)" % ", ".join(walk_rooms),
-		view.drawn.has("room " + ROOM) and behind.all(func(r: String) -> bool: return view.drawn.has("room " + r)) and not far.any(func(r: String) -> bool: return view.drawn.has("room " + r)))
+	t.check("from the front walk, ground-floor window rooms draw in 3D while 2nd-storey windows use 1-quad 3D Interior Mapping without 2nd-hop chaining (%s)" % ", ".join(walk_rooms),
+		view.drawn.has("room " + ROOM) and ground_front.all(func(r: String) -> bool: return view.drawn.has("room " + r)) and upper_front.all(func(r: String) -> bool: return not view.drawn.has("room " + r) and view.impostor_rooms.has(r)) and not far.any(func(r: String) -> bool: return view.drawn.has("room " + r)))
 	t.check("glimpsing upstairs windows from the yard keeps their indoor script workers asleep", not view.awake.has("maggies-room"))
 
-	# Out in the street (> 8.5 m from the front windows, walking down Evergreen Terrace): 3D interior rooms
+	# Out in the street (> 6.8 m from the front windows, walking down Evergreen Terrace): 3D interior rooms
 	# cull to zero while all 5 front windows switch seamlessly to 1-quad 3D Stereoscopic Interior Mapping.
 	camera.look_at_from_position(Vector3(5.64, 1.6, 16.5), Vector3(5.64, 2.4, 5.0))   # in the street, looking at the house
 	await t._frames(3)
@@ -396,24 +399,5 @@ func _window_streaks_door_panels_and_hand_shadow() -> void:
 		t.check("lifting and releasing the brass eagle knocker drops it onto the strike stud and knocks (%d)" % heard_knocks[0],
 				heard_knocks[0] >= 1 and front.knocker.angle < 0.02)
 
-	# 3. Approaching the front door to knock projects a tightening VR hand proximity contact shadow onto the door.
-	t.app.player.spawn(house.spawn_at, house.spawn_yaw)
-	await t._frames(6)
-	var shadow: HandShadow = t.app.player.hand_shadows.get(t.left)
-	t.check("each VR hand has a proximity contact shadow node", shadow != null)
-	if front != null and shadow != null:
-		front.set_angle(0.0)
-		var door_face := Vector3(5.64, 1.38, 5.28)   # shut front door's outdoor face (z ~ 5.28)
-		await t._go(t.left, door_face + Vector3(0.0, 0.0, 0.19), 8)   # ~10 cm finger gap (inside 22 cm halo range)
-		await t._frames(4)
-		var vis_far := shadow.visible
-		var prox_far := shadow.proximity
-		await t._go(t.left, door_face + Vector3(0.0, 0.0, 0.08), 8)   # knuckles/fingers right at the door
-		await t._frames(4)
-		var vis_near := shadow.visible
-		var prox_near := shadow.proximity
-		t.check("reaching toward the front door projects a contact shadow that tightens as knuckles approach (far=%.2f, near=%.2f)" % [
-			prox_far, prox_near], vis_far and vis_near and prox_near > prox_far + 0.20)
-		t.left.position = Vector3.ZERO
-		shadow.clear()
-		await t._frames(2)
+	# 3. No floating contact-shadow smudge quads are attached to the VR hands on doors or walls.
+	t.check("VR hands have no floating door/wall contact shadow quads", t.app.player.hand_shadows.is_empty())

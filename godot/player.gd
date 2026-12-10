@@ -147,10 +147,6 @@ func build(ink: ShaderMaterial, the_grabber: HandGrabber = null) -> void:
 		if index >= 0:
 			_surface_knocks[c].finger = solid.get_node_or_null(NodePath(solid.hand_skeleton.get_bone_name(index)))
 		Hands.add_pusher(solid, solid.hand_skeleton)
-		var shadow := HandShadow.new()
-		shadow.name = "HandShadow_%s" % Hands.side(c)
-		add_child(shadow)
-		hand_shadows[c] = shadow
 
 
 # `over_all`: drawn over everything, as the panel is. Otherwise the room hides it where it is behind a
@@ -390,14 +386,6 @@ func _physics_process(dt: float) -> void:
 			knocks.reset()
 		_feel_hinges(space, seen)
 		_step_hand_singe(c, seen, dt)
-		var shadow: HandShadow = hand_shadows.get(c)
-		if shadow != null:
-			if seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE and (c.get_has_tracking_data() or c.position.length_squared() > 0.0001):
-				var held = grabber.holding.get(c) if grabber != null else null
-				var held_body: CollisionObject3D = held.body if held is Carried else null
-				shadow.update_for_hand(space, c, seen, held_body)
-			else:
-				shadow.clear()
 	if seated:
 		_seated_step(dt)
 		return

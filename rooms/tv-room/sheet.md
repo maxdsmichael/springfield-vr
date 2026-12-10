@@ -12,7 +12,7 @@
 
 - **Room:** 4.2 m west to east by 4.6 m south to north, about 19 m², the size of a real family room.
 - **Ceiling:** 2.44 m.
-- **North wall (backyard side):** a window 1.7 m wide and 1.4 m tall, sill at 0.8 m, with the game's frame and yellow curtains. East of it, the patio door (closed until the backyard exists).
+- **North wall (backyard side):** a window 1.7 m wide and 1.4 m tall, sill at 0.8 m, with the game's frame and yellow curtains. East of it, the glazed wooden patio door (`solid: false` frame so only the hinged leaf stops the body when shut, swinging wide open into the TV room for unobstructed walking onto the backyard patio).
 - **East wall:** an arch to the kitchen, 1.2 m wide and 2.1 m tall, at its north end.
 - **South wall:** a wide arch to the living room, 1.8 m by 2.1 m, in the middle.
 - **West wall:** solid.

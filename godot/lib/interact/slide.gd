@@ -113,6 +113,8 @@ func set_offset(metres: float) -> void:
 
 
 func tidy() -> void:
+	if holder == null and not _open and absf(offset()) < 0.0005:
+		return
 	set_offset(0.0)
 
 

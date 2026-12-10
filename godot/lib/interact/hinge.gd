@@ -204,6 +204,8 @@ func set_angle(radians: float) -> void:
 
 
 func tidy() -> void:
+	if holder == null and not _open and absf(angle()) < 0.0005 and _balls.is_empty():
+		return
 	set_angle(0.0)
 
 

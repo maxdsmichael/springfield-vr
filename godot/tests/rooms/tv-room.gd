@@ -291,13 +291,14 @@ func _sit_holding(t: Node, tv: Node) -> void:
 		return
 	var player: Player = t.app.player
 	t.app.house.tidy()
+	player.spawn(Vector3(3.55, 0.0, -1.1), PI * 0.5)
 	await t._frames(5)
 	var hand: XRController3D = t.right
 	var at := remote.body.global_position
 	await t._go(hand, at + Vector3(0, 0.2, 0))
 	await t._go(hand, at + Vector3(0, 0.01, 0))
 	await t._grip(hand, true)
-	await t._go(hand, at + Vector3(0.2, 0.3, 0), 20)
+	await t._go(hand, at + Vector3(-0.35, 0.3, 0), 20)
 	await t._frames(10)
 	t.check("the remote is in one hand before you sit", remote.holder == hand)
 	var held := hand.global_transform.affine_inverse() * remote.body.global_position   # where it sits in the hand

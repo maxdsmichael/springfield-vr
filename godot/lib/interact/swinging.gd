@@ -128,6 +128,8 @@ func _physics_process(_dt: float) -> void:
 
 
 func tidy() -> void:
+	if holder == null and body.global_transform.is_equal_approx(_rest) and body.linear_velocity.length_squared() < 0.0001 and body.angular_velocity.length_squared() < 0.0001:
+		return
 	body.global_transform = _rest
 	body.linear_velocity = Vector3.ZERO
 	body.angular_velocity = Vector3.ZERO

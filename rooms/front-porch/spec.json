@@ -200,9 +200,6 @@
     "leaf": "#387C37",
     "leaf2": "#5EC44C",
     "stone": "#B5B0A4",
-    "flower yellow": "#FED90F",
-    "flower red": "#E0453A",
-    "flower purple": "#9B6ED8",
     "flanders wall": "#8FA668",
     "flanders roof": "#6B4438",
     "leaf light": "#529341",
@@ -1270,42 +1267,6 @@
       "colour": "soil"
     },
     {
-      "name": "flowerbed bloom west 1",
-      "surface": "grass",
-      "box": [
-        [1.05, 7.45, 0.6],
-        [1.22, 7.62, 0.72]
-      ],
-      "colour": "flower yellow"
-    },
-    {
-      "name": "flowerbed bloom west 2",
-      "surface": "grass",
-      "box": [
-        [1.65, 7.48, 0.6],
-        [1.82, 7.65, 0.73]
-      ],
-      "colour": "flower red"
-    },
-    {
-      "name": "flowerbed bloom west 3",
-      "surface": "grass",
-      "box": [
-        [2.35, 7.46, 0.6],
-        [2.52, 7.63, 0.72]
-      ],
-      "colour": "flower purple"
-    },
-    {
-      "name": "flowerbed bloom west 4",
-      "surface": "grass",
-      "box": [
-        [3.0, 7.48, 0.6],
-        [3.17, 7.65, 0.72]
-      ],
-      "colour": "flower yellow"
-    },
-    {
       "name": "flowerbed border east",
       "surface": "concrete",
       "box": [
@@ -1338,33 +1299,6 @@
         ]
       ],
       "colour": "soil"
-    },
-    {
-      "name": "flowerbed bloom east 1",
-      "surface": "grass",
-      "box": [
-        [7.95, 7.46, 0.62],
-        [8.12, 7.63, 0.74]
-      ],
-      "colour": "flower red"
-    },
-    {
-      "name": "flowerbed bloom east 2",
-      "surface": "grass",
-      "box": [
-        [8.62, 7.48, 0.62],
-        [8.79, 7.65, 0.75]
-      ],
-      "colour": "flower yellow"
-    },
-    {
-      "name": "flowerbed bloom east 3",
-      "surface": "grass",
-      "box": [
-        [9.28, 7.46, 0.62],
-        [9.45, 7.63, 0.74]
-      ],
-      "colour": "flower purple"
     },
     {
       "name": "stepping stone 1",

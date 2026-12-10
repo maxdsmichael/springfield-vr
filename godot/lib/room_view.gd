@@ -42,13 +42,14 @@ extends Node
 
 const NEAR := 0.25          # metres: a point this near a room counts as in it, so a head in a doorway is in both
 const BEHIND := 0.1         # metres: the view is worked out from this far behind the eye, so it covers both eyes
-const XR_TAN := Vector2(2.48, 2.05)   # the headset's view to each side and up and down, as tangents: 68 and 64 degrees, wider than a Quest 3 sees, for a head turning during the frame
+const XR_TAN := Vector2(1.88, 1.55)   # the headset's view to each side and up and down, as tangents: 62 and 57 degrees (124x114 deg, wider than Quest 3's 110x96 deg lenses for head turns)
 const ROOMS_DEEP := 8       # the most openings looked through, one behind another
 const SHUT := 0.02          # radians: a door nearer shut than this hides what is behind it
 const WALLS := 0.35         # metres: a room's outside walls stand this far out from its box, at most
 const EYES := 0.06          # metres: a window's opening counts this much bigger all round, for either eye (3 cm to the side) and a head moving during the frame
-const WINDOW_ARCH_DIST := 4.6  # metres: peering in close through an exterior window draws interior arches behind it (up to 2 hops)
-const WINDOW_CULL_DIST := 8.5  # metres: beyond this (once window_glass.gdshader reaches 100% 3D interior mapping at 8.3 m), the 3D room is culled
+const WINDOW_ARCH_DIST := 1.8  # metres: peering right up into an exterior window draws 1 interior arch hop behind it
+const WINDOW_CULL_DIST := 6.8  # metres: beyond this (once window_glass.gdshader reaches 100% 3D interior mapping at 6.6 m), the 3D room is culled
+const WINDOW_HIGH_SILL := 1.38 # metres: looking up from ground level at a 2nd-storey window (sill > 1.38 m above eye) uses 1-quad 3D interior mapping
 const HIDE_PER_FRAME := 200 # things put away each frame, at most, after they go out of view
 const HIDE_AFTER := 36      # frames (half a second) a thing stays drawn after it goes out of view: a head
                             # moving back and forth at the edge of a doorway costs nothing
@@ -65,7 +66,8 @@ var windows := []           # {room, corners: [8 points], axis: 0 x or 2 z, out:
                             #  across: the other two axes, low and high: the opening's corners along them}
 var drawn := {}             # what was drawn last frame: room name -> true for a whole room, and "door <i> <room>" for a doorway
 var awake := {}             # room name -> true while its things are working
-var impostor_rooms := {}    # room name -> true when in view through a distant window (> WINDOW_CULL_DIST) and rendered by 1-quad 3D interior mapping
+var impostor_rooms := {}    # room name -> true when in view through a distant/2nd-storey window and rendered by 1-quad 3D interior mapping
+var _yards := {}            # yard room name -> true
 var _of := {}               # room name -> indices of its portals
 var _windows_of := {}       # room name -> indices of its windows
 var _windows_into := {}     # yard name -> indices of the other rooms' windows that open on it: from the yard you see in through them
@@ -100,6 +102,8 @@ func begin(layout: Dictionary, main: Node) -> void:
 	app = main
 	if layout.is_empty() or not layout.has("rooms"):
 		return
+	for yard_name: String in layout.get("yards", {}):
+		_yards[yard_name] = true
 	for room: String in layout.rooms:
 		if not _scenes.has(room):
 			continue
@@ -387,6 +391,8 @@ func _look_through(room: String, view: Rect2, came: int, deep: int, to_view: Tra
 		if (p.door and absf(p.door.angle()) < SHUT) or (p.shutter and p.shutter.shut()):   # a shut door: only its doorway shows
 			_doorways["door %d %s" % [i, beyond]] = true
 			continue
+		if via_window and _yards.has(beyond):   # peering in through an exterior window never chains back out into another outdoor yard
+			continue
 		_seen[beyond] = true
 		if not via_window:
 			_seen_portal[beyond] = true
@@ -421,8 +427,10 @@ func _look_in(i: int, view: Rect2, to_view: Transform3D) -> void:
 	var dist := _eye.distance_to(nearest)
 	var center_dist := maxf(_eye.distance_to(window.center), 0.001)
 	var cos_inc := perp / center_dist
-	if dist > WINDOW_CULL_DIST or (dist > 5.7 and cos_inc < 0.14):
-		impostor_rooms[window.room] = true
+	var below_sill := wbox.position.y - _eye.y
+	if dist > WINDOW_CULL_DIST or below_sill > WINDOW_HIGH_SILL or (dist > 4.6 and cos_inc < 0.18):
+		if not _seen.has(window.room):
+			impostor_rooms[window.room] = true
 		return
 	_seen[window.room] = true
 	impostor_rooms.erase(window.room)
@@ -434,7 +442,7 @@ func _look_in(i: int, view: Rect2, to_view: Transform3D) -> void:
 	tried.append(through)
 	_explored[window.room] = tried
 	_explored["window %d" % i] = [view]   # the eye is out here already: no looking back out through it
-	_look_through(window.room, through, -1, maxi(1, ROOMS_DEEP - 2), to_view, true)
+	_look_through(window.room, through, -1, maxi(1, ROOMS_DEEP - 1), to_view, true)
 
 
 # Out through a window: the rooms whose outside walls are in this view, out beyond the window's wall,
@@ -586,8 +594,11 @@ func _put_away(most: int, wait := HIDE_AFTER) -> void:
 # Put away everything that nothing wants now, and rest every room that should, at once. The tests
 # use it, to count what is drawn and what rests.
 func settle() -> void:
-	_put_away(_to_hide.size(), 0)
 	var camera := get_viewport().get_camera_3d()
+	if on and camera:
+		look(camera)
+		_draw()
+	_put_away(_to_hide.size(), 0)
 	if on and camera:
 		_rest(camera, rooms.size())
 
