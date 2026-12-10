@@ -94,7 +94,10 @@ func _jacket(t: Node, jacket: String) -> void:
 	if rag == null:
 		return
 	var top: Vector3 = rag.soft.get_point_transform(rag._pins[rag._columns])
-	t.check("%s hangs from a peg at coat height (%.2f m)" % [jacket, top.y], top.y > 1.55 and top.y < 1.8)
+	var collar: Vector3 = rag.soft.get_point_transform(rag._pins[rag._columns + rag._columns / 2])
+	var shoulder: Vector3 = rag.soft.get_point_transform((rag._flap + mini(4, rag._rows - 1)) * rag._columns)
+	t.check("%s hangs from a peg at coat height (%.2f m), with sloped shoulders below its collar (%.2f -> %.2f m)" % [jacket, collar.y, top.y, shoulder.y],
+		top.y > 1.55 and collar.y > 1.675 and collar.y < 1.69 and collar.y - shoulder.y > 0.12)
 	var hem: Vector3 = rag.soft.get_point_transform(rag._foot)
 	t.check("and hangs clear of the floor (hem %.2f m up)" % hem.y, hem.y > 0.6)
 	await t._go(t.left, hem + Vector3(0.4, 0.1, 0), 30)

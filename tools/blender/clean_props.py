@@ -655,9 +655,9 @@ CLEAN_SIZES = {
     1.15
   ],
   "lisas-room/window frame and curtains": [
-    1.5,
+    1.66,
     0.14,
-    1.025
+    1.48
   ],
   "lisas-room/pony picture": [
     0.031,
@@ -1413,12 +1413,29 @@ def _build_parent_body(room_name: str, prop: dict, size: Vector, origin: Vector,
 
     # 11. Curtains, lamps, plant, musical/toy props
     if 'curtain' in low and low != 'shower curtain':
-        # Top curtain rod across the window span
-        _add_box(b, (-hx, -hy, sz - 0.05), (hx, hy, sz), 1)
+        # Top curtain rod / pelmet across the window span, plus 4-sided window trim & mullion when named 'window frame...'
+        _add_box(b, (-hx, -hy, sz - 0.06), (hx, hy, sz), 1)
+        if 'window frame' in low:
+            wall_side = prop.get('at', {}).get('flush')
+            win = next((o for o in spec.get('openings', []) if o.get('type') == 'window' and o.get('wall') == wall_side), None)
+            if win and wall_side in ('north', 'south'):
+                wx0 = win['from'] - origin.x
+                wx1 = win['from'] + win['width'] - origin.x
+                wz0 = win['sill'] - origin.z
+                wz1 = win['sill'] + win['height'] - origin.z
+                wy0 = hy - 0.035 if wall_side == 'north' else -hy
+                wy1 = hy if wall_side == 'north' else -hy + 0.035
+                bar = 0.04
+                _add_box(b, (wx0 - bar, wy0, wz0 - bar), (wx1 + bar, wy1, wz0 + 0.01), 4)
+                _add_box(b, (wx0 - bar, wy0, wz1 - 0.01), (wx1 + bar, wy1, min(wz1 + bar, sz - 0.06)), 4)
+                _add_box(b, (wx0 - bar, wy0, wz0), (wx0 + 0.01, wy1, wz1), 4)
+                _add_box(b, (wx1 - 0.01, wy0, wz0), (wx1 + bar, wy1, wz1), 4)
+                wmid = (wx0 + wx1) * 0.5
+                _add_box(b, (wmid - 0.016, wy0 + 0.005, wz0), (wmid + 0.016, wy1 - 0.005, wz1), 4)
         if not prop.get('split'):
-            w = min(0.32, hx * 0.35)
-            _add_box(b, (-hx, -hy, 0.0), (-hx + w, hy, sz - 0.05), 0)
-            _add_box(b, (hx - w, -hy, 0.0), (hx, hy, sz - 0.05), 0)
+            w = min(0.28, hx * 0.34)
+            _add_box(b, (-hx, -hy, 0.0), (-hx + w, hy, sz - 0.06), 0)
+            _add_box(b, (hx - w, -hy, 0.0), (hx, hy, sz - 0.06), 0)
         return _mesh_from_bmesh(name, b, mats)
 
     if 'lamp' in low and 'ceiling' not in low:

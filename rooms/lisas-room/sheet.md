@@ -42,7 +42,7 @@ The bed is in the north-east corner, its head against the window wall and its si
 | music stand | desk 1.15 m up | grabbable (metal, 2.2 kg) | game |
 | desk | 1.1 × 0.58, top 0.64 m up (a child's desk) | fixed | game (the vanity table, without its mirror) |
 | desk bench | 0.45 × 0.45, seat 0.40 m up | grabbable (wood, 5.5 kg) | game (the vanity's bench) |
-| window frame and curtains | 1.5 wide over the 1.2 m window | fixed | game |
+| window frame and curtains | 1.66 × 1.48 over the 1.2 × 1.2 m window, pelmet above the 2.10 m lintel | fixed | game |
 | rug | 1.25 × 1.9, a dusty rose | fixed, walked over | game, repainted |
 | pony picture, Bleeding Gums Murphy picture, Jazz Fest poster | 0.55, 0.42 and 0.6 wide | fixed | game |
 | light switch | 0.115 high, on the south wall west of the door | moves (`light_switch`) | game |

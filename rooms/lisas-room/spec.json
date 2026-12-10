@@ -85,7 +85,7 @@
 
     {"name": "window frame and curtains", "tag": "fixed", "cap": "#A69ADC",
      "source": {"game": [[[-2.5, 12.8, 4.5], [1.1, 13.6, 7.45]]]},
-     "fit": {"x": 1.5, "y": 0.14, "z": 1.025}, "at": {"x": 1.0, "flush": "north", "z": {"bottom": 0.85}}},
+     "fit": {"x": 1.66, "y": 0.14, "z": 1.48}, "at": {"x": 1.005, "flush": "north", "z": {"bottom": 0.75}}},
 
     {"name": "pony picture", "tag": "fixed",
      "source": {"game": [[[2.3, 8.6, 5.9], [2.45, 10.0, 7.0]]]},

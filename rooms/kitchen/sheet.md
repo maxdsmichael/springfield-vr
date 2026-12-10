@@ -13,7 +13,7 @@
 - **Room:** 4.4 m west to east by 4.6 m south to north, a common size for an eat-in kitchen, and the same depth as the TV room beside it.
 - **Ceiling:** 2.44 m.
 - **Walls, floor, skirting:** lavender walls, 0.3 m floor tiles in yellow and green.
-- **Openings:** the TV room arch on the west wall (3.3 m along, 1.2 m wide); the window over the sink on the north wall (1.32 m along, 1.2 m wide, sill at 1.05 m); the hallway arch on the east wall (0.25 m along, 1.0 m wide); the dining room arch on the south wall (2.9 m along, 1.2 m wide).
+- **Openings:** the TV room arch on the west wall (3.3 m along, 1.2 m wide); the window over the sink on the north wall (1.46 m along, 0.97 m wide, sill at 1.06 m); the hallway arch on the east wall (0.25 m along, 1.0 m wide); the dining room arch on the south wall (2.9 m along, 1.2 m wide).
 - **Where it sits in the house:** offset `[4.44, 0]`, east of the TV room.
 
 ## Layout
