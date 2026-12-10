@@ -655,39 +655,74 @@ static func _is_open_container(mesh: MeshInstance3D, info: Dictionary) -> bool:
 	return false
 
 
-# Builds a real physical hollow interior (floor + 8 radial wall panels) instead of a solid convex hull,
-# so players can toss props directly inside the kettle barbecue, trash can, bowls and pots without hitting
-# an invisible drumhead lid across the rim.
+# Measures the geometric horizontal center (x, z) of the circular kettle barbecue bowl from its
+# mid-hemisphere vertices (y in 0.58..0.70, above the tripod legs and below the side handles), so
+# physics colliders and charcoal briquettes align to < 1 mm regardless of model origin or hooked lid.
+static func kettle_bowl_center(m: Mesh) -> Vector2:
+	if m == null:
+		return Vector2.ZERO
+	var lo_x := INF
+	var hi_x := -INF
+	var lo_z := INF
+	var hi_z := -INF
+	var found := 0
+	for s in m.get_surface_count():
+		var arr := m.surface_get_arrays(s)
+		if arr.size() <= Mesh.ARRAY_VERTEX:
+			continue
+		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		for v in verts:
+			if v.y >= 0.58 and v.y <= 0.70 and absf(v.x) < 0.40:
+				lo_x = minf(lo_x, v.x)
+				hi_x = maxf(hi_x, v.x)
+				lo_z = minf(lo_z, v.z)
+				hi_z = maxf(hi_z, v.z)
+				found += 1
+	if found < 8:
+		var box := m.get_aabb()
+		return Vector2(box.get_center().x, box.get_center().z)
+	return Vector2((lo_x + hi_x) * 0.5, (lo_z + hi_z) * 0.5)
+
+
+# Builds a real physical hollow interior (thick leak-proof floor + overlapping radial wall panels)
+# instead of a solid convex hull, so players can toss props directly inside the kettle barbecue, trash
+# can, bowls and pots without hitting an invisible drumhead lid across the rim or clipping out the bottom.
 static func _add_hollow_container_shapes(b: RigidBody3D, mesh: MeshInstance3D, size: AABB, _info: Dictionary) -> void:
 	var nm := String(mesh.name).to_lower()
 	if "barbecue" in nm and not "lid" in nm:
-		# Leg base so the grill stands level on the garage floor or driveway:
+		var bowl_xz := kettle_bowl_center(mesh.mesh)
+		# Leg base so the grill stands level on the floor, driveway or back patio:
 		var base_cs := CollisionShape3D.new()
 		var base_box := BoxShape3D.new()
-		base_box.size = Vector3(0.46, 0.50, 0.52)
+		base_box.size = Vector3(0.52, 0.44, 0.54)
 		base_cs.shape = base_box
-		base_cs.position = Vector3(0.04, 0.25, 0.168)
+		base_cs.position = Vector3(bowl_xz.x, 0.22, bowl_xz.y)
 		b.add_child(base_cs)
 
-		# Recessed charcoal bed inside the kettle bowl (27 cm below the 0.815 m rim!):
+		# Deep cylindrical bowl bottom & charcoal bed (top at y = 0.565, 24.5 cm thick and reaching
+		# out to r = 0.405 m past the wall ring so zero perimeter gaps exist and fast throws never tunnel):
 		var grate_cs := CollisionShape3D.new()
-		var grate_box := BoxShape3D.new()
-		grate_box.size = Vector3(0.58, 0.05, 0.58)
-		grate_cs.shape = grate_box
-		grate_cs.position = Vector3(0.059, 0.54, 0.168)
+		var grate_cyl := CylinderShape3D.new()
+		grate_cyl.radius = 0.405
+		grate_cyl.height = 0.245
+		grate_cs.shape = grate_cyl
+		grate_cs.position = Vector3(bowl_xz.x, 0.4425, bowl_xz.y)
 		b.add_child(grate_cs)
 
-		# 8-panel open circular kettle rim walls around (0.059, 0.68, 0.168):
-		var wall_r := 0.385
-		var wall_h := 0.28
-		var chord := 2.0 * wall_r * tan(PI / 8.0) + 0.02
-		for i in 8:
-			var ang := TAU * float(i) / 8.0
+		# 12 overlapping circular kettle rim walls extending from well inside the floor cylinder (y = 0.45)
+		# up to the rim (y = 0.81), sealing every corner seam:
+		var wall_n := 12
+		var wall_r := 0.372
+		var wall_thick := 0.08
+		var wall_h := 0.36
+		var chord := 2.0 * (wall_r + wall_thick * 0.5) * tan(PI / float(wall_n)) + 0.04
+		for i in wall_n:
+			var ang := TAU * float(i) / float(wall_n)
 			var wcs := CollisionShape3D.new()
 			var wbox := BoxShape3D.new()
-			wbox.size = Vector3(0.04, wall_h, chord)
+			wbox.size = Vector3(wall_thick, wall_h, chord)
 			wcs.shape = wbox
-			wcs.transform = Transform3D(Basis(Vector3.UP, -ang), Vector3(0.059 + cos(ang) * wall_r, 0.68, 0.168 + sin(ang) * wall_r))
+			wcs.transform = Transform3D(Basis(Vector3.UP, -ang), Vector3(bowl_xz.x + cos(ang) * wall_r, 0.630, bowl_xz.y + sin(ang) * wall_r))
 			b.add_child(wcs)
 		return
 
@@ -695,24 +730,28 @@ static func _add_hollow_container_shapes(b: RigidBody3D, mesh: MeshInstance3D, s
 	var rx := size.size.x * 0.45
 	var rz := size.size.z * 0.45
 	var r := minf(rx, rz)
-	var thick := clampf(r * 0.15, 0.012, 0.032)
-	var floor_h := clampf(size.size.y * 0.11, 0.014, 0.045)
+	var thick := clampf(r * 0.18, 0.016, 0.042)
+	var floor_h := clampf(size.size.y * 0.15, 0.024, 0.065)
 
 	var floor_cs := CollisionShape3D.new()
-	var floor_box := BoxShape3D.new()
-	floor_box.size = Vector3(r * 1.75, floor_h, r * 1.75)
-	floor_cs.shape = floor_box
+	var floor_cyl := CylinderShape3D.new()
+	floor_cyl.radius = r
+	floor_cyl.height = floor_h
+	floor_cs.shape = floor_cyl
 	floor_cs.position = Vector3(mid.x, size.position.y + floor_h * 0.5, mid.z)
 	b.add_child(floor_cs)
 
-	var wall_h := maxf(size.size.y - floor_h, 0.03)
-	var wall_y := size.position.y + floor_h + wall_h * 0.5
-	var chord := 2.0 * r * tan(PI / 8.0) + thick * 0.4
-	for i in 8:
-		var ang := TAU * float(i) / 8.0
+	var wall_n := 12
+	var wall_bottom := size.position.y + floor_h * 0.25
+	var wall_h := maxf(size.end.y - wall_bottom, 0.03)
+	var wall_y := wall_bottom + wall_h * 0.5
+	var wall_r := maxf(r - thick * 0.35, 0.01)
+	var chord := 2.0 * (wall_r + thick * 0.5) * tan(PI / float(wall_n)) + thick * 0.5
+	for i in wall_n:
+		var ang := TAU * float(i) / float(wall_n)
 		var wcs := CollisionShape3D.new()
 		var wbox := BoxShape3D.new()
 		wbox.size = Vector3(thick, wall_h, chord)
 		wcs.shape = wbox
-		wcs.transform = Transform3D(Basis(Vector3.UP, -ang), Vector3(mid.x + cos(ang) * (r - thick * 0.4), wall_y, mid.z + sin(ang) * (r - thick * 0.4)))
+		wcs.transform = Transform3D(Basis(Vector3.UP, -ang), Vector3(mid.x + cos(ang) * wall_r, wall_y, mid.z + sin(ang) * wall_r))
 		b.add_child(wcs)

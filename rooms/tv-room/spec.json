@@ -16,6 +16,7 @@
   },
   "openings": [
     {"name": "window", "wall": "north", "type": "window", "from": 0.9, "width": 1.7, "sill": 0.8, "height": 1.4},
+    {"name": "patio", "wall": "north", "type": "square", "from": 2.95, "width": 1.0, "height": 2.03, "open": true},
     {"name": "kitchen arch", "wall": "east", "type": "arch", "from": 3.3, "width": 1.2, "height": 2.1, "open": true},
     {"name": "living room arch", "wall": "south", "type": "arch", "from": 1.0, "width": 1.8, "height": 2.1, "open": true}
   ],
@@ -55,7 +56,7 @@
      "source": {"game": [[[-9.05, -1.3, 1.8], [-8.85, 0.1, 3.0]]]},
      "fit": {"y": 0.9}, "at": {"y": 1.75, "flush": "east", "z": {"centre": 1.6}}},
 
-    {"name": "side table with lamp and phone", "tag": "opens",
+    {"name": "side table with lamp and phone", "tag": "opens", "cap": "#70386E",
      "source": {"game": [[[-9.98, 1.4, 0.0], [-8.98, 2.25, 2.0]]]},
      "fit": {"x": 0.5}, "at": {"y": 0.33, "flush": "east"},
      "behaviour": "phone",
@@ -71,14 +72,14 @@
        {"name": "rack magazine 1", "pieces": true, "loose": true, "material": "paper", "box": [[4.0365, 3.0477, 0.169], [4.0445, 3.0557, 0.177]]},
        {"name": "rack magazine 2", "pieces": true, "loose": true, "material": "paper", "box": [[4.0706, 3.0346, 0.1859], [4.0786, 3.0426, 0.1939]]},
        {"name": "rack magazine 3", "pieces": true, "loose": true, "material": "paper", "box": [[4.0053, 3.0578, 0.1526], [4.0133, 3.0658, 0.1606]]},
-       {"name": "rack magazine 4", "pieces": true, "loose": true, "material": "paper", "box": [[3.987, 3.0835, 0.1118], [3.995, 3.0915, 0.1198]]},
-       {"name": "rack magazine 5", "pieces": true, "loose": true, "material": "paper", "box": [[3.9793, 3.0468, 0.0954], [3.9873, 3.0548, 0.1034]]}]},
+       {"name": "rack magazine 4", "pieces": true, "loose": true, "material": "paper", "cap": "#A9C219", "box": [[3.987, 3.0835, 0.1118], [3.995, 3.0915, 0.1198]]},
+       {"name": "rack magazine 5", "pieces": true, "loose": true, "material": "paper", "cap": "#5A799A", "box": [[3.9793, 3.0468, 0.0954], [3.9873, 3.0548, 0.1034]]}]},
 
     {"name": "floor lamp", "surface": "metal", "tag": "fixed",
      "source": {"game": [[[-10.45, -3.25, 0.9], [-8.98, -2.2, 2.85]]]},
      "fit": {"z": 1.6}, "rot": 301, "at": {"x": 3.45, "y": 0.48}},
 
-    {"name": "stereo shelf", "tag": "fixed", "cap": "#7B3A8A", "behaviour": "record_player",
+    {"name": "stereo shelf", "tag": "fixed", "cap": "#70386E", "behaviour": "record_player",
      "note": "The record player is grown 15% so a real 30 cm record fits on it.",
      "source": {"game": [[[-15.23, 6.55, 0.0], [-12.87, 7.24, 1.62]]]},
      "fit": {"x": 1.4}, "at": {"x": 1.75, "y": 4.16},
@@ -112,8 +113,8 @@
          {"box": [[1.36, 3.98, 0.89], [1.88, 4.35, 0.99]], "swatch": [0.40, 0.34]},
          {"box": [[1.36, 3.98, 0.89], [1.88, 4.35, 0.99]], "swatch": [0.10, 0.38]},
          {"box": [[1.36, 3.98, 0.96], [1.88, 4.35, 1.0]]},
-         {"box": [[1.36, 4.00, 0.894], [1.394, 4.34, 0.985]]},
-         {"box": [[1.846, 4.00, 0.894], [1.88, 4.34, 0.985]]}]},
+         {"box": [[1.36, 3.98, 0.894], [1.394, 4.34, 0.985]]},
+         {"box": [[1.846, 3.98, 0.894], [1.88, 4.34, 0.985]]}]},
        {"name": "moving record button previous", "surface": "plastic", "pieces": true, "box": [[1.645, 3.975, 0.807], [1.677, 3.993, 0.839]], "button": {"push": [0, 1, 0], "travel": 0.006}},
        {"name": "moving record button play", "surface": "plastic", "pieces": true, "box": [[1.700, 3.975, 0.807], [1.732, 3.993, 0.839]], "button": {"push": [0, 1, 0], "travel": 0.006}},
        {"name": "moving record button stop", "surface": "plastic", "pieces": true, "box": [[1.756, 3.975, 0.807], [1.787, 3.993, 0.839]], "button": {"push": [0, 1, 0], "travel": 0.006}},
@@ -139,21 +140,32 @@
      "source": {"game": [[[-12.83, 6.55, 0.0], [-12.24, 7.24, 1.0]]]},
      "fit": {"z": 0.55}, "at": {"x": 2.68, "y": 4.25}},
 
-    {"name": "window frame and curtains", "tag": "opens", "cap": "#A69ADC",
+    {"name": "window frame and curtains", "tag": "opens",
      "source": {"game": [[[-16.15, 7.2, 1.0], [-11.95, 7.85, 3.35]]]},
      "fit": {"x": 2.5, "y": 0.14, "z": 1.68}, "at": {"x": 1.75, "flush": "north", "z": {"centre": 1.52}},
      "split": [
        {"name": "moving curtain west", "pieces": true, "cloth": "curtain", "box": [[0.58, 4.44, 0.67], [1.03, 4.5, 2.37]]},
        {"name": "moving curtain east", "pieces": true, "cloth": "curtain", "box": [[2.49, 4.44, 0.67], [2.94, 4.5, 2.37]]}]},
 
-    {"name": "patio door", "tag": "opens",
+    {"name": "patio door", "tag": "opens", "behaviour": "patio_door",
      "source": {"game": [[[-11.9, 7.25, -0.3], [-9.6, 7.85, 3.0]]]},
      "fit": {"x": 1.25, "y": 0.1, "z": 2.3}, "at": {"x": 3.45, "flush": "north", "z": {"bottom": -0.15}},
-     "note": "The game's doorknob is a flat disc. It is taken off, and a round knob on a neck added.",
-     "split": [{"name": "game doorknob", "remove": true, "pieces": true, "box": [[3.04, 4.49, 0.79], [3.15, 4.54, 0.92]]}],
+     "note": "The glazed back door out to the back yard patio: its opaque game glass is removed and replaced with see-through glass, its inner leaf swings into the TV room as a Door, and round brass knobs sit on both faces.",
+     "split": [
+       {"name": "game doorknob", "remove": true, "pieces": true, "box": [[3.04, 4.49, 0.79], [3.15, 4.54, 0.92]]},
+       {"name": "game patio glass", "remove": true, "any": [
+         {"box": [[3.22, 4.48, 1.20], [3.68, 4.61, 1.76]], "swatch": [0.336, 0.398]},
+         {"box": [[3.22, 4.48, 1.20], [3.68, 4.61, 1.76]], "swatch": [0.320, 0.398]},
+         {"box": [[3.22, 4.48, 1.20], [3.68, 4.61, 1.76]], "swatch": [0.320, 0.383]},
+         {"box": [[3.22, 4.48, 1.20], [3.68, 4.61, 1.76]], "swatch": [0.336, 0.383]}]},
+       {"name": "moving patio door", "surface": "wood", "box": [[2.933, 4.48, -0.12], [3.967, 4.62, 2.032]],
+        "hinge": {"line": [[3.955, 4.542, -0.10], [3.955, 4.542, 2.02]], "max": 92, "door": 0}}
+     ],
      "add": [
-       {"name": "doorknob neck", "surface": "metal", "shape": "round", "axis": [0, -1, 0], "box": [[3.082, 4.495, 0.843], [3.110, 4.537, 0.871]], "colour": "#D9A066"},
-       {"name": "doorknob", "surface": "metal", "shape": "ball", "box": [[3.063, 4.452, 0.824], [3.129, 4.512, 0.890]], "colour": "#F5C49A"}]},
+       {"name": "doorknob neck", "surface": "metal", "shape": "round", "axis": [0, -1, 0], "box": [[3.082, 4.495, 0.843], [3.110, 4.537, 0.871]], "colour": "#D9A066", "on": "moving patio door"},
+       {"name": "doorknob", "surface": "metal", "shape": "ball", "box": [[3.063, 4.452, 0.824], [3.129, 4.512, 0.890]], "colour": "#F5C49A", "on": "moving patio door"},
+       {"name": "doorknob outside neck", "surface": "metal", "shape": "round", "axis": [0, 1, 0], "box": [[3.082, 4.550, 0.843], [3.110, 4.592, 0.871]], "colour": "#D9A066", "on": "moving patio door"},
+       {"name": "doorknob outside", "surface": "metal", "shape": "ball", "box": [[3.063, 4.578, 0.824], [3.129, 4.638, 0.890]], "colour": "#F5C49A", "on": "moving patio door"}]},
 
     {"name": "doormat", "material": "cloth", "tag": "fixed", "solid": false,
      "source": {"game": [[[-11.55, 5.75, 0.0], [-9.95, 6.9, 0.1]]]},

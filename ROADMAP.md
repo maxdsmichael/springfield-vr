@@ -60,12 +60,12 @@ The stairs in the front hall lead up to them.
 </details>
 
 <details>
-<summary><b>The Simpsons' yards</b> — 2 places: not started</summary>
+<summary><b>The Simpsons' yards</b> — 2 places: 2 shells, 2 designed, 2 furnished, 2 working</summary>
 
 | Place | Shell | Designed | Furnished | Working | Headset-checked | Next |
 |---|:-:|:-:|:-:|:-:|:-:|---|
-| Front yard and driveway |  |  |  |  |  | A design sheet |
-| Back yard |  |  |  |  |  | A design sheet. Includes the treehouse |
+| [Front yard and driveway](rooms/front-porch/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough |
+| [Back yard](rooms/back-yard/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Includes Bart's treehouse and Homer's barbecue |
 
 </details>
 

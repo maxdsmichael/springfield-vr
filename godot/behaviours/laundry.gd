@@ -26,7 +26,7 @@ var _left := 0.0                  # seconds left of this run
 var _sound: AudioStreamPlayer3D   # the run's rumble, stopped early if the door opens
 
 
-func setup(the_prop: Node3D, _main: Node) -> void:
+func setup(the_prop: Node3D, main: Node) -> void:
 	prop = the_prop
 	var spins := prop.find_children("*", "Spin", true, false)
 	var hinges := prop.find_children("*", "Hinge", true, false)
@@ -34,6 +34,19 @@ func setup(the_prop: Node3D, _main: Node) -> void:
 	drum = spins[0] if spins else null
 	door = hinges[0] if hinges else null
 	button = buttons[0] if buttons else null
+	var porthole := prop.find_child("dryer door window", true, false) as MeshInstance3D
+	if porthole != null:
+		var gmat := StandardMaterial3D.new()
+		gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		gmat.roughness = 0.2
+		gmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		gmat.albedo_color = Color(0.68, 0.84, 0.92, 0.24)
+		porthole.material_override = gmat
+		porthole.set_meta("no_ink", true)
+		for child in porthole.get_children():
+			if child is MeshInstance3D and main and "house" in main and child.material_override == main.house.ink_material:
+				(child as MeshInstance3D).mesh = ArrayMesh.new()
 	if drum == null or door == null or button == null:
 		push_warning("laundry %s: needs a spin, a hinge and a button" % prop.name)
 		return

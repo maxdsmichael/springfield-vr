@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://bbfb25i2d6126"
-path="res://.godot/imported/fluid_squirt.wav-5bf57a61fe32b72812561903c95e800f.sample"
+uid="uid://dm6kmyhok0kob"
+path="res://.godot/imported/reflex_hit_1.wav-b755a01c245794cdbcabcae41c6448ff.sample"
 
 [deps]
 
-source_file="res://sounds/fluid_squirt.wav"
-dest_files=["res://.godot/imported/fluid_squirt.wav-5bf57a61fe32b72812561903c95e800f.sample"]
+source_file="res://sounds/reflex_hit_1.wav"
+dest_files=["res://.godot/imported/reflex_hit_1.wav-b755a01c245794cdbcabcae41c6448ff.sample"]
 
 [params]
 

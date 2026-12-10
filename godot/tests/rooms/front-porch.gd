@@ -30,6 +30,7 @@ func run(test: Node) -> void:
 	await _from_the_street()
 	await _kept_in_the_yard()
 	await _driveway()
+	await _mailbox_and_birdbath()
 	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
 	await t._frames(10)
 
@@ -308,3 +309,28 @@ func _kept_in_the_yard() -> void:
 	stick.push = Vector2.ZERO
 	body._movement_providers.erase(stick)
 	stick.free()
+
+
+func _mailbox_and_birdbath() -> void:
+	var door: Hinge = t._holdable("moving mailbox door", ROOM)
+	var flag: Hinge = t._holdable("moving mailbox flag", ROOM)
+	var paper: Carried = t._holdable("Loose morning newspaper", ROOM)
+	t.check("the curbside mailbox has its hinged front door, pivoting red flag and rolled morning newspaper",
+			door != null and flag != null and paper != null)
+	if door != null and flag != null:
+		door.set_angle(door.high * 0.85)
+		flag.set_angle(flag.high * 0.9)
+		await t._frames(4)
+		t.check("the mailbox door folds down and its red flag pivots upright", door.angle() > deg_to_rad(70.0) and flag.angle() > deg_to_rad(70.0))
+	var bath_found := false
+	for v: Vessel in t.get_tree().get_nodes_in_group(Vessel.GROUP):
+		if t._in_room(v, ROOM):
+			bath_found = true
+			v.water = 0.15
+			await t._frames(2)
+			t.check("the stone birdbath on the front lawn catches and holds water (%.2f L)" % v.water, v.water > 0.05)
+			v.water = 0.0
+			break
+	t.check("the front lawn has its stone birdbath vessel", bath_found)
+	t.app.house.tidy()
+	await t._frames(3)

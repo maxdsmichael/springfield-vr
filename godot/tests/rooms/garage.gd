@@ -21,7 +21,7 @@ func run(t: Node) -> void:
 	await _yard_tools_and_heavy_props(t)
 	await _drill_hose_car_and_vent(t)
 	await _vice_hose_and_drill_fit(t)
-	await _barbecue_and_fireball(t)
+	await _car_wash_drain_and_glass(t)
 	await _bulb(t)
 
 
@@ -549,9 +549,9 @@ func _level_and_tape(t: Node) -> void:
 
 
 # All four garden tools come off the west-wall rack, the cardboard boxes come off the shelves, and the
-# heavy trash can and barbecue can be lifted with two hands.
+# heavy galvanized trash can can be lifted with two hands.
 func _yard_tools_and_heavy_props(t: Node) -> void:
-	for tool_name in ["leaf rake", "garden rake", "yard broom", "shovel", "box on shelf 1", "trash can", "barbecue"]:
+	for tool_name in ["leaf rake", "garden rake", "yard broom", "shovel", "box on shelf 1", "trash can"]:
 		var item: Carried = t._holdable("Loose " + tool_name, ROOM)
 		t.check("the garage's %s is movable" % tool_name, item != null)
 	var can: Carried = t._holdable("Loose trash can", ROOM)
@@ -596,9 +596,9 @@ func _drill_hose_car_and_vent(t: Node) -> void:
 		t.check("tapping the holding hand's thumb button clicks the drill into reverse one-handed",
 				bench_b.direction == -1 and bench_b.direction_toggles == 1)
 		pulled[t.left] = true
-		await t._frames(12)
-		t.check("squeezing the trigger spins the cordless drill chuck and bit (speed=%.2f)" % bench_b.drill_speed,
-				bench_b.drill_speed > 0.6 and drill_c.body.get_meta("drill_spinning", false))
+		await t._frames(3)
+		t.check("pulling the drill trigger gives instant cordless-drill torque without a slow spin-up (speed=%.2f in 3 frames)" % bench_b.drill_speed,
+				bench_b.drill_speed > 0.85 and drill_c.body.get_meta("drill_spinning", false))
 
 		# Bring the spinning drill to the TV room air vent's two mounting screws to back them out!
 		var vent_b: Node = null
@@ -663,73 +663,93 @@ func _drill_hose_car_and_vent(t: Node) -> void:
 			car_b.tidy()
 
 
-# Open-bowl hollow kettle barbecue (zero invisible hitbox across the rim!), workshop clock, squeezable
-# lighter fluid, one-handed piezo grill lighter, and Homer's Treehouse of Horror I giant mushroom fireball!
-func _barbecue_and_fireball(t: Node) -> void:
-	var bbq_b: Node = t._behaviour("barbecue (barbecue)")
-	var lid_c: Carried = t._holdable("Loose barbecue lid", ROOM)
-	var fluid_b: Node = t._behaviour("lighter_fluid (lighter fluid 1)")
-	var lighter_b: Node = t._behaviour("grill_lighter (garage lighter)")
-	var lighter_c: Carried = t._holdable("Loose garage lighter", ROOM)
+# Higher-fidelity car wash, see-through washable car windows, full 180-degree spigot surge, muddy runoff
+# mixing across the cellular WaterSheet floor simulation and flowing into the garage floor drain, plus
+# systemic hose-extinguishes-lighter-flame without hardcoded hose checks!
+func _car_wash_drain_and_glass(t: Node) -> void:
+	var car_b: Node = t._behaviour("marges_car (marges car)")
+	var hose_b: Node = t._behaviour("garden_hose (garden hose)")
+	var drain_b: Node = t._behaviour("floor_drain (floor drain)")
 	var clock_b: Node = t._behaviour("mantel_clock (workshop clock)")
-	t.check("the garage has its hollow barbecue, loose lid, lighter fluid, piezo lighter and wall clock",
-			bbq_b != null and lid_c != null and fluid_b != null and lighter_b != null and lighter_c != null and clock_b != null)
-	if bbq_b == null or fluid_b == null or lighter_b == null or lighter_c == null:
+	var lighter_b: Node = t._behaviour("grill_lighter (garage lighter)")
+	t.check("the garage has Marge's car, garden hose, floor drain, workshop clock and piezo lighter",
+			car_b != null and hose_b != null and drain_b != null and clock_b != null and lighter_b != null)
+	if car_b == null or hose_b == null or drain_b == null:
 		return
 
-	# 1. Tossing an item over the open 0.815 m kettle rim drops it INSIDE onto the ~0.56 m charcoal bed!
-	var wrench: Carried = t._holdable("Loose wrench", ROOM)
-	if wrench:
-		var coals: Vector3 = bbq_b.coals_world()
-		wrench.body.freeze = false
-		wrench.body.linear_velocity = Vector3.ZERO
-		wrench.body.angular_velocity = Vector3.ZERO
-		wrench.body.global_position = coals + Vector3(0.0, 0.42, 0.0)   # 0.98 m up, well above the 0.815 m rim
-		await t._frames(48)
-		var drop_y: float = wrench.body.global_position.y
-		t.check("a prop tossed into the open kettle barbecue drops inside onto the coals with zero invisible hitbox (y=%.2f m < 0.74 m rim)" % drop_y,
-				drop_y < coals.y + 0.16 and drop_y > coals.y - 0.10)
-		wrench.tidy()
+	# 1. Marge's car windshield and door windows are genuinely see-through washable glass with 0 opaque black Ink faces over the glass.
+	var body_mi := car_b.prop as MeshInstance3D
+	var has_car_glass := false
+	if body_mi and body_mi.mesh is ArrayMesh:
+		for s in (body_mi.mesh as ArrayMesh).get_surface_count():
+			var sm := body_mi.get_surface_override_material(s)
+			if (body_mi.mesh as ArrayMesh).surface_get_name(s) == "car_glass" and sm is ShaderMaterial:
+				has_car_glass = true
+	var doors_have_glass: bool = car_b.doors.size() == 4
+	for d: Door in car_b.doors:
+		var dmi := d.part as MeshInstance3D
+		var found_g := false
+		if dmi and dmi.mesh is ArrayMesh:
+			for s in (dmi.mesh as ArrayMesh).get_surface_count():
+				if (dmi.mesh as ArrayMesh).surface_get_name(s) == "car_glass" and dmi.get_surface_override_material(s) is ShaderMaterial:
+					found_g = true
+		doors_have_glass = doors_have_glass and found_g
+	t.check("Marge's car body and all four passenger doors have see-through washable glass panes", has_car_glass and doors_have_glass)
 
-	# 2. Switch to Night, open the big garage door, soak the coals with lighter fluid, and ignite with the
-	#    one-handed piezo grill lighter -> giant Treehouse of Horror I mushroom fireball + nuclear sky flash!
-	var prev_time: String = String(t.app.settings.value("time"))
-	while String(t.app.settings.value("time")) != "night":
-		t.app.settings.step("time", 1)
-	t.app.house.set_time_of_day("night")
-	var opener: Node = t._behaviour("garage_door (garage door opener)")
-	if opener:
-		opener.opening = 1.0
-		opener._place()
+	# 2. Opening the spigot fully (180 deg) delivers markedly higher pressure and flow than half-open.
+	hose_b.open_spigot(0.5)
+	var half_flow: float = hose_b.spigot_power()
+	hose_b.open_spigot(1.0)
+	var full_flow: float = hose_b.spigot_power()
+	t.check("opening the wall spigot all the way surges pressure well past half-open (half=%.2f, full=%.2f)" % [half_flow, full_flow],
+			half_flow > 0.30 and full_flow > half_flow * 2.5 and full_flow > 1.35)
 
-	var heard: Array[String] = []
-	var listen := func(node: Node):
-		if node is AudioStreamPlayer3D and node.stream:
-			heard.append(node.stream.resource_path.get_file().get_basename())
-	t.get_tree().node_added.connect(listen)
+	# 3. Systemic water-puts-out-fire: aiming the live water stream across the lit piezo lighter extinguishes it via Fire.douse_path!
+	if lighter_b and lighter_b.carried:
+		t.app.player.spawn(at(2.8, 1.8, 0.0), 0.0)
+		await t._frames(3)
+		var lb: RigidBody3D = lighter_b.carried.body
+		lb.freeze = true
+		lb.global_transform = Transform3D(Basis.IDENTITY, at(4.1, 2.2, 0.85))
+		await t._frames(3)
+		lighter_b.latched = true
+		lighter_b.set_lit(true)
+		t.check("the piezo lighter flame is burning before water reaches it", lighter_b.lit)
+		var tip_pt: Vector3 = lighter_b.tip_world()
+		var aim_fire := Basis(Quaternion((hose_b._tip as Vector3).normalized(), Vector3.DOWN))
+		hose_b.nozzle.body.freeze = true
+		hose_b.nozzle.body.global_transform = Transform3D(aim_fire, tip_pt + Vector3(0, 0.45, 0) - aim_fire * hose_b._mouth)
+		hose_b.open_spigot(1.0)
+		await t._frames(14)
+		t.check("spraying water across an open flame extinguishes it systemically via Fire.douse", not lighter_b.lit)
 
-	fluid_b.squirt(0.26, bbq_b)
-	t.check("squirting lighter fluid soaks the charcoal bed (%.2f L)" % bbq_b.fluid_litres, bbq_b.fluid_litres >= 0.24)
+	# 4. Power-washing dirty car panels strips grime, tints floor runoff muddy brown on the spreading WaterSheet,
+	#    and drains the muddy water down the garage floor drain!
+	t.app.house.tidy()
+	await t._frames(4)
+	hose_b.open_spigot(1.0)
+	var drain_pt: Vector3 = drain_b.drain_world()
+	# Aim nozzle at the dirty right flank of Marge's car right beside the floor drain so runoff splashes & streams straight toward the drain:
+	var car_target: Vector3 = car_b.prop.to_global(Vector3(0.88, 0.72, 0.35))
+	var spray_dir := (car_target - (car_target + Vector3(0.55, 0.25, 0.0))).normalized()
+	var aim_car := Basis(Quaternion((hose_b._tip as Vector3).normalized(), spray_dir))
+	hose_b.nozzle.body.freeze = true
+	hose_b.nozzle.body.global_transform = Transform3D(aim_car, car_target + Vector3(0.55, 0.25, 0.0) - aim_car * hose_b._mouth)
+	for step in 95:
+		# Sweep across fresh dirty paint on the right doors so grime keeps stripping into the runoff stream:
+		var sweep_z := lerpf(-0.65, 0.85, float(step) / 94.0)
+		var pt: Vector3 = car_b.prop.to_global(Vector3(0.88, 0.72, sweep_z))
+		hose_b.nozzle.body.global_position = pt + Vector3(0.52, 0.22, 0.0) - aim_car * hose_b._mouth
+		await t._frames(1)
+	# Also hose the muddy sheet toward the floor drain for a moment, like rinsing a garage floor:
+	var aim_floor := Basis(Quaternion((hose_b._tip as Vector3).normalized(), (drain_pt - (drain_pt + Vector3(-0.35, 0.75, 0.0))).normalized()))
+	hose_b.nozzle.body.global_transform = Transform3D(aim_floor, drain_pt + Vector3(-0.35, 0.75, 0.0) - aim_floor * hose_b._mouth)
+	await t._frames(55)
+	var sheets := t.get_tree().get_nodes_in_group(Water.PUDDLES).filter(func(n: Node) -> bool: return n is Water.WaterSheet)
+	t.check("washing Marge's car spreads a high-resolution WaterSheet across the garage floor and drains muddy runoff into the floor drain (sheets=%d, drained=%.3f L, mud=%.4f)" % [
+			sheets.size(), drain_b.drained_litres, drain_b.mud_drained],
+			not sheets.is_empty() and drain_b.drained_litres > 0.02 and drain_b.mud_drained > 0.0005)
 
-	# Grab the piezo lighter, latch its flame ON one-handed with the top thumb button, and touch the coals!
-	var l_at := lighter_c.body.global_transform * lighter_c.box.get_center()
-	await t._go(t.left, l_at, 6)
-	await t._grip(t.left, true)
-	t.thumbing[t.left] = true
-	await t._frames(3)
-	t.thumbing[t.left] = false
-	t.check("pressing the top thumb button clicks the piezo grill lighter flame ON one-handed", lighter_b.lit and lighter_b.latched)
-	await t._go(t.left, bbq_b.coals_world() + Vector3(0.0, 0.10, 0.0), 10)
-	await t._frames(8)
-
-	t.check("lighting soaked coals unleashes Homer's Treehouse of Horror I mushroom fireball and flashes the night sky (%s)" % [heard],
-			bbq_b.lit and bbq_b.fireball_count == 1 and "fireball_boom" in heard and t.app.house._sky_flash.r > 0.4)
-
-	t.get_tree().node_added.disconnect(listen)
-	await t._grip(t.left, false)
-	while String(t.app.settings.value("time")) != prev_time:
-		t.app.settings.step("time", 1)
-	t.app.house.set_time_of_day(prev_time)
 	t.app.house.tidy()
 	await t._frames(5)
 
@@ -745,8 +765,20 @@ func _bulb(t: Node) -> void:
 	t.check("the chain hangs within reach (%.2f m up)" % chain.part.global_position.y, chain.part.global_position.y < 2.0)
 	var wall := t.app.house.get_node(ROOM).find_child("wall north", true, false) as MeshInstance3D
 	var paint := wall.get_surface_override_material(0) as BaseMaterial3D
+	var floor_mi := t.app.house.get_node(ROOM).find_child("floor", false, false) as MeshInstance3D
+	var floor_sm := floor_mi.get_surface_override_material(0) as ShaderMaterial if floor_mi != null else null
+	var no_checker := floor_mi != null and floor_sm != null
+	if floor_mi != null and floor_mi.mesh != null:
+		for s in floor_mi.mesh.get_surface_count():
+			var m_s := floor_mi.mesh.surface_get_material(s)
+			if m_s != null and "floor2" in m_s.resource_name:
+				no_checker = false
+	t.check("the garage floor is a monolithic poured-concrete slab shader with expansion joints (no floor2 grey checkerboard grid)", no_checker)
+	var lit_floor_tint: Color = floor_sm.get_shader_parameter("tint") if floor_sm != null else Color.BLACK
 	await t._press(chain)
-	t.check("pulled, the bulb goes out and the garage goes dark", not lamp.on and paint.albedo_color.v < paint.get_meta("lit").v - 0.1)
+	var dark_floor_tint: Color = floor_sm.get_shader_parameter("tint") if floor_sm != null else Color.WHITE
+	t.check("pulled, the bulb goes out and the garage walls and poured-concrete floor go dark",
+			not lamp.on and paint.albedo_color.v < paint.get_meta("lit").v - 0.1 and dark_floor_tint.v < lit_floor_tint.v - 0.1)
 	await t._press(chain)
 	t.check("pulled again, it lights the garage again", lamp.on and paint.albedo_color.is_equal_approx(paint.get_meta("lit")))
 
@@ -794,12 +826,39 @@ func _vice_hose_and_drill_fit(t: Node) -> void:
 		await t._grip(t.left, false)
 		knob.turn_to(TAU * bench_b.VICE_TURNS)
 		knob.turned.emit(1)
-		await t._frames(2)
-		t.check("unwound, the vice lets it go", bench_b.gripped == null and driver.enabled)
-		await t._go(t.left, held, 6)
+		await t._frames(36)
+		var dropped_pos := driver.body.global_transform * driver.box.get_center()
+		t.check("unwound, the vice unfreezes the screwdriver so it drops under gravity instead of floating in mid-air (y=%.2f -> %.2f)" % [held.y, dropped_pos.y],
+				bench_b.gripped == null and driver.enabled and not driver.body.freeze and dropped_pos.y < held.y - 0.15)
+		await t._go(t.left, dropped_pos, 8)
 		await t._grip(t.left, true)
-		t.check("and a hand takes it again", driver.holder == t.left)
+		t.check("and a hand takes it again where it landed", driver.holder == t.left)
 		await t._grip(t.left, false)
+
+		# Clamping the garden hose brass nozzle in the vice and opening the vice also drops the nozzle to the floor!
+		if hose_b and hose_b.nozzle:
+			var noz: Carried = hose_b.nozzle
+			knob.turn_to(TAU * bench_b.VICE_TURNS)
+			knob.turned.emit(1)
+			await t._frames(2)
+			var ngap: Dictionary = bench_b._gap(bench_b.vice_jaw.offset())
+			var n_home: Vector3 = noz.body.global_position
+			await t._go(t.right, n_home + Vector3(-0.25, 0, 0), 6)
+			await t._go(t.right, n_home, 6)
+			await t._grip(t.right, true)
+			await t._go(t.right, t.right.global_position + ngap.middle - (noz.body.global_transform * noz.box.get_center()), 14)
+			await t._frames(3)
+			knob.turn_to(0.0)
+			knob.turned.emit(-1)
+			await t._frames(3)
+			var noz_clamped_y: float = noz.body.global_position.y
+			t.check("the workbench vice clamps the garden hose nozzle hands-free", bench_b.gripped == noz and noz.body.freeze)
+			await t._grip(t.right, false)
+			knob.turn_to(TAU * bench_b.VICE_TURNS)
+			knob.turned.emit(1)
+			await t._frames(45)
+			t.check("opening the vice again drops the garden hose nozzle down to the floor (y=%.2f -> %.2f)" % [noz_clamped_y, noz.body.global_position.y],
+					bench_b.gripped == null and not noz.body.freeze and noz.body.global_position.y < 0.25)
 		t.app.house.tidy()
 		await t._frames(2)
 

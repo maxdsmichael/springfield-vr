@@ -961,28 +961,191 @@ def build_trash_can() -> None:
     export_glb('trash_can.glb')
 
 
-# ---------- 10. Squeezable Charcoal Lighter Fluid Bottle ----------
+# ---------- 10. Squeezable Simpsons-Style Charcoal Lighter Fluid Bottle ----------
 def build_lighter_fluid() -> None:
+    """Smooth pillowed superellipse squeeze bottle with ergonomic waist indentation, wrap-around crimson
+    label band, sculpted two-tone 3D cartoon flame emblem on front and back, vertical translucent-ivory
+    fluid sight strip on the +X flank, ribbed white screw cap, and red-tipped squirt spout (z = 0..0.215 m)."""
     clear_scene()
     mats = [
-        make_mat('can_yellow', '#F5C722'),   # 0: classic bright yellow squeeze bottle
-        make_mat('flame_red', '#D93829'),    # 1: red hazard band & flame emblem
-        make_mat('nozzle_white', '#F4F2EC'), # 2: white squirt cap & spout
-        make_mat('cap_tip', '#232024'),      # 3: dark orifice tip
+        make_mat('can_yellow', '#F7CA18'),    # 0: vibrant Simpsons golden-yellow plastic body
+        make_mat('flame_red', '#D93829'),     # 1: crimson-red wrap-around label band
+        make_mat('flame_orange', '#F77F1E'),  # 2: sculpted 3D cartoon outer flame relief
+        make_mat('flame_gold', '#FFE438'),    # 3: sculpted 3D cartoon inner flame core
+        make_mat('nozzle_white', '#F5F2E8'),  # 4: ribbed white screw cap & tapered spout
+        make_mat('spout_red', '#E23B2B'),     # 5: red nozzle pull-tip
+        make_mat('cap_tip', '#1E1A1C'),       # 6: dark orifice & sight-strip bezel
+        make_mat('sight_strip', '#FFF4C8'),   # 7: pale translucent-look side sight channel
     ]
     bm = bmesh.new()
-    # Rounded rectangular squeeze bottle body (width 0.082 along X, thickness 0.046 along Y, height 0.168)
-    add_box(bm, (-0.038, -0.022, 0.000), (0.038, 0.022, 0.156), 0)
-    # Red lower & upper label bands (proud by 0.6 mm on front/back)
-    add_box(bm, (-0.035, -0.0228, 0.018), (0.035, 0.0228, 0.052), 1)
-    add_box(bm, (-0.020, -0.0230, 0.068), (0.020, 0.0230, 0.118), 1)
-    # Tapered shoulder neck
-    add_box(bm, (-0.026, -0.016, 0.156), (0.026, 0.016, 0.172), 1)
-    # White screw collar + tapered squirt nozzle
-    lathe(bm, [(0.000, 0.172), (0.014, 0.172), (0.014, 0.188), (0.006, 0.192), (0.0035, 0.212), (0.000, 0.212)],
-          Vector((0, 0, 0)), sides=14, mat_idx=2)
-    lathe(bm, [(0.000, 0.211), (0.0042, 0.211), (0.0032, 0.217), (0.000, 0.217)],
-          Vector((0, 0, 0)), sides=12, mat_idx=3)
+
+    sides = 28
+
+    def bottle_pt(rx: float, ry: float, z: float, exp_p: float, ang: float) -> Vector:
+        ca, sa = math.cos(ang), math.sin(ang)
+        x = math.copysign(abs(ca) ** exp_p, ca) * rx
+        y = math.copysign(abs(sa) ** exp_p, sa) * ry
+        return Vector((x, y, z))
+
+    # Stations: (rx, ry, z, superellipse_exp, band_kind)
+    # band_kind before each step determines the quad band material between station i and i+1.
+    stations = [
+        (0.0300, 0.0165, 0.0000, 0.66, 'body'),
+        (0.0372, 0.0206, 0.0035, 0.64, 'body'),
+        (0.0398, 0.0222, 0.0110, 0.63, 'body'),
+        (0.0402, 0.0225, 0.0235, 0.62, 'step'),
+        (0.0408, 0.0231, 0.0245, 0.62, 'label'),
+        (0.0404, 0.0229, 0.0460, 0.62, 'label'),
+        (0.0384, 0.0218, 0.0680, 0.64, 'label'),   # gentle ergonomic squeeze waist
+        (0.0376, 0.0213, 0.0860, 0.65, 'label'),
+        (0.0386, 0.0219, 0.1050, 0.64, 'label'),
+        (0.0402, 0.0228, 0.1250, 0.63, 'step'),
+        (0.0396, 0.0222, 0.1260, 0.63, 'body'),
+        (0.0384, 0.0216, 0.1365, 0.70, 'body'),    # smooth rounded shoulder dome
+        (0.0346, 0.0202, 0.1470, 0.80, 'body'),
+        (0.0278, 0.0178, 0.1565, 0.90, 'body'),
+        (0.0196, 0.0154, 0.1640, 0.97, 'body'),
+        (0.0142, 0.0142, 0.1685, 1.00, 'body'),
+        (0.0142, 0.0142, 0.1745, 1.00, 'end'),
+    ]
+
+    rings = []
+    for rx, ry, z, exp_p, _ in stations:
+        ring = []
+        for s in range(sides):
+            ang = 2.0 * math.pi * s / sides
+            ring.append(bm.verts.new(bottle_pt(rx, ry, z, exp_p, ang)))
+        rings.append(ring)
+
+    # Close bottom & neck top cleanly
+    bot_c = bm.verts.new(Vector((0.0, 0.0, 0.0012)))   # slight concave bottle punt so base rim sits flat
+    for s in range(sides):
+        sn = (s + 1) % sides
+        f = bm.faces.new((bot_c, rings[0][sn], rings[0][s]))
+        f.material_index = 0
+    top_c = bm.verts.new(Vector((0.0, 0.0, 0.1745)))
+    for s in range(sides):
+        sn = (s + 1) % sides
+        f = bm.faces.new((top_c, rings[-1][s], rings[-1][sn]))
+        f.material_index = 0
+
+    for i in range(len(stations) - 1):
+        kind = stations[i][4]
+        r0, r1 = rings[i], rings[i + 1]
+        for s in range(sides):
+            sn = (s + 1) % sides
+            f = bm.faces.new((r0[s], r0[sn], r1[sn], r1[s]))
+            # Vertical clear-plastic sight gauge channel on the +X flank (s in {27, 0}):
+            if kind in ('label', 'step') and s in (0, sides - 1):
+                f.material_index = 7
+            elif kind == 'label':
+                f.material_index = 1
+            elif kind == 'step':
+                f.material_index = 1
+            else:
+                f.material_index = 0
+
+    # Sculpted 3D two-layer Simpsons cartoon flame emblem on front (-Y) and back (+Y) label panels:
+    def add_flame_relief(poly_xz: list[tuple[float, float]], y_sign: float, proud: float, mat_i: int) -> None:
+        pts_2d = poly_xz if y_sign < 0 else [(-x, z) for x, z in poly_xz]
+        cx = sum(p[0] for p in pts_2d) / len(pts_2d)
+        cz = sum(p[1] for p in pts_2d) / len(pts_2d)
+
+        def wall_y(x: float, z: float) -> float:
+            # Match waist curve so relief sits snug in the bottle wall with zero floating gap
+            waist = 1.0 - 0.065 * math.exp(-((z - 0.084) / 0.026) ** 2)
+            ry_loc = 0.0229 * waist
+            ux = min(0.96, abs(x) / (0.0404 * waist))
+            uy = max(0.2, (1.0 - ux ** (1.0 / 0.63))) ** 0.63
+            return y_sign * ry_loc * uy
+
+        back_ring = [bm.verts.new(Vector((x, wall_y(x, z) - y_sign * 0.0012, z))) for x, z in pts_2d]
+        front_ring = [bm.verts.new(Vector((x, wall_y(x, z) + y_sign * proud, z))) for x, z in pts_2d]
+        front_mid = bm.verts.new(Vector((cx, wall_y(cx, cz) + y_sign * (proud + 0.0004), cz)))
+        back_mid = bm.verts.new(Vector((cx, wall_y(cx, cz) - y_sign * 0.0012, cz)))
+        m = len(pts_2d)
+        for k in range(m):
+            kn = (k + 1) % m
+            if y_sign < 0:
+                bm.faces.new((back_ring[k], back_ring[kn], front_ring[kn], front_ring[k])).material_index = mat_i
+                bm.faces.new((front_mid, front_ring[k], front_ring[kn])).material_index = mat_i
+                bm.faces.new((back_mid, back_ring[kn], back_ring[k])).material_index = mat_i
+            else:
+                bm.faces.new((back_ring[kn], back_ring[k], front_ring[k], front_ring[kn])).material_index = mat_i
+                bm.faces.new((front_mid, front_ring[kn], front_ring[k])).material_index = mat_i
+                bm.faces.new((back_mid, back_ring[k], back_ring[kn])).material_index = mat_i
+
+    outer_flame = [
+        (0.000, 0.038), (0.008, 0.040), (0.014, 0.047), (0.0165, 0.058),
+        (0.015, 0.070), (0.018, 0.080), (0.012, 0.077), (0.009, 0.092),
+        (0.003, 0.108), (-0.002, 0.095), (-0.005, 0.084), (-0.011, 0.091),
+        (-0.015, 0.076), (-0.0165, 0.061), (-0.014, 0.048), (-0.008, 0.040),
+    ]
+    inner_flame = [
+        (0.000, 0.043), (0.005, 0.045), (0.0085, 0.053), (0.008, 0.065),
+        (0.004, 0.078), (0.001, 0.088), (-0.004, 0.075), (-0.008, 0.063),
+        (-0.008, 0.052), (-0.005, 0.045),
+    ]
+    for ys in (-1.0, 1.0):
+        add_flame_relief(outer_flame, ys, 0.0013, 2)
+        add_flame_relief(inner_flame, ys, 0.0021, 3)
+
+    # Ribbed white turret screw cap + smooth conical squirt spout (z = 0.173..0.208)
+    cap_sides = 24
+    cap_profile = [
+        (0.0000, 0.1730),
+        (0.0156, 0.1730),
+        (0.0162, 0.1745),
+        (0.0162, 0.1875),
+        (0.0150, 0.1895),
+        (0.0082, 0.1912),
+        (0.0066, 0.1940),
+        (0.0042, 0.2085),
+        (0.0000, 0.2085),
+    ]
+    cap_rings = []
+    for r, z in cap_profile:
+        if r <= 1e-5:
+            cap_rings.append([bm.verts.new(Vector((0.0, 0.0, z)))])
+        else:
+            ring = []
+            ribbed = 0.174 <= z <= 0.188
+            for s in range(cap_sides):
+                ang = 2.0 * math.pi * s / cap_sides
+                rr = r + (0.00045 if (ribbed and s % 2 == 0) else 0.0)
+                ring.append(bm.verts.new(Vector((math.cos(ang) * rr, math.sin(ang) * rr, z))))
+            cap_rings.append(ring)
+    for i in range(len(cap_profile) - 1):
+        r0, r1 = cap_rings[i], cap_rings[i + 1]
+        if len(r0) == 1 and len(r1) > 1:
+            for s in range(cap_sides):
+                sn = (s + 1) % cap_sides
+                bm.faces.new((r0[0], r1[s], r1[sn])).material_index = 4
+        elif len(r1) == 1 and len(r0) > 1:
+            for s in range(cap_sides):
+                sn = (s + 1) % cap_sides
+                bm.faces.new((r0[s], r1[0], r0[sn])).material_index = 4
+        else:
+            for s in range(cap_sides):
+                sn = (s + 1) % cap_sides
+                bm.faces.new((r0[s], r0[sn], r1[sn], r1[s])).material_index = 4
+
+    # Bright crimson pull-spout nozzle tip + dark recessed squirt orifice at z = 0.215 m
+    tip_before = set(bm.faces)
+    lathe(bm, [
+        (0.0000, 0.2080),
+        (0.0048, 0.2080),
+        (0.0050, 0.2105),
+        (0.0036, 0.2148),
+        (0.0018, 0.2150),
+        (0.0015, 0.2135),
+        (0.0000, 0.2135),
+    ], Vector((0, 0, 0)), sides=18, mat_idx=5)
+    for f in set(bm.faces) - tip_before:
+        c = f.calc_center_median()
+        if c.z > 0.2134 and math.hypot(c.x, c.y) < 0.0020:
+            f.material_index = 6
+
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new('lighter_fluid')
     for m in mats:
@@ -993,25 +1156,179 @@ def build_lighter_fluid() -> None:
     export_glb('lighter_fluid.glb')
 
 
-# ---------- 11. Handheld Piezo Clicker BBQ / Fireplace Lighter ----------
-# Lying flat along +X (length ~0.248 m along X, width ~0.028 m along Y, height ~0.032 m along Z) so it rests
-# naturally on counters, mantels, and workbenches; grip_at aligns the fist tunnel along the shaft.
+# ---------- 11. Simpsons-Style Ergonomic Wand BBQ / Fireplace Lighter ----------
+# Lying flat along +X (length ~0.244 m along X, width ~0.026 m along Y, height ~0.036 m along Z) so it rests
+# naturally on counters, mantels, patio tables and workbenches, with slender chrome wand along +X.
 def build_grill_lighter() -> None:
+    """Smooth contoured Simpsons utility wand lighter: curved cherry-red ergonomic grip with palm swell,
+    open rear hang loop, swept D-shaped charcoal trigger guard, curved finger trigger, top latch switch,
+    recessed amber butane sight windows, ribbed collar, and brushed chrome steel wand with vented shroud."""
     clear_scene()
     mats = [
-        make_mat('handle_red', '#D93B2B'),   # 0: ergonomic red lighter grip
-        make_mat('dark_trim', '#28262B'),    # 1: trigger & collar
-        make_mat('steel_wand', '#C8D0D6'),   # 2: chrome steel ignition wand
+        make_mat('handle_red', '#E23D2E'),     # 0: vibrant Simpsons cherry-red contoured body
+        make_mat('dark_trim', '#26242A'),      # 1: charcoal trigger guard, trigger, switch, collar & bezels
+        make_mat('steel_wand', '#D2DADF'),     # 2: brushed chrome steel wand
+        make_mat('nozzle_shroud', '#4A5058'),  # 3: gunmetal vented ignition tip shroud
+        make_mat('fuel_amber', '#F2A428'),     # 4: amber butane fuel sight window
     ]
     bm = bmesh.new()
-    # Grip body along +X (0.00..0.112), resting at z >= 0.004, wand extending along +X to 0.248!
-    add_box(bm, (0.000, -0.011, 0.006), (0.112, 0.011, 0.030), 0)
-    # Trigger guard & black click trigger on underside/front (z = 0.000..0.008)
-    add_box(bm, (0.068, -0.007, 0.000), (0.098, 0.007, 0.008), 1)
-    add_box(bm, (0.112, -0.009, 0.008), (0.126, 0.009, 0.028), 1)
-    # Long steel barrel wand along +X (x = 0.126..0.248) centered at z = 0.018
-    wand_pts = [Vector((0.126, 0.0, 0.018)), Vector((0.244, 0.0, 0.018)), Vector((0.248, 0.0, 0.018))]
-    sweep_tube(bm, wand_pts, [0.0052, 0.0050, 0.0032], sides=12, cap_start=True, cap_end=True, mat_idx=2)
+
+    # 1. Contoured ergonomic handle lofted along +X (x = 0.006 .. 0.120), 20 smooth perimeter segments:
+    # (x, z_mid, ry, rz, exp_p)
+    grip_stations = [
+        (0.0065, 0.0145, 0.0038, 0.0046, 0.95),
+        (0.0105, 0.0145, 0.0086, 0.0102, 0.88),
+        (0.0170, 0.0145, 0.0114, 0.0136, 0.80),
+        (0.0270, 0.0148, 0.0126, 0.0148, 0.76),  # rear belly touches z = 0.000 cleanly
+        (0.0420, 0.0160, 0.0128, 0.0150, 0.76),  # palm swell
+        (0.0560, 0.0182, 0.0124, 0.0142, 0.78),
+        (0.0680, 0.0218, 0.0114, 0.0122, 0.80),  # finger saddle arch over trigger bay
+        (0.0820, 0.0236, 0.0108, 0.0112, 0.80),
+        (0.0960, 0.0234, 0.0108, 0.0112, 0.80),
+        (0.1090, 0.0218, 0.0106, 0.0114, 0.84),  # front bolster
+        (0.1165, 0.0210, 0.0102, 0.0106, 0.92),
+        (0.1200, 0.0210, 0.0096, 0.0098, 1.00),
+    ]
+    gsides = 20
+    grings = []
+    for x, zm, ry, rz, ep in grip_stations:
+        ring = []
+        for s in range(gsides):
+            ang = 2.0 * math.pi * s / gsides
+            ca, sa = math.cos(ang), math.sin(ang)
+            y = math.copysign(abs(ca) ** ep, ca) * ry
+            z = zm + math.copysign(abs(sa) ** ep, sa) * rz
+            ring.append(bm.verts.new(Vector((x, y, z))))
+        grings.append(ring)
+
+    butt_c = bm.verts.new(Vector((0.0050, 0.0, 0.0145)))
+    for s in range(gsides):
+        sn = (s + 1) % gsides
+        bm.faces.new((butt_c, grings[0][sn], grings[0][s])).material_index = 0
+    nose_c = bm.verts.new(Vector((0.1200, 0.0, 0.0210)))
+    for s in range(gsides):
+        sn = (s + 1) % gsides
+        bm.faces.new((nose_c, grings[-1][s], grings[-1][sn])).material_index = 0
+    for i in range(len(grip_stations) - 1):
+        r0, r1 = grings[i], grings[i + 1]
+        for s in range(gsides):
+            sn = (s + 1) % gsides
+            bm.faces.new((r0[s], r0[sn], r1[sn], r1[s])).material_index = 0
+
+    # 2. Molded circular hang-ring loop at the rear butt (x = -0.005..0.008, lying flat at z = 0.0145):
+    loop_pts = []
+    loop_rad = []
+    for k in range(13):
+        ang = -0.58 * math.pi + 1.16 * math.pi * (k / 12.0)
+        lx = 0.0045 - math.cos(ang) * 0.0092
+        ly = math.sin(ang) * 0.0074
+        loop_pts.append(Vector((lx, ly, 0.0145)))
+        loop_rad.append(0.0022)
+    sweep_tube(bm, loop_pts, loop_rad, sides=10, cap_start=True, cap_end=True, mat_idx=0, ref_normal=Vector((0, 0, 1)))
+
+    # 3. Swept D-shaped charcoal trigger guard under the saddle (bottom touches z = 0.000 cleanly!):
+    guard_pts = [
+        Vector((0.061, 0.0, 0.0140)),
+        Vector((0.065, 0.0, 0.0068)),
+        Vector((0.072, 0.0, 0.0032)),
+        Vector((0.085, 0.0, 0.0028)),
+        Vector((0.099, 0.0, 0.0034)),
+        Vector((0.107, 0.0, 0.0078)),
+        Vector((0.112, 0.0, 0.0150)),
+    ]
+    guard_rad = [0.0030, 0.0029, 0.0028, 0.0028, 0.0028, 0.0029, 0.0031]
+    sweep_tube(bm, guard_pts, guard_rad, sides=12, cap_start=True, cap_end=True, mat_idx=1, ref_normal=Vector((0, 1, 0)))
+
+    # 4. Contoured curved squeeze trigger nestled inside the D-guard + top thumb latch switch:
+    trig_pts = [
+        Vector((0.088, 0.0, 0.0165)),
+        Vector((0.084, 0.0, 0.0115)),
+        Vector((0.086, 0.0, 0.0072)),
+    ]
+    sweep_tube(bm, trig_pts, [0.0038, 0.0036, 0.0028], sides=10, cap_start=True, cap_end=True, mat_idx=1, ref_normal=Vector((0, 1, 0)))
+
+    latch_pts = [Vector((0.076, 0.0, 0.0346)), Vector((0.084, 0.0, 0.0354)), Vector((0.092, 0.0, 0.0346))]
+    sweep_tube(bm, latch_pts, [0.0032, 0.0038, 0.0032], sides=10, cap_start=True, cap_end=True, mat_idx=1, ref_normal=Vector((0, 0, 1)))
+
+    # 5. Oval butane sight-gauge bezel & amber fuel window on both flanks (+Y and -Y):
+    for ys in (-1.0, 1.0):
+        bezel_pts = [Vector((0.036, ys * 0.0114, 0.0160)), Vector((0.054, ys * 0.0112, 0.0172))]
+        sweep_tube(bm, bezel_pts, [0.0038, 0.0036], sides=10, cap_start=True, cap_end=True, mat_idx=1, ref_normal=Vector((0, 0, 1)))
+        win_pts = [Vector((0.038, ys * 0.0122, 0.0161)), Vector((0.052, ys * 0.0120, 0.0171))]
+        sweep_tube(bm, win_pts, [0.0024, 0.0023], sides=10, cap_start=True, cap_end=True, mat_idx=4, ref_normal=Vector((0, 0, 1)))
+
+    # 6. Stepped charcoal barrel collar + brushed chrome steel wand + vented gunmetal tip shroud along +X:
+    def lathe_x(profile_xr: list[tuple[float, float]], z_c: float, sides: int, mat_i: int) -> set:
+        before = set(bm.faces)
+        rings = []
+        for x, r in profile_xr:
+            if r <= 1e-5:
+                rings.append([bm.verts.new(Vector((x, 0.0, z_c)))])
+            else:
+                ring = []
+                for s in range(sides):
+                    ang = 2.0 * math.pi * s / sides
+                    ring.append(bm.verts.new(Vector((x, math.cos(ang) * r, z_c + math.sin(ang) * r))))
+                rings.append(ring)
+        for i in range(len(profile_xr) - 1):
+            r0, r1 = rings[i], rings[i + 1]
+            if len(r0) == 1 and len(r1) > 1:
+                for s in range(sides):
+                    sn = (s + 1) % sides
+                    bm.faces.new((r0[0], r1[sn], r1[s])).material_index = mat_i
+            elif len(r1) == 1 and len(r0) > 1:
+                for s in range(sides):
+                    sn = (s + 1) % sides
+                    bm.faces.new((r0[s], r0[sn], r1[0])).material_index = mat_i
+            else:
+                for s in range(sides):
+                    sn = (s + 1) % sides
+                    bm.faces.new((r0[s], r0[sn], r1[sn], r1[s])).material_index = mat_i
+        return set(bm.faces) - before
+
+    # Fluted charcoal nose collar (x = 0.119..0.132)
+    lathe_x([
+        (0.1190, 0.0000),
+        (0.1190, 0.0098),
+        (0.1235, 0.0096),
+        (0.1245, 0.0086),
+        (0.1285, 0.0086),
+        (0.1295, 0.0076),
+        (0.1320, 0.0074),
+        (0.1320, 0.0000),
+    ], 0.0210, 18, 1)
+
+    # Brushed chrome steel wand (x = 0.1315..0.2220)
+    lathe_x([
+        (0.1315, 0.0000),
+        (0.1315, 0.0052),
+        (0.2220, 0.0051),
+        (0.2220, 0.0000),
+    ], 0.0210, 18, 2)
+
+    # Vented gunmetal ignition nozzle shroud (x = 0.2215..0.2400) with dark flame port & vent grooves
+    shroud_faces = lathe_x([
+        (0.2215, 0.0000),
+        (0.2215, 0.0057),
+        (0.2265, 0.0057),
+        (0.2272, 0.0049),
+        (0.2292, 0.0049),
+        (0.2299, 0.0057),
+        (0.2335, 0.0056),
+        (0.2342, 0.0048),
+        (0.2360, 0.0048),
+        (0.2367, 0.0055),
+        (0.2395, 0.0050),
+        (0.2400, 0.0032),
+        (0.2375, 0.0028),
+        (0.2375, 0.0000),
+    ], 0.0210, 18, 3)
+    for f in shroud_faces:
+        c = f.calc_center_median()
+        r_yz = math.hypot(c.y, c.z - 0.0210)
+        if (0.2270 < c.x < 0.2295 and r_yz < 0.0052) or (0.2340 < c.x < 0.2362 and r_yz < 0.0051) or (c.x > 0.2370 and r_yz < 0.0033):
+            f.material_index = 1
+
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new('grill_lighter')
     for m in mats:
@@ -1162,6 +1479,281 @@ def build_hand_saw() -> None:
     export_glb('hand_saw.glb')
 
 
+# ---------- 15. Homer's Simpsons-Style Crimson Kettle Barbecue Grill + Hooked Lid ----------
+def build_barbecue() -> None:
+    """Homer's iconic crimson-red porcelain-enamel hemispherical kettle BBQ grill (z = 0..0.92 m):
+    thick hollow crimson outer / soot-black inner kettle bowl with rolled chrome rim (z = 0.80 m, r = 0.378 m),
+    wooden side handles on chrome U-brackets, 3 tubular steel legs with front white rubber foot cap and two
+    chunky whitewall rear wheels, triangular wire lower rack, suspended aluminum ash-catcher saucer, plus a
+    separate loose domed crimson lid (chrome rim, daisy-wheel damper vent, and wooden arch handle) hanging
+    cleanly on the south (-Y) rim hook so the open kettle bowl is 100% unobstructed from above."""
+    clear_scene()
+    mats = [
+        make_mat('kettle_red', '#C93328'),     # 0: Simpsons crimson-red porcelain enamel
+        make_mat('kettle_dark', '#232126'),    # 1: matte soot-black inner bowl/lid & rubber tires
+        make_mat('chrome_steel', '#D6DEE4'),   # 2: rolled chrome rims, legs, rack, brackets & vent
+        make_mat('ash_silver', '#BAC4CC'),     # 3: aluminum ash-catcher pan & lower damper hub
+        make_mat('handle_wood', '#B8783C'),    # 4: turned redwood side & lid grip handles
+        make_mat('wheel_white', '#F4F0E4'),    # 5: whitewall wheel hubs & front leg rubber cap
+    ]
+    bm = bmesh.new()
+
+    # 1. Thick-walled hemispherical kettle bowl centered at (0, 0), rim at z = 0.804 m:
+    bowl_profile = []
+    # Outer crimson hemisphere from (0, 0.496) up to (0.366, 0.788)
+    n_hemi = 9
+    for k in range(n_hemi + 1):
+        ang = 0.5 * math.pi * (k / n_hemi)
+        r = math.sin(ang) * 0.366
+        z = 0.788 - math.cos(ang) * 0.292
+        bowl_profile.append((r, z))
+    # Rolled chrome steel rim lip
+    bowl_profile += [
+        (0.378, 0.793),
+        (0.378, 0.805),
+        (0.364, 0.808),
+        (0.349, 0.802),
+    ]
+    # Inner soot-dark bowl wall curving smoothly down to inner bottom (0, 0.514)
+    for k in range(n_hemi, -1, -1):
+        ang = 0.5 * math.pi * (k / n_hemi)
+        r = math.sin(ang) * 0.348
+        z = 0.788 - math.cos(ang) * 0.274
+        bowl_profile.append((r, z))
+
+    bowl_before = set(bm.faces)
+    lathe(bm, bowl_profile, Vector((0, 0, 0)), sides=28, mat_idx=0)
+    for f in set(bm.faces) - bowl_before:
+        c = f.calc_center_median()
+        r_xy = math.hypot(c.x, c.y)
+        if c.z > 0.789 and r_xy > 0.347:
+            f.material_index = 2
+        elif (f.normal.x * c.x + f.normal.y * c.y < 0.0 and c.z < 0.800) or (f.normal.z > 0.45 and c.z < 0.58):
+            f.material_index = 1
+
+    # Lower bowl aluminum vent/damper hub (z = 0.478..0.502)
+    lathe(bm, [
+        (0.000, 0.478),
+        (0.082, 0.478),
+        (0.090, 0.484),
+        (0.090, 0.502),
+        (0.000, 0.502),
+    ], Vector((0, 0, 0)), sides=20, mat_idx=3)
+
+    # 2. East (+X) and West (-X) wooden side handles on chrome steel U-brackets + south lid hook tab:
+    for xs in (-1.0, 1.0):
+        for ys in (-1.0, 1.0):
+            brk = [
+                Vector((xs * 0.352, ys * 0.060, 0.752)),
+                Vector((xs * 0.392, ys * 0.060, 0.756)),
+                Vector((xs * 0.422, ys * 0.060, 0.756)),
+            ]
+            sweep_tube(bm, brk, [0.0055, 0.0055, 0.0050], sides=10, cap_start=True, cap_end=True, mat_idx=2, ref_normal=Vector((0, 0, 1)))
+        grip = [
+            Vector((xs * 0.424, -0.078, 0.756)),
+            Vector((xs * 0.424, -0.068, 0.756)),
+            Vector((xs * 0.424,  0.000, 0.756)),
+            Vector((xs * 0.424,  0.068, 0.756)),
+            Vector((xs * 0.424,  0.078, 0.756)),
+        ]
+        sweep_tube(bm, grip, [0.0115, 0.0148, 0.0158, 0.0148, 0.0115], sides=14, cap_start=True, cap_end=True, mat_idx=4, ref_normal=Vector((1, 0, 0)))
+
+    # Small chrome rim hook tab on the south (-Y) rim (staying strictly at y >= -0.378!)
+    hook_pts = [
+        Vector((0.0, -0.355, 0.796)),
+        Vector((0.0, -0.376, 0.796)),
+        Vector((0.0, -0.376, 0.774)),
+    ]
+    sweep_tube(bm, hook_pts, [0.0055, 0.0055, 0.0050], sides=10, cap_start=True, cap_end=True, mat_idx=2, ref_normal=Vector((1, 0, 0)))
+
+    # 3. Three tubular steel legs + front white rubber foot cap + rear axle & 2 whitewall wheels:
+    front_top = Vector((0.0, 0.195, 0.545))
+    front_bot = Vector((0.0, 0.305, 0.026))
+    sweep_tube(bm, [front_top, front_bot], [0.0145, 0.0140], sides=14, cap_start=True, cap_end=True, mat_idx=2)
+    lathe(bm, [
+        (0.000, 0.000),
+        (0.0175, 0.000),
+        (0.0190, 0.004),
+        (0.0185, 0.030),
+        (0.000, 0.030),
+    ], Vector((0.0, 0.305, 0.0)), sides=16, mat_idx=5)
+
+    for xs in (-1.0, 1.0):
+        r_top = Vector((xs * 0.175, -0.145, 0.545))
+        r_bot = Vector((xs * 0.245, -0.250, 0.085))
+        sweep_tube(bm, [r_top, r_bot], [0.0145, 0.0140], sides=14, cap_start=True, cap_end=True, mat_idx=2)
+
+    # Rear steel axle rod
+    sweep_tube(bm, [Vector((-0.298, -0.250, 0.085)), Vector((0.298, -0.250, 0.085))], [0.0085, 0.0085],
+               sides=12, cap_start=True, cap_end=True, mat_idx=2, ref_normal=Vector((0, 0, 1)))
+
+    # Two chunky cartoon BBQ wheels revolved around X at (+-0.275, -0.250, 0.085), r = 0.085 (touches z = 0.000!)
+    def add_wheel(cx: float) -> None:
+        wsides = 24
+        # (dx, r) profile around X axis
+        wprof = [
+            (-0.020, 0.000),
+            (-0.020, 0.017),
+            (-0.018, 0.018),
+            (-0.018, 0.053),
+            (-0.019, 0.055),
+            (-0.019, 0.079),
+            (-0.015, 0.085),
+            ( 0.015, 0.085),
+            ( 0.019, 0.079),
+            ( 0.019, 0.055),
+            ( 0.018, 0.053),
+            ( 0.018, 0.018),
+            ( 0.020, 0.017),
+            ( 0.020, 0.000),
+        ]
+        before = set(bm.faces)
+        rings = []
+        for dx, r in wprof:
+            if r <= 1e-5:
+                rings.append([bm.verts.new(Vector((cx + dx, -0.250, 0.085)))])
+            else:
+                ring = []
+                for s in range(wsides):
+                    ang = 2.0 * math.pi * s / wsides
+                    ring.append(bm.verts.new(Vector((cx + dx, -0.250 + math.cos(ang) * r, 0.085 + math.sin(ang) * r))))
+                rings.append(ring)
+        for i in range(len(wprof) - 1):
+            r0, r1 = rings[i], rings[i + 1]
+            if len(r0) == 1 and len(r1) > 1:
+                for s in range(wsides):
+                    sn = (s + 1) % wsides
+                    bm.faces.new((r0[0], r1[sn], r1[s])).material_index = 2
+            elif len(r1) == 1 and len(r0) > 1:
+                for s in range(wsides):
+                    sn = (s + 1) % wsides
+                    bm.faces.new((r0[s], r0[sn], r1[0])).material_index = 2
+            else:
+                for s in range(wsides):
+                    sn = (s + 1) % wsides
+                    bm.faces.new((r0[s], r0[sn], r1[sn], r1[s])).material_index = 1
+        for f in set(bm.faces) - before:
+            c = f.calc_center_median()
+            rr = math.hypot(c.y + 0.250, c.z - 0.085)
+            if rr < 0.0185:
+                f.material_index = 2
+            elif rr < 0.054:
+                f.material_index = 5
+
+    add_wheel(-0.275)
+    add_wheel(0.275)
+
+    # 4. Triangular steel wire lower storage rack at z = 0.165 m + 4 cross wires:
+    z_rack = 0.165
+    t_rack = (z_rack - 0.026) / (0.545 - 0.026)
+    p_fn = front_bot.lerp(front_top, t_rack)
+    t_rear = (z_rack - 0.085) / (0.545 - 0.085)
+    p_rl = Vector((-0.245, -0.250, 0.085)).lerp(Vector((-0.175, -0.145, 0.545)), t_rear)
+    p_rr = Vector(( 0.245, -0.250, 0.085)).lerp(Vector(( 0.175, -0.145, 0.545)), t_rear)
+    for a, b_pt in ((p_fn, p_rl), (p_rl, p_rr), (p_rr, p_fn)):
+        sweep_tube(bm, [a, b_pt], [0.0060, 0.0060], sides=10, cap_start=True, cap_end=True, mat_idx=2, ref_normal=Vector((0, 0, 1)))
+    for frac in (0.22, 0.42, 0.62, 0.80):
+        wl = p_rl.lerp(p_fn, frac)
+        wr = p_rr.lerp(p_fn, frac)
+        sweep_tube(bm, [wl, wr], [0.0042, 0.0042], sides=8, cap_start=True, cap_end=True, mat_idx=2, ref_normal=Vector((0, 0, 1)))
+
+    # 5. Suspended aluminum ash-catcher saucer pan at z = 0.420 m + 3 hanger clips:
+    lathe(bm, [
+        (0.000, 0.415),
+        (0.165, 0.417),
+        (0.194, 0.436),
+        (0.198, 0.440),
+        (0.190, 0.441),
+        (0.162, 0.423),
+        (0.000, 0.421),
+    ], Vector((0, 0, 0)), sides=24, mat_idx=3)
+    for sx, sy in ((0.0, 0.188), (-0.162, -0.100), (0.162, -0.100)):
+        sweep_tube(bm, [Vector((sx, sy, 0.432)), Vector((sx * 1.04, sy * 1.04, 0.565))], [0.0042, 0.0042],
+                   sides=8, cap_start=True, cap_end=True, mat_idx=2)
+
+    # 6. Separate loose domed crimson-red `barbecue lid` island hooked neatly on the south (-Y) rim!
+    # Built in lid-local space first, then rotated +78 deg around X and translated to (0.0, -0.468, 0.545)
+    # so every lid vertex has y <= -0.389 (clean 11 mm gap from the grill's y >= -0.378!).
+    lid_vert_start = len(bm.verts)
+    lid_profile = [
+        (0.350, 0.004),
+        (0.365, -0.002),
+        (0.378, 0.000),
+        (0.378, 0.012),
+        (0.366, 0.016),
+    ]
+    n_dome = 9
+    for k in range(1, n_dome + 1):
+        ang = 0.5 * math.pi * (k / n_dome)
+        r = math.cos(ang) * 0.366
+        z = 0.016 + math.sin(ang) * 0.168
+        lid_profile.append((r, z))
+    for k in range(n_dome, -1, -1):
+        ang = 0.5 * math.pi * (k / n_dome)
+        r = math.cos(ang) * 0.350
+        z = 0.004 + math.sin(ang) * 0.164
+        lid_profile.append((r, z))
+
+    lid_before = set(bm.faces)
+    lathe(bm, lid_profile, Vector((0, 0, 0)), sides=28, mat_idx=0)
+    for f in set(bm.faces) - lid_before:
+        c = f.calc_center_median()
+        r_xy = math.hypot(c.x, c.y)
+        if c.z < 0.017 and r_xy > 0.352:
+            f.material_index = 2
+        elif (f.normal.x * c.x + f.normal.y * c.y < 0.0 and r_xy < 0.356) or (f.normal.z < -0.35 and c.z > 0.02):
+            f.material_index = 1
+
+    # Lid chrome 4-hole daisy-wheel damper disc on the upper slope (y_l = -0.145, z_l = 0.168)
+    vent_before = set(bm.faces)
+    lathe(bm, [
+        (0.000, 0.155),
+        (0.046, 0.155),
+        (0.048, 0.175),
+        (0.036, 0.176),
+        (0.000, 0.176),
+    ], Vector((0.0, -0.140, 0.0)), sides=16, mat_idx=2)
+    for f in set(bm.faces) - vent_before:
+        c = f.calc_center_median()
+        if c.z > 0.174 and 0.014 < math.hypot(c.x, c.y + 0.140) < 0.036:
+            ang_v = math.atan2(c.y + 0.140, c.x) % (0.5 * math.pi)
+            if 0.35 < ang_v < 1.15:
+                f.material_index = 1
+
+    # Lid top arch handle (chrome brackets + warm wooden grip bar)
+    for xs in (-1.0, 1.0):
+        lbrk = [
+            Vector((xs * 0.068, 0.0, 0.176)),
+            Vector((xs * 0.068, 0.0, 0.214)),
+            Vector((xs * 0.068, 0.0, 0.228)),
+        ]
+        sweep_tube(bm, lbrk, [0.0060, 0.0058, 0.0052], sides=10, cap_start=True, cap_end=True, mat_idx=2, ref_normal=Vector((0, 1, 0)))
+    lgrip = [
+        Vector((-0.082, 0.0, 0.228)),
+        Vector((-0.070, 0.0, 0.228)),
+        Vector(( 0.000, 0.0, 0.228)),
+        Vector(( 0.070, 0.0, 0.228)),
+        Vector(( 0.082, 0.0, 0.228)),
+    ]
+    sweep_tube(bm, lgrip, [0.0115, 0.0150, 0.0160, 0.0150, 0.0115], sides=14, cap_start=True, cap_end=True, mat_idx=4, ref_normal=Vector((0, 1, 0)))
+
+    bm.verts.ensure_lookup_table()
+    lid_verts = bm.verts[lid_vert_start:]
+    lid_xf = Matrix.Translation((0.0, -0.468, 0.545)) @ Matrix.Rotation(math.radians(78.0), 4, 'X')
+    bmesh.ops.transform(bm, matrix=lid_xf, verts=lid_verts)
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('barbecue')
+    for m in mats:
+        me.materials.append(m)
+    bm.to_mesh(me)
+    bm.free()
+    for p in me.polygons:   # smooth so GLTF export keeps connected pieces joined for spec split "pieces"
+        p.use_smooth = True
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new('barbecue', me))
+    export_glb('barbecue.glb')
+
+
 build_saxophone()
 build_rubber_duck()
 build_mug()
@@ -1176,3 +1768,4 @@ build_grill_lighter()
 build_saucepan()
 build_soap_bar()
 build_hand_saw()
+build_barbecue()

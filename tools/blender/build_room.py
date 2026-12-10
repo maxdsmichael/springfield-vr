@@ -1293,6 +1293,34 @@ def floor_mesh(scene, spec: dict, M: dict) -> None:
         me.materials.append(M['floor2'])
         for poly, (i, j) in zip(me.polygons, cells):
             poly.material_index = (i + j) % 2
+    elif 'floor_joints' in spec:   # monolithic poured concrete slab with narrow saw-cut control joints and optional south apron
+        fj = spec['floor_joints']
+        half = fj.get('width', 0.014) / 2
+        apron = fj.get('apron', 0.0)
+        jx_list = fj.get('x', [])
+        jy_list = fj.get('y', [])
+        x_set = set(cuts(width, holes, 0))
+        for jx in jx_list:
+            x_set.update((max(0.0, jx - half), min(width, jx + half)))
+        y_set = set(cuts(depth, holes, 1))
+        if apron > 0.0:
+            y_set.add(min(depth, apron))
+        for jy in jy_list:
+            y_set.update((max(0.0, jy - half), min(depth, jy + half)))
+        xs, ys = sorted(x_set), sorted(y_set)
+        me, cells = flat('floor', xs, ys, 0, holes)
+        me.materials.append(M['floor'])
+        me.materials.append(M['joint'])
+        if apron > 0.0:
+            me.materials.append(M['apron'])
+        for poly, (i, j) in zip(me.polygons, cells):
+            mx, my = (xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2
+            if apron > 0.0 and my < apron:
+                poly.material_index = 2
+            elif any(abs(mx - jx) <= half + 1e-4 for jx in jx_list) or any(abs(my - jy) <= half + 1e-4 for jy in jy_list):
+                poly.material_index = 1
+            else:
+                poly.material_index = 0
     else:
         me, _ = flat('floor', cuts(width, holes, 0), cuts(depth, holes, 1), 0, holes)
         me.materials.append(M['floor'])

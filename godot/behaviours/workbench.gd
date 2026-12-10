@@ -45,6 +45,7 @@ var _chuck_spinner: Node3D
 var _dir_bolt: MeshInstance3D
 var _whir: AudioStreamPlayer3D
 var _thumb_was := false
+var _was_spinning := false
 var _buzz_cd := 0.0
 var vice_jaw: Slide
 var _bite := 0.0               # how far out the jaw stands on what it holds
@@ -117,6 +118,9 @@ func _setup_drill() -> void:
 	_whir.stream = Sounds.looping("drill_whir")
 	_whir.unit_size = 1.6
 	drill_mesh.add_child(_whir)
+	var walls := get_tree().get_first_node_in_group(SoundWalls.GROUP) as SoundWalls
+	if walls != null:
+		walls.place(_whir)
 
 	drill_carried.taken.connect(_on_drill_taken)
 	drill_carried.released.connect(_on_drill_released)
@@ -167,9 +171,10 @@ func _setup_vice() -> void:
 # The handle has turned: the jaw goes where its screw puts it, unless something is in the way.
 func _wind() -> void:
 	var want := clampf(vice_knob.angle / (VICE_TURNS * TAU), 0.0, 1.0) * vice_jaw.high
+	var releasing := false
 	if gripped:
 		if want > _bite + VICE_LOOSE:
-			_let_go()
+			releasing = true
 		else:
 			want = _bite
 	elif want < vice_jaw.offset():
@@ -178,6 +183,8 @@ func _wind() -> void:
 			want = _bite
 	vice_jaw.set_offset(want)
 	vice_jaw.body.freeze = true   # it stands where the screw has it, whatever leans on it
+	if releasing:
+		_let_go(true)
 	if gripped and vice_knob.angle < vice_knob.low:
 		vice_knob.turn_to(vice_knob.low)
 
@@ -302,13 +309,20 @@ func _close_on(want: float) -> void:
 		Haptics.thud(vice_knob.holder, 0.7)
 
 
-# Wound back off it: the thing lies loose between the jaws, as on a shelf, for a hand to take.
-func _let_go() -> void:
-	if gripped:
-		gripped.enabled = true
+# Wound back off it: the jaws open and gravity takes the unclamped item so it falls instead of floating in mid-air.
+func _let_go(drop := true) -> void:
+	var released := gripped
 	gripped = null
 	_bite = 0.0
 	vice_knob.low = 0.0
+	if released:
+		released.enabled = true
+		if drop and is_instance_valid(released.body) and released.holder == null and released.seat == null:
+			released.body.freeze = false
+			released.body.sleeping = false
+			released.body.linear_velocity = Vector3.ZERO
+			released.body.angular_velocity = Vector3.ZERO
+			Carried.astir[released] = true
 
 
 func _on_drill_taken(hand: XRController3D) -> void:
@@ -351,11 +365,21 @@ func toggle_direction(hand: XRController3D = null) -> void:
 
 
 func _read_trigger_analog(hand: XRController3D) -> float:
-	return app.grabber.trigger_analog(hand)
+	var raw := app.grabber.trigger_analog(hand)
+	if raw <= 0.0:
+		return 0.0
+	if raw > 0.03 and Hands.trigger_amount(hand) > 0.02:
+		# Precision feathering curve: cracking the trigger past the 3% switch threshold immediately
+		# creeps the planetary chuck slowly (8%), gives fine low-speed control across partial pull,
+		# and hits 100% full torque at full pull.
+		var norm := clampf((raw - 0.03) / 0.97, 0.0, 1.0)
+		return lerpf(0.08, 1.0, pow(norm, 1.35))
+	return raw
 
 
 func _stop_drill() -> void:
 	drill_speed = 0.0
+	_was_spinning = false
 	if _whir and _whir.playing:
 		_whir.stop()
 	if drill_carried and is_instance_valid(drill_carried.body):
@@ -376,23 +400,30 @@ func _physics_process(dt: float) -> void:
 	_thumb_was = thumb_now
 
 	var target_speed := _read_trigger_analog(hand)
-	drill_speed = move_toward(drill_speed, target_speed, dt * 6.5)
-	var spinning := drill_speed > 0.05
+	# Cordless DC/brushless hand drill has near-instant armature torque (~22 ms to full speed) and an
+	# electric chuck brake on release (~30 ms) — no slow minigun wind-up!
+	var accel := 45.0 if target_speed >= drill_speed else 32.0
+	drill_speed = move_toward(drill_speed, target_speed, dt * accel)
+	var spinning := drill_speed > 0.04
 	drill_carried.body.set_meta("drill_spinning", spinning)
 	drill_carried.body.set_meta("drill_speed", drill_speed)
 
 	if spinning:
-		_chuck_spinner.rotate_y(direction * drill_speed * 42.0 * dt)
+		if not _was_spinning:
+			Haptics.tick(hand, 0.25)
+		_was_spinning = true
+		_chuck_spinner.rotate_y(direction * lerpf(4.5, 46.0, drill_speed) * dt)
 		if _whir:
-			_whir.pitch_scale = lerpf(0.68, 1.28, drill_speed)
-			_whir.volume_db = linear_to_db(lerpf(0.28, 0.95, drill_speed))
+			_whir.pitch_scale = lerpf(0.38, 1.16, drill_speed)
+			_whir.volume_db = linear_to_db(lerpf(0.24, 0.95, drill_speed))
 			if not _whir.playing:
 				_whir.play()
 		_buzz_cd -= dt
 		if _buzz_cd <= 0.0:
-			_buzz_cd = 0.042
-			Haptics.pulse(hand, lerpf(0.16, 0.55, drill_speed), 0.036, lerpf(130.0, 192.0, drill_speed))
+			_buzz_cd = clampf(lerpf(0.068, 0.036, drill_speed), 0.036, 0.068)
+			Haptics.pulse(hand, lerpf(0.14, 0.55, drill_speed), 0.034, lerpf(95.0, 192.0, drill_speed))
 	else:
+		_was_spinning = false
 		if _whir and _whir.playing:
 			_whir.stop()
 
@@ -403,7 +434,7 @@ func tidy() -> void:
 	if _dir_bolt:
 		_dir_bolt.position.x = SELECTOR_LOCAL.x + 0.008
 		(_dir_bolt.material_override as StandardMaterial3D).albedo_color = Color("#D93B2B")
-	_let_go()
+	_let_go(false)
 	vice_knob.turn_to(0.0)
 	vice_jaw.set_offset(0.0)
 	vice_jaw.body.freeze = true

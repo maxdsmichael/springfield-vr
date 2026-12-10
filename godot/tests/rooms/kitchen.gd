@@ -94,7 +94,7 @@ func run(t: Node) -> void:
 		await t._frames(10)
 		var poured_puddles := t.get_tree().get_nodes_in_group(Water.PUDDLES)
 		t.check("tipping an open bottle pours an amber puddle onto the floor (%d puddles, %.2f L left)" % [poured_puddles.size(), b1.vessel.water],
-				not poured_puddles.is_empty() and b1.vessel.water < Bottle.CAPACITY - 0.03 and (poured_puddles[0] as Water.Puddle).colour.r > 0.7)
+				not poured_puddles.is_empty() and b1.vessel.water < Bottle.CAPACITY - 0.03 and poured_puddles[0].colour.r > 0.7)
 
 		# Smashing a HELD half-full bottle leaves the jagged broken bottle neck in your hand + spawns a puddle.
 		t.get_tree().call_group(Water.PUDDLES, "free")
@@ -129,7 +129,7 @@ func run(t: Node) -> void:
 		await t._frames(4)
 		var full_puddles := t.get_tree().get_nodes_in_group(Water.PUDDLES)
 		t.check("breaking a full bottle spawns a puddle sized to its remaining liquid (%d puddles)" % full_puddles.size(),
-				b3.carried.broken and not full_puddles.is_empty() and (full_puddles[0] as Water.Puddle).water > 0.2)
+				b3.carried.broken and not full_puddles.is_empty() and full_puddles[0].water > 0.2)
 
 	# 4. Working microwave: door interlock, spinning turntable rotating an item inside, countdown and bell ding.
 	var mw: Node = null

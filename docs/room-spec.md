@@ -20,6 +20,7 @@ Metres. The origin is the room's **inside south-west corner at floor level**. **
 | `colours` | yes | `wall`, `skirting`, `floor`, `ceiling`, `sky` (through windows), `beyond` (the placeholder behind arches), as `#RRGGBB`. Add `floor2` with `floor_tiles`, `cabinet`, `kick`, `door`, `knob` with `cupboards`, `door`, `knob` with a door in a doorway, and `railing` with `railings`. `threshold` paints the floor through the wall of an open opening (default `floor`). An outdoor room's windows need `trim` |
 | `floor_surface` | | What hands and loose objects hear on the floor and its thresholds. Defaults to wood. |
 | `floor_tiles` | | tile size for a chequered floor in `floor` and `floor2` |
+| `floor_joints` | | `{"x": [...], "y": [...], "width": 0.014, "apron": 0.14}`: poured-concrete saw-cut expansion joints in `joint` and an optional south doorway apron in `apron` across a monolithic `floor` slab |
 | `openings` | yes | windows, arches and square openings, and doors in them, below |
 | `stairs` | | flights of stairs going up from this room, below |
 | `floor_holes` | | `[[[x, y], [x, y]], ...]`: rectangles left out of the floor, where stairs come up from the room below |

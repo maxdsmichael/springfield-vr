@@ -100,6 +100,17 @@ func flame_points() -> Array[Vector3]:
 	return [wick_world() + Vector3(0.0, 0.014, 0.0)]
 
 
+func douse_at(at: Vector3, radius: float, litres: float) -> bool:
+	if not lit or litres <= 0.0005:
+		return false
+	var w := wick_world() + Vector3(0.0, 0.014, 0.0)
+	if w.distance_to(at) > radius + 0.055:
+		return false
+	Fire.spawn_steam_burst(self, w, 0.30)
+	set_lit(false)
+	return true
+
+
 func set_lit(on: bool) -> void:
 	if lit == on:
 		return
@@ -121,8 +132,11 @@ func _refresh_room_glow() -> void:
 func _physics_process(dt: float) -> void:
 	var w := wick_world()
 	if not lit:
-		if Fire.any_flame_near(get_tree(), w, 0.11, self):
+		if not Fire.on_water(get_tree(), w + Vector3(0.0, 0.01, 0.0)) and Fire.any_flame_near(get_tree(), w, 0.11, self):
 			set_lit(true)
+		return
+	if Fire.on_water(get_tree(), w + Vector3(0.0, 0.01, 0.0)):
+		douse_at(w + Vector3(0.0, 0.014, 0.0), 0.10, 0.05)
 		return
 
 	_flicker_t += dt * 12.0

@@ -33,6 +33,8 @@ The [audio credits](godot/sounds/CREDITS.md) list recordings, authors, licenses 
 
 The upholstery impacts are three trimmed, mono, level-adjusted excerpts of [Falling on ground 1.wav](https://freesound.org/people/studiobonk/sounds/648514/) by studiobonk, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
+The lighter-fluid ignition flash is a trimmed, mono, level-adjusted excerpt of [lighterfluid02.wav](https://freesound.org/people/edwin_p_manchester/sounds/2016/) by edwin_p_manchester, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## Default TV channels in this repo
 
 When you have no converted episodes of your own, the TV plays a plain-text Channel 1 setup card (`tools/make_tv_setup_card.py`, CC0) and three short Public Domain film excerpts in `godot/episodes/`: Ub Iwerks' *Fiddlesticks* (1930), George A. Romero's *Night of the Living Dead* theatrical trailer (1968), and NASA's *Apollo 11* Saturn V liftoff film (1969). Full sources, rights notes and timestamps are in [godot/episodes/CREDITS.md](godot/episodes/CREDITS.md), and instructions for converting your own episodes are in [media-template/episodes/README.md](media-template/episodes/README.md).

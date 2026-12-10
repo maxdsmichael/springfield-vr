@@ -1,6 +1,6 @@
 {
   "room": "front-porch",
-  "about": "Outside the front door, where the app starts: the front step, the walk to the sidewalk, the lawn, and the front of the house seen from outside, with its windows, the porch light and the bell push. The street and the sky are beyond. The lawn is two steps below the house floor. Format: docs/room-spec.md.",
+  "about": "The front yard and driveway of 742 Evergreen Terrace, where the app starts: the covered front porch step with its gable awning and pillars, the walk to the sidewalk, the rural mailbox with its hinged lid, red flag and morning newspaper, foundation flowerbeds, west shade tree, stone birdbath, stepping stones to the sloped driveway, exterior brick chimney, and Ned Flanders' house glimpsed next door across the west hedge. Format: docs/room-spec.md.",
   "size": [10.28, 8.0],
   "offset": [0, -13.48, -0.34],
   "ceiling": 5.64,
@@ -16,12 +16,16 @@
     "house": [[[-0.24, 8.0], [10.52, 20.5]], [[10.4, 9.6], [16.36, 15.8]], [[10.4, 15.8], [15.16, 20.5]]],
     "roofs": [
       {"name": "roof", "box": [[-0.64, 7.6], [12.12, 16.4]], "eave": 5.64, "ridge": 9.4, "colour": "roof"},
-      {"name": "garage roof", "box": [[11.72, 9.3], [16.76, 15.3]], "eave": 3.08, "ridge": 4.8, "colour": "roof"}
+      {"name": "garage roof", "box": [[11.72, 9.3], [16.76, 15.3]], "eave": 3.08, "ridge": 4.8, "colour": "roof"},
+      {"name": "porch roof", "box": [[4.36, 6.16], [6.92, 8.02]], "eave": 2.86, "ridge": 3.48, "colour": "roof", "ends": "trim"},
+      {"name": "flanders roof", "box": [[-9.8, 7.6], [-2.2, 15.8]], "eave": 5.4, "ridge": 8.8, "colour": "flanders roof", "ends": "flanders wall"}
     ]
   },
   "colours": {"wall": "#F2A07B", "skirting": "#F4F1E6", "floor": "#6CBF4E", "ceiling": "#8FC9F0", "sky": "#8FC9F0", "beyond": "#8FC9F0",
               "trim": "#F4F1E6", "threshold": "#C8C3B8", "concrete": "#C8C3B8", "kerb": "#D8D4CC", "street": "#6B6E75", "hedge": "#3F8F3A",
-              "roof": "#6E5249", "brass": "#D9B44A", "glass": "#FFF2B8"},
+              "roof": "#6E5249", "brass": "#D9B44A", "glass": "#FFF2B8", "brick": "#A64B38", "soil": "#5E432C", "bark": "#6E4A2E",
+              "leaf": "#49A83B", "leaf2": "#5EC44C", "stone": "#B5B0A4", "flower yellow": "#FED90F", "flower red": "#E0453A",
+              "flower purple": "#9B6ED8", "flanders wall": "#8FA668", "flanders roof": "#6B4438"},
   "openings": [
     {"name": "front", "wall": "north", "type": "arch", "from": 5.14, "width": 1.0, "height": 2.1, "sill": 0.34, "open": true},
     {"name": "bay window", "wall": "north", "type": "window", "from": 1.0, "width": 2.2, "sill": 0.94, "height": 1.5},
@@ -69,12 +73,66 @@
     {"name": "porch light arm", "surface": "metal", "box": [[4.835, 7.97, 2.26], [4.865, 7.985, 2.29]], "colour": "brass"},
     {"name": "porch light glass", "surface": "glass", "box": [[4.78, 7.83, 2.16], [4.92, 7.97, 2.38]], "colour": "glass"},
     {"name": "porch light cap", "surface": "metal", "box": [[4.765, 7.815, 2.38], [4.935, 7.985, 2.42]], "colour": "brass"},
-    {"name": "porch light foot", "surface": "metal", "box": [[4.79, 7.84, 2.13], [4.91, 7.96, 2.16]], "colour": "brass"}
+    {"name": "porch light foot", "surface": "metal", "box": [[4.79, 7.84, 2.13], [4.91, 7.96, 2.16]], "colour": "brass"},
+    {"name": "porch pillar west", "surface": "wood", "box": [[4.46, 6.22, 0.34], [4.56, 6.32, 2.86]], "colour": "trim"},
+    {"name": "porch pillar east", "surface": "wood", "box": [[6.72, 6.22, 0.34], [6.82, 6.32, 2.86]], "colour": "trim"},
+    {"name": "porch beam", "surface": "wood", "box": [[4.42, 6.20, 2.74], [6.86, 6.34, 2.86]], "colour": "trim", "wall": true},
+    {"name": "house west wall", "box": [[-0.24, 9.5, 0.0], [-0.12, 18.2, 5.64]], "colour": "wall", "wall": true},
+    {"name": "chimney stack", "surface": "concrete", "box": [[-0.64, 10.0, 0.0], [-0.24, 11.1, 9.75]], "colour": "brick", "wall": true},
+    {"name": "chimney cap", "surface": "concrete", "box": [[-0.68, 9.95, 9.75], [-0.22, 11.15, 9.90]], "colour": "stone", "wall": true},
+    {"name": "chimney flue", "surface": "ceramic", "box": [[-0.54, 10.35, 9.90], [-0.34, 10.75, 10.18]], "colour": "brick", "wall": true},
+    {"name": "flowerbed border west", "surface": "concrete", "box": [[0.72, 7.28, 0.0], [3.48, 7.40, 0.16]], "colour": "brick"},
+    {"name": "flowerbed soil west", "surface": "grass", "box": [[0.76, 7.36, 0.0], [3.44, 8.0, 0.12]], "colour": "soil"},
+    {"name": "flowerbed bloom west 1", "surface": "grass", "box": [[1.05, 7.45, 0.70], [1.22, 7.62, 0.82]], "colour": "flower yellow"},
+    {"name": "flowerbed bloom west 2", "surface": "grass", "box": [[1.65, 7.48, 0.70], [1.82, 7.65, 0.83]], "colour": "flower red"},
+    {"name": "flowerbed bloom west 3", "surface": "grass", "box": [[2.35, 7.46, 0.70], [2.52, 7.63, 0.82]], "colour": "flower purple"},
+    {"name": "flowerbed bloom west 4", "surface": "grass", "box": [[3.00, 7.48, 0.70], [3.17, 7.65, 0.82]], "colour": "flower yellow"},
+    {"name": "flowerbed border east", "surface": "concrete", "box": [[7.62, 7.28, 0.0], [9.74, 7.40, 0.16]], "colour": "brick"},
+    {"name": "flowerbed soil east", "surface": "grass", "box": [[7.66, 7.36, 0.0], [9.70, 8.0, 0.12]], "colour": "soil"},
+    {"name": "flowerbed bloom east 1", "surface": "grass", "box": [[7.95, 7.46, 0.75], [8.12, 7.63, 0.87]], "colour": "flower red"},
+    {"name": "flowerbed bloom east 2", "surface": "grass", "box": [[8.62, 7.48, 0.75], [8.79, 7.65, 0.88]], "colour": "flower yellow"},
+    {"name": "flowerbed bloom east 3", "surface": "grass", "box": [[9.28, 7.46, 0.75], [9.45, 7.63, 0.87]], "colour": "flower purple"},
+    {"name": "stepping stone 1", "surface": "concrete", "box": [[7.15, 6.45, 0.0], [7.60, 6.85, 0.018]], "colour": "stone", "wall": true},
+    {"name": "stepping stone 2", "surface": "concrete", "box": [[7.95, 6.48, 0.0], [8.40, 6.88, 0.018]], "colour": "stone", "wall": true},
+    {"name": "stepping stone 3", "surface": "concrete", "box": [[8.75, 6.45, 0.0], [9.20, 6.85, 0.018]], "colour": "stone", "wall": true},
+    {"name": "stepping stone 4", "surface": "concrete", "box": [[9.55, 6.48, 0.0], [10.00, 6.88, 0.018]], "colour": "stone", "wall": true},
+    {"name": "front tree trunk", "surface": "wood", "box": [[1.35, 5.45, 0.0], [1.72, 5.82, 2.25]], "colour": "bark"},
+    {"name": "front tree canopy low", "surface": "grass", "box": [[0.55, 4.65, 2.10], [2.55, 6.60, 3.45]], "colour": "leaf", "wall": true},
+    {"name": "front tree canopy mid", "surface": "grass", "box": [[0.80, 4.90, 3.35], [2.30, 6.35, 4.25]], "colour": "leaf2", "wall": true},
+    {"name": "front tree canopy crown", "surface": "grass", "box": [[1.08, 5.15, 4.15], [2.02, 6.10, 4.70]], "colour": "leaf", "wall": true},
+    {"name": "flanders house body", "box": [[-9.4, 8.0, 0.0], [-2.5, 15.4, 5.4]], "colour": "flanders wall", "wall": true},
+    {"name": "flanders window trim low", "box": [[-6.8, 7.94, 1.0], [-5.0, 8.0, 2.3]], "colour": "trim", "wall": true},
+    {"name": "flanders window trim high", "box": [[-6.6, 7.94, 3.6], [-5.2, 8.0, 4.7]], "colour": "trim", "wall": true}
   ],
   "props": [
     {"name": "doorbell", "material": "plastic", "tag": "fixed", "behaviour": "doorbell", "note": "The bell push, outside the front door by its latch side, at 1.2 m above the step. It rings the chime box inside in the front hall, so you hear it through the door. Its plate is one solid brass box, 14 mm proud of the wall.", "source": {"model": "wall_box"}, "colour": "#D9B44A", "fit": {"x": 0.008, "y": 0.06, "z": 0.1}, "rot": 90, "at": {"x": 6.4, "flush": "north", "z": {"centre": 1.54}}, "add": [
        {"name": "doorbell plate", "shape": "box", "box": [[6.362, 7.986, 1.482], [6.438, 8.002, 1.598]], "colour": "#D9B44A"},
-       {"name": "moving doorbell button", "surface": "plastic", "shape": "round", "axis": [0, 1, 0], "box": [[6.383, 7.972, 1.523], [6.417, 7.986, 1.557]], "colour": "#F4F1E6", "button": {"push": [0, 1, 0], "travel": 0.008}}]}
+       {"name": "moving doorbell button", "surface": "plastic", "shape": "round", "axis": [0, 1, 0], "box": [[6.383, 7.972, 1.523], [6.417, 7.986, 1.557]], "colour": "#F4F1E6", "button": {"push": [0, 1, 0], "travel": 0.008}}]},
+    {"name": "mailbox", "material": "metal", "tag": "opens",
+     "note": "The Simpsons' rural curbside mailbox beside the front walk at the sidewalk: wooden post, hollow galvanized box, a front door that folds down, a red metal flag that pivots up, and a rolled-up morning edition of The Springfield Shopper inside.",
+     "source": {"model": "wood_pole"}, "colour": "#8A5A2B", "fit": {"x": 0.085, "y": 0.085, "z": 0.96}, "at": {"x": 6.68, "y": 1.98},
+     "add": [
+       {"name": "mailbox board", "surface": "wood", "shape": "box", "box": [[6.56, 1.76, 0.96], [6.80, 2.20, 0.985]], "colour": "#8A5A2B"},
+       {"name": "mailbox floor", "surface": "metal", "shape": "box", "box": [[6.565, 1.75, 0.985], [6.795, 2.22, 0.997]], "colour": "#6E7B85"},
+       {"name": "mailbox wall west", "surface": "metal", "shape": "box", "box": [[6.565, 1.75, 0.997], [6.577, 2.22, 1.19]], "colour": "#7B8894"},
+       {"name": "mailbox wall east", "surface": "metal", "shape": "box", "box": [[6.783, 1.75, 0.997], [6.795, 2.22, 1.19]], "colour": "#7B8894"},
+       {"name": "mailbox back", "surface": "metal", "shape": "box", "box": [[6.577, 2.208, 0.997], [6.783, 2.22, 1.19]], "colour": "#6E7B85"},
+       {"name": "mailbox hood", "surface": "metal", "shape": "box", "box": [[6.565, 1.75, 1.19], [6.795, 2.22, 1.22]], "colour": "#8A97A3"},
+       {"name": "moving mailbox door", "surface": "metal", "shape": "box", "box": [[6.567, 1.738, 0.992], [6.793, 1.75, 1.215]], "colour": "#8A97A3",
+        "hinge": {"line": [[6.567, 1.744, 0.995], [6.793, 1.744, 0.995]], "max": 98}},
+       {"name": "mailbox pull", "surface": "metal", "shape": "box", "box": [[6.655, 1.718, 1.175], [6.705, 1.738, 1.195]], "colour": "#525C65", "on": "moving mailbox door"},
+       {"name": "moving mailbox flag", "surface": "metal", "shape": "box", "box": [[6.797, 1.84, 1.07], [6.807, 1.87, 1.25]], "colour": "#E03C31",
+        "hinge": {"line": [[6.795, 1.855, 1.08], [6.809, 1.855, 1.08]], "max": 90}},
+       {"name": "mailbox flag pennant", "surface": "metal", "shape": "box", "box": [[6.797, 1.84, 1.21], [6.808, 1.93, 1.26]], "colour": "#E03C31", "on": "moving mailbox flag"},
+       {"name": "morning newspaper", "surface": "paper", "shape": "round", "axis": [0, 1, 0], "box": [[6.625, 1.80, 0.997], [6.705, 2.13, 1.067]], "colour": "#F2EFE4", "loose": true, "material": "paper"}
+     ]},
+    {"name": "birdbath", "material": "ceramic", "tag": "fixed", "vessel": {},
+     "note": "A sculpted stone garden birdbath on the east front lawn whose basin catches and holds water sprayed from the garage garden hose.",
+     "source": {"model": "bowl"}, "colour": "#C4BFB4", "fit": {"x": 0.46, "y": 0.46, "z": 0.11}, "at": {"x": 8.45, "y": 4.45, "z": {"bottom": 0.64}},
+     "add": [
+       {"name": "birdbath pedestal", "surface": "concrete", "shape": "round", "axis": [0, 0, 1], "box": [[8.38, 4.38, 0.06], [8.52, 4.52, 0.65]], "colour": "#B5B0A4"},
+       {"name": "birdbath foot", "surface": "concrete", "shape": "round", "axis": [0, 0, 1], "box": [[8.28, 4.28, 0.0], [8.62, 4.62, 0.065]], "colour": "#ACA79B"}
+     ]}
   ],
   "cameras": [
     {"name": "1-start", "eye": [6.0, 7.0, 1.94], "look": [5.64, 8.0, 1.5]},

@@ -106,17 +106,153 @@ def water_boil() -> list[float]:
     return clamp_peak(out, 0.52)
 
 
-# 6. Lighter fluid squirt ("fluid_squirt"): pressurized liquid stream hiss
-def fluid_squirt() -> list[float]:
-    n = int(RATE * 0.45)
-    out = []
-    bp = 0.0
+# 6. Lighter fluid squeeze ("fluid_squirt_1..3"), empty bottle squeeze ("fluid_empty_1..3") & release ("fluid_glug")
+def _biquad_bp(samples: list[float], f_curve: list[float], q: float) -> list[float]:
+    """Time-varying 2nd-order bandpass filter for resonant nozzle jet & Helmholtz bottle cavity synthesis."""
+    out = [0.0] * len(samples)
+    x1 = x2 = y1 = y2 = 0.0
+    for i, x0 in enumerate(samples):
+        fc = max(60.0, min(RATE * 0.42, f_curve[i]))
+        w0 = 2.0 * math.pi * fc / RATE
+        alpha = math.sin(w0) / (2.0 * q)
+        b0 = alpha
+        b2 = -alpha
+        a0 = 1.0 + alpha
+        a1 = -2.0 * math.cos(w0)
+        a2 = 1.0 - alpha
+        y0 = (b0 * x0 + b2 * x2 - a1 * y1 - a2 * y2) / a0
+        out[i] = y0
+        x2, x1 = x1, x0
+        y2, y1 = y1, y0
+    return out
+
+
+def fluid_squirt(take: int) -> list[float]:
+    """Pressurized squeeze of a liquid-filled plastic bottle: soft HDPE wall flex + swept narrow-orifice
+    liquid stream formant ('pssshhwiiirt!') + subtle wet droplet breakup modulation."""
+    frng = random.Random(74210 + take)
+    dur = (0.42, 0.46, 0.39)[take % 3]
+    n = int(RATE * dur)
+    out = [0.0] * n
+
+    # 1. Soft liquid-backed polyethylene wall flex & dull hydraulic thump at squeeze onset:
+    base_thump = 128.0 + 11.0 * take
+    for i in range(min(int(0.085 * RATE), n)):
+        t = i / RATE
+        env = math.sin(math.pi * min(1.0, t / 0.012)) if t < 0.006 else math.exp(-(t - 0.006) * 42.0)
+        out[i] += 0.24 * env * math.sin(2.0 * math.pi * (base_thump - 38.0 * t) * t)
+
+    # 1-2 tiny plastic grip micro-creases as fingers indent the bottle wall:
+    for ct, cf, camp in ((0.008 + 0.004 * take, 980.0 + 130.0 * take, 0.14), (0.026 + 0.005 * take, 1420.0, 0.10)):
+        i0 = int(ct * RATE)
+        for k in range(min(int(0.011 * RATE), n - i0)):
+            tk = k / RATE
+            c_env = math.exp(-tk * 360.0)
+            out[i0 + k] += camp * c_env * (math.sin(2.0 * math.pi * cf * tk) + 0.5 * frng.uniform(-1.0, 1.0))
+
+    # 2. Swept narrow-nozzle liquid jet ('psshhwiirt') with wet splatter envelope:
+    noise = [frng.uniform(-1.0, 1.0) for _ in range(n)]
+    f_jet = []
+    f_sheen = []
+    f_peak = 2550.0 + 210.0 * take
+    for i in range(n):
+        u = i / max(1, n - 1)
+        arc = math.sin(math.pi * min(1.0, u ** 0.72))
+        f_jet.append(1250.0 + (f_peak - 1250.0) * arc)
+        f_sheen.append(3900.0 + 1450.0 * arc)
+    jet_band = _biquad_bp(noise, f_jet, 2.6)
+    sheen_band = _biquad_bp(noise, f_sheen, 3.4)
+
+    mod_hz = 31.0 + 5.5 * take
     for i in range(n):
         t = i / RATE
-        env = min(1.0, t / 0.02) * min(1.0, (n - i) / (0.06 * RATE))
-        bp = 0.45 * bp + 0.55 * rng.uniform(-1.0, 1.0)
-        out.append(0.34 * env * bp * (0.85 + 0.15 * math.sin(2 * math.pi * 24.0 * t)))
-    return clamp_peak(out, 0.58)
+        attack = min(1.0, max(0.0, (t - 0.010) / 0.026))
+        release = min(1.0, (n - i) / (0.075 * RATE))
+        env = attack * release
+        splatter = 0.80 + 0.20 * math.sin(2.0 * math.pi * mod_hz * t + take)
+        out[i] += env * splatter * (0.62 * jet_band[i] + 0.34 * sheen_band[i])
+
+    # 3. Embedded wet liquid stream micro-gluglets so it reads unmistakably as liquid, not dry air:
+    for _ in range(5):
+        i0 = frng.randint(int(0.05 * RATE), n - int(0.05 * RATE))
+        f0 = frng.uniform(520.0, 980.0)
+        span = int(0.020 * RATE)
+        for k in range(min(span, n - i0)):
+            tk = k / RATE
+            genv = math.sin(math.pi * k / span)
+            out[i0 + k] += 0.11 * genv * math.sin(2.0 * math.pi * (f0 + 620.0 * tk) * tk)
+
+    return clamp_peak(out, 0.60)
+
+
+def fluid_empty(take: int) -> list[float]:
+    """Squeezing an EMPTY plastic lighter-fluid bottle: hollow HDPE plastic crinkle/buckle pops +
+    rising Helmholtz bottle-cavity dry air puff ('khh-pffft!') through the tiny squirt nozzle."""
+    frng = random.Random(74220 + take)
+    dur = (0.40, 0.44, 0.37)[take % 3]
+    n = int(RATE * dur)
+    out = [0.0] * n
+
+    # 1. Hollow polyethylene wall crinkle & snap-buckle transients (asymmetric dent pops + slight rebound):
+    buckle_events = [
+        (0.004, 460.0 + 35.0 * take, 2150.0, 0.42),
+        (0.024 + 0.005 * take, 540.0, 2680.0, 0.34),
+        (0.058 + 0.007 * take, 620.0, 1920.0, 0.26),
+        (0.105 + 0.008 * take, 580.0, 2420.0, 0.19),
+        (dur - 0.095, 490.0, 1780.0, 0.22),   # hollow plastic wall spring-back crinkle
+    ]
+    for t0, f_body, f_crink, amp in buckle_events:
+        i0 = int(t0 * RATE)
+        span = int(0.022 * RATE)
+        for k in range(min(span, max(0, n - i0))):
+            tk = k / RATE
+            body_env = math.exp(-tk * 175.0)
+            crink_env = math.exp(-tk * 430.0)
+            body = math.sin(2.0 * math.pi * (f_body - 90.0 * tk) * tk)
+            crink = math.sin(2.0 * math.pi * (f_crink + 320.0 * tk) * tk) + 0.75 * frng.uniform(-1.0, 1.0)
+            out[i0 + k] += amp * (0.58 * body_env * body + 0.48 * crink_env * crink)
+
+    # 2. Helmholtz hollow-bottle air cavity resonance (215 -> 355 Hz as bottle volume crushes)
+    #    + dry turbulent air puff ('pffft') out the narrow plastic orifice:
+    noise = [frng.uniform(-1.0, 1.0) for _ in range(n)]
+    f_cavity = []
+    f_nozzle = []
+    for i in range(n):
+        t = i / RATE
+        crush = min(1.0, t / 0.19)
+        f_cavity.append(215.0 + (135.0 + 18.0 * take) * crush)
+        f_nozzle.append(1050.0 + (780.0 + 90.0 * take) * math.sin(math.pi * min(1.0, t / 0.23)))
+    cavity_air = _biquad_bp(noise, f_cavity, 4.2)
+    nozzle_puff = _biquad_bp(noise, f_nozzle, 1.9)
+
+    for i in range(n):
+        t = i / RATE
+        # Air puff peaks quickly while walls collapse, then dies out once the bottle is squashed flat!
+        puff_env = min(1.0, max(0.0, (t - 0.008) / 0.022)) * math.exp(-max(0.0, t - 0.045) * 9.8)
+        out[i] += puff_env * (0.78 * cavity_air[i] + 0.56 * nozzle_puff[i])
+
+    return clamp_peak(out, 0.60)
+
+
+def fluid_glug() -> list[float]:
+    """Soft plastic wall rebound + inward air suck-back bubble when releasing a half-full squeeze bottle."""
+    frng = random.Random(74230)
+    n = int(RATE * 0.24)
+    out = [0.0] * n
+    noise = [frng.uniform(-1.0, 1.0) for _ in range(n)]
+    suck = _biquad_bp(noise, [980.0 - 420.0 * (i / n) for i in range(n)], 2.8)
+    for i in range(n):
+        t = i / RATE
+        env = min(1.0, t / 0.018) * math.exp(-t * 14.0)
+        out[i] += 0.24 * env * suck[i]
+    for t0, f0, amp in ((0.032, 260.0, 0.24), (0.098, 320.0, 0.19)):
+        i0 = int(t0 * RATE)
+        span = int(0.042 * RATE)
+        for k in range(min(span, n - i0)):
+            tk = k / RATE
+            env = math.sin(math.pi * k / span)
+            out[i0 + k] += amp * env * math.sin(2.0 * math.pi * (f0 + 480.0 * tk) * tk)
+    return clamp_peak(out, 0.48)
 
 
 # 7. Cozy crackling hearth / charcoal fire loop ("fire_crackle")
@@ -238,7 +374,10 @@ replaced('stove_burn.wav', filtered_loop(0.76, 0.36))
 replaced('hood_fan.wav', filtered_loop(0.84, 0.32, 120.0))
 write('hand_sizzle.wav', hand_sizzle())
 replaced('water_boil.wav', water_boil())
-write('fluid_squirt.wav', fluid_squirt())
+for _take_i in range(1, 4):
+    replaced(f'fluid_squirt_{_take_i}.wav', fluid_squirt(_take_i - 1))
+    replaced(f'fluid_empty_{_take_i}.wav', fluid_empty(_take_i - 1))
+replaced('fluid_glug.wav', fluid_glug())
 replaced('fire_crackle.wav', fire_crackle())
 write('fireball_boom.wav', fireball_boom())
 replaced('drill_whir.wav', drill_whir())

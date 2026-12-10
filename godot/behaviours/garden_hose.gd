@@ -78,6 +78,8 @@ var _supports: Array[AABB] = []
 var _room_box := AABB()                      # this room, if the house knows it: a corner to turn must be inside it
 var _route_for := [Vector3.INF, Vector3.INF]   # the ends the last route was found for,
 var _route_is := PackedVector3Array()        # and that route
+var _haptic_cd := 0.0
+var _runoff_tint := 0.0                      # 0 = clean water, 1 = muddy car-wash runoff
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -395,11 +397,16 @@ func _on_nozzle_taken(hand: XRController3D) -> void:
 
 
 func spigot_flow() -> float:
-	return clampf(spigot_knob.angle / deg_to_rad(120.0), 0.0, 1.0)
+	return clampf(spigot_knob.angle / deg_to_rad(180.0), 0.0, 1.0)
+
+
+func spigot_power() -> float:
+	var open := spigot_flow()
+	return open * (0.48 + 1.02 * open * open)
 
 
 func open_spigot(fraction := 1.0) -> void:
-	spigot_knob.turn_to(clampf(fraction, 0.0, 1.0) * deg_to_rad(150.0))
+	spigot_knob.turn_to(clampf(fraction, 0.0, 1.0) * deg_to_rad(180.0))
 	set_physics_process(true)
 
 
@@ -767,7 +774,7 @@ func _physics_process(_dt: float) -> void:
 		_thumb_was = thumb_now
 		squeeze = app.grabber.trigger_analog(hand)
 
-	var flow := spigot_flow() * (0.65 + 0.55 * squeeze) if nozzle_valve_open else 0.0
+	var flow := spigot_power() * (1.0 + 0.35 * squeeze) if nozzle_valve_open else 0.0
 	if flow <= 0.03:
 		_stop_water()
 		if hand == null and not _rewinding and nozzle.lies_still() and paid <= 0.0:
@@ -780,6 +787,7 @@ func _physics_process(_dt: float) -> void:
 func _stop_water() -> void:
 	spraying = false
 	water.flow = 0.0
+	water.arc_points.clear()
 	_stream.visible = false
 	jet.clear()
 
@@ -787,8 +795,15 @@ func _stop_water() -> void:
 # The stream: the path water thrown from the nozzle takes, to the first thing in its way. It is
 # looked for in short straight steps, then drawn as the true curve, in many more.
 func _spray(flow: float, hand: XRController3D) -> void:
+	var dt := get_physics_process_delta_time()
+	var pressure := clampf(flow / 1.95, 0.0, 1.0)
 	var muzzle := nozzle.body.to_global(_mouth)
-	var v0 := (nozzle.body.global_basis * _tip).normalized() * lerpf(3.2, 7.6, clampf(flow, 0.0, 1.2))
+	var v0 := (nozzle.body.global_basis * _tip).normalized() * lerpf(3.1, 11.8, pressure)
+	if hand != null and flow > 0.85:
+		_haptic_cd -= dt
+		if _haptic_cd <= 0.0:
+			_haptic_cd = 0.048
+			Haptics.pulse(hand, lerpf(0.08, 0.34, clampf((flow - 0.85) / 1.1, 0.0, 1.0)), 0.034, lerpf(115.0, 175.0, pressure))
 	var fall := Vector3.DOWN * 0.5 * JET_GRAVITY
 	var space := get_world_3d().direct_space_state
 	var ray := PhysicsRayQueryParameters3D.create(muzzle, muzzle, Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.DOORS | Layers.HINGED | Layers.MOVING, [nozzle.body.get_rid()])
@@ -826,21 +841,32 @@ func _spray(flow: float, hand: XRController3D) -> void:
 				lands = h_hit.surface_pt
 				off = h_hit.normal
 				break
+	var dirt_removed := 0.0
 	if struck and struck.has_meta(&"car_wash"):
-		struck.get_meta(&"car_wash").spray(struck, lands, off, flow, get_physics_process_delta_time())
+		var washed = struck.get_meta(&"car_wash").spray(struck, lands, off, flow, dt)
+		if washed is float or washed is int:
+			dirt_removed = float(washed)
+	var target_tint := clampf(dirt_removed * 1.35, 0.0, 1.0)
+	_runoff_tint = lerpf(_runoff_tint, target_tint, 0.35 if target_tint > _runoff_tint else minf(1.0, dt * 6.0))
 	jet.resize(JET_POINTS)
 	for i in JET_POINTS:
 		var s := flight * i / (JET_POINTS - 1)
 		jet[i] = muzzle + v0 * s + fall * s * s
 	jet[JET_POINTS - 1] = lands
-	tube(_stream.mesh, jet, 0.005, 0.011, JET_SIDES, Vector2.ZERO, true)
+	var r0 := lerpf(0.005, 0.007, pressure)
+	var r1 := lerpf(0.010, 0.016, pressure)
+	tube(_stream.mesh, jet, r0, r1, JET_SIDES, Vector2.ZERO, true)
 	_stream.visible = true
-	# The Water falls from just off what the stream struck, carrying the jet's arrival direction so hands
-	# and tilted props deflect pressurized hose spray along their surface into secondary hands, vessels or floor.
+	# The Water falls from just off what the stream struck, carrying the jet's arrival direction, runoff tint
+	# and upstream arc path so hands and tilted props deflect pressurized hose spray while systemic Fire.douse
+	# extinguishes flames anywhere along the jet.
+	var runoff_colour := Water.COLOUR.lerp(Color("#6E4E32", Water.COLOUR.a), _runoff_tint)
+	water.set_liquid(runoff_colour)
+	water.arc_points = jet
 	var impact_vel := v0 + Vector3.DOWN * (JET_GRAVITY * flight)
 	water.incoming_dir = impact_vel.normalized() if impact_vel.length_squared() > 1e-4 else Vector3.DOWN
 	water.global_position = lands + off * 0.01 + (Vector3(0.0, 0.014, 0.0) if struck_hand else Vector3.ZERO)
-	water.flow = clampf(flow, 0.2, 1.2)
+	water.flow = clampf(flow, 0.2, 1.85)
 
 
 # A round tube through `points` (in the world), `sides` round, `r0` wide at its start and `r1` at its

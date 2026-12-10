@@ -105,33 +105,63 @@ func _build_flame_meshes() -> void:
 	prop.add_child(_flame_root)
 	_flame_root.position = _tip_local
 
+	var teardrop := _make_teardrop_flame_mesh(0.0085, 0.042)
 	_outer_flame = MeshInstance3D.new()
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.001
-	cone.bottom_radius = 0.009
-	cone.height = 0.040
-	cone.radial_segments = 8
-	_outer_flame.mesh = cone
-	_outer_flame.position = Vector3(0.0, 0.018, 0.0)
+	_outer_flame.set_meta("no_ink", true)
+	_outer_flame.mesh = teardrop
+	_outer_flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var outer_mat := StandardMaterial3D.new()
 	outer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	outer_mat.albedo_color = Color(1.0, 0.68, 0.14)
+	outer_mat.albedo_color = Color(1.0, 0.66, 0.12)
 	_outer_flame.material_override = outer_mat
 	_flame_root.add_child(_outer_flame)
 
 	_inner_flame = MeshInstance3D.new()
-	var core := CylinderMesh.new()
-	core.top_radius = 0.0008
-	core.bottom_radius = 0.0048
-	core.height = 0.019
-	core.radial_segments = 7
-	_inner_flame.mesh = core
-	_inner_flame.position = Vector3(0.0, 0.009, 0.0)
+	_inner_flame.set_meta("no_ink", true)
+	_inner_flame.mesh = _make_teardrop_flame_mesh(0.0046, 0.021)
+	_inner_flame.position = Vector3(0.0, 0.001, 0.0)
+	_inner_flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var inner_mat := StandardMaterial3D.new()
 	inner_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	inner_mat.albedo_color = Color(0.28, 0.66, 1.0)
+	inner_mat.albedo_color = Color(0.32, 0.72, 1.0)
 	_inner_flame.material_override = inner_mat
 	_flame_root.add_child(_inner_flame)
+
+
+static func _make_teardrop_flame_mesh(max_r: float, h: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var prof := [
+		Vector2(max_r * 0.30, 0.0),
+		Vector2(max_r * 0.92, h * 0.18),
+		Vector2(max_r * 1.00, h * 0.38),
+		Vector2(max_r * 0.72, h * 0.64),
+		Vector2(max_r * 0.34, h * 0.86),
+		Vector2(max_r * 0.04, h),
+	]
+	var sides := 10
+	var rings: Array = []
+	for k in prof.size():
+		var r: float = prof[k].x
+		var y: float = prof[k].y
+		var ring: Array[Vector3] = []
+		for s in sides:
+			var a := TAU * float(s) / float(sides)
+			ring.append(Vector3(cos(a) * r, y, sin(a) * r))
+		rings.append(ring)
+	for k in range(prof.size() - 1):
+		var r0: Array[Vector3] = rings[k]
+		var r1: Array[Vector3] = rings[k + 1]
+		for s in sides:
+			var sn := (s + 1) % sides
+			st.add_vertex(r0[s])
+			st.add_vertex(r1[sn])
+			st.add_vertex(r0[sn])
+			st.add_vertex(r0[s])
+			st.add_vertex(r1[s])
+			st.add_vertex(r1[sn])
+	st.generate_normals()
+	return st.commit()
 
 
 func _on_taken(hand: XRController3D) -> void:
@@ -175,6 +205,18 @@ func flame_points() -> Array[Vector3]:
 	return [tip_world() + Vector3(0.0, 0.015, 0.0)]
 
 
+func douse_at(at: Vector3, radius: float, litres: float) -> bool:
+	if not lit or litres <= 0.0005:
+		return false
+	var t := tip_world() + Vector3(0.0, 0.015, 0.0)
+	if t.distance_to(at) > radius + 0.055:
+		return false
+	latched = false
+	Fire.spawn_steam_burst(self, t, 0.30)
+	set_lit(false)
+	return true
+
+
 func _physics_process(dt: float) -> void:
 	var hand: XRController3D = carried.holder if carried != null else null
 	if hand != null and app != null and "grabber" in app:
@@ -199,6 +241,9 @@ func _physics_process(dt: float) -> void:
 	_flicker_t += dt * 16.0
 	# Keep the flame standing upright into the world with a gentle lively flicker!
 	var tip := tip_world()
+	if Fire.on_water(get_tree(), tip + Vector3(0.0, 0.012, 0.0)):
+		douse_at(tip + Vector3(0.0, 0.015, 0.0), 0.10, 0.05)
+		return
 	var sway_x := sin(_flicker_t * 1.3) * 0.08
 	var sway_z := cos(_flicker_t * 1.1) * 0.08
 	var up := Vector3(sway_x, 1.0, sway_z).normalized()

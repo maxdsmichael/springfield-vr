@@ -1,0 +1,290 @@
+# The back yard's own test, run by tests/test_house.gd:
+# - Walking out from the TV room through the glazed see-through patio door onto the back patio and lawn.
+# - All rear house windows (including the kitchen sink window!) have their flat sky cards hidden so looking
+#   out from the kitchen shows the real 3D back yard and distant sky dome, never a flat card against the glass.
+# - Homer's relocated kettle barbecue grill on the patio: fast/small items thrown downward into the bowl stay
+#   inside on the charcoal bed without clipping out the bottom; lighter fluid + piezo lighter triggers the
+#   Treehouse of Horror I mushroom fireball; and water from the outdoor patio tap / garden bucket extinguishes
+#   the burning coals systemically via Fire.douse!
+# - Sitting in Homer's hammock between the two shade trees and swinging open the slanted cellar bulkhead doors.
+extends RefCounted
+
+const ROOM := "back-yard"
+const OFFSET := Vector3(0.0, -0.338, -4.84)   # house (0, 4.84, -0.338) -> Godot (x, z, -y)
+
+
+static func at(x: float, y: float, z: float) -> Vector3:
+	return Vector3(x, -0.338 + z, -(4.84 + y))
+
+
+func run(t: Node) -> void:
+	await _patio_door_and_kitchen_window_sky(t)
+	await _barbecue_retention_fireball_and_water_douse(t)
+	await _hammock_cellar_and_yard_props(t)
+	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
+	await t._frames(6)
+
+
+func _patio_door_and_kitchen_window_sky(t: Node) -> void:
+	var view: RoomView = t.app.house.view
+	var pdoor: Door = t._holdable("moving patio door", "tv-room")
+	t.check("the back yard is in the house's rooms, connected to the TV room by its hinged patio door",
+			view.rooms.has(ROOM) and "tv-room" in view.neighbours(ROOM) and pdoor != null)
+	if pdoor == null:
+		return
+
+	# 1. Verify the TV room patio door has a genuinely see-through glass pane and both indoor + outdoor knobs.
+	var pmi := pdoor.part as MeshInstance3D
+	var patio_see_thru := false
+	if pmi != null:
+		var pane := pmi.find_child("patio door glass", false, false) as MeshInstance3D
+		if pane != null and pane.material_override is BaseMaterial3D:
+			var m := pane.material_override as BaseMaterial3D
+			patio_see_thru = m.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and m.albedo_color.a < 0.4
+	t.check("the TV room patio door has see-through glass and indoor/outdoor knobs (%d knobs)" % pdoor.knobs.size(),
+			patio_see_thru and pdoor.knobs.size() >= 2)
+
+	# 2. Verify NO opaque purple cap blocks the kitchen window frame and NO flat sky slab stands outside any rear window!
+	var kitchen_frame := t.app.house.get_node("kitchen").find_child("window frame and curtains", true, false) as MeshInstance3D
+	var kitchen_frame_clear := true
+	if kitchen_frame and kitchen_frame.mesh is ArrayMesh:
+		for s in (kitchen_frame.mesh as ArrayMesh).get_surface_count():
+			var m := kitchen_frame.get_surface_override_material(s)
+			if m != null and m.resource_name.begins_with("cap "):
+				kitchen_frame_clear = false
+	var rear_sky_hidden := []
+	var rear_sky_shown := []
+	for rname in ["kitchen", "tv-room", "lisas-room", "barts-room", "half-bath", "rumpus-room"]:
+		var rnode: Node3D = t.app.house.get_node_or_null(rname)
+		if rnode == null:
+			continue
+		for mi: MeshInstance3D in rnode.find_children("sky*", "MeshInstance3D", true, false):
+			if House.extras(mi).get("kind", "") == "sky":
+				var c := mi.global_transform * mi.get_aabb().get_center()
+				if c.z < -4.7:   # north/rear side of the house
+					(rear_sky_shown if mi.is_visible_in_tree() else rear_sky_hidden).append("%s:%s" % [rname, mi.name])
+	t.check("the kitchen window has no opaque cap and every rear window hides its flat sky card in favour of the 3D back yard and distant sky dome (%d hidden, shown=%s)" % [
+			rear_sky_hidden.size(), rear_sky_shown],
+			kitchen_frame_clear and rear_sky_hidden.size() >= 6 and rear_sky_shown.is_empty())
+
+	# 3. Looking out the kitchen sink window draws the back yard (and its 44.5 m sky dome) straight through the clear glass!
+	var camera := Camera3D.new()
+	camera.fov = 90.0
+	t.add_child(camera)
+	camera.make_current()
+	camera.look_at_from_position(Vector3(6.36, 1.55, -3.5), Vector3(6.36, 1.55, -8.0))
+	await t._frames(3)
+	view.settle()
+	var dome_vis := false
+	for mi: MeshInstance3D in t.app.house.get_node(ROOM).find_children("*", "MeshInstance3D", true, false):
+		if House.extras(mi).get("dome", false) and mi.is_visible_in_tree() and mi.layers != 0:
+			dome_vis = true
+	t.check("from the kitchen sink, looking out the window draws the 3D back yard and distant sky dome",
+			view.drawn.has("room " + ROOM) and dome_vis)
+
+	# 4. Open the patio door and verify the TV room and back yard see each other through the doorway.
+	pdoor.set_angle(deg_to_rad(80.0))
+	camera.look_at_from_position(Vector3(3.45, 1.6, -3.6), Vector3(3.45, 1.4, -7.5))
+	await t._frames(3)
+	t.check("opening the patio door draws the back yard from the TV room", view.drawn.has("room " + ROOM))
+	t.app.head.make_current()
+	camera.queue_free()
+	pdoor.tidy()
+	await t._frames(3)
+
+
+func _barbecue_retention_fireball_and_water_douse(t: Node) -> void:
+	var bbq_b: Node = null
+	var fluid_b: Node = null
+	var lighter_b: Node = null
+	var tap_b: Node = null
+	for b: Node in t.app.house.behaviours:
+		if b.get_meta("room").name != ROOM:
+			continue
+		var sp: String = b.get_script().resource_path
+		if sp.ends_with("/barbecue.gd"):
+			bbq_b = b
+		elif sp.ends_with("/lighter_fluid.gd"):
+			fluid_b = b
+		elif sp.ends_with("/grill_lighter.gd"):
+			lighter_b = b
+		elif sp.ends_with("/tap.gd"):
+			tap_b = b
+	var lid_c: Carried = t._holdable("Loose barbecue lid", ROOM)
+	var lighter_c: Carried = t._holdable("Loose patio lighter", ROOM)
+	var bone_c: Carried = t._holdable("Loose chew bone", ROOM)
+	var bucket_c: Carried = t._holdable("Loose yard bucket", ROOM)
+	t.check("the back yard patio has Homer's kettle barbecue, removable lid, lighter fluid, piezo lighter, outdoor hose bib and bucket",
+			bbq_b != null and lid_c != null and fluid_b != null and lighter_b != null and lighter_c != null and tap_b != null and bucket_c != null and bone_c != null)
+	if bbq_b == null or fluid_b == null or lighter_b == null or lighter_c == null:
+		return
+
+	t.app.player.spawn(at(5.2, 2.4, 0.02), 0.0)
+	await t._frames(4)
+
+	# 1. Throw both a small slender prop (chew bone) and the lighter fluid bottle FAST downward & off-center
+	#    into the open kettle bowl: neither may clip out the bottom or leak through the bowl walls!
+	var coals: Vector3 = bbq_b.coals_world()
+	for entry in [[bone_c, Vector3(0.11, 0.36, -0.09), Vector3(-0.4, -6.2, 0.3)], [fluid_b.carried, Vector3(-0.12, 0.40, 0.10), Vector3(0.3, -5.8, -0.4)]]:
+		var prop_c: Carried = entry[0]
+		if prop_c == null:
+			continue
+		prop_c.body.freeze = false
+		prop_c.body.sleeping = false
+		prop_c.body.global_position = coals + (entry[1] as Vector3)
+		prop_c.body.linear_velocity = entry[2] as Vector3
+		prop_c.body.angular_velocity = Vector3(2.0, 1.0, -1.5)
+	await t._frames(65)
+	for prop_c: Carried in [bone_c, fluid_b.carried]:
+		if prop_c == null:
+			continue
+		var p := prop_c.body.global_position
+		var radial := Vector2(p.x - coals.x, p.z - coals.z).length()
+		t.check("%s thrown fast into the kettle barbecue stays inside on the charcoal bed without clipping out the bottom (y=%.2f vs coals %.2f, r=%.2f m)" % [
+				prop_c.looks.name, p.y, coals.y, radial],
+				p.y > coals.y - 0.08 and p.y < coals.y + 0.24 and radial < 0.42)
+	t.app.house.tidy()
+	await t._frames(4)
+
+	# 1b. Verify sculpted charcoal grate + pillowed briquettes + live lighter-fluid stream, sight gauge,
+	#     full-bottle `fluid_squirt` SFX, and empty-bottle `fluid_empty` SFX!
+	var bbq_prop := bbq_b.prop as MeshInstance3D
+	var has_briquettes := bbq_prop != null and bbq_prop.find_child("PillowedBriquettes", true, false) != null and bbq_prop.find_child("CharcoalGrate", true, false) != null
+	t.check("Homer's crimson kettle barbecue has a wire charcoal grate and sculpted pillowed charcoal briquettes", has_briquettes)
+
+	var fluid_c: Carried = fluid_b.carried
+	var stream_mi := fluid_b.find_child("FluidStreamArc", false, false) as MeshInstance3D
+	var squirt_loop := fluid_b.find_child("FluidSquirtLoop", false, false) as AudioStreamPlayer3D
+	var gauge_mi := (fluid_b.prop as Node3D).find_child("FluidSightGauge", false, false) as MeshInstance3D
+	var f_at := fluid_c.body.global_transform * fluid_c.box.get_center()
+	await t._go(t.left, f_at, 6)
+	await t._grip(t.left, true)
+	var full_gauge_h := gauge_mi.scale.y if gauge_mi != null else 0.0
+	t.triggering[t.left] = true
+	await t._frames(6)
+	var stream_shown := stream_mi != null and stream_mi.visible and bool(stream_mi.get_meta("no_ink", false))
+	var squirt_sfx := false
+	for p_snd in t.get_tree().current_scene.get_children():
+		if p_snd is AudioStreamPlayer3D and (p_snd as AudioStreamPlayer3D).stream != null:
+			if "fluid_squirt" in (p_snd as AudioStreamPlayer3D).stream.resource_path:
+				squirt_sfx = true
+	var loop_running := squirt_loop != null and squirt_loop.playing
+	var drained_gauge_h := gauge_mi.scale.y if gauge_mi != null else 0.0
+	t.check("squeezing a full lighter fluid bottle renders the continuous clear no_ink stream, drains the sight gauge, and plays fluid_squirt + continuous squirt loop",
+			stream_shown and squirt_sfx and loop_running and drained_gauge_h < full_gauge_h)
+	t.triggering[t.left] = false
+	await t._frames(3)
+	var glug_players := 0
+	for p_snd in t.get_tree().current_scene.get_children():
+		if p_snd is AudioStreamPlayer3D and (p_snd as AudioStreamPlayer3D).stream != null:
+			if "fluid_glug" in (p_snd as AudioStreamPlayer3D).stream.resource_path:
+				glug_players += 1
+	t.check("releasing a still-filled lighter fluid bottle stops the squirt loop and plays fluid_glug",
+			glug_players >= 1 and squirt_loop != null and not squirt_loop.playing)
+
+	# Empty the bottle and squeeze again -> stream & gauge hide, `fluid_empty` plays, and releasing adds NO wet glug!
+	fluid_b.fluid_left = 0.0
+	fluid_b._update_fluid_gauge()
+	t.triggering[t.left] = true
+	await t._frames(4)
+	var empty_sfx := false
+	for p_snd in t.get_tree().current_scene.get_children():
+		if p_snd is AudioStreamPlayer3D and (p_snd as AudioStreamPlayer3D).stream != null:
+			if "fluid_empty" in (p_snd as AudioStreamPlayer3D).stream.resource_path:
+				empty_sfx = true
+	var stream_hidden_when_empty := stream_mi != null and not stream_mi.visible and (gauge_mi == null or not gauge_mi.visible)
+	t.check("squeezing an empty lighter fluid bottle hides the fluid stream and sight gauge and plays fluid_empty",
+			empty_sfx and stream_hidden_when_empty and not squirt_loop.playing)
+	var glugs_before_empty_release := 0
+	for p_snd in t.get_tree().current_scene.get_children():
+		if p_snd is AudioStreamPlayer3D and (p_snd as AudioStreamPlayer3D).stream != null:
+			if "fluid_glug" in (p_snd as AudioStreamPlayer3D).stream.resource_path:
+				glugs_before_empty_release += 1
+	t.triggering[t.left] = false
+	await t._frames(3)
+	var glugs_after_empty_release := 0
+	for p_snd in t.get_tree().current_scene.get_children():
+		if p_snd is AudioStreamPlayer3D and (p_snd as AudioStreamPlayer3D).stream != null:
+			if "fluid_glug" in (p_snd as AudioStreamPlayer3D).stream.resource_path:
+				glugs_after_empty_release += 1
+	t.check("releasing an empty lighter fluid bottle does not play fluid_glug",
+			glugs_after_empty_release <= glugs_before_empty_release)
+	await t._grip(t.left, false)
+	t.app.house.tidy()
+	await t._frames(4)
+
+	# 2. Soak the coals with lighter fluid and ignite with the patio piezo lighter -> Treehouse of Horror I fireball + fluid_ignite!
+	fluid_b.squirt(0.26, bbq_b)
+	var l_at := lighter_c.body.global_transform * lighter_c.box.get_center()
+	await t._go(t.left, l_at, 6)
+	await t._grip(t.left, true)
+	t.thumbing[t.left] = true
+	await t._frames(3)
+	t.thumbing[t.left] = false
+	await t._go(t.left, bbq_b.coals_world() + Vector3(0.0, 0.10, 0.0), 10)
+	await t._frames(3)
+	var ignite_sfx := false
+	for p_snd in t.get_tree().current_scene.get_children():
+		if p_snd is AudioStreamPlayer3D and (p_snd as AudioStreamPlayer3D).stream != null:
+			if "fluid_ignite" in (p_snd as AudioStreamPlayer3D).stream.resource_path:
+				ignite_sfx = true
+	await t._frames(5)
+	t.check("igniting fluid-soaked coals on the back patio layers fluid_ignite into Homer's mushroom fireball",
+			bbq_b.lit and bbq_b.fireball_count == 1 and ignite_sfx)
+	await t._grip(t.left, false)
+
+	# 3. Systemic water-puts-out-fire: pouring water from the filled yard bucket onto the burning barbecue
+	#    coals extinguishes the grill fire via Water -> Fire.douse!
+	if bucket_c != null and bucket_c.looks != null:
+		var vessel: Vessel = null
+		for ch in bucket_c.looks.get_children():
+			if ch is Vessel:
+				vessel = ch
+				break
+		t.check("the yard bucket is a water-holding Vessel", vessel != null)
+		if vessel != null:
+			vessel.water = vessel.holds * 0.9
+			bucket_c.body.freeze = true
+			# Tip the filled bucket upside-down right over the burning barbecue coals so its Water stream pours onto them:
+			bucket_c.body.global_transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(135.0)), bbq_b.coals_world() + Vector3(0.0, 0.34, 0.0))
+			await t._frames(40)
+			t.check("pouring water from the garden bucket onto the burning barbecue extinguishes its coals systemically", not bbq_b.lit)
+
+	t.app.house.tidy()
+	await t._frames(5)
+
+
+func _hammock_cellar_and_yard_props(t: Node) -> void:
+	var hammock_b: Node = null
+	for b: Node in t.app.house.behaviours:
+		if b.get_meta("room").name == ROOM and b.get_script().resource_path.ends_with("/hammock.gd"):
+			hammock_b = b
+			break
+	var cellar_w: Hinge = t._holdable("moving cellar door west", ROOM)
+	var cellar_e: Hinge = t._holdable("moving cellar door east", ROOM)
+	var pail: Carried = t._holdable("Loose sand bucket", ROOM)
+	t.check("the back yard has Homer's sittable hammock, two hinged cellar bulkhead doors and Maggie's sandbox pail",
+			hammock_b != null and hammock_b.seat != null and cellar_w != null and cellar_e != null and pail != null)
+	if cellar_w and cellar_e:
+		cellar_w.set_angle(cellar_w.high * 0.85)
+		cellar_e.set_angle(cellar_e.high * 0.85)
+		await t._frames(4)
+		t.check("both slanted steel cellar bulkhead doors swing open over the basement well",
+				cellar_w.angle() > deg_to_rad(55.0) and cellar_e.angle() > deg_to_rad(55.0))
+	if hammock_b and hammock_b.seat:
+		var player: Player = t.app.player
+		var hprop := hammock_b.prop as MeshInstance3D
+		var pat: Vector3 = (hprop.global_transform * hprop.mesh.get_aabb()).get_center() + Vector3(0, 0.08, 0)
+		await t._go(t.left, pat + Vector3(0.3, 0.25, 0), 8)
+		await t._go(t.left, pat, 6)
+		await t._grip(t.left, true)
+		await t._frames(int(Player.SIT_FADE * 2.0 * 60.0) + 20)
+		await t._grip(t.left, false)
+		t.check("patting Homer's backyard hammock reclines you in it facing the treehouse", player.seated)
+		var real_stick: Callable = player.stick
+		player.stick = func() -> Vector2: return Vector2(0, 1)
+		await t._frames(int(Player.SIT_FADE * 2.0 * 60.0) + 20)
+		player.stick = real_stick
+		t.check("pushing the stick stands you back up onto the backyard grass beside the hammock", not player.seated)
+	t.app.house.tidy()
+	await t._frames(4)

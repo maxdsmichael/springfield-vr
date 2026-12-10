@@ -93,15 +93,17 @@ var _speaker_at: Vector3
 var _set_body: Carried
 var volume_knob: Knob        # null for a set without one
 var remote: RemoteControl    # null when the room has no "tv remote"
+var _is_portable := false    # true for compact tabletop portable CRT sets (< 0.65 m tall)
 
 
 func setup(prop: Node3D, main: Node) -> void:
 	app = main
 	tv = prop
 	_set_body = prop.get_meta("carried", null) as Carried
-	if _set_body:
+	if _set_body and (tv is MeshInstance3D and (tv as MeshInstance3D).mesh != null and (tv as MeshInstance3D).mesh.get_aabb().size.y >= 0.65):
 		_set_body.needs_two_hands = true
-	assert(tv.global_basis.is_equal_approx(Basis.IDENTITY), "tv: the set must face east (rot 0) for now")
+	if tv is MeshInstance3D and (tv as MeshInstance3D).mesh != null:
+		_is_portable = (tv as MeshInstance3D).mesh.get_aabb().size.y < 0.65
 	screen = _part("tv screen")
 	for which: Array in [["season", "moving tv knob top"], ["episode", "moving tv knob bottom"]]:
 		var knob: Knob = _part(which[1]).find_children("*", "Knob", false, false)[0]
@@ -133,7 +135,7 @@ func setup(prop: Node3D, main: Node) -> void:
 			if _set_body:
 				antenna.mount_on(_set_body.body)
 	# The speaker grille is under the knobs.
-	_speaker_at = tv.to_local(_part("moving tv knob bottom").global_position) + Vector3(0, -0.17, 0)
+	_speaker_at = tv.to_local(_part("moving tv knob bottom").global_position) + Vector3(0, -0.06 if _is_portable else -0.17, 0)
 	feed = SpeakerFeed.new("TV", [tv.to_global(_speaker_at)], 1.5)
 	add_child(feed)
 	video = VideoStreamPlayer.new()
@@ -202,7 +204,8 @@ func _rim() -> void:
 	var mid := tube.get_center()
 	var half := Vector2(tube.size.z, tube.size.y) / 2.0
 	# inner edge (across, up), outer edge (across, up), how far in front of the tube's edge, colour
-	for band in [[Vector2(0.954, 0.935), Vector2(1.07, 1.10), 0.013, Color(0.3, 0.17, 0.36)],
+	var outer_mask_col := Color(0.19, 0.22, 0.25) if _is_portable else Color(0.3, 0.17, 0.36)
+	for band in [[Vector2(0.954, 0.935), Vector2(1.07, 1.10), 0.013, outer_mask_col],
 			[Vector2(0.936, 0.91), Vector2(0.96, 0.943), 0.014, Color(0.10, 0.063, 0.063)]]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
@@ -436,6 +439,15 @@ func _menu_choices() -> void:
 
 # Two lines on the dark strips of the box that sits on the set: the season, and the episode.
 func _readouts() -> void:
+	if _is_portable:
+		var box := (tv as MeshInstance3D).mesh.get_aabb()
+		var top_y := box.end.y + 0.002
+		for strip in [[top_y + 0.020, 0.015, box.end.x - 0.02, 0.12], [top_y + 0.004, 0.015, box.end.x - 0.02, 0.12]]:
+			var line := Readout.new(Vector2(strip[3], strip[1]), 12)
+			tv.add_child(line)
+			line.transform = Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(strip[2], strip[0], box.get_center().z))
+			lines.append(line)
+		return
 	# Measured on the game's set, in its own frame: the box's front is turned a little to the south.
 	# The upper strip is a window set 1 cm into the box; the lower one is the face of a raised block. Each
 	# readout lies on that surface itself (0.4 mm proud, so the two don't flicker), not in front of it.
@@ -466,8 +478,8 @@ func _cord() -> void:
 	socket = plate.get_center() + out * (plate.size[plate.size.min_axis_index()] + PLUG.x) / 2.0 + Vector3(0, 0.02, 0)
 	var set_box := (tv as MeshInstance3D).mesh.get_aabb()
 	var socket_local := tv.to_local(socket)
-	_cord_jack = Vector3(set_box.position.x + 0.022, set_box.position.y + 0.22,
-			clampf(socket_local.z, set_box.position.z + 0.12, set_box.end.z - 0.12))
+	_cord_jack = Vector3(set_box.position.x + 0.022, set_box.position.y + minf(0.22, set_box.size.y * 0.32),
+			clampf(socket_local.z, set_box.position.z + minf(0.12, set_box.size.z * 0.25), set_box.end.z - minf(0.12, set_box.size.z * 0.25)))
 	cord_from = tv.to_global(_cord_jack)
 
 	var body := RigidBody3D.new()
