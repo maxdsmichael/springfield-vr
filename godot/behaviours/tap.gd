@@ -48,6 +48,8 @@ func setup(prop: Node3D, _main: Node) -> void:
 		var hinge: Hinge = spout.find_children("*", "Hinge", false, false)[0]
 		hinge.shut_within = 0.0
 		hinge.stays = true
+		if hinge.body:
+			water.past.append(hinge.body.get_rid())
 		# A hand takes it by any of it: the pipe, or the arm and nozzle that ride on the pipe. (The hinge's
 		# own reach is the pipe alone, a hand's width from where a spout is held.)
 		var pieces: Array[MeshInstance3D] = [spout as MeshInstance3D]
@@ -84,6 +86,8 @@ func setup(prop: Node3D, _main: Node) -> void:
 		_has_shower = true
 		diverter = div_part.find_children("*", "Slide", false, false)[0]
 		diverter.shut_within = 0.005   # stays pulled up until pushed back down or water pressure drops
+		if diverter.body:
+			water.past.append(diverter.body.get_rid())
 		_build_shower_spray(prop)
 		diverter.opened.connect(func(): set_process(true); _sync_shower(true))
 		diverter.shut.connect(func(): _sync_shower(true))

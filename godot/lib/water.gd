@@ -18,6 +18,8 @@ const FULL := 0.42                 # litres a second at flow 1 (a mug fills in ~
 const THIN := 0.003                # metres: the stream's radius at a trickle...
 const THICK := 0.0085              # ...and full on
 const FALLS := 4.0                 # metres: as far down as it looks for something to land on
+const MAX_DEFLECTIONS := 4         # chained bounces across both VR hands and any number of solid props
+const STREAM_MASK := Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING | Layers.HINGED | Layers.DOORS
 const PUDDLES := "puddles"
 const WIPERS := &"water_wipers"
 
@@ -188,20 +190,26 @@ var flow := 0.0:
 var liquid := COLOUR
 var past: Array[RID] = []
 var from: Vessel
-var diverted := false                  # true while a VR hand is intercepting and diverting this stream
-var diverted_to := Vector3.ZERO        # world landing point of the hand-diverted run-off stream
+var incoming_dir := Vector3.DOWN       # arrival direction of Stage 0 (Vector3.DOWN for taps/pours; jet tangent for hose)
+var diverted := false                  # true while any VR hand or solid object is intercepting and diverting this stream
+var diverted_to := Vector3.ZERO        # world landing point after all chained deflections
+var deflection_count := 0              # number of active hand/object bounces this frame (0..MAX_DEFLECTIONS)
+var deflectors: Array = []             # ordered chain of active deflectors (XRController3D hands / CollisionObject3D props)
 var split_active := false              # true while pooling on a sink divider and splitting into two basins
-var _column: MeshInstance3D
-var _sheet_column: MeshInstance3D      # water film sheeting across your tilted palm/fingers (or left divider cascade)
-var _runoff_column: MeshInstance3D     # diverted cascade falling off your low fingertips (or right divider cascade)
+var _column: MeshInstance3D            # alias of _fall_columns[0]
+var _sheet_column: MeshInstance3D      # alias of _sheet_columns[0] (first surface sheet, or left divider cascade)
+var _runoff_column: MeshInstance3D     # alias of _fall_columns[1] (first runoff drop, or right divider cascade)
+var _fall_columns: Array[MeshInstance3D] = []
+var _sheet_columns: Array[MeshInstance3D] = []
 var _divider_pool: MeshInstance3D      # glistening wet pool on a narrow sink divider crown between two basins
 var _divider_mat: ShaderMaterial
 var _splash: CPUParticles3D
 var _runoff_splash: CPUParticles3D
+var _splashes: Array[CPUParticles3D] = []
 var _sound: AudioStreamPlayer3D
 var _streaks: ShaderMaterial
 var _drop_paint: StandardMaterial3D
-var _patter_cd := 0.0
+var _patter_cds := {}                  # per-hand XRController3D instance id -> cooldown seconds for simultaneous dual-hand haptics
 
 
 static func paint(colour := COLOUR) -> StandardMaterial3D:
@@ -310,17 +318,23 @@ func _ready() -> void:
 	_streaks.shader = _stream_shader
 	_streaks.set_shader_parameter("water", liquid)
 
-	_column = MeshInstance3D.new()
-	_column.mesh = tube
-	_column.material_override = _streaks
-
-	_sheet_column = MeshInstance3D.new()
-	_sheet_column.mesh = tube
-	_sheet_column.material_override = _streaks
-
-	_runoff_column = MeshInstance3D.new()
-	_runoff_column.mesh = tube
-	_runoff_column.material_override = _streaks
+	for i in MAX_DEFLECTIONS + 1:
+		var fc := MeshInstance3D.new()
+		fc.mesh = tube
+		fc.material_override = _streaks
+		fc.set_meta("no_ink", true)
+		fc.visible = false
+		_fall_columns.append(fc)
+	for i in MAX_DEFLECTIONS:
+		var sc := MeshInstance3D.new()
+		sc.mesh = tube
+		sc.material_override = _streaks
+		sc.set_meta("no_ink", true)
+		sc.visible = false
+		_sheet_columns.append(sc)
+	_column = _fall_columns[0]
+	_sheet_column = _sheet_columns[0]
+	_runoff_column = _fall_columns[1]
 
 	_divider_pool = MeshInstance3D.new()
 	var pool_plane := PlaneMesh.new()
@@ -342,13 +356,22 @@ func _ready() -> void:
 
 	_splash = _make_particles(drop, 12)
 	_runoff_splash = _make_particles(drop, 8)
+	_splashes = [_splash, _runoff_splash, _make_particles(drop, 8)]
 
 	_sound = AudioStreamPlayer3D.new()
 	_sound.stream = Sounds.looping("water_run")
 	_sound.unit_size = 1.5
-	for made: Node3D in [_column, _sheet_column, _runoff_column, _divider_pool, _splash, _runoff_splash]:
-		made.top_level = true
-		add_child(made)
+	for fc: MeshInstance3D in _fall_columns:
+		fc.top_level = true
+		add_child(fc)
+	for sc: MeshInstance3D in _sheet_columns:
+		sc.top_level = true
+		add_child(sc)
+	_divider_pool.top_level = true
+	add_child(_divider_pool)
+	for sp: CPUParticles3D in _splashes:
+		sp.top_level = true
+		add_child(sp)
 	add_child(_sound)   # the idle emitter follows its spout
 	visibility_changed.connect(_update_running)
 	_update_running()
@@ -359,13 +382,17 @@ func _update_running() -> void:
 	set_physics_process(active)
 	if not active:
 		diverted = false
+		deflection_count = 0
+		deflectors.clear()
 		split_active = false
-		_column.hide()
-		_sheet_column.hide()
-		_runoff_column.hide()
+		incoming_dir = Vector3.DOWN
+		for fc: MeshInstance3D in _fall_columns:
+			fc.hide()
+		for sc: MeshInstance3D in _sheet_columns:
+			sc.hide()
 		_divider_pool.hide()
-		_splash.emitting = false
-		_runoff_splash.emitting = false
+		for sp: CPUParticles3D in _splashes:
+			sp.emitting = false
 		if _sound.playing:
 			_sound.stop()
 		_sound.position = Vector3.ZERO
@@ -571,25 +598,43 @@ static func hand_skin_hit_3d(c: XRController3D, pt: Vector3, stream_radius := 0.
 	return {}
 
 
-# Checks whether either visible VR hand mesh intercepts the vertical stream between `top` and `floor_y`
-# by testing the actual posed Skeleton3D palm triangles and 4-finger bone capsules (never an oversized
-# controller sphere or the hidden 5th finger).
-func _check_hand_interception(top: Vector3, floor_y: float, stream_radius := 0.006) -> Dictionary:
+static func _point_at_y(a: Vector3, b: Vector3, y: float) -> Vector3:
+	var dy := a.y - b.y
+	if absf(dy) < 1e-6:
+		return a
+	return a.lerp(b, clampf((a.y - y) / dy, 0.0, 1.0))
+
+
+# Checks whether either visible VR hand mesh (excluding hands that already deflected an upstream stage)
+# intercepts the falling stream segment `seg_start -> seg_end` above `floor_y` by testing the actual posed
+# Skeleton3D palm triangles and 4-finger bone capsules along the stream's exact 3D trajectory.
+func _check_hand_interception(
+	seg_start: Vector3,
+	seg_end: Vector3,
+	floor_y: float,
+	stream_radius := 0.006,
+	exclude_hands: Array[XRController3D] = [],
+	in_dir := Vector3.DOWN
+) -> Dictionary:
 	var player_node := get_tree().get_first_node_in_group(Player.GROUP) as Player
 	if player_node == null:
 		return {}
-	var p_xz := Vector2(top.x, top.z)
 	var best_y := -INF
 	var best := {}
 	for c: XRController3D in player_node.hands:
+		if exclude_hands.has(c):
+			continue
 		var seen := Hands.collision_hand(c)
 		var frame: Node3D = seen if seen != null else c
-		var offset := frame.global_position - top
-		if absf(offset.x) > 0.28 or absf(offset.z) > 0.28:
+		if frame.global_position.y > seg_start.y + 0.22 or frame.global_position.y < floor_y - 0.22:
+			continue
+		var stream_near := _point_at_y(seg_start, seg_end, clampf(frame.global_position.y, floor_y, seg_start.y))
+		var offset := frame.global_position - stream_near
+		if absf(offset.x) > 0.30 or absf(offset.z) > 0.30:
 			continue
 		var skel := Hands.skeleton(c)
 		var hit_skin_y := -INF
-		var outline_pts: Array[Vector3] = []
+		var skin_samples: Array[Vector3] = []
 		if skel != null:
 			var pw := _posed_bone(skel, "Wrist", frame.to_global(Hands.PALM))
 			var pt0 := _posed_bone(skel, "Thumb_Metacarpal", pw)
@@ -597,71 +642,77 @@ func _check_hand_interception(top: Vector3, floor_y: float, stream_radius := 0.0
 			var pi := _posed_bone(skel, "Index_Proximal", frame.to_global(Hands.KNUCKLES))
 			var pm := _posed_bone(skel, "Middle_Proximal", pi)
 			var pr := _posed_bone(skel, "Ring_Proximal", pm)
-			outline_pts = [
-				pw, pt1, pi, pm, pr,
-				_posed_bone(skel, "Thumb_Tip", pt1),
-				_posed_bone(skel, "Index_Tip", pi),
-				_posed_bone(skel, "Middle_Tip", pm),
-				_posed_bone(skel, "Ring_Tip", pr),
-			]
+			skin_samples = [pw, pt0, pt1, pi, pm, pr, (pw + pm) * 0.5, (pi + pr) * 0.5]
 			# 1. Posed 3D palm triangles:
 			var palm_pad := HAND_PALM_EDGE_PAD + stream_radius
 			for tri: Array in [[pw, pt1, pi], [pw, pi, pm], [pw, pm, pr], [pt0, pt1, pw]]:
 				var v0: Vector3 = tri[0]
 				var v1: Vector3 = tri[1]
 				var v2: Vector3 = tri[2]
-				var bary := _closest_point_on_tri_2d(p_xz, Vector2(v0.x, v0.z), Vector2(v1.x, v1.z), Vector2(v2.x, v2.z))
+				var st_tri := _point_at_y(seg_start, seg_end, (v0.y + v1.y + v2.y) / 3.0)
+				var bary := _closest_point_on_tri_2d(Vector2(st_tri.x, st_tri.z), Vector2(v0.x, v0.z), Vector2(v1.x, v1.z), Vector2(v2.x, v2.z))
 				var q3 := v0 * bary.x + v1 * bary.y + v2 * bary.z
-				var d_xz := Vector2(q3.x - top.x, q3.z - top.z).length()
+				var st_q := _point_at_y(seg_start, seg_end, q3.y)
+				var d_xz := Vector2(q3.x - st_q.x, q3.z - st_q.z).length()
 				if d_xz <= palm_pad:
 					var edge_t := clampf(1.0 - d_xz / maxf(palm_pad, 0.001), 0.25, 1.0)
 					var sy := q3.y + HAND_PALM_HALF_THICK * edge_t
-					if sy <= top.y - 0.006 and sy >= floor_y + 0.012:
+					if sy <= seg_start.y - 0.004 and sy >= floor_y + 0.008:
 						hit_skin_y = maxf(hit_skin_y, sy)
 			# 2. Short visible wrist cuff just behind the wrist joint (2.0 cm wide, matching the mesh):
 			var cuff_dir := (pw - pm).normalized() if pw.distance_squared_to(pm) > 1e-6 else frame.global_basis.z
 			var cuff_end := pw + cuff_dir * 0.018
+			var st_c := _point_at_y(seg_start, seg_end, (pw.y + cuff_end.y) * 0.5)
 			var seg_c := Vector2(cuff_end.x - pw.x, cuff_end.z - pw.z)
-			var tc := clampf((p_xz - Vector2(pw.x, pw.z)).dot(seg_c) / maxf(seg_c.length_squared(), 1e-8), 0.0, 1.0)
+			var tc := clampf((Vector2(st_c.x, st_c.z) - Vector2(pw.x, pw.z)).dot(seg_c) / maxf(seg_c.length_squared(), 1e-8), 0.0, 1.0)
 			var qc3 := pw.lerp(cuff_end, tc)
-			var dc_xz := Vector2(qc3.x - top.x, qc3.z - top.z).length()
+			var st_qc := _point_at_y(seg_start, seg_end, qc3.y)
+			var dc_xz := Vector2(qc3.x - st_qc.x, qc3.z - st_qc.z).length()
 			var rc_tot := 0.020 + stream_radius
 			if dc_xz <= rc_tot:
 				var sy_c := qc3.y + minf(sqrt(maxf(rc_tot * rc_tot - dc_xz * dc_xz, 0.0)), 0.015)
-				if sy_c <= top.y - 0.006 and sy_c >= floor_y + 0.012:
+				if sy_c <= seg_start.y - 0.004 and sy_c >= floor_y + 0.008:
 					hit_skin_y = maxf(hit_skin_y, sy_c)
 			# 3. Every visible posed finger bone capsule (Thumb, Index, Middle, Ring):
 			for chain: Array in HAND_FINGER_CHAINS:
 				var a := _posed_bone(skel, chain[0], pw)
 				var b := _posed_bone(skel, chain[1], a)
+				skin_samples.append((a + b) * 0.5)
+				skin_samples.append(b)
 				var rf := float(chain[2])
 				var r_tot := rf + stream_radius
+				var st_f := _point_at_y(seg_start, seg_end, (a.y + b.y) * 0.5)
 				var ab2 := Vector2(b.x - a.x, b.z - a.z)
 				var len2 := ab2.length_squared()
-				var tf := clampf((p_xz - Vector2(a.x, a.z)).dot(ab2) / len2, 0.0, 1.0) if len2 > 1e-8 else 0.0
+				var tf := clampf((Vector2(st_f.x, st_f.z) - Vector2(a.x, a.z)).dot(ab2) / len2, 0.0, 1.0) if len2 > 1e-8 else 0.0
 				var qf3 := a.lerp(b, tf)
-				var df_xz := Vector2(qf3.x - top.x, qf3.z - top.z).length()
+				var st_qf := _point_at_y(seg_start, seg_end, qf3.y)
+				var df_xz := Vector2(qf3.x - st_qf.x, qf3.z - st_qf.z).length()
 				if df_xz <= r_tot:
 					var sy_f := qf3.y + minf(sqrt(maxf(r_tot * r_tot - df_xz * df_xz, 0.0)), rf)
-					if sy_f <= top.y - 0.006 and sy_f >= floor_y + 0.012:
+					if sy_f <= seg_start.y - 0.004 and sy_f >= floor_y + 0.008:
 						hit_skin_y = maxf(hit_skin_y, sy_f)
 		else:
 			# Headless synthetic controller without a loaded hand mesh: tight palm + index capsule only.
 			var p_palm := frame.to_global(Hands.PALM)
 			var p_tip := frame.to_global(Hands.FINGER)
-			outline_pts = [p_palm, p_tip]
+			skin_samples = [p_palm, (p_palm + p_tip) * 0.5, p_tip]
+			var st_s := _point_at_y(seg_start, seg_end, (p_palm.y + p_tip.y) * 0.5)
 			var seg_f := Vector2(p_tip.x - p_palm.x, p_tip.z - p_palm.z)
-			var tf_s := clampf((p_xz - Vector2(p_palm.x, p_palm.z)).dot(seg_f) / maxf(seg_f.length_squared(), 1e-8), 0.0, 1.0)
+			var tf_s := clampf((Vector2(st_s.x, st_s.z) - Vector2(p_palm.x, p_palm.z)).dot(seg_f) / maxf(seg_f.length_squared(), 1e-8), 0.0, 1.0)
 			var qs := p_palm.lerp(p_tip, tf_s)
-			if Vector2(qs.x - top.x, qs.z - top.z).length() <= 0.022 + stream_radius and qs.y <= top.y - 0.006 and qs.y >= floor_y + 0.012:
+			var st_qs := _point_at_y(seg_start, seg_end, qs.y)
+			if Vector2(qs.x - st_qs.x, qs.z - st_qs.z).length() <= 0.022 + stream_radius and qs.y <= seg_start.y - 0.004 and qs.y >= floor_y + 0.008:
 				hit_skin_y = qs.y + 0.010
 
 		if hit_skin_y > best_y:
 			best_y = hit_skin_y
 			var hand_n := _true_palm_plane_normal(c, frame)
 			var downhill := Vector3.DOWN - hand_n * Vector3.DOWN.dot(hand_n)
-			var horiz := Vector3(downhill.x, 0.0, downhill.z)
-			var tilt := clampf(horiz.length(), 0.0, 1.0)
+			var in_tang := in_dir - hand_n * in_dir.dot(hand_n)
+			var flow_on_palm := downhill * 0.80 + in_tang * 0.35
+			var horiz := Vector3(flow_on_palm.x, 0.0, flow_on_palm.z)
+			var tilt := clampf(Vector2(downhill.x, downhill.z).length(), 0.0, 1.0)
 			if horiz.length_squared() < 0.010:
 				var tip_fwd := Hands.seen_bone(c, "Middle_Tip") - Hands.seen_bone(c, "Wrist")
 				horiz = Vector3(tip_fwd.x, 0.0, tip_fwd.z)
@@ -670,48 +721,232 @@ func _check_hand_interception(top: Vector3, floor_y: float, stream_radius := 0.0
 					horiz = Vector3(fwd.x, 0.0, fwd.z)
 				if horiz.length_squared() < 0.001:
 					horiz = Vector3.RIGHT
-				tilt = 0.25
+				tilt = maxf(tilt, 0.25)
 			var out_dir := horiz.normalized()
-			var hit_pt := Vector3(top.x, hit_skin_y, top.z)
-			# Sheet only as far as the actual edge of the visible hand mesh along `out_dir` (so poking a
-			# single fingertip drips right off that fingertip instead of shooting 7 cm across empty air):
-			var max_proj := 0.0
-			for op: Vector3 in outline_pts:
-				max_proj = maxf(max_proj, Vector2(op.x - hit_pt.x, op.z - hit_pt.z).dot(Vector2(out_dir.x, out_dir.z)))
-			var sheet_run := clampf(max_proj + 0.009, 0.014, 0.078)
-			var spill_from := hit_pt + out_dir * sheet_run - Vector3(0, 0.010 + 0.022 * tilt * (sheet_run / 0.06), 0)
+			var out_2d := Vector2(out_dir.x, out_dir.z)
+			var perp_2d := Vector2(-out_2d.y, out_2d.x)
+			var st_hit := _point_at_y(seg_start, seg_end, hit_skin_y)
+			var hit_pt := Vector3(st_hit.x, hit_skin_y, st_hit.z)
+			# Follow actual 3D posed hand bones inside the downhill corridor along `out_dir` (using each
+			# bone's true 3D Y height!) so water hugs tilted palms, fingertips, and vertical hands alike
+			# without ever shooting horizontally across empty air beside a sideways hand:
+			var best_edge := hit_pt
+			var best_score := 0.0
+			for sp_bone: Vector3 in skin_samples:
+				if sp_bone.y > hit_pt.y + 0.006 or hit_pt.y - sp_bone.y > 0.095:
+					continue
+				var rel2 := Vector2(sp_bone.x - hit_pt.x, sp_bone.z - hit_pt.z)
+				var along := rel2.dot(out_2d)
+				var across := absf(rel2.dot(perp_2d))
+				if along < -0.003 or along > 0.082 or across > 0.026:
+					continue
+				var score := along + (hit_pt.y - sp_bone.y) * 0.28
+				if score > best_score:
+					best_score = score
+					best_edge = sp_bone
+			var spill_from := best_edge + out_dir * 0.011 - Vector3(0.0, 0.008, 0.0)
+			spill_from.y = minf(spill_from.y, hit_pt.y - 0.008)
+			var sheet_run := clampf(Vector2(spill_from.x - hit_pt.x, spill_from.z - hit_pt.z).length(), 0.011, 0.088)
 			var throw_out := (0.018 + 0.095 * tilt) * clampf(sheet_run / 0.045, 0.45, 1.0)
-			var spill_xz := spill_from + out_dir * throw_out
+			var throw_slope := clampf(throw_out / 0.24, 0.06, 0.38)
 			best = {
 				"hand": c,
 				"player": player_node,
 				"hit_pt": hit_pt,
 				"spill_from": spill_from,
-				"spill_xz": spill_xz,
+				"out_dir": out_dir,
+				"throw_slope": throw_slope,
 				"splash_dir": (hand_n * 0.75 + out_dir * 0.65).normalized(),
 			}
 	return best
 
 
-func _landing_hit(drop_from: Vector3) -> Dictionary:
-	var ray := PhysicsRayQueryParameters3D.create(drop_from, drop_from + Vector3.DOWN * FALLS, Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS, past)
+func _ray_hit(from_pt: Vector3, to_pt: Vector3, exclude_rids: Array[RID]) -> Dictionary:
+	var ray := PhysicsRayQueryParameters3D.create(from_pt, to_pt, STREAM_MASK, exclude_rids)
 	return get_world_3d().direct_space_state.intersect_ray(ray)
 
 
-func _deliver_water(drop_from: Vector3, hit: Dictionary, dt: float, share := 1.0) -> Vector3:
-	var end: Vector3 = hit.position if hit else drop_from + Vector3.DOWN * FALLS
+func _landing_hit(drop_from: Vector3) -> Dictionary:
+	return _ray_hit(drop_from, drop_from + Vector3.DOWN * FALLS, past)
+
+
+func _catching_vessel(seg_start: Vector3, seg_end: Vector3, hit: Dictionary) -> Vessel:
+	var end_y: float = (hit["position"] as Vector3).y if not hit.is_empty() else seg_end.y
+	var hit_col: Object = hit.get("collider") if not hit.is_empty() else null
 	var into: Vessel = null
-	var mouth := -INF
 	for vessel: Vessel in get_tree().get_nodes_in_group(Vessel.GROUP):
-		var at := vessel.catches(drop_from) if vessel != from else -INF
-		if at > -INF and (into == null or vessel.mouth.x * vessel.mouth.y < into.mouth.x * into.mouth.y):
-			mouth = at
+		if vessel == from:
+			continue
+		var brim_y := (vessel.global_transform * Vector3(0.0, vessel.deep, 0.0)).y
+		var probe_y := clampf(maxf(brim_y + 0.02, end_y + 0.02), seg_end.y, seg_start.y)
+		var probe_pt := _point_at_y(seg_start, seg_end, probe_y)
+		var at := vessel.catches(probe_pt)
+		if at <= -INF or at <= end_y - 0.02:
+			continue
+		# A solid movable object (e.g. a tilted plate or upside-down mug) held in the air above a sink basin's
+		# water surface intercepts and deflects the stream BEFORE it reaches the basin below!
+		if hit_col is RigidBody3D and hit_col != vessel.body and end_y > vessel.surface().y + 0.012:
+			continue
+		if into == null or vessel.mouth.x * vessel.mouth.y < into.mouth.x * into.mouth.y:
 			into = vessel
-	if into and mouth > end.y - 0.02:
+	return into
+
+
+static func _collider_local_box(collider: CollisionObject3D, hold: Holdable) -> AABB:
+	if hold is Carried:
+		return (hold as Carried).box
+	if hold is Hinge:
+		return (hold as Hinge)._box
+	if hold is Slide:
+		return (hold as Slide)._box
+	var merged := AABB()
+	var any := false
+	for child in collider.get_children():
+		if child is CollisionShape3D and (child as CollisionShape3D).shape != null:
+			var cs := child as CollisionShape3D
+			var dm := cs.shape.get_debug_mesh()
+			var sub := cs.transform * dm.get_aabb() if dm != null else AABB(cs.position - Vector3.ONE * 0.1, Vector3.ONE * 0.2)
+			merged = sub if not any else merged.merge(sub)
+			any = true
+	return merged if any else AABB(Vector3(-0.12, -0.12, -0.12), Vector3(0.24, 0.24, 0.24))
+
+
+# Computes surface sheeting and rim run-off when a falling stream strikes any solid movable object
+# (plates, upside-down cups/bowls, saucepans, tools, books, hinged doors/lids, drawers) or a sloped
+# static surface (such as Marge's car hood/windshield). Returns {} when the hit is a flat static counter
+# or floor where water should form a Puddle instead.
+func _compute_object_deflection(hit: Dictionary, in_dir: Vector3) -> Dictionary:
+	if hit.is_empty():
+		return {}
+	var collider := hit.get("collider") as CollisionObject3D
+	if collider == null:
+		return {}
+	var hit_pt: Vector3 = hit["position"]
+	var n: Vector3 = (hit["normal"] as Vector3).normalized()
+	var is_movable := collider is RigidBody3D
+	var is_sloped_static := (not is_movable) and n.y >= 0.10 and n.y <= 0.72
+	if not is_movable and not is_sloped_static:
+		return {}
+
+	var hold: Holdable = collider.get_meta("holdable") if collider.has_meta("holdable") else null
+	var local_box := _collider_local_box(collider, hold) if is_movable else AABB()
+	var n_surf := n if n.y >= -0.05 else Vector3(n.x, 0.0, n.z).normalized()
+	if n_surf.length_squared() < 1e-4:
+		n_surf = Vector3.UP
+
+	var downhill := Vector3.DOWN - n_surf * Vector3.DOWN.dot(n_surf)
+	var in_tang := in_dir - n_surf * in_dir.dot(n_surf)
+	var flow_vec := downhill * 0.80 + in_tang * 0.35
+	var horiz := Vector3(flow_vec.x, 0.0, flow_vec.z)
+	var tilt := clampf(Vector2(downhill.x, downhill.z).length(), 0.0, 1.0)
+	if horiz.length_squared() < 0.004:
+		var center_world := collider.global_transform * local_box.get_center() if is_movable else hit_pt
+		var radial := Vector3(hit_pt.x - center_world.x, 0.0, hit_pt.z - center_world.z)
+		if radial.length_squared() > 0.00002:
+			horiz = radial
+		else:
+			var bx := collider.global_basis.x
+			horiz = Vector3(bx.x, 0.0, bx.z)
+			if horiz.length_squared() < 0.001:
+				horiz = Vector3.RIGHT
+		tilt = maxf(tilt, 0.18)
+	var out_dir := horiz.normalized()
+
+	var sheet_dir_3d := Vector3.DOWN
+	if n_surf.y > 0.18:
+		var dy_per_m := clampf(-(n_surf.x * out_dir.x + n_surf.z * out_dir.z) / n_surf.y, -2.5, -0.02)
+		sheet_dir_3d = Vector3(out_dir.x, dy_per_m, out_dir.z).normalized()
+	else:
+		sheet_dir_3d = flow_vec.normalized() if flow_vec.length_squared() > 1e-5 else Vector3.DOWN
+		if sheet_dir_3d.y > -0.10:
+			sheet_dir_3d = (out_dir * 0.50 + Vector3.DOWN * 0.86).normalized()
+
+	var s_obb := 0.26
+	if is_movable and local_box.size.length_squared() > 1e-5:
+		var to_loc := collider.global_transform.affine_inverse()
+		var grown := local_box.grow(0.006)
+		var p_loc := (to_loc * hit_pt).clamp(local_box.position, local_box.end)
+		var d_loc := (to_loc.basis * sheet_dir_3d).normalized()
+		var t_exit := 0.45
+		for axis in 3:
+			if d_loc[axis] > 1e-4:
+				t_exit = minf(t_exit, (grown.end[axis] - p_loc[axis]) / d_loc[axis])
+			elif d_loc[axis] < -1e-4:
+				t_exit = minf(t_exit, (grown.position[axis] - p_loc[axis]) / d_loc[axis])
+		var world_len := (collider.global_transform.basis * (d_loc * maxf(t_exit, 0.012))).length()
+		s_obb = clampf(world_len, 0.014, 0.42)
+
+	# Probe the actual physics silhouette in 4 steps + 1 midpoint bisection so round plates, curved bowls
+	# and narrow tools spill right at their true 3D rim instead of floating out to an AABB corner.
+	var space := get_world_3d().direct_space_state
+	var col_mask := collider.collision_layer
+	var probe_n := (n_surf if n_surf.y > 0.25 else Vector3(n_surf.x, 0.35, n_surf.z)).normalized()
+	var last_pt := hit_pt
+	var last_u := 0.0
+	var stepped_off := false
+	if col_mask != 0:
+		for step_k in range(1, 6):
+			var u := 1.12 if step_k == 5 else float(step_k) * 0.25
+			var cand := hit_pt + sheet_dir_3d * (s_obb * u)
+			var p_ray := PhysicsRayQueryParameters3D.create(cand + probe_n * 0.045, cand - probe_n * 0.075, col_mask)
+			var p_hit := space.intersect_ray(p_ray)
+			if not p_hit.is_empty() and p_hit.get("collider") == collider:
+				var surf_pt: Vector3 = p_hit["position"]
+				surf_pt.y = minf(surf_pt.y, hit_pt.y + 0.002)
+				last_pt = surf_pt
+				last_u = u
+			else:
+				stepped_off = true
+				var mid_u := (last_u + u) * 0.5
+				var mid_cand := hit_pt + sheet_dir_3d * (s_obb * mid_u)
+				p_ray.from = mid_cand + probe_n * 0.045
+				p_ray.to = mid_cand - probe_n * 0.075
+				var m_hit := space.intersect_ray(p_ray)
+				if not m_hit.is_empty() and m_hit.get("collider") == collider:
+					var m_pt: Vector3 = m_hit["position"]
+					m_pt.y = minf(m_pt.y, hit_pt.y + 0.002)
+					last_pt = m_pt
+				break
+	if last_pt.distance_squared_to(hit_pt) < 0.010 * 0.010:
+		last_pt = hit_pt + sheet_dir_3d * maxf(s_obb * 0.6, 0.014)
+	var spill_from := last_pt + out_dir * (0.010 if stepped_off else 0.006) - Vector3(0.0, 0.005, 0.0)
+	spill_from.y = minf(spill_from.y, hit_pt.y - 0.004)
+	if is_sloped_static and not stepped_off and hit_pt.y - spill_from.y < 0.018:
+		return {}
+	var sheet_len := hit_pt.distance_to(spill_from)
+	var throw_slope := clampf((0.06 + 0.26 * tilt) * clampf(sheet_len / 0.06, 0.45, 1.15), 0.05, 0.36)
+	return {
+		"collider": collider,
+		"holdable": hold,
+		"is_movable": is_movable,
+		"hit_pt": hit_pt,
+		"spill_from": spill_from,
+		"out_dir": out_dir,
+		"throw_slope": throw_slope,
+		"splash_dir": (n_surf * 0.72 + out_dir * 0.68).normalized(),
+	}
+
+
+func _pulse_water_patter(hand: XRController3D, dt: float, strength_scale := 1.0) -> void:
+	if hand == null:
+		return
+	var key := hand.get_instance_id()
+	var rem := float(_patter_cds.get(key, 0.0)) - dt
+	if rem <= 0.0:
+		rem = randf_range(0.044, 0.068)
+		Haptics.pulse(hand, lerpf(0.12, 0.30, minf(flow, 1.0)) * strength_scale * randf_range(0.8, 1.15), 0.024, randf_range(135.0, 178.0))
+	_patter_cds[key] = rem
+
+
+func _deliver_terminal(seg_start: Vector3, seg_end: Vector3, hit: Dictionary, into: Vessel, dt: float, share := 1.0) -> Vector3:
+	var end: Vector3 = hit["position"] if not hit.is_empty() else seg_end
+	if into != null:
 		into.add(flow * FULL * share * dt, liquid)
-		end.y = into.surface().y
-		into.stir_ripples_at(Vector3(drop_from.x, end.y, drop_from.z))
-	elif hit and hit.normal.y > 0.7:
+		var surf_y := into.surface().y
+		var at_surf := _point_at_y(seg_start, seg_end, surf_y)
+		end = Vector3(at_surf.x, surf_y, at_surf.z)
+		into.stir_ripples_at(end)
+	elif not hit.is_empty() and (hit["normal"] as Vector3).y > 0.7:
 		place_puddle(get_tree().current_scene, end, flow * FULL * share * dt, liquid, hit.get("collider"))
 	return end
 
@@ -782,129 +1017,200 @@ func _find_divider_split(hit_pos: Vector3) -> Dictionary:
 	return {}
 
 
+func _hide_unused_pool(used_falls: int, used_sheets: int, used_splashes: int) -> void:
+	for i in range(used_falls, _fall_columns.size()):
+		_fall_columns[i].visible = false
+	for i in range(used_sheets, _sheet_columns.size()):
+		_sheet_columns[i].visible = false
+	for i in range(used_splashes, _splashes.size()):
+		_splashes[i].emitting = false
+
+
 func _physics_process(dt: float) -> void:
 	if flow <= 0.0 or not is_visible_in_tree():
 		return
-	var top := global_position
-	var thick := lerpf(THIN, THICK, minf(flow, 1.0))
-
-	# First check raw landing height beneath the spout so we only intercept hands ABOVE the sink/floor.
-	var probe_hit := _landing_hit(top)
-	var raw_floor_y: float = probe_hit.position.y if probe_hit else (top.y - FALLS)
-
-	var hand_hit := _check_hand_interception(top, raw_floor_y, thick)
-	if not hand_hit.is_empty():
-		diverted = true
-		split_active = false
-		_divider_pool.visible = false
-		var hand: XRController3D = hand_hit.hand
-		var hit_pt: Vector3 = hand_hit.hit_pt
-		var spill_from: Vector3 = hand_hit.spill_from
-		var spill_xz: Vector3 = hand_hit.spill_xz
-
-		# Wash soot off a stove-singed hand and wet any held soap bar!
-		if hand_hit.player.has_method("wash_hand"):
-			hand_hit.player.wash_hand(hand, dt * 2.4)
-		hand.set_meta("wet_until_ms", Time.get_ticks_msec() + 3500)
-
-		# Cool bubbling droplet-patter haptics on the hand under the stream:
-		_patter_cd -= dt
-		if _patter_cd <= 0.0:
-			_patter_cd = randf_range(0.044, 0.068)
-			Haptics.pulse(hand, lerpf(0.12, 0.30, minf(flow, 1.0)) * randf_range(0.8, 1.15), 0.024, randf_range(135.0, 178.0))
-
-		# 1. Main stream stops cleanly on the top skin of your visible hand mesh:
-		_place_segment(_column, top, hit_pt, thick)
-		_splash.direction = hand_hit.splash_dir
-		_splash.spread = 78.0
-		_splash.global_position = hit_pt
-		_splash.emitting = true
-
-		# 2. Glistening sheet across your tilted palm/fingers + diverted cascade off your fingertips:
-		_place_segment(_sheet_column, hit_pt, spill_from, thick * 1.15)
-		var drop_origin := Vector3(spill_xz.x, spill_from.y, spill_xz.z)
-		var land_end := _deliver_water(drop_origin, _landing_hit(drop_origin), dt, 0.92)
-		diverted_to = land_end
-		_place_segment(_runoff_column, spill_from, land_end, thick * 0.86)
-		_runoff_splash.global_position = land_end
-		_runoff_splash.emitting = true
-
-		_sound_at(hit_pt)
-		_sound.volume_db = linear_to_db(lerpf(0.38, 1.0, minf(flow, 1.0)))
-		return
-
-	diverted = false
-
-	# Check whether the stream landed on a narrow middle divider between two adjacent sink basins
-	# (and isn't already caught cleanly inside a single smaller cup/mug sitting on that divider):
-	var single_catches := false
-	if probe_hit:
-		for vessel: Vessel in get_tree().get_nodes_in_group(Vessel.GROUP):
-			var cat := vessel.catches(top) if vessel != from else -INF
-			if cat > probe_hit.position.y - 0.02:
-				single_catches = true
-				break
-	if probe_hit and not single_catches and probe_hit.normal.y > 0.72:
-		var split := _find_divider_split(probe_hit.position)
-		if not split.is_empty():
-			split_active = true
-			var saddle_pt: Vector3 = probe_hit.position
-			var va: Vessel = split.a
-			var vb: Vessel = split.b
-			var share_a: float = split.share_a
-			var share_b: float = split.share_b
-			va.add(flow * FULL * share_a * dt, liquid)
-			vb.add(flow * FULL * share_b * dt, liquid)
-			var rim_a: Vector3 = split.rim_a
-			var rim_b: Vector3 = split.rim_b
-			var end_a := Vector3(rim_a.x, va.surface().y, rim_a.z)
-			var end_b := Vector3(rim_b.x, vb.surface().y, rim_b.z)
-			va.stir_ripples_at(end_a)
-			vb.stir_ripples_at(end_b)
-
-			# 1. Main column lands on the divider crown and forms a rippled oval saddle pool:
-			_place_segment(_column, top, saddle_pt, thick)
-			var dir_a: Vector2 = split.dir_a
-			var yaw := atan2(-dir_a.y, dir_a.x)
-			var pool_across := 0.015 + 0.005 * minf(flow, 1.0)
-			var pool_along := 0.036 + 0.016 * minf(flow, 1.0)
-			_divider_pool.visible = true
-			_divider_pool.global_transform = Transform3D(
-				Basis(Vector3.UP, yaw).scaled(Vector3(pool_across, 1.0, pool_along)),
-				saddle_pt + Vector3(0.0, 0.002, 0.0)
-			)
-
-			# 2. Split into two angled streams cascading off both sides of the divider into both basins:
-			var lip_a := saddle_pt + Vector3(dir_a.x, 0.0, dir_a.y) * 0.012
-			var lip_b := saddle_pt - Vector3(dir_a.x, 0.0, dir_a.y) * 0.012
-			_place_segment(_sheet_column, lip_a, end_a, thick * sqrt(share_a) * 0.95)
-			_place_segment(_runoff_column, lip_b, end_b, thick * sqrt(share_b) * 0.95)
-			_splash.direction = Vector3.UP
-			_splash.spread = 72.0
-			_splash.global_position = saddle_pt
-			_splash.emitting = true
-			_runoff_splash.global_position = end_a if (Time.get_ticks_msec() / 90) % 2 == 0 else end_b
-			_runoff_splash.emitting = true
-			diverted_to = saddle_pt
-			_sound_at(saddle_pt)
-			_sound.volume_db = linear_to_db(lerpf(0.32, 1.0, minf(flow, 1.0)))
-			return
-
+	var seg_start := global_position
+	var cur_thick := lerpf(THIN, THICK, minf(flow, 1.0))
+	var cur_share := 1.0
+	var slope_xz := Vector2.ZERO
+	var stage_past: Array[RID] = past.duplicate()
+	var used_hands: Array[XRController3D] = []
+	deflectors.clear()
 	split_active = false
 	_divider_pool.visible = false
-	_sheet_column.visible = false
-	_runoff_column.visible = false
-	_runoff_splash.emitting = false
-	_splash.direction = Vector3.UP
-	_splash.spread = 65.0
 
-	var end := _deliver_water(top, probe_hit, dt)
-	diverted_to = end
-	_place_segment(_column, top, end, thick)
-	_splash.global_position = end
-	_splash.emitting = true
-	_sound_at(end)
-	_sound.volume_db = linear_to_db(lerpf(0.3, 1.0, minf(flow, 1.0)))
+	var used_falls := 0
+	var used_sheets := 0
+	var used_splashes := 0
+	var sound_pt := seg_start
+
+	for stage_idx in MAX_DEFLECTIONS + 1:
+		var seg_end := seg_start + Vector3(slope_xz.x * FALLS, -FALLS, slope_xz.y * FALLS)
+		var in_dir := incoming_dir if stage_idx == 0 else (seg_end - seg_start).normalized()
+		var probe_hit := _ray_hit(seg_start, seg_end, stage_past)
+		var raw_floor_y: float = (probe_hit["position"] as Vector3).y if not probe_hit.is_empty() else seg_end.y
+
+		# 1. Check whether either VR hand (not already visited upstream) intercepts this falling segment:
+		if stage_idx < MAX_DEFLECTIONS:
+			var hand_hit := _check_hand_interception(seg_start, seg_end, raw_floor_y, cur_thick, used_hands, in_dir)
+			if not hand_hit.is_empty():
+				var hand: XRController3D = hand_hit["hand"]
+				var player_node: Node = hand_hit["player"]
+				var hit_pt: Vector3 = hand_hit["hit_pt"]
+				var spill_from: Vector3 = hand_hit["spill_from"]
+				var out_dir: Vector3 = hand_hit["out_dir"]
+				var throw_slope: float = float(hand_hit["throw_slope"])
+
+				if player_node.has_method("wash_hand"):
+					player_node.wash_hand(hand, dt * 2.4)
+				hand.set_meta("wet_until_ms", Time.get_ticks_msec() + 3500)
+				_pulse_water_patter(hand, dt, 1.0)
+
+				_place_segment(_fall_columns[used_falls], seg_start, hit_pt, cur_thick)
+				used_falls += 1
+				_place_segment(_sheet_columns[used_sheets], hit_pt, spill_from, cur_thick * 1.15)
+				used_sheets += 1
+
+				if used_splashes < _splashes.size() - 1:
+					var sp := _splashes[used_splashes]
+					sp.direction = hand_hit["splash_dir"]
+					sp.spread = 78.0
+					sp.global_position = hit_pt
+					sp.emitting = true
+					used_splashes += 1
+
+				if deflectors.is_empty():
+					sound_pt = hit_pt
+				used_hands.append(hand)
+				deflectors.append(hand)
+				seg_start = spill_from
+				slope_xz = Vector2(out_dir.x, out_dir.z) * throw_slope
+				cur_thick *= 0.88
+				cur_share *= 0.93
+				continue
+
+		# 2. Check whether an unblocked upright open Vessel catches this falling segment:
+		var catching := _catching_vessel(seg_start, seg_end, probe_hit)
+
+		# 3. If no upright Vessel caught it yet, check whether a solid prop / sloped surface deflects it:
+		if catching == null and stage_idx < MAX_DEFLECTIONS:
+			var obj_hit := _compute_object_deflection(probe_hit, in_dir)
+			if not obj_hit.is_empty():
+				var collider: CollisionObject3D = obj_hit["collider"]
+				var hold: Holdable = obj_hit["holdable"]
+				var hit_pt_o: Vector3 = obj_hit["hit_pt"]
+				var spill_from_o: Vector3 = obj_hit["spill_from"]
+				var out_dir_o: Vector3 = obj_hit["out_dir"]
+				var throw_slope_o: float = float(obj_hit["throw_slope"])
+
+				# Subtle droplet-patter haptics felt through any hand holding the deflecting object!
+				if hold != null:
+					if hold.holder != null:
+						_pulse_water_patter(hold.holder, dt, 0.58)
+					if hold is Carried and (hold as Carried).second_holder != null:
+						_pulse_water_patter((hold as Carried).second_holder, dt, 0.58)
+
+				_place_segment(_fall_columns[used_falls], seg_start, hit_pt_o, cur_thick)
+				used_falls += 1
+				_place_segment(_sheet_columns[used_sheets], hit_pt_o, spill_from_o, cur_thick * 1.18)
+				used_sheets += 1
+
+				if used_splashes < _splashes.size() - 1:
+					var sp_o := _splashes[used_splashes]
+					sp_o.direction = obj_hit["splash_dir"]
+					sp_o.spread = 74.0
+					sp_o.global_position = hit_pt_o
+					sp_o.emitting = true
+					used_splashes += 1
+
+				if deflectors.is_empty():
+					sound_pt = hit_pt_o
+				if bool(obj_hit["is_movable"]):
+					stage_past.append(collider.get_rid())
+				deflectors.append(collider)
+				seg_start = spill_from_o
+				slope_xz = Vector2(out_dir_o.x, out_dir_o.z) * throw_slope_o
+				cur_thick *= 0.88
+				cur_share *= 0.94
+				continue
+
+		# 4. Terminal landing: check dual-basin sink divider saddle split first, then Vessel / Puddle delivery:
+		if not probe_hit.is_empty() and catching == null and (probe_hit["normal"] as Vector3).y > 0.72 and used_falls + 1 < _fall_columns.size() and used_sheets < _sheet_columns.size():
+			var saddle_pt: Vector3 = probe_hit["position"]
+			var split := _find_divider_split(saddle_pt)
+			if not split.is_empty():
+				split_active = true
+				var va: Vessel = split["a"]
+				var vb: Vessel = split["b"]
+				var share_a: float = float(split["share_a"])
+				var share_b: float = float(split["share_b"])
+				va.add(flow * FULL * cur_share * share_a * dt, liquid)
+				vb.add(flow * FULL * cur_share * share_b * dt, liquid)
+				var rim_a: Vector3 = split["rim_a"]
+				var rim_b: Vector3 = split["rim_b"]
+				var end_a := Vector3(rim_a.x, va.surface().y, rim_a.z)
+				var end_b := Vector3(rim_b.x, vb.surface().y, rim_b.z)
+				va.stir_ripples_at(end_a)
+				vb.stir_ripples_at(end_b)
+
+				_place_segment(_fall_columns[used_falls], seg_start, saddle_pt, cur_thick)
+				used_falls += 1
+				var dir_a: Vector2 = split["dir_a"]
+				var yaw := atan2(-dir_a.y, dir_a.x)
+				var pool_across := 0.015 + 0.005 * minf(flow, 1.0)
+				var pool_along := 0.036 + 0.016 * minf(flow, 1.0)
+				_divider_pool.visible = true
+				_divider_pool.global_transform = Transform3D(
+					Basis(Vector3.UP, yaw).scaled(Vector3(pool_across, 1.0, pool_along)),
+					saddle_pt + Vector3(0.0, 0.002, 0.0)
+				)
+				var lip_a := saddle_pt + Vector3(dir_a.x, 0.0, dir_a.y) * 0.012
+				var lip_b := saddle_pt - Vector3(dir_a.x, 0.0, dir_a.y) * 0.012
+				_place_segment(_sheet_columns[used_sheets], lip_a, end_a, cur_thick * sqrt(share_a) * 0.95)
+				used_sheets += 1
+				_place_segment(_fall_columns[used_falls], lip_b, end_b, cur_thick * sqrt(share_b) * 0.95)
+				used_falls += 1
+
+				var sp_s0 := _splashes[mini(used_splashes, _splashes.size() - 1)]
+				sp_s0.direction = Vector3.UP
+				sp_s0.spread = 72.0
+				sp_s0.global_position = saddle_pt
+				sp_s0.emitting = true
+				used_splashes = mini(used_splashes + 1, _splashes.size())
+				if used_splashes < _splashes.size():
+					var sp_s1 := _splashes[used_splashes]
+					sp_s1.direction = Vector3.UP
+					sp_s1.spread = 65.0
+					sp_s1.global_position = end_a if (Time.get_ticks_msec() / 90) % 2 == 0 else end_b
+					sp_s1.emitting = true
+					used_splashes += 1
+
+				deflection_count = deflectors.size()
+				diverted = deflection_count > 0
+				diverted_to = saddle_pt
+				_hide_unused_pool(used_falls, used_sheets, used_splashes)
+				_sound_at(sound_pt if diverted else saddle_pt)
+				_sound.volume_db = linear_to_db(lerpf(0.32, 1.0, minf(flow, 1.0)))
+				return
+
+		var land_end := _deliver_terminal(seg_start, seg_end, probe_hit, catching, dt, cur_share)
+		_place_segment(_fall_columns[used_falls], seg_start, land_end, cur_thick)
+		used_falls += 1
+
+		var sp_end := _splashes[mini(used_splashes, _splashes.size() - 1)]
+		sp_end.direction = Vector3.UP
+		sp_end.spread = 65.0
+		sp_end.global_position = land_end
+		sp_end.emitting = true
+		used_splashes = mini(used_splashes + 1, _splashes.size())
+
+		deflection_count = deflectors.size()
+		diverted = deflection_count > 0
+		diverted_to = land_end
+		_hide_unused_pool(used_falls, used_sheets, used_splashes)
+		_sound_at(sound_pt if diverted else land_end)
+		_sound.volume_db = linear_to_db(lerpf(0.38 if diverted else 0.30, 1.0, minf(flow, 1.0)))
+		return
 
 
 class Puddle extends MeshInstance3D:

@@ -464,7 +464,131 @@ func _working_checks(t: Node, heard: Array[String], tap_beh: Node, dw_b: Node, c
 		var hit_in_air_beside_finger: bool = stream.diverted
 		t.check("water intercepts right on the visible VR finger mesh and does not trigger in empty air beside the finger (on=%s, beside=%s)" % [hit_on_finger, hit_in_air_beside_finger],
 				hit_on_finger and not hit_in_air_beside_finger)
+
+		# Chained multi-stage deflection:
+		# (a) Hand 1 -> Hand 2 -> Offset Mug: left hand deflects the tap stream onto right hand below it,
+		#     washing soot off the right hand too and steering the twice-deflected runoff into an offset mug!
+		var plate: Carried = t._holdable("Loose plate front", "kitchen")
+		var cup_v: Vessel = mug.looks.find_children("*", "Vessel", false, false)[0] if mug else null
+		t.check("the kitchen dish rack has a loose ceramic plate and a mug vessel for chained water deflection",
+				plate != null and cup_v != null)
+		if plate and cup_v:
+			mug.seat = null
+			mug.body.freeze = true
+			plate.seat = null
+			plate.body.freeze = true
+			cup_v.water = 0.0
+
+			# Roll left palm so its palm normal tilts toward +X, sheeting water right (+X) off the left hand:
+			t.left.global_basis = Basis(Vector3.BACK, deg_to_rad(28.0))
+			var left_palm_off: Vector3 = Hands.seen_bone(t.left, "Middle_Proximal") - t.left.global_position
+			await t._go(t.left, sp_pt + Vector3(0.0, -0.065, 0.0) - left_palm_off, 6)
+			await t._frames(6)
+			var stage1_mid: Vector3 = stream._fall_columns[1].global_position
+
+			# Place singed right hand in the left hand's deflected runoff stream, tilted forward (+Z):
+			t.app.player.hand_singe[t.right] = 0.32
+			t.right.global_basis = Basis(Vector3.RIGHT, deg_to_rad(26.0))
+			var right_palm_off: Vector3 = Hands.seen_bone(t.right, "Middle_Proximal") - t.right.global_position
+			var r_target_y: float = sp_pt.y - 0.145
+			var r_stream_pt: Vector3 = Water._point_at_y(
+				stream._sheet_columns[0].global_position,
+				stream.diverted_to,
+				r_target_y
+			)
+			# Sample exact 3D line of stage-1 fall column at r_target_y:
+			var s0_end: Vector3 = sp_pt
+			for op_step in 1:
+				var seg1_top: Vector3 = stream._fall_columns[1].global_transform * Vector3(0.0, 0.5, 0.0)
+				var seg1_bot: Vector3 = stream._fall_columns[1].global_transform * Vector3(0.0, -0.5, 0.0)
+				s0_end = Water._point_at_y(seg1_top, seg1_bot, r_target_y)
+			r_stream_pt = s0_end
+			await t._go(t.right, r_stream_pt - right_palm_off, 6)
+			await t._frames(6)
+
+			# Stand the empty blue mug right under the twice-deflected stream's mouth entry height!
+			var mug_y: float = r_target_y - 0.13
+			var f2_top: Vector3 = stream._fall_columns[2].global_transform * Vector3(0.0, 0.5, 0.0)
+			var f2_bot: Vector3 = stream._fall_columns[2].global_transform * Vector3(0.0, -0.5, 0.0)
+			var at_brim2: Vector3 = Water._point_at_y(f2_top, f2_bot, mug_y + cup_v.deep)
+			var mug_pos := Vector3(at_brim2.x, mug_y, at_brim2.z)
+			var cup_off: Vector3 = cup_v.global_position - mug.body.global_position
+			mug.body.global_transform = Transform3D(Basis.IDENTITY, mug_pos - Vector3(cup_off.x, 0.0, cup_off.z))
+			cup_v.water = 0.0
+			await t._frames(24)
+			var singe_r_after: float = float(t.app.player.hand_singe.get(t.right, 0.0))
+			t.check("one hand deflects running water onto the second hand, which deflects that stream again into an offset mug while washing soot off the second hand (bounces=%d, stage1=%s, singe 0.32->%.2f, mug=%.3f L)" % [
+					stream.deflection_count, stage1_mid, singe_r_after, cup_v.water],
+					stream.diverted and stream.deflection_count == 2
+					and stream.deflectors.size() == 2 and stream.deflectors[0] == t.left and stream.deflectors[1] == t.right
+					and stream._fall_columns[2].visible and stream._sheet_columns[1].visible
+					and singe_r_after < 0.25 and cup_v.water > 0.025)
+
+			# (b) Solid Prop Deflection (Tilted Dinner Plate -> Offset Mug) + 3-Stage Mixed Chain (Left Hand -> Plate -> Right Hand):
+			t.left.global_basis = Basis.IDENTITY
+			t.right.global_basis = Basis.IDENTITY
+			await t._go(t.left, sp_pt + Vector3(-0.35, 0.25, 0.35), 4)
+			await t._go(t.right, sp_pt + Vector3(0.35, 0.25, 0.35), 4)
+			await t._frames(4)
+
+			var thin_ax: int = plate.box.size.min_axis_index()
+			var local_n := Vector3.ZERO
+			local_n[thin_ax] = 1.0
+			var wanted_n := Vector3(sin(deg_to_rad(26.0)), cos(deg_to_rad(26.0)), 0.0).normalized()
+			var plate_basis := Basis(Quaternion(local_n, wanted_n))
+			var plate_origin := sp_pt + Vector3(0.01, -0.095, 0.0) - plate_basis * plate.box.get_center()
+			plate.body.global_transform = Transform3D(plate_basis, plate_origin)
+			mug.body.global_transform = Transform3D(Basis.IDENTITY, sp_pt + Vector3(-0.5, 0.0, 0.4))
+			await t._frames(6)
+
+			var plate_land: Vector3 = stream.diverted_to
+			var plate_bounces: int = stream.deflection_count
+			var mug_under_plate := Vector3(plate_land.x, sp_pt.y - 0.23, plate_land.z)
+			var cup_off2: Vector3 = cup_v.global_position - mug.body.global_position
+			mug.body.global_transform = Transform3D(Basis.IDENTITY, mug_under_plate - Vector3(cup_off2.x, 0.0, cup_off2.z))
+			cup_v.water = 0.0
+			await t._frames(24)
+			t.check("a tilted ceramic dinner plate deflects tap water across its face and off its rim into an offset mug (bounces=%d, dx=%.3f m, mug=%.3f L)" % [
+					plate_bounces, stream.diverted_to.x - sp_pt.x, cup_v.water],
+					stream.diverted and stream.deflection_count == 1
+					and stream.deflectors.size() == 1 and stream.deflectors[0] == plate.body
+					and stream._sheet_columns[0].visible and stream._fall_columns[1].visible
+					and stream.diverted_to.x > sp_pt.x + 0.04 and cup_v.water > 0.03)
+
+			# (c) 3-stage mixed chain: Left Hand -> Tilted Dinner Plate -> Right Hand!
+			mug.body.global_transform = Transform3D(Basis.IDENTITY, sp_pt + Vector3(-0.5, 0.0, 0.4))
+			t.left.global_basis = Basis(Vector3.BACK, deg_to_rad(24.0))
+			var lp_off3: Vector3 = Hands.seen_bone(t.left, "Middle_Proximal") - t.left.global_position
+			await t._go(t.left, sp_pt + Vector3(0.0, -0.055, 0.0) - lp_off3, 4)
+			await t._frames(4)
+			var seg1_a: Vector3 = stream._fall_columns[1].global_transform * Vector3(0.0, 0.5, 0.0)
+			var seg1_b: Vector3 = stream._fall_columns[1].global_transform * Vector3(0.0, -0.5, 0.0)
+			var p3_hit := Water._point_at_y(seg1_a, seg1_b, sp_pt.y - 0.125)
+			plate.body.global_transform = Transform3D(plate_basis, p3_hit - plate_basis * plate.box.get_center())
+			await t._frames(4)
+			var seg2_a: Vector3 = stream._fall_columns[2].global_transform * Vector3(0.0, 0.5, 0.0)
+			var seg2_b: Vector3 = stream._fall_columns[2].global_transform * Vector3(0.0, -0.5, 0.0)
+			var r3_hit := Water._point_at_y(seg2_a, seg2_b, sp_pt.y - 0.205)
+			t.right.global_basis = Basis(Vector3.RIGHT, deg_to_rad(22.0))
+			var rp_off3: Vector3 = Hands.seen_bone(t.right, "Middle_Proximal") - t.right.global_position
+			await t._go(t.right, r3_hit - rp_off3, 4)
+			await t._frames(6)
+			t.check("three-stage mixed chain (left hand -> tilted plate -> right hand) deflects water across all three in sequence (bounces=%d, deflectors=%d)" % [
+					stream.deflection_count, stream.deflectors.size()],
+					stream.deflection_count == 3
+					and stream.deflectors[0] == t.left and stream.deflectors[1] == plate.body and stream.deflectors[2] == t.right
+					and stream._fall_columns[3].visible and stream._sheet_columns[2].visible)
+
+			t.left.global_basis = Basis.IDENTITY
+			t.right.global_basis = Basis.IDENTITY
+			plate.body.freeze = false
+			mug.body.freeze = false
+			plate.tidy()
+			mug.tidy()
+			cup_v.tidy()
+
 		await t._go(t.left, sp_pt + Vector3(0.0, 0.3, 0.4), 6)
+		await t._go(t.right, sp_pt + Vector3(0.2, 0.3, 0.4), 6)
 		tap_beh.tidy()
 		spout.tidy()
 

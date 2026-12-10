@@ -810,6 +810,7 @@ func _spray(flow: float, hand: XRController3D) -> void:
 			break
 		t += JET_STEP
 	# A hand of yours in the stream stops it there on the actual visible hand mesh: the water runs off the hand.
+	var struck_hand := false
 	for c: XRController3D in (app.player.hands if app.player else []):
 		if c == hand:
 			continue
@@ -821,6 +822,7 @@ func _spray(flow: float, hand: XRController3D) -> void:
 			var h_hit := Water.hand_skin_hit_3d(c, jet_pt, 0.009)
 			if not h_hit.is_empty():
 				struck = null
+				struck_hand = true
 				flight = s
 				lands = h_hit.surface_pt
 				off = h_hit.normal
@@ -834,8 +836,11 @@ func _spray(flow: float, hand: XRController3D) -> void:
 	jet[JET_POINTS - 1] = lands
 	tube(_stream.mesh, jet, 0.005, 0.011, JET_SIDES, Vector2.ZERO, true)
 	_stream.visible = true
-	# The Water falls from just off what the stream struck: no column stands over the landing.
-	water.global_position = lands + off * 0.01
+	# The Water falls from just off what the stream struck, carrying the jet's arrival direction so hands
+	# and tilted props deflect pressurized hose spray along their surface into secondary hands, vessels or floor.
+	var impact_vel := v0 + Vector3.DOWN * (JET_GRAVITY * flight)
+	water.incoming_dir = impact_vel.normalized() if impact_vel.length_squared() > 1e-4 else Vector3.DOWN
+	water.global_position = lands + off * 0.01 + (Vector3(0.0, 0.014, 0.0) if struck_hand else Vector3.ZERO)
 	water.flow = clampf(flow, 0.2, 1.2)
 
 
