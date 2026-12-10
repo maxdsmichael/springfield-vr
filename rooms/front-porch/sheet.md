@@ -9,7 +9,7 @@
 
 ## Size and shell
 
-- **Room:** 10.28 m west to east by 8.0 m south to north, plus the driveway (`outdoors.also`) to `x = 17.0 m`.
+- **Room:** 10.28 m west to east by 8.0 m south to north, plus the east driveway and west side-yard strip (`outdoors.also`) looking across to Ned Flanders' house.
 - **Ground:** the lawn is two 17 cm steps below the house floor (`offset` `[0, -13.48, -0.34]`). Two concrete steps rise to the covered front porch landing level with the front hall.
 - **Walls:** the north wall is the two-storey house front seen from outside, with clear two-way see-through windows into the living room, dining room, parents' bedroom, stairwell landing, bathroom and Maggie's nursery, plus the garage doorway and Ned Flanders' gable glimpsed across the west hedge.
 
@@ -26,6 +26,6 @@
 ## Interactive
 
 - **Doorbell** (`behaviours/doorbell.gd`): push or strike with a thrown prop to chime "ding-dong" inside the front hall.
-- **Front door**: opens into the front hall via its outside brass knob (`Door.entrance`).
+- **Front door**: opens into the front hall via its outside brass knob (`Door.entrance`), and sports the Simpsons' brass spread-wing eagle door knocker on its upper panel (`DoorKnocker`).
 - **Mailbox**: fold down `moving mailbox door` to grab the rolled-up `morning newspaper`, and flip `moving mailbox flag` up or down.
 - **Stone birdbath**: catches water sprayed out onto the lawn from the garage garden hose.

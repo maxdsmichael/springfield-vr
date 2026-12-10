@@ -37,6 +37,7 @@ var entrance := false       # the way into the house (the front door, "entrance"
                             # himself, so a setting that swings every door open leaves this one shut
 var knobs: Array[Node3D] = []   # the round knobs on its faces, which ride on the leaf
 var lock: Knob              # the thumb-turn on this room's side, or null
+var knocker: DoorKnocker    # the swinging brass eagle knocker ring on the front door, or null
 var _edge := AABB()         # the free edge, in the leaf's own frame
 var _creaks := true
 var _sneak_travel := 0.0    # radians crept slowly since the last soft groan
@@ -75,13 +76,15 @@ func setup(open_degrees: float) -> void:
 func _find_lock() -> void:
 	for child in part.get_children():
 		for k in child.get_children():
-			if k is Knob:
+			if k is Knob and lock == null:
 				lock = k
 				lock.priority = 1   # right by the knob: a hand on the thumb-turn takes the thumb-turn
 				lock.turned.connect(func(_steps: int):
 					if lock.angle == lock.low or lock.angle == lock.high:   # the bolt goes home
 						Sounds.play("knob_chunk", lock.part.global_position, -6.0))
-				return
+			elif k is DoorKnocker and knocker == null:
+				knocker = k
+				knocker.door = self
 
 
 # A hand is near (Player says so each physics step, for each hand): besides waking the hinge, the door

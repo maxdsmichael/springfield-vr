@@ -16,7 +16,7 @@ extends Node3D
 const GROUP := "mirrors"
 const ACTIVE_RANGE := 3.6
 const FOG_RES := 48
-const STROKE_HALF_W := 0.0024
+const STROKE_HALF_W := 0.0034
 const STROKE_STEP_M := 0.0016
 const MAX_DYNAMIC_PROPS := 20
 
@@ -70,9 +70,10 @@ void vertex() {
 		dot(glass_pt - mirror_origin, mirror_v) / max(mirror_half.y, 0.01)
 	);
 
-	// Depth-order reflected geometry (out to 15 m deep!) inside an 8.8 mm skin right in front of the glass
-	// so walls behind the mirror never occlude it while real hands/props in front naturally occlude it:
-	float lift = clamp(0.0086 - len_ray * 0.00054 - is_outline * 0.00028, 0.0002, 0.0089);
+	// Depth-order reflected geometry (out to 15 m deep!) inside a 6.2 mm skin right in front of the glass
+	// so walls behind the mirror never occlude it while steam fog (7.4 mm), lipstick drawings (8.4 mm),
+	// and real hands/props in front naturally occlude the reflection up close and far away alike:
+	float lift = clamp(0.0060 - len_ray * 0.00038 - is_outline * 0.00022, 0.0002, 0.0062);
 	vec3 g_ordered = glass_pt - ray_dir * lift;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(g_ordered, 1.0);
 }
@@ -626,20 +627,24 @@ func _build_fog_and_strokes() -> void:
 	fmat.set_shader_parameter("round_mask", 1.0 if is_round else 0.0)
 	_fog_quad.material_override = fmat
 	var local_basis := Basis(_local_u, _local_v, _local_normal).orthonormalized()
-	_fog_quad.transform = Transform3D(local_basis, _local_center + _local_normal * 0.0048)
+	_fog_quad.transform = Transform3D(local_basis, _local_center + _local_normal * 0.0074)
+	_fog_quad.ignore_occlusion_culling = true
 	_fog_quad.visible = false
 	glass_mesh.add_child(_fog_quad)
 
 	_strokes_im = ImmediateMesh.new()
 	_strokes_mesh = MeshInstance3D.new()
 	_strokes_mesh.name = "lipstick strokes"
+	_strokes_mesh.set_meta("no_ink", true)
 	_strokes_mesh.mesh = _strokes_im
+	_strokes_mesh.ignore_occlusion_culling = true
+	_strokes_mesh.extra_cull_margin = 0.5
 	var lmat := StandardMaterial3D.new()
 	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	lmat.albedo_color = Color("#D91E36")
 	_strokes_mesh.material_override = lmat
-	_strokes_mesh.transform = Transform3D(local_basis, _local_center + _local_normal * 0.0051)
+	_strokes_mesh.transform = Transform3D(local_basis, _local_center + _local_normal * 0.0084)
 	glass_mesh.add_child(_strokes_mesh)
 
 
@@ -857,7 +862,12 @@ func _check_wipers() -> void:
 	if steam_level <= 0.01 and _strokes.is_empty():
 		return
 	if app and app.player:
+		var holding_map: Dictionary = app.grabber.holding if (app.get("grabber") != null and "holding" in app.grabber) else {}
 		for c: XRController3D in app.player.hands:
+			var entry: Variant = holding_map.get(c, null)
+			var held: Variant = (entry as Dictionary).get("thing", null) if entry is Dictionary else null
+			if held is Carried and "lipstick" in String((held as Carried).part.name).to_lower():
+				continue
 			var palm := c.global_transform * Hands.PALM
 			wipe_at(palm, 0.075)
 	for h in get_tree().get_nodes_in_group(Water.WIPERS):

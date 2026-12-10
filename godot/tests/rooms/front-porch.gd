@@ -245,7 +245,9 @@ func _no_sky_slabs() -> void:
 				(shown if mi.is_visible_in_tree() else hidden).append("%s %s" % [room, mi.name])
 	t.check("the sky panels of the front windows are hidden (%d: %s)" % [hidden.size(), ", ".join(hidden)], hidden.size() >= 5 and shown.is_empty())
 	var living: Array = t.app.house.get_node("living-room").find_children("sky*", "MeshInstance3D", true, false)
-	t.check("the living room's other window, on the west wall, keeps its panel", living.any(func(mi: Node3D) -> bool: return mi.is_visible_in_tree()))
+	t.check("the living room's west window beside the fireplace is also clear to the side yard", living.all(func(mi: Node3D) -> bool: return not mi.is_visible_in_tree()))
+	var bedroom: Array = t.app.house.get_node("parents-bedroom").find_children("sky*", "MeshInstance3D", true, false)
+	t.check("the parents' bedroom west window behind the chimney keeps its panel", bedroom.any(func(mi: Node3D) -> bool: return mi.is_visible_in_tree()))
 	var glass: Array = t.app.house.get_node(ROOM).find_children("glass*", "MeshInstance3D", true, false)
 	var frames: Array = t.app.house.get_node(ROOM).find_children("* frame sill", "MeshInstance3D", true, false)   # one to a window
 	var looked_in: int = view._windows_into.get(ROOM, []).size()
@@ -383,6 +385,16 @@ func _window_streaks_door_panels_and_hand_shadow() -> void:
 	if front_lines != null and front_lines.mesh != null and front_lines.mesh.get_surface_count() > 0:
 		line_tris = front_lines.mesh.get_faces().size() / 3
 	t.check("the front door has 3D recessed Colonial panels with baked cartoon ink lines (%d line tris)" % line_tris, line_tris >= 80)
+	t.check("the front door has its sculpted brass eagle knocker ring", front != null and front.knocker != null)
+	if front != null and front.knocker != null:
+		var heard_knocks := [0]
+		var on_knock := func(_hard: float): heard_knocks[0] += 1
+		front.knocked.connect(on_knock)
+		front.knocker.lift_to(deg_to_rad(65.0))
+		await t._frames(48)
+		front.knocked.disconnect(on_knock)
+		t.check("lifting and releasing the brass eagle knocker drops it onto the strike stud and knocks (%d)" % heard_knocks[0],
+				heard_knocks[0] >= 1 and front.knocker.angle < 0.02)
 
 	# 3. Approaching the front door to knock projects a tightening VR hand proximity contact shadow onto the door.
 	t.app.player.spawn(house.spawn_at, house.spawn_yaw)

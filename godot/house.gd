@@ -120,18 +120,29 @@ func _prewarm_shaders() -> void:
 	rig.position = spawn_at + Vector3(0.0, 1.55, 0.0) - Vector3(sin(spawn_yaw), 0.0, cos(spawn_yaw)) * 0.25
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.0002, 0.0002)
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.0002
+	sphere.height = 0.0004
+	sphere.radial_segments = 8
+	sphere.rings = 5
 	var codes: Array[String] = [Water.STREAKS, Water.SURFACE_SHADER, Water.PUDDLE_SHADER, Water.SHEET_SHADER, Fire.MARK_SHADER, HandShadow.SHADER_CODE]
 	var mirror_script: GDScript = load("res://behaviours/mirror.gd")
 	if mirror_script != null:
 		codes.append(mirror_script.REFLECT_SHADER)
 		codes.append(mirror_script.FOG_SHADER)
+	var bbq_script: GDScript = load("res://behaviours/barbecue.gd")
+	if bbq_script != null and "WET_SHEEN_SHADER" in bbq_script:
+		codes.append(bbq_script.WET_SHEEN_SHADER)
+	var toilet_script: GDScript = load("res://behaviours/toilet.gd")
+	if toilet_script != null:
+		codes.append(toilet_script.WHIRL_SHADER)
+		codes.append(toilet_script.RIM_WASH_SHADER)
 	var shaders: Array[Shader] = []
 	for code: String in codes:
 		var sh := Shader.new()
 		sh.code = code
 		shaders.append(sh)
-	if ResourceLoader.exists("res://shaders/fireball.gdshader"):
-		shaders.append(load("res://shaders/fireball.gdshader"))
+	var fb_shader: Shader = load("res://shaders/fireball.gdshader") if ResourceLoader.exists("res://shaders/fireball.gdshader") else null
 	if ResourceLoader.exists("res://shaders/concrete_slab.gdshader"):
 		shaders.append(load("res://shaders/concrete_slab.gdshader"))
 	if window_glass_shader != null:
@@ -140,14 +151,82 @@ func _prewarm_shaders() -> void:
 		if sh == null:
 			continue
 		var mi := MeshInstance3D.new()
+		mi.set_meta("no_ink", true)
 		mi.mesh = quad
 		var sm := ShaderMaterial.new()
 		sm.shader = sh
 		mi.material_override = sm
 		mi.extra_cull_margin = 50.0
 		rig.add_child(mi)
+	if fb_shader != null:
+		for diss in [0.0, 0.35]:
+			var fb_mi := MeshInstance3D.new()
+			fb_mi.set_meta("no_ink", true)
+			fb_mi.mesh = sphere
+			var fb_sm := ShaderMaterial.new()
+			fb_sm.shader = fb_shader
+			fb_sm.set_shader_parameter("soot_cooling", 0.4)
+			fb_sm.set_shader_parameter("dissolve", diss)
+			fb_mi.material_override = fb_sm
+			fb_mi.extra_cull_margin = 50.0
+			rig.add_child(fb_mi)
+	# Pre-compile GLES3 OMNI_LIGHT StandardMaterial3D ubershader variants across every material permutation
+	# used in the house (untextured/textured, back-culled/unculled, emissive coals, alpha glass, and Fire puffs)
+	# so lighting the grill's blast OmniLight3D never stalls Quest 3's Adreno render thread on first ignition!
+	var warm_light := OmniLight3D.new()
+	warm_light.light_color = Color(1.0, 0.55, 0.18)
+	warm_light.light_energy = 0.002
+	warm_light.omni_range = 60.0
+	warm_light.shadow_enabled = false
+	rig.add_child(warm_light)
+	var px_img := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+	px_img.fill(Color.WHITE)
+	var px_tex := ImageTexture.create_from_image(px_img)
+	for variant: int in range(8):
+		var m := StandardMaterial3D.new()
+		m.roughness = 1.0
+		m.metallic = 0.0
+		match variant:
+			0:
+				m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+				m.cull_mode = BaseMaterial3D.CULL_BACK
+			1:
+				m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+				m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			2:
+				m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+				m.cull_mode = BaseMaterial3D.CULL_BACK
+				m.albedo_texture = px_tex
+			3:
+				m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+				m.cull_mode = BaseMaterial3D.CULL_DISABLED
+				m.albedo_texture = px_tex
+			4:
+				m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+				m.cull_mode = BaseMaterial3D.CULL_BACK
+				m.emission_enabled = true
+				m.emission = Color(0.5, 0.2, 0.05)
+			5:
+				m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+				m.cull_mode = BaseMaterial3D.CULL_DISABLED
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				m.albedo_color = Color(1.0, 1.0, 1.0, 0.3)
+			6:
+				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			7:
+				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				m.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+		var vmi := MeshInstance3D.new()
+		vmi.set_meta("no_ink", true)
+		vmi.mesh = sphere
+		vmi.material_override = m
+		vmi.extra_cull_margin = 50.0
+		rig.add_child(vmi)
 	add_child(rig)
-	get_tree().create_timer(0.15).timeout.connect(func():
+	get_tree().create_timer(0.30).timeout.connect(func():
 		if is_instance_valid(rig):
 			rig.queue_free()
 	)
@@ -502,6 +581,13 @@ func _add_interactions(node: Node3D) -> void:
 			knob.high = deg_to_rad(k[5])
 		knob.ticks = info.get("ticks", 0)   # a volume knob ticks at even steps between its stops
 		node.add_child(knob)
+	elif info.has("knocker"):
+		var kn: Array = info.knocker
+		var knocker := DoorKnocker.new()
+		knocker.axis = Vector3(kn[0], kn[2], -kn[1]).normalized()
+		if kn.size() > 3:
+			knocker.high = deg_to_rad(float(kn[3]))
+		node.add_child(knocker)
 	elif info.has("button"):
 		var b: Array = info.button
 		var button := PushButton.new()

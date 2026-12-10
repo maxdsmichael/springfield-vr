@@ -1260,7 +1260,8 @@ def build_shell(scene, spec: dict, report: dict) -> None:
                 sill = op.get('sill', 0.0)   # a doorway up a step: its bottom is this far above this room's floor
                 r = op['width'] / 2 if op['type'] == 'arch' else 0.0
                 spring = sill + op['height'] - r
-                cutters = [on_wall('cut', wall, a0, a1, sill if sill else -0.05, spring, -0.05, thick + 0.05, M['wall'])]
+                cut_z0 = (sill - 0.02) if (sill and op.get('open')) else (sill if sill else -0.05)
+                cutters = [on_wall('cut', wall, a0, a1, cut_z0, spring, -0.05, thick + 0.05, M['wall'])]
                 if r:
                     cutters.append(arch_top(w, wall, a0 + r, spring, r, thick))
                 no_skirting.append((a0 - CASING, a1 + CASING) if 'door' in op else (a0, a1))   # a door's frame stands on the floor
@@ -1744,6 +1745,99 @@ def build_doors(scene, spec: dict, report: dict) -> None:
             lock = link(scene, op['name'] + ' lock', me, middle - hinge_point, kind='part', tag='moves', solid=True,
                         knob=[*facing, 30, 0, 90])
             lock.parent = leaf
+        if d.get('entrance'):   # the famous Simpsons spread-wing brass eagle door knocker on the front door's outdoor face
+            mid_a = (l0 + l1) / 2
+            surf_out = sides[1][1]
+            out_dir = w['out']
+            turn_out = Vector((0, 0, 1)).rotation_difference(out_dir).to_matrix().to_4x4()
+            turn_ax = Vector((0, 0, 1)).rotation_difference(w['a']).to_matrix().to_4x4()
+            brass_key = d.get('knob', 'knob')
+            brass_mat = M[brass_key]
+            bronze_mat = flat_material('knocker bronze ' + brass_key, darken_hex(spec['colours'][brass_key], 0.78))
+
+            # 1. Fixed brass heritage oval backplate + spread-wing cartoon eagle crest + lower strike anvil:
+            plate_origin = place(mid_a, 1.525, surf_out)
+            b = bmesh.new()
+            # Oval bevelled escutcheon backplate (8.6 cm wide x 16.0 cm tall x 8 mm deep):
+            escutcheon = bmesh.ops.create_cone(b, cap_ends=True, segments=20, radius1=0.043, radius2=0.039, depth=0.008)['verts']
+            bmesh.ops.scale(b, vec=(1.0, 1.86, 1.0), verts=escutcheon)
+            bmesh.ops.transform(b, matrix=Matrix.Translation(place(mid_a, 1.518, surf_out) + out_dir * 0.004) @ turn_out, verts=escutcheon)
+            # Lower strike anvil stud where the heavy brass ring raps at rest (z = 1.458):
+            for rad, dep, off_d in ((0.017, 0.008, 0.008), (0.012, 0.008, 0.014)):
+                bmesh.ops.create_cone(b, cap_ends=True, segments=14, radius1=rad, radius2=rad * 0.84, depth=dep,
+                                      matrix=Matrix.Translation(place(mid_a, 1.458, surf_out) + out_dir * off_d) @ turn_out)
+            # Eagle chest shield & perched body (z = 1.552):
+            chest = bmesh.ops.create_uvsphere(b, u_segments=14, v_segments=8, radius=0.021)['verts']
+            bmesh.ops.scale(b, vec=(0.95, 0.72, 1.22), verts=chest)
+            bmesh.ops.translate(b, vec=place(mid_a, 1.552, surf_out) + out_dir * 0.013, verts=chest)
+            # Spread left & right 3-feather cartoon eagle wings (15.4 cm wingspan!):
+            for side_s in (-1.0, 1.0):
+                for fi, (span_a, lift_z, tilt_deg, w_len, w_h) in enumerate(((0.038, 1.564, 24.0, 0.052, 0.017),
+                                                                             (0.052, 1.580, 36.0, 0.058, 0.016),
+                                                                             (0.062, 1.596, 48.0, 0.054, 0.014))):
+                    feather = bmesh.ops.create_cube(b, size=1.0)['verts']
+                    bmesh.ops.scale(b, vec=(w_len, 0.010, w_h), verts=feather)
+                    rot_f = out_dir.rotation_difference(out_dir)   # identity quat helper
+                    wing_mat = (Matrix.Translation(place(mid_a + side_s * span_a, lift_z, surf_out) + out_dir * (0.012 - fi * 0.001))
+                                @ Matrix.Rotation(math.radians(side_s * tilt_deg), 4, out_dir)
+                                @ Vector((1, 0, 0)).rotation_difference(w['a']).to_matrix().to_4x4())
+                    bmesh.ops.transform(b, matrix=wing_mat, verts=feather)
+                    for f in {f for v in feather for f in v.link_faces}:
+                        f.material_index = 1 if fi == 1 else 0
+            # Domed eagle head + curved hooked beak gripping the pivot barrel (z = 1.584):
+            bmesh.ops.create_uvsphere(b, u_segments=14, v_segments=8, radius=0.016,
+                                      matrix=Matrix.Translation(place(mid_a, 1.585, surf_out) + out_dir * 0.019))
+            beak = bmesh.ops.create_cone(b, cap_ends=True, segments=10, radius1=0.0085, radius2=0.002, depth=0.018)['verts']
+            beak_dir = (out_dir * 0.72 + Vector((0, 0, -0.69))).normalized()
+            bmesh.ops.transform(b, matrix=Matrix.Translation(place(mid_a, 1.575, surf_out) + out_dir * 0.030)
+                                @ Vector((0, 0, 1)).rotation_difference(beak_dir).to_matrix().to_4x4(), verts=beak)
+            for f in {f for v in beak for f in v.link_faces}:
+                f.material_index = 1
+            # Horizontal hinge barrel under the beak (z = 1.556):
+            bmesh.ops.create_cone(b, cap_ends=True, segments=12, radius1=0.007, radius2=0.007, depth=0.036,
+                                  matrix=Matrix.Translation(place(mid_a, 1.556, surf_out) + out_dir * 0.022) @ turn_ax)
+            me_crest = door_mesh(op['name'] + ' knocker crest', b, plate_origin, [brass_mat, bronze_mat])
+            me_crest.shade_smooth()
+            me_crest.set_sharp_from_angle(angle=math.radians(CREASE))
+            crest_ob = link(scene, op['name'] + ' knocker crest', me_crest, plate_origin - hinge_point,
+                            kind='part', tag='moves', solid=True, surface='metal')
+            crest_ob.parent = leaf
+
+            # 2. Swinging heavy brass knocker stirrup ring hanging from the eagle's beak pivot (z = 1.556 -> 1.456):
+            pivot_pt = place(mid_a, 1.556, surf_out) + out_dir * 0.022
+            b = bmesh.new()
+            ring_segs, tube_segs = 24, 10
+            rx, rz = 0.044, 0.049   # 8.8 cm wide x 9.8 cm drop oval ring
+            ring_center = place(mid_a, 1.556 - rz, surf_out) + out_dir * 0.022
+            loops = []
+            for rs_i in range(ring_segs):
+                th = 2.0 * math.pi * rs_i / ring_segs
+                ca, sa = math.cos(th), math.sin(th)
+                # Thicker striker boss at the bottom of the ring (sa ~ -1) where it raps the anvil:
+                tube_r = 0.0068 + 0.0038 * max(0.0, -sa) ** 3
+                c_pt = ring_center + w['a'] * (rx * ca) + Vector((0, 0, rz * sa))
+                rad_out = (w['a'] * ca + Vector((0, 0, sa))).normalized()
+                ring_v = []
+                for ts_i in range(tube_segs):
+                    ph = 2.0 * math.pi * ts_i / tube_segs
+                    pt = c_pt + rad_out * (math.cos(ph) * tube_r) + out_dir * (math.sin(ph) * tube_r)
+                    ring_v.append(b.verts.new(pt))
+                loops.append(ring_v)
+            for rs_i in range(ring_segs):
+                nxt = loops[(rs_i + 1) % ring_segs]
+                cur = loops[rs_i]
+                is_boss = math.sin(2.0 * math.pi * (rs_i + 0.5) / ring_segs) < -0.82
+                for ts_i in range(tube_segs):
+                    ts_n = (ts_i + 1) % tube_segs
+                    f = b.faces.new((cur[ts_i], nxt[ts_i], nxt[ts_n], cur[ts_n]))
+                    f.material_index = 1 if is_boss else 0
+            me_ring = door_mesh(op['name'] + ' knocker ring', b, pivot_pt, [brass_mat, bronze_mat])
+            me_ring.shade_smooth()
+            me_ring.set_sharp_from_angle(angle=math.radians(CREASE))
+            lift_axis = Vector((0, 0, -1)).cross(out_dir).normalized()
+            ring_ob = link(scene, op['name'] + ' knocker ring', me_ring, pivot_pt - hinge_point,
+                           kind='part', tag='moves', solid=True, surface='metal', knocker=[*lift_axis, 80])
+            ring_ob.parent = leaf
         print('DOOR', op['name'], 'opens', d.get('opens', 'in'), 'hinged', d['hinge'], 'lock' if d.get('lock') else '')
 
 

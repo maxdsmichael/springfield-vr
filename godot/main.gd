@@ -16,6 +16,7 @@ var house := House.new()
 var player := Player.new()
 var grabber := HandGrabber.new()   # decides what each hand holds (docs/interactions.md)
 var doorways := Doorways.new()     # opens and shuts every door in a doorway, for the settings
+var perf_hud := PerfHud.new()      # view-space VR performance HUD + rolling frame-spike file logger
 var menu: XRToolsViewport2DIn3D
 var panel: Control        # the menu.tscn instance inside `menu`
 var _reset_held := 0.0
@@ -57,6 +58,13 @@ func _ready() -> void:
 	doorways.find(house)
 	if settings.value("doors") == "open":
 		doorways.set_all(true, true)
+	var cmd_args := OS.get_cmdline_user_args()
+	var is_test_or_shot := ("--shot" in cmd_args) or ("--run-shot-script" in cmd_args) or (get_parent() != get_tree().root)
+	perf_hud.xr_metrics = _xr_metrics
+	player.head.add_child(perf_hud)
+	perf_hud.setup(self, (not is_test_or_shot) or ("--perf-log" in cmd_args))
+	if _xr_metrics == null and perf_hud.xr_metrics != null:
+		_xr_metrics = perf_hud.xr_metrics
 	_build_menu()
 	_apply_settings()
 	player.floor_found.connect(func(message: String):
@@ -162,6 +170,9 @@ func _dev_shot() -> void:
 	var ahead := Basis(Vector3.UP, house.spawn_yaw) * Vector3(0, -0.35, -1.0)
 	camera.look_at_from_position(eye, point.call("--look") if "--look" in args else eye + ahead)
 	camera.make_current()
+	if "--perf-hud" in args:
+		perf_hud.attach_to_camera(camera)
+		perf_hud.set_mode(value.call("--perf-hud"))
 	if "--menu" in args:
 		_show_menu(true)
 		_place_menu(camera.global_transform)
@@ -245,6 +256,10 @@ func _apply_settings() -> void:
 		_env.background_color = sky
 	grabber.set_grip_mode(String(settings.value("holding")))
 	player.apply(settings, ink[0])
+	if perf_hud != null:
+		perf_hud.set_mode(String(settings.value("perf_hud")))
+		if _xr_metrics == null and perf_hud.xr_metrics != null:
+			_xr_metrics = perf_hud.xr_metrics
 	for o: Dictionary in Settings.OPTIONS:
 		panel.show_value(o.key, settings.shown(o.key))
 

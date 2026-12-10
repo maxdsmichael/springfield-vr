@@ -1,7 +1,7 @@
 {
   "room": "back-yard",
   "about": "The back yard of 742 Evergreen Terrace, behind the TV room, kitchen, half-bath and rumpus room: concrete patio slab outside the glazed TV-room patio door and kitchen sink window, Homer's kettle barbecue grill with lighter fluid and piezo clicker lighter, an outdoor brass hose bib and garden bucket, Bart's red-roofed wooden treehouse up in the giant backyard oak tree, Homer's sittable canvas hammock strung between two shade trees along Ned Flanders' west fence, Santa's Little Helper's red-roofed doghouse with water bowl and chew bone, Maggie's wooden sandbox, slanted steel basement cellar doors, Snowball's pet cemetery markers, T-post clothesline, and wooden privacy fence. Format: docs/room-spec.md.",
-  "size": [8.96, 10.6],
+  "size": [8.84, 10.6],
   "offset": [0.0, 4.84, -0.338],
   "ceiling": 5.64,
   "floor_surface": "grass",
@@ -12,11 +12,11 @@
     "sky": "textures/sky.png",
     "radius": 44.5,
     "view": [[-1.5, 0.0], [16.5, 11.6]],
-    "also": [[[8.96, 2.24], [15.8, 10.6]]],
-    "house": [[[-0.24, -18.5], [16.36, 0.0]], [[8.96, 0.0], [15.16, 2.24]]],
+    "also": [[[8.84, 2.24], [15.8, 10.6]]],
+    "house": [[[-0.24, -18.5], [16.36, 0.0]], [[8.84, 0.0], [15.16, 2.24]]],
     "roofs": [
       {"name": "house back roof", "box": [[-0.64, -8.8], [10.68, 0.4]], "eave": 5.64, "ridge": 9.4, "colour": "roof"},
-      {"name": "rumpus wing roof", "box": [[8.96, -2.6], [15.36, 2.52]], "eave": 2.98, "ridge": 3.68, "colour": "roof"},
+      {"name": "rumpus wing roof", "box": [[8.84, -2.6], [15.36, 2.52]], "eave": 2.98, "ridge": 3.68, "colour": "roof"},
       {"name": "treehouse roof", "box": [[10.35, 6.05], [12.75, 8.25]], "eave": 4.18, "ridge": 4.88, "colour": "doghouse roof", "ends": "treehouse"},
       {"name": "doghouse gable", "box": [[9.18, 3.05], [10.18, 4.15]], "eave": 0.72, "ridge": 1.12, "colour": "doghouse roof", "ends": "doghouse wall"},
       {"name": "flanders back roof", "box": [[-9.6, -7.8], [-2.2, 0.6]], "eave": 5.4, "ridge": 8.8, "colour": "flanders roof", "ends": "flanders wall"}
@@ -47,13 +47,13 @@
 
     {"name": "barts overhang under window", "box": [[8.96, -0.12, 2.98], [9.43, 0.0, 3.978]], "colour": "wall", "wall": true},
     {"name": "barts overhang over window", "box": [[8.96, -0.12, 5.178], [9.43, 0.0, 5.64]], "colour": "wall", "wall": true},
-    {"name": "barts overhang east", "box": [[9.43, -0.12, 2.98], [10.40, 0.0, 5.64]], "colour": "wall", "wall": true},
-    {"name": "barts overhang side", "box": [[10.28, -4.4, 2.98], [10.40, 0.0, 5.64]], "colour": "wall", "wall": true},
-    {"name": "back floor band", "box": [[-0.12, 0.0, 2.96], [8.96, 0.03, 3.08]], "colour": "trim", "wall": true},
-    {"name": "back eave band", "box": [[-0.12, 0.0, 5.50], [10.40, 0.03, 5.64]], "colour": "trim", "wall": true},
+    {"name": "barts overhang east", "box": [[9.43, -0.12, 2.98], [10.52, 0.0, 5.64]], "colour": "wall", "wall": true},
+    {"name": "barts overhang side", "box": [[10.40, -1.92, 2.98], [10.52, 0.0, 5.64]], "colour": "wall", "wall": true},
+    {"name": "back floor band", "box": [[-0.12, 0.0, 2.96], [8.84, 0.03, 3.08]], "colour": "trim", "wall": true},
+    {"name": "back eave band", "box": [[-0.12, 0.0, 5.50], [10.52, 0.03, 5.64]], "colour": "trim", "wall": true},
 
-    {"name": "wing west return", "box": [[8.96, 0.0, 0.0], [9.08, 2.24, 2.98]], "colour": "wall", "wall": true},
-    {"name": "wing north west", "box": [[8.96, 2.12, 0.0], [9.38, 2.24, 2.98]], "colour": "wall", "wall": true},
+    {"name": "wing west return", "box": [[8.84, 0.0, 0.0], [8.96, 2.24, 2.98]], "colour": "wall", "wall": true},
+    {"name": "wing north west", "box": [[8.84, 2.12, 0.0], [9.38, 2.24, 2.98]], "colour": "wall", "wall": true},
     {"name": "wing under half bath window", "box": [[9.38, 2.12, 0.0], [9.98, 2.24, 1.638]], "colour": "wall", "wall": true},
     {"name": "wing over half bath window", "box": [[9.38, 2.12, 2.238], [9.98, 2.24, 2.98]], "colour": "wall", "wall": true},
     {"name": "half bath frame left", "box": [[9.30, 2.24, 1.638], [9.38, 2.265, 2.238]], "colour": "trim"},
@@ -82,7 +82,7 @@
     {"name": "hedge north west", "surface": "grass", "box": [[0.14, 9.85, 0.0], [5.8, 10.45, 0.72]], "colour": "hedge"},
     {"name": "hedge north east", "surface": "grass", "box": [[8.6, 9.85, 0.0], [15.65, 10.45, 0.72]], "colour": "hedge"},
 
-    {"name": "flanders back house", "box": [[-9.4, -7.4, 0.0], [-2.5, 0.2, 5.4]], "colour": "flanders wall", "wall": true},
+    {"name": "flanders back house", "box": [[-9.4, -2.92, 0.0], [-2.5, 0.2, 5.4]], "colour": "flanders wall", "wall": true},
     {"name": "flanders back fence", "box": [[-9.4, 10.52, 0.0], [-0.08, 10.64, 1.78]], "colour": "fence", "wall": true},
 
     {"name": "oak tree root south", "surface": "wood", "box": [[11.05, 6.45, 0.0], [12.05, 7.85, 0.28]], "colour": "bark"},
@@ -125,7 +125,7 @@
     {"name": "hammock tree north trunk", "surface": "wood", "box": [[1.32, 7.65, 0.0], [1.68, 8.01, 2.55]], "colour": "bark"},
     {"name": "hammock tree north canopy", "surface": "grass", "box": [[0.55, 6.90, 2.40], [2.55, 8.80, 4.10]], "colour": "leaf2", "wall": true},
 
-    {"name": "doghouse floor", "surface": "wood", "box": [[9.26, 3.12, 0.0], [10.10, 4.08, 0.05]], "colour": "treehouse dark"},
+    {"name": "doghouse floor", "surface": "wood", "box": [[9.26, 3.12, 0.012], [10.10, 4.08, 0.05]], "colour": "treehouse dark"},
     {"name": "doghouse wall west", "surface": "wood", "box": [[9.26, 3.12, 0.05], [9.34, 4.08, 0.72]], "colour": "doghouse wall"},
     {"name": "doghouse wall east", "surface": "wood", "box": [[10.02, 3.12, 0.05], [10.10, 4.08, 0.72]], "colour": "doghouse wall"},
     {"name": "doghouse wall south", "surface": "wood", "box": [[9.34, 3.12, 0.05], [10.02, 3.20, 0.72]], "colour": "doghouse wall"},

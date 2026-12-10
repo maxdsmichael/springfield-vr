@@ -143,6 +143,18 @@ func _toilet(t: Node) -> void:
 	t.check("then the bowl fills again, with a hiss, and lies still", not toilet.flushing() and water.position.is_equal_approx(full)
 			and not toilet.whirl.visible and _played("toilet_refill", since) == 1)
 
+	# S06E16 Bart vs. Australia: USA (top) / Australia (bottom) Coriolis switch on the upstairs kids' toilet!
+	var coriolis: PushButton = t._button("moving coriolis switch", ROOM)
+	t.check("the upstairs kids' toilet has the USA/Australia Coriolis switch defaulted to USA (+1 spin)",
+			coriolis != null and is_equal_approx(float(toilet.spin_dir), 1.0) and not bool(toilet.southern_hemisphere))
+	if coriolis != null:
+		await t._press(coriolis)
+		t.check("flipping the Coriolis switch down to Australia reverses the water spin direction (-1 spin)",
+				is_equal_approx(float(toilet.spin_dir), -1.0) and bool(toilet.southern_hemisphere))
+		await t._press(coriolis)
+		t.check("flipping the Coriolis switch back up to USA restores Northern Hemisphere spin (+1 spin)",
+				is_equal_approx(float(toilet.spin_dir), 1.0) and not bool(toilet.southern_hemisphere))
+
 
 # Where a hand takes a lid or seat that is shut: the middle of its front edge. This toilet faces east (+x).
 func _front_of(hinge: Hinge) -> Vector3:

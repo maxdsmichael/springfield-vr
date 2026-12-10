@@ -109,6 +109,8 @@ func begin(layout: Dictionary, main: Node) -> void:
 		_windows_of[room] = []
 		_outer[room] = rooms[room].grow(WALLS)
 		_also[room] = layout.get("also", {}).get(room, []).map(func(a: Array) -> AABB: return AABB(_point(a[0]), _point(a[1]) - _point(a[0])))
+		for ab: AABB in _also[room]:
+			_outer[room] = _outer[room].merge(ab.grow(WALLS))
 	for p: Dictionary in layout.portals:
 		if not (rooms.has(p.rooms[0]) and rooms.has(p.rooms[1])):
 			continue
@@ -136,8 +138,15 @@ func begin(layout: Dictionary, main: Node) -> void:
 		var outside := box.get_center()   # the middle of its outside face: in a yard's box, or a wall's thickness short of it
 		outside[axis] = face
 		for yard: String in layout.get("yards", {}):
-			if yard != w.room and rooms.has(yard) and rooms[yard].grow(WALLS).has_point(outside):
-				_windows_into[yard] = _windows_into.get(yard, []) + [windows.size() - 1]
+			if yard != w.room and rooms.has(yard):
+				var in_yard: bool = rooms[yard].grow(WALLS).has_point(outside)
+				if not in_yard:
+					for ab: AABB in _also.get(yard, []):
+						if ab.grow(WALLS).has_point(outside):
+							in_yard = true
+							break
+				if in_yard:
+					_windows_into[yard] = _windows_into.get(yard, []) + [windows.size() - 1]
 	_sort_nodes()
 	on = true
 

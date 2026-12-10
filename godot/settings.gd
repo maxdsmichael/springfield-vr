@@ -35,6 +35,9 @@ const OPTIONS := [
 	# Every door in a doorway swings open, or shut again (lib/doorways.gd). Cupboards and closets stay as they are.
 	{"key": "doors", "group": "The house", "label": "Doors", "values": ["shut", "open"],
 	 "names": ["All shut", "All open"], "default": 0},
+	# Compact VR view-space performance HUD (Quest 3 video-capture safe) + rolling telemetry/spike log.
+	{"key": "perf_hud", "group": "The house", "label": "Dev stats", "values": ["off", "compact", "detailed"],
+	 "names": ["Off", "Compact", "Detailed"], "default": 0},
 ]
 const FLOOR_LIMIT := 1.5   # metres: a measured floor correction beyond this is treated as a mistake
 

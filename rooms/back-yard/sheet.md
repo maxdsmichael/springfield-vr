@@ -10,7 +10,7 @@
 
 ## Size and shell
 
-- **Room:** L-shaped lawn wrapping behind the main two-storey rear wall (`8.96 × 10.6 m` at `offset` `[0.0, 4.84, -0.338]`) and the single-storey half-bath / rumpus-room east wing (`outdoors.also` `[8.96..15.80, 2.24..10.60]`).
+- **Room:** L-shaped lawn wrapping behind the main two-storey rear wall (`8.84 × 10.6 m` at `offset` `[0.0, 4.84, -0.338]`) and the single-storey half-bath / rumpus-room east wing (`outdoors.also` `[8.84..15.80, 2.24..10.60]`), with exterior wing walls offset outside `half-bath` and `barts-room` so interior/exterior walls never share planes.
 - **Ground & sky:** grass lawn two 17 cm steps below the house floor, enclosed by a 1.78 m wooden privacy fence and low boxwood hedges under a 44.5 m 3D cel sky dome (`textures/sky.png`).
 - **Openings & clear two-way windows:**
   - Walkable glazed **patio door** (`tv-room` north wall ↔ `back-yard` south wall) opening onto the raised concrete patio landing and two steps down to the patio slab.

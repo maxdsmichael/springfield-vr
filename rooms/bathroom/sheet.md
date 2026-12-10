@@ -43,14 +43,14 @@ The toilet and the sink are the half bath's own props, moved and turned by a scr
 - **Door** (shared doors part). Take the inside knob and swing it into the room; it latches shut with a click. Turn the thumb-turn a quarter and the shut door won't open.
 - **Tub taps and overhead shower** (behaviour `tap`, with a plug in, `"fills": 25`, and a pull-up shower diverter pin). Turn the mirrored left hot (red, counter-clockwise) or right cold (blue, clockwise) handle on the west wall over the tub: water runs from the spout into the tub, more the further you turn, and the tub fills nearly full in about 25 seconds (full on), settling just under the brim instead of spilling. Pull up the chrome diverter pin on the spout nose to send the stream up to the overhead shower head in an angled multi-jet spray; shutting both taps drops the pin back down. Half on, it fills slower to the same level. Shut the taps and the water stays, seeping past the plug only very slowly (half in about 12 minutes).
 - **Shower curtain** (cloth, a curtain on rings; behaviour `shower_curtain`). It hangs across the tub just inside its front wall, the hem below the rim, facing into the room. Take it by its hem and pull, or push it with a hand: it slides along the rod and gathers there, and its rings rattle as they go. Drawn aside, a hand reaches into the tub; drawn across, the curtain stops it.
-- **Toilet** (hinges and behaviour `toilet`, as the half bath's). Lift the lid, then the seat; lower them, each clacks; push the handle down and it flushes, swirls and refills.
+- **Toilet** (hinges and behaviour `toilet`, plus the *Bart vs. Australia* S06E16 Coriolis switch box on the north side of the tank). Lift the lid, then the seat; lower them, each clacks; push the handle down and it flushes, swirls and refills. On the north side of the tank sits a steel Coriolis toggle box with the USA flag at the top, the Australian flag at the bottom, and a red-tipped toggle lever defaulted up to USA (Northern Hemisphere swirl); flipping it down to Australia reverses the whirlpool and rim-wash water spin direction (even mid-flush!).
 - **Sink taps** (behaviour `tap`, as the half bath's). Turn the hot or cold handle: water runs into the oval basin, which drains when you shut it.
 - **Mirror cabinet** (a hinge and behaviour `mirror_cabinet`). Take the door by its edge or its pull: it comes off its magnet catch with a soft click and swings open on its south side, up to 110°, showing two shelves with toothpaste, a cold cream jar, a bottle of mouthwash and a pill bottle (all fixed). Bring it back nearly shut: it closes itself and the catch snaps it home with a click and a little rattle of the bottles.
 - **Tidy the room:** the door shuts and unlocks, the toilet's lid and seat close and its water is still, the taps are off and the tub and sink empty, the curtain hangs across the tub again and the cabinet shuts.
 
 ## Easter eggs
 
-None.
+- **USA / Australia Coriolis flush switch** (*Bart vs. Australia*, S06E16): steel toggle box on the north side of the toilet tank with public-domain USA (top) and Australian (bottom) flag plaques that reverses the toilet flush swirl direction when flipped.
 
 ## Checks
 

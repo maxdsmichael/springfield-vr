@@ -45,6 +45,7 @@ main.gd ── Settings (settings.gd) ── the menu (menu.gd)
 - **lib/sound_walls.gd** muffles sounds through doors, walls and floors (below, "Sound through walls").
 - **player.gd** builds the XR Tools rig. Collision hands stop at surfaces. Leaning lets your real body pass through furniture but not walls. It also does "Find my floor". On a flight of stairs it holds you still when the stick is let go: XR Tools' "stop on slope" pulls a standing body into the slope, which carried you up the flight like an escalator, so that pull is on only while the stick is pushed, and what speed you had on the slope is dropped the moment you let go (`_hold_on_stairs`). The stairs part of `godot/tests/test_house.gd` (`--room stairs`) walks half way up and half way down every flight in the house, lets go, and checks you have not moved a millimetre five seconds later, and that the stick still climbs from there.
 - **lib/doorways.gd** opens and shuts every door in a doorway at once, for the "Doors" setting ([interactions.md](interactions.md), "Doors").
+- **lib/perf_hud.gd** attaches a toggleable view-space VR Dev Stats card (`Off` / `Compact` / `Detailed` in Settings under *The house*, or `--perf-hud`) inside Quest 3's video-capture safe inner view cone, and writes rolling 1-second telemetry plus `> 18.5 ms` frame-spike alerts to `logs/perf_latest.log`.
 
 ### The settings panel
 

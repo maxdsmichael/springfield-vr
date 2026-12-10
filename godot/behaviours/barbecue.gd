@@ -59,6 +59,7 @@ var _smoke_cd := 0.0
 var _vapour_cd := 0.0
 var _glow_fade := 0.0
 var _burn_heat := 0.0
+var _fireball_pool: _MushroomFireball
 
 
 func setup(p: Node3D, main: Node) -> void:
@@ -77,6 +78,15 @@ func setup(p: Node3D, main: Node) -> void:
 			break
 
 	_build_charcoal_bed()
+
+	# Pre-allocate the mushroom-cloud fireball node & its OmniLight3D + pre-cache ignition audio takes
+	# at room load so lighting the grill in VR triggers zero allocations, zero node-added scans, and zero lag.
+	_fireball_pool = _MushroomFireball.new()
+	_fireball_pool.name = "FireballPool"
+	add_child(_fireball_pool)
+	_fireball_pool.prepare()
+	for cue in ["fluid_ignite", "fireball_boom", "hand_sizzle", "piezo_click"]:
+		Sounds.takes(cue)
 
 	_crackle_loop = AudioStreamPlayer3D.new()
 	_crackle_loop.stream = Sounds.looping("fire_crackle")
@@ -107,6 +117,7 @@ func _build_charcoal_bed() -> void:
 	var ash_mat := StandardMaterial3D.new()
 	ash_mat.albedo_color = Color(0.14, 0.13, 0.15)
 	ash_mat.roughness = 0.98
+	ash_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	ash.material_override = ash_mat
 	_coals_root.add_child(ash)
 
@@ -118,18 +129,27 @@ func _build_charcoal_bed() -> void:
 	var grate_mat := StandardMaterial3D.new()
 	grate_mat.albedo_color = Color(0.38, 0.41, 0.44)
 	grate_mat.roughness = 0.65
+	grate_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	grate.material_override = grate_mat
 	_coals_root.add_child(grate)
 
 	# 3. 24 sculpted pillowed superellipsoid charcoal briquettes mounded in an organic pyramid
 	#    (combined into 1 two-surface ArrayMesh -> 1 mesh + 1 cel-outlined InkHull for Quest 3 >= 72 Hz!):
+	#    Keep `emission_enabled = true` permanently (black when unlit) so GLES3 never recompiles a new
+	#    StandardMaterial3D shader variant on the ignition frame!
 	_coal_mat = StandardMaterial3D.new()
 	_coal_mat.albedo_color = Color(0.19, 0.18, 0.21)
 	_coal_mat.roughness = 0.92
+	_coal_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	_coal_mat.emission_enabled = true
+	_coal_mat.emission = Color.BLACK
 
 	_ash_dust_mat = StandardMaterial3D.new()
 	_ash_dust_mat.albedo_color = Color(0.46, 0.45, 0.48)
 	_ash_dust_mat.roughness = 0.96
+	_ash_dust_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	_ash_dust_mat.emission_enabled = true
+	_ash_dust_mat.emission = Color.BLACK
 
 	var offsets: Array[Vector3] = [
 		# Bottom ring (outer circle on the wire grate)
@@ -397,21 +417,19 @@ func _update_coal_colour() -> void:
 		var ember_col := Color(0.76, 0.20, 0.06).lerp(Color(1.0, 0.48, 0.10), pulse)
 		_coal_mat.albedo_color = Color(0.28, 0.12, 0.08).lerp(ember_col, 0.72)
 		_coal_mat.roughness = 0.85
-		_coal_mat.emission_enabled = true
 		_coal_mat.emission = ember_col * lerpf(0.65, 1.15, pulse)
 		if _ash_dust_mat != null:
 			_ash_dust_mat.albedo_color = Color(0.66, 0.62, 0.58)
-			_ash_dust_mat.emission_enabled = true
 			_ash_dust_mat.emission = Color(0.52, 0.18, 0.04) * pulse
 		if _wet_sheen != null:
 			_wet_sheen.visible = false
 	else:
-		_coal_mat.emission_enabled = false
+		_coal_mat.emission = Color.BLACK
 		var wet := clampf(fluid_litres / FIREBALL_THRESHOLD, 0.0, 1.0)
 		_coal_mat.albedo_color = Color(0.19, 0.18, 0.21).lerp(Color(0.06, 0.07, 0.09), wet)
 		_coal_mat.roughness = lerpf(0.92, 0.18, wet)
 		if _ash_dust_mat != null:
-			_ash_dust_mat.emission_enabled = false
+			_ash_dust_mat.emission = Color.BLACK
 			_ash_dust_mat.albedo_color = Color(0.46, 0.45, 0.48).lerp(Color(0.16, 0.17, 0.20), wet)
 		if _wet_sheen != null and _wet_sheen_mat != null:
 			_wet_sheen.visible = fluid_litres > 0.004
@@ -515,12 +533,13 @@ func _unleash_homer_fireball(origin: Vector3, fuel: float) -> void:
 				var push := clampf((1.95 - d) * 2.8, 0.4, 4.8) * minf(cb.mass, 3.0)
 				cb.apply_central_impulse(dir * push)
 
-	# Spawn the sculpted multi-layered cel-shaded Mushroom-Cloud Fireball!
-	var cloud := _MushroomFireball.new()
-	var house_node := get_tree().root.find_child("House", true, false)
-	var ink_mat: Material = house_node.ink_material if house_node and "ink_material" in house_node else null
-	add_child(cloud)
-	cloud.start(origin, max_h * minf(scale_boost, 1.15), outdoors, ink_mat)
+	# Trigger the pre-allocated cel-shaded Mushroom-Cloud Fireball pool (0 runtime node/shader allocations)!
+	PerfHud.mark_event("barbecue_fireball")
+	if _fireball_pool == null or not is_instance_valid(_fireball_pool):
+		_fireball_pool = _MushroomFireball.new()
+		add_child(_fireball_pool)
+		_fireball_pool.prepare()
+	_fireball_pool.trigger(origin, max_h * minf(scale_boost, 1.15), outdoors)
 
 
 func _refresh_room_glow(flash_amount: float) -> void:
@@ -636,9 +655,8 @@ func tidy() -> void:
 		_crackle_loop.stop()
 	_update_coal_colour()
 	_refresh_room_glow(0.0)
-	for child in get_children():
-		if child is _MushroomFireball:
-			child.queue_free()
+	if _fireball_pool != null and is_instance_valid(_fireball_pool):
+		_fireball_pool.deactivate()
 	set_physics_process(false)
 
 
@@ -665,19 +683,19 @@ class _MushroomFireball extends Node3D:
 	var _sparks: Array[MeshInstance3D] = []
 	var _spark_vels: Array[Vector3] = []
 	var _blast_light: OmniLight3D
+	var _prepared := false
 
-	func start(origin: Vector3, height: float, is_outdoors: bool, _ink_mat: Material) -> void:
-		global_position = origin
-		max_height = height
-		outdoors = is_outdoors
+	func prepare() -> void:
+		if _prepared:
+			return
+		_prepared = true
+		top_level = true
 
 		var fb_shader: Shader = load("res://shaders/fireball.gdshader")
 		_stem_mat = _make_fb_mat(fb_shader, 1.08, 0.34, 2.05, 2.5)
 		_cap_mat = _make_fb_mat(fb_shader, 1.15, 0.40, 1.65, 2.0)
 		_rim_mat = _make_fb_mat(fb_shader, 0.92, 0.38, 1.85, 2.3)
 
-		# Medium-tessellation organic base mesh (NO per-mesh circular hull outlines — overlapping lobes
-		# fuse seamlessly in depth buffer into one billowing cauliflower mushroom cloud!):
 		var plume_mesh := SphereMesh.new()
 		plume_mesh.radial_segments = 20
 		plume_mesh.rings = 13
@@ -686,6 +704,8 @@ class _MushroomFireball extends Node3D:
 
 		for _s in 5:
 			var sp := MeshInstance3D.new()
+			sp.set_meta("no_ink", true)
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			sp.mesh = plume_mesh
 			sp.material_override = _stem_mat
 			add_child(sp)
@@ -693,6 +713,8 @@ class _MushroomFireball extends Node3D:
 
 		for _c in 4:
 			var cp := MeshInstance3D.new()
+			cp.set_meta("no_ink", true)
+			cp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			cp.mesh = plume_mesh
 			cp.material_override = _cap_mat
 			add_child(cp)
@@ -701,6 +723,8 @@ class _MushroomFireball extends Node3D:
 		for i in 9:
 			_rim_angles.append(TAU * float(i) / 9.0)
 			var rp := MeshInstance3D.new()
+			rp.set_meta("no_ink", true)
+			rp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			rp.mesh = plume_mesh
 			rp.material_override = _rim_mat
 			add_child(rp)
@@ -708,17 +732,45 @@ class _MushroomFireball extends Node3D:
 
 		_build_starburst_and_sparks()
 
-		# Dynamic shadowless warm orange explosion light (zero shadow-map pass, < 0.05 ms on Quest 3):
+		# Dynamic shadowless warm orange explosion light (pre-allocated and hidden until ignition):
 		_blast_light = OmniLight3D.new()
 		_blast_light.light_color = Color(1.0, 0.50, 0.12)
 		_blast_light.omni_range = 7.5
 		_blast_light.omni_attenuation = 1.15
 		_blast_light.shadow_enabled = false
-		_blast_light.light_energy = 3.8
+		_blast_light.light_energy = 0.0
 		_blast_light.position = Vector3(0.0, 0.75, 0.0)
+		_blast_light.visible = false
 		add_child(_blast_light)
 
+		deactivate()
+
+	func trigger(origin: Vector3, height: float, is_outdoors: bool) -> void:
+		prepare()
+		age = 0.0
+		global_position = origin
+		max_height = height
+		outdoors = is_outdoors
+		for k in _sparks.size():
+			var ang := TAU * float(k) / float(_sparks.size()) + randf_range(-0.14, 0.14)
+			var spd := randf_range(2.6, 5.2)
+			var up_v := randf_range(2.4, 5.6)
+			_spark_vels[k] = Vector3(cos(ang) * spd, up_v, sin(ang) * spd)
+			_sparks[k].position = Vector3(cos(ang) * 0.14, 0.18, sin(ang) * 0.14)
+			_sparks[k].visible = true
+		visible = true
+		if _blast_light != null:
+			_blast_light.visible = true
+		set_physics_process(true)
 		_step_visuals(0.001)
+
+	func deactivate() -> void:
+		age = life
+		visible = false
+		if _blast_light != null:
+			_blast_light.light_energy = 0.0
+			_blast_light.visible = false
+		set_physics_process(false)
 
 	func _make_fb_mat(sh: Shader, heat: float, disp: float, freq: float, scroll: float) -> ShaderMaterial:
 		var m := ShaderMaterial.new()
@@ -732,6 +784,8 @@ class _MushroomFireball extends Node3D:
 	func _build_starburst_and_sparks() -> void:
 		# 14-point jagged 3D comic-book ignition starburst flaring out from the kettle grill rim:
 		_starburst = MeshInstance3D.new()
+		_starburst.set_meta("no_ink", true)
+		_starburst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var spikes := 14
@@ -772,6 +826,8 @@ class _MushroomFireball extends Node3D:
 			var up_v := randf_range(2.4, 5.6)
 			_spark_vels.append(Vector3(cos(ang) * spd, up_v, sin(ang) * spd))
 			var spk := MeshInstance3D.new()
+			spk.set_meta("no_ink", true)
+			spk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			spk.mesh = spark_box
 			spk.material_override = spark_mat
 			spk.position = Vector3(cos(ang) * 0.14, 0.18, sin(ang) * 0.14)
@@ -781,7 +837,7 @@ class _MushroomFireball extends Node3D:
 	func _physics_process(dt: float) -> void:
 		age += dt
 		if age >= life:
-			queue_free()
+			deactivate()
 			return
 		_step_visuals(dt)
 

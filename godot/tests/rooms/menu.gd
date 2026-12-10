@@ -19,6 +19,7 @@ func run(test: Node) -> void:
 	await t._frames(3)
 	await _fits()
 	await _holding_mode()
+	await _perf_hud_toggle()
 	await _height_tracks_menu()
 	await _time_of_day()
 	await _doors()
@@ -84,6 +85,18 @@ func _holding_mode() -> void:
 	t.check("clicking Holding again steps to Both latch", app.settings.value("holding") == "both_latch" and app.grabber.grip_mode == "both_latch")
 	await _click_row("holding")
 	t.check("clicking Holding a third time returns to Grip latches", app.settings.value("holding") == "grip_latch" and app.grabber.grip_mode == "grip_latch")
+	app.settings.save()
+
+
+func _perf_hud_toggle() -> void:
+	var app: Node = t.app
+	t.check("Dev stats defaults to Off", app.settings.value("perf_hud") == "off" and not app.perf_hud.visible)
+	await _click_row("perf_hud")
+	t.check("clicking Dev stats turns on Compact view-space HUD", app.settings.value("perf_hud") == "compact" and app.perf_hud.visible and app.perf_hud.mode == "compact")
+	await _click_row("perf_hud")
+	t.check("clicking Dev stats again switches to Detailed HUD", app.settings.value("perf_hud") == "detailed" and app.perf_hud.visible and app.perf_hud.mode == "detailed")
+	await _click_row("perf_hud")
+	t.check("clicking Dev stats a third time turns it Off again", app.settings.value("perf_hud") == "off" and not app.perf_hud.visible)
 	app.settings.save()
 
 
