@@ -187,6 +187,7 @@ Smaller things a part can have:
 - **`"look": "coat"` or `"shirt"`** on a rag draws a collar, lapels, buttons and sleeves on the front. A shirt has short cuffs and a narrower body below them. Hold the garment's collar against its peg when you let go to hang it back up.
 - **`"vessel": {}`** makes a part or a prop hold water: a cup, a bowl. Its shape is measured from its mesh. If its mouth doesn't face up as the game has it, say which way it faces, in room axes: `{"mouth": [0, 0, -1]}` for a glass standing upside down in a rack.
 - **`"cap": "#A1B2C3"`** closes the holes in the part itself, as a prop's `cap` does for a whole prop: for a door the game drew as a hollow tray, whose inside shows from behind once it stands open. Faces of the part that lie in the plane of the new back, back to back with it (a window pane in the bottom of a door's recess), are moved 2 mm in from it, so the two don't flicker. The kitchen's microwave and oven doors have one.
+- **`"hole": {"box": [[x, y, z], [x, y, z]], "axis": [x, y, z]}`** cuts an oval hole right through the part: the window in the patio door. The hole fills the box and looks along the axis. The box must pass right through the part.
 - **`"remove": true`** throws the matching faces away: the game's own version of something the spec makes better with `add`.
 
 ### Added parts

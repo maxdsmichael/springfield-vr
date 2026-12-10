@@ -900,7 +900,32 @@ def split_off(scene, ob, piece: dict, prop: dict) -> None:
         return
     if 'cap' in piece:
         cap(part, piece['name'], piece['cap'], part=True)
+    if 'hole' in piece:
+        hole(part, piece['hole'], origin)
     link_part(scene, ob, piece, prop, part)
+
+
+def hole(me, h: dict, origin: Vector) -> None:
+    """Cut an oval hole right through a part: a window in a door. The hole fills "box" (room metres)
+    and looks along "axis". Its rim takes the colour of the part's biggest face, since the cut makes
+    new faces that have no colour of their own."""
+    uvs = me.uv_layers.active.data
+    paint = uvs[max(me.polygons, key=lambda p: p.area).loop_start].uv.copy()
+    before = len(me.polygons)
+    cutter = bpy.data.objects.new('cut', shape_mesh({'name': 'cut', 'shape': 'round', 'colour': '#000000', **h}, origin))
+    ob = bpy.data.objects.new('holed', me)
+    bpy.context.scene.collection.objects.link(ob)
+    cut(ob, cutter)
+    bpy.data.objects.remove(ob)
+    ax = Vector(h['axis']).normalized()
+    uvs = me.uv_layers.active.data
+    rim = [p for p in me.polygons if abs(p.normal.dot(ax)) < 0.5 and inside(origin + p.center, h['box'])]
+    if len(me.polygons) == before or not rim:
+        fail('a hole cut nothing: its box %s must pass right through the part' % h['box'])
+    for p in rim:
+        p.material_index = 0
+        for i in p.loop_indices:
+            uvs[i].uv = paint
 
 
 def shape_mesh(piece: dict, origin: Vector, spec: dict | None = None) -> bpy.types.Mesh:
