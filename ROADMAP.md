@@ -60,11 +60,11 @@ The stairs in the front hall lead up to them.
 </details>
 
 <details>
-<summary><b>The Simpsons' yards</b> — 2 places: not started</summary>
+<summary><b>The Simpsons' yards</b> — 2 places: 1 shells, 1 designed, 1 furnished, 1 working</summary>
 
 | Place | Shell | Designed | Furnished | Working | Headset-checked | Next |
 |---|:-:|:-:|:-:|:-:|:-:|---|
-| Front yard and driveway |  |  |  |  |  | A design sheet |
+| [Front yard and driveway](rooms/front-porch/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: driveway, trees, sampled colours |
 | Back yard |  |  |  |  |  | A design sheet. Includes the treehouse |
 
 </details>
