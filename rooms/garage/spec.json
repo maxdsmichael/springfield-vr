@@ -162,7 +162,7 @@
        {"name": "leaf rake rest 2", "shape": "box", "box": [[0.071, 2.4412, 1.536], [0.095, 2.451, 1.5495]], "colour": "#4A4038"}
      ],
      "split": [
-       {"name": "leaf rake", "pieces": true, "loose": true, "material": "wood", "mass": 1.4,
+       {"name": "leaf rake", "pieces": true, "loose": true, "material": "wood", "mass": 1.4, "cap": "#8A9197",
         "any": [{"box": [[0.03, 2.15, 0.30], [0.14, 2.51, 1.50]]}, {"box": [[0.03, 2.15, 1.56], [0.14, 2.51, 1.92]]}]},
        {"name": "garden rake", "pieces": true, "loose": true, "material": "wood", "mass": 1.9,
         "any": [{"box": [[0.03, 2.60, 0.30], [0.14, 2.74, 1.50]]}, {"box": [[0.03, 2.51, 1.565], [0.14, 2.82, 1.62]]}]},

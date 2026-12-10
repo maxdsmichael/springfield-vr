@@ -32,6 +32,7 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.geometry import tessellate_polygon
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
@@ -458,6 +459,8 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
         cap(me, prop['name'], prop['cap'])
     for piece in prop.get('split', []):
         split_off(scene, ob, piece, prop)
+    if 'cap' in prop and prop.get('split'):
+        cap(me, prop['name'], prop['cap'], annuli_only=True)
     whole = [v.co.copy() for v in me.vertices]   # the prop with every part added to it, for checks.whole
     contact_boxes, contact_surfaces = [], []
     for piece in prop.get('add', []):
@@ -523,13 +526,154 @@ def grow(me, origin: Vector, prop: dict) -> None:
         fail('prop "%s": grow box holds no corners' % prop['name'])
 
 
-def cap(me, name: str, colour: str, part: bool = False) -> None:
+def _extract_boundary_cycles(edges: list) -> list[list]:
+    """Walks a set of boundary BMesh edges into simple closed vertex cycles."""
+    edge_set = set(edges)
+    adj: dict = {}
+    for e in edge_set:
+        v0, v1 = e.verts
+        adj.setdefault(v0, []).append((e, v1))
+        adj.setdefault(v1, []).append((e, v0))
+    used_edges = set()
+    cycles = []
+    for start_e in edges:
+        if start_e in used_edges:
+            continue
+        used_edges.add(start_e)
+        v_start, v_cur = start_e.verts[0], start_e.verts[1]
+        cyc = [v_start]
+        ok = True
+        while v_cur is not v_start:
+            cyc.append(v_cur)
+            nxt = next(((ne, nv) for ne, nv in adj.get(v_cur, ()) if ne not in used_edges), None)
+            if nxt is None:
+                ok = False
+                break
+            used_edges.add(nxt[0])
+            v_cur = nxt[1]
+        if ok and len(cyc) >= 3:
+            stack_v = []
+            idx_of = {}
+            for v in cyc:
+                if v in idx_of:
+                    cut_at = idx_of[v]
+                    sub = stack_v[cut_at:]
+                    for sv in sub[1:]:
+                        del idx_of[sv]
+                    stack_v = stack_v[:cut_at + 1]
+                    if len(sub) >= 3:
+                        cycles.append(sub)
+                else:
+                    idx_of[v] = len(stack_v)
+                    stack_v.append(v)
+            if len(stack_v) >= 3:
+                cycles.append(stack_v)
+    return cycles
+
+
+def _poly_plane(verts: list):
+    """Best-fit centroid and unit Newell normal of a vertex cycle, plus max distance from the plane."""
+    n_verts = len(verts)
+    centre = sum((v.co for v in verts), Vector((0.0, 0.0, 0.0))) / n_verts
+    normal = Vector((0.0, 0.0, 0.0))
+    for i in range(n_verts):
+        p0 = verts[i].co - centre
+        p1 = verts[(i + 1) % n_verts].co - centre
+        normal += p0.cross(p1)
+    if normal.length < 1e-8:
+        return None, None, 1e9
+    normal.normalize()
+    max_dev = max(abs((v.co - centre).dot(normal)) for v in verts)
+    return centre, normal, max_dev
+
+
+def _point_in_poly_2d(pt: Vector, poly: list[Vector]) -> bool:
+    inside_flag = False
+    n = len(poly)
+    j = n - 1
+    for i in range(n):
+        pi, pj = poly[i], poly[j]
+        if ((pi.y > pt.y) != (pj.y > pt.y)) and (pt.x < (pj.x - pi.x) * (pt.y - pi.y) / (pj.y - pi.y + 1e-15) + pi.x):
+            inside_flag = not inside_flag
+        j = i
+    return inside_flag
+
+
+def _orient_face_to_neighbour(f, made_set: set) -> bool:
+    """Flips `f` if needed to wind consistently with an adjacent pre-existing face. Returns True if matched."""
+    for loop in f.loops:
+        other = next((o for o in loop.edge.link_faces if o is not f and o not in made_set), None)
+        if other:
+            if next(k for k in other.loops if k.edge is loop.edge).vert is loop.vert:
+                f.normal_flip()
+            return True
+    return False
+
+
+def _is_convex_2d(p2: list[Vector]) -> bool:
+    m = len(p2)
+    if m <= 3:
+        return True
+    pos = neg = 0
+    for i in range(m):
+        e1 = p2[(i + 1) % m] - p2[i]
+        e2 = p2[(i + 2) % m] - p2[(i + 1) % m]
+        cz = e1.x * e2.y - e1.y * e2.x
+        if cz > 1e-7:
+            pos += 1
+        elif cz < -1e-7:
+            neg += 1
+    return pos == 0 or neg == 0
+
+
+def _peel_planar_cycle(cyc: list, depth_left: int = 3) -> list[list]:
+    """Recursively splits a 6- to 8-vertex multi-plane cut loop on a split part (such as a cabinet door
+    missing both its back and meeting stile, or a book missing two or three orthogonal faces) along convex
+    rectangular creases into planar 4-vertex sub-cycles."""
+    k = len(cyc)
+    c_pt, _, dev = _poly_plane(cyc)
+    if c_pt is not None and dev <= 0.0045:
+        return [cyc]
+    if depth_left <= 0 or not (6 <= k <= 8):
+        return [cyc]
+    for i in range(k):
+        run = [cyc[(i + j) % k] for j in range(4)]
+        va, vb = run[-1], run[0]
+        chord = va.co - vb.co
+        opp = run[2].co - run[1].co
+        if chord.length < 0.012 or opp.length < 0.012:
+            continue
+        if abs(chord.normalized().dot(opp.normalized())) < 0.97:
+            continue
+        c_run, n_run, dev_run = _poly_plane(run)
+        if c_run is None or dev_run > 0.0045:
+            continue
+        rest = [cyc[(i + 4 + j) % k] for j in range(k - 4)]
+        dists = [(w.co - c_run).dot(n_run) for w in rest]
+        if all(d > 0.008 for d in dists) or all(d < -0.008 for d in dists):
+            return [run] + _peel_planar_cycle([va] + rest + [vb], depth_left - 1)
+    return [cyc]
+
+
+def _orient_face_group(group_faces: list, made_so_far: set) -> None:
+    """Flips `group_faces` uniformly if needed so shared boundary edges wind consistently with pre-existing faces."""
+    for gf in group_faces:
+        for loop in gf.loops:
+            other = next((o for o in loop.edge.link_faces if o not in made_so_far), None)
+            if other:
+                if next(k for k in other.loops if k.edge is loop.edge).vert is loop.vert:
+                    for f in group_faces:
+                        f.normal_flip()
+                return
+
+
+def cap(me, name: str, colour: str, part: bool = False, annuli_only: bool = False) -> None:
     """Close a prop's shell: the game drew most things with no underside or back, so from below or
-    behind you see into them. Every hole (a closed ring of open edges) gets a flat face in the colour
-    "cap", facing outwards. A flat sheet's own rim is not a hole: a sheet stays a sheet.
-    A split part can be capped by itself (a door that is a hollow tray, open at the back). Then any
-    of its faces that lie in the plane of a new face, back to back with it (a window pane in the
-    bottom of a door's recess), are moved 2 mm in from it, so the two don't flicker."""
+    behind you see into them. Planar or gently-curved holes get a flat face in the colour "cap", facing
+    outwards, while wild 3D saddle loops across furniture cutouts are left open rather than stretched
+    into diagonal webs. When one planar ring encloses an inner planar ring (a door frame round a window,
+    or an appliance's front rim round its cavity), the ring between them is bridged so the window or
+    cavity stays open. A flat sheet's own rim is not a hole: a sheet stays a sheet."""
     b = bmesh.new()
     b.from_mesh(me)
     sheets = set()   # the faces of loose pieces that are flat sheets
@@ -550,27 +694,164 @@ def cap(me, name: str, colour: str, part: bool = False) -> None:
         if all(abs((v.co - point).dot(normal)) < 0.001 for f in piece for v in f.verts):
             sheets.update(piece)
     rim = [e for e in b.edges if e.is_boundary and e.link_faces[0] not in sheets]
-    made = bmesh.ops.holes_fill(b, edges=rim, sides=0)['faces']
+    if not rim:
+        b.free()
+        return
+
+    made = []
+    raw_cycles = _extract_boundary_cycles(rim)
+
+    # 1. On split parts, peel 6- to 8-vertex multi-plane cut loops (L-bent door frames, 2- or 3-sided open books)
+    # into planar 4-vertex sub-cycles BEFORE grouping annuli, so a peeled door back still pairs with its window hole.
+    if not part or annuli_only:
+        cycles = raw_cycles
+    else:
+        cycles = []
+        for cyc in raw_cycles:
+            cycles.extend(_peel_planar_cycle(cyc))
+
+    # 2. Group coplanar boundary cycles and tessellate any outer ring that encloses inner window/cavity holes.
+    planar_infos = []
+    for idx_c, cyc in enumerate(cycles):
+        c_pt, n_vec, dev = _poly_plane(cyc)
+        if c_pt is not None and dev <= 0.0045:
+            planar_infos.append({'idx': idx_c, 'verts': cyc, 'c': c_pt, 'n': n_vec})
+
+    handled_cycle_indices = set()
+    used_group = set()
+    for i, info in enumerate(planar_infos):
+        if i in used_group:
+            continue
+        group = [info]
+        used_group.add(i)
+        for j in range(i + 1, len(planar_infos)):
+            if j in used_group:
+                continue
+            other_info = planar_infos[j]
+            if abs(info['n'].dot(other_info['n'])) > 0.985 and abs((other_info['c'] - info['c']).dot(info['n'])) <= 0.0045:
+                group.append(other_info)
+                used_group.add(j)
+        if len(group) < 2:
+            continue
+        n_ref = info['n']
+        o_ref = info['c']
+        helper = Vector((1.0, 0.0, 0.0)) if abs(n_ref.x) < 0.9 else Vector((0.0, 1.0, 0.0))
+        u_ax = n_ref.cross(helper).normalized()
+        v_ax = n_ref.cross(u_ax).normalized()
+        for g in group:
+            p2 = [Vector(((v.co - o_ref).dot(u_ax), (v.co - o_ref).dot(v_ax), 0.0)) for v in g['verts']]
+            area2 = 0.5 * sum(p2[m].x * p2[(m + 1) % len(p2)].y - p2[(m + 1) % len(p2)].x * p2[m].y for m in range(len(p2)))
+            g['p2'] = p2
+            g['area2'] = area2
+            g['abs_area'] = abs(area2)
+        group.sort(key=lambda g: -g['abs_area'])
+        parent_of = {}
+        for inner_i in range(len(group)):
+            inner_g = group[inner_i]
+            for outer_i in range(inner_i - 1, -1, -1):
+                outer_g = group[outer_i]
+                if all(_point_in_poly_2d(pt, outer_g['p2']) for pt in inner_g['p2']):
+                    parent_of[inner_i] = outer_i
+                    break
+        depth = {}
+        for k_i in range(len(group)):
+            d, cur = 0, k_i
+            while cur in parent_of:
+                d += 1
+                cur = parent_of[cur]
+            depth[k_i] = d
+        for outer_i, outer_g in enumerate(group):
+            if depth[outer_i] % 2 != 0:
+                continue
+            holes = [group[h_i] for h_i, p_i in parent_of.items() if p_i == outer_i]
+            if not holes:
+                continue
+            out_p2 = list(reversed(outer_g['p2'])) if outer_g['area2'] < 0 else list(outer_g['p2'])
+            out_vs = list(reversed(outer_g['verts'])) if outer_g['area2'] < 0 else list(outer_g['verts'])
+            polylines_2d = [out_p2]
+            flat_verts = list(out_vs)
+            for h in holes:
+                h_p2 = list(reversed(h['p2'])) if h['area2'] > 0 else list(h['p2'])
+                h_vs = list(reversed(h['verts'])) if h['area2'] > 0 else list(h['verts'])
+                polylines_2d.append(h_p2)
+                flat_verts.extend(h_vs)
+            tris = tessellate_polygon(polylines_2d)
+            annulus_faces = []
+            for a, b_idx, c_idx in tris:
+                va, vb, vc = flat_verts[a], flat_verts[b_idx], flat_verts[c_idx]
+                if va is vb or vb is vc or vc is va:
+                    continue
+                try:
+                    annulus_faces.append(b.faces.new((va, vb, vc)))
+                except ValueError:
+                    pass
+            if annulus_faces:
+                _orient_face_group(annulus_faces, set(made) | set(annulus_faces))
+                made.extend(annulus_faces)
+                handled_cycle_indices.add(outer_g['idx'])
+                for h in holes:
+                    handled_cycle_indices.add(h['idx'])
+
+    # 3. Fill remaining planar / gently-curved simple cycles (skipping non-planar 3D saddle cutouts).
+    if not annuli_only:
+        for idx_c, cyc in enumerate(cycles):
+            if idx_c in handled_cycle_indices:
+                continue
+            c_pt, n_vec, dev = _poly_plane(cyc)
+            if c_pt is None or dev > 0.028:
+                continue
+            helper = Vector((1.0, 0.0, 0.0)) if abs(n_vec.x) < 0.9 else Vector((0.0, 1.0, 0.0))
+            u_ax = n_vec.cross(helper).normalized()
+            v_ax = n_vec.cross(u_ax).normalized()
+            p2 = [Vector(((v.co - c_pt).dot(u_ax), (v.co - c_pt).dot(v_ax), 0.0)) for v in cyc]
+            if len(cyc) <= 4 or _is_convex_2d(p2):
+                try:
+                    f = b.faces.new(cyc)
+                    _orient_face_to_neighbour(f, set(made) | {f})
+                    made.append(f)
+                except ValueError:
+                    pass
+            else:
+                tris = tessellate_polygon([p2])
+                poly_faces = []
+                for a, b_idx, c_idx in tris:
+                    va, vb, vc = cyc[a], cyc[b_idx], cyc[c_idx]
+                    if va is vb or vb is vc or vc is va:
+                        continue
+                    try:
+                        poly_faces.append(b.faces.new((va, vb, vc)))
+                    except ValueError:
+                        pass
+                if poly_faces:
+                    _orient_face_group(poly_faces, set(made) | set(poly_faces))
+                    made.extend(poly_faces)
+
+    if not made:
+        b.free()
+        return
+
+    made_all = set(made)
+
+    mat_slot = next((i for i, m in enumerate(me.materials) if m and m.name == 'cap ' + name), None)
+    if mat_slot is None:
+        mat_slot = len(me.materials)
+        me.materials.append(flat_material('cap ' + name, colour))
     for f in made:
-        f.material_index = len(me.materials)
-        for loop in f.loops:   # face the way its neighbours do: two faces go along a shared edge in opposite directions
-            other = next((o for o in loop.edge.link_faces if o is not f and o not in made), None)
-            if other:
-                if next(k for k in other.loops if k.edge is loop.edge).vert is loop.vert:
-                    f.normal_flip()
-                break
+        f.material_index = mat_slot
+
     if part:
         b.normal_update()
         for f in made:
+            f_area = f.calc_area()
             at, out = f.verts[0].co.copy(), f.normal.copy()
-            behind = [o for o in b.faces if o not in made and o.normal.dot(out) < -0.99 and all(abs((v.co - at).dot(out)) < 0.001 for v in o.verts)
+            behind = [o for o in b.faces if o not in made_all and o.calc_area() <= f_area * 1.05
+                      and o.normal.dot(out) < -0.99 and all(abs((v.co - at).dot(out)) < 0.001 for v in o.verts)
                       and bmesh.geometry.intersect_face_point(f, o.calc_center_median())]
             for v in {v for o in behind for v in o.verts} - set(f.verts):
                 v.co -= out * 0.002
     b.to_mesh(me)
     b.free()
-    me.materials.append(flat_material('cap ' + name, colour))
-    print('CAP', name, len(made), 'holes closed')
+    print('CAP', name, len(made), 'faces closed')
 
 
 def split_off(scene, ob, piece: dict, prop: dict) -> None:

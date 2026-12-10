@@ -103,15 +103,15 @@
       "fit": {"z": 0.115},
       "at": {"y": 1.78, "flush": "east", "z": {"centre": 1.25}},
       "add": [
-        {"name": "cabinet back", "shape": "box", "box": [[3.185, 1.95, 1.15], [3.2, 2.45, 1.85]], "colour": "#E4E0D3"},
+        {"name": "cabinet back", "shape": "box", "box": [[3.185, 1.965, 1.165], [3.198, 2.435, 1.835]], "colour": "#E4E0D3"},
         {"name": "cabinet side south", "shape": "box", "box": [[3.075, 1.95, 1.15], [3.2, 1.965, 1.85]], "colour": "#F2E3B8"},
         {"name": "cabinet side north", "shape": "box", "box": [[3.075, 2.435, 1.15], [3.2, 2.45, 1.85]], "colour": "#F2E3B8"},
         {"name": "cabinet top", "shape": "box", "box": [[3.075, 1.95, 1.835], [3.2, 2.45, 1.85]], "colour": "#F2E3B8"},
         {"name": "cabinet bottom", "shape": "box", "box": [[3.075, 1.95, 1.15], [3.2, 2.45, 1.165]], "colour": "#F2E3B8"},
         {"name": "cabinet shelf", "shape": "box", "box": [[3.08, 1.965, 1.49], [3.185, 2.435, 1.502]], "colour": "#F4F1E6"},
         {"name": "moving cabinet door", "surface": "glass", "shape": "box", "box": [[3.058, 1.95, 1.15], [3.074, 2.45, 1.85]], "colour": "#F2E3B8", "hinge": {"line": [[3.058, 2.45, 1.85], [3.058, 2.45, 1.15]], "max": 110}},
-        {"name": "moving cabinet mirror", "surface": "glass", "shape": "box", "box": [[3.053, 1.975, 1.175], [3.058, 2.425, 1.825]], "colour": "#BFE3EE", "on": "moving cabinet door"},
-        {"name": "moving cabinet shine", "surface": "glass", "shape": "box", "box": [[3.051, 2.03, 1.5], [3.053, 2.06, 1.78]], "colour": "#F4FBFD", "on": "moving cabinet door"},
+        {"name": "moving cabinet mirror", "surface": "glass", "shape": "box", "box": [[3.053, 1.975, 1.175], [3.060, 2.425, 1.825]], "colour": "#BFE3EE", "on": "moving cabinet door"},
+        {"name": "moving cabinet shine", "surface": "glass", "shape": "box", "box": [[3.051, 2.03, 1.5], [3.055, 2.06, 1.78]], "colour": "#F4FBFD", "on": "moving cabinet door"},
         {"name": "moving cabinet knob", "surface": "plastic", "shape": "ball", "box": [[3.033, 1.966, 1.49], [3.053, 1.986, 1.51]], "colour": "#F2C230", "on": "moving cabinet door"}
       ]
     },

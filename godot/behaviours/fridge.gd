@@ -40,6 +40,7 @@ func setup(prop: Node3D, main: Node) -> void:
 		openings.append([built[0], built[1]])
 		all_shelves.append(built[2])
 		var hinge: Hinge = node.find_children("*", "Hinge", false, false)[0]
+		_fit_door_liner(node, spec[2])
 		hinge.opened.connect(func(): Sounds.play("fridge_door_open", node.global_position, -5.0))
 		hinge.shut.connect(func(): Sounds.play("fridge_door_close", node.global_position, -5.0))
 		if spec[2]:
@@ -108,6 +109,55 @@ func _slab(low: Vector3, high: Vector3) -> void:
 	slab.material_override = _paint(LINER_OFF)
 	add_child(slab)
 	slab.global_position = (low + high) / 2.0 + Vector3(0.003, 0, 0)   # clear of the backs of the doors, or the two flicker
+
+
+func _fit_door_liner(door_node: MeshInstance3D, main_compartment: bool) -> void:
+	# Moulded inner fridge/freezer door liner + perimeter magnetic rubber gasket on the +X inside face
+	# (projects 10 mm inward, well clear of the 32 mm-recessed interior shelves).
+	var dbox := door_node.mesh.get_aabb()
+	var x_back := dbox.end.x
+	var y0 := dbox.position.y + 0.024
+	var y1 := dbox.end.y - 0.024
+	var z0 := dbox.position.z + 0.028
+	var z1 := dbox.end.z - 0.036
+	if y1 - y0 < 0.12 or z1 - z0 < 0.16:
+		return
+	var gasket_mat := _paint(Color("#8E9C9A"))
+	var liner_mat := _paint(Color("#E9F2F1"))
+	var g_thick := 0.005
+	var g_wide := 0.016
+	for strip: Array in [
+		[Vector3(g_thick, g_wide, z1 - z0), Vector3(x_back + g_thick * 0.5, y0 + g_wide * 0.5, (z0 + z1) * 0.5)],
+		[Vector3(g_thick, g_wide, z1 - z0), Vector3(x_back + g_thick * 0.5, y1 - g_wide * 0.5, (z0 + z1) * 0.5)],
+		[Vector3(g_thick, y1 - y0 - g_wide * 2.0, g_wide), Vector3(x_back + g_thick * 0.5, (y0 + y1) * 0.5, z0 + g_wide * 0.5)],
+		[Vector3(g_thick, y1 - y0 - g_wide * 2.0, g_wide), Vector3(x_back + g_thick * 0.5, (y0 + y1) * 0.5, z1 - g_wide * 0.5)],
+	]:
+		var gm := MeshInstance3D.new()
+		var gb := BoxMesh.new()
+		gb.size = strip[0]
+		gm.mesh = gb
+		gm.material_override = gasket_mat
+		gm.position = strip[1]
+		door_node.add_child(gm)
+		app.house.outline(gm)
+	var panel := MeshInstance3D.new()
+	var pb := BoxMesh.new()
+	pb.size = Vector3(0.008, y1 - y0 - g_wide * 2.4, z1 - z0 - g_wide * 2.4)
+	panel.mesh = pb
+	panel.material_override = liner_mat
+	panel.position = Vector3(x_back + 0.004, (y0 + y1) * 0.5, (z0 + z1) * 0.5)
+	door_node.add_child(panel)
+	app.house.outline(panel)
+	var bar_shares := [0.22, 0.58] if main_compartment else [0.28]
+	for sh: float in bar_shares:
+		var rail := MeshInstance3D.new()
+		var rb := BoxMesh.new()
+		rb.size = Vector3(0.014, 0.024, pb.size.z - 0.024)
+		rail.mesh = rb
+		rail.material_override = _paint(SHELF)
+		rail.position = Vector3(x_back + 0.009, lerpf(y0 + g_wide, y1 - g_wide, sh), (z0 + z1) * 0.5)
+		door_node.add_child(rail)
+		app.house.outline(rail)
 
 
 # The compartment behind a door: a pale box seen from inside, with solid shelves.

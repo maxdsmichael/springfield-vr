@@ -15,7 +15,7 @@
     {"name": "side window", "wall": "west", "type": "window", "from": 3.2, "width": 1.2, "sill": 0.9, "height": 1.2}
   ],
   "props": [
-    {"name": "piano", "tag": "opens", "behaviour": "piano",
+    {"name": "piano", "tag": "opens", "cap": "#283DB3", "behaviour": "piano",
      "source": {"game": [[[-18.95, -12.8, -0.05], [-18.3, -10.9, 1.895]], [[-18.3, -12.8, 0.6], [-17.98, -10.9, 1.895]],
                          [[-18.3, -12.8, -0.05], [-17.98, -12.3, 0.6]], [[-18.3, -11.35, -0.05], [-17.98, -10.9, 0.6]]]},
      "fit": {"x": 0.62, "y": 1.5, "z": 1.6}, "at": {"y": 0.83, "flush": "west"},
@@ -39,11 +39,11 @@
      "fit": {"y": 0.31, "z": 0.174}, "at": {"x": 0.408, "y": 0.83, "z": {"bottom": 0.949}},
      "split": [{"name": "moving folio front", "surface": "paper", "pieces": "whole", "box": [[0.37, 0.67, 0.947], [0.44, 0.829, 1.13]]}]},
 
-    {"name": "piano bench", "tag": "grabbable", "material": "wood", "mass": 11.0,
+    {"name": "piano bench", "tag": "grabbable", "material": "wood", "mass": 11.0, "cap": "#283DB3",
      "source": {"game": [[[-18.3, -12.25, -0.05], [-17.5, -11.4, 0.6]]]},
      "fit": {"x": 0.38, "y": 0.76, "z": 0.5}, "at": {"x": 0.9, "y": 0.83}},
 
-    {"name": "fireplace", "surface": "concrete", "tag": "fixed", "behaviour": "mantel_clock",
+    {"name": "fireplace", "surface": "concrete", "tag": "fixed", "cap": "#995621", "behaviour": "mantel_clock",
      "source": {"game": [[[-18.985, -9.85, -0.05], [-17.95, -7.425, 1.695]]]},
      "fit": {"y": 1.45, "z": 1.2}, "at": {"y": 2.38, "flush": "west"},
      "note": "The game has no mantel clock: it is drawn from sizes, a tambour clock whose hands show the real time.",
@@ -66,27 +66,27 @@
     {"name": "hearth lighter fluid", "tag": "grabbable", "material": "plastic", "mass": 0.55, "has_place": true, "behaviour": "lighter_fluid",
      "source": {"model": "lighter_fluid"}, "fit": {"z": 0.215}, "at": {"x": 0.32, "y": 2.38, "z": {"bottom": 1.202}}},
 
-    {"name": "photo marge", "tag": "grabbable", "material": "picture_frame", "mass": 0.4,
+    {"name": "photo marge", "tag": "grabbable", "material": "picture_frame", "mass": 0.4, "cap": "#8A5A2B",
      "source": {"game": [[[-18.95, -9.4, 1.695], [-18.55, -8.98, 2.2]]]},
      "fit": {"z": 0.24}, "at": {"x": 0.18, "y": 1.82, "z": {"bottom": 1.202}}},
 
-    {"name": "photo aunts", "tag": "grabbable", "material": "picture_frame", "mass": 0.6,
+    {"name": "photo aunts", "tag": "grabbable", "material": "picture_frame", "mass": 0.6, "cap": "#8A5A2B",
      "source": {"game": [[[-18.95, -8.95, 1.695], [-18.55, -8.2, 2.2]]]},
      "fit": {"z": 0.24}, "at": {"x": 0.2, "y": 2.22, "z": {"bottom": 1.202}}},
 
-    {"name": "photo lisa", "tag": "grabbable", "material": "picture_frame", "mass": 0.4,
+    {"name": "photo lisa", "tag": "grabbable", "material": "picture_frame", "mass": 0.4, "cap": "#8A5A2B",
      "source": {"game": [[[-18.95, -8.15, 1.695], [-18.55, -7.6, 2.2]]]},
      "fit": {"z": 0.24}, "at": {"x": 0.18, "y": 2.97, "z": {"bottom": 1.202}}},
 
-    {"name": "photo piano south", "tag": "grabbable", "material": "picture_frame", "mass": 0.4,
+    {"name": "photo piano south", "tag": "grabbable", "material": "picture_frame", "mass": 0.4, "cap": "#8A5A2B",
      "source": {"game": [[[-18.9, -12.5, 1.895], [-18.4, -12.1, 2.4]]]},
      "fit": {"z": 0.26}, "at": {"x": 0.2, "y": 0.46, "z": {"bottom": 1.202}}},
 
-    {"name": "photo piano north", "tag": "grabbable", "material": "picture_frame", "mass": 0.4,
+    {"name": "photo piano north", "tag": "grabbable", "material": "picture_frame", "mass": 0.4, "cap": "#8A5A2B",
      "source": {"game": [[[-18.9, -11.75, 1.895], [-18.4, -11.4, 2.4]]]},
      "fit": {"z": 0.26}, "at": {"x": 0.2, "y": 1.1, "z": {"bottom": 1.202}}},
 
-    {"name": "armchair", "material": "cloth", "tag": "fixed", "behaviour": "couch",
+    {"name": "armchair", "material": "cloth", "tag": "fixed", "cap": "#197547", "behaviour": "couch",
      "source": {"game": [[[-15.5, -6.5, -0.05], [-13.7, -5.2, 1.4]]]},
      "fit": {"x": 0.92, "z": 0.95}, "rot": 315, "at": {"x": 1.4, "y": 3.85}},
 
@@ -101,7 +101,7 @@
         "button": {"push": [0, 0, -1], "travel": 0.045}},
        {"name": "moving lamp chain cord", "surface": "metal", "shape": "box", "box": [[0.6885, 4.4725, 0.945], [0.6915, 4.4755, 1.12]], "colour": "#C9A43A"}]},
 
-    {"name": "bay curtains", "tag": "opens",
+    {"name": "bay curtains", "tag": "opens", "cap": "#FEF3AB",
      "source": {"game": [[[-15.7, -13.19, 0.0], [-10.8, -12.8, 3.75]]]},
      "fit": {"x": 3.0, "z": 2.25}, "at": {"x": 2.1, "flush": "south", "z": {"bottom": 0.06}},
      "note": "The game's bay curtains and pelmet, without its bay: the window is flat (an open question).",
@@ -113,7 +113,7 @@
      "source": {"game": [[[-13.9, -8.8, 3.3], [-12.9, -7.8, 3.75]]]},
      "fit": {"x": 0.45}, "at": {"x": 2.1, "y": 2.5, "z": "ceiling"}},
 
-    {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch",
+    {"name": "light switch", "material": "plastic", "tag": "moves", "cap": "#E8CB88", "behaviour": "light_switch",
      "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]},
      "fit": {"z": 0.115}, "rot": 90, "at": {"y": 3.25, "flush": "east", "z": {"centre": 1.2}}}
   ],

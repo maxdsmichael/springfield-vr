@@ -29,7 +29,7 @@ Counters run along the north wall, from 0.7 m in (so the TV room arch opens onto
 | four malt beer bottles, milk carton, OJ carton, ice cream tub | stocked on the fridge and freezer shelves | grabbable (breakable bottles / cartons) | spawned by `fridge.gd` and `bottle.gd` |
 | table | 1.2 × 1.2 × 0.75 | fixed | game |
 | four chairs, high chair | seat about 0.45 | grabbable | game |
-| fridge | 0.8 × 0.82 × 2.05 | opens | game |
+| fridge | 0.8 × 0.82 × 2.05; capped cabinet shell and capped doors with moulded inner liners, gaskets and retainer bars | opens | game + `fridge.gd` |
 | dishwasher | 0.6 × 0.62 × 0.87: a hollow steel tub, a door that folds down flat, two wire racks on slides, a start button on the control strip | opens (`dishwasher`) | CC0 `.glb` model (`models/dishwasher.glb`) |
 | stove | 1.3 high | opens (`stove`) | game + 4 cel-shaded gas flame crowns |
 | oven | the inside of the stove: a hollow enamel cavity 0.65 × 0.5 × 0.52, a heating element on its floor, two wire racks on slides | opens (`oven`) | CC0 `.glb` model (`models/oven.glb`) |

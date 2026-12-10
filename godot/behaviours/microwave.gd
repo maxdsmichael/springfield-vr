@@ -22,12 +22,6 @@ const CAVITY_LIT := Color("#FFE9AE")
 const CAVITY_OFF := Color("#D6D2C7")
 const PLATTER_COLOUR := Color("#D7EEF4")
 
-# Window opening in `moving microwave door`'s local frame (matching the full inner bezel opening of the door):
-const DOOR_WIN_Y0 := -0.079
-const DOOR_WIN_Y1 := 0.078
-const DOOR_WIN_Z0 := -0.118
-const DOOR_WIN_Z1 := 0.085
-
 # Measured on the game microwave's actual right-hand front control strip in prop-local Godot coords
 # (microwave faces -X; door occupies z = -0.182..+0.094; control panel strip occupies z = +0.098..+0.194,
 # y = +0.030..+0.236, front surface at x = -0.0900).
@@ -72,24 +66,16 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	door = door_node.find_children("*", "Hinge", false, false)[0]
 	var whole: AABB = prop.global_transform * (prop as MeshInstance3D).mesh.get_aabb()
 	var door_box: AABB = door_node.global_transform * door_node.mesh.get_aabb()
-	_carve_door_window(door_node)
+	_fit_door_glass_and_latch(door_node)
 
-	# Warm interior cavity liner and glass turntable behind the door gasket.
-	var low := Vector3(door_box.end.x + 0.008, door_box.position.y + 0.020, door_box.position.z + 0.022)
-	var high := Vector3(whole.end.x - 0.025, door_box.end.y - 0.020, door_box.end.z - 0.038)
-	_cavity_box = AABB(low, (high - low).max(Vector3(0.14, 0.13, 0.14)))
-
-	var liner := MeshInstance3D.new()
-	var liner_mesh := BoxMesh.new()
-	liner_mesh.size = _cavity_box.size
-	liner_mesh.flip_faces = true
-	liner.mesh = liner_mesh
+	# Bind the microwave's own rounded inner cooking cavity (and 0-asset cavity walls) to `_liner_mat`
+	# so opening or running the microwave lights the real cavity directly with zero double-walled liner box!
 	_liner_mat = _flat(CAVITY_OFF)
-	liner.material_override = _liner_mat
-	liner.set_meta("no_ink", true)
-	add_child(liner)
-	liner.global_position = _cavity_box.get_center()
-	app.house.box_lines(liner, AABB(-liner_mesh.size * 0.5, liner_mesh.size))
+	_bind_cavity_surfaces()
+
+	var low := Vector3(door_box.end.x + 0.002, door_box.position.y + 0.013, door_box.position.z + 0.018)
+	var high := Vector3(whole.end.x - 0.032, door_box.end.y - 0.014, door_box.end.z - 0.051)
+	_cavity_box = AABB(low, (high - low).max(Vector3(0.14, 0.13, 0.14)))
 
 	_turntable = Node3D.new()
 	add_child(_turntable)
@@ -137,98 +123,22 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	door.shut.connect(_on_door_shut)
 
 
-func _carve_door_window(door_node: MeshInstance3D) -> void:
-	# Carve the opaque window fill and solid back-cap out of `moving microwave door`'s window opening while
-	# keeping a solid 4-sided back bezel + inner window jambs (preserving `"cap "` so the door frame is closed
-	# all round) and inserting a real translucent smoked screen-glass pane so you see inside clearly in VR.
-	var src := door_node.mesh as ArrayMesh
-	if src == null or src.get_surface_count() == 0:
-		return
-	var dbox := src.get_aabb()
-	var out := ArrayMesh.new()
-	var cap_mat: Material = null
-	for s in src.get_surface_count():
-		var mat := src.surface_get_material(s)
-		var mname := mat.resource_name if mat != null else ""
-		if mname.begins_with("cap "):
-			cap_mat = mat
-			continue
-		if "glass_whiteline" in mname.to_lower():
-			continue
-		var arr := src.surface_get_arrays(s)
-		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		var norms: PackedVector3Array = arr[Mesh.ARRAY_NORMAL] if arr[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
-		var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] if arr[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
-		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-		if idx.is_empty():
-			idx.resize(verts.size())
-			for k in verts.size():
-				idx[k] = k
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var kept := 0
-		for t in idx.size() / 3:
-			var i0 := idx[t * 3]
-			var i1 := idx[t * 3 + 1]
-			var i2 := idx[t * 3 + 2]
-			var c := (verts[i0] + verts[i1] + verts[i2]) / 3.0
-			if "simpsons_palette" in mname.to_lower() and c.y > DOOR_WIN_Y0 - 0.005 and c.y < DOOR_WIN_Y1 + 0.005 and c.z > DOOR_WIN_Z0 - 0.005 and c.z < DOOR_WIN_Z1 + 0.005:
-				continue
-			if src.get_surface_count() == 1 and c.y > DOOR_WIN_Y0 + 0.002 and c.y < DOOR_WIN_Y1 - 0.002 and c.z > DOOR_WIN_Z0 + 0.002 and c.z < DOOR_WIN_Z1 - 0.002:
-				continue
-			for ii in [i0, i1, i2]:
-				if norms.size() == verts.size():
-					st.set_normal(norms[ii])
-				if uvs.size() == verts.size():
-					st.set_uv(uvs[ii])
-				st.add_vertex(verts[ii])
-			kept += 1
-		if kept > 0:
-			var out_arr := st.commit_to_arrays()
-			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arr)
-			if mat != null:
-				out.surface_set_material(out.get_surface_count() - 1, mat)
+func _fit_door_glass_and_latch(door_node: MeshInstance3D) -> void:
+	# `rooms/kitchen/spec.json` removes the opaque game pane/glare and caps the rounded 3D door bezel at build
+	# time. Fit the translucent smoked window-screen pane inside the 3D bezel, add solid glass collision on
+	# `door.body`, and mount a 3D interlock latch hook on the inner latch stile.
+	var dbox := door_node.mesh.get_aabb()
+	var wy0 := dbox.position.y + 0.011
+	var wy1 := dbox.end.y - 0.012
+	var wz0 := dbox.position.z + 0.016
+	var wz1 := dbox.end.z - 0.049
+	var gx := dbox.end.x - 0.0035
 
-	# Build the 4-sided back bezel around the window opening + 4 inner window-jamb reveal strips:
-	if cap_mat == null:
-		var cm := _flat(Color("#7DCCEE"))
-		cm.resource_name = "cap moving microwave door"
-		cap_mat = cm
-	var st_cap := SurfaceTool.new()
-	st_cap.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var xb := dbox.end.x - 0.0005
-	var xf := clampf(0.0035, dbox.position.x + 0.004, xb - 0.003)
-	var y0 := dbox.position.y
-	var y1 := dbox.end.y
-	var z0 := dbox.position.z
-	var z1 := dbox.end.z
-	# 4 back-face bezel strips (+X normal): bottom, top, north, south
-	_add_quad_x(st_cap, xb, y0, DOOR_WIN_Y0, z0, z1, 1.0)
-	_add_quad_x(st_cap, xb, DOOR_WIN_Y1, y1, z0, z1, 1.0)
-	_add_quad_x(st_cap, xb, DOOR_WIN_Y0, DOOR_WIN_Y1, z0, DOOR_WIN_Z0, 1.0)
-	_add_quad_x(st_cap, xb, DOOR_WIN_Y0, DOOR_WIN_Y1, DOOR_WIN_Z1, z1, 1.0)
-	# 4 inner window-jamb reveal strips connecting xf..xb around the window cutout
-	_add_jamb_y(st_cap, DOOR_WIN_Y0, xf, xb, DOOR_WIN_Z0, DOOR_WIN_Z1, 1.0)
-	_add_jamb_y(st_cap, DOOR_WIN_Y1, xf, xb, DOOR_WIN_Z0, DOOR_WIN_Z1, -1.0)
-	_add_jamb_z(st_cap, DOOR_WIN_Z0, xf, xb, DOOR_WIN_Y0, DOOR_WIN_Y1, 1.0)
-	_add_jamb_z(st_cap, DOOR_WIN_Z1, xf, xb, DOOR_WIN_Y0, DOOR_WIN_Y1, -1.0)
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st_cap.commit_to_arrays())
-	out.surface_set_material(out.get_surface_count() - 1, cap_mat)
-	door_node.mesh = out
-
-	# Sync the door's silhouette Ink hull to the carved window mesh and strip any baked glare lines across the glass:
-	for child in door_node.get_children():
-		if child is MeshInstance3D and child.material_override == app.house.ink_material:
-			(child as MeshInstance3D).mesh = out
-		elif child is MeshInstance3D and child.material_override == app.house.line_material and child.mesh is ArrayMesh:
-			_trim_window_lines(child as MeshInstance3D)
-
-	# Insert a translucent smoked microwave window-screen pane inside the carved door bezel:
 	var glass := MeshInstance3D.new()
 	glass.name = "microwave door glass"
 	glass.set_meta("no_ink", true)
 	var gbox := BoxMesh.new()
-	gbox.size = Vector3(0.0025, DOOR_WIN_Y1 - DOOR_WIN_Y0, DOOR_WIN_Z1 - DOOR_WIN_Z0)
+	gbox.size = Vector3(0.0025, maxf(wy1 - wy0, 0.08), maxf(wz1 - wz0, 0.08))
 	glass.mesh = gbox
 	var gmat := StandardMaterial3D.new()
 	gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -237,77 +147,95 @@ func _carve_door_window(door_node: MeshInstance3D) -> void:
 	gmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	gmat.albedo_color = Color(0.11, 0.14, 0.17, 0.28)
 	glass.material_override = gmat
-	glass.position = Vector3((xf + xb) * 0.5, (DOOR_WIN_Y0 + DOOR_WIN_Y1) * 0.5, (DOOR_WIN_Z0 + DOOR_WIN_Z1) * 0.5)
+	glass.position = Vector3(gx, (wy0 + wy1) * 0.5, (wz0 + wz1) * 0.5)
 	door_node.add_child(glass)
-	app.house.box_lines(glass, AABB(-gbox.size * 0.5, gbox.size))
+
+	if door and door.body:
+		var glass_cs := CollisionShape3D.new()
+		var glass_shape := BoxShape3D.new()
+		glass_shape.size = Vector3(0.010, gbox.size.y, gbox.size.z)
+		glass_cs.shape = glass_shape
+		door.body.add_child(glass_cs)
+		glass_cs.global_transform = glass.global_transform
+
+	# 3D inner safety-interlock latch hook on the latch stile (facing +X into the cabinet face when shut):
+	var latch := MeshInstance3D.new()
+	latch.name = "microwave door latch"
+	var lbox := BoxMesh.new()
+	lbox.size = Vector3(0.014, 0.020, 0.005)
+	latch.mesh = lbox
+	latch.material_override = _flat(Color("#34383E"))
+	latch.position = Vector3(dbox.end.x + 0.006, (wy0 + wy1) * 0.5, dbox.end.z - 0.024)
+	door_node.add_child(latch)
+	app.house.outline(latch)
 
 
-static func _add_quad_x(st: SurfaceTool, x: float, ya: float, yb: float, za: float, zb: float, nx: float) -> void:
-	if yb <= ya + 0.0002 or zb <= za + 0.0002:
-		return
-	var n := Vector3(nx, 0.0, 0.0)
-	var p00 := Vector3(x, ya, za)
-	var p01 := Vector3(x, ya, zb)
-	var p11 := Vector3(x, yb, zb)
-	var p10 := Vector3(x, yb, za)
-	var pts: Array = [p00, p10, p11, p00, p11, p01] if nx > 0.0 else [p00, p11, p10, p00, p01, p11]
-	for p: Vector3 in pts:
-		st.set_normal(n)
-		st.add_vertex(p)
+func _bind_cavity_surfaces() -> void:
+	# Separate the PS3 microwave's rounded inner cooking cavity (`y_local > 0.04`) from its 4 bottom feet
+	# (`y_local <= 0.04`) so `_liner_mat` lights the actual rounded cavity with zero extra inner BoxMesh.
+	var mi := prop as MeshInstance3D
+	var src := mi.mesh as ArrayMesh if mi else null
+	if src != null:
+		var rebuilt := ArrayMesh.new()
+		var changed := false
+		for s in src.get_surface_count():
+			var mat := mi.get_active_material(s)
+			if mat == null:
+				mat = src.surface_get_material(s)
+			var mname := mat.resource_name.to_lower() if mat != null else ""
+			if not ("simpsons_palette" in mname):
+				rebuilt.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, src.surface_get_arrays(s))
+				if mat != null:
+					rebuilt.surface_set_material(rebuilt.get_surface_count() - 1, mat)
+				continue
+			var arr := src.surface_get_arrays(s)
+			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var norms: PackedVector3Array = arr[Mesh.ARRAY_NORMAL] if arr[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+			var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] if arr[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			if idx.is_empty():
+				idx.resize(verts.size())
+				for k in verts.size():
+					idx[k] = k
+			var st_feet := SurfaceTool.new()
+			st_feet.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var n_feet := 0
+			var st_cav := SurfaceTool.new()
+			st_cav.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var n_cav := 0
+			for t in idx.size() / 3:
+				var i0 := idx[t * 3]
+				var i1 := idx[t * 3 + 1]
+				var i2 := idx[t * 3 + 2]
+				var cy := (verts[i0].y + verts[i1].y + verts[i2].y) / 3.0
+				var target := st_cav if cy > 0.04 else st_feet
+				for ii in [i0, i1, i2]:
+					if norms.size() == verts.size():
+						target.set_normal(norms[ii])
+					if uvs.size() == verts.size():
+						target.set_uv(uvs[ii])
+					target.add_vertex(verts[ii])
+				if cy > 0.04:
+					n_cav += 1
+				else:
+					n_feet += 1
+			if n_feet > 0:
+				rebuilt.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st_feet.commit_to_arrays())
+				if mat != null:
+					rebuilt.surface_set_material(rebuilt.get_surface_count() - 1, mat)
+			if n_cav > 0:
+				rebuilt.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st_cav.commit_to_arrays())
+				rebuilt.surface_set_material(rebuilt.get_surface_count() - 1, _liner_mat)
+				changed = true
+		if changed:
+			mi.mesh = rebuilt
+			for s in mi.mesh.get_surface_count():
+				mi.set_surface_override_material(s, null)
 
-
-static func _add_jamb_y(st: SurfaceTool, y: float, xa: float, xb: float, za: float, zb: float, ny: float) -> void:
-	var n := Vector3(0.0, ny, 0.0)
-	var p00 := Vector3(xa, y, za)
-	var p01 := Vector3(xa, y, zb)
-	var p11 := Vector3(xb, y, zb)
-	var p10 := Vector3(xb, y, za)
-	var pts: Array = [p00, p01, p11, p00, p11, p10] if ny > 0.0 else [p00, p11, p01, p00, p10, p11]
-	for p: Vector3 in pts:
-		st.set_normal(n)
-		st.add_vertex(p)
-
-
-static func _add_jamb_z(st: SurfaceTool, z: float, xa: float, xb: float, ya: float, yb: float, nz: float) -> void:
-	var n := Vector3(0.0, 0.0, nz)
-	var p00 := Vector3(xa, ya, z)
-	var p01 := Vector3(xa, yb, z)
-	var p11 := Vector3(xb, yb, z)
-	var p10 := Vector3(xb, ya, z)
-	var pts: Array = [p00, p10, p11, p00, p11, p01] if nz > 0.0 else [p00, p11, p10, p00, p01, p11]
-	for p: Vector3 in pts:
-		st.set_normal(n)
-		st.add_vertex(p)
-
-
-static func _trim_window_lines(lines_mi: MeshInstance3D) -> void:
-	var am := lines_mi.mesh as ArrayMesh
-	if am == null or am.get_surface_count() == 0:
-		return
-	var arr := am.surface_get_arrays(0)
-	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	var custom0: PackedFloat32Array = arr[Mesh.ARRAY_CUSTOM0]
-	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-	if verts.is_empty() or idx.is_empty() or custom0.size() != verts.size() * 4:
-		return
-	var kept_idx := PackedInt32Array()
-	for t in idx.size() / 3:
-		var a := verts[idx[t * 3]]
-		var b := verts[idx[t * 3 + 1]]
-		var c := verts[idx[t * 3 + 2]]
-		var mid := (a + b + c) / 3.0
-		if mid.y > DOOR_WIN_Y0 + 0.004 and mid.y < DOOR_WIN_Y1 - 0.004 and mid.z > DOOR_WIN_Z0 + 0.004 and mid.z < DOOR_WIN_Z1 - 0.004:
-			continue
-		kept_idx.append(idx[t * 3])
-		kept_idx.append(idx[t * 3 + 1])
-		kept_idx.append(idx[t * 3 + 2])
-	if kept_idx.size() == idx.size() or kept_idx.is_empty():
-		return
-	arr[Mesh.ARRAY_INDEX] = kept_idx
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {},
-			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-	lines_mi.mesh = out
+	for wall_name in ["microwave top", "microwave bottom", "microwave back", "microwave north side", "microwave control column"]:
+		var w := prop.find_child(wall_name, false, false) as MeshInstance3D
+		if w != null:
+			w.material_override = _liner_mat
 
 
 func _build_flush_control_panel() -> void:

@@ -23,7 +23,7 @@
     {"name": "closet wall east", "box": [[1.05, 4.4, 0], [1.2, 5.0, 2.44]], "colour": "wall", "wall": true}
   ],
   "cupboards": [
-    {"name": "closet", "box": [[0.15, 4.4, 0], [1.05, 5.0, 2.05]], "face": "south", "doors": 1, "closet": true}
+    {"name": "closet", "box": [[0.15, 4.4, 0], [1.05, 5.0, 2.05]], "face": "south", "doors": 1, "shelves": 0, "swing": 95, "closet": true}
   ],
   "railings": [
     {"name": "banister", "from": [1.23, 1.08, 0], "to": [1.23, 3.96, 2.53], "height": 1.11}

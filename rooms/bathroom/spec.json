@@ -92,7 +92,7 @@
     {"name": "mirror cabinet", "tag": "opens", "behaviour": "mirror_cabinet", "colour": "#D98A3A", "source": {"game": [[[-3.6, -1.85, 1.29], [-3.42, -1.6, 1.65]]]}, "fit": {"x": 0.04, "y": 0.04, "z": 0.075}, "at": {"x": 0.06, "y": 2.17, "z": {"bottom": 1.165}},
      "note": "A medicine cabinet over the sink: a mirror door on a hinge, with two shelves behind it. The prop itself is the game's carafe, small and amber, as a pill bottle on the lower shelf; the cabinet, its door, mirror and the things on its shelves are drawn from sizes.",
      "add": [
-       {"name": "cabinet back", "shape": "box", "box": [[0.0, 2.05, 1.15], [0.01, 2.55, 1.8]], "colour": "#E8E2D0"},
+       {"name": "cabinet back", "shape": "box", "box": [[0.002, 2.065, 1.165], [0.012, 2.535, 1.785]], "colour": "#E8E2D0"},
        {"name": "cabinet top", "shape": "box", "box": [[0.0, 2.05, 1.785], [0.13, 2.55, 1.8]], "colour": "#F4F1E6"},
        {"name": "cabinet bottom", "shape": "box", "box": [[0.0, 2.05, 1.15], [0.13, 2.55, 1.165]], "colour": "#F4F1E6"},
        {"name": "cabinet side south", "shape": "box", "box": [[0.0, 2.05, 1.15], [0.13, 2.065, 1.8]], "colour": "#F4F1E6"},
@@ -103,8 +103,8 @@
        {"name": "cold cream jar", "surface": "plastic", "shape": "round", "axis": [0, 0, 1], "box": [[0.03, 2.11, 1.48], [0.09, 2.17, 1.53]], "colour": "#7FC4C9"},
        {"name": "mouthwash", "surface": "glass", "shape": "box", "box": [[0.04, 2.35, 1.165], [0.085, 2.41, 1.335]], "colour": "#5DBB63"},
        {"name": "moving cabinet door", "surface": "glass", "shape": "box", "box": [[0.13, 2.05, 1.15], [0.148, 2.55, 1.8]], "colour": "#F4F1E6", "hinge": {"line": [[0.148, 2.05, 1.8], [0.148, 2.05, 1.15]], "max": 110}},
-       {"name": "moving cabinet mirror", "surface": "glass", "shape": "box", "box": [[0.148, 2.075, 1.175], [0.151, 2.525, 1.775]], "colour": "#BFE3EE", "on": "moving cabinet door"},
-       {"name": "moving cabinet shine", "surface": "glass", "shape": "box", "box": [[0.151, 2.13, 1.5], [0.153, 2.16, 1.72]], "colour": "#F4FBFD", "on": "moving cabinet door"},
+       {"name": "moving cabinet mirror", "surface": "glass", "shape": "box", "box": [[0.146, 2.075, 1.175], [0.151, 2.525, 1.775]], "colour": "#BFE3EE", "on": "moving cabinet door"},
+       {"name": "moving cabinet shine", "surface": "glass", "shape": "box", "box": [[0.149, 2.13, 1.5], [0.153, 2.16, 1.72]], "colour": "#F4FBFD", "on": "moving cabinet door"},
        {"name": "moving cabinet pull", "surface": "metal", "shape": "box", "box": [[0.151, 2.53, 1.42], [0.163, 2.542, 1.53]], "colour": "#C9D1D6", "on": "moving cabinet door"}]}
   ],
   "cameras": [
