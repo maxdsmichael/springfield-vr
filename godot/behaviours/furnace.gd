@@ -8,6 +8,7 @@ var app: Node
 var prop: Node3D
 var door: Hinge
 var flame_roots: Array[Node3D] = []
+var lit_burners: Array[bool] = [true, true, true, true]
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -20,6 +21,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 			door = hinges[0]
 			door.opened.connect(func(): Sounds.play("mirror_cabinet_open", door.part.global_position, -2.0, 0.78))
 			door.shut.connect(func(): Sounds.play("laundry_shut", door.part.global_position, -3.0, 0.88))
+		if door_part is MeshInstance3D:
+			_fit_sight_glass(door_part as MeshInstance3D)
 
 	var box := (prop as MeshInstance3D).mesh.get_aabb()
 	var base_y := box.position.y
@@ -86,11 +89,84 @@ func setup(the_prop: Node3D, main: Node) -> void:
 
 func flame_points() -> Array[Vector3]:
 	var pts: Array[Vector3] = []
-	for r in flame_roots:
-		pts.append(r.global_position)
+	for i in flame_roots.size():
+		if i < lit_burners.size() and lit_burners[i]:
+			pts.append(flame_roots[i].global_position)
 	return pts
 
 
+# Carves a real rectangular sight-glass aperture through `moving furnace burner door` right behind
+# `furnace flame window` and converts `furnace flame window` into translucent heat-resistant glass so
+# you can peer inside and see the four roaring blue-and-orange gas burner flames when the door is shut!
+func _fit_sight_glass(door_mi: MeshInstance3D) -> void:
+	var win := door_mi.find_child("furnace flame window", false, false) as MeshInstance3D
+	if win == null or win.mesh == null:
+		return
+	var gmat := StandardMaterial3D.new()
+	gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	gmat.roughness = 0.2
+	gmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	gmat.albedo_color = Color(0.96, 0.72, 0.36, 0.26)
+	win.material_override = gmat
+	win.set_meta("no_ink", true)
+	for child in win.get_children():
+		if child is MeshInstance3D and app and "house" in app and child.material_override == app.house.ink_material:
+			(child as MeshInstance3D).mesh = ArrayMesh.new()
+
+	var dbox := door_mi.mesh.get_aabb()
+	var wbox := win.transform * win.mesh.get_aabb()
+	var hx0 := maxf(dbox.position.x + 0.01, wbox.position.x)
+	var hx1 := minf(dbox.end.x - 0.01, wbox.end.x)
+	var hy0 := maxf(dbox.position.y + 0.01, wbox.position.y)
+	var hy1 := minf(dbox.end.y - 0.01, wbox.end.y)
+	if hx1 <= hx0 or hy1 <= hy0:
+		return
+
+	var base_mat := door_mi.get_active_material(0)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var strips := [
+		AABB(Vector3(dbox.position.x, dbox.position.y, dbox.position.z), Vector3(dbox.size.x, hy0 - dbox.position.y, dbox.size.z)),
+		AABB(Vector3(dbox.position.x, hy1, dbox.position.z), Vector3(dbox.size.x, dbox.end.y - hy1, dbox.size.z)),
+		AABB(Vector3(dbox.position.x, hy0, dbox.position.z), Vector3(hx0 - dbox.position.x, hy1 - hy0, dbox.size.z)),
+		AABB(Vector3(hx1, hy0, dbox.position.z), Vector3(dbox.end.x - hx1, hy1 - hy0, dbox.size.z)),
+	]
+	for sb: AABB in strips:
+		if sb.size.x <= 0.0005 or sb.size.y <= 0.0005:
+			continue
+		var bm := BoxMesh.new()
+		bm.size = sb.size
+		st.append_from(bm, 0, Transform3D(Basis.IDENTITY, sb.get_center()))
+	var carved := st.commit()
+	if base_mat != null and carved.get_surface_count() > 0:
+		carved.surface_set_material(0, base_mat)
+	door_mi.mesh = carved
+	if base_mat != null:
+		door_mi.set_surface_override_material(0, base_mat)
+	for child in door_mi.get_children():
+		if child is MeshInstance3D and app and "house" in app and child.material_override == app.house.ink_material:
+			(child as MeshInstance3D).mesh = carved
+
+
+func douse_at(at: Vector3, radius: float, litres: float) -> bool:
+	if litres < 0.002 or (door != null and door.angle() < deg_to_rad(10.0)):
+		return false
+	var any_out := false
+	for i in flame_roots.size():
+		if not lit_burners[i]:
+			continue
+		if flame_roots[i].global_position.distance_to(at) <= radius + 0.09:
+			lit_burners[i] = false
+			flame_roots[i].visible = false
+			Fire.spawn_steam_burst(self, flame_roots[i].global_position, 0.45)
+			any_out = true
+	return any_out
+
+
 func tidy() -> void:
+	for i in flame_roots.size():
+		lit_burners[i] = true
+		flame_roots[i].visible = true
 	if door:
 		door.set_angle(0.0)

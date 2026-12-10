@@ -149,9 +149,10 @@ func spray(hand: XRController3D = null) -> void:
 	if h != null:
 		Haptics.tap(h, 0.52)
 
-	# Mist any mirror directly in front of the nozzle within 0.60 m:
-	for dist: float in [0.18, 0.34, 0.50]:
+	# Mist any mirror directly in front of the nozzle within 0.60 m, and douse small flames hit by the mist:
+	for dist: float in [0.16, 0.32, 0.48]:
 		var target_pt: Vector3 = from + aim * dist
+		Fire.douse(get_tree(), target_pt, 0.10, 0.004)
 		for m: Node in get_tree().get_nodes_in_group("mirrors"):
 			if m.has_method("add_mist_patch"):
 				m.add_mist_patch(target_pt, 0.13, 0.55)

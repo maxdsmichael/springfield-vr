@@ -100,7 +100,7 @@
        {"name": "dryer drum vane top", "shape": "box", "box": [[1.345, 3.92, 0.625], [1.385, 4.39, 0.665]], "colour": "#A9B2B7", "on": "moving dryer drum"},
        {"name": "dryer drum vane low", "shape": "box", "box": [[1.345, 3.92, 0.295], [1.385, 4.39, 0.335]], "colour": "#A9B2B7", "on": "moving dryer drum"},
        {"name": "dryer hinge", "shape": "box", "box": [[1.09, 3.832, 0.42], [1.12, 3.86, 0.54]], "colour": "#9AA3A8"},
-       {"name": "moving dryer door", "shape": "round", "axis": [0, -1, 0], "box": [[1.11, 3.822, 0.225], [1.62, 3.842, 0.735]], "colour": "#F2F0E8",
+       {"name": "moving dryer door", "shape": "ring", "hole": 0.68, "axis": [0, -1, 0], "box": [[1.11, 3.822, 0.225], [1.62, 3.842, 0.735]], "colour": "#F2F0E8",
         "hinge": {"line": [[1.11, 3.832, 0.735], [1.11, 3.832, 0.225]], "max": 120}},
        {"name": "dryer door window", "surface": "glass", "shape": "round", "axis": [0, -1, 0], "box": [[1.19, 3.816, 0.305], [1.54, 3.822, 0.655]], "colour": "#5E7480", "on": "moving dryer door"},
        {"name": "dryer door handle", "surface": "plastic", "shape": "box", "box": [[1.575, 3.8, 0.44], [1.6, 3.822, 0.52]], "colour": "#9AA3A8", "on": "moving dryer door"},

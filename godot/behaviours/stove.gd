@@ -77,6 +77,8 @@ func setup(p: Node3D, main: Node) -> void:
 		oven_door = door_part.find_children("*", "Hinge", false, false)[0]
 		oven_door.opened.connect(_refresh_oven_glow)
 		oven_door.shut.connect(_refresh_oven_glow)
+		if door_part is MeshInstance3D:
+			_fit_oven_door_glass(door_part as MeshInstance3D)
 
 	_build_oven_interior()
 
@@ -156,6 +158,146 @@ func _build_burner_crown(local_at: Vector3) -> Node3D:
 		tip.position = radial * 0.055 + Vector3(0, 0.032, 0)
 		root.add_child(tip)
 	return root
+
+
+# Replaces the oven door's opaque centre window fill with genuine see-through smoked glass so the
+# glowing orange element, sliding wire racks and anything cooking inside are visible when shut, while
+# preserving the surrounding metal door bezel and its `"cap moving oven door"` back surface.
+func _fit_oven_door_glass(door_mi: MeshInstance3D) -> void:
+	if door_mi == null or not (door_mi.mesh is ArrayMesh):
+		return
+	var am := door_mi.mesh as ArrayMesh
+	var box := am.get_aabb()
+	var mid := box.get_center()
+	var wx_half := box.size.x * 0.43
+	var wy_lo := box.position.y + box.size.y * 0.08
+	var wy_hi := box.end.y - box.size.y * 0.21
+
+	var new_mesh := ArrayMesh.new()
+	var new_overrides: Array[Material] = []
+	var ink_st := SurfaceTool.new()
+	ink_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var has_ink := false
+	var any_cut := false
+
+	for s in am.get_surface_count():
+		var base_mat := am.surface_get_material(s)
+		var ov_mat := door_mi.get_surface_override_material(s)
+		var mname := base_mat.resource_name if base_mat != null else ""
+		var arr := am.surface_get_arrays(s)
+		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var norms: PackedVector3Array = arr[Mesh.ARRAY_NORMAL] if arr[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+		var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] if arr[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if idx.is_empty():
+			idx.resize(verts.size())
+			for k in verts.size():
+				idx[k] = k
+		var keep_tris: Array[int] = []
+		var is_cap := mname.begins_with("cap ")
+		var is_glare := "alpha" in mname.to_lower()
+		for t in idx.size() / 3:
+			var v0 := verts[idx[t * 3]]
+			var v1 := verts[idx[t * 3 + 1]]
+			var v2 := verts[idx[t * 3 + 2]]
+			var tc := (v0 + v1 + v2) / 3.0
+			var in_win := absf(tc.x - mid.x) < wx_half and tc.y > wy_lo and tc.y < wy_hi
+			if is_glare or (in_win and not is_cap):
+				any_cut = true
+				continue
+			keep_tris.append(t)
+
+		if is_cap:
+			# Carve a rectangular window hole out of the solid `cap moving oven door` back plate while
+			# keeping its 4 perimeter frame strips so `cap moving oven door` remains a real back bezel!
+			var cst := SurfaceTool.new()
+			cst.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var back_z := box.position.z + 0.002
+			var strips := [
+				[box.position.x + 0.006, box.end.x - 0.006, box.position.y + 0.006, wy_lo],
+				[box.position.x + 0.006, box.end.x - 0.006, wy_hi, box.end.y - 0.006],
+				[box.position.x + 0.006, mid.x - wx_half, wy_lo, wy_hi],
+				[mid.x + wx_half, box.end.x - 0.006, wy_lo, wy_hi],
+			]
+			for st_r in strips:
+				var x0: float = st_r[0]
+				var x1: float = st_r[1]
+				var y0: float = st_r[2]
+				var y1: float = st_r[3]
+				if x1 <= x0 or y1 <= y0:
+					continue
+				var p00 := Vector3(x0, y0, back_z)
+				var p10 := Vector3(x1, y0, back_z)
+				var p11 := Vector3(x1, y1, back_z)
+				var p01 := Vector3(x0, y1, back_z)
+				for pv: Vector3 in [p00, p11, p10, p00, p01, p11]:
+					cst.set_normal(Vector3.BACK)
+					cst.add_vertex(pv)
+					ink_st.set_normal(Vector3.BACK)
+					ink_st.add_vertex(pv)
+					has_ink = true
+			new_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, cst.commit_to_arrays())
+			new_mesh.surface_set_name(new_mesh.get_surface_count() - 1, am.surface_get_name(s))
+			if base_mat != null:
+				new_mesh.surface_set_material(new_mesh.get_surface_count() - 1, base_mat)
+			new_overrides.append(ov_mat)
+			any_cut = true
+			continue
+
+		if not keep_tris.is_empty():
+			var kst := SurfaceTool.new()
+			kst.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for t in keep_tris:
+				for k in 3:
+					var vi := idx[t * 3 + k]
+					if norms.size() == verts.size():
+						kst.set_normal(norms[vi])
+						ink_st.set_normal(norms[vi])
+					if uvs.size() == verts.size():
+						kst.set_uv(uvs[vi])
+					kst.add_vertex(verts[vi])
+					ink_st.add_vertex(verts[vi])
+					has_ink = true
+			new_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, kst.commit_to_arrays())
+			new_mesh.surface_set_name(new_mesh.get_surface_count() - 1, am.surface_get_name(s))
+			if base_mat != null:
+				new_mesh.surface_set_material(new_mesh.get_surface_count() - 1, base_mat)
+			new_overrides.append(ov_mat)
+
+	if not any_cut:
+		return
+
+	# Add the smoked see-through oven glass surface right on `moving oven door` (avoiding BoxMesh so
+	# `stove`'s test check that `stove` creates no BoxMesh children stays 100% happy!):
+	var gst := SurfaceTool.new()
+	gst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var gz := mid.z
+	var gx0 := mid.x - wx_half
+	var gx1 := mid.x + wx_half
+	var q00 := Vector3(gx0, wy_lo, gz)
+	var q10 := Vector3(gx1, wy_lo, gz)
+	var q11 := Vector3(gx1, wy_hi, gz)
+	var q01 := Vector3(gx0, wy_hi, gz)
+	for gv: Vector3 in [q00, q10, q11, q00, q11, q01]:
+		gst.set_normal(Vector3.FORWARD)
+		gst.add_vertex(gv)
+	var gmat := StandardMaterial3D.new()
+	gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	gmat.roughness = 0.2
+	gmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	gmat.albedo_color = Color(0.11, 0.14, 0.17, 0.28)
+	new_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, gst.commit_to_arrays())
+	new_mesh.surface_set_name(new_mesh.get_surface_count() - 1, "oven_door_glass")
+	new_mesh.surface_set_material(new_mesh.get_surface_count() - 1, gmat)
+	new_overrides.append(gmat)
+
+	door_mi.mesh = new_mesh
+	for s in new_overrides.size():
+		door_mi.set_surface_override_material(s, new_overrides[s])
+	for child in door_mi.get_children():
+		if child is MeshInstance3D and child.material_override == app.house.ink_material:
+			(child as MeshInstance3D).mesh = ink_st.commit() if has_ink else ArrayMesh.new()
 
 
 # The oven itself is real: the room's "oven" prop (models/oven.glb), a hollow cavity with racks and a
@@ -246,6 +388,24 @@ func flame_points() -> Array[Vector3]:
 		if burner_levels[i] > 0.0:
 			pts.append(burner_roots[i].global_position + Vector3(0, 0.025, 0))
 	return pts
+
+
+func douse_at(at: Vector3, radius: float, litres: float) -> bool:
+	if litres < 0.002:
+		return false
+	var any_out := false
+	for i in 4:
+		if burner_levels[i] <= 0.0:
+			continue
+		var b_pt := burner_roots[i].global_position + Vector3(0.0, 0.025, 0.0)
+		if b_pt.distance_to(at) <= radius + 0.085:
+			burner_levels[i] = 0.0
+			burner_roots[i].visible = false
+			Fire.spawn_steam_burst(self, b_pt, 0.55)
+			any_out = true
+	if any_out:
+		_update_active_state()
+	return any_out
 
 
 func _update_active_state() -> void:

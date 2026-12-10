@@ -20,6 +20,7 @@ Metres. The origin is the room's **inside south-west corner at floor level**. **
 | `colours` | yes | `wall`, `skirting`, `floor`, `ceiling`, `sky` (through windows), `beyond` (the placeholder behind arches), as `#RRGGBB`. Add `floor2` with `floor_tiles`, `cabinet`, `kick`, `door`, `knob` with `cupboards`, `door`, `knob` with a door in a doorway, and `railing` with `railings`. `threshold` paints the floor through the wall of an open opening (default `floor`). An outdoor room's windows need `trim` |
 | `floor_surface` | | What hands and loose objects hear on the floor and its thresholds. Defaults to wood. |
 | `floor_tiles` | | tile size for a chequered floor in `floor` and `floor2` |
+| `floor_joints` | | `{"x": [...], "y": [...], "width": 0.014, "apron": 0.14}`: poured-concrete saw-cut expansion joints in `joint` and an optional south doorway apron in `apron` across a monolithic `floor` slab |
 | `openings` | yes | windows, arches and square openings, and doors in them, below |
 | `stairs` | | flights of stairs going up from this room, below |
 | `floor_holes` | | `[[[x, y], [x, y]], ...]`: rectangles left out of the floor, where stairs come up from the room below |
@@ -137,10 +138,9 @@ A room outside the house: a porch, a yard. `rooms/front-porch` is the example. I
 | `colour` | paint the whole prop one colour. Required for models, which have no textures |
 | `solid` | `false` for flat things you walk over, like rugs: no body collision |
 | `closed` | `true` for a shut, box-like thing (fridge, stove, speaker): hands meet it as one solid box. The exact shape is a hollow shell, and a hand that gets inside one is trapped. Leave it out for anything you reach into. Boxes and cupboard carcasses are always closed |
-| `cap` | `"#A1B2C3"`: for a game prop whose shell has a hole in it (no underside, no back), the colour of the faces the build closes each hole with. Flat sheets (a label, a picture) are left alone |
+| `cap` | `"#3A3540"`, on a game prop or a `split` part: close its shell. Planar and gently-curved holes get a flat face in this colour, facing outwards, while coplanar outer/inner ring pairs (a door frame round a window, or a microwave's front rim round its cavity) are bridged as an annulus so the window or cavity stays open. Flat sheets stay sheets, and wild 3D saddle cutouts are skipped rather than stretched into diagonal webs. Do not set `cap` on an unsplit vessel you reach into (a mug, pot or barbecue bowl) |
 | `behaviour` | the script in `godot/behaviours/` that runs this prop |
 | `grow` | `{"box": [[...],[...]], "about": [x,y,z], "by": 1.15}`: enlarge the part of the prop inside the box (room metres, as placed), away from the point `about`. A `by` under 1 shrinks it toward that point. `by` can be `[x, y, z]`, one factor along each axis: `[1, 1, 0.45]` squashes the top of the living room's piano down to a real upright's height and keeps its width. The size checks measure the prop as grown |
-| `cap` | `"#3A3540"`, for a game prop: close its shell. The game drew most things with no underside or back, so from below or behind you see into them, and nothing can tell their inside from their outside. Every hole in the mesh (a closed ring of open edges) gets a flat face in this colour, facing outwards, before the prop is split into parts. A flat sheet stays a sheet, and so does a bent ribbon. Not for a thing you reach into (a kettle barbecue's bowl would be closed too). Marge's car, the garage's workbench, pegboard and tool rack have one |
 | `split` | parts of the prop that become their own objects, below |
 | `add` | parts made new, where the game's shape won't do, below |
 | `vessel` | it holds water, below. On a prop or on a part |

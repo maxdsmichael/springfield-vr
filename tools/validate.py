@@ -362,7 +362,7 @@ def check_room(name: str, models: dict) -> Problems:
         return p
     where = f'rooms/{name}/spec.json'
     check_keys(p, where, spec, {'room', 'size', 'ceiling', 'wall_thickness', 'skirting', 'colours', 'openings', 'props', 'cameras', 'checks'},
-               {'about', 'offset', 'floor_surface', 'floor_tiles', 'textures', 'boxes', 'cupboards', 'railings', 'stairs', 'floor_holes', 'outdoors'})
+               {'about', 'offset', 'floor_surface', 'floor_tiles', 'floor_joints', 'textures', 'boxes', 'cupboards', 'railings', 'stairs', 'floor_holes', 'outdoors'})
     check_surface(p, where, spec.get('floor_surface', 'wood'))
     p.need(spec.get('room') == name, where, f'"room" must be "{name}", the folder name')
     p.need(is_point(spec.get('size'), 2), where, 'size is [width east-west, depth north-south] in metres')
@@ -374,6 +374,20 @@ def check_room(name: str, models: dict) -> Problems:
         p.need(key in colours, where, f'colours needs "{key}"')
     for k, v in colours.items():
         p.need(HEX.match(str(v)), where, f'colour "{k}" must look like #A1B2C3')
+    if 'floor_joints' in spec:
+        fj = spec['floor_joints']
+        fjw = f'{where} floor_joints'
+        p.need('floor_tiles' not in spec, fjw, 'cannot combine floor_joints with floor_tiles')
+        if p.need(isinstance(fj, dict), fjw, 'floor_joints is {"x": [...], "y": [...], "width": metres, "apron": metres}'):
+            check_keys(p, fjw, fj, set(), {'x', 'y', 'width', 'apron'})
+            p.need('joint' in colours, fjw, 'colours needs "joint" for floor_joints')
+            p.need('apron' not in fj or 'apron' in colours, fjw, 'colours needs "apron" when floor_joints sets "apron"')
+            p.need(is_number(fj.get('width', 0.014)) and 0.002 <= fj.get('width', 0.014) <= 0.1, fjw, 'width is joint groove width in metres')
+            p.need(is_number(fj.get('apron', 0.0)) and 0.0 <= fj.get('apron', 0.0) <= 1.0, fjw, 'apron is south threshold apron depth in metres')
+            for ax_i, ax_k in enumerate(('x', 'y')):
+                cuts_v = fj.get(ax_k, [])
+                p.need(isinstance(cuts_v, list) and all(is_number(c) and 0 < c < spec['size'][ax_i] for c in cuts_v),
+                       fjw, f'"{ax_k}" is a list of cut positions inside the room along {ax_k}')
     for op in spec.get('openings', []):
         ow = f'{where} opening "{op.get("name")}"'
         check_keys(p, ow, op, {'name', 'wall', 'type', 'from', 'width', 'height'}, {'sill', 'open', 'door', 'backdrop', 'shutter'})

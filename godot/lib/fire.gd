@@ -39,6 +39,7 @@ static var mark_looks := 0     # how often the physics has been asked what a fla
 static var _mark_mesh: ArrayMesh
 static var _mark_paint: ShaderMaterial
 static var _mark_probe: PhysicsShapeQueryParameters3D
+static var _steam_sound_ms := 0
 
 
 static func _ensure_meshes() -> void:
@@ -91,6 +92,110 @@ static func any_flame_near(tree: SceneTree, at: Vector3, within := 0.11, ignore:
 			if pt.distance_to(at) <= within:
 				return true
 	return false
+
+
+# Emits a sizzle hiss and rising white cel-shaded steam cloud where water meets a live flame.
+static func spawn_steam_burst(parent: Node, at: Vector3, strength := 0.6) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var s := clampf(strength, 0.15, 1.0)
+	var now := Time.get_ticks_msec()
+	if now - _steam_sound_ms >= 130:
+		_steam_sound_ms = now
+		Sounds.play("hand_sizzle", at, lerpf(-10.0, -1.5, s), randf_range(0.86, 1.08))
+	var count := 1 if s < 0.45 else (2 if s < 0.8 else 3)
+	for i in count:
+		var jitter := Vector3(randf_range(-0.04, 0.04), float(i) * 0.03, randf_range(-0.04, 0.04)) * (0.5 + s)
+		spawn_puff(parent, at + jitter, Color(0.95, 0.97, 1.0), lerpf(0.022, 0.085, s), lerpf(0.32, 0.72, s), lerpf(0.65, 1.15, s), s >= 0.45)
+
+
+# Systemic water-douses-fire engine interaction: any water emitter, stream, splash, vessel or spreading
+# sheet calls `Fire.douse*` with its world position and water volume, extinguishing or quenching any
+# `Fire.GROUP` flame within reach without emitter-specific hardcoding.
+static func douse(tree: SceneTree, at: Vector3, radius := 0.16, litres := 0.02) -> int:
+	if tree == null or litres <= 0.0002:
+		return 0
+	var put_out := 0
+	for src in tree.get_nodes_in_group(GROUP):
+		if not is_instance_valid(src) or not src.has_method("flame_points"):
+			continue
+		var pts: Array = src.flame_points()
+		if pts.is_empty():
+			if src.has_method("douse_at") and "fluid_litres" in src and float(src.fluid_litres) > 0.0:
+				src.douse_at(at, radius, litres)
+			continue
+		var near := false
+		var hit_pt := at
+		for pt: Vector3 in pts:
+			if pt.distance_to(at) <= radius + 0.08:
+				near = true
+				hit_pt = pt
+				break
+		if not near and src.has_method("coals_world"):
+			var c: Vector3 = src.coals_world()
+			if Vector2(c.x - at.x, c.z - at.z).length() <= radius + 0.26 and absf(c.y - at.y) <= radius + 0.30:
+				near = true
+				hit_pt = c
+		if not near:
+			continue
+		if src.has_method("douse_at"):
+			if bool(src.douse_at(at, radius, litres)):
+				put_out += 1
+		elif src.has_method("extinguish"):
+			src.extinguish()
+			spawn_steam_burst(src, hit_pt, 0.5)
+			put_out += 1
+		elif src.has_method("set_lit"):
+			src.set_lit(false)
+			spawn_steam_burst(src, hit_pt, 0.35)
+			put_out += 1
+	return put_out
+
+
+static func douse_segment(tree: SceneTree, from: Vector3, to: Vector3, radius := 0.12, litres := 0.02) -> int:
+	if tree == null or litres <= 0.0002:
+		return 0
+	var put_out := 0
+	for src in tree.get_nodes_in_group(GROUP):
+		if not is_instance_valid(src) or not src.has_method("flame_points"):
+			continue
+		var pts: Array = src.flame_points()
+		if pts.is_empty():
+			continue
+		for pt: Vector3 in pts:
+			var q := Geometry3D.get_closest_point_to_segment(pt, from, to)
+			if q.distance_to(pt) <= radius + 0.06:
+				put_out += douse(tree, q, radius, litres)
+				break
+	return put_out
+
+
+static func douse_path(tree: SceneTree, points: PackedVector3Array, radius := 0.12, litres := 0.02) -> int:
+	if tree == null or points.size() < 2 or litres <= 0.0002:
+		return 0
+	var active: Array[Node] = []
+	for src in tree.get_nodes_in_group(GROUP):
+		if is_instance_valid(src) and src.has_method("flame_points") and not src.flame_points().is_empty():
+			active.append(src)
+	if active.is_empty():
+		return 0
+	var put_out := 0
+	var n := points.size()
+	for src in active:
+		var pts: Array = src.flame_points()
+		var hit := false
+		var i := 0
+		while i < n - 1 and not hit:
+			var a := points[i]
+			var b := points[mini(i + 2, n - 1)]
+			for pt: Vector3 in pts:
+				var q := Geometry3D.get_closest_point_to_segment(pt, a, b)
+				if q.distance_to(pt) <= radius + 0.06:
+					put_out += douse(tree, q, radius, litres)
+					hit = true
+					break
+			i += 2
+	return put_out
 
 
 # Darkens a flammable Carried prop with a toasted/charred scorch tint; `restore_scorched` undoes all scorching on Tidy.
@@ -272,18 +377,28 @@ static func _mark_shape() -> ArrayMesh:
 	return _mark_mesh
 
 
-# Whether a point is on water, by what water shows of itself: a puddle (lib/water.gd, group PUDDLES)
-# lying there, or the water a vessel holds (lib/vessel.gd), at or under its surface.
+# Whether a point is on water, by what water shows of itself: a puddle or spreading sheet (lib/water.gd,
+# group PUDDLES) lying there, or the water a vessel holds (lib/vessel.gd), at or under its surface.
+static func on_water(tree: SceneTree, at: Vector3) -> bool:
+	return _on_water(tree, at)
+
+
 static func _on_water(tree: SceneTree, at: Vector3) -> bool:
+	if tree == null:
+		return false
 	for puddle: Node3D in tree.get_nodes_in_group(Water.PUDDLES):
+		if puddle.has_method("wet_at"):
+			if bool(puddle.wet_at(at)):
+				return true
+			continue
 		var away := at - puddle.global_position
-		if absf(away.y) < 0.02 and absf(away.x) < puddle.scale.x and absf(away.z) < puddle.scale.z:
+		if absf(away.y) < 0.025 and absf(away.x) < puddle.scale.x and absf(away.z) < puddle.scale.z:
 			return true
 	for vessel: Vessel in tree.get_nodes_in_group(Vessel.GROUP):
 		if vessel.water <= 0.0:
 			continue
 		var away := at - vessel.surface()
-		if away.y < 0.005 and away.y > -vessel.deep and Vector2(away.x, away.z).length() < maxf(vessel.mouth.x, vessel.mouth.y):
+		if away.y < 0.008 and away.y > -vessel.deep and Vector2(away.x, away.z).length() < maxf(vessel.mouth.x, vessel.mouth.y):
 			return true
 	return false
 

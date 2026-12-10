@@ -1,7 +1,7 @@
 {
   "about": "The rooms the app loads, and where you start: on the front step outside the front door, facing it, by the bell push. Each room's own spec.json says where it sits (its offset). The gym is the test room for interactions: it is built with the rest but loads alone (docs/interactions.md).",
   "rooms": ["tv-room", "kitchen",
-            "front-porch", "living-room", "front-hall", "half-bath", "dining-room",
+            "front-porch", "back-yard", "living-room", "front-hall", "half-bath", "dining-room",
             "kitchen-hallway", "rumpus-room", "garage", "basement",
             "upstairs-hall", "stairwell", "parents-bedroom", "parents-bathroom", "lisas-room",
             "barts-room", "bathroom", "maggies-room"],

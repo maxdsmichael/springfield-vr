@@ -1,0 +1,256 @@
+{
+  "room": "back-yard",
+  "about": "The back yard of 742 Evergreen Terrace, behind the TV room, kitchen, half-bath and rumpus room: concrete patio slab outside the glazed TV-room patio door and kitchen sink window, Homer's kettle barbecue grill with lighter fluid and piezo clicker lighter, an outdoor brass hose bib and garden bucket, Bart's red-roofed wooden treehouse up in the giant backyard oak tree, Homer's sittable canvas hammock strung between two shade trees along Ned Flanders' west fence, Santa's Little Helper's red-roofed doghouse with water bowl and chew bone, Maggie's wooden sandbox, slanted steel basement cellar doors, Snowball's pet cemetery markers, T-post clothesline, and wooden privacy fence. Format: docs/room-spec.md.",
+  "size": [8.96, 10.6],
+  "offset": [0.0, 4.84, -0.338],
+  "ceiling": 5.64,
+  "floor_surface": "grass",
+  "wall_thickness": 0.12,
+  "skirting": {"height": 0.1, "depth": 0.015},
+  "outdoors": {
+    "walls": ["south"],
+    "sky": "textures/sky.png",
+    "radius": 44.5,
+    "view": [[-1.5, 0.0], [16.5, 11.6]],
+    "also": [[[8.96, 2.24], [15.8, 10.6]]],
+    "house": [[[-0.24, -18.5], [16.36, 0.0]], [[8.96, 0.0], [15.16, 2.24]]],
+    "roofs": [
+      {"name": "house back roof", "box": [[-0.64, -8.8], [10.68, 0.4]], "eave": 5.64, "ridge": 9.4, "colour": "roof"},
+      {"name": "rumpus wing roof", "box": [[8.96, -2.6], [15.36, 2.52]], "eave": 2.98, "ridge": 3.68, "colour": "roof"},
+      {"name": "treehouse roof", "box": [[10.35, 6.05], [12.75, 8.25]], "eave": 4.18, "ridge": 4.88, "colour": "doghouse roof", "ends": "treehouse"},
+      {"name": "doghouse gable", "box": [[9.18, 3.05], [10.18, 4.15]], "eave": 0.72, "ridge": 1.12, "colour": "doghouse roof", "ends": "doghouse wall"},
+      {"name": "flanders back roof", "box": [[-9.6, -7.8], [-2.2, 0.6]], "eave": 5.4, "ridge": 8.8, "colour": "flanders roof", "ends": "flanders wall"}
+    ]
+  },
+  "colours": {
+    "wall": "#F2A07B", "skirting": "#F4F1E6", "floor": "#6CBF4E", "ceiling": "#8FC9F0", "sky": "#8FC9F0", "beyond": "#8FC9F0",
+    "trim": "#F4F1E6", "threshold": "#C8C3B8", "concrete": "#C8C3B8", "stone": "#A6A298", "hedge": "#3F8F3A",
+    "roof": "#6E5249", "fence": "#C28E56", "fence dark": "#A67442", "bark": "#6B462B", "leaf": "#45A339", "leaf2": "#5AC04A",
+    "treehouse": "#B37D4B", "treehouse dark": "#875930", "doghouse roof": "#C43B2D", "doghouse wall": "#F0E6CE", "dark": "#1E1A1C",
+    "sand": "#E8C872", "wood": "#8F5E32", "cellar": "#6B787E", "metal": "#9BA4AB", "rope": "#E6DEC8",
+    "flanders wall": "#8FA668", "flanders roof": "#6B4438"
+  },
+  "openings": [
+    {"name": "tv room window", "wall": "south", "type": "window", "from": 0.90, "width": 1.70, "sill": 1.138, "height": 1.40},
+    {"name": "patio", "wall": "south", "type": "square", "from": 2.95, "width": 1.00, "sill": 0.338, "height": 2.03, "open": true},
+    {"name": "kitchen window", "wall": "south", "type": "window", "from": 5.76, "width": 1.20, "sill": 1.388, "height": 1.00},
+    {"name": "lisas window", "wall": "south", "type": "window", "from": 3.84, "width": 1.20, "sill": 3.978, "height": 1.20},
+    {"name": "barts window", "wall": "south", "type": "window", "from": 7.83, "width": 1.60, "sill": 3.978, "height": 1.20}
+  ],
+  "stairs": [
+    {"name": "patio steps", "surface": "concrete", "box": [[2.85, 1.00], [4.05, 1.34]], "up": "south", "rise": 0.338, "steps": 2, "colour": "concrete"}
+  ],
+  "boxes": [
+    {"name": "patio landing", "surface": "concrete", "box": [[2.65, 0.0, 0.0], [4.25, 1.00, 0.338]], "colour": "concrete", "wall": true},
+    {"name": "patio slab", "surface": "concrete", "box": [[2.20, 0.0, 0.0], [8.55, 3.45, 0.012]], "colour": "concrete", "wall": true},
+    {"name": "patio path east", "surface": "concrete", "box": [[8.55, 2.35, 0.0], [10.40, 3.45, 0.012]], "colour": "concrete", "wall": true},
+
+    {"name": "barts overhang under window", "box": [[8.96, -0.12, 2.98], [9.43, 0.0, 3.978]], "colour": "wall", "wall": true},
+    {"name": "barts overhang over window", "box": [[8.96, -0.12, 5.178], [9.43, 0.0, 5.64]], "colour": "wall", "wall": true},
+    {"name": "barts overhang east", "box": [[9.43, -0.12, 2.98], [10.40, 0.0, 5.64]], "colour": "wall", "wall": true},
+    {"name": "barts overhang side", "box": [[10.28, -4.4, 2.98], [10.40, 0.0, 5.64]], "colour": "wall", "wall": true},
+    {"name": "back floor band", "box": [[-0.12, 0.0, 2.96], [8.96, 0.03, 3.08]], "colour": "trim", "wall": true},
+    {"name": "back eave band", "box": [[-0.12, 0.0, 5.50], [10.40, 0.03, 5.64]], "colour": "trim", "wall": true},
+
+    {"name": "wing west return", "box": [[8.96, 0.0, 0.0], [9.08, 2.24, 2.98]], "colour": "wall", "wall": true},
+    {"name": "wing north west", "box": [[8.96, 2.12, 0.0], [9.38, 2.24, 2.98]], "colour": "wall", "wall": true},
+    {"name": "wing under half bath window", "box": [[9.38, 2.12, 0.0], [9.98, 2.24, 1.638]], "colour": "wall", "wall": true},
+    {"name": "wing over half bath window", "box": [[9.38, 2.12, 2.238], [9.98, 2.24, 2.98]], "colour": "wall", "wall": true},
+    {"name": "half bath frame left", "box": [[9.30, 2.24, 1.638], [9.38, 2.265, 2.238]], "colour": "trim"},
+    {"name": "half bath frame right", "box": [[9.98, 2.24, 1.638], [10.06, 2.265, 2.238]], "colour": "trim"},
+    {"name": "half bath frame top", "box": [[9.30, 2.24, 2.238], [10.06, 2.265, 2.318]], "colour": "trim"},
+    {"name": "half bath frame sill", "box": [[9.26, 2.24, 1.578], [10.10, 2.29, 1.638]], "colour": "trim"},
+
+    {"name": "wing between windows", "box": [[9.98, 2.12, 0.0], [11.87, 2.24, 2.98]], "colour": "wall", "wall": true},
+    {"name": "wing under rumpus window", "box": [[11.87, 2.12, 0.0], [13.57, 2.24, 1.138]], "colour": "wall", "wall": true},
+    {"name": "wing over rumpus window", "box": [[11.87, 2.12, 2.538], [13.57, 2.24, 2.98]], "colour": "wall", "wall": true},
+    {"name": "rumpus frame left", "box": [[11.79, 2.24, 1.138], [11.87, 2.265, 2.538]], "colour": "trim"},
+    {"name": "rumpus frame right", "box": [[13.57, 2.24, 1.138], [13.65, 2.265, 2.538]], "colour": "trim"},
+    {"name": "rumpus frame top", "box": [[11.79, 2.24, 2.538], [13.65, 2.265, 2.618]], "colour": "trim"},
+    {"name": "rumpus frame sill", "box": [[11.75, 2.24, 1.078], [13.69, 2.29, 1.138]], "colour": "trim"},
+    {"name": "wing north east", "box": [[13.57, 2.12, 0.0], [15.16, 2.24, 2.98]], "colour": "wall", "wall": true},
+    {"name": "wing east north of window", "box": [[15.04, 0.60, 0.0], [15.16, 2.12, 2.98]], "colour": "wall", "wall": true},
+
+    {"name": "fence west", "surface": "wood", "box": [[-0.08, 0.0, 0.0], [0.04, 10.6, 1.78]], "colour": "fence", "wall": true},
+    {"name": "fence west rail top", "surface": "wood", "box": [[0.04, 0.0, 1.54], [0.08, 10.6, 1.62]], "colour": "fence dark"},
+    {"name": "fence west rail low", "surface": "wood", "box": [[0.04, 0.0, 0.42], [0.08, 10.6, 0.50]], "colour": "fence dark"},
+    {"name": "fence north", "surface": "wood", "box": [[-0.08, 10.52, 0.0], [15.88, 10.64, 1.78]], "colour": "fence", "wall": true},
+    {"name": "fence north rail top", "surface": "wood", "box": [[0.04, 10.48, 1.54], [15.76, 10.52, 1.62]], "colour": "fence dark"},
+    {"name": "fence north rail low", "surface": "wood", "box": [[0.04, 10.48, 0.42], [15.76, 10.52, 0.50]], "colour": "fence dark"},
+    {"name": "fence east", "surface": "wood", "box": [[15.76, 2.12, 0.0], [15.88, 10.6, 1.78]], "colour": "fence", "wall": true},
+    {"name": "fence south east return", "surface": "wood", "box": [[15.16, 2.12, 0.0], [15.88, 2.24, 1.78]], "colour": "fence", "wall": true},
+    {"name": "hedge north west", "surface": "grass", "box": [[0.14, 9.85, 0.0], [5.8, 10.45, 0.72]], "colour": "hedge"},
+    {"name": "hedge north east", "surface": "grass", "box": [[8.6, 9.85, 0.0], [15.65, 10.45, 0.72]], "colour": "hedge"},
+
+    {"name": "flanders back house", "box": [[-9.4, -7.4, 0.0], [-2.5, 0.2, 5.4]], "colour": "flanders wall", "wall": true},
+    {"name": "flanders back fence", "box": [[-9.4, 10.52, 0.0], [-0.08, 10.64, 1.78]], "colour": "fence", "wall": true},
+
+    {"name": "oak tree root south", "surface": "wood", "box": [[11.05, 6.45, 0.0], [12.05, 7.85, 0.28]], "colour": "bark"},
+    {"name": "oak tree root east", "surface": "wood", "box": [[10.85, 6.65, 0.0], [12.25, 7.65, 0.24]], "colour": "bark"},
+    {"name": "oak tree trunk", "surface": "wood", "box": [[11.18, 6.72, 0.0], [11.92, 7.48, 2.45]], "colour": "bark", "wall": true},
+    {"name": "oak tree upper trunk", "surface": "wood", "box": [[11.30, 6.85, 2.45], [11.80, 7.35, 5.10]], "colour": "bark", "wall": true},
+    {"name": "oak bough west", "surface": "wood", "box": [[10.10, 6.92, 2.15], [11.30, 7.28, 2.42]], "colour": "bark", "wall": true},
+    {"name": "oak bough east", "surface": "wood", "box": [[11.80, 6.92, 2.15], [12.95, 7.28, 2.42]], "colour": "bark", "wall": true},
+    {"name": "oak bough south", "surface": "wood", "box": [[11.36, 5.85, 2.15], [11.74, 6.75, 2.42]], "colour": "bark", "wall": true},
+    {"name": "oak canopy main", "surface": "grass", "box": [[9.15, 5.05, 4.45], [13.95, 9.25, 6.35]], "colour": "leaf", "wall": true},
+    {"name": "oak canopy west lobe", "surface": "grass", "box": [[8.55, 5.75, 3.85], [10.45, 8.55, 5.45]], "colour": "leaf2", "wall": true},
+    {"name": "oak canopy east lobe", "surface": "grass", "box": [[12.65, 5.65, 3.85], [14.45, 8.55, 5.45]], "colour": "leaf2", "wall": true},
+    {"name": "oak canopy crown", "surface": "grass", "box": [[10.05, 5.85, 6.20], [13.05, 8.45, 7.25]], "colour": "leaf", "wall": true},
+
+    {"name": "treehouse ladder rail west", "surface": "wood", "box": [[11.24, 6.60, 0.0], [11.30, 6.68, 2.45]], "colour": "treehouse dark"},
+    {"name": "treehouse ladder rail east", "surface": "wood", "box": [[11.78, 6.60, 0.0], [11.84, 6.68, 2.45]], "colour": "treehouse dark"},
+    {"name": "treehouse rung 1", "surface": "wood", "box": [[11.30, 6.57, 0.30], [11.78, 6.62, 0.35]], "colour": "treehouse"},
+    {"name": "treehouse rung 2", "surface": "wood", "box": [[11.30, 6.57, 0.62], [11.78, 6.62, 0.67]], "colour": "treehouse"},
+    {"name": "treehouse rung 3", "surface": "wood", "box": [[11.30, 6.57, 0.94], [11.78, 6.62, 0.99]], "colour": "treehouse"},
+    {"name": "treehouse rung 4", "surface": "wood", "box": [[11.30, 6.57, 1.26], [11.78, 6.62, 1.31]], "colour": "treehouse"},
+    {"name": "treehouse rung 5", "surface": "wood", "box": [[11.30, 6.57, 1.58], [11.78, 6.62, 1.63]], "colour": "treehouse"},
+    {"name": "treehouse rung 6", "surface": "wood", "box": [[11.30, 6.57, 1.90], [11.78, 6.62, 1.95]], "colour": "treehouse"},
+    {"name": "treehouse rung 7", "surface": "wood", "box": [[11.30, 6.57, 2.22], [11.78, 6.62, 2.27]], "colour": "treehouse"},
+
+    {"name": "treehouse deck", "surface": "wood", "box": [[9.95, 5.55, 2.42], [13.15, 8.55, 2.54]], "colour": "treehouse dark", "wall": true},
+    {"name": "treehouse porch rail south west", "surface": "wood", "box": [[9.95, 5.55, 2.54], [11.15, 5.63, 3.22]], "colour": "treehouse", "wall": true},
+    {"name": "treehouse porch rail south east", "surface": "wood", "box": [[11.95, 5.55, 2.54], [13.15, 5.63, 3.22]], "colour": "treehouse", "wall": true},
+    {"name": "treehouse wall south west", "surface": "wood", "box": [[10.45, 6.18, 2.54], [11.22, 6.28, 4.18]], "colour": "treehouse", "wall": true},
+    {"name": "treehouse wall south east", "surface": "wood", "box": [[11.88, 6.18, 2.54], [12.65, 6.28, 4.18]], "colour": "treehouse", "wall": true},
+    {"name": "treehouse door lintel", "surface": "wood", "box": [[11.22, 6.18, 3.78], [11.88, 6.28, 4.18]], "colour": "treehouse", "wall": true},
+    {"name": "treehouse sign board", "surface": "wood", "box": [[11.16, 6.12, 3.84], [11.94, 6.18, 4.08]], "colour": "doghouse wall", "wall": true},
+    {"name": "treehouse wall west low", "surface": "wood", "box": [[10.45, 6.28, 2.54], [10.55, 8.12, 3.25]], "colour": "treehouse", "wall": true},
+    {"name": "treehouse wall west high", "surface": "wood", "box": [[10.45, 6.28, 3.85], [10.55, 8.12, 4.18]], "colour": "treehouse", "wall": true},
+    {"name": "treehouse wall east low", "surface": "wood", "box": [[12.55, 6.28, 2.54], [12.65, 8.12, 3.25]], "colour": "treehouse", "wall": true},
+    {"name": "treehouse wall east high", "surface": "wood", "box": [[12.55, 6.28, 3.85], [12.65, 8.12, 4.18]], "colour": "treehouse", "wall": true},
+    {"name": "treehouse wall north", "surface": "wood", "box": [[10.45, 8.02, 2.54], [12.65, 8.12, 4.18]], "colour": "treehouse", "wall": true},
+
+    {"name": "hammock tree south trunk", "surface": "wood", "box": [[1.32, 3.95, 0.0], [1.68, 4.31, 2.55]], "colour": "bark"},
+    {"name": "hammock tree south canopy", "surface": "grass", "box": [[0.55, 3.20, 2.40], [2.55, 5.10, 4.10]], "colour": "leaf", "wall": true},
+    {"name": "hammock tree north trunk", "surface": "wood", "box": [[1.32, 7.65, 0.0], [1.68, 8.01, 2.55]], "colour": "bark"},
+    {"name": "hammock tree north canopy", "surface": "grass", "box": [[0.55, 6.90, 2.40], [2.55, 8.80, 4.10]], "colour": "leaf2", "wall": true},
+
+    {"name": "doghouse floor", "surface": "wood", "box": [[9.26, 3.12, 0.0], [10.10, 4.08, 0.05]], "colour": "treehouse dark"},
+    {"name": "doghouse wall west", "surface": "wood", "box": [[9.26, 3.12, 0.05], [9.34, 4.08, 0.72]], "colour": "doghouse wall"},
+    {"name": "doghouse wall east", "surface": "wood", "box": [[10.02, 3.12, 0.05], [10.10, 4.08, 0.72]], "colour": "doghouse wall"},
+    {"name": "doghouse wall south", "surface": "wood", "box": [[9.34, 3.12, 0.05], [10.02, 3.20, 0.72]], "colour": "doghouse wall"},
+    {"name": "doghouse front west", "surface": "wood", "box": [[9.34, 4.00, 0.05], [9.52, 4.08, 0.72]], "colour": "doghouse wall"},
+    {"name": "doghouse front east", "surface": "wood", "box": [[9.84, 4.00, 0.05], [10.02, 4.08, 0.72]], "colour": "doghouse wall"},
+    {"name": "doghouse front lintel", "surface": "wood", "box": [[9.52, 4.00, 0.54], [9.84, 4.08, 0.72]], "colour": "doghouse wall"},
+    {"name": "doghouse interior dark", "surface": "wood", "box": [[9.36, 3.22, 0.05], [10.00, 3.98, 0.68]], "colour": "dark"},
+    {"name": "doghouse name plaque", "surface": "wood", "box": [[9.48, 4.08, 0.58], [9.88, 4.105, 0.69]], "colour": "fence"},
+
+    {"name": "sandbox frame south", "surface": "wood", "box": [[4.30, 5.60, 0.0], [6.10, 5.72, 0.22]], "colour": "wood"},
+    {"name": "sandbox frame north", "surface": "wood", "box": [[4.30, 7.28, 0.0], [6.10, 7.40, 0.22]], "colour": "wood"},
+    {"name": "sandbox frame west", "surface": "wood", "box": [[4.30, 5.72, 0.0], [4.42, 7.28, 0.22]], "colour": "wood"},
+    {"name": "sandbox frame east", "surface": "wood", "box": [[5.98, 5.72, 0.0], [6.10, 7.28, 0.22]], "colour": "wood"},
+    {"name": "sandbox sand", "surface": "grass", "box": [[4.42, 5.72, 0.0], [5.98, 7.28, 0.15]], "colour": "sand", "wall": true},
+    {"name": "sandbox seat sw", "surface": "wood", "box": [[4.30, 5.60, 0.22], [4.66, 5.96, 0.25]], "colour": "fence"},
+    {"name": "sandbox seat ne", "surface": "wood", "box": [[5.74, 7.04, 0.22], [6.10, 7.40, 0.25]], "colour": "fence"},
+
+    {"name": "pet grave snowball 1", "surface": "concrete", "box": [[0.45, 9.15, 0.0], [0.75, 9.25, 0.42]], "colour": "stone"},
+    {"name": "pet grave snowball 2", "surface": "concrete", "box": [[1.05, 9.15, 0.0], [1.35, 9.25, 0.38]], "colour": "stone"},
+    {"name": "pet grave goldfish", "surface": "concrete", "box": [[1.62, 9.15, 0.0], [1.86, 9.23, 0.30]], "colour": "stone"},
+
+    {"name": "clothesline post south", "surface": "metal", "box": [[14.35, 4.15, 0.0], [14.43, 4.23, 1.95]], "colour": "metal"},
+    {"name": "clothesline bar south", "surface": "metal", "box": [[13.85, 4.16, 1.92], [14.93, 4.22, 1.98]], "colour": "metal"},
+    {"name": "clothesline post north", "surface": "metal", "box": [[14.35, 8.15, 0.0], [14.43, 8.23, 1.95]], "colour": "metal"},
+    {"name": "clothesline bar north", "surface": "metal", "box": [[13.85, 8.16, 1.92], [14.93, 8.22, 1.98]], "colour": "metal"},
+    {"name": "clothesline wire 1", "surface": "metal", "box": [[13.98, 4.22, 1.94], [14.00, 8.16, 1.96]], "colour": "rope"},
+    {"name": "clothesline wire 2", "surface": "metal", "box": [[14.38, 4.22, 1.94], [14.40, 8.16, 1.96]], "colour": "rope"},
+    {"name": "clothesline wire 3", "surface": "metal", "box": [[14.78, 4.22, 1.94], [14.80, 8.16, 1.96]], "colour": "rope"},
+
+    {"name": "patio side table top", "surface": "wood", "box": [[7.35, 1.72, 0.62], [8.15, 2.32, 0.66]], "colour": "fence"},
+    {"name": "patio side table leg 1", "surface": "wood", "box": [[7.38, 1.75, 0.012], [7.44, 1.81, 0.62]], "colour": "wood"},
+    {"name": "patio side table leg 2", "surface": "wood", "box": [[8.06, 1.75, 0.012], [8.12, 1.81, 0.62]], "colour": "wood"},
+    {"name": "patio side table leg 3", "surface": "wood", "box": [[7.38, 2.23, 0.012], [7.44, 2.29, 0.62]], "colour": "wood"},
+    {"name": "patio side table leg 4", "surface": "wood", "box": [[8.06, 2.23, 0.012], [8.12, 2.29, 0.62]], "colour": "wood"}
+  ],
+  "props": [
+    {"name": "barbecue", "tag": "grabbable", "material": "metal", "mass": 14.0, "behaviour": "barbecue",
+     "note": "Homer's crimson kettle charcoal barbecue grill (models/barbecue.glb, CC0) out on the back patio beneath the open sky dome: physically hollow bowl with sculpted charcoal briquettes and loose domed lid hooked on the back rim. Squirt lighter fluid on the coals and light it (or soak it for Homer's Treehouse of Horror I mushroom-cloud fireball), and douse the burning coals with water!",
+     "source": {"model": "barbecue"}, "fit": {"z": 0.92}, "at": {"x": 6.60, "y": 2.00, "z": {"bottom": 0.012}},
+     "split": [
+       {"name": "barbecue lid", "pieces": "whole", "loose": true, "material": "metal", "mass": 2.2, "box": [[6.20, 1.44, 0.16], [7.00, 1.778, 0.95]]}
+     ]},
+
+    {"name": "patio lighter fluid", "tag": "grabbable", "material": "plastic", "mass": 0.55, "has_place": true, "behaviour": "lighter_fluid",
+     "note": "A squeezable yellow bottle of charcoal lighter fluid (models/lighter_fluid.glb, CC0) on the patio table beside Homer's barbecue.",
+     "source": {"model": "lighter_fluid"}, "fit": {"z": 0.215}, "at": {"x": 7.58, "y": 1.98, "z": {"bottom": 0.662}}},
+
+    {"name": "patio lighter", "tag": "grabbable", "material": "plastic", "mass": 0.14, "has_place": true, "behaviour": "grill_lighter",
+     "note": "A red piezo BBQ clicker lighter (models/grill_lighter.glb, CC0) on the patio table beside the lighter fluid.",
+     "source": {"model": "grill_lighter"}, "fit": {"x": 0.24}, "rot": 90, "at": {"x": 7.88, "y": 2.02, "z": {"bottom": 0.662}}},
+
+    {"name": "patio tap", "material": "metal", "tag": "opens", "behaviour": "tap",
+     "note": "An exterior brass backyard hose bib mounted on the house wall under the kitchen sink: turn the wheel handle to run water into the garden bucket, dog bowl, or across the patio slab.",
+     "tap": {"spout": [7.40, 0.18, 0.68]},
+     "source": {"model": "round_plate"}, "colour": "#B8943C", "fit": {"x": 0.09, "y": 0.02, "z": 0.09}, "at": {"x": 7.40, "y": 0.01, "z": {"centre": 0.72}},
+     "add": [
+       {"name": "patio tap pipe", "surface": "metal", "shape": "round", "axis": [0, 1, 0], "box": [[7.382, 0.01, 0.702], [7.418, 0.16, 0.754]], "colour": "#B8943C"},
+       {"name": "patio tap spout", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[7.384, 0.145, 0.675], [7.416, 0.177, 0.720]], "colour": "#B8943C"},
+       {"name": "moving tap patio", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[7.365, 0.105, 0.752], [7.435, 0.175, 0.772]], "colour": "#D9443F",
+        "knob": {"axis": [0, 0, -1], "turns": [0, 120]}}
+     ]},
+
+    {"name": "yard bucket", "tag": "grabbable", "material": "metal", "mass": 0.9, "vessel": {},
+     "note": "A deep stainless water pot / pail sitting under the backyard patio tap: fill it with water and pour it onto Homer's barbecue coals to douse the fire in a cloud of steam.",
+     "source": {"model": "saucepan"}, "fit": {"z": 0.16}, "at": {"x": 7.40, "y": 0.26, "z": {"bottom": 0.012}}},
+
+    {"name": "hammock", "material": "cloth", "tag": "fixed", "behaviour": "hammock",
+     "note": "Homer's backyard canvas hammock strung between two shade trees along Ned Flanders' west fence: pat or grab the sling to lounge in it looking across the yard at Bart's treehouse.",
+     "source": {"model": "wall_box"}, "colour": "#EDE4CE", "fit": {"x": 0.86, "y": 2.10, "z": 0.06}, "at": {"x": 1.50, "y": 5.98, "z": {"bottom": 0.68}},
+     "add": [
+       {"name": "hammock spreader south", "surface": "wood", "shape": "round", "axis": [1, 0, 0], "box": [[1.04, 4.88, 0.71], [1.96, 4.94, 0.77]], "colour": "#8A5A2B"},
+       {"name": "hammock spreader north", "surface": "wood", "shape": "round", "axis": [1, 0, 0], "box": [[1.04, 7.02, 0.71], [1.96, 7.08, 0.77]], "colour": "#8A5A2B"},
+       {"name": "hammock rope south", "surface": "cloth", "shape": "round", "axis": [0, 1, 0], "box": [[1.47, 4.28, 0.72], [1.53, 4.90, 0.78]], "colour": "#E6DEC8"},
+       {"name": "hammock rope north", "surface": "cloth", "shape": "round", "axis": [0, 1, 0], "box": [[1.47, 7.06, 0.72], [1.53, 7.68, 0.78]], "colour": "#E6DEC8"},
+       {"name": "hammock pillow", "surface": "cloth", "shape": "box", "box": [[1.24, 6.58, 0.74], [1.76, 6.92, 0.84]], "colour": "#6FB8EA"}
+     ]},
+
+    {"name": "cellar bulkhead", "material": "metal", "tag": "opens",
+     "note": "The classic slanted painted-steel exterior basement cellar bulkhead doors against the back-west foundation of the house, with two hinged leaves that swing open.",
+     "source": {"model": "wall_box"}, "colour": "#6B787E", "fit": {"x": 1.24, "y": 0.08, "z": 0.44}, "at": {"x": 1.35, "y": 0.05},
+     "add": [
+       {"name": "cellar curb west", "surface": "concrete", "shape": "box", "box": [[0.73, 0.095, 0.0], [0.83, 1.48, 0.24]], "colour": "#A6A298"},
+       {"name": "cellar curb east", "surface": "concrete", "shape": "box", "box": [[1.87, 0.095, 0.0], [1.97, 1.48, 0.24]], "colour": "#A6A298"},
+       {"name": "cellar curb north", "surface": "concrete", "shape": "box", "box": [[0.83, 1.38, 0.0], [1.87, 1.48, 0.24]], "colour": "#A6A298"},
+       {"name": "cellar dark well", "surface": "concrete", "shape": "box", "box": [[0.83, 0.095, 0.0], [1.87, 1.38, 0.04]], "colour": "#1E1A1C"},
+       {"name": "moving cellar door west", "surface": "metal", "shape": "box", "box": [[0.76, 0.095, 0.24], [1.346, 1.45, 0.275]], "colour": "#6B787E",
+        "hinge": {"line": [[0.76, 1.45, 0.24], [0.76, 0.095, 0.24]], "max": 105}},
+       {"name": "cellar handle west", "surface": "metal", "shape": "box", "box": [[1.25, 0.68, 0.275], [1.29, 0.86, 0.315]], "colour": "#465056", "on": "moving cellar door west"},
+       {"name": "moving cellar door east", "surface": "metal", "shape": "box", "box": [[1.354, 0.095, 0.24], [1.94, 1.45, 0.275]], "colour": "#6B787E",
+        "hinge": {"line": [[1.94, 0.095, 0.24], [1.94, 1.45, 0.24]], "max": 105}},
+       {"name": "cellar handle east", "surface": "metal", "shape": "box", "box": [[1.41, 0.68, 0.275], [1.45, 0.86, 0.315]], "colour": "#465056", "on": "moving cellar door east"}
+     ]},
+
+    {"name": "dog bowl", "tag": "grabbable", "material": "plastic", "colour": "#E0453A", "vessel": {},
+     "note": "Santa's Little Helper's red water bowl outside his doghouse: fills with water at the patio tap.",
+     "source": {"model": "bowl"}, "fit": {"x": 0.21}, "at": {"x": 9.15, "y": 4.30}},
+
+    {"name": "chew bone", "tag": "grabbable", "material": "plastic", "mass": 0.18,
+     "note": "Santa's Little Helper's white rubber chew bone lying on the grass in front of his doghouse.",
+     "source": {"model": "wood_pole"}, "colour": "#F4F1E6", "fit": {"x": 0.032, "y": 0.19, "z": 0.032}, "at": {"x": 9.65, "y": 4.42, "z": {"bottom": 0.0}},
+     "add": [
+       {"name": "chew bone end 1", "shape": "ball", "box": [[9.615, 4.31, 0.0], [9.685, 4.365, 0.048]], "colour": "#F4F1E6"},
+       {"name": "chew bone end 2", "shape": "ball", "box": [[9.615, 4.475, 0.0], [9.685, 4.53, 0.048]], "colour": "#F4F1E6"}
+     ]},
+
+    {"name": "sand bucket", "tag": "grabbable", "material": "plastic", "colour": "#FED90F", "vessel": {},
+     "note": "Maggie's bright yellow plastic sand pail resting in the wooden sandbox.",
+     "source": {"model": "mug"}, "fit": {"z": 0.14}, "at": {"x": 5.25, "y": 6.45, "z": {"bottom": 0.152}}}
+  ],
+  "cameras": [
+    {"name": "1-patio-and-barbecue", "eye": [3.5, 4.8, 1.6], "look": [6.4, 1.4, 1.2]},
+    {"name": "2-barts-treehouse", "eye": [6.4, 3.2, 1.6], "look": [11.6, 7.1, 3.2]},
+    {"name": "3-hammock-and-sandbox", "eye": [6.2, 3.4, 1.6], "look": [1.8, 6.2, 1.1]},
+    {"name": "4-house-back-facade", "eye": [7.5, 9.2, 1.7], "look": [5.5, 0.4, 2.6]},
+    {"name": "5-doghouse-and-rumpus-wing", "eye": [7.2, 6.2, 1.6], "look": [11.8, 2.6, 1.2]},
+    {"name": "6-cellar-doors-and-patio-door", "eye": [3.2, 3.8, 1.6], "look": [2.2, 0.3, 0.9]}
+  ],
+  "checks": {
+    "ceiling": [5.5, 5.8],
+    "sizes": {
+      "barbecue": {"z": [0.78, 1.05]},
+      "hammock": {"y": [1.9, 2.3]}
+    },
+    "tops": {
+      "patio landing": [0.32, 0.36]
+    }
+  }
+}

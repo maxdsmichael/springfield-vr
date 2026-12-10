@@ -86,6 +86,8 @@ func _build_bodywork() -> void:
 			mirror_shape.shape = housing
 			door.body.add_child(mirror_shape)
 			mirror_shape.global_position = prop.to_global(Vector3(side * 0.965, 0.90, -0.68))
+	for panel_mi: MeshInstance3D in panels:
+		_split_car_window_glass(panel_mi)
 	add_child(wash)
 	wash.setup(prop, panels)
 	for door in doors:
@@ -125,6 +127,100 @@ func _driver_door_open() -> bool:
 		if door.part.name == &"moving car door front left":
 			return door.angle() > deg_to_rad(20.0)
 	return true
+
+
+# Separates Marge's station wagon window polygons (palette swatch [0.352, 0.398] on the body and all
+# four doors) into a dedicated see-through washable glass surface while keeping the closed manifold
+# triangle soup intact for physics & `_inside()`, and strips opaque black `Ink` hulls off the glass!
+func _split_car_window_glass(mi: MeshInstance3D) -> void:
+	if mi == null or not (mi.mesh is ArrayMesh):
+		return
+	var am := mi.mesh as ArrayMesh
+	var new_mesh := ArrayMesh.new()
+	var new_overrides: Array[Material] = []
+	var glass_indices: Array[int] = []
+	var ink_st := SurfaceTool.new()
+	ink_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var has_ink_tris := false
+	var any_glass := false
+
+	for s in am.get_surface_count():
+		var arr := am.surface_get_arrays(s)
+		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var norms: PackedVector3Array = arr[Mesh.ARRAY_NORMAL] if arr[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+		var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] if arr[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if idx.is_empty():
+			idx.resize(verts.size())
+			for k in verts.size():
+				idx[k] = k
+		var body_tris: Array[int] = []
+		var glass_tris: Array[int] = []
+		var tri_n := idx.size() / 3
+		for t in tri_n:
+			var is_glass := false
+			if uvs.size() == verts.size():
+				var avg_uv := (uvs[idx[t * 3]] + uvs[idx[t * 3 + 1]] + uvs[idx[t * 3 + 2]]) / 3.0
+				if absf(avg_uv.x - 0.352) < 0.022 and (absf(avg_uv.y - 0.398) < 0.022 or absf(avg_uv.y - (1.0 - 0.398)) < 0.022):
+					is_glass = true
+			if is_glass:
+				glass_tris.append(t)
+				any_glass = true
+			else:
+				body_tris.append(t)
+		var base_mat := am.surface_get_material(s)
+		var ov_mat := mi.get_surface_override_material(s)
+		if not body_tris.is_empty():
+			var bst := SurfaceTool.new()
+			bst.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for t in body_tris:
+				for k in 3:
+					var vi := idx[t * 3 + k]
+					if norms.size() == verts.size():
+						bst.set_normal(norms[vi])
+						ink_st.set_normal(norms[vi])
+					if uvs.size() == verts.size():
+						bst.set_uv(uvs[vi])
+					bst.add_vertex(verts[vi])
+					ink_st.add_vertex(verts[vi])
+					has_ink_tris = true
+			new_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, bst.commit_to_arrays())
+			new_mesh.surface_set_name(new_mesh.get_surface_count() - 1, am.surface_get_name(s))
+			if base_mat != null:
+				new_mesh.surface_set_material(new_mesh.get_surface_count() - 1, base_mat)
+			new_overrides.append(ov_mat)
+		if not glass_tris.is_empty():
+			var gst := SurfaceTool.new()
+			gst.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for t in glass_tris:
+				for k in 3:
+					var vi := idx[t * 3 + k]
+					if norms.size() == verts.size():
+						gst.set_normal(norms[vi])
+					if uvs.size() == verts.size():
+						gst.set_uv(uvs[vi])
+					gst.add_vertex(verts[vi])
+			var gmat := StandardMaterial3D.new()
+			gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			gmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			gmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+			gmat.albedo_color = Color(0.70, 0.90, 0.94, 0.22)
+			new_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, gst.commit_to_arrays())
+			var g_idx := new_mesh.get_surface_count() - 1
+			new_mesh.surface_set_name(g_idx, "car_glass")
+			new_mesh.surface_set_material(g_idx, gmat)
+			new_overrides.append(gmat)
+			glass_indices.append(g_idx)
+
+	if not any_glass:
+		return
+	mi.mesh = new_mesh
+	mi.set_meta("glass_surfaces", glass_indices)
+	for s in new_overrides.size():
+		mi.set_surface_override_material(s, new_overrides[s])
+	for child in mi.get_children():
+		if child is MeshInstance3D and child.material_override == app.house.ink_material:
+			(child as MeshInstance3D).mesh = ink_st.commit() if has_ink_tris else ArrayMesh.new()
 
 
 func _build_controls() -> void:
@@ -283,3 +379,5 @@ func tidy() -> void:
 	if headlights_on:
 		headlights_on = false
 		_apply_lights()
+	if wash != null:
+		wash.reset()

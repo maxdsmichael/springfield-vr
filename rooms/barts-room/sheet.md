@@ -62,7 +62,7 @@ The game's toy car (a flat cut-out) and football (half a ball) were left out. It
 - **Skateboard** (`behaviours/skateboard.gd`). Pick it up and carry it like anything. Set it down moving, or let go of it low as your hand swings along its length, and it rolls on along its length, rumbling, slowing gently until it stops or hits something. Its wheels grip sideways, so pushed across it barely moves. Upside down or on its edge it is a plank of wood and slides to a stop. It does nothing while it lies still. The wheels don't visibly spin.
 - **Desk lamp.** Press the red button on its base: the shade glows. Press again: off. It doesn't light the room.
 - **Bat.** Grabbable, leaning in the corner.
-- **Closet.** Its door swings, as before.
+- **Closet.** Its door swings up to 95 degrees onto a hollow shelved closet interior (`"shelves": 1`).
 
 The room test is `godot/tests/rooms/barts-room.gd`: it pulls the drawers and takes the comic, lifts and drops the lid, pushes it open, knocks it shut, takes out each toy, carries, drops, swings and lets go of, rolls, pushes and flips the skateboard, takes the bat, switches the lamp and opens the closet, then tidies the room and checks it all went home.
 

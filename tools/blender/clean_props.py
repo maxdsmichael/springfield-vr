@@ -1271,9 +1271,27 @@ def _build_parent_body(room_name: str, prop: dict, size: Vector, origin: Vector,
         return _mesh_from_bmesh(name, b, mats)
 
     if low == 'microwave':
-        # Open on -X (where `moving microwave door` sits) with control column on south side
-        _add_hollow_box(b, (-hx + 0.03, -hy, 0.0), (hx, hy, sz), '-x', 0.022, 0)
-        _add_box(b, (-hx, -hy, 0.0), (-hx + 0.04, -hy + 0.10, sz), 3)
+        # Sealed outer appliance shell (front at x_room = 4.030 -> x_local = -0.090) with 4 feet, dark right-hand
+        # control column (y_room = 2.65..2.756), and a flush front bezel framing the cavity (y_room = 2.8042..3.018, z_room = 0.9635..1.1318).
+        xf = -0.090
+        cy0, cy1 = 2.8042 - origin.y, 3.018 - origin.y
+        cz0, cz1 = 0.9635 - origin.z, 1.1318 - origin.z
+        for fx_s in (-0.065, hx - 0.03):
+            for fy_s in (-hy + 0.03, hy - 0.05):
+                _add_box(b, (fx_s - 0.015, fy_s - 0.015, 0.0), (fx_s + 0.015, fy_s + 0.015, 0.025), 3)
+        # Outer aqua casing walls kept clear of the 5 enamel `add` cavity boxes (`x = 4.033..4.234`):
+        _add_box(b, (xf, -hy, 1.1415 - origin.z), (hx, hy, sz), 0)
+        _add_box(b, (xf, -hy, 0.025), (hx, hy, 0.9475 - origin.z), 0)
+        _add_box(b, (4.2345 - origin.x, -hy, 0.9475 - origin.z), (hx, hy, 1.1415 - origin.z), 0)
+        _add_box(b, (xf, 3.0325 - origin.y, 0.9475 - origin.z), (4.2345 - origin.x, hy, 1.1415 - origin.z), 0)
+        _add_box(b, (xf, -hy, 0.9475 - origin.z), (4.2345 - origin.x, 2.6675 - origin.y, 1.1415 - origin.z), 0)
+        # Front bezel plate (`x_room = 4.030..4.0325`) bridging outer aqua shell to the 5 enamel cavity walls:
+        _add_box(b, (xf, -hy, cz1), (xf + 0.0025, hy, 1.1415 - origin.z), 0)
+        _add_box(b, (xf, -hy, 0.9475 - origin.z), (xf + 0.0025, hy, cz0), 0)
+        _add_box(b, (xf, cy1, cz0), (xf + 0.0025, 3.0325 - origin.y, cz1), 0)
+        _add_box(b, (xf, 2.6675 - origin.y, cz0), (xf + 0.0025, cy0, cz1), 0)
+        # Recessed dark control panel faceplate on the south-right front column:
+        _add_box(b, (xf - 0.0005, -hy + 0.012, 0.032), (xf + 0.002, 2.754 - origin.y, sz - 0.014), 3)
         return _mesh_from_bmesh(name, b, mats)
 
     if low == 'coffee maker':
@@ -1587,6 +1605,10 @@ def _build_split_mesh(prop: dict, piece: dict, origin: Vector, prop_size: Vector
         flat_material('part ' + pname, col),
         flat_material('part2 ' + pname, PALETTE['wood_light']),
     ]
+    cap_slot = None
+    if 'cap' in piece:
+        cap_slot = len(mats)
+        mats.append(flat_material('cap ' + pname, piece['cap']))
 
     # Special swatch-only splits without a `box`
     if low == 'tv screen':
@@ -1679,15 +1701,52 @@ def _build_split_mesh(prop: dict, piece: dict, origin: Vector, prop_size: Vector
     if low == 'moving microwave door' and unique_boxes:
         lo_r, hi_r = Vector(unique_boxes[0][0]) - origin, Vector(unique_boxes[0][1]) - origin
         # 4-sided microwave door frame around the glass window opening + vertical pull handle on south side
-        wy0, wy1 = 2.8425 - origin.y, 2.9745 - origin.y
-        wz0, wz1 = 0.9745 - origin.z, 1.1205 - origin.z
-        fx0, fx1 = lo_r.x + 0.014, hi_r.x
-        _add_box(b, (fx0, lo_r.y, lo_r.z), (fx1, hi_r.y, wz0), 0)
-        _add_box(b, (fx0, lo_r.y, wz1), (fx1, hi_r.y, hi_r.z), 0)
-        _add_box(b, (fx0, lo_r.y, wz0), (fx1, wy0, wz1), 0)
-        _add_box(b, (fx0, wy1, wz0), (fx1, hi_r.y, wz1), 0)
+        wy0, wy1 = 2.807 - origin.y, 3.015 - origin.y
+        wz0, wz1 = 0.9662 - origin.z, 1.1287 - origin.z
+        fx0, fx1 = lo_r.x + 0.016, hi_r.x
+        back_m = cap_slot if cap_slot is not None else 0
+        for box_a, box_b in (
+            ((fx0, lo_r.y, lo_r.z), (fx1 - 0.002, hi_r.y, wz0)),
+            ((fx0, lo_r.y, wz1), (fx1 - 0.002, hi_r.y, hi_r.z)),
+            ((fx0, lo_r.y, wz0), (fx1 - 0.002, wy0, wz1)),
+            ((fx0, wy1, wz0), (fx1 - 0.002, hi_r.y, wz1)),
+        ):
+            _add_box(b, box_a, box_b, 0)
+        for box_a, box_b in (
+            ((fx1 - 0.002, lo_r.y, lo_r.z), (fx1, hi_r.y, wz0)),
+            ((fx1 - 0.002, lo_r.y, wz1), (fx1, hi_r.y, hi_r.z)),
+            ((fx1 - 0.002, lo_r.y, wz0), (fx1, wy0, wz1)),
+            ((fx1 - 0.002, wy1, wz0), (fx1, hi_r.y, wz1)),
+        ):
+            _add_box(b, box_a, box_b, back_m)
         # Pull handle bar on the front-south bezel
-        _add_box(b, (lo_r.x, lo_r.y + 0.018, lo_r.z + 0.025), (fx0, lo_r.y + 0.044, hi_r.z - 0.025), 1)
+        _add_box(b, (lo_r.x, lo_r.y + 0.018, lo_r.z + 0.028), (fx0, lo_r.y + 0.038, hi_r.z - 0.028), 1)
+        return _mesh_from_bmesh(pname, b, mats)
+
+    if low in ('moving hutch door west', 'moving hutch door east') and unique_boxes:
+        lo_r, hi_r = Vector(unique_boxes[0][0]) - origin, Vector(unique_boxes[0][1]) - origin
+        wx0 = lo_r.x + 0.064
+        wx1 = hi_r.x - 0.064
+        wz0 = lo_r.z + 0.062
+        wz1 = hi_r.z - 0.062
+        fy0, fy1 = lo_r.y + 0.022, hi_r.y
+        back_m = cap_slot if cap_slot is not None else 0
+        for box_a, box_b in (
+            ((lo_r.x, fy0, lo_r.z), (hi_r.x, fy1 - 0.003, wz0)),
+            ((lo_r.x, fy0, wz1), (hi_r.x, fy1 - 0.003, hi_r.z)),
+            ((lo_r.x, fy0, wz0), (wx0, fy1 - 0.003, wz1)),
+            ((wx1, fy0, wz0), (hi_r.x, fy1 - 0.003, wz1)),
+        ):
+            _add_box(b, box_a, box_b, 0)
+        for box_a, box_b in (
+            ((lo_r.x, fy1 - 0.003, lo_r.z), (hi_r.x, fy1, wz0)),
+            ((lo_r.x, fy1 - 0.003, wz1), (hi_r.x, fy1, hi_r.z)),
+            ((lo_r.x, fy1 - 0.003, wz0), (wx0, fy1, wz1)),
+            ((wx1, fy1 - 0.003, wz0), (hi_r.x, fy1, wz1)),
+        ):
+            _add_box(b, box_a, box_b, back_m)
+        kx = hi_r.x - 0.032 if 'west' in low else lo_r.x + 0.032
+        _add_box(b, (kx - 0.015, lo_r.y, (lo_r.z + hi_r.z) * 0.5 - 0.018), (kx + 0.015, fy0, (lo_r.z + hi_r.z) * 0.5 + 0.018), 1)
         return _mesh_from_bmesh(pname, b, mats)
 
     if low == 'barbecue lid' and unique_boxes:
@@ -1750,6 +1809,14 @@ def _build_split_mesh(prop: dict, piece: dict, origin: Vector, prop_size: Vector
                 f.material_index = 0
         else:
             _add_box(b, lo_r, hi_r, idx_b % 2)
+
+    if cap_slot is not None and unique_boxes and 'door' in low:
+        lo_r, hi_r = Vector(unique_boxes[0][0]) - origin, Vector(unique_boxes[0][1]) - origin
+        span = hi_r - lo_r
+        if span.x <= min(span.y, span.z):
+            _add_box(b, (hi_r.x - 0.002, lo_r.y + 0.002, lo_r.z + 0.002), (hi_r.x + 0.001, hi_r.y - 0.002, hi_r.z - 0.002), cap_slot)
+        elif span.y <= min(span.x, span.z):
+            _add_box(b, (lo_r.x + 0.002, hi_r.y - 0.002, lo_r.z + 0.002), (hi_r.x - 0.002, hi_r.y + 0.001, hi_r.z - 0.002), cap_slot)
 
     return _mesh_from_bmesh(pname, b, mats)
 

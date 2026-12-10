@@ -56,7 +56,7 @@ None.
 - The jackets are still flat sheets in outline: the cloth part now draws a coat on them (`"look": "coat"`, a small shared change), but their edges are straight, with no shoulders or sleeves standing out. Whose jackets they are (Homer's brown, Marge's green, Bart's red) is a guess.
 - The three jackets are soft bodies, simulated every physics frame, as all cloth is. On the PC, taking their soft bodies out changed the physics time by less than the noise (about 0.4 ms a frame either way, so well under 0.05 ms each). Not yet measured on the Quest.
 - The clay shots are drawn by Blender's line finder, which sometimes draws the east wall's hidden bottom edge through the side of the stairs (a stray line or two dashes on the wall under the stairs). It isn't in the app, whose lines are baked from the meshes. The second camera stands 5 cm further east, where it doesn't happen.
-- The closet door (house-shell) opens to 110 degrees about its west edge, which swings its free edge into the west wall past about 100 degrees. A cupboard door's swing is fixed at 110 in the build; a closet in a corner may want less.
+- The closet door opens up to 95 degrees about its west edge onto a hollow coat-closet interior (`"shelves": 0`), stopping cleanly before meeting the west wall or its skirting.
 - The game's hall also has an orange sideboard with blue doors, a grandfather clock, a potted plant and a green rug on an orange floor. None of them fits beside the closet door's swing, and the bullets didn't ask for them. The floor stays the house's teal carpet; the game's is orange.
 - The front door has no window. On the show it has a small one near the top.
 

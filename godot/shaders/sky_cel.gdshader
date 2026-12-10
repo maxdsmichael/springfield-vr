@@ -9,6 +9,8 @@ uniform float hour = 13.2;                                             // 0..24 
 uniform sampler2D clouds_tex : source_color, hint_default_black;       // front-porch sky.png on domes
 uniform float has_clouds_tex = 0.0;
 uniform vec3 sky_flash = vec3(0.0);                                    // additive fireball flash colour
+uniform float is_window_backdrop = 0.0;                                // 1.0 on standalone indoor window sky cards -> projects ray to 42 m infinity!
+uniform vec3 sky_out = vec3(0.0, 0.0, -1.0);
 
 varying vec3 world_pos;
 
@@ -38,7 +40,10 @@ void vertex() {
 
 void fragment() {
 	vec3 cam = INV_VIEW_MATRIX[3].xyz;
-	vec3 dir = normalize(world_pos - cam);
+	// Project standalone indoor window sky panels onto a distant 42 m virtual sky horizon so the skybox
+	// sits far away in the sky with natural VR stereo depth & parallax instead of looking flat on the glass:
+	vec3 sample_pos = world_pos + sky_out * (42.0 * is_window_backdrop);
+	vec3 dir = normalize(sample_pos - cam);
 	float elev = clamp(dir.y, -0.15, 1.0);
 	float up_t = clamp(elev, 0.0, 1.0);
 

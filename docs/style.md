@@ -63,7 +63,7 @@ Sampled from a season 1 to 5 frame of the room (the punching bag in front of the
 |---|---|---|
 | Walls | `#B9B6C8` | plain pale grey with a little lavender, after the game's garage; no pink here |
 | Skirting | `#9C99AD` | a darker step of the wall colour |
-| Concrete floor | `#A9A69C` and `#A19E94` | two greys a step apart in 1.4 m squares, so it reads as poured slabs |
+| Concrete floor | `#B2AEA4` | monolithic poured concrete slab with `#7E7B73` saw-cut control joints and `#98948B` doorway threshold apron (no chequered grid) |
 | Ceiling | `#CFCDD8` | a lighter step of the wall colour |
 | Big door | `#EAE3CF` | off-white sections, ribs `#D3CAB1`; tracks and opener rail `#7E848A`, opener `#5A6066` |
 | Steel shelves, boxes | `#8E9499`, `#C49A62` | grey steel, cardboard |

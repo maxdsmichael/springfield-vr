@@ -116,7 +116,7 @@ func _prewarm_shaders() -> void:
 	rig.position = spawn_at + Vector3(0.0, 1.55, 0.0) - Vector3(sin(spawn_yaw), 0.0, cos(spawn_yaw)) * 0.25
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.0002, 0.0002)
-	var codes: Array[String] = [Water.STREAKS, Water.SURFACE_SHADER, Water.PUDDLE_SHADER, Fire.MARK_SHADER]
+	var codes: Array[String] = [Water.STREAKS, Water.SURFACE_SHADER, Water.PUDDLE_SHADER, Water.SHEET_SHADER, Fire.MARK_SHADER]
 	var mirror_script: GDScript = load("res://behaviours/mirror.gd")
 	if mirror_script != null:
 		codes.append(mirror_script.REFLECT_SHADER)
@@ -128,6 +128,8 @@ func _prewarm_shaders() -> void:
 		shaders.append(sh)
 	if ResourceLoader.exists("res://shaders/fireball.gdshader"):
 		shaders.append(load("res://shaders/fireball.gdshader"))
+	if ResourceLoader.exists("res://shaders/concrete_slab.gdshader"):
+		shaders.append(load("res://shaders/concrete_slab.gdshader"))
 	for sh: Shader in shaders:
 		if sh == null:
 			continue
@@ -450,6 +452,7 @@ func _load_room(room: String, app: Node, layout: Dictionary = {}) -> void:
 			script.set_meta("room", scene)
 			script.setup(node, app)
 			behaviours.append(script)
+	_suppress_transparent_ink(scene)
 	view.add_room(room, [scene, ink] + behaviours.filter(func(b: Node) -> bool: return b.get_meta("room") == scene))
 
 
@@ -562,11 +565,19 @@ func _flatten_materials(mi: MeshInstance3D) -> void:
 			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		else:
 			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		# Alpha-blended surfaces sort badly (see-through furniture, ghost shadows): make everything solid,
-		# cutting out only clearly transparent pixels (plant leaves).
+		# Alpha-blended surfaces sort badly on opaque furniture, so cut out plant leaves via alpha scissor,
+		# EXCEPT genuine glass materials (`glass_whiteline` on display cabinets/glassware), which stay see-through.
+		var mat_name_low := mat.resource_name.to_lower()
+		var mi_name_low := String(mi.name).to_lower()
+		var is_real_glass_tex := "glass" in mat_name_low and "bulb" not in mi_name_low and "light glass" not in mi_name_low and "chandelier" not in mi_name_low
 		if mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-			mat.alpha_scissor_threshold = 0.5
+			if is_real_glass_tex:
+				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				if mat.albedo_texture == null:
+					mat.albedo_color.a = clampf(mat.albedo_color.a, 0.18, 0.34)
+			else:
+				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				mat.alpha_scissor_threshold = 0.5
 		var info := extras(mi)
 		var kind: String = info.get("kind", "prop")
 		var is_dome := bool(info.get("dome", false))
@@ -578,6 +589,17 @@ func _flatten_materials(mi: MeshInstance3D) -> void:
 			if is_dome and texture != null:
 				sm.set_shader_parameter("clouds_tex", texture)
 				sm.set_shader_parameter("has_clouds_tex", 1.0)
+			elif not is_dome:
+				var sb := mi.mesh.get_aabb()
+				var out_dir := Vector3(0.0, 0.0, -1.0)
+				if sb.size.x < sb.size.z:
+					var room_mid_x := (mi.get_parent() as Node3D).global_position.x + 2.0 if mi.get_parent() is Node3D else 0.0
+					out_dir = Vector3(1.0 if (mi.global_transform * sb.get_center()).x > room_mid_x else -1.0, 0.0, 0.0)
+				else:
+					var room_mid_z := (mi.get_parent() as Node3D).global_position.z - 2.0 if mi.get_parent() is Node3D else 0.0
+					out_dir = Vector3(0.0, 0.0, 1.0 if (mi.global_transform * sb.get_center()).z > room_mid_z else -1.0)
+				sm.set_shader_parameter("is_window_backdrop", 1.0)
+				sm.set_shader_parameter("sky_out", out_dir)
 			mi.set_surface_override_material(i, sm)
 			if not sm in sky_materials:
 				sky_materials.append(sm)
@@ -626,6 +648,24 @@ func _add_collision(mi: MeshInstance3D) -> void:
 				var corner := mi.global_transform * c[i]
 				well = well.expand(Vector2(corner.x, corner.z))
 			_wells.append(well)
+			var drop := top.y - foot.y
+			if drop > 2.2:   # solid subfloor backing under the lidded ground floor over the deep foot of the stairs
+				var s0 := clampf(2.10 / drop, 0.0, 0.95)
+				var p_init := mi.global_transform * c[1].lerp(c[0], s0)
+				var lid_rect := Rect2(Vector2(p_init.x, p_init.z), Vector2.ZERO)
+				for pt_v: Vector3 in [c[1].lerp(c[0], s0), c[5].lerp(c[4], s0), c[0], c[4]]:
+					var wp := mi.global_transform * pt_v
+					lid_rect = lid_rect.expand(Vector2(wp.x, wp.z))
+				if lid_rect.size.x > 0.05 and lid_rect.size.y > 0.05:
+					var sub := StaticBody3D.new()
+					sub.set_meta("safety_ground", true)
+					sub.collision_layer = Layers.WORLD
+					var sub_box := BoxShape3D.new()
+					sub_box.size = Vector3(lid_rect.size.x, 0.18, lid_rect.size.y)
+					var sub_cs := _shape(sub_box)
+					sub_cs.position = Vector3(lid_rect.get_center().x, top.y - 0.09, lid_rect.get_center().y)
+					sub.add_child(sub_cs)
+					_solids.add_child(sub)
 	var exact_faces := PackedVector3Array()
 	if info.get("closed", false):   # a shut box: a hand that got inside its hollow shell would be trapped there
 		_static_body(mi, Layers.HAND_WORLD, true).add_child(_box(mi))
@@ -691,15 +731,24 @@ func _step_down(layout: Dictionary) -> void:
 # hidden. Only the indoor rooms' panels: the yard's glass and its sky dome stay.
 func _no_skies_in_yards(layout: Dictionary) -> void:
 	for yard: String in layout.get("yards", {}):
+		var yard_boxes: Array[AABB] = []
 		var b: Array = layout.rooms[yard]
-		var box := AABB(Vector3(b[0][0], b[0][1], b[0][2]), Vector3(b[1][0] - b[0][0], b[1][1] - b[0][1], b[1][2] - b[0][2]))
+		yard_boxes.append(AABB(Vector3(b[0][0], b[0][1], b[0][2]), Vector3(b[1][0] - b[0][0], b[1][1] - b[0][1], b[1][2] - b[0][2])).grow(0.45))
+		for ab: Array in layout.get("also", {}).get(yard, []):
+			yard_boxes.append(AABB(Vector3(ab[0][0], ab[0][1], ab[0][2]), Vector3(ab[1][0] - ab[0][0], ab[1][1] - ab[0][1], ab[1][2] - ab[0][2])).grow(0.45))
 		for other: String in layout.rooms:
 			var room := get_node_or_null(NodePath(other))
 			if other == yard or room == null:
 				continue
 			for mi: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
-				if extras(mi).get("kind", "") == "sky" and box.has_point(mi.global_transform * mi.get_aabb().get_center()):
-					mi.visible = false
+				var ex := extras(mi)
+				if ex.get("kind", "") != "sky" or bool(ex.get("dome", false)):
+					continue
+				var center := mi.global_transform * mi.get_aabb().get_center()
+				for yb in yard_boxes:
+					if yb.has_point(center):
+						mi.visible = false
+						break
 
 
 # Solid ground under the whole house, level with the floor: if tracking jumps or you walk through a
