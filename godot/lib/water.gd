@@ -496,7 +496,8 @@ static func place_puddle(scene_root: Node, at: Vector3, litres: float, colour :=
 	if _use_floor_sheet(at, collider):
 		if tree:
 			for node: Node3D in tree.get_nodes_in_group(PUDDLES):
-				if node is WaterSheet and (node as WaterSheet).accepts_point(at):
+				# Not one that is going this frame: what it took would go with it, written down nowhere.
+				if node is WaterSheet and not node.is_queued_for_deletion() and (node as WaterSheet).accepts_point(at):
 					(node as WaterSheet).add_water(at, litres, colour)
 					return node as WaterSheet
 		var sheet := WaterSheet.new()
@@ -507,7 +508,7 @@ static func place_puddle(scene_root: Node, at: Vector3, litres: float, colour :=
 		return sheet
 	if tree:
 		for node: Node3D in tree.get_nodes_in_group(PUDDLES):
-			if not node is Puddle or node is WaterSheet:
+			if not node is Puddle or node is WaterSheet or node.is_queued_for_deletion():
 				continue
 			var puddle := node as Puddle
 			var away := puddle.global_position - at
@@ -1585,7 +1586,7 @@ class Puddle extends MeshInstance3D:
 	var _probe_steps := 0
 	var _wipe_tick := 0
 	var _slope_xz := Vector2.ZERO
-	var _sent := [-1.0, Vector4.ZERO, Vector4.ZERO]   # the shader's wet, cliff_a and cliff_b as last sent
+	var _sent := [1.0, Vector4(2.0, 2.0, 2.0, 2.0), Vector4(2.0, 2.0, 2.0, 2.0)]   # the shader's wet, cliff_a and cliff_b as last sent (puddle_paint's to start)
 
 	func set_colour(c: Color) -> void:
 		if colour == c:
@@ -1686,6 +1687,8 @@ class Puddle extends MeshInstance3D:
 		if water <= 0.0005:
 			if _waterfall != null:
 				_waterfall.flow = 0.0
+			WaterDrain.record_evaporation(water)   # the last drop dries too, and is written down
+			water = 0.0
 			queue_free()
 			return
 		clamp_and_update(dt)
@@ -1927,7 +1930,8 @@ class WaterSheet extends Puddle:
 	var _sleep_accum := 0.0
 	var _wake_check := 0.0
 	var _last_quad := Vector4i(-1, -1, -1, -1)
-	var _last_uv := Vector4(-1.0, -1.0, -1.0, -1.0)
+	var _fall_owed := PackedFloat64Array([0.0, 0.0])   # litres run off each edge that its waterfall has still to pour
+	var _fall_clock := 0.0                             # seconds since the waterfalls were last set
 
 	func set_colour(c: Color) -> void:
 		colour = c
@@ -2396,6 +2400,7 @@ class WaterSheet extends Puddle:
 		_since_upload = 0.0
 
 	func _step_puddle(dt: float) -> void:
+		_fall_clock += dt
 		if _asleep:
 			_sleep_tick(dt)
 			return
@@ -2442,9 +2447,18 @@ class WaterSheet extends Puddle:
 			elif wf.flow > 0.0:
 				wf.flow = 0.0
 
+	# What a waterfall has poured since it was last set. The sheet runs before its waterfalls in a tick,
+	# so it has poured at that rate for every tick counted since.
+	func _fall_poured(slot: int) -> float:
+		return _waterfalls[slot].flow * Water.FULL * _fall_clock if slot < _waterfalls.size() else 0.0
+
 	# Whatever water is left when the sheet goes is written down as dried, so not a drop goes missing.
 	func _free_sheet() -> void:
 		for slot in _waterfalls.size():
+			var owed := _fall_owed[slot] - _fall_poured(slot)
+			if owed > 0.0:
+				WaterDrain.record_evaporation(owed)
+			_fall_owed[slot] = 0.0
 			_waterfalls[slot].flow = 0.0
 		if water > 0.0:
 			WaterDrain.record_evaporation(water)
@@ -2746,10 +2760,17 @@ class WaterSheet extends Puddle:
 				continue
 			var d_node = _open_drains[k]["node"]
 			var mixed := Color(cr / total, cg / total, cb / total, 1.0)
-			var taken: float = d_node.accept_runoff(total, mixed, _step_dt) if d_node.has_method("accept_runoff") else total
+			# One call takes at most the drain's capacity for a step. Each cell used to ask on its own, so
+			# that cap never held a pool back: ask again for what is left, so it drains as fast as before.
+			var taken := 0.0
+			for _ask in 64:
+				var got: float = d_node.accept_runoff(total - taken, mixed, _step_dt) if d_node.has_method("accept_runoff") else total - taken
+				taken += got
+				if got <= 0.0 or taken >= total * 0.999999:
+					break
 			if taken <= 0.0:
 				continue
-			var share := taken / total   # 1 unless the drain is running at its most
+			var share := taken / total   # 1 unless the drain shuts or is asked for more than 64 steps' worth
 			for j in cells.size():
 				if wants[j] > 0.0:
 					var idx := cells[j]
@@ -2869,16 +2890,25 @@ class WaterSheet extends Puddle:
 
 		var freeing := water <= 0.0005 or _wet.is_empty()
 		var lost_l := 0.0   # water off an edge that no waterfall carries: written down as dried, never just lost
+		# A waterfall pours at one rate until the next step sets it again. Steps no longer come evenly (they
+		# are shared out over ticks, and come four times slower out of sight), so it would pour more or less
+		# than ran off the edge. Each keeps count of what it still owes, and the next step makes up the rest.
+		var period := maxf(_step_dt, STEP_INTERVAL if _seen else UNSEEN_INTERVAL)
 		for slot in MAX_WATERFALLS:
 			var cl := _cliff_l0 if slot == 0 else _cliff_l1
+			var owed := _fall_owed[slot] + cl - _fall_poured(slot)
 			if cl > 0.0001 and is_inside_tree() and not freeing:
 				var cp := (_cliff_p0 if slot == 0 else _cliff_p1) / cl
-				var litres_s := cl / _step_dt
-				lost_l += maxf(litres_s - 4.0 * Water.FULL, 0.0) * _step_dt   # more than the fullest waterfall carries
+				var litres_s := maxf(owed, 0.0) / period
+				var over := maxf(litres_s - 4.0 * Water.FULL, 0.0) * period   # more than the fullest waterfall carries
+				lost_l += over
+				_fall_owed[slot] = owed - over
 				_set_waterfall_slot(slot, true, cp, litres_s, _cliff_c0 if slot == 0 else _cliff_c1)
 			else:
-				lost_l += maxf(cl, 0.0)
+				lost_l += maxf(owed, 0.0)
+				_fall_owed[slot] = 0.0
 				_set_waterfall_slot(slot, false, Vector3.ZERO, 0.0, Water.COLOUR)
+		_fall_clock = 0.0
 		if lost_l > 0.0:
 			WaterDrain.record_evaporation(lost_l)
 		if freeing:
