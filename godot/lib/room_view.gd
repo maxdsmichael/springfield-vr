@@ -340,6 +340,10 @@ static func _corners(box: AABB) -> Array:
 # paper) are always drawn.
 func _sort_nodes() -> void:
 	var roaming := {}   # instance id of each thing that draws a roaming thing -> true
+	var all_looks := {}   # what is seen of each roaming thing -> true
+	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if h.roams():
+			all_looks[h.seen()] = true
 	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
 		if not h.roams():
 			continue
@@ -356,7 +360,14 @@ func _sort_nodes() -> void:
 		for vi in _visuals(looks):
 			roaming[vi.get_instance_id()] = true
 			if home:   # a behaviour's own things are always drawn, so they need no list
-				entry.nodes.append(_index(vi))
+				# A loose thing that rides on this one hangs under it in the tree (the coffee pot in its
+				# maker, the lid on the barbecue). It is switched by its own entry alone: or carried off,
+				# it would go out with the room the thing it rode on was left in.
+				var owner: Node = vi
+				while owner != looks and not all_looks.has(owner):
+					owner = owner.get_parent()
+				if owner == looks:
+					entry.nodes.append(_index(vi))
 		_loose.append(entry)
 		_entry_of[h] = entry
 		h.taken.connect(_carried_off.bind(entry))
@@ -391,7 +402,11 @@ func _sort_nodes() -> void:
 			for n in _groups["room " + room]:
 				if _nodes[n].get_aabb().size != Vector3.ZERO and near.intersects(_nodes[n].global_transform * _nodes[n].get_aabb()):
 					for vi in _visuals(_nodes[n]):   # with what hangs on it
-						side.append(_index(vi))
+						# but not a loose thing that hangs on it (the phone's handset, a rack's magazines):
+						# its own entry switches it. In a doorway's group too, it would be put away with
+						# the doorway, though its room is in full view.
+						if not roaming.has(vi.get_instance_id()):
+							side.append(_index(vi))
 			_groups[p.key[room]] = side
 			for entry: Dictionary in _loose:
 				if entry.home == room and entry.nodes.size() > 0 and near.intersects(_nodes[entry.nodes[0]].global_transform * _nodes[entry.nodes[0]].get_aabb()):

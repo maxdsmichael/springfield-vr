@@ -850,6 +850,23 @@ func _room_view() -> void:
 	var roaming := get_tree().get_nodes_in_group(Holdable.GROUP).filter(func(h: Holdable) -> bool: return h is Carried or (h is Cloth and h.rag))
 	check("every loose thing and every rag can leave its room, and is drawn where it is", roaming.size() > 50 and roaming.all(func(h: Holdable) -> bool: return h.roams() and view._entry_of.has(h)))
 	check("curtains, doors, drawers and knobs stay in their rooms", get_tree().get_nodes_in_group(Holdable.GROUP).filter(func(h: Holdable) -> bool: return h.roams()).size() == roaming.size())
+	# What draws a loose thing is switched by that thing alone. One that rides on another hangs under it
+	# (the coffee pot in its maker, the lid on the barbecue): switched with that too, it went out in your
+	# hand when the room the maker was left in went out of view. Nor is it in a room's or a doorway's list.
+	var draws_loose := {}   # a thing RoomView switches for a loose thing -> true
+	var twice := []
+	for entry: Dictionary in view._loose:
+		for n in entry.nodes:
+			if draws_loose.has(n):
+				twice.append(String(view._nodes[n].get_parent().name) + "/" + String(view._nodes[n].name))
+			draws_loose[n] = true
+	for g: String in view._groups:
+		for n in view._groups[g]:
+			if draws_loose.has(n):
+				twice.append("%s in '%s'" % [view._nodes[n].name, g])
+	var pot: Holdable = _holdable("Loose coffee pot", "kitchen")
+	check("a loose thing's meshes are switched by that thing alone, the coffee pot's too, in its maker (%d switched twice: %s)" % [twice.size(), ", ".join(twice.slice(0, 4))],
+			twice.is_empty() and pot != null and not view._entry_of[pot].nodes.is_empty())
 	app.player.spawn(at.call(5.6, -2.0, 0.0), 0.0)
 	await _frames(5)
 	await _go(right, at.call(5.0, -2.0, 1.2), 5)   # the other hand with the player
