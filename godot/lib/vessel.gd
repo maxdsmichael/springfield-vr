@@ -41,6 +41,10 @@ var _prev_world_vel := Vector3.ZERO
 var _has_motion_sample := false
 var _told := 0.0      # how high its water stood, in metres, when it last said level_changed
 var _cached_drain_id: StringName = &""
+var _resting := false   # it has settled: nothing below would change while it stays where it is, as full as it is
+var _rest_xf := Transform3D()
+var _rest_water := 0.0
+var _rest_sealed := false
 
 
 # For a cup or bottle: its shape is measured from its mesh. `way` is the way its mouth faces, in the mesh's own frame.
@@ -206,8 +210,9 @@ func add(litres: float, colour := Water.COLOUR) -> void:
 		if has_meta("water_temp"):
 			set_meta("water_temp", float(get_meta("water_temp", 0.0)) * clampf(prev / after, 0.0, 1.0))
 	water = after
-	if is_inside_tree() and _surface != null:
-		_process(0.0)
+	# Its own _process draws the new level this frame. Filling has always stilled its slosh.
+	_slosh = Vector2.ZERO
+	_slosh_vel = Vector2.ZERO
 
 
 # The middle of its water's surface, in the world.
@@ -249,22 +254,32 @@ func _update_slosh(dt: float) -> void:
 	var kick := Vector2(-accel.x, -accel.z) * 0.022
 	_slosh_vel += (kick - _slosh * 28.0 - _slosh_vel * 5.8) * dt
 	_slosh = (_slosh + _slosh_vel * dt).limit_length(0.28)
+	if _slosh.length_squared() < 1e-10 and _slosh_vel.length_squared() < 1e-10 and vel == Vector3.ZERO:
+		_slosh = Vector2.ZERO   # a hundred-thousandth of a radian: died away, so it can settle
+		_slosh_vel = Vector2.ZERO
 	if _slosh_vel.length() > 0.55 and _ripple < 0.45:
 		_ripple = minf(_ripple + _slosh_vel.length() * dt * 0.6, 0.75)
 
 
 func _process(dt: float) -> void:
+	if water <= 0.0 and _told == 0.0 and _pour.flow == 0.0 and not _surface.visible:
+		return   # empty, and already drawn so: nothing to do this frame
 	var holder_part := get_parent() as Node3D
 	var owner_carried: Carried = holder_part.get_meta("carried") if holder_part and holder_part.has_meta("carried") else null
 	if (owner_carried and owner_carried.broken) or (holder_part and not holder_part.visible):   # it broke (ignore RoomView hiding whole rooms)
 		water = 0.0
-	if water <= 0.0 and _told == 0.0 and _pour.flow == 0.0 and not _surface.visible:
-		return   # empty, and already drawn so: nothing to do this frame
+	# Settled, still, as full as it was and not being heated (the stove sets water_temp): all below would
+	# come out as it did last frame. A full bottle on a shelf, a cup on the table, costs no more than this.
+	if _resting and _ripple == 0.0 and water == _rest_water and sealed == _rest_sealed and global_transform == _rest_xf \
+			and float(get_meta("water_temp", 0.0)) <= 0.001:
+		return
+	_resting = false
 	if drains > 0.0 and water > 0.0 and dt > 0.0:
 		var drained_v := minf(water, water * drains * dt)
+		if water - drained_v < 0.00001:
+			drained_v = water   # the last drop runs away too, so an emptied basin comes to rest
 		water = maxf(water - drained_v, 0.0)
-		if drained_v > 0.000001:
-			WaterDrain.record_drain(_drain_endpoint_id(), drained_v / maxf(gain, 0.001), liquid, &"fixture_basin")
+		WaterDrain.record_drain(_drain_endpoint_id(), drained_v / maxf(gain, 0.001), liquid, &"fixture_basin")
 	_ring_cd = maxf(_ring_cd - dt, 0.0)
 	var temp := float(get_meta("water_temp", 0.0)) if has_meta("water_temp") else 0.0
 	if temp > 0.001:
@@ -281,8 +296,7 @@ func _process(dt: float) -> void:
 			_drops[i].z += dt
 	if _surface_mat:
 		_surface_mat.set_shader_parameter("ripple", _ripple)
-		_surface_mat.set_shader_parameter("boil", boil)
-		_surface_mat.set_shader_parameter("round_shape", 1.0 if round else 0.0)
+		_surface_mat.set_shader_parameter("boil", boil)   # round_shape was set when it was made
 		_surface_mat.set_shader_parameter("drop_0", _drops[0])
 		_surface_mat.set_shader_parameter("drop_1", _drops[1])
 		_surface_mat.set_shader_parameter("drop_2", _drops[2])
@@ -330,3 +344,10 @@ func _process(dt: float) -> void:
 	if absf(height - _told) >= TELLS or (height > 0.0) != (_told > 0.0):
 		_told = height
 		level_changed.emit()
+	_resting = dt > 0.0 and out == 0.0 and _ripple == 0.0 and boil == 0.0 and _ring_cd == 0.0 \
+			and _slosh == Vector2.ZERO and _slosh_vel == Vector2.ZERO and (drains <= 0.0 or water <= 0.0) \
+			and _drops[0].z >= 2.0 and _drops[1].z >= 2.0 and _drops[2].z >= 2.0
+	if _resting:
+		_rest_xf = global_transform
+		_rest_water = water
+		_rest_sealed = sealed

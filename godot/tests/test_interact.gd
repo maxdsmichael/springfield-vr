@@ -1954,6 +1954,40 @@ func _water_accounting_and_flow_checks() -> void:
 	check("reopening the drain clears the backed-up pool into the drain (drained=%.3f L)" % (drain.drained_litres - before_closed),
 			drain.drained_litres > before_closed + 0.04)
 
+	# 4. A sheet that has come to rest sleeps (it only dries), and every litre is still accounted for:
+	#    beyond the drain's slope the floor is flat, so the water spreads, stops, and lies there drying slowly.
+	for p_old in get_tree().get_nodes_in_group(Water.PUDDLES):
+		if is_instance_valid(p_old):
+			p_old.free()
+	drain.slope_radius = 0.5
+	WaterDrain.reset_ledger()
+	await _frames(2)
+	var rest_at := drain.global_position + Vector3(1.2, 0.0, 0.6)
+	var resting := Water.place_puddle(self, rest_at, 0.05, Water.COLOUR, lower_slab) as Water.WaterSheet
+	var slept_after := -1
+	for i in 600:
+		await get_tree().physics_frame
+		if resting != null and is_instance_valid(resting) and resting._asleep:
+			slept_after = i
+			break
+	var rest_sum := WaterDrain.summary(get_tree())
+	var rest_accounted := float(rest_sum["active_surface_litres"]) + float(rest_sum["drained_litres"]) + float(rest_sum["evaporated_litres"]) + float(rest_sum["wiped_litres"])
+	check("a spilt sheet that stops moving goes to sleep (after %d ticks)" % slept_after, slept_after >= 72)
+	check("a sleeping sheet still accounts for every litre (%.5f of 0.05000 L)" % rest_accounted, absf(rest_accounted - 0.05) < 0.0002)
+	await _frames(90)
+	var dried_sum := WaterDrain.summary(get_tree())
+	var dried_accounted := float(dried_sum["active_surface_litres"]) + float(dried_sum["drained_litres"]) + float(dried_sum["evaporated_litres"]) + float(dried_sum["wiped_litres"])
+	check("a sleeping sheet keeps drying and writes it down (dried %.5f L, %.5f of 0.05000 L)" % [float(dried_sum["evaporated_litres"]), dried_accounted],
+			float(dried_sum["evaporated_litres"]) > float(rest_sum["evaporated_litres"]) and absf(dried_accounted - 0.05) < 0.0002)
+	if resting != null and is_instance_valid(resting):
+		Water.place_puddle(self, rest_at, 0.01, Water.COLOUR, lower_slab)
+		check("water poured on a sleeping sheet wakes it at once", not resting._asleep)
+	await _frames(30)
+	var woke_sum := WaterDrain.summary(get_tree())
+	var woke_accounted := float(woke_sum["active_surface_litres"]) + float(woke_sum["drained_litres"]) + float(woke_sum["evaporated_litres"]) + float(woke_sum["wiped_litres"])
+	check("after waking, every litre is still accounted for (%.5f of 0.06000 L)" % woke_accounted, absf(woke_accounted - 0.06) < 0.0002)
+	drain.slope_radius = 4.2
+
 	for p_old in get_tree().get_nodes_in_group(Water.PUDDLES):
 		if is_instance_valid(p_old):
 			p_old.free()
