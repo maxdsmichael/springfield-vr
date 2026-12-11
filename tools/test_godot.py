@@ -35,6 +35,9 @@ SLICE_NEEDS = {
     'scorch': {'living-room'},
     'outlines': set(),
     'perf-house': {'kitchen'},
+    'perf-carwash': {'garage'},
+    'perf-media': {'tv-room', 'living-room'},
+    'perf-interact': {'kitchen', 'bathroom', 'parents-bathroom', 'front-hall'},
     'back-yard': {'back-yard', 'tv-room', 'kitchen', 'lisas-room', 'barts-room', 'half-bath', 'rumpus-room'},
 }
 

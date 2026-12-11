@@ -293,7 +293,9 @@ func _build_keys() -> void:
 	lines.name = "piano key lines"
 	lines.mesh = ArrayMesh.new()
 	lines.material_override = app.house.line_material
-	lines.extra_cull_margin = 1.0
+	# The line shader moves each corner at most 3 mm toward the eye, and keys going down rebuild the mesh
+	# (and its box): a hair of margin covers it, as for every other line mesh (house.gd _line_mesh).
+	lines.extra_cull_margin = 0.02
 	keys.add_child(lines)
 	app.house.line_nodes.append(lines)
 	_commit()
