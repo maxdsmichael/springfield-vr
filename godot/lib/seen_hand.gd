@@ -9,9 +9,6 @@
 # - The turn asks about each different shape once. XR Tools tries every shape at the wrist, not where
 #   the shape is, and there the finger capsules (all one shape) and the fingertip balls lie inside the
 #   palm's box: while the palm is on, it alone gives the same answer.
-# - XR Tools also moved the hand a second time whenever the body moved (player_moved), which is every
-#   step, since the body follows your head. The hand's own step comes right after the body's and takes
-#   it all the way to your real hand anyway.
 # - When the fingers move, XR Tools finds each finger's shape by the bone's name, every frame. The
 #   bones are looked up once here.
 class_name SeenHand
@@ -29,11 +26,6 @@ var _bones: Array[Array] = []               # [bone, its shape, the shape's plac
 var _bones_of: Skeleton3D
 var _near_wait := 0
 var _reach := 0.25                          # metres: no shape of the hand is further than this from its middle (tests/hands_probe.gd checks)
-
-
-# Nothing to do: the step that follows moves the hand all the way (see the top).
-func _on_player_moved(_delta_transform: Transform3D) -> void:
-	pass
 
 
 func _move_to_target(delta: float) -> void:

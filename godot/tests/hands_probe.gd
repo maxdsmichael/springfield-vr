@@ -3,7 +3,7 @@
 #   godot --headless --xr-mode off --fixed-fps 72 --path godot -- --run-shot-script res://tests/hands_probe.gd
 # It prints one line per walk (HANDS PROBE ...), in microseconds: the middle, the mean, the slowest tenth
 # and the slowest step of:
-#   body:  XR Tools' player body (priority -100), with anything it sets off (the hands' player_moved pass)
+#   body:  XR Tools' player body (priority -100)
 #   hands: the two hands you see moving to your real hands (priority -90)
 #   step:  the whole physics step: every node's _physics_process and the physics itself
 # The hands ride where walk-cost.gd holds them: out in front, a metre over the floor under you. Standing,
