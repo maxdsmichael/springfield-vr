@@ -897,6 +897,9 @@ func _room_view() -> void:
 	check("a thing a hair below the front hall's floor still lies in the front hall", view._room_of(Vector3(lies.x, -0.001, lies.z)) == "front-hall")
 	camera.look_at_from_position(at.call(13.0, 0.5, 1.6), at.call(15.0, 0.5, 1.2))
 	await _frames(3)
+	# Out of view, the hall's own things stay on for half a second, and so does the rag: or a head at the
+	# edge of a doorway switched a room's loose things off and on at every turn.
+	check("just out of view, the rag stays drawn as long as the front hall's own things", not view.drawn.has("room front-hall") and view._held.has("room front-hall") and rag.soft.layers != 0)
 	view.settle()
 	var lying: Dictionary = view._entry_of[rag]
 	check("from the garage, neither the front hall nor the rag on its floor is drawn (hall drawn %s; the rag lies in \"%s\", flying %s, at %s)" % [view.drawn.has("room front-hall"), lying.at, lying.flying, rag.where()],

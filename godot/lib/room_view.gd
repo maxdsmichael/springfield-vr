@@ -907,6 +907,9 @@ func _let_go(frame: int) -> void:
 			var group: PackedInt32Array = _groups[g]
 			_want(group, -1, 0, _early.get(g, group.size()))
 			_early.erase(g)
+			var things: Dictionary = _loose_by.get(g, {})   # its loose things were held with it
+			for thing: Object in things:
+				_show_loose(things[thing])
 
 
 # A group the eye will see in a moment, from the room it is stepping into (_look_ahead): it is held, and
@@ -990,9 +993,11 @@ func settle() -> void:
 
 
 # A thing that can leave its room is drawn with the room it lies in: its own room until it is first
-# moved. In a hand, flying or rolling, it is always drawn, and so is anything riding on it.
+# moved. In a hand, flying or rolling, it is always drawn, and so is anything riding on it. It stays
+# drawn as long as its room's own things do, the half second they are held too (_held): or a head at
+# the edge of a doorway switched all the loose things of the room beyond off and on at every turn.
 func _show_loose(entry: Dictionary) -> void:
-	var show: bool = entry.at == "" or drawn.has(entry.key) or (not entry.moved and _any_drawn(entry.doors))
+	var show: bool = entry.at == "" or drawn.has(entry.key) or _held.has(entry.key) or (not entry.moved and _any_drawn(entry.doors))
 	if show == entry.shown:   # as it is already
 		return
 	entry.shown = show
@@ -1003,7 +1008,7 @@ func _show_loose(entry: Dictionary) -> void:
 
 func _any_drawn(keys: Array) -> bool:
 	for k: String in keys:
-		if drawn.has(k):
+		if drawn.has(k) or _held.has(k):
 			return true
 	return false
 
