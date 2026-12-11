@@ -109,6 +109,10 @@ class EmitterPosition extends Node3D:
 			walls._source_moved(get_parent() as AudioStreamPlayer3D, global_position)
 
 
+func _ready() -> void:
+	Sounds.warm()   # as the house starts loading, so the sounds are read while it loads: no sound's first play waits for the disk
+
+
 # After RoomView.begin. Every 3D sound in the tree now, and every one added from now on, plays
 # through its room's walls.
 func begin(the_view: RoomView) -> void:
@@ -164,11 +168,17 @@ func _make_buses() -> void:
 		_filter_on.append(int(AudioServer.is_bus_effect_enabled(i, 0)))
 		_amps.append(AudioServer.get_bus_effect(i, 1))
 		at = i + 1
+	for room in _names:   # a partition's bus for every room's, now, not the first time a sound is behind one in play
+		_local_bus(StringName(PREFIX + room))
 	_find_buses()
 	AudioServer.bus_layout_changed.connect(_find_buses)   # a bus added before ours, or one taken away
 	AudioServer.bus_renamed.connect(_renamed)
 	for r in _names.size():
 		_apply(r, Vector2.ZERO)
+
+
+func _exit_tree() -> void:
+	Sounds.finish_warming(true)   # quitting while the sounds are still being read: let that end first
 
 
 func _renamed(_i: int, _old_name: StringName, _new_name: StringName) -> void:
@@ -269,6 +279,7 @@ func _window_between(a: String, b: String, axis: int, seam: AABB) -> bool:
 
 
 func _process(dt: float) -> void:
+	Sounds.finish_warming()
 	if not on:
 		return
 	var start := Time.get_ticks_usec()
@@ -332,6 +343,13 @@ func _ears_now() -> Array:
 		return [room]
 	if view.depth_in(room, _head) >= 0.0:
 		return [room]
+	# In a doorway's own thickness you hear as from the room you came from, until you are into the next:
+	# a head swaying at the middle of the wall would otherwise turn every way through the house round
+	# and back, each time.
+	if _ears.size() == 1 and _number.has(_ears[0]):
+		for opening: Array in _doorways[_number[_ears[0]]]:
+			if (opening[0] as AABB).has_point(_head):
+				return _ears
 	# Only a real passage extends the interior through the thickness of a wall.
 	for opening: Array in _doorways[_number[room]]:
 		if (opening[0] as AABB).has_point(_head):
@@ -430,23 +448,24 @@ func _apply(r: int, v: Vector2) -> void:
 		AudioServer.set_bus_effect_enabled(_bus_at[r], 0, enabled)
 
 
-# Find the room a sound is in again, and send it through that room's walls if it has changed.
+# Find the room a sound is in again, and send it through that room's walls if it has changed. Only once
+# it has moved MOVED from where it was last looked at: looking for its room asks every room, and a
+# sound on something carried, or on running water's landing spot, moves a little every frame.
 func _source_moved(p: AudioStreamPlayer3D, point: Vector3) -> void:
 	var source: Source = _at.get(p)
-	if source == null or point.is_equal_approx(source.point):
+	if source == null or point.distance_squared_to(source.point) < MOVED * MOVED:
 		return
 	var start := Time.get_ticks_usec()
 	var room: int = _number[room_of(point)]
-	if source.room != room or point.distance_squared_to(source.point) >= MOVED * MOVED:
-		source.point = point
-		if source.room != room:
-			_in_room[source.room].erase(p)
-			p.bus = source.dry_bus
-			source.room = room
-			_in_room[room].append(p)
-			_route(p, room)
-			source.dry_bus = p.bus
-		_local_path(p, source, true)
+	source.point = point
+	if source.room != room:
+		_in_room[source.room].erase(p)
+		p.bus = source.dry_bus
+		source.room = room
+		_in_room[room].append(p)
+		_route(p, room)
+		source.dry_bus = p.bus
+	_local_path(p, source, true)
 	_spent += Time.get_ticks_usec() - start
 
 
@@ -521,18 +540,25 @@ func _local_path(p: AudioStreamPlayer3D, source: Source, force := false) -> void
 	var room := _names[source.room]
 	var output := source.dry_bus
 	if source.room == _local_room and shells.has(room) and shells[room].blocks(source.point, _head):
-		output = StringName(LOCAL_PREFIX + source.dry_bus)
-		if AudioServer.get_bus_index(output) < 0:
-			var i := AudioServer.bus_count
-			AudioServer.add_bus()
-			AudioServer.set_bus_name(i, output)
-			AudioServer.set_bus_send(i, source.dry_bus)
-			var filter := AudioEffectLowPassFilter.new()
-			filter.cutoff_hz = BRIGHT / pow(2.0, PARTITION.y)
-			AudioServer.add_bus_effect(i, filter)
-			AudioServer.set_bus_volume_db(i, -PARTITION.x)
+		output = _local_bus(source.dry_bus)
 	if p.bus != output:
 		p.bus = output
+
+
+# The bus a sound goes through behind a fixed partition: duller and quieter, then on to its own bus.
+# Made once. Making a bus tells every sound player about it, so the rooms' are made at the start.
+func _local_bus(dry_bus: StringName) -> StringName:
+	var output := StringName(LOCAL_PREFIX + dry_bus)
+	if AudioServer.get_bus_index(output) < 0:
+		var i := AudioServer.bus_count
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(i, output)
+		AudioServer.set_bus_send(i, dry_bus)
+		var filter := AudioEffectLowPassFilter.new()
+		filter.cutoff_hz = BRIGHT / pow(2.0, PARTITION.y)
+		AudioServer.add_bus_effect(i, filter)
+		AudioServer.set_bus_volume_db(i, -PARTITION.x)
+	return output
 
 
 # An ear and an emitter use the same physical room boundary. The renderer's
