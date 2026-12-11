@@ -69,10 +69,10 @@
        {"name": "moving tv knob bottom", "box": [[2.397, 2.99, 0.66], [2.476, 3.043, 0.726]], "knob": {"axis": [0, -1, 0]}},
        {"name": "moving tv button left", "box": [[2.19, 3.04, 0.864], [2.243, 3.086, 0.91]], "button": {"push": [0, 1, 0]}},
        {"name": "moving tv button right", "box": [[2.244, 3.033, 0.864], [2.296, 3.079, 0.91]], "button": {"push": [0, 1, 0]}},
-       {"name": "moving tv antenna south", "box": [[1.897, 3.173, 1.03], [2.13, 3.286, 1.236]],
-        "hinge": {"line": [[2.12, 3.1963, 1.0467], [2.12, 3.1297, 1.0467]], "min": -40, "max": 40}},
-       {"name": "moving tv antenna north", "box": [[2.304, 3.04, 1.017], [2.503, 3.166, 1.203]],
-        "hinge": {"line": [[2.3133, 3.1363, 1.0333], [2.3133, 3.0697, 1.0333]], "min": -40, "max": 40}}
+       {"name": "moving tv antenna south", "box": [[1.89, 3.14, 0.942], [2.20, 3.29, 1.24]],
+        "hinge": {"line": [[2.18, 3.21, 0.945], [2.18, 3.15, 0.945]], "min": -40, "max": 40}},
+       {"name": "moving tv antenna north", "box": [[2.202, 3.03, 0.945], [2.51, 3.20, 1.21]],
+        "hinge": {"line": [[2.22, 3.19, 0.96], [2.22, 3.13, 0.96]], "min": -40, "max": 40}}
      ]},
 
     {"name": "armchair", "tag": "fixed", "colour": "#4FA35A", "note": "The living room's armchair from the game, painted green, facing the TV.",

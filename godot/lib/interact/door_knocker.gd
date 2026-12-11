@@ -42,14 +42,11 @@ func _ready() -> void:
 
 
 func reach(point: Vector3) -> float:
-	if part is MeshInstance3D and (part as MeshInstance3D).mesh != null:
-		var world_center := part.global_transform * (part as MeshInstance3D).mesh.get_aabb().get_center()
-		return point.distance_to(world_center)
-	return point.distance_to(part.global_position)
+	return box_reach(point)
 
 
 func _reach_box() -> AABB:
-	return AABB()
+	return (part as MeshInstance3D).mesh.get_aabb() if part is MeshInstance3D and (part as MeshInstance3D).mesh != null else AABB()
 
 
 func _world_axis() -> Vector3:
@@ -121,11 +118,12 @@ func _physics_process(dt: float) -> void:
 func _strike(angular_speed: float) -> void:
 	knocks += 1
 	var lin_speed := clampf(angular_speed * 0.28, Door.KNOCK_SPEED + 0.15, Door.KNOCK_HARD)
+	var hard := clampf((lin_speed - Door.KNOCK_SPEED) / (Door.KNOCK_HARD - Door.KNOCK_SPEED), 0.0, 1.0)
+	Sounds.play("door_knocker", part.global_position, lerpf(-12.0, 0.0, hard), randf_range(0.97, 1.03))
+	Haptics.tick(_last_hand, lerpf(0.28, 0.85, hard), 155.0)
 	if door != null:
-		door._knock(part.global_position, lin_speed, _last_hand, "metal")
-	else:
-		Sounds.play("impact_wood_hard", part.global_position, -4.0, 1.02)
-		Haptics.tick(_last_hand, 0.65, 155.0)
+		door._knocked_at = Time.get_ticks_msec() / 1000.0
+		door.knocked.emit(hard)
 
 
 func tidy() -> void:

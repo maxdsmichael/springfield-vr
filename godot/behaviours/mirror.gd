@@ -155,8 +155,11 @@ var _refl_head: Node3D
 var _refl_torso: Node3D
 var _refl_hands: Array[Dictionary] = []   # {controller, src_skel, dst_root, dst_skel, skin_mat}
 var _dyn_proxies: Array[MeshInstance3D] = []
-var _room_pairs: Array[Dictionary] = []   # {src: MeshInstance3D, dst: MeshInstance3D}
+var _room_pairs: Array[Dictionary] = []   # {src: MeshInstance3D, dst: MeshInstance3D, moving: bool}
+var _room_carried: Array[Carried] = []
 var _room_built := false
+var _my_room_name := ""
+var _last_refl := Transform3D(Basis.IDENTITY, Vector3.INF)
 var _mat_cache := {}                      # String key -> ShaderMaterial
 var _all_mats: Array[ShaderMaterial] = []
 
@@ -181,6 +184,8 @@ var _strokes := {}   # int stroke_id -> Array[Vector2] in local (u, v) metres
 func setup(the_prop: Node3D, main: Node) -> void:
 	app = main
 	prop = the_prop
+	var my_room := _room_root(prop)
+	_my_room_name = String(my_room.name) if my_room != null else ""
 	add_to_group(GROUP)
 	_bootstrap_vcr_if_needed()
 	_find_glass_surface()
@@ -389,6 +394,16 @@ func _is_auxiliary_visual(mi: MeshInstance3D) -> bool:
 	return false
 
 
+static func _belongs_to_moving(n: Node) -> bool:
+	var cur := n
+	while cur != null and cur.name != "House":
+		var ex := House.extras(cur)
+		if ex.has("hinge") or ex.has("slide") or ex.has("spin") or ex.has("knob") or ex.has("button") or ex.has("swings") or ex.has("cloth") or ex.get("tag", "") == "moves":
+			return true
+		cur = cur.get_parent()
+	return false
+
+
 func _ensure_room_reflection() -> void:
 	if _room_built or _refl_room_root == null:
 		return
@@ -396,6 +411,13 @@ func _ensure_room_reflection() -> void:
 	var room := _room_root(prop)
 	if room == null:
 		return
+	_room_carried.clear()
+	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if h is Carried and (h as Carried).body != null:
+			var c := h as Carried
+			var seen_n := c.seen()
+			if room.is_ancestor_of(c) or (seen_n != null and room.is_ancestor_of(seen_n)):
+				_room_carried.append(c)
 	for mi: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
 		if mi.mesh == null or not mi.visible or _is_auxiliary_visual(mi) or _belongs_to_carried(mi):
 			continue
@@ -407,7 +429,8 @@ func _ensure_room_reflection() -> void:
 		clone.name = "refl_room_" + String(mi.name)
 		_apply_refl_materials(clone, mi, false)
 		_refl_room_root.add_child(clone)
-		_room_pairs.append({"src": mi, "dst": clone})
+		_room_pairs.append({"src": mi, "dst": clone, "moving": _belongs_to_moving(mi)})
+	_last_refl = Transform3D(Basis.IDENTITY, Vector3.INF)
 	_sync_uniforms()
 
 
@@ -899,16 +922,20 @@ func _sync_hand_skeleton(src_skel: Skeleton3D, dst_skel: Skeleton3D) -> void:
 
 
 func _sync_dynamic_props(refl: Transform3D) -> void:
-	var my_room := _room_root(prop)
-	var my_room_name := String(my_room.name) if my_room != null else ""
-	var has_room_box: bool = app != null and app.house != null and app.house.view != null and bool(app.house.view.rooms.has(my_room_name))
-	var room_box: AABB = (app.house.view.rooms[my_room_name] as AABB).grow(0.22) if has_room_box else AABB()
+	var has_room_box: bool = app != null and app.house != null and app.house.view != null and bool(app.house.view.rooms.has(_my_room_name))
+	var room_box: AABB = (app.house.view.rooms[_my_room_name] as AABB).grow(0.22) if has_room_box else AABB()
 
 	var candidates: Array[Dictionary] = []
-	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
-		if not h is Carried:
+	var seen_carried := {}
+	var pool: Array[Carried] = _room_carried.duplicate()
+	if app and app.get("grabber") != null and "holding" in app.grabber:
+		for entry in (app.grabber.holding as Dictionary).values():
+			if entry is Dictionary and entry.get("thing") is Carried:
+				pool.append(entry["thing"] as Carried)
+	for c: Carried in pool:
+		if not is_instance_valid(c) or seen_carried.has(c):
 			continue
-		var c := h as Carried
+		seen_carried[c] = true
 		if c.broken or c.body == null or not is_instance_valid(c.body):
 			continue
 		# Skip items tucked inside a shut drawer so their outlines don't ghost through drawer fronts:
@@ -959,10 +986,32 @@ func _sync_dynamic_props(refl: Transform3D) -> void:
 func _sync_reflection_poses() -> void:
 	if glass_mesh == null or app == null or app.head == null:
 		return
+	var view: RoomView = app.house.view if (app.get("house") != null and app.house != null) else null
+	if view != null and view.on and _my_room_name != "" and not view.drawn.has("room " + _my_room_name):
+		active_reflection = false
+		_refl_root.visible = false
+		return
 	_update_mirror_plane()
-	var eye: Vector3 = (app.head as Node3D).global_position
+	var cam := get_viewport().get_camera_3d()
+	var eye_xf: Transform3D = cam.global_transform if cam != null else (app.head as Node3D).global_transform
+	var eye: Vector3 = eye_xf.origin
+	if absf(eye.y - _mirror_origin.y) > 1.85:
+		active_reflection = false
+		_refl_root.visible = false
+		return
+	if view != null and view.on and _my_room_name != "" and view.rooms.has(_my_room_name):
+		var rbox: AABB = view.rooms[_my_room_name]
+		if not rbox.grow(0.45).has_point(eye) and not view._seen_portal.has(_my_room_name):
+			active_reflection = false
+			_refl_root.visible = false
+			return
 	var eye_rel: Vector3 = eye - _mirror_origin
-	var in_front: bool = eye_rel.dot(_mirror_normal) > 0.04 and eye_rel.length() <= ACTIVE_RANGE
+	var eye_dist := eye_rel.length()
+	var in_front: bool = eye_rel.dot(_mirror_normal) > 0.04 and eye_dist <= ACTIVE_RANGE
+	if in_front and eye_dist > 0.55:
+		var look_fwd := -eye_xf.basis.z
+		if look_fwd.dot(-eye_rel / eye_dist) < -0.25:
+			in_front = false
 	if not in_front:
 		active_reflection = false
 		_refl_root.visible = false
@@ -973,13 +1022,15 @@ func _sync_reflection_poses() -> void:
 	_refl_root.visible = true
 
 	var refl := reflection_transform()
+	var refl_dirty := not refl.is_equal_approx(_last_refl)
+	_last_refl = refl
 	for pair: Dictionary in _room_pairs:
 		if not is_instance_valid(pair.src) or not is_instance_valid(pair.dst):
 			continue
 		var src_mi := pair.src as MeshInstance3D
 		var dst_mi := pair.dst as MeshInstance3D
 		dst_mi.visible = src_mi.visible
-		if src_mi.visible:
+		if src_mi.visible and (refl_dirty or bool(pair.moving)):
 			dst_mi.global_transform = refl * src_mi.global_transform
 
 	var head_xf: Transform3D = (app.head as Node3D).global_transform
@@ -1003,7 +1054,8 @@ func _sync_reflection_poses() -> void:
 		_sync_hand_skeleton(src_skel, dst_skel)
 
 	_sync_dynamic_props(refl)
-	_sync_uniforms()
+	if refl_dirty or _uniform_count < _all_mats.size() or not is_equal_approx(clampf(1.0 - steam_level * 0.72, 0.22, 1.0), _uniform_clarity):
+		_sync_uniforms()
 
 
 func _physics_process(dt: float) -> void:

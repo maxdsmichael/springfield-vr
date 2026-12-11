@@ -95,16 +95,17 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 		_add_hollow_container_shapes(b, mesh, size, info)
 	else:
 		var shape := CollisionShape3D.new()
-		shape.shape = mesh.mesh.create_convex_shape()
+		shape.shape = mesh.mesh.create_convex_shape(true, false) if mesh.mesh.get_faces().size() > 360 else mesh.mesh.create_convex_shape()
 		b.add_child(shape)
 	for part: Node in mesh.get_children():   # its plain parts are fixed to it (a decanter's stopper): a hand takes it by them too
 		if part is MeshInstance3D and part.get_meta("extras", {}).get("tag", "") == "fixed":
+			var pm := (part as MeshInstance3D).mesh
 			var more := CollisionShape3D.new()
-			more.shape = (part as MeshInstance3D).mesh.create_convex_shape()
+			more.shape = pm.create_convex_shape(true, false) if pm.get_faces().size() > 360 else pm.create_convex_shape()
 			more.transform = part.transform
 			more.set_meta("prop", part)
 			b.add_child(more)
-			size = size.merge(part.transform * (part as MeshInstance3D).mesh.get_aabb())
+			size = size.merge(part.transform * pm.get_aabb())
 	Matter.apply(b, size, info)
 	solids.add_child(b)
 	b.global_transform = mesh.global_transform
@@ -234,7 +235,9 @@ func _enter_tree() -> void:
 	body.body_shape_entered.connect(_sound_contact)
 	body.sleeping_state_changed.connect(func():   # nudged awake by something else: it can press things again
 		if not body.sleeping and not body.freeze:
-			astir[self] = true)
+			astir[self] = true
+		elif lies_still():
+			astir.erase(self))
 	taken.connect(_on_taken)
 	released.connect(_on_released)
 	hit.connect(_on_hit)
@@ -450,6 +453,7 @@ func tidy() -> void:
 	body.global_transform = _home
 	body.linear_velocity = Vector3.ZERO
 	body.angular_velocity = Vector3.ZERO
+	astir.erase(self)
 
 
 func _on_taken(c: XRController3D) -> void:
@@ -609,9 +613,15 @@ func _wanted_pose() -> Transform3D:
 
 
 func _physics_process(dt: float) -> void:
+	if body.freeze and seat == null and holder == null:
+		_moving = Vector3.ZERO
+		_spin_before_hit = Vector3.ZERO
+		return
 	_spin_before_hit = body.angular_velocity
 	_moving = body.linear_velocity
-	if astir.has(self) and lies_still():   # come to rest: it presses nothing more
+	if not body.freeze and not body.sleeping and _moving.length_squared() > 0.0004:
+		astir[self] = true
+	elif astir.has(self) and lies_still():   # come to rest: it presses nothing more
 		astir.erase(self)
 	if seat != null:
 		body.global_transform = seat.body.global_transform * _on_seat

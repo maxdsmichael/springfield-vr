@@ -115,7 +115,8 @@
 
     {"name": "light switch", "material": "plastic", "tag": "moves", "cap": "#E8CB88", "behaviour": "light_switch",
      "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]},
-     "fit": {"z": 0.115}, "rot": 90, "at": {"y": 3.25, "flush": "east", "z": {"centre": 1.2}}}
+     "fit": {"z": 0.115}, "rot": 90, "at": {"y": 3.25, "flush": "east", "z": {"centre": 1.2}}},
+    {"name": "outlet north", "material": "plastic", "tag": "fixed", "source": {"model": "wall_outlet"}, "fit": {"z": 0.115}, "rot": 90, "at": {"x": 0.50, "flush": "north", "z": {"centre": 0.30}}}
   ],
   "cameras": [
     {"name": "1-arch-to-fireplace", "eye": [3.9, 2.1, 1.6], "look": [0.0, 2.2, 0.9]},

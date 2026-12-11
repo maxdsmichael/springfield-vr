@@ -22,6 +22,7 @@ var box := AABB()      # its size in its own frame, for measuring reach
 var _rest: Transform3D
 var _pivot: Vector3    # where its joint is, in the world
 var _held_at: Vector3  # where the hand has it, in its own frame
+var _children: Array[Swinging] = []
 
 
 # `up`: it stands on its foot. Otherwise it hangs from its top. `solids` is a node that never moves.
@@ -39,7 +40,10 @@ static func make(mesh: MeshInstance3D, solids: Node3D, up: bool, info := {}, on:
 	b.physics_material_override = PhysicsMaterial.new()   # it comes off a wall, and never hangs up on one
 	b.physics_material_override.bounce = 0.4
 	b.physics_material_override.friction = 0.0
-	b.can_sleep = false   # or it dozes off at the top of a slow swing and hangs there, crooked
+	if on:
+		var parent_swing := Holdable.of(on) as Swinging
+		if parent_swing:
+			parent_swing._children.append(swinging)
 	# Its shape and size are its own mesh and those of the parts split off it (a lamp's shade).
 	var box := mesh.mesh.get_aabb()
 	for piece: MeshInstance3D in [mesh] + mesh.find_children("*", "MeshInstance3D", false, false):
@@ -79,6 +83,8 @@ static func make(mesh: MeshInstance3D, solids: Node3D, up: bool, info := {}, on:
 	b.add_child(swinging)
 	b.set_meta("holdable", swinging)   # a thrown thing that strikes it tells it so
 	swinging.taken.connect(swinging._on_taken)
+	swinging.hit.connect(func(_by: Node3D, _at: Vector3, _speed: float) -> void: swinging._wake())
+	b.sleeping_state_changed.connect(swinging._on_sleeping_changed)
 	return swinging
 
 
@@ -110,7 +116,29 @@ func _reach_box() -> AABB:
 	return box
 
 
+func _wake() -> void:
+	body.sleeping = false
+	body.continuous_cd = true
+	set_physics_process(true)
+	for child: Swinging in _children:
+		if is_instance_valid(child):
+			child._wake()
+
+
+func _on_sleeping_changed() -> void:
+	if not body.sleeping:
+		_wake()
+		return
+	if holder != null or body.global_basis.y.angle_to(_rest.basis.y) > 0.03 or body.global_basis.x.angle_to(_rest.basis.x) > 0.03:
+		body.set_deferred("sleeping", false)
+		return
+	if _passing.is_empty():
+		body.continuous_cd = false
+		set_physics_process(false)
+
+
 func _on_taken(c: XRController3D) -> void:
+	_wake()
 	var local := body.global_transform.affine_inverse() * c.global_position
 	_held_at = local.clamp(box.position, box.end)
 	let_pass(c, body)
@@ -120,6 +148,9 @@ func _on_taken(c: XRController3D) -> void:
 func _physics_process(_dt: float) -> void:
 	clear_passed(body)
 	if holder == null:
+		if body.sleeping and _passing.is_empty() and body.global_basis.y.angle_to(_rest.basis.y) <= 0.03:
+			body.continuous_cd = false
+			set_physics_process(false)
 		return
 	var at := body.global_transform * _held_at
 	var arm := at - _pivot
@@ -130,6 +161,7 @@ func _physics_process(_dt: float) -> void:
 func tidy() -> void:
 	if holder == null and body.global_transform.is_equal_approx(_rest) and body.linear_velocity.length_squared() < 0.0001 and body.angular_velocity.length_squared() < 0.0001:
 		return
+	_wake()
 	body.global_transform = _rest
 	body.linear_velocity = Vector3.ZERO
 	body.angular_velocity = Vector3.ZERO

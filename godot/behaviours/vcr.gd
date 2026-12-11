@@ -168,14 +168,14 @@ func _build_vcr_slot_and_buttons() -> void:
 		var cap := MeshInstance3D.new()
 		cap.name = item[0]
 		var bm := BoxMesh.new()
-		bm.size = Vector3(0.036, 0.015, 0.013)
+		bm.size = Vector3(0.036, 0.014, 0.009)
 		cap.mesh = bm
 		var bmat := StandardMaterial3D.new()
 		bmat.albedo_color = item[2]
 		bmat.roughness = 0.7
 		bmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 		cap.material_override = bmat
-		cap.position = Vector3(float(item[1]), 0.023, 0.0065)
+		cap.position = Vector3(float(item[1]), 0.0245, 0.0195)
 		_deck_root.add_child(cap)
 		app.house.outline(cap)
 
@@ -186,12 +186,12 @@ func _build_vcr_slot_and_buttons() -> void:
 		lbl.modulate = Color("#F5F3EB")
 		lbl.outline_size = 0
 		lbl.shaded = false
-		lbl.position = Vector3(0.0, 0.0, 0.0069)
+		lbl.position = Vector3(0.0, 0.0, 0.0049)
 		cap.add_child(lbl)
 
 		var pb := PushButton.new()
 		cap.add_child(pb)
-		pb.build(Vector3(0.0, 0.0, -1.0), 0.0065)
+		pb.build(Vector3(0.0, 0.0, -1.0), 0.005)
 		made_btns.append(pb)
 
 	btn_rew = made_btns[0]
@@ -313,45 +313,31 @@ func _make_vhs_cassette(season_num: int, shell_col: Color, home_xf: Transform3D)
 	visual.name = "vhs_visual_s%02d" % season_num
 	body.add_child(visual)
 
-	# 1. Molded 1990s plastic VHS cassette shell (18.8 x 2.5 x 10.4 cm, front guard flap along -Z, spine label along +Z):
-	var shell_mi := MeshInstance3D.new()
+	# 1. Merge cassette shell + guard flap + top window into 1 vertex-coloured ArrayMesh (1 draw + 1 Ink):
+	var shell_st := SurfaceTool.new()
+	shell_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var shell_bm := BoxMesh.new()
 	shell_bm.size = TAPE_SIZE
-	shell_mi.mesh = shell_bm
+	_append_tinted_box(shell_st, shell_bm, Transform3D.IDENTITY, shell_col)
+	var gm := BoxMesh.new()
+	gm.size = Vector3(TAPE_SIZE.x * 0.98, TAPE_SIZE.y * 0.88, 0.008)
+	_append_tinted_box(shell_st, gm, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -TAPE_SIZE.z * 0.5 + 0.002)), shell_col.darkened(0.28))
+	var wm := BoxMesh.new()
+	wm.size = Vector3(0.118, 0.0012, 0.044)
+	_append_tinted_box(shell_st, wm, Transform3D(Basis.IDENTITY, Vector3(0.0, TAPE_SIZE.y * 0.5 + 0.0004, -0.004)), Color("#17181E"))
+	var shell_mi := MeshInstance3D.new()
+	shell_mi.mesh = shell_st.commit()
 	var smat := StandardMaterial3D.new()
-	smat.albedo_color = shell_col
+	smat.albedo_color = Color.WHITE
+	smat.vertex_color_use_as_albedo = true
+	smat.vertex_color_is_srgb = true
 	smat.roughness = 0.65
 	smat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	shell_mi.material_override = smat
 	visual.add_child(shell_mi)
 	app.house.outline(shell_mi)
 
-	# Front hinged tape-guard edge along -Z (the end that slides into the VCR):
-	var guard_mi := MeshInstance3D.new()
-	var gm := BoxMesh.new()
-	gm.size = Vector3(TAPE_SIZE.x * 0.98, TAPE_SIZE.y * 0.88, 0.008)
-	guard_mi.mesh = gm
-	var gmat := StandardMaterial3D.new()
-	gmat.albedo_color = shell_col.darkened(0.28)
-	gmat.roughness = 0.75
-	gmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	guard_mi.material_override = gmat
-	guard_mi.position = Vector3(0.0, 0.0, -TAPE_SIZE.z * 0.5 + 0.002)
-	visual.add_child(guard_mi)
-
-	# 2. Dual clear-window magnetic tape reels on top (+Y face):
-	var win_mi := MeshInstance3D.new()
-	var wm := BoxMesh.new()
-	wm.size = Vector3(0.118, 0.0012, 0.044)
-	win_mi.mesh = wm
-	var wmat := StandardMaterial3D.new()
-	wmat.albedo_color = Color("#17181E")
-	wmat.roughness = 0.4
-	wmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	win_mi.material_override = wmat
-	win_mi.position = Vector3(0.0, TAPE_SIZE.y * 0.5 + 0.0004, -0.004)
-	visual.add_child(win_mi)
-
+	# 2. Dual magnetic tape reels on top (+Y face):
 	var reel_mat := StandardMaterial3D.new()
 	reel_mat.albedo_color = Color("#EAE6DC")
 	reel_mat.roughness = 0.6
@@ -364,13 +350,14 @@ func _make_vhs_cassette(season_num: int, shell_col: Color, home_xf: Transform3D)
 	var reels: Array[MeshInstance3D] = []
 	for rx: float in [-0.036, 0.036]:
 		var rmi := MeshInstance3D.new()
+		rmi.set_meta("no_ink", true)
 		rmi.mesh = reel_cyl
 		rmi.material_override = reel_mat
 		rmi.position = Vector3(rx, TAPE_SIZE.y * 0.5 + 0.0009, -0.004)
 		visual.add_child(rmi)
 		reels.append(rmi)
 
-	# 3. Custom user VHS box-art texture (from Media.folder("vhs")) OR retro 1990s T-120 ruled sticker label!
+	# 3. Custom user VHS box-art texture OR retro 1990s T-120 ruled sticker label:
 	var user_cover := _load_user_vhs_cover(season_num)
 	var face_mat := StandardMaterial3D.new()
 	face_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -378,6 +365,7 @@ func _make_vhs_cassette(season_num: int, shell_col: Color, home_xf: Transform3D)
 
 	# Top face sticker / slipcase art panel:
 	var top_label := MeshInstance3D.new()
+	top_label.set_meta("no_ink", true)
 	var tqm := QuadMesh.new()
 	tqm.size = Vector2(0.158, 0.088) if user_cover != null else Vector2(0.108, 0.034)
 	top_label.mesh = tqm
@@ -388,6 +376,7 @@ func _make_vhs_cassette(season_num: int, shell_col: Color, home_xf: Transform3D)
 
 	# Spine label along +Z (faces outward toward the player while racked in the walnut tower!):
 	var spine_label := MeshInstance3D.new()
+	spine_label.set_meta("no_ink", true)
 	var sqm := QuadMesh.new()
 	sqm.size = Vector2(0.156, 0.019)
 	spine_label.mesh = sqm
@@ -684,9 +673,7 @@ func _check_slot_insertion() -> void:
 		if ej_body == null or not is_instance_valid(ej_body):
 			_ejected_must_clear = {}
 		else:
-			var na := sf_inv * (ej_body.global_position - ej_body.global_basis.z * (TAPE_SIZE.z * 0.45))
-			var nb := sf_inv * (ej_body.global_position + ej_body.global_basis.z * (TAPE_SIZE.z * 0.45))
-			var en := na if na.distance_to(Vector3(0, 0, 0.02)) <= nb.distance_to(Vector3(0, 0, 0.02)) else nb
+			var en := sf_inv * (ej_body.global_position - ej_body.global_basis.z * (TAPE_SIZE.z * 0.45))
 			var at_tower := ej_body.freeze and ej_body.global_position.distance_to((_ejected_must_clear.home_xf as Transform3D).origin) < 0.025
 			if at_tower or en.z > EJECT_CLEAR_Z or absf(en.x) > 0.14 or absf(en.y) > 0.085:
 				_ejected_must_clear = {}
@@ -698,16 +685,29 @@ func _check_slot_insertion() -> void:
 			continue
 		if not _ejected_must_clear.is_empty() and int(_ejected_must_clear.get("season", -1)) == int(entry.season):
 			continue
-		# Check both the tape center and its leading guard edge (-Z or +Z, whichever is aimed at the throat):
+		# Require the front guard edge (-Z) aimed straight into the throat with tight horizontal/vertical/rotational alignment:
 		var body: RigidBody3D = entry.body
+		var z_dot := sf.basis.z.dot(body.global_basis.z)
+		var y_dot := sf.basis.y.dot(body.global_basis.y)
+		if z_dot < 0.88 or y_dot < 0.85:
+			continue
 		var center_loc := sf_inv * body.global_position
-		var nose_a := sf_inv * (body.global_position - body.global_basis.z * (TAPE_SIZE.z * 0.45))
-		var nose_b := sf_inv * (body.global_position + body.global_basis.z * (TAPE_SIZE.z * 0.45))
-		var nose := nose_a if nose_a.distance_to(Vector3(0, 0, 0.02)) <= nose_b.distance_to(Vector3(0, 0, 0.02)) else nose_b
-		if absf(nose.x) <= 0.095 and absf(nose.y) <= 0.048 and nose.z >= -0.025 and nose.z <= SLOT_CATCH_DIST:
+		var nose := sf_inv * (body.global_position - body.global_basis.z * (TAPE_SIZE.z * 0.45))
+		if absf(nose.x) <= 0.034 and absf(nose.y) <= 0.024 and nose.z >= -0.015 and nose.z <= 0.058:
 			if c.holder != null or not body.freeze or center_loc.length() < 0.09:
 				insert_tape(entry)
 				return
+
+
+static func _append_tinted_box(st: SurfaceTool, bm: BoxMesh, xf: Transform3D, col: Color) -> void:
+	var arr := bm.get_mesh_arrays()
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var norms: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	for ii in idx:
+		st.set_color(col)
+		st.set_normal(xf.basis * norms[ii])
+		st.add_vertex(xf * verts[ii])
 
 
 func _process(dt: float) -> void:

@@ -67,6 +67,7 @@ func _ready() -> void:
 	await _latch_and_trigger_hold_checks()
 	_knob_checks()
 	await _rumpus_prop_checks()
+	await _water_accounting_and_flow_checks()
 
 	var hung := Cord.coil(Vector3.ZERO, Vector3(0.5, 0, 0), 0.6, 60)
 	check("a slack cord runs from one end to the other and hangs between", hung[0].is_zero_approx() and hung[60].is_equal_approx(Vector3(0.5, 0, 0)) and hung[30].y < -0.05)
@@ -1881,6 +1882,85 @@ func _rumpus_prop_checks() -> void:
 	check("tidying reseals and refills the soda can", can_b.sealed and can_b.vessel.sealed and is_equal_approx(can_b.vessel.water, 0.355))
 
 	root.queue_free()
+	await _frames(2)
+
+
+func _water_accounting_and_flow_checks() -> void:
+	check("ground water shaders declare ALPHA and depth_draw_never for true translucency",
+			"ALPHA" in Water.SHEET_SHADER and "depth_draw_never" in Water.SHEET_SHADER
+			and "ALPHA" in Water.PUDDLE_SHADER and "depth_draw_never" in Water.PUDDLE_SHADER)
+	check("granular WaterSheet uses 5 cm cells", is_equal_approx(Water.WaterSheet.CELL_M, 0.05))
+
+	# Clean slate for isolated water checks:
+	for p_old in get_tree().get_nodes_in_group(Water.PUDDLES):
+		if is_instance_valid(p_old):
+			p_old.free()
+	WaterDrain.reset_ledger()
+	await _frames(2)
+
+	var base := Vector3(80.0, 0.0, 80.0)
+	var upper_slab := _fixed_box(base + Vector3(0.0, 0.80, 0.0), Vector3(2.2, 0.1, 2.2), Layers.WORLD)
+	var lower_slab := _fixed_box(base + Vector3(2.4, -0.05, 0.0), Vector3(3.2, 0.1, 3.2), Layers.WORLD)
+	var drain := WaterDrain.new()
+	drain.drain_id = &"test/lower_grate"
+	drain.capture_radius = 0.30
+	drain.slope_radius = 4.2
+	add_child(drain)
+	drain.global_position = base + Vector3(1.65, 0.0, 0.0)
+	await _frames(2)
+
+	# 1. Premultiplied RGBA8 check with dark coffee on the lower slab: zero white RGB in dry texels.
+	var lower_sheet := Water.place_puddle(self, base + Vector3(2.4, 0.0, 0.5), 0.12, Water.COFFEE, lower_slab)
+	check("elevated or lower broad slabs >= 1.6 m spawn a WaterSheet", lower_sheet is Water.WaterSheet)
+	if lower_sheet is Water.WaterSheet:
+		var ws := lower_sheet as Water.WaterSheet
+		var c := ws._world_to_cell(base + Vector3(2.4, 0.0, 0.5))
+		var wet_px: Color = ws._image.get_pixel(c.x, c.y)
+		var dry_px: Color = ws._image.get_pixel(mini(c.x + 8, Water.WaterSheet.GRID_N - 1), c.y)
+		check("WaterSheet stores premultiplied wet pixels and zero-RGB dry texels",
+				wet_px.a > 0.01 and wet_px.r <= wet_px.a + 0.02 and dry_px == Color(0.0, 0.0, 0.0, 0.0))
+	for p_old in get_tree().get_nodes_in_group(Water.PUDDLES):
+		if is_instance_valid(p_old):
+			p_old.free()
+	WaterDrain.reset_ledger()
+	await _frames(2)
+
+	# 2. Multi-height cascade (y=0.85 upper platform -> waterfall off east lip -> y=0.0 floor -> drain) & mass balance:
+	var upper_hit := Water.place_puddle(self, base + Vector3(1.00, 0.85, 0.0), 0.45, Water.COLOUR, upper_slab)
+	check("high elevated broad platform (>= 1.6 m) also uses WaterSheet",
+			upper_hit is Water.WaterSheet and absf((upper_hit as Water.WaterSheet).sheet_y - 0.85) < 0.02)
+	await _frames(200)
+	var sum := WaterDrain.summary(get_tree())
+	var accounted := float(sum["active_surface_litres"]) + float(sum["drained_litres"]) + float(sum["evaporated_litres"]) + float(sum["wiped_litres"])
+	check("elevated sheet cascades down to the lower slab and reaches the open drain (drained=%.3f L)" % drain.drained_litres,
+			drain.drained_litres > 0.04)
+	check("water ledger accounts conservatively for deposited volume (%.3f of 0.450 L)" % accounted,
+			absf(accounted - 0.45) < 0.045)
+
+	# 3. Closed/clogged drain backs water up on the floor, then drains once reopened:
+	for p_old in get_tree().get_nodes_in_group(Water.PUDDLES):
+		if is_instance_valid(p_old):
+			p_old.free()
+	await _frames(2)
+	drain.open = false
+	var before_closed := drain.drained_litres
+	Water.place_puddle(self, drain.global_position, 0.20, Water.COLOUR, lower_slab)
+	await _frames(25)
+	var closed_sum := WaterDrain.summary(get_tree())
+	check("a closed drain swallows 0 L and lets water pool above the grate",
+			is_equal_approx(drain.drained_litres, before_closed) and float(closed_sum["active_surface_litres"]) > 0.12)
+	drain.open = true
+	await _frames(45)
+	check("reopening the drain clears the backed-up pool into the drain (drained=%.3f L)" % (drain.drained_litres - before_closed),
+			drain.drained_litres > before_closed + 0.04)
+
+	for p_old in get_tree().get_nodes_in_group(Water.PUDDLES):
+		if is_instance_valid(p_old):
+			p_old.free()
+	drain.queue_free()
+	upper_slab.queue_free()
+	lower_slab.queue_free()
+	WaterDrain.reset_ledger()
 	await _frames(2)
 
 

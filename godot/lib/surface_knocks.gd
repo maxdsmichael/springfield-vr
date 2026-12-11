@@ -50,7 +50,7 @@ func step(space: PhysicsDirectSpaceState3D, tracking: Transform3D, knuckle: Vect
 		var cue := Matter.knock_on(hit.collider, hit.shape, "", hit.position)
 		if not cue.is_empty():
 			var hard := clampf((speed - Door.KNOCK_SPEED) / (Door.KNOCK_HARD - Door.KNOCK_SPEED), 0, 1)
-			Sounds.play(cue, hit.position, lerpf(-14, 0, hard), randf_range(0.97, 1.03))
+			Sounds.play(cue, hit.position, lerpf(-20.0, -6.0, hard), randf_range(0.97, 1.03))
 		return
 
 

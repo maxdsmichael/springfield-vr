@@ -1,87 +1,154 @@
-# Behaviour "phone": the TV room's desk phone, which plays show clips cut from your own episodes.
-#
-# The prop needs these split parts (see rooms/tv-room/spec.json):
-#   "moving phone handset"   the handset in its cradle
-#   "phone keypad"           the panel the keys are drawn on (textures/phone_keypad.png, made by
-#                            tools/draw_keypad.py). It faces west in the prop's frame, tilted up.
-#
-# How it feels: lift the handset and you hear the next clip in turn, from the handset, or a dial tone if
-# you have no clips. It is faint until the handset is at your ear. A curly cord joins the handset to
-# the phone and stretches as far as you carry it. Press a key and you hear that clip instead: 1 is the first, 0 the tenth. Put the
-# handset back on its cradle to hang up. Pressing a key also picks up, like a speakerphone.
-# The handset is a loose part (lib/interact/carried.gd): dropped on the floor, the call goes on.
-#
-# Clips are clips/tv-room/phone/<slot>.ogg in your media folder (lib/media.gd), cut by
-# "python tools/media.py clips" from the cues in rooms/tv-room/clips.json. A slot you don't have gives the
-# dial tone. A file named "autostart" in that folder picks up at launch, for testing without the headset.
+# Behaviour "phone": TV-room desk phone & kitchen wall phone, playing curated show clips from
+# clips/<room>/phone/*.ogg cut via `python tools/media.py clips`.
+# Supports dynamic keypad orientation with a pixel-crisp QuadMesh overlay + aligned TouchPoints,
+# dynamic handset coiled cord attachment, and >10 clip banks paged via '*' and '#'.
 extends Node3D
 
-const CLIPS := "clips/tv-room/phone"
 const KEYS := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "star", "0", "hash"]   # as laid out, row by row
-# The keypad panel, measured in the prop's own frame (metres): its top corners as you face it, a bottom
-# corner, and the way the keys face. The picture's 3 by 4 grid fills this exactly.
-const TOP_LEFT := Vector3(-0.1159, 0.5703, 0.0365)
-const TOP_RIGHT := Vector3(-0.1159, 0.5703, 0.1223)
-const BOTTOM_LEFT := Vector3(-0.1995, 0.5087, 0.0365)
-const FACING := Vector3(-0.592, 0.806, 0.0)
-const KEY_RADIUS := 0.012                 # keys are 2.6 to 2.9 cm apart
+# Exact TV-room desk phone keypad corners (side table with lamp and phone), in prop's local space:
+const TV_TOP_LEFT := Vector3(-0.1159, 0.5703, 0.0365)
+const TV_TOP_RIGHT := Vector3(-0.1159, 0.5703, 0.1223)
+const TV_BOTTOM_LEFT := Vector3(-0.1995, 0.5087, 0.0365)
+const TV_FACING := Vector3(-0.592, 0.806, 0.0)
+const TV_CORD_STUB := Vector3(-0.036, 0.492, 0.200)
+const TV_CORD_HANDSET := Vector3(-0.050, 0.535, 0.205)
+
+const KEY_RADIUS := 0.012                 # keys are ~2.6 cm apart
 const DIAL_DELAY := 0.4                   # seconds between a key's tone and its clip
-const EAR := 0.12                         # metres from the middle of your head: the voice is at full loudness this near,
-                                          # a quarter as loud at twice as far, and next to nothing at arm's length
-# The cord's two ends, in the prop's own frame: the free end of the stub of cord the game's phone has,
-# and the end of the handset over it.
-const CORD_STUB := Vector3(-0.036, 0.492, 0.200)
-const CORD_HANDSET := Vector3(-0.050, 0.535, 0.205)
+const EAR := 0.12                         # inverse-square attenuation reference distance
 
 var app: Node
+var room: Node3D
 var handset: Node3D
 var keys: TouchPoints
 var slots := {}                           # slot number -> clip file
 var next_slot := 0                        # index into the sorted slot numbers, for picking up
+var bank := 0                             # page of 10 slots when slots.size() > 10 (* / # step banks)
 var off_hook := false
 var voice: AudioStreamPlayer3D            # clips and the dial tone, from the handset
 var beep: AudioStreamPlayer3D             # key tones and the cradle's clunk
+var _clips_dir := "clips/tv-room/phone"
 
 
 func setup(prop: Node3D, main: Node) -> void:
 	app = main
+	room = get_meta("room") if has_meta("room") else prop.get_parent()
+	var rname := String(room.name) if room != null else "tv-room"
+	_clips_dir = "clips/%s/phone" % rname
+
 	handset = _part(prop, "moving phone handset")
 	var keypad := _part(prop, "phone keypad") as MeshInstance3D
-	var paint := StandardMaterial3D.new()
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.albedo_texture = load("res://textures/phone_keypad.png")
-	# The build lays a picture over the whole part as seen from the side, and this part is a slab: its
-	# lower end would get the bottom row of keys. Stretched by this much, the picture ends where the
-	# slab's sloping top does, and the end shows the picture's dark edge.
-	var whole := keypad.mesh.get_aabb().size.y / (TOP_LEFT.y - BOTTOM_LEFT.y)
-	paint.uv1_scale = Vector3(-1, whole, 1)   # -1: pictures are laid as seen from the east; this one is seen from the west
-	paint.uv1_offset = Vector3(1, 0, 0)
-	paint.texture_repeat = false
-	keypad.material_override = paint
+	var geom := _keypad_geometry(prop, keypad)
+	var top_left: Vector3 = geom.top_left
+	var top_right: Vector3 = geom.top_right
+	var bottom_left: Vector3 = geom.bottom_left
+	var facing: Vector3 = geom.facing
+
+	# Paint the solid keypad slab cleanly and mount a crisp UV-locked QuadMesh decal over its front face
+	# so tilted/vertical keypads never suffer projection-axis striping:
+	var slab_mat := StandardMaterial3D.new()
+	slab_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	slab_mat.roughness = 1.0
+	slab_mat.albedo_color = Color("#8FB8D8")
+	keypad.material_override = slab_mat
+
+	var quad := MeshInstance3D.new()
+	quad.name = "KeypadFace"
+	quad.set_meta("no_ink", true)
+	var qm := QuadMesh.new()
+	var right_vec := top_right - top_left
+	var down_vec := bottom_left - top_left
+	qm.size = Vector2(right_vec.length(), down_vec.length())
+	quad.mesh = qm
+	var face_mat := StandardMaterial3D.new()
+	face_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	face_mat.albedo_texture = load("res://textures/phone_keypad.png")
+	face_mat.texture_repeat = false
+	quad.material_override = face_mat
+	var q_center := (top_left + top_right + bottom_left + (bottom_left + right_vec)) * 0.25 + facing * 0.0008
+	var x_ax := right_vec.normalized()
+	var y_ax := (-down_vec).normalized()
+	var z_ax := x_ax.cross(y_ax).normalized()
+	prop.add_child(quad)
+	quad.global_transform = prop.global_transform * Transform3D(Basis(x_ax, y_ax, z_ax), q_center)
+
 	var spots := {}
 	for i in KEYS.size():
 		var across := (i % 3 + 0.5) / 3.0
 		var down := (floori(i / 3.0) + 0.5) / 4.0
-		var local := TOP_LEFT + (TOP_RIGHT - TOP_LEFT) * across + (BOTTOM_LEFT - TOP_LEFT) * down
-		spots[KEYS[i]] = prop.to_global(local + FACING * 0.004)
+		var local := top_left + right_vec * across + down_vec * down
+		spots[KEYS[i]] = prop.to_global(local + facing * 0.004)
 	keys = TouchPoints.new(spots, KEY_RADIUS)
+
 	var loose: Carried = handset.get_meta("carried")
 	loose.taken.connect(func(_hand):
 		if not off_hook:
 			_pick_up())
 	loose.put_back.connect(_hang_up)
+
 	voice = _player()
 	voice.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
 	voice.unit_size = EAR
 	voice.max_db = 0.0
 	beep = _player()
+
+	var anchors := _cord_anchors(prop)
 	var cord := Cord.new()
 	add_child(cord)
-	cord.join(prop, CORD_STUB, handset, handset.to_local(prop.to_global(CORD_HANDSET)), Matter.colour_of(handset as MeshInstance3D).darkened(0.55))
+	cord.join(prop, anchors[0], handset, handset.to_local(prop.to_global(anchors[1])), Matter.colour_of(handset as MeshInstance3D).darkened(0.55))
 	app.house.outline(cord)
-	_scan(Media.folder(CLIPS))
-	if FileAccess.file_exists(Media.folder(CLIPS) + "/autostart"):
+
+	_scan(Media.folder(_clips_dir))
+	if FileAccess.file_exists(Media.folder(_clips_dir) + "/autostart"):
 		_pick_up()
+
+
+func _keypad_geometry(prop: Node3D, keypad: MeshInstance3D) -> Dictionary:
+	if "side table" in String(prop.name).to_lower():
+		return {
+			"top_left": TV_TOP_LEFT,
+			"top_right": TV_TOP_RIGHT,
+			"bottom_left": TV_BOTTOM_LEFT,
+			"facing": TV_FACING,
+		}
+	var kbox := keypad.mesh.get_aabb()
+	var to_prop := prop.global_transform.affine_inverse() * keypad.global_transform
+	var thin := kbox.size.min_axis_index()
+	var axes: Array[int] = [0, 1, 2]
+	axes.erase(thin)
+	# Identify vertical vs horizontal axis in prop space:
+	var vert_idx: int = axes[0] if absf((to_prop.basis[axes[0]]).normalized().y) >= absf((to_prop.basis[axes[1]]).normalized().y) else axes[1]
+	var horiz_idx: int = axes[1] if vert_idx == axes[0] else axes[0]
+	var prop_box := (prop as MeshInstance3D).mesh.get_aabb() if prop is MeshInstance3D and (prop as MeshInstance3D).mesh != null else AABB()
+	var facing_dir := (to_prop.basis[thin]).normalized()
+	var k_mid := to_prop * kbox.get_center()
+	if facing_dir.dot(k_mid - prop_box.get_center()) < 0.0:
+		facing_dir = -facing_dir
+	var up_dir := (to_prop.basis[vert_idx]).normalized()
+	if up_dir.y < 0.0:
+		up_dir = -up_dir
+	var right_dir := (-facing_dir).cross(up_dir).normalized()
+	var half_w := kbox.size[horiz_idx] * 0.48
+	var half_h := kbox.size[vert_idx] * 0.48
+	var front_off := kbox.size[thin] * 0.5
+	var center := k_mid + facing_dir * front_off
+	return {
+		"top_left": center - right_dir * half_w + up_dir * half_h,
+		"top_right": center + right_dir * half_w + up_dir * half_h,
+		"bottom_left": center - right_dir * half_w - up_dir * half_h,
+		"facing": facing_dir,
+	}
+
+
+func _cord_anchors(prop: Node3D) -> Array[Vector3]:
+	if "side table" in String(prop.name).to_lower():
+		return [TV_CORD_STUB, TV_CORD_HANDSET]
+	var pbox := (prop as MeshInstance3D).mesh.get_aabb() if prop is MeshInstance3D and (prop as MeshInstance3D).mesh != null else AABB()
+	var hbox := (handset as MeshInstance3D).mesh.get_aabb() if handset is MeshInstance3D and (handset as MeshInstance3D).mesh != null else AABB()
+	var h_to_p := prop.global_transform.affine_inverse() * handset.global_transform
+	var h_bot := h_to_p * Vector3(hbox.get_center().x, hbox.position.y + 0.015, hbox.get_center().z)
+	var stub := Vector3(lerpf(pbox.position.x, pbox.end.x, 0.25), pbox.position.y + 0.01, lerpf(pbox.position.z, pbox.end.z, 0.5))
+	return [stub, h_bot]
 
 
 func _part(prop: Node3D, part_name: String) -> Node3D:
@@ -131,8 +198,21 @@ func _press(key: String) -> void:
 	beep.stream = load("res://sounds/key_%s.wav" % key)
 	beep.play()
 	off_hook = true
+	var max_slot := 10
+	for k: int in slots.keys():
+		max_slot = maxi(max_slot, k)
+	var total_banks := maxi(1, ceili(float(max_slot) / 10.0))
+	if key == "hash":
+		bank = (bank + 1) % total_banks
+		return
+	if key == "star":
+		bank = posmod(bank - 1, total_banks)
+		return
 	if key.is_valid_int():
-		var slot := 10 if key == "0" else int(key)
+		var base := 10 if key == "0" else int(key)
+		var slot := bank * 10 + base
+		if not slots.has(slot) and slots.has(base):
+			slot = base
 		voice.stop()
 		get_tree().create_timer(DIAL_DELAY).timeout.connect(_dialled.bind(slot))
 
@@ -163,5 +243,6 @@ func _clunk() -> void:
 
 # "Tidy the room" in the settings: hang up.
 func tidy() -> void:
+	bank = 0
 	if off_hook:
 		_hang_up()

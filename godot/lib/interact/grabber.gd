@@ -269,12 +269,15 @@ func nearest(c: XRController3D, among = null, fresh := true) -> Holdable:
 	for p: Vector3 in points:
 		spread = maxf(spread, p.distance_to(middle))
 	for thing: Holdable in among if among != null else get_tree().get_nodes_in_group(Holdable.GROUP):
-		if (best and thing.priority < best.priority) or thing.far_from(middle, spread) or not thing.takeable(c) or (not fresh and thing.small()):
+		if (best and thing.priority < best.priority) or thing.far_from(middle, spread) or (not fresh and thing.small()):
 			continue
 		var d := Hands.reach(c, thing.distance, points)
-		if d < thing.within and (d < best_distance or thing.priority > best.priority):
-			best_distance = d
-			best = thing
+		if d >= thing.within or (best and thing.priority == best.priority and d >= best_distance):
+			continue
+		if not thing.takeable(c):
+			continue
+		best_distance = d
+		best = thing
 	return best
 
 

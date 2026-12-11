@@ -57,7 +57,8 @@
     {"name": "desk lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp", "note": "The game's clamp lamp. A push button on a little switch box on the desk lights its head.",
      "source": {"game": [[[13.0, 8.7, 4.77], [13.6, 9.4, 5.8]]]}, "fit": {"z": 0.5}, "at": {"x": 3.02, "y": 2.58, "z": {"bottom": 0.755}},
      "split": [{"name": "lamp shade", "surface": "cloth", "pieces": true, "box": [[2.84, 2.37, 1.08], [3.1, 2.65, 1.27]]}],
-     "add": [{"name": "lamp switch", "surface": "plastic", "shape": "box", "box": [[2.88, 2.68, 0.755], [2.95, 2.75, 0.78]], "colour": "#2B2530"},
+     "add": [{"name": "lamp bulb", "surface": "glass", "shape": "ball", "box": [[2.94, 2.48, 1.12], [3.00, 2.54, 1.18]], "colour": "#F4F1E6"},
+             {"name": "lamp switch", "surface": "plastic", "shape": "box", "box": [[2.88, 2.68, 0.755], [2.95, 2.75, 0.78]], "colour": "#2B2530"},
              {"name": "moving lamp button", "surface": "plastic", "shape": "round", "axis": [0, 0, 1], "box": [[2.9, 2.7, 0.78], [2.93, 2.73, 0.79]], "colour": "#D9443F",
               "button": {"push": [0, 0, -1], "travel": 0.006}}]},
     {"name": "corkboard", "surface": "rubber", "tag": "fixed", "source": {"game": [[[13.78, 6.6, 5.1], [13.88, 9.6, 6.7]]]}, "fit": {"y": 1.1}, "at": {"y": 2.13, "flush": "east", "z": {"bottom": 1.12}}},
@@ -97,7 +98,8 @@
        {"name": "wheel 2", "surface": "rubber", "shape": "round", "axis": [0, 1, 0], "box": [[1.792, 2.015, 0.0], [1.848, 2.05, 0.056]], "colour": "#F4F1E6"},
        {"name": "wheel 3", "surface": "rubber", "shape": "round", "axis": [0, 1, 0], "box": [[1.352, 1.85, 0.0], [1.408, 1.885, 0.056]], "colour": "#F4F1E6"},
        {"name": "wheel 4", "surface": "rubber", "shape": "round", "axis": [0, 1, 0], "box": [[1.352, 2.015, 0.0], [1.408, 2.05, 0.056]], "colour": "#F4F1E6"}
-     ]}
+     ]},
+    {"name": "outlet east", "material": "plastic", "tag": "fixed", "source": {"model": "wall_outlet"}, "fit": {"z": 0.115}, "at": {"y": 2.95, "flush": "east", "z": {"centre": 0.30}}}
   ],
   "cameras": [
     {"name": "1-from-the-door", "eye": [1.87, 0.35, 1.6], "look": [1.2, 3.6, 0.8]},

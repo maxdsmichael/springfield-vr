@@ -99,6 +99,9 @@ The table covers all 273 .ogg and .wav files in godot/sounds. The [resource inde
 | `door_slam_take2.wav` | Keep. Previously credited recording or layered recording. |
 | `door_unlatch.wav` | Keep. Previously credited recording or layered recording. |
 | `door_unlatch_take2.wav` | Keep. Previously credited recording or layered recording. |
+| `door_knocker_1.wav` | Replace. Currently synthesized or approximate. |
+| `door_knocker_2.wav` | Replace. Currently synthesized or approximate. |
+| `door_knocker_3.wav` | Replace. Currently synthesized or approximate. |
 | `doorbell_ding.wav` | Replace. Currently synthesized or approximate. |
 | `doorbell_dong.wav` | Replace. Currently synthesized or approximate. |
 | `drain_gurgle.wav` | Replace. Currently synthesized or approximate. |

@@ -108,9 +108,15 @@ func build(from: Vector3, to: Vector3, swing: Array, solids: Node3D) -> void:
 	body.max_contacts_reported = 4
 	body.body_entered.connect(func(other: Node):
 		# Struck as fast as the door's face moves where it meets the thing: slowly by the hinge, fast at the
-		# free edge. A glass just behind a cupboard door is touched as the door starts to open, and stays whole.
+		# free edge. When mounted locked on a Carried prop (e.g. a swing-arm floor lamp swung in hand),
+		# forward the mount's velocity at the contact point.
 		var at: Vector3 = other.global_position if other is Node3D else _pivot
-		Holdable.strike(other, body, at, body.angular_velocity.cross(at - _pivot).length()))
+		var speed := body.angular_velocity.cross(at - _pivot).length()
+		var hitter: Node3D = body
+		if body.freeze and _mount != null:
+			hitter = _mount
+			speed = (_mount.linear_velocity + _mount.angular_velocity.cross(at - _mount.global_position)).length()
+		Holdable.strike(other, hitter, at, speed))
 
 	var follow := RemoteTransform3D.new()   # the part you see goes where the body goes
 	follow.update_scale = false

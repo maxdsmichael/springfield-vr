@@ -58,8 +58,13 @@ func _ready() -> void:
 
 func _process(_dt: float) -> void:
 	var count := _capture.get_frames_available()
+	var playbacks: Array[AudioStreamGeneratorPlayback] = []
 	for p in outs:
-		count = mini(count, (p.get_stream_playback() as AudioStreamGeneratorPlayback).get_frames_available())
+		var pb := p.get_stream_playback() as AudioStreamGeneratorPlayback
+		if pb == null:
+			return
+		playbacks.append(pb)
+		count = mini(count, pb.get_frames_available())
 	if count <= 0:
 		return
 	var heard := _capture.get_buffer(count)
@@ -79,7 +84,7 @@ func _process(_dt: float) -> void:
 			var m := (f.x + f.y) * 0.5
 			first[i] = Vector2(m, m)
 	for i in outs.size():
-		(outs[i].get_stream_playback() as AudioStreamGeneratorPlayback).push_buffer(second if split and i == 1 else first)
+		playbacks[i].push_buffer(second if split and i == 1 else first)
 
 
 # How loud it is, as a volume knob sets it: decibels, 0 as played. At or below SILENT it is shut off.

@@ -47,6 +47,7 @@ var _clock_ahead := 0           # seconds the house's time is ahead of the real 
 var _pending_auto_ink: Array[WeakRef] = []
 var _auto_ink_queued := false
 var _tree_hooked := false
+var _flat_mats := {}
 
 
 func _init() -> void:
@@ -100,6 +101,8 @@ func _finalize_house(app: Node, layout: Dictionary, gym: bool) -> void:
 	_auto_ink_subtree(self)
 	_suppress_transparent_ink(self)
 	_apply_distance_lod()
+	if not gym and not layout.is_empty():
+		_batch_static_rooms(layout)
 	if not _tree_hooked and is_inside_tree():
 		get_tree().node_added.connect(_on_tree_node_added)
 		_tree_hooked = true
@@ -125,7 +128,7 @@ func _prewarm_shaders() -> void:
 	sphere.height = 0.0004
 	sphere.radial_segments = 8
 	sphere.rings = 5
-	var codes: Array[String] = [Water.STREAKS, Water.SURFACE_SHADER, Water.PUDDLE_SHADER, Water.SHEET_SHADER, Fire.MARK_SHADER, HandShadow.SHADER_CODE]
+	var codes: Array[String] = [Water.STREAKS, Water.SURFACE_SHADER, Water.PUDDLE_SHADER, Water.SHEET_SHADER, Fire.MARK_SHADER, HandShadow.SHADER_CODE, FluidTrail.WET_TRAIL_SHADER]
 	var mirror_script: GDScript = load("res://behaviours/mirror.gd")
 	if mirror_script != null:
 		codes.append(mirror_script.REFLECT_SHADER)
@@ -145,6 +148,8 @@ func _prewarm_shaders() -> void:
 	var fb_shader: Shader = load("res://shaders/fireball.gdshader") if ResourceLoader.exists("res://shaders/fireball.gdshader") else null
 	if ResourceLoader.exists("res://shaders/concrete_slab.gdshader"):
 		shaders.append(load("res://shaders/concrete_slab.gdshader"))
+	if ResourceLoader.exists("res://shaders/fireplace_brick.gdshader"):
+		shaders.append(load("res://shaders/fireplace_brick.gdshader"))
 	if window_glass_shader != null:
 		shaders.append(window_glass_shader)
 	for sh: Shader in shaders:
@@ -640,36 +645,24 @@ static func extras(node: Node) -> Dictionary:
 
 # The cartoon look: no gloss, no transparency sorting problems, pixel-sharp palette colours.
 func _flatten_materials(mi: MeshInstance3D) -> void:
+	var room_key := ""
+	var cur: Node = mi
+	while cur != null and cur.get_parent() != self:
+		cur = cur.get_parent()
+	if cur != null:
+		room_key = String(cur.name)
 	var mesh := mi.mesh
+	var info := extras(mi)
+	var kind: String = info.get("kind", "prop")
+	var is_dome := bool(info.get("dome", false))
+	var is_open_sky := kind == "sky" or is_dome or String(mi.name) == "beyond driveway back"
+	var watertight: bool = (kind in ["wall", "floor", "ceiling", "beyond", "trim"] or bool(info.get("closed", false))) and not is_dome and not String(mi.name).ends_with(" well")
+	var mi_name_low := String(mi.name).to_lower()
 	for i in mesh.get_surface_count():
-		var mat := mesh.surface_get_material(i) as BaseMaterial3D
-		if mat == null:
+		var src_mat := mesh.surface_get_material(i) as BaseMaterial3D
+		if src_mat == null:
 			continue
-		mat = mat.duplicate()
-		var texture := mat.albedo_texture
-		# The game colours its structure from a 64x64 palette: keep it pixel-sharp so swatches don't blend.
-		# Pictures get smooth, mipmapped filtering so they don't shimmer from afar.
-		if texture and texture.get_width() <= 64:
-			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		else:
-			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		# Alpha-blended surfaces sort badly on opaque furniture, so cut out plant leaves via alpha scissor,
-		# EXCEPT genuine glass materials (`glass_whiteline` on display cabinets/glassware), which stay see-through.
-		var mat_name_low := mat.resource_name.to_lower()
-		var mi_name_low := String(mi.name).to_lower()
-		var is_real_glass_tex := "glass" in mat_name_low and "bulb" not in mi_name_low and "light glass" not in mi_name_low and "chandelier" not in mi_name_low
-		if mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
-			if is_real_glass_tex:
-				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				if mat.albedo_texture == null:
-					mat.albedo_color.a = clampf(mat.albedo_color.a, 0.18, 0.34)
-			else:
-				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-				mat.alpha_scissor_threshold = 0.5
-		var info := extras(mi)
-		var kind: String = info.get("kind", "prop")
-		var is_dome := bool(info.get("dome", false))
-		var is_open_sky := kind == "sky" or is_dome or String(mi.name) == "beyond driveway back"
+		var texture := src_mat.albedo_texture
 		if is_open_sky and sky_shader != null:
 			var sm := ShaderMaterial.new()
 			sm.shader = sky_shader
@@ -692,13 +685,35 @@ func _flatten_materials(mi: MeshInstance3D) -> void:
 			if not sm in sky_materials:
 				sky_materials.append(sm)
 			continue
-		var watertight: bool = (kind in ["wall", "floor", "ceiling", "beyond", "trim"] or bool(info.get("closed", false))) and not is_dome and not String(mi.name).ends_with(" well")
-		mat.cull_mode = BaseMaterial3D.CULL_BACK if watertight else BaseMaterial3D.CULL_DISABLED
-		if info.get("dome", false):   # an outdoor room's sky: its picture's colours, with no sun on it
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-		mat.metallic = 0.0
-		mat.roughness = 1.0
+		var mat_name_low := src_mat.resource_name.to_lower()
+		var is_real_glass_tex := "glass" in mat_name_low and "bulb" not in mi_name_low and "light glass" not in mi_name_low and "chandelier" not in mi_name_low
+		var cache_key := "%s:%d:%d:%d:%d" % [room_key, src_mat.get_instance_id(), 1 if watertight else 0, 1 if is_real_glass_tex else 0, 1 if is_dome else 0]
+		var mat := _flat_mats.get(cache_key) as BaseMaterial3D
+		if mat == null:
+			mat = src_mat.duplicate()
+			# The game colours its structure from a 64x64 palette: keep it pixel-sharp so swatches don't blend.
+			# Pictures get smooth, mipmapped filtering so they don't shimmer from afar.
+			if texture and texture.get_width() <= 64:
+				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			else:
+				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			# Alpha-blended surfaces sort badly on opaque furniture, so cut out plant leaves via alpha scissor,
+			# EXCEPT genuine glass materials (`glass_whiteline` on display cabinets/glassware), which stay see-through.
+			if mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+				if is_real_glass_tex:
+					mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+					if mat.albedo_texture == null:
+						mat.albedo_color.a = clampf(mat.albedo_color.a, 0.18, 0.34)
+				else:
+					mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+					mat.alpha_scissor_threshold = 0.5
+			mat.cull_mode = BaseMaterial3D.CULL_BACK if watertight else BaseMaterial3D.CULL_DISABLED
+			if is_dome:   # an outdoor room's sky: its picture's colours, with no sun on it
+				mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+			mat.metallic = 0.0
+			mat.roughness = 1.0
+			_flat_mats[cache_key] = mat
 		mi.set_surface_override_material(i, mat)
 
 
@@ -1058,16 +1073,16 @@ static func _sample_mesh_colour(mi: MeshInstance3D, img_cache: Dictionary) -> Co
 # and sub-pixel outline shimmer before draw calls are even submitted to GLES3.
 func _apply_distance_lod() -> void:
 	for child in get_children():
-		if not (child is Node3D) or child == _solids or child == view or child == walls or child in behaviours:
+		if not (child is Node3D) or child == _solids or child == view or child == walls:
 			continue
 		var room_node := child as Node3D
 		var rname := String(room_node.name)
-		if rname.begins_with("Ink ") or rname == "ShaderWarmup" or _yards.has(rname):
+		if rname.begins_with("Ink ") or rname == "ShaderWarmup":
 			continue
 		for mi: MeshInstance3D in room_node.find_children("*", "MeshInstance3D", true, false):
 			if mi.mesh == null or mi.material_override == ink_material or mi.material_override == line_material:
 				continue
-			if mi.get_meta("window_pane", false):
+			if mi.material_override is ShaderMaterial or mi.get_meta("no_ink", false) or mi.get_meta("window_pane", false) or mi.extra_cull_margin > 2.0:
 				continue
 			var info := extras(mi)
 			var kind := String(info.get("kind", "prop"))
@@ -1096,6 +1111,185 @@ func _apply_distance_lod() -> void:
 				for sub in mi.get_children():
 					if sub is MeshInstance3D and (sub.material_override == ink_material or sub.material_override == line_material):
 						(sub as MeshInstance3D).visibility_range_end = outline_end
+
+
+func _batch_static_rooms(layout: Dictionary) -> void:
+	var portal_boxes: Array[AABB] = []
+	for p: Dictionary in layout.get("portals", []):
+		var raw: Array = p.get("box", [])
+		if raw.size() < 2:
+			continue
+		var a := Vector3(float(raw[0][0]), float(raw[0][2]), -float(raw[0][1]))
+		var b := Vector3(float(raw[1][0]), float(raw[1][2]), -float(raw[1][1]))
+		var pb := AABB(a.min(b), a.max(b) - a.min(b))
+		if pb.size.y < 2.1:
+			pb.size.y = 2.1
+		portal_boxes.append(pb.grow(0.15))
+
+	for child in get_children():
+		if not (child is Node3D) or get_node_or_null("Ink " + String(child.name)) == null:
+			continue
+		var room_node := child as Node3D
+		var room_inv := room_node.global_transform.affine_inverse()
+		var merged_sources: Array[MeshInstance3D] = []
+		var buckets := {}
+		var bucket_order: Array[String] = []
+		for mi: MeshInstance3D in room_node.find_children("*", "MeshInstance3D", true, false):
+			if mi.owner != room_node or not mi.visible or mi.mesh == null or mi.mesh.get_surface_count() == 0:
+				continue
+			if (mi.layers & 1) == 0 or mi.material_override != null or mi.visibility_range_end != 0.0:
+				continue
+			if mi.get_meta("window_pane", false) or mi.get_meta("no_ink", false):
+				continue
+			if not _can_batch_static_mesh(mi, room_node, portal_boxes):
+				continue
+			var surf_mats := _batch_surface_materials(mi)
+			if surf_mats.is_empty():
+				continue
+			merged_sources.append(mi)
+			var local_xf := room_inv * mi.global_transform
+			var norm_xf := local_xf.basis.inverse().transposed()
+			for s in mi.mesh.get_surface_count():
+				var bm: StandardMaterial3D = surf_mats[s]
+				var arrays := mi.mesh.surface_get_arrays(s)
+				var src_verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+				if src_verts.is_empty():
+					continue
+				var tex: Texture2D = bm.albedo_texture
+				var tex_id := tex.get_instance_id() if tex != null else 0
+				var use_vcol := tex == null or not bm.albedo_color.is_equal_approx(Color.WHITE)
+				var bkey := "%d:%d:%d" % [tex_id, int(bm.cull_mode), 1 if use_vcol else 0]
+				if not buckets.has(bkey):
+					buckets[bkey] = {
+						"tex": tex,
+						"cull": bm.cull_mode,
+						"use_vcol": use_vcol,
+						"filter": bm.texture_filter,
+						"verts": PackedVector3Array(),
+						"norms": PackedVector3Array(),
+						"uvs": PackedVector2Array(),
+						"cols": PackedColorArray(),
+						"idx": PackedInt32Array(),
+					}
+					bucket_order.append(bkey)
+				var bucket: Dictionary = buckets[bkey]
+				var b_verts: PackedVector3Array = bucket.verts
+				var b_norms: PackedVector3Array = bucket.norms
+				var b_uvs: PackedVector2Array = bucket.uvs
+				var b_cols: PackedColorArray = bucket.cols
+				var b_idx: PackedInt32Array = bucket.idx
+				var base := b_verts.size()
+				var src_norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] if arrays[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+				var src_uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV] if arrays[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+				var src_cols: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+				var src_idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+				var tint_col := bm.albedo_color
+				for vi in src_verts.size():
+					b_verts.append(local_xf * src_verts[vi])
+					var n := (norm_xf * src_norms[vi]).normalized() if vi < src_norms.size() else Vector3.UP
+					b_norms.append(n)
+					if tex != null:
+						b_uvs.append(src_uvs[vi] if vi < src_uvs.size() else Vector2.ZERO)
+					if use_vcol:
+						b_cols.append((src_cols[vi] * tint_col) if vi < src_cols.size() else tint_col)
+				if not src_idx.is_empty():
+					for ii in src_idx:
+						b_idx.append(base + ii)
+				else:
+					for vi in src_verts.size():
+						b_idx.append(base + vi)
+				bucket.verts = b_verts
+				bucket.norms = b_norms
+				bucket.uvs = b_uvs
+				bucket.cols = b_cols
+				bucket.idx = b_idx
+		if bucket_order.is_empty():
+			continue
+		var batch_mesh := ArrayMesh.new()
+		var batch_mats: Array[StandardMaterial3D] = []
+		for bkey in bucket_order:
+			var bucket: Dictionary = buckets[bkey]
+			var b_verts: PackedVector3Array = bucket.verts
+			if b_verts.is_empty():
+				continue
+			var out_arr := []
+			out_arr.resize(Mesh.ARRAY_MAX)
+			out_arr[Mesh.ARRAY_VERTEX] = b_verts
+			out_arr[Mesh.ARRAY_NORMAL] = bucket.norms
+			out_arr[Mesh.ARRAY_INDEX] = bucket.idx
+			if bucket.tex != null:
+				out_arr[Mesh.ARRAY_TEX_UV] = bucket.uvs
+			if bucket.use_vcol:
+				out_arr[Mesh.ARRAY_COLOR] = bucket.cols
+			batch_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arr)
+			var bmat := StandardMaterial3D.new()
+			bmat.albedo_color = Color.WHITE
+			bmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+			bmat.roughness = 1.0
+			bmat.metallic = 0.0
+			bmat.cull_mode = bucket.cull
+			if bucket.use_vcol:
+				bmat.vertex_color_use_as_albedo = true
+				bmat.vertex_color_is_srgb = true
+			if bucket.tex != null:
+				bmat.albedo_texture = bucket.tex
+				bmat.texture_filter = bucket.filter
+			batch_mats.append(bmat)
+		if batch_mesh.get_surface_count() == 0:
+			continue
+		var batch_mi := MeshInstance3D.new()
+		batch_mi.name = "StaticBatch"
+		batch_mi.set_meta("no_ink", true)
+		batch_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		batch_mi.mesh = batch_mesh
+		for s in batch_mats.size():
+			batch_mi.set_surface_override_material(s, batch_mats[s])
+		room_node.add_child(batch_mi)
+		for mi: MeshInstance3D in merged_sources:
+			RenderingServer.instance_set_base(mi.get_instance(), RID())
+
+
+func _can_batch_static_mesh(mi: MeshInstance3D, room_node: Node3D, portal_boxes: Array[AABB]) -> bool:
+	for child in mi.get_children():
+		if child is MeshInstance3D and (child.material_override == ink_material or child.material_override == line_material):
+			return false
+	var cur: Node = mi
+	while cur != null and cur != room_node:
+		var cname := String(cur.name)
+		if cname.to_lower() == "fireplace" or cname.begins_with("moving "):
+			return false
+		if cur.has_meta("behaviour") or cur.has_meta("holdable") or cur.has_meta("push_button") or cur.get_meta("no_batch", false):
+			return false
+		var info := extras(cur)
+		if info.has("behaviour") or info.has("door") or info.has("portal_key") or info.has("hinge") or info.has("slide") or info.has("spin") or info.has("knob") or info.has("knocker") or info.has("button") or info.has("cloth") or info.has("swings") or info.has("climb") or _loose(info):
+			return false
+		var tag := String(info.get("tag", ""))
+		var kind := String(info.get("kind", "prop"))
+		if tag == "moves" or kind == "sky" or bool(info.get("dome", false)):
+			return false
+		cur = cur.get_parent()
+	var world_box := mi.global_transform * mi.mesh.get_aabb()
+	for pb: AABB in portal_boxes:
+		if world_box.intersects(pb):
+			return false
+	return true
+
+
+func _batch_surface_materials(mi: MeshInstance3D) -> Array[StandardMaterial3D]:
+	var mats: Array[StandardMaterial3D] = []
+	for s in mi.mesh.get_surface_count():
+		var mat := mi.get_surface_override_material(s)
+		if mat == null:
+			mat = mi.mesh.surface_get_material(s)
+		if not (mat is StandardMaterial3D):
+			return []
+		var bm := mat as StandardMaterial3D
+		if bm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or bm.shading_mode != BaseMaterial3D.SHADING_MODE_PER_PIXEL or bm.emission_enabled:
+			return []
+		if not bm.uv1_scale.is_equal_approx(Vector3.ONE) or not bm.uv1_offset.is_equal_approx(Vector3.ZERO):
+			return []
+		mats.append(bm)
+	return mats
 
 
 # A window's sky panel stands just outside the house wall, so you can't see out past it. Where a yard
@@ -1584,6 +1778,8 @@ func tidy() -> void:
 	get_tree().call_group(Holdable.GROUP, "tidy")
 	get_tree().call_group(Vessel.GROUP, "tidy")
 	get_tree().call_group(Water.PUDDLES, "queue_free")
+	WaterDrain.reset_ledger()
+	get_tree().call_group(FluidTrail.GROUP, "tidy")
 	for b in behaviours:
 		if b.has_method("tidy"):
 			b.tidy()

@@ -57,6 +57,7 @@ var _crackle_loop: AudioStreamPlayer3D
 var _flicker_t := 0.0
 var _smoke_cd := 0.0
 var _vapour_cd := 0.0
+var _cook_cd := 0.0
 var _glow_fade := 0.0
 var _burn_heat := 0.0
 var _fireball_pool: _MushroomFireball
@@ -591,8 +592,9 @@ func _physics_process(dt: float) -> void:
 	_smoke_cd -= dt
 	if _smoke_cd <= 0.0:
 		_smoke_cd = 0.34
-		Fire.spawn_puff(self, c + Vector3(randf_range(-0.12, 0.12), 0.22, randf_range(-0.12, 0.12)),
-			Color(0.32, 0.31, 0.34), 0.055, 0.52, 1.25, true)
+		if prop == null or (prop.layers & 1) != 0:
+			Fire.spawn_puff(self, c + Vector3(randf_range(-0.12, 0.12), 0.22, randf_range(-0.12, 0.12)),
+				Color(0.32, 0.31, 0.34), 0.055, 0.52, 1.25, true)
 
 	# Singe VR hands held right over the burning coals:
 	if app != null and "player" in app and app.player != null:
@@ -605,15 +607,18 @@ func _physics_process(dt: float) -> void:
 				app.player.singe_hand(hand, dt, 1.0)
 
 	# Scorch flammable props or boil water vessels placed inside the hollow grill bowl:
-	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
-		if h is Carried and h != carried and (h as Carried).body != null:
-			var hc := h as Carried
-			var pos := hc.body.global_position
-			if Vector2(pos.x - c.x, pos.z - c.z).length() < 0.30 and pos.y > c.y - 0.08 and pos.y < c.y + 0.36:
-				for k_name: String in Fire.FLAMMABLE_KINDS:
-					if Matter.KINDS.has(k_name) and hc.kind == Matter.KINDS[k_name]:
-						Fire.scorch_carried(hc, dt * 0.28)
-						break
+	_cook_cd -= dt
+	if _cook_cd <= 0.0:
+		_cook_cd = 0.20
+		for h in get_tree().get_nodes_in_group(Holdable.GROUP):
+			if h is Carried and h != carried and (h as Carried).body != null:
+				var hc := h as Carried
+				var pos := hc.body.global_position
+				if Vector2(pos.x - c.x, pos.z - c.z).length() < 0.30 and pos.y > c.y - 0.08 and pos.y < c.y + 0.36:
+					for k_name: String in Fire.FLAMMABLE_KINDS:
+						if Matter.KINDS.has(k_name) and hc.kind == Matter.KINDS[k_name]:
+							Fire.scorch_carried(hc, 0.20 * 0.28)
+							break
 
 
 func douse_at(at: Vector3, radius: float, litres: float) -> bool:

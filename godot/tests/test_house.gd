@@ -47,6 +47,14 @@ func _ready() -> void:
 	if only == "" or "stairs" in wanted:
 		await _stairs()   # last: it moves the body, and the hands with it
 	print("HOUSE TEST %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
+	app.process_mode = Node.PROCESS_MODE_DISABLED
+	for p in app.find_children("*", "AudioStreamPlayer3D", true, false):
+		(p as AudioStreamPlayer3D).stop()
+	for p in app.find_children("*", "AudioStreamPlayer", true, false):
+		(p as AudioStreamPlayer).stop()
+	for p in app.find_children("*", "VideoStreamPlayer", true, false):
+		(p as VideoStreamPlayer).stop()
+	await get_tree().create_timer(0.06).timeout
 	get_tree().quit(1 if failed else 0)
 
 
@@ -754,6 +762,9 @@ func _room_view() -> void:
 	check("from the foot of the front stairs the stairwell and the upstairs hall are drawn", view.drawn.has("room stairwell") and view.drawn.has("room upstairs-hall"))
 	check("and the bedrooms upstairs aren't", not view.drawn.has("room maggies-room") and not view.drawn.has("room parents-bedroom"))
 	# Down the basement stairs from the kitchen hallway.
+	var basement_door: Door = _holdable("moving basement door", "kitchen-hallway")
+	if basement_door:
+		basement_door.set_angle(deg_to_rad(85.0))
 	camera.look_at_from_position(at.call(9.95, 4.3, 1.65), at.call(9.4, 1.2, -1.4))
 	await _frames(3)
 	check("from the kitchen hallway the basement shows down its stairs", view.drawn.has("room basement") and drawn_in.call("basement") > 20)
@@ -764,6 +775,8 @@ func _room_view() -> void:
 	check("looking away, the basement is still drawn for a moment", not view.drawn.has("room basement") and drawn_in.call("basement") > 20)
 	await _frames(60)
 	check("and then put away", drawn_in.call("basement") == 0)
+	if basement_door:
+		basement_door.set_angle(0.0)
 
 	# Through windows: the upstairs stairwell's street-facing window opens straight onto the front yard,
 	# and where the house bends round, another room's outside wall shows through the glass.

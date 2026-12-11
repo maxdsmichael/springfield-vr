@@ -17,7 +17,7 @@ const DRAINS := 1.0   # the share of a basin's water that runs away each second,
 const BRIM := 0.85    # a bath full on settles at this share of full: its overflow keeps it from spilling
 const NEARLY := 0.75  # ...and is this full after its "fills" seconds
 const SEEPS := 0.001  # with its taps shut, a bath's plug lets this share of its water away each second: half in about 12 minutes
-const SHOWER_JETS := 8
+const SHOWER_JETS := 4
 
 var water: Water
 var handles: Array[Knob] = []

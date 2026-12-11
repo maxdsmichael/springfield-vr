@@ -490,7 +490,7 @@ def check_room(name: str, models: dict) -> Problems:
                 p.need(ok, ow, 'each roof is {"name", "box": [[x, y], [x, y]], "eave": height, "ridge": a higher height, "colour"} ("ends" is the gables\' colour)')
     for r in spec.get('railings', []):
         rw = f'{where} railing "{r.get("name")}"'
-        check_keys(p, rw, r, {'name', 'from', 'to'}, {'height'})
+        check_keys(p, rw, r, {'name', 'from', 'to'}, {'height', 'meets_above'})
         p.need(is_point(r.get('from'), 3) and is_point(r.get('to'), 3), rw, '"from" and "to" are the two ends of its foot: [x, y, z] in metres')
         p.need('railing' in colours, rw, 'colours needs "railing"')
     for b in spec.get('boxes', []):

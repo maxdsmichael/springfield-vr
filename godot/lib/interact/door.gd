@@ -126,18 +126,18 @@ func feel() -> void:
 			var c := ball.get_parent().get_parent() as XRController3D
 			var speed: float = (was[0] - out) * side * Engine.physics_ticks_per_second
 			if c != holder and speed >= KNOCK_SPEED and _past_edge(p) == 0.0 and reach(p) > KNOB_GRIP:
-				_knock(p - (Basis(_axis, a) * _face) * out, speed, c)
+				_knock(p - (Basis(_axis, a) * _face) * out, speed, c, "", -6.0)
 		_raps[ball] = [out, step, side, inside]
 
 
 # One knock: louder and sharper in the hand the harder it was rapped.
-func _knock(at: Vector3, speed: float, hand: XRController3D, striker := "") -> void:
+func _knock(at: Vector3, speed: float, hand: XRController3D, striker := "", gain_db := 0.0) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - _knocked_at < KNOCK_GAP:
 		return
 	_knocked_at = now
 	var hard := clampf((speed - KNOCK_SPEED) / (KNOCK_HARD - KNOCK_SPEED), 0.0, 1.0)
-	Sounds.play(Matter.contact_cue(Matter.surface(body), striker), at, lerpf(-14.0, 0.0, hard), randf_range(0.96, 1.05))
+	Sounds.play(Matter.contact_cue(Matter.surface(body), striker), at, lerpf(-14.0, 0.0, hard) + gain_db, randf_range(0.96, 1.05))
 	Haptics.tick(hand, lerpf(0.25, 0.85, hard), 150.0)
 	knocked.emit(hard)
 

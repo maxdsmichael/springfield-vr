@@ -14,8 +14,8 @@
     {"name": "window", "wall": "south", "type": "window", "from": 0.6, "width": 1.2, "sill": 0.9, "height": 1.2}
   ],
   "railings": [
-    {"name": "banister", "from": [1.15, 1.03, 0], "to": [1.15, 3.91, 0]},
-    {"name": "banister south", "from": [1.15, 1.03, 0], "to": [2.34, 1.03, 0]}
+    {"name": "banister", "from": [1.17, 1.03, 0], "to": [1.17, 3.91, 0]},
+    {"name": "banister south", "from": [1.17, 1.03, 0], "to": [2.34, 1.03, 0]}
   ],
   "props": [],
   "cameras": [

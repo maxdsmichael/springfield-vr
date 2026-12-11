@@ -20,13 +20,15 @@
     {"name": "coat rail solid backing", "surface": "metal", "box": [[-0.004, 0.031, 1.623], [0.009, 1.099, 1.717]], "colour": "coat rail"},
     {"name": "closet wall west", "box": [[0, 4.4, 0], [0.15, 5.0, 2.44]], "colour": "wall", "wall": true},
     {"name": "closet wall above", "box": [[0.15, 4.4, 2.05], [1.05, 5.0, 2.44]], "colour": "wall", "wall": true},
-    {"name": "closet wall east", "box": [[1.05, 4.4, 0], [1.2, 5.0, 2.44]], "colour": "wall", "wall": true}
+    {"name": "closet wall east", "box": [[1.05, 4.4, 0], [1.32, 5.0, 2.44]], "colour": "wall", "wall": true},
+    {"name": "under stairs wall above", "box": [[1.20, 3.96, 1.65], [1.32, 4.40, 2.44]], "colour": "wall", "wall": true},
+    {"name": "under stairs wall south", "box": [[1.20, 3.96, 0], [1.32, 3.98, 1.65]], "colour": "wall", "wall": true}
   ],
   "cupboards": [
     {"name": "closet", "box": [[0.15, 4.4, 0], [1.05, 5.0, 2.05]], "face": "south", "doors": 1, "shelves": 0, "swing": 95, "closet": true}
   ],
   "railings": [
-    {"name": "banister", "from": [1.23, 1.08, 0], "to": [1.23, 3.96, 2.53], "height": 1.11}
+    {"name": "banister", "from": [1.215, 1.08, 0], "to": [1.215, 3.91, 2.74], "height": 0.90, "meets_above": true}
   ],
   "props": [
     {"name": "coat rack", "tag": "fixed", "note": "Three wood pegs on a faced rail with a solid back. Hang each garment back by its collar.", "source": {"model": "wall_box"}, "colour": "#8A5A2B", "fit": {"x": 0.025, "y": 1.07, "z": 0.1}, "at": {"x": 0.019, "y": 0.565, "z": {"bottom": 1.62}}, "add": [
@@ -42,7 +44,11 @@
     {"name": "side table", "tag": "fixed", "note": "Clean-room wooden hall table with four legs and lower shelf (models/hall_side_table.glb, CC0).", "source": {"model": "hall_side_table"}, "fit": {"x": 0.36, "y": 0.32, "z": 0.74}, "rot": 90, "at": {"y": 3.25, "flush": "west"}, "colour": "#B07A45"},
     {"name": "doorbell chime", "surface": "metal", "tag": "fixed", "note": "The doorbell's chime box, high on the wall above the front door's latch side. Its bell push is outside, on the porch (rooms/front-porch): pushed, this rings ding, then dong.", "source": {"model": "wall_box"}, "colour": "#F4F1E6", "fit": {"x": 0.06, "y": 0.28, "z": 0.15}, "rot": 90, "at": {"x": 2.1, "flush": "south", "z": {"centre": 2.055}}, "add": [
        {"name": "doorbell chime tube 1", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[2.02, 0.065, 1.7], [2.045, 0.09, 1.98]], "colour": "#D9B44A"},
-       {"name": "doorbell chime tube 2", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[2.155, 0.065, 1.76], [2.18, 0.09, 1.98]], "colour": "#D9B44A"}]}
+       {"name": "doorbell chime tube 2", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[2.155, 0.065, 1.76], [2.18, 0.09, 1.98]], "colour": "#D9B44A"}]},
+    {"name": "under stairs door", "tag": "opens", "surface": "wood", "note": "Small closet door beside the stairs opening into the hollow under-stair storage space.", "source": {"model": "wall_box"}, "colour": "#2B2530", "fit": {"x": 0.024, "y": 0.41, "z": 0.012}, "at": {"x": 1.255, "y": 4.19, "z": {"bottom": 0.001}}, "add": [
+       {"name": "moving under stairs door", "surface": "wood", "shape": "box", "box": [[1.205, 3.985, 0.014], [1.230, 4.395, 1.642]], "colour": "#DC7FA3", "hinge": {"line": [[1.205, 4.395, 0.014], [1.205, 4.395, 1.642]], "max": 88}},
+       {"name": "under stairs knob", "surface": "metal", "shape": "ball", "on": "moving under stairs door", "box": [[1.178, 4.020, 0.780], [1.208, 4.050, 0.810]], "colour": "#A85FA0"}]},
+    {"name": "pony skeleton", "tag": "grabbable", "material": "wood", "mass": 1.8, "note": "Clean-room pony skeleton easter egg tucked inside the small closet behind the stairs (models/pony_skeleton.glb, CC0).", "source": {"model": "pony_skeleton"}, "fit": {"z": 0.40}, "rot": 270, "at": {"x": 1.75, "y": 4.22, "z": {"bottom": 0.002}}}
   ],
   "cameras": [
     {"name": "1-south-west-corner", "eye": [0.5, 0.25, 1.6], "look": [1.92, 4.0, 1.0]},

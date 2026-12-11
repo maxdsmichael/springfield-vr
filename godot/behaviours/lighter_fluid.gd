@@ -435,6 +435,8 @@ func _update_continuous_stream(squeeze: float, sputter: float, dt: float) -> voi
 	var step_t := 0.024
 	var prev := start
 	var hit_point := Vector3.INF
+	var hit_normal := Vector3.UP
+	var hit_fire_target := false
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state if get_world_3d() != null else null
 	var excl: Array[RID] = []
 	if carried != null and carried.body != null:
@@ -449,15 +451,17 @@ func _update_continuous_stream(squeeze: float, sputter: float, dt: float) -> voi
 			if nxt.y <= c_pt.y + 0.035:
 				pts.append(nxt)
 				hit_point = nxt
+				hit_fire_target = true
 				break
 		if space != null:
-			var q := PhysicsRayQueryParameters3D.create(prev, nxt, 1)
+			var q := PhysicsRayQueryParameters3D.create(prev, nxt, Layers.WORLD | Layers.HAND_WORLD | Layers.DOORS | Layers.HINGED)
 			q.exclude = excl
 			var hit := space.intersect_ray(q)
 			if not hit.is_empty():
 				var hp: Vector3 = hit.position
 				pts.append(hp)
 				hit_point = hp
+				hit_normal = hit.normal
 				break
 		pts.append(nxt)
 		prev = nxt
@@ -472,6 +476,10 @@ func _update_continuous_stream(squeeze: float, sputter: float, dt: float) -> voi
 	_stream_mi.visible = true
 
 	if hit_point != Vector3.INF:
+		if not hit_fire_target and hit_normal.y > 0.65 and not Fire.on_water(get_tree(), hit_point):
+			var trail := FluidTrail.for_house(app.house if app and "house" in app else null, app)
+			if trail != null:
+				trail.deposit(hit_point, hit_normal, FLOW_RATE * squeeze * dt)
 		_splash_cd -= dt
 		if _splash_cd <= 0.0:
 			_splash_cd = 0.065
@@ -595,12 +603,17 @@ func _spawn_droplet(squeeze: float, litres: float) -> void:
 
 
 func _step_droplets(dt: float) -> void:
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state if get_world_3d() != null else null
+	var excl: Array[RID] = []
+	if carried != null and carried.body != null:
+		excl.append(carried.body.get_rid())
 	var i := _droplets.size() - 1
 	while i >= 0:
 		var d := _droplets[i]
 		d.age = float(d.age) + dt
+		var prev_pos: Vector3 = d.pos
 		var vel: Vector3 = d.vel + Vector3(0.0, -9.8, 0.0) * dt
-		var next_pos: Vector3 = d.pos + vel * dt
+		var next_pos: Vector3 = prev_pos + vel * dt
 		d.vel = vel
 		d.pos = next_pos
 		var mi: MeshInstance3D = d.mesh
@@ -613,6 +626,11 @@ func _step_droplets(dt: float) -> void:
 
 		var hit_target := _nearest_fire_target(next_pos, 0.46)
 		var hit_flame := Fire.any_flame_near(get_tree(), next_pos, 0.14)
+		var landed_world := false
+		if space != null and next_pos.distance_squared_to(prev_pos) > 1e-6:
+			var q := PhysicsRayQueryParameters3D.create(prev_pos, next_pos, Layers.WORLD | Layers.HAND_WORLD)
+			q.exclude = excl
+			landed_world = not space.intersect_ray(q).is_empty()
 		if hit_target != null:
 			hit_target.add_lighter_fluid(float(d.litres))
 			_retire_droplet(i)
@@ -622,7 +640,7 @@ func _step_droplets(dt: float) -> void:
 				Sounds.play("fluid_ignite", next_pos, -4.5, randf_range(1.04, 1.18))
 			Fire.spawn_puff(self, next_pos, Color(1.0, 0.56, 0.12), 0.075, 0.65, 0.42, true)
 			_retire_droplet(i)
-		elif next_pos.y <= 0.02 or float(d.age) > 1.35:
+		elif landed_world or float(d.age) > 1.35:
 			_retire_droplet(i)
 		i -= 1
 

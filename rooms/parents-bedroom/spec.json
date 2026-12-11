@@ -85,7 +85,9 @@
     {"name": "side curtains", "material": "cloth", "tag": "opens", "cap": "#FEF3AB", "note": "The game's pelmet from over its side window, with the same curtains as the front window.",
      "source": {"game": [[[-18.0, -8.2, 7.0], [-17.7, -4.5, 7.5]]]}, "fit": {"x": 0.12, "y": 2.0, "z": 0.2}, "at": {"y": 2.3, "flush": "west", "z": {"bottom": 2.14}},
      "add": [{"name": "moving side curtain south", "shape": "box", "box": [[0.045, 1.32, 0.86], [0.055, 1.72, 2.26]], "colour": "#EFE3B8", "cloth": "curtain"},
-             {"name": "moving side curtain north", "shape": "box", "box": [[0.045, 2.88, 0.86], [0.055, 3.28, 2.26]], "colour": "#EFE3B8", "cloth": "curtain"}]}
+             {"name": "moving side curtain north", "shape": "box", "box": [[0.045, 2.88, 0.86], [0.055, 3.28, 2.26]], "colour": "#EFE3B8", "cloth": "curtain"}]},
+    {"name": "outlet east north", "material": "plastic", "tag": "fixed", "source": {"model": "wall_outlet"}, "fit": {"z": 0.115}, "at": {"y": 4.30, "flush": "east", "z": {"centre": 0.30}}},
+    {"name": "outlet east south", "material": "plastic", "tag": "fixed", "source": {"model": "wall_outlet"}, "fit": {"z": 0.115}, "at": {"y": 1.15, "flush": "east", "z": {"centre": 0.30}}}
   ],
   "cameras": [
     {"name": "1-dresser-to-the-door", "eye": [1.0, 0.85, 1.6], "look": [3.6, 4.7, 0.9]},

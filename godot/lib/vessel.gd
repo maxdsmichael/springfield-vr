@@ -40,6 +40,7 @@ var _last_world_pos := Vector3.ZERO
 var _prev_world_vel := Vector3.ZERO
 var _has_motion_sample := false
 var _told := 0.0      # how high its water stood, in metres, when it last said level_changed
+var _cached_drain_id: StringName = &""
 
 
 # For a cup or bottle: its shape is measured from its mesh. `way` is the way its mouth faces, in the mesh's own frame.
@@ -183,11 +184,23 @@ func catches(from: Vector3) -> float:
 	return (global_transform * enters).y if inside else -INF
 
 
+func _drain_endpoint_id() -> StringName:
+	if _cached_drain_id == &"":
+		var prop_node := get_parent()
+		var cur := prop_node
+		while cur != null and cur.get_parent() != null and not (cur.get_parent() is House):
+			cur = cur.get_parent()
+		var prefix := (String(cur.name) + "/") if (cur != null and cur != prop_node) else ""
+		var prop_name := String(prop_node.name) if prop_node != null else "vessel"
+		_cached_drain_id = StringName(prefix + prop_name + "/" + String(name))
+	return _cached_drain_id
+
+
 # Liquid poured into it, each litre counting `gain` litres. Blends the liquid colour (and temperature) by volume.
 func add(litres: float, colour := Water.COLOUR) -> void:
 	var prev := water
 	var added := litres * gain
-	var after := minf(water + added, maxf(water, holds + POURS))
+	var after := minf(water + added, maxf(water, holds + maxf(POURS, Water.FULL * 1.5)))
 	if after > 0.0001 and added > 0.0:
 		set_liquid(liquid.lerp(colour, clampf(added / after, 0.0, 1.0)))
 		if has_meta("water_temp"):
@@ -247,7 +260,11 @@ func _process(dt: float) -> void:
 		water = 0.0
 	if water <= 0.0 and _told == 0.0 and _pour.flow == 0.0 and not _surface.visible:
 		return   # empty, and already drawn so: nothing to do this frame
-	water = maxf(water - water * drains * dt, 0.0)
+	if drains > 0.0 and water > 0.0 and dt > 0.0:
+		var drained_v := minf(water, water * drains * dt)
+		water = maxf(water - drained_v, 0.0)
+		if drained_v > 0.000001:
+			WaterDrain.record_drain(_drain_endpoint_id(), drained_v / maxf(gain, 0.001), liquid, &"fixture_basin")
 	_ring_cd = maxf(_ring_cd - dt, 0.0)
 	var temp := float(get_meta("water_temp", 0.0)) if has_meta("water_temp") else 0.0
 	if temp > 0.001:
@@ -286,6 +303,8 @@ func _process(dt: float) -> void:
 		var eff_tip := maxf(raw_tip - neck_margin, 0.0) if down.y < -0.001 else INF
 		var keeps := 0.0 if eff_tip == INF else holds * (1.0 - eff_tip if eff_tip < 0.5 else 0.25 / maxf(eff_tip, 0.01))
 		var max_rate := POURS * lerpf(0.68, 1.05, neck_ratio)
+		if water > holds:
+			max_rate = maxf(max_rate, Water.FULL * 1.35 + (water - holds) * 4.0)
 		out = clampf(water - keeps, 0.0, max_rate * dt)
 		water -= out
 	_pour.flow = out / dt / Water.FULL if dt > 0.0 else 0.0

@@ -361,5 +361,23 @@
     "licence": "CC0-1.0",
     "coloured": true,
     "notes": "Wide pale-grey beveled steel return-air wall register grille with fourteen angled vertical louvers and dark duct backing, built by tools/blender/make_rumpus_models.py."
+  },
+  "wall_phone": {
+    "file": "wall_phone.glb",
+    "title": "Bubblegum-pink Simpsons wall-mounted kitchen telephone",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_easter_egg_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Bubblegum-pink wall-mounted kitchen telephone with metallic cradle hook, dark cord stub, separate flat vertical keypad panel and separate upright side-cradled handset, built by tools/blender/make_easter_egg_models.py."
+  },
+  "pony_skeleton": {
+    "file": "pony_skeleton.glb",
+    "title": "Cartoon pony skeleton",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_easter_egg_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Low-poly cartoon pony skeleton with equine skull, eye socket brow ridges, neck, ribcage hoops, spine, pelvis and four folded bony legs resting on z=0, built by tools/blender/make_easter_egg_models.py."
   }
 }
