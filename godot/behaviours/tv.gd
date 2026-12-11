@@ -97,6 +97,9 @@ var _is_portable := false    # true for compact tabletop portable CRT sets (< 0.
 var front := Vector3.RIGHT   # the way the screen faces, in the world: along x or z
 var _front_local := Vector3.RIGHT
 var set_scale := 1.0         # its size, as a share of the TV room's set
+var _uniforms := {}          # what the picture's per-frame uniforms were last set to: a frame that changes nothing writes nothing
+var _placed_from := Transform3D()   # where the set was when its speaker's sounds were last put in it
+var _menu_seen := [-1, -1]   # the menu's readouts and tv_sound choices, as last looked at
 
 
 func setup(prop: Node3D, main: Node) -> void:
@@ -155,6 +158,7 @@ func setup(prop: Node3D, main: Node) -> void:
 	video.modulate = Color(1, 1, 1, 0)   # it plays into the screen's picture; on a flat window it would also draw itself over the view
 	video.finished.connect(_random_episode)
 	add_child(video)
+	feed.source = video
 	_readouts()
 	click = _sound("res://sounds/knob_click.wav")
 	chunk = _sound("res://sounds/knob_chunk.wav")
@@ -281,7 +285,7 @@ func _switch_off() -> void:
 	off_left = OFF_SECONDS
 	_osd_left = 0.0
 	if picture != null:
-		picture.set_shader_parameter("osd_alpha", 0.0)
+		_uniform("osd_alpha", 0.0)
 	_say("", "")
 	print("TV off")
 
@@ -332,8 +336,10 @@ func _start_episode() -> void:
 		stream = theora
 	video.stream = stream
 	video.play()
+	feed.wake()
 	# Full 22-minute user episodes (> 5 MB) start past the 90 s opening titles; short test/default clips start at 0.
-	var is_full_episode := not using_defaults and not path.begins_with("res://") and FileAccess.file_exists(path) and FileAccess.get_file_as_bytes(path) != null
+	# Only the file's length is asked for: reading the whole 45 MB file here stalled the frame.
+	var is_full_episode := false
 	if not using_defaults and not path.begins_with("res://"):
 		var fa := FileAccess.open(path, FileAccess.READ)
 		is_full_episode = fa != null and fa.get_length() > 5_000_000
@@ -372,27 +378,44 @@ func _process(dt: float) -> void:
 	detune = 0.0
 	for a in antennas:
 		detune = maxf(detune, clampf(absf(a.angle()) / DETUNED, 0.0, 1.0))
-	picture.set_shader_parameter("detune", detune)
+	_uniform("detune", detune)
 	if _osd_left > 0.0:
 		_osd_left = maxf(0.0, _osd_left - dt)
 	if picture != null:
 		var vol := 1.0 - volume_knob.share() if volume_knob != null else 0.8
-		picture.set_shader_parameter("osd_volume", vol)
-		picture.set_shader_parameter("osd_alpha", clampf(_osd_left / 0.35, 0.0, 1.0) if on else 0.0)
-	video.volume_db = linear_to_db(1.0 - 0.8 * detune)
+		_uniform("osd_volume", vol)
+		_uniform("osd_alpha", clampf(_osd_left / 0.35, 0.0, 1.0) if on else 0.0)
+	var loud := linear_to_db(1.0 - 0.8 * detune)
+	if video.volume_db != loud:
+		video.volume_db = loud
 	var hissing := on and (static_left > 0.0 or detune > 0.02) and feed.loudness_db() > SpeakerFeed.SILENT
-	var level := clampf(static_left / STATIC_FADE, 0.05, 1.0) if static_left > 0.0 else maxf(detune, 0.02)
-	hiss.volume_db = STATIC_VOLUME + feed.loudness_db() + linear_to_db(level)   # the snow comes out of the same speaker
+	if hissing:
+		var level := clampf(static_left / STATIC_FADE, 0.05, 1.0) if static_left > 0.0 else maxf(detune, 0.02)
+		hiss.volume_db = STATIC_VOLUME + feed.loudness_db() + linear_to_db(level)   # the snow comes out of the same speaker
 	if hissing != hiss.playing:
 		hiss.playing = hissing
+	if video.is_playing() and not video.paused:
+		feed.wake()   # also after the VCR's play button carries on (wake does nothing while it is awake)
 	_menu_choices()
 	_plug_and_cord()
-	var speaker := tv.to_global(_speaker_at)
-	feed.outs[0].global_position = speaker
-	click.global_position = speaker
-	chunk.global_position = speaker
-	hiss.global_position = speaker
+	# The set's sounds come from its speaker: moved only when the set has moved. A sound's place
+	# set again, even to where it was, makes the sound walls look up its room again.
+	if not tv.global_transform.is_equal_approx(_placed_from):
+		_placed_from = tv.global_transform
+		var speaker := tv.to_global(_speaker_at)
+		feed.outs[0].global_position = speaker
+		click.global_position = speaker
+		chunk.global_position = speaker
+		hiss.global_position = speaker
 	on_button.stays = on
+
+
+# A uniform of the picture, set only when it changes. The VCR sets "detune" itself while it shuttles,
+# and gives it back when it stops.
+func _uniform(param: StringName, value: float) -> void:
+	if _uniforms.get(param, NAN) != value:
+		_uniforms[param] = value
+		picture.set_shader_parameter(param, value)
 
 
 func _physics_process(_dt: float) -> void:
@@ -451,6 +474,11 @@ func _remote_pressed(key: String) -> void:
 # ---------- what the menu chooses ----------
 
 func _menu_choices() -> void:
+	# The menu's choices are looked at by their place in its list: finding a setting by name every frame cost more than all the rest.
+	var chosen: Dictionary = app.settings.chosen
+	if chosen.get("readouts", -1) == _menu_seen[0] and chosen.get("tv_sound", -1) == _menu_seen[1]:
+		return
+	_menu_seen = [chosen.get("readouts", -1), chosen.get("tv_sound", -1)]
 	var show: String = app.settings.value("readouts")
 	for line in lines:
 		line.shown = show in ["both", "tv"]
@@ -565,7 +593,7 @@ func tidy() -> void:   # the plug has gone home with everything else, the volume
 		plugged = true
 	_osd_left = 0.0
 	if picture != null:
-		picture.set_shader_parameter("osd_alpha", 0.0)
+		_uniform("osd_alpha", 0.0)
 	if volume_knob:
 		volume_knob.turn_to(0.0)
 		_volume()

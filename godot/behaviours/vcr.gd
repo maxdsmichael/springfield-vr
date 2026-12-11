@@ -614,6 +614,8 @@ func _on_transport_pressed(which: String, hand: XRController3D = null) -> void:
 					_tune_tv_to_loaded_season(int(loaded_tape.season))
 			elif tv_b.video != null:
 				tv_b.video.paused = not tv_b.video.paused
+				if not tv_b.video.paused:
+					tv_b.feed.wake()   # its speaker rests while the tape is paused
 				if not tv_b.video.paused and tv_b.picture != null:
 					tv_b.picture.set_shader_parameter("mode", 1)
 		"rew":
@@ -685,18 +687,20 @@ func _check_slot_insertion() -> void:
 			continue
 		if not _ejected_must_clear.is_empty() and int(_ejected_must_clear.get("season", -1)) == int(entry.season):
 			continue
-		# Require the front guard edge (-Z) aimed straight into the throat with tight horizontal/vertical/rotational alignment:
 		var body: RigidBody3D = entry.body
+		var center_loc := sf_inv * body.global_position
+		var loose := c.holder != null or not body.freeze
+		if not loose and center_loc.length() >= 0.09:   # racked in the tower, where nine tapes always are: nothing more to ask
+			continue
+		# Require the front guard edge (-Z) aimed straight into the throat with tight horizontal/vertical/rotational alignment:
 		var z_dot := sf.basis.z.dot(body.global_basis.z)
 		var y_dot := sf.basis.y.dot(body.global_basis.y)
 		if z_dot < 0.88 or y_dot < 0.85:
 			continue
-		var center_loc := sf_inv * body.global_position
 		var nose := sf_inv * (body.global_position - body.global_basis.z * (TAPE_SIZE.z * 0.45))
 		if absf(nose.x) <= 0.034 and absf(nose.y) <= 0.024 and nose.z >= -0.015 and nose.z <= 0.058:
-			if c.holder != null or not body.freeze or center_loc.length() < 0.09:
-				insert_tape(entry)
-				return
+			insert_tape(entry)   # held, loose, or right at the mouth (above)
+			return
 
 
 static func _append_tinted_box(st: SurfaceTool, bm: BoxMesh, xf: Transform3D, col: Color) -> void:
@@ -719,9 +723,12 @@ func _process(dt: float) -> void:
 		wanted_flap = deg_to_rad(-76.0)
 	elif state in ["loading_drop", "ejecting_lift"]:
 		wanted_flap = deg_to_rad(-42.0)
-	_flap_angle = lerpf(_flap_angle, wanted_flap, clampf(16.0 * dt, 0.0, 1.0))
-	if _flap_pivot != null:
-		_flap_pivot.rotation.x = _flap_angle
+	if _flap_angle != wanted_flap:   # moved only while it swings: at rest it is left alone
+		_flap_angle = lerpf(_flap_angle, wanted_flap, clampf(16.0 * dt, 0.0, 1.0))
+		if absf(_flap_angle - wanted_flap) < 0.0005:   # a thirtieth of a degree: there
+			_flap_angle = wanted_flap
+		if _flap_pivot != null:
+			_flap_pivot.rotation.x = _flap_angle
 
 	var sf := _slot_frame()
 	match state:

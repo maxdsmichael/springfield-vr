@@ -82,6 +82,7 @@ var _rest_line_other := PackedFloat32Array()
 var _line_starts: Array[int] = [] # where each key's line corners start
 var _line_arrays := []
 var _held := {}                   # a fingertip (its hand, or a test's tip) -> the key it holds down
+var _keys_moved := false          # a key went up or down this frame: the meshes go up once, at its end
 var _previous_tips := {}
 var _pointing := {}               # hand -> true while its finger points over the keys
 var last_note := -1              # the MIDI note last played, for the room's test
@@ -416,7 +417,17 @@ func _show_key(k: int, is_down: bool) -> void:
 		_line_other[i * 4] = o.x
 		_line_other[i * 4 + 1] = o.y
 		_line_other[i * 4 + 2] = o.z
-	_commit()
+	if not _keys_moved:
+		_keys_moved = true
+		_commit_keys.call_deferred()
+
+
+# Once a frame at most, after the frame's work: a chord, or a hand run along the keys, moves several keys
+# in one frame, and each mesh is sent up whole.
+func _commit_keys() -> void:
+	if _keys_moved:
+		_keys_moved = false
+		_commit()
 
 
 func key_is_down(k: int) -> bool:
@@ -579,12 +590,16 @@ func _process(dt: float) -> void:
 
 
 # Is there anything to do? Only while a hand is near (a test's fingertip counts), a key is held down,
-# or a finger still points. Two distances a frame, from where the hands are, not their finger bones.
+# a finger still points, or a loose thing on the move is near. A few distances a frame, from where the
+# hands are, not their finger bones: something carried in another room doesn't wake it.
 func _awake() -> bool:
-	if not PushButton.fake_tips.is_empty() or not Carried.astir.is_empty() or not _held.is_empty() or _pointing.values().has(true):
+	if not PushButton.fake_tips.is_empty() or not _held.is_empty() or _pointing.values().has(true):
 		return true
 	for c: XRController3D in app.hands:
 		if c.global_position.distance_to(_centre) < length / 2.0 + AWAKE:
+			return true
+	for thing: Carried in Carried.astir:
+		if thing.near_to(_centre, length / 2.0 + AWAKE):
 			return true
 	return false
 
