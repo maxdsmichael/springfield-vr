@@ -1123,7 +1123,10 @@ func _sync_reflection_poses() -> void:
 			dst.global_transform = xf
 			var box := xf * dst.get_aabb()
 			var mid := box.get_center()
-			_pair_ball[i] = Vector4(mid.x, mid.y, mid.z, box.size.length() * 0.5)
+			# Cloth (a soft body) moves its own points: its mesh's box stays where it hung when the room was
+			# built, not where it is now (a towel taken off its ring and held up), so it is never left out.
+			var radius := INF if src is SoftBody3D else box.size.length() * 0.5
+			_pair_ball[i] = Vector4(mid.x, mid.y, mid.z, radius)
 		if recull or moving:
 			_pair_seen[i] = 1 if _in_view(_pair_ball[i]) else 0
 		dst.visible = src.visible and _pair_seen[i] == 1
