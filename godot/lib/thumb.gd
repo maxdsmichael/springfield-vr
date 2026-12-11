@@ -24,7 +24,9 @@ func _ready() -> void:
 
 
 func _process_modification() -> void:
-	var resting := not hand.get_has_tracking_data() or TOUCHES.any(func(touch: String) -> bool: return hand.is_button_pressed(touch))
+	var resting := not hand.get_has_tracking_data()
+	for touch: String in TOUCHES:   # a loop, not any(): this runs every frame, and any() would make a new lambda each time
+		resting = resting or hand.is_button_pressed(touch)
 	_lift = move_toward(_lift, 0.0 if resting else 1.0, get_process_delta_time() * SPEED)
 	if _lift == 0.0:
 		return

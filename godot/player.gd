@@ -129,6 +129,7 @@ func build(ink: ShaderMaterial, the_grabber: HandGrabber = null) -> void:
 		_hand_sizzle_cd[c] = 0.0
 		_hand_prev_pos[c] = Vector3.ZERO
 		var solid: XRToolsCollisionHand = load(XRT + "hands/scenes/collision/collision_hand_%s.tscn" % Hands.side(c)).instantiate()
+		solid.set_script(SeenHand)   # the same hand, asking the physics world less each step (lib/seen_hand.gd)
 		solid.collision_mask = Layers.HAND_WORLD | Layers.MOVING   # drawers and wheels stop the hand, and it pushes them. Not doors: they turn out of its way (Hinge)
 		c.add_child(solid)
 		var hand: XRToolsHand = load(XRT + "hands/scenes/lowpoly/%s_hand_low.tscn" % Hands.side(c)).instantiate()
