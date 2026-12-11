@@ -86,6 +86,12 @@ static func find_model_file(room_name: String, prop_name: String) -> String:
 	return ""
 
 
+# Pixels along a picture's longer side, at most. A photo straight off a camera (4000 x 3000) would take
+# 64 MB of the headset's memory; this is still finer than the headset can show an album cover or a
+# picture on the wall from any distance you can stand at.
+const PICTURE_MOST := 2048
+
+
 # A picture from your own files, or null if it isn't there.
 static func picture(path: String) -> Texture2D:
 	if not FileAccess.file_exists(path):
@@ -93,6 +99,10 @@ static func picture(path: String) -> Texture2D:
 	var image := Image.load_from_file(path)
 	if image == null:
 		return null
+	var longest := maxi(image.get_width(), image.get_height())
+	if longest > PICTURE_MOST:
+		var shrink := float(PICTURE_MOST) / longest
+		image.resize(maxi(1, roundi(image.get_width() * shrink)), maxi(1, roundi(image.get_height() * shrink)), Image.INTERPOLATE_LANCZOS)
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
 
@@ -106,6 +116,32 @@ static func audio(path: String) -> AudioStream:
 		"wav":
 			return AudioStreamWAV.load_from_file(path)
 	return null
+
+
+# A recording of your own read on a worker thread, for one that will be wanted soon (the next track, the
+# clip being dialled). Reading a whole file and parsing it takes from a few to tens of milliseconds, which
+# would be a dropped frame or several wherever you are when the track changes.
+#   var next := Media.Ahead.new(path)   ...later...   player.stream = next.take()
+class Ahead extends RefCounted:
+	var path: String
+	var _task := -1
+	var _got := []   # the worker puts the recording here
+
+	func _init(file: String) -> void:
+		path = file
+		_task = Ahead._start(file, _got)
+
+	# The worker gets the file's name and somewhere to put it, not this object, which may be gone first.
+	static func _start(file: String, got: Array) -> int:
+		return WorkerThreadPool.add_task(func() -> void: got.append(Media.audio(file)))
+
+	# The recording, or null if it doesn't load. Waits for the worker if it is still reading. Call it once
+	# for every Ahead, even one no longer wanted: a worker's task must be waited for, to be let go.
+	func take() -> AudioStream:
+		if _task >= 0:
+			WorkerThreadPool.wait_for_task_completion(_task)
+			_task = -1
+		return _got[0] if not _got.is_empty() else null
 
 
 const AUDIO_EXTENSIONS := ["mp3", "ogg", "wav"]

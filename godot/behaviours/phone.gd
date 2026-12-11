@@ -16,6 +16,7 @@ const TV_CORD_HANDSET := Vector3(-0.050, 0.535, 0.205)
 const KEY_RADIUS := 0.012                 # keys are ~2.6 cm apart
 const DIAL_DELAY := 0.4                   # seconds between a key's tone and its clip
 const EAR := 0.12                         # inverse-square attenuation reference distance
+const WAKE := 1.0                         # metres: with no hand or loose thing on the move this near the keypad, its keys aren't looked at
 
 var app: Node
 var room: Node3D
@@ -28,6 +29,8 @@ var off_hook := false
 var voice: AudioStreamPlayer3D            # clips and the dial tone, from the handset
 var beep: AudioStreamPlayer3D             # key tones and the cradle's clunk
 var _clips_dir := "clips/tv-room/phone"
+var _keypad := Vector3.ZERO               # the middle of the keys, in the world
+var _ahead: Media.Ahead                   # the clip wanted next, read on a worker thread so it plays with no wait for the disk
 
 
 func setup(prop: Node3D, main: Node) -> void:
@@ -79,6 +82,8 @@ func setup(prop: Node3D, main: Node) -> void:
 		var local := top_left + right_vec * across + down_vec * down
 		spots[KEYS[i]] = prop.to_global(local + facing * 0.004)
 	keys = TouchPoints.new(spots, KEY_RADIUS)
+	for at: Vector3 in spots.values():
+		_keypad += at / spots.size()
 
 	var loose: Carried = handset.get_meta("carried")
 	loose.taken.connect(func(_hand):
@@ -99,6 +104,10 @@ func setup(prop: Node3D, main: Node) -> void:
 	app.house.outline(cord)
 
 	_scan(Media.folder(_clips_dir))
+	var numbers := slots.keys()
+	numbers.sort()
+	if not numbers.is_empty():
+		_read_ahead(numbers[0])   # the clip picking up plays first
 	if FileAccess.file_exists(Media.folder(_clips_dir) + "/autostart"):
 		_pick_up()
 
@@ -172,8 +181,38 @@ func _scan(folder: String) -> void:
 
 
 func _process(_delta: float) -> void:
+	if not _near():
+		return
 	for key: String in keys.poll(app.hands):
 		_press(key)
+
+
+# Could anything press a key this frame? A hand or a loose thing on the move near the keypad, a test's
+# fingertip, or a strike waiting to be told. Far from it, nothing can, and the keys aren't looked at.
+func _near() -> bool:
+	if not PushButton.fake_tips.is_empty() or not keys._struck.is_empty():
+		return true
+	for c: XRController3D in app.hands:
+		if c.global_position.distance_to(_keypad) < WAKE:
+			return true
+	for thing: Carried in Carried.astir:
+		if thing.near_to(_keypad, WAKE):
+			return true
+	return false
+
+
+func _exit_tree() -> void:
+	if _ahead:   # a worker's task is always waited for, even when the house goes
+		_ahead.take()
+		_ahead = null
+
+
+func _read_ahead(slot: int) -> void:
+	if not slots.has(slot) or (_ahead and _ahead.path == slots[slot]):
+		return
+	if _ahead:
+		_ahead.take()   # every worker's task is waited for; this one finished long ago
+	_ahead = Media.Ahead.new(slots[slot])
 
 
 func _pick_up() -> void:
@@ -186,6 +225,7 @@ func _pick_up() -> void:
 		return
 	_play(numbers[next_slot % numbers.size()])
 	next_slot += 1
+	_read_ahead(numbers[next_slot % numbers.size()])
 
 
 func _hang_up() -> void:
@@ -214,6 +254,7 @@ func _press(key: String) -> void:
 		if not slots.has(slot) and slots.has(base):
 			slot = base
 		voice.stop()
+		_read_ahead(slot)   # read while the key's tone sounds
 		get_tree().create_timer(DIAL_DELAY).timeout.connect(_dialled.bind(slot))
 
 
@@ -225,7 +266,11 @@ func _dialled(slot: int) -> void:
 # A clip by slot number, or the dial tone if there's no such clip.
 func _play(slot: int) -> void:
 	if slots.has(slot):
-		voice.stream = Media.audio(slots[slot])
+		if _ahead and _ahead.path == slots[slot]:
+			voice.stream = _ahead.take()
+			_ahead = null
+		else:
+			voice.stream = Media.audio(slots[slot])
 		print("PHONE playing slot %d" % slot)
 	else:
 		var tone: AudioStreamWAV = load("res://sounds/dial_tone.wav")
