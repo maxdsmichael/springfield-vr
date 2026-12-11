@@ -81,6 +81,16 @@ func run(tt: Node) -> void:
 		if rag:
 			rag._come_off()
 			coats.append(rag)
+	# Stand in the front hall, as whoever took them down would: a room you are not near rests, and a
+	# coat in a resting room never falls, so never sleeps. Run after another room's test (garage), the
+	# head is wherever that test left it.
+	var origin: Node3D = t.app.player.head.get_parent()
+	var origin_was := origin.global_transform
+	if coats.size() > 0:
+		var mid := Vector3.ZERO
+		for rag in coats:
+			mid += rag._sheet_mid / coats.size()
+		origin.global_position += mid + coats[0]._out * 0.8 - t.app.player.head.global_position
 	await t._frames(72 * 5)
 	t.check("perf: the coats lie loose and asleep (%d)" % coats.filter(func(c: Cloth) -> bool: return c._sleeping_loose).size(),
 			coats.size() == 3 and coats.all(func(c: Cloth) -> bool: return c.loose and c._sleeping_loose))
@@ -94,6 +104,7 @@ func run(tt: Node) -> void:
 	_say("grab look kitchen, coats loose", _time(func(): _look(grabber)))
 	for rag in coats:
 		rag.tidy()
+	origin.global_transform = origin_was
 	await t._frames(10)
 	await _drawn_where_points_are()
 	await _swinging_kept_awake()
