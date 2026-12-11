@@ -63,7 +63,7 @@ static var _puffs: Array = []           # puffs that are done, ready to be used 
 static var _puff_root: Node3D
 static var _puff_paint := {}            # one unshaded material per colour, shared by every puff of it
 static var _house: Node                 # for its ink material
-static var _bursts: Array = []          # [place, msec] of the steam bursts just made (spawn_steam_burst)
+static var _bursts: Array = []          # [place, msec, strength] of the steam bursts just made (spawn_steam_burst)
 
 # The loose things that scorch (FLAMMABLE_KINDS), for the stove and the barbecue. A thing's kind is set
 # when it is made, so the list is made again only when holdables come or go, or once a second.
@@ -223,15 +223,15 @@ static func spawn_steam_burst(parent: Node, at: Vector3, strength := 0.6) -> voi
 		_steam_sound_ms = now
 		Sounds.play("hand_sizzle", at, lerpf(-10.0, -1.5, s), randf_range(0.86, 1.08))
 	# Water on coals douses them every tick, and each burst used to add its puffs on top of the last
-	# tick's: hundreds alive, two draws each. A burst within a few centimetres of one at least as strong,
-	# made under 80 ms ago, adds none: the cloud there has barely risen (its puffs rise about 4 cm in that
-	# time and are 6 to 17 cm across), so it looks the same. Bursts elsewhere (along a burning trail) and
-	# the big one as a fire goes out all still puff.
+	# tick's: hundreds alive, two draws each. A burst within 3 cm of one at least as strong, made under
+	# 80 ms ago, adds none: the cloud there has barely risen (its puffs rise about 4 cm in that time and
+	# are 6 to 17 cm across), so it looks the same. Bursts elsewhere still puff: along a burning trail, and
+	# the big one as coals go out, 4 cm above the sizzle just before it (a thrown pot makes both at full strength).
 	var k := _bursts.size() - 1
 	while k >= 0:
 		if now - int(_bursts[k][1]) >= 80:
 			_bursts.remove_at(k)
-		elif (_bursts[k][0] as Vector3).distance_to(at) < 0.05 and float(_bursts[k][2]) >= s:
+		elif (_bursts[k][0] as Vector3).distance_to(at) < 0.03 and float(_bursts[k][2]) >= s:
 			return
 		k -= 1
 	_bursts.append([at, now, s])
