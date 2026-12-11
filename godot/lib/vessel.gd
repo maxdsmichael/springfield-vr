@@ -45,6 +45,9 @@ var _resting := false   # it has settled: nothing below would change while it st
 var _rest_xf := Transform3D()
 var _rest_water := 0.0
 var _rest_sealed := false
+var _keeps := INF       # litres it can keep as it is tilted now: what is over that runs out
+var _pour_rate := 0.0   # litres a second, the most it pours
+var _sent := 0.0        # litres it gave its stream to carry last physics tick
 
 
 # For a cup or bottle: its shape is measured from its mesh. `way` is the way its mouth faces, in the mesh's own frame.
@@ -131,6 +134,7 @@ func _ready() -> void:
 	if body:
 		_pour.past = [body.get_rid()]
 	add_child(_pour)
+	set_physics_process(false)   # on only while it pours out
 
 
 func set_liquid(colour: Color) -> void:
@@ -220,8 +224,16 @@ func surface() -> Vector3:
 	return global_transform * Vector3(0, maxf(0.004, clampf(water / holds, 0.0, 1.0) * deep), 0)
 
 
+# Litres it has given its stream that the stream has still to carry: the ledger counts them (lib/water_drain.gd).
+func falling() -> float:
+	return _sent - _pour.poured if _pour != null else 0.0
+
+
 func tidy() -> void:
 	water = 0.0
+	_sent = 0.0
+	if _pour != null:
+		_pour.poured = 0.0
 	if has_meta("water_temp"):
 		set_meta("water_temp", 0.0)
 	_slosh = Vector2.ZERO
@@ -305,8 +317,9 @@ func _process(dt: float) -> void:
 
 	# Realistic fill-dependent & neck-headspace tilt pour:
 	# Narrow-necked bottles and brim-full cups hold their liquid under slight hand tilt (~20-28 degrees),
-	# then pour smoothly once the tilted liquid plane crests the rim!
-	var out := 0.0
+	# then pour smoothly once the tilted liquid plane crests the rim! Here: how much it can keep as it is
+	# tilted now. What is over that runs out on the physics tick (_physics_process).
+	_keeps = INF
 	var neck_ratio := clampf(mouth.x / maxf(bottom.x, 0.008), 0.25, 1.0)
 	var down := global_basis.orthonormalized().inverse() * Vector3.DOWN
 	if not sealed:
@@ -315,13 +328,13 @@ func _process(dt: float) -> void:
 		var raw_tip := (body_r / maxf(deep, 0.01)) * tan_tilt
 		var neck_margin := MENISCUS_HOLD + (1.0 - neck_ratio) * 0.095
 		var eff_tip := maxf(raw_tip - neck_margin, 0.0) if down.y < -0.001 else INF
-		var keeps := 0.0 if eff_tip == INF else holds * (1.0 - eff_tip if eff_tip < 0.5 else 0.25 / maxf(eff_tip, 0.01))
-		var max_rate := POURS * lerpf(0.68, 1.05, neck_ratio)
+		_keeps = 0.0 if eff_tip == INF else holds * (1.0 - eff_tip if eff_tip < 0.5 else 0.25 / maxf(eff_tip, 0.01))
+		_pour_rate = POURS * lerpf(0.68, 1.05, neck_ratio)
 		if water > holds:
-			max_rate = maxf(max_rate, Water.FULL * 1.35 + (water - holds) * 4.0)
-		out = clampf(water - keeps, 0.0, max_rate * dt)
-		water -= out
-	_pour.flow = out / dt / Water.FULL if dt > 0.0 else 0.0
+			_pour_rate = maxf(_pour_rate, Water.FULL * 1.35 + (water - holds) * 4.0)
+	var pouring := water > _keeps
+	if pouring:
+		set_physics_process(true)
 	var low := Vector2(down.x, down.z)   # the lowest point of the rim, just outside it
 	low = low.normalized() if low.length() > 0.05 else Vector2.RIGHT
 	_pour.position = Vector3(low.x, 0, low.y) * (mouth.x + 0.006) + Vector3(0, deep, 0)
@@ -344,10 +357,24 @@ func _process(dt: float) -> void:
 	if absf(height - _told) >= TELLS or (height > 0.0) != (_told > 0.0):
 		_told = height
 		level_changed.emit()
-	_resting = dt > 0.0 and out == 0.0 and _ripple == 0.0 and boil == 0.0 and _ring_cd == 0.0 \
+	_resting = dt > 0.0 and not pouring and _pour.flow == 0.0 and _ripple == 0.0 and boil == 0.0 and _ring_cd == 0.0 \
 			and _slosh == Vector2.ZERO and _slosh_vel == Vector2.ZERO and (drains <= 0.0 or water <= 0.0) \
 			and _drops[0].z >= 2.0 and _drops[1].z >= 2.0 and _drops[2].z >= 2.0
 	if _resting:
 		_rest_xf = global_transform
 		_rest_water = water
 		_rest_sealed = sealed
+
+
+# Pouring out is done here, on the physics tick, where its stream runs, and not in _process: frames and
+# ticks do not come one for one, so a stream told a rate each frame carried a little more or less than
+# the vessel lost. Each tick the stream is given what the vessel loses in that tick, and says what it
+# carried: four half-litre bottles fill a two-litre one.
+func _physics_process(dt: float) -> void:
+	water = maxf(water + _sent - _pour.poured, 0.0)   # what the stream did not carry last tick is still in here
+	_pour.poured = 0.0
+	_sent = clampf(water - _keeps, 0.0, _pour_rate * dt)
+	water -= _sent
+	_pour.flow = _sent / dt / Water.FULL
+	if _sent <= 0.0:
+		set_physics_process(false)

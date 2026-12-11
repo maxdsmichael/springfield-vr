@@ -68,17 +68,23 @@ static func record_wiped(litres: float) -> void:
 static func summary(tree: SceneTree = null) -> Dictionary:
 	var active_surface_l := 0.0
 	var active_vessel_l := 0.0
+	var falling_l := 0.0   # run off an edge or out of a vessel, and not yet carried down by its stream
 	if tree != null:
 		for node in tree.get_nodes_in_group("puddles"):
 			if is_instance_valid(node) and "water" in node:
 				active_surface_l += maxf(float(node.get("water")), 0.0)
+				if node.has_method("falling"):
+					falling_l += float(node.falling())
 		for node in tree.get_nodes_in_group("vessels"):
 			if is_instance_valid(node) and "water" in node:
 				var g := float(node.get("gain")) if "gain" in node else 1.0
 				active_vessel_l += maxf(float(node.get("water")), 0.0) / maxf(g, 0.001)
+				if node.has_method("falling"):
+					falling_l += float(node.falling())   # as its stream will carry them: not divided by gain
 	return {
 		"active_surface_litres": active_surface_l,
 		"active_vessel_litres": active_vessel_l,
+		"falling_litres": falling_l,
 		"drained_litres": total_drained_litres,
 		"evaporated_litres": total_evaporated_litres,
 		"wiped_litres": total_wiped_litres,

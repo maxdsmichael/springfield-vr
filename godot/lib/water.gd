@@ -314,6 +314,7 @@ var _streaks: ShaderMaterial
 var _drop_paint: StandardMaterial3D
 var _patter_cds := {}                  # per-hand XRController3D instance id -> cooldown seconds for simultaneous dual-hand haptics
 var _stage_past: Array[RID] = []       # what this tick's stages fall past: `past`, and the props they bounced off
+var poured := 0.0                      # litres it has carried since whoever feeds it last looked: a puddle, a sheet or a vessel running over
 
 
 # Where fire is, looked at once a physics tick for every stream, splash and sheet. Fire.douse* goes
@@ -427,6 +428,13 @@ static func puddle_paint(colour := COLOUR, puddle_seed := 1.0) -> ShaderMaterial
 
 
 static func splash(world: World3D, scene_root: Node, at: Vector3, litres: float, colour := COLOUR, ignore: Array[RID] = []) -> MeshInstance3D:
+	var made := _splash_onto(world, scene_root, at, litres, colour, ignore)
+	if made == null and litres > 0.0:
+		WaterDrain.record_evaporation(litres)   # too little to see, or nothing under it to lie on: written down as dried
+	return made
+
+
+static func _splash_onto(world: World3D, scene_root: Node, at: Vector3, litres: float, colour: Color, ignore: Array[RID]) -> MeshInstance3D:
 	if litres <= 0.002 or world == null or scene_root == null:
 		return null
 	if scene_root.is_inside_tree() and _fire_near(scene_root.get_tree(), at, 0.18):
@@ -1254,18 +1262,26 @@ func _deliver_terminal(seg_start: Vector3, seg_end: Vector3, hit: Dictionary, in
 			# Curved/sloped vehicle bodywork sheds water off the nearest rocker sill or bumper onto the floor
 			# instead of trapping tabletop puddles in the sunken hood valley!
 			var cw = hit_col.get_meta(&"car_wash")
+			var shed := false
 			if cw != null and cw.has_method("shed_point"):
 				var drip_pt: Vector3 = cw.shed_point(end, hit["normal"])
 				var floor_ray := PhysicsRayQueryParameters3D.create(drip_pt + Vector3(0, 0.05, 0), drip_pt + Vector3.DOWN * FALLS, Layers.WORLD | Layers.HAND_WORLD, stage_past)
 				var fhit := get_world_3d().direct_space_state.intersect_ray(floor_ray)
 				if not fhit.is_empty() and (fhit["normal"] as Vector3).y > 0.65:
 					place_puddle(tree.current_scene, fhit["position"], litres, liquid, fhit.get("collider"))
+					shed = true
+			if not shed:
+				WaterDrain.record_evaporation(litres)   # no floor under the car to shed it on: written down as dried
 		elif (hit["normal"] as Vector3).y > 0.7:
 			place_puddle(tree.current_scene, end, litres, liquid, hit_col)
-		elif tree and litres > 0.0 and _fire_near(tree, end, 0.16):
+		else:
+			if tree and litres > 0.0 and _fire_near(tree, end, 0.16):
+				Fire.douse(tree, end, 0.16, litres)
+			WaterDrain.record_evaporation(litres)   # a wall or a steep face holds no puddle: written down as dried
+	else:
+		if tree and litres > 0.0 and _fire_near(tree, end, 0.16):
 			Fire.douse(tree, end, 0.16, litres)
-	elif tree and litres > 0.0 and _fire_near(tree, end, 0.16):
-		Fire.douse(tree, end, 0.16, litres)
+		WaterDrain.record_drain(&"yard/storm_runoff", litres, liquid, &"storm_runoff")   # nothing under it as far as it falls
 	return end
 
 
@@ -1348,6 +1364,7 @@ func _hide_unused_pool(used_falls: int, used_sheets: int, used_splashes: int) ->
 func _physics_process(dt: float) -> void:
 	if flow <= 0.0 or not is_visible_in_tree():
 		return
+	poured += flow * FULL * dt
 	var tree := get_tree()
 	if arc_points.size() >= 2 and tree and _fire_near_line(tree, arc_points, 0.14):
 		Fire.douse_path(tree, arc_points, 0.14, flow * FULL * dt)
@@ -1587,6 +1604,7 @@ class Puddle extends MeshInstance3D:
 	var _wipe_tick := 0
 	var _slope_xz := Vector2.ZERO
 	var _sent := [1.0, Vector4(2.0, 2.0, 2.0, 2.0), Vector4(2.0, 2.0, 2.0, 2.0)]   # the shader's wet, cliff_a and cliff_b as last sent (puddle_paint's to start)
+	var _spilt := 0.0   # litres that ran over its edge last tick, for its waterfall to carry
 
 	func set_colour(c: Color) -> void:
 		if colour == c:
@@ -1600,6 +1618,10 @@ class Puddle extends MeshInstance3D:
 	func wet_at(at: Vector3) -> bool:
 		var away := at - global_position
 		return absf(away.y) < 0.03 and absf(away.x) < scale.x and absf(away.z) < scale.z
+
+	# Litres that have run over its edge that its waterfall has still to carry: the ledger counts them (lib/water_drain.gd).
+	func falling() -> float:
+		return _spilt - _waterfall.poured if _waterfall != null else 0.0
 
 	# Extend the eight support checks as a puddle spreads. Recheck from the centre if
 	# the puddle or its support moves. A growing puddle on a flat counter only tests each point once.
@@ -1672,6 +1694,12 @@ class Puddle extends MeshInstance3D:
 		_step_puddle(dt)
 
 	func _step_puddle(dt: float) -> void:
+		if _waterfall != null:
+			# The waterfall says what it really carried. One only just made, or switched off and on within
+			# a tick, does not run until the next tick: what it did not carry is still in the puddle.
+			water += _spilt - _waterfall.poured
+			_spilt = 0.0
+			_waterfall.poured = 0.0
 		var dry_rate := 0.004 if (_waterfall != null and _waterfall.flow > 0.0) else (0.018 + water * 0.06)
 		var wiped_here := false
 		_wipe_tick = (_wipe_tick + 1) % 3
@@ -1749,6 +1777,7 @@ class Puddle extends MeshInstance3D:
 				var spill_flow := clampf(excess * 4.2, 0.12, 0.95)
 				var drained := clampf(spill_flow * Water.FULL * dt, 0.0, maxf(water - 0.014, 0.0))
 				water -= drained
+				_spilt = drained
 				_waterfall.set_liquid(colour)
 				_waterfall.global_position = drop_pos
 				_waterfall.flow = drained / maxf(Water.FULL * dt, 0.0001)
@@ -1931,7 +1960,6 @@ class WaterSheet extends Puddle:
 	var _wake_check := 0.0
 	var _last_quad := Vector4i(-1, -1, -1, -1)
 	var _fall_owed := PackedFloat64Array([0.0, 0.0])   # litres run off each edge that its waterfall has still to pour
-	var _fall_clock := 0.0                             # seconds since the waterfalls were last set
 
 	func set_colour(c: Color) -> void:
 		colour = c
@@ -2400,7 +2428,14 @@ class WaterSheet extends Puddle:
 		_since_upload = 0.0
 
 	func _step_puddle(dt: float) -> void:
-		_fall_clock += dt
+		# A waterfall pours at the rate its step set until the next step, and steps come unevenly: when the
+		# next is late it would pour more than ran off the edge. This tick it pours the last of what it owes.
+		for slot in _waterfalls.size():
+			var wf := _waterfalls[slot]
+			if wf.flow > 0.0:
+				var left := _fall_owed[slot] - wf.poured
+				if wf.flow * Water.FULL * dt > left:
+					wf.flow = maxf(left, 0.0) / (Water.FULL * dt)
 		if _asleep:
 			_sleep_tick(dt)
 			return
@@ -2447,10 +2482,16 @@ class WaterSheet extends Puddle:
 			elif wf.flow > 0.0:
 				wf.flow = 0.0
 
-	# What a waterfall has poured since it was last set. The sheet runs before its waterfalls in a tick,
-	# so it has poured at that rate for every tick counted since.
+	# What a waterfall has poured since the sheet last took count: the waterfall says, as it pours. (Its rate
+	# times the time is not it: a waterfall only just made does not run until the next tick.)
 	func _fall_poured(slot: int) -> float:
-		return _waterfalls[slot].flow * Water.FULL * _fall_clock if slot < _waterfalls.size() else 0.0
+		return _waterfalls[slot].poured if slot < _waterfalls.size() else 0.0
+
+	func falling() -> float:
+		var owed := 0.0
+		for slot in _waterfalls.size():
+			owed += _fall_owed[slot] - _waterfalls[slot].poured
+		return owed
 
 	# Whatever water is left when the sheet goes is written down as dried, so not a drop goes missing.
 	func _free_sheet() -> void:
@@ -2459,6 +2500,7 @@ class WaterSheet extends Puddle:
 			if owed > 0.0:
 				WaterDrain.record_evaporation(owed)
 			_fall_owed[slot] = 0.0
+			_waterfalls[slot].poured = 0.0
 			_waterfalls[slot].flow = 0.0
 		if water > 0.0:
 			WaterDrain.record_evaporation(water)
@@ -2667,7 +2709,7 @@ class WaterSheet extends Puddle:
 				_cliff_l1 += c1_l * gain_s
 				_cliff_p1 += c1_pos * gain_s
 				_cliff_c1 = c1_col
-			if gain_s < 0.999 and b_start < _bound_l.size():
+			if gain_s < 1.0 and b_start < _bound_l.size():
 				for bi in range(b_start, _bound_l.size()):
 					_bound_l[bi] = _bound_l[bi] * gain_s
 			var gone := actual_out + (cliff_out + b_out) * gain_s
@@ -2908,7 +2950,8 @@ class WaterSheet extends Puddle:
 				lost_l += maxf(owed, 0.0)
 				_fall_owed[slot] = 0.0
 				_set_waterfall_slot(slot, false, Vector3.ZERO, 0.0, Water.COLOUR)
-		_fall_clock = 0.0
+		for wf in _waterfalls:
+			wf.poured = 0.0   # counted: _fall_owed is now what each has left to pour
 		if lost_l > 0.0:
 			WaterDrain.record_evaporation(lost_l)
 		if freeing:

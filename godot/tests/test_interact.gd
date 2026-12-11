@@ -1931,11 +1931,11 @@ func _water_accounting_and_flow_checks() -> void:
 			upper_hit is Water.WaterSheet and absf((upper_hit as Water.WaterSheet).sheet_y - 0.85) < 0.02)
 	await _frames(200)
 	var sum := WaterDrain.summary(get_tree())
-	var accounted := float(sum["active_surface_litres"]) + float(sum["drained_litres"]) + float(sum["evaporated_litres"]) + float(sum["wiped_litres"])
+	var accounted := float(sum["active_surface_litres"]) + float(sum["falling_litres"]) + float(sum["drained_litres"]) + float(sum["evaporated_litres"]) + float(sum["wiped_litres"])
 	check("elevated sheet cascades down to the lower slab and reaches the open drain (drained=%.3f L)" % drain.drained_litres,
 			drain.drained_litres > 0.04)
-	check("water ledger accounts conservatively for deposited volume (%.3f of 0.450 L)" % accounted,
-			absf(accounted - 0.45) < 0.045)
+	check("the ledger has every litre of a cascade, the falling ones too (%.6f of 0.450000 L)" % accounted,
+			absf(accounted - 0.45) < 0.00002)
 
 	# 3. Closed/clogged drain backs water up on the floor, then drains once reopened:
 	for p_old in get_tree().get_nodes_in_group(Water.PUDDLES):
@@ -1988,6 +1988,72 @@ func _water_accounting_and_flow_checks() -> void:
 	check("after waking, every litre is still accounted for (%.5f of 0.06000 L)" % woke_accounted, absf(woke_accounted - 0.06) < 0.0002)
 	drain.slope_radius = 4.2
 
+	# 5. Nothing is lost on the way down. A puddle on a little table runs over the edge and falls to the
+	#    floor. (The waterfall it makes does not run in the tick it is made: that tick's water was lost.)
+	for p_old in get_tree().get_nodes_in_group(Water.PUDDLES):
+		if is_instance_valid(p_old):
+			p_old.free()
+	WaterDrain.reset_ledger()
+	var table := _fixed_box(base + Vector3(2.4, 0.75, -0.8), Vector3(0.5, 0.1, 0.5), Layers.WORLD)
+	await _frames(2)
+	var had := _water_accounted()
+	var on_table := Water.place_puddle(self, base + Vector3(2.5, 0.80, -0.8), 0.3, Water.COLOUR, table)
+	check("a little table top takes a small puddle, not a sheet", on_table != null and not on_table is Water.WaterSheet)
+	var worst := 0.0
+	var fell := false
+	for i in 72 * 40:
+		await get_tree().physics_frame
+		worst = maxf(worst, absf(_water_accounted() - had - 0.3))
+		fell = fell or (is_instance_valid(on_table) and on_table._waterfall != null and on_table._waterfall.flow > 0.0)
+		if get_tree().get_nodes_in_group(Water.PUDDLES).is_empty():
+			break
+	check("a puddle that runs off a table loses nothing on the way down (at worst %.6f L out, of 0.3 L)" % worst,
+			fell and worst < 0.00002)
+	table.queue_free()
+
+	# 6. A stream with nothing under it as far as it falls is written down as run off.
+	WaterDrain.reset_ledger()
+	var spout := Water.new()
+	add_child(spout)
+	spout.global_position = base + Vector3(40.0, 1.5, 0.0)
+	await _frames(2)
+	had = _water_accounted()
+	spout.flow = 1.0
+	await _frames(72)
+	spout.flow = 0.0
+	await _frames(2)
+	check("a stream that lands on nothing is written down as run off (%.4f of %.4f L)" % [_water_accounted() - had, Water.FULL],
+			absf(_water_accounted() - had - Water.FULL) < 0.0001)
+	spout.queue_free()
+
+	# 7. Four half-litre bottles fill a two-litre one: each physics tick a vessel gives its stream just what
+	#    it loses in that tick. (Told a rate once a frame, the stream carried a little more or less.)
+	var big := Vessel.new()
+	big.holds = 2.0
+	big.deep = 0.30
+	big.bottom = Vector2(0.05, 0.05)
+	big.mouth = Vector2(0.05, 0.05)
+	add_child(big)
+	big.global_position = base + Vector3(60.0, 0.0, 0.0)
+	for k in 4:
+		var small := Vessel.new()
+		small.holds = 0.5
+		small.deep = 0.20
+		small.bottom = Vector2(0.03, 0.03)
+		small.mouth = Vector2(0.015, 0.015)
+		small.water = 0.5
+		add_child(small)
+		# Tipped well over, the low side of its rim above the big one's mouth.
+		small.global_transform = Transform3D(Basis(Vector3.FORWARD, deg_to_rad(120.0)), big.global_position + Vector3(-0.19, 0.62, 0.0))
+		for i in 72 * 8:
+			await get_tree().physics_frame
+			if small.water <= 0.0 and small._pour.flow == 0.0:
+				break
+		await _frames(4)
+		small.free()
+	check("four half-litre bottles fill a two-litre bottle (%.6f L)" % big.water, absf(big.water - 2.0) < 0.00001)
+	big.free()
+
 	for p_old in get_tree().get_nodes_in_group(Water.PUDDLES):
 		if is_instance_valid(p_old):
 			p_old.free()
@@ -1996,6 +2062,13 @@ func _water_accounting_and_flow_checks() -> void:
 	lower_slab.queue_free()
 	WaterDrain.reset_ledger()
 	await _frames(2)
+
+
+# Every litre there is: lying, in a vessel, on its way down, or written down as gone.
+func _water_accounted() -> float:
+	var s := WaterDrain.summary(get_tree())
+	return float(s["active_surface_litres"]) + float(s["active_vessel_litres"]) + float(s["falling_litres"]) \
+			+ float(s["drained_litres"]) + float(s["evaporated_litres"]) + float(s["wiped_litres"])
 
 
 func _fixed_box(at: Vector3, size: Vector3, layer: int) -> StaticBody3D:
