@@ -7,7 +7,7 @@
 #   inside Meta Quest 3's single-eye video-capture crop rectangle so recorded walk-throughs show live stats!
 # - Redraws its tiny SubViewport only 4 times a second (UPDATE_ONCE) when visible, and UPDATE_DISABLED when
 #   Off, so the HUD itself costs < 0.02 ms/frame.
-# - Writes structured 1-second PERF summaries and immediate >18.5 ms SPIKE alerts to `logs/perf_latest.log`
+# - Writes structured 1-second PERF summaries and >18.5 ms SPIKE alerts (flushed every 2 s) to `logs/perf_latest.log`
 #   (plus rolling `logs/perf_<timestamp>.log`, keeping the newest 8 sessions) in the Quest external files
 #   folder (`/sdcard/Android/data/org.springfieldvr.app/files/logs/` when present, else `user://logs/`).
 class_name PerfHud
@@ -323,9 +323,11 @@ func _process(dt: float) -> void:
 						drawn_rooms.append(k.trim_prefix("room "))
 			var hpos := (app.head as Node3D).global_position if (app and app.get("head")) else Vector3.ZERO
 			var ev := (" event=" + _recent_event) if (_session_t - _recent_event_t <= 1.5 and _recent_event != "") else ""
+			# Not flushed here: this frame is already late, and a burst of late frames would wait on the
+			# storage every time. The next PERF line flushes it, within FLUSH_INTERVAL_S.
 			_write_log("SPIKE t=%.2fs frame_ms=%.1f room=%s head=(%.2f,%.2f,%.2f) draws=%d rooms=[%s]%s\n" % [
 				_session_t, frame_ms, rname, hpos.x, hpos.y, hpos.z, draws, ",".join(drawn_rooms), ev
-			], true)
+			])
 
 	if _sec_accum >= 1.0:
 		var avg_ms := (_sec_sum_dt / float(maxi(_sec_frames, 1))) * 1000.0
