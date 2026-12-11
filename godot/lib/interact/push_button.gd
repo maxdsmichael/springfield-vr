@@ -52,6 +52,7 @@ static var grabber: HandGrabber                # a hand that holds something doe
 static var _pointing := {}                     # hand -> how far its finger has come out to point, 0 to 1
 static var _pose_owner := RefCounted.new()
 static var _fingers_frame := -1
+static var _models := {}                       # hand -> the hand model you see (Hands.model), kept: searching the hand each frame costs
 static var fake_tips := []                     # tests: [[real fingertip, seen fingertip], ...] in place of hands. A third entry says whose hand it is
 static var _tips := []                         # this frame's fingertips, worked out once for every button (tips())
 static var _tips_frame := -1
@@ -149,9 +150,14 @@ static func struck(by: Node3D, at: Vector3) -> void:
 		if b.down or b.part == null or not b.part.is_inside_tree():
 			continue
 		var out := b._out_at()
+		if striker:   # most buttons are far from where anything struck: passed over before any more is worked out
+			if striker == b.thing or not striker.near_to(out, b._half + absf(b._face) + STRUCK_NEAR):
+				continue
+		elif at.distance_to(out) - absf(b._face) > b._half + STRUCK_NEAR + 0.001:   # further from its face than that, wherever the face points (and a hair, for rounding)
+			continue
 		b._into = ((b.part.get_parent() as Node3D).global_basis * b._push).normalized()
 		if striker:
-			if striker == b.thing or not striker.near_to(out, b._half + absf(b._face) + STRUCK_NEAR) or b._thing_on(striker, out, STRUCK_NEAR) < 0.0:
+			if b._thing_on(striker, out, STRUCK_NEAR) < 0.0:
 				continue
 		elif at.distance_to(out - b._into * b._face) > b._half + STRUCK_NEAR:
 			continue
@@ -250,11 +256,9 @@ func _process(dt: float) -> void:
 	_settle(dt)
 	# Nothing near and nothing to do: most buttons, most frames. A fingertip further than this can't press it.
 	var near := radius + travel + absf(_face) + REACH + 0.05
-	if held_by == null and is_equal_approx(depth, rest_depth) and not down:
-		if (not all.any(func(t: Array) -> bool: return (t[0] as Vector3).distance_squared_to(out) < near * near)
-				and (Carried.astir.is_empty() or not Carried.astir.keys().any(func(other: Carried) -> bool: return other != thing and other.near_to(out, near)))):
-			_armed.clear()
-			return
+	if held_by == null and is_equal_approx(depth, rest_depth) and not down and not _anything_near(all, out, near):
+		_armed.clear()
+		return
 	for i in _armed.keys():   # a fingertip that is no more (a hand lost, a test's taken away) is forgotten
 		if i >= all.size():
 			_armed.erase(i)
@@ -337,25 +341,54 @@ func _settle(dt: float) -> void:
 			pressed.emit(_waiting_hand)
 
 
+# Whether a fingertip, or a loose thing in a hand or on the move, is within `near` of its middle.
+# Plain loops: every awake button asks this every frame, and nearly always the answer is no.
+func _anything_near(all: Array, out: Vector3, near: float) -> bool:
+	for t: Array in all:
+		if (t[0] as Vector3).distance_squared_to(out) < near * near:
+			return true
+	for other: Carried in Carried.astir:
+		if other != thing and other.near_to(out, near):
+			return true
+	return false
+
+
+# Hands.model, kept for each hand while it is still on that hand: this runs every frame.
+static func _model(c: XRController3D) -> XRToolsHand:
+	var found = _models.get(c)
+	if is_instance_valid(found) and c.is_ancestor_of(found):
+		return found
+	found = Hands.model(c)
+	_models[c] = found
+	return found
+
+
 # The finger comes out the way a real one does: starting when the knuckle is near a button, fully
 # pointing a little nearer, blending from the hand's own shape, never faster than a real finger moves.
 func _point_fingers(dt: float) -> void:
-	var buttons := get_tree().get_nodes_in_group(GROUP)
+	var knuckles := {}   # hand -> its knuckle, for each hand that may point
+	for c in hands:
+		if c.get_has_tracking_data() and _model(c) and not (grabber and grabber.holding.has(c)):
+			knuckles[c] = Hands.real_bone(c, "Index_Proximal")
+	var nearest := {}   # hand -> how near its knuckle comes to a button: one pass over the buttons for both hands
+	for c in knuckles:
+		nearest[c] = INF
+	if not knuckles.is_empty():
+		for b: PushButton in get_tree().get_nodes_in_group(GROUP):
+			var out := b._out_at()
+			for c in knuckles:
+				nearest[c] = minf(nearest[c], (knuckles[c] as Vector3).distance_to(out))
 	for c in hands:
 		var want := 0.0
-		if c.get_has_tracking_data() and Hands.model(c) and not (grabber and grabber.holding.has(c)):
-			var knuckle := Hands.real_bone(c, "Index_Proximal")
-			var nearest := INF
-			for b: PushButton in buttons:
-				nearest = minf(nearest, knuckle.distance_to(b._out_at()))
-			want = clampf((POINT_START - nearest) / (POINT_START - POINT_FULL), 0.0, 1.0)
+		if knuckles.has(c):
+			want = clampf((POINT_START - nearest[c]) / (POINT_START - POINT_FULL), 0.0, 1.0)
 		var was: float = _pointing.get(c, 0.0)
 		var now := move_toward(was, want, dt * POINT_SPEED)
 		_pointing[c] = now
 		if now > 0.0 and was == 0.0:
 			Hands.set_pose(c, _pose_owner, "Sign 1", "Grip 5")
 		if now > 0.0:
-			Hands.model(c).force_grip_trigger(maxf(c.get_float("grip"), now), 0.0)
+			_model(c).force_grip_trigger(maxf(c.get_float("grip"), now), 0.0)
 		elif was > 0.0:
-			Hands.model(c).force_grip_trigger()
+			_model(c).force_grip_trigger()
 			Hands.clear_pose(c, _pose_owner)

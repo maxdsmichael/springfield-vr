@@ -288,11 +288,6 @@ func _past_edge(p: Vector3) -> float:
 
 
 # The balls on the hands you see, other than the holding hand's.
-func _pushers() -> Array:
-	var holding: Node = Hands.collision_hand(holder) if holder else null
-	return get_tree().get_nodes_in_group(Hands.PUSHERS).filter(func(b: Node3D) -> bool: return b.get_parent() != holding)
-
-
 func _on_taken(c: XRController3D) -> void:
 	_latch(false)
 	closing_speed = 0.0
@@ -412,7 +407,10 @@ func _rest_now() -> void:
 func _push(a: float, dt: float) -> void:
 	var half := _box.size[_thin] * 0.5
 	var best := NAN       # the angular speed the most pressing ball asks for
-	for ball: Node3D in _pushers():
+	var holding: Node = Hands.collision_hand(holder) if holder else null   # the hand that holds it pushes nothing
+	for ball: Node3D in get_tree().get_nodes_in_group(Hands.PUSHERS):
+		if ball.get_parent() == holding:
+			continue
 		var p := ball.global_position
 		var was: Dictionary = _balls.get(ball, _ball(ball, 0.0, false, 0))
 		var jumped: bool = p.distance_to(was.was) > JUMP

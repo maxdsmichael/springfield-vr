@@ -29,12 +29,49 @@ var _frame: Node3D          # far_from's ball round what reach() measures to: th
 var _centre: Vector3        # its middle in that node's space,
 var _radius := -1.0         # its radius in metres (-1: not measured yet),
 var _scale := 1.0           # and how much that node enlarges, at most: reach() measures in its units
+var _resting := false       # its room rests (lib/room_view.gd switches it off): no hand is near it
+static var _awake: Array[Holdable] = []   # every holdable that is not resting, in tree order (awake())
+static var _awake_stale := true           # one has come, gone, rested or woken since _awake was made
 
 
 func _enter_tree() -> void:
 	add_to_group(GROUP)
 	if part == null:
 		part = get_parent() as Node3D
+
+
+# RoomView rests a room by switching its holdables off, and a hand is never near a resting one. The
+# Grabber looks only at the awake ones (awake()), so the engine says when one rests or wakes.
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_ENTER_TREE:   # switched off already, itself or through what it is in?
+			var decides: Node = self
+			while decides and decides.process_mode == PROCESS_MODE_INHERIT:
+				decides = decides.get_parent()
+			_resting = decides != null and decides.process_mode == PROCESS_MODE_DISABLED
+			_awake_stale = true
+		NOTIFICATION_EXIT_TREE:
+			_awake_stale = true
+		NOTIFICATION_DISABLED:
+			_resting = true
+			_awake_stale = true
+		NOTIFICATION_ENABLED:
+			_resting = false
+			_awake_stale = true
+
+
+# The holdables a hand may be near: all but those in resting rooms, in the same order as the group.
+# Made again only when one comes, goes, rests or wakes, so looking costs nothing in a far room. It is
+# the same list each time: don't add, free, rest or wake a holdable while going through it.
+static func awake() -> Array[Holdable]:
+	if _awake_stale:
+		_awake_stale = false
+		_awake.clear()
+		var tree := Engine.get_main_loop() as SceneTree
+		for thing: Holdable in tree.get_nodes_in_group(GROUP) if tree else []:
+			if not thing._resting:
+				_awake.append(thing)
+	return _awake
 
 
 # How far a point in the world is from this thing. The default measures to the box around the part's
@@ -61,8 +98,8 @@ func _reach_box() -> AABB:
 	return (part as MeshInstance3D).mesh.get_aabb() if part is MeshInstance3D else AABB()
 
 
-# A quick first test for the Grabber, which looks at every holdable in the house for each open hand,
-# every frame. True when every point within `spread` metres of `point` is surely out of reach: further
+# A quick first test for the Grabber, which looks at every awake holdable for each open hand, every
+# frame. True when every point within `spread` metres of `point` is surely out of reach: further
 # than `within` from everything reach() measures to. It measures to a ball round that box, which costs
 # far less than reach(). It never says true for a thing a hand could take, so grabbing is unchanged.
 # A behaviour's own `measure` could be anything, so a thing with one is always measured.
@@ -184,10 +221,11 @@ func let_pass(c: XRController3D, body: PhysicsBody3D) -> void:
 # passing through until it is clear, or drawing the hand back would drag the thing with it. Clear means
 # clear of the whole part, not only of where it is taken (a door is taken by its knobs).
 func clear_passed(body: PhysicsBody3D) -> void:
-	for seen: XRToolsCollisionHand in _passing.duplicate():
+	for i in range(_passing.size() - 1, -1, -1):   # backwards, so one let out doesn't skip the next, and no copy every step
+		var seen: XRToolsCollisionHand = _passing[i]
 		var c := seen.get_parent() as XRController3D
 		if c != holder and box_reach(seen.global_position) > 0.08 and box_reach(c.global_position) > 0.08:
-			_passing.erase(seen)
+			_passing.remove_at(i)
 			body.remove_collision_exception_with(seen)
 			seen.remove_collision_exception_with(body)
 
@@ -206,6 +244,16 @@ func can_take(_hand: XRController3D) -> bool:
 # What the Grabber asks: reach and rules, with the behaviour's own in place.
 func distance(point: Vector3) -> float:
 	return measure.call(point) if measure.is_valid() else reach(point)
+
+
+# How near the nearest of a hand's reach points (Hands.reach_points) comes to it: what the Grabber
+# measures. The same as Hands.reach with distance(). A kind that can measure all the points in one go
+# for less (cloth: one pass over its net) overrides this.
+func reach_from(points: Array) -> float:
+	var nearest := INF
+	for p: Vector3 in points:
+		nearest = minf(nearest, distance(p))
+	return nearest
 
 
 func takeable(hand: XRController3D) -> bool:
