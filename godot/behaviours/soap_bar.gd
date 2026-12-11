@@ -17,6 +17,7 @@ var slips := 0
 var _foam_root: Node3D
 var _trigger_was := false
 var _slip_cooldown := 0.0
+var _streams: Array[Water] = []
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -84,9 +85,11 @@ func _check_water_exposure(dt: float) -> void:
 		wet(minf(wetness + dt * 2.5, 1.0))
 	# 2. Under any running tap or hose stream:
 	if app and app.house:
-		for b: Node in app.house.behaviours:
-			if "water" in b and b.water is Water and (b.water as Water).flow > 0.05:
-				var top := (b.water as Water).global_position
+		if _streams.is_empty() or not is_instance_valid(_streams[0]):
+			_find_streams()
+		for w in _streams:   # untyped: a freed stream must be skipped, not cast
+			if is_instance_valid(w) and (w as Water).flow > 0.05:
+				var top := (w as Water).global_position
 				if pos.y < top.y + 0.03 and pos.y > top.y - 1.2 and Vector2(pos.x - top.x, pos.z - top.z).length() < 0.14:
 					wet(1.0)
 					return
@@ -95,6 +98,14 @@ func _check_water_exposure(dt: float) -> void:
 		if v.water > 0.02 and pos.distance_to(v.surface()) < maxf(v.mouth.x, v.mouth.y) * 0.65:
 			wet(1.0)
 			return
+
+
+# The taps', hose's and coffee maker's streams: looked for once among the ~115 behaviours, not every tick.
+func _find_streams() -> void:
+	_streams.clear()
+	for b: Node in app.house.behaviours:
+		if "water" in b and b.water is Water:
+			_streams.append(b.water)
 
 
 func slip_out_of_hand(hand: XRController3D) -> void:
