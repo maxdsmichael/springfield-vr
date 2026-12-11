@@ -348,12 +348,14 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 	# Shaders a behaviour makes for itself, from code, when it first needs them (a lighter-fluid trail on its
 	# first pour). A copy with the same code: Godot's shader cache then has the program ready on disk.
 	var codes: Array[String] = [FluidTrail.WET_TRAIL_SHADER]
-	for script_path: String in ["res://behaviours/mirror.gd", "res://behaviours/barbecue.gd", "res://behaviours/toilet.gd"]:
+	for script_path: String in ["res://behaviours/mirror.gd", "res://behaviours/barbecue.gd", "res://behaviours/toilet.gd",
+			"res://behaviours/lamp.gd", "res://behaviours/tape_measure.gd"]:
 		var script: GDScript = load(script_path)
 		if script == null:
 			continue
 		var consts := script.get_script_constant_map()
-		for c: String in ["REFLECT_SHADER", "FOG_SHADER", "WET_SHEEN_SHADER", "WHIRL_SHADER", "RIM_WASH_SHADER"]:
+		for c: String in ["REFLECT_SHADER", "FOG_SHADER", "WET_SHEEN_SHADER", "WHIRL_SHADER", "RIM_WASH_SHADER",
+				"HALO_SHADER", "BLADE_SHADER"]:
 			if consts.has(c):
 				codes.append(consts[c])
 	for code: String in codes:
