@@ -169,7 +169,7 @@ func _same_rule(cloth: Cloth, where: String) -> void:
 # quick way, are what the slow way gives.
 func _same_as_before() -> void:
 	var group := t.get_tree().get_nodes_in_group(Holdable.GROUP)
-	var awake := group.filter(func(h: Holdable) -> bool: return h.can_process())
+	var awake := group.filter(func(h: Holdable) -> bool: return h.can_process() or (is_instance_valid(h._carrier) and h._carrier.can_process()))   # one on a loose thing awake may be anywhere
 	t.check("perf: the awake holdables are those not resting, in order (%d of %d)" % [awake.size(), group.size()], Holdable.awake() == awake and awake.size() < group.size())
 	var wrong := []
 	var colours := 0

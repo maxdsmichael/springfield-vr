@@ -30,6 +30,9 @@ var _centre: Vector3        # its middle in that node's space,
 var _radius := -1.0         # its radius in metres (-1: not measured yet),
 var _scale := 1.0           # and how much that node enlarges, at most: reach() measures in its units
 var _resting := false       # its room rests (lib/room_view.gd switches it off): no hand is near it
+var _carrier: Holdable      # the loose thing it is on, or null (_find_carrier): looked for when it first rests,
+var _carrier_known := false # and again each time it enters the tree
+var _watch: RestWatch       # told by the engine when it rests or wakes
 static var _awake: Array[Holdable] = []   # every holdable that is not resting, in tree order (awake())
 static var _awake_stale := true           # one has come, gone, rested or woken since _awake was made
 
@@ -38,29 +41,61 @@ func _enter_tree() -> void:
 	add_to_group(GROUP)
 	if part == null:
 		part = get_parent() as Node3D
+	if _watch == null:   # added inside it, so it is not one of its children for anything else
+		_watch = RestWatch.new()
+		add_child(_watch, false, INTERNAL_MODE_FRONT)
 
 
 # RoomView rests a room by switching its holdables off, and a hand is never near a resting one. The
-# Grabber looks only at the awake ones (awake()), so the engine says when one rests or wakes.
-func _notification(what: int) -> void:
-	match what:
-		NOTIFICATION_ENTER_TREE:   # switched off already, itself or through what it is in?
-			var decides: Node = self
-			while decides and decides.process_mode == PROCESS_MODE_INHERIT:
-				decides = decides.get_parent()
-			_resting = decides != null and decides.process_mode == PROCESS_MODE_DISABLED
-			_awake_stale = true
-		NOTIFICATION_EXIT_TREE:
-			_awake_stale = true
-		NOTIFICATION_DISABLED:
-			_resting = true
-			_awake_stale = true
-		NOTIFICATION_ENABLED:
-			_resting = false
-			_awake_stale = true
+# Grabber looks only at the awake ones (awake()), so the engine says when one rests or wakes. It says
+# so to this child, which never works each frame: a _notification on the holdable itself would also be
+# called for every physics step of every awake one (over a hundred, in the kitchen).
+# One on a loose thing is the exception (_find_carrier).
+class RestWatch extends Node:
+	func _notification(what: int) -> void:
+		match what:
+			NOTIFICATION_ENTER_TREE:   # switched off already, itself or through what it is in?
+				var h := get_parent() as Holdable
+				h._carrier_known = false   # it may have come onto, or off, a loose thing
+				var decides: Node = h
+				while decides and decides.process_mode == PROCESS_MODE_INHERIT:
+					decides = decides.get_parent()
+				h._resting = decides != null and decides.process_mode == PROCESS_MODE_DISABLED
+				if h._resting:
+					h._find_carrier()
+				Holdable._awake_stale = true
+			NOTIFICATION_EXIT_TREE:
+				Holdable._awake_stale = true
+			NOTIFICATION_DISABLED:
+				var h := get_parent() as Holdable
+				h._resting = true
+				h._find_carrier()
+				Holdable._awake_stale = true
+			NOTIFICATION_ENABLED:
+				(get_parent() as Holdable)._resting = false
+				Holdable._awake_stale = true
 
 
-# The holdables a hand may be near: all but those in resting rooms, in the same order as the group.
+# The loose thing it is on, or measures to, if any: a tissue box's tissue, a tape measure's tang, a TV's
+# knobs. RoomView rests it with the room that thing came from, wherever the thing has been carried
+# since. A thing once moved never rests, so while that thing is awake, so is this one (awake()).
+func _find_carrier() -> void:
+	if _carrier_known:
+		return
+	_carrier_known = true
+	_carrier = null
+	for from: Node in [get_parent()] if part == null or part.is_ancestor_of(self) else [get_parent(), part]:   # most are on their part
+		var n := from
+		while n:
+			var h = n.get_meta("carried") if n.has_meta("carried") else n.get_meta("holdable") if n.has_meta("holdable") else null   # a loose thing's mesh, or a body
+			if is_instance_valid(h) and h != self and h is Holdable and h.roams():
+				_carrier = h
+				return
+			n = n.get_parent()
+
+
+# The holdables a hand may be near: all but those in resting rooms, in the same order as the group. One
+# on a loose thing that is awake (_find_carrier) is near it, wherever that thing lies.
 # Made again only when one comes, goes, rests or wakes, so looking costs nothing in a far room. It is
 # the same list each time: don't add, free, rest or wake a holdable while going through it.
 static func awake() -> Array[Holdable]:
@@ -69,7 +104,7 @@ static func awake() -> Array[Holdable]:
 		_awake.clear()
 		var tree := Engine.get_main_loop() as SceneTree
 		for thing: Holdable in tree.get_nodes_in_group(GROUP) if tree else []:
-			if not thing._resting:
+			if not thing._resting or (is_instance_valid(thing._carrier) and not thing._carrier._resting):
 				_awake.append(thing)
 	return _awake
 

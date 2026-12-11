@@ -287,7 +287,8 @@ func nearest(c: XRController3D, among = null, fresh := true, points := []) -> Ho
 # The holdables any empty hand might reach this frame: one quick test for both hands together, so
 # each hand then looks at a handful of things instead of the whole house. Only the awake ones are
 # looked at: a holdable in a resting room is never near a hand (lib/room_view.gd wakes the room a hand
-# is in and every room next to it). Each empty hand's reach points are kept for nearest.
+# is in and every room next to it), but one on a loose thing may be (Holdable._find_carrier). Each
+# empty hand's reach points are kept for nearest.
 func _nearby() -> Array:
 	_points.clear()
 	var points := []
