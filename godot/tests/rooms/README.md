@@ -18,6 +18,13 @@ Points are in Godot's axes, not a spec's: x east, y up, and north is -z, in hous
 
 `door-hands.gd` is not a room. It takes a few doors and hinged parts from several rooms through what a person does with them (pull, push, walk round, let go mid-swing, an open hand), with the player's real hands, and checks that nothing kicks or snags. Run it alone with `--room door-hands`. `menu.gd` is not a room either: it checks the settings panel fits its screen, and the "Doors: All open" setting (`--room menu`). Nor is `audio.gd`: it checks how sounds are muffled through walls, doors and floors, and prints what that costs a frame (`--room audio`). Nor is `perf-mirror.gd`: it checks that each mirror reflects only while its glass is in view, and prints what a mirror, its lipstick and its steam cost (`--room perf-mirror`).
 
+The `perf-` scripts are not rooms either. Each times one part of the house and prints `PERF` lines, to compare a change before and after, and checks that the faster way still does what the slower one did:
+
+- `perf-carwash.gd` times washing Marge's car and carrying the garden hose. It checks that the washed spot comes clean, the paint beside it stays dirty, and every mask cell the paint shader reads round the spot was washed (`--room perf-carwash`).
+- `perf-media.gd` times the house's sounds and the TV room's media. It checks that a speaker with nothing playing does no work, and one that plays is fed (`--room perf-media`).
+- `perf-interact.gd` times what the Grabber, buttons and cloth do each frame. It checks that the quick ways give the slow ways' answers (`--room perf-interact`).
+- `perf-house.gd` checks that a mesh put in a room after its paint list was made is painted with the room, and one taken out is left alone (`--room perf-house`).
+
 Afterwards the house test lets go of everything, brings the hands back and tidies the house. `kitchen.gd` is a short example.
 
 To run just your room's test (about a minute): `godot --headless --xr-mode off --path godot res://tests/test_house.tscn -- --media <full path>/godot/tests/media --room <room>`. Give a few with commas, `--room tv-room,upstairs-hall`, to run them one after another in name order, as the whole house test does. Leave the player standing at the start when your test is done: the next room's test expects it.

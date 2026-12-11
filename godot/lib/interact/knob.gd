@@ -41,17 +41,20 @@ func _ready() -> void:
 	within = 0.10
 	_rest = part.transform.basis
 	_tick = _step_at(angle)
+	set_process(false)   # it only works while a hand holds it
 	taken.connect(func(c: XRController3D):
 		_held = c.global_basis.orthonormalized()
 		_from = angle
 		_strain_step = 0
-		_at_stop = false)
+		_at_stop = false
+		set_process(true))
 	released.connect(func(c: XRController3D):
 		if _strain_step > 0 and not (low > -INF and high < INF):   # let go mid-strain: the spring snaps it back
 			Haptics.spring_back(c, float(_strain_step) / float(STRAIN_STEPS))
 		_strain_step = 0
 		_at_stop = false
-		_show(angle))   # springs back
+		_show(angle)   # springs back
+		set_process(false))
 
 
 func reach(point: Vector3) -> float:

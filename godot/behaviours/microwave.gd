@@ -45,6 +45,9 @@ var sparked := false          # true if metal inside tripped the safety cutout
 
 var _cavity_box := AABB()     # world-space interior box where items sit on the turntable
 var _liner_mat: StandardMaterial3D
+# The cavity as it looks lit, never shown. While it lives, Godot keeps the lit cavity's shader; with nothing
+# else using that shader, it was thrown away each time the light went off and built again when it came on.
+var _lit_keeper: StandardMaterial3D
 var _turntable: Node3D
 var _hum: AudioStreamPlayer3D
 var _sparks: CPUParticles3D
@@ -72,6 +75,9 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	# so opening or running the microwave lights the real cavity directly with zero double-walled liner box!
 	_liner_mat = _flat(CAVITY_OFF)
 	_bind_cavity_surfaces()
+	_lit_keeper = _flat(CAVITY_LIT)
+	_lit_keeper.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_lit_keeper.get_rid()   # builds its shader now
 
 	var low := Vector3(door_box.end.x + 0.002, door_box.position.y + 0.013, door_box.position.z + 0.018)
 	var high := Vector3(whole.end.x - 0.032, door_box.end.y - 0.014, door_box.end.z - 0.051)
@@ -466,7 +472,7 @@ func _gather_items_on_platter() -> void:
 
 
 func _physics_process(dt: float) -> void:
-	if pad_keys != null and app != null:
+	if pad_keys != null and app != null and _pad_busy():
 		for key: String in pad_keys.poll(app.hands):
 			if key != "start":   # physical PushButton on "start" already triggers _on_start_pressed for fingertips
 				_press_pad_key(key)
@@ -566,6 +572,22 @@ func _stop_run(finished_cleanly: bool) -> void:
 	if finished_cleanly:
 		readout.text = "END"
 		Sounds.play("microwave_ding", _cavity_box.get_center())
+
+
+# Whether the keypad could feel anything this tick: a fingertip or a loose thing in reach of it, or a touch
+# it still has to give or let go of. Nearly always no, and then its twelve keys need not be asked one by one.
+# The keys lie within 10 cm of PAD_CENTER, so these reaches are generous.
+func _pad_busy() -> bool:
+	if not pad_keys._struck.is_empty() or pad_keys._resting.values().any(func(on: String) -> bool: return on != ""):
+		return true
+	var mid := prop.to_global(PAD_CENTER)
+	for t: Array in PushButton.tips():
+		if (t[0] as Vector3).distance_to(mid) < 0.3:
+			return true
+	for thing in Carried.astir:
+		if is_instance_valid(thing) and (thing as Carried).near_to(mid, 0.15):
+			return true
+	return false
 
 
 func _set_light(on: bool) -> void:

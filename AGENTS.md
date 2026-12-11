@@ -13,6 +13,20 @@ You're working on Springfield VR, a free fan-made VR walkthrough of the Simpsons
 7. **Nothing personal.** No local paths, server addresses, usernames or personal notes in code, comments or docs. Machine-specific settings go in `local.json` (git-ignored) through `tools/setup.py`.
 8. **No GitHub Actions or cloud CI.** All checks, builds and tests run locally (`python tools/validate.py`, `python -m unittest discover tools`, `python tools/test_godot.py`, `python tools/build.py`). Don't add or rely on `.github/workflows/` or other hosted CI services.
 
+## Performance
+
+The Quest 3 has 13.9 ms for each frame at 72 Hz, for everything: drawing, scripts and physics. These rules come from a measured audit of the whole house.
+
+1. **Measure on the headset, in a release build, before and after.** Debug APKs run GDScript with extra checks and stutter about seven times more. Run the benchmark tour (`godot/tests/bench.gd`: start with `--bench`, or put an empty file named `bench` in the app's files folder on the Quest) and put its numbers in the commit message. Desktop numbers don't count.
+2. **Idle costs nothing.** No `_process` or `_physics_process` that runs forever. Turn it on when something starts (held, switched on, flowing, in view) and off when it stops.
+3. **Never scan the whole house in a frame.** No `get_nodes_in_group` or tree walk in a tick. Keep a short list of what is near or awake, or react to a signal.
+4. **Simulations are budgeted.** GDScript is roughly 100 times slower than C++. A simulation touches only active cells, runs at a low rate and sleeps when settled. Water is conserved: litres leave only by evaporating or down a drain, and both are recorded in the ledger (`godot/lib/water_drain.gd`). Save time by sleeping and merging, never by deleting water.
+5. **Nothing new happens during play.** Loading a file, compiling a shader or making dozens of nodes when you cross a doorway or first touch something is a visible hitch. Load at boot (or on a thread), share `Shader` resources as statics, and add every new material or shader to the warm-up in `house.gd`.
+6. **Every mesh, surface and material is a draw call,** and every outlined part adds two more. Share materials instead of making one per object, use MultiMesh for repeats, and don't spawn a mesh for each puff or droplet.
+7. **Change only what changed.** Don't repaint a room every tick, don't rebuild a mesh or re-upload a texture unless it changed, and don't make Arrays, Dictionaries or lambdas in hot loops.
+8. **Spread bursts, and add hysteresis.** Showing or waking many things happens over several frames. Standing on a threshold flips nothing back and forth.
+9. **One feature per commit, with its benchmark numbers,** so a slowdown can be found and undone.
+
 ## Where things are
 
 | Task | Look at |

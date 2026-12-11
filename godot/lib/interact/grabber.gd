@@ -54,6 +54,7 @@ var _speeds := {}                             # hand -> smoothed controller spee
 var _clock := 0.0
 var resting: Array[XRController3D] = []       # hands busy with the menu's laser pointer: they start no new grabs
 var _near := {}                               # hand -> the thing an open hand is within reach of
+var _points := {}                             # empty hand -> where it reaches from this frame (Hands.reach_points), worked out once (_nearby)
 
 
 func set_grip_mode(mode: String) -> void:
@@ -129,7 +130,7 @@ func _process(dt: float) -> void:
 				_pending_source[c] = "squeeze"
 				_last_source[c] = "squeeze"
 			if on and not holding.has(c) and _clock < _until.get(c, 0.0):
-				_take_with_source(c, nearest(c, nearby, _clock < _until[c] - WINDOW + SMALL_WINDOW), "squeeze")
+				_take_with_source(c, nearest(c, nearby, _clock < _until[c] - WINDOW + SMALL_WINDOW, _points.get(c, [])), "squeeze")
 			elif not on and holding.has(c):
 				release(c)
 			_was[c] = on
@@ -199,7 +200,7 @@ func _process(dt: float) -> void:
 		var p_src: String = String(_pending_source.get(c, ""))
 		var p_active := (p_src == "grip" and grip_now) or (p_src == "trigger" and trig_now)
 		if p_active and _clock < float(_until.get(c, 0.0)):
-			var found := nearest(c, nearby, _clock < float(_until[c]) - WINDOW + SMALL_WINDOW)
+			var found := nearest(c, nearby, _clock < float(_until[c]) - WINDOW + SMALL_WINDOW, _points.get(c, []))
 			if found != null:
 				_take_with_source(c, found, p_src)
 
@@ -208,7 +209,7 @@ func _process(dt: float) -> void:
 
 
 func _hover_haptic(c: XRController3D, nearby: Array) -> void:
-	var in_reach := nearest(c, nearby)
+	var in_reach := nearest(c, nearby, true, _points.get(c, []))
 	if in_reach and in_reach != _near.get(c) and Hands.collision_hand(c):
 		Haptics.tick(c, 0.14, 240.0)
 	_near[c] = in_reach
@@ -255,15 +256,17 @@ func taking(c: XRController3D, thing: Holdable) -> bool:
 
 
 # What this hand would take: of the things within reach, the highest priority, then the nearest.
-# It runs for each open hand every frame, over every holdable in the house, so it is kept cheap: the
-# hand's reach points are worked out once, and a quick test (Holdable.far_from) passes over anything
-# clearly out of reach before the exact measure. That test never skips a thing a hand could take.
+# It runs for each open hand every frame, so it is kept cheap: the hand's reach points are worked out
+# once, and a quick test (Holdable.far_from) passes over anything clearly out of reach before the exact
+# measure. That test never skips a thing a hand could take.
 # `among`: the things to look at, if the caller has already narrowed them down (_nearby).
 # `fresh`: the squeeze has only just begun. A squeeze begun a while ago passes over small things.
-func nearest(c: XRController3D, among = null, fresh := true) -> Holdable:
+# `points`: the hand's reach points, if the caller has them already (this frame's, from _nearby).
+func nearest(c: XRController3D, among = null, fresh := true, points := []) -> Holdable:
 	var best: Holdable = null
 	var best_distance := INF
-	var points := Hands.reach_points(c)
+	if points.is_empty():
+		points = Hands.reach_points(c)
 	var middle: Vector3 = points[0]
 	var spread := 0.0   # every reach point is within this of `middle`
 	for p: Vector3 in points:
@@ -271,7 +274,7 @@ func nearest(c: XRController3D, among = null, fresh := true) -> Holdable:
 	for thing: Holdable in among if among != null else get_tree().get_nodes_in_group(Holdable.GROUP):
 		if (best and thing.priority < best.priority) or thing.far_from(middle, spread) or (not fresh and thing.small()):
 			continue
-		var d := Hands.reach(c, thing.distance, points)
+		var d := thing.reach_from(points)   # Hands.reach(c, thing.distance, points), which cloth does in one pass
 		if d >= thing.within or (best and thing.priority == best.priority and d >= best_distance):
 			continue
 		if not thing.takeable(c):
@@ -282,12 +285,17 @@ func nearest(c: XRController3D, among = null, fresh := true) -> Holdable:
 
 
 # The holdables any empty hand might reach this frame: one quick test for both hands together, so
-# each hand then looks at a handful of things instead of the whole house.
+# each hand then looks at a handful of things instead of the whole house. Only the awake ones are
+# looked at: a holdable in a resting room is never near a hand (lib/room_view.gd wakes the room a hand
+# is in and every room next to it), but one on a loose thing may be (Holdable._find_carrier). Each
+# empty hand's reach points are kept for nearest.
 func _nearby() -> Array:
+	_points.clear()
 	var points := []
 	for c in hands:
 		if not holding.has(c):
-			points.append_array(Hands.reach_points(c))
+			_points[c] = Hands.reach_points(c)
+			points.append_array(_points[c])
 	if points.is_empty():
 		return []
 	var middle := Vector3.ZERO
@@ -297,7 +305,11 @@ func _nearby() -> Array:
 	var spread := 0.0
 	for p: Vector3 in points:
 		spread = maxf(spread, p.distance_to(middle))
-	return get_tree().get_nodes_in_group(Holdable.GROUP).filter(func(thing: Holdable) -> bool: return not thing.far_from(middle, spread))
+	var found := []
+	for thing: Holdable in Holdable.awake():
+		if not thing.far_from(middle, spread):
+			found.append(thing)
+	return found
 
 
 func take(c: XRController3D, thing: Holdable) -> void:
@@ -327,8 +339,9 @@ func _take_with_source(c: XRController3D, thing: Holdable, source: String) -> vo
 	if Hands.collision_hand(c):   # no hand model in headless tests
 		if thing.locks_hand:
 			var at := thing.grip_at(Hands.collision_hand(c).global_transform)
-			if thing is Carried and Hands.fingers(c):   # turned about the palm until no finger starts inside the thing
-				at = Hands.fingers(c).clear_of(thing.touches, at)
+			var wrap: FingerWrap = Hands.fingers(c) if thing is Carried else null   # a search of the hand: once
+			if wrap:   # turned about the palm until no finger starts inside the thing
+				at = wrap.clear_of(thing.touches, at)
 			anchor = Hands.hold_on(c, thing.part, self, at, thing.touches)
 		else:   # the hand stays your own, shut on the thing
 			Hands.set_pose(c, self, Hands.HOLDING)

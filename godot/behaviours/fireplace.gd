@@ -223,6 +223,7 @@ func flame_points() -> Array[Vector3]:
 
 func add_lighter_fluid(amount: float) -> void:
 	fluid_litres = clampf(fluid_litres + amount, 0.0, 0.40)
+	Fire.changed()   # soaked: water can dry it now
 	if lit:
 		Sounds.play("fluid_ignite", coals_world(), -1.0, randf_range(0.95, 1.06))
 		Sounds.play("fireball_boom", coals_world(), -15.5, 1.72)
@@ -234,6 +235,7 @@ func ignite() -> void:
 	if lit or fluid_litres < IGNITION_FUEL:
 		return
 	lit = true
+	Fire.changed()
 	_burn_heat = 1.0
 	fluid_litres = 0.0
 	for fl in _flames:
@@ -310,6 +312,7 @@ func douse_at(at: Vector3, radius: float, litres: float) -> bool:
 	if _burn_heat > 0.001:
 		return false
 	lit = false
+	Fire.changed()
 	_burn_heat = 0.0
 	fluid_litres = 0.0
 	for fl in _flames:
@@ -329,6 +332,7 @@ func douse_at(at: Vector3, radius: float, litres: float) -> bool:
 
 func tidy() -> void:
 	lit = false
+	Fire.changed()
 	_burn_heat = 0.0
 	fluid_litres = 0.0
 	for fl in _flames:

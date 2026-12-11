@@ -102,6 +102,8 @@ var _lead := 0.0             # a head start for the next thing taken out of a po
 var _lid_mount: Vector3
 var _stop_fade: Tween
 var volume_knob: Knob        # null for a player without one
+var _next_track: Media.Ahead # the next track, read on a worker thread while this one plays
+var _readouts_seen := -1     # the menu's readouts choice, as last looked at
 
 
 func setup(prop: Node3D, main: Node) -> void:
@@ -179,6 +181,7 @@ func _speakers() -> void:
 	add_child(p)
 	players.append(p)
 	players[0].finished.connect(_track_ended)
+	feed.source = p
 	# The track's name glows in the window of the front panel, over the four buttons: in the panel, not in front of it.
 	readout = Readout.new(DISPLAY_SIZE, 18)
 	add_child(readout)
@@ -587,7 +590,16 @@ func _stop_players() -> void:
 
 func _play() -> void:
 	var path: String = on_platter.tracks[track]
-	var stream := Media.audio(path)
+	var stream: AudioStream = null
+	if _next_track:   # read while the last track played: the next one starts with no wait for the disk
+		var read := _next_track.take()
+		if _next_track.path == path:
+			stream = read
+		_next_track = null
+	if stream == null:
+		stream = Media.audio(path)
+	if track + 1 < on_platter.tracks.size():
+		_next_track = Media.Ahead.new(on_platter.tracks[track + 1])
 	paused = false
 	if _stop_fade:
 		_stop_fade.kill()
@@ -596,10 +608,17 @@ func _play() -> void:
 		p.stream = stream
 		p.stream_paused = false
 		p.play()
+	feed.wake()
 	# "1-first.mp3", "03 Second Song.ogg": the display drops the numbering and says which track it is.
 	var title := RegEx.create_from_string("^[\\d\\s._-]*").sub(path.get_file().get_basename(), "").replace("_", " ")
 	readout.text = "%d %s" % [track + 1, title]
 	Media.detail("RECORDS playing %s" % path.get_file())
+
+
+func _exit_tree() -> void:
+	if _next_track:   # a worker's task is always waited for, even when the house goes
+		_next_track.take()
+		_next_track = null
 
 
 func _track_ended() -> void:   # the next track, or the end of the disc
@@ -828,15 +847,22 @@ func _offer(c: XRController3D, it: Dictionary) -> void:
 				return
 
 
+# Each part is moved only if it is not where it should be already: moving a body, even to where it is,
+# tells the physics and every part on it, and most frames nothing here moves at all.
 func _place_parts() -> void:
 	var pivot := _at(PIVOT)
 	var lift := Vector3(0, 0.0 if needle else 0.006 * minf(swing / 0.05, 1.0), 0)   # off the record the arm rides a little higher
-	arm.global_transform = Transform3D(Basis(Vector3.UP, -swing), pivot + lift) * Transform3D(Basis.IDENTITY, -pivot) * arm_rest
-	cover.rotation.z = cover_open
+	var arm_at := Transform3D(Basis(Vector3.UP, -swing), pivot + lift) * Transform3D(Basis.IDENTITY, -pivot) * arm_rest
+	if not arm.global_transform.is_equal_approx(arm_at):
+		arm.global_transform = arm_at
+	if cover.rotation.z != cover_open:
+		cover.rotation.z = cover_open
 	for it: Dictionary in items:   # things in pockets follow their pocket; containers come first in the list
 		if it.pocket != null:
 			it.body.visible = it.pocket.owner.body.visible and it.slide > 0.01
-			it.body.global_transform = it.pocket.frame.global_transform * Transform3D(Basis.IDENTITY, it.pocket.rest + Vector3(it.slide * it.half * 2.0, 0, 0))
+			var at: Transform3D = it.pocket.frame.global_transform * Transform3D(Basis.IDENTITY, it.pocket.rest + Vector3(it.slide * it.half * 2.0, 0, 0))
+			if not it.body.global_transform.is_equal_approx(at):
+				it.body.global_transform = at
 
 
 func _process(dt: float) -> void:
@@ -851,7 +877,12 @@ func _process(dt: float) -> void:
 	elif not needle and not _in_hand("arm"):
 		swing = move_toward(swing, 0.0, dt * 1.5)   # let go off the record: back to its rest
 	_place_parts()
-	readout.shown = app.settings.value("readouts") in ["both", "records"]
+	if players[0].playing and not players[0].stream_paused:
+		feed.wake()   # wake does nothing while it is awake
+	var chosen: int = app.settings.chosen.get("readouts", -1)   # by its place in the menu's list: finding it by name every frame cost more
+	if chosen != _readouts_seen:
+		_readouts_seen = chosen
+		readout.shown = app.settings.value("readouts") in ["both", "records"]
 
 
 func _physics_process(_dt: float) -> void:
@@ -871,6 +902,8 @@ func _pressed(key: String) -> void:
 				paused = not paused
 				for p: AudioStreamPlayer in players:
 					p.stream_paused = paused
+				if not paused:
+					feed.wake()
 			elif on_platter and not _in_hand("arm"):
 				swing = swing_first
 				_drop_needle()

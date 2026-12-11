@@ -54,6 +54,10 @@ var has_place := false       # it goes back into its place when let go near it: 
 var seat = null              # the loose thing (a Carried) or the drawer (a Slide) it rides on, until taken or knocked
 var riders: Array[Carried] = []
 var _on_seat: Transform3D    # where it is on its seat
+var _seat_was := Transform3D()   # where its seat was, and where it was, when last put on it: neither moved, nothing to do
+var _sat_was := Transform3D()
+var _sat := false                # it has been put on this seat at least once
+var _colour := []                # a thing that breaks: [what its colour was worked out from, the colour] (_remember_colour)
 var _seat_home = null        # the seat the room put it on, and where on it: it goes back there
 var _home_on_seat: Transform3D
 
@@ -79,6 +83,7 @@ var _wanted: Vector3         # where the hand had it last step
 var _hand_speed := 0.0       # metres a second: how fast the hand that holds it is moving it
 var _strain_clock := 0.0     # throttles low-frequency weight-strain haptics on heavy lifts
 static var _probe := PhysicsShapeQueryParameters3D.new()   # a ball that asks the physics what is at a point (touches)
+static var _balls := {}                                     # its sizes: radius -> a ball kept, not resized each ask (that rebuilds it in the physics)
 
 
 func _init() -> void:
@@ -95,13 +100,13 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 		_add_hollow_container_shapes(b, mesh, size, info)
 	else:
 		var shape := CollisionShape3D.new()
-		shape.shape = mesh.mesh.create_convex_shape(true, false) if mesh.mesh.get_faces().size() > 360 else mesh.mesh.create_convex_shape()
+		shape.shape = mesh.mesh.create_convex_shape(true, false) if _corners(mesh.mesh) > 360 else mesh.mesh.create_convex_shape()
 		b.add_child(shape)
 	for part: Node in mesh.get_children():   # its plain parts are fixed to it (a decanter's stopper): a hand takes it by them too
 		if part is MeshInstance3D and part.get_meta("extras", {}).get("tag", "") == "fixed":
 			var pm := (part as MeshInstance3D).mesh
 			var more := CollisionShape3D.new()
-			more.shape = pm.create_convex_shape(true, false) if pm.get_faces().size() > 360 else pm.create_convex_shape()
+			more.shape = pm.create_convex_shape(true, false) if _corners(pm) > 360 else pm.create_convex_shape()
 			more.transform = part.transform
 			more.set_meta("prop", part)
 			b.add_child(more)
@@ -121,7 +126,43 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 	b.add_child(carried)
 	if info.get("solid", true) and size.size.y > BIG:   # a chair still stops the body while it walks, like other furniture
 		b.collision_layer |= Layers.FURNITURE
+	if carried.kind.has("breaks"):   # once the room is done painting it
+		carried._remember_colour.call_deferred()
 	return carried
+
+
+# How many corners its triangles have: what get_faces().size() gives. An ArrayMesh (any mesh from a
+# room) keeps its counts, so this needn't read the whole mesh back from the graphics as get_faces does.
+static func _corners(mesh: Mesh) -> int:
+	if not mesh is ArrayMesh:
+		return mesh.get_faces().size()
+	var corners := 0
+	for i in mesh.get_surface_count():
+		var count: int = mesh.surface_get_array_index_len(i) if mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_INDEX else mesh.surface_get_array_len(i)
+		match mesh.surface_get_primitive_type(i):   # as Mesh.generate_triangle_mesh counts them
+			Mesh.PRIMITIVE_TRIANGLES:
+				if count % 3 == 0:
+					corners += count
+			Mesh.PRIMITIVE_TRIANGLE_STRIP:
+				if count >= 3:
+					corners += (count - 2) * 3
+	return corners
+
+
+# The colour its pieces are when it breaks (Matter.colour_of) reads its picture back from the graphics:
+# a stall. Worked out while loading instead, with what it was worked out from, so a thing painted
+# afresh since then is worked out again as before.
+func _remember_colour() -> void:
+	if is_instance_valid(looks) and looks is MeshInstance3D:
+		_colour = [_paint_of(looks), Matter.colour_of(looks)]
+
+
+static func _paint_of(mesh: MeshInstance3D) -> Array:   # everything Matter.colour_of reads but the picture's own pixels
+	var paint: Array = [mesh.mesh]
+	for i in (mesh.mesh.get_surface_count() if mesh.mesh else 0):
+		var material := mesh.get_active_material(i) as BaseMaterial3D
+		paint.append_array([material, material.albedo_color, material.albedo_texture] if material else [null])
+	return paint
 
 
 # A spot on `on` (in its own frame, at the height things stand at) that takes what is set down within
@@ -193,6 +234,7 @@ func sit_on(other, home := true) -> void:
 func _take_seat(other, where: Transform3D) -> void:
 	seat = other
 	_on_seat = where
+	_sat = false
 	body.add_collision_exception_with(other.body)
 
 
@@ -373,12 +415,18 @@ func promote_second() -> void:
 # Its real shape, not its box: fingers go round a glass.
 # ponytail: that shape is the hull of its mesh, so a chair is solid between its legs. A hand in there keeps the plain holding pose.
 func touches(point: Vector3, near: float) -> bool:
-	if _probe.shape == null:
-		_probe.shape = SphereShape3D.new()
-	_probe.shape.radius = near
+	var ball: SphereShape3D = _balls.get(near)   # a hand asks this a few hundred times as it takes a thing, at two sizes
+	if ball == null:
+		ball = SphereShape3D.new()
+		ball.radius = near
+		_balls[near] = ball
+	_probe.shape = ball
 	_probe.transform.origin = point
 	_probe.collision_mask = body.collision_layer
-	return body.get_world_3d().direct_space_state.intersect_shape(_probe).any(func(found: Dictionary) -> bool: return found.collider == body)
+	for found: Dictionary in body.get_world_3d().direct_space_state.intersect_shape(_probe):
+		if found.collider == body:
+			return true
+	return false
 
 
 # The palm goes onto the outside of the thing. From inside it, it comes out on the side the hand came
@@ -589,7 +637,9 @@ func shatter() -> void:
 		if rider.seat == self:
 			rider.hit.emit(body, body.global_position, 0.0)
 	Sounds.play("break_" + kind.sound, body.global_position)
-	_shards = Shards.burst(body.get_parent(), body.global_transform, box, Matter.colour_of(looks as MeshInstance3D), _moving)
+	var mesh := looks as MeshInstance3D
+	var colour: Color = _colour[1] if not _colour.is_empty() and mesh and _colour[0] == _paint_of(mesh) else Matter.colour_of(mesh)
+	_shards = Shards.burst(body.get_parent(), body.global_transform, box, colour, _moving)
 	(looks if looks else body).visible = false
 	body.process_mode = Node.PROCESS_MODE_DISABLED   # out of the physics world, until the room is tidied
 	broke.emit()
@@ -624,7 +674,14 @@ func _physics_process(dt: float) -> void:
 	elif astir.has(self) and lies_still():   # come to rest: it presses nothing more
 		astir.erase(self)
 	if seat != null:
-		body.global_transform = seat.body.global_transform * _on_seat
+		# Riding: put where it is on its seat. A seat at rest (most, most steps) and a rider still where it
+		# was put need nothing: setting the same place again moves nothing, but costs every node under it.
+		var at: Transform3D = seat.body.global_transform
+		if not _sat or at != _seat_was or body.global_transform != _sat_was:
+			body.global_transform = at * _on_seat
+			_seat_was = at
+			_sat_was = body.global_transform
+			_sat = true
 	if holder == null or (needs_two_hands and second_holder == null):
 		return
 	var want := _wanted_pose()
