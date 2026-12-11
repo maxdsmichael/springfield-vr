@@ -33,6 +33,7 @@ SLICE_NEEDS = {
     'walk-cost': {'living-room', 'front-hall', 'tv-room'},
     'house-time': {'kitchen', 'living-room', 'parents-bedroom'},
     'scorch': {'living-room'},
+    'perf-mirror': {'half-bath'},
     'outlines': set(),
     'perf-house': {'kitchen'},
     'perf-carwash': {'garage'},

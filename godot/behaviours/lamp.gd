@@ -8,6 +8,23 @@ const QUIET := 0.4    # seconds after a thrown thing works it, before another ca
 const PULLED := 0.3   # seconds a chain stays down when a thrown thing pulls it
 const SWING_HIT_SPEED := 1.25
 const SWING_COOLDOWN_MS := 140
+# A soft glow round a lit bulb, always facing you. It is the same for every lamp, so every halo shares
+# one material (halo_paint): one shader to compile, which the house's warm-up can draw.
+const HALO_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+}
+void fragment() {
+	float r = length(UV - vec2(0.5)) * 2.0;
+	float a = pow(clamp(1.0 - r, 0.0, 1.0), 2.4) * 0.22;
+	ALBEDO = vec3(1.0, 0.90, 0.56);
+	ALPHA = a;
+}
+"""
+
+static var _halo_paint: ShaderMaterial
 
 var app: Node
 var prop: Node3D
@@ -129,7 +146,18 @@ func setup(the_prop: Node3D, main: Node) -> void:
 				_show(lights_on, false))
 
 	set_physics_process(_power_cord != null or not _arms.is_empty())
+	if _carried == null:   # it stays in its room, and its cord's plug can't go far from it
+		app.house.finished_loading.connect(_rest_with_room, CONNECT_ONE_SHOT)
 	print("LAMP %s: %d switches, %d parts glow%s" % [prop.name, switches.size(), glows.size(), ", lights the room" if lights_room else ""])
+
+
+# A lamp that stays put rests with its room, as the room's buttons and loose things do (RoomView,
+# "Rooms that rest"): its cord is only worked from in or next to the room, which is then awake.
+# Its chain and button still work it, and so does the room's light switch (house.lit).
+func _rest_with_room() -> void:
+	var workers: Variant = app.house.view._workers.get(String(room.name))
+	if workers is Array:
+		workers.append(self)
 
 
 func _build_surface_glows(mi: MeshInstance3D, bulb_center_world: Vector3) -> Array:
@@ -195,27 +223,19 @@ func _add_halo(target: MeshInstance3D) -> void:
 	var sz := maxf(target.mesh.get_aabb().size.length() * 1.15, 0.28)
 	qm.size = Vector2(sz, sz)
 	halo.mesh = qm
-	var sh := Shader.new()
-	sh.code = """
-shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
-void vertex() {
-	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
-}
-void fragment() {
-	float r = length(UV - vec2(0.5)) * 2.0;
-	float a = pow(clamp(1.0 - r, 0.0, 1.0), 2.4) * 0.22;
-	ALBEDO = vec3(1.0, 0.90, 0.56);
-	ALPHA = a;
-}
-"""
-	var sm := ShaderMaterial.new()
-	sm.shader = sh
-	halo.material_override = sm
+	halo.material_override = halo_paint()
 	halo.position = target.mesh.get_aabb().get_center()
 	halo.visible = false
 	target.add_child(halo)
 	_halos.append(halo)
+
+
+static func halo_paint() -> ShaderMaterial:
+	if _halo_paint == null:
+		_halo_paint = ShaderMaterial.new()
+		_halo_paint.shader = Shader.new()
+		_halo_paint.shader.code = HALO_SHADER
+	return _halo_paint
 
 
 func _show(lit: bool, refresh_room := true) -> void:
@@ -247,7 +267,7 @@ func switch() -> void:
 	Sounds.play("lamp_click", switches[0].part.global_position if not switches.is_empty() else prop.global_position)
 	if not on and _power_cord != null and not _power_cord.plugged:
 		return
-	_show(not on)
+	_show(not on, not lights_room)   # a ceiling lamp lights the room through house.light below: one repaint, not two
 	if lights_room:
 		app.house.light(room, on)
 	print("LAMP %s %s" % [prop.name, "on" if on else "off"])

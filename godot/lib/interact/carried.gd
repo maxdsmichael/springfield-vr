@@ -57,7 +57,7 @@ var _on_seat: Transform3D    # where it is on its seat
 var _seat_was := Transform3D()   # where its seat was, and where it was, when last put on it: neither moved, nothing to do
 var _sat_was := Transform3D()
 var _sat := false                # it has been put on this seat at least once
-var _colour := []                # a thing that breaks: [what its colour was worked out from, the colour] (_remember_colour)
+var _pictures := {}              # a thing that breaks: its pictures' colours, read back while loading (_remember_colour)
 var _seat_home = null        # the seat the room put it on, and where on it: it goes back there
 var _home_on_seat: Transform3D
 
@@ -149,20 +149,14 @@ static func _corners(mesh: Mesh) -> int:
 	return corners
 
 
-# The colour its pieces are when it breaks (Matter.colour_of) reads its picture back from the graphics:
-# a stall. Worked out while loading instead, with what it was worked out from, so a thing painted
-# afresh since then is worked out again as before.
+# The colour its pieces are when it breaks (Matter.colour_of) needs its pictures read back from the
+# graphics: a stall. They are read while loading instead, and kept. Its paint can change after that
+# (a room's light goes off, the house is tidied and a malt bottle gets its glass back), and the colour
+# is still worked out from what was read, as it breaks, with nothing read back: only colours changed.
+# A picture painted on since is read as the house is tidied (tidy), not as it breaks.
 func _remember_colour() -> void:
 	if is_instance_valid(looks) and looks is MeshInstance3D:
-		_colour = [_paint_of(looks), Matter.colour_of(looks)]
-
-
-static func _paint_of(mesh: MeshInstance3D) -> Array:   # everything Matter.colour_of reads but the picture's own pixels
-	var paint: Array = [mesh.mesh]
-	for i in (mesh.mesh.get_surface_count() if mesh.mesh else 0):
-		var material := mesh.get_active_material(i) as BaseMaterial3D
-		paint.append_array([material, material.albedo_color, material.albedo_texture] if material else [null])
-	return paint
+		_pictures = Matter.pictures_of(looks, _pictures)
 
 
 # A spot on `on` (in its own frame, at the height things stand at) that takes what is set down within
@@ -485,6 +479,8 @@ func grip_at(hand: Transform3D) -> Transform3D:
 
 
 func tidy() -> void:
+	if kind.has("breaks"):   # once every behaviour has tidied too: a picture one painted on is read now, not as it breaks
+		_remember_colour.call_deferred()
 	if not broken and holder == null and second_holder == null and body.freeze and seat == _seat_home and body.global_transform.is_equal_approx(_home):
 		return
 	if broken:   # whole again
@@ -637,8 +633,7 @@ func shatter() -> void:
 		if rider.seat == self:
 			rider.hit.emit(body, body.global_position, 0.0)
 	Sounds.play("break_" + kind.sound, body.global_position)
-	var mesh := looks as MeshInstance3D
-	var colour: Color = _colour[1] if not _colour.is_empty() and mesh and _colour[0] == _paint_of(mesh) else Matter.colour_of(mesh)
+	var colour := Matter.colour_of(looks as MeshInstance3D, _pictures)   # quick: its pictures were read while loading
 	_shards = Shards.burst(body.get_parent(), body.global_transform, box, colour, _moving)
 	(looks if looks else body).visible = false
 	body.process_mode = Node.PROCESS_MODE_DISABLED   # out of the physics world, until the room is tidied

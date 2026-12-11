@@ -109,7 +109,7 @@ func _pop_vent_loose() -> void:
 
 
 func _physics_process(dt: float) -> void:
-	if detached or app == null or app.player == null:
+	if detached or app == null or app.player == null or app.grabber.holding.is_empty():   # empty hands: the usual case, and nothing to look up
 		return
 	for hand: XRController3D in app.player.hands:
 		var held: Variant = app.grabber.holding.get(hand, {}).get("thing", null)

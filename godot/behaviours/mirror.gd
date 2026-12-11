@@ -19,6 +19,12 @@ const FOG_RES := 48
 const STROKE_HALF_W := 0.0034
 const STROKE_STEP_M := 0.0016
 const MAX_DYNAMIC_PROPS := 20
+const HOLD_FRAMES := 16       # frames the reflection stays on after it stops being wanted, as RoomView.HIDE_AFTER: no flicker at a doorway
+const SLACK_M := 0.3          # metres further it may go before an active reflection switches off
+const SLACK_TAN := 0.3        # and how much wider the view is for it, so a turn of the head at the edge doesn't flip it
+const CULL_GROW := 0.1        # metres the glass is grown by when culling what it shows: for half the eyes' spacing, the
+                              # head's moves until the next cull (CULL_MOVE) and the headset's late turn of the view
+const CULL_MOVE := 0.03       # metres the eye moves before the reflected room is culled again
 
 const REFLECT_SHADER := """
 shader_type spatial;
@@ -30,27 +36,36 @@ uniform float has_tex = 0.0;
 uniform float singe : hint_range(0.0, 1.0) = 0.0;
 uniform float is_outline = 0.0;
 uniform float ink_push = 0.0042;
-uniform vec3 mirror_origin = vec3(0.0);
-uniform vec3 mirror_normal = vec3(0.0, 0.0, 1.0);
-uniform vec3 mirror_u = vec3(1.0, 0.0, 0.0);
-uniform vec3 mirror_v = vec3(0.0, 1.0, 0.0);
+// The glass: columns are its across (u), up (v) and out (normal) directions and its middle. One
+// matrix instead of four vectors, so a swinging cabinet door sets one value per material a frame.
+uniform mat4 mirror_frame = mat4(1.0);
 uniform vec2 mirror_half = vec2(0.25, 0.32);
 uniform float mirror_round = 0.0;
 uniform float clarity : hint_range(0.0, 1.0) = 1.0;
+// 1: the colour comes from the mesh's vertices too, as on the room's merged StaticBatch; 2: they are sRGB.
+uniform float use_vcol = 0.0;
 
 varying vec2 v_glass_uv;
 varying vec2 v_uv;
 varying float v_valid;
 varying float v_w_side;
 varying vec3 v_local_pos;
+varying vec3 v_col;
 
 void vertex() {
 	v_local_pos = VERTEX;
 	v_uv = UV;
+	v_col = COLOR.rgb;
+	if (use_vcol > 1.5 && !OUTPUT_IS_SRGB) {   // as StandardMaterial3D does with vertex_color_is_srgb
+		v_col = mix(pow((v_col + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), v_col * (1.0 / 12.92), lessThan(v_col, vec3(0.04045)));
+	}
+	vec3 mirror_u = mirror_frame[0].xyz;
+	vec3 mirror_v = mirror_frame[1].xyz;
+	vec3 mirror_origin = mirror_frame[3].xyz;
 	vec3 pos = VERTEX + NORMAL * (ink_push * is_outline);
 	vec3 w_pos = (MODEL_MATRIX * vec4(pos, 1.0)).xyz;
 	vec3 eye_pos = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-	vec3 m_norm = normalize(mirror_normal);
+	vec3 m_norm = normalize(mirror_frame[2].xyz);
 
 	float eye_side = dot(eye_pos - mirror_origin, m_norm);
 	float w_side = dot(w_pos - mirror_origin, m_norm);
@@ -96,6 +111,9 @@ void fragment() {
 	} else {
 		vec3 tex_rgb = (has_tex > 0.5) ? texture(albedo_tex, v_uv).rgb : vec3(1.0);
 		vec3 col = base_color * tex_rgb;
+		if (use_vcol > 0.5) {
+			col *= v_col;
+		}
 		if (singe > 0.001) {
 			float tip_bias = smoothstep(-0.02, 0.11, length(v_local_pos));
 			float blotch = clamp(singe * (0.55 + 0.65 * tip_bias), 0.0, 1.0);
@@ -128,6 +146,11 @@ void fragment() {
 }
 """
 
+# Shared by every mirror, so each shader is compiled once (shaders() below).
+static var _reflect_shader: Shader
+static var _fog_shader: Shader
+static var _lipstick_paint: StandardMaterial3D
+
 var app: Node
 var prop: Node3D
 var glass_mesh: MeshInstance3D
@@ -153,17 +176,26 @@ var _refl_root: Node3D
 var _refl_room_root: Node3D
 var _refl_head: Node3D
 var _refl_torso: Node3D
-var _refl_hands: Array[Dictionary] = []   # {controller, src_skel, dst_root, dst_skel, skin_mat}
+var _refl_hands: Array[Dictionary] = []   # {controller, src_skel, dst_root, dst_skel, skin_mat, bones, parents, singe}
 var _dyn_proxies: Array[MeshInstance3D] = []
-var _room_pairs: Array[Dictionary] = []   # {src: MeshInstance3D, dst: MeshInstance3D, moving: bool}
+# The room's meshes and their reflected copies, side by side. Typed arrays: this runs every frame.
+var _pair_src: Array[MeshInstance3D] = []
+var _pair_dst: Array[MeshInstance3D] = []
+var _pair_moving := PackedByteArray()     # 1 where the source can move (a door, a tap), so is followed every frame
+var _pair_ball := PackedVector4Array()    # each copy's bounding ball, where it is reflected: middle, and radius in w
+var _pair_seen := PackedByteArray()       # 1 where that ball is in the view through the glass (_glass_view)
+var _cull_eye := Vector3.INF              # where the eye was when they were last culled
+var _cull_planes: Array[Plane] = []
 var _room_carried: Array[Carried] = []
 var _room_built := false
 var _my_room_name := ""
 var _last_refl := Transform3D(Basis.IDENTITY, Vector3.INF)
-var _mat_cache := {}                      # String key -> ShaderMaterial
+var _mat_cache := {}                      # texture id -> {colour and flags as one int -> ShaderMaterial}
 var _all_mats: Array[ShaderMaterial] = []
+var _off_for := 0                         # frames the reflection has not been wanted while still on
 
 var _fog_quad: MeshInstance3D
+var _fog_px := PackedFloat32Array()       # the steam, 0 clear to 1 white, one float a texel: worked on here, sent to _fog_img to draw
 var _fog_img: Image
 var _fog_tex: ImageTexture
 var _fog_is_uniform := true
@@ -177,8 +209,10 @@ var _room_taps: Array[Node] = []
 var _found_taps := false
 
 var _strokes_mesh: MeshInstance3D
-var _strokes_im: ImmediateMesh
+var _strokes_am: ArrayMesh
 var _strokes := {}   # int stroke_id -> Array[Vector2] in local (u, v) metres
+var _stroke_tris := PackedVector3Array()   # every stroke's triangles, as drawn
+var _stroke_room := 0                      # vertices the drawn mesh has room for; the rest are empty triangles
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -194,8 +228,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		set_process(false)
 		return
 
-	_shader = Shader.new()
-	_shader.code = REFLECT_SHADER
+	_shader = shaders()[0]
 	_shared_ink_mat = _make_refl_mat(Color.BLACK, true)
 
 	_build_reflected_avatars()
@@ -207,6 +240,17 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_sync_uniforms()
 	_refl_root.visible = false
 	_ensure_room_reflection.call_deferred()
+
+
+# The reflection's and the steam's shaders, made once for every mirror. The house's shader warm-up
+# should draw these very ones (house.gd _prewarm_shaders), not copies made from the same code.
+static func shaders() -> Array[Shader]:
+	if _reflect_shader == null:
+		_reflect_shader = Shader.new()
+		_reflect_shader.code = REFLECT_SHADER
+		_fog_shader = Shader.new()
+		_fog_shader.code = FOG_SHADER
+	return [_reflect_shader, _fog_shader]
 
 
 func _bootstrap_vcr_if_needed() -> void:
@@ -327,11 +371,12 @@ static func _floor_middle(node: Node3D) -> Vector3:
 	return node.global_position
 
 
-func _make_refl_mat(colour: Color, outline := false, tex: Texture2D = null) -> ShaderMaterial:
+func _make_refl_mat(colour: Color, outline := false, tex: Texture2D = null, vcol := 0) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _shader
 	m.set_shader_parameter("base_color", colour)
 	m.set_shader_parameter("is_outline", 1.0 if outline else 0.0)
+	m.set_shader_parameter("use_vcol", float(vcol))
 	if tex != null and not outline:
 		m.set_shader_parameter("albedo_tex", tex)
 		m.set_shader_parameter("has_tex", 1.0)
@@ -341,30 +386,47 @@ func _make_refl_mat(colour: Color, outline := false, tex: Texture2D = null) -> S
 	return m
 
 
+# One reflection material per look (colour, picture, vertex colours, outline). Looked up for every
+# reflected prop every frame, so the key is plain ints, not a formatted string.
 func _cached_surface_mat(bmat: BaseMaterial3D, with_outline: bool) -> ShaderMaterial:
 	var col := bmat.albedo_color if bmat != null else Color.WHITE
 	var tex: Texture2D = bmat.albedo_texture if bmat != null else null
-	var key := "%d_%d_%d" % [col.to_rgba32(), tex.get_instance_id() if tex != null else 0, 1 if with_outline else 0]
-	if _mat_cache.has(key):
-		return _mat_cache[key]
-	var sm := _make_refl_mat(col, false, tex)
+	var vcol := 0
+	if bmat != null and bmat.vertex_color_use_as_albedo:
+		vcol = 2 if bmat.vertex_color_is_srgb else 1
+	var tex_id := tex.get_instance_id() if tex != null else 0
+	var key := (col.to_rgba32() << 3) | (vcol << 1) | (1 if with_outline else 0)
+	var by_tex: Dictionary = _mat_cache.get(tex_id, {})
+	var sm: ShaderMaterial = by_tex.get(key)
+	if sm != null:
+		return sm
+	sm = _make_refl_mat(col, false, tex, vcol)
 	if with_outline and _shared_ink_mat != null:
 		sm.next_pass = _shared_ink_mat
-	_mat_cache[key] = sm
+	by_tex[key] = sm
+	_mat_cache[tex_id] = by_tex
 	return sm
 
 
+# Gives `dst` the mesh of `src` and its reflection materials. Only what changed is set: setting a
+# material again, even the same one, makes the renderer redo the instance.
 func _apply_refl_materials(dst: MeshInstance3D, src: MeshInstance3D, with_outline: bool) -> void:
 	if src.mesh == null:
 		return
-	dst.mesh = src.mesh
+	if dst.mesh != src.mesh:
+		dst.mesh = src.mesh
 	var n_surf := src.mesh.get_surface_count()
 	if n_surf <= 1:
-		dst.material_override = _cached_surface_mat(_active_base_material(src, 0), with_outline)
+		var m := _cached_surface_mat(_active_base_material(src, 0), with_outline)
+		if dst.material_override != m:
+			dst.material_override = m
 	else:
-		dst.material_override = null
+		if dst.material_override != null:
+			dst.material_override = null
 		for s in n_surf:
-			dst.set_surface_override_material(s, _cached_surface_mat(_active_base_material(src, s), with_outline))
+			var m := _cached_surface_mat(_active_base_material(src, s), with_outline)
+			if dst.get_surface_override_material(s) != m:
+				dst.set_surface_override_material(s, m)
 
 
 static func _belongs_to_carried(n: Node) -> bool:
@@ -384,8 +446,8 @@ func _is_auxiliary_visual(mi: MeshInstance3D) -> bool:
 	var nm := String(mi.name)
 	if nm.begins_with("Ink") or nm == "mirror steam fog" or nm == "lipstick strokes":
 		return true
-	if app and app.house:
-		if mi in app.house.ink_nodes or mi in app.house.line_nodes:
+	if app and app.house:   # every outline of the house wears one of these two: quicker than looking through its lists of them
+		if mi.material_override == app.house.ink_material or mi.material_override == app.house.line_material:
 			return true
 	if mi.material_override is ShaderMaterial:
 		var sh: Shader = (mi.material_override as ShaderMaterial).shader
@@ -421,6 +483,8 @@ func _ensure_room_reflection() -> void:
 	for mi: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
 		if mi.mesh == null or not mi.visible or _is_auxiliary_visual(mi) or _belongs_to_carried(mi):
 			continue
+		if mi.get_meta("batched", false):   # merged into the room's StaticBatch, which is reflected instead: once is enough
+			continue
 		var kind: String = String(House.extras(mi).get("kind", "prop"))
 		if kind in ["sky", "beyond"]:
 			continue
@@ -429,7 +493,11 @@ func _ensure_room_reflection() -> void:
 		clone.name = "refl_room_" + String(mi.name)
 		_apply_refl_materials(clone, mi, false)
 		_refl_room_root.add_child(clone)
-		_room_pairs.append({"src": mi, "dst": clone, "moving": _belongs_to_moving(mi)})
+		_pair_src.append(mi)
+		_pair_dst.append(clone)
+		_pair_moving.append(1 if _belongs_to_moving(mi) else 0)
+		_pair_ball.append(Vector4.ZERO)
+		_pair_seen.append(1)
 	_last_refl = Transform3D(Basis.IDENTITY, Vector3.INF)
 	_sync_uniforms()
 
@@ -615,10 +683,19 @@ func _build_reflected_avatars() -> void:
 		_refl_root.add_child(clone_scene)
 
 		var dst_skel := clone_scene.find_child("Skeleton3D", true, false) as Skeleton3D
+		# The bones copied each frame (_sync_hand_skeleton), worked out once: all but the little finger,
+		# which the cartoon hand doesn't have (its metacarpal is shrunk to nothing).
+		var bones := PackedInt32Array()
+		var parents := PackedInt32Array()
 		if dst_skel != null:
 			for b in dst_skel.get_bone_count():
 				if dst_skel.get_bone_name(b).begins_with("Little_Metacarpal"):
 					dst_skel.set_bone_pose_scale(b, Vector3.ONE * 0.001)
+			for b in mini(src_skel.get_bone_count(), dst_skel.get_bone_count()):
+				if not src_skel.get_bone_name(b).begins_with("Little_"):
+					bones.append(b)
+					parents.append(src_skel.get_bone_parent(b))
+					dst_skel.set_bone_pose_scale(b, Vector3.ONE)
 		var skin_mat := _make_refl_mat(Player.HAND_COLOR, false)
 		skin_mat.next_pass = _shared_ink_mat
 		for mi: MeshInstance3D in clone_scene.find_children("*", "MeshInstance3D", true, false):
@@ -630,12 +707,15 @@ func _build_reflected_avatars() -> void:
 			"dst_root": clone_scene,
 			"dst_skel": dst_skel,
 			"skin_mat": skin_mat,
+			"bones": bones,
+			"parents": parents,
+			"singe": -1.0,
 		})
 
 
 func _build_fog_and_strokes() -> void:
-	_fog_img = Image.create(FOG_RES, FOG_RES, false, Image.FORMAT_RF)
-	_fog_img.fill(Color(0, 0, 0, 1))
+	_fog_px.resize(FOG_RES * FOG_RES)   # all clear
+	_fog_img = Image.create_from_data(FOG_RES, FOG_RES, false, Image.FORMAT_RF, _fog_px.to_byte_array())
 	_fog_tex = ImageTexture.create_from_image(_fog_img)
 
 	_fog_quad = MeshInstance3D.new()
@@ -644,8 +724,7 @@ func _build_fog_and_strokes() -> void:
 	qm.size = half_size * 2.0
 	_fog_quad.mesh = qm
 	var fmat := ShaderMaterial.new()
-	fmat.shader = Shader.new()
-	fmat.shader.code = FOG_SHADER
+	fmat.shader = shaders()[1]
 	fmat.set_shader_parameter("fog_tex", _fog_tex)
 	fmat.set_shader_parameter("round_mask", 1.0 if is_round else 0.0)
 	_fog_quad.material_override = fmat
@@ -655,18 +734,21 @@ func _build_fog_and_strokes() -> void:
 	_fog_quad.visible = false
 	glass_mesh.add_child(_fog_quad)
 
-	_strokes_im = ImmediateMesh.new()
+	_strokes_am = ArrayMesh.new()
+	# Strokes stay on the glass. Its box is given, as the mesh grows in place and wouldn't update its own.
+	_strokes_am.custom_aabb = AABB(Vector3(-half_size.x, -half_size.y, 0.0), Vector3(half_size.x, half_size.y, 0.0) * 2.0).grow(0.01)
 	_strokes_mesh = MeshInstance3D.new()
 	_strokes_mesh.name = "lipstick strokes"
 	_strokes_mesh.set_meta("no_ink", true)
-	_strokes_mesh.mesh = _strokes_im
+	_strokes_mesh.mesh = _strokes_am
 	_strokes_mesh.ignore_occlusion_culling = true
 	_strokes_mesh.extra_cull_margin = 0.5
-	var lmat := StandardMaterial3D.new()
-	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	lmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	lmat.albedo_color = Color("#D91E36")
-	_strokes_mesh.material_override = lmat
+	if _lipstick_paint == null:
+		_lipstick_paint = StandardMaterial3D.new()
+		_lipstick_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_lipstick_paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_lipstick_paint.albedo_color = Color("#D91E36")
+	_strokes_mesh.material_override = _lipstick_paint
 	_strokes_mesh.transform = Transform3D(local_basis, _local_center + _local_normal * 0.0084)
 	glass_mesh.add_child(_strokes_mesh)
 
@@ -694,15 +776,14 @@ func _sync_uniforms() -> void:
 	var moved := not pose.is_equal_approx(_uniform_transform)
 	var steam_changed := not is_equal_approx(clar, _uniform_clarity)
 	var start := 0 if moved or steam_changed else _uniform_count
+	var frame := Projection(Transform3D(Basis(_mirror_u, _mirror_v, _mirror_normal), _mirror_origin))   # the shader's mirror_frame
 	for i in range(start, _all_mats.size()):
 		var m := _all_mats[i]
 		if moved or i >= _uniform_count:
-			m.set_shader_parameter("mirror_origin", _mirror_origin)
-			m.set_shader_parameter("mirror_normal", _mirror_normal)
-			m.set_shader_parameter("mirror_u", _mirror_u)
-			m.set_shader_parameter("mirror_v", _mirror_v)
-			m.set_shader_parameter("mirror_half", half_size)
-			m.set_shader_parameter("mirror_round", 1.0 if is_round else 0.0)
+			m.set_shader_parameter("mirror_frame", frame)
+			if i >= _uniform_count:   # these two never change
+				m.set_shader_parameter("mirror_half", half_size)
+				m.set_shader_parameter("mirror_round", 1.0 if is_round else 0.0)
 		if steam_changed or i >= _uniform_count:
 			m.set_shader_parameter("clarity", clar)
 	_uniform_transform = pose
@@ -735,7 +816,7 @@ func add_lipstick_point(world_pt: Vector3, stroke_id: int) -> bool:
 		return false
 	pts.append(pt)
 	stroke_points_count += 1
-	_rebuild_strokes_mesh()
+	_add_stroke_tris(_point_tris(pts, pts.size() - 1))
 	return true
 
 
@@ -778,6 +859,8 @@ func wipe_at(world_pt: Vector3, radius := 0.075) -> bool:
 	return wiped_any
 
 
+# The steam is worked on in _fog_px, a plain array of floats: much quicker in GDScript than an
+# Image's get_pixel and set_pixel. _physics_process sends it to the texture when it changed.
 func _paint_fog_circle(uv_center: Vector2, uv_rad: float, target_val: float, add_mode: bool) -> void:
 	var cx := uv_center.x * float(FOG_RES - 1)
 	var cy := uv_center.y * float(FOG_RES - 1)
@@ -791,12 +874,12 @@ func _paint_fog_circle(uv_center: Vector2, uv_rad: float, target_val: float, add
 		for x in range(x0, x1 + 1):
 			var d := Vector2(float(x) - cx, float(y) - cy).length()
 			if d <= r_px:
-				var cur := _fog_img.get_pixel(x, y).r
+				var cur := _fog_px[y * FOG_RES + x]
 				var falloff := 1.0 - smoothstep(r_px * 0.45, r_px, d)
 				var next_v := clampf(cur + target_val * falloff, 0.0, 1.0) if add_mode else lerpf(cur, target_val, falloff)
 				if cur != next_v:
 					change += next_v - cur
-					_fog_img.set_pixel(x, y, Color(next_v, 0, 0, 1))
+					_fog_px[y * FOG_RES + x] = next_v
 	if change != 0:
 		_fog_is_uniform = false
 		steam_level = clampf(steam_level + change / float(FOG_RES * FOG_RES), 0.0, 1.0)
@@ -806,62 +889,83 @@ func _paint_fog_circle(uv_center: Vector2, uv_rad: float, target_val: float, add
 func _fill_fog_uniformly(delta_fog: float) -> void:
 	if _fog_is_uniform:
 		steam_level = clampf(steam_level + delta_fog, 0.0, 1.0)
-		_fog_img.fill(Color(steam_level, 0, 0, 1))
+		_fog_px.fill(steam_level)
 		_fog_dirty = true
 		return
 	var sum := 0.0
-	for y in FOG_RES:
-		for x in FOG_RES:
-			var v := clampf(_fog_img.get_pixel(x, y).r + delta_fog, 0.0, 1.0)
-			_fog_img.set_pixel(x, y, Color(v, 0, 0, 1))
-			sum += v
+	for i in _fog_px.size():
+		var v := clampf(_fog_px[i] + delta_fog, 0.0, 1.0)
+		_fog_px[i] = v
+		sum += v
 	steam_level = sum / float(FOG_RES * FOG_RES)
 	_fog_is_uniform = sum == 0.0 or sum == float(FOG_RES * FOG_RES)
 	_fog_dirty = true
 
 
+# Lipstick. A new point only adds its own triangles to the end of the drawn mesh (_add_stroke_tris);
+# all of it is made again only when a wipe takes points away. Redrawing every stroke for each new
+# point cost more the longer the drawing got: milliseconds a tick after a minute of drawing.
 func _rebuild_strokes_mesh() -> void:
-	_strokes_im.clear_surfaces()
-	var any := false
-	for sid in _strokes:
-		if (_strokes[sid] as Array).size() >= 1:
-			any = true
-			break
-	if not any:
-		return
-	_strokes_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	_stroke_tris.clear()
 	for sid in _strokes:
 		var pts: Array = _strokes[sid]
 		for i in pts.size():
-			_add_disc_2d(pts[i], STROKE_HALF_W)
-			if i + 1 < pts.size():
-				_add_quad_2d(pts[i], pts[i + 1], STROKE_HALF_W)
-	_strokes_im.surface_end()
+			_stroke_tris.append_array(_point_tris(pts, i))
+	_upload_strokes()
 
 
-func _add_disc_2d(c: Vector2, r: float) -> void:
+# What point `i` of a stroke adds: the bar from the point before it, then a round dot on it.
+func _point_tris(pts: Array, i: int) -> PackedVector3Array:
+	var tris := PackedVector3Array()
+	if i > 0:
+		_add_quad_2d(tris, pts[i - 1], pts[i], STROKE_HALF_W)
+	_add_disc_2d(tris, pts[i], STROKE_HALF_W)
+	return tris
+
+
+func _add_stroke_tris(tris: PackedVector3Array) -> void:
+	var at := _stroke_tris.size()
+	_stroke_tris.append_array(tris)
+	if _stroke_tris.size() > _stroke_room:   # no room left: made again, with twice the room
+		_upload_strokes()
+	else:
+		_strokes_am.surface_update_vertex_region(0, at * 12, tris.to_byte_array())
+
+
+func _upload_strokes() -> void:
+	_strokes_am.clear_surfaces()
+	_stroke_room = 0
+	if _stroke_tris.is_empty():
+		return
+	_stroke_room = 24 * nearest_po2(maxi(64, ceili(_stroke_tris.size() / 24.0)))   # 24 vertices a point
+	var room := _stroke_tris.duplicate()
+	room.resize(_stroke_room)   # the room to grow: triangles of no size, never seen
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = room
+	_strokes_am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	if RenderingServer.mesh_surface_get_format_vertex_stride(_strokes_am.surface_get_format(0), _stroke_room) != 12:
+		_stroke_room = 0   # not stored as plain positions, so can't be added to in place: made again each time
+
+
+func _add_disc_2d(out: PackedVector3Array, c: Vector2, r: float) -> void:
 	var center := Vector3(c.x, c.y, 0.0)
 	for k in 6:
 		var a0 := TAU * float(k) / 6.0
 		var a1 := TAU * float(k + 1) / 6.0
-		_strokes_im.surface_add_vertex(center)
-		_strokes_im.surface_add_vertex(Vector3(c.x + cos(a0) * r, c.y + sin(a0) * r, 0.0))
-		_strokes_im.surface_add_vertex(Vector3(c.x + cos(a1) * r, c.y + sin(a1) * r, 0.0))
+		out.append(center)
+		out.append(Vector3(c.x + cos(a0) * r, c.y + sin(a0) * r, 0.0))
+		out.append(Vector3(c.x + cos(a1) * r, c.y + sin(a1) * r, 0.0))
 
 
-func _add_quad_2d(a: Vector2, b: Vector2, hw: float) -> void:
+func _add_quad_2d(out: PackedVector3Array, a: Vector2, b: Vector2, hw: float) -> void:
 	var dir := b - a
 	var n := Vector2(-dir.y, dir.x).normalized() * hw if dir.length() > 0.0004 else Vector2(0.0, hw)
 	var p0 := Vector3(a.x - n.x, a.y - n.y, 0.0)
 	var p1 := Vector3(a.x + n.x, a.y + n.y, 0.0)
 	var p2 := Vector3(b.x + n.x, b.y + n.y, 0.0)
 	var p3 := Vector3(b.x - n.x, b.y - n.y, 0.0)
-	_strokes_im.surface_add_vertex(p0)
-	_strokes_im.surface_add_vertex(p1)
-	_strokes_im.surface_add_vertex(p2)
-	_strokes_im.surface_add_vertex(p0)
-	_strokes_im.surface_add_vertex(p2)
-	_strokes_im.surface_add_vertex(p3)
+	out.append_array([p0, p1, p2, p0, p2, p3])
 
 
 func _hot_tap_running_in_room() -> bool:
@@ -902,23 +1006,18 @@ func _check_wipers() -> void:
 				wipe_at((h as Carried).body.global_position, 0.09)
 
 
-func _sync_hand_skeleton(src_skel: Skeleton3D, dst_skel: Skeleton3D) -> void:
+# Copies the hand's finger pose, as posed after its modifiers, onto the reflected hand: the bones
+# listed when it was made (their scale was set then too).
+func _sync_hand_skeleton(src_skel: Skeleton3D, dst_skel: Skeleton3D, bones: PackedInt32Array, parents: PackedInt32Array) -> void:
 	if src_skel == null or dst_skel == null:
 		return
-	var n_bones := mini(src_skel.get_bone_count(), dst_skel.get_bone_count())
-	for b in n_bones:
-		var bname := src_skel.get_bone_name(b)
-		if bname.begins_with("Little_Metacarpal"):
-			dst_skel.set_bone_pose_scale(b, Vector3.ONE * 0.001)
-			continue
-		if bname.begins_with("Little_"):
-			continue
-		var p := src_skel.get_bone_parent(b)
+	for k in bones.size():
+		var b := bones[k]
+		var p := parents[k]
 		var g_pose := src_skel.get_bone_global_pose(b)
 		var loc := (src_skel.get_bone_global_pose(p).affine_inverse() * g_pose) if p >= 0 else g_pose
 		dst_skel.set_bone_pose_position(b, loc.origin)
 		dst_skel.set_bone_pose_rotation(b, loc.basis.orthonormalized().get_rotation_quaternion())
-		dst_skel.set_bone_pose_scale(b, Vector3.ONE)
 
 
 func _sync_dynamic_props(refl: Transform3D) -> void:
@@ -988,50 +1087,49 @@ func _sync_reflection_poses() -> void:
 		return
 	var view: RoomView = app.house.view if (app.get("house") != null and app.house != null) else null
 	if view != null and view.on and _my_room_name != "" and not view.drawn.has("room " + _my_room_name):
-		active_reflection = false
-		_refl_root.visible = false
+		_reflect(false)   # the room isn't drawn, so neither is its reflection: off at once
 		return
 	_update_mirror_plane()
 	var cam := get_viewport().get_camera_3d()
-	var eye_xf: Transform3D = cam.global_transform if cam != null else (app.head as Node3D).global_transform
-	var eye: Vector3 = eye_xf.origin
-	if absf(eye.y - _mirror_origin.y) > 1.85:
-		active_reflection = false
-		_refl_root.visible = false
-		return
-	if view != null and view.on and _my_room_name != "" and view.rooms.has(_my_room_name):
-		var rbox: AABB = view.rooms[_my_room_name]
-		if not rbox.grow(0.45).has_point(eye) and not view._seen_portal.has(_my_room_name):
-			active_reflection = false
-			_refl_root.visible = false
-			return
-	var eye_rel: Vector3 = eye - _mirror_origin
-	var eye_dist := eye_rel.length()
-	var in_front: bool = eye_rel.dot(_mirror_normal) > 0.04 and eye_dist <= ACTIVE_RANGE
-	if in_front and eye_dist > 0.55:
-		var look_fwd := -eye_xf.basis.z
-		if look_fwd.dot(-eye_rel / eye_dist) < -0.25:
-			in_front = false
-	if not in_front:
-		active_reflection = false
-		_refl_root.visible = false
+	if _wanted(view, cam):
+		_off_for = 0
+	elif active_reflection and _off_for < HOLD_FRAMES:
+		_off_for += 1
+	else:
+		_reflect(false)
 		return
 
 	_ensure_room_reflection()
-	active_reflection = true
-	_refl_root.visible = true
+	_reflect(true)
 
 	var refl := reflection_transform()
 	var refl_dirty := not refl.is_equal_approx(_last_refl)
 	_last_refl = refl
-	for pair: Dictionary in _room_pairs:
-		if not is_instance_valid(pair.src) or not is_instance_valid(pair.dst):
+	# Each reflected thing is drawn only if it can be seen through the glass: most of the room can't, and
+	# each costs a draw. The renderer culls them only against the whole view.
+	var eye: Vector3 = cam.global_position if cam != null else (app.head as Node3D).global_position
+	var recull := refl_dirty or eye.distance_squared_to(_cull_eye) > CULL_MOVE * CULL_MOVE
+	if recull:
+		_cull_eye = eye
+		_cull_planes = _glass_view(eye)
+	for i in _pair_src.size():
+		var src = _pair_src[i]   # untyped: a mesh can be freed (a cloth made afresh)
+		if not is_instance_valid(src):
 			continue
-		var src_mi := pair.src as MeshInstance3D
-		var dst_mi := pair.dst as MeshInstance3D
-		dst_mi.visible = src_mi.visible
-		if src_mi.visible and (refl_dirty or bool(pair.moving)):
-			dst_mi.global_transform = refl * src_mi.global_transform
+		var dst := _pair_dst[i]
+		var moving := _pair_moving[i] == 1
+		if refl_dirty or (moving and src.visible):   # hidden ones too when the glass moved: one may show later
+			var xf: Transform3D = refl * src.global_transform
+			dst.global_transform = xf
+			var box := xf * dst.get_aabb()
+			var mid := box.get_center()
+			# Cloth (a soft body) moves its own points: its mesh's box stays where it hung when the room was
+			# built, not where it is now (a towel taken off its ring and held up), so it is never left out.
+			var radius := INF if src is SoftBody3D else box.size.length() * 0.5
+			_pair_ball[i] = Vector4(mid.x, mid.y, mid.z, radius)
+		if recull or moving:
+			_pair_seen[i] = 1 if _in_view(_pair_ball[i]) else 0
+		dst.visible = src.visible and _pair_seen[i] == 1
 
 	var head_xf: Transform3D = (app.head as Node3D).global_transform
 	_refl_head.global_transform = refl * head_xf
@@ -1046,16 +1144,87 @@ func _sync_reflection_poses() -> void:
 		var c: XRController3D = entry.controller
 		var src_skel: Skeleton3D = entry.src_skel
 		var dst_root: Node3D = entry.dst_root
-		var dst_skel: Skeleton3D = entry.dst_skel
-		var skin_mat: ShaderMaterial = entry.skin_mat
-
-		skin_mat.set_shader_parameter("singe", float(app.player.hand_singe.get(c, 0.0)))
+		var singe := float(app.player.hand_singe.get(c, 0.0))
+		if singe != entry.singe:
+			entry.singe = singe
+			(entry.skin_mat as ShaderMaterial).set_shader_parameter("singe", singe)
 		dst_root.global_transform = refl * src_skel.get_parent_node_3d().global_transform
-		_sync_hand_skeleton(src_skel, dst_skel)
+		_sync_hand_skeleton(src_skel, entry.dst_skel, entry.bones, entry.parents)
 
 	_sync_dynamic_props(refl)
 	if refl_dirty or _uniform_count < _all_mats.size() or not is_equal_approx(clampf(1.0 - steam_level * 0.72, 0.22, 1.0), _uniform_clarity):
 		_sync_uniforms()
+
+
+func _reflect(on: bool) -> void:
+	active_reflection = on
+	_refl_root.visible = on
+	if not on:
+		_off_for = 0
+		_cull_eye = Vector3.INF
+
+
+# What can be seen through the glass from `eye`: behind the glass, and inside the four planes from the
+# eye along its edges (grown by CULL_GROW, so it holds for either eye).
+func _glass_view(eye: Vector3) -> Array[Plane]:
+	var hu := _mirror_u * (half_size.x + CULL_GROW)
+	var hv := _mirror_v * (half_size.y + CULL_GROW)
+	var corners := [_mirror_origin - hu - hv, _mirror_origin + hu - hv, _mirror_origin + hu + hv, _mirror_origin - hu + hv]
+	var inside := _mirror_origin + (_mirror_origin - eye).normalized()   # straight through the middle of the glass
+	var planes: Array[Plane] = [Plane(-_mirror_normal, _mirror_origin)]
+	for k in 4:
+		var side := Plane(eye, corners[k], corners[(k + 1) % 4])
+		planes.append(side if side.distance_to(inside) > 0.0 else -side)
+	return planes
+
+
+func _in_view(ball: Vector4) -> bool:
+	var mid := Vector3(ball.x, ball.y, ball.z)
+	for p in _cull_planes:
+		if p.distance_to(mid) < -ball.w:
+			return false
+	return true
+
+
+# Whether the reflection is worth drawing: you are near the glass, in front of it, and it is in your
+# view. It costs a draw for each reflected thing and a script that follows them all every frame, so
+# it is off whenever the glass is out of sight. Once on, it lets you go a little further, and turn a
+# little further away, before it goes off again (SLACK_M, SLACK_TAN, and HOLD_FRAMES above).
+func _wanted(view: RoomView, cam: Camera3D) -> bool:
+	var eye_xf: Transform3D = cam.global_transform if cam != null else (app.head as Node3D).global_transform
+	var eye: Vector3 = eye_xf.origin
+	if absf(eye.y - _mirror_origin.y) > 1.85:
+		return false
+	if view != null and view.on and _my_room_name != "" and view.rooms.has(_my_room_name):
+		var rbox: AABB = view.rooms[_my_room_name]
+		if not rbox.grow(0.45).has_point(eye) and not view._seen_portal.has(_my_room_name):
+			return false
+	var eye_rel: Vector3 = eye - _mirror_origin
+	var slack := 1.0 if active_reflection else 0.0
+	if eye_rel.dot(_mirror_normal) <= 0.04 or eye_rel.length() > ACTIVE_RANGE + SLACK_M * slack:
+		return false
+	# The glass in view: seen as RoomView sees (from a little behind the eye, so both eyes are covered,
+	# with the headset's wide view), and grown a little for the eyes' own late turn. It is out of view
+	# only when all four of its corners are beyond the same edge of the view.
+	var tan_half := RoomView.XR_TAN
+	if cam == null or not (cam is XRCamera3D and get_viewport().use_xr):   # a flat camera: the desktop window, a test
+		var size := get_viewport().get_visible_rect().size
+		var up := tan(deg_to_rad(cam.fov if cam != null else 75.0) * 0.5) * 1.1
+		tan_half = Vector2(up * size.x / maxf(size.y, 1.0), up)
+	tan_half += Vector2.ONE * SLACK_TAN * slack
+	var to_view := eye_xf.translated_local(Vector3(0, 0, RoomView.BEHIND)).affine_inverse()
+	var hu := _mirror_u * (half_size.x + RoomView.STEREO_MARGIN)
+	var hv := _mirror_v * (half_size.y + RoomView.STEREO_MARGIN)
+	var outside := [0, 0, 0, 0, 0]   # corners behind, and beyond the left, right, bottom and top edges
+	for corner: Vector3 in [_mirror_origin - hu - hv, _mirror_origin + hu - hv, _mirror_origin + hu + hv, _mirror_origin - hu + hv]:
+		var p := to_view * corner
+		var depth := -p.z
+		outside[0] += 1 if depth <= 0.0 else 0
+		outside[1] += 1 if p.x < -tan_half.x * depth else 0
+		outside[2] += 1 if p.x > tan_half.x * depth else 0
+		outside[3] += 1 if p.y < -tan_half.y * depth else 0
+		outside[4] += 1 if p.y > tan_half.y * depth else 0
+	return not outside.has(4)
 
 
 func _physics_process(dt: float) -> void:
@@ -1076,9 +1245,14 @@ func _physics_process(dt: float) -> void:
 
 	_check_wipers()
 	if _fog_dirty:
-		_fog_dirty = false
-		_fog_tex.update(_fog_img)
+		_upload_fog()
 		_fog_quad.visible = steam_level > 0.012
+
+
+func _upload_fog() -> void:
+	_fog_dirty = false
+	_fog_img.set_data(FOG_RES, FOG_RES, false, Image.FORMAT_RF, _fog_px.to_byte_array())
+	_fog_tex.update(_fog_img)
 
 
 func _process(_dt: float) -> void:
@@ -1091,11 +1265,12 @@ func tidy() -> void:
 	_fog_change = 0.0
 	_strokes.clear()
 	stroke_points_count = 0
-	if _strokes_im:
-		_strokes_im.clear_surfaces()
+	if _strokes_am:
+		_stroke_tris.clear()
+		_upload_strokes()
 	if _fog_img:
-		_fog_img.fill(Color(0, 0, 0, 1))
-		_fog_tex.update(_fog_img)
+		_fog_px.fill(0.0)
+		_upload_fog()
 	steam_level = 0.0
 	if _fog_quad:
 		_fog_quad.visible = false

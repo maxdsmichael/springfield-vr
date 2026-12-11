@@ -1,0 +1,104 @@
+# Not a room: what the mirrors cost, run by tests/test_house.gd (see README.md here). Lines starting
+# PERF MIRROR give the script time a mirror takes each frame while it reflects, and what the lipstick and
+# the steam take. Its checks: a mirror reflects while you look at its glass, and costs nothing while the
+# glass is behind you or off to your side. Run it alone:
+#   godot --headless --xr-mode off --path godot res://tests/test_house.tscn -- --media <full path>/godot/tests/media --room perf-mirror
+extends RefCounted
+
+const RUNS := 200   # calls timed for each number, averaged
+
+
+func run(t: Node) -> void:
+	var mirrors: Array = t.get_tree().get_nodes_in_group("mirrors").filter(func(m: Node) -> bool: return m.glass_mesh != null)
+	t.check("the house has its mirrors (%d)" % mirrors.size(), not mirrors.is_empty())
+	var origin: Node3D = t.app.player.head.get_parent()
+	var origin_was := origin.global_transform   # put back at the end: the body stays put while it is off
+	t.app.player.body.enabled = false   # the head goes where it is put, as on the benchmark tour
+	for m: Node in mirrors:
+		var room: String = m._my_room_name
+		var glass: Vector3 = m._mirror_origin
+		var out: Vector3 = m._mirror_normal
+		var eye := glass + Vector3(out.x, 0.0, out.z).normalized() * 0.9
+		await _look(t, origin, eye, glass)
+		t.check("looking at the %s mirror from 0.9 m, it reflects" % room, m.active_reflection)
+		var clones: int = m._refl_room_root.get_child_count()
+		var t0 := Time.get_ticks_usec()
+		for i in RUNS:
+			m._sync_reflection_poses()
+		var sync_us := float(Time.get_ticks_usec() - t0) / RUNS
+		var culled := 0
+		var cloth_culled := 0   # a soft body's mesh box stays where it hung, so cloth must never be left out
+		for i in m._pair_src.size():
+			culled += 1 - m._pair_seen[i]
+			if is_instance_valid(m._pair_src[i]) and m._pair_src[i] is SoftBody3D:
+				cloth_culled += 1 - m._pair_seen[i]
+		t.check("the %s mirror never leaves out its room's cloth (%d left out)" % [room, cloth_culled], cloth_culled == 0)
+		# Where it is in house coordinates (x east, y north, z up), for a --shot of it.
+		t.check("the %s mirror leaves out what can't be seen through its glass (%d of %d)" % [room, culled, m._pair_src.size()], culled > 0)
+		print("PERF MIRROR %s sync_us=%.1f clones=%d culled=%d glass=%.2f,%.2f,%.2f eye=%.2f,%.2f,%.2f" % [room, sync_us, clones,
+				culled, glass.x, -glass.z, glass.y, eye.x, -eye.z, eye.y])
+
+		var side := Vector3(out.z, 0.0, -out.x).normalized()   # along the wall
+		await _look(t, origin, eye, eye + side)
+		await t._frames(30)
+		t.check("looking along the wall, the %s mirror's glass out of view, it does not reflect" % room, not m.active_reflection)
+		await _look(t, origin, eye, eye + out)
+		await t._frames(30)
+		t.check("with its glass behind you, the %s mirror does not reflect" % room, not m.active_reflection)
+
+	# The lipstick: a long scribble on one mirror, timed per point once it is long.
+	var mirror: Node = mirrors[0] if not mirrors.is_empty() else null
+	if mirror:
+		var u: Vector3 = mirror._mirror_u
+		var v: Vector3 = mirror._mirror_v
+		var half: Vector2 = mirror.half_size * 0.8
+		var n := 0
+		var t_last := 0
+		for i in 1200:
+			var a := float(i) * 0.05
+			var r := 0.2 + 0.8 * fposmod(float(i) / 400.0, 1.0)
+			var at: Vector3 = mirror._mirror_origin + mirror._mirror_normal * 0.01 + u * (cos(a) * r * half.x) + v * (sin(a) * r * half.y)
+			var t1 := Time.get_ticks_usec()
+			if mirror.add_lipstick_point(at, 1 + i / 400):
+				n += 1
+			if i >= 1100:
+				t_last += Time.get_ticks_usec() - t1
+		print("PERF MIRROR lipstick points=%d last_point_us=%.1f" % [n, float(t_last) / 100.0])
+		t.check("a long scribble stays on the glass (%d points)" % mirror.stroke_points_count, mirror.stroke_points_count == n and n > 900)
+		var wiped: bool = mirror.wipe_at(mirror._mirror_origin + mirror._mirror_normal * 0.01, 0.075)
+		t.check("a hand wipes some of it off", wiped and mirror.stroke_points_count < n)
+		mirror.tidy()
+		t.check("tidying the room clears it", mirror.stroke_points_count == 0)
+
+		# The steam: wiped once, so each step works on every point of it.
+		mirror._fill_fog_uniformly(0.6)
+		mirror.wipe_at(mirror._mirror_origin + mirror._mirror_normal * 0.01, 0.075)
+		var steam_before: float = mirror.steam_level
+		var t2 := Time.get_ticks_usec()
+		for i in 20:
+			mirror._fill_fog_uniformly(-0.002)
+		print("PERF MIRROR steam_step_us=%.1f" % (float(Time.get_ticks_usec() - t2) / 20.0))
+		t.check("the steam clears a little (%.3f to %.3f)" % [steam_before, mirror.steam_level], mirror.steam_level < steam_before and mirror.steam_level > 0.3)
+		mirror.tidy()
+
+	# The origin back over the body before it is switched on: a teleport keeps the origin's offset from
+	# the body, so otherwise the next room's test would stand a floor up (the bathroom is upstairs).
+	origin.global_transform = origin_was
+	t.app.player.body.enabled = true
+	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
+	await t._frames(4)
+
+
+# Puts the head at `eye`, turned to face `look` (level, as bench.gd does), and lets a few frames go by.
+func _look(t: Node, origin: Node3D, eye: Vector3, look: Vector3) -> void:
+	var head: Node3D = t.app.player.head
+	for i in 3:
+		var fwd := -head.global_basis.z
+		fwd.y = 0.0
+		var want := look - eye
+		want.y = 0.0
+		if fwd.length() > 0.01 and want.length() > 0.01:
+			var pivot := head.global_position
+			origin.global_transform = origin.global_transform.translated(-pivot).rotated(Vector3.UP, fwd.signed_angle_to(want, Vector3.UP)).translated(pivot)
+		origin.global_position += eye - head.global_position
+		await t._frames(2)

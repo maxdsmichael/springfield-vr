@@ -1405,6 +1405,7 @@ func _batch_static_rooms(layout: Dictionary) -> void:
 		room_node.add_child(batch_mi)
 		for mi: MeshInstance3D in merged_sources:
 			RenderingServer.instance_set_base(mi.get_instance(), RID())
+			mi.set_meta("batched", true)   # drawn by the batch now: a mirror reflects the batch, not it (behaviours/mirror.gd)
 
 
 func _can_batch_static_mesh(mi: MeshInstance3D, room_node: Node3D, portal_boxes: Array[AABB]) -> bool:
