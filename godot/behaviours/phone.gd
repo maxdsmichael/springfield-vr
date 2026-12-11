@@ -31,6 +31,7 @@ var beep: AudioStreamPlayer3D             # key tones and the cradle's clunk
 var _clips_dir := "clips/tv-room/phone"
 var _keypad := Vector3.ZERO               # the middle of the keys, in the world
 var _ahead: Media.Ahead                   # the clip wanted next, read on a worker thread so it plays with no wait for the disk
+var _tips_were := false                   # a test's fingertips were here last frame
 
 
 func setup(prop: Node3D, main: Node) -> void:
@@ -189,8 +190,13 @@ func _process(_delta: float) -> void:
 
 # Could anything press a key this frame? A hand or a loose thing on the move near the keypad, a test's
 # fingertip, or a strike waiting to be told. Far from it, nothing can, and the keys aren't looked at.
+# The keys are looked at once more after a test's fingertips go: that look lets them go (TouchPoints.poll),
+# or a new fingertip on the same key would count as still resting there and not press it.
 func _near() -> bool:
-	if not PushButton.fake_tips.is_empty() or not keys._struck.is_empty():
+	var tips := not PushButton.fake_tips.is_empty()
+	var tips_were := _tips_were
+	_tips_were = tips
+	if tips or tips_were or not keys._struck.is_empty():
 		return true
 	for c: XRController3D in app.hands:
 		if c.global_position.distance_to(_keypad) < WAKE:
