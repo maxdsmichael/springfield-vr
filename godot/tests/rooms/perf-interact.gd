@@ -9,7 +9,8 @@
 #                 and close_round, as a hand taking it does)
 #   - strike:     a loose thing striking something, told to every button in the house
 # It also checks that the quick ways give the slow ways' answers: cloth's one-pass reach, the shower
-# curtain's rule, the awake holdables, a mesh's corner count, and a breakable thing's colour.
+# curtain's rule, the awake holdables, a mesh's corner count, and a breakable thing's colour (also with
+# a room's light off, and after the house is tidied, which paints some things afresh).
 extends RefCounted
 
 const ROUNDS := 200   # each timed case runs this many times; the lower quarter is printed
@@ -96,6 +97,7 @@ func run(tt: Node) -> void:
 	await t._frames(10)
 	await _drawn_where_points_are()
 	await _swinging_kept_awake()
+	await _kept_through_repaints(cup)
 
 
 # With a window (not --headless), each cloth asleep is drawn where its points are: its mesh as last
@@ -172,27 +174,83 @@ func _same_as_before() -> void:
 	var awake := group.filter(func(h: Holdable) -> bool: return h.can_process() or (is_instance_valid(h._carrier) and h._carrier.can_process()))   # one on a loose thing awake may be anywhere
 	t.check("perf: the awake holdables are those not resting, in order (%d of %d)" % [awake.size(), group.size()], Holdable.awake() == awake and awake.size() < group.size())
 	var wrong := []
-	var colours := 0
 	for h in group:
-		if not h is Carried or not (h as Carried).looks is MeshInstance3D:
-			continue
-		var looks := (h as Carried).looks as MeshInstance3D
-		if Carried._corners(looks.mesh) != looks.mesh.get_faces().size():
-			wrong.append(looks.name)
-		# A kept colour is used only while the paint it was worked out from is still on the thing
-		# (Carried.shatter). Painted afresh since (a tidied bottle gets a new glass material), it is not
-		# used, and the colour is worked out again as before: so only a kept colour that would be used
-		# must match. Run after another room's test, the house has been tidied once already.
-		if not (h as Carried)._colour.is_empty():
-			colours += 1
-			if (h as Carried)._colour[0] == Carried._paint_of(looks) and (h as Carried)._colour[1] != Matter.colour_of(looks):
-				wrong.append("colour " + looks.name)
-	t.check("perf: corner counts and colours kept for %d breakable things as before %s" % [colours, wrong], wrong.is_empty() and colours > 0)
+		if h is Carried and (h as Carried).looks is MeshInstance3D:
+			var looks := (h as Carried).looks as MeshInstance3D
+			if Carried._corners(looks.mesh) != looks.mesh.get_faces().size():
+				wrong.append(looks.name)
+	t.check("perf: corner counts kept as before %s" % [wrong], wrong.is_empty())
+	_colours_kept("")
 	var drawn := 0
 	for cloth in group.filter(func(h) -> bool: return h is Cloth):
 		if cloth._draw.is_valid() and not RenderingServer.frame_pre_draw.is_connected(cloth._draw) and RenderingServer.frame_pre_draw.is_connected(cloth._draw_if_moved):
 			drawn += 1
 	t.check("perf: every cloth's mesh is updated by the cloth, only while it moves (%d)" % drawn, drawn > 0)
+
+
+# Every thing that breaks has its pictures' colours kept (Carried._remember_colour), so a break reads
+# nothing back from the graphics, and the colour worked out from them is the one Matter.colour_of gives
+# reading everything afresh. Run after another room's test, the house has been tidied once already.
+func _colours_kept(when: String) -> void:
+	var wrong := []
+	var things := 0
+	var pictured := 0
+	for h in t.get_tree().get_nodes_in_group(Holdable.GROUP):
+		if not h is Carried or not (h as Carried).kind.has("breaks") or not (h as Carried).looks is MeshInstance3D:
+			continue
+		var c := h as Carried
+		var looks := c.looks as MeshInstance3D
+		things += 1
+		var kept := true
+		for surface in looks.mesh.get_surface_count():
+			var picture := Matter.picture_on(looks, surface)
+			if picture:
+				pictured += 1
+				kept = kept and c._pictures.has([looks.mesh, surface, picture])
+		if not kept:
+			wrong.append("not kept " + looks.name)
+		elif Matter.colour_of(looks, c._pictures) != Matter.colour_of(looks):
+			wrong.append("wrong " + looks.name)
+	t.check("perf: the colour a break uses is kept and right for %d breakable things (%d pictured surfaces)%s %s" % [things, pictured, when, wrong],
+			wrong.is_empty() and things > 0)
+
+
+# The colour a break uses follows the paint, with nothing read back from the graphics as it breaks:
+# with the kitchen's light off, and after a tidy, which gives each malt bottle its glass back. A picture
+# painted on a glass before a tidy is read as the house is tidied, and its pieces are that colour.
+func _kept_through_repaints(cup: Carried) -> void:
+	var house: Node = t.app.house
+	var breakables := t.get_tree().get_nodes_in_group(Holdable.GROUP).filter(func(h) -> bool: return h is Carried and (h as Carried).kind.has("breaks") and (h as Carried).looks is MeshInstance3D)
+	var kept_way := func():
+		for c: Carried in breakables:
+			Matter.colour_of(c.looks as MeshInstance3D, c._pictures)
+	var slow_way := func():
+		for c: Carried in breakables:
+			Matter.colour_of(c.looks as MeshInstance3D)
+	_say("break colours of %d things, from what was kept" % breakables.size(), _time(kept_way, 20))
+	_say("break colours of %d things, all read back" % breakables.size(), _time(slow_way, 20))
+	var kitchen: Node3D = house.get_node("kitchen")
+	house.light(kitchen, false)
+	_colours_kept(" with the kitchen's light off")
+	var bottles := t.get_tree().get_nodes_in_group(Holdable.GROUP).filter(func(h) -> bool: return h is Carried and (h as Carried).looks != null and String((h as Carried).looks.name).begins_with("malt bottle"))
+	t.check("perf: the fridge has its four malt bottles (%d)" % bottles.size(), bottles.size() == 4)
+	var looks := cup.looks as MeshInstance3D
+	var was := looks.material_override
+	var red := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	red.fill(Color.RED)
+	var painted := StandardMaterial3D.new()
+	painted.albedo_texture = ImageTexture.create_from_image(red)
+	looks.material_override = painted
+	house.tidy()   # puts the kitchen's light back on too
+	await t._frames(2)
+	_colours_kept(" after a tidy")
+	var uvs := Matter.picture_on(looks, 0) != null
+	t.check("perf: a glass given a red picture before a tidy has it read by the tidy, and breaks red (%s)" % uvs,
+			not uvs or (cup._pictures.has([looks.mesh, 0, painted.albedo_texture]) and Matter.colour_of(looks, cup._pictures) == Color.RED))
+	looks.material_override = was
+	house.tidy()
+	await t._frames(2)
+	_colours_kept(" after a second tidy")
 
 
 # One frame of every button that is awake.
