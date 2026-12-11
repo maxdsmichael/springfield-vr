@@ -92,15 +92,20 @@ void fragment() {
 		float az = mix(0.18, 2.96, clamp(sun_phase, 0.0, 1.0));   // +X -> +Z -> -X
 		float el = sin(clamp(sun_phase, 0.0, 1.0) * PI) * 0.98 - 0.04;
 		vec3 sun_dir = normalize(vec3(cos(az) * cos(max(el, 0.0)), el, sin(az) * cos(max(el, 0.0)) * 0.85 + 0.32));
-		float d = acos(clamp(dot(dir, sun_dir), -1.0, 1.0));
-		float horizon_vis = smoothstep(-0.04, 0.05, dir.y) * smoothstep(-0.06, 0.04, sun_dir.y);
-		vec3 sun_fill = mix(vec3(1.0, 0.52, 0.20), vec3(1.0, 0.91, 0.28), clamp(sun_dir.y * 1.8, 0.0, 1.0));
-		float halo = (1.0 - smoothstep(0.075, 0.20, d)) * 0.30;
-		sky += sun_fill * halo * horizon_vis;
-		float outer = 1.0 - smoothstep(0.068, 0.073, d);
-		float inner = 1.0 - smoothstep(0.059, 0.063, d);
-		sky = mix(sky, ink_col, (outer - inner) * horizon_vis);
-		sky = mix(sky, sun_fill, inner * horizon_vis);
+		float sun_dot = dot(dir, sun_dir);
+		// The halo ends 0.20 rad from the sun: past that (most of the sky) nothing below adds anything, so
+		// the angle (acos, slow on a phone GPU) is only worked out near the sun.
+		if (sun_dot > 0.978) {   // cos(0.21)
+			float d = acos(clamp(sun_dot, -1.0, 1.0));
+			float horizon_vis = smoothstep(-0.04, 0.05, dir.y) * smoothstep(-0.06, 0.04, sun_dir.y);
+			vec3 sun_fill = mix(vec3(1.0, 0.52, 0.20), vec3(1.0, 0.91, 0.28), clamp(sun_dir.y * 1.8, 0.0, 1.0));
+			float halo = (1.0 - smoothstep(0.075, 0.20, d)) * 0.30;
+			sky += sun_fill * halo * horizon_vis;
+			float outer = 1.0 - smoothstep(0.068, 0.073, d);
+			float inner = 1.0 - smoothstep(0.059, 0.063, d);
+			sky = mix(sky, ink_col, (outer - inner) * horizon_vis);
+			sky = mix(sky, sun_fill, inner * horizon_vis);
+		}
 	}
 
 	// Crescent Moon arc: rises in ESE at 18:00, peaks in South (+Z, 46 deg up) around midnight, sets at 6:00.
@@ -110,8 +115,9 @@ void fragment() {
 		float maz = mix(0.28, 2.86, clamp(mp, 0.0, 1.0));
 		float mel = sin(clamp(mp, 0.0, 1.0) * PI) * 0.80 + 0.04;
 		vec3 moon_dir = normalize(vec3(cos(maz) * cos(mel), mel, sin(maz) * cos(mel) * 0.82 + 0.36));
-		float md = acos(clamp(dot(dir, moon_dir), -1.0, 1.0));
-		if (md < 0.18 && dir.y > -0.02) {
+		float moon_dot = dot(dir, moon_dir);
+		if (moon_dot > 0.98384 && dir.y > -0.02) {   // within 0.18 rad (cos 0.18): the angle only near the moon
+			float md = acos(clamp(moon_dot, -1.0, 1.0));
 			vec3 cut_dir = normalize(moon_dir + vec3(0.026, 0.014, -0.008));
 			float cd = acos(clamp(dot(dir, cut_dir), -1.0, 1.0));
 			float m_vis = smoothstep(0.0, 0.08, dir.y) * clamp(night_w + twilight_w * 0.6, 0.0, 1.0);
