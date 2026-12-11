@@ -76,11 +76,17 @@ void fragment() {
 	col = mix(col, col * 0.925, tracks * tread);
 
 	// 4. Classic cartoon 2-step cel engine-oil drip spot under Marge's engine bay:
+	// Only near the spot: its wobbly edge is never more than 0.07 past 0.205, so beyond 0.28 both are 0 anyway.
 	vec2 oil_uv = (p - vec2(car_center.x + 0.03, 3.86)) * vec2(1.0, 0.78);
-	float oil_wob = 0.045 * sin(atan(oil_uv.y, oil_uv.x) * 5.0 + 1.2) + 0.025 * cos(atan(oil_uv.y, oil_uv.x) * 3.0);
-	float oil_r = length(oil_uv) + oil_wob;
-	float oil_outer = 1.0 - smoothstep(0.185, 0.205, oil_r);
-	float oil_inner = 1.0 - smoothstep(0.105, 0.122, oil_r);
+	float oil_outer = 0.0;
+	float oil_inner = 0.0;
+	if (length(oil_uv) < 0.28) {
+		float oil_a = atan(oil_uv.y, oil_uv.x);
+		float oil_wob = 0.045 * sin(oil_a * 5.0 + 1.2) + 0.025 * cos(oil_a * 3.0);
+		float oil_r = length(oil_uv) + oil_wob;
+		oil_outer = 1.0 - smoothstep(0.185, 0.205, oil_r);
+		oil_inner = 1.0 - smoothstep(0.105, 0.122, oil_r);
+	}
 	float drop2 = 1.0 - smoothstep(0.052, 0.064, length(p - vec2(car_center.x - 0.14, 3.42)));
 	col = mix(col, vec3(0.40, 0.38, 0.35), clamp(oil_outer * 0.65 + drop2 * 0.55, 0.0, 0.75));
 	col = mix(col, vec3(0.24, 0.22, 0.21), oil_inner * 0.78);
@@ -97,25 +103,31 @@ void fragment() {
 		col = mix(col, joint_colour * 1.22, screed * 0.36);
 	}
 
-	// 6. Brushed south doorway weather-seal threshold apron (y = 0..0.14 m):
+	// 6. Brushed south doorway weather-seal threshold apron (y = 0..0.14 m). Past y = 0.15 the apron and
+	// its seam are exactly 0, so the rest of the floor skips this (the slab fills the screen in the garage).
 	float in_apron = 1.0 - smoothstep(0.136, 0.144, p.y);
-	vec3 apr = apron_colour * (0.98 + 0.03 * sin(p.x * 42.0));
-	float seal_line = 1.0 - smoothstep(0.006, 0.015, abs(p.y - 0.045));
-	apr = mix(apr, joint_colour * 0.86, seal_line * 0.55);
-	float apron_seam = 1.0 - smoothstep(0.004, 0.010, abs(p.y - 0.14));
-	col = mix(col, apr, in_apron);
-	col = mix(col, joint_colour, apron_seam * 0.82);
+	if (p.y < 0.15) {
+		vec3 apr = apron_colour * (0.98 + 0.03 * sin(p.x * 42.0));
+		float seal_line = 1.0 - smoothstep(0.006, 0.015, abs(p.y - 0.045));
+		apr = mix(apr, joint_colour * 0.86, seal_line * 0.55);
+		float apron_seam = 1.0 - smoothstep(0.004, 0.010, abs(p.y - 0.14));
+		col = mix(col, apr, in_apron);
+		col = mix(col, joint_colour, apron_seam * 0.82);
+	}
 
 	// 7. Crisp 14 mm saw-cut expansion/control joints (x = 2.80 m, y = 2.92 m) outside the south apron:
+	// Groove and lip are exactly 0 more than 19 mm from a joint: only a thin cross of the floor needs them.
 	float dx = abs(p.x - joint_xy.x);
 	float dy = abs(p.y - joint_xy.y);
-	float j_groove = max(1.0 - smoothstep(0.0055, 0.0085, dx), 1.0 - smoothstep(0.0055, 0.0085, dy)) * (1.0 - in_apron);
-	float j_lip = max(
-		smoothstep(0.007, 0.010, p.x - joint_xy.x) * (1.0 - smoothstep(0.012, 0.019, p.x - joint_xy.x)),
-		smoothstep(0.007, 0.010, p.y - joint_xy.y) * (1.0 - smoothstep(0.012, 0.019, p.y - joint_xy.y))
-	) * (1.0 - in_apron) * (1.0 - j_groove);
-	col = col * (1.0 + 0.045 * j_lip);
-	col = mix(col, joint_colour, j_groove * 0.92);
+	if (min(dx, dy) < 0.02) {
+		float j_groove = max(1.0 - smoothstep(0.0055, 0.0085, dx), 1.0 - smoothstep(0.0055, 0.0085, dy)) * (1.0 - in_apron);
+		float j_lip = max(
+			smoothstep(0.007, 0.010, p.x - joint_xy.x) * (1.0 - smoothstep(0.012, 0.019, p.x - joint_xy.x)),
+			smoothstep(0.007, 0.010, p.y - joint_xy.y) * (1.0 - smoothstep(0.012, 0.019, p.y - joint_xy.y))
+		) * (1.0 - in_apron) * (1.0 - j_groove);
+		col = col * (1.0 + 0.045 * j_lip);
+		col = mix(col, joint_colour, j_groove * 0.92);
+	}
 
 	ALBEDO = col * tint;
 	ROUGHNESS = 1.0;
