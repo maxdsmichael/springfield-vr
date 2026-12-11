@@ -179,9 +179,13 @@ func _same_as_before() -> void:
 		var looks := (h as Carried).looks as MeshInstance3D
 		if Carried._corners(looks.mesh) != looks.mesh.get_faces().size():
 			wrong.append(looks.name)
+		# A kept colour is used only while the paint it was worked out from is still on the thing
+		# (Carried.shatter). Painted afresh since (a tidied bottle gets a new glass material), it is not
+		# used, and the colour is worked out again as before: so only a kept colour that would be used
+		# must match. Run after another room's test, the house has been tidied once already.
 		if not (h as Carried)._colour.is_empty():
 			colours += 1
-			if (h as Carried)._colour[0] != Carried._paint_of(looks) or (h as Carried)._colour[1] != Matter.colour_of(looks):
+			if (h as Carried)._colour[0] == Carried._paint_of(looks) and (h as Carried)._colour[1] != Matter.colour_of(looks):
 				wrong.append("colour " + looks.name)
 	t.check("perf: corner counts and colours kept for %d breakable things as before %s" % [colours, wrong], wrong.is_empty() and colours > 0)
 	var drawn := 0
