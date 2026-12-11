@@ -26,6 +26,9 @@ var _height_track_left := 0.0
 var _slowest_frame := 0.0
 var _env: Environment
 var _xr_metrics: Object
+var _time_applied := ""   # the Time of day setting the house was last set to (_apply_settings),
+var _time_mode := ""      # and the house's mode and hour just after
+var _time_hour := 0.0
 
 # Behaviours read these, and `grabber`.
 var head: XRCamera3D:
@@ -257,7 +260,17 @@ func _configure_quest_xr() -> void:
 func _apply_settings() -> void:
 	var ink: Array = settings.value("ink")
 	house.show_ink(ink[0], ink[1])
-	var sky := house.set_time_of_day(String(settings.value("time")))
+	# Setting the time of day repaints every room in the house, and this runs on every click on the panel
+	# and every floor found: only when the setting changed, or the house's time was set some other way.
+	var time := String(settings.value("time"))
+	var sky: Color
+	if time != _time_applied or house.time_of_day != _time_mode or (not house.time_of_day in ["local", "cycle"] and house.solar_hour != _time_hour):
+		sky = house.set_time_of_day(time)
+		_time_applied = time
+		_time_mode = house.time_of_day
+		_time_hour = house.solar_hour
+	else:
+		sky = house._palette_for_hour(house.solar_hour).sky   # what set_time_of_day would give
 	if _env:
 		_env.background_color = sky
 	grabber.set_grip_mode(String(settings.value("holding")))

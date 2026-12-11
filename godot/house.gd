@@ -48,6 +48,9 @@ var _pending_auto_ink: Array[WeakRef] = []
 var _auto_ink_queued := false
 var _tree_hooked := false
 var _flat_mats := {}
+var _paint_lists := {}          # room Node3D -> [its meshes to paint, what each is (PAINT_* bits)]: see _paint
+var _user_models := -1          # whether Media.folder("models") holds any .glb: -1 not looked yet, 0 no, 1 yes
+var _repaint_queue := []           # rooms still to repaint for the sky's slow drift, one a frame
 
 
 func _init() -> void:
@@ -105,6 +108,7 @@ func _finalize_house(app: Node, layout: Dictionary, gym: bool) -> void:
 		_batch_static_rooms(layout)
 	if not _tree_hooked and is_inside_tree():
 		get_tree().node_added.connect(_on_tree_node_added)
+		get_tree().node_removed.connect(_on_tree_node_removed)
 		_tree_hooked = true
 	_ground()
 	view.begin({} if gym else layout, app)
@@ -113,132 +117,286 @@ func _finalize_house(app: Node, layout: Dictionary, gym: bool) -> void:
 	finished_loading.emit()
 
 
-# Pre-compiles dynamic gl_compatibility shaders (water streams/surfaces/puddles, scorch marks, Homer's fireball,
-# and mirror glass/fog) on frame 1 under the spawn fade-in so Quest 3 Adreno GPUs never stutter on first use.
+# Shader warm-up. GL Compatibility builds a material's GPU program the first time something is drawn with
+# it, on the main thread: tens of milliseconds the first time you see a room, a splash, a lamp or a fire.
+# So once everything is loaded, every material in the scene, and the ones the game makes later (water,
+# scorch marks, flames), is drawn once on a speck in front of the eye while the view is black. Each is drawn
+# the ways the game can draw it: with and without a fire's light on it, as a batch of copies (particles)
+# where it is used that way, and lit or self-lit where an appliance switches its light on and off.
+const WARM_FRAMES := 4          # frames all the specks are drawn in the headset
+const WARM_PER_FRAME := 12      # specks added a frame: each new one can build a program
+const WARM_TIMEOUT_MS := 20000  # give up after waiting this long in all for the headset to show frames
+
+static var _key_props: Array[StringName] = []   # what makes two BaseMaterial3Ds share one program
+static var _key_textures: Array[StringName] = []
+var _warm_keep: Array[Resource] = []   # shaders loaded only for the warm-up: kept, so later loads reuse them
+
+
 func _prewarm_shaders() -> void:
-	if DisplayServer.get_name() == "headless" or "--shot" in OS.get_cmdline_user_args():
+	var args := OS.get_cmdline_user_args()
+	if DisplayServer.get_name() == "headless" or "--shot" in args or "--run-shot-script" in args:
 		return
+	_warm_up()
+
+
+func _warm_up() -> void:
+	var load_ms := Time.get_ticks_msec()
+	XRToolsFade.set_fade(self, Color.BLACK)
+	await get_tree().process_frame   # main.gd has made the settings panel by now: it is drawn too
+	var plain := {}       # program key -> a material drawn once on its own
+	var copies := {}      # program key -> a material drawn as a batch of copies (particles, flames)
+	var labels := {}      # key -> a Label3D (its material is made inside the engine)
+	var seen := {}        # material -> true, and per kind of draw
+	var seen_copies := {}
+	for gi: GeometryInstance3D in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		if gi is Label3D:
+			var l := gi as Label3D
+			var lkey := [l.shaded, l.double_sided, l.no_depth_test, l.fixed_size, l.alpha_cut, l.alpha_antialiasing_mode,
+					l.texture_filter, l.billboard, l.outline_size > 0, l.font.get("multichannel_signed_distance_field") if l.font else null].hash()
+			if not labels.has(lkey):
+				labels[lkey] = l
+			continue
+		var into := plain
+		var into_seen := seen
+		var found: Array[Material] = [gi.material_override, gi.material_overlay]
+		var mesh: Mesh = null
+		if gi is MeshInstance3D:
+			var mi := gi as MeshInstance3D
+			mesh = mi.mesh
+			for i in mi.get_surface_override_material_count():
+				found.append(mi.get_surface_override_material(i))
+		elif gi is CPUParticles3D:
+			mesh = (gi as CPUParticles3D).mesh
+			into = copies
+			into_seen = seen_copies
+		elif gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh != null:
+			mesh = (gi as MultiMeshInstance3D).multimesh.mesh
+			into = copies
+			into_seen = seen_copies
+		if mesh != null:
+			for i in mesh.get_surface_count():
+				found.append(mesh.surface_get_material(i))
+		for first in found:
+			var m := first
+			while m != null and not into_seen.has(m):   # and what is drawn over it (next_pass)
+				into_seen[m] = true
+				_warm_add(into, m)
+				m = m.next_pass
+	var known_codes := {}   # code of a Shader in the scene: that one is warmed already
+	for m: Material in plain.values() + copies.values():
+		if m is ShaderMaterial:
+			known_codes[(m as ShaderMaterial).shader.code] = true
+	for m in _warm_extras(known_codes):
+		_warm_add(plain, m)
+	for m in _warm_extra_copies():
+		_warm_add(copies, m)
+	# An appliance's light (the fridge, the microwave, the oven, the range hood) switches its material between
+	# lit and self-lit: a different program each way.
+	for key in plain.keys():
+		var bm := plain[key] as BaseMaterial3D
+		if bm != null and bm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and bm.shading_mode != BaseMaterial3D.SHADING_MODE_PER_VERTEX:
+			var twin := bm.duplicate() as BaseMaterial3D
+			twin.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL if bm.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED else BaseMaterial3D.SHADING_MODE_UNSHADED
+			_warm_add(plain, twin)
+
+	var camera := get_viewport().get_camera_3d()
 	var rig := Node3D.new()
 	rig.name = "ShaderWarmup"
-	rig.position = spawn_at + Vector3(0.0, 1.55, 0.0) - Vector3(sin(spawn_yaw), 0.0, cos(spawn_yaw)) * 0.25
+	rig.set_meta("no_ink", true)
+	if camera != null:
+		camera.add_child(rig)
+	else:
+		rig.position = spawn_at + Vector3(0.0, 1.55, 0.0) - Vector3(sin(spawn_yaw), 0.0, cos(spawn_yaw)) * 0.25
+		add_child(rig)
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.0002, 0.0002)
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.0002
-	sphere.height = 0.0004
-	sphere.radial_segments = 8
-	sphere.rings = 5
-	var codes: Array[String] = [Water.STREAKS, Water.SURFACE_SHADER, Water.PUDDLE_SHADER, Water.SHEET_SHADER, Fire.MARK_SHADER, HandShadow.SHADER_CODE, FluidTrail.WET_TRAIL_SHADER]
-	var mirror_script: GDScript = load("res://behaviours/mirror.gd")
-	if mirror_script != null:
-		codes.append(mirror_script.REFLECT_SHADER)
-		codes.append(mirror_script.FOG_SHADER)
-	var bbq_script: GDScript = load("res://behaviours/barbecue.gd")
-	if bbq_script != null and "WET_SHEEN_SHADER" in bbq_script:
-		codes.append(bbq_script.WET_SHEEN_SHADER)
-	var toilet_script: GDScript = load("res://behaviours/toilet.gd")
-	if toilet_script != null:
-		codes.append(toilet_script.WHIRL_SHADER)
-		codes.append(toilet_script.RIM_WASH_SHADER)
-	var shaders: Array[Shader] = []
-	for code: String in codes:
-		var sh := Shader.new()
-		sh.code = code
-		shaders.append(sh)
-	var fb_shader: Shader = load("res://shaders/fireball.gdshader") if ResourceLoader.exists("res://shaders/fireball.gdshader") else null
-	if ResourceLoader.exists("res://shaders/concrete_slab.gdshader"):
-		shaders.append(load("res://shaders/concrete_slab.gdshader"))
-	if ResourceLoader.exists("res://shaders/fireplace_brick.gdshader"):
-		shaders.append(load("res://shaders/fireplace_brick.gdshader"))
-	if window_glass_shader != null:
-		shaders.append(window_glass_shader)
-	for sh: Shader in shaders:
-		if sh == null:
-			continue
-		var mi := MeshInstance3D.new()
-		mi.set_meta("no_ink", true)
-		mi.mesh = quad
-		var sm := ShaderMaterial.new()
-		sm.shader = sh
-		mi.material_override = sm
-		mi.extra_cull_margin = 50.0
-		rig.add_child(mi)
-	if fb_shader != null:
-		for diss in [0.0, 0.35]:
-			var fb_mi := MeshInstance3D.new()
-			fb_mi.set_meta("no_ink", true)
-			fb_mi.mesh = sphere
-			var fb_sm := ShaderMaterial.new()
-			fb_sm.shader = fb_shader
-			fb_sm.set_shader_parameter("soot_cooling", 0.4)
-			fb_sm.set_shader_parameter("dissolve", diss)
-			fb_mi.material_override = fb_sm
-			fb_mi.extra_cull_margin = 50.0
-			rig.add_child(fb_mi)
-	# Pre-compile GLES3 OMNI_LIGHT StandardMaterial3D ubershader variants across every material permutation
-	# used in the house (untextured/textured, back-culled/unculled, emissive coals, alpha glass, and Fire puffs)
-	# so lighting the grill's blast OmniLight3D never stalls Quest 3's Adreno render thread on first ignition!
+	quad.size = Vector2(0.0004, 0.0004)
+	# Two clusters of specks: one inside a tiny fire-coloured light, one out of its reach. A fire's light
+	# (hearth, barbecue, burning trail) needs the lit program; everywhere else the unlit one is drawn.
 	var warm_light := OmniLight3D.new()
 	warm_light.light_color = Color(1.0, 0.55, 0.18)
 	warm_light.light_energy = 0.002
-	warm_light.omni_range = 60.0
+	warm_light.omni_range = 0.04
 	warm_light.shadow_enabled = false
+	warm_light.position = Vector3(-0.1, 0.0, -0.4)
 	rig.add_child(warm_light)
-	var px_img := Image.create(2, 2, false, Image.FORMAT_RGBA8)
-	px_img.fill(Color.WHITE)
-	var px_tex := ImageTexture.create_from_image(px_img)
-	for variant: int in range(8):
+	var specks: Array[Node3D] = []
+	for at: Vector3 in [Vector3(-0.1, 0.0, -0.4), Vector3(0.1, 0.0, -0.4)]:
+		for m: Material in plain.values():
+			var speck := MeshInstance3D.new()
+			speck.mesh = quad
+			speck.material_override = m
+			speck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			speck.position = at
+			specks.append(speck)
+		for m: Material in copies.values():
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true        # as CPUParticles3D lays its copies out
+			mm.use_custom_data = true
+			mm.mesh = quad
+			mm.instance_count = 1
+			mm.set_instance_transform(0, Transform3D.IDENTITY)
+			var batch := MultiMeshInstance3D.new()
+			batch.multimesh = mm
+			batch.material_override = m
+			batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			batch.position = at
+			specks.append(batch)
+		for l: Label3D in labels.values():
+			var copy := l.duplicate(0) as Label3D
+			copy.text = "8"
+			copy.pixel_size = 0.00001
+			copy.transform = Transform3D(Basis.IDENTITY, at)
+			copy.visible = true
+			specks.append(copy)
+	var listed_ms := Time.get_ticks_msec()
+	# The specks go in a few at a time, so no one frame holds up the headset for long building programs.
+	# Only frames the headset really draws count: before its session shows, frames go nowhere.
+	var xr := XRServer.find_interface("OpenXR")
+	var waited := 0
+	var shown := 0
+	var drawn := 0
+	while drawn < WARM_FRAMES:
+		var before := Time.get_ticks_msec()
+		await RenderingServer.frame_post_draw
+		var state := int(xr.call("get_session_state")) if xr != null and get_viewport().use_xr and xr.has_method("get_session_state") else 4
+		if state != 4 and state != 5:   # not visible or focused: nothing was drawn
+			waited += Time.get_ticks_msec() - before
+			if waited > WARM_TIMEOUT_MS:
+				break
+		elif shown < specks.size():
+			for speck in specks.slice(shown, shown + WARM_PER_FRAME):
+				rig.add_child(speck)
+			shown += WARM_PER_FRAME
+		else:
+			drawn += 1
+	for speck in specks.slice(shown):   # given up waiting: never in the tree, so freed here
+		speck.free()
+	rig.queue_free()
+	XRToolsFade.set_fade(self, Color.TRANSPARENT)
+	print("HOUSE shader warm-up: %d materials, %d as copies, %d kinds of label, listed in %d ms, drawn in %d ms" % [
+			plain.size(), copies.size(), labels.size(), listed_ms - load_ms, Time.get_ticks_msec() - listed_ms])
+
+
+# Adds a material under the key of the GPU program it is drawn with, if that program is not there yet.
+func _warm_add(into: Dictionary, m: Material) -> void:
+	var key: int
+	if m is ShaderMaterial:
+		if (m as ShaderMaterial).shader == null:
+			return
+		key = (m as ShaderMaterial).shader.get_instance_id()   # one program per Shader object
+	elif m is BaseMaterial3D:
+		# Godot makes one shader per combination of a BaseMaterial3D's switches and modes, and which
+		# textures it has; colours and numbers are only inputs to it.
+		if _key_props.is_empty():
+			for p: Dictionary in StandardMaterial3D.new().get_property_list():
+				if p.usage & PROPERTY_USAGE_STORAGE and p.name != "resource_name" and p.name != "resource_path":
+					if p.type == TYPE_BOOL or p.type == TYPE_INT:
+						_key_props.append(StringName(p.name))
+					elif p.type == TYPE_OBJECT:
+						_key_textures.append(StringName(p.name))
+		var parts := [m.get_class()]
+		for p in _key_props:
+			parts.append(m.get(p))
+		for p in _key_textures:
+			parts.append(m.get(p) != null)
+		key = parts.hash()
+	else:
+		return
+	if not into.has(key):
+		into[key] = m
+
+
+# Materials the game makes later, so the walk can't find them on anything yet. Water and scorch marks keep
+# one Shader each in a static, made here if not yet: the game then draws with the very ones warmed here.
+func _warm_extras(known: Dictionary) -> Array[Material]:
+	var out: Array[Material] = []
+	if Water._stream_shader == null:
+		Water._stream_shader = Shader.new()
+		Water._stream_shader.code = Water.STREAKS
+	if Water._sheet_shader == null:
+		Water._sheet_shader = Shader.new()
+		Water._sheet_shader.code = Water.SHEET_SHADER
+	if HandShadow._shared_shader == null:
+		HandShadow._shared_shader = Shader.new()
+		HandShadow._shared_shader.code = HandShadow.SHADER_CODE
+	for sh: Shader in [Water._stream_shader, Water._sheet_shader, HandShadow._shared_shader]:
+		var sm := ShaderMaterial.new()
+		sm.shader = sh
+		out.append(sm)
+	out.append(Water.surface_paint())
+	out.append(Water.puddle_paint())
+	Fire._mark_shape()   # makes Fire's one scorch-mark material
+	out.append(Fire._mark_paint)
+	var puff := StandardMaterial3D.new()   # as Fire.spawn_puff paints smoke and steam
+	puff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	out.append(puff)
+	# Shaders loaded from a file are shared by everyone who loads that file while one is alive: keep them.
+	for path: String in ["res://shaders/fireball.gdshader", "res://shaders/glow.gdshader", "res://shaders/tv_screen.gdshader",
+			"res://shaders/car_dirt.gdshader", "res://shaders/car_glass_dirt.gdshader", "res://shaders/cloth.gdshader",
+			"res://shaders/concrete_slab.gdshader", "res://shaders/fireplace_brick.gdshader", "res://shaders/hand_skin.gdshader"]:
+		if ResourceLoader.exists(path):
+			var sh: Shader = load(path)
+			_warm_keep.append(sh)
+			var sm := ShaderMaterial.new()
+			sm.shader = sh
+			out.append(sm)
+	for sh: Shader in [sky_shader, window_glass_shader]:
+		var sm := ShaderMaterial.new()
+		sm.shader = sh
+		out.append(sm)
+	# Shaders a behaviour makes for itself, from code, when it first needs them (a lighter-fluid trail on its
+	# first pour). A copy with the same code: Godot's shader cache then has the program ready on disk.
+	var codes: Array[String] = [FluidTrail.WET_TRAIL_SHADER]
+	for script_path: String in ["res://behaviours/mirror.gd", "res://behaviours/barbecue.gd", "res://behaviours/toilet.gd"]:
+		var script: GDScript = load(script_path)
+		if script == null:
+			continue
+		var consts := script.get_script_constant_map()
+		for c: String in ["REFLECT_SHADER", "FOG_SHADER", "WET_SHEEN_SHADER", "WHIRL_SHADER", "RIM_WASH_SHADER"]:
+			if consts.has(c):
+				codes.append(consts[c])
+	for code: String in codes:
+		if known.has(code):
+			continue
+		known[code] = true
+		var sm := ShaderMaterial.new()
+		sm.shader = Shader.new()
+		sm.shader.code = code
+		out.append(sm)
+	# Plain kinds a behaviour makes in the moment (a splash, a spark, a glow), in case nothing uses them at load.
+	for kind in 4:
 		var m := StandardMaterial3D.new()
-		m.roughness = 1.0
-		m.metallic = 0.0
-		match variant:
-			0:
-				m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-				m.cull_mode = BaseMaterial3D.CULL_BACK
-			1:
-				m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-				m.cull_mode = BaseMaterial3D.CULL_DISABLED
-			2:
-				m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-				m.cull_mode = BaseMaterial3D.CULL_BACK
-				m.albedo_texture = px_tex
-			3:
-				m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-				m.cull_mode = BaseMaterial3D.CULL_DISABLED
-				m.albedo_texture = px_tex
-			4:
-				m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-				m.cull_mode = BaseMaterial3D.CULL_BACK
-				m.emission_enabled = true
-				m.emission = Color(0.5, 0.2, 0.05)
-			5:
-				m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-				m.cull_mode = BaseMaterial3D.CULL_DISABLED
-				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				m.albedo_color = Color(1.0, 1.0, 1.0, 0.3)
-			6:
-				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-			7:
-				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				m.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
-		var vmi := MeshInstance3D.new()
-		vmi.set_meta("no_ink", true)
-		vmi.mesh = sphere
-		vmi.material_override = m
-		vmi.extra_cull_margin = 50.0
-		rig.add_child(vmi)
-	add_child(rig)
-	get_tree().create_timer(0.30).timeout.connect(func():
-		if is_instance_valid(rig):
-			rig.queue_free()
-	)
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED if kind % 2 == 1 else BaseMaterial3D.CULL_BACK
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if kind >= 2 else BaseMaterial3D.BLEND_MODE_MIX
+		out.append(m)
+	return out
+
+
+# Materials drawn as a batch of copies that the game makes later: water drops and a burning trail's flames.
+func _warm_extra_copies() -> Array[Material]:
+	var out: Array[Material] = [Water.paint()]
+	var flames := FluidTrail._build_flame_tongue_mesh()
+	for i in flames.get_surface_count():
+		if flames.surface_get_material(i) != null:
+			out.append(flames.surface_get_material(i))
+	return out
 
 
 # Hot-swaps any optional user-supplied .glb model from Media.folder("models") before materials & collision build.
 func _apply_user_models(room_name: String, scene: Node3D) -> void:
+	# Looked up once per load: with no models there, that saves a few file checks for each of thousands of meshes.
+	if _user_models < 0:
+		_user_models = 0
+		var dir := Media.folder("models")
+		for file: String in DirAccess.get_files_at(dir) if DirAccess.dir_exists_absolute(dir) else PackedStringArray():
+			if file.get_extension().to_lower() == "glb":
+				_user_models = 1
+				break
+	if _user_models == 0:
+		return
 	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		if mi.mesh == null:
 			continue
@@ -1373,15 +1531,12 @@ func _add_ink(scene: Node3D, folder: String) -> Node3D:
 
 # Crease and border lines, baked as quads that the line shader widens on screen.
 func _add_lines(parent: Node3D, folder: String, prefix: String) -> void:
-	var pos := FileAccess.get_file_as_bytes(folder + "lines_%spos.bin" % prefix).to_float32_array()
+	# The positions are float triples, as a Vector3 is laid out: read straight in, not point by point.
+	var verts := FileAccess.get_file_as_bytes(folder + "lines_%spos.bin" % prefix).to_vector3_array()
+	if verts.is_empty():   # a part with no sharp edges of its own
+		return
 	var other := FileAccess.get_file_as_bytes(folder + "lines_%sother.bin" % prefix).to_float32_array()
 	var idx := FileAccess.get_file_as_bytes(folder + "lines_%sidx.bin" % prefix).to_int32_array()
-	if pos.is_empty():   # a part with no sharp edges of its own
-		return
-	var verts := PackedVector3Array()
-	verts.resize(pos.size() / 3)
-	for i in verts.size():
-		verts[i] = Vector3(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2])
 	_line_mesh(parent, verts, other, idx)
 
 
@@ -1437,7 +1592,9 @@ func _line_mesh(parent: Node3D, verts: PackedVector3Array, other: PackedFloat32A
 	if parent is VisualInstance3D:
 		node.layers = (parent as VisualInstance3D).layers
 	node.material_override = line_material
-	node.extra_cull_margin = 1.0
+	# The shader moves each corner at most 3 mm toward the eye and a pixel or two sideways: a hair of margin
+	# covers that. A metre made a knob's lines count as a 2 m box, drawn even when it was behind you.
+	node.extra_cull_margin = 0.02
 	var line_w = line_material.get_shader_parameter("width_px")
 	if line_w != null:
 		node.visible = float(line_w) > 0.0
@@ -1450,7 +1607,10 @@ func _line_mesh(parent: Node3D, verts: PackedVector3Array, other: PackedFloat32A
 # automatically receives its own child outline attached to that MeshInstance3D unless it already has one
 # or opts out (FX shaders, unshaded lights/flames, transparent glass/water, SoftBody3D cloth, or `no_ink`).
 func _on_tree_node_added(node: Node) -> void:
-	if node is MeshInstance3D and not (node is SoftBody3D) and is_ancestor_of(node):
+	if node is MeshInstance3D and is_ancestor_of(node):
+		_forget_paint_list(node)
+		if node is SoftBody3D:
+			return
 		var mi := node as MeshInstance3D
 		if mi.material_override == ink_material or mi.material_override == line_material:
 			return
@@ -1458,6 +1618,11 @@ func _on_tree_node_added(node: Node) -> void:
 		if not _auto_ink_queued:
 			_auto_ink_queued = true
 			_flush_auto_ink.call_deferred()
+
+
+func _on_tree_node_removed(node: Node) -> void:
+	if node is MeshInstance3D and is_ancestor_of(node):
+		_forget_paint_list(node)
 
 
 func _flush_auto_ink() -> void:
@@ -1673,13 +1838,22 @@ func _apply_solar_hour(force_rooms: bool) -> Color:
 	var pal := _palette_for_hour(solar_hour)
 	if force_rooms or absf(solar_hour - _last_paint_hour) >= 0.08:
 		_last_paint_hour = solar_hour
+		_repaint_queue.clear()
 		for child in get_children():
 			if child is Node3D and child != _solids and not String(child.name).begins_with("Ink ") and not child in behaviours:
-				_refresh_room_light(child)
+				if force_rooms:
+					_refresh_room_light(child)
+				else:   # the sky's slow drift (cycle, local): one room a frame (_process), not the whole house in one
+					_repaint_queue.append(child)
 	return pal.sky
 
 
 func _process(dt: float) -> void:
+	while not _repaint_queue.is_empty():
+		var room: Variant = _repaint_queue.pop_back()   # untyped: a room freed meanwhile is skipped, not an error
+		if is_instance_valid(room) and (room as Node3D).is_inside_tree():
+			_refresh_room_light(room)
+			break
 	var dirty_sky := false
 	if _sky_flash.r > 0.002 or _sky_flash.g > 0.002 or _sky_flash.b > 0.002:
 		var keep := exp(-dt * _sky_flash_decay)
@@ -1710,8 +1884,12 @@ func set_glow(room: Node3D, source: String, glow_colour: Color) -> void:
 			return
 		sources.erase(source)
 	else:
+		if sources.has(source) and sources[source] == glow_colour:
+			return   # the same glow again (a stove dial's every click): the room looks the same
 		sources[source] = glow_colour
 	_room_glows[room] = sources
+	if _yards.has(String(room.name)):
+		return   # a yard's colour doesn't take glows (_refresh_room_light): the barbecue's flash fades with nothing to repaint
 	_refresh_room_light(room)
 
 
@@ -1732,33 +1910,93 @@ func _refresh_room_light(room: Node3D) -> void:
 
 
 # Every colour in the room, times `tint` (and window skies / outdoor sky domes shifted to the time of day).
+# The meshes to paint are listed once per room (_paintable) and listed again only when a mesh comes or goes
+# under it: a light switch or a glow then costs a short loop, not a walk over the room's thousands of nodes.
+# Their materials are read afresh each time, since behaviours swap them (a lamp's glow), and a colour is
+# only written when it changes.
 func _paint(room: Node3D, tint: Color, sky_colour := Color("#8FC9F0"), yard_tint := Color.WHITE) -> void:
+	var list: Array = _paint_lists.get(room, [])
+	if list.is_empty():
+		list = _paintable(room)
+		if _tree_hooked and room.get_parent() == self:   # only a room in the house hears of meshes coming and going (_forget_paint_list)
+			_paint_lists[room] = list
+	var meshes: Array[MeshInstance3D] = list[0]
+	var kinds: PackedByteArray = list[1]
+	var done := {}   # material -> how it was painted: a room's meshes share a few dozen materials
+	for n in meshes.size():
+		var mi := meshes[n]
+		if not is_instance_valid(mi):
+			continue
+		var kind := kinds[n]
+		var own := mi.material_override
+		if own != null:
+			_paint_one(own, kind, tint, sky_colour, yard_tint, done)
+		for i in mi.get_surface_override_material_count():
+			var surface := mi.get_surface_override_material(i)
+			if surface != null:
+				_paint_one(surface, kind, tint, sky_colour, yard_tint, done)
+
+
+const PAINT_SKY := 1    # what a mesh is, as bits: a window's sky panel takes the sky's colour,
+const PAINT_DOME := 2   # an outdoor room's sky dome its own colours times the yard's
+
+
+func _paint_one(paint: Material, kind: int, tint: Color, sky_colour: Color, yard_tint: Color, done: Dictionary) -> void:
+	if done.get(paint, -1) == kind:
+		return
+	done[paint] = kind
+	if paint is ShaderMaterial:
+		if (kind & PAINT_SKY) == 0:   # a shader of ours that takes the room's light (cloth)
+			var had: Variant = (paint as ShaderMaterial).get_shader_parameter("tint")
+			if had != null and had != tint:
+				(paint as ShaderMaterial).set_shader_parameter("tint", tint)
+		return
+	if not paint is BaseMaterial3D:
+		return
+	var bm := paint as BaseMaterial3D
+	if not bm.has_meta("lit"):
+		bm.set_meta("lit", bm.albedo_color)
+	var want: Color
+	if (kind & PAINT_DOME) != 0:
+		want = bm.get_meta("lit") * yard_tint
+	elif (kind & PAINT_SKY) != 0:
+		want = sky_colour
+	elif bm.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+		return   # self-lit screens, glowing lamp shades and lit appliance liners keep their own glow
+	else:
+		want = bm.get_meta("lit") * tint
+	if bm.albedo_color != want:
+		bm.albedo_color = want
+
+
+# The meshes _paint colours in a room: its own, and what its behaviours made themselves (records, a power
+# cord). Not the outlines, which are ink.
+func _paintable(room: Node3D) -> Array:
 	var things := room.find_children("*", "MeshInstance3D", true, false)
-	for b in behaviours:   # and what the room's behaviours made themselves: records, a power cord
+	for b in behaviours:
 		if b.get_meta("room") == room:
 			things += b.find_children("*", "MeshInstance3D", true, false)
+	var meshes: Array[MeshInstance3D] = []
+	var kinds := PackedByteArray()
 	for mi: MeshInstance3D in things:
+		if mi.material_override == ink_material or mi.material_override == line_material:
+			continue
 		var info := extras(mi)
-		var is_sky: bool = String(info.get("kind", "")) == "sky"
-		var is_dome: bool = bool(info.get("dome", false))
-		var paints := [mi.material_override]
-		for i in mi.get_surface_override_material_count():
-			paints.append(mi.get_surface_override_material(i))
-		for paint in paints:
-			if not is_sky and paint is ShaderMaterial and paint.get_shader_parameter("tint") != null:   # a shader of ours that takes the room's light (cloth)
-				paint.set_shader_parameter("tint", tint)
-			if not paint is BaseMaterial3D:
-				continue
-			if not paint.has_meta("lit"):
-				paint.set_meta("lit", paint.albedo_color)
-			if is_dome:
-				paint.albedo_color = paint.get_meta("lit") * yard_tint
-			elif is_sky:
-				paint.albedo_color = sky_colour
-			elif paint.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
-				continue   # self-lit screens, glowing lamp shades and lit appliance liners keep their own glow
-			else:
-				paint.albedo_color = paint.get_meta("lit") * tint
+		meshes.append(mi)
+		kinds.append((PAINT_SKY if String(info.get("kind", "")) == "sky" else 0) | (PAINT_DOME if bool(info.get("dome", false)) else 0))
+	return [meshes, kinds]
+
+
+# A mesh came or went somewhere in the house: the room it is in lists its meshes again at its next paint.
+func _forget_paint_list(node: Node) -> void:
+	var top := node
+	while top != null and top.get_parent() != self:
+		top = top.get_parent()
+	if top == null:
+		return
+	_paint_lists.erase(top)
+	if top.has_meta("room"):   # a behaviour: its meshes are painted with its room
+		_paint_lists.erase(top.get_meta("room"))
 
 
 func tidy() -> void:
