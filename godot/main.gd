@@ -81,6 +81,8 @@ func _ready() -> void:
 	await get_tree().create_timer(1.0).timeout
 	_spawn()
 	_dev_shot()
+	if "--bench" in OS.get_cmdline_user_args() or FileAccess.file_exists(Media.QUEST_DIR + "bench"):
+		add_child(load("res://tests/bench.gd").new())   # the benchmark tour: tests/bench.gd
 
 
 # Looking at the app without a headset: a picture from any spot, then quit. Points are in house
