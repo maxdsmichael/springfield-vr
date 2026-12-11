@@ -59,6 +59,7 @@ var _smoke_cd := 0.0
 var _vapour_cd := 0.0
 var _cook_cd := 0.0
 var _glow_fade := 0.0
+var _glow_cd := 0.0
 var _burn_heat := 0.0
 var _fireball_pool: _MushroomFireball
 
@@ -396,6 +397,7 @@ func add_lighter_fluid(amount: float) -> void:
 	if amount <= 0.0:
 		return
 	fluid_litres = clampf(fluid_litres + amount, 0.0, MAX_SOAK)
+	Fire.changed()   # soaked: water can dry it now
 	if lit:
 		# Squirting lighter fluid onto ALREADY burning coals flares immediately!
 		if fluid_litres >= FIREBALL_THRESHOLD:
@@ -468,6 +470,7 @@ func ignite() -> void:
 	var c := coals_world()
 	var soaked := fluid_litres >= FIREBALL_THRESHOLD
 	lit = true
+	Fire.changed()
 	_burn_heat = 1.0
 	for fl in _flame_tongues:
 		fl.visible = true
@@ -587,7 +590,13 @@ func _physics_process(dt: float) -> void:
 
 	if _glow_fade > 0.0:
 		_glow_fade = maxf(0.0, _glow_fade - dt * 0.72)
-		_refresh_room_glow(_glow_fade)
+		# Each new glow paints every colour in the room again (House._paint), so the flash fades in steps
+		# ten times a second, not at every tick (about a hundred repaints in 1.4 s). Its last step is the
+		# ember's own glow.
+		_glow_cd -= dt
+		if _glow_cd <= 0.0 or _glow_fade <= 0.0:
+			_glow_cd = 0.1
+			_refresh_room_glow(_glow_fade)
 
 	_smoke_cd -= dt
 	if _smoke_cd <= 0.0:
@@ -610,15 +619,12 @@ func _physics_process(dt: float) -> void:
 	_cook_cd -= dt
 	if _cook_cd <= 0.0:
 		_cook_cd = 0.20
-		for h in get_tree().get_nodes_in_group(Holdable.GROUP):
-			if h is Carried and h != carried and (h as Carried).body != null:
+		for h in Fire.flammables(get_tree()):   # only what scorches, not every holdable in the house
+			if is_instance_valid(h) and h != carried and (h as Carried).body != null:
 				var hc := h as Carried
 				var pos := hc.body.global_position
 				if Vector2(pos.x - c.x, pos.z - c.z).length() < 0.30 and pos.y > c.y - 0.08 and pos.y < c.y + 0.36:
-					for k_name: String in Fire.FLAMMABLE_KINDS:
-						if Matter.KINDS.has(k_name) and hc.kind == Matter.KINDS[k_name]:
-							Fire.scorch_carried(hc, 0.20 * 0.28)
-							break
+					Fire.scorch_carried(hc, 0.20 * 0.28)
 
 
 func douse_at(at: Vector3, radius: float, litres: float) -> bool:
@@ -635,6 +641,7 @@ func douse_at(at: Vector3, radius: float, litres: float) -> bool:
 	if _burn_heat > 0.001:
 		return false
 	lit = false
+	Fire.changed()
 	_burn_heat = 0.0
 	fluid_litres = 0.0
 	_glow_fade = 0.0
@@ -651,6 +658,7 @@ func douse_at(at: Vector3, radius: float, litres: float) -> bool:
 
 func tidy() -> void:
 	lit = false
+	Fire.changed()
 	_burn_heat = 0.0
 	fluid_litres = 0.0
 	_glow_fade = 0.0

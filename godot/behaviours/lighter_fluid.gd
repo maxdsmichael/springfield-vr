@@ -92,6 +92,8 @@ var _splashes: Array[Dictionary] = []   # {mesh, mat, age, life}
 var _drop_mesh: SphereMesh
 var _splash_mesh: PlaneMesh
 var _splash_base_mat: StandardMaterial3D
+var _fire_targets := []        # the house's behaviours that take lighter fluid (_nearest_fire_target)
+var _fire_targets_of := -1     # how many behaviours the house had when that list was made
 
 
 func setup(p: Node3D, main: Node) -> void:
@@ -314,11 +316,14 @@ func squirt(litres: float, explicit_target: Node = null) -> float:
 func _nearest_fire_target(at: Vector3, radius := 0.52) -> Node:
 	if app == null or not ("house" in app) or app.house == null:
 		return null
+	# The few that take lighter fluid, picked from all the house's behaviours once: this is asked at every
+	# step of the stream and for every drop in flight, each tick the bottle pours.
+	if _fire_targets_of != app.house.behaviours.size():
+		_fire_targets_of = app.house.behaviours.size()
+		_fire_targets = app.house.behaviours.filter(func(b: Node) -> bool: return b.has_method("add_lighter_fluid"))
 	var best: Node = null
 	var best_d := radius
-	for b: Node in app.house.behaviours:
-		if not b.has_method("add_lighter_fluid"):
-			continue
+	for b: Node in _fire_targets:
 		var pt: Vector3 = b.coals_world() if b.has_method("coals_world") else (b as Node3D).global_position
 		var d := Vector2(at.x - pt.x, at.z - pt.z).length()
 		var dy := absf(at.y - pt.y)

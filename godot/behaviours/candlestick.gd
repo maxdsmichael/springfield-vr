@@ -115,6 +115,7 @@ func set_lit(on: bool) -> void:
 	if lit == on:
 		return
 	lit = on
+	Fire.changed()
 	if _flame_root != null:
 		_flame_root.visible = lit
 	if not lit:
@@ -131,8 +132,8 @@ func _refresh_room_glow() -> void:
 
 func _physics_process(dt: float) -> void:
 	var w := wick_world()
-	if not lit:
-		if not Fire.on_water(get_tree(), w + Vector3(0.0, 0.01, 0.0)) and Fire.any_flame_near(get_tree(), w, 0.11, self):
+	if not lit:   # a flame near first: that is a quick question, and nearly always no (Fire._gather)
+		if Fire.any_flame_near(get_tree(), w, 0.11, self) and not Fire.on_water(get_tree(), w + Vector3(0.0, 0.01, 0.0)):
 			set_lit(true)
 		return
 	if Fire.on_water(get_tree(), w + Vector3(0.0, 0.01, 0.0)):
@@ -173,6 +174,7 @@ func tidy() -> void:
 	_hand_prev.clear()
 	if lit:
 		lit = false
+		Fire.changed()
 		if _flame_root != null:
 			_flame_root.visible = false
 		_refresh_room_glow()

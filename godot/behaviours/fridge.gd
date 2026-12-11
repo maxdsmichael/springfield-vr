@@ -23,6 +23,9 @@ var _stock_items: Array[Carried] = []
 var _cabinet_box := AABB()
 var _frame_st: SurfaceTool
 var _doors_open := -1
+# The liner as it looks with the bulb on, never shown. While it lives, Godot keeps the lit liner's shader;
+# with nothing else using that shader, it was thrown away at every shut and built again at every open.
+var _lit_keeper: StandardMaterial3D
 
 
 func setup(prop: Node3D, main: Node) -> void:
@@ -86,6 +89,10 @@ func setup(prop: Node3D, main: Node) -> void:
 	_frame_st = null
 	_stock_fridge(openings[0], all_shelves[0], openings[1], all_shelves[1])
 	_sync_interior_visibility()
+	if _fridge_liner_mat:
+		_lit_keeper = _fridge_liner_mat.duplicate()
+		_lit_keeper.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_lit_keeper.get_rid()   # builds its shader now
 
 
 # House gave `fridge` one solid closed box on HAND_WORLD because its raw game mesh is hollow. Replace that
@@ -162,6 +169,7 @@ func _fit_door_liner(door_node: MeshInstance3D, main_compartment: bool) -> void:
 		gm.position = strip[1]
 		door_node.add_child(gm)
 		app.house.outline(gm)
+		_interior_visuals.append(gm)   # inside the cabinet while the doors are shut: hidden with the shelves
 	var panel := MeshInstance3D.new()
 	var pb := BoxMesh.new()
 	pb.size = Vector3(0.008, y1 - y0 - g_wide * 2.4, z1 - z0 - g_wide * 2.4)
@@ -170,6 +178,7 @@ func _fit_door_liner(door_node: MeshInstance3D, main_compartment: bool) -> void:
 	panel.position = Vector3(x_back + 0.004, (y0 + y1) * 0.5, (z0 + z1) * 0.5)
 	door_node.add_child(panel)
 	app.house.outline(panel)
+	_interior_visuals.append(panel)
 	var bar_shares := [0.22, 0.58] if main_compartment else [0.28]
 	for sh: float in bar_shares:
 		var rail := MeshInstance3D.new()
@@ -180,6 +189,7 @@ func _fit_door_liner(door_node: MeshInstance3D, main_compartment: bool) -> void:
 		rail.position = Vector3(x_back + 0.009, lerpf(y0 + g_wide, y1 - g_wide, sh), (z0 + z1) * 0.5)
 		door_node.add_child(rail)
 		app.house.outline(rail)
+		_interior_visuals.append(rail)
 
 
 # The compartment behind a door: a pale box seen from inside, with solid shelves.

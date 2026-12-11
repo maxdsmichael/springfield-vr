@@ -161,6 +161,8 @@ func douse_at(at: Vector3, radius: float, litres: float) -> bool:
 			flame_roots[i].visible = false
 			Fire.spawn_steam_burst(self, flame_roots[i].global_position, 0.45)
 			any_out = true
+	if any_out:
+		Fire.changed()
 	return any_out
 
 
@@ -168,5 +170,6 @@ func tidy() -> void:
 	for i in flame_roots.size():
 		lit_burners[i] = true
 		flame_roots[i].visible = true
+	Fire.changed()
 	if door:
 		door.set_angle(0.0)
