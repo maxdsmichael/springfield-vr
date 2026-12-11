@@ -23,12 +23,23 @@ func setup(prop: Node3D, main: Node) -> void:
 	_middle = plate.global_transform * plate.mesh.get_aabb().get_center()
 	touch = TouchPoints.new({"switch": _middle}, 0.045)
 	click.stream = load("res://sounds/knob_click.wav")
+	click.process_mode = Node.PROCESS_MODE_ALWAYS   # it still clicks while the switch rests: tidying the house flips it
 	add_child(click)
 	click.global_position = _middle
 	app.house.lit.connect(func(where: Node3D, lights_on: bool):   # a ceiling lamp's chain switched the room: the switch follows
 		if where == room and lights_on != on:
 			on = lights_on
 			_turn_plate())
+	app.house.finished_loading.connect(_rest_with_room, CONNECT_ONE_SHOT)
+
+
+# The switch rests with its room, as the room's buttons do (RoomView, "Rooms that rest"): only a hand
+# in the room can touch it, so it needn't look for fingertips every frame while nobody is there. A
+# thrown thing still flips it (hit), and so does the room's ceiling lamp (house.lit).
+func _rest_with_room() -> void:
+	var workers: Variant = app.house.view._workers.get(String(room.name))
+	if workers is Array:
+		workers.append(self)
 
 
 func _process(_dt: float) -> void:

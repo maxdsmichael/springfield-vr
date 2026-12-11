@@ -221,15 +221,16 @@ func _jaw_span(carried: Carried, gap: Dictionary) -> Vector2:
 	var all_hi := -INF
 	if carried.looks is MeshInstance3D and (carried.looks as MeshInstance3D).mesh != null:
 		var xf := (carried.looks as MeshInstance3D).global_transform
-		var faces := (carried.looks as MeshInstance3D).mesh.get_faces()
+		var faces: PackedVector3Array = xf * (carried.looks as MeshInstance3D).mesh.get_faces()   # into the world in one go
+		var sides := PackedFloat64Array()   # the gap's four sides for one edge, as [p, q] pairs: reused, not made anew each edge
+		sides.resize(8)
 		var n := faces.size()
 		var i := 0
 		while i + 2 < n:
-			var tri := [xf * faces[i], xf * faces[i + 1], xf * faces[i + 2]]
 			i += 3
 			for e in 3:
-				var p0: Vector3 = tri[e]
-				var p1: Vector3 = tri[(e + 1) % 3]
+				var p0: Vector3 = faces[i - 3 + e]
+				var p1: Vector3 = faces[i - 3 + (e + 1) % 3]
 				all_lo = minf(all_lo, p0[along])
 				all_hi = maxf(all_hi, p0[along])
 				var t0 := 0.0
@@ -237,9 +238,17 @@ func _jaw_span(carried: Carried, gap: Dictionary) -> Vector2:
 				var du := p1[u] - p0[u]
 				var dv := p1[v] - p0[v]
 				var ok := true
-				for side in [[-du, p0[u] - u_lo], [du, u_hi - p0[u]], [-dv, p0[v] - v_lo], [dv, v_hi - p0[v]]]:
-					var p_val: float = side[0]
-					var q_val: float = side[1]
+				sides[0] = -du
+				sides[1] = p0[u] - u_lo
+				sides[2] = du
+				sides[3] = u_hi - p0[u]
+				sides[4] = -dv
+				sides[5] = p0[v] - v_lo
+				sides[6] = dv
+				sides[7] = v_hi - p0[v]
+				for k in 4:
+					var p_val: float = sides[2 * k]
+					var q_val: float = sides[2 * k + 1]
 					if absf(p_val) < 1e-8:
 						if q_val < 0.0:
 							ok = false
@@ -266,6 +275,17 @@ func _jaw_span(carried: Carried, gap: Dictionary) -> Vector2:
 	return Vector2(box.position[along], box.end[along])
 
 
+# How far across `along` a thing could be at the most, as _jaw_span measures it: the box round its
+# mesh, or round its body. The handle turns a little each frame, and the jaw is mostly still far from
+# what is between them; this spares measuring every triangle of it each time.
+static func _most_across(carried: Carried, along: int) -> float:
+	var most: float = (carried.body.global_transform * carried.box).size[along]
+	if carried.looks is MeshInstance3D and (carried.looks as MeshInstance3D).mesh != null:
+		var looks := carried.looks as MeshInstance3D
+		most = maxf(most, (looks.global_transform * looks.mesh.get_aabb()).size[along])
+	return most
+
+
 # Winding in to `want` metres: the widest loose thing between the jaws that is wider than that is
 # pushed up against the bench's jaw and held there.
 func _close_on(want: float) -> void:
@@ -282,6 +302,8 @@ func _close_on(want: float) -> void:
 	for found: Dictionary in get_world_3d().direct_space_state.intersect_shape(ask):
 		var carried := found.collider.get_meta("holdable", null) as Carried
 		if carried == null or carried.broken:
+			continue
+		if _most_across(carried, along) <= widest:   # can't be wider than that: no need to measure it closely
 			continue
 		var span := _jaw_span(carried, gap)
 		var wide := minf(span.y - span.x, vice_jaw.offset())

@@ -45,6 +45,7 @@ var _draw_dist := 0.0
 var _last_tick_dist := 0.0
 var _thumb_was := false
 var _fire_cooldown := 0.0
+var _ammo_query: PhysicsShapeQueryParameters3D
 
 
 class PouchGrip extends Holdable:
@@ -326,9 +327,19 @@ func _try_capture_nearby_ammo() -> void:
 		return
 	if loaded_item != null and is_instance_valid(loaded_item.body):
 		return
+	# Physics finds what is near the pouch: quicker than looking through every holdable in the house each
+	# tick. Its ball holds the whole of any thing small enough to load whose middle is in reach.
+	if _ammo_query == null:
+		var ball := SphereShape3D.new()
+		ball.radius = 0.11 + MAX_AMMO_SIZE * sqrt(3.0) * 0.5
+		_ammo_query = PhysicsShapeQueryParameters3D.new()
+		_ammo_query.shape = ball
+		_ammo_query.collision_mask = Layers.ITEMS
+	_ammo_query.transform = Transform3D(Basis.IDENTITY, _pouch_node.global_position)
 	var best: Carried = null
 	var best_d := 0.11
-	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
+	for found: Dictionary in get_world_3d().direct_space_state.intersect_shape(_ammo_query, 128):
+		var h := Holdable.of(found.collider)
 		if h is Carried and h != carried and not (h as Carried).broken:
 			var c := h as Carried
 			if c.holder == carried.holder:
