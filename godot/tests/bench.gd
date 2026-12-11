@@ -21,10 +21,13 @@ var _t := 0.0
 var _wait := WARMUP_S
 var _s := {}               # the step being measured
 var _all := {"frames": 0, "time": 0.0, "drops": 0, "worst": 0.0}
+var _file: FileAccess      # the same lines in bench.log (the Quest's files folder, else user://): the log can drop lines
 
 
 func _ready() -> void:
 	app = get_parent()
+	var dir := Media.QUEST_DIR if DirAccess.dir_exists_absolute(Media.QUEST_DIR) else "user://"
+	_file = FileAccess.open(dir + "bench.log", FileAccess.WRITE)
 	_plan()
 
 
@@ -73,7 +76,7 @@ func _plan() -> void:
 		far.y = b.position.y + EYE
 		far += (far - middle).normalized() * 0.4 * maxf(b.size.x, b.size.z)
 		_steps.append({"name": "yard " + yard, "secs": 4.0, "path": [far, middle]})
-	print("BENCH plan steps=%d rooms=%d" % [_steps.size(), rooms.size()])
+	_say("BENCH plan steps=%d rooms=%d" % [_steps.size(), rooms.size()])
 
 
 func _process(dt: float) -> void:
@@ -113,8 +116,8 @@ func _next() -> void:
 		_steps[_i]["end"].call()
 	_i += 1
 	if _i >= _steps.size():
-		print("BENCH total fps=%.1f worst_ms=%.1f drops=%d" % [_all["frames"] / maxf(_all["time"], 0.001), _all["worst"] * 1000.0, _all["drops"]])
-		print("BENCH done")
+		_say("BENCH total fps=%.1f worst_ms=%.1f drops=%d" % [_all["frames"] / maxf(_all["time"], 0.001), _all["worst"] * 1000.0, _all["drops"]])
+		_say("BENCH done")
 		set_process(false)
 		if "--bench" in OS.get_cmdline_user_args():
 			get_tree().quit()   # a desktop run ends here; on the headset the app stays open
@@ -130,7 +133,7 @@ func _report(s: Dictionary) -> void:
 	_all["time"] += s["time"]
 	_all["drops"] += s["drops"]
 	_all["worst"] = maxf(_all["worst"], s["worst"])
-	print("BENCH %s fps=%.1f avg_ms=%.2f worst_ms=%.1f arrive_ms=%.1f drops=%d cpu_ms=%.1f phys_ms=%.1f gpu_ms=%.1f draws=%d prims=%d" % [
+	_say("BENCH %s fps=%.1f avg_ms=%.2f worst_ms=%.1f arrive_ms=%.1f drops=%d cpu_ms=%.1f phys_ms=%.1f gpu_ms=%.1f draws=%d prims=%d" % [
 		s["name"].replace(" ", "_"), s["frames"] / maxf(s["time"], 0.001), 1000.0 * s["time"] / maxi(s["frames"], 1), s["worst"] * 1000.0,
 		s["arrive"] * 1000.0, s["drops"], s["cpu"], s["phys"], s["gpu"], s["draws"], s["prims"]])
 
@@ -156,6 +159,13 @@ func _place(s: Dictionary) -> void:
 		var pivot := head.global_position
 		origin.global_transform = origin.global_transform.translated(-pivot).rotated(Vector3.UP, fwd.signed_angle_to(want, Vector3.UP)).translated(pivot)
 	origin.global_position += eye - head.global_position
+
+
+func _say(line: String) -> void:
+	print(line)
+	if _file:
+		_file.store_line(line)
+		_file.flush()
 
 
 func _taps(on: bool) -> void:
