@@ -255,6 +255,7 @@ func _ignite_node(nd: Dictionary) -> void:
 	if nd.burning:
 		return
 	nd.burning = true
+	Fire.changed()   # a new flame for Fire.any_flame_near and Fire.douse
 	nd.burn_t = BURN_DURATION + clampf(float(nd.fuel) * 40.0, 0.0, 2.0)
 	nd.spread_cd = 0.055
 	nd.age = 0.0
@@ -292,6 +293,7 @@ func _physics_process(dt: float) -> void:
 			nd.life = clampf(float(nd.burn_t) / 0.85, 0.0, 1.0)
 			if float(nd.burn_t) <= 0.0:
 				nd.life = 0.0
+				Fire.changed()   # burnt out: one flame fewer
 			else:
 				burning_indices.append(i)
 		else:
@@ -304,15 +306,19 @@ func _physics_process(dt: float) -> void:
 
 	# Propagate flame wave seamlessly around corners and through arches:
 	if not burning_indices.is_empty():
+		# What could still catch, found once a tick rather than once for each burning node. Once the
+		# flame has run along the whole trail there is none, and the rest of its burning costs nothing here.
+		var unlit: Array[Dictionary] = []
+		for nd: Dictionary in nodes:
+			if not nd.burning and float(nd.life) > 0.02:
+				unlit.append(nd)
 		var newly_lit: Array[Dictionary] = []
 		for bi in burning_indices:
 			var bnd: Dictionary = nodes[bi]
 			if float(bnd.spread_cd) > 0.0:
 				continue
 			var bp: Vector3 = bnd.pos
-			for nd: Dictionary in nodes:
-				if nd.burning or float(nd.life) <= 0.02:
-					continue
+			for nd: Dictionary in unlit:
 				var np: Vector3 = nd.pos
 				if absf(np.y - bp.y) < 0.12 and np.distance_to(bp) <= SPREAD_DIST:
 					newly_lit.append(nd)
@@ -497,6 +503,7 @@ func _stop_all() -> void:
 	if _crackle != null and _crackle.playing:
 		_crackle.stop()
 	_clear_room_glows()
+	Fire.changed()
 	set_physics_process(false)
 
 
@@ -528,6 +535,7 @@ func douse_at(at: Vector3, radius: float, _litres: float) -> bool:
 		i -= 1
 	if any:
 		_dirty_mesh = true
+		Fire.changed()
 	return any
 
 
