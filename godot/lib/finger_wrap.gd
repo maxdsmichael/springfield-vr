@@ -88,7 +88,10 @@ func _first(finger: String) -> int:
 func _on_thing(touches: Callable, to_world: Transform3D, finger: String, step: int, near: float) -> bool:
 	var skeleton := get_skeleton()
 	_bend(finger, float(step) / STEPS, 1.0)
-	return _joints[finger].any(func(bone: int) -> bool: return touches.call(to_world * skeleton.get_bone_global_pose(bone).origin, near))
+	for bone: int in _joints[finger]:   # a plain loop: a hand taking a thing asks this a few hundred times in one frame
+		if touches.call(to_world * skeleton.get_bone_global_pose(bone).origin, near):
+			return true
+	return false
 
 
 func _pose_of(finger: String) -> Array:   # how its bones are turned now, to put back after trying (_put_back)

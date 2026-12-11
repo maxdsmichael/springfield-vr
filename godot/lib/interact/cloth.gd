@@ -93,6 +93,10 @@ static var _pushers_tree_id := 0
 static var _pusher_pts := PackedVector3Array()
 var _sheet_mid := Vector3.ZERO
 var _sheet_half := 0.0
+var _asleep_mid := Vector3.ZERO   # a loose rag asleep: the middle of its points,
+var _asleep_reach := 0.0          # and how far the furthest of them is from it (far_from)
+var _draw: Callable               # the soft body's own update of its mesh, called only when it may have moved (_draw_if_moved)
+var _drawn_asleep := false        # it was asleep when its mesh was last updated
 
 
 func can_latch() -> bool:
@@ -330,6 +334,7 @@ func _hang() -> void:
 	soft.set_meta("holdable", self)
 	_pattern.get_parent().add_child(soft)
 	soft.global_transform = Transform3D.IDENTITY
+	_take_draw()
 	_pins.clear()
 	var pin_rows: Array = [_flap, _flap + 1] if rag else [0]
 	if _garment:
@@ -358,25 +363,85 @@ func tidy() -> void:
 	_hang()
 
 
-func _pt(i: int) -> Vector3:
-	if _sleeping_loose and i >= 0 and i < _cached_pts.size():
-		return _cached_pts[i]
+# Where its points are now: asked of the physics once a frame (and once a physics step), and shared by
+# everything that measures to the cloth. A loose rag asleep keeps them (_sleep_loose).
+func _points() -> PackedVector3Array:
+	var n := _columns * _total
+	if _sleeping_loose and _cached_pts.size() == n:
+		return _cached_pts
 	var proc_t := Engine.get_process_frames()
 	var phys_t := Engine.get_physics_frames()
-	if _frame_pts_tick != proc_t or _frame_pts_phys != phys_t or _frame_pts.size() != _columns * _total:
+	if _frame_pts_tick != proc_t or _frame_pts_phys != phys_t or _frame_pts.size() != n:
 		_frame_pts_tick = proc_t
 		_frame_pts_phys = phys_t
-		var n := _columns * _total
 		_frame_pts.resize(n)
 		for k in n:
 			_frame_pts[k] = soft.get_point_transform(k)
-	return _frame_pts[i]
+	return _frame_pts
+
+
+func _pt(i: int) -> Vector3:
+	return _points()[i]
 
 
 func reach(point: Vector3) -> float:
-	if not loose and _off_sheet(point) > NEAR:   # cheap first
-		return _off_sheet(point)
+	if not loose:
+		var off := _off_sheet(point)
+		if off > NEAR:   # cheap first
+			return off
 	return point.distance_to(_pt(_nearest(point)))
+
+
+# What reach() gives for each of a hand's reach points, the least of them (Holdable.reach_from), but in
+# one pass over the cloth's points for all the reach points near it, not one pass each: a shower curtain
+# has 600 points. The same nearest point for each, the first of any tied, so the same answer.
+func reach_from(points: Array) -> float:
+	if measure.is_valid() or points.size() > 4:
+		return super(points)
+	var nearest := INF
+	var near := []   # the reach points measured point by point: within NEAR of where it hangs, or all of them for a loose rag
+	for p: Vector3 in points:
+		if not loose:
+			var off := _off_sheet(p)
+			if off > NEAR:
+				nearest = minf(nearest, off)
+				continue
+		near.append(p)
+	if not near.is_empty():
+		var pts := _points()
+		var last := near.size() - 1   # fewer than four: the last stands in for the rest, which changes nothing
+		var a: Vector3 = near[0]
+		var b: Vector3 = near[mini(1, last)]
+		var c: Vector3 = near[mini(2, last)]
+		var e: Vector3 = near[mini(3, last)]
+		var ia := _columns
+		var ib := _columns
+		var ic := _columns
+		var ie := _columns
+		var da := INF
+		var db := INF
+		var dc := INF
+		var de := INF
+		for i in range(0 if rag else _columns, pts.size()):   # as _nearest: a curtain's top edge stays on its rail
+			var q := pts[i]
+			var d := a.distance_squared_to(q)
+			if d < da:
+				da = d
+				ia = i
+			d = b.distance_squared_to(q)
+			if d < db:
+				db = d
+				ib = i
+			d = c.distance_squared_to(q)
+			if d < dc:
+				dc = d
+				ic = i
+			d = e.distance_squared_to(q)
+			if d < de:
+				de = d
+				ie = i
+		nearest = minf(nearest, minf(minf(a.distance_to(pts[ia]), b.distance_to(pts[ib])), minf(c.distance_to(pts[ic]), e.distance_to(pts[ie]))))
+	return nearest
 
 
 # A rag can be carried anywhere; a curtain stays on its rail (Holdable.roams).
@@ -399,19 +464,21 @@ func can_take(_hand: XRController3D) -> bool:   # also out of the other hand
 
 # The Grabber's quick first test (Holdable.far_from). A hanging cloth is measured to the sheet it
 # hangs in while a point is further than NEAR from it, so a ball round that sheet will do. Off its
-# rail, a rag could be anywhere: it is always measured.
+# rail, a rag could be anywhere: moving, it is always measured. Asleep on the floor its points stay
+# where they are, so a ball round them will do (_sleep_loose): five coats lying about cost nothing.
 func far_from(point: Vector3, spread: float) -> bool:
 	if loose:
-		return false
+		return _sleeping_loose and point.distance_to(_asleep_mid) - _asleep_reach - spread > within
 	var middle := _corner + (_across + _down) * 0.5
 	return point.distance_to(middle) - (_across.length() + _down.length()) * 0.5 - spread > maxf(within, NEAR)
 
 
 func _nearest(point: Vector3) -> int:
+	var pts := _points()   # fetched once, not asked for each point
 	var best := _columns
 	var best_distance := INF
-	for i in range(0 if rag else _columns, _columns * _total):   # a curtain's top edge stays on its rail
-		var d := point.distance_squared_to(_pt(i))
+	for i in range(0 if rag else _columns, pts.size()):   # a curtain's top edge stays on its rail
+		var d := point.distance_squared_to(pts[i])
 		if d < best_distance:
 			best_distance = d
 			best = i
@@ -428,6 +495,14 @@ func _sleep_loose() -> void:
 		soft.set_point_pinned(i, true)
 	soft.collision_mask = 0
 	_sleeping_loose = true
+	var box := AABB(_cached_pts[0], Vector3.ZERO)   # a ball round where it lies, for far_from
+	for p: Vector3 in _cached_pts:
+		box = box.expand(p)
+	_asleep_mid = box.get_center()
+	_asleep_reach = 0.0
+	for p: Vector3 in _cached_pts:
+		_asleep_reach = maxf(_asleep_reach, p.distance_to(_asleep_mid))
+	_asleep_reach += 0.001   # and a hair more, for rounding
 
 
 func _wake_loose() -> void:
@@ -656,6 +731,44 @@ func _shove(column: int, to: float) -> void:
 	for behind in range(column - way, _columns - 1 - last - way, -way):
 		if (_rings[behind + way] - _rings[behind]) * way > spread:
 			_rings[behind] = _rings[behind + way] - spread * way
+
+
+# A soft body updates its mesh from the physics every frame, just before drawing, whether it has moved
+# or not: every normal worked out again and every point sent to the graphics. Most cloth hangs asleep
+# almost all the time, in rooms nobody is looking at. So the cloth takes that update over from the
+# engine and does it only while its soft body is awake, and once more as it falls asleep: asleep, its
+# points don't move (anything that moves one wakes it first), so the mesh drawn is the same.
+func _take_draw() -> void:
+	_drawn_asleep = false
+	_draw = Callable()
+	for c: Dictionary in RenderingServer.get_signal_connection_list("frame_pre_draw"):
+		var call: Callable = c.callable
+		if call.get_object() == soft:
+			_draw = call
+			RenderingServer.disconnect("frame_pre_draw", call)
+			break
+	if _draw.is_valid() and not RenderingServer.frame_pre_draw.is_connected(_draw_if_moved):
+		RenderingServer.frame_pre_draw.connect(_draw_if_moved)
+
+
+func _draw_if_moved() -> void:
+	if not is_instance_valid(soft) or not _draw.is_valid():
+		return
+	if RenderingServer.frame_pre_draw.is_connected(_draw):   # the engine hooked it up again itself: leave it to it
+		_draw = Callable()
+		return
+	var asleep: bool = PhysicsServer3D.soft_body_get_state(soft.get_physics_rid(), PhysicsServer3D.BODY_STATE_SLEEPING)
+	if not (asleep and _drawn_asleep):
+		_draw.call()
+	_drawn_asleep = asleep
+
+
+func _exit_tree() -> void:   # the soft body stays behind: hand its mesh back to the engine
+	if RenderingServer.frame_pre_draw.is_connected(_draw_if_moved):
+		RenderingServer.frame_pre_draw.disconnect(_draw_if_moved)
+	if _draw.is_valid() and is_instance_valid(soft) and not RenderingServer.frame_pre_draw.is_connected(_draw):
+		RenderingServer.frame_pre_draw.connect(_draw)
+	_draw = Callable()
 
 
 # How far a point is from the sheet as it hangs.
