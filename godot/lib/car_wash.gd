@@ -15,28 +15,45 @@ const DENSITY := 34.0       # ~2.9 cm wash resolution across body panels and win
 const COLUMNS := 8
 const UPLOAD_INTERVAL := 1.0 / 22.0
 const COMPLETE_SHARE := 0.955
+const PAINT_STEP := 0.04   # seconds of spray on one spot painted as one brush (see Stroke)
 
 class Coat:
 	var mesh: MeshInstance3D
 	var rest: Transform3D
 	var lower: Vector3
 	var cells: Vector3i
-	var image: Image
+	var size: Vector2i                 # the mask's picture: slices side by side, COLUMNS to a row
+	var bytes: PackedByteArray         # that picture's RG8 data, painted here and copied to the texture to upload
 	var texture: ImageTexture
 	var materials: Array[ShaderMaterial] = []
 	var surface_mask: PackedByteArray
+	var shell: PackedInt32Array        # every cell the paint shader can read, by flat_index, in order
 	var surface_total := 0
 	var cleaned_count := 0
 	var completed := false
 	var gleam := 0.0
-	var dirty := false
+	var dirty := false                 # changed since the last upload
+	var washed := false                # changed since it was set up or reset
 	var has_wet := false
 
-	func pixel(x: int, y: int, z: int) -> Vector2i:
-		return Vector2i((y % COLUMNS) * cells.x + x, floori(float(y) / COLUMNS) * cells.z + z)
+	# Where cell (x, y, z) starts in `bytes`: two bytes a cell, R then G.
+	func byte_at(x: int, y: int, z: int) -> int:
+		return 2 * ((floori(float(y) / COLUMNS) * cells.z + z) * size.x + (y % COLUMNS) * cells.x + x)
 
 	func flat_index(x: int, y: int, z: int) -> int:
 		return (y * cells.z + z) * cells.x + x
+
+# Spray not painted yet. A jet held on a spot lands within a cell of where it did the tick before, so
+# those ticks are added up and painted as one brush every PAINT_STEP: the same grime comes off, and
+# the mask is only uploaded 22 times a second anyway. A jet swept faster is painted every tick.
+class Stroke:
+	var coat: Coat
+	var centre: Vector3                # in the coat's cells, the fan's shift included
+	var flow: float
+	var fwd_axis: Vector2
+	var fwd_stretch: float
+	var dt: float                      # seconds of spray held, not painted yet
+	var tick: int                      # the physics tick it was last sprayed on
 
 var _car: MeshInstance3D
 var _car_bounds := AABB()
@@ -44,6 +61,9 @@ var _coats := {}
 var _bodies := {}
 var _pending: Array[Coat] = []
 var _until_upload := 0.0
+var _masks_task := -1   # the WorkerThreadPool task building the coats' masks, until it is waited for
+var _stroke: Stroke     # the spot being sprayed
+var _rate := 0.0        # what the last brush painted stripped, as spray() answers
 var panels_completed := 0
 var total_panels := 0
 var all_clean := false
@@ -54,6 +74,7 @@ func setup(car: MeshInstance3D, panels: Array) -> void:
 	_car = car
 	if car != null and car.mesh != null:
 		_car_bounds = car.mesh.get_aabb()
+	var jobs := []
 	for mesh: MeshInstance3D in panels:
 		if mesh == null or mesh.mesh == null or _coats.has(mesh):
 			continue
@@ -65,13 +86,33 @@ func setup(car: MeshInstance3D, panels: Array) -> void:
 		var bounds: AABB = local_box.grow(0.06)
 		coat.lower = bounds.position
 		coat.cells = Vector3i((bounds.size * DENSITY).ceil()) + Vector3i.ONE
-		coat.image = Image.create_empty(coat.cells.x * COLUMNS, coat.cells.z * ceili(float(coat.cells.y) / COLUMNS), false, Image.FORMAT_RG8)
-		coat.image.fill(Color(1.0, 0.0, 0.0, 1.0))
-		coat.texture = ImageTexture.create_from_image(coat.image)
-		_build_surface_mask(coat)
+		coat.size = Vector2i(coat.cells.x * COLUMNS, coat.cells.z * ceili(float(coat.cells.y) / COLUMNS))
+		_fill(coat, Color(1.0, 0.0, 0.0, 1.0))
+		coat.texture = ImageTexture.create_from_image(_picture(coat))
+		jobs.append([coat, mesh.mesh.get_faces()])   # a mesh is read here, on the main thread
 		_coats[mesh] = coat
 		apply_panel_materials(mesh)
 	total_panels = _coats.size()
+	# Finding the cells each panel covers is a lot of GDScript and needs nothing but the coats' own
+	# arrays, so it runs on a worker thread beside the rest of the house's loading. Whatever reads or
+	# paints a mask waits for it first (_masks_ready); nobody can reach the car before it is done.
+	_masks_task = WorkerThreadPool.add_task(_build_masks.bind(jobs), false, "car wash masks")
+	set_process(true)
+
+
+static func _build_masks(jobs: Array) -> void:
+	for job: Array in jobs:
+		_build_surface_mask(job[0], job[1])
+
+
+func _masks_ready() -> void:
+	if _masks_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_masks_task)
+		_masks_task = -1
+
+
+func _exit_tree() -> void:
+	_masks_ready()
 
 
 func apply_panel_materials(mesh: MeshInstance3D) -> void:
@@ -113,12 +154,20 @@ func apply_panel_materials(mesh: MeshInstance3D) -> void:
 		coat.materials.append(paint)
 
 
-func _build_surface_mask(coat: Coat) -> void:
+static func _build_surface_mask(coat: Coat, faces: PackedVector3Array) -> void:
 	var total_voxels := coat.cells.x * coat.cells.y * coat.cells.z
 	coat.surface_mask.resize(total_voxels)
 	coat.surface_mask.fill(0)
 	coat.surface_total = 0
-	var faces := coat.mesh.mesh.get_faces()
+	# The shell is what spray() paints: every cell the paint shader can read, and no others. The shader
+	# blends two slices, and four cells across each, round each point of a panel, so it reads cells up
+	# to one away from the cell nearest a sample point (samples lie under a cell apart). Painting the
+	# cells deep inside the car or out in the air showed nothing, and was most of the work.
+	var near := PackedByteArray()   # 2: a cell nearest a sample point; 1: a cell round one
+	near.resize(total_voxels)
+	near.fill(0)
+	var centres := PackedInt32Array()
+	var at_edge := false            # a sample in the grid's outermost cells (bounds are grown, so never)
 	var n := faces.size()
 	var max_idx := coat.cells - Vector3i.ONE
 	var i := 0
@@ -127,9 +176,13 @@ func _build_surface_mask(coat: Coat) -> void:
 		var b := (coat.rest * faces[i + 1] - coat.lower) * DENSITY
 		var c := (coat.rest * faces[i + 2] - coat.lower) * DENSITY
 		i += 3
+		var lowest := a.min(b).min(c)
+		var highest := a.max(b).max(c)
+		at_edge = at_edge or lowest.x < 0.5 or lowest.y < 0.5 or lowest.z < 0.5 or highest.x > max_idx.x - 0.5 or highest.y > max_idx.y - 0.5 or highest.z > max_idx.z - 0.5
 		# Subdivide large hood, roof and windshield triangles densely so every surface voxel is tracked:
 		var max_edge := maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a)))
-		var divs := clampi(ceili(max_edge / 0.85), 1, 28)
+		var needed := ceili(max_edge / 0.85)
+		var divs := clampi(needed, 1, 28)
 		for iu in range(divs + 1):
 			var fu := float(iu) / float(divs)
 			for iv in range(divs + 1 - iu):
@@ -141,6 +194,45 @@ func _build_surface_mask(coat: Coat) -> void:
 				if coat.surface_mask[idx] == 0:
 					coat.surface_mask[idx] = 1
 					coat.surface_total += 1
+				if near[idx] == 0:
+					near[idx] = 2
+					centres.append(idx)
+		# The count above samples a big panel more thinly than a cell, which is fine for counting but
+		# would leave holes in the shell: sample those panels again, finely, for the shell alone.
+		if needed > divs:
+			for iu in range(needed + 1):
+				var fu := float(iu) / float(needed)
+				for iv in range(needed + 1 - iu):
+					var fv := float(iv) / float(needed)
+					var s := a * maxf(0.0, 1.0 - fu - fv) + b * fu + c * fv
+					var p := Vector3i(s.round()).clamp(Vector3i.ZERO, max_idx)
+					var idx := coat.flat_index(p.x, p.y, p.z)
+					if near[idx] == 0:
+						near[idx] = 2
+						centres.append(idx)
+	var shell := centres.duplicate()
+	var round_one := PackedInt32Array()   # from a cell to the 26 round it, in flat_index steps
+	for dy in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			for dx in [-1, 0, 1]:
+				round_one.append((dy * coat.cells.z + dz) * coat.cells.x + dx)
+	for centre in centres:
+		if at_edge:   # past the grid's edge a step would wrap round to its far side: step with care
+			var p := Vector3i(centre % coat.cells.x, floori(float(centre) / (coat.cells.x * coat.cells.z)), floori(float(centre) / coat.cells.x) % coat.cells.z)
+			for step in 27:
+				var q := (p + Vector3i(step % 3, floori(step / 9.0), floori(step / 3.0) % 3) - Vector3i.ONE).clamp(Vector3i.ZERO, max_idx)
+				var j := coat.flat_index(q.x, q.y, q.z)
+				if near[j] == 0:
+					near[j] = 1
+					shell.append(j)
+			continue
+		for step in round_one:
+			var j := centre + step
+			if near[j] == 0:
+				near[j] = 1
+				shell.append(j)
+	shell.sort()
+	coat.shell = shell
 
 
 # Projects an exterior wash hit on curved/sunken bodywork (such as the hood valley between raised fenders,
@@ -185,14 +277,37 @@ func _grid_point(coat: Coat, world_point: Vector3) -> Vector3:
 
 # Fraction of the original coat left at this point, including partially washed brush edges.
 func remaining_at(body: CollisionObject3D, world_point: Vector3) -> float:
+	_masks_ready()
+	if _stroke != null:
+		_paint(_stroke)
 	var coat: Coat = _bodies.get(body)
 	if coat == null:
 		return 1.0
 	var p := Vector3i(_grid_point(coat, world_point).round()).clamp(Vector3i.ZERO, coat.cells - Vector3i.ONE)
-	return coat.image.get_pixelv(coat.pixel(p.x, p.y, p.z)).r
+	# Only the shell is painted. A point off it (inside a door, say) reads the nearest shell cell
+	# within three, as the brush, which reaches further than that, painted both alike.
+	var nearest := p
+	if not _in_shell(coat, coat.flat_index(p.x, p.y, p.z)):
+		var best := INF
+		for z in range(maxi(p.z - 3, 0), mini(p.z + 4, coat.cells.z)):
+			for y in range(maxi(p.y - 3, 0), mini(p.y + 4, coat.cells.y)):
+				for x in range(maxi(p.x - 3, 0), mini(p.x + 4, coat.cells.x)):
+					var gap := Vector3(x - p.x, y - p.y, z - p.z).length_squared()
+					if gap < best and _in_shell(coat, coat.flat_index(x, y, z)):
+						best = gap
+						nearest = Vector3i(x, y, z)
+	return coat.bytes[coat.byte_at(nearest.x, nearest.y, nearest.z)] / 255.0
+
+
+func _in_shell(coat: Coat, flat: int) -> bool:
+	var k := coat.shell.bsearch(flat)
+	return k < coat.shell.size() and coat.shell[k] == flat
 
 
 func clean_progress() -> float:
+	_masks_ready()
+	if _stroke != null:
+		_paint(_stroke)
 	var surf := 0
 	var clean := 0
 	for coat: Coat in _coats.values():
@@ -205,12 +320,14 @@ func clean_progress() -> float:
 # dirt removed [0..1] this step so runoff water carries visible brown mud down to the garage floor drain!
 # On top-facing panels like the hood and roof, grazing spray fans forward along `jet_dir` so raised
 # fender ridges never shadow the sunken hood valley when spraying from waist/chest height beside the car!
+# A jet held on one spot is painted a few ticks at a time (see Stroke); the answer while it is held
+# is what that spot gave last time it was painted.
 func spray(body: CollisionObject3D, world_point: Vector3, normal: Vector3, flow: float, dt: float, jet_dir := Vector3.ZERO) -> float:
+	_masks_ready()
 	var coat: Coat = _bodies.get(body)
 	if coat == null or flow <= 0.0 or dt <= 0.0:
 		return 0.0
 	var pressure := clampf(flow / 1.85, 0.0, 1.0)
-	var radius := lerpf(0.145, 0.245, pressure) * DENSITY
 	var centre := _grid_point(coat, world_point)
 	var fwd_axis := Vector2.ZERO
 	var fwd_stretch := 1.0
@@ -224,6 +341,46 @@ func spray(body: CollisionObject3D, world_point: Vector3, normal: Vector3, flow:
 			var shift := lerpf(0.06, 0.17, pressure) * grazing * DENSITY
 			centre += Vector3(fwd_axis.x * shift, -0.015 * DENSITY, fwd_axis.y * shift)
 			fwd_stretch = 1.0 + 0.85 * grazing
+	var tick := Engine.get_physics_frames()
+	var held := _stroke
+	var same_spot := held != null and held.coat == coat and held.tick >= tick - 1 \
+			and held.centre.distance_to(centre) < 1.0 and absf(held.flow - flow) < 0.02 \
+			and held.fwd_axis.distance_to(fwd_axis) < 0.05 and absf(held.fwd_stretch - fwd_stretch) < 0.03
+	if same_spot:
+		held.centre = held.centre.lerp(centre, dt / (held.dt + dt))
+		held.dt += dt
+		held.tick = tick
+		if held.dt >= PAINT_STEP:
+			_paint(held)
+	else:
+		if held != null:
+			_paint(held)
+		held = Stroke.new()
+		held.coat = coat
+		held.centre = centre
+		held.flow = flow
+		held.fwd_axis = fwd_axis
+		held.fwd_stretch = fwd_stretch
+		held.dt = dt
+		held.tick = tick
+		_stroke = held
+		_paint(held)   # a new spot is painted at once, so the answer is its own
+	set_process(true)   # what is held is painted once the spray moves on or stops
+	return _rate
+
+
+func _paint(stroke: Stroke) -> void:
+	if stroke.dt <= 0.0:
+		return
+	var coat := stroke.coat
+	var centre := stroke.centre
+	var flow := stroke.flow
+	var dt := stroke.dt
+	var fwd_axis := stroke.fwd_axis
+	var fwd_stretch := stroke.fwd_stretch
+	stroke.dt = 0.0
+	var pressure := clampf(flow / 1.85, 0.0, 1.0)
+	var radius := lerpf(0.145, 0.245, pressure) * DENSITY
 	var reach_xz := radius * fwd_stretch
 	var r2 := radius * radius
 	var ry := radius * 1.45
@@ -231,18 +388,56 @@ func spray(body: CollisionObject3D, world_point: Vector3, normal: Vector3, flow:
 	var high := Vector3i((centre + Vector3(reach_xz, ry, reach_xz)).floor()).min(coat.cells - Vector3i.ONE)
 	# High spigot opening + trigger squeeze surges stripping power like a real pressure washer:
 	var strength := minf(dt, 0.08) * flow * lerpf(3.8, 6.4, pressure)
+	var strip := strength * 255.0   # the same, in the mask's bytes
 	var changed := false
-	var stripped_dirt := 0.0
+	var stripped := 0               # bytes of grime off the panel's own cells,
+	var stripped_beside := 0        # and off the cells round them, which count for less
 	var sx := coat.cells.x
 	var sz := coat.cells.z
+	var bytes := coat.bytes         # the coat's own arrays, not copies: what is written here stays
+	var mask := coat.surface_mask
+	var shell := coat.shell
+	var shell_size := shell.size()
+	# Each row of cells along x crosses the brush between two points; with the fan stretched, solve
+	# a*dx^2 + 2*b*dx + c = 0 for them. Only the shell's cells between them are visited.
+	var stretched := fwd_stretch > 1.01
+	var squash := 1.0 - 1.0 / (fwd_stretch * fwd_stretch)
+	var a := 1.0 - squash * fwd_axis.x * fwd_axis.x
 	for y in range(low.y, high.y + 1):
 		var dy := (float(y) - centre.y) * 0.68
-		var yz_base := y * sz
+		if dy * dy >= r2:
+			continue
+		var slice_at := 2 * (floori(float(y) / COLUMNS) * sz * coat.size.x + (y % COLUMNS) * sx)
 		for z in range(low.z, high.z + 1):
 			var dz := float(z) - centre.z
-			var row := coat.pixel(0, y, z)
-			var flat_row := (yz_base + z) * sx
-			for x in range(low.x, high.x + 1):
+			var mid := centre.x
+			var half := 0.0
+			if stretched:
+				var b := -squash * fwd_axis.x * fwd_axis.y * dz
+				var c := dz * dz * (1.0 - squash * fwd_axis.y * fwd_axis.y) + dy * dy - r2
+				var disc := b * b - a * c
+				if disc < 0.0:
+					continue
+				mid -= b / a
+				half = sqrt(disc) / a
+			else:
+				var room := r2 - dy * dy - dz * dz
+				if room < 0.0:
+					continue
+				half = sqrt(room)
+			var x_from := maxi(low.x, ceili(mid - half - 0.01))   # a hair wide: the test below decides
+			var x_to := mini(high.x, floori(mid + half + 0.01))
+			if x_from > x_to:
+				continue
+			var flat_row := (y * sz + z) * sx
+			var row_at := slice_at + 2 * z * coat.size.x
+			var k := shell.bsearch(flat_row + x_from)
+			while k < shell_size:
+				var f_idx := shell[k]
+				k += 1
+				var x := f_idx - flat_row
+				if x > x_to:
+					break
 				var dx := float(x) - centre.x
 				var eff_dx := dx
 				var eff_dz := dz
@@ -259,44 +454,46 @@ func spray(body: CollisionObject3D, world_point: Vector3, normal: Vector3, flow:
 				var norm_d := sqrt(d2 / r2)
 				# Flat pressurized core (< 0.56) strips crisply; outer fan mists and softens:
 				var weight := 1.0 if norm_d < 0.56 else ((1.0 - (norm_d - 0.56) / 0.44) * 0.72)
-				var at := row + Vector2i(x, 0)
-				var px := coat.image.get_pixelv(at)
-				var dirt := px.r
-				var wet := px.g
-				var next_dirt := roundf(maxf(0.0, dirt - strength * weight) * 255.0) / 255.0
-				var next_wet := roundf(maxf(wet, clampf((1.08 - norm_d) * 1.25, 0.0, 1.0)) * 255.0) / 255.0
-				if next_dirt < dirt - 0.001 or next_wet > wet + 0.01:
-					coat.image.set_pixelv(at, Color(next_dirt, next_wet, 0.0, 1.0))
+				# In bytes (0-255), as the mask stores them: the same rounding the picture's own pixels had.
+				var at := row_at + 2 * x
+				var dirt := bytes[at]
+				var wet := bytes[at + 1]
+				var next_dirt := roundi(maxf(0.0, dirt - strip * weight))
+				var next_wet := maxi(wet, roundi(clampf((1.08 - norm_d) * 1.25, 0.0, 1.0) * 255.0))
+				if next_dirt < dirt or next_wet > wet + 2:   # a wet change under 0.01 isn't written
+					bytes[at] = next_dirt
+					bytes[at + 1] = next_wet
 					changed = true
-					if next_wet > 0.02:
+					if next_wet > 5:
 						coat.has_wet = true
-					var f_idx := flat_row + x
-					var mask_state := coat.surface_mask[f_idx]
+					var mask_state := mask[f_idx]
 					if mask_state != 0:
-						stripped_dirt += maxf(0.0, dirt - next_dirt)
-						if mask_state == 1 and next_dirt <= 0.08:
-							coat.surface_mask[f_idx] = 2
+						stripped += dirt - next_dirt
+						if mask_state == 1 and next_dirt <= 20:   # 0.08
+							mask[f_idx] = 2
 							coat.cleaned_count += 1
 					else:
-						stripped_dirt += maxf(0.0, dirt - next_dirt) * 0.15
+						stripped_beside += dirt - next_dirt
+	var stripped_dirt := (stripped + stripped_beside * 0.15) / 255.0
 
 	if not coat.completed and coat.surface_total >= 16 and coat.cleaned_count >= int(float(coat.surface_total) * COMPLETE_SHARE):
 		_complete_coat(coat)
 		changed = true
 
 	if changed:
+		coat.washed = true
 		if not coat.dirty:
 			coat.dirty = true
 			_pending.append(coat)
 		set_process(true)
 
-	return clampf(stripped_dirt / maxf(dt * 75.0, 0.02), 0.0, 1.0)
+	_rate = clampf(stripped_dirt / maxf(dt * 75.0, 0.02), 0.0, 1.0)
 
 
 func _complete_coat(coat: Coat) -> void:
 	coat.completed = true
 	coat.cleaned_count = coat.surface_total
-	coat.image.fill(Color(0.0, 0.9, 0.0, 1.0))
+	_fill(coat, Color(0.0, 0.9, 0.0, 1.0))
 	coat.has_wet = true
 	coat.gleam = 1.0
 	for m in coat.materials:
@@ -310,27 +507,50 @@ func _complete_coat(coat: Coat) -> void:
 
 
 func reset() -> void:
+	_masks_ready()
 	panels_completed = 0
 	all_clean = false
 	_pending.clear()
+	_stroke = null
+	_rate = 0.0
 	for coat: Coat in _coats.values():
+		if not coat.washed:   # still as it was set up: tidying it again would only upload the same mask
+			continue
+		coat.washed = false
 		coat.completed = false
 		coat.cleaned_count = 0
 		coat.gleam = 0.0
 		coat.dirty = false
 		coat.has_wet = false
-		for i in coat.surface_mask.size():
+		for i in coat.shell:   # every cell of the panel itself is in the shell
 			if coat.surface_mask[i] == 2:
 				coat.surface_mask[i] = 1
-		coat.image.fill(Color(1.0, 0.0, 0.0, 1.0))
-		coat.texture.update(coat.image)
+		_fill(coat, Color(1.0, 0.0, 0.0, 1.0))
+		coat.texture.update(_picture(coat))
 		for m in coat.materials:
 			m.set_shader_parameter("gleam", 0.0)
 	set_process(false)
 
 
+# The whole mask one colour: Image.fill does it natively, and the data is kept.
+func _fill(coat: Coat, colour: Color) -> void:
+	var picture := Image.create_empty(coat.size.x, coat.size.y, false, Image.FORMAT_RG8)
+	picture.fill(colour)
+	coat.bytes = picture.get_data()
+
+
+# The mask as a picture to upload. It shares the bytes rather than copying them; a picture made for
+# each upload and let go means painting after it doesn't have to copy them either.
+func _picture(coat: Coat) -> Image:
+	return Image.create_from_data(coat.size.x, coat.size.y, false, Image.FORMAT_RG8, coat.bytes)
+
+
 func _process(dt: float) -> void:
 	var keep_awake := false
+	if _masks_task >= 0:
+		keep_awake = not WorkerThreadPool.is_task_completed(_masks_task)
+		if not keep_awake:
+			_masks_ready()   # done: this only frees the task
 	for coat: Coat in _coats.values():
 		if coat.gleam > 0.0:
 			coat.gleam = maxf(0.0, coat.gleam - dt * 1.65)
@@ -339,10 +559,16 @@ func _process(dt: float) -> void:
 			if coat.gleam > 0.001:
 				keep_awake = true
 
+	if _stroke != null:
+		keep_awake = true
+		if _stroke.tick < Engine.get_physics_frames() - 1:   # the jet moved off the car or stopped
+			_paint(_stroke)
+			_stroke = null
+
 	_until_upload -= dt
 	if _until_upload <= 0.0 and not _pending.is_empty():
 		for coat: Coat in _pending:
-			coat.texture.update(coat.image)
+			coat.texture.update(_picture(coat))
 			coat.dirty = false
 		_pending.clear()
 		_until_upload = UPLOAD_INTERVAL

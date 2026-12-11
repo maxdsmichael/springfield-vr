@@ -862,11 +862,17 @@ func _spray(flow: float, hand: XRController3D) -> void:
 	for c: XRController3D in (app.player.hands if app.player else []):
 		if c == hand:
 			continue
+		# Water.hand_skin_hit_3d finds nothing beyond 30 cm of the hand: skip those points here, which
+		# is most of the stream, rather than asking for each.
+		var seen := Hands.collision_hand(c)
+		var palm: Vector3 = (seen if seen != null else c).global_position
 		for i in JET_POINTS:
 			var s := flight * i / (JET_POINTS - 1)
 			if s <= 0.05:
 				continue
 			var jet_pt := muzzle + v0 * s + fall * s * s
+			if palm.distance_squared_to(jet_pt) > 0.30 * 0.30:
+				continue
 			var h_hit := Water.hand_skin_hit_3d(c, jet_pt, 0.009)
 			if not h_hit.is_empty():
 				struck = null
@@ -911,20 +917,30 @@ static func tube(mesh: ArrayMesh, points: PackedVector3Array, r0: float, r1: flo
 	var n := points.size()
 	if n < 2:
 		return
+	# Filled in place: the hose is redrawn most ticks while it is carried, and growing three arrays
+	# a vertex at a time was most of that.
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
+	verts.resize(n * sides)
+	normals.resize(n * sides)
+	uvs.resize(n * sides)
+	if not banded:
+		uvs.fill(uv)
 	if not _tube_ring.has(sides):
 		var directions := PackedVector2Array()
 		for k in sides:
 			directions.append(Vector2.from_angle(TAU * k / sides))
 		_tube_ring[sides] = directions
 	var ring: PackedVector2Array = _tube_ring[sides]
-	var key := Vector2i(n, sides)
-	if not _tube_indices.has(key):
-		var idx := PackedInt32Array()
-		idx.resize((n - 1) * sides * 6)
-		for i in n - 1:
+	# One list of triangles for the longest tube of this many sides so far: a shorter tube's is the
+	# start of it. (A list for each length was made, and kept, every time the hose paid out a little.)
+	var count := (n - 1) * sides * 6
+	var idx: PackedInt32Array = _tube_indices.get(sides, PackedInt32Array())
+	if idx.size() < count:
+		var rings := maxi(n, 2 * floori(idx.size() / (sides * 6.0)) + 1)   # room to grow, so it is seldom made again
+		idx.resize((rings - 1) * sides * 6)
+		for i in rings - 1:
 			for k in sides:
 				var a := i * sides + k
 				var b := i * sides + (k + 1) % sides
@@ -935,7 +951,7 @@ static func tube(mesh: ArrayMesh, points: PackedVector3Array, r0: float, r1: flo
 				idx[start + 3] = b
 				idx[start + 4] = a + sides
 				idx[start + 5] = b + sides
-		_tube_indices[key] = idx
+		_tube_indices[sides] = idx
 	var along := (points[1] - points[0]).normalized()
 	var out := along.cross(Vector3.UP)
 	out = (out if out.length() > 0.01 else along.cross(Vector3.RIGHT)).normalized()
@@ -948,17 +964,20 @@ static func tube(mesh: ArrayMesh, points: PackedVector3Array, r0: float, r1: flo
 		out = (out - t * out.dot(t)).normalized()
 		var r := lerpf(r0, r1, float(i) / (n - 1))
 		var across := t.cross(out)
+		var at := points[i]
 		for k in sides:
 			var normal := out * ring[k].x + across * ring[k].y
-			verts.append(points[i] + normal * r)
-			normals.append(normal)
-			uvs.append(Vector2(float(k) / sides, float(i) / (n - 1)) if banded else uv)
+			var j := i * sides + k
+			verts[j] = at + normal * r
+			normals[j] = normal
+			if banded:
+				uvs[j] = Vector2(float(k) / sides, float(i) / (n - 1))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_INDEX] = _tube_indices[key]
+	arrays[Mesh.ARRAY_INDEX] = idx if idx.size() == count else idx.slice(0, count)
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
 

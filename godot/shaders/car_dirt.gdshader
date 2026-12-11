@@ -51,10 +51,10 @@ void fragment() {
 	float mud_density = clamp(0.18 + marks.r * 0.34 + fine.g * 0.16 + low * (0.20 + 0.28 * arch)
 		+ marks.g * (0.22 + low * 0.18) + marks.b * n.x * 0.20, 0.0, 0.96);
 
-	vec4 paint = texture(base_picture, UV) * base_color;
-	if (paint.a < 0.5) {
-		discard;
-	}
+	// No cut-out here: see-through and cut-out surfaces get car_glass_dirt (car_wash.gd), and the
+	// opaque materials this replaces drew every pixel whatever its alpha. A discard would also stop
+	// the GPU skipping hidden pixels early over the whole car.
+	vec3 paint = texture(base_picture, UV).rgb * base_color.rgb;
 
 	// Crisp PowerWash stripping threshold so partial brush edges read as sharp clean vs. caked mud:
 	float caked = smoothstep(0.04, 0.62, residual) * mud_density;
@@ -63,7 +63,7 @@ void fragment() {
 	vec3 soil = mix(dry_soil, wet_soil, wet * 0.75);
 
 	// Clean paint gleams slightly brighter while freshly wet, plus a brief white cel flash on panel completion:
-	vec3 clean_paint = mix(paint.rgb, min(paint.rgb * 1.10 + vec3(0.05, 0.06, 0.08), vec3(1.0)), wet * (1.0 - smoothstep(0.0, 0.25, residual)) * 0.65);
+	vec3 clean_paint = mix(paint, min(paint * 1.10 + vec3(0.05, 0.06, 0.08), vec3(1.0)), wet * (1.0 - smoothstep(0.0, 0.25, residual)) * 0.65);
 	vec3 surface_col = mix(clean_paint, soil, caked);
 
 	// Frothy white cel suds bead right along the active pressurized wash frontier:
