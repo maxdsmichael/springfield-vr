@@ -208,38 +208,47 @@ def build_hall_side_table():
 
 
 def build_toilet_bowl():
-    """Watertight hollow oval porcelain toilet bowl shell (0.37 x 0.47 x 0.22) with concave inner basin."""
+    """A toilet's porcelain body in one piece (0.37 x 0.47 x 0.39): the oval bowl, its hollow basin, and the
+    base under it down to the floor. The front is -Y. The tank and the neck under it are the spec's boxes."""
     reset_scene()
     porcelain = hex_mat("porcelain", "#F4F1E6")
     bm = bmesh.new()
     segs = 28
-    # Closed cross-section loop revolved around Z (0..0.22), centered slightly forward (-0.012 Y) inside the cavity:
-    # Outer profile (bottom foot -> flared rim) + rolled top rim + concave inner bowl -> deep siphon well!
+    # Closed cross-section loop revolved around Z, the basin slightly forward (-Y) of the rim's middle:
+    # the base's foot on the floor, in at the waist, out to the rim, then down the basin to its well.
+    # A bowl on a separate pedestal read as two pots, one standing on the other.
     profile = [
         # (rx, ry, y_off, z) — from outer bottom center up outer wall, across rim, down inner bowl to inner bottom center
         (0.000, 0.000,  0.000, 0.000),
-        (0.098, 0.128,  0.000, 0.000),
-        (0.132, 0.172,  0.000, 0.045),
-        (0.162, 0.210,  0.000, 0.110),
-        (0.179, 0.229,  0.000, 0.175),
-        (0.185, 0.235,  0.000, 0.212),
-        (0.181, 0.231,  0.000, 0.220),
-        (0.148, 0.190, -0.010, 0.220),
-        (0.140, 0.180, -0.012, 0.185),
-        (0.116, 0.150, -0.014, 0.130),
-        (0.102, 0.132, -0.015, 0.095),
-        (0.072, 0.092, -0.015, 0.045),
-        (0.038, 0.046, -0.015, 0.012),
-        (0.000, 0.000, -0.015, 0.008),
+        (0.112, 0.150,  0.000, 0.000),
+        (0.112, 0.150,  0.000, 0.012),
+        (0.100, 0.134,  0.000, 0.035),
+        (0.098, 0.130,  0.000, 0.120),
+        (0.108, 0.142,  0.000, 0.170),
+        (0.135, 0.175,  0.000, 0.215),
+        (0.162, 0.210,  0.000, 0.280),
+        (0.179, 0.229,  0.000, 0.345),
+        (0.185, 0.235,  0.000, 0.382),
+        (0.181, 0.231,  0.000, 0.390),
+        (0.148, 0.190, -0.010, 0.390),
+        (0.140, 0.180, -0.012, 0.355),
+        (0.116, 0.150, -0.014, 0.300),
+        (0.102, 0.132, -0.015, 0.265),
+        (0.072, 0.092, -0.015, 0.215),
+        (0.038, 0.046, -0.015, 0.182),
+        (0.000, 0.000, -0.015, 0.178),
     ]
+    BACK = 0.195   # below the bowl's widest part, the back (+Y) of the outer wall reaches this far: to the neck under the tank
     bot_outer = bm.verts.new((0.0, profile[0][2], profile[0][3]))
     bot_inner = bm.verts.new((0.0, profile[-1][2], profile[-1][3]))
     rings = []
-    for rx, ry, y_off, z in profile[1:-1]:
+    for n, (rx, ry, y_off, z) in enumerate(profile[1:-1]):
+        outer = n < 10
+        back = ry + (max(ry, BACK) - ry) * min(max((0.27 - z) / 0.08, 0.0), 1.0) if outer else ry
         ring = []
         for i in range(segs):
             a = 2.0 * math.pi * i / segs
-            ring.append(bm.verts.new((math.cos(a) * rx, math.sin(a) * ry + y_off, z)))
+            ring.append(bm.verts.new((math.cos(a) * rx, math.sin(a) * (back if math.sin(a) > 0 else ry) + y_off, z)))
         rings.append(ring)
     for i in range(segs):
         j = (i + 1) % segs

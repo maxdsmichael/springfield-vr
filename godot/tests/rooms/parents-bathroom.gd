@@ -5,6 +5,7 @@
 extends RefCounted
 
 const ROOM := "parents-bathroom"
+const ToiletShape := preload("res://tests/toilet_shape.gd")
 
 var heard: Array[String] = []   # the sounds played, by name, newest last (a sound's second or third take counts as it)
 var _listen: Callable
@@ -85,6 +86,7 @@ func _toilet(t: Node) -> void:
 	t.check("the toilet has a lid and a seat on hinges, and the toilet behaviour", toilet != null and lid != null and seat != null)
 	if toilet == null or lid == null or seat == null:
 		return
+	await ToiletShape.check(t, toilet, ROOM)
 	t.check("with the lid down, a hand can't get at the seat", not seat.takeable(t.left))
 	var lid_front := _front_of(lid)
 	await t._go(t.left, lid_front + Vector3(-0.2, 0.3, 0))

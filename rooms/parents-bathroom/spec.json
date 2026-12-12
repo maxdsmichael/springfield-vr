@@ -74,23 +74,20 @@
       "tag": "opens",
       "behaviour": "toilet",
       "colour": "#F4F1E6",
-      "note": "The half bath's toilet (rooms/half-bath/sheet.md), turned to face west with its tank on the east wall: the bowl is the game's nappy pail, the rest drawn from sizes. Behaviour toilet, as the half bath's.",
-      "source": {"game": [[[7.25, -1.55, 3.85], [7.85, -0.95, 4.42]]]},
-      "fit": {"x": 0.37, "y": 0.47, "z": 0.22},
+      "note": "The half bath's toilet (rooms/half-bath/sheet.md), turned to face west with its tank on the east wall: its body is models/toilet_bowl.glb, the rest drawn from sizes. Behaviour toilet, as the half bath's.",
+      "source": {"model": "toilet_bowl"},
+      "fit": {"x": 0.37, "y": 0.47, "z": 0.39},
       "rot": 270,
-      "at": {"x": 2.745, "y": 2.2, "z": {"bottom": 0.17}},
+      "at": {"x": 2.715, "y": 2.2},
       "add": [
-        {"name": "toilet pedestal", "shape": "round", "axis": [0, 0, 1], "box": [[2.64, 2.095, 0.0], [2.95, 2.305, 0.19]], "colour": "#F4F1E6"},
-        {"name": "toilet pedestal foot", "shape": "round", "axis": [0, 0, 1], "box": [[2.61, 2.075, 0.0], [2.97, 2.325, 0.025]], "colour": "#F4F1E6"},
-        {"name": "toilet foot", "shape": "box", "box": [[2.92, 2.11, 0.0], [3.0, 2.29, 0.14]], "colour": "#F4F1E6"},
-        {"name": "toilet neck", "shape": "box", "box": [[2.978, 2.11, 0.14], [3.0, 2.29, 0.4]], "colour": "#F4F1E6"},
-        {"name": "toilet tank", "shape": "box", "box": [[2.98, 1.95, 0.4], [3.18, 2.45, 0.76]], "colour": "#F4F1E6"},
-        {"name": "toilet tank lid", "shape": "box", "box": [[2.97, 1.94, 0.76], [3.19, 2.46, 0.79]], "colour": "#F4F1E6"},
-        {"name": "toilet handle hub", "surface": "metal", "shape": "round", "axis": [-1, 0, 0], "box": [[2.965, 2.335, 0.69], [2.98, 2.365, 0.72]], "colour": "#C9D1D6"},
-        {"name": "moving toilet handle", "surface": "metal", "shape": "box", "box": [[2.952, 2.35, 0.697], [2.972, 2.43, 0.713]], "colour": "#C9D1D6", "button": {"push": [0, 0, -1], "travel": 0.03}},
-        {"name": "moving toilet water", "shape": "round", "axis": [0, 0, 1], "box": [[2.59, 2.09, 0.27], [2.87, 2.31, 0.274]], "colour": "#5DB7E8", "mark": "#CFEFFF"},
-        {"name": "moving toilet seat", "surface": "plastic", "shape": "ring", "axis": [0, 0, 1], "hole": 0.64, "box": [[2.5, 2.015, 0.39], [2.96, 2.385, 0.412]], "colour": "#F4F1E6", "hinge": {"line": [[2.95, 2.02, 0.401], [2.95, 2.38, 0.401]], "max": 95}},
-        {"name": "moving toilet lid", "surface": "plastic", "shape": "round", "axis": [0, 0, 1], "box": [[2.49, 2.015, 0.412], [2.965, 2.385, 0.43]], "colour": "#F4F1E6", "hinge": {"line": [[2.965, 2.02, 0.421], [2.965, 2.38, 0.421]], "max": 105}}
+        {"name": "toilet neck", "shape": "box", "box": [[2.9, 2.11, 0.0], [3.18, 2.29, 0.39]], "colour": "#F4F1E6"},
+        {"name": "toilet tank", "shape": "box", "box": [[3.0, 1.95, 0.39], [3.18, 2.45, 0.76]], "colour": "#F4F1E6"},
+        {"name": "toilet tank lid", "shape": "box", "box": [[2.995, 1.94, 0.76], [3.19, 2.46, 0.79]], "colour": "#F4F1E6"},
+        {"name": "toilet handle hub", "surface": "metal", "shape": "round", "axis": [-1, 0, 0], "box": [[2.985, 2.335, 0.69], [3.0, 2.365, 0.72]], "colour": "#C9D1D6"},
+        {"name": "moving toilet handle", "surface": "metal", "shape": "box", "box": [[2.972, 2.35, 0.697], [2.992, 2.43, 0.713]], "colour": "#C9D1D6", "button": {"push": [0, 0, -1], "travel": 0.03}},
+        {"name": "moving toilet water", "shape": "round", "axis": [0, 0, 1], "box": [[2.56, 2.09, 0.27], [2.84, 2.31, 0.274]], "colour": "#5DB7E8", "mark": "#CFEFFF"},
+        {"name": "moving toilet seat", "surface": "plastic", "shape": "ring", "axis": [0, 0, 1], "hole": 0.64, "box": [[2.465, 2.015, 0.39], [2.92, 2.385, 0.412]], "colour": "#F4F1E6", "hinge": {"line": [[2.91, 2.02, 0.401], [2.91, 2.38, 0.401]], "max": 95}},
+        {"name": "moving toilet lid", "surface": "plastic", "shape": "round", "axis": [0, 0, 1], "box": [[2.46, 2.015, 0.412], [2.935, 2.385, 0.43]], "colour": "#F4F1E6", "hinge": {"line": [[2.935, 2.02, 0.421], [2.935, 2.38, 0.421]], "max": 97}}
       ]
     },
     {
@@ -188,5 +185,5 @@
     {"name": "3-toilet-and-cabinet", "eye": [0.6, 1.4, 1.55], "look": [3.1, 2.2, 1.0]},
     {"name": "4-north-east-to-door", "eye": [2.95, 3.75, 1.6], "look": [1.2, 0.2, 1.0]}
   ],
-  "checks": {"ceiling": [2.4, 2.5], "sizes": {"toilet": {"z": [0.18, 0.26], "y": [0.34, 0.4]}, "rubber duck": {"x": [0.1, 0.16], "z": [0.07, 0.11]}, "hairspray": {"x": [0.04, 0.07], "y": [0.04, 0.07], "z": [0.16, 0.22]}, "pill bottle": {"z": [0.07, 0.11]}}, "whole": {"tub": {"x": [1.45, 1.6], "y": [0.72, 0.8]}, "mirror cabinet": {"x": [0.12, 0.2], "z": [0.6, 0.8]}, "shower rail": {"x": [1.45, 1.6]}}, "tops": {"toilet": [0.38, 0.41], "rubber duck": [0.55, 0.62]}}
+  "checks": {"ceiling": [2.4, 2.5], "sizes": {"toilet": {"z": [0.37, 0.42], "y": [0.34, 0.4]}, "rubber duck": {"x": [0.1, 0.16], "z": [0.07, 0.11]}, "hairspray": {"x": [0.04, 0.07], "y": [0.04, 0.07], "z": [0.16, 0.22]}, "pill bottle": {"z": [0.07, 0.11]}}, "whole": {"tub": {"x": [1.45, 1.6], "y": [0.72, 0.8]}, "mirror cabinet": {"x": [0.12, 0.2], "z": [0.6, 0.8]}, "shower rail": {"x": [1.45, 1.6]}}, "tops": {"toilet": [0.38, 0.41], "rubber duck": [0.55, 0.62]}}
 }

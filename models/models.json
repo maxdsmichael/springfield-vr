@@ -229,12 +229,12 @@
   },
   "toilet_bowl": {
     "file": "toilet_bowl.glb",
-    "title": "Porcelain oval toilet bowl",
+    "title": "Porcelain toilet body: oval bowl and base",
     "creator": "Springfield VR contributors",
     "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_cleanroom_models.py",
     "licence": "CC0-1.0",
     "coloured": true,
-    "notes": "Tapered oval porcelain toilet bowl shell, built by tools/blender/make_cleanroom_models.py."
+    "notes": "A toilet's porcelain body in one piece: the oval bowl with its basin and the base under it, down to the floor. Built by tools/blender/make_cleanroom_models.py."
   },
   "sink_pedestal": {
     "file": "sink_pedestal.glb",
