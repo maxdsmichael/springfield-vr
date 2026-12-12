@@ -15,6 +15,7 @@ extends Control
 signal changed(key: String, dir: int)   # an arrow was clicked on a row
 signal back_to_start                    # "Back to start" was clicked
 signal closed
+signal guide_opened
 signal find_floor                       # "Find my floor" was clicked
 signal tidy                             # "Tidy the room" was clicked: things you moved go back
 
@@ -49,6 +50,13 @@ var values := {}                        # key -> the Label showing the current c
 var _font: Font
 var _cursor: Control                    # the dot where the laser is
 var _redraws := 0                       # frames left to draw the panel again (_changed)
+var guide_shown := false
+var _columns: HBoxContainer
+var _guide: VBoxContainer
+var _switch_page: Button
+var _close: Button
+var _holding: Label
+var holding_mode := ""
 
 
 func setup(options: Array) -> void:
@@ -97,7 +105,7 @@ func setup(options: Array) -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 24)
 	page.add_child(top)
-	var title := _label("SPRINGFIELD VR", 80, YELLOW)
+	var title := _label("SPRINGFIELD VR", 76, YELLOW)
 	title.add_theme_constant_override("outline_size", 26)
 	title.add_theme_color_override("font_outline_color", INK)
 	title.add_theme_color_override("font_shadow_color", INK)
@@ -105,17 +113,16 @@ func setup(options: Array) -> void:
 	title.add_theme_constant_override("shadow_offset_y", 8)
 	title.add_theme_constant_override("shadow_outline_size", 26)
 	top.add_child(title)
-	var tag := _pill("Settings", PINK, TEXT + 4)
-	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top.add_child(tag)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(gap)
-	var close := _button("Close", func(): closed.emit())
-	close.theme_type_variation = "CloseButton"
-	close.custom_minimum_size = Vector2(190, 76)
-	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top.add_child(close)
+	_switch_page = _button("Controls", func(): show_guide(not guide_shown))
+	_close = _button("Close", func(): closed.emit())
+	_close.theme_type_variation = "CloseButton"
+	for button in [_switch_page, _close]:
+		button.custom_minimum_size = Vector2(214, 78)
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(button)
 
 	# The boxes, in two columns.
 	var groups: Array[String] = []
@@ -126,6 +133,7 @@ func setup(options: Array) -> void:
 		if not g in groups:
 			groups.append(g)
 	var columns := HBoxContainer.new()
+	_columns = columns
 	columns.add_theme_constant_override("separation", 26)
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(columns)
@@ -141,6 +149,10 @@ func setup(options: Array) -> void:
 			if o.group == groups[i]:
 				rows.add_child(_row(o))
 		_extras(groups[i], rows)
+
+	_guide = _build_guide()
+	_guide.hide()
+	page.add_child(_guide)
 
 	# The line at the bottom, in a speech bubble.
 	var bubble := PanelContainer.new()
@@ -158,6 +170,82 @@ func setup(options: Array) -> void:
 	add_child(_cursor)
 
 
+func _build_guide() -> VBoxContainer:
+	var guide := VBoxContainer.new()
+	guide.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	guide.add_theme_constant_override("separation", 26)
+	var welcome := PanelContainer.new()
+	welcome.add_theme_stylebox_override("panel", _box(CREAM, LINE, 34, 8, Vector2(34, 22)))
+	guide.add_child(welcome)
+	var first := HBoxContainer.new()
+	first.add_theme_constant_override("separation", 34)
+	welcome.add_child(first)
+	var door := FrontDoor.new()
+	door.custom_minimum_size = Vector2(200, 224)
+	door.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	first.add_child(door)
+	var intro := VBoxContainer.new()
+	intro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	intro.alignment = BoxContainer.ALIGNMENT_CENTER
+	first.add_child(intro)
+	intro.add_child(_label("Welcome to Evergreen Terrace", 54, INK))
+	_guide_text(intro, "Touch the bell to the right of the front door. Hold the side grip on the knob and push the door inward.")
+
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 26)
+	grid.add_theme_constant_override("v_separation", 24)
+	guide.add_child(grid)
+	_guide_text(_guide_box(grid, "Move & turn", TEAL), "Walk with the left stick. Turn with the right. Change speed and turning in Settings.")
+	_holding = _guide_text(_guide_box(grid, "Pick things up", PURPLE), "")
+	_guide_text(_guide_box(grid, "Use your hands", ORANGE), "Push buttons with a finger. Hold a drawer to pull it or a faucet handle to turn it.")
+	_guide_text(_guide_box(grid, "Find your way", PINK), "Left Menu opens settings. Hold Y for one second to return to the porch.")
+	var start := _button("Start exploring", func(): closed.emit())
+	start.custom_minimum_size = Vector2(540, 94)
+	start.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	start.add_theme_font_size_override("font_size", 46)
+	guide.add_child(start)
+	return guide
+
+
+func _guide_text(parent: Control, text: String) -> Label:
+	var label := _label(text, 38, INK)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(label)
+	return label
+
+
+func _guide_box(grid: GridContainer, heading: String, colour: Color) -> VBoxContainer:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", _box(CREAM, LINE, 28, 7, Vector2(26, 16)))
+	grid.add_child(card)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 10)
+	card.add_child(rows)
+	var tag := _pill(heading, colour, TEXT)
+	tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	rows.add_child(tag)
+	return rows
+
+
+func show_guide(on: bool) -> void:
+	guide_shown = on
+	_guide.visible = on
+	_columns.visible = not on
+	_switch_page.text = "Settings" if on else "Controls"
+	if on:
+		guide_opened.emit()
+		match holding_mode:
+			"hold_both":
+				_holding.text = "Hold grip or trigger to carry. Release to drop. Use grip to keep the trigger free."
+			"both_latch":
+				_holding.text = "Click grip or trigger to carry. Click again to drop. Use grip to keep the trigger free."
+			_:
+				_holding.text = "Click grip to carry, then again to drop. Pull the trigger to use what you hold."
+	say("")
+
+
 # The buttons that go with a box, under its rows.
 func _extras(group: String, rows: VBoxContainer) -> void:
 	var buttons := HBoxContainer.new()
@@ -166,7 +254,7 @@ func _extras(group: String, rows: VBoxContainer) -> void:
 		"Your height":
 			buttons.add_child(_button("Find my floor", func(): find_floor.emit()))
 		"The house":
-			buttons.add_child(_button("Tidy the room", func(): tidy.emit()))
+			buttons.add_child(_button("Tidy the house", func(): tidy.emit()))
 			buttons.add_child(_button("Back to start", func(): back_to_start.emit()))
 	if buttons.get_child_count() == 0:
 		buttons.free()
@@ -177,7 +265,7 @@ func _extras(group: String, rows: VBoxContainer) -> void:
 
 
 func say(text: String) -> void:  # empty = the usual how-to line
-	hint.text = text if text else "Point with the right hand and pull the trigger. The left menu button closes this."
+	hint.text = text if text else "Point with your right hand and pull the trigger. Press left Menu to close."
 	_changed()
 
 
@@ -208,7 +296,7 @@ func _input(event: InputEvent) -> void:
 
 
 # Something on the panel changed: draw it again, this frame and the next (a new text is laid out a
-# frame late). Otherwise the panel's screen keeps its last picture: drawing all 1440 by 1040 pixels,
+# frame late). Otherwise the panel's screen keeps its last picture: drawing all 1440 by 1240 pixels,
 # with the sky's clouds, every frame costs the headset for nothing.
 func _changed() -> void:
 	_redraws = 2
@@ -235,6 +323,26 @@ static func font() -> Font:
 
 
 # ---------- the pieces ----------
+
+# A little porch sign drawn with the same ink as the buttons.
+class FrontDoor extends Control:
+	func _draw() -> void:
+		var ink := Menu.INK
+		draw_set_transform(Vector2(0, (size.y - 224) * 0.5))
+		draw_rect(Rect2(20, 10, 144, 202), ink)
+		draw_rect(Rect2(28, 18, 128, 187), Menu.PINK)
+		draw_rect(Rect2(36, 26, 112, 179), ink)
+		draw_rect(Rect2(43, 33, 98, 172), Color("b9743e"))
+		draw_circle(Vector2(92, 87), 39, ink)
+		draw_circle(Vector2(92, 87), 32, Color("9bceeb"))
+		draw_rect(Rect2(48, 87, 88, 50), Color("b9743e"))
+		draw_line(Vector2(53, 87), Vector2(131, 87), ink, 7)
+		draw_circle(Vector2(124, 128), 12, ink)
+		draw_circle(Vector2(124, 128), 6, Menu.YELLOW)
+		draw_rect(Rect2(172, 96, 26, 46), ink)
+		draw_rect(Rect2(177, 101, 16, 36), Menu.YELLOW)
+		draw_circle(Vector2(185, 119), 6, ink)
+		draw_line(Vector2(8, 211), Vector2(180, 211), ink, 10)
 
 # A box for one group of settings, with a coloured name tag sitting on its top edge. Returns where its
 # rows go.

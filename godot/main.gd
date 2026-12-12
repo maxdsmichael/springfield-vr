@@ -29,6 +29,7 @@ var menu: XRToolsViewport2DIn3D
 var panel: Control        # the menu.tscn instance inside `menu`
 var _reset_held := 0.0
 var _menu_was_down := false
+var _guide_visited := false
 var _menu_player_y := 0.0
 var _height_track_left := 0.0
 var _slowest_frame := 0.0
@@ -77,7 +78,8 @@ func _ready() -> void:
 	var is_test_or_shot := ("--shot" in cmd_args) or ("--run-shot-script" in cmd_args) or (get_parent() != get_tree().root)
 	perf_hud.xr_metrics = _xr_metrics
 	player.head.add_child(perf_hud)
-	perf_hud.setup(self, (not is_test_or_shot) or ("--perf-log" in cmd_args))
+	# Avoid periodic disk writes on the render thread during normal play.
+	perf_hud.setup(self, (Media.diagnostics and not is_test_or_shot) or ("--perf-log" in cmd_args))
 	if _xr_metrics == null and perf_hud.xr_metrics != null:
 		_xr_metrics = perf_hud.xr_metrics
 	_build_menu()
@@ -101,8 +103,12 @@ func _ready() -> void:
 	await get_tree().create_timer(1.0).timeout
 	_spawn()
 	_dev_shot()
-	if "--bench" in OS.get_cmdline_user_args() or FileAccess.file_exists(Media.QUEST_DIR + "bench"):
+	if "--bench" in cmd_args or FileAccess.file_exists(Media.QUEST_DIR + "bench"):
 		add_child(load("res://tests/bench.gd").new())   # the benchmark tour: tests/bench.gd
+	elif get_viewport().use_xr and not is_test_or_shot and not settings.welcomed and not menu.visible:
+		# Wait for tracking and the last spawn before anchoring a panel in the room.
+		if house.layout.get("rooms", {}).has("front-porch"):
+			_show_menu(true, true)
 
 
 # Looking at the app without a headset: a picture from any spot, then quit. Points are in house
@@ -198,8 +204,8 @@ func _dev_shot() -> void:
 	if "--perf-hud" in args:
 		perf_hud.attach_to_camera(camera)
 		perf_hud.set_mode(value.call("--perf-hud"))
-	if "--menu" in args:
-		_show_menu(true)
+	if "--menu" in args or "--welcome" in args:
+		_show_menu(true, "--welcome" in args)
 		_place_menu(camera.global_transform)
 		if "--hover" in args:   # the right hand below and to the right of the eye, its laser on that spot
 			var f: PackedFloat64Array = value.call("--hover").split_floats(",")
@@ -241,6 +247,8 @@ func _spawn() -> void:
 		if is_instance_valid(held) and held.part.has_meta(ClimbMovement.ANCHOR):
 			grabber.release(hand)
 	player.spawn(house.spawn_at, house.spawn_yaw)
+	if menu.visible:
+		_place_menu(player.head.global_transform)
 	_height_track_left = 0.0
 	_menu_player_y = player.global_position.y
 
@@ -277,7 +285,8 @@ func _configure_quest_xr(xr: XRInterface) -> void:
 		if layer_ext and layer_ext.call("is_enabled"):
 			layer_ext.call("set_projection_layer_sharpening_mode", 2)      # SHARPENING_MODE_QUALITY
 			layer_ext.call("set_projection_layer_supersampling_mode", 2)   # SUPERSAMPLING_MODE_QUALITY, as project.godot
-	if Media.diagnostics and Engine.has_singleton("OpenXRVendorPerformanceMetrics"):
+	var benchmarking := "--bench" in OS.get_cmdline_user_args() or FileAccess.file_exists(Media.QUEST_DIR + "bench")
+	if (Media.diagnostics or benchmarking) and Engine.has_singleton("OpenXRVendorPerformanceMetrics"):
 		var pm: Object = Engine.get_singleton("OpenXRVendorPerformanceMetrics")
 		if pm and pm.call("is_enabled"):
 			pm.call("set_capture_performance_metrics", true)
@@ -322,10 +331,13 @@ func _apply_settings() -> void:
 			_xr_metrics = perf_hud.xr_metrics
 	for o: Dictionary in Settings.OPTIONS:
 		panel.show_value(o.key, settings.shown(o.key))
+	panel.holding_mode = settings.value("holding")
 
 
 func _build_menu() -> void:
-	menu = load(Player.XRT + "objects/viewport_2d_in_3d.tscn").instantiate()
+	# XR Tools binds the live texture once the viewport is in the tree. Leave its
+	# screen bare until then to avoid sampling an unbound placeholder on startup.
+	menu = preload("res://menu_screen.tscn").instantiate()
 	# 1.2 m wide, a metre away: about 62 degrees of your view across, so all of it is in sight at once,
 	# and its text is big. 1200 pixels a metre is about as sharp as the headset shows at that distance.
 	menu.viewport_size = Menu.SIZE
@@ -341,13 +353,15 @@ func _build_menu() -> void:
 	add_child(menu)
 	panel = menu.get_scene_instance()
 	panel.setup(Settings.OPTIONS)
+	panel.guide_opened.connect(func(): _guide_visited = true)
 	panel.changed.connect(func(key: String, by: int):
 		settings.step(key, by)
+		panel.say("")
 		if key == "floor" or key == "floor_fine":
 			_height_track_left = HEIGHT_TRACK_SECONDS
 		if key == "doors":   # only when this one changes: other settings leave the doors where they are
 			doorways.set_all(settings.value("doors") == "open")
-			panel.say("Opening every door in the house. Locked ones are unlocked." if settings.value("doors") == "open" else "Shutting every door in the house.")
+			panel.say("Opening interior doors, including locked ones." if settings.value("doors") == "open" else "Closing interior doors.")
 		if key == "lights":   # the same: only when this one changes
 			_set_lights(settings.value("lights") == "on")
 			panel.say("Every light in the house is on." if settings.value("lights") == "on" else "Every light in the house is off.")
@@ -358,14 +372,20 @@ func _build_menu() -> void:
 		elif key == "season" and settings.season() == "winter":
 			panel.say("Winter adds Snow to the Weather choices.")
 		_apply_settings())
-	panel.back_to_start.connect(_spawn)
+	panel.back_to_start.connect(func():
+		_show_menu(false)
+		_spawn())
 	panel.find_floor.connect(player.start_finding_floor)
-	panel.tidy.connect(tidy)
+	panel.tidy.connect(func():
+		tidy()
+		panel.say("The house is tidy. Your settings are unchanged."))
 	menu.pointer_event.connect(func(event: XRToolsPointerEvent):
 		if event.event_type == XRToolsPointerEvent.Type.EXITED:
 			panel.pointer_left())
 	panel.closed.connect(_show_menu.bind(false))
-	_show_menu(false)
+	menu.visible = false
+	menu.enabled = false
+	player.pointer.visible = false
 
 
 # "Tidy the house" on the settings panel: everything let go and put back, then the doors and lights as the
@@ -391,13 +411,18 @@ func _set_lights(on: bool) -> void:
 			b.set_lights(on)
 
 
-func _show_menu(on: bool) -> void:
+func _show_menu(on: bool, guide := false) -> void:
+	if not on and menu.visible and _guide_visited:
+		settings.welcomed = true
 	menu.visible = on
 	menu.enabled = on
+	player.walker.enabled = not on
+	player.turner.enabled = not on
 	player.pointer.enabled = on
 	player.pointer.visible = on   # its laser line otherwise stays drawn
 	grabber.resting.assign([player.right] if on else [])   # its trigger is choosing in the menu, not grabbing
 	if on:
+		panel.show_guide(guide)
 		_place_menu(player.head.global_transform)
 	else:
 		settings.save()
@@ -406,6 +431,8 @@ func _show_menu(on: bool) -> void:
 # A metre in front of the eye, a little below it, facing it.
 func _place_menu(eye: Transform3D) -> void:
 	var ahead := Vector3(-eye.basis.z.x, 0, -eye.basis.z.z).normalized()
+	if ahead.is_zero_approx():
+		ahead = -player.global_basis.z
 	menu.global_position = eye.origin + ahead - Vector3(0, 0.15, 0)
 	menu.look_at(eye.origin, Vector3.UP, true)
 	_menu_player_y = player.global_position.y

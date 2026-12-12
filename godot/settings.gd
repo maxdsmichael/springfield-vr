@@ -4,7 +4,9 @@
 class_name Settings
 extends RefCounted
 
-const FILE := "user://settings.cfg"
+# The house tests change and reload settings. Give each worker its own file.
+static var file := "user://settings.cfg"
+var welcomed := false
 const OPTIONS := [
 	{"key": "turn", "group": "Getting around", "label": "Turning", "values": ["snap30", "snap45", "smooth"],
 	 "names": ["Snap 30", "Snap 45", "Smooth"], "default": 0},
@@ -31,7 +33,7 @@ const OPTIONS := [
 	 "names": ["Clear", "Small", "Old and tinny"], "default": 1},
 	# Where the TV starts an episode (behaviours/tv.gd, from tools/media.py's starts.json).
 	{"key": "intro", "group": "Look and sound", "label": "Episodes start", "values": ["show", "couch", "full"],
-	 "names": ["After the opening", "At the couch gag", "With the opening"], "default": 0},
+	 "names": ["Skip intro", "Couch gag", "Full intro"], "default": 0},
 	# Cartoon time-of-day palettes & cel sky (decision L2): fixed presets, local clock, or 15-minute loop.
 	{"key": "time", "group": "The house", "label": "Time of day", "values": ["day", "twilight", "night", "local", "cycle"],
 	 "names": ["Day", "Twilight", "Night", "Local time", "15m cycle"], "default": 0},
@@ -59,8 +61,9 @@ func _init() -> void:
 	for o: Dictionary in OPTIONS:
 		chosen[o.key] = o.default
 	var f := ConfigFile.new()
-	if f.load(FILE) != OK:
+	if f.load(file) != OK:
 		return
+	welcomed = f.get_value("settings", "welcomed", false) == true
 	for o: Dictionary in OPTIONS:
 		chosen[o.key] = clampi(f.get_value("settings", o.key, o.default), 0, o.values.size() - 1)
 	floor_measured = clampf(float(f.get_value("settings", "floor_measured", 0.0)), -FLOOR_LIMIT, FLOOR_LIMIT)
@@ -71,7 +74,8 @@ func save() -> void:
 	for key in chosen:
 		f.set_value("settings", key, chosen[key])
 	f.set_value("settings", "floor_measured", floor_measured)
-	f.save(FILE)
+	f.set_value("settings", "welcomed", welcomed)
+	f.save(file)
 
 
 func value(key: String) -> Variant:
@@ -83,6 +87,10 @@ func shown(key: String) -> String:
 
 
 func step(key: String, by: int) -> void:
+	# Wrapping these choices can move a player 1.3 metres in a single click.
+	if key in ["floor", "floor_fine"]:
+		chosen[key] = clampi(chosen[key] + by, 0, _option(key).values.size() - 1)
+		return
 	chosen[key] = wrapi(chosen[key] + by, 0, _option(key).values.size())
 	if key == "weather" and value(key) == "snow" and season() != "winter":
 		chosen[key] = wrapi(chosen[key] + signi(by), 0, _option(key).values.size())

@@ -234,6 +234,9 @@ static func _stake_mesh() -> ArrayMesh:
 # the project for it. Not thickened further (FontVariation's embolden): TextMesh can't fill the outlines
 # that makes, and leaves letters out.
 static func _font() -> Font:
+	# Android's substituted casual font can produce contours TextMesh can't triangulate.
+	if OS.has_feature("android"):
+		return ThemeDB.fallback_font
 	var hand := SystemFont.new()
 	hand.font_names = PackedStringArray(["Comic Neue", "Comic Sans MS", "casual", "Chalkboard SE", "Marker Felt", "sans-serif"])
 	hand.font_weight = 700

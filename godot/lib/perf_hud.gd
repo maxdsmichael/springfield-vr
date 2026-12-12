@@ -68,7 +68,7 @@ static func mark_event(tag: String) -> void:
 		_active_instance._recent_event_t = _active_instance._session_t
 
 
-func setup(main: Node, enable_file_log := true) -> void:
+func setup(main: Node, enable_file_log := false) -> void:
 	app = main
 	_active_instance = self
 	name = "PerfHud"
@@ -93,10 +93,12 @@ func set_mode(new_mode: String) -> void:
 	if not new_mode in ["off", "compact", "detailed"]:
 		new_mode = "off"
 	mode = new_mode
-	_ensure_xr_metrics()
 	if _quad_mi == null or _vp == null:
 		return
 	var show_on := mode != "off"
+	set_process(show_on or _logging_enabled)
+	if show_on:
+		_ensure_xr_metrics()
 	visible = show_on
 	_quad_mi.visible = show_on
 	if not show_on:

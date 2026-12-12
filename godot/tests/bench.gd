@@ -258,6 +258,8 @@ func _begin() -> void:
 	_i = -1
 	_all = {"frames": 0, "time": 0.0, "drops": 0, "worst": 0.0, "gpu": 0.0, "draws": 0}
 	if _level == "":
+		_say(_describe(_base))
+		_report_tv()
 		_next()
 		return
 	_wait = SETTLE_S
@@ -331,8 +333,10 @@ func _next() -> void:
 	_i += 1
 	if _i >= _steps.size():
 		if not _steps.is_empty():   # --weather-only has no house tour to total
-			_say("BENCH total%s fps=%.1f worst_ms=%.1f drops=%d gpu_ms=%.1f draws=%d" % [(" level=" + _level) if _level != "" else "",
-				_all["frames"] / maxf(_all["time"], 0.001), _all["worst"] * 1000.0, _all["drops"], _all["gpu"], _all["draws"]])
+			_say("BENCH total%s fps=%.1f worst_ms=%.1f drops=%d gpu_ms=%.1f draws=%d frames=%d measured_s=%.2f" % [(" level=" + _level) if _level != "" else "",
+				_all["frames"] / maxf(_all["time"], 0.001), _all["worst"] * 1000.0, _all["drops"], _all["gpu"], _all["draws"],
+				_all["frames"], _all["time"]])
+			_report_tv()
 		if not _levels.is_empty():
 			_begin()
 			return
@@ -388,11 +392,25 @@ func _place(s: Dictionary) -> void:
 	origin.global_position += eye - head.global_position
 
 
+func _report_tv() -> void:
+	# Prove playback without putting the owner's filenames in a shareable log.
+	for prop in app.house.behaviours:
+		if prop.get_script() == preload("res://behaviours/tv.gd"):
+			var video: VideoStreamPlayer = prop.video
+			if video and video.is_playing() and not video.paused:
+				var texture := video.get_video_texture()
+				_say("BENCH video %dx%d position_s=%.2f defaults=%s" % [
+					texture.get_width(), texture.get_height(), video.stream_position, str(prop.using_defaults)])
+				return
+	_say("BENCH video off")
+
+
 func _say(line: String) -> void:
 	print(line)
 	if _file:
 		_file.store_line(line)
-		_file.flush()
+		if line.begins_with("BENCH total") or line == "BENCH done":
+			_file.flush()
 
 
 func _taps(on: bool) -> void:
@@ -441,7 +459,7 @@ func _describe(want: Dictionary) -> String:
 	_hz = xr.display_refresh_rate if xr and xr.display_refresh_rate > 0.0 else 72.0
 	var size := xr.get_render_target_size() if xr else Vector2.ZERO
 	return "BENCH level %s rt=%dx%d scale=%.2f hz=%.0f physics=%d foveation=%d dynamic=%s supersampling=%d windows=%s props=%.1f%s" % [
-		_level, size.x, size.y, xr.render_target_size_multiplier if xr else float(want.scale), _hz, Engine.physics_ticks_per_second,
+		_level if _level != "" else "default", size.x, size.y, xr.render_target_size_multiplier if xr else float(want.scale), _hz, Engine.physics_ticks_per_second,
 		xr.foveation_level if xr else int(want.foveation), str(xr.foveation_dynamic) if xr else "-", want.supersampling,
 		want.windows, want.props, "" if xr else " (no headset: as asked)"]
 
