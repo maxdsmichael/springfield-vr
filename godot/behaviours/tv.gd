@@ -41,8 +41,8 @@
 # the episode (S03E02.glow, tools/media.py: the picture's average colour, GLOW_RATE times a second) the
 # light follows the picture, as a tube's does at night: it jumps at a cut, goes blue-white on a bright shot
 # and dims on a dark one. Without one it is a steady blue-white. While the set is on, its room is "live"
-# (lib/room_view.gd): seen from the yards through the windows, the room is drawn as it is, picture and light,
-# however far away, not as the window glass's painted room.
+# (lib/room_view.gd): seen from the yards through a window in front of the screen, the room is drawn as it is,
+# picture and light, however far away, not as the window glass's painted room.
 extends Node3D
 
 const SKIP_INTRO := 90.0                # seconds: past the opening, for an episode starts.json doesn't know
@@ -219,6 +219,12 @@ func screen_middle() -> Vector3:
 	return screen.global_transform * (screen as MeshInstance3D).mesh.get_aabb().get_center()
 
 
+# The plane of the picture, facing the way it does, wherever the set stands now: RoomView draws the room from
+# outside only where this can be seen (set_live).
+func _screen_plane() -> Plane:
+	return Plane((tv.global_basis * _front_local).normalized(), screen_middle())
+
+
 func _part(part_name: String) -> Node3D:
 	var n := tv.find_child(part_name, true, false) as Node3D
 	assert(n != null, "tv: the prop has no part called \"%s\"" % part_name)
@@ -308,7 +314,7 @@ func _power() -> void:
 	_glow_told = GLOW
 	_glow_wait = 0.0
 	app.house.set_glow(get_meta("room", null), "tv", GLOW)
-	app.house.view.set_live(_room_name, true)
+	app.house.view.set_live(_room_name, true, _screen_plane())
 	off_left = 0.0
 	video.stop()
 	video.paused = false
@@ -491,6 +497,8 @@ func _process(dt: float) -> void:
 		click.global_position = speaker
 		chunk.global_position = speaker
 		hiss.global_position = speaker
+		if on:   # carried while on: the windows that show the screen may have changed (RoomView lets small moves be)
+			app.house.view.set_live(_room_name, true, _screen_plane())
 	on_button.stays = on
 
 

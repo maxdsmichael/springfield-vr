@@ -97,10 +97,13 @@ func _glow_and_outside(t: Node, tv: Node) -> void:
 			back.get_luminance() < top.get_luminance() and back.get_luminance() > 0.4 * top.get_luminance())
 
 	# From outside. The TV room's window looks onto the back yard; the patio door beside it too. From the
-	# front lawn the TV room shows through the living room's bay window and its arch.
+	# front lawn the TV room shows through the living room's bay window and its arch. The set faces east, and
+	# all three openings are east of its screen, in front of it.
 	var pane: Array = room.find_children("pane_surface", "MeshInstance3D", true, false).filter(func(m: Node) -> bool: return m.get_meta("window_pane", false))
-	var clear := func() -> bool: return pane.all(func(m: MeshInstance3D) -> bool: return m.material_override.get_shader_parameter("has_interior") == 0.0)
-	t.check("on, its window glass paints no room of its own over it (%d panes)" % pane.size(), not pane.is_empty() and clear.call())
+	var clear := func() -> bool: return pane.all(func(m: MeshInstance3D) -> bool:
+		return m.material_override.get_shader_parameter("screen_plane") != Vector4.ZERO and m.material_override.get_shader_parameter("has_interior") == 1.0)
+	t.check("on, its window glass in front of the screen fades to no painted room with distance, yet keeps it for slants and high sills (%d panes)" % pane.size(),
+			not pane.is_empty() and clear.call())
 	for spot: Array in [["the back yard, 8 m from the TV room's window", Vector3(1.75, 1.6, -13.0), Vector3(1.75, 1.3, -4.66)],
 			["the back yard, through the patio door from across the lawn", Vector3(7.5, 1.6, -11.5), Vector3(3.45, 1.2, -4.7)],
 			["the front lawn, through the living room", Vector3(2.0, 1.5, 9.5), Vector3(1.9, 1.2, 0.1)]]:
@@ -116,10 +119,8 @@ func _glow_and_outside(t: Node, tv: Node) -> void:
 		for i in 6:
 			dark = sample.call(0.2)
 		cut = sample.call(0.75)
-		var surfaces := 0   # what drawing the TV room from out here costs: a draw for each surface, about
-		for mi: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
-			if mi.layers != 0 and mi.is_visible_in_tree() and mi.mesh != null:
-				surfaces += mi.mesh.get_surface_count()
+		view.settle()   # what went out of view a moment ago is put away, so only what this view draws is counted
+		var surfaces := _surfaces(room)   # what drawing the TV room from out here costs: a draw for each surface, about
 		print("PERF TV outside %s: tv-room surfaces drawn %d" % [spot[0], surfaces])
 		t.check("from %s the set is drawn, playing (%.2f s to %.2f s), and its light follows the picture (%.3f to %.3f)" % [spot[0], from, tv.video.stream_position, dark.get_luminance(), cut.get_luminance()],
 				view.drawn.has("room tv-room") and tv.screen.layers != 0 and tv.video.stream_position != from and cut.get_luminance() > dark.get_luminance() + 0.1)
@@ -146,17 +147,64 @@ func _glow_and_outside(t: Node, tv: Node) -> void:
 	t.check("changing out of sight to an episode with no glow track, the room's light is the steady blue-white again (%s to %s)" % [stale, glow.call()],
 			not view.drawn.has("room tv-room") and tv._track.is_empty() and stale != tv.GLOW and glow.call() == tv.GLOW)
 
+	await _live_where_seen(t, tv, room, pane)
+
 	tv._power()
 	camera.look_at_from_position(Vector3(1.75, 1.6, -13.0), Vector3(1.75, 1.3, -4.66))
 	await t._frames(3)
 	view.settle()
-	t.check("switched off, from the far back yard the TV room is the glass's painted room again", not view.drawn.has("room tv-room") and view.impostor_rooms.has("tv-room") and not clear.call())
+	t.check("switched off, from the far back yard the TV room is the glass's painted room again", not view.drawn.has("room tv-room") and view.impostor_rooms.has("tv-room")
+			and pane.all(func(m: MeshInstance3D) -> bool: return m.material_override.get_shader_parameter("screen_plane") == Vector4.ZERO))
 	tv.seasons = kept
 	house.light(room, true)
 	DirAccess.remove_absolute(copy)
 	DirAccess.remove_absolute(copy.get_basename() + ".glow")
 	camera.queue_free()
 	await t._frames(2)
+
+
+# A live room is drawn from afar only where its screen can be seen (RoomView.set_live): through a window in front
+# of the screen, from in front of it. The rumpus room's set faces south, away from its back window onto the back
+# yard, so switching it on too costs nothing there; and from the back yard's west corner, behind the plane of the
+# TV room's screen, the TV room is the painted room again though its set is on.
+func _live_where_seen(t: Node, tv: Node, room: Node3D, pane: Array) -> void:
+	var house: House = t.app.house
+	var view: RoomView = house.view
+	var rumpus: Node = null
+	for b: Node in house.behaviours:
+		if b.get_script().resource_path == "res://behaviours/tv.gd" and b.get_meta("room").name == "rumpus-room":
+			rumpus = b
+	if rumpus == null or not view.rooms.has("back-yard"):
+		return
+	var rumpus_room: Node3D = rumpus.get_meta("room")
+	var back: Array = rumpus_room.find_children("pane_surface", "MeshInstance3D", true, false).filter(func(m: Node3D) -> bool:
+		return m.get_meta("window_pane", false) and m.global_position.z < -6.5)   # its north window, onto the back yard
+	if not rumpus.on:
+		rumpus._power()
+	var camera := t.get_viewport().get_camera_3d()
+	camera.look_at_from_position(Vector3(8.0, 1.6, -15.0), Vector3(7.0, 1.2, -5.0))   # 9 m out in the back yard
+	await t._frames(3)
+	view.settle()
+	t.check("with both sets on, from 9 m out in the back yard the TV room is drawn (%d surfaces) and the rumpus room, its set facing away, is not (%d)" % [_surfaces(room), _surfaces(rumpus_room)],
+			view.drawn.has("room tv-room") and not view.drawn.has("room rumpus-room") and view.live.has("rumpus-room") and _surfaces(rumpus_room) < 20)
+	t.check("and the rumpus room's back window keeps its painted room at a distance (%d panes)" % back.size(),
+			not back.is_empty() and back.all(func(m: MeshInstance3D) -> bool: return m.material_override.get_shader_parameter("screen_plane") == Vector4.ZERO))
+	camera.look_at_from_position(Vector3(-2.0, 1.6, -17.5), Vector3(4.0, 1.2, -5.0))   # the west corner: behind the TV room's screen
+	await t._frames(3)
+	view.settle()
+	t.check("from the back yard's west corner, behind the TV room's screen, neither room is drawn (%d, %d surfaces)" % [_surfaces(room), _surfaces(rumpus_room)],
+			not view.drawn.has("room tv-room") and not view.drawn.has("room rumpus-room") and view.impostor_rooms.has("tv-room"))
+	rumpus._power()
+	t.check("switched off, the rumpus room is no longer live", not view.live.has("rumpus-room"))
+
+
+# The surfaces of a room on their layers now: about one draw each.
+static func _surfaces(room: Node3D) -> int:
+	var count := 0
+	for mi: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
+		if mi.layers != 0 and mi.is_visible_in_tree() and mi.mesh != null:
+			count += mi.mesh.get_surface_count()
+	return count
 
 
 func _until_playing(t: Node, tv: Node) -> void:

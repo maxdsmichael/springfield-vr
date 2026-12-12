@@ -18,9 +18,14 @@
 # there narrowed to the window, as through a doorway. Windows out of view draw nothing.
 #
 # A room with something in it that must be seen as it is from outside (a TV that is on: its picture and
-# its light on the room) is "live" (set_live). Its windows draw it from any distance, and its glass stops
-# painting a room of its own over it. From further than window_arch_dist, a live room next to the room a
-# window looks into is drawn too when its opening shows through the window (the TV room behind the living room).
+# its light on the room) is "live" (set_live), and tells where its screen is. Drawing a whole room from far
+# off costs a few hundred draws, so it is only done where the screen can be seen: through a window that is
+# in front of the screen, from an eye in front of it too. There the window draws the room past the distance
+# tier, and its glass stops fading to a painted room with distance. The slant and high-sill tiers still
+# apply, since a screen can't be made out through them either. Windows behind the screen (the rumpus room's
+# back window: its set faces away) are as ever. From further than window_arch_dist, a live room next to the
+# room a window looks into is drawn too when its opening shows through the window and is in front of its
+# screen (the TV room behind the living room).
 #
 # When the view changes, what comes into view is drawn that same frame. What goes out of view stays
 # drawn for half a second, then is put away a few hundred things a frame. So one big change does not
@@ -74,6 +79,10 @@ const LOOK_TURN := 0.999992 # the eye may turn about a quarter of a degree (this
 const SETTLE_EVERY := 9     # frames between looks at whether a thing on the move has come to rest
 const STILL := 0.01         # metres: a thing that moved less than this between two looks, and says it lies still, has come to rest
 const AHEAD := 0.15         # seconds: a thing in flight wakes the room it will be in this soon, as well as the one it is in
+const SCREEN_AHEAD := 0.05  # metres: a window this far in front of a live room's screen shows it (set_live)
+const SCREEN_MOVE := 0.05   # metres: a live screen moved less than this along its facing...
+const SCREEN_TURN := 0.996  # ...and turned less than this (a cosine: about 5 degrees) changes nothing (set_live)
+const WINDOW_GLASS := preload("res://shaders/window_glass.gdshader")
 
 var on := false             # false: everything is drawn and nothing rests (no layout, or the test room)
 var app: Node               # main.gd: the head and hands
@@ -85,7 +94,8 @@ var windows := []           # {room, corners: [8 points], axis: 0 x or 2 z, out:
 var drawn := {}             # what was drawn last frame: room name -> true for a whole room, and "door <i> <room>" for a doorway
 var awake := {}             # room name -> true while its things are working
 var impostor_rooms := {}    # room name -> true when in view through a distant/2nd-storey window and rendered by 1-quad 3D interior mapping
-var live := {}              # room name -> true while it must be seen as itself from outside (set_live): never as interior mapping
+var live := {}              # room name -> the plane of its screen (facing out) while it must be seen as itself from outside (set_live)
+var _glass_of := {}         # live room name -> its window glass materials, found the first time it goes live
 # The window tiers seen from a yard (_look_in). Vars, so the benchmark tour's detail levels can widen them
 # (tests/bench.gd); window_glass.gdshader's fades match them (fade_start, fade_end, graze_start, high_start).
 var window_arch_dist := 2.8  # metres: peering into an exterior window draws interior arches behind it (covers front lawn bay test at 2.67 m)
@@ -143,27 +153,55 @@ func add_room(room: String, nodes: Array) -> void:
 	_scenes[room] = nodes
 
 
-# Something in `room` must be seen as it is from outside (a TV switched on), or no longer. The eye looks
-# again at once, so a set switched on from the yard shows without a turn of the head.
-func set_live(room: String, yes: bool) -> void:
-	if yes == live.has(room):
-		return
-	if yes:
-		live[room] = true
-	else:
+# Something in `room` must be seen as it is from outside (a TV switched on), or no longer. `screen` is the plane
+# of its screen, facing the way the picture does: it is seen only from in front of that. A plane with no facing
+# (Plane()) is seen from everywhere. The eye looks again at once, so a set switched on from the yard shows without
+# a turn of the head. A set carried about while on tells it again as it goes: a move too small to change which
+# windows show the screen is let be, so carrying costs no look and no glass every frame.
+func set_live(room: String, yes: bool, screen := Plane()) -> void:
+	if not yes:
+		if not live.has(room):
+			return
 		live.erase(room)
+	else:
+		if live.has(room):
+			var was: Plane = live[room]
+			if was.normal.dot(screen.normal) > SCREEN_TURN and absf(was.d - screen.d) < SCREEN_MOVE:
+				return
+		live[room] = screen
 	_looked_camera = 0
 	if on:
-		_glass(room, yes)
+		_glass(room)
 
 
-# The window glass of a live room stays clear glass at every distance (window_glass.gdshader's has_interior):
-# the room behind it is drawn. Called when a room goes live or stops, and at begin() for any live already.
-func _glass(room: String, clear: bool) -> void:
-	for top: Node in _scenes.get(room, []):
-		for pane: Node in top.find_children("pane_surface", "MeshInstance3D", true, false):
-			if pane.get_meta("window_pane", false) and pane.material_override is ShaderMaterial:
-				(pane.material_override as ShaderMaterial).set_shader_parameter("has_interior", 0.0 if clear else 1.0)
+# Whether a live room's screen can be seen through an opening at `at`: the opening is in front of the screen,
+# and so is the eye. Only then is the room drawn past the distance tier for it.
+func _shows_screen(room: String, at: Vector3) -> bool:
+	var screen: Plane = live[room]
+	if screen.normal == Vector3.ZERO:
+		return true
+	return screen.distance_to(at) > SCREEN_AHEAD and screen.distance_to(_eye) > 0.0
+
+
+# The glass of a live room's windows in front of its screen keeps no distance fade to its painted room
+# (window_glass.gdshader's screen_plane), since the room behind it is drawn from there; behind the screen, or with
+# the room no longer live, the glass is as ever. Called when a room goes live, its screen moves, or it stops, and
+# at begin() for any live already. Its glass is found once.
+func _glass(room: String) -> void:
+	if not _glass_of.has(room):
+		var found: Array[ShaderMaterial] = []
+		for top: Node in _scenes.get(room, []):
+			for mi: MeshInstance3D in top.find_children("*", "MeshInstance3D", true, false):
+				var m := mi.material_override as ShaderMaterial
+				if m != null and m.shader == WINDOW_GLASS and not m in found:
+					found.append(m)
+		_glass_of[room] = found
+	var screen: Plane = live.get(room, Plane())
+	for m: ShaderMaterial in _glass_of[room]:
+		var plane := Vector4.ZERO
+		if live.has(room) and screen.normal != Vector3.ZERO and screen.distance_to(m.get_shader_parameter("pane_center")) > SCREEN_AHEAD:
+			plane = Vector4(screen.normal.x, screen.normal.y, screen.normal.z, screen.d)
+		m.set_shader_parameter("screen_plane", plane)
 
 
 # After every room is loaded. `layout` is house.json's, or empty.
@@ -278,7 +316,7 @@ func begin(layout: Dictionary, main: Node) -> void:
 	_sort_nodes()
 	on = true
 	for room: String in live:   # switched on while the house was loading (a TV's autostart)
-		_glass(room, true)
+		_glass(room)
 
 
 # The manifest references a spec ID, independent of Godot's display names.
@@ -696,7 +734,7 @@ func _look_through(room: String, view: PackedVector2Array, came: int, deep: int,
 				if port_poly.size() >= 3 and not (via_window and _yards.has(beyond)):
 					var pbox: AABB = p.box
 					var dist := _eye.distance_to(_eye.clamp(pbox.position, pbox.end))
-					if dist <= window_cull_dist or live.has(beyond):
+					if dist <= window_cull_dist or (live.has(beyond) and _shows_screen(beyond, pbox.get_center())):
 						_seen[beyond] = true
 						_seen_portal[beyond] = true
 						if dist <= window_arch_dist and _first_view(beyond, port_poly):
@@ -758,7 +796,8 @@ func _look_in(i: int, view: PackedVector2Array, to_view: Transform3D) -> void:
 	var center_dist := maxf(_eye.distance_to(window.center), 0.001)
 	var cos_inc := perp / center_dist
 	var below_sill := wbox.position.y - _eye.y
-	if not live.has(window.room) and (dist > window_cull_dist or below_sill > window_high_sill or (dist > window_graze and cos_inc < 0.18)):
+	var to_screen := live.has(window.room) and _shows_screen(window.room, window.center)   # the distance tier doesn't hide it
+	if (dist > window_cull_dist and not to_screen) or below_sill > window_high_sill or (dist > window_graze and cos_inc < 0.18):
 		if not _seen.has(window.room):
 			impostor_rooms[window.room] = true
 		return
@@ -775,12 +814,13 @@ func _look_in(i: int, view: PackedVector2Array, to_view: Transform3D) -> void:
 
 
 # From far outside, through a window into `room`: a live room next to it is drawn when the opening between
-# them shows through the window and is not shut.
+# them shows through the window, is not shut, and is in front of its screen.
 func _look_live(room: String, view: PackedVector2Array, to_view: Transform3D) -> void:
 	for i: int in _of[room]:
 		var p: Dictionary = portals[i]
 		var beyond: String = p.rooms[1] if p.rooms[0] == room else p.rooms[0]
-		if live.has(beyond) and _looked_shut[i] == 0 and not _through(p.corners, view, to_view).is_empty():
+		if live.has(beyond) and _looked_shut[i] == 0 and _shows_screen(beyond, (p.box as AABB).get_center()) \
+				and not _through(p.corners, view, to_view).is_empty():
 			_seen[beyond] = true
 
 
