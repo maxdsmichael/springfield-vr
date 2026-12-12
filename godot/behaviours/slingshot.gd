@@ -9,6 +9,10 @@
 #     stretch ticks in both hands, sight through the wooden Y-fork, and release to launch! (Pulling and
 #     snapping an empty pouch automatically launches a pocket marble so every draw fires cleanly.)
 #   - Sleeps at zero CPU cost whenever resting in the toy box or on the floor.
+#
+# The bands and the pouch hang on the slingshot itself (the game model's own stiff band is left out by the
+# room spec), so they go wherever it goes, dropped, knocked or tidied, with nothing to update while it lies
+# still. The marbles are made at load and taken in turn: the eleventh shot fires the first marble again.
 extends Node3D
 
 const FORK_L := Vector3(-0.036, 0.218, 0.0)
@@ -29,7 +33,8 @@ var carried: Carried
 var pouch_grip: Holdable
 var loaded_item: Carried
 var shots := 0
-var marbles: Array[Carried] = []
+var marbles: Array[Carried] = []   # marbles in play, the one fired longest ago first
+var _spare: Array[Carried] = []    # marbles put away: made at load, so a shot makes nothing new
 
 var _pouch_node: Node3D
 var _pouch_mesh: MeshInstance3D
@@ -40,7 +45,6 @@ var _fork_r_local := FORK_R
 var _pouch_rest_local := POUCH_REST
 var _handle_local := Vector3(0.0, -0.05, 0.0)
 var _fork_right_local := Vector3.RIGHT
-var _pouch_world := Vector3.ZERO
 var _draw_dist := 0.0
 var _last_tick_dist := 0.0
 var _thumb_was := false
@@ -88,10 +92,11 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		return
 	_measure_forks()
 
+	# On the slingshot itself, so they go where it goes. Standing on their own in the room, they stayed with
+	# their outlines where it was let go, and on the floor when tidying took it home.
 	_pouch_node = Node3D.new()
 	_pouch_node.name = "slingshot pouch"
-	_pouch_node.top_level = true
-	add_child(_pouch_node)
+	prop.add_child(_pouch_node)
 
 	_pouch_mesh = MeshInstance3D.new()
 	var pm := BoxMesh.new()
@@ -124,10 +129,13 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		if pouch_grip.holder != null:
 			app.grabber.release(pouch_grip.holder)
 		_release_unfired_ammo()
-		_sync_idle_bands()
+		_rest_pose()
 		set_physics_process(false))
 
-	_sync_idle_bands()
+	var marble_mat := _flat_mat(MARBLE_COLOUR)
+	for i in MAX_MARBLES:
+		_spare.append(_make_marble(marble_mat, i + 1))
+	_rest_pose()
 	set_physics_process(false)
 
 
@@ -144,8 +152,7 @@ func _make_band(mesh: CylinderMesh, mat: StandardMaterial3D, band_name: String) 
 	mi.name = band_name
 	mi.mesh = mesh
 	mi.material_override = mat
-	mi.top_level = true
-	add_child(mi)
+	prop.add_child(mi)
 	return mi
 
 
@@ -205,6 +212,9 @@ func _measure_forks() -> void:
 		_fork_l_local = Vector3(mid.x - box.size.x * 0.38, box.position.y + box.size.y * 0.62, mid.z)
 		_fork_r_local = Vector3(mid.x + box.size.x * 0.38, box.position.y + box.size.y * 0.62, mid.z)
 	_pouch_rest_local = (_fork_l_local + _fork_r_local) * 0.5 - Vector3(0.0, box.size.y * 0.05, 0.0)
+	# The fist closes a third of the way up from the foot to the fork tips: by the tips, not the whole height,
+	# which counted the game's stiff band (left out now) and would move the grip if it ever came back.
+	_handle_local.y = box.position.y + ((_fork_l_local.y + _fork_r_local.y) * 0.5 - box.position.y) * 0.33
 
 
 func _seat_upright_grip(hand: XRController3D) -> void:
@@ -228,19 +238,20 @@ func _fork_mid_world() -> Vector3:
 	return prop.to_global((_fork_l_local + _fork_r_local) * 0.5)
 
 
-func _sync_idle_bands() -> void:
-	_pouch_world = prop.to_global(_pouch_rest_local)
-	_pouch_node.global_transform = Transform3D(prop.global_basis, _pouch_world)
-	_place_band(_band_l, prop.to_global(_fork_l_local), _pouch_world, 1.0)
-	_place_band(_band_r, prop.to_global(_fork_r_local), _pouch_world, 1.0)
+# The pouch back between the fork tips, the bands slack. In the slingshot's own frame, so it stays put on it.
+func _rest_pose() -> void:
+	_pouch_node.transform = Transform3D(Basis.IDENTITY, _pouch_rest_local)
+	_place_band(_band_l, _fork_l_local, _pouch_rest_local, 1.0)
+	_place_band(_band_r, _fork_r_local, _pouch_rest_local, 1.0)
 
 
+# A band from `a` to `b`, both in the slingshot's own frame.
 func _place_band(mi: MeshInstance3D, a: Vector3, b: Vector3, thin_scale: float) -> void:
 	var seg := b - a
 	var len_m := maxf(seg.length(), 0.004)
 	var dir := seg / len_m
 	var basis := Basis(Quaternion(Vector3.UP, dir)).scaled_local(Vector3(thin_scale, len_m, thin_scale))
-	mi.global_transform = Transform3D(basis, (a + b) * 0.5)
+	mi.transform = Transform3D(basis, (a + b) * 0.5)
 
 
 func _on_pouch_taken(hand: XRController3D) -> void:
@@ -252,14 +263,14 @@ func _on_pouch_taken(hand: XRController3D) -> void:
 
 func _on_pouch_released(hand: XRController3D) -> void:
 	var fork_mid := _fork_mid_world()
-	var pull_vec := fork_mid - _pouch_world
+	var pull_vec := fork_mid - _pouch_node.global_position
 	var dist := pull_vec.length()
 	if dist >= MIN_FIRE_DRAW and carried.holder != null:
 		_fire(pull_vec / dist, clampf(dist / MAX_DRAW, 0.0, 1.0), hand)
 	else:
 		_release_unfired_ammo()
 	_draw_dist = 0.0
-	_sync_idle_bands()
+	_rest_pose()
 
 
 func load_ammo(item: Carried) -> bool:
@@ -281,11 +292,24 @@ func load_ammo(item: Carried) -> bool:
 	return true
 
 
+# A marble in the pouch: a spare one, or once all are in play, the one fired longest ago, gone from where
+# it lay. Nothing is made or freed here; the marbles and their outlines were all made at load.
 func spawn_marble() -> Carried:
 	if loaded_item != null and is_instance_valid(loaded_item.body):
 		return loaded_item
+	var c: Carried = _spare.pop_back() if not _spare.is_empty() else marbles.pop_front()
+	_put_away(c)
+	marbles.append(c)
+	c.enabled = true
+	c.body.visible = true
+	load_ammo(c)
+	return c
+
+
+# One marble, with its outline, put away until a shot takes it. They share one material.
+func _make_marble(mat: Material, number: int) -> Carried:
 	var body := RigidBody3D.new()
-	body.name = "Loose slingshot marble"
+	body.name = "Loose slingshot marble %d" % number
 	var col := CollisionShape3D.new()
 	var sph := SphereShape3D.new()
 	sph.radius = 0.017
@@ -298,28 +322,37 @@ func spawn_marble() -> Carried:
 	sm.radial_segments = 12
 	sm.rings = 6
 	mi.mesh = sm
-	mi.material_override = _flat_mat(MARBLE_COLOUR)
+	mi.material_override = mat
 	body.add_child(mi)
 	app.house.outline(mi)
 	var box := AABB(Vector3.ONE * -0.017, Vector3.ONE * 0.034)
 	Matter.apply(body, box, {"material": "rubber", "mass": 0.045})
 	add_child(body)
-	body.global_position = _pouch_world
+	body.global_transform = Transform3D(Basis.IDENTITY, prop.to_global(_pouch_rest_local))
 	var c := Carried.new()
 	c.box = box
 	c.kind = Matter.of({"material": "rubber"})
 	body.add_child(c)
-	marbles.append(c)
-	while marbles.size() > MAX_MARBLES:
-		var old: Carried = marbles.pop_front()
-		if is_instance_valid(old) and is_instance_valid(old.body):
-			if old.holder:
-				app.grabber.release(old.holder)
-			for lines in old.body.find_children("*", "MeshInstance3D", true, false):
-				app.house.line_nodes.erase(lines)
-			old.body.queue_free()
-	load_ammo(c)
+	_put_away(c)
 	return c
+
+
+# Out of play: still, hidden with its outline, and out of reach of hands and of everything that flies.
+# It waits in the slingshot's pouch, measured from the slingshot's body, which tidying has already moved
+# (what is seen of the slingshot follows its body a moment later).
+func _put_away(c: Carried) -> void:
+	if c.holder:
+		app.grabber.release(c.holder)
+	if c == loaded_item:
+		loaded_item = null
+	c.enabled = false
+	c.body.freeze = true
+	c.body.collision_layer = 0
+	c.body.collision_mask = 0
+	c.body.linear_velocity = Vector3.ZERO
+	c.body.angular_velocity = Vector3.ZERO
+	c.body.visible = false
+	c.body.global_position = carried.body.global_transform * _pouch_rest_local
 
 
 func _try_capture_nearby_ammo() -> void:
@@ -410,7 +443,7 @@ func _physics_process(dt: float) -> void:
 	if _fire_cooldown > 0.0:
 		_fire_cooldown = maxf(0.0, _fire_cooldown - dt)
 	if carried == null or (carried.holder == null and pouch_grip.holder == null):
-		_sync_idle_bands()
+		_rest_pose()
 		set_physics_process(false)
 		return
 
@@ -430,36 +463,34 @@ func _physics_process(dt: float) -> void:
 		var raw_target: Vector3 = pouch_grip.holder.global_transform * Hands.GRIP
 		var pull := raw_target - fork_mid
 		_draw_dist = minf(pull.length(), MAX_DRAW)
-		_pouch_world = fork_mid + (pull.normalized() * _draw_dist if pull.length() > 0.001 else Vector3.ZERO)
-		var forward := (fork_mid - _pouch_world).normalized() if _draw_dist > 0.01 else -prop.global_basis.z
+		var pouch_at := fork_mid + (pull.normalized() * _draw_dist if pull.length() > 0.001 else Vector3.ZERO)
+		var forward := (fork_mid - pouch_at).normalized() if _draw_dist > 0.01 else -prop.global_basis.z
 		var right := (fork_r - fork_l).normalized()
 		var up := right.cross(forward).normalized()
 		if up.length_squared() < 0.01:
 			up = Vector3.UP
-		_pouch_node.global_transform = Transform3D(Basis(right, up, -forward).orthonormalized(), _pouch_world)
+		_pouch_node.global_transform = Transform3D(Basis(right, up, -forward).orthonormalized(), pouch_at)
+		var thin := lerpf(1.0, 0.62, clampf(_draw_dist / MAX_DRAW, 0.0, 1.0))
+		_place_band(_band_l, _fork_l_local, _pouch_node.position, thin)
+		_place_band(_band_r, _fork_r_local, _pouch_node.position, thin)
 		if absf(_draw_dist - _last_tick_dist) >= 0.065:
 			_last_tick_dist = _draw_dist
 			var strain := clampf(_draw_dist / MAX_DRAW, 0.15, 1.0)
 			Haptics.pulse(pouch_grip.holder, lerpf(0.18, 0.52, strain), 0.026, lerpf(125.0, 185.0, strain))
 			if carried.holder:
 				Haptics.pulse(carried.holder, lerpf(0.14, 0.40, strain), 0.022, lerpf(120.0, 175.0, strain))
-	else:
+	else:   # at rest on the slingshot, where _rest_pose left it: nothing to move
 		_draw_dist = 0.0
-		_pouch_world = prop.to_global(_pouch_rest_local)
-		_pouch_node.global_transform = Transform3D(prop.global_basis, _pouch_world)
 		_try_capture_nearby_ammo()
-
-	var thin := lerpf(1.0, 0.62, clampf(_draw_dist / MAX_DRAW, 0.0, 1.0))
-	_place_band(_band_l, fork_l, _pouch_world, thin)
-	_place_band(_band_r, fork_r, _pouch_world, thin)
 
 	if loaded_item != null:
 		if not is_instance_valid(loaded_item.body) or loaded_item.holder != null:
 			loaded_item = null
 		else:
-			var aim := (fork_mid - _pouch_world).normalized() if _draw_dist > 0.015 else prop.global_basis.z
+			var pouch_at := _pouch_node.global_position
+			var aim := (fork_mid - pouch_at).normalized() if _draw_dist > 0.015 else prop.global_basis.z
 			var center_off := loaded_item.box.get_center()
-			loaded_item.body.global_transform = Transform3D( _pouch_node.global_basis, _pouch_world + aim * 0.018 - _pouch_node.global_basis * center_off)
+			loaded_item.body.global_transform = Transform3D(_pouch_node.global_basis, pouch_at + aim * 0.018 - _pouch_node.global_basis * center_off)
 
 
 func tidy() -> void:
@@ -469,13 +500,9 @@ func tidy() -> void:
 		loaded_item.tidy()
 	loaded_item = null
 	for m in marbles:
-		if is_instance_valid(m) and is_instance_valid(m.body):
-			if m.holder:
-				app.grabber.release(m.holder)
-			for lines in m.body.find_children("*", "MeshInstance3D", true, false):
-				app.house.line_nodes.erase(lines)
-			m.body.queue_free()
+		_put_away(m)
+	_spare.append_array(marbles)
 	marbles.clear()
 	_draw_dist = 0.0
-	_sync_idle_bands()
+	_rest_pose()
 	set_physics_process(false)
