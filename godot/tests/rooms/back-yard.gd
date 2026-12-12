@@ -656,6 +656,14 @@ func _barbecue_stream_and_trail(t: Node) -> void:
 		else:
 			t.check("lit a metre along the rim, the trail burns down beside the dry coals and they stay unlit (%d of %d places burning, grill %s)" % [burnt, trail.nodes.size(), "lit" if bbq.lit else "out"],
 					not bbq.lit and burnt == trail.nodes.size())
+			# The review's probe, at the grill: fluid reaching the dry coals while the trail beside them
+			# still burns lights them. 4 ml, handed over as a stream landing on them does (_feed): less than
+			# the grill's own flame check waits for (5 ml).
+			var burning_by: bool = LF.reaches(trail, c, true)
+			bbq.add_lighter_fluid(0.004)
+			await t._frames(30)
+			t.check("then 4 ml reaching the dry coals while the trail beside them still burns (%s) lights them (grill %s)" % [burning_by, "lit" if bbq.lit else "out"],
+					burning_by and bbq.lit)
 		bbq.tidy()
 		trail.tidy()
 		lf.fluid_left = lf.CAPACITY

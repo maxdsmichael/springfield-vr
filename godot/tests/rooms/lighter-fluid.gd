@@ -4,7 +4,8 @@
 # - it pours only what its thin stream carries, so a full bottle lasts 15-25 s of squeezing;
 # - sprayed through a flame, the stream catches, and what it lands on burns rather than lying wet;
 # - a wet line laid on the hearth up to the logs catches when they are lit, and burns back along its length;
-# - sprayed up the fireplace's brick front onto lit logs, it lies on the wall too, and catches there.
+# - sprayed up the fireplace's brick front onto lit logs, it lies on the wall too, and catches there;
+# - fluid reaching dry logs while a trail beside them burns lights them.
 # The bottle lives on the back-yard patio, so this needs the living room and the back yard.
 extends RefCounted
 
@@ -257,13 +258,22 @@ func _trail_to_logs(t: Node, lighter: Node, soaked: bool) -> void:
 	else:
 		t.check("lit a metre out, the trail burns back to the dry logs and they stay unlit (%d of %d places burning, fire %s)" % [burnt, trail.nodes.size(), "lit" if fp.lit else "out"],
 				not fp.lit and burnt == trail.nodes.size())
+		# The review's probe: fluid reaching the logs while the trail beside them still burns lights them
+		# too, not only fluid on them before it caught. 4 ml, handed over as a stream landing on them does
+		# (lighter_fluid.gd _feed): less than a lighter needs.
+		var burning_by := reaches(trail, c, true)
+		fp.add_lighter_fluid(0.004)
+		await t._frames(30)
+		t.check("then 4 ml reaching the dry logs while the trail beside them still burns (%s) lights them (fire %s)" % [burning_by, "lit" if fp.lit else "out"],
+				burning_by and fp.lit)
 	await _clear(t)
 
 
-# Whether some spot of the trail, once burning, licks into the bed of the fire whose coals are at `coals`.
-static func reaches(fluid: FluidTrail, coals: Vector3) -> bool:
+# Whether some spot of the trail (burning now, if `burning`; else once it burns) licks into the bed of the
+# fire whose coals are at `coals`.
+static func reaches(fluid: FluidTrail, coals: Vector3, burning := false) -> bool:
 	var bed := AABB(coals + Fire.BED.position, Fire.BED.size)
-	return fluid.nodes.any(func(nd: Dictionary) -> bool: return bed.intersects(AABB(nd.pos, Vector3(0, FLAME.y, 0)).grow(FLAME.x)))
+	return fluid.nodes.any(func(nd: Dictionary) -> bool: return (nd.burning or not burning) and bed.intersects(AABB(nd.pos, Vector3(0, FLAME.y, 0)).grow(FLAME.x)))
 
 
 # Where the stream drawn now ends: the middle of its tube's last ring.

@@ -4,6 +4,8 @@
 #   Burning fluid is drawn only as flame, never as wet fluid under it.
 # - It lies on floors, walls and logs alike, and catches and burns along them in any direction. It catches
 #   from a flame, from a lit fire's bed (Fire.burning_at) or from its own burning fluid nearby.
+# - Its flames light logs or coals with fluid on them (Fire.light_soaked_beds), as a spot catches and
+#   again while it burns.
 # - 1 MultiMeshInstance3D draw call for burning flame tongues (two-tone vertex-coloured cel flames).
 # - 1 pre-allocated shadowless OmniLight3D + throttled House.set_glow() for reactive night firelight.
 class_name FluidTrail
@@ -257,7 +259,8 @@ func _ignite_node(nd: Dictionary) -> void:
 		return
 	nd.burning = true
 	if is_inside_tree():   # its flame licking into logs or coals with fluid on them lights them
-		Fire.light_soaked_beds(get_tree(), AABB(nd.pos, Vector3(0.0, FLAME_H, 0.0)).grow(FLAME_W))
+		var flame: Array[AABB] = [_flame_box(nd.pos)]
+		Fire.light_soaked_beds(get_tree(), flame)
 	Fire.changed()   # a new flame for Fire.any_flame_near and Fire.douse
 	_dirty_mesh = true   # drawn as flame from now on, not as wet fluid
 	nd.burn_t = BURN_DURATION + clampf(float(nd.fuel) * 40.0, 0.0, 2.0)
@@ -266,6 +269,11 @@ func _ignite_node(nd: Dictionary) -> void:
 	if _ignite_sfx_cd <= 0.0:
 		_ignite_sfx_cd = 0.18
 		Sounds.play("fluid_ignite", nd.pos, -4.0, randf_range(0.96, 1.12))
+
+
+# What the flame of a spot burning at `pos` fills: FLAME_H tall, FLAME_W to each side.
+static func _flame_box(pos: Vector3) -> AABB:
+	return AABB(pos, Vector3(0.0, FLAME_H, 0.0)).grow(FLAME_W)
 
 
 func _physics_process(dt: float) -> void:
@@ -328,6 +336,15 @@ func _physics_process(dt: float) -> void:
 		for nd in newly_lit:
 			_ignite_node(nd)
 			wet_dirty = true
+
+	# Fluid that reaches logs or coals beside a spot already burning lights them too, not only fluid that was
+	# on them when the spot caught (_ignite_node): squirted onto the dry logs while the trail burns beside
+	# them, say. Asked as often as unlit spots look for a flame (_ignite_probe_cd), one question for all.
+	if probe_external and tree != null and not burning_indices.is_empty():
+		var flames: Array[AABB] = []
+		for bi in burning_indices:
+			flames.append(_flame_box(nodes[bi].pos))
+		Fire.light_soaked_beds(tree, flames)
 
 	# Remove expired nodes:
 	var j := nodes.size() - 1
