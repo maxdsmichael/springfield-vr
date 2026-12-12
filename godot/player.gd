@@ -197,6 +197,7 @@ func spawn(at: Vector3, yaw: float) -> void:
 		if _fading:
 			_fading.kill()
 		_set_fade(0.0)
+	climber.stop()
 	body.teleport(Transform3D(Basis(Vector3.UP, yaw), at))
 
 

@@ -1,14 +1,27 @@
 # XR Tools moves the body and carries the tracked origin along with it. The Grabber handles input and
 # hand locking, so a rung competes for a hand in exactly the same way as a prop.
+#
+# Topping out. In VR your legs can't step you up onto a ledge, so the top of a climb used to need an arm
+# pulled straight down and then dragged back toward you, and letting go anywhere short of that dropped
+# you all the way down. Now, let go of the last hold with your head above a floor just ahead of you, your
+# feet no more than MANTLE_RISE under it, and you are lifted onto it in a short eased move: up first,
+# then across (a mantle). Let go lower down and you still fall (decision R9).
 class_name ClimbMovement
 extends XRToolsMovementProvider
 
 const ANCHOR := "climb_anchor"  # tracked controller's original position in the rung frame
 const MAX_SPEED := 2.0
 const BREAK_DISTANCE := 0.75  # lose a handhold rather than drag the view after tracking loss
+const MANTLE_TIME := 0.35     # seconds: quick, and eased at both ends so it reads as a move, not a jolt
+const MANTLE_RISE := 0.6      # the most a mantle lifts your feet: the last step a real leg would make
+const MANTLE_REACH := 1.0     # how far ahead it looks for somewhere to stand
+const MANTLE_TURNS := [0.0, -0.5, 0.5, -1.0, 1.0]   # radians off the way you face: straight on first, then to the sides (you may be looking at a side grip)
 
 var order := 4  # before the turn and walk providers, which pause while a rung is held
 var grabber: HandGrabber
+var _climbing := false        # a hold was in a hand last step
+var _mantle := Vector3.ZERO   # the whole move of a mantle under way...
+var _mantle_t := -1.0         # ...and how far into it, in seconds (negative: none)
 
 
 static func add_rung(part: Node3D) -> void:
@@ -19,9 +32,19 @@ static func add_rung(part: Node3D) -> void:
 	part.add_child(rung)
 
 
+# A teleport (Player.spawn) ends a mantle under way: what is left of it would land you somewhere else.
+func stop() -> void:
+	_climbing = false
+	_mantle_t = -1.0
+	is_active = false
+
+
 func physics_movement(dt: float, body: XRToolsPlayerBody, disabled: bool) -> bool:
+	if _mantle_t >= 0.0:
+		return _mantle_step(dt, body)
 	is_active = false
 	if disabled or not enabled or grabber == null:
+		_climbing = false
 		return false
 	var pull := Vector3.ZERO
 	# The Grabber inserts a hand when it takes something. The most recent rung leads.
@@ -36,10 +59,84 @@ func physics_movement(dt: float, body: XRToolsPlayerBody, disabled: bool) -> boo
 		pull = offset
 		is_active = true
 	if not is_active:
+		var let_go := _climbing
+		_climbing = false
+		if let_go and _start_mantle(body):
+			return _mantle_step(dt, body)
 		return false
+	_climbing = true
 	body.velocity = Vector3.ZERO
 	var motion := pull.limit_length(dt * MAX_SPEED)
 	var collision := body.move_and_collide(motion)
 	if collision:
 		body.move_and_collide(collision.get_remainder().slide(collision.get_normal()))
 	return true
+
+
+# Somewhere to stand just ahead: a floor under your eyes and no more than MANTLE_RISE over your feet,
+# wide enough that you stand on it and not on its very edge, with room for you on the way there (up
+# first, then across, so a railing or a wall in between rules it out). Only while nothing is under you:
+# let go of a rail while standing on a floor, and you stay where you are.
+func _start_mantle(body: XRToolsPlayerBody) -> bool:
+	var feet := body.global_position
+	var eyes := body.camera_node.global_transform
+	var space := body.get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.new()
+	ray.collision_mask = body.collision_mask
+	ray.exclude = [body.get_rid()]
+	var under := _floor(space, ray, feet, feet.y + 0.3, feet.y - 0.3)
+	if under.is_finite() and feet.y - under.y < 0.05:
+		return false   # standing on something already
+	var face := -eyes.basis.z + eyes.basis.y   # the way your face points, along the floor, even looking down over the edge
+	face.y = 0.0
+	if face.length() < 0.1:
+		return false
+	face = face.normalized()
+	var back := body.player_radius + 0.1   # the back of where you'd stand is on the floor too
+	for turn: float in MANTLE_TURNS:
+		var way := face.rotated(Vector3.UP, turn)
+		for step in range(3, int(MANTLE_REACH * 10.0) + 1):
+			var at := feet + way * (step * 0.1)
+			var spot := _floor(space, ray, at, eyes.origin.y, feet.y - 0.3)
+			if not spot.is_finite() or spot.y - feet.y > MANTLE_RISE:
+				continue
+			if absf(_floor(space, ray, at - way * back, eyes.origin.y, feet.y - 0.3).y - spot.y) > 0.05:
+				continue
+			var lift := Vector3.UP * (maxf(spot.y - feet.y, 0.0) + 0.03)
+			var across := Vector3(spot.x - feet.x, 0.0, spot.z - feet.z)
+			if body.test_move(body.global_transform, lift) or body.test_move(body.global_transform.translated(lift), across):
+				continue
+			_mantle = spot - feet
+			_mantle_t = 0.0
+			return true
+	return false
+
+
+# The top of a walkable floor straight below `at`, between heights `top` and `bottom`; INF if none.
+func _floor(space: PhysicsDirectSpaceState3D, ray: PhysicsRayQueryParameters3D, at: Vector3, top: float, bottom: float) -> Vector3:
+	ray.from = Vector3(at.x, top, at.z)
+	ray.to = Vector3(at.x, bottom, at.z)
+	var hit := space.intersect_ray(ray)
+	return hit.position if not hit.is_empty() and hit.normal.y > 0.7 else Vector3.INF
+
+
+func _mantle_step(dt: float, body: XRToolsPlayerBody) -> bool:
+	var before := _mantle_at(_mantle_t / MANTLE_TIME)
+	_mantle_t += dt
+	var k := minf(_mantle_t / MANTLE_TIME, 1.0)
+	body.global_position += _mantle_at(k) - before   # by steps, so your real head still moves you as it goes
+	body.velocity = Vector3.ZERO
+	is_active = k < 1.0
+	if not is_active:
+		_mantle_t = -1.0
+	return true
+
+
+# The move starts and stops gently (smoothstep). Within it the rise eases out as the step across eases
+# in, so you come up over the edge, not through it. To a floor a little below your feet you go down as
+# you go across.
+func _mantle_at(k: float) -> Vector3:
+	var a := smoothstep(0.0, 1.0, k) * PI / 2.0
+	var over := 1.0 - cos(a)
+	var up := sin(a) if _mantle.y > 0.0 else over
+	return Vector3(_mantle.x * over, _mantle.y * up, _mantle.z * over)

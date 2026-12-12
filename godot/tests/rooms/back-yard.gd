@@ -110,12 +110,13 @@ func _patio_door_and_kitchen_window_sky(t: Node) -> void:
 	await t._frames(3)
 
 
-func _take_rung(t: Node, hand: XRController3D, rung: Holdable) -> bool:
+# A hand takes the board at its middle, or `up` metres above it (a tall grip).
+func _take_rung(t: Node, hand: XRController3D, rung: Holdable, up := 0.0) -> bool:
 	if rung == null:
 		t.check("the climbable board exists", false)
 		return false
 	var box: AABB = (rung.part as MeshInstance3D).get_aabb()
-	var point := rung.part.to_global(Vector3(box.get_center().x, box.get_center().y, box.end.z + 0.024))
+	var point := rung.part.to_global(Vector3(box.get_center().x, box.get_center().y + up, box.end.z + 0.024))
 	await t._go(hand, point)
 	await t._grip(hand, true)
 	t.check("gripping takes %s" % rung.part.name, rung.holder == hand)
@@ -175,17 +176,28 @@ func _west_path_and_treehouse_climb(t: Node) -> void:
 		hand = other
 		other = previous
 
+	# The top: one pull on a landing grip, from the shoulder down to the hip, as a real arm pulls. That
+	# leaves your feet just under the deck and your body beside its edge. Let go and you are lifted onto it
+	# (the mantle in lib/interact/climb_movement.gd) within half a second, your head through nothing on
+	# the way, and not dropped back to the lawn.
 	var rail: Holdable = t._holdable("landing east grip", ROOM)
-	if await _take_rung(t, hand, rail):
+	if await _take_rung(t, hand, rail, 0.25):
 		await t._grip(other, false)
-		hand.position.y -= 0.61
+		hand.position.y = 0.9
 		await t._frames(33)
-		hand.position.z += 0.67
-		await t._frames(34)
+		var hung := body.global_position
 		await t._grip(hand, false)
-		await t._frames(35)
-		t.check("letting go lands on Bart's treehouse deck without a fling (%s)" % body.global_position,
-				body.global_position.z < -13.52 and absf(body.global_position.y - 2.48) < 0.062)
+		var clipped := []
+		for i in 36:
+			await t.get_tree().physics_frame
+			if _in_wall(t, player.head.global_position, 0.1):
+				clipped.append(player.head.global_position)
+		var landed := body.global_position
+		t.check("letting go at the top of the ladder, hanging %.2f m under the deck and %.2f m short of its edge, stands you on it within half a second (%s)" % [
+				2.48 - hung.y, hung.z + 13.31, landed],
+				landed.z < -13.52 and absf(landed.y - 2.48) < 0.062 and body.on_ground)
+		t.check("and your head goes through nothing on the way, nor your body where it lands (head in a wall at %s)" % [clipped],
+				clipped.is_empty() and not _body_in_wall(t, body))
 
 		var walk_in: XRToolsMovementProvider = t.Stick.new()
 		walk_in.push = Vector2(0, 1.25)
@@ -200,6 +212,79 @@ func _west_path_and_treehouse_climb(t: Node) -> void:
 	t.app.grabber.release_all()
 	await t._grip(t.left, false)
 	await t._grip(t.right, false)
+
+	# 4. And back down: on the landing with your back to the edge, take a grip, push it away (your body goes
+	# back over the edge) and up, then down the rungs hand over hand, each pushed up from the chest, to the lawn.
+	player.spawn(Vector3(8.4, 2.44, -13.45), 0.0)
+	await t._frames(20)
+	hand = t.left
+	other = t.right
+	if await _take_rung(t, hand, rail):
+		await _push(t, hand, Vector3(0, 0, -0.5))
+		await _push(t, hand, Vector3(0, 0.6, 0))
+		var held := _middle(rail).y
+		for i in 8:
+			if body.global_position.y < -0.3:
+				break
+			var next: Holdable = null
+			for number in range(8, 0, -1):
+				var rung: Holdable = t._holdable("treehouse rung %02d" % number, ROOM)
+				if rung != null and _middle(rung).y < held - 0.1 and _middle(rung).y - player.global_position.y < 1.2:
+					next = rung
+					break
+			if next == null or not await _take_rung(t, other, next):
+				break
+			held = _middle(next).y
+			await t._grip(hand, false)
+			await _push(t, other, Vector3(0, 1.75 - other.position.y, 0))
+			var previous := hand
+			hand = other
+			other = previous
+		await t._grip(hand, false)
+		await t._grip(other, false)
+		await t._frames(72)
+		t.check("climbing back down the ladder puts you on the lawn (%s)" % body.global_position,
+				absf(body.global_position.y + 0.34) < 0.05 and body.on_ground)
+	t.app.grabber.release_all()
+	await t._grip(t.left, false)
+	await t._grip(t.right, false)
+
+
+func _middle(rung: Holdable) -> Vector3:
+	return rung.part.to_global((rung.part as MeshInstance3D).get_aabb().get_center())
+
+
+# The hand moves at a real hand's pace, in your room (the origin's frame).
+func _push(t: Node, hand: XRController3D, by: Vector3) -> void:
+	var from := hand.position
+	var n := ceili(by.length() / 0.02)
+	for i in n:
+		hand.position = from + by * (i + 1.0) / n
+		await t.get_tree().physics_frame
+	await t._frames(8)
+
+
+func _in_wall(t: Node, at: Vector3, radius: float) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = radius
+	q.shape = ball
+	q.transform = Transform3D(Basis.IDENTITY, at)
+	q.collision_mask = Layers.WORLD
+	return not t.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+# The body's capsule, lifted off the floor it stands on, overlaps nothing it bumps into.
+func _body_in_wall(t: Node, body: XRToolsPlayerBody) -> bool:
+	for n in body.get_children(true):
+		if n is CollisionShape3D:
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = n.shape
+			q.transform = n.global_transform.translated(Vector3.UP * 0.03)
+			q.collision_mask = body.collision_mask
+			q.exclude = [body.get_rid()]
+			return not t.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+	return false
 
 
 func _barbecue_retention_fireball_and_water_douse(t: Node) -> void:
