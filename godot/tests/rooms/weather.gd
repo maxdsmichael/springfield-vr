@@ -13,6 +13,7 @@ func run(t: Node) -> void:
 	t.add_child(camera)
 	camera.make_current()
 	camera.position = Vector3(5.62, 1.55, 9.9)
+	_sky(t, house)
 	await _seasons(t)
 	app.settings.reset("weather")
 	app._apply_settings()
@@ -80,6 +81,22 @@ func run(t: Node) -> void:
 	app._apply_settings()
 	camera.queue_free()
 	app.head.make_current()
+
+
+func _sky(t: Node, house: House) -> void:
+	var skies := house.sky_materials
+	t.check("the house has skies for windows and the yards", skies.size() > 2)
+	if skies.is_empty():
+		return
+	house.set_moon_date({"year": 1970, "month": 1, "day": 1})
+	var slim: float = skies[0].get_shader_parameter("moon_phase")
+	house.set_moon_date({"year": 1970, "month": 1, "day": 16})
+	house.set_time_of_day("night")
+	var match_all := slim < 0.0
+	for sky in skies:
+		match_all = match_all and sky.get_shader_parameter("moon_phase") > 1.0 and is_equal_approx(sky.get_shader_parameter("hour"), 23.2)
+	t.check("the window cards and domes share the lunar phase and the hour", match_all)
+	house.set_moon_date(Time.get_date_dict_from_system())
 
 
 func _snow(t: Node) -> void:

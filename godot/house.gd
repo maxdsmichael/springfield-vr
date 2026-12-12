@@ -843,17 +843,6 @@ func _flatten_materials(mi: MeshInstance3D) -> void:
 			if is_dome and texture != null:
 				sm.set_shader_parameter("clouds_tex", texture)
 				sm.set_shader_parameter("has_clouds_tex", 1.0)
-			elif not is_dome:
-				var sb := mi.mesh.get_aabb()
-				var out_dir := Vector3(0.0, 0.0, -1.0)
-				if sb.size.x < sb.size.z:
-					var room_mid_x := (mi.get_parent() as Node3D).global_position.x + 2.0 if mi.get_parent() is Node3D else 0.0
-					out_dir = Vector3(1.0 if (mi.global_transform * sb.get_center()).x > room_mid_x else -1.0, 0.0, 0.0)
-				else:
-					var room_mid_z := (mi.get_parent() as Node3D).global_position.z - 2.0 if mi.get_parent() is Node3D else 0.0
-					out_dir = Vector3(0.0, 0.0, 1.0 if (mi.global_transform * sb.get_center()).z > room_mid_z else -1.0)
-				sm.set_shader_parameter("is_window_backdrop", 1.0)
-				sm.set_shader_parameter("sky_out", out_dir)
 			mi.set_surface_override_material(i, sm)
 			if not sm in sky_materials:
 				sky_materials.append(sm)
@@ -1829,6 +1818,14 @@ func flash_sky(colour: Color, decay_rate := 1.6) -> void:
 	_sky_flash = Color(maxf(_sky_flash.r, colour.r), maxf(_sky_flash.g, colour.g), maxf(_sky_flash.b, colour.b), 1.0)
 	_sky_flash_decay = maxf(decay_rate, 0.2)
 	_push_sky_uniforms()
+
+
+func set_moon_date(date: Dictionary) -> void:
+	# A cartoon month. Keep a sliver lit even on the darkest night.
+	var days := float(Time.get_unix_time_from_datetime_dict(date)) / 86400.0
+	var phase := 0.29 - 0.83 * cos(TAU * fposmod(days, 29.5) / 29.5)
+	for sm in sky_materials:
+		sm.set_shader_parameter("moon_phase", phase)
 
 
 func _push_sky_uniforms() -> void:

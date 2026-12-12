@@ -10,10 +10,8 @@ uniform float overcast = 0.0;
 uniform sampler2D clouds_tex : source_color, hint_default_black;       // front-porch sky.png on domes
 uniform float has_clouds_tex = 0.0;
 uniform vec3 sky_flash = vec3(0.0);                                    // additive fireball flash colour
-uniform float is_window_backdrop = 0.0;                                // 1.0 on standalone indoor window sky cards -> projects ray to 42 m infinity!
-uniform vec3 sky_out = vec3(0.0, 0.0, -1.0);
-
-varying vec3 world_pos;
+uniform float moon_phase = -0.48;
+uniform vec2 strike_dir = vec2(0.0, 1.0);
 
 float hash13(vec3 p) {
 	p = fract(p * 0.1031);
@@ -35,16 +33,35 @@ float window_clouds(vec3 dir) {
 	return puff * band;
 }
 
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+// A face of the unit cube gives each star a complete cell. A 3D grid
+// cut stars into slivers where its edges intersected the sky sphere.
+vec3 star_field(vec3 dir, vec3 sky, float fade) {
+	vec3 a = abs(dir);
+	vec3 face = a.y >= max(a.x, a.z) ? dir.xzy : (a.x > a.z ? dir.zyx : dir);
+	float side = a.y >= max(a.x, a.z) ? 3.0 : (a.x > a.z ? 2.0 : 1.0);
+	vec2 grid = face.xy * (74.0 / abs(face.z));
+	float rnd = hash13(vec3(floor(grid), side * sign(face.z)));
+	// A cell near a cube corner covers less sky. Thin those stars out.
+	float density = 0.070 * abs(face.z) * face.z * face.z;
+	if (rnd > 1.0 - density) {
+		vec2 p = abs(fract(grid) - 0.5);
+		float small = fract(rnd * 413.0);
+		float twinkle = 0.82 + 0.18 * sin(TIME * (0.45 + small * 0.52) + rnd * 801.0);
+		float core = 1.0 - smoothstep(0.05, 0.31 - 0.14 * small, length(p));
+		if (rnd > 1.0 - density * 0.07) {
+			float sparkle = min(p.x, p.y) * 3.0 + max(p.x, p.y);
+			core = max(core, 1.0 - smoothstep(0.14, 0.47, sparkle));
+		}
+		vec3 cream = mix(vec3(1.0, 0.94, 0.78), vec3(0.80, 0.90, 1.0), small);
+		sky = mix(sky, cream, core * fade * twinkle);
+	}
+	return sky;
 }
 
 void fragment() {
-	vec3 cam = INV_VIEW_MATRIX[3].xyz;
-	// Project standalone indoor window sky panels onto a distant 42 m virtual sky horizon so the skybox
-	// sits far away in the sky with natural VR stereo depth & parallax instead of looking flat on the glass:
-	vec3 sample_pos = world_pos + sky_out * (42.0 * is_window_backdrop);
-	vec3 dir = normalize(sample_pos - cam);
+	// The same sight line shows the same patch of sky through a window
+	// or outdoors. The stars stay at infinity when the head moves.
+	vec3 dir = mat3(INV_VIEW_MATRIX) * -VIEW;
 	float elev = clamp(dir.y, -0.15, 1.0);
 	float up_t = clamp(elev, 0.0, 1.0);
 
@@ -74,16 +91,7 @@ void fragment() {
 
 	// Twinkling cel stars in the upper hemisphere at twilight/night.
 	if (overcast < 0.72 && night_w > 0.05 && elev > 0.04) {
-		vec3 cell = floor(dir * 135.0);
-		vec3 center = normalize(cell + vec3(0.5));
-		float rnd = hash13(cell);
-		if (rnd > 0.972) {
-			float ang = acos(clamp(dot(dir, center), -1.0, 1.0));
-			float twinkle = 0.72 + 0.28 * sin(TIME * (1.8 + rnd * 3.0) + rnd * 40.0);
-			float core = 1.0 - smoothstep(0.0018, 0.0042, ang);
-			float fade = night_w * smoothstep(0.04, 0.18, elev) * twinkle;
-			sky = mix(sky, vec3(1.0, 0.98, 0.88), core * fade);
-		}
+		sky = star_field(dir, sky, night_w * smoothstep(0.04, 0.18, elev));
 	}
 
 	// Sun arc: rises in East (+X) at 6:00, peaks in South (+Z, 56 deg up) at 12:30, sets in West (-X) at 19:00.
@@ -94,14 +102,20 @@ void fragment() {
 		float el = sin(clamp(sun_phase, 0.0, 1.0) * PI) * 0.98 - 0.04;
 		vec3 sun_dir = normalize(vec3(cos(az) * cos(max(el, 0.0)), el, sin(az) * cos(max(el, 0.0)) * 0.85 + 0.32));
 		float sun_dot = dot(dir, sun_dir);
-		// The halo ends 0.20 rad from the sun: past that (most of the sky) nothing below adds anything, so
-		// the angle (acos, slow on a phone GPU) is only worked out near the sun.
+		// Skip the halo and strokes for most of the sky.
 		if (sun_dot > 0.978) {   // cos(0.21)
-			float d = acos(clamp(sun_dot, -1.0, 1.0));
+			float d = length(dir - sun_dir);
 			float horizon_vis = smoothstep(-0.04, 0.05, dir.y) * smoothstep(-0.06, 0.04, sun_dir.y);
 			vec3 sun_fill = mix(vec3(1.0, 0.52, 0.20), vec3(1.0, 0.91, 0.28), clamp(sun_dir.y * 1.8, 0.0, 1.0));
 			float halo = (1.0 - smoothstep(0.075, 0.20, d)) * 0.30;
 			sky += sun_fill * halo * horizon_vis;
+			// Eight short strokes, each with a rounded tip.
+			vec3 right = normalize(vec3(sun_dir.z, 0.0, -sun_dir.x));
+			vec2 ray = abs(vec2(dot(dir, right), dot(dir, cross(sun_dir, right))));
+			float stroke = length(vec2(min(ray.x, ray.y), max(ray.x, ray.y) - clamp(max(ray.x, ray.y), 0.088, 0.106)));
+			ray = vec2((ray.x - ray.y) * 0.7071, (ray.x + ray.y) * 0.7071);
+			stroke = min(stroke, length(vec2(ray.x, ray.y - clamp(ray.y, 0.088, 0.099))));
+			sky = mix(sky, sun_fill, (1.0 - smoothstep(0.003, 0.006, stroke)) * horizon_vis);
 			float outer = 1.0 - smoothstep(0.068, 0.073, d);
 			float inner = 1.0 - smoothstep(0.059, 0.063, d);
 			sky = mix(sky, ink_col, (outer - inner) * horizon_vis);
@@ -117,18 +131,21 @@ void fragment() {
 		float mel = sin(clamp(mp, 0.0, 1.0) * PI) * 0.80 + 0.04;
 		vec3 moon_dir = normalize(vec3(cos(maz) * cos(mel), mel, sin(maz) * cos(mel) * 0.82 + 0.36));
 		float moon_dot = dot(dir, moon_dir);
-		if (moon_dot > 0.98384 && dir.y > -0.02) {   // within 0.18 rad (cos 0.18): the angle only near the moon
-			float md = acos(clamp(moon_dot, -1.0, 1.0));
-			vec3 cut_dir = normalize(moon_dir + vec3(0.026, 0.014, -0.008));
-			float cd = acos(clamp(dot(dir, cut_dir), -1.0, 1.0));
+		if (moon_dot > 0.98384 && dir.y > -0.02) {
+			float md = length(dir - moon_dir);
+			vec3 right = normalize(vec3(moon_dir.z, 0.0, -moon_dir.x));
+			vec2 point = vec2(dot(dir, right), dot(dir, cross(moon_dir, right)));
+			point = mat2(vec2(0.94, -0.342), vec2(0.342, 0.94)) * point;
+			float width = sqrt(max(0.0, 0.055 * 0.055 - point.y * point.y));
+			float lit = moon_phase * width - point.x;
 			float m_vis = smoothstep(0.0, 0.08, dir.y) * clamp(night_w + twilight_w * 0.6, 0.0, 1.0);
 			float m_halo = (1.0 - smoothstep(0.055, 0.15, md)) * 0.22;
+			// Even the unlit part of the moon hides the stars behind it.
+			sky = mix(sky, nig_sky, night_w * (1.0 - smoothstep(0.056, 0.11, md)));
 			sky += vec3(0.75, 0.84, 1.0) * m_halo * m_vis;
 			float disc = 1.0 - smoothstep(0.052, 0.056, md);
-			float shadow_cut = 1.0 - smoothstep(0.046, 0.050, cd);
-			float crescent = clamp(disc - shadow_cut, 0.0, 1.0);
-			float rim_outer = 1.0 - smoothstep(0.056, 0.061, md);
-			float rim = clamp(rim_outer - disc, 0.0, 1.0) * (1.0 - shadow_cut);
+			float crescent = disc * smoothstep(-0.002, 0.002, lit);
+			float rim = (1.0 - smoothstep(0.056, 0.061, md)) * smoothstep(-0.007, -0.003, lit);
 			sky = mix(sky, ink_col, rim * m_vis);
 			sky = mix(sky, vec3(1.0, 0.96, 0.74), crescent * m_vis);
 		}
@@ -157,6 +174,19 @@ void fragment() {
 		bank *= (1.0 - shade) * (1.0 - 0.34 * smoothstep(0.68, 1.0, overcast));
 		bank *= mix(vec3(1.0), vec3(0.22, 0.27, 0.45), night_w);
 		sky = mix(sky, bank, smoothstep(0.1, 0.81, overcast));
+		// Only a blue flash has a fork. Keep the barbecue's warm flash.
+		if (overcast > 0.99 && sky_flash.b > sky_flash.r && sky_flash.b > 0.17
+				&& dot(dir.xz, strike_dir) > 0.58 && elev > -0.14 && elev < 0.78) {
+			float x = dot(dir.xz, vec2(strike_dir.y, -strike_dir.x));
+			float wiggle = 0.055 * abs(fract(elev * 6.1) - 0.5) + 0.018 * abs(fract(elev * 21.0) - 0.5);
+			float bend = 0.25 * abs(elev - 0.42) - 0.53 * abs(elev - 0.31) + 0.45 * abs(elev - 0.26);
+			float fork = abs(x + wiggle - bend);
+			if (elev < 0.31) {
+				fork = min(fork, abs(x + wiggle - bend - (0.31 - elev) * 0.47) * 1.8);
+			}
+			float glow = (1.0 - smoothstep(0.30, 0.78, elev)) * smoothstep(0.17, 0.66, sky_flash.b);
+			sky += vec3(0.8, 0.91, 1.0) * glow * (1.0 - smoothstep(0.001, 0.007, fork));
+		}
 	}
 
 	// Nuclear-orange horizon & sky wash during the Treehouse of Horror BBQ fireball!

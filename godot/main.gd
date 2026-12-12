@@ -272,6 +272,7 @@ func _configure_quest_xr() -> void:
 
 
 func _next_midnight() -> void:
+	house.set_moon_date(Time.get_date_dict_from_system())
 	var local := Time.get_time_dict_from_system()
 	var seconds: int = 86401 - 3600 * local.hour - 60 * local.minute - local.second
 	var midnight := get_tree().create_timer(seconds)

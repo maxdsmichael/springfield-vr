@@ -117,6 +117,9 @@ func strike(metres: float) -> void:
 	_thunder_in = metres / 343.0
 	_next_flash = randf_range(14.0, 39.0)
 	_flash = 1.0
+	var bearing := Vector2.from_angle(randf() * TAU)
+	for sky in _house.sky_materials:
+		sky.set_shader_parameter("strike_dir", bearing)
 	_house.flash_sky(Color(0.56, 0.65, 0.86), 7.5)
 
 
