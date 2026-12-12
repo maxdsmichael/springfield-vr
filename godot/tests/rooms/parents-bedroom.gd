@@ -1,10 +1,12 @@
 # Homer and Marge's bedroom's own test, run by tests/test_house.gd (see README.md here): the bedside
-# lamps' pull chains, the alarm clock, the dresser's and the vanity's drawers, the closet's sliding doors,
-# the curtains, the things on the vanity and the dresser, the hall door clear of the furniture, and
-# "Tidy the room".
+# lamps' pull chains, the alarm clock, the bedside phone, the dresser's and the vanity's drawers, the
+# closet's sliding doors, the curtains, the things on the vanity and the dresser, the hall door clear of
+# the furniture, and "Tidy the room".
 extends RefCounted
 
 const ROOM := "parents-bedroom"
+const PhoneLift := preload("res://tests/phone_lift.gd")
+const Phone := preload("res://behaviours/phone.gd")
 const OFFSET := Vector3(0, 2.74, 5.24)   # a room point (x, y, z) is (x, z, -y) + this in Godot
 
 
@@ -12,6 +14,7 @@ func run(t: Node) -> void:
 	await t._movable_chair("vanity stool", ROOM, 3.0, 5.5)   # a small upholstered stool
 	await _lamps(t)
 	await _alarm_clock(t)
+	await _phone(t)
 	for drawer in ["dresser west drawer 1", "dresser east drawer 3", "vanity west drawer 2", "vanity east drawer 1"]:
 		await _drawer(t, drawer)
 	await _riders(t)
@@ -84,6 +87,209 @@ func _alarm_clock(t: Node) -> void:
 		clock._on_alarm_dial(2)
 		t.check("turning the alarm set dial programs an alarm time (%d min)" % clock.alarm_minutes, clock.alarm_minutes >= 0)
 	clock.tidy()
+
+
+# Marge's bedside phone, on the half of her table by the bed: a phone like the others. Its keys lie on
+# its sloping face, the top row away from you, and they dial. Taken, the handset picks up: with no clips
+# for this room, the dial tone. Lifted to your ear, sitting on the bed's edge beside the table (taken by
+# its middle or by its near end), standing beside it, and standing by the lamp, it stays in the hand all
+# the way and touches nothing, well clear of the lamp's shade and chain (tests/phone_lift.gd). Put back,
+# or let go anywhere inside the phone, it lies in its cradle again and hangs up.
+func _phone(t: Node) -> void:
+	var phone: Node = _mine(t, "phone")
+	var handset: Carried = t._holdable("Loose moving phone handset", ROOM)
+	var keypad: MeshInstance3D = t.app.house.get_node(ROOM).find_child("phone keypad", true, false)
+	t.check("Marge's bedside table has a phone with its behaviour, its handset lying in the cradle",
+			phone != null and handset != null and keypad != null and handset.has_place and handset.body.freeze)
+	if phone == null or handset == null or keypad == null:
+		return
+	var table: AABB = _box_of(t, "bedside table south")
+	var cradle := handset.body.to_global(handset.box.get_center())
+	t.check("on Marge's table, by the bed (the handset at %s)" % (cradle - OFFSET),
+			cradle.x > table.position.x and cradle.x < table.end.x and cradle.z > table.position.z and cradle.z < table.get_center().z)
+	t.check("the handset passes through its own phone in a hand: the phone's shape was found (%d bodies)" % phone._own.size(), not phone._own.is_empty())
+	t.check("its clips are this room's, clips/parents-bedroom/phone (%s, %d there)" % [phone._clips_dir, phone.slots.size()], phone._clips_dir == "clips/parents-bedroom/phone")
+
+	# The keys lie on the face that slopes up the phone's front, toward the bed, "1" at its top left.
+	var spots: Dictionary = phone.keys.points
+	var one: Vector3 = spots["1"]
+	var three: Vector3 = spots["3"]
+	var star: Vector3 = spots["star"]
+	var facing := (three - one).cross(one - star).normalized()
+	var slope := rad_to_deg(facing.angle_to(Vector3.UP))
+	t.check("its keys face up and toward the bed, on its slope (%.0f degrees from up, facing %s)" % [slope, facing],
+			slope > 20.0 and slope < 60.0 and facing.dot(Vector3.FORWARD) > 0.3)
+	t.check("\"1\" is at the top left, seen from the bed", one.y > star.y + 0.02 and one.x > three.x + 0.02)
+	# Just over its face: the face is under a centimetre behind each key, and nothing of the keypad is in
+	# front of it, so the key is not sunk in the keypad, where its picture would not show.
+	var faces := keypad.global_transform * keypad.mesh.get_faces()
+	var off := 0
+	var sunk := 0
+	for key: String in spots:
+		var spot: Vector3 = spots[key]
+		var behind := false
+		var ahead := false
+		for i in range(0, faces.size(), 3):
+			behind = behind or Geometry3D.segment_intersects_triangle(spot, spot - facing * 0.01, faces[i], faces[i + 1], faces[i + 2]) != null
+			ahead = ahead or Geometry3D.segment_intersects_triangle(spot, spot + facing * 0.03, faces[i], faces[i + 1], faces[i + 2]) != null
+		off += 0 if behind else 1
+		sunk += 1 if ahead else 0
+	t.check("and every key lies on the keypad, just over its face (%d of 12 off it, %d sunk in it)" % [off, sunk], off == 0 and sunk == 0)
+	var picture: MeshInstance3D = keypad.get_parent().find_child("KeypadFace", false, false)
+	var in_front := 0
+	if picture:
+		for i in range(0, faces.size(), 3):   # the picture's middle: the keypad doesn't cover it
+			in_front += 1 if Geometry3D.segment_intersects_triangle(picture.global_position, picture.global_position + facing * 0.03, faces[i], faces[i + 1], faces[i + 2]) != null else 0
+	t.check("the keypad's picture lies on its face, uncovered (%s, %d faces over it)" % ["there" if picture else "missing", in_front], picture != null and in_front == 0)
+
+	# Nothing is where your head is, sitting on the bed's edge or standing beside the table.
+	var sitting := at(3.55, 2.0, 1.2)       # eyes over the bed's south edge, facing the window, the table at your front left
+	var standing := Vector3(cradle.x - 0.45, at(0, 0, 1.6).y, cradle.z)   # eyes west of the table, facing it
+	for head: Vector3 in [sitting, standing]:
+		var ball := PhysicsShapeQueryParameters3D.new()
+		ball.shape = SphereShape3D.new()
+		(ball.shape as SphereShape3D).radius = 0.15
+		ball.transform = Transform3D(Basis.IDENTITY, head)
+		ball.collision_mask = Layers.HAND_WORLD
+		var there := keypad.get_world_3d().direct_space_state.intersect_shape(ball, 4)
+		t.check("nothing where your head is, at %s (found %d)" % [head - OFFSET, there.size()], there.is_empty())
+
+	# Lifted to your ear, clear of the lamp's shade, bulb and chain.
+	var lamp: Node = t.app.house.get_node(ROOM).find_child("bedside lamp south", false, false)
+	var clear: Array = []
+	for part_name in ["lamp shade*", "lamp bulb*", "moving lamp chain south", "moving lamp chain south cord"]:   # the build numbers the second lamp's shade and bulb
+		var part: Node = lamp.find_child(part_name, true, false) if lamp else null
+		if part:
+			clear.append(part)
+	t.check("the lamp beside it has its shade, bulb and chain (%d)" % clear.size(), clear.size() == 4)
+	# Sitting, facing the window (south): the phone is on your left, so the left hand takes it to your left
+	# ear. The hand comes from your lap: the lamp test left it by this lamp's chain, and straight up from
+	# there through the shade, the hand you see would stay caught on the chain and take that instead.
+	await t._go(t.left, sitting + Vector3(0.08, -0.4, 0.2), 20)
+	await PhoneLift.to_ear(t, handset, t.left, sitting + Vector3(0.08, -0.03, 0), Vector3.BACK, "sitting on the bed's edge", clear)
+	# Standing beside the table, facing it (east): the right hand, from your side to your right ear, the
+	# side the lamp is on.
+	await t._go(t.right, standing + Vector3(0.05, -0.6, 0.15), 20)
+	await PhoneLift.to_ear(t, handset, t.right, standing + Vector3(0, -0.05, 0.08), Vector3.RIGHT, "standing beside the table", clear)
+	# Sitting, the hand takes it by the end nearer you: turned to your ear, its far end swings south,
+	# toward the lamp. With the phone further from the wall it passed 1.2 cm from the shade.
+	await t._go(t.left, sitting + Vector3(0.08, -0.4, 0.2), 20)
+	await PhoneLift.to_ear(t, handset, t.left, sitting + Vector3(0.08, -0.03, 0), Vector3.BACK, "sitting on the bed's edge, taking it by its near end", clear, Vector3(-0.09, 0, 0))
+	# Standing south-west of the table, the lamp in front of you: the right hand, to your right ear.
+	var by_lamp := Vector3(cradle.x - 0.40, standing.y, cradle.z + 0.30)
+	var to_phone := Vector3(cradle.x - by_lamp.x, 0, cradle.z - by_lamp.z).normalized()
+	var right_side := to_phone.cross(Vector3.UP)
+	await t._go(t.right, by_lamp + right_side * 0.2 + Vector3(0, -0.6, 0), 20)
+	await PhoneLift.to_ear(t, handset, t.right, by_lamp + right_side * 0.08 + Vector3(0, -0.05, 0), to_phone, "standing by the lamp", clear)
+
+	# Taken: it picks up, the dial tone. A key: its tone, and the dial tone again, as no clip answers.
+	var hand: XRController3D = t.left
+	hand.global_basis = Basis.IDENTITY
+	await t._go(hand, cradle + Vector3(0, 0.25, 0), 20)
+	await t._go(hand, cradle)
+	await t._grip(hand, true)
+	await t._go(hand, cradle + Vector3(-0.15, 0.3, 0.1), 30)
+	var tone: AudioStream = load("res://sounds/dial_tone.wav")
+	t.check("taken, the handset picks up: the dial tone", handset.holder == hand and phone.off_hook and phone.voice.playing and phone.voice.stream == tone)
+	PushButton.fake_tips = [[spots["5"], spots["5"]]]
+	await t._frames(3)
+	PushButton.fake_tips = []
+	await t._frames(3)
+	t.check("a fingertip on 5 plays its tone", phone.beep.playing and phone.beep.stream == load("res://sounds/key_5.wav"))
+	await t._frames(roundi(Phone.DIAL_DELAY * Engine.physics_ticks_per_second) + 10)
+	t.check("with no clip to answer, the dial tone again", phone.off_hook and phone.voice.playing and phone.voice.stream == tone)
+
+	# Put back: it lies in its cradle again, and the phone hangs up.
+	await t._go(hand, cradle + Vector3(0, 0.03, 0), 30)
+	await t._grip(hand, false)
+	await t._frames(10)
+	var home: Transform3D = handset.get("_home")
+	var exceptions := handset.body.get_collision_exceptions()
+	t.check("put back, it lies in its cradle (%.1f mm off) and the phone hangs up" % (handset.body.global_position.distance_to(home.origin) * 1000.0),
+			handset.body.freeze and handset.body.global_transform.is_equal_approx(home) and not phone.off_hook and not phone.voice.playing)
+	t.check("and it is solid to its phone again", phone._own.all(func(b: StaticBody3D) -> bool: return not b in exceptions))
+	await t._go(hand, cradle + Vector3(0, 0.4, 0.3), 20)
+	t.app.house.tidy()
+	await t._frames(5)
+	await _let_go_in_phone(t, phone, handset, cradle)
+
+
+# Let go partly inside its phone, but too far from the cradle to drop back into it (Carried.PLACE_NEAR),
+# the handset still goes back into its cradle and the phone hangs up. In a hand it passes through its
+# phone; left to go on doing that, it fell through it onto the table, which is a prop of its own here,
+# and lay inside the phone for good. Passed from hand to hand and let go in the air over the phone, it
+# is solid to its phone again and lands on it, not in it. However often it is taken, it passes through
+# each of its phone's bodies once (Jolt keeps a copy of an exception for each time it is added, and
+# takes away one copy for each removal), and through none once let go or tidied.
+func _let_go_in_phone(t: Node, phone: Node, handset: Carried, cradle: Vector3) -> void:
+	var b := handset.body
+	var own: Array = phone._own
+	var through := func() -> int:   # how many of its phone's bodies it passes through now, repeats and all
+		return b.get_collision_exceptions().filter(func(e: Node) -> bool: return e in own).size()
+	var home: Transform3D = handset.get("_home")
+	var hand: XRController3D = t.left
+	hand.global_basis = Basis.IDENTITY
+	await t._go(hand, cradle + Vector3(0, 0.25, 0), 20)
+	await t._go(hand, cradle)
+	await t._grip(hand, true)
+	var held: int = through.call()
+	# Over the keys and down into the phone: 9 cm from the cradle, more than PLACE_NEAR.
+	await t._go(hand, cradle + Vector3(0, -0.02, -0.09), 20)
+	var inside: bool = handset.holder == hand and _overlaps(b, own)
+	await t._grip(hand, false)
+	await t._frames(150)
+	t.check("let go inside its phone (%s) 9 cm from the cradle, the handset goes back into it (%.1f cm off) and the phone hangs up"
+			% ["inside" if inside else "NOT inside", b.global_position.distance_to(home.origin) * 100.0],
+			inside and handset.holder == null and b.freeze and b.global_transform.is_equal_approx(home) and not phone.off_hook and not phone.voice.playing)
+	t.check("and it passed through each of its phone's %d bodies once while held, and through none now (%d, then %d)" % [own.size(), held, through.call()],
+			held == own.size() and through.call() == 0)
+
+	# Taken where it lies, passed to the other hand, and let go 25 cm over the phone: solid to it again,
+	# it lands on it.
+	var lies := b.to_global(handset.box.get_center())
+	await t._go(hand, lies + Vector3(0, 0.25, 0), 20)
+	await t._go(hand, lies)
+	await t._grip(hand, true)
+	await t._go(hand, cradle + Vector3(0, 0.25, 0), 20)
+	await t._go(t.right, b.to_global(handset.box.get_center()), 20)
+	await t._grip(t.right, true)
+	await t._frames(3)
+	var handed: bool = handset.holder == t.right
+	await t._grip(hand, false)
+	await t._frames(3)
+	var passed: int = through.call()
+	await t._grip(t.right, false)
+	await t._frames(3)
+	var after: int = through.call()
+	await t._frames(150)
+	# In the phone, it lay on the table under the phone's top, its middle 8 cm lower than in its cradle.
+	var phone_box: AABB = _box_of(t, "bedside phone")
+	var rest := b.to_global(handset.box.get_center())
+	var over := rest.x > phone_box.position.x and rest.x < phone_box.end.x and rest.z > phone_box.position.z and rest.z < phone_box.end.z
+	t.check("passed from hand to hand (%s), it still passes through each of its phone's bodies once (%d), and let go over the phone, none (%d)"
+			% ["passed" if handed else "NOT passed", passed, after], handed and handset.holder == null and passed == own.size() and after == 0)
+	t.check("and it lands on the phone, not in it (its middle %.1f cm above its place in the cradle, %s the phone)" % [(rest.y - cradle.y) * 100.0, "over" if over else "off"],
+			not (over and rest.y < cradle.y - 0.02))
+	await t._go(hand, cradle + Vector3(0, 0.4, 0.3), 20)
+	await t._go(t.right, cradle + Vector3(-0.45, 0.6, 0.1), 20)
+	t.app.house.tidy()
+	await t._frames(5)
+	t.check("tidied, it is back in its cradle and solid to its phone (%d)" % through.call(),
+			b.freeze and b.global_transform.is_equal_approx(home) and through.call() == 0)
+
+
+# Whether a loose body's shape is in any of these solids now.
+func _overlaps(b: RigidBody3D, solids: Array) -> bool:
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.collision_mask = Layers.HAND_WORLD
+	for shape: Node in b.get_children():
+		if shape is CollisionShape3D:
+			ask.shape = (shape as CollisionShape3D).shape
+			ask.transform = (shape as CollisionShape3D).global_transform
+			for found: Dictionary in b.get_world_3d().direct_space_state.intersect_shape(ask, 16):
+				if found.collider in solids:
+					return true
+	return false
 
 
 # A drawer, taken by its front and pulled, slides out and stays out.

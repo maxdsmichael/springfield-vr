@@ -1,6 +1,6 @@
 # Room sheet: Homer and Marge's bedroom
 
-**Status:** built (the furniture, the bedside lamps, the alarm clock, the dresser's and the vanity's drawers, the closet's sliding doors and the curtains all work)
+**Status:** built (the furniture, the bedside lamps, the alarm clock, the bedside phone, the dresser's and the vanity's drawers, the closet's sliding doors and the curtains all work)
 
 Approved as bullets by Max on 2026-12-06: a bed, bedside tables with lamps that switch on, an alarm clock with a button, a dresser with drawers that slide out, closet doors, Marge's vanity, cloth curtains.
 
@@ -24,7 +24,7 @@ Approved as bullets by Max on 2026-12-06: a bed, bedside tables with lamps that 
 
 ## Layout
 
-The bed's head is against the east wall (the hall wall), between the two bedside tables, so neither window is behind it and the curtains hang free. Homer's table is the north one, nearer the door, with the alarm clock; Marge's is the south one. The double dresser stands under the front window, low enough (0.81 m) to clear the sill. Marge's vanity is on the north wall between the bathroom doorway and the hall door, which swings open past its east end with 10 cm to spare. The closet fills the north-west corner: 0.62 m deep, its doorway 2.15 m wide along the west wall, north of the side window. The floor between the bed's foot and the closet is clear, so you walk in from the hall, past the vanity, to the bathroom or round the bed.
+The bed's head is against the east wall (the hall wall), between the two bedside tables, so neither window is behind it and the curtains hang free. Homer's table is the north one, nearer the door, with the alarm clock; Marge's is the south one, with the phone in the corner by the bed and the wall, and her lamp pushed to the table's south edge. The double dresser stands under the front window, low enough (0.81 m) to clear the sill. Marge's vanity is on the north wall between the bathroom doorway and the hall door, which swings open past its east end with 10 cm to spare. The closet fills the north-west corner: 0.62 m deep, its doorway 2.15 m wide along the west wall, north of the side window. The floor between the bed's foot and the closet is clear, so you walk in from the hall, past the vanity, to the bathroom or round the bed.
 
 ## Props
 
@@ -33,7 +33,8 @@ The bed's head is against the east wall (the hall wall), between the two bedside
 | bed | 1.65 × 2.15 m over its frame (a queen mattress), mattress top 0.56 m, posts 1.12 m | fixed | game, made a real size |
 | bedside table north (Homer's), with its lamp | table 0.45 × 0.55 × 0.59, lamp 0.62 tall | opens (the lamp) | game |
 | bedside table south (Marge's) | 0.45 × 0.55 × 0.59 | fixed | game |
-| bedside lamp south | 0.38 across, 0.62 tall | opens | game (its dresser lamp) |
+| bedside lamp south | 0.38 across, 0.62 tall, at the table's south edge | opens | game (its dresser lamp) |
+| bedside phone | 0.23 × 0.18 × 0.14 with its handset, on Marge's table, in the corner by the bed and the wall | opens | the clean-room pink desk phone (`models/toy_phone.glb`, CC0); the game's bedroom has none |
 | alarm clock | 0.14 × 0.08 × 0.09, on Homer's table | opens | built from sizes; the game has none |
 | dresser | two chests of three drawers side by side, 1.54 × 0.52 × 0.81 | opens | built from sizes, in the game dresser's colours |
 | socks, undershirt (in the dresser's top drawers) | 0.10 × 0.07 × 0.05, 0.27 × 0.24 × 0.04 | grabbable | built from sizes |
@@ -53,6 +54,7 @@ The game's bedroom is about one and a half times real size, and its furniture is
 
 - **Bedside lamps** (behaviour `lamp`): a little brass ball hangs on a chain under each shade, on the side toward the pillows, about 0.78 m up. Hook a finger over it and pull down: it clicks, and the shade and bulb glow. Pull again and it goes out. Something thrown at the chain works it too.
 - **Alarm clock** (behaviour `alarm_clock`, `godot/behaviours/alarm_clock.gd`): red figures on its dark face show the real time, as "7:05", facing the pillows. Push the cream bar on top: it clicks and the alarm goes off, beep-beep-beep-beep, the figures flashing. Push it again while it rings and it snoozes: it goes quiet, the face says "ZZZ" for a moment, and a minute later it rings again. Left alone it gives up after 20 seconds. Something thrown at the bar pushes it. "Tidy the room" quiets it and forgets the snooze.
+- **Bedside phone** (behaviour `phone`, the same as the TV room's and the kitchen's): a pink desk phone on Marge's table, its keys facing the pillows. Lift the handset: it picks up, and it plays the dial tone, as there are no clips for this room. Its curly cord stretches after it. Press a key: its tone, then the dial tone again. Put the handset back on its cradle and it hangs up. Let it go anywhere on or in the phone and it drops back into its cradle and hangs up too. The lamp stands at the table's south edge and the phone in the corner by the bed and the wall, so the handset comes straight up to your ear, whether you sit on the bed's edge beside the table or stand beside it, and the lamp's shade and chain stay well clear. Taken by the end nearer you as you sit, its far end swings toward the lamp on the way up, and still passes 3 cm clear of the shade. Show clips can be added in `rooms/parents-bedroom/clips.json`, under `phone` ([room-spec.md](../../docs/room-spec.md), "Show clips"); they play from `clips/parents-bedroom/phone`. "Tidy the room" hangs it up.
 - **Dresser and vanity drawers** (cupboards with `drawers`, the shared slide part): take a drawer by its front and pull; it comes out three quarters of its depth and stays, and pushed nearly shut it closes itself with a bump. Homer's socks and undershirt lie in the dresser's top drawers and Marge's comb in the vanity's middle drawer; they ride out with the drawer and can be taken out. So does the revolver, in the west dresser's second drawer.
 - **Closet** (two `slide` parts): each door slides along the closet's front, past the other, up to 1 m: the south one north, the north one south. A hand takes it anywhere. Behind them the dresses and shirts hang on the rail. The casing round the doorway keeps the walking body out of the closet.
 - **Curtains** (cloth `curtain`): two at each window, hanging from under a pelmet to just below the sill and above the dresser. Push them, or take a hem and draw them aside: they gather on their rail and stay. "Tidy the room" hangs them straight.
@@ -66,9 +68,9 @@ The game's bedroom is about one and a half times real size, and its furniture is
 
 ## Checks
 
-- Bed 2.0 to 2.3 m long, 1.5 to 1.8 m wide, 1.0 to 1.3 m to the top of its posts. Bedside tables with Homer's lamp 1.1 to 1.35 m, Marge's table 0.55 to 0.65 m, her lamp 0.55 to 0.7 m. Dresser top 0.78 to 0.86 m, vanity top 0.72 to 0.78 m, stool 0.40 to 0.50 m, mirror 0.6 to 0.8 m, hairbrush 0.18 to 0.28 m long. Ceiling 2.4 to 2.5 m.
+- Bed 2.0 to 2.3 m long, 1.5 to 1.8 m wide, 1.0 to 1.3 m to the top of its posts. Bedside tables with Homer's lamp 1.1 to 1.35 m, Marge's table 0.55 to 0.65 m, her lamp 0.55 to 0.7 m. The bedside phone 0.18 to 0.26 m wide, 0.15 to 0.22 m deep, 0.11 to 0.16 m tall with its handset. Dresser top 0.78 to 0.86 m, vanity top 0.72 to 0.78 m, stool 0.40 to 0.50 m, mirror 0.6 to 0.8 m, hairbrush 0.18 to 0.28 m long. Ceiling 2.4 to 2.5 m.
 - Four camera spots: from the dresser looking north-east over the bed to the vanity and the hall door; from by the hall door looking south-west to the dresser, the windows and the closet; from by the closet looking east at the bed between its tables; from the bed's foot looking north-west at the closet and the vanity.
-- The room's test (`godot/tests/rooms/parents-bedroom.gd`) pulls both lamp chains, sets the alarm off, snoozes it and lets the snooze run out, pulls drawers of the dresser and the vanity (and what lies in them rides out), slides both closet doors, takes and draws a curtain, takes the lipstick's cap off, winds the stick up (not with the cap on), draws on the vanity mirror and along the vanity top, puts the cap back on, and wipes both with a tissue; checks the perfume's mist leaves the end of its nozzle tube; picks up the stool and the small things, throws the perfume, swings the hall door wide past the vanity, and tidies.
+- The room's test (`godot/tests/rooms/parents-bedroom.gd`) pulls both lamp chains, sets the alarm off, snoozes it and lets the snooze run out, checks the bedside phone's keys lie on its sloping face, lifts its handset to your ear sitting on the bed's edge (taken by its middle and by its near end), standing beside the table and standing by the lamp (in the hand all the way, touching nothing, 3 cm or more from the lamp's shade and chain), dials a key and hangs up, lets it go inside the phone (it drops back into its cradle), pulls drawers of the dresser and the vanity (and what lies in them rides out), slides both closet doors, takes and draws a curtain, takes the lipstick's cap off, winds the stick up (not with the cap on), draws on the vanity mirror and along the vanity top, puts the cap back on, and wipes both with a tissue; checks the perfume's mist leaves the end of its nozzle tube; picks up the stool and the small things, throws the perfume, swings the hall door wide past the vanity, and tidies.
 
 ## Open questions
 
@@ -83,4 +85,4 @@ The game's bedroom is about one and a half times real size, and its furniture is
 | `alarm_clock_buzz` | the alarm's beeper: four short beeps and a pause, one second, looped while it rings | tools/sounds/parents-bedroom.py |
 | `alarm_clock_click` | the snooze bar's plastic click | Kenney recording (godot/sounds/CREDITS.md) |
 
-The lamps use the shared `lamp_click`, the drawers and closet doors the shared `slide_knock` and `slide_shut`, and the perfume the shared `break_glass`.
+The lamps use the shared `lamp_click`, the drawers and closet doors the shared `slide_knock` and `slide_shut`, and the perfume the shared `break_glass`. The phone uses the phone's own sounds, as every phone does: the dial tone, its key tones and the cradle's clunk.
