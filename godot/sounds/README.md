@@ -49,6 +49,7 @@ they are ours, under the repo's MIT licence.
 | `microwave_ding`, `microwave_key`, `microwave_hum` | Completion signal, keypad beep and running motor | Freesound, CC0 |
 | `knock_concrete_1`, `knock_concrete_2` | Knuckle and fist against concrete | newagesoup, CC0 |
 | `knock_metal_1`, `knock_metal_2`, `knock_metal_3` | Knuckles on a metal enclosure | bassimat, CC0 |
+| `doorbell_ding`, `doorbell_dong` | The front hall's door chime: each of its two tubes, struck, ringing on ([sheet](../../rooms/front-hall/sheet.md)) | wjauch's CC0 recording of a real two-bar wall chime, one bar each |
 | `knock_cloth_1`, `knock_cloth_2`, `knock_cloth_3` | A pillow striking couch upholstery | studiobonk, CC BY 4.0 |
 | `knock_ceramic_1`, `knock_ceramic_2`, `knock_ceramic_3` | Taps on a ceramic cup | Penny_1527, CC0 |
 | `knock_plastic_1`, `knock_plastic_2`, `knock_plastic_3` | Taps on plastic containers | stevielematt and Foxfire-, CC0 |
@@ -80,7 +81,6 @@ have nothing like them; each of those needs a real recording, listed with what t
 | `laundry_done` | The washer's or dryer's buzzer ([sheet](../../rooms/basement/sheet.md)) | [basement.py](../../tools/sounds/basement.py) | An electric buzzer really is a plain tone |
 | `sax_note` | Lisa's saxophone, C4 ([sheet](../../rooms/lisas-room/sheet.md)) | [lisas-room.py](../../tools/sounds/lisas-room.py) | Gap: needs a real sax note |
 | `washer_run`, `dryer_run` | The washer and dryer running ([sheet](../../rooms/basement/sheet.md)) | [basement.py](../../tools/sounds/basement.py) | Gap: Kenney has no machines |
-| `doorbell_ding`, `doorbell_dong` | The front door's two-note chime ([sheet](../../rooms/front-hall/sheet.md)) | [front-hall.py](../../tools/sounds/front-hall.py) | Gap: Kenney's bells are heavy clangs, not a chime |
 | `door_knocker_1`, `door_knocker_2`, `door_knocker_3` | Brass front-door knocker anvil strike on wood panel ([door_knocker.gd](../lib/interact/door_knocker.gd)) | [front-hall.py](../../tools/sounds/front-hall.py) | Gap: needs a real brass door-knocker recording |
 | `toilet_flush`, `toilet_refill`, `paper_tear` | The toilet flushing and its tank refilling, a sheet of paper torn off ([sheet](../../rooms/half-bath/sheet.md)) | [half-bath.py](../../tools/sounds/half-bath.py) | Gap: Kenney has no water, and no tearing |
 | `pacifier_squeak` | Maggie's pacifier squeezed ([sheet](../../rooms/maggies-room/sheet.md)) | [maggies-room.py](../../tools/sounds/maggies-room.py) | Gap: Kenney has no rubber squeaks |

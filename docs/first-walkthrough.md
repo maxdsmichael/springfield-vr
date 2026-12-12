@@ -46,7 +46,7 @@ Open questions:
 ### Front hall and stairs
 
 - [ ] **Front door.** Take it by its knob and swing it: it opens into the hall up to 100 degrees, which stops it short of the coats. Nearly shut, it latches with a click; swung hard, it creaks.
-- [ ] **Doorbell chime.** Its push is outside now, on the porch. Rung from there, the chime box over the door rings ding-dong. There is no push inside.
+- [ ] **Doorbell chime.** Its push is outside now, on the porch. Rung from there, the plunger under the chime box over the door strikes the short tube, then the long one: ding-dong. There is no push inside. Rap each tube with a knuckle: the short one rings high, the long one low, louder the harder. A fingertip on a ringing tube stops it.
 - [ ] **Jackets.** Each hangs folded over its peg, with a coat drawn on its front: a collar, lapels, three buttons, sleeves and pockets. Take one anywhere and it comes off with the hand; let go, it drops to the floor.
 
 Open questions:

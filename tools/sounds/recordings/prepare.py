@@ -38,11 +38,13 @@ KENNEY_CUTS = {
 }
 
 
-def decoded(source, start=0, duration=None, transpose=0, highpass_hz=28):
+def decoded(source, start=0, duration=None, transpose=0, highpass_hz=28, more_filters=''):
     command = ['ffmpeg', '-v', 'error', '-ss', str(start), '-i', str(source)]
     if duration is not None:
         command.extend(['-t', str(duration)])
     filters = f'aresample={RATE},asetrate={round(RATE * 2 ** (transpose / 12))},highpass=f={highpass_hz}'
+    if more_filters:   # ffmpeg filters after those, as in -af
+        filters += ',' + more_filters
     data = subprocess.check_output(command + ['-ac', '1', '-ar', str(RATE), '-af', filters, '-f', 'f32le', '-'])
     pcm = array.array('f', data)
     if not pcm or max(map(abs, pcm)) == 0:

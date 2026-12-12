@@ -1,5 +1,6 @@
 # A tracked knuckle can cross the surface even after the visible hand has stopped.
 # Keep the previous point in tracking space so stick movement and snap turns cannot make a rap.
+# A struck part with a "knocked" meta (a Callable taking the point and the speed) is told of the rap.
 class_name SurfaceKnocks
 extends RefCounted
 
@@ -47,6 +48,9 @@ func step(space: PhysicsDirectSpaceState3D, tracking: Transform3D, knuckle: Vect
 		_contact = hit.position
 		_normal = normal
 		_quiet = Door.KNOCK_GAP
+		var part: Node = hit.collider.get_meta("prop", null)
+		if part and part.has_meta("knocked"):   # a part that sounds for itself (a door chime's tube) is told how hard
+			part.get_meta("knocked").call(hit.position, speed)
 		var cue := Matter.knock_on(hit.collider, hit.shape, "", hit.position)
 		if not cue.is_empty():
 			var hard := clampf((speed - Door.KNOCK_SPEED) / (Door.KNOCK_HARD - Door.KNOCK_SPEED), 0, 1)
