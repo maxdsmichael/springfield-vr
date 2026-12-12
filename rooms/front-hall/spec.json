@@ -49,6 +49,8 @@
        {"name": "moving doorbell chime plunger", "surface": "metal", "shape": "round", "axis": [1, 0, 0], "box": [[2.07, 0.07, 1.945], [2.13, 0.085, 1.96]], "colour": "#C9C9C9"}]},
     {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch", "note": "Beside the front door on its latch side, under the doorbell chime: at your hand as you come in. It switches the hall's ceiling lamp.",
      "source": {"model": "light_switch"}, "fit": {"z": 0.115}, "at": {"x": 2.0, "flush": "south", "z": {"centre": 1.2}}},
+    {"name": "porch light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch", "switches": "front-porch", "note": "The porch light's switch, beside the hall's own by the front door: it switches the light outside the door (rooms/front-porch).",
+     "source": {"model": "light_switch"}, "fit": {"z": 0.115}, "at": {"x": 2.09, "flush": "south", "z": {"centre": 1.2}}},
     {"name": "ceiling lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp", "note": "Flush-mount frosted ceiling dome (models/ceiling_dome.glb, CC0) over the middle of the hall, clear of the stair opening; follows the light switch.",
      "source": {"model": "ceiling_dome"}, "fit": {"x": 0.32}, "at": {"x": 0.6, "y": 2.2, "z": "ceiling"}},
     {"name": "under stairs door", "tag": "opens", "surface": "wood", "note": "Small closet door beside the stairs opening into the hollow under-stair storage space.", "source": {"model": "wall_box"}, "colour": "#2B2530", "fit": {"x": 0.024, "y": 0.41, "z": 0.012}, "at": {"x": 1.255, "y": 4.19, "z": {"bottom": 0.001}}, "add": [

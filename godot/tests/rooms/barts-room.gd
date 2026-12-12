@@ -29,6 +29,7 @@ func run(t: Node) -> void:
 	await _closet(t)
 	var b_clock: Node = _mine(t, "mantel_clock")
 	t.check("Bart's bedside table has a working local-time clock", b_clock != null)
+	await t._room_light(ROOM)
 	await _tidy(t)
 
 

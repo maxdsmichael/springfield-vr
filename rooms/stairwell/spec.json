@@ -17,7 +17,12 @@
     {"name": "banister", "from": [1.17, 1.03, 0], "to": [1.17, 3.91, 0]},
     {"name": "banister south", "from": [1.17, 1.03, 0], "to": [2.34, 1.03, 0]}
   ],
-  "props": [],
+  "props": [
+    {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch", "note": "On the west wall by the opening to the upstairs hall, facing east: at your right hand as you come onto the landing. It switches the ceiling lamp.",
+     "source": {"model": "light_switch"}, "fit": {"z": 0.115}, "rot": 270, "at": {"y": 3.7, "flush": "west", "z": {"centre": 1.2}}},
+    {"name": "ceiling lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp", "note": "Flush-mount frosted ceiling dome (models/ceiling_dome.glb, CC0). Over the banister, lighting the landing and the flight. It has \"ceiling\" in its name, so it is the room's light and follows the light switch.",
+     "source": {"model": "ceiling_dome"}, "fit": {"x": 0.32}, "at": {"x": 1.2, "y": 2.0, "z": "ceiling"}}
+  ],
   "cameras": [
     {"name": "1-landing", "eye": [0.35, 0.35, 1.6], "look": [2.0, 3.68, 0.2]},
     {"name": "2-top-of-the-stairs", "eye": [1.8, 3.88, 1.6], "look": [1.6, 0.0, 1.1]}

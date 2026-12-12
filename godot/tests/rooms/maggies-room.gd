@@ -21,6 +21,7 @@ func run(t: Node) -> void:
 	await _blocks(t)
 	await _pacifier(t)
 	_door_clear(t)
+	await t._room_light(ROOM)
 	await _tidy(t)
 
 

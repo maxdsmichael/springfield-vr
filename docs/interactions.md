@@ -429,6 +429,8 @@ Check these in the headset after changing anything about grabbing. They describe
 - Take the front door by its outside knob: it swings in, into the hall. It isn't locked at the start.
 - Take a jacket off its peg by the front door: it comes away in the hand and drops to the floor. "Tidy the room" hangs it back.
 - Touch the light switch beside the front door, under the chime: the hall goes dark and its ceiling lamp goes out. Touch it again: both come back.
+- At night (Time of day), touch the second switch beside it: the porch light outside goes out and the front yard is a shade darker. Touch it again: both come back. The TV room's switch by the patio door does the same for the back light and the back yard.
+- Every room has a ceiling lamp or a lamp that lights it, and a switch, chain or knob to put it out: the bathrooms, the bedrooms and the landing too.
 
 **Garage**
 - Press the red button by the house door: the opener hums and the big door goes up its tracks, bending round onto the ceiling, and stops flat overhead with a clunk. Press again: it comes down and stops with a thud. Pressed while it moves, it stops; the next press sends it back. Throw something at the button: it presses it. "Tidy the room" shuts the door.

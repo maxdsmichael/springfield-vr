@@ -38,6 +38,10 @@
      "colours": {"cabinet": "desk", "door": "desk drawer", "knob": "desk knob"}}
   ],
   "props": [
+    {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch", "note": "By the door on its latch side, on the end of the closet wall facing west: at your right hand as you come in (the wall beside the door is 5 cm). Its back is on the wall at x 2.44. It switches the ceiling lamp.",
+     "source": {"model": "light_switch"}, "fit": {"z": 0.115}, "rot": 90, "at": {"x": 2.432, "y": 0.35, "z": {"centre": 1.2}}},
+    {"name": "ceiling lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp", "note": "The game's own ceiling lamp, as in the TV room and the upstairs hall. Over the middle of the room. It has \"ceiling\" in its name, so it is the room's light and follows the light switch.",
+     "source": {"game": [[[-13.8, -0.3, 3.3], [-12.8, 0.7, 3.75]]]}, "fit": {"x": 0.4}, "at": {"x": 1.65, "y": 2.2, "z": "ceiling"}},
     {"name": "bed", "tag": "fixed", "material": "cloth", "cap": "#93321A", "note": "The game's own bed for Bart, squeezed to a real single bed's width.",
      "source": {"game": [[[2.73, 7.05, 3.85], [6.2, 9.08, 6.0]]]}, "fit": {"x": 2.05, "y": 1.05}, "at": {"x": 1.045, "flush": "north"}},
     {"name": "bedside table", "tag": "fixed", "cap": "#1955A3", "behaviour": "mantel_clock", "note": "The game's, with Krusty's photo and the Krusty clock on it, whose hands tick to the real time.",

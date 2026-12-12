@@ -19,6 +19,7 @@ func run(t: Node) -> void:
 	await _revolver_and_vanity_props(t)
 	await _carried(t)
 	_hall_door_clear(t)
+	await t._room_light(ROOM)
 	await _tidy(t)
 
 

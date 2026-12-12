@@ -322,7 +322,8 @@ func _tv() -> void:
 
 
 func _lights() -> void:
-	var switch: Node = _behaviour("light_switch")
+	var switch: Node = app.house.behaviours.filter(func(b: Node) -> bool:   # one that lights its own room: the porch light's lights a yard
+		return String(b.name).begins_with("light_switch") and b.room == b.home)[0]
 	var wall: MeshInstance3D = switch.room.find_child("wall*", true, false)
 	var paint := wall.get_surface_override_material(0) as BaseMaterial3D
 	var lit := paint.albedo_color
@@ -351,7 +352,7 @@ func _switches_flat() -> void:
 			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(middle + out * 0.3, middle - out * 0.1, Layers.WORLD))
 			var back := box.position[thin] if side > 0.0 else box.end[thin]   # the face away from the front
 			flat = flat or (not hit.is_empty() and absf(hit.position[thin] - back) < 0.005)
-		check("the light switch in %s lies flat on its wall" % switch.room.name, thin != Vector3.AXIS_Y and flat)
+		check("the light switch in %s lies flat on its wall" % switch.home.name, thin != Vector3.AXIS_Y and flat)
 
 
 # Every part a behaviour makes for a hand to press or pinch sits on the thing it is part of: its back on that
@@ -1195,6 +1196,53 @@ func _frames(count: int) -> void:
 	for i in count:
 		await get_tree().physics_frame
 	await get_tree().process_frame
+
+
+# A room's light, for a room test: the wall switch in `room` and the lamp it puts out, in `lit`, the room it
+# lights (its own, or a yard: the porch light's switch is in the hall). At night a fingertip on the switch
+# puts the lamp out and the room's light level down, and the room is drawn darker; touched again, all of it
+# comes back. The house is left as it was: lit, at its own time of day.
+func _room_light(room: String, lit := "") -> void:
+	lit = room if lit == "" else lit
+	var house: House = app.house
+	var switch: Node = null
+	var lamp: Node = null
+	for b: Node in house.behaviours:
+		var script := String(b.get_script().resource_path)
+		if script.ends_with("/light_switch.gd") and b.home.name == room and b.room.name == lit:
+			switch = b
+		elif script.ends_with("/lamp.gd") and b.lights_room and b.room.name == lit:
+			lamp = b
+	check("%s has a light switch for %s's lamp" % [room, lit], switch != null and lamp != null)
+	if switch == null or lamp == null:
+		return
+	var level := func() -> float: return house._room_levels.get(switch.room, 1.0)
+	check("%s's lamp and its switch start on, and its light is up" % lit, switch.on and lamp.on and level.call() == 1.0)
+	var was: String = house.time_of_day if house.time_of_day != "custom" else str(house.solar_hour)
+	house.set_time_of_day("night")
+	var wall := switch.room.find_child("wall*", true, false) as MeshInstance3D
+	var paint := wall.get_surface_override_material(0) as BaseMaterial3D if wall else null
+	check("%s has a painted wall to see its light by" % lit, paint != null)
+	if paint == null:
+		house.set_time_of_day(was)
+		return
+	var bright := paint.albedo_color
+	var at: Vector3 = switch._middle
+	var away := at + Vector3(0, -0.4, 0)   # off the plate: 40 cm under it
+	PushButton.fake_tips = [[at, at]]   # nothing tracks the fake hand, so the switch is told where its fingertip is
+	await _frames(3)
+	PushButton.fake_tips = [[away, away]]
+	await _frames(3)
+	var dark := paint.albedo_color
+	check("at night a fingertip on the switch puts out %s's lamp, and its light goes down (wall %.2f to %.2f)" % [lit, bright.v, dark.v],
+			not switch.on and not lamp.on and level.call() == 0.0 and dark.v < bright.v * 0.8)
+	await get_tree().create_timer(TouchPoints.QUIET + 0.1).timeout
+	PushButton.fake_tips = [[at, at]]
+	await _frames(3)
+	PushButton.fake_tips = []
+	await _frames(3)
+	check("touched again, %s's lamp and its light come back" % lit, switch.on and lamp.on and level.call() == 1.0 and paint.albedo_color.is_equal_approx(bright))
+	house.set_time_of_day(was)
 
 
 # The hand goes round a hinge (a door, a lid) or a spin (a wheel), from where it holds the part at

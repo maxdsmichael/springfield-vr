@@ -21,6 +21,7 @@ func run(t: Node) -> void:
 	await _curtain(t)
 	await _tub(t)
 	await _cabinet(t)
+	await t._room_light(ROOM)
 	await _tidy(t)
 	t.get_tree().node_added.disconnect(_listen)
 

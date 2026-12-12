@@ -23,6 +23,10 @@
     {"name": "tub tile band east", "surface": "ceramic", "colour": "tile band", "box": [[1.505, 3.24, 1.75], [1.52, 3.985, 1.8]]}
   ],
   "props": [
+    {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch", "note": "By the door on its latch side, facing north: at your right hand as you come in. It switches the ceiling lamp.",
+     "source": {"model": "light_switch"}, "fit": {"z": 0.115}, "at": {"x": 2.1, "flush": "south", "z": {"centre": 1.2}}},
+    {"name": "ceiling lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp", "note": "Flush-mount frosted ceiling dome (models/ceiling_dome.glb, CC0). Over the middle of the room, clear of the tub alcove. It has \"ceiling\" in its name, so it is the room's light and follows the light switch.",
+     "source": {"model": "ceiling_dome"}, "fit": {"x": 0.32}, "at": {"x": 1.6, "y": 2.0, "z": "ceiling"}},
     {
       "name": "tub", "material": "ceramic",
       "tag": "opens",

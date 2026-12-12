@@ -23,6 +23,7 @@ func run(t: Node) -> void:
 	await _sit_holding(t, tv)
 	await _carry_tv(t, tv)
 	await _record_lid_and_vhs_eject(t, tv, records)
+	await t._room_light(ROOM)
 	player.stick = stick
 	player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
 	await t._frames(5)

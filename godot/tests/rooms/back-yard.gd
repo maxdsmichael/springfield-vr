@@ -22,6 +22,7 @@ func run(t: Node) -> void:
 	await _west_path_and_treehouse_climb(t)
 	await _barbecue_retention_fireball_and_water_douse(t)
 	await _hammock_cellar_and_yard_props(t)
+	await t._room_light("tv-room", ROOM)   # the back light, by its switch inside the patio door
 	t.app._spawn()
 	await t._frames(8)
 

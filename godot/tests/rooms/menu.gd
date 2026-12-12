@@ -327,7 +327,7 @@ func _lights() -> void:
 	view.settle()
 	var resting: Node = null   # a wall switch in a room that rests: nobody is near it
 	for s: Node in switches:
-		if not view.awake.has(String(s.room.name)) and not s.can_process():
+		if not view.awake.has(String(s.home.name)) and s.home == s.room and not s.can_process():
 			resting = s
 			break
 	t.check("a room with a light switch rests (awake: %s)" % [view.awake.keys()], resting != null)

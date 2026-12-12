@@ -795,91 +795,6 @@
       "wall": true
     },
     {
-      "name": "porch light plate",
-      "surface": "metal",
-      "box": [
-        [
-          4.8,
-          7.985,
-          2.12
-        ],
-        [
-          4.9,
-          8.0,
-          2.44
-        ]
-      ],
-      "colour": "brass"
-    },
-    {
-      "name": "porch light arm",
-      "surface": "metal",
-      "box": [
-        [
-          4.835,
-          7.97,
-          2.26
-        ],
-        [
-          4.865,
-          7.985,
-          2.29
-        ]
-      ],
-      "colour": "brass"
-    },
-    {
-      "name": "porch light glass",
-      "surface": "glass",
-      "box": [
-        [
-          4.78,
-          7.83,
-          2.16
-        ],
-        [
-          4.92,
-          7.97,
-          2.38
-        ]
-      ],
-      "colour": "glass"
-    },
-    {
-      "name": "porch light cap",
-      "surface": "metal",
-      "box": [
-        [
-          4.765,
-          7.815,
-          2.38
-        ],
-        [
-          4.935,
-          7.985,
-          2.42
-        ]
-      ],
-      "colour": "brass"
-    },
-    {
-      "name": "porch light foot",
-      "surface": "metal",
-      "box": [
-        [
-          4.79,
-          7.84,
-          2.13
-        ],
-        [
-          4.91,
-          7.96,
-          2.16
-        ]
-      ],
-      "colour": "brass"
-    },
-    {
       "name": "porch pillar west",
       "surface": "wood",
       "box": [
@@ -1425,6 +1340,122 @@
     }
   ],
   "props": [
+    {
+      "name": "porch light",
+      "surface": "metal",
+      "tag": "fixed",
+      "behaviour": "lamp",
+      "note": "The wall lantern beside the front door. A lamp outdoors is its yard's light (godot/behaviours/lamp.gd): it starts on, and with it off the yard is a shade darker after dark. Its switch is inside, by the front door (rooms/front-hall, porch light switch).",
+      "source": {
+        "model": "wall_box"
+      },
+      "colour": "#D9B44A",
+      "fit": {
+        "x": 0.008,
+        "y": 0.06,
+        "z": 0.1
+      },
+      "rot": 90,
+      "at": {
+        "x": 4.85,
+        "flush": "north",
+        "z": {
+          "centre": 2.28
+        }
+      },
+      "add": [
+        {
+          "name": "porch light plate",
+          "surface": "metal",
+          "shape": "box",
+          "box": [
+            [
+              4.8,
+              7.985,
+              2.12
+            ],
+            [
+              4.9,
+              8.0,
+              2.44
+            ]
+          ],
+          "colour": "#D9B44A"
+        },
+        {
+          "name": "porch light arm",
+          "surface": "metal",
+          "shape": "box",
+          "box": [
+            [
+              4.835,
+              7.97,
+              2.26
+            ],
+            [
+              4.865,
+              7.985,
+              2.29
+            ]
+          ],
+          "colour": "#D9B44A"
+        },
+        {
+          "name": "porch light shade",
+          "surface": "glass",
+          "shape": "box",
+          "box": [
+            [
+              4.78,
+              7.83,
+              2.16
+            ],
+            [
+              4.92,
+              7.97,
+              2.38
+            ]
+          ],
+          "colour": "#FFF2B8"
+        },
+        {
+          "name": "porch light cap",
+          "surface": "metal",
+          "shape": "box",
+          "box": [
+            [
+              4.765,
+              7.815,
+              2.38
+            ],
+            [
+              4.935,
+              7.985,
+              2.42
+            ]
+          ],
+          "colour": "#D9B44A"
+        },
+        {
+          "name": "porch light foot",
+          "surface": "metal",
+          "shape": "box",
+          "box": [
+            [
+              4.79,
+              7.84,
+              2.13
+            ],
+            [
+              4.91,
+              7.96,
+              2.16
+            ]
+          ],
+          "colour": "#D9B44A"
+        }
+      ]
+    },
     {
       "name": "doorbell",
       "material": "plastic",

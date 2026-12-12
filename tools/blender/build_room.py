@@ -21,6 +21,7 @@ Every object carries custom properties that end up as glTF extras, which the app
     slide, shapes   a drawer or a sliding door: the way it runs, how far, how much is hidden when shut; the boxes it is made of
     spin, click, pivot   a part that turns freely: its axis and drag, its ratchet's sound, a point on its axle
     behaviour  the godot/behaviours/<name>.gd script that runs this prop, if any
+    switches   on a light switch: the room whose lights it turns, if not its own (the porch light's, in the hall)
 """
 import json
 import math
@@ -433,7 +434,7 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
         properties['portal_key'] = prop['name']
     if 'behaviour' in prop:
         properties['behaviour'] = prop['behaviour']
-    for key in ('swings', 'material', 'surface', 'mass', 'has_place'):
+    for key in ('swings', 'material', 'surface', 'mass', 'has_place', 'switches'):
         if key in prop:
             properties[key] = prop[key]
     if 'vessel' in prop:             # the way its mouth faces (godot/lib/vessel.gd)

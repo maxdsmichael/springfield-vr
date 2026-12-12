@@ -222,6 +222,8 @@
     {"name": "light switch", "material": "plastic", "tag": "moves", "cap": "#E8CB88", "behaviour": "light_switch",
      "source": {"game": [[[-13.32, -3.5, 1.1], [-13.04, -3.3, 1.46]]]},
      "fit": {"z": 0.115}, "at": {"x": 2.98, "flush": "south", "z": {"centre": 1.2}}},
+    {"name": "back light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch", "switches": "back-yard", "note": "The back light's switch, inside by the patio door on its east side, between the door's frame and the east wall: it switches the light outside the door (rooms/back-yard).",
+     "source": {"model": "light_switch"}, "fit": {"z": 0.115}, "rot": 180, "at": {"x": 4.14, "flush": "north", "z": {"centre": 1.2}}},
 
     {"name": "outlet west", "material": "plastic", "tag": "fixed",
      "source": {"game": [[[-16.58, 1.7, 0.24], [-16.46, 1.94, 0.55]]]},
