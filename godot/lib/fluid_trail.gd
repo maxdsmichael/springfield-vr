@@ -1,6 +1,9 @@
 # Pooled pourable & ignitable lighter-fluid ground trail (`FluidTrail`):
 # - Bounded ring/node buffer (<= 84 nodes) shared across the house.
-# - 1 draw call for the wet fluid ribbon/puddle blobs (unshaded cel sheen + dark ink rim).
+# - 1 draw call for the wet fluid: a thin dark stain where it soaks in, with an oily sheen down its middle.
+#   Burning fluid is drawn only as flame, never as wet fluid under it.
+# - It lies on floors, walls and logs alike, and catches and burns along them in any direction. It catches
+#   from a flame, from a lit fire's bed (Fire.burning_at) or from its own burning fluid nearby.
 # - 1 MultiMeshInstance3D draw call for burning flame tongues (two-tone vertex-coloured cel flames).
 # - 1 pre-allocated shadowless OmniLight3D + throttled House.set_glow() for reactive night firelight.
 class_name FluidTrail
@@ -14,22 +17,20 @@ const LINK_DIST := 0.21
 const SPREAD_DIST := 0.18
 const BURN_DURATION := 5.0
 const EVAP_SECONDS := 34.0
-const TRAIL_HALF_W := 0.048
+const TRAIL_HALF_W := 0.012   # a squirted line of fluid is a couple of centimetres wide, not a band
+const PUDDLE_HALF_W := 0.022   # where it is squirted on one spot a while, it spreads a little
 
+# Lighter fluid soaks into what it lands on: a darker, faintly amber stain with a thin pale sheen down its
+# middle, fading as it evaporates (COLOR.a). Not a light-blue band of water, and nothing that moves.
 const WET_TRAIL_SHADER := """
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
+render_mode blend_mix, unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 
 void fragment() {
 	float edge = abs(UV.x);
-	if (edge > 0.96 || COLOR.a < 0.02) {
-		discard;
-	}
-	float ink = smoothstep(0.68, 0.86, edge);
-	float spec = smoothstep(0.28, 0.48, sin(UV.y * 18.0 + TIME * 2.2) * 0.5 + 0.5) * (1.0 - ink);
-	vec3 body = mix(vec3(0.56, 0.84, 0.96), vec3(0.95, 0.98, 1.0), spec * 0.45);
-	vec3 rim = vec3(0.102, 0.063, 0.063);
-	ALBEDO = mix(body, rim, ink * 0.88) * mix(0.68, 1.0, COLOR.a);
+	float sheen = 1.0 - smoothstep(0.0, 0.4, edge);
+	ALBEDO = mix(vec3(0.16, 0.10, 0.03), vec3(1.0, 0.93, 0.72), sheen * 0.45);
+	ALPHA = (0.38 + 0.22 * sheen) * COLOR.a * (1.0 - smoothstep(0.75, 1.0, edge));
 }
 """
 
@@ -185,16 +186,14 @@ func deposit(pos: Vector3, normal: Vector3, litres: float, ignite_immediately :=
 	var best_d := MERGE_DIST
 	for i in nodes.size():
 		var nd: Dictionary = nodes[i]
-		var np: Vector3 = nd.pos
-		if absf(np.y - pos.y) < 0.06:
-			var d := Vector2(np.x - pos.x, np.z - pos.z).length()
-			if d < best_d:
-				best_d = d
-				existing_idx = i
+		var d := (nd.pos as Vector3).distance_to(pos)
+		if d < best_d:
+			best_d = d
+			existing_idx = i
 
 	var near_flame := ignite_immediately
 	if not near_flame and is_inside_tree():
-		near_flame = Fire.any_flame_near(get_tree(), pos + nrm * 0.025, 0.14, self)
+		near_flame = Fire.burning_at(get_tree(), pos + nrm * 0.025, 0.14, self)
 	if not near_flame:
 		for nd: Dictionary in nodes:
 			if nd.burning and (nd.pos as Vector3).distance_to(pos) <= SPREAD_DIST:
@@ -205,7 +204,7 @@ func deposit(pos: Vector3, normal: Vector3, litres: float, ignite_immediately :=
 		var ex: Dictionary = nodes[existing_idx]
 		ex.fuel = clampf(float(ex.fuel) + litres, 0.0, 0.04)
 		ex.life = 1.0
-		ex.wet_r = clampf(maxf(float(ex.wet_r), TRAIL_HALF_W * 1.15), TRAIL_HALF_W, 0.085)
+		ex.wet_r = minf(float(ex.wet_r) + TRAIL_HALF_W * 0.15, PUDDLE_HALF_W)
 		if near_flame and not ex.burning:
 			_ignite_node(ex)
 		_dirty_mesh = true
@@ -256,6 +255,7 @@ func _ignite_node(nd: Dictionary) -> void:
 		return
 	nd.burning = true
 	Fire.changed()   # a new flame for Fire.any_flame_near and Fire.douse
+	_dirty_mesh = true   # drawn as flame from now on, not as wet fluid
 	nd.burn_t = BURN_DURATION + clampf(float(nd.fuel) * 40.0, 0.0, 2.0)
 	nd.spread_cd = 0.055
 	nd.age = 0.0
@@ -299,7 +299,7 @@ func _physics_process(dt: float) -> void:
 		else:
 			nd.life = float(nd.life) - dt / EVAP_SECONDS
 			if probe_external and tree != null:
-				if Fire.any_flame_near(tree, (nd.pos as Vector3) + Vector3.UP * 0.02, 0.14, self):
+				if Fire.burning_at(tree, (nd.pos as Vector3) + (nd.normal as Vector3) * 0.02, 0.14, self):
 					_ignite_node(nd)
 					burning_indices.append(i)
 					wet_dirty = true
@@ -319,8 +319,7 @@ func _physics_process(dt: float) -> void:
 				continue
 			var bp: Vector3 = bnd.pos
 			for nd: Dictionary in unlit:
-				var np: Vector3 = nd.pos
-				if absf(np.y - bp.y) < 0.12 and np.distance_to(bp) <= SPREAD_DIST:
+				if (nd.pos as Vector3).distance_to(bp) <= SPREAD_DIST:   # in any direction: up a wall, onto the logs
 					newly_lit.append(nd)
 		for nd in newly_lit:
 			_ignite_node(nd)
@@ -357,6 +356,8 @@ func _rebuild_wet_mesh() -> void:
 	var n := nodes.size()
 	for i in n:
 		var nd: Dictionary = nodes[i]
+		if nd.burning:   # drawn as flame (_update_burning_fx), not as wet fluid
+			continue
 		var p: Vector3 = nd.pos
 		var nrm: Vector3 = nd.normal
 		var r: float = float(nd.wet_r)
@@ -364,12 +365,12 @@ func _rebuild_wet_mesh() -> void:
 
 		# Check link to next close node to form continuous ribbon across corners:
 		var linked := false
-		if i + 1 < n:
+		if i + 1 < n and not nodes[i + 1].burning:
 			var next_nd: Dictionary = nodes[i + 1]
 			var np: Vector3 = next_nd.pos
 			var seg := np - p
 			var d := seg.length()
-			if d > 0.01 and d <= LINK_DIST and absf(seg.y) < 0.12:
+			if d > 0.01 and d <= LINK_DIST:
 				linked = true
 				var fwd := seg / d
 				var side := nrm.cross(fwd)

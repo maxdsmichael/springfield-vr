@@ -56,6 +56,12 @@ static var _reach_box := AABB()         # round all that douse could reach: flam
 static var _any_flame := false
 static var _any_reach := false
 static var _reach_all := false          # a soaked source with no coal bed: douse must ask it wherever the water is
+static var _beds: Array[AABB] = []      # the beds (BED) of the lit fires: lighter fluid catches anywhere in them
+
+# A fire's bed, round its coals_world(): the logs on the fireplace's andirons, the barbecue's coals. Fluid
+# squirted into it soaks the fire; fluid touching it while it burns catches (burning_at), not just fluid
+# near one of its few flame points.
+const BED := AABB(Vector3(-0.22, -0.10, -0.22), Vector3(0.44, 0.36, 0.44))
 
 # Puffs are used again rather than made and freed: a sizzling fire made dozens a second, each a new node,
 # a new material and an outline. They live under one node at the world's origin (_puff_root).
@@ -157,6 +163,21 @@ static func any_flame_near(tree: SceneTree, at: Vector3, within := 0.11, ignore:
 	return false
 
 
+# Whether fire is at `at`, for lighter fluid: a flame within `within` of it, or a lit fire's bed (BED).
+static func burning_at(tree: SceneTree, at: Vector3, within := 0.11, ignore: Node = null) -> bool:
+	if any_flame_near(tree, at, within, ignore):   # gathers this frame's sources and beds
+		return true
+	for bed: AABB in _beds:
+		if bed.grow(within).has_point(at):
+			return true
+	return false
+
+
+# Whether `at` is in the bed of the fire whose coals are at `coals`.
+static func in_bed(coals: Vector3, at: Vector3) -> bool:
+	return BED.has_point(at - coals)
+
+
 # Something lit, went out, or was soaked: the next question asks every source again (see _gather).
 static func changed() -> void:
 	_seen_physics = -1
@@ -176,6 +197,7 @@ static func _gather(tree: SceneTree) -> void:
 	_any_flame = false
 	_any_reach = false
 	_reach_all = false
+	_beds = []
 	for src in tree.get_nodes_in_group(GROUP):
 		if not is_instance_valid(src) or not src.has_method("flame_points"):
 			continue
@@ -196,7 +218,9 @@ static func _gather(tree: SceneTree) -> void:
 			_any_flame = true
 			_reach(pt, Vector3.ONE * 0.08)
 		if src.has_method("coals_world"):
-			_reach(src.coals_world(), Vector3(0.26, 0.30, 0.26))
+			var coals: Vector3 = src.coals_world()
+			_reach(coals, Vector3(0.26, 0.30, 0.26))
+			_beds.append(AABB(coals + BED.position, BED.size))
 	_flame_box = _flame_box.grow(0.001)   # so a point on its edge is inside
 
 
