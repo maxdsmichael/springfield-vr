@@ -1,11 +1,11 @@
 # Room sheet: Basement
 
-**Status:** built (the room, its furniture and everything in it that works: the washer and dryer with their lids, doors, drums, dials and start buttons, the bulb's pull chain, the workbench drawers, and the tools and boxes you can carry)
+The basement has a laundry, a workbench, shelves for spare supplies and a short bowling mat beside the stairs. Keep the lane clear along the centre beam so you can carry a basket to the washer.
 
 ## References
 
 - Decision D7: a basement, reached by stairs at the end of the kitchen hallway. The show's basement is an unfinished one: bare walls, a furnace, a washer and dryer, Homer's workbench, junk in boxes, and a bare bulb on a chain.
-- The game has no basement at all (nothing in it lies below the ground floor), so every prop here is drawn from sizes. Each is hung on a plain game box (`source`), which the spec flattens or stretches, as the kitchen hallway hangs its doors on an outlet.
+- The game has no basement. The original machines use reshaped boxes and parts built from sizes. Sixteen more models, including the utility tub, water heater, storage rack and bowling set, come from `tools/blender/make_basement.py`.
 - Real sizes: a washer or dryer is 0.69 m (27 in) wide, about 0.7 m deep and 0.91 m to its top, with a control panel up to about 1.15 m; a top-loader's tub opening is about 0.45 m; a dryer door about 0.5 m across, its middle about 0.5 m up. An upright gas furnace is about 0.6 to 0.8 m wide and 1.4 to 1.5 m tall, with its plenum and ducts above. A workbench is 0.86 to 0.92 m high, 0.6 m deep and 1.5 to 1.8 m long. A claw hammer is about 0.3 m long. A bare bulb hangs 5 to 10 cm below its holder.
 
 ## Size and shell
@@ -20,7 +20,9 @@
 
 The stairs come down along the east wall from the north (x 9.08 to 9.77, y 0.66 to 4.0), with their banister on the west side, so you step off at the south-east corner facing south. The bare bulb hangs just west of the foot of the stairs, its chain at hand height as you step off. A wooden beam runs down the middle of the ceiling from the west wall to the stairs on three posts, the last at the foot of the stairs, so it never crosses the flight.
 
-Along the north wall: the washer and dryer side by side in the north-west corner, the furnace in the middle of the wall with its plenum, its duct up to a trunk that runs along the ceiling from the west wall to the stairs, and the return drop beside it. Along the south wall: Homer's workbench with a drawer unit at its east end, a bottom shelf with a box on it and a pegboard over it with a hammer and a wrench hanging on pegs. Cardboard boxes stand in the south-west corner. The middle of the floor is clear, so the room can be crossed from the stairs to the laundry.
+The laundry takes the north-west corner. A shelf for detergent and towels sits above the machines, clear of the washer lid. The deep sink is next to the dryer. The furnace, hot water tank and steel rack continue along the north wall. Joists meet the main beam on either side and stop before the stairwell.
+
+The workbench faces north. A stool stands in front of it and scrap wood leans beside it. Two small oak kegs and a crate share the far corner with the boxes. The bowling mat runs south from the shelves, between the last two posts. The ball starts at the shelf end.
 
 ## Props
 
@@ -41,8 +43,18 @@ Along the north wall: the washer and dryer side by side in the north-west corner
 | bench wrench | 0.245 long | grabbable, metal, `has_place` | `models/wrench.glb` (CC0): forged combination spanner hanging on its peg |
 | box big, box small, box tall, box under bench | 0.42 to 0.55 wide, 1.5 to 2.5 kg | grabbable, paper | game boxes, coloured cardboard, with taped tops (added and joined) |
 | beam and three posts | 0.12 × 0.2 beam; 0.1 posts, wooden | fixed (walls) | built from sizes |
+| sink and taps | 78 cm wide | fixed, two turning handles | original tub with the shared tap |
+| steel rack | 1.85 m tall | fixed | original rack with bins, towels, paint and crates |
+| water heater | upright, beside the furnace | fixed | original model with gauge and pipes |
+| gooseneck lamp | on the bench | push button | original model with the shared lamp |
+| spirit level | 48 cm long | grabbable | shared with the garage |
+| practice set | 3.1 m mat, 21 cm ball, six pins | fixed mat, loose pins and ball | original models |
 
 ## Interactive
+
+- Turn either tap and fill a cup at the sink. The tub drains. The kegs can be carried, and the bottles move with their crate.
+- Push the button on the red lamp to light the bench. Pick up the spirit level and tip it to move the bubble.
+- Roll the purple ball down the mat. The six pins can be picked up, stood on end and knocked down. Use “Tidy the room” to set up another round. It also turns off the taps and bench lamp.
 
 - **Washer** (shared hinge and spin, behaviour `laundry`). Lift the lid by its front lip; it stays where you leave it, and shuts with a clunk. Reach in and take the drum by its rim: it turns with the hand round the blue agitator, ticking, and runs on a little when let go. Twist the dial: it clicks round from setting to setting. Press the red button with the lid down: the drum turns by itself, sloshing and humming, for six seconds, then the buzzer. Lift the lid mid-run and it stops; press the button with the lid up and it only gives a short buzz. With the lid up it stands in front of the dial, as a real top-loader's lid rests against its backsplash, so shut it to reach the dial.
 - **Dryer** (the same). The round door swings out on its west side, up to 120 degrees. The drum, with its two vanes, turns with a hand on its rim; the dial clicks; the button runs it, tumbling, while the door is shut.
@@ -65,18 +77,19 @@ None.
 ## Checks
 
 - Washer and dryer 0.66 to 0.72 m wide (the washer's flattened foot 0.6 to 0.68); dryer's body 0.85 to 0.95 m high. Furnace cabinet 1.3 to 1.6 m. Workbench top 0.86 to 0.94 m off the floor. Bulb holder 8 to 14 cm across. Hammer 0.28 to 0.34 m, wrench 0.2 to 0.28 m. Boxes 0.45 to 0.65 m wide and 0.35 to 0.55 m tall.
-- Six cameras: from the south-west corner along the room; from the north-east corner back to the workbench and boxes; from the foot of the stairs to the bulb and the flight; at the washer and dryer; at the workbench; at the furnace.
+- Nine cameras cover both corners, the stairs, the laundry machines, workbench, furnace, utility sink, storage rack and bowling set.
+- The room test turns a tap, checks water in the sink, presses the bench lamp button and rolls the ball into the pins. It then checks that tidying resets them.
 - The room test, `godot/tests/rooms/basement.gd`, works each machine's dial, lid or door, drum and button by hand (a refused start while open, a run stopped by a hand opening the lid or door, a whole run to the buzzer), listens for the clunk, ticks, rumble and buzz, pulls the bulb's chain twice, slides the top drawer out with the tape measure in it, carries the hammer and a box, then tidies and checks it all went back. The stairs are walked by the kitchen hallway's test.
 
 ## Open questions
 
 - The room's own colours are sampled (docs/style.md, "Basement"). The washer, dryer, furnace and boxes are still picked: neither sampled episode shows them clearly. The workbench comes from a season 2 episode, outside the 3 to 8 range, because no later one in the search showed it.
-- The show's basement has had other things over the years (a water heater, a laundry sink, a ping-pong table, Homer's various projects). None are in the approved list, so none are built.
-- The furnace does nothing. A glowing flame window or a hum when it runs would be easy to add.
+- The six-pin set is an original addition. A full-size games table would block the path to the laundry.
+- The water heater’s gauge is decorative.
 - A hinge follows a hand a little behind it, more so for a big lid like the washer's (the shared hinge sets only its turn, and the joint takes some of it). It catches up in a fraction of a second; noticed while writing the test, not changed here.
 - Looking up the stairwell from the foot of the stairs, the kitchen hallway's stairwell (pink walls, and the basement door at the top) shows above the basement ceiling. That is the hallway itself, seen up the opening: the well is lined from the basement ceiling (2.44) to the hallway floor (2.74) on all four sides. In the build's check shot 3 the banister's upper balusters, seen end-on, draw as a dark zigzag; the app draws them cleanly.
 - The well in the basement ceiling is as long as the flight (y 0.66 to 4.0), but the hole in the hallway floor above it starts at y 1.44. A lid in the ceiling colour (`stairwell lid`, a box just under the hallway floor) closes the top of the well south of the hole, so looking up from the stairs you see ceiling there, not a black patch.
-- The bulb is the only light. A light switch at the top or foot of the stairs isn't in the approved list.
+- The ceiling bulb lights the whole room. The bench lamp has its own button.
 
 ## Sounds
 

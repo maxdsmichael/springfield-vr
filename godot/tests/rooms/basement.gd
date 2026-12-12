@@ -19,6 +19,8 @@ func run(t: Node) -> void:
 	await _machine(t, "washer", "moving washer lid", "moving washer drum", "moving washer dial", "moving washer button")
 	await _machine(t, "dryer", "moving dryer door", "moving dryer drum", "moving dryer dial", "moving dryer button")
 	await _bulb(t)
+	await _practice_set(t)
+	await _utility(t)
 	await _furnace_and_tape(t)
 	await _drawer(t)
 	await _carry(t)
@@ -28,6 +30,57 @@ func run(t: Node) -> void:
 
 func _played(sound: String, since: int) -> int:
 	return heard.slice(since).count(sound)
+
+
+func _practice_set(t: Node) -> void:
+	var ball: Carried = t._holdable("Loose bowling ball", ROOM)
+	var pins: Array[Carried] = []
+	for i in range(1, 7):
+		var pin: Carried = t._holdable("Loose bowling pin %d" % i, ROOM)
+		if pin:
+			pins.append(pin)
+	t.check("the practice mat has a ball and six pins", ball != null and pins.size() == 6)
+	if not ball or pins.size() != 6:
+		return
+	var start := ball.body.global_position
+	# A repeatable roll from the line. Let the actual room physics decide which pins go down.
+	ball.body.freeze = false
+	ball.body.sleeping = false
+	ball.body.linear_velocity = Vector3.BACK * 3.6
+	ball.body.angular_velocity = Vector3.RIGHT * (3.6 / 0.107)
+	await t._frames(136)
+	var fallen := pins.filter(func(pin: Carried): return pin.body.global_basis.y.y < 0.65)
+	t.check("rolling the ball topples pins (%d down, travelled %.2f m)" % [fallen.size(), ball.body.global_position.z - start.z], not fallen.is_empty())
+	t.app.house.tidy()
+	await t._frames(8)
+	t.check("tidying resets the pins and returns the ball", ball.body.global_position.distance_to(start) < 0.01 and pins.all(func(pin: Carried): return pin.body.global_basis.y.y > 0.99))
+
+
+func _utility(t: Node) -> void:
+	var lamp: Node = t._behaviour("lamp (bench lamp)", ROOM)
+	var button: PushButton = t._button("moving bench lamp button", ROOM)
+	t.check("the bench has its own lamp switch", lamp and button)
+	if lamp and button:
+		await t._press(button)
+		t.check("the button lights the task lamp", lamp.on and not lamp.lights_room)
+	var tap: Node = t._behaviour("tap (laundry sink)", ROOM)
+	var hot: Knob = t._holdable("moving tap hot", ROOM)
+	t.check("the utility sink has two taps", tap and hot and tap.handles.size() == 2)
+	if tap and hot:
+		var at := hot.part.global_position
+		await t._go(t.left, at + Vector3(0, 0.15, 0.25))
+		await t._go(t.left, at + Vector3.UP * 0.02)
+		await t._grip(t.left, true)
+		t.left.global_basis = Basis(Vector3.UP, deg_to_rad(80))
+		await t._frames(6)
+		await t._grip(t.left, false)
+		t.left.global_basis = Basis.IDENTITY
+		await t._go(t.left, at + Vector3(0, 0.23, 0.26))
+		await t._frames(65)
+		t.check("turning the tap runs water into the deep sink", tap.water.flow > 0.5 and tap.basins[0].water > 0.02)
+	t.app.house.tidy()
+	await t._frames(8)
+	t.check("tidying shuts the taps and the task lamp", tap and tap.water.flow == 0.0 and lamp and not lamp.on)
 
 
 # The behaviour of the prop with this name in this room.

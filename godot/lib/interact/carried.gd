@@ -650,7 +650,8 @@ static func _is_open_container(mesh: MeshInstance3D, info: Dictionary) -> bool:
 	if bool(info.get("hollow", false)):
 		return true
 	var nm := String(mesh.name).to_lower()
-	if ("barbecue" in nm and not "lid" in nm) or "trash can" in nm or "bowl" in nm or "saucepan" in nm:
+	# Match the whole word so a bowling ball and its pins keep their solid shapes.
+	if ("barbecue" in nm and not "lid" in nm) or "trash can" in nm or "bowl" in nm.split(" ") or "saucepan" in nm:
 		return true
 	return false
 

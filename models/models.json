@@ -230,6 +230,134 @@
     "licence": "CC0-1.0",
     "coloured": true
   },
+  "utility_tub": {
+    "file": "utility_tub.glb",
+    "title": "Deep laundry sink with curved spout",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "soap_jug": {
+    "file": "soap_jug.glb",
+    "title": "Laundry soap with bubble label",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "wash_basket": {
+    "file": "wash_basket.glb",
+    "title": "Slotted laundry basket",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "folded_towels": {
+    "file": "folded_towels.glb",
+    "title": "Stack of folded towels",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "hot_water_tank": {
+    "file": "hot_water_tank.glb",
+    "title": "Hot water tank with gauge",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "storage_shelves": {
+    "file": "storage_shelves.glb",
+    "title": "Steel and pine storage rack",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "storage_tote": {
+    "file": "storage_tote.glb",
+    "title": "Latching storage bin",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "shop_stool": {
+    "file": "shop_stool.glb",
+    "title": "Workshop stool",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "work_light": {
+    "file": "work_light.glb",
+    "title": "Gooseneck task lamp",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "oak_keg": {
+    "file": "oak_keg.glb",
+    "title": "Hooped oak keg",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "practice_pin": {
+    "file": "practice_pin.glb",
+    "title": "Striped practice pin",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "practice_ball": {
+    "file": "practice_ball.glb",
+    "title": "Purple bowling ball",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "practice_mat": {
+    "file": "practice_mat.glb",
+    "title": "Roll-out bowling mat",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "bottle_crate": {
+    "file": "bottle_crate.glb",
+    "title": "Wood crate with amber bottles",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "bowling_sign": {
+    "file": "bowling_sign.glb",
+    "title": "Midcentury bowling sign",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "cellar_joists": {
+    "file": "cellar_joists.glb",
+    "title": "Exposed basement floor joists",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
   "sugar_pot": {
     "file": "sugar_pot.glb",
     "title": "Lidded sugar bowl with teal bands",

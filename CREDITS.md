@@ -20,6 +20,7 @@ Each model in `models/` is listed in `models/models.json` with its creator, page
 | [House fixtures, lamps, windows, table and bathware](tools/blender/make_cleanroom_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | clean-room light switches, wall outlets, ceiling domes, air vents, floor lamps, window frames with curtains, hall side table, toilet bowl, sink pedestal and toilet-paper holder |
 | [Dining room furnishings](tools/blender/make_dining.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | ten models including the tea tray, high chair, plate rack, pie and flowers |
 | [Front hall furnishings](tools/blender/make_hall.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | eight models including the grandfather clock case, console, runner, landscape and shoes |
+| [Basement furnishings](tools/blender/make_basement.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | sixteen models for the laundry, storage, workbench, ceiling and bowling set |
 
 These candidates are outside the build. Check the source, creator and current licence before adding one.
 
