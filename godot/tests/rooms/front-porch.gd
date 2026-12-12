@@ -57,8 +57,9 @@ func _start() -> void:
 		t.check("the bell push is a lean away (%.2f m)" % to_bell, to_bell < 1.15)
 
 
-# The bell push is outside, on the house front by the door's latch side. It rings the chime box inside
-# the front hall: ding as it goes in, dong as it comes out.
+# The bell push is outside, on the house front by the door's latch side. It drives the plunger of the
+# chime box inside the front hall: pushed in, the plunger strikes tube 1, ding; let out, tube 2, dong.
+# The sound is the tubes', from the hall.
 func _doorbell() -> void:
 	var bell: Node = t._behaviour("doorbell (doorbell)")
 	var button: PushButton = t._button("moving doorbell button", ROOM)
@@ -68,17 +69,32 @@ func _doorbell() -> void:
 	var at := button.part.global_position
 	t.check("the bell push is on the outside of the house front (%.3f)" % at.z, at.z > FACE and at.z < FACE + 0.05)
 	t.check("east of the door, by its latch, at hand height above the step (%.2f m up)" % at.y, at.x > 6.2 and at.x < 6.7 and at.y > 1.05 and at.y < 1.35)
-	t.check("its chime box is inside, in the front hall", bell.chime != null and t._in_room(bell.chime, "front-hall") and bell._at().z < 5.24)
-	t.check("its sounds have been made", Sounds.stream("doorbell_ding") != null and Sounds.stream("doorbell_dong") != null)
+	var chime: Node = bell.chime
+	t.check("it drives the chime box inside, in the front hall", chime != null and chime.plunger != null and t._in_room(chime.plunger, "front-hall") and chime._boxes[0].get_center().z < 5.24)
+	if chime == null or chime.plunger == null:
+		return
 	var rang: int = bell.rang
 	var donged: int = bell.donged
+	var ding: int = chime.struck[0]
+	var dong: int = chime.struck[1]
 	await t._press(button)
 	t.check("pushed in, it rings ding (%d)" % (bell.rang - rang), bell.rang == rang + 1)
-	await t._frames(40)
+	t.check("the plunger has struck tube 1, and only tube 1 (%d, %d)" % [chime.struck[0] - ding, chime.struck[1] - dong], chime.struck[0] == ding + 1 and chime.struck[1] == dong)
+	t.check("the ding is tube 1's note, ringing in the hall", chime.ringing(0) and "doorbell_ding" in chime._ringing[0].stream.resource_path and chime._ringing[0].global_position.z < 5.24)
+	var held: float = (chime.plunger.position - chime._rest).dot(chime._at_1 - chime._rest) / (chime._at_1 - chime._rest).length_squared()
+	t.check("the plunger is seen to have gone over to tube 1 (%.2f of the way)" % held, held > 0.5)
+	var throw_1: Vector3 = chime.plunger.get_parent().global_basis * (chime._at_1 - chime._rest)
+	var throw_2: Vector3 = chime.plunger.get_parent().global_basis * (chime._at_2 - chime._rest)
+	t.check("it goes level, 1 to 4 cm each way (%.3f m, %.3f m)" % [throw_1.length(), throw_2.length()],
+			absf(throw_1.y) < 0.001 and absf(throw_2.y) < 0.001 and throw_1.length() > 0.01 and throw_1.length() < 0.04 and throw_2.length() > 0.01 and throw_2.length() < 0.04 and throw_1.dot(throw_2) < 0.0)
+	await t._frames(50)
 	t.check("let out, it rings dong after it (%d)" % (bell.donged - donged), bell.donged == donged + 1)
+	t.check("the plunger has sprung back and struck tube 2 (%d, %d)" % [chime.struck[0] - ding, chime.struck[1] - dong], chime.struck[0] == ding + 1 and chime.struck[1] == dong + 1)
+	t.check("and come to rest between them", chime.plunger.position.distance_to(chime._rest) < 0.001)
 	bell.hit(null, at, 4.0)
-	await t._frames(40)
-	t.check("something thrown at the button rings it too", bell.rang == rang + 2 and bell.donged == donged + 2)
+	await t._frames(50)
+	t.check("something thrown at the button rings it too", bell.rang == rang + 2 and bell.donged == donged + 2 and chime.struck[0] == ding + 2 and chime.struck[1] == dong + 2)
+	chime.tidy()
 
 
 # The front door, from outside: not locked, taken by its outside knob, it swings in, into the hall.

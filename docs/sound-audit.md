@@ -45,7 +45,7 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 | Search for or record | What the build has now |
 |---|---|
 | Wood, glass, metal, plastic, cloth, paper and ceramic impacts at soft and hard strengths | Wood, metal, plastic, cloth and ceramic each have three hand takes. Glass has light takes and three breaks. Books and rubber still share a generic soft impact. A tile floor and a concrete slab need their own heavier taps. |
-| Wood front-door knock and mechanical two-note doorbell | The wood knock is the reference for the house. The chime still uses two synthesized notes. |
+| Wood front-door knock and mechanical two-note doorbell | The wood knock is the reference for the house. The chime's two tubes use one bar each of a real two-bar chime, struck by the plunger or by hand. |
 | Handheld lighter flick, separate flame hiss and fireplace crackle | Recorded flicks and a hearth loop are in this branch. A sustained close flame hiss would help distinguish the flame from the click. |
 | Upright piano, fallboard and lamp pull chain | The playable piano has soft and hard CC0 layers. The fallboard is a combination of recorded wood and strings. Source a real fallboard and a pull chain. |
 | Record player dust cover and stylus landing | Both use quiet recorded impacts as stand-ins. A dry lid-close and a close-miked stylus landing would replace them. |
@@ -102,8 +102,8 @@ The table covers all 273 .ogg and .wav files in godot/sounds. The [resource inde
 | `door_knocker_1.wav` | Replace. Currently synthesized or approximate. |
 | `door_knocker_2.wav` | Replace. Currently synthesized or approximate. |
 | `door_knocker_3.wav` | Replace. Currently synthesized or approximate. |
-| `doorbell_ding.wav` | Replace. Currently synthesized or approximate. |
-| `doorbell_dong.wav` | Replace. Currently synthesized or approximate. |
+| `doorbell_ding.ogg` | Recorded Freesound edit. CC0. |
+| `doorbell_dong.ogg` | Recorded Freesound edit. CC0. |
 | `drain_gurgle.wav` | Replace. Currently synthesized or approximate. |
 | `drain_lever.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `drill_whir.wav` | Recorded Freesound edit. CC0. |

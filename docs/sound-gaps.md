@@ -19,7 +19,6 @@ When one is found, it goes in as `godot/sounds/<name>.ogg` (or, for the two that
 | `pacifier_squeak` | A small rubber toy squeezed: a short squeak | 0.2 to 0.3 s | `squeaky toy squeeze` |
 | `paper_tear` | A sheet of toilet paper torn off along its perforation: a short, soft rip | about 0.3 s | `toilet paper tear` |
 | `sax_note` | One sustained alto saxophone note at C4 (middle C), clean, with no backing. The game plays it higher and lower for Lisa's blues line, so one clear note at that pitch is what matters | 1.5 to 2 s | `alto saxophone single note` |
-| `doorbell_ding`, `doorbell_dong` | A two-tone door chime: a small hammer striking a high metal bar ("ding", as the button goes in), then a lower one ("dong", as it comes out). Best both from one recording, cut in two | each about 2 s of ring | `doorbell ding dong chime` |
 
 ## Could be better
 

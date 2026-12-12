@@ -69,6 +69,32 @@ MIXES = {
 }
 
 
+# The front hall's door chime: both notes from wjauch's recording of a real two-bar wall chime (610096),
+# each bar alone, at its own recorded pitch. Bar 1 (G5, 796 Hz) is struck at 0.087 s; bar 2 (E5, 646 Hz)
+# at 1.594 s, while bar 1 still rings, as it goes on doing to the end. Bar 1's ring is a nearly pure tone
+# by then, so:
+#   ding: bar 1's strike as recorded, then, crossfaded in before bar 2 is struck, the rest of bar 1's
+#         own ring picked out of the recording by two narrow band-passes at its pitch
+#   dong: bar 2's strike and ring, with bar 1's ring notched out the same way
+# Each stays under the 5 s that Sounds decodes ahead (lib/sounds.gd, QUICK_UP_TO).
+CHIME_ID = 610096
+CHIME_BAR_1 = 'bandpass=f=796:width_type=h:width=20,bandpass=f=796:width_type=h:width=20'
+CHIME_NOT_BAR_1 = 'bandreject=f=796:width_type=h:width=24,bandreject=f=796:width_type=h:width=24'
+CHIME = ['doorbell_ding.ogg', 'doorbell_dong.ogg']
+
+
+def door_chime(sources, output):
+    source = sources / f'{CHIME_ID}.mp3'
+    start, length, fade = .080, 4.9, (1.25, 1.45)   # seconds into the ding: the crossfade, before bar 2's strike at 1.514
+    strike = decoded(source, start, length, highpass_hz=250)   # below that is the room's rumble
+    ring = decoded(source, start, length, highpass_hz=250, more_filters=CHIME_BAR_1)
+    a, b = round(fade[0] * RATE), round(fade[1] * RATE)
+    ding = strike[:a] + array.array('f', (strike[i] + (ring[i] - strike[i]) * (i - a) / (b - a) for i in range(a, b))) + ring[b:]
+    save(output / CHIME[0], ding, -8, fade_out=.6)
+    dong = decoded(source, 1.587, 3.9, highpass_hz=250, more_filters=CHIME_NOT_BAR_1)
+    save(output / CHIME[1], dong, -8, fade_out=.6)
+
+
 def mix_contacts(output):
     for name, (peak, layers) in MIXES.items():
         mixed = array.array('f')
@@ -100,6 +126,8 @@ def main():
         highpass = 550 if name == 'microwave_ding.wav' else 28
         pcm = decoded(args.sources / f'{sound_id}.mp3', start, end - start, highpass_hz=highpass)
         save(args.output / name, pcm, peak, overlap)
+    if only is None or CHIME_ID in only:
+        door_chime(args.sources, args.output)
     if only is None:
         mix_contacts(args.output)
 

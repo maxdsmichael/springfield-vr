@@ -267,6 +267,8 @@ Anything that strikes something calls `Holdable.strike(body, by, at, speed)` wit
 
 So a TV that changes channel when shot is one small function in `tv.gd`, with no knowledge of guns.
 
+A bare hand rapping something (a knuckle, a fingertip, the palm) plays the struck surface's knock (`lib/surface_knocks.gd`) and tells no behaviour. A part that sounds for itself sets the meta `voices_contact` (no house knock) and `knocked`, a function taking the point and the speed, which the rap calls: the door chime's tubes (`behaviours/door_chime.gd`).
+
 Hands don't shove loose things about: they pass through them and take them. That keeps small things easy to pick up. Doors do feel hands: they turn out of their way (above).
 
 ## What a behaviour still does
@@ -416,7 +418,8 @@ Check these in the headset after changing anything about grabbing. They describe
 - Take the pacifier: it squeaks. Drop it: it squeaks as it lands.
 
 **Front hall**
-- Push the doorbell outside the front door, on the porch: the chime inside, above the door, rings "ding" as the button goes in and "dong" as it comes out. You hear it through the door.
+- Push the doorbell outside the front door, on the porch: inside, above the door, the chime's plunger strikes its short tube, "ding", as the button goes in, and its long tube, "dong", as it comes out. You hear it through the door.
+- Rap either of the chime's tubes with a knuckle or a fingertip, or strike it with something you hold: it rings its own note, louder the harder. Lay a fingertip on it and it stops.
 - Take the front door by its outside knob: it swings in, into the hall. It isn't locked at the start.
 - Take a jacket off its peg by the front door: it comes away in the hand and drops to the floor. "Tidy the room" hangs it back.
 

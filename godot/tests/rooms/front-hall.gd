@@ -1,5 +1,5 @@
 # The front hall's own test, run by tests/test_house.gd (see README.md here): the front door and its
-# deadbolt, the doorbell's chime box, the jackets on their pegs, and the side table clear of the closet
+# deadbolt, the doorbell's chime box and its two tubes struck by hand, the jackets on their pegs, and the side table clear of the closet
 # door. The bell push is outside, on the porch: tests/rooms/front-porch.gd rings it.
 extends RefCounted
 
@@ -9,6 +9,7 @@ const ROOM := "front-hall"
 func run(t: Node) -> void:
 	await _front_door(t)
 	_chime(t)
+	await _strikes(t)
 	_coats_look(t)
 	for jacket in ["moving jacket brown", "moving coat green", "moving jacket red"]:
 		await _jacket(t, jacket)
@@ -84,6 +85,57 @@ func _chime(t: Node) -> void:
 		var at: Vector3 = (chimes[0] as Node3D).global_position
 		t.check("high on the wall over the door's latch side (%.2f m up)" % at.y, at.y > 1.8 and at.y < 2.3 and at.z > 5.1)
 	t.check("and no bell push inside: it is on the porch", t._button("moving doorbell button", ROOM) == null and t._button("moving doorbell button", "front-porch") != null)
+
+
+# Each of the chime's two tubes rings its own note when a knuckle raps it, louder the harder, and rings
+# on until a fingertip laid on it stops it. A thing thrown at a tube rings it too; the box rings nothing.
+func _strikes(t: Node) -> void:
+	var chime: Node = t._behaviour("door_chime", ROOM)
+	t.check("the chime box has its behaviour, two tubes and a plunger", chime != null and chime.tubes.size() == 2 and chime.plunger != null)
+	if chime == null or chime.tubes.size() != 2:
+		return
+	var long_1: float = chime._boxes[0].size.y
+	var long_2: float = chime._boxes[1].size.y
+	t.check("tube 1, the higher note, is the shorter tube (%.2f m, %.2f m)" % [long_1, long_2], long_1 < long_2)
+	t.check("each tube has its own recorded note", Sounds.stream("doorbell_ding") != null and Sounds.stream("doorbell_dong") != null)
+	var scene := t.get_tree().current_scene
+	for i in 2:
+		var before: int = chime.struck[i]
+		await _rap(t, chime, i, 0.04)   # 4 cm a step at 90 steps a second: a hard rap
+		var sound: AudioStreamPlayer3D = chime._ringing[i]
+		t.check("a knuckle rapping tube %d rings it once (%d)" % [i + 1, chime.struck[i] - before], chime.struck[i] == before + 1)
+		t.check("with tube %d's own note, %s" % [i + 1, chime.NOTES[i]], sound != null and chime.NOTES[i] in sound.stream.resource_path)
+		t.check("from the tube, and with no metal knock on top", sound != null and sound.global_position.distance_to(chime._boxes[i].get_center()) < 0.01 and scene.get_child(-1) == sound)
+	await _rap(t, chime, 1, 0.009)   # under a centimetre a step: a gentle tap
+	var soft: float = chime.last_loud
+	await _rap(t, chime, 1, 0.04)
+	t.check("a harder rap rings louder (%.1f dB against %.1f dB)" % [chime.last_loud, soft], chime.last_loud > soft + 6.0)
+	await t._frames(20)
+	t.check("a struck tube rings on by itself", chime.ringing(1))
+	var face: Vector3 = chime._boxes[1].get_center() + Vector3(0, 0, -chime._boxes[1].size.z / 2.0 - 0.004)   # just off its face, on the hall's side
+	PushButton.fake_tips = [[face, face]]
+	await t._frames(20)
+	PushButton.fake_tips = []
+	t.check("a fingertip laid on it stops it", not chime.ringing(1))
+	var thrown: int = chime.struck[0]
+	chime.hit(null, chime._boxes[0].get_center(), 2.0)
+	t.check("a thing thrown at tube 1 rings it", chime.struck[0] == thrown + 1)
+	var box := (chime.get_meta("room") as Node).find_child("doorbell chime", true, false) as MeshInstance3D
+	chime.hit(null, box.global_transform * box.get_aabb().get_center(), 2.0)
+	t.check("one thrown at the box itself rings neither", chime.struck[0] == thrown + 1)
+	chime.tidy()
+
+
+# A knuckle comes at tube `i` from the hall and crosses its face, `step` metres each 90th of a second,
+# as the hand does (lib/surface_knocks.gd).
+func _rap(t: Node, chime: Node, i: int, step: float) -> void:
+	var hand := SurfaceKnocks.new()
+	var tube: AABB = chime._boxes[i]
+	var face := tube.get_center().z - tube.size.z / 2.0
+	var space: PhysicsDirectSpaceState3D = chime.get_world_3d().direct_space_state
+	for k in range(6, -2, -1):
+		hand.step(space, Transform3D.IDENTITY, Vector3(tube.get_center().x, tube.get_center().y, face - step * k - 0.002), 1.0 / 90.0)
+	await t._frames(8)   # longer than the chime's AGAIN, so the next rap counts
 
 
 # A jacket hangs folded over its peg. A hand takes it off, it comes with the hand, and let go it lies on
