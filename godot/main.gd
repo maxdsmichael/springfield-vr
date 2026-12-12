@@ -14,6 +14,7 @@ const HEIGHT_TRACK_SECONDS := 2.0 # seconds the open menu rides up or down with 
 
 var settings := Settings.new()
 var house := House.new()
+var weather := preload("res://lib/weather.gd").new()
 var player := Player.new()
 var grabber := HandGrabber.new()   # decides what each hand holds (docs/interactions.md)
 var doorways := Doorways.new()     # opens and shuts every door in a doorway, for the settings
@@ -57,6 +58,8 @@ func _ready() -> void:
 	PushButton.grabber = grabber
 	add_child(grabber)
 	house.build(self)
+	add_child(weather)
+	weather.setup(self)
 	doorways.you = player.body
 	add_child(doorways)
 	doorways.find(house)
@@ -146,6 +149,8 @@ func _dev_shot() -> void:
 		var sky := house.set_time_of_day(value.call("--time"))
 		if _env:
 			_env.background_color = sky
+	if "--weather" in args:
+		weather.configure(value.call("--weather"), "summer")
 	if "--taps" in args:
 		for b in house.behaviours:
 			if b.has_method("run"):
@@ -280,6 +285,7 @@ func _apply_settings() -> void:
 		sky = house._palette_for_hour(house.solar_hour).sky   # what set_time_of_day would give
 	if _env:
 		_env.background_color = sky
+	weather.configure(settings.value("weather"), "summer")
 	grabber.set_grip_mode(String(settings.value("holding")))
 	player.apply(settings, ink[0])
 	if perf_hud != null:
@@ -317,6 +323,8 @@ func _build_menu() -> void:
 		if key == "lights":   # the same: only when this one changes
 			_set_lights(settings.value("lights") == "on")
 			panel.say("Every light in the house is on." if settings.value("lights") == "on" else "Every light in the house is off.")
+		if key == "weather" and settings.value("weather") == "storm":
+			panel.say("Storm brings flashes of lightning and thunder.")
 		_apply_settings())
 	panel.back_to_start.connect(_spawn)
 	panel.find_floor.connect(player.start_finding_floor)

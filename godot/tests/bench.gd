@@ -32,6 +32,9 @@ func _ready() -> void:
 
 
 func _plan() -> void:
+	var saved_mode: String = app.weather.mode
+	var saved_season: String = app.weather.season
+	app.weather.configure("clear", "summer")
 	var layout: Dictionary = app.house.layout if "layout" in app.house else {}
 	if layout.is_empty():
 		var f := FileAccess.open("res://generated/house.json", FileAccess.READ)
@@ -76,7 +79,26 @@ func _plan() -> void:
 		far.y = b.position.y + EYE
 		far += (far - middle).normalized() * 0.4 * maxf(b.size.x, b.size.z)
 		_steps.append({"name": "yard " + yard, "secs": 4.0, "path": [far, middle]})
+	if "--weather-only" in OS.get_cmdline_user_args():
+		_steps.clear()
+	var lawn := [Vector3(5.6, 1.34, 10.5), Vector3(6, 1.2, 4.8)]
+	_weather("clear", "lawn", lawn)
+	_weather("rain", "lawn", lawn)
+	_weather("rain", "kitchen", [Vector3(6.46, 1.38, -3.9), Vector3(6.4, 1.44, -6.9)])
+	_weather("rain", "rumpus", [Vector3(13.34, 1.15, -5.45), Vector3(13.5, 1.45, -7.0)])
+	_weather("rain", "treehouse", [Vector3(8.35, 3.6, -15.4), Vector3(8.4, 3.6, -12.0)])
+	_weather("storm", "yard", [Vector3(6.1, 1.34, -9.3), Vector3(5.3, 1.4, -4.4)])
+	_steps[-1]["end"] = func(): app.weather.configure(saved_mode, saved_season)
 	_say("BENCH plan steps=%d rooms=%d" % [_steps.size(), rooms.size()])
+
+
+func _weather(mode: String, place: String, path: Array) -> void:
+	_steps.append({"name": "weather %s %s" % [mode, place], "secs": 5.0, "path": path,
+		"start": func():
+			app.weather.configure(mode, "summer")
+			if mode == "storm":
+				app.weather._next_flash = 1.1
+	})
 
 
 func _process(dt: float) -> void:

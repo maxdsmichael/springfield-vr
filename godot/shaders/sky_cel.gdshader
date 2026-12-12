@@ -6,6 +6,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 
 uniform float hour = 13.2;                                             // 0..24 solar hour
+uniform float overcast = 0.0;
 uniform sampler2D clouds_tex : source_color, hint_default_black;       // front-porch sky.png on domes
 uniform float has_clouds_tex = 0.0;
 uniform vec3 sky_flash = vec3(0.0);                                    // additive fireball flash colour
@@ -72,7 +73,7 @@ void fragment() {
 	vec3 sky = (day_sky * day_w + twi_sky * twilight_w + nig_sky * night_w) / sum_w;
 
 	// Twinkling cel stars in the upper hemisphere at twilight/night.
-	if (night_w > 0.05 && elev > 0.04) {
+	if (overcast < 0.72 && night_w > 0.05 && elev > 0.04) {
 		vec3 cell = floor(dir * 135.0);
 		vec3 center = normalize(cell + vec3(0.5));
 		float rnd = hash13(cell);
@@ -88,7 +89,7 @@ void fragment() {
 	// Sun arc: rises in East (+X) at 6:00, peaks in South (+Z, 56 deg up) at 12:30, sets in West (-X) at 19:00.
 	float sun_phase = (h - 6.0) / 13.0;
 	vec3 ink_col = vec3(0.10, 0.063, 0.063);
-	if (sun_phase > -0.08 && sun_phase < 1.08) {
+	if (overcast < 0.72 && sun_phase > -0.08 && sun_phase < 1.08) {
 		float az = mix(0.18, 2.96, clamp(sun_phase, 0.0, 1.0));   // +X -> +Z -> -X
 		float el = sin(clamp(sun_phase, 0.0, 1.0) * PI) * 0.98 - 0.04;
 		vec3 sun_dir = normalize(vec3(cos(az) * cos(max(el, 0.0)), el, sin(az) * cos(max(el, 0.0)) * 0.85 + 0.32));
@@ -110,7 +111,7 @@ void fragment() {
 
 	// Crescent Moon arc: rises in ESE at 18:00, peaks in South (+Z, 46 deg up) around midnight, sets at 6:00.
 	float night_clock = mod(h - 18.0, 24.0);
-	if (night_clock < 12.5) {
+	if (overcast < 0.72 && night_clock < 12.5) {
 		float mp = night_clock / 12.0;
 		float maz = mix(0.28, 2.86, clamp(mp, 0.0, 1.0));
 		float mel = sin(clamp(mp, 0.0, 1.0) * PI) * 0.80 + 0.04;
@@ -145,6 +146,18 @@ void fragment() {
 	vec3 cloud_col = (vec3(1.0, 1.0, 1.0) * day_w + vec3(1.0, 0.74, 0.58) * twilight_w + vec3(0.20, 0.25, 0.44) * night_w) / sum_w;
 	cloud_col += sky_flash * 1.15;
 	sky = mix(sky, min(cloud_col, vec3(1.0)), cloud_mask * 0.92);
+	if (overcast > 0.0) {
+		// Two shelves of scalloped cloud. The soft lower horizon stays
+		// readable behind the roofline, even in a downpour at night.
+		float roll = sin(dir.x * 11.0 + dir.z * 6.0 + TIME * 0.046);
+		float scallop = sin(dir.z * 21.0 - dir.x * 16.0 + TIME * 0.075);
+		float front = elev + roll * 0.065 + scallop * 0.036 + 0.05 * cloud_mask;
+		float shade = 0.13 * smoothstep(0.16, 0.18, front) + 0.17 * smoothstep(0.39, 0.415, front);
+		vec3 bank = mix(vec3(0.74, 0.81, 0.87), vec3(0.31, 0.39, 0.54), up_t);
+		bank *= (1.0 - shade) * (1.0 - 0.34 * smoothstep(0.68, 1.0, overcast));
+		bank *= mix(vec3(1.0), vec3(0.22, 0.27, 0.45), night_w);
+		sky = mix(sky, bank, smoothstep(0.1, 0.81, overcast));
+	}
 
 	// Nuclear-orange horizon & sky wash during the Treehouse of Horror BBQ fireball!
 	float flash_hor = mix(1.25, 0.45, up_t);

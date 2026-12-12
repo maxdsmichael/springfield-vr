@@ -1,0 +1,178 @@
+# A wide outdoor bed goes through SoundWalls, as do the small, close
+# recordings of the places rain actually strikes. The latter stay in 3D.
+extends Node
+
+const Cover := preload("res://lib/rain_cover.gd")
+const BEDS := ["rain_open", "rain_storm", "wind_leaves"]
+const SURFACES := ["rain_glass", "rain_side", "rain_nylon", "rain_leaves", "rain_wood", "rain_gutter"]
+var players := {}
+var levels := {}   # target gains in linear amplitude
+var thunder := AudioStreamPlayer.new()
+var _walls: SoundWalls
+var _cover: Cover
+var _windows := []
+var _fade: Array[String] = []
+
+
+func setup(house: House, cover: Cover) -> void:
+	_walls = house.walls
+	_cover = cover
+	_windows = house.view.windows
+	for cue: String in BEDS:
+		var bed := AudioStreamPlayer.new()
+		bed.stream = Sounds.looping(cue)
+		add_child(bed)
+		players[cue] = bed
+		levels[cue] = 0.0
+	for cue: String in SURFACES:
+		var surface := AudioStreamPlayer3D.new()
+		surface.stream = Sounds.looping("rain_glass" if cue == "rain_side" else cue)
+		surface.unit_size = 1.6 if cue == "rain_glass" or cue == "rain_side" else 1.15
+		surface.max_db = 0.0
+		add_child(surface)
+		players[cue] = surface
+		levels[cue] = 0.0
+	add_child(thunder)
+	Sounds.takes("thunder_near")
+	Sounds.takes("thunder_far")
+	Sounds.takes("rain_drip")
+	_walls.yard_changed.connect(_route)
+	_route(_walls.yard_bus)
+	set_process(false)
+
+
+func _route(bus: StringName) -> void:
+	if bus == &"":
+		return
+	for cue: String in BEDS:
+		players[cue].bus = bus
+	thunder.bus = bus
+
+
+func roll(metres: float) -> void:
+	var takes := Sounds.takes("thunder_near" if metres < 850.0 else "thunder_far")
+	if takes.is_empty():
+		return
+	var next := randi() % takes.size()
+	if takes.size() > 1 and takes[next] == thunder.stream:
+		next = (next + 1) % takes.size()
+	thunder.stream = takes[next]
+	thunder.volume_db = lerpf(-1.0, -7.0, minf(1.0, metres / 2000.0))
+	thunder.play()
+
+
+func change(mode: String) -> void:
+	if mode != "storm":
+		thunder.stop()
+	for cue: String in BEDS:
+		_level(cue, 0.0)
+	for cue: String in SURFACES:
+		_level(cue, 0.0)
+	if mode == "cloudy":
+		_level("wind_leaves", 0.24)
+
+
+func _level(cue: String, gain: float, point := Vector3.INF) -> void:
+	var p: Variant = players[cue]
+	if point != Vector3.INF and p.global_position != point:
+		p.global_position = point
+	if gain < 0.005:
+		gain = 0.0
+	if absf(gain - float(levels[cue])) < 0.001:
+		return
+	levels[cue] = gain
+	if p.stream == null:
+		return
+	if gain > 0.0 and not p.playing:
+		p.volume_db = -75.0
+		p.play(randf() * p.stream.get_length())
+	if cue not in _fade:
+		_fade.append(cue)
+	set_process(true)
+
+
+# Only a change in the mix costs script time. Use a quick crossfade at
+# the canopy rim and a slower swell as the wind shifts or a cloud passes.
+func _process(dt: float) -> void:
+	for i in range(_fade.size() - 1, -1, -1):
+		var cue := _fade[i]
+		var p: Variant = players[cue]
+		var target: float = levels[cue]
+		var gain := db_to_linear(p.volume_db)
+		var rate := 23.0 if cue in ["rain_nylon", "rain_open", "rain_storm"] else 4.6
+		gain = lerpf(gain, target, 1.0 - exp(-rate * dt))
+		if absf(gain - target) < 0.001:
+			gain = target
+			_fade.remove_at(i)
+			if target == 0.0:
+				p.stop()
+		p.volume_db = linear_to_db(maxf(gain, 0.0001))
+	if _fade.is_empty():
+		set_process(false)
+
+
+# Follow the rim every frame. You can hold it over something else and
+# still hear its patter to one side without quieting the open rain.
+func listen(eye: Vector3, storm: bool, gust: float) -> void:
+	var disk := _cover.canopy.origin
+	var catches := _cover.radius > 0.02 and not _cover.under_roof(disk)
+	var sheltered := _cover.shelter(eye, 0.12) if catches else 0.0
+	var tree := _cover.tree
+	var in_tree := tree.has_volume() and eye.y < tree.position.y and tree.get_center().distance_squared_to(eye) < 5.5 and _cover.under_roof(eye)
+	var open := (0.66 + 0.26 * gust) * (1.0 - 0.78 * sheltered)
+	if in_tree:
+		open *= 0.40
+	elif _cover.under_roof(eye):
+		if not _walls._ears.is_empty() and _walls.view._yards.has(_walls._ears[0]):
+			open *= 0.66
+	_level("rain_storm" if storm else "rain_open", open)
+	# The close microphone picks up the low drum of the fabric. Leave
+	# headroom for its peaks as the ambience falls away.
+	var nylon := (0.135 + 0.385 * sheltered) * (0.79 + 0.27 * gust) if catches and eye.distance_squared_to(disk) < 16.0 else 0.0
+	_level("rain_nylon", nylon, disk if catches else Vector3.INF)
+
+
+func nearby(eye: Vector3, wind: Vector2, gust: float, outlets: PackedVector3Array) -> void:
+	var tree := _cover.tree
+	var leaves := tree.get_center() + Vector3(-1.46, -0.55, 0.33)
+	var roof := tree.get_center()
+	roof.y = tree.position.y
+	var near_tree := 1.0 - smoothstep(2.4, 5.4, eye.distance_to(roof)) if tree.has_volume() else 0.0
+	_level("rain_wood", near_tree * (0.69 + 0.18 * gust), roof)
+	_level("rain_leaves", near_tree * (0.58 + 0.35 * gust), leaves)
+	var outdoors := not _walls._ears.is_empty() and _walls.view._yards.has(_walls._ears[0])
+	_level("wind_leaves", (1.0 - near_tree) * (0.045 + 0.34 * gust * gust) if near_tree < 0.35 else 0.0)
+	var nearest := Vector3.INF
+	var distance := 3.8
+	for point in outlets:
+		var d := point.distance_to(eye)
+		if d < distance:
+			nearest = point
+			distance = d
+	_level("rain_gutter", (1.0 - smoothstep(1.9, 3.8, distance)) * (0.36 + gust * 0.12) if outdoors else 0.0, nearest)
+	if outdoors:
+		_level("rain_glass", 0.0)
+		_level("rain_side", 0.0)
+	else:
+		_pane(eye, wind, gust, 2, "rain_glass")
+		_pane(eye, wind, gust, 0, "rain_side")
+
+
+func _pane(eye: Vector3, wind: Vector2, gust: float, axis: int, cue: String) -> void:
+	var near := Vector3.INF
+	var distance := 5.5
+	var amount := 0.0
+	for w: Dictionary in _windows:
+		if w.axis != axis:
+			continue
+		var d := eye.distance_to(w.center)
+		if d >= distance:
+			continue
+		distance = d
+		near = w.center
+		# Impacts excite the pane itself. Hear it on the room side,
+		# while the surrounding rain still comes through the yard bus.
+		near[axis] -= w.out * 0.11
+		var into: float = -w.out * (wind.x if axis == 0 else wind.y)
+		amount = clampf(0.13 + 0.24 * gust + 0.29 * maxf(into, 0.0), 0.0, 1.0)
+	_level(cue, (0.065 + amount * 0.28) * (1.0 - smoothstep(3.3, 5.5, distance)), near)

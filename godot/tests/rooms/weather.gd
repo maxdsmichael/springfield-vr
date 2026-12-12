@@ -1,0 +1,132 @@
+# Move the listening camera. Check the shared shelter map and the actual
+# audio buses, including the interior surface of the two rumpus-room panes.
+extends RefCounted
+
+
+func run(t: Node) -> void:
+	var app: Node = t.app
+	var house: House = app.house
+	var weather: Node = app.weather
+	var mix: Node = weather.sound
+	var saved: Dictionary = app.settings.chosen.duplicate()
+	var camera := Camera3D.new()
+	t.add_child(camera)
+	camera.make_current()
+	camera.position = Vector3(5.62, 1.55, 9.9)
+	app.settings.reset("weather")
+	app._apply_settings()
+	t.check("clear starts without a weather tick or drops", not weather.is_processing() and not weather.fall.visible)
+	app.panel.changed.emit("weather", 1)
+	t.check("Cloudy draws overcast without precipitation", weather.mode == "cloudy" and house.overcast > 0.5 and not weather.fall.visible)
+	app.panel.changed.emit("weather", 1)
+	app.settings.save()
+	t.check("Rain applies through the menu and reloads from disk", weather.mode == "rain" and Settings.new().value("weather") == "rain")
+	await t._frames(22)
+	t.check("the yard has visible rain and a playing outdoor recording", weather.fall.visible and weather.fall.drops.multimesh.visible_instance_count > 0
+			and mix.players.rain_open.playing and mix.players.rain_open.bus == &"Walls front-porch")
+	t.check("open lawn, porch, treehouse interior and exposed roof use the same map as the drops",
+			weather.exposed(camera.position) and not weather.exposed(Vector3(5.6, 1.5, 6.3))
+			and not weather.exposed(Vector3(8.4, 3.56, -15)) and weather.exposed(Vector3(8.4, 5.6, -15)))
+	var leaks := []
+	for room: String in house.view.rooms:
+		if room in house._yards:
+			continue
+		var box: AABB = house.view.rooms[room]
+		for corner in 8:
+			var point := box.get_endpoint(corner).lerp(box.get_center(), 0.03)
+			if weather.exposed(point):
+				leaks.append(room)
+	t.check("the precipitation field excludes every corner of every indoor room %s" % [leaks], leaks.is_empty())
+	t.check("rain on its own cannot trigger thunder", weather._thunder_in < 0.0 and not mix.thunder.playing)
+	await _ears(t, camera, Vector3(6.4, 1.4, -3.97))
+	var window: AudioStreamPlayer3D = mix.players.rain_glass
+	t.check("the kitchen taps come from the inside face of the sink window", window.playing and window.bus == &"Walls kitchen"
+			and window.global_position.distance_to(Vector3(6.385, 1.55, -4.55)) < 0.1)
+	await _ears(t, camera, Vector3(13.34, 1.2, -5.67))
+	t.check("both rumpus windows have their own 3D impacts (%s, %s)" % [window.bus, mix.players.rain_side.bus],
+			window.bus == &"Walls rumpus-room" and mix.players.rain_side.bus == &"Walls rumpus-room"
+			and window.playing and mix.players.rain_side.playing)
+	mix.nearby(camera.position, Vector2(2, 2), 0.6, weather.runoff.outlets)
+	var north: float = mix.levels.rain_glass
+	var east: float = mix.levels.rain_side
+	mix.nearby(camera.position, Vector2(-2, -2), 0.6, weather.runoff.outlets)
+	t.check("a turn of the wind moves the tapping from the north pane to the east", north > mix.levels.rain_glass and east < mix.levels.rain_side)
+	await _ears(t, camera, Vector3(8.4, 3.62, -15.2))
+	t.check("under the wooden roof the leaves and boards take over", mix.players.rain_wood.playing and mix.players.rain_leaves.playing
+			and mix.levels.rain_open < 0.4 and mix.players.rain_wood.global_position.y > camera.position.y)
+	await _walls(t, camera)
+	await _canopy(t, camera)
+	app.panel.changed.emit("weather", 1)
+	t.check("Storm adds more drops", weather.mode == "storm" and weather.fall.drops.multimesh.visible_instance_count > weather.fall.DROPS)
+	await t._frames(5)
+	var ambience: float = app._env.ambient_light_energy
+	weather.strike(343.0)
+	await t._frames(3)
+	t.check("a flash lights sky and a room with windows before the sound arrives", house._sky_flash.b > 0.1 and app._env.ambient_light_energy > ambience
+			and weather._thunder_in > 0.0 and not mix.thunder.playing)
+	await t._frames(82)
+	t.check("thunder follows 343 metres away, through the yard bus", mix.thunder.playing and mix.thunder.bus == house.walls.yard_bus
+			and is_equal_approx(app._env.ambient_light_energy, ambience))
+	weather.strike(1550.0)
+	weather.configure("clear", "summer")
+	t.check("leaving a storm cancels pending thunder and the rain tick", weather._thunder_in < 0.0 and not mix.thunder.playing
+			and not weather.fall.visible and not weather.is_processing())
+	await t._frames(300)
+	t.check("after runoff and fades settle no weather step is running", not weather.runoff.is_physics_processing() and not mix.is_processing())
+	app.settings.chosen = saved
+	app.settings.save()
+	app._apply_settings()
+	camera.queue_free()
+	app.head.make_current()
+
+
+func _ears(t: Node, camera: Camera3D, eye: Vector3) -> void:
+	camera.global_position = eye
+	await t._frames(32)
+
+
+func _walls(t: Node, camera: Camera3D) -> void:
+	var walls: SoundWalls = t.app.house.walls
+	var bed: AudioStreamPlayer = t.app.weather.sound.players.rain_open
+	var door: Door = t._holdable("front door", "front-hall")
+	var angle := door.angle()
+	door.set_angle(0.0)
+	await _ears(t, camera, Vector3(5.6, 1.55, 4.8))
+	var shut := walls._bus_db(AudioServer.get_bus_index(bed.bus))
+	door.set_angle(1.2)
+	await t._frames(40)
+	var open := walls._bus_db(AudioServer.get_bus_index(bed.bus))
+	t.check("opening the front door brightens the same rain recording (%.1f to %.1f dB)" % [shut, open], open > shut + 6.0)
+	door.set_angle(angle)
+	await _ears(t, camera, Vector3(8.2, 4.1, -3.9))
+	var upstairs := walls._bus_db(AudioServer.get_bus_index(bed.bus))
+	await _ears(t, camera, Vector3(4, -1.24, -2.3))
+	var cellar := walls._bus_db(AudioServer.get_bus_index(bed.bus))
+	t.check("rain through upstairs glass is softer than outside, the cellar quieter still (%.1f, %.1f dB)" % [upstairs, cellar],
+			upstairs < -6.0 and cellar < upstairs - 4.0)
+
+
+func _canopy(t: Node, camera: Camera3D) -> void:
+	var weather: Node = t.app.weather
+	var umbrella: Node = weather.cover.umbrella
+	t.check("the umbrella is connected to the rain", umbrella != null)
+	if not umbrella:
+		return
+	var body: RigidBody3D = umbrella.carried.body
+	var home := body.global_transform
+	body.global_transform = Transform3D(Basis(Vector3.BACK, 0.18), Vector3(4.4, 1.25, 10.2))
+	umbrella._set_cover(true)
+	umbrella._dome.scale = Vector3.ONE
+	var rim: Transform3D = umbrella.canopy()
+	await _ears(t, camera, rim.origin - Vector3.UP * 0.36)
+	var levels: Dictionary = weather.sound.levels
+	var sheltered: float = levels.rain_open
+	var canopy: float = levels.rain_nylon
+	t.check("the tilted umbrella shields the listener and an object, with nylon above", not weather.exposed(camera.position)
+			and not weather.exposed(rim.origin - weather.cover.upstream * 1.0) and weather.sound.players.rain_nylon.playing
+			and weather.sound.players.rain_nylon.global_position.distance_to(rim.origin) < 0.01)
+	await _ears(t, camera, camera.position + Vector3.RIGHT * 0.98)
+	t.check("leaning out restores open rain but you still hear the umbrella beside you", weather.exposed(camera.position)
+			and levels.rain_open > sheltered * 2.5 and levels.rain_nylon < canopy * 0.5 and levels.rain_nylon > 0.0)
+	umbrella.tidy()
+	body.global_transform = home

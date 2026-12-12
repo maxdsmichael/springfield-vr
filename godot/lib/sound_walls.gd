@@ -49,6 +49,8 @@ const MOVED := 0.03                    # metres before rechecking an emitter aga
 const OUTDOORS := "outdoors"           # in the ears' rooms: the head is outside every room, by the first one
 const STEPS := 10                      # how finely a door's openness is followed, from shut to AJAR
 const PREFIX := "Walls "
+signal yard_changed(bus: StringName)
+var yard_bus: StringName
 
 # Indexed by room when its imported shell is loaded, before props start moving.
 var shells := {}
@@ -413,6 +415,18 @@ func _ways(ears: Array) -> void:
 		if want != _target[r]:
 			_target[r] = want
 			_settling[r] = true
+	# A diffuse outdoor recording reaches both sides of the house. Use
+	# the better of the two paths, including a door that's just opened.
+	var best := INF
+	var yard := yard_bus
+	for name: String in view._yards:
+		var r: int = _number[name]
+		if _target[r].x < best:
+			best = _target[r].x
+			yard = _buses[r]
+	if yard != yard_bus:
+		yard_bus = yard
+		yard_changed.emit(yard_bus)
 
 
 # What it costs to hear a room from just outside it: through its outside wall (glass, if it has a window),
@@ -571,9 +585,16 @@ func room_of(point: Vector3) -> String:
 		return _names[0]
 	var found := ""
 	var deepest := -INF
+	var inside := false
 	for room: String in view.rooms:
 		var depth := view.depth_in(room, point)
-		if depth > deepest or (depth == deepest and (view.rooms[room] as AABB).has_point(point)):
+		# A yard's viewing box can reach through a wing of the house.
+		# A real room around the ear or emitter takes priority there.
+		var indoors := depth >= 0.0 and not view._yards.has(room)
+		if inside and not indoors:
+			continue
+		if (indoors and not inside) or depth > deepest or (depth == deepest and (view.rooms[room] as AABB).has_point(point)):
+			inside = indoors
 			deepest = depth
 			found = room
 	if deepest < 0.0 and _number.has(found):

@@ -338,7 +338,8 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 	for path: String in ["res://shaders/fireball.gdshader", "res://shaders/glow.gdshader", "res://shaders/tv_screen.gdshader",
 			"res://shaders/car_dirt.gdshader", "res://shaders/car_glass_dirt.gdshader", "res://shaders/cloth.gdshader",
 			"res://shaders/concrete_slab.gdshader", "res://shaders/fireplace_brick.gdshader", "res://shaders/hand_skin.gdshader",
-			"res://shaders/hearth_embers.gdshader"]:
+			"res://shaders/hearth_embers.gdshader", "res://shaders/rain_glass.gdshader",
+			"res://shaders/rain_paving.gdshader"]:
 		if ResourceLoader.exists(path):
 			var sh: Shader = load(path)
 			_warm_keep.append(sh)
@@ -384,6 +385,9 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 # Materials drawn as a batch of copies that the game makes later: water drops and a burning trail's flames.
 func _warm_extra_copies() -> Array[Material]:
 	var out: Array[Material] = [Water.paint()]
+	var rain := ShaderMaterial.new()
+	rain.shader = preload("res://shaders/rain.gdshader")
+	out.append(rain)
 	# Shaving foam and lipstick marks (lib/smears.gd), and a spray's mist (behaviours/spray_bottle.gd):
 	# made at load by their behaviours, but kept here too should those rooms ever load later.
 	out.append(Smears.paint(Smears.Kind.FOAM))
@@ -1839,6 +1843,7 @@ func _apply_solar_hour(force_rooms: bool) -> Color:
 	var pal := _palette_for_hour(solar_hour)
 	if force_rooms or absf(solar_hour - _last_paint_hour) >= 0.08:
 		_last_paint_hour = solar_hour
+		daylight_changed.emit(solar_hour)
 		_repaint_queue.clear()
 		for child in get_children():
 			if child is Node3D and child != _solids and not String(child.name).begins_with("Ink ") and not child in behaviours:

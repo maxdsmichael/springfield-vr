@@ -35,6 +35,8 @@ const OPTIONS := [
 	# Cartoon time-of-day palettes & cel sky (decision L2): fixed presets, local clock, or 15-minute loop.
 	{"key": "time", "group": "The house", "label": "Time of day", "values": ["day", "twilight", "night", "local", "cycle"],
 	 "names": ["Day", "Twilight", "Night", "Local time", "15m cycle"], "default": 0},
+	{"key": "weather", "group": "The house", "label": "Weather", "values": ["clear", "cloudy", "rain", "storm"],
+	 "names": ["Clear", "Cloudy", "Rain", "Storm"], "default": 0},
 	# Every door in a doorway swings open, or shut again (lib/doorways.gd). Cupboards and closets stay as they are.
 	{"key": "doors", "group": "The house", "label": "Doors", "values": ["shut", "open"],
 	 "names": ["All shut", "All open"], "default": 0},

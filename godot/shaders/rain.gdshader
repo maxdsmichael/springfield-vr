@@ -1,0 +1,35 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://shaders/rain_cover.gdshaderinc"
+
+uniform vec3 travel;
+uniform float gust;
+uniform float light = 1.0;
+varying float strength;
+
+void vertex() {
+	// A periodic field in world space. Only its edges wrap as the head
+	// moves. Both eyes see the very same streaks, even on a snap turn.
+	vec4 seed = INSTANCE_CUSTOM;
+	vec3 span = vec3(16.0, 9.0, 16.0);
+	vec3 focus = MODEL_MATRIX[3].xyz;
+	float speed = 0.84 + seed.w * 0.32;
+	vec3 offset = mod(seed.xyz * span + travel * speed - focus, span) - vec3(8.0, 2.0, 8.0);
+	vec3 p = focus + offset;
+	float dist = length(offset);
+	float half_len = (0.050 + seed.w * 0.044) * (1.0 + gust * 0.28);
+	float half_width = 0.0031 + dist * 0.00080;
+	strength = (0.48 + seed.w * 0.26) * smoothstep(0.20, 0.68, dist) * (1.0 - smoothstep(5.8, 7.95, dist));
+	if (p.y < -0.34 || under_roof(p - upstream * half_len) || under_canopy(p - upstream * half_len)) {
+		strength = 0.0;
+	}
+	vec3 across = normalize(vec3(offset.z, 0.0, -offset.x) + vec3(0.0001, 0.0, 0.0));
+	VERTEX = offset + strength * (across * VERTEX.x * half_width + upstream * VERTEX.y * half_len) * 3.0;
+}
+
+void fragment() {
+	vec2 d = UV * 2.0 - 1.0;
+	float taper = max(0.0, 1.0 - d.y*d.y);
+	ALBEDO = vec3(0.80, 0.91, 1.0) * light;
+	ALPHA = strength * taper * (1.0 - d.x*d.x);
+}
