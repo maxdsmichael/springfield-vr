@@ -102,6 +102,86 @@
     "coloured": true,
     "notes": "Smooth sculpted cartoon rubber duck with contoured orange bill, wings and eyes, built by tools/blender/make_hero_models.py."
   },
+  "buffet_flowers": {
+    "file": "buffet_flowers.glb",
+    "title": "Two-tone flowers in a glazed vase",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_dining.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "dining_valance": {
+    "file": "dining_valance.glb",
+    "title": "Scalloped window valance with a gold border",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_dining.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "dessert_plate": {
+    "file": "dessert_plate.glb",
+    "title": "Cream dessert plate with a teal rim",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_dining.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "dessert_spoon": {
+    "file": "dessert_spoon.glb",
+    "title": "Dessert spoon",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_dining.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "berry_pie": {
+    "file": "berry_pie.glb",
+    "title": "Lattice berry pie in a blue dish",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_dining.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "plate_rack": {
+    "file": "plate_rack.glb",
+    "title": "Arched wall rack for china",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_dining.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "display_plate": {
+    "file": "display_plate.glb",
+    "title": "Teal flower serving platter",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_dining.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "tea_tray": {
+    "file": "tea_tray.glb",
+    "title": "Oval tea tray with brass handles",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_dining.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "sugar_pot": {
+    "file": "sugar_pot.glb",
+    "title": "Lidded sugar bowl with teal bands",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_dining.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "high_chair": {
+    "file": "high_chair.glb",
+    "title": "Pink star high chair",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_dining.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
   "mug": {
     "file": "mug.glb",
     "title": "Ceramic mug",

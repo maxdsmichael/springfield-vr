@@ -8,12 +8,105 @@ const ROOM := "dining-room"
 
 
 func run(t: Node) -> void:
+	await _high_chair(t)
+	await _tea(t)
+	await _sideboard(t)
 	await _chair(t)
 	await _hutch(t)
 	await _candlestick(t)
 	await _chandelier(t)
 	await _dimmer(t)
 	await _tidy(t)
+
+
+func _high_chair(t: Node) -> void:
+	var bowl: Carried = t._holdable("Loose rack bowl", ROOM)
+	t.check("the serving bowl still has a hollow centre", bowl and bowl.body.find_children("*", "CollisionShape3D", false, false).size() > 1)
+	var chair: Carried = t._holdable("Loose high chair", ROOM)
+	var ring: Carried = t._holdable("Loose teething ring", ROOM)
+	t.check("the ring sits on the high chair tray", chair and ring and ring.seat == chair)
+	if not (chair and ring):
+		return
+	var at := ring.body.global_transform * ring.box.get_center()
+	await t._go(t.right, at + Vector3.UP * 0.24)
+	await t._go(t.right, at)
+	await t._grip(t.right, true)
+	await t._go(t.right, at + Vector3.UP * 0.16)
+	t.check("the ring lifts off without moving the chair", ring.holder == t.right and ring.seat == null and chair.holder == null)
+	await t._grip(t.right, false)
+	await t._go(t.right, at + Vector3.UP * 0.38)
+	t.app.house.tidy()
+	await t._frames(8)
+	t.check("tidying puts the ring back on the tray", ring.seat == chair)
+
+
+func _tea(t: Node) -> void:
+	for place in ["south", "west south", "west north", "north", "east north", "east south"]:
+		for item in ["dessert plate", "dessert spoon", "napkin"]:
+			var name := "%s %s" % [item, place]
+			t.check("the table has a loose " + name, t._holdable("Loose " + name, ROOM) is Carried)
+
+	var tray: Carried = t._holdable("Loose tea tray", ROOM)
+	var cup: Carried = t._holdable("Loose tea cup south", ROOM)
+	var second: Carried = t._holdable("Loose tea cup north", ROOM)
+	var pot: Carried = t._holdable("Loose teapot", ROOM)
+	t.check("the tea service is complete", tray and cup and second and pot)
+	if not (tray and cup and second and pot):
+		return
+	var start := cup.body.global_position
+	var rim := tray.body.global_transform * (tray.box.get_center() + Vector3(-0.12, 0, 0))
+	await t._go(t.left, rim + Vector3.UP * 0.25)
+	await t._go(t.left, rim)
+	await t._grip(t.left, true)
+	t.check("a hand takes the rim of the tray", tray.holder == t.left)
+	await t._go(t.left, rim + Vector3(-0.09, 0.22, 0), 30)
+	await t._frames(8)
+	t.check("the cups and pot ride on the raised tray", cup.seat == tray and second.seat == tray and pot.seat == tray and cup.body.global_position.y > start.y + 0.15)
+
+	var at := cup.body.global_transform * cup.box.get_center()
+	await t._go(t.right, at + Vector3.UP * 0.2)
+	await t._go(t.right, at)
+	await t._grip(t.right, true)
+	await t._go(t.right, at + Vector3.UP * 0.16)
+	t.check("the other hand takes just one cup", cup.holder == t.right and cup.seat == null and pot.seat == tray and second.seat == tray)
+	await t._go(t.right, at)
+	await t._grip(t.right, false)
+	await t._frames(8)
+	t.check("the cup goes back on the tray where it is now", cup.seat == tray and cup.body.global_position.y > start.y + 0.15)
+	await t._go(t.right, at + Vector3.UP * 0.3)
+	await t._go(t.left, rim, 30)
+	await t._grip(t.left, false)
+	await t._go(t.left, rim + Vector3.UP * 0.25)
+	t.app.house.tidy()
+	await t._frames(8)
+	t.check("tidying puts the service back together", cup.seat == tray and cup.body.global_position.distance_to(start) < 0.01)
+
+
+func _sideboard(t: Node) -> void:
+	var drawer: Slide = t._holdable("buffet drawer 1", ROOM)
+	var linen: Carried = t._holdable("Loose buffet spare napkins south", ROOM)
+	t.check("the sideboard has a drawer with spare napkins", drawer and linen)
+	if drawer and linen:
+		var start := linen.body.global_position
+		var box: AABB = drawer.part.global_transform * (drawer.part as MeshInstance3D).mesh.get_aabb()
+		var front := Vector3(box.position.x + 0.01, box.get_center().y, box.get_center().z)
+		await t._go(t.left, front + Vector3.LEFT * 0.22)
+		await t._go(t.left, front)
+		await t._grip(t.left, true)
+		await t._pull(t.left, drawer, front, 0.16)
+		await t._grip(t.left, false)
+		await t._frames(10)
+		t.check("the napkins come out with the drawer", drawer.offset() > 0.1 and linen.body.global_position.x < start.x - 0.1)
+		await t._go(t.left, front + Vector3.LEFT * 0.3)
+
+	var lamp: Node = t._behaviour("lamp (art light)", ROOM)
+	var chain: PushButton = t._button("moving art pull chain", ROOM)
+	t.check("the picture light has its own chain", lamp and chain and chain.by_grab)
+	if lamp and chain:
+		await t._press(chain)
+		t.check("pulling the chain lights the picture", lamp.on and not lamp.lights_room)
+	t.app.house.tidy()
+	await t._frames(8)
 
 
 # A chair, taken by its seat and pulled back from the table, comes out with the hand and stays on the floor.

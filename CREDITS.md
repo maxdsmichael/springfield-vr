@@ -18,6 +18,7 @@ Each model in `models/` is listed in `models/models.json` with its creator, page
 | [Lighter fluid, grill lighter, saucepan and soap bar](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the squeezable BBQ lighter fluid, piezo lighter, kitchen saucepan and bathroom soap bars |
 | [Dishwasher and oven cavity](tools/blender/make_kitchen_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the hollow under-counter dishwasher and oven with sliding wire racks |
 | [House fixtures, lamps, windows, table and bathware](tools/blender/make_cleanroom_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | clean-room light switches, wall outlets, ceiling domes, air vents, floor lamps, window frames with curtains, hall side table, toilet bowl, sink pedestal and toilet-paper holder |
+| [Dining room furnishings](tools/blender/make_dining.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | ten models including the tea tray, high chair, plate rack, pie and flowers |
 
 These candidates are outside the build. Check the source, creator and current licence before adding one.
 
