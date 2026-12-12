@@ -78,17 +78,18 @@
 
     {"name": "floor lamp", "surface": "metal", "tag": "grabbable", "material": "metal", "mass": 3.2, "behaviour": "lamp",
      "source": {"game": [[[-10.45, -3.25, 0.9], [-8.98, -2.2, 2.85]]]},
-     "fit": {"z": 1.6}, "rot": 301, "at": {"x": 3.45, "y": 0.48},
+     "fit": {"z": 1.6}, "rot": 286, "at": {"x": 3.262, "y": 0.670},
+     "note": "It stands west of the side table and out from the wall, its arm turned a little toward the couch, so the phone's handset has a clear way up to your ear, sitting on the couch or standing at the table (tests/rooms/tv-room.gd). Turned further west, its shade would hang in front of the light switch by the arch.",
      "split": [
-       {"name": "moving lamp arm", "surface": "metal", "pieces": true, "box": [[3.38, 0.19, 1.21], [3.51, 0.76, 1.60]],
-        "hinge": {"line": [[3.447, 0.251, 1.41], [3.447, 0.251, 1.52]], "min": -135, "max": 135}},
-       {"name": "lamp shade", "surface": "cloth", "pieces": true, "on": "moving lamp arm", "box": [[3.25, 0.51, 1.05], [3.66, 0.92, 1.36]]}
+       {"name": "moving lamp arm", "surface": "metal", "pieces": true, "box": [[3.115, 0.37, 1.21], [3.398, 0.964, 1.60]],
+        "hinge": {"line": [[3.20, 0.45, 1.41], [3.20, 0.45, 1.52]], "min": -135, "max": 135}},
+       {"name": "lamp shade", "surface": "cloth", "pieces": true, "on": "moving lamp arm", "box": [[3.072, 0.64, 1.05], [3.584, 1.152, 1.36]]}
      ],
      "add": [
-       {"name": "lamp bulb", "surface": "glass", "shape": "ball", "on": "moving lamp arm", "box": [[3.42, 0.68, 1.15], [3.49, 0.75, 1.22]], "colour": "#F4F1E6"},
-       {"name": "moving lamp chain", "surface": "metal", "shape": "ball", "on": "moving lamp arm", "box": [[3.44, 0.70, 0.96], [3.465, 0.725, 0.985]], "colour": "#C9A43A",
+       {"name": "lamp bulb", "surface": "glass", "shape": "ball", "on": "moving lamp arm", "box": [[3.293, 0.861, 1.15], [3.363, 0.931, 1.22]], "colour": "#F4F1E6"},
+       {"name": "moving lamp chain", "surface": "metal", "shape": "ball", "on": "moving lamp arm", "box": [[3.3123, 0.8819, 0.96], [3.3373, 0.9069, 0.985]], "colour": "#C9A43A",
         "button": {"push": [0, 0, -1], "travel": 0.045}},
-       {"name": "moving lamp chain cord", "surface": "metal", "shape": "box", "on": "moving lamp arm", "box": [[3.451, 0.711, 0.985], [3.454, 0.714, 1.15]], "colour": "#C9A43A"}
+       {"name": "moving lamp chain cord", "surface": "metal", "shape": "box", "on": "moving lamp arm", "box": [[3.3233, 0.8929, 0.985], [3.3263, 0.8959, 1.15]], "colour": "#C9A43A"}
      ]},
 
     {"name": "stereo shelf", "tag": "fixed", "cap": "#70386E", "behaviour": "record_player",

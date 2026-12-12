@@ -654,7 +654,7 @@ func _kitchen_things() -> void:
 	await _go(left, cradle + Vector3(0, 0.3, 0), 30)
 	await _go(left, cradle)
 	await _grip(left, true)
-	await _go(left, cradle + Vector3(-0.2, 0.1, 0), 20)   # up and out to the room: straight up is the lamp's shade
+	await _go(left, cradle + Vector3(-0.2, 0.1, 0), 20)   # up and out to the room
 	check("lifting the handset picks up the phone", handset.holder == left and phone.off_hook and phone.voice.playing)
 	await _go(left, cradle + Vector3(0, 0.03, 0), 20)
 	await _grip(left, false)
