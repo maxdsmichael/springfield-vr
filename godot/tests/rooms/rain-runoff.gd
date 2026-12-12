@@ -100,3 +100,7 @@ func run(t: Node) -> void:
 	t.check("the dry gutters stop running and drawing", not runoff.is_physics_processing()
 			and not runoff._channels.visible and not runoff._spouts.visible and not runoff._sump.visible)
 	weather.configure(mode, season)
+	# The yard is a step down. Leave the next room at its usual eye height.
+	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
+	await t._frames(5)
+	t.check("back at the start after the shower", t.app.player.body.global_position.distance_to(t.app.house.spawn_at) < 0.02)
