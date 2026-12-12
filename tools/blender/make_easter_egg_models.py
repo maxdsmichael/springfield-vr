@@ -178,9 +178,10 @@ def build_wall_phone() -> None:
     Contains exactly 3 spatially separated connected mesh islands:
       1) Main wall phone housing + metallic side cradle hook + dark cord stub
       2) `phone keypad`: flat vertical rectangular panel on the front (-Y) face
-         (x = -0.015..+0.060, y = -0.028..-0.023, z = 0.055..0.150, 0.075 x 0.095 m)
-      3) `moving phone handset`: upright side-cradled receiver on the -X side
-         (x = -0.070..-0.030, y = -0.045..+0.014, z = 0.012..0.240)
+         (x = -0.060..+0.015, y = -0.028..-0.023, z = 0.055..0.150, 0.075 x 0.095 m)
+      3) `moving phone handset`: upright side-cradled receiver on the +X side
+         (x = +0.030..+0.070, y = -0.045..+0.014, z = 0.012..0.240)
+    The parts are drawn below with the handset on the -X side, then mirrored at the end.
     """
     clear_scene()
     mats = [
@@ -268,6 +269,15 @@ def build_wall_phone() -> None:
     if abs(min_z) > 1e-5:
         for v in bm.verts:
             v.co.z -= min_z
+
+    # Mirror it left to right, so the handset, its hook and the cord stub end up on the +X side and the
+    # keypad on the -X side. Hung in the kitchen, +X is the side toward the hallway arch, where there is
+    # open space. On the -X side the fridge stands close, and a handset lifted to your ear with a turn
+    # of the wrist swung its far end into the fridge (tests/rooms/kitchen.gd). Everything above is
+    # drawn for the -X side; mirroring at the end keeps those numbers as they were measured.
+    for v in bm.verts:
+        v.co.x = -v.co.x
+    bmesh.ops.reverse_faces(bm, faces=bm.faces)   # a mirror turns every face inside out
 
     finish_and_export('wall_phone', bm, mats)
 
