@@ -242,7 +242,9 @@ The seated height is the same however tall you are and whether you sit or stand 
 
 A fixed box tagged `"climb": true` can be taken like any other holdable. After the Grabber locks the visible hand to it, an XR Tools movement provider (`ClimbMovement`, `godot/lib/interact/climb_movement.gd`) uses the tracked controller to pull the body in the opposite direction. The latest held rung leads while two hands are on the ladder. Let both go and gravity resumes. Climbing uses body collisions, limits how fast a pull can move you and adds no launch velocity when you let go.
 
-The treehouse has extra handholds beside the landing railing so you can pull yourself above the deck and forward onto the landing. Sit on the hammock using the same fade as a couch. The fabric keeps still while you sit.
+The top of a climb is different, because in VR your legs can't step you up onto a ledge. Let go of the last hold with your head above a floor just ahead of you, and your feet no more than 0.6 m under it (`MANTLE_RISE`), and you are lifted onto that floor in 0.35 s: up first, then across, eased at both ends (a mantle). It looks straight ahead of where you face, then to the sides (you may be looking at a side grip), for a spot wide enough to stand on, and it only goes if your body has room all the way there, so a railing or a wall in between rules it out. Let go lower down and you still fall. Let go of a rail while you stand on a floor and nothing happens. The check runs once, as you let go; nothing runs while you climb or stand.
+
+The treehouse has grips beside the landing opening that reach about 1 m above the deck, like the rails of a real ladder. One pull on one, from the shoulder to the hip, brings your feet near the deck; let go and you are stood on it. To climb down, stand on the landing with your back to the edge, take a grip, push it away (your body goes back over the edge) and up, then go down the rungs. Sit on the hammock using the same fade as a couch. The fabric keeps still while you sit.
 
 ### Cords
 
