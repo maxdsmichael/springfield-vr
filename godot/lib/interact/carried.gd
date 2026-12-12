@@ -779,8 +779,12 @@ func _walled_off(want: Transform3D) -> bool:
 # while your wrist turns is still in your hand. Any hand that holds it lets go. Whether it was let go.
 func _let_go_if_far() -> bool:
 	var gripped_at := body.global_transform * _grip.affine_inverse().origin
+	# A heavy thing hangs up to SAG below the hand even with no wall in the way (_wanted_pose): that is the
+	# arm giving under it, not the wall holding it back. So the reach is measured from where the hand wants
+	# your grip to be, and a heavy thing is let go no sooner than a light one.
+	var hand_wants := holder.global_position + Vector3.DOWN * SAG * _heft()
 	var grabber = holder.get_parent().get("grabber")   # the Player's, or a test's
-	if holder.global_position.distance_to(gripped_at) <= LETS_GO or not grabber is HandGrabber:
+	if hand_wants.distance_to(gripped_at) <= LETS_GO or not grabber is HandGrabber:
 		return false
 	if second_holder:
 		grabber.release(second_holder)
