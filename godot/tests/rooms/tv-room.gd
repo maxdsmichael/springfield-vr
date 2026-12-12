@@ -16,6 +16,7 @@ func run(t: Node) -> void:
 	await _volume_knob(t, "the TV's", tv.volume_knob, tv.feed, Vector3(0.03, 0, 0))
 	await _volume_knob(t, "the record player's", records.volume_knob, records.feed, Vector3(0, -0.008, 0.02))
 	await _remote(t, tv)
+	await _phone_to_ear(t)
 	var player: Player = t.app.player
 	var stick := player.stick
 	await _sit(t, tv)
@@ -201,6 +202,87 @@ func _remote(t: Node, tv: Node) -> void:
 	t.check("let go, it lands and settles (at %.2f m up, moving %.3f m/s)" % [rest.y, remote.body.linear_velocity.length()],
 			rest.y > 0.0 and rest.y < at.y and remote.body.linear_velocity.length() < 0.05)
 	t.check("and sleeps again", not tv.remote.is_processing())
+
+
+# Lift the phone's handset from its cradle to your ear, sitting on the couch's end cushion and standing
+# at the table, turning it as a wrist does on the way up. It leaves the cradle cleanly and stays where the
+# hand holds it all the way, touching nothing. It used to lie deep in its cradle's shape and thrash about
+# as it was taken (phone.gd, _through_phone), and the floor lamp's arm stood across the way up.
+func _phone_to_ear(t: Node) -> void:
+	var handset: Carried = t._holdable("Loose moving phone handset", ROOM)
+	var couch: Node = _mine(t, "couch")
+	t.check("the phone's handset and the couch are there", handset != null and couch != null)
+	if handset == null or couch == null:
+		return
+	var cradle := handset.body.to_global(handset.box.get_center())
+	var seat: Dictionary = couch.seats[0]
+	for s: Dictionary in couch.seats:   # the cushion by the phone
+		if (s.eye as Vector3).distance_to(cradle) < (seat.eye as Vector3).distance_to(cradle):
+			seat = s
+	# Sitting, you face the TV (west): the phone is on your left, so the left hand takes it to your left ear.
+	await _lift_to_ear(t, handset, t.left, seat.eye + Vector3(0, -0.03, 0.08), Vector3.LEFT, "sitting on the couch")
+	# Standing at the table, facing it (east): the right hand, to your right ear.
+	await _lift_to_ear(t, handset, t.right, Vector3(cradle.x - 0.45, 1.55, cradle.z + 0.08), Vector3.RIGHT, "standing at the table")
+
+
+# `facing` is the way you face: held to your ear, the handset's middle is a little in front of it and
+# lower, its length running forward and down to your mouth.
+func _lift_to_ear(t: Node, handset: Carried, hand: XRController3D, ear: Vector3, facing: Vector3, how: String) -> void:
+	var b := handset.body
+	var cradle := b.to_global(handset.box.get_center())
+	hand.global_basis = Basis.IDENTITY
+	await t._go(hand, cradle + Vector3(0, 0.25, 0), 20)
+	await t._go(hand, cradle)
+	await t._grip(hand, true)
+	var hold := hand.global_transform.affine_inverse() * b.global_transform   # where it lies in the hand
+	var worst := {"off": 0.0, "twist": 0.0, "step": 0.0, "met": []}
+	var was := b.global_position
+	for i in 20:   # a moment's pause, the hand on it, before it comes up
+		await t.get_tree().physics_frame
+		was = _in_hand(b, hand, hold, was, worst)
+	# Up off the cradle, over and to the ear at 0.8 m a second, the wrist turning it as it goes.
+	var at_ear := ear + facing * 0.07 + Vector3(0, -0.04, 0)
+	var path: Array[Vector3] = [cradle + Vector3(0, 0.15, 0), cradle.lerp(at_ear, 0.5) + Vector3(0, 0.12, 0), at_ear]
+	var length := 0.0
+	var from := cradle
+	for p in path:
+		length += from.distance_to(p)
+		from = p
+	var basis_from := hand.global_basis
+	var long_way := b.global_basis[handset.box.size.max_axis_index()].normalized()   # along the handset
+	var basis_to := Basis(Quaternion(long_way, (facing + Vector3(0, -0.8, 0)).normalized())) * basis_from
+	var gone := 0.0
+	for p in path:
+		from = hand.global_position
+		var steps := ceili(from.distance_to(p) / 0.011)
+		for i in steps:
+			var step := from.lerp(p, float(i + 1) / steps)
+			gone += hand.global_position.distance_to(step)
+			hand.global_transform = Transform3D(basis_from.slerp(basis_to, gone / length), step)
+			await t.get_tree().physics_frame
+			was = _in_hand(b, hand, hold, was, worst)
+	t.check("%s, the handset comes from its cradle to your ear in the hand: at most %.1f cm from where it is held, turned %.0f degrees from it, moving %.1f cm in a step"
+			% [how, worst.off * 100.0, worst.twist, worst.step * 100.0],
+			handset.holder == hand and worst.off < 0.01 and worst.twist < 3.0 and worst.step < 0.03)
+	var met: Array = worst.met
+	t.check("%s, it touches nothing on the way (it met %s)" % [how, "nothing" if met.is_empty() else ", ".join(PackedStringArray(met))], met.is_empty())
+	await t._grip(hand, false)
+	hand.global_basis = Basis.IDENTITY
+	t.app.house.tidy()   # back on its cradle
+	await t._frames(5)
+
+
+# How far the handset is from where the hand holds it, and what it touches, this physics frame.
+func _in_hand(b: RigidBody3D, hand: XRController3D, hold: Transform3D, was: Vector3, worst: Dictionary) -> Vector3:
+	var held := hand.global_transform * hold
+	worst.off = maxf(worst.off, b.global_position.distance_to(held.origin))
+	worst.twist = maxf(worst.twist, rad_to_deg(held.basis.get_rotation_quaternion().angle_to(b.global_basis.get_rotation_quaternion())))
+	worst.step = maxf(worst.step, b.global_position.distance_to(was))
+	for other: Node in b.get_colliding_bodies():
+		var what := String(other.get_meta("prop").name) if other.has_meta("prop") else String(other.name)
+		if not what in worst.met:
+			worst.met.append(what)
+	return b.global_position
 
 
 # Pat a cushion: you sit on it, facing the TV, eyes at a seated height, with the remote in reach. The

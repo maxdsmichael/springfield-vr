@@ -32,6 +32,7 @@ var _clips_dir := "clips/tv-room/phone"
 var _keypad := Vector3.ZERO               # the middle of the keys, in the world
 var _ahead: Media.Ahead                   # the clip wanted next, read on a worker thread so it plays with no wait for the disk
 var _tips_were := false                   # a test's fingertips were here last frame
+var _own: Array[StaticBody3D] = []        # the phone's own solid shape, which its handset passes through in a hand (_through_phone)
 
 
 func setup(prop: Node3D, main: Node) -> void:
@@ -87,9 +88,14 @@ func setup(prop: Node3D, main: Node) -> void:
 		_keypad += at / spots.size()
 
 	var loose: Carried = handset.get_meta("carried")
+	for solid: Node in app.house._solids.get_children():   # the phone's own exact shape, keypad and all
+		if solid is StaticBody3D and solid.has_meta("prop") and (solid.get_meta("prop") == prop or prop.is_ancestor_of(solid.get_meta("prop"))):
+			_own.append(solid)
 	loose.taken.connect(func(_hand):
+		_through_phone(loose, true)
 		if not off_hook:
 			_pick_up())
+	loose.released.connect(func(_hand): _through_phone(loose, _in_phone(loose)))
 	loose.put_back.connect(_hang_up)
 
 	voice = _player()
@@ -159,6 +165,34 @@ func _cord_anchors(prop: Node3D) -> Array[Vector3]:
 	var h_bot := h_to_p * Vector3(hbox.get_center().x, hbox.position.y + 0.015, hbox.get_center().z)
 	var stub := Vector3(lerpf(pbox.position.x, pbox.end.x, 0.25), pbox.position.y + 0.01, lerpf(pbox.position.z, pbox.end.z, 0.5))
 	return [stub, h_bot]
+
+
+# The handset's hull lies deep in its cradle: they are one prop's mesh, and the hull fills the curve
+# the cradle's hooks rise into. Solid to each other, a hand taking the handset would have physics push
+# it out of the cradle every step while the hand pulls it back in: it thrashed about. So in a hand it
+# passes through its own phone, as a record does its stand (record_player.gd). Let go still inside the
+# phone, it goes on passing through and falls clear, rather than being flung out.
+func _through_phone(loose: Carried, through: bool) -> void:
+	for solid: StaticBody3D in _own:
+		if through:
+			loose.body.add_collision_exception_with(solid)
+		else:
+			loose.body.remove_collision_exception_with(solid)
+
+
+func _in_phone(loose: Carried) -> bool:
+	if loose.body.freeze:   # hung up: it lies in its cradle, and moves only when taken again
+		return false
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.collision_mask = Layers.HAND_WORLD
+	for shape: Node in loose.body.get_children():
+		if shape is CollisionShape3D:
+			ask.shape = (shape as CollisionShape3D).shape
+			ask.transform = (shape as CollisionShape3D).global_transform
+			for found: Dictionary in loose.body.get_world_3d().direct_space_state.intersect_shape(ask, 8):
+				if found.collider in _own:
+					return true
+	return false
 
 
 func _part(prop: Node3D, part_name: String) -> Node3D:
