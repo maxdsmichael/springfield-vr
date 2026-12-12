@@ -50,7 +50,7 @@ main.gd ── Settings (settings.gd) ── the menu (menu.gd)
 ### The settings panel
 
 - **settings.gd** lists the settings: each has a name, its choices, a default and a `group`. The choices are saved between launches. To add a setting, add it there with a group; main.gd's `_apply_settings` (or the setting's own code) makes it do something.
-- **menu.gd** draws the panel. It is an ordinary 2D screen, 1440 by 1040 pixels, which Godot XR Tools shows in the room (Viewport2Din3D): 1.2 m wide, a metre in front of you and a little below your eyes, drawn over the room so furniture never cuts through it. You point with the right hand's laser and pull the trigger. When you step your height up or down (`My height`, `Fine tune`, or `Find my floor`), the open panel rides vertically with your body shift so the laser stays locked on the arrow button while clicking repeatedly. The laser stops where it meets the panel and is drawn over it, and a ring marks the spot. Pointed away from the panel, the laser is dark, and walls and furniture hide it like anything else. Nothing on the panel moves by itself, so it is drawn again only when something changes: the laser moves or clicks, or a value or the message changes.
+- **menu.gd** draws the panel on a 1440 by 1240 pixel screen. Godot XR Tools shows it in the room with Viewport2Din3D. It is 1.2 m wide, a metre ahead and a little below your eyes. Furniture cannot cut through it. Point the right hand's laser and pull the trigger. The panel follows height changes so the laser stays on the arrow as you tap. A ring marks where it meets the panel. Point away and the laser darkens. Walls and furniture can hide it then. The panel redraws only when the pointer, a setting or a message changes.
 - The look is the cartoon's, drawn in code with no pictures: a blue sky with soft clouds (`shaders/menu_sky.gdshader`), the title in chunky yellow letters, and boxes, tags and buttons with thick ink outlines and round corners, in the house's colours ([style.md](style.md), "Settings panel"). A button the laser is on turns orange and swells a little; clicked, it sinks into its shadow.
 - The settings come in boxes by group, the first half of the boxes in the left column. Values too long for their box are written smaller. Names wrap onto a second line.
 - **The font** is one setting, `FONT` at the top of menu.gd. It is empty for now, which means Godot's own font, made bolder. To use a cartoon font, put its file (OFL or CC0, with its licence beside it) in `godot/fonts/` and give its path there. Fonts that would suit, all OFL on Google Fonts and not in the repo yet: Lilita One (chunky and round, for titles and buttons), Titan One (fatter still, for the title) and Comic Neue Bold (comic hand lettering, for the rest).
@@ -131,6 +131,26 @@ Defined in `godot/lib/layers.gd`:
 | 16 `HINGED` | doors, lids and cupboard doors on hinges | loose things. Not hands: a door turns out of a hand's way itself. A latched one is on `HAND_WORLD` too |
 
 See "Things are physical" in [interactions.md](interactions.md).
+
+### Weather and the sky
+
+Open **The house** beside **Time of day**. **Season** starts on **Auto**. It uses the local calendar. Winter starts in December, spring in March, summer in June and autumn in September. Pick any season to keep it all year. **Weather** starts on **Clear**. Choose **Cloudy**, **Rain** or **Storm**. Winter also offers **Snow**. Leaving winter clears snow. Only Storm brings lightning and thunder.
+
+The window skies and yard domes share a line of sight, a sun and a moon. The house clock moves them. Local midnight advances the moon and checks the season. The moon uses a 29½-day cartoon cycle with a little light even at its thinnest.
+
+- `lib/weather.gd` sets the wind, light and rainfall. A storm flash lights the sky and briefly lifts the ambient light when a yard or windowed room is in view. The thunder waits one second for each 343 metres to the strike.
+- `lib/rain_cover.gd` reads the rooms and pitched roofs once. A height map keeps rain and snow out. A second test follows the [umbrella](interactions.md#the-umbrella) along the wind. The sound, the falling drops and water collection use the same shelter.
+- `lib/precipitation.gd` draws one local batch of 1,780 drops, 2,700 in Storm or 980 flakes. Nearby glass gets moving beads. Flat paving picks up a sheen. Snow dusts both lawns. The house warms these materials before the walk.
+- `lib/weather_sounds.gd` sends the outdoors through the clearest yard bus. Opening a door changes what you hear. Where the yard overlaps a room, the room wins. Wind drives taps on each nearby pane. Try the kitchen sink and the corner of the rumpus room. The treehouse has rain on the boards above, leaves to one side and a few drips. Summer nights have crickets. Spring and summer days have birds. Autumn brings rustling leaves and winter a quieter wind.
+- Clear and Cloudy put the weather loops to sleep once the sound fades and the pipes empty. The audio server keeps playing the beds. A timer wakes the next bird. A change of daylight updates the mix.
+
+### Where the rain goes
+
+One millimetre of rain on a square metre gives a litre. Every fifth of a second `lib/rain_runoff.gd` collects the rain that fell on the five guttered roofs. It counts overlaps only once and leaves out roof cutouts. The water takes a second in the gutters, 0.6 seconds in the downpipes and two seconds underground to the street grate. A blocked drain holds the water until it can take it. The line empties even after the rain stops.
+
+Use `WaterDrain.summary(tree)` to read litres. `roof_rain_litres` equals the amount at the street drain plus `roof_transit_litres`. Transit is already part of `falling_litres`. Open vessels catch their own share through the exposed mouth. `caught_rain_litres` records it before any vessel multiplier. Rain that hits a flame counts in both `steam_rain_litres` and evaporation. Only the cooling effect runs 36 times faster so exposed coals go out in seconds. The indoor fireplace stays dry. Individual streaks, the paving sheen and snow are visual.
+
+Run `python tools/test_godot.py --room weather,umbrella,rain-runoff,menu` to check the settings, sounds, shelter and water. The release tour includes a clear lawn, rain on the lawn, by the kitchen sink, in the rumpus room and in the treehouse, a yard storm and a snowy lawn. For a short desktop comparison, start Godot with `--xr-mode off --path godot -- --bench --weather-only`. Check the full release tour on Quest 3 at 72 Hz before judging the cost.
 
 ## Behaviours
 

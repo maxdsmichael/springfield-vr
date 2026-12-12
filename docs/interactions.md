@@ -273,6 +273,12 @@ A bare hand rapping something (a knuckle, a fingertip, the palm) plays the struc
 
 Hands don't shove loose things about: they pass through them and take them. That keeps small things easy to pick up. Doors do feel hands: they turn out of their way (above).
 
+### The umbrella
+
+The folded umbrella stands by the front door. Take the handle in either hand. Press that hand's trigger once to open it and again to close it. If the ribs would hit the door frame, the hand gives a short pulse. Move into the open and try again.
+
+The Grabber holds the pole like any other carried prop. `behaviours/umbrella.gd` follows the trigger edge and swaps the folded shape for the open canopy. Tilt the rim into the wind. Lean out to hear the open rain again. Hold it over a bucket to keep new rain out. Tidying folds it and returns it to its stand.
+
 ## What a behaviour still does
 
 Only what no other prop does. It listens to signals and never reads the squeeze:
