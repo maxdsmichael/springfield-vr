@@ -8,6 +8,8 @@ const SURFACES := ["rain_glass", "rain_side", "rain_nylon", "rain_leaves", "rain
 var players := {}
 var levels := {}   # target gains in linear amplitude
 var thunder := AudioStreamPlayer.new()
+var canopy := preload("res://lib/umbrella_rain.gd").new()
+var _at_rim := false
 var _walls: SoundWalls
 var _cover: Cover
 var _windows := []
@@ -38,6 +40,7 @@ func setup(house: House, cover: Cover) -> void:
 		players[cue] = surface
 		levels[cue] = 0.0
 	add_child(thunder)
+	canopy.setup(self, cover, _walls)
 	Sounds.takes("thunder_near")
 	Sounds.takes("thunder_far")
 	Sounds.takes("rain_drip")
@@ -53,8 +56,9 @@ func setup(house: House, cover: Cover) -> void:
 func _route(bus: StringName) -> void:
 	if bus == &"":
 		return
+	canopy.route(bus)
 	for cue: String in BEDS:
-		players[cue].bus = bus
+		players[cue].bus = canopy.BUS if _at_rim and cue in ["rain_open", "rain_storm"] else bus
 	thunder.bus = bus
 
 
@@ -76,6 +80,10 @@ func change(mode: String, season: String, hour: float) -> void:
 	_wind = "wind_winter" if season == "winter" else "wind_leaves"
 	_day = hour >= 5.7 and hour < 18.3
 	_bird.stop()
+	if mode not in ["rain", "storm"]:
+		canopy.stop()
+		_at_rim = false
+		_route(_walls.yard_bus)
 	if mode != "storm":
 		thunder.stop()
 	for cue: String in BEDS:
@@ -162,23 +170,27 @@ func _process(dt: float) -> void:
 
 # Follow the rim every frame. You can hold it over something else and
 # still hear its patter to one side without quieting the open rain.
-func listen(eye: Vector3, storm: bool, gust: float) -> void:
+func listen(eye: Vector3, right: Vector3, storm: bool, gust: float, dt: float) -> void:
 	var disk := _cover.canopy.origin
-	var catches := _cover.radius > 0.02 and not _cover.under_roof(disk)
-	var sheltered := _cover.shelter(eye, 0.12) if catches else 0.0
+	var roof := _cover.under_roof(eye)
+	var sheltered := canopy.listen(eye, right, roof, storm, gust, dt)
+	var near := canopy.wet > 0.0
+	if _at_rim != near:
+		_at_rim = near
+		_route(_walls.yard_bus)
 	var tree := _cover.tree
-	var in_tree := tree.has_volume() and eye.y < tree.position.y and tree.get_center().distance_squared_to(eye) < 5.5 and _cover.under_roof(eye)
+	var in_tree := roof and tree.has_volume() and eye.y < tree.position.y and tree.get_center().distance_squared_to(eye) < 5.5
 	var open := (0.66 + 0.26 * gust) * (1.0 - 0.78 * sheltered)
 	if in_tree:
 		open *= 0.40
-	elif _cover.under_roof(eye):
+	elif roof:
 		if not _walls._ears.is_empty() and _walls.view._yards.has(_walls._ears[0]):
 			open *= 0.66
 	_level("rain_storm" if storm else "rain_open", open)
 	# The close microphone picks up the low drum of the fabric. Leave
 	# headroom for its peaks as the ambience falls away.
-	var nylon := (0.088 + 0.26 * sheltered) * (0.79 + 0.27 * gust) if catches and eye.distance_squared_to(disk) < 16.0 else 0.0
-	_level("rain_nylon", nylon, disk if catches else Vector3.INF)
+	var nylon := (0.088 + 0.26 * sheltered) * (0.79 + 0.27 * gust) * canopy.wet
+	_level("rain_nylon", nylon, disk if near else Vector3.INF)
 
 
 func nearby(eye: Vector3, wind: Vector2, gust: float, outlets: PackedVector3Array) -> void:

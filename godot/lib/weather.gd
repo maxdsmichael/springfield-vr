@@ -105,7 +105,7 @@ func _process(dt: float) -> void:
 			sound.nearby(eye, wind, gust, runoff.outlets if runoff.flow_lps > 0.0 else _dry)
 	fall.advance(eye, wind, dt)
 	if not snow:
-		sound.listen(eye, storm, gust)
+		sound.listen(eye, camera.global_basis.x, storm, gust, dt)
 	if storm:
 		_storm(dt)
 

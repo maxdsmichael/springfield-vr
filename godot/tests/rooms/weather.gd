@@ -199,5 +199,71 @@ func _canopy(t: Node, camera: Camera3D) -> void:
 	await _ears(t, camera, camera.position + Vector3.RIGHT * 0.98)
 	t.check("leaning out restores open rain but you still hear the umbrella beside you", weather.exposed(camera.position)
 			and levels.rain_open > sheltered * 2.5 and levels.rain_nylon < canopy * 0.5 and levels.rain_nylon > 0.0)
+	await _on_the_rim(t, camera, umbrella, rim)
 	umbrella.tidy()
 	body.global_transform = home
+	await t._frames(12)
+	var mix: Node = weather.sound
+	t.check("folding stops cloth hits and restores the normal outdoor path",
+			mix.players.rain_open.bus == t.app.house.walls.yard_bus and mix.canopy.pan.pan == 0.0
+			and not mix.canopy.voices[0].playing and not mix.canopy.voices[1].playing)
+
+
+func _on_the_rim(t: Node, camera: Camera3D, umbrella: Node, rim: Transform3D) -> void:
+	var weather: Node = t.app.weather
+	var cloth = weather.sound.canopy
+	var taps := Sounds.takes("nylon_tap")
+	t.check("eight recorded taps are ready in memory", taps.size() == 8 and taps.all(
+			func(clip): return clip is AudioStreamWAV and clip.format == AudioStreamWAV.FORMAT_16_BITS and not clip.stereo))
+	t.check("two reusable voices follow the umbrella", cloth.voices.size() == 2)
+	if taps.is_empty() or cloth.voices.size() != 2:
+		return
+	var sound: AudioStreamPlayer = weather.sound.players.rain_open
+	var outlet := AudioServer.get_bus_index(sound.bus)
+	t.check("the edge affects the open rain before the yard's walls",
+			sound.bus == cloth.BUS and AudioServer.get_bus_send(outlet) == t.app.house.walls.yard_bus)
+
+	# Put the centre of the head exactly on the edge, even in a gust.
+	var edge: Vector3 = rim.origin + rim.basis.x * umbrella.radius()
+	camera.position = edge - weather.cover.upstream * 0.34
+	await t._frames(15)
+	var first: float = cloth.pan.pan
+	camera.rotation.y = PI
+	camera.position = edge - weather.cover.upstream * 0.34
+	await t._frames(15)
+	t.check("turning in place at the edge changes the open ear", first > 0.24 and cloth.pan.pan < -0.24)
+	camera.rotation.y = 0
+	await _ears(t, camera, rim.origin - Vector3.UP * 0.34)
+	t.check("both ears are under fabric again", absf(cloth.pan.pan) < 0.01)
+	# Move the prop during a tap. Its position relative to the rib must stay put.
+	cloth._next = 0.13
+	var voice: AudioStreamPlayer3D = cloth.voices[cloth._voice]
+	cloth._strike(0.5)
+	var point := rim.affine_inverse() * voice.global_position
+	var take := voice.stream
+	var body: RigidBody3D = umbrella.carried.body
+	body.global_position += Vector3.RIGHT * 0.16
+	body.global_basis = Basis(Vector3.BACK, -0.24)
+	await t._frames(2)
+	var moved: Transform3D = umbrella.canopy()
+	t.check("a hit on the nylon follows the moving panel", point.y > 0 and point.y < umbrella.DROP
+			and Vector2(point.x, point.z).length() < umbrella.RADIUS and take in taps
+			and voice.global_position.distance_to(moved * point) < 0.006 and voice.bus == &"Walls front-porch")
+	var next: AudioStreamPlayer3D = cloth.voices[cloth._voice]
+	cloth._strike(0.5)
+	t.check("adjacent hits use different recordings", next.stream in taps and next.stream != take)
+	body.global_transform = Transform3D(Basis.IDENTITY, Vector3(5.6, 1.1, 6.26))
+	await _ears(t, camera, umbrella.canopy().origin - Vector3.UP * 0.36)
+	t.check("under the porch the canopy falls quiet", cloth.wet == 0.0 and weather.sound.levels.rain_nylon == 0.0)
+	body.global_position.z = 7.65
+	await _ears(t, camera, umbrella.canopy().origin - Vector3.UP * 0.36)
+	t.check("only the part beyond the eave catches rain", cloth.wet > 0.0 and cloth.wet < 1.0)
+	weather.configure("storm", "summer")
+	await t._frames(10)
+	t.check("storm rain passes the same rim while thunder stays outside",
+			weather.sound.players.rain_storm.bus == cloth.BUS and weather.sound.thunder.bus == t.app.house.walls.yard_bus)
+	weather.configure("clear", "summer")
+	t.check("clearing the weather silences the taps even with the canopy open",
+			cloth.wet == 0.0 and cloth.pan.pan == 0.0 and not cloth.voices[0].playing and not cloth.voices[1].playing)
+	weather.configure("rain", "summer")
+	await t._frames(10)

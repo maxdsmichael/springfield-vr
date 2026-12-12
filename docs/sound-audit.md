@@ -44,7 +44,8 @@ The [weather credits](../godot/sounds/CREDITS.md#weather-and-the-neighbourhood) 
 
 Listen through two full repeats in each place on the headset. The longest repeat is 95 seconds.
 
-- Stand in steady rain, then move just under the umbrella rim. Listen for the soft cloth patter overhead. Tip the umbrella away, then close it. Neither action should cause a sudden jump in level.
+- Keep the open umbrella still. Lean left and listen for the soft drum to shift right. Reverse the lean. Turn your head at the rim. The open rain should reach the ear outside first. Listen for small taps from different parts of the cloth.
+- Move your head and the umbrella together. The drum should stay centred. Poke half the canopy out from under the porch. Listen for drops on the exposed side. Tip it away and close it. Neither action should cause a sudden jump in level.
 - Sit in the treehouse. Listen for the roof above, leaves outside and individual drips landing on wood.
 - Move between the kitchen window and the rumpus room window. Listen for changes with the wind. Check the front door open and shut, then listen from upstairs and the basement.
 - Listen for the delay between lightning and thunder in a storm. Steady rain should have no thunder.

@@ -68,6 +68,12 @@ func radius() -> float:
 	return _dome.scale.x * RADIUS if _dome.visible else 0.0
 
 
+# A point on the fabric in the moving rim's frame. The sound of a hit
+# stays on that panel as the pole turns and the ribs rise or fold.
+func rain_point(facet: int, reach: float) -> Vector3:
+	return (_cloth(facet, reach) + Vector3.UP * DROP) * _dome.scale
+
+
 func tidy() -> void:
 	_opening = false
 	_stroke = 0.0
