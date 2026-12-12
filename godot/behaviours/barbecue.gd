@@ -4,17 +4,19 @@
 #   Tossing props (or a latched lit grill lighter, or wood/paper) into the grill drops them right onto
 #   the coals—zero invisible drumhead collider!
 # - Squirting `lighter_fluid` onto the coals wets and glosses the briquettes:
-#   * Light squirt (< 0.18 L) + flame (`grill_lighter`, lit candlestick, etc.) -> normal grill whoosh
+#   * Light squirt (< 0.12 L) + flame (`grill_lighter`, lit candlestick, etc.) -> normal grill whoosh
 #     into glowing red-orange coals and steady cooking flames (`fire_crackle`), scorching props tossed
 #     inside, boiling a water-filled saucepan, and singeing hands held over the grate.
-#   * Homer soak (>= 0.18 L) + flame -> THE GIANT TREEHOUSE OF HORROR I MUSHROOM-CLOUD FIREBALL!
+#   * Homer soak (>= 0.12 L) + flame -> THE GIANT TREEHOUSE OF HORROR I MUSHROOM-CLOUD FIREBALL!
 #     Deep bass `fireball_boom` shockwave (NO shrill smoke alarm!), strong 130 Hz controller blast
 #     haptics, gentle radial prop impulse, nuclear-orange night-sky flash (`house.flash_sky`), and a
 #     towering 3.8 m cel-outlined rolling mushroom cloud outdoors / when the garage door is open (or a
 #     ceiling-hugging rolling fireball + warm orange garage flash if set off with the door shut).
 extends Node3D
 
-const FIREBALL_THRESHOLD := 0.18   # litres of lighter fluid needed for the giant Homer mushroom cloud
+# Litres of lighter fluid needed for the giant Homer mushroom cloud: about 5 s of squeezing the bottle hard
+# (lighter_fluid.gd flow_rate), a quarter of it. Far more than the dash that lights a fire, but not a chore.
+const FIREBALL_THRESHOLD := 0.12
 const MAX_SOAK := 0.65
 
 const WET_SHEEN_SHADER := """

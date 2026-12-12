@@ -1,6 +1,7 @@
 # The lighter-fluid bottle at the living-room fireplace, as the Quest playtests found it:
 # - held, it sits upright in the fist with its nozzle ahead, and the hand you see is your own, shut round it;
 # - squirted onto a lit fire, the fluid flares it at once, and none of it lies on the logs as wet fluid;
+# - it pours only what its thin stream carries, so a full bottle lasts 15-25 s of squeezing;
 # - sprayed through a flame, the stream catches, and what it lands on burns rather than lying wet;
 # - a wet line laid on the hearth up to the logs catches when they are lit, and burns back along its length;
 # - sprayed up the fireplace's brick front onto lit logs, it lies on the wall too, and catches there.
@@ -42,6 +43,7 @@ func run(t: Node) -> void:
 	await t._go(t.left, c + OUT * 0.6 + Vector3(0, 0.9, 0), 30)   # carried in from the patio
 	await _in_the_fist(t)
 	await _onto_lit_fire(t)
+	await _lasts(t)
 	await _through_a_flame(t, lighter)
 	await _to_lit_logs(t)
 	await _up_the_wall(t)
@@ -91,7 +93,24 @@ func _onto_lit_fire(t: Node) -> void:
 	t.check("lighter fluid squirted onto a lit fire flares it at once (%d flares in 8 frames)" % flared, flared > 0 and fp.lit)
 	var wet := _wet_drawn_in_bed()
 	t.check("and none of it lies on the logs as wet fluid (%d wet points drawn there, %.3f L poured)" % [wet, full - lf.fluid_left],
-			wet == 0 and full - lf.fluid_left > 0.05)
+			wet == 0 and full - lf.fluid_left > 0.005)   # 30 ticks of a thin stream: about 10 ml
+	await _clear(t)
+
+
+# A bottle lasts: a full squeeze held 5 s pours only what the thin stream carries, and most of the bottle is
+# left, so it runs dry only after 15-25 s of squeezing, as a real one does.
+func _lasts(t: Node) -> void:
+	await _aim(t, c + OUT * 0.9 + Vector3(0, 0.7, -0.5), c + OUT * 1.7 + Vector3(0, -0.25, -0.5))   # onto the carpet
+	var full: float = lf.fluid_left
+	t.thumbing[t.left] = true   # the thumb button squeezes it all the way
+	await t._frames(5 * Engine.physics_ticks_per_second)
+	t.thumbing[t.left] = false
+	await t._frames(3)
+	var poured: float = full - lf.fluid_left
+	var lasts := full / maxf(poured / 5.0, 0.0001)
+	t.check("a full squeeze held 5 s pours %.0f ml and leaves most of the bottle (%.2f L left)" % [poured * 1000.0, lf.fluid_left],
+			poured > 0.0 and lf.fluid_left > 0.6 * lf.CAPACITY)
+	t.check("so a full bottle lasts %.1f s of squeezing hard" % lasts, lasts > 15.0 and lasts < 25.0)
 	await _clear(t)
 
 

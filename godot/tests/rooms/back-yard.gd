@@ -303,7 +303,7 @@ func _barbecue_retention_fireball_and_water_douse(t: Node) -> void:
 	# Second squeeze-and-release pump works cleanly back-to-back:
 	t.triggering[t.left] = true
 	await t._frames(5)
-	var second_pump_active: bool = stream_mi != null and stream_mi.visible and float(fluid_b.fluid_left) < after_first_pump - 0.005
+	var second_pump_active: bool = stream_mi != null and stream_mi.visible and float(fluid_b.fluid_left) < after_first_pump - 0.001   # 5 ticks of a thin stream: about 2 ml
 	t.triggering[t.left] = false
 	await t._frames(3)
 	t.check("pumping the lighter-fluid bottle a second time squeezes out another burst and stops cleanly on release",
