@@ -350,6 +350,7 @@ func _build_menu() -> void:
 	panel.tidy.connect(func():
 		grabber.release_all()
 		house.tidy()
+		weather.leaves.tidy()
 		if settings.value("doors") == "open":   # tidying shuts the doors; the setting says open
 			doorways.set_all(true, true)
 		if settings.value("lights") == "off":   # tidying lights the rooms; the setting says off

@@ -33,6 +33,7 @@ SLICE_NEEDS = {
     'walk-cost': {'living-room', 'front-hall', 'tv-room'},
     'house-time': {'kitchen', 'living-room', 'parents-bedroom'},
     'weather': {'front-hall', 'front-porch', 'back-yard', 'kitchen', 'rumpus-room', 'basement', 'barts-room'},
+    'leaves': {'front-porch', 'back-yard'},
     'umbrella': {'front-hall'},
     'rain-runoff': {'front-porch', 'back-yard', 'garage', 'living-room', 'front-hall'},
     'scorch': {'living-room'},
