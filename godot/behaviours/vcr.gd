@@ -177,7 +177,9 @@ func _build_vcr_slot_and_buttons() -> void:
 		bmat.roughness = 0.7
 		bmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 		cap.material_override = bmat
-		cap.position = Vector3(float(item[1]), 0.0245, 0.0195)
+		# The box's face is 9.9 mm in front of the slot's frame: each key's back is 1 mm into it. At 0.0195
+		# they stood 5 mm proud of it and seemed to float.
+		cap.position = Vector3(float(item[1]), 0.0245, 0.0134)
 		_deck_root.add_child(cap)
 		app.house.outline(cap)
 

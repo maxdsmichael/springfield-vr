@@ -24,7 +24,7 @@ class TissueSlotPull extends Holdable:
 	func _init(tb: Node) -> void:
 		owner_box = tb
 		priority = 2
-		within = 0.065
+		within = 0.05   # the tissue, not the box below it: a hand round the box is 6 cm or more from here
 		locks_hand = false
 
 	func reach(point: Vector3) -> float:
@@ -55,7 +55,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	_crest_mesh.material_override = mat
-	_crest_mesh.transform = Transform3D(Basis(Vector3.FORWARD, deg_to_rad(14.0)), Vector3(0.0, 0.138, 0.0))
+	# Standing up out of the game's own tissue, its foot in it. At 13.8 cm it floated 1.5 cm above it.
+	_crest_mesh.transform = Transform3D(Basis(Vector3.FORWARD, deg_to_rad(14.0)), Vector3(0.0, 0.118, 0.0))
 	prop.add_child(_crest_mesh)
 	app.house.box_lines(_crest_mesh, AABB(-qm.size * 0.5, qm.size))
 

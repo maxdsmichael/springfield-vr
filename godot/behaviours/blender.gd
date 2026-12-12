@@ -58,7 +58,9 @@ func _build_button_and_vortex() -> void:
 	var bmat := StandardMaterial3D.new()
 	bmat.albedo_color = Color("#D9443F")
 	btn.material_override = bmat
-	btn.position = Vector3(0.0, 0.068, 0.084)
+	# On the front of the base's lower band, its back sunk a few millimetres in: the band's face is 5.0 to
+	# 5.5 cm out from the middle (measured on the built mesh). At 8.4 cm it floated beside the base.
+	btn.position = Vector3(0.0, 0.060, 0.054)
 	prop.add_child(btn)
 	app.house.box_lines(btn, AABB(-bm.size * 0.5, bm.size))
 
