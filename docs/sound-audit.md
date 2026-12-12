@@ -71,7 +71,7 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 | Garage door opener, relay and button | The opener loop is a real recording. Source its relay/button and impact at each end of travel. |
 | Drill from slow to full speed and biting into wood, tape pull and retract, saw and clamp | The drill uses a steady-state recorded motor segment driven directly by the analog trigger with instant torque and low-RPM feathering (6.2 s loop). Source the separate sound of the bit biting into wood. Tape sounds are stand-ins. Saw and clamp need their own recordings. |
 | Hose spray, perfume spritz and squeeze-bottle stream | The squeeze bottle now uses direct recordings for short squirts, sustained squeeze stream, wet release suck-back and empty plastic puffs. The hose shares the running-water stream; source nozzle open/close and perfume spritz. |
-| Sax and skateboard | The squeaks, plops, flush, refill, washer, dryer and paper tear are recordings now. The sax note is still synthesized. A real bop bag and a spring-pole reflex ball would replace the stand-ins. |
+| Sax and skateboard | The squeaks, plops, flush, refill, washer, dryer and paper tear are recordings now. The sax uses totalaj's recorded alto C4, pitched for the melody. A real bop bag and a spring-pole reflex ball would replace the stand-ins. |
 
 ## Packaged effects
 

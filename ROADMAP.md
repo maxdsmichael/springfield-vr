@@ -142,6 +142,10 @@ Places are added here as people propose them. Each gets its own block once it ha
 
 ## The app itself
 
+- [x] First-visit controls on the porch, with a guide you can reopen, height adjustment and a return to the start.
+- [x] Measure a release on Quest 3 with the TV playing, and exercise water, weather and movement. [Repeat the tour](docs/quest-testing.md) before changing performance defaults.
+- [ ] Finish [the listening audit](docs/sound-audit.md) in the headset. Check force, distance, room boundaries and repeated strikes.
+
 Work that isn't a room:
 
 - [x] Build the furnished rooms locally from the player's PS3 game folder or ZIP

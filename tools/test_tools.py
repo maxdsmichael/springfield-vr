@@ -23,6 +23,22 @@ ROOM_SOUNDS = Path(__file__).resolve().parent / 'sounds'   # each room's own sou
 GAME_PATH = 'BLES00142/PS3_GAME/USRDIR/spr_hub/spr_hub/zone13.str'
 
 
+class SourceOnly(unittest.TestCase):
+    def test_rejects_accidental_uploads_even_after_force_add(self):
+        for name in ('release/House.APK', 'game/PS3_GAME/USRDIR/texture.png', 'build.pck', 'local.json',
+                     'Media/Pictures/frame.png', 'out/rooms/floor.png', '.env.local', 'keys/upload.jks',
+                     'godot/generated/kitchen/room.glb', 'godot/episodes/my.ogv', 'music/song.wav',
+                     'godot/tests/media/music/song.ogg', 'album.mp3', '.github/workflows/test.yml'):
+            with self.subTest(name=name):
+                self.assertTrue(validate.private_path(name))
+
+    def test_project_inputs_and_test_signals_are_allowed(self):
+        for name in ('rooms/kitchen/shots/1-sink.png', 'models/tray.glb', 'godot/sounds/tap.ogg',
+                     '.github/pull_request_template.md', '.env.example', *validate.MEDIA_FIXTURES):
+            with self.subTest(name=name):
+                self.assertFalse(validate.private_path(name))
+
+
 class GameFiles(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())

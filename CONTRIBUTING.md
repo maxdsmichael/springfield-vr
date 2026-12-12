@@ -20,15 +20,46 @@ Using Claude, Codex or another coding agent is welcome. Point it at [AGENTS.md](
 5. **One room per PR.** When a shared doorway moves, include the matching opening in the neighbouring room in the same PR. Name both rooms and check the passage from both sides.
 6. **Never share a built app.** The `.apk` or PC build holds the game's models and textures from your own copy. Don't attach one to an issue, a PR or a release, here or anywhere else. Everyone builds their own.
 
+7. **Keep the interaction consistent.** Read [the hand rules](docs/interactions.md). Use the shared Grabber, contacts, surfaces, sound paths and haptics. Cover either hand, a second hand, release, reset and movement across a doorway. A prop needs support at rest, clearance throughout its motion and collision that matches the visible shape.
+8. **Keep the frame budget.** No per-frame house searches, busy idle props, avoidable uploads or new synchronous loads during play. Use existing room visibility and warm-up. Check the worst view and the first touch. A quiet room at rest cannot establish walking performance.
+9. **Keep checks independent.** No hosted workflows. Leave thresholds, expected results and licence checks intact. Explain an intentional visual change next to its clay comparison. Never include personal paths, raw headset logs, signing material, private media or recordings of the show in a report.
+
+## Local checks
+
+Run from the project root. For tests, install Pillow and NumPy. Use `python tools/setup.py --check` to see which local tools are available.
+
+```sh
+python tools/validate.py
+python -m unittest discover tools
+python tools/roadmap.py --check
+git diff --check
+```
+
+For a practice room without game files, run `python tools/get_addons.py`, then `python tools/setup.py`, skip the game prompt and run `python tools/build.py gym`. This is a developer exercise. The house comes from [your PS3 copy](docs/game-files.md).
+
+For the furnished house, rebuild the affected rooms as you work. Before submitting a shared change, run the full build and the real-time interaction suite.
+
+```sh
+python tools/build.py
+python tools/test_godot.py
+python tools/check_sweeps.py --sweep attached,travel,outline
+```
+
+Review the sweep findings against the actual meshes and behaviour. For example, a door and rack can appear to cross when tested independently. Exercise the interlock in both directions. A warning disappearing because a handle can no longer move far enough is a regression. Report any skipped room, missing tool or unresolved finding. Stage the intended files by name and run `python tools/validate.py` again. It checks the Git index, including files added by force. Inspect the whole diff and commit history too. A filename check cannot tell who owns a picture.
+
+For runtime changes, include [Quest release measurements](docs/quest-testing.md) before and after, or mark headset testing outstanding so a maintainer can run it before merging. Include numbers in the commit message. A reviewer should be able to reproduce the change, its sound and its cost without your personal files.
+
 Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md). To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## Contributing a recording
 
-Use an original recording released under CC0 or CC BY, or an individual recording under either license from Freesound or another library. Commit the edited cue, its source page, creator, license and a description of the edit. A clean checkout includes the playable sound. See the [sound credits](godot/sounds/CREDITS.md) for examples.
+Use an original recording released under CC0 or CC BY, or a single recording under either licence with a stable source page. Listen for speech, music and unwanted background sounds. Supply the edited cue, creator, source URL, licence, attribution and edit notes in [the credits](godot/sounds/CREDITS.md). Update the [action index](godot/sounds/README.md) and [listening audit](docs/sound-audit.md). A fresh checkout must play the cue offline without a library download, account or audio pack.
+
+Try a light tap, a hard hit, repeated hits, a quiet hand resting in contact and an object striking the same surface. Listen at the contact point, across the room and through a closed door. For loops, check the seam and the stop. Only electronic signals such as dial tones qualify for synthesis. The [sound rules](docs/decisions.md#media-and-rights) apply to generated code too.
 
 ## Adding a room
 
-For a first contribution, pick a draft sheet in the house section of [the roadmap](ROADMAP.md). Search open room issues and name the room in your proposal. A sheet with measurements, references and the neighbouring doorways can be reviewed without Blender, a headset or game files. To try the build tools first, follow the [practice room quick start](README.md#quick-start).
+For a first contribution, pick a draft sheet in the house section of [the roadmap](ROADMAP.md). Search open room issues and name the room in your proposal. A sheet with measurements, references and the neighbouring doorways can be reviewed without Blender, a headset or game files. To try the build tools first, follow the [practice room instructions](#local-checks).
 
 1. **Write a sheet.** Copy [docs/room-sheet-template.md](docs/room-sheet-template.md) to `rooms/<room>/sheet.md`. It lists the room's size, openings, layout, props and anything interactive, with links to references. Open a draft PR with just the sheet if you'd like feedback before building.
 2. **Write the spec.** `rooms/<room>/spec.json`, in the format in [docs/room-spec.md](docs/room-spec.md). `rooms/tv-room/spec.json` is a complete example. Use real-world sizes: 2.44 m ceilings, 2.03 m doors, 0.45 m seats.

@@ -14,7 +14,7 @@ Each filename just needs an `SxxExx` season/episode code anywhere in its name (f
 
 ## 2. Convert & Install Episodes
 
-Godot plays **Ogg Theora (`.ogv`)**. `tools/media.py` converts your episodes to `320x240` mono `.ogv` (~45 MB per episode, cached in `out/episodes/` so each episode is only encoded once) and copies them into place:
+Godot plays **Ogg Theora (`.ogv`)**. `tools/media.py` converts your episodes to `480x360` Theora video and mono Vorbis audio (roughly 160 MB per typical episode, varying with content and duration). It caches conversions in `out/episodes/`, replaces stale or lower-resolution versions on the next sync and copies them into place:
 
 ### On a Quest 3 (plugged in over USB)
 

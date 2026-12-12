@@ -273,9 +273,9 @@ How it got here:
    - sets them all, by one amount, so middle C is about as loud as the landing sounds (the loudest note peak stays under -1 dBFS);
    - saves it as Ogg Vorbis, mono, 48 kHz.
 
-## Still made, waiting for recordings
+## Concrete impacts
 
-`doorbell_ding.wav`, `doorbell_dong.wav` (the doorbell's chime) and `sax_note.wav` (Lisa's saxophone) are still synthesized by [front-hall.py](../../tools/sounds/front-hall.py) and [lisas-room.py](../../tools/sounds/lisas-room.py), under the repo's MIT licence. Each is being replaced by a recording in its own piece of work. Until then the rule's check (`tools/test_tools.py`) fails on them.
+The concrete takes are by newagesoup under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Both are mono excerpts with trimmed tails and adjusted gain. `knock_concrete_1.ogg` uses [knuckles on concrete](https://freesound.org/people/newagesoup/sounds/369123/). `knock_concrete_2.ogg` uses [a fist on concrete](https://freesound.org/people/newagesoup/sounds/369080/).
 
 ## Electronic tones, made from scratch
 
@@ -288,5 +288,3 @@ Every other sound here is a recording (AGENTS.md rule 9). These few are made by 
 | `tv_static.wav` | Snow on the television: filtered noise |
 | `alarm_clock_buzz.wav` | The clock radio's electronic alarm beep |
 | `laundry_done.wav` | The washer's and dryer's electric buzzer |
-
-The concrete takes are by newagesoup under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Both are mono excerpts with trimmed tails and adjusted gain. `knock_concrete_1.ogg` uses [knuckles on concrete](https://freesound.org/people/newagesoup/sounds/369123/). `knock_concrete_2.ogg` uses [a fist on concrete](https://freesound.org/people/newagesoup/sounds/369080/).

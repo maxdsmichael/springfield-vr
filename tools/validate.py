@@ -11,6 +11,7 @@ import json
 import os
 import re
 import struct
+import subprocess
 import sys
 from pathlib import Path, PureWindowsPath
 
@@ -685,8 +686,63 @@ def check_clips_file(p: Problems, path: Path, where: str) -> None:
     check_clips_data(p, data, where)
 
 
+# The four credited TV samples and tiny automated test signals already in the
+# project are the only video and album files that belong in a checkout.
+MEDIA_FIXTURES = {
+    'godot/episodes/S01E01 How To Add Episodes.ogv',
+    'godot/episodes/S01E02 Fiddlesticks 1930.ogv',
+    'godot/episodes/S01E03 Night of the Living Dead.ogv',
+    'godot/episodes/S01E04 Apollo 11 Liftoff.ogv',
+    'godot/tests/media/episodes/S01E01 Test Signal.ogv',
+    'godot/tests/media/clips/tv-room/phone/1.ogg',
+    'godot/tests/media/music/Test Album/1-first.wav',
+    'godot/tests/media/music/Test Album/1-second.wav',
+    'godot/tests/media/music/Test Album/2-third.wav',
+}
+
+
+def private_path(name: str) -> bool:
+    """Catch a forced add too. Paths are relative to the Git index root."""
+    if name in MEDIA_FIXTURES:
+        return False
+    path = Path(name.lower().replace('\\', '/'))
+    if path.parts[:2] in (('.github', 'workflows'), ('godot', 'generated'), ('godot', '.godot'),
+                          ('godot', 'android'), ('godot', 'addons'), ('godot', 'media'), ('godot', 'music')):
+        return True
+    if path.parts[:3] == ('godot', 'tests', 'media') and path.name != '.gdignore' and path.suffix != '.import':
+        return True
+    if path.parts[:1] in (('out',), ('media',), ('captures',)) or 'ps3_game' in path.parts:
+        return True
+    if path.name in ('local.json', 'ps3_disc.sfb', '.env') or (
+            path.name.startswith('.env.') and path.name != '.env.example'):
+        return True
+    if path.suffix in ('.wav', '.ogg'):
+        return path.parent != Path('godot/sounds')
+    if path.suffix == '.glb':
+        return 'models' not in path.parts[:1]
+    return path.suffix in {
+        '.apk', '.idsig', '.aab', '.apks', '.pck', '.keystore', '.jks', '.pem', '.pfx', '.key',
+        '.str', '.fbx', '.blend', '.zip', '.iso', '.mp4', '.mkv', '.mov', '.m4v', '.avi', '.ogv',
+        '.mp3', '.m4a', '.aac', '.flac', '.webm',
+    }
+
+
+def check_index(problems: Problems) -> None:
+    if not (ROOT / '.git').exists():  # A source archive still gets all the asset and spec checks.
+        return
+    try:
+        files = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode('utf-8').split('\0')
+    except (OSError, subprocess.CalledProcessError, UnicodeError) as exc:
+        problems.append(f'could not check the Git index: {exc}')
+        return
+    for name in files:
+        if name and private_path(name):
+            problems.append(f'{name}: keep builds, private files, media and hosted workflows out of Git')
+
+
 def main(rooms: list[str]) -> int:
     problems = Problems()
+    check_index(problems)
     check_models(problems)
     models = load_models()
     rooms = rooms or sorted(d.name for d in ROOMS.iterdir() if (d / 'spec.json').exists())

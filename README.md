@@ -1,8 +1,10 @@
 # Springfield VR
 
-Walk around the Simpson family's house in VR, drawn the way the classic show looks: flat colours and ink outlines. You can switch on the TV and flip through your own episodes, or take a record out of its sleeve and play it on the record player.
+Ring the doorbell. Walk into the living room and play a few notes on the piano. Carry a record to the turntable, slide it out of its sleeve and lower the needle. Walk upstairs while it plays and listen to the sound change behind each door.
 
-This is a source project for Quest 3 and PC VR. Choose your own PS3 game folder or ZIP and build the furnished rooms on your computer. You can also try the practice room or contribute a room design without owning the game. [Quick start](#quick-start)
+Springfield VR is a free, unofficial walkthrough of the Simpson family's house for **standalone Quest 3 and PC VR**. The current build covers 18 indoor spaces and both yards. Build it locally from **your own readable PS3 copy of The Simpsons Game (2007)**. This repository distributes source and credited project assets. Everyone keeps their furnished build and personal media private.
+
+**[Build the house](#quick-start)** · [First visit and controls](#controls) · [Add your media](#your-episodes-music-and-wall-pictures) · [Contribute](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
 
 <p align="center">
   <img src="rooms/tv-room/shots/1-couch-to-tv.png" width="49%" alt="The TV room seen from the couch: the TV with rabbit ears, a plant, and the stereo shelf under the window">
@@ -13,16 +15,16 @@ This is a source project for Quest 3 and PC VR. Choose your own PS3 game folder 
 
 > **Unofficial fan project.** Not affiliated with or endorsed by Fox, Disney, Gracie Films or Electronic Arts. *The Simpsons* and everything in it belong to their owners. This project is free, will stay free, and asks for nothing in return.
 >
-> **This repo contains no game files and no episodes.** The house is built on your computer from **your own copy** of *The Simpsons Game* (2007). The TV and record player play **your own** media files. See [docs/game-files.md](docs/game-files.md).
+> Game files, furnished builds, episodes and records stay on the player's machine. See [what setup reads](docs/game-files.md).
 
 ## Goals
 
-- **Everything works.** The bar is like *Half-Life: Alyx*. If something looks like you could pick it up, open it or switch it on, you should be able to, and it should feel right in your hands. Gravity of it, all of that.
-- **The show's house, at real size.** The classic look of seasons 3 to 8, laid out like the show's floor plan and built at the size of a real house, so it feels like standing in it. The PS3 game is built to be a video game, so just putting the game world into VR feels really off scale wise.
-- **Easter eggs!** You find them by doing ordinary things: picking up the phone, opening a drawer, looking under the couch. A few per room, each one something the family really has in the show. Not a house covered in references ala the Flanders' vacation house covered in little easter egg post-it notes.
-- **Share only assets you have permission to contribute.** Use your own work or models under CC BY 4.0 or CC0. Game files, episode clips and music stay on the player's machine.
-- **Comfortable on a Quest 3.** Standalone, at a steady frame rate, and easy to spend an hour in.
-- **Free forever.** No "buy me a cup of coffee" link when you boot it up, I don't have a patreon or anything. This is just for fun!
+- **Make every action feel physical.** A drawer has weight, a stop and room to open. A hand lands on the handle. Cups can be filled, tipped, dropped and put back. Both hands, nearby objects and walls should agree about where contact happens.
+- **Keep the classic look at arm's length.** Aim for the colours and silhouettes of seasons 3–8, stable ink in both eyes and a believable house at real scale. Check the backs, undersides, hinges and reflections people can inspect in VR.
+- **Let people hear what they touch.** A knuckle on wood, metal and cloth should sound different. Play a credited recording at the point of contact, respond to force, vary repeated hits and muffle the right sources through doors, walls and floors. [Sound audit](docs/sound-audit.md)
+- **Protect comfort.** Target 72 Hz on Quest 3, about 13.9 ms for drawing, physics and scripts together. Check movement, mirrors, water, weather and media in a release build on the headset. Record the slow frames too.
+- **Reward curiosity.** Let people discover a few surprises through ordinary actions. Build depth into familiar rooms before filling shelves with new props.
+- **Free forever.** No paywalls, paid builds, donation prompts or locked features. Contribute only work we can share, with its licence and credits.
 
 ## Where it stands
 
@@ -154,16 +156,14 @@ Places are added here as people propose them. Each gets its own block once it ha
 
 A room is never "done". It is as far up these steps as its sheet has been built and checked, and a new idea for it is a new line on its sheet. What each step means, and the yards and the rest of Springfield, are in [ROADMAP.md](ROADMAP.md). To help, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## How this is being built
+## Helping out
 
-I expect most will use an LLM coding assistant, or, just vibe code it. That is fine, however, I am still trying to approach it intelligently. I looked heavily toward how *Half-Life: Alyx* has their world set up. That game, and others, set the bar imo for what a living, interactable world feels like, including some smart ways to set up how physics, and object interaction work. So monkey see, monkey do.
-
-I have some coding experience, but not game dev, and certainly not VR. So I look toward those with wisdom. If you have a legitimate better way to approach things, make an issue, or a fork, or what-have-you. If you're a real VR dev, with many lessons learned, and you want to contribute to this, I will certainly listen to feedback or better ways to do anything!
+A useful first contribution can be a measured clearance, an original sound recording, a reproducible bug or a better hand interaction. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [project decisions](docs/decisions.md). Agent-assisted work gets the same review, local tests and asset checks as any other contribution.
 
 ## What you need
 
 - For the furnished house, your own copy of *The Simpsons Game* (2007, PS3), as a readable game folder or a ZIP of that folder. [Game file requirements](docs/game-files.md)
-- [Python](https://www.python.org) 3.10 or newer, with Pillow (`pip install pillow`)
+- [Python](https://www.python.org) 3.10 or newer, with Pillow and NumPy for the full checks
 - [Blender](https://www.blender.org) 4.2 or newer
 - [Godot](https://godotengine.org/download) 4.7
 - For the Quest: Godot's Android export setup ([guide](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_android.html)) and `adb`
@@ -173,20 +173,22 @@ I have some coding experience, but not game dev, and certainly not VR. So I look
 ```
 git clone https://github.com/maxdsmichael/springfield-vr
 cd springfield-vr
-python -m pip install pillow
+python -m pip install pillow numpy
 python "Build house.pyw"
 ```
 
 Works on **Windows, macOS, and Linux**. On Windows you can also double-click **Build house.pyw** after installing the tools above. Click **Folder…** or **ZIP…**, choose your PS3 game files, and click **Build house**. Blender and Godot are detected automatically in standard install locations (including `/Applications` on macOS); if one is not found, use **Browse…** to select it. The first build downloads two Godot add-ons. The furniture and textures are read locally.
 
-When the build finishes, open `godot/project.godot` in Godot:
+Open `godot/project.godot` in Godot and let the first import finish.
 
-- **Quest (Windows, macOS, Linux):** use Project → Export → Quest. Plug in the headset and install with `adb install out/springfield-vr.apk`.
-- **PC VR (Windows, Linux):** press Play with your headset connected (SteamVR, Meta Link, or Linux OpenXR such as Monado/WiVRn/ALVR).
+- **Quest 3** — Connect over USB and authorize the computer. Use Project → Export → Quest with your local Android setup. For performance testing export a signed release with **Export With Debug** cleared. Install your own output with `adb install -r out/springfield-vr.apk` if you chose that path. Keep the same signing key when updating so the installed app and its data can stay together.
+- **PC VR** — With an OpenXR runtime and headset connected, press Play. Quest 3 is the measured target. PC VR testing and feedback are welcome.
 
-**First build without game files.** Run `python tools/get_addons.py`, then `python tools/setup.py`. Skip the game prompt and run `python tools/build.py --clean` to build the entire 19-room house with procedural clean-room furniture, working appliances and blank wooden picture frames (or `python tools/build.py gym` for the practice room alone). With a furnished house already built, start Godot with `--path godot -- --gym` to enter the gym.
+The first start loads rooms, sounds and shaders. Give it time to finish. To check setup, run `python tools/setup.py --check`. Contributors without the game can work on tests and room sheets or use the isolated [practice room](CONTRIBUTING.md#local-checks).
 
 ### Your episodes, music and wall pictures
+
+Try the TV's [short demo channels](godot/episodes/CREDITS.md) first. Personal media is optional. Use **Populate media.pyw** to pick local folders. The TV uses a 4:3 picture, so the converter makes 480 × 360 Theora video with mono Vorbis audio and a small screen-glow track. Install FFmpeg first. [Episode setup](media-template/episodes/README.md) · [Record sleeves and track order](media-template/albums.md) · [Wall pictures](media-template/pictures/README.md)
 
 ```
 python "Populate media.pyw"                      # desktop window to sync pictures, episodes, VHS covers and music
@@ -199,16 +201,19 @@ The episode and music folders are set with `tools/setup.py` (or chosen directly 
 
 ## Controls
 
-| | |
-|---|---|
-| Left stick | walk |
-| Right stick | turn (snap or smooth, see settings) |
-| Left menu button | settings (point with the right hand, pull the trigger) |
-| Hold Y for one second | back to the start |
-| Grip or trigger | take hold of things: knobs, records, the lid, the tone arm |
-| Fingertip | push buttons |
+You start on the front porch facing the door. On the first VR visit, point with the right controller and pull the trigger to choose **Start exploring**. Try the bell to the right of the door, then hold the knob and push inward. The guide is always available under **Left Menu → Controls**.
 
-If you seem too tall or too short, open settings and choose **Find my floor**. The proper fix is the floor level in the Quest's own boundary settings.
+| Control | Default action |
+|---|---|
+| Left stick | Walk |
+| Right stick | Snap turn by 30°. Settings also offers 45° and smooth turning. |
+| Side grip | Click to carry a loose item and click again to drop it. Hold for a door, drawer or dial. |
+| Trigger | Hold a loose item temporarily, use what you carry, or select a menu button with the right pointer. |
+| Fingertip | Press switches, keys and buttons. |
+| Left Menu | Open or close settings. Movement pauses while choosing. |
+| Hold Y for one second | Return to the porch. |
+
+**Find my floor** helps if your tracked height feels wrong. **Tidy the house** returns props to their places, and **Back to start** brings you home without tidying. Settings remembers your choices on this device.
 
 ## How it fits together
 

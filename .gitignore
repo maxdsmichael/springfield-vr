@@ -8,6 +8,27 @@ local.json
 *.pem
 *.pfx
 *.jks
+*.key
+*.aab
+*.apks
+
+# Keep local media and test captures outside source control.
+/media/
+/godot/media/
+/godot/music/
+/captures/
+*.mkv
+*.mov
+*.mp4
+*.m4v
+*.avi
+*.mp3
+*.flac
+*.ogv
+*.ogg
+*.wav
+!godot/sounds/*.ogg
+!godot/sounds/*.wav
 
 # Build output (rebuilt by tools/build.py) and anything made from the game's files
 out/
