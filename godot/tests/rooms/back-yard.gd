@@ -25,6 +25,7 @@ func run(t: Node) -> void:
 	await _barbecue_stream_and_trail(t)
 	await _barbecue_in_the_rain(t)
 	await _barbecue_weight_and_clang(t)
+	await _barbecue_lid(t)
 	await _barbecue_hangs_heavy(t)
 	await _hammock_cellar_and_yard_props(t)
 	await t._room_light("tv-room", ROOM)   # the back light, by its switch inside the patio door
@@ -368,6 +369,82 @@ func _barbecue_weight_and_clang(t: Node) -> void:
 	t.check("tidying puts the lid back on the grill", lid.seat == bbq and bbq.body.global_transform.origin.distance_to(bbq._home.origin) < 0.005)
 
 
+func _barbecue_lid(t: Node) -> void:
+	var grill: Carried = t._holdable("Loose barbecue", ROOM)
+	var lid: Carried = t._holdable("Loose barbecue lid", ROOM)
+	var bbq: Node = t._behaviour("barbecue", ROOM)
+	var hook := lid.body.global_transform
+	var handle := Vector3(0, 0.046, 0.145)
+	# The lid hangs 12 degrees off vertical. These are the centre of the lower lip and
+	# the direction out of the dome in the hanging mesh.
+	var flat := Basis(Vector3.RIGHT, deg_to_rad(-78))
+	var lip := flat.inverse() * Vector3(0, -0.081, -0.0155)
+	var rim: Vector3 = bbq.coals_world() + Vector3.UP * 0.248
+	var start: Basis = t.left.global_basis
+	await t._go(t.left, hook * handle)
+	await t._grip(t.left, true)
+	t.check("the left hand lifts the lid by its handle", lid.holder == t.left)
+	await t._go(t.left, t.left.global_position + Vector3(0, 0.8, 0.18), 48)
+	var turn := Basis(Vector3.UP, 0.6) * flat
+	for i in 40:
+		t.left.global_basis = Basis.IDENTITY.slerp(turn, (i + 1) / 40.0) * start
+		await t._frames(1)
+	var over := rim + turn * (handle - lip) + Vector3.RIGHT * 0.045
+	await t._go(t.left, over + Vector3.UP * 0.24, 42)
+	await t._go(t.left, over + Vector3.DOWN * 0.06, 42)
+	await t._frames(10)
+	var gap := (lid.body.global_transform * lip).y - rim.y
+	t.check("held down against the rim, the lid stops there (%.1f mm)" % (gap * 1000), absf(gap) < 0.012)
+	await t._grip(t.left, false)
+	await t._frames(30)
+	t.check("let go slightly off centre, the lid sits level on the rim and keeps its turn",
+			lid.seat == grill and lid.body.freeze and (lid.body.global_transform * lip).distance_to(rim) < 0.003
+			and lid.body.global_basis.get_rotation_quaternion().angle_to(turn.get_rotation_quaternion()) < 0.02)
+	grill.body.global_position += Vector3.LEFT * 0.38
+	await t._frames(4)
+	t.check("the lid rides on the moved grill", (lid.body.global_transform * lip).distance_to(rim + Vector3.LEFT * 0.38) < 0.003)
+	await t._go(t.right, lid.body.global_transform * handle)
+	await t._grip(t.right, true)
+	t.check("the other hand can take the lid off again", lid.holder == t.right and lid.seat == null)
+	var grip: Vector3 = t.right.global_position
+	var right_start: Basis = t.right.global_basis
+	await t._go(t.right, grip + Vector3.UP * 0.24)
+	t.right.global_basis = Basis(Vector3.RIGHT, deg_to_rad(16)) * right_start
+	await t._go(t.right, grip + Vector3.UP * 0.14)
+	await t._frames(10)
+	await t._grip(t.right, false)
+	t.check("released slightly tilted above the moved rim, the lid settles again",
+			lid.seat == grill and (lid.body.global_transform * lip).distance_to(rim + Vector3.LEFT * 0.38) < 0.003)
+	t.right.global_basis = right_start
+	bbq.add_lighter_fluid(0.18)
+	bbq.ignite()
+	await t._frames(6)
+	t.check("the fireball knocks the closed lid free", lid.seat == null and lid.body.linear_velocity.y > 1.0)
+	var first: AudioStreamPlayer3D = bbq._surge
+	bbq.add_lighter_fluid(0.18)
+	t.check("a second fireball replaces the previous tail with the other take",
+			is_instance_valid(first) and not first.playing and is_instance_valid(bbq._surge)
+			and first.stream.resource_path != bbq._surge.stream.resource_path)
+	t.app.house.tidy()
+	await t._frames(4)
+	t.check("tidying stops the blast and the cloud", not is_instance_valid(bbq._surge) and not bbq._fireball_pool.visible)
+	bbq.add_lighter_fluid(0.02)
+	bbq.ignite()
+	t.check("a cooking fire keeps the short cue", bbq.lit and not is_instance_valid(bbq._surge))
+	bbq.tidy()
+	await t._go(t.right, hook * handle)
+	await t._grip(t.right, true)
+	await t._go(t.right, t.right.global_position + Vector3(0, 0.88, 0.18), 40)
+	await t._go(t.right, t.right.global_position + Vector3(0, 0, -0.95), 38)
+	await t._grip(t.right, false)
+	await t._frames(15)
+	t.check("released away from the bowl, it falls freely", lid.seat == null and not lid.body.freeze)
+	t.left.global_basis = start
+	t.app.house.tidy()
+	await t._frames(4)
+	t.check("tidying hangs it back on its hook", lid.seat == grill and lid.body.global_transform.is_equal_approx(hook))
+
+
 # Held in one hand, the 14 kg grill hangs several centimetres below the hand (Carried._heft); a second
 # hand takes most of that back. A light thing still sits exactly in the hand. How low it hangs is
 # measured from the real hand (the controller), not from where the thing's grip puts it: a grip taken
@@ -644,6 +721,11 @@ func _barbecue_retention_fireball_and_water_douse(t: Node) -> void:
 	await t._frames(5)
 	t.check("igniting fluid-soaked coals on the back patio layers fluid_ignite into Homer's mushroom fireball",
 			bbq_b.lit and bbq_b.fireball_count == 1 and ignite_sfx)
+	var surge: AudioStreamPlayer3D = bbq_b._surge
+	t.check("the full fireball has a long recorded surge at the coals", is_instance_valid(surge)
+			and "fireball_surge_" in surge.stream.resource_path and surge.stream.get_length() > 2.9
+			and surge.global_position.distance_to(bbq_b.coals_world()) < 0.01 and surge.unit_size > Sounds.REACH)
+	t.check("the initial blast leaves the hanging lid on its hook", lid_c.seat == bbq_b.carried and lid_c.body.freeze)
 	await t._grip(t.left, false)
 
 	# 3. Systemic water-puts-out-fire: pouring water from the filled yard bucket onto the burning barbecue

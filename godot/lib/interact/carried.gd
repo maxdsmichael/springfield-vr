@@ -57,6 +57,7 @@ static var astir := {}       # the loose things in a hand or on the move, as key
 static var seats := []       # [[what it is on, where on that, how far across], ...] (add_seat)
 
 var has_place := false       # it goes back into its place when let go near it: loose parts of a prop
+var collide_when_lifted := false   # the barbecue lid must meet the rim again on the way down
 var seat = null              # the loose thing (a Carried) or the drawer (a Slide) it rides on, until taken or knocked
 var riders: Array[Carried] = []
 var _on_seat: Transform3D    # where it is on its seat
@@ -233,8 +234,8 @@ func sit_on(other, home := true) -> void:
 		other.riders.append(self)
 
 
-# Riding, it passes through its seat. On a loose thing that is for good, so it can be put back in its
-# place; in a drawer only while it rides, so let out it lies on the drawer's bottom.
+# Most loose parts must pass through their cradle to go back in. Drawers and open
+# supports are solid again as soon as the rider comes free.
 func _take_seat(other, where: Transform3D) -> void:
 	seat = other
 	_on_seat = where
@@ -243,9 +244,40 @@ func _take_seat(other, where: Transform3D) -> void:
 
 
 func _leave_seat() -> void:
-	if seat is Slide:
+	if seat is Slide or (collide_when_lifted and seat != null):
 		body.remove_collision_exception_with(seat.body)
 	seat = null
+
+
+# Free it before applying an impulse, or the next step puts it back on its carrier.
+func knock_free() -> void:
+	if seat != null:
+		body.linear_velocity = seat.body.linear_velocity
+		_leave_seat()
+	body.freeze = false
+	body.sleeping = false
+	astir[self] = true
+
+
+# A second resting place on its carrier, distinct from the part's home (go_back).
+func settle_on(other: Carried, pose: Transform3D, hand: XRController3D) -> void:
+	if seat != null or holder or broken or maxf(_hand_speed, _hand_speed_was) > SEAT_SPEED:
+		return
+	# Contact with the rim is expected. A utensil sticking out of the bowl
+	# or a shelf just above it must still stop the lid.
+	var check := PhysicsTestMotionParameters3D.new()
+	check.from = pose
+	check.recovery_as_collision = true
+	check.exclude_bodies = [other.body.get_rid()]
+	if PhysicsServer3D.body_test_motion(body.get_rid(), check):
+		return
+	body.freeze = true
+	body.global_transform = pose
+	body.linear_velocity = Vector3.ZERO
+	body.angular_velocity = Vector3.ZERO
+	sit_on(other, false)
+	Sounds.play(Matter.contact_cue(Matter.surface(other.body), Matter.surface(body)), pose.origin, -12.0)
+	Haptics.clack(hand, 0.24)
 
 
 # Let go into a drawer, or landing in one, it lies there and rides along: frozen, so shutting the
@@ -944,8 +976,9 @@ static func _add_hollow_container_shapes(b: RigidBody3D, mesh: MeshInstance3D, s
 		# 12 overlapping circular kettle rim walls extending from well inside the floor cylinder (y = 0.45)
 		# up to the rim (y = 0.81), sealing every corner seam:
 		var wall_n := 12
-		var wall_r := 0.372
-		var wall_thick := 0.08
+		# Keep the same inner radius but leave room for the lid to lift off its hook.
+		var wall_r := 0.355
+		var wall_thick := 0.046
 		var wall_h := 0.36
 		var chord := 2.0 * (wall_r + wall_thick * 0.5) * tan(PI / float(wall_n)) + 0.04
 		for i in wall_n:

@@ -180,6 +180,35 @@ def mix_contacts(output):
         save(output / name, mixed, peak)
 
 
+def fireball(output):
+    """Build the big flare from the shipped recordings. Small flames keep the dry takes."""
+    for take in (1, 2):
+        mix = array.array('f', [0]) * round(RATE * 3.05)
+
+        def layer(file, start, length, pitch, delay, db, attack, decay, filters=''):
+            source = output / file
+            pcm = decoded(source if source.is_file() else SOUNDS / file, start, length, pitch,
+                          more_filters=filters)
+            gain = 10 ** (db / 20) / max(map(abs, pcm))
+            offset = round(RATE * delay)
+            for i in range(min(len(pcm), len(mix) - offset)):
+                envelope = min(1, i / (attack * RATE), (len(pcm) - i) / (decay * RATE))
+                mix[offset + i] += pcm[i] * gain * envelope
+
+        # A short catch, then the same gas rolling much lower as the cap opens.
+        # Keep some bite in the first few tenths for small headset speakers.
+        layer('fireball_boom_1.ogg', 0, .65, 1 if take == 1 else -1, .024, 0, .005, .23,
+              'equalizer=f=520:t=q:w=0.65:g=6')
+        layer('fireball_boom_1.ogg', .018, 1.4, -12 if take == 1 else -14, .115, -3, .085, .65)
+        layer('fireball_boom_2.ogg', .04, 1.8, -10 if take == 1 else -8, .045, -10, .10, .8)
+        # Gas rush and falling embers continue through the change from flame to smoke.
+        layer('stove_burn.wav', take * 2, 2.65, -16, .05, -7, .16, 2.15,
+              'highpass=f=110,lowpass=f=3200')
+        layer('fire_crackle.wav', 10.6 if take == 1 else 17.8, 2.5, -4, .43, -11, .22, 1.2,
+              'highpass=f=450')
+        save(output / f'fireball_surge_{take}.ogg', mix, -4.5, fade_out=.36, squeeze=4)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('sources', type=Path)
@@ -199,6 +228,7 @@ def main():
         door_chime(args.sources, args.output)
     if only is None:
         mix_contacts(args.output)
+        fireball(args.output)
 
 
 if __name__ == '__main__':

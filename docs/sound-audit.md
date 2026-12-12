@@ -75,7 +75,7 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 
 ## Packaged effects
 
-The table covers all 285 .ogg and .wav files in godot/sounds. The [resource index](../godot/sounds/README.md) describes the game actions that use them.
+The table covers all 287 .ogg and .wav files in godot/sounds. The [resource index](../godot/sounds/README.md) describes the game actions that use them.
 
 | File | Verdict |
 |---|---|
@@ -148,6 +148,8 @@ The table covers all 285 .ogg and .wav files in godot/sounds. The [resource inde
 | `fire_crackle.wav` | Recorded Freesound edit. CC0. |
 | `fireball_boom_1.ogg` | Keep. CC BY 4.0 and CC0 recordings of gas and vapour catching alight. |
 | `fireball_boom_2.ogg` | Keep. CC BY 4.0 and CC0 recordings of gas and vapour catching alight. |
+| `fireball_surge_1.ogg` | Keep. Large barbecue fireball. Recorded gas, vapour and burning wood. Check the initial impact beside the grill on Quest. |
+| `fireball_surge_2.ogg` | Keep. Lower gas rush and a different stretch of crackle. Check the muffled tail behind the patio door on Quest. |
 | `fluid_empty_1.ogg` | Recorded Freesound edit. CC0. |
 | `fluid_empty_2.ogg` | Recorded Freesound edit. CC0. |
 | `fluid_empty_3.ogg` | Recorded Freesound edit. CC0. |

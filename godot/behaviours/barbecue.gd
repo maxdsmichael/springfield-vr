@@ -8,7 +8,7 @@
 #     into glowing red-orange coals and steady cooking flames (`fire_crackle`), scorching props tossed
 #     inside, boiling a water-filled saucepan, and singeing hands held over the grate.
 #   * Homer soak (>= 0.12 L) + flame -> THE GIANT TREEHOUSE OF HORROR I MUSHROOM-CLOUD FIREBALL!
-#     Deep bass `fireball_boom` shockwave (NO shrill smoke alarm!), strong 130 Hz controller blast
+#     A recorded gas rush and rolling `fireball_surge`, strong 130 Hz controller blast
 #     haptics, gentle radial prop impulse, nuclear-orange night-sky flash (`house.flash_sky`), and a
 #     towering 3.8 m cel-outlined rolling mushroom cloud outdoors / when the garage door is open (or a
 #     ceiling-hugging rolling fireball + warm orange garage flash if set off with the door shut).
@@ -18,6 +18,14 @@ extends Node3D
 # (lighter_fluid.gd flow_rate), a quarter of it. Far more than the dash that lights a fire, but not a chore.
 const FIREBALL_THRESHOLD := 0.12
 const MAX_SOAK := 0.65
+const BLAST_RADIUS := 1.95
+
+# The mesh is built hanging on the side, 12 degrees off vertical. In the level
+# frame its bottom ring is 81 mm below the origin and 15.5 mm north of it.
+const LID_FLAT := Basis(Vector3.RIGHT, -78.0 * PI / 180.0)
+const LID_LIP := Vector3(0.0, -0.081, -0.0155)
+const LID_RADIUS := 0.379
+const RIM_HEIGHT := 0.811
 
 const WET_SHEEN_SHADER := """
 shader_type spatial;
@@ -44,6 +52,7 @@ void fragment() {
 var app: Node
 var prop: MeshInstance3D
 var carried: Carried
+var _lid: Carried
 var fluid_litres := 0.0
 var lit := false
 var fireball_count := 0
@@ -64,6 +73,9 @@ var _glow_fade := 0.0
 var _glow_cd := 0.0
 var _burn_heat := 0.0
 var _fireball_pool: _MushroomFireball
+var _surge: AudioStreamPlayer3D
+var _blast_area := PhysicsShapeQueryParameters3D.new()
+var _garage_door: Node
 var _seen: Array[MeshInstance3D] = []   # what you see of the grill, for lighter fluid's stream (fluid_hit)
 
 
@@ -75,25 +87,32 @@ func setup(p: Node3D, main: Node) -> void:
 	if prop != null and prop.mesh != null:
 		var bowl_xz := Carried.kettle_bowl_center(prop.mesh)
 		_coals_local = Vector3(bowl_xz.x, 0.562, bowl_xz.y)
-		Carried.add_seat(prop, Vector3(bowl_xz.x, 0.805, bowl_xz.y), 0.25)
-
-	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
-		if h is Carried and (h as Carried).looks == prop:
-			carried = h as Carried
-			break
+		carried = prop.get_meta("carried") as Carried
+		for rider in carried.riders:
+			if rider.looks.name == &"barbecue lid":
+				_lid = rider
+				_lid.collide_when_lifted = true
+				_lid.released.connect(_place_lid)
 
 	_build_charcoal_bed()
 	_seen = [prop, _coals_root.get_node("AshBed"), _coals_root.get_node("CharcoalGrate"), _coals_root.get_node("PillowedBriquettes")]
 	for mi in _seen:
 		mi.mesh.generate_triangle_mesh()   # made now, at load, not the first time the stream comes near
 
-	# Pre-allocate the mushroom-cloud fireball node & its OmniLight3D + pre-cache ignition audio takes
-	# at room load so lighting the grill in VR triggers zero allocations, zero node-added scans, and zero lag.
+	# The garage can load after the yard. Find its door once both are built.
+	if app != null and "house" in app and app.house != null:
+		app.house.finished_loading.connect(_find_garage_door, CONNECT_ONE_SHOT)
+	# Build the cloud and its light before the house warms the materials.
 	_fireball_pool = _MushroomFireball.new()
 	_fireball_pool.name = "FireballPool"
 	add_child(_fireball_pool)
 	_fireball_pool.prepare()
-	for cue in ["fluid_ignite", "fireball_boom", "hand_sizzle", "piezo_click"]:
+	var sphere := SphereShape3D.new()
+	sphere.radius = BLAST_RADIUS
+	_blast_area.shape = sphere
+	_blast_area.collision_mask = Layers.ITEMS
+	_blast_area.exclude = [carried.body.get_rid()]
+	for cue in ["fluid_ignite", "fireball_boom", "fireball_surge", "hand_sizzle", "piezo_click"]:
 		Sounds.takes(cue)
 
 	_crackle_loop = AudioStreamPlayer3D.new()
@@ -104,6 +123,24 @@ func setup(p: Node3D, main: Node) -> void:
 	add_child(_crackle_loop)
 
 	set_physics_process(false)
+
+
+func _place_lid(hand: XRController3D) -> void:
+	if _lid.seat != null:
+		return   # already back on the hook
+	var grill := carried.body.global_transform
+	var dome := grill.affine_inverse() * _lid.body.global_transform * Transform3D(LID_FLAT.inverse(), Vector3.ZERO)
+	if dome.basis.y.y < 0.90 or grill.basis.y.y < Carried.SEAT_TILT:
+		return
+	var rim := Vector3(_coals_local.x, RIM_HEIGHT, _coals_local.z)
+	var gap := dome * LID_LIP - rim
+	# A tilted lid can already touch the rim while its centre is still well above it.
+	var low_edge := gap.y - LID_RADIUS * Vector2(dome.basis.x.y, dome.basis.z.y).length()
+	if Vector2(gap.x, gap.z).length() > 0.12 or gap.y < -0.025 or low_edge > Carried.SEAT_ABOVE:
+		return
+	# Centre the two rings and level the dome, keeping the turn of the handle.
+	var level := Basis(Quaternion(dome.basis.y.normalized(), Vector3.UP)) * dome.basis
+	_lid.settle_on(carried, grill * Transform3D(level * LID_FLAT, rim - level * LID_LIP), hand)
 
 
 func _build_charcoal_bed() -> void:
@@ -458,13 +495,16 @@ func _update_coal_colour() -> void:
 			_wet_sheen_mat.set_shader_parameter("soak", clampf(fluid_litres / (FIREBALL_THRESHOLD * 1.15), 0.0, 1.0))
 
 
+func _find_garage_door() -> void:
+	for b: Node in app.house.behaviours:
+		if String(b.name).begins_with("garage_door"):
+			_garage_door = b
+			break
+
+
 func _is_outdoors_or_vented() -> Dictionary:
 	var c := coals_world()
-	var door_open := 0.0
-	if app != null and "house" in app and app.house != null:
-		for b: Node in app.house.behaviours:
-			if "opening" in b and String(b.name).begins_with("garage_door"):
-				door_open = maxf(door_open, float(b.opening))
+	var door_open := float(_garage_door.opening) if is_instance_valid(_garage_door) else 0.0
 	# Check actual overhead ceiling above the grill so moving the BBQ onto the driveway or yard always knows!
 	var ceiling_clear := 4.2
 	var hit_ceiling := false
@@ -522,9 +562,13 @@ func _unleash_homer_fireball(origin: Vector3, fuel: float) -> void:
 	var max_h: float = 3.80 if bool(env.rolled_outside) else (3.55 if outdoors else minf(float(env.ceiling_clear), 1.68))
 	var scale_boost := clampf(fuel / FIREBALL_THRESHOLD, 1.0, 1.45)
 
-	# Volatile lighter-fluid ignition flash transient + deep bass explosion & turbulent roar (strictly zero smoke alarm!):
-	Sounds.play("fluid_ignite", origin, 1.0, 0.92)
-	Sounds.play("fireball_boom", origin, 0.0, randf_range(0.95, 1.03))
+	# The catch leads the rush by 24 ms. Keep the tail at the point of ignition
+	# even if the kettle moves. A second flash replaces the first one's tail.
+	_stop_surge()
+	Sounds.play("fluid_ignite", origin, 0.0, 0.92)
+	_surge = Sounds.play("fireball_surge", origin, 0.0, lerpf(1.02, 0.96, (scale_boost - 1.0) / 0.45))
+	if _surge:
+		_surge.max_db = 1.0
 
 	# Sky & house lighting flash!
 	if app != null and "house" in app and app.house != null:
@@ -544,25 +588,40 @@ func _unleash_homer_fireball(origin: Vector3, fuel: float) -> void:
 			if dist < 0.72:
 				app.player.singe_hand(hand, 0.55, 1.0)
 
-	# Gentle radial physics impulse on nearby loose props (and blows off the BBQ lid if resting on top!):
-	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
-		if h is Carried and h != carried and (h as Carried).body != null and (h as Carried).holder == null:
-			var cb := (h as Carried).body
-			var delta := cb.global_position - origin
-			var d := delta.length()
-			if d > 0.02 and d < 1.95:
-				cb.freeze = false
-				var dir := (delta.normalized() + Vector3(0.0, 0.55, 0.0)).normalized()
-				var push := clampf((1.95 - d) * 2.8, 0.4, 4.8) * minf(cb.mass, 3.0)
-				cb.apply_central_impulse(dir * push)
-
-	# Trigger the pre-allocated cel-shaded Mushroom-Cloud Fireball pool (0 runtime node/shader allocations)!
+	_push_nearby(origin)
 	PerfHud.mark_event("barbecue_fireball")
-	if _fireball_pool == null or not is_instance_valid(_fireball_pool):
-		_fireball_pool = _MushroomFireball.new()
-		add_child(_fireball_pool)
-		_fireball_pool.prepare()
 	_fireball_pool.trigger(origin, max_h * minf(scale_boost, 1.15), outdoors)
+
+
+func _stop_surge() -> void:
+	if is_instance_valid(_surge):
+		_surge.stop()
+		_surge.queue_free()
+	_surge = null
+
+
+func _push_nearby(origin: Vector3) -> void:
+	# One impulse per prop, even on a bowl with a dozen collision shapes.
+	_blast_area.transform = Transform3D(Basis.IDENTITY, origin)
+	var pushed := {}
+	for contact in get_world_3d().direct_space_state.intersect_shape(_blast_area, 64):
+		var item := Holdable.of(contact.collider) as Carried
+		if not item or item.holder or pushed.has(item):
+			continue
+		if item.seat != null:
+			if item != _lid or item.seat != carried:
+				continue
+			if item.body.global_basis.y.dot(carried.body.global_basis.y) > 0.75:
+				continue   # hanging on the hook, clear of the blast
+		var delta := item.body.global_position - origin
+		var d := delta.length()
+		if d <= 0.02 or d >= BLAST_RADIUS:
+			continue
+		pushed[item] = true
+		item.knock_free()
+		var dir := (delta.normalized() + Vector3.UP * 0.55).normalized()
+		var push := clampf((BLAST_RADIUS - d) * 2.8, 0.4, 4.8) * minf(item.body.mass, 3.0)
+		item.body.apply_central_impulse(dir * push)
 
 
 func _refresh_room_glow(flash_amount: float) -> void:
@@ -676,6 +735,7 @@ func douse_at(at: Vector3, radius: float, litres: float) -> bool:
 
 
 func tidy() -> void:
+	_stop_surge()
 	lit = false
 	Fire.changed()
 	_burn_heat = 0.0
@@ -703,16 +763,21 @@ class _MushroomFireball extends Node3D:
 	var max_height := 3.6
 	var outdoors := true
 
-	var _stem_plumes: Array[MeshInstance3D] = []
-	var _cap_plumes: Array[MeshInstance3D] = []
-	var _rim_plumes: Array[MeshInstance3D] = []
-	var _rim_angles: Array[float] = []
+	const CAP_OFFSETS := [
+		Vector3(0.0, 0.04, 0.0), Vector3(0.16, 0.16, -0.10),
+		Vector3(-0.15, 0.14, 0.12), Vector3(0.04, 0.24, 0.06),
+	]
+	const SPARK_COUNT := 14
+	var _stem_plumes: MultiMesh
+	var _cap_plumes: MultiMesh
+	var _rim_plumes: MultiMesh
 	var _stem_mat: ShaderMaterial
 	var _cap_mat: ShaderMaterial
 	var _rim_mat: ShaderMaterial
 
 	var _starburst: MeshInstance3D
-	var _sparks: Array[MeshInstance3D] = []
+	var _sparks: MultiMesh
+	var _spark_positions: Array[Vector3] = []
 	var _spark_vels: Array[Vector3] = []
 	var _blast_light: OmniLight3D
 	var _prepared := false
@@ -734,34 +799,9 @@ class _MushroomFireball extends Node3D:
 		plume_mesh.radius = 0.5
 		plume_mesh.height = 1.0
 
-		for _s in 5:
-			var sp := MeshInstance3D.new()
-			sp.set_meta("no_ink", true)
-			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			sp.mesh = plume_mesh
-			sp.material_override = _stem_mat
-			add_child(sp)
-			_stem_plumes.append(sp)
-
-		for _c in 4:
-			var cp := MeshInstance3D.new()
-			cp.set_meta("no_ink", true)
-			cp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			cp.mesh = plume_mesh
-			cp.material_override = _cap_mat
-			add_child(cp)
-			_cap_plumes.append(cp)
-
-		for i in 9:
-			_rim_angles.append(TAU * float(i) / 9.0)
-			var rp := MeshInstance3D.new()
-			rp.set_meta("no_ink", true)
-			rp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			rp.mesh = plume_mesh
-			rp.material_override = _rim_mat
-			add_child(rp)
-			_rim_plumes.append(rp)
-
+		_stem_plumes = _batch(plume_mesh, _stem_mat, 5)
+		_cap_plumes = _batch(plume_mesh, _cap_mat, CAP_OFFSETS.size())
+		_rim_plumes = _batch(plume_mesh, _rim_mat, 9)
 		_build_starburst_and_sparks()
 
 		# Dynamic shadowless warm orange explosion light (pre-allocated and hidden until ignition):
@@ -777,19 +817,33 @@ class _MushroomFireball extends Node3D:
 
 		deactivate()
 
+	# One draw per material. The shader pushes the surface outside the sphere,
+	# so leave room for the full billow at the edge of either eye.
+	func _batch(mesh: Mesh, paint: Material, count: int) -> MultiMesh:
+		var batch := MultiMeshInstance3D.new()
+		batch.set_meta("no_ink", true)
+		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		batch.extra_cull_margin = 1.1
+		batch.material_override = paint
+		var copies := MultiMesh.new()
+		copies.transform_format = MultiMesh.TRANSFORM_3D
+		copies.mesh = mesh
+		copies.instance_count = count
+		batch.multimesh = copies
+		add_child(batch)
+		return copies
+
 	func trigger(origin: Vector3, height: float, is_outdoors: bool) -> void:
-		prepare()
 		age = 0.0
 		global_position = origin
 		max_height = height
 		outdoors = is_outdoors
-		for k in _sparks.size():
-			var ang := TAU * float(k) / float(_sparks.size()) + randf_range(-0.14, 0.14)
+		for k in SPARK_COUNT:
+			var ang := TAU * float(k) / SPARK_COUNT + randf_range(-0.14, 0.14)
 			var spd := randf_range(2.6, 5.2)
 			var up_v := randf_range(2.4, 5.6)
 			_spark_vels[k] = Vector3(cos(ang) * spd, up_v, sin(ang) * spd)
-			_sparks[k].position = Vector3(cos(ang) * 0.14, 0.18, sin(ang) * 0.14)
-			_sparks[k].visible = true
+			_spark_positions[k] = Vector3(cos(ang) * 0.14, 0.18, sin(ang) * 0.14)
 		visible = true
 		if _blast_light != null:
 			_blast_light.visible = true
@@ -852,19 +906,25 @@ class _MushroomFireball extends Node3D:
 		var spark_mat := StandardMaterial3D.new()
 		spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		spark_mat.albedo_color = Color(1.0, 0.84, 0.18)
-		for k in 14:
-			var ang := TAU * float(k) / 14.0 + randf_range(-0.14, 0.14)
-			var spd := randf_range(2.6, 5.2)
-			var up_v := randf_range(2.4, 5.6)
-			_spark_vels.append(Vector3(cos(ang) * spd, up_v, sin(ang) * spd))
-			var spk := MeshInstance3D.new()
-			spk.set_meta("no_ink", true)
-			spk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			spk.mesh = spark_box
-			spk.material_override = spark_mat
-			spk.position = Vector3(cos(ang) * 0.14, 0.18, sin(ang) * 0.14)
-			add_child(spk)
-			_sparks.append(spk)
+		_sparks = _batch(spark_box, spark_mat, SPARK_COUNT)
+		_spark_positions.resize(SPARK_COUNT)
+		_spark_vels.resize(SPARK_COUNT)
+
+	func _step_sparks(dt: float) -> void:
+		var count := 0
+		var shrink := clampf(1.0 - age / 1.15, 0.15, 1.0)
+		for k in SPARK_COUNT:
+			var vel := (_spark_vels[k] + Vector3.DOWN * 9.8 * dt) * (1.0 - 0.85 * dt)
+			_spark_vels[k] = vel
+			_spark_positions[k] += vel * dt
+			if _spark_positions[k].y < -0.45:
+				continue
+			var dir := vel.normalized()
+			var up := Vector3.RIGHT if absf(dir.y) > 0.94 else Vector3.UP
+			var size := Vector3(1, 1, clampf(vel.length() * 0.32, 0.5, 1.8)) * shrink
+			_sparks.set_instance_transform(count, Transform3D(Basis.looking_at(dir, up).scaled_local(size), _spark_positions[k]))
+			count += 1
+		_sparks.visible_instance_count = count
 
 	func _physics_process(dt: float) -> void:
 		age += dt
@@ -897,28 +957,17 @@ class _MushroomFireball extends Node3D:
 		var sb_t := clampf(age / 0.38, 0.0, 1.0)
 		_starburst.visible = sb_t < 1.0
 		if _starburst.visible:
-			var sb_scale := lerpf(0.35, 2.05, 1.0 - pow(1.0 - sb_t, 2.0))
+			var sb_scale := lerpf(0.35, 2.05, 1.0 - pow(1.0 - sb_t, 3.0))
+			sb_scale *= 1.0 - 0.86 * smoothstep(0.68, 1.0, sb_t)
 			_starburst.scale = Vector3(sb_scale, lerpf(1.25, 0.18, sb_t), sb_scale)
 			_starburst.rotation.y = age * 2.4
 			(_starburst.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.97, 0.72).lerp(Color(1.0, 0.40, 0.06), sb_t)
 
 		# 2. Ballistic cel ember streaks (0 .. 1.15 s):
-		var spk_alive := age < 1.15
-		for k in _sparks.size():
-			var spk := _sparks[k]
-			spk.visible = spk_alive
-			if spk_alive:
-				_spark_vels[k].y -= 9.8 * dt
-				_spark_vels[k] *= (1.0 - 0.85 * dt)
-				spk.position += _spark_vels[k] * dt
-				if spk.position.y < -0.45:
-					spk.visible = false
-				elif _spark_vels[k].length_squared() > 0.05:
-					var dir := _spark_vels[k].normalized()
-					var up_ref := Vector3.RIGHT if absf(dir.dot(Vector3.UP)) > 0.94 else Vector3.UP
-					spk.basis = Basis.looking_at(dir, up_ref)
-					var shrink := clampf(1.0 - age / 1.15, 0.15, 1.0)
-					spk.scale = Vector3(shrink, shrink, shrink * clampf(_spark_vels[k].length() * 0.32, 0.5, 1.8))
+		if age < 1.15:
+			_step_sparks(dt)
+		elif _sparks.visible_instance_count != 0:
+			_sparks.visible_instance_count = 0
 
 		# 3. Dynamic orange explosion OmniLight3D flicker & decay:
 		if _blast_light != null:
@@ -930,43 +979,38 @@ class _MushroomFireball extends Node3D:
 
 		# 4. Overlapping rising turbulent stem column erupting out of the open kettle bowl:
 		var stem_top := maxf(0.32, cap_y - 0.12)
-		for s in _stem_plumes.size():
-			var u := float(s) / float(_stem_plumes.size() - 1)
-			var by := lerpf(0.30, stem_top, u)
+		for s in _stem_plumes.instance_count:
+			var u := float(s) / float(_stem_plumes.instance_count - 1)
+			# As the flame dies, the smoke separates from the coals and rises.
+			var by := lerpf(0.30 + stem_top * 0.46 * smoothstep(0.46, 0.84, t), stem_top, u)
 			# Classic mushroom hourglass waist: flared fiery base at the grill rim + flaring upper neck into the cap:
 			var waist := 0.56 + 0.52 * pow(absf(u - 0.44) * 1.9, 1.4)
 			var bw := waist * lerpf(0.95, 0.58, smoothstep(0.38, 0.95, t))
 			var bh := maxf(0.38, (stem_top / 2.4)) * (1.05 + 0.12 * sin(age * 4.5 + float(s)))
 			var sway := Vector3(sin(age * 3.8 + float(s) * 1.3), 0.0, cos(age * 3.3 + float(s) * 1.5)) * 0.07 * u
-			_stem_plumes[s].position = Vector3(0.0, by, 0.0) + sway
-			_stem_plumes[s].rotation = Vector3(0.0, age * (0.45 if s % 2 == 0 else -0.35) + float(s), 0.0)
-			_stem_plumes[s].scale = Vector3(bw, bh, bw)
+			# Even the longest displaced lobe must start above the bottom of the kettle.
+			var centre := Vector3(0.0, maxf(by, bh * 0.72), 0.0) + sway
+			var turn := Basis(Vector3.UP, age * (0.45 if s % 2 == 0 else -0.35) + float(s))
+			_stem_plumes.set_instance_transform(s, Transform3D(turn.scaled_local(Vector3(bw, bh, bw)), centre))
 
 		# 5. Fused billowing mushroom dome & crown (4 overlapping rotated lobes -> non-spherical organic cap):
 		var cap_w := 0.92 + 1.82 * spread
 		var cap_h := 0.58 + (1.02 if outdoors else 0.52) * spread
-		var cap_offsets := [
-			Vector3(0.0, 0.04, 0.0),
-			Vector3(0.16, 0.16, -0.10),
-			Vector3(-0.15, 0.14, 0.12),
-			Vector3(0.04, 0.24, 0.06),
-		]
-		for c_idx in _cap_plumes.size():
-			var cp := _cap_plumes[c_idx]
-			var off: Vector3 = cap_offsets[c_idx] * spread
-			cp.position = Vector3(off.x, cap_y + off.y, off.z)
-			cp.rotation = Vector3(sin(age * 1.2 + c_idx) * 0.2, age * 0.3 * (1.0 if c_idx % 2 == 0 else -1.0) + c_idx * 1.1, 0.0)
-			var s_mul := 1.0 if c_idx == 0 else 0.78
-			cp.scale = Vector3(cap_w * s_mul, cap_h * s_mul, cap_w * s_mul)
+		for i in CAP_OFFSETS.size():
+			var off: Vector3 = CAP_OFFSETS[i] * spread
+			var spin := age * 0.3 * (1.0 if i % 2 == 0 else -1.0) + i * 1.1
+			var turn := Basis.from_euler(Vector3(sin(age * 1.2 + i) * 0.2, spin, 0.0))
+			var size := Vector3(cap_w, cap_h, cap_w) * (1.0 if i == 0 else 0.78)
+			_cap_plumes.set_instance_transform(i, Transform3D(turn.scaled_local(size), off + Vector3.UP * cap_y))
 
 		# 6. Toroidal rolling rim billows (curling up the core, outward across the top, and tumbling down the rim):
-		for i in _rim_plumes.size():
-			var rp := _rim_plumes[i]
-			var ang := _rim_angles[i] + age * (0.24 if i % 2 == 0 else -0.20)
+		for i in _rim_plumes.instance_count:
+			var ang := TAU * i / _rim_plumes.instance_count + age * (0.24 if i % 2 == 0 else -0.20)
 			var vortex_phase := age * 2.35 + float(i) * 0.70
 			var radial := cap_w * (0.44 + 0.13 * sin(vortex_phase))
 			var ry := cap_y - cap_h * 0.10 + cos(vortex_phase) * cap_h * 0.22
-			rp.position = Vector3(cos(ang) * radial, ry, sin(ang) * radial)
-			rp.rotation = Vector3(vortex_phase * 0.45, -ang, 0.0)
+			var centre := Vector3(cos(ang) * radial, ry, sin(ang) * radial)
+			var turn := Basis.from_euler(Vector3(vortex_phase * 0.45, -ang, 0.0))
 			var rs := (0.58 + 0.74 * spread) * (0.90 + 0.14 * sin(vortex_phase * 1.2))
-			rp.scale = Vector3(rs * 1.18, rs * 0.95, rs * 1.18)
+			var size := Vector3(rs * 1.18, rs * 0.95, rs * 1.18)
+			_rim_plumes.set_instance_transform(i, Transform3D(turn.scaled_local(size), centre))

@@ -26,7 +26,8 @@ extends RefCounted
 const REACH := 2.2
 # Sounds made to be heard round the house carry further. A front-door knocker is heard from the back of
 # the house, as the doorbell is.
-const CARRY := {"doorbell_ding": 6.0, "doorbell_dong": 6.0, "laundry_done": 5.0, "door_knocker": 5.0}
+const CARRY := {"doorbell_ding": 6.0, "doorbell_dong": 6.0, "laundry_done": 5.0, "door_knocker": 5.0,
+		"fireball_surge": 5.0}
 
 # An Ogg up to this long, in seconds, is decoded to samples: every one but the running water, which
 # plays as a loop (looping) and starts once a stream.
