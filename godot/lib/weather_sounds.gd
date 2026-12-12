@@ -1,10 +1,24 @@
 # A wide outdoor bed goes through SoundWalls, as do the small, close
 # recordings of the places rain actually strikes. The latter stay in 3D.
+#
+# Starting a long Ogg part way in seeks through the file on the main thread: 2 to 3 ms a loop on a desktop,
+# which is most of a 72 Hz frame on the Quest. So each loop starts once, at a random point, one a frame while
+# the house warms its shaders behind black (_prime), and pauses straight away. After that no loop is stopped:
+# one that falls silent pauses once it has been quiet for QUIET_S, and goes on from where it was when it is
+# wanted again, which costs a few microseconds.
 extends Node
 
 const Cover := preload("res://lib/rain_cover.gd")
 const BEDS := ["rain_open", "rain_storm", "wind_leaves", "wind_winter", "suburb_day", "crickets"]
 const SURFACES := ["rain_glass", "rain_side", "rain_nylon", "rain_leaves", "rain_wood", "rain_gutter"]
+const QUICK := ["rain_nylon", "rain_open", "rain_storm"]   # cross the canopy's rim in a step: a quick fade
+const QUIET_S := 2.0   # seconds a loop stays silent before it pauses, so one that comes straight back never does
+# On and off distances (metres) for the close sounds: one starts inside the first and stops past the second, so
+# standing at the edge doesn't switch it on and off.
+const PANE := Vector2(4.9, 5.5)         # taps on the nearest window of each facing
+const GUTTER := Vector2(3.3, 3.8)       # a gutter's outlet
+const BOARDS := Vector2(4.9, 5.4)       # rain on the treehouse boards and leaves
+const UNDER_TREE := Vector2(3.9, 4.5)   # close enough that the boards and leaves take over from the open wind
 var players := {}
 var levels := {}   # target gains in linear amplitude
 var thunder := AudioStreamPlayer.new()
@@ -13,7 +27,11 @@ var _at_rim := false
 var _walls: SoundWalls
 var _cover: Cover
 var _windows := []
-var _fade: Array[String] = []
+var _fade: Array[String] = []              # loops moving toward their level, a step a frame
+var _hush: Array[String] = []              # loops silent, waiting QUIET_S to pause
+var _hush_left := PackedFloat32Array()     # the seconds each has left
+var _started := {}                         # loops given their random start (_start)
+var _near := {}                            # which of the distance checks are on (_within)
 var _bird := Timer.new()
 var _mode := ""
 var _season := ""
@@ -51,6 +69,53 @@ func setup(house: House, cover: Cover) -> void:
 	_walls.yard_changed.connect(_route)
 	_route(_walls.yard_bus)
 	set_process(false)
+	_prime()
+
+
+# Once, from setup: each loop started at its random point and paused, one a frame, while the house warms its
+# shaders behind black (House._warm_up). A 3D player only starts in the physics step after play(), so it
+# pauses once that step is done. A loop already wanted by then (_resume started it) is left playing.
+func _prime() -> void:
+	for cue: String in players:
+		await get_tree().process_frame
+		var p: Variant = players[cue]
+		if _started.has(cue) or p.stream == null:
+			continue
+		_start(cue)
+		if p is AudioStreamPlayer3D:
+			await get_tree().physics_frame
+			await get_tree().process_frame
+		if levels[cue] == 0.0 and cue not in _fade:
+			_pause(p)
+
+
+func _start(cue: String) -> void:
+	var p: Variant = players[cue]
+	_started[cue] = true
+	p.volume_db = -80.0
+	p.play(randf() * p.stream.get_length())   # the seek: once a loop, ever
+
+
+# Paused and out of processing: a paused 3D player still works out its panning every physics step, which
+# disabling it skips (measured on a desktop, about 3 us a step each paused, half that disabled). Disabling
+# a player pauses its stream too; the flag is set as well so that reads plainly.
+func _pause(p: Variant) -> void:
+	p.stream_paused = true
+	p.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+# A loop wanted again: no longer waiting to pause, and playing on from where it paused.
+func _resume(cue: String) -> void:
+	var i := _hush.find(cue)
+	if i >= 0:
+		_hush.remove_at(i)
+		_hush_left.remove_at(i)
+	var p: Variant = players[cue]
+	if not _started.has(cue):   # wanted before _prime came to it: a weather chosen in the first frames
+		_start(cue)
+	elif p.process_mode == Node.PROCESS_MODE_DISABLED:
+		p.process_mode = Node.PROCESS_MODE_INHERIT
+		p.stream_paused = false
 
 
 func _route(bus: StringName) -> void:
@@ -74,11 +139,13 @@ func roll(metres: float) -> void:
 	thunder.play()
 
 
+# A new weather or season. Every loop falls silent and pauses (none is stopped), then the new mix wakes the ones it needs.
 func change(mode: String, season: String, hour: float) -> void:
 	_mode = mode
 	_season = season
 	_wind = "wind_winter" if season == "winter" else "wind_leaves"
 	_day = hour >= 5.7 and hour < 18.3
+	_near.clear()
 	_bird.stop()
 	if mode not in ["rain", "storm"]:
 		canopy.stop()
@@ -140,9 +207,8 @@ func _level(cue: String, gain: float, point := Vector3.INF) -> void:
 	levels[cue] = gain
 	if p.stream == null:
 		return
-	if gain > 0.0 and not p.playing:
-		p.volume_db = -75.0
-		p.play(randf() * p.stream.get_length())
+	if gain > 0.0:
+		_resume(cue)
 	if cue not in _fade:
 		_fade.append(cue)
 	set_process(true)
@@ -156,16 +222,33 @@ func _process(dt: float) -> void:
 		var p: Variant = players[cue]
 		var target: float = levels[cue]
 		var gain := db_to_linear(p.volume_db)
-		var rate := 23.0 if cue in ["rain_nylon", "rain_open", "rain_storm"] else 4.6
+		var rate := 23.0 if cue in QUICK else 4.6
 		gain = lerpf(gain, target, 1.0 - exp(-rate * dt))
 		if absf(gain - target) < 0.001:
 			gain = target
 			_fade.remove_at(i)
 			if target == 0.0:
-				p.stop()
+				_hush.append(cue)
+				_hush_left.append(QUIET_S)
 		p.volume_db = linear_to_db(maxf(gain, 0.0001))
-	if _fade.is_empty():
+	for i in range(_hush.size() - 1, -1, -1):
+		_hush_left[i] -= dt
+		if _hush_left[i] <= 0.0:
+			_pause(players[_hush[i]])
+			_hush.remove_at(i)
+			_hush_left.remove_at(i)
+	if _fade.is_empty() and _hush.is_empty():
 		set_process(false)
+
+
+# Whether a distance check is on, given its on and off distances: on once closer than the first, off once
+# further than the second.
+func _within(check: String, distance: float, on_off: Vector2) -> bool:
+	var was: bool = _near.get(check, false)
+	var now := distance < (on_off.y if was else on_off.x)
+	if now != was:
+		_near[check] = now
+	return now
 
 
 # Follow the rim every frame. You can hold it over something else and
@@ -198,42 +281,43 @@ func nearby(eye: Vector3, wind: Vector2, gust: float, outlets: PackedVector3Arra
 	var leaves := tree.get_center() + Vector3(-1.46, -0.55, 0.33)
 	var roof := tree.get_center()
 	roof.y = tree.position.y
-	var near_tree := 1.0 - smoothstep(2.4, 5.4, eye.distance_to(roof)) if tree.has_volume() else 0.0
+	var to_tree := eye.distance_to(roof) if tree.has_volume() else INF
+	var near_tree := 1.0 - smoothstep(2.4, 5.4, to_tree) if _within("boards", to_tree, BOARDS) else 0.0
 	_level("rain_wood", near_tree * (0.69 + 0.18 * gust), roof)
 	_level("rain_leaves", near_tree * (0.58 + 0.35 * gust), leaves)
 	var outdoors := not _walls._ears.is_empty() and _walls.view._yards.has(_walls._ears[0])
-	_level(_wind, (1.0 - near_tree) * (0.045 + 0.34 * gust * gust) if near_tree < 0.35 else 0.0)
+	_level(_wind, 0.0 if _within("under tree", to_tree, UNDER_TREE) else (1.0 - near_tree) * (0.045 + 0.34 * gust * gust))
 	var nearest := Vector3.INF
-	var distance := 3.8
+	var distance := GUTTER.y
 	for point in outlets:
 		var d := point.distance_to(eye)
 		if d < distance:
 			nearest = point
 			distance = d
-	_level("rain_gutter", (1.0 - smoothstep(1.9, 3.8, distance)) * (0.36 + gust * 0.12) if outdoors else 0.0, nearest)
-	if outdoors:
-		_level("rain_glass", 0.0)
-		_level("rain_side", 0.0)
-	else:
-		_pane(eye, wind, gust, 2, "rain_glass")
-		_pane(eye, wind, gust, 0, "rain_side")
+	var gutter := _within("rain_gutter", distance if outdoors else INF, GUTTER)
+	_level("rain_gutter", (1.0 - smoothstep(1.9, 3.8, distance)) * (0.36 + gust * 0.12) if gutter else 0.0, nearest)
+	_pane(eye, wind, gust, 2, "rain_glass", outdoors)
+	_pane(eye, wind, gust, 0, "rain_side", outdoors)
 
 
-func _pane(eye: Vector3, wind: Vector2, gust: float, axis: int, cue: String) -> void:
+func _pane(eye: Vector3, wind: Vector2, gust: float, axis: int, cue: String, outdoors: bool) -> void:
 	var near := Vector3.INF
-	var distance := 5.5
+	var distance := INF   # outdoors: the yard's own rain covers the glass
 	var amount := 0.0
-	for w: Dictionary in _windows:
-		if w.axis != axis:
-			continue
-		var d := eye.distance_to(w.center)
-		if d >= distance:
-			continue
-		distance = d
-		near = w.center
-		# Impacts excite the pane itself. Hear it on the room side,
-		# while the surrounding rain still comes through the yard bus.
-		near[axis] -= w.out * 0.11
-		var into: float = -w.out * (wind.x if axis == 0 else wind.y)
-		amount = clampf(0.13 + 0.24 * gust + 0.29 * maxf(into, 0.0), 0.0, 1.0)
-	_level(cue, (0.046 + amount * 0.20) * (1.0 - smoothstep(3.3, 5.5, distance)), near)
+	if not outdoors:
+		distance = PANE.y
+		for w: Dictionary in _windows:
+			if w.axis != axis:
+				continue
+			var d := eye.distance_to(w.center)
+			if d >= distance:
+				continue
+			distance = d
+			near = w.center
+			# Impacts excite the pane itself. Hear it on the room side,
+			# while the surrounding rain still comes through the yard bus.
+			near[axis] -= w.out * 0.11
+			var into: float = -w.out * (wind.x if axis == 0 else wind.y)
+			amount = clampf(0.13 + 0.24 * gust + 0.29 * maxf(into, 0.0), 0.0, 1.0)
+	var heard := _within(cue, distance, PANE)
+	_level(cue, (0.046 + amount * 0.20) * (1.0 - smoothstep(3.3, 5.5, distance)) if heard else 0.0, near)

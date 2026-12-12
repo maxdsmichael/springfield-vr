@@ -145,7 +145,8 @@ The window skies and yard domes share a line of sight, a sun and a moon. The hou
 - `lib/precipitation.gd` draws one local batch of 1,780 drops, 2,700 in Storm or 980 flakes. Nearby glass gets moving beads. Flat paving picks up a sheen. Snow dusts both lawns. The house warms these materials before the walk.
 - `lib/weather_sounds.gd` sends the outdoors through the clearest yard bus. Opening a door changes what you hear. Where the yard overlaps a room, the room wins. Wind drives taps on each nearby pane. Try the kitchen sink and the corner of the rumpus room. The treehouse has rain on the boards above, leaves to one side and a few drips. Summer nights have crickets. Spring and summer days have birds. Autumn brings rustling leaves and winter a quieter wind.
 - `lib/umbrella_rain.gd` checks shelter at both ears. The outside rain reaches the exposed ear first. The soft drum stays at the centre of the rim. Individual drops land on the curved fabric and follow its tilt. Two reusable 3D players share eight recorded drops. Under an eave only the exposed panels make new taps.
-- Clear and Cloudy put the weather loops to sleep once the sound fades and the pipes empty. The audio server keeps playing the beds. A timer wakes the next bird. A change of daylight updates the mix.
+- Clear and Cloudy put the weather tick to sleep once the sound fades and the pipes empty. The audio server keeps playing the beds. A timer wakes the next bird. A change of daylight updates the mix.
+- Each weather loop starts once, at a random point, while the house warms up behind black. Starting a long recording part way in costs the Quest most of a frame. After that no loop is stopped. One that has been silent for two seconds pauses, and later plays on from where it was. A window's taps, a gutter and the treehouse each switch on a little nearer than they switch off, so standing at the edge doesn't flicker them.
 
 ### Where the rain goes
 
