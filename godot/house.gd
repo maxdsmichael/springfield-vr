@@ -1935,6 +1935,24 @@ func _paint(room: Node3D, tint: Color, sky_colour := Color("#8FC9F0"), yard_tint
 				_paint_one(surface, kind, tint, sky_colour, yard_tint, done)
 
 
+const WINDOW_GLOW := 1.1     # how much a lit room's glass glows from outside, for each step it is brighter than outdoors
+const WINDOW_MIRROR := 0.7   # how much the dark glass mirrors a lit room from inside, the same way
+const LAMP_WARMTH := Color(1.0, 0.86, 0.5)   # the glow's colour for a room in white light: lamplight, yellower than the room
+
+
+# How a window's glass looks in the light (shaders/window_glass.gdshader), worked out when its room is painted:
+# never per frame. By day, or with the room's lights off, nothing: the glass is clear both ways. Once the room
+# is lit brighter than outdoors (at dusk and at night), seen from outside its glass glows the warm colour of its
+# lamps, and seen from inside the dark glass mirrors the lit room faintly and dims the view out, as windows do
+# at night. Both grow with how much brighter the room is. Returns [glow, mirror]: a colour each, alpha how much.
+static func window_light(room_light: Color, outdoor: Color, wall: Color) -> Array[Color]:
+	var brighter := clampf(room_light.get_luminance() - outdoor.get_luminance(), 0.0, 1.0)
+	var top := maxf(maxf(room_light.r, room_light.g), maxf(room_light.b, 0.001))
+	var lamp := Color(room_light.r / top, room_light.g / top, room_light.b / top) * LAMP_WARMTH
+	var room := wall * room_light * 0.3   # the room's own colour, seen faintly in dark glass
+	return [Color(lamp.r, lamp.g, lamp.b, brighter * WINDOW_GLOW), Color(room.r, room.g, room.b, brighter * WINDOW_MIRROR)]
+
+
 const PAINT_SKY := 1    # what a mesh is, as bits: a window's sky panel takes the sky's colour,
 const PAINT_DOME := 2   # an outdoor room's sky dome its own colours times the yard's
 
@@ -1944,10 +1962,17 @@ func _paint_one(paint: Material, kind: int, tint: Color, sky_colour: Color, yard
 		return
 	done[paint] = kind
 	if paint is ShaderMaterial:
+		var sm := paint as ShaderMaterial
 		if (kind & PAINT_SKY) == 0:   # a shader of ours that takes the room's light (cloth)
-			var had: Variant = (paint as ShaderMaterial).get_shader_parameter("tint")
+			var had: Variant = sm.get_shader_parameter("tint")
 			if had != null and had != tint:
-				(paint as ShaderMaterial).set_shader_parameter("tint", tint)
+				sm.set_shader_parameter("tint", tint)
+		if sm.shader == window_glass_shader:   # a window's glass: the light on both sides of it
+			var wall: Variant = sm.get_shader_parameter("wall_col")
+			var light_on := window_light(tint, yard_tint, wall if wall is Color else Color.WHITE)
+			sm.set_shader_parameter("outdoor", yard_tint)
+			sm.set_shader_parameter("glow", light_on[0])
+			sm.set_shader_parameter("mirror", light_on[1])
 		return
 	if not paint is BaseMaterial3D:
 		return
