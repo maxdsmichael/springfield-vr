@@ -2,15 +2,17 @@
 #
 # - Operable one-handed while held: squeeze the analog index trigger OR press the top thumb button (A/X/B)
 #   to squash the yellow plastic bottle, play `fluid_squirt` + resonant 142 Hz TruTouch jet haptics, and
-#   shoot a crystal-clear, continuous parabolic liquid stream (`no_ink = true`, glossy Fresnel-rimmed liquid
-#   shader with travelling refraction highlights + glistening droplets & splash ring) out of the nozzle.
+#   shoot a thin, clear, continuous parabolic stream (`no_ink = true`, glossy Fresnel-rimmed liquid shader
+#   with travelling highlights, a few fine drops breaking off it and a small splash) out of the nozzle.
 # - Live vertical fluid-level sight gauge on the bottle's +X flank drains visibly from full to empty.
 # - When empty (`fluid_left <= 0`), squeezing squashes the hollow plastic walls deeper and plays `fluid_empty`
 #   (authentic hollow HDPE crinkle/buckle + dry air puff through the tiny nozzle) with a light air puff.
-# - Stream or droplets landing in/over the hollow kettle `barbecue` bowl (or living-room `fireplace`) soak
-#   the coals (`add_lighter_fluid(litres)`): a light squirt lights a normal barbecue fire, while soaking the
-#   coals (`>= 0.18 L`) primes Homer's iconic towering mushroom-cloud fireball!
-# - Squirting directly onto an ALREADY lit fire flares an immediate orange whoosh puff!
+# - The stream landing in a fire's bed (`Fire.BED`: the kettle `barbecue`'s coals, the living-room
+#   `fireplace`'s logs) soaks it (`add_lighter_fluid(litres)`): a light squirt lights a normal barbecue fire,
+#   while soaking the coals (`>= 0.18 L`) primes Homer's iconic towering mushroom-cloud fireball!
+# - Squirting onto an ALREADY lit fire flares it at once with an orange whoosh puff.
+# - Sprayed through a flame, a lit fire's bed or a burning trail, the stream catches from there on, and what
+#   it lands on burns. Anywhere else it lays a wet line (`FluidTrail`) on floors, walls and logs alike.
 # - Holds 0.50 L per bottle (Tidy refills).
 extends Node3D
 
@@ -20,11 +22,13 @@ const JET_SPEED_MIN := 1.85     # m/s
 const JET_SPEED_MAX := 4.10     # m/s
 const STREAM_STEPS := 16
 const STREAM_SIDES := 8
+const MAX_DROPS := 40           # drops in flight at once: one every 0.034 s, gone when they land
 
 const FLUID_STREAM_SHADER := """
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
 uniform float sputter : hint_range(0.0, 1.0) = 0.0;
+uniform float lit_from = 2.0;   // how far along the stream (UV.y) it is alight; past 1, not at all
 
 void fragment() {
 	float ndv = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
@@ -41,16 +45,21 @@ void fragment() {
 		}
 	}
 
-	vec3 liquid_body = vec3(0.84, 0.94, 1.0);
-	vec3 liquid_gleam = vec3(1.0, 0.98, 0.86);
+	vec3 liquid_body = vec3(0.97, 0.95, 0.84);   // clear with a faint straw tint: fuel, not water
+	vec3 liquid_gleam = vec3(1.0, 1.0, 0.94);
 	vec3 ink_rim = vec3(0.14, 0.21, 0.28);
 	vec3 col = mix(liquid_body, liquid_gleam, highlight);
 	col = mix(col, ink_rim, rim * 0.85);
 
 	float tip_fade = 1.0 - smoothstep(0.82, 1.0, UV.y);
 	float alpha = clamp((0.46 + 0.34 * highlight + 0.40 * rim) * tip_fade, 0.0, 0.92);
+
+	// Alight from where it caught to where it lands: the trail's flame colours, licking along it.
+	float burn = smoothstep(lit_from, lit_from + 0.06, UV.y);
+	float lick = 0.5 + 0.5 * sin(UV.y * 40.0 - TIME * 22.0 + UV.x * 6.28318);
+	col = mix(col, mix(vec3(1.0, 0.455, 0.078), vec3(1.0, 0.91, 0.306), lick), burn);
 	ALBEDO = col;
-	ALPHA = alpha;
+	ALPHA = mix(alpha, 0.95, burn);
 }
 """
 
@@ -87,9 +96,17 @@ var _gauge_base_y := 0.026
 var _gauge_span_y := 0.097
 var _gauge_x := 0.0402
 
-var _droplets: Array[Dictionary] = []   # {mesh, pos, vel, litres, age}
+var stream_alight := false     # the stream is on fire: it passed a flame, a lit fire's bed or a burning trail
+
+var _droplets: Array[Dictionary] = []   # {pos, vel, age}: only for the look; the stream carries the fluid
 var _splashes: Array[Dictionary] = []   # {mesh, mat, age, life}
 var _drop_mesh: SphereMesh
+var _drop_mm: MultiMesh        # every drop in flight, in one draw
+var _catch_cd := 0.0
+var _feed_target: Node         # the fire the stream lands in (_feed)
+var _feed_litres := 0.0        # poured into it since it was last handed over
+var _feed_alight := false      # and some of that was burning
+var _feed_cd := 0.0
 var _splash_mesh: PlaneMesh
 var _splash_base_mat: StandardMaterial3D
 var _fire_targets := []        # the house's behaviours that take lighter fluid (_nearest_fire_target)
@@ -130,18 +147,31 @@ func setup(p: Node3D, main: Node) -> void:
 	add_child(_stream_mi)
 
 	_drop_mesh = SphereMesh.new()
-	_drop_mesh.radius = 0.0052
-	_drop_mesh.height = 0.016
-	_drop_mesh.radial_segments = 8
-	_drop_mesh.rings = 4
+	_drop_mesh.radius = 0.0018
+	_drop_mesh.height = 0.0056
+	_drop_mesh.radial_segments = 6
+	_drop_mesh.rings = 3
+	_drop_mm = MultiMesh.new()
+	_drop_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_drop_mm.mesh = _drop_mesh
+	_drop_mm.instance_count = MAX_DROPS
+	_drop_mm.visible_instance_count = 0
+	var drops := MultiMeshInstance3D.new()
+	drops.name = "FluidDrops"
+	drops.set_meta("no_ink", true)
+	drops.multimesh = _drop_mm
+	drops.material_override = _stream_mat
+	drops.top_level = true   # at the world's origin: each drop's place is in the world
+	drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(drops)
 
 	_splash_mesh = PlaneMesh.new()
-	_splash_mesh.size = Vector2(0.085, 0.085)
+	_splash_mesh.size = Vector2(0.03, 0.03)
 	_splash_base_mat = StandardMaterial3D.new()
 	_splash_base_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_splash_base_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_splash_base_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_splash_base_mat.albedo_color = Color(0.86, 0.95, 1.0, 0.62)
+	_splash_base_mat.albedo_color = Color(0.98, 0.95, 0.84, 0.5)
 
 	_build_fluid_gauge()
 	_update_fluid_gauge()
@@ -271,6 +301,7 @@ func _on_released(_hand: XRController3D) -> void:
 	_thumb_latched_on_take = false
 	_empty_armed = true
 	_hide_stream()
+	_flush_feed()
 	if _droplets.is_empty() and _splashes.is_empty():
 		set_physics_process(false)
 
@@ -286,6 +317,7 @@ func _stop_squirt_audio(trim_short_onset: bool) -> void:
 
 
 func _hide_stream() -> void:
+	stream_alight = false
 	if _stream_mi != null and _stream_mi.visible:
 		_stream_mesh.clear_surfaces()
 		_stream_mi.visible = false
@@ -317,7 +349,7 @@ func _nearest_fire_target(at: Vector3, radius := 0.52) -> Node:
 	if app == null or not ("house" in app) or app.house == null:
 		return null
 	# The few that take lighter fluid, picked from all the house's behaviours once: this is asked at every
-	# step of the stream and for every drop in flight, each tick the bottle pours.
+	# step of the stream, each tick the bottle pours.
 	if _fire_targets_of != app.house.behaviours.size():
 		_fire_targets_of = app.house.behaviours.size()
 		_fire_targets = app.house.behaviours.filter(func(b: Node) -> bool: return b.has_method("add_lighter_fluid"))
@@ -349,6 +381,8 @@ func _physics_process(dt: float) -> void:
 	_empty_cd = maxf(0.0, _empty_cd - dt)
 	_sputter_cd = maxf(0.0, _sputter_cd - dt)
 	_flare_cd = maxf(0.0, _flare_cd - dt)
+	_catch_cd = maxf(0.0, _catch_cd - dt)
+	_feed_cd = maxf(0.0, _feed_cd - dt)
 
 	if squeeze > 0.10 and not is_empty:
 		if not _wet_squeezing:
@@ -389,12 +423,12 @@ func _physics_process(dt: float) -> void:
 				_haptic_cd = 0.036
 				Haptics.pulse(hand, 0.22 + 0.28 * squeeze, 0.032, 142.0)
 
-		_update_continuous_stream(squeeze, sputter, dt)
+		_update_continuous_stream(squeeze, sputter, dt, pour)
 
 		_drop_cd -= dt
 		if _drop_cd <= 0.0:
 			_drop_cd = 0.034
-			_spawn_droplet(squeeze, FLOW_RATE * squeeze * 0.034)
+			_spawn_droplet(squeeze)
 	else:
 		if _wet_squeezing:
 			var peak_sq := _peak_wet_squeeze
@@ -411,6 +445,7 @@ func _physics_process(dt: float) -> void:
 			_empty_cd = minf(_empty_cd, 0.05)
 
 		_hide_stream()
+		_flush_feed()
 		if is_empty and squeeze > 0.20 and _empty_armed and _empty_cd <= 0.0:
 			_empty_armed = false
 			_empty_cd = 0.12
@@ -429,7 +464,9 @@ func _physics_process(dt: float) -> void:
 		set_physics_process(false)
 
 
-func _update_continuous_stream(squeeze: float, sputter: float, dt: float) -> void:
+# Where the stream goes this tick, what it lands on, and whether it burns. `litres` is what it pours this
+# tick: all of it goes where it lands, into a fire's bed or onto the trail.
+func _update_continuous_stream(squeeze: float, sputter: float, dt: float, litres: float) -> void:
 	if _stream_mi == null or _stream_mesh == null:
 		return
 	var dir := spout_dir()
@@ -441,7 +478,7 @@ func _update_continuous_stream(squeeze: float, sputter: float, dt: float) -> voi
 	var prev := start
 	var hit_point := Vector3.INF
 	var hit_normal := Vector3.UP
-	var hit_fire_target := false
+	var into_fire: Node = null   # the fire whose logs or coals it lands in
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state if get_world_3d() != null else null
 	var excl: Array[RID] = []
 	if carried != null and carried.body != null:
@@ -450,14 +487,6 @@ func _update_continuous_stream(squeeze: float, sputter: float, dt: float) -> voi
 	for k in range(1, STREAM_STEPS + 1):
 		var t := float(k) * step_t
 		var nxt := start + v0 * t + Vector3(0.0, -4.9 * t * t, 0.0)
-		var fire_t := _nearest_fire_target(nxt, 0.36)
-		if fire_t != null:
-			var c_pt: Vector3 = fire_t.coals_world() if fire_t.has_method("coals_world") else (fire_t as Node3D).global_position
-			if nxt.y <= c_pt.y + 0.035:
-				pts.append(nxt)
-				hit_point = nxt
-				hit_fire_target = true
-				break
 		if space != null:
 			var q := PhysicsRayQueryParameters3D.create(prev, nxt, Layers.WORLD | Layers.HAND_WORLD | Layers.DOORS | Layers.HINGED)
 			q.exclude = excl
@@ -467,31 +496,90 @@ func _update_continuous_stream(squeeze: float, sputter: float, dt: float) -> voi
 				pts.append(hp)
 				hit_point = hp
 				hit_normal = hit.normal
+				into_fire = _fire_bed_at(hp)   # on its logs: since they were made solid, the stream stops on them
 				break
 		pts.append(nxt)
+		into_fire = _fire_bed_at(nxt)
+		if into_fire != null:   # in among its coals, between the shapes a ray stops on
+			hit_point = nxt
+			break
 		prev = nxt
 
 	if pts.size() < 2:
 		_hide_stream()
 		return
 
+	# Alight from the first point that passes a flame, a lit fire's bed or a burning trail: on from there it
+	# burns, and so does what it lands on. Once alight it stays so a little further out (hysteresis), so a
+	# stream grazing a flame doesn't flicker.
+	var tree := get_tree()
+	var was_alight := stream_alight
+	var lit_from := -1
+	for i in pts.size():
+		if Fire.burning_at(tree, pts[i], 0.13 if was_alight else 0.09):
+			lit_from = i
+			break
+	stream_alight = lit_from >= 0
+	var lit_v := float(lit_from) / float(pts.size() - 1) if stream_alight else 2.0
+
 	_stream_mat.set_shader_parameter("sputter", sputter)
-	_build_stream_tube(pts, squeeze)
+	_stream_mat.set_shader_parameter("lit_from", lit_v)
+	_build_stream_tube(pts, squeeze, lit_v)
 	_stream_mi.global_transform = Transform3D.IDENTITY
 	_stream_mi.visible = true
 
+	if stream_alight:
+		if not was_alight and _catch_cd <= 0.0:
+			_catch_cd = 0.3
+			Sounds.play("fluid_ignite", pts[lit_from], -4.5, randf_range(1.04, 1.18))
+		if _flare_cd <= 0.0:
+			_flare_cd = 0.07
+			Fire.spawn_puff(self, pts[randi_range(lit_from, pts.size() - 1)], Color(1.0, 0.56, 0.12), 0.03, 0.55, 0.3, false)
+
 	if hit_point != Vector3.INF:
-		if not hit_fire_target and hit_normal.y > 0.65 and not Fire.on_water(get_tree(), hit_point):
+		if into_fire != null:
+			_feed(into_fire, litres, stream_alight)
+		elif hit_normal.y > -0.3 and not Fire.on_water(tree, hit_point):   # floors, walls, logs; not the underside of things
 			var trail := FluidTrail.for_house(app.house if app and "house" in app else null, app)
 			if trail != null:
-				trail.deposit(hit_point, hit_normal, FLOW_RATE * squeeze * dt)
+				trail.deposit(hit_point, hit_normal, litres, stream_alight)
 		_splash_cd -= dt
 		if _splash_cd <= 0.0:
 			_splash_cd = 0.065
 			_spawn_splash(hit_point)
 
 
-func _build_stream_tube(pts: Array[Vector3], squeeze: float) -> void:
+# The fire whose bed (Fire.BED: its logs, its coals) `at` is in, if any.
+func _fire_bed_at(at: Vector3) -> Node:
+	var fire := _nearest_fire_target(at, 0.4)
+	if fire != null and fire.has_method("coals_world") and Fire.in_bed(fire.coals_world(), at):
+		return fire
+	return null
+
+
+# Fluid landing in a fire's bed soaks it, or flares it if it is lit; burning fluid lights it. What lands
+# each tick is handed over a few times a second, not every tick: each flare is a whoosh and a puff.
+func _feed(fire: Node, litres: float, alight: bool) -> void:
+	if fire != _feed_target:
+		_flush_feed()
+		_feed_target = fire
+	_feed_litres += litres
+	_feed_alight = _feed_alight or alight
+	if _feed_cd <= 0.0:
+		_flush_feed()
+
+
+func _flush_feed() -> void:
+	if _feed_litres > 0.0 and is_instance_valid(_feed_target):
+		_feed_target.add_lighter_fluid(_feed_litres)
+		if _feed_alight and not bool(_feed_target.get("lit")) and _feed_target.has_method("ignite"):
+			_feed_target.ignite()
+		_feed_cd = 0.12
+	_feed_litres = 0.0
+	_feed_alight = false
+
+
+func _build_stream_tube(pts: Array[Vector3], squeeze: float, lit_v: float) -> void:
 	_stream_mesh.clear_surfaces()
 	var n := pts.size()
 	var rings: Array = []
@@ -516,7 +604,9 @@ func _build_stream_tube(pts: Array[Vector3], squeeze: float) -> void:
 		up_prev = side
 		var bino := tang.cross(side).normalized()
 		var v_frac := float(i) / float(maxi(n - 1, 1))
-		var r := lerpf(0.0024, 0.0056 + 0.0016 * squeeze, smoothstep(0.0, 0.55, v_frac)) * (1.0 - 0.30 * smoothstep(0.75, 1.0, v_frac))
+		# A few millimetres across, as from a squeeze bottle's nozzle; where it burns, the flame round it is fatter.
+		var r := lerpf(0.0016, 0.0022 + 0.0008 * squeeze, smoothstep(0.0, 0.55, v_frac)) * (1.0 - 0.30 * smoothstep(0.75, 1.0, v_frac))
+		r *= 1.0 + 1.6 * smoothstep(lit_v, lit_v + 0.1, v_frac)
 		var ring_p: Array[Vector3] = []
 		var ring_n: Array[Vector3] = []
 		for s in range(STREAM_SIDES + 1):
@@ -585,29 +675,21 @@ func _step_splashes(dt: float) -> void:
 		i -= 1
 
 
-func _spawn_droplet(squeeze: float, litres: float) -> void:
+func _spawn_droplet(squeeze: float) -> void:
+	if _droplets.size() >= MAX_DROPS:
+		return
 	var dir := spout_dir()
 	var speed := lerpf(JET_SPEED_MIN, JET_SPEED_MAX, squeeze)
 	var jitter := Vector3(randf_range(-0.05, 0.05), randf_range(-0.035, 0.035), randf_range(-0.05, 0.05))
-	var mi := MeshInstance3D.new()
-	mi.set_meta("no_ink", true)
-	mi.mesh = _drop_mesh
-	mi.material_override = _stream_mat
-	mi.top_level = true
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
-	var start := spout_world() + dir * 0.012
-	mi.global_position = start
-	_droplets.append({
-		"mesh": mi,
-		"pos": start,
-		"vel": dir * speed + jitter,
-		"litres": litres,
-		"age": 0.0,
-	})
+	_droplets.append({"pos": spout_world() + dir * 0.012, "vel": dir * speed + jitter, "age": 0.0})
 
 
+# The fine drops that break off the stream, only for the look: they fly until they land, then go.
 func _step_droplets(dt: float) -> void:
+	if _droplets.is_empty():
+		if _drop_mm.visible_instance_count > 0:
+			_drop_mm.visible_instance_count = 0
+		return
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state if get_world_3d() != null else null
 	var excl: Array[RID] = []
 	if carried != null and carried.body != null:
@@ -621,40 +703,23 @@ func _step_droplets(dt: float) -> void:
 		var next_pos: Vector3 = prev_pos + vel * dt
 		d.vel = vel
 		d.pos = next_pos
-		var mi: MeshInstance3D = d.mesh
-		if is_instance_valid(mi):
-			mi.global_position = next_pos
-			if vel.length() > 0.2:
-				var up := vel.normalized()
-				var side := up.cross(Vector3.RIGHT if absf(up.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD).normalized()
-				mi.global_basis = Basis(side, up * 1.65, side.cross(up).normalized())
-
-		var hit_target := _nearest_fire_target(next_pos, 0.46)
-		var hit_flame := Fire.any_flame_near(get_tree(), next_pos, 0.14)
-		var landed_world := false
+		var landed := false
 		if space != null and next_pos.distance_squared_to(prev_pos) > 1e-6:
 			var q := PhysicsRayQueryParameters3D.create(prev_pos, next_pos, Layers.WORLD | Layers.HAND_WORLD)
 			q.exclude = excl
-			landed_world = not space.intersect_ray(q).is_empty()
-		if hit_target != null:
-			hit_target.add_lighter_fluid(float(d.litres))
-			_retire_droplet(i)
-		elif hit_flame:
-			if _flare_cd <= 0.0:
-				_flare_cd = 0.14
-				Sounds.play("fluid_ignite", next_pos, -4.5, randf_range(1.04, 1.18))
-			Fire.spawn_puff(self, next_pos, Color(1.0, 0.56, 0.12), 0.075, 0.65, 0.42, true)
-			_retire_droplet(i)
-		elif landed_world or float(d.age) > 1.35:
-			_retire_droplet(i)
+			landed = not space.intersect_ray(q).is_empty()
+		if landed or float(d.age) > 1.35:
+			_droplets.remove_at(i)
 		i -= 1
-
-
-func _retire_droplet(idx: int) -> void:
-	var mi: MeshInstance3D = _droplets[idx].mesh
-	if is_instance_valid(mi):
-		mi.queue_free()
-	_droplets.remove_at(idx)
+	_drop_mm.visible_instance_count = _droplets.size()
+	for k in _droplets.size():
+		var vel: Vector3 = _droplets[k].vel
+		var b := Basis.IDENTITY
+		if vel.length() > 0.2:   # drawn a little long along its flight
+			var up := vel.normalized()
+			var side := up.cross(Vector3.RIGHT if absf(up.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD).normalized()
+			b = Basis(side, up * 1.65, side.cross(up).normalized())
+		_drop_mm.set_instance_transform(k, Transform3D(b, _droplets[k].pos))
 
 
 func tidy() -> void:
@@ -666,10 +731,9 @@ func tidy() -> void:
 	_hide_stream()
 	if prop != null:
 		prop.scale = _rest_scale
-	for d in _droplets:
-		if is_instance_valid(d.mesh):
-			(d.mesh as Node).queue_free()
 	_droplets.clear()
+	_drop_mm.visible_instance_count = 0
+	_feed_litres = 0.0
 	for sp in _splashes:
 		if is_instance_valid(sp.mesh):
 			(sp.mesh as Node).queue_free()
