@@ -49,6 +49,12 @@ python tools/media.py starts
 
 It prints each episode's opening, couch gag and show start, and keeps them in `out/episodes/starts.json`.
 
+Each episode also gets a glow track (`S03E02.glow`, a few tens of kB): the picture's average colour, twelve times a second. At night the TV's light on the room follows it: it jumps at a cut, goes blue-white on a bright shot and dims on a dark one. Episodes without one light the room a steady blue. To add tracks for episodes already on the headset, made from your own files (add `--pc` for a PC install):
+
+```bash
+python tools/media.py glow
+```
+
 ## 4. Naming Custom `.ogv` Files Yourself
 
 If you drop `.ogv` files directly into the `episodes/` folder, name them `S<season>E<episode> <Optional Title>.ogv`:

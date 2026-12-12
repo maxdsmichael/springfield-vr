@@ -2,7 +2,10 @@
 import json
 import random
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -73,6 +76,26 @@ class Openings(unittest.TestCase):
         # Credits a minute or more in may follow a cold open: without its opening, that episode starts at 0.
         with mock.patch.object(media, 'fingerprint', return_value=noise(1000) + credits + noise(1400)):
             self.assertIsNone(media.episode_starts(Path('cold-open.mkv'), [known]))
+
+
+@unittest.skipUnless(shutil.which('ffmpeg'), 'needs ffmpeg')
+class GlowTrack(unittest.TestCase):
+    """media.glow_track: the picture's average colour, GLOW_RATE times a second, for the TV's light on the room."""
+
+    def test_a_cut_from_black_to_white_shows_in_the_track(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = Path(tmp) / 'S01E01.ogv'
+            subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=black:s=64x48:r=24:d=0.5',
+                            '-f', 'lavfi', '-i', 'color=white:s=64x48:r=24:d=0.5',
+                            '-filter_complex', 'concat=n=2:v=1:a=0', '-c:v', 'libtheora', str(video)], check=True)
+            track = media.glow_track(video, video.with_suffix('.glow')).read_bytes()
+        self.assertEqual(len(track), 3 * media.GLOW_RATE, 'one RGB triple per sample, one second')
+        samples = [track[i:i + 3] for i in range(0, len(track), 3)]
+        half = media.GLOW_RATE // 2
+        self.assertTrue(all(max(s) < 30 for s in samples[:half - 1]), samples)
+        self.assertTrue(all(min(s) > 220 for s in samples[half + 1:]), samples)
+        tv_rate = re.search(r'const GLOW_RATE := (\d+)', TV_SCRIPT)
+        self.assertEqual(int(tv_rate.group(1)) if tv_rate else None, media.GLOW_RATE, 'tv.gd reads tracks at the same rate')
 
 
 if __name__ == '__main__':

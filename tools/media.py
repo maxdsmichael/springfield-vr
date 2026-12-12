@@ -11,7 +11,11 @@
 Folders come from local.json (tools/setup.py). Episodes are converted to the only video format Godot
 plays, Ogg Theora (320x240 mono, ~45 MB per episode), cached in out/episodes. Needs ffmpeg on PATH.
 Each one's opening is found too (where it starts, the couch gag, where the show starts), so the TV can
-start it as the settings ask; out/episodes/starts.json goes with them:
+start it as the settings ask; out/episodes/starts.json goes with them. So does a glow track for each
+(S03E02.glow): the picture's average colour, GLOW_RATE times a second, which the TV's light on the room
+follows at night:
+
+    python tools/media.py glow [S03E02 ...] [--pc]           glow tracks for the episodes already on the headset (or PC)
 
     python tools/media.py starts [S03E02 ...]                find and log every episode's opening
     python tools/media.py opening <name> S03E09 71.99 78.58 [66.23]
@@ -109,6 +113,57 @@ def convert(item: tuple[str, Path]) -> Path:
     return converted
 
 
+GLOW_RATE = 12   # glow track samples a second: must match GLOW_RATE in godot/behaviours/tv.gd
+
+
+def glow_track(video: Path, track: Path) -> Path:
+    """Writes the video's glow track: one RGB byte triple per 1/GLOW_RATE s, each a frame's average colour.
+    The video is the converted episode or its source: the same crop as convert() makes them match."""
+    if not track.exists() or track.stat().st_mtime < video.stat().st_mtime:
+        partial = track.with_suffix('.part.glow')
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(video), '-map', '0:v:0',
+                        '-vf', rf'crop=min(iw\,ih*4/3):ih,fps={GLOW_RATE},scale=1:1:flags=area',
+                        '-f', 'rawvideo', '-pix_fmt', 'rgb24', str(partial)], check=True, stdin=subprocess.DEVNULL)
+        partial.replace(track)
+    return track
+
+
+def install(files: list[Path], to_pc: bool) -> None:
+    """Copies episode files (videos, glow tracks, starts.json) to the headset, or to the PC's user folder."""
+    if to_pc:
+        dest = pc_userdata_dir() / 'episodes'
+        dest.mkdir(parents=True, exist_ok=True)
+        for f in files:
+            shutil.copy2(f, dest / f.name)
+        print(f'on PC ({dest}):', ' '.join(f.name for f in files))
+        return
+    run_adb('shell', 'mkdir', '-p', QUEST + '/episodes')
+    for f in files:
+        run_adb('push', '--sync', str(f), f'{QUEST}/episodes/{f.name}')
+    print('on the headset:', ' '.join(f.name for f in files))
+
+
+def glow_command(args: list[str]) -> None:
+    """Glow tracks for these episodes, or every one already on the headset (or PC), made from your own files."""
+    to_pc, args = pop_flag(args, '--pc')
+    if args:
+        wanted = [a.upper() for a in args]
+    elif to_pc:
+        wanted = [f.stem.upper() for f in (pc_userdata_dir() / 'episodes').glob('*.ogv')]
+    else:
+        wanted = [Path(n.strip()).stem.upper() for n in run_adb('shell', 'ls', QUEST + '/episodes').split() if n.strip().endswith('.ogv')]
+    found = episode_files()
+    wanted = [c for c in wanted if EPISODE_CODE.fullmatch(c)]
+    missing = [c for c in wanted if c not in found]
+    if missing:
+        sys.exit(f'not in your episodes folder: {", ".join(missing)}')
+    if not wanted:
+        sys.exit('No episodes to make glow tracks for: put some on with "python tools/media.py episodes ..." first.')
+    (OUT / 'episodes').mkdir(parents=True, exist_ok=True)
+    with ThreadPoolExecutor(6) as pool:
+        install(list(pool.map(lambda c: glow_track(found[c], OUT / 'episodes' / f'{c}.glow'), sorted(wanted))), to_pc)
+
+
 def episode_files(explicit_dir: str = '') -> dict[str, Path]:
     ep_dir = Path(explicit_dir) if explicit_dir else folder('episodes')
     if not ep_dir.is_dir():
@@ -143,18 +198,9 @@ def episodes(args: list[str]) -> None:
     (OUT / 'episodes').mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(6) as pool:
         files = list(pool.map(convert, [(c, found[c]) for c in sorted(wanted)]))
+        files += list(pool.map(lambda f: glow_track(f, f.with_suffix('.glow')), files))
     files.append(write_starts({c: found[c] for c in wanted}))
-    if to_pc:
-        dest = pc_userdata_dir() / 'episodes'
-        dest.mkdir(parents=True, exist_ok=True)
-        for f in files:
-            shutil.copy2(f, dest / f.name)
-        print(f'on PC ({dest}):', ' '.join(f.stem for f in files))
-        return
-    run_adb('shell', 'mkdir', '-p', QUEST + '/episodes')
-    for f in files:
-        run_adb('push', '--sync', str(f), f'{QUEST}/episodes/{f.name}')
-    print('on the headset:', ' '.join(f.stem for f in files))
+    install(files, to_pc)
 
 
 # ---------- where each episode's opening is ----------
@@ -671,7 +717,7 @@ def clips(args: list[str]) -> None:
 
 if __name__ == '__main__':
     commands = {'episodes': episodes, 'pictures': pictures, 'music': music, 'vhs': vhs, 'cue': cue, 'clips': clips, 'verify': verify,
-                'starts': starts_command, 'opening': opening_command}
+                'starts': starts_command, 'opening': opening_command, 'glow': glow_command}
     if len(sys.argv) < 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     commands[sys.argv[1]](sys.argv[2:])
