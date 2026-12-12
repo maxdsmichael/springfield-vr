@@ -5,6 +5,7 @@ extends RefCounted
 
 func run(t: Node) -> void:
 	await _counter_spill(t)
+	await _phone_to_ear(t)
 	var heard: Array[String] = []
 	var take_re := RegEx.create_from_string("_(?:take)?\\d+$")
 	var listen := func(node: Node):
@@ -935,3 +936,138 @@ func _counter_spill(t: Node) -> void:
 	t.check("a growing spill finds the shelf lip and runs off it", puddle.has_cliff and absf(puddle.nearest_cliff_m - 0.20) < 0.015 and puddle._waterfall != null and puddle._waterfall.flow > 0.0)
 	puddle.queue_free()
 	shelf.queue_free()
+
+
+# Take the wall phone's handset off its hook and lift it to your ear, standing, turning it as a wrist
+# does, then hang it back up. Four ways: from in front of the phone, the hand round its middle and then
+# low on it by the mouthpiece (where a hand coming up from your side takes it), turning it on the way up;
+# and from a step toward the arch, the right hand high on it by the earpiece, turning it as it leaves
+# the hook, and the left hand to the left ear. Every physics step, all the way up and back, it stays
+# within 1 cm and 3 degrees of where the hand holds it, moves under 3 cm, and touches nothing. Put back
+# on its hook, it seats there and the phone hangs up.
+# Two things made it snag. Its hull lies 6 cm deep in the phone's own shape, which in a hand it passes
+# through (phone.gd, _through_phone). And it hangs on the fridge side of the phone: turned as it leaves
+# the hook, its far end swings toward the fridge, which stood 5 cm from it. So the phone sits toward
+# the arch (spec).
+func _phone_to_ear(t: Node) -> void:
+	var handset: Carried = t._holdable("Loose moving phone handset", "kitchen")
+	var phone: Node = t._behaviour("phone", "kitchen")
+	t.check("the kitchen's wall phone and its handset are there", handset != null and phone != null)
+	if handset == null or phone == null:
+		return
+	var hook := handset.body.to_global(handset.box.get_center())
+	var up := handset.body.global_basis.y.normalized()   # it hangs upright, earpiece at the top
+	# The phone hangs on the east wall: out into the room is west, and the arch is south of it (+z).
+	var head_in_front := hook + Vector3.LEFT * 0.45 + Vector3(0, 1.6 - hook.y, 0)
+	var head_by_arch := hook + Vector3.LEFT * 0.40 + Vector3.BACK * 0.30 + Vector3(0, 1.6 - hook.y, 0)
+	var to_phone := Vector3(hook.x - head_by_arch.x, 0, hook.z - head_by_arch.z).normalized()
+	await _lift_handset(t, handset, phone, t.right, hook, head_in_front, Vector3.RIGHT, 0.0, "standing in front of the phone, the right hand round its middle")
+	await _lift_handset(t, handset, phone, t.right, hook - up * 0.08, head_in_front, Vector3.RIGHT, 0.0, "standing in front of the phone, the right hand low on it")
+	await _lift_handset(t, handset, phone, t.right, hook + up * 0.08, head_by_arch, to_phone, 0.12, "a step toward the arch, the right hand high on it, turning it as it leaves the hook")
+	await _lift_handset(t, handset, phone, t.left, hook, head_by_arch, to_phone, 0.0, "a step toward the arch, the left hand to the left ear")
+	await t._go(t.left, Vector3(6.0, 1.4, -2.0), 15)
+	await t._go(t.right, Vector3(6.0, 1.4, -1.6), 15)
+
+
+# The hand takes the handset at `grab`, brings it up and over to the ear on the side of that hand, at
+# 0.8 m a second, turning it on the way, and brings it back to the hook and lets go. `facing` is the
+# way you face. `turn_within`: the wrist has turned all the way once the hand has gone this far, in
+# metres; 0 turns it evenly all the way to the ear. Held to your ear, the handset's middle is a little
+# in front of the ear and lower, its earpiece tipped back to the ear and its mouthpiece forward to your
+# mouth, its face to your cheek.
+func _lift_handset(t: Node, handset: Carried, phone: Node, hand: XRController3D, grab: Vector3, head: Vector3, facing: Vector3, turn_within: float, how: String) -> void:
+	var b := handset.body
+	var hook := b.to_global(handset.box.get_center())
+	var right := facing.cross(Vector3.UP).normalized()
+	var ear := head + (right if hand == t.right else -right) * 0.08
+	var at_ear := ear + facing * 0.07 + Vector3(0, -0.04, 0)
+	hand.global_basis = Basis.IDENTITY
+	await t._go(hand, grab + Vector3.LEFT * 0.25, 20)
+	await t._go(hand, grab)
+	await t._grip(hand, true)
+	t.check("%s, the hand takes the handset and the phone picks up" % how, handset.holder == hand and phone.off_hook)
+	if handset.holder != hand:
+		await t._grip(hand, false)
+		return
+	var hold := hand.global_transform.affine_inverse() * b.global_transform   # where it lies in the hand
+	var worst := {"off": 0.0, "twist": 0.0, "step": 0.0, "met": []}
+	var was := b.global_position
+	for i in 10:   # a moment's pause, the hand on it, before it comes off the hook
+		await t.get_tree().physics_frame
+		was = _in_hand(b, hand, hold, was, worst)
+	# The turn: its length from upright to tipped back toward the ear, and its face (the side its
+	# earpiece and mouthpiece open on, toward the wall as it hangs) round to the cheek.
+	var long_axis := handset.box.size.max_axis_index()
+	var length_was := b.global_basis[long_axis].normalized()
+	length_was *= signf(length_was.y)
+	var face_was := Vector3.ZERO   # of its two short axes, the one into the wall (east)
+	for axis in 3:
+		var way := b.global_basis[axis].normalized()
+		if axis != long_axis and absf(way.x) > absf(face_was.x):
+			face_was = way * signf(way.x)
+	var length_to := (Vector3.UP - facing * 0.6).normalized()
+	var cheek := (head - ear).normalized()
+	var face_to := (cheek - length_to * cheek.dot(length_to)).normalized()
+	var turn := Basis(length_to, face_to, length_to.cross(face_to)) * Basis(length_was, face_was, length_was.cross(face_was)).inverse()
+	var start := hand.global_transform
+	var at_hand := at_ear - turn * (hook - grab)   # where the hand is with the handset's middle at the ear
+	# Off the hook: out from the wall and up a little, over, and to the ear.
+	var path: Array[Vector3] = [start.origin + Vector3.LEFT * 0.10 + Vector3(0, 0.03, 0), start.origin.lerp(at_hand, 0.5) + Vector3.LEFT * 0.04 + Vector3(0, 0.05, 0), at_hand]
+	var length := 0.0
+	var from := start.origin
+	for p in path:
+		length += from.distance_to(p)
+		from = p
+	var gone := 0.0
+	for p in path:
+		from = hand.global_position
+		var steps := ceili(from.distance_to(p) / 0.011)
+		for i in steps:
+			var step := from.lerp(p, float(i + 1) / steps)
+			gone += hand.global_position.distance_to(step)
+			var turned := clampf(gone / (turn_within if turn_within > 0.0 else length), 0.0, 1.0)
+			hand.global_transform = Transform3D(start.basis.slerp(turn * start.basis, turned), step)
+			await t.get_tree().physics_frame
+			was = _in_hand(b, hand, hold, was, worst)
+	for i in 10:   # at the ear
+		await t.get_tree().physics_frame
+		was = _in_hand(b, hand, hold, was, worst)
+	# Straight back to the hook, turning back, and let go there.
+	var hung := [false]
+	var on_hook := func(): hung[0] = true
+	handset.put_back.connect(on_hook)
+	var at := hand.global_transform
+	var steps_back := ceili(at.origin.distance_to(start.origin) / 0.011)
+	for i in steps_back:
+		var k := float(i + 1) / steps_back
+		hand.global_transform = Transform3D(at.basis.slerp(start.basis, k), at.origin.lerp(start.origin, k))
+		await t.get_tree().physics_frame
+		was = _in_hand(b, hand, hold, was, worst)
+	var met: Array = worst.met
+	t.check("%s, it comes off its hook to your ear and back in the hand, turning: at most %.1f cm from where it is held, turned %.0f degrees from it, moving %.1f cm in a step"
+			% [how, worst.off * 100.0, worst.twist, worst.step * 100.0],
+			handset.holder == hand and worst.off < 0.01 and worst.twist < 3.0 and worst.step < 0.03)
+	t.check("%s, it touches nothing on the way up or back (it met %s)" % [how, "nothing" if met.is_empty() else ", ".join(PackedStringArray(met))], met.is_empty())
+	await t._grip(hand, false)
+	await t._frames(5)
+	handset.put_back.disconnect(on_hook)
+	t.check("%s, put back on its hook it seats there and the phone hangs up" % how,
+			hung[0] and handset.holder == null and b.freeze and b.global_transform.is_equal_approx(handset._home) and not phone.off_hook and not phone.voice.playing)
+	await t._go(hand, grab + Vector3.LEFT * 0.3, 15)
+	hand.global_basis = Basis.IDENTITY
+	t.app.house.tidy()
+	await t._frames(5)
+
+
+# How far the handset is from where the hand holds it, how far it moved since the last step, and what
+# it touches, this physics step (as tests/rooms/tv-room.gd measures its phone).
+func _in_hand(b: RigidBody3D, hand: XRController3D, hold: Transform3D, was: Vector3, worst: Dictionary) -> Vector3:
+	var held := hand.global_transform * hold
+	worst.off = maxf(worst.off, b.global_position.distance_to(held.origin))
+	worst.twist = maxf(worst.twist, rad_to_deg(held.basis.get_rotation_quaternion().angle_to(b.global_basis.get_rotation_quaternion())))
+	worst.step = maxf(worst.step, b.global_position.distance_to(was))
+	for other: Node in b.get_colliding_bodies():
+		var what := String(other.get_meta("prop").name) if other.has_meta("prop") else String(other.name)
+		if not what in worst.met:
+			worst.met.append(what)
+	return b.global_position
