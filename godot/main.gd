@@ -70,6 +70,10 @@ func _ready() -> void:
 		_xr_metrics = perf_hud.xr_metrics
 	_build_menu()
 	_apply_settings()
+	# Show-off picket signs over the shoulder, for a video only (lib/picket_signs.gd). Made now, before the
+	# shader warm-up looks, or not at all: off, the file is never loaded.
+	if "--signs" in cmd_args or FileAccess.file_exists(Media.QUEST_DIR + "signs"):
+		add_child(load("res://lib/picket_signs.gd").new())
 	player.floor_found.connect(func(message: String):
 		panel.say(message)
 		_height_track_left = HEIGHT_TRACK_SECONDS
