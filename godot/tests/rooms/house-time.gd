@@ -153,6 +153,8 @@ func run(t: Node) -> void:
 	alarm.rings = counted[0]
 	alarm.snoozes = counted[1]
 
+	_night_windows(t, house)
+
 	# The sky follows the house's time when Time of day is "local".
 	house.set_time_of_day("local")
 	house.set_time(23, 0)
@@ -165,6 +167,124 @@ func run(t: Node) -> void:
 	t.check("tidying puts the house back on the real time", _apart(house.time_dict(), real) <= 2)
 	t.check("and the clocks show it (\"%s\", \"%s\")" % [alarm.readout.text, microwave.readout.text],
 			alarm.readout.text == House.time_text(real) and microwave.readout.text == House.time_text(real))
+
+
+# Windows at night (shaders/window_glass.gdshader, House.window_light). No picture can be taken headless, so
+# each pane is looked at as its shader lays it, at its middle, straight on: from inside, its mirror over the
+# night outdoors; from outside, its glow over the room behind it. Its own colours are the real ones, as the
+# house painted them when the time of day or the room's light changed.
+func _night_windows(t: Node, house: House) -> void:
+	var panes := {}   # pane material -> its room
+	for room_name: String in ["kitchen", "living-room", "parents-bedroom", "tv-room"]:
+		var room := house.get_node_or_null(room_name) as Node3D
+		if room == null:
+			continue
+		for mi: MeshInstance3D in room.find_children("pane_surface", "MeshInstance3D", true, false):
+			if mi.has_meta("window_pane"):
+				panes[mi.material_override] = room
+		var porthole := room.find_child("patio door glass", true, false) as MeshInstance3D   # the back door's round window
+		if porthole != null:
+			panes[porthole.material_override] = room
+	t.check("the kitchen, living room, parents' bedroom and TV room have window panes to look at, the back door's too (%d)" % panes.size(), panes.size() >= 4)
+	if panes.is_empty():
+		return
+	var rooms: Array = panes.values()
+	for room: Node3D in rooms:
+		house.light(room, true)
+
+	house.set_time_of_day("day")
+	t.check("by day the glass neither glows nor mirrors the room: clear both ways",
+			panes.keys().all(func(m: ShaderMaterial) -> bool: return m.get_shader_parameter("glow").a == 0.0 and m.get_shader_parameter("mirror").a == 0.0))
+
+	house.set_time_of_day("night")
+	var night: Dictionary = House.TIME_PALETTES.night
+	for m: ShaderMaterial in panes:
+		var room: Node3D = panes[m]
+		var glow: Color = m.get_shader_parameter("glow")
+		var mirror: Color = m.get_shader_parameter("mirror")
+		var wall := _wall(m)
+		t.check("at night a %s window's glints catch the moonlight from outside, the room's light from inside" % room.name,
+				(m.get_shader_parameter("outdoor") as Color).is_equal_approx(night.yard) and (m.get_shader_parameter("tint") as Color).is_equal_approx(night.lit))
+		var over_sky := _over(night.sky, mirror)
+		var over_moonlit := _over(night.yard, mirror)   # the brightest thing out there: white in the moonlight
+		t.check("from inside the lit %s, the night through the glass is dark (%.2f over the sky) and the room shows in it faintly (%.2f)" % [room.name, over_sky.get_luminance(), mirror.a],
+				over_sky.get_luminance() < 0.22 and over_moonlit.get_luminance() < (night.yard as Color).get_luminance() and mirror.a > 0.15 and mirror.a < 0.5)
+		var seen := _over(wall * night.lit, glow)
+		t.check("from outside, the lit %s's window reads warm (%s, hue %.2f)" % [room.name, seen.to_html(false), seen.h],
+				seen.r > seen.g and seen.g > seen.b and seen.r - seen.b > 0.25 and seen.h > 0.02 and seen.h < 0.17)
+
+	for room: Node3D in rooms:
+		house.light(room, false)
+	for m: ShaderMaterial in panes:
+		var room: Node3D = panes[m]
+		var seen := _over(_wall(m) * night.off, m.get_shader_parameter("glow"))
+		t.check("with the %s's lights off, its window is dark from outside (%.2f) and mirrors nothing from inside" % [room.name, seen.get_luminance()],
+				m.get_shader_parameter("glow").a == 0.0 and m.get_shader_parameter("mirror").a == 0.0 and seen.get_luminance() < 0.3)
+
+	# By day with the lights off (the switch flicked most often), the glass is clear both ways, and from inside its
+	# glints and sheen are white, as the daylight they catch: the dark room's blue-grey would draw them darker than
+	# the sky behind them, smudges rather than glints.
+	var code: String = house.window_glass_shader.code
+	t.check("from inside, the glass's sheen and glints catch the brighter of the room's light and outdoors'",
+			code.contains("vec3 inside_light = max(tint.rgb, outdoor.rgb);") and code.contains(": inside_light;")
+			and code.count("inside_light") >= 3)
+	house.set_time_of_day("day")
+	for m: ShaderMaterial in panes:
+		var room: Node3D = panes[m]
+		var tint: Color = m.get_shader_parameter("tint")
+		var outdoor: Color = m.get_shader_parameter("outdoor")
+		var inside := Color(maxf(tint.r, outdoor.r), maxf(tint.g, outdoor.g), maxf(tint.b, outdoor.b))
+		t.check("by day with the %s's lights off (its light %s), the glass is clear and its glints from inside are white (%s)" % [room.name, tint.to_html(false), inside.to_html(false)],
+				m.get_shader_parameter("glow").a == 0.0 and m.get_shader_parameter("mirror").a == 0.0
+				and tint.get_luminance() < 0.6 and inside.is_equal_approx(Color.WHITE))
+	for room: Node3D in rooms:
+		house.light(room, true)
+
+	_night_windows_ignore_glows(t, house, panes)
+
+
+# A TV's light swings with its picture, and an open fridge's comes and goes: the windows' glow and mirror go by the
+# room's lamps alone (House.window_light gets the lamp level, not the glows). So a dark room lit by a bright TV shows
+# no warm lamplight in its glass, and a lit room's glow holds steady and warm whatever the TV shows. And the glow is
+# laid only lightly over the real room drawn behind the glass close up, so the room stays readable through it.
+func _night_windows_ignore_glows(t: Node, house: House, panes: Dictionary) -> void:
+	var room := house.get_node_or_null("living-room") as Node3D
+	var own: Array = panes.keys().filter(func(m: ShaderMaterial) -> bool: return panes[m] == room)
+	if own.is_empty():
+		return
+	house.set_time_of_day("night")
+	var steady: Array = own.map(func(m: ShaderMaterial) -> Color: return m.get_shader_parameter("glow"))
+	var picture := Color(0.35, 0.5, 0.8)   # a bright frame's light (behaviours/tv.gd _light_of: up to 2.5 times GLOW)
+	house.set_glow(room, "tv", picture)
+	t.check("at night with the lights on, a bright TV picture leaves the living room's window glow as it was (%s)" % (own[0].get_shader_parameter("glow") as Color),
+			range(own.size()).all(func(i: int) -> bool: return (own[i].get_shader_parameter("glow") as Color).is_equal_approx(steady[i])))
+	house.light(room, false)
+	var lifted: Color = own[0].get_shader_parameter("tint")
+	t.check("with the lights off, the TV lights the living room (%s) but its windows neither glow nor mirror it" % lifted.to_html(false),
+			lifted.get_luminance() > (House.TIME_PALETTES.night.off as Color).get_luminance() + 0.05
+			and own.all(func(m: ShaderMaterial) -> bool: return m.get_shader_parameter("glow").a == 0.0 and m.get_shader_parameter("mirror").a == 0.0))
+	house.set_glow(room, "tv", Color.BLACK)
+	house.light(room, true)
+
+	# Close up the real room is drawn behind the glass: its black ink must still read through the glow.
+	var found := RegEx.create_from_string("const float GLOW_NEAR = ([0-9.]+);").search(house.window_glass_shader.code)
+	var near := float(found.get_string(1)) if found else 1.0
+	var glow: Color = steady[0]
+	var ink := Color(0.102, 0.063, 0.063)
+	var near_ink := _over(ink, Color(glow.r, glow.g, glow.b, glow.a * near))
+	t.check("close up, the living room's ink reads through its window's glow (%.2f under %.2f of it; the far painted room gets all %.2f)" % [near_ink.get_luminance(), glow.a * near, glow.a],
+			found != null and near < 0.5 and near_ink.get_luminance() < 0.3 and house.window_glass_shader.code.contains("mix(GLOW_NEAR, 1.0, stand_in)"))
+
+
+# The colour of the room behind a pane (a door's porthole has none of its own: white).
+static func _wall(m: ShaderMaterial) -> Color:
+	var wall: Variant = m.get_shader_parameter("wall_col")
+	return wall if wall is Color else Color.WHITE
+
+
+# A layer of glass colour (alpha how much) over what is behind it, as window_glass.gdshader's over() lays it.
+static func _over(behind: Color, layer: Color) -> Color:
+	return behind.lerp(Color(layer.r, layer.g, layer.b), layer.a)
 
 
 # Seconds between two times of day, the short way round midnight.

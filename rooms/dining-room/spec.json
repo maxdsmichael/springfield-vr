@@ -37,12 +37,12 @@
   "props": [
     {"name": "rug", "material": "cloth", "note": "The game's pink rug from under its dining table, made smaller.", "tag": "fixed", "solid": false, "source": {"game": [[[3.5, -8.0, 0.05], [3.8, -7.6, 0.09]]], "min_span": 3.0}, "fit": {"x": 2.1, "y": 3.2}, "at": {"x": 1.6, "y": 2.35}},
     {"name": "table", "note": "The span filter leaves out four loose chair rungs that skewed the tabletop.", "tag": "fixed", "cap": "#994F00", "source": {"game": [[[2.5, -9.8, 0.1], [4.9, -5.7, 0.95]]], "min_span": 0.5}, "fit": {"x": 0.91, "y": 1.74, "z": 0.75}, "at": {"x": 1.6, "y": 2.35}},
-    {"name": "dining chair west south", "note": "The game's chairs are tall and thin; each is widened to a real dining chair's seat.", "tag": "grabbable", "source": {"game": [[[1.7, -8.9, 0.0], [2.45, -8.2, 1.6]]]}, "fit": {"x": 0.44, "y": 0.46, "z": 0.95}, "at": {"x": 0.9, "y": 2.0}},
-    {"name": "dining chair west north", "tag": "grabbable", "source": {"game": [[[1.7, -7.3, 0.0], [2.45, -6.6, 1.6]]]}, "fit": {"x": 0.44, "y": 0.46, "z": 0.95}, "at": {"x": 0.9, "y": 2.7}},
-    {"name": "dining chair east south", "tag": "grabbable", "source": {"game": [[[4.9, -8.9, 0.0], [5.65, -8.2, 1.6]]]}, "fit": {"x": 0.44, "y": 0.46, "z": 0.95}, "at": {"x": 2.28, "y": 2.0}},
-    {"name": "dining chair east north", "tag": "grabbable", "source": {"game": [[[4.9, -7.3, 0.0], [5.65, -6.6, 1.6]]]}, "fit": {"x": 0.44, "y": 0.46, "z": 0.95}, "at": {"x": 2.28, "y": 2.7}},
-    {"name": "dining chair north", "tag": "grabbable", "source": {"game": [[[3.3, -5.65, 0.0], [4.05, -4.9, 1.6]]]}, "fit": {"x": 0.44, "y": 0.46, "z": 0.95}, "at": {"x": 1.6, "y": 3.455}},
-    {"name": "dining chair south", "tag": "grabbable", "source": {"game": [[[3.3, -10.55, 0.0], [4.05, -9.8, 1.6]]]}, "fit": {"x": 0.44, "y": 0.46, "z": 0.95}, "at": {"x": 1.6, "y": 1.245}},
+    {"name": "dining chair west south", "note": "The game's chairs are tall and thin; each is widened to a real dining chair's seat.", "tag": "grabbable", "material": "wood", "mass": 6.0, "source": {"game": [[[1.7, -8.9, 0.0], [2.45, -8.2, 1.6]]]}, "fit": {"x": 0.44, "y": 0.46, "z": 0.95}, "at": {"x": 0.9, "y": 2.0}},
+    {"name": "dining chair west north", "tag": "grabbable", "material": "wood", "mass": 6.0, "source": {"game": [[[1.7, -7.3, 0.0], [2.45, -6.6, 1.6]]]}, "fit": {"x": 0.44, "y": 0.46, "z": 0.95}, "at": {"x": 0.9, "y": 2.7}},
+    {"name": "dining chair east south", "tag": "grabbable", "material": "wood", "mass": 6.0, "source": {"game": [[[4.9, -8.9, 0.0], [5.65, -8.2, 1.6]]]}, "fit": {"x": 0.44, "y": 0.46, "z": 0.95}, "at": {"x": 2.28, "y": 2.0}},
+    {"name": "dining chair east north", "tag": "grabbable", "material": "wood", "mass": 6.0, "source": {"game": [[[4.9, -7.3, 0.0], [5.65, -6.6, 1.6]]]}, "fit": {"x": 0.44, "y": 0.46, "z": 0.95}, "at": {"x": 2.28, "y": 2.7}},
+    {"name": "dining chair north", "tag": "grabbable", "material": "wood", "mass": 6.0, "source": {"game": [[[3.3, -5.65, 0.0], [4.05, -4.9, 1.6]]]}, "fit": {"x": 0.44, "y": 0.46, "z": 0.95}, "at": {"x": 1.6, "y": 3.455}},
+    {"name": "dining chair south", "tag": "grabbable", "material": "wood", "mass": 6.0, "source": {"game": [[[3.3, -10.55, 0.0], [4.05, -9.8, 1.6]]]}, "fit": {"x": 0.44, "y": 0.46, "z": 0.95}, "at": {"x": 1.6, "y": 1.245}},
     {"name": "high chair", "tag": "grabbable", "source": {"model": "high_chair"}, "fit": {"x": 0.482}, "at": {"x": 2.61, "y": 0.677}, "material": "wood", "rot": -118, "mass": 3,
      "add": [
        {"name": "teething ring", "shape": "ring", "box": [[2.419, 0.69, 0.717], [2.539, 0.81, 0.743]], "colour": "#4295CA", "axis": [0, 0, 1], "hole": 0.62, "loose": true, "material": "rubber", "mass": 0.08}]},

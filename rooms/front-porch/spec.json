@@ -179,6 +179,8 @@
     ]
   },
   "colours": {
+    "drain": "#302B32",
+    "metal": "#9BA4AB",
     "wall": "#F2A07B",
     "skirting": "#F4F1E6",
     "floor": "#6CBF4E",
@@ -200,9 +202,6 @@
     "leaf": "#387C37",
     "leaf2": "#5EC44C",
     "stone": "#B5B0A4",
-    "flower yellow": "#FED90F",
-    "flower red": "#E0453A",
-    "flower purple": "#9B6ED8",
     "flanders wall": "#8FA668",
     "flanders roof": "#6B4438",
     "leaf light": "#529341",
@@ -295,6 +294,65 @@
     }
   ],
   "boxes": [
+    {"name": "roof gutter bed", "box": [[-0.64, 7.496, 5.55], [12.12, 7.616, 5.564]], "colour": "trim", "surface": "metal", "wall": true, "batch": "roof gutter"},
+    {"name": "roof outer lip", "box": [[-0.64, 7.496, 5.564], [12.12, 7.512, 5.64]], "colour": "trim", "surface": "metal", "wall": true, "batch": "roof gutter"},
+    {"name": "roof inner lip", "box": [[-0.64, 7.6, 5.564], [12.12, 7.616, 5.64]], "colour": "trim", "surface": "metal", "wall": true, "batch": "roof gutter"},
+    {"name": "roof gutter west end", "box": [[-0.64, 7.512, 5.564], [-0.624, 7.6, 5.64]], "colour": "trim", "surface": "metal", "wall": true, "batch": "roof gutter"},
+    {"name": "roof gutter east end", "box": [[12.104, 7.512, 5.564], [12.12, 7.6, 5.64]], "colour": "trim", "surface": "metal", "wall": true, "batch": "roof gutter"},
+    {"name": "roof rain elbow", "box": [[0.238, 7.514, 5.466], [0.322, 7.96, 5.55]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rain pipes"},
+    {"name": "roof downpipe", "box": [[0.238, 7.876, 0.19], [0.322, 7.96, 5.466]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rain pipes"},
+    {"name": "roof lower strap", "box": [[0.233, 7.871, 0.48], [0.327, 7.96, 0.507]], "colour": "metal", "surface": "metal", "wall": true, "batch": "rain pipes"},
+    {"name": "roof upper strap", "box": [[0.233, 7.871, 5.15], [0.327, 7.96, 5.177]], "colour": "metal", "surface": "metal", "wall": true, "batch": "rain pipes"},
+    {"name": "roof outlet", "box": [[0.238, 7.76, 0.19], [0.322, 7.876, 0.274]], "colour": "trim", "surface": "metal", "wall": true},
+    {"name": "roof sump", "box": [[0.175, 7.66, 0], [0.385, 7.87, 0.012]], "colour": "drain", "surface": "metal", "decoration": true},
+    {"name": "roof sump bar 1", "box": [[0.195, 7.66, 0.012], [0.215, 7.87, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "roof sump bar 2", "box": [[0.245, 7.66, 0.012], [0.265, 7.87, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "roof sump bar 3", "box": [[0.295, 7.66, 0.012], [0.315, 7.87, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "roof sump bar 4", "box": [[0.345, 7.66, 0.012], [0.365, 7.87, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "garage roof gutter bed", "box": [[11.72, 9.196, 2.99], [16.76, 9.316, 3.004]], "colour": "trim", "surface": "metal", "wall": true, "batch": "garage roof gutter"},
+    {"name": "garage roof outer lip", "box": [[11.72, 9.196, 3.004], [16.76, 9.212, 3.08]], "colour": "trim", "surface": "metal", "wall": true, "batch": "garage roof gutter"},
+    {"name": "garage roof inner lip", "box": [[11.72, 9.3, 3.004], [16.76, 9.316, 3.08]], "colour": "trim", "surface": "metal", "wall": true, "batch": "garage roof gutter"},
+    {"name": "garage roof gutter west end", "box": [[11.72, 9.212, 3.004], [11.736, 9.3, 3.08]], "colour": "trim", "surface": "metal", "wall": true, "batch": "garage roof gutter"},
+    {"name": "garage roof gutter east end", "box": [[16.744, 9.212, 3.004], [16.76, 9.3, 3.08]], "colour": "trim", "surface": "metal", "wall": true, "batch": "garage roof gutter"},
+    {"name": "garage roof rain elbow", "box": [[16.078, 9.214, 2.906], [16.162, 9.6, 2.99]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rain pipes"},
+    {"name": "garage roof downpipe", "box": [[16.078, 9.516, 0.19], [16.162, 9.6, 2.906]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rain pipes"},
+    {"name": "garage roof lower strap", "box": [[16.073, 9.511, 0.48], [16.167, 9.6, 0.507]], "colour": "metal", "surface": "metal", "wall": true, "batch": "rain pipes"},
+    {"name": "garage roof upper strap", "box": [[16.073, 9.511, 2.59], [16.167, 9.6, 2.617]], "colour": "metal", "surface": "metal", "wall": true, "batch": "rain pipes"},
+    {"name": "garage roof outlet", "box": [[16.078, 9.4, 0.19], [16.162, 9.516, 0.274]], "colour": "trim", "surface": "metal", "wall": true},
+    {"name": "garage roof sump", "box": [[16.015, 9.3, 0], [16.225, 9.51, 0.012]], "colour": "drain", "surface": "metal", "decoration": true},
+    {"name": "garage roof sump bar 1", "box": [[16.035, 9.3, 0.012], [16.055, 9.51, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "garage roof sump bar 2", "box": [[16.085, 9.3, 0.012], [16.105, 9.51, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "garage roof sump bar 3", "box": [[16.135, 9.3, 0.012], [16.155, 9.51, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "garage roof sump bar 4", "box": [[16.185, 9.3, 0.012], [16.205, 9.51, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "porch roof gutter bed", "box": [[4.36, 6.056, 2.77], [6.92, 6.176, 2.784]], "colour": "trim", "surface": "metal", "wall": true, "batch": "porch roof gutter"},
+    {"name": "porch roof outer lip", "box": [[4.36, 6.056, 2.784], [6.92, 6.072, 2.86]], "colour": "trim", "surface": "metal", "wall": true, "batch": "porch roof gutter"},
+    {"name": "porch roof inner lip", "box": [[4.36, 6.16, 2.784], [6.92, 6.176, 2.86]], "colour": "trim", "surface": "metal", "wall": true, "batch": "porch roof gutter"},
+    {"name": "porch roof gutter west end", "box": [[4.36, 6.072, 2.784], [4.376, 6.16, 2.86]], "colour": "trim", "surface": "metal", "wall": true, "batch": "porch roof gutter"},
+    {"name": "porch roof gutter east end", "box": [[6.904, 6.072, 2.784], [6.92, 6.16, 2.86]], "colour": "trim", "surface": "metal", "wall": true, "batch": "porch roof gutter"},
+    {"name": "porch roof rain elbow", "box": [[4.468, 6.074, 2.686], [4.552, 6.2, 2.77]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rain pipes"},
+    {"name": "porch roof downpipe", "box": [[4.468, 6.116, 0.19], [4.552, 6.2, 2.686]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rain pipes"},
+    {"name": "porch roof lower strap", "box": [[4.463, 6.111, 0.48], [4.557, 6.22, 0.507]], "colour": "metal", "surface": "metal", "wall": true, "batch": "rain pipes"},
+    {"name": "porch roof upper strap", "box": [[4.463, 6.111, 2.37], [4.557, 6.22, 2.397]], "colour": "metal", "surface": "metal", "wall": true, "batch": "rain pipes"},
+    {"name": "porch roof outlet", "box": [[4.468, 6.02, 0.19], [4.552, 6.116, 0.274]], "colour": "trim", "surface": "metal", "wall": true},
+    {"name": "porch roof sump", "box": [[4.405, 5.92, 0], [4.615, 6.13, 0.012]], "colour": "drain", "surface": "metal", "decoration": true},
+    {"name": "porch roof sump bar 1", "box": [[4.425, 5.92, 0.012], [4.445, 6.13, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "porch roof sump bar 2", "box": [[4.475, 5.92, 0.012], [4.495, 6.13, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "porch roof sump bar 3", "box": [[4.525, 5.92, 0.012], [4.545, 6.13, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "porch roof sump bar 4", "box": [[4.575, 5.92, 0.012], [4.595, 6.13, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "street storm drain", "box": [[5.16, -0.4, 0.006], [5.88, 0, 0.013]], "colour": "drain", "surface": "metal", "decoration": true},
+    {"name": "street sump south", "box": [[5.16, -0.4, 0.013], [5.88, -0.371, 0.027]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "street sump north", "box": [[5.16, -0.029, 0.013], [5.88, 0, 0.027]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "street grate bar 1", "box": [[5.16, -0.371, 0.013], [5.19, -0.029, 0.027]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "street grate bar 2", "box": [[5.229, -0.371, 0.013], [5.259, -0.029, 0.027]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "street grate bar 3", "box": [[5.298, -0.371, 0.013], [5.328, -0.029, 0.027]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "street grate bar 4", "box": [[5.367, -0.371, 0.013], [5.397, -0.029, 0.027]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "street grate bar 5", "box": [[5.436, -0.371, 0.013], [5.466, -0.029, 0.027]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "street grate bar 6", "box": [[5.505, -0.371, 0.013], [5.535, -0.029, 0.027]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "street grate bar 7", "box": [[5.574, -0.371, 0.013], [5.604, -0.029, 0.027]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "street grate bar 8", "box": [[5.643, -0.371, 0.013], [5.673, -0.029, 0.027]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "street grate bar 9", "box": [[5.712, -0.371, 0.013], [5.742, -0.029, 0.027]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "street grate bar 10", "box": [[5.781, -0.371, 0.013], [5.811, -0.029, 0.027]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "street grate bar 11", "box": [[5.85, -0.371, 0.013], [5.88, -0.029, 0.027]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
     {
       "name": "front step",
       "surface": "concrete",
@@ -798,91 +856,6 @@
       "wall": true
     },
     {
-      "name": "porch light plate",
-      "surface": "metal",
-      "box": [
-        [
-          4.8,
-          7.985,
-          2.12
-        ],
-        [
-          4.9,
-          8.0,
-          2.44
-        ]
-      ],
-      "colour": "brass"
-    },
-    {
-      "name": "porch light arm",
-      "surface": "metal",
-      "box": [
-        [
-          4.835,
-          7.97,
-          2.26
-        ],
-        [
-          4.865,
-          7.985,
-          2.29
-        ]
-      ],
-      "colour": "brass"
-    },
-    {
-      "name": "porch light glass",
-      "surface": "glass",
-      "box": [
-        [
-          4.78,
-          7.83,
-          2.16
-        ],
-        [
-          4.92,
-          7.97,
-          2.38
-        ]
-      ],
-      "colour": "glass"
-    },
-    {
-      "name": "porch light cap",
-      "surface": "metal",
-      "box": [
-        [
-          4.765,
-          7.815,
-          2.38
-        ],
-        [
-          4.935,
-          7.985,
-          2.42
-        ]
-      ],
-      "colour": "brass"
-    },
-    {
-      "name": "porch light foot",
-      "surface": "metal",
-      "box": [
-        [
-          4.79,
-          7.84,
-          2.13
-        ],
-        [
-          4.91,
-          7.96,
-          2.16
-        ]
-      ],
-      "colour": "brass"
-    },
-    {
       "name": "porch pillar west",
       "surface": "wood",
       "box": [
@@ -1270,42 +1243,6 @@
       "colour": "soil"
     },
     {
-      "name": "flowerbed bloom west 1",
-      "surface": "grass",
-      "box": [
-        [1.05, 7.45, 0.6],
-        [1.22, 7.62, 0.72]
-      ],
-      "colour": "flower yellow"
-    },
-    {
-      "name": "flowerbed bloom west 2",
-      "surface": "grass",
-      "box": [
-        [1.65, 7.48, 0.6],
-        [1.82, 7.65, 0.73]
-      ],
-      "colour": "flower red"
-    },
-    {
-      "name": "flowerbed bloom west 3",
-      "surface": "grass",
-      "box": [
-        [2.35, 7.46, 0.6],
-        [2.52, 7.63, 0.72]
-      ],
-      "colour": "flower purple"
-    },
-    {
-      "name": "flowerbed bloom west 4",
-      "surface": "grass",
-      "box": [
-        [3.0, 7.48, 0.6],
-        [3.17, 7.65, 0.72]
-      ],
-      "colour": "flower yellow"
-    },
-    {
       "name": "flowerbed border east",
       "surface": "concrete",
       "box": [
@@ -1338,33 +1275,6 @@
         ]
       ],
       "colour": "soil"
-    },
-    {
-      "name": "flowerbed bloom east 1",
-      "surface": "grass",
-      "box": [
-        [7.95, 7.46, 0.62],
-        [8.12, 7.63, 0.74]
-      ],
-      "colour": "flower red"
-    },
-    {
-      "name": "flowerbed bloom east 2",
-      "surface": "grass",
-      "box": [
-        [8.62, 7.48, 0.62],
-        [8.79, 7.65, 0.75]
-      ],
-      "colour": "flower yellow"
-    },
-    {
-      "name": "flowerbed bloom east 3",
-      "surface": "grass",
-      "box": [
-        [9.28, 7.46, 0.62],
-        [9.45, 7.63, 0.74]
-      ],
-      "colour": "flower purple"
     },
     {
       "name": "stepping stone 1",
@@ -1492,6 +1402,122 @@
   ],
   "props": [
     {
+      "name": "porch light",
+      "surface": "metal",
+      "tag": "fixed",
+      "behaviour": "lamp",
+      "note": "The wall lantern beside the front door. A lamp outdoors is its yard's light (godot/behaviours/lamp.gd): it starts on, and with it off the yard is a shade darker after dark. Its switch is inside, by the front door (rooms/front-hall, porch light switch).",
+      "source": {
+        "model": "wall_box"
+      },
+      "colour": "#D9B44A",
+      "fit": {
+        "x": 0.008,
+        "y": 0.06,
+        "z": 0.1
+      },
+      "rot": 90,
+      "at": {
+        "x": 4.85,
+        "flush": "north",
+        "z": {
+          "centre": 2.28
+        }
+      },
+      "add": [
+        {
+          "name": "porch light plate",
+          "surface": "metal",
+          "shape": "box",
+          "box": [
+            [
+              4.8,
+              7.985,
+              2.12
+            ],
+            [
+              4.9,
+              8.0,
+              2.44
+            ]
+          ],
+          "colour": "#D9B44A"
+        },
+        {
+          "name": "porch light arm",
+          "surface": "metal",
+          "shape": "box",
+          "box": [
+            [
+              4.835,
+              7.97,
+              2.26
+            ],
+            [
+              4.865,
+              7.985,
+              2.29
+            ]
+          ],
+          "colour": "#D9B44A"
+        },
+        {
+          "name": "porch light shade",
+          "surface": "glass",
+          "shape": "box",
+          "box": [
+            [
+              4.78,
+              7.83,
+              2.16
+            ],
+            [
+              4.92,
+              7.97,
+              2.38
+            ]
+          ],
+          "colour": "#FFF2B8"
+        },
+        {
+          "name": "porch light cap",
+          "surface": "metal",
+          "shape": "box",
+          "box": [
+            [
+              4.765,
+              7.815,
+              2.38
+            ],
+            [
+              4.935,
+              7.985,
+              2.42
+            ]
+          ],
+          "colour": "#D9B44A"
+        },
+        {
+          "name": "porch light foot",
+          "surface": "metal",
+          "shape": "box",
+          "box": [
+            [
+              4.79,
+              7.84,
+              2.13
+            ],
+            [
+              4.91,
+              7.96,
+              2.16
+            ]
+          ],
+          "colour": "#D9B44A"
+        }
+      ]
+    },
+    {
       "name": "doorbell",
       "material": "plastic",
       "tag": "fixed",
@@ -1567,7 +1593,7 @@
     },
     {
       "name": "mailbox",
-      "material": "metal",
+      "surface": "wood",
       "tag": "opens",
       "note": "The Simpsons' rural curbside mailbox beside the front walk at the sidewalk: wooden post, hollow galvanized box, a front door that folds down, a red metal flag that pivots up, and a rolled-up morning edition of The Springfield Shopper inside.",
       "source": {

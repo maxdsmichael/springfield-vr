@@ -22,10 +22,12 @@
 | porch light & gable awning | Brass porch lantern under the pitched porch roof supported by white trim pillars | fixed |
 | mailbox | Rural post-mounted mailbox by the sidewalk with hinged front lid, pivoting red flag, and grabbable rolled-up *morning newspaper* inside | opens, grabbable part |
 | birdbath | Sculpted stone pedestal birdbath on the east lawn (`vessel`: fills with rippling water from the garden hose) | fixed, vessel |
-| flowerbeds, organic trees & shrubs, stepping stones, side garden path, brick chimney, Flanders' house | Brick-edged foundation flowerbeds with organic multi-lobe shrubs and blooms, swept west & east lawn shade trees (`plantings`), stepping stones to the driveway, concrete west garden path to the backyard, living-room brick chimney, seamless coplanar-merged house facade, and 744 Evergreen Terrace next door | fixed |
+| flowerbeds, organic trees & shrubs, stepping stones, side garden path, brick chimney, Flanders' house | Brick-edged foundation flowerbeds with organic multi-lobe cartoon shrubs, swept west & east lawn shade trees (`plantings`), stepping stones to the driveway, concrete west garden path to the backyard, living-room brick chimney, seamless coplanar-merged house facade, and 744 Evergreen Terrace next door | fixed |
 
 ## Interactive
 
+- White gutters collect rain from the house, porch and garage. Water spills from the downpipes into small grates. Buried pipes take it to the storm drain by the kerb.
+- The birdbath also catches rain. Its surface ripples as it fills.
 - **Doorbell** (`behaviours/doorbell.gd`): push or strike with a thrown prop to chime "ding-dong" inside the front hall.
 - **Front door**: opens into the front hall via its outside brass knob (`Door.entrance`), and sports the Simpsons' brass spread-wing eagle door knocker on its upper panel (`DoorKnocker`).
 - **Mailbox**: fold down `moving mailbox door` to grab the rolled-up `morning newspaper`, and flip `moving mailbox flag` up or down.

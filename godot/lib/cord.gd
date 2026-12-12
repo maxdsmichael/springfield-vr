@@ -19,10 +19,15 @@ const COIL := 0.007       # the coil's radius, metres
 const WIRE := 0.002       # the wire's
 const SLACK := 1.15       # its length at rest, over the gap between its ends when it was joined
 
+const STILL := 0.0005     # metres: an end that moved less than this since the cord was drawn has not moved
+
 var _ends: Array[Node3D] = []
 var _at: Array[Vector3] = []
 var _rest := 0.0
-var _drawn: Array[Vector3] = [Vector3.INF, Vector3.INF]
+var _drawn_a := Vector3.INF
+var _drawn_b := Vector3.INF
+var _arrays := []         # the mesh's arrays, kept: only the corners and their normals change
+static var _triangles: PackedInt32Array   # which corners make each triangle: the same for every cord
 
 
 func join(from: Node3D, from_at: Vector3, to: Node3D, to_at: Vector3, colour: Color) -> void:
@@ -31,7 +36,7 @@ func join(from: Node3D, from_at: Vector3, to: Node3D, to_at: Vector3, colour: Co
 	_rest = from.to_global(from_at).distance_to(to.to_global(to_at)) * SLACK
 	top_level = true   # drawn in the world's own frame, wherever its two ends go
 	global_transform = Transform3D.IDENTITY
-	mesh = ImmediateMesh.new()
+	mesh = ArrayMesh.new()   # one mesh for life: its outline (House.outline) draws the same one
 	var paint := StandardMaterial3D.new()
 	paint.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	paint.roughness = 1.0
@@ -56,31 +61,42 @@ static func coil(a: Vector3, b: Vector3, rest: float, count: int) -> PackedVecto
 	return points
 
 
+# While the handset is carried, this runs every frame. So each corner of the wire is worked out once
+# (3 round each of the coil's points) and the triangles say which corners they join, instead of every
+# triangle working out its own three.
 func _process(_dt: float) -> void:
 	if _ends.is_empty():
 		return
 	var a := _ends[0].to_global(_at[0])
 	var b := _ends[1].to_global(_at[1])
-	if a.is_equal_approx(_drawn[0]) and b.is_equal_approx(_drawn[1]):
+	if a.distance_squared_to(_drawn_a) < STILL * STILL and b.distance_squared_to(_drawn_b) < STILL * STILL:
 		return   # nothing moved
-	_drawn = [a, b]
+	_drawn_a = a
+	_drawn_b = b
 	var points := coil(a, b, _rest, TURNS * PER_TURN)
-	var rings: Array[PackedVector3Array] = []
-	for i in points.size():
-		var along := (points[mini(i + 1, points.size() - 1)] - points[maxi(i - 1, 0)]).normalized()
+	var count := points.size()
+	if _triangles.is_empty():
+		for i in count - 1:
+			for k in SIDES:
+				var k1 := (k + 1) % SIDES
+				_triangles.append_array([i * SIDES + k, (i + 1) * SIDES + k, i * SIDES + k1, i * SIDES + k1, (i + 1) * SIDES + k, (i + 1) * SIDES + k1])
+	var corners := PackedVector3Array()
+	var normals := PackedVector3Array()
+	corners.resize(count * SIDES)
+	normals.resize(count * SIDES)
+	for i in count:
+		var along := (points[mini(i + 1, count - 1)] - points[maxi(i - 1, 0)]).normalized()
 		var out := along.cross(b - a)
 		out = (out if out.length() > 0.0001 else along.cross(Vector3.UP)).normalized()
-		var ring := PackedVector3Array()
 		for k in SIDES:
-			ring.append(out.rotated(along, TAU * k / SIDES))
-		rings.append(ring)
-	var wire := mesh as ImmediateMesh
+			var n := out.rotated(along, TAU * k / SIDES)
+			normals[i * SIDES + k] = n
+			corners[i * SIDES + k] = points[i] + n * WIRE
+	if _arrays.is_empty():
+		_arrays.resize(Mesh.ARRAY_MAX)
+		_arrays[Mesh.ARRAY_INDEX] = _triangles
+	_arrays[Mesh.ARRAY_VERTEX] = corners
+	_arrays[Mesh.ARRAY_NORMAL] = normals
+	var wire := mesh as ArrayMesh
 	wire.clear_surfaces()
-	wire.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in points.size() - 1:
-		for k in SIDES:
-			for corner in [[i, k], [i + 1, k], [i, (k + 1) % SIDES], [i, (k + 1) % SIDES], [i + 1, k], [i + 1, (k + 1) % SIDES]]:
-				var out: Vector3 = rings[corner[0]][corner[1]]
-				wire.surface_set_normal(out)
-				wire.surface_add_vertex(points[corner[0]] + out * WIRE)
-	wire.surface_end()
+	wire.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays)

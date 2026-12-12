@@ -21,6 +21,7 @@ Every object carries custom properties that end up as glTF extras, which the app
     slide, shapes   a drawer or a sliding door: the way it runs, how far, how much is hidden when shut; the boxes it is made of
     spin, click, pivot   a part that turns freely: its axis and drag, its ratchet's sound, a point on its axle
     behaviour  the godot/behaviours/<name>.gd script that runs this prop, if any
+    switches   on a light switch: the room whose lights it turns, if not its own (the porch light's, in the hall)
 """
 import json
 import math
@@ -38,7 +39,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import picture_map  # noqa: E402  (plain arithmetic for "game_texture", shared with tools/test_tools.py)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import clean_props  # noqa: E402  (zero-asset clean-room procedural furniture & frames)
 import yard_meshes  # noqa: E402  (organic swept trees, multi-lobe foliage crowns, and striped catenary hammocks)
 
 GAP = 0.02           # floor-standing props stop this far short of a wall they are flush to
@@ -433,7 +433,7 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
         properties['portal_key'] = prop['name']
     if 'behaviour' in prop:
         properties['behaviour'] = prop['behaviour']
-    for key in ('swings', 'material', 'surface', 'mass', 'has_place'):
+    for key in ('swings', 'material', 'surface', 'mass', 'has_place', 'switches'):
         if key in prop:
             properties[key] = prop[key]
     if 'vessel' in prop:             # the way its mouth faces (godot/lib/vessel.gd)
@@ -462,6 +462,8 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
         split_off(scene, ob, piece, prop)
     if 'cap' in prop and prop.get('split'):
         cap(me, prop['name'], prop['cap'], annuli_only=True)
+    if prop['tag'] == 'grabbable':
+        set_foot_in(me)
     whole = [v.co.copy() for v in me.vertices]   # the prop with every part added to it, for checks.whole
     contact_boxes, contact_surfaces = [], []
     for piece in prop.get('add', []):
@@ -491,7 +493,7 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
 
 def plain(piece: dict) -> bool:
     """An added part that does nothing of its own: not moving, not loose, nothing a hand or water uses."""
-    return not piece['name'].startswith('moving ') and not set(piece) & {'loose', 'hinge', 'slide', 'spin', 'knob', 'button', 'swings', 'cloth', 'vessel'}
+    return not piece['name'].startswith('moving ') and 'on' not in piece and not set(piece) & {'loose', 'hinge', 'slide', 'spin', 'knob', 'button', 'swings', 'cloth', 'vessel'}
 
 
 def join(me, part) -> None:
@@ -855,6 +857,31 @@ def cap(me, name: str, colour: str, part: bool = False, annuli_only: bool = Fals
     print('CAP', name, len(made), 'faces closed')
 
 
+def set_foot_in(me) -> None:
+    """A carried thing's cap across its bottom lies in the plane it stands on. The game's colours are drawn
+    on both sides, so set down on a counter it flickers with the counter wherever it can be seen from
+    above: through the blender's glass jug, into its hollow base. It is set 2 mm up into the thing, with a
+    2 mm rim round it. The edge it stands on stays, so it still stands at the same height."""
+    caps = {i for i, m in enumerate(me.materials) if m and m.name.startswith('cap ')}
+    if not caps or not me.vertices:
+        return
+    b = bmesh.new()
+    b.from_mesh(me)
+    lowest = min(v.co.z for v in b.verts)
+    # A cap may bend round a corner (the end of Lisa's loose book 6). Left whole, the export cuts it into
+    # triangles its own way, and one may lie in the bottom. So those that reach the bottom are cut here, and
+    # kept, and the triangles lying in it are found.
+    bmesh.ops.triangulate(b, faces=[f for f in b.faces if f.material_index in caps and len(f.verts) > 3
+                                    and any(v.co.z - lowest < 0.001 for v in f.verts)])
+    foot = [f for f in b.faces if f.material_index in caps and all(v.co.z - lowest < 0.001 for v in f.verts)]
+    if foot:
+        raised = bmesh.ops.extrude_face_region(b, geom=foot)['geom']
+        bmesh.ops.translate(b, verts=[v for v in raised if isinstance(v, bmesh.types.BMVert)], vec=(0.0, 0.0, 0.002))
+        bmesh.ops.delete(b, geom=foot, context='FACES')
+    b.to_mesh(me)
+    b.free()
+
+
 def split_off(scene, ob, piece: dict, prop: dict) -> None:
     """Make part of a prop its own object, parented to the prop: something the app moves (name starts
     with "moving ") or repaints (the TV screen). Faces are chosen by a box (room metres; faces wholly
@@ -903,6 +930,8 @@ def split_off(scene, ob, piece: dict, prop: dict) -> None:
         cap(part, piece['name'], piece['cap'], part=True)
     if 'hole' in piece:
         hole(part, piece['hole'], origin)
+    if piece.get('loose'):
+        set_foot_in(part)
     link_part(scene, ob, piece, prop, part)
 
 
@@ -1020,16 +1049,6 @@ def show_game_picture(me, piece: dict, origin: Vector, game, spec: dict) -> None
     print('PART', piece['name'], 'shows the game picture', material.name)
 
 
-def show_clean_canvas(me, piece: dict, origin: Vector, spec: dict) -> None:
-    """Paint a warm blank cream canvas on the front face of an added picture frame in `--clean` mode."""
-    normal, _ = picture_map.front(piece['box'], spec['size'])
-    face = max(me.polygons, key=lambda p: p.normal.dot(Vector(normal)))
-    if not me.uv_layers:
-        me.uv_layers.new(name='UVMap')
-    me.materials.append(flat_material('canvas ' + piece['name'], '#F6F1E3'))
-    face.material_index = len(me.materials) - 1
-
-
 def ring_mesh(b, hole: float, segments: int = 24) -> None:
     """A flat ring a unit across and a unit thick, its hole looking along z: four faces between each
     pair of spokes (outside, inside, top, bottom)."""
@@ -1077,7 +1096,9 @@ def link_part(scene, ob, piece: dict, prop: dict, part) -> None:
     if piece.get('project'):         # lay a picture flat across it, seen from in front: up is up
         size = hi - lo
         whole = bounds([v.co for v in ob.data.vertices])
-        thin = 0 if size.x < size.y else 1                                   # the way it faces: out of the prop's middle
+        nx_sum = sum(abs(p.normal.x) * p.area for p in part.polygons)
+        ny_sum = sum(abs(p.normal.y) * p.area for p in part.polygons)
+        thin = 0 if nx_sum >= ny_sum else 1                                   # dominant horizontal face normal
         front = 1.0 if centre[thin] > (whole[0][thin] + whole[1][thin]) / 2 else -1.0
         across = 1 - thin
         right = front if thin == 0 else -front                               # facing east, north is right; facing south, east is
@@ -1425,13 +1446,51 @@ def build_outdoors(scene, spec: dict, M: dict) -> None:
 
     for r in o.get('roofs', []):   # a gable roof: two slopes up to a ridge running east to west, closed at both ends
         (x0, y0), (x1, y1) = r['box']
-        mid = (y0 + y1) / 2
+        mid, eave, cuts = (y0 + y1) / 2, r['eave'], r.get('cut', [])
+
+        def height(y: float) -> float:
+            return eave + (r['ridge'] - eave) * (1 - abs(y - mid) / ((y1 - y0) / 2))
+
+        # The roof is built cell by cell on a grid through its ridge and the corners of its cuts, so where a cut
+        # takes a piece out, the roof is closed there with a wall of its own and stays one welded shape: the
+        # slopes on either side of a cut's corner meet flat, with no line inked between them.
+        xs = sorted({x0, x1} | {c[i][0] for c in cuts for i in (0, 1) if x0 < c[i][0] < x1})
+        ys = sorted({y0, mid, y1} | {c[i][1] for c in cuts for i in (0, 1) if y0 < c[i][1] < y1})
+
+        def kept(i: int, j: int) -> bool:
+            if not (0 <= i < len(xs) - 1 and 0 <= j < len(ys) - 1):
+                return False
+            cx, cy = (xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2
+            return not any(lo[0] < cx < hi[0] and lo[1] < cy < hi[1] for lo, hi in cuts)
+
         b = bmesh.new()
-        ends = [[b.verts.new((x, y, z)) for y, z in ((y0, r['eave']), (mid, r['ridge']), (y1, r['eave']))] for x in (x0, x1)]
-        (a0, a1, a2), (b0, b1, b2) = ends
-        for face, colour in (((a0, b0, b1, a1), 0), ((a1, b1, b2, a2), 0), ((a0, a1, a2), 1), ((b0, b2, b1), 1), ((a0, a2, b2, b0), 1)):
-            b.faces.new(face).material_index = colour
+        corners = {}
+
+        def face(points, colour: int) -> None:
+            vs = []
+            for p in points:
+                key = tuple(round(c, 5) for c in p)
+                if key not in corners:
+                    corners[key] = b.verts.new(key)
+                v = corners[key]
+                if v not in vs:   # an end at the eaves is a triangle: its top and bottom corners meet
+                    vs.append(v)
+            if len(vs) >= 3:
+                b.faces.new(vs).material_index = colour
+
+        for i in range(len(xs) - 1):
+            for j in range(len(ys) - 1):
+                if not kept(i, j):
+                    continue
+                xa, xb, ya, yb = xs[i], xs[i + 1], ys[j], ys[j + 1]
+                face([(xa, ya, height(ya)), (xb, ya, height(ya)), (xb, yb, height(yb)), (xa, yb, height(yb))], 0)   # the slope
+                face([(xa, ya, eave), (xa, yb, eave), (xb, yb, eave), (xb, ya, eave)], 1)                         # the underside
+                for di, dj, (pa, qa), (pb, qb) in ((-1, 0, (xa, ya), (xa, yb)), (1, 0, (xb, ya), (xb, yb)),
+                                                    (0, -1, (xa, ya), (xb, ya)), (0, 1, (xa, yb), (xb, yb))):
+                    if not kept(i + di, j + dj):   # an edge of the roof: an end, or where a cut stops it
+                        face([(pa, qa, eave), (pb, qb, eave), (pb, qb, height(qb)), (pa, qa, height(qa))], 1)
         bmesh.ops.recalc_face_normals(b, faces=b.faces)
+        bmesh.ops.dissolve_limit(b, angle_limit=math.radians(0.1), verts=b.verts, edges=b.edges, delimit={'MATERIAL'})   # back to whole slopes
         me = bpy.data.meshes.new(r['name'])
         b.to_mesh(me)
         b.free()
@@ -1760,25 +1819,23 @@ def build_doors(scene, spec: dict, report: dict) -> None:
             plate_origin = place(mid_a, 1.525, surf_out)
             b = bmesh.new()
             # Oval bevelled escutcheon backplate (8.6 cm wide x 16.0 cm tall x 8 mm deep):
-            escutcheon = bmesh.ops.create_cone(b, cap_ends=True, segments=20, radius1=0.043, radius2=0.039, depth=0.008)['verts']
+            escutcheon = bmesh.ops.create_cone(b, cap_ends=True, segments=24, radius1=0.043, radius2=0.039, depth=0.008)['verts']
             bmesh.ops.scale(b, vec=(1.0, 1.86, 1.0), verts=escutcheon)
             bmesh.ops.transform(b, matrix=Matrix.Translation(place(mid_a, 1.518, surf_out) + out_dir * 0.004) @ turn_out, verts=escutcheon)
-            # Lower strike anvil stud where the heavy brass ring raps at rest (z = 1.458):
-            for rad, dep, off_d in ((0.017, 0.008, 0.008), (0.012, 0.008, 0.014)):
-                bmesh.ops.create_cone(b, cap_ends=True, segments=14, radius1=rad, radius2=rad * 0.84, depth=dep,
-                                      matrix=Matrix.Translation(place(mid_a, 1.458, surf_out) + out_dir * off_d) @ turn_out)
+            # Smooth rounded brass strike anvil dome where the heavy ring raps at rest (z = 1.458):
+            anvil = bmesh.ops.create_uvsphere(b, u_segments=18, v_segments=10, radius=0.015)['verts']
+            bmesh.ops.scale(b, vec=(1.0, 0.55, 1.0), verts=anvil)
+            bmesh.ops.transform(b, matrix=Matrix.Translation(place(mid_a, 1.458, surf_out) + out_dir * 0.009) @ turn_out, verts=anvil)
             # Eagle chest shield & perched body (z = 1.552):
-            chest = bmesh.ops.create_uvsphere(b, u_segments=14, v_segments=8, radius=0.021)['verts']
-            bmesh.ops.scale(b, vec=(0.95, 0.72, 1.22), verts=chest)
+            chest = bmesh.ops.create_uvsphere(b, u_segments=18, v_segments=10, radius=0.021)['verts']
+            bmesh.ops.scale(b, vec=(0.95, 0.85, 1.15), verts=chest)
             bmesh.ops.translate(b, vec=place(mid_a, 1.552, surf_out) + out_dir * 0.013, verts=chest)
-            # Spread left & right 3-feather cartoon eagle wings (15.4 cm wingspan!):
+            # Clean sculpted spread eagle wings (smooth ovoids without overlapping 90-deg cube seams):
             for side_s in (-1.0, 1.0):
-                for fi, (span_a, lift_z, tilt_deg, w_len, w_h) in enumerate(((0.038, 1.564, 24.0, 0.052, 0.017),
-                                                                             (0.052, 1.580, 36.0, 0.058, 0.016),
-                                                                             (0.062, 1.596, 48.0, 0.054, 0.014))):
-                    feather = bmesh.ops.create_cube(b, size=1.0)['verts']
-                    bmesh.ops.scale(b, vec=(w_len, 0.010, w_h), verts=feather)
-                    rot_f = out_dir.rotation_difference(out_dir)   # identity quat helper
+                for fi, (span_a, lift_z, tilt_deg, w_len, w_h) in enumerate(((0.044, 1.568, 26.0, 0.030, 0.010),
+                                                                             (0.058, 1.588, 42.0, 0.034, 0.009))):
+                    feather = bmesh.ops.create_uvsphere(b, u_segments=18, v_segments=10, radius=1.0)['verts']
+                    bmesh.ops.scale(b, vec=(w_len, 0.006, w_h), verts=feather)
                     wing_mat = (Matrix.Translation(place(mid_a + side_s * span_a, lift_z, surf_out) + out_dir * (0.012 - fi * 0.001))
                                 @ Matrix.Rotation(math.radians(side_s * tilt_deg), 4, out_dir)
                                 @ Vector((1, 0, 0)).rotation_difference(w['a']).to_matrix().to_4x4())
@@ -1786,16 +1843,16 @@ def build_doors(scene, spec: dict, report: dict) -> None:
                     for f in {f for v in feather for f in v.link_faces}:
                         f.material_index = 1 if fi == 1 else 0
             # Domed eagle head + curved hooked beak gripping the pivot barrel (z = 1.584):
-            bmesh.ops.create_uvsphere(b, u_segments=14, v_segments=8, radius=0.016,
+            bmesh.ops.create_uvsphere(b, u_segments=18, v_segments=10, radius=0.016,
                                       matrix=Matrix.Translation(place(mid_a, 1.585, surf_out) + out_dir * 0.019))
-            beak = bmesh.ops.create_cone(b, cap_ends=True, segments=10, radius1=0.0085, radius2=0.002, depth=0.018)['verts']
+            beak = bmesh.ops.create_cone(b, cap_ends=True, segments=16, radius1=0.0085, radius2=0.003, depth=0.018)['verts']
             beak_dir = (out_dir * 0.72 + Vector((0, 0, -0.69))).normalized()
             bmesh.ops.transform(b, matrix=Matrix.Translation(place(mid_a, 1.575, surf_out) + out_dir * 0.030)
                                 @ Vector((0, 0, 1)).rotation_difference(beak_dir).to_matrix().to_4x4(), verts=beak)
             for f in {f for v in beak for f in v.link_faces}:
                 f.material_index = 1
             # Horizontal hinge barrel under the beak (z = 1.556):
-            bmesh.ops.create_cone(b, cap_ends=True, segments=12, radius1=0.007, radius2=0.007, depth=0.036,
+            bmesh.ops.create_cone(b, cap_ends=True, segments=16, radius1=0.007, radius2=0.007, depth=0.036,
                                   matrix=Matrix.Translation(place(mid_a, 1.556, surf_out) + out_dir * 0.022) @ turn_ax)
             me_crest = door_mesh(op['name'] + ' knocker crest', b, plate_origin, [brass_mat, bronze_mat])
             me_crest.shade_smooth()
@@ -1807,7 +1864,7 @@ def build_doors(scene, spec: dict, report: dict) -> None:
             # 2. Swinging heavy brass knocker stirrup ring hanging from the eagle's beak pivot (z = 1.556 -> 1.456):
             pivot_pt = place(mid_a, 1.556, surf_out) + out_dir * 0.022
             b = bmesh.new()
-            ring_segs, tube_segs = 24, 10
+            ring_segs, tube_segs = 20, 16
             rx, rz = 0.044, 0.049   # 8.8 cm wide x 9.8 cm drop oval ring
             ring_center = place(mid_a, 1.556 - rz, surf_out) + out_dir * 0.022
             loops = []
@@ -1861,19 +1918,23 @@ def railing_mesh(r: dict, ceiling: float, material, placed_posts: list | None = 
         bmesh.ops.translate(b, vec=(foot.x, foot.y, (foot.z + top) / 2), verts=made)
 
     # How far along it gets before its rail meets the ceiling: 1 is all the way.
-    reach = 1.0 if c.z + height <= ceiling else max(0.0, (ceiling - a.z - height) / (c.z - a.z))
+    meets_above = bool(r.get('meets_above'))
+    reach = 1.0 if (meets_above or c.z + height <= ceiling) else max(0.0, (ceiling - a.z - height) / (c.z - a.z))
     shared_a = any((a - p).length < 0.01 for p in posts)
     shared_c = any((c - p).length < 0.01 for p in posts)
     for end, at, shared in ((a, 0.0, shared_a), (c, 1.0, shared_c)):
-        if at <= reach and not shared:
+        if at <= reach and not shared and not (meets_above and at == 1.0):
             upright(end, end.z + height + 0.04, post)
             bmesh.ops.create_uvsphere(b, u_segments=10, v_segments=6, radius=post * 0.6,
                                       matrix=Matrix.Translation(end + Vector((0, 0, height + 0.04 + post * 0.4))))
             posts.append(end.copy())
     steps = max(1, round((c - a).length / gap))
     for i in range(1, steps):
-        foot = a.lerp(c, i / steps)
-        top = min(foot.z + height - rail / 2, ceiling)
+        at_i = i / steps
+        # Balusters past the point where the rail is cut off at the ceiling still run up to the ceiling
+        # (docs/room-spec.md): the basement banister guards its whole open side that way.
+        foot = a.lerp(c, at_i)
+        top = (foot.z + height - rail / 2) if meets_above else min(foot.z + height - rail / 2, ceiling)
         if top - foot.z > 0.25:   # on a flight the foot is inside the steps, a riser down. Less than this never shows
             upright(foot, top, bar)
     along_dir = (c - a).normalized() if (c - a).length > 1e-6 else Vector((1, 0, 0))
@@ -2127,8 +2188,28 @@ def merge_coplanar_walls(scene) -> None:
         return sum(1 for ov in overlaps if ov > 0.005) >= 2
 
     # Compute all connected components by integer index before modifying any Blender object:
-    visited = set()
+    shell_indices = [i for i, ob in enumerate(candidates) if ob.name.startswith('wall ')]
+    visited = set(shell_indices)
     components = []
+    # First, attach fitted wall boxes to each outer shell wall without bridging two shell walls together:
+    for s_idx in shell_indices:
+        comp_idx = [s_idx]
+        stack = [s_idx]
+        while stack:
+            cur = stack.pop()
+            for other in range(len(candidates)):
+                if other not in visited and shares_wall_seam(cur, other):
+                    # Only merge fitted wall boxes that are coplanar/parallel with this shell wall (same thin axis):
+                    s_span = boxes[s_idx][1] - boxes[s_idx][0]
+                    o_span = boxes[other][1] - boxes[other][0]
+                    s_thin = 0 if s_span.x < s_span.y else 1
+                    if o_span[s_thin] <= max(s_span[s_thin] * 2.5, 0.36):
+                        visited.add(other)
+                        comp_idx.append(other)
+                        stack.append(other)
+        if len(comp_idx) >= 2:
+            components.append([candidates[i] for i in comp_idx])
+    # Any remaining connected components among interior fitted wall boxes alone:
     for start in range(len(candidates)):
         if start in visited:
             continue
@@ -2308,10 +2389,7 @@ def render_shots(scene, spec: dict, out: str) -> None:
 
 
 def main() -> None:
-    raw_args = sys.argv[sys.argv.index('--') + 1:]
-    clean = '--clean' in raw_args
-    pos_args = [a for a in raw_args if not a.startswith('--')]
-    spec_path, out = map(os.path.abspath, pos_args[:2])
+    spec_path, out = map(os.path.abspath, sys.argv[sys.argv.index('--') + 1:])
     with open(spec_path, encoding='utf-8') as f:
         spec = json.load(f)
     with open(os.path.join(ROOT, 'models', 'models.json'), encoding='utf-8') as f:
@@ -2319,30 +2397,15 @@ def main() -> None:
     os.makedirs(out, exist_ok=True)
 
     game = None
-    if not clean and (spec.get('textures') or any('game' in p['source'] for p in spec['props'])):
+    if spec.get('textures') or any('game' in p['source'] for p in spec['props']):
         game = GameParts()   # read before switching to the room scene
     else:
         bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.data.scenes.new('room')
     bpy.context.window.scene = scene
     report = {'room': spec['room'], 'size': spec['size'], 'ceiling': spec['ceiling'], 'props': {}}
-    clean_helpers = {
-        'flat_material': flat_material,
-        'placement': placement,
-        'link': link,
-        'link_part': link_part,
-        'shape_mesh': shape_mesh,
-        'plain': plain,
-        'join': join,
-        'bounds': bounds,
-        'show_clean_canvas': show_clean_canvas,
-        'hole': hole,
-    }
     for prop in spec['props']:
-        if clean and 'game' in prop['source']:
-            clean_props.build_clean_prop(scene, prop, spec, report, clean_helpers)
-        else:
-            build_prop(scene, prop, game, models, spec, report)
+        build_prop(scene, prop, game, models, spec, report)
     if game:
         game.bm.free()
         swap_textures(spec, os.path.dirname(spec_path))
@@ -2366,9 +2429,8 @@ def main() -> None:
     report['placed'] = {ob.name: [round(v, 4) for v in ob.location] for ob in scene.objects if ob.parent is None}
     shutil.copy(spec_path, os.path.join(out, 'spec.json'))
     export(scene, out, report)
-    if not clean:
-        render_shots(scene, spec, out)
-    print('ROOM', spec['room'], 'built with', len(report['props']), 'props', '(clean-room)' if clean else '')
+    render_shots(scene, spec, out)
+    print('ROOM', spec['room'], 'built with', len(report['props']), 'props')
 
 
 main()

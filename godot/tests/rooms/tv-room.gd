@@ -4,6 +4,7 @@
 extends RefCounted
 
 const ROOM := "tv-room"
+const PhoneLift := preload("res://tests/phone_lift.gd")
 
 
 func run(t: Node) -> void:
@@ -12,21 +13,214 @@ func run(t: Node) -> void:
 	t.check("the TV and the record player have their behaviours", tv != null and records != null)
 	if tv == null or records == null:
 		return
+	_antenna_shapes(t, tv)
 	await _volume_knob(t, "the TV's", tv.volume_knob, tv.feed, Vector3(0.03, 0, 0))
 	await _volume_knob(t, "the record player's", records.volume_knob, records.feed, Vector3(0, -0.008, 0.02))
 	await _remote(t, tv)
+	await _phone_to_ear(t)
 	var player: Player = t.app.player
 	var stick := player.stick
 	await _sit(t, tv)
 	await _sit_holding(t, tv)
 	await _carry_tv(t, tv)
 	await _record_lid_and_vhs_eject(t, tv, records)
+	await _glow_and_outside(t, tv)
+	await t._room_light(ROOM)
 	player.stick = stick
 	player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
 	await t._frames(5)
 	var feet := player.body.global_position
 	t.check("back at the start, standing (feet at %s)" % feet, not player.seated and player.body.enabled
 			and feet.distance_to(t.app.house.spawn_at) < 0.02 and absf(player.head.position.y - 1.6) < 0.001)
+
+
+# The set's light on the room: the steady blue-white without a glow track; with one (tools/media.py), it
+# follows the picture, most of the way at once to a bright cut, less of the way back down. Seen from the
+# yards through the windows, the TV room is drawn as it is while the set is on, picture and light, and the
+# set plays on. Off, the far window is the glass's painted room again.
+func _glow_and_outside(t: Node, tv: Node) -> void:
+	var house: Node = t.app.house
+	var view: RoomView = house.view
+	var room: Node3D = tv.get_meta("room")
+	var camera := Camera3D.new()
+	camera.fov = 90.0
+	t.add_child(camera)
+	camera.make_current()
+	camera.look_at_from_position(Vector3(3.6, 1.6, -2.3), tv.screen_middle())   # in the TV room, facing the set
+	house.light(room, false)   # its light shows most in the dark
+	var glow := func() -> Color: return house._room_glows.get(room, {}).get("tv", Color.BLACK)
+	if tv.on:
+		tv._power()
+	tv._power()
+	await _until_playing(t, tv)
+	await t._frames(30)
+	t.check("with no glow track beside the episode, the set lights the room the steady blue-white (%s)" % glow.call(),
+			tv.on and tv._track.is_empty() and glow.call() == tv.GLOW)
+
+	# A copy of the episode with a glow track beside it: dark for its first half, then a cut to a bright shot.
+	var original := String(tv.seasons[tv.season][tv.episode])
+	var copy := "user://glow-test/" + original.get_file()
+	DirAccess.make_dir_recursive_absolute(copy.get_base_dir())
+	DirAccess.copy_absolute(tv.seasons[tv.season][tv.episode], copy)
+	var track := PackedByteArray()
+	for i in tv.GLOW_RATE:
+		track.append_array([16, 18, 30] if i < tv.GLOW_RATE / 2 else [250, 250, 250])
+	var file := FileAccess.open(copy.get_basename() + ".glow", FileAccess.WRITE)
+	file.store_buffer(track)
+	file.close()
+	var kept: Dictionary = tv.seasons
+	tv.seasons = {1: [copy]}
+	tv._power()
+	tv._power()
+	await _until_playing(t, tv)
+	t.check("beside the episode, its glow track is read (%d bytes)" % tv._track.size(), tv._track == track)
+	tv.video.paused = true
+	# One sample at a time, where the picture is: the set's own frames sample nothing meanwhile.
+	var sample := func(at: float) -> Color:
+		tv.video.stream_position = at
+		tv._glow_wait = 0.0
+		tv._follow_picture(0.0)
+		tv._glow_wait = 99.0
+		return glow.call()
+	var dark: Color
+	for i in 6:
+		dark = sample.call(0.2)
+	var bright: Color = tv._light_of(Color8(250, 250, 250))
+	var cut: Color = sample.call(0.75)
+	t.check("a cut to a bright shot: the room's light jumps most of the way at once, blue-white (%s to %s)" % [dark, cut],
+			dark.get_luminance() < 0.06 and cut.get_luminance() - dark.get_luminance() > 0.8 * (bright.get_luminance() - dark.get_luminance()) and cut.b > cut.r)
+	for i in 6:
+		sample.call(0.75)
+	var top: Color = glow.call()
+	var back: Color = sample.call(0.2)
+	t.check("back to a dark one, it eases down (%.3f to %.3f)" % [top.get_luminance(), back.get_luminance()],
+			back.get_luminance() < top.get_luminance() and back.get_luminance() > 0.4 * top.get_luminance())
+
+	# From outside. The TV room's window looks onto the back yard; the patio door beside it too. From the
+	# front lawn the TV room shows through the living room's bay window and its arch. The set faces east, and
+	# all three openings are east of its screen, in front of it. A live room only matters where windows show
+	# painted rooms: the game draws every room as itself at any distance, so the window tiers it had before
+	# (RoomView.WINDOW_TIERS, the benchmark's old-base) go on for these checks.
+	view.set_window_tiers("tiers")
+	var pane: Array = room.find_children("pane_surface", "MeshInstance3D", true, false).filter(func(m: Node) -> bool: return m.get_meta("window_pane", false))
+	var clear := func() -> bool: return pane.all(func(m: MeshInstance3D) -> bool:
+		return m.material_override.get_shader_parameter("screen_plane") != Vector4.ZERO and m.material_override.get_shader_parameter("has_interior") == 1.0)
+	t.check("on, its window glass in front of the screen fades to no painted room with distance, yet keeps it for slants and high sills (%d panes)" % pane.size(),
+			not pane.is_empty() and clear.call())
+	for spot: Array in [["the back yard, 8 m from the TV room's window", Vector3(1.75, 1.6, -13.0), Vector3(1.75, 1.3, -4.66)],
+			["the back yard, through the patio door from across the lawn", Vector3(7.5, 1.6, -11.5), Vector3(3.45, 1.2, -4.7)],
+			["the front lawn, through the living room", Vector3(2.0, 1.5, 9.5), Vector3(1.9, 1.2, 0.1)]]:
+		if not view.rooms.has("back-yard") or not view.rooms.has("front-porch"):
+			break
+		camera.look_at_from_position(spot[1], spot[2])
+		tv.video.stream_position = 0.05   # the test episode lasts a second: well before its end
+		tv.video.paused = false
+		await t._frames(3)
+		var from: float = tv.video.stream_position
+		await t._frames(10)
+		tv.video.paused = true
+		for i in 6:
+			dark = sample.call(0.2)
+		cut = sample.call(0.75)
+		view.settle()   # what went out of view a moment ago is put away, so only what this view draws is counted
+		var surfaces := _surfaces(room)   # what drawing the TV room from out here costs: a draw for each surface, about
+		print("PERF TV outside %s: tv-room surfaces drawn %d" % [spot[0], surfaces])
+		t.check("from %s the set is drawn, playing (%.2f s to %.2f s), and its light follows the picture (%.3f to %.3f)" % [spot[0], from, tv.video.stream_position, dark.get_luminance(), cut.get_luminance()],
+				view.drawn.has("room tv-room") and tv.screen.layers != 0 and tv.video.stream_position != from and cut.get_luminance() > dark.get_luminance() + 0.1)
+	# On the front porch, by the door, the TV room can't be seen: the set plays on, and its light stays, but
+	# the room isn't painted again for nobody.
+	camera.look_at_from_position(Vector3(5.5, 1.6, 6.6), Vector3(5.5, 1.4, 4.0))
+	await t._frames(3)
+	var before: Color = sample.call(0.2)
+	var unseen: Color = sample.call(0.75)
+	tv.video.stream_position = 0.05
+	tv.video.paused = false
+	var at: float = tv.video.stream_position
+	await t._frames(10)
+	t.check("on the front porch, with the TV room out of sight, the set plays on (%.2f s to %.2f s) and still lights its room, unpainted (%s)" % [at, tv.video.stream_position, unseen],
+			not view.drawn.has("room tv-room") and tv.on and tv.video.stream_position != at and unseen != Color.BLACK and unseen == before)
+	# Still out of sight, on to an episode with no glow track (one copied over before tracks, or not named
+	# SxxEyy): the room's light goes back to the steady blue-white at once, not the last tracked frame's.
+	var stale: Color = glow.call()
+	tv.seasons = {1: [original]}
+	tv.season = 1
+	tv.episode = 0
+	tv._tune()
+	await _until_playing(t, tv)
+	t.check("changing out of sight to an episode with no glow track, the room's light is the steady blue-white again (%s to %s)" % [stale, glow.call()],
+			not view.drawn.has("room tv-room") and tv._track.is_empty() and stale != tv.GLOW and glow.call() == tv.GLOW)
+
+	await _live_where_seen(t, tv, room, pane)
+
+	tv._power()
+	camera.look_at_from_position(Vector3(1.75, 1.6, -13.0), Vector3(1.75, 1.3, -4.66))
+	await t._frames(3)
+	view.settle()
+	t.check("switched off, from the far back yard the TV room is the glass's painted room again", not view.drawn.has("room tv-room") and view.impostor_rooms.has("tv-room")
+			and pane.all(func(m: MeshInstance3D) -> bool: return m.material_override.get_shader_parameter("screen_plane") == Vector4.ZERO))
+	view.set_window_tiers(RoomView.GAME_TIERS)
+	await t._frames(3)
+	view.settle()
+	t.check("with the game's own window tiers, from there the TV room is drawn as itself though its set is off, and its glass paints no room",
+			view.drawn.has("room tv-room") and view.impostor_rooms.is_empty() and not pane.is_empty()
+			and pane.all(func(m: MeshInstance3D) -> bool: return m.material_override.get_shader_parameter("fade_start") >= 1000.0))
+	tv.seasons = kept
+	house.light(room, true)
+	DirAccess.remove_absolute(copy)
+	DirAccess.remove_absolute(copy.get_basename() + ".glow")
+	camera.queue_free()
+	await t._frames(2)
+
+
+# A live room is drawn from afar only where its screen can be seen (RoomView.set_live): through a window in front
+# of the screen, from in front of it. The rumpus room's set faces south, away from its back window onto the back
+# yard, so switching it on too costs nothing there; and from the back yard's west corner, behind the plane of the
+# TV room's screen, the TV room is the painted room again though its set is on.
+func _live_where_seen(t: Node, tv: Node, room: Node3D, pane: Array) -> void:
+	var house: House = t.app.house
+	var view: RoomView = house.view
+	var rumpus: Node = null
+	for b: Node in house.behaviours:
+		if b.get_script().resource_path == "res://behaviours/tv.gd" and b.get_meta("room").name == "rumpus-room":
+			rumpus = b
+	if rumpus == null or not view.rooms.has("back-yard"):
+		return
+	var rumpus_room: Node3D = rumpus.get_meta("room")
+	var back: Array = rumpus_room.find_children("pane_surface", "MeshInstance3D", true, false).filter(func(m: Node3D) -> bool:
+		return m.get_meta("window_pane", false) and m.global_position.z < -6.5)   # its north window, onto the back yard
+	if not rumpus.on:
+		rumpus._power()
+	var camera := t.get_viewport().get_camera_3d()
+	camera.look_at_from_position(Vector3(8.0, 1.6, -15.0), Vector3(7.0, 1.2, -5.0))   # 9 m out in the back yard
+	await t._frames(3)
+	view.settle()
+	t.check("with both sets on, from 9 m out in the back yard the TV room is drawn (%d surfaces) and the rumpus room, its set facing away, is not (%d)" % [_surfaces(room), _surfaces(rumpus_room)],
+			view.drawn.has("room tv-room") and not view.drawn.has("room rumpus-room") and view.live.has("rumpus-room") and _surfaces(rumpus_room) < 20)
+	t.check("and the rumpus room's back window keeps its painted room at a distance (%d panes)" % back.size(),
+			not back.is_empty() and back.all(func(m: MeshInstance3D) -> bool: return m.material_override.get_shader_parameter("screen_plane") == Vector4.ZERO))
+	camera.look_at_from_position(Vector3(-2.0, 1.6, -17.5), Vector3(4.0, 1.2, -5.0))   # the west corner: behind the TV room's screen
+	await t._frames(3)
+	view.settle()
+	t.check("from the back yard's west corner, behind the TV room's screen, neither room is drawn (%d, %d surfaces)" % [_surfaces(room), _surfaces(rumpus_room)],
+			not view.drawn.has("room tv-room") and not view.drawn.has("room rumpus-room") and view.impostor_rooms.has("tv-room"))
+	rumpus._power()
+	t.check("switched off, the rumpus room is no longer live", not view.live.has("rumpus-room"))
+
+
+# The surfaces of a room on their layers now: about one draw each.
+static func _surfaces(room: Node3D) -> int:
+	var count := 0
+	for mi: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
+		if mi.layers != 0 and mi.is_visible_in_tree() and mi.mesh != null:
+			count += mi.mesh.get_surface_count()
+	return count
+
+
+func _until_playing(t: Node, tv: Node) -> void:
+	for i in 120:
+		if tv.video.is_playing() and tv.static_left <= 0.0:
+			return
+		await t._frames(1)
 
 
 func _carry_tv(t: Node, tv: Node) -> void:
@@ -76,7 +270,7 @@ func _volume_knob(t: Node, which: String, knob: Knob, feed: SpeakerFeed, hand_of
 	await t._go(hand, knob.part.global_position + hand_off * 4.0)
 	await t._go(hand, knob.part.global_position + hand_off)
 	await t._grip(hand, true)
-	t.check("a hand takes %s volume knob (it holds %s)" % [which, t.app.grabber.holding[hand].thing.part.name if t.app.grabber.holding.has(hand) else "nothing"], knob.holder == hand)
+	t.check("a hand takes %s volume knob (it holds %s)" % [which, t.app.grabber.held(hand).part.name if t.app.grabber.holding.has(hand) else "nothing"], knob.holder == hand)
 	await _twist(t, hand, knob, -20.0)   # clockwise, seen from the front
 	var louder := feed.loudness_db()
 	t.check("twisted clockwise, %s volume goes up (%.1f dB)" % [which, louder], louder > 0.5)
@@ -132,12 +326,18 @@ func _remote(t: Node, tv: Node) -> void:
 	var arm_top := remote.body.global_position.y
 	t.check("on the couch's arm (%.2f m up, by its south end)" % arm_top, absf(arm_top - 0.53) < 0.03 and couch != null
 			and (couch.global_transform * couch.mesh.get_aabb()).grow(0.01).has_point(remote.body.global_position))
+	var marked := {"power": "power", "channel up": "up", "channel down": "down", "volume up": "plus", "volume down": "minus"}
+	t.check("each button is marked for its job (%s)" % [tv.remote.marks], tv.remote.marks == marked and tv.remote.buttons.size() == marked.size())
+	var words: Array = tv.remote.labels.map(func(l: Label3D) -> String: return l.text)
+	t.check("and the remote is labelled POWER, CH and VOL (%s), the words drawn only near it" % [words],
+			words == ["POWER", "CH", "VOL"] and tv.remote.labels.all(func(l: Label3D) -> bool: return l.visibility_range_end > 0.0))
+	t.check("lying there, nobody holding it, it does nothing each frame", not tv.remote.is_processing())
 	var hand: XRController3D = t.right
 	var at := remote.body.global_position
 	await t._go(hand, at + Vector3(0, 0.2, 0))
 	await t._go(hand, at + Vector3(0, 0.01, 0))
 	await t._grip(hand, true)
-	t.check("a hand picks up the remote", remote.holder == hand)
+	t.check("a hand picks up the remote, and it wakes", remote.holder == hand and tv.remote.is_processing())
 	await t._go(hand, at + Vector3(-0.3, 0.35, 0), 30)
 	await t._frames(20)
 	t.check("and lifts it off the arm (%.2f m)" % (remote.body.global_position.y - at.y), remote.body.global_position.y - at.y > 0.25)
@@ -193,6 +393,29 @@ func _remote(t: Node, tv: Node) -> void:
 	var rest := remote.body.global_position
 	t.check("let go, it lands and settles (at %.2f m up, moving %.3f m/s)" % [rest.y, remote.body.linear_velocity.length()],
 			rest.y > 0.0 and rest.y < at.y and remote.body.linear_velocity.length() < 0.05)
+	t.check("and sleeps again", not tv.remote.is_processing())
+
+
+# Lift the phone's handset from its cradle to your ear, sitting on the couch's end cushion and standing
+# at the table, turning it as a wrist does on the way up. It leaves the cradle cleanly and stays where the
+# hand holds it all the way, touching nothing. It used to lie deep in its cradle's shape and thrash about
+# as it was taken (phone.gd, _through_phone), and the floor lamp's arm stood across the way up. The lift
+# itself is tests/phone_lift.gd, shared with the parents' bedroom's phone.
+func _phone_to_ear(t: Node) -> void:
+	var handset: Carried = t._holdable("Loose moving phone handset", ROOM)
+	var couch: Node = _mine(t, "couch")
+	t.check("the phone's handset and the couch are there", handset != null and couch != null)
+	if handset == null or couch == null:
+		return
+	var cradle := handset.body.to_global(handset.box.get_center())
+	var seat: Dictionary = couch.seats[0]
+	for s: Dictionary in couch.seats:   # the cushion by the phone
+		if (s.eye as Vector3).distance_to(cradle) < (seat.eye as Vector3).distance_to(cradle):
+			seat = s
+	# Sitting, you face the TV (west): the phone is on your left, so the left hand takes it to your left ear.
+	await PhoneLift.to_ear(t, handset, t.left, seat.eye + Vector3(0, -0.03, 0.08), Vector3.LEFT, "sitting on the couch")
+	# Standing at the table, facing it (east): the right hand, to your right ear.
+	await PhoneLift.to_ear(t, handset, t.right, Vector3(cradle.x - 0.45, 1.55, cradle.z + 0.08), Vector3.RIGHT, "standing at the table")
 
 
 # Pat a cushion: you sit on it, facing the TV, eyes at a seated height, with the remote in reach. The
@@ -291,13 +514,14 @@ func _sit_holding(t: Node, tv: Node) -> void:
 		return
 	var player: Player = t.app.player
 	t.app.house.tidy()
+	player.spawn(Vector3(3.55, 0.0, -1.1), PI * 0.5)
 	await t._frames(5)
 	var hand: XRController3D = t.right
 	var at := remote.body.global_position
 	await t._go(hand, at + Vector3(0, 0.2, 0))
 	await t._go(hand, at + Vector3(0, 0.01, 0))
 	await t._grip(hand, true)
-	await t._go(hand, at + Vector3(0.2, 0.3, 0), 20)
+	await t._go(hand, at + Vector3(-0.35, 0.3, 0), 20)
 	await t._frames(10)
 	t.check("the remote is in one hand before you sit", remote.holder == hand)
 	var held := hand.global_transform.affine_inverse() * remote.body.global_position   # where it sits in the hand
@@ -361,6 +585,24 @@ func _record_lid_and_vhs_eject(t: Node, tv: Node, records: Node) -> void:
 	if vcr != null and not vcr.tapes.is_empty():
 		vcr.tidy()
 		await t._frames(3)
+		# Every transport key is pressed by a fingertip and reaches the deck.
+		var heard := {}
+		for b: PushButton in [vcr.btn_rew, vcr.btn_play, vcr.btn_ff]:
+			var count := func(_hand): heard[b] = true
+			b.pressed.connect(count)
+			await t._press(b)
+			b.pressed.disconnect(count)
+		t.check("the VCR's REW, PLAY and FF keys each take a fingertip press (%d of 3)" % heard.size(), heard.size() == 3)
+
+		# EJECT with nothing in still answers: the slot flap kicks open and falls shut, and the deck stays empty.
+		await t._press(vcr.btn_eject)
+		var widest := 0.0
+		for i in 40:
+			widest = minf(widest, vcr._flap_pivot.rotation.x)
+			await t._frames(1)
+		t.check("pressing EJECT with no tape kicks the slot flap open, then it falls shut (opened %.0f deg, now %.1f deg, state=%s)" % [rad_to_deg(-widest), rad_to_deg(-vcr._flap_pivot.rotation.x), vcr.state],
+				widest < deg_to_rad(-15.0) and absf(vcr._flap_pivot.rotation.x) < deg_to_rad(1.0) and vcr.state == "empty")
+
 		var tape1: Dictionary = vcr.tapes[0]
 		var tape_c: Carried = tape1.carried
 		var tape_body: RigidBody3D = tape1.body
@@ -392,6 +634,47 @@ func _record_lid_and_vhs_eject(t: Node, tv: Node, records: Node) -> void:
 		await t._grip(t.right, false)
 		vcr.tidy()
 		await t._frames(4)
+
+
+# Playtest: "some force field hitting" by the antennas. An antenna is a thin bent wire, but its body was
+# one box round all of it, so a hand met air and played a knock. Rays through the antenna's box, across
+# it both ways, find its body only where the wire is drawn (within 2 cm), and the wire is still solid.
+func _antenna_shapes(t: Node, tv: Node) -> void:
+	for ear: Hinge in tv.antennas:
+		var mi := ear.part as MeshInstance3D
+		var faces := mi.mesh.get_faces()
+		var box := mi.global_transform * mi.mesh.get_aabb()
+		var space := mi.get_world_3d().direct_space_state
+		var air := 0
+		var wire := 0
+		var on_wire := 0
+		for across in [0, 2]:   # along x, then along z
+			for i in 20:
+				for j in 20:
+					var p := box.position + Vector3(0, box.size.y * (i + 0.5) / 20.0, 0)
+					p[2 - across] += box.size[2 - across] * (j + 0.5) / 20.0
+					var from := p
+					from[across] = box.end[across] + 0.3
+					var to := p
+					to[across] = box.position[across] - 0.3
+					var drawn := INF   # how far along the ray it meets the wire you see
+					for k in range(0, faces.size(), 3):
+						var hit_at: Variant = Geometry3D.segment_intersects_triangle(from, to,
+								mi.global_transform * faces[k], mi.global_transform * faces[k + 1], mi.global_transform * faces[k + 2])
+						if hit_at != null:
+							drawn = minf(drawn, from.distance_to(hit_at))
+					var q := PhysicsRayQueryParameters3D.create(from, to, Layers.MOVING | Layers.ITEMS)
+					q.exclude = [tv._set_body.body.get_rid()] if tv._set_body else []
+					var hit := space.intersect_ray(q)
+					var felt: bool = not hit.is_empty() and hit.collider == ear.body
+					if drawn < INF:
+						wire += 1
+						if felt and absf(from.distance_to(hit.position) - drawn) < 0.02:
+							on_wire += 1
+					elif felt and from.distance_to(hit.position) < drawn - 0.02:
+						air += 1
+		t.check("%s: a hand meets it only where it is drawn (%d of 800 rays hit air round it)" % [mi.name, air], air <= 8)
+		t.check("%s: and the wire itself is solid (%d of %d rays at it meet it)" % [mi.name, on_wire, wire], wire > 0 and on_wire >= wire * 0.8)
 
 
 # This room's behaviour of that script.

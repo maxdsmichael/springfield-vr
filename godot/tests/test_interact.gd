@@ -67,6 +67,7 @@ func _ready() -> void:
 	await _latch_and_trigger_hold_checks()
 	_knob_checks()
 	await _rumpus_prop_checks()
+	await _water_accounting_and_flow_checks()
 
 	var hung := Cord.coil(Vector3.ZERO, Vector3(0.5, 0, 0), 0.6, 60)
 	check("a slack cord runs from one end to the other and hangs between", hung[0].is_zero_approx() and hung[60].is_equal_approx(Vector3(0.5, 0, 0)) and hung[30].y < -0.05)
@@ -179,7 +180,32 @@ func _carried_checks() -> void:
 		await _hold(origin + Vector3(0.03 * (i + 1), 0.3, -0.3), true, 1)
 	await _frames(20)
 	check("a wall stops it, at x %.2f" % (cube.global_position.x - origin.x), cube.global_position.x - origin.x < 0.42)
+	# The hand goes on until it is 50 cm past the wall's far side, much further behind than LEFT_BEHIND.
+	# It used to jump to the hand, through the wall (a mop down the basement stairs).
+	for i in 15:
+		await _hold(origin + Vector3(0.6 + 0.03 * (i + 1), 0.3, -0.3), true, 1)
+	await _frames(20)
+	check("the hand 50 cm through the wall, it stays on this side, still held (x %.2f)" % (cube.global_position.x - origin.x),
+		cube.global_position.x - origin.x < 0.42 and thing.holder == left_hand)
 	await _hold(origin + Vector3(0, 0.3, -0.3), true, 30)
+	check("drawn back, it comes with the hand again", cube.global_position.distance_to(origin + Vector3(0, 0.3, -0.3)) < 0.03)
+	for i in 45:   # through the wall again and on, until the hand is more than LETS_GO from where it holds it
+		await _hold(origin + Vector3(0.03 * (i + 1), 0.3, -0.3), true, 1)
+	await _frames(5)
+	check("further on, the wall has it: the hand lets go, and it falls on this side (x %.2f)" % (cube.global_position.x - origin.x),
+		thing.holder == null and cube.global_position.x - origin.x < 0.42)
+	await _hold(origin + Vector3(0, 0.3, -0.3), false, 2)
+	thing.tidy()
+	await _hold(origin, true, 2)
+	await _hold(origin + Vector3(0, 0.3, -0.3), true, 30)
+	# Moved by the house rather than by the hand (sat down, sent back to the start), it comes along, walls or none.
+	Player.moved_at = Engine.get_physics_frames()
+	await _hold(origin + Vector3(1.05, 0.3, -0.3), true, 3)
+	check("moved by the house (Player.moved_at), it comes along through the wall (x %.2f)" % (cube.global_position.x - origin.x),
+		cube.global_position.x - origin.x > 0.95 and thing.holder == left_hand)
+	Player.moved_at = Engine.get_physics_frames()
+	await _hold(origin + Vector3(0, 0.3, -0.3), true, 30)
+	check("and back", cube.global_position.distance_to(origin + Vector3(0, 0.3, -0.3)) < 0.03)
 
 	# Thrown at a second cube, which is still frozen, and at a fixed prop behind that.
 	var second := _loose_cube(origin + Vector3(0, 0.25, -1.2))
@@ -206,6 +232,27 @@ func _carried_checks() -> void:
 	await _frames(3)
 	check("tidying puts it back", cube.global_position.distance_to(origin) < 0.001 and cube.freeze)
 	listener.free()
+
+	# Pushed into another loose thing that is wedged fast for a moment and then comes free (a broom pulled
+	# out of a closet past the mop in front of it): the held thing shoves it no faster than the hand moves.
+	# Held back while the hand went on, it used to chase the hand at up to 12 m/s and fling the other.
+	var pushed_at := Vector3(-5, 1, -9)
+	var under := _fixed_box(pushed_at + Vector3(0, -0.1, -0.3), Vector3(0.6, 0.1, 1.2), Layers.HAND_WORLD)   # a floor under both
+	var pusher := _loose_cube(pushed_at)
+	var wedged := _loose_cube(pushed_at + Vector3(0, 0, -0.12))
+	await _hold(pushed_at + Vector3(0, 0.5, 0), false, 2)
+	await _hold(pushed_at, true, 2)
+	check("a hand takes the cube that will push", (pusher.get_meta("holdable") as Carried).holder == left_hand)
+	var fastest := 0.0
+	for i in 24:   # the hand goes on toward the other, 2 cm a frame (about 1.4 metres a second)
+		wedged.freeze = i < 8   # wedged fast for the first frames, as the mop was, then free
+		await _hold(pushed_at + Vector3(0, 0, -0.02 * (i + 1)), true, 1)
+		fastest = maxf(fastest, wedged.linear_velocity.length())
+	await _hold(pushed_at + Vector3(0, 0, -0.48), false, 2)
+	check("a held thing pushes a loose one no faster than the hand moves (%.1f m/s at most)" % fastest, fastest < 2.5 and not wedged.freeze)
+	pusher.free()
+	wedged.free()
+	under.free()
 
 	# A heavy bench (11 kg, 80 cm wide): lags behind one fast hand, takes a second hand on the other end
 	# to share the weight and tilt between both hands, and promotes the second hand cleanly if the first lets go.
@@ -1058,7 +1105,7 @@ func _wrap_checks() -> void:
 	c.global_transform = stabbing
 	solid.global_transform = stabbing
 	grabber.take(c, carried)
-	var anchor: Node3D = grabber.holding[c].anchor
+	var anchor: Node3D = grabber.anchor_of(c)
 	check("the Grabber puts the hand you see on the glass that way round", anchor != null and deepest.call(anchor.global_transform) < 0.002)
 	grabber.release(c)
 	glass.free()
@@ -1286,9 +1333,15 @@ func _lamp_checks() -> void:
 	check("and the room's lights are left alone", lamp.on and (wall.get_surface_override_material(0) as BaseMaterial3D).albedo_color.is_equal_approx(lit_wall))
 	app.house.light(room, false)
 	check("the room going dark leaves a floor lamp lit", other.on and shade.material_override is ShaderMaterial)
+	var dim: Variant = (shade.material_override as ShaderMaterial).get_shader_parameter("tint")
+	check("and its shade still takes the dark room's light, as the wall does (%s)" % [dim], dim is Color and (dim as Color).v < 0.8)
 	app.house.light(room, true)
 	var glow := shade.material_override as ShaderMaterial
 	check("it glows in its own colour pushed toward lamplight", (glow.get_shader_parameter("colour") as Color).is_equal_approx(Color(0.6, 0.2, 0.1)))
+	# Playtest: a red shade lit went "from this red looking lamp to pure white". Lamplight through red cloth is red.
+	var through: Variant = glow.get_shader_parameter("light")
+	check("the light through a red shade is a warm red, not white (%s)" % [through],
+			through is Color and (through as Color).r > 0.9 and (through as Color).g < 0.6 and (through as Color).b < (through as Color).g)
 	PushButton.fake_tips = []
 	await _frames(3)
 	check("let go, it stays on", other.on)
@@ -1882,6 +1935,320 @@ func _rumpus_prop_checks() -> void:
 
 	root.queue_free()
 	await _frames(2)
+
+
+func _water_accounting_and_flow_checks() -> void:
+	check("ground water shaders declare ALPHA and depth_draw_never for true translucency",
+			"ALPHA" in Water.SHEET_SHADER and "depth_draw_never" in Water.SHEET_SHADER
+			and "ALPHA" in Water.PUDDLE_SHADER and "depth_draw_never" in Water.PUDDLE_SHADER)
+	check("granular WaterSheet uses 5 cm cells", is_equal_approx(Water.WaterSheet.CELL_M, 0.05))
+
+	# Clean slate for isolated water checks:
+	for p_old in get_tree().get_nodes_in_group(Water.PUDDLES):
+		if is_instance_valid(p_old):
+			p_old.free()
+	WaterDrain.reset_ledger()
+	await _frames(2)
+
+	var base := Vector3(80.0, 0.0, 80.0)
+	var upper_slab := _fixed_box(base + Vector3(0.0, 0.80, 0.0), Vector3(2.2, 0.1, 2.2), Layers.WORLD)
+	var lower_slab := _fixed_box(base + Vector3(2.4, -0.05, 0.0), Vector3(3.2, 0.1, 3.2), Layers.WORLD)
+	var drain := WaterDrain.new()
+	drain.drain_id = &"test/lower_grate"
+	drain.capture_radius = 0.30
+	drain.slope_radius = 4.2
+	add_child(drain)
+	drain.global_position = base + Vector3(1.65, 0.0, 0.0)
+	await _frames(2)
+
+	# 1. Premultiplied RGBA8 check with dark coffee on the lower slab: zero white RGB in dry texels.
+	var lower_sheet := Water.place_puddle(self, base + Vector3(2.4, 0.0, 0.5), 0.12, Water.COFFEE, lower_slab)
+	check("elevated or lower broad slabs >= 1.6 m spawn a WaterSheet", lower_sheet is Water.WaterSheet)
+	if lower_sheet is Water.WaterSheet:
+		var ws := lower_sheet as Water.WaterSheet
+		var c := ws._world_to_cell(base + Vector3(2.4, 0.0, 0.5))
+		var wet_px: Color = ws._image.get_pixel(c.x, c.y)
+		var dry_px: Color = ws._image.get_pixel(mini(c.x + 8, Water.WaterSheet.GRID_N - 1), c.y)
+		check("WaterSheet stores premultiplied wet pixels and zero-RGB dry texels",
+				wet_px.a > 0.01 and wet_px.r <= wet_px.a + 0.02 and dry_px == Color(0.0, 0.0, 0.0, 0.0))
+	for p_old in get_tree().get_nodes_in_group(Water.PUDDLES):
+		if is_instance_valid(p_old):
+			p_old.free()
+	WaterDrain.reset_ledger()
+	await _frames(2)
+
+	# 2. Multi-height cascade (y=0.85 upper platform -> waterfall off east lip -> y=0.0 floor -> drain) & mass balance:
+	var upper_hit := Water.place_puddle(self, base + Vector3(1.00, 0.85, 0.0), 0.45, Water.COLOUR, upper_slab)
+	check("high elevated broad platform (>= 1.6 m) also uses WaterSheet",
+			upper_hit is Water.WaterSheet and absf((upper_hit as Water.WaterSheet).sheet_y - 0.85) < 0.02)
+	await _frames(200)
+	var sum := WaterDrain.summary(get_tree())
+	var accounted := float(sum["active_surface_litres"]) + float(sum["falling_litres"]) + float(sum["drained_litres"]) + float(sum["evaporated_litres"]) + float(sum["wiped_litres"])
+	check("elevated sheet cascades down to the lower slab and reaches the open drain (drained=%.3f L)" % drain.drained_litres,
+			drain.drained_litres > 0.04)
+	check("the ledger has every litre of a cascade, the falling ones too (%.6f of 0.450000 L)" % accounted,
+			absf(accounted - 0.45) < 0.00002)
+
+	# 3. Closed/clogged drain backs water up on the floor, then drains once reopened:
+	for p_old in get_tree().get_nodes_in_group(Water.PUDDLES):
+		if is_instance_valid(p_old):
+			p_old.free()
+	await _frames(2)
+	drain.open = false
+	var before_closed := drain.drained_litres
+	Water.place_puddle(self, drain.global_position, 0.20, Water.COLOUR, lower_slab)
+	await _frames(25)
+	var closed_sum := WaterDrain.summary(get_tree())
+	check("a closed drain swallows 0 L and lets water pool above the grate",
+			is_equal_approx(drain.drained_litres, before_closed) and float(closed_sum["active_surface_litres"]) > 0.12)
+	drain.open = true
+	await _frames(45)
+	check("reopening the drain clears the backed-up pool into the drain (drained=%.3f L)" % (drain.drained_litres - before_closed),
+			drain.drained_litres > before_closed + 0.04)
+
+	# 4. A sheet that has come to rest sleeps (it only dries), and every litre is still accounted for:
+	#    beyond the drain's slope the floor is flat, so the water spreads, stops, and lies there drying slowly.
+	for p_old in get_tree().get_nodes_in_group(Water.PUDDLES):
+		if is_instance_valid(p_old):
+			p_old.free()
+	drain.slope_radius = 0.5
+	WaterDrain.reset_ledger()
+	await _frames(2)
+	var rest_at := drain.global_position + Vector3(1.2, 0.0, 0.6)
+	var resting := Water.place_puddle(self, rest_at, 0.05, Water.COLOUR, lower_slab) as Water.WaterSheet
+	var slept_after := -1
+	for i in 600:
+		await get_tree().physics_frame
+		if resting != null and is_instance_valid(resting) and resting._asleep:
+			slept_after = i
+			break
+	var rest_sum := WaterDrain.summary(get_tree())
+	var rest_accounted := float(rest_sum["active_surface_litres"]) + float(rest_sum["drained_litres"]) + float(rest_sum["evaporated_litres"]) + float(rest_sum["wiped_litres"])
+	check("a spilt sheet that stops moving goes to sleep (after %d ticks)" % slept_after, slept_after >= 72)
+	check("a sleeping sheet still accounts for every litre (%.5f of 0.05000 L)" % rest_accounted, absf(rest_accounted - 0.05) < 0.0002)
+	await _frames(90)
+	var dried_sum := WaterDrain.summary(get_tree())
+	var dried_accounted := float(dried_sum["active_surface_litres"]) + float(dried_sum["drained_litres"]) + float(dried_sum["evaporated_litres"]) + float(dried_sum["wiped_litres"])
+	check("a sleeping sheet keeps drying and writes it down (dried %.5f L, %.5f of 0.05000 L)" % [float(dried_sum["evaporated_litres"]), dried_accounted],
+			float(dried_sum["evaporated_litres"]) > float(rest_sum["evaporated_litres"]) and absf(dried_accounted - 0.05) < 0.0002)
+	if resting != null and is_instance_valid(resting):
+		Water.place_puddle(self, rest_at, 0.01, Water.COLOUR, lower_slab)
+		check("water poured on a sleeping sheet wakes it at once", not resting._asleep)
+	await _frames(30)
+	var woke_sum := WaterDrain.summary(get_tree())
+	var woke_accounted := float(woke_sum["active_surface_litres"]) + float(woke_sum["drained_litres"]) + float(woke_sum["evaporated_litres"]) + float(woke_sum["wiped_litres"])
+	check("after waking, every litre is still accounted for (%.5f of 0.06000 L)" % woke_accounted, absf(woke_accounted - 0.06) < 0.0002)
+	drain.slope_radius = 4.2
+
+	# 5. Nothing is lost on the way down. A puddle on a little table runs over the edge and falls to the
+	#    floor. (The waterfall it makes does not run in the tick it is made: that tick's water was lost.)
+	for p_old in get_tree().get_nodes_in_group(Water.PUDDLES):
+		if is_instance_valid(p_old):
+			p_old.free()
+	WaterDrain.reset_ledger()
+	var table := _fixed_box(base + Vector3(2.4, 0.75, -0.8), Vector3(0.5, 0.1, 0.5), Layers.WORLD)
+	await _frames(2)
+	var had := _water_accounted()
+	var on_table := Water.place_puddle(self, base + Vector3(2.5, 0.80, -0.8), 0.3, Water.COLOUR, table)
+	check("a little table top takes a small puddle, not a sheet", on_table != null and not on_table is Water.WaterSheet)
+	var worst := 0.0
+	var fell := false
+	for i in 72 * 40:
+		await get_tree().physics_frame
+		worst = maxf(worst, absf(_water_accounted() - had - 0.3))
+		fell = fell or (is_instance_valid(on_table) and on_table._waterfall != null and on_table._waterfall.flow > 0.0)
+		if get_tree().get_nodes_in_group(Water.PUDDLES).is_empty():
+			break
+	check("a puddle that runs off a table loses nothing on the way down (at worst %.6f L out, of 0.3 L)" % worst,
+			fell and worst < 0.00002)
+	table.queue_free()
+
+	# 6. A stream with nothing under it as far as it falls is written down as run off.
+	WaterDrain.reset_ledger()
+	var spout := Water.new()
+	add_child(spout)
+	spout.global_position = base + Vector3(40.0, 1.5, 0.0)
+	await _frames(2)
+	had = _water_accounted()
+	spout.flow = 1.0
+	await _frames(72)
+	spout.flow = 0.0
+	await _frames(2)
+	check("a stream that lands on nothing is written down as run off (%.4f of %.4f L)" % [_water_accounted() - had, Water.FULL],
+			absf(_water_accounted() - had - Water.FULL) < 0.0001)
+	spout.queue_free()
+
+	# 7. Four half-litre bottles fill a two-litre one: each physics tick a vessel gives its stream just what
+	#    it loses in that tick. (Told a rate once a frame, the stream carried a little more or less.)
+	var big := Vessel.new()
+	big.holds = 2.0
+	big.deep = 0.30
+	big.bottom = Vector2(0.05, 0.05)
+	big.mouth = Vector2(0.05, 0.05)
+	add_child(big)
+	big.global_position = base + Vector3(60.0, 0.0, 0.0)
+	for k in 4:
+		var small := Vessel.new()
+		small.holds = 0.5
+		small.deep = 0.20
+		small.bottom = Vector2(0.03, 0.03)
+		small.mouth = Vector2(0.015, 0.015)
+		small.water = 0.5
+		add_child(small)
+		# Tipped well over, the low side of its rim above the big one's mouth.
+		small.global_transform = Transform3D(Basis(Vector3.FORWARD, deg_to_rad(120.0)), big.global_position + Vector3(-0.19, 0.62, 0.0))
+		for i in 72 * 8:
+			await get_tree().physics_frame
+			if small.water <= 0.0 and small._pour.flow == 0.0:
+				break
+		await _frames(4)
+		small.free()
+	check("four half-litre bottles fill a two-litre bottle (%.6f L)" % big.water, absf(big.water - 2.0) < 0.00001)
+	big.free()
+
+	# 8. A vessel's water leaves the world only through the ledger: what a full cup can't hold runs over,
+	#    a broken cup spills, a hidden one keeps its water, and tidying, washing and drinking are written down.
+	var away := base + Vector3(64.0, 0.0, 0.0)   # nothing under it: what runs over is written down as run off
+	var brim := _test_vessel(away, 0.5)
+	brim.water = 0.5
+	had = _water_accounted()
+	brim.add(1.0)   # a litre into a full half-litre cup
+	for i in 72 * 6:
+		await get_tree().physics_frame
+		if brim.water <= brim.holds and brim._pour.flow == 0.0:
+			break
+	check("what a full cup can't hold runs over its brim, and none of it is lost (%.6f of 1.000000 L more, %.4f L left)" % [_water_accounted() - had, brim.water],
+			absf(_water_accounted() - had - 1.0) < 0.00001 and brim.water <= brim.holds + 0.00001)
+	brim.free()
+
+	var bath := _test_vessel(away, 2.0)
+	bath.gain = 50.0   # each litre that falls in counts 50: what runs over is only a fiftieth as much water
+	bath.water = 2.0
+	had = _water_accounted()
+	bath.add(0.005)
+	for i in 72 * 4:
+		await get_tree().physics_frame
+		if bath.water <= bath.holds and bath._pour.flow == 0.0:
+			break
+	check("a bath whose water counts for more spills only the water that fell in (%.6f of 0.005000 L more)" % (_water_accounted() - had),
+			absf(_water_accounted() - had - 0.005) < 0.00001)
+	bath.free()
+
+	var hider := Node3D.new()
+	add_child(hider)
+	var hidden := _test_vessel(away, 0.5, hider)
+	hidden.water = 0.2
+	hider.visible = false
+	await _frames(4)
+	check("a hidden vessel keeps its water (%.4f of 0.2000 L)" % hidden.water, is_equal_approx(hidden.water, 0.2))
+	hidden.water = 0.3
+	had = _water_accounted()
+	hidden.tidy()
+	check("tidying a vessel writes its water down (%.6f L out)" % (_water_accounted() - had), hidden.water == 0.0 and absf(_water_accounted() - had) < 0.00001)
+	hider.free()
+
+	var solids := Node3D.new()
+	add_child(solids)
+	var cup := _test_cup(solids, base + Vector3(3.2, 0.5, -1.0), "glass")   # over the lower slab
+	cup.water = 0.3
+	await _frames(2)
+	had = _water_accounted()
+	(cup.get_parent().get_meta("carried") as Carried).shatter()
+	await _frames(6)
+	check("a broken cup spills its water rather than losing it (%.6f L out, %.4f L left in it)" % [_water_accounted() - had, cup.water],
+			cup.water == 0.0 and absf(_water_accounted() - had) < 0.00001)
+
+	var washer: Node3D = (load("res://behaviours/dishwasher.gd") as GDScript).new()
+	add_child(washer)
+	washer.set_physics_process(false)   # no door or racks: only its wash is tried
+	washer.prop = washer
+	washer.global_position = away + Vector3(0.0, 0.0, 3.0)
+	var dirty := _test_cup(solids, washer.to_global(washer.TUB.get_center()), "ceramic")
+	dirty.water = 0.2
+	await _frames(2)
+	had = _water_accounted()
+	washer._wash_contents()
+	check("a dishwasher washes a cup's water down its drain, and says so (%.6f L out)" % (_water_accounted() - had),
+			washer.cleaned_items == 1 and dirty.water == 0.0 and absf(_water_accounted() - had) < 0.00001)
+	washer.free()
+
+	var can_mi := MeshInstance3D.new()
+	can_mi.mesh = CylinderMesh.new()
+	(can_mi.mesh as CylinderMesh).top_radius = 0.033
+	(can_mi.mesh as CylinderMesh).bottom_radius = 0.033
+	(can_mi.mesh as CylinderMesh).height = 0.122
+	add_child(can_mi)
+	can_mi.global_position = away + Vector3(0.0, 1.0, 6.0)
+	var can_c := Carried.make(can_mi, solids, {"tag": "grabbable", "kind": "prop", "material": "metal", "mass": 0.38})
+	can_mi.set_meta("carried", can_c)
+	var can: Node = (load("res://behaviours/soda_can.gd") as GDScript).new()
+	add_child(can)
+	can.setup(can_mi, null)
+	can.open_can()
+	var drinker := Drinker.new()
+	add_child(drinker)
+	drinker.head = Node3D.new()
+	drinker.add_child(drinker.head)
+	drinker.head.global_position = can.rim_world() + Vector3(0.0, 0.07, 0.0)
+	can.app = drinker
+	can_c.holder = left_hand
+	had = _water_accounted()
+	can._physics_process(0.5)   # half a second's sip
+	can_c.holder = null
+	check("drinking from a can writes down what was drunk (%.4f L drunk, %.6f L out)" % [0.355 - can.vessel.water, _water_accounted() - had],
+			can.vessel.water < 0.355 - 0.04 and absf(_water_accounted() - had) < 0.00001)
+	can.free()
+	drinker.free()
+	for mi: Node in [cup.get_parent(), dirty.get_parent(), can_mi]:
+		mi.free()
+	solids.free()
+
+	for p_old in get_tree().get_nodes_in_group(Water.PUDDLES):
+		if is_instance_valid(p_old):
+			p_old.free()
+	drain.queue_free()
+	upper_slab.queue_free()
+	lower_slab.queue_free()
+	WaterDrain.reset_ledger()
+	await _frames(2)
+
+
+# Every litre there is: lying, in a vessel, on its way down, or written down as gone.
+func _water_accounted() -> float:
+	var s := WaterDrain.summary(get_tree())
+	return float(s["active_surface_litres"]) + float(s["active_vessel_litres"]) + float(s["falling_litres"]) \
+			+ float(s["drained_litres"]) + float(s["evaporated_litres"]) + float(s["wiped_litres"])
+
+
+# An upright open vessel at `at`, holding `holds` litres, under `parent` (this test, by default).
+func _test_vessel(at: Vector3, holds: float, parent: Node = self) -> Vessel:
+	var v := Vessel.new()
+	v.holds = holds
+	v.deep = 0.10
+	v.bottom = Vector2(0.04, 0.04)
+	v.mouth = Vector2(0.04, 0.04)
+	parent.add_child(v)
+	v.global_position = at
+	return v
+
+
+# A loose cup of `material` at `at`, with its vessel, as a room's grabbable cup is made.
+func _test_cup(solids: Node3D, at: Vector3, material: String) -> Vessel:
+	var mi := MeshInstance3D.new()
+	mi.mesh = CylinderMesh.new()
+	(mi.mesh as CylinderMesh).top_radius = 0.04
+	(mi.mesh as CylinderMesh).bottom_radius = 0.035
+	(mi.mesh as CylinderMesh).height = 0.10
+	add_child(mi)
+	mi.global_position = at
+	mi.set_meta("carried", Carried.make(mi, solids, {"tag": "grabbable", "kind": "prop", "material": material, "mass": 0.3}))
+	return Vessel.of(mi, Vector3.UP)
+
+
+# Stands in for the app where a behaviour wants only its head: the player's mouth.
+class Drinker extends Node:
+	var head: Node3D
+	var grabber = null
 
 
 func _fixed_box(at: Vector3, size: Vector3, layer: int) -> StaticBody3D:

@@ -53,6 +53,7 @@ var _hand_sizzle_cd := {}     # XRController3D -> cooldown between sizzle SFX & 
 var _hand_prev_pos := {}      # XRController3D -> previous world position (waving clears soot faster)
 
 var stick: Callable = func() -> Vector2: return left.get_vector2("primary")   # the walking stick. Tests swap in a fake
+static var moved_at := -100   # the physics step you were last moved by the house, not your legs (spawn, sit, stand, a ladder): what you hold comes along, walls or none (Carried)
 var seated := false           # sitting on a seat (sit()): the body is switched off and your view is lowered
 var seat_eye := Vector3.INF   # where your eyes went when you sat
 var _seat_stand: Vector3      # where you stand up to
@@ -130,6 +131,7 @@ func build(ink: ShaderMaterial, the_grabber: HandGrabber = null) -> void:
 		_hand_sizzle_cd[c] = 0.0
 		_hand_prev_pos[c] = Vector3.ZERO
 		var solid: XRToolsCollisionHand = load(XRT + "hands/scenes/collision/collision_hand_%s.tscn" % Hands.side(c)).instantiate()
+		solid.set_script(SeenHand)   # the same hand, asking the physics world less each step (lib/seen_hand.gd)
 		solid.collision_mask = Layers.HAND_WORLD | Layers.MOVING   # drawers and wheels stop the hand, and it pushes them. Not doors: they turn out of its way (Hinge)
 		c.add_child(solid)
 		var hand: XRToolsHand = load(XRT + "hands/scenes/lowpoly/%s_hand_low.tscn" % Hands.side(c)).instantiate()
@@ -148,10 +150,6 @@ func build(ink: ShaderMaterial, the_grabber: HandGrabber = null) -> void:
 		if index >= 0:
 			_surface_knocks[c].finger = solid.get_node_or_null(NodePath(solid.hand_skeleton.get_bone_name(index)))
 		Hands.add_pusher(solid, solid.hand_skeleton)
-		var shadow := HandShadow.new()
-		shadow.name = "HandShadow_%s" % Hands.side(c)
-		add_child(shadow)
-		hand_shadows[c] = shadow
 
 
 # `over_all`: drawn over everything, as the panel is. Otherwise the room hides it where it is behind a
@@ -201,7 +199,9 @@ func spawn(at: Vector3, yaw: float) -> void:
 		if _fading:
 			_fading.kill()
 		_set_fade(0.0)
+	climber.stop()
 	body.teleport(Transform3D(Basis(Vector3.UP, yaw), at))
+	moved_at = Engine.get_physics_frames()
 
 
 # Sitting down (a couch: behaviours/couch.gd), decision R8. The view fades out, and fades in with your
@@ -232,6 +232,7 @@ func sit(eye: Vector3, yaw: float, stand_at: Vector3) -> void:
 	var ahead := -head.transform.basis.z   # which way your head faces in your real room
 	var turn := yaw - atan2(-ahead.x, -ahead.z)
 	global_transform = Transform3D(Basis(Vector3.UP, turn), eye - Basis(Vector3.UP, turn) * head.position)
+	moved_at = Engine.get_physics_frames()
 	await _fade_to(0.0)
 	if mine != _turn:
 		return
@@ -254,6 +255,7 @@ func stand() -> void:
 	var head_at := global_transform * head.position
 	global_position += Vector3(_seat_stand.x - head_at.x, 0.0, _seat_stand.z - head_at.z)
 	global_position.y = _stand_height
+	moved_at = Engine.get_physics_frames()
 	body.velocity = Vector3.ZERO
 	body.enabled = true
 	await _fade_to(0.0)
@@ -308,6 +310,7 @@ func _reseat() -> void:
 	if mine != _turn:
 		return
 	global_position += seat_eye - global_transform * head.position
+	moved_at = Engine.get_physics_frames()
 	await _fade_to(0.0)
 	if mine != _turn:
 		return
@@ -425,14 +428,6 @@ func _physics_process(dt: float) -> void:
 			knocks.reset()
 		_feel_hinges(space, seen)
 		_step_hand_singe(c, seen, dt)
-		var shadow: HandShadow = hand_shadows.get(c)
-		if shadow != null:
-			if seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE and (c.get_has_tracking_data() or c.position.length_squared() > 0.0001):
-				var held: Holdable = grabber.held(c) if grabber != null else null
-				var held_body: CollisionObject3D = held.body if held is Carried else null
-				shadow.update_for_hand(space, c, seen, held_body)
-			else:
-				shadow.clear()
 	if seated:
 		_seated_step(dt)
 		return

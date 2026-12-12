@@ -11,6 +11,8 @@ func run(t: Node) -> void:
 	await _high_chair(t)
 	await _tea(t)
 	await _sideboard(t)
+	for chair in ["dining chair west south", "dining chair west north", "dining chair east south", "dining chair east north", "dining chair north", "dining chair south"]:
+		await t._movable_chair(chair, ROOM, 5.0, 7.0)   # a wooden dining chair: 5 to 7 kg
 	await _chair(t)
 	await _hutch(t)
 	await _candlestick(t)

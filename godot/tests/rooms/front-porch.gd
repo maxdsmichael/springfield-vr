@@ -32,6 +32,7 @@ func run(test: Node) -> void:
 	await _driveway()
 	await _mailbox_and_birdbath()
 	await _window_streaks_door_panels_and_hand_shadow()
+	await t._room_light("front-hall", ROOM)   # the porch light, by its switch inside the front door
 	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
 	await t._frames(10)
 
@@ -57,8 +58,9 @@ func _start() -> void:
 		t.check("the bell push is a lean away (%.2f m)" % to_bell, to_bell < 1.15)
 
 
-# The bell push is outside, on the house front by the door's latch side. It rings the chime box inside
-# the front hall: ding as it goes in, dong as it comes out.
+# The bell push is outside, on the house front by the door's latch side. It drives the plunger of the
+# chime box inside the front hall: pushed in, the plunger strikes tube 1, ding; let out, tube 2, dong.
+# The sound is the tubes', from the hall.
 func _doorbell() -> void:
 	var bell: Node = t._behaviour("doorbell (doorbell)")
 	var button: PushButton = t._button("moving doorbell button", ROOM)
@@ -68,17 +70,32 @@ func _doorbell() -> void:
 	var at := button.part.global_position
 	t.check("the bell push is on the outside of the house front (%.3f)" % at.z, at.z > FACE and at.z < FACE + 0.05)
 	t.check("east of the door, by its latch, at hand height above the step (%.2f m up)" % at.y, at.x > 6.2 and at.x < 6.7 and at.y > 1.05 and at.y < 1.35)
-	t.check("its chime box is inside, in the front hall", bell.chime != null and t._in_room(bell.chime, "front-hall") and bell._at().z < 5.24)
-	t.check("its sounds have been made", Sounds.stream("doorbell_ding") != null and Sounds.stream("doorbell_dong") != null)
+	var chime: Node = bell.chime
+	t.check("it drives the chime box inside, in the front hall", chime != null and chime.plunger != null and t._in_room(chime.plunger, "front-hall") and chime._boxes[0].get_center().z < 5.24)
+	if chime == null or chime.plunger == null:
+		return
 	var rang: int = bell.rang
 	var donged: int = bell.donged
+	var ding: int = chime.struck[0]
+	var dong: int = chime.struck[1]
 	await t._press(button)
 	t.check("pushed in, it rings ding (%d)" % (bell.rang - rang), bell.rang == rang + 1)
-	await t._frames(40)
+	t.check("the plunger has struck tube 1, and only tube 1 (%d, %d)" % [chime.struck[0] - ding, chime.struck[1] - dong], chime.struck[0] == ding + 1 and chime.struck[1] == dong)
+	t.check("the ding is tube 1's note, ringing in the hall", chime.ringing(0) and "doorbell_ding" in chime._ringing[0].stream.resource_path and chime._ringing[0].global_position.z < 5.24)
+	var held: float = (chime.plunger.position - chime._rest).dot(chime._at_1 - chime._rest) / (chime._at_1 - chime._rest).length_squared()
+	t.check("the plunger is seen to have gone over to tube 1 (%.2f of the way)" % held, held > 0.5)
+	var throw_1: Vector3 = chime.plunger.get_parent().global_basis * (chime._at_1 - chime._rest)
+	var throw_2: Vector3 = chime.plunger.get_parent().global_basis * (chime._at_2 - chime._rest)
+	t.check("it goes level, 1 to 4 cm each way (%.3f m, %.3f m)" % [throw_1.length(), throw_2.length()],
+			absf(throw_1.y) < 0.001 and absf(throw_2.y) < 0.001 and throw_1.length() > 0.01 and throw_1.length() < 0.04 and throw_2.length() > 0.01 and throw_2.length() < 0.04 and throw_1.dot(throw_2) < 0.0)
+	await t._frames(50)
 	t.check("let out, it rings dong after it (%d)" % (bell.donged - donged), bell.donged == donged + 1)
+	t.check("the plunger has sprung back and struck tube 2 (%d, %d)" % [chime.struck[0] - ding, chime.struck[1] - dong], chime.struck[0] == ding + 1 and chime.struck[1] == dong + 1)
+	t.check("and come to rest between them", chime.plunger.position.distance_to(chime._rest) < 0.001)
 	bell.hit(null, at, 4.0)
-	await t._frames(40)
-	t.check("something thrown at the button rings it too", bell.rang == rang + 2 and bell.donged == donged + 2)
+	await t._frames(50)
+	t.check("something thrown at the button rings it too", bell.rang == rang + 2 and bell.donged == donged + 2 and chime.struck[0] == ding + 2 and chime.struck[1] == dong + 2)
+	chime.tidy()
 
 
 # The front door, from outside: not locked, taken by its outside knob, it swings in, into the hall.
@@ -284,18 +301,39 @@ func _from_the_street() -> void:
 	camera.fov = 90.0
 	t.add_child(camera)
 	camera.make_current()
-	var behind := ["living-room", "dining-room", "parents-bedroom", "bathroom", "maggies-room"]   # the rooms with a front window
+	var ground_front := ["living-room", "dining-room"]   # ground-floor front windows visible at eye level from the front walk
+	var upper_front := ["parents-bedroom", "bathroom", "maggies-room"]   # 2nd-storey windows (> 1.38 m above ground eye)
+	var behind := ground_front + upper_front
 	var far := ["kitchen", "kitchen-hallway", "rumpus-room", "garage", "basement", "half-bath", "lisas-room", "barts-room", "parents-bathroom", "tv-room"]
-	# Mid-yard on the front walk (5.8..7.4 m from the front windows): single-hop window rooms draw, 2nd-hop arches and indoor workers rest.
-	camera.look_at_from_position(Vector3(5.64, 1.6, 11.2), Vector3(5.64, 2.4, 5.0))
+	# The game's own window tiers ("full", 2026-12-12): from the street every front room is drawn as itself,
+	# upstairs too, and no window glass paints a stand-in room.
+	var game: Dictionary = RoomView.WINDOW_TIERS[RoomView.GAME_TIERS]
+	var fades := {}   # window_glass.gdshader's own defaults, which every pane keeps until set_window_tiers
+	for key: String in ["fade_start", "fade_end", "graze_start", "high_start"]:
+		var found := RegEx.create_from_string("uniform float %s = ([0-9.]+);" % key).search(RoomView.WINDOW_GLASS.code)
+		fades[key] = float(found.get_string(1)) if found else -1.0
+	t.check("the game draws every room through its windows at any distance (tiers %s; the glass's own fades %s)" % [view.window_tiers, fades],
+		view.window_tiers == RoomView.GAME_TIERS and view.window_cull_dist >= 1000.0 and view.window_high_sill >= 1000.0 and view.window_graze >= 1000.0 and view.window_arch_dist >= 1000.0
+		and fades.keys().all(func(k: String) -> bool: return is_equal_approx(fades[k], game[k])))
+	camera.look_at_from_position(Vector3(5.64, 1.6, 16.5), Vector3(5.64, 2.4, 5.0))   # in the street, looking at the house
+	await t._frames(3)
+	view.settle()
+	var full_rooms: Array = view.drawn.keys().filter(func(k: String) -> bool: return k.begins_with("room "))
+	t.check("from the street, with the game's own tiers, all 5 front rooms are drawn as themselves and none is painted (%s)" % ", ".join(full_rooms),
+		behind.all(func(r: String) -> bool: return view.drawn.has("room " + r)) and view.impostor_rooms.is_empty())
+	# The tiers the game had before (the benchmark's old-base): the painted rooms still work.
+	view.set_window_tiers("tiers")
+	# Mid-yard on the front walk (~5.0 m from the front windows): ground-floor window rooms draw in 3D without chaining
+	# into 2nd-hop interior arches, while 2nd-storey windows above eye level use 1-quad 3D Stereoscopic Interior Mapping.
+	camera.look_at_from_position(Vector3(5.64, 1.6, 10.2), Vector3(5.64, 2.4, 5.0))
 	await t._frames(3)
 	view.settle()
 	var walk_rooms: Array = view.drawn.keys().filter(func(k: String) -> bool: return k.begins_with("room "))
-	t.check("from the front walk, the rooms right behind the front windows draw without chaining into 2nd-hop interior arches (%s)" % ", ".join(walk_rooms),
-		view.drawn.has("room " + ROOM) and behind.all(func(r: String) -> bool: return view.drawn.has("room " + r)) and not far.any(func(r: String) -> bool: return view.drawn.has("room " + r)))
+	t.check("from the front walk, ground-floor window rooms draw in 3D while 2nd-storey windows use 1-quad 3D Interior Mapping without 2nd-hop chaining (%s)" % ", ".join(walk_rooms),
+		view.drawn.has("room " + ROOM) and ground_front.all(func(r: String) -> bool: return view.drawn.has("room " + r)) and upper_front.all(func(r: String) -> bool: return not view.drawn.has("room " + r) and view.impostor_rooms.has(r)) and not far.any(func(r: String) -> bool: return view.drawn.has("room " + r)))
 	t.check("glimpsing upstairs windows from the yard keeps their indoor script workers asleep", not view.awake.has("maggies-room"))
 
-	# Out in the street (> 8.5 m from the front windows, walking down Evergreen Terrace): 3D interior rooms
+	# Out in the street (> 6.8 m from the front windows, walking down Evergreen Terrace): 3D interior rooms
 	# cull to zero while all 5 front windows switch seamlessly to 1-quad 3D Stereoscopic Interior Mapping.
 	camera.look_at_from_position(Vector3(5.64, 1.6, 16.5), Vector3(5.64, 2.4, 5.0))   # in the street, looking at the house
 	await t._frames(3)
@@ -309,6 +347,7 @@ func _from_the_street() -> void:
 	t.check("from the street (> 8.5 m), 0 interior rooms draw in 3D while all 5 front windows stay visible via 1-quad 3D Interior Mapping (rooms=%s, impostors=%d, panes=%d)" % [
 		", ".join(rooms), view.impostor_rooms.size(), street_panes],
 		rooms == ["room " + ROOM] and behind.all(func(r: String) -> bool: return view.impostor_rooms.has(r)) and not far.any(func(r: String) -> bool: return view.drawn.has("room " + r)) and street_panes >= 5)
+	view.set_window_tiers(RoomView.GAME_TIERS)
 	t.app.head.make_current()
 	camera.queue_free()
 	await t._frames(2)
@@ -343,6 +382,19 @@ func _mailbox_and_birdbath() -> void:
 		flag.set_angle(flag.high * 0.9)
 		await t._frames(4)
 		t.check("the mailbox door folds down and its red flag pivots upright", door.angle() > deg_to_rad(70.0) and flag.angle() > deg_to_rad(70.0))
+	# Its post is wood and knocks as wood; the box on it is still galvanized metal.
+	var post := t.app.house.get_node(ROOM).find_child("mailbox", false, false) as MeshInstance3D
+	var hood := post.find_child("mailbox hood", true, false) as MeshInstance3D if post else null
+	var heard := {}
+	for part: MeshInstance3D in [post, hood]:
+		if part == null:
+			continue
+		var middle := part.global_transform * part.get_aabb().get_center()
+		var ray := PhysicsRayQueryParameters3D.create(middle + Vector3(0.3, 0, 0), middle, Layers.HAND_WORLD)
+		var hit := post.get_world_3d().direct_space_state.intersect_ray(ray)
+		heard[part] = Matter.knock_on(hit.collider, hit.shape) if hit else ""
+	t.check("a knock on the mailbox's post sounds of wood (%s), on its box of metal (%s)" % [heard.get(post), heard.get(hood)],
+			heard.get(post) == "door_knock" and heard.get(hood) == "knock_metal")
 	var bath_found := false
 	for v: Vessel in t.get_tree().get_nodes_in_group(Vessel.GROUP):
 		if t._in_room(v, ROOM):
@@ -395,25 +447,54 @@ func _window_streaks_door_panels_and_hand_shadow() -> void:
 		front.knocked.disconnect(on_knock)
 		t.check("lifting and releasing the brass eagle knocker drops it onto the strike stud and knocks (%d)" % heard_knocks[0],
 				heard_knocks[0] >= 1 and front.knocker.angle < 0.02)
+		await _knocker_strength_and_carry(front)
 
-	# 3. Approaching the front door to knock projects a tightening VR hand proximity contact shadow onto the door.
-	t.app.player.spawn(house.spawn_at, house.spawn_yaw)
-	await t._frames(6)
-	var shadow: HandShadow = t.app.player.hand_shadows.get(t.left)
-	t.check("each VR hand has a proximity contact shadow node", shadow != null)
-	if front != null and shadow != null:
-		front.set_angle(0.0)
-		var door_face := Vector3(5.64, 1.38, 5.28)   # shut front door's outdoor face (z ~ 5.28)
-		await t._go(t.left, door_face + Vector3(0.0, 0.0, 0.19), 8)   # ~10 cm finger gap (inside 22 cm halo range)
-		await t._frames(4)
-		var vis_far := shadow.visible
-		var prox_far := shadow.proximity
-		await t._go(t.left, door_face + Vector3(0.0, 0.0, 0.08), 8)   # knuckles/fingers right at the door
-		await t._frames(4)
-		var vis_near := shadow.visible
-		var prox_near := shadow.proximity
-		t.check("reaching toward the front door projects a contact shadow that tightens as knuckles approach (far=%.2f, near=%.2f)" % [
-			prox_far, prox_near], vis_far and vis_near and prox_near > prox_far + 0.20)
-		t.left.position = Vector3.ZERO
-		shadow.clear()
-		await t._frames(2)
+	# 3. No floating contact-shadow smudge quads are attached to the VR hands on doors or walls.
+	t.check("VR hands have no floating door/wall contact shadow quads", t.app.player.hand_shadows.is_empty())
+
+
+# The knocker: louder the harder it falls, and with the front door latched, heard in the hall from the
+# door's inside face as well as on the porch, carrying as far as the doorbell does.
+func _knocker_strength_and_carry(front: Door) -> void:
+	var walls := t.get_tree().get_first_node_in_group(SoundWalls.GROUP) as SoundWalls
+	var heard: Array = []   # [the room it plays in, its reach] for each knocker sound, read once it is placed
+	var listen := func(node: Node) -> void:
+		if node is AudioStreamPlayer3D and node.stream != null and node.stream.resource_path.get_file().begins_with("door_knocker"):
+			(func() -> void: heard.append([walls.room_of(node.global_position) if walls else "", node.unit_size])).call_deferred()
+	var loudest := [-INF]   # the loudest knock of a drop: a hard one bounces and knocks again, quieter
+	var on_knock := func(_hard: float) -> void: loudest[0] = maxf(loudest[0], front.knocker.last_loud)
+	front.set_angle(0.0)
+	await t._frames(4)
+	t.get_tree().node_added.connect(listen)
+	front.knocked.connect(on_knock)
+	front.knocker.lift_to(deg_to_rad(12.0))
+	await t._frames(40)
+	var light: float = loudest[0]
+	var light_heard := heard.duplicate()
+	loudest[0] = -INF
+	front.knocker.lift_to(deg_to_rad(80.0))
+	await t._frames(40)
+	var heavy: float = loudest[0]
+	front.knocked.disconnect(on_knock)
+	t.get_tree().node_added.disconnect(listen)
+	t.check("a full drop of the knocker is much louder than a little one (%.1f dB vs %.1f dB)" % [heavy, light], heavy > light + 6.0)
+	# Both as heard 3 m away (volume and reach, as Godot works it out). A firm rap of the knuckles, 1.5 m/s,
+	# plays at door.gd's own level for it.
+	var knocker_3m := heavy + linear_to_db(Sounds.CARRY["door_knocker"] / 3.0)
+	var firm := clampf((1.5 - Door.KNOCK_SPEED) / (Door.KNOCK_HARD - Door.KNOCK_SPEED), 0.0, 1.0)
+	var knuckles_3m := lerpf(-14.0, 0.0, firm) - 6.0 + linear_to_db(Sounds.REACH / 3.0)
+	t.check("a full drop of the knocker is louder than a firm knuckle rap (%.1f dB vs %.1f dB at 3 m)" % [knocker_3m, knuckles_3m], knocker_3m > knuckles_3m + 6.0)
+	var rooms := light_heard.map(func(h: Array) -> String: return h[0])
+	t.check("the latched front door sounds on both faces: the strike on the porch, the leaf in the hall (%s)" % [rooms],
+			front.body.freeze and rooms.size() == 2 and rooms.has("front-hall") and rooms.has("front-porch"))
+	t.check("the knocker carries round the house like the doorbell",
+			not heard.is_empty() and heard.all(func(h: Array) -> bool: return h[1] >= 5.0))
+	# The door shuts at the inside of its wall, so a knuckle rap on its outside face is nearer the hall's
+	# box than the porch's. It is still the porch's sound: the shut leaf divides the doorway.
+	if walls:
+		var mid := front.body.global_transform * front._box.get_center()
+		var face := Basis(front._axis, front.angle()) * front._face
+		var out := walls.room_of(mid + face * 0.04)
+		var into := walls.room_of(mid - face * 0.04)
+		t.check("a rap on the shut front door is heard on the side it was knocked (outside: %s, inside: %s)" % [out, into],
+				out == "front-porch" and into == "front-hall")

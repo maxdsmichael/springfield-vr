@@ -2,19 +2,31 @@
 # to the swinging Door leaf so it rides seamlessly as the door opens or shuts.
 #
 # Grab the brass ring, lift it outward (up to ~80 degrees), and let go: gravity swings it down onto the
-# brass strike anvil with a crisp metallic-on-wood door knock, a realistic rebound bounce, and a haptic rap.
+# brass strike anvil with a heavy cast-metal knock (a recording of a brass knocker on a wooden front
+# door), a rebound bounce, and a haptic rap. The harder it lands, the louder the knock. It carries round
+# the house like the doorbell (Sounds.CARRY). A shut door's whole leaf sounds when it is knocked, so the
+# knock is played again on the leaf's inside face: from the hall you hear the knock itself, not only what
+# gets through a shut door (lib/sound_walls.gd).
 class_name DoorKnocker
 extends Holdable
 
 const GRAVITY_ACCEL := 46.0   # rad/s^2 downward pull on the short ~10 cm heavy brass ring
 const BOUNCE := 0.24          # subtle brass rebound on a hard drop
 const MIN_STRIKE_VEL := 1.4   # rad/s: minimum angular speed at 0 deg to sound a knock
+const HARDEST := 12.0         # rad/s: as loud as it gets. Dropped from the top it lands at about 10, from 30 degrees about 5
+# Godot holds a 3D sound at +3 dB however close you are, so up close loudness stops growing at that cap.
+# The hardest knock reaches it 1.2 m away (Sounds.CARRY 5 m): at arm's length a light knock is still
+# clearly quieter than a heavy one, and a full drop still carries further than a firm rap of the knuckles.
+const QUIET_DB := -24.0       # the lightest knock
+const LOUD_DB := -9.0         # the hardest
+const INSIDE_DB := -3.0       # the leaf's far face, a little quieter than the strike itself
 
 var axis := Vector3.LEFT
 var high := deg_to_rad(80.0)
 var angle := 0.0
 var door: Door
 var knocks := 0
+var last_loud := -INF         # dB the last knock was played at, for the tests
 
 var _rest: Basis
 var _vel := 0.0
@@ -42,14 +54,11 @@ func _ready() -> void:
 
 
 func reach(point: Vector3) -> float:
-	if part is MeshInstance3D and (part as MeshInstance3D).mesh != null:
-		var world_center := part.global_transform * (part as MeshInstance3D).mesh.get_aabb().get_center()
-		return point.distance_to(world_center)
-	return point.distance_to(part.global_position)
+	return box_reach(point)
 
 
 func _reach_box() -> AABB:
-	return AABB()
+	return (part as MeshInstance3D).mesh.get_aabb() if part is MeshInstance3D and (part as MeshInstance3D).mesh != null else AABB()
 
 
 func _world_axis() -> Vector3:
@@ -120,12 +129,20 @@ func _physics_process(dt: float) -> void:
 
 func _strike(angular_speed: float) -> void:
 	knocks += 1
-	var lin_speed := clampf(angular_speed * 0.28, Door.KNOCK_SPEED + 0.15, Door.KNOCK_HARD)
+	var hard := clampf(inverse_lerp(MIN_STRIKE_VEL, HARDEST, angular_speed), 0.0, 1.0)
+	var loud := lerpf(QUIET_DB, LOUD_DB, hard)
+	var pitch := randf_range(0.97, 1.03)
+	var at := part.global_position
+	var heard := Sounds.play("door_knocker", at, loud, pitch)
+	last_loud = loud
+	if heard != null and door != null and door.body.freeze:   # latched shut: the same take from the inside face
+		var a := door.angle()
+		var face := Basis(door._axis, a) * door._face
+		Sounds.play_stream(heard.stream, at - face * (2.0 * door._out_of_face(at, a)), loud + INSIDE_DB, pitch, &"Master", heard.unit_size)
+	Haptics.tick(_last_hand, lerpf(0.28, 0.85, hard), 155.0)
 	if door != null:
-		door._knock(part.global_position, lin_speed, _last_hand, "metal")
-	else:
-		Sounds.play("impact_wood_hard", part.global_position, -4.0, 1.02)
-		Haptics.tick(_last_hand, 0.65, 155.0)
+		door._knocked_at = Time.get_ticks_msec() / 1000.0
+		door.knocked.emit(hard)
 
 
 func tidy() -> void:

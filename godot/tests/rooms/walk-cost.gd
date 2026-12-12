@@ -157,7 +157,7 @@ func run(tt: Node) -> void:
 			piano_walk.awake, real_bench.awake, real_piano.awake, hands.awake, most_awake],
 			maxi(maxi(piano_walk.awake, hands.awake), maxi(real_bench.awake, real_piano.awake)) <= most_awake + 2)
 	t.check("the hands on the keys played them (the last note was %d)" % notes, notes >= 0)
-	# Hands pressed on the piano cost more than hands in the air: each hand's 22 shapes slide on the piano's
+	# Hands pressed on the piano cost more than hands in the air: each hand's 16 shapes slide on the piano's
 	# exact shape, and each key that moves is drawn again. Measured 2.5 to 3 times the physics step and 1.7
 	# times the rest of the frame (December 2026). These hold it there: no worse than 4 times, and 3 times.
 	t.check("playing the piano costs a physics step no more than 4 times what hands over it do (%d us, over it %d us)" % [hands.on_physics, hands.off_physics],

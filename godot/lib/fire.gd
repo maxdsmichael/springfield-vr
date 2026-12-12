@@ -4,7 +4,7 @@
 class_name Fire
 extends RefCounted
 
-const GROUP := "fire_sources"   # nodes providing `flame_points() -> Array[Vector3]`
+const GROUP := "fire_sources"   # nodes providing `flame_points() -> Array[Vector3]`; each calls Fire.changed() when it lights or goes out
 const SCORCHED_META := "fire_orig_albedo"
 const FLAMMABLE_KINDS := ["paper", "wood", "picture_frame", "cloth"]
 const MARK_REACH := 0.035       # metres: a flame held this near a solid thing leaves a scorch mark on it
@@ -41,6 +41,43 @@ static var _mark_paint: ShaderMaterial
 static var _mark_probe: PhysicsShapeQueryParameters3D
 static var _steam_sound_ms := 0
 
+# What burns, asked of every source at most once a frame (_gather). Water asks Fire.douse many times a
+# tick (each stream, each falling segment, each wet cell of a spreading floor sheet), and candles and a
+# lighter-fluid trail ask any_flame_near: asking every source each time, and each making a new list of
+# its flame points, cost more than the water itself. A source that lights or goes out calls changed(),
+# so the next question asks again at once; and a new frame always asks again, as things move.
+const SOAK_REACH := Vector3(0.30, 0.34, 0.30)   # metres round a soaked, unlit bed of coals that water dries (barbecue, fireplace douse_at)
+static var _seen_physics := -1
+static var _seen_process := -1
+static var _sources: Array[Node] = []   # the sources lit, or soaked and unlit, in the group's order
+static var _source_points: Array = []   # each one's flame points (empty: soaked, unlit)
+static var _has_sweeps := false   # a moving source can cross a point outside its current box
+static var _flame_box := AABB()         # round every flame point
+static var _reach_box := AABB()         # round all that douse could reach: flames, coal beds, soaked coals
+static var _any_flame := false
+static var _any_reach := false
+static var _reach_all := false          # a soaked source with no coal bed: douse must ask it wherever the water is
+static var _beds: Array[AABB] = []      # the beds (BED) of the lit fires: lighter fluid catches anywhere in them
+
+# A fire's bed, round its coals_world(): the logs on the fireplace's andirons, the barbecue's coals. Fluid
+# squirted into it soaks the fire; fluid touching it while it burns catches (burning_at), not just fluid
+# near one of its few flame points.
+const BED := AABB(Vector3(-0.22, -0.10, -0.22), Vector3(0.44, 0.36, 0.44))
+
+# Puffs are used again rather than made and freed: a sizzling fire made dozens a second, each a new node,
+# a new material and an outline. They live under one node at the world's origin (_puff_root).
+static var _puffs: Array = []           # puffs that are done, ready to be used again
+static var _puff_root: Node3D
+static var _puff_paint := {}            # one unshaded material per colour, shared by every puff of it
+static var _house: Node                 # for its ink material
+static var _bursts: Array = []          # [place, msec, strength] of the steam bursts just made (spawn_steam_burst)
+
+# The loose things that scorch (FLAMMABLE_KINDS), for the stove and the barbecue. A thing's kind is set
+# when it is made, so the list is made again only when holdables come or go, or once a second.
+static var _flammables: Array = []   # Carried, untyped: a static array typed with a script class holds that script
+static var _flammables_count := -1
+static var _flammables_ms := 0
+
 
 static func _ensure_meshes() -> void:
 	if _puff_mesh == null:
@@ -55,47 +92,215 @@ static func _ensure_meshes() -> void:
 
 
 # Spawns a cel-shaded cartoon smoke or steam puff that rises, wobbles, swells, and shrinks cleanly to zero.
+# `parent` only says which world it is in: every puff hangs under one node at the origin, and moves in the world.
 static func spawn_puff(parent: Node, at: Vector3, colour: Color, radius := 0.032, rise := 0.36, life := 1.0, outlined := true) -> MeshInstance3D:
 	if parent == null or not parent.is_inside_tree():
 		return null
 	_ensure_meshes()
-	var puff := _Puff.new()
-	puff.mesh = _puff_mesh
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = colour
+	var tree := parent.get_tree()
+	if _puff_root == null or not is_instance_valid(_puff_root) or not _puff_root.is_inside_tree():
+		_puff_root = Node3D.new()   # under the root, not the House: the House takes each Node3D child of its own for a room
+		_puff_root.name = "Fire puffs"
+		tree.root.add_child(_puff_root)
+		_puffs.clear()
+	var puff: _Puff = null
+	while puff == null and not _puffs.is_empty():
+		puff = _puffs.pop_back()
+		if not is_instance_valid(puff):
+			puff = null
+	if puff == null:
+		puff = _Puff.new()
+		puff.mesh = _puff_mesh
+		_puff_root.add_child(puff)
+	var mat: StandardMaterial3D = _puff_paint.get(colour)
+	if mat == null:
+		mat = StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = colour
+		_puff_paint[colour] = mat
 	puff.material_override = mat
 	puff.max_radius = radius
 	puff.rise_speed = rise
 	puff.life = maxf(life, 0.15)
+	puff.age = 0.0
 	puff.phase = randf() * TAU
 	puff.drift = Vector3(randf_range(-0.08, 0.08), 0.0, randf_range(-0.08, 0.08))
-	parent.add_child(puff)
-	puff.global_position = at
+	puff.position = at   # the root is at the origin
 	puff.scale = Vector3.ONE * (radius * 0.45)
-	if outlined:
-		var house := parent.get_tree().root.find_child("House", true, false)
-		if house and house.has_method("outline"):
-			var hull := MeshInstance3D.new()
-			hull.mesh = _puff_mesh
-			hull.material_override = house.ink_material
-			puff.add_child(hull)
+	if outlined and puff.hull == null:
+		if _house == null or not is_instance_valid(_house):
+			_house = tree.root.find_child("House", true, false)
+		if _house and _house.has_method("outline"):
+			puff.hull = MeshInstance3D.new()
+			puff.hull.mesh = _puff_mesh
+			puff.hull.material_override = _house.ink_material
+			puff.add_child(puff.hull)
+	if puff.hull != null:
+		puff.hull.visible = outlined
+	puff.visible = true
+	puff.set_process(true)
 	return puff
 
 
 # Checks if any active fire source (lit lighter, stove burner, candle, fireplace, BBQ) has a flame within `within` m of `at`.
 static func any_flame_near(tree: SceneTree, at: Vector3, within := 0.11, ignore: Node = null, sources := GROUP) -> bool:
-	for src in tree.get_nodes_in_group(sources):
-		if src == ignore or not src.has_method("flame_points"):
+	if sources != GROUP:   # another group (the fireplace asks only its lighters): ask them now
+		for src in tree.get_nodes_in_group(sources):
+			if src == ignore or not src.has_method("flame_points"):
+				continue
+			if src.has_method("flame_near"):
+				if src.flame_near(at, within):
+					return true
+				continue
+			for pt: Vector3 in src.flame_points():
+				if pt.distance_to(at) <= within:
+					return true
+		return false
+	_gather(tree)
+	if not _any_flame or (not _has_sweeps and not _flame_box.grow(within).has_point(at)):
+		return false
+	for k in _sources.size():
+		if _sources[k] == ignore:
 			continue
+		var src: Node = _sources[k]
 		if src.has_method("flame_near"):
 			if src.flame_near(at, within):
 				return true
 			continue
-		for pt: Vector3 in src.flame_points():
+		for pt: Vector3 in _source_points[k]:
 			if pt.distance_to(at) <= within:
 				return true
 	return false
+
+
+# Whether fire is at `at`, for lighter fluid: a flame within `within` of it, or a lit fire's bed (BED).
+static func burning_at(tree: SceneTree, at: Vector3, within := 0.11, ignore: Node = null) -> bool:
+	if any_flame_near(tree, at, within, ignore):   # gathers this frame's sources and beds
+		return true
+	for bed: AABB in _beds:
+		if bed.grow(within).has_point(at):
+			return true
+	return false
+
+
+# Whether `at` is in the bed of the fire whose coals are at `coals`.
+static func in_bed(coals: Vector3, at: Vector3) -> bool:
+	return BED.has_point(at - coals)
+
+
+# Where a segment from `from` to `to` first meets the faces drawn of `meshes`: {position, normal, on}, in
+# the world, the normal toward `from`, `on` the mesh it meets; empty if it misses them all. For lighter
+# fluid, which lands on what you see of a fire's bed where its shape for the physics is coarser, or missing
+# (a behaviour's fluid_hit).
+static func seen_hit(meshes: Array[MeshInstance3D], from: Vector3, to: Vector3) -> Dictionary:
+	var best := {}
+	var best_d := INF
+	var span := AABB(from, Vector3.ZERO).expand(to)
+	for mi in meshes:
+		if not span.intersects(mi.global_transform * mi.mesh.get_aabb()):
+			continue
+		var to_mesh := mi.global_transform.affine_inverse()
+		var hit := mi.mesh.generate_triangle_mesh().intersect_segment(to_mesh * from, to_mesh * to)   # the mesh keeps it: made once
+		if hit.is_empty():
+			continue
+		var at: Vector3 = mi.global_transform * (hit.position as Vector3)
+		if from.distance_squared_to(at) < best_d:
+			best_d = from.distance_squared_to(at)
+			var out := (to_mesh.basis.transposed() * (hit.normal as Vector3)).normalized()
+			best = {"position": at, "normal": out if out.dot(from - at) >= 0.0 else -out, "on": mi}
+	return best
+
+
+# Burning fluid whose flames fill `flames` (the spots of a lighter-fluid trail that burn): a fire whose
+# bed (BED) one of them licks into catches too, if any fluid at all is on its logs or coals. Not dry ones:
+# a few seconds of burning fluid beside them only blackens them, as a lighter's flame does (real charcoal
+# needs minutes of flame). The trail asks as a spot catches, and again a dozen times a second while it
+# burns, so fluid that reaches the logs after the flame beside them caught lights them too.
+static func light_soaked_beds(tree: SceneTree, flames: Array[AABB]) -> void:
+	if flames.is_empty():
+		return
+	_gather(tree)   # the soaked, unlit fires are among the sources, with no flame points
+	if not _any_reach:
+		return   # no fire lit or soaked anywhere
+	var all := flames[0]
+	for flame in flames:
+		all = all.merge(flame)
+	if not _reach_box.intersects(all):
+		return   # none near: most questions, as a trail burns away from any fire
+	var sources := _sources   # kept: a fire lit here makes the next _gather new lists
+	var points := _source_points
+	for k in sources.size():
+		var src = sources[k]
+		if not ((points[k] as Array).is_empty() and is_instance_valid(src) and src.has_method("coals_world") and src.has_method("ignite")):
+			continue
+		var bed := AABB(src.coals_world() + BED.position, BED.size)
+		if not bed.intersects(all):
+			continue
+		for flame in flames:
+			if bed.intersects(flame):
+				src.ignite()
+				break
+
+
+# Something lit, went out, or was soaked: the next question asks every source again (see _gather).
+static func changed() -> void:
+	_seen_physics = -1
+
+
+# Asks every source in GROUP for its flames, unless that was done this frame and nothing has changed since.
+static func _gather(tree: SceneTree) -> void:
+	var physics := Engine.get_physics_frames()
+	var process := Engine.get_process_frames()
+	if physics == _seen_physics and process == _seen_process:
+		return
+	_seen_physics = physics
+	_seen_process = process
+	# New lists, not cleared ones: a douse_path or douse_segment still walking the old ones keeps them.
+	_sources = []
+	_source_points = []
+	_has_sweeps = false
+	_any_flame = false
+	_any_reach = false
+	_reach_all = false
+	_beds = []
+	for src in tree.get_nodes_in_group(GROUP):
+		if not is_instance_valid(src) or not src.has_method("flame_points"):
+			continue
+		var pts: Array = src.flame_points()
+		if pts.is_empty():
+			if src.has_method("douse_at") and "fluid_litres" in src and float(src.fluid_litres) > 0.0:
+				_sources.append(src)
+				_source_points.append(pts)
+				if src.has_method("coals_world"):
+					_reach(src.coals_world(), SOAK_REACH)
+				else:
+					_reach_all = true
+			continue
+		_sources.append(src)
+		_source_points.append(pts)
+		_has_sweeps = _has_sweeps or src.has_method("flame_near")
+		for pt: Vector3 in pts:
+			_flame_box = _flame_box.expand(pt) if _any_flame else AABB(pt, Vector3.ZERO)
+			_any_flame = true
+			_reach(pt, Vector3.ONE * 0.08)
+		if src.has_method("coals_world"):
+			var coals: Vector3 = src.coals_world()
+			_reach(coals, Vector3(0.26, 0.30, 0.26))
+			_beds.append(AABB(coals + BED.position, BED.size))
+	_flame_box = _flame_box.grow(0.001)   # so a point on its edge is inside
+
+
+static func _reach(at: Vector3, half: Vector3) -> void:
+	var box := AABB(at - half - Vector3.ONE * 0.001, half * 2.0 + Vector3.ONE * 0.002)
+	_reach_box = _reach_box.merge(box) if _any_reach else box
+	_any_reach = true
+
+
+# A source's flame points as they are now: none if it has gone out since the frame began.
+static func _points_now(tree: SceneTree, src: Node) -> Array:
+	_gather(tree)
+	var k := _sources.find(src)
+	return _source_points[k] if k >= 0 else []
 
 
 # Emits a sizzle hiss and rising white cel-shaded steam cloud where water meets a live flame.
@@ -107,6 +312,19 @@ static func spawn_steam_burst(parent: Node, at: Vector3, strength := 0.6) -> voi
 	if now - _steam_sound_ms >= 130:
 		_steam_sound_ms = now
 		Sounds.play("hand_sizzle", at, lerpf(-10.0, -1.5, s), randf_range(0.86, 1.08))
+	# Water on coals douses them every tick, and each burst used to add its puffs on top of the last
+	# tick's: hundreds alive, two draws each. A burst within 3 cm of one at least as strong, made under
+	# 80 ms ago, adds none: the cloud there has barely risen (its puffs rise about 4 cm in that time and
+	# are 6 to 17 cm across), so it looks the same. Bursts elsewhere still puff: along a burning trail, and
+	# the big one as coals go out, 4 cm above the sizzle just before it (a thrown pot makes both at full strength).
+	var k := _bursts.size() - 1
+	while k >= 0:
+		if now - int(_bursts[k][1]) >= 80:
+			_bursts.remove_at(k)
+		elif (_bursts[k][0] as Vector3).distance_to(at) < 0.03 and float(_bursts[k][2]) >= s:
+			return
+		k -= 1
+	_bursts.append([at, now, s])
 	var count := 1 if s < 0.45 else (2 if s < 0.8 else 3)
 	for i in count:
 		var jitter := Vector3(randf_range(-0.04, 0.04), float(i) * 0.03, randf_range(-0.04, 0.04)) * (0.5 + s)
@@ -116,16 +334,26 @@ static func spawn_steam_burst(parent: Node, at: Vector3, strength := 0.6) -> voi
 # Systemic water-douses-fire engine interaction: any water emitter, stream, splash, vessel or spreading
 # sheet calls `Fire.douse*` with its world position and water volume, extinguishing or quenching any
 # `Fire.GROUP` flame within reach without emitter-specific hardcoding.
-static func douse(tree: SceneTree, at: Vector3, radius := 0.16, litres := 0.02) -> int:
+static func douse(tree: SceneTree, at: Vector3, radius := 0.16, litres := 0.02, directly_hit: Node = null) -> int:
 	if tree == null or litres <= 0.0002:
 		return 0
+	# Rain checks each flame for shelter. A drop on this one mustn't also put
+	# out a different source just inside the umbrella or across a window.
+	if directly_hit:
+		return _quench(directly_hit, at, radius, litres, at)
+	_gather(tree)
+	if not _reach_all and not (_any_reach and _reach_box.grow(radius).has_point(at)):
+		return 0   # nothing lit or soaked anywhere near: most calls, as a sheet of water spreads
 	var put_out := 0
-	for src in tree.get_nodes_in_group(GROUP):
-		if not is_instance_valid(src) or not src.has_method("flame_points"):
+	var sources := _sources
+	var points := _source_points
+	for i in sources.size():
+		var src = sources[i]
+		if not is_instance_valid(src):
 			continue
-		var pts: Array = src.flame_points()
+		var pts: Array = points[i]
 		if pts.is_empty():
-			if src.has_method("douse_at") and "fluid_litres" in src and float(src.fluid_litres) > 0.0:
+			if float(src.fluid_litres) > 0.0:   # soaked, unlit: still soaked now?
 				src.douse_at(at, radius, litres)
 			continue
 		var near := false
@@ -142,28 +370,36 @@ static func douse(tree: SceneTree, at: Vector3, radius := 0.16, litres := 0.02) 
 				hit_pt = c
 		if not near:
 			continue
-		if src.has_method("douse_at"):
-			if bool(src.douse_at(at, radius, litres)):
-				put_out += 1
-		elif src.has_method("extinguish"):
-			src.extinguish()
-			spawn_steam_burst(src, hit_pt, 0.5)
-			put_out += 1
-		elif src.has_method("set_lit"):
-			src.set_lit(false)
-			spawn_steam_burst(src, hit_pt, 0.35)
-			put_out += 1
+		put_out += _quench(src, at, radius, litres, hit_pt)
 	return put_out
+
+
+static func _quench(src: Node, at: Vector3, radius: float, litres: float, hit_pt: Vector3) -> int:
+	if src.has_method("douse_at"):
+		return int(bool(src.douse_at(at, radius, litres)))
+	if src.has_method("extinguish"):
+		src.extinguish()
+		spawn_steam_burst(src, hit_pt, 0.5)
+	elif src.has_method("set_lit"):
+		src.set_lit(false)
+		spawn_steam_burst(src, hit_pt, 0.35)
+	else:
+		return 0
+	return 1
 
 
 static func douse_segment(tree: SceneTree, from: Vector3, to: Vector3, radius := 0.12, litres := 0.02) -> int:
 	if tree == null or litres <= 0.0002:
 		return 0
+	_gather(tree)
+	if not _any_flame or not AABB(from, Vector3.ZERO).expand(to).grow(radius + 0.06).intersects(_flame_box):
+		return 0
 	var put_out := 0
-	for src in tree.get_nodes_in_group(GROUP):
-		if not is_instance_valid(src) or not src.has_method("flame_points"):
+	var sources := _sources   # kept: a douse below that puts one out makes the next _gather new lists
+	for src in sources:
+		if not is_instance_valid(src):
 			continue
-		var pts: Array = src.flame_points()
+		var pts := _points_now(tree, src)   # one doused a moment ago in this loop has none
 		if pts.is_empty():
 			continue
 		for pt: Vector3 in pts:
@@ -177,16 +413,22 @@ static func douse_segment(tree: SceneTree, from: Vector3, to: Vector3, radius :=
 static func douse_path(tree: SceneTree, points: PackedVector3Array, radius := 0.12, litres := 0.02) -> int:
 	if tree == null or points.size() < 2 or litres <= 0.0002:
 		return 0
-	var active: Array[Node] = []
-	for src in tree.get_nodes_in_group(GROUP):
-		if is_instance_valid(src) and src.has_method("flame_points") and not src.flame_points().is_empty():
-			active.append(src)
-	if active.is_empty():
+	_gather(tree)
+	if not _any_flame:
 		return 0
-	var put_out := 0
 	var n := points.size()
+	var path_box := AABB(points[0], Vector3.ZERO)
+	for i in range(1, n):
+		path_box = path_box.expand(points[i])
+	if not path_box.grow(radius + 0.06).intersects(_flame_box):
+		return 0   # no flame anywhere near the stream: every tick a tap or a hose runs
+	var active: Array[Node] = []
+	for k in _sources.size():
+		if not (_source_points[k] as Array).is_empty() and is_instance_valid(_sources[k]):
+			active.append(_sources[k])
+	var put_out := 0
 	for src in active:
-		var pts: Array = src.flame_points()
+		var pts := _points_now(tree, src)   # one doused a moment ago in this loop has none
 		var hit := false
 		var i := 0
 		while i < n - 1 and not hit:
@@ -200,6 +442,25 @@ static func douse_path(tree: SceneTree, points: PackedVector3Array, radius := 0.
 					break
 			i += 2
 	return put_out
+
+
+# The loose things made of what scorches (FLAMMABLE_KINDS): a short list, where every holdable in the
+# house (about 300 hinges, knobs, cloths and things) used to be walked for each lit burner every tick.
+static func flammables(tree: SceneTree) -> Array:
+	var count := tree.get_node_count_in_group(Holdable.GROUP)
+	var now := Time.get_ticks_msec()
+	if count != _flammables_count or now - _flammables_ms > 1000:
+		_flammables_count = count
+		_flammables_ms = now
+		var kinds := []
+		for k: String in FLAMMABLE_KINDS:
+			if Matter.KINDS.has(k):
+				kinds.append(Matter.KINDS[k])
+		_flammables = []
+		for h in tree.get_nodes_in_group(Holdable.GROUP):
+			if h is Carried and (h as Carried).kind in kinds:
+				_flammables.append(h)
+	return _flammables
 
 
 # Darkens a flammable Carried prop with a toasted/charred scorch tint; `restore_scorched` undoes all scorching on Tidy.
@@ -441,19 +702,22 @@ class _Puff extends MeshInstance3D:
 	var age := 0.0
 	var phase := 0.0
 	var drift := Vector3.ZERO
+	var hull: MeshInstance3D   # its ink outline, made the first time it is used outlined
 
 	func _process(dt: float) -> void:
 		age += dt
 		var t := age / life
-		if t >= 1.0:
-			queue_free()
+		if t >= 1.0:   # done: hidden, and kept to be used again
+			visible = false
+			set_process(false)
+			Fire._puffs.append(self)
 			return
 		var vel := Vector3(drift.x + sin(age * 4.5 + phase) * 0.05, rise_speed * (1.0 - 0.35 * t), drift.z + cos(age * 4.1 + phase) * 0.05)
 		if Fire.hood_suction_at != Vector3.INF:
-			var to_hood := Fire.hood_suction_at - global_position
+			var to_hood := Fire.hood_suction_at - position
 			if to_hood.length() < 0.85 and to_hood.y > -0.05:
 				vel = vel.lerp(to_hood.normalized() * 0.95, 0.65)
-		global_position += vel * dt
+		position += vel * dt   # its parent is at the origin, so this is where it is in the world
 		var env := sin(minf(t * 1.35, 1.0) * PI)
 		if t < 0.25:
 			env = lerpf(0.35, 1.0, t / 0.25)

@@ -32,6 +32,8 @@
 
 ## Interactive
 
+- Rainwater from the upper roof and the rumpus room runs through white gutters into two downpipes. The grates below feed the storm drain in the street.
+- Move the bucket out from under the eaves to collect rain. Cover it with the umbrella to stop it filling. Rain on exposed coals cools them with a hiss.
 - **TV-room patio door** (`behaviours/patio_door.gd`): look straight through its glass window between the TV room and back yard even while shut; turn/pull either brass knob to swing it open and walk out onto the back patio.
 - **Homer's barbecue** (`behaviours/barbecue.gd`): toss props onto the hollow charcoal bed without clipping, squirt `patio lighter fluid` and ignite with `patio lighter` (soaking `>= 0.18 L` unleashes the full 3.8 m *Treehouse of Horror I* mushroom-cloud fireball and flashes the sky!), and pour water from `yard bucket` (filled at `patio tap`) to **douse the burning coals in sizzling white steam**.
 - **Bart's climbable treehouse** (`godot/lib/interact/climb_movement.gd`): grip any of the 8 bolted trunk rungs (`treehouse rung 01..08`) and pull yourself hand-over-hand up the oak tree, grab `landing west grip` or `landing east grip` to pull onto the deck, and walk inside the clubhouse to sit or toss the wooden toy blocks.

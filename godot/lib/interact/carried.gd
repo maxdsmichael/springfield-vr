@@ -36,12 +36,17 @@ const PLACE_NEAR := 0.07     # metres: a loose part let go this near its place g
 const TOP_SPEED := 12.0      # metres a second: the fastest it chases the hand
 const TOP_SPIN := 30.0       # radians a second
 const LEFT_BEHIND := 0.25    # caught on something, this far behind the hand, it comes to the hand
+const LETS_GO := 0.8         # metres: held back by a wall while your real hand went on through, this far from where you hold it, it is let go (_physics_process)
+const JUST_MOVED := 2        # physics steps: this soon after you were moved (Player.moved_at), it comes to the hand through walls too
+const NUDGES := 0.5          # metres a second: up against another loose thing, it goes no faster than the hand plus this (_physics_process)
 const HIT_SPEED := 0.6       # metres a second: slower touches are not a hit
 const PUSHING := 0.3         # metres a second: a hand slower than this, with the thing it holds stopped short of it, is pushing the thing on (pushed_toward)
 const THROWS_OFF := 1.5     # metres a second: striking something this fast, it loses what sits on it
 const KEEPS_UP := 1.5        # kilograms: up to this it follows the hand at once; heavier things lag
 const TWO_HAND_SIZE := 0.30  # metres: long tools and wide boxes can be held with both hands at once
 const TWO_HAND_MASS := 2.5   # kilograms: heavy things can be lifted with both hands to halve the weight lag
+const HEAVY := 20.0          # kilograms in one hand: at this and over, it hangs SAG low and is slowest to follow and to turn
+const SAG := 0.10            # metres: how far below the hand the heaviest one-handed lift hangs
 const PALM_OUT := 0.08      # metres: a palm this far from the outside of a thing or less is put on it. Further inside, it is a big hollow thing (a chair)
 const BIG := 0.4             # metres: taller loose things stop the walking body. Smaller ones would trip it
 const SEAT_TILT := 0.75      # set down on a seat tipped further than this (the cosine: about 40 degrees), it is being poured or dropped, not put down
@@ -55,6 +60,10 @@ var has_place := false       # it goes back into its place when let go near it: 
 var seat = null              # the loose thing (a Carried) or the drawer (a Slide) it rides on, until taken or knocked
 var riders: Array[Carried] = []
 var _on_seat: Transform3D    # where it is on its seat
+var _seat_was := Transform3D()   # where its seat was, and where it was, when last put on it: neither moved, nothing to do
+var _sat_was := Transform3D()
+var _sat := false                # it has been put on this seat at least once
+var _pictures := {}              # a thing that breaks: its pictures' colours, read back while loading (_remember_colour)
 var _seat_home = null        # the seat the room put it on, and where on it: it goes back there
 var _home_on_seat: Transform3D
 
@@ -67,8 +76,9 @@ var on_break: Callable       # optional (holder, speed) -> bool: custom break (a
 var needs_two_hands := false
 var second_holder: XRController3D   # optional second hand helping carry or steer a heavy or long prop
 var _shards: Shards
-var _grip: Transform3D       # where it sits in the first hand
+var _grip: Transform3D       # where it sits in the first hand, before it hangs any lower (_held_pose)
 var _second_grip: Transform3D
+var _in_hand := false        # a hand has it: taken and not yet let go. Passed to the other hand it never is let go (Grabber), so it still hangs low (_on_taken)
 var _grip_p1_local := Vector3.ZERO
 var _grip_p2_local := Vector3.ZERO
 var _home: Transform3D
@@ -78,8 +88,10 @@ var _last_impact_frame := -1000
 var _moving := Vector3.ZERO  # last step's speed, since a collision has already slowed it when we hear of it
 var _wanted: Vector3         # where the hand had it last step
 var _hand_speed := 0.0       # metres a second: how fast the hand that holds it is moving it
+var _hand_speed_was := 0.0   # and the step before: two physics steps can share one hand pose, so one step may read 0
 var _strain_clock := 0.0     # throttles low-frequency weight-strain haptics on heavy lifts
 static var _probe := PhysicsShapeQueryParameters3D.new()   # a ball that asks the physics what is at a point (touches)
+static var _balls := {}                                     # its sizes: radius -> a ball kept, not resized each ask (that rebuilds it in the physics)
 
 
 func _init() -> void:
@@ -96,16 +108,17 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 		_add_hollow_container_shapes(b, mesh, size, info)
 	else:
 		var shape := CollisionShape3D.new()
-		shape.shape = mesh.mesh.create_convex_shape()
+		shape.shape = mesh.mesh.create_convex_shape(true, false) if _corners(mesh.mesh) > 360 else mesh.mesh.create_convex_shape()
 		b.add_child(shape)
 	for part: Node in mesh.get_children():   # its plain parts are fixed to it (a decanter's stopper): a hand takes it by them too
 		if part is MeshInstance3D and part.get_meta("extras", {}).get("tag", "") == "fixed":
+			var pm := (part as MeshInstance3D).mesh
 			var more := CollisionShape3D.new()
-			more.shape = (part as MeshInstance3D).mesh.create_convex_shape()
+			more.shape = pm.create_convex_shape(true, false) if _corners(pm) > 360 else pm.create_convex_shape()
 			more.transform = part.transform
 			more.set_meta("prop", part)
 			b.add_child(more)
-			size = size.merge(part.transform * (part as MeshInstance3D).mesh.get_aabb())
+			size = size.merge(part.transform * pm.get_aabb())
 	Matter.apply(b, size, info)
 	solids.add_child(b)
 	b.global_transform = mesh.global_transform
@@ -123,7 +136,37 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 		carried.add_to_group(SWATTABLE)
 	if info.get("solid", true) and size.size.y > BIG:   # a chair still stops the body while it walks, like other furniture
 		b.collision_layer |= Layers.FURNITURE
+	if carried.kind.has("breaks"):   # once the room is done painting it
+		carried._remember_colour.call_deferred()
 	return carried
+
+
+# How many corners its triangles have: what get_faces().size() gives. An ArrayMesh (any mesh from a
+# room) keeps its counts, so this needn't read the whole mesh back from the graphics as get_faces does.
+static func _corners(mesh: Mesh) -> int:
+	if not mesh is ArrayMesh:
+		return mesh.get_faces().size()
+	var corners := 0
+	for i in mesh.get_surface_count():
+		var count: int = mesh.surface_get_array_index_len(i) if mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_INDEX else mesh.surface_get_array_len(i)
+		match mesh.surface_get_primitive_type(i):   # as Mesh.generate_triangle_mesh counts them
+			Mesh.PRIMITIVE_TRIANGLES:
+				if count % 3 == 0:
+					corners += count
+			Mesh.PRIMITIVE_TRIANGLE_STRIP:
+				if count >= 3:
+					corners += (count - 2) * 3
+	return corners
+
+
+# The colour its pieces are when it breaks (Matter.colour_of) needs its pictures read back from the
+# graphics: a stall. They are read while loading instead, and kept. Its paint can change after that
+# (a room's light goes off, the house is tidied and a malt bottle gets its glass back), and the colour
+# is still worked out from what was read, as it breaks, with nothing read back: only colours changed.
+# A picture painted on since is read as the house is tidied (tidy), not as it breaks.
+func _remember_colour() -> void:
+	if is_instance_valid(looks) and looks is MeshInstance3D:
+		_pictures = Matter.pictures_of(looks, _pictures)
 
 
 # A spot on `on` (in its own frame, at the height things stand at) that takes what is set down within
@@ -195,6 +238,7 @@ func sit_on(other, home := true) -> void:
 func _take_seat(other, where: Transform3D) -> void:
 	seat = other
 	_on_seat = where
+	_sat = false
 	body.add_collision_exception_with(other.body)
 
 
@@ -237,7 +281,9 @@ func _enter_tree() -> void:
 	body.body_shape_entered.connect(_sound_contact)
 	body.sleeping_state_changed.connect(func():   # nudged awake by something else: it can press things again
 		if not body.sleeping and not body.freeze:
-			astir[self] = true)
+			astir[self] = true
+		elif lies_still():
+			astir.erase(self))
 	taken.connect(_on_taken)
 	released.connect(_on_released)
 	hit.connect(_on_hit)
@@ -365,45 +411,54 @@ func allows_two_hands(hand: XRController3D) -> bool:
 
 
 func take_second(c: XRController3D) -> void:
+	var held := _held_pose()   # before the second hand changes how low it hangs
 	second_holder = c
 	if needs_two_hands:
 		body.gravity_scale = 0.0
-	_grip = holder.global_transform.affine_inverse() * body.global_transform
-	_second_grip = c.global_transform.affine_inverse() * body.global_transform
-	var to_body := body.global_transform.affine_inverse()
-	_grip_p1_local = to_body * holder.global_position
-	_grip_p2_local = to_body * c.global_position
+	_grip = holder.global_transform.affine_inverse() * held
+	_second_grip = c.global_transform.affine_inverse() * held
+	var to_held := held.affine_inverse()
+	_grip_p1_local = to_held * holder.global_position
+	_grip_p2_local = to_held * c.global_position
 	_wanted = _wanted_pose().origin
 
 
 func release_second(_c: XRController3D) -> void:
+	var held := _held_pose()   # before the weight goes back onto one hand
 	second_holder = null
 	if needs_two_hands:
 		body.gravity_scale = 1.0
 	if holder != null:
-		_grip = holder.global_transform.affine_inverse() * body.global_transform
-		_wanted = (holder.global_transform * _grip).origin
+		_grip = holder.global_transform.affine_inverse() * held
+		_wanted = _wanted_pose().origin   # with the sag, as each step measures it: else the hand seems to jump the sag in one step (_hand_speed)
 
 
 func promote_second() -> void:
+	var held := _held_pose()   # before the weight goes onto the hand that stays
 	holder = second_holder
 	if needs_two_hands:
 		body.gravity_scale = 1.0
 	second_holder = null
 	if holder != null:
-		_grip = holder.global_transform.affine_inverse() * body.global_transform
-		_wanted = (holder.global_transform * _grip).origin
+		_grip = holder.global_transform.affine_inverse() * held
+		_wanted = _wanted_pose().origin
 
 
 # Its real shape, not its box: fingers go round a glass.
 # ponytail: that shape is the hull of its mesh, so a chair is solid between its legs. A hand in there keeps the plain holding pose.
 func touches(point: Vector3, near: float) -> bool:
-	if _probe.shape == null:
-		_probe.shape = SphereShape3D.new()
-	_probe.shape.radius = near
+	var ball: SphereShape3D = _balls.get(near)   # a hand asks this a few hundred times as it takes a thing, at two sizes
+	if ball == null:
+		ball = SphereShape3D.new()
+		ball.radius = near
+		_balls[near] = ball
+	_probe.shape = ball
 	_probe.transform.origin = point
 	_probe.collision_mask = body.collision_layer
-	return body.get_world_3d().direct_space_state.intersect_shape(_probe).any(func(found: Dictionary) -> bool: return found.collider == body)
+	for found: Dictionary in body.get_world_3d().direct_space_state.intersect_shape(_probe):
+		if found.collider == body:
+			return true
+	return false
 
 
 # The palm goes onto the outside of the thing. From inside it, it comes out on the side the hand came
@@ -462,6 +517,10 @@ func grip_at(hand: Transform3D) -> Transform3D:
 
 
 func tidy() -> void:
+	if kind.has("breaks"):   # once every behaviour has tidied too: a picture one painted on is read now, not as it breaks
+		_remember_colour.call_deferred()
+	if not broken and holder == null and second_holder == null and body.freeze and seat == _seat_home and body.global_transform.is_equal_approx(_home):
+		return
 	if broken:   # whole again
 		broken = false
 		enabled = true
@@ -476,12 +535,18 @@ func tidy() -> void:
 	body.global_transform = _home
 	body.linear_velocity = Vector3.ZERO
 	body.angular_velocity = Vector3.ZERO
+	astir.erase(self)
 
 
 func _on_taken(c: XRController3D) -> void:
 	second_holder = null
-	_grip = c.global_transform.affine_inverse() * body.global_transform   # from your real hand: taken, it stays just where it is, however far the hand you see was held back
-	_wanted = (c.global_transform * _grip).origin
+	# From your real hand: taken, it stays just where it is, however far the hand you see was held back.
+	# Taken up from where it lies, that is where the hand holds it, and a heavy thing stays down until the
+	# hand has lifted it by its sag. Passed from the other hand, it already hangs that low: the grip is
+	# taken from above it, by as much, so it hangs from this hand just as it did from that one.
+	_grip = c.global_transform.affine_inverse() * (_held_pose() if _in_hand else body.global_transform)
+	_in_hand = true
+	_wanted = _wanted_pose().origin
 	_leave_seat()
 	body.freeze = false
 	body.gravity_scale = 1.0 if needs_two_hands else 0.0
@@ -490,22 +555,13 @@ func _on_taken(c: XRController3D) -> void:
 
 func _on_released(c: XRController3D) -> void:
 	second_holder = null
+	_in_hand = false
 	body.gravity_scale = 1.0
 	if broken:
 		return
-	var place: Transform3D = _seat_home.body.global_transform * _home_on_seat if _seat_home else _home   # on its seat, wherever that has gone
 	# Measured to where your real hand has it: the thing itself may be held off by the very cradle it sits in.
-	if has_place and (c.global_transform * _grip).origin.distance_to(place.origin) < PLACE_NEAR:
-		if _seat_home:
-			_take_seat(_seat_home, _home_on_seat)
-		body.freeze = true
-		body.global_transform = place
-		body.linear_velocity = Vector3.ZERO
-		body.angular_velocity = Vector3.ZERO
-		var cue := Matter.contact_cue(Matter.surface(_seat_home.body), Matter.surface(body)) if _seat_home else ""
-		Sounds.play(cue if cue else "land_" + kind.sound, place.origin, -12.0, 1.0)
-		Haptics.clack(c, 0.24)
-		put_back.emit()
+	if has_place and (c.global_transform * _grip).origin.distance_to(_place().origin) < PLACE_NEAR:
+		go_back(c)
 		return
 	for other in body.get_colliding_bodies():   # let go lying in a drawer
 		if _lie_in(other):
@@ -515,6 +571,27 @@ func _on_released(c: XRController3D) -> void:
 	# Prevent a vertical thin rod (like a screwdriver) dropped with synthetic zero angular velocity from balancing on its point.
 	if box.size.y > maxf(box.size.x, box.size.z) * 3.5 and absf(body.global_basis.y.normalized().y) > 0.92 and body.angular_velocity.length_squared() < 0.04:
 		body.angular_velocity += Vector3(0.35, 0.0, 0.22)
+
+
+# Into its place, as if let go there: it lies in it, still, with the sound of it going in, and says
+# `put_back`. A behaviour may send it there when it knows better than PLACE_NEAR where the part was
+# put (phone.gd: a handset let go anywhere inside its phone).
+func go_back(c: XRController3D) -> void:
+	var place := _place()
+	if _seat_home:
+		_take_seat(_seat_home, _home_on_seat)
+	body.freeze = true
+	body.global_transform = place
+	body.linear_velocity = Vector3.ZERO
+	body.angular_velocity = Vector3.ZERO
+	var cue := Matter.contact_cue(Matter.surface(_seat_home.body), Matter.surface(body)) if _seat_home else ""
+	Sounds.play(cue if cue else "land_" + kind.sound, place.origin, -12.0, 1.0)
+	Haptics.clack(c, 0.24)
+	put_back.emit()
+
+
+func _place() -> Transform3D:   # on its seat, wherever that has gone
+	return _seat_home.body.global_transform * _home_on_seat if _seat_home else _home
 
 
 func _on_hit(_by: Node3D, _at: Vector3, how_fast: float) -> void:
@@ -611,13 +688,46 @@ func shatter() -> void:
 		if rider.seat == self:
 			rider.hit.emit(body, body.global_position, 0.0)
 	Sounds.play("break_" + kind.sound, body.global_position)
-	_shards = Shards.burst(body.get_parent(), body.global_transform, box, Matter.colour_of(looks as MeshInstance3D), _moving)
+	var colour := Matter.colour_of(looks as MeshInstance3D, _pictures)   # quick: its pictures were read while loading
+	_shards = Shards.burst(body.get_parent(), body.global_transform, box, colour, _moving)
 	(looks if looks else body).visible = false
 	body.process_mode = Node.PROCESS_MODE_DISABLED   # out of the physics world, until the room is tidied
 	broke.emit()
 
 
+# Where the hands want it. A heavy thing hangs lower than the hands hold it, as an arm gives under the
+# weight: by mass, up to SAG at HEAVY. The hand you see stays on the thing, so it hangs with it.
 func _wanted_pose() -> Transform3D:
+	var pose := _hand_pose()
+	pose.origin.y -= _sag()
+	return pose
+
+
+# How far below where the hands hold it it hangs now, in metres. Nothing while no hand holds it up: in no
+# hand, or a thing that needs two hands in only one (it is not carried then, and lies or falls as it will).
+func _sag() -> float:
+	if holder == null or (needs_two_hands and second_holder == null):
+		return 0.0
+	return SAG * _heft()
+
+
+# Where the hands hold it, without the sag: the body, lifted by as much as it hangs now. A new grip (a
+# second hand, one let go, a pass to the other hand) is taken from this, never from the body itself. The
+# body already hangs the sag low, and _wanted_pose lowers it by the sag again on top of the grip, so a
+# grip taken from the body would add the sag at every change of hands: a second hand would lower the
+# grill instead of lifting it, and it would sink further each time a hand let go and took hold again.
+func _held_pose() -> Transform3D:
+	return body.global_transform.translated(Vector3.UP * _sag())
+
+
+# How heavy it is for the hands holding it: 0 up to KEEPS_UP (it feels exactly as it always did), 1 at
+# HEAVY in one hand. Two hands share the weight, as they do for the lag, so they lift it higher and quicker.
+func _heft() -> float:
+	var eff_mass := body.mass * (0.42 if second_holder != null else 1.0)
+	return clampf((eff_mass - KEEPS_UP) / (HEAVY - KEEPS_UP), 0.0, 1.0)
+
+
+func _hand_pose() -> Transform3D:
 	if second_holder == null or not is_instance_valid(second_holder):
 		return holder.global_transform * _grip
 	var q1 := (holder.global_basis * _grip.basis).orthonormalized().get_rotation_quaternion()
@@ -635,29 +745,65 @@ func _wanted_pose() -> Transform3D:
 
 
 func _physics_process(dt: float) -> void:
+	if body.freeze and seat == null and holder == null:
+		_moving = Vector3.ZERO
+		_spin_before_hit = Vector3.ZERO
+		return
 	_spin_before_hit = body.angular_velocity
 	_moving = body.linear_velocity
-	if astir.has(self) and lies_still():   # come to rest: it presses nothing more
+	if not body.freeze and not body.sleeping and _moving.length_squared() > 0.0004:
+		astir[self] = true
+	elif astir.has(self) and lies_still():   # come to rest: it presses nothing more
 		astir.erase(self)
 	if seat != null:
-		body.global_transform = seat.body.global_transform * _on_seat
+		# Riding: put where it is on its seat. A seat at rest (most, most steps) and a rider still where it
+		# was put need nothing: setting the same place again moves nothing, but costs every node under it.
+		var at: Transform3D = seat.body.global_transform
+		if not _sat or at != _seat_was or body.global_transform != _sat_was:
+			body.global_transform = at * _on_seat
+			_seat_was = at
+			_sat_was = body.global_transform
+			_sat = true
 	if holder == null or (needs_two_hands and second_holder == null):
 		return
 	var want := _wanted_pose()
+	_hand_speed_was = _hand_speed
 	_hand_speed = want.origin.distance_to(_wanted) / dt
 	_wanted = want.origin
 	var eff_mass := body.mass * (0.42 if second_holder != null else 1.0)
 	var weight_share := clampf(KEEPS_UP / maxf(eff_mass, 0.01), 0.0, 1.0)
 	var snap_dist := LEFT_BEHIND if eff_mass <= KEEPS_UP else lerpf(0.65, LEFT_BEHIND, weight_share)
 	var lag := want.origin.distance_to(body.global_position)
-	if lag > snap_dist and not needs_two_hands:
-		body.global_transform = want.orthonormalized()
-		body.linear_velocity = Vector3.ZERO
-		body.angular_velocity = Vector3.ZERO
-		return
+	# Up against another loose thing it pushes that thing no faster than the hand moves. Chasing the
+	# hand, a held thing goes as fast as it must to close the gap in one step (up to TOP_SPEED), so one
+	# held back by a loose thing (a broom pulled out past the mop in front of it) would shove that
+	# thing at many times the hand's speed, and fling it down the hall as soon as it came free.
+	var nudging := _touching_loose()
+	# Nor does it jump to the hand into a loose thing: the two would be left inside each other, and the
+	# physics would shoot them apart. Jumping clear of one it is caught on (a level hung on the pegboard
+	# against the tape measure) is fine: that is how it comes away.
+	if lag > snap_dist and not (nudging and _loose_at(want.orthonormalized())):
+		# Nor through a wall, a floor or furniture (R5): your real hand went on into it, and the thing stays
+		# on this side, the hand you see on it. Past LETS_GO the wall has it, and your hand lets go. But
+		# when you were moved (sat down, stood up, sent back to the start, pulled up a ladder) the hand did
+		# not go through anything: what you hold comes along.
+		if Engine.get_physics_frames() - Player.moved_at > JUST_MOVED and _walled_off(want.orthonormalized()):
+			if _let_go_if_far():
+				return
+		elif not needs_two_hands:
+			body.global_transform = want.orthonormalized()
+			body.linear_velocity = Vector3.ZERO
+			body.angular_velocity = Vector3.ZERO
+			return
 	var keen := 1.0 if eff_mass <= KEEPS_UP else clampf(weight_share, 0.075, 1.0)
 	var max_speed := TOP_SPEED if eff_mass <= KEEPS_UP else lerpf(2.4, TOP_SPEED, weight_share)
+	var heft := _heft()   # heavier still: slower to follow, to speed up and to turn (0 for light things)
+	keen *= 1.0 - 0.6 * heft
+	max_speed *= 1.0 - 0.5 * heft
+	if nudging:
+		max_speed = minf(max_speed, maxf(_hand_speed, _hand_speed_was) + NUDGES)
 	var max_spin := TOP_SPIN if eff_mass <= KEEPS_UP else lerpf(3.5, TOP_SPIN, weight_share)
+	max_spin *= 1.0 - 0.6 * heft
 	if body.mass >= 4.5 and lag > 0.06 and _hand_speed > 0.25:
 		_strain_clock -= dt
 		if _strain_clock <= 0.0:
@@ -672,6 +818,63 @@ func _physics_process(dt: float) -> void:
 	if angle > PI:
 		angle -= TAU
 	body.angular_velocity = body.angular_velocity.lerp((turn.get_axis() * angle / dt).limit_length(max_spin) if absf(angle) > 0.001 else Vector3.ZERO, keen)
+
+
+# Whether a wall, a floor or fixed furniture lies between it and where the hand has it: the straight way
+# from its middle there goes into one. Only asked when it would jump to the hand. A face it starts behind
+# (a remote resting a little into the couch's arm) doesn't count.
+func _walled_off(want: Transform3D) -> bool:
+	var ask := PhysicsRayQueryParameters3D.create(body.global_transform * box.get_center(), want * box.get_center(), Layers.WORLD | Layers.HAND_WORLD, [body.get_rid()])
+	ask.hit_back_faces = false
+	return not body.get_world_3d().direct_space_state.intersect_ray(ask).is_empty()
+
+
+# Walled off from your real hand: once it is LETS_GO from where you hold the thing, the hand lets go,
+# and the thing falls on this side. Measured at your grip, not its middle: a mop caught by its head
+# while your wrist turns is still in your hand. Any hand that holds it lets go. Whether it was let go.
+func _let_go_if_far() -> bool:
+	var gripped_at := body.global_transform * _grip.affine_inverse().origin
+	# A heavy thing hangs up to SAG below the hand even with no wall in the way (_wanted_pose): that is the
+	# arm giving under it, not the wall holding it back. So the reach is measured from where the hand wants
+	# your grip to be, and a heavy thing is let go no sooner than a light one.
+	var hand_wants := holder.global_position + Vector3.DOWN * _sag()
+	var grabber = holder.get_parent().get("grabber")   # the Player's, or a test's
+	if hand_wants.distance_to(gripped_at) <= LETS_GO or not grabber is HandGrabber:
+		return false
+	if second_holder:
+		grabber.release(second_holder)
+	grabber.release(holder)
+	return true
+
+
+# Whether it touches another loose thing now: one a hand could take, frozen where its room put it or not.
+# Only a thing in a hand asks, and contact_monitor already keeps the list.
+func _touching_loose() -> bool:
+	for other: Node in body.get_colliding_bodies():
+		if Holdable.of(other) is Carried:
+			return true
+	return false
+
+
+# Whether it would be inside another loose thing, put at `pose`. Its riders ride along, so they don't count.
+func _loose_at(pose: Transform3D) -> bool:
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.collision_mask = Layers.ITEMS
+	var skip: Array[RID] = [body.get_rid()]
+	for rider in riders:
+		if is_instance_valid(rider) and rider.seat == self:
+			skip.append(rider.body.get_rid())
+	ask.exclude = skip
+	var space := body.get_world_3d().direct_space_state
+	for shape: Node in body.get_children():
+		if not shape is CollisionShape3D or (shape as CollisionShape3D).disabled or (shape as CollisionShape3D).shape == null:
+			continue
+		ask.shape = (shape as CollisionShape3D).shape
+		ask.transform = pose * (shape as CollisionShape3D).transform
+		for found: Dictionary in space.intersect_shape(ask, 4):
+			if Holdable.of(found.collider) is Carried:
+				return true
+	return false
 
 
 static func _is_open_container(mesh: MeshInstance3D, info: Dictionary) -> bool:

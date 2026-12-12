@@ -17,7 +17,7 @@ Each model in `models/` is listed in `models/models.json` with its creator, page
 | [Garage tools, saws and trash can](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the combination spanner, spirit level, locking tape measure, carpenter's hand saws and galvanized trash can |
 | [Lighter fluid, grill lighter, saucepan and soap bar](tools/blender/make_hero_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the squeezable BBQ lighter fluid, piezo lighter, kitchen saucepan and bathroom soap bars |
 | [Dishwasher and oven cavity](tools/blender/make_kitchen_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | the hollow under-counter dishwasher and oven with sliding wire racks |
-| [House fixtures, lamps, windows, table and bathware](tools/blender/make_cleanroom_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | clean-room light switches, wall outlets, ceiling domes, air vents, floor lamps, window frames with curtains, hall side table, toilet bowl, sink pedestal and toilet-paper holder |
+| [House fixtures, lamps, windows, table and bathware](tools/blender/make_cleanroom_models.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | clean-room light switches, wall outlets, ceiling domes, air vents, floor lamps, window frames with curtains, hall side table, toilet body, sink pedestal and toilet-paper holder |
 | [Dining room furnishings](tools/blender/make_dining.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | ten models including the tea tray, high chair, plate rack, pie and flowers |
 | [Front hall furnishings](tools/blender/make_hall.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | eight models including the grandfather clock case, console, runner, landscape and shoes |
 | [Basement furnishings](tools/blender/make_basement.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | sixteen models for the laundry, storage, workbench, ceiling and bowling set |
@@ -37,6 +37,22 @@ The [audio credits](godot/sounds/CREDITS.md) list recordings, authors, licenses 
 The upholstery impacts are three trimmed, mono, level-adjusted excerpts of [Falling on ground 1.wav](https://freesound.org/people/studiobonk/sounds/648514/) by studiobonk, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 The lighter-fluid ignition flash is a trimmed, mono, level-adjusted excerpt of [lighterfluid02.wav](https://freesound.org/people/edwin_p_manchester/sounds/2016/) by edwin_p_manchester, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Recordings that replaced made sounds, each trimmed, mixed to mono and level-adjusted ([audio credits](godot/sounds/CREDITS.md)):
+
+- [Sitting Down in a BeanBag Chair](https://freesound.org/people/IESP/sounds/340067/) by IESP, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- [Beach Ball.wav](https://freesound.org/people/190204/sounds/656884/) by 190204, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [small plop.wav](https://freesound.org/people/kgatto/sounds/240278/) by kgatto, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Gas Cooker Igniting](https://freesound.org/people/iainmccurdy/sounds/697229/) by iainmccurdy, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [tear off perforated toilet paper sound effect](https://freesound.org/people/Garuda1982/sounds/561500/) by Garuda1982, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Toilet Tank Fill.wav](https://freesound.org/people/Fuzzy_Pause/sounds/348807/) by Fuzzy_Pause, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Maytag Dependable Care washing machine (pitman) Agitation (Lid Open)](https://freesound.org/people/sniffinfersounds/sounds/845412/) by sniffinfersounds, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [dryer_running.wav](https://freesound.org/people/joedeshon/sounds/117423/) by joedeshon, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [fizzing](https://freesound.org/people/odilonmarcenaro/sounds/238564/) by odilonmarcenaro, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [FryPanSizlzLongRelease.aif](https://freesound.org/people/Mirors_/sounds/81205/) by Mirors_, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- [gas_fire_catch.wav](https://freesound.org/people/themfish/sounds/45809/) by themfish, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Green Toy Pig, Squeaking, A.wav](https://freesound.org/people/InspectorJ/sounds/439520/) by InspectorJ (www.jshaw.co.uk) of Freesound.org, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [C2.aif](https://freesound.org/people/UbikPhonik/sounds/177951/) by UbikPhonik, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Default TV channels in this repo
 

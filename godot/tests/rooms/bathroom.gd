@@ -4,6 +4,7 @@
 extends RefCounted
 
 const ROOM := "bathroom"
+const ToiletShape := preload("res://tests/toilet_shape.gd")
 
 var heard: Array[String] = []   # the sounds played, by name, newest last
 
@@ -19,6 +20,7 @@ func run(t: Node) -> void:
 	await _curtain(t)
 	await _tub(t)
 	await _cabinet(t)
+	await t._room_light(ROOM)
 	await _tidy(t)
 	t.get_tree().node_added.disconnect(listen)
 
@@ -86,6 +88,7 @@ func _toilet(t: Node) -> void:
 	t.check("the bathroom's toilet has a lid and a seat on hinges, and its behaviour", toilet != null and lid != null and seat != null)
 	if toilet == null or lid == null or seat == null:
 		return
+	await ToiletShape.check(t, toilet, ROOM)
 	t.check("with the lid down, a hand can't get at the seat", not seat.takeable(t.left))
 	var lid_front := _front_of(lid)
 	await t._go(t.left, lid_front + Vector3(0.2, 0.3, 0))

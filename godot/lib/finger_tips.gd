@@ -39,7 +39,13 @@ func set_pointing(pointing: bool) -> void:
 		(_balls[bone] as CollisionShape3D).disabled = pointing and not bone_name.begins_with("Index")
 
 
+# A ball is only moved when its finger did: each move makes the physics remake the hand's whole shape.
 func _follow() -> void:
+	if not _hand.is_inside_tree():   # built before the player is in the world: it follows once it is
+		return
 	var to_hand := _hand.global_transform.affine_inverse() * _skeleton.global_transform
 	for bone: int in _balls:
-		_balls[bone].transform = to_hand * _skeleton.get_bone_global_pose(bone)
+		var ball: CollisionShape3D = _balls[bone]
+		var at := to_hand * _skeleton.get_bone_global_pose(bone)
+		if not ball.transform.is_equal_approx(at):
+			ball.transform = at

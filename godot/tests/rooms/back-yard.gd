@@ -22,7 +22,12 @@ func run(t: Node) -> void:
 	await _west_path_and_treehouse_climb(t)
 	await _lantern(t)
 	await _barbecue_retention_fireball_and_water_douse(t)
+	await _barbecue_stream_and_trail(t)
+	await _barbecue_in_the_rain(t)
+	await _barbecue_weight_and_clang(t)
+	await _barbecue_hangs_heavy(t)
 	await _hammock_cellar_and_yard_props(t)
+	await t._room_light("tv-room", ROOM)   # the back light, by its switch inside the patio door
 	t.app._spawn()
 	await t._frames(8)
 
@@ -35,15 +40,18 @@ func _patio_door_and_kitchen_window_sky(t: Node) -> void:
 	if pdoor == null:
 		return
 
-	# 1. Verify the TV room patio door has a genuinely see-through glass pane and both indoor + outdoor knobs.
+	# 1. Verify the TV room patio door's porthole has one pane of window glass over the whole oval hole
+	# ([3.262..3.638] x [1.235..1.728]), and both indoor + outdoor knobs. A smaller second layer of glass drew
+	# a light rectangle in the oval with a darker band round it.
 	var pmi := pdoor.part as MeshInstance3D
 	var patio_see_thru := false
 	if pmi != null:
 		var pane := pmi.find_child("patio door glass", false, false) as MeshInstance3D
-		if pane != null and pane.material_override is BaseMaterial3D:
-			var m := pane.material_override as BaseMaterial3D
-			patio_see_thru = m.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and m.albedo_color.a < 0.4
-	t.check("the TV room patio door has see-through glass and indoor/outdoor knobs (%d knobs)" % pdoor.knobs.size(),
+		var sm := pane.material_override as ShaderMaterial if pane != null else null
+		if sm != null and sm.shader != null and sm.shader.resource_path.ends_with("window_glass.gdshader"):
+			var size: Vector2 = sm.get_shader_parameter("pane_size")
+			patio_see_thru = size.x > 0.376 and size.y > 0.493 and pane.get_child_count() == 0
+	t.check("the TV room patio door's porthole has one clear window glass pane over all of it, and indoor/outdoor knobs (%d knobs)" % pdoor.knobs.size(),
 			patio_see_thru and pdoor.knobs.size() >= 2)
 
 	# 2. Verify NO opaque purple cap blocks the kitchen window frame and NO flat sky slab stands outside any rear window!
@@ -86,23 +94,40 @@ func _patio_door_and_kitchen_window_sky(t: Node) -> void:
 	t.check("from the kitchen sink, looking out the window draws the 3D back yard and distant sky dome",
 			view.drawn.has("room " + ROOM) and dome_vis)
 
-	# 4. Open the patio door and verify the TV room and back yard see each other through the doorway.
-	pdoor.set_angle(deg_to_rad(80.0))
+	# 4. Open the patio door, verify visibility AND physically walk the player out through the patio doorway onto the patio.
+	pdoor.set_angle(deg_to_rad(88.0))
 	camera.look_at_from_position(Vector3(3.45, 1.6, -3.6), Vector3(3.45, 1.4, -7.5))
 	await t._frames(3)
 	t.check("opening the patio door draws the back yard from the TV room", view.drawn.has("room " + ROOM))
 	t.app.head.make_current()
 	camera.queue_free()
+
+	var p_stick: XRToolsMovementProvider = t.Stick.new()
+	t.app.player.body._movement_providers.append(p_stick)
+	t.app.player.spawn(Vector3(3.45, 0.0, -3.8), 0.0)
+	p_stick.push = Vector2(0, 1.5)
+	for _step in 120:
+		await t.get_tree().physics_frame
+		if t.app.player.body.global_position.z < -5.35:
+			break
+	var out_feet: Vector3 = t.app.player.body.global_position
+	p_stick.push = Vector2.ZERO
+	t.app.player.body._movement_providers.erase(p_stick)
+	p_stick.free()
+	t.check("with the patio door open, the player walks straight out of the TV room onto the back patio without hitting an invisible doorframe box (%s)" % out_feet,
+			out_feet.z < -5.35)
+
 	pdoor.tidy()
 	await t._frames(3)
 
 
-func _take_rung(t: Node, hand: XRController3D, rung: Holdable) -> bool:
+# A hand takes the board at its middle, or `up` metres above it (a tall grip).
+func _take_rung(t: Node, hand: XRController3D, rung: Holdable, up := 0.0) -> bool:
 	if rung == null:
 		t.check("the climbable board exists", false)
 		return false
 	var box: AABB = (rung.part as MeshInstance3D).get_aabb()
-	var point := rung.part.to_global(Vector3(box.get_center().x, box.get_center().y, box.end.z + 0.024))
+	var point := rung.part.to_global(Vector3(box.get_center().x, box.get_center().y + up, box.end.z + 0.024))
 	await t._go(hand, point)
 	await t._grip(hand, true)
 	t.check("gripping takes %s" % rung.part.name, rung.holder == hand)
@@ -162,17 +187,28 @@ func _west_path_and_treehouse_climb(t: Node) -> void:
 		hand = other
 		other = previous
 
+	# The top: one pull on a landing grip, from the shoulder down to the hip, as a real arm pulls. That
+	# leaves your feet just under the deck and your body beside its edge. Let go and you are lifted onto it
+	# (the mantle in lib/interact/climb_movement.gd) within half a second, your head through nothing on
+	# the way, and not dropped back to the lawn.
 	var rail: Holdable = t._holdable("landing east grip", ROOM)
-	if await _take_rung(t, hand, rail):
+	if await _take_rung(t, hand, rail, 0.25):
 		await t._grip(other, false)
-		hand.position.y -= 0.61
+		hand.position.y = 0.9
 		await t._frames(33)
-		hand.position.z += 0.67
-		await t._frames(34)
+		var hung := body.global_position
 		await t._grip(hand, false)
-		await t._frames(35)
-		t.check("letting go lands on Bart's treehouse deck without a fling (%s)" % body.global_position,
-				body.global_position.z < -13.52 and absf(body.global_position.y - 2.48) < 0.062)
+		var clipped := []
+		for i in 36:
+			await t.get_tree().physics_frame
+			if _in_wall(t, player.head.global_position, 0.1):
+				clipped.append(player.head.global_position)
+		var landed := body.global_position
+		t.check("letting go at the top of the ladder, hanging %.2f m under the deck and %.2f m short of its edge, stands you on it within half a second (%s)" % [
+				2.48 - hung.y, hung.z + 13.31, landed],
+				landed.z < -13.52 and absf(landed.y - 2.48) < 0.062 and body.on_ground)
+		t.check("and your head goes through nothing on the way, nor your body where it lands (head in a wall at %s)" % [clipped],
+				clipped.is_empty() and not _body_in_wall(t, body))
 
 		var walk_in: XRToolsMovementProvider = t.Stick.new()
 		walk_in.push = Vector2(0, 1.25)
@@ -187,6 +223,210 @@ func _west_path_and_treehouse_climb(t: Node) -> void:
 	t.app.grabber.release_all()
 	await t._grip(t.left, false)
 	await t._grip(t.right, false)
+
+	# 4. And back down: on the landing with your back to the edge, take a grip, push it away (your body goes
+	# back over the edge) and up, then down the rungs hand over hand, each pushed up from the chest, to the lawn.
+	player.spawn(Vector3(8.4, 2.44, -13.45), 0.0)
+	await t._frames(20)
+	hand = t.left
+	other = t.right
+	if await _take_rung(t, hand, rail):
+		await _push(t, hand, Vector3(0, 0, -0.5))
+		await _push(t, hand, Vector3(0, 0.6, 0))
+		var held := _middle(rail).y
+		for i in 8:
+			if body.global_position.y < -0.3:
+				break
+			var next: Holdable = null
+			for number in range(8, 0, -1):
+				var rung: Holdable = t._holdable("treehouse rung %02d" % number, ROOM)
+				if rung != null and _middle(rung).y < held - 0.1 and _middle(rung).y - player.global_position.y < 1.2:
+					next = rung
+					break
+			if next == null or not await _take_rung(t, other, next):
+				break
+			held = _middle(next).y
+			await t._grip(hand, false)
+			await _push(t, other, Vector3(0, 1.75 - other.position.y, 0))
+			var previous := hand
+			hand = other
+			other = previous
+		await t._grip(hand, false)
+		await t._grip(other, false)
+		await t._frames(72)
+		t.check("climbing back down the ladder puts you on the lawn (%s)" % body.global_position,
+				absf(body.global_position.y + 0.34) < 0.05 and body.on_ground)
+	t.app.grabber.release_all()
+	await t._grip(t.left, false)
+	await t._grip(t.right, false)
+
+	# 5. Let go a little above a floor, facing away from the hold: you drop straight down onto that floor.
+	# The mantle is for nothing under you; a floor up to its lowest step below your feet (MANTLE_DROP) is
+	# where you land, not a spot to be slid across to. Off the bottom rung facing along the lawn, and on
+	# the landing facing the clubhouse door: each used to slide you 0.3 m sideways.
+	await _let_go_just_above(t, "of rung 3 at the foot of the ladder, facing east", t._holdable("treehouse rung 03", ROOM),
+			Vector3(8.4, -0.34, -12.92), -PI / 2.0, 0.2)
+	await _let_go_just_above(t, "of the landing grip, facing the clubhouse door", rail, Vector3(8.4, 2.44, -13.45), 0.0, 0.12)
+	t.app.grabber.release_all()
+	await t._grip(t.left, false)
+	await t._grip(t.right, false)
+
+
+# Stood on a floor at `spawn_at` facing `yaw`, take `hold` and pull down `over` metres, so your feet are
+# that far over the floor, then let go: you come down where you are, not to one side.
+func _let_go_just_above(t: Node, what: String, hold: Holdable, spawn_at: Vector3, yaw: float, over: float) -> void:
+	var player: Player = t.app.player
+	var body: XRToolsPlayerBody = player.body
+	player.spawn(spawn_at, yaw)
+	await t._frames(20)
+	if not await _take_rung(t, t.left, hold):
+		await t._grip(t.left, false)
+		return
+	t.left.position.y -= over
+	await t._frames(31)
+	var hung := body.global_position
+	await t._grip(t.left, false)
+	await t._frames(36)
+	var landed := body.global_position
+	var across := Vector2(landed.x - hung.x, landed.z - hung.z).length()
+	t.check("let go %s with your feet %.2f m over the floor, you drop straight down onto it (moved %.2f m across, to %s)" % [
+			what, hung.y - spawn_at.y, across, landed],
+			hung.y - spawn_at.y > over - 0.05 and across < 0.03 and absf(landed.y - spawn_at.y) < 0.05 and body.on_ground)
+
+
+func _middle(rung: Holdable) -> Vector3:
+	return rung.part.to_global((rung.part as MeshInstance3D).get_aabb().get_center())
+
+
+# The hand moves at a real hand's pace, in your room (the origin's frame).
+func _push(t: Node, hand: XRController3D, by: Vector3) -> void:
+	var from := hand.position
+	var n := ceili(by.length() / 0.02)
+	for i in n:
+		hand.position = from + by * (i + 1.0) / n
+		await t.get_tree().physics_frame
+	await t._frames(8)
+
+
+func _in_wall(t: Node, at: Vector3, radius: float) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = radius
+	q.shape = ball
+	q.transform = Transform3D(Basis.IDENTITY, at)
+	q.collision_mask = Layers.WORLD
+	return not t.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+# The body's capsule, lifted off the floor it stands on, overlaps nothing it bumps into.
+func _body_in_wall(t: Node, body: XRToolsPlayerBody) -> bool:
+	for n in body.get_children(true):
+		if n is CollisionShape3D:
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = n.shape
+			q.transform = n.global_transform.translated(Vector3.UP * 0.03)
+			q.collision_mask = body.collision_mask
+			q.exclude = [body.get_rid()]
+			return not t.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+	return false
+
+
+# The kettle grill weighs what a real 22-inch one does, and so does its domed lid. Each is sheet steel:
+# dropped onto the patio, or knocked over, it rings out (land_sheet_metal), not the concrete's knock.
+func _barbecue_weight_and_clang(t: Node) -> void:
+	var bbq: Carried = t._holdable("Loose barbecue", ROOM)
+	var lid: Carried = t._holdable("Loose barbecue lid", ROOM)
+	t.check("the barbecue has its body and its lid", bbq != null and lid != null)
+	if bbq == null or lid == null:
+		return
+	t.check("the kettle grill weighs %.1f kg (12 to 16) and its lid %.1f kg (2.3 to 3.2)" % [bbq.body.mass, lid.body.mass],
+			bbq.body.mass >= 12.0 and bbq.body.mass <= 16.0 and lid.body.mass >= 2.3 and lid.body.mass <= 3.2)
+	t.check("both are sheet steel", bbq.kind == Matter.KINDS.sheet_metal and lid.kind == Matter.KINDS.sheet_metal)
+	t.check("the clang is a real recording in the build (%d takes)" % Sounds.takes("land_sheet_metal").size(), Sounds.takes("land_sheet_metal").size() >= 2)
+	var heard: Array[String] = []
+	var take_re := RegEx.create_from_string("_(?:take)?\\d+$")
+	var listen := func(node: Node):
+		if node is AudioStreamPlayer3D and node.stream:
+			heard.append(take_re.sub(node.stream.resource_path.get_file().get_basename(), ""))
+	t.get_tree().node_added.connect(listen)
+	# The lid comes off and falls half a metre onto the patio, west of the grill; then the grill itself
+	# is lifted a little and let fall.
+	for drop: Array in [[lid, at(5.8, 1.6, 0.5)], [bbq, bbq.body.global_position + Vector3(0, 0.3, 0)]]:
+		var thing: Carried = drop[0]
+		thing.hit.emit(thing.body, thing.body.global_position, 0.0)   # knocked loose, off its seat
+		await t._frames(2)
+		thing.body.global_position = drop[1]
+		thing.body.linear_velocity = Vector3.ZERO
+		thing.body.angular_velocity = Vector3.ZERO
+		heard.clear()
+		await t._frames(70)
+		t.check("the %s dropped on the patio clangs like sheet metal (heard %s)" % [thing.looks.name, heard],
+				heard.has("land_sheet_metal") and not heard.has("knock_concrete"))
+	t.get_tree().node_added.disconnect(listen)
+	t.app.house.tidy()
+	await t._frames(4)
+	t.check("tidying puts the lid back on the grill", lid.seat == bbq and bbq.body.global_transform.origin.distance_to(bbq._home.origin) < 0.005)
+
+
+# Held in one hand, the 14 kg grill hangs several centimetres below the hand (Carried._heft); a second
+# hand takes most of that back. A light thing still sits exactly in the hand. How low it hangs is
+# measured from the real hand (the controller), not from where the thing's grip puts it: a grip taken
+# afresh at each change of hands moves with it, so it would never show the grill sinking.
+func _barbecue_hangs_heavy(t: Node) -> void:
+	var bbq: Carried = t._holdable("Loose barbecue", ROOM)
+	var bone: Carried = t._holdable("Loose chew bone", ROOM)
+	if bbq == null or bone == null:
+		return
+	t.check("a light thing (the %.2f kg chew bone) doesn't hang at all" % bone.body.mass, bone._heft() == 0.0)
+	var b := bbq.box
+	var side := func(x: float) -> Vector3:   # the side of the bowl, below the lid's rim
+		return bbq.body.global_transform * Vector3(x, lerpf(b.position.y, b.end.y, 0.55), b.get_center().z)
+	await t._go(t.left, side.call(b.end.x) + Vector3(0.2, 0, 0))
+	await t._go(t.left, side.call(b.end.x))
+	await t._grip(t.left, true)
+	t.check("a hand at the side of the bowl takes the grill", bbq.holder == t.left)
+	if bbq.holder != t.left:
+		await t._grip(t.left, false)
+		return
+	# Taken where it stands, the hand holds it there. How far it then hangs is how much further below the
+	# hand it comes to be.
+	var held_at: float = t.left.global_position.y - bbq.body.global_position.y
+	var hangs := func() -> float: return t.left.global_position.y - bbq.body.global_position.y - held_at
+	await t._go(t.left, t.left.global_position + Vector3(0, 0.4, 0), 40)
+	await t._frames(150)
+	var one: float = hangs.call()
+	await t._go(t.right, side.call(b.position.x) + Vector3(0, 0.4, 0) + Vector3(-0.2, 0, 0))
+	await t._go(t.right, side.call(b.position.x))
+	await t._grip(t.right, true)
+	await t._frames(150)
+	var two: float = hangs.call()
+	t.check("in one hand the grill hangs %.1f cm low (5 to 9), in two %.1f cm (under 3.5): the second hand lifts it" % [one * 100.0, two * 100.0],
+			one > 0.05 and one < 0.09 and bbq.second_holder == t.right and two < 0.035 and two < one - 0.02)
+	# The second hand lets go and takes hold again: the grill comes back to the same heights, and doesn't
+	# sink a little further each time.
+	await t._grip(t.right, false)
+	await t._frames(150)
+	var one_again: float = hangs.call()
+	await t._go(t.right, side.call(b.position.x))
+	await t._grip(t.right, true)
+	await t._frames(150)
+	var two_again: float = hangs.call()
+	t.check("let go by the second hand and taken again, it hangs as before (%.1f then %.1f cm, was %.1f then %.1f)" % [
+			one_again * 100.0, two_again * 100.0, one * 100.0, two * 100.0],
+			bbq.second_holder == t.right and absf(one_again - one) < 0.005 and absf(two_again - two) < 0.005)
+	# Now the first hand lets go and the second keeps it: it comes down below that hand by what the second
+	# hand had taken back, no more.
+	var under_right: float = t.right.global_position.y - bbq.body.global_position.y
+	await t._grip(t.left, false)
+	await t._frames(150)
+	var drop: float = t.right.global_position.y - bbq.body.global_position.y - under_right
+	t.check("the first hand lets go: in the other hand alone it hangs %.1f cm lower (as one hand to two: %.1f)" % [drop * 100.0, (one - two) * 100.0],
+			bbq.holder == t.right and absf(drop - (one - two)) < 0.005)
+	await t._grip(t.right, false)
+	await t._go(t.left, t.left.global_position + Vector3(0.5, 0.3, 0))
+	await t._go(t.right, t.right.global_position + Vector3(-0.5, 0.3, 0))
+	t.app.house.tidy()
+	await t._frames(4)
 
 
 func _lantern(t: Node) -> void:
@@ -349,7 +589,7 @@ func _barbecue_retention_fireball_and_water_douse(t: Node) -> void:
 	# Second squeeze-and-release pump works cleanly back-to-back:
 	t.triggering[t.left] = true
 	await t._frames(5)
-	var second_pump_active: bool = stream_mi != null and stream_mi.visible and float(fluid_b.fluid_left) < after_first_pump - 0.005
+	var second_pump_active: bool = stream_mi != null and stream_mi.visible and float(fluid_b.fluid_left) < after_first_pump - 0.001   # 5 ticks of a thin stream: about 2 ml
 	t.triggering[t.left] = false
 	await t._frames(3)
 	t.check("pumping the lighter-fluid bottle a second time squeezes out another burst and stops cleanly on release",
@@ -425,6 +665,222 @@ func _barbecue_retention_fireball_and_water_douse(t: Node) -> void:
 
 	t.app.house.tidy()
 	await t._frames(5)
+
+
+# The playtest: the stream "seems to hit a hitbox above and in front" of the grill. It stopped wherever it
+# first came into the fire's bed (Fire.BED), up to 26 cm above the coals, and went through the kettle
+# itself (a loose thing). Aimed at the coals from the front (west, where the player comes from) and from
+# above, it lands on them where you see them. Then a trail poured round the rim and down the inside of the
+# bowl to coals with a little fluid on them, lit a metre along, burns to them and lights them; poured the
+# same way with the coals dry, it burns down beside them and they stay unlit. (A trail on the patio can't
+# climb the grill's legs to its coals, as in life.)
+func _barbecue_stream_and_trail(t: Node) -> void:
+	var LF: GDScript = load("res://tests/rooms/lighter-fluid.gd")
+	var bbq: Node = null
+	var lf: Node = null
+	var lighter: Node = null
+	for b: Node in t.app.house.behaviours:
+		if b.get_meta("room").name != ROOM:
+			continue
+		var sp: String = b.get_script().resource_path
+		if sp.ends_with("/barbecue.gd"):
+			bbq = b
+		elif sp.ends_with("/lighter_fluid.gd"):
+			lf = b
+		elif sp.ends_with("/grill_lighter.gd"):
+			lighter = b
+	if bbq == null or lf == null or lighter == null:
+		return
+	t.app.player.spawn(at(5.2, 2.4, 0.02), 0.0)
+	await t._frames(4)
+	var f_at: Vector3 = lf.carried.body.global_transform * lf.carried.box.get_center()
+	await t._go(t.left, f_at, 6)
+	await t._grip(t.left, true)
+	t.check("a hand takes the lighter fluid by the barbecue", lf.carried.holder == t.left)
+	if lf.carried.holder != t.left:
+		return
+	var c: Vector3 = bbq.coals_world()
+	var trail := FluidTrail.for_house(t.app.house, t.app)
+	var coals_root: Node3D = bbq.prop.get_node("CharcoalBed")
+	var seen := [bbq.prop, coals_root.get_node("AshBed"), coals_root.get_node("CharcoalGrate"), coals_root.get_node("PillowedBriquettes")]
+	for aim in [["from the front", c + Vector3(-0.65, 0.45, 0.0), c + Vector3(0.0, 0.12, 0.0)],
+			["from above", c + Vector3(-0.05, 0.6, 0.1), c + Vector3(0.0, 0.03, 0.0)]]:
+		LF.hold(t.left, lf, aim[1], aim[2])
+		await t._frames(10)
+		t.triggering[t.left] = true
+		await t._frames(6)
+		var tip: Vector3 = LF.stream_tip(lf)
+		var want: Vector3 = LF.seen_landing(lf, seen)
+		t.triggering[t.left] = false
+		await t._frames(3)
+		t.check("aimed at the grill's coals %s, the stream lands on them where you see them (%.1f cm off, at %s from the coals)" % [aim[0], tip.distance_to(want) * 100.0, want - c],
+				want != Vector3.INF and Fire.in_bed(c, want) and tip.distance_to(want) < 0.03)
+	# Up at the underside of the bowl, from low down beside the grill: it lands on the bowl, and drips off
+	# onto the patio under it rather than going nowhere.
+	trail.tidy()
+	LF.hold(t.left, lf, c + Vector3(-0.55, -0.32, 0.0), c + Vector3(-0.12, -0.08, 0.0))
+	await t._frames(10)
+	t.triggering[t.left] = true
+	await t._frames(6)
+	var on_bowl: Vector3 = LF.stream_tip(lf)
+	t.triggering[t.left] = false
+	await t._frames(3)
+	var ground: float = t.app.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(on_bowl, on_bowl + Vector3.DOWN * 2.0, Layers.WORLD)).get("position", Vector3.INF).y
+	var dripped := trail.nodes.filter(func(nd: Dictionary) -> bool: return absf((nd.pos as Vector3).y - ground) < 0.02 and Vector2((nd.pos as Vector3).x - on_bowl.x, (nd.pos as Vector3).z - on_bowl.z).length() < 0.05)
+	var off_middle := Vector2(on_bowl.x - c.x, on_bowl.z - c.z).length()
+	t.check("sprayed up at the underside of the bowl (it lands %.0f cm above the patio, %.0f cm from the bowl's middle), it drips off onto the patio under it (%d of %d places there)" % [(on_bowl.y - ground) * 100.0, off_middle * 100.0, dripped.size(), trail.nodes.size()],
+			on_bowl.y - ground > 0.38 and off_middle < 0.25 and dripped.size() > 0 and dripped.size() == trail.nodes.size())
+	bbq.tidy()
+	trail.tidy()
+	lf.fluid_left = lf.CAPACITY
+
+	# The review's probe: fluid squirted onto the rim lies on the grill, and goes with it. The grill moved
+	# 60 cm out onto the lawn wet, then lit and moved 60 cm on to the west, every spot is still on the grill,
+	# none left hanging in the air where the rim was, and none of what was poured is lost.
+	var spilt: float = lf.spilt_litres
+	var full: float = lf.fluid_left
+	var rim_at := c + Vector3(-0.36, 0.25, 0.0)
+	LF.hold(t.left, lf, rim_at + Vector3(0.1, 0.3, 0.0), rim_at)
+	await t._frames(10)
+	t.triggering[t.left] = true
+	await t._frames(10)
+	t.triggering[t.left] = false
+	await t._frames(3)
+	var poured: float = full - lf.fluid_left
+	var held := 0.0
+	for nd in trail.nodes:
+		held += float(nd.fuel)
+	t.check("squirted onto the grill's rim, the fluid lies on the grill (%d of %d places), holding %.1f of the %.1f ml poured, %.1f ml spilt" % [_on_grill(bbq, trail), trail.nodes.size(), held * 1000.0, poured * 1000.0, (lf.spilt_litres - spilt) * 1000.0],
+			trail.nodes.size() > 0 and _on_grill(bbq, trail) == trail.nodes.size() and absf(held - poured) < 0.00001 and lf.spilt_litres == spilt)
+	var body: RigidBody3D = bbq.carried.body
+	var grill_home := body.global_transform
+	for lit in [false, true]:
+		if lit and not trail.nodes.is_empty():
+			var lighter_home: Vector3 = lighter.prop.global_position
+			lighter.set_lit(true)
+			lighter.prop.global_position += (trail.nodes[0].pos as Vector3) + Vector3(0, 0.03, 0) - lighter.flame_points()[0]
+			await t._frames(10)
+			lighter.set_lit(false)
+			lighter.prop.global_position = lighter_home
+		body.global_position += Vector3(-0.6, 0, 0) if lit else Vector3(0, 0, -0.6)   # north, out onto the lawn; then west
+		body.linear_velocity = Vector3.ZERO
+		await t._frames(12)
+		var burning := trail.nodes.filter(func(nd: Dictionary) -> bool: return nd.burning).size()
+		t.check("the grill moved 60 cm with the fluid on it %s, every spot went with it (%d of %d still on the grill)" % ["burning (%d places)" % burning if lit else "wet", _on_grill(bbq, trail), trail.nodes.size()],
+				trail.nodes.size() > 0 and _on_grill(bbq, trail) == trail.nodes.size() and (burning > 0 if lit else burning == 0))
+	body.global_transform = grill_home
+	body.linear_velocity = Vector3.ZERO
+	body.angular_velocity = Vector3.ZERO
+	bbq.tidy()
+	trail.tidy()
+	lf.fluid_left = lf.CAPACITY
+	await t._frames(3)
+
+	for soaked in [true, false]:
+		# From the coals' edge (or the bowl's side just above them) up the inside of the bowl to its west rim,
+		# then round the rim through north for a metre, the bottle held 30 cm up and 10 cm in from where it lands.
+		var rim := func(a: float) -> Vector3: return c + Vector3(cos(a) * 0.36, 0.25, sin(a) * 0.36)
+		var path := func(k: float) -> Vector3:
+			if k < 0.3:
+				return (c + (Vector3(-0.15, 0.03, 0.0) if soaked else Vector3(-0.27, 0.06, 0.0))).lerp(rim.call(PI), k / 0.3)
+			return rim.call(lerpf(PI, PI + 1.0 / 0.36, (k - 0.3) / 0.7))
+		var over := func(p: Vector3) -> Vector3: return p + (Vector3(c.x, p.y, c.z) - p).normalized() * 0.1 + Vector3(0, 0.3, 0)
+		LF.hold(t.left, lf, over.call(path.call(0.0)), path.call(0.0))
+		await t._frames(10)
+		t.triggering[t.left] = true
+		if soaked:
+			await t._frames(8)   # about 3 ml on the coals
+		for k in 70:
+			var p: Vector3 = path.call(k / 69.0)
+			LF.hold(t.left, lf, over.call(p), p)
+			await t._frames(1)
+		t.triggering[t.left] = false
+		await t._frames(3)
+		var far := {}
+		for nd in trail.nodes:
+			if far.is_empty() or (nd.pos as Vector3).distance_to(path.call(0.0)) > (far.pos as Vector3).distance_to(path.call(0.0)):
+				far = nd
+		var wet: float = bbq.fluid_litres
+		t.check("%s, a trail lies round the rim and down into the bowl (%d places), its flame reaching them (%s)" % ["a little fluid on the coals (%.1f ml)" % (wet * 1000.0) if soaked else "the coals dry",
+				trail.nodes.size(), LF.reaches(trail, c)],
+				not far.is_empty() and LF.reaches(trail, c) and ((wet > 0.0 and wet < 0.01) if soaked else wet == 0.0) and not bbq.lit)
+		if far.is_empty():
+			continue
+		var home: Vector3 = lighter.prop.global_position
+		lighter.set_lit(true)
+		lighter.prop.global_position += (far.pos as Vector3) + Vector3(0, 0.03, 0) - lighter.flame_points()[0]
+		await t._frames(10)
+		lighter.set_lit(false)
+		lighter.prop.global_position = home
+		await t._frames(100)
+		var burnt := trail.nodes.filter(func(nd: Dictionary) -> bool: return nd.burning).size()
+		if soaked:
+			t.check("lit a metre along the rim, the trail burns down to the coals and lights them (%d of %d places burning, grill %s)" % [burnt, trail.nodes.size(), "lit" if bbq.lit else "out"], bbq.lit)
+		else:
+			t.check("lit a metre along the rim, the trail burns down beside the dry coals and they stay unlit (%d of %d places burning, grill %s)" % [burnt, trail.nodes.size(), "lit" if bbq.lit else "out"],
+					not bbq.lit and burnt == trail.nodes.size())
+			# The review's probe, at the grill: fluid reaching the dry coals while the trail beside them
+			# still burns lights them. 4 ml, handed over as a stream landing on them does (_feed): less than
+			# the grill's own flame check waits for (5 ml).
+			var burning_by: bool = LF.reaches(trail, c, true)
+			bbq.add_lighter_fluid(0.004)
+			await t._frames(30)
+			t.check("then 4 ml reaching the dry coals while the trail beside them still burns (%s) lights them (grill %s)" % [burning_by, "lit" if bbq.lit else "out"],
+					burning_by and bbq.lit)
+		bbq.tidy()
+		trail.tidy()
+		lf.fluid_left = lf.CAPACITY
+		await t._frames(3)
+	await t._grip(t.left, false)
+	t.app.house.tidy()
+	await t._frames(4)
+
+
+# How many spots of the trail lie on what you see of the grill: its drawn faces within 3 cm of each, along
+# the face it was laid on.
+static func _on_grill(bbq: Node, trail: FluidTrail) -> int:
+	var on := 0
+	for nd in trail.nodes:
+		var p: Vector3 = nd.pos
+		var n: Vector3 = nd.normal
+		if not bbq.fluid_hit(p + n * 0.03, p - n * 0.03).is_empty():
+			on += 1
+	return on
+
+
+# Rain puts out a barbecue under the open sky (lib/rain_runoff.gd, Fire.douse), lit the way the trail code
+# lights it: coals with a little fluid on them, caught from fluid burning on the bowl beside them (on the
+# grill itself, so it goes with it). It goes out in a few seconds of rain, its coals no longer wet, and
+# the trail doesn't light it again.
+func _barbecue_in_the_rain(t: Node) -> void:
+	var LF: GDScript = load("res://tests/rooms/lighter-fluid.gd")
+	var bbq: Node = t._behaviour("barbecue", ROOM)
+	if bbq == null:
+		return
+	var weather: Node = t.app.weather
+	var mode: String = weather.mode
+	var season: String = weather.season
+	weather.configure("clear", "summer")
+	var trail := FluidTrail.for_house(t.app.house, t.app)
+	var c: Vector3 = bbq.coals_world()
+	bbq.add_lighter_fluid(0.004)
+	trail.deposit(c + Vector3(-0.25, 0.06, 0.0), Vector3.RIGHT, 0.01, true, bbq.prop)   # on the bowl's side, its flame licking over the coals
+	t.check("fluid burning on the bowl beside coals with a little fluid on them lights them (grill %s)" % ("lit" if bbq.lit else "out"), bbq.lit)
+	weather.configure("rain", "summer")
+	var out_after := -1.0
+	for k in 8 * Engine.physics_ticks_per_second:
+		await t._frames(1)
+		if not bbq.lit:
+			out_after = float(k) / Engine.physics_ticks_per_second
+			break
+	t.check("rain puts the barbecue out (after %.1f s), its coals no longer wet (%.1f ml)" % [out_after, bbq.fluid_litres * 1000.0], not bbq.lit and bbq.fluid_litres == 0.0)
+	await t._frames(Engine.physics_ticks_per_second)
+	t.check("and it stays out in the rain (grill %s, %d places of fluid burning)" % ["lit" if bbq.lit else "out", trail.nodes.filter(func(nd: Dictionary) -> bool: return nd.burning).size()], not bbq.lit)
+	weather.configure(mode, season)
+	await LF._rain_drained(t)
+	bbq.tidy()
+	trail.tidy()
+	await t._frames(3)
 
 
 func _hammock_cellar_and_yard_props(t: Node) -> void:

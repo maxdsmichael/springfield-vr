@@ -4,14 +4,16 @@
 extends RefCounted
 
 const ROOM := "half-bath"
+const ToiletShape := preload("res://tests/toilet_shape.gd")
 
 var heard: Array[String] = []   # the sounds played, by name, newest last
+var _take := RegEx.create_from_string("_(?:take)?\\d+$")   # paper_tear_2 is a take of paper_tear
 
 
 func run(t: Node) -> void:
 	var listen := func(node: Node):
 		if node is AudioStreamPlayer3D and node.stream:
-			heard.append(node.stream.resource_path.get_file().get_basename())
+			heard.append(_take.sub(node.stream.resource_path.get_file().get_basename(), ""))
 	t.get_tree().node_added.connect(listen)
 	await _door(t)
 	await _toilet(t)
@@ -19,6 +21,7 @@ func run(t: Node) -> void:
 	await _towel(t)
 	await _paper(t)
 	await _mirror_and_soap(t)
+	await t._room_light(ROOM)
 	await _tidy(t)
 	t.get_tree().node_added.disconnect(listen)
 
@@ -68,6 +71,7 @@ func _toilet(t: Node) -> void:
 	t.check("the toilet has a lid and a seat on hinges, and its behaviour", toilet != null and lid != null and seat != null)
 	if toilet == null or lid == null or seat == null:
 		return
+	await ToiletShape.check(t, toilet, ROOM)
 	t.check("with the lid down, a hand can't get at the seat", not seat.takeable(t.left))
 	var lid_front := _front_of(lid)
 	await t._go(t.left, lid_front + Vector3(0, 0.3, 0.2))

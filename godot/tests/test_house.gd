@@ -40,6 +40,8 @@ func _ready() -> void:
 		await _tv()
 		await _lights()
 		_switches_flat()
+		_made_parts_on()
+		_feet_set_in()
 		await _kitchen_things()
 	if only == "" or "view" in wanted:   # --room view: just this
 		await _room_view()
@@ -47,6 +49,14 @@ func _ready() -> void:
 	if only == "" or "stairs" in wanted:
 		await _stairs()   # last: it moves the body, and the hands with it
 	print("HOUSE TEST %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
+	app.process_mode = Node.PROCESS_MODE_DISABLED
+	for p in app.find_children("*", "AudioStreamPlayer3D", true, false):
+		(p as AudioStreamPlayer3D).stop()
+	for p in app.find_children("*", "AudioStreamPlayer", true, false):
+		(p as AudioStreamPlayer).stop()
+	for p in app.find_children("*", "VideoStreamPlayer", true, false):
+		(p as VideoStreamPlayer).stop()
+	await get_tree().create_timer(0.06).timeout
 	get_tree().quit(1 if failed else 0)
 
 
@@ -212,6 +222,13 @@ func _loose_things() -> void:
 	var rests := chair.body.global_transform * chair.box.get_center()
 	check("let go, it lands on the floor (its middle is %.2f m up)" % rests.y, rests.y > 0.15 and rests.y < 0.7)
 
+	# Chairs move; the couch and the beds stay put (the user's wish: "not the couch, not beds").
+	var fixed_loose: Array[String] = []
+	for h: Holdable in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if h is Carried and (h as Carried).looks and String((h as Carried).looks.name) in ["couch", "bed"]:
+			fixed_loose.append(str((h as Carried).looks.get_path()))
+	check("the couch and the beds are fixed, not loose things %s" % fixed_loose, fixed_loose.is_empty())
+
 	# The coffee maker lifted off the counter and put back stays on the counter.
 	var kettle: Carried = _holdable("Loose coffee maker")
 	var home := kettle.body.global_position
@@ -258,6 +275,29 @@ func _tv() -> void:
 	await _frames(40)
 	check("near its middle it catches there, and the picture is clear", absf(ear.angle()) < 0.01 and tv.detune < 0.01)
 
+	# Where an episode starts, by the "Episodes start" setting, from tools/media.py's starts.json.
+	var kept: Dictionary = tv.starts
+	tv.starts = {"S03E09": {"intro": 0.0, "couch": 66.2, "show": 78.6}, "S04E05": null,
+			"S03E07": {"intro": 42.5, "couch": 108.7, "show": 121.1}}
+	var at := func(file: String, intro: String) -> float: return tv.start_at("user://episodes/" + file, intro)
+	check("with the opening, an episode starts at its beginning", at.call("S03E09.ogv", "full") == 0.0)
+	check("at the couch gag, or after the opening, where starts.json says",
+			at.call("S03E09.ogv", "couch") == 66.2 and at.call("S03E09.ogv", "show") == 78.6 and tv._jump_at < 0.0)
+	check("one with no opening found starts at its beginning", at.call("S04E05.ogv", "show") == 0.0)
+	check("a scene before the opening plays first, and the opening is to be jumped over",
+			at.call("S03E07.ogv", "show") == 0.0 and tv._jump_at == 42.5 and tv._jump_to == 121.1)
+	check("a short clip starts.json doesn't know starts at its beginning", at.call("S01E01 Test Signal.ogv", "show") == 0.0)
+	tv.starts = kept
+	for i in 60:
+		if tv.video.is_playing() and tv.static_left <= 0.0:
+			break
+		await _frames(1)
+	tv._jump_at = 0.0   # the test signal is a second long: its "opening" comes at once, and is jumped to 0.6 s
+	tv._jump_to = 0.6
+	await _frames(2)
+	check("playing, it jumps over the opening when it comes (at %.2f s)" % tv.video.stream_position,
+			tv._jump_at < 0.0 and tv.video.stream_position >= 0.55)
+
 	# The plug pulled from the wall: the set goes off and stays dead until it is back in.
 	check("the set is on and plugged in", tv.on and tv.plugged)
 	await _go(left, tv.socket + Vector3(0.3, 0.2, 0.3))
@@ -289,7 +329,8 @@ func _tv() -> void:
 
 
 func _lights() -> void:
-	var switch: Node = _behaviour("light_switch")
+	var switch: Node = app.house.behaviours.filter(func(b: Node) -> bool:   # one that lights its own room: the porch light's lights a yard
+		return String(b.name).begins_with("light_switch") and b.room == b.home)[0]
 	var wall: MeshInstance3D = switch.room.find_child("wall*", true, false)
 	var paint := wall.get_surface_override_material(0) as BaseMaterial3D
 	var lit := paint.albedo_color
@@ -318,7 +359,86 @@ func _switches_flat() -> void:
 			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(middle + out * 0.3, middle - out * 0.1, Layers.WORLD))
 			var back := box.position[thin] if side > 0.0 else box.end[thin]   # the face away from the front
 			flat = flat or (not hit.is_empty() and absf(hit.position[thin] - back) < 0.005)
-		check("the light switch in %s lies flat on its wall" % switch.room.name, thin != Vector3.AXIS_Y and flat)
+		check("the light switch in %s lies flat on its wall" % switch.home.name, thin != Vector3.AXIS_Y and flat)
+
+
+# Every part a behaviour makes for a hand to press or pinch sits on the thing it is part of: its back on that
+# thing, or in it. One placed by a guessed number floats beside it instead (the blender's button did, by
+# 2 cm; the tissue box's pop-up tissue hung 1.5 cm over the tissue in it). The build's own parts are cut out of the
+# thing, so they are left out. Looked for from the middle of its front and halfway to each edge, along the
+# way it is pushed (a pinched part: down, into what it rises from), since its back may be sunk in the thing:
+# one of them must meet the thing no more than 2 mm past its back.
+func _made_parts_on() -> void:
+	var parts := []   # [the part, the way into its thing, in its parent's frame]
+	for pb: PushButton in get_tree().get_nodes_in_group(PushButton.GROUP):
+		parts.append([pb.part, pb._push])
+	for h: Node in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if not (h is Carried) and h.get_parent() is MeshInstance3D:
+			var pinched := h.get_parent() as MeshInstance3D
+			parts.append([pinched, (pinched.get_parent() as Node3D).global_basis.inverse() * Vector3.DOWN])
+	for entry in parts:
+		var btn := entry[0] as MeshInstance3D
+		if btn == null or btn.mesh == null or not House.extras(btn).is_empty():
+			continue
+		var host: Node = btn.get_parent()
+		while host != null and not (host is MeshInstance3D and (host as MeshInstance3D).mesh != null):
+			host = host.get_parent()
+		if host == null:
+			continue
+		var push := (btn.basis.inverse() * (entry[1] as Vector3)).normalized()   # in the part's own frame
+		var box := btn.mesh.get_aabb()
+		var half := 0.0
+		for i in 8:
+			half = maxf(half, (box.get_endpoint(i) - box.get_center()).dot(push))
+		var front := box.get_center() - push * half
+		var starts: Array[Vector3] = [front]
+		var along := push.abs().max_axis_index()
+		for axis in 3:
+			for way: float in [-0.25, 0.25]:
+				if axis != along:
+					var spot := front
+					spot[axis] += box.size[axis] * way
+					starts.append(spot)
+		var gap := INF
+		for other: MeshInstance3D in [host] + host.find_children("*", "MeshInstance3D", true, false):
+			if other == btn or btn.is_ancestor_of(other) or other.mesh == null or _is_ink(other):
+				continue
+			var faces := other.mesh.generate_triangle_mesh()
+			var to_other := other.global_transform.affine_inverse() * btn.global_transform
+			for start in starts:
+				var hit := faces.intersect_segment(to_other * start, to_other * (start + push * (2.0 * half + 0.05)))
+				if not hit.is_empty():
+					gap = minf(gap, (to_other.affine_inverse() * hit.position - start).length() - 2.0 * half)
+		check("%s sits on %s (%.1f mm off it)" % [btn.name, host.name, gap * 1000.0], gap <= 0.002)
+
+
+# A cap across the bottom of a loose thing is set 2 mm up into it (tools/blender/build_room.py `set_foot_in`). Left
+# in the plane the thing stands on, it flickers with the counter it is put down on, wherever it shows from
+# above: through the blender's glass jug, into its hollow base. A room built before that fails here until
+# it is built again.
+func _feet_set_in() -> void:
+	var flat: Array[String] = []
+	for c in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if not (c is Carried and c.looks is MeshInstance3D):
+			continue
+		var mesh: Mesh = (c.looks as MeshInstance3D).mesh
+		var lowest := mesh.get_aabb().position.y
+		for s in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(s)
+			if mat == null or not mat.resource_name.begins_with("cap "):
+				continue
+			var arrays := mesh.surface_get_arrays(s)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(verts.size()))
+			for i in range(0, idx.size(), 3):
+				if verts[idx[i]].y < lowest + 0.001 and verts[idx[i + 1]].y < lowest + 0.001 and verts[idx[i + 2]].y < lowest + 0.001:
+					flat.append(String(c.looks.name))
+					break
+	check("no loose thing has a cap in the plane it stands on (%s)" % ", ".join(flat), flat.is_empty())
+
+
+func _is_ink(mi: MeshInstance3D) -> bool:
+	return mi.material_override == app.house.ink_material or mi.material_override == app.house.line_material
 
 
 # The player's own hand on the house's own curtains.
@@ -542,7 +662,7 @@ func _kitchen_things() -> void:
 	await _go(left, cradle + Vector3(0, 0.3, 0), 30)
 	await _go(left, cradle)
 	await _grip(left, true)
-	await _go(left, cradle + Vector3(-0.2, 0.1, 0), 20)   # up and out to the room: straight up is the lamp's shade
+	await _go(left, cradle + Vector3(-0.2, 0.1, 0), 20)   # up and out to the room
 	check("lifting the handset picks up the phone", handset.holder == left and phone.off_hook and phone.voice.playing)
 	await _go(left, cradle + Vector3(0, 0.03, 0), 20)
 	await _grip(left, false)
@@ -754,6 +874,9 @@ func _room_view() -> void:
 	check("from the foot of the front stairs the stairwell and the upstairs hall are drawn", view.drawn.has("room stairwell") and view.drawn.has("room upstairs-hall"))
 	check("and the bedrooms upstairs aren't", not view.drawn.has("room maggies-room") and not view.drawn.has("room parents-bedroom"))
 	# Down the basement stairs from the kitchen hallway.
+	var basement_door: Door = _holdable("moving basement door", "kitchen-hallway")
+	if basement_door:
+		basement_door.set_angle(deg_to_rad(85.0))
 	camera.look_at_from_position(at.call(9.95, 4.3, 1.65), at.call(9.4, 1.2, -1.4))
 	await _frames(3)
 	check("from the kitchen hallway the basement shows down its stairs", view.drawn.has("room basement") and drawn_in.call("basement") > 20)
@@ -764,6 +887,8 @@ func _room_view() -> void:
 	check("looking away, the basement is still drawn for a moment", not view.drawn.has("room basement") and drawn_in.call("basement") > 20)
 	await _frames(60)
 	check("and then put away", drawn_in.call("basement") == 0)
+	if basement_door:
+		basement_door.set_angle(0.0)
 
 	# Through windows: the upstairs stairwell's street-facing window opens straight onto the front yard,
 	# and where the house bends round, another room's outside wall shows through the glass.
@@ -837,6 +962,23 @@ func _room_view() -> void:
 	var roaming := get_tree().get_nodes_in_group(Holdable.GROUP).filter(func(h: Holdable) -> bool: return h is Carried or (h is Cloth and h.rag))
 	check("every loose thing and every rag can leave its room, and is drawn where it is", roaming.size() > 50 and roaming.all(func(h: Holdable) -> bool: return h.roams() and view._entry_of.has(h)))
 	check("curtains, doors, drawers and knobs stay in their rooms", get_tree().get_nodes_in_group(Holdable.GROUP).filter(func(h: Holdable) -> bool: return h.roams()).size() == roaming.size())
+	# What draws a loose thing is switched by that thing alone. One that rides on another hangs under it
+	# (the coffee pot in its maker, the lid on the barbecue): switched with that too, it went out in your
+	# hand when the room the maker was left in went out of view. Nor is it in a room's or a doorway's list.
+	var draws_loose := {}   # a thing RoomView switches for a loose thing -> true
+	var twice := []
+	for entry: Dictionary in view._loose:
+		for n in entry.nodes:
+			if draws_loose.has(n):
+				twice.append(String(view._nodes[n].get_parent().name) + "/" + String(view._nodes[n].name))
+			draws_loose[n] = true
+	for g: String in view._groups:
+		for n in view._groups[g]:
+			if draws_loose.has(n):
+				twice.append("%s in '%s'" % [view._nodes[n].name, g])
+	var pot: Holdable = _holdable("Loose coffee pot", "kitchen")
+	check("a loose thing's meshes are switched by that thing alone, the coffee pot's too, in its maker (%d switched twice: %s)" % [twice.size(), ", ".join(twice.slice(0, 4))],
+			twice.is_empty() and pot != null and not view._entry_of[pot].nodes.is_empty())
 	app.player.spawn(at.call(5.6, -2.0, 0.0), 0.0)
 	await _frames(5)
 	await _go(right, at.call(5.0, -2.0, 1.2), 5)   # the other hand with the player
@@ -867,6 +1009,9 @@ func _room_view() -> void:
 	check("a thing a hair below the front hall's floor still lies in the front hall", view._room_of(Vector3(lies.x, -0.001, lies.z)) == "front-hall")
 	camera.look_at_from_position(at.call(13.0, 0.5, 1.6), at.call(15.0, 0.5, 1.2))
 	await _frames(3)
+	# Out of view, the hall's own things stay on for half a second, and so does the rag: or a head at the
+	# edge of a doorway switched a room's loose things off and on at every turn.
+	check("just out of view, the rag stays drawn as long as the front hall's own things", not view.drawn.has("room front-hall") and view._held.has("room front-hall") and rag.soft.layers != 0)
 	view.settle()
 	var lying: Dictionary = view._entry_of[rag]
 	check("from the garage, neither the front hall nor the rag on its floor is drawn (hall drawn %s; the rag lies in \"%s\", flying %s, at %s)" % [view.drawn.has("room front-hall"), lying.at, lying.flying, rag.where()],
@@ -1001,6 +1146,32 @@ func _holdable(part_name: String, room := "") -> Holdable:
 	return null
 
 
+# A chair: a loose thing a hand can drag, tip and carry, as heavy as a real one. It waits frozen where
+# the room put it. Knocked loose and let fall 3 cm, it lands upright on the floor, where it stood (not in
+# a table, not through the floor), and goes to sleep: no jitter. "Tidy the room" puts it back.
+func _movable_chair(part_name: String, room: String, low_kg: float, high_kg: float) -> void:
+	var chair := _holdable("Loose " + part_name, room) as Carried
+	check("the %s is a loose thing a hand can move" % part_name, chair != null)
+	if chair == null:
+		return
+	app.house.tidy()   # where the room put it, whatever an earlier test did with it
+	await _frames(3)
+	check("the %s weighs as a real one does (%.1f kg)" % [part_name, chair.body.mass], chair.body.mass >= low_kg and chair.body.mass <= high_kg)
+	check("the %s waits frozen where the room put it" % part_name, chair.body.freeze)
+	var home := chair.body.global_transform
+	chair.body.freeze = false
+	chair.body.global_position += Vector3(0, 0.03, 0)
+	await _frames(150)
+	var now := chair.body.global_transform
+	var aside := Vector2(now.origin.x - home.origin.x, now.origin.z - home.origin.z).length()
+	check("let fall, the %s lands upright where it stood and sleeps (%.3f m from its height, %.3f m aside, asleep: %s)" % [part_name, now.origin.y - home.origin.y, aside, chair.body.sleeping],
+			chair.body.sleeping and absf(now.origin.y - home.origin.y) < 0.015 and aside < 0.03 and now.basis.y.normalized().y > 0.99)
+	chair.body.global_position += Vector3(0, 0.25, 0)   # somewhere else, for tidying to bring it back from
+	app.house.tidy()
+	await _frames(3)
+	check("tidying puts the %s back where it was" % part_name, chair.body.freeze and chair.body.global_position.distance_to(home.origin) < 0.005)
+
+
 # The push button on the part with this name, and a room as for _holdable.
 func _button(part_name: String, room := "") -> PushButton:
 	for b: PushButton in get_tree().get_nodes_in_group(PushButton.GROUP):
@@ -1048,6 +1219,18 @@ func _go(c: XRController3D, to: Vector3, frames := 15) -> void:
 	await get_tree().process_frame
 
 
+# The hand taken far in a straight line, through walls: a test's shortcut for walking you there by the
+# doors. What it holds comes along, as when the house moves you (Player.moved_at); with `_go`, a held thing
+# stops at the first wall (Carried._walled_off).
+func _carry(c: XRController3D, to: Vector3, frames := 15) -> void:
+	var from := c.global_position
+	for i in frames:
+		c.global_position = from.lerp(to, float(i + 1) / frames)
+		Player.moved_at = Engine.get_physics_frames()
+		await get_tree().physics_frame
+	await get_tree().process_frame
+
+
 func _grip(c: XRController3D, on: bool) -> void:
 	squeezing[c] = on
 	await get_tree().process_frame
@@ -1058,6 +1241,53 @@ func _frames(count: int) -> void:
 	for i in count:
 		await get_tree().physics_frame
 	await get_tree().process_frame
+
+
+# A room's light, for a room test: the wall switch in `room` and the lamp it puts out, in `lit`, the room it
+# lights (its own, or a yard: the porch light's switch is in the hall). At night a fingertip on the switch
+# puts the lamp out and the room's light level down, and the room is drawn darker; touched again, all of it
+# comes back. The house is left as it was: lit, at its own time of day.
+func _room_light(room: String, lit := "") -> void:
+	lit = room if lit == "" else lit
+	var house: House = app.house
+	var switch: Node = null
+	var lamp: Node = null
+	for b: Node in house.behaviours:
+		var script := String(b.get_script().resource_path)
+		if script.ends_with("/light_switch.gd") and b.home.name == room and b.room.name == lit:
+			switch = b
+		elif script.ends_with("/lamp.gd") and b.lights_room and b.room.name == lit:
+			lamp = b
+	check("%s has a light switch for %s's lamp" % [room, lit], switch != null and lamp != null)
+	if switch == null or lamp == null:
+		return
+	var level := func() -> float: return house._room_levels.get(switch.room, 1.0)
+	check("%s's lamp and its switch start on, and its light is up" % lit, switch.on and lamp.on and level.call() == 1.0)
+	var was: String = house.time_of_day if house.time_of_day != "custom" else str(house.solar_hour)
+	house.set_time_of_day("night")
+	var wall := switch.room.find_child("wall*", true, false) as MeshInstance3D
+	var paint := wall.get_surface_override_material(0) as BaseMaterial3D if wall else null
+	check("%s has a painted wall to see its light by" % lit, paint != null)
+	if paint == null:
+		house.set_time_of_day(was)
+		return
+	var bright := paint.albedo_color
+	var at: Vector3 = switch._middle
+	var away := at + Vector3(0, -0.4, 0)   # off the plate: 40 cm under it
+	PushButton.fake_tips = [[at, at]]   # nothing tracks the fake hand, so the switch is told where its fingertip is
+	await _frames(3)
+	PushButton.fake_tips = [[away, away]]
+	await _frames(3)
+	var dark := paint.albedo_color
+	check("at night a fingertip on the switch puts out %s's lamp, and its light goes down (wall %.2f to %.2f)" % [lit, bright.v, dark.v],
+			not switch.on and not lamp.on and level.call() == 0.0 and dark.v < bright.v * 0.8)
+	await get_tree().create_timer(TouchPoints.QUIET + 0.1).timeout
+	PushButton.fake_tips = [[at, at]]
+	await _frames(3)
+	PushButton.fake_tips = []
+	await _frames(3)
+	check("touched again, %s's lamp and its light come back" % lit, switch.on and lamp.on and level.call() == 1.0 and paint.albedo_color.is_equal_approx(bright))
+	house.set_time_of_day(was)
 
 
 # The hand goes round a hinge (a door, a lid) or a spin (a wheel), from where it holds the part at

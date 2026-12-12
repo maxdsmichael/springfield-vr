@@ -12,6 +12,11 @@
 #
 # It does no work each frame. Each seat is a plain Holdable (the Grabber decides when a hand takes it);
 # taking one sits you there, and the hand stays shut until you let go.
+#
+# An armchair can be loose too ("grabbable" in the spec): a hand on its arm or its back takes the
+# chair, a hand patting the cushion sits you. Its seats are found where the room put it and ride on it,
+# so you sit wherever it has been dragged, as long as it stands upright and still. While you sit on it,
+# no hand can take it from under you.
 extends Node3D
 
 const SEAT_WIDE := 0.5      # metres of seat for one person
@@ -23,12 +28,19 @@ const STEPS := 24           # rays across and along the couch, to find its shape
 
 var app: Node
 var couch: MeshInstance3D
+var carried: Carried        # the chair itself, if it is loose; null for a couch fixed in its room
+var home: Transform3D       # where the room put it: seats are worked out there
 var seats: Array[Dictionary] = []   # {holdable, eye, forward, stand, cushion}: what each cushion does when taken
 
 
 func setup(prop: Node3D, main: Node) -> void:
 	app = main
 	couch = prop as MeshInstance3D
+	home = couch.global_transform
+	if couch.has_meta("carried"):
+		carried = couch.get_meta("carried")
+		carried.priority = -2   # under the cushions (-1): a hand patting the seat sits, one on the arm or back drags
+		carried.allowed = func(_hand: XRController3D) -> bool: return not _sat_on()
 	_find_seats()
 	print("COUCH %s: %d seats" % [couch.name, seats.size()])
 
@@ -91,9 +103,9 @@ func _find_seats() -> void:
 		eye.y = floor_y + EYE
 		var stand := centre + forward * (back / 2.0 + STAND_OUT)
 		stand.y = floor_y
-		var spot := Node3D.new()   # what the hand takes: the top of the cushion
+		var spot := Node3D.new()   # what the hand takes: the top of the cushion. On the couch, so it goes where a loose one goes
 		spot.name = "seat %d" % (n + 1)
-		add_child(spot)
+		couch.add_child(spot)
 		spot.global_position = Vector3(centre.x, seat_top, centre.z)
 		var cushion := AABB(Vector3.ZERO, Vector3.ZERO)   # in the world: the cushion's top, and the air just above it
 		cushion.position = Vector3(centre.x, seat_top - 0.03, centre.z) - (along * wide + forward * back).abs() / 2.0
@@ -103,9 +115,11 @@ func _find_seats() -> void:
 		holdable.locks_hand = false   # the hand stays your own, shut, while the view fades
 		holdable.priority = -1        # anything else in reach (the remote on the arm) comes first
 		holdable.within = 0.06
-		holdable.measure = func(p: Vector3) -> float: return p.distance_to(p.clamp(cushion.position, cushion.end))
-		holdable.allowed = func(_hand: XRController3D) -> bool: return not eye.is_equal_approx(app.player.seat_eye)   # not the one you sit on
-		holdable.taken.connect(func(_hand: XRController3D): app.player.sit(eye, facing(seat), stand))
+		holdable.measure = func(p: Vector3) -> float:   # measured where the chair was built, wherever it is now
+			var q := _to_home() * p
+			return q.distance_to(q.clamp(cushion.position, cushion.end))
+		holdable.allowed = func(_hand: XRController3D) -> bool: return _upright() and not (_to_now() * eye).is_equal_approx(app.player.seat_eye)   # not the one you sit on
+		holdable.taken.connect(func(_hand: XRController3D): app.player.sit(_to_now() * eye, facing(seat), _to_now() * stand))
 		spot.add_child(holdable)
 		seat.holdable = holdable
 		spot.add_to_group("seats")
@@ -116,11 +130,39 @@ func _find_seats() -> void:
 # Which way you face, sitting on a seat (radians, counter-clockwise from north): at the room's TV if it
 # is in front of you, or else straight out of the couch.
 func facing(seat: Dictionary) -> float:
-	var looking: Vector3 = seat.forward
+	var now := _to_now()
+	var eye: Vector3 = now * seat.eye
+	var forward := now.basis * (seat.forward as Vector3)
+	var looking := Vector3(forward.x, 0.0, forward.z).normalized()
 	var screen := _screen()
-	if screen != Vector3.INF and (screen - seat.eye).normalized().dot(seat.forward) > 0.5:
-		looking = Vector3(screen.x - seat.eye.x, 0.0, screen.z - seat.eye.z).normalized()
+	if screen != Vector3.INF and (screen - eye).normalized().dot(looking) > 0.5:
+		looking = Vector3(screen.x - eye.x, 0.0, screen.z - eye.z).normalized()
 	return atan2(-looking.x, -looking.z)
+
+
+# From where the room put the couch to where it is now, and back. A fixed couch: no change at all.
+func _to_now() -> Transform3D:
+	return couch.global_transform * home.affine_inverse()
+
+
+func _to_home() -> Transform3D:
+	return home * couch.global_transform.affine_inverse()
+
+
+# A loose chair can be sat on only standing upright and at rest: not in a hand, tipped over or sliding.
+func _upright() -> bool:
+	return carried == null or (carried.lies_still() and couch.global_basis.y.normalized().y > 0.94)
+
+
+# You sit on this chair now.
+# ponytail: a thrown thing that knocks the chair while you sit leaves you where you sat; follow it if that matters.
+func _sat_on() -> bool:
+	if not app.player.seated:
+		return false
+	for seat in seats:
+		if (_to_now() * (seat.eye as Vector3)).is_equal_approx(app.player.seat_eye):
+			return true
+	return false
 
 
 # The middle of the picture of a TV in the same room, or INF.

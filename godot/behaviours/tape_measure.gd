@@ -122,6 +122,9 @@ var _grab_spot: Node3D
 var _lock_mesh: MeshInstance3D
 var _blade_mesh: MeshInstance3D
 var _blade_mat: ShaderMaterial
+var _blade_len := -1.0             # the length the blade is drawn at; it changes only when this differs from `extended`
+
+static var _blade_shader: Shader
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -223,11 +226,9 @@ func _build_parts() -> void:
 
 	_blade_mesh = MeshInstance3D.new()
 	_blade_mesh.name = "tape_blade"
-	_blade_mesh.mesh = ArrayMesh.new()
-	var sh := Shader.new()
-	sh.code = BLADE_SHADER
+	_blade_mesh.mesh = _unit_blade()
 	_blade_mat = ShaderMaterial.new()
-	_blade_mat.shader = sh
+	_blade_mat.shader = blade_shader()
 	_blade_mesh.material_override = _blade_mat
 	_blade_mesh.visible = false
 	prop.add_child(_blade_mesh)
@@ -348,15 +349,31 @@ func _update_blade_visual() -> void:
 		_blade_mesh.visible = false
 		return
 	_blade_mesh.visible = true
+	if extended == _blade_len:   # held still, or locked out: nothing to redo
+		return
+	_blade_len = extended
 	_blade_mat.set_shader_parameter("extended_m", extended)
+	# The 1 m blade made once (_unit_blade), stretched out of the mouth to its length: OUT_DIR is along x.
+	_blade_mesh.transform = Transform3D(Basis.from_scale(Vector3(extended, 1.0, 1.0)), MOUTH)
 
-	var p_mouth := MOUTH
-	var p_tang := _tang_root.position
-	var w := width_ax * BLADE_HALF_W
-	var c := normal_ax * BLADE_CAMBER
-	var m_l := p_mouth - w
-	var m_c := p_mouth + c
-	var m_r := p_mouth + w
+
+# The blade's shader, one for every tape so it is compiled once; the house's warm-up can draw it.
+static func blade_shader() -> Shader:
+	if _blade_shader == null:
+		_blade_shader = Shader.new()
+		_blade_shader.code = BLADE_SHADER
+	return _blade_shader
+
+
+# The steel ribbon, 1 m long from the mouth (at its origin) along OUT_DIR: two strips meeting at the
+# raised middle (its camber) and dropping to each edge. The shader marks it by the real length.
+func _unit_blade() -> ArrayMesh:
+	var p_tang := OUT_DIR
+	var w := Vector3.BACK * BLADE_HALF_W   # +Z across the 19 mm width
+	var c := Vector3.UP * BLADE_CAMBER     # +Y camber upward
+	var m_l := -w
+	var m_c := c
+	var m_r := w
 	var t_l := p_tang - w
 	var t_c := p_tang + c
 	var t_r := p_tang + w
@@ -371,15 +388,15 @@ func _update_blade_visual() -> void:
 	])
 	var norms := PackedVector3Array()
 	norms.resize(12)
-	norms.fill(normal_ax)
+	norms.fill(Vector3.UP)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = norms
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	var am := _blade_mesh.mesh as ArrayMesh
-	am.clear_surfaces()
+	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return am
 
 
 func _process(dt: float) -> void:

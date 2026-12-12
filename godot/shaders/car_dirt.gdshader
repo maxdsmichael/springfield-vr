@@ -54,11 +54,14 @@ void fragment() {
 	float mud_density = clamp(0.18 + marks.r * 0.34 + fine.g * 0.16 + low * (0.20 + 0.28 * arch)
 		+ marks.g * (0.22 + low * 0.18) + marks.b * n.x * 0.20, 0.0, 0.96);
 
-	vec4 paint = texture(base_picture, UV) * base_color;
+	// No cut-out here: see-through and cut-out surfaces get car_glass_dirt (car_wash.gd), and the
+	// opaque materials this replaces drew every pixel whatever its alpha. A discard would also stop
+	// the GPU skipping hidden pixels early over the whole car.
+	vec3 paint = texture(base_picture, UV).rgb * base_color.rgb;
 	// The game gave both cars pink paint. Replace only the wagon's body swatches,
 	// leaving the chrome, lights, windows, rack and tires in their original colours.
 	if (!outside && UV.x > 0.219 && UV.x < 0.25 && (UV.y > 0.90 || (UV.y > 0.40 && UV.y < 0.44))) {
-		paint.rgb = UV.y < 0.42 ? vec3(0.88,0.213,0.036) : vec3(1.0,0.314,0.046);
+		paint = UV.y < 0.42 ? vec3(0.88,0.213,0.036) : vec3(1.0,0.314,0.046);
 	}
 	// Pressed wheel covers on the wagon. Drawing on the original wheel keeps every detail
 	// under the same grime and wet sheen, with no extra meshes or collision surfaces.
@@ -66,16 +69,13 @@ void fragment() {
 		vec2 hub = vec2((car_point.z - (car_point.z < 0.0 ? -1.475 : 1.313)) * 0.88, car_point.y - 0.3025);
 		float d = length(hub);
 		if (d < 0.172) {
-			paint.rgb = mix(vec3(0.26,0.26,0.31), vec3(0.74,0.80,0.87), smoothstep(-0.03,0.02,hub.y - hub.x * 0.42));
-			if (d > 0.157 || abs(d - 0.081) < 0.004) { paint.rgb = vec3(0.09,0.073,0.10); }
-			if (d < 0.06) { paint.rgb = vec3(0.52,0.54,0.61); }
+			paint = mix(vec3(0.26,0.26,0.31), vec3(0.74,0.80,0.87), smoothstep(-0.03,0.02,hub.y - hub.x * 0.42));
+			if (d > 0.157 || abs(d - 0.081) < 0.004) { paint = vec3(0.09,0.073,0.10); }
+			if (d < 0.06) { paint = vec3(0.52,0.54,0.61); }
 			if (d > 0.099 && d < 0.13 && cos(atan(hub.y,hub.x)*8.0) > 0.44) {
-				paint.rgb = vec3(0.064,0.05,0.072);
+				paint = vec3(0.064,0.05,0.072);
 			}
 		}
-	}
-	if (paint.a < 0.5) {
-		discard;
 	}
 
 	// Crisp PowerWash stripping threshold so partial brush edges read as sharp clean vs. caked mud:
@@ -85,7 +85,7 @@ void fragment() {
 	vec3 soil = mix(dry_soil, wet_soil, wet * 0.75);
 
 	// Clean paint gleams slightly brighter while freshly wet, plus a brief white cel flash on panel completion:
-	vec3 clean_paint = mix(paint.rgb, min(paint.rgb * 1.10 + vec3(0.05, 0.06, 0.08), vec3(1.0)), wet * (1.0 - smoothstep(0.0, 0.25, residual)) * 0.65);
+	vec3 clean_paint = mix(paint, min(paint * 1.10 + vec3(0.05, 0.06, 0.08), vec3(1.0)), wet * (1.0 - smoothstep(0.0, 0.25, residual)) * 0.65);
 	vec3 surface_col = mix(clean_paint, soil, caked);
 
 	// Frothy white cel suds bead right along the active pressurized wash frontier:

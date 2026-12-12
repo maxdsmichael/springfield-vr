@@ -49,6 +49,8 @@ const MOVED := 0.03                    # metres before rechecking an emitter aga
 const OUTDOORS := "outdoors"           # in the ears' rooms: the head is outside every room, by the first one
 const STEPS := 10                      # how finely a door's openness is followed, from shut to AJAR
 const PREFIX := "Walls "
+signal yard_changed(bus: StringName)
+var yard_bus: StringName
 
 # Indexed by room when its imported shell is loaded, before props start moving.
 var shells := {}
@@ -74,7 +76,7 @@ var _names := PackedStringArray()
 var _number := {}           # room name -> its number
 var _buses: Array[StringName] = []   # each room's bus
 var _bus_at := PackedInt32Array()    # and where it is in the AudioServer's list now (_find_buses)
-var _doorways := []         # for each room: exact box of each passage and the room across it
+var _doorways := []         # for each room: exact box of each passage, the room across it and its door's number in _doors or -1
 var _filters: Array[AudioEffectLowPassFilter] = []
 var _filter_on := PackedByteArray()
 var _amps: Array[AudioEffectAmplify] = []   # each room's bus's volume
@@ -107,6 +109,10 @@ class EmitterPosition extends Node3D:
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_TRANSFORM_CHANGED and is_inside_tree() and is_instance_valid(walls):
 			walls._source_moved(get_parent() as AudioStreamPlayer3D, global_position)
+
+
+func _ready() -> void:
+	Sounds.warm()   # as the house starts loading, so the sounds are read while it loads: no sound's first play waits for the disk
 
 
 # After RoomView.begin. Every 3D sound in the tree now, and every one added from now on, plays
@@ -164,11 +170,17 @@ func _make_buses() -> void:
 		_filter_on.append(int(AudioServer.is_bus_effect_enabled(i, 0)))
 		_amps.append(AudioServer.get_bus_effect(i, 1))
 		at = i + 1
+	for room in _names:   # a partition's bus for every room's, now, not the first time a sound is behind one in play
+		_local_bus(StringName(PREFIX + room))
 	_find_buses()
 	AudioServer.bus_layout_changed.connect(_find_buses)   # a bus added before ours, or one taken away
 	AudioServer.bus_renamed.connect(_renamed)
 	for r in _names.size():
 		_apply(r, Vector2.ZERO)
+
+
+func _exit_tree() -> void:
+	Sounds.finish_warming(true)   # quitting while the sounds are still being read: let that end first
 
 
 func _renamed(_i: int, _old_name: StringName, _new_name: StringName) -> void:
@@ -215,8 +227,8 @@ func _make_edges() -> void:
 		var b: int = _number[p.rooms[1]]
 		_edges[a].append([b, cost, door])
 		_edges[b].append([a, cost, door])
-		_doorways[a].append([box, b])
-		_doorways[b].append([box, a])
+		_doorways[a].append([box, b, door])
+		_doorways[b].append([box, a, door])
 	for a in _names.size():
 		for b in range(a + 1, _names.size()):
 			var cost := _shared(_names[a], _names[b])
@@ -269,6 +281,7 @@ func _window_between(a: String, b: String, axis: int, seam: AABB) -> bool:
 
 
 func _process(dt: float) -> void:
+	Sounds.finish_warming()
 	if not on:
 		return
 	var start := Time.get_ticks_usec()
@@ -332,6 +345,13 @@ func _ears_now() -> Array:
 		return [room]
 	if view.depth_in(room, _head) >= 0.0:
 		return [room]
+	# In a doorway's own thickness you hear as from the room you came from, until you are into the next:
+	# a head swaying at the middle of the wall would otherwise turn every way through the house round
+	# and back, each time.
+	if _ears.size() == 1 and _number.has(_ears[0]):
+		for opening: Array in _doorways[_number[_ears[0]]]:
+			if (opening[0] as AABB).has_point(_head):
+				return _ears
 	# Only a real passage extends the interior through the thickness of a wall.
 	for opening: Array in _doorways[_number[room]]:
 		if (opening[0] as AABB).has_point(_head):
@@ -395,6 +415,18 @@ func _ways(ears: Array) -> void:
 		if want != _target[r]:
 			_target[r] = want
 			_settling[r] = true
+	# A diffuse outdoor recording reaches both sides of the house. Use
+	# the better of the two paths, including a door that's just opened.
+	var best := INF
+	var yard := yard_bus
+	for name: String in view._yards:
+		var r: int = _number[name]
+		if _target[r].x < best:
+			best = _target[r].x
+			yard = _buses[r]
+	if yard != yard_bus:
+		yard_bus = yard
+		yard_changed.emit(yard_bus)
 
 
 # What it costs to hear a room from just outside it: through its outside wall (glass, if it has a window),
@@ -430,23 +462,24 @@ func _apply(r: int, v: Vector2) -> void:
 		AudioServer.set_bus_effect_enabled(_bus_at[r], 0, enabled)
 
 
-# Find the room a sound is in again, and send it through that room's walls if it has changed.
+# Find the room a sound is in again, and send it through that room's walls if it has changed. Only once
+# it has moved MOVED from where it was last looked at: looking for its room asks every room, and a
+# sound on something carried, or on running water's landing spot, moves a little every frame.
 func _source_moved(p: AudioStreamPlayer3D, point: Vector3) -> void:
 	var source: Source = _at.get(p)
-	if source == null or point.is_equal_approx(source.point):
+	if source == null or point.distance_squared_to(source.point) < MOVED * MOVED:
 		return
 	var start := Time.get_ticks_usec()
 	var room: int = _number[room_of(point)]
-	if source.room != room or point.distance_squared_to(source.point) >= MOVED * MOVED:
-		source.point = point
-		if source.room != room:
-			_in_room[source.room].erase(p)
-			p.bus = source.dry_bus
-			source.room = room
-			_in_room[room].append(p)
-			_route(p, room)
-			source.dry_bus = p.bus
-		_local_path(p, source, true)
+	source.point = point
+	if source.room != room:
+		_in_room[source.room].erase(p)
+		p.bus = source.dry_bus
+		source.room = room
+		_in_room[room].append(p)
+		_route(p, room)
+		source.dry_bus = p.bus
+	_local_path(p, source, true)
 	_spent += Time.get_ticks_usec() - start
 
 
@@ -521,32 +554,60 @@ func _local_path(p: AudioStreamPlayer3D, source: Source, force := false) -> void
 	var room := _names[source.room]
 	var output := source.dry_bus
 	if source.room == _local_room and shells.has(room) and shells[room].blocks(source.point, _head):
-		output = StringName(LOCAL_PREFIX + source.dry_bus)
-		if AudioServer.get_bus_index(output) < 0:
-			var i := AudioServer.bus_count
-			AudioServer.add_bus()
-			AudioServer.set_bus_name(i, output)
-			AudioServer.set_bus_send(i, source.dry_bus)
-			var filter := AudioEffectLowPassFilter.new()
-			filter.cutoff_hz = BRIGHT / pow(2.0, PARTITION.y)
-			AudioServer.add_bus_effect(i, filter)
-			AudioServer.set_bus_volume_db(i, -PARTITION.x)
+		output = _local_bus(source.dry_bus)
 	if p.bus != output:
 		p.bus = output
 
 
+# The bus a sound goes through behind a fixed partition: duller and quieter, then on to its own bus.
+# Made once. Making a bus tells every sound player about it, so the rooms' are made at the start.
+func _local_bus(dry_bus: StringName) -> StringName:
+	var output := StringName(LOCAL_PREFIX + dry_bus)
+	if AudioServer.get_bus_index(output) < 0:
+		var i := AudioServer.bus_count
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(i, output)
+		AudioServer.set_bus_send(i, dry_bus)
+		var filter := AudioEffectLowPassFilter.new()
+		filter.cutoff_hz = BRIGHT / pow(2.0, PARTITION.y)
+		AudioServer.add_bus_effect(i, filter)
+		AudioServer.set_bus_volume_db(i, -PARTITION.x)
+	return output
+
+
 # An ear and an emitter use the same physical room boundary. The renderer's
 # expanded visibility boxes may overlap through a closed wall or an entire slab.
+# A point in a wall's thickness belongs to the nearest room, except in a doorway whose door is shut: there
+# the leaf divides it. A front door shuts at the inside of its wall, so a knock on its outside face is
+# nearer the hall's box than the porch's, but it is on the porch.
 func room_of(point: Vector3) -> String:
 	if _names.size() == 1:
 		return _names[0]
 	var found := ""
 	var deepest := -INF
+	var inside := false
 	for room: String in view.rooms:
 		var depth := view.depth_in(room, point)
-		if depth > deepest or (depth == deepest and (view.rooms[room] as AABB).has_point(point)):
+		# A yard's viewing box can reach through a wing of the house.
+		# A real room around the ear or emitter takes priority there.
+		var indoors := depth >= 0.0 and not view._yards.has(room)
+		if inside and not indoors:
+			continue
+		if (indoors and not inside) or depth > deepest or (depth == deepest and (view.rooms[room] as AABB).has_point(point)):
+			inside = indoors
 			deepest = depth
 			found = room
+	if deepest < 0.0 and _number.has(found):
+		for opening: Array in _doorways[_number[found]]:
+			var box: AABB = opening[0]
+			var d: int = opening[2]
+			if d < 0 or _open[d] != 0 or not _doors[d] is Door or not box.has_point(point) or box.size.y < minf(box.size.x, box.size.z):
+				continue
+			var leaf: Door = _doors[d]
+			var across := 0 if box.size.x < box.size.z else 2   # the doorway's thin way, through the wall
+			var mid := (leaf.body.global_transform * leaf._box.get_center())[across]
+			if (point[across] - mid) * ((view.rooms[found] as AABB).get_center()[across] - mid) < 0.0:
+				return _names[opening[1]]   # on the far side of the shut leaf
 	return found
 
 

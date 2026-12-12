@@ -189,6 +189,7 @@ func set_lit(on: bool, click_hand: XRController3D = null) -> void:
 	lit = on
 	if changed:
 		_previous_tip = Vector3.INF
+		Fire.changed()
 	if _flame_root != null:
 		_flame_root.visible = lit
 	if changed or click_hand != null:

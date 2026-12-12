@@ -50,6 +50,7 @@ var _pulse_t := 0.0
 var _steam_cd := 0.0
 var _scorch_cd := 0.0
 var _boil_hot := false
+var _glows := {}   # source -> the glow House was last told (_glow)
 
 
 func setup(p: Node3D, main: Node) -> void:
@@ -66,6 +67,7 @@ func setup(p: Node3D, main: Node) -> void:
 		Carried.add_seat(prop, BURNER_OFFSETS[i], SEAT_ACROSS)
 		if knob:
 			knob.turned.connect(_on_burner_dial.bind(i))
+	_build_burner_caps()
 
 	var dial5 := prop.find_child("moving stove dial 5", true, false)
 	if dial5 and not dial5.find_children("*", "Knob", false, false).is_empty():
@@ -99,22 +101,29 @@ func setup(p: Node3D, main: Node) -> void:
 	set_physics_process(false)
 
 
-func _build_burner_crown(local_at: Vector3) -> Node3D:
-	# Dark cast-iron burner cap + ring of cel-shaded blue/orange gas flame jets (hidden while off).
-	var cap := MeshInstance3D.new()
+# The four dark cast-iron burner caps, always seen: one mesh (and so one outline), not four.
+func _build_burner_caps() -> void:
 	var cap_cyl := CylinderMesh.new()
 	cap_cyl.top_radius = 0.044
 	cap_cyl.bottom_radius = 0.048
 	cap_cyl.height = 0.008
 	cap_cyl.radial_segments = 12
-	cap.mesh = cap_cyl
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for local_at: Vector3 in BURNER_OFFSETS:
+		st.append_from(cap_cyl, 0, Transform3D(Basis.IDENTITY, local_at - Vector3(0, 0.003, 0)))
+	var cap := MeshInstance3D.new()
+	cap.name = "BurnerCaps"
+	cap.mesh = st.commit()
 	var cap_mat := StandardMaterial3D.new()
 	cap_mat.albedo_color = Color(0.16, 0.16, 0.18)
 	cap_mat.roughness = 1.0
 	cap.material_override = cap_mat
 	prop.add_child(cap)
-	cap.position = local_at - Vector3(0, 0.003, 0)
 
+
+func _build_burner_crown(local_at: Vector3) -> Node3D:
+	# A ring of cel-shaded blue/orange gas flame jets over a burner's cap (hidden while off).
 	var root := Node3D.new()
 	root.name = "BurnerCrown"
 	root.visible = false
@@ -141,22 +150,26 @@ func _build_burner_crown(local_at: Vector3) -> Node3D:
 	tip_cone.height = 0.026
 	tip_cone.radial_segments = 6
 
+	# The ten blue jets and ten orange tips are one mesh of two surfaces: two draws a lit burner, not twenty.
+	var jets := SurfaceTool.new()
+	jets.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tips := SurfaceTool.new()
+	tips.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for k in PETALS:
 		var ang := TAU * float(k) / float(PETALS)
 		var radial := Vector3(cos(ang), 0.0, sin(ang))
-		var jet := MeshInstance3D.new()
-		jet.mesh = cone
-		jet.material_override = blue_mat
-		jet.position = radial * 0.048 + Vector3(0, 0.015, 0)
-		jet.look_at_from_position(jet.position, jet.position + (radial * 0.45 + Vector3.UP).normalized(), Vector3.FORWARD if absf(radial.z) < 0.9 else Vector3.RIGHT)
-		jet.rotate_object_local(Vector3.RIGHT, PI * 0.5)
-		root.add_child(jet)
-
-		var tip := MeshInstance3D.new()
-		tip.mesh = tip_cone
-		tip.material_override = orange_mat
-		tip.position = radial * 0.055 + Vector3(0, 0.032, 0)
-		root.add_child(tip)
+		# Each jet leans out from the ring, turned so the cone's own axis (its y) points along the lean.
+		var lean := Basis.looking_at((radial * 0.45 + Vector3.UP).normalized(), Vector3.FORWARD if absf(radial.z) < 0.9 else Vector3.RIGHT)
+		jets.append_from(cone, 0, Transform3D(lean * Basis(Vector3.RIGHT, PI * 0.5), radial * 0.048 + Vector3(0, 0.015, 0)))
+		tips.append_from(tip_cone, 0, Transform3D(Basis.IDENTITY, radial * 0.055 + Vector3(0, 0.032, 0)))
+	var crown := jets.commit()
+	tips.commit(crown)
+	crown.surface_set_material(0, blue_mat)
+	crown.surface_set_material(1, orange_mat)
+	var flames := MeshInstance3D.new()
+	flames.name = "BurnerFlames"
+	flames.mesh = crown
+	root.add_child(flames)
 	return root
 
 
@@ -370,16 +383,27 @@ func _on_oven_dial(_steps: int) -> void:
 
 
 func _refresh_oven_glow() -> void:
-	var room: Node3D = get_meta("room", null)
 	if not oven_on:
-		app.house.set_glow(room, "oven", Color.BLACK)
+		_glow("oven", Color.BLACK)
 		return
 	var open_share := clampf(oven_door.angle() / deg_to_rad(65.0), 0.18, 1.0) if oven_door else 0.4
-	app.house.set_glow(room, "oven", Color(0.24, 0.11, 0.03) * open_share)
+	_glow("oven", Color(0.24, 0.11, 0.03) * open_share)
+
+
+# House.set_glow paints the whole kitchen again, so it is told only when a glow changes: not at every
+# click of a dial that leaves it as it was.
+func _glow(source: String, colour: Color) -> void:
+	if _glows.get(source, Color.BLACK) == colour:
+		return
+	_glows[source] = colour
+	app.house.set_glow(get_meta("room", null), source, colour)
 
 
 func _any_burner_lit() -> bool:
-	return burner_levels.any(func(v: float) -> bool: return v > 0.0)
+	for level in burner_levels:
+		if level > 0.0:
+			return true
+	return false
 
 
 func flame_points() -> Array[Vector3]:
@@ -426,11 +450,8 @@ func _update_active_state() -> void:
 	else:
 		_burn_loop.stop()
 		_boil_loop.stop()
-	var room: Node3D = get_meta("room", null)
-	if _any_burner_lit():
-		app.house.set_glow(room, "stove_burners", Color(0.08, 0.10, 0.16))
-	else:
-		app.house.set_glow(room, "stove_burners", Color.BLACK)
+	_glow("stove_burners", Color(0.08, 0.10, 0.16) if _any_burner_lit() else Color.BLACK)
+	Fire.changed()   # a burner lit or went out
 	set_physics_process(active)
 
 
@@ -442,6 +463,18 @@ func _physics_process(dt: float) -> void:
 	var boiling_at := Vector3.INF
 	var hottest_boil := 0.0
 	var now_ms := Time.get_ticks_msec()
+	# Asked once a tick, not once for each lit burner: where the hands are, what holds water, what burns.
+	var tree := get_tree()
+	var vessels := tree.get_nodes_in_group(Vessel.GROUP)
+	var flammables: Array = Fire.flammables(tree)   # untyped: a thing freed this frame is skipped, not an error
+	var hand_points: Array = []   # for each hand: its grip, its fingertip, and the hand you see
+	if _any_burner_lit():
+		for hand: XRController3D in app.hands:
+			var seen := Hands.collision_hand(hand)
+			var pts: Array[Vector3] = [hand.global_transform * Hands.GRIP, Hands.fingertip(hand)]
+			if seen != null:
+				pts.append(seen.global_position)
+			hand_points.append(pts)
 	for i in 4:
 		var lvl := burner_levels[i]
 		if lvl <= 0.0:
@@ -452,12 +485,9 @@ func _physics_process(dt: float) -> void:
 		var b_pos := root.global_position
 
 		# 1. Check both VR hands for singeing!
-		for hand: XRController3D in app.hands:
-			var seen := Hands.collision_hand(hand)
-			var pts: Array[Vector3] = [hand.global_transform * Hands.GRIP, Hands.fingertip(hand)]
-			if seen != null:
-				pts.append(seen.global_position)
-			for pt: Vector3 in pts:
+		for h_i in app.hands.size():
+			var hand: XRController3D = app.hands[h_i]
+			for pt: Vector3 in hand_points[h_i]:
 				var horiz := Vector2(pt.x - b_pos.x, pt.z - b_pos.z).length()
 				var above := pt.y - b_pos.y
 				if horiz < HAND_RADIUS and above > -0.04 and above < 0.22:
@@ -465,7 +495,7 @@ func _physics_process(dt: float) -> void:
 					break
 
 		# 2. Heat water-filled vessels placed on this burner -> simmering bubbles, rolling boil & steam plumes!
-		for v_node in get_tree().get_nodes_in_group(Vessel.GROUP):
+		for v_node in vessels:
 			var v := v_node as Vessel
 			if v == null or v.water <= 0.01:
 				continue
@@ -490,10 +520,10 @@ func _physics_process(dt: float) -> void:
 									lerpf(0.28, 0.48, intense), lerpf(0.85, 1.20, intense), false)
 
 		# 3. Scorch flammable loose props left on a lit burner!
-		for h in get_tree().get_nodes_in_group(Holdable.GROUP):
-			if not (h is Carried and _burns(h)):
+		for thing in flammables:
+			if not is_instance_valid(thing):
 				continue
-			var c := h as Carried
+			var c := thing as Carried
 			var c_pos := c.body.global_transform * c.box.get_center()
 			if Vector2(c_pos.x - b_pos.x, c_pos.z - b_pos.z).length() < PROP_RADIUS and c_pos.y >= b_pos.y - 0.03 and c_pos.y <= b_pos.y + 0.18:
 				var charred := Fire.scorch_carried(c, dt * 0.42 * lvl)
@@ -505,7 +535,7 @@ func _physics_process(dt: float) -> void:
 	oven_heat = move_toward(oven_heat, 1.0 if oven_on else 0.0, dt / (OVEN_WARMS if oven_on else OVEN_COOLS))
 	if oven_heat > 0.0:
 		var element := _oven_liner.global_position
-		for v_node in get_tree().get_nodes_in_group(Vessel.GROUP):
+		for v_node in vessels:
 			var v := v_node as Vessel
 			if v.water > 0.01 and in_oven(v.global_position):
 				var temp := clampf(float(v.get_meta("water_temp", 0.0)) + dt * 0.3 * oven_heat, 0.0, 1.0)
@@ -520,9 +550,9 @@ func _physics_process(dt: float) -> void:
 						_steam_cd = 0.16
 						Fire.spawn_puff(self, top_pt, Color(0.95, 0.97, 1.0), 0.028, 0.22, 1.05, false)
 		if oven_heat > OVEN_SCORCHES:
-			for h in get_tree().get_nodes_in_group(Holdable.GROUP):
-				if h is Carried and _burns(h) and in_oven(h.body.global_transform * h.box.get_center()):
-					Fire.scorch_carried(h, dt * 0.18 * oven_heat)
+			for thing in flammables:
+				if is_instance_valid(thing) and in_oven(thing.body.global_transform * thing.box.get_center()):
+					Fire.scorch_carried(thing, dt * 0.18 * oven_heat)
 			for hand: XRController3D in app.hands:   # a hand laid on the hot element
 				var tip := Hands.fingertip(hand) - element
 				if absf(tip.x) < OVEN_HALF.x and absf(tip.z) < OVEN_HALF.z and absf(tip.y) < 0.05:
@@ -546,13 +576,6 @@ func in_oven(at: Vector3) -> bool:
 	return absf(from.x) < OVEN_HALF.x and absf(from.y) < OVEN_HALF.y and absf(from.z) < OVEN_HALF.z
 
 
-# Whether a loose thing is made of what scorches: paper, wood or cloth.
-func _burns(c: Carried) -> bool:
-	for k: String in Fire.FLAMMABLE_KINDS:
-		if Matter.KINDS.get(k) == c.kind:
-			return true
-	return false
-
 
 func tidy() -> void:
 	oven_heat = 0.0
@@ -572,4 +595,6 @@ func tidy() -> void:
 	var room: Node3D = get_meta("room", null)
 	app.house.set_glow(room, "oven", Color.BLACK)
 	app.house.set_glow(room, "stove_burners", Color.BLACK)
+	_glows.clear()
+	Fire.changed()
 	set_physics_process(false)

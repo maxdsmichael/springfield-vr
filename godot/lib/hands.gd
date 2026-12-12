@@ -51,9 +51,15 @@ static func bone_index(skeleton: Skeleton3D, bone: String) -> int:
 	return known[bone]
 
 
+# The hand model, found once and kept: buttons ask for it every frame, and finding it walks every node
+# under the controller.
 static func model(c: XRController3D) -> XRToolsHand:
+	var found = c.get_meta("hand_model") if c.has_meta("hand_model") else null
+	if is_instance_valid(found) and c.is_ancestor_of(found):
+		return found
 	for n in c.find_children("*", "", true, false):
 		if n is XRToolsHand:
+			c.set_meta("hand_model", n)
 			return n
 	return null
 
@@ -159,7 +165,11 @@ static func hold_on(c: XRController3D, part: Node3D, owner: Object, at := Transf
 
 
 static func fingers(c: XRController3D) -> FingerWrap:
+	var found = c.get_meta("finger_wrap") if c.has_meta("finger_wrap") else null   # kept, as model() is
+	if is_instance_valid(found) and c.is_ancestor_of(found):
+		return found
 	for n in c.find_children("*", "FingerWrap", true, false):
+		c.set_meta("finger_wrap", n)
 		return n
 	return null
 

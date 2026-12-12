@@ -46,7 +46,7 @@ Open questions:
 ### Front hall and stairs
 
 - [ ] **Front door.** Take it by its knob and swing it: it opens into the hall up to 100 degrees, which stops it short of the coats. Nearly shut, it latches with a click; swung hard, it creaks.
-- [ ] **Doorbell chime.** Its push is outside now, on the porch. Rung from there, the chime box over the door rings ding-dong. There is no push inside.
+- [ ] **Doorbell chime.** Its push is outside now, on the porch. Rung from there, the plunger under the chime box over the door strikes the short tube, then the long one: ding-dong. There is no push inside. Rap each tube with a knuckle: the short one rings high, the long one low, louder the harder. A fingertip on a ringing tube stops it.
 - [ ] **Jackets.** Each hangs folded over its peg, with a coat drawn on its front: a collar, lapels, three buttons, sleeves and pockets. Take one anywhere and it comes off with the hand; let go, it drops to the floor.
 
 Open questions:
@@ -173,6 +173,7 @@ Open questions:
 - [ ] **Closet.** Each door slides along the closet's front, past the other, up to 1 m: the south one north, the north one south. A hand takes it anywhere.
 - [ ] **Curtains.** Two at each window, hanging from under a pelmet to just below the sill and above the dresser. Push them, or take a hem and draw them aside: they gather on their rail and stay.
 - [ ] **Things to pick up.** The vanity stool, the perfume, the tissue box, the lipstick, the comb, the hairbrush, the socks and the undershirt. "Tidy the room" puts them all back, whole
+- [ ] **Lipstick and perfume.** Pull the lipstick's cap off with the other hand, then pull the trigger: the stick winds up out of the gold sleeve. Draw on the vanity mirror or along the vanity top: a red line. Rub it with a palm or a tissue and it goes. Put the cap back on: the stick winds down. Pull the trigger holding the perfume: a mist comes out of the end of its thin nozzle tube, away from the bulb
 - [ ] **Hall door.** The shared door, unchanged from the size pass. Its swing is kept clear: the vanity ends 10 cm short of it wide open, and the north bedside table is out of its reach
 
 Open questions:
@@ -187,9 +188,9 @@ Open questions:
 - [ ] **Bath taps.** Turn the hot or cold handle on the tub wall: water runs from the spout into the tub, more the further you turn.
 - [ ] **Drain lever.** Turn it over: it pulls the plug with a clunk and a gurgle, and the tub empties over about half a minute Turn it back to put the plug in and fill the tub again
 - [ ] **Toilet lid, seat and flush.** Lift the lid by its front; only then the seat. Push the handle down: the water swirls down a whirlpool with a rush and fills again with a hiss.
-- [ ] **Mirror cabinet.** Take the mirrored door by its knob or its free edge and swing it open, up to 110°: it clicks off its magnet catch Inside, on two shelves: Marge's hairspray, a pill bottle and a tube of toothpaste, each to pick up, carry and throw.
+- [ ] **Mirror cabinet.** Take the mirrored door by its knob or its free edge and swing it open, up to 110°: it clicks off its magnet catch Inside, on two shelves: Marge's hairspray, Homer's shaving cream, a pill bottle and a tube of toothpaste, each to pick up, carry and throw. Pull the trigger holding a can: the hairspray mists from the hole in its nozzle; the shaving cream gives a rope of foam that piles up in an open palm or the tub, rubs off with the other palm, and rinses away under the tap.
 - [ ] **Rubber duck.** Take it and it squeaks Throw it and it squeaks again where it lands, and bounces.
-- [ ] **Tidy the room.** The door shuts and unlocks, the curtain hangs across the tub again, the taps turn off, the drain shuts and the tub is empty, the lid and seat close and the bowl is still, the cabinet shuts, and the hairspray, pills, toothpaste and duck go back where they were
+- [ ] **Tidy the room.** The door shuts and unlocks, the curtain hangs across the tub again, the taps turn off, the drain shuts and the tub is empty, the lid and seat close and the bowl is still, the cabinet shuts, the hairspray, shaving cream, pills, toothpaste and duck go back where they were, and any foam is gone
 
 Open questions:
 - A washbasin. The approved list has no sink, so none is built; the draft sheet had "a double basin along the north wall", and the mirror cabinet would usually hang over one.

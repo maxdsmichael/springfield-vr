@@ -12,6 +12,8 @@
 #   breaks    metres a second: landing faster than this, it shatters (lib/interact/carried.gd). Left out: never
 #   sound     what it sounds like when it lands, and when it breaks: sounds/land_<sound> and break_<sound> (lib/sounds.gd)
 #   impact    override for a drop or a strike when the assembly sounds different from its main material
+#   rings     it rings when it lands on anything hard, so you hear it (land_<sound>), not what it fell on:
+#             a steel kettle grill on the patio clangs. On something soft (grass, a rug) the soft wins
 # Cloth only (lib/interact/cloth.gd):
 #   sheet     kilograms for a square metre
 #   stiff     0 stretches like a net, 1 hardly at all
@@ -24,6 +26,7 @@ const KINDS := {
 	"wood": {"density": 40.0, "bounce": 0.2, "friction": 0.6, "sound": "wood"},
 	"picture_frame": {"density": 40.0, "bounce": 0.2, "friction": 0.6, "sound": "wood", "impact": "picture_knock"},
 	"metal": {"density": 150.0, "bounce": 0.15, "friction": 0.4, "sound": "metal"},
+	"sheet_metal": {"density": 150.0, "bounce": 0.15, "friction": 0.4, "sound": "sheet_metal", "impact": "land_sheet_metal", "rings": true},
 	"glass": {"density": 400.0, "bounce": 0.1, "friction": 0.4, "sound": "glass", "breaks": 4.5},
 	"ceramic": {"density": 500.0, "bounce": 0.1, "friction": 0.5, "sound": "glass", "breaks": 5.0},
 	"plastic": {"density": 80.0, "bounce": 0.35, "friction": 0.5, "sound": "plastic"},
@@ -98,10 +101,12 @@ static func contact_cue(target: String, striker := "") -> String:
 		return "land_soft"
 	if target == "paper" or striker == "paper":
 		return "paper_rustle"
+	if KINDS.get(striker, {}).get("rings", false):
+		return "land_" + KINDS[striker].sound
 	match target:
 		"wood": return "door_knock"
 		"picture_frame": return "picture_knock"
-		"metal": return "knock_metal"
+		"metal", "sheet_metal": return "knock_metal"
 		"ceramic": return "knock_ceramic"
 		"concrete": return "knock_concrete"
 		"plastic": return "knock_plastic"
@@ -137,30 +142,31 @@ static func apply(body: RigidBody3D, size: AABB, info: Dictionary) -> void:
 # piece cut from the PS3 game can be two surfaces (a few palette corners at a curtain's hem, the rest its
 # own cloth picture), so every surface counts, by its corners, and corners vote by colour, not by spot:
 # a patterned picture spreads one colour over many spots.
-static func colour_of(pattern: MeshInstance3D) -> Color:
+#
+# A plain surface's colour and corner count cost nothing to ask of a room's mesh. A pictured surface's
+# votes need its corners and its picture read back from the graphics: a stall. `read` is what
+# pictures_of read before: given, the colour is worked out from that, whatever colours the mesh has
+# been painted since (a room's light, a fresh material); only a picture it has not read is read now.
+static func colour_of(pattern: MeshInstance3D, read := {}) -> Color:
 	if pattern == null or pattern.mesh == null:
 		return Color.WHITE
 	var votes := {}    # a colour, rounded so near shades count together -> corners
 	var shades := {}   # the same key -> the colour itself
 	for surface in pattern.mesh.get_surface_count():
-		var paint := pattern.get_active_material(surface) as BaseMaterial3D
-		var arrays := pattern.mesh.surface_get_arrays(surface)   # any mesh: an imported one, or a box made in code
-		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV] if paint and paint.albedo_texture and arrays[Mesh.ARRAY_TEX_UV] else PackedVector2Array()
-		if uvs.is_empty():
+		var picture := picture_on(pattern, surface)
+		if picture == null:
+			var paint := pattern.get_active_material(surface) as BaseMaterial3D
 			var colour := paint.albedo_color if paint else Color.WHITE
-			var corners: int = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 			var key := Vector3i(roundi(colour.r * 32.0), roundi(colour.g * 32.0), roundi(colour.b * 32.0))
-			votes[key] = votes.get(key, 0) + corners
+			votes[key] = votes.get(key, 0) + _corners(pattern.mesh, surface)
 			shades[key] = colour
 			continue
-		var picture := paint.albedo_texture.get_image()
-		if picture.is_compressed():
-			picture.decompress()
-		for uv: Vector2 in uvs:
-			var colour := picture.get_pixel(posmod(int(uv.x * picture.get_width()), picture.get_width()), posmod(int(uv.y * picture.get_height()), picture.get_height()))
-			var key := Vector3i(roundi(colour.r * 32.0), roundi(colour.g * 32.0), roundi(colour.b * 32.0))
-			votes[key] = votes.get(key, 0) + 1
-			shades[key] = colour
+		var counted: Array = read.get([pattern.mesh, surface, picture], [])
+		if counted.is_empty():
+			counted = _read_picture(pattern.mesh, surface, picture)
+		for key: Vector3i in counted[0]:   # in the order the corners first met them, as if counted here
+			votes[key] = votes.get(key, 0) + counted[0][key]
+			shades[key] = counted[1][key]
 	if votes.is_empty():
 		return Color.WHITE
 	var most: Vector3i = votes.keys()[0]
@@ -168,3 +174,56 @@ static func colour_of(pattern: MeshInstance3D) -> Color:
 		if votes[key] > votes[most]:
 			most = key
 	return shades[most]
+
+
+# The picture a surface's corners vote by (colour_of), or null where its own colour votes: no picture, no
+# corners to place on one, or not painted with a BaseMaterial3D.
+static func picture_on(pattern: MeshInstance3D, surface: int) -> Texture2D:
+	var paint := pattern.get_active_material(surface) as BaseMaterial3D
+	if paint == null or paint.albedo_texture == null:
+		return null
+	var mesh := pattern.mesh
+	if mesh is ArrayMesh:   # any mesh from a room: it knows what its corners have, without reading itself back
+		if ((mesh as ArrayMesh).surface_get_format(surface) & Mesh.ARRAY_FORMAT_TEX_UV) == 0 or (mesh as ArrayMesh).surface_get_array_len(surface) == 0:
+			return null
+	elif not mesh.surface_get_arrays(surface)[Mesh.ARRAY_TEX_UV]:   # a box made in code: read back, as before
+		return null
+	return paint.albedo_texture
+
+
+# How many corners a surface has. A room's mesh (an ArrayMesh) keeps the count; any other is read back.
+static func _corners(mesh: Mesh, surface: int) -> int:
+	if mesh is ArrayMesh:
+		return (mesh as ArrayMesh).surface_get_array_len(surface)
+	return (mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+
+
+# What colour_of reads back from the graphics for a mesh as it is painted now: each pictured surface's
+# votes, under [mesh, surface, picture]. Those in `had` are kept, not read again.
+static func pictures_of(pattern: MeshInstance3D, had := {}) -> Dictionary:
+	var read := {}
+	if pattern == null or pattern.mesh == null:
+		return read
+	for surface in pattern.mesh.get_surface_count():
+		var picture := picture_on(pattern, surface)
+		if picture:
+			var key := [pattern.mesh, surface, picture]
+			read[key] = had[key] if had.has(key) else _read_picture(pattern.mesh, surface, picture)
+	return read
+
+
+# One pictured surface's votes: [rounded colour -> corners, rounded colour -> the colour], each corner
+# voting with the picture's colour at its spot. Reads the corners and the picture back: slow.
+static func _read_picture(mesh: Mesh, surface: int, texture: Texture2D) -> Array:
+	var votes := {}
+	var shades := {}
+	var uvs: PackedVector2Array = mesh.surface_get_arrays(surface)[Mesh.ARRAY_TEX_UV]
+	var picture := texture.get_image()
+	if picture.is_compressed():
+		picture.decompress()
+	for uv: Vector2 in uvs:
+		var colour := picture.get_pixel(posmod(int(uv.x * picture.get_width()), picture.get_width()), posmod(int(uv.y * picture.get_height()), picture.get_height()))
+		var key := Vector3i(roundi(colour.r * 32.0), roundi(colour.g * 32.0), roundi(colour.b * 32.0))
+		votes[key] = votes.get(key, 0) + 1
+		shades[key] = colour
+	return [votes, shades]

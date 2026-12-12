@@ -111,8 +111,10 @@ def check_vessel(p: Problems, where: str, thing: dict) -> None:
 
 def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) -> None:
     check_keys(p, where, prop, {'name', 'tag', 'source', 'fit', 'at'},
-               {'rot', 'colour', 'solid', 'closed', 'grow', 'cap', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'surface', 'mass', 'has_place', 'vessel', 'tap'})
+               {'rot', 'colour', 'solid', 'closed', 'grow', 'cap', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'surface', 'mass', 'has_place', 'vessel', 'tap', 'switches'})
     p.need(isinstance(prop.get('has_place', False), bool), where, '"has_place" is true or false')
+    p.need('switches' not in prop or (prop.get('behaviour') == 'light_switch' and (ROOMS / str(prop['switches']) / 'spec.json').exists()), where,
+           '"switches" goes on a light switch and names the room whose lights it turns (a porch light\'s switch in the hall: "front-porch")')
     p.need('cap' not in prop or (HEX.match(str(prop['cap'])) and 'game' in prop.get('source', {})), where,
            '"cap" is the colour, like #A1B2C3, that closes the holes in the shell of a game prop (its missing underside or back)')
     check_matter(p, where, prop)
@@ -321,9 +323,39 @@ def meeting(name: str, spec: dict, op: dict, specs: dict) -> list:
     return found
 
 
+def roof_in_room(yard: dict, roof: dict, room: dict):
+    """How far a yard's gable roof (docs/room-spec.md, "Outdoors") reaches into a room's inside, walls and floor
+    to ceiling: (metres east-west, metres north-south, metres up), or None when it stays out. The roof is solid:
+    its slopes, its gable ends and its underside at the eaves, so all of it counts."""
+    (ox, oy, oz), (rx, ry, rz) = [(list(s.get('offset', [0, 0])) + [0])[:3] for s in (yard, room)]
+    (x0, y0), (x1, y1) = [[c[0] + ox, c[1] + oy] for c in roof['box']]
+    eave, ridge, mid = roof['eave'] + oz, roof['ridge'] + oz, (y0 + y1) / 2
+    cuts = [[[c[0] + ox, c[1] + oy] for c in cut] for cut in roof.get('cut', [])]
+    xs = sorted({x0, x1} | {c[0] for cut in cuts for c in cut if x0 < c[0] < x1})   # the roof in pieces, round its cuts
+    ys = sorted({y0, y1} | {c[1] for cut in cuts for c in cut if y0 < c[1] < y1})
+    width, depth = room['size']
+    hits = []
+    for xa, xb in zip(xs, xs[1:]):
+        for ya, yb in zip(ys, ys[1:]):
+            if any(lo[0] < (xa + xb) / 2 < hi[0] and lo[1] < (ya + yb) / 2 < hi[1] for lo, hi in cuts):
+                continue
+            west, east, south, north = max(xa, rx), min(xb, rx + width), max(ya, ry), min(yb, ry + depth)
+            if east - west <= 0.001 or north - south <= 0.001:
+                continue
+            nearest = min(max(mid, south), north)   # the roof is highest at its ridge, so over the room highest here
+            top = eave + (ridge - eave) * (1 - abs(nearest - mid) / ((y1 - y0) / 2))
+            up = min(top, rz + room['ceiling']) - max(eave, rz)
+            if up > 0.001:
+                hits.append((west, east, south, north, up))
+    if not hits:
+        return None
+    return (max(h[1] for h in hits) - min(h[0] for h in hits), max(h[3] for h in hits) - min(h[2] for h in hits), max(h[4] for h in hits))
+
+
 def check_neighbours(rooms: list[str]) -> Problems:
     """An opening into a built room ("open") must meet one of the same shape and size in that room, through
-    the two walls back to back. A door's opening must have one at all: the door is built in the doorway."""
+    the two walls back to back. A door's opening must have one at all: the door is built in the doorway.
+    And no yard's roof reaches into a room: it is drawn and solid wherever the yard is."""
     p = Problems()
     specs = {}
     house = json.loads((ROOT / 'house.json').read_text(encoding='utf-8'))['rooms']   # the gym stands alone, apart from the house
@@ -349,6 +381,18 @@ def check_neighbours(rooms: list[str]) -> Problems:
                 p.need(found or 'door' not in op, where, 'a door into a built room needs a matching opening in that room\'s wall')
         except (KeyError, TypeError, ValueError):
             continue   # check_room has said what is wrong with it
+    for yard_name, yard in specs.items():
+        for other, room in specs.items():
+            if 'outdoors' in room or (yard_name not in rooms and other not in rooms):
+                continue
+            for roof in yard.get('outdoors', {}).get('roofs', []):
+                try:
+                    into = roof_in_room(yard, roof, room)
+                except (KeyError, TypeError, ValueError, ZeroDivisionError):
+                    continue   # check_room has said what is wrong with it
+                if into:
+                    p.append(f'rooms/{yard_name}/spec.json roof "{roof.get("name")}": reaches {into[0]:.2f} x {into[1]:.2f} m into {other}, '
+                             f'{into[2]:.2f} m up: a roof stays outside the rooms')
     return p
 
 
@@ -483,14 +527,17 @@ def check_room(name: str, models: dict) -> Problems:
             for r in o.get('roofs', []) if isinstance(o.get('roofs', []), list) else [None]:
                 ok = isinstance(r, dict)
                 if ok:
-                    check_keys(p, ow + ' roof', r, {'name', 'box', 'eave', 'ridge', 'colour'}, {'ends'})
+                    check_keys(p, ow + ' roof', r, {'name', 'box', 'eave', 'ridge', 'colour'}, {'ends', 'cut'})
                     ok = (safe_name(r.get('name')) and is_point(r.get('box', [None])[0], 2) and is_point(r.get('box', [None, None])[-1], 2) and len(r.get('box', [])) == 2
                           and is_number(r.get('eave')) and is_number(r.get('ridge')) and r.get('ridge', 0) > r.get('eave', 0)
-                          and r.get('colour') in colours and r.get('ends', 'wall') in colours)
-                p.need(ok, ow, 'each roof is {"name", "box": [[x, y], [x, y]], "eave": height, "ridge": a higher height, "colour"} ("ends" is the gables\' colour)')
+                          and r.get('colour') in colours and r.get('ends', 'wall') in colours
+                          and isinstance(r.get('cut', []), list) and all(isinstance(c, list) and len(c) == 2 and all(is_point(q, 2) for q in c)
+                                                                         and c[0][0] < c[1][0] and c[0][1] < c[1][1] for c in r.get('cut', [])))
+                p.need(ok, ow, 'each roof is {"name", "box": [[x, y], [x, y]], "eave": height, "ridge": a higher height, "colour"} '
+                               '("ends" is the gables\' colour; "cut" is [[[x, y], [x, y]], ...], low corner first, where it is left out)')
     for r in spec.get('railings', []):
         rw = f'{where} railing "{r.get("name")}"'
-        check_keys(p, rw, r, {'name', 'from', 'to'}, {'height'})
+        check_keys(p, rw, r, {'name', 'from', 'to'}, {'height', 'meets_above'})
         p.need(is_point(r.get('from'), 3) and is_point(r.get('to'), 3), rw, '"from" and "to" are the two ends of its foot: [x, y, z] in metres')
         p.need('railing' in colours, rw, 'colours needs "railing"')
     for b in spec.get('boxes', []):

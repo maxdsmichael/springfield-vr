@@ -34,7 +34,8 @@
        {"name": "moving wheel", "shape": "round", "axis": [1, 0, 0], "box": [[0.07, 2.23, 1.08], [0.1, 2.67, 1.52]], "colour": "#E0672B", "mark": "#F4F1E6",
         "spin": {"axis": [1, 0, 0], "drag": 0.4, "click": "spin_click"}},
        {"name": "wheel hub", "shape": "round", "axis": [1, 0, 0], "box": [[0.1, 2.42, 1.27], [0.115, 2.48, 1.33]], "colour": "#C9A43A"}
-     ]}
+     ]},
+    {"name": "outlet west", "material": "plastic", "tag": "fixed", "source": {"model": "wall_outlet"}, "fit": {"z": 0.115}, "at": {"y": 0.55, "flush": "west", "z": {"centre": 0.30}}}
   ],
 
   "boxes": [

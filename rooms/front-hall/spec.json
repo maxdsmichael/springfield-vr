@@ -18,18 +18,25 @@
   ],
   "boxes": [
     {"name": "coat rail solid backing", "surface": "metal", "box": [[-0.004, 0.031, 1.623], [0.009, 1.099, 1.717]], "colour": "coat rail"},
+    {"name": "umbrella shelf", "surface": "wood", "box": [[0.334, 0.0, 0.813], [0.486, 0.145, 0.84]], "colour": "coat rail"},
     {"name": "closet wall west", "box": [[0, 4.4, 0], [0.15, 5.0, 2.44]], "colour": "wall", "wall": true},
     {"name": "closet wall above", "box": [[0.15, 4.4, 2.05], [1.05, 5.0, 2.44]], "colour": "wall", "wall": true},
-    {"name": "closet wall east", "box": [[1.05, 4.4, 0], [1.2, 5.0, 2.44]], "colour": "wall", "wall": true}
+    {"name": "closet wall east", "box": [[1.05, 4.4, 0], [1.32, 5.0, 2.44]], "colour": "wall", "wall": true},
+    {"name": "under stairs wall above", "box": [[1.20, 3.96, 1.65], [1.32, 4.40, 2.44]], "colour": "wall", "wall": true},
+    {"name": "under stairs wall south", "box": [[1.20, 3.96, 0], [1.32, 3.98, 1.65]], "colour": "wall", "wall": true}
   ],
   "cupboards": [
     {"name": "console", "face": "west", "drawers": 1, "colours": {"cabinet": "coat rail", "door": "railing", "knob": "brass"}, "box": [[0.851, 1.97, 0.58], [1.153, 2.84, 0.724]]},
     {"name": "closet", "box": [[0.15, 4.4, 0], [1.05, 5.0, 2.05]], "face": "south", "doors": 1, "shelves": 0, "swing": 95, "closet": true}
   ],
   "railings": [
-    {"name": "banister", "from": [1.23, 1.08, 0], "to": [1.23, 3.96, 2.53], "height": 1.11}
+    {"name": "banister", "from": [1.215, 1.08, 0], "to": [1.215, 3.91, 2.74], "height": 0.90, "meets_above": true}
   ],
   "props": [
+    {"name": "umbrella", "tag": "grabbable", "material": "plastic", "mass": 0.46, "has_place": true, "behaviour": "umbrella",
+     "note": "On the shelf beside the coat hooks. The pole stays upright as the folded cover gives way to the open ribs.",
+     "source": {"model": "umbrella"}, "fit": {"z": 0.94}, "at": {"x": 0.41, "y": 0.09, "z": {"bottom": 0.841}},
+     "split": [{"name": "moving umbrella folds", "box": [[0.35, 0.03, 1.06], [0.47, 0.15, 1.7395]], "pieces": "whole"}]},
     {"name": "coat rack", "tag": "fixed", "note": "Three wood pegs on a faced rail with a solid back. Hang each garment back by its collar.", "source": {"model": "wall_box"}, "colour": "#8A5A2B", "fit": {"x": 0.025, "y": 1.07, "z": 0.1}, "at": {"x": 0.019, "y": 0.565, "z": {"bottom": 1.62}}, "add": [
        {"name": "coat peg 1", "shape": "round", "axis": [1, 0, 0], "box": [[0.025, 0.279, 1.659], [0.09, 0.301, 1.681]], "colour": "#7A4A22"},
        {"name": "coat peg 1 end", "shape": "round", "axis": [1, 0, 0], "box": [[0.085, 0.274, 1.654], [0.098, 0.306, 1.686]], "colour": "#7A4A22"},
@@ -56,10 +63,21 @@
     {"name": "house keys", "tag": "grabbable", "source": {"model": "house_keys"}, "fit": {"y": 0.145}, "at": {"x": 0.975, "y": 2.091, "z": {"bottom": 0.777}}, "material": "metal", "rot": 22, "mass": 0.095},
     {"name": "valley picture", "tag": "grabbable", "source": {"model": "valley_print"}, "fit": {"x": 0.84, "y": 0.04, "z": 0.52}, "at": {"x": 0.021, "y": 3.632, "z": {"bottom": 1.17}}, "material": "picture_frame", "rot": 90, "has_place": true},
     {"name": "hall runner", "tag": "fixed", "source": {"model": "hall_runner"}, "fit": {"x": 0.62, "y": 2.24, "z": 0.005}, "at": {"x": 0.455, "y": 2.02, "z": {"bottom": 0.001}}, "solid": false, "material": "cloth"},
-    {"name": "hall ceiling dome", "tag": "fixed", "source": {"model": "ceiling_dome"}, "fit": {"x": 0.322, "y": 0.322, "z": 0.134}, "at": {"x": 0.595, "y": 2.095, "z": {"bottom": 2.306}}, "behaviour": "lamp", "surface": "glass"},
-    {"name": "doorbell chime", "surface": "metal", "tag": "fixed", "note": "The doorbell's chime box, high on the wall above the front door's latch side. Its bell push is outside, on the porch (rooms/front-porch): pushed, this rings ding, then dong.", "source": {"model": "wall_box"}, "colour": "#F4F1E6", "fit": {"x": 0.06, "y": 0.28, "z": 0.15}, "rot": 90, "at": {"x": 2.1, "flush": "south", "z": {"centre": 2.055}}, "add": [
-       {"name": "doorbell chime tube 1", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[2.02, 0.059, 1.7], [2.045, 0.09, 1.98]], "colour": "#D9B44A"},
-       {"name": "doorbell chime tube 2", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[2.155, 0.059, 1.76], [2.18, 0.09, 1.98]], "colour": "#D9B44A"}]}
+    {"name": "doorbell chime", "surface": "metal", "tag": "opens", "behaviour": "door_chime", "note": "The doorbell's chime box, high on the wall above the front door's latch side, with two brass tubes hanging under it: the short one, tube 1, is the higher note. Strike a tube and it rings. Its bell push is outside, on the porch (rooms/front-porch): pushed, the plunger between the tubes strikes tube 1, ding; let out, its spring throws it back into tube 2, dong.", "source": {"model": "wall_box"}, "colour": "#F4F1E6", "fit": {"x": 0.06, "y": 0.28, "z": 0.15}, "rot": 90, "at": {"x": 2.1, "flush": "south", "z": {"centre": 2.055}}, "add": [
+       {"name": "doorbell chime tube 1", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[2.02, 0.065, 1.76], [2.045, 0.09, 1.98]], "colour": "#D9B44A"},
+       {"name": "doorbell chime tube 2", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[2.155, 0.065, 1.7], [2.18, 0.09, 1.98]], "colour": "#D9B44A"},
+       {"name": "doorbell chime coil", "surface": "metal", "shape": "box", "box": [[2.085, 0.062, 1.938], [2.115, 0.093, 1.98]], "colour": "#2B2530"},
+       {"name": "moving doorbell chime plunger", "surface": "metal", "shape": "round", "axis": [1, 0, 0], "box": [[2.07, 0.07, 1.945], [2.13, 0.085, 1.96]], "colour": "#C9C9C9"}]},
+    {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch", "note": "Beside the front door on its latch side, under the doorbell chime: at your hand as you come in. It switches the hall's ceiling lamp.",
+     "source": {"model": "light_switch"}, "fit": {"z": 0.115}, "at": {"x": 2.0, "flush": "south", "z": {"centre": 1.2}}},
+    {"name": "porch light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch", "switches": "front-porch", "note": "The porch light's switch, beside the hall's own by the front door: it switches the light outside the door (rooms/front-porch).",
+     "source": {"model": "light_switch"}, "fit": {"z": 0.115}, "at": {"x": 2.09, "flush": "south", "z": {"centre": 1.2}}},
+    {"name": "ceiling lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp", "note": "Flush-mount frosted ceiling dome (models/ceiling_dome.glb, CC0) over the middle of the hall, clear of the stair opening; follows the light switch.",
+     "source": {"model": "ceiling_dome"}, "fit": {"x": 0.32}, "at": {"x": 0.6, "y": 2.2, "z": "ceiling"}},
+    {"name": "under stairs door", "tag": "opens", "surface": "wood", "note": "Small closet door beside the stairs opening into the hollow under-stair storage space.", "source": {"model": "wall_box"}, "colour": "#2B2530", "fit": {"x": 0.024, "y": 0.41, "z": 0.012}, "at": {"x": 1.255, "y": 4.19, "z": {"bottom": 0.001}}, "add": [
+       {"name": "moving under stairs door", "surface": "wood", "shape": "box", "box": [[1.205, 3.985, 0.014], [1.230, 4.395, 1.642]], "colour": "#DC7FA3", "hinge": {"line": [[1.205, 4.395, 0.014], [1.205, 4.395, 1.642]], "max": 88}},
+       {"name": "under stairs knob", "surface": "metal", "shape": "ball", "on": "moving under stairs door", "box": [[1.178, 4.020, 0.780], [1.208, 4.050, 0.810]], "colour": "#A85FA0"}]},
+    {"name": "pony skeleton", "tag": "grabbable", "material": "wood", "mass": 1.8, "note": "Clean-room pony skeleton easter egg tucked inside the small closet behind the stairs (models/pony_skeleton.glb, CC0).", "source": {"model": "pony_skeleton"}, "fit": {"z": 0.40}, "rot": 270, "at": {"x": 1.75, "y": 4.22, "z": {"bottom": 0.002}}}
   ],
   "cameras": [
     {"name": "1-south-west-corner", "eye": [0.5, 0.25, 1.6], "look": [1.92, 4.0, 1.0]},
@@ -69,5 +87,5 @@
     {"name": "5-clock-and-console", "eye": [-0.65, 2.19, 1.22], "look": [1.03, 2.86, 1.003]},
     {"name": "6-clock-face", "eye": [0.24, 3.445, 1.65], "look": [0.88, 3.445, 1.615]}
   ],
-  "checks": {"ceiling": [2.4, 2.5], "sizes": {"grandfather clock": {"x": [0.28, 0.32], "y": [0.46, 0.5], "z": [1.96, 2.06]}, "side table": {"y": [0.9, 0.98], "z": [0.68, 0.8]}, "doorbell chime": {"x": [0.24, 0.32]}, "coat rack": {"y": [1.0, 1.15]}}, "tops": {"side table": [0.68, 0.8]}}
+  "checks": {"ceiling": [2.4, 2.5], "sizes": {"grandfather clock": {"x": [0.28, 0.32], "y": [0.46, 0.5], "z": [1.96, 2.06]}, "side table": {"y": [0.9, 0.98], "z": [0.68, 0.8]}, "doorbell chime": {"x": [0.24, 0.32]}, "coat rack": {"y": [1.0, 1.15]}, "light switch": {"z": [0.1, 0.13]}, "ceiling lamp": {"x": [0.25, 0.45]}}, "tops": {"side table": [0.68, 0.8]}}
 }

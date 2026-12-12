@@ -9,7 +9,7 @@ How sound effects, music, and show-dialogue easter eggs work in Springfield VR w
 
 ## 2. Show Clip Cues (`rooms/<room>/clips.json`)
 
-Some props (like the TV room desk phone) play short lines from *The Simpsons* when the player has their own episode files. The repository **never** holds show audio. Instead, `rooms/<room>/clips.json` stores **Chromaprint audio-fingerprint cues** (~8 seconds of 32-bit perceptual sub-band hashes, `43` integers).
+Some props play short clips from *The Simpsons* when the player has their own episode files: the TV room desk phone plays lines, and Lisa's saxophone plays her solos from the opening (one per blow, `rooms/lisas-room/clips.json`). Without the files they fall back to their own sounds. The repository **never** holds show audio. Instead, `rooms/<room>/clips.json` stores **Chromaprint audio-fingerprint cues** (~8 seconds of 32-bit perceptual sub-band hashes, `43` integers).
 
 A Chromaprint fingerprint cannot be turned back into audio; it only locates the start timestamp inside the player's own video file, regardless of DVD/Blu-ray/PAL intro timing differences.
 

@@ -13,6 +13,7 @@ func run(t: Node) -> void:
 	await _switch(t)
 	_clock(t)
 	await _fireplace_and_armchair(t)
+	await _armchair(t)
 	await _curtains(t)
 	await _music_and_bench(t)
 	await _tidy(t)
@@ -253,6 +254,41 @@ func _lamp(t: Node) -> void:
 	await t._press(chain)
 	t.check("pulling it again puts it out", not lamp.on)
 
+	# Playtest: "I can kind of grab onto it, but I can't move it anywhere." It is the TV room's lamp, and
+	# moves as that one does: carried within its cord's reach the plug stays in; further, it comes out.
+	var stand: Carried = lamp._carried
+	var cord: PowerCord = lamp._power_cord
+	t.check("the standing lamp is a loose metal thing a hand can carry, its cord plugged in",
+			stand != null and stand.kind == Matter.of({"material": "metal"}) and cord != null and cord.plugged)
+	if stand == null or cord == null:
+		return
+	await t._frames(5)
+	t.check("standing still, its cord does no work each frame", not lamp.is_physics_processing())
+	var home := stand.body.global_position
+	var pole := home + Vector3.UP * 0.8   # the body stands on the middle of the lamp's foot
+	await t._go(t.right, pole + Vector3(0.25, 0, 0.1))
+	await t._go(t.right, pole)
+	await t._grip(t.right, true)
+	t.check("a hand takes it by its pole", stand.holder == t.right)
+	await t._go(t.right, pole + Vector3(0.35, 0, 0.35), 40)   # out of its corner, into the room
+	await t._frames(20)
+	var moved := stand.body.global_position.distance_to(home)
+	t.check("it comes with the hand (%.2f m), the plug still in" % moved, moved > 0.25 and cord.plugged)
+	lamp.switch()
+	t.check("and lights there", lamp.on)
+	await t._go(t.right, pole + Vector3(2.6, 0, 1.6), 120)
+	await t._frames(10)
+	t.check("carried further than its cord reaches, the plug comes out and it goes out (%.2f m)" % stand.body.global_position.distance_to(home),
+			not cord.plugged and not lamp.on)
+	await t._grip(t.right, false)
+	await t._go(t.right, pole + Vector3(2.6, 0.6, 1.6))
+	stand.tidy()
+	lamp.tidy()
+	await t._frames(30)
+	t.check("tidied, it stands in its corner (%.3f m off), plugged in (%s) and off" % [stand.body.global_position.distance_to(home), cord.plugged],
+			stand.body.global_position.distance_to(home) < 0.01 and cord.plugged and not lamp.on)
+	t.check("and at rest again, its cord does no work each frame", not lamp.is_physics_processing())
+
 
 func _poker_and_photos(t: Node) -> void:
 	# The poker lifts out of its stand and is carried.
@@ -363,6 +399,17 @@ func _fireplace_and_armchair(t: Node) -> void:
 		lighter.set_lit(true)
 		await t._frames(5)
 		t.check("a flame lights the fueled hearth and consumes the starter fuel", fp.lit and fp.fluid_litres == 0.0)
+		# The coals under the logs follow the fire: burning, dying down under a little water, out.
+		var embers: MeshInstance3D = fp._hearth_root.get_node_or_null("Embers")
+		var heat := func() -> float: return fp._ember_mat.get_shader_parameter("heat")
+		t.check("the coals lie on the firebox floor under the logs, not floating in front of them",
+				embers != null and embers.global_position.y < fp.coals_world().y - 0.05)
+		t.check("the coals glow fully while the fire burns (heat %.2f)" % heat.call(), heat.call() > 0.99)
+		fp.douse_at(fp.coals_world(), 0.05, 0.02)
+		t.check("a splash of water dies the fire down and dims its coals (heat %.2f)" % heat.call(),
+				fp.lit and heat.call() > 0.1 and heat.call() < 0.9)
+		fp.douse_at(fp.coals_world(), 0.05, 0.1)
+		t.check("doused out, the coals go grey (heat %.2f)" % heat.call(), not fp.lit and heat.call() == 0.0)
 		t.app.house.tidy()
 		await t._frames(3)
 
@@ -445,6 +492,58 @@ func _tidy(t: Node) -> void:
 
 # This room's behaviour of that script, and on that prop if it says which prop it runs. Not by the
 # node's name: a second "light_switch (light switch)" in the house is renamed by Godot.
+# The armchair is a chair that moves: a hand on it above the cushion (its back) drags it out into the
+# room, slowly, for it is heavy. Patting its cushion still sits you, wherever it now stands, and while
+# you sit in it no hand can pull it from under you. "Tidy the room" puts it back.
+func _armchair(t: Node) -> void:
+	await t._movable_chair("armchair", ROOM, 18.0, 35.0)   # an upholstered armchair
+	var chair := t._holdable("Loose armchair", ROOM) as Carried
+	var couch: Node = _mine(t, "couch")
+	if chair == null or couch == null or couch.seats.is_empty():
+		return
+	var player: Player = t.app.player
+	var seat: Dictionary = couch.seats[0]
+	var out := Vector3(1, 0, 1).normalized()   # south-east, into the open room, away from the standing lamp
+	var top := chair.body.global_transform * Vector3(chair.box.get_center().x, chair.box.end.y, chair.box.get_center().z)
+	await t._go(t.left, top + Vector3(0, 0.3, 0))
+	await t._go(t.left, top)
+	await t._grip(t.left, true)
+	t.check("a hand above the armchair's seat takes the chair, not the cushion", chair.holder == t.left and not player.seated)
+	var from := chair.body.global_position
+	await t._go(t.left, top + out * 0.5 + Vector3(0, 0.02, 0), 60)   # dragged half a metre out into the room
+	await t._frames(20)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + Vector3(0, 0.6, 0))
+	await t._frames(150)
+	var moved := Vector2(chair.body.global_position.x - from.x, chair.body.global_position.z - from.z).length()
+	t.check("let go, the armchair stands %.2f m out from where it was, upright and asleep" % moved,
+			moved > 0.35 and chair.body.global_basis.y.normalized().y > 0.99 and chair.body.sleeping)
+
+	var cushion: AABB = seat.cushion
+	var pat: Vector3 = couch._to_now() * Vector3(cushion.get_center().x, cushion.position.y + 0.1, cushion.get_center().z)
+	await t._go(t.left, pat + Vector3(0, 0.3, 0))
+	await t._go(t.left, pat)
+	await t._grip(t.left, true)
+	await t._frames(int(Player.SIT_FADE * 2.0 * 60.0) + 20)
+	var eye := player.head.global_position
+	var meant: Vector3 = couch._to_now() * (seat.eye as Vector3)
+	t.check("patting the moved armchair's cushion sits you in it where it stands now (eyes %.3f m from its seat's, %.2f m from where it was built)" % [eye.distance_to(meant), eye.distance_to(seat.eye)],
+			player.seated and eye.distance_to(meant) < 0.01 and eye.distance_to(seat.eye) > 0.3)
+	await t._grip(t.left, false)
+	await t._go(t.right, top + out * 0.5 + Vector3(0, 0.3, 0))
+	await t._go(t.right, chair.body.global_transform * Vector3(chair.box.get_center().x, chair.box.end.y, chair.box.get_center().z))
+	await t._grip(t.right, true)
+	t.check("sitting in it, no hand can take the armchair from under you", chair.holder == null)
+	await t._grip(t.right, false)
+	await t._go(t.right, t.right.global_position + Vector3(0, 0.5, 0))
+	player.stand()
+	await t._frames(int(Player.SIT_FADE * 2.0 * 60.0) + 20)
+	t.check("and you stand up again", not player.seated)
+	t.app.house.tidy()
+	await t._frames(3)
+	t.check("tidying puts the armchair back by the fireplace", chair.body.freeze and chair.body.global_transform.origin.distance_to(chair._home.origin) < 0.005)
+
+
 func _mine(t: Node, script: String, prop_name := "") -> Node:
 	for b: Node in t.app.house.behaviours:
 		var prop = b.get("prop")

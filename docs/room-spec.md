@@ -111,7 +111,7 @@ A room outside the house: a porch, a yard. `rooms/front-porch` is the example. I
 - **The sky** is half a ball, `radius` metres round the room's middle, painted inside with the picture `sky` (in the room's folder; `tools/draw_sky.py` draws the porch's). It is drawn unlit, has no outline and no collision. Put the picture's sky colour the same as the app's background, `#8FC9F0`, and no seam shows.
 - **Windows** in its walls are the house's windows seen from outside: a white frame and sill in the room's `trim` colour, round a clear hole. Give each the same place and size as the window of the room behind it, so the two holes meet. Then the glass is clear both ways: from outside you see into the room, and from inside you see the yard. The rooms' own sky panels out there would stand in the yard, so the app hides them. Where no room's window stands right behind one (the porch's landing window: the stairwell's wall is a metre further back), the build puts glass in the room's `sky` colour at the back of the hole instead, and you don't see in. The build works this out from the other rooms' specs: nothing to set.
 - **View**: where an eye can be, `[[x, y], [x, y]]` in this room's metres: the room and more, but not past the house walls in `walls`. You walk only on the room's own floor, but a head leans out over its edge, and a dev shot stands in the street. This is the room's box for drawing only what can be seen (godot/lib/room_view.gd): from outside every room's box, every room is drawn. Leave it out and it is the room itself.
-- **Roofs**: each is a gable roof over `box`, `[[x, y], [x, y]]`: two slopes from `eave` height at its south and north edges up to a ridge along its middle at `ridge` height, closed at both ends. In `colour`; the ends are the room's `wall` colour, or `ends`.
+- **Roofs**: each is a gable roof over `box`, `[[x, y], [x, y]]`: two slopes from `eave` height at its south and north edges up to a ridge along its middle at `ridge` height, closed at both ends. In `colour`; the ends are the room's `wall` colour, or `ends`. A roof is solid to hands and drawn whenever its yard is, so no part of it may reach into a room; `tools/validate.py` says so if it does. Where a low roof runs into the house's taller walls, leave that piece out with `cut`: rectangles in the same form as `box`. The roof is closed along the cut, and its slopes stay whole. The rumpus wing's roof in `rooms/back-yard` is cut where it would run into Bart's room.
 - Everything else is the same: `boxes` for steps, walks and hedges (a box with `"wall": true` is solid to the body), `stairs` up to a front step, props, openings.
 - An outdoor room a step or two below the house floor (a third number in `offset` between 0 and -1) has its own ground: the app leaves its safety ground under the house open over it, so you stand on the lawn. The edge of that safety ground, a step high, keeps you in the yard. The porch is `[0, -13.48, -0.34]`: two steps of 17 cm down from the hall.
 - **Also**: more of the yard, beside the room's own floor: `"also": [[[x, y], [x, y]], ...]`, rectangles in this room's metres. The app leaves its safety ground open over each, so you walk there on the yard's ground, and an eye there is in the yard, as in `view`. The porch's driveway, east of the lawn and up to the garage door, is two of them. Build what stands there with `boxes`, as anywhere.
@@ -136,7 +136,7 @@ A `hammocks` entry gives a `name`, two 3D tie points in `ends`, the fabric's `wi
 |---|---|
 | `name` | lower case, digits, spaces and dashes; unique in the room. Becomes the object's name in Blender and Godot |
 | `tag` | `fixed` (never moves), `opens` (has moving parts), `moves` (its behaviour moves the whole prop: a light switch's plate), or `grabbable` (can be picked up, carried and thrown: see [interactions.md](interactions.md)). A `boxes` entry can be `grabbable` too |
-| `material` | what a `grabbable` prop is made of: `wood` (default), `metal`, `glass`, `ceramic`, `plastic`, `rubber`, `paper` or `cloth`. It sets weight, bounce and grip (`godot/lib/matter.gd`) |
+| `material` | what a `grabbable` prop is made of: `wood` (default), `metal`, `sheet_metal`, `glass`, `ceramic`, `plastic`, `rubber`, `paper` or `cloth`. It sets weight, bounce and grip (`godot/lib/matter.gd`). `sheet_metal` (the kettle grill and its lid) rings out when it lands on anything hard, instead of sounding like what it fell on |
 | `mass` | kilograms, when the weight worked out from the material and size is wrong |
 | `swattable` | Set to `true` on a grabbable building block in `boxes` so a sweep of an empty hand knocks it over. |
 | `has_place` | `true` when a standalone `grabbable` prop hangs on a hook or stands in a home slot (a wrench on a pegboard, sheet music on a piano): released near where it started, it snaps back onto its place |
@@ -147,7 +147,7 @@ A `hammocks` entry gives a `name`, two 3D tie points in `ends`, the fabric's `wi
 | `colour` | paint the whole prop one colour. Required for models, which have no textures |
 | `solid` | `false` for flat things you walk over, like rugs: no body collision |
 | `closed` | `true` for a shut, box-like thing (fridge, stove, speaker): hands meet it as one solid box. The exact shape is a hollow shell, and a hand that gets inside one is trapped. Leave it out for anything you reach into. Boxes and cupboard carcasses are always closed |
-| `cap` | `"#3A3540"`, on a game prop or a `split` part: close its shell. Planar and gently-curved holes get a flat face in this colour, facing outwards, while coplanar outer/inner ring pairs (a door frame round a window, or a microwave's front rim round its cavity) are bridged as an annulus so the window or cavity stays open. Flat sheets stay sheets, and wild 3D saddle cutouts are skipped rather than stretched into diagonal webs. Do not set `cap` on an unsplit vessel you reach into (a mug, pot or barbecue bowl) |
+| `cap` | `"#3A3540"`, on a game prop or a `split` part: close its shell. Planar and gently-curved holes get a flat face in this colour, facing outwards, while coplanar outer/inner ring pairs (a door frame round a window, or a microwave's front rim round its cavity) are bridged as an annulus so the window or cavity stays open. Flat sheets stay sheets, and wild 3D saddle cutouts are skipped rather than stretched into diagonal webs. On a thing you can carry (a `grabbable` prop or a `loose` part), a cap across the bottom, in the plane it stands on, is set 2 mm up into it, so it doesn't flicker with a counter it is put down on. Do not set `cap` on an unsplit vessel you reach into (a mug, pot or barbecue bowl) |
 | `behaviour` | the script in `godot/behaviours/` that runs this prop |
 | `grow` | `{"box": [[...],[...]], "about": [x,y,z], "by": 1.15}`: enlarge the part of the prop inside the box (room metres, as placed), away from the point `about`. A `by` under 1 shrinks it toward that point. `by` can be `[x, y, z]`, one factor along each axis: `[1, 1, 0.45]` squashes the top of the living room's piano down to a real upright's height and keeps its width. The size checks measure the prop as grown |
 | `split` | parts of the prop that become their own objects, below |
@@ -250,6 +250,8 @@ A prop with `"behaviour": "lamp"` lights up and goes out. No new keys: it is all
 - **The chain above the ball** is a part named like the button with ` cord` after it (`moving pull chain` and `moving pull chain cord`), a thin `box` up to the lamp. It goes down with the ball.
 - **What glows:** every part with `shade` or `bulb` in its name (`lamp shade`, `moving bulb`). With none, the whole prop glows.
 - **A ceiling lamp:** a lamp with `ceiling` in its name is the room's light. It starts on, and switches the whole room's lights, as a light switch does. The room's light switch, if it has one, switches the lamp too, and each follows the other. Any other lamp starts off, and stays as it is when the room goes dark.
+- **A lamp outdoors** (the porch light, the back light) is its yard's light, as a ceiling lamp is a room's. It starts on. After dark the yard is a shade darker with it off; by day it changes nothing.
+- **A switch in another room:** `"switches": "front-porch"` on a light switch makes it turn that room's lights instead of its own. The porch light's switch is inside, in the front hall, beside the hall's own.
 
 How it works is in [interactions.md](interactions.md). The gym has a floor lamp with a push button and a ceiling lamp with a pull chain. It has no dimmer: the dining room's is the example below.
 
@@ -262,12 +264,12 @@ A prop with `"behaviour": "couch"` can be sat on. Nothing else goes in the spec:
 A TV (`"behaviour": "tv"`) takes two more parts, both optional:
 
 - **`moving tv knob volume`**, a part with a `knob` that has `turns` (and `ticks`): its volume. As the room starts, it plays as recorded. Clockwise to its stop is louder; anticlockwise to its other stop is silent. A record player's `moving record knob volume` is the same.
-- **`tv remote`**, a `loose` part anywhere in the same room (an `add` box on the couch, say): its remote control. The buttons are drawn on it by the TV.
+- **`tv remote`**, a `grabbable` prop or `loose` part anywhere in the same room, lying with its front end at -x and its top flat: its remote control. The TV room's is the `tv_remote` model. The buttons and their words are put on its top by the TV.
 
 ```json
 {"name": "moving tv knob volume", "shape": "round", "axis": [1, 0, 0], "box": [[0.573, 2.623, 0.314], [0.598, 2.688, 0.379]],
  "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [1, 0, 0], "turns": [-45, 225], "ticks": 10}}
-{"name": "tv remote", "shape": "box", "box": [[3.56, 0.812, 0.522], [3.76, 0.866, 0.545]], "colour": "#3B3640", "loose": true, "material": "plastic"}
+{"name": "tv remote", "tag": "grabbable", "material": "plastic", "source": {"model": "tv_remote"}, "fit": {"x": 0.2}, "at": {"x": 3.66, "y": 0.839, "z": {"bottom": 0.522}}}
 ```
 
 ### Placing a prop by hand

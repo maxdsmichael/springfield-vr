@@ -1,166 +1,186 @@
-# Behaviour "lipstick": Marge's sculpted black, gold & 45°-beveled ruby-red vanity lipstick.
+# Behaviour "lipstick": Marge's lipstick. A dark case with a gold sleeve, and a cap: the cap is a loose
+# part in the spec, so a hand takes it off and it goes back on when let go near its place.
 #
-# Touch the beveled ruby-red bullet tip to Marge's vanity mirror (or any bathroom mirror in the house!)
-# and glide your hand across the glass to draw fine cel-red 3D strokes (smiley faces, notes) right on the
-# inner mirror surface. Wiping the mirror with your bare hand, a cloth towel, torn paper, or a pulled
-# tissue erases the marks!
+# With the cap off, pull the trigger (or press the top thumb button) while holding it: the case twists
+# and the red stick winds up out of the sleeve. Again, it winds back down; putting the cap back on winds
+# it down too. Its tip drawn along a surface leaves a red line: on a mirror's glass the mirror draws it
+# (mirror.gd), on anything else that stays put the house's lipstick marks do (lib/smears.gd). A palm
+# rubbed over a mark, a towel or a tissue wipes it away.
+#
+# Held like a pen (in a tracked hand), the stick points forward along the fingers.
 extends Node3D
 
-const TIP_LOCAL := Vector3(0.0, 0.082, 0.0)
+const STICK_R := 0.0058        # metres: the stick's radius, inside the sleeve's 8.5 mm
+const STICK_H := 0.02          # metres: its length
+const DOWN := 0.035            # metres up the case its foot is, wound down: its top just inside the sleeve
+const WINDS := 0.017           # metres it winds up: 1.6 cm of it shows
+const TWIST := 0.35            # seconds a twist takes
+const TIP := 0.016             # metres from its foot to the middle of its slanted face
+const TOUCH := 0.006           # metres past the tip a surface still takes colour (it presses in a little)
+const ON_GLASS := 0.015        # metres off a mirror's glass the tip still draws there
+const STEP := 0.0015           # metres between dabs of a mark
+const GAP := 0.03              # a faster stroke than this between two steps is filled in; further is a new stroke
+
+static var _stick_mesh: ArrayMesh
+static var _stick_paint: StandardMaterial3D
+static var _probe := PhysicsRayQueryParameters3D.new()
 
 var app: Node
 var prop: MeshInstance3D
 var carried: Carried
+var cap: Carried
+var stick: MeshInstance3D
+var up := 0.0                  # how far it is wound up: 0 down, 1 up
 var marks_drawn := 0
 
+var _want := 0.0
+var _pressed_was := false
 var _stroke_id := 1
-var _touching_mirror := false
-var _tip_local := TIP_LOCAL
+var _last := Vector3.INF       # the last dab of this stroke
+var _marks: Smears
+var _mirrors: Array = []
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
 	app = main
 	prop = the_prop as MeshInstance3D
 	carried = prop.get_meta("carried", null)
+	set_physics_process(false)
+	var cap_mesh := prop.find_child("lipstick cap", true, false) as Node3D
+	if cap_mesh != null:
+		cap = cap_mesh.get_meta("carried", null)
+	_marks = Smears.of(Smears.Kind.LIPSTICK, app)
+	stick = MeshInstance3D.new()
+	stick.name = "lipstick stick"
+	stick.mesh = stick_mesh()
+	stick.material_override = stick_paint()
+	prop.add_child(stick)
+	_place_stick()
+	app.house.outline(stick)
 	if carried == null:
-		set_physics_process(false)
 		return
-
-	var box := prop.mesh.get_aabb() if prop.mesh != null else AABB(Vector3(-0.011, 0.0, -0.011), Vector3(0.022, 0.075, 0.022))
-	var cx := box.get_center().x
-	var cz := box.get_center().z
-	var y0 := box.position.y
-	var total_h := maxf(box.size.y, 0.074)
-
-	# Hide any old baked crease/outline child from the raw low-poly block so our sculpted 3-part
-	# cosmetic tube (matte-black base + gold swivel sleeve + 45°-beveled ruby bullet) is crisp:
-	for ch in prop.get_children():
-		if ch is MeshInstance3D:
-			(ch as MeshInstance3D).visible = false
-
-	# 1. Matte-black designer square-chamfered base case (bottom 44% of tube):
-	var base_h := total_h * 0.44
-	var base_box := BoxMesh.new()
-	base_box.size = Vector3(0.020, base_h, 0.020)
-	var base_st := SurfaceTool.new()
-	base_st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	base_st.append_from(base_box, 0, Transform3D(Basis.IDENTITY, Vector3(cx, y0 + base_h * 0.5, cz)))
-	prop.mesh = base_st.commit()
-	var black_mat := StandardMaterial3D.new()
-	black_mat.albedo_color = Color("#1F1A22")
-	black_mat.roughness = 0.75
-	black_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	prop.material_override = black_mat
-	app.house.outline(prop)
-
-	# 2. Gleaming gold metallic swivel cylinder + gold ring collar (middle 30%):
-	var gold_h := total_h * 0.30
-	var gold_mi := MeshInstance3D.new()
-	gold_mi.name = "lipstick gold sleeve"
-	var gold_st := SurfaceTool.new()
-	gold_st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var collar := CylinderMesh.new()
-	collar.top_radius = 0.0102
-	collar.bottom_radius = 0.0102
-	collar.height = 0.004
-	collar.radial_segments = 14
-	gold_st.append_from(collar, 0, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.002, 0.0)))
-	var sleeve := CylinderMesh.new()
-	sleeve.top_radius = 0.0086
-	sleeve.bottom_radius = 0.0088
-	sleeve.height = gold_h
-	sleeve.radial_segments = 14
-	gold_st.append_from(sleeve, 0, Transform3D(Basis.IDENTITY, Vector3(0.0, gold_h * 0.5, 0.0)))
-	gold_mi.mesh = gold_st.commit()
-	var gold_mat := StandardMaterial3D.new()
-	gold_mat.albedo_color = Color("#E8B93C")
-	gold_mat.roughness = 0.55
-	gold_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	gold_mi.material_override = gold_mat
-	gold_mi.position = Vector3(cx, y0 + base_h, cz)
-	prop.add_child(gold_mi)
-	app.house.outline(gold_mi)
-
-	# 3. Sculpted 45°-beveled ruby-red lipstick bullet cresting out of the gold sleeve:
-	var bullet_h := total_h * 0.33
-	var nib := MeshInstance3D.new()
-	nib.name = "lipstick nib"
-	nib.mesh = _build_beveled_bullet(0.0074, bullet_h, 16)
-	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = Color("#D91E36")
-	rmat.roughness = 0.45
-	rmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	nib.material_override = rmat
-	nib.position = Vector3(cx, y0 + base_h + gold_h - 0.002, cz)
-	_tip_local = nib.position + Vector3(0.0, bullet_h, -0.003)
-	prop.add_child(nib)
-	app.house.outline(nib)
-
 	carried.taken.connect(func(hand: XRController3D):
 		_align_pen_grip(hand)
-		_stroke_id += 1
-		_touching_mirror = false
+		_pressed_was = _pressing(hand)
+		_new_stroke()
 		set_physics_process(true))
 	carried.released.connect(func(_hand: XRController3D):
-		_touching_mirror = false
+		up = _want   # let go mid-twist, it finishes at once
+		_place_stick()
 		set_physics_process(false))
-	set_physics_process(false)
+	if cap != null:
+		# On the case, the cap comes off only in the hand that isn't holding the lipstick. A hand reaching
+		# for the lipstick on the vanity takes the whole of it: the cap, riding on it, would otherwise win
+		# (a rider is taken first within 4 cm, and the case is 3.3 cm tall).
+		cap.allowed = func(hand: XRController3D) -> bool:
+			return not cap_on() or (carried.holder != null and carried.holder != hand)
+		cap.put_back.connect(func():   # the cap won't go on over the stick: it winds down first
+			_want = 0.0
+			up = 0.0
+			_place_stick())
 
 
-static func _build_beveled_bullet(radius: float, height: float, segs: int) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var ring_bot: Array[Vector3] = []
-	var ring_top: Array[Vector3] = []
-	var bevel_low := height * 0.50
-	for i in segs:
-		var a := TAU * float(i) / float(segs)
-		var x := cos(a) * radius
-		var z := sin(a) * radius
-		# Slanted 45° cosmetic flat face facing +Z, peaking at -Z:
-		var t := (-sin(a) + 1.0) * 0.5
-		var top_y := lerpf(bevel_low, height, t)
-		var taper := lerpf(1.0, 0.86, t)
-		ring_bot.append(Vector3(x, 0.0, z))
-		ring_top.append(Vector3(x * taper, top_y, z * taper))
+func cap_on() -> bool:
+	return cap != null and cap.seat == carried
 
-	var top_center := Vector3.ZERO
-	for v in ring_top:
-		top_center += v
-	top_center /= float(segs)
-	var bevel_n := Vector3(0.0, 0.72, 0.69).normalized()
 
-	for i in segs:
-		var j := (i + 1) % segs
-		var b0 := ring_bot[i]
-		var b1 := ring_bot[j]
-		var t0 := ring_top[i]
-		var t1 := ring_top[j]
-		var n0 := Vector3(b0.x, 0.0, b0.z).normalized()
-		var n1 := Vector3(b1.x, 0.0, b1.z).normalized()
+func tip_world() -> Vector3:
+	return carried.body.global_transform * _tip()
 
-		# Cylindrical side wall:
-		st.set_normal(n0); st.add_vertex(b0)
-		st.set_normal(n0); st.add_vertex(t0)
-		st.set_normal(n1); st.add_vertex(t1)
 
-		st.set_normal(n0); st.add_vertex(b0)
-		st.set_normal(n1); st.add_vertex(t1)
-		st.set_normal(n1); st.add_vertex(b1)
+func _tip() -> Vector3:
+	return Vector3(0.0, DOWN + WINDS * up + TIP, 0.0)
 
-		# Slanted 45° beveled cosmetic top cap:
-		st.set_normal(bevel_n); st.add_vertex(top_center)
-		st.set_normal(bevel_n); st.add_vertex(t1)
-		st.set_normal(bevel_n); st.add_vertex(t0)
 
-	return st.commit()
+func _place_stick() -> void:
+	stick.position = Vector3(0.0, DOWN + WINDS * up, 0.0)
+
+
+func _pressing(hand: XRController3D) -> bool:
+	return app.grabber.pulling_trigger(hand) or app.grabber.pressing_thumb(hand)
+
+
+# One twist: up if it is down, down if it is up. Not with the cap on.
+func twist(hand: XRController3D = null) -> void:
+	if cap_on():
+		return
+	_want = 0.0 if _want > 0.5 else 1.0
+	Sounds.play("knob_click", tip_world(), -16.0, 1.4)
+	if hand != null:
+		Haptics.tap(hand, 0.25)
+
+
+func tidy() -> void:
+	_want = 0.0
+	up = 0.0
+	_place_stick()
+	_marks.clear()
+
+
+func _physics_process(dt: float) -> void:
+	var hand := carried.holder
+	if hand == null:
+		set_physics_process(false)
+		return
+	var pressing := _pressing(hand)
+	if pressing and not _pressed_was:
+		twist(hand)
+	_pressed_was = pressing
+	if up != _want:
+		up = move_toward(up, _want, dt / TWIST)
+		_place_stick()
+	if up > 0.9 and not cap_on():
+		_draw(hand)
+	else:
+		_new_stroke()
+
+
+func _new_stroke() -> void:
+	_stroke_id += 1
+	_last = Vector3.INF
+
+
+# The tip on a mirror's glass draws there; on anything else that stays put, a mark.
+func _draw(hand: XRController3D) -> void:
+	var tip := tip_world()
+	if _mirrors.is_empty():   # looked up when first drawing, not every step
+		_mirrors = get_tree().get_nodes_in_group("mirrors")
+	for m: Node in _mirrors:
+		if is_instance_valid(m) and m.has_method("project_point") and m.has_method("add_lipstick_point"):
+			var proj: Dictionary = m.project_point(tip)
+			if proj.inside and absf(float(proj.dist)) <= ON_GLASS:
+				if m.add_lipstick_point(tip, _stroke_id):
+					marks_drawn += 1
+					Haptics.pulse(hand, 0.16, 0.02, 160.0)
+				return
+	var along := carried.body.global_basis.y.normalized()
+	_probe.from = tip - along * 0.012
+	_probe.to = tip + along * TOUCH
+	_probe.collision_mask = Layers.WORLD | Layers.HAND_WORLD
+	_probe.exclude = [carried.body.get_rid()] + ([cap.body.get_rid()] if cap != null else [])
+	var hit := get_world_3d().direct_space_state.intersect_ray(_probe)
+	if hit.is_empty() or not hit.collider is StaticBody3D:   # a mark would be left behind by a thing that moves
+		_new_stroke()
+		return
+	var at: Vector3 = hit.position
+	var out: Vector3 = hit.normal
+	if _last.is_finite() and _last.distance_to(at) < STEP:
+		return
+	if _last.is_finite() and _last.distance_to(at) < GAP:   # fill the line in from the last dab
+		var steps := int(_last.distance_to(at) / STEP)
+		for i in range(1, steps):
+			_marks.lay(_last.lerp(at, float(i) / steps), out)
+	_marks.lay(at, out)
+	_last = at
+	marks_drawn += 1
+	Haptics.pulse(hand, 0.16, 0.02, 160.0)
 
 
 func _align_pen_grip(hand: XRController3D) -> void:
 	if hand == null or carried == null:
 		return
-	# Point the lipstick bullet forward along the controller's extended fingers (-Z) like a marker pen
-	# whenever grabbed by a tracked VR hand (leave un-tracked test controller grips undisturbed):
+	# Point the stick forward along the controller's extended fingers (-Z), like a pen, whenever taken by
+	# a tracked hand (a test's untracked hand keeps it as it took it):
 	if not hand.get_has_tracking_data():
 		return
 	var target_up := (-hand.global_basis.z).normalized()
@@ -177,25 +197,46 @@ func _align_pen_grip(hand: XRController3D) -> void:
 			anchor.transform = carried._grip.affine_inverse()
 
 
-func tip_world() -> Vector3:
-	return carried.body.to_global(_tip_local)
+# The stick: a cylinder with a slanted face, peaking on the -z side. Made once for every lipstick.
+static func stick_mesh() -> ArrayMesh:
+	if _stick_mesh != null:
+		return _stick_mesh
+	const SEGS := 16
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ring_bot: Array[Vector3] = []
+	var ring_top: Array[Vector3] = []
+	for i in SEGS:
+		var a := TAU * float(i) / float(SEGS)
+		var x := cos(a) * STICK_R
+		var z := sin(a) * STICK_R
+		var t := (-sin(a) + 1.0) * 0.5   # 0 on the +z side, 1 on the -z side
+		var taper := lerpf(1.0, 0.86, t)
+		ring_bot.append(Vector3(x, 0.0, z))
+		ring_top.append(Vector3(x * taper, lerpf(STICK_H * 0.5, STICK_H, t), z * taper))
+	var top_middle := Vector3.ZERO
+	for v in ring_top:
+		top_middle += v
+	top_middle /= float(SEGS)
+	var slant := Vector3(0.0, 0.72, 0.69).normalized()
+	for i in SEGS:
+		var j := (i + 1) % SEGS
+		var n0 := Vector3(ring_bot[i].x, 0.0, ring_bot[i].z).normalized()
+		var n1 := Vector3(ring_bot[j].x, 0.0, ring_bot[j].z).normalized()
+		for corner: Array in [[n0, ring_bot[i]], [n0, ring_top[i]], [n1, ring_top[j]], [n0, ring_bot[i]], [n1, ring_top[j]], [n1, ring_bot[j]]]:
+			st.set_normal(corner[0])
+			st.add_vertex(corner[1])
+		for v: Vector3 in [top_middle, ring_top[j], ring_top[i]]:
+			st.set_normal(slant)
+			st.add_vertex(v)
+	_stick_mesh = st.commit()
+	return _stick_mesh
 
 
-func _physics_process(_dt: float) -> void:
-	if carried == null or carried.holder == null:
-		set_physics_process(false)
-		return
-	var tip := tip_world()
-	var on_any := false
-	for m: Node in get_tree().get_nodes_in_group("mirrors"):
-		if m.has_method("project_point") and m.has_method("add_lipstick_point"):
-			var proj: Dictionary = m.project_point(tip)
-			if proj.inside and absf(float(proj.dist)) <= 0.045:
-				on_any = true
-				if m.add_lipstick_point(tip, _stroke_id):
-					marks_drawn += 1
-					Haptics.pulse(carried.holder, 0.16, 0.020, 160.0)
-				break
-	if not on_any and _touching_mirror:
-		_stroke_id += 1
-	_touching_mirror = on_any
+static func stick_paint() -> StandardMaterial3D:
+	if _stick_paint == null:
+		_stick_paint = StandardMaterial3D.new()
+		_stick_paint.albedo_color = Color("#D91E36")
+		_stick_paint.roughness = 0.45
+		_stick_paint.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	return _stick_paint

@@ -1,7 +1,6 @@
-"""Lisa's room's own sounds: her saxophone's note, her books going in and out of the shelf, and the
-globe ticking round. Made from scratch, the same every time (tools/sounds/README.md).
-
-    python tools/sounds/lisas-room.py
+"""Lisa's room's own sounds as they were made from scratch: her saxophone's note, her books going in and
+out of the shelf, and the globe ticking round. Each is a recording now (godot/sounds/CREDITS.md), so this
+writes none of them (tools/sounds/README.md).
 """
 import math
 import random
@@ -9,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from make_sounds import RATE, after, click, replaced, write  # noqa: E402
+from make_sounds import RATE, after, click, replaced  # noqa: E402
 
 
 def reed(seconds: float, pitch: float, rng: random.Random) -> list[float]:
@@ -45,7 +44,7 @@ def scrape(seconds: float, rng: random.Random) -> list[float]:
 
 if __name__ == '__main__':
     rng = random.Random(2003)
-    write('sax_note.wav', reed(1.4, 261.63, rng))                                       # C4: the behaviour plays its blues line from it
+    replaced('sax_note.wav', reed(1.4, 261.63, rng))                                    # C4: now totalaj's alto sax
     replaced('lisa_book_slide.wav', scrape(0.28, rng))                                     # a book coming out of the shelf
     replaced('lisa_book_shelve.wav', [0.7 * s for s in after(scrape(0.12, rng), click(0.08, 210, 60, 0.3, rng), 0.08)])   # pushed home with a soft knock
     replaced('lisa_globe_tick.wav', click(0.02, 1500, 260, 0.25, rng))                    # the globe's axle ticking round, softer than a ratchet

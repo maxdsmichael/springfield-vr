@@ -24,6 +24,11 @@ CUTS = {
     'break_glass_1': ('glassbreak', 2.77, 3.68, -5, 0),
     'break_glass_2': ('glassbreak', 6.10, 7.17, -5, 0),
     'break_glass_3': ('glassbreak', 11.80, 13.00, -5, 0),
+    # A grill or its lid landing: thaighaudio's lid drops and SamsterBirdies' sheet metal (CC0).
+    'land_sheet_metal_1': ('metal_lid_drops', 3.98, 4.85, -6, 0),
+    'land_sheet_metal_2': ('metal_lid_drops', 7.98, 8.62, -6, 0),
+    'land_sheet_metal_3': ('metal_lid_drops', 15.97, 17.00, -6, 0),
+    'land_sheet_metal_4': ('sheet_metal_drop', 5.05, 6.65, -6, 0),
 }
 
 KENNEY_CUTS = {
@@ -38,11 +43,13 @@ KENNEY_CUTS = {
 }
 
 
-def decoded(source, start=0, duration=None, transpose=0, highpass_hz=28):
+def decoded(source, start=0, duration=None, transpose=0, highpass_hz=28, more_filters=''):
     command = ['ffmpeg', '-v', 'error', '-ss', str(start), '-i', str(source)]
     if duration is not None:
         command.extend(['-t', str(duration)])
     filters = f'aresample={RATE},asetrate={round(RATE * 2 ** (transpose / 12))},highpass=f={highpass_hz}'
+    if more_filters:   # ffmpeg filters after those, as in -af
+        filters += ',' + more_filters
     data = subprocess.check_output(command + ['-ac', '1', '-ar', str(RATE), '-af', filters, '-f', 'f32le', '-'])
     pcm = array.array('f', data)
     if not pcm or max(map(abs, pcm)) == 0:
@@ -50,7 +57,9 @@ def decoded(source, start=0, duration=None, transpose=0, highpass_hz=28):
     return pcm
 
 
-def save(target, pcm, peak, crossfade=0, fade_out=0.035):
+def save(target, pcm, peak, crossfade=0, fade_out=0.035, squeeze=0):
+    # squeeze: decibels a look-ahead limiter holds the loudest moments down by, so a peaky take (a
+    # squelch, a squeak) can be as loud as the dense made sound it replaced without clipping.
     if crossfade:
         join = round(crossfade * RATE)
         mixed = array.array('f', (pcm[-join + i] * (1.0 - i / join) + pcm[i] * i / join for i in range(join)))
@@ -61,11 +70,12 @@ def save(target, pcm, peak, crossfade=0, fade_out=0.035):
         tail = min(len(pcm), round(fade_out * RATE))
         for i in range(tail):
             pcm[-i - 1] *= i / tail
-    gain = 10 ** (peak / 20) / max(map(abs, pcm))
+    gain = 10 ** ((peak + squeeze) / 20) / max(map(abs, pcm))
     data = array.array('f', (s * gain for s in pcm)).tobytes()
     codec = ['-c:a', 'libvorbis', '-q:a', '5'] if target.suffix == '.ogg' else ['-c:a', 'pcm_s16le']
+    limit = ['-af', f'alimiter=limit={10 ** (peak / 20):.4f}:attack=2:release=40:level=0:latency=1'] if squeeze else []
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', '-',
-                    *codec, str(target)], input=data, check=True)
+                    *limit, *codec, str(target)], input=data, check=True)
 
 
 def upright(sfz, output):

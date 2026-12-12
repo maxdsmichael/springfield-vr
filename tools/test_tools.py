@@ -2,6 +2,7 @@
 
     python -m unittest discover tools
 """
+import fnmatch
 import json
 import math
 import re
@@ -116,6 +117,42 @@ class SoundCredits(unittest.TestCase):
         missing = [f.stem for f in sounds.iterdir() if f.suffix in ('.wav', '.ogg') and f'`{f.stem}`' not in listed
                    and f"'{f.stem}.wav'" not in made and not f.stem.startswith('key_')]
         self.assertEqual(missing, [], 'add a row to godot/sounds/README.md saying where each came from')
+
+
+class SoundsAreRecordings(unittest.TestCase):
+    """AGENTS.md rule 9 (decision M4): every sound effect is a credited recording. Only tones that are
+    electronic in origin may be made from scratch, and nothing makes a sound while the app runs."""
+    ROOT = Path(__file__).resolve().parent.parent
+    # The only sounds a script may synthesize: the real things are electronic tones or noise.
+    ELECTRONIC = {'tv_static.wav', 'dial_tone.wav', 'key_*.wav', 'alarm_clock_buzz.wav', 'laundry_done.wav'}
+    # Scripts that handle sound samples at runtime without making a sound, and why.
+    RUNTIME_AUDIO = {
+        'lib/sounds.gd': 'decodes the shipped Ogg recordings into samples while the house loads',
+        'lib/speaker_feed.gd': 'copies recorded media (a record, the TV) from its bus to the speakers',
+    }
+    MAKES_SOUND = re.compile(r'AudioStreamGenerator|AudioStreamWAV\.new|load_from_buffer|push_frame|push_buffer')
+
+    def test_every_sound_file_is_credited(self):
+        sounds = self.ROOT / 'godot' / 'sounds'
+        named = re.findall(r'`([^`\s]+\.(?:wav|ogg))`', (sounds / 'CREDITS.md').read_text(encoding='utf-8'))
+        missing = [f.name for f in sorted(sounds.iterdir()) if f.suffix in ('.wav', '.ogg')
+                   and not any(fnmatch.fnmatch(f.name, n) for n in named)]
+        self.assertEqual(missing, [], 'name each sound file in godot/sounds/CREDITS.md with its source and licence')
+
+    def test_only_electronic_tones_are_synthesized(self):
+        scripts = [ROOM_SOUNDS.parent / 'make_sounds.py', *ROOM_SOUNDS.glob('*.py')]
+        made = {re.sub(r'\{[^}]*\}', '*', name) for script in scripts
+                for name in re.findall(r"\bwrite\(f?'([^']+)'", script.read_text(encoding='utf-8'))}
+        self.assertEqual(sorted(made - self.ELECTRONIC), [],
+                         'a knock, drop or splash needs a real recording (AGENTS.md rule 9); mark it replaced(...)')
+
+    def test_nothing_makes_sound_at_runtime(self):
+        godot = self.ROOT / 'godot'
+        found = sorted(p.relative_to(godot).as_posix() for p in godot.rglob('*.gd')
+                       if p.relative_to(godot).parts[0] not in ('addons', 'generated', '.godot')
+                       and self.MAKES_SOUND.search(p.read_text(encoding='utf-8')))
+        self.assertEqual([f for f in found if f not in self.RUNTIME_AUDIO], [],
+                         'play a credited recording instead of making sound in code (AGENTS.md rule 9)')
 
 
 
@@ -432,6 +469,34 @@ class GamePictures(unittest.TestCase):
 
 class HouseLayout(unittest.TestCase):
     """The rooms and openings the app uses to draw only what can be seen (godot/lib/room_view.gd)."""
+    def test_leaves_use_the_crowns_and_driveway_from_the_room_specs(self):
+        import build
+        yards = build.house_layout(['front-porch', 'back-yard'])['leaf_yards']
+        trees = {t['name']: t['crown'] for yard in yards.values() for t in yard['trees']}
+        self.assertEqual(len(trees), 5)
+        low, high = trees['treehouse oak']
+        for got, expected in zip(low + high, [5.15, 5.18, -16.38, 11.65, 7.89, -10.88]):
+            self.assertAlmostEqual(got, expected)
+        drive, = [p for p in yards['front-porch']['paths'] if p['up']]
+        self.assertEqual(drive['up'], 'north')
+        self.assertAlmostEqual(drive['box'][0][2], 5.48)
+        self.assertAlmostEqual(drive['box'][1][2], 9.48)
+        self.assertFalse(build.house_layout(['kitchen']).get('leaf_yards'))
+
+    def test_weather_uses_the_same_pitched_roofs_and_cutouts_as_the_yard(self):
+        import build
+        layout = build.house_layout(['back-yard', 'front-porch'])
+        roofs = {r['name']: r for r in layout['roofs']}
+        tree = roofs['treehouse pitched roof']
+        self.assertEqual(tree['room'], 'back-yard')
+        low, high = tree['box']
+        for value, expected in zip(low + high, [6.74, 4.66, -16.40, 10.06, 5.26, -13.59]):
+            self.assertAlmostEqual(value, expected)
+        wing = roofs['rumpus wing roof']
+        self.assertEqual(len(wing['cut']), 1)
+        self.assertAlmostEqual(wing['cut'][0][0][2], -4.84)
+        self.assertTrue(all(low[1] == high[1] for low, high in layout['paving']))
+
     def test_stair_portals_require_a_matching_open_ceiling_and_landing(self):
         import build
         with tempfile.TemporaryDirectory() as temp:
@@ -477,6 +542,20 @@ class HouseLayout(unittest.TestCase):
         self.assertLess(vx0, yx0 - 1.0)                      # a head leaning out over the yard's sides
         self.assertGreater(vx1, yx1 + 1.0)
         self.assertGreater(vz1, yz1 + 3.0)                   # and the street, a few metres back from the kerb
+
+    def test_no_roof_reaches_into_a_room(self):
+        rooms = json.loads((validate.ROOT / 'house.json').read_text(encoding='utf-8'))['rooms']
+        self.assertEqual([p for p in validate.check_neighbours(rooms) if ' roof ' in p], [])
+        yard = {'offset': [0, 0, -0.34], 'outdoors': {}}
+        room = {'offset': [1, 1, 2.74], 'size': [2, 2], 'ceiling': 2.44}   # upstairs: inside from 2.74 to 5.18
+        roof = {'box': [[0, 0], [4, 4]], 'eave': 2.98, 'ridge': 3.68}      # a low one, from 2.64 to 3.34 at its ridge
+        self.assertEqual([round(n, 2) for n in validate.roof_in_room(yard, roof, room)], [2, 2, 0.6])
+        roof['cut'] = [[[0, 0], [3, 2.5]]]                                 # left out over most of the room: its north strip is still in it
+        self.assertEqual([round(n, 2) for n in validate.roof_in_room(yard, roof, room)], [2, 0.5, 0.42])
+        roof['cut'] = [[[0, 0], [3, 3]]]                                   # left out over all of it
+        self.assertIsNone(validate.roof_in_room(yard, roof, room))
+        roof.update(eave=5.64, ridge=9.4, cut=[])                          # the house roof, from 5.30 up: on the ceiling
+        self.assertIsNone(validate.roof_in_room(yard, roof, room))
 
     def test_an_outdoor_view_stops_at_the_house(self):
         spec = json.loads((validate.ROOMS / 'front-porch' / 'spec.json').read_text(encoding='utf-8'))

@@ -10,18 +10,37 @@
 //     per eye using INV_VIEW_MATRIX[3].xyz for real binocular stereo parallax), complete with room walls,
 //     floor, ceiling, skirting board, up to 4 auto-extracted hero furniture blocks, crisp #1A1010 cartoon
 //     edge ink lines, and live room light / TV glow / day-night sync via `tint`.
+//
+// The distances below are RoomView's window tiers (RoomView.WINDOW_TIERS). Their defaults are the game's own,
+// "full" since 2026-12-12: 1000 m, so the glass never fades to its painted room and the real room is always
+// drawn behind it. RoomView.set_window_tiers sets them on every pane for the benchmark's old-base and the tests.
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 
-uniform vec4 tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);          // auto-updated by House._paint()
+uniform vec4 tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);          // the room's light, auto-updated by House._paint()
+// The light on each side and what it does to the glass, set by House._paint() when the time of day or the room's
+// light changes (House.window_light), never per frame. The sheen and glints catch the light on the side you look
+// from, so they never glow in the dark. Once the room's lamps light it brighter than outdoors, its glass glows with
+// their warm light seen from outside, and mirrors the lit room faintly seen from inside. Alpha is how much; 0 by day.
+uniform vec4 outdoor : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform vec4 glow : source_color = vec4(1.0, 0.86, 0.5, 0.0);
+uniform vec4 mirror : source_color = vec4(0.0, 0.0, 0.0, 0.0);
+// A TV that is on in the room behind (RoomView.set_live): the plane of its screen, its facing in xyz and how far
+// along that facing it stands in w. Zero when there is none, or this window is behind the screen. From in front of
+// the screen the real room is drawn behind the glass at any distance, so the glass does not fade to its painted
+// room with distance there; seen at a slant or from below a high sill it still does, as RoomView still culls then.
+uniform vec4 screen_plane = vec4(0.0);
+const float GLOW_NEAR = 0.35;   // how much of the glow lies over the real room drawn close up: it stays readable
 uniform vec2 pane_size = vec2(1.4, 1.2);                              // physical width, height in metres
 uniform vec3 pane_center = vec3(0.0);                                 // world centre of the window opening
 uniform vec3 pane_outward = vec3(0.0, 0.0, 1.0);                      // unit normal pointing OUT of the indoor room
 uniform float draw_streaks = 1.0;                                     // 0.0 if a game prop already supplies glass_whiteline
 uniform float streak_seed = 0.0;                                      // subtle per-window hand-drawn variation
 uniform float has_interior = 0.0;                                     // 1.0 when backed by a 3D room box
-uniform float fade_start = 6.2;                                       // metres where 3D interior mapping begins cross-fading in
-uniform float fade_end = 8.3;                                         // metres where 3D interior mapping reaches 100% (RoomView culls at 8.5 m)
+uniform float fade_start = 1000.0;                                  // metres where 3D interior mapping begins cross-fading in (tiers: 5.0)
+uniform float fade_end = 1001.0;                                      // metres where 3D interior mapping reaches 100% (tiers: 6.6, as RoomView culls the room at 6.8)
+uniform float graze_start = 1000.0;                                   // metres past which a steeply slanted window fades to it (RoomView window_graze; tiers: 3.8)
+uniform float high_start = 1000.0;                                    // metres a sill stands over the eye where a high window starts to fade to it (RoomView window_high_sill; tiers: 0.9)
 
 uniform vec3 room_min = vec3(-2.0, 0.0, -4.0);
 uniform vec3 room_max = vec3(2.0, 2.44, 0.0);
@@ -39,6 +58,7 @@ uniform vec3 furn_col[4];
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
 varying vec2 v_local_xy;
+varying float v_live;   // 0..1: how far in front of a live TV's screen the eye is (screen_plane), the same all over the pane
 
 float seg_sdf(vec2 p, vec2 a, vec2 b) {
 	vec2 pa = p - a;
@@ -180,10 +200,21 @@ vec3 trace_interior(vec3 ro_glass, vec3 rd, float cam_dist) {
 	return mix(lit_room, ink_col, clamp(edge_ink, 0.0, 1.0));
 }
 
+// Lays a colour `c` with coverage `ca` over what is there (col with coverage a).
+void over(inout vec3 col, inout float a, vec3 c, float ca) {
+	float out_a = ca + a * (1.0 - ca);
+	col = (c * ca + col * a * (1.0 - ca)) / max(out_a, 1e-4);
+	a = out_a;
+}
+
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_normal = normalize((MODEL_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
 	v_local_xy = VERTEX.xy;
+	// Worked out here, four times a pane, not for every pixel: it only depends on where the eye is. It eases in
+	// over the first 0.4 m in front of the screen; RoomView draws the room from just in front of it (> 0 m).
+	float facing = dot(INV_VIEW_MATRIX[3].xyz, screen_plane.xyz) - screen_plane.w;
+	v_live = dot(screen_plane.xyz, screen_plane.xyz) > 0.5 ? smoothstep(0.0, 0.4, facing) : 0.0;
 }
 
 void fragment() {
@@ -198,49 +229,59 @@ void fragment() {
 
 	float interior_a = 0.0;
 	if (has_interior > 0.5 && out_side > 0.04) {
-		float dist_fade = smoothstep(fade_start, fade_end, cam_dist);
-		// Steep sidewalk grazing angles (> 4.5 m away, < ~13 deg to facade) also transition smoothly.
-		float graze_fade = smoothstep(4.2, 5.6, cam_dist) * (1.0 - smoothstep(0.14, 0.26, cos_inc));
-		interior_a = clamp(max(dist_fade, graze_fade), 0.0, 1.0);
+		float dist_fade = smoothstep(fade_start, fade_end, cam_dist) * (1.0 - v_live);
+		// Steep sidewalk grazing angles (> 3.8 m away) and high 2nd-storey windows viewed from ground level transition smoothly.
+		float graze_fade = smoothstep(graze_start, graze_start + 1.1, cam_dist) * (1.0 - smoothstep(0.16, 0.28, cos_inc));
+		float sill_y = pane_center.y - pane_size.y * 0.5;
+		float high_fade = smoothstep(high_start, high_start + 0.46, sill_y - cam.y);
+		interior_a = clamp(max(max(dist_fade, graze_fade), high_fade), 0.0, 1.0);
 	}
 
-	// Subtle cool-glass tint + sash perimeter depth vignette + grazing Fresnel sheen.
+	// The light on the side you look from: outdoors from outside. From inside the glass catches light from both
+	// sides, so the brighter of the room's and outdoors': white by day even with the room's lights off (a glint
+	// darker than the sky behind it reads as a smudge), the room's lamps at night, moonlight in a dark room.
+	vec3 inside_light = max(tint.rgb, outdoor.rgb);
+	vec3 near_light = out_side > 0.0 ? outdoor.rgb : inside_light;
+
+	// Subtle cool-glass tint + sash perimeter depth vignette + grazing Fresnel sheen, in that light.
 	vec2 border = pane_size * 0.5 - abs(v_local_xy);
 	float sash_rim = 1.0 - smoothstep(0.0, 0.045, min(border.x, border.y));
 	float fresnel = pow(clamp(1.0 - cos_inc, 0.0, 1.0), 3.2);
-	vec3 glass_sheen_col = mix(vec3(0.84, 0.93, 1.0), vec3(0.96, 0.99, 1.0), fresnel);
+	vec3 glass_sheen_col = mix(vec3(0.84, 0.93, 1.0), vec3(0.96, 0.99, 1.0), fresnel) * near_light;
 	float glass_a = clamp(0.045 + sash_rim * 0.075 + fresnel * 0.14, 0.0, 0.30);
 
-	vec3 col = glass_sheen_col;
-	float alpha = glass_a;
-
+	// Layers from the back: the virtual room far off, then the glow or mirror, then the sheen.
+	vec3 col = vec3(0.0);
+	float alpha = 0.0;
 	if (interior_a > 0.002) {
-		vec3 room_rgb = trace_interior(v_world_pos, rd, cam_dist);
-		// Blend glass sheen gently over the virtual 3D room as interior_a approaches 1.0.
-		vec3 glazed_room = mix(room_rgb, glass_sheen_col, clamp(glass_a * 0.55, 0.0, 0.22));
-		col = mix(glass_sheen_col, glazed_room, interior_a);
-		alpha = mix(glass_a, 1.0, interior_a);
+		col = trace_interior(v_world_pos, rd, cam_dist);
+		alpha = interior_a;
 	}
+	// The glow lies fully over the painted room far off, but only lightly over the real room drawn close up (or far
+	// off behind a live TV), so its ink and colours still read through it. A pane with no painted room (the back
+	// door's porthole) goes by distance alone: past fade_end the room behind it isn't drawn either, and the glow
+	// stands in for it.
+	float stand_in = has_interior > 0.5 ? interior_a : smoothstep(fade_start, fade_end, cam_dist) * (1.0 - v_live);
+	vec4 lamp_or_mirror = out_side > 0.0 ? vec4(glow.rgb, glow.a * mix(GLOW_NEAR, 1.0, stand_in)) : mirror;
+	over(col, alpha, lamp_or_mirror.rgb, lamp_or_mirror.a);
+	// The sheen lies gently over the virtual room as interior_a approaches 1.0.
+	over(col, alpha, glass_sheen_col, mix(glass_a, min(glass_a * 0.55, 0.22), interior_a));
 
 	float streak_w = clamp(max(draw_streaks, interior_a), 0.0, 1.0);
 	if (streak_w > 0.01) {
 		// Mirror X when viewed from the indoor side so cel-animation streaks always slash bottom-left to top-right (/).
 		vec2 streak_p = vec2(out_side < 0.0 ? -v_local_xy.x : v_local_xy.x, v_local_xy.y);
 		vec2 sm = eval_streaks(streak_p, pane_size, cam_dist, streak_seed) * streak_w;
-		vec3 fill_col = vec3(0.96, 0.99, 1.0);
+		// A glint is light caught, so it is no brighter than the light: moonlight on a dark window, but pale
+		// over a window glowing from inside.
+		vec3 glint_light = out_side > 0.0 ? mix(outdoor.rgb, vec3(1.0), clamp(glow.a * 1.5, 0.0, 1.0)) : inside_light;
+		vec3 fill_col = vec3(0.96, 0.99, 1.0) * glint_light;
 		vec3 ink_col = vec3(0.102, 0.063, 0.063);
-
 		if (sm.x > 0.002) {
-			float wa = sm.x * 0.90;
-			float out_a = wa + alpha * (1.0 - wa);
-			col = (fill_col * wa + col * alpha * (1.0 - wa)) / max(out_a, 1e-4);
-			alpha = out_a;
+			over(col, alpha, fill_col, sm.x * 0.90);
 		}
 		if (sm.y > 0.002) {
-			float ia = sm.y * 0.94;
-			float out_a = ia + alpha * (1.0 - ia);
-			col = (ink_col * ia + col * alpha * (1.0 - ia)) / max(out_a, 1e-4);
-			alpha = out_a;
+			over(col, alpha, ink_col, sm.y * 0.94);
 		}
 	}
 

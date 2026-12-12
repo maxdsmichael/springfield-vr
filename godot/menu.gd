@@ -6,8 +6,9 @@
 # (docs/style.md). Everything is drawn here in code, with a Theme: no pictures. The settings come in
 # boxes by their `group` (settings.gd); the first half of the boxes go in the left column.
 #
-# Nothing on it moves by itself (the sky is still), so it is drawn again only when something changes:
-# the laser moves or clicks, or main.gd writes on it (_changed). main.gd sets the panel to draw once.
+# Nothing on it moves by itself (the sky is still, and drawn once into a picture of its own), so it is
+# drawn again only when something changes: the laser moves or clicks, or main.gd writes on it (_changed).
+# main.gd sets the panel to draw once.
 class_name Menu
 extends Control
 
@@ -17,7 +18,7 @@ signal closed
 signal find_floor                       # "Find my floor" was clicked
 signal tidy                             # "Tidy the room" was clicked: things you moved go back
 
-const SIZE := Vector2(1440, 1040)   # pixels. main.gd shows it 1.2 m wide, a metre in front of you: 1200 pixels a metre
+const SIZE := Vector2(1440, 1240)   # Leave room for the two weather rows and a two-line message.
 # A cartoon font to use instead of Godot's own, for example "res://fonts/<name>.ttf" (it must be OFL or
 # CC0, with its licence next to it). Empty: Godot's own font, made bolder.
 const FONT := ""
@@ -53,14 +54,33 @@ var _redraws := 0                       # frames left to draw the panel again (_
 func setup(options: Array) -> void:
 	_font = font()
 	theme = _theme()
+	# The sky is drawn once, into a picture of its own, and the panel shows that picture. Its clouds are
+	# sixty round puffs worked out for every pixel: drawn with the panel, they cost the headset a few
+	# milliseconds every frame the laser moves over it.
+	var sky_screen := SubViewport.new()
+	sky_screen.size = Vector2i(SIZE)
+	sky_screen.transparent_bg = true   # outside the board's round corners is clear
+	sky_screen.gui_disable_input = true
+	sky_screen.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(sky_screen)
 	var sky := ColorRect.new()
-	sky.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sky.size = SIZE
 	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sky.material = ShaderMaterial.new()
 	sky.material.shader = load("res://shaders/menu_sky.gdshader")
 	sky.material.set_shader_parameter("size", SIZE)
 	sky.material.set_shader_parameter("ink", INK)
-	add_child(sky)
+	sky_screen.add_child(sky)
+	var sky_picture := TextureRect.new()
+	sky_picture.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sky_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sky_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sky_picture.texture = sky_screen.get_texture()
+	# The picture holds its colours already multiplied by how see-through they are (round corners'
+	# soft edges): drawn as such, it comes out as the sky drawn straight onto the panel did.
+	sky_picture.material = CanvasItemMaterial.new()
+	sky_picture.material.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+	add_child(sky_picture)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)

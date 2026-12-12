@@ -38,6 +38,10 @@
      "colours": {"cabinet": "desk", "door": "desk drawer", "knob": "desk knob"}}
   ],
   "props": [
+    {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch", "note": "By the door on its latch side, on the end of the closet wall facing west: at your right hand as you come in (the wall beside the door is 5 cm). Its back is on the wall at x 2.44. It switches the ceiling lamp.",
+     "source": {"model": "light_switch"}, "fit": {"z": 0.115}, "rot": 90, "at": {"x": 2.432, "y": 0.35, "z": {"centre": 1.2}}},
+    {"name": "ceiling lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp", "note": "The game's own ceiling lamp, as in the TV room and the upstairs hall. Over the middle of the room. It has \"ceiling\" in its name, so it is the room's light and follows the light switch.",
+     "source": {"game": [[[-13.8, -0.3, 3.3], [-12.8, 0.7, 3.75]]]}, "fit": {"x": 0.4}, "at": {"x": 1.65, "y": 2.2, "z": "ceiling"}},
     {"name": "bed", "tag": "fixed", "material": "cloth", "cap": "#93321A", "note": "The game's own bed for Bart, squeezed to a real single bed's width.",
      "source": {"game": [[[2.73, 7.05, 3.85], [6.2, 9.08, 6.0]]]}, "fit": {"x": 2.05, "y": 1.05}, "at": {"x": 1.045, "flush": "north"}},
     {"name": "bedside table", "tag": "fixed", "cap": "#1955A3", "behaviour": "mantel_clock", "note": "The game's, with Krusty's photo and the Krusty clock on it, whose hands tick to the real time.",
@@ -57,7 +61,8 @@
     {"name": "desk lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp", "note": "The game's clamp lamp. A push button on a little switch box on the desk lights its head.",
      "source": {"game": [[[13.0, 8.7, 4.77], [13.6, 9.4, 5.8]]]}, "fit": {"z": 0.5}, "at": {"x": 3.02, "y": 2.58, "z": {"bottom": 0.755}},
      "split": [{"name": "lamp shade", "surface": "cloth", "pieces": true, "box": [[2.84, 2.37, 1.08], [3.1, 2.65, 1.27]]}],
-     "add": [{"name": "lamp switch", "surface": "plastic", "shape": "box", "box": [[2.88, 2.68, 0.755], [2.95, 2.75, 0.78]], "colour": "#2B2530"},
+     "add": [{"name": "lamp bulb", "surface": "glass", "shape": "ball", "box": [[2.94, 2.48, 1.12], [3.00, 2.54, 1.18]], "colour": "#F4F1E6"},
+             {"name": "lamp switch", "surface": "plastic", "shape": "box", "box": [[2.88, 2.68, 0.755], [2.95, 2.75, 0.78]], "colour": "#2B2530"},
              {"name": "moving lamp button", "surface": "plastic", "shape": "round", "axis": [0, 0, 1], "box": [[2.9, 2.7, 0.78], [2.93, 2.73, 0.79]], "colour": "#D9443F",
               "button": {"push": [0, 0, -1], "travel": 0.006}}]},
     {"name": "corkboard", "surface": "rubber", "tag": "fixed", "source": {"game": [[[13.78, 6.6, 5.1], [13.88, 9.6, 6.7]]]}, "fit": {"y": 1.1}, "at": {"y": 2.13, "flush": "east", "z": {"bottom": 1.12}}},
@@ -81,8 +86,9 @@
      ]},
     {"name": "tank", "tag": "grabbable", "material": "plastic", "note": "The game's toy tank, off the bookshelf, in the toy box.",
      "source": {"game": [[[12.5, 12.56, 4.58], [13.5, 13.1, 4.98]]]}, "fit": {"x": 0.3}, "at": {"x": 2.33, "y": 3.3, "z": {"bottom": 0.051}}},
-    {"name": "slingshot", "tag": "grabbable", "material": "wood", "behaviour": "slingshot", "note": "The game's slingshot, off the bookshelf, standing in the toy box.",
-     "source": {"game": [[[11.7, 12.3, 5.6], [12.08, 12.6, 6.6]]]}, "fit": {"z": 0.24}, "at": {"x": 2.26, "y": 3.68, "z": {"bottom": 0.051}}},
+    {"name": "slingshot", "tag": "grabbable", "material": "wood", "behaviour": "slingshot", "note": "The game's slingshot, off the bookshelf, standing in the toy box. Its rubber band and pouch stand stiffly up out of the fork; the behaviour draws its own that stretch, so the game's are left out. The fit is of the whole game slingshot, with them: the fork left is 13.5 cm tall.",
+     "source": {"game": [[[11.7, 12.3, 5.6], [12.08, 12.6, 6.6]]]}, "fit": {"z": 0.24}, "at": {"x": 2.26, "y": 3.68, "z": {"bottom": 0.051}},
+     "split": [{"name": "game band and pouch", "remove": true, "pieces": true, "box": [[2.18, 3.6, 0.195], [2.34, 3.76, 0.3]]}]},
     {"name": "skateboard", "tag": "grabbable", "material": "wood", "mass": 2.2, "behaviour": "skateboard",
      "note": "The game has none: a real board's size, 0.8 m by 0.2 m on four wheels. The prop is a tiny piece of the game's wall outlet hidden in the deck; the board is all added parts, joined into one.",
      "source": {"game": [[[-16.58, 1.7, 0.42], [-16.46, 1.94, 0.55]]]}, "fit": {"x": 0.005, "y": 0.02, "z": 0.006}, "at": {"x": 1.6, "y": 1.95, "z": {"bottom": 0.068}},
@@ -97,7 +103,8 @@
        {"name": "wheel 2", "surface": "rubber", "shape": "round", "axis": [0, 1, 0], "box": [[1.792, 2.015, 0.0], [1.848, 2.05, 0.056]], "colour": "#F4F1E6"},
        {"name": "wheel 3", "surface": "rubber", "shape": "round", "axis": [0, 1, 0], "box": [[1.352, 1.85, 0.0], [1.408, 1.885, 0.056]], "colour": "#F4F1E6"},
        {"name": "wheel 4", "surface": "rubber", "shape": "round", "axis": [0, 1, 0], "box": [[1.352, 2.015, 0.0], [1.408, 2.05, 0.056]], "colour": "#F4F1E6"}
-     ]}
+     ]},
+    {"name": "outlet east", "material": "plastic", "tag": "fixed", "source": {"model": "wall_outlet"}, "fit": {"z": 0.115}, "at": {"y": 2.95, "flush": "east", "z": {"centre": 0.30}}}
   ],
   "cameras": [
     {"name": "1-from-the-door", "eye": [1.87, 0.35, 1.6], "look": [1.2, 3.6, 0.8]},

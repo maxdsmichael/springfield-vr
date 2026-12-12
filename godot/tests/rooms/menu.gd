@@ -6,6 +6,11 @@
 #   yourself, after ringing the bell. The choice is saved.
 # - Clicking again shuts them all, except a door a hand holds, which is left alone.
 # - A door never swings into you: it stops short.
+# - Clicking the Lights arrow switches every room light off, through each one's own behaviour: wall
+#   switches turn over, the dimmer turns to its stop, lamps and the chandelier go dark, every room with
+#   a light is painted dark, a resting room too, and it is still dark when a hand wakes it. Tidying the
+#   house (main.gd tidy, which the benchmark's detail levels use too) leaves them off. Clicking again
+#   lights them all.
 extends RefCounted
 
 const MARGIN := 8.0   # pixels every button keeps from the panel's edge
@@ -23,6 +28,7 @@ func run(test: Node) -> void:
 	await _height_tracks_menu()
 	await _time_of_day()
 	await _doors()
+	await _lights()
 	t.app._show_menu(false)
 
 
@@ -294,3 +300,69 @@ func _doors() -> void:
 	app.settings.save()   # All shut, as the other tests expect
 	app._spawn()
 	await t._frames(10)
+
+
+func _lights() -> void:
+	var app: Node = t.app
+	var house: House = app.house
+	var view: RoomView = house.view
+	var lights: Array = house.behaviours.filter(func(b: Node) -> bool: return b.has_method("set_lights"))
+	var switches := lights.filter(func(b: Node) -> bool: return "plate" in b)
+	var lamps := lights.filter(func(b: Node) -> bool: return "lights_room" in b)
+	var dimmers := lights.filter(func(b: Node) -> bool: return "knob" in b)
+	var rooms := {}   # every room whose own light a switch, a ceiling lamp or a dimmer works
+	for b: Node in switches + dimmers + lamps.filter(func(l: Node) -> bool: return l.lights_room):
+		rooms[b.room] = true
+	var lamp_lit := func(l: Node) -> bool:   # a lamp's bulb shows lit: its halo, and a bedside lamp's glow in its room
+		return l._halos.all(func(h: MeshInstance3D) -> bool: return h.visible) and (l.lights_room or house._room_glows.get(l.room, {}).has("lamp_" + String(l.prop.name)))
+	var lamp_dark := func(l: Node) -> bool:
+		return l._halos.all(func(h: MeshInstance3D) -> bool: return not h.visible) and not house._room_glows.get(l.room, {}).has("lamp_" + String(l.prop.name))
+	t.check("the house has wall switches, lamps, the chandelier and the dimmer to switch (%d switches, %d lamps, %d dimmers)" % [switches.size(), lamps.size(), dimmers.size()],
+			switches.size() >= 6 and lamps.size() >= 12 and dimmers.size() == 1 and lamps.any(func(l: Node) -> bool: return String(l.prop.name) == "ceiling chandelier"))
+	var was := {}   # how each was, to put back after: the bedside lamps start off
+	for b: Node in switches + lamps:
+		was[b] = b.on
+	var plates := {}
+	for s: Node in switches:
+		plates[s] = s.plate.global_transform
+	view.settle()
+	var resting: Node = null   # a wall switch in a room that rests: nobody is near it
+	for s: Node in switches:
+		if not view.awake.has(String(s.home.name)) and s.home == s.room and not s.can_process():
+			resting = s
+			break
+	t.check("a room with a light switch rests (awake: %s)" % [view.awake.keys()], resting != null)
+
+	await _click_row("lights")
+	t.check("clicking the Lights arrow chooses All off", app.settings.value("lights") == "off" and app.panel.values["lights"].text == "All off")
+	var lit := switches.filter(func(s: Node) -> bool: return s.on or s.plate.global_transform.is_equal_approx(plates[s])) + lamps.filter(func(l: Node) -> bool: return l.on or not lamp_dark.call(l))
+	t.check("every switch turns over and every lamp goes dark (not: %s)" % [lit.map(func(b: Node) -> String: return "%s %s" % [b.room.name, (b.plate if "plate" in b else b.prop).name])], lit.is_empty())
+	t.check("the dimmer turns to its off stop", dimmers.all(func(d: Node) -> bool: return d.step == d.STEPS and is_equal_approx(d.knob.angle, d.knob.high)))
+	var bright := rooms.keys().filter(func(r: Node3D) -> bool: return house._room_levels.get(r, 1.0) > 0.0)
+	t.check("every room with a light is dark (not: %s)" % [bright.map(func(r: Node3D) -> String: return String(r.name))], bright.is_empty() and not rooms.is_empty())
+	if resting != null:
+		var name := String(resting.room.name)
+		t.check("%s went dark while it rested" % name, not view.awake.has(name) and not resting.on and house._room_levels.get(resting.room) == 0.0)
+		await t._go(t.left, view._woken[view._number[name]].get_center(), 1)
+		await t._frames(2)
+		t.check("a hand wakes %s, and it is still dark" % name, view.awake.has(name) and resting.can_process() and not resting.on and house._room_levels.get(resting.room) == 0.0)
+		await t._go(t.left, Vector3(2, 1.5, -2), 1)
+		await t._frames(2)
+	app.settings.save()
+	t.check("the choice is saved for next time", Settings.new().value("lights") == "off")
+	app.tidy()   # house.tidy() lights every room; the Tidy the menu and the benchmark use puts "All off" back
+	await t._frames(2)
+	var relit := rooms.keys().filter(func(r: Node3D) -> bool: return house._room_levels.get(r, 1.0) > 0.0)
+	t.check("tidying the house leaves every light off, as the setting says (lit: %s)" % [relit.map(func(r: Node3D) -> String: return String(r.name))], relit.is_empty())
+
+	await _click_row("lights")
+	t.check("clicking again chooses All on", app.settings.value("lights") == "on")
+	var dark := switches.filter(func(s: Node) -> bool: return not s.on or not s.plate.global_transform.is_equal_approx(plates[s])) \
+			+ lamps.filter(func(l: Node) -> bool: return l.plugged and not (l.on and lamp_lit.call(l)))
+	t.check("every switch turns back and every plugged-in lamp lights (not: %s)" % [dark.map(func(b: Node) -> String: return "%s %s" % [b.room.name, (b.plate if "plate" in b else b.prop).name])], dark.is_empty())
+	t.check("the dimmer turns back to full", dimmers.all(func(d: Node) -> bool: return d.step == 0 and is_equal_approx(d.knob.angle, d.knob.low)))
+	var dim := rooms.keys().filter(func(r: Node3D) -> bool: return house._room_levels.get(r, 1.0) < 1.0)
+	t.check("every room with a light is lit again (not: %s)" % [dim.map(func(r: Node3D) -> String: return String(r.name))], dim.is_empty())
+	for b: Node in was:   # the bedside lamps off again, as the other tests expect
+		b.set_lights(was[b])
+	app.settings.save()

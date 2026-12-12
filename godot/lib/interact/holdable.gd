@@ -29,12 +29,84 @@ var _frame: Node3D          # far_from's ball round what reach() measures to: th
 var _centre: Vector3        # its middle in that node's space,
 var _radius := -1.0         # its radius in metres (-1: not measured yet),
 var _scale := 1.0           # and how much that node enlarges, at most: reach() measures in its units
+var _resting := false       # its room rests (lib/room_view.gd switches it off): no hand is near it
+var _carrier: Holdable      # the loose thing it is on, or null (_find_carrier): looked for when it first rests,
+var _carrier_known := false # and again each time it enters the tree
+var _watch: RestWatch       # told by the engine when it rests or wakes
+static var _awake: Array[Holdable] = []   # every holdable that is not resting, in tree order (awake())
+static var _awake_stale := true           # one has come, gone, rested or woken since _awake was made
 
 
 func _enter_tree() -> void:
 	add_to_group(GROUP)
 	if part == null:
 		part = get_parent() as Node3D
+	if _watch == null:   # added inside it, so it is not one of its children for anything else
+		_watch = RestWatch.new()
+		add_child(_watch, false, INTERNAL_MODE_FRONT)
+
+
+# RoomView rests a room by switching its holdables off, and a hand is never near a resting one. The
+# Grabber looks only at the awake ones (awake()), so the engine says when one rests or wakes. It says
+# so to this child, which never works each frame: a _notification on the holdable itself would also be
+# called for every physics step of every awake one (over a hundred, in the kitchen).
+# One on a loose thing is the exception (_find_carrier).
+class RestWatch extends Node:
+	func _notification(what: int) -> void:
+		match what:
+			NOTIFICATION_ENTER_TREE:   # switched off already, itself or through what it is in?
+				var h := get_parent() as Holdable
+				h._carrier_known = false   # it may have come onto, or off, a loose thing
+				var decides: Node = h
+				while decides and decides.process_mode == PROCESS_MODE_INHERIT:
+					decides = decides.get_parent()
+				h._resting = decides != null and decides.process_mode == PROCESS_MODE_DISABLED
+				if h._resting:
+					h._find_carrier()
+				Holdable._awake_stale = true
+			NOTIFICATION_EXIT_TREE:
+				Holdable._awake_stale = true
+			NOTIFICATION_DISABLED:
+				var h := get_parent() as Holdable
+				h._resting = true
+				h._find_carrier()
+				Holdable._awake_stale = true
+			NOTIFICATION_ENABLED:
+				(get_parent() as Holdable)._resting = false
+				Holdable._awake_stale = true
+
+
+# The loose thing it is on, or measures to, if any: a tissue box's tissue, a tape measure's tang, a TV's
+# knobs. RoomView rests it with the room that thing came from, wherever the thing has been carried
+# since. A thing once moved never rests, so while that thing is awake, so is this one (awake()).
+func _find_carrier() -> void:
+	if _carrier_known:
+		return
+	_carrier_known = true
+	_carrier = null
+	for from: Node in [get_parent()] if part == null or part.is_ancestor_of(self) else [get_parent(), part]:   # most are on their part
+		var n := from
+		while n:
+			var h = n.get_meta("carried") if n.has_meta("carried") else n.get_meta("holdable") if n.has_meta("holdable") else null   # a loose thing's mesh, or a body
+			if is_instance_valid(h) and h != self and h is Holdable and h.roams():
+				_carrier = h
+				return
+			n = n.get_parent()
+
+
+# The holdables a hand may be near: all but those in resting rooms, in the same order as the group. One
+# on a loose thing that is awake (_find_carrier) is near it, wherever that thing lies.
+# Made again only when one comes, goes, rests or wakes, so looking costs nothing in a far room. It is
+# the same list each time: don't add, free, rest or wake a holdable while going through it.
+static func awake() -> Array[Holdable]:
+	if _awake_stale:
+		_awake_stale = false
+		_awake.clear()
+		var tree := Engine.get_main_loop() as SceneTree
+		for thing: Holdable in tree.get_nodes_in_group(GROUP) if tree else []:
+			if not thing._resting or (is_instance_valid(thing._carrier) and not thing._carrier._resting):
+				_awake.append(thing)
+	return _awake
 
 
 # How far a point in the world is from this thing. The default measures to the box around the part's
@@ -61,8 +133,8 @@ func _reach_box() -> AABB:
 	return (part as MeshInstance3D).mesh.get_aabb() if part is MeshInstance3D else AABB()
 
 
-# A quick first test for the Grabber, which looks at every holdable in the house for each open hand,
-# every frame. True when every point within `spread` metres of `point` is surely out of reach: further
+# A quick first test for the Grabber, which looks at every awake holdable for each open hand, every
+# frame. True when every point within `spread` metres of `point` is surely out of reach: further
 # than `within` from everything reach() measures to. It measures to a ball round that box, which costs
 # far less than reach(). It never says true for a thing a hand could take, so grabbing is unchanged.
 # A behaviour's own `measure` could be anything, so a thing with one is always measured.
@@ -184,10 +256,11 @@ func let_pass(c: XRController3D, body: PhysicsBody3D) -> void:
 # passing through until it is clear, or drawing the hand back would drag the thing with it. Clear means
 # clear of the whole part, not only of where it is taken (a door is taken by its knobs).
 func clear_passed(body: PhysicsBody3D) -> void:
-	for seen: XRToolsCollisionHand in _passing.duplicate():
+	for i in range(_passing.size() - 1, -1, -1):   # backwards, so one let out doesn't skip the next, and no copy every step
+		var seen: XRToolsCollisionHand = _passing[i]
 		var c := seen.get_parent() as XRController3D
 		if c != holder and box_reach(seen.global_position) > 0.08 and box_reach(c.global_position) > 0.08:
-			_passing.erase(seen)
+			_passing.remove_at(i)
 			body.remove_collision_exception_with(seen)
 			seen.remove_collision_exception_with(body)
 
@@ -206,6 +279,16 @@ func can_take(_hand: XRController3D) -> bool:
 # What the Grabber asks: reach and rules, with the behaviour's own in place.
 func distance(point: Vector3) -> float:
 	return measure.call(point) if measure.is_valid() else reach(point)
+
+
+# How near the nearest of a hand's reach points (Hands.reach_points) comes to it: what the Grabber
+# measures. The same as Hands.reach with distance(). A kind that can measure all the points in one go
+# for less (cloth: one pass over its net) overrides this.
+func reach_from(points: Array) -> float:
+	var nearest := INF
+	for p: Vector3 in points:
+		nearest = minf(nearest, distance(p))
+	return nearest
 
 
 func takeable(hand: XRController3D) -> bool:

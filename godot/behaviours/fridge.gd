@@ -17,6 +17,15 @@ var bottles: Array[Bottle] = []
 var cartons: Array[Carried] = []
 var _fridge_liner_mat: StandardMaterial3D
 var _fridge_hinge: Hinge
+var _freezer_hinge: Hinge
+var _interior_visuals: Array[Node3D] = []
+var _stock_items: Array[Carried] = []
+var _cabinet_box := AABB()
+var _frame_st: SurfaceTool
+var _doors_open := -1
+# The liner as it looks with the bulb on, never shown. While it lives, Godot keeps the lit liner's shader;
+# with nothing else using that shader, it was thrown away at every shut and built again at every open.
+var _lit_keeper: StandardMaterial3D
 
 
 func setup(prop: Node3D, main: Node) -> void:
@@ -28,6 +37,7 @@ func setup(prop: Node3D, main: Node) -> void:
 		front.visible = false
 	_open_hand_collision()
 	var cabinet: AABB = fridge.global_transform * (fridge as MeshInstance3D).mesh.get_aabb()
+	_cabinet_box = cabinet.grow(0.05)
 	var face: AABB = front.global_transform * (front as MeshInstance3D).mesh.get_aabb()
 	var openings := []
 	var all_shelves := []
@@ -41,18 +51,26 @@ func setup(prop: Node3D, main: Node) -> void:
 		all_shelves.append(built[2])
 		var hinge: Hinge = node.find_children("*", "Hinge", false, false)[0]
 		_fit_door_liner(node, spec[2])
-		hinge.opened.connect(func(): Sounds.play("fridge_door_open", node.global_position, -5.0))
-		hinge.shut.connect(func(): Sounds.play("fridge_door_close", node.global_position, -5.0))
+		hinge.opened.connect(func():
+			Sounds.play("fridge_door_open", node.global_position, -5.0)
+			_sync_interior_visibility())
+		hinge.shut.connect(func():
+			Sounds.play("fridge_door_close", node.global_position, -5.0)
+			_sync_interior_visibility())
 		if spec[2]:
 			_fridge_hinge = hinge
 			hinge.opened.connect(func(): _set_bulb(true))
 			hinge.shut.connect(func(): _set_bulb(false))
+		else:
+			_freezer_hinge = hinge
 		if FileAccess.file_exists(Media.QUEST_DIR + "fridge_open"):   # test hook, like the TV's autostart: both doors start open
 			hinge.set_angle(deg_to_rad(80.0))
 			if spec[2]:
 				_set_bulb(true)
 	face = face.grow(-0.002)   # just inside the cabinet's own sides: level with them, the two would flicker
-	# The front face: bands across, under, between and over the openings, and a strip down each side of each.
+	# The front face: bands across, under, between and over the openings, merged into one frame mesh.
+	_frame_st = SurfaceTool.new()
+	_frame_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var x: float = openings[0][0].x
 	var up := face.position.y
 	for opening in openings + [[Vector3(0, face.end.y, 0)]]:
@@ -61,7 +79,20 @@ func setup(prop: Node3D, main: Node) -> void:
 			_slab(Vector3(x, opening[0].y, face.position.z), Vector3(x, opening[1].y, opening[0].z))
 			_slab(Vector3(x, opening[0].y, opening[1].z), Vector3(x, opening[1].y, face.end.z))
 			up = opening[1].y
+	var frame_mi := MeshInstance3D.new()
+	frame_mi.name = "fridge frame"
+	frame_mi.set_meta("no_ink", true)
+	frame_mi.mesh = _frame_st.commit()
+	frame_mi.material_override = _paint(LINER_OFF)
+	add_child(frame_mi)
+	_interior_visuals.append(frame_mi)
+	_frame_st = null
 	_stock_fridge(openings[0], all_shelves[0], openings[1], all_shelves[1])
+	_sync_interior_visibility()
+	if _fridge_liner_mat:
+		_lit_keeper = _fridge_liner_mat.duplicate()
+		_lit_keeper.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_lit_keeper.get_rid()   # builds its shader now
 
 
 # House gave `fridge` one solid closed box on HAND_WORLD because its raw game mesh is hollow. Replace that
@@ -103,12 +134,10 @@ func _set_bulb(on: bool) -> void:
 
 
 func _slab(low: Vector3, high: Vector3) -> void:
-	var slab := MeshInstance3D.new()
-	slab.mesh = BoxMesh.new()
-	slab.mesh.size = high - low + Vector3(0.004, 0, 0)
-	slab.material_override = _paint(LINER_OFF)
-	add_child(slab)
-	slab.global_position = (low + high) / 2.0 + Vector3(0.003, 0, 0)   # clear of the backs of the doors, or the two flicker
+	var bm := BoxMesh.new()
+	bm.size = high - low + Vector3(0.004, 0, 0)
+	var pos := (low + high) / 2.0 + Vector3(0.003, 0, 0) - global_position   # clear of the backs of the doors, or the two flicker
+	_frame_st.append_from(bm, 0, Transform3D(Basis.IDENTITY, pos))
 
 
 func _fit_door_liner(door_node: MeshInstance3D, main_compartment: bool) -> void:
@@ -140,6 +169,7 @@ func _fit_door_liner(door_node: MeshInstance3D, main_compartment: bool) -> void:
 		gm.position = strip[1]
 		door_node.add_child(gm)
 		app.house.outline(gm)
+		_interior_visuals.append(gm)   # inside the cabinet while the doors are shut: hidden with the shelves
 	var panel := MeshInstance3D.new()
 	var pb := BoxMesh.new()
 	pb.size = Vector3(0.008, y1 - y0 - g_wide * 2.4, z1 - z0 - g_wide * 2.4)
@@ -148,6 +178,7 @@ func _fit_door_liner(door_node: MeshInstance3D, main_compartment: bool) -> void:
 	panel.position = Vector3(x_back + 0.004, (y0 + y1) * 0.5, (z0 + z1) * 0.5)
 	door_node.add_child(panel)
 	app.house.outline(panel)
+	_interior_visuals.append(panel)
 	var bar_shares := [0.22, 0.58] if main_compartment else [0.28]
 	for sh: float in bar_shares:
 		var rail := MeshInstance3D.new()
@@ -158,6 +189,7 @@ func _fit_door_liner(door_node: MeshInstance3D, main_compartment: bool) -> void:
 		rail.position = Vector3(x_back + 0.009, lerpf(y0 + g_wide, y1 - g_wide, sh), (z0 + z1) * 0.5)
 		door_node.add_child(rail)
 		app.house.outline(rail)
+		_interior_visuals.append(rail)
 
 
 # The compartment behind a door: a pale box seen from inside, with solid shelves.
@@ -175,6 +207,7 @@ func _inside(door: AABB, cabinet: AABB, shelves: int, main_compartment: bool) ->
 	add_child(liner)
 	liner.global_position = (low + high) / 2.0
 	app.house.box_lines(liner, AABB(-liner.mesh.size / 2.0, liner.mesh.size))
+	_interior_visuals.append(liner)
 	# Five solid walls (back, floor, ceiling, south side, north side), leaving the west doorway open.
 	_add_wall_collider(Vector3(high.x, low.y, low.z), Vector3(high.x + WALL, high.y, high.z))
 	_add_wall_collider(Vector3(low.x, low.y - WALL, low.z), Vector3(high.x, low.y, high.z))
@@ -195,6 +228,7 @@ func _inside(door: AABB, cabinet: AABB, shelves: int, main_compartment: bool) ->
 		shelf.global_position = Vector3((low.x + high.x) / 2.0 + 0.015, sy, (low.z + high.z) / 2.0)
 		app.house.outline(shelf)
 		app.house.box_lines(shelf, AABB(-sz / 2.0, sz))
+		_interior_visuals.append(shelf)
 		_add_wall_collider(shelf.global_position - sz * 0.5, shelf.global_position + sz * 0.5, "glass")
 		shelf_tops.append(sy + sz.y * 0.5)
 	return [low, high, shelf_tops]
@@ -219,22 +253,30 @@ func _stock_fridge(main_box: Array, main_shelves: Array, freezer_box: Array, fre
 			Vector3(x_back,  shelf_y, lerpf(low.z, high.z, 0.38)),
 		]
 		for i in spots.size():
-			bottles.append(Bottle.make_on_shelf(app, room_scene, solids, "malt bottle %d" % (i + 1), spots[i]))
+			var b := Bottle.make_on_shelf(app, room_scene, solids, "malt bottle %d" % (i + 1), spots[i])
+			bottles.append(b)
+			_stock_items.append(b.carried)
 
 	# Bottom compartment floor: a milk carton and an orange juice carton.
 	var floor_y: float = main_shelves[0]
-	cartons.append(_make_carton(room_scene, solids, "milk carton", Vector3(x_front, floor_y + 0.095, lerpf(low.z, high.z, 0.32)),
-			Vector3(0.075, 0.19, 0.075), Color("#F6F5EE"), Color("#4FA6DC"), "paper", 0.65))
-	cartons.append(_make_carton(room_scene, solids, "orange juice", Vector3(x_front, floor_y + 0.095, lerpf(low.z, high.z, 0.68)),
-			Vector3(0.075, 0.19, 0.075), Color("#F5EDE0"), Color("#F08A24"), "paper", 0.70))
+	var milk := _make_carton(room_scene, solids, "milk carton", Vector3(x_front, floor_y + 0.095, lerpf(low.z, high.z, 0.32)),
+			Vector3(0.075, 0.19, 0.075), Color("#F6F5EE"), Color("#4FA6DC"), "paper", 0.65)
+	cartons.append(milk)
+	_stock_items.append(milk)
+	var oj := _make_carton(room_scene, solids, "orange juice", Vector3(x_front, floor_y + 0.095, lerpf(low.z, high.z, 0.68)),
+			Vector3(0.075, 0.19, 0.075), Color("#F5EDE0"), Color("#F08A24"), "paper", 0.70)
+	cartons.append(oj)
+	_stock_items.append(oj)
 
 	# Freezer shelf: a round strawberry ice-cream tub.
 	if freezer_shelves.size() >= 2:
 		var f_low: Vector3 = freezer_box[0]
 		var f_high: Vector3 = freezer_box[1]
-		cartons.append(_make_tub(room_scene, solids, "ice cream tub",
+		var tub := _make_tub(room_scene, solids, "ice cream tub",
 				Vector3(lerpf(f_low.x, f_high.x, 0.38), float(freezer_shelves[1]) + 0.056, lerpf(f_low.z, f_high.z, 0.5)),
-				0.062, 0.11, Color("#E98FB0"), Color("#F4F1E6")))
+				0.062, 0.11, Color("#E98FB0"), Color("#F4F1E6"))
+		cartons.append(tub)
+		_stock_items.append(tub)
 
 
 func _make_carton(room_scene: Node3D, solids: Node3D, item_name: String, at: Vector3, sz: Vector3, base: Color, stripe_col: Color, mat_kind: String, kg: float) -> Carried:
@@ -303,8 +345,25 @@ func _make_tub(room_scene: Node3D, solids: Node3D, item_name: String, at: Vector
 	return c
 
 
+func _sync_interior_visibility() -> void:
+	var open := (_fridge_hinge != null and _fridge_hinge._open) or (_freezer_hinge != null and _freezer_hinge._open)
+	var state := 1 if open else 0
+	if state == _doors_open:
+		return
+	_doors_open = state
+	for n: Node3D in _interior_visuals:
+		if is_instance_valid(n):
+			n.visible = open
+
+
+func _process(_dt: float) -> void:
+	_sync_interior_visibility()
+
+
 func tidy() -> void:
 	_set_bulb(_fridge_hinge != null and _fridge_hinge.angle() > 0.03)
+	_doors_open = -1
+	_sync_interior_visibility()
 
 
 func _paint(colour: Color) -> StandardMaterial3D:

@@ -22,8 +22,9 @@ extends Holdable
 
 signal drawn   # a curtain's rings slid along its rail this step: a hand drew it or pushed it aside
 
-const WEAVE := 0.06          # metres between the points of the cloth: finer looks better and costs more.
-                             # It must stay under 1.4 times the size of a hand's balls (Hands.PUSH), or hands slip through
+const WEAVE := 0.065         # metres between the points of small cloths/rags.
+const WEAVE_CURTAIN := 0.068 # metres for large curtains (<= 1.4 * Hands.PUSH = 0.084 so balls never slip through)
+                             # It must stay under 1.4 times the size of a hand's balls (Hands.PUSH = 0.06), or hands slip through
 const PLEAT := 0.012         # how far alternate columns stand out, so a hanging cloth shows folds
 const SWINGS := 1.5          # seconds a rag swings after the door it hangs on has stopped
 const KNOCKED := 0.12        # a rag pushed this far out of place comes off its rail
@@ -78,6 +79,24 @@ var _rehang := Vector3.INF    # a coat can be returned by putting its collar ove
 var _shirt := false
 var _garment := false
 var _backing: CollisionShape3D   # what stops a hand behind a curtain: as wide as the curtain is drawn
+var _dirty := false
+var _loose_age := 0.0
+var _settle_check := 0.0
+var _settle_pts: Array[Vector3] = []
+var _sleeping_loose := false
+var _cached_pts := PackedVector3Array()
+var _frame_pts := PackedVector3Array()
+var _frame_pts_tick := -1
+var _frame_pts_phys := -1
+static var _pushers_tick := -1
+static var _pushers_tree_id := 0
+static var _pusher_pts := PackedVector3Array()
+var _sheet_mid := Vector3.ZERO
+var _sheet_half := 0.0
+var _asleep_mid := Vector3.ZERO   # a loose rag asleep: the middle of its points,
+var _asleep_reach := 0.0          # and how far the furthest of them is from it (far_from)
+var _draw: Callable               # the soft body's own update of its mesh, called only when it may have moved (_draw_if_moved)
+var _drawn_asleep := false        # it was asleep when its mesh was last updated
 
 
 func can_latch() -> bool:
@@ -121,10 +140,11 @@ static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null, rail 
 		cloth._corner.y = over.end.y + (0.001 if cloth._garment else 0.0)
 		cloth._corner[thin] = over.get_center()[thin] + cloth._out[thin] * cloth._fold / 2.0
 		cloth._down.y = box.position.y - cloth._corner.y   # its hem stays where the pattern's is
-	cloth._columns = maxi(2, roundi(box.size[wide] / WEAVE)) + 1
+	var weave := WEAVE_CURTAIN if (not cloth.rag and box.size[wide] * (-cloth._down.y) > 0.5) else WEAVE
+	cloth._columns = maxi(2, roundi(box.size[wide] / weave)) + 1
 	if cloth._garment and cloth._columns % 2 == 0:
 		cloth._columns += 1   # a column dead-centre on the peg, so the collar hooks straight over it
-	cloth._rows = maxi(2, roundi(-cloth._down.y / WEAVE)) + 1
+	cloth._rows = maxi(2, roundi(-cloth._down.y / weave)) + 1
 	cloth._paint = ShaderMaterial.new()
 	cloth._paint.shader = load("res://shaders/cloth.gdshader")
 	cloth._flap = (1 if cloth._garment else maxi(1, roundi((cloth._rows - 1) * BEHIND))) if cloth.rag else 0
@@ -225,6 +245,7 @@ func _ready() -> void:
 	priority = 1         # a hand on a rag takes the rag, not the door it hangs on
 	taken.connect(_on_taken)
 	released.connect(_on_released)
+	hit.connect(func(_by: Node3D, _at: Vector3, _speed: float): _wake_loose())
 	_hang()
 
 
@@ -234,6 +255,16 @@ func _hang() -> void:
 		soft.queue_free()
 	_point = -1
 	loose = false
+	_dirty = false
+	_loose_age = 0.0
+	_settle_check = 0.0
+	_settle_pts.clear()
+	_sleeping_loose = false
+	_cached_pts.clear()
+	_frame_pts_tick = -1
+	_frame_pts_phys = -1
+	_sheet_mid = _corner + (_across + _down) * 0.5
+	_sheet_half = (_across.length() + _down.length()) * 0.5
 	if rag:
 		_paint.set_shader_parameter("lift", 0.0)
 	# A curtain hangs from its top row. A rag is folded over its rail: a flap behind, the rest in front,
@@ -290,18 +321,20 @@ func _hang() -> void:
 	soft.top_level = true   # its points live in the world, wherever the prop it belongs to stands
 	soft.collision_layer = Layers.CLOTH_SOUND
 	# A hand's balls and thrown things push it from either side, and it stops at the block behind it
-	# (both PUSHERS). A curtain stops at the walls. A rag, once off its rail, also lies on the floor
-	# and the furniture.
-	soft.collision_mask = Layers.PUSHERS | Layers.ITEMS | (0 if rag else Layers.WORLD)
+	# (both PUSHERS). A curtain already has its own BoxShape3D backstop on PUSHERS, so it skips room
+	# wall trimeshes (WORLD). A rag, once off its rail, lies on the floor/walls (WORLD) and furniture
+	# boxes (FURNITURE), skipping dense double-sided HAND_WORLD trimeshes.
+	soft.collision_mask = Layers.PUSHERS | Layers.ITEMS
 	var kind: Dictionary = Matter.KINDS.cloth   # how all cloth hangs is one line there
 	soft.total_mass = maxf(_across.length() * _down.length() * rows / _rows * kind.sheet, LIGHTEST)
 	soft.linear_stiffness = kind.stiff
 	soft.damping_coefficient = kind.settles
 	soft.drag_coefficient = kind.drag
-	soft.simulation_precision = 4
+	soft.simulation_precision = 5
 	soft.set_meta("holdable", self)
 	_pattern.get_parent().add_child(soft)
 	soft.global_transform = Transform3D.IDENTITY
+	_take_draw()
 	_pins.clear()
 	var pin_rows: Array = [_flap, _flap + 1] if rag else [0]
 	if _garment:
@@ -324,13 +357,91 @@ func tidy() -> void:
 	if _on:   # what it hangs on goes back first, or the rag would be hung where a shut door isn't
 		for other: Holdable in _on.find_children("*", "Holdable", false, false):
 			other.tidy()
+	var carrier_stays := _on == null or _pins.is_empty() or not is_instance_valid(soft) or soft.get_point_transform(_pins[0]).distance_to(_on.global_transform * _on_part[0]) < 0.004
+	if not _dirty and not loose and _point < 0 and is_instance_valid(soft) and carrier_stays and out_of_place() < 0.06:
+		return
 	_hang()
 
 
+# Where its points are now: asked of the physics once a frame (and once a physics step), and shared by
+# everything that measures to the cloth. A loose rag asleep keeps them (_sleep_loose).
+func _points() -> PackedVector3Array:
+	var n := _columns * _total
+	if _sleeping_loose and _cached_pts.size() == n:
+		return _cached_pts
+	var proc_t := Engine.get_process_frames()
+	var phys_t := Engine.get_physics_frames()
+	if _frame_pts_tick != proc_t or _frame_pts_phys != phys_t or _frame_pts.size() != n:
+		_frame_pts_tick = proc_t
+		_frame_pts_phys = phys_t
+		_frame_pts.resize(n)
+		for k in n:
+			_frame_pts[k] = soft.get_point_transform(k)
+	return _frame_pts
+
+
+func _pt(i: int) -> Vector3:
+	return _points()[i]
+
+
 func reach(point: Vector3) -> float:
-	if not loose and _off_sheet(point) > NEAR:   # cheap first
-		return _off_sheet(point)
-	return point.distance_to(soft.get_point_transform(_nearest(point)))
+	if not loose:
+		var off := _off_sheet(point)
+		if off > NEAR:   # cheap first
+			return off
+	return point.distance_to(_pt(_nearest(point)))
+
+
+# What reach() gives for each of a hand's reach points, the least of them (Holdable.reach_from), but in
+# one pass over the cloth's points for all the reach points near it, not one pass each: a shower curtain
+# has 600 points. The same nearest point for each, the first of any tied, so the same answer.
+func reach_from(points: Array) -> float:
+	if measure.is_valid() or points.size() > 4:
+		return super(points)
+	var nearest := INF
+	var near := []   # the reach points measured point by point: within NEAR of where it hangs, or all of them for a loose rag
+	for p: Vector3 in points:
+		if not loose:
+			var off := _off_sheet(p)
+			if off > NEAR:
+				nearest = minf(nearest, off)
+				continue
+		near.append(p)
+	if not near.is_empty():
+		var pts := _points()
+		var last := near.size() - 1   # fewer than four: the last stands in for the rest, which changes nothing
+		var a: Vector3 = near[0]
+		var b: Vector3 = near[mini(1, last)]
+		var c: Vector3 = near[mini(2, last)]
+		var e: Vector3 = near[mini(3, last)]
+		var ia := _columns
+		var ib := _columns
+		var ic := _columns
+		var ie := _columns
+		var da := INF
+		var db := INF
+		var dc := INF
+		var de := INF
+		for i in range(0 if rag else _columns, pts.size()):   # as _nearest: a curtain's top edge stays on its rail
+			var q := pts[i]
+			var d := a.distance_squared_to(q)
+			if d < da:
+				da = d
+				ia = i
+			d = b.distance_squared_to(q)
+			if d < db:
+				db = d
+				ib = i
+			d = c.distance_squared_to(q)
+			if d < dc:
+				dc = d
+				ic = i
+			d = e.distance_squared_to(q)
+			if d < de:
+				de = d
+				ie = i
+		nearest = minf(nearest, minf(minf(a.distance_to(pts[ia]), b.distance_to(pts[ib])), minf(c.distance_to(pts[ic]), e.distance_to(pts[ie]))))
+	return nearest
 
 
 # A rag can be carried anywhere; a curtain stays on its rail (Holdable.roams).
@@ -344,7 +455,7 @@ func seen() -> Node3D:   # made afresh when tidied: RoomView picks up the new on
 
 # The middle of the cloth. Its points live in the world, so its node's place says nothing.
 func where() -> Vector3:
-	return soft.get_point_transform((_total / 2) * _columns + _columns / 2) if is_instance_valid(soft) else _corner
+	return _pt((_total / 2) * _columns + _columns / 2) if is_instance_valid(soft) else _corner
 
 
 func can_take(_hand: XRController3D) -> bool:   # also out of the other hand
@@ -353,38 +464,90 @@ func can_take(_hand: XRController3D) -> bool:   # also out of the other hand
 
 # The Grabber's quick first test (Holdable.far_from). A hanging cloth is measured to the sheet it
 # hangs in while a point is further than NEAR from it, so a ball round that sheet will do. Off its
-# rail, a rag could be anywhere: it is always measured.
+# rail, a rag could be anywhere: moving, it is always measured. Asleep on the floor its points stay
+# where they are, so a ball round them will do (_sleep_loose): five coats lying about cost nothing.
 func far_from(point: Vector3, spread: float) -> bool:
 	if loose:
-		return false
+		return _sleeping_loose and point.distance_to(_asleep_mid) - _asleep_reach - spread > within
 	var middle := _corner + (_across + _down) * 0.5
 	return point.distance_to(middle) - (_across.length() + _down.length()) * 0.5 - spread > maxf(within, NEAR)
 
 
 func _nearest(point: Vector3) -> int:
+	var pts := _points()   # fetched once, not asked for each point
 	var best := _columns
 	var best_distance := INF
-	for i in range(0 if rag else _columns, _columns * _total):   # a curtain's top edge stays on its rail
-		var d := point.distance_squared_to(soft.get_point_transform(i))
+	for i in range(0 if rag else _columns, pts.size()):   # a curtain's top edge stays on its rail
+		var d := point.distance_squared_to(pts[i])
 		if d < best_distance:
 			best_distance = d
 			best = i
 	return best
 
 
+func _sleep_loose() -> void:
+	if not loose or _sleeping_loose or not is_instance_valid(soft):
+		return
+	var total_pts := _columns * _total
+	_cached_pts.resize(total_pts)
+	for i in total_pts:
+		_cached_pts[i] = soft.get_point_transform(i)
+		soft.set_point_pinned(i, true)
+	soft.collision_mask = 0
+	_sleeping_loose = true
+	var box := AABB(_cached_pts[0], Vector3.ZERO)   # a ball round where it lies, for far_from
+	for p: Vector3 in _cached_pts:
+		box = box.expand(p)
+	_asleep_mid = box.get_center()
+	_asleep_reach = 0.0
+	for p: Vector3 in _cached_pts:
+		_asleep_reach = maxf(_asleep_reach, p.distance_to(_asleep_mid))
+	_asleep_reach += 0.001   # and a hair more, for rounding
+
+
+func _wake_loose() -> void:
+	_loose_age = 0.0
+	_settle_check = 0.0
+	_settle_pts.clear()
+	if not _sleeping_loose or not is_instance_valid(soft):
+		return
+	_sleeping_loose = false
+	_frame_pts_tick = -1
+	var total_pts := _columns * _total
+	if loose:
+		for i in total_pts:
+			soft.set_point_pinned(i, false)
+		soft.collision_mask = Layers.PUSHERS | Layers.ITEMS | Layers.WORLD | Layers.FURNITURE
+	else:
+		var pin_set := {}
+		for p in _pins:
+			pin_set[p] = true
+		for i in total_pts:
+			if not pin_set.has(i):
+				soft.set_point_pinned(i, false)
+		soft.collision_mask = Layers.PUSHERS | Layers.ITEMS
+
+
 func _on_taken(c: XRController3D) -> void:
+	_dirty = true
+	_wake_loose()
 	_let_go()   # taken out of the other hand
 	if rag:
 		_come_off()
+		if is_instance_valid(soft):
+			soft.collision_mask &= ~Layers.PUSHERS
 	_point = _nearest(c.global_position)
-	_in_hand = c.global_transform.affine_inverse() * soft.get_point_transform(_point)
+	_in_hand = c.global_transform.affine_inverse() * _pt(_point)
 	soft.set_point_pinned(_point, true)
 
 
 func _on_released(_c: XRController3D) -> void:
+	_loose_age = 0.0
+	_settle_check = 0.0
+	_settle_pts.clear()
 	if loose and _point >= 0 and _rehang != Vector3.INF:
 		var collar := (_flap + 1) * _columns + floori(_columns * 0.5)
-		if soft.get_point_transform(collar).distance_to(_rehang) < 0.11:
+		if _pt(collar).distance_to(_rehang) < 0.11:
 			_hang()
 			return
 	_let_go()
@@ -401,23 +564,79 @@ func _come_off() -> void:
 	if loose:
 		return
 	loose = true
+	_dirty = true
+	_loose_age = 0.0
+	_settle_check = 0.0
+	_settle_pts.clear()
 	_paint.set_shader_parameter("lift", LIFT)
 	soft.collision_mask |= Layers.WORLD   # the floor and the walls
 	for pin in _pins:
 		soft.set_point_pinned(pin, false)
-	# It hung through its rail, and would catch on it: it drops clear first.
-	var falling := soft
+	# It hung through its rail, and would catch on it: it drops clear first, then rests on furniture boxes.
+	var falling_ref: WeakRef = weakref(soft) as WeakRef
 	get_tree().create_timer(DROPS).timeout.connect(func():
-		if is_instance_valid(falling):
-			falling.collision_mask |= Layers.HAND_WORLD)
+		var f: SoftBody3D = falling_ref.get_ref() as SoftBody3D
+		if f != null and is_instance_valid(f):
+			f.collision_mask |= Layers.FURNITURE)
+
+
+func _pusher_positions() -> PackedVector3Array:
+	var tree := get_tree()
+	var phys_t := Engine.get_physics_frames()
+	var tid := tree.get_instance_id()
+	if _pushers_tick != phys_t or _pushers_tree_id != tid or _pusher_pts.size() != tree.get_node_count_in_group(Hands.PUSHERS):
+		_pushers_tick = phys_t
+		_pushers_tree_id = tid
+		var nodes := tree.get_nodes_in_group(Hands.PUSHERS)
+		_pusher_pts.resize(nodes.size())
+		for i in nodes.size():
+			_pusher_pts[i] = (nodes[i] as Node3D).global_position
+	return _pusher_pts
+
+
+func _any_pusher_near(margin := 0.0) -> bool:
+	var reach := _sheet_half + NEAR + margin
+	var reach_sq := reach * reach
+	for p: Vector3 in _pusher_positions():
+		if _on == null and p.distance_squared_to(_sheet_mid) > reach_sq:
+			continue
+		if _off_sheet(p) <= NEAR + margin:
+			return true
+	return false
 
 
 func _physics_process(_dt: float) -> void:
+	if _sleeping_loose:
+		return
 	if _point >= 0 and holder:   # the held point goes where the hand goes; the rest of the cloth follows it
 		PhysicsServer3D.soft_body_move_point(soft.get_physics_rid(), _point, holder.global_transform * _in_hand)
+	elif loose and is_instance_valid(soft) and _point < 0:
+		_loose_age += _dt
+		if rag and _loose_age >= DROPS and (soft.collision_mask & Layers.PUSHERS) == 0:
+			soft.collision_mask |= Layers.PUSHERS
+		_settle_check += _dt
+		if _settle_check >= 0.22:
+			_settle_check = 0.0
+			var total_pts := _columns * _total
+			var now_pts: Array[Vector3] = [
+				soft.get_point_transform(0),
+				soft.get_point_transform(total_pts / 2),
+				soft.get_point_transform(maxi(0, total_pts - 1)),
+			]
+			if _loose_age >= 1.6 and _settle_pts.size() == 3:
+				var max_move := maxf(now_pts[0].distance_to(_settle_pts[0]), maxf(now_pts[1].distance_to(_settle_pts[1]), now_pts[2].distance_to(_settle_pts[2])))
+				if max_move < 0.004 or _loose_age >= 3.2:
+					_sleep_loose()
+					return
+			_settle_pts = now_pts
 	if _on and not loose:   # its pins go with what it hangs on
-		_swung = _swung + _dt if _on.global_transform.is_equal_approx(_on_was) else 0.0
-		_on_was = _on.global_transform
+		var same_xform := _on.global_transform.is_equal_approx(_on_was)
+		if same_xform:
+			if _swung <= SWINGS + 0.5:
+				_swung += _dt
+		else:
+			_swung = 0.0
+			_on_was = _on.global_transform
 		# Only while that moves, and one step after it stops. Moving the pins wakes the cloth, so moving
 		# them every step kept a rag on a shut oven door simulating for ever. Left alone, it falls asleep
 		# like every other cloth and costs nothing.
@@ -430,12 +649,15 @@ func _physics_process(_dt: float) -> void:
 		_follow()
 	if _slid:   # its pins go where its rings went
 		_slid = false
+		_dirty = true
 		drawn.emit()
 		_back()
 		for column in _columns:
 			PhysicsServer3D.soft_body_move_point(soft.get_physics_rid(), _pins[column], _corner + _across.normalized() * _rings[column])
-	if rag and not loose and (_on == null or _swung > SWINGS) and out_of_place() > KNOCKED:
-		_come_off()
+	if rag and not loose and (_on == null or _swung > SWINGS):
+		var active_check := _point >= 0 or (_on != null and _swung <= SWINGS + 0.5) or _any_pusher_near(0.08)
+		if (active_check or ((Engine.get_physics_frames() + get_instance_id()) & 15) == 0) and out_of_place() > KNOCKED:
+			_come_off()
 
 
 # A hand's balls (lib/pusher.gd) near a curtain. They are solid to cloth, and one that pinned cloth
@@ -444,6 +666,10 @@ func _physics_process(_dt: float) -> void:
 # window the hand you see has gone. And a ball that touches the curtain while it moves along the
 # wall shoves the rings ahead of it along the rail: a hand run along the wall draws the curtain.
 func _keep_off() -> void:
+	if holder == null and _point < 0 and not _any_pusher_near(0.08):
+		if not _pushed.is_empty():
+			_pushed.clear()
+		return
 	var holding: Node3D = Hands.collision_hand(holder) if holder else null
 	var along := _across.normalized()
 	for ball: Pusher in get_tree().get_nodes_in_group(Hands.PUSHERS):
@@ -498,12 +724,51 @@ func _shove(column: int, to: float) -> void:
 	var stop := (_across.length() if way > 0 else 0.0) - GATHERS * (last - column)   # with every ring ahead bunched at the end
 	_rings[column] = minf(to, stop) if way > 0 else maxf(to, stop)
 	_slid = true
+	_dirty = true
 	for ahead in range(column + way, last + way, way):
 		if (_rings[ahead] - _rings[ahead - way]) * way < GATHERS:
 			_rings[ahead] = _rings[ahead - way] + GATHERS * way
 	for behind in range(column - way, _columns - 1 - last - way, -way):
 		if (_rings[behind + way] - _rings[behind]) * way > spread:
 			_rings[behind] = _rings[behind + way] - spread * way
+
+
+# A soft body updates its mesh from the physics every frame, just before drawing, whether it has moved
+# or not: every normal worked out again and every point sent to the graphics. Most cloth hangs asleep
+# almost all the time, in rooms nobody is looking at. So the cloth takes that update over from the
+# engine and does it only while its soft body is awake, and once more as it falls asleep: asleep, its
+# points don't move (anything that moves one wakes it first), so the mesh drawn is the same.
+func _take_draw() -> void:
+	_drawn_asleep = false
+	_draw = Callable()
+	for c: Dictionary in RenderingServer.get_signal_connection_list("frame_pre_draw"):
+		var call: Callable = c.callable
+		if call.get_object() == soft:
+			_draw = call
+			RenderingServer.disconnect("frame_pre_draw", call)
+			break
+	if _draw.is_valid() and not RenderingServer.frame_pre_draw.is_connected(_draw_if_moved):
+		RenderingServer.frame_pre_draw.connect(_draw_if_moved)
+
+
+func _draw_if_moved() -> void:
+	if not is_instance_valid(soft) or not _draw.is_valid():
+		return
+	if RenderingServer.frame_pre_draw.is_connected(_draw):   # the engine hooked it up again itself: leave it to it
+		_draw = Callable()
+		return
+	var asleep: bool = PhysicsServer3D.soft_body_get_state(soft.get_physics_rid(), PhysicsServer3D.BODY_STATE_SLEEPING)
+	if not (asleep and _drawn_asleep):
+		_draw.call()
+	_drawn_asleep = asleep
+
+
+func _exit_tree() -> void:   # the soft body stays behind: hand its mesh back to the engine
+	if RenderingServer.frame_pre_draw.is_connected(_draw_if_moved):
+		RenderingServer.frame_pre_draw.disconnect(_draw_if_moved)
+	if _draw.is_valid() and is_instance_valid(soft) and not RenderingServer.frame_pre_draw.is_connected(_draw):
+		RenderingServer.frame_pre_draw.connect(_draw)
+	_draw = Callable()
 
 
 # How far a point is from the sheet as it hangs.
@@ -514,4 +779,6 @@ func _off_sheet(point: Vector3) -> float:
 
 # How far its hem is from where it hangs at rest, metres.
 func out_of_place() -> float:
+	if _sleeping_loose or not is_instance_valid(soft) or not soft.is_inside_tree() or soft.process_mode == Node.PROCESS_MODE_DISABLED:
+		return 0.0
 	return (soft.get_point_transform(_foot) - soft.get_point_transform(_pins[0])).distance_to(_foot_rest)

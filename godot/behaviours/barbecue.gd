@@ -4,17 +4,19 @@
 #   Tossing props (or a latched lit grill lighter, or wood/paper) into the grill drops them right onto
 #   the coals—zero invisible drumhead collider!
 # - Squirting `lighter_fluid` onto the coals wets and glosses the briquettes:
-#   * Light squirt (< 0.18 L) + flame (`grill_lighter`, lit candlestick, etc.) -> normal grill whoosh
+#   * Light squirt (< 0.12 L) + flame (`grill_lighter`, lit candlestick, etc.) -> normal grill whoosh
 #     into glowing red-orange coals and steady cooking flames (`fire_crackle`), scorching props tossed
 #     inside, boiling a water-filled saucepan, and singeing hands held over the grate.
-#   * Homer soak (>= 0.18 L) + flame -> THE GIANT TREEHOUSE OF HORROR I MUSHROOM-CLOUD FIREBALL!
+#   * Homer soak (>= 0.12 L) + flame -> THE GIANT TREEHOUSE OF HORROR I MUSHROOM-CLOUD FIREBALL!
 #     Deep bass `fireball_boom` shockwave (NO shrill smoke alarm!), strong 130 Hz controller blast
 #     haptics, gentle radial prop impulse, nuclear-orange night-sky flash (`house.flash_sky`), and a
 #     towering 3.8 m cel-outlined rolling mushroom cloud outdoors / when the garage door is open (or a
 #     ceiling-hugging rolling fireball + warm orange garage flash if set off with the door shut).
 extends Node3D
 
-const FIREBALL_THRESHOLD := 0.18   # litres of lighter fluid needed for the giant Homer mushroom cloud
+# Litres of lighter fluid needed for the giant Homer mushroom cloud: about 5 s of squeezing the bottle hard
+# (lighter_fluid.gd flow_rate), a quarter of it. Far more than the dash that lights a fire, but not a chore.
+const FIREBALL_THRESHOLD := 0.12
 const MAX_SOAK := 0.65
 
 const WET_SHEEN_SHADER := """
@@ -57,9 +59,12 @@ var _crackle_loop: AudioStreamPlayer3D
 var _flicker_t := 0.0
 var _smoke_cd := 0.0
 var _vapour_cd := 0.0
+var _cook_cd := 0.0
 var _glow_fade := 0.0
+var _glow_cd := 0.0
 var _burn_heat := 0.0
 var _fireball_pool: _MushroomFireball
+var _seen: Array[MeshInstance3D] = []   # what you see of the grill, for lighter fluid's stream (fluid_hit)
 
 
 func setup(p: Node3D, main: Node) -> void:
@@ -78,6 +83,9 @@ func setup(p: Node3D, main: Node) -> void:
 			break
 
 	_build_charcoal_bed()
+	_seen = [prop, _coals_root.get_node("AshBed"), _coals_root.get_node("CharcoalGrate"), _coals_root.get_node("PillowedBriquettes")]
+	for mi in _seen:
+		mi.mesh.generate_triangle_mesh()   # made now, at load, not the first time the stream comes near
 
 	# Pre-allocate the mushroom-cloud fireball node & its OmniLight3D + pre-cache ignition audio takes
 	# at room load so lighting the grill in VR triggers zero allocations, zero node-added scans, and zero lag.
@@ -391,10 +399,24 @@ func flame_points() -> Array[Vector3]:
 	return [c + Vector3(0.0, 0.06, 0.0), c + Vector3(0.10, 0.08, 0.0), c + Vector3(-0.10, 0.08, 0.0)]
 
 
+# Where a stream from `from` to `to` first meets what you see of the grill: its bowl and legs, its grate,
+# its ash and its coals (Fire.seen_hit). Lighter fluid asks this (lighter_fluid.gd): the grill's body for
+# the physics is a hollow drum much wider than its bowl (Carried._add_hollow_container_shapes), there so
+# that tossed things stay in. The grill can be picked up and carried off, so the hit names the mesh it is
+# on as its `host`: fluid left on the rim, the bowl or the legs goes with the grill (FluidTrail.deposit),
+# not hanging in the air where the grill was.
+func fluid_hit(from: Vector3, to: Vector3) -> Dictionary:
+	var hit := Fire.seen_hit(_seen, from, to)
+	if not hit.is_empty() and carried != null:
+		hit.host = hit.on
+	return hit
+
+
 func add_lighter_fluid(amount: float) -> void:
 	if amount <= 0.0:
 		return
 	fluid_litres = clampf(fluid_litres + amount, 0.0, MAX_SOAK)
+	Fire.changed()   # soaked: water can dry it now
 	if lit:
 		# Squirting lighter fluid onto ALREADY burning coals flares immediately!
 		if fluid_litres >= FIREBALL_THRESHOLD:
@@ -467,6 +489,7 @@ func ignite() -> void:
 	var c := coals_world()
 	var soaked := fluid_litres >= FIREBALL_THRESHOLD
 	lit = true
+	Fire.changed()
 	_burn_heat = 1.0
 	for fl in _flame_tongues:
 		fl.visible = true
@@ -586,13 +609,20 @@ func _physics_process(dt: float) -> void:
 
 	if _glow_fade > 0.0:
 		_glow_fade = maxf(0.0, _glow_fade - dt * 0.72)
-		_refresh_room_glow(_glow_fade)
+		# Each new glow paints every colour in the room again (House._paint), so the flash fades in steps
+		# ten times a second, not at every tick (about a hundred repaints in 1.4 s). Its last step is the
+		# ember's own glow.
+		_glow_cd -= dt
+		if _glow_cd <= 0.0 or _glow_fade <= 0.0:
+			_glow_cd = 0.1
+			_refresh_room_glow(_glow_fade)
 
 	_smoke_cd -= dt
 	if _smoke_cd <= 0.0:
 		_smoke_cd = 0.34
-		Fire.spawn_puff(self, c + Vector3(randf_range(-0.12, 0.12), 0.22, randf_range(-0.12, 0.12)),
-			Color(0.32, 0.31, 0.34), 0.055, 0.52, 1.25, true)
+		if prop == null or (prop.layers & 1) != 0:
+			Fire.spawn_puff(self, c + Vector3(randf_range(-0.12, 0.12), 0.22, randf_range(-0.12, 0.12)),
+				Color(0.32, 0.31, 0.34), 0.055, 0.52, 1.25, true)
 
 	# Singe VR hands held right over the burning coals:
 	if app != null and "player" in app and app.player != null:
@@ -605,15 +635,15 @@ func _physics_process(dt: float) -> void:
 				app.player.singe_hand(hand, dt, 1.0)
 
 	# Scorch flammable props or boil water vessels placed inside the hollow grill bowl:
-	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
-		if h is Carried and h != carried and (h as Carried).body != null:
-			var hc := h as Carried
-			var pos := hc.body.global_position
-			if Vector2(pos.x - c.x, pos.z - c.z).length() < 0.30 and pos.y > c.y - 0.08 and pos.y < c.y + 0.36:
-				for k_name: String in Fire.FLAMMABLE_KINDS:
-					if Matter.KINDS.has(k_name) and hc.kind == Matter.KINDS[k_name]:
-						Fire.scorch_carried(hc, dt * 0.28)
-						break
+	_cook_cd -= dt
+	if _cook_cd <= 0.0:
+		_cook_cd = 0.20
+		for h in Fire.flammables(get_tree()):   # only what scorches, not every holdable in the house
+			if is_instance_valid(h) and h != carried and (h as Carried).body != null:
+				var hc := h as Carried
+				var pos := hc.body.global_position
+				if Vector2(pos.x - c.x, pos.z - c.z).length() < 0.30 and pos.y > c.y - 0.08 and pos.y < c.y + 0.36:
+					Fire.scorch_carried(hc, 0.20 * 0.28)
 
 
 func douse_at(at: Vector3, radius: float, litres: float) -> bool:
@@ -630,6 +660,7 @@ func douse_at(at: Vector3, radius: float, litres: float) -> bool:
 	if _burn_heat > 0.001:
 		return false
 	lit = false
+	Fire.changed()
 	_burn_heat = 0.0
 	fluid_litres = 0.0
 	_glow_fade = 0.0
@@ -646,6 +677,7 @@ func douse_at(at: Vector3, radius: float, litres: float) -> bool:
 
 func tidy() -> void:
 	lit = false
+	Fire.changed()
 	_burn_heat = 0.0
 	fluid_litres = 0.0
 	_glow_fade = 0.0

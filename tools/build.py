@@ -66,26 +66,53 @@ def import_game() -> None:
         sys.exit(str(exc))
 
 
-def build_room(room: str, needs_game: bool, clean: bool = False) -> bool:
-    print('building', room, '(clean-room)' if clean else '')
+def build_room(room: str, needs_game: bool) -> bool:
+    print('building', room)
     built = OUT / 'rooms' / room
-    extra = ['--clean'] if clean else []
-    run_blender('build_room.py', ROOMS / room / 'spec.json', built, *extra, blend=None if clean else (GAME_BLEND if needs_game else None))
+    run_blender('build_room.py', ROOMS / room / 'spec.json', built, blend=GAME_BLEND if needs_game else None)
     run_blender('bake_ink.py', GENERATED / room, blend=built / 'room.blend')
-    if clean:
-        spec = json.loads((ROOMS / room / 'spec.json').read_text(encoding='utf-8'))
-        report = json.loads((built / 'report.json').read_text(encoding='utf-8'))
-        problems = check.check_sizes(spec, report)
-        print('SIZES AND SOLIDS', 'ok' if not problems else 'FAILED')
-        for p in problems:
-            print('PROBLEM', p)
-        return not problems
     return check.main(room, approve=False) == 0
 
 
 def godot_box(low, high) -> list:
     """A box in house coordinates (x east, y north, z up) as Godot's low and high corners (x, z, -y)."""
     return [[low[0], low[2], -high[1]], [high[0], high[2], -low[1]]]
+
+
+def leaf_layout(spec: dict, ox: float, oy: float, oz: float) -> dict:
+    """Tree crowns, low obstacles and changes of grade in the playable yard."""
+    trees, edges, paths = [], [], []
+
+    def bounds(a, b, bottom=0, top=0):
+        return godot_box((ox + a[0], oy + a[1], oz + bottom), (ox + b[0], oy + b[1], oz + top))
+
+    for plant in spec.get('plantings', []):
+        x, y = plant['at']
+        w, d, h = plant['size']
+        if 'bark' in plant:
+            base = plant['bottom']
+            trees.append({'name': plant['name'], 'crown': bounds((x - w / 2, y - d / 2),
+                          (x + w / 2, y + d / 2), base, base + h)})
+            # Match the default tapered trunk in yard_meshes or the first custom branch.
+            radius = plant['branches'][0][0][1] if plant.get('branches') else .075 * w
+            edges.append(bounds((x - radius, y - radius), (x + radius, y + radius)))
+        else:
+            u, v = plant.get('to', (x, y))
+            edges.append(bounds((min(x, u) - w / 2, min(y, v) - d / 2),
+                                (max(x, u) + w / 2, max(y, v) + d / 2)))
+    for box in spec.get('boxes', []):
+        a, b = box['box']
+        if a[2] > .05 or b[2] <= 0:
+            continue
+        if 'slope' in box or (box.get('colour') == 'concrete' and b[2] > .1):
+            paths.append({'box': bounds(a, b, a[2], b[2]), 'up': box.get('slope', '')})
+        elif b[2] <= .04:
+            paths.append({'box': bounds(a, b, b[2], b[2]), 'up': ''})
+        else:
+            edges.append(bounds(a, b))
+    for stair in spec.get('stairs', []):
+        edges.append(bounds(*stair['box']))
+    return {'trees': trees, 'edges': edges, 'paths': paths}
 
 
 def house_layout(rooms: list[str]) -> dict:
@@ -124,6 +151,25 @@ def house_layout(rooms: list[str]) -> dict:
         layout['rooms'][room] = godot_box((ox, oy, oz), (x1, y1, top))
         if 'outdoors' in spec:   # a yard: you walk on the room's own floor, but an eye can be anywhere in its "view" box
             layout['yards'][room] = godot_box((ox, oy, oz), (x1, y1, oz))
+            if spec.get('plantings'):
+                layout.setdefault('leaf_yards', {})[room] = leaf_layout(spec, ox, oy, oz)
+            # Only flat paving catches the little rings. A sloping drive needs its own surface.
+            for slab in spec.get('boxes', []):
+                if slab.get('colour') not in ('concrete', 'street') or 'slope' in slab:
+                    continue
+                (ax, ay, _), (bx, by, z) = slab['box']
+                if z < 0.1:
+                    layout.setdefault('paving', []).append(godot_box((ox + ax, oy + ay, oz + z),
+                                                                    (ox + bx, oy + by, oz + z)))
+            # Share the builder's pitched roofs with the rain shadow and the gutters.
+            for roof in spec['outdoors'].get('roofs', []):
+                def roof_box(box):
+                    (x0, y0), (x2, y2) = box
+                    return godot_box((ox + x0, oy + y0, oz + roof['eave']),
+                                     (ox + x2, oy + y2, oz + roof['ridge']))
+                layout.setdefault('roofs', []).append({
+                    'room': room, 'name': roof['name'], 'box': roof_box(roof['box']),
+                    'cut': [roof_box(cut) for cut in roof.get('cut', [])]})
             (vx0, vy0), (vx1, vy1) = spec['outdoors'].get('view', [[0, 0], spec['size']])
             layout['rooms'][room] = godot_box((ox + vx0, oy + vy0, oz), (ox + vx1, oy + vy1, top))
             if spec['outdoors'].get('also'):
@@ -233,9 +279,9 @@ def import_into_godot() -> None:
         sys.exit('Godot import failed:\n' + log[-6000:])
 
 
-def main(rooms: list[str], clean: bool = False) -> int:
-    clean = clean or ('--clean' in rooms)
-    rooms = [r for r in rooms if r != '--clean']
+def main(rooms: list[str]) -> int:
+    if '--clean' in rooms:
+        sys.exit('The furnished house requires your PS3 copy. Run Build house.pyw or use "python tools/build.py gym" for the practice room.')
     house = json.loads((ROOT / 'house.json').read_text(encoding='utf-8'))
     rooms = rooms or house['rooms'] + [house['gym']['room']]
     if validate.main(rooms) != 0:
@@ -243,11 +289,11 @@ def main(rooms: list[str], clean: bool = False) -> int:
     needs_game = {}
     for room in rooms:
         spec = json.loads((ROOMS / room / 'spec.json').read_text(encoding='utf-8'))
-        needs_game[room] = (not clean) and (bool(spec.get('textures')) or any('game' in p['source'] for p in spec['props']))
+        needs_game[room] = bool(spec.get('textures')) or any('game' in p['source'] for p in spec['props'])
     if any(needs_game.values()):
         import_game()
     GENERATED.mkdir(parents=True, exist_ok=True)
-    failed = [room for room in rooms if not build_room(room, needs_game[room], clean=clean)]
+    failed = [room for room in rooms if not build_room(room, needs_game[room])]
     write_house_manifest(house)
     import_into_godot()
     print('built:', ', '.join(rooms), '| checks failed:', ', '.join(failed) if failed else 'none')

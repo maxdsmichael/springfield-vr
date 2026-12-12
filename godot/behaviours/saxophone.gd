@@ -1,11 +1,18 @@
 # Behaviour "saxophone": Lisa's saxophone, which plays when you blow it. The saxophone itself is a loose
 # thing from the spec (a grabbable prop drawn from shapes); this adds the playing.
 #
-# How it feels: pick it up and lift it to your mouth, mouthpiece first. Pull the trigger and it plays a
-# note from its bell, with a small buzz in the hand. Keep the trigger pulled and it goes on through a
-# short blues line, a note every half second; let go of the trigger, or take it from your mouth, and the
-# note stops. Each new pull starts the next note of the line, so you can play it in your own time. A
-# hand that holds it by the trigger alone plays it as soon as it is at the mouth.
+# How it feels: pick it up and lift it to your mouth, mouthpiece first. Pull the trigger and it plays from
+# its bell, with a small buzz in the hand. A hand that holds it by the trigger alone plays it as soon as it
+# is at the mouth.
+#
+# With your own episodes, it plays Lisa's solos from the show's opening (rooms/lisas-room/clips.json, cut
+# by `python tools/media.py clips`): each new blow plays the next solo, faded in on its first note. Let go
+# of the trigger, take it from your mouth, or reach the solo's end, and it fades away. Only one solo plays
+# at a time: a new blow hurries the last one out first.
+#
+# Without them (a fresh install, the desktop) it plays one recorded note as a short blues line, a note
+# every half second while the trigger is kept pulled; letting go stops the note, and each new pull starts
+# the next note of the line, so you can play it in your own time.
 #
 # The trigger is read by the Grabber (HandGrabber.pulling_trigger), never here. It does nothing while
 # nobody holds it: it only watches while it is in a hand.
@@ -19,17 +26,30 @@ const MOUTH := Vector3(0.0, -0.09, -0.07)   # your mouth, from the middle of you
 const AT_MOUTH := 0.13                     # metres: the mouthpiece this near your mouth is in it
 const NOTE_TIME := 0.5                     # seconds each note of the line lasts while you keep blowing
 const FADE := 0.08                         # seconds a stopped note takes to die away
-# The line, in semitones from the recorded note (sax_note, a C4): a little blues lick, up and back down.
+# The line, in semitones from the recorded note (sax_note, an alto sax's C4): a little blues lick, up and back down.
 const LINE := [0, 3, 5, 6, 7, 10, 7, 5, 6, 5, 3, 0, -2, 0]
+# The solos. Each clip starts a tenth of a second before its first note, so the fade in is done by then.
+const SOLO_LOUD := 0.5                     # the show's mix, the band and all, sits behind the sax (-6 dB)
+const SOLO_IN := 0.06                      # seconds to fade a solo in
+const SOLO_OUT := 0.4                      # ...and out, when you stop or it ends
+const SOLO_HURRY := 0.06                   # a solo still fading when you blow again goes this quickly
+const SILENT := 0.001                      # -60 dB: where fades start and end (0 would be minus infinity)
 
 var app: Node
 var prop: Node3D
 var sax: Carried
 var playing: AudioStreamPlayer3D           # the note sounding now, or null
 var notes_played := 0                      # how many notes since the room was built, for tests
+var solos: Array[AudioStream] = []         # Lisa's solos, from your own episodes; empty without them
+var solo: AudioStreamPlayer3D              # plays them, from the bell; made only when there are solos
+var solos_played := 0                      # for tests
 var _next := 0                             # the next note of the line
+var _next_solo := 0                        # the next solo
 var _held_for := 0.0                       # seconds the note sounding now has lasted
 var _blowing := false                      # it was being played last frame
+var _ending := true                        # the solo playing now is fading, or there is none
+var _fade: Tween
+var _reading: Array[Media.Ahead] = []      # the solos, read on worker threads while the house loads
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -42,6 +62,15 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		_blowing = false
 		set_process(false))
 	set_process(false)
+	var room: Node = get_meta("room") if has_meta("room") else null
+	var folder := Media.folder("clips/%s/sax" % (room.name if room else "lisas-room"))
+	if DirAccess.dir_exists_absolute(folder):
+		var files := Array(DirAccess.get_files_at(folder)).filter(func(f: String) -> bool:
+			return f.get_extension() == "ogg" and f.get_basename().is_valid_int())
+		files.sort_custom(func(a: String, b: String) -> bool: return int(a.get_basename()) < int(b.get_basename()))
+		for f: String in files:
+			_reading.append(Media.Ahead.new(folder + "/" + f))
+	Media.detail("SAX found %d solos in %s" % [_reading.size(), folder])
 
 
 # Where the mouthpiece is now, in the world.
@@ -63,6 +92,13 @@ func _process(dt: float) -> void:
 			_stop()
 		_blowing = false
 		return
+	if _has_solos():
+		if not _blowing:   # a new breath: the next solo
+			_solo(hand)
+		elif not _ending and solo.get_playback_position() >= solo.stream.get_length() - SOLO_OUT:
+			_solo_out(SOLO_OUT)   # its end, faded rather than cut
+		_blowing = true
+		return
 	_held_for += dt
 	if not _blowing or _held_for >= NOTE_TIME:   # a new breath, or the next note of the line
 		_blow(hand)
@@ -78,7 +114,7 @@ func _blow(hand: XRController3D) -> void:
 	Hands.buzz(hand, 0.12, 0.08)
 
 
-# The note dies away quickly rather than cutting off with a click.
+# The note dies away quickly rather than cutting off with a click; a solo fades out.
 func _stop() -> void:
 	if playing and is_instance_valid(playing):
 		var fading := playing
@@ -87,10 +123,69 @@ func _stop() -> void:
 		tween.tween_callback(fading.queue_free)
 	playing = null
 	_held_for = 0.0
+	if solo and not _ending:
+		_solo_out(SOLO_OUT)
+
+
+# The solos read while the house loaded are taken in, once (each reader long since done, so nothing waits).
+func _has_solos() -> bool:
+	if not _reading.is_empty():
+		for ahead in _reading:
+			var stream := ahead.take()
+			if stream:
+				solos.append(stream)
+		_reading.clear()
+	if solo == null and not solos.is_empty():
+		solo = AudioStreamPlayer3D.new()
+		solo.unit_size = Sounds.REACH
+		prop.add_child(solo)
+		solo.position = BELL
+	return not solos.is_empty()
+
+
+# The next solo, faded in. One still sounding is faded out quickly first, so two never play together.
+func _solo(hand: XRController3D) -> void:
+	_ending = true
+	var tween := _new_fade()
+	if solo.playing:
+		tween.tween_property(solo, "volume_linear", SILENT, SOLO_HURRY)
+	tween.tween_callback(_solo_begin)
+	tween.tween_property(solo, "volume_linear", SOLO_LOUD, SOLO_IN)
+	Hands.buzz(hand, 0.12, 0.08)
+
+
+func _solo_begin() -> void:
+	solo.stream = solos[_next_solo % solos.size()]
+	_next_solo = (_next_solo + 1) % solos.size()
+	solo.volume_linear = SILENT
+	solo.play()
+	solos_played += 1
+	_ending = false
+
+
+func _solo_out(time: float) -> void:
+	_ending = true
+	var tween := _new_fade()
+	tween.tween_property(solo, "volume_linear", SILENT, time)
+	tween.tween_callback(solo.stop)
+
+
+func _new_fade() -> Tween:
+	if _fade:
+		_fade.kill()   # from wherever the last fade had got to: no jump in level
+	_fade = create_tween()
+	return _fade
+
+
+func _exit_tree() -> void:
+	for ahead in _reading:   # every worker's task is waited for, even when the house goes
+		ahead.take()
+	_reading.clear()
 
 
 func tidy() -> void:
 	_stop()
 	_blowing = false
 	_next = 0
+	_next_solo = 0
 	set_process(false)

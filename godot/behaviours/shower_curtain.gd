@@ -41,12 +41,18 @@ func _rattle(cloth: Cloth) -> void:
 	Sounds.play("shower_curtain_rings", at, -3.0, randf_range(0.9, 1.12))
 
 
-# Whether this hand may take the curtain: not while a loose thing is within its reach. Only looked at
-# for a hand already near the curtain, so a hand anywhere else costs only that cheap test.
+# Whether this hand may take the curtain: not while it is within reach of both the curtain and a loose
+# thing. The Grabber asks this every frame a hand is right by the curtain (reaching into the tub), so it
+# is kept cheap as the Grabber keeps itself: the hand's reach points are worked out once, only awake
+# things are looked at (Holdable.awake), and the quick test (far_from) passes over those out of reach
+# before any is measured. The curtain is measured last, and only if a loose thing is in reach.
 func _no_loose_thing_in_reach(hand: XRController3D, cloth: Cloth) -> bool:
-	if Hands.reach(hand, cloth.distance) >= cloth.within:
-		return true
-	for thing: Holdable in get_tree().get_nodes_in_group(Holdable.GROUP):
-		if thing is Carried and thing.takeable(hand) and Hands.reach(hand, thing.distance) < thing.within:
-			return false
+	var points := Hands.reach_points(hand)
+	var middle: Vector3 = points[0]
+	var spread := 0.0   # every reach point is within this of `middle`
+	for p: Vector3 in points:
+		spread = maxf(spread, p.distance_to(middle))
+	for thing: Holdable in Holdable.awake():
+		if thing is Carried and not thing.far_from(middle, spread) and thing.takeable(hand) and thing.reach_from(points) < thing.within:
+			return cloth.reach_from(points) >= cloth.within
 	return true

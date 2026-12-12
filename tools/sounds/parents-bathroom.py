@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from make_sounds import RATE, after, click, replaced, write  # noqa: E402
+from make_sounds import RATE, after, click, replaced  # noqa: E402
 
 
 def _smooth(x: float) -> float:
@@ -111,8 +111,8 @@ replaced('duck_squeak_take2.wav', level(squeeze(0.25, 2450, duck, breath=0.25, h
 replaced('duck_squeak_take3.wav', level(squeeze(0.38, 1900, duck, breath=0.35, hold=0.65), 0.33))
 replaced('duck_release.wav', level(squeeze(0.16, 1350, duck, breath=0.8, hold=0.35), 0.28))
 # The duck dropped into the bath: a small plop.
-write('duck_plop.wav', after(click(0.06, 520, 45, 0.2, rng), [s * 0.4 for s in gurgle(0.25, rng)], 0.02))
+replaced('duck_plop.wav', after(click(0.06, 520, 45, 0.2, rng), [s * 0.4 for s in gurgle(0.25, rng)], 0.02))
 # A bath's drain lever turned over: a metal clunk.
 replaced('drain_lever.wav', after(click(0.05, 1300, 90, 0.4, rng), click(0.08, 420, 50, 0.25, rng), 0.03))
 # The bath's water going down the drain.
-write('drain_gurgle.wav', gurgle(2.5, rng))
+replaced('drain_gurgle.wav', gurgle(2.5, rng))

@@ -108,9 +108,15 @@ func build(from: Vector3, to: Vector3, swing: Array, solids: Node3D) -> void:
 	body.max_contacts_reported = 4
 	body.body_entered.connect(func(other: Node):
 		# Struck as fast as the door's face moves where it meets the thing: slowly by the hinge, fast at the
-		# free edge. A glass just behind a cupboard door is touched as the door starts to open, and stays whole.
+		# free edge. When mounted locked on a Carried prop (e.g. a swing-arm floor lamp swung in hand),
+		# forward the mount's velocity at the contact point.
 		var at: Vector3 = other.global_position if other is Node3D else _pivot
-		Holdable.strike(other, body, at, body.angular_velocity.cross(at - _pivot).length()))
+		var speed := body.angular_velocity.cross(at - _pivot).length()
+		var hitter: Node3D = body
+		if body.freeze and _mount != null:
+			hitter = _mount
+			speed = (_mount.linear_velocity + _mount.angular_velocity.cross(at - _mount.global_position)).length()
+		Holdable.strike(other, hitter, at, speed))
 
 	var follow := RemoteTransform3D.new()   # the part you see goes where the body goes
 	follow.update_scale = false
@@ -184,6 +190,38 @@ func _add_riders(mesh: MeshInstance3D) -> void:
 		body.add_child(shape)
 
 
+# A part that is a bent wire (a TV's antenna) is mostly air inside its box, so one box round it is an
+# invisible wall that hands bump into. Instead its shape is cut into short lengths along the wire, from
+# the hinge out to its tip, each wrapped tight round its piece of wire: hands and thrown things meet the
+# wire you see. Called once, as the room loads.
+func as_wire(step := 0.04) -> void:
+	var faces := (part as MeshInstance3D).mesh.get_faces()
+	var root := _rest.affine_inverse() * _pivot   # where the wire starts, in the part's own frame (the body's)
+	var tip := root
+	for p in faces:
+		if p.distance_squared_to(root) > tip.distance_squared_to(root):
+			tip = p
+	var along := tip - root
+	var count := maxi(1, ceili(along.length() / step))
+	var pieces: Array[PackedVector3Array] = []
+	pieces.resize(count)
+	for i in range(0, faces.size(), 3):   # a triangle goes whole into the length its middle is in, so the lengths meet
+		var middle := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
+		var k := clampi(int((middle - root).dot(along) / along.length_squared() * count), 0, count - 1)
+		pieces[k].append_array([faces[i], faces[i + 1], faces[i + 2]])
+	for child in body.get_children():
+		if child is CollisionShape3D:
+			child.free()
+	for piece in pieces:
+		if piece.size() < 4:
+			continue
+		var hull := ConvexPolygonShape3D.new()
+		hull.points = piece
+		var shape := CollisionShape3D.new()
+		shape.shape = hull
+		body.add_child(shape)
+
+
 # How far it is open, in radians.
 func angle() -> float:
 	var now := body.global_basis * _rest.basis.inverse() * _across
@@ -204,6 +242,8 @@ func set_angle(radians: float) -> void:
 
 
 func tidy() -> void:
+	if holder == null and not _open and absf(angle()) < 0.0005 and _balls.is_empty():
+		return
 	set_angle(0.0)
 
 
@@ -280,11 +320,6 @@ func _past_edge(p: Vector3) -> float:
 
 
 # The balls on the hands you see, other than the holding hand's.
-func _pushers() -> Array:
-	var holding: Node = Hands.collision_hand(holder) if holder else null
-	return get_tree().get_nodes_in_group(Hands.PUSHERS).filter(func(b: Node3D) -> bool: return b.get_parent() != holding)
-
-
 func _on_taken(c: XRController3D) -> void:
 	_latch(false)
 	closing_speed = 0.0
@@ -404,7 +439,10 @@ func _rest_now() -> void:
 func _push(a: float, dt: float) -> void:
 	var half := _box.size[_thin] * 0.5
 	var best := NAN       # the angular speed the most pressing ball asks for
-	for ball: Node3D in _pushers():
+	var holding: Node = Hands.collision_hand(holder) if holder else null   # the hand that holds it pushes nothing
+	for ball: Node3D in get_tree().get_nodes_in_group(Hands.PUSHERS):
+		if ball.get_parent() == holding:
+			continue
 		var p := ball.global_position
 		var was: Dictionary = _balls.get(ball, _ball(ball, 0.0, false, 0))
 		var jumped: bool = p.distance_to(was.was) > JUMP

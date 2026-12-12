@@ -17,6 +17,10 @@ else:
 
 # Output, Freesound ID, first and last seconds, peak dBFS, overlap at the loop seam.
 CUTS = [
+    # Lisa's saxophone (behaviours/saxophone.gd): totalaj's alto sax C4 at concert pitch, from 5 ms before its
+    # attack, at its recorded pitch. Her blues line plays it higher and lower, no note for longer than 0.6 s,
+    # so 1.5 s of it is plenty. As loud as the made note it replaced would put it above -1.5 dBFS: held there.
+    ('sax_note.ogg', 584382, .012, 1.512, -1.5, 0),
     ('knock_concrete_1.ogg', 369123, .084, .47, -11, 0),
     ('knock_concrete_2.ogg', 369080, .023, .42, -11, 0),
     ('toaster_ding.wav', 265022, 50.255, 52.86, -8, 0),
@@ -53,7 +57,72 @@ CUTS = [
     ('fluid_empty_2.ogg', 193819, 24.355, 24.785, -9, 0),
     ('fluid_empty_3.ogg', 193819, 36.935, 37.43, -9, 0),
     ('fluid_empty_4.ogg', 193819, 38.22, 38.68, -9, 0),
+] + [
+    # These replaced synthesized effects (AGENTS.md rule 9). Each starts 5 ms before its transient. Its
+    # peak gives the loudest 0.1 s of the made sound it replaced, so the game's balance holds, but never
+    # above -1.5 dBFS. A seventh number is a fade-out in seconds, for a cut from a longer sound.
+    # The front-door knocker: four full knocks of TRP's brass knocker, each the last of its group, so
+    # its ring dies away uninterrupted. All at one peak: the game sets how loud a knock is.
+    ('door_knocker_1.ogg', 570995, 1.193, 1.62, -2.5, 0),
+    ('door_knocker_2.ogg', 570995, 4.002, 4.42, -2.5, 0),
+    ('door_knocker_3.ogg', 570995, 8.558, 8.98, -2.5, 0),
+    ('door_knocker_4.ogg', 570995, 12.11, 12.53, -2.5, 0),
+    ('beanbag_plop_1.ogg', 340067, 1.095, 1.9, -3, 0, .2),
+    ('beanbag_plop_2.ogg', 340067, 14.809, 15.86, -1.5, 0, .2),
+    ('bop_hit_1.ogg', 532130, .026, .62, -1.5, 0),
+    ('bop_hit_2.ogg', 532140, 0, .75, -2, 0),
+    ('bop_hit_3.ogg', 656884, 31.756, 32.3, -1.5, 0),
+    ('reflex_hit_1.ogg', 816827, .87, 1.125, -7, 0),
+    ('reflex_hit_2.ogg', 816827, 1.62, 1.99, -5, 0),
+    ('duck_plop_1.ogg', 272392, .487, 1.05, -1.5, 0),
+    ('duck_plop_2.ogg', 240278, 1.048, 1.6, -2, 0),
+    # The spark alone, each at the made tick's peak: a click is judged by its peak.
+    ('stove_tick_1.ogg', 697229, 6.494, 6.56, -6, 0),
+    ('stove_tick_2.ogg', 697229, 7.416, 7.48, -6, 0),
+    ('stove_tick_3.ogg', 697229, .912, .975, -6, 0),
+    ('stove_ignite_1.ogg', 689189, 21.936, 22.6, -7, 0, .1),
+    ('stove_ignite_2.ogg', 689189, 37.933, 38.5, -8.5, 0, .1),
+    ('soap_slip_1.ogg', 583831, 1.134, 1.6, -1.5, 0),
+    ('soap_slip_2.ogg', 583831, 1.787, 2.05, -1.5, 0),
+    ('soap_slip_3.ogg', 583831, 2.281, 2.62, -1.5, 0),
+    ('slingshot_twang_1.ogg', 355041, 23.17, 23.6, -4, 0),
+    ('slingshot_twang_2.ogg', 355041, 12.261, 12.7, -1.5, 0),
+    ('slingshot_twang_3.ogg', 355041, 3.698, 4.2, -1.5, 0),
+    ('revolver_shot_1.ogg', 541818, 1.001, 1.9, -8.5, 0, .1),
+    ('revolver_shot_2.ogg', 541818, 1.943, 2.9, -8.5, 0, .1),
+    ('revolver_shot_3.ogg', 541818, 4.961, 5.95, -7.5, 0, .1),
+    ('paper_tear_1.ogg', 561500, .603, .8, -3, 0),
+    ('paper_tear_2.ogg', 404497, 4.477, 5.36, -1.5, 0),
+    ('toilet_flush.ogg', 400394, .15, 4, -1.5, 0, .4),
+    ('toilet_refill.ogg', 348807, 2, 5.6, -7, 0, .5),
+    ('drain_gurgle.ogg', 184304, 16.3, 19.3, -1.5, 0, .3),
+    # The washer and dryer play one six-second run (behaviours/laundry.gd), not a loop.
+    ('washer_run.ogg', 845412, 6, 12.4, -2.5, 0, .3),
+    ('dryer_run.ogg', 117423, 100, 106.4, -7, 0, .3),
+    ('bottle_fizz.ogg', 238564, .9, 2.4, -2.5, 0, .6),
+    ('hand_sizzle_1.ogg', 81205, .186, .9, -4, 0, .25),
+    ('hand_sizzle_2.ogg', 382313, 1.024, 1.36, -3.5, 0),
+    ('fireball_boom_1.ogg', 45809, .65, 1.4, -2, 0, .15),
+    ('fireball_boom_2.ogg', 457209, .826, 2.6, -7, 0, .3),
+    ('spray_mist_1.ogg', 536410, .034, .35, -5.5, 0),
+    ('spray_mist_2.ogg', 669919, 1.37, 1.9, -6, 0),
+    ('spray_mist_3.ogg', 669919, 2.484, 3.05, -3.5, 0),
+    ('car_horn.ogg', 118807, .229, 1.15, -5.5, 0, .1),
+    ('pacifier_squeak.ogg', 439520, .022, .58, -1.5, 0),
+    # Tuned notes, at their recorded pitch. The xylophone's written C5 sounds C6, as a xylophone's does.
+    ('xylophone_c5.ogg', 374700, 0, 1.88, -4, 0, .2),
+    ('note_music_box.ogg', 177951, .004, 2.3, -2, 0, .3),
 ]
+
+# Real squelches, squeaks and plops are far peakier than the made sounds they replaced. These are held
+# down by a limiter (prepare.save) by this many decibels, so they are about as loud. The soap is held
+# 8 dB, not the 12 it would need: more would flatten the squelch. Up close Godot caps every sound at
+# +3 dB, so there the file's own energy decides: held down 8 dB, the knocker has as much as a knuckle rap.
+SQUEEZE = {
+    'door_knocker_1.ogg': 8, 'door_knocker_2.ogg': 8, 'door_knocker_3.ogg': 8, 'door_knocker_4.ogg': 8,
+    'beanbag_plop_2.ogg': 5, 'duck_plop_1.ogg': 4, 'duck_plop_2.ogg': 5,
+    'pacifier_squeak.ogg': 7, 'soap_slip_1.ogg': 8, 'soap_slip_2.ogg': 8, 'soap_slip_3.ogg': 8,
+}
 
 
 # Filename, gain in dB relative to the first contact, and delay in seconds.
@@ -67,6 +136,32 @@ MIXES = {
                                            ('land_glass_1.ogg', -12, .161)]),
     'toilet_clack.wav': (-11, [('knock_plastic_2.ogg', 0, 0), ('knock_ceramic_3.ogg', -11, .011)]),
 }
+
+
+# The front hall's door chime: both notes from wjauch's recording of a real two-bar wall chime (610096),
+# each bar alone, at its own recorded pitch. Bar 1 (G5, 796 Hz) is struck at 0.087 s; bar 2 (E5, 646 Hz)
+# at 1.594 s, while bar 1 still rings, as it goes on doing to the end. Bar 1's ring is a nearly pure tone
+# by then, so:
+#   ding: bar 1's strike as recorded, then, crossfaded in before bar 2 is struck, the rest of bar 1's
+#         own ring picked out of the recording by two narrow band-passes at its pitch
+#   dong: bar 2's strike and ring, with bar 1's ring notched out the same way
+# Each stays under the 5 s that Sounds decodes ahead (lib/sounds.gd, QUICK_UP_TO).
+CHIME_ID = 610096
+CHIME_BAR_1 = 'bandpass=f=796:width_type=h:width=20,bandpass=f=796:width_type=h:width=20'
+CHIME_NOT_BAR_1 = 'bandreject=f=796:width_type=h:width=24,bandreject=f=796:width_type=h:width=24'
+CHIME = ['doorbell_ding.ogg', 'doorbell_dong.ogg']
+
+
+def door_chime(sources, output):
+    source = sources / f'{CHIME_ID}.mp3'
+    start, length, fade = .080, 4.9, (1.25, 1.45)   # seconds into the ding: the crossfade, before bar 2's strike at 1.514
+    strike = decoded(source, start, length, highpass_hz=250)   # below that is the room's rumble
+    ring = decoded(source, start, length, highpass_hz=250, more_filters=CHIME_BAR_1)
+    a, b = round(fade[0] * RATE), round(fade[1] * RATE)
+    ding = strike[:a] + array.array('f', (strike[i] + (ring[i] - strike[i]) * (i - a) / (b - a) for i in range(a, b))) + ring[b:]
+    save(output / CHIME[0], ding, -8, fade_out=.6)
+    dong = decoded(source, 1.587, 3.9, highpass_hz=250, more_filters=CHIME_NOT_BAR_1)
+    save(output / CHIME[1], dong, -8, fade_out=.6)
 
 
 def mix_contacts(output):
@@ -93,13 +188,15 @@ def main():
     args = parser.parse_args()
     args.output.mkdir(exist_ok=True, parents=True)
     only = set(args.only) if args.only else None
-    for name, sound_id, start, end, peak, overlap in CUTS:
+    for name, sound_id, start, end, peak, overlap, *fade in CUTS:
         if only is not None and sound_id not in only:
             continue
         # Eirikr's bell rings over the motor winding down. Keep the metal ring clear.
         highpass = 550 if name == 'microwave_ding.wav' else 28
         pcm = decoded(args.sources / f'{sound_id}.mp3', start, end - start, highpass_hz=highpass)
-        save(args.output / name, pcm, peak, overlap)
+        save(args.output / name, pcm, peak, overlap, *fade, squeeze=SQUEEZE.get(name, 0))
+    if only is None or CHIME_ID in only:
+        door_chime(args.sources, args.output)
     if only is None:
         mix_contacts(args.output)
 

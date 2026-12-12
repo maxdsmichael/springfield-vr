@@ -31,6 +31,25 @@ The look is the classic show, seasons 3 to 8: flat colours and even ink lines. E
 
 Provisional: picked by eye, not sampled from frames of the show.
 
+### Weather and night
+
+Keep the deep blue at night. A few stars have four short points. The others are small dots. Their brightness changes slowly. Give the sun eight short rays. Ink both edges of the crescent. A soft glow surrounds the moon. The sky colours below are the starting colours in `sky_cel.gdshader` before the time and weather mix.
+
+| Where | Colour | Note |
+|---|---|---|
+| Night | `#1C264D` to `#0A0F29` | Horizon to overhead |
+| Stars | `#FFF0C7` to `#CCE6FF` | Warm cream to cool white |
+| Moon | `#FFF5BD` | Glow in pale blue `#BFD6FF` |
+| Sun | `#FF8533` to `#FFE847` | Low sun to midday |
+| Overcast | `#BDCFDE` to `#4F638A` | Two banks with scalloped edges, darker in a storm |
+| Snow on grass | `#B3CFED` and `#EDF7FF` | Blue shade and a bright top |
+
+### Autumn leaves
+
+Keep the hedges green. Give each tree a different mix of gold `#FFCB49`, orange `#ED7233`, red `#D8462D` and brown `#97512C`. Match the fallen leaves to the tree above them.
+
+Mix pointed lobes with narrower blades. Give them a little curl, a dark brown ink edge, a stalk and a few fine veins. Keep the fold visible from either side as a leaf turns. Rain darkens the colour.
+
 ### Half bath
 
 | Where | Colour | Note |
@@ -121,8 +140,8 @@ Provisional too: picked to the show's look (teal tile, a pedestal sink), not sam
 | Where | Colour | Note |
 |---|---|---|
 | TV volume knob | `#3F8FD9` | blue, with an off-white mark `#F4F1E6` |
-| TV remote | `#3B3640` | dark plum plastic |
-| Remote buttons | `#E0402B`, `#F2D45C`, `#80C4C9` | power red, channel yellow, volume teal (the shower curtain's yellow, the tiles' teal) |
+| TV remote | `#3B3640` | dark plum plastic; its infrared window `#7A1E2A`, its words POWER, CH, VOL off-white `#F4F1E6` |
+| Remote buttons | `#E0402B`, `#F2D45C`, `#80C4C9` | power red, channel yellow, volume teal (the shower curtain's yellow, the tiles' teal); the marks on them ink, the power sign off-white |
 
 Picked, not sampled.
 
@@ -156,7 +175,7 @@ The default is "Medium" (silhouette 0.0035 per metre, edge lines 2 px). The sett
 ## Shading
 
 - Flat: no gradients, gloss or textures on walls and floors.
-- For now a weak sun gives each wall a slightly different shade, so corners read. Lighting per time of day is a later phase (see decisions).
+- A weak sun gives each wall a slightly different shade so corners read. The house palette follows the time of day. Overcast skies cool the light.
 
 ## Shapes and sizes
 

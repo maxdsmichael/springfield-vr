@@ -39,7 +39,8 @@ The closet door needs the space against the west wall. The console stands along 
 | mail, keys, aloe and two sneakers | plant 38.5 cm high | grabbable | original models |
 | valley landscape | 84 × 52 cm | grabbable | original model |
 | striped runner | 0.62 × 2.24 m | fixed, walked over | original model |
-| doorbell chime | 28 × 15 cm box with two brass tubes, at about 2 m | fixed | built from sizes (`models/wall_box.glb`, CC0, painted off-white, is the box) |
+| red umbrella | 94 cm tall, 1.16 m across the open ribs | grabbable | `models/umbrella.glb` (CC0) on a small wooden shelf beside the coats |
+| doorbell chime | 28 × 15 cm box at about 2 m, with two brass tubes hanging under it (22 and 28 cm long) and a steel plunger between their tops, in a dark coil | opens | built from sizes (`models/wall_box.glb`, CC0, painted off-white, is the box) |
 | banister, closet | | fixed / opens | house-shell branch |
 
 The eight original models come from `tools/blender/make_hall.py`.
@@ -49,9 +50,11 @@ The eight original models come from `tools/blender/make_hall.py`.
 - Turn the long hand to set the time throughout the house. The pendulum swings once across the case each second. The brass weights stay put.
 - Pull the drawer by its brass handle. The keys, mail, plant and shoes lift off separately. The keys are a prop. The front door still locks with the thumb-turn.
 - Take the valley picture down and let go near its place to hang it again.
+- **Umbrella** (`behaviours/umbrella.gd`). Grip the handle with either hand. Step clear of the wall and pull the trigger once to open it. Tilt the pole to move the dry spot. Pull again to fold it. Let go by its shelf to put it away. Tidy returns it folded.
 
 - **Front door** (shared doors part + `lib/interact/door_knocker.gd`). It is not locked at the start. On its outdoor upper arched panel hangs the Simpsons' brass spread-wing eagle door knocker: lift the brass ring up to 80 degrees and let go to rap the strike stud with a wood-and-brass knock and haptic thump. Take the door by either knob, the outside one from the porch, and swing it: it opens into the hall up to 100 degrees, which stops it short of the coats. Nearly shut, it latches with a click; swung hard, it creaks. Turn the thumb-turn above the knob a quarter and the shut door stays shut: the knob rattles. "Tidy the room" shuts and unlocks it.
-- **Doorbell** (`behaviours/doorbell.gd`). The push is outside, on the porch (see its sheet). Push the button with a fingertip: the chime box here rings "ding" as it goes in and "dong" as it comes back out, like a real two-note chime. Hold it in and you hear only the ding. A thing thrown at the button rings it; one thrown at the chime box doesn't. The sound comes from the chime box. The behaviour does nothing between presses.
+- **Doorbell chime** (`behaviours/door_chime.gd`). Two brass tubes hang under the box: tube 1, the short one on the west, is the high note; tube 2, the long one, the low note. Strike either with a fingertip, a knuckle or something in your hand, or throw a thing at it, and it rings its own note, louder the harder. It rings on and dies away; a fingertip laid on it while it rings stops it. A thing thrown at the box itself rings nothing.
+- **Doorbell** (`behaviours/doorbell.gd`). The push is outside, on the porch (see its sheet). It drives the chime's plunger, which you can watch: pushed in, the plunger shoots across and strikes tube 1, "ding"; let out, its spring throws it back into tube 2, "dong", like a real two-note chime. Hold it in and you hear only the ding. A thing thrown at the button rings it. The sound comes from the tubes, here in the hall, and reaches the porch through the door. Neither behaviour does anything between strikes.
 - **Jackets** (shared cloth, `"cloth": "rag"` with a `"rail"` and `"look": "coat"` or `"shirt"`). Each hooks its collar directly onto its wooden peg shaft behind the peg's round wooden end-cap, with sloped shoulders draping downward and back toward the wall below the rack board, and a coat or short-sleeved jacket drawn on its front: a collar, lapels, three buttons, sleeves and pockets. Take one anywhere and it comes off with the hand; let go, it drops to the floor. Hold its collar back against the peg and let go to hang it up again, or knocked hard it falls off. "Tidy the room" hangs them back.
 
 ## Easter eggs
@@ -75,5 +78,7 @@ None.
 
 ## Sounds
 
-- `doorbell_ding`: the chime's high note, E5, as the button goes in. Made by `tools/sounds/front-hall.py`.
-- `doorbell_dong`: the chime's low note, C5, as the button comes out. Made by `tools/sounds/front-hall.py`.
+- `umbrella_open` and `umbrella_close` play at the pole as the spring moves. The hand feels the latch click home.
+
+- `doorbell_ding`: tube 1's note, G5. One bar of a real two-bar door chime, struck (godot/sounds/CREDITS.md).
+- `doorbell_dong`: tube 2's note, E5, a little under four semitones lower. The same chime's other bar.

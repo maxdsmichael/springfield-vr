@@ -4,15 +4,23 @@
 #   settings.gd  what the settings panel changes, saved between launches
 #   menu.gd      the settings panel itself
 #   lib/doorways.gd  "Doors: all open" in the settings
+#   _set_lights      "Lights: all off" in the settings
 # Controls: left stick walks, right stick turns, the left menu button opens the settings panel (point
 # with the right hand, pull the trigger), hold Y for one second to go back to the start.
 extends Node3D
 
 const RESET_HOLD := 1.0          # seconds Y must be held, so a stray press doesn't send you back
 const HEIGHT_TRACK_SECONDS := 2.0 # seconds the open menu rides up or down with you after a height step
+# The eye pictures' size on a Quest, times the headset's own (1680 x 1760 on a Quest 3, so 2016 x 2112 an eye):
+# sharper ink lines and text, paid for with the GPU time the perf work freed. On the Quest 3 in a release build
+# 1.2 held 72 fps with no dropped frames, and 1.4 dropped frames (docs/decisions.md R10). Foveation and the
+# compositor's filter that go with it are project settings (project.godot, xr/openxr). PC VR keeps its runtime's
+# own size (_configure_quest_xr).
+const EYE_SCALE := 1.2
 
 var settings := Settings.new()
 var house := House.new()
+var weather := preload("res://lib/weather.gd").new()
 var player := Player.new()
 var grabber := HandGrabber.new()   # decides what each hand holds (docs/interactions.md)
 var doorways := Doorways.new()     # opens and shuts every door in a doorway, for the settings
@@ -26,6 +34,9 @@ var _height_track_left := 0.0
 var _slowest_frame := 0.0
 var _env: Environment
 var _xr_metrics: Object
+var _time_applied := ""   # the Time of day setting the house was last set to (_apply_settings),
+var _time_mode := ""      # and the house's mode and hour just after
+var _time_hour := 0.0
 
 # Behaviours read these, and `grabber`.
 var head: XRCamera3D:
@@ -40,7 +51,7 @@ func _ready() -> void:
 	if xr and xr.is_initialized():
 		get_viewport().use_xr = true
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # the headset paces frames
-		_configure_quest_xr()
+		_configure_quest_xr(xr)
 	else:
 		push_warning("OpenXR not initialised; running flat")
 	_lights()
@@ -53,11 +64,15 @@ func _ready() -> void:
 	PushButton.grabber = grabber
 	add_child(grabber)
 	house.build(self)
+	add_child(weather)
+	weather.setup(self)
 	doorways.you = player.body
 	add_child(doorways)
 	doorways.find(house)
 	if settings.value("doors") == "open":
 		doorways.set_all(true, true)
+	if settings.value("lights") == "off":
+		_set_lights(false)
 	var cmd_args := OS.get_cmdline_user_args()
 	var is_test_or_shot := ("--shot" in cmd_args) or ("--run-shot-script" in cmd_args) or (get_parent() != get_tree().root)
 	perf_hud.xr_metrics = _xr_metrics
@@ -67,6 +82,11 @@ func _ready() -> void:
 		_xr_metrics = perf_hud.xr_metrics
 	_build_menu()
 	_apply_settings()
+	_next_midnight()
+	# Show-off picket signs over the shoulder, for a video only (lib/picket_signs.gd). Made now, before the
+	# shader warm-up looks, or not at all: off, the file is never loaded.
+	if "--signs" in cmd_args or FileAccess.file_exists(Media.QUEST_DIR + "signs"):
+		add_child(load("res://lib/picket_signs.gd").new())
 	player.floor_found.connect(func(message: String):
 		panel.say(message)
 		_height_track_left = HEIGHT_TRACK_SECONDS
@@ -81,6 +101,8 @@ func _ready() -> void:
 	await get_tree().create_timer(1.0).timeout
 	_spawn()
 	_dev_shot()
+	if "--bench" in OS.get_cmdline_user_args() or FileAccess.file_exists(Media.QUEST_DIR + "bench"):
+		add_child(load("res://tests/bench.gd").new())   # the benchmark tour: tests/bench.gd
 
 
 # Looking at the app without a headset: a picture from any spot, then quit. Points are in house
@@ -134,6 +156,9 @@ func _dev_shot() -> void:
 		var sky := house.set_time_of_day(value.call("--time"))
 		if _env:
 			_env.background_color = sky
+	if "--weather" in args or "--season" in args:
+		weather.configure(value.call("--weather") if "--weather" in args else weather.mode,
+				value.call("--season") if "--season" in args else settings.season())
 	if "--taps" in args:
 		for b in house.behaviours:
 			if b.has_method("run"):
@@ -212,7 +237,7 @@ func _shot_sit(near: Vector3) -> void:
 
 func _spawn() -> void:
 	for hand: XRController3D in grabber.holding.keys():
-		var held: Holdable = grabber.holding[hand].thing
+		var held: Holdable = grabber.held(hand)
 		if is_instance_valid(held) and held.part.has_meta(ClimbMovement.ANCHOR):
 			grabber.release(hand)
 	player.spawn(house.spawn_at, house.spawn_yaw)
@@ -237,14 +262,21 @@ func _lights() -> void:
 	add_child(sun)
 
 
-# Quest 3 / Meta OpenXR hardware tuning: crisp compositor layer sharpening for 2 px cartoon ink lines,
-# REC709 colour gamut, and GPU frame-time telemetry for quest_measure.sh.
-func _configure_quest_xr() -> void:
+# Quest 3 / Meta OpenXR hardware tuning: the eye pictures' size (EYE_SCALE), crisp compositor layer sharpening
+# and quality filtering for 2 px cartoon ink lines, REC709 colour gamut, and GPU frame-time telemetry for
+# quest_measure.sh.
+func _configure_quest_xr(xr: XRInterface) -> void:
+	# OpenXR starts before any scene does, so the size is asked for after the fact. The headset takes it at the
+	# next frame it draws (a bigger picture than its swapchain makes a new one), as the benchmark's levels do.
+	# Only on a Quest (Android), where it was measured. On PC VR the runtime already picks the size, and SteamVR
+	# may have scaled it up for the GPU it found: 1.2 on top of that is 44% more pixels nobody has measured.
+	if xr is OpenXRInterface and OS.get_name() == "Android":
+		(xr as OpenXRInterface).render_target_size_multiplier = EYE_SCALE
 	if Engine.has_singleton("OpenXRFbCompositionLayerSettingsExtension"):
 		var layer_ext: Object = Engine.get_singleton("OpenXRFbCompositionLayerSettingsExtension")
 		if layer_ext and layer_ext.call("is_enabled"):
 			layer_ext.call("set_projection_layer_sharpening_mode", 2)      # SHARPENING_MODE_QUALITY
-			layer_ext.call("set_projection_layer_supersampling_mode", 1)   # SUPERSAMPLING_MODE_NORMAL
+			layer_ext.call("set_projection_layer_supersampling_mode", 2)   # SUPERSAMPLING_MODE_QUALITY, as project.godot
 	if Media.diagnostics and Engine.has_singleton("OpenXRVendorPerformanceMetrics"):
 		var pm: Object = Engine.get_singleton("OpenXRVendorPerformanceMetrics")
 		if pm and pm.call("is_enabled"):
@@ -252,12 +284,36 @@ func _configure_quest_xr() -> void:
 			_xr_metrics = pm
 
 
+func _next_midnight() -> void:
+	house.set_moon_date(Time.get_date_dict_from_system())
+	var local := Time.get_time_dict_from_system()
+	var seconds: int = 86401 - 3600 * local.hour - 60 * local.minute - local.second
+	var midnight := get_tree().create_timer(seconds)
+	midnight.timeout.connect(func():
+		if settings.value("season") == "auto" and settings.season() != weather.season:
+			_apply_settings()
+		_next_midnight())
+
+
 func _apply_settings() -> void:
 	var ink: Array = settings.value("ink")
 	house.show_ink(ink[0], ink[1])
-	var sky := house.set_time_of_day(String(settings.value("time")))
+	# Setting the time of day repaints every room in the house, and this runs on every click on the panel
+	# and every floor found: only when the setting changed, or the house's time was set some other way.
+	var time := String(settings.value("time"))
+	var sky: Color
+	if time != _time_applied or house.time_of_day != _time_mode or (not house.time_of_day in ["local", "cycle"] and house.solar_hour != _time_hour):
+		sky = house.set_time_of_day(time)
+		_time_applied = time
+		_time_mode = house.time_of_day
+		_time_hour = house.solar_hour
+	else:
+		sky = house._palette_for_hour(house.solar_hour).sky   # what set_time_of_day would give
 	if _env:
 		_env.background_color = sky
+	if settings.value("weather") == "snow" and settings.season() != "winter":
+		settings.reset("weather")
+	weather.configure(settings.value("weather"), settings.season())
 	grabber.set_grip_mode(String(settings.value("holding")))
 	player.apply(settings, ink[0])
 	if perf_hud != null:
@@ -292,19 +348,47 @@ func _build_menu() -> void:
 		if key == "doors":   # only when this one changes: other settings leave the doors where they are
 			doorways.set_all(settings.value("doors") == "open")
 			panel.say("Opening every door in the house. Locked ones are unlocked." if settings.value("doors") == "open" else "Shutting every door in the house.")
+		if key == "lights":   # the same: only when this one changes
+			_set_lights(settings.value("lights") == "on")
+			panel.say("Every light in the house is on." if settings.value("lights") == "on" else "Every light in the house is off.")
+		if key == "weather" and settings.value("weather") == "storm":
+			panel.say("Storm brings flashes of lightning and thunder.")
+		if key == "season" and settings.value("season") == "auto":
+			panel.say("Auto follows the calendar. It's " + settings.season() + " here.")
+		elif key == "season" and settings.season() == "winter":
+			panel.say("Winter adds Snow to the Weather choices.")
 		_apply_settings())
 	panel.back_to_start.connect(_spawn)
 	panel.find_floor.connect(player.start_finding_floor)
-	panel.tidy.connect(func():
-		grabber.release_all()
-		house.tidy()
-		if settings.value("doors") == "open":   # tidying shuts the doors; the setting says open
-			doorways.set_all(true, true))
+	panel.tidy.connect(tidy)
 	menu.pointer_event.connect(func(event: XRToolsPointerEvent):
 		if event.event_type == XRToolsPointerEvent.Type.EXITED:
 			panel.pointer_left())
 	panel.closed.connect(_show_menu.bind(false))
 	_show_menu(false)
+
+
+# "Tidy the house" on the settings panel: everything let go and put back, then the doors and lights as the
+# settings say. The benchmark tour tidies with this too between its detail levels (tests/bench.gd), so each
+# level runs in the house a player would have, not one with every light on.
+func tidy() -> void:
+	grabber.release_all()
+	house.tidy()
+	weather.leaves.tidy()   # the first scatter and full branches again; does nothing in the gym, which has no leaves
+	if settings.value("doors") == "open":   # tidying shuts the doors; the setting says open
+		doorways.set_all(true, true)
+	if settings.value("lights") == "off":   # tidying lights the rooms; the setting says off
+		_set_lights(false)
+
+
+# Every light you can switch, off or on: wall switches, the dimmer, ceiling lamps, the chandelier and the
+# lamps by beds and chairs. Each goes through its own behaviour (set_lights), so levers, knobs and bulbs
+# look as a hand would have left them, and a resting room (RoomView) is already right when it wakes.
+# Not the TV, the stove, the range hood's lamp, the fridge, fire or candles: those aren't room lights.
+func _set_lights(on: bool) -> void:
+	for b in house.behaviours:
+		if b.has_method("set_lights"):
+			b.set_lights(on)
 
 
 func _show_menu(on: bool) -> void:

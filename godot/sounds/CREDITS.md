@@ -110,7 +110,7 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 
 ## The rubber duck
 
-The duck's fifteen squeezes, `duck_squeak.ogg` and `duck_squeak_take2.ogg` to `duck_squeak_take15.ogg`, are cut from [ruber duck big 1](https://freesound.org/people/ermfilm/sounds/130014/) by ermfilm on Freesound, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [tools/duck_takes.py](../../tools/duck_takes.py) cut them from Freesound's high-quality preview of it (Ogg, 48 kHz mono): each squeeze from 15 ms before it starts to its end, faded out over its last 40 ms, set to a peak of -9 dBFS, and saved as Ogg Vorbis. The recording itself is not in the repo.
+The duck's fifteen squeezes, `duck_squeak.ogg` and `duck_squeak_take2.ogg` to `duck_squeak_take15.ogg` (`duck_squeak*.ogg`), are cut from [ruber duck big 1](https://freesound.org/people/ermfilm/sounds/130014/) by ermfilm on Freesound, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [tools/duck_takes.py](../../tools/duck_takes.py) cut them from Freesound's high-quality preview of it (Ogg, 48 kHz mono): each squeeze from 15 ms before it starts to its end, faded out over its last 40 ms, set to a peak of -9 dBFS, and saved as Ogg Vorbis. The recording itself is not in the repo.
 
 ## Headset review recordings
 
@@ -125,6 +125,8 @@ These sources are [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The
 | `garage_door_hum.wav` | [MrM_GarageDoorOpen](https://freesound.org/people/mrmccormack/sounds/116604/) by mrmccormack |
 | `bottle_pop_1.ogg` | [Beer bottle - Pop and cling](https://freesound.org/people/ldezem/sounds/386169/) by ldezem |
 | `break_glass_1.ogg`, `break_glass_2.ogg`, `break_glass_3.ogg` | [Glass Bottle Breaking](https://freesound.org/people/IENBA/sounds/607910/) by the IENBA Animation and Video Games class of 2021 |
+| `land_sheet_metal_1.ogg`, `land_sheet_metal_2.ogg`, `land_sheet_metal_3.ogg` | [071616 Metal lid drops](https://freesound.org/people/thaighaudio/sounds/350809/) by thaighaudio: three single drops, each with its ring |
+| `land_sheet_metal_4.ogg` | [Dropping sheet metal](https://freesound.org/people/SamsterBirdies/sounds/587442/) by SamsterBirdies: the louder of its two drops |
 | `picture_knock_1.ogg`, `picture_knock_2.ogg`, `picture_knock_3.ogg`, `land_glass_1.ogg`, `land_glass_2.ogg`, `land_glass_3.ogg`, `record_lid_down.ogg`, `needle_drop.ogg` | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds). The lid and stylus use quiet recorded stand-ins. |
 
 ## Household recordings
@@ -133,6 +135,7 @@ These edits use Freesound's high-quality previews. Each cue is trimmed, mixed to
 
 | Files | Recording and creator | License |
 |---|---|---|
+| `sax_note.ogg` | [Alto Sax C4](https://freesound.org/people/totalaj/sounds/584382/) by totalaj: an alto saxophone's C4 at concert pitch, kept at its recorded pitch. Lisa's saxophone plays its blues line from it | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `toaster_ding.wav` | [Toaster oven timer and ding.wav](https://freesound.org/people/sethlind/sounds/265022/) by sethlind | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `microwave_ding.wav` | [microwave.wav](https://freesound.org/people/Eirikr/sounds/185883/) by Eirikr | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `microwave_key.wav`, `microwave_hum.wav` | [Microwave oven (Open / Close + Operating sounds)](https://freesound.org/people/Breviceps/sounds/457029/) by Breviceps | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -148,9 +151,52 @@ These edits use Freesound's high-quality previews. Each cue is trimmed, mixed to
 | `knock_ceramic_1.ogg`, `knock_ceramic_2.ogg`, `knock_ceramic_3.ogg` | [Tapping of nails on ceramic cup](https://freesound.org/people/Penny_1527/sounds/849319/) by Penny_1527 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `knock_plastic_1.ogg`, `knock_plastic_2.ogg` | [PLASTIC_TAPPING_44100](https://freesound.org/people/stevielematt/sounds/707823/) by stevielematt | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `knock_plastic_3.ogg` | [Plastic Container Tap](https://freesound.org/people/Foxfire-/sounds/844254/) by Foxfire- | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `doorbell_ding.ogg`, `doorbell_dong.ogg` | [Door_chime.wav](https://freesound.org/people/wjauch/sounds/610096/) by wjauch: a real two-bar wall chime from about 1995. One bar each, at its recorded pitch (G5, then E5). Bar 1 rings on under bar 2's strike, so the ding's ring after that is bar 1's own tone picked out of the recording, and the dong has bar 1's tone notched out (`door_chime` in the edit list) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `fluid_ignite.ogg` | [lighterfluid02.wav](https://freesound.org/people/edwin_p_manchester/sounds/2016/) by edwin_p_manchester | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `fluid_squirt_1.ogg`, `fluid_squirt_2.ogg`, `fluid_squirt_3.ogg`, `fluid_squirt_loop.wav`, `fluid_glug_1.ogg`, `fluid_glug_2.ogg` | [Water Squirt Single Long.mp3](https://freesound.org/people/belanhud/sounds/537919/) by belanhud | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `fluid_empty_1.ogg`, `fluid_empty_2.ogg`, `fluid_empty_3.ogg`, `fluid_empty_4.ogg` | [Squeezy Sniffy Bottle](https://freesound.org/people/jhumbucker/sounds/193819/) by jhumbucker | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+
+## Recordings that replaced made sounds
+
+These replaced effects that used to be synthesized (AGENTS.md rule 9). They are edited like the household recordings above, from Freesound's high-quality previews, by the same [edit list](../../tools/sounds/recordings/house_foley.py). Each cut starts on its transient and has the loudness of the sound it replaced. Notes:
+
+- The knocker is a brass knocker on a wooden front door, so the door's body is in the recording.
+- Nobody has recorded an inflatable bop bag or a spring-pole reflex ball. The bop bag uses a punched inflatable mattress, a slapped wet plastic sheet and a struck beach ball. The reflex ball uses a punched speed bag.
+- The xylophone is an orchestral xylophone's written C5, which sounds C6, as a xylophone's does. The music box note sounds C6, whatever its file name says. Both play at their recorded pitch.
+
+| Files | Recording and creator | License |
+|---|---|---|
+| `door_knocker_1.ogg`, `door_knocker_2.ogg`, `door_knocker_3.ogg`, `door_knocker_4.ogg` | [180604 Door knocks, brass knocker, foley.flac](https://freesound.org/people/TRP/sounds/570995/) by TRP | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `beanbag_plop_1.ogg`, `beanbag_plop_2.ogg` | [Sitting Down in a BeanBag Chair](https://freesound.org/people/IESP/sounds/340067/) by IESP | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| `bop_hit_1.ogg` | [air_mattress_bump.wav](https://freesound.org/people/j1987/sounds/532130/) by j1987 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `bop_hit_2.ogg` | [wet_plastic_slap.wav](https://freesound.org/people/j1987/sounds/532140/) by j1987 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `bop_hit_3.ogg` | [Beach Ball.wav](https://freesound.org/people/190204/sounds/656884/) by 190204 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `reflex_hit_1.ogg`, `reflex_hit_2.ogg` | [punches on a speed bag 2 edit](https://freesound.org/people/Luisa_Sanchez/sounds/816827/) by Luisa_Sanchez | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `duck_plop_1.ogg` | [Object Drops In Water.wav](https://freesound.org/people/danhelbling/sounds/272392/) by danhelbling | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `duck_plop_2.ogg` | [small plop.wav](https://freesound.org/people/kgatto/sounds/240278/) by kgatto | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `stove_tick_1.ogg`, `stove_tick_2.ogg`, `stove_tick_3.ogg` | [Gas Cooker Igniting](https://freesound.org/people/iainmccurdy/sounds/697229/) by iainmccurdy | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `stove_ignite_1.ogg`, `stove_ignite_2.ogg` | [Flame of gas stove](https://freesound.org/people/AppleCorey/sounds/689189/) by AppleCorey | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `soap_slip_1.ogg`, `soap_slip_2.ogg`, `soap_slip_3.ogg` | [Squelching Noises](https://freesound.org/people/septalium1/sounds/583831/) by septalium1 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `slingshot_twang_1.ogg`, `slingshot_twang_2.ogg`, `slingshot_twang_3.ogg` | [Plucking an Elastic Band](https://freesound.org/people/dsebeste/sounds/355041/) by dsebeste | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `revolver_shot_1.ogg`, `revolver_shot_2.ogg`, `revolver_shot_3.ogg` | [Weapon_Revolver_Shots_Stereo.wav](https://freesound.org/people/Nox_Sound/sounds/541818/) by Nox_Sound | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `paper_tear_1.ogg` | [tear off perforated toilet paper sound effect](https://freesound.org/people/Garuda1982/sounds/561500/) by Garuda1982 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `paper_tear_2.ogg` | [Toilet Paper Ripping - Sound Pack](https://freesound.org/people/haratman/sounds/404497/) by haratman | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `toilet_flush.ogg` | [sfx: toilet flush and refill](https://freesound.org/people/chromakei/sounds/400394/) by chromakei | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `toilet_refill.ogg` | [Toilet Tank Fill.wav](https://freesound.org/people/Fuzzy_Pause/sounds/348807/) by Fuzzy_Pause | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `drain_gurgle.ogg` | [Emptying the Bath Gurgle](https://freesound.org/people/swiftoid/sounds/184304/) by swiftoid | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `washer_run.ogg` | [Maytag Dependable Care washing machine (pitman) Agitation (Lid Open)](https://freesound.org/people/sniffinfersounds/sounds/845412/) by sniffinfersounds | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `dryer_run.ogg` | [dryer_running.wav](https://freesound.org/people/joedeshon/sounds/117423/) by joedeshon | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `bottle_fizz.ogg` | [fizzing](https://freesound.org/people/odilonmarcenaro/sounds/238564/) by odilonmarcenaro | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `hand_sizzle_1.ogg` | [FryPanSizlzLongRelease.aif](https://freesound.org/people/Mirors_/sounds/81205/) by Mirors_ | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| `hand_sizzle_2.ogg` | [Sizzle / Acid Burn](https://freesound.org/people/bottles/sounds/382313/) by bottles | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `fireball_boom_1.ogg` | [gas_fire_catch.wav](https://freesound.org/people/themfish/sounds/45809/) by themfish | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `fireball_boom_2.ogg` | [Fire-Bottle_AUDIO.mp3](https://freesound.org/people/RedVulpus/sounds/457209/) by RedVulpus | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `spray_mist_1.ogg` | [Windowcleaner Spray 02](https://freesound.org/people/Rudmer_Rotteveel/sounds/536410/) by Rudmer_Rotteveel | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `spray_mist_2.ogg`, `spray_mist_3.ogg` | [Spray Bottle Variations](https://freesound.org/people/el_boss/sounds/669919/) by el_boss | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `car_horn.ogg` | [17_1985_Ford_Mustang_Horn.wav](https://freesound.org/people/lmbubec/sounds/118807/) by lmbubec | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `pacifier_squeak.ogg` | [Green Toy Pig, Squeaking, A.wav](https://freesound.org/people/InspectorJ/sounds/439520/) by InspectorJ (www.jshaw.co.uk) of Freesound.org | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `xylophone_c5.ogg` | [Xylophone - C5 (Xylo_Medium_C5_ff_01_far.wav)](https://freesound.org/people/sgossner/sounds/374700/) by sgossner | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `note_music_box.ogg` | [C2.aif](https://freesound.org/people/UbikPhonik/sounds/177951/) by UbikPhonik | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 The same [edit script](../../tools/sounds/recordings/house_foley.py) mixes the following credited CC0 recordings. It retains their recorded pitches.
 
@@ -160,6 +206,52 @@ The same [edit script](../../tools/sounds/recordings/house_foley.py) mixes the f
 | `mirror_cabinet_shut.wav` | Kenney wood door and latch followed by a quieter Kenney glass tap |
 | `chandelier_jingle.wav`, `chandelier_jingle_take2.wav` | Three Kenney light glass contacts in two different sequences |
 | `toilet_clack.wav` | stevielematt's plastic tap followed by a quieter ceramic tap by Penny_1527 |
+
+## Weather and the neighbourhood
+
+These are edits of real recordings from Freesound. The [editing script](../../tools/sounds/recordings/weather.py) lists the cuts, filters and gain. We used the high-quality Ogg previews at the original pitch. We trimmed the recordings, filtered rumble, adjusted levels and limited peaks. Long recordings have an equal-power crossfade at the join. Short sounds have faded ends. Sounds tied to a spot are mixed to mono so the game can place them.
+
+The [leaf edits](../../tools/sounds/recordings/leaves.py) use six different moments in two recordings. Each is trimmed to one movement, mixed to mono, filtered and faded at both ends.
+
+| File | Freesound recording | Creator | Licence |
+|---|---|---|---|
+| `rain_open.ogg` | [rain medium on group with leaves soft splatty campground lowcut.flac](https://freesound.org/people/kyles/sounds/451153/) | kyles | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `rain_storm.ogg` | [Ambience, Rain, Heavy, B.wav](https://freesound.org/people/InspectorJ/sounds/321172/) | [InspectorJ](https://www.jshaw.co.uk/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `rain_leaves.ogg` | [Rain close up on leaves](https://freesound.org/people/gyzhor/sounds/874301/) | gyzhor | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `rain_wood.ogg` | [(2023-07-26 05.41) Pölzau, 18th century farmer house in Styra - Rain partly falling on the wooden roof (Olympus LS-14)](https://freesound.org/people/Yulathh/sounds/767876/) | Yulathh | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `rain_glass.ogg` | [Rain_Hitting_Window_3](https://freesound.org/people/SignatureSoundsOrg/sounds/869845/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `rain_nylon.ogg` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `nylon_tap_1.wav` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `nylon_tap_2.wav` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `nylon_tap_3.wav` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `nylon_tap_4.wav` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `nylon_tap_5.wav` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `nylon_tap_6.wav` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `nylon_tap_7.wav` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `nylon_tap_8.wav` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `rain_gutter.ogg` | [Rain Gutter Close](https://freesound.org/people/DaniloSFX/sounds/672718/) | DaniloSFX | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `leaf_rustle_1.ogg` | [Rustling of dry leaves](https://freesound.org/people/SpinOpel/sounds/771130/) | SpinOpel | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `leaf_rustle_2.ogg` | [crush dry leaves sound effect](https://freesound.org/people/Garuda1982/sounds/528853/) | Garuda1982 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `leaf_rustle_3.ogg` | [Rustling of dry leaves](https://freesound.org/people/SpinOpel/sounds/771130/) | SpinOpel | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `leaf_rustle_4.ogg` | [crush dry leaves sound effect](https://freesound.org/people/Garuda1982/sounds/528853/) | Garuda1982 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `leaf_rustle_5.ogg` | [Rustling of dry leaves](https://freesound.org/people/SpinOpel/sounds/771130/) | SpinOpel | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `leaf_rustle_6.ogg` | [crush dry leaves sound effect](https://freesound.org/people/Garuda1982/sounds/528853/) | Garuda1982 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `wind_leaves.ogg` | [wind trees 130910_11.wav](https://freesound.org/people/klankbeeld/sounds/207244/) | [klankbeeld](https://freesound.org/people/klankbeeld/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `wind_winter.ogg` | [swirling winter wind gusty grains sand.flac](https://freesound.org/people/kyles/sounds/454213/) | kyles | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `suburb_day.ogg` | [AMB_Ext_Residential_Day_Stereo_003.wav](https://freesound.org/people/conleec/sounds/149934/) | conleec | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `crickets.ogg` | [Crickets At Night - Clean sound](https://freesound.org/people/Defelozedd94/sounds/522298/) | Defelozedd94 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `rain_drip_1.ogg` | [Water Dripping on Wood (off mic)](https://freesound.org/people/Elements-Library/sounds/683783/) | Elements-Library | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `rain_drip_2.ogg` | [Water Dripping on Wood (off mic)](https://freesound.org/people/Elements-Library/sounds/683783/) | Elements-Library | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `rain_drip_3.ogg` | [Water Dripping on Wood (off mic)](https://freesound.org/people/Elements-Library/sounds/683783/) | Elements-Library | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `umbrella_open.ogg` | [umbrella open 1](https://freesound.org/people/funkysandwich/sounds/870210/) | funkysandwich | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `umbrella_close.ogg` | [Umbrella Closing Using a Button](https://freesound.org/people/OpenWindow_2023_Group_14/sounds/708341/) | Liora Caplan, OpenWindow_2023_Group_14 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `thunder_near_1.ogg` | [Thunder, Very Close, No Rain, C.wav](https://freesound.org/people/InspectorJ/sounds/321654/) | [InspectorJ](https://www.jshaw.co.uk/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `thunder_near_2.ogg` | [peal of thunder close](https://freesound.org/people/bastipictures/sounds/243778/) | bastipictures | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `thunder_far_1.ogg` | [Distant Thunder Clap_Gentle.wav](https://freesound.org/people/mikala_oidua/sounds/347562/) | mikala_oidua | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `thunder_far_2.ogg` | [Distant Thunder 4](https://freesound.org/people/Fission9/sounds/581125/) | Fission9 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `birds_1.ogg` | [cardinal.wav](https://freesound.org/people/misternormmedia/sounds/572420/) | misternormmedia | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `birds_2.ogg` | [Northern Cardinal Closeup](https://freesound.org/people/itinerantmonk108/sounds/737543/) | itinerantmonk108 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `birds_3.ogg` | [Colorado Bend State Park close cardinal and vireo at 0629 stereo](https://freesound.org/people/southbysowhat/sounds/862816/) | southbysowhat | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
 ## Salamander Grand Piano (ScoreMux)
 
@@ -181,6 +273,20 @@ How it got here:
    - sets them all, by one amount, so middle C is about as loud as the landing sounds (the loudest note peak stays under -1 dBFS);
    - saves it as Ogg Vorbis, mono, 48 kHz.
 
-The remaining synthesized cues listed in the index are made from scratch by [tools/make_sounds.py](../../tools/make_sounds.py) or a room's script in [tools/sounds/](../../tools/sounds/README.md). Which ones, and why they are still made, is in [README.md](README.md).
+## Still made, waiting for recordings
+
+`doorbell_ding.wav`, `doorbell_dong.wav` (the doorbell's chime) and `sax_note.wav` (Lisa's saxophone) are still synthesized by [front-hall.py](../../tools/sounds/front-hall.py) and [lisas-room.py](../../tools/sounds/lisas-room.py), under the repo's MIT licence. Each is being replaced by a recording in its own piece of work. Until then the rule's check (`tools/test_tools.py`) fails on them.
+
+## Electronic tones, made from scratch
+
+Every other sound here is a recording (AGENTS.md rule 9). These few are made by [tools/make_sounds.py](../../tools/make_sounds.py) or a room's script in [tools/sounds/](../../tools/sounds/README.md), because the real things are electronic tones or noise. They are ours, under the repo's MIT licence. `tools/test_tools.py` keeps this list closed.
+
+| Files | What the real thing is |
+|---|---|
+| `dial_tone.wav` | The phone's dial tone: two exact tones, 350 and 440 Hz |
+| `key_*.wav` | The phone's touch-tone keys: two exact tones per key |
+| `tv_static.wav` | Snow on the television: filtered noise |
+| `alarm_clock_buzz.wav` | The clock radio's electronic alarm beep |
+| `laundry_done.wav` | The washer's and dryer's electric buzzer |
 
 The concrete takes are by newagesoup under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Both are mono excerpts with trimmed tails and adjusted gain. `knock_concrete_1.ogg` uses [knuckles on concrete](https://freesound.org/people/newagesoup/sounds/369123/). `knock_concrete_2.ogg` uses [a fist on concrete](https://freesound.org/people/newagesoup/sounds/369080/).

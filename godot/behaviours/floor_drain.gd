@@ -3,16 +3,10 @@
 # Registers in `Water.DRAINS` so cellular `WaterSheet` floor runoff (including muddy car-wash water
 # streaming off Marge's station wagon) slopes gently toward this grate, swirls across the slots, and
 # drains away down the sump pipe. Sleeps completely while dry.
-extends Node3D
+extends WaterDrain
 
 var app: Node
 var prop: Node3D
-var capture_radius := 0.24       # grate mouth + bevel apron radius where water actively swirls into the sump
-var slope_radius := 6.8          # full garage slab drainage basin sloping gently toward the grate
-var drained_litres := 0.0
-var mud_drained := 0.0
-var draining_rate := 0.0
-var last_liquid_colour := Water.COLOUR
 
 var _sump_film: MeshInstance3D
 var _film_mat: StandardMaterial3D
@@ -23,6 +17,11 @@ var _idle_cool := 0.0
 func setup(the_prop: Node3D, main: Node) -> void:
 	app = main
 	prop = the_prop
+	var room_node: Node = get_meta("room") if has_meta("room") else the_prop.get_parent()
+	drain_id = StringName((String(room_node.name) + "/" if room_node != null else "") + String(the_prop.name))
+	drain_kind = &"floor_grate"
+	capture_radius = 0.24
+	slope_radius = 6.8
 	add_to_group(Water.DRAINS)
 
 	_apply_poured_concrete_floor()
@@ -78,20 +77,16 @@ func _apply_poured_concrete_floor() -> void:
 		app.house._refresh_room_light(room)
 
 
-func accept_runoff(litres: float, colour: Color, dt: float) -> void:
-	if litres <= 0.0:
-		return
-	drained_litres += litres
-	# Track muddy brown dirt content mixed into the runoff (clean Water.COLOUR has b > r; mud has r > b):
-	var mud_factor := clampf((colour.r - colour.b * 0.52) * 2.2, 0.0, 1.0)
-	mud_drained += litres * mud_factor
-	last_liquid_colour = last_liquid_colour.lerp(colour, 0.35)
-	draining_rate = litres / maxf(dt, 0.01)
+func accept_runoff(litres: float, colour: Color, dt: float) -> float:
+	var taken := super.accept_runoff(litres, colour, dt)
+	if taken <= 0.0:
+		return 0.0
 	if _sump_film != null:
 		_sump_film.visible = true
 		_film_mat.albedo_color = last_liquid_colour.darkened(0.28)
 	_idle_cool = 0.45
 	set_physics_process(true)
+	return taken
 
 
 func _physics_process(dt: float) -> void:

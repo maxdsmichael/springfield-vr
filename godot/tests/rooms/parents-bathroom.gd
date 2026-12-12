@@ -5,6 +5,8 @@
 extends RefCounted
 
 const ROOM := "parents-bathroom"
+const ToiletShape := preload("res://tests/toilet_shape.gd")
+const OFFSET := Vector3(0, 2.74, -0.6)   # a room point (x, y, z) is (x, z, -y) + this in Godot
 
 var heard: Array[String] = []   # the sounds played, by name, newest last (a sound's second or third take counts as it)
 var _take := RegEx.create_from_string("_take\\d+$")
@@ -20,7 +22,9 @@ func run(t: Node) -> void:
 	await _curtain(t)
 	await _bath(t)
 	await _cabinet(t)
+	await _sprays(t)
 	await _duck(t)
+	await t._room_light(ROOM)
 	await _tidy(t)
 	t.get_tree().node_added.disconnect(listen)
 
@@ -84,6 +88,7 @@ func _toilet(t: Node) -> void:
 	t.check("the toilet has a lid and a seat on hinges, and the toilet behaviour", toilet != null and lid != null and seat != null)
 	if toilet == null or lid == null or seat == null:
 		return
+	await ToiletShape.check(t, toilet, ROOM)
 	t.check("with the lid down, a hand can't get at the seat", not seat.takeable(t.left))
 	var lid_front := _front_of(lid)
 	await t._go(t.left, lid_front + Vector3(-0.2, 0.3, 0))
@@ -172,24 +177,30 @@ func _curtain(t: Node) -> void:
 	if rail == null or curtain == null:
 		return
 	await t._frames(30)
-	var along := curtain._across.normalized()
-	var far := 1.0 if along.x < 0.0 else 0.0   # it gathers at the west end, by the wall, away from the taps
-	var from := 1.0 - far
-	var hem: Vector3 = curtain._corner + curtain._across * (0.08 + 0.84 * from) + curtain._down * 0.8
 	var since := heard.size()
-	await t._go(t.left, hem + curtain._out * 0.3, 30)
-	await t._go(t.left, hem + curtain._out * 0.03, 20)
-	await t._grip(t.left, true)
-	t.check("a hand takes the shower curtain", curtain.holder == t.left)
-	var to: Vector3 = curtain._corner + curtain._across * (0.1 + 0.8 * far) + curtain._down * 0.8 + curtain._out * 0.1
-	await t._go(t.left, to, 90)
-	await t._grip(t.left, false)
-	await t._go(t.left, t.left.global_position + curtain._out * 0.4, 20)
+	t.check("a hand takes the shower curtain", await _draw_back(t, curtain))
 	await t._frames(144)
+	var far := 1.0 if curtain._across.x < 0.0 else 0.0
 	var rings: Array[float] = curtain._rings
 	var gathered: float = rings.max() if far == 0.0 else curtain._across.length() - rings.min()
 	t.check("drawn along the rail and let go, the curtain gathers at the wall and stays (its rings within %.2f m of the end)" % gathered, gathered < 0.6)
 	t.check("its rings rattle along the rail (%d rattles)" % rail.rattles, rail.rattles >= 2 and _played("shower_curtain_rings", since) >= 2)
+
+
+# The left hand takes the curtain by its hem and draws it to the west end of the rail, by the wall, away
+# from the taps. Whether the hand took it.
+func _draw_back(t: Node, curtain: Cloth) -> bool:
+	var far := 1.0 if curtain._across.x < 0.0 else 0.0
+	var hem: Vector3 = curtain._corner + curtain._across * (0.08 + 0.84 * (1.0 - far)) + curtain._down * 0.8
+	await t._go(t.left, hem + curtain._out * 0.3, 30)
+	await t._go(t.left, hem + curtain._out * 0.03, 20)
+	await t._grip(t.left, true)
+	var taken: bool = curtain.holder == t.left
+	var to: Vector3 = curtain._corner + curtain._across * (0.1 + 0.8 * far) + curtain._down * 0.8 + curtain._out * 0.1
+	await t._go(t.left, to, 90)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + curtain._out * 0.4, 20)
+	return taken
 
 
 # Each tap, turned by a hand, runs water into the bath, which keeps it: its plug is in. Turned
@@ -317,6 +328,116 @@ func _cabinet(t: Node) -> void:
 	await t._go(t.left, t.left.global_position + Vector3(-0.4, 0, 0))
 
 
+# A point in this room's own metres, in Godot's axes.
+static func at(x: float, y: float, z: float) -> Vector3:
+	return Vector3(x, z, -y) + OFFSET
+
+
+# This room's spray_bottle behaviour on the prop of that name (the hairspray and the shaving cream both have one).
+func _spray(t: Node, prop_name: String) -> Node:
+	for b: Node in t.app.house.behaviours:
+		var prop = b.get("prop")
+		if b.get_script().resource_path.ends_with("/spray_bottle.gd") and prop is Node and prop.name == prop_name \
+				and b.has_meta("room") and b.get_meta("room").name == ROOM:
+			return b
+	return null
+
+
+# A hand takes a can off the open cabinet's bottom shelf and brings it out into the room.
+func _take_can(t: Node, can: Carried) -> void:
+	var home := can.body.global_position
+	await t._go(t.right, home + Vector3(-0.3, 0.05, 0))
+	await t._go(t.right, home + Vector3(-0.01, 0.02, 0))
+	await t._grip(t.right, true)
+	await t._go(t.right, home + Vector3(-0.45, 0.1, 0), 20)
+
+
+# The hairspray mists from the hole in its nozzle, out of the side it faced on the shelf, for as long as
+# the trigger is held. The shaving cream gives a rope of white foam that lands in an open palm and piles
+# up there, rides on the hand, and is wiped off by the other palm rubbed over it. Foam in the tub under
+# its spout washes away when the tap runs; foam elsewhere stays.
+func _sprays(t: Node) -> void:
+	var door: Hinge = t._holdable("moving cabinet door", ROOM)
+	var hair: Node = _spray(t, "hairspray")
+	var hair_c: Carried = t._holdable("Loose hairspray")
+	var cream: Node = _spray(t, "shaving cream")
+	var cream_c: Carried = t._holdable("Loose shaving cream")
+	var tap: Node = _mine(t, "tap")
+	t.check("the cabinet holds the hairspray and a can of shaving cream, both sprays",
+			door != null and hair != null and hair_c != null and cream != null and cream_c != null)
+	if door == null or hair == null or hair_c == null or tap == null:
+		return
+	door.set_angle(deg_to_rad(100))
+	hair_c.tidy()   # the cabinet's own test left it on the floor: back on its shelf, where the spec places its nozzle
+	await t._frames(10)
+
+	var shelf := hair_c.body.global_transform
+	var hole := at(3.12325, 2.08, 1.367)   # the middle of the "hairspray nozzle hole" in the spec
+	await _take_can(t, hair_c)
+	t.check("a hand takes the hairspray out of the cabinet", hair_c.holder == t.right)
+	t.triggering[t.right] = true
+	await t._frames(3)
+	var moved := hair_c.body.global_transform * shelf.affine_inverse()   # how it has moved since the shelf
+	var mist: CPUParticles3D = hair.get("_mist")
+	var way := mist.direction.normalized()
+	var off := mist.global_position.distance_to(moved * hole)
+	t.check("its mist leaves the hole in its nozzle (%.1f mm from it), out of the side that faced the room (%.2f)" % [off * 1000.0, way.dot(moved.basis * Vector3.LEFT)],
+			mist.emitting and off < 0.004 and way.dot(moved.basis * Vector3.LEFT) > 0.95)
+	await t._frames(30)
+	t.check("held down, it keeps spraying", mist.emitting and hair.get("spraying") == true)
+	t.triggering[t.right] = false
+	await t._frames(20)
+	t.check("let go, it stops", not mist.emitting)
+	await t._grip(t.right, false)   # it drops to the floor: the tidy test below finds it out
+	if cream == null or cream_c == null:
+		return
+
+	var foam: Smears = cream.get("_foam")
+	await _take_can(t, cream_c)
+	t.check("a hand takes the shaving cream out", cream_c.holder == t.right and foam != null and foam.count() == 0)
+	await t._frames(10)
+	var spout: Vector3 = cream.nozzle_point()
+	await t._go(t.left, spout + Vector3(-0.05, -0.085, 0) - Hands.PALM, 10)   # an open palm just under the spout
+	t.triggering[t.right] = true
+	await t._frames(54)
+	t.triggering[t.right] = false
+	await t._frames(30)
+	var palm: Vector3 = t.left.global_transform * Hands.PALM
+	var held := foam.points(t.left)
+	var top := -1.0
+	for p in held:
+		top = maxf(top, p.y - palm.y)
+	t.check("pressed, it gives a rope of foam that lands in the open palm (%d puffs) and piles up (%.1f cm high)" % [held.size(), top * 100.0],
+			held.size() >= 15 and top > 0.03 and foam.flying() == 0)
+	await t._go(t.left, t.left.global_position + Vector3(0, 0.1, 0.15), 10)
+	var now := foam.points(t.left)
+	t.check("the foam rides on the hand that holds it", now.size() == held.size() and now[0].distance_to(held[0] + Vector3(0, 0.1, 0.15)) < 0.005)
+	await t._grip(t.right, false)
+	cream_c.tidy()
+	await t._go(t.right, t.right.global_position + Vector3(0, 0.2, 0), 6)
+	var lp: Vector3 = t.left.global_transform * Hands.PALM
+	for k in 6:
+		await t._go(t.right, lp + Vector3(0.06 if k % 2 == 0 else -0.06, 0.03, 0) - Hands.PALM, 5)
+	await t._frames(8)
+	t.check("the other palm rubbed over it wipes the foam off (%d puffs left)" % foam.points(t.left).size(), foam.points(t.left).is_empty())
+	await t._go(t.right, t.right.global_position + Vector3(-0.3, 0.2, 0), 8)
+	await t._go(t.left, t.left.global_position + Vector3(-0.3, 0.2, 0), 8)
+
+	var mouth: Vector3 = tap.water.global_position
+	var floor_under := at(0.0, 0.0, 0.105).y   # the tub's bottom
+	foam.clear()   # any the rope dropped on the way
+	for k in 5:
+		foam.lay(Vector3(mouth.x - 0.02 * k, floor_under, mouth.z), Vector3.UP)
+	foam.lay(at(0.3, 3.62, 0.105), Vector3.UP)   # the far end of the tub, a metre from the spout
+	t.check("foam lies in the tub, piled under the spout (%d puffs)" % foam.count(), foam.count() == 6)
+	tap.run(true)
+	await t._frames(30)
+	t.check("the running tap washes the foam under it away; the foam at the far end stays (%d left)" % foam.count(), foam.count() == 1)
+	tap.run(false)
+	tap.basins[0].water = 0.0
+	await t._frames(4)
+
+
 # The rubber duck squeaks when a hand squeezes it and when it lands hard. Let go over the bath's water,
 # it floats there, upright, on the surface.
 func _duck(t: Node) -> void:
@@ -363,17 +484,23 @@ func _duck(t: Node) -> void:
 	t.check("come to rest on the floor, away from any water, it stops looking for some", held.body.sleeping and not duck.watching())
 	await t._go(t.left, t.left.global_position + Vector3(0, 0.4, 0))
 
-	# The bath half full: let go above it, the duck drops in and floats.
+	# The bath half full: let go above it, the duck drops in and floats. The curtain drawn back first: hung
+	# across the bath, it stops a duck in the hand as it stops the hand.
+	await _draw_back(t, t._holdable("moving shower curtain", ROOM))
+	await t._frames(30)
 	var bath: Vessel = tap.basins[0]
 	bath.water = bath.holds * 0.45
 	await t._frames(2)
-	var over := bath.surface() + Vector3(-0.2, 0.25, 0)
+	var over := bath.surface() + Vector3(0.3, 0.25, 0)   # east of the middle: the curtain stands gathered at the west end
 	var at: Vector3 = held.body.global_position
 	await t._go(t.left, at + Vector3(0, 0.3, 0), 20)
 	await t._go(t.left, at + Vector3(0, 0.01, 0))
 	await t._grip(t.left, true)
 	t.check("a hand picks the duck up again", held.holder == t.left)
-	await t._go(t.left, over, 40)
+	# Up, across and down into the tub: drawn straight there, it would catch on the tub's side and stay out.
+	await t._go(t.left, Vector3(at.x, over.y + 0.3, at.z), 20)
+	await t._go(t.left, over + Vector3(0, 0.3, 0), 20)
+	await t._go(t.left, over, 10)
 	await t._grip(t.left, false)
 	await t._go(t.left, over + Vector3(0, 0.4, 0.3))
 	await t._frames(72 * 4)
@@ -490,3 +617,6 @@ func _tidy(t: Node) -> void:
 			pills.body.global_position.distance_to(pills._home.origin) < 0.01 and paste.body.global_position.distance_to(paste._home.origin) < 0.01)
 	t.check("the duck is back on the rim of the bath, floating on nothing and not looking for water",
 			held.body.global_position.distance_to(held._home.origin) < 0.01 and not duck.floating() and not duck.watching())
+	var cream: Node = _spray(t, "shaving cream")
+	var foam: Smears = cream.get("_foam") if cream else null
+	t.check("the foam is all gone, and nothing runs for it", foam != null and foam.count() == 0 and not foam.is_physics_processing())

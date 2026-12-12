@@ -9,7 +9,17 @@
     python tools/media.py vhs "<covers folder>" [--pc]      Season 1-10 VHS cover art (S01.jpg .. S10.png)
 
 Folders come from local.json (tools/setup.py). Episodes are converted to the only video format Godot
-plays, Ogg Theora (320x240 mono, ~45 MB per episode), cached in out/episodes. Needs ffmpeg on PATH.
+plays, Ogg Theora (480x360 mono, ~160 MB per episode), cached in out/episodes. Needs ffmpeg on PATH.
+Each one's opening is found too (where it starts, the couch gag, where the show starts), so the TV can
+start it as the settings ask; out/episodes/starts.json goes with them. So does a glow track for each
+(S03E02.glow): the picture's average colour, GLOW_RATE times a second, which the TV's light on the room
+follows at night:
+
+    python tools/media.py glow [S03E02 ...] [--pc]           glow tracks for the episodes already on the headset (or PC)
+
+    python tools/media.py starts [S03E02 ...]                find and log every episode's opening
+    python tools/media.py opening <name> S03E09 71.99 78.58 [66.23]
+                                                            print a new opening template for tools/openings.json
 
 Show clips (for easter eggs like the phone) are cut from your own episodes, so the repo never holds them:
 
@@ -95,12 +105,65 @@ def convert(item: tuple[str, Path]) -> Path:
     if not converted.exists():
         partial = converted.with_suffix('.part.ogv')
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(source), '-map', '0:v:0', '-map', '0:a:0',
-                        '-vf', r'crop=min(iw\,ih*4/3):ih,scale=320:240', '-pix_fmt', 'yuv420p',
-                        '-c:v', 'libtheora', '-q:v', '3', '-c:a', 'libvorbis', '-q:a', '0', '-ac', '1', str(partial)],
+                        # 480x360 at q6: 320x240 looked soft on the headset. Tested on the Quest 3: it still
+                        # holds 72 fps with the TV playing (about +1.2 ms CPU), and all of seasons 1-11 fit.
+                        '-vf', r'crop=min(iw\,ih*4/3):ih,scale=480:360', '-pix_fmt', 'yuv420p',
+                        '-c:v', 'libtheora', '-q:v', '6', '-c:a', 'libvorbis', '-q:a', '2', '-ac', '1', str(partial)],
                        check=True, stdin=subprocess.DEVNULL)
         partial.rename(converted)
     print('converted', converted.name, converted.stat().st_size // 2**20, 'MB', flush=True)
     return converted
+
+
+GLOW_RATE = 12   # glow track samples a second: must match GLOW_RATE in godot/behaviours/tv.gd
+
+
+def glow_track(video: Path, track: Path) -> Path:
+    """Writes the video's glow track: one RGB byte triple per 1/GLOW_RATE s, each a frame's average colour.
+    The video is the converted episode or its source: the same crop as convert() makes them match."""
+    if not track.exists() or track.stat().st_mtime < video.stat().st_mtime:
+        partial = track.with_suffix('.part.glow')
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(video), '-map', '0:v:0',
+                        '-vf', rf'crop=min(iw\,ih*4/3):ih,fps={GLOW_RATE},scale=1:1:flags=area',
+                        '-f', 'rawvideo', '-pix_fmt', 'rgb24', str(partial)], check=True, stdin=subprocess.DEVNULL)
+        partial.replace(track)
+    return track
+
+
+def install(files: list[Path], to_pc: bool) -> None:
+    """Copies episode files (videos, glow tracks, starts.json) to the headset, or to the PC's user folder."""
+    if to_pc:
+        dest = pc_userdata_dir() / 'episodes'
+        dest.mkdir(parents=True, exist_ok=True)
+        for f in files:
+            shutil.copy2(f, dest / f.name)
+        print(f'on PC ({dest}):', ' '.join(f.name for f in files))
+        return
+    run_adb('shell', 'mkdir', '-p', QUEST + '/episodes')
+    for f in files:
+        run_adb('push', '--sync', str(f), f'{QUEST}/episodes/{f.name}')
+    print('on the headset:', ' '.join(f.name for f in files))
+
+
+def glow_command(args: list[str]) -> None:
+    """Glow tracks for these episodes, or every one already on the headset (or PC), made from your own files."""
+    to_pc, args = pop_flag(args, '--pc')
+    if args:
+        wanted = [a.upper() for a in args]
+    elif to_pc:
+        wanted = [f.stem.upper() for f in (pc_userdata_dir() / 'episodes').glob('*.ogv')]
+    else:
+        wanted = [Path(n.strip()).stem.upper() for n in run_adb('shell', 'ls', QUEST + '/episodes').split() if n.strip().endswith('.ogv')]
+    found = episode_files()
+    wanted = [c for c in wanted if EPISODE_CODE.fullmatch(c)]
+    missing = [c for c in wanted if c not in found]
+    if missing:
+        sys.exit(f'not in your episodes folder: {", ".join(missing)}')
+    if not wanted:
+        sys.exit('No episodes to make glow tracks for: put some on with "python tools/media.py episodes ..." first.')
+    (OUT / 'episodes').mkdir(parents=True, exist_ok=True)
+    with ThreadPoolExecutor(6) as pool:
+        install(list(pool.map(lambda c: glow_track(found[c], OUT / 'episodes' / f'{c}.glow'), sorted(wanted))), to_pc)
 
 
 def episode_files(explicit_dir: str = '') -> dict[str, Path]:
@@ -137,17 +200,136 @@ def episodes(args: list[str]) -> None:
     (OUT / 'episodes').mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(6) as pool:
         files = list(pool.map(convert, [(c, found[c]) for c in sorted(wanted)]))
-    if to_pc:
-        dest = pc_userdata_dir() / 'episodes'
-        dest.mkdir(parents=True, exist_ok=True)
-        for f in files:
-            shutil.copy2(f, dest / f.name)
-        print(f'on PC ({dest}):', ' '.join(f.stem for f in files))
-        return
-    run_adb('shell', 'mkdir', '-p', QUEST + '/episodes')
-    for f in files:
-        run_adb('push', '--sync', str(f), f'{QUEST}/episodes/{f.name}')
-    print('on the headset:', ' '.join(f.stem for f in files))
+        files += list(pool.map(lambda f: glow_track(f, f.with_suffix('.glow')), files))
+    files.append(write_starts({c: found[c] for c in wanted}))
+    install(files, to_pc)
+
+
+# ---------- where each episode's opening is ----------
+# tools/openings.json has one template per version of the opening (the full one, the shorter cuts, season 1's,
+# season 2's): the fingerprint of its rep episode from the start to the cut where Homer runs into the house,
+# which is where a couch gag starts, and of the TV showing the creators' credits that end every opening. Long
+# couch gags (the circus) have credits of their own there. An episode's opening is where a template lines up
+# with the most of it; its show starts when the credits shot ends. A one-off opening no template knows still
+# ends with the credits shot: when that is found clearly near the start, the show starts after it.
+
+OPENINGS = Path(__file__).resolve().parent / 'openings.json'
+OPENING_SECONDS = 300             # an opening is looked for this far in (a cold open can come first)
+CREDITS_SECONDS = 6               # how much of the credits shot a template has
+FRAME_MATCH = 9                   # bits of 32 that may differ for one fingerprint value to be the same sound
+OPENING_SHARE = 0.3               # an opening lines up with at least this much of its template
+CREDITS_MATCH = 0.25              # the credits shot's fingerprint differs by at most this
+CREDITS_ALONE = 0.15              # stricter, for a credits shot with no known opening before it
+ALONE_SECONDS = 60                # ... and only this near the start, so no cold open is skipped
+
+
+def unpack(text: str) -> list[int]:
+    packed = base64.b64decode(text)
+    return list(struct.unpack(f'<{len(packed) // 4}I', packed))
+
+
+def pack(values: list[int]) -> str:
+    return base64.b64encode(struct.pack(f'<{len(values)}I', *values)).decode()
+
+
+def align(template: list[int], values: list[int]) -> tuple[int, float]:
+    """Where the template lines up with the most of values: (offset, seconds that match). Coarse, then fine."""
+    n = len(template)
+    if len(values) < n:
+        return 0, 0.0
+
+    def matched(lag: int, step: int = 1) -> int:
+        return sum((a ^ b).bit_count() <= FRAME_MATCH for a, b in zip(template[::step], values[lag::step]))
+    last = len(values) - n
+    coarse = max(range(last + 1), key=lambda lag: matched(lag, 4))   # every 4th value, at every offset
+    lag = max(range(max(0, coarse - 2), min(last, coarse + 2) + 1), key=matched)
+    return lag, matched(lag) * STEP
+
+
+def episode_starts(source: Path, openings: list[dict]) -> dict | None:
+    """{opening, intro, couch, show} in seconds into the episode, or None when it has no opening we know."""
+    heard = {}
+    for speed in SPEEDS:
+        values = heard[speed] = fingerprint(source, 0, OPENING_SECONDS, speed)
+        scored = [(align(o['_opening'], values), o) for o in openings if '_opening' in o]
+        (lag, secs), o = max(scored, key=lambda r: r[0][1])
+        if secs < OPENING_SHARE * len(o['_opening']) * STEP:
+            continue
+        intro = lag * STEP
+        couch = intro + o['couch']
+        show = couch + o['show'] - o['couch']   # as in its template, unless the credits shot is found
+        first = round((couch + 2) / STEP)
+        best = 1.0
+        for e in openings:
+            at, differ = find_start(e['_credits'], values[first:first + round(120 / STEP)])
+            if differ <= CREDITS_MATCH and differ < best:
+                best, show = differ, first * STEP + at + e['show'] - e['credits']
+        return {'opening': o['name'], 'intro': round(intro * speed, 2), 'couch': round(couch * speed, 2),
+                'show': round(show * speed, 2)}
+    # A one-off opening: with no couch gag known, the couch setting plays all of it.
+    for speed, values in heard.items():
+        found = [(find_start(e['_credits'], values[:round(ALONE_SECONDS / STEP)]), e) for e in openings]
+        (at, differ), e = min(found, key=lambda r: r[0][1])
+        if differ <= CREDITS_ALONE:
+            return {'opening': 'one-off', 'intro': 0.0, 'couch': 0.0,
+                    'show': round((at + e['show'] - e['credits']) * speed, 2)}
+    return None
+
+
+def load_openings() -> list[dict]:
+    openings = json.loads(OPENINGS.read_text(encoding='utf-8'))['openings']
+    for o in openings:
+        o['_credits'] = unpack(o['credits_fingerprint'])
+        if 'opening_fingerprint' in o:
+            o['_opening'] = unpack(o['opening_fingerprint'])
+    return openings
+
+
+def mmss(t: float) -> str:
+    return f'{int(t // 60)}:{t % 60:04.1f}'
+
+
+def write_starts(sources: dict[str, Path]) -> Path:
+    """Finds the openings of these episodes, adds them to out/episodes/starts.json and logs them."""
+    log = OUT / 'episodes' / 'starts.json'
+    log.parent.mkdir(parents=True, exist_ok=True)
+    starts = json.loads(log.read_text(encoding='utf-8')) if log.is_file() else {}
+    openings = load_openings()
+    codes = sorted(sources)
+    with ThreadPoolExecutor(6) as pool:
+        for code, found in zip(codes, pool.map(lambda c: episode_starts(sources[c], openings), codes)):
+            starts[code] = found
+            if found:
+                print(f'{code}  {found["opening"]:7s} opening {mmss(found["intro"])}  couch gag {mmss(found["couch"])}  '
+                      f'show {mmss(found["show"])}', flush=True)
+            else:
+                print(f'{code}  no opening found: it starts at the beginning', flush=True)
+    log.write_text(json.dumps(starts, indent=1, sort_keys=True) + '\n', encoding='utf-8')
+    print(f'{sum(1 for v in starts.values() if v)} of {len(starts)} openings found, logged in {log}')
+    return log
+
+
+def starts_command(args: list[str]) -> None:
+    found = episode_files()
+    wanted = [a.upper() for a in args] or [c for c in found if 1 <= int(EPISODE_CODE.search(c).group(1)) <= 99]
+    missing = [c for c in wanted if c not in found]
+    if missing:
+        sys.exit(f'not in your episodes folder: {", ".join(missing)}')
+    write_starts({c: found[c] for c in wanted})
+
+
+def opening_command(args: list[str]) -> None:
+    if len(args) not in (4, 5):
+        sys.exit(__doc__)
+    name, code = args[0], args[1].upper()
+    credits, show = seconds_from(args[2]), seconds_from(args[3])
+    source = episode_files().get(code) or sys.exit(f'{code} is not in your episodes folder')
+    entry = {'name': name, 'from': code, 'credits': credits, 'show': show,
+             'credits_fingerprint': pack(fingerprint(source, credits, CREDITS_SECONDS))}
+    if len(args) == 5:   # a whole opening; without it, just another credits shot (a long couch gag's)
+        couch = seconds_from(args[4])
+        entry = {**entry, 'couch': couch, 'opening_fingerprint': pack(fingerprint(source, 0, couch))}
+    print(json.dumps(entry))
 
 
 def music(args: list[str]) -> None:
@@ -536,7 +718,8 @@ def clips(args: list[str]) -> None:
 
 
 if __name__ == '__main__':
-    commands = {'episodes': episodes, 'pictures': pictures, 'music': music, 'vhs': vhs, 'cue': cue, 'clips': clips, 'verify': verify}
+    commands = {'episodes': episodes, 'pictures': pictures, 'music': music, 'vhs': vhs, 'cue': cue, 'clips': clips, 'verify': verify,
+                'starts': starts_command, 'opening': opening_command, 'glow': glow_command}
     if len(sys.argv) < 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     commands[sys.argv[1]](sys.argv[2:])

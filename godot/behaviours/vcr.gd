@@ -24,7 +24,8 @@ const PULL_IN_TIME := 0.40                        # seconds: horizontal roller f
 const DROP_DOWN_TIME := 0.18                      # seconds: vertical carriage drop onto spindle
 const EJECT_LIFT_TIME := 0.16                     # seconds: carriage lift off spindle
 const EJECT_OUT_TIME := 0.34                      # seconds: motorized spit halfway out of flap
-const SCRUB_TAP_SEC := 15.0                       # seconds jumped on a quick REW / FF tap
+const DRY_EJECT_TIME := 0.30                     # seconds the flap kicks open when EJECT is pressed with no tape in
+const SCRUB_TAP_SEC := 15.0                      # seconds jumped on a quick REW / FF tap
 const SHUTTLE_RATE := 14.0                        # seconds per second while holding REW / FF
 
 const SHELL_COLOURS := [
@@ -56,6 +57,7 @@ var _anim_from := Transform3D.IDENTITY
 var _deck_root: Node3D
 var _flap_pivot: Node3D
 var _flap_angle := 0.0
+var _dry_eject_t := 0.0             # seconds left of an empty EJECT's flap kick
 var _tower_root: Node3D
 
 var btn_rew: PushButton
@@ -168,14 +170,16 @@ func _build_vcr_slot_and_buttons() -> void:
 		var cap := MeshInstance3D.new()
 		cap.name = item[0]
 		var bm := BoxMesh.new()
-		bm.size = Vector3(0.036, 0.015, 0.013)
+		bm.size = Vector3(0.036, 0.014, 0.009)
 		cap.mesh = bm
 		var bmat := StandardMaterial3D.new()
 		bmat.albedo_color = item[2]
 		bmat.roughness = 0.7
 		bmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 		cap.material_override = bmat
-		cap.position = Vector3(float(item[1]), 0.023, 0.0065)
+		# The box's face is 9.9 mm in front of the slot's frame: each key's back is 1 mm into it. At 0.0195
+		# they stood 5 mm proud of it and seemed to float.
+		cap.position = Vector3(float(item[1]), 0.0245, 0.0134)
 		_deck_root.add_child(cap)
 		app.house.outline(cap)
 
@@ -186,12 +190,12 @@ func _build_vcr_slot_and_buttons() -> void:
 		lbl.modulate = Color("#F5F3EB")
 		lbl.outline_size = 0
 		lbl.shaded = false
-		lbl.position = Vector3(0.0, 0.0, 0.0069)
+		lbl.position = Vector3(0.0, 0.0, 0.0049)
 		cap.add_child(lbl)
 
 		var pb := PushButton.new()
 		cap.add_child(pb)
-		pb.build(Vector3(0.0, 0.0, -1.0), 0.0065)
+		pb.build(Vector3(0.0, 0.0, -1.0), 0.005)
 		made_btns.append(pb)
 
 	btn_rew = made_btns[0]
@@ -313,45 +317,31 @@ func _make_vhs_cassette(season_num: int, shell_col: Color, home_xf: Transform3D)
 	visual.name = "vhs_visual_s%02d" % season_num
 	body.add_child(visual)
 
-	# 1. Molded 1990s plastic VHS cassette shell (18.8 x 2.5 x 10.4 cm, front guard flap along -Z, spine label along +Z):
-	var shell_mi := MeshInstance3D.new()
+	# 1. Merge cassette shell + guard flap + top window into 1 vertex-coloured ArrayMesh (1 draw + 1 Ink):
+	var shell_st := SurfaceTool.new()
+	shell_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var shell_bm := BoxMesh.new()
 	shell_bm.size = TAPE_SIZE
-	shell_mi.mesh = shell_bm
+	_append_tinted_box(shell_st, shell_bm, Transform3D.IDENTITY, shell_col)
+	var gm := BoxMesh.new()
+	gm.size = Vector3(TAPE_SIZE.x * 0.98, TAPE_SIZE.y * 0.88, 0.008)
+	_append_tinted_box(shell_st, gm, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -TAPE_SIZE.z * 0.5 + 0.002)), shell_col.darkened(0.28))
+	var wm := BoxMesh.new()
+	wm.size = Vector3(0.118, 0.0012, 0.044)
+	_append_tinted_box(shell_st, wm, Transform3D(Basis.IDENTITY, Vector3(0.0, TAPE_SIZE.y * 0.5 + 0.0004, -0.004)), Color("#17181E"))
+	var shell_mi := MeshInstance3D.new()
+	shell_mi.mesh = shell_st.commit()
 	var smat := StandardMaterial3D.new()
-	smat.albedo_color = shell_col
+	smat.albedo_color = Color.WHITE
+	smat.vertex_color_use_as_albedo = true
+	smat.vertex_color_is_srgb = true
 	smat.roughness = 0.65
 	smat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	shell_mi.material_override = smat
 	visual.add_child(shell_mi)
 	app.house.outline(shell_mi)
 
-	# Front hinged tape-guard edge along -Z (the end that slides into the VCR):
-	var guard_mi := MeshInstance3D.new()
-	var gm := BoxMesh.new()
-	gm.size = Vector3(TAPE_SIZE.x * 0.98, TAPE_SIZE.y * 0.88, 0.008)
-	guard_mi.mesh = gm
-	var gmat := StandardMaterial3D.new()
-	gmat.albedo_color = shell_col.darkened(0.28)
-	gmat.roughness = 0.75
-	gmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	guard_mi.material_override = gmat
-	guard_mi.position = Vector3(0.0, 0.0, -TAPE_SIZE.z * 0.5 + 0.002)
-	visual.add_child(guard_mi)
-
-	# 2. Dual clear-window magnetic tape reels on top (+Y face):
-	var win_mi := MeshInstance3D.new()
-	var wm := BoxMesh.new()
-	wm.size = Vector3(0.118, 0.0012, 0.044)
-	win_mi.mesh = wm
-	var wmat := StandardMaterial3D.new()
-	wmat.albedo_color = Color("#17181E")
-	wmat.roughness = 0.4
-	wmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	win_mi.material_override = wmat
-	win_mi.position = Vector3(0.0, TAPE_SIZE.y * 0.5 + 0.0004, -0.004)
-	visual.add_child(win_mi)
-
+	# 2. Dual magnetic tape reels on top (+Y face):
 	var reel_mat := StandardMaterial3D.new()
 	reel_mat.albedo_color = Color("#EAE6DC")
 	reel_mat.roughness = 0.6
@@ -364,13 +354,14 @@ func _make_vhs_cassette(season_num: int, shell_col: Color, home_xf: Transform3D)
 	var reels: Array[MeshInstance3D] = []
 	for rx: float in [-0.036, 0.036]:
 		var rmi := MeshInstance3D.new()
+		rmi.set_meta("no_ink", true)
 		rmi.mesh = reel_cyl
 		rmi.material_override = reel_mat
 		rmi.position = Vector3(rx, TAPE_SIZE.y * 0.5 + 0.0009, -0.004)
 		visual.add_child(rmi)
 		reels.append(rmi)
 
-	# 3. Custom user VHS box-art texture (from Media.folder("vhs")) OR retro 1990s T-120 ruled sticker label!
+	# 3. Custom user VHS box-art texture OR retro 1990s T-120 ruled sticker label:
 	var user_cover := _load_user_vhs_cover(season_num)
 	var face_mat := StandardMaterial3D.new()
 	face_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -378,6 +369,7 @@ func _make_vhs_cassette(season_num: int, shell_col: Color, home_xf: Transform3D)
 
 	# Top face sticker / slipcase art panel:
 	var top_label := MeshInstance3D.new()
+	top_label.set_meta("no_ink", true)
 	var tqm := QuadMesh.new()
 	tqm.size = Vector2(0.158, 0.088) if user_cover != null else Vector2(0.108, 0.034)
 	top_label.mesh = tqm
@@ -388,6 +380,7 @@ func _make_vhs_cassette(season_num: int, shell_col: Color, home_xf: Transform3D)
 
 	# Spine label along +Z (faces outward toward the player while racked in the walnut tower!):
 	var spine_label := MeshInstance3D.new()
+	spine_label.set_meta("no_ink", true)
 	var sqm := QuadMesh.new()
 	sqm.size = Vector2(0.156, 0.019)
 	spine_label.mesh = sqm
@@ -552,7 +545,12 @@ func eject() -> void:
 		Sounds.play(sfx_mid, slot_mouth_world(), -2.5, 0.92)
 		return
 	if state != "loaded" or loaded_tape.is_empty():
-		Sounds.play("knob_click", slot_mouth_world(), -5.0, 0.9)
+		# Nothing in to spit out: the carriage still cycles, so it clunks and the flap kicks open and falls
+		# shut. A quiet click alone read as a broken key. Mid-eject or perched the flap is already open: only the clunk.
+		if state == "empty":
+			_dry_eject_t = DRY_EJECT_TIME
+		var clunk := "vcr_latch" if Sounds.stream("vcr_latch") != null else "knob_chunk"
+		Sounds.play(clunk, slot_mouth_world(), -4.0, 1.12)
 		return
 	_stop_shuttle()
 	_anim_tape = loaded_tape
@@ -625,6 +623,8 @@ func _on_transport_pressed(which: String, hand: XRController3D = null) -> void:
 					_tune_tv_to_loaded_season(int(loaded_tape.season))
 			elif tv_b.video != null:
 				tv_b.video.paused = not tv_b.video.paused
+				if not tv_b.video.paused:
+					tv_b.feed.wake()   # its speaker rests while the tape is paused
 				if not tv_b.video.paused and tv_b.picture != null:
 					tv_b.picture.set_shader_parameter("mode", 1)
 		"rew":
@@ -684,9 +684,7 @@ func _check_slot_insertion() -> void:
 		if ej_body == null or not is_instance_valid(ej_body):
 			_ejected_must_clear = {}
 		else:
-			var na := sf_inv * (ej_body.global_position - ej_body.global_basis.z * (TAPE_SIZE.z * 0.45))
-			var nb := sf_inv * (ej_body.global_position + ej_body.global_basis.z * (TAPE_SIZE.z * 0.45))
-			var en := na if na.distance_to(Vector3(0, 0, 0.02)) <= nb.distance_to(Vector3(0, 0, 0.02)) else nb
+			var en := sf_inv * (ej_body.global_position - ej_body.global_basis.z * (TAPE_SIZE.z * 0.45))
 			var at_tower := ej_body.freeze and ej_body.global_position.distance_to((_ejected_must_clear.home_xf as Transform3D).origin) < 0.025
 			if at_tower or en.z > EJECT_CLEAR_Z or absf(en.x) > 0.14 or absf(en.y) > 0.085:
 				_ejected_must_clear = {}
@@ -698,16 +696,31 @@ func _check_slot_insertion() -> void:
 			continue
 		if not _ejected_must_clear.is_empty() and int(_ejected_must_clear.get("season", -1)) == int(entry.season):
 			continue
-		# Check both the tape center and its leading guard edge (-Z or +Z, whichever is aimed at the throat):
 		var body: RigidBody3D = entry.body
 		var center_loc := sf_inv * body.global_position
-		var nose_a := sf_inv * (body.global_position - body.global_basis.z * (TAPE_SIZE.z * 0.45))
-		var nose_b := sf_inv * (body.global_position + body.global_basis.z * (TAPE_SIZE.z * 0.45))
-		var nose := nose_a if nose_a.distance_to(Vector3(0, 0, 0.02)) <= nose_b.distance_to(Vector3(0, 0, 0.02)) else nose_b
-		if absf(nose.x) <= 0.095 and absf(nose.y) <= 0.048 and nose.z >= -0.025 and nose.z <= SLOT_CATCH_DIST:
-			if c.holder != null or not body.freeze or center_loc.length() < 0.09:
-				insert_tape(entry)
-				return
+		var loose := c.holder != null or not body.freeze
+		if not loose and center_loc.length() >= 0.09:   # racked in the tower, where nine tapes always are: nothing more to ask
+			continue
+		# Require the front guard edge (-Z) aimed straight into the throat with tight horizontal/vertical/rotational alignment:
+		var z_dot := sf.basis.z.dot(body.global_basis.z)
+		var y_dot := sf.basis.y.dot(body.global_basis.y)
+		if z_dot < 0.88 or y_dot < 0.85:
+			continue
+		var nose := sf_inv * (body.global_position - body.global_basis.z * (TAPE_SIZE.z * 0.45))
+		if absf(nose.x) <= 0.034 and absf(nose.y) <= 0.024 and nose.z >= -0.015 and nose.z <= 0.058:
+			insert_tape(entry)   # held, loose, or right at the mouth (above)
+			return
+
+
+static func _append_tinted_box(st: SurfaceTool, bm: BoxMesh, xf: Transform3D, col: Color) -> void:
+	var arr := bm.get_mesh_arrays()
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var norms: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	for ii in idx:
+		st.set_color(col)
+		st.set_normal(xf.basis * norms[ii])
+		st.add_vertex(xf * verts[ii])
 
 
 func _process(dt: float) -> void:
@@ -719,9 +732,15 @@ func _process(dt: float) -> void:
 		wanted_flap = deg_to_rad(-76.0)
 	elif state in ["loading_drop", "ejecting_lift"]:
 		wanted_flap = deg_to_rad(-42.0)
-	_flap_angle = lerpf(_flap_angle, wanted_flap, clampf(16.0 * dt, 0.0, 1.0))
-	if _flap_pivot != null:
-		_flap_pivot.rotation.x = _flap_angle
+	elif _dry_eject_t > 0.0:   # EJECT pressed with nothing in (eject())
+		_dry_eject_t -= dt
+		wanted_flap = deg_to_rad(-34.0)
+	if _flap_angle != wanted_flap:   # moved only while it swings: at rest it is left alone
+		_flap_angle = lerpf(_flap_angle, wanted_flap, clampf(16.0 * dt, 0.0, 1.0))
+		if absf(_flap_angle - wanted_flap) < 0.0005:   # a thirtieth of a degree: there
+			_flap_angle = wanted_flap
+		if _flap_pivot != null:
+			_flap_pivot.rotation.x = _flap_angle
 
 	var sf := _slot_frame()
 	match state:
@@ -814,6 +833,7 @@ func tidy() -> void:
 	_ejected_must_clear = {}
 	_anim_tape = {}
 	state = "empty"
+	_dry_eject_t = 0.0
 	_flap_angle = 0.0
 	if _flap_pivot != null:
 		_flap_pivot.rotation.x = 0.0

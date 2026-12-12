@@ -124,6 +124,8 @@ func spin_at(radians_a_second: float) -> void:
 
 # "Tidy the room": back as it was built, still.
 func tidy() -> void:
+	if holder == null and not _spinning and body.sleeping and absf(_angle) < 0.0005 and body.global_transform.is_equal_approx(_rest):
+		return
 	body.global_transform = _rest
 	body.angular_velocity = Vector3.ZERO
 	body.linear_velocity = Vector3.ZERO

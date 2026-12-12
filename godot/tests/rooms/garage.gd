@@ -1156,8 +1156,9 @@ func _vice_hose_and_drill_fit(t: Node) -> void:
 			at(0.95, 0.15, 1.0),
 			at(2.40, 0.10, 1.0),
 		]
-		for wp_stop: Vector3 in wrap_path:
-			await t._go(t.right, wp_stop, 16)
+		await t._carry(t.right, wrap_path[0], 40)   # to the start, from the far side: straight across the car, as a shortcut
+		for wp_stop: Vector3 in wrap_path.slice(1):   # at about 5 m/s: faster, the nozzle can't keep up, and cuts the car's corners
+			await t._go(t.right, wp_stop, 40)
 		await t._frames(6)
 		var peak_extended_paid: float = hose_b.paid
 		var wrap_inside := 0
@@ -1169,7 +1170,7 @@ func _vice_hose_and_drill_fit(t: Node) -> void:
 				peak_extended_paid, hose_b.length, wrap_inside],
 				nozzle.holder == t.right and peak_extended_paid > hose_b.length + 3.0 and wrap_inside == 0)
 		for idx_back in [3, 2, 1, 0]:
-			await t._go(t.right, wrap_path[idx_back], 16)
+			await t._go(t.right, wrap_path[idx_back], 40)
 		await t._go(t.right, at(4.2, 2.0, 1.0), 18)
 		await t._frames(12)
 		t.check("walking back around the car collapses the extended hose length smoothly back into itself (%.2f m -> %.2f m)" % [
