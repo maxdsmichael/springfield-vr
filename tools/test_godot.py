@@ -1,8 +1,8 @@
 """Runs the app's own tests (godot/tests/*.tscn) in Godot, without a headset.
 
-    python -m unittest discover tools          fast local suite: offline checks + test_interact.tscn (< 15 s)
+    python -m unittest discover tools          local suite: offline checks + test_interact.tscn
     python tools/test_godot.py                 test_interact + full built house in parallel (--jobs 4)
-    python tools/test_godot.py --room kitchen  test_interact + one or more comma-separated room slices (~20 s)
+    python tools/test_godot.py --room kitchen  test_interact + one or more comma-separated room slices
 
 Set SPRINGFIELD_FULL_TESTS=1 to include the full house physics walkthrough inside `unittest discover`.
 On a partial build (only some rooms in godot/generated/house.json), unbuilt rooms are skipped cleanly.
@@ -83,45 +83,41 @@ def runnable_slices(built: set[str], requested: str = '') -> tuple[list[str], li
     return to_run, skipped
 
 
-def shard_slices(slices: list[str], jobs: int) -> list[list[str]]:
-    if jobs <= 1 or len(slices) <= 1:
-        return [slices]
-    # Balance heavier multi-room slices ('core', 'view') into their own shards first.
-    heavy = [s for s in slices if s in ('core', 'view')]
-    rest = [s for s in slices if s not in ('core', 'view')]
-    buckets: list[list[str]] = [[] for _ in range(min(jobs, len(slices)))]
-    for idx, s in enumerate(heavy + rest):
-        buckets[idx % len(buckets)].append(s)
-    return [b for b in buckets if b]
-
-
 def run_house_slices(slices: list[str], jobs: int = 1) -> tuple[bool, str]:
-    shards = shard_slices(slices, jobs)
+    # Each slice gets the entire house, including adjacent rooms. Starting it fresh
+    # prevents hand state, sleeping bodies and sound cooldowns leaking between tests.
+    # Start slow tours early so they can run alongside the shorter checks.
+    long = {'door-hands', 'garage', 'kitchen', 'weather', 'core', 'scorch', 'stairs'}
+    ordered = sorted(slices, key=lambda name: name not in long)
     media = str(GODOT / 'tests' / 'media')
     logs: list[str] = []
     ok = True
 
-    def _worker(batch: list[str]) -> tuple[list[str], subprocess.CompletedProcess, float]:
+    def _worker(name: str) -> tuple[str, subprocess.CompletedProcess, float]:
         t0 = time.time()
         res = run_godot(
             '--quit-after', '300000',
             'res://tests/test_house.tscn',
-            '--', '--media', media, '--room', ','.join(batch),
+            '--', '--media', media, '--room', name,
             timeout=1800,
         )
-        return batch, res, time.time() - t0
+        return name, res, time.time() - t0
 
-    with ThreadPoolExecutor(max_workers=len(shards)) as pool:
-        futures = [pool.submit(_worker, b) for b in shards]
+    with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
+        futures = [pool.submit(_worker, name) for name in ordered]
         for fut in as_completed(futures):
-            batch, res, elapsed = fut.result()
-            label = ','.join(batch)
+            label, res, elapsed = fut.result()
             combined = res.stdout + res.stderr
-            passed = ('HOUSE TEST ok' in res.stdout) and ('SCRIPT ERROR' not in combined) and res.returncode == 0
+            errors = [line for line in combined.splitlines() if 'ERROR:' in line or 'FAILED:' in line]
+            if label not in ('core', 'view', 'stairs') and f'ROOM TEST {label} ok' not in res.stdout:
+                errors.append(f'Missing success report for {label}')
+            passed = ('HOUSE TEST ok' in res.stdout) and not errors and res.returncode == 0
             logs.append(f'[{label}] {"ok" if passed else "FAILED"} ({elapsed:.1f}s)')
             if not passed:
                 ok = False
-                logs.append(res.stdout[-3000:] + res.stderr[-3000:])
+                # A verbose test can bury the actual failed check under several rooms of output.
+                logs.extend(dict.fromkeys(errors))
+                logs.append(f'Godot exited {res.returncode}\n' + res.stdout[-3000:] + res.stderr[-3000:])
     return ok, '\n'.join(logs)
 
 
@@ -139,7 +135,7 @@ class GodotTests(unittest.TestCase):
         self.assertNotIn('SCRIPT ERROR', result.stdout + result.stderr)
 
     def test_house(self):
-        """Full house physics walkthrough; opt-in during `unittest discover` so fast checks stay < 15 s."""
+        """Full house physics walkthrough; opt-in during `unittest discover` so routine checks need no furnished house."""
         if os.environ.get('SPRINGFIELD_FULL_TESTS') != '1':
             self.skipTest('fast mode; run `python tools/test_godot.py` (or `--room <room>`) for house physics')
         built = built_rooms()

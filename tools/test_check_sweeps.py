@@ -279,5 +279,36 @@ class OutlineAndSmall(unittest.TestCase):
         self.assertIn('no such sweep: travle', said.getvalue())
 
 
+class FurnishedClearance(unittest.TestCase):
+    """Check real meshes where available. Leave every finding in the standalone sweep report."""
+
+    def test_moving_parts_clear_the_room(self):
+        built = sorted(cs.GENERATED.glob('*/room.glb'))
+        if not built:
+            self.skipTest('build the rooms to check their moving parts')
+        # These parts are coupled. Godot tests their permitted joint positions
+        # in toilet.gd and oven.gd, while a mesh sweep moves them independently.
+        paired = {
+            'kitchen': [('oven door', 'oven rack 1'), ('oven door', 'oven rack 2'),
+                        ('dishwasher door', 'dishwasher rack upper'), ('dishwasher door', 'dishwasher rack lower')],
+            **{room: [('toilet lid', 'toilet seat')] for room in ('bathroom', 'half-bath', 'parents-bathroom')},
+        }
+        for path in built:
+            room = path.parent.name
+            with self.subTest(room=room):
+                issues = []
+                for hit in cs.sweep_room(room, only=('travel',)):
+                    facts = hit['numbers']
+                    moving = facts.get('with_part', '')
+                    other = facts.get('through', '').removesuffix(' wide open')
+                    # The vice spindle slides into its mounting in the workbench.
+                    if (room, moving, other) == ('garage', 'vice screw', 'workbench'):
+                        continue
+                    if any({moving, other} == {'moving ' + a, 'moving ' + b} for a, b in paired.get(room, [])):
+                        continue
+                    issues.append(hit['part'] + ' ' + hit['what'])
+                self.assertEqual(issues, [])
+
+
 if __name__ == '__main__':
     unittest.main()

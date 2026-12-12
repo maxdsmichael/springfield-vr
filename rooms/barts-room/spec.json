@@ -57,7 +57,7 @@
      "fit": {"x": 1.12, "y": 0.36}, "rot": 180, "at": {"x": 0.62, "flush": "south"}},
     {"name": "bat", "tag": "grabbable", "material": "wood", "behaviour": "bat", "note": "Leaning on the wall, as in the game.",
      "source": {"game": [[[11.5, 12.8, 3.88], [11.95, 13.25, 4.9]]]}, "fit": {"z": 0.62}, "rot": 180, "at": {"x": 3.12, "y": 3.55}},
-    {"name": "chair", "tag": "grabbable", "material": "wood", "mass": 6.0, "cap": "#1955A3", "note": "The game's chair, narrowed to a kid's desk chair, about half a metre square.", "source": {"game": [[[11.6, 7.5, 3.85], [12.57, 8.75, 5.2]]]}, "fit": {"x": 0.5, "y": 0.48, "z": 0.86}, "at": {"x": 2.3, "y": 2.13}},
+    {"name": "chair", "tag": "grabbable", "material": "wood", "mass": 6.0, "cap": "#1955A3", "note": "The game's chair, narrowed to a kid's desk chair, about half a metre square.", "source": {"game": [[[11.6, 7.5, 3.85], [12.57, 8.75, 5.2]]]}, "fit": {"x": 0.5, "y": 0.48, "z": 0.86}, "at": {"x": 2.2, "y": 2.13}},
     {"name": "desk lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp", "note": "The game's clamp lamp. A push button on a little switch box on the desk lights its head.",
      "source": {"game": [[[13.0, 8.7, 4.77], [13.6, 9.4, 5.8]]]}, "fit": {"z": 0.5}, "at": {"x": 3.02, "y": 2.58, "z": {"bottom": 0.755}},
      "split": [{"name": "lamp shade", "surface": "cloth", "pieces": true, "box": [[2.84, 2.37, 1.08], [3.1, 2.65, 1.27]]}],

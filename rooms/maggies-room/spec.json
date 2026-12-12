@@ -34,6 +34,7 @@
        {"name": "game changing pad", "box": [[-0.02, 0.23, 0.70], [0.56, 1.11, 0.96]], "remove": true}
      ],
      "add": [
+       {"name": "changing table deck", "surface": "wood", "shape": "box", "box": [[0.023, 0.252, 0.682], [0.517, 1.086, 0.712]], "colour": "#9479BD"},
        {"name": "changing pad", "surface": "cloth", "shape": "box", "box": [[0.035, 0.265, 0.712], [0.505, 1.07, 0.84]], "colour": "#CFE6F2"},
        {"name": "changing pad roll west", "surface": "cloth", "shape": "round", "axis": [0, 1, 0], "box": [[0.035, 0.265, 0.82], [0.095, 1.07, 0.88]], "colour": "#CFE6F2"},
        {"name": "changing pad roll east", "surface": "cloth", "shape": "round", "axis": [0, 1, 0], "box": [[0.445, 0.265, 0.82], [0.505, 1.07, 0.88]], "colour": "#CFE6F2"}
@@ -52,7 +53,10 @@
        {"name": "moving xylophone bar 4", "surface": "metal", "pieces": true, "box": [[1.209, 0.6, 0.075], [1.27, 0.9, 0.105]], "button": {"push": [0, 0, -1], "travel": 0.004}},
        {"name": "moving xylophone bar 5", "surface": "metal", "pieces": true, "box": [[1.147, 0.6, 0.075], [1.205, 0.9, 0.105]], "button": {"push": [0, 0, -1], "travel": 0.004}},
        {"name": "moving xylophone bar 6", "surface": "metal", "pieces": true, "box": [[1.095, 0.6, 0.075], [1.142, 0.9, 0.105]], "button": {"push": [0, 0, -1], "travel": 0.004}}
-     ]},
+     ],
+     "add": [
+       {"name": "xylophone rail front", "surface": "wood", "shape": "box", "box": [[1.12, 0.68, 0.055], [1.48, 0.695, 0.077]], "colour": "#C98443"},
+       {"name": "xylophone rail back", "surface": "wood", "shape": "box", "box": [[1.12, 0.805, 0.055], [1.48, 0.82, 0.077]], "colour": "#C98443"}]},
     {"name": "pacifier", "tag": "grabbable", "behaviour": "squeaky", "material": "rubber", "colour": "#D9443F", "note": "The game's pull-toy ring, small and red, is its handle; the shield and the teat are added.", "source": {"game": [[[10.84, 1.39, 3.89], [10.92, 1.47, 3.94]]]}, "fit": {"x": 0.035}, "at": {"x": 0.2, "y": 1.405, "z": {"bottom": 0.716}},
      "add": [
        {"name": "pacifier shield", "surface": "plastic", "shape": "round", "axis": [0, 0, 1], "box": [[0.177, 1.412, 0.722], [0.223, 1.458, 0.729]], "colour": "#D9443F"},

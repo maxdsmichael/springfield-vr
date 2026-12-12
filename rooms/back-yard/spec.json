@@ -3782,6 +3782,10 @@
             ]
           ]
         }
+      ],
+      "add": [
+        {"name": "lid hanger", "surface": "metal", "shape": "box", "box": [[6.589, 1.791, 0.793], [6.611, 1.81, 0.909]], "colour": "#49444E"},
+        {"name": "lid hanger lip", "surface": "metal", "shape": "box", "box": [[6.589, 1.754, 0.896], [6.611, 1.795, 0.909]], "colour": "#49444E"}
       ]
     },
     {

@@ -15,6 +15,7 @@ var right: XRController3D
 
 
 func _ready() -> void:
+	Settings.file = "user://test-house-%d-%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
 	app = load("res://main.tscn").instantiate()
 	add_child(app)
 	await get_tree().create_timer(2.0).timeout
@@ -57,6 +58,8 @@ func _ready() -> void:
 	for p in app.find_children("*", "VideoStreamPlayer", true, false):
 		(p as VideoStreamPlayer).stop()
 	await get_tree().create_timer(0.06).timeout
+	if FileAccess.file_exists(Settings.file):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.file))
 	get_tree().quit(1 if failed else 0)
 
 
@@ -227,7 +230,7 @@ func _loose_things() -> void:
 	for h: Holdable in get_tree().get_nodes_in_group(Holdable.GROUP):
 		if h is Carried and (h as Carried).looks and String((h as Carried).looks.name) in ["couch", "bed"]:
 			fixed_loose.append(str((h as Carried).looks.get_path()))
-	check("the couch and the beds are fixed, not loose things %s" % fixed_loose, fixed_loose.is_empty())
+	check("the couch and the beds are fixed, not loose things %s" % [fixed_loose], fixed_loose.is_empty())
 
 	# The coffee maker lifted off the counter and put back stays on the counter.
 	var kettle: Carried = _holdable("Loose coffee maker")
@@ -375,7 +378,11 @@ func _made_parts_on() -> void:
 	for h: Node in get_tree().get_nodes_in_group(Holdable.GROUP):
 		if not (h is Carried) and h.get_parent() is MeshInstance3D:
 			var pinched := h.get_parent() as MeshInstance3D
-			parts.append([pinched, (pinched.get_parent() as Node3D).global_basis.inverse() * Vector3.DOWN])
+			# Knobs are mounted along the spindle. World down misses a vertical dashboard.
+			var into := (pinched.get_parent() as Node3D).global_basis.inverse() * Vector3.DOWN
+			if h is Knob:
+				into = pinched.basis * h.axis
+			parts.append([pinched, into])
 	for entry in parts:
 		var btn := entry[0] as MeshInstance3D
 		if btn == null or btn.mesh == null or not House.extras(btn).is_empty():

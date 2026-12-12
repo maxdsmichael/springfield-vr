@@ -18,9 +18,9 @@
     {"name": "side window", "wall": "east", "type": "window", "from": 1.4, "width": 1.6, "sill": 0.9, "height": 1.2}
   ],
   "cupboards": [
-    {"name": "cupboard west", "box": [[0.0, 3.95, 0.0], [1.35, 4.4, 2.44]], "face": "south", "doors": 3, "closet": true, "shelves": 3},
-    {"name": "cupboard east", "box": [[3.05, 3.95, 0.0], [4.4, 4.4, 2.44]], "face": "south", "doors": 3, "closet": true, "shelves": 3},
-    {"name": "window seat", "box": [[1.35, 3.95, 0.0], [3.05, 4.4, 0.42]], "face": "south", "doors": 4, "shelves": 0}
+    {"name": "cupboard west", "box": [[0.0, 3.95, 0.0], [1.35, 4.4, 2.44]], "face": "south", "swing": 76, "doors": 3, "closet": true, "shelves": 3},
+    {"name": "cupboard east", "box": [[3.05, 3.95, 0.0], [4.4, 4.4, 2.44]], "face": "south", "swing": 76, "doors": 3, "closet": true, "shelves": 3},
+    {"name": "window seat", "box": [[1.35, 3.95, 0.0], [3.05, 4.4, 0.42]], "face": "south", "swing": 76, "doors": 4, "shelves": 0}
   ],
   "boxes": [
     {"name": "window seat cushion", "surface": "cloth", "colour": "cushion", "box": [[1.37, 3.97, 0.42], [3.03, 4.38, 0.5]]},

@@ -312,7 +312,8 @@ func _build_controls() -> void:
 	hm.radial_segments = 12
 	horn_mesh.mesh = hm
 	horn_mesh.material_override = dark
-	horn_mesh.transform = Transform3D(wheel_basis, HORN_LOCAL + Vector3(0.0, 0.014, 0.027))
+	# Seat the pad on the end of the column, along the tilted wheel's own axis.
+	horn_mesh.transform = Transform3D(wheel_basis, HORN_LOCAL + wheel_basis.y * .022)
 	frame.add_child(horn_mesh)
 	Trim.solid(horn_mesh)
 	app.house.outline(horn_mesh)
@@ -337,6 +338,11 @@ func _build_controls() -> void:
 		stalk.bar(Vector3(-.340,.821,-.458),Vector3(.175,.012,.014),Color("#CBC0B5"),.32)
 		stalk.cushion(Vector3(-.261,.848,-.458),Vector3(.052,.025,.026),Color("#352837"))
 	stalk.finish(frame,"column stalks")
+	# Both switches sit proud of the dash. Their sockets run back into its face.
+	var sockets := Trim.new()
+	sockets.bar(Vector3(SWITCH_LOCAL.x, SWITCH_LOCAL.y, -.53), Vector3(.027,.027,.048), Color("#46343F"))
+	sockets.bar(Vector3(-.645,.682,-.533), Vector3(.048,.032,.033), Color("#302733"))
+	sockets.finish(frame, "dashboard sockets")
 	# 2. Chrome dashboard headlight pull-knob:
 	var sw_mesh := MeshInstance3D.new()
 	sw_mesh.name = "moving car headlights"

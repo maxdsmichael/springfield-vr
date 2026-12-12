@@ -105,7 +105,9 @@ func _clear_of_the_yard(t: Node) -> void:
 		query.collision_mask = Layers.HAND_WORLD
 		var in_room := []
 		for hit in t.get_world_3d().direct_space_state.intersect_shape(query, 1024):
-			var mesh: Node = hit.collider.get_meta("prop", null)
+			if not hit.collider.has_meta("prop"):
+				continue
+			var mesh: Node = hit.collider.get_meta("prop")
 			if mesh and yard.is_ancestor_of(mesh):
 				in_room.append(String(mesh.name))
 		t.check("and nothing of the yard is inside Bart's room (%s)" % ", ".join(in_room), in_room.is_empty())

@@ -64,9 +64,9 @@
     {"name": "valley picture", "tag": "grabbable", "source": {"model": "valley_print"}, "fit": {"x": 0.84, "y": 0.04, "z": 0.52}, "at": {"x": 0.021, "y": 3.632, "z": {"bottom": 1.17}}, "material": "picture_frame", "rot": 90, "has_place": true},
     {"name": "hall runner", "tag": "fixed", "source": {"model": "hall_runner"}, "fit": {"x": 0.62, "y": 2.24, "z": 0.005}, "at": {"x": 0.455, "y": 2.02, "z": {"bottom": 0.001}}, "solid": false, "material": "cloth"},
     {"name": "doorbell chime", "surface": "metal", "tag": "opens", "behaviour": "door_chime", "note": "The doorbell's chime box, high on the wall above the front door's latch side, with two brass tubes hanging under it: the short one, tube 1, is the higher note. Strike a tube and it rings. Its bell push is outside, on the porch (rooms/front-porch): pushed, the plunger between the tubes strikes tube 1, ding; let out, its spring throws it back into tube 2, dong.", "source": {"model": "wall_box"}, "colour": "#F4F1E6", "fit": {"x": 0.06, "y": 0.28, "z": 0.15}, "rot": 90, "at": {"x": 2.1, "flush": "south", "z": {"centre": 2.055}}, "add": [
-       {"name": "doorbell chime tube 1", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[2.02, 0.065, 1.76], [2.045, 0.09, 1.98]], "colour": "#D9B44A"},
-       {"name": "doorbell chime tube 2", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[2.155, 0.065, 1.7], [2.18, 0.09, 1.98]], "colour": "#D9B44A"},
-       {"name": "doorbell chime coil", "surface": "metal", "shape": "box", "box": [[2.085, 0.062, 1.938], [2.115, 0.093, 1.98]], "colour": "#2B2530"},
+       {"name": "doorbell chime tube 1", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[2.02, 0.054, 1.76], [2.045, 0.09, 1.99]], "colour": "#D9B44A"},
+       {"name": "doorbell chime tube 2", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[2.155, 0.054, 1.7], [2.18, 0.09, 1.99]], "colour": "#D9B44A"},
+       {"name": "doorbell chime coil", "surface": "metal", "shape": "box", "box": [[2.085, 0.054, 1.938], [2.115, 0.093, 1.99]], "colour": "#2B2530"},
        {"name": "moving doorbell chime plunger", "surface": "metal", "shape": "round", "axis": [1, 0, 0], "box": [[2.07, 0.07, 1.945], [2.13, 0.085, 1.96]], "colour": "#C9C9C9"}]},
     {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch", "note": "Beside the front door on its latch side, under the doorbell chime: at your hand as you come in. It switches the hall's ceiling lamp.",
      "source": {"model": "light_switch"}, "fit": {"z": 0.115}, "at": {"x": 2.0, "flush": "south", "z": {"centre": 1.2}}},
@@ -74,10 +74,10 @@
      "source": {"model": "light_switch"}, "fit": {"z": 0.115}, "at": {"x": 2.09, "flush": "south", "z": {"centre": 1.2}}},
     {"name": "ceiling lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp", "note": "Flush-mount frosted ceiling dome (models/ceiling_dome.glb, CC0) over the middle of the hall, clear of the stair opening; follows the light switch.",
      "source": {"model": "ceiling_dome"}, "fit": {"x": 0.32}, "at": {"x": 0.6, "y": 2.2, "z": "ceiling"}},
-    {"name": "under stairs door", "tag": "opens", "surface": "wood", "note": "Small closet door beside the stairs opening into the hollow under-stair storage space.", "source": {"model": "wall_box"}, "colour": "#2B2530", "fit": {"x": 0.024, "y": 0.41, "z": 0.012}, "at": {"x": 1.255, "y": 4.19, "z": {"bottom": 0.001}}, "add": [
-       {"name": "moving under stairs door", "surface": "wood", "shape": "box", "box": [[1.205, 3.985, 0.014], [1.230, 4.395, 1.642]], "colour": "#DC7FA3", "hinge": {"line": [[1.205, 4.395, 0.014], [1.205, 4.395, 1.642]], "max": 88}},
+    {"name": "under stairs door", "tag": "opens", "surface": "wood", "note": "Small closet door beside the stairs opening inward past the jamb, clear of the display and the neighbouring closet door.", "source": {"model": "wall_box"}, "colour": "#2B2530", "fit": {"x": 0.024, "y": 0.41, "z": 0.012}, "at": {"x": 1.255, "y": 4.19, "z": {"bottom": 0.001}}, "add": [
+       {"name": "moving under stairs door", "surface": "wood", "shape": "box", "box": [[1.205, 3.985, 0.014], [1.230, 4.395, 1.642]], "colour": "#DC7FA3", "hinge": {"line": [[1.23, 4.395, 0.014], [1.23, 4.395, 1.642]], "max": 88}},
        {"name": "under stairs knob", "surface": "metal", "shape": "ball", "on": "moving under stairs door", "box": [[1.178, 4.020, 0.780], [1.208, 4.050, 0.810]], "colour": "#A85FA0"}]},
-    {"name": "pony skeleton", "tag": "grabbable", "material": "wood", "mass": 1.8, "note": "Clean-room pony skeleton easter egg tucked inside the small closet behind the stairs (models/pony_skeleton.glb, CC0).", "source": {"model": "pony_skeleton"}, "fit": {"z": 0.40}, "rot": 270, "at": {"x": 1.75, "y": 4.22, "z": {"bottom": 0.002}}}
+    {"name": "pony skeleton", "tag": "grabbable", "material": "wood", "mass": 1.8, "note": "Clean-room pony skeleton easter egg tucked inside the small closet behind the stairs (models/pony_skeleton.glb, CC0).", "source": {"model": "pony_skeleton"}, "fit": {"z": 0.40}, "rot": 270, "at": {"x": 1.95, "y": 4.22, "z": {"bottom": 0}}}
   ],
   "cameras": [
     {"name": "1-south-west-corner", "eye": [0.5, 0.25, 1.6], "look": [1.92, 4.0, 1.0]},

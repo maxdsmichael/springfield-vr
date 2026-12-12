@@ -16,7 +16,7 @@
     {"name": "window", "wall": "north", "type": "window", "from": 0.4, "width": 1.2, "sill": 0.9, "height": 1.2}
   ],
   "cupboards": [
-    {"name": "chest", "box": [[0.57, 3.5, 0], [1.43, 3.96, 0.8]], "face": "south", "drawers": 3}
+    {"name": "chest", "box": [[0.64, 3.5, 0], [1.50, 3.96, 0.8]], "face": "south", "drawers": 3}
   ],
   "boxes": [
     {"name": "sax stand foot", "surface": "metal", "box": [[0.6, 1.4, 0], [0.86, 1.66, 0.025]], "colour": "stand"},
@@ -39,7 +39,7 @@
      "split": [{"name": "lamp shade", "surface": "cloth", "box": [[1.85, 3.59, 0.735], [2.15, 3.89, 0.99]]}],
      "add": [{"name": "lamp bulb", "surface": "glass", "shape": "ball", "box": [[1.97, 3.71, 0.80], [2.03, 3.77, 0.86]], "colour": "#F4F1E6"},
              {"name": "moving pull chain", "surface": "metal", "shape": "ball", "box": [[1.9875, 3.6155, 0.69], [2.0125, 3.6405, 0.715]], "colour": "#C9A43A", "button": {"push": [0, 0, -1], "travel": 0.04}},
-             {"name": "moving pull chain cord", "surface": "metal", "shape": "box", "box": [[1.9985, 3.6265, 0.715], [2.0015, 3.6295, 0.77]], "colour": "#C9A43A"}]},
+             {"name": "moving pull chain cord", "surface": "metal", "shape": "box", "box": [[1.9985, 3.6265, 0.715], [2.0015, 3.6295, 0.812]], "colour": "#C9A43A"}]},
 
     {"name": "bed", "material": "cloth", "tag": "fixed", "cap": "#2663DE",
      "source": {"game": [[[-0.8, 7.9, 3.86], [2.33, 10.6, 5.8]]]},

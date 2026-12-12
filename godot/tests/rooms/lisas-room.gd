@@ -7,14 +7,14 @@ extends RefCounted
 const ROOM := "lisas-room"
 
 var heard: Array[String] = []   # the sounds played, by name, newest last
-var _listen: Callable
 
 
 func run(t: Node) -> void:
-	_listen = func(node: Node):
+	# A member holding a closure over heard would keep this RefCounted test alive.
+	var listen := func(node: Node):
 		if node is AudioStreamPlayer3D and node.stream:
 			heard.append(node.stream.resource_path.get_file().get_basename())
-	t.get_tree().node_added.connect(_listen)
+	t.get_tree().node_added.connect(listen)
 	await _door(t)
 	await _sliding_book(t)
 	await _loose_book(t)
@@ -36,7 +36,7 @@ func run(t: Node) -> void:
 	await _saxophone(t)
 	await t._room_light(ROOM)
 	await _tidy(t)
-	t.get_tree().node_added.disconnect(_listen)
+	t.get_tree().node_added.disconnect(listen)
 
 
 # How many times that sound has played since `since` sounds were heard.
