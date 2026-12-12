@@ -105,7 +105,7 @@ func _finalize_house(app: Node, layout: Dictionary, gym: bool) -> void:
 	_suppress_transparent_ink(self)
 	_apply_distance_lod()
 	if not gym and not layout.is_empty():
-		_batch_static_rooms(layout)
+		_batch_static_rooms()
 	if not _tree_hooked and is_inside_tree():
 		get_tree().node_added.connect(_on_tree_node_added)
 		get_tree().node_removed.connect(_on_tree_node_removed)
@@ -1273,19 +1273,12 @@ func _apply_distance_lod() -> void:
 						(sub as MeshInstance3D).visibility_range_end = outline_end
 
 
-func _batch_static_rooms(layout: Dictionary) -> void:
-	var portal_boxes: Array[AABB] = []
-	for p: Dictionary in layout.get("portals", []):
-		var raw: Array = p.get("box", [])
-		if raw.size() < 2:
-			continue
-		var a := Vector3(float(raw[0][0]), float(raw[0][2]), -float(raw[0][1]))
-		var b := Vector3(float(raw[1][0]), float(raw[1][2]), -float(raw[1][1]))
-		var pb := AABB(a.min(b), a.max(b) - a.min(b))
-		if pb.size.y < 2.1:
-			pb.size.y = 2.1
-		portal_boxes.append(pb.grow(0.15))
-
+# Each room's still, plain-painted meshes are merged into one StaticBatch: a draw call for each paint, not
+# for each mesh. Things at a doorway go in too. The batch spans its room, so RoomView puts it in every
+# doorway group of the room, and a shut door's doorway draws it whole, hidden behind the door. Keeping
+# doorway things out of the batch saved nothing there and cost every open room draw calls: about 8% more
+# on the benchmark tour, measured.
+func _batch_static_rooms() -> void:
 	for child in get_children():
 		if not (child is Node3D) or get_node_or_null("Ink " + String(child.name)) == null:
 			continue
@@ -1301,7 +1294,7 @@ func _batch_static_rooms(layout: Dictionary) -> void:
 				continue
 			if mi.get_meta("window_pane", false) or mi.get_meta("no_ink", false):
 				continue
-			if not _can_batch_static_mesh(mi, room_node, portal_boxes):
+			if not _can_batch_static_mesh(mi, room_node):
 				continue
 			var surf_mats := _batch_surface_materials(mi)
 			if surf_mats.is_empty():
@@ -1410,7 +1403,7 @@ func _batch_static_rooms(layout: Dictionary) -> void:
 			mi.set_meta("batched", true)   # drawn by the batch now: a mirror reflects the batch, not it (behaviours/mirror.gd)
 
 
-func _can_batch_static_mesh(mi: MeshInstance3D, room_node: Node3D, portal_boxes: Array[AABB]) -> bool:
+func _can_batch_static_mesh(mi: MeshInstance3D, room_node: Node3D) -> bool:
 	for child in mi.get_children():
 		if child is MeshInstance3D and (child.material_override == ink_material or child.material_override == line_material):
 			return false
@@ -1429,10 +1422,6 @@ func _can_batch_static_mesh(mi: MeshInstance3D, room_node: Node3D, portal_boxes:
 		if tag == "moves" or kind == "sky" or bool(info.get("dome", false)):
 			return false
 		cur = cur.get_parent()
-	var world_box := mi.global_transform * mi.mesh.get_aabb()
-	for pb: AABB in portal_boxes:
-		if world_box.intersects(pb):
-			return false
 	return true
 
 
