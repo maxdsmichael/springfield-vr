@@ -50,18 +50,59 @@ func _doors(t: Node) -> void:
 	var room: Node = t.app.house.get_node(ROOM)
 	t.check("the hallway has no stair rail and no back door",
 		room.find_child("stair rail*", true, false) == null and room.find_child("back yard*", true, false) == null)
-	var boxes := {}
-	for name in ["stairwell wall", "basement door jamb east", "basement door header"]:
-		var mesh: MeshInstance3D = room.find_child(name, true, false)
-		boxes[name] = mesh.global_transform * mesh.mesh.get_aabb() if mesh else AABB()
-	var wall: AABB = boxes["stairwell wall"]   # one piece round the corner: south end and east side
-	t.check("the stairwell wall stands from the floor to the ceiling, round the south end and the east side of the stairs (%s)" % wall,
-		wall.position.y < 0.01 and wall.end.y > 2.43 and wall.size.x > 0.74 and wall.size.z > 2.6)
-	var east := AABB(Vector3(9.08 + 0.69, 0, -4.06), Vector3(0.06, 2.44, 2.62))   # its east side: the door's frame is set in it
-	for name in ["basement door jamb east", "basement door header"]:
-		var other: AABB = boxes[name]
-		t.check("the stairwell wall meets the %s with no gap" % name,
-			other.has_volume() and east.grow(0.002).intersects(other) and not east.grow(-0.002).intersects(other))
+	await _stairwell_walls(t)
+
+
+# The walls round the basement stairs, felt with rays as the body and hands feel them. The build fuses
+# touching wall blocks into one mesh so no fake seam line is drawn (build_room.merge_coplanar_walls), and
+# that piece keeps whichever block's name sorts first, so the stairwell wall is found by where it is, not
+# by its name. A ray through each face of it, at its foot, its middle and up by the ceiling, must stop at
+# that face, from outside and from inside the well, both on the body's layer (WORLD) and on the layer
+# hands and loose things meet (HAND_WORLD). A missing wall, a gap in it or one that isn't solid lets a ray through.
+func _stairwell_walls(t: Node) -> void:
+	await t.get_tree().physics_frame   # asked in the physics step, where the space is up to date
+	var space: PhysicsDirectSpaceState3D = t.app.house.get_world_3d().direct_space_state
+	var west := 9.08   # the hallway's west wall, in the house's x. North is -z
+	var heights := [0.05, 1.2, 2.42]   # at the floor (its skirting), its middle, and just under the 2.44 m ceiling
+	# The stairwell wall (room x 0 to 0.75, north 1.38 to 4.06) is 6 cm thick round its south end and east
+	# side. Its skirting stands 1.5 cm proud at the floor, so a ray that low may stop on that instead.
+	# [what, ray from, ray to, where it must stop along the ray's way]
+	var rays := []
+	for x in [0.02, 0.37, 0.72]:   # its south end, from the west wall to the corner
+		rays.append(["south end, from the hallway", Vector3(west + x, 0, -1.2), Vector3(west + x, 0, -1.6), -1.38])
+	for x in [0.07, 0.37, 0.67]:
+		rays.append(["south end, from inside the well", Vector3(west + x, 0, -1.6), Vector3(west + x, 0, -1.2), -1.44])
+	for north in [1.4, 2.7, 4.04]:   # its east side, from the corner to the landing (from 5 cm off it: the ceiling lamp hangs over the walkway)
+		rays.append(["east side, from the walkway", Vector3(west + 0.8, 0, -north), Vector3(west + 0.6, 0, -north), west + 0.75])
+	for north in [1.6, 2.7, 3.9]:
+		rays.append(["east side, from inside the well", Vector3(west + 0.55, 0, -north), Vector3(west + 0.92, 0, -north), west + 0.69])
+	var missed := []
+	for r: Array in rays:
+		var from: Vector3 = r[1]
+		var to: Vector3 = r[2]
+		var along := 2 if absf(to.z - from.z) > 0.01 else 0   # the axis the ray runs along
+		for h: float in heights:
+			for layer: int in [Layers.WORLD, Layers.HAND_WORLD]:
+				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from + Vector3.UP * h, to + Vector3.UP * h, layer))
+				var off := absf(hit.position[along] - float(r[3])) if hit else INF
+				if off > (0.02 if h < 0.1 else 0.003) or not hit.collider is StaticBody3D:
+					missed.append("%s at %.2f m up on %s (%s)" % [r[0], h, "WORLD" if layer == Layers.WORLD else "HAND_WORLD", "stopped at %s" % hit.position if hit else "went through"])
+	t.check("the stairwell wall stands from the floor to the ceiling, round the south end and the east side of the stairs, solid to body and hands (open: %s)" % [missed],
+		missed.is_empty())
+
+	# The basement door's frame (its east jamb up to 2.03 m, its header above) is set in the stairwell
+	# wall's east side, flush with its north face. Rays from the landing, every millimetre across where the
+	# frame meets that side, must all stop on that face: a gap there, however thin, would let one through.
+	for part: Array in [["basement door jamb east", 1.0], ["basement door header", 2.25]]:
+		var gaps := []
+		for mm in range(-12, 13):   # the jamb ends and the wall's east side begins at room x 0.69
+			var x := west + 0.69 + mm * 0.001
+			for layer: int in [Layers.WORLD, Layers.HAND_WORLD]:
+				var from := Vector3(x, part[1], -4.3)
+				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3(0, 0, 0.6), layer))
+				if not hit or absf(hit.position.z + 4.06) > 0.003 or not hit.collider is StaticBody3D:
+					gaps.append("x %.3f on %s" % [x, "WORLD" if layer == Layers.WORLD else "HAND_WORLD"])
+		t.check("the stairwell wall meets the %s with no gap (open: %s)" % [part[0], gaps], gaps.is_empty())
 
 
 # The basement door swung to its limit: its leaf and its far knob stay off the west wall. Then it is shut again.
@@ -80,13 +121,16 @@ func _wide_open_clear(t: Node) -> void:
 	await t._frames(2)
 
 
-# The closet door opened, the broom and then the mop come out in a hand, head and all, and fall when let go.
+# The closet door opened, the mop and then the broom come out in a hand, head and all, and fall when let go.
+# The mop stands in front of the broom, between it and the door, so it comes out first here; the other
+# way round is checked after (_broom_past_mop).
 func _broom_and_mop(t: Node) -> void:
 	var closet: Door = t._holdable("moving broom closet door", ROOM)
 	if closet:
 		closet.set_angle(closet.high)
 		await t._frames(5)
-	for name in ["broom", "mop"]:
+	var hallway := AABB(Vector3(9.08, 0.0, -4.6), Vector3(1.2, 2.44, 4.6))   # its floor: not down the basement stairs or off into another room
+	for name in ["mop", "broom"]:
 		var thing: Carried = t._holdable("Loose " + name, ROOM)   # a loose thing's body is kept apart from its room
 		t.check("the %s is a thing to carry" % name, thing != null)
 		if thing == null:
@@ -104,11 +148,15 @@ func _broom_and_mop(t: Node) -> void:
 		await t._grip(t.left, false)
 		await t._frames(150)
 		var rests := thing.body.global_transform * thing.box.get_center()
-		t.check("let go, the %s falls and comes to rest (its middle is %.2f m up)" % [name, rests.y], rests.y < out.y - 0.2 and thing.body.linear_velocity.length() < 0.2)
+		t.check("let go, the %s falls and comes to rest on the hallway floor (its middle is at %s)" % [name, rests],
+			rests.y < out.y - 0.2 and hallway.has_point(rests) and thing.body.linear_velocity.length() < 0.2)
 		await t._go(t.left, t.left.global_position + Vector3(-0.3, 0.3, 0))
 		t.check("the %s is wood, and lands like wood" % name, thing.kind == Matter.KINDS["wood"])
 
 	# Tidying stands them back in the closet, where they started.
+	t.app.house.tidy()
+	await t._frames(2)
+	await _broom_past_mop(t, closet, hallway)
 	t.app.house.tidy()
 	await t._frames(2)
 	for name in ["broom", "mop"]:
@@ -118,6 +166,38 @@ func _broom_and_mop(t: Node) -> void:
 		var home := thing.body.global_transform * thing.box.get_center()
 		var inside := AABB(Vector3(9.08, 0.0, -0.25), Vector3(0.29, 2.1, 0.25))   # inside the broom closet
 		t.check("tidying stands the %s back in the broom closet (%s)" % [name, home], inside.has_point(home) and thing.body.freeze)
+
+
+# The broom taken first and pulled straight out, through where the mop stands in front of it: it pushes
+# the mop out ahead of it, no faster than the hand moves, and the mop falls in the hallway. A held thing
+# chases the hand as fast as it must to close the gap in one step, so the broom, held back by the mop
+# while the hand went on, used to shove it at up to 12 m/s and fling it 9 m/s down the hall onto the
+# basement stairs' wall (Carried.NUDGES).
+func _broom_past_mop(t: Node, closet: Door, hallway: AABB) -> void:
+	if closet:
+		closet.set_angle(closet.high)
+		await t._frames(5)
+	var broom: Carried = t._holdable("Loose broom", ROOM)
+	var mop: Carried = t._holdable("Loose mop", ROOM)
+	if broom == null or mop == null:
+		return
+	var grip := broom.body.global_transform * (broom.box.get_center() + Vector3(0, 0.25, 0))
+	await t._go(t.left, grip + Vector3(0, 0, -0.4))
+	await t._go(t.left, grip)
+	await t._grip(t.left, true)
+	t.check("a hand takes the broom from behind the mop", broom.holder == t.left)
+	var from: Vector3 = t.left.global_position
+	var fastest := 0.0
+	for i in 20:   # out of the closet, north into the hallway, as above: about 1.3 m/s
+		t.left.global_position = from.lerp(grip + Vector3(0, 0.05, -0.35), (i + 1) / 20.0)
+		await t.get_tree().physics_frame
+		fastest = maxf(fastest, mop.body.linear_velocity.length())
+	await t._grip(t.left, false)
+	await t._frames(150)
+	var mop_at := mop.body.global_transform * mop.box.get_center()
+	t.check("pulled out past the mop, the broom pushes it no faster than the hand (%.1f m/s at most), and it comes to rest in the hallway (%s)" % [fastest, mop_at],
+		fastest < 3.0 and hallway.has_point(mop_at) and mop.body.linear_velocity.length() < 0.2)
+	await t._go(t.left, t.left.global_position + Vector3(-0.3, 0.3, 0))
 
 
 # A fingertip on the light switch darkens the hallway, and the ceiling lamp goes out with it.

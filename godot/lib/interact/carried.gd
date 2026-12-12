@@ -35,6 +35,7 @@ const PLACE_NEAR := 0.07     # metres: a loose part let go this near its place g
 const TOP_SPEED := 12.0      # metres a second: the fastest it chases the hand
 const TOP_SPIN := 30.0       # radians a second
 const LEFT_BEHIND := 0.25    # caught on something, this far behind the hand, it comes to the hand
+const NUDGES := 0.5          # metres a second: up against another loose thing, it goes no faster than the hand plus this (_physics_process)
 const HIT_SPEED := 0.6       # metres a second: slower touches are not a hit
 const PUSHING := 0.3         # metres a second: a hand slower than this, with the thing it holds stopped short of it, is pushing the thing on (pushed_toward)
 const THROWS_OFF := 1.5     # metres a second: striking something this fast, it loses what sits on it
@@ -81,6 +82,7 @@ var _last_impact_frame := -1000
 var _moving := Vector3.ZERO  # last step's speed, since a collision has already slowed it when we hear of it
 var _wanted: Vector3         # where the hand had it last step
 var _hand_speed := 0.0       # metres a second: how fast the hand that holds it is moving it
+var _hand_speed_was := 0.0   # and the step before: two physics steps can share one hand pose, so one step may read 0
 var _strain_clock := 0.0     # throttles low-frequency weight-strain haptics on heavy lifts
 static var _probe := PhysicsShapeQueryParameters3D.new()   # a ball that asks the physics what is at a point (touches)
 static var _balls := {}                                     # its sizes: radius -> a ball kept, not resized each ask (that rebuilds it in the physics)
@@ -680,19 +682,30 @@ func _physics_process(dt: float) -> void:
 	if holder == null or (needs_two_hands and second_holder == null):
 		return
 	var want := _wanted_pose()
+	_hand_speed_was = _hand_speed
 	_hand_speed = want.origin.distance_to(_wanted) / dt
 	_wanted = want.origin
 	var eff_mass := body.mass * (0.42 if second_holder != null else 1.0)
 	var weight_share := clampf(KEEPS_UP / maxf(eff_mass, 0.01), 0.0, 1.0)
 	var snap_dist := LEFT_BEHIND if eff_mass <= KEEPS_UP else lerpf(0.65, LEFT_BEHIND, weight_share)
 	var lag := want.origin.distance_to(body.global_position)
-	if lag > snap_dist and not needs_two_hands:
+	# Up against another loose thing it pushes that thing no faster than the hand moves. Chasing the
+	# hand, a held thing goes as fast as it must to close the gap in one step (up to TOP_SPEED), so one
+	# held back by a loose thing (a broom pulled out past the mop in front of it) would shove that
+	# thing at many times the hand's speed, and fling it down the hall as soon as it came free.
+	var nudging := _touching_loose()
+	# Nor does it jump to the hand into a loose thing: the two would be left inside each other, and the
+	# physics would shoot them apart. Jumping clear of one it is caught on (a level hung on the pegboard
+	# against the tape measure) is fine: that is how it comes away.
+	if lag > snap_dist and not needs_two_hands and not (nudging and _loose_at(want.orthonormalized())):
 		body.global_transform = want.orthonormalized()
 		body.linear_velocity = Vector3.ZERO
 		body.angular_velocity = Vector3.ZERO
 		return
 	var keen := 1.0 if eff_mass <= KEEPS_UP else clampf(weight_share, 0.075, 1.0)
 	var max_speed := TOP_SPEED if eff_mass <= KEEPS_UP else lerpf(2.4, TOP_SPEED, weight_share)
+	if nudging:
+		max_speed = minf(max_speed, maxf(_hand_speed, _hand_speed_was) + NUDGES)
 	var max_spin := TOP_SPIN if eff_mass <= KEEPS_UP else lerpf(3.5, TOP_SPIN, weight_share)
 	if body.mass >= 4.5 and lag > 0.06 and _hand_speed > 0.25:
 		_strain_clock -= dt
@@ -708,6 +721,36 @@ func _physics_process(dt: float) -> void:
 	if angle > PI:
 		angle -= TAU
 	body.angular_velocity = body.angular_velocity.lerp((turn.get_axis() * angle / dt).limit_length(max_spin) if absf(angle) > 0.001 else Vector3.ZERO, keen)
+
+
+# Whether it touches another loose thing now: one a hand could take, frozen where its room put it or not.
+# Only a thing in a hand asks, and contact_monitor already keeps the list.
+func _touching_loose() -> bool:
+	for other: Node in body.get_colliding_bodies():
+		if Holdable.of(other) is Carried:
+			return true
+	return false
+
+
+# Whether it would be inside another loose thing, put at `pose`. Its riders ride along, so they don't count.
+func _loose_at(pose: Transform3D) -> bool:
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.collision_mask = Layers.ITEMS
+	var skip: Array[RID] = [body.get_rid()]
+	for rider in riders:
+		if is_instance_valid(rider) and rider.seat == self:
+			skip.append(rider.body.get_rid())
+	ask.exclude = skip
+	var space := body.get_world_3d().direct_space_state
+	for shape: Node in body.get_children():
+		if not shape is CollisionShape3D or (shape as CollisionShape3D).disabled or (shape as CollisionShape3D).shape == null:
+			continue
+		ask.shape = (shape as CollisionShape3D).shape
+		ask.transform = pose * (shape as CollisionShape3D).transform
+		for found: Dictionary in space.intersect_shape(ask, 4):
+			if Holdable.of(found.collider) is Carried:
+				return true
+	return false
 
 
 static func _is_open_container(mesh: MeshInstance3D, info: Dictionary) -> bool:

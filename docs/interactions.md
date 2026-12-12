@@ -139,6 +139,8 @@ A behaviour with a motion nobody else has uses a plain `Holdable` with its own `
 
 Anything can push anything (decision I3). A door hangs on a real hinge, so a thrown bottle or your elbow can swing it. A thing you carry is pushed toward your hand, not glued to it, so it stops at a shelf or a wall (R5).
 
+A thing in your hand that is up against another loose thing pushes it no faster than your hand moves, plus half a metre a second (`Carried.NUDGES`). It doesn't jump to your hand through that thing either (`LEFT_BEHIND`). So a broom pulled out of the closet past the mop in front of it pushes the mop out and lets it fall. Why: a held thing chases your hand as fast as it must to close the gap in one step. Held back by the mop while your hand went on, the broom used to shove it at up to 12 m/s and fling it down the hall.
+
 Physics layers, in `godot/lib/layers.gd`:
 
 | Layer | What's on it | What it bumps into |

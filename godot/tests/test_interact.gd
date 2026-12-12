@@ -208,6 +208,27 @@ func _carried_checks() -> void:
 	check("tidying puts it back", cube.global_position.distance_to(origin) < 0.001 and cube.freeze)
 	listener.free()
 
+	# Pushed into another loose thing that is wedged fast for a moment and then comes free (a broom pulled
+	# out of a closet past the mop in front of it): the held thing shoves it no faster than the hand moves.
+	# Held back while the hand went on, it used to chase the hand at up to 12 m/s and fling the other.
+	var pushed_at := Vector3(-5, 1, -9)
+	var under := _fixed_box(pushed_at + Vector3(0, -0.1, -0.3), Vector3(0.6, 0.1, 1.2), Layers.HAND_WORLD)   # a floor under both
+	var pusher := _loose_cube(pushed_at)
+	var wedged := _loose_cube(pushed_at + Vector3(0, 0, -0.12))
+	await _hold(pushed_at + Vector3(0, 0.5, 0), false, 2)
+	await _hold(pushed_at, true, 2)
+	check("a hand takes the cube that will push", (pusher.get_meta("holdable") as Carried).holder == left_hand)
+	var fastest := 0.0
+	for i in 24:   # the hand goes on toward the other, 2 cm a frame (about 1.4 metres a second)
+		wedged.freeze = i < 8   # wedged fast for the first frames, as the mop was, then free
+		await _hold(pushed_at + Vector3(0, 0, -0.02 * (i + 1)), true, 1)
+		fastest = maxf(fastest, wedged.linear_velocity.length())
+	await _hold(pushed_at + Vector3(0, 0, -0.48), false, 2)
+	check("a held thing pushes a loose one no faster than the hand moves (%.1f m/s at most)" % fastest, fastest < 2.5 and not wedged.freeze)
+	pusher.free()
+	wedged.free()
+	under.free()
+
 	# A heavy bench (11 kg, 80 cm wide): lags behind one fast hand, takes a second hand on the other end
 	# to share the weight and tilt between both hands, and promotes the second hand cleanly if the first lets go.
 	var bench_pos := Vector3(-8, 1, -5)
