@@ -49,6 +49,7 @@ Listen through two full repeats in each place on the headset. The longest repeat
 - Sit in the treehouse. Listen for the roof above, leaves outside and individual drips landing on wood.
 - Move between the kitchen window and the rumpus room window. Listen for changes with the wind. Check the front door open and shut, then listen from upstairs and the basement.
 - Listen for the delay between lightning and thunder in a storm. Steady rain should have no thunder.
+- Scatter dry leaves in autumn. Listen for a short swish or crackle where the leaves move. The [park rustles](https://freesound.org/people/SpinOpel/sounds/771130/) and [dry leaf crackles](https://freesound.org/people/Garuda1982/sounds/528853/) should vary without a separate shoe thump.
 - Listen at noon and after dark in summer. Check for a quieter winter and wind in the autumn leaves.
 
 ## Shopping list
@@ -73,7 +74,7 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 
 ## Packaged effects
 
-The table covers all 275 .ogg and .wav files in godot/sounds. The [resource index](../godot/sounds/README.md) describes the game actions that use them.
+The table covers all 281 .ogg and .wav files in godot/sounds. The [resource index](../godot/sounds/README.md) describes the game actions that use them.
 
 | File | Verdict |
 |---|---|
@@ -218,6 +219,12 @@ The table covers all 275 .ogg and .wav files in godot/sounds. The [resource inde
 | `laundry_done.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
 | `laundry_drum.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `laundry_shut.wav` | Keep. Previously credited recording or layered recording. |
+| `leaf_rustle_1.ogg` | Keep. Dry leaves swishing in a park. CC0 1.0. |
+| `leaf_rustle_2.ogg` | Keep. Dry leaves crackling as they crush. CC0 1.0. |
+| `leaf_rustle_3.ogg` | Keep. Dry leaves swishing in a park. CC0 1.0. |
+| `leaf_rustle_4.ogg` | Keep. Dry leaves crackling as they crush. CC0 1.0. |
+| `leaf_rustle_5.ogg` | Keep. Dry leaves swishing in a park. CC0 1.0. |
+| `leaf_rustle_6.ogg` | Keep. Dry leaves crackling as they crush. CC0 1.0. |
 | `lighter_click_1.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `lighter_click_2.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `lighter_click_3.ogg` | Keep. Direct CC0 recording edited for playback. |
