@@ -133,12 +133,18 @@ func _remote(t: Node, tv: Node) -> void:
 	var arm_top := remote.body.global_position.y
 	t.check("on the couch's arm (%.2f m up, by its south end)" % arm_top, absf(arm_top - 0.53) < 0.03 and couch != null
 			and (couch.global_transform * couch.mesh.get_aabb()).grow(0.01).has_point(remote.body.global_position))
+	var marked := {"power": "power", "channel up": "up", "channel down": "down", "volume up": "plus", "volume down": "minus"}
+	t.check("each button is marked for its job (%s)" % [tv.remote.marks], tv.remote.marks == marked and tv.remote.buttons.size() == marked.size())
+	var words: Array = tv.remote.labels.map(func(l: Label3D) -> String: return l.text)
+	t.check("and the remote is labelled POWER, CH and VOL (%s), the words drawn only near it" % [words],
+			words == ["POWER", "CH", "VOL"] and tv.remote.labels.all(func(l: Label3D) -> bool: return l.visibility_range_end > 0.0))
+	t.check("lying there, nobody holding it, it does nothing each frame", not tv.remote.is_processing())
 	var hand: XRController3D = t.right
 	var at := remote.body.global_position
 	await t._go(hand, at + Vector3(0, 0.2, 0))
 	await t._go(hand, at + Vector3(0, 0.01, 0))
 	await t._grip(hand, true)
-	t.check("a hand picks up the remote", remote.holder == hand)
+	t.check("a hand picks up the remote, and it wakes", remote.holder == hand and tv.remote.is_processing())
 	await t._go(hand, at + Vector3(-0.3, 0.35, 0), 30)
 	await t._frames(20)
 	t.check("and lifts it off the arm (%.2f m)" % (remote.body.global_position.y - at.y), remote.body.global_position.y - at.y > 0.25)
@@ -194,6 +200,7 @@ func _remote(t: Node, tv: Node) -> void:
 	var rest := remote.body.global_position
 	t.check("let go, it lands and settles (at %.2f m up, moving %.3f m/s)" % [rest.y, remote.body.linear_velocity.length()],
 			rest.y > 0.0 and rest.y < at.y and remote.body.linear_velocity.length() < 0.05)
+	t.check("and sleeps again", not tv.remote.is_processing())
 
 
 # Pat a cushion: you sit on it, facing the TV, eyes at a seated height, with the remote in reach. The

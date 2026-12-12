@@ -51,14 +51,16 @@ const SOUNDS := {"small": [250.0, 5000.0], "old": [500.0, 2600.0]}   # the speak
 const REMOTE_RANGE := 6.0               # metres: the remote works this near the set (anywhere in the TV room)
 const VOLUME_STEP := deg_to_rad(27.0)   # one press of a volume button turns the knob this far: ten presses right round
 const OSD_SECONDS := 2.4                # seconds the retro green volume bar lingers after a change
-# The remote's buttons, on its top: name, colour, where (along it from its middle toward its back, across
-# it), the arrow on it. Its front end, which points at the set as it lies, is -x.
+# The remote's buttons, on its top: name, colour (docs/style.md), where (along it from its middle toward
+# its back, across it), the mark on it. Its front end, which points at the set as it lies, is -x; held,
+# channel is on your left and volume on your right. Then the words printed between them.
 const REMOTE_BUTTONS := [
-	["power", Color(0.88, 0.25, 0.17), Vector2(-0.068, 0.0)],
-	["channel up", Color(0.95, 0.83, 0.36), Vector2(-0.034, 0.014), "up"],
-	["volume up", Color(0.5, 0.77, 0.79), Vector2(-0.034, -0.014), "up"],
-	["channel down", Color(0.95, 0.83, 0.36), Vector2(-0.004, 0.014), "down"],
-	["volume down", Color(0.5, 0.77, 0.79), Vector2(-0.004, -0.014), "down"]]
+	["power", Color("#E0402B"), Vector2(-0.062, 0.0), "power"],
+	["channel up", Color("#F2D45C"), Vector2(-0.026, 0.0135), "up"],
+	["volume up", Color("#80C4C9"), Vector2(-0.026, -0.0135), "plus"],
+	["channel down", Color("#F2D45C"), Vector2(0.018, 0.0135), "down"],
+	["volume down", Color("#80C4C9"), Vector2(0.018, -0.0135), "minus"]]
+const REMOTE_WORDS := [["POWER", Vector2(-0.046, 0.0)], ["CH", Vector2(-0.004, 0.0135)], ["VOL", Vector2(-0.004, -0.0135)]]
 
 var app: Node
 var tv: Node3D
@@ -450,7 +452,7 @@ func _remote() -> void:
 	var looks := tv.get_parent().find_child("tv remote", true, false)
 	if looks == null or not looks.has_meta("carried"):
 		return
-	remote = RemoteControl.make(looks.get_meta("carried"), REMOTE_BUTTONS, app.house)
+	remote = RemoteControl.make(looks.get_meta("carried"), REMOTE_BUTTONS, app.house, REMOTE_WORDS)
 	remote.pressed.connect(_remote_pressed)
 
 

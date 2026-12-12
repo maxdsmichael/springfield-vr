@@ -379,5 +379,14 @@
     "licence": "CC0-1.0",
     "coloured": true,
     "notes": "Low-poly cartoon pony skeleton with equine skull, eye socket brow ridges, neck, ribcage hoops, spine, pelvis and four folded bony legs resting on z=0, built by tools/blender/make_easter_egg_models.py."
+  },
+  "tv_remote": {
+    "file": "tv_remote.glb",
+    "title": "Chunky cartoon TV remote",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Rounded, tapered dark plum remote body with a red infrared window, built by tools/blender/make_hero_models.py. Its buttons and labels are added in the app (godot/lib/remote_control.gd)."
   }
 }

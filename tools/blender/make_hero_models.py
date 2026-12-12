@@ -5,12 +5,15 @@
                              contoured smiling orange bill and eyes)
     - models/mug.glb         Hollow ceramic mug with swept C-handle (Vessel-compatible)
     - models/bowl.glb        Hollow ceramic bowl with foot ring (Vessel-compatible)
+    - models/tv_remote.glb   The TV room's chunky remote: a rounded, tapered body (its buttons are added in the app)
 
 Run with:
     blender -b --python tools/blender/make_hero_models.py
+    blender -b --python tools/blender/make_hero_models.py -- tv_remote     (just the ones named)
 """
 import math
 import os
+import sys
 
 import bmesh
 import bpy
@@ -1754,18 +1757,63 @@ def build_barbecue() -> None:
     export_glb('barbecue.glb')
 
 
-build_saxophone()
-build_rubber_duck()
-build_mug()
-build_bowl()
-build_sheet_music()
-build_wrench()
-build_spirit_level()
-build_tape_measure()
-build_trash_can()
-build_lighter_fluid()
-build_grill_lighter()
-build_saucepan()
-build_soap_bar()
-build_hand_saw()
-build_barbecue()
+# ---------- 16. Chunky Cartoon TV Remote (the TV room's; godot/lib/remote_control.gd adds its buttons) ----------
+# Lying flat along X with its front end (the infrared window) at -X: 0.20 m long, 0.056 m wide at the head,
+# narrowing to 0.046 m at the tail you hold, 0.024 m thick. Its top is flat, so the buttons sit level on it;
+# every edge is rounded off, in steps small enough that the only ink line round the body is its outline.
+def build_tv_remote() -> None:
+    clear_scene()
+    mats = [make_mat('remote_plum', '#3B3640'), make_mat('remote_window', '#7A1E2A')]
+    length, thick, edge = 0.200, 0.024, 0.006   # edge: the radius every edge is rounded to
+    head, tail = 0.028, 0.023                    # half-widths
+    sides, steps = 64, 5                         # points round the outline, steps round each edge
+
+    def half_width(x: float) -> float:   # full width over the buttons, then easing in to the tail
+        t = min(max((x + 0.04) / 0.14, 0.0), 1.0)
+        return head + (tail - head) * t * t * (3.0 - 2.0 * t)
+
+    # The top's outline (a squircle: straight sides, rounded ends), then the edge rounds out from it by `edge`.
+    inner = []
+    for i in range(sides):
+        a = 2.0 * math.pi * i / sides
+        c, s = math.cos(a), math.sin(a)
+        x = math.copysign(abs(c) ** 0.4, c) * (length / 2 - edge)
+        inner.append(Vector((x, math.copysign(abs(s) ** 0.4, s) * (half_width(x) - edge))))
+    out = []
+    for i in range(sides):   # outward, square to the outline
+        d = inner[(i + 1) % sides] - inner[i - 1]
+        out.append(Vector((d.y, -d.x)).normalized())
+    profile = [(math.cos(t), thick - edge + edge * math.sin(t)) for t in
+               (math.pi / 2 * (1 - k / steps) for k in range(steps + 1))]       # top edge: from the top round to the side
+    profile += [(math.cos(t), edge + edge * math.sin(t)) for t in
+                (-math.pi / 2 * k / steps for k in range(steps + 1))]           # bottom edge: from the side round under
+    bm = bmesh.new()
+    rings = [[bm.verts.new((p.x + n.x * edge * o, p.y + n.y * edge * o, z)) for o, z in profile]
+             for p, n in zip(inner, out)]
+    for i in range(sides):
+        a, b = rings[i], rings[(i + 1) % sides]
+        for j in range(len(profile) - 1):
+            bm.faces.new((a[j], b[j], b[j + 1], a[j + 1]))
+    for cap in (bm.faces.new([r[0] for r in rings]), bm.faces.new([r[-1] for r in reversed(rings)])):
+        bmesh.ops.poke(bm, faces=[cap])   # a fan from the middle, not long slivers across the top
+    # The infrared window: a dark red lens set into the front end.
+    add_box(bm, (-length / 2 - 0.0004, -0.010, 0.008), (-length / 2 + 0.004, 0.010, 0.016), mat_idx=1)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('tv_remote')
+    for m in mats:
+        me.materials.append(m)
+    bm.to_mesh(me)
+    bm.free()
+    for p in me.polygons:
+        p.use_smooth = p.material_index == 0
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new('tv_remote', me))
+    export_glb('tv_remote.glb')
+
+
+# blender -b --python tools/blender/make_hero_models.py -- tv_remote   makes just that one
+ONLY = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+for build in (build_saxophone, build_rubber_duck, build_mug, build_bowl, build_sheet_music, build_wrench,
+              build_spirit_level, build_tape_measure, build_trash_can, build_lighter_fluid, build_grill_lighter,
+              build_saucepan, build_soap_bar, build_hand_saw, build_barbecue, build_tv_remote):
+    if not ONLY or build.__name__[len('build_'):] in ONLY:
+        build()

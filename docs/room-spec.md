@@ -259,12 +259,12 @@ A prop with `"behaviour": "couch"` can be sat on. Nothing else goes in the spec:
 A TV (`"behaviour": "tv"`) takes two more parts, both optional:
 
 - **`moving tv knob volume`**, a part with a `knob` that has `turns` (and `ticks`): its volume. As the room starts, it plays as recorded. Clockwise to its stop is louder; anticlockwise to its other stop is silent. A record player's `moving record knob volume` is the same.
-- **`tv remote`**, a `loose` part anywhere in the same room (an `add` box on the couch, say): its remote control. The buttons are drawn on it by the TV.
+- **`tv remote`**, a `grabbable` prop or `loose` part anywhere in the same room, lying with its front end at -x and its top flat: its remote control. The TV room's is the `tv_remote` model. The buttons and their words are put on its top by the TV.
 
 ```json
 {"name": "moving tv knob volume", "shape": "round", "axis": [1, 0, 0], "box": [[0.573, 2.623, 0.314], [0.598, 2.688, 0.379]],
  "colour": "#3F8FD9", "mark": "#F4F1E6", "knob": {"axis": [1, 0, 0], "turns": [-45, 225], "ticks": 10}}
-{"name": "tv remote", "shape": "box", "box": [[3.56, 0.812, 0.522], [3.76, 0.866, 0.545]], "colour": "#3B3640", "loose": true, "material": "plastic"}
+{"name": "tv remote", "tag": "grabbable", "material": "plastic", "source": {"model": "tv_remote"}, "fit": {"x": 0.2}, "at": {"x": 3.66, "y": 0.839, "z": {"bottom": 0.522}}}
 ```
 
 ### Placing a prop by hand
