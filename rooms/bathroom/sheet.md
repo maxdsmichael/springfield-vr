@@ -8,7 +8,7 @@
 - The show, seasons 3 to 8: the kids' upstairs bathroom has teal tiled walls, a white tub with a shower curtain across it, the toilet beside it and a pedestal sink with a mirror cabinet over it.
 - Josh Weinstein's staff floor plan for where it sits: upstairs at the front, between the stairwell and Maggie's room.
 - Real sizes: a standard alcove tub is 1.52 m (60") long, 0.76 m (30") wide and 0.36 to 0.48 m high, and fills the wall between two walls; a toilet seat is 0.40 to 0.43 m high, its centre at least 0.38 m from anything beside it; a pedestal sink's rim is 0.83 to 0.86 m high; a medicine cabinet is about 0.4 to 0.6 m wide, 0.6 to 0.75 m high and 0.1 to 0.15 m deep, its bottom a little over 1.1 m up; a shower rod is about 2 m up.
-- The game has no tub, toilet or bathroom sink. It supplies the toilet's bowl (a nappy pail) and the sink's pedestal (a waste bin), as in the half bath, two small wall plates (a kitchen tap handle and the doorbell's plate) and a little bottle (the dining room's carafe, made small).
+- The game has no tub, toilet or bathroom sink. It supplies the sink's pedestal (a waste bin), as in the half bath, two small wall plates (a kitchen tap handle and the doorbell's plate) and a little bottle (the dining room's carafe, made small).
 
 ## Size and shell
 
@@ -31,7 +31,7 @@ The tub runs wall to wall across the south end, under the window, with the showe
 | tub (front, back, ends, bottom, drain) | 1.58 × 0.76 × 0.43; inside 1.42 × 0.60, 0.37 deep | fixed | built from sizes (`boxes`) |
 | bath taps: spout, pull-up diverter pin, hot and cold handles, shower arm and head | handles 6.6 cm across at 0.7 m, spout at 0.5 m, shower head at 1.9 m | knobs / slide | game wall plate (a kitchen tap handle); the rest built from sizes (`add`) |
 | shower curtain and rod | curtain 1.54 wide, from 0.3 to 1.96 m, hanging 3 cm in from the inside of the tub's front wall; rod at 2.0 m | cloth (curtain) | game flange (the doorbell's plate); rod and curtain built from sizes |
-| toilet: bowl, pedestal, tank, seat, lid, handle, water | bowl 0.37 wide, seat top 0.41, tank top 0.79 | opens | the half bath's toilet, turned to face east (game nappy pail and sizes) |
+| toilet: body, neck, tank, seat, lid, handle, water | body 0.37 wide, seat top 0.41, tank top 0.79 | opens | the half bath's toilet, turned to face east (`models/toilet_bowl.glb` and sizes) |
 | sink: pedestal, oval basin, ledge, taps, spout | 0.48 × 0.40, rim at 0.85 | opens | the half bath's sink, against the west wall (game waste bin and sizes) |
 | mirror cabinet: box, two shelves' worth of things, door, mirror, pull | 0.50 wide × 0.65 high × 0.15 deep, from 1.15 to 1.80 m | opens | built from sizes; the pill bottle on its bottom shelf is the game's carafe, small and amber |
 | wall tile, cap and cove | | fixed | built from sizes (`boxes`, walls) |
@@ -54,7 +54,7 @@ The toilet and the sink are the half bath's own props, moved and turned by a scr
 
 ## Checks
 
-- Toilet bowl 0.18 to 0.26 m deep and 0.34 to 0.40 m wide (along y, as it faces east); its top 0.38 to 0.41 m off the floor. Sink pedestal 0.68 to 0.74 m high. The tub's front 0.38 to 0.48 m high.
+- Toilet body 0.37 to 0.42 m high and 0.34 to 0.40 m wide (along y, as it faces east); its top 0.38 to 0.41 m off the floor. Sink pedestal 0.68 to 0.74 m high. The tub's front 0.38 to 0.48 m high.
 - Four cameras: from the doorway down the room to the tub; from beside the tub back to the door, with the sink and mirror cabinet; from the east side across the west wall (toilet, sink, cabinet); from beside the sink to the tub and the side of the toilet.
 - The room test, `godot/tests/rooms/bathroom.gd`, works the door and its lock, the toilet's lid, seat and flush, both sink taps on and off, draws the shower curtain by its hem (listening for its rings), turns both tub taps full on and checks the tub fills and keeps its water once shut, swings the mirror cabinet open and shut (listening for its catch), then runs "Tidy the room" and checks everything is back.
 

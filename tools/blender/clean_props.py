@@ -584,11 +584,6 @@ CLEAN_SIZES = {
     0.05,
     0.045
   ],
-  "parents-bathroom/toilet": [
-    0.47,
-    0.37,
-    0.22
-  ],
   "parents-bathroom/mirror cabinet": [
     0.031,
     0.076,
@@ -758,11 +753,6 @@ CLEAN_SIZES = {
     0.012,
     0.05,
     0.05
-  ],
-  "bathroom/toilet": [
-    0.47,
-    0.37,
-    0.22
   ],
   "bathroom/sink": [
     0.17,
@@ -1498,30 +1488,6 @@ def _build_parent_body(room_name: str, prop: dict, size: Vector, origin: Vector,
 
     if low == 'plant':
         _add_cyl(b, (-0.16, -0.16, 0.0), (0.16, 0.16, 0.24), 'z', 14, 0)
-        return _mesh_from_bmesh(name, b, mats)
-
-    if low == 'toilet':
-        # Hollow concave oval porcelain toilet bowl so `moving toilet water` and whirlpool show cleanly
-        segs = 18
-        wall_t = 0.032
-        ix, iy = max(hx - wall_t, 0.05), max(hy - wall_t, 0.05)
-        _add_cyl(b, (-ix, -iy, 0.0), (ix, iy, 0.025), 'z', segs, 0)
-        for i in range(segs):
-            a0 = 2.0 * math.pi * i / segs
-            a1 = 2.0 * math.pi * (i + 1) / segs
-            v_coords = [
-                (hx * math.cos(a0), hy * math.sin(a0), 0.0),
-                (hx * math.cos(a1), hy * math.sin(a1), 0.0),
-                (hx * math.cos(a1), hy * math.sin(a1), sz),
-                (hx * math.cos(a0), hy * math.sin(a0), sz),
-                (ix * math.cos(a0), iy * math.sin(a0), 0.02),
-                (ix * math.cos(a1), iy * math.sin(a1), 0.02),
-                (ix * math.cos(a1), iy * math.sin(a1), sz),
-                (ix * math.cos(a0), iy * math.sin(a0), sz),
-            ]
-            bv = [b.verts.new(c) for c in v_coords]
-            for q in ((0, 1, 2, 3), (7, 6, 5, 4), (3, 2, 6, 7), (1, 0, 4, 5)):
-                b.faces.new([bv[idx] for idx in q]).material_index = 0
         return _mesh_from_bmesh(name, b, mats)
 
     if low == 'bat':

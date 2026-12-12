@@ -7,7 +7,7 @@
 - Josh Weinstein's staff floor plan: the back row upstairs is three rooms of about the same width, their bathroom, Lisa's room and Bart's room. Theirs is the back left corner, over the TV room, and opens off their bedroom.
 - The show's upstairs bathroom: a tub with a shower curtain on a rail, a toilet, a mirror cabinet, a rubber duck. The show never settles its colours, so this one takes the house's pink walls with the half bath's white and teal tiled floor (docs/style.md, "Half bath"), the classic look of an American bathroom of the time.
 - Real sizes: an alcove tub is 1.52 × 0.76 m and about 0.5 m high, its inside about 0.4 m deep; a shower rail is about 1.95 m up; a toilet's seat is 0.40 to 0.43 m high; a mirror cabinet is about 0.5 m wide, 0.7 m tall and 0.12 to 0.15 m deep, its middle about 1.5 m up; a rubber duck is about 0.1 m long.
-- The game has no tub, bathroom cabinet or rubber duck. It supplies the nappy pail (the toilet's bowl, as in the half bath), its kitchen tap handles (wall roses for the spout and the shower rail), a wall outlet, its carafe (the pill bottle), specks of its broom and mop handles (hidden inside the hairspray can and the duck, which are drawn from sizes) and a small kitchen box (the toothpaste).
+- The game has no tub, bathroom cabinet or rubber duck. It supplies its kitchen tap handles (wall roses for the spout and the shower rail), a wall outlet, its carafe (the pill bottle), specks of its broom and mop handles (hidden inside the hairspray can and the duck, which are drawn from sizes) and a small kitchen box (the toothpaste).
 
 ## Size and shell
 
@@ -31,7 +31,7 @@ The tub stands across the north-west corner, in an alcove: the north and west wa
 | tub's spout, shower diverter pin, shower head, hot and cold taps, drain lever | taps 6 cm across, 0.77 m up on the tub wall; shower head at 1.68 m | knobs / slide | built from sizes (`add`) |
 | tub wall and wall tiles | 0.12 thick, tiles to 1.75 m | fixed | built from sizes (`boxes`) |
 | shower rail and curtain | rail 1.52 long at 1.95 m; curtain 1.46 wide, hem at 0.42 m, 8 cm below the rim | cloth (curtain) | built from sizes, on the game's other tap handle (the rail's rose) |
-| toilet | as the half bath's: bowl 0.37 × 0.47, seat top 0.41, tank top 0.79 | opens | the half bath's toilet, turned to face west (game nappy pail and `add` parts) |
+| toilet | as the half bath's: body 0.37 × 0.47, seat top 0.41, tank top 0.79 | opens | the half bath's toilet, turned to face west (`models/toilet_bowl.glb` and `add` parts) |
 | mirror cabinet | 0.50 wide, 0.70 tall, 0.145 deep, from 1.15 to 1.85 m | opens | built from sizes (`add`), beside the game's wall outlet |
 | hairspray | 0.05 across, 0.21 tall with its cap and nozzle | grabbable, metal | built from sizes (a round can, cap and nozzle, joined round a speck of the game's broom handle: the handle is bent, so it can't be the can) |
 | pill bottle | 0.04 across, 0.09 tall | grabbable, plastic | game carafe, with a lid |
@@ -56,7 +56,7 @@ None.
 ## Checks
 
 - With all their parts (`whole`): the tub 1.45 to 1.60 m long and 0.72 to 0.80 m deep; the mirror cabinet 0.12 to 0.20 m deep and 0.60 to 0.80 m tall; the shower rail 1.45 to 1.60 m long.
-- Toilet bowl 0.18 to 0.26 m deep and 0.34 to 0.40 m wide (along the wall), its top 0.38 to 0.41 m off the floor. Rubber duck 0.10 to 0.16 m long, 0.07 to 0.11 m high, its top 0.55 to 0.62 m up on the rim. Hairspray 0.04 to 0.07 m across and 0.16 to 0.22 m tall. Pill bottle 0.07 to 0.11 m tall.
+- Toilet body 0.37 to 0.42 m high and 0.34 to 0.40 m wide (along the wall), its top 0.38 to 0.41 m off the floor. Rubber duck 0.10 to 0.16 m long, 0.07 to 0.11 m high, its top 0.55 to 0.62 m up on the rim. Hairspray 0.04 to 0.07 m across and 0.16 to 0.22 m tall. Pill bottle 0.07 to 0.11 m tall.
 - Four cameras: from the doorway to the tub and the toilet; from by the toilet to the tub alcove; from the west side to the toilet and the mirror cabinet; from the north-east corner back to the door.
 - The room test, `godot/tests/rooms/parents-bathroom.gd`, works the door and its lock from inside; the toilet's lid, seat and flush; draws the curtain aside by its hem and listens for its rings; fills the tub from each tap, checks it keeps its water, then drains it with the lever and listens for the clunk and gurgle; fills it to the brim with a tap on and checks its overflow brings it down and nothing spills; opens the mirror cabinet, takes out the hairspray and shuts it again; squeezes and throws the duck and listens for its squeaks, checks it stops watching for water once it lies still on the floor, drops it into a half-full tub and checks it floats upright on the surface, goes down with the water, settles and stops working, lies on the bottom of the empty tub waiting with nothing running, and floats up again as it fills; takes it off the water and floats it again; with the curtain hanging, takes the duck from the rim five ways (fingers north, north and nearer the room, down, south, west) and checks the curtain stays, then takes the curtain a little way off; then runs "Tidy the room" and checks everything is back, the pill bottle and toothpaste too. The upstairs hall's test opens this room's door from the bedroom's side.
 
@@ -68,7 +68,6 @@ None.
 - The tub fills many times as fast as a real one, so it fills while you watch. A slower one would be truer but dull.
 - A vessel keeps no more than it holds: a full cup or basin with water still pouring in spills a trickle over its brim, and stops a moment after the pouring does (a small change to the shared lib/vessel.gd, for every cup and basin). A tub never gets that far: its overflow keeps it under the brim. Vessel also says `level_changed` each time its water rises or falls a centimetre, so the duck can wait without working (another small, additive change to the same file).
 - The clay shot from by the toilet (`2-tub`) shows a few short gaps in the ink along the tub's rim and the alcove wall's corner. They come from Blender's Freestyle lines in the clay render only: the app draws its own baked lines, and they are whole there.
-- The toilet is the half bath's, assembled from simple shapes. A real toilet model (CC0, with a licence entry) would serve all three bathrooms.
 
 ## Sounds
 

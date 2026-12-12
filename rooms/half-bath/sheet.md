@@ -20,15 +20,15 @@
 
 ## Layout
 
-The toilet stands against the north wall under the window, a little west of the middle (0.52 m from the west wall, so the paper holder fits beside it). The pedestal sink is on the east wall, just past the door's swing, with the mirror over it. The towel ring is on the east wall between the sink and the toilet, and the paper holder on the west wall a little in front of the bowl (its roll about 0.23 m in front of the bowl's front edge, within reach when seated), clear of the door's swing. The door swings in along the west side; nothing stands in its way.
+The toilet stands against the north wall under the window, a little west of the middle (0.52 m from the west wall, so the paper holder fits beside it). The pedestal sink is on the east wall, just past the door's swing, with the mirror over it. The towel ring is on the east wall between the sink and the toilet, and the paper holder on the west wall a little in front of the bowl (its roll about 0.2 m in front of the bowl's front edge, within reach when seated), clear of the door's swing. The door swings in along the west side; nothing stands in its way.
 
 ## Props
 
 | Prop | Real size | Tag | From |
 |---|---|---|---|
-| toilet: bowl | 0.37 × 0.47 × 0.22, from 0.17 to 0.39 up | opens | `models/toilet_bowl.glb` (CC0, contoured porcelain bowl) |
-| toilet: pedestal and its foot | 0.21 × 0.31, 0.19 high | fixed | built from sizes (`add`, rounds) |
-| toilet: tank and its lid, foot | 0.5 × 0.2, top at 0.79 | fixed | built from sizes (`add`) |
+| toilet: body (the bowl and its base, one piece) | 0.37 × 0.47 × 0.39, its rim 0.39 up | opens | `models/toilet_bowl.glb` (CC0, contoured porcelain body) |
+| toilet: neck | 0.18 × 0.28, from the floor to the tank, behind the bowl | fixed | built from sizes (`add`) |
+| toilet: tank and its lid | 0.5 × 0.18, sitting on the neck, top at 0.79 | fixed | built from sizes (`add`) |
 | toilet: seat (a ring) and lid | 0.37 × 0.46, seat top 0.41, lid top 0.43 | hinged | built from sizes (`add`) |
 | toilet: flush handle | 8 cm lever on the tank's front left | button | built from sizes (`add`) |
 | toilet: water | in the bowl, 0.12 m below the rim | moves | built from sizes (`add`) |
@@ -44,7 +44,7 @@ The toilet stands against the north wall under the window, a little west of the 
 ## Interactive
 
 - **Door** (shared doors part). Take a knob and swing it; it latches shut with a click. Turn the thumb-turn a quarter on the inside and the shut door won't open.
-- **Toilet lid and seat** (hinges, behaviour `toilet`). Lift the lid by its front edge and it stays up, leaning on the tank. The seat lies under the lid, so a hand gets at it only once the lid is well up (60 degrees); lift it too. With the lid only part way up, the seat stops just under it, not through it. The lid comes down only onto a lowered seat. Each clacks when it shuts.
+- **Toilet lid and seat** (hinges, behaviour `toilet`). Lift the lid by its front edge and it stays up, leaning on the tank (97 degrees: it goes no further, so it never passes into the tank). The seat lies under the lid, so a hand gets at it only once the lid is well up (60 degrees); lift it too. With the lid only part way up, the seat stops just under it, not through it. The lid comes down only onto a lowered seat. Each clacks when it shuts.
 - **Flush** (behaviour `toilet`). Push the handle down with a finger (a button with 3 cm of travel). A rush of water: a curved cel-shaded spiral whirlpool funnel and aerated rim-jet foam wash open in the bowl and deepen, the water swirling round faster and faster as it goes down the siphon; then the bowl fills again with a hiss and expanding refill rings, slowing to a stop. Pressing again mid-flush does nothing. About six seconds in all.
 - **Taps** (behaviour `tap`, as the kitchen sink's). Turn the mirrored left hot (red, counter-clockwise) or right cold (blue, clockwise) handle: water runs from the spout into the oval basin, more the further you turn, and the basin drains when you turn it off.
 - **Hand towel** (cloth, a rag on the ring's lower bar). Take it, or knock it: it comes off and lies where it lands. "Tidy the room" hangs it back.
@@ -57,12 +57,12 @@ The toilet stands against the north wall under the window, a little west of the 
 
 The behaviour is `godot/behaviours/toilet.gd`. It needs four parts on the prop, by name; copy the half bath's `toilet` prop and move it:
 
-- `moving toilet lid`: a `hinge` along the back of the bowl, opening up (its line runs east to west for a toilet facing south: the part turns counter-clockwise looking from the line's second point back to its first). About 105 degrees.
-- `moving toilet seat`: the same, just under the lid's line, about 95 degrees. A `ring` with `hole` about 0.64 makes it a seat.
+- `moving toilet lid`: a `hinge` along the back of the bowl, opening up (its line runs east to west for a toilet facing south: the part turns counter-clockwise looking from the line's second point back to its first). Open all the way, it leans on the tank: the tank lid's front is 6 cm behind the hinge, which allows 97 degrees. Further, or a hinge nearer the tank, and the lid goes into the tank: half a lid shows above it and half on its front.
+- `moving toilet seat`: the same, just under the lid's line and 2.5 cm in front of it, so the two don't overlap when both are up; 95 degrees. A `ring` with `hole` about 0.64 makes it a seat.
 - `moving toilet handle`: a `button` pushed down, `"push": [0, 0, -1]`, with a long `travel` (0.03): the flush lever.
 - `moving toilet water`: a flat `round` with a `mark`, lying in the bowl. Its mark is what shows the swirl. The behaviour draws the whirlpool under it, as wide as the water, so keep the water a little way down a bowl that narrows below it.
 
-Everything else on the prop (pedestal, tank, foot) is plain `add` rounds and boxes. Sounds: `toilet_flush`, `toilet_refill`, `toilet_clack`.
+The body is `models/toilet_bowl.glb`, standing on the floor. Everything else on the prop (the neck, the tank and its lid) is plain `add` boxes; the tank sits on the neck. `godot/tests/toilet_shape.gd` checks all of this for each toilet. Sounds: `toilet_flush`, `toilet_refill`, `toilet_clack`.
 
 ## Easter eggs
 
@@ -70,7 +70,7 @@ None.
 
 ## Checks
 
-- Toilet bowl 0.18 to 0.26 m deep and 0.34 to 0.40 m wide, standing on its pedestal; its top 0.38 to 0.41 m off the floor. Sink pedestal 0.68 to 0.74 m high. Paper holder 0.11 to 0.14 m wide.
+- Toilet body 0.37 to 0.42 m high and 0.34 to 0.40 m wide, standing on the floor; its top 0.38 to 0.41 m off the floor. Sink pedestal 0.68 to 0.74 m high. Paper holder 0.11 to 0.14 m wide.
 - Four cameras: from the doorway to the toilet; from beside the toilet back to the door; from the south-west corner to the sink and mirror; from the north-east corner to the paper holder and the side of the toilet.
 - The room test, `godot/tests/rooms/half-bath.gd`, works the door and its lock, the lid and seat (and the seat under a half-lifted lid), the flush, both taps on and off, the towel and the paper roll (spun and rolled back by a hand, pulled, torn by a tug and by pulling past a metre) with a hand, listens for the clacks, flush, refill, rustle and tear, then runs "Tidy the room" and checks everything is back.
 
@@ -78,7 +78,6 @@ None.
 
 - The show's own downstairs bathroom, if one is ever seen clearly: its colours would replace these.
 - A light switch and a ceiling light: not in the approved list, so not built. The room is lit with the house.
-- The toilet is assembled from simple shapes (a white pail for the bowl on a round pedestal, boxes for the tank). It reads as a toilet now, but the pail's rolled lip still shows. A model of a real toilet (CC0, with a licence entry) would look better, and the bathrooms upstairs could share it.
 - The hallway's matching opening stays a plain doorway. If the hallway's spec ever declares a door there too, one of the two must go (validate says so).
 
 ## Sounds
