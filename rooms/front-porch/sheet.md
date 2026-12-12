@@ -25,6 +25,8 @@
 
 ## Interactive
 
+- White gutters collect rain from the house, porch and garage. Water spills from the downpipes into small grates. Buried pipes take it to the storm drain by the kerb.
+- The birdbath also catches rain. Its surface ripples as it fills.
 - **Doorbell** (`behaviours/doorbell.gd`): push or strike with a thrown prop to chime "ding-dong" inside the front hall.
 - **Front door**: opens into the front hall via its outside brass knob (`Door.entrance`), and sports the Simpsons' brass spread-wing eagle door knocker on its upper panel (`DoorKnocker`).
 - **Mailbox**: fold down `moving mailbox door` to grab the rolled-up `morning newspaper`, and flip `moving mailbox flag` up or down.

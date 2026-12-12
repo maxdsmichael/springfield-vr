@@ -124,6 +124,23 @@ def house_layout(rooms: list[str]) -> dict:
         layout['rooms'][room] = godot_box((ox, oy, oz), (x1, y1, top))
         if 'outdoors' in spec:   # a yard: you walk on the room's own floor, but an eye can be anywhere in its "view" box
             layout['yards'][room] = godot_box((ox, oy, oz), (x1, y1, oz))
+            # Only flat paving catches the little rings. A sloping drive needs its own surface.
+            for slab in spec.get('boxes', []):
+                if slab.get('colour') not in ('concrete', 'street') or 'slope' in slab:
+                    continue
+                (ax, ay, _), (bx, by, z) = slab['box']
+                if z < 0.1:
+                    layout.setdefault('paving', []).append(godot_box((ox + ax, oy + ay, oz + z),
+                                                                    (ox + bx, oy + by, oz + z)))
+            # Share the builder's pitched roofs with the rain shadow and the gutters.
+            for roof in spec['outdoors'].get('roofs', []):
+                def roof_box(box):
+                    (x0, y0), (x2, y2) = box
+                    return godot_box((ox + x0, oy + y0, oz + roof['eave']),
+                                     (ox + x2, oy + y2, oz + roof['ridge']))
+                layout.setdefault('roofs', []).append({
+                    'room': room, 'name': roof['name'], 'box': roof_box(roof['box']),
+                    'cut': [roof_box(cut) for cut in roof.get('cut', [])]})
             (vx0, vy0), (vx1, vy1) = spec['outdoors'].get('view', [[0, 0], spec['size']])
             layout['rooms'][room] = godot_box((ox + vx0, oy + vy0, oz), (ox + vx1, oy + vy1, top))
             if spec['outdoors'].get('also'):

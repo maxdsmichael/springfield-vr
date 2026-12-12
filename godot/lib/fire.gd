@@ -268,9 +268,13 @@ static func spawn_steam_burst(parent: Node, at: Vector3, strength := 0.6) -> voi
 # Systemic water-douses-fire engine interaction: any water emitter, stream, splash, vessel or spreading
 # sheet calls `Fire.douse*` with its world position and water volume, extinguishing or quenching any
 # `Fire.GROUP` flame within reach without emitter-specific hardcoding.
-static func douse(tree: SceneTree, at: Vector3, radius := 0.16, litres := 0.02) -> int:
+static func douse(tree: SceneTree, at: Vector3, radius := 0.16, litres := 0.02, directly_hit: Node = null) -> int:
 	if tree == null or litres <= 0.0002:
 		return 0
+	# Rain checks each flame for shelter. A drop on this one mustn't also put
+	# out a different source just inside the umbrella or across a window.
+	if directly_hit:
+		return _quench(directly_hit, at, radius, litres, at)
 	_gather(tree)
 	if not _reach_all and not (_any_reach and _reach_box.grow(radius).has_point(at)):
 		return 0   # nothing lit or soaked anywhere near: most calls, as a sheet of water spreads
@@ -300,18 +304,22 @@ static func douse(tree: SceneTree, at: Vector3, radius := 0.16, litres := 0.02) 
 				hit_pt = c
 		if not near:
 			continue
-		if src.has_method("douse_at"):
-			if bool(src.douse_at(at, radius, litres)):
-				put_out += 1
-		elif src.has_method("extinguish"):
-			src.extinguish()
-			spawn_steam_burst(src, hit_pt, 0.5)
-			put_out += 1
-		elif src.has_method("set_lit"):
-			src.set_lit(false)
-			spawn_steam_burst(src, hit_pt, 0.35)
-			put_out += 1
+		put_out += _quench(src, at, radius, litres, hit_pt)
 	return put_out
+
+
+static func _quench(src: Node, at: Vector3, radius: float, litres: float, hit_pt: Vector3) -> int:
+	if src.has_method("douse_at"):
+		return int(bool(src.douse_at(at, radius, litres)))
+	if src.has_method("extinguish"):
+		src.extinguish()
+		spawn_steam_burst(src, hit_pt, 0.5)
+	elif src.has_method("set_lit"):
+		src.set_lit(false)
+		spawn_steam_burst(src, hit_pt, 0.35)
+	else:
+		return 0
+	return 1
 
 
 static func douse_segment(tree: SceneTree, from: Vector3, to: Vector3, radius := 0.12, litres := 0.02) -> int:

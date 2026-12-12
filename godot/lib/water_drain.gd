@@ -11,6 +11,10 @@ signal runoff_accepted(drain_id: StringName, litres: float, colour: Color, dt: f
 static var total_drained_litres := 0.0
 static var total_evaporated_litres := 0.0
 static var total_wiped_litres := 0.0
+static var roof_rain_litres := 0.0     # rain entering the connected gutters
+static var caught_rain_litres := 0.0   # rain entering vessels, before any vessel gain
+static var steam_rain_litres := 0.0    # rain on flames, also counted in evaporation
+static var roof_transit_litres := 0.0  # still en route to the street, included in falling
 static var ledger_by_drain := {}   # StringName -> Dictionary
 
 var drain_id: StringName = &"floor_drain"
@@ -29,15 +33,26 @@ static func reset_ledger() -> void:
 	total_drained_litres = 0.0
 	total_evaporated_litres = 0.0
 	total_wiped_litres = 0.0
+	# Tidying the rooms doesn't empty a pipe halfway to the street.
+	roof_rain_litres = roof_transit_litres
+	caught_rain_litres = 0.0
+	steam_rain_litres = 0.0
 	ledger_by_drain.clear()
+
+
+static func _mud_share(colour: Color, kind: StringName) -> float:
+	# Roof water goes straight into the pipe. The garage's colour estimate
+	# reads even the blue of clean rain as half mud.
+	if kind == &"roof_runoff" and colour == Water.COLOUR:
+		return 0.0
+	return clampf((colour.r - colour.b * 0.52) * 2.2, 0.0, 1.0)
 
 
 static func record_drain(id: StringName, litres: float, colour := Color("#bfe8fb"), kind: StringName = &"fixture") -> void:
 	if litres <= 0.0:
 		return
 	total_drained_litres += litres
-	var mud_factor := clampf((colour.r - colour.b * 0.52) * 2.2, 0.0, 1.0)
-	var mud_l := litres * mud_factor
+	var mud_l := litres * _mud_share(colour, kind)
 	if not ledger_by_drain.has(id):
 		ledger_by_drain[id] = {
 			"kind": kind,
@@ -84,7 +99,11 @@ static func summary(tree: SceneTree = null) -> Dictionary:
 	return {
 		"active_surface_litres": active_surface_l,
 		"active_vessel_litres": active_vessel_l,
-		"falling_litres": falling_l,
+		"falling_litres": falling_l + roof_transit_litres,
+		"roof_transit_litres": roof_transit_litres,
+		"roof_rain_litres": roof_rain_litres,
+		"caught_rain_litres": caught_rain_litres,
+		"steam_rain_litres": steam_rain_litres,
 		"drained_litres": total_drained_litres,
 		"evaporated_litres": total_evaporated_litres,
 		"wiped_litres": total_wiped_litres,
@@ -112,8 +131,7 @@ func accept_runoff(litres: float, colour: Color, dt: float) -> float:
 	if taken <= 0.0:
 		return 0.0
 	drained_litres += taken
-	var mud_factor := clampf((colour.r - colour.b * 0.52) * 2.2, 0.0, 1.0)
-	mud_drained += taken * mud_factor
+	mud_drained += taken * _mud_share(colour, drain_kind)
 	last_liquid_colour = last_liquid_colour.lerp(colour, 0.35)
 	draining_rate = taken / maxf(dt, 0.01)
 	record_drain(drain_id, taken, colour, drain_kind)

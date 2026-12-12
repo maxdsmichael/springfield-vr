@@ -19,11 +19,14 @@ const CYCLE_SECONDS := 900.0   # 15-minute full 24-hour day/night loop when Time
 signal lit(room: Node3D, on: bool)   # a room's lights went off or on (light()): its switches and ceiling lamps follow
 signal time_set                      # a clock was set (set_time()): every clock shows the new time at once
 signal finished_loading              # every room, portal and sound wall is in place
+signal daylight_changed(hour: float)
 
 var spawn_at := Vector3.ZERO
+var layout := {}  # The same room, window and roof bounds for sight, sound and weather.
 var spawn_yaw := 0.0
 var time_of_day := "day"
 var solar_hour := 13.2
+var overcast := 0.0
 var sky_shader: Shader
 var window_glass_shader: Shader
 var sky_materials: Array[ShaderMaterial] = []
@@ -83,7 +86,7 @@ func build(app: Node) -> void:
 	# or put a file called "gym" in the app's folder on the headset (like the TV's "autostart").
 	var gym: bool = manifest.has("gym") and ("--gym" in OS.get_cmdline_user_args() or FileAccess.file_exists(Media.QUEST_DIR + "gym"))
 	var start: Dictionary = manifest.gym if gym else manifest
-	var layout: Dictionary = manifest.get("layout", {})
+	layout = {} if gym else manifest.get("layout", {})
 	for yard_name: String in layout.get("yards", {}).keys():
 		_yards[yard_name] = true
 	spawn_at = Vector3(start.spawn[0], start.spawn[1], start.spawn[2])
