@@ -390,6 +390,7 @@ func _warm_extra_copies() -> Array[Material]:
 	var rain := ShaderMaterial.new()
 	rain.shader = preload("res://shaders/rain.gdshader")
 	out.append(rain)
+	out.append(preload("res://lib/leaf_art.gd").material())
 	# Shaving foam and lipstick marks (lib/smears.gd), and a spray's mist (behaviours/spray_bottle.gd):
 	# made at load by their behaviours, but kept here too should those rooms ever load later.
 	out.append(Smears.paint(Smears.Kind.FOAM))
@@ -1300,6 +1301,9 @@ func _batch_static_rooms() -> void:
 		var room_node := child as Node3D
 		var room_inv := room_node.global_transform.affine_inverse()
 		var merged_sources: Array[MeshInstance3D] = []
+		var crowns := {}
+		for tree: Dictionary in layout.get("leaf_yards", {}).get(String(room_node.name), {}).get("trees", []):
+			crowns[tree.name] = true
 		var buckets := {}
 		var bucket_order: Array[String] = []
 		for mi: MeshInstance3D in room_node.find_children("*", "MeshInstance3D", true, false):
@@ -1352,6 +1356,12 @@ func _batch_static_rooms() -> void:
 				var src_cols: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] != null else PackedColorArray()
 				var src_idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
 				var tint_col := bm.albedo_color
+				# Keep just the colour ranges of the trees. The rest of the yard
+				# stays in the same draw when autumn changes their leaves.
+				if tex == null and not crowns.is_empty() and crowns.has(String(mi.name)):
+					if not bucket.has("crowns"):
+						bucket.crowns = []
+					bucket.crowns.append([String(mi.name), s, base, src_verts.size(), tint_col])
 				for vi in src_verts.size():
 					b_verts.append(local_xf * src_verts[vi])
 					var n := (norm_xf * src_norms[vi]).normalized() if vi < src_norms.size() else Vector3.UP
@@ -1389,7 +1399,11 @@ func _batch_static_rooms() -> void:
 				out_arr[Mesh.ARRAY_TEX_UV] = bucket.uvs
 			if bucket.use_vcol:
 				out_arr[Mesh.ARRAY_COLOR] = bucket.cols
-			batch_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arr)
+			var flags := 0
+			if bucket.has("crowns"):
+				flags = Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE
+				batch_mesh.set_meta("crowns", [batch_mesh.get_surface_count(), bucket.crowns])
+			batch_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arr, [], {}, flags)
 			var bmat := StandardMaterial3D.new()
 			bmat.albedo_color = Color.WHITE
 			bmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED

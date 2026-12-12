@@ -44,6 +44,12 @@ Keep the deep blue at night. A few stars have four short points. The others are 
 | Overcast | `#BDCFDE` to `#4F638A` | Two banks with scalloped edges, darker in a storm |
 | Snow on grass | `#B3CFED` and `#EDF7FF` | Blue shade and a bright top |
 
+### Autumn leaves
+
+Keep the hedges green. Give each tree a different mix of gold `#FFCB49`, orange `#ED7233`, red `#D8462D` and brown `#97512C`. Match the fallen leaves to the tree above them.
+
+Mix pointed lobes with narrower blades. Give them a little curl, a dark brown ink edge, a stalk and a few fine veins. Keep the fold visible from either side as a leaf turns. Rain darkens the colour.
+
 ### Half bath
 
 | Where | Colour | Note |

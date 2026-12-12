@@ -13,6 +13,8 @@ those are ours, under the repo's MIT licence.
 
 ## Weather and the neighbourhood
 
+The six [dry leaf cuts](../../tools/sounds/recordings/leaves.py) play as `leaf_rustle`. Three have a broad swish and three have a sharper crackle.
+
 The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the original Freesound recordings and licences. Each loop below is one continuous recording. The time shown is the length after the join. The [edit script](../../tools/sounds/recordings/weather.py) only needs the sources to remake the edits.
 
 | Sound | What it is | Playback | Recorded by |
@@ -32,6 +34,12 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `nylon_tap_7` | A drop on the canopy, cut outside the loop | Once | SignatureSoundsOrg, CC0 1.0 |
 | `nylon_tap_8` | A drop on the canopy, cut outside the loop | Once | SignatureSoundsOrg, CC0 1.0 |
 | `rain_gutter` | Rain hitting a metal gutter | 37 s loop | DaniloSFX, CC0 1.0 |
+| `leaf_rustle_1` | Dry leaves swishing in a park | Once | [SpinOpel](https://freesound.org/people/SpinOpel/sounds/771130/), CC0 1.0 |
+| `leaf_rustle_2` | Dry leaves crackling as they crush | Once | [Garuda1982](https://freesound.org/people/Garuda1982/sounds/528853/), CC0 1.0 |
+| `leaf_rustle_3` | Dry leaves swishing in a park | Once | [SpinOpel](https://freesound.org/people/SpinOpel/sounds/771130/), CC0 1.0 |
+| `leaf_rustle_4` | Dry leaves crackling as they crush | Once | [Garuda1982](https://freesound.org/people/Garuda1982/sounds/528853/), CC0 1.0 |
+| `leaf_rustle_5` | Dry leaves swishing in a park | Once | [SpinOpel](https://freesound.org/people/SpinOpel/sounds/771130/), CC0 1.0 |
+| `leaf_rustle_6` | Dry leaves crackling as they crush | Once | [Garuda1982](https://freesound.org/people/Garuda1982/sounds/528853/), CC0 1.0 |
 | `wind_leaves` | Gusts through poplar leaves | 55 s loop | klankbeeld, CC BY 4.0 |
 | `wind_winter` | Gusts of winter wind | 87 s loop | kyles, CC0 1.0 |
 | `suburb_day` | Birds and distant traffic on a residential street | 92 s loop | conleec, CC0 1.0 |

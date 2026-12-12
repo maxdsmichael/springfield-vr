@@ -211,6 +211,8 @@ The same [edit script](../../tools/sounds/recordings/house_foley.py) mixes the f
 
 These are edits of real recordings from Freesound. The [editing script](../../tools/sounds/recordings/weather.py) lists the cuts, filters and gain. We used the high-quality Ogg previews at the original pitch. We trimmed the recordings, filtered rumble, adjusted levels and limited peaks. Long recordings have an equal-power crossfade at the join. Short sounds have faded ends. Sounds tied to a spot are mixed to mono so the game can place them.
 
+The [leaf edits](../../tools/sounds/recordings/leaves.py) use six different moments in two recordings. Each is trimmed to one movement, mixed to mono, filtered and faded at both ends.
+
 | File | Freesound recording | Creator | Licence |
 |---|---|---|---|
 | `rain_open.ogg` | [rain medium on group with leaves soft splatty campground lowcut.flac](https://freesound.org/people/kyles/sounds/451153/) | kyles | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -228,6 +230,12 @@ These are edits of real recordings from Freesound. The [editing script](../../to
 | `nylon_tap_7.wav` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `nylon_tap_8.wav` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `rain_gutter.ogg` | [Rain Gutter Close](https://freesound.org/people/DaniloSFX/sounds/672718/) | DaniloSFX | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `leaf_rustle_1.ogg` | [Rustling of dry leaves](https://freesound.org/people/SpinOpel/sounds/771130/) | SpinOpel | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `leaf_rustle_2.ogg` | [crush dry leaves sound effect](https://freesound.org/people/Garuda1982/sounds/528853/) | Garuda1982 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `leaf_rustle_3.ogg` | [Rustling of dry leaves](https://freesound.org/people/SpinOpel/sounds/771130/) | SpinOpel | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `leaf_rustle_4.ogg` | [crush dry leaves sound effect](https://freesound.org/people/Garuda1982/sounds/528853/) | Garuda1982 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `leaf_rustle_5.ogg` | [Rustling of dry leaves](https://freesound.org/people/SpinOpel/sounds/771130/) | SpinOpel | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `leaf_rustle_6.ogg` | [crush dry leaves sound effect](https://freesound.org/people/Garuda1982/sounds/528853/) | Garuda1982 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `wind_leaves.ogg` | [wind trees 130910_11.wav](https://freesound.org/people/klankbeeld/sounds/207244/) | [klankbeeld](https://freesound.org/people/klankbeeld/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `wind_winter.ogg` | [swirling winter wind gusty grains sand.flac](https://freesound.org/people/kyles/sounds/454213/) | kyles | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `suburb_day.ogg` | [AMB_Ext_Residential_Day_Stereo_003.wav](https://freesound.org/people/conleec/sounds/149934/) | conleec | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |

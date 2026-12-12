@@ -147,7 +147,9 @@ Work that isn't a room:
 - [x] Build the furnished rooms locally from the player's PS3 game folder or ZIP
 - [x] Time-of-day palettes: day, twilight, night ([decision L2](docs/decisions.md))
 - [x] Seasons and weather with rain, shelter, gutters, storms, snow and [outdoor sounds](docs/architecture.md#weather-and-the-sky)
-- [ ] Autumn leaves that fall, gather and move in piles. Give rakes and leaf blowers a shared way to move them.
+- [x] [Autumn leaves](docs/architecture.md#autumn-leaves) that fall from the trees, gather in piles and rustle underfoot
+- [ ] Connect the rake and leaf blower to the same leaves that the wind and your feet move.
+- [ ] Rework the yard trees and shrubs. Give each planting a distinct silhouette, visible forked branches, gaps between sprays of leaves and smaller outer twigs. Check the close view from the hammock, front walk and treehouse as well as the view from the street.
 - [ ] Snow that builds up on the sloped driveway. Let shovels and snowblowers clear a path and a blizzard fill it back in.
 - [x] Doors between rooms that open and close, with knobs and locks (`"door"` on an opening, [room-spec.md](docs/room-spec.md)). Every upstairs bedroom and bathroom has one
 - [x] Stairs between floors, built from a room spec ([room-spec.md](docs/room-spec.md#stairs)). The stick walks you up them ([decision R7](docs/decisions.md)). The front hall has the first flight

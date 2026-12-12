@@ -12,6 +12,7 @@ var cover := Cover.new()
 var fall := Fall.new()
 var sound := Ambience.new()
 var runoff := preload("res://lib/rain_runoff.gd").new()
+var leaves := preload("res://lib/autumn_leaves.gd").new()
 var wind := Vector2.ZERO
 var gust := 0.0
 var _house: House
@@ -45,6 +46,8 @@ func setup(app: Node) -> void:
 	sound.setup(_house, cover)
 	add_child(runoff)
 	runoff.setup(app, self)
+	add_child(leaves)
+	leaves.setup(app, self, cover)
 	_house.daylight_changed.connect(fall.sunlight)
 	_house.daylight_changed.connect(sound.sunlight)
 	# Listed once here, so a flash's frames look up names that exist rather than build "room ..." strings.
@@ -64,6 +67,7 @@ func configure(weather: String, chosen_season: String) -> void:
 		weather = "clear"
 	if season != chosen_season or mode != weather:
 		season = chosen_season
+		leaves.change(season == "autumn", weather in ["rain", "storm"])
 		sound.change(weather, season, _house.solar_hour)
 		_refresh = 0.0
 	if mode == weather:
@@ -108,11 +112,8 @@ func exposed(p: Vector3) -> bool:
 	return not cover.under_roof(p) and cover.shelter(p) == 0.0
 
 
-func _process(dt: float) -> void:
-	var camera := get_viewport().get_camera_3d()
-	if camera == null:
-		return
-	var eye := camera.global_position
+# A dry autumn day samples the same wind at a slower pace.
+func breeze(dt: float) -> void:
 	_elapsed += dt
 	# The wind veers slowly, with shorter squalls that make the glass sing.
 	var storm := mode == "storm"
@@ -120,6 +121,15 @@ func _process(dt: float) -> void:
 	gust = clampf(0.48 + wave + (0.24 if storm else 0.0), 0.0, 1.0)
 	var bearing := _elapsed * 0.072 + 0.69 * sin(_elapsed * 0.18) + 1.1
 	wind = Vector2.from_angle(bearing) * (0.24 + gust * (4.1 if storm else 2.35))
+
+
+func _process(dt: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var eye := camera.global_position
+	var storm := mode == "storm"
+	breeze(dt)
 	var snow := mode == "snow"
 	if snow:
 		wind *= 0.18

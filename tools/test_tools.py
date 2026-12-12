@@ -469,6 +469,20 @@ class GamePictures(unittest.TestCase):
 
 class HouseLayout(unittest.TestCase):
     """The rooms and openings the app uses to draw only what can be seen (godot/lib/room_view.gd)."""
+    def test_leaves_use_the_crowns_and_driveway_from_the_room_specs(self):
+        import build
+        yards = build.house_layout(['front-porch', 'back-yard'])['leaf_yards']
+        trees = {t['name']: t['crown'] for yard in yards.values() for t in yard['trees']}
+        self.assertEqual(len(trees), 5)
+        low, high = trees['treehouse oak']
+        for got, expected in zip(low + high, [5.15, 5.18, -16.38, 11.65, 7.89, -10.88]):
+            self.assertAlmostEqual(got, expected)
+        drive, = [p for p in yards['front-porch']['paths'] if p['up']]
+        self.assertEqual(drive['up'], 'north')
+        self.assertAlmostEqual(drive['box'][0][2], 5.48)
+        self.assertAlmostEqual(drive['box'][1][2], 9.48)
+        self.assertFalse(build.house_layout(['kitchen']).get('leaf_yards'))
+
     def test_weather_uses_the_same_pitched_roofs_and_cutouts_as_the_yard(self):
         import build
         layout = build.house_layout(['back-yard', 'front-porch'])

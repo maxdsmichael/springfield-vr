@@ -325,6 +325,20 @@ func begin(layout: Dictionary, main: Node) -> void:
 		_glass(room)
 
 
+# Weather builds its batches after begin(), before the first view. A leaf
+# can travel from one yard to the other, so either yard can show the batch.
+func add_yard_visual(visual: VisualInstance3D) -> void:
+	if not on or visual.has_meta("room_view"):
+		return
+	var n := _index(visual)
+	_wants.append(0)
+	_shown.append(1)
+	for room: String in _yards:
+		if _key_of.has(room):
+			_groups[_key_of[room]].append(n)
+			_wants[n] += 1
+
+
 # The manifest references a spec ID, independent of Godot's display names.
 # Older imports have no ID. Bind their closed geometry at the passage instead.
 func _portal_leaf(reference: Array, box: AABB, shutter: bool) -> Node:

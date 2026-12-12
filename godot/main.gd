@@ -361,6 +361,7 @@ func _build_menu() -> void:
 func tidy() -> void:
 	grabber.release_all()
 	house.tidy()
+	weather.leaves.tidy()   # the first scatter and full branches again; does nothing in the gym, which has no leaves
 	if settings.value("doors") == "open":   # tidying shuts the doors; the setting says open
 		doorways.set_all(true, true)
 	if settings.value("lights") == "off":   # tidying lights the rooms; the setting says off

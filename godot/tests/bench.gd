@@ -165,6 +165,13 @@ func _plan_weather() -> void:
 	_weather("rain", "rumpus", [Vector3(13.34, 1.15, -5.45), Vector3(13.5, 1.45, -7.0)])
 	_weather("rain", "treehouse", [Vector3(8.35, 3.6, -15.4), Vector3(8.4, 3.6, -12.0)])
 	_weather("storm", "yard", [Vector3(6.1, 1.34, -9.3), Vector3(5.3, 1.4, -4.4)])
+	if app.house.layout.has("leaf_yards"):
+		var walk := [Vector3(3.0, 1.25, 12.78), Vector3(1.15, .8, 10.68)]
+		_weather("clear", "walk", walk)
+		_steps.append({"name": "weather autumn leaves", "secs": 5.0, "path": walk,
+				"start": func(): app.weather.configure("clear", "autumn"),
+				"end": func(): app.weather.leaves.tidy(),
+				"leaves": true})
 	_weather("snow", "lawn", lawn)
 
 
@@ -280,6 +287,10 @@ func _process(dt: float) -> void:
 	_t += dt
 	var s := _s
 	_place(s)
+	if s.get("leaves", false):
+		# Several passes through the same patch exercise pickup, flight and settling.
+		var direction := Vector3(sin(_t * 4.2) * .65, -.18, -1)
+		app.weather.leaves.blow(Vector3(2.06, -.13, 12.82), direction, 3.2, .94, dt)
 	var settled: bool = s.get("walk", false) or _t > 0.5
 	if not settled:
 		s["arrive"] = maxf(s["arrive"], dt)
