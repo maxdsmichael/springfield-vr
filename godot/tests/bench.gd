@@ -39,7 +39,8 @@ const MAIN := preload("res://main.gd")   # the game's own eye picture size (EYE_
 # headset can't take one while running, the levels before it are already in bench.log.
 # foveation: 0 off .. 3 high (dynamic stays as it is, so the headset still lowers it when there's headroom).
 #   The game: 1 (project.godot).
-# scale: the eye pictures' size, times the headset's own (1680 x 1760 on a Quest 3). The game: 1.2 (main.gd).
+# scale: the eye pictures' size, times the headset's own (1680 x 1760 on a Quest 3). The game: 1.2 on a Quest,
+#   the runtime's own size on PC VR (main.gd).
 # supersampling: the compositor's filter for our picture, 1 normal, 2 quality. The game: 2 (project.godot).
 # hz: the refresh rate, with physics ticking as often. The game: 72.
 # windows: the window tiers from a yard (RoomView.WINDOW_TIERS). The game: "full", never a painted room.
@@ -375,7 +376,7 @@ func _taps(on: bool) -> void:
 
 
 # The settings a level can change, as they are now. Off a headset, the headset's ones are what the game would ask
-# a headset for.
+# a Quest for (PC VR keeps its runtime's own size, so a PC VR headset reads back its own scale here).
 func _settings_now() -> Dictionary:
 	var xr := _xr()
 	return {

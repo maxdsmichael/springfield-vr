@@ -59,7 +59,7 @@ main.gd ── Settings (settings.gd) ── the menu (menu.gd)
 
 ### How sharp the headset draws
 
-- Each eye's picture is 1.2 times the headset's own size: 2016 by 2112 pixels on a Quest 3 (`main.gd`, `EYE_SCALE`). Ink lines and text are sharper for it.
+- On a Quest, each eye's picture is 1.2 times the headset's own size: 2016 by 2112 pixels on a Quest 3 (`main.gd`, `EYE_SCALE`). Ink lines and text are sharper for it. PC VR keeps the size its runtime picks: SteamVR may already scale it up for your graphics card, and 1.2 on top has not been measured there.
 - Foveation is low (`1`, in `project.godot`): the edges of each eye's picture are drawn only a little coarser than the middle. It stays dynamic, so the headset uses less of it when it has time to spare.
 - The headset's compositor filters the picture at its quality setting (supersampling `2`) and sharpens it (sharpening `2`). Both are in `project.godot`, and `main.gd` sets them again (`_configure_quest_xr`).
 - Small props and their outlines are drawn at any distance (`House.distance_lod` 0). Every room is drawn as itself through its windows at any distance (`RoomView.WINDOW_TIERS` "full", below).

@@ -11,10 +11,11 @@ extends Node3D
 
 const RESET_HOLD := 1.0          # seconds Y must be held, so a stray press doesn't send you back
 const HEIGHT_TRACK_SECONDS := 2.0 # seconds the open menu rides up or down with you after a height step
-# The eye pictures' size, times the headset's own (1680 x 1760 on a Quest 3, so 2016 x 2112 an eye): sharper ink
-# lines and text, paid for with the GPU time the perf work freed. On the Quest 3 in a release build 1.2 held
-# 72 fps with no dropped frames, and 1.4 dropped frames (docs/decisions.md R10). Foveation and the compositor's
-# filter that go with it are project settings (project.godot, xr/openxr).
+# The eye pictures' size on a Quest, times the headset's own (1680 x 1760 on a Quest 3, so 2016 x 2112 an eye):
+# sharper ink lines and text, paid for with the GPU time the perf work freed. On the Quest 3 in a release build
+# 1.2 held 72 fps with no dropped frames, and 1.4 dropped frames (docs/decisions.md R10). Foveation and the
+# compositor's filter that go with it are project settings (project.godot, xr/openxr). PC VR keeps its runtime's
+# own size (_configure_quest_xr).
 const EYE_SCALE := 1.2
 
 var settings := Settings.new()
@@ -267,7 +268,9 @@ func _lights() -> void:
 func _configure_quest_xr(xr: XRInterface) -> void:
 	# OpenXR starts before any scene does, so the size is asked for after the fact. The headset takes it at the
 	# next frame it draws (a bigger picture than its swapchain makes a new one), as the benchmark's levels do.
-	if xr is OpenXRInterface:
+	# Only on a Quest (Android), where it was measured. On PC VR the runtime already picks the size, and SteamVR
+	# may have scaled it up for the GPU it found: 1.2 on top of that is 44% more pixels nobody has measured.
+	if xr is OpenXRInterface and OS.get_name() == "Android":
 		(xr as OpenXRInterface).render_target_size_multiplier = EYE_SCALE
 	if Engine.has_singleton("OpenXRFbCompositionLayerSettingsExtension"):
 		var layer_ext: Object = Engine.get_singleton("OpenXRFbCompositionLayerSettingsExtension")
