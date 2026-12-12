@@ -50,7 +50,9 @@ def decoded(source, start=0, duration=None, transpose=0, highpass_hz=28):
     return pcm
 
 
-def save(target, pcm, peak, crossfade=0, fade_out=0.035):
+def save(target, pcm, peak, crossfade=0, fade_out=0.035, squeeze=0):
+    # squeeze: decibels a look-ahead limiter holds the loudest moments down by, so a peaky take (a
+    # squelch, a squeak) can be as loud as the dense made sound it replaced without clipping.
     if crossfade:
         join = round(crossfade * RATE)
         mixed = array.array('f', (pcm[-join + i] * (1.0 - i / join) + pcm[i] * i / join for i in range(join)))
@@ -61,11 +63,12 @@ def save(target, pcm, peak, crossfade=0, fade_out=0.035):
         tail = min(len(pcm), round(fade_out * RATE))
         for i in range(tail):
             pcm[-i - 1] *= i / tail
-    gain = 10 ** (peak / 20) / max(map(abs, pcm))
+    gain = 10 ** ((peak + squeeze) / 20) / max(map(abs, pcm))
     data = array.array('f', (s * gain for s in pcm)).tobytes()
     codec = ['-c:a', 'libvorbis', '-q:a', '5'] if target.suffix == '.ogg' else ['-c:a', 'pcm_s16le']
+    limit = ['-af', f'alimiter=limit={10 ** (peak / 20):.4f}:attack=2:release=40:level=0:latency=1'] if squeeze else []
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', '-',
-                    *codec, str(target)], input=data, check=True)
+                    *limit, *codec, str(target)], input=data, check=True)
 
 
 def upright(sfz, output):

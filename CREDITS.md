@@ -35,6 +35,22 @@ The upholstery impacts are three trimmed, mono, level-adjusted excerpts of [Fall
 
 The lighter-fluid ignition flash is a trimmed, mono, level-adjusted excerpt of [lighterfluid02.wav](https://freesound.org/people/edwin_p_manchester/sounds/2016/) by edwin_p_manchester, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
+Recordings that replaced made sounds, each trimmed, mixed to mono and level-adjusted ([audio credits](godot/sounds/CREDITS.md)):
+
+- [Sitting Down in a BeanBag Chair](https://freesound.org/people/IESP/sounds/340067/) by IESP, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- [Beach Ball.wav](https://freesound.org/people/190204/sounds/656884/) by 190204, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [small plop.wav](https://freesound.org/people/kgatto/sounds/240278/) by kgatto, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Gas Cooker Igniting](https://freesound.org/people/iainmccurdy/sounds/697229/) by iainmccurdy, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [tear off perforated toilet paper sound effect](https://freesound.org/people/Garuda1982/sounds/561500/) by Garuda1982, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Toilet Tank Fill.wav](https://freesound.org/people/Fuzzy_Pause/sounds/348807/) by Fuzzy_Pause, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Maytag Dependable Care washing machine (pitman) Agitation (Lid Open)](https://freesound.org/people/sniffinfersounds/sounds/845412/) by sniffinfersounds, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [dryer_running.wav](https://freesound.org/people/joedeshon/sounds/117423/) by joedeshon, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [fizzing](https://freesound.org/people/odilonmarcenaro/sounds/238564/) by odilonmarcenaro, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [FryPanSizlzLongRelease.aif](https://freesound.org/people/Mirors_/sounds/81205/) by Mirors_, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- [gas_fire_catch.wav](https://freesound.org/people/themfish/sounds/45809/) by themfish, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Green Toy Pig, Squeaking, A.wav](https://freesound.org/people/InspectorJ/sounds/439520/) by InspectorJ (www.jshaw.co.uk) of Freesound.org, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [C2.aif](https://freesound.org/people/UbikPhonik/sounds/177951/) by UbikPhonik, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## Default TV channels in this repo
 
 When you have no converted episodes of your own, the TV plays a plain-text Channel 1 setup card (`tools/make_tv_setup_card.py`, CC0) and three short Public Domain film excerpts in `godot/episodes/`: Ub Iwerks' *Fiddlesticks* (1930), George A. Romero's *Night of the Living Dead* theatrical trailer (1968), and NASA's *Apollo 11* Saturn V liftoff film (1969). Full sources, rights notes and timestamps are in [godot/episodes/CREDITS.md](godot/episodes/CREDITS.md), and instructions for converting your own episodes are in [media-template/episodes/README.md](media-template/episodes/README.md).

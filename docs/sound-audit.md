@@ -34,7 +34,7 @@ Times are seconds of distinct audio before playback wraps at normal speed. The e
 | Fire at the hearth or barbecue coals | 8.8 | 35.2 |
 | Running water at the splash point | about 3 | 16.8 |
 
-The dishwasher pump (11.8 s), garage opener (7.6 s) and boil (6.9 s) already used recordings. The six-second washer and dryer cycles are still synthesized. The phone dial tone, alarm clock and TV static have intentionally sustained or repeating signals. The clock tick and doorbell are discrete events.
+The dishwasher pump (11.8 s), garage opener (7.6 s) and boil (6.9 s) already used recordings. The six-second washer and dryer runs are now recordings too. The phone dial tone, alarm clock and TV static have intentionally sustained or repeating signals. The clock tick and doorbell are discrete events.
 
 For a headset check, keep a motor or tap running through two full wraps, then stop it mid-cycle. Listen at the prop and from the doorway. Try two-handed alternating taps on wood, then use the same motion on the oven and couch. The automated checks cover the contact, sound choice and loop settings. Listening on Quest remains open.
 
@@ -45,7 +45,7 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 | Search for or record | What the build has now |
 |---|---|
 | Wood, glass, metal, plastic, cloth, paper and ceramic impacts at soft and hard strengths | Wood, metal, plastic, cloth and ceramic each have three hand takes. Glass has light takes and three breaks. Books and rubber still share a generic soft impact. A tile floor and a concrete slab need their own heavier taps. |
-| Wood front-door knock and mechanical two-note doorbell | The wood knock is the reference for the house. The chime still uses two synthesized notes. |
+| Wood front-door knock and mechanical two-note doorbell | The wood knock is the reference for the house. The brass knocker is a recording. The chime still uses two synthesized notes. |
 | Handheld lighter flick, separate flame hiss and fireplace crackle | Recorded flicks and a hearth loop are in this branch. A sustained close flame hiss would help distinguish the flame from the click. |
 | Upright piano, fallboard and lamp pull chain | The playable piano has soft and hard CC0 layers. The fallboard is a combination of recorded wood and strings. Source a real fallboard and a pull chain. |
 | Record player dust cover and stylus landing | Both use quiet recorded impacts as stand-ins. A dry lid-close and a close-miked stylus landing would replace them. |
@@ -56,30 +56,30 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 | Garage door opener, relay and button | The opener loop is a real recording. Source its relay/button and impact at each end of travel. |
 | Drill from slow to full speed and biting into wood, tape pull and retract, saw and clamp | The drill uses a steady-state recorded motor segment driven directly by the analog trigger with instant torque and low-RPM feathering (6.2 s loop). Source the separate sound of the bit biting into wood. Tape sounds are stand-ins. Saw and clamp need their own recordings. |
 | Hose spray, perfume spritz and squeeze-bottle stream | The squeeze bottle now uses direct recordings for short squirts, sustained squeeze stream, wet release suck-back and empty plastic puffs. The hose shares the running-water stream; source nozzle open/close and perfume spritz. |
-| Rubber squeak, bath plop, toilet flush/refill, washer, dryer, sax, skateboard and paper tear | The duck already has 15 recorded squeezes. The other cues still use synthesis or generic effects. |
+| Sax and skateboard | The squeaks, plops, flush, refill, washer, dryer and paper tear are recordings now. The sax note is still synthesized. A real bop bag and a spring-pole reflex ball would replace the stand-ins. |
 
 ## Packaged effects
 
-The table covers all 273 .ogg and .wav files in godot/sounds. The [resource index](../godot/sounds/README.md) describes the game actions that use them.
+The table covers all 244 .ogg and .wav files in godot/sounds. The [resource index](../godot/sounds/README.md) describes the game actions that use them.
 
 | File | Verdict |
 |---|---|
 | `alarm_clock_buzz.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
 | `alarm_clock_click.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
-| `beanbag_plop_1.wav` | Keep. Synthesized vinyl cushion and polystyrene bead settle. |
-| `beanbag_plop_2.wav` | Keep. Synthesized vinyl cushion and polystyrene bead settle. |
+| `beanbag_plop_1.ogg` | Keep. CC BY 3.0 recording of sitting down in a bean bag. |
+| `beanbag_plop_2.ogg` | Keep. CC BY 3.0 recording of sitting down in a bean bag. |
 | `blender_run.wav` | Recorded Freesound edit. CC0. |
-| `bop_hit_1.wav` | Keep. Synthesized inflatable vinyl bop-bag bounce and reed squeak. |
-| `bop_hit_2.wav` | Keep. Synthesized inflatable vinyl bop-bag bounce and reed squeak. |
-| `bop_hit_3.wav` | Keep. Synthesized inflatable vinyl bop-bag bounce and reed squeak. |
-| `bottle_fizz.wav` | Replace. Currently synthesized or approximate. |
+| `bop_hit_1.ogg` | Keep for now. CC0 and CC BY 4.0 recordings of an inflatable mattress, wet plastic and a beach ball struck. A real bop bag would be better. |
+| `bop_hit_2.ogg` | Keep for now. CC0 and CC BY 4.0 recordings of an inflatable mattress, wet plastic and a beach ball struck. A real bop bag would be better. |
+| `bop_hit_3.ogg` | Keep for now. CC0 and CC BY 4.0 recordings of an inflatable mattress, wet plastic and a beach ball struck. A real bop bag would be better. |
+| `bottle_fizz.ogg` | Keep. CC BY 4.0 recording of a drink fizzing. |
 | `bottle_pop.wav` | Legacy recording. The corresponding gameplay cue has numbered takes. |
 | `bottle_pop_1.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `break_glass.ogg` | Legacy recording. The corresponding gameplay cue has numbered takes. |
 | `break_glass_1.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `break_glass_2.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `break_glass_3.ogg` | Keep. Direct CC0 recording edited for playback. |
-| `car_horn.wav` | Replace. Currently synthesized or approximate. |
+| `car_horn.ogg` | Keep. CC0 recording of a 1985 car's horn. |
 | `chandelier_jingle.wav` | Layered CC0 material recordings. A recording of the complete fixture is still wanted. |
 | `chandelier_jingle_take2.wav` | Layered CC0 material recordings. A recording of the complete fixture is still wanted. |
 | `dial_tone.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
@@ -91,6 +91,10 @@ The table covers all 273 .ogg and .wav files in godot/sounds. The [resource inde
 | `door_knock.wav` | Keep. Layered CC0 wood-panel knock recording. |
 | `door_knock_take2.wav` | Keep. Layered CC0 wood-panel knock recording. |
 | `door_knock_take3.wav` | Keep. Layered CC0 wood-panel knock recording. |
+| `door_knocker_1.ogg` | Keep. CC0 recording of a brass knocker on a wooden front door. Louder with a harder swing, and heard through the house. |
+| `door_knocker_2.ogg` | Keep. CC0 recording of a brass knocker on a wooden front door. Louder with a harder swing, and heard through the house. |
+| `door_knocker_3.ogg` | Keep. CC0 recording of a brass knocker on a wooden front door. Louder with a harder swing, and heard through the house. |
+| `door_knocker_4.ogg` | Keep. CC0 recording of a brass knocker on a wooden front door. Louder with a harder swing, and heard through the house. |
 | `door_latch.wav` | Keep. Previously credited recording or layered recording. |
 | `door_latch_take2.wav` | Keep. Previously credited recording or layered recording. |
 | `door_latch_take3.wav` | Keep. Previously credited recording or layered recording. |
@@ -99,16 +103,14 @@ The table covers all 273 .ogg and .wav files in godot/sounds. The [resource inde
 | `door_slam_take2.wav` | Keep. Previously credited recording or layered recording. |
 | `door_unlatch.wav` | Keep. Previously credited recording or layered recording. |
 | `door_unlatch_take2.wav` | Keep. Previously credited recording or layered recording. |
-| `door_knocker_1.wav` | Replace. Currently synthesized or approximate. |
-| `door_knocker_2.wav` | Replace. Currently synthesized or approximate. |
-| `door_knocker_3.wav` | Replace. Currently synthesized or approximate. |
-| `doorbell_ding.wav` | Replace. Currently synthesized or approximate. |
-| `doorbell_dong.wav` | Replace. Currently synthesized or approximate. |
-| `drain_gurgle.wav` | Replace. Currently synthesized or approximate. |
+| `doorbell_ding.wav` | Replace. Still synthesized; a recording of a two-note door chime is on its way. |
+| `doorbell_dong.wav` | Replace. Still synthesized; a recording of a two-note door chime is on its way. |
+| `drain_gurgle.ogg` | Keep. CC0 recording of a bath draining. |
 | `drain_lever.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `drill_whir.wav` | Recorded Freesound edit. CC0. |
-| `dryer_run.wav` | Replace. Currently synthesized or approximate. |
-| `duck_plop.wav` | Replace. Currently synthesized or approximate. |
+| `dryer_run.ogg` | Keep. CC BY 4.0 recording of a clothes dryer running. |
+| `duck_plop_1.ogg` | Keep. CC0 and CC BY 4.0 recordings of a small object dropped into water. |
+| `duck_plop_2.ogg` | Keep. CC0 and CC BY 4.0 recordings of a small object dropped into water. |
 | `duck_squeak.ogg` | Keep. Recorded CC BY rubber-duck squeeze. |
 | `duck_squeak_take10.ogg` | Keep. Recorded CC BY rubber-duck squeeze. |
 | `duck_squeak_take11.ogg` | Keep. Recorded CC BY rubber-duck squeeze. |
@@ -125,7 +127,8 @@ The table covers all 273 .ogg and .wav files in godot/sounds. The [resource inde
 | `duck_squeak_take8.ogg` | Keep. Recorded CC BY rubber-duck squeeze. |
 | `duck_squeak_take9.ogg` | Keep. Recorded CC BY rubber-duck squeeze. |
 | `fire_crackle.wav` | Recorded Freesound edit. CC0. |
-| `fireball_boom.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
+| `fireball_boom_1.ogg` | Keep. CC BY 4.0 and CC0 recordings of gas and vapour catching alight. |
+| `fireball_boom_2.ogg` | Keep. CC BY 4.0 and CC0 recordings of gas and vapour catching alight. |
 | `fluid_empty_1.ogg` | Recorded Freesound edit. CC0. |
 | `fluid_empty_2.ogg` | Recorded Freesound edit. CC0. |
 | `fluid_empty_3.ogg` | Recorded Freesound edit. CC0. |
@@ -142,7 +145,8 @@ The table covers all 273 .ogg and .wav files in godot/sounds. The [resource inde
 | `garage_door_clunk.wav` | Keep. Previously credited recording or layered recording. |
 | `garage_door_hum.wav` | Keep. Direct CC0 recording edited for playback. |
 | `garage_door_thud.wav` | Keep. Previously credited recording or layered recording. |
-| `hand_sizzle.wav` | Replace. Currently synthesized or approximate. |
+| `hand_sizzle_1.ogg` | Keep. CC BY 3.0 and CC0 recordings of a sizzle. |
+| `hand_sizzle_2.ogg` | Keep. CC BY 3.0 and CC0 recordings of a sizzle. |
 | `hood_fan.wav` | Recorded Freesound edit. CC0. |
 | `hose_rewind.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `hutch_door_shut.wav` | Keep. Previously credited recording or layered recording. |
@@ -159,23 +163,22 @@ The table covers all 273 .ogg and .wav files in godot/sounds. The [resource inde
 | `key_9.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
 | `key_hash.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
 | `key_star.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
-| `microwave_key.wav` | Recorded Freesound edit. CC0. |
+| `knob_chunk.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
+| `knob_click.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
+| `knock_ceramic_1.ogg` | Recorded Freesound edit. CC0. |
+| `knock_ceramic_2.ogg` | Recorded Freesound edit. CC0. |
+| `knock_ceramic_3.ogg` | Recorded Freesound edit. CC0. |
+| `knock_cloth_1.ogg` | Recorded Freesound edit. CC BY 4.0. |
+| `knock_cloth_2.ogg` | Recorded Freesound edit. CC BY 4.0. |
+| `knock_cloth_3.ogg` | Recorded Freesound edit. CC BY 4.0. |
 | `knock_concrete_1.ogg` | Recorded concrete knuckle tap. CC0. |
 | `knock_concrete_2.ogg` | Recorded concrete fist thump. CC0. |
 | `knock_metal_1.ogg` | Recorded Freesound edit. CC0. |
 | `knock_metal_2.ogg` | Recorded Freesound edit. CC0. |
 | `knock_metal_3.ogg` | Recorded Freesound edit. CC0. |
-| `knock_cloth_1.ogg` | Recorded Freesound edit. CC BY 4.0. |
-| `knock_cloth_2.ogg` | Recorded Freesound edit. CC BY 4.0. |
-| `knock_cloth_3.ogg` | Recorded Freesound edit. CC BY 4.0. |
-| `knock_ceramic_1.ogg` | Recorded Freesound edit. CC0. |
-| `knock_ceramic_2.ogg` | Recorded Freesound edit. CC0. |
-| `knock_ceramic_3.ogg` | Recorded Freesound edit. CC0. |
 | `knock_plastic_1.ogg` | Recorded Freesound edit. CC0. |
 | `knock_plastic_2.ogg` | Recorded Freesound edit. CC0. |
 | `knock_plastic_3.ogg` | Recorded Freesound edit. CC0. |
-| `knob_chunk.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
-| `knob_click.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `lamp_click.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `land_glass.ogg` | Legacy recording. The corresponding gameplay cue has numbered takes. |
 | `land_glass_1.ogg` | Keep. Direct CC0 recording edited for playback. |
@@ -198,7 +201,6 @@ The table covers all 273 .ogg and .wav files in godot/sounds. The [resource inde
 | `laundry_done.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
 | `laundry_drum.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `laundry_shut.wav` | Keep. Previously credited recording or layered recording. |
-| `lighter_click.wav` | Legacy synthesized fallback. The recorded numbered takes have priority. |
 | `lighter_click_1.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `lighter_click_2.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `lighter_click_3.ogg` | Keep. Direct CC0 recording edited for playback. |
@@ -208,13 +210,15 @@ The table covers all 273 .ogg and .wav files in godot/sounds. The [resource inde
 | `mantel_clock_tick.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `microwave_ding.wav` | Recorded Freesound edit. CC0. |
 | `microwave_hum.wav` | Recorded Freesound edit. CC0. |
+| `microwave_key.wav` | Recorded Freesound edit. CC0. |
 | `mirror_cabinet_open.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `mirror_cabinet_shut.wav` | Layered CC0 material recordings. A recording of the complete fixture is still wanted. |
 | `needle_drop.ogg` | Replace with a recording of the actual part. Current recorded stand-in. |
-| `note_music_box.wav` | Optional upgrade. A dedicated recorded instrument would add a natural attack. |
-| `pacifier_squeak.wav` | Replace. Currently synthesized or approximate. |
+| `note_music_box.ogg` | Keep. CC BY 4.0 recording of a music box note, C6. |
+| `pacifier_squeak.ogg` | Keep. CC BY 4.0 recording of a rubber squeaky toy. |
 | `paper_rustle.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
-| `paper_tear.wav` | Replace. Currently synthesized or approximate. |
+| `paper_tear_1.ogg` | Keep. CC0 and CC BY 4.0 recordings of toilet paper torn off the roll. |
+| `paper_tear_2.ogg` | Keep. CC0 and CC BY 4.0 recordings of toilet paper torn off the roll. |
 | `piano_a0.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
 | `piano_a1.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
 | `piano_a2.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
@@ -254,32 +258,43 @@ The table covers all 273 .ogg and .wav files in godot/sounds. The [resource inde
 | `punching_bag_thump_take2.wav` | Keep. Previously credited recording or layered recording. |
 | `punching_bag_thump_take3.wav` | Keep. Previously credited recording or layered recording. |
 | `record_lid_down.ogg` | Replace with a recording of the actual part. Current recorded stand-in. |
-| `reflex_hit_1.wav` | Keep. Synthesized reflex punching ball smack and coil-spring oscillation. |
-| `reflex_hit_2.wav` | Keep. Synthesized reflex punching ball smack and coil-spring oscillation. |
-| `revolver_shot.wav` | Replace. Currently synthesized or approximate. |
-| `sax_note.wav` | Replace. Currently synthesized or approximate. |
+| `reflex_hit_1.ogg` | Keep for now. CC0 recording of a speed bag punched. A real spring-pole reflex ball would be better. |
+| `reflex_hit_2.ogg` | Keep for now. CC0 recording of a speed bag punched. A real spring-pole reflex ball would be better. |
+| `revolver_shot_1.ogg` | Keep. CC0 recording of a revolver fired. |
+| `revolver_shot_2.ogg` | Keep. CC0 recording of a revolver fired. |
+| `revolver_shot_3.ogg` | Keep. CC0 recording of a revolver fired. |
+| `sax_note.wav` | Replace. Still synthesized; recorded saxophone phrases are on their way. |
 | `shower_curtain_rings.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `skateboard_roll.wav` | Recorded Freesound edit. CC0. |
 | `slide_knock.wav` | Keep. Previously credited recording or layered recording. |
 | `slide_knock_take2.wav` | Keep. Previously credited recording or layered recording. |
 | `slide_shut.wav` | Keep. Previously credited recording or layered recording. |
 | `slide_shut_take2.wav` | Keep. Previously credited recording or layered recording. |
-| `slingshot_twang.wav` | Replace. Currently synthesized or approximate. |
-| `soap_slip.wav` | Replace. Currently synthesized or approximate. |
+| `slingshot_twang_1.ogg` | Keep. CC0 recording of an elastic band plucked and released. |
+| `slingshot_twang_2.ogg` | Keep. CC0 recording of an elastic band plucked and released. |
+| `slingshot_twang_3.ogg` | Keep. CC0 recording of an elastic band plucked and released. |
+| `soap_slip_1.ogg` | Keep. CC0 recording of wet squelches. |
+| `soap_slip_2.ogg` | Keep. CC0 recording of wet squelches. |
+| `soap_slip_3.ogg` | Keep. CC0 recording of wet squelches. |
 | `spin_click.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
-| `spray_mist.wav` | Replace. Currently synthesized or approximate. |
+| `spray_mist_1.ogg` | Keep. CC0 recordings of a spray bottle's trigger. |
+| `spray_mist_2.ogg` | Keep. CC0 recordings of a spray bottle's trigger. |
+| `spray_mist_3.ogg` | Keep. CC0 recordings of a spray bottle's trigger. |
 | `stove_burn.wav` | Recorded Freesound edit. CC0. |
-| `stove_ignite.wav` | Replace. Currently synthesized or approximate. |
-| `stove_tick.wav` | Replace. Currently synthesized or approximate. |
+| `stove_ignite_1.ogg` | Keep. CC0 recording of a gas burner catching. |
+| `stove_ignite_2.ogg` | Keep. CC0 recording of a gas burner catching. |
+| `stove_tick_1.ogg` | Keep. CC BY 4.0 recording of a gas cooker's spark igniter. |
+| `stove_tick_2.ogg` | Keep. CC BY 4.0 recording of a gas cooker's spark igniter. |
+| `stove_tick_3.ogg` | Keep. CC BY 4.0 recording of a gas cooker's spark igniter. |
 | `tape_chunk.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `tape_tick.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `tape_zip.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
-| `toaster_down.wav` | Keep. Previously credited recording or layered recording. |
 | `toaster_ding.wav` | Recorded Freesound edit. CC0. |
+| `toaster_down.wav` | Keep. Previously credited recording or layered recording. |
 | `toaster_pop.wav` | Keep. Previously credited recording or layered recording. |
 | `toilet_clack.wav` | Layered CC0 material recordings. A recording of the complete fixture is still wanted. |
-| `toilet_flush.wav` | Replace. Currently synthesized or approximate. |
-| `toilet_refill.wav` | Replace. Currently synthesized or approximate. |
+| `toilet_flush.ogg` | Keep. CC0 recording of a toilet flushing. |
+| `toilet_refill.ogg` | Keep. CC BY 4.0 recording of a toilet tank refilling. |
 | `toy_box_creak.wav` | Keep. Previously credited recording or layered recording. |
 | `toy_box_shut.wav` | Keep. Previously credited recording or layered recording. |
 | `toy_chest_creak.wav` | Keep. Previously credited recording or layered recording. |
@@ -289,7 +304,7 @@ The table covers all 273 .ogg and .wav files in godot/sounds. The [resource inde
 | `vcr_insert.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `vcr_latch.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `vice_grip.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
-| `washer_run.wav` | Replace. Currently synthesized or approximate. |
+| `washer_run.ogg` | Keep. CC BY 4.0 recording of a top-loading washer agitating. |
 | `water_boil.wav` | Keep. Direct CC0 recording edited for playback. |
 | `water_run.ogg` | Recorded Freesound edit. CC0. |
-| `xylophone_c5.wav` | Optional upgrade. A dedicated recorded instrument would add a natural attack. |
+| `xylophone_c5.ogg` | Keep. CC0 recording of an orchestral xylophone bar, sounding C6. |

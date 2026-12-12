@@ -2,19 +2,36 @@
 # to the swinging Door leaf so it rides seamlessly as the door opens or shuts.
 #
 # Grab the brass ring, lift it outward (up to ~80 degrees), and let go: gravity swings it down onto the
-# brass strike anvil with a crisp metallic-on-wood door knock, a realistic rebound bounce, and a haptic rap.
+# brass strike anvil with a heavy cast-metal knock (a recording of a brass knocker on a wooden front
+# door), a rebound bounce, and a haptic rap. The harder it lands, the louder the knock. It carries round
+# the house like the doorbell (Sounds.CARRY). With the door latched the strike plays on the porch (REVEAL),
+# and, since a shut door's whole leaf sounds when it is knocked, again on the leaf's inside face: from the
+# hall you hear the knock itself, not only what gets through a shut door (lib/sound_walls.gd).
 class_name DoorKnocker
 extends Holdable
 
 const GRAVITY_ACCEL := 46.0   # rad/s^2 downward pull on the short ~10 cm heavy brass ring
 const BOUNCE := 0.24          # subtle brass rebound on a hard drop
 const MIN_STRIKE_VEL := 1.4   # rad/s: minimum angular speed at 0 deg to sound a knock
+const HARDEST := 12.0         # rad/s: as loud as it gets. Dropped from the top it lands at about 10, from 30 degrees about 5
+# Godot holds a 3D sound at +3 dB however close you are, so up close loudness stops growing at that cap.
+# The hardest knock reaches it 1.2 m away (Sounds.CARRY 5 m): at arm's length a light knock is still
+# clearly quieter than a heavy one, and a full drop still carries further than a firm rap of the knuckles.
+const QUIET_DB := -24.0       # the lightest knock
+const LOUD_DB := -9.0         # the hardest
+const INSIDE_DB := -3.0       # the leaf's far face, a little quieter than the strike itself
+# A shut front door sits at the inside of its wall, so the knocker hangs in the doorway's reveal, nearer
+# the hall's box than the porch's: played there, the porch would hear its own knock through the shut door.
+# This far out from the leaf the strike is on the porch. ponytail: fixed for 0.24 m walls; a thicker
+# wall puts it back in the hall, and the porch test says so.
+const REVEAL := 0.25          # metres
 
 var axis := Vector3.LEFT
 var high := deg_to_rad(80.0)
 var angle := 0.0
 var door: Door
 var knocks := 0
+var last_loud := -INF         # dB the last knock was played at, for the tests
 
 var _rest: Basis
 var _vel := 0.0
@@ -117,9 +134,21 @@ func _physics_process(dt: float) -> void:
 
 func _strike(angular_speed: float) -> void:
 	knocks += 1
-	var lin_speed := clampf(angular_speed * 0.28, Door.KNOCK_SPEED + 0.15, Door.KNOCK_HARD)
-	var hard := clampf((lin_speed - Door.KNOCK_SPEED) / (Door.KNOCK_HARD - Door.KNOCK_SPEED), 0.0, 1.0)
-	Sounds.play("door_knocker", part.global_position, lerpf(-12.0, 0.0, hard), randf_range(0.97, 1.03))
+	var hard := clampf(inverse_lerp(MIN_STRIKE_VEL, HARDEST, angular_speed), 0.0, 1.0)
+	var loud := lerpf(QUIET_DB, LOUD_DB, hard)
+	var pitch := randf_range(0.97, 1.03)
+	var at := part.global_position
+	var shut := door != null and door.body.freeze   # latched: one face on the porch, one in the hall
+	var inside := at
+	if shut:
+		var a := door.angle()
+		var face := Basis(door._axis, a) * door._face
+		inside = at - face * (2.0 * door._out_of_face(at, a))
+		at += face * REVEAL
+	var heard := Sounds.play("door_knocker", at, loud, pitch)
+	last_loud = loud
+	if heard != null and shut:   # the same take from the inside face
+		Sounds.play_stream(heard.stream, inside, loud + INSIDE_DB, pitch, &"Master", heard.unit_size)
 	Haptics.tick(_last_hand, lerpf(0.28, 0.85, hard), 155.0)
 	if door != null:
 		door._knocked_at = Time.get_ticks_msec() / 1000.0

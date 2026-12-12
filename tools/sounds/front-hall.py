@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from make_sounds import RATE, after, bell, click, write  # noqa: E402
+from make_sounds import RATE, after, bell, click, replaced, write  # noqa: E402
 
 rng = random.Random(1987)
 write('doorbell_ding.wav', after(click(0.02, 1400, 260, 0.25, rng), bell(2.2, 659.25, 2.2), 0.004))
@@ -32,4 +32,4 @@ def _brass_knocker(pitch_scale: float) -> list[float]:
 
 
 for idx, pscale in enumerate((0.97, 1.0, 1.04), start=1):
-    write(f'door_knocker_{idx}.wav', _brass_knocker(pscale))
+    replaced(f'door_knocker_{idx}.wav', _brass_knocker(pscale))

@@ -2,6 +2,7 @@
 
     python -m unittest discover tools
 """
+import fnmatch
 import json
 import math
 import re
@@ -116,6 +117,42 @@ class SoundCredits(unittest.TestCase):
         missing = [f.stem for f in sounds.iterdir() if f.suffix in ('.wav', '.ogg') and f'`{f.stem}`' not in listed
                    and f"'{f.stem}.wav'" not in made and not f.stem.startswith('key_')]
         self.assertEqual(missing, [], 'add a row to godot/sounds/README.md saying where each came from')
+
+
+class SoundsAreRecordings(unittest.TestCase):
+    """AGENTS.md rule 9 (decision M4): every sound effect is a credited recording. Only tones that are
+    electronic in origin may be made from scratch, and nothing makes a sound while the app runs."""
+    ROOT = Path(__file__).resolve().parent.parent
+    # The only sounds a script may synthesize: the real things are electronic tones or noise.
+    ELECTRONIC = {'tv_static.wav', 'dial_tone.wav', 'key_*.wav', 'alarm_clock_buzz.wav', 'laundry_done.wav'}
+    # Scripts that handle sound samples at runtime without making a sound, and why.
+    RUNTIME_AUDIO = {
+        'lib/sounds.gd': 'decodes the shipped Ogg recordings into samples while the house loads',
+        'lib/speaker_feed.gd': 'copies recorded media (a record, the TV) from its bus to the speakers',
+    }
+    MAKES_SOUND = re.compile(r'AudioStreamGenerator|AudioStreamWAV\.new|load_from_buffer|push_frame|push_buffer')
+
+    def test_every_sound_file_is_credited(self):
+        sounds = self.ROOT / 'godot' / 'sounds'
+        named = re.findall(r'`([^`\s]+\.(?:wav|ogg))`', (sounds / 'CREDITS.md').read_text(encoding='utf-8'))
+        missing = [f.name for f in sorted(sounds.iterdir()) if f.suffix in ('.wav', '.ogg')
+                   and not any(fnmatch.fnmatch(f.name, n) for n in named)]
+        self.assertEqual(missing, [], 'name each sound file in godot/sounds/CREDITS.md with its source and licence')
+
+    def test_only_electronic_tones_are_synthesized(self):
+        scripts = [ROOM_SOUNDS.parent / 'make_sounds.py', *ROOM_SOUNDS.glob('*.py')]
+        made = {re.sub(r'\{[^}]*\}', '*', name) for script in scripts
+                for name in re.findall(r"\bwrite\(f?'([^']+)'", script.read_text(encoding='utf-8'))}
+        self.assertEqual(sorted(made - self.ELECTRONIC), [],
+                         'a knock, drop or splash needs a real recording (AGENTS.md rule 9); mark it replaced(...)')
+
+    def test_nothing_makes_sound_at_runtime(self):
+        godot = self.ROOT / 'godot'
+        found = sorted(p.relative_to(godot).as_posix() for p in godot.rglob('*.gd')
+                       if p.relative_to(godot).parts[0] not in ('addons', 'generated', '.godot')
+                       and self.MAKES_SOUND.search(p.read_text(encoding='utf-8')))
+        self.assertEqual([f for f in found if f not in self.RUNTIME_AUDIO], [],
+                         'play a credited recording instead of making sound in code (AGENTS.md rule 9)')
 
 
 
