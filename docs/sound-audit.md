@@ -263,7 +263,7 @@ The table covers all 244 .ogg and .wav files in godot/sounds. The [resource inde
 | `revolver_shot_1.ogg` | Keep. CC0 recording of a revolver fired. |
 | `revolver_shot_2.ogg` | Keep. CC0 recording of a revolver fired. |
 | `revolver_shot_3.ogg` | Keep. CC0 recording of a revolver fired. |
-| `sax_note.wav` | Replace. Still synthesized; recorded saxophone phrases are on their way. |
+| `sax_note.ogg` | Recorded Freesound edit. CC0. |
 | `shower_curtain_rings.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `skateboard_roll.wav` | Recorded Freesound edit. CC0. |
 | `slide_knock.wav` | Keep. Previously credited recording or layered recording. |

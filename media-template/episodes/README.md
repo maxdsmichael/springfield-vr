@@ -37,7 +37,19 @@ Add `--pc` to copy converted `.ogv` files directly into Godot's local user data 
 python tools/media.py episodes --pc S02E03 S03E12
 ```
 
-## 3. Naming Custom `.ogv` Files Yourself
+## 3. Where Episodes Start
+
+While it installs episodes, `tools/media.py` also finds each one's opening by its sound (fingerprints in `tools/openings.json`, never audio) and copies a `starts.json` alongside them. The settings panel's **Episodes start** then picks where the TV starts an episode: **After the opening** (the default), **At the couch gag** (long gags like the circus play in full), or **With the opening**. An episode with a scene before its opening plays that scene first, then jumps over the opening. A one-off opening that still ends with the usual credits shot is skipped as well, and plays in full at the couch gag setting. Ones with no regular opening (most Halloween specials) start at the beginning.
+
+To see where every episode's opening is, without installing anything:
+
+```bash
+python tools/media.py starts
+```
+
+It prints each episode's opening, couch gag and show start, and keeps them in `out/episodes/starts.json`.
+
+## 4. Naming Custom `.ogv` Files Yourself
 
 If you drop `.ogv` files directly into the `episodes/` folder, name them `S<season>E<episode> <Optional Title>.ogv`:
 

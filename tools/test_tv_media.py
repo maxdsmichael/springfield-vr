@@ -1,9 +1,15 @@
 """The TV's default public-domain channels are credited, small, and accompanied by a user setup guide."""
+import json
+import random
 import re
+import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'tools'))
+import media  # noqa: E402
 TV_SCRIPT = (ROOT / 'godot' / 'behaviours' / 'tv.gd').read_text(encoding='utf-8')
 
 
@@ -26,6 +32,47 @@ class DefaultTVChannels(unittest.TestCase):
         text = guide.read_text(encoding='utf-8')
         self.assertIn('media.py episodes', text)
         self.assertIn('--pc', text)
+
+
+class Openings(unittest.TestCase):
+    """tools/openings.json: where the TV finds each episode's opening (media.py starts)."""
+
+    def test_templates_are_fingerprints_with_sane_marks(self):
+        for o in json.loads(media.OPENINGS.read_text(encoding='utf-8'))['openings']:
+            # Chromaprint gives a value every 0.124 s, less its last 2.7 s or so: 27 for the 6 s credits shot.
+            self.assertIn(len(media.unpack(o['credits_fingerprint'])), range(20, 40), o['name'])
+            self.assertTrue(5 < o['show'] - o['credits'] < 10, f'{o["name"]}: the credits shot lasts about 6.5 s')
+            if 'couch' in o:
+                frames = len(media.unpack(o['opening_fingerprint']))
+                self.assertTrue(o['couch'] - 4 < frames * media.STEP < o['couch'], f'{o["name"]}: the opening runs to the couch')
+                self.assertTrue(o['couch'] < o['credits'] < o['show'], o['name'])
+
+    def test_an_opening_is_found_among_other_sound(self):
+        rnd = random.Random(7)
+        template = [rnd.getrandbits(32) for _ in range(300)]
+        heard = [v ^ (1 << rnd.randrange(32)) for v in template]   # the same sound, a little different
+        values = [rnd.getrandbits(32) for _ in range(101)] + heard + [rnd.getrandbits(32) for _ in range(200)]
+        lag, seconds = media.align(template, values)
+        self.assertEqual(lag, 101)
+        self.assertGreater(seconds, 0.9 * len(template) * media.STEP)
+        self.assertLess(media.align(template, [rnd.getrandbits(32) for _ in range(600)])[1],
+                        media.OPENING_SHARE * len(template) * media.STEP, 'unrelated sound is no opening')
+
+    def test_a_one_off_opening_is_skipped_by_its_credits_near_the_start(self):
+        rnd = random.Random(8)
+
+        def noise(n):
+            return [rnd.getrandbits(32) for _ in range(n)]
+        credits = noise(27)
+        known = {'name': 'full', 'couch': 66.0, 'credits': 72.0, 'show': 78.5, '_opening': noise(500), '_credits': credits}
+        with mock.patch.object(media, 'fingerprint', return_value=noise(150) + credits + noise(2300)):
+            found = media.episode_starts(Path('one-off.mkv'), [known])
+        self.assertEqual(found['opening'], 'one-off')
+        self.assertEqual(found['couch'], 0.0, 'with no couch gag known, the couch setting plays it all')
+        self.assertAlmostEqual(found['show'], 150 * media.STEP + 6.5, places=1)
+        # Credits a minute or more in may follow a cold open: without its opening, that episode starts at 0.
+        with mock.patch.object(media, 'fingerprint', return_value=noise(1000) + credits + noise(1400)):
+            self.assertIsNone(media.episode_starts(Path('cold-open.mkv'), [known]))
 
 
 if __name__ == '__main__':

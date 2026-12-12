@@ -17,6 +17,10 @@ else:
 
 # Output, Freesound ID, first and last seconds, peak dBFS, overlap at the loop seam.
 CUTS = [
+    # Lisa's saxophone (behaviours/saxophone.gd): totalaj's alto sax C4 at concert pitch, from 5 ms before its
+    # attack, at its recorded pitch. Her blues line plays it higher and lower, no note for longer than 0.6 s,
+    # so 1.5 s of it is plenty. As loud as the made note it replaced would put it above -1.5 dBFS: held there.
+    ('sax_note.ogg', 584382, .012, 1.512, -1.5, 0),
     ('knock_concrete_1.ogg', 369123, .084, .47, -11, 0),
     ('knock_concrete_2.ogg', 369080, .023, .42, -11, 0),
     ('toaster_ding.wav', 265022, 50.255, 52.86, -8, 0),

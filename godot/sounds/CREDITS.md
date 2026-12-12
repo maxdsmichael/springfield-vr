@@ -133,6 +133,7 @@ These edits use Freesound's high-quality previews. Each cue is trimmed, mixed to
 
 | Files | Recording and creator | License |
 |---|---|---|
+| `sax_note.ogg` | [Alto Sax C4](https://freesound.org/people/totalaj/sounds/584382/) by totalaj: an alto saxophone's C4 at concert pitch, kept at its recorded pitch. Lisa's saxophone plays its blues line from it | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `toaster_ding.wav` | [Toaster oven timer and ding.wav](https://freesound.org/people/sethlind/sounds/265022/) by sethlind | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `microwave_ding.wav` | [microwave.wav](https://freesound.org/people/Eirikr/sounds/185883/) by Eirikr | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `microwave_key.wav`, `microwave_hum.wav` | [Microwave oven (Open / Close + Operating sounds)](https://freesound.org/people/Breviceps/sounds/457029/) by Breviceps | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |

@@ -32,9 +32,14 @@
 # Episodes are Ogg Theora files named like S03E02.ogv in your episodes folder (lib/media.gd), put there
 # by tools/media.py. A file named "autostart" in that folder switches the set on at launch, for testing
 # without wearing the headset.
+#
+# An episode starts where the "Episodes start" setting says: with its opening, at its couch gag, or after
+# the opening. tools/media.py finds each one's opening by its sound and leaves starts.json beside them.
+# An episode with a scene before its opening plays that scene, then jumps over the opening.
 extends Node3D
 
-const SKIP_INTRO := 90.0                # seconds: episodes start after the opening titles
+const SKIP_INTRO := 90.0                # seconds: past the opening, for an episode starts.json doesn't know
+const COLD_OPEN := 5.0                  # seconds: an opening this far in has a scene before it, not a lead-in
 const STATIC_SECONDS := 0.35            # the moment of snow between channels
 const STATIC_FADE := 0.12               # seconds: it fades out over its end, rather than stopping dead
 const STATIC_VOLUME := -14.0            # dB
@@ -66,6 +71,9 @@ var app: Node
 var tv: Node3D
 var seasons := {}            # season number -> sorted file paths
 var using_defaults := false  # true when playing built-in res://episodes placeholders
+var starts := {}             # "S03E02" -> {intro, couch, show} seconds, or null: no opening found (starts.json)
+var _jump_at := -1.0         # where the opening comes, after a scene before it: it is skipped from there...
+var _jump_to := 0.0          # ...to here
 var season := 0
 var episode := 0
 var on := false
@@ -143,6 +151,11 @@ func setup(prop: Node3D, main: Node) -> void:
 	if seasons.is_empty():
 		_scan(DEFAULT_EPISODES)
 		using_defaults = not seasons.is_empty()
+	var listed := Media.folder("episodes") + "/starts.json"
+	if not using_defaults and FileAccess.file_exists(listed):
+		var read: Variant = JSON.parse_string(FileAccess.get_file_as_string(listed))
+		if read is Dictionary:
+			starts = read
 	for part_name in ["moving tv antenna south", "moving tv antenna north"]:
 		var part := tv.find_child(part_name, true, false)
 		if part:
@@ -313,6 +326,7 @@ func _step(knob: String, by: int) -> void:
 
 func _tune() -> void:   # a moment of snow, then the episode
 	video.stop()
+	_jump_at = -1.0
 	static_left = STATIC_SECONDS
 	picture.set_shader_parameter("mode", 3)
 	var file: String = seasons[season][episode].get_file()
@@ -340,17 +354,41 @@ func _start_episode() -> void:
 	video.stream = stream
 	video.play()
 	feed.wake()
-	# Full 22-minute user episodes (> 5 MB) start past the 90 s opening titles; short test/default clips start at 0.
-	# Only the file's length is asked for: reading the whole 45 MB file here stalled the frame.
-	var is_full_episode := false
-	if not using_defaults and not path.begins_with("res://"):
-		var fa := FileAccess.open(path, FileAccess.READ)
-		is_full_episode = fa != null and fa.get_length() > 5_000_000
-	if is_full_episode and (video.get_stream_length() > SKIP_INTRO * 2.0 or video.get_stream_length() == 0.0):
-		video.stream_position = SKIP_INTRO
+	var at := start_at(path, app.settings.value("intro"))
+	if at > 0.0:
+		video.stream_position = at
 	picture.set_shader_parameter("tex", video.get_video_texture())
 	picture.set_shader_parameter("mode", 1)
 	Media.detail("TV playing %s" % path.get_file())
+
+
+# Where an episode starts, in seconds: "full" with its opening, "couch" at its couch gag, "show" after the
+# opening. One with a scene before its opening starts at the beginning and jumps over the opening (_jump_at).
+# One starts.json found no opening in (Halloween specials, one-off openings) always starts at the beginning.
+func start_at(path: String, intro: String) -> float:
+	_jump_at = -1.0
+	var found := RegEx.create_from_string(EPISODE).search(path.get_file())
+	var code := "S%02dE%02d" % [int(found.get_string(1)), int(found.get_string(2))] if found else ""
+	if intro == "full":
+		return 0.0
+	if starts.has(code):
+		var marks: Variant = starts[code]
+		if not marks is Dictionary:
+			return 0.0
+		var to: float = marks.get(intro, 0.0)
+		if marks.get("intro", 0.0) > COLD_OPEN:
+			_jump_at = marks.intro
+			_jump_to = to
+			return 0.0
+		return to
+	# Not looked at: full 22-minute user episodes (> 5 MB) skip a guessed 90 s; short test/default clips start
+	# at 0. Only the file's length is asked for: reading the whole 45 MB file here stalled the frame.
+	if intro != "show" or using_defaults or path.begins_with("res://"):
+		return 0.0
+	var fa := FileAccess.open(path, FileAccess.READ)
+	var is_full_episode := fa != null and fa.get_length() > 5_000_000
+	var length := video.get_stream_length() if video else 0.0
+	return SKIP_INTRO if is_full_episode and (length > SKIP_INTRO * 2.0 or length == 0.0) else 0.0
 
 
 # ---------- knobs ----------
@@ -369,6 +407,9 @@ func _process(dt: float) -> void:
 		static_left -= dt
 		if static_left <= 0.0:
 			_start_episode()
+	if _jump_at >= 0.0 and video.is_playing() and video.stream_position >= _jump_at:
+		video.stream_position = _jump_to
+		_jump_at = -1.0
 	if off_left > 0.0:
 		off_left -= dt
 		picture.set_shader_parameter("collapse", (1.0 - off_left / OFF_SECONDS) * 3.0)

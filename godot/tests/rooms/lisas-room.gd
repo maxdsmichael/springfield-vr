@@ -239,6 +239,8 @@ func _saxophone(t: Node) -> void:
 	await t._frames(3)
 	t.check("a new pull plays again", player.notes_played == before + 1)
 	pulled[t.right] = false
+	await t._frames(10)
+	await _solos(t, player, pulled)
 	await t._go(t.right, t.right.global_position + Vector3(0.3, -0.4, 0), 20)
 	pulled[t.right] = true
 	before = player.notes_played
@@ -250,6 +252,49 @@ func _saxophone(t: Node) -> void:
 	t.app.grabber.trigger = real_trigger
 	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
 	await t._frames(5)
+
+
+# With solos cut from your own episodes, each blow plays the next one, faded in and out, never two at once.
+# The test has none of the show's audio: two of the app's own one-second sounds stand in for them, as
+# nothing may make sound in code (tools/test_tools.py). Held at the mouth.
+func _solos(t: Node, player: Node, pulled: Dictionary) -> void:
+	var first: AudioStream = load("res://sounds/dial_tone.wav")
+	var second: AudioStream = load("res://sounds/tv_static.wav")
+	player.solos.assign([first, second])
+	var notes: int = player.notes_played
+	pulled[t.right] = true
+	await t._frames(2)
+	t.check("with solos, a blow plays the first, from the bell", player.solo != null and player.solo.playing
+			and player.solo.stream == first and player.solo.global_position.distance_to(player.prop.global_transform * player.BELL) < 0.001)
+	t.check("faded in, not started at full", player.solo.volume_linear < player.SOLO_LOUD)
+	await t._frames(13)
+	t.check("up to its level within a few frames (%.2f)" % player.solo.volume_linear, is_equal_approx(player.solo.volume_linear, player.SOLO_LOUD))
+	t.check("and not the blues line", player.notes_played == notes)
+	pulled[t.right] = false
+	await t._frames(3)
+	t.check("letting go fades it out", player.solo.playing and player.solo.volume_linear < player.SOLO_LOUD)
+	await t._frames(40)
+	t.check("then it stops", not player.solo.playing)
+	pulled[t.right] = true
+	await t._frames(3)
+	t.check("a new blow plays the next solo", player.solo.playing and player.solo.stream == second)
+	pulled[t.right] = false
+	await t._frames(2)
+	pulled[t.right] = true
+	await t._frames(1)
+	t.check("blown again while it fades, it is still the one solo, hurried out", player.solo.stream == second and player.solos_played == 2)
+	await t._frames(12)
+	t.check("then the next begins (the first again: they go round)", player.solo.playing and player.solo.stream == first and player.solos_played == 3)
+	await t._frames(80)
+	t.check("kept blowing, the solo fades at its end and stops, with nothing after it", not player.solo.playing and player.solos_played == 3)
+	pulled[t.right] = false
+	await t._frames(3)
+	player.solos.clear()   # back to no solos: the blues line again
+	pulled[t.right] = true
+	await t._frames(3)
+	t.check("without solos, a blow plays the blues line again", player.notes_played == notes + 1)
+	pulled[t.right] = false
+	await t._frames(10)
 
 
 # Tidy the room: the books, the globe, the drawer, the lamp and the saxophone go back.

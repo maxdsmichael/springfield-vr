@@ -18,7 +18,6 @@ When one is found, it goes in as `godot/sounds/<name>.ogg` (or, for the two that
 | `dryer_run` | A tumble dryer running: a motor hum with clothes thudding softly round the drum | about 6 s | `clothes dryer tumbling` |
 | `pacifier_squeak` | A small rubber toy squeezed: a short squeak | 0.2 to 0.3 s | `squeaky toy squeeze` |
 | `paper_tear` | A sheet of toilet paper torn off along its perforation: a short, soft rip | about 0.3 s | `toilet paper tear` |
-| `sax_note` | One sustained alto saxophone note at C4 (middle C), clean, with no backing. The game plays it higher and lower for Lisa's blues line, so one clear note at that pitch is what matters | 1.5 to 2 s | `alto saxophone single note` |
 
 ## Could be better
 

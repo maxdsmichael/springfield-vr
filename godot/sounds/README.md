@@ -74,6 +74,7 @@ those are ours, under the repo's MIT licence.
 | `bottle_fizz`, `car_horn` | Soda foaming after it is opened; Marge's car horn (a 1985 car's) | odilonmarcenaro and lmbubec on Freesound, CC BY 4.0 and CC0 |
 | `pacifier_squeak`, `xylophone_c5`, `note_music_box` | Maggie's pacifier squeezed (a rubber toy), her xylophone's bar (a xylophone's written C5, sounding C6) and the mobile's music box (C6) | InspectorJ, sgossner and UbikPhonik on Freesound, CC0 and CC BY 4.0 |
 | `duck_squeak`, `duck_squeak_take2`, `duck_squeak_take3`, `duck_squeak_take4`, `duck_squeak_take5`, `duck_squeak_take6`, `duck_squeak_take7`, `duck_squeak_take8`, `duck_squeak_take9`, `duck_squeak_take10`, `duck_squeak_take11`, `duck_squeak_take12`, `duck_squeak_take13`, `duck_squeak_take14`, `duck_squeak_take15` | The rubber duck squeezed, cut by [duck_takes.py](../../tools/duck_takes.py) | ermfilm on Freesound, CC BY 4.0 |
+| `sax_note` | Lisa's saxophone: one alto sax C4, which her blues line plays higher and lower ([behaviours/saxophone.gd](../behaviours/saxophone.gd)) | totalaj on Freesound, CC0 |
 
 ## Still made from scratch
 
@@ -86,8 +87,6 @@ Only tones that are electronic in origin are made (AGENTS.md rule 9), and `tools
 | `tv_static` | Snow on the television, between channels and with the aerials knocked out: soft, filtered noise | make_sounds.py | TV static is noise, so made noise is right |
 | `alarm_clock_buzz` | The clock radio's alarm beeping ([sheet](../../rooms/parents-bedroom/sheet.md)) | [parents-bedroom.py](../../tools/sounds/parents-bedroom.py) | A clock radio's alarm really is an electronic beep |
 | `laundry_done` | The washer's or dryer's buzzer ([sheet](../../rooms/basement/sheet.md)) | [basement.py](../../tools/sounds/basement.py) | An electric buzzer really is a plain tone |
-
-One made sound is still waiting for its recording: Lisa's saxophone note, `sax_note` ([lisas-room.py](../../tools/sounds/lisas-room.py)). The rule's check fails until it is a recording. (The doorbell's chime, `doorbell_ding` and `doorbell_dong`, is now cut from a real chime: [CREDITS.md](CREDITS.md).)
 
 ## Replacing one with a recording
 

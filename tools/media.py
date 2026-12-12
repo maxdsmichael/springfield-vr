@@ -10,6 +10,12 @@
 
 Folders come from local.json (tools/setup.py). Episodes are converted to the only video format Godot
 plays, Ogg Theora (320x240 mono, ~45 MB per episode), cached in out/episodes. Needs ffmpeg on PATH.
+Each one's opening is found too (where it starts, the couch gag, where the show starts), so the TV can
+start it as the settings ask; out/episodes/starts.json goes with them:
+
+    python tools/media.py starts [S03E02 ...]                find and log every episode's opening
+    python tools/media.py opening <name> S03E09 71.99 78.58 [66.23]
+                                                            print a new opening template for tools/openings.json
 
 Show clips (for easter eggs like the phone) are cut from your own episodes, so the repo never holds them:
 
@@ -137,6 +143,7 @@ def episodes(args: list[str]) -> None:
     (OUT / 'episodes').mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(6) as pool:
         files = list(pool.map(convert, [(c, found[c]) for c in sorted(wanted)]))
+    files.append(write_starts({c: found[c] for c in wanted}))
     if to_pc:
         dest = pc_userdata_dir() / 'episodes'
         dest.mkdir(parents=True, exist_ok=True)
@@ -148,6 +155,133 @@ def episodes(args: list[str]) -> None:
     for f in files:
         run_adb('push', '--sync', str(f), f'{QUEST}/episodes/{f.name}')
     print('on the headset:', ' '.join(f.stem for f in files))
+
+
+# ---------- where each episode's opening is ----------
+# tools/openings.json has one template per version of the opening (the full one, the shorter cuts, season 1's,
+# season 2's): the fingerprint of its rep episode from the start to the cut where Homer runs into the house,
+# which is where a couch gag starts, and of the TV showing the creators' credits that end every opening. Long
+# couch gags (the circus) have credits of their own there. An episode's opening is where a template lines up
+# with the most of it; its show starts when the credits shot ends. A one-off opening no template knows still
+# ends with the credits shot: when that is found clearly near the start, the show starts after it.
+
+OPENINGS = Path(__file__).resolve().parent / 'openings.json'
+OPENING_SECONDS = 300             # an opening is looked for this far in (a cold open can come first)
+CREDITS_SECONDS = 6               # how much of the credits shot a template has
+FRAME_MATCH = 9                   # bits of 32 that may differ for one fingerprint value to be the same sound
+OPENING_SHARE = 0.3               # an opening lines up with at least this much of its template
+CREDITS_MATCH = 0.25              # the credits shot's fingerprint differs by at most this
+CREDITS_ALONE = 0.15              # stricter, for a credits shot with no known opening before it
+ALONE_SECONDS = 60                # ... and only this near the start, so no cold open is skipped
+
+
+def unpack(text: str) -> list[int]:
+    packed = base64.b64decode(text)
+    return list(struct.unpack(f'<{len(packed) // 4}I', packed))
+
+
+def pack(values: list[int]) -> str:
+    return base64.b64encode(struct.pack(f'<{len(values)}I', *values)).decode()
+
+
+def align(template: list[int], values: list[int]) -> tuple[int, float]:
+    """Where the template lines up with the most of values: (offset, seconds that match). Coarse, then fine."""
+    n = len(template)
+    if len(values) < n:
+        return 0, 0.0
+
+    def matched(lag: int, step: int = 1) -> int:
+        return sum((a ^ b).bit_count() <= FRAME_MATCH for a, b in zip(template[::step], values[lag::step]))
+    last = len(values) - n
+    coarse = max(range(last + 1), key=lambda lag: matched(lag, 4))   # every 4th value, at every offset
+    lag = max(range(max(0, coarse - 2), min(last, coarse + 2) + 1), key=matched)
+    return lag, matched(lag) * STEP
+
+
+def episode_starts(source: Path, openings: list[dict]) -> dict | None:
+    """{opening, intro, couch, show} in seconds into the episode, or None when it has no opening we know."""
+    heard = {}
+    for speed in SPEEDS:
+        values = heard[speed] = fingerprint(source, 0, OPENING_SECONDS, speed)
+        scored = [(align(o['_opening'], values), o) for o in openings if '_opening' in o]
+        (lag, secs), o = max(scored, key=lambda r: r[0][1])
+        if secs < OPENING_SHARE * len(o['_opening']) * STEP:
+            continue
+        intro = lag * STEP
+        couch = intro + o['couch']
+        show = couch + o['show'] - o['couch']   # as in its template, unless the credits shot is found
+        first = round((couch + 2) / STEP)
+        best = 1.0
+        for e in openings:
+            at, differ = find_start(e['_credits'], values[first:first + round(120 / STEP)])
+            if differ <= CREDITS_MATCH and differ < best:
+                best, show = differ, first * STEP + at + e['show'] - e['credits']
+        return {'opening': o['name'], 'intro': round(intro * speed, 2), 'couch': round(couch * speed, 2),
+                'show': round(show * speed, 2)}
+    # A one-off opening: with no couch gag known, the couch setting plays all of it.
+    for speed, values in heard.items():
+        found = [(find_start(e['_credits'], values[:round(ALONE_SECONDS / STEP)]), e) for e in openings]
+        (at, differ), e = min(found, key=lambda r: r[0][1])
+        if differ <= CREDITS_ALONE:
+            return {'opening': 'one-off', 'intro': 0.0, 'couch': 0.0,
+                    'show': round((at + e['show'] - e['credits']) * speed, 2)}
+    return None
+
+
+def load_openings() -> list[dict]:
+    openings = json.loads(OPENINGS.read_text(encoding='utf-8'))['openings']
+    for o in openings:
+        o['_credits'] = unpack(o['credits_fingerprint'])
+        if 'opening_fingerprint' in o:
+            o['_opening'] = unpack(o['opening_fingerprint'])
+    return openings
+
+
+def mmss(t: float) -> str:
+    return f'{int(t // 60)}:{t % 60:04.1f}'
+
+
+def write_starts(sources: dict[str, Path]) -> Path:
+    """Finds the openings of these episodes, adds them to out/episodes/starts.json and logs them."""
+    log = OUT / 'episodes' / 'starts.json'
+    log.parent.mkdir(parents=True, exist_ok=True)
+    starts = json.loads(log.read_text(encoding='utf-8')) if log.is_file() else {}
+    openings = load_openings()
+    codes = sorted(sources)
+    with ThreadPoolExecutor(6) as pool:
+        for code, found in zip(codes, pool.map(lambda c: episode_starts(sources[c], openings), codes)):
+            starts[code] = found
+            if found:
+                print(f'{code}  {found["opening"]:7s} opening {mmss(found["intro"])}  couch gag {mmss(found["couch"])}  '
+                      f'show {mmss(found["show"])}', flush=True)
+            else:
+                print(f'{code}  no opening found: it starts at the beginning', flush=True)
+    log.write_text(json.dumps(starts, indent=1, sort_keys=True) + '\n', encoding='utf-8')
+    print(f'{sum(1 for v in starts.values() if v)} of {len(starts)} openings found, logged in {log}')
+    return log
+
+
+def starts_command(args: list[str]) -> None:
+    found = episode_files()
+    wanted = [a.upper() for a in args] or [c for c in found if 1 <= int(EPISODE_CODE.search(c).group(1)) <= 99]
+    missing = [c for c in wanted if c not in found]
+    if missing:
+        sys.exit(f'not in your episodes folder: {", ".join(missing)}')
+    write_starts({c: found[c] for c in wanted})
+
+
+def opening_command(args: list[str]) -> None:
+    if len(args) not in (4, 5):
+        sys.exit(__doc__)
+    name, code = args[0], args[1].upper()
+    credits, show = seconds_from(args[2]), seconds_from(args[3])
+    source = episode_files().get(code) or sys.exit(f'{code} is not in your episodes folder')
+    entry = {'name': name, 'from': code, 'credits': credits, 'show': show,
+             'credits_fingerprint': pack(fingerprint(source, credits, CREDITS_SECONDS))}
+    if len(args) == 5:   # a whole opening; without it, just another credits shot (a long couch gag's)
+        couch = seconds_from(args[4])
+        entry = {**entry, 'couch': couch, 'opening_fingerprint': pack(fingerprint(source, 0, couch))}
+    print(json.dumps(entry))
 
 
 def music(args: list[str]) -> None:
@@ -536,7 +670,8 @@ def clips(args: list[str]) -> None:
 
 
 if __name__ == '__main__':
-    commands = {'episodes': episodes, 'pictures': pictures, 'music': music, 'vhs': vhs, 'cue': cue, 'clips': clips, 'verify': verify}
+    commands = {'episodes': episodes, 'pictures': pictures, 'music': music, 'vhs': vhs, 'cue': cue, 'clips': clips, 'verify': verify,
+                'starts': starts_command, 'opening': opening_command}
     if len(sys.argv) < 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     commands[sys.argv[1]](sys.argv[2:])
