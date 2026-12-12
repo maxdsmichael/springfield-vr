@@ -23,6 +23,8 @@ const JET_SPEED_MAX := 4.10     # m/s
 const STREAM_STEPS := 16
 const STREAM_SIDES := 8
 const MAX_DROPS := 40           # drops in flight at once: one every 0.034 s, gone when they land
+const HOLD_LEAN := 30.0         # degrees the held bottle leans forward of the fist's tunnel: more and the fingers can't wrap it (hold_in)
+const HOLD_AT := 0.6            # how far up the bottle the fist is: the cap and nozzle stand out past the thumb
 
 const FLUID_STREAM_SHADER := """
 shader_type spatial;
@@ -241,21 +243,31 @@ func _on_taken(hand: XRController3D) -> void:
 
 
 func _align_bottle_grip(hand: XRController3D) -> void:
-	if hand == null or carried == null or prop == null or not hand.get_has_tracking_data():
+	if hand == null or carried == null:
 		return
-	# Seat the bottle comfortably in the palm tilted ~52 deg forward along your aim line (-hand.z)
-	# so pointing and squeezing onto the coals feels natural without twisting your wrist upside-down:
-	var aim_basis := Basis(Vector3.RIGHT, deg_to_rad(-52.0))
-	var world_basis := (hand.global_transform.basis * aim_basis).orthonormalized()
-	var center_offset := carried.box.get_center()
-	var grip_origin := hand.global_transform * Hands.GRIP - world_basis * center_offset
-	carried._grip = hand.global_transform.affine_inverse() * Transform3D(world_basis, grip_origin)
+	carried._grip = hold_in(hand)
 	carried._wanted = (hand.global_transform * carried._grip).origin
-	var seen_hand := Hands.collision_hand(hand)
-	if seen_hand != null:
-		var anchor := seen_hand.get_parent() as Node3D
-		if anchor != null and anchor != hand:
-			anchor.transform = carried._grip.affine_inverse()
+	# The hand you see rides on the bottle (the Grabber's anchor): put it back on your real hand, and shut
+	# its fingers round the bottle where it now sits, as the drill and the revolver do.
+	var held_entry: Dictionary = app.grabber.holding.get(hand, {}) if app != null and "grabber" in app else {}
+	var anchor: Node3D = held_entry.get("anchor", null)
+	if is_instance_valid(anchor):
+		anchor.transform = carried._grip.affine_inverse()
+		if Hands.fingers(hand):
+			Hands.fingers(hand).close_round(carried.touches, anchor.global_transform)
+
+
+# The bottle's own hold, in the hand's frame: upright in the fist, its broad back on the palm and its
+# fingers round its edge, gripped a little above its middle so the cap and nozzle stand out past the
+# thumb, leaning forward (HOLD_LEAN) so the nozzle points ahead of the hand. The fist's tunnel is the
+# hand's +y; a palm faces -x on a right hand and +x on a left. Its sight gauge (+x) faces you either way.
+func hold_in(hand: XRController3D) -> Transform3D:
+	var lean := Basis(Vector3.RIGHT, -deg_to_rad(HOLD_LEAN)) * Basis(Vector3.UP, -PI / 2.0)
+	var palm_out := Vector3(1.0 if Hands.side(hand) == "left" else -1.0, 0.0, 0.0)
+	var box := carried.box
+	var held_at := Vector3(box.get_center().x, box.position.y + box.size.y * HOLD_AT, box.get_center().z)   # the point of the bottle in the middle of the fist
+	var in_fist := Hands.GRIP + palm_out * (box.size.z * 0.5 + 0.002)
+	return Transform3D(lean, in_fist - lean * held_at)
 
 
 func _read_bottle_squeeze(hand: XRController3D) -> float:

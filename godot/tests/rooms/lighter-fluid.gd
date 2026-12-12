@@ -1,4 +1,5 @@
-# The lighter-fluid bottle at the living-room fireplace, as the Quest playtest found it:
+# The lighter-fluid bottle at the living-room fireplace, as the Quest playtests found it:
+# - held, it sits upright in the fist with its nozzle ahead, and the hand you see is your own, shut round it;
 # - squirted onto a lit fire, the fluid flares it at once, and none of it lies on the logs as wet fluid;
 # - sprayed through a flame, the stream catches, and what it lands on burns rather than lying wet;
 # - a wet line laid on the hearth up to the logs catches when they are lit, and burns back along its length;
@@ -39,10 +40,39 @@ func run(t: Node) -> void:
 	if lf.carried.holder != t.left:
 		return
 	await t._go(t.left, c + OUT * 0.6 + Vector3(0, 0.9, 0), 30)   # carried in from the patio
+	await _in_the_fist(t)
 	await _onto_lit_fire(t)
 	await _through_a_flame(t, lighter)
 	await _to_lit_logs(t)
 	await _up_the_wall(t)
+
+
+# The playtest's twisted hand: the bottle turned itself in the hand after the fingers had shut on it, and
+# the hand you see, riding on the bottle, turned with it.
+func _in_the_fist(t: Node) -> void:
+	var h: XRController3D = t.left
+	await t._frames(10)
+	var own: bool = lf.has_method("hold_in") and lf.carried._grip.is_equal_approx(lf.hold_in(h))
+	t.check("held, the bottle is in its own hold (%s)" % own, own)
+	var to_hand := h.global_transform.affine_inverse()
+	var nozzle: Vector3 = (to_hand.basis * lf.spout_dir()).normalized()
+	var spout: Vector3 = to_hand * lf.spout_world()
+	var middle: Vector3 = to_hand * (lf.carried.body.global_transform * lf.carried.box.get_center())
+	var off := Hands.GRIP - middle
+	var palm_to_axis := (off - nozzle * off.dot(nozzle)).length()
+	t.check("upright in the palm with its nozzle ahead: leaning %.0f degrees forward, nozzle %.0f cm above the palm, the bottle's middle %.1f cm from it"
+			% [rad_to_deg(atan2(-nozzle.z, nozzle.y)), spout.y * 100.0, palm_to_axis * 100.0],
+			nozzle.y > 0.7 and -nozzle.z > 0.3 and spout.y > 0.05 and palm_to_axis < 0.04)
+	var seen := Hands.collision_hand(h)
+	var wrap := Hands.fingers(h)
+	t.check("the player has a hand model", seen != null and wrap != null)
+	if seen == null or wrap == null:
+		return
+	var turned := rad_to_deg(seen.global_basis.get_rotation_quaternion().angle_to(h.global_basis.get_rotation_quaternion()))
+	var moved := seen.global_position.distance_to(h.global_position)
+	t.check("the hand you see is on your real hand, not turned with the bottle (%.1f degrees, %.1f cm off)" % [turned, moved * 100.0], turned < 8.0 and moved < 0.03)
+	var shut := ["Index", "Middle", "Ring"].filter(func(f: String) -> bool: return wrap.curl.get(f, 0.0) > 0.05).size()
+	t.check("its fingers are shut round the bottle and the thumb is not bent back (%s)" % [wrap.curl], shut == 3 and wrap.curl.get("Thumb", -1.0) > -0.2)
 
 
 func _onto_lit_fire(t: Node) -> void:
