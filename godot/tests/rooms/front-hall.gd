@@ -13,6 +13,54 @@ func run(t: Node) -> void:
 	for jacket in ["moving jacket brown", "moving coat green", "moving jacket red"]:
 		await _jacket(t, jacket)
 	_closet_clears_table(t)
+	await _console(t)
+	await _grandfather(t)
+
+
+func _console(t: Node) -> void:
+	var drawer: Slide = t._holdable("console drawer 1", ROOM)
+	var keys: Carried = t._holdable("Loose house keys", ROOM)
+	t.check("the console has a drawer and loose keys", drawer and keys)
+	if not (drawer and keys):
+		return
+	var box: AABB = drawer.part.global_transform * (drawer.part as MeshInstance3D).mesh.get_aabb()
+	var front := Vector3(box.position.x + 0.01, box.get_center().y, box.get_center().z)
+	await t._go(t.left, front + Vector3.LEFT * 0.3)
+	await t._go(t.left, front)
+	await t._grip(t.left, true)
+	await t._pull(t.left, drawer, front, 0.2)
+	t.check("the drawer opens towards the runner", drawer.offset() > 0.15)
+	await t._grip(t.left, false)
+	await t._go(t.left, front + Vector3.LEFT * 0.4)
+	drawer.tidy()
+
+
+func _grandfather(t: Node) -> void:
+	var clock: Node = t._behaviour("grandfather_clock", ROOM)
+	t.check("the hall has a working grandfather clock", clock != null)
+	if clock == null:
+		return
+	var house: Node = t.app.house
+	var before: Dictionary = house.time_dict()
+	house.set_time(15, 0)
+	t.check("at three the hour hand points right as you enter", clock.hour_hand.global_position.x > clock._pivot.x + 0.02)
+	var first: float = clock.pendulum.rotation.z
+	var swing := 0.0
+	for i in 50:
+		await t.get_tree().physics_frame
+		swing = maxf(swing, absf(clock.pendulum.rotation.z - first))
+	t.check("the pendulum swings when nobody is setting the time", swing > 0.02)
+	var top: Vector3 = clock._pivot + Vector3.UP * 0.112 + Vector3.BACK * 0.01
+	await t._go(t.left, top + Vector3.BACK * 0.15)
+	await t._go(t.left, top)
+	await t._grip(t.left, true)
+	t.check("the minute hand can be taken at its tip", clock.setter.holder == t.left)
+	await t._go(t.left, top + Vector3(0.113, -0.112, 0), 24)
+	await t._grip(t.left, false)
+	var now: Dictionary = house.time_dict()
+	t.check("a quarter turn sets the house to quarter past three", now.hour == 15 and abs(now.minute - 15) <= 1)
+	await t._go(t.left, top + Vector3.BACK * 0.28)
+	house.set_time(before.hour, before.minute, before.second)
 
 
 # The front door: taken by its knob it swings open into the hall, and pushed nearly shut it latches.

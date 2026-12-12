@@ -1,6 +1,6 @@
 {
   "room": "front-hall",
-  "about": "Front hall and stairs. West to the living room, east to the dining room, south out the front door to the front porch. Coats hang on pegs beside the door, and the doorbell's chime box above it (its bell push is outside, on the porch). The banister and the closet are built in. Format: docs/room-spec.md.",
+  "about": "Front hall and stairs. West to the living room, east to the dining room, south out the front door to the front porch. Coats hang on pegs beside the door, and the doorbell's chime box above it (its bell push is outside, on the porch). A clock and a console stand beside the stair, clear of the closet. Format: docs/room-spec.md.",
   "size": [2.4, 5.0],
   "offset": [4.44, -5.24],
   "ceiling": 2.44,
@@ -23,6 +23,7 @@
     {"name": "closet wall east", "box": [[1.05, 4.4, 0], [1.2, 5.0, 2.44]], "colour": "wall", "wall": true}
   ],
   "cupboards": [
+    {"name": "console", "face": "west", "drawers": 1, "colours": {"cabinet": "coat rail", "door": "railing", "knob": "brass"}, "box": [[0.851, 1.97, 0.58], [1.153, 2.84, 0.724]]},
     {"name": "closet", "box": [[0.15, 4.4, 0], [1.05, 5.0, 2.05]], "face": "south", "doors": 1, "shelves": 0, "swing": 95, "closet": true}
   ],
   "railings": [
@@ -39,16 +40,34 @@
        {"name": "moving jacket brown", "shape": "box", "box": [[0.080, 0.04, 1.04], [0.084, 0.54, 1.681]], "colour": "#8A5A2B", "cloth": "rag", "look": "shirt", "rail": [[0.056, 0.279, 1.659], [0.083, 0.301, 1.681]]},
        {"name": "moving coat green", "shape": "box", "box": [[0.130, 0.37, 0.86], [0.134, 0.83, 1.681]], "colour": "#3F9B4A", "cloth": "rag", "look": "coat", "rail": [[0.106, 0.589, 1.659], [0.133, 0.611, 1.681]]},
        {"name": "moving jacket red", "shape": "box", "box": [[0.080, 0.73, 1.2], [0.084, 1.09, 1.681]], "colour": "#D8432F", "cloth": "rag", "look": "shirt", "rail": [[0.056, 0.899, 1.659], [0.083, 0.921, 1.681]]}]},
-    {"name": "side table", "tag": "fixed", "note": "Clean-room wooden hall table with four legs and lower shelf (models/hall_side_table.glb, CC0).", "source": {"model": "hall_side_table"}, "fit": {"x": 0.36, "y": 0.32, "z": 0.74}, "rot": 90, "at": {"y": 3.25, "flush": "west"}, "colour": "#B07A45"},
+    {"name": "grandfather clock", "tag": "fixed", "source": {"model": "longcase_clock"}, "fit": {"x": 0.48, "y": 0.3, "z": 2.01}, "at": {"x": 0.915, "y": 3.25}, "behaviour": "grandfather_clock", "surface": "wood",
+     "add": [
+       {"name": "clock face", "shape": "round", "box": [[0.766, 3.097, 1.481], [1.064, 3.102, 1.779]], "colour": "#FFF1BE", "axis": [0, -1, 0], "surface": "glass"},
+       {"name": "moving clock hour hand", "shape": "box", "box": [[0.903, 3.09, 1.611], [0.927, 3.096, 1.712]], "colour": "#573344"},
+       {"name": "moving clock minute hand", "shape": "box", "box": [[0.909, 3.084, 1.609], [0.921, 3.089, 1.762]], "colour": "#28203C"},
+       {"name": "dial pin", "shape": "round", "box": [[0.899, 3.076, 1.614], [0.931, 3.098, 1.646]], "colour": "#FFAD36", "axis": [0, -1, 0]},
+       {"name": "moving pendulum rod", "shape": "box", "box": [[0.909, 3.124, 0.55], [0.921, 3.136, 1.318]], "colour": "#F6B340", "surface": "metal"},
+       {"name": "moving pendulum bob", "shape": "round", "box": [[0.845, 3.105, 0.48], [0.985, 3.124, 0.62]], "colour": "#FFD057", "axis": [0, -1, 0], "surface": "metal"}]},
+    {"name": "side table", "tag": "fixed", "source": {"model": "entry_console"}, "fit": {"x": 0.33, "y": 0.94, "z": 0.776}, "at": {"x": 1.002, "y": 2.405}},
+    {"name": "left sneaker", "tag": "grabbable", "source": {"model": "sneaker"}, "fit": {"x": 0.236}, "at": {"x": 1.004, "y": 2.322, "z": {"bottom": 0.166}}, "material": "cloth", "rot": -6, "mass": 0.29},
+    {"name": "right sneaker", "tag": "grabbable", "source": {"model": "sneaker"}, "fit": {"x": 0.236}, "at": {"x": 1.01, "y": 2.482, "z": {"bottom": 0.166}}, "material": "cloth", "rot": 5, "mass": 0.29},
+    {"name": "hall plant", "tag": "grabbable", "source": {"model": "potted_aloe"}, "fit": {"x": 0.265, "z": 0.385, "y": 0.26}, "at": {"x": 1, "y": 2.692, "z": {"bottom": 0.777}}, "material": "ceramic", "mass": 0.82},
+    {"name": "mail", "tag": "grabbable", "source": {"model": "letters"}, "fit": {"y": 0.218}, "at": {"x": 0.996, "y": 2.38, "z": {"bottom": 0.777}}, "material": "paper", "rot": 9},
+    {"name": "house keys", "tag": "grabbable", "source": {"model": "house_keys"}, "fit": {"y": 0.145}, "at": {"x": 0.975, "y": 2.091, "z": {"bottom": 0.777}}, "material": "metal", "rot": 22, "mass": 0.095},
+    {"name": "valley picture", "tag": "grabbable", "source": {"model": "valley_print"}, "fit": {"x": 0.84, "y": 0.04, "z": 0.52}, "at": {"x": 0.021, "y": 3.632, "z": {"bottom": 1.17}}, "material": "picture_frame", "rot": 90, "has_place": true},
+    {"name": "hall runner", "tag": "fixed", "source": {"model": "hall_runner"}, "fit": {"x": 0.62, "y": 2.24, "z": 0.005}, "at": {"x": 0.455, "y": 2.02, "z": {"bottom": 0.001}}, "solid": false, "material": "cloth"},
+    {"name": "hall ceiling dome", "tag": "fixed", "source": {"model": "ceiling_dome"}, "fit": {"x": 0.322, "y": 0.322, "z": 0.134}, "at": {"x": 0.595, "y": 2.095, "z": {"bottom": 2.306}}, "behaviour": "lamp", "surface": "glass"},
     {"name": "doorbell chime", "surface": "metal", "tag": "fixed", "note": "The doorbell's chime box, high on the wall above the front door's latch side. Its bell push is outside, on the porch (rooms/front-porch): pushed, this rings ding, then dong.", "source": {"model": "wall_box"}, "colour": "#F4F1E6", "fit": {"x": 0.06, "y": 0.28, "z": 0.15}, "rot": 90, "at": {"x": 2.1, "flush": "south", "z": {"centre": 2.055}}, "add": [
-       {"name": "doorbell chime tube 1", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[2.02, 0.065, 1.7], [2.045, 0.09, 1.98]], "colour": "#D9B44A"},
-       {"name": "doorbell chime tube 2", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[2.155, 0.065, 1.76], [2.18, 0.09, 1.98]], "colour": "#D9B44A"}]}
+       {"name": "doorbell chime tube 1", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[2.02, 0.059, 1.7], [2.045, 0.09, 1.98]], "colour": "#D9B44A"},
+       {"name": "doorbell chime tube 2", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[2.155, 0.059, 1.76], [2.18, 0.09, 1.98]], "colour": "#D9B44A"}]}
   ],
   "cameras": [
     {"name": "1-south-west-corner", "eye": [0.5, 0.25, 1.6], "look": [1.92, 4.0, 1.0]},
-    {"name": "2-hall-to-front", "eye": [0.6, 4.15, 1.65], "look": [1.2, 0.3, 1.0]},
+    {"name": "2-hall-to-front", "eye": [0.25, 3.65, 1.56], "look": [0.88, 0.3, 1.1]},
     {"name": "3-arch-to-coats", "eye": [0.85, 2.5, 1.6], "look": [0.0, 0.5, 1.25]},
-    {"name": "4-hall-to-front-door", "eye": [0.8, 2.6, 1.6], "look": [1.3, 0.0, 1.1]}
+    {"name": "4-hall-to-front-door", "eye": [0.8, 2.6, 1.6], "look": [1.3, 0.0, 1.1]},
+    {"name": "5-clock-and-console", "eye": [0.26, 1.44, 1.44], "look": [0.93, 3.2, 1.16]},
+    {"name": "6-clock-face", "eye": [0.91, 2.53, 1.65], "look": [0.915, 3.18, 1.615]}
   ],
-  "checks": {"ceiling": [2.4, 2.5], "sizes": {"side table": {"z": [0.68, 0.8]}, "doorbell chime": {"x": [0.24, 0.32]}, "coat rack": {"y": [1.0, 1.15]}}, "tops": {"side table": [0.68, 0.8]}}
+  "checks": {"ceiling": [2.4, 2.5], "sizes": {"grandfather clock": {"x": [0.46, 0.5], "z": [1.96, 2.06]}, "side table": {"y": [0.9, 0.98], "z": [0.68, 0.8]}, "doorbell chime": {"x": [0.24, 0.32]}, "coat rack": {"y": [1.0, 1.15]}}, "tops": {"side table": [0.68, 0.8]}}
 }

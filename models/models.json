@@ -166,6 +166,70 @@
     "licence": "CC0-1.0",
     "coloured": true
   },
+  "longcase_clock": {
+    "file": "longcase_clock.glb",
+    "title": "Arched longcase clock with brass weights",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hall.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "entry_console": {
+    "file": "entry_console.glb",
+    "title": "Hall console with turned legs",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hall.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "potted_aloe": {
+    "file": "potted_aloe.glb",
+    "title": "Aloe in a terracotta pot",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hall.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "house_keys": {
+    "file": "house_keys.glb",
+    "title": "Two house keys and a red fob",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hall.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "letters": {
+    "file": "letters.glb",
+    "title": "Stack of stamped letters",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hall.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "hall_runner": {
+    "file": "hall_runner.glb",
+    "title": "Oval woven hall runner",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hall.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "valley_print": {
+    "file": "valley_print.glb",
+    "title": "Framed sunset over a river valley",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hall.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "sneaker": {
+    "file": "sneaker.glb",
+    "title": "Blue canvas sneaker with laces",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hall.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
   "sugar_pot": {
     "file": "sugar_pot.glb",
     "title": "Lidded sugar bowl with teal bands",

@@ -1,12 +1,12 @@
 # Room sheet: Front hall and stairs
 
-**Status:** built (first furnished pass). The front door opens on its hinge and its deadbolt turns, the doorbell rings ding-dong from its push outside on the porch, and the jackets come off their pegs. The banister and the closet come from the house-shell branch.
+A grandfather clock faces the front door. The little table has grown into a console with a drawer for odds and ends and a low shelf for shoes.
 
 ## References
 
 - Josh Weinstein's staff floor plan (downstairs) for where the hall and its stairs sit: one straight flight along the east wall, climbing from the front door toward the kitchen.
 - The show, seasons 3 to 8: pink walls, a lilac banister, an arched front door, coats by the door, the mystery closet at the far end.
-- The game's own front hall (game x -9 to -3, y -13 to -2): shows a little wooden table beside the front door, a sideboard, a grandfather clock and a green rug. Only the table's layout is kept, rebuilt as a clean-room model (`models/hall_side_table.glb`, CC0).
+- The game’s front hall suggested the clock and hall table. See the [tour notes](../../docs/references/fortnite-house-tour.md) for ideas about how to group everyday things near the door.
 
 ## Size and shell
 
@@ -23,7 +23,9 @@
 
 ## Layout
 
-Coming in the front door, the stairs are on your right. The door hangs on its west side and swings into the hall, toward the west wall. On that wall, between the door and the living room arch, is a board of three coat pegs with a coat on each. They are hung close and overlap, as coats on pegs do: the middle peg is longer, so the green coat hangs in front of the other two. The doorbell's chime box hangs on the south wall just east of the door, high over its latch side, at about 2 m. Its push is outside, on the porch. The side table stands against the west wall between the living room arch and the closet: it is only 36 cm wide, because the arch's frame comes to 3.07 m and the closet door sweeps the wall from 3.5 m on. That leaves 7 cm between the table and the closet door's edge, at any angle.
+Coming in the front door, the stairs are on your right. The door hangs on its west side and swings into the hall, toward the west wall. On that wall, between the door and the living room arch, is a board of three coat pegs with a coat on each. They are hung close and overlap, as coats on pegs do: the middle peg is longer, so the green coat hangs in front of the other two. The doorbell's chime box hangs on the south wall just east of the door, high over its latch side, at about 2 m. Its push is outside, on the porch.
+
+The closet door needs the space against the west wall. The console stands along the stair rail instead, with the drawer facing west. Its shallow top holds keys, mail and a potted aloe. The clock stands just beyond the console with the dial facing south. A striped runner leads past both pieces to the closet. A valley landscape hangs on the wall opposite the clock.
 
 ## Props
 
@@ -32,11 +34,21 @@ Coming in the front door, the stairs are on your right. The door hangs on its we
 | front door | leaf 1.0 × 2.1, round top, brown, brass knobs, thumb-turn deadbolt, and outdoor spread-wing brass eagle door knocker | opens | the shared doors part |
 | coat rack | board 1.07 m long, 10 cm tall, at 1.62 m; pegs 6.5 cm long (the middle one 11.5 cm), 31 cm apart, with a flat round end | fixed | built from sizes (`models/wall_box.glb`, CC0, painted wood, is the board) |
 | brown jacket, green coat, red jacket | 50, 46 and 36 cm wide (a man's, a woman's, a boy's); hems at 0.95, 0.86 and 1.2 m | cloth (rags) drawn as coats | built from sizes |
-| side table | 0.36 × 0.32 × 0.74 | fixed | `models/hall_side_table.glb` (CC0), painted wood |
+| console | 0.94 m long, 0.33 m deep, 0.776 m high | fixed, drawer slides | original model with a shared drawer |
+| grandfather clock | 2.01 m high, 0.48 m wide | fixed, hands turn and pendulum swings | original case with the shared clock mechanism |
+| mail, keys, aloe and two sneakers | plant 38.5 cm high | grabbable | original models |
+| valley landscape | 84 × 52 cm | grabbable | original model |
+| striped runner | 0.62 × 2.24 m | fixed, walked over | original model |
 | doorbell chime | 28 × 15 cm box with two brass tubes, at about 2 m | fixed | built from sizes (`models/wall_box.glb`, CC0, painted off-white, is the box) |
 | banister, closet | | fixed / opens | house-shell branch |
 
+The eight original models come from `tools/blender/make_hall.py`.
+
 ## Interactive
+
+- Turn the long hand to set the time throughout the house. The pendulum swings once across the case each second. The brass weights stay put.
+- Pull the drawer by its brass handle. The keys, mail, plant and shoes lift off separately. The keys are a prop. The front door still locks with the thumb-turn.
+- Take the valley picture down and let go near its place to hang it again.
 
 - **Front door** (shared doors part + `lib/interact/door_knocker.gd`). It is not locked at the start. On its outdoor upper arched panel hangs the Simpsons' brass spread-wing eagle door knocker: lift the brass ring up to 80 degrees and let go to rap the strike stud with a wood-and-brass knock and haptic thump. Take the door by either knob, the outside one from the porch, and swing it: it opens into the hall up to 100 degrees, which stops it short of the coats. Nearly shut, it latches with a click; swung hard, it creaks. Turn the thumb-turn above the knob a quarter and the shut door stays shut: the knob rattles. "Tidy the room" shuts and unlocks it.
 - **Doorbell** (`behaviours/doorbell.gd`). The push is outside, on the porch (see its sheet). Push the button with a fingertip: the chime box here rings "ding" as it goes in and "dong" as it comes back out, like a real two-note chime. Hold it in and you hear only the ding. A thing thrown at the button rings it; one thrown at the chime box doesn't. The sound comes from the chime box. The behaviour does nothing between presses.
@@ -49,15 +61,16 @@ None.
 ## Checks
 
 - Ceiling 2.4 to 2.5 m. Side table 0.68 to 0.80 m high. Doorbell chime 24 to 32 cm wide. Coat rack 0.9 to 1.1 m long.
-- Four cameras: from by the coats in the south-west corner up the hall; from the far end of the hall back to the front door; from the living room arch to the coats and the door; from the middle of the hall to the front door, the doorbell and the chime.
+- Six cameras cover the entrance, the view back from the closet, the coats, the doorbell, the console and the clock dial.
+- The room test turns the minute hand, checks the pendulum, opens the drawer and checks clearance as the closet swings.
 
 ## Open questions
 
 - The jackets are still flat sheets in outline: the cloth part now draws a coat on them (`"look": "coat"`, a small shared change), but their edges are straight, with no shoulders or sleeves standing out. Whose jackets they are (Homer's brown, Marge's green, Bart's red) is a guess.
 - The three jackets are soft bodies, simulated every physics frame, as all cloth is. On the PC, taking their soft bodies out changed the physics time by less than the noise (about 0.4 ms a frame either way, so well under 0.05 ms each). Not yet measured on the Quest.
-- The clay shots are drawn by Blender's line finder, which sometimes draws the east wall's hidden bottom edge through the side of the stairs (a stray line or two dashes on the wall under the stairs). It isn't in the app, whose lines are baked from the meshes. The second camera stands 5 cm further east, where it doesn't happen.
+- The clay shots are drawn by Blender's line finder, which sometimes draws the east wall's hidden bottom edge through the side of the stairs (a stray line or two dashes on the wall under the stairs). It isn't in the app, whose lines are baked from the meshes.
 - The closet door opens up to 95 degrees about its west edge onto a hollow coat-closet interior (`"shelves": 0`), stopping cleanly before meeting the west wall or its skirting.
-- The game's hall also has an orange sideboard with blue doors, a grandfather clock, a potted plant and a green rug on an orange floor. None of them fits beside the closet door's swing, and the bullets didn't ask for them. The floor stays the house's teal carpet; the game's is orange.
+- The runner lies on the same teal carpet as the other downstairs rooms.
 - The front door has no window. On the show it has a small one near the top.
 
 ## Sounds
