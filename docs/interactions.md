@@ -339,7 +339,7 @@ Check these in the headset after changing anything about grabbing. They describe
 **Phone**
 - Lift the handset: a clip or the dial tone plays from it, faint at arm's length and clear at your ear. Put it back and it hangs up.
 - The handset comes off its cradle cleanly and stays steady in your hand. In a hand it passes through its own phone and the table it stands on, so the cradle it lies in never catches it (`phone.gd`, as a record and its stand). Everything else still stops it.
-- The kitchen's wall phone hangs between the fridge and the hallway arch, close to the arch. Take its handset by either end and turn it to your ear as it leaves the hook: it clears the fridge.
+- The kitchen's wall phone hangs between the fridge and the hallway arch. Its handset hangs on the arch side, where there is room. Take it by the middle or either end, with either hand, and turn it to your ear on the way up: it stays steady in your hand and never reaches the fridge. Turn it right round while it still hangs against the wall, and the wall stops its far end, as it would stop a real one.
 - All twelve keys are on the phone's face. Press one: its tone, then its clip.
 - A curly cord joins the handset to the phone, and stretches wherever you carry it.
 

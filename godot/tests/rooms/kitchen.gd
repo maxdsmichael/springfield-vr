@@ -939,16 +939,23 @@ func _counter_spill(t: Node) -> void:
 
 
 # Take the wall phone's handset off its hook and lift it to your ear, standing, turning it as a wrist
-# does, then hang it back up. Four ways: from in front of the phone, the hand round its middle and then
+# does, then hang it back up. Six ways. From in front of the phone: the right hand round its middle, and
 # low on it by the mouthpiece (where a hand coming up from your side takes it), turning it on the way up;
-# and from a step toward the arch, the right hand high on it by the earpiece, turning it as it leaves
-# the hook, and the left hand to the left ear. Every physics step, all the way up and back, it stays
-# within 1 cm and 3 degrees of where the hand holds it, moves under 3 cm, and touches nothing. Put back
-# on its hook, it seats there and the phone hangs up.
+# and the left hand, lifting it straight up off its hook first, to the left ear. From a step toward the
+# arch: the right hand high on it by the earpiece, turning it as it leaves the hook; the same with the
+# turn done sooner; and the left hand to the left ear.
+# A real hand can't be inside the handset: it holds it from outside, its palm on the handset's outer
+# face (Carried.grip_at puts the hand you see there). Held so, the handset's middle is a few cm from the
+# hand, and turning the wrist swings it wider than a hand round its middle does. The left hand in front
+# and the sooner turn hold it that way, 3 cm out from its middle.
+# Every physics step, all the way up and back, it stays within 1 cm and 3 degrees of where the hand
+# holds it, moves under 3 cm, and touches nothing. Put back on its hook, it seats there and the phone
+# hangs up.
 # Two things made it snag. Its hull lies 6 cm deep in the phone's own shape, which in a hand it passes
-# through (phone.gd, _through_phone). And it hangs on the fridge side of the phone: turned as it leaves
-# the hook, its far end swings toward the fridge, which stood 5 cm from it. So the phone sits toward
-# the arch (spec).
+# through (phone.gd, _through_phone). And it hung on the fridge side of the phone, 5 cm from the fridge:
+# turned on the way up, its far end swung into the fridge, and held to your left ear from in front of
+# the phone it lay against it. So the handset hangs on the side toward the arch, 15 cm from the fridge
+# (models/wall_phone.glb, built by tools/blender/make_easter_egg_models.py).
 func _phone_to_ear(t: Node) -> void:
 	var handset: Carried = t._holdable("Loose moving phone handset", "kitchen")
 	var phone: Node = t._behaviour("phone", "kitchen")
@@ -958,13 +965,16 @@ func _phone_to_ear(t: Node) -> void:
 	var hook := handset.body.to_global(handset.box.get_center())
 	var up := handset.body.global_basis.y.normalized()   # it hangs upright, earpiece at the top
 	# The phone hangs on the east wall: out into the room is west, and the arch is south of it (+z).
+	var palm_out := Vector3.LEFT * 0.03   # a hand on the handset's outer face, the side toward the room
 	var head_in_front := hook + Vector3.LEFT * 0.45 + Vector3(0, 1.6 - hook.y, 0)
 	var head_by_arch := hook + Vector3.LEFT * 0.40 + Vector3.BACK * 0.30 + Vector3(0, 1.6 - hook.y, 0)
 	var to_phone := Vector3(hook.x - head_by_arch.x, 0, hook.z - head_by_arch.z).normalized()
-	await _lift_handset(t, handset, phone, t.right, hook, head_in_front, Vector3.RIGHT, 0.0, "standing in front of the phone, the right hand round its middle")
-	await _lift_handset(t, handset, phone, t.right, hook - up * 0.08, head_in_front, Vector3.RIGHT, 0.0, "standing in front of the phone, the right hand low on it")
-	await _lift_handset(t, handset, phone, t.right, hook + up * 0.08, head_by_arch, to_phone, 0.12, "a step toward the arch, the right hand high on it, turning it as it leaves the hook")
-	await _lift_handset(t, handset, phone, t.left, hook, head_by_arch, to_phone, 0.0, "a step toward the arch, the left hand to the left ear")
+	await _lift_handset(t, handset, phone, t.right, hook, head_in_front, Vector3.RIGHT, 0.0, 0.0, "standing in front of the phone, the right hand round its middle")
+	await _lift_handset(t, handset, phone, t.right, hook - up * 0.08, head_in_front, Vector3.RIGHT, 0.0, 0.0, "standing in front of the phone, the right hand low on it")
+	await _lift_handset(t, handset, phone, t.left, hook + palm_out, head_in_front, Vector3.RIGHT, 0.0, 0.05, "standing in front of the phone, the left hand on its outside, lifting it up off the hook first, to the left ear")
+	await _lift_handset(t, handset, phone, t.right, hook + up * 0.08, head_by_arch, to_phone, 0.12, 0.0, "a step toward the arch, the right hand high on it, turning it as it leaves the hook")
+	await _lift_handset(t, handset, phone, t.right, hook + up * 0.08 + palm_out, head_by_arch, to_phone, 0.08, 0.0, "a step toward the arch, the right hand high on its outside, turned within 8 cm")
+	await _lift_handset(t, handset, phone, t.left, hook, head_by_arch, to_phone, 0.0, 0.0, "a step toward the arch, the left hand to the left ear")
 	await t._go(t.left, Vector3(6.0, 1.4, -2.0), 15)
 	await t._go(t.right, Vector3(6.0, 1.4, -1.6), 15)
 
@@ -972,10 +982,11 @@ func _phone_to_ear(t: Node) -> void:
 # The hand takes the handset at `grab`, brings it up and over to the ear on the side of that hand, at
 # 0.8 m a second, turning it on the way, and brings it back to the hook and lets go. `facing` is the
 # way you face. `turn_within`: the wrist has turned all the way once the hand has gone this far, in
-# metres; 0 turns it evenly all the way to the ear. Held to your ear, the handset's middle is a little
-# in front of the ear and lower, its earpiece tipped back to the ear and its mouthpiece forward to your
-# mouth, its face to your cheek.
-func _lift_handset(t: Node, handset: Carried, phone: Node, hand: XRController3D, grab: Vector3, head: Vector3, facing: Vector3, turn_within: float, how: String) -> void:
+# metres; 0 turns it evenly all the way to the ear. `lift`: first straight up this far, off the hook,
+# before it comes out from the wall. Held to your ear, the handset's middle is a little in front of the
+# ear and lower, its earpiece tipped back to the ear and its mouthpiece forward to your mouth, its face
+# to your cheek.
+func _lift_handset(t: Node, handset: Carried, phone: Node, hand: XRController3D, grab: Vector3, head: Vector3, facing: Vector3, turn_within: float, lift: float, how: String) -> void:
 	var b := handset.body
 	var hook := b.to_global(handset.box.get_center())
 	var right := facing.cross(Vector3.UP).normalized()
@@ -1011,8 +1022,11 @@ func _lift_handset(t: Node, handset: Carried, phone: Node, hand: XRController3D,
 	var turn := Basis(length_to, face_to, length_to.cross(face_to)) * Basis(length_was, face_was, length_was.cross(face_was)).inverse()
 	var start := hand.global_transform
 	var at_hand := at_ear - turn * (hook - grab)   # where the hand is with the handset's middle at the ear
-	# Off the hook: out from the wall and up a little, over, and to the ear.
-	var path: Array[Vector3] = [start.origin + Vector3.LEFT * 0.10 + Vector3(0, 0.03, 0), start.origin.lerp(at_hand, 0.5) + Vector3.LEFT * 0.04 + Vector3(0, 0.05, 0), at_hand]
+	# Off the hook (straight up first, if `lift`): out from the wall and up a little, over, and to the ear.
+	var lifted := start.origin + Vector3.UP * lift
+	var path: Array[Vector3] = [lifted + Vector3.LEFT * 0.10 + Vector3(0, 0.03, 0), lifted.lerp(at_hand, 0.5) + Vector3.LEFT * 0.04 + Vector3(0, 0.05, 0), at_hand]
+	if lift > 0.0:
+		path.push_front(lifted)
 	var length := 0.0
 	var from := start.origin
 	for p in path:
