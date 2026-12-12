@@ -50,6 +50,18 @@ func _follow() -> void:
 	print("DIMMER %s step %d of %d" % [prop.name, step, STEPS])
 
 
+# "Lights: all off / all on" in the settings (main.gd): the knob turns to its off stop, or back to full,
+# without its ticks. A knob in a hand is left where the hand has it.
+func set_lights(want: bool) -> void:
+	if knob == null or knob.holder:
+		return
+	knob.turn_to(knob.low if want else knob.high)
+	var to := 0 if want else STEPS
+	if step != to:
+		step = to
+		app.house.dim(room, level())
+
+
 # "Tidy the room": the knob back at its start, the lights full.
 func tidy() -> void:
 	if knob == null:

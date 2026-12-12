@@ -304,9 +304,15 @@ func _show(lit: bool, refresh_room := true) -> void:
 
 func switch() -> void:
 	Sounds.play("lamp_click", switches[0].part.global_position if not switches.is_empty() else prop.global_position)
-	if not on and _power_cord != null and not _power_cord.plugged:
+	set_lights(not on)
+
+
+# The lamp off or on. switch() clicks first; "Lights: all off / all on" in the settings (main.gd) comes
+# straight here, quietly. An unplugged lamp stays dark: with no power it has no "on" to go to.
+func set_lights(want: bool) -> void:
+	if on == want or (want and _power_cord != null and not _power_cord.plugged):
 		return
-	_show(not on, not lights_room)   # a ceiling lamp lights the room through house.light below: one repaint, not two
+	_show(want, not lights_room)   # a ceiling lamp lights the room through house.light below: one repaint, not two
 	if lights_room:
 		app.house.light(room, on)
 	print("LAMP %s %s" % [prop.name, "on" if on else "off"])
