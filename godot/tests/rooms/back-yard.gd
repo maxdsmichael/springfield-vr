@@ -34,15 +34,18 @@ func _patio_door_and_kitchen_window_sky(t: Node) -> void:
 	if pdoor == null:
 		return
 
-	# 1. Verify the TV room patio door has a genuinely see-through glass pane and both indoor + outdoor knobs.
+	# 1. Verify the TV room patio door's porthole has one pane of window glass over the whole oval hole
+	# ([3.262..3.638] x [1.235..1.728]), and both indoor + outdoor knobs. A smaller second layer of glass drew
+	# a light rectangle in the oval with a darker band round it.
 	var pmi := pdoor.part as MeshInstance3D
 	var patio_see_thru := false
 	if pmi != null:
 		var pane := pmi.find_child("patio door glass", false, false) as MeshInstance3D
-		if pane != null and pane.material_override is BaseMaterial3D:
-			var m := pane.material_override as BaseMaterial3D
-			patio_see_thru = m.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and m.albedo_color.a < 0.4
-	t.check("the TV room patio door has see-through glass and indoor/outdoor knobs (%d knobs)" % pdoor.knobs.size(),
+		var sm := pane.material_override as ShaderMaterial if pane != null else null
+		if sm != null and sm.shader != null and sm.shader.resource_path.ends_with("window_glass.gdshader"):
+			var size: Vector2 = sm.get_shader_parameter("pane_size")
+			patio_see_thru = size.x > 0.376 and size.y > 0.493 and pane.get_child_count() == 0
+	t.check("the TV room patio door's porthole has one clear window glass pane over all of it, and indoor/outdoor knobs (%d knobs)" % pdoor.knobs.size(),
 			patio_see_thru and pdoor.knobs.size() >= 2)
 
 	# 2. Verify NO opaque purple cap blocks the kitchen window frame and NO flat sky slab stands outside any rear window!

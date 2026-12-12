@@ -175,14 +175,17 @@ func run(t: Node) -> void:
 # house painted them when the time of day or the room's light changed.
 func _night_windows(t: Node, house: House) -> void:
 	var panes := {}   # pane material -> its room
-	for room_name: String in ["kitchen", "living-room", "parents-bedroom"]:
+	for room_name: String in ["kitchen", "living-room", "parents-bedroom", "tv-room"]:
 		var room := house.get_node_or_null(room_name) as Node3D
 		if room == null:
 			continue
 		for mi: MeshInstance3D in room.find_children("pane_surface", "MeshInstance3D", true, false):
 			if mi.has_meta("window_pane"):
 				panes[mi.material_override] = room
-	t.check("the kitchen, living room and parents' bedroom have window panes to look at (%d)" % panes.size(), panes.size() >= 3)
+		var porthole := room.find_child("patio door glass", true, false) as MeshInstance3D   # the back door's round window
+		if porthole != null:
+			panes[porthole.material_override] = room
+	t.check("the kitchen, living room, parents' bedroom and TV room have window panes to look at, the back door's too (%d)" % panes.size(), panes.size() >= 4)
 	if panes.is_empty():
 		return
 	var rooms: Array = panes.values()
@@ -199,7 +202,7 @@ func _night_windows(t: Node, house: House) -> void:
 		var room: Node3D = panes[m]
 		var glow: Color = m.get_shader_parameter("glow")
 		var mirror: Color = m.get_shader_parameter("mirror")
-		var wall: Color = m.get_shader_parameter("wall_col")
+		var wall := _wall(m)
 		t.check("at night a %s window's glints catch the moonlight from outside, the room's light from inside" % room.name,
 				(m.get_shader_parameter("outdoor") as Color).is_equal_approx(night.yard) and (m.get_shader_parameter("tint") as Color).is_equal_approx(night.lit))
 		var over_sky := _over(night.sky, mirror)
@@ -214,11 +217,17 @@ func _night_windows(t: Node, house: House) -> void:
 		house.light(room, false)
 	for m: ShaderMaterial in panes:
 		var room: Node3D = panes[m]
-		var seen := _over(m.get_shader_parameter("wall_col") * night.off, m.get_shader_parameter("glow"))
+		var seen := _over(_wall(m) * night.off, m.get_shader_parameter("glow"))
 		t.check("with the %s's lights off, its window is dark from outside (%.2f) and mirrors nothing from inside" % [room.name, seen.get_luminance()],
 				m.get_shader_parameter("glow").a == 0.0 and m.get_shader_parameter("mirror").a == 0.0 and seen.get_luminance() < 0.3)
 	for room: Node3D in rooms:
 		house.light(room, true)
+
+
+# The colour of the room behind a pane (a door's porthole has none of its own: white).
+static func _wall(m: ShaderMaterial) -> Color:
+	var wall: Variant = m.get_shader_parameter("wall_col")
+	return wall if wall is Color else Color.WHITE
 
 
 # A layer of glass colour (alpha how much) over what is behind it, as window_glass.gdshader's over() lays it.
