@@ -143,7 +143,7 @@ The window skies and yard domes share a line of sight, a sun and a moon. The hou
 - `lib/precipitation.gd` draws one local batch of 1,780 drops, 2,700 in Storm or 980 flakes. Nearby glass gets moving beads. Flat paving picks up a sheen. Snow dusts both lawns. The house warms these materials before the walk.
 - `lib/weather_sounds.gd` sends the outdoors through the clearest yard bus. Opening a door changes what you hear. Where the yard overlaps a room, the room wins. Wind drives taps on each nearby pane. Try the kitchen sink and the corner of the rumpus room. The treehouse has rain on the boards above, leaves to one side and a few drips. Summer nights have crickets. Spring and summer days have birds. Autumn brings rustling leaves and winter a quieter wind.
 - `lib/umbrella_rain.gd` checks shelter at both ears. The outside rain reaches the exposed ear first. The soft drum stays at the centre of the rim. Individual drops land on the curved fabric and follow its tilt. Two reusable 3D players share eight recorded drops. Under an eave only the exposed panels make new taps.
-- Clear and Cloudy put the weather loops to sleep once the sound fades and the pipes empty. The audio server keeps playing the beds. A timer wakes the next bird. A change of daylight updates the mix.
+- Clear and Cloudy put the rain and snow loops to sleep once the sound fades and the pipes empty. The audio server keeps playing the beds. A timer wakes the next bird. A change of daylight updates the mix. Autumn still has a breeze.
 
 ### Where the rain goes
 
@@ -152,6 +152,26 @@ One millimetre of rain on a square metre gives a litre. Every fifth of a second 
 Use `WaterDrain.summary(tree)` to read litres. `roof_rain_litres` equals the amount at the street drain plus `roof_transit_litres`. Transit is already part of `falling_litres`. Open vessels catch their own share through the exposed mouth. `caught_rain_litres` records it before any vessel multiplier. Rain that hits a flame counts in both `steam_rain_litres` and evaporation. Only the cooling effect runs 36 times faster so exposed coals go out in seconds. The indoor fireplace stays dry. Individual streaks, the paving sheen and snow are visual.
 
 Run `python tools/test_godot.py --room weather,umbrella,rain-runoff,menu` to check the settings, sounds, shelter and water. The release tour compares the same lawn in clear weather, in rain and under a moving umbrella. It also visits the kitchen sink, the rumpus room, the treehouse, a yard storm and a snowy lawn. For a short desktop comparison, start Godot with `--xr-mode off --path godot -- --bench --weather-only`. Check the full release tour on Quest 3 at 72 Hz before judging the cost.
+
+### Autumn leaves
+
+Select Autumn under Season. The five trees change colour. Each has a finite supply of leaves. Most start on the ground. The rest tumble down in the wind. A gust lifts a few loose leaves near you. Walking through them kicks some up with a rustle at your feet. Rain makes them darker, quieter and harder to lift.
+
+Piles survive changes of weather and season during a visit. **Tidy the room** restores the original scatter and refills the branches. Starting a new visit does the same.
+
+Run `python tools/build.py` to include `leaf_yards` in the house layout. It comes from the plantings, paving, slopes and obstacles in the room specs. `lib/leaf_ground.gd` checks this ground and the rain roof map. Leaves stop at walls, trunks and hedges. Each tree uses one batch of copies. Both yards can show it. With neither yard in sight the batches go away with the yards.
+
+`lib/autumn_leaves.gd` groups settled leaves in 24 cm squares. Adding a leaf raises the pile a little less with each layer. A timer checks the wind and footsteps every 0.16 seconds. Only flying leaves get a frame update, at most 40 at a time. Two 3D players share six recorded rustles. The timer and flight both stop outside autumn.
+
+#### Connecting yard tools
+
+After the house and weather have loaded, use `app.weather.leaves` or look up `get_tree().get_first_node_in_group(&"autumn_leaves")` once. Use world positions in metres. These calls return zero outside autumn.
+
+- `sweep(from, to, radius)` moves a round contact along the ground. Pass the previous and current tool head centres. It returns how many leaves moved. The radius is capped at 1 m. A stroke longer than 2 m is ignored.
+- `blow(origin, direction, reach, strength, delta)` pushes a widening stream from the nozzle. Pass the forward vector, reach up to 5 m, power from 0 to 1 and the physics step in seconds. It returns how many leaves took off this step. Keep calling while running to push leaves already in flight.
+- `count_near(point, radius)` counts settled leaves within up to 6 m of a ground point. A stroke can move the same leaf several times. To measure progress, count what is left in the patch. The field's `amount` includes leaves in flight and excludes the ones still in the trees.
+
+Run `python tools/test_godot.py --room leaves` for a repeatable sweep, gust and reset. The release tour compares `weather_clear_walk` and `weather_autumn_leaves` at the same spot. The second step stirs the leaves for five seconds.
 
 ## Behaviours
 
