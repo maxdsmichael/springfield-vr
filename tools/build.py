@@ -88,6 +88,42 @@ def godot_box(low, high) -> list:
     return [[low[0], low[2], -high[1]], [high[0], high[2], -low[1]]]
 
 
+def leaf_layout(spec: dict, ox: float, oy: float, oz: float) -> dict:
+    """Tree crowns, low obstacles and changes of grade in the playable yard."""
+    trees, edges, paths = [], [], []
+
+    def bounds(a, b, bottom=0, top=0):
+        return godot_box((ox + a[0], oy + a[1], oz + bottom), (ox + b[0], oy + b[1], oz + top))
+
+    for plant in spec.get('plantings', []):
+        x, y = plant['at']
+        w, d, h = plant['size']
+        if 'bark' in plant:
+            base = plant['bottom']
+            trees.append({'name': plant['name'], 'crown': bounds((x - w / 2, y - d / 2),
+                          (x + w / 2, y + d / 2), base, base + h)})
+            # Match the default tapered trunk in yard_meshes or the first custom branch.
+            radius = plant['branches'][0][0][1] if plant.get('branches') else .075 * w
+            edges.append(bounds((x - radius, y - radius), (x + radius, y + radius)))
+        else:
+            u, v = plant.get('to', (x, y))
+            edges.append(bounds((min(x, u) - w / 2, min(y, v) - d / 2),
+                                (max(x, u) + w / 2, max(y, v) + d / 2)))
+    for box in spec.get('boxes', []):
+        a, b = box['box']
+        if a[2] > .05 or b[2] <= 0:
+            continue
+        if 'slope' in box or (box.get('colour') == 'concrete' and b[2] > .1):
+            paths.append({'box': bounds(a, b, a[2], b[2]), 'up': box.get('slope', '')})
+        elif b[2] <= .04:
+            paths.append({'box': bounds(a, b, b[2], b[2]), 'up': ''})
+        else:
+            edges.append(bounds(a, b))
+    for stair in spec.get('stairs', []):
+        edges.append(bounds(*stair['box']))
+    return {'trees': trees, 'edges': edges, 'paths': paths}
+
+
 def house_layout(rooms: list[str]) -> dict:
     """Where each room is, and the openings you can see from one room into another, for the app's
     "draw only what can be seen" (godot/lib/room_view.gd). All in Godot coordinates.
@@ -124,6 +160,8 @@ def house_layout(rooms: list[str]) -> dict:
         layout['rooms'][room] = godot_box((ox, oy, oz), (x1, y1, top))
         if 'outdoors' in spec:   # a yard: you walk on the room's own floor, but an eye can be anywhere in its "view" box
             layout['yards'][room] = godot_box((ox, oy, oz), (x1, y1, oz))
+            if spec.get('plantings'):
+                layout.setdefault('leaf_yards', {})[room] = leaf_layout(spec, ox, oy, oz)
             # Only flat paving catches the little rings. A sloping drive needs its own surface.
             for slab in spec.get('boxes', []):
                 if slab.get('colour') not in ('concrete', 'street') or 'slope' in slab:
