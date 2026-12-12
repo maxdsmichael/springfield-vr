@@ -49,6 +49,21 @@ CUES = [
 ]
 
 
+# These 103 ms hits come from either side of the long umbrella loop. Ship
+# the short transients as mono PCM so a busy canopy never starts a decoder.
+TAPS = [
+    (136.6100, 9.0), (10.6950, 11.1), (15.1600, 10.3), (141.1250, 10.4),
+    (8.7525, 10.7), (126.6275, 7.7), (138.5600, 11.6), (131.8075, 12.8),
+]
+
+
+def render_taps(inputs, output):
+    for number, (start, gain) in enumerate(TAPS, 1):
+        cut = (f'nylon_tap_{number}', 871123, start, start + 0.1025, 1, gain, 0.043,
+               'highpass=f=165,treble=g=-1:f=5900')
+        render(inputs, output, cut, False, pcm=True)
+
+
 def loop_seam(overlap):
     # Move the head to the end and overlap it with the tail. Equal-power
     # fades keep a diffuse sound like rain from dipping at each join.
@@ -59,7 +74,7 @@ def loop_seam(overlap):
             f'[rest][first]acrossfade=ns={n}:c1=qsin:c2=qsin')
 
 
-def render(inputs, output, cut, loops):
+def render(inputs, output, cut, loops, pcm=False):
     name, source, start, end, channels, gain, fade, eq = cut
     duration = end - start
     layout = 'mono' if channels == 1 else 'stereo'
@@ -69,10 +84,11 @@ def render(inputs, output, cut, loops):
     graph = (f'aresample={RATE},{trim},asetpts=PTS-STARTPTS,'
              f'aformat=channel_layouts={layout},{eq},{join},'
              f'volume={gain}dB,alimiter=limit=0.48:attack=2:release=35:level=0:latency=1')
+    codec = ['-c:a', 'pcm_s16le'] if pcm else ['-c:a', 'libvorbis', '-q:a', '5']
+    suffix = '.wav' if pcm else '.ogg'
     subprocess.run(['ffmpeg', '-v', 'error', '-y',
                     '-i', str(inputs / f'{source}.ogg'), '-filter_complex', graph,
-                    '-map_metadata', '-1', '-c:a', 'libvorbis', '-q:a', '5',
-                    str(output / f'{name}.ogg')], check=True)
+                    '-map_metadata', '-1', *codec, str(output / (name + suffix))], check=True)
 
 
 def main():
@@ -85,6 +101,7 @@ def main():
         render(args.sources, args.output, cut, True)
     for cut in CUES:
         render(args.sources, args.output, cut, False)
+    render_taps(args.sources, args.output)
 
 
 if __name__ == '__main__':

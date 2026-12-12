@@ -72,7 +72,7 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 
 ## Packaged effects
 
-The table covers all 267 .ogg and .wav files in godot/sounds. The [resource index](../godot/sounds/README.md) describes the game actions that use them.
+The table covers all 275 .ogg and .wav files in godot/sounds. The [resource index](../godot/sounds/README.md) describes the game actions that use them.
 
 | File | Verdict |
 |---|---|
@@ -280,6 +280,14 @@ The table covers all 267 .ogg and .wav files in godot/sounds. The [resource inde
 | `rain_gutter.ogg` | Keep. Rain hitting a metal gutter. CC0 1.0. |
 | `rain_leaves.ogg` | Keep. Close drops on leaves. CC0 1.0. |
 | `rain_nylon.ogg` | Keep. Rain recorded under an open umbrella. CC0 1.0. |
+| `nylon_tap_1.wav` | Keep. Close umbrella impact 1 from the field recording. CC0 1.0. |
+| `nylon_tap_2.wav` | Keep. Close umbrella impact 2 from the field recording. CC0 1.0. |
+| `nylon_tap_3.wav` | Keep. Close umbrella impact 3 from the field recording. CC0 1.0. |
+| `nylon_tap_4.wav` | Keep. Close umbrella impact 4 from the field recording. CC0 1.0. |
+| `nylon_tap_5.wav` | Keep. Close umbrella impact 5 from the field recording. CC0 1.0. |
+| `nylon_tap_6.wav` | Keep. Close umbrella impact 6 from the field recording. CC0 1.0. |
+| `nylon_tap_7.wav` | Keep. Close umbrella impact 7 from the field recording. CC0 1.0. |
+| `nylon_tap_8.wav` | Keep. Close umbrella impact 8 from the field recording. CC0 1.0. |
 | `rain_open.ogg` | Keep. Steady outdoor rain at a campground. CC0 1.0. |
 | `rain_storm.ogg` | Keep. Heavy rain in a Florida storm. CC BY 4.0. |
 | `rain_wood.ogg` | Keep. Rain striking a wooden farmhouse roof. CC BY 4.0. |

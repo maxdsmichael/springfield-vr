@@ -23,6 +23,14 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `rain_wood` | Rain striking a wooden farmhouse roof | 83 s loop | Yulathh, CC BY 4.0 |
 | `rain_glass` | Rain hitting a window | 78 s loop | SignatureSoundsOrg, CC0 1.0 |
 | `rain_nylon` | Rain recorded under an open umbrella | 88 s loop | SignatureSoundsOrg, CC0 1.0 |
+| `nylon_tap_1` | A drop on the canopy, cut outside the loop | Once | SignatureSoundsOrg, CC0 1.0 |
+| `nylon_tap_2` | A drop on the canopy, cut outside the loop | Once | SignatureSoundsOrg, CC0 1.0 |
+| `nylon_tap_3` | A drop on the canopy, cut outside the loop | Once | SignatureSoundsOrg, CC0 1.0 |
+| `nylon_tap_4` | A drop on the canopy, cut outside the loop | Once | SignatureSoundsOrg, CC0 1.0 |
+| `nylon_tap_5` | A drop on the canopy, cut outside the loop | Once | SignatureSoundsOrg, CC0 1.0 |
+| `nylon_tap_6` | A drop on the canopy, cut outside the loop | Once | SignatureSoundsOrg, CC0 1.0 |
+| `nylon_tap_7` | A drop on the canopy, cut outside the loop | Once | SignatureSoundsOrg, CC0 1.0 |
+| `nylon_tap_8` | A drop on the canopy, cut outside the loop | Once | SignatureSoundsOrg, CC0 1.0 |
 | `rain_gutter` | Rain hitting a metal gutter | 37 s loop | DaniloSFX, CC0 1.0 |
 | `wind_leaves` | Gusts through poplar leaves | 55 s loop | klankbeeld, CC BY 4.0 |
 | `wind_winter` | Gusts of winter wind | 87 s loop | kyles, CC0 1.0 |

@@ -217,6 +217,14 @@ These are edits of real recordings from Freesound. The [editing script](../../to
 | `rain_wood.ogg` | [(2023-07-26 05.41) Pölzau, 18th century farmer house in Styra - Rain partly falling on the wooden roof (Olympus LS-14)](https://freesound.org/people/Yulathh/sounds/767876/) | Yulathh | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `rain_glass.ogg` | [Rain_Hitting_Window_3](https://freesound.org/people/SignatureSoundsOrg/sounds/869845/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `rain_nylon.ogg` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `nylon_tap_1.wav` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `nylon_tap_2.wav` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `nylon_tap_3.wav` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `nylon_tap_4.wav` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `nylon_tap_5.wav` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `nylon_tap_6.wav` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `nylon_tap_7.wav` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `nylon_tap_8.wav` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `rain_gutter.ogg` | [Rain Gutter Close](https://freesound.org/people/DaniloSFX/sounds/672718/) | DaniloSFX | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `wind_leaves.ogg` | [wind trees 130910_11.wav](https://freesound.org/people/klankbeeld/sounds/207244/) | [klankbeeld](https://freesound.org/people/klankbeeld/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `wind_winter.ogg` | [swirling winter wind gusty grains sand.flac](https://freesound.org/people/kyles/sounds/454213/) | kyles | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
