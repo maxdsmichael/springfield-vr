@@ -6,12 +6,12 @@
 class_name Player
 extends XROrigin3D
 
-signal floor_found(message: String)
+signal floor_countdown(seconds: int)
+signal floor_found(message: String, measured: bool)
 
 const XRT := "res://addons/godot-xr-tools/"
 const HAND_COLOR := Color(1.0, 0.85, 0.06)   # cartoon yellow
 const HAND_INK_SCALE := 3.0                  # hands' outlines are drawn heavier: at arm's length the room's width vanishes
-const FIND_FLOOR_SECONDS := 6.0
 const HAND_SNAP := 0.25                      # a seen hand left this far behind its real hand is stuck: it jumps to it
 const THROUGH_DOOR := 0.6                    # ...but not through a shut door it is pressed on, unless the real hand is further off than this
 const EYE_HEIGHT := 1.6                       # metres: a standing eye, before the headset tracks one
@@ -321,28 +321,39 @@ func _reseat() -> void:
 # "Find my floor": for a few seconds, remember the lowest point either controller reaches. Resting on the
 # real floor, that is where the floor truly is, whatever the headset believes.
 func start_finding_floor() -> void:
-	_find_floor_left = FIND_FLOOR_SECONDS
+	_find_floor_left = Settings.FIND_FLOOR_SECONDS
 	_lowest_controller = INF
+	floor_countdown.emit(ceili(_find_floor_left))
+
+
+func cancel_finding_floor() -> void:
+	if _find_floor_left > 0.0:
+		_find_floor_left = 0.0
+		floor_countdown.emit(0)
 
 
 func find_floor(dt: float, settings: Settings) -> void:
 	if _find_floor_left <= 0.0:
 		return
-	_find_floor_left -= dt
+	# Sample every tick, but only redraw for a new number. Only a successful
+	# measurement should apply and save a height correction.
+	var last := ceili(_find_floor_left)
+	_find_floor_left = maxf(0.0, _find_floor_left - dt)
+	if ceili(_find_floor_left) != last:
+		floor_countdown.emit(ceili(_find_floor_left))
 	for c in hands:
 		if c.get_has_tracking_data():
 			_lowest_controller = minf(_lowest_controller, c.position.y)
 	if _find_floor_left > 0.0:
-		floor_found.emit("Rest a controller on the floor...  %d" % ceili(_find_floor_left))
 		return
 	var correction := -(_lowest_controller - CONTROLLER_REST)   # floor 65 cm too low -> controller reads 0.65 -> lower you 65 cm
 	if absf(correction) > Settings.FLOOR_LIMIT:   # nothing tracked, or nonsense: change nothing
-		floor_found.emit("Couldn't see a controller. Try again.")
+		floor_found.emit("Couldn't see a controller. Try again.", false)
 		return
 	settings.floor_measured = correction
 	settings.reset("floor")
 	settings.reset("floor_fine")
-	floor_found.emit("Floor found: moved you %+d cm. Fine tune it under Your height if needed." % roundi(correction * 100.0))
+	floor_found.emit("Floor found. Height correction of %+d cm. Use Fine tune for small changes." % roundi(correction * 100.0), true)
 	Media.detail("FLOOR lowest_controller=%.3f correction=%.3f" % [_lowest_controller, correction])
 
 

@@ -20,7 +20,7 @@ Behaviours              what is special about one prop: "needle down, play the t
   - **Trigger = temporary hold.** Squeeze the index trigger on a holdable to take it temporarily, and let go of the trigger to drop or throw it immediately. While a hand is holding an item purely by this temporary trigger pinch, `pulling_trigger(hand)` and `trigger_analog(hand)` return `false` / `0.0`, so picking up a drill, remote, spray bottle, lighter or revolver by its trigger to move or toss it never fires it by accident.
   - **Grip = latch hold.** Click the side grip on the same hold area and the portable item latches onto your hand (`HandGrabber.is_latched(hand)`): you can relax your fingers completely while carrying it around the house, and pull the trigger freely to operate any tool. Click grip a second time to unlatch and set it down (or release an unbroken initial grip squeeze mid-whip at `>= 2.15 m/s` to throw naturally). Clicking grip while holding an item temporarily by trigger upgrades the hold into a latch.
   - **World-anchored fixtures never latch.** Doors, cupboards, drawers, knobs, wheels, curtains on rails, pull chains and the slingshot pouch (`can_latch() == false`) stay momentary on both grip and trigger so your hand is never left tethered to a wall when you walk away.
-  - The **Holding** option in Settings switches between **Grip latches** (default), **Hold both** (continuous squeeze on both inputs), and **Both latch** (accessibility toggle on either input).
+  - Choose **Comfort → Picking things up**. **Click grip** is the default. With **Hold either**, hold grip or trigger to carry and release to drop. With **Click either**, click either button to take an item and click again to drop it.
 - A hand holds one thing. Small loose things pass from hand to hand; long tools (`>= 0.30 m`) and heavy props (`>= 2.5 kg`) let the second hand grab on too (`Carried.second_holder`), steering between both hands and more than halving the weight lag.
 - The hand you see locks onto the thing and moves with it until you let go (decision R6).
 - Its fingers close round the thing: each one shuts until it touches it (`godot/lib/finger_wrap.gd`). Tight round a thin handle, loose round a wide glass. No thing needs a pose of its own.
@@ -121,9 +121,9 @@ A piece of a prop becomes a Carried thing of its own with `"loose": true` in its
 
 **What things are made of.** Every Carried thing has a material (`"material"` in the spec, `godot/lib/matter.gd`): it sets how heavy it is, how much it bounces, how it slides, what it sounds like when it lands, and whether it breaks. The table there is one line for each material; to change how every glass in the house feels, change the glass line. A thing over 1.5 kg lags behind the hand, more the heavier it is. Heavier still, it also hangs below the hand and is slower to follow and to turn (`Carried._heft`): a 6 kg chair hangs about 2.5 cm, the 14 kg grill about 7 cm, and 20 kg or more 10 cm. A second hand takes most of that back. A landing is heard as what was struck (a cup on the patio knocks like concrete), except for a material that `rings`: sheet steel (the barbecue and its lid) clangs on anything hard, and only something soft (grass, a rug) muffles it.
 
-**Chairs move.** Every chair, stool and armchair in the house is a loose thing with a real chair's weight: a wooden dining chair 6 kg, a stool 4 to 5.5 kg, an armchair 22 to 25 kg. The couch and the beds stay put. An armchair you can sit in (behaviour `couch`) is taken by its arm or its back; a hand patting its cushion sits you, wherever it has been dragged, as long as it stands upright and still, and while you sit in it no hand can pull it from under you. `t._movable_chair` in `godot/tests/test_house.gd` checks a chair: its weight, that it rests still and sleeps on the floor where it stood, and that "Tidy the room" brings it back.
+**Chairs move.** Every chair, stool and armchair in the house is a loose thing with a real chair's weight: a wooden dining chair 6 kg, a stool 4 to 5.5 kg, an armchair 22 to 25 kg. The couch and the beds stay put. An armchair you can sit in (behaviour `couch`) is taken by its arm or its back; a hand patting its cushion sits you, wherever it has been dragged, as long as it stands upright and still, and while you sit in it no hand can pull it from under you. `t._movable_chair` in `godot/tests/test_house.gd` checks a chair: its weight, that it rests still and sleeps on the floor where it stood, and that "Tidy the house" brings it back.
 
-**Breaking.** A material with `breaks` (glass, ceramic) shatters when it lands, or is struck, faster than that many metres a second. The thing vanishes, chips of its colour fly on and lie where they land (`godot/lib/interact/shards.gd`), and it sends `broke`. A thing in your hand lands no harder than the hand moves: catching up with the hand does not break it. "Tidy the room" makes it whole again.
+**Breaking.** A material with `breaks` (glass, ceramic) shatters when it lands, or is struck, faster than that many metres a second. The thing vanishes, chips of its colour fly on and lie where they land (`godot/lib/interact/shards.gd`), and it sends `broke`. A thing in your hand lands no harder than the hand moves: catching up with the hand does not break it. "Tidy the house" makes it whole again.
 
 **Going back.** A loose part of a prop (`has_place`) goes back into its place when let go near it, and sends `put_back`: the pot into the coffee maker, a plate into the rack. Only loose things taller than 40 cm stop the walking body; smaller ones on the floor are walked through, so nothing trips or lifts you.
 
@@ -131,7 +131,7 @@ A piece of a prop becomes a Carried thing of its own with `"loose": true` in its
 
 **A thing in a thing.** A loose part of a loose prop sits in it (the pot in the coffee maker). It rides along until a hand takes it, or until its seat strikes something hard. A hand right on it takes it; anywhere else takes the prop.
 
-**A thing in a drawer.** A loose thing lying in a drawer (a Slide) when the room loads rides in it, frozen in its place, until a hand takes it: `Carried.sit_on(slide)`, done by House. Taken out, it feels the drawer like anything else. Let go into the drawer, or landing in it, it lies there and rides along again, so shutting the drawer can't jam it against the furniture. "Tidy the room" shuts the drawer and puts the thing back in it.
+**A thing in a drawer.** A loose thing lying in a drawer (a Slide) when the room loads rides in it, frozen in its place, until a hand takes it: `Carried.sit_on(slide)`, done by House. Taken out, it feels the drawer like anything else. Let go into the drawer, or landing in it, it lies there and rides along again, so shutting the drawer can't jam it against the furniture. "Tidy the house" shuts the drawer and puts the thing back in it.
 
 A behaviour with a motion nobody else has uses a plain `Holdable` with its own `measure` and `allowed`, and moves the part itself while it is held. The record player's tone arm, the album's opening edge and things sliding in pockets work this way (`_grip` in `record_player.gd`). If a second prop needs the same motion, it becomes a kind of its own.
 
@@ -193,8 +193,8 @@ A door in a doorway is a `Door` (`godot/lib/interact/door.gd`): a Hinge with a f
 - **Knocking.** A rap on a door knocks: `door_knock`, louder for a harder rap, with a tick in the hand, and the door says `knocked(how_hard)`. Your real hand goes on through a shut door while the hand you see stops at it, so a rap is one of the hand's three balls coming onto the face from in front at 0.6 m/s or more. Slower is a touch. That ball is then in the door or through it: drawing the hand back is no second knock, and it can rap again only once it is back out on the side it came from. A ball that arrives without being seen coming (a snap turn) knocks nothing. A ball where a grab would take the door (within 15 cm of a knob, or on the edge of an open door) is a hand reaching for it, and the hand that holds the door never knocks it. A thing in the hand, or thrown, that strikes the door knocks too (its `hit`). A latched door is frozen, so a knock never moves it.
 - **Sounds.** `door_unlatch` as a hand takes a shut door's knob and draws the bolt back, `door_latch` when it latches (quiet when eased shut, fuller when swung firmly), `door_slam` when swung hard into its frame, `door_creak` scaled by speed when swung fast (and a soft low groan when crept slowly), `door_rattle` when the knob of a locked door is tried, and `knob_chunk` when the thumb-turn reaches either stop.
 - **The lock** is a `Knob` with two stops, `[0, 90]`, riding on the door. Turned past halfway, `locked()` is true, and a shut door won't open: the hand holds the knob and nothing moves. Unlocked while the hand is still on it, the door comes with the hand at once.
-- **Tidy the room** puts it back at its `start` angle, unlocked.
-- **"Doors: All open"** in the settings swings every door in a doorway open to its stop, at an even speed; "All shut" swings them shut again, each clicking home (`godot/lib/doorways.gd`). It counts every door hung in a room's wall and the basement door at the head of its stairs, but not the front door, closet doors, cupboards, lids, mirror cabinets or the fridge. The front door is the way in: you ring the bell and open it yourself, so it stays as it is. A locked door is unlocked first, then opened; shutting them all leaves them unlocked. A door in a hand is left alone, and one taken mid-swing stops there. A door that would swing into you stops short of you, so it never shoves you or shuts you in. The choice is saved: next time the doors start open. "Tidy the room" shuts the doors and then, if the setting says All open, opens them again at once. What rooms are drawn follows by itself, because the room view looks at each door's angle every frame.
+- **Tidy the house** puts it back at its `start` angle, unlocked.
+- **"Doors: All open"** in the settings swings every door in a doorway open to its stop, at an even speed; "All shut" swings them shut again, each clicking home (`godot/lib/doorways.gd`). It counts every door hung in a room's wall and the basement door at the head of its stairs, but not the front door, closet doors, cupboards, lids, mirror cabinets or the fridge. The front door is the way in: you ring the bell and open it yourself, so it stays as it is. A locked door is unlocked first, then opened; shutting them all leaves them unlocked. A door in a hand is left alone, and one taken mid-swing stops there. A door that would swing into you stops short of you, so it never shoves you or shuts you in. The choice is saved: next time the doors start open. "Tidy the house" shuts the doors and then, if the setting says All open, opens them again at once. What rooms are drawn follows by itself, because the room view looks at each door's angle every frame.
 - **What it tells a behaviour or a room test.** `opened` and `shut`, as every hinge. `angle()` is how far open it is, in radians, and `set_angle(radians)` puts it there at once. `locked()` says whether the lock holds it, `lock` is the thumb-turn (a `Knob`, or null), and `knobs` are its two knobs. `entrance` is true for the front door (`"entrance": true` in its spec): the way into the house, which the player opens himself. Anything that swings every door open (a setting, a test) leaves it shut. A room test finds it with `t._holdable("<opening> door", "<room>")`.
 
 ### Things that spin
@@ -208,7 +208,7 @@ A part with `"spin"` in the spec is a `Spin` (`godot/lib/interact/spin.gd`): a b
 - **Sound.** With a `click`, it plays that sound at each of twelve ratchet teeth in a turn: tick-tick slowly, a buzz when fast (`spin_click` is the shared one).
 - **Costs nothing at rest.** Stopped, its body sleeps and it does no work each frame. Anything that pushes it wakes it.
 - **Parts riding on it** (`"on"` in the spec) turn with it and are part of its body: a hand takes the mobile by the sun hanging from its arm, or brushes it round by it.
-- **Tidy the room** puts it back as it was built, still.
+- **Tidy the house** puts it back as it was built, still.
 
 ### Water
 
@@ -226,11 +226,11 @@ A stream that could fall into several vessels falls into the smallest: the cup s
 
 ### Dimmers
 
-**Behaviour `dimmer`** (`godot/behaviours/dimmer.gd`) is a round knob on the wall that turns a room's lights down in steps ([room-spec.md](room-spec.md), "Lamps"). The knob is a `Knob` with two stops: it turns with the hand and stays where it is left. The turn between the stops is shared into four steps; each step it passes ticks (`dimmer_click`) and paints the room darker with `house.dim`. At the far stop the lights are off, and the room's ceiling lamp goes out. "Tidy the room" turns it back to full. It does no work each frame: it listens to the knob's `turned`.
+**Behaviour `dimmer`** (`godot/behaviours/dimmer.gd`) is a round knob on the wall that turns a room's lights down in steps ([room-spec.md](room-spec.md), "Lamps"). The knob is a `Knob` with two stops: it turns with the hand and stays where it is left. The turn between the stops is shared into four steps; each step it passes ticks (`dimmer_click`) and paints the room darker with `house.dim`. At the far stop the lights are off, and the room's ceiling lamp goes out. "Tidy the house" turns it back to full. It does no work each frame: it listens to the knob's `turned`.
 
 ### Volume
 
-A TV and a record player each have a volume knob: a Knob with two stops and `ticks`. Each `SpeakerFeed` has a volume on its out bus (`feed.loudness(db)`); at or below `SpeakerFeed.SILENT` (-60 dB) it is muted. `SpeakerFeed.volume_from(knob)` turns a knob into decibels: as the room starts it plays as recorded (0 dB), clockwise to its stop is 6 dB louder, and anticlockwise it fades evenly to silent at its other stop. "Tidy the room" puts it back as recorded.
+A TV and a record player each have a volume knob: a Knob with two stops and `ticks`. Each `SpeakerFeed` has a volume on its out bus (`feed.loudness(db)`); at or below `SpeakerFeed.SILENT` (-60 dB) it is muted. `SpeakerFeed.volume_from(knob)` turns a knob into decibels: as the room starts it plays as recorded (0 dB), clockwise to its stop is 6 dB louder, and anticlockwise it fades evenly to silent at its other stop. "Tidy the house" puts it back as recorded.
 
 ### The TV's remote
 
@@ -260,7 +260,7 @@ The treehouse has grips beside the landing opening that reach about 1 m above th
 
 ### Hanging lantern
 
-Take the camping lantern by its handle. It comes off the ceiling clip with its light and ink. Pull the trigger while holding it by grip to switch it off or back on. Drop it away from its clip and it lands like any other metal prop. Release it near the clip and it goes back to swaying. "Tidy the room" hangs it up and lights it.
+Take the camping lantern by its handle. It comes off the ceiling clip with its light and ink. Pull the trigger while holding it by grip to switch it off or back on. Drop it away from its clip and it lands like any other metal prop. Release it near the clip and it goes back to swaying. "Tidy the house" hangs it up and lights it.
 
 `Carried` handles the grab, drop and return. The breeze moves the frozen body around the handle only while it hangs. One small light travels with the globe. The fixed wood near the hanger uses `lantern_wood.gdshader` to draw soft shadows from the four bars, hoop and cap, with a warm fill for reflected light. It projects from the moving globe in both eyes. Other props receive light without casting shadows. There is no shadow map.
 
@@ -314,7 +314,7 @@ If two props need the same motion, it belongs in a holdable, not in both behavio
 
 What a behaviour draws itself (a stand, shelves) gets the house's ink with `app.house.outline(mesh)` and `app.house.box_lines(parent, box)`.
 
-A behaviour with a `tidy()` function is told when the menu's "Tidy the room" is used. One with `hit(by, at, speed)` is told when something strikes its prop.
+A behaviour with a `tidy()` function is told when the menu's "Tidy the house" is used. One with `hit(by, at, speed)` is told when something strikes its prop.
 
 ### Adding something new: a checklist
 
@@ -378,11 +378,11 @@ Check these in the headset after changing anything about grabbing. They describe
 - A cup dropped on the floor lands dead; walk over it and nothing lifts you. A chair is heavy in the hand: it hangs a little low and lags. The grill in one hand hangs lower and swings round slowly; take it with both hands and it comes up.
 - The fridge, doors shut: no gap shows the inside or the wall behind.
 - Press a hand on a curtain, open or as a fist: the curtain is knocked back and the hand rests on it. No cloth comes out in front of the hand, and the hand does not go through. The hand carries three balls that only cloth feels (`godot/lib/pusher.gd`), and a curtain keeps them from pinning it against the wall, which would squeeze it out past the hand (`Cloth._keep_off`).
-- Brush a hand along a curtain, or take it and pull: it draws along its rail, gathers, and stays there. "Tidy the room" spreads it again. It never swings through the wall or the window.
-- The rag lies over the oven door's bar and hangs down both sides of it. Take it, or knock it: it comes off and lies where it lands. "Tidy the room" hangs it back.
+- Brush a hand along a curtain, or take it and pull: it draws along its rail, gathers, and stays there. "Tidy the house" spreads it again. It never swings through the wall or the window.
+- The rag lies over the oven door's bar and hangs down both sides of it. Take it, or knock it: it comes off and lies where it lands. "Tidy the house" hangs it back.
 - Turn a tap handle, with your hand held any way: water runs, more the further you turn, and turning it back shuts it off. Every sink, tub and shower follows the mirrored US convention: hot (red) on the left turning counter-clockwise, cold (blue) on the right turning clockwise. In the kitchen the handles are wrist levers well to each side of a tall centered straight-ahead spout: a hand on one takes it, never the spout, and a glass or pot fits under the spout with room to spare. Take the spout and swing it left or right: the water goes with it across either basin, and the spout stays where you leave it. Knocking the spout does not move it. It fills the sink, which drains. A glass under it fills briskly, and pours when tipped. Put a hand or any solid thing (a tilted plate, an upside-down cup, an open door) in a falling stream and the water sheets downhill to its edge and runs off; your other hand or another prop held under that run-off deflects it again in a chain (`Water.MAX_DEFLECTIONS`), into an offset mug, the sink, or onto the floor. Water on the floor dries.
 - Take the glass out of the dish rack: the hand is on the glass, with its fingers round it. A shaker is held tighter than a glass.
-- A glass or a plate thrown hard breaks into chips. Set down gently it doesn't, and neither does one that bumps the counter in your hand. "Tidy the room" makes it whole.
+- A glass or a plate thrown hard breaks into chips. Set down gently it doesn't, and neither does one that bumps the counter in your hand. "Tidy the house" makes it whole.
 - Push the toaster's lever down: it stays down, then pops up with a ding. The stove's dials and the microwave's door turn and swing.
 
 **Half bath**
@@ -415,18 +415,18 @@ Check these in the headset after changing anything about grabbing. They describe
 **Lamps**
 - Press a lamp's button, or take its pull chain's ball in your hand and pull down: it clicks, and its shade and bulb glow. The chain springs back. Press or pull again and it goes out.
 - A ceiling lamp's chain darkens and lights the whole room, as a light switch does. A lit lamp stays bright in a dark room.
-- Throw something at the chain or the button: it works it. At the shade: nothing. "Tidy the room" puts each lamp back as it started.
+- Throw something at the chain or the button: it works it. At the shade: nothing. "Tidy the house" puts each lamp back as it started.
 - Switch on the living room's standing lamp at night: its red shade glows a warm red, brightest by the bulb, not white.
 - Take the standing lamp by its pole and carry it into the room: its plug stays in. Carry it across the room: the plug comes out and the lamp goes out.
 
 **Dimmer**
-- Take the dining room's dimmer knob and twist anticlockwise: it ticks at each step and the room gets darker. Right round, the lights and the chandelier go out. Back clockwise, they come up again. "Tidy the room" turns it back to full.
+- Take the dining room's dimmer knob and twist anticlockwise: it ticks at each step and the room gets darker. Right round, the lights and the chandelier go out. Back clockwise, they come up again. "Tidy the house" turns it back to full.
 
 **Doors**
 - Take a door by its knob and swing it: it follows the hand and stops at its `max`. Let go nearly shut and it closes itself with a click.
 - Swing it hard: it creaks once. Throw something at an open door: it swings.
 - Walk into a shut door: it stops you. Walk into an open one: it gives way.
-- Turn the thumb-turn a quarter: the shut door won't open, and its knob rattles. Turn it back and it opens. "Tidy the room" shuts and unlocks it.
+- Turn the thumb-turn a quarter: the shut door won't open, and its knob rattles. Turn it back and it opens. "Tidy the house" shuts and unlocks it.
 - Reach for a knob: the hand you see closes on the knob itself, not on the door's face short of it.
 - Pull a door toward you, push it away, walk it round, let go mid-swing: it never kicks, slams back into your hand, or flies off faster than your hand moved it. Draw your hand back after letting go: the door stays.
 - Push an open door with an open hand: it swings away at the speed of your hand. Push a shut one: the hand you see stops at it and stays on your side.
@@ -438,12 +438,12 @@ Check these in the headset after changing anything about grabbing. They describe
 - Take a drawer by its front and pull: it comes out with the hand, along its line only, and stops at its end with a soft knock. Let go while pulling and it runs on a little.
 - What lies in it comes out with it. Take that out, drop it back in: it lies there, and goes in with the drawer.
 - Push it nearly shut and let go: it closes itself with a bump. A hand resting on top of the chest doesn't take the drawer under it.
-- "Tidy the room" shuts every drawer and puts back what was in it.
+- "Tidy the house" shuts every drawer and puts back what was in it.
 
 **Things that spin**
 - Take the gym's wheel by its rim and move the hand round: it turns with the hand, and ticks. Let go while turning and it spins on, then slows and stops.
 - Slap it, or throw something at it: it spins. A hand held on its middle holds it still.
-- "Tidy the room" puts it back still, its stripe where it started.
+- "Tidy the house" puts it back still, its stripe where it started.
 
 **Maggie's room**
 - Take the mobile over the crib by anything hanging from it and turn it, or slap it round: a lullaby plays on a music box, as fast as it turns, and slows and stops with it.
@@ -455,7 +455,7 @@ Check these in the headset after changing anything about grabbing. They describe
 - Push the doorbell outside the front door, on the porch: inside, above the door, the chime's plunger strikes its short tube, "ding", as the button goes in, and its long tube, "dong", as it comes out. You hear it through the door.
 - Rap either of the chime's tubes with a knuckle or a fingertip, or strike it with something you hold: it rings its own note, louder the harder. Lay a fingertip on it and it stops.
 - Take the front door by its outside knob: it swings in, into the hall. It isn't locked at the start.
-- Take a jacket off its peg by the front door: it comes away in the hand and drops to the floor. "Tidy the room" hangs it back.
+- Take a jacket off its peg by the front door: it comes away in the hand and drops to the floor. "Tidy the house" hangs it back.
 - Touch the light switch beside the front door, under the chime: the hall goes dark and its ceiling lamp goes out. Touch it again: both come back.
 - At night (Time of day), touch the second switch beside it: the porch light outside goes out and the front yard is a shade darker. Touch it again: both come back. The TV room's switch by the patio door does the same for the back light and the back yard.
 - Every room has a ceiling lamp or a lamp that lights it, and a switch, chain or knob to put it out: the bathrooms, the bedrooms and the landing too.
@@ -465,8 +465,8 @@ Check these in the headset after changing anything about grabbing. They describe
 - Turn the left radio knob for power and volume. Twist the right knob to move the needle. Press a station key to tune in directly. A weak signal hisses. The [garage sheet](../rooms/garage/sheet.md) explains how to load your own music.
 - Turn on the hose tap and sweep the jet along the paint and glass. Follow the muddy edges. Each clean section sparkles and plays a note. The lamps blink twice when the car is clean. Open the shutter to reach the back of the wagon and the sedan outside.
 - Grip a blower and use the trigger for speed. The handheld one also dries the cars. The red machine throws debris out of its chute. Sweep with the head of the broom, either rake or the shovel. Lift the big door to clear the threshold.
-- Press the red button by the house door: the opener hums and the big door goes up its tracks, bending round onto the ceiling, and stops flat overhead with a clunk. Press again: it comes down and stops with a thud. Pressed while it moves, it stops; the next press sends it back. Throw something at the button: it presses it. "Tidy the room" shuts the door.
-- The tools come off the pegboard and the bench's backboard in the hand; "Tidy the room" hangs them back.
+- Press the red button by the house door: the opener hums and the big door goes up its tracks, bending round onto the ceiling, and stops flat overhead with a clunk. Press again: it comes down and stops with a thud. Pressed while it moves, it stops; the next press sends it back. Throw something at the button: it presses it. "Tidy the house" shuts the door.
+- The tools come off the pegboard and the bench's backboard in the hand; "Tidy the house" hangs them back.
 
 **Lisa's room**
 - Take a book on the top shelf by its spine and pull: it slides out toward you and stops; push it back and it closes itself. Take a book from the bottom shelf: it comes right out; let it go at its gap and it goes back in.
@@ -475,7 +475,7 @@ Check these in the headset after changing anything about grabbing. They describe
 
 **Upstairs hall**
 - Take a linen closet door by its knob: it swings out into the hall and stays; nearly shut, it clicks shut. The top towels come off the shelves and drop softly.
-- Knock a picture on the wall, or throw something at it: it knocks and hangs crooked. Take its frame and turn it level: it stays level. "Tidy the room" hangs every picture straight (behaviour `wall_picture`).
+- Knock a picture on the wall, or throw something at it: it knocks and hangs crooked. Take its frame and turn it level: it stays level. "Tidy the house" hangs every picture straight (behaviour `wall_picture`).
 
 **Light switches**
 - Touch one with a fingertip, or throw something at it: the room goes dark, or light again. The TV picture stays bright. The plate turns over, outline and all. Its click is soft, under the room's own sound.
@@ -488,7 +488,7 @@ Check these in the headset after changing anything about grabbing. They describe
 - The four right-hand buttons: previous, play / pause, stop, next.
 - The left speaker plays the record's left side and the right speaker its right side. Stand between them, then walk up to one.
 - The strip over the buttons shows the track's number and name, and rolls a long name past.
-- "Tidy the room" in the menu puts everything back.
+- "Tidy the house" in the menu puts everything back.
 
 ## Testing without a headset
 

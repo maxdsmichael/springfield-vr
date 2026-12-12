@@ -89,11 +89,13 @@ func _ready() -> void:
 	# shader warm-up looks, or not at all: off, the file is never loaded.
 	if "--signs" in cmd_args or FileAccess.file_exists(Media.QUEST_DIR + "signs"):
 		add_child(load("res://lib/picket_signs.gd").new())
-	player.floor_found.connect(func(message: String):
+	player.floor_countdown.connect(panel.floor_countdown)
+	player.floor_found.connect(func(message: String, measured: bool):
 		panel.say(message)
-		_height_track_left = HEIGHT_TRACK_SECONDS
-		_apply_settings()
-		settings.save())
+		if measured:
+			_height_track_left = HEIGHT_TRACK_SECONDS
+			_apply_settings()
+			settings.save())
 	# Head tracking isn't live on the first frames, so place the player now and again a second later.
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -329,9 +331,7 @@ func _apply_settings() -> void:
 		perf_hud.set_mode(String(settings.value("perf_hud")))
 		if _xr_metrics == null and perf_hud.xr_metrics != null:
 			_xr_metrics = perf_hud.xr_metrics
-	for o: Dictionary in Settings.OPTIONS:
-		panel.show_value(o.key, settings.shown(o.key))
-	panel.holding_mode = settings.value("holding")
+	panel.refresh(settings)
 
 
 func _build_menu() -> void:
@@ -355,6 +355,7 @@ func _build_menu() -> void:
 	panel.setup(Settings.OPTIONS)
 	panel.guide_opened.connect(func(): _guide_visited = true)
 	panel.changed.connect(func(key: String, by: int):
+		player.cancel_finding_floor()
 		settings.step(key, by)
 		panel.say("")
 		if key == "floor" or key == "floor_fine":
@@ -376,6 +377,7 @@ func _build_menu() -> void:
 		_show_menu(false)
 		_spawn())
 	panel.find_floor.connect(player.start_finding_floor)
+	panel.cancel_floor.connect(player.cancel_finding_floor)
 	panel.tidy.connect(func():
 		tidy()
 		panel.say("The house is tidy. Your settings are unchanged."))
@@ -422,9 +424,10 @@ func _show_menu(on: bool, guide := false) -> void:
 	player.pointer.visible = on   # its laser line otherwise stays drawn
 	grabber.resting.assign([player.right] if on else [])   # its trigger is choosing in the menu, not grabbing
 	if on:
-		panel.show_guide(guide)
+		panel.open(guide)
 		_place_menu(player.head.global_transform)
 	else:
+		player.cancel_finding_floor()
 		settings.save()
 
 

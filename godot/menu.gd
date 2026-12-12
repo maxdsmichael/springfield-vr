@@ -3,8 +3,8 @@
 #
 # The look is the cartoon's: a blue sky with soft clouds (shaders/menu_sky.gdshader), chunky yellow
 # letters, and boxes and buttons with thick ink outlines and round corners, in the house's own colours
-# (docs/style.md). Everything is drawn here in code, with a Theme: no pictures. The settings come in
-# boxes by their `group` (settings.gd); the first half of the boxes go in the left column.
+# (docs/style.md). Everything is drawn here in code, with a Theme: no pictures. The tabs come from
+# the groups in settings.gd. Switching tabs only changes which controls are visible.
 #
 # Nothing on it moves by itself (the sky is still, and drawn once into a picture of its own), so it is
 # drawn again only when something changes: the laser moves or clicks, or main.gd writes on it (_changed).
@@ -13,13 +13,14 @@ class_name Menu
 extends Control
 
 signal changed(key: String, dir: int)   # an arrow was clicked on a row
-signal back_to_start                    # "Back to start" was clicked
+signal back_to_start                    # "Return to porch" was clicked
 signal closed
 signal guide_opened
+signal cancel_floor
 signal find_floor                       # "Find my floor" was clicked
-signal tidy                             # "Tidy the room" was clicked: things you moved go back
+signal tidy                             # put things back after confirmation
 
-const SIZE := Vector2(1440, 1240)   # Leave room for the two weather rows and a two-line message.
+const SIZE := Vector2(1440, 1240)   # Keep the same physical size and pixel density on every page.
 # A cartoon font to use instead of Godot's own, for example "res://fonts/<name>.ttf" (it must be OFL or
 # CC0, with its licence next to it). Empty: Godot's own font, made bolder.
 const FONT := ""
@@ -36,27 +37,36 @@ const CREAM := Color("fff4d6")      # the boxes
 const WHITE := Color("fffdf5")      # what a value is written on
 const HOVER := Color("ff9b3d")      # a button the laser is on
 const PRESSED := Color("e0672b")    # a button being clicked
-const GROUP_COLOURS := {"Getting around": TEAL, "Look and sound": PURPLE, "Your height": PINK, "The house": ORANGE}
-
-const TEXT := 36          # pixels: ordinary text, 3 cm tall on the panel: easy to read from a metre
-const SMALL := 30         # the line at the bottom
-const ARROW := 68         # pixels: the round arrow buttons, nearly 6 cm across
-const VALUE_WIDTH := 172  # pixels: room for a value's name
-const VALUE_TEXT := 34    # pixels: a value's name, smaller if it is too long to fit
-const LINE := 6           # pixels: ink outlines
+const TABS := ["House", "Comfort", "Picture & sound", "Controls"]
+const Icon := preload("res://lib/menu_icon.gd")
+const TEXT := 38
+const SMALL := 30
+const ARROW := 90
+const VALUE_WIDTH := 288
+const VALUE_TEXT := 38
+const LINE := 6
+const SUBTEXT := Color("56403a")
 
 var hint: Label                         # the line at the bottom; main.gd talks to you through it
 var values := {}                        # key -> the Label showing the current choice
 var _font: Font
 var _cursor: Control                    # the dot where the laser is
 var _redraws := 0                       # frames left to draw the panel again (_changed)
-var guide_shown := false
-var _columns: HBoxContainer
-var _guide: VBoxContainer
-var _switch_page: Button
-var _close: Button
+var tabs := {}
+var pages := {}
+var current := "House"
+var _last_settings := "House"
+var _resume: Button
+var _tidy: Button
+var _porch: Button
+var _floor: Button
+var _floor_help: Label
+var _confirming := false
+var _measuring := false
+var _first_visit := false
 var _holding: Label
-var holding_mode := ""
+var _tips := {}
+var _arrows := {}
 
 
 func setup(options: Array) -> void:
@@ -93,19 +103,18 @@ func setup(options: Array) -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side: String in ["left", "right"]:
-		margin.add_theme_constant_override("margin_" + side, 34)
+		margin.add_theme_constant_override("margin_" + side, 38)
 	margin.add_theme_constant_override("margin_top", 26)
-	margin.add_theme_constant_override("margin_bottom", 34)
+	margin.add_theme_constant_override("margin_bottom", 28)
 	add_child(margin)
 	var page := VBoxContainer.new()
-	page.add_theme_constant_override("separation", 22)
+	page.add_theme_constant_override("separation", 24)
 	margin.add_child(page)
 
-	# The title, and Close.
 	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 24)
 	page.add_child(top)
 	var title := _label("SPRINGFIELD VR", 76, YELLOW)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_constant_override("outline_size", 26)
 	title.add_theme_color_override("font_outline_color", INK)
 	title.add_theme_color_override("font_shadow_color", INK)
@@ -113,67 +122,166 @@ func setup(options: Array) -> void:
 	title.add_theme_constant_override("shadow_offset_y", 8)
 	title.add_theme_constant_override("shadow_outline_size", 26)
 	top.add_child(title)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(gap)
-	_switch_page = _button("Controls", func(): show_guide(not guide_shown))
-	_close = _button("Close", func(): closed.emit())
-	_close.theme_type_variation = "CloseButton"
-	for button in [_switch_page, _close]:
-		button.custom_minimum_size = Vector2(214, 78)
-		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		top.add_child(button)
+	_resume = _button("Resume", func(): closed.emit())
+	_resume.custom_minimum_size = Vector2(408, 94)
+	_resume.add_theme_font_size_override("font_size", 44)
+	_resume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(_resume)
 
-	# The boxes, in two columns.
-	var groups: Array[String] = []
-	for o: Dictionary in options:
-		if not o.group in groups:
-			groups.append(o.group)
-	for g: String in ["Your height", "The house"]:   # the boxes with buttons (_extras), with or without settings
-		if not g in groups:
-			groups.append(g)
-	var columns := HBoxContainer.new()
-	_columns = columns
-	columns.add_theme_constant_override("separation", 26)
-	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	page.add_child(columns)
-	var column: VBoxContainer
-	for i in groups.size():
-		if i == 0 or i == ceili(groups.size() / 2.0):
-			column = VBoxContainer.new()
-			column.add_theme_constant_override("separation", 24)
-			column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			columns.add_child(column)
-		var rows := _group(groups[i], column)
-		for o: Dictionary in options:
-			if o.group == groups[i]:
-				rows.add_child(_row(o))
-		_extras(groups[i], rows)
+	var nav := HBoxContainer.new()
+	nav.add_theme_constant_override("separation", 20)
+	page.add_child(nav)
+	for tab: String in TABS:
+		var button := _button(tab, show_tab.bind(tab))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size.y = 92
+		button.size_flags_stretch_ratio = 1.42 if tab == "Picture & sound" else 1.0
+		nav.add_child(button)
+		tabs[tab] = button
+		var content := _build_guide() if tab == "Controls" else _settings_page(tab, options)
+		content.hide()
+		page.add_child(content)
+		pages[tab] = content
 
-	_guide = _build_guide()
-	_guide.hide()
-	page.add_child(_guide)
-
-	# The line at the bottom, in a speech bubble.
+	# Reserve both lines so a message cannot shift the targets under the laser.
 	var bubble := PanelContainer.new()
-	bubble.add_theme_stylebox_override("panel", _box(WHITE, LINE - 1, 26, 0, Vector2(22, 10)))
+	bubble.add_theme_stylebox_override("panel", _box(WHITE, LINE - 1, 28, 0, Vector2(22, 6)))
+	bubble.custom_minimum_size.y = 100
 	page.add_child(bubble)
 	hint = _label("", SMALL, INK)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.custom_minimum_size.y = 50
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	bubble.add_child(hint)
-	say("")
-
+	show_tab("House")
 	_cursor = Cursor.new()
 	_cursor.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_cursor)
 
 
+func _settings_page(tab: String, options: Array) -> VBoxContainer:
+	var page := VBoxContainer.new()
+	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_theme_constant_override("separation", 20)
+	var card := PanelContainer.new()
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", _box(CREAM, LINE, 34, 7, Vector2(32, 14)))
+	page.add_child(card)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 0)
+	card.add_child(rows)
+	for option: Dictionary in options:
+		if option.group != tab:
+			continue
+		if rows.get_child_count():
+			var rule := ColorRect.new()
+			rule.color = Color("d8bd91")
+			rule.custom_minimum_size.y = 3
+			rows.add_child(rule)
+		rows.add_child(_row(option))
+	if tab == "House":
+		var actions := HBoxContainer.new()
+		actions.add_theme_constant_override("separation", 24)
+		page.add_child(actions)
+		_tidy = _button("Tidy the house", _tidy_pressed)
+		_porch = _button("Return to porch", _porch_pressed)
+		for button in [_tidy, _porch]:
+			button.custom_minimum_size.y = 96
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			actions.add_child(button)
+		_tidy.theme_type_variation = "PinkButton"
+	elif tab == "Comfort":
+		var actions := HBoxContainer.new()
+		actions.add_theme_constant_override("separation", 22)
+		page.add_child(actions)
+		var note := PanelContainer.new()
+		note.add_theme_stylebox_override("panel", _box(CREAM, LINE, 26, 0, Vector2(18, 6)))
+		note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		actions.add_child(note)
+		_floor_help = _label(_floor_instructions(), 32, INK)
+		_floor_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_floor_help.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		note.add_child(_floor_help)
+		_floor = _button("Find my floor", _floor_pressed)
+		_floor.custom_minimum_size = Vector2(476, 94)
+		actions.add_child(_floor)
+	return page
+
+
+func open(first_visit: bool) -> void:
+	_first_visit = first_visit
+	_resume.text = "Start exploring" if first_visit else "Resume"
+	show_tab("Controls" if first_visit else _last_settings)
+
+
+func show_tab(tab: String) -> void:
+	if current == "Comfort" and _measuring:
+		cancel_floor.emit()
+	_confirm_tidy(false)
+	current = tab
+	for name: String in TABS:
+		pages[name].visible = name == tab
+		tabs[name].theme_type_variation = "SelectedTab" if name == tab else "TabButton"
+	if tab == "Controls":
+		guide_opened.emit()
+	else:
+		_last_settings = tab
+	say("")
+
+
+# Keep Cancel under the original button. A stray double click must not reset the house.
+func _confirm_tidy(on: bool) -> void:
+	_confirming = on
+	_tidy.text = "Cancel" if on else "Tidy the house"
+	_porch.text = "Yes, tidy the house" if on else "Return to porch"
+
+
+func _step(key: String, dir: int) -> void:
+	_confirm_tidy(false)
+	changed.emit(key, dir)
+
+
+func _tidy_pressed() -> void:
+	_confirm_tidy(not _confirming)
+	say("")
+
+
+func _porch_pressed() -> void:
+	if _confirming:
+		_confirm_tidy(false)
+		tidy.emit()
+	else:
+		back_to_start.emit()
+
+
+func _floor_pressed() -> void:
+	if _measuring:
+		cancel_floor.emit()
+		say("Floor check cancelled. Your height has not changed.")
+	else:
+		find_floor.emit()
+
+
+func _floor_instructions() -> String:
+	return "Rest a controller on the floor for %d seconds." % Settings.FIND_FLOOR_SECONDS
+
+
+func floor_countdown(seconds: int) -> void:
+	_measuring = seconds > 0
+	_floor.text = "Cancel floor check" if _measuring else "Find my floor"
+	if _measuring:
+		_floor_help.text = "Hold still on the floor…   %d" % seconds
+		say("Keep one controller on the floor until the check finishes.")
+	else:
+		_floor_help.text = _floor_instructions()
+		say("")
+
+
 func _build_guide() -> VBoxContainer:
 	var guide := VBoxContainer.new()
 	guide.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	guide.add_theme_constant_override("separation", 26)
+	guide.add_theme_constant_override("separation", 20)
+	guide.alignment = BoxContainer.ALIGNMENT_CENTER
 	var welcome := PanelContainer.new()
 	welcome.add_theme_stylebox_override("panel", _box(CREAM, LINE, 34, 8, Vector2(34, 22)))
 	guide.add_child(welcome)
@@ -188,28 +296,23 @@ func _build_guide() -> VBoxContainer:
 	intro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	intro.alignment = BoxContainer.ALIGNMENT_CENTER
 	first.add_child(intro)
-	intro.add_child(_label("Welcome to Evergreen Terrace", 54, INK))
-	_guide_text(intro, "Touch the bell to the right of the front door. Hold the side grip on the knob and push the door inward.")
+	intro.add_child(_label("Welcome to Evergreen Terrace", 50, INK))
+	_guide_text(intro, "Ring the bell to the right of the door. Hold the side grip on the knob and push inward.")
 
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 26)
-	grid.add_theme_constant_override("v_separation", 24)
+	grid.add_theme_constant_override("v_separation", 20)
 	guide.add_child(grid)
-	_guide_text(_guide_box(grid, "Move & turn", TEAL), "Walk with the left stick. Turn with the right. Change speed and turning in Settings.")
+	_guide_text(_guide_box(grid, "Move & turn", TEAL), "Walk with the left stick. Turn with the right. Open Comfort to change how you move.")
 	_holding = _guide_text(_guide_box(grid, "Pick things up", PURPLE), "")
-	_guide_text(_guide_box(grid, "Use your hands", ORANGE), "Push buttons with a finger. Hold a drawer to pull it or a faucet handle to turn it.")
-	_guide_text(_guide_box(grid, "Find your way", PINK), "Left Menu opens settings. Hold Y for one second to return to the porch.")
-	var start := _button("Start exploring", func(): closed.emit())
-	start.custom_minimum_size = Vector2(540, 94)
-	start.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	start.add_theme_font_size_override("font_size", 46)
-	guide.add_child(start)
+	_guide_text(_guide_box(grid, "Use your hands", ORANGE), "Press buttons with a finger. Hold the grip to pull a drawer or turn a faucet.")
+	_guide_text(_guide_box(grid, "Find your way", PINK), "Press left Menu to change settings. Hold Y for one second to return to the porch.")
 	return guide
 
 
 func _guide_text(parent: Control, text: String) -> Label:
-	var label := _label(text, 38, INK)
+	var label := _label(text, 36, INK)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(label)
 	return label
@@ -218,7 +321,7 @@ func _guide_text(parent: Control, text: String) -> Label:
 func _guide_box(grid: GridContainer, heading: String, colour: Color) -> VBoxContainer:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override("panel", _box(CREAM, LINE, 28, 7, Vector2(26, 16)))
+	card.add_theme_stylebox_override("panel", _box(CREAM, LINE, 28, 7, Vector2(26, 13)))
 	grid.add_child(card)
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 10)
@@ -229,44 +332,43 @@ func _guide_box(grid: GridContainer, heading: String, colour: Color) -> VBoxCont
 	return rows
 
 
-func show_guide(on: bool) -> void:
-	guide_shown = on
-	_guide.visible = on
-	_columns.visible = not on
-	_switch_page.text = "Settings" if on else "Controls"
-	if on:
-		guide_opened.emit()
-		match holding_mode:
-			"hold_both":
-				_holding.text = "Hold grip or trigger to carry. Release to drop. Use grip to keep the trigger free."
-			"both_latch":
-				_holding.text = "Click grip or trigger to carry. Click again to drop. Use grip to keep the trigger free."
-			_:
-				_holding.text = "Click grip to carry, then again to drop. Pull the trigger to use what you hold."
-	say("")
-
-
-# The buttons that go with a box, under its rows.
-func _extras(group: String, rows: VBoxContainer) -> void:
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 16)
-	match group:
-		"Your height":
-			buttons.add_child(_button("Find my floor", func(): find_floor.emit()))
-		"The house":
-			buttons.add_child(_button("Tidy the house", func(): tidy.emit()))
-			buttons.add_child(_button("Back to start", func(): back_to_start.emit()))
-	if buttons.get_child_count() == 0:
-		buttons.free()
-		return
-	for b in buttons.get_children():
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rows.add_child(buttons)
-
-
-func say(text: String) -> void:  # empty = the usual how-to line
-	hint.text = text if text else "Point with your right hand and pull the trigger. Press left Menu to close."
+func say(text: String) -> void:
+	if _confirming:
+		text = "Put loose items back and clear spills? This resets the whole house."
+	if text.is_empty():
+		text = "Point at Start exploring and pull the right trigger to begin." if _first_visit else "Point with the right controller and pull the trigger. Press left Menu to close."
+	hint.text = text
 	_changed()
+
+
+func refresh(settings: Settings) -> void:
+	for option: Dictionary in Settings.OPTIONS:
+		show_value(option.key, settings.shown(option.key))
+		for i in 2:
+			var disabled := false
+			if option.key == "turn_speed":
+				disabled = settings.value("turn") != "smooth"
+			elif option.key in ["floor", "floor_fine"]:
+				disabled = settings.chosen[option.key] == (0 if i == 0 else option.values.size() - 1)
+			_arrows[option.key][i].disabled = disabled
+	if not is_zero_approx(settings.floor_measured) and is_zero_approx(float(settings.value("floor"))):
+		show_value("floor", "Calibrated")
+	_tips.floor.text = "10 cm steps. Total adjustment is %+d cm." % roundi(settings.height_offset() * 100.0)
+	var smooth: bool = settings.value("turn") == "smooth"
+	_tips.turn_speed.text = "How fast you turn with the right stick." if smooth else "Set Turning to Smooth to adjust this."
+	values.turn_speed.modulate = Color.WHITE if smooth else Color("ffffff77")
+	_tips.season.text = "Auto uses your calendar. It’s %s here." % settings.season() if settings.value("season") == "auto" else "Changes the trees and the yard."
+	_tips.weather.text = "Storms bring lightning and thunder." if settings.season() == "winter" else "Storms flash. Snow needs winter."
+	match settings.value("holding"):
+		"hold_both":
+			_tips.holding.text = "Hold grip or trigger. Release to drop."
+			_holding.text = "Hold grip or trigger to carry. Release to drop. Grip keeps your trigger free."
+		"both_latch":
+			_tips.holding.text = "Click grip or trigger. Click again to drop."
+			_holding.text = "Click grip or trigger to carry. Click again to drop. Grip keeps your trigger free."
+		_:
+			_tips.holding.text = "Click grip to carry. Click again to drop."
+			_holding.text = "Click grip to carry, then again to drop. Pull the trigger to use what you hold."
 
 
 # Writes a value on its row, smaller if it is too long to fit.
@@ -344,55 +446,40 @@ class FrontDoor extends Control:
 		draw_circle(Vector2(185, 119), 6, ink)
 		draw_line(Vector2(8, 211), Vector2(180, 211), ink, 10)
 
-# A box for one group of settings, with a coloured name tag sitting on its top edge. Returns where its
-# rows go.
-func _group(group: String, column: VBoxContainer) -> VBoxContainer:
-	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", -26)   # the tag overlaps the box's top edge
-	column.add_child(stack)
-	var indent := MarginContainer.new()
-	indent.add_theme_constant_override("margin_left", 26)
-	indent.z_index = 1   # drawn over the box
-	stack.add_child(indent)
-	var name := _pill(group, GROUP_COLOURS.get(group, TEAL), TEXT - 2)
-	name.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	indent.add_child(name)
-	var card := PanelContainer.new()
-	var style := _box(CREAM, LINE, 30, 8, Vector2(20, 14))
-	style.content_margin_top = 34   # below the tag
-	card.add_theme_stylebox_override("panel", style)
-	stack.add_child(card)
-	var rows := VBoxContainer.new()
-	rows.add_theme_constant_override("separation", 14)
-	card.add_child(rows)
-	return rows
-
-
-# One setting: its name, then < value >.
+# Keep all arrows in the same two lanes, including when the help text changes.
 func _row(o: Dictionary) -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	var name := _label(o.label, TEXT, INK)
-	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(name)
-	var gap := Control.new()   # a little air between a long name and its arrow
-	gap.custom_minimum_size.x = 8
-	row.add_child(gap)
-	row.add_child(_arrow(-1, func(): changed.emit(o.key, -1)))
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 18)
+	var icon := Icon.new(o.key)
+	icon.custom_minimum_size.x = 96
+	row.add_child(icon)
+	var labels := VBoxContainer.new()
+	labels.add_theme_constant_override("separation", 0)
+	labels.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	labels.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(labels)
+	labels.add_child(_label(o.label, 40, INK))
+	var tip := _label(o.help, 29, SUBTEXT)
+	labels.add_child(tip)
+	_tips[o.key] = tip
+	var up_down: bool = o.key in ["floor", "floor_fine"]
+	var previous := _arrow(-1, up_down, _step.bind(o.key, -1))
+	var next := _arrow(1, up_down, _step.bind(o.key, 1))
+	row.add_child(previous)
 	var pill := PanelContainer.new()
-	pill.add_theme_stylebox_override("panel", _box(WHITE, LINE - 2, 18, 0, Vector2(6, 4)))
+	pill.add_theme_stylebox_override("panel", _box(WHITE, LINE - 2, 24, 0, Vector2(8, 6)))
 	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var value := _label("", TEXT, INK)
-	value.custom_minimum_size = Vector2(VALUE_WIDTH, ARROW - 8 - 2 * (LINE - 2))
+	value.custom_minimum_size = Vector2(VALUE_WIDTH, 68)
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	value.clip_text = true
 	pill.add_child(value)
 	row.add_child(pill)
 	values[o.key] = value
-	row.add_child(_arrow(1, func(): changed.emit(o.key, 1)))
+	row.add_child(next)
+	_arrows[o.key] = [previous, next]
 	return row
 
 
@@ -424,9 +511,10 @@ func _button(text: String, on_press: Callable) -> Button:
 	return b
 
 
-func _arrow(dir: int, on_press: Callable) -> Button:
+func _arrow(dir: int, up_down: bool, on_press: Callable) -> Button:
 	var b := Arrow.new()
 	b.dir = dir
+	b.up_down = up_down
 	b.theme_type_variation = "ArrowButton"
 	b.custom_minimum_size = Vector2(ARROW, ARROW)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -460,9 +548,9 @@ func _theme() -> Theme:
 	t.default_font = _font
 	t.default_font_size = TEXT
 	t.set_color("font_color", "Label", INK)
-	for type: String in ["Button", "ArrowButton", "CloseButton"]:
+	for type: String in ["Button", "ArrowButton", "PinkButton", "SelectedTab", "TabButton"]:
 		var round := ARROW / 2 if type == "ArrowButton" else 24
-		var rest := PINK if type == "CloseButton" else YELLOW
+		var rest: Color = {"PinkButton": PINK, "TabButton": WHITE, "SelectedTab": TEAL}.get(type, YELLOW)
 		var pressed := _box(PRESSED, LINE, round, 0)
 		pressed.expand_margin_top = -6   # pushed down into its shadow
 		pressed.expand_margin_bottom = 6
@@ -475,7 +563,11 @@ func _theme() -> Theme:
 		t.set_stylebox("disabled", type, _box(CREAM, LINE, round, 0))
 		t.set_stylebox("focus", type, StyleBoxEmpty.new())
 		for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
-			t.set_color(c, type, INK)
+			# The selected label has a thick ink outline, even while the pointer is over it.
+			t.set_color(c, type, WHITE if type == "SelectedTab" else INK)
+		if type == "SelectedTab":
+			t.set_color("font_outline_color", type, INK)
+			t.set_constant("outline_size", type, 10)
 		t.set_font_size("font_size", type, TEXT)
 		if type != "Button":
 			t.set_type_variation(type, "Button")
@@ -485,14 +577,16 @@ func _theme() -> Theme:
 # A round button with a fat ink triangle on it, pointing left (dir -1) or right (dir 1).
 class Arrow extends Button:
 	var dir := 1
+	var up_down := false
 
 	func _draw() -> void:
 		var down := get_draw_mode() == DRAW_PRESSED or get_draw_mode() == DRAW_HOVER_PRESSED
 		var c := size / 2.0 + Vector2(0, 6 if down else 0)
 		var r := size.x * 0.24
-		var tip := Vector2(r * dir, 0)
-		var points := PackedVector2Array([c + tip * 1.1, c - tip * 0.75 + Vector2(0, -r), c - tip * 0.75 + Vector2(0, r)])
-		draw_colored_polygon(points, INK)
+		var tip := (Vector2.DOWN if up_down else Vector2.RIGHT) * r * dir
+		var side := tip.orthogonal()
+		var points := PackedVector2Array([c + tip * 1.1, c - tip * 0.75 - side, c - tip * 0.75 + side])
+		draw_colored_polygon(points, Color("aa9982") if disabled else INK)
 
 
 # A dot where the laser meets the panel, drawn over everything, so you can see what you are pointing at.

@@ -155,10 +155,10 @@ The panel (`godot/menu.gd`) uses the house's own colours, the family's yellow an
 |---|---|---|
 | Title, buttons | `#FED90F` | the family's yellow |
 | Button the laser is on | `#FF9B3D` | orange, so it shows clearly |
-| Button being clicked, "The house" tag | `#E0672B` | the kitchen cupboards' orange |
-| "Getting around" tag | `#2F8C74` | the carpet's teal |
-| "Look and sound" tag | `#8E63B8` | the doors' purple |
-| "Your height" tag, Close | `#E98FB0` | the walls' pink |
+| Button being clicked, "Use your hands" tag | `#E0672B` | the kitchen cupboards' orange |
+| Active tab, "Move & turn" tag | `#2F8C74` | the carpet's teal |
+| "Pick things up" tag | `#8E63B8` | the doors' purple |
+| "Find your way" tag, Tidy | `#E98FB0` | the walls' pink |
 | Boxes | `#FFF4D6` | cream; values sit on `#FFFDF5` |
 | Sky | `#459EED` to `#9ED6FA` | top to bottom, with white clouds shaded `#CCE0F7` underneath |
 | Outlines and shadows | `#1A1010` | the ink, 6 pixels; each box and button has a hard ink shadow below it |

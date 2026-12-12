@@ -1,6 +1,6 @@
 # Working parts audit
 
-This is a room-by-room playtest list for controls and moving parts a visitor can see. Start with the house in its default state, use the part by hand, then use **Tidy the room** and check its starting position again. Check cord ends, hinges, and parts hidden by a door from both sides. “Review” means there is an open review item. “Implemented” means there is a spec or behavior to try. Headset verification is a separate step.
+This is a room-by-room playtest list for controls and moving parts a visitor can see. Start with the house in its default state, use the part by hand, then use **Tidy the house** and check its starting position again. Check cord ends, hinges, and parts hidden by a door from both sides. “Review” means there is an open review item. “Implemented” means there is a spec or behavior to try. Headset verification is a separate step.
 
 | Card | Room and prop | What to try |
 |---|---|---|

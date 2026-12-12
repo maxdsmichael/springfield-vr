@@ -206,14 +206,21 @@ You start on the front porch facing the door. On the first VR visit, point with 
 | Control | Default action |
 |---|---|
 | Left stick | Walk |
-| Right stick | Snap turn by 30°. Settings also offers 45° and smooth turning. |
+| Right stick | Snap turn by 30°. Choose 45° or smooth turning under **Comfort**. |
 | Side grip | Click to carry a loose item and click again to drop it. Hold for a door, drawer or dial. |
 | Trigger | Hold a loose item temporarily, use what you carry, or select a menu button with the right pointer. |
 | Fingertip | Press switches, keys and buttons. |
 | Left Menu | Open or close settings. Movement pauses while choosing. |
 | Hold Y for one second | Return to the porch. |
 
-**Find my floor** helps if your tracked height feels wrong. **Tidy the house** returns props to their places, and **Back to start** brings you home without tidying. Settings remembers your choices on this device.
+Point with the right controller and pull the trigger. Choose **Resume** or press left Menu to return to the house. Your settings stay on this device.
+
+| Tab | What you can do |
+|---|---|
+| **House** | Change the time, season, weather, interior doors and lights. **Return to porch** moves you without tidying. **Tidy the house** asks before putting things away and clearing spills. |
+| **Comfort** | Set turning, walking speed, how you pick things up and your height. To correct a floor mismatch, choose **Find my floor** and rest a controller on the floor for six seconds. Close the menu or switch tabs to cancel. |
+| **Picture & sound** | Adjust outlines, TV sound, episode starting points and the displays on the TV and record player. Turn on frame timing here too. |
+| **Controls** | Revisit the porch guide. The pickup instructions follow your current grip setting. |
 
 ## How it fits together
 

@@ -5,8 +5,8 @@ Use the Quest export preset, your own signing key and **Export With Debug** clea
 ## First visit
 
 1. Launch normally. On the first visit, wait for the porch and Controls. Check the bell, door and panel from a comfortable standing height. Point with the right hand and select **Start exploring**. Open **Left Menu → Controls** to replay the guide.
-2. Check stick motion stops while the panel is open. Change a setting, close the panel and relaunch. The setting should persist and the welcome should stay closed. Hold Y for one second and check the porch has clear foot space.
-3. Try a slow head turn, both hands on a prop, a dropped item, a fully opened drawer and a return through a doorway. Compare hand and object knocks on different surfaces. Close a door between you and the TV. Check the voice location, level and muffling. Try **Tidy the house**.
+2. Check stick motion stops while the panel is open. In **Comfort**, switch between snap and smooth turning. Check the speed arrows work only in Smooth. Start a floor check and switch to House to cancel it. Change a setting, close the panel and relaunch. The setting should persist and the welcome should stay closed. Hold Y for one second and check the porch has clear foot space.
+3. Try a slow head turn, both hands on a prop, a dropped item, a fully opened drawer and a return through a doorway. Compare hand and object knocks on different surfaces. Close a door between you and the TV. Check the voice location, level and muffling. Try **House → Tidy the house**. Click the same spot twice to cancel. Confirm once on the other side, then check **Return to porch** leaves moved objects in place.
 
 ## Automated tour
 

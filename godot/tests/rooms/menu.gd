@@ -24,13 +24,18 @@ func run(test: Node) -> void:
 	t.app._show_menu(true)
 	await t._frames(3)
 	await _fits()
+	await _tab("Comfort")
+	await _turn_speed()
 	await _holding_mode()
-	await _perf_hud_toggle()
+	await _floor_check()
 	await _height_tracks_menu()
+	await _tab("Picture & sound")
+	await _perf_hud_toggle()
+	await _tab("House")
 	await _time_of_day()
 	await _doors()
 	await _lights()
-	t.app._show_menu(false)
+	await _house_actions()
 
 
 func _welcome() -> void:
@@ -38,26 +43,31 @@ func _welcome() -> void:
 	var panel: Menu = app.panel
 	app._show_menu(true, true)
 	await t._frames(4)
-	t.check("the guide opens without moving the player", panel.guide_shown and not app.player.walker.enabled and not app.player.turner.enabled)
+	t.check("the guide opens without moving the player", panel.current == "Controls" and not app.player.walker.enabled and not app.player.turner.enabled)
 	var screen := Rect2(Vector2.ZERO, Menu.SIZE).grow(-MARGIN)
+	var sample := Settings.new()
+	var tips := []
 	for mode in ["grip_latch", "hold_both", "both_latch"]:
-		panel.holding_mode = mode
-		panel.show_guide(true)
+		panel.refresh(sample)
+		tips.append(panel._holding.text)
+		sample.step("holding", 1)
 		await t._frames(3)
 		var fits := true
 		for c: Control in panel.find_children("*", "Control", true, false):
 			if (c is Button or c is Label) and c.is_visible_in_tree():
 				fits = fits and screen.encloses(c.get_global_rect())
 		t.check("the whole guide fits for " + mode, fits)
+	t.check("the guide describes the selected grip mode", "Click grip to carry" in tips[0] and "Hold grip or trigger" in tips[1] and "Click grip or trigger" in tips[2])
 	app._apply_settings()
-	await _click_button(panel._switch_page)
-	t.check("Settings opens from the guide", not panel.guide_shown and panel.values.turn.is_visible_in_tree())
-	await _click_button(panel._switch_page)
-	t.check("Controls reopens the guide", panel.guide_shown)
-	var start: Button = panel._guide.get_child(-1)
-	await _click_button(start)
+	await _tab("Comfort")
+	t.check("first visit allows a comfort change before starting", panel.values.turn.is_visible_in_tree() and panel._resume.text == "Start exploring")
+	await _tab("Controls")
+	await _click_button(panel._resume)
 	t.check("Start exploring saves the welcome and restores movement", not app.menu.visible and app.player.walker.enabled and app.player.turner.enabled and Settings.new().welcomed)
-	var sample := Settings.new()
+	app._show_menu(true)
+	await t._frames(3)
+	t.check("reopening returns to the last settings tab and offers Resume", panel.current == "Comfort" and panel._resume.text == "Resume")
+	app._show_menu(false)
 	for key in ["floor", "floor_fine"]:
 		sample.step(key, 100)
 		var low: float = sample.value(key)
@@ -69,33 +79,113 @@ func _welcome() -> void:
 		t.check(key + " stops at the high end", high > 0 and sample.value(key) == high)
 
 
-func _fits() -> void:   # with a long message at the bottom, two lines of it
-	var panel: Control = t.app.panel
-	panel.say("Floor found: moved you +12 cm. Fine tune it under Your height if needed. " + "This line is made long on purpose, to wrap.")
+func _tab(tab: String) -> void:
+	var panel: Menu = t.app.panel
+	await _click_button(panel.tabs[tab])
+	await t._frames(3)
+	t.check(tab + " is the only page visible", panel.current == tab and panel.pages[tab].is_visible_in_tree()
+			and panel.pages.values().filter(func(c: Control) -> bool: return c.is_visible_in_tree()).size() == 1)
+
+
+func _fits() -> void:
+	var panel: Menu = t.app.panel
 	var room := Rect2(Vector2.ZERO, Menu.SIZE).grow(-MARGIN)
-	await t._frames(2)   # laid out again round the longer message
-	t.check("the message at the bottom wraps onto two lines", panel.hint.get_line_count() == 2)
-	t.check("the panel's layout fits its screen (needs %s of %s)" % [panel.get_combined_minimum_size(), Menu.SIZE],
-			panel.get_combined_minimum_size().x <= Menu.SIZE.x and panel.get_combined_minimum_size().y <= Menu.SIZE.y)
-	var buttons := panel.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree())
-	var off := buttons.filter(func(b: Button) -> bool: return not room.encloses(b.get_global_rect()))
-	t.check("all %d buttons are whole on the panel, %d pixels in from its edge (off: %s)" % [buttons.size(), MARGIN, off.map(func(b: Button) -> String: return b.text if b.text else "an arrow")],
-			buttons.size() == Settings.OPTIONS.size() * 2 + 5 and off.is_empty())
-	var tall := []   # setting names that take more than two lines
-	for l: Label in panel.find_children("*", "Label", true, false):
-		if l.is_visible_in_tree() and l.autowrap_mode != TextServer.AUTOWRAP_OFF and l != panel.hint and l.get_line_count() > 2:
-			tall.append(l.text)
-	t.check("every setting's name fits on two lines (%s)" % [tall], tall.is_empty())
-	var long := []   # values too wide for their box
-	for o: Dictionary in Settings.OPTIONS:
-		var l: Label = panel.values[o.key]
-		for name: String in o.names:
-			panel.show_value(o.key, name)
-			if l.get_theme_font("font").get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x > l.size.x:
-				long.append(name)
-	t.app._apply_settings()   # back to what the settings say
-	panel.say("")
-	t.check("every value fits its box (%s)" % [long], long.is_empty())
+	var seen := []
+	for tab: String in Menu.TABS:
+		await _tab(tab)
+		var selected: Button = panel.tabs[tab]
+		var outline := selected.get_theme_color("font_outline_color")
+		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+			t.check(tab + " label stays legible under the pointer in " + state, selected.get_theme_color(state).get_luminance() > outline.get_luminance() + 0.5)
+		var before: Rect2 = panel._resume.get_global_rect()
+		panel.say("Floor found. Your view moved up by 12 cm. Use Fine tune for small changes. This line is made long on purpose, to wrap.")
+		await t._frames(3)
+		t.check(tab + " wraps a two-line message without moving Resume", panel.hint.get_line_count() == 2 and panel._resume.get_global_rect() == before)
+		t.check(tab + " fits on the panel", panel.get_combined_minimum_size().x <= Menu.SIZE.x and panel.get_combined_minimum_size().y <= Menu.SIZE.y)
+		var buttons := panel.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree())
+		var off := []
+		for c: Control in panel.find_children("*", "Control", true, false):
+			if (c is Button or c is Label) and c.is_visible_in_tree() and not room.encloses(c.get_global_rect()):
+				off.append(c.text)
+		t.check(tab + " keeps labels and buttons inside the screen (%s)" % [off], off.is_empty())
+		var rows := 0
+		for o: Dictionary in Settings.OPTIONS:
+			var l: Label = panel.values[o.key]
+			if not l.is_visible_in_tree():
+				continue
+			rows += 1
+			seen.append(o.key)
+			var arrows: Array = panel._arrows[o.key]
+			t.check(o.key + " is reachable on its tab with two large targets", tab == o.group and arrows.all(func(b: Button) -> bool:
+				return b.is_visible_in_tree() and b.size.x >= 90 and b.size.y >= 90))
+			for name: String in o.names:
+				panel.show_value(o.key, name)
+				var size := l.get_theme_font_size("font_size")
+				t.check(o.key + " value fits at a readable size: " + name, size >= 28 and l.get_theme_font("font").get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= l.size.x)
+		var extra := 2 if tab == "House" else (1 if tab == "Comfort" else 0)
+		t.check(tab + " only shows its own controls", buttons.size() == Menu.TABS.size() + 1 + rows * 2 + extra)
+		t.app._apply_settings()
+		panel.say("")
+	t.check("all options are available once", seen.size() == Settings.OPTIONS.size() and Settings.OPTIONS.all(func(o: Dictionary) -> bool: return seen.count(o.key) == 1))
+
+
+func _turn_speed() -> void:
+	var panel: Menu = t.app.panel
+	await _click_row("turn_speed")
+	t.check("snap turning leaves the smooth speed untouched", panel._arrows.turn_speed[1].disabled and t.app.settings.value("turn_speed") == 90)
+	await _click_row("turn")
+	await _click_row("turn")
+	await _click_row("turn_speed")
+	t.check("smooth turning enables the speed setting", t.app.settings.value("turn") == "smooth" and t.app.settings.value("turn_speed") == 120)
+	await _click_button(panel._arrows.turn_speed[0])
+	await _click_row("turn")
+
+
+func _floor_check() -> void:
+	var app: Node = t.app
+	var panel: Menu = app.panel
+	var player: Player = app.player
+	await _click_button(panel._floor)
+	t.check("floor measurement can be cancelled", panel._measuring and panel._floor.text == "Cancel floor check")
+	await _click_button(panel._floor)
+	t.check("Cancel stops measurement", player._find_floor_left == 0 and not panel._measuring)
+	await _click_button(panel._floor)
+	await _tab("House")
+	t.check("changing tabs cannot leave a hidden floor check", player._find_floor_left == 0 and panel._floor.text == "Find my floor")
+	await _tab("Comfort")
+	await _click_button(panel._floor)
+	app._show_menu(false)
+	player.find_floor(7.0, app.settings)
+	t.check("closing cancels the check without changing height", not panel._measuring and is_zero_approx(app.settings.height_offset()))
+	app._show_menu(true)
+	await t._frames(3)
+	await _click_button(panel._floor)
+	player._lowest_controller = Player.CONTROLLER_REST - 0.08
+	player.find_floor(7.0, app.settings)
+	t.check("the measured correction persists once the countdown finishes", not panel._measuring and is_equal_approx(Settings.new().height_offset(), 0.08)
+			and panel.values.floor.text == "Calibrated" and "+8 cm" in panel._tips.floor.text)
+	app.settings.floor_measured = 0
+	app._apply_settings()
+	app.settings.save()
+
+
+func _house_actions() -> void:
+	var panel: Menu = t.app.panel
+	var resets := []
+	panel.tidy.connect(func(): resets.append(true))
+	await _click_button(panel._tidy)
+	t.check("tidying needs confirmation", resets.is_empty() and panel._tidy.text == "Cancel" and panel._porch.text == "Yes, tidy the house")
+	await _click_button(panel._tidy)
+	t.check("a double click cancels the reset", resets.is_empty() and not panel._confirming)
+	await _click_button(panel._tidy)
+	await _tab("Controls")
+	await _tab("House")
+	t.check("leaving House clears the confirmation", not panel._confirming and panel._porch.text == "Return to porch")
+	await _click_button(panel._tidy)
+	await _click_button(panel._porch)
+	t.check("confirmation tidies exactly once and restores both buttons", resets.size() == 1 and not panel._confirming)
+	await _click_button(panel._porch)
+	t.check("the porch button exits and leaves the house alone", not t.app.menu.visible and t.app.player.walker.enabled and resets.size() == 1)
 
 
 # The arrow on a row (`key`), clicked as the laser clicks: a press and a release on the panel.
@@ -125,13 +215,13 @@ func _click_doors() -> void:
 
 func _holding_mode() -> void:
 	var app: Node = t.app
-	t.check("Holding defaults to Grip latches", app.settings.value("holding") == "grip_latch" and app.grabber.grip_mode == "grip_latch")
+	t.check("the grip latches by default", app.settings.value("holding") == "grip_latch" and app.grabber.grip_mode == "grip_latch")
 	await _click_row("holding")
-	t.check("clicking Holding steps to Hold both", app.settings.value("holding") == "hold_both" and app.grabber.grip_mode == "hold_both")
+	t.check("holding can switch to holding either button", app.settings.value("holding") == "hold_both" and app.grabber.grip_mode == "hold_both")
 	await _click_row("holding")
-	t.check("clicking Holding again steps to Both latch", app.settings.value("holding") == "both_latch" and app.grabber.grip_mode == "both_latch")
+	t.check("holding can switch to clicking either button", app.settings.value("holding") == "both_latch" and app.grabber.grip_mode == "both_latch")
 	await _click_row("holding")
-	t.check("clicking Holding a third time returns to Grip latches", app.settings.value("holding") == "grip_latch" and app.grabber.grip_mode == "grip_latch")
+	t.check("cycling the grip setting returns to the default", app.settings.value("holding") == "grip_latch" and app.grabber.grip_mode == "grip_latch")
 	app.settings.save()
 
 

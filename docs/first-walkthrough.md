@@ -2,7 +2,7 @@
 
 Branch `rooms-draft`, not pushed. Every room below was built, checked by an independent checker, and has a test that drives its interactions with fake hands. None of it has been seen in a headset yet: this list is for that.
 
-Tick what works, and note anything that looks, feels or sounds wrong. "Tidy the room" in the settings puts each room back.
+Tick what works, and note anything that looks, feels or sounds wrong. "Tidy the house" in the settings puts each room back.
 
 **Everywhere:** doors open by their knob and latch when pushed nearly shut; the two upstairs bathroom doors lock. A pull chain needs a finger hooked over its ball and pulled down about 4 cm. A light switch works with a fingertip on the plate. Watch the frame rate in the busy rooms.
 
@@ -33,7 +33,7 @@ Open questions:
 
 ### Front porch (where you start)
 
-- [ ] **Start.** You stand on the front step, facing the front door, 1.2 m from it, the bell push a lean away. "Back to start" brings you here.
+- [ ] **Start.** You stand on the front step, facing the front door, 1.2 m from it, the bell push a lean away. **House → Return to porch** brings you here.
 - [ ] **Doorbell.** The push is outside, east of the door. Push it with a fingertip: the chime inside rings "ding" as it goes in and "dong" as it comes out. You hear it through the door.
 - [ ] **Front door.** Take the outside knob and push: the door swings into the hall. Walk in, and walk back out onto the step.
 - [ ] **Front steps.** Walk down the two steps to the walk and the lawn, and back up.
@@ -74,7 +74,7 @@ Open questions:
 ### Kitchen hallway
 
 - [ ] All three doors open by the knob with the shared doors part and latch when let go nearly shut. The basement door opens onto the stairs, which have walls round them
-- [ ] The broom and mop come out of the closet in a hand, carried as one thing with their heads, and land as wood. "Tidy the room" stands them back in the closet
+- [ ] The broom and mop come out of the closet in a hand, carried as one thing with their heads, and land as wood. "Tidy the house" stands them back in the closet
 - [ ] A fingertip on the light switch darkens the hallway and the ceiling lamp goes out with it
 - [ ] Walking: shut, the basement door stops you at the top; open, you walk down the flight to the basement floor and back up
 - [ ] The basement light's pull chain switches the basement's lights
@@ -90,9 +90,9 @@ Open questions:
 - [ ] **Toilet lid and seat.** Lift the lid by its front edge and it stays up, leaning on the tank. The seat lies under the lid, so a hand gets at it only once the lid is well up ; lift it too.
 - [ ] **Flush.** Push the handle down with a finger A rush of water: a whirlpool opens in the bowl and deepens, the water swirling round faster and faster as it goes down it; then the bowl fills again with a hiss, slowing to a stop, and the valve knocks shut.
 - [ ] **Taps.** Turn the hot or cold handle: water runs from the spout into the oval basin, more the further you turn, and the basin drains when you turn it off
-- [ ] **Hand towel.** Take it, or knock it: it comes off and lies where it lands. "Tidy the room" hangs it back
+- [ ] **Hand towel.** Take it, or knock it: it comes off and lies where it lands. "Tidy the house" hangs it back
 - [ ] **Paper roll.** A short end of paper hangs from the roll, over the top on the side facing the room. Spin the roll and paper unrolls 
-- [ ] **Tidy the room.** The door shuts and unlocks, the lid and seat close, the water is still, the taps are off, the towel goes back on its ring, the roll is as it was and the torn paper is gone
+- [ ] **Tidy the house.** The door shuts and unlocks, the lid and seat close, the water is still, the taps are off, the towel goes back on its ring, the roll is as it was and the torn paper is gone
 
 Open questions:
 - The show's own downstairs bathroom, if one is ever seen clearly: its colours would replace these
@@ -106,7 +106,7 @@ Open questions:
 - [ ] **Toy box.** Lift the lid by its front edge: its hinge creaks, and it opens up to 85 degrees, upright beside the wall, and stays where you leave it. Let it down nearly shut and it closes itself with a hollow thud.
 - [ ] **Curtains.** The two yellow curtains are cloth on their rail: push them, or take a hem and draw them aside, and they stay
 - [ ] **Light switch.** A fingertip on it darkens the room, and the ceiling lamp goes out with it
-- [ ] **Tidy the room.** Puts the blocks and the ball back in the box, shuts the lid, stills the bag, spreads the curtains and turns the light on
+- [ ] **Tidy the house.** Puts the blocks and the ball back in the box, shuts the lid, stills the bag, spreads the curtains and turns the light on
 
 Open questions:
 - The carpet. The season 1 to 5 still shows a plain green carpet, which is built.
@@ -139,7 +139,7 @@ Open questions:
 - [ ] **Workbench drawers.** Each slides out with the hand; the tape measure rides out in the top one and can be taken
 - [ ] **Hammer and wrench.** Hang on the pegboard until taken; carried, they are metal, and clank when dropped
 - [ ] **Cardboard boxes.** Can be picked up, carried and thrown: paper, light, landing dead. They aren't stacked: a box taken from under another would leave the top one standing in the air until something knocked it
-- [ ] **Tidy the room.** The lid and door shut, the drums stop and turn back, the machines stop, the drawers shut with the tape measure back in, the tools hang on their pegs again, the boxes go back, and the bulb comes on
+- [ ] **Tidy the house.** The lid and door shut, the drums stop and turn back, the machines stop, the drawers shut with the tape measure back in, the tools hang on their pegs again, the boxes go back, and the bulb comes on
 
 Open questions:
 - The room's own colours are sampled 
@@ -172,7 +172,7 @@ Open questions:
 - [ ] **Dresser and vanity drawers.** Take a drawer by its front and pull; it comes out three quarters of its depth and stays, and pushed nearly shut it closes itself with a bump.
 - [ ] **Closet.** Each door slides along the closet's front, past the other, up to 1 m: the south one north, the north one south. A hand takes it anywhere.
 - [ ] **Curtains.** Two at each window, hanging from under a pelmet to just below the sill and above the dresser. Push them, or take a hem and draw them aside: they gather on their rail and stay.
-- [ ] **Things to pick up.** The vanity stool, the perfume, the tissue box, the lipstick, the comb, the hairbrush, the socks and the undershirt. "Tidy the room" puts them all back, whole
+- [ ] **Things to pick up.** The vanity stool, the perfume, the tissue box, the lipstick, the comb, the hairbrush, the socks and the undershirt. "Tidy the house" puts them all back, whole
 - [ ] **Lipstick and perfume.** Pull the lipstick's cap off with the other hand, then pull the trigger: the stick winds up out of the gold sleeve. Draw on the vanity mirror or along the vanity top: a red line. Rub it with a palm or a tissue and it goes. Put the cap back on: the stick winds down. Pull the trigger holding the perfume: a mist comes out of the end of its thin nozzle tube, away from the bulb
 - [ ] **Hall door.** The shared door, unchanged from the size pass. Its swing is kept clear: the vanity ends 10 cm short of it wide open, and the north bedside table is out of its reach
 
@@ -190,7 +190,7 @@ Open questions:
 - [ ] **Toilet lid, seat and flush.** Lift the lid by its front; only then the seat. Push the handle down: the water swirls down a whirlpool with a rush and fills again with a hiss.
 - [ ] **Mirror cabinet.** Take the mirrored door by its knob or its free edge and swing it open, up to 110°: it clicks off its magnet catch Inside, on two shelves: Marge's hairspray, Homer's shaving cream, a pill bottle and a tube of toothpaste, each to pick up, carry and throw. Pull the trigger holding a can: the hairspray mists from the hole in its nozzle; the shaving cream gives a rope of foam that piles up in an open palm or the tub, rubs off with the other palm, and rinses away under the tap.
 - [ ] **Rubber duck.** Take it and it squeaks Throw it and it squeaks again where it lands, and bounces.
-- [ ] **Tidy the room.** The door shuts and unlocks, the curtain hangs across the tub again, the taps turn off, the drain shuts and the tub is empty, the lid and seat close and the bowl is still, the cabinet shuts, the hairspray, shaving cream, pills, toothpaste and duck go back where they were, and any foam is gone
+- [ ] **Tidy the house.** The door shuts and unlocks, the curtain hangs across the tub again, the taps turn off, the drain shuts and the tub is empty, the lid and seat close and the bowl is still, the cabinet shuts, the hairspray, shaving cream, pills, toothpaste and duck go back where they were, and any foam is gone
 
 Open questions:
 - A washbasin. The approved list has no sink, so none is built; the draft sheet had "a double basin along the north wall", and the mirror cabinet would usually hang over one.
@@ -227,7 +227,7 @@ Open questions:
 - [ ] **Chest of drawers.** Each drawer pulls out three quarters of its depth and closes itself when pushed nearly shut
 - [ ] **Bedside lamp.** Hook a finger over the little brass ball under the shade and pull down: it clicks and the shade glows. Pull again and it goes out.
 - [ ] **Saxophone.** Lift it out of its stand and raise it to your mouth, mouthpiece first Pull the trigger and it plays a note from its bell, with a small buzz in the hand.
-- [ ] **Tidy the room.** The door shuts, the books slide home and the loose ones go back in their gaps, the globe stops where it started, the drawers shut, the lamp goes out and the saxophone goes back in its stand
+- [ ] **Tidy the house.** The door shuts, the books slide home and the loose ones go back in their gaps, the globe stops where it started, the drawers shut, the lamp goes out and the saxophone goes back in its stand
 
 Open questions:
 - The game's rug is a hot pink that was the brightest thing in the room, so it is repainted a dusty rose 
@@ -246,7 +246,7 @@ Open questions:
 - [ ] **Blocks.** Light wooden cubes. Set one on top of another and it stays; build the tower up.
 - [ ] **Pacifier.** Take it: it squeaks, as a squeezed rubber toy does Throw or drop it: it bounces, and squeaks as it lands, softer for a gentle drop.
 - [ ] **Door.** Opens by its knobs, latches shut
-- [ ] **Tidy the room.** The mobile stops where it was built and its tune starts again from the top, the blocks build their tower again, the pacifier goes back on the changing table and the mallet beside the xylophone, and the door shuts
+- [ ] **Tidy the house.** The mobile stops where it was built and its tune starts again from the top, the blocks build their tower again, the pacifier goes back on the changing table and the mallet beside the xylophone, and the door shuts
 
 Open questions:
 - The garage below starts 1.6 m back from the front of the house, so this room's south-east corner overhangs the driveway.
@@ -263,7 +263,7 @@ Open questions:
 - [ ] **Toilet.** Lift the lid, then the seat; lower them, each clacks; push the handle down and it flushes, swirls and refills
 - [ ] **Sink taps.** Turn the hot or cold handle: water runs into the oval basin, which drains when you shut it
 - [ ] **Mirror cabinet.** Take the door by its edge or its pull: it comes off its magnet catch with a soft click and swings open on its south side, up to 110°, showing two shelves with toothpaste, a cold cream jar, a bottle of mouthwash and a pill bottle 
-- [ ] **Tidy the room.** The door shuts and unlocks, the toilet's lid and seat close and its water is still, the taps are off and the tub and sink empty, the curtain hangs across the tub again and the cabinet shuts
+- [ ] **Tidy the house.** The door shuts and unlocks, the toilet's lid and seat close and its water is still, the taps are off and the tub and sink empty, the curtain hangs across the tub again and the cabinet shuts
 
 Open questions:
 - A toilet-paper roll and a towel rail: not in the approved bullets, so not built.

@@ -68,7 +68,7 @@ An arch or a square opening can have a `sill` too: a doorway up a step, its floo
 | `hinge` | the end of the opening it hangs from: `west` or `east` on a north or south wall, `south` or `north` on an east or west wall |
 | `opens` | `in` (default): it swings into this room. `out`: into the room beyond |
 | `max` | how far it opens, in degrees. Default 100, at most 160, where it would meet the wall |
-| `start` | how far open it stands at the start and after "Tidy the room", in degrees. Default 0, shut |
+| `start` | how far open it stands at the start and after "Tidy the house", in degrees. Default 0, shut |
 | `lock` | `true` for a thumb-turn lock on this room's side |
 | `colour`, `knob`, `frame` | which of the room's `colours` to paint the door, its knobs and its frame. Default `door`, `knob`, `skirting` |
 | `frame_beyond` | the colour of the frame's casing on the other face of the wall, if not the same: the front door's is white outside |
