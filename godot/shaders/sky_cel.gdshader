@@ -10,7 +10,8 @@ uniform float overcast = 0.0;
 uniform sampler2D clouds_tex : source_color, hint_default_black;       // front-porch sky.png on domes
 uniform float has_clouds_tex = 0.0;
 uniform vec3 sky_flash = vec3(0.0);                                    // additive fireball flash colour
-uniform float moon_phase = -0.48;
+uniform float moon_phase = -0.48;                                     // how much is lit: under -1 none, over 1 all (House.set_moon_date)
+uniform float moon_waning = 0.0;                                      // 1 after full moon: lit on the other side, the left seen from the north
 uniform vec2 strike_dir = vec2(0.0, 1.0);
 
 float hash13(vec3 p) {
@@ -135,6 +136,8 @@ void fragment() {
 			float md = length(dir - moon_dir);
 			vec3 right = normalize(vec3(moon_dir.z, 0.0, -moon_dir.x));
 			vec2 point = vec2(dot(dir, right), dot(dir, cross(moon_dir, right)));
+			// A waning moon is the waxing one seen in a mirror, tilt and all: mirrored before the tilt.
+			point.x = moon_waning > 0.5 ? -point.x : point.x;
 			point = mat2(vec2(0.94, -0.342), vec2(0.342, 0.94)) * point;
 			float width = sqrt(max(0.0, 0.055 * 0.055 - point.y * point.y));
 			float lit = moon_phase * width - point.x;

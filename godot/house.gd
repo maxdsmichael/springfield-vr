@@ -1833,12 +1833,22 @@ func flash_sky(colour: Color, decay_rate := 1.6) -> void:
 	_push_sky_uniforms()
 
 
+const NEW_MOON := 947182440.0   # a known new moon, 2000-01-06 18:14 UTC, as Unix time: the moon's age counts from it
+const LUNAR_MONTH := 29.530588  # days from one new moon to the next, on average
+
+
+# The moon as it really is on `date` (year, month, day, and the hour and minute if given, in UTC): its age
+# from a known new moon gives how much of it is lit. A sliver stays lit even at new moon, as a cartoon sky
+# still has its moon. It waxes lit on the right, as seen from the north, and wanes lit on the left: after
+# full moon the shader mirrors the lit side (moon_waning). Set at start and each midnight, never per frame.
 func set_moon_date(date: Dictionary) -> void:
-	# A cartoon month. Keep a sliver lit even on the darkest night.
-	var days := float(Time.get_unix_time_from_datetime_dict(date)) / 86400.0
-	var phase := 0.29 - 0.83 * cos(TAU * fposmod(days, 29.5) / 29.5)
+	var days := (float(Time.get_unix_time_from_datetime_dict(date)) - NEW_MOON) / 86400.0
+	var age := TAU * fposmod(days, LUNAR_MONTH) / LUNAR_MONTH   # 0 at new moon, PI at full
+	var phase := 0.29 - 0.83 * cos(age)
+	var waning := 1.0 if sin(age) < 0.0 else 0.0
 	for sm in sky_materials:
 		sm.set_shader_parameter("moon_phase", phase)
+		sm.set_shader_parameter("moon_waning", waning)
 
 
 func _push_sky_uniforms() -> void:
@@ -1917,28 +1927,33 @@ func glow_share(room: Node3D) -> float:
 func _refresh_room_light(room: Node3D) -> void:
 	var pal: Dictionary = TIME_PALETTES[time_of_day] if TIME_PALETTES.has(time_of_day) else _palette_for_hour(solar_hour)
 	var tint: Color
+	var lamps: Color   # the room's light from its lamps alone: what its windows glow with at night
 	var level: float = _room_levels.get(room, 1.0)
 	if _yards.has(String(room.name)):
 		# A yard's lamp (the porch light) lights it after dark: switched off, the yard is moonlight only, a
 		# shade darker. By day the sun outshines it, so it changes nothing.
 		var yard: Color = pal.yard
 		tint = yard.darkened(YARD_LAMP * (1.0 - yard.get_luminance()) * (1.0 - level))
+		lamps = tint
 	else:
 		tint = (pal.off as Color).lerp(pal.lit as Color, level)
+		lamps = tint
 		var glow := Color.BLACK
 		for c: Color in _room_glows.get(room, {}).values():
 			glow += c
 		var dark_share := glow_share(room)
 		tint = Color(minf(tint.r + glow.r * dark_share, 1.0), minf(tint.g + glow.g * dark_share, 1.0), minf(tint.b + glow.b * dark_share, 1.0), 1.0)
-	_paint(room, tint, pal.sky, pal.yard)
+	_paint(room, tint, lamps, pal.sky, pal.yard)
 
 
 # Every colour in the room, times `tint` (and window skies / outdoor sky domes shifted to the time of day).
 # The meshes to paint are listed once per room (_paintable) and listed again only when a mesh comes or goes
 # under it: a light switch or a glow then costs a short loop, not a walk over the room's thousands of nodes.
 # Their materials are read afresh each time, since behaviours swap them (a lamp's glow), and a colour is
-# only written when it changes.
-func _paint(room: Node3D, tint: Color, sky_colour := Color("#8FC9F0"), yard_tint := Color.WHITE) -> void:
+# only written when it changes. `lamps` is the room's light from its lamps alone, without the TV's or an open
+# fridge's glow: its windows' glow and mirror come from that (window_light), so they hold steady while a TV's
+# picture flickers, and take no green or blue cast from it.
+func _paint(room: Node3D, tint: Color, lamps: Color, sky_colour := Color("#8FC9F0"), yard_tint := Color.WHITE) -> void:
 	var list: Array = _paint_lists.get(room, [])
 	if list.is_empty():
 		list = _paintable(room)
@@ -1954,11 +1969,11 @@ func _paint(room: Node3D, tint: Color, sky_colour := Color("#8FC9F0"), yard_tint
 		var kind := kinds[n]
 		var own := mi.material_override
 		if own != null:
-			_paint_one(own, kind, tint, sky_colour, yard_tint, done)
+			_paint_one(own, kind, tint, lamps, sky_colour, yard_tint, done)
 		for i in mi.get_surface_override_material_count():
 			var surface := mi.get_surface_override_material(i)
 			if surface != null:
-				_paint_one(surface, kind, tint, sky_colour, yard_tint, done)
+				_paint_one(surface, kind, tint, lamps, sky_colour, yard_tint, done)
 
 
 const WINDOW_GLOW := 1.1     # how much a lit room's glass glows from outside, for each step it is brighter than outdoors
@@ -1983,7 +1998,7 @@ const PAINT_SKY := 1    # what a mesh is, as bits: a window's sky panel takes th
 const PAINT_DOME := 2   # an outdoor room's sky dome its own colours times the yard's
 
 
-func _paint_one(paint: Material, kind: int, tint: Color, sky_colour: Color, yard_tint: Color, done: Dictionary) -> void:
+func _paint_one(paint: Material, kind: int, tint: Color, lamps: Color, sky_colour: Color, yard_tint: Color, done: Dictionary) -> void:
 	if done.get(paint, -1) == kind:
 		return
 	done[paint] = kind
@@ -1995,7 +2010,7 @@ func _paint_one(paint: Material, kind: int, tint: Color, sky_colour: Color, yard
 				sm.set_shader_parameter("tint", tint)
 		if sm.shader == window_glass_shader:   # a window's glass: the light on both sides of it
 			var wall: Variant = sm.get_shader_parameter("wall_col")
-			var light_on := window_light(tint, yard_tint, wall if wall is Color else Color.WHITE)
+			var light_on := window_light(lamps, yard_tint, wall if wall is Color else Color.WHITE)
 			sm.set_shader_parameter("outdoor", yard_tint)
 			sm.set_shader_parameter("glow", light_on[0])
 			sm.set_shader_parameter("mirror", light_on[1])

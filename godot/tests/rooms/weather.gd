@@ -26,6 +26,12 @@ func run(t: Node) -> void:
 	await t._frames(22)
 	t.check("the yard has visible rain and a playing outdoor recording", weather.fall.visible and weather.fall.drops.multimesh.visible_instance_count > 0
 			and mix.players.rain_open.playing and mix.players.rain_open.bus == &"Walls front-porch")
+	# Beads on a window lit warm at night were drawn in their own flat colour, darker than the glow behind
+	# them: specks of dirt. Laid on with premultiplied alpha they dim what is behind on their dark side and add
+	# light where they shine, so they read as water on any glass (seen in local renders at night and by day).
+	var beads: String = (weather.fall.glass as ShaderMaterial).shader.code
+	t.check("rain beads add their shine to the glass behind them rather than painting over it",
+			beads.contains("blend_premul_alpha") and beads.contains("ALBEDO = own * cover;") and beads.contains("ALPHA = cover * mix(0.45, 0.25, shine);"))
 	t.check("open lawn, porch, treehouse interior and exposed roof use the same map as the drops",
 			weather.exposed(camera.position) and not weather.exposed(Vector3(5.6, 1.5, 6.3))
 			and not weather.exposed(Vector3(8.4, 3.56, -15)) and weather.exposed(Vector3(8.4, 5.6, -15)))
@@ -69,6 +75,7 @@ func run(t: Node) -> void:
 	await t._frames(82)
 	t.check("thunder follows 343 metres away, through the yard bus", mix.thunder.playing and mix.thunder.bus == house.walls.yard_bus
 			and is_equal_approx(app._env.ambient_light_energy, ambience))
+	await _lightning(t, camera)
 	weather.strike(1550.0)
 	weather.configure("clear", "summer")
 	t.check("leaving a storm cancels pending thunder and the rain tick", weather._thunder_in < 0.0 and not mix.thunder.playing
@@ -83,18 +90,70 @@ func run(t: Node) -> void:
 	app.head.make_current()
 
 
+# A flash lifts the whole house's ambient light, so only an eye that can see the sky gets it: in a yard or a room
+# with a window. In the windowless basement it stays dark. And the weather lays its share on as an offset: a share
+# something else has put on the ambient light is still there when the flash has gone.
+func _lightning(t: Node, camera: Camera3D) -> void:
+	var app: Node = t.app
+	var weather: Node = app.weather
+	var view: RoomView = app.house.view
+	t.check("the rooms a flash is seen from are listed once: the yards and the rooms with windows, not the basement",
+			weather._sky_rooms.has("back-yard") and weather._sky_rooms.has("front-porch") and weather._sky_rooms.has("kitchen")
+			and not weather._sky_rooms.has("basement"))
+	if not view.rooms.has("basement"):
+		return
+	var cellar: AABB = view.rooms.basement
+	camera.global_position = Vector3(cellar.get_center().x, cellar.position.y + 1.5, cellar.get_center().z)
+	await t._frames(4)
+	var dark: float = app._env.ambient_light_energy
+	weather.strike(343.0)
+	await t._frames(3)
+	t.check("in the windowless basement (eye in %s) a flash lights the sky but not the room (%.3f, then %.3f)" % [view.eye_rooms(), dark, app._env.ambient_light_energy],
+			view.eye_rooms().has("basement") and app.house._sky_flash.b > 0.1 and weather._flash > 0.5
+			and is_equal_approx(app._env.ambient_light_energy, dark))
+	await t._frames(90)   # that flash fades, unseen
+	camera.global_position = Vector3(6.0, 1.6, -12.0)   # out on the back lawn
+	await t._frames(4)
+	app._env.ambient_light_energy += 0.05   # another share of the ambient light, put on by something else
+	var base: float = app._env.ambient_light_energy
+	weather.strike(343.0)
+	await t._frames(3)
+	var lit: float = app._env.ambient_light_energy
+	await t._frames(90)
+	t.check("on the back lawn a flash lifts the light (%.3f to %.3f) and, faded, leaves the other share on it (%.3f)" % [base, lit, app._env.ambient_light_energy],
+			view.eye_rooms().has("back-yard") and lit > base + 0.1 and absf(app._env.ambient_light_energy - base) < 1e-4)
+	app._env.ambient_light_energy -= 0.05
+
+
 func _sky(t: Node, house: House) -> void:
 	var skies := house.sky_materials
 	t.check("the house has skies for windows and the yards", skies.size() > 2)
 	if skies.is_empty():
 		return
-	house.set_moon_date({"year": 1970, "month": 1, "day": 1})
-	var slim: float = skies[0].get_shader_parameter("moon_phase")
-	house.set_moon_date({"year": 1970, "month": 1, "day": 16})
+	# The real moon, from a known new moon (2000-01-06 18:14 UTC) and a 29.530588-day month: real new and full
+	# moons, one at the anchor and two 24 years on, come out thinnest and full. Waxing, the lit side is the
+	# right (moon_waning 0); after full moon it is mirrored to the left.
+	var moon := func(date: Dictionary) -> Vector2:
+		house.set_moon_date(date)
+		return Vector2(skies[0].get_shader_parameter("moon_phase"), skies[0].get_shader_parameter("moon_waning"))
+	var new_2000: Vector2 = moon.call({"year": 2000, "month": 1, "day": 6, "hour": 18, "minute": 14})
+	var full_2000: Vector2 = moon.call({"year": 2000, "month": 1, "day": 21, "hour": 4, "minute": 40})
+	var new_2024: Vector2 = moon.call({"year": 2024, "month": 1, "day": 11, "hour": 11, "minute": 57})
+	var full_2024: Vector2 = moon.call({"year": 2024, "month": 1, "day": 25, "hour": 17, "minute": 54})
+	t.check("real new moons are the thinnest crescent and real full moons full, 24 years apart too (%.2f, %.2f; %.2f, %.2f)" % [new_2000.x, full_2000.x, new_2024.x, full_2024.x],
+			new_2000.x < -0.5 and new_2024.x < -0.5 and full_2000.x > 1.0 and full_2024.x > 1.0)
+	var first_quarter: Vector2 = moon.call({"year": 2000, "month": 1, "day": 14, "hour": 13, "minute": 34})
+	var last_quarter: Vector2 = moon.call({"year": 2000, "month": 1, "day": 28, "hour": 7, "minute": 57})
+	t.check("a waxing moon is lit on the right, a waning one of the same size mirrored on the left (%s, %s)" % [first_quarter, last_quarter],
+			first_quarter.y == 0.0 and last_quarter.y == 1.0 and absf(first_quarter.x - last_quarter.x) < 0.05)
+	var code: String = house.sky_shader.code if house.sky_shader else ""
+	t.check("the sky mirrors the moon's lit side when it wanes", code.contains("point.x = moon_waning > 0.5 ? -point.x : point.x;"))
+	house.set_moon_date({"year": 2000, "month": 1, "day": 21, "hour": 4, "minute": 40})
 	house.set_time_of_day("night")
-	var match_all := slim < 0.0
+	var match_all := true
 	for sky in skies:
-		match_all = match_all and sky.get_shader_parameter("moon_phase") > 1.0 and is_equal_approx(sky.get_shader_parameter("hour"), 23.2)
+		match_all = match_all and sky.get_shader_parameter("moon_phase") > 1.0 and sky.get_shader_parameter("moon_waning") == 0.0 \
+				and is_equal_approx(sky.get_shader_parameter("hour"), 23.2)
 	t.check("the window cards and domes share the lunar phase and the hour", match_all)
 	house.set_moon_date(Time.get_date_dict_from_system())
 

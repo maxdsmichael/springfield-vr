@@ -23,6 +23,9 @@ var _flash := 0.0
 var _thunder_in := -1.0
 var _distance := 0.0
 var _dry := PackedVector3Array()
+var _sky_rooms := {}            # room name -> true for the yards and every room with a window: where a flash is seen
+var _lift := 0.0                # what the weather adds to the ambient light's energy now: cloud a little less, a flash more...
+var _cast := Color(0, 0, 0, 0)  # ...and to its colour: cooler under cloud
 
 
 func setup(app: Node) -> void:
@@ -37,6 +40,11 @@ func setup(app: Node) -> void:
 	runoff.setup(app, self)
 	_house.daylight_changed.connect(fall.sunlight)
 	_house.daylight_changed.connect(sound.sunlight)
+	# Listed once here, so a flash's frames look up names that exist rather than build "room ..." strings.
+	for yard: String in _house.layout.get("yards", {}):
+		_sky_rooms[yard] = true
+	for w: Dictionary in _house.view.windows:
+		_sky_rooms[w.room] = true
 	set_process(false)
 
 
@@ -70,10 +78,19 @@ func _rate() -> float:
 	return (30.0 if mode == "storm" else 8.0) * (0.70 + 0.60 * gust)
 
 
+# The weather's share of the ambient light, laid on whatever the rest of the app has set as an offset: the
+# change from the share it last laid is added, never a value written over the top, so anything else that
+# shifts the ambient light keeps its own share through clouds and flashes. Written only when it changes.
 func _set_light(flash: float) -> void:
 	var grey := _house.overcast
-	_env.ambient_light_color = Color.WHITE.lerp(Color(0.83, 0.91, 1.0), grey)
-	_env.ambient_light_energy = 0.8 - 0.12 * grey + 0.6 * flash
+	var lift := 0.6 * flash - 0.12 * grey
+	if lift != _lift:
+		_env.ambient_light_energy += lift - _lift
+		_lift = lift
+	var cast := (Color(0.83, 0.91, 1.0, 1.0) - Color.WHITE) * grey   # alpha 0: the colour's own alpha is left alone
+	if cast != _cast:
+		_env.ambient_light_color += cast - _cast
+		_cast = cast
 
 
 func exposed(p: Vector3) -> bool:
@@ -131,19 +148,15 @@ func _storm(dt: float) -> void:
 		_flash *= exp(-dt * 7.5)
 		if _flash < 0.006:
 			_flash = 0.0
-		# Lift the light where the sky can be seen. A windowless
-		# basement stays dark. No extra lights or shadow passes.
-		var outside := false
-		for yard: String in _house._yards:
-			if _house.view.drawn.has("room " + yard):
-				outside = true
+		# Lift the light only where the eye can see the sky: in a yard or a room with a window. The ambient
+		# light is the whole house's, so a flash seen from a windowless basement, or from the kitchen hallway
+		# looking into a windowed room, would light it too; those stay dark. No extra lights or shadow passes.
+		var sees_sky := false
+		for room: String in _house.view.eye_rooms():
+			if _sky_rooms.has(room):
+				sees_sky = true
 				break
-		if not outside:
-			for w: Dictionary in _house.view.windows:
-				if _house.view.drawn.has("room " + w.room):
-					outside = true
-					break
-		_set_light(_flash if outside else 0.0)
+		_set_light(_flash if sees_sky else 0.0)
 	if _thunder_in >= 0.0:
 		_thunder_in -= dt
 		if _thunder_in <= 0.0:
