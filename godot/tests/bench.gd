@@ -10,7 +10,9 @@
 # dropped when you crossed a threshold. The water steps run every tap and spill a bucket on the kitchen floor.
 #
 # Detail levels: write level names in the bench file (or pass `--bench-levels a,b` on a desktop), and the
-# tour runs once per level, the house tidied between (spilt water mopped up, the doors opened again). Each
+# tour runs once per level, the house tidied between as the menu's Tidy does (main.gd tidy: spilt water mopped
+# up, and the lights as the settings say), then every door opened again. Tidying lifts the record player's
+# needle, so a music `autostart` plays only in a plain tour; the TV's `autostart` keeps the set on. Each
 # step's line then starts with its level (`BENCH fov-low:view_tv-room ...`), each level's settings are
 # logged as the headset took them (`BENCH level ...`: the eye picture's size and the refresh rate really in
 # use), and each ends with its own `BENCH total`. `sweep` runs every level in LEVELS. An empty file runs the
@@ -78,7 +80,6 @@ var _then := Callable()    # what to do once _wait runs out
 var _hz := 72.0            # the refresh rate in use: a frame slower than 1.5 of these is a drop
 var _with_weather := false              # "weather" in the bench file, or --bench-weather
 var _weather_steps: Array[Dictionary] = []   # the weather pass, still to run once the tour and levels are done
-var _weather_was: Array = []            # the game's own weather and season, put back at the end
 
 
 func _ready() -> void:
@@ -89,7 +90,6 @@ func _ready() -> void:
 	_levels = _wanted(flag)   # first: it also reads whether the weather pass was asked for, which _plan needs
 	_plan()
 	_base = _settings_now()
-	_weather_was = [app.weather.mode, app.weather.season]
 	_then = _begin
 
 
@@ -229,7 +229,7 @@ func _begin() -> void:
 	var want := {}
 	if not _levels.is_empty():
 		_level = _levels.pop_front()
-		app.house.tidy()
+		app.tidy()   # as the menu's Tidy: house.tidy() alone would leave every light on with "Lights: All off" saved
 		want = _base.merged(LEVELS[_level], true)
 		_apply(want)
 	# Clear and summer for every tour and level: rain, snow or a storm left on in the settings would add their
@@ -255,7 +255,7 @@ func _begin_weather() -> void:
 	_steps = _weather_steps
 	_weather_steps = []
 	_level = "weather"
-	app.house.tidy()
+	app.tidy()
 	if "doorways" in app:
 		app.doorways.set_all(true, true)
 	_i = -1
@@ -316,7 +316,7 @@ func _next() -> void:
 		if not _weather_steps.is_empty():
 			_begin_weather()
 			return
-		app.weather.configure(_weather_was[0], _weather_was[1])   # the weather the game was left in
+		app.weather.configure(app.settings.value("weather"), app.settings.season())   # the saved weather, as main.gd sets it
 		_say("BENCH done")
 		set_process(false)
 		if "--bench" in OS.get_cmdline_user_args():
@@ -398,7 +398,7 @@ func _apply(want: Dictionary) -> void:
 		for rate: float in xr.get_available_display_refresh_rates():
 			if absf(rate - float(want.hz)) < 0.5:   # the headset's own numbers can be a hair off 72.0, 90.0
 				xr.display_refresh_rate = rate
-				Engine.physics_ticks_per_second = int(want.hz)
+				Engine.physics_ticks_per_second = roundi(want.hz)   # int() would make a reported 71.99 Hz tick at 71
 		if Engine.has_singleton("OpenXRFbCompositionLayerSettingsExtension"):
 			var layer: Object = Engine.get_singleton("OpenXRFbCompositionLayerSettingsExtension")
 			if layer.call("is_enabled"):
