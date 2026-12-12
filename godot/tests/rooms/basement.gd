@@ -8,14 +8,13 @@ extends RefCounted
 const ROOM := "basement"
 
 var heard: Array[String] = []   # the sounds played, by name, newest last
-var _listen: Callable
 
 
 func run(t: Node) -> void:
-	_listen = func(node: Node):
+	var listen := func(node: Node):
 		if node is AudioStreamPlayer3D and node.stream:
 			heard.append(node.stream.resource_path.get_file().get_basename())
-	t.get_tree().node_added.connect(_listen)
+	t.get_tree().node_added.connect(listen)
 	await _machine(t, "washer", "moving washer lid", "moving washer drum", "moving washer dial", "moving washer button")
 	await _machine(t, "dryer", "moving dryer door", "moving dryer drum", "moving dryer dial", "moving dryer button")
 	await _bulb(t)
@@ -24,8 +23,9 @@ func run(t: Node) -> void:
 	await _furnace_and_tape(t)
 	await _drawer(t)
 	await _carry(t)
+	await _scorchbug(t)
 	await _tidy(t)
-	t.get_tree().node_added.disconnect(_listen)
+	t.get_tree().node_added.disconnect(listen)
 
 
 func _played(sound: String, since: int) -> int:
@@ -319,7 +319,48 @@ func _carry(t: Node) -> void:
 		t.check("the hammer is metal, the box paper", hammer.kind == Matter.KINDS["metal"] and box.kind == Matter.KINDS["paper"])
 
 
-# "Tidy the room": lid and door shut, drums still, the drawer in, the hammer on its peg, the box back.
+func _scorchbug(t: Node) -> void:
+	var toy: Node = t._behaviour("scorchbug")
+	var item: Carried = t._holdable("Loose scorchbug", ROOM)
+	t.check("the scorpion is on the low shelf, cold and asleep", toy != null and item != null
+			and not toy.is_physics_processing() and toy.flame_points().is_empty())
+	if toy == null or item == null:
+		return
+	var grip := item.body.to_global(item.box.get_center())
+	await t._go(t.right, grip + Vector3.FORWARD * 0.55, 8)
+	await t._go(t.right, grip, 15)
+	await t._grip(t.right, true)
+	t.check("the toy comes off the shelf in a hand", item.holder == t.right)
+	await t._go(t.right, grip + Vector3.FORWARD * 0.9, 24)
+	await t._go(t.right, Vector3(4.5, -1.5, -1.4), 25)
+	t.triggering[t.right] = true
+	await t._frames(25)
+	var mouth: Vector3 = toy.prop.to_global(toy._mouth)
+	var along: Vector3 = toy.prop.global_basis.x
+	var reach := mouth + along * 1.8
+	t.check("a distant point in the plume can light the hearth, a point beside it cannot",
+			toy.plume.visible and Fire.any_flame_near(t.get_tree(), reach, 0.08, null, &"hearth_lighters")
+			and not Fire.any_flame_near(t.get_tree(), reach + Vector3.UP * 0.35, 0.08))
+	# A partial build may not include the dining room.
+	var candle: Node = t._behaviour("candlestick", "dining-room")
+	if candle != null:
+		candle.carried.body.global_position += reach - candle.wick_world()
+		await t._frames(5)
+		t.check("the flame lights a real wick across the room", candle.lit)
+	Fire.douse(t.get_tree(), reach, 0.15, 0.1)
+	await t._frames(3)
+	t.check("water cuts the plume until the trigger is released", not toy.plume.visible and toy.flame_points().is_empty())
+	t.triggering[t.right] = false
+	await t._frames(3)
+	t.triggering[t.right] = true
+	await t._frames(8)
+	t.check("a fresh pull brings it back", toy.plume.visible)
+	await t._grip(t.right, false)
+	t.triggering[t.right] = false
+	t.check("letting go stops the flame and sound", not toy.plume.visible and not toy._crackle.playing and toy.flame_points().is_empty())
+
+
+# "Tidy the room" returns the laundry, tools and boxes to their places.
 func _tidy(t: Node) -> void:
 	var hammer: Carried = t._holdable("Loose bench hammer", ROOM)
 	var box: Carried = t._holdable("Loose box big", ROOM)

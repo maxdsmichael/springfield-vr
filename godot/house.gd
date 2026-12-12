@@ -136,6 +136,9 @@ func _prewarm_shaders() -> void:
 	var toilet_script: GDScript = load("res://behaviours/toilet.gd")
 	if toilet_script != null:
 		codes.append(toilet_script.WHIRL_SHADER)
+	var scorchbug_script: GDScript = load("res://behaviours/scorchbug.gd")
+	if scorchbug_script != null:
+		codes.append(scorchbug_script.PLUME)
 	var shaders: Array[Shader] = []
 	for code: String in codes:
 		var sh := Shader.new()

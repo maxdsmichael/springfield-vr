@@ -72,7 +72,7 @@ The workbench faces north. A stool stands in front of it and scrap wood leans be
 
 ## Easter eggs
 
-None.
+**Scorchbug** is a cartoon flame thrower with a curled scorpion tail, a nod to Hank Scorpio. Look beside the box under the workbench. Grip the toy, then hold the trigger to make it breathe fire. The flame reaches candles, prepared coals and fireplace logs. Let go or splash it with water to stop it.
 
 ## Checks
 

@@ -710,6 +710,15 @@
     "coloured": true,
     "notes": "Domed round smoke alarm with radial vent slots, raised test push-button and red status LED, built by tools/blender/make_rumpus_models.py."
   },
+  "scorchbug": {
+    "file": "scorchbug.glb",
+    "title": "Scorchbug cartoon flame thrower",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_scorchbug.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Original fire-breathing toy with a curled scorpion tail. Built by tools/blender/make_scorchbug.py."
+  },
   "wall_register": {
     "file": "wall_register.glb",
     "title": "Wide rectangular louvered HVAC wall return register",
