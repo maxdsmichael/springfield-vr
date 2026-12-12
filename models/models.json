@@ -1,4 +1,73 @@
 {
+  "socket_strip": {
+    "file": "socket_strip.glb",
+    "title": "Socket rail with one missing socket",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_garage.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "crooked_rack": {
+    "file": "crooked_rack.glb",
+    "title": "Uneven little wooden shelf",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_garage.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "extension_lead": {
+    "file": "extension_lead.glb",
+    "title": "Coiled outdoor power lead",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_garage.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "pink_sedan": {
+    "file": "pink_sedan.glb",
+    "title": "Four-door saloon",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_sedan.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Inclined for the driveway, with a crumpled wing, bent aerial, chrome grille and inset headlights."
+  },
+  "yard_rack": {
+    "file": "yard_rack.glb",
+    "title": "Garden tool rack",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_garage.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Eight steel pegs and four separate long tools with solid heads."
+  },
+  "leaf_blower": {
+    "file": "leaf_blower.glb",
+    "title": "Electric leaf blower",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_garage.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Side intake, open grip and tapered tube."
+  },
+  "snow_thrower": {
+    "file": "snow_thrower.glb",
+    "title": "Walk-behind snow blower",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_garage.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Lug wheels, opposing spiral flights, discharge chute and bail handle."
+  },
+  "paint_tin": {
+    "file": "paint_tin.glb",
+    "title": "Bailed paint can",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_garage.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Steel rolled rims, colour band and a folded wire bail."
+  },
   "sofa": {
     "file": "sofa.glb",
     "title": "Three-cushion family sofa",
