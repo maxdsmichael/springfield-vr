@@ -87,6 +87,12 @@ func run(t: Node) -> void:
 	t.check("a bounded air stream scatters the pile without losing leaves",
 			hits > 0 and leaves.flying.size() <= Leaves.AIR_LIMIT and leaves.count_near(place, .37) < heap
 			and leaves.amount == total and _accounted(leaves))
+	var bounded := not leaves.flying.is_empty()
+	for tree in leaves._trees:
+		bounded = bounded and tree.reach.has_volume() and tree.batch.custom_aabb == tree.reach
+	for leaf in leaves.flying:
+		bounded = bounded and leaf.tree.reach.has_point(leaf.point)
+	t.check("each batch has fixed bounds, and they hold its flying leaves", bounded)
 	for i in 320:
 		if not leaves.is_processing():
 			break

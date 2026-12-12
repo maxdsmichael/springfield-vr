@@ -11,7 +11,20 @@ const STEP := 0.16
 const SEED := 1028
 
 
+class LeafTree:
+	var crown: AABB
+	var first: int
+	var room_key: String
+	var batch: MultiMesh
+	var palette: int
+	var capacity: int
+	var initial_count: int
+	var drifts := PackedVector3Array()
+	var reach: AABB   # the batch's fixed bounds (custom_aabb): everywhere its leaves have been, with room to spare
+
+
 class Leaf:
+	var tree: LeafTree
 	var batch: MultiMesh
 	var slot: int
 	var point: Vector3
@@ -26,17 +39,6 @@ class Leaf:
 	var initial_phase: float
 	var initial_layer: int
 	var initial_pose: Transform3D
-
-
-class LeafTree:
-	var crown: AABB
-	var first: int
-	var room_key: String
-	var batch: MultiMesh
-	var palette: int
-	var capacity: int
-	var initial_count: int
-	var drifts := PackedVector3Array()
 
 
 var ground := Ground.new()
@@ -98,6 +100,7 @@ func setup(app: Node, weather: Node, cover: Cover) -> void:
 			_trees.append(tree)
 			for i in tree.capacity:
 				var leaf := Leaf.new()
+				leaf.tree = tree
 				leaf.batch = tree.batch
 				leaf.slot = i
 				_leaves.append(leaf)
@@ -206,6 +209,14 @@ func _scatter_all() -> void:
 			tree.initial_count += 1
 			amount += 1
 		tree.batch.visible_instance_count = tree.initial_count
+		# Fixed bounds for the batch (custom_aabb): the crown and the first scatter, half a metre wider. Without
+		# them, every frame a leaf of this tree flies the renderer measures all its copies again and redoes
+		# its culling. _pose widens them if a leaf ever goes further.
+		var reach := tree.crown
+		for i in tree.initial_count:
+			reach = reach.expand(_leaves[first + i].point)
+		tree.reach = reach.grow(.5)
+		tree.batch.custom_aabb = tree.reach
 		first += tree.capacity
 	_initial_bins = _bins.duplicate(true)
 	for leaf in _leaves:
@@ -253,7 +264,18 @@ func _rest(leaf: Leaf, layer: int) -> void:
 	var pose := Transform3D(rotation.scaled(Vector3.ONE * leaf.size), p)
 	if _moved.is_empty():
 		leaf.initial_pose = pose
+	_pose(leaf, pose)
+
+
+# Moves one copy. A leaf that comes near the edge of its batch's fixed bounds widens them, a metre past
+# where it is, so the next frames of the same flight leave them alone; otherwise the renderer could cull
+# the whole batch while that leaf is in view. (Before the first scatter has set them, there are none.)
+func _pose(leaf: Leaf, pose: Transform3D) -> void:
 	leaf.batch.set_instance_transform(leaf.slot, pose)
+	var reach := leaf.tree.reach
+	if reach.has_volume() and not reach.grow(-.25).has_point(pose.origin):
+		leaf.tree.reach = reach.expand(pose.origin).grow(1.0)
+		leaf.batch.custom_aabb = leaf.tree.reach
 
 
 func _settle(leaf: Leaf, point: Vector3) -> void:
@@ -457,7 +479,7 @@ func _draw_flight(leaf: Leaf, flutter: float) -> void:
 	var tilt := Basis(Vector3.BACK, cos(leaf.phase * .68) * .82 * flutter)
 	var pose := Transform3D((spin * tilt).scaled(Vector3.ONE * leaf.size), leaf.point)
 	pose.origin.y += .006
-	leaf.batch.set_instance_transform(leaf.slot, pose)
+	_pose(leaf, pose)
 
 
 func _process(dt: float) -> void:
