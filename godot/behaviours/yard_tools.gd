@@ -1,0 +1,265 @@
+# The tools use the house's normal grips. Only a moving tool head or a running motor moves debris.
+extends Node3D
+
+const Trim := preload("res://lib/car_trim.gd")
+const COUNT := 32
+const PALETTE := ["#C45329", "#F79725", "#D98634", "#DAAB34", "#904730"]
+
+var prop: Node3D
+var app: Node
+var blower: Carried
+var thrower: Carried
+var auger: Node3D
+var tools: Array[Carried] = []
+var _last := {}
+var _motors := {}
+var _rev := {}
+var _buzz := 0.0
+var _snow := false
+var _opening := 0.0
+var _pile := MultiMesh.new()
+var _at := PackedVector3Array()
+var _speed := PackedVector3Array()
+var _turn := PackedFloat32Array()
+var _outdoor_leaves: Node
+
+
+func setup(the_prop: Node3D, main: Node) -> void:
+	prop = the_prop
+	app = main
+	if "weather" in app and app.weather and "leaves" in app.weather:
+		_outdoor_leaves = app.weather.leaves
+	var room: Node3D = get_meta("room")
+	# Room coordinates from the rail's mounting point. Debris stays in place when a tool travels.
+	global_position = prop.to_global(Vector3(-.075, -.35, 2.75))
+	for label in ["leaf rake", "garden rake", "yard broom", "shovel", "leaf blower", "snow blower"]:
+		var tool: Carried = room.find_child(label, true, false).get_meta("carried")
+		tool.taken.connect(_start.bind(tool))
+		tools.append(tool)
+	blower = tools[4]
+	thrower = tools[5]
+	auger = thrower.looks.find_child("snow auger", true, false)
+	for tool in [blower, thrower]:
+		var motor := AudioStreamPlayer3D.new()
+		motor.stream = Sounds.looping("hood_fan" if tool == blower else "drill_whir")
+		motor.max_distance = 14
+		tool.body.add_child(motor)
+		_motors[tool] = motor
+		_rev[tool] = 0.0
+	var tape := Trim.block(blower.looks, "masking tape", Vector3(-.334,.024,.091),
+			Vector3(.142,.029,.002), "#FDE3AE")
+	tape.rotation.z = -.035
+	Trim.letter(tape, "N. FLANDERS", Vector3(0,0,.0015), .013, Color("#444665"))
+	var drift := MultiMeshInstance3D.new()
+	drift.name = "under the shutter"
+	_pile.transform_format = MultiMesh.TRANSFORM_3D
+	_pile.use_colors = true
+	_pile.instance_count = COUNT
+	drift.multimesh = _pile
+	# The shutter belongs to both rooms, so snow on the driveway still shows from outside
+	# when the rest of the garage goes to sleep behind a closed door.
+	room.find_child("garage door opener", true, false).add_child(drift)
+	drift.global_transform = global_transform
+	var paper := StandardMaterial3D.new()
+	paper.vertex_color_use_as_albedo = true
+	paper.cull_mode = BaseMaterial3D.CULL_DISABLED
+	drift.material_override = paper
+	_at.resize(COUNT)
+	_speed.resize(COUNT)
+	_turn.resize(COUNT)
+	_pile.mesh = _leaves()
+	tidy()
+
+
+func _leaves() -> Mesh:
+	var shape := SurfaceTool.new()
+	shape.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# One shallow fold down the vein, pointed lobes and a stem.
+	for side in [-1, 1]:
+		var last := Vector3(0,0,-.078)
+		for p in [Vector2(.025,-.018), Vector2(.052,-.035), Vector2(.04,.006),
+				Vector2(.06,.02), Vector2(.003,.04), Vector2(.002,.075), Vector2(0,.075)]:
+			var tip := Vector3(p.x * side, 0, p.y)
+			shape.add_vertex(last)
+			shape.add_vertex(tip)
+			shape.add_vertex(Vector3(0,.014,0))
+			last = tip
+	shape.generate_normals()
+	return shape.commit()
+
+
+func set_snow(snow: bool, opening: float) -> void:
+	_opening = opening
+	if snow == _snow:
+		return
+	_snow = snow
+	if snow:
+		var clump := SphereMesh.new()
+		clump.radial_segments = 7
+		clump.rings = 3
+		clump.radius = .137
+		clump.height = .124
+		_pile.mesh = clump
+	else:
+		_pile.mesh = _leaves()
+	_scatter()
+
+
+func _scatter() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 742
+	for i in COUNT:
+		var x := rng.randf_range(3.42, 4.83)
+		var depth := rng.randf_range(.12, 1.13) * (.5 if i % 2 else 1.0)
+		_at[i] = Vector3(x, .007, (depth + .09) if _snow else -depth)
+		_at[i].y = _floor(_at[i].z)
+		_turn[i] = rng.randf_range(0, TAU)
+		_speed[i] = Vector3.ZERO
+		_pile.set_instance_color(i, Color("#E0F5FF") if _snow else Color(PALETTE[i%5]))
+		_draw_piece(i)
+
+
+func _floor(z: float) -> float:
+	return (.022 if _snow else .007) - maxf(0, z) * .085
+
+
+func _draw_piece(i: int) -> void:
+	var size := (.73 + .08 * (i % 7)) * clampf((2.3 - _at[i].z) * 2, 0.0, 1.0)
+	var roll := minf(1.3, _at[i].y - _floor(_at[i].z)) * sin(4 * _turn[i])
+	var turn := Basis(Vector3.UP, _turn[i]) * Basis(Vector3.RIGHT, roll)
+	_pile.set_instance_transform(i, Transform3D(turn.scaled(Vector3.ONE * size), _at[i]))
+
+
+func _start(_hand: XRController3D, tool: Carried) -> void:
+	_last.erase(tool)
+	set_physics_process(true)
+
+
+func _physics_process(dt: float) -> void:
+	var awake := false
+	_buzz -= dt
+	for tool in tools:
+		if tool in _motors:
+			_motor(tool, dt)
+			if _rev[tool] > 0:
+				awake = true
+		if not tool.holder:
+			continue
+		awake = true
+		if tool not in _motors:
+			var tip := to_local(tool.body.to_global(Vector3(0,tool.box.end.y - .04,0)))
+			var from: Vector3 = _last.get(tool, tip)
+			_last[tool] = tip
+			if tip.distance_to(from) < .24 and minf(from.y,tip.y) < .34:
+				_sweep(tool, from, tip, dt)
+	if _buzz <= 0:
+		_buzz = .09
+	for i in COUNT:
+		if _speed[i] != Vector3.ZERO:
+			_advance(i, dt)
+			awake = true
+	set_physics_process(awake)
+
+
+func _motor(tool: Carried, dt: float) -> void:
+	var thrust: float = app.grabber.trigger_analog(tool.holder) if tool.holder else 0.0
+	var rpm := move_toward(float(_rev[tool]), thrust, dt * 3.6)
+	_rev[tool] = rpm
+	var sound: AudioStreamPlayer3D = _motors[tool]
+	if rpm <= .01:
+		sound.stop()
+		return
+	sound.pitch_scale = (.8 + rpm * .9) if tool == blower else (.38 + rpm * .35)
+	sound.volume_db = -8.0 + linear_to_db(rpm)
+	if not sound.playing and sound.stream:
+		sound.play()
+	if tool == thrower:
+		auger.rotate_x(-dt * 17 * rpm)
+	if not tool.holder:
+		return
+	if _buzz <= 0:
+		Haptics.pulse(tool.holder, rpm * .26, .08, 86 + rpm * 64)
+	if tool == blower:
+		_blow(dt, rpm)
+	else:
+		_throw(rpm)
+
+
+func _blow(dt: float, rpm := 1.0) -> void:
+	var power := dt * rpm
+	var start := blower.body.to_global(Vector3(.454,.132,0))
+	var axis := blower.body.global_basis.x.normalized()
+	var ray := PhysicsRayQueryParameters3D.create(start, start + axis * 2.7,
+			Layers.HAND_WORLD | Layers.HINGED | Layers.WORLD)
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	var distance := 2.7
+	if hit:
+		distance = start.distance_to(hit.position)
+		if hit.collider.has_meta(&"car_wash"):
+			hit.collider.get_meta(&"car_wash").dry(hit.collider, power)
+	if _outdoor_leaves:
+		_outdoor_leaves.blow(start, axis, distance, rpm, dt)
+	for i in COUNT:
+		var delta := to_global(_at[i]) - start
+		var along := delta.dot(axis)
+		if along < 0 or along > distance + .08 or (delta-axis*along).length() > .13+along*.18:
+			continue
+		var push := Vector3(axis.x, .28, axis.z)
+		_speed[i] = (_speed[i] + push * power * (9 if _snow else 26)).limit_length(4)
+
+
+func _throw(rpm: float) -> void:
+	for i in COUNT:
+		var p := thrower.body.to_local(to_global(_at[i]))
+		if absf(p.x) < .294 and p.z > .28 and p.z < .6 and p.y > -.06 and p.y < .3:
+			_at[i] = to_local(thrower.body.to_global(Vector3(-.182,.67,.26)))
+			_speed[i] = thrower.body.global_basis * Vector3(-2.35, 2.1, .7 + .13*(i%6)) * rpm
+
+
+func _sweep(tool: Carried, from: Vector3, tip: Vector3, dt: float) -> void:
+	var velocity := ((tip - from) / dt).limit_length(3.6)
+	if velocity.length_squared() < .006:
+		return
+	var reach := .23 if tool == tools[0] else .185
+	if _outdoor_leaves:
+		_outdoor_leaves.sweep(to_global(from), to_global(tip), reach)
+	for i in COUNT:
+		var nearest := Geometry3D.get_closest_point_to_segment(_at[i], from, tip)
+		if _at[i].distance_to(nearest) < reach:
+			_speed[i] = velocity * 1.24
+			_speed[i].y = maxf(.28, _speed[i].y)
+			if _buzz <= 0:
+				Haptics.pulse(tool.holder, .15, .045)
+				_buzz = .09
+
+
+func _advance(i: int, dt: float) -> void:
+	var p := _at[i] + _speed[i] * dt
+	var v := _speed[i] - Vector3.UP * dt * (9.8 if _snow else 6.0)
+	# A shut door catches a pile on either side of the sill.
+	if _opening * 2.13 < p.y + .06 and absf(p.z) < .1:
+		p.z = -.1 if _at[i].z < 0 else .1
+		v.z = 0
+	if p.y <= _floor(p.z):
+		p.y = _floor(p.z)
+		v.y = 0
+		v = v.move_toward(Vector3.ZERO, dt * 6.2)
+	p.x = clampf(p.x, 3.18, 5.16)
+	p.z = maxf(-4.88,p.z)
+	if p.z >= 2.3:
+		p = Vector3(p.x, -1, 2.31)
+		v = Vector3.ZERO
+	_turn[i] += dt * (3 + i%7)
+	_speed[i] = v
+	_at[i] = p
+	_draw_piece(i)
+
+
+func tidy() -> void:
+	_last.clear()
+	for tool in _motors:
+		_motors[tool].stop()
+		_rev[tool] = 0.0
+	auger.rotation = Vector3.ZERO
+	_scatter()
+	set_physics_process(false)

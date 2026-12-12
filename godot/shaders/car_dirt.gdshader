@@ -17,6 +17,7 @@ uniform float columns;
 uniform float gleam = 0.0;
 varying vec3 car_point;
 varying vec3 car_normal;
+#include "res://shaders/car_finish.gdshaderinc"
 
 void vertex() {
 	car_point = (rest_pose * vec4(VERTEX, 1.0)).xyz;
@@ -34,8 +35,10 @@ void fragment() {
 	vec2 slice_a = texture(dirt, mask_pixel(p, y) * pixel_size).rg;
 	vec2 slice_b = texture(dirt, mask_pixel(p, min(y + 1.0, cells.y - 1.0)) * pixel_size).rg;
 	vec2 state = mix(slice_a, slice_b, fract(p.y));
-	float residual = state.r;
-	float wet = state.g;
+	int zone = section_of(car_point);
+	float residual = (finished & (1 << zone)) != 0 ? 0.0 : state.r;
+	vec2 sky = weather * exposure(car_point);
+	float wet = max(sky.x, state.g * wetness);
 
 	vec3 n = abs(normalize(car_normal));
 	vec2 panel = car_point.zy;
@@ -52,12 +55,31 @@ void fragment() {
 		+ marks.g * (0.22 + low * 0.18) + marks.b * n.x * 0.20, 0.0, 0.96);
 
 	vec4 paint = texture(base_picture, UV) * base_color;
+	// The game gave both cars pink paint. Replace only the wagon's body swatches,
+	// leaving the chrome, lights, windows, rack and tires in their original colours.
+	if (!outside && UV.x > 0.219 && UV.x < 0.25 && (UV.y > 0.90 || (UV.y > 0.40 && UV.y < 0.44))) {
+		paint.rgb = UV.y < 0.42 ? vec3(0.88,0.213,0.036) : vec3(1.0,0.314,0.046);
+	}
+	// Pressed wheel covers on the wagon. Drawing on the original wheel keeps every detail
+	// under the same grime and wet sheen, with no extra meshes or collision surfaces.
+	if (!outside && bodywork && abs(car_point.x) > 0.867 && car_point.y < 0.5) {
+		vec2 hub = vec2((car_point.z - (car_point.z < 0.0 ? -1.475 : 1.313)) * 0.88, car_point.y - 0.3025);
+		float d = length(hub);
+		if (d < 0.172) {
+			paint.rgb = mix(vec3(0.26,0.26,0.31), vec3(0.74,0.80,0.87), smoothstep(-0.03,0.02,hub.y - hub.x * 0.42));
+			if (d > 0.157 || abs(d - 0.081) < 0.004) { paint.rgb = vec3(0.09,0.073,0.10); }
+			if (d < 0.06) { paint.rgb = vec3(0.52,0.54,0.61); }
+			if (d > 0.099 && d < 0.13 && cos(atan(hub.y,hub.x)*8.0) > 0.44) {
+				paint.rgb = vec3(0.064,0.05,0.072);
+			}
+		}
+	}
 	if (paint.a < 0.5) {
 		discard;
 	}
 
 	// Crisp PowerWash stripping threshold so partial brush edges read as sharp clean vs. caked mud:
-	float caked = smoothstep(0.04, 0.62, residual) * mud_density;
+	float caked = smoothstep(0.04, 0.62, residual) * mud_density * (outside ? 0.48 : 0.66);
 	vec3 dry_soil = mix(vec3(0.14, 0.095, 0.062), vec3(0.46, 0.34, 0.20), clamp(marks.r * 0.75 + fine.r * 0.35, 0.0, 1.0));
 	vec3 wet_soil = dry_soil * 0.64;
 	vec3 soil = mix(dry_soil, wet_soil, wet * 0.75);
@@ -70,7 +92,9 @@ void fragment() {
 	float frontier = smoothstep(0.03, 0.16, residual) * (1.0 - smoothstep(0.26, 0.58, residual));
 	float suds_speck = step(0.36, fine.b * 0.6 + marks.g * 0.5);
 	float suds = wet * frontier * (0.45 + 0.55 * suds_speck);
-	surface_col = mix(surface_col, vec3(0.95, 0.98, 1.0), clamp(suds * 0.72 + gleam * 0.55, 0.0, 0.85));
+	float snow = sky.y * smoothstep(0.3, 0.74, car_normal.y + 0.38 * (marks.r - 0.5)) * residual;
+	surface_col = mix(surface_col, vec3(0.83, 0.91, 1.0), snow);
+	surface_col = mix(surface_col, vec3(0.95, 0.98, 1.0), clamp(suds * 0.72 + polish(car_point, zone, gleam), 0.0, 0.91));
 
 	ALBEDO = surface_col * tint;
 	ROUGHNESS = mix(1.0, 0.35, wet * (1.0 - caked));

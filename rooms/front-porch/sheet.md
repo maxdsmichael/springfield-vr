@@ -6,6 +6,7 @@
 
 - The show, seasons 3 to 8, the opening title sequence and establishing shots of 742 Evergreen Terrace: salmon house front, white window frames, covered front porch gable awning on white pillars, exterior brick chimney rising up the west wall, curbside rural mailbox with red signal flag, foundation flowerbeds, shade tree, stone birdbath, sloped concrete driveway to the garage, and Ned Flanders' olive-green house (744 Evergreen Terrace) next door to the west.
 - Josh Weinstein's staff floor plan and TheRealJims' *Simpsons Mysteries — 742 Evergreen Terrace* architectural breakdown.
+- [Homer's pink sedan](https://simpsons.fandom.com/wiki/Pink_Sedan) parks nose uphill on the west half of the drive. The dent is part of the left fender. The bent aerial, [rear plate](https://simpsonswiki.com/wiki/License_plates_in_The_Simpsons) and column shift distinguish it from the wagon. The model and hinge axes follow the slope. The [garage sheet](../garage/sheet.md) covers the wash, radio and winter effects shared by both cars.
 
 ## Size and shell
 

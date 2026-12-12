@@ -420,6 +420,10 @@ Check these in the headset after changing anything about grabbing. They describe
 - Take a jacket off its peg by the front door: it comes away in the hand and drops to the floor. "Tidy the room" hangs it back.
 
 **Garage**
+- Open either car's left front door and grab the seat. Press the horn or the light switch. WASH sprays the windshield and runs the wipers twice.
+- Turn the left radio knob for power and volume. Twist the right knob to move the needle. Press a station key to tune in directly. A weak signal hisses. The [garage sheet](../rooms/garage/sheet.md) explains how to load your own music.
+- Turn on the hose tap and sweep the jet along the paint and glass. Follow the muddy edges. Each clean section sparkles and plays a note. The lamps blink twice when the car is clean. Open the shutter to reach the back of the wagon and the sedan outside.
+- Grip a blower and use the trigger for speed. The handheld one also dries the cars. The red machine throws debris out of its chute. Sweep with the head of the broom, either rake or the shovel. Lift the big door to clear the threshold.
 - Press the red button by the house door: the opener hums and the big door goes up its tracks, bending round onto the ceiling, and stops flat overhead with a clunk. Press again: it comes down and stops with a thud. Pressed while it moves, it stops; the next press sends it back. Throw something at the button: it presses it. "Tidy the room" shuts the door.
 - The tools come off the pegboard and the bench's backboard in the hand; "Tidy the room" hangs them back.
 

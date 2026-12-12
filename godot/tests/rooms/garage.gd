@@ -22,7 +22,161 @@ func run(t: Node) -> void:
 	await _drill_hose_car_and_vent(t)
 	await _vice_hose_and_drill_fit(t)
 	await _car_wash_drain_and_glass(t)
+	await _yard_work(t)
+	await _drivers(t)
 	await _bulb(t)
+
+
+func _yard_work(t: Node) -> void:
+	var yard: Node = t._behaviour("yard_tools (garden tool rack)")
+	t.check("the yard rack has four hand tools and both blowers", yard and yard.tools.size() == 6)
+	if not yard:
+		return
+	t.app.house.tidy()
+	t.app.player.spawn(at(4,4.65,0), 0)
+	await t._frames(4)
+	var real_trigger: Callable = t.app.grabber.trigger
+	var pulled := {}
+	t.app.grabber.trigger = func(hand): return pulled.get(hand, false)
+	for tool: Carried in [yard.blower, yard.thrower]:
+		var grip := Vector3(-.31,.38,0) if tool == yard.blower else Vector3(0,.93,-.46)
+		var where := tool.body.to_global(grip)
+		await t._go(t.left, where)
+		await t._grip(t.left, true)
+		t.check("the handle takes " + tool.body.name, tool.holder == t.left)
+		pulled[t.left] = true
+		await t._frames(12)
+		t.check(tool.body.name + " spins up at the trigger", yard._rev[tool] > .2 and yard._motors[tool].playing)
+		if tool == yard.thrower:
+			t.check("the auger turns inside the intake", absf(yard.auger.rotation.x) > .02)
+		pulled[t.left] = false
+		await t._grip(t.left, false)
+		await t._frames(32)
+		t.check(tool.body.name + " winds down on release", yard._rev[tool] == 0 and not yard._motors[tool].playing)
+		t.app.house.tidy()
+	t.app.grabber.trigger = real_trigger
+	var p: Vector3 = yard._at[0]
+	var start: Transform3D = yard.blower.body.global_transform
+	yard.blower.body.global_transform = Transform3D(Basis(Vector3.UP,-PI/2), yard.to_global(p-Vector3(0,.075,1.1)))
+	yard._blow(.12)
+	t.check("air from the actual nozzle moves a leaf", yard._speed[0].z > 1)
+	yard.blower.body.global_transform = start
+	yard._at[0] = Vector3(4,.01,-.105)
+	yard._speed[0] = Vector3(0,0,2)
+	yard.set_snow(false, 0.0)
+	yard._advance(0, .02)
+	t.check("a shut door catches the leaves", yard._at[0].z < 0 and yard._speed[0].z == 0)
+	yard.set_snow(true, 1.0)
+	t.check("snow collects on the driveway side", yard._at[0].z > 0)
+	yard._at[0] = yard.to_local(yard.thrower.body.to_global(Vector3(0,.04,.45)))
+	yard._throw(1.0)
+	t.check("the auger throws snow out of the high chute", yard._at[0].y > .6 and yard._speed[0].x < -2)
+	yard.set_snow(false, 0.0)
+	t.app.house.tidy()
+
+
+func _drivers(t: Node) -> void:
+	var cars := [t._behaviour("marges_car (marges car)")]
+	if t.app.house.has_node("front-porch"):
+		cars.append(t._behaviour("homers_car (homers car)"))
+	for car: Node in cars:
+		t.check("each car has four doors, two wipers and a radio", car and car.doors.size()==4 and car._blades.size()==2 and car.radio.keys.size()==3)
+		if not car:
+			continue
+		var title: String = car.prop.name
+		# Stand clear of the swing. Each door stops at the player's body.
+		t.app.player.spawn(car.frame.to_global(Vector3(-1.5,0,1.65)),0)
+		await t._frames(6)
+		if car.sedan:
+			for door: Door in car.doors:
+				var handle: Vector3 = door.knobs[0].global_position
+				await t._go(t.left, handle)
+				await t._grip(t.left, true)
+				await t._swing(t.left, door, handle, 47)
+				t.check("the sedan opens by its %s (%.1f degrees)" % [door.part.name, rad_to_deg(door.angle())],
+						door.holder == t.left and door.angle() > deg_to_rad(33))
+				await t._grip(t.left, false)
+				door.tidy()
+			await t._press(car.horn_button)
+			await t._press(car.headlight_button)
+			t.check("the sedan's horn and lights work", car.honks > 0 and car.headlights_on)
+		var driver: Door
+		for door: Door in car.doors:
+			if door.part.name == &"moving car door front left":
+				driver = door
+		t.check(title + " blocks sitting through a closed door", not car.driver_seat.allowed.call(t.left))
+		driver.set_angle(driver.high)
+		await t._go(t.left, car.driver_seat.part.global_position)
+		await t._grip(t.left, true)
+		await t._grip(t.left, false)
+		await t._frames(55)
+		t.check(title + " seats the driver behind the wheel", t.app.player.seat_eye.is_equal_approx(car.frame.to_global(car.DRIVER_EYE_LOCAL)))
+		driver.tidy()
+		var radio: Node = car.radio
+		for i in 3:
+			# The normal test library has only the telephone's tone. A local media run uses real stations.
+			var files: PackedStringArray = radio._playlist(i)
+			if files.is_empty():
+				radio._lists[i] = PackedStringArray([ProjectSettings.globalize_path("res://tests/media/clips/tv-room/phone/1.ogg")])
+			await t._press(radio.keys[i])
+			t.check(title + " tunes " + radio.CALLS[i], radio.station == i and is_equal_approx(radio.frequency,radio.MHZ[i]) and radio.programme.playing and not radio.hiss.playing)
+		var knob: Knob = radio.tuning
+		var before: float = radio.needle.position.x
+		await t._go(t.right,knob.part.global_position)
+		await t._grip(t.right,true)
+		t.right.global_basis = Basis(car.frame.global_basis.z, .4)
+		await t._frames(4)
+		t.check(title + " wrist tuning moves the needle into static", knob.holder == t.right and radio.needle.position.x < before and radio.station == -1 and radio.hiss.playing)
+		var between: float = radio.frequency
+		radio.set_storm(true)
+		t.check(title + " carries distant jazz through the static during a storm",
+				radio.station == 0 and radio.hiss.playing and radio.programme.playing and radio.frequency == between)
+		radio.set_storm(false)
+		t.check(title + " returns to static as the storm passes", radio.station == -1 and not radio.programme.playing)
+		await t._grip(t.right,false)
+		t.right.global_basis = Basis.IDENTITY
+		var home: Transform3D = car._blades[0].transform
+		await t._press(car.washer_button)
+		await t._frames(12)
+		t.check(title + " sprays and sweeps the windscreen", car.wash._wash_water > 0 and not home.is_equal_approx(car._blades[0].transform))
+		car._process(2.5)
+		t.check(title + " parks the wipers", home.is_equal_approx(car._blades[0].transform) and car.wash._swept > .1)
+		car.wash.weather("storm",1.0)
+		t.check(title + " beads up in the rain", car.wash._weather == Vector2.RIGHT)
+		car.wash.weather("snow",0.0)
+		t.check(title + " is sheltered under cover", car.wash._weather == Vector2.ZERO)
+		await t.app.player.stand()
+		await t._frames(4)
+		_wash_outside(t,car)
+		car.tidy()
+		t.check(title + " resets to dusty and quiet", is_zero_approx(car.wash.clean_progress()) and radio.station == -1 and not radio.hiss.playing and not radio.programme.playing)
+	t.app.house.tidy()
+	t.app.player.spawn(at(4.1,3.1,0), 0)
+	await t._frames(4)
+
+
+# Cover the parked car from outside with the same physics rays and fan the nozzle uses.
+# No spray from underneath or through a closed door should be needed to finish.
+func _wash_outside(t: Node, car: Node) -> void:
+	var wash: Node = car.wash
+	var state: PhysicsDirectSpaceState3D = car.get_world_3d().direct_space_state
+	for axis: Vector3 in [Vector3.UP,Vector3.LEFT,Vector3.RIGHT,Vector3.BACK,Vector3.FORWARD]:
+		var across := Vector3.RIGHT if axis.x == 0 else Vector3.BACK
+		var up := Vector3.BACK if axis.y != 0 else Vector3.UP
+		var edge := 15 if axis.x != 0 else 6
+		for i in range(-edge, edge + 1):
+			for j in range(-15 if axis.y != 0 else 1, 16 if axis.y != 0 else 9):
+				var target := across * i * .16 + up * j * .16
+				var start := target + axis * (1.52 if axis.y else (1.17 if axis.x else 2.54))
+				var ray := PhysicsRayQueryParameters3D.create(car.frame.to_global(start),car.frame.to_global(target),Layers.HAND_WORLD|Layers.HINGED)
+				var hit := state.intersect_ray(ray)
+				if hit and hit.collider.has_meta(&"car_wash") and hit.collider.get_meta(&"car_wash") == wash:
+					wash.spray(hit.collider, hit.position, hit.normal, 1.85, .08)
+	var parts := []
+	for coat in wash._coats.values():
+		parts.append([coat.scores,coat.totals])
+	t.check("%s can finish all nine sections from outside (%d, %s)" % [car.prop.name, wash.panels_completed, parts],
+			wash.total_panels == 9 and wash.panels_completed == 9 and wash.all_clean and is_equal_approx(wash.clean_progress(),1.0))
 
 
 func _car_doors(t: Node) -> void:
@@ -801,7 +955,8 @@ func _bulb(t: Node) -> void:
 		return
 	t.check("the bulb starts lit, and it is the room's light", lamp.on and lamp.lights_room)
 	t.check("the chain hangs within reach (%.2f m up)" % chain.part.global_position.y, chain.part.global_position.y < 2.0)
-	var wall := t.app.house.get_node(ROOM).find_child("wall north", true, false) as MeshInstance3D
+	# The room builder batches like-coloured walls under one of their names.
+	var wall := t.app.house.get_node(ROOM).find_child("wall *", false, false) as MeshInstance3D
 	var paint := wall.get_surface_override_material(0) as BaseMaterial3D
 	var floor_mi := t.app.house.get_node(ROOM).find_child("floor", false, false) as MeshInstance3D
 	var floor_sm := floor_mi.get_surface_override_material(0) as ShaderMaterial if floor_mi != null else null

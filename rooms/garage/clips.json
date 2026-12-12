@@ -1,0 +1,105 @@
+{
+  "about": "Car radio presets in the garage. Each station plays the numbered cues in order. The sound stays with the owner.",
+  "kbbl": [
+    {
+      "episode": "S05E01",
+      "seconds": 22.85,
+      "fingerprint": "oLaYxKCmuNWgprjToJ74kqONObKijDuyoogZsqaMGbOWlQmyhvMIsofSSPKVQkjyrBLL8uwyzvckLl70NCt+9AU5b/QHOWb0Byjm9Ado5XwXbGR8FmRwfQZA0loCEMJaEjDDWnIgRFpiIExaYiFITmISyU5iBopNQgKKTEJiikhBYphJQeP4SdPwKUvCVCpJwkgqSMJIakjSSapI4surSOaqqEjnqqhYZK6oWQ==",
+      "note": "The Be Sharps sing Baby on Board."
+    },
+    {
+      "episode": "S04E09",
+      "seconds": 8.65,
+      "fingerprint": "1l94vvZleL5mEGy+JhBv/iYQa/43EGr2FRAq9gQ8KVbEKC1WlChuV7QZ7hGESqpRhMq+UYSGv1OEgrxSxKLoUhSiaFMkomhxJaIocCauKPA2uivwIrsq4CKNKuAixCvgMlAp4BIQKeATEWvgMRNq4CAC6vEwAu/xEAbr8RQ9qfEULahxRCjsc4Uo7XOHCK5zlg2uUpZPv1K2Qt1StkJcU5ZyHFOW8jxR9/M9UQ==",
+      "note": "Local commercial break. The Mr. Plow jingle."
+    },
+    {
+      "episode": "S04E12",
+      "seconds": 45.1,
+      "fingerprint": "DL362wy9+toMifraHIp72myKXN5s7kzffWIN3M4yDpzOAg+cpgJcnKZA3JSmwPy0poS8t4e8nraFrI62ha/OtoW+yLKmjkuyps0KsqZ0G5KuICiSrjApkv4wapDeMOqQzhCukA4xrZAvZ6yQLPqslCyKqJQMiqiUDKpolUyqKJXMhiuf3MIqnpdSKp7WYiqednNq3iZQqNomQKjaJ2Co2gVgqNoMZOrbTHxq2Q==",
+      "note": "The town hall monorail number."
+    },
+    {
+      "episode": "S03E17",
+      "seconds": 63.95,
+      "fingerprint": "Jqf6xEbn+sfGz3nGRk8pxhYPLYY2D26GJh7uhiImv4diIryF8mO8hOKxvICjgLyAo4D8gKGAfICAgD+AgIE+gNS+LoHkqi6DZOovkhx6LZINWi2SH1oskh4fbJIaEeySGnCvkjpgrpMq4K+XbtC8l+/QvJVtzPycPMg8nDTIPZwU2T7cBOU2/AThFvxU4Rb81OMC/ISzA3+Er0B+jO9AfpzrAH68+wBqrH8Dag==",
+      "note": "Talkin' Softball over the credits."
+    },
+    {
+      "episode": "S03E13",
+      "seconds": 33.2,
+      "fingerprint": "aTEeaOkhDWjoIURouDHFaJg1hWiYOYVoiDmFaMg5hSjIK8YoSDpGLAgK1iwZDrclOkanZzrSpWYqsqRmHqKsZg6jf25Okztu7oMYbu6BGG7vgRhu6fFJbujhym3obcps3GnKbMz5SWzE+AlsRegKLEfoDixGrE4oFrCOKAaAjikCwJ5uQsA/fkLEL35iTC564kk+auJa3WrnPoxq1zaNaodjj/qFYY/6/eHN+g==",
+      "note": "The benefit single for Timmy in the well."
+    },
+    {
+      "episode": "S05E13",
+      "seconds": 56.8,
+      "fingerprint": "gIb3tKG+5bTiu2S/YrhkviK4ZK4G6GGuFuRmriZhdu8eATfsDgM27AoRNuwqLT7sLjhc7C443Ow+aJztTume7U7lnv9OUZz7SgHc+04EXd1mFH7c5Sz+3OAsnpzwPZ2cgHadnID2VJyAkhSfgIIWnsCCVp5DgJaWYqCUluJk0JbiLDCWog4llaYKJpSmCuaUrg6glO4esJVObbCXD+zwng2sVJ4MrtWPBK7Vjw==",
+      "note": "Who Needs the Kwik-E-Mart?"
+    },
+    {
+      "episode": "S06E12",
+      "seconds": 49.75,
+      "fingerprint": "P3ajMipOoDMqTuAxOu5gMBqmIDA6oyAwKrAkMWuAZDOrgOwyr4SdMq+cz3b2mM9SRojOUgbZTlYC615XEi9+VxIPL80SFyvMAhV6zBIFesxyBfvMUiWbjEIlm4wDx4uMEYeIjCCHiIwgr5iNJK3YjSSd+I1kjXufZIV6n+CVep/h1Tuf410Zn+IdC53iOwqd4isKneIrCp1SH0qdAheKjQMxio8ANYuPIFWYjw==",
+      "note": "The Stonecutters sing We Do."
+    },
+    {
+      "episode": "S03E10",
+      "seconds": 46.8,
+      "fingerprint": "PhFHNh5DxiUOws4kToKKJMWCiySfgoggrrHIIa6gCDOqtAgyutgLNro4CjaqOQo+qhvKPqoajT7rGow6yRa8OggyrDgIImY4CDImGBwSJhgkAiUYICJ0GCAi0BggJoA4Ef6AOEGagDrDu8EagrnHOpKYRTqymEwqprgIKqaoCCrmqEsqZ7jKaiecynomXBp6Fhw6ehYcOnomBDp6JgU7eiYGuXl2Brt4xh6+eA==",
+      "note": "The Flaming Moe's theme."
+    }
+  ],
+  "kudd": [
+    {
+      "episode": "S03E20",
+      "seconds": 55.1,
+      "fingerprint": "tI7ahqSOWoalzhuCZ84ZgiPJW4MjWPqBE2j6gQMseYECJCiAEhA4gDNBG4AjwtqAUcaKgMCumoHAupiBkIr4h7CKOIeQmjiHhFobg4U/GoG2ZRqBpuQLgeb0SIUmnMyXBoyMlge8jpYEpZ6WFKX9hjCBKIYwwSiGEAE4hVADGsTwAQrEoyFKxKI1i8SiH5jE0gu5xMIaesTCKj7EQmorwUZvKMLWRWxCpgCsQg==",
+      "note": "Lurleen sings at the Beer 'N' Brawl."
+    },
+    {
+      "episode": "S03E20",
+      "seconds": 26.85,
+      "fingerprint": "KychY+luYiKpfrJmmFaQZohigGaJY8BuivFAfmqE8n0qiKJ0Orii5AqppuQKqeXkDrXt9B6x7vcskO7+LEBt/iwALP44ITz/KCc//SgqHn0oCtZ/GAqWfskKll7LD5xeyhG4DsoBeA7aATgOfjM6DXYnegxybfoMEnX7DAJx+QxC8fkMUrF4DOKReAzyhX4EgrnuR5OJrkaxi6VGsIulRrC7pUagp/TCsKN0wg==",
+      "note": "Lurleen's country set on TV."
+    },
+    {
+      "episode": "S03E20",
+      "seconds": 35.6,
+      "fingerprint": "4tsARCKZQEQiqcBFMq2BRxKtgkYGp4JOFqeDzua/hM6lv4TerIvMn7yLGJ+8iRmf7IkKnyj5Ct8oOErfGBhK3zgoW98oLXrdKD1qXSgP6l0IHuh9SC7odQj+eDUYt1g1/KUYNLysCTC8rAkwlN0JMIRJDzCUCQcgtBkDILQ5AiW0GcIn9BuCJjQegiYFLpEmDy6wNg8uoDYe72A2PrtwNjqdETY6nQE2O7VBNw==",
+      "note": "Lurleen at the recording session."
+    },
+    {
+      "episode": "S03E20",
+      "seconds": 32.85,
+      "fingerprint": "tLJHNKyiQj3cokI/DOMCPwxhAl88YAFZLDQRWDg8UlgYHdJYCF2SWAhOgNgIXoTYCHaFyQtOl8taTtXL+g/0y6oN9MqqPfVKqiR2yooQFsqJABbKmOAFyvygwNpsoED6LKBA+iyhQO88o9DsDKKR7F6yke3qtsHnqr4B5qqKA+aqygbiqkoCYiopAmI6KDJmCzjgZgk0oC4JIKYuCyCmLgtgpioOcKYrDsTmKQ==",
+      "note": "Lurleen's sign-off."
+    },
+    {
+      "episode": "S04E17",
+      "seconds": 22.85,
+      "fingerprint": "7AKECmwjhAosIMQKJDBMCiwwSgo44MoLCKGKSAmPmkhKirtI2oqrWOqaqVjqiShY6ogoeJqIKPuKgCn+jZAq/oyQKv6k8Dr+pGA6vqBiGr+gLtu80Bq6vFEKv7gyBr27MiK8viIi6J4mMSieJgAoni4AKJhpHCqYyAiqmIhIqtiI67vYiKq42PiquFlZvvhaCoDpWgqA79oqgCzaLqAs+i7gPfpFZDrehCA63g==",
+      "note": "Lisa's acoustic union song."
+    }
+  ],
+  "kjazz": [
+    {
+      "episode": "S06E22",
+      "seconds": 45.1,
+      "fingerprint": "D5TKqw6QG6sugBiqasAYqmrAG67qVxqv/i5a5c46muTOOpvk3j+Y5N8k2OT9IFjk/ABb9PwAWvXMA8rljAKKZYzGiGWPnohljr6IbaquSHyqpgh82uIJfEpiC3gKIgooGyIKKSgxWykoNJkpOBSZKwkEmytJVIk6yfSIOsmsiDrbnM0625zfevu9Xnr7v1Z625NXetuDVHrrgVR769HVe+thxmnqIUZp6iUPaQ==",
+      "note": "Jazzman duet over the closing credits."
+    },
+    {
+      "episode": "S01E06",
+      "seconds": 39.2,
+      "fingerprint": "ihBUMqogFzK6JDUyjSQ3MoQnJjKEJmYwtAamMJRGpTDV5qQwV6akMD+upDA/ruQwP7osMD76KCAu+ikgLvlpICv0aCApUOggKUDqIAlw6iAI4GogCOAoIAgQKCEYDDgh+QgfIakKDiCret4gqvqeIIqavCCKjqwjioKkIsqQ5DJ6sGUya6AnMuvgJjL7YCYyj2AmMoVxJjOlQmYx5cKvMGXGrDA1pqwxBa2kMg==",
+      "note": "Moanin' Lisa Blues at the Jazz Hole."
+    },
+    {
+      "episode": "S06E22",
+      "seconds": 53.15,
+      "fingerprint": "qoGazKqHW8y7ihnEiMoYRIhqGESIKhhFiCsYBogsCx6YJAsemGBLFljg2hY41KlGKMWoQRySqUAEoqpABLKqQAyyqkQsoqhUKaaoXCuIqHsqmKp6KpjqehqIKnoKzCp6SgAsOsoALDmaACooqjMqKOoy6ijqMqkobza5OE8+uDgNLpgYDSaYCA02mAgN1doIT93aCM7N2gvOydoOzsn6Dt7J6wbezekGXsXtAg==",
+      "note": "Lisa and Bleeding Gums play Jazzman."
+    }
+  ]
+}

@@ -9,7 +9,8 @@
   "skirting": {"height": 0.1, "depth": 0.015},
   "colours": {"wall": "#B9B6C8", "skirting": "#9C99AD", "floor": "#B2AEA4", "joint": "#7E7B73", "apron": "#98948B", "threshold": "#B8B4A9", "ceiling": "#CFCDD8", "sky": "#8FC9F0", "beyond": "#8FC9F0",
               "door": "#9B80CB", "knob": "#A85FA0", "house trim": "#C96A93",
-              "shelf": "#8E9499", "cardboard": "#C49A62"},
+              "shelf": "#8E9499", "cardboard": "#C49A62", "ledge": "#B07850", "bracket": "#5B4A54",
+              "cabinet": "#912E37", "chest red": "#CE4141", "chrome": "#CBC5B9", "kick": "#493D46"},
   "floor_joints": {"x": [2.80], "y": [2.92], "width": 0.014, "apron": 0.14},
   "openings": [
     {"name": "kitchen hallway", "wall": "west", "type": "arch", "from": 4.04, "width": 0.9, "height": 2.03, "open": true,
@@ -28,7 +29,14 @@
     {"name": "box on shelf 1", "tag": "grabbable", "material": "paper", "mass": 5.5, "colour": "cardboard", "box": [[0.07, 0.47, 0.151], [0.37, 0.86, 0.47]]},
     {"name": "box on shelf 2", "tag": "grabbable", "material": "paper", "mass": 4.2, "colour": "cardboard", "box": [[0.08, 0.90, 0.151], [0.37, 1.22, 0.40]]},
     {"name": "box on shelf 3", "tag": "grabbable", "material": "paper", "mass": 6.8, "colour": "cardboard", "box": [[0.07, 1.10, 0.651], [0.37, 1.53, 0.95]]},
-    {"name": "box on shelf 4", "tag": "grabbable", "material": "paper", "mass": 3.8, "colour": "cardboard", "box": [[0.08, 0.50, 1.651], [0.36, 0.86, 1.90]]}
+    {"name": "box on shelf 4", "tag": "grabbable", "material": "paper", "mass": 3.8, "colour": "cardboard", "box": [[0.08, 0.50, 1.651], [0.36, 0.86, 1.90]]},
+    {"name": "blower ledge", "surface": "wood", "colour": "ledge", "box": [[3.48, 5.46, 0.568], [4.69, 5.84, 0.606]]},
+    {"name": "ledge bracket left", "surface": "metal", "colour": "bracket", "box": [[3.56, 5.55, 0.46], [3.596, 5.84, 0.568]]},
+    {"name": "ledge bracket right", "surface": "metal", "colour": "bracket", "box": [[4.57, 5.55, 0.46], [4.606, 5.84, 0.568]]}
+  ],
+  "cupboards": [
+    {"name": "tool chest", "box": [[5.04, 4.36, 0], [5.58, 5.38, 0.934]], "face": "west",
+     "colours": {"door": "chest red", "knob": "chrome"}, "drawers": 5}
   ],
   "props": [
     {"name": "garage door opener", "material": "metal", "tag": "fixed", "behaviour": "garage_door",
@@ -70,13 +78,13 @@
      ]},
 
     {"name": "marges car", "material": "metal", "tag": "fixed", "behaviour": "marges_car",
-     "note": "Marge's pink station wagon from the game, nose in, sized like a real 1980s wagon (4.9 m long, 1.95 m wide, 1.45 m high). The game's is wider and longer for its height. The game drew it as a shell with no floor: \"cap\" closes its underside, and the caps of its small pieces, so it is a closed body. Two axles join the wheels to the body through the wheel wells. The game's three grille bars and two of its tailgate strips stood 2 to 4 mm off the panel: an upright centre bar through the grille joins its three bars to the nose, and a small pad under each of the two strips joins it to the tailgate. Its own red tail-light lenses and white headlight lenses are parts, which the behaviour lights.",
+     "note": "Marge's station wagon in orange, using the game shell, nose in, sized like a real 1980s wagon (4.9 m long, 1.95 m wide, 1.45 m high). The game's is wider and longer for its height. The game drew it as a shell with no floor: \"cap\" closes its underside, and the caps of its small pieces, so it is a closed body. Two axles join the wheels to the body through the wheel wells. The game's three grille bars and two of its tailgate strips stood 2 to 4 mm off the panel: an upright centre bar through the grille joins its three bars to the nose, and a small pad under each of the two strips joins it to the tailgate. Its own red tail-light lenses and white headlight lenses are parts, which the behaviour lights.",
      "source": {"game": [[[12.2, -12.5, -0.15], [15.2, -6.3, 2.5]]]}, "fit": {"x": 1.95, "y": 4.9, "z": 1.45}, "at": {"x": 2.3, "y": 2.7}, "cap": "#3A3540",
      "split": [
        {"name": "moving car door front left", "surface": "metal", "any": [{"box": [[1.33, 2.503, 0.3], [1.69, 3.59, 1.255]], "swatch": [0.242, 0.07]}, {"box": [[1.33, 2.503, 0.3], [1.69, 3.59, 1.255]], "swatch": [0.352, 0.398]}, {"box": [[1.33, 2.503, 0.3], [1.69, 3.59, 1.255]], "swatch": [0.195, 0.492]}], "hinge": {"line": [[1.39, 3.54, 1.12], [1.39, 3.54, 0.4]], "max": 65, "door": 0}},
-       {"name": "moving car door rear left", "surface": "metal", "any": [{"box": [[1.33, 1.545, 0.3], [1.69, 2.506, 1.255]], "swatch": [0.226, 0.586]}, {"box": [[1.33, 1.545, 0.3], [1.69, 2.506, 1.255]], "swatch": [0.352, 0.398]}, {"box": [[1.33, 1.545, 0.3], [1.69, 2.506, 1.255]], "swatch": [0.195, 0.492]}], "hinge": {"line": [[1.39, 2.49, 1.12], [1.39, 2.49, 0.4]], "max": 65, "door": 0}},
+       {"name": "moving car door rear left", "surface": "metal", "any": [{"box": [[1.33, 1.545, 0.3], [1.69, 2.506, 1.255]], "swatch": [0.226, 0.586]}, {"box": [[1.33, 1.545, 0.3], [1.69, 2.506, 1.255]], "swatch": [0.352, 0.398]}, {"box": [[1.33, 1.545, 0.3], [1.69, 2.506, 1.255]], "swatch": [0.195, 0.492]}], "hinge": {"line": [[1.36, 2.49, 1.12], [1.36, 2.49, 0.4]], "max": 65, "door": 0}},
        {"name": "moving car door front right", "surface": "metal", "any": [{"box": [[2.91, 2.503, 0.3], [3.27, 3.59, 1.255]], "swatch": [0.242, 0.07]}, {"box": [[2.91, 2.503, 0.3], [3.27, 3.59, 1.255]], "swatch": [0.352, 0.398]}, {"box": [[2.91, 2.503, 0.3], [3.27, 3.59, 1.255]], "swatch": [0.195, 0.492]}], "hinge": {"line": [[3.21, 3.54, 0.4], [3.21, 3.54, 1.12]], "max": 65, "door": 0}},
-       {"name": "moving car door rear right", "surface": "metal", "any": [{"box": [[2.91, 1.545, 0.3], [3.27, 2.506, 1.255]], "swatch": [0.226, 0.586]}, {"box": [[2.91, 1.545, 0.3], [3.27, 2.506, 1.255]], "swatch": [0.352, 0.398]}, {"box": [[2.91, 1.545, 0.3], [3.27, 2.506, 1.255]], "swatch": [0.195, 0.492]}], "hinge": {"line": [[3.21, 2.49, 0.4], [3.21, 2.49, 1.12]], "max": 65, "door": 0}},
+       {"name": "moving car door rear right", "surface": "metal", "any": [{"box": [[2.91, 1.545, 0.3], [3.27, 2.506, 1.255]], "swatch": [0.226, 0.586]}, {"box": [[2.91, 1.545, 0.3], [3.27, 2.506, 1.255]], "swatch": [0.352, 0.398]}, {"box": [[2.91, 1.545, 0.3], [3.27, 2.506, 1.255]], "swatch": [0.195, 0.492]}], "hinge": {"line": [[3.24, 2.49, 0.4], [3.24, 2.49, 1.12]], "max": 65, "door": 0}},
        {"name": "car tail lights", "surface": "plastic", "pieces": true, "box": [[1.5, 0.24, 0.25], [3.1, 0.28, 0.34]]},
        {"name": "car head lights", "surface": "plastic", "swatch": [0.383, 0.492], "box": [[1.3, 4.9, 0.4], [3.3, 5.2, 0.8]]}
      ],
@@ -126,8 +134,8 @@
        {"name": "game big saw hook", "remove": true, "pieces": true, "box": [[4.47, 5.75, 1.72], [4.52, 5.83, 1.81]]}
      ],
      "add": [
-       {"name": "wrench hook shank", "shape": "box", "box": [[3.615, 5.764, 1.593], [3.625, 5.819, 1.601]], "colour": "#5A6066"},
-       {"name": "wrench hook tip", "shape": "box", "box": [[3.615, 5.764, 1.593], [3.625, 5.771, 1.614]], "colour": "#5A6066"},
+       {"name": "wrench peg left", "surface": "metal", "shape": "box", "box": [[3.596, 5.795, 1.560], [3.603, 5.819, 1.569]], "colour": "#5A6066"},
+       {"name": "wrench peg right", "surface": "metal", "shape": "box", "box": [[3.637, 5.795, 1.560], [3.644, 5.819, 1.569]], "colour": "#5A6066"},
        {"name": "tape hook shank", "shape": "box", "box": [[3.9065, 5.762, 1.2285], [3.9115, 5.819, 1.2335]], "colour": "#5A6066"},
        {"name": "tape hook tip", "shape": "box", "box": [[3.9065, 5.762, 1.2285], [3.9115, 5.768, 1.246]], "colour": "#5A6066"},
        {"name": "small saw peg", "surface": "metal", "shape": "box", "box": [[4.243, 5.801, 1.548], [4.253, 5.819, 1.556]], "colour": "#5A6066"},
@@ -154,23 +162,37 @@
      "note": "A forged chrome combination spanner (models/wrench.glb, CC0) with a 15-degree open jaw and 12-point ring hanging on its pegboard hook.",
      "source": {"model": "wrench"}, "fit": {"z": 0.235}, "at": {"x": 3.62, "y": 5.811, "z": {"bottom": 1.376}}},
 
-    {"name": "garden tool rack", "surface": "metal", "tag": "fixed",
-     "note": "The game's west-wall rack and its eight mounting pegs; the leaf rake, garden rake, yard broom and shovel all come off their pegs and hang back on them. The leaf rake hung 3 mm clear of its two pegs: a small lug on each peg, either side of its neck, is what it rests against.",
-     "source": {"game": [[[8.9, -12.15, 0.5], [9.25, -10.55, 2.55]]]}, "fit": {"z": 1.55}, "at": {"y": 2.75, "flush": "west", "z": {"bottom": 0.35}}, "cap": "#4A4038",
-     "add": [
-       {"name": "leaf rake rest 1", "shape": "box", "box": [[0.071, 2.380, 1.536], [0.095, 2.390, 1.5495]], "colour": "#4A4038"},
-       {"name": "leaf rake rest 2", "shape": "box", "box": [[0.071, 2.4412, 1.536], [0.095, 2.451, 1.5495]], "colour": "#4A4038"}
-     ],
+    {"name": "garden tool rack", "surface": "wood", "tag": "fixed", "behaviour": "yard_tools",
+     "note": "The forks are part of the board. All four solid tool heads lift free, each with its own handle.",
+     "source": {"model": "yard_rack"}, "fit": {"y": 1.4}, "at": {"y": 2.75, "flush": "west", "z": {"bottom": 0.35}},
      "split": [
-       {"name": "leaf rake", "pieces": true, "loose": true, "material": "wood", "mass": 1.4, "cap": "#8A9197",
-        "any": [{"box": [[0.03, 2.15, 0.30], [0.14, 2.51, 1.50]]}, {"box": [[0.03, 2.15, 1.56], [0.14, 2.51, 1.92]]}]},
-       {"name": "garden rake", "pieces": true, "loose": true, "material": "wood", "mass": 1.9,
-        "any": [{"box": [[0.03, 2.60, 0.30], [0.14, 2.74, 1.50]]}, {"box": [[0.03, 2.51, 1.565], [0.14, 2.82, 1.62]]}]},
-       {"name": "yard broom", "pieces": true, "loose": true, "material": "wood", "mass": 1.5,
-        "any": [{"box": [[0.03, 2.86, 0.45], [0.14, 3.01, 1.50]]}, {"box": [[0.03, 2.78, 1.56], [0.14, 3.06, 1.92]]}]},
-       {"name": "shovel", "pieces": true, "loose": true, "material": "wood", "mass": 2.2,
-        "any": [{"box": [[0.03, 3.15, 0.45], [0.14, 3.26, 1.50]]}, {"box": [[0.03, 3.08, 1.56], [0.14, 3.34, 1.90]]}]}
+       {"name": "leaf rake", "pieces": "whole", "loose": true, "material": "wood", "mass": 1.4, "box": [[0.051, 2.05, 0.32], [0.16, 2.46, 1.92]]},
+       {"name": "garden rake", "pieces": "whole", "loose": true, "material": "wood", "mass": 1.9, "box": [[0.051, 2.48, 0.32], [0.16, 2.8, 1.92]]},
+       {"name": "yard broom", "pieces": "whole", "loose": true, "material": "wood", "mass": 1.5, "box": [[0.051, 2.81, 0.32], [0.16, 3.095, 1.92]]},
+       {"name": "shovel", "pieces": "whole", "loose": true, "material": "wood", "mass": 2.2, "box": [[0.051, 3.11, 0.32], [0.16, 3.40, 1.92]]}
      ]},
+
+    {"name": "leaf blower", "tag": "grabbable", "material": "plastic", "mass": 2.3, "has_place": true,
+     "source": {"model": "leaf_blower"}, "fit": {"z": 0.404}, "at": {"x": 4.08, "y": 5.64, "z": {"bottom": 0.607}}},
+    {"name": "snow blower", "tag": "grabbable", "material": "metal", "mass": 14, "has_place": true,
+     "source": {"model": "snow_thrower"}, "fit": {"x": 0.586}, "at": {"x": 5.2, "y": 0.80},
+     "split": [
+       {"name": "snow auger", "pieces": "whole", "box": [[4.94, 0.34, 0.045], [5.46, 0.575, 0.27]]}
+     ]},
+    {"name": "paint tin", "tag": "grabbable", "material": "metal", "mass": 2.1, "has_place": true,
+     "source": {"model": "paint_tin"}, "fit": {"z": 0.214}, "at": {"x": 0.21, "y": 0.63, "z": {"bottom": 1.151}}},
+    {"name": "small paint tin", "tag": "grabbable", "material": "metal", "mass": 1.3, "has_place": true,
+     "source": {"model": "paint_tin"}, "fit": {"z": 0.17}, "rot": -26, "at": {"x": 0.207, "y": 1.443, "z": {"bottom": 1.151}}},
+    {"name": "touch up paint", "tag": "grabbable", "material": "metal", "mass": 0.65, "has_place": true,
+     "source": {"model": "paint_tin"}, "fit": {"z": 0.138}, "rot": 167, "at": {"x": 5.31, "y": 5.15, "z": {"bottom": 0.935}}},
+    {"name": "spice rack", "tag": "grabbable", "material": "wood", "mass": 1.2, "has_place": true,
+     "source": {"model": "crooked_rack"}, "fit": {"x": 0.148}, "rot": 7, "at": {"x": 5.335, "y": 4.703, "z": {"bottom": 0.935}}},
+    {"name": "socket set", "tag": "grabbable", "material": "metal", "mass": 0.73,
+     "source": {"model": "socket_strip"}, "fit": {"y": 0.333}, "at": {"x": 5.16, "y": 4.76, "z": {"bottom": 0.786}}},
+    {"name": "extension lead", "tag": "fixed", "surface": "rubber",
+     "source": {"model": "extension_lead"}, "fit": {"z": 0.7465}, "at": {"y": 4.89, "flush": "east", "z": {"bottom": 1.18}}},
+    {"name": "primer tin", "tag": "grabbable", "material": "metal", "mass": 3, "has_place": true,
+     "source": {"model": "paint_tin"}, "fit": {"z": 0.265}, "rot": 31, "at": {"x": 0.236, "y": 0.71, "z": {"bottom": 0.651}}},
 
     {"name": "trash can", "tag": "grabbable", "material": "metal", "mass": 6.5,
      "note": "A corrugated galvanized-steel garage trash can with side handles (models/trash_can.glb, CC0), heavy enough to lag one-handed and easy to lift two-handed.",

@@ -1824,6 +1824,30 @@
       ]
     },
     {
+      "name": "homers car",
+      "material": "metal",
+      "tag": "fixed",
+      "behaviour": "homers_car",
+      "note": "Pink four-door sedan, nose uphill on the west half of the drive. The wheels and door pivots follow its 8.5 percent grade.",
+      "source": {"model": "pink_sedan"},
+      "fit": {"x": 1.938},
+      "at": {"x": 12.65, "y": 6.0, "z": {"bottom": 0.0426}},
+      "split": [
+        {"name": "moving car door front left","surface": "metal","pieces": "whole","box": [[11.66,5.78,0.36],[12,6.884,1.59]],"hinge": {"line": [[11.749,6.79692,1.41944],[11.749,6.86299,0.64225]],"max": 61,"door": 0}},
+        {"name": "moving car door rear left","surface": "metal","pieces": "whole","box": [[11.66,4.796,0.36],[12,5.812,1.59]],"hinge": {"line": [[11.749,5.76764,1.33195],[11.749,5.83371,0.55475]],"max": 61,"door": 0}},
+        {"name": "moving car door front right","surface": "metal","pieces": "whole","box": [[13.3,5.78,0.36],[13.64,6.884,1.59]],"hinge": {"line": [[13.551,6.86299,0.64225],[13.551,6.79692,1.41944]],"max": 61,"door": 0}},
+        {"name": "moving car door rear right","surface": "metal","pieces": "whole","box": [[13.3,4.796,0.36],[13.64,5.812,1.59]],"hinge": {"line": [[13.551,5.83371,0.55475],[13.551,5.76764,1.33195]],"max": 61,"door": 0}},
+        {"name": "car head lights","surface": "glass","pieces": true,"any": [{"box": [[11.7,8.269,0.92],[12.11,8.308,1.03]]},{"box": [[13.19,8.269,0.92],[13.6,8.308,1.03]]}]},
+        {"name": "car tail lights","surface": "plastic","pieces": true,"box": [[11.71,3.716,0.585],[13.59,3.737,0.64]]}
+      ],
+      "add": [
+        {"name": "sedan door handle 1","on": "moving car door front left","shape": "box","box": [[11.67,5.878,0.904],[11.728,6.054,0.936]],"colour": "#E8E5D8"},
+        {"name": "sedan door handle 2","on": "moving car door rear left","shape": "box","box": [[11.67,4.916,0.82],[11.728,5.092,0.852]],"colour": "#E8E5D8"},
+        {"name": "sedan door handle 3","on": "moving car door front right","shape": "box","box": [[13.572,5.878,0.904],[13.63,6.054,0.936]],"colour": "#E8E5D8"},
+        {"name": "sedan door handle 4","on": "moving car door rear right","shape": "box","box": [[13.572,4.916,0.82],[13.63,5.092,0.852]],"colour": "#E8E5D8"}
+      ]
+    },
+    {
       "name": "birdbath",
       "material": "ceramic",
       "tag": "fixed",
