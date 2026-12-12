@@ -12,6 +12,7 @@ func run(t: Node) -> void:
 	t.check("the TV and the record player have their behaviours", tv != null and records != null)
 	if tv == null or records == null:
 		return
+	_antenna_shapes(t, tv)
 	await _volume_knob(t, "the TV's", tv.volume_knob, tv.feed, Vector3(0.03, 0, 0))
 	await _volume_knob(t, "the record player's", records.volume_knob, records.feed, Vector3(0, -0.008, 0.02))
 	await _remote(t, tv)
@@ -393,6 +394,47 @@ func _record_lid_and_vhs_eject(t: Node, tv: Node, records: Node) -> void:
 		await t._grip(t.right, false)
 		vcr.tidy()
 		await t._frames(4)
+
+
+# Playtest: "some force field hitting" by the antennas. An antenna is a thin bent wire, but its body was
+# one box round all of it, so a hand met air and played a knock. Rays through the antenna's box, across
+# it both ways, find its body only where the wire is drawn (within 2 cm), and the wire is still solid.
+func _antenna_shapes(t: Node, tv: Node) -> void:
+	for ear: Hinge in tv.antennas:
+		var mi := ear.part as MeshInstance3D
+		var faces := mi.mesh.get_faces()
+		var box := mi.global_transform * mi.mesh.get_aabb()
+		var space := mi.get_world_3d().direct_space_state
+		var air := 0
+		var wire := 0
+		var on_wire := 0
+		for across in [0, 2]:   # along x, then along z
+			for i in 20:
+				for j in 20:
+					var p := box.position + Vector3(0, box.size.y * (i + 0.5) / 20.0, 0)
+					p[2 - across] += box.size[2 - across] * (j + 0.5) / 20.0
+					var from := p
+					from[across] = box.end[across] + 0.3
+					var to := p
+					to[across] = box.position[across] - 0.3
+					var drawn := INF   # how far along the ray it meets the wire you see
+					for k in range(0, faces.size(), 3):
+						var hit_at: Variant = Geometry3D.segment_intersects_triangle(from, to,
+								mi.global_transform * faces[k], mi.global_transform * faces[k + 1], mi.global_transform * faces[k + 2])
+						if hit_at != null:
+							drawn = minf(drawn, from.distance_to(hit_at))
+					var q := PhysicsRayQueryParameters3D.create(from, to, Layers.MOVING | Layers.ITEMS)
+					q.exclude = [tv._set_body.body.get_rid()] if tv._set_body else []
+					var hit := space.intersect_ray(q)
+					var felt: bool = not hit.is_empty() and hit.collider == ear.body
+					if drawn < INF:
+						wire += 1
+						if felt and absf(from.distance_to(hit.position) - drawn) < 0.02:
+							on_wire += 1
+					elif felt and from.distance_to(hit.position) < drawn - 0.02:
+						air += 1
+		t.check("%s: a hand meets it only where it is drawn (%d of 800 rays hit air round it)" % [mi.name, air], air <= 8)
+		t.check("%s: and the wire itself is solid (%d of %d rays at it meet it)" % [mi.name, on_wire, wire], wire > 0 and on_wire >= wire * 0.8)
 
 
 # This room's behaviour of that script.

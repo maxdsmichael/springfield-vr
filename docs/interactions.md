@@ -330,6 +330,7 @@ Check these in the headset after changing anything about grabbing. They describe
 - Switched off, the picture collapses to a line, then a dot.
 - Take the plug from the wall outlet: the set goes off and ON does nothing. Push the plug back into the outlet and it works again. The cord pulls the plug from your hand at its full length.
 - Swing an antenna: the picture tears and fills with snow, and stays so. Near its middle the antenna catches there and the picture is clear.
+- Sweep a hand through the air between an antenna's bends: it meets nothing. Only the wire you see stops it (`Hinge.as_wire`).
 
 **Phone**
 - Lift the handset: a clip or the dial tone plays from it, faint at arm's length and clear at your ear. Put it back and it hangs up.

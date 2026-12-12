@@ -190,6 +190,38 @@ func _add_riders(mesh: MeshInstance3D) -> void:
 		body.add_child(shape)
 
 
+# A part that is a bent wire (a TV's antenna) is mostly air inside its box, so one box round it is an
+# invisible wall that hands bump into. Instead its shape is cut into short lengths along the wire, from
+# the hinge out to its tip, each wrapped tight round its piece of wire: hands and thrown things meet the
+# wire you see. Called once, as the room loads.
+func as_wire(step := 0.04) -> void:
+	var faces := (part as MeshInstance3D).mesh.get_faces()
+	var root := _rest.affine_inverse() * _pivot   # where the wire starts, in the part's own frame (the body's)
+	var tip := root
+	for p in faces:
+		if p.distance_squared_to(root) > tip.distance_squared_to(root):
+			tip = p
+	var along := tip - root
+	var count := maxi(1, ceili(along.length() / step))
+	var pieces: Array[PackedVector3Array] = []
+	pieces.resize(count)
+	for i in range(0, faces.size(), 3):   # a triangle goes whole into the length its middle is in, so the lengths meet
+		var middle := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
+		var k := clampi(int((middle - root).dot(along) / along.length_squared() * count), 0, count - 1)
+		pieces[k].append_array([faces[i], faces[i + 1], faces[i + 2]])
+	for child in body.get_children():
+		if child is CollisionShape3D:
+			child.free()
+	for piece in pieces:
+		if piece.size() < 4:
+			continue
+		var hull := ConvexPolygonShape3D.new()
+		hull.points = piece
+		var shape := CollisionShape3D.new()
+		shape.shape = hull
+		body.add_child(shape)
+
+
 # How far it is open, in radians.
 func angle() -> float:
 	var now := body.global_basis * _rest.basis.inverse() * _across

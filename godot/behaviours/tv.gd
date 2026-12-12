@@ -146,6 +146,7 @@ func setup(prop: Node3D, main: Node) -> void:
 		if part:
 			var antenna: Hinge = part.find_children("*", "Hinge", false, false)[0]
 			antenna.priority = 1
+			antenna.as_wire()   # felt only where its wire is: its box was an invisible wall round it
 			antennas.append(antenna)
 			if _set_body:
 				antenna.mount_on(_set_body.body)
