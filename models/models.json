@@ -371,6 +371,15 @@
     "coloured": true,
     "notes": "Bubblegum-pink wall-mounted kitchen telephone with metallic cradle hook, dark cord stub, separate flat vertical keypad panel and separate upright side-cradled handset, built by tools/blender/make_easter_egg_models.py."
   },
+  "umbrella": {
+    "file": "umbrella.glb",
+    "title": "Folding red umbrella",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_umbrella.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Original folded umbrella with a ribbed canopy, brass fittings and a straight handle. Made with tools/blender/make_umbrella.py."
+  },
   "pony_skeleton": {
     "file": "pony_skeleton.glb",
     "title": "Cartoon pony skeleton",

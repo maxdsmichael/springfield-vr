@@ -402,6 +402,16 @@ static func paint(colour := COLOUR) -> StandardMaterial3D:
 	return m
 
 
+static func stream_paint(colour := COLOUR) -> ShaderMaterial:
+	if _stream_shader == null:
+		_stream_shader = Shader.new()
+		_stream_shader.code = STREAKS
+	var m := ShaderMaterial.new()
+	m.shader = _stream_shader
+	m.set_shader_parameter("water", colour)
+	return m
+
+
 static func surface_paint(colour := COLOUR, is_round := true) -> ShaderMaterial:
 	if _surface_shader == null:
 		_surface_shader = Shader.new()
@@ -574,12 +584,7 @@ func _ready() -> void:
 	tube.height = 1.0
 	tube.radial_segments = 8
 	tube.rings = 0
-	_streaks = ShaderMaterial.new()
-	if _stream_shader == null:
-		_stream_shader = Shader.new()
-		_stream_shader.code = STREAKS
-	_streaks.shader = _stream_shader
-	_streaks.set_shader_parameter("water", liquid)
+	_streaks = stream_paint(liquid)
 
 	for i in MAX_DEFLECTIONS + 1:
 		var fc := MeshInstance3D.new()

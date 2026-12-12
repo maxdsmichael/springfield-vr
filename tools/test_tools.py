@@ -469,6 +469,20 @@ class GamePictures(unittest.TestCase):
 
 class HouseLayout(unittest.TestCase):
     """The rooms and openings the app uses to draw only what can be seen (godot/lib/room_view.gd)."""
+    def test_weather_uses_the_same_pitched_roofs_and_cutouts_as_the_yard(self):
+        import build
+        layout = build.house_layout(['back-yard', 'front-porch'])
+        roofs = {r['name']: r for r in layout['roofs']}
+        tree = roofs['treehouse pitched roof']
+        self.assertEqual(tree['room'], 'back-yard')
+        low, high = tree['box']
+        for value, expected in zip(low + high, [6.74, 4.66, -16.40, 10.06, 5.26, -13.59]):
+            self.assertAlmostEqual(value, expected)
+        wing = roofs['rumpus wing roof']
+        self.assertEqual(len(wing['cut']), 1)
+        self.assertAlmostEqual(wing['cut'][0][0][2], -4.84)
+        self.assertTrue(all(low[1] == high[1] for low, high in layout['paving']))
+
     def test_stair_portals_require_a_matching_open_ceiling_and_landing(self):
         import build
         with tempfile.TemporaryDirectory() as temp:

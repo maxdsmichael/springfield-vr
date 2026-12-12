@@ -39,6 +39,19 @@ The dishwasher pump (11.8 s), garage opener (7.6 s) and boil (6.9 s) already use
 
 For a headset check, keep a motor or tap running through two full wraps, then stop it mid-cycle. Listen at the prop and from the doorway. Try two-handed alternating taps on wood, then use the same motion on the oven and couch. The automated checks cover the contact, sound choice and loop settings. Listening on Quest remains open.
 
+## Listening to the weather
+
+The [weather credits](../godot/sounds/CREDITS.md#weather-and-the-neighbourhood) list the field recordings. The [sound index](../godot/sounds/README.md#weather-and-the-neighbourhood) gives each loop length. Outdoor ambience is stereo. Rain on a particular surface is mono so it can come from that spot.
+
+Listen through two full repeats in each place on the headset. The longest repeat is 95 seconds.
+
+- Keep the open umbrella still. Lean left and listen for the soft drum to shift right. Reverse the lean. Turn your head at the rim. The open rain should reach the ear outside first. Listen for small taps from different parts of the cloth.
+- Move your head and the umbrella together. The drum should stay centred. Poke half the canopy out from under the porch. Listen for drops on the exposed side. Tip it away and close it. Neither action should cause a sudden jump in level.
+- Sit in the treehouse. Listen for the roof above, leaves outside and individual drips landing on wood.
+- Move between the kitchen window and the rumpus room window. Listen for changes with the wind. Check the front door open and shut, then listen from upstairs and the basement.
+- Listen for the delay between lightning and thunder in a storm. Steady rain should have no thunder.
+- Listen at noon and after dark in summer. Check for a quieter winter and wind in the autumn leaves.
+
 ## Shopping list
 
 Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, source URL and licence with each file. For repeated impacts, ask for three distinct takes at each strength, with a little silence on either side. For loops, capture a long uninterrupted stretch with natural variation and keep start and stop sounds in separate files if available.
@@ -61,7 +74,7 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 
 ## Packaged effects
 
-The table covers all 248 .ogg and .wav files in godot/sounds. The [resource index](../godot/sounds/README.md) describes the game actions that use them.
+The table covers all 279 .ogg and .wav files in godot/sounds. The [resource index](../godot/sounds/README.md) describes the game actions that use them.
 
 | File | Verdict |
 |---|---|
@@ -69,6 +82,9 @@ The table covers all 248 .ogg and .wav files in godot/sounds. The [resource inde
 | `alarm_clock_click.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `beanbag_plop_1.ogg` | Keep. CC BY 3.0 recording of sitting down in a bean bag. |
 | `beanbag_plop_2.ogg` | Keep. CC BY 3.0 recording of sitting down in a bean bag. |
+| `birds_1.ogg` | Keep. Male cardinal calling. CC0 1.0. |
+| `birds_2.ogg` | Keep. Northern cardinal song. CC0 1.0. |
+| `birds_3.ogg` | Keep. Cardinal and vireo calls. CC0 1.0. |
 | `blender_run.wav` | Recorded Freesound edit. CC0. |
 | `bop_hit_1.ogg` | Keep for now. CC0 and CC BY 4.0 recordings of an inflatable mattress, wet plastic and a beach ball struck. A real bop bag would be better. |
 | `bop_hit_2.ogg` | Keep for now. CC0 and CC BY 4.0 recordings of an inflatable mattress, wet plastic and a beach ball struck. A real bop bag would be better. |
@@ -83,6 +99,7 @@ The table covers all 248 .ogg and .wav files in godot/sounds. The [resource inde
 | `car_horn.ogg` | Keep. CC0 recording of a 1985 car's horn. |
 | `chandelier_jingle.wav` | Layered CC0 material recordings. A recording of the complete fixture is still wanted. |
 | `chandelier_jingle_take2.wav` | Layered CC0 material recordings. A recording of the complete fixture is still wanted. |
+| `crickets.ogg` | Keep. Summer crickets in a garden at night. CC0 1.0. |
 | `dial_tone.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
 | `dimmer_click.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `dishwasher_run.wav` | Keep. Direct CC0 recording edited for playback. |
@@ -262,6 +279,24 @@ The table covers all 248 .ogg and .wav files in godot/sounds. The [resource inde
 | `punching_bag_thump.wav` | Keep. Previously credited recording or layered recording. |
 | `punching_bag_thump_take2.wav` | Keep. Previously credited recording or layered recording. |
 | `punching_bag_thump_take3.wav` | Keep. Previously credited recording or layered recording. |
+| `rain_drip_1.ogg` | Keep. Single drop on wood. CC0 1.0. |
+| `rain_drip_2.ogg` | Keep. Single drop on wood. CC0 1.0. |
+| `rain_drip_3.ogg` | Keep. Single drop on wood. CC0 1.0. |
+| `rain_glass.ogg` | Keep. Rain hitting a window. CC0 1.0. |
+| `rain_gutter.ogg` | Keep. Rain hitting a metal gutter. CC0 1.0. |
+| `rain_leaves.ogg` | Keep. Close drops on leaves. CC0 1.0. |
+| `rain_nylon.ogg` | Keep. Rain recorded under an open umbrella. CC0 1.0. |
+| `nylon_tap_1.wav` | Keep. Close umbrella impact 1 from the field recording. CC0 1.0. |
+| `nylon_tap_2.wav` | Keep. Close umbrella impact 2 from the field recording. CC0 1.0. |
+| `nylon_tap_3.wav` | Keep. Close umbrella impact 3 from the field recording. CC0 1.0. |
+| `nylon_tap_4.wav` | Keep. Close umbrella impact 4 from the field recording. CC0 1.0. |
+| `nylon_tap_5.wav` | Keep. Close umbrella impact 5 from the field recording. CC0 1.0. |
+| `nylon_tap_6.wav` | Keep. Close umbrella impact 6 from the field recording. CC0 1.0. |
+| `nylon_tap_7.wav` | Keep. Close umbrella impact 7 from the field recording. CC0 1.0. |
+| `nylon_tap_8.wav` | Keep. Close umbrella impact 8 from the field recording. CC0 1.0. |
+| `rain_open.ogg` | Keep. Steady outdoor rain at a campground. CC0 1.0. |
+| `rain_storm.ogg` | Keep. Heavy rain in a Florida storm. CC BY 4.0. |
+| `rain_wood.ogg` | Keep. Rain striking a wooden farmhouse roof. CC BY 4.0. |
 | `record_lid_down.ogg` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `reflex_hit_1.ogg` | Keep for now. CC0 recording of a speed bag punched. A real spring-pole reflex ball would be better. |
 | `reflex_hit_2.ogg` | Keep for now. CC0 recording of a speed bag punched. A real spring-pole reflex ball would be better. |
@@ -291,9 +326,14 @@ The table covers all 248 .ogg and .wav files in godot/sounds. The [resource inde
 | `stove_tick_1.ogg` | Keep. CC BY 4.0 recording of a gas cooker's spark igniter. |
 | `stove_tick_2.ogg` | Keep. CC BY 4.0 recording of a gas cooker's spark igniter. |
 | `stove_tick_3.ogg` | Keep. CC BY 4.0 recording of a gas cooker's spark igniter. |
+| `suburb_day.ogg` | Keep. Birds and distant traffic on a residential street. CC0 1.0. |
 | `tape_chunk.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `tape_tick.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `tape_zip.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
+| `thunder_far_1.ogg` | Keep. Distant rolling thunder. CC0 1.0. |
+| `thunder_far_2.ogg` | Keep. Distant thunderclap and rumble. CC0 1.0. |
+| `thunder_near_1.ogg` | Keep. Close crack of thunder. CC BY 4.0. |
+| `thunder_near_2.ogg` | Keep. Close peal of thunder. CC0 1.0. |
 | `toaster_ding.wav` | Recorded Freesound edit. CC0. |
 | `toaster_down.wav` | Keep. Previously credited recording or layered recording. |
 | `toaster_pop.wav` | Keep. Previously credited recording or layered recording. |
@@ -305,6 +345,8 @@ The table covers all 248 .ogg and .wav files in godot/sounds. The [resource inde
 | `toy_chest_creak.wav` | Keep. Previously credited recording or layered recording. |
 | `toy_chest_thud.wav` | Keep. Previously credited recording or layered recording. |
 | `tv_static.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
+| `umbrella_close.ogg` | Keep. Umbrella snapping shut at the press of a button. CC BY 4.0. |
+| `umbrella_open.ogg` | Keep. Umbrella opening. CC0 1.0. |
 | `vcr_eject.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `vcr_insert.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `vcr_latch.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
@@ -312,4 +354,6 @@ The table covers all 248 .ogg and .wav files in godot/sounds. The [resource inde
 | `washer_run.ogg` | Keep. CC BY 4.0 recording of a top-loading washer agitating. |
 | `water_boil.wav` | Keep. Direct CC0 recording edited for playback. |
 | `water_run.ogg` | Recorded Freesound edit. CC0. |
+| `wind_leaves.ogg` | Keep. Gusts through poplar leaves. CC BY 4.0. |
+| `wind_winter.ogg` | Keep. Gusts of winter wind. CC0 1.0. |
 | `xylophone_c5.ogg` | Keep. CC0 recording of an orchestral xylophone bar, sounding C6. |

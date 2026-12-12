@@ -16,6 +16,15 @@
 # use), and each ends with its own `BENCH total`. `sweep` runs every level in LEVELS. An empty file runs the
 # tour once, as the game is. Foveation, render size, refresh rate and the compositor only exist on a headset.
 #   echo sweep > bench && adb push bench /sdcard/Android/data/org.springfieldvr.app/files/bench
+#
+# Weather: write `weather` in the bench file too (or pass `--bench-weather` on a desktop), and after the tour
+# (or after the last level, with the game's own settings back) one more pass measures the same lawn clear, in
+# rain and under a moving umbrella, then rain at the kitchen sink, the rumpus room and the treehouse, a storm in
+# the yard and a snowy lawn. Its lines start `BENCH weather:` and it ends with `BENCH total level=weather`. It
+# runs once, never once per level: it adds 40 seconds, which a sweep would pay at every level. Every tour and
+# level starts in clear summer weather, so whatever weather the game was left in can't move its numbers; that
+# weather comes back at the end. `--weather-only` runs the weather pass alone, for a short desktop comparison.
+#   echo sweep weather > bench && adb push bench /sdcard/Android/data/org.springfieldvr.app/files/bench
 extends Node
 
 const WARMUP_S := 20.0    # the house settles, the menu goes, shaders that warm up at load have warmed up
@@ -67,6 +76,9 @@ var _level := ""           # the level running now ("" with no levels)
 var _base := {}            # the game's own settings, put back before each level changes its one thing
 var _then := Callable()    # what to do once _wait runs out
 var _hz := 72.0            # the refresh rate in use: a frame slower than 1.5 of these is a drop
+var _with_weather := false              # "weather" in the bench file, or --bench-weather
+var _weather_steps: Array[Dictionary] = []   # the weather pass, still to run once the tour and levels are done
+var _weather_was: Array = []            # the game's own weather and season, put back at the end
 
 
 func _ready() -> void:
@@ -74,9 +86,10 @@ func _ready() -> void:
 	var dir := Media.QUEST_DIR if DirAccess.dir_exists_absolute(Media.QUEST_DIR) else "user://"
 	var flag := FileAccess.get_file_as_string(Media.QUEST_DIR + "bench") if FileAccess.file_exists(Media.QUEST_DIR + "bench") else ""
 	_file = FileAccess.open(dir + "bench.log", FileAccess.WRITE)
+	_levels = _wanted(flag)   # first: it also reads whether the weather pass was asked for, which _plan needs
 	_plan()
-	_levels = _wanted(flag)
 	_base = _settings_now()
+	_weather_was = [app.weather.mode, app.weather.season]
 	_then = _begin
 
 
@@ -130,23 +143,82 @@ func _plan() -> void:
 	for v in [["front-porch", [5.0, 1.26, 8.75], [5.0, 3.2, 0.0]], ["back-yard", [4.4, 1.26, -8.25], [4.4, 3.2, 0.0]]]:
 		if layout.get("yards", {}).has(v[0]):
 			_steps.append({"name": "yard %s near" % v[0], "secs": 4.0, "path": [_v(v[1]), _v(v[2])]})
-	_say("BENCH plan steps=%d rooms=%d" % [_steps.size(), rooms.size()])
+	if _with_weather:
+		_plan_weather()
+	if "--weather-only" in OS.get_cmdline_user_args():
+		_steps.clear()    # straight to the weather pass: no house tour, no levels
+		_levels.clear()
+	_say("BENCH plan steps=%d weather=%d rooms=%d" % [_steps.size(), _weather_steps.size(), rooms.size()])
+
+
+# The weather pass: the same lawn clear, in rain and under a moving umbrella, so the three compare; then rain
+# where it is heard through the house (the kitchen sink, a corner of the rumpus room, under the treehouse
+# roof), a storm with a flash in the back yard, and snow on the front lawn.
+func _plan_weather() -> void:
+	var lawn := [Vector3(5.6, 1.34, 10.5), Vector3(6, 1.2, 4.8)]
+	_weather("clear", "lawn", lawn)
+	_weather("rain", "lawn", lawn)
+	if app.weather.cover.umbrella:
+		_weather_steps.append({"name": "rain umbrella", "secs": 5.0, "path": lawn,
+				"start": _umbrella.bind(true), "end": _umbrella.bind(false)})
+	_weather("rain", "kitchen", [Vector3(6.46, 1.38, -3.9), Vector3(6.4, 1.44, -6.9)])
+	_weather("rain", "rumpus", [Vector3(13.34, 1.15, -5.45), Vector3(13.5, 1.45, -7.0)])
+	_weather("rain", "treehouse", [Vector3(8.35, 3.6, -15.4), Vector3(8.4, 3.6, -12.0)])
+	_weather("storm", "yard", [Vector3(6.1, 1.34, -9.3), Vector3(5.3, 1.4, -4.4)])
+	_weather("snow", "lawn", lawn)
+
+
+# One weather step. Its name leaves out "weather": the pass's lines already start `BENCH weather:`.
+func _weather(mode: String, place: String, path: Array) -> void:
+	_weather_steps.append({"name": "%s %s" % [mode, place], "secs": 5.0, "path": path,
+		"start": func():
+			app.weather.configure(mode, "winter" if mode == "snow" else "summer")
+			if mode == "storm":
+				app.weather._next_flash = 1.1   # a flash and its thunder inside the five seconds
+	})
+
+
+# Keep the same lawn view and rain. Sweep a tilted rim across both ears.
+func _umbrella(open: bool) -> void:
+	var prop: Node = app.weather.cover.umbrella
+	var view: Node = app.house.view
+	var entry: Dictionary = view._entry_of[prop.carried]
+	if open:
+		var pole: RigidBody3D = prop.carried.body
+		pole.freeze = true
+		pole.global_transform = Transform3D(Basis(Vector3.BACK, 0.13), Vector3(5.70, 1.05, 10.27))
+		prop._set_cover(true)
+		prop._dome.scale = Vector3.ONE
+		view._lies_in(entry, "front-porch", true)
+		var sweep := create_tween().set_trans(Tween.TRANS_SINE)
+		for x in [6.46, 4.94, 5.70]:
+			sweep.tween_property(pole, "global_position:x", x, 1.5)
+	else:
+		prop.tidy()
+		prop.carried.tidy()
+		view._lies_in(entry, entry.home, false)
+	view._show_loose(entry)
 
 
 # The levels the bench file (or --bench-levels) names, known ones only, in order; "sweep" is all of them.
+# The word "weather" among them (or --bench-weather, or --weather-only) asks for the weather pass as well.
 func _wanted(flag: String) -> Array:
 	var args := OS.get_cmdline_user_args()
 	if "--bench-levels" in args:
 		flag = args[args.find("--bench-levels") + 1]
+	_with_weather = "--bench-weather" in args or "--weather-only" in args
 	var names: Array = []
-	for word in flag.replace(",", " ").split(" ", false):
+	# New lines count as spaces too, so `echo weather >> bench` after `echo sweep > bench` still reads as two words.
+	for word in flag.replace(",", " ").replace("\n", " ").split(" ", false):
 		word = word.strip_edges()
 		if word == "sweep":
 			names.append_array(LEVELS.keys())
+		elif word == "weather":
+			_with_weather = true
 		elif LEVELS.has(word):
 			names.append(word)
 		elif word != "":
-			_say("BENCH unknown level %s (known: sweep %s)" % [word, " ".join(LEVELS.keys())])
+			_say("BENCH unknown level %s (known: sweep weather %s)" % [word, " ".join(LEVELS.keys())])
 	return names
 
 
@@ -160,6 +232,9 @@ func _begin() -> void:
 		app.house.tidy()
 		want = _base.merged(LEVELS[_level], true)
 		_apply(want)
+	# Clear and summer for every tour and level: rain, snow or a storm left on in the settings would add their
+	# drops and sounds to every step and the numbers wouldn't compare. The weather pass measures those itself.
+	app.weather.configure("clear", "summer")
 	if "doorways" in app:
 		app.doorways.set_all(true, true)
 	_i = -1
@@ -170,6 +245,29 @@ func _begin() -> void:
 	_wait = SETTLE_S
 	_then = func():
 		_say(_describe(want))   # after the settle: a new render size or refresh rate has taken hold by now
+		_next()
+
+
+# The weather pass, once, after the tour or the last level: tidied like a level, so the water the tour spilt
+# isn't still on the kitchen floor, with the game's own settings and every door open.
+func _begin_weather() -> void:
+	var after_levels := LEVELS.has(_level)
+	_steps = _weather_steps
+	_weather_steps = []
+	_level = "weather"
+	app.house.tidy()
+	if "doorways" in app:
+		app.doorways.set_all(true, true)
+	_i = -1
+	_all = {"frames": 0, "time": 0.0, "drops": 0, "worst": 0.0, "gpu": 0.0, "draws": 0}
+	if not after_levels:
+		_next()
+		return
+	# The game's own settings just went back on: the same settle as a level, then its log line, which also
+	# reads the refresh rate back, so drops count against the game's own rate and not the last level's.
+	_wait = SETTLE_S
+	_then = func():
+		_say(_describe(_base))
 		_next()
 
 
@@ -207,13 +305,18 @@ func _next() -> void:
 		_steps[_i]["end"].call()
 	_i += 1
 	if _i >= _steps.size():
-		_say("BENCH total%s fps=%.1f worst_ms=%.1f drops=%d gpu_ms=%.1f draws=%d" % [(" level=" + _level) if _level != "" else "",
-			_all["frames"] / maxf(_all["time"], 0.001), _all["worst"] * 1000.0, _all["drops"], _all["gpu"], _all["draws"]])
+		if not _steps.is_empty():   # --weather-only has no house tour to total
+			_say("BENCH total%s fps=%.1f worst_ms=%.1f drops=%d gpu_ms=%.1f draws=%d" % [(" level=" + _level) if _level != "" else "",
+				_all["frames"] / maxf(_all["time"], 0.001), _all["worst"] * 1000.0, _all["drops"], _all["gpu"], _all["draws"]])
 		if not _levels.is_empty():
 			_begin()
 			return
-		if _level != "":
-			_apply(_base)   # the game as it was, for whoever puts the headset on next
+		if LEVELS.has(_level):
+			_apply(_base)   # the game as it was, for whoever puts the headset on next, and for the weather pass
+		if not _weather_steps.is_empty():
+			_begin_weather()
+			return
+		app.weather.configure(_weather_was[0], _weather_was[1])   # the weather the game was left in
 		_say("BENCH done")
 		set_process(false)
 		if "--bench" in OS.get_cmdline_user_args():

@@ -32,11 +32,14 @@ Coming in the front door, the stairs are on your right. The door hangs on its we
 | front door | leaf 1.0 × 2.1, round top, brown, brass knobs, thumb-turn deadbolt, and outdoor spread-wing brass eagle door knocker | opens | the shared doors part |
 | coat rack | board 1.07 m long, 10 cm tall, at 1.62 m; pegs 6.5 cm long (the middle one 11.5 cm), 31 cm apart, with a flat round end | fixed | built from sizes (`models/wall_box.glb`, CC0, painted wood, is the board) |
 | brown jacket, green coat, red jacket | 50, 46 and 36 cm wide (a man's, a woman's, a boy's); hems at 0.95, 0.86 and 1.2 m | cloth (rags) drawn as coats | built from sizes |
+| red umbrella | 94 cm tall, 1.16 m across the open ribs | grabbable | `models/umbrella.glb` (CC0) on a small wooden shelf beside the coats |
 | side table | 0.36 × 0.32 × 0.74 | fixed | `models/hall_side_table.glb` (CC0), painted wood |
 | doorbell chime | 28 × 15 cm box at about 2 m, with two brass tubes hanging under it (22 and 28 cm long) and a steel plunger between their tops, in a dark coil | opens | built from sizes (`models/wall_box.glb`, CC0, painted off-white, is the box) |
 | banister, closet | | fixed / opens | house-shell branch |
 
 ## Interactive
+
+- **Umbrella** (`behaviours/umbrella.gd`). Grip the handle with either hand. Step clear of the wall and pull the trigger once to open it. Tilt the pole to move the dry spot. Pull again to fold it. Let go by its shelf to put it away. Tidy returns it folded.
 
 - **Front door** (shared doors part + `lib/interact/door_knocker.gd`). It is not locked at the start. On its outdoor upper arched panel hangs the Simpsons' brass spread-wing eagle door knocker: lift the brass ring up to 80 degrees and let go to rap the strike stud with a wood-and-brass knock and haptic thump. Take the door by either knob, the outside one from the porch, and swing it: it opens into the hall up to 100 degrees, which stops it short of the coats. Nearly shut, it latches with a click; swung hard, it creaks. Turn the thumb-turn above the knob a quarter and the shut door stays shut: the knob rattles. "Tidy the room" shuts and unlocks it.
 - **Doorbell chime** (`behaviours/door_chime.gd`). Two brass tubes hang under the box: tube 1, the short one on the west, is the high note; tube 2, the long one, the low note. Strike either with a fingertip, a knuckle or something in your hand, or throw a thing at it, and it rings its own note, louder the harder. It rings on and dies away; a fingertip laid on it while it rings stops it. A thing thrown at the box itself rings nothing.
@@ -62,6 +65,8 @@ None.
 - The front door has no window. On the show it has a small one near the top.
 
 ## Sounds
+
+- `umbrella_open` and `umbrella_close` play at the pole as the spring moves. The hand feels the latch click home.
 
 - `doorbell_ding`: tube 1's note, G5. One bar of a real two-bar door chime, struck (godot/sounds/CREDITS.md).
 - `doorbell_dong`: tube 2's note, E5, a little under four semitones lower. The same chime's other bar.

@@ -14,6 +14,7 @@ const HEIGHT_TRACK_SECONDS := 2.0 # seconds the open menu rides up or down with 
 
 var settings := Settings.new()
 var house := House.new()
+var weather := preload("res://lib/weather.gd").new()
 var player := Player.new()
 var grabber := HandGrabber.new()   # decides what each hand holds (docs/interactions.md)
 var doorways := Doorways.new()     # opens and shuts every door in a doorway, for the settings
@@ -57,6 +58,8 @@ func _ready() -> void:
 	PushButton.grabber = grabber
 	add_child(grabber)
 	house.build(self)
+	add_child(weather)
+	weather.setup(self)
 	doorways.you = player.body
 	add_child(doorways)
 	doorways.find(house)
@@ -73,6 +76,7 @@ func _ready() -> void:
 		_xr_metrics = perf_hud.xr_metrics
 	_build_menu()
 	_apply_settings()
+	_next_midnight()
 	# Show-off picket signs over the shoulder, for a video only (lib/picket_signs.gd). Made now, before the
 	# shader warm-up looks, or not at all: off, the file is never loaded.
 	if "--signs" in cmd_args or FileAccess.file_exists(Media.QUEST_DIR + "signs"):
@@ -146,6 +150,9 @@ func _dev_shot() -> void:
 		var sky := house.set_time_of_day(value.call("--time"))
 		if _env:
 			_env.background_color = sky
+	if "--weather" in args or "--season" in args:
+		weather.configure(value.call("--weather") if "--weather" in args else weather.mode,
+				value.call("--season") if "--season" in args else settings.season())
 	if "--taps" in args:
 		for b in house.behaviours:
 			if b.has_method("run"):
@@ -264,6 +271,17 @@ func _configure_quest_xr() -> void:
 			_xr_metrics = pm
 
 
+func _next_midnight() -> void:
+	house.set_moon_date(Time.get_date_dict_from_system())
+	var local := Time.get_time_dict_from_system()
+	var seconds: int = 86401 - 3600 * local.hour - 60 * local.minute - local.second
+	var midnight := get_tree().create_timer(seconds)
+	midnight.timeout.connect(func():
+		if settings.value("season") == "auto" and settings.season() != weather.season:
+			_apply_settings()
+		_next_midnight())
+
+
 func _apply_settings() -> void:
 	var ink: Array = settings.value("ink")
 	house.show_ink(ink[0], ink[1])
@@ -280,6 +298,9 @@ func _apply_settings() -> void:
 		sky = house._palette_for_hour(house.solar_hour).sky   # what set_time_of_day would give
 	if _env:
 		_env.background_color = sky
+	if settings.value("weather") == "snow" and settings.season() != "winter":
+		settings.reset("weather")
+	weather.configure(settings.value("weather"), settings.season())
 	grabber.set_grip_mode(String(settings.value("holding")))
 	player.apply(settings, ink[0])
 	if perf_hud != null:
@@ -317,6 +338,12 @@ func _build_menu() -> void:
 		if key == "lights":   # the same: only when this one changes
 			_set_lights(settings.value("lights") == "on")
 			panel.say("Every light in the house is on." if settings.value("lights") == "on" else "Every light in the house is off.")
+		if key == "weather" and settings.value("weather") == "storm":
+			panel.say("Storm brings flashes of lightning and thunder.")
+		if key == "season" and settings.value("season") == "auto":
+			panel.say("Auto follows the calendar. It's " + settings.season() + " here.")
+		elif key == "season" and settings.season() == "winter":
+			panel.say("Winter adds Snow to the Weather choices.")
 		_apply_settings())
 	panel.back_to_start.connect(_spawn)
 	panel.find_floor.connect(player.start_finding_floor)

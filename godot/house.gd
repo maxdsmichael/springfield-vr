@@ -20,11 +20,14 @@ const CYCLE_SECONDS := 900.0   # 15-minute full 24-hour day/night loop when Time
 signal lit(room: Node3D, on: bool)   # a room's lights went off or on (light()): its switches and ceiling lamps follow
 signal time_set                      # a clock was set (set_time()): every clock shows the new time at once
 signal finished_loading              # every room, portal and sound wall is in place
+signal daylight_changed(hour: float)
 
 var spawn_at := Vector3.ZERO
+var layout := {}  # The same room, window and roof bounds for sight, sound and weather.
 var spawn_yaw := 0.0
 var time_of_day := "day"
 var solar_hour := 13.2
+var overcast := 0.0
 var sky_shader: Shader
 var window_glass_shader: Shader
 var sky_materials: Array[ShaderMaterial] = []
@@ -85,7 +88,7 @@ func build(app: Node) -> void:
 	# or put a file called "gym" in the app's folder on the headset (like the TV's "autostart").
 	var gym: bool = manifest.has("gym") and ("--gym" in OS.get_cmdline_user_args() or FileAccess.file_exists(Media.QUEST_DIR + "gym"))
 	var start: Dictionary = manifest.gym if gym else manifest
-	var layout: Dictionary = manifest.get("layout", {})
+	layout = {} if gym else manifest.get("layout", {})
 	for yard_name: String in layout.get("yards", {}).keys():
 		_yards[yard_name] = true
 	spawn_at = Vector3(start.spawn[0], start.spawn[1], start.spawn[2])
@@ -337,7 +340,8 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 	for path: String in ["res://shaders/fireball.gdshader", "res://shaders/glow.gdshader", "res://shaders/tv_screen.gdshader",
 			"res://shaders/car_dirt.gdshader", "res://shaders/car_glass_dirt.gdshader", "res://shaders/cloth.gdshader",
 			"res://shaders/concrete_slab.gdshader", "res://shaders/fireplace_brick.gdshader", "res://shaders/hand_skin.gdshader",
-			"res://shaders/hearth_embers.gdshader"]:
+			"res://shaders/hearth_embers.gdshader", "res://shaders/rain_glass.gdshader",
+			"res://shaders/rain_paving.gdshader", "res://shaders/snow_ground.gdshader"]:
 		if ResourceLoader.exists(path):
 			var sh: Shader = load(path)
 			_warm_keep.append(sh)
@@ -383,6 +387,9 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 # Materials drawn as a batch of copies that the game makes later: water drops and a burning trail's flames.
 func _warm_extra_copies() -> Array[Material]:
 	var out: Array[Material] = [Water.paint()]
+	var rain := ShaderMaterial.new()
+	rain.shader = preload("res://shaders/rain.gdshader")
+	out.append(rain)
 	# Shaving foam and lipstick marks (lib/smears.gd), and a spray's mist (behaviours/spray_bottle.gd):
 	# made at load by their behaviours, but kept here too should those rooms ever load later.
 	out.append(Smears.paint(Smears.Kind.FOAM))
@@ -838,17 +845,6 @@ func _flatten_materials(mi: MeshInstance3D) -> void:
 			if is_dome and texture != null:
 				sm.set_shader_parameter("clouds_tex", texture)
 				sm.set_shader_parameter("has_clouds_tex", 1.0)
-			elif not is_dome:
-				var sb := mi.mesh.get_aabb()
-				var out_dir := Vector3(0.0, 0.0, -1.0)
-				if sb.size.x < sb.size.z:
-					var room_mid_x := (mi.get_parent() as Node3D).global_position.x + 2.0 if mi.get_parent() is Node3D else 0.0
-					out_dir = Vector3(1.0 if (mi.global_transform * sb.get_center()).x > room_mid_x else -1.0, 0.0, 0.0)
-				else:
-					var room_mid_z := (mi.get_parent() as Node3D).global_position.z - 2.0 if mi.get_parent() is Node3D else 0.0
-					out_dir = Vector3(0.0, 0.0, 1.0 if (mi.global_transform * sb.get_center()).z > room_mid_z else -1.0)
-				sm.set_shader_parameter("is_window_backdrop", 1.0)
-				sm.set_shader_parameter("sky_out", out_dir)
 			mi.set_surface_override_material(i, sm)
 			if not sm in sky_materials:
 				sky_materials.append(sm)
@@ -1837,6 +1833,14 @@ func flash_sky(colour: Color, decay_rate := 1.6) -> void:
 	_push_sky_uniforms()
 
 
+func set_moon_date(date: Dictionary) -> void:
+	# A cartoon month. Keep a sliver lit even on the darkest night.
+	var days := float(Time.get_unix_time_from_datetime_dict(date)) / 86400.0
+	var phase := 0.29 - 0.83 * cos(TAU * fposmod(days, 29.5) / 29.5)
+	for sm in sky_materials:
+		sm.set_shader_parameter("moon_phase", phase)
+
+
 func _push_sky_uniforms() -> void:
 	var fv := Vector3(_sky_flash.r, _sky_flash.g, _sky_flash.b)
 	for sm in sky_materials:
@@ -1849,6 +1853,7 @@ func _apply_solar_hour(force_rooms: bool) -> Color:
 	var pal := _palette_for_hour(solar_hour)
 	if force_rooms or absf(solar_hour - _last_paint_hour) >= 0.08:
 		_last_paint_hour = solar_hour
+		daylight_changed.emit(solar_hour)
 		_repaint_queue.clear()
 		for child in get_children():
 			if child is Node3D and child != _solids and not String(child.name).begins_with("Ink ") and not child in behaviours:
