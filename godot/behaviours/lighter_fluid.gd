@@ -9,17 +9,19 @@
 #   (authentic hollow HDPE crinkle/buckle + dry air puff through the tiny nozzle) with a light air puff.
 # - The stream landing in a fire's bed (`Fire.BED`: the kettle `barbecue`'s coals, the living-room
 #   `fireplace`'s logs) soaks it (`add_lighter_fluid(litres)`): a light squirt lights a normal barbecue fire,
-#   while soaking the coals (`>= 0.18 L`) primes Homer's iconic towering mushroom-cloud fireball!
+#   while soaking the coals (`>= 0.12 L`, about 5 s of squeezing) primes Homer's iconic towering mushroom-cloud fireball!
 # - Squirting onto an ALREADY lit fire flares it at once with an orange whoosh puff.
 # - Sprayed through a flame, a lit fire's bed or a burning trail, the stream catches from there on, and what
 #   it lands on burns. Anywhere else it lays a wet line (`FluidTrail`) on floors, walls and logs alike.
-# - Holds 0.50 L per bottle (Tidy refills).
+# - Holds 0.50 L per bottle (Tidy refills), and pours only what its thin stream carries (flow_rate): a full
+#   bottle lasts about 20 s of squeezing hard.
 extends Node3D
 
-const CAPACITY := 0.50          # litres in a full bottle
-const FLOW_RATE := 0.20         # litres per second at full squeeze
+const CAPACITY := 0.50          # litres in a full bottle: a small real bottle of charcoal lighter fluid
+const NOZZLE_R := 0.0014        # m: the jet's radius where it leaves the nozzle, a 2.8 mm stream (flow_rate)
 const JET_SPEED_MIN := 1.85     # m/s
 const JET_SPEED_MAX := 4.10     # m/s
+const SPUTTER_LITRES := 0.010   # the last of it spurts as air gets in: about 0.4 s of squeezing hard
 const STREAM_STEPS := 16
 const STREAM_SIDES := 8
 const MAX_DROPS := 40           # drops in flight at once: one every 0.034 s, gone when they land
@@ -357,6 +359,13 @@ func squirt(litres: float, explicit_target: Node = null) -> float:
 	return used
 
 
+# Litres a second the stream carries: what crosses the nozzle each second, its area times the jet's speed
+# (Q = pi r^2 v). A 2.8 mm jet at 1.85-4.10 m/s carries 11-25 ml/s, so a full 0.5 L bottle lasts about 20 s
+# of squeezing hard, as a real one does. Squeezing harder shoots it faster, so more comes out.
+func flow_rate(squeeze: float) -> float:
+	return PI * NOZZLE_R * NOZZLE_R * lerpf(JET_SPEED_MIN, JET_SPEED_MAX, squeeze) * 1000.0
+
+
 func _nearest_fire_target(at: Vector3, radius := 0.52) -> Node:
 	if app == null or not ("house" in app) or app.house == null:
 		return null
@@ -412,8 +421,8 @@ func _physics_process(dt: float) -> void:
 			_wet_hold_t += dt
 			_peak_wet_squeeze = maxf(_peak_wet_squeeze, squeeze)
 
-		var sputter := clampf(1.0 - fluid_left / 0.04, 0.0, 1.0)
-		var pour := minf(FLOW_RATE * squeeze * dt, fluid_left)
+		var sputter := clampf(1.0 - fluid_left / SPUTTER_LITRES, 0.0, 1.0)
+		var pour := minf(flow_rate(squeeze) * dt, fluid_left)
 		fluid_left -= pour
 		_update_fluid_gauge()
 
@@ -446,7 +455,7 @@ func _physics_process(dt: float) -> void:
 			var peak_sq := _peak_wet_squeeze
 			_stop_squirt_audio(true)
 			# Releasing a still-filled bottle plays the wet suck-back & slosh glug to signify fluid remains!
-			if squeeze <= 0.10 and fluid_left > 0.010 and peak_sq > 0.18:
+			if squeeze <= 0.10 and fluid_left > SPUTTER_LITRES and peak_sq > 0.18:
 				Sounds.play("fluid_glug", spout_world(), lerpf(-8.5, -3.5, peak_sq), randf_range(0.96, 1.05))
 			_peak_wet_squeeze = 0.0
 			if is_empty:
@@ -616,8 +625,10 @@ func _build_stream_tube(pts: Array[Vector3], squeeze: float, lit_v: float) -> vo
 		up_prev = side
 		var bino := tang.cross(side).normalized()
 		var v_frac := float(i) / float(maxi(n - 1, 1))
-		# A few millimetres across, as from a squeeze bottle's nozzle; where it burns, the flame round it is fatter.
-		var r := lerpf(0.0016, 0.0022 + 0.0008 * squeeze, smoothstep(0.0, 0.55, v_frac)) * (1.0 - 0.30 * smoothstep(0.75, 1.0, v_frac))
+		# It leaves the nozzle NOZZLE_R thick, the width that sets how much it pours (flow_rate). Further out it is
+		# drawn a little fuller, where a real jet starts to wobble and break into drops, so it reads at arm's
+		# length; where it burns, the flame round it is fatter.
+		var r := NOZZLE_R * lerpf(1.0, 1.25 + 0.15 * squeeze, smoothstep(0.0, 0.55, v_frac)) * (1.0 - 0.30 * smoothstep(0.75, 1.0, v_frac))
 		r *= 1.0 + 1.6 * smoothstep(lit_v, lit_v + 0.1, v_frac)
 		var ring_p: Array[Vector3] = []
 		var ring_n: Array[Vector3] = []
