@@ -178,6 +178,12 @@ static func takes(sound: String) -> Array[AudioStream]:
 	return _takes[sound]
 
 
+# The take to give a player of your own: its decoded samples once warm() has made them (a short Ogg starts
+# without decoding on the audio thread), or the take itself until then.
+static func decoded(take: AudioStream) -> AudioStream:
+	return _quick.get(take, take)
+
+
 # `loud` is in decibels (0 as recorded); `pitch` 1 as recorded, 2 an octave up. Gives back the player, or
 # null when there is no such sound.
 static func play(sound: String, at: Vector3, loud := 0.0, pitch := 1.0, bus := &"Master") -> AudioStreamPlayer3D:
@@ -191,7 +197,7 @@ static func play(sound: String, at: Vector3, loud := 0.0, pitch := 1.0, bus := &
 		if previous >= 0 and index >= previous:
 			index += 1
 		_last_take[sound] = index
-	return play_stream(_quick.get(all[index], all[index]), at, loud, pitch, bus, CARRY.get(sound, REACH))
+	return play_stream(decoded(all[index]), at, loud, pitch, bus, CARRY.get(sound, REACH))
 
 
 # One take, already chosen, played once at a point. To hear the take `play` chose from a second place

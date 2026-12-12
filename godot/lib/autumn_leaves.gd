@@ -433,7 +433,7 @@ func _rustle(point: Vector3, count: int) -> void:
 		voice.global_position = point + Vector3.UP * .08
 		_house.walls.place(voice)
 		voice.volume_db = -10.5 + minf(6.5, sqrt(count) * 2.0) - 7.0 * _damp
-		voice.stream = Sounds._quick.get(_takes[take], _takes[take])
+		voice.stream = Sounds.decoded(_takes[take])
 		voice.play()
 		return
 
