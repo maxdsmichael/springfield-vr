@@ -21,4 +21,5 @@ func setup(prop: Node3D, main: Node) -> void:
 # physics clock so the motion sleeps with the room even while the minute hand is idle.
 func _physics_process(delta: float) -> void:
 	_elapsed = fmod(_elapsed + delta, 2.0)
-	pendulum.rotation.z = 0.088 * cos(PI * _elapsed)
+	# The case can face any wall. Swing in the plane of the dial.
+	pendulum.global_basis = Basis(_axis, 0.088 * cos(PI * _elapsed))

@@ -43,23 +43,27 @@ func _grandfather(t: Node) -> void:
 	var house: Node = t.app.house
 	var before: Dictionary = house.time_dict()
 	house.set_time(15, 0)
-	t.check("at three the hour hand points right as you enter", clock.hour_hand.global_position.x > clock._pivot.x + 0.02)
-	var first: float = clock.pendulum.rotation.z
+	t.check("the clock faces west across the hall", clock._axis.dot(Vector3.LEFT) > 0.99)
+	t.check("at three the hour hand points right towards the front door", clock.hour_hand.global_position.z > clock._pivot.z + 0.02)
+	var bob := clock.pendulum.find_child("moving pendulum bob", false, false) as Node3D
+	var first := bob.global_position
 	var swing := 0.0
+	var depth := 0.0
 	for i in 50:
 		await t.get_tree().physics_frame
-		swing = maxf(swing, absf(clock.pendulum.rotation.z - first))
-	t.check("the pendulum swings when nobody is setting the time", swing > 0.02)
-	var top: Vector3 = clock._pivot + Vector3.UP * 0.112 + Vector3.BACK * 0.01
-	await t._go(t.left, top + Vector3.BACK * 0.15)
+		swing = maxf(swing, absf(bob.global_position.z - first.z))
+		depth = maxf(depth, absf(bob.global_position.x - first.x))
+	t.check("the pendulum swings along the stair wall", swing > 0.01 and depth < 0.001)
+	var top: Vector3 = clock._pivot + Vector3.UP * 0.112 + Vector3.LEFT * 0.01
+	await t._go(t.left, top + Vector3.LEFT * 0.15)
 	await t._go(t.left, top)
 	await t._grip(t.left, true)
 	t.check("the minute hand can be taken at its tip", clock.setter.holder == t.left)
-	await t._go(t.left, top + Vector3(0.113, -0.112, 0), 24)
+	await t._go(t.left, top + Vector3(0, -0.112, 0.113), 24)
 	await t._grip(t.left, false)
 	var now: Dictionary = house.time_dict()
 	t.check("a quarter turn sets the house to quarter past three", now.hour == 15 and abs(now.minute - 15) <= 1)
-	await t._go(t.left, top + Vector3.BACK * 0.28)
+	await t._go(t.left, top + Vector3.LEFT * 0.28)
 	house.set_time(before.hour, before.minute, before.second)
 
 
@@ -203,6 +207,21 @@ func _closet_clears_table(t: Node) -> void:
 		return
 	var table: MeshInstance3D = tables[0]
 	var box: AABB = table.global_transform * table.get_aabb()
+	# Check the whole swing. A rotated door's bounding box would include the empty
+	# triangle beside the leaf, so compare the corner of the case to the swept radius.
+	var clock := t.app.house.find_child("grandfather clock", true, false) as MeshInstance3D
+	t.check("the clock case is in the hall", clock != null)
+	if clock:
+		var cabinet := clock.global_transform * clock.get_aabb()
+		var corner := Vector2(cabinet.position.x, cabinet.position.z)
+		var hinge := Vector2(door._pivot.x, door._pivot.z)
+		var radius := 0.0
+		for i in 8:
+			var point: Vector3 = door.part.global_transform * (door.part as MeshInstance3D).get_aabb().get_endpoint(i)
+			radius = maxf(radius, hinge.distance_to(Vector2(point.x, point.z)))
+		var clearance := hinge.distance_to(corner) - radius
+		t.check("the clock backs up to the stair wall in line with the console", absf(cabinet.end.x - box.end.x) < 0.02 and cabinet.position.x >= box.position.x)
+		t.check("the closet clears the clock by %.0f cm" % (clearance * 100), clearance > 0.04)
 	var gap := INF
 	for degrees in [60.0, 90.0, rad_to_deg(door.high)]:
 		door.set_angle(deg_to_rad(degrees))

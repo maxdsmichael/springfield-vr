@@ -37,8 +37,11 @@ func setup(prop: Node3D, main: Node) -> void:
 		if box.size[i] < box.size[thin]:
 			thin = i
 	_axis = face.global_basis[thin].normalized()
-	var body := prop.find_child("clock body", false, false) as Node3D
-	if body and _axis.dot(_pivot - body.global_transform * (body as MeshInstance3D).mesh.get_aabb().get_center()) < 0.0:
+	# The longcase is its own cabinet. Smaller clocks have a separate body on a larger prop.
+	var body := prop.find_child("clock body", false, false) as MeshInstance3D
+	if not body:
+		body = prop as MeshInstance3D
+	if body and _axis.dot(_pivot - body.global_transform * body.get_aabb().get_center()) < 0.0:
 		_axis = -_axis
 	_hour_rest = hour_hand.global_transform
 	_minute_rest = minute_hand.global_transform

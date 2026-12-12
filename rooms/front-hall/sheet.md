@@ -1,6 +1,6 @@
 # Room sheet: Front hall and stairs
 
-A grandfather clock faces the front door. The little table has grown into a console with a drawer for odds and ends and a low shelf for shoes.
+A grandfather clock stands against the stair wall. Beside it, the console has a drawer for odds and ends and a low shelf for shoes.
 
 ## References
 
@@ -25,7 +25,7 @@ A grandfather clock faces the front door. The little table has grown into a cons
 
 Coming in the front door, the stairs are on your right. The door hangs on its west side and swings into the hall, toward the west wall. On that wall, between the door and the living room arch, is a board of three coat pegs with a coat on each. They are hung close and overlap, as coats on pegs do: the middle peg is longer, so the green coat hangs in front of the other two. The doorbell's chime box hangs on the south wall just east of the door, high over its latch side, at about 2 m. Its push is outside, on the porch.
 
-The closet door needs the space against the west wall. The console stands along the stair rail instead, with the drawer facing west. Its shallow top holds keys, mail and a potted aloe. The clock stands just beyond the console with the dial facing south. A striped runner leads past both pieces to the closet. A valley landscape hangs on the wall opposite the clock.
+The closet door needs the space against the west wall. The console stands along the stair rail instead, with the drawer facing west. Its shallow top holds keys, mail and a potted aloe. The clock sits just beyond the console, where the stair wall is tall enough for the whole case. Its dial faces west across the runner toward the valley landscape.
 
 ## Props
 
