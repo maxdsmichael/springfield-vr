@@ -139,10 +139,10 @@ func _wash_contents() -> void:
 				Fire.scorch_carried(c, -1.0)
 				c.body.set_meta("washed_clean", true)
 				for v: Vessel in c.body.find_children("*", "Vessel", true, false):
-					v.water = 0.0
+					v.take(v.water, &"dishwasher")   # washed down its drain
 				if c.looks:
 					for v: Vessel in c.looks.find_children("*", "Vessel", true, false):
-						v.water = 0.0
+						v.take(v.water, &"dishwasher")   # washed down its drain
 
 
 func _physics_process(dt: float) -> void:

@@ -256,7 +256,7 @@ func _process(dt: float) -> void:
 		var head_mouth := (app.head as Node3D).global_transform * Vector3(0, -0.08, -0.08)
 		var up_dot := prop.global_basis.y.normalized().dot(Vector3.UP)
 		if mouth_world.distance_to(head_mouth) < DRINK_NEAR and up_dot < 0.75:
-			vessel.water = maxf(vessel.water - DRINK_RATE * dt, 0.0)
+			vessel.take(DRINK_RATE * dt, &"drunk")
 			_update_mass_and_gauge()
 			Haptics.rub(hand, 0.4, 1.0, 0.08, 120.0)
 	_update_mass_and_gauge()
@@ -325,8 +325,7 @@ func _update_mass_and_gauge() -> void:
 func _on_bottle_break(holder_now: XRController3D, _speed: float) -> bool:
 	if _break_pending:
 		return true
-	var remaining := vessel.water
-	vessel.water = 0.0
+	var remaining := vessel.empty()   # its stream's too
 	vessel.sealed = true
 	var where := body.global_position
 	var ignore: Array[RID] = [body.get_rid()]
@@ -334,7 +333,7 @@ func _on_bottle_break(holder_now: XRController3D, _speed: float) -> bool:
 		_break_pending = true
 		_smash_into_neck.call_deferred(holder_now, where, remaining, ignore)
 		return true
-	if remaining > 0.005:
+	if remaining > 0.0:   # however little: Water.splash writes down what is too little to see
 		_do_splash.call_deferred(where, remaining, ignore)
 	return false   # Carried.shatter() bursts the rest of the glass
 
@@ -373,7 +372,7 @@ func _smash_into_neck(hand: XRController3D, where: Vector3, remaining: float, ig
 	if is_instance_valid(_bottom_shards):
 		_bottom_shards.queue_free()
 	_bottom_shards = Shards.burst(body.get_parent(), body.global_transform, bottom_box, GLASS_COLOUR, carried._moving)
-	if remaining > 0.005:
+	if remaining > 0.0:   # however little: Water.splash writes down what is too little to see
 		Water.splash(get_world_3d(), get_tree().current_scene, where, remaining, Water.AMBER, ignore)
 
 
