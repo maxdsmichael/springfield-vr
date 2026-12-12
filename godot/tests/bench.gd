@@ -35,8 +35,13 @@ const MAIN := preload("res://main.gd")   # the game's own eye picture size (EYE_
 # What each level changes from the game as it is ("base"), one thing each. Since 2026-12-12 the game is what the
 # "all" level was before (docs/decisions.md R10), so most levels step one thing back down from it. "old-base" is
 # the game as it was before then (foveation 3, scale 1.0, normal filter, the window tiers, props culled as
-# built), to compare with the sweeps before it. The render size and refresh rate come last in a sweep: if the
-# headset can't take one while running, the levels before it are already in bench.log.
+# built), to compare with the sweeps before it. A headset slows as it warms, so a sweep runs "base" then
+# "old-base" first, on a headset that is still cool, one after the other: the two compare with no heat between
+# them, and old-base runs where the old base did on 2026-12-12 (first, cool). That night's "all", which base is
+# now, ran last on a hot headset, so its numbers are the hotter case. old-base's smaller picture (scale 1.0) is
+# one the headset took while running that night (the old "all" came straight after scale-1.4). A bigger render
+# size and a faster refresh rate come last in a sweep: if the headset can't take one while running, the levels
+# before it are already in bench.log.
 # foveation: 0 off .. 3 high (dynamic stays as it is, so the headset still lowers it when there's headroom).
 #   The game: 1 (project.godot).
 # scale: the eye pictures' size, times the headset's own (1680 x 1760 on a Quest 3). The game: 1.2 on a Quest,
@@ -48,6 +53,7 @@ const MAIN := preload("res://main.gd")   # the game's own eye picture size (EYE_
 #   The game: 0.
 const LEVELS := {
 	"base": {},
+	"old-base": {"foveation": 3, "scale": 1.0, "supersampling": 1, "windows": "tiers", "props": 1.0},
 	"fov-medium": {"foveation": 2},
 	"fov-high": {"foveation": 3},
 	"fov-off": {"foveation": 0},
@@ -56,7 +62,6 @@ const LEVELS := {
 	"windows-first": {"windows": "first"},
 	"props-built": {"props": 1.0},
 	"props-2x": {"props": 2.0},
-	"old-base": {"foveation": 3, "scale": 1.0, "supersampling": 1, "windows": "tiers", "props": 1.0},
 	"hz-90": {"hz": 90.0},
 	"scale-1.0": {"scale": 1.0},
 	"scale-1.4": {"scale": 1.4},
