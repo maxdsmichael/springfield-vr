@@ -153,6 +153,8 @@ func run(t: Node) -> void:
 	alarm.rings = counted[0]
 	alarm.snoozes = counted[1]
 
+	_night_windows(t, house)
+
 	# The sky follows the house's time when Time of day is "local".
 	house.set_time_of_day("local")
 	house.set_time(23, 0)
@@ -165,6 +167,63 @@ func run(t: Node) -> void:
 	t.check("tidying puts the house back on the real time", _apart(house.time_dict(), real) <= 2)
 	t.check("and the clocks show it (\"%s\", \"%s\")" % [alarm.readout.text, microwave.readout.text],
 			alarm.readout.text == House.time_text(real) and microwave.readout.text == House.time_text(real))
+
+
+# Windows at night (shaders/window_glass.gdshader, House.window_light). No picture can be taken headless, so
+# each pane is looked at as its shader lays it, at its middle, straight on: from inside, its mirror over the
+# night outdoors; from outside, its glow over the room behind it. Its own colours are the real ones, as the
+# house painted them when the time of day or the room's light changed.
+func _night_windows(t: Node, house: House) -> void:
+	var panes := {}   # pane material -> its room
+	for room_name: String in ["kitchen", "living-room", "parents-bedroom"]:
+		var room := house.get_node_or_null(room_name) as Node3D
+		if room == null:
+			continue
+		for mi: MeshInstance3D in room.find_children("pane_surface", "MeshInstance3D", true, false):
+			if mi.has_meta("window_pane"):
+				panes[mi.material_override] = room
+	t.check("the kitchen, living room and parents' bedroom have window panes to look at (%d)" % panes.size(), panes.size() >= 3)
+	if panes.is_empty():
+		return
+	var rooms: Array = panes.values()
+	for room: Node3D in rooms:
+		house.light(room, true)
+
+	house.set_time_of_day("day")
+	t.check("by day the glass neither glows nor mirrors the room: clear both ways",
+			panes.keys().all(func(m: ShaderMaterial) -> bool: return m.get_shader_parameter("glow").a == 0.0 and m.get_shader_parameter("mirror").a == 0.0))
+
+	house.set_time_of_day("night")
+	var night: Dictionary = House.TIME_PALETTES.night
+	for m: ShaderMaterial in panes:
+		var room: Node3D = panes[m]
+		var glow: Color = m.get_shader_parameter("glow")
+		var mirror: Color = m.get_shader_parameter("mirror")
+		var wall: Color = m.get_shader_parameter("wall_col")
+		t.check("at night a %s window's glints catch the moonlight from outside, the room's light from inside" % room.name,
+				(m.get_shader_parameter("outdoor") as Color).is_equal_approx(night.yard) and (m.get_shader_parameter("tint") as Color).is_equal_approx(night.lit))
+		var over_sky := _over(night.sky, mirror)
+		var over_moonlit := _over(night.yard, mirror)   # the brightest thing out there: white in the moonlight
+		t.check("from inside the lit %s, the night through the glass is dark (%.2f over the sky) and the room shows in it faintly (%.2f)" % [room.name, over_sky.get_luminance(), mirror.a],
+				over_sky.get_luminance() < 0.22 and over_moonlit.get_luminance() < (night.yard as Color).get_luminance() and mirror.a > 0.15 and mirror.a < 0.5)
+		var seen := _over(wall * night.lit, glow)
+		t.check("from outside, the lit %s's window reads warm (%s, hue %.2f)" % [room.name, seen.to_html(false), seen.h],
+				seen.r > seen.g and seen.g > seen.b and seen.r - seen.b > 0.25 and seen.h > 0.02 and seen.h < 0.17)
+
+	for room: Node3D in rooms:
+		house.light(room, false)
+	for m: ShaderMaterial in panes:
+		var room: Node3D = panes[m]
+		var seen := _over(m.get_shader_parameter("wall_col") * night.off, m.get_shader_parameter("glow"))
+		t.check("with the %s's lights off, its window is dark from outside (%.2f) and mirrors nothing from inside" % [room.name, seen.get_luminance()],
+				m.get_shader_parameter("glow").a == 0.0 and m.get_shader_parameter("mirror").a == 0.0 and seen.get_luminance() < 0.3)
+	for room: Node3D in rooms:
+		house.light(room, true)
+
+
+# A layer of glass colour (alpha how much) over what is behind it, as window_glass.gdshader's over() lays it.
+static func _over(behind: Color, layer: Color) -> Color:
+	return behind.lerp(Color(layer.r, layer.g, layer.b), layer.a)
 
 
 # Seconds between two times of day, the short way round midnight.

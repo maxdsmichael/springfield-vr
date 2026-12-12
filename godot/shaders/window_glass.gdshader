@@ -13,7 +13,14 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 
-uniform vec4 tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);          // auto-updated by House._paint()
+uniform vec4 tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);          // the room's light, auto-updated by House._paint()
+// The light on each side and what it does to the glass, set by House._paint() when the time of day or the room's
+// light changes (House.window_light), never per frame. The sheen and glints catch the light on the side you look
+// from, so they never glow in the dark. Once the room is lit brighter than outdoors, its glass glows with the lamps'
+// warm light seen from outside, and mirrors the lit room faintly seen from inside. Alpha is how much; 0 by day.
+uniform vec4 outdoor : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform vec4 glow : source_color = vec4(1.0, 0.86, 0.5, 0.0);
+uniform vec4 mirror : source_color = vec4(0.0, 0.0, 0.0, 0.0);
 uniform vec2 pane_size = vec2(1.4, 1.2);                              // physical width, height in metres
 uniform vec3 pane_center = vec3(0.0);                                 // world centre of the window opening
 uniform vec3 pane_outward = vec3(0.0, 0.0, 1.0);                      // unit normal pointing OUT of the indoor room
@@ -180,6 +187,13 @@ vec3 trace_interior(vec3 ro_glass, vec3 rd, float cam_dist) {
 	return mix(lit_room, ink_col, clamp(edge_ink, 0.0, 1.0));
 }
 
+// Lays a colour `c` with coverage `ca` over what is there (col with coverage a).
+void over(inout vec3 col, inout float a, vec3 c, float ca) {
+	float out_a = ca + a * (1.0 - ca);
+	col = (c * ca + col * a * (1.0 - ca)) / max(out_a, 1e-4);
+	a = out_a;
+}
+
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_normal = normalize((MODEL_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
@@ -206,43 +220,43 @@ void fragment() {
 		interior_a = clamp(max(max(dist_fade, graze_fade), high_fade), 0.0, 1.0);
 	}
 
-	// Subtle cool-glass tint + sash perimeter depth vignette + grazing Fresnel sheen.
+	// The light on the side you look from: outdoors from outside, the room's from inside.
+	vec3 near_light = out_side > 0.0 ? outdoor.rgb : tint.rgb;
+
+	// Subtle cool-glass tint + sash perimeter depth vignette + grazing Fresnel sheen, in that light.
 	vec2 border = pane_size * 0.5 - abs(v_local_xy);
 	float sash_rim = 1.0 - smoothstep(0.0, 0.045, min(border.x, border.y));
 	float fresnel = pow(clamp(1.0 - cos_inc, 0.0, 1.0), 3.2);
-	vec3 glass_sheen_col = mix(vec3(0.84, 0.93, 1.0), vec3(0.96, 0.99, 1.0), fresnel);
+	vec3 glass_sheen_col = mix(vec3(0.84, 0.93, 1.0), vec3(0.96, 0.99, 1.0), fresnel) * near_light;
 	float glass_a = clamp(0.045 + sash_rim * 0.075 + fresnel * 0.14, 0.0, 0.30);
 
-	vec3 col = glass_sheen_col;
-	float alpha = glass_a;
-
+	// Layers from the back: the virtual room far off, then the glow or mirror, then the sheen.
+	vec3 col = vec3(0.0);
+	float alpha = 0.0;
 	if (interior_a > 0.002) {
-		vec3 room_rgb = trace_interior(v_world_pos, rd, cam_dist);
-		// Blend glass sheen gently over the virtual 3D room as interior_a approaches 1.0.
-		vec3 glazed_room = mix(room_rgb, glass_sheen_col, clamp(glass_a * 0.55, 0.0, 0.22));
-		col = mix(glass_sheen_col, glazed_room, interior_a);
-		alpha = mix(glass_a, 1.0, interior_a);
+		col = trace_interior(v_world_pos, rd, cam_dist);
+		alpha = interior_a;
 	}
+	vec4 lamp_or_mirror = out_side > 0.0 ? glow : mirror;
+	over(col, alpha, lamp_or_mirror.rgb, lamp_or_mirror.a);
+	// The sheen lies gently over the virtual room as interior_a approaches 1.0.
+	over(col, alpha, glass_sheen_col, mix(glass_a, min(glass_a * 0.55, 0.22), interior_a));
 
 	float streak_w = clamp(max(draw_streaks, interior_a), 0.0, 1.0);
 	if (streak_w > 0.01) {
 		// Mirror X when viewed from the indoor side so cel-animation streaks always slash bottom-left to top-right (/).
 		vec2 streak_p = vec2(out_side < 0.0 ? -v_local_xy.x : v_local_xy.x, v_local_xy.y);
 		vec2 sm = eval_streaks(streak_p, pane_size, cam_dist, streak_seed) * streak_w;
-		vec3 fill_col = vec3(0.96, 0.99, 1.0);
+		// A glint is light caught, so it is no brighter than the light: moonlight on a dark window, but pale
+		// over a window glowing from inside.
+		vec3 glint_light = out_side > 0.0 ? mix(outdoor.rgb, vec3(1.0), clamp(glow.a * 1.5, 0.0, 1.0)) : tint.rgb;
+		vec3 fill_col = vec3(0.96, 0.99, 1.0) * glint_light;
 		vec3 ink_col = vec3(0.102, 0.063, 0.063);
-
 		if (sm.x > 0.002) {
-			float wa = sm.x * 0.90;
-			float out_a = wa + alpha * (1.0 - wa);
-			col = (fill_col * wa + col * alpha * (1.0 - wa)) / max(out_a, 1e-4);
-			alpha = out_a;
+			over(col, alpha, fill_col, sm.x * 0.90);
 		}
 		if (sm.y > 0.002) {
-			float ia = sm.y * 0.94;
-			float out_a = ia + alpha * (1.0 - ia);
-			col = (ink_col * ia + col * alpha * (1.0 - ia)) / max(out_a, 1e-4);
-			alpha = out_a;
+			over(col, alpha, ink_col, sm.y * 0.94);
 		}
 	}
 
