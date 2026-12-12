@@ -84,6 +84,9 @@ func _plan() -> void:
 	var lawn := [Vector3(5.6, 1.34, 10.5), Vector3(6, 1.2, 4.8)]
 	_weather("clear", "lawn", lawn)
 	_weather("rain", "lawn", lawn)
+	if app.weather.cover.umbrella:
+		_steps.append({"name": "weather rain umbrella", "secs": 5.0, "path": lawn,
+				"start": _umbrella.bind(true), "end": _umbrella.bind(false)})
 	_weather("rain", "kitchen", [Vector3(6.46, 1.38, -3.9), Vector3(6.4, 1.44, -6.9)])
 	_weather("rain", "rumpus", [Vector3(13.34, 1.15, -5.45), Vector3(13.5, 1.45, -7.0)])
 	_weather("rain", "treehouse", [Vector3(8.35, 3.6, -15.4), Vector3(8.4, 3.6, -12.0)])
@@ -100,6 +103,28 @@ func _weather(mode: String, place: String, path: Array) -> void:
 			if mode == "storm":
 				app.weather._next_flash = 1.1
 	})
+
+
+# Keep the same lawn view and rain. Sweep a tilted rim across both ears.
+func _umbrella(open: bool) -> void:
+	var prop: Node = app.weather.cover.umbrella
+	var view: Node = app.house.view
+	var entry: Dictionary = view._entry_of[prop.carried]
+	if open:
+		var pole: RigidBody3D = prop.carried.body
+		pole.freeze = true
+		pole.global_transform = Transform3D(Basis(Vector3.BACK, 0.13), Vector3(5.70, 1.05, 10.27))
+		prop._set_cover(true)
+		prop._dome.scale = Vector3.ONE
+		view._lies_in(entry, "front-porch", true)
+		var sweep := create_tween().set_trans(Tween.TRANS_SINE)
+		for x in [6.46, 4.94, 5.70]:
+			sweep.tween_property(pole, "global_position:x", x, 1.5)
+	else:
+		prop.tidy()
+		prop.carried.tidy()
+		view._lies_in(entry, entry.home, false)
+	view._show_loose(entry)
 
 
 func _process(dt: float) -> void:

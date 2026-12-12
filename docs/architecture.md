@@ -142,6 +142,7 @@ The window skies and yard domes share a line of sight, a sun and a moon. The hou
 - `lib/rain_cover.gd` reads the rooms and pitched roofs once. A height map keeps rain and snow out. A second test follows the [umbrella](interactions.md#the-umbrella) along the wind. The sound, the falling drops and water collection use the same shelter.
 - `lib/precipitation.gd` draws one local batch of 1,780 drops, 2,700 in Storm or 980 flakes. Nearby glass gets moving beads. Flat paving picks up a sheen. Snow dusts both lawns. The house warms these materials before the walk.
 - `lib/weather_sounds.gd` sends the outdoors through the clearest yard bus. Opening a door changes what you hear. Where the yard overlaps a room, the room wins. Wind drives taps on each nearby pane. Try the kitchen sink and the corner of the rumpus room. The treehouse has rain on the boards above, leaves to one side and a few drips. Summer nights have crickets. Spring and summer days have birds. Autumn brings rustling leaves and winter a quieter wind.
+- `lib/umbrella_rain.gd` checks shelter at both ears. The outside rain reaches the exposed ear first. The soft drum stays at the centre of the rim. Individual drops land on the curved fabric and follow its tilt. Two reusable 3D players share eight recorded drops. Under an eave only the exposed panels make new taps.
 - Clear and Cloudy put the weather loops to sleep once the sound fades and the pipes empty. The audio server keeps playing the beds. A timer wakes the next bird. A change of daylight updates the mix.
 
 ### Where the rain goes
@@ -150,7 +151,7 @@ One millimetre of rain on a square metre gives a litre. Every fifth of a second 
 
 Use `WaterDrain.summary(tree)` to read litres. `roof_rain_litres` equals the amount at the street drain plus `roof_transit_litres`. Transit is already part of `falling_litres`. Open vessels catch their own share through the exposed mouth. `caught_rain_litres` records it before any vessel multiplier. Rain that hits a flame counts in both `steam_rain_litres` and evaporation. Only the cooling effect runs 36 times faster so exposed coals go out in seconds. The indoor fireplace stays dry. Individual streaks, the paving sheen and snow are visual.
 
-Run `python tools/test_godot.py --room weather,umbrella,rain-runoff,menu` to check the settings, sounds, shelter and water. The release tour includes a clear lawn, rain on the lawn, by the kitchen sink, in the rumpus room and in the treehouse, a yard storm and a snowy lawn. For a short desktop comparison, start Godot with `--xr-mode off --path godot -- --bench --weather-only`. Check the full release tour on Quest 3 at 72 Hz before judging the cost.
+Run `python tools/test_godot.py --room weather,umbrella,rain-runoff,menu` to check the settings, sounds, shelter and water. The release tour compares the same lawn in clear weather, in rain and under a moving umbrella. It also visits the kitchen sink, the rumpus room, the treehouse, a yard storm and a snowy lawn. For a short desktop comparison, start Godot with `--xr-mode off --path godot -- --bench --weather-only`. Check the full release tour on Quest 3 at 72 Hz before judging the cost.
 
 ## Behaviours
 
