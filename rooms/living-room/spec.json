@@ -86,7 +86,7 @@
      "source": {"game": [[[-18.9, -11.75, 1.895], [-18.4, -11.4, 2.4]]]},
      "fit": {"z": 0.26}, "at": {"x": 0.2, "y": 1.1, "z": {"bottom": 1.202}}},
 
-    {"name": "armchair", "material": "cloth", "tag": "fixed", "cap": "#197547", "behaviour": "couch",
+    {"name": "armchair", "material": "cloth", "tag": "grabbable", "mass": 25.0, "cap": "#197547", "behaviour": "couch",
      "source": {"game": [[[-15.5, -6.5, -0.05], [-13.7, -5.2, 1.4]]]},
      "fit": {"x": 0.92, "z": 0.95}, "rot": 315, "at": {"x": 1.4, "y": 3.85}},
 

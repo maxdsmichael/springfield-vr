@@ -53,8 +53,8 @@ Walk in through the arch from the hallway, facing east. The den is the north hal
 | window seat | 1.7 wide × 0.45 deep × 0.5 high, cushion 8 cm | fixed; its four doors open into a hollow bay | built from sizes |
 | TV | 0.6 wide × 0.45 high × 0.4 deep, rabbit-ear aerial | opens (TV) | the game's TV scaled to two thirds, facing south |
 | TV table | 0.9 wide × 0.45 deep × 0.4 high, orange, splayed legs | fixed | built from sizes |
-| green armchair | 0.9 wide × 0.9 deep × 0.9 high, seat at 0.42 | fixed | game armchair recoloured green |
-| beanbag | 0.9 across × 0.6 high | fixed | built from sizes |
+| green armchair | 0.9 wide × 0.9 deep × 0.9 high, seat at 0.42 | grabbable, cloth, 22 kg | game armchair recoloured green |
+| beanbag | 0.9 across × 0.6 high | grabbable, cloth, 4 kg | built from sizes |
 | football | 0.28 long | grabbable, rubber | built from sizes |
 | teddy bear | 0.3 tall | grabbable, soft | built from sizes |
 | dartboard | 0.45 across, centre 1.73 m up | fixed | built from sizes |

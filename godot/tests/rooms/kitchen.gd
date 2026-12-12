@@ -4,6 +4,9 @@ extends RefCounted
 
 
 func run(t: Node) -> void:
+	for chair in ["chair south", "chair west", "chair east", "chair north"]:
+		await t._movable_chair(chair, "kitchen", 4.5, 7.0)   # a wooden kitchen chair
+	await t._movable_chair("high chair", "kitchen", 5.0, 8.0)   # a wooden high chair
 	await _counter_spill(t)
 	var heard: Array[String] = []
 	var take_re := RegEx.create_from_string("_(?:take)?\\d+$")

@@ -3694,7 +3694,7 @@
     {
       "name": "barbecue",
       "tag": "grabbable",
-      "material": "metal",
+      "material": "sheet_metal",
       "mass": 14.0,
       "behaviour": "barbecue",
       "note": "Homer's crimson kettle charcoal barbecue grill (models/barbecue.glb, CC0) out on the back patio beneath the open sky dome: physically hollow bowl with sculpted charcoal briquettes and loose domed lid hooked on the back rim. Squirt lighter fluid on the coals and light it (or soak it for Homer's Treehouse of Horror I mushroom-cloud fireball), and douse the burning coals with water!",
@@ -3716,8 +3716,8 @@
           "name": "barbecue lid",
           "pieces": "whole",
           "loose": true,
-          "material": "metal",
-          "mass": 2.2,
+          "material": "sheet_metal",
+          "mass": 2.7,
           "box": [
             [
               6.2,

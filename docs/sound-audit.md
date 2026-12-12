@@ -11,6 +11,7 @@ This is a source and code inventory for the shipped sound effects. Keep means th
 | Pat the couch, armchair or bed | Three recorded pillow-on-couch impacts play at the contact. A hard prop landing on the upholstery also gets a damped impact. | The cloth taps are about 7 dB below the metal taps at the same speed. |
 | Tap a ceramic basin or a hard plastic appliance casing | Ceramic uses three individual taps on a cup. Plastic uses three taps on containers. Glass keeps the light glass takes. | A small transient with the material's own decay. Very light touches stay quiet. |
 | Lower and release the toaster | The lever catches and the spring releases at the lever. The toaster's own timer bell follows the release. | The recording starts at the strike and keeps the bell's decay. |
+| Drop the grill or its lid | Sheet metal rings, so the grill and its lid play their own recorded clang when they land on the patio or anything hard, not the surface's knock. | The 14 kg grill and the 2.7 kg lid both clang. On the grass, a rug or a bed the soft landing wins. |
 | Use the microwave | Buttons beep at the panel. The fan runs at the cavity. The completion signal plays there at the end of the timer. Opening the door mid-run stops the fan. | The microwave signal and the toaster bell are different recordings. The microwave's error feedback uses an appliance beep. |
 
 The chandelier now uses three short glass contacts at their recorded pitches. The glass-front hutch and bathroom cabinet close with wood first and a much quieter rattle. The toilet seat closes with plastic against ceramic.
@@ -60,7 +61,7 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 
 ## Packaged effects
 
-The table covers all 244 .ogg and .wav files in godot/sounds. The [resource index](../godot/sounds/README.md) describes the game actions that use them.
+The table covers all 248 .ogg and .wav files in godot/sounds. The [resource index](../godot/sounds/README.md) describes the game actions that use them.
 
 | File | Verdict |
 |---|---|
@@ -189,6 +190,10 @@ The table covers all 244 .ogg and .wav files in godot/sounds. The [resource inde
 | `land_metal.ogg` | Keep. Previously credited recording or layered recording. |
 | `land_metal_take2.ogg` | Keep. Previously credited recording or layered recording. |
 | `land_metal_take3.ogg` | Keep. Previously credited recording or layered recording. |
+| `land_sheet_metal_1.ogg` | Keep. Direct CC0 recording of a metal lid dropping, edited for playback. |
+| `land_sheet_metal_2.ogg` | Keep. Direct CC0 recording of a metal lid dropping, edited for playback. |
+| `land_sheet_metal_3.ogg` | Keep. Direct CC0 recording of a metal lid dropping and bouncing, edited for playback. |
+| `land_sheet_metal_4.ogg` | Keep. Direct CC0 recording of sheet metal dropping, edited for playback. |
 | `land_plastic.ogg` | Keep. Previously credited recording or layered recording. |
 | `land_plastic_take2.ogg` | Keep. Previously credited recording or layered recording. |
 | `land_plastic_take3.ogg` | Keep. Previously credited recording or layered recording. |

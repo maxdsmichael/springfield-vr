@@ -1532,7 +1532,7 @@
     },
     {
       "name": "mailbox",
-      "material": "metal",
+      "surface": "wood",
       "tag": "opens",
       "note": "The Simpsons' rural curbside mailbox beside the front walk at the sidewalk: wooden post, hollow galvanized box, a front door that folds down, a red metal flag that pivots up, and a rolled-up morning edition of The Springfield Shopper inside.",
       "source": {

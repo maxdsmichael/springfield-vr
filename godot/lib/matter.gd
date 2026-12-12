@@ -12,6 +12,8 @@
 #   breaks    metres a second: landing faster than this, it shatters (lib/interact/carried.gd). Left out: never
 #   sound     what it sounds like when it lands, and when it breaks: sounds/land_<sound> and break_<sound> (lib/sounds.gd)
 #   impact    override for a drop or a strike when the assembly sounds different from its main material
+#   rings     it rings when it lands on anything hard, so you hear it (land_<sound>), not what it fell on:
+#             a steel kettle grill on the patio clangs. On something soft (grass, a rug) the soft wins
 # Cloth only (lib/interact/cloth.gd):
 #   sheet     kilograms for a square metre
 #   stiff     0 stretches like a net, 1 hardly at all
@@ -24,6 +26,7 @@ const KINDS := {
 	"wood": {"density": 40.0, "bounce": 0.2, "friction": 0.6, "sound": "wood"},
 	"picture_frame": {"density": 40.0, "bounce": 0.2, "friction": 0.6, "sound": "wood", "impact": "picture_knock"},
 	"metal": {"density": 150.0, "bounce": 0.15, "friction": 0.4, "sound": "metal"},
+	"sheet_metal": {"density": 150.0, "bounce": 0.15, "friction": 0.4, "sound": "sheet_metal", "impact": "land_sheet_metal", "rings": true},
 	"glass": {"density": 400.0, "bounce": 0.1, "friction": 0.4, "sound": "glass", "breaks": 4.5},
 	"ceramic": {"density": 500.0, "bounce": 0.1, "friction": 0.5, "sound": "glass", "breaks": 5.0},
 	"plastic": {"density": 80.0, "bounce": 0.35, "friction": 0.5, "sound": "plastic"},
@@ -98,10 +101,12 @@ static func contact_cue(target: String, striker := "") -> String:
 		return "land_soft"
 	if target == "paper" or striker == "paper":
 		return "paper_rustle"
+	if KINDS.get(striker, {}).get("rings", false):
+		return "land_" + KINDS[striker].sound
 	match target:
 		"wood": return "door_knock"
 		"picture_frame": return "picture_knock"
-		"metal": return "knock_metal"
+		"metal", "sheet_metal": return "knock_metal"
 		"ceramic": return "knock_ceramic"
 		"concrete": return "knock_concrete"
 		"plastic": return "knock_plastic"

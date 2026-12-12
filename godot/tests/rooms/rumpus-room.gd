@@ -9,6 +9,9 @@ const OFFSET := Vector2(10.52, 2.44)   # the room's south-west corner in the hou
 
 
 func run(t: Node) -> void:
+	await t._movable_chair("armchair", ROOM, 15.0, 30.0)   # an upholstered armchair
+	await t._movable_chair("beanbag", ROOM, 2.0, 7.0)   # a bag of foam beads
+	await _armchair_dragged(t)
 	_sizes(t)
 	await _bag_batted(t)
 	await _bag_pulled(t)
@@ -24,6 +27,30 @@ func run(t: Node) -> void:
 # A room point (x east, y north, z up, from the room's south-west corner) in Godot's axes.
 func _at(x: float, y: float, z: float) -> Vector3:
 	return Vector3(OFFSET.x + x, z, -(OFFSET.y + y))
+
+
+# The green armchair is a chair that moves: a hand on its back drags it toward the TV, heavy and slow.
+func _armchair_dragged(t: Node) -> void:
+	var chair := t._holdable("Loose armchair", ROOM) as Carried
+	if chair == null:
+		return
+	var top := chair.body.global_transform * Vector3(chair.box.get_center().x, chair.box.end.y, chair.box.get_center().z)
+	var from := chair.body.global_position
+	await t._go(t.left, top + Vector3(0, 0.3, 0))
+	await t._go(t.left, top)
+	await t._grip(t.left, true)
+	t.check("a hand on the green armchair takes it", chair.holder == t.left)
+	await t._go(t.left, top + Vector3(0, 0.02, -0.4), 60)   # northward, toward the TV
+	await t._frames(20)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + Vector3(0, 0.6, 0))
+	await t._frames(150)
+	var moved := Vector2(chair.body.global_position.x - from.x, chair.body.global_position.z - from.z).length()
+	t.check("dragged, the armchair stands %.2f m nearer the TV, upright and asleep" % moved,
+			moved > 0.25 and chair.body.global_basis.y.normalized().y > 0.99 and chair.body.sleeping)
+	t.app.house.tidy()
+	await t._frames(3)
+	t.check("tidying puts the armchair back", chair.body.freeze and chair.body.global_transform.origin.distance_to(chair._home.origin) < 0.005)
 
 
 # Real sizes: a heavy bag 0.38 m across and 1 m long, hanging with its foot about 0.55 m off the floor,
