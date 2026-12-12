@@ -1427,13 +1427,51 @@ def build_outdoors(scene, spec: dict, M: dict) -> None:
 
     for r in o.get('roofs', []):   # a gable roof: two slopes up to a ridge running east to west, closed at both ends
         (x0, y0), (x1, y1) = r['box']
-        mid = (y0 + y1) / 2
+        mid, eave, cuts = (y0 + y1) / 2, r['eave'], r.get('cut', [])
+
+        def height(y: float) -> float:
+            return eave + (r['ridge'] - eave) * (1 - abs(y - mid) / ((y1 - y0) / 2))
+
+        # The roof is built cell by cell on a grid through its ridge and the corners of its cuts, so where a cut
+        # takes a piece out, the roof is closed there with a wall of its own and stays one welded shape: the
+        # slopes on either side of a cut's corner meet flat, with no line inked between them.
+        xs = sorted({x0, x1} | {c[i][0] for c in cuts for i in (0, 1) if x0 < c[i][0] < x1})
+        ys = sorted({y0, mid, y1} | {c[i][1] for c in cuts for i in (0, 1) if y0 < c[i][1] < y1})
+
+        def kept(i: int, j: int) -> bool:
+            if not (0 <= i < len(xs) - 1 and 0 <= j < len(ys) - 1):
+                return False
+            cx, cy = (xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2
+            return not any(lo[0] < cx < hi[0] and lo[1] < cy < hi[1] for lo, hi in cuts)
+
         b = bmesh.new()
-        ends = [[b.verts.new((x, y, z)) for y, z in ((y0, r['eave']), (mid, r['ridge']), (y1, r['eave']))] for x in (x0, x1)]
-        (a0, a1, a2), (b0, b1, b2) = ends
-        for face, colour in (((a0, b0, b1, a1), 0), ((a1, b1, b2, a2), 0), ((a0, a1, a2), 1), ((b0, b2, b1), 1), ((a0, a2, b2, b0), 1)):
-            b.faces.new(face).material_index = colour
+        corners = {}
+
+        def face(points, colour: int) -> None:
+            vs = []
+            for p in points:
+                key = tuple(round(c, 5) for c in p)
+                if key not in corners:
+                    corners[key] = b.verts.new(key)
+                v = corners[key]
+                if v not in vs:   # an end at the eaves is a triangle: its top and bottom corners meet
+                    vs.append(v)
+            if len(vs) >= 3:
+                b.faces.new(vs).material_index = colour
+
+        for i in range(len(xs) - 1):
+            for j in range(len(ys) - 1):
+                if not kept(i, j):
+                    continue
+                xa, xb, ya, yb = xs[i], xs[i + 1], ys[j], ys[j + 1]
+                face([(xa, ya, height(ya)), (xb, ya, height(ya)), (xb, yb, height(yb)), (xa, yb, height(yb))], 0)   # the slope
+                face([(xa, ya, eave), (xa, yb, eave), (xb, yb, eave), (xb, ya, eave)], 1)                         # the underside
+                for di, dj, (pa, qa), (pb, qb) in ((-1, 0, (xa, ya), (xa, yb)), (1, 0, (xb, ya), (xb, yb)),
+                                                    (0, -1, (xa, ya), (xb, ya)), (0, 1, (xa, yb), (xb, yb))):
+                    if not kept(i + di, j + dj):   # an edge of the roof: an end, or where a cut stops it
+                        face([(pa, qa, eave), (pb, qb, eave), (pb, qb, height(qb)), (pa, qa, height(qa))], 1)
         bmesh.ops.recalc_face_normals(b, faces=b.faces)
+        bmesh.ops.dissolve_limit(b, angle_limit=math.radians(0.1), verts=b.verts, edges=b.edges, delimit={'MATERIAL'})   # back to whole slopes
         me = bpy.data.meshes.new(r['name'])
         b.to_mesh(me)
         b.free()

@@ -478,6 +478,20 @@ class HouseLayout(unittest.TestCase):
         self.assertGreater(vx1, yx1 + 1.0)
         self.assertGreater(vz1, yz1 + 3.0)                   # and the street, a few metres back from the kerb
 
+    def test_no_roof_reaches_into_a_room(self):
+        rooms = json.loads((validate.ROOT / 'house.json').read_text(encoding='utf-8'))['rooms']
+        self.assertEqual([p for p in validate.check_neighbours(rooms) if ' roof ' in p], [])
+        yard = {'offset': [0, 0, -0.34], 'outdoors': {}}
+        room = {'offset': [1, 1, 2.74], 'size': [2, 2], 'ceiling': 2.44}   # upstairs: inside from 2.74 to 5.18
+        roof = {'box': [[0, 0], [4, 4]], 'eave': 2.98, 'ridge': 3.68}      # a low one, from 2.64 to 3.34 at its ridge
+        self.assertEqual([round(n, 2) for n in validate.roof_in_room(yard, roof, room)], [2, 2, 0.6])
+        roof['cut'] = [[[0, 0], [3, 2.5]]]                                 # left out over most of the room: its north strip is still in it
+        self.assertEqual([round(n, 2) for n in validate.roof_in_room(yard, roof, room)], [2, 0.5, 0.42])
+        roof['cut'] = [[[0, 0], [3, 3]]]                                   # left out over all of it
+        self.assertIsNone(validate.roof_in_room(yard, roof, room))
+        roof.update(eave=5.64, ridge=9.4, cut=[])                          # the house roof, from 5.30 up: on the ceiling
+        self.assertIsNone(validate.roof_in_room(yard, roof, room))
+
     def test_an_outdoor_view_stops_at_the_house(self):
         spec = json.loads((validate.ROOMS / 'front-porch' / 'spec.json').read_text(encoding='utf-8'))
         spec['outdoors']['view'] = [[-1.5, -8.4], [11.78, 9.0]]   # past the north wall: into the house
