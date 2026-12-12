@@ -61,6 +61,7 @@ they are ours, under the repo's MIT licence.
 | `fluid_squirt_1`, `fluid_squirt_2`, `fluid_squirt_3`, `fluid_squirt_loop`, `fluid_glug_1`, `fluid_glug_2` | Squeezing a filled lighter-fluid bottle (short bursts and continuous stream) and the wet suck-back glug when releasing a still-filled bottle ([behaviours/lighter_fluid.gd](../behaviours/lighter_fluid.gd)) | belanhud on Freesound, CC0 |
 | `fluid_empty_1`, `fluid_empty_2`, `fluid_empty_3`, `fluid_empty_4` | Squeezing an empty plastic lighter-fluid bottle: four hollow air-puff and plastic rebound takes ([behaviours/lighter_fluid.gd](../behaviours/lighter_fluid.gd)) | jhumbucker on Freesound, CC0 |
 | `fluid_ignite` | Volatile lighter-fluid flash transient layered into coal, hearth and mid-air flame ignition ([behaviours/barbecue.gd](../behaviours/barbecue.gd), [behaviours/fireplace.gd](../behaviours/fireplace.gd)) | edwin_p_manchester on Freesound, CC BY 4.0 |
+| `sax_note` | Lisa's saxophone: one alto sax C4, which her blues line plays higher and lower ([behaviours/saxophone.gd](../behaviours/saxophone.gd)) | totalaj on Freesound, CC0 |
 
 ## Still made from scratch
 
@@ -78,7 +79,6 @@ have nothing like them; each of those needs a real recording, listed with what t
 | `xylophone_c5` | Maggie's toy xylophone ([sheet](../../rooms/maggies-room/sheet.md)) | [maggies-room.py](../../tools/sounds/maggies-room.py) | Built from a real bar's partials; Kenney has no mallet instruments |
 | `alarm_clock_buzz` | The clock radio's alarm beeping ([sheet](../../rooms/parents-bedroom/sheet.md)) | [parents-bedroom.py](../../tools/sounds/parents-bedroom.py) | A clock radio's alarm really is an electronic beep |
 | `laundry_done` | The washer's or dryer's buzzer ([sheet](../../rooms/basement/sheet.md)) | [basement.py](../../tools/sounds/basement.py) | An electric buzzer really is a plain tone |
-| `sax_note` | Lisa's saxophone, C4 ([sheet](../../rooms/lisas-room/sheet.md)) | [lisas-room.py](../../tools/sounds/lisas-room.py) | Gap: needs a real sax note |
 | `washer_run`, `dryer_run` | The washer and dryer running ([sheet](../../rooms/basement/sheet.md)) | [basement.py](../../tools/sounds/basement.py) | Gap: Kenney has no machines |
 | `doorbell_ding`, `doorbell_dong` | The front door's two-note chime ([sheet](../../rooms/front-hall/sheet.md)) | [front-hall.py](../../tools/sounds/front-hall.py) | Gap: Kenney's bells are heavy clangs, not a chime |
 | `door_knocker_1`, `door_knocker_2`, `door_knocker_3` | Brass front-door knocker anvil strike on wood panel ([door_knocker.gd](../lib/interact/door_knocker.gd)) | [front-hall.py](../../tools/sounds/front-hall.py) | Gap: needs a real brass door-knocker recording |

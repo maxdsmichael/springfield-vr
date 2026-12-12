@@ -255,10 +255,11 @@ func _saxophone(t: Node) -> void:
 
 
 # With solos cut from your own episodes, each blow plays the next one, faded in and out, never two at once.
-# The test has none of the show's audio: two plain tones made here stand in for them. Held at the mouth.
+# The test has none of the show's audio: two of the app's own one-second sounds stand in for them, as
+# nothing may make sound in code (tools/test_tools.py). Held at the mouth.
 func _solos(t: Node, player: Node, pulled: Dictionary) -> void:
-	var first := _tone(440.0, 1.0)
-	var second := _tone(660.0, 1.0)
+	var first: AudioStream = load("res://sounds/dial_tone.wav")
+	var second: AudioStream = load("res://sounds/tv_static.wav")
 	player.solos.assign([first, second])
 	var notes: int = player.notes_played
 	pulled[t.right] = true
@@ -294,20 +295,6 @@ func _solos(t: Node, player: Node, pulled: Dictionary) -> void:
 	t.check("without solos, a blow plays the blues line again", player.notes_played == notes + 1)
 	pulled[t.right] = false
 	await t._frames(10)
-
-
-# A plain sine tone, as a 16-bit mono recording made in memory.
-func _tone(hz: float, seconds: float) -> AudioStreamWAV:
-	var rate := 22050
-	var data := PackedByteArray()
-	data.resize(int(rate * seconds) * 2)
-	for i in data.size() / 2:
-		data.encode_s16(i * 2, int(12000.0 * sin(TAU * hz * i / rate)))
-	var wav := AudioStreamWAV.new()
-	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate = rate
-	wav.data = data
-	return wav
 
 
 # Tidy the room: the books, the globe, the drawer, the lamp and the saxophone go back.

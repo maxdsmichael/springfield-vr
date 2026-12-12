@@ -257,7 +257,7 @@ The table covers all 273 .ogg and .wav files in godot/sounds. The [resource inde
 | `reflex_hit_1.wav` | Keep. Synthesized reflex punching ball smack and coil-spring oscillation. |
 | `reflex_hit_2.wav` | Keep. Synthesized reflex punching ball smack and coil-spring oscillation. |
 | `revolver_shot.wav` | Replace. Currently synthesized or approximate. |
-| `sax_note.wav` | Replace. Currently synthesized or approximate. |
+| `sax_note.ogg` | Recorded Freesound edit. CC0. |
 | `shower_curtain_rings.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `skateboard_roll.wav` | Recorded Freesound edit. CC0. |
 | `slide_knock.wav` | Keep. Previously credited recording or layered recording. |

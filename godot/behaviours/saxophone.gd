@@ -26,7 +26,7 @@ const MOUTH := Vector3(0.0, -0.09, -0.07)   # your mouth, from the middle of you
 const AT_MOUTH := 0.13                     # metres: the mouthpiece this near your mouth is in it
 const NOTE_TIME := 0.5                     # seconds each note of the line lasts while you keep blowing
 const FADE := 0.08                         # seconds a stopped note takes to die away
-# The line, in semitones from the recorded note (sax_note, a C4): a little blues lick, up and back down.
+# The line, in semitones from the recorded note (sax_note, an alto sax's C4): a little blues lick, up and back down.
 const LINE := [0, 3, 5, 6, 7, 10, 7, 5, 6, 5, 3, 0, -2, 0]
 # The solos. Each clip starts a tenth of a second before its first note, so the fade in is done by then.
 const SOLO_LOUD := 0.5                     # the show's mix, the band and all, sits behind the sax (-6 dB)
