@@ -74,11 +74,36 @@ func run(t: Node) -> void:
 			and not weather.fall.visible and not weather.is_processing())
 	await t._frames(300)
 	t.check("after runoff and fades settle no weather step is running", not weather.runoff.is_physics_processing() and not mix.is_processing())
+	await _snow(t)
 	app.settings.chosen = saved
 	app.settings.save()
 	app._apply_settings()
 	camera.queue_free()
 	app.head.make_current()
+
+
+func _snow(t: Node) -> void:
+	var app: Node = t.app
+	var weather: Node = app.weather
+	app.settings.reset("season")
+	app.settings.reset("weather")
+	app.panel.changed.emit("season", 1)
+	app.panel.changed.emit("weather", -1)
+	t.check("outside winter the arrow skips Snow", weather.mode == "storm")
+	app.panel.changed.emit("season", 1)
+	app.panel.changed.emit("season", 1)
+	app.panel.changed.emit("weather", 1)
+	app.settings.save()
+	var reloaded := Settings.new()
+	t.check("Snow reopens with Winter selected", reloaded.season() == "winter" and reloaded.value("weather") == "snow")
+	await t._frames(30)
+	t.check("winter flakes drift outside, with wind and dry glass", weather.mode == "snow" and weather.fall.visible
+			and weather.fall.drops.multimesh.visible_instance_count == weather.fall.FLAKES and weather.fall._lawns[0].visible
+			and weather.exposed(Vector3(4, 1.4, 10)) and not weather.exposed(Vector3(6, 1.4, -3.6))
+			and not weather.fall.panes[0].visible and weather.sound.players.wind_winter.playing and weather._rate() == 0.0)
+	app.panel.changed.emit("season", 1)
+	t.check("leaving winter clears the snow and updates the menu", weather.mode == "clear" and app.settings.value("weather") == "clear"
+			and not weather.fall.visible and not weather.is_processing())
 
 
 func _seasons(t: Node) -> void:

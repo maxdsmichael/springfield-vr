@@ -297,6 +297,8 @@ func _apply_settings() -> void:
 		sky = house._palette_for_hour(house.solar_hour).sky   # what set_time_of_day would give
 	if _env:
 		_env.background_color = sky
+	if settings.value("weather") == "snow" and settings.season() != "winter":
+		settings.reset("weather")
 	weather.configure(settings.value("weather"), settings.season())
 	grabber.set_grip_mode(String(settings.value("holding")))
 	player.apply(settings, ink[0])
@@ -339,6 +341,8 @@ func _build_menu() -> void:
 			panel.say("Storm brings flashes of lightning and thunder.")
 		if key == "season" and settings.value("season") == "auto":
 			panel.say("Auto follows the calendar. It's " + settings.season() + " here.")
+		elif key == "season" and settings.season() == "winter":
+			panel.say("Winter adds Snow to the Weather choices.")
 		_apply_settings())
 	panel.back_to_start.connect(_spawn)
 	panel.find_floor.connect(player.start_finding_floor)

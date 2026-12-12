@@ -6,11 +6,16 @@ const Cover := preload("res://lib/rain_cover.gd")
 const DROPS := 1780
 const DOWNPOUR := 2700
 const RAIN_SPEED := 8.0
+const FLAKES := 980
+const SNOW_SPEED := 1.08
 var cover: Cover
 var drops := MultiMeshInstance3D.new()
 var air := ShaderMaterial.new()
 var glass := ShaderMaterial.new()
 var paving := ShaderMaterial.new()
+var powder := ShaderMaterial.new()
+var _lawns: Array[MeshInstance3D] = []
+var _snow := false
 var panes: Array[MeshInstance3D] = []
 var patches: Array[MeshInstance3D] = []
 var _travel := Vector3.ZERO
@@ -28,6 +33,7 @@ func setup(house: House, shelter: Cover) -> void:
 	glass.shader = preload("res://shaders/rain_glass.gdshader")
 	glass.render_priority = 3
 	paving.shader = preload("res://shaders/rain_paving.gdshader")
+	powder.shader = preload("res://shaders/snow_ground.gdshader")
 	# A small fixed patch of noise, shared by all the paving. Sampling it
 	# is cheaper than calculating overlapping pools in each eye.
 	var noise := FastNoiseLite.new()
@@ -35,8 +41,10 @@ func setup(house: House, shelter: Cover) -> void:
 	noise.fractal_octaves = 3
 	var pattern := noise.get_seamless_image(192, 192)
 	pattern.generate_mipmaps()
-	paving.set_shader_parameter("pools", ImageTexture.create_from_image(pattern))
-	for m: ShaderMaterial in [air, paving]:
+	var map := ImageTexture.create_from_image(pattern)
+	paving.set_shader_parameter("pools", map)
+	powder.set_shader_parameter("drifts", map)
+	for m: ShaderMaterial in [air, paving, powder]:
 		m.set_shader_parameter("heights", cover.texture)
 		m.set_shader_parameter("field", Vector3(Cover.ORIGIN.x, Cover.ORIGIN.y, 1.0 / Cover.SPAN))
 	var batch := MultiMesh.new()
@@ -67,6 +75,22 @@ func setup(house: House, shelter: Cover) -> void:
 		patch.rotation.x = -PI * 0.5
 		patch.position = b.get_center() + Vector3.UP * 0.003
 		patches.append(patch)
+	# One snow surface per yard, including its paths around the house.
+	for yard: String in house.layout.get("yards", {}):
+		var tiles := ImmediateMesh.new()
+		tiles.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		for pair: Array in [house.layout.yards[yard]] + house.layout.get("also", {}).get(yard, []):
+			var b := Cover.bounds(pair)
+			for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
+				tiles.surface_add_vertex(b.position + Vector3(b.size.x * corner.x, 0.004, b.size.z * corner.y))
+		tiles.surface_end()
+		var lawn := MeshInstance3D.new()
+		lawn.mesh = tiles
+		lawn.material_override = powder
+		lawn.set_meta("no_ink", true)
+		lawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(lawn)
+		_lawns.append(lawn)
 	var bead := SphereMesh.new()
 	bead.radius = 0.009
 	bead.height = 0.033
@@ -93,8 +117,16 @@ func _surface(size: Vector2, paint: ShaderMaterial) -> MeshInstance3D:
 
 
 func change(mode: String) -> void:
-	visible = mode in ["rain", "storm"]
-	drops.multimesh.visible_instance_count = DOWNPOUR if mode == "storm" else DROPS
+	_snow = mode == "snow"
+	visible = _snow or mode in ["rain", "storm"]
+	air.set_shader_parameter("snow", _snow)
+	for lawn in _lawns:
+		lawn.visible = _snow
+	for pane in panes:
+		pane.visible = false
+	for patch in patches:
+		patch.visible = false
+	drops.multimesh.visible_instance_count = FLAKES if _snow else DOWNPOUR if mode == "storm" else DROPS
 	_drip.hide()
 	_until_leak = randf_range(2.0, 5.8)
 
@@ -104,10 +136,13 @@ func sunlight(hour: float) -> void:
 	air.set_shader_parameter("light", light)
 	glass.set_shader_parameter("light", light)
 	paving.set_shader_parameter("light", light)
+	powder.set_shader_parameter("light", light * light)
 
 
 # Called at five Hz. Sky cards and impostor windows still get droplets.
 func nearby(eye: Vector3, wind: Vector2, gust: float) -> void:
+	if _snow:
+		return
 	for i in panes.size():
 		panes[i].visible = panes[i].position.distance_squared_to(eye) < 64.0
 	for patch in patches:
@@ -121,7 +156,7 @@ func nearby(eye: Vector3, wind: Vector2, gust: float) -> void:
 
 func advance(eye: Vector3, wind: Vector2, dt: float) -> void:
 	drops.global_position = eye
-	_travel += Vector3(wind.x, -RAIN_SPEED, wind.y) * dt
+	_travel += Vector3(wind.x, -SNOW_SPEED if _snow else -RAIN_SPEED, wind.y) * dt
 	air.set_shader_parameter("travel", _travel)
 	air.set_shader_parameter("upstream", cover.upstream)
 	if cover.radius > 0.0 or _was_open:
@@ -133,7 +168,7 @@ func advance(eye: Vector3, wind: Vector2, dt: float) -> void:
 		paving.set_shader_parameter("canopy", disk)
 		paving.set_shader_parameter("normal_up", cover.canopy.basis.y)
 		_was_open = cover.radius > 0.0
-	if cover.tree.has_volume() and eye.distance_squared_to(cover.tree.get_center()) < 18.0:
+	if not _snow and cover.tree.has_volume() and eye.distance_squared_to(cover.tree.get_center()) < 18.0:
 		_drip_through_boards(dt)
 	else:
 		_drip.hide()

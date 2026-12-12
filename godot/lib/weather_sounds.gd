@@ -95,6 +95,9 @@ func sunlight(hour: float) -> void:
 # Only the change of daylight wakes this mix. The recordings loop in the
 # audio server. A bird answers from a different branch after a long silence.
 func _ambience() -> void:
+	if _mode == "snow":
+		_level("wind_winter", 0.28)
+		return
 	if _mode not in ["clear", "cloudy"] or _walls.yard_bus == &"":
 		return
 	var cloudy := _mode == "cloudy"

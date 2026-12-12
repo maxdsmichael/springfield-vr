@@ -37,8 +37,8 @@ const OPTIONS := [
 	 "names": ["Day", "Twilight", "Night", "Local time", "15m cycle"], "default": 0},
 	{"key": "season", "group": "The house", "label": "Season", "values": ["auto", "summer", "autumn", "winter", "spring"],
 	 "names": ["Auto", "Summer", "Autumn", "Winter", "Spring"], "default": 0},
-	{"key": "weather", "group": "The house", "label": "Weather", "values": ["clear", "cloudy", "rain", "storm"],
-	 "names": ["Clear", "Cloudy", "Rain", "Storm"], "default": 0},
+	{"key": "weather", "group": "The house", "label": "Weather", "values": ["clear", "cloudy", "rain", "storm", "snow"],
+	 "names": ["Clear", "Cloudy", "Rain", "Storm", "Snow"], "default": 0},
 	# Every door in a doorway swings open, or shut again (lib/doorways.gd). Cupboards and closets stay as they are.
 	{"key": "doors", "group": "The house", "label": "Doors", "values": ["shut", "open"],
 	 "names": ["All shut", "All open"], "default": 0},
@@ -84,6 +84,8 @@ func shown(key: String) -> String:
 
 func step(key: String, by: int) -> void:
 	chosen[key] = wrapi(chosen[key] + by, 0, _option(key).values.size())
+	if key == "weather" and value(key) == "snow" and season() != "winter":
+		chosen[key] = wrapi(chosen[key] + signi(by), 0, _option(key).values.size())
 
 
 func reset(key: String) -> void:

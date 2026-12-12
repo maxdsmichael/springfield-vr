@@ -88,6 +88,7 @@ func _plan() -> void:
 	_weather("rain", "rumpus", [Vector3(13.34, 1.15, -5.45), Vector3(13.5, 1.45, -7.0)])
 	_weather("rain", "treehouse", [Vector3(8.35, 3.6, -15.4), Vector3(8.4, 3.6, -12.0)])
 	_weather("storm", "yard", [Vector3(6.1, 1.34, -9.3), Vector3(5.3, 1.4, -4.4)])
+	_weather("snow", "lawn", lawn)
 	_steps[-1]["end"] = func(): app.weather.configure(saved_mode, saved_season)
 	_say("BENCH plan steps=%d rooms=%d" % [_steps.size(), rooms.size()])
 
@@ -95,7 +96,7 @@ func _plan() -> void:
 func _weather(mode: String, place: String, path: Array) -> void:
 	_steps.append({"name": "weather %s %s" % [mode, place], "secs": 5.0, "path": path,
 		"start": func():
-			app.weather.configure(mode, "summer")
+			app.weather.configure(mode, "winter" if mode == "snow" else "summer")
 			if mode == "storm":
 				app.weather._next_flash = 1.1
 	})

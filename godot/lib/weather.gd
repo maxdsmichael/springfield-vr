@@ -5,7 +5,7 @@ extends Node3D
 const Cover := preload("res://lib/rain_cover.gd")
 const Fall := preload("res://lib/precipitation.gd")
 const Ambience := preload("res://lib/weather_sounds.gd")
-const OVERCAST := {"clear": 0.0, "cloudy": 0.53, "rain": 0.78, "storm": 1.0}
+const OVERCAST := {"clear": 0.0, "cloudy": 0.53, "rain": 0.78, "storm": 1.0, "snow": 0.72}
 var mode := ""
 var season := "summer"
 var cover := Cover.new()
@@ -41,7 +41,7 @@ func setup(app: Node) -> void:
 
 
 func configure(weather: String, chosen_season: String) -> void:
-	if not OVERCAST.has(weather):
+	if not OVERCAST.has(weather) or (weather == "snow" and chosen_season != "winter"):
 		weather = "clear"
 	if season != chosen_season or mode != weather:
 		season = chosen_season
@@ -92,15 +92,20 @@ func _process(dt: float) -> void:
 	gust = clampf(0.48 + wave + (0.24 if storm else 0.0), 0.0, 1.0)
 	var bearing := _elapsed * 0.072 + 0.69 * sin(_elapsed * 0.18) + 1.1
 	wind = Vector2.from_angle(bearing) * (0.24 + gust * (4.1 if storm else 2.35))
-	cover.follow(wind, Fall.RAIN_SPEED)
+	var snow := mode == "snow"
+	if snow:
+		wind *= 0.18
+	cover.follow(wind, Fall.SNOW_SPEED if snow else Fall.RAIN_SPEED)
 	_refresh -= dt
 	if _refresh <= 0.0:
 		_refresh = 0.2
 		fall.nearby(eye, wind, gust)
-		runoff.set_rain(_rate())
-		sound.nearby(eye, wind, gust, runoff.outlets if runoff.flow_lps > 0.0 else _dry)
+		if not snow:
+			runoff.set_rain(_rate())
+			sound.nearby(eye, wind, gust, runoff.outlets if runoff.flow_lps > 0.0 else _dry)
 	fall.advance(eye, wind, dt)
-	sound.listen(eye, storm, gust)
+	if not snow:
+		sound.listen(eye, storm, gust)
 	if storm:
 		_storm(dt)
 
