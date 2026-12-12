@@ -311,6 +311,15 @@ func _slingshot_and_batting(t: Node) -> void:
 	t.check("Bart's slingshot has its elastic launch behaviour", sling_b != null and sling_c != null)
 	if sling_b and sling_c:
 		var s_at := sling_c.body.global_transform * sling_c.box.get_center()
+		# The bat lies close by, in its place or where it was dropped, and a hand takes the nearest thing: with
+		# the controller put at the slingshot's middle, its reach can find the bat first. Lay the bat aside, 0.8 m
+		# west, while the slingshot is tested; it goes back in its place for the batting after.
+		var bat_aside: Carried = t._holdable("Loose bat", ROOM)
+		if bat_aside:
+			bat_aside.tidy()
+			await t._frames(2)
+			bat_aside.body.global_position += Vector3(-0.8, 0, 0)
+			await t._frames(2)
 		await t._go(t.left, s_at + Vector3(0, 0.35, 0))
 		await t._go(t.left, s_at)
 		await t._grip(t.left, true)
@@ -342,6 +351,8 @@ func _slingshot_and_batting(t: Node) -> void:
 	var ball_c: Carried = t._holdable("Loose toy ball", ROOM)
 	t.check("Bart's wooden bat has its batting behaviour", bat_b != null and bat_c != null and ball_c != null)
 	if bat_b and bat_c and ball_c:
+		bat_c.tidy()   # back in its place from where the slingshot's test laid it
+		await t._frames(2)
 		var tee := at(1.55, 2.10, 0.95)
 		await t._go(t.left, bat_c.body.global_transform * bat_c.box.get_center(), 8)
 		await t._grip(t.left, true)
