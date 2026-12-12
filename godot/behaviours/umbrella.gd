@@ -16,6 +16,7 @@ var _dome: MeshInstance3D
 var _cover: CollisionShape3D
 var _folded_shape: Shape3D
 var _clearance := PhysicsShapeQueryParameters3D.new()
+var _stops_walking := 0   # the FURNITURE layer Carried gave it, or 0 (_walk_through)
 var _pressed := false
 var _opening := false
 var _stroke := 0.0
@@ -50,9 +51,12 @@ func setup(prop: Node3D, app: Node) -> void:
 	_clearance.shape = hull
 	_clearance.collision_mask = carried.body.collision_mask
 	_clearance.exclude = [carried.body.get_rid()]
+	_stops_walking = carried.body.collision_layer & Layers.FURNITURE
 	carried.taken.connect(func(hand: XRController3D):
 		_pressed = _grabber.pulling_trigger(hand)
+		_walk_through(true)
 		set_physics_process(true))
+	carried.released.connect(func(_hand: XRController3D): _walk_through(false))
 	carried.put_back.connect(tidy)
 	add_to_group("rain_umbrella")
 	tidy()
@@ -75,10 +79,20 @@ func rain_point(facet: int, reach: float) -> Vector3:
 
 
 func tidy() -> void:
+	_walk_through(carried.holder != null)
 	_opening = false
 	_stroke = 0.0
 	_set_cover(false)
 	set_physics_process(false)
+
+
+# On its shelf or lying where it fell, it stops the walking body like any loose thing as tall (Carried.BIG,
+# its own height). In a hand it mustn't: held over your head, the open cover sits right round the walking
+# body, and on a probe walk it held you to 1.9 m where you'd otherwise go 3.4. Folded and held close in
+# front, it pushed you aside. So it lets the body through while it is held, and stops it again let go.
+func _walk_through(held: bool) -> void:
+	var layer := carried.body.collision_layer & ~Layers.FURNITURE
+	carried.body.collision_layer = layer if held else layer | _stops_walking
 
 
 func _set_cover(open: bool) -> void:
