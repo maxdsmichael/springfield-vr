@@ -84,16 +84,15 @@ func crown(room: String, tree: String, palette: int) -> void:
 		return
 	if crown_mesh.get_meta("batched", false):
 		var batch := root.get_node("StaticBatch") as MeshInstance3D
-		var ranges: Array = batch.mesh.get_meta("crowns", [])
-		if ranges.is_empty():
-			return
 		# In the untextured batch only RGBA8 colours live in the attribute
 		# buffer. Pack both choices once so a season change needs no rebuild.
-		for span: Array in ranges[1]:
-			if span[0] == tree:
-				var autumn: Color = PALETTE[palette][span[1] % 3]
-				_ranges.append([batch.mesh, ranges[0], span[2] * 4,
-						_swatch(span[3], span[4]), _swatch(span[3], autumn)])
+		# One [surface, spans] entry for each batch surface that holds crowns.
+		for surface: Array in batch.mesh.get_meta("crowns", []):
+			for span: Array in surface[1]:
+				if span[0] == tree:
+					var autumn: Color = PALETTE[palette][span[1] % 3]
+					_ranges.append([batch.mesh, surface[0], span[2] * 4,
+							_swatch(span[3], span[4]), _swatch(span[3], autumn)])
 		return
 	for i in crown_mesh.get_surface_override_material_count():
 		var shared := crown_mesh.get_surface_override_material(i) as BaseMaterial3D

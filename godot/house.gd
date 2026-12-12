@@ -1402,7 +1402,11 @@ func _batch_static_rooms() -> void:
 			var flags := 0
 			if bucket.has("crowns"):
 				flags = Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE
-				batch_mesh.set_meta("crowns", [batch_mesh.get_surface_count(), bucket.crowns])
+				# One [surface, spans] entry per bucket that holds crowns: two buckets (a different cull mode,
+				# say) each keep theirs, rather than the second overwriting the first and leaving trees green.
+				var crown_surfaces: Array = batch_mesh.get_meta("crowns", [])
+				crown_surfaces.append([batch_mesh.get_surface_count(), bucket.crowns])
+				batch_mesh.set_meta("crowns", crown_surfaces)
 			batch_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arr, [], {}, flags)
 			var bmat := StandardMaterial3D.new()
 			bmat.albedo_color = Color.WHITE
