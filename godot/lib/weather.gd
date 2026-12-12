@@ -23,11 +23,18 @@ var _flash := 0.0
 var _thunder_in := -1.0
 var _distance := 0.0
 var _dry := PackedVector3Array()
+var _set_up := false   # stays false in the gym (setup)
 
 
 func setup(app: Node) -> void:
 	_house = app.house
 	_env = app._env
+	# The gym (house.gd) loads one test room with no layout: no yards or roofs to bake shelter from, so
+	# rain would fall through its ceiling and put out every flame. It stays clear, with nothing set up.
+	if _house.layout.is_empty():
+		set_process(false)
+		return
+	_set_up = true
 	cover.bake(_house)
 	add_child(fall)
 	fall.setup(_house, cover)
@@ -41,6 +48,10 @@ func setup(app: Node) -> void:
 
 
 func configure(weather: String, chosen_season: String) -> void:
+	if not _set_up:   # the gym: always clear, with nothing to change
+		mode = "clear"
+		season = chosen_season
+		return
 	if not OVERCAST.has(weather) or (weather == "snow" and chosen_season != "winter"):
 		weather = "clear"
 	if season != chosen_season or mode != weather:
