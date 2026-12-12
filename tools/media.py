@@ -9,7 +9,7 @@
     python tools/media.py vhs "<covers folder>" [--pc]      Season 1-10 VHS cover art (S01.jpg .. S10.png)
 
 Folders come from local.json (tools/setup.py). Episodes are converted to the only video format Godot
-plays, Ogg Theora (320x240 mono, ~45 MB per episode), cached in out/episodes. Needs ffmpeg on PATH.
+plays, Ogg Theora (480x360 mono, ~160 MB per episode), cached in out/episodes. Needs ffmpeg on PATH.
 Each one's opening is found too (where it starts, the couch gag, where the show starts), so the TV can
 start it as the settings ask; out/episodes/starts.json goes with them. So does a glow track for each
 (S03E02.glow): the picture's average colour, GLOW_RATE times a second, which the TV's light on the room
@@ -105,8 +105,10 @@ def convert(item: tuple[str, Path]) -> Path:
     if not converted.exists():
         partial = converted.with_suffix('.part.ogv')
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(source), '-map', '0:v:0', '-map', '0:a:0',
-                        '-vf', r'crop=min(iw\,ih*4/3):ih,scale=320:240', '-pix_fmt', 'yuv420p',
-                        '-c:v', 'libtheora', '-q:v', '3', '-c:a', 'libvorbis', '-q:a', '0', '-ac', '1', str(partial)],
+                        # 480x360 at q6: 320x240 looked soft on the headset. Tested on the Quest 3: it still
+                        # holds 72 fps with the TV playing (about +1.2 ms CPU), and all of seasons 1-11 fit.
+                        '-vf', r'crop=min(iw\,ih*4/3):ih,scale=480:360', '-pix_fmt', 'yuv420p',
+                        '-c:v', 'libtheora', '-q:v', '6', '-c:a', 'libvorbis', '-q:a', '2', '-ac', '1', str(partial)],
                        check=True, stdin=subprocess.DEVNULL)
         partial.rename(converted)
     print('converted', converted.name, converted.stat().st_size // 2**20, 'MB', flush=True)
