@@ -1,7 +1,11 @@
 // Tiny beads and the occasional long runnel, on the plane of the real glass.
 // Wind pressure drives both these marks and the recorded taps on that pane.
+// Laid on with premultiplied alpha: a bead dims a little of what is behind it on its dark side and adds
+// light of its own where it shines. So it reads as water on any glass, whatever is behind it: a lit
+// window glowing warm at night (a bead drawn in its own flat colour there was darker than the glow, a
+// speck of dirt), the dark yard seen from inside, or a bright daytime sky.
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_premul_alpha;
 uniform vec2 wind;
 uniform float gust;
 uniform float light = 1.0;
@@ -30,7 +34,10 @@ void fragment() {
 	float r = length(d);
 	float bead = 1.0 - smoothstep(radius * 0.6, radius + 0.012, r);
 	float trail = (1.0 - smoothstep(0.0, radius * 0.67, abs(d.x))) * step(0.0, d.y) * (1.0 - smoothstep(0.0, run * 1.45 + 0.01, d.y));
-	float shine = smoothstep(-0.03, 0.04, d.y - d.x);
-	ALBEDO = mix(vec3(0.15, 0.28, 0.40), vec3(0.93, 0.98, 1.0), max(shine, trail)) * light;
-	ALPHA = max(bead * 0.72, trail * 0.33) * smoothstep(0.0, 0.04, phase) * (1.0 - smoothstep(0.8, 1.0, phase)) * smoothstep(h - 0.12, h + 0.10, pressure);
+	float shine = max(smoothstep(-0.03, 0.04, d.y - d.x), trail);
+	float cover = max(bead * 0.72, trail * 0.33) * smoothstep(0.0, 0.04, phase) * (1.0 - smoothstep(0.8, 1.0, phase)) * smoothstep(h - 0.12, h + 0.10, pressure);
+	// The dark side hides 45% of what is behind and tints it cool; the shining side hides 25% and adds pale light.
+	vec3 own = mix(vec3(0.15, 0.28, 0.40) * 0.45, vec3(0.93, 0.98, 1.0) * 0.8, shine) * light;
+	ALBEDO = own * cover;
+	ALPHA = cover * mix(0.45, 0.25, shine);
 }

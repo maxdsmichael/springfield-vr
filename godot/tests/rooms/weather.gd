@@ -26,6 +26,12 @@ func run(t: Node) -> void:
 	await t._frames(22)
 	t.check("the yard has visible rain and a playing outdoor recording", weather.fall.visible and weather.fall.drops.multimesh.visible_instance_count > 0
 			and mix.players.rain_open.playing and mix.players.rain_open.bus == &"Walls front-porch")
+	# Beads on a window lit warm at night were drawn in their own flat colour, darker than the glow behind
+	# them: specks of dirt. Laid on with premultiplied alpha they dim what is behind on their dark side and add
+	# light where they shine, so they read as water on any glass (seen in local renders at night and by day).
+	var beads: String = (weather.fall.glass as ShaderMaterial).shader.code
+	t.check("rain beads add their shine to the glass behind them rather than painting over it",
+			beads.contains("blend_premul_alpha") and beads.contains("ALBEDO = own * cover;") and beads.contains("ALPHA = cover * mix(0.45, 0.25, shine);"))
 	t.check("open lawn, porch, treehouse interior and exposed roof use the same map as the drops",
 			weather.exposed(camera.position) and not weather.exposed(Vector3(5.6, 1.5, 6.3))
 			and not weather.exposed(Vector3(8.4, 3.56, -15)) and weather.exposed(Vector3(8.4, 5.6, -15)))
