@@ -19,7 +19,7 @@
 #
 # A room with something in it that must be seen as it is from outside (a TV that is on: its picture and
 # its light on the room) is "live" (set_live). Its windows draw it from any distance, and its glass stops
-# painting a room of its own over it. From further than WINDOW_ARCH_DIST, a live room next to the room a
+# painting a room of its own over it. From further than window_arch_dist, a live room next to the room a
 # window looks into is drawn too when its opening shows through the window (the TV room behind the living room).
 #
 # When the view changes, what comes into view is drawn that same frame. What goes out of view stays
@@ -63,9 +63,6 @@ const SHUT := 0.02          # radians: a door nearer shut than this hides what i
 const WALLS := 0.35         # metres: a room's outside walls stand this far out from its box, at most
 const INDOOR_WALL := 0.12   # metres: exterior wall thickness of an indoor room horizontally (0 vertically for coplanar storeys)
 const EYES := 0.06          # metres: a window's opening counts this much bigger all round, for either eye (3 cm to the side) and a head moving during the frame
-const WINDOW_ARCH_DIST := 2.8  # metres: peering into an exterior window draws interior arches behind it (covers front lawn bay test at 2.67 m)
-const WINDOW_CULL_DIST := 6.8  # metres: beyond this (once window_glass.gdshader reaches 100% 3D interior mapping at 6.6 m), the 3D room is culled
-const WINDOW_HIGH_SILL := 1.38 # metres: looking up from ground level at a 2nd-storey window (sill > 1.38 m above eye) uses 1-quad 3D interior mapping
 const HIDE_PER_FRAME := 350 # things put away each frame, at most, after they go out of view
 const HIDE_AFTER := 36      # frames (half a second) a room or doorway stays drawn after it goes out of
                             # view: a head moving back and forth at the edge of a doorway costs nothing
@@ -89,6 +86,12 @@ var drawn := {}             # what was drawn last frame: room name -> true for a
 var awake := {}             # room name -> true while its things are working
 var impostor_rooms := {}    # room name -> true when in view through a distant/2nd-storey window and rendered by 1-quad 3D interior mapping
 var live := {}              # room name -> true while it must be seen as itself from outside (set_live): never as interior mapping
+# The window tiers seen from a yard (_look_in). Vars, so the benchmark tour's detail levels can widen them
+# (tests/bench.gd); window_glass.gdshader's fades match them (fade_start, fade_end, graze_start, high_start).
+var window_arch_dist := 2.8  # metres: peering into an exterior window draws interior arches behind it (covers front lawn bay test at 2.67 m)
+var window_cull_dist := 6.8  # metres: beyond this (once window_glass.gdshader reaches 100% 3D interior mapping at 6.6 m), the 3D room is culled
+var window_high_sill := 1.38 # metres: looking up from ground level at a 2nd-storey window (sill > 1.38 m above eye) uses 1-quad 3D interior mapping
+var window_graze := 4.6      # metres: past this, a window seen at a steep slant (cos < 0.18) uses 1-quad 3D interior mapping too
 var _yards := {}            # yard room name -> true
 var _of := {}               # room name -> indices of its portals
 var _windows_of := {}       # room name -> indices of its windows
@@ -443,7 +446,7 @@ func _sort_nodes() -> void:
 				if entry.home == room and entry.nodes.size() > 0 and near.intersects(_nodes[entry.nodes[0]].global_transform * _nodes[entry.nodes[0]].get_aabb()):
 					entry.doors.append(p.key[room])
 	# Exterior window panes belong to BOTH their indoor room and the outdoor yard they face so that when
-	# a distant building's interior room is culled (> WINDOW_CULL_DIST), its 2-triangle 3D interior-mapping
+	# a distant building's interior room is culled (> window_cull_dist), its 2-triangle 3D interior-mapping
 	# window quad stays visible on the building facade.
 	for yard: String in _windows_into:
 		if not _groups.has("room " + yard):
@@ -693,10 +696,10 @@ func _look_through(room: String, view: PackedVector2Array, came: int, deep: int,
 				if port_poly.size() >= 3 and not (via_window and _yards.has(beyond)):
 					var pbox: AABB = p.box
 					var dist := _eye.distance_to(_eye.clamp(pbox.position, pbox.end))
-					if dist <= WINDOW_CULL_DIST or live.has(beyond):
+					if dist <= window_cull_dist or live.has(beyond):
 						_seen[beyond] = true
 						_seen_portal[beyond] = true
-						if dist <= WINDOW_ARCH_DIST and _first_view(beyond, port_poly):
+						if dist <= window_arch_dist and _first_view(beyond, port_poly):
 							_look_through(beyond, port_poly, i, maxi(deep + 1, ROOMS_DEEP - 1), to_view, via_window)
 			continue
 		if via_window and _yards.has(beyond):   # peering in through an exterior window never chains back out into another outdoor yard
@@ -716,7 +719,7 @@ func _look_through(room: String, view: PackedVector2Array, came: int, deep: int,
 		for i: int in _windows_of[room]:
 			var w: Dictionary = windows[i]
 			var wbox: AABB = w.box
-			if _eye.distance_to(_eye.clamp(wbox.position, wbox.end)) > WINDOW_CULL_DIST:
+			if _eye.distance_to(_eye.clamp(wbox.position, wbox.end)) > window_cull_dist:
 				continue
 			var through := _through(w.points, view, to_view)
 			if through.size() >= 3:
@@ -736,10 +739,10 @@ func _first_view(key: String, poly: PackedVector2Array) -> bool:
 
 
 # In through a window, from the yard it opens on:
-# - Close (<= WINDOW_ARCH_DIST): draw the room and up to 2 interior portal hops behind it.
-# - Mid (WINDOW_ARCH_DIST..WINDOW_CULL_DIST): draw the window's own room without chaining deeper through
+# - Close (<= window_arch_dist): draw the room and up to 2 interior portal hops behind it.
+# - Mid (window_arch_dist..window_cull_dist): draw the window's own room without chaining deeper through
 #   2nd/3rd-hop interior arches while window_glass.gdshader smoothly cross-fades in across 6.2..8.3 m.
-# - Far (> WINDOW_CULL_DIST, or steep sidewalk grazing angles): skip the 3D interior room completely and
+# - Far (> window_cull_dist, or steep sidewalk grazing angles): skip the 3D interior room completely and
 #   let the window's 2-triangle 3D Stereoscopic Interior Mapping shader stand in for it.
 func _look_in(i: int, view: PackedVector2Array, to_view: Transform3D) -> void:
 	var window: Dictionary = windows[i]
@@ -755,13 +758,13 @@ func _look_in(i: int, view: PackedVector2Array, to_view: Transform3D) -> void:
 	var center_dist := maxf(_eye.distance_to(window.center), 0.001)
 	var cos_inc := perp / center_dist
 	var below_sill := wbox.position.y - _eye.y
-	if not live.has(window.room) and (dist > WINDOW_CULL_DIST or below_sill > WINDOW_HIGH_SILL or (dist > 4.6 and cos_inc < 0.18)):
+	if not live.has(window.room) and (dist > window_cull_dist or below_sill > window_high_sill or (dist > window_graze and cos_inc < 0.18)):
 		if not _seen.has(window.room):
 			impostor_rooms[window.room] = true
 		return
 	_seen[window.room] = true
 	impostor_rooms.erase(window.room)
-	if dist > WINDOW_ARCH_DIST:   # far: only a live room next door is looked for
+	if dist > window_arch_dist:   # far: only a live room next door is looked for
 		if not live.is_empty():
 			_look_live(window.room, through, to_view)
 		return

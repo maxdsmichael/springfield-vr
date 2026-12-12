@@ -51,6 +51,7 @@ var _flat_mats := {}
 var _paint_lists := {}          # room Node3D -> [its meshes to paint, what each is (PAINT_* bits)]: see _paint
 var _user_models := -1          # whether Media.folder("models") holds any .glb: -1 not looked yet, 0 no, 1 yes
 var _repaint_queue := []           # rooms still to repaint for the sky's slow drift, one a frame
+var _distance_lod: Array = []      # [GeometryInstance3D, the visibility_range_end _apply_distance_lod gave it]
 
 
 func _init() -> void:
@@ -1273,10 +1274,21 @@ func _apply_distance_lod() -> void:
 				outline_end = 14.0
 			if mesh_end > 0.0:
 				mi.visibility_range_end = mesh_end
+				_distance_lod.append([mi, mesh_end])
 			if outline_end > 0.0:
 				for sub in mi.get_children():
 					if sub is MeshInstance3D and (sub.material_override == ink_material or sub.material_override == line_material):
 						(sub as MeshInstance3D).visibility_range_end = outline_end
+						_distance_lod.append([sub, outline_end])
+
+
+# How far the small props and outlines _apply_distance_lod culls are drawn: 1 as it set them, 2 twice as far,
+# 0 at any distance. The benchmark tour's detail levels use it (tests/bench.gd). What it culled was kept out of
+# the room's StaticBatch, so with 0 those meshes are each still drawn on their own.
+func set_distance_lod(scale: float) -> void:
+	for pair: Array in _distance_lod:
+		if is_instance_valid(pair[0]):
+			(pair[0] as GeometryInstance3D).visibility_range_end = pair[1] * scale
 
 
 # Each room's still, plain-painted meshes are merged into one StaticBatch: a draw call for each paint, not

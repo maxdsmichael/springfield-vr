@@ -8,9 +8,49 @@
 # frame in a view's first half second (teleporting there), kept apart so it doesn't hide the steady cost.
 # Walks go through every doorway and arch at walking pace with every door open, which is where frames
 # dropped when you crossed a threshold. The water steps run every tap and spill a bucket on the kitchen floor.
+#
+# Detail levels: write level names in the bench file (or pass `--bench-levels a,b` on a desktop), and the
+# tour runs once per level, the house tidied between (spilt water mopped up, the doors opened again). Each
+# step's line then starts with its level (`BENCH fov-low:view_tv-room ...`), each level's settings are
+# logged as the headset took them (`BENCH level ...`: the eye picture's size and the refresh rate really in
+# use), and each ends with its own `BENCH total`. `sweep` runs every level in LEVELS. An empty file runs the
+# tour once, as the game is. Foveation, render size, refresh rate and the compositor only exist on a headset.
+#   echo sweep > bench && adb push bench /sdcard/Android/data/org.springfieldvr.app/files/bench
 extends Node
 
 const WARMUP_S := 20.0    # the house settles, the menu goes, shaders that warm up at load have warmed up
+const SETTLE_S := 3.0     # after a level's tidy and settings: a new render size or refresh rate takes hold
+# What each level changes from the game as it is ("base"). One change each, then all of them together. The
+# render size and refresh rate come last in a sweep: if the headset can't take one while running, the levels
+# before it are already in bench.log.
+# foveation: 0 off .. 3 high (dynamic stays as it is, so the headset still lowers it when there's headroom).
+# scale: the eye pictures' size, times the headset's own (1680 x 1760 on a Quest 3).
+# supersampling: the compositor's filter for our picture, 1 normal, 2 quality.
+# hz: the refresh rate, with physics ticking as often.
+# windows: the window tiers from a yard (WINDOWS). props: how far small props and outlines are drawn
+# (House.set_distance_lod: 1 as built, 0 any distance).
+const LEVELS := {
+	"base": {},
+	"fov-medium": {"foveation": 2},
+	"fov-low": {"foveation": 1},
+	"fov-off": {"foveation": 0},
+	"supersample": {"supersampling": 2},
+	"windows": {"windows": "first"},
+	"windows-full": {"windows": "full"},
+	"props-2x": {"props": 2.0},
+	"props": {"props": 0.0},
+	"hz-90": {"hz": 90.0},
+	"scale-1.2": {"scale": 1.2},
+	"scale-1.4": {"scale": 1.4},
+	"all": {"foveation": 1, "scale": 1.2, "supersampling": 2, "windows": "full", "props": 0.0},
+}
+# The window tiers (RoomView window_*, window_glass.gdshader): "now" as the game is; "first" as they were
+# first made (2026-12-10, real room to 8.5 m, arches to 4.6 m, no high-window cut); "full" never a painted room.
+const WINDOWS := {
+	"now": {"arch": 2.8, "cull": 6.8, "high": 1.38, "graze": 4.6, "fade_start": 5.0, "fade_end": 6.6, "graze_start": 3.8, "high_start": 0.9},
+	"first": {"arch": 4.6, "cull": 8.5, "high": 1000.0, "graze": 5.7, "fade_start": 6.2, "fade_end": 8.3, "graze_start": 4.2, "high_start": 1000.0},
+	"full": {"arch": 1000.0, "cull": 1000.0, "high": 1000.0, "graze": 1000.0, "fade_start": 1000.0, "fade_end": 1001.0, "graze_start": 1000.0, "high_start": 1000.0},
+}
 const WALK_SPEED := 1.3   # metres a second, a normal walk
 const EYE := 1.6
 
@@ -20,15 +60,24 @@ var _i := -1
 var _t := 0.0
 var _wait := WARMUP_S
 var _s := {}               # the step being measured
-var _all := {"frames": 0, "time": 0.0, "drops": 0, "worst": 0.0}
+var _all := {"frames": 0, "time": 0.0, "drops": 0, "worst": 0.0, "gpu": 0.0, "draws": 0}
 var _file: FileAccess      # the same lines in bench.log (the Quest's files folder, else user://): the log can drop lines
+var _levels: Array = []    # detail levels still to run; empty: one tour, as the game is
+var _level := ""           # the level running now ("" with no levels)
+var _base := {}            # the game's own settings, put back before each level changes its one thing
+var _then := Callable()    # what to do once _wait runs out
+var _hz := 72.0            # the refresh rate in use: a frame slower than 1.5 of these is a drop
 
 
 func _ready() -> void:
 	app = get_parent()
 	var dir := Media.QUEST_DIR if DirAccess.dir_exists_absolute(Media.QUEST_DIR) else "user://"
+	var flag := FileAccess.get_file_as_string(Media.QUEST_DIR + "bench") if FileAccess.file_exists(Media.QUEST_DIR + "bench") else ""
 	_file = FileAccess.open(dir + "bench.log", FileAccess.WRITE)
 	_plan()
+	_levels = _wanted(flag)
+	_base = _settings_now()
+	_then = _begin
 
 
 func _plan() -> void:
@@ -76,17 +125,59 @@ func _plan() -> void:
 		far.y = b.position.y + EYE
 		far += (far - middle).normalized() * 0.4 * maxf(b.size.x, b.size.z)
 		_steps.append({"name": "yard " + yard, "secs": 4.0, "path": [far, middle]})
+	# And close up, 3.5 m out from the front and the back walls, looking up at both storeys' windows: where
+	# the window tiers decide between the real room and its painted stand-in.
+	for v in [["front-porch", [5.0, 1.26, 8.75], [5.0, 3.2, 0.0]], ["back-yard", [4.4, 1.26, -8.25], [4.4, 3.2, 0.0]]]:
+		if layout.get("yards", {}).has(v[0]):
+			_steps.append({"name": "yard %s near" % v[0], "secs": 4.0, "path": [_v(v[1]), _v(v[2])]})
 	_say("BENCH plan steps=%d rooms=%d" % [_steps.size(), rooms.size()])
+
+
+# The levels the bench file (or --bench-levels) names, known ones only, in order; "sweep" is all of them.
+func _wanted(flag: String) -> Array:
+	var args := OS.get_cmdline_user_args()
+	if "--bench-levels" in args:
+		flag = args[args.find("--bench-levels") + 1]
+	var names: Array = []
+	for word in flag.replace(",", " ").split(" ", false):
+		word = word.strip_edges()
+		if word == "sweep":
+			names.append_array(LEVELS.keys())
+		elif LEVELS.has(word):
+			names.append(word)
+		elif word != "":
+			_say("BENCH unknown level %s (known: sweep %s)" % [word, " ".join(LEVELS.keys())])
+	return names
+
+
+# Starts the tour, or the next level's: the house tidied, every door open, the level's settings on, and a
+# few seconds for them to take hold before anything is measured.
+func _begin() -> void:
+	app.player.body.enabled = false
+	var want := {}
+	if not _levels.is_empty():
+		_level = _levels.pop_front()
+		app.house.tidy()
+		want = _base.merged(LEVELS[_level], true)
+		_apply(want)
+	if "doorways" in app:
+		app.doorways.set_all(true, true)
+	_i = -1
+	_all = {"frames": 0, "time": 0.0, "drops": 0, "worst": 0.0, "gpu": 0.0, "draws": 0}
+	if _level == "":
+		_next()
+		return
+	_wait = SETTLE_S
+	_then = func():
+		_say(_describe(want))   # after the settle: a new render size or refresh rate has taken hold by now
+		_next()
 
 
 func _process(dt: float) -> void:
 	if _wait > 0.0:
 		_wait -= dt
 		if _wait <= 0.0:
-			app.player.body.enabled = false
-			if "doorways" in app:
-				app.doorways.set_all(true, true)
-			_next()
+			_then.call()
 		return
 	_t += dt
 	var s := _s
@@ -98,7 +189,7 @@ func _process(dt: float) -> void:
 		s["frames"] += 1
 		s["time"] += dt
 		s["worst"] = maxf(s["worst"], dt)
-		if dt > 1.5 / 72.0:
+		if dt > 1.5 / _hz:
 			s["drops"] += 1
 		s["cpu"] = maxf(s["cpu"], Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 		s["phys"] = maxf(s["phys"], Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
@@ -116,7 +207,13 @@ func _next() -> void:
 		_steps[_i]["end"].call()
 	_i += 1
 	if _i >= _steps.size():
-		_say("BENCH total fps=%.1f worst_ms=%.1f drops=%d" % [_all["frames"] / maxf(_all["time"], 0.001), _all["worst"] * 1000.0, _all["drops"]])
+		_say("BENCH total%s fps=%.1f worst_ms=%.1f drops=%d gpu_ms=%.1f draws=%d" % [(" level=" + _level) if _level != "" else "",
+			_all["frames"] / maxf(_all["time"], 0.001), _all["worst"] * 1000.0, _all["drops"], _all["gpu"], _all["draws"]])
+		if not _levels.is_empty():
+			_begin()
+			return
+		if _level != "":
+			_apply(_base)   # the game as it was, for whoever puts the headset on next
 		_say("BENCH done")
 		set_process(false)
 		if "--bench" in OS.get_cmdline_user_args():
@@ -133,8 +230,10 @@ func _report(s: Dictionary) -> void:
 	_all["time"] += s["time"]
 	_all["drops"] += s["drops"]
 	_all["worst"] = maxf(_all["worst"], s["worst"])
+	_all["gpu"] = maxf(_all["gpu"], s["gpu"])
+	_all["draws"] = maxi(_all["draws"], s["draws"])
 	_say("BENCH %s fps=%.1f avg_ms=%.2f worst_ms=%.1f arrive_ms=%.1f drops=%d cpu_ms=%.1f phys_ms=%.1f gpu_ms=%.1f draws=%d prims=%d" % [
-		s["name"].replace(" ", "_"), s["frames"] / maxf(s["time"], 0.001), 1000.0 * s["time"] / maxi(s["frames"], 1), s["worst"] * 1000.0,
+		((_level + ":") if _level != "" else "") + s["name"].replace(" ", "_"), s["frames"] / maxf(s["time"], 0.001), 1000.0 * s["time"] / maxi(s["frames"], 1), s["worst"] * 1000.0,
 		s["arrive"] * 1000.0, s["drops"], s["cpu"], s["phys"], s["gpu"], s["draws"], s["prims"]])
 
 
@@ -172,6 +271,63 @@ func _taps(on: bool) -> void:
 	for b in app.house.behaviours:
 		if b.has_method("run") and b.get_script() and String(b.get_script().resource_path).ends_with("tap.gd"):
 			b.run(on)
+
+
+# The settings a level can change, as they are now. Off a headset, only the house's own.
+func _settings_now() -> Dictionary:
+	var xr := _xr()
+	return {
+		"foveation": xr.foveation_level if xr else 3,
+		"scale": xr.render_target_size_multiplier if xr else 1.0,
+		"hz": xr.display_refresh_rate if xr and xr.display_refresh_rate > 0.0 else 72.0,
+		"supersampling": int(ProjectSettings.get_setting("xr/openxr/extensions/meta/composition_layer_settings/main_projection_layer/filtering/supersampling_mode", 1)),
+		"windows": "now",
+		"props": 1.0,
+	}
+
+
+# Puts these settings on.
+func _apply(want: Dictionary) -> void:
+	var xr := _xr()
+	if xr:
+		xr.foveation_level = want.foveation
+		xr.render_target_size_multiplier = want.scale
+		for rate: float in xr.get_available_display_refresh_rates():
+			if absf(rate - float(want.hz)) < 0.5:   # the headset's own numbers can be a hair off 72.0, 90.0
+				xr.display_refresh_rate = rate
+				Engine.physics_ticks_per_second = int(want.hz)
+		if Engine.has_singleton("OpenXRFbCompositionLayerSettingsExtension"):
+			var layer: Object = Engine.get_singleton("OpenXRFbCompositionLayerSettingsExtension")
+			if layer.call("is_enabled"):
+				layer.call("set_projection_layer_supersampling_mode", want.supersampling)
+	var w: Dictionary = WINDOWS[want.windows]
+	var view: RoomView = app.house.view
+	view.window_arch_dist = w.arch
+	view.window_cull_dist = w.cull
+	view.window_high_sill = w.high
+	view.window_graze = w.graze
+	for pane: MeshInstance3D in app.house.find_children("pane_surface", "MeshInstance3D", true, false):
+		var m := pane.material_override as ShaderMaterial
+		if m:
+			for key in ["fade_start", "fade_end", "graze_start", "high_start"]:
+				m.set_shader_parameter(key, w[key])
+	app.house.set_distance_lod(want.props)
+
+
+# What the headset really took: a setting it can't change while running shows here as unchanged. The eye
+# picture's size (rt) is what OpenXR was asked for; if gpu_ms doesn't move with it, it wasn't taken.
+func _describe(want: Dictionary) -> String:
+	var xr := _xr()
+	_hz = xr.display_refresh_rate if xr and xr.display_refresh_rate > 0.0 else 72.0
+	var size := xr.get_render_target_size() if xr else Vector2.ZERO
+	return "BENCH level %s rt=%dx%d hz=%.0f physics=%d foveation=%d dynamic=%s supersampling=%d windows=%s props=%.1f" % [
+		_level, size.x, size.y, _hz, Engine.physics_ticks_per_second, xr.foveation_level if xr else -1,
+		str(xr.foveation_dynamic) if xr else "-", want.supersampling, want.windows, want.props]
+
+
+func _xr() -> OpenXRInterface:
+	var xr := XRServer.find_interface("OpenXR") as OpenXRInterface
+	return xr if xr and xr.is_initialized() else null
 
 
 func _gpu_ms() -> float:
