@@ -32,7 +32,7 @@
     {"name": "banister", "from": [1.215, 1.08, 0], "to": [1.215, 3.91, 2.74], "height": 0.90, "meets_above": true}
   ],
   "props": [
-    {"name": "umbrella", "tag": "grabbable", "material": "plastic", "mass": 0.46, "solid": false, "has_place": true, "behaviour": "umbrella",
+    {"name": "umbrella", "tag": "grabbable", "material": "plastic", "mass": 0.46, "has_place": true, "behaviour": "umbrella",
      "note": "On the shelf beside the coat hooks. The pole stays upright as the folded cover gives way to the open ribs.",
      "source": {"model": "umbrella"}, "fit": {"z": 0.94}, "at": {"x": 0.41, "y": 0.09, "z": {"bottom": 0.841}},
      "split": [{"name": "moving umbrella folds", "box": [[0.35, 0.03, 1.06], [0.47, 0.15, 1.7395]], "pieces": "whole"}]},

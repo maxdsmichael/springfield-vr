@@ -167,17 +167,30 @@ func run(t: Node) -> void:
 	await t._grip(t.left, true)
 	t.check("a hand takes the lighter, not the hand of the clock above it", lighter.carried.holder == t.left)
 	await t._go(t.left, t.left.global_position + from - lighter.tip_world(), 20)   # out into the room, clear of the wall
+	# Its wand turned to the wall, as a person would hold it. Off its hook it may point anywhere, even back
+	# into the room, and what a hand holds stops at a wall (Carried._walled_off): taken in handle first, the
+	# handle meets the wall and holds the tip 20 cm off it.
+	await _point(t, lighter, -wall.normal)
 	await t._frames(10)
 	t.check("unlit, it marks nothing, however near", Fire.marks.is_empty())
 	t.triggering[t.left] = true
 	await t._frames(5)
 	t.check("the trigger lights it, away from everything: still no mark", lighter.lit and Fire.marks.is_empty())
-	await t._go(t.left, t.left.global_position + (flame - Vector3.UP * 0.015) - lighter.tip_world(), 30)
+	var aim: Vector3 = flame - Vector3.UP * 0.015   # the flame stands 15 mm over the tip (grill_lighter.gd flame_points)
+	await t._go(t.left, t.left.global_position + aim - lighter.tip_world(), 30)
+	# Then aimed again where it has settled. What a hand holds lags the hand and turns a little in it as it
+	# stops, so one move leaves the tip off by however the physics turned out this time. Each try moves by
+	# what is left, and the mark is still looked for where the tip ends up.
+	for _try in 3:
+		await t._frames(10)
+		if lighter.tip_world().distance_to(aim) < 0.005:
+			break
+		await t._go(t.left, t.left.global_position + aim - lighter.tip_world(), 10)
 	await t._frames(30)
 	var nearest := INF
 	for m in Fire.marks:
 		nearest = minf(nearest, m.global_position.distance_to(lighter.tip_world()))
-	t.check("its flame held to the wall leaves a mark there (%d marks, the nearest %.0f mm from its tip), and none on the lighter itself" % [Fire.marks.size(), nearest * 1000.0],
+	t.check("its flame held to the wall leaves a mark there (%d marks, the nearest %.0f mm from its tip, which is %.0f mm from where it was aimed), and none on the lighter itself" % [Fire.marks.size(), nearest * 1000.0, lighter.tip_world().distance_to(aim) * 1000.0],
 			not Fire.marks.is_empty() and nearest < 0.06 and Fire.marks.all(func(m: Node) -> bool: return m.get_parent() != lighter.prop))
 	t.triggering[t.left] = false
 	await t._frames(5)
@@ -185,6 +198,7 @@ func run(t: Node) -> void:
 	await t._frames(10)
 	t.check("the trigger let go, the flame is out and it stops looking", not lighter.lit and Fire.mark_looks == looks)
 	await t._grip(t.left, false)
+	t.left.global_basis = Basis.IDENTITY   # unturned (_point), as the tests after this one take it
 
 	# Tidy wipes them.
 	var kept := Fire.marks.duplicate()
@@ -192,6 +206,25 @@ func run(t: Node) -> void:
 	await t._frames(5)
 	t.check("tidying wipes every scorch mark (%d there were)" % kept.size(),
 			Fire.marks.is_empty() and not kept.is_empty() and kept.all(func(m: Variant) -> bool: return not is_instance_valid(m)))
+
+
+# The hand turned, a little each frame, until the lighter's wand (from the middle of it to its tip) points
+# `way`, level: about the vertical first, so it swings round rather than rolling over, then up or down.
+# What a hand holds turns with it, about the hand.
+static func _point(t: Node, lighter: Node, way: Vector3) -> void:
+	var body: RigidBody3D = lighter.carried.body
+	var wand: Vector3 = (lighter.tip_world() - body.global_transform * lighter.carried.box.get_center()).normalized()
+	var flat := Vector3(wand.x, 0.0, wand.z)
+	var turn := Quaternion.IDENTITY
+	if flat.length() > 0.1:   # pointing straight up or down, it has no heading to swing round from
+		turn = Quaternion(Vector3.UP, flat.signed_angle_to(Vector3(way.x, 0.0, way.z), Vector3.UP))
+	var tilt := (turn * wand).cross(way)
+	if tilt.length() > 0.001:
+		turn = Quaternion(tilt.normalized(), (turn * wand).angle_to(way)) * turn
+	var from := Quaternion(t.left.global_basis.orthonormalized())
+	for i in 20:
+		t.left.global_basis = Basis(from.slerp(turn * from, (i + 1) / 20.0))
+		await t.get_tree().physics_frame
 
 
 # How far a point is from what is drawn of the thing a mark is on: from the nearest triangle of that
