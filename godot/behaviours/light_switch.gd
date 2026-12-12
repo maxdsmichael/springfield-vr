@@ -23,6 +23,9 @@ func setup(prop: Node3D, main: Node) -> void:
 	_middle = plate.global_transform * plate.mesh.get_aabb().get_center()
 	touch = TouchPoints.new({"switch": _middle}, 0.045)
 	click.stream = load("res://sounds/knob_click.wav")
+	# A soft tick under the room's own sound. At 0 dB it was the loudest click in the house, right at
+	# your ear-height hand (playtest: "way quieter"); -14 dB sits just below the dimmer's tick.
+	click.volume_db = -14.0
 	click.process_mode = Node.PROCESS_MODE_ALWAYS   # it still clicks while the switch rests: tidying the house flips it
 	add_child(click)
 	click.global_position = _middle

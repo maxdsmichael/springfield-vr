@@ -1,6 +1,6 @@
 # The front hall's own test, run by tests/test_house.gd (see README.md here): the front door and its
 # deadbolt, the doorbell's chime box, the jackets on their pegs, and the side table clear of the closet
-# door. The bell push is outside, on the porch: tests/rooms/front-porch.gd rings it.
+# door, and the light switch with its ceiling lamp. The bell push is outside, on the porch: tests/rooms/front-porch.gd rings it.
 extends RefCounted
 
 const ROOM := "front-hall"
@@ -13,6 +13,7 @@ func run(t: Node) -> void:
 	for jacket in ["moving jacket brown", "moving coat green", "moving jacket red"]:
 		await _jacket(t, jacket)
 	_closet_clears_table(t)
+	await _lights(t)
 
 
 # The front door: taken by its knob it swings open into the hall, and pushed nearly shut it latches.
@@ -162,3 +163,34 @@ func _closet_clears_table(t: Node) -> void:
 		gap = minf(gap, box.position.z - leaf.end.z)   # the table is south of the door: larger z
 	door.tidy()
 	t.check("the closet door, swung right open, misses the side table by %.0f cm" % (gap * 100), gap > 0.04)
+
+
+# The light switch by the front door puts the hall's ceiling lamp out, and on again, with a soft click
+# (playtest: the hall had no light, and the click was far too loud).
+func _lights(t: Node) -> void:
+	var switch: Node = null
+	var lamp: Node = null
+	for b: Node in t.app.house.behaviours:
+		var path: String = b.get_script().resource_path
+		if path.ends_with("/lamp.gd") and b.prop.name == "ceiling lamp" and t._in_room(b.prop, ROOM):
+			lamp = b
+		if path.ends_with("/light_switch.gd") and t._in_room(b.plate, ROOM):
+			switch = b
+	t.check("the front hall has a light switch and a ceiling lamp that lights the room", switch != null and lamp != null and lamp.lights_room)
+	if switch == null or lamp == null:
+		return
+	t.check("the hall's ceiling lamp starts lit", lamp.on and switch.on)
+	t.check("the switch clicks softly (%.0f dB)" % switch.click.volume_db, switch.click.volume_db <= -12.0)
+	var at: Vector3 = switch.touch.points["switch"]
+	var off := at + Vector3(0, 0, -0.2)   # back off the south wall, into the hall
+	PushButton.fake_tips = [[at, at]]   # nothing tracks the fake hand, so the switch is told where its fingertip is
+	await t._frames(3)
+	PushButton.fake_tips = [[off, off]]
+	await t._frames(3)
+	t.check("a fingertip on the switch darkens the hall, and its ceiling lamp goes out", not switch.on and not lamp.on)
+	await t.get_tree().create_timer(TouchPoints.QUIET + 0.1).timeout
+	PushButton.fake_tips = [[at, at]]
+	await t._frames(3)
+	PushButton.fake_tips = []
+	await t._frames(3)
+	t.check("touched again, it lights the hall again", switch.on and lamp.on)
