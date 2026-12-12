@@ -46,7 +46,14 @@ func setup(prop: Node3D, main: Node) -> void:
 # thrown thing still flips it (hit), and so does the room's ceiling lamp (house.lit).
 func _rest_with_room() -> void:
 	if _switches != "":   # found now, not in setup: that room may load after this one (the TV room before the back yard)
-		room = app.house.get_node(_switches)
+		room = app.house.get_node_or_null(_switches)
+		if room == null:
+			# A partial build (build.py loads only the rooms that are built) can leave out the room it lights:
+			# the hall without the front porch. It then switches nothing, said once here, and not its own room
+			# instead, which has a switch of its own. It needn't look for fingertips either.
+			push_warning("The %s in %s switches %s, which isn't built: it does nothing." % [plate.name, home.name, _switches])
+			set_process(false)
+			return
 	var workers: Variant = app.house.view._workers.get(String(home.name))
 	if workers is Array:
 		workers.append(self)
@@ -62,6 +69,8 @@ func hit(_by: Node3D, _at: Vector3, _speed: float) -> void:
 
 
 func flip() -> void:
+	if room == null:   # its room isn't built (_rest_with_room): no click, nothing to switch
+		return
 	click.play()
 	set_lights(not on)
 
@@ -69,7 +78,7 @@ func flip() -> void:
 # The room's lights off or on, the lever turned to match. flip() clicks first; "Lights: all off / all
 # on" in the settings (main.gd) comes straight here, so a dozen switches don't clatter at once.
 func set_lights(want: bool) -> void:
-	if on == want:
+	if on == want or room == null:   # "Lights: all off" reaches a switch whose room isn't built too
 		return
 	on = want
 	_turn_plate()
