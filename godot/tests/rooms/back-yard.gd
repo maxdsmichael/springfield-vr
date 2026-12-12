@@ -22,6 +22,7 @@ func run(t: Node) -> void:
 	await _west_path_and_treehouse_climb(t)
 	await _barbecue_retention_fireball_and_water_douse(t)
 	await _barbecue_stream_and_trail(t)
+	await _barbecue_in_the_rain(t)
 	await _barbecue_weight_and_clang(t)
 	await _barbecue_hangs_heavy(t)
 	await _hammock_cellar_and_yard_props(t)
@@ -725,6 +726,41 @@ static func _on_grill(bbq: Node, trail: FluidTrail) -> int:
 		if not bbq.fluid_hit(p + n * 0.03, p - n * 0.03).is_empty():
 			on += 1
 	return on
+
+
+# Rain puts out a barbecue under the open sky (lib/rain_runoff.gd, Fire.douse), lit the way the trail code
+# lights it: coals with a little fluid on them, caught from fluid burning on the bowl beside them (on the
+# grill itself, so it goes with it). It goes out in a few seconds of rain, its coals no longer wet, and
+# the trail doesn't light it again.
+func _barbecue_in_the_rain(t: Node) -> void:
+	var LF: GDScript = load("res://tests/rooms/lighter-fluid.gd")
+	var bbq: Node = t._behaviour("barbecue", ROOM)
+	if bbq == null:
+		return
+	var weather: Node = t.app.weather
+	var mode: String = weather.mode
+	var season: String = weather.season
+	weather.configure("clear", "summer")
+	var trail := FluidTrail.for_house(t.app.house, t.app)
+	var c: Vector3 = bbq.coals_world()
+	bbq.add_lighter_fluid(0.004)
+	trail.deposit(c + Vector3(-0.25, 0.06, 0.0), Vector3.RIGHT, 0.01, true, bbq.prop)   # on the bowl's side, its flame licking over the coals
+	t.check("fluid burning on the bowl beside coals with a little fluid on them lights them (grill %s)" % ("lit" if bbq.lit else "out"), bbq.lit)
+	weather.configure("rain", "summer")
+	var out_after := -1.0
+	for k in 8 * Engine.physics_ticks_per_second:
+		await t._frames(1)
+		if not bbq.lit:
+			out_after = float(k) / Engine.physics_ticks_per_second
+			break
+	t.check("rain puts the barbecue out (after %.1f s), its coals no longer wet (%.1f ml)" % [out_after, bbq.fluid_litres * 1000.0], not bbq.lit and bbq.fluid_litres == 0.0)
+	await t._frames(Engine.physics_ticks_per_second)
+	t.check("and it stays out in the rain (grill %s, %d places of fluid burning)" % ["lit" if bbq.lit else "out", trail.nodes.filter(func(nd: Dictionary) -> bool: return nd.burning).size()], not bbq.lit)
+	weather.configure(mode, season)
+	await LF._rain_drained(t)
+	bbq.tidy()
+	trail.tidy()
+	await t._frames(3)
 
 
 func _hammock_cellar_and_yard_props(t: Node) -> void:

@@ -7,7 +7,8 @@
 # - sprayed up the fireplace's brick front onto lit logs, it lies on the wall too, and catches there;
 # - sprayed at the ceiling it drips to the floor, aimed level it lands past where the stream is drawn, and
 #   sprayed up at the top of the firebox it drips onto the logs: every litre poured lands somewhere;
-# - fluid reaching dry logs while a trail beside them burns lights them.
+# - fluid reaching dry logs while a trail beside them burns lights them;
+# - rain never puts out the fireplace, or fluid burning on the hearth.
 # The bottle lives on the back-yard patio, so this needs the living room and the back yard.
 extends RefCounted
 
@@ -57,6 +58,7 @@ func run(t: Node) -> void:
 	await _drips_onto_the_logs(t)
 	await _trail_to_logs(t, lighter, true)
 	await _trail_to_logs(t, lighter, false)
+	await _rain_spares_the_hearth(t)
 
 
 # The playtest's twisted hand: the bottle turned itself in the hand after the fingers had shut on it, and
@@ -279,6 +281,34 @@ func _drips_onto_the_logs(t: Node) -> void:
 	await _clear(t)
 
 
+# Rain puts out fires under the open sky (lib/rain_runoff.gd, Fire.douse), and never the fireplace. Logs
+# with a little fluid on them, lit by fluid burning on the hearth beside them, burn on through a shower at
+# full heat, and so does the fluid on the hearth, while a patch alight out on the patio goes out at once.
+func _rain_spares_the_hearth(t: Node) -> void:
+	var weather: Node = t.app.weather
+	var mode: String = weather.mode
+	var season: String = weather.season
+	weather.configure("clear", "summer")
+	var hearth := c + OUT * 0.24 + Vector3(0, 0, 0.1)
+	hearth.y = _floor_under(t, hearth + Vector3(0, 0.3, 0))
+	fp.add_lighter_fluid(0.004)
+	trail.deposit(hearth, Vector3.UP, 0.01, true)
+	t.check("fluid burning on the hearth beside logs with a little fluid on them lights them (fire %s)" % ("lit" if fp.lit else "out"), fp.lit)
+	var patio := Vector3(4.8, -0.328, -7.8)   # out under the sky, as in rain-runoff.gd
+	trail.deposit(patio, Vector3.UP, 0.01, true)
+	weather.configure("rain", "summer")
+	await t._frames(2 * Engine.physics_ticks_per_second)
+	var on_hearth := trail.nodes.filter(func(nd: Dictionary) -> bool: return nd.burning and (nd.pos as Vector3).distance_to(hearth) < 0.1).size()
+	var on_patio := trail.nodes.filter(func(nd: Dictionary) -> bool: return (nd.pos as Vector3).distance_to(patio) < 0.3).size()
+	t.check("2 s into a shower the patch alight on the patio is out (%d left), the fluid on the hearth burns on (%d) and so does the fire, at full heat (%s, %.2f)"
+			% [on_patio, on_hearth, "lit" if fp.lit else "out", fp._burn_heat], on_patio == 0 and on_hearth > 0 and fp.lit and fp._burn_heat == 1.0)
+	await t._frames(3 * Engine.physics_ticks_per_second)
+	t.check("5 s in, the fire still burns at full heat (%s, %.2f)" % ["lit" if fp.lit else "out", fp._burn_heat], fp.lit and fp._burn_heat == 1.0)
+	weather.configure(mode, season)
+	await _rain_drained(t)
+	await _clear(t)
+
+
 # The playtest: "a fire trail leading up to soaked logs (even a bit of fluid on the log) should ignite".
 # A short squirt on the logs (less than a lighter needs to light them), then swept out across the hearth
 # and the floor to a metre out, lit there: the flame runs back along it and lights the logs. Laid the same
@@ -355,6 +385,16 @@ func _trail_litres() -> float:
 static func _floor_under(t: Node, at: Vector3) -> float:
 	var hit: Dictionary = t.app.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 3.0, Layers.WORLD | Layers.HAND_WORLD))
 	return (hit.position as Vector3).y if not hit.is_empty() else at.y
+
+
+# After a shower in a test, until the water in the gutters and the buried line has reached the street
+# drain (lib/rain_runoff.gd), so the next test starts with the yard dry. At most 6 s.
+static func _rain_drained(t: Node) -> void:
+	var runoff: Node = t.app.weather.runoff
+	for k in 6 * Engine.physics_ticks_per_second:
+		if not runoff.is_physics_processing():
+			return
+		await t._frames(1)
 
 
 # Where the stream drawn now ends: the middle of its tube's last ring.
