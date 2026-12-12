@@ -10,13 +10,13 @@
 #   - "moving mobile": the part that turns, with a "spin" about an upright line. The shared Spin does
 #     the turning; this only listens to it.
 #
-# The tune is Brahms' Lullaby (1868, long out of copyright), played an octave up on note_music_box.
+# The tune is Brahms' Lullaby (1868, long out of copyright), played on note_music_box, a real music box's C6.
 # It does no work while the mobile is still: it wakes when the Spin says `spun` and sleeps at `stopped`.
 extends Node3D
 
 const BEAT := TAU / 6.0   # radians the mobile turns for each beat of the tune: six beats a turn
 const LOUD := -6.0        # decibels: a music box is quiet
-# The tune: each note is [semitones above C5, beats it lasts]. C5 is the music box's own note.
+# The tune: each note is [semitones above C6, beats it lasts]. C6 is the recorded music box's own note.
 const TUNE := [
 	[4, 0.5], [4, 0.5], [7, 1.5], [4, 0.5], [4, 1.0], [7, 2.0], [4, 0.5], [7, 0.5],
 	[12, 1.0], [11, 1.5], [9, 0.5], [9, 1.0], [7, 1.0], [2, 0.5], [4, 0.5],
@@ -28,7 +28,7 @@ const TUNE := [
 
 var spin: Spin
 var played := 0        # notes played since the room was built: for the room's test
-var last_note := -1    # the last note's semitones above C5, or -1
+var last_note := -1    # the last note's semitones above C6, or -1
 var _at := 0           # the next note in the tune
 var _beats := 0.0      # beats turned since the note at _at began
 var _sounded := false  # whether the note at _at has sounded yet

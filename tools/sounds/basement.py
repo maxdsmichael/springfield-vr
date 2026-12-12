@@ -61,8 +61,8 @@ def buzzer(seconds: float) -> list[float]:
 
 
 rng = random.Random(4417)
-write('washer_run.wav', [a + b for a, b in zip(motor(RUN, 55, rng), swish(RUN, rng))])
-write('dryer_run.wav', [a + b for a, b in zip(motor(RUN, 48, rng), tumble(RUN, rng))])
+replaced('washer_run.wav', [a + b for a, b in zip(motor(RUN, 55, rng), swish(RUN, rng))])
+replaced('dryer_run.wav', [a + b for a, b in zip(motor(RUN, 48, rng), tumble(RUN, rng))])
 write('laundry_done.wav', buzzer(1.0))
 replaced('laundry_shut.wav', [s * 0.8 for s in after(click(0.1, 240, 45, 0.35, rng), click(0.06, 600, 80, 0.2, rng), 0.01)])
 replaced('laundry_drum.wav', [s * 0.35 for s in click(0.04, 900, 120, 0.3, rng)])

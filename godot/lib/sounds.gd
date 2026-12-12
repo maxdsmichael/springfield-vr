@@ -24,8 +24,9 @@ extends RefCounted
 # room, 11 dB at 8 m. A 3D sound of your own left at Godot's default (10, which means no falloff inside a
 # house) gets this too.
 const REACH := 2.2
-# Sounds made to be heard round the house carry further.
-const CARRY := {"doorbell_ding": 6.0, "doorbell_dong": 6.0, "laundry_done": 5.0}
+# Sounds made to be heard round the house carry further. A front-door knocker is heard from the back of
+# the house, as the doorbell is.
+const CARRY := {"doorbell_ding": 6.0, "doorbell_dong": 6.0, "laundry_done": 5.0, "door_knocker": 5.0}
 
 # An Ogg up to this long, in seconds, is decoded to samples: every one but the running water, which
 # plays as a loop (looping) and starts once a stream.
@@ -181,8 +182,7 @@ static func takes(sound: String) -> Array[AudioStream]:
 # null when there is no such sound.
 static func play(sound: String, at: Vector3, loud := 0.0, pitch := 1.0, bus := &"Master") -> AudioStreamPlayer3D:
 	var all := takes(sound)
-	var tree := Engine.get_main_loop() as SceneTree
-	if all.is_empty() or tree == null or tree.current_scene == null:
+	if all.is_empty():
 		return null
 	var index := 0
 	if all.size() > 1:
@@ -191,12 +191,21 @@ static func play(sound: String, at: Vector3, loud := 0.0, pitch := 1.0, bus := &
 		if previous >= 0 and index >= previous:
 			index += 1
 		_last_take[sound] = index
+	return play_stream(_quick.get(all[index], all[index]), at, loud, pitch, bus, CARRY.get(sound, REACH))
+
+
+# One take, already chosen, played once at a point. To hear the take `play` chose from a second place
+# as well (a knock on both faces of a door), give it that player's stream and reach.
+static func play_stream(sound: AudioStream, at: Vector3, loud := 0.0, pitch := 1.0, bus := &"Master", reach := REACH) -> AudioStreamPlayer3D:
+	var tree := Engine.get_main_loop() as SceneTree
+	if sound == null or tree == null or tree.current_scene == null:
+		return null
 	var player := AudioStreamPlayer3D.new()
-	player.stream = _quick.get(all[index], all[index])
+	player.stream = sound
 	player.bus = bus
 	player.volume_db = loud
 	player.pitch_scale = pitch
-	player.unit_size = CARRY.get(sound, REACH)
+	player.unit_size = reach
 	player.finished.connect(player.queue_free)
 	tree.current_scene.add_child(player)
 	player.global_position = at

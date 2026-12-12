@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from make_sounds import RATE, after, click, creak, replaced, write  # noqa: E402
+from make_sounds import RATE, after, click, creak, replaced  # noqa: E402
 
 
 def _clamp(samples: list[float], limit: float = 0.60) -> list[float]:
@@ -59,7 +59,7 @@ if __name__ == '__main__':
             grain = 1.35 if brng.random() < 0.14 else 0.72
             bead_env = min(1.0, t / 0.028) * math.exp(-max(0.0, t - 0.04) * (9.5 + take))
             buf.append(0.48 * cush + 0.34 * bead_env * beads * grain)
-        write(f'beanbag_plop_{take + 1}.wav', _clamp(buf, 0.58))
+        replaced(f'beanbag_plop_{take + 1}.wav', _clamp(buf, 0.58))
 
     # Inflatable weighted clown bop-bag ("bop_hit_1..3"): hollow PVC vinyl bounce + playful reed squeak.
     for take in range(3):
@@ -80,7 +80,7 @@ if __name__ == '__main__':
             phase_sq += 2.0 * math.pi * f_sq / RATE
             squeak = sq_env * (math.sin(phase_sq) + 0.35 * math.sin(2.0 * phase_sq))
             buf.append(0.56 * vinyl + 0.34 * slap + 0.15 * squeak)
-        write(f'bop_hit_{take + 1}.wav', _clamp(buf, 0.60))
+        replaced(f'bop_hit_{take + 1}.wav', _clamp(buf, 0.60))
 
     # Floor-standing spring-pole reflex speed-ball ("reflex_hit_1..2"): taut speed-ball smack + coil spring boing.
     for take in range(2):
@@ -97,4 +97,4 @@ if __name__ == '__main__':
             sp_phase += 2.0 * math.pi * (124.0 + 9.0 * take) * wob / RATE
             spring = math.exp(-t * 7.2) * (0.55 * math.sin(sp_phase) + 0.35 * math.sin(2.42 * sp_phase))
             buf.append(0.55 * smack + 0.36 * leather + 0.34 * spring)
-        write(f'reflex_hit_{take + 1}.wav', _clamp(buf, 0.60))
+        replaced(f'reflex_hit_{take + 1}.wav', _clamp(buf, 0.60))

@@ -86,7 +86,7 @@ func _xylophone(t: Node) -> void:
 	for i in 6:
 		var played: int = xylo.played
 		await t._press(t._button("moving xylophone bar %d" % (i + 1), ROOM))
-		t.check("a fingertip on bar %d plays its note (%d semitones over C5)" % [i + 1, xylo.NOTES[i]], xylo.played == played + 1 and xylo.last_bar == i)
+		t.check("a fingertip on bar %d plays its note (%d semitones over C6)" % [i + 1, xylo.NOTES[i]], xylo.played == played + 1 and xylo.last_bar == i)
 	t.check("the notes climb a C major scale", xylo.NOTES == [0, 2, 4, 5, 7, 9])
 
 	# The mallet, taken by its handle, comes down on the fourth bar.

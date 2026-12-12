@@ -414,6 +414,45 @@ func _window_streaks_door_panels_and_hand_shadow() -> void:
 		front.knocked.disconnect(on_knock)
 		t.check("lifting and releasing the brass eagle knocker drops it onto the strike stud and knocks (%d)" % heard_knocks[0],
 				heard_knocks[0] >= 1 and front.knocker.angle < 0.02)
+		await _knocker_strength_and_carry(front)
 
 	# 3. No floating contact-shadow smudge quads are attached to the VR hands on doors or walls.
 	t.check("VR hands have no floating door/wall contact shadow quads", t.app.player.hand_shadows.is_empty())
+
+
+# The knocker: louder the harder it falls, and with the front door latched, heard in the hall from the
+# door's inside face as well as on the porch, carrying as far as the doorbell does.
+func _knocker_strength_and_carry(front: Door) -> void:
+	var walls := t.get_tree().get_first_node_in_group(SoundWalls.GROUP) as SoundWalls
+	var heard: Array = []   # [the room it plays in, its reach] for each knocker sound, read once it is placed
+	var listen := func(node: Node) -> void:
+		if node is AudioStreamPlayer3D and node.stream != null and node.stream.resource_path.get_file().begins_with("door_knocker"):
+			(func() -> void: heard.append([walls.room_of(node.global_position) if walls else "", node.unit_size])).call_deferred()
+	var loudest := [-INF]   # the loudest knock of a drop: a hard one bounces and knocks again, quieter
+	var on_knock := func(_hard: float) -> void: loudest[0] = maxf(loudest[0], front.knocker.last_loud)
+	front.set_angle(0.0)
+	await t._frames(4)
+	t.get_tree().node_added.connect(listen)
+	front.knocked.connect(on_knock)
+	front.knocker.lift_to(deg_to_rad(12.0))
+	await t._frames(40)
+	var light: float = loudest[0]
+	var light_heard := heard.duplicate()
+	loudest[0] = -INF
+	front.knocker.lift_to(deg_to_rad(80.0))
+	await t._frames(40)
+	var heavy: float = loudest[0]
+	front.knocked.disconnect(on_knock)
+	t.get_tree().node_added.disconnect(listen)
+	t.check("a full drop of the knocker is much louder than a little one (%.1f dB vs %.1f dB)" % [heavy, light], heavy > light + 6.0)
+	# Both as heard 3 m away (volume and reach, as Godot works it out). A firm rap of the knuckles, 1.5 m/s,
+	# plays at door.gd's own level for it.
+	var knocker_3m := heavy + linear_to_db(Sounds.CARRY["door_knocker"] / 3.0)
+	var firm := clampf((1.5 - Door.KNOCK_SPEED) / (Door.KNOCK_HARD - Door.KNOCK_SPEED), 0.0, 1.0)
+	var knuckles_3m := lerpf(-14.0, 0.0, firm) - 6.0 + linear_to_db(Sounds.REACH / 3.0)
+	t.check("a full drop of the knocker is louder than a firm knuckle rap (%.1f dB vs %.1f dB at 3 m)" % [knocker_3m, knuckles_3m], knocker_3m > knuckles_3m + 6.0)
+	var rooms := light_heard.map(func(h: Array) -> String: return h[0])
+	t.check("the latched front door sounds on both faces: the strike on the porch, the leaf in the hall (%s)" % [rooms],
+			front.body.freeze and rooms.size() == 2 and rooms.has("front-hall") and rooms.has("front-porch"))
+	t.check("the knocker carries round the house like the doorbell",
+			not heard.is_empty() and heard.all(func(h: Array) -> bool: return h[1] >= 5.0))

@@ -12,7 +12,7 @@
 # It does no work each frame: the buttons say when they are pressed, and a strike calls hit().
 extends Node3D
 
-const NOTES := [0, 2, 4, 5, 7, 9]   # each bar's note, in semitones above C5 (the sample's own note)
+const NOTES := [0, 2, 4, 5, 7, 9]   # each bar's note, in semitones above C6, the recorded bar's own note
 const NEAR := 0.05                   # metres: a strike this near a bar's middle, across the toy, and its top, plays it
 const TOUCH := 0.02                  # metres: a thing this near the top of a bar is striking it
 const AGAIN := 0.08                  # seconds: one strike rings a bar once, though the mallet touches it more than once

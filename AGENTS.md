@@ -12,6 +12,7 @@ You're working on Springfield VR, a free fan-made VR walkthrough of the Simpsons
 6. **Models need a licence.** A new model goes in `models/` with an entry in `models/models.json` (creator, URL, CC BY 4.0 or CC0). No licence, no model.
 7. **Nothing personal.** No local paths, server addresses, usernames or personal notes in code, comments or docs. Machine-specific settings go in `local.json` (git-ignored) through `tools/setup.py`.
 8. **No GitHub Actions or cloud CI.** All checks, builds and tests run locally (`python tools/validate.py`, `python -m unittest discover tools`, `python tools/test_godot.py`, `python tools/build.py`). Don't add or rely on `.github/workflows/` or other hosted CI services.
+9. **Sound effects are real recordings.** Every sound effect is a recording of the real thing, with its creator, source and licence (CC0 or CC BY) in `godot/sounds/CREDITS.md`. Only tones that are electronic in origin (beeps, buzzers, dial tones, an alarm's buzz, TV static) may be synthesized, and those are listed there too. No code makes a sound at runtime. A knock, a drop, a splash or a squeak is never made from scratch: if there is no recording yet, leave the sound silent and list it in `docs/sound-audit.md`. `tools/test_tools.py` checks this.
 
 ## Performance
 

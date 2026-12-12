@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from make_sounds import RATE, replaced, write  # noqa: E402
+from make_sounds import RATE, replaced  # noqa: E402
 
 rng = random.Random(74202)
 
@@ -367,24 +367,24 @@ def spray_mist() -> list[float]:
     return clamp_peak(out, 0.58)
 
 
-write('stove_tick.wav', piezo_click(False))
+replaced('stove_tick.wav', piezo_click(False))
 replaced('lighter_click.wav', piezo_click(True))
-write('stove_ignite.wav', stove_ignite())
+replaced('stove_ignite.wav', stove_ignite())
 replaced('stove_burn.wav', filtered_loop(0.76, 0.36))
 replaced('hood_fan.wav', filtered_loop(0.84, 0.32, 120.0))
-write('hand_sizzle.wav', hand_sizzle())
+replaced('hand_sizzle.wav', hand_sizzle())
 replaced('water_boil.wav', water_boil())
 for _take_i in range(1, 4):
     replaced(f'fluid_squirt_{_take_i}.wav', fluid_squirt(_take_i - 1))
     replaced(f'fluid_empty_{_take_i}.wav', fluid_empty(_take_i - 1))
 replaced('fluid_glug.wav', fluid_glug())
 replaced('fire_crackle.wav', fire_crackle())
-write('fireball_boom.wav', fireball_boom())
+replaced('fireball_boom.wav', fireball_boom())
 replaced('drill_whir.wav', drill_whir())
-write('car_horn.wav', car_horn())
-write('slingshot_twang.wav', slingshot_twang())
-write('revolver_shot.wav', revolver_shot())
-write('soap_slip.wav', soap_slip())
-write('spray_mist.wav', spray_mist())
+replaced('car_horn.wav', car_horn())
+replaced('slingshot_twang.wav', slingshot_twang())
+replaced('revolver_shot.wav', revolver_shot())
+replaced('soap_slip.wav', soap_slip())
+replaced('spray_mist.wav', spray_mist())
 replaced('blender_run.wav', filtered_loop(0.65, 0.40, 180.0))
 replaced('dishwasher_run.wav', filtered_loop(0.86, 0.34, 60.0))

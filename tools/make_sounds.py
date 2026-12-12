@@ -136,7 +136,7 @@ if __name__ == '__main__':
     # One note, played higher or lower for the others: Sounds.note("note_music_box", at, semitones).
     # (The piano's notes are a real piano now: tools/salamander_notes.py.)
     # A music box's tine, C5: bright and bell-like, its partials not quite in tune with each other.
-    write('note_music_box.wav', note(1.5, 523.25, [(1, 1.0, 3.0), (2.98, 0.3, 7), (5.6, 0.15, 12)], attack=0.001))
+    replaced('note_music_box.wav', note(1.5, 523.25, [(1, 1.0, 3.0), (2.98, 0.3, 7), (5.6, 0.15, 12)], attack=0.001))
     # A door: its latch clicks home (the bolt slides, then snaps), its hinge creaks, a locked one rattles.
     replaced('door_latch.wav', after(click(0.04, 1500, 120, 0.4, rng), click(0.06, 2400, 150, 0.6, rng), 0.05))
     replaced('door_creak.wav', creak(0.7, rng))
@@ -170,7 +170,7 @@ if __name__ == '__main__':
         prev = raw
         env = min(1.0, t / 0.008) * math.exp(-t * 6.5)
         fizz.append(0.32 * high * env)
-    write('bottle_fizz.wav', fizz)
+    replaced('bottle_fizz.wav', fizz)
     # The room scripts `from make_sounds import write`: let that be this very module, not a second copy
     # with its own WRITTEN, so the list below has their sounds too.
     sys.modules.setdefault('make_sounds', sys.modules[__name__])

@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from make_sounds import RATE, after, click, replaced, write  # noqa: E402
+from make_sounds import RATE, after, click, replaced  # noqa: E402
 
 
 def rush(seconds: float, rng: random.Random, rise: float, gurgle: float, low: float) -> list[float]:
@@ -54,8 +54,8 @@ def crinkle(seconds: float, rng: random.Random, crackles: float) -> list[float]:
 
 
 rng = random.Random(1907)
-write('toilet_flush.wav', after(click(0.12, 260, 30, 0.25, rng), rush(2.6, rng, 0.25, 3.5, 0.82), 0.04))
-write('toilet_refill.wav', fill(3.4, rng))
+replaced('toilet_flush.wav', after(click(0.12, 260, 30, 0.25, rng), rush(2.6, rng, 0.25, 3.5, 0.82), 0.04))
+replaced('toilet_refill.wav', fill(3.4, rng))
 replaced('toilet_clack.wav', [s * 0.9 for s in after(click(0.09, 1100, 55, 0.55, rng), click(0.07, 700, 70, 0.3, rng), 0.035)])
 replaced('paper_rustle.wav', [s * 0.6 for s in crinkle(0.2, rng, 70)])
-write('paper_tear.wav', [s * 0.72 for s in after(crinkle(0.28, rng, 260), crinkle(0.1, rng, 120), 0.2)])
+replaced('paper_tear.wav', [s * 0.72 for s in after(crinkle(0.28, rng, 260), crinkle(0.1, rng, 120), 0.2)])

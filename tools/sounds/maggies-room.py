@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from make_sounds import RATE, after, click, note, write  # noqa: E402
+from make_sounds import RATE, after, click, note, replaced  # noqa: E402
 
 
 def squeak(seconds: float, rng: random.Random) -> list[float]:
@@ -31,6 +31,6 @@ def squeak(seconds: float, rng: random.Random) -> list[float]:
 rng = random.Random(1989)
 # A toy xylophone's bar, C5: a hard little knock, then a short wooden-metal ring. Its partials are a
 # real bar's (1, 3.9 and 9.2 times its note), the high ones gone almost at once.
-write('xylophone_c5.wav', [s * 0.80 for s in after(click(0.02, 3000, 300, 0.35, rng),
+replaced('xylophone_c5.wav', [s * 0.80 for s in after(click(0.02, 3000, 300, 0.35, rng),
                                 note(1.0, 523.25, [(1, 1.0, 5.0), (3.9, 0.35, 14.0), (9.2, 0.12, 30.0)], attack=0.001), 0.0)])
-write('pacifier_squeak.wav', squeak(0.22, rng))
+replaced('pacifier_squeak.wav', squeak(0.22, rng))

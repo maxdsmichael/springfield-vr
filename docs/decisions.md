@@ -51,3 +51,4 @@ How this works is in [interactions.md](interactions.md).
 - M1. **Your own files only.** The house is built from your own copy of the game; the TV and record player play your own media from the headset's storage. The repo holds none of it.
 - M2. **TV:** episodes copied onto the headset (Ogg Theora), a random one when switched on, knobs for season and episode.
 - M3. **Free forever.** No paid builds, early access or donation-locked features.
+- M4. **Sound effects are real recordings.** Each one is a recording of the real thing under CC0 or CC BY, credited in `godot/sounds/CREDITS.md`. Only tones that are electronic in origin (beeps, buzzers, dial tones, an alarm's buzz, TV static) may be synthesized. No code makes a sound at runtime. Why: made knocks, drops and splashes sounded fake in the headset. (2026-12-11)
