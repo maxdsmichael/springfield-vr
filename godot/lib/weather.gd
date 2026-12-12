@@ -36,13 +36,17 @@ func setup(app: Node) -> void:
 	add_child(runoff)
 	runoff.setup(app, self)
 	_house.daylight_changed.connect(fall.sunlight)
+	_house.daylight_changed.connect(sound.sunlight)
 	set_process(false)
 
 
 func configure(weather: String, chosen_season: String) -> void:
-	season = chosen_season
 	if not OVERCAST.has(weather):
 		weather = "clear"
+	if season != chosen_season or mode != weather:
+		season = chosen_season
+		sound.change(weather, season, _house.solar_hour)
+		_refresh = 0.0
 	if mode == weather:
 		return
 	mode = weather
@@ -56,7 +60,6 @@ func configure(weather: String, chosen_season: String) -> void:
 		sky.set_shader_parameter("overcast", overcast)
 	_set_light(0.0)
 	fall.change(mode)
-	sound.change(mode)
 	runoff.set_rain(_rate())
 	set_process(fall.visible)
 

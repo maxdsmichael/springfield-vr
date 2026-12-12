@@ -13,6 +13,7 @@ func run(t: Node) -> void:
 	t.add_child(camera)
 	camera.make_current()
 	camera.position = Vector3(5.62, 1.55, 9.9)
+	await _seasons(t)
 	app.settings.reset("weather")
 	app._apply_settings()
 	t.check("clear starts without a weather tick or drops", not weather.is_processing() and not weather.fall.visible)
@@ -78,6 +79,34 @@ func run(t: Node) -> void:
 	app._apply_settings()
 	camera.queue_free()
 	app.head.make_current()
+
+
+func _seasons(t: Node) -> void:
+	var app: Node = t.app
+	var mix: Node = app.weather.sound
+	app.settings.reset("season")
+	app.settings.reset("weather")
+	app.settings.reset("time")
+	app._apply_settings()
+	t.check("Auto follows the local calendar including December through February",
+			app.weather.season == Settings.local_season(Time.get_date_dict_from_system().month)
+			and Settings.local_season(12) == "winter" and Settings.local_season(2) == "winter"
+			and Settings.local_season(3) == "spring" and Settings.local_season(6) == "summer"
+			and Settings.local_season(9) == "autumn")
+	app.panel.changed.emit("season", 1)
+	app.settings.save()
+	await t._frames(3)
+	t.check("the summer setting survives reload and brings the daytime neighbourhood", Settings.new().value("season") == "summer"
+			and mix.players.suburb_day.playing and not mix._bird.is_stopped())
+	app.house.set_time_of_day("night")
+	t.check("night replaces daytime birds with crickets", mix.levels.crickets > 0.0 and mix.levels.suburb_day == 0.0 and mix._bird.is_stopped())
+	app.panel.changed.emit("season", 1)
+	t.check("autumn has the sound of wind in the leaves", mix.levels.wind_leaves > 0.3 and mix.levels.crickets == 0.0)
+	app.panel.changed.emit("season", 1)
+	t.check("winter is quieter with a different wind", mix.levels.wind_winter > 0.0 and mix.levels.wind_leaves == 0.0)
+	app.panel.changed.emit("season", 1)
+	t.check("spring birds return in daylight", app.weather.season == "spring" and not mix._bird.is_stopped())
+	app.panel.changed.emit("season", 1)
 
 
 func _ears(t: Node, camera: Camera3D, eye: Vector3) -> void:

@@ -3,7 +3,7 @@
 extends Node
 
 const Cover := preload("res://lib/rain_cover.gd")
-const BEDS := ["rain_open", "rain_storm", "wind_leaves"]
+const BEDS := ["rain_open", "rain_storm", "wind_leaves", "wind_winter", "suburb_day", "crickets"]
 const SURFACES := ["rain_glass", "rain_side", "rain_nylon", "rain_leaves", "rain_wood", "rain_gutter"]
 var players := {}
 var levels := {}   # target gains in linear amplitude
@@ -12,6 +12,11 @@ var _walls: SoundWalls
 var _cover: Cover
 var _windows := []
 var _fade: Array[String] = []
+var _bird := Timer.new()
+var _mode := ""
+var _season := ""
+var _day := false
+var _wind := "wind_leaves"
 
 
 func setup(house: House, cover: Cover) -> void:
@@ -36,6 +41,10 @@ func setup(house: House, cover: Cover) -> void:
 	Sounds.takes("thunder_near")
 	Sounds.takes("thunder_far")
 	Sounds.takes("rain_drip")
+	Sounds.takes("birds")
+	_bird.one_shot = true
+	add_child(_bird)
+	_bird.timeout.connect(_song)
 	_walls.yard_changed.connect(_route)
 	_route(_walls.yard_bus)
 	set_process(false)
@@ -61,15 +70,52 @@ func roll(metres: float) -> void:
 	thunder.play()
 
 
-func change(mode: String) -> void:
+func change(mode: String, season: String, hour: float) -> void:
+	_mode = mode
+	_season = season
+	_wind = "wind_winter" if season == "winter" else "wind_leaves"
+	_day = hour >= 5.7 and hour < 18.3
+	_bird.stop()
 	if mode != "storm":
 		thunder.stop()
 	for cue: String in BEDS:
 		_level(cue, 0.0)
 	for cue: String in SURFACES:
 		_level(cue, 0.0)
-	if mode == "cloudy":
-		_level("wind_leaves", 0.24)
+	_ambience()
+
+
+func sunlight(hour: float) -> void:
+	var daylight := hour >= 5.7 and hour < 18.3
+	if daylight != _day:
+		_day = daylight
+		_ambience()
+
+
+# Only the change of daylight wakes this mix. The recordings loop in the
+# audio server. A bird answers from a different branch after a long silence.
+func _ambience() -> void:
+	if _mode not in ["clear", "cloudy"] or _walls.yard_bus == &"":
+		return
+	var cloudy := _mode == "cloudy"
+	_level("wind_winter", (0.35 if cloudy else 0.18) if _season == "winter" else 0.0)
+	var leaves := 0.39 if _season == "autumn" else 0.19 if cloudy else 0.0
+	_level("wind_leaves", leaves if _season != "winter" else 0.0)
+	_level("suburb_day", (0.31 if cloudy else 0.44) if _day and _season != "winter" else 0.0)
+	_level("crickets", 0.41 if not _day and _season == "summer" else 0.0)
+	if _day and _season in ["spring", "summer"]:
+		_bird.start(randf_range(5.0, 15.0))
+	else:
+		_bird.stop()
+
+
+func _song() -> void:
+	var yard := String(_walls.yard_bus).trim_prefix(SoundWalls.PREFIX)
+	if yard in _walls.view.rooms:
+		var b: AABB = _walls.view.rooms[yard]
+		var branch := b.get_center() + Vector3(randf_range(-5.0, 5.0), 0.9, randf_range(-2.0, 2.0))
+		Sounds.play("birds", branch, -6.0, randf_range(0.97, 1.03))
+	_bird.start(randf_range(12.0, 33.0) if _season == "spring" else randf_range(22.0, 49.0))
 
 
 func _level(cue: String, gain: float, point := Vector3.INF) -> void:
@@ -141,7 +187,7 @@ func nearby(eye: Vector3, wind: Vector2, gust: float, outlets: PackedVector3Arra
 	_level("rain_wood", near_tree * (0.69 + 0.18 * gust), roof)
 	_level("rain_leaves", near_tree * (0.58 + 0.35 * gust), leaves)
 	var outdoors := not _walls._ears.is_empty() and _walls.view._yards.has(_walls._ears[0])
-	_level("wind_leaves", (1.0 - near_tree) * (0.045 + 0.34 * gust * gust) if near_tree < 0.35 else 0.0)
+	_level(_wind, (1.0 - near_tree) * (0.045 + 0.34 * gust * gust) if near_tree < 0.35 else 0.0)
 	var nearest := Vector3.INF
 	var distance := 3.8
 	for point in outlets:

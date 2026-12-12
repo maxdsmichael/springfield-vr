@@ -18,7 +18,7 @@ signal closed
 signal find_floor                       # "Find my floor" was clicked
 signal tidy                             # "Tidy the room" was clicked: things you moved go back
 
-const SIZE := Vector2(1440, 1040)   # pixels. main.gd shows it 1.2 m wide, a metre in front of you: 1200 pixels a metre
+const SIZE := Vector2(1440, 1240)   # Leave room for the two weather rows and a two-line message.
 # A cartoon font to use instead of Godot's own, for example "res://fonts/<name>.ttf" (it must be OFL or
 # CC0, with its licence next to it). Empty: Godot's own font, made bolder.
 const FONT := ""
