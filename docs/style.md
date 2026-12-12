@@ -121,8 +121,8 @@ Provisional too: picked to the show's look (teal tile, a pedestal sink), not sam
 | Where | Colour | Note |
 |---|---|---|
 | TV volume knob | `#3F8FD9` | blue, with an off-white mark `#F4F1E6` |
-| TV remote | `#3B3640` | dark plum plastic |
-| Remote buttons | `#E0402B`, `#F2D45C`, `#80C4C9` | power red, channel yellow, volume teal (the shower curtain's yellow, the tiles' teal) |
+| TV remote | `#3B3640` | dark plum plastic; its infrared window `#7A1E2A`, its words POWER, CH, VOL off-white `#F4F1E6` |
+| Remote buttons | `#E0402B`, `#F2D45C`, `#80C4C9` | power red, channel yellow, volume teal (the shower curtain's yellow, the tiles' teal); the marks on them ink, the power sign off-white |
 
 Picked, not sampled.
 

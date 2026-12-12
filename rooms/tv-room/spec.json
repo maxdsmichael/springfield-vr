@@ -47,10 +47,11 @@
 
     {"name": "couch", "material": "cloth", "tag": "fixed", "colour": "#7A3A1C", "behaviour": "couch",
      "source": {"model": "sofa"},
-     "fit": {"x": 2.1}, "rot": 270, "at": {"y": 1.75, "flush": "east"},
-     "add": [
-       {"name": "tv remote", "shape": "box", "box": [[3.56, 0.812, 0.522], [3.76, 0.866, 0.545]], "colour": "#3B3640",
-        "loose": true, "material": "plastic"}]},
+     "fit": {"x": 2.1}, "rot": 270, "at": {"y": 1.75, "flush": "east"}},
+
+    {"name": "tv remote", "tag": "grabbable", "material": "plastic",
+     "note": "The TV's remote (models/tv_remote.glb, CC0), lying on the couch's south arm, its front end to the set. behaviours/tv.gd adds its buttons and labels.",
+     "source": {"model": "tv_remote"}, "fit": {"x": 0.2}, "at": {"x": 3.66, "y": 0.839, "z": {"bottom": 0.522}}},
 
     {"name": "sailboat picture", "tag": "grabbable", "material": "picture_frame", "cap": "#8A5A2B",
      "source": {"game": [[[-9.05, -1.3, 1.8], [-8.85, 0.1, 3.0]]]},
