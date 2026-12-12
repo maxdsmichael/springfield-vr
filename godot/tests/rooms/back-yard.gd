@@ -22,6 +22,7 @@ func run(t: Node) -> void:
 	await _west_path_and_treehouse_climb(t)
 	await _barbecue_retention_fireball_and_water_douse(t)
 	await _barbecue_stream_and_trail(t)
+	await _barbecue_in_the_rain(t)
 	await _barbecue_weight_and_clang(t)
 	await _barbecue_hangs_heavy(t)
 	await _hammock_cellar_and_yard_props(t)
@@ -671,6 +672,48 @@ func _barbecue_stream_and_trail(t: Node) -> void:
 	trail.tidy()
 	lf.fluid_left = lf.CAPACITY
 
+	# The review's probe: fluid squirted onto the rim lies on the grill, and goes with it. The grill moved
+	# 60 cm out onto the lawn wet, then lit and moved 60 cm on to the west, every spot is still on the grill,
+	# none left hanging in the air where the rim was, and none of what was poured is lost.
+	var spilt: float = lf.spilt_litres
+	var full: float = lf.fluid_left
+	var rim_at := c + Vector3(-0.36, 0.25, 0.0)
+	LF.hold(t.left, lf, rim_at + Vector3(0.1, 0.3, 0.0), rim_at)
+	await t._frames(10)
+	t.triggering[t.left] = true
+	await t._frames(10)
+	t.triggering[t.left] = false
+	await t._frames(3)
+	var poured: float = full - lf.fluid_left
+	var held := 0.0
+	for nd in trail.nodes:
+		held += float(nd.fuel)
+	t.check("squirted onto the grill's rim, the fluid lies on the grill (%d of %d places), holding %.1f of the %.1f ml poured, %.1f ml spilt" % [_on_grill(bbq, trail), trail.nodes.size(), held * 1000.0, poured * 1000.0, (lf.spilt_litres - spilt) * 1000.0],
+			trail.nodes.size() > 0 and _on_grill(bbq, trail) == trail.nodes.size() and absf(held - poured) < 0.00001 and lf.spilt_litres == spilt)
+	var body: RigidBody3D = bbq.carried.body
+	var grill_home := body.global_transform
+	for lit in [false, true]:
+		if lit and not trail.nodes.is_empty():
+			var lighter_home: Vector3 = lighter.prop.global_position
+			lighter.set_lit(true)
+			lighter.prop.global_position += (trail.nodes[0].pos as Vector3) + Vector3(0, 0.03, 0) - lighter.flame_points()[0]
+			await t._frames(10)
+			lighter.set_lit(false)
+			lighter.prop.global_position = lighter_home
+		body.global_position += Vector3(-0.6, 0, 0) if lit else Vector3(0, 0, -0.6)   # north, out onto the lawn; then west
+		body.linear_velocity = Vector3.ZERO
+		await t._frames(12)
+		var burning := trail.nodes.filter(func(nd: Dictionary) -> bool: return nd.burning).size()
+		t.check("the grill moved 60 cm with the fluid on it %s, every spot went with it (%d of %d still on the grill)" % ["burning (%d places)" % burning if lit else "wet", _on_grill(bbq, trail), trail.nodes.size()],
+				trail.nodes.size() > 0 and _on_grill(bbq, trail) == trail.nodes.size() and (burning > 0 if lit else burning == 0))
+	body.global_transform = grill_home
+	body.linear_velocity = Vector3.ZERO
+	body.angular_velocity = Vector3.ZERO
+	bbq.tidy()
+	trail.tidy()
+	lf.fluid_left = lf.CAPACITY
+	await t._frames(3)
+
 	for soaked in [true, false]:
 		# From the coals' edge (or the bowl's side just above them) up the inside of the bowl to its west rim,
 		# then round the rim through north for a metre, the bottle held 30 cm up and 10 cm in from where it lands.
@@ -714,6 +757,14 @@ func _barbecue_stream_and_trail(t: Node) -> void:
 		else:
 			t.check("lit a metre along the rim, the trail burns down beside the dry coals and they stay unlit (%d of %d places burning, grill %s)" % [burnt, trail.nodes.size(), "lit" if bbq.lit else "out"],
 					not bbq.lit and burnt == trail.nodes.size())
+			# The review's probe, at the grill: fluid reaching the dry coals while the trail beside them
+			# still burns lights them. 4 ml, handed over as a stream landing on them does (_feed): less than
+			# the grill's own flame check waits for (5 ml).
+			var burning_by: bool = LF.reaches(trail, c, true)
+			bbq.add_lighter_fluid(0.004)
+			await t._frames(30)
+			t.check("then 4 ml reaching the dry coals while the trail beside them still burns (%s) lights them (grill %s)" % [burning_by, "lit" if bbq.lit else "out"],
+					burning_by and bbq.lit)
 		bbq.tidy()
 		trail.tidy()
 		lf.fluid_left = lf.CAPACITY
@@ -721,6 +772,53 @@ func _barbecue_stream_and_trail(t: Node) -> void:
 	await t._grip(t.left, false)
 	t.app.house.tidy()
 	await t._frames(4)
+
+
+# How many spots of the trail lie on what you see of the grill: its drawn faces within 3 cm of each, along
+# the face it was laid on.
+static func _on_grill(bbq: Node, trail: FluidTrail) -> int:
+	var on := 0
+	for nd in trail.nodes:
+		var p: Vector3 = nd.pos
+		var n: Vector3 = nd.normal
+		if not bbq.fluid_hit(p + n * 0.03, p - n * 0.03).is_empty():
+			on += 1
+	return on
+
+
+# Rain puts out a barbecue under the open sky (lib/rain_runoff.gd, Fire.douse), lit the way the trail code
+# lights it: coals with a little fluid on them, caught from fluid burning on the bowl beside them (on the
+# grill itself, so it goes with it). It goes out in a few seconds of rain, its coals no longer wet, and
+# the trail doesn't light it again.
+func _barbecue_in_the_rain(t: Node) -> void:
+	var LF: GDScript = load("res://tests/rooms/lighter-fluid.gd")
+	var bbq: Node = t._behaviour("barbecue", ROOM)
+	if bbq == null:
+		return
+	var weather: Node = t.app.weather
+	var mode: String = weather.mode
+	var season: String = weather.season
+	weather.configure("clear", "summer")
+	var trail := FluidTrail.for_house(t.app.house, t.app)
+	var c: Vector3 = bbq.coals_world()
+	bbq.add_lighter_fluid(0.004)
+	trail.deposit(c + Vector3(-0.25, 0.06, 0.0), Vector3.RIGHT, 0.01, true, bbq.prop)   # on the bowl's side, its flame licking over the coals
+	t.check("fluid burning on the bowl beside coals with a little fluid on them lights them (grill %s)" % ("lit" if bbq.lit else "out"), bbq.lit)
+	weather.configure("rain", "summer")
+	var out_after := -1.0
+	for k in 8 * Engine.physics_ticks_per_second:
+		await t._frames(1)
+		if not bbq.lit:
+			out_after = float(k) / Engine.physics_ticks_per_second
+			break
+	t.check("rain puts the barbecue out (after %.1f s), its coals no longer wet (%.1f ml)" % [out_after, bbq.fluid_litres * 1000.0], not bbq.lit and bbq.fluid_litres == 0.0)
+	await t._frames(Engine.physics_ticks_per_second)
+	t.check("and it stays out in the rain (grill %s, %d places of fluid burning)" % ["lit" if bbq.lit else "out", trail.nodes.filter(func(nd: Dictionary) -> bool: return nd.burning).size()], not bbq.lit)
+	weather.configure(mode, season)
+	await LF._rain_drained(t)
+	bbq.tidy()
+	trail.tidy()
+	await t._frames(3)
 
 
 func _hammock_cellar_and_yard_props(t: Node) -> void:

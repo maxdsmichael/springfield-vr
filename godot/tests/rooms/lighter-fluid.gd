@@ -4,7 +4,11 @@
 # - it pours only what its thin stream carries, so a full bottle lasts 15-25 s of squeezing;
 # - sprayed through a flame, the stream catches, and what it lands on burns rather than lying wet;
 # - a wet line laid on the hearth up to the logs catches when they are lit, and burns back along its length;
-# - sprayed up the fireplace's brick front onto lit logs, it lies on the wall too, and catches there.
+# - sprayed up the fireplace's brick front onto lit logs, it lies on the wall too, and catches there;
+# - sprayed at the ceiling it drips to the floor, aimed level it lands past where the stream is drawn, and
+#   sprayed up at the top of the firebox it drips onto the logs: every litre poured lands somewhere;
+# - fluid reaching dry logs while a trail beside them burns lights them;
+# - rain never puts out the fireplace, or fluid burning on the hearth.
 # The bottle lives on the back-yard patio, so this needs the living room and the back yard.
 extends RefCounted
 
@@ -49,8 +53,12 @@ func run(t: Node) -> void:
 	await _to_lit_logs(t)
 	await _up_the_wall(t)
 	await _lands_on_logs(t)
+	await _off_the_ceiling(t)
+	await _past_the_stream_drawn(t)
+	await _drips_onto_the_logs(t)
 	await _trail_to_logs(t, lighter, true)
 	await _trail_to_logs(t, lighter, false)
+	await _rain_spares_the_hearth(t)
 
 
 # The playtest's twisted hand: the bottle turned itself in the hand after the fingers had shut on it, and
@@ -211,6 +219,96 @@ func _lands_on_logs(t: Node) -> void:
 	await _clear(t)
 
 
+# The review's probe: the bottle held 1.75 m up, squeezed hard and aimed up, reaches the living room's
+# 2.44 m ceiling. What it pours drips off onto the floor below, all of it. (The drip was cast only 2 m
+# down, so it reached nothing and the litres were lost.)
+func _off_the_ceiling(t: Node) -> void:
+	var spot := c + OUT * 1.5 + Vector3(0, 0, 0.3)
+	var floor_y := _floor_under(t, spot)
+	var from := Vector3(spot.x, floor_y + 1.75, spot.z)
+	await _aim(t, from, from + Vector3(0.25, 1.0, 0.0))
+	var spilt: float = lf.spilt_litres
+	var full: float = lf.fluid_left
+	t.thumbing[t.left] = true   # all the way: the stream rises about 80 cm
+	await t._frames(20)
+	var tip := stream_tip(lf)
+	t.thumbing[t.left] = false
+	await t._frames(3)
+	var poured: float = full - lf.fluid_left
+	var on_floor := trail.nodes.filter(func(nd: Dictionary) -> bool: return absf((nd.pos as Vector3).y - floor_y) < 0.02).size()
+	t.check("aimed up from 1.75 m, the stream reaches the ceiling (%.2f m up) and drips onto the floor: %d of %d places on the floor, holding %.1f of the %.1f ml poured, %.1f ml spilt"
+			% [tip.y - floor_y, on_floor, trail.nodes.size(), _trail_litres() * 1000.0, poured * 1000.0, (lf.spilt_litres - spilt) * 1000.0],
+			tip.y - floor_y > 2.35 and trail.nodes.size() > 0 and on_floor == trail.nodes.size() and absf(_trail_litres() - poured) < 0.00001 and lf.spilt_litres == spilt)
+	await _clear(t)
+
+
+# Aimed level from 1.6 m up and squeezed hard, the stream drawn falls only 72 cm and ends in the air. What
+# it pours still lands, further on, where its arc meets something, and none of it is lost in the air.
+func _past_the_stream_drawn(t: Node) -> void:
+	var spot := c + OUT * 1.0 + Vector3(0, 0, 0.3)
+	var floor_y := _floor_under(t, spot)
+	var from := Vector3(spot.x, floor_y + 1.6, spot.z)
+	await _aim(t, from, from + OUT)
+	var spilt: float = lf.spilt_litres
+	var full: float = lf.fluid_left
+	t.thumbing[t.left] = true
+	await t._frames(15)
+	var tip := stream_tip(lf)
+	t.thumbing[t.left] = false
+	await t._frames(3)
+	var poured: float = full - lf.fluid_left
+	var out := func(p: Vector3) -> float: return Vector2(p.x - from.x, p.z - from.z).length()
+	var beyond := trail.nodes.filter(func(nd: Dictionary) -> bool: return out.call(nd.pos) > out.call(tip) + 0.1).size()
+	t.check("aimed level from 1.6 m up, the stream drawn ends in the air (%.2f m above the floor, %.2f m out); what it pours lands further on: %d of %d places beyond it, holding %.1f of the %.1f ml poured, %.1f ml spilt"
+			% [tip.y - floor_y, out.call(tip), beyond, trail.nodes.size(), _trail_litres() * 1000.0, poured * 1000.0, (lf.spilt_litres - spilt) * 1000.0],
+			tip.y - floor_y > 0.4 and trail.nodes.size() > 0 and beyond == trail.nodes.size() and absf(_trail_litres() - poured) < 0.00001 and lf.spilt_litres == spilt)
+	await _clear(t)
+
+
+# Sprayed up into the firebox from low in front, at its top over the logs: the fluid drips off it onto the
+# logs and soaks them, as fluid landing on them does. (The drip was laid where it landed, as the trail, not
+# fed to the fire.)
+func _drips_onto_the_logs(t: Node) -> void:
+	await _aim(t, c + OUT * 0.4 + Vector3(0, 0.1, 0), c + Vector3(0, 0.75, 0))
+	t.triggering[t.left] = true
+	await t._frames(12)
+	var tip := stream_tip(lf)
+	t.triggering[t.left] = false
+	await t._frames(3)
+	t.check("sprayed up at the top of the firebox (it lands %.2f m above the logs' root, %.2f m out), it drips onto the logs: %.1f ml on them, %d places laid elsewhere"
+			% [tip.y - c.y, tip.x - c.x, fp.fluid_litres * 1000.0, trail.nodes.size()],
+			tip.y - c.y > 0.45 and fp.fluid_litres > 0.001 and trail.nodes.is_empty())
+	await _clear(t)
+
+
+# Rain puts out fires under the open sky (lib/rain_runoff.gd, Fire.douse), and never the fireplace. Logs
+# with a little fluid on them, lit by fluid burning on the hearth beside them, burn on through a shower at
+# full heat, and so does the fluid on the hearth, while a patch alight out on the patio goes out at once.
+func _rain_spares_the_hearth(t: Node) -> void:
+	var weather: Node = t.app.weather
+	var mode: String = weather.mode
+	var season: String = weather.season
+	weather.configure("clear", "summer")
+	var hearth := c + OUT * 0.24 + Vector3(0, 0, 0.1)
+	hearth.y = _floor_under(t, hearth + Vector3(0, 0.3, 0))
+	fp.add_lighter_fluid(0.004)
+	trail.deposit(hearth, Vector3.UP, 0.01, true)
+	t.check("fluid burning on the hearth beside logs with a little fluid on them lights them (fire %s)" % ("lit" if fp.lit else "out"), fp.lit)
+	var patio := Vector3(4.8, -0.328, -7.8)   # out under the sky, as in rain-runoff.gd
+	trail.deposit(patio, Vector3.UP, 0.01, true)
+	weather.configure("rain", "summer")
+	await t._frames(2 * Engine.physics_ticks_per_second)
+	var on_hearth := trail.nodes.filter(func(nd: Dictionary) -> bool: return nd.burning and (nd.pos as Vector3).distance_to(hearth) < 0.1).size()
+	var on_patio := trail.nodes.filter(func(nd: Dictionary) -> bool: return (nd.pos as Vector3).distance_to(patio) < 0.3).size()
+	t.check("2 s into a shower the patch alight on the patio is out (%d left), the fluid on the hearth burns on (%d) and so does the fire, at full heat (%s, %.2f)"
+			% [on_patio, on_hearth, "lit" if fp.lit else "out", fp._burn_heat], on_patio == 0 and on_hearth > 0 and fp.lit and fp._burn_heat == 1.0)
+	await t._frames(3 * Engine.physics_ticks_per_second)
+	t.check("5 s in, the fire still burns at full heat (%s, %.2f)" % ["lit" if fp.lit else "out", fp._burn_heat], fp.lit and fp._burn_heat == 1.0)
+	weather.configure(mode, season)
+	await _rain_drained(t)
+	await _clear(t)
+
+
 # The playtest: "a fire trail leading up to soaked logs (even a bit of fluid on the log) should ignite".
 # A short squirt on the logs (less than a lighter needs to light them), then swept out across the hearth
 # and the floor to a metre out, lit there: the flame runs back along it and lights the logs. Laid the same
@@ -257,13 +355,46 @@ func _trail_to_logs(t: Node, lighter: Node, soaked: bool) -> void:
 	else:
 		t.check("lit a metre out, the trail burns back to the dry logs and they stay unlit (%d of %d places burning, fire %s)" % [burnt, trail.nodes.size(), "lit" if fp.lit else "out"],
 				not fp.lit and burnt == trail.nodes.size())
+		# The review's probe: fluid reaching the logs while the trail beside them still burns lights them
+		# too, not only fluid on them before it caught. 4 ml, handed over as a stream landing on them does
+		# (lighter_fluid.gd _feed): less than a lighter needs.
+		var burning_by := reaches(trail, c, true)
+		fp.add_lighter_fluid(0.004)
+		await t._frames(30)
+		t.check("then 4 ml reaching the dry logs while the trail beside them still burns (%s) lights them (fire %s)" % [burning_by, "lit" if fp.lit else "out"],
+				burning_by and fp.lit)
 	await _clear(t)
 
 
-# Whether some spot of the trail, once burning, licks into the bed of the fire whose coals are at `coals`.
-static func reaches(fluid: FluidTrail, coals: Vector3) -> bool:
+# Whether some spot of the trail (burning now, if `burning`; else once it burns) licks into the bed of the
+# fire whose coals are at `coals`.
+static func reaches(fluid: FluidTrail, coals: Vector3, burning := false) -> bool:
 	var bed := AABB(coals + Fire.BED.position, Fire.BED.size)
-	return fluid.nodes.any(func(nd: Dictionary) -> bool: return bed.intersects(AABB(nd.pos, Vector3(0, FLAME.y, 0)).grow(FLAME.x)))
+	return fluid.nodes.any(func(nd: Dictionary) -> bool: return (nd.burning or not burning) and bed.intersects(AABB(nd.pos, Vector3(0, FLAME.y, 0)).grow(FLAME.x)))
+
+
+# Litres of fluid lying on the trail now.
+func _trail_litres() -> float:
+	var sum := 0.0
+	for nd in trail.nodes:
+		sum += float(nd.fuel)
+	return sum
+
+
+# The height of the floor (or hearth) under `at`.
+static func _floor_under(t: Node, at: Vector3) -> float:
+	var hit: Dictionary = t.app.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 3.0, Layers.WORLD | Layers.HAND_WORLD))
+	return (hit.position as Vector3).y if not hit.is_empty() else at.y
+
+
+# After a shower in a test, until the water in the gutters and the buried line has reached the street
+# drain (lib/rain_runoff.gd), so the next test starts with the yard dry. At most 6 s.
+static func _rain_drained(t: Node) -> void:
+	var runoff: Node = t.app.weather.runoff
+	for k in 6 * Engine.physics_ticks_per_second:
+		if not runoff.is_physics_processing():
+			return
+		await t._frames(1)
 
 
 # Where the stream drawn now ends: the middle of its tube's last ring.

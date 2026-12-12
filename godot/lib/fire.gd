@@ -178,9 +178,10 @@ static func in_bed(coals: Vector3, at: Vector3) -> bool:
 	return BED.has_point(at - coals)
 
 
-# Where a segment from `from` to `to` first meets the faces drawn of `meshes`: {position, normal}, in the
-# world, the normal toward `from`; empty if it misses them all. For lighter fluid, which lands on what you
-# see of a fire's bed where its shape for the physics is coarser, or missing (a behaviour's fluid_hit).
+# Where a segment from `from` to `to` first meets the faces drawn of `meshes`: {position, normal, on}, in
+# the world, the normal toward `from`, `on` the mesh it meets; empty if it misses them all. For lighter
+# fluid, which lands on what you see of a fire's bed where its shape for the physics is coarser, or missing
+# (a behaviour's fluid_hit).
 static func seen_hit(meshes: Array[MeshInstance3D], from: Vector3, to: Vector3) -> Dictionary:
 	var best := {}
 	var best_d := INF
@@ -196,25 +197,39 @@ static func seen_hit(meshes: Array[MeshInstance3D], from: Vector3, to: Vector3) 
 		if from.distance_squared_to(at) < best_d:
 			best_d = from.distance_squared_to(at)
 			var out := (to_mesh.basis.transposed() * (hit.normal as Vector3)).normalized()
-			best = {"position": at, "normal": out if out.dot(from - at) >= 0.0 else -out}
+			best = {"position": at, "normal": out if out.dot(from - at) >= 0.0 else -out, "on": mi}
 	return best
 
 
-# Burning fluid whose flame fills `flame` (a lighter-fluid trail catching there): a fire whose bed (BED)
-# that flame licks into catches too, if any fluid at all is on its logs or coals. Not dry ones: a few
-# seconds of burning fluid beside them only blackens them, as a lighter's flame does (real charcoal needs
-# minutes of flame).
-static func light_soaked_beds(tree: SceneTree, flame: AABB) -> void:
+# Burning fluid whose flames fill `flames` (the spots of a lighter-fluid trail that burn): a fire whose
+# bed (BED) one of them licks into catches too, if any fluid at all is on its logs or coals. Not dry ones:
+# a few seconds of burning fluid beside them only blackens them, as a lighter's flame does (real charcoal
+# needs minutes of flame). The trail asks as a spot catches, and again a dozen times a second while it
+# burns, so fluid that reaches the logs after the flame beside them caught lights them too.
+static func light_soaked_beds(tree: SceneTree, flames: Array[AABB]) -> void:
+	if flames.is_empty():
+		return
 	_gather(tree)   # the soaked, unlit fires are among the sources, with no flame points
-	if not (_any_reach and _reach_box.intersects(flame)):
-		return   # no fire lit or soaked anywhere near
+	if not _any_reach:
+		return   # no fire lit or soaked anywhere
+	var all := flames[0]
+	for flame in flames:
+		all = all.merge(flame)
+	if not _reach_box.intersects(all):
+		return   # none near: most questions, as a trail burns away from any fire
 	var sources := _sources   # kept: a fire lit here makes the next _gather new lists
 	var points := _source_points
 	for k in sources.size():
 		var src = sources[k]
-		if (points[k] as Array).is_empty() and is_instance_valid(src) and src.has_method("coals_world") and src.has_method("ignite") \
-				and AABB(src.coals_world() + BED.position, BED.size).intersects(flame):
-			src.ignite()
+		if not ((points[k] as Array).is_empty() and is_instance_valid(src) and src.has_method("coals_world") and src.has_method("ignite")):
+			continue
+		var bed := AABB(src.coals_world() + BED.position, BED.size)
+		if not bed.intersects(all):
+			continue
+		for flame in flames:
+			if bed.intersects(flame):
+				src.ignite()
+				break
 
 
 # Something lit, went out, or was soaked: the next question asks every source again (see _gather).

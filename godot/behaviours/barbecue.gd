@@ -402,9 +402,14 @@ func flame_points() -> Array[Vector3]:
 # Where a stream from `from` to `to` first meets what you see of the grill: its bowl and legs, its grate,
 # its ash and its coals (Fire.seen_hit). Lighter fluid asks this (lighter_fluid.gd): the grill's body for
 # the physics is a hollow drum much wider than its bowl (Carried._add_hollow_container_shapes), there so
-# that tossed things stay in.
+# that tossed things stay in. The grill can be picked up and carried off, so the hit names the mesh it is
+# on as its `host`: fluid left on the rim, the bowl or the legs goes with the grill (FluidTrail.deposit),
+# not hanging in the air where the grill was.
 func fluid_hit(from: Vector3, to: Vector3) -> Dictionary:
-	return Fire.seen_hit(_seen, from, to)
+	var hit := Fire.seen_hit(_seen, from, to)
+	if not hit.is_empty() and carried != null:
+		hit.host = hit.on
+	return hit
 
 
 func add_lighter_fluid(amount: float) -> void:
