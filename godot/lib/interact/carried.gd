@@ -75,8 +75,9 @@ var on_break: Callable       # optional (holder, speed) -> bool: custom break (a
 var needs_two_hands := false
 var second_holder: XRController3D   # optional second hand helping carry or steer a heavy or long prop
 var _shards: Shards
-var _grip: Transform3D       # where it sits in the first hand
+var _grip: Transform3D       # where it sits in the first hand, before it hangs any lower (_held_pose)
 var _second_grip: Transform3D
+var _in_hand := false        # a hand has it: taken and not yet let go. Passed to the other hand it never is let go (Grabber), so it still hangs low (_on_taken)
 var _grip_p1_local := Vector3.ZERO
 var _grip_p2_local := Vector3.ZERO
 var _home: Transform3D
@@ -382,34 +383,37 @@ func allows_two_hands(hand: XRController3D) -> bool:
 
 
 func take_second(c: XRController3D) -> void:
+	var held := _held_pose()   # before the second hand changes how low it hangs
 	second_holder = c
 	if needs_two_hands:
 		body.gravity_scale = 0.0
-	_grip = holder.global_transform.affine_inverse() * body.global_transform
-	_second_grip = c.global_transform.affine_inverse() * body.global_transform
-	var to_body := body.global_transform.affine_inverse()
-	_grip_p1_local = to_body * holder.global_position
-	_grip_p2_local = to_body * c.global_position
+	_grip = holder.global_transform.affine_inverse() * held
+	_second_grip = c.global_transform.affine_inverse() * held
+	var to_held := held.affine_inverse()
+	_grip_p1_local = to_held * holder.global_position
+	_grip_p2_local = to_held * c.global_position
 	_wanted = _wanted_pose().origin
 
 
 func release_second(_c: XRController3D) -> void:
+	var held := _held_pose()   # before the weight goes back onto one hand
 	second_holder = null
 	if needs_two_hands:
 		body.gravity_scale = 1.0
 	if holder != null:
-		_grip = holder.global_transform.affine_inverse() * body.global_transform
-		_wanted = (holder.global_transform * _grip).origin
+		_grip = holder.global_transform.affine_inverse() * held
+		_wanted = _wanted_pose().origin   # with the sag, as each step measures it: else the hand seems to jump the sag in one step (_hand_speed)
 
 
 func promote_second() -> void:
+	var held := _held_pose()   # before the weight goes onto the hand that stays
 	holder = second_holder
 	if needs_two_hands:
 		body.gravity_scale = 1.0
 	second_holder = null
 	if holder != null:
-		_grip = holder.global_transform.affine_inverse() * body.global_transform
-		_wanted = (holder.global_transform * _grip).origin
+		_grip = holder.global_transform.affine_inverse() * held
+		_wanted = _wanted_pose().origin
 
 
 # Its real shape, not its box: fingers go round a glass.
@@ -508,8 +512,13 @@ func tidy() -> void:
 
 func _on_taken(c: XRController3D) -> void:
 	second_holder = null
-	_grip = c.global_transform.affine_inverse() * body.global_transform   # from your real hand: taken, it stays just where it is, however far the hand you see was held back
-	_wanted = (c.global_transform * _grip).origin
+	# From your real hand: taken, it stays just where it is, however far the hand you see was held back.
+	# Taken up from where it lies, that is where the hand holds it, and a heavy thing stays down until the
+	# hand has lifted it by its sag. Passed from the other hand, it already hangs that low: the grip is
+	# taken from above it, by as much, so it hangs from this hand just as it did from that one.
+	_grip = c.global_transform.affine_inverse() * (_held_pose() if _in_hand else body.global_transform)
+	_in_hand = true
+	_wanted = _wanted_pose().origin
 	_leave_seat()
 	body.freeze = false
 	body.gravity_scale = 1.0 if needs_two_hands else 0.0
@@ -518,6 +527,7 @@ func _on_taken(c: XRController3D) -> void:
 
 func _on_released(c: XRController3D) -> void:
 	second_holder = null
+	_in_hand = false
 	body.gravity_scale = 1.0
 	if broken:
 		return
@@ -661,8 +671,25 @@ func shatter() -> void:
 # weight: by mass, up to SAG at HEAVY. The hand you see stays on the thing, so it hangs with it.
 func _wanted_pose() -> Transform3D:
 	var pose := _hand_pose()
-	pose.origin.y -= SAG * _heft()
+	pose.origin.y -= _sag()
 	return pose
+
+
+# How far below where the hands hold it it hangs now, in metres. Nothing while no hand holds it up: in no
+# hand, or a thing that needs two hands in only one (it is not carried then, and lies or falls as it will).
+func _sag() -> float:
+	if holder == null or (needs_two_hands and second_holder == null):
+		return 0.0
+	return SAG * _heft()
+
+
+# Where the hands hold it, without the sag: the body, lifted by as much as it hangs now. A new grip (a
+# second hand, one let go, a pass to the other hand) is taken from this, never from the body itself. The
+# body already hangs the sag low, and _wanted_pose lowers it by the sag again on top of the grip, so a
+# grip taken from the body would add the sag at every change of hands: a second hand would lower the
+# grill instead of lifting it, and it would sink further each time a hand let go and took hold again.
+func _held_pose() -> Transform3D:
+	return body.global_transform.translated(Vector3.UP * _sag())
 
 
 # How heavy it is for the hands holding it: 0 up to KEEPS_UP (it feels exactly as it always did), 1 at
@@ -782,7 +809,7 @@ func _let_go_if_far() -> bool:
 	# A heavy thing hangs up to SAG below the hand even with no wall in the way (_wanted_pose): that is the
 	# arm giving under it, not the wall holding it back. So the reach is measured from where the hand wants
 	# your grip to be, and a heavy thing is let go no sooner than a light one.
-	var hand_wants := holder.global_position + Vector3.DOWN * SAG * _heft()
+	var hand_wants := holder.global_position + Vector3.DOWN * _sag()
 	var grabber = holder.get_parent().get("grabber")   # the Player's, or a test's
 	if hand_wants.distance_to(gripped_at) <= LETS_GO or not grabber is HandGrabber:
 		return false
