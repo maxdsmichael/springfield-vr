@@ -362,6 +362,24 @@ func _record_lid_and_vhs_eject(t: Node, tv: Node, records: Node) -> void:
 	if vcr != null and not vcr.tapes.is_empty():
 		vcr.tidy()
 		await t._frames(3)
+		# Every transport key is pressed by a fingertip and reaches the deck.
+		var heard := {}
+		for b: PushButton in [vcr.btn_rew, vcr.btn_play, vcr.btn_ff]:
+			var count := func(_hand): heard[b] = true
+			b.pressed.connect(count)
+			await t._press(b)
+			b.pressed.disconnect(count)
+		t.check("the VCR's REW, PLAY and FF keys each take a fingertip press (%d of 3)" % heard.size(), heard.size() == 3)
+
+		# EJECT with nothing in still answers: the slot flap kicks open and falls shut, and the deck stays empty.
+		await t._press(vcr.btn_eject)
+		var widest := 0.0
+		for i in 40:
+			widest = minf(widest, vcr._flap_pivot.rotation.x)
+			await t._frames(1)
+		t.check("pressing EJECT with no tape kicks the slot flap open, then it falls shut (opened %.0f deg, now %.1f deg, state=%s)" % [rad_to_deg(-widest), rad_to_deg(-vcr._flap_pivot.rotation.x), vcr.state],
+				widest < deg_to_rad(-15.0) and absf(vcr._flap_pivot.rotation.x) < deg_to_rad(1.0) and vcr.state == "empty")
+
 		var tape1: Dictionary = vcr.tapes[0]
 		var tape_c: Carried = tape1.carried
 		var tape_body: RigidBody3D = tape1.body
