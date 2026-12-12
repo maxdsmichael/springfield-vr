@@ -17,6 +17,11 @@
 # that opens on the yard the eye is in, and is in view, draws its room, and the view goes on from
 # there narrowed to the window, as through a doorway. Windows out of view draw nothing.
 #
+# A room with something in it that must be seen as it is from outside (a TV that is on: its picture and
+# its light on the room) is "live" (set_live). Its windows draw it from any distance, and its glass stops
+# painting a room of its own over it. From further than WINDOW_ARCH_DIST, a live room next to the room a
+# window looks into is drawn too when its opening shows through the window (the TV room behind the living room).
+#
 # When the view changes, what comes into view is drawn that same frame. What goes out of view stays
 # drawn for half a second, then is put away a few hundred things a frame. So one big change does not
 # make one slow frame, and a head moving back and forth at the edge of a doorway costs nothing: a room
@@ -83,6 +88,7 @@ var windows := []           # {room, corners: [8 points], axis: 0 x or 2 z, out:
 var drawn := {}             # what was drawn last frame: room name -> true for a whole room, and "door <i> <room>" for a doorway
 var awake := {}             # room name -> true while its things are working
 var impostor_rooms := {}    # room name -> true when in view through a distant/2nd-storey window and rendered by 1-quad 3D interior mapping
+var live := {}              # room name -> true while it must be seen as itself from outside (set_live): never as interior mapping
 var _yards := {}            # yard room name -> true
 var _of := {}               # room name -> indices of its portals
 var _windows_of := {}       # room name -> indices of its windows
@@ -132,6 +138,29 @@ var _unwanted := PackedInt32Array()    # by number: the frame since when nothing
 # A room's nodes, as House loads it: everything under them that draws belongs to the room.
 func add_room(room: String, nodes: Array) -> void:
 	_scenes[room] = nodes
+
+
+# Something in `room` must be seen as it is from outside (a TV switched on), or no longer. The eye looks
+# again at once, so a set switched on from the yard shows without a turn of the head.
+func set_live(room: String, yes: bool) -> void:
+	if yes == live.has(room):
+		return
+	if yes:
+		live[room] = true
+	else:
+		live.erase(room)
+	_looked_camera = 0
+	if on:
+		_glass(room, yes)
+
+
+# The window glass of a live room stays clear glass at every distance (window_glass.gdshader's has_interior):
+# the room behind it is drawn. Called when a room goes live or stops, and at begin() for any live already.
+func _glass(room: String, clear: bool) -> void:
+	for top: Node in _scenes.get(room, []):
+		for pane: Node in top.find_children("pane_surface", "MeshInstance3D", true, false):
+			if pane.get_meta("window_pane", false) and pane.material_override is ShaderMaterial:
+				(pane.material_override as ShaderMaterial).set_shader_parameter("has_interior", 0.0 if clear else 1.0)
 
 
 # After every room is loaded. `layout` is house.json's, or empty.
@@ -245,6 +274,8 @@ func begin(layout: Dictionary, main: Node) -> void:
 					_windows_into[yard] = _windows_into.get(yard, []) + [windows.size() - 1]
 	_sort_nodes()
 	on = true
+	for room: String in live:   # switched on while the house was loading (a TV's autostart)
+		_glass(room, true)
 
 
 # The manifest references a spec ID, independent of Godot's display names.
@@ -662,7 +693,7 @@ func _look_through(room: String, view: PackedVector2Array, came: int, deep: int,
 				if port_poly.size() >= 3 and not (via_window and _yards.has(beyond)):
 					var pbox: AABB = p.box
 					var dist := _eye.distance_to(_eye.clamp(pbox.position, pbox.end))
-					if dist <= WINDOW_CULL_DIST:
+					if dist <= WINDOW_CULL_DIST or live.has(beyond):
 						_seen[beyond] = true
 						_seen_portal[beyond] = true
 						if dist <= WINDOW_ARCH_DIST and _first_view(beyond, port_poly):
@@ -724,16 +755,30 @@ func _look_in(i: int, view: PackedVector2Array, to_view: Transform3D) -> void:
 	var center_dist := maxf(_eye.distance_to(window.center), 0.001)
 	var cos_inc := perp / center_dist
 	var below_sill := wbox.position.y - _eye.y
-	if dist > WINDOW_CULL_DIST or below_sill > WINDOW_HIGH_SILL or (dist > 4.6 and cos_inc < 0.18):
+	if not live.has(window.room) and (dist > WINDOW_CULL_DIST or below_sill > WINDOW_HIGH_SILL or (dist > 4.6 and cos_inc < 0.18)):
 		if not _seen.has(window.room):
 			impostor_rooms[window.room] = true
 		return
 	_seen[window.room] = true
 	impostor_rooms.erase(window.room)
-	if dist > WINDOW_ARCH_DIST or not _first_view(window.room, through):   # far, or seen through as much already
+	if dist > WINDOW_ARCH_DIST:   # far: only a live room next door is looked for
+		if not live.is_empty():
+			_look_live(window.room, through, to_view)
+		return
+	if not _first_view(window.room, through):   # seen through as much already
 		return
 	_explored[window.key] = [view]   # the eye is out here already: no looking back out through it
 	_look_through(window.room, through, -1, maxi(1, ROOMS_DEEP - 1), to_view, true)
+
+
+# From far outside, through a window into `room`: a live room next to it is drawn when the opening between
+# them shows through the window and is not shut.
+func _look_live(room: String, view: PackedVector2Array, to_view: Transform3D) -> void:
+	for i: int in _of[room]:
+		var p: Dictionary = portals[i]
+		var beyond: String = p.rooms[1] if p.rooms[0] == room else p.rooms[0]
+		if live.has(beyond) and _looked_shut[i] == 0 and not _through(p.corners, view, to_view).is_empty():
+			_seen[beyond] = true
 
 
 # Out through a window: the rooms whose outside walls are in this view, out beyond the window's wall,

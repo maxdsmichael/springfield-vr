@@ -23,12 +23,134 @@ func run(t: Node) -> void:
 	await _sit_holding(t, tv)
 	await _carry_tv(t, tv)
 	await _record_lid_and_vhs_eject(t, tv, records)
+	await _glow_and_outside(t, tv)
 	player.stick = stick
 	player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
 	await t._frames(5)
 	var feet := player.body.global_position
 	t.check("back at the start, standing (feet at %s)" % feet, not player.seated and player.body.enabled
 			and feet.distance_to(t.app.house.spawn_at) < 0.02 and absf(player.head.position.y - 1.6) < 0.001)
+
+
+# The set's light on the room: the steady blue-white without a glow track; with one (tools/media.py), it
+# follows the picture, most of the way at once to a bright cut, less of the way back down. Seen from the
+# yards through the windows, the TV room is drawn as it is while the set is on, picture and light, and the
+# set plays on. Off, the far window is the glass's painted room again.
+func _glow_and_outside(t: Node, tv: Node) -> void:
+	var house: Node = t.app.house
+	var view: RoomView = house.view
+	var room: Node3D = tv.get_meta("room")
+	var camera := Camera3D.new()
+	camera.fov = 90.0
+	t.add_child(camera)
+	camera.make_current()
+	camera.look_at_from_position(Vector3(3.6, 1.6, -2.3), tv.screen_middle())   # in the TV room, facing the set
+	house.light(room, false)   # its light shows most in the dark
+	var glow := func() -> Color: return house._room_glows.get(room, {}).get("tv", Color.BLACK)
+	if tv.on:
+		tv._power()
+	tv._power()
+	await _until_playing(t, tv)
+	await t._frames(30)
+	t.check("with no glow track beside the episode, the set lights the room the steady blue-white (%s)" % glow.call(),
+			tv.on and tv._track.is_empty() and glow.call() == tv.GLOW)
+
+	# A copy of the episode with a glow track beside it: dark for its first half, then a cut to a bright shot.
+	var copy := "user://glow-test/" + String(tv.seasons[tv.season][tv.episode]).get_file()
+	DirAccess.make_dir_recursive_absolute(copy.get_base_dir())
+	DirAccess.copy_absolute(tv.seasons[tv.season][tv.episode], copy)
+	var track := PackedByteArray()
+	for i in tv.GLOW_RATE:
+		track.append_array([16, 18, 30] if i < tv.GLOW_RATE / 2 else [250, 250, 250])
+	var file := FileAccess.open(copy.get_basename() + ".glow", FileAccess.WRITE)
+	file.store_buffer(track)
+	file.close()
+	var kept: Dictionary = tv.seasons
+	tv.seasons = {1: [copy]}
+	tv._power()
+	tv._power()
+	await _until_playing(t, tv)
+	t.check("beside the episode, its glow track is read (%d bytes)" % tv._track.size(), tv._track == track)
+	tv.video.paused = true
+	# One sample at a time, where the picture is: the set's own frames sample nothing meanwhile.
+	var sample := func(at: float) -> Color:
+		tv.video.stream_position = at
+		tv._glow_wait = 0.0
+		tv._follow_picture(0.0)
+		tv._glow_wait = 99.0
+		return glow.call()
+	var dark: Color
+	for i in 6:
+		dark = sample.call(0.2)
+	var bright: Color = tv._light_of(Color8(250, 250, 250))
+	var cut: Color = sample.call(0.75)
+	t.check("a cut to a bright shot: the room's light jumps most of the way at once, blue-white (%s to %s)" % [dark, cut],
+			dark.get_luminance() < 0.06 and cut.get_luminance() - dark.get_luminance() > 0.8 * (bright.get_luminance() - dark.get_luminance()) and cut.b > cut.r)
+	for i in 6:
+		sample.call(0.75)
+	var top: Color = glow.call()
+	var back: Color = sample.call(0.2)
+	t.check("back to a dark one, it eases down (%.3f to %.3f)" % [top.get_luminance(), back.get_luminance()],
+			back.get_luminance() < top.get_luminance() and back.get_luminance() > 0.4 * top.get_luminance())
+
+	# From outside. The TV room's window looks onto the back yard; the patio door beside it too. From the
+	# front lawn the TV room shows through the living room's bay window and its arch.
+	var pane: Array = room.find_children("pane_surface", "MeshInstance3D", true, false).filter(func(m: Node) -> bool: return m.get_meta("window_pane", false))
+	var clear := func() -> bool: return pane.all(func(m: MeshInstance3D) -> bool: return m.material_override.get_shader_parameter("has_interior") == 0.0)
+	t.check("on, its window glass paints no room of its own over it (%d panes)" % pane.size(), not pane.is_empty() and clear.call())
+	for spot: Array in [["the back yard, 8 m from the TV room's window", Vector3(1.75, 1.6, -13.0), Vector3(1.75, 1.3, -4.66)],
+			["the back yard, through the patio door from across the lawn", Vector3(7.5, 1.6, -11.5), Vector3(3.45, 1.2, -4.7)],
+			["the front lawn, through the living room", Vector3(2.0, 1.5, 9.5), Vector3(1.9, 1.2, 0.1)]]:
+		if not view.rooms.has("back-yard") or not view.rooms.has("front-porch"):
+			break
+		camera.look_at_from_position(spot[1], spot[2])
+		tv.video.stream_position = 0.05   # the test episode lasts a second: well before its end
+		tv.video.paused = false
+		await t._frames(3)
+		var from: float = tv.video.stream_position
+		await t._frames(10)
+		tv.video.paused = true
+		for i in 6:
+			dark = sample.call(0.2)
+		cut = sample.call(0.75)
+		var surfaces := 0   # what drawing the TV room from out here costs: a draw for each surface, about
+		for mi: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
+			if mi.layers != 0 and mi.is_visible_in_tree() and mi.mesh != null:
+				surfaces += mi.mesh.get_surface_count()
+		print("PERF TV outside %s: tv-room surfaces drawn %d" % [spot[0], surfaces])
+		t.check("from %s the set is drawn, playing (%.2f s to %.2f s), and its light follows the picture (%.3f to %.3f)" % [spot[0], from, tv.video.stream_position, dark.get_luminance(), cut.get_luminance()],
+				view.drawn.has("room tv-room") and tv.screen.layers != 0 and tv.video.stream_position != from and cut.get_luminance() > dark.get_luminance() + 0.1)
+	# On the front porch, by the door, the TV room can't be seen: the set plays on, and its light stays, but
+	# the room isn't painted again for nobody.
+	camera.look_at_from_position(Vector3(5.5, 1.6, 6.6), Vector3(5.5, 1.4, 4.0))
+	await t._frames(3)
+	var before: Color = sample.call(0.2)
+	var unseen: Color = sample.call(0.75)
+	tv.video.stream_position = 0.05
+	tv.video.paused = false
+	var at: float = tv.video.stream_position
+	await t._frames(10)
+	t.check("on the front porch, with the TV room out of sight, the set plays on (%.2f s to %.2f s) and still lights its room, unpainted (%s)" % [at, tv.video.stream_position, unseen],
+			not view.drawn.has("room tv-room") and tv.on and tv.video.stream_position != at and unseen != Color.BLACK and unseen == before)
+
+	tv._power()
+	camera.look_at_from_position(Vector3(1.75, 1.6, -13.0), Vector3(1.75, 1.3, -4.66))
+	await t._frames(3)
+	view.settle()
+	t.check("switched off, from the far back yard the TV room is the glass's painted room again", not view.drawn.has("room tv-room") and view.impostor_rooms.has("tv-room") and not clear.call())
+	tv.seasons = kept
+	house.light(room, true)
+	DirAccess.remove_absolute(copy)
+	DirAccess.remove_absolute(copy.get_basename() + ".glow")
+	camera.queue_free()
+	await t._frames(2)
+
+
+func _until_playing(t: Node, tv: Node) -> void:
+	for i in 120:
+		if tv.video.is_playing() and tv.static_left <= 0.0:
+			return
+		await t._frames(1)
 
 
 func _carry_tv(t: Node, tv: Node) -> void:

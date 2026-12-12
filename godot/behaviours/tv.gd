@@ -36,6 +36,13 @@
 # An episode starts where the "Episodes start" setting says: with its opening, at its couch gag, or after
 # the opening. tools/media.py finds each one's opening by its sound and leaves starts.json beside them.
 # An episode with a scene before its opening plays that scene, then jumps over the opening.
+#
+# The set lights the room (House.set_glow), which shows most with the lights off. With a glow track beside
+# the episode (S03E02.glow, tools/media.py: the picture's average colour, GLOW_RATE times a second) the
+# light follows the picture, as a tube's does at night: it jumps at a cut, goes blue-white on a bright shot
+# and dims on a dark one. Without one it is a steady blue-white. While the set is on, its room is "live"
+# (lib/room_view.gd): seen from the yards through the windows, the room is drawn as it is, picture and light,
+# however far away, not as the window glass's painted room.
 extends Node3D
 
 const SKIP_INTRO := 90.0                # seconds: past the opening, for an episode starts.json doesn't know
@@ -56,6 +63,13 @@ const SOUNDS := {"small": [250.0, 5000.0], "old": [500.0, 2600.0]}   # the speak
 const REMOTE_RANGE := 6.0               # metres: the remote works this near the set (anywhere in the TV room)
 const VOLUME_STEP := deg_to_rad(27.0)   # one press of a volume button turns the knob this far: ten presses right round
 const OSD_SECONDS := 2.4                # seconds the retro green volume bar lingers after a change
+const GLOW := Color(0.14, 0.20, 0.32)   # the set's light on the room with no glow track: a steady blue-white
+const GLOW_RATE := 12                   # glow track samples a second: must match GLOW_RATE in tools/media.py
+const GLOW_MID := 0.44                  # a middling frame's average, in each colour (measured on an episode): it lights the room GLOW...
+const GLOW_CONTRAST := 1.7              # ...and a brighter or darker one this much more or less, as a tube's light swings
+const GLOW_RISE := 0.85                 # each sample the light goes this share of the way to a brighter picture: a jump at a cut...
+const GLOW_FALL := 0.45                 # ...and this share to a darker one: it eases down
+const GLOW_STEP := 0.012                # the room is painted again only when its light changed this much (r + g + b, in the dark)
 # The remote's buttons, on its top: name, colour (docs/style.md), where (along it from its middle toward
 # its back, across it), the mark on it. Its front end, which points at the set as it lies, is -x; held,
 # channel is on your left and volume on your right. Then the words printed between them.
@@ -110,11 +124,20 @@ var set_scale := 1.0         # its size, as a share of the TV room's set
 var _uniforms := {}          # what the picture's per-frame uniforms were last set to: a frame that changes nothing writes nothing
 var _placed_from := Transform3D()   # where the set was when its speaker's sounds were last put in it
 var _menu_seen := [-1, -1]   # the menu's readouts and tv_sound choices, as last looked at
+var _track := PackedByteArray()   # the episode's glow track: RGB bytes, GLOW_RATE a second. Empty: the steady GLOW
+var _glow := Color.BLACK     # the set's light on the room, as last worked out...
+var _glow_told := Color.BLACK   # ...and as House was last told it
+var _glow_wait := 0.0        # seconds to the next glow track sample
+var _room_name := ""         # the room it stands in, as RoomView names it...
+var _room_key := ""          # ...and its group there, drawn while "room <name>" is in RoomView.drawn
 
 
 func setup(prop: Node3D, main: Node) -> void:
 	app = main
 	tv = prop
+	if has_meta("room"):
+		_room_name = String((get_meta("room") as Node3D).name)
+		_room_key = "room " + _room_name
 	_set_body = prop.get_meta("carried") as Carried if prop.has_meta("carried") else null
 	if _set_body and (tv is MeshInstance3D and (tv as MeshInstance3D).mesh != null and (tv as MeshInstance3D).mesh.get_aabb().size.y >= 0.45):
 		_set_body.needs_two_hands = true
@@ -281,7 +304,11 @@ func _power() -> void:
 	if not on:
 		_switch_off()
 		return
-	app.house.set_glow(get_meta("room", null), "tv", Color(0.14, 0.20, 0.32))
+	_glow = GLOW
+	_glow_told = GLOW
+	_glow_wait = 0.0
+	app.house.set_glow(get_meta("room", null), "tv", GLOW)
+	app.house.view.set_live(_room_name, true)
 	off_left = 0.0
 	video.stop()
 	video.paused = false
@@ -296,6 +323,7 @@ func _power() -> void:
 # The picture stands still and collapses; _process finishes the job.
 func _switch_off() -> void:
 	app.house.set_glow(get_meta("room", null), "tv", Color.BLACK)
+	app.house.view.set_live(_room_name, false)
 	video.paused = true
 	static_left = 0.0
 	off_left = OFF_SECONDS
@@ -352,6 +380,8 @@ func _start_episode() -> void:
 		theora.file = path
 		stream = theora
 	video.stream = stream
+	var glow_file := path.get_basename() + ".glow"   # a few tens of kB, read as the channel changes
+	_track = FileAccess.get_file_as_bytes(glow_file) if FileAccess.file_exists(glow_file) else PackedByteArray()
 	video.play()
 	feed.wake()
 	var at := start_at(path, app.settings.value("intro"))
@@ -440,6 +470,8 @@ func _process(dt: float) -> void:
 		hiss.playing = hissing
 	if video.is_playing() and not video.paused:
 		feed.wake()   # also after the VCR's play button carries on (wake does nothing while it is awake)
+	if on and not _track.is_empty():
+		_follow_picture(dt)
 	_menu_choices()
 	_plug_and_cord()
 	# The set's sounds come from its speaker: moved only when the set has moved. A sound's place
@@ -452,6 +484,43 @@ func _process(dt: float) -> void:
 		chunk.global_position = speaker
 		hiss.global_position = speaker
 	on_button.stays = on
+
+
+# The set's light on the room follows the picture, one glow track sample at a time: most of the way to a
+# brighter one (a cut), less of the way to a darker one. Snow, between channels or with the antennas out,
+# lights the room the steady GLOW. One paint goes over every mesh in the room (House._paint), so the room is
+# painted again only while it is drawn, and only when its light has changed enough to see: with the room's
+# lights on (House.glow_share), that takes a bigger change.
+func _follow_picture(dt: float) -> void:
+	_glow_wait -= dt
+	if _glow_wait > 0.0:
+		return
+	_glow_wait = 1.0 / GLOW_RATE
+	var want := GLOW
+	var at := int(video.stream_position * GLOW_RATE) * 3
+	if static_left <= 0.0 and at + 2 < _track.size():
+		want = _light_of(Color8(_track[at], _track[at + 1], _track[at + 2]))
+	want = want.lerp(GLOW, detune)
+	_glow = _glow.lerp(want, GLOW_RISE if want.get_luminance() > _glow.get_luminance() else GLOW_FALL)
+	var view: RoomView = app.house.view
+	if view.on and not view.drawn.has(_room_key):
+		return
+	var room: Node3D = get_meta("room", null)
+	var change := absf(_glow.r - _glow_told.r) + absf(_glow.g - _glow_told.g) + absf(_glow.b - _glow_told.b)
+	if change * app.house.glow_share(room) < GLOW_STEP:
+		return
+	_glow_told = _glow
+	app.house.set_glow(room, "tv", _glow)
+
+
+# The set's light on the room for a frame of this average colour: GLOW for a middling one, blue-white and
+# up to two and a half times as bright for a bright one, and the picture's own colour cast. Even a black
+# frame leaves a little light: the tube still glows.
+func _light_of(frame: Color) -> Color:
+	var light := Color(1, 1, 1)
+	for i in 3:
+		light[i] = GLOW[i] * clampf(((frame[i] - GLOW_MID) * GLOW_CONTRAST + GLOW_MID) / GLOW_MID, 0.15, 2.5)
+	return light
 
 
 # A uniform of the picture, set only when it changes. The VCR sets "detune" itself while it shuttles,

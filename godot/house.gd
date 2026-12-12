@@ -1891,6 +1891,11 @@ func set_glow(room: Node3D, source: String, glow_colour: Color) -> void:
 	_refresh_room_light(room)
 
 
+# How much of a glow shows in a room: all of it with the lights off, a little with them on.
+func glow_share(room: Node3D) -> float:
+	return 1.0 - _room_levels.get(room, 1.0) * 0.85
+
+
 func _refresh_room_light(room: Node3D) -> void:
 	var pal: Dictionary = TIME_PALETTES[time_of_day] if TIME_PALETTES.has(time_of_day) else _palette_for_hour(solar_hour)
 	var tint: Color
@@ -1902,7 +1907,7 @@ func _refresh_room_light(room: Node3D) -> void:
 		var glow := Color.BLACK
 		for c: Color in _room_glows.get(room, {}).values():
 			glow += c
-		var dark_share := 1.0 - level * 0.85
+		var dark_share := glow_share(room)
 		tint = Color(minf(tint.r + glow.r * dark_share, 1.0), minf(tint.g + glow.g * dark_share, 1.0), minf(tint.b + glow.b * dark_share, 1.0), 1.0)
 	_paint(room, tint, pal.sky, pal.yard)
 
