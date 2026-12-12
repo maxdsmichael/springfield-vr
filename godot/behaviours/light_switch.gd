@@ -55,8 +55,16 @@ func hit(_by: Node3D, _at: Vector3, _speed: float) -> void:
 
 
 func flip() -> void:
-	on = not on
 	click.play()
+	set_lights(not on)
+
+
+# The room's lights off or on, the lever turned to match. flip() clicks first; "Lights: all off / all
+# on" in the settings (main.gd) comes straight here, so a dozen switches don't clatter at once.
+func set_lights(want: bool) -> void:
+	if on == want:
+		return
+	on = want
 	_turn_plate()
 	app.house.light(room, on)
 	print("LIGHTS %s %s" % [room.name, "on" if on else "off"])

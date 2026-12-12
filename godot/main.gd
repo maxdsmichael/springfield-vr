@@ -4,6 +4,7 @@
 #   settings.gd  what the settings panel changes, saved between launches
 #   menu.gd      the settings panel itself
 #   lib/doorways.gd  "Doors: all open" in the settings
+#   _set_lights      "Lights: all off" in the settings
 # Controls: left stick walks, right stick turns, the left menu button opens the settings panel (point
 # with the right hand, pull the trigger), hold Y for one second to go back to the start.
 extends Node3D
@@ -61,6 +62,8 @@ func _ready() -> void:
 	doorways.find(house)
 	if settings.value("doors") == "open":
 		doorways.set_all(true, true)
+	if settings.value("lights") == "off":
+		_set_lights(false)
 	var cmd_args := OS.get_cmdline_user_args()
 	var is_test_or_shot := ("--shot" in cmd_args) or ("--run-shot-script" in cmd_args) or (get_parent() != get_tree().root)
 	perf_hud.xr_metrics = _xr_metrics
@@ -311,6 +314,9 @@ func _build_menu() -> void:
 		if key == "doors":   # only when this one changes: other settings leave the doors where they are
 			doorways.set_all(settings.value("doors") == "open")
 			panel.say("Opening every door in the house. Locked ones are unlocked." if settings.value("doors") == "open" else "Shutting every door in the house.")
+		if key == "lights":   # the same: only when this one changes
+			_set_lights(settings.value("lights") == "on")
+			panel.say("Every light in the house is on." if settings.value("lights") == "on" else "Every light in the house is off.")
 		_apply_settings())
 	panel.back_to_start.connect(_spawn)
 	panel.find_floor.connect(player.start_finding_floor)
@@ -318,12 +324,24 @@ func _build_menu() -> void:
 		grabber.release_all()
 		house.tidy()
 		if settings.value("doors") == "open":   # tidying shuts the doors; the setting says open
-			doorways.set_all(true, true))
+			doorways.set_all(true, true)
+		if settings.value("lights") == "off":   # tidying lights the rooms; the setting says off
+			_set_lights(false))
 	menu.pointer_event.connect(func(event: XRToolsPointerEvent):
 		if event.event_type == XRToolsPointerEvent.Type.EXITED:
 			panel.pointer_left())
 	panel.closed.connect(_show_menu.bind(false))
 	_show_menu(false)
+
+
+# Every light you can switch, off or on: wall switches, the dimmer, ceiling lamps, the chandelier and the
+# lamps by beds and chairs. Each goes through its own behaviour (set_lights), so levers, knobs and bulbs
+# look as a hand would have left them, and a resting room (RoomView) is already right when it wakes.
+# Not the TV, the stove, the range hood's lamp, the fridge, fire or candles: those aren't room lights.
+func _set_lights(on: bool) -> void:
+	for b in house.behaviours:
+		if b.has_method("set_lights"):
+			b.set_lights(on)
 
 
 func _show_menu(on: bool) -> void:

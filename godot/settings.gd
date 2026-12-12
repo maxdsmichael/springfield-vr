@@ -38,6 +38,9 @@ const OPTIONS := [
 	# Every door in a doorway swings open, or shut again (lib/doorways.gd). Cupboards and closets stay as they are.
 	{"key": "doors", "group": "The house", "label": "Doors", "values": ["shut", "open"],
 	 "names": ["All shut", "All open"], "default": 0},
+	# Every room light and lamp you can switch goes off, or on again (main.gd _set_lights).
+	{"key": "lights", "group": "The house", "label": "Lights", "values": ["on", "off"],
+	 "names": ["All on", "All off"], "default": 0},
 	# Compact VR view-space performance HUD (Quest 3 video-capture safe) + rolling telemetry/spike log.
 	{"key": "perf_hud", "group": "The house", "label": "Dev stats", "values": ["off", "compact", "detailed"],
 	 "names": ["Off", "Compact", "Detailed"], "default": 0},
