@@ -167,6 +167,8 @@ Run `python tools/build.py` to include `leaf_yards` in the house layout. It come
 
 `lib/autumn_leaves.gd` groups settled leaves in 24 cm squares. Adding a leaf raises the pile a little less with each layer. A timer checks the wind and footsteps every 0.16 seconds. Only flying leaves get a frame update, at most 40 at a time. Two 3D players share six recorded rustles. The timer and flight both stop outside autumn.
 
+That frame update is rarely asleep in autumn. While either yard is drawn, the trees shed a leaf every half second to two seconds, sooner in a gust. That includes a yard seen through a window from the kitchen, the TV room, the kitchen hallway or the half bath. Each leaf takes a few seconds to fall, so one to three are nearly always in the air, until the branches are bare after about five minutes of yard view. **Tidy the room** fills them again. On each of those frames the tree's batch of copies goes to the GPU again. Each batch has fixed bounds, so the renderer doesn't measure the copies again. On a desktop this costs about 0.15 ms a frame. It has not been measured on the Quest yet: run the benchmark's weather pass there (below) before judging it.
+
 #### Connecting yard tools
 
 After the house and weather have loaded, use `app.weather.leaves` or look up `get_tree().get_first_node_in_group(&"autumn_leaves")` once. Use world positions in metres. These calls return zero outside autumn.
