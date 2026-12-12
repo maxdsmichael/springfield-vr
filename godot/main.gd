@@ -347,18 +347,24 @@ func _build_menu() -> void:
 		_apply_settings())
 	panel.back_to_start.connect(_spawn)
 	panel.find_floor.connect(player.start_finding_floor)
-	panel.tidy.connect(func():
-		grabber.release_all()
-		house.tidy()
-		if settings.value("doors") == "open":   # tidying shuts the doors; the setting says open
-			doorways.set_all(true, true)
-		if settings.value("lights") == "off":   # tidying lights the rooms; the setting says off
-			_set_lights(false))
+	panel.tidy.connect(tidy)
 	menu.pointer_event.connect(func(event: XRToolsPointerEvent):
 		if event.event_type == XRToolsPointerEvent.Type.EXITED:
 			panel.pointer_left())
 	panel.closed.connect(_show_menu.bind(false))
 	_show_menu(false)
+
+
+# "Tidy the house" on the settings panel: everything let go and put back, then the doors and lights as the
+# settings say. The benchmark tour tidies with this too between its detail levels (tests/bench.gd), so each
+# level runs in the house a player would have, not one with every light on.
+func tidy() -> void:
+	grabber.release_all()
+	house.tidy()
+	if settings.value("doors") == "open":   # tidying shuts the doors; the setting says open
+		doorways.set_all(true, true)
+	if settings.value("lights") == "off":   # tidying lights the rooms; the setting says off
+		_set_lights(false)
 
 
 # Every light you can switch, off or on: wall switches, the dimmer, ceiling lamps, the chandelier and the

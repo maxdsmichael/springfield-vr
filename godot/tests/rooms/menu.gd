@@ -8,8 +8,9 @@
 # - A door never swings into you: it stops short.
 # - Clicking the Lights arrow switches every room light off, through each one's own behaviour: wall
 #   switches turn over, the dimmer turns to its stop, lamps and the chandelier go dark, every room with
-#   a light is painted dark, a resting room too, and it is still dark when a hand wakes it. Clicking
-#   again lights them all.
+#   a light is painted dark, a resting room too, and it is still dark when a hand wakes it. Tidying the
+#   house (main.gd tidy, which the benchmark's detail levels use too) leaves them off. Clicking again
+#   lights them all.
 extends RefCounted
 
 const MARGIN := 8.0   # pixels every button keeps from the panel's edge
@@ -349,6 +350,10 @@ func _lights() -> void:
 		await t._frames(2)
 	app.settings.save()
 	t.check("the choice is saved for next time", Settings.new().value("lights") == "off")
+	app.tidy()   # house.tidy() lights every room; the Tidy the menu and the benchmark use puts "All off" back
+	await t._frames(2)
+	var relit := rooms.keys().filter(func(r: Node3D) -> bool: return house._room_levels.get(r, 1.0) > 0.0)
+	t.check("tidying the house leaves every light off, as the setting says (lit: %s)" % [relit.map(func(r: Node3D) -> String: return String(r.name))], relit.is_empty())
 
 	await _click_row("lights")
 	t.check("clicking again chooses All on", app.settings.value("lights") == "on")
