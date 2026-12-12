@@ -15,7 +15,7 @@ var slot_pull: Holdable
 var tissues: Array[Carried] = []
 var pulled_count := 0
 
-var _crest_mesh: MeshInstance3D
+var crest: Marker3D
 
 
 class TissueSlotPull extends Holdable:
@@ -24,20 +24,23 @@ class TissueSlotPull extends Holdable:
 	func _init(tb: Node) -> void:
 		owner_box = tb
 		priority = 2
-		within = 0.065
+		within = 0.032
+		# A grip around the carton should still pick up the whole box.
+		allowed = func(hand: XRController3D) -> bool:
+			return owner_box.crest.to_local(hand.global_position).y > -0.022
 		locks_hand = false
 
 	func reach(point: Vector3) -> float:
-		return point.distance_to(owner_box._crest_mesh.global_position)
+		return point.distance_to(owner_box.crest.global_position)
 
 	func _reach_frame() -> Node3D:
-		return owner_box._crest_mesh
+		return owner_box.crest
 
 	func _reach_box() -> AABB:
 		return AABB(Vector3(-0.035, -0.03, -0.02), Vector3(0.07, 0.06, 0.04))
 
 	func where() -> Vector3:
-		return owner_box._crest_mesh.global_position
+		return owner_box.crest.global_position
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -45,22 +48,15 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	prop = the_prop as MeshInstance3D
 	box_carried = prop.get_meta("carried", null)
 
-	_crest_mesh = MeshInstance3D.new()
-	_crest_mesh.name = "pop up tissue"
-	var qm := BoxMesh.new()
-	qm.size = Vector3(0.068, 0.056, 0.004)
-	_crest_mesh.mesh = qm
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = TISSUE_COLOUR
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	_crest_mesh.material_override = mat
-	_crest_mesh.transform = Transform3D(Basis(Vector3.FORWARD, deg_to_rad(14.0)), Vector3(0.0, 0.138, 0.0))
-	prop.add_child(_crest_mesh)
-	app.house.box_lines(_crest_mesh, AABB(-qm.size * 0.5, qm.size))
+	# The box mesh includes the folded sheet. Put the pinch target on its top fold.
+	var bounds := prop.mesh.get_aabb()
+	crest = Marker3D.new()
+	crest.name = "tissue fold"
+	crest.position = bounds.get_center() + Vector3.UP * bounds.size.y * 0.34
+	prop.add_child(crest)
 
 	slot_pull = TissueSlotPull.new(self)
-	_crest_mesh.add_child(slot_pull)
+	crest.add_child(slot_pull)
 	slot_pull.taken.connect(_on_slot_pulled)
 	set_physics_process(false)
 
@@ -70,7 +66,7 @@ func _on_slot_pulled(hand: XRController3D) -> void:
 
 
 func pull_tissue(hand: XRController3D = null) -> Carried:
-	var spawn_at := _crest_mesh.global_position + Vector3(0.0, 0.03, 0.0)
+	var spawn_at := crest.to_global(Vector3.UP * 0.055)
 	var size := Vector3(0.14, 0.14, 0.004)
 	var body := RigidBody3D.new()
 	body.name = "Loose tissue"
@@ -84,7 +80,10 @@ func pull_tissue(hand: XRController3D = null) -> Carried:
 	var bm := BoxMesh.new()
 	bm.size = size
 	looks.mesh = bm
-	looks.material_override = _crest_mesh.material_override
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = TISSUE_COLOUR
+	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	looks.material_override = mat
 	body.add_child(looks)
 	app.house.box_lines(looks, AABB(-size * 0.5, size))
 
@@ -92,7 +91,7 @@ func pull_tissue(hand: XRController3D = null) -> Carried:
 	Matter.apply(body, box, {"material": "paper", "mass": 0.015})
 	body.linear_damp = 3.2   # flutters gently like light tissue paper!
 	add_child(body)
-	body.global_position = spawn_at
+	body.global_transform = Transform3D(crest.global_basis, spawn_at)
 
 	var c := Carried.new()
 	c.box = box

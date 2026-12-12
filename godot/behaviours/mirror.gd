@@ -1,16 +1,6 @@
-# Behaviour "mirror": zero-lag 3D planar stereo mirror with full-room reflection, steam fogging and lipstick drawing.
-#
-# Why true 3D planar reflection instead of a SubViewport camera:
-#   - Every reflected mesh (full 3D room furniture/walls/pictures, all nearby or flying/thrown Carried props
-#     with their real textures & colours, both 4-fingered yellow cel-outlined VR hands with live finger curls,
-#     pointing & thumbs-up poses, and your sculpted Simpsons bust) is transformed by the exact planar reflection
-#     matrix (I - 2 n ⊗ n) across the live mirror plane (supporting swinging medicine-cabinet doors!) and
-#     projected per-eye along each stereo camera's sight ray onto the inner mirror glass surface.
-#   - Gives true binocular stereo depth behind the glass, 0.0 ms latency, zero wall-behind-mirror Z-fighting,
-#     strict clipping inside the inner glass bezel (never spilling onto wooden frames!), and zero GPU cost
-#     whenever you aren't standing in front of that mirror!
-#   - Running a hot tap in the same bathroom steams up the glass; wiping with a VR hand, cloth towel,
-#     paper sheet, or pulled tissue clears streaks in the steam and erases lipstick drawings!
+# Reflect the room and player across the glass, including moving cabinet doors.
+# Keep the virtual scene's perspective, but fit its depth between the glass and
+# the steam and lipstick overlays. No second camera or extra frame of latency.
 extends Node3D
 
 const GROUP := "mirrors"
@@ -30,58 +20,50 @@ uniform float has_tex = 0.0;
 uniform float singe : hint_range(0.0, 1.0) = 0.0;
 uniform float is_outline = 0.0;
 uniform float ink_push = 0.0042;
+uniform bool eye_rim = false;
 uniform vec3 mirror_origin = vec3(0.0);
 uniform vec3 mirror_normal = vec3(0.0, 0.0, 1.0);
 uniform vec3 mirror_u = vec3(1.0, 0.0, 0.0);
 uniform vec3 mirror_v = vec3(0.0, 1.0, 0.0);
 uniform vec2 mirror_half = vec2(0.25, 0.32);
 uniform float mirror_round = 0.0;
-uniform float clarity : hint_range(0.0, 1.0) = 1.0;
 
-varying vec2 v_glass_uv;
-varying vec2 v_uv;
-varying float v_valid;
-varying float v_w_side;
+varying vec3 v_glass;
+varying float v_side;
+varying float v_facing;
 varying vec3 v_local_pos;
 
 void vertex() {
 	v_local_pos = VERTEX;
-	v_uv = UV;
 	vec3 pos = VERTEX + NORMAL * (ink_push * is_outline);
-	vec3 w_pos = (MODEL_MATRIX * vec4(pos, 1.0)).xyz;
-	vec3 eye_pos = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-	vec3 m_norm = normalize(mirror_normal);
+	vec3 world = (MODEL_MATRIX * vec4(pos, 1.0)).xyz;
+	vec3 eye = (INV_VIEW_MATRIX * vec4(EYE_OFFSET, 1.0)).xyz;
+	vec3 ray = world - eye;
+	float e = max(dot(eye - mirror_origin, mirror_normal), 0.015);
+	float d = dot(mirror_origin - world, mirror_normal);
+	v_side = d;
+	// Reflecting reverses triangle winding. Test the outward normal instead
+	// of relying on front-face conventions for mirrored and skinned meshes.
+	v_facing = dot(MODEL_NORMAL_MATRIX * NORMAL, ray);
+	// Homogeneous glass coordinates. Divide after interpolation so a wall
+	// crossing the mirror plane clips correctly even on large triangles.
+	vec3 hit = (eye - mirror_origin) * (e + d) + ray * e;
+	v_glass = vec3(dot(hit, mirror_u), dot(hit, mirror_v), e + d);
 
-	float eye_side = dot(eye_pos - mirror_origin, m_norm);
-	float w_side = dot(w_pos - mirror_origin, m_norm);
-	v_w_side = w_side;
-	v_valid = (eye_side > 0.02) ? 1.0 : -1.0;
-
-	vec3 w_safe = w_pos - m_norm * max(w_side + 0.004, 0.0);
-	vec3 ray_vec = w_safe - eye_pos;
-	float len_ray = max(length(ray_vec), 0.001);
-	vec3 ray_dir = ray_vec / len_ray;
-	float denom = min(dot(ray_vec, m_norm), -0.001);
-	float t_glass = clamp(dot(mirror_origin - eye_pos, m_norm) / denom, 0.0, 1.0);
-	vec3 glass_pt = eye_pos + ray_vec * t_glass;
-
-	v_glass_uv = vec2(
-		dot(glass_pt - mirror_origin, mirror_u) / max(mirror_half.x, 0.01),
-		dot(glass_pt - mirror_origin, mirror_v) / max(mirror_half.y, 0.01)
-	);
-
-	// Depth-order reflected geometry (out to 15 m deep!) inside a 6.2 mm skin right in front of the glass
-	// so walls behind the mirror never occlude it while steam fog (7.4 mm), lipstick drawings (8.4 mm),
-	// and real hands/props in front naturally occlude the reflection up close and far away alike:
-	float lift = clamp(0.0060 - len_ray * 0.00038 - is_outline * 0.00022, 0.0002, 0.0062);
-	vec3 g_ordered = glass_pt - ray_dir * lift;
-	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(g_ordered, 1.0);
+	// Put the whole scene ahead of the glass's baked lines (3 mm) and
+	// behind the steam. This projective map preserves depth order even
+	// across long triangles. Its clip W also keeps textures in perspective.
+	float inv_t = e / (e - 0.0096) + d / (e - 0.0035);
+	inv_t -= is_outline * 0.000014 / (e * e);
+	vec4 mapped = vec4(eye * inv_t + ray, inv_t);
+	POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * mapped);
 }
 
 void fragment() {
-	if (v_valid < 0.0 || v_w_side > -0.012) {
+	if (v_side < 0.003 || (is_outline > 0.5 && v_facing < 0.0)) {
 		discard;
 	}
+	vec2 v_glass_uv = v_glass.xy / (v_glass.z * mirror_half);
 	if (mirror_round > 0.5) {
 		if (dot(v_glass_uv, v_glass_uv) > 0.985) {
 			discard;
@@ -92,17 +74,23 @@ void fragment() {
 		}
 	}
 	if (is_outline > 0.5) {
-		ALBEDO = mix(vec3(0.75, 0.88, 0.93), vec3(0.10, 0.063, 0.063), clarity);
+		ALBEDO = vec3(0.10, 0.063, 0.063);
 	} else {
-		vec3 tex_rgb = (has_tex > 0.5) ? texture(albedo_tex, v_uv).rgb : vec3(1.0);
+		vec3 tex_rgb = (has_tex > 0.5) ? texture(albedo_tex, UV).rgb : vec3(1.0);
 		vec3 col = base_color * tex_rgb;
 		if (singe > 0.001) {
 			float tip_bias = smoothstep(-0.02, 0.11, length(v_local_pos));
 			float blotch = clamp(singe * (0.55 + 0.65 * tip_bias), 0.0, 1.0);
 			col = mix(col, vec3(0.13, 0.10, 0.09), blotch * 0.88);
 		}
-		vec3 tinted = mix(col, vec3(0.78, 0.90, 0.95), 0.07);
-		ALBEDO = mix(vec3(0.87, 0.93, 0.96), tinted, clarity);
+		ALBEDO = mix(col, vec3(0.78, 0.90, 0.95), 0.07);
+		if (eye_rim) {
+			// Paint the contour on the sphere itself. A second shell can
+			// cut across the other eye when the head turns.
+			float edge = abs(dot(normalize(NORMAL), VIEW));
+			float aa = clamp(fwidth(edge) * 0.5, 0.01, 0.16);
+			ALBEDO = mix(vec3(0.10, 0.063, 0.063), ALBEDO, smoothstep(0.40 - aa, 0.40 + aa, edge));
+		}
 	}
 }
 """
@@ -153,7 +141,7 @@ var _refl_root: Node3D
 var _refl_room_root: Node3D
 var _refl_head: Node3D
 var _refl_torso: Node3D
-var _refl_hands: Array[Dictionary] = []   # {controller, src_skel, dst_root, dst_skel, skin_mat}
+var _refl_hands: Array[Dictionary] = []   # controller, source, reflection, skin_mat
 var _dyn_proxies: Array[MeshInstance3D] = []
 var _room_pairs: Array[Dictionary] = []   # {src: MeshInstance3D, dst: MeshInstance3D}
 var _room_built := false
@@ -169,13 +157,13 @@ var _fog_time := 0.0
 var _fog_change := 0.0
 var _uniform_transform := Transform3D.IDENTITY
 var _uniform_count := 0
-var _uniform_clarity := -1.0
 var _room_taps: Array[Node] = []
 var _found_taps := false
 
 var _strokes_mesh: MeshInstance3D
 var _strokes_im: ImmediateMesh
 var _strokes := {}   # int stroke_id -> Array[Vector2] in local (u, v) metres
+var _fragment_id := -1   # lipstick pens use positive IDs
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -372,7 +360,7 @@ static func _belongs_to_carried(n: Node) -> bool:
 
 
 func _is_auxiliary_visual(mi: MeshInstance3D) -> bool:
-	if mi == glass_mesh or (glass_mesh != null and glass_mesh.is_ancestor_of(mi)):
+	if mi.has_meta("no_reflection") or mi == glass_mesh or (glass_mesh != null and glass_mesh.is_ancestor_of(mi)):
 		return true
 	if _refl_root != null and _refl_root.is_ancestor_of(mi):
 		return true
@@ -397,7 +385,7 @@ func _ensure_room_reflection() -> void:
 	if room == null:
 		return
 	for mi: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
-		if mi.mesh == null or not mi.visible or _is_auxiliary_visual(mi) or _belongs_to_carried(mi):
+		if mi.mesh == null or (not mi.visible and not mi.has_meta("reflection_colour")) or _is_auxiliary_visual(mi) or _belongs_to_carried(mi):
 			continue
 		var kind: String = String(House.extras(mi).get("kind", "prop"))
 		if kind in ["sky", "beyond"]:
@@ -405,7 +393,12 @@ func _ensure_room_reflection() -> void:
 		var clone := MeshInstance3D.new()
 		clone.ignore_occlusion_culling = true
 		clone.name = "refl_room_" + String(mi.name)
-		_apply_refl_materials(clone, mi, false)
+		# A surface with an animated shader can supply its base colour.
+		if mi.has_meta("reflection_colour"):
+			clone.mesh = mi.mesh
+			clone.material_override = _make_refl_mat(mi.get_meta("reflection_colour"))
+		else:
+			_apply_refl_materials(clone, mi, false)
 		_refl_room_root.add_child(clone)
 		_room_pairs.append({"src": mi, "dst": clone})
 	_sync_uniforms()
@@ -414,6 +407,7 @@ func _ensure_room_reflection() -> void:
 func _build_reflected_avatars() -> void:
 	_refl_root = Node3D.new()
 	_refl_root.name = "mirror reflection 3d"
+	_refl_root.set_meta("no_ink", true)
 	_refl_root.top_level = true
 	add_child(_refl_root)
 
@@ -436,28 +430,21 @@ func _build_reflected_avatars() -> void:
 	var dome := CapsuleMesh.new()
 	dome.radius = 0.090
 	dome.height = 0.255
-	dome.radial_segments = 16
+	dome.radial_segments = 24
 	dome.rings = 6
 	h_st.append_from(dome, 0, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.022, 0.015)))
-
-	var brow := CapsuleMesh.new()
-	brow.radius = 0.023
-	brow.height = 0.132
-	brow.radial_segments = 10
-	brow.rings = 4
-	h_st.append_from(brow, 0, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(0.0, 0.048, -0.068)))
 
 	var muzzle := SphereMesh.new()
 	muzzle.radius = 0.076
 	muzzle.height = 0.102
-	muzzle.radial_segments = 14
+	muzzle.radial_segments = 24
 	muzzle.rings = 6
 	h_st.append_from(muzzle, 0, Transform3D(Basis.IDENTITY.scaled(Vector3(1.04, 0.92, 1.12)), Vector3(0.0, -0.056, -0.032)))
 
 	var nose := CapsuleMesh.new()
 	nose.radius = 0.018
 	nose.height = 0.072
-	nose.radial_segments = 10
+	nose.radial_segments = 16
 	nose.rings = 4
 	h_st.append_from(nose, 0, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, -0.006, -0.092)))
 
@@ -494,19 +481,36 @@ func _build_reflected_avatars() -> void:
 	hair_mi.material_override = _make_refl_mat(Color(0.08, 0.06, 0.07), false)
 	_refl_head.add_child(hair_mi)
 
+	# Fit the mouth to the cheek curve so it stays on the face in profile.
+	var smile := SurfaceTool.new()
+	smile.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in 17:
+		var t := (float(i) - 8.0) / 8.0
+		var x := 0.044 * t
+		var y := -0.065 + 0.009 * t * t
+		var z := -0.032 - 0.085 * sqrt(1.0 - pow(x / 0.079, 2.0) - pow((y + 0.056) / 0.047, 2.0))
+		smile.add_vertex(Vector3(x, y - 0.0016, z - 0.002))
+		smile.add_vertex(Vector3(x, y + 0.0016, z - 0.002))
+	var mouth := MeshInstance3D.new()
+	mouth.mesh = smile.commit()
+	mouth.material_override = hair_mi.material_override
+	_refl_head.add_child(mouth)
+
 	var eye_mesh := SphereMesh.new()
 	eye_mesh.radius = 0.032
 	eye_mesh.height = 0.064
-	eye_mesh.radial_segments = 12
-	eye_mesh.rings = 7
+	eye_mesh.radial_segments = 20
+	eye_mesh.rings = 10
 	var eye_mat := _make_refl_mat(Color(0.99, 0.99, 0.97), false)
-	eye_mat.next_pass = head_ink
+	eye_mat.set_shader_parameter("eye_rim", true)
 	var pupil_mesh := SphereMesh.new()
 	pupil_mesh.radius = 0.0075
 	pupil_mesh.height = 0.015
+	pupil_mesh.radial_segments = 12
+	pupil_mesh.rings = 6
 	var pupil_mat := _make_refl_mat(Color(0.07, 0.05, 0.05), false)
 
-	for x_side in [-0.029, 0.029]:
+	for x_side in [-0.032, 0.032]:
 		var eyeball := MeshInstance3D.new()
 		eyeball.mesh = eye_mesh
 		eyeball.material_override = eye_mat
@@ -516,7 +520,8 @@ func _build_reflected_avatars() -> void:
 		var pupil := MeshInstance3D.new()
 		pupil.mesh = pupil_mesh
 		pupil.material_override = pupil_mat
-		pupil.position = Vector3(x_side * 0.96, 0.018, -0.104)
+		pupil.position = Vector3(x_side * 0.96, 0.018, -0.108)
+		pupil.scale.z = 0.65
 		_refl_head.add_child(pupil)
 
 	_refl_torso = Node3D.new()
@@ -527,11 +532,11 @@ func _build_reflected_avatars() -> void:
 	var neck_cyl := CylinderMesh.new()
 	neck_cyl.top_radius = 0.050
 	neck_cyl.bottom_radius = 0.058
-	neck_cyl.height = 0.12
+	neck_cyl.height = 0.098
 	neck_cyl.radial_segments = 12
 	neck_mi.mesh = neck_cyl
 	neck_mi.material_override = head_skin
-	neck_mi.position = Vector3(0.0, 0.135, 0.012)
+	neck_mi.position = Vector3(0.0, 0.151, 0.012)
 	_refl_torso.add_child(neck_mi)
 
 	var shirt_st := SurfaceTool.new()
@@ -541,7 +546,7 @@ func _build_reflected_avatars() -> void:
 	shoulders.height = 0.39
 	shoulders.radial_segments = 12
 	shoulders.rings = 4
-	shirt_st.append_from(shoulders, 0, Transform3D(Basis(Vector3.FORWARD, PI * 0.5).scaled(Vector3(1.0, 1.0, 0.72)), Vector3(0.0, 0.035, 0.015)))
+	shirt_st.append_from(shoulders, 0, Transform3D(Basis(Vector3.FORWARD, PI * 0.5).scaled(Vector3(1.0, 1.0, 0.87)), Vector3(0.0, 0.035, 0.015)))
 	var chest := CylinderMesh.new()
 	chest.top_radius = 0.138
 	chest.bottom_radius = 0.130
@@ -552,7 +557,7 @@ func _build_reflected_avatars() -> void:
 	collar_wing.size = Vector3(0.052, 0.036, 0.082)
 	for side_s in [-1.0, 1.0]:
 		var cb := Basis(Vector3.UP, side_s * deg_to_rad(24.0)) * Basis(Vector3.FORWARD, side_s * deg_to_rad(-18.0))
-		shirt_st.append_from(collar_wing, 0, Transform3D(cb, Vector3(side_s * 0.054, 0.095, -0.010)))
+		shirt_st.append_from(collar_wing, 0, Transform3D(cb, Vector3(side_s * 0.054, 0.095, -0.047)))
 	var shirt_mi := MeshInstance3D.new()
 	shirt_mi.mesh = shirt_st.commit()
 	var shirt_mat := _make_refl_mat(Color(0.96, 0.96, 0.98), false)
@@ -572,42 +577,33 @@ func _build_reflected_avatars() -> void:
 	if app == null or app.player == null:
 		return
 	for c: XRController3D in app.player.hands:
-		var solid: Node3D = Hands.collision_hand(c)
-		if solid == null:
+		# Bind the reflected mesh to the live skin. Sampling a second skeleton
+		# in _process misses Thumb and FingerWrap, applied just before drawing.
+		var skeleton := Hands.skeleton(c)
+		if skeleton == null:
 			continue
-		var src_skel := solid.find_child("Skeleton3D", true, false) as Skeleton3D
-		if src_skel == null:
-			continue
-		var side := Hands.side(c)
-		var clone_scene: Node3D = load(Player.XRT + "hands/scenes/lowpoly/%s_hand_low.tscn" % side).instantiate()
-		clone_scene.set_script(null)   # disable XRToolsHand polling; we copy post-modifier bone poses directly!
-		var anim_player := clone_scene.find_child("AnimationPlayer", true, false)
-		if anim_player:
-			anim_player.queue_free()
-		var anim_tree := clone_scene.find_child("AnimationTree", true, false)
-		if anim_tree:
-			anim_tree.active = false
-			anim_tree.queue_free()
-		clone_scene.name = "reflected_%s_hand" % side
-		_refl_root.add_child(clone_scene)
-
-		var dst_skel := clone_scene.find_child("Skeleton3D", true, false) as Skeleton3D
-		if dst_skel != null:
-			for b in dst_skel.get_bone_count():
-				if dst_skel.get_bone_name(b).begins_with("Little_Metacarpal"):
-					dst_skel.set_bone_pose_scale(b, Vector3.ONE * 0.001)
-		var skin_mat := _make_refl_mat(Player.HAND_COLOR, false)
+		var skin_mat := _make_refl_mat(Player.HAND_COLOR)
 		skin_mat.next_pass = _shared_ink_mat
-		for mi: MeshInstance3D in clone_scene.find_children("*", "MeshInstance3D", true, false):
-			mi.material_override = skin_mat
+		for source: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
+			if source.mesh == null or source.skin == null:
+				continue
+			var reflection := MeshInstance3D.new()
+			reflection.name = "reflected_%s_hand" % Hands.side(c)
+			reflection.mesh = source.mesh
+			reflection.material_override = skin_mat
+			_refl_root.add_child(reflection)
+			reflection.skin = source.skin
+			reflection.skeleton = reflection.get_path_to(skeleton)
+			source.tree_exiting.connect(_detach_hand.bind(reflection), CONNECT_ONE_SHOT)
+			_refl_hands.append({"controller": c, "source": source, "reflection": reflection, "skin_mat": skin_mat})
 
-		_refl_hands.append({
-			"controller": c,
-			"src_skel": src_skel,
-			"dst_root": clone_scene,
-			"dst_skel": dst_skel,
-			"skin_mat": skin_mat,
-		})
+
+# The player leaves the tree before the house. Release each mirror's link to
+# its live hand before Godot tears down the skeleton and its materials.
+func _detach_hand(reflection: MeshInstance3D) -> void:
+	if is_instance_valid(reflection):
+		reflection.skeleton = NodePath()
+		reflection.mesh = null
 
 
 func _build_fog_and_strokes() -> void:
@@ -627,7 +623,7 @@ func _build_fog_and_strokes() -> void:
 	fmat.set_shader_parameter("round_mask", 1.0 if is_round else 0.0)
 	_fog_quad.material_override = fmat
 	var local_basis := Basis(_local_u, _local_v, _local_normal).orthonormalized()
-	_fog_quad.transform = Transform3D(local_basis, _local_center + _local_normal * 0.0074)
+	_fog_quad.transform = Transform3D(local_basis, _local_center + _local_normal * 0.0104)
 	_fog_quad.ignore_occlusion_culling = true
 	_fog_quad.visible = false
 	glass_mesh.add_child(_fog_quad)
@@ -644,7 +640,7 @@ func _build_fog_and_strokes() -> void:
 	lmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	lmat.albedo_color = Color("#D91E36")
 	_strokes_mesh.material_override = lmat
-	_strokes_mesh.transform = Transform3D(local_basis, _local_center + _local_normal * 0.0084)
+	_strokes_mesh.transform = Transform3D(local_basis, _local_center + _local_normal * 0.0114)
 	glass_mesh.add_child(_strokes_mesh)
 
 
@@ -666,25 +662,19 @@ func reflection_transform() -> Transform3D:
 
 
 func _sync_uniforms() -> void:
-	var clar := clampf(1.0 - steam_level * 0.72, 0.22, 1.0)
+	# Condensation is a separate mask, so a wiped patch stays fully clear.
 	var pose := glass_mesh.global_transform
 	var moved := not pose.is_equal_approx(_uniform_transform)
-	var steam_changed := not is_equal_approx(clar, _uniform_clarity)
-	var start := 0 if moved or steam_changed else _uniform_count
-	for i in range(start, _all_mats.size()):
+	for i in range(0 if moved else _uniform_count, _all_mats.size()):
 		var m := _all_mats[i]
-		if moved or i >= _uniform_count:
-			m.set_shader_parameter("mirror_origin", _mirror_origin)
-			m.set_shader_parameter("mirror_normal", _mirror_normal)
-			m.set_shader_parameter("mirror_u", _mirror_u)
-			m.set_shader_parameter("mirror_v", _mirror_v)
-			m.set_shader_parameter("mirror_half", half_size)
-			m.set_shader_parameter("mirror_round", 1.0 if is_round else 0.0)
-		if steam_changed or i >= _uniform_count:
-			m.set_shader_parameter("clarity", clar)
+		m.set_shader_parameter("mirror_origin", _mirror_origin)
+		m.set_shader_parameter("mirror_normal", _mirror_normal)
+		m.set_shader_parameter("mirror_u", _mirror_u)
+		m.set_shader_parameter("mirror_v", _mirror_v)
+		m.set_shader_parameter("mirror_half", half_size)
+		m.set_shader_parameter("mirror_round", 1.0 if is_round else 0.0)
 	_uniform_transform = pose
 	_uniform_count = _all_mats.size()
-	_uniform_clarity = clar
 
 
 # Projects a world point onto the mirror: returns {inside: bool, dist: float, uv_m: Vector2}
@@ -740,9 +730,15 @@ func wipe_at(world_pt: Vector3, radius := 0.075) -> bool:
 		for p: Vector2 in old_pts:
 			if p.distance_to(center_m) > radius:
 				kept.append(p)
-			else:
-				changed_strokes = true
-				wiped_any = true
+				continue
+			changed_strokes = true
+			wiped_any = true
+			# End the line at a wiped gap. Joining the surviving points back
+			# together would draw a new red line through the clean patch.
+			if not kept.is_empty():
+				_strokes[_fragment_id] = kept
+				_fragment_id -= 1
+				kept = []
 		if kept.is_empty():
 			_strokes.erase(sid)
 		else:
@@ -879,25 +875,6 @@ func _check_wipers() -> void:
 				wipe_at((h as Carried).body.global_position, 0.09)
 
 
-func _sync_hand_skeleton(src_skel: Skeleton3D, dst_skel: Skeleton3D) -> void:
-	if src_skel == null or dst_skel == null:
-		return
-	var n_bones := mini(src_skel.get_bone_count(), dst_skel.get_bone_count())
-	for b in n_bones:
-		var bname := src_skel.get_bone_name(b)
-		if bname.begins_with("Little_Metacarpal"):
-			dst_skel.set_bone_pose_scale(b, Vector3.ONE * 0.001)
-			continue
-		if bname.begins_with("Little_"):
-			continue
-		var p := src_skel.get_bone_parent(b)
-		var g_pose := src_skel.get_bone_global_pose(b)
-		var loc := (src_skel.get_bone_global_pose(p).affine_inverse() * g_pose) if p >= 0 else g_pose
-		dst_skel.set_bone_pose_position(b, loc.origin)
-		dst_skel.set_bone_pose_rotation(b, loc.basis.orthonormalized().get_rotation_quaternion())
-		dst_skel.set_bone_pose_scale(b, Vector3.ONE)
-
-
 func _sync_dynamic_props(refl: Transform3D) -> void:
 	var my_room := _room_root(prop)
 	var my_room_name := String(my_room.name) if my_room != null else ""
@@ -944,7 +921,7 @@ func _sync_dynamic_props(refl: Transform3D) -> void:
 		for mi: MeshInstance3D in meshes:
 			if slot >= _dyn_proxies.size():
 				break
-			if mi.mesh == null or mi.mesh.get_surface_count() == 0 or not mi.visible or mi.layers == 0 or _is_auxiliary_visual(mi):
+			if mi.mesh == null or mi.mesh.get_surface_count() == 0 or not mi.is_visible_in_tree() or mi.layers == 0 or _is_auxiliary_visual(mi):
 				continue
 			var proxy := _dyn_proxies[slot]
 			_apply_refl_materials(proxy, mi, true)
@@ -978,8 +955,8 @@ func _sync_reflection_poses() -> void:
 			continue
 		var src_mi := pair.src as MeshInstance3D
 		var dst_mi := pair.dst as MeshInstance3D
-		dst_mi.visible = src_mi.visible
-		if src_mi.visible:
+		dst_mi.visible = src_mi.is_visible_in_tree()
+		if dst_mi.visible:
 			dst_mi.global_transform = refl * src_mi.global_transform
 
 	var head_xf: Transform3D = (app.head as Node3D).global_transform
@@ -993,14 +970,11 @@ func _sync_reflection_poses() -> void:
 
 	for entry: Dictionary in _refl_hands:
 		var c: XRController3D = entry.controller
-		var src_skel: Skeleton3D = entry.src_skel
-		var dst_root: Node3D = entry.dst_root
-		var dst_skel: Skeleton3D = entry.dst_skel
+		var source: MeshInstance3D = entry.source
+		var reflection: MeshInstance3D = entry.reflection
 		var skin_mat: ShaderMaterial = entry.skin_mat
-
 		skin_mat.set_shader_parameter("singe", float(app.player.hand_singe.get(c, 0.0)))
-		dst_root.global_transform = refl * src_skel.get_parent_node_3d().global_transform
-		_sync_hand_skeleton(src_skel, dst_skel)
+		reflection.global_transform = refl * source.global_transform
 
 	_sync_dynamic_props(refl)
 	_sync_uniforms()
@@ -1038,6 +1012,7 @@ func tidy() -> void:
 	_fog_time = 0.0
 	_fog_change = 0.0
 	_strokes.clear()
+	_fragment_id = -1
 	stroke_points_count = 0
 	if _strokes_im:
 		_strokes_im.clear_surfaces()

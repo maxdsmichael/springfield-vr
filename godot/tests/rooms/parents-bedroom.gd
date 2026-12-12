@@ -251,6 +251,15 @@ func _revolver_and_vanity_props(t: Node) -> void:
 		t.check("standing before Marge's vanity mirror activates its zero-lag 3D stereo reflection",
 				mirror_b.active_reflection and mirror_b._refl_root.visible)
 
+		var both_live: bool = mirror_b._refl_hands.size() == 2
+		for pair: Dictionary in mirror_b._refl_hands:
+			var live := Hands.skeleton(pair.controller)
+			var copy: MeshInstance3D = pair.reflection
+			both_live = both_live and copy.get_node(copy.skeleton) == live and copy.skin == pair.source.skin
+			both_live = both_live and Hands.bone_index(live, "Thumb_Tip") >= 0
+			both_live = both_live and copy.global_transform.is_equal_approx(mirror_b.reflection_transform() * pair.source.global_transform)
+		t.check("both reflected hands use the live thumb and finger skeletons at their mirrored poses", both_live)
+
 		# In head space X runs ear to ear. Exclude the two short pieces beside the ears.
 		var hair := mirror_b._refl_head.get_node("Hair") as MeshInstance3D
 		var crown := AABB()
@@ -281,8 +290,21 @@ func _revolver_and_vanity_props(t: Node) -> void:
 		await t._grip(t.right, false)
 		lip_c.tidy()
 
+		# Wiping just the middle of a line must leave a gap.
+		for i in range(-4, 5):
+			mirror_b.add_lipstick_point(glass_c + glass_u * (i * 0.02), 101)
+		mirror_b.wipe_at(glass_c, 0.025)
+		var bridged := false
+		for pts: Array in mirror_b._strokes.values():
+			for i in range(1, pts.size()):
+				if pts[i - 1].x < 0.0 and pts[i].x > 0.0:
+					bridged = true
+		t.check("a partial wipe leaves separate lipstick strokes", not bridged and mirror_b.stroke_points_count >= 6)
+
 		# Pull a loose tissue from the vanity tissue box and wipe the lipstick off the mirror!
-		var slot_pt: Vector3 = tbox_b._crest_mesh.global_position
+		var slot_pt: Vector3 = tbox_b.crest.global_position
+		t.check("the grab point sits inside the folded sheet with no second mesh above it",
+				tbox_b.crest is Marker3D and tbox_b.prop.mesh.get_aabb().has_point(tbox_b.prop.to_local(slot_pt)))
 		await t._go(t.left, slot_pt, 6)
 		await t._grip(t.left, true)
 		await t._frames(4)

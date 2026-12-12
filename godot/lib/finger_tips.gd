@@ -27,7 +27,10 @@ static func add(hand: XRToolsCollisionHand, skeleton: Skeleton3D) -> void:
 	hand.add_child(tips)
 	hand.set_meta("finger_tips", tips)
 	skeleton.skeleton_updated.connect(tips._follow)
-	tips._follow()
+	if hand.is_inside_tree():
+		tips._follow()
+	else:
+		hand.ready.connect(tips._follow, CONNECT_ONE_SHOT)
 
 
 func set_pointing(pointing: bool) -> void:
