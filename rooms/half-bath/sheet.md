@@ -60,7 +60,7 @@ The behaviour is `godot/behaviours/toilet.gd`. It needs four parts on the prop, 
 - `moving toilet lid`: a `hinge` along the back of the bowl, opening up (its line runs east to west for a toilet facing south: the part turns counter-clockwise looking from the line's second point back to its first). About 105 degrees.
 - `moving toilet seat`: the same, just under the lid's line, about 95 degrees. A `ring` with `hole` about 0.64 makes it a seat.
 - `moving toilet handle`: a `button` pushed down, `"push": [0, 0, -1]`, with a long `travel` (0.03): the flush lever.
-- `moving toilet water`: a flat `round` with a `mark`, lying in the bowl. Its mark is what shows the swirl. The behaviour draws the whirlpool under it, as wide as the water, so keep the water a little way down a bowl that narrows below it.
+- The water mesh gives the full waterline. During a flush the surface dips in the centre, foam spirals in and the waterline drops with the curve of the bowl.
 
 Everything else on the prop (pedestal, tank, foot) is plain `add` rounds and boxes. Sounds: `toilet_flush`, `toilet_refill`, `toilet_clack`.
 
@@ -78,7 +78,7 @@ None.
 
 - The show's own downstairs bathroom, if one is ever seen clearly: its colours would replace these.
 - A light switch and a ceiling light: not in the approved list, so not built. The room is lit with the house.
-- The toilet is assembled from simple shapes (a white pail for the bowl on a round pedestal, boxes for the tank). It reads as a toilet now, but the pail's rolled lip still shows. A model of a real toilet (CC0, with a licence entry) would look better, and the bathrooms upstairs could share it.
+- All three toilets use the same hollow porcelain bowl.
 - The hallway's matching opening stays a plain doorway. If the hallway's spec ever declares a door there too, one of the two must go (validate says so).
 
 ## Sounds

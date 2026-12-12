@@ -7,7 +7,7 @@
 - Josh Weinstein's staff floor plan: the back row upstairs is three rooms of about the same width, their bathroom, Lisa's room and Bart's room. Theirs is the back left corner, over the TV room, and opens off their bedroom.
 - The show's upstairs bathroom: a tub with a shower curtain on a rail, a toilet, a mirror cabinet, a rubber duck. The show never settles its colours, so this one takes the house's pink walls with the half bath's white and teal tiled floor (docs/style.md, "Half bath"), the classic look of an American bathroom of the time.
 - Real sizes: an alcove tub is 1.52 × 0.76 m and about 0.5 m high, its inside about 0.4 m deep; a shower rail is about 1.95 m up; a toilet's seat is 0.40 to 0.43 m high; a mirror cabinet is about 0.5 m wide, 0.7 m tall and 0.12 to 0.15 m deep, its middle about 1.5 m up; a rubber duck is about 0.1 m long.
-- The game has no tub, bathroom cabinet or rubber duck. It supplies the nappy pail (the toilet's bowl, as in the half bath), its kitchen tap handles (wall roses for the spout and the shower rail), a wall outlet, its carafe (the pill bottle), specks of its broom and mop handles (hidden inside the hairspray can and the duck, which are drawn from sizes) and a small kitchen box (the toothpaste).
+- The game has no tub, bathroom cabinet or rubber duck. The toilet shares the half bath's hollow porcelain bowl. The game supplies its kitchen tap handles (wall roses for the spout and the shower rail), a wall outlet, its carafe (the pill bottle), specks of its broom and mop handles (hidden inside the hairspray can and the duck, which are drawn from sizes) and a small kitchen box (the toothpaste).
 
 ## Size and shell
 
@@ -31,7 +31,7 @@ The tub stands across the north-west corner, in an alcove: the north and west wa
 | tub's spout, shower diverter pin, shower head, hot and cold taps, drain lever | taps 6 cm across, 0.77 m up on the tub wall; shower head at 1.68 m | knobs / slide | built from sizes (`add`) |
 | tub wall and wall tiles | 0.12 thick, tiles to 1.75 m | fixed | built from sizes (`boxes`) |
 | shower rail and curtain | rail 1.52 long at 1.95 m; curtain 1.46 wide, hem at 0.42 m, 8 cm below the rim | cloth (curtain) | built from sizes, on the game's other tap handle (the rail's rose) |
-| toilet | as the half bath's: bowl 0.37 × 0.47, seat top 0.41, tank top 0.79 | opens | the half bath's toilet, turned to face west (game nappy pail and `add` parts) |
+| toilet | as the half bath's: bowl 0.37 × 0.47, seat top 0.41, tank top 0.79 | opens | the half bath's toilet, turned to face west (`toilet_bowl` and `add` parts) |
 | mirror cabinet | 0.50 wide, 0.70 tall, 0.145 deep, from 1.15 to 1.85 m | opens | built from sizes (`add`), beside the game's wall outlet |
 | hairspray | 0.05 across, 0.21 tall with its cap and nozzle | grabbable, metal | built from sizes (a round can, cap and nozzle, joined round a speck of the game's broom handle: the handle is bent, so it can't be the can) |
 | pill bottle | 0.04 across, 0.09 tall | grabbable, plastic | game carafe, with a lid |

@@ -63,8 +63,8 @@
        {"name": "curtain rod", "surface": "metal", "shape": "round", "axis": [1, 0, 0], "box": [[0.0, 0.65, 1.98], [1.6, 0.67, 2.0]], "colour": "#C9D1D6"},
        {"name": "curtain rod flange east", "surface": "metal", "shape": "round", "axis": [1, 0, 0], "box": [[1.588, 0.635, 1.965], [1.6, 0.685, 2.015]], "colour": "#C9D1D6"},
        {"name": "moving shower curtain", "shape": "box", "box": [[0.03, 0.61, 0.3], [1.57, 0.62, 1.96]], "colour": "#F2D45C", "cloth": "curtain"}]},
-    {"name": "toilet", "tag": "opens", "material": "ceramic", "behaviour": "toilet", "colour": "#F4F1E6", "source": {"game": [[[7.25, -1.55, 3.85], [7.85, -0.95, 4.42]]]}, "fit": {"x": 0.37, "y": 0.47, "z": 0.22}, "rot": 90, "at": {"x": 0.455, "y": 1.25, "z": {"bottom": 0.17}},
-     "note": "The half bath's toilet (behaviour toilet), turned to face east from the west wall beside the tub: the bowl is the game's nappy pail, the rest is drawn from sizes. Only its place and its turn differ.",
+    {"name": "toilet", "tag": "opens", "material": "ceramic", "behaviour": "toilet", "colour": "#F4F1E6", "source": {"model": "toilet_bowl"}, "fit": {"x": 0.37, "y": 0.47, "z": 0.22}, "rot": 90, "at": {"x": 0.455, "y": 1.25, "z": {"bottom": 0.17}},
+     "note": "The half bath's toilet (behaviour toilet), turned to face east from the west wall beside the tub: the bowl is the hollow porcelain model, the rest is drawn from sizes. Only its place and its turn differ.",
      "add": [
        {"name": "toilet pedestal", "shape": "round", "axis": [0.0, 0.0, 1], "box": [[0.25, 1.145, 0.0], [0.56, 1.355, 0.19]], "colour": "#F4F1E6"},
        {"name": "toilet pedestal foot", "shape": "round", "axis": [0.0, 0.0, 1], "box": [[0.23, 1.125, 0.0], [0.59, 1.375, 0.025]], "colour": "#F4F1E6"},
@@ -74,14 +74,14 @@
        {"name": "toilet tank lid", "shape": "box", "box": [[0.01, 0.99, 0.76], [0.23, 1.51, 0.79]], "colour": "#F4F1E6"},
        {"name": "toilet handle hub", "surface": "metal", "shape": "round", "axis": [1.0, 0.0, 0], "box": [[0.22, 1.085, 0.69], [0.235, 1.115, 0.72]], "colour": "#C9D1D6"},
        {"name": "moving toilet handle", "surface": "metal", "shape": "box", "box": [[0.228, 1.02, 0.697], [0.248, 1.1, 0.713]], "colour": "#C9D1D6", "button": {"push": [0.0, 0.0, -1], "travel": 0.03}},
-       {"name": "moving toilet water", "shape": "round", "axis": [0.0, 0.0, 1], "box": [[0.33, 1.14, 0.27], [0.61, 1.36, 0.274]], "colour": "#5DB7E8", "mark": "#CFEFFF"},
+       {"name": "moving toilet water", "shape": "round", "axis": [0.0, 0.0, 1], "box": [[0.33, 1.14, 0.27], [0.61, 1.36, 0.274]], "colour": "#5DB7E8"},
        {"name": "moving toilet seat", "surface": "plastic", "shape": "ring", "axis": [0.0, 0.0, 1], "hole": 0.64, "box": [[0.24, 1.065, 0.39], [0.7, 1.435, 0.412]], "colour": "#F4F1E6", "hinge": {"line": [[0.25, 1.43, 0.401], [0.25, 1.07, 0.401]], "max": 95}},
        {"name": "moving toilet lid", "surface": "plastic", "shape": "round", "axis": [0.0, 0.0, 1], "box": [[0.235, 1.065, 0.412], [0.71, 1.435, 0.43]], "colour": "#F4F1E6", "hinge": {"line": [[0.235, 1.43, 0.421], [0.235, 1.07, 0.421]], "max": 105}},
        {"name": "coriolis switch box", "surface": "metal", "shape": "box", "box": [[0.065, 1.50, 0.47], [0.195, 1.524, 0.73]], "colour": "#B8C2CA"},
        {"name": "coriolis conduit", "surface": "metal", "shape": "round", "axis": [0.0, 0.0, 1], "box": [[0.118, 1.488, 0.35], [0.142, 1.512, 0.47]], "colour": "#C9A43A"},
        {"name": "moving coriolis switch", "surface": "metal", "shape": "round", "axis": [0.0, 1.0, 0.0], "box": [[0.112, 1.522, 0.582], [0.148, 1.540, 0.618]], "colour": "#9AA4AB", "button": {"push": [0.0, -1.0, 0.0], "travel": 0.005}}]},
-    {"name": "sink", "tag": "opens", "material": "ceramic", "behaviour": "tap", "colour": "#F4F1E6", "source": {"game": [[[-9.7, -1.7, 3.8], [-9.2, -1.2, 4.5]]]}, "fit": {"x": 0.17, "y": 0.17, "z": 0.71}, "at": {"x": 0.23, "y": 2.3},
-     "note": "The half bath's pedestal sink, against the west wall under the mirror cabinet: the pedestal is the game's waste bin stretched tall; the oval basin, its ledge, the taps and the spout are drawn from sizes.",
+    {"name": "sink", "tag": "opens", "material": "ceramic", "behaviour": "tap", "colour": "#F4F1E6", "source": {"model": "sink_pedestal"}, "fit": {"x": 0.17, "y": 0.17, "z": 0.71}, "at": {"x": 0.23, "y": 2.3},
+     "note": "The half bath's pedestal sink, against the west wall under the mirror cabinet: the pedestal is the fluted porcelain model; the oval basin, its ledge, the taps and the spout are drawn from sizes.",
      "tap": {"spout": [0.135, 2.3, 0.92], "basins": [[[0.1, 2.12, 0.74], [0.38, 2.48, 0.845]]], "round": true},
      "add": [
        {"name": "basin", "shape": "ring", "axis": [0, 0, 1], "hole": 0.78, "box": [[0.04, 2.06, 0.72], [0.44, 2.54, 0.85]], "colour": "#F4F1E6"},
@@ -107,7 +107,6 @@
        {"name": "mouthwash", "surface": "glass", "shape": "box", "box": [[0.04, 2.35, 1.165], [0.085, 2.41, 1.335]], "colour": "#5DBB63"},
        {"name": "moving cabinet door", "surface": "glass", "shape": "box", "box": [[0.13, 2.05, 1.15], [0.148, 2.55, 1.8]], "colour": "#F4F1E6", "hinge": {"line": [[0.148, 2.05, 1.8], [0.148, 2.05, 1.15]], "max": 110}},
        {"name": "moving cabinet mirror", "surface": "glass", "shape": "box", "box": [[0.146, 2.075, 1.175], [0.151, 2.525, 1.775]], "colour": "#BFE3EE", "on": "moving cabinet door"},
-       {"name": "moving cabinet shine", "surface": "glass", "shape": "box", "box": [[0.149, 2.13, 1.5], [0.153, 2.16, 1.72]], "colour": "#F4FBFD", "on": "moving cabinet door"},
        {"name": "moving cabinet pull", "surface": "metal", "shape": "box", "box": [[0.151, 2.53, 1.42], [0.163, 2.542, 1.53]], "colour": "#C9D1D6", "on": "moving cabinet door"}]}
   ],
   "cameras": [

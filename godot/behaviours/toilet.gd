@@ -6,15 +6,15 @@
 #   "moving toilet lid"     a "hinge" along the back of the bowl: the lid
 #   "moving toilet seat"    a "hinge" along the back of the bowl, just under the lid's: the seat (a "ring")
 #   "moving toilet handle"  a "button" pushed down, with a long "travel": the flush lever on the tank
-#   "moving toilet water"   a flat "round" with a "mark", lying in the bowl: the water. The mark shows the swirl
+#   "moving toilet water"   a flat "round" at the full waterline inside the bowl
 # The lid and seat swing by themselves, as every hinge does. This only adds what a toilet does besides:
 # the seat lies under the lid, the lid comes down only onto a lowered seat, they clack shut, and the flush.
 extends Node3D
 
 const SWIRL := 2.2     # seconds the water swirls and sinks away
 const REFILL := 3.5    # seconds the bowl takes to fill again
-const FUNNEL := 0.11   # metres: how deep the whirlpool goes at its lowest
-const SINKS := 0.06    # metres the middle of the water goes down the whirlpool
+const SINKS := 0.038   # the outside waterline follows the taper of the porcelain
+const FUNNEL := 0.038  # additional depth at the centre, above the bottom of the bowl
 const FASTEST := 16.0  # radians a second: how fast it swirls just before it is gone
 const UNDER := deg_to_rad(60.0)   # the lid must be lifted this far before a hand can get at the seat
 const DOWN := deg_to_rad(10.0)    # the seat must be this near the bowl before the lid comes down onto it
@@ -26,53 +26,21 @@ render_mode unshaded, cull_disabled;
 uniform vec3 water_col : source_color = vec3(0.36, 0.72, 0.91);
 uniform float phase = 0.0;
 uniform float rush = 0.0;
-uniform float spin_dir = 1.0;
-
 void fragment() {
-	float v = clamp(UV.y, 0.0, 1.0);
-	float u = (spin_dir >= 0.0) ? UV.x : (1.0 - UV.x);
-	float swirl_a = fract(u * 3.0 + pow(v, 0.80) * 2.15 - phase * 0.46);
-	float swirl_b = fract(u * 5.0 + pow(v, 0.90) * 3.10 - phase * 0.74 + 0.37);
-	float ribbon = step(0.73 - 0.16 * rush, swirl_a) * (1.0 - smoothstep(0.74, 0.98, v));
-	float fine = step(0.82 - 0.11 * rush, swirl_b) * (1.0 - smoothstep(0.56, 0.92, v));
-	float jet_cells = fract(sin(floor(u * 28.0 + phase * 3.4) * 91.7 + floor(v * 14.0) * 47.3) * 43758.5453);
-	float collar = (1.0 - smoothstep(0.03, 0.24 + 0.09 * rush, v)) * step(0.30 - 0.22 * rush, jet_cells) * clamp(rush * 1.25, 0.18, 1.0);
-	vec3 throat = water_col * 0.44;
-	vec3 base = mix(water_col * 0.96, throat, smoothstep(0.48, 0.98, v));
-	vec3 foam = mix(water_col, vec3(1.0), 0.86);
-	ALBEDO = mix(base, foam, clamp(ribbon * 0.84 + fine * 0.50 + collar * 0.92, 0.0, 0.96));
-}
-"""
-
-const RIM_WASH_SHADER := """
-shader_type spatial;
-render_mode unshaded, cull_disabled;
-uniform vec3 water_col : source_color = vec3(0.36, 0.72, 0.91);
-uniform float phase = 0.0;
-uniform float rush = 0.0;
-uniform float inner_cut = 0.55;
-uniform float spin_dir = 1.0;
-
-void fragment() {
-	vec2 p = UV * 2.0 - 1.0;
-	float r = length(p);
-	if (r > 1.0 || r < inner_cut) {
-		discard;
-	}
-	float a_raw = fract(atan(p.y, p.x) / 6.2831853 + 0.5);
-	float a = (spin_dir >= 0.0) ? a_raw : (1.0 - a_raw);
-	float band = (r - inner_cut) / max(1.0 - inner_cut, 0.02);
-	float jets = step(0.42 - 0.26 * rush, fract(a * 8.0 + band * 1.15 - phase * 0.62));
-	float bubbles = step(0.48 - 0.24 * rush, fract(sin(floor(a * 36.0 - phase * 4.0) * 113.1 + floor(band * 6.0) * 59.3) * 43758.5));
-	float refill_rings = (1.0 - rush) * step(0.60, sin(r * 24.0 - phase * 3.8)) * 0.65;
-	vec3 foam = mix(water_col, vec3(1.0), 0.88);
-	float bright = clamp(jets * 0.68 * rush + bubbles * 0.56 * rush + smoothstep(0.68, 0.98, band) * 0.65 + refill_rings, 0.0, 0.96);
-	ALBEDO = mix(water_col * 0.95, foam, bright);
+	// UV runs from the lip to the centre. Break up the foam with the same
+	// moving waves as the water so it travels instead of flickering in place.
+	float inward = UV.y;
+	float a = UV.x * 6.2831853 + inward * 3.8 - phase;
+	float wave = sin(3.0 * a + 0.24 * sin(5.0 * a + phase));
+	float arcs = smoothstep(0.63, 0.77, wave) * smoothstep(0.15, 0.5, sin(2.0 * a - inward * 15.0));
+	float rim = 1.0 - smoothstep(0.05, 0.16, inward + 0.036 * sin(9.0 * a));
+	float foam = max(arcs, rim) * (1.0 - smoothstep(0.64, 0.9, inward));
+	vec3 pool = water_col * (1.0 - rush * 0.58 * smoothstep(0.42, 0.96, inward));
+	ALBEDO = mix(pool, vec3(0.91, 0.98, 1.0), foam * rush);
 }
 """
 
 static var _whirl_shader: Shader
-static var _rim_shader: Shader
 static var _usa_flag_tex: ImageTexture
 static var _aus_flag_tex: ImageTexture
 
@@ -87,15 +55,11 @@ var whirl: MeshInstance3D      # the whirlpool: a curved vortex funnel of water,
 var flushes := 0               # how many times it has been flushed: for the room's test
 var _coriolis_lever: Node3D
 var _coriolis_face_normal := Vector3.FORWARD
-var _rim_wash: MeshInstance3D  # aerated rim-jet foam wash hugging the bowl perimeter during flush & refill
 var _whirl_mat: ShaderMaterial
-var _rim_mat: ShaderMaterial
-var _rest: Transform3D         # the water as the room was built
+var _pool: AABB       # full water surface in the bowl's parent frame
 var _t := -1.0                 # seconds into a flush, or -1 when there isn't one
-var _turn := 0.0               # how far the water has swirled round
 var _phase := 0.0              # unwrapped swirl phase for the vortex shaders
 var _seat_top := 0.0           # how far the seat opens, as the spec says
-var _round := 1.0              # the water's narrow way over its long way: swirling, it is drawn round
 
 
 func setup(prop: Node3D, main: Node) -> void:
@@ -103,7 +67,7 @@ func setup(prop: Node3D, main: Node) -> void:
 	seat = _hinge(prop, "moving toilet seat")
 	handle = PushButton.on(prop.find_child("moving toilet handle", true, false))
 	water = prop.find_child("moving toilet water", true, false) as MeshInstance3D
-	_rest = water.transform
+	_pool = water.transform * water.mesh.get_aabb()
 	for body in water.find_children("*", "StaticBody3D", false, false):   # a hand goes into water: it isn't solid
 		body.queue_free()
 	seat.allowed = func(_hand: XRController3D) -> bool: return lid.angle() > UNDER
@@ -123,56 +87,42 @@ func setup(prop: Node3D, main: Node) -> void:
 	set_physics_process(false)
 
 
-# The curved trumpet-funnel vortex & aerated rim-jet collar the water swirls down during a flush.
+# One continuous oval surface from edge to drain. Only the foam rotates.
 func _build_whirl() -> void:
-	var size := (water.global_transform * water.mesh.get_aabb()).size
-	_round = minf(size.x, size.z) / maxf(size.x, size.z)
-	var wet: Material = water.get_active_material(0)
-	var base_col: Color = (wet as BaseMaterial3D).albedo_color if wet is BaseMaterial3D else Color(0.36, 0.72, 0.91)
 	if _whirl_shader == null:
 		_whirl_shader = Shader.new()
 		_whirl_shader.code = WHIRL_SHADER
-	if _rim_shader == null:
-		_rim_shader = Shader.new()
-		_rim_shader.code = RIM_WASH_SHADER
-
+	_whirl_mat = ShaderMaterial.new()
+	_whirl_mat.shader = _whirl_shader
+	var wet := water.get_active_material(0) as BaseMaterial3D
+	if wet:
+		_whirl_mat.set_shader_parameter("water_col", wet.albedo_color)
 	whirl = MeshInstance3D.new()
 	whirl.name = "toilet whirlpool"
 	whirl.set_meta("no_ink", true)
+	if wet:
+		# Either surface may be hidden when the mirror first sees this room.
+		water.set_meta("reflection_colour", wet.albedo_color)
+		whirl.set_meta("reflection_colour", wet.albedo_color)
 	whirl.mesh = _make_funnel_mesh()
-	_whirl_mat = ShaderMaterial.new()
-	_whirl_mat.shader = _whirl_shader
-	_whirl_mat.set_shader_parameter("water_col", base_col)
 	whirl.material_override = _whirl_mat
 	whirl.visible = false
 	water.get_parent().add_child(whirl)
-
-	_rim_wash = MeshInstance3D.new()
-	_rim_wash.name = "toilet rim wash"
-	_rim_wash.set_meta("no_ink", true)
-	var quad := PlaneMesh.new()
-	quad.size = Vector2(1.0, 1.0)
-	_rim_wash.mesh = quad
-	_rim_mat = ShaderMaterial.new()
-	_rim_mat.shader = _rim_shader
-	_rim_mat.set_shader_parameter("water_col", base_col)
-	_rim_wash.material_override = _rim_mat
-	_rim_wash.visible = false
-	water.get_parent().add_child(_rim_wash)
+	_shape_pool(0.0, 0.0)
 
 
 static func _make_funnel_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const RADIAL := 24
-	const RINGS := 8
+	const RADIAL := 40
+	const RINGS := 12
 	for j in RINGS:
 		var v0 := float(j) / float(RINGS)
 		var v1 := float(j + 1) / float(RINGS)
 		var r0 := 0.5 * pow(1.0 - v0, 0.62)
 		var r1 := 0.5 * pow(1.0 - v1, 0.62)
-		var y0 := 0.5 - v0
-		var y1 := 0.5 - v1
+		var y0 := -v0 * v0
+		var y1 := -v1 * v1
 		for i in RADIAL:
 			var u0 := float(i) / float(RADIAL)
 			var u1 := float(i + 1) / float(RADIAL)
@@ -213,9 +163,11 @@ func flush(hand: XRController3D = null) -> void:
 	flushes += 1
 	_t = 0.0
 	_phase = 0.0
+	# The handle may be pressed after this frame's process pass. Never show
+	# the unit mesh at the room origin, even for the first draw.
+	_shape_pool(0.0, 0.0)
+	water.visible = false
 	whirl.visible = true
-	if _rim_wash:
-		_rim_wash.visible = true
 	if hand != null:
 		Haptics.thump(hand, 0.55)
 	Sounds.play("toilet_flush", water.global_position)
@@ -226,66 +178,39 @@ func flushing() -> bool:
 	return _t >= 0.0
 
 
-# Only while it flushes: a whirlpool opens in the water and deepens, the water turning faster and faster
-# as its middle goes down it; then the bowl fills again, slowing to a stop. The water's top is drawn as
-# the round surface at the whirlpool's throat, which is where its mark shows the swirl.
 func _process(dt: float) -> void:
 	var was := _t
 	_t += dt
-	var low := 0.0   # 0 full, 1 drained
-	var speed := 0.0
-	var rush := 0.0
-	if _t < SWIRL:
-		low = _t / SWIRL
-		speed = lerpf(2.5, FASTEST, pow(low, 0.85))
-		rush = clampf(1.0 - smoothstep(0.65, 1.0, low) * 0.35, 0.0, 1.0)
-	else:
-		if was < SWIRL:
-			Sounds.play("toilet_refill", water.global_position)
-		var back := minf((_t - SWIRL) / REFILL, 1.0)
-		low = 1.0 - smoothstep(0.0, 1.0, back)
-		speed = FASTEST * 0.55 * (1.0 - back)
-		rush = (1.0 - back) * 0.45
-	_turn = wrapf(_turn + speed * spin_dir * dt, 0.0, TAU)
-	_phase += speed * dt * 0.32
-	var dip := SINKS * low                                           # how far down the whirlpool the water's top is
-	var deep := dip + (FUNNEL - SINKS) * minf(low / 0.3, 1.0)        # the whirlpool opens quickly, and deepens as it drains
-	var wide := 1.0 - dip / deep if deep > 0.0 else 1.0              # the funnel's width that far down, as a share
-	var oval := lerpf(1.0, _round, smoothstep(0.0, 0.15, low))       # an oval turning in an oval bowl would go through it: round it first
-	var squash := _long_way(oval) * wide
-	squash.y = 1.0
-	water.transform = Transform3D(_rest.basis * Basis(Vector3.UP, _turn) * Basis.from_scale(squash), _rest.origin + Vector3.DOWN * dip)
-	whirl.visible = deep > 0.002
-	var top := (water.get_parent() as Node3D).global_transform * _rest
-	var size := top * water.mesh.get_aabb()
-	whirl.global_transform = Transform3D(Basis.from_scale(Vector3(size.size.x, deep, size.size.z)), size.get_center() + Vector3.DOWN * deep / 2.0)
-	if _whirl_mat:
-		_whirl_mat.set_shader_parameter("phase", _phase)
-		_whirl_mat.set_shader_parameter("rush", rush)
-		_whirl_mat.set_shader_parameter("spin_dir", spin_dir)
-	if _rim_wash and _rim_mat:
-		_rim_wash.visible = whirl.visible
-		_rim_wash.global_transform = Transform3D(Basis.from_scale(Vector3(size.size.x * 1.02, 1.0, size.size.z * 1.02)), size.get_center() + Vector3.UP * 0.002)
-		_rim_mat.set_shader_parameter("phase", _phase)
-		_rim_mat.set_shader_parameter("rush", rush)
-		_rim_mat.set_shader_parameter("spin_dir", spin_dir)
-		_rim_mat.set_shader_parameter("inner_cut", clampf(wide * 0.62, 0.24, 0.78))
+	if was < SWIRL and _t >= SWIRL:
+		Sounds.play("toilet_refill", water.global_position)
 	if _t >= SWIRL + REFILL:
 		_still()
+		return
+	var drain := smoothstep(0.0, SWIRL, _t)
+	var refill := smoothstep(SWIRL, SWIRL + REFILL, _t)
+	var low := drain - refill
+	var rush := smoothstep(0.0, 0.32, _t) * (1.0 - smoothstep(SWIRL - 0.18, SWIRL + 0.85, _t))
+	var speed := lerpf(2.5, FASTEST, drain) * (1.0 - refill)
+	_phase += speed * spin_dir * dt * 0.46
+	_shape_pool(low, rush)
 
 
-# The scale that makes the water as wide as its narrow way along its long one (both, when 1).
-func _long_way(oval: float) -> Vector3:
-	var box := water.mesh.get_aabb().size
-	return Vector3(oval if box.x > box.z else 1.0, 0.0, oval if box.z > box.x else 1.0)
+func _shape_pool(low: float, rush: float) -> void:
+	var lip := _pool.get_center()
+	lip.y = _pool.end.y - SINKS * low
+	# The bowl narrows by about a fifth over the waterline's travel.
+	var width := 1.0 - 0.20 * low
+	var depth := maxf(0.0001, FUNNEL * rush * low)
+	var size := Vector3(_pool.size.x * width, depth, _pool.size.z * width)
+	whirl.transform = Transform3D(Basis.from_scale(size), lip)
+	_whirl_mat.set_shader_parameter("phase", _phase)
+	_whirl_mat.set_shader_parameter("rush", rush)
 
 
 func _still() -> void:
 	_t = -1.0
-	water.transform = _rest
+	water.visible = true
 	whirl.visible = false
-	if _rim_wash:
-		_rim_wash.visible = false
 	set_process(false)
 
 
@@ -396,10 +321,6 @@ func _setup_coriolis_switch(prop: Node3D, main: Node) -> void:
 func set_southern_hemisphere(south: bool, hand: XRController3D = null, silent := false) -> void:
 	southern_hemisphere = south
 	spin_dir = -1.0 if south else 1.0
-	if _whirl_mat != null:
-		_whirl_mat.set_shader_parameter("spin_dir", spin_dir)
-	if _rim_mat != null:
-		_rim_mat.set_shader_parameter("spin_dir", spin_dir)
 	if _coriolis_lever != null:
 		var tilt := deg_to_rad(36.0 if south else -36.0)
 		var base_b := Basis(Vector3.UP.cross(_coriolis_face_normal).normalized(), Vector3.UP, _coriolis_face_normal).orthonormalized()

@@ -6,14 +6,13 @@ extends RefCounted
 const ROOM := "half-bath"
 
 var heard: Array[String] = []   # the sounds played, by name, newest last
-var _listen: Callable
 
 
 func run(t: Node) -> void:
-	_listen = func(node: Node):
+	var listen := func(node: Node):
 		if node is AudioStreamPlayer3D and node.stream:
 			heard.append(node.stream.resource_path.get_file().get_basename())
-	t.get_tree().node_added.connect(_listen)
+	t.get_tree().node_added.connect(listen)
 	await _door(t)
 	await _toilet(t)
 	await _sink(t)
@@ -21,7 +20,7 @@ func run(t: Node) -> void:
 	await _paper(t)
 	await _mirror_and_soap(t)
 	await _tidy(t)
-	t.get_tree().node_added.disconnect(_listen)
+	t.get_tree().node_added.disconnect(listen)
 
 
 # How many times that sound has played since `since` sounds were heard.
@@ -141,13 +140,22 @@ func _toilet(t: Node) -> void:
 	await t._press(handle)
 	t.check("pushed down by a fingertip, the handle flushes it, with a rush", toilet.flushing() and toilet.flushes == 1 and _played("toilet_flush", since) == 1)
 	await t._frames(72)
-	t.check("the water swirls round and goes down a whirlpool (%.3f m down)" % (full.y - water.position.y),
-			water.position.y < full.y - 0.01 and not water.basis.is_equal_approx(Basis.IDENTITY) and toilet.whirl.visible)
+	var surface: AABB = toilet.whirl.global_transform * toilet.whirl.mesh.get_aabb()
+	var pool: AABB = water.global_transform * water.mesh.get_aabb()
+	t.check("the visible whirlpool dips inside the bowl while its rim stays oval",
+			toilet.whirl.visible and not water.visible and absf(toilet._phase) > 0.1
+			and surface.position.y < pool.position.y - 0.01 and surface.position.y > pool.position.y - 0.085
+			and surface.size.x < pool.size.x and surface.size.z < pool.size.z)
 	await t._press(handle)
 	t.check("pressed again mid-flush, it doesn't start over", toilet.flushes == 1)
 	await t._frames(int(72 * (toilet.SWIRL + toilet.REFILL)))
-	t.check("then the bowl fills again, with a hiss, and lies still", not toilet.flushing() and water.position.is_equal_approx(full) and not toilet.is_processing()
+	t.check("then the bowl fills again, with a hiss, and lies still", not toilet.flushing() and water.visible and water.position.is_equal_approx(full) and not toilet.is_processing()
 			and not toilet.whirl.visible and _played("toilet_refill", since) == 1)
+	toilet.flush()
+	var first: AABB = toilet.whirl.global_transform * toilet.whirl.mesh.get_aabb()
+	t.check("even before the next frame the flush is fitted to the full bowl",
+			toilet.whirl.visible and pool.grow(0.001).encloses(first))
+	toilet.tidy()
 
 
 # Where a hand takes a lid or seat that is shut: the middle of its front edge (south is +z).

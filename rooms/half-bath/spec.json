@@ -1,6 +1,6 @@
 {
   "room": "half-bath",
-  "about": "The half bath off the kitchen hallway: a toilet, a pedestal sink, a mirror, a towel ring and a paper roll. The game has no toilet or bathroom sink: the toilet's bowl is the game's nappy pail and the rest is drawn from sizes. Format: docs/room-spec.md.",
+  "about": "The half bath off the kitchen hallway: a toilet, a pedestal sink, a mirror, a towel ring and a paper roll. The bowl and sink pedestal are original porcelain models. Format: docs/room-spec.md.",
   "size": [1.2, 2.0],
   "offset": [9.08, 4.84],
   "ceiling": 2.44,
@@ -9,7 +9,7 @@
   "skirting": {"height": 0.1, "depth": 0.015},
   "floor_tiles": 0.2,
   "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#F4F1E6", "floor2": "#7FC4C9", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A",
-              "door": "#DC7FA3", "knob": "#F2C230", "frame": "#F2E3B8", "mirror": "#BFE3EE", "shine": "#F4FBFD"},
+              "door": "#DC7FA3", "knob": "#F2C230", "frame": "#F2E3B8", "mirror": "#BFE3EE"},
   "openings": [
     {"name": "kitchen hallway", "wall": "south", "type": "arch", "from": 0.2, "width": 0.8, "height": 2.03, "open": true,
      "door": {"hinge": "west", "opens": "in", "max": 95, "lock": true}},
@@ -17,8 +17,7 @@
   ],
   "boxes": [
     {"name": "mirror frame", "colour": "frame", "box": [[1.17, 0.79, 1.1], [1.2, 1.33, 1.8]]},
-    {"name": "mirror", "surface": "glass", "colour": "mirror", "box": [[1.16, 0.82, 1.13], [1.17, 1.3, 1.77]]},
-    {"name": "mirror shine", "surface": "glass", "colour": "shine", "box": [[1.157, 0.88, 1.42], [1.16, 0.91, 1.7]]}
+    {"name": "mirror", "surface": "glass", "colour": "mirror", "box": [[1.16, 0.82, 1.13], [1.17, 1.3, 1.77]]}
   ],
   "props": [
     {"name": "toilet", "material": "ceramic", "tag": "opens", "behaviour": "toilet", "colour": "#F4F1E6",
@@ -34,7 +33,7 @@
        {"name": "toilet handle hub", "surface": "metal", "shape": "round", "axis": [0, -1, 0], "box": [[0.355, 1.765, 0.69], [0.385, 1.78, 0.72]], "colour": "#C9D1D6"},
        {"name": "moving toilet handle", "surface": "metal", "shape": "box", "box": [[0.29, 1.752, 0.697], [0.37, 1.772, 0.713]], "colour": "#C9D1D6",
         "button": {"push": [0, 0, -1], "travel": 0.03}},
-       {"name": "moving toilet water", "shape": "round", "axis": [0, 0, 1], "box": [[0.41, 1.39, 0.27], [0.63, 1.67, 0.274]], "colour": "#5DB7E8", "mark": "#CFEFFF"},
+       {"name": "moving toilet water", "shape": "round", "axis": [0, 0, 1], "box": [[0.41, 1.39, 0.27], [0.63, 1.67, 0.274]], "colour": "#5DB7E8"},
        {"name": "moving toilet seat", "surface": "plastic", "shape": "ring", "axis": [0, 0, 1], "hole": 0.64, "box": [[0.335, 1.3, 0.39], [0.705, 1.76, 0.412]], "colour": "#F4F1E6",
         "hinge": {"line": [[0.7, 1.75, 0.401], [0.34, 1.75, 0.401]], "max": 95}},
        {"name": "moving toilet lid", "surface": "plastic", "shape": "round", "axis": [0, 0, 1], "box": [[0.335, 1.29, 0.412], [0.705, 1.765, 0.43]], "colour": "#F4F1E6",

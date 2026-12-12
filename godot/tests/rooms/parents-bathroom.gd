@@ -7,15 +7,14 @@ extends RefCounted
 const ROOM := "parents-bathroom"
 
 var heard: Array[String] = []   # the sounds played, by name, newest last (a sound's second or third take counts as it)
-var _listen: Callable
 var _take := RegEx.create_from_string("_take\\d+$")
 
 
 func run(t: Node) -> void:
-	_listen = func(node: Node):
+	var listen := func(node: Node):
 		if node is AudioStreamPlayer3D and node.stream:
 			heard.append(_take.sub(node.stream.resource_path.get_file().get_basename(), ""))
-	t.get_tree().node_added.connect(_listen)
+	t.get_tree().node_added.connect(listen)
 	await _door(t)
 	await _toilet(t)
 	await _curtain(t)
@@ -23,7 +22,7 @@ func run(t: Node) -> void:
 	await _cabinet(t)
 	await _duck(t)
 	await _tidy(t)
-	t.get_tree().node_added.disconnect(_listen)
+	t.get_tree().node_added.disconnect(listen)
 
 
 # How many times that sound has played since `since` sounds were heard.
@@ -131,9 +130,14 @@ func _toilet(t: Node) -> void:
 	await t._press(handle)
 	t.check("pushed down by a fingertip, the handle flushes it, with a rush", toilet.flushing() and toilet.flushes == 1 and _played("toilet_flush", since) == 1)
 	await t._frames(72)
-	t.check("the water swirls round and goes down a whirlpool (%.3f m down)" % (full.y - water.position.y), water.position.y < full.y - 0.01 and toilet.whirl.visible)
+	var surface: AABB = toilet.whirl.global_transform * toilet.whirl.mesh.get_aabb()
+	var pool: AABB = water.global_transform * water.mesh.get_aabb()
+	t.check("the visible whirlpool dips inside the bowl while its rim stays oval",
+			toilet.whirl.visible and not water.visible and absf(toilet._phase) > 0.1
+			and surface.position.y < pool.position.y - 0.01 and surface.position.y > pool.position.y - 0.085
+			and surface.size.x < pool.size.x and surface.size.z < pool.size.z)
 	await t._frames(int(72 * (toilet.SWIRL + toilet.REFILL)))
-	t.check("then the bowl fills again, with a hiss, and lies still", not toilet.flushing() and water.position.is_equal_approx(full) and _played("toilet_refill", since) == 1)
+	t.check("then the bowl fills again, with a hiss, and lies still", not toilet.flushing() and water.visible and water.position.is_equal_approx(full) and _played("toilet_refill", since) == 1)
 
 
 # Where a hand takes a lid or seat that is shut: the middle of its front edge. The toilet faces west (-x).
