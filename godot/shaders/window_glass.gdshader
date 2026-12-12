@@ -16,11 +16,12 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 uniform vec4 tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);          // the room's light, auto-updated by House._paint()
 // The light on each side and what it does to the glass, set by House._paint() when the time of day or the room's
 // light changes (House.window_light), never per frame. The sheen and glints catch the light on the side you look
-// from, so they never glow in the dark. Once the room is lit brighter than outdoors, its glass glows with the lamps'
-// warm light seen from outside, and mirrors the lit room faintly seen from inside. Alpha is how much; 0 by day.
+// from, so they never glow in the dark. Once the room's lamps light it brighter than outdoors, its glass glows with
+// their warm light seen from outside, and mirrors the lit room faintly seen from inside. Alpha is how much; 0 by day.
 uniform vec4 outdoor : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform vec4 glow : source_color = vec4(1.0, 0.86, 0.5, 0.0);
 uniform vec4 mirror : source_color = vec4(0.0, 0.0, 0.0, 0.0);
+const float GLOW_NEAR = 0.35;   // how much of the glow lies over the real room drawn close up: it stays readable
 uniform vec2 pane_size = vec2(1.4, 1.2);                              // physical width, height in metres
 uniform vec3 pane_center = vec3(0.0);                                 // world centre of the window opening
 uniform vec3 pane_outward = vec3(0.0, 0.0, 1.0);                      // unit normal pointing OUT of the indoor room
@@ -222,8 +223,11 @@ void fragment() {
 		interior_a = clamp(max(max(dist_fade, graze_fade), high_fade), 0.0, 1.0);
 	}
 
-	// The light on the side you look from: outdoors from outside, the room's from inside.
-	vec3 near_light = out_side > 0.0 ? outdoor.rgb : tint.rgb;
+	// The light on the side you look from: outdoors from outside. From inside the glass catches light from both
+	// sides, so the brighter of the room's and outdoors': white by day even with the room's lights off (a glint
+	// darker than the sky behind it reads as a smudge), the room's lamps at night, moonlight in a dark room.
+	vec3 inside_light = max(tint.rgb, outdoor.rgb);
+	vec3 near_light = out_side > 0.0 ? outdoor.rgb : inside_light;
 
 	// Subtle cool-glass tint + sash perimeter depth vignette + grazing Fresnel sheen, in that light.
 	vec2 border = pane_size * 0.5 - abs(v_local_xy);
@@ -239,7 +243,11 @@ void fragment() {
 		col = trace_interior(v_world_pos, rd, cam_dist);
 		alpha = interior_a;
 	}
-	vec4 lamp_or_mirror = out_side > 0.0 ? glow : mirror;
+	// The glow lies fully over the painted room far off, but only lightly over the real room drawn close up, so
+	// its ink and colours still read through it. A pane with no painted room (the back door's porthole) goes by
+	// distance alone: past fade_end the room behind it isn't drawn either, and the glow stands in for it.
+	float stand_in = has_interior > 0.5 ? interior_a : smoothstep(fade_start, fade_end, cam_dist);
+	vec4 lamp_or_mirror = out_side > 0.0 ? vec4(glow.rgb, glow.a * mix(GLOW_NEAR, 1.0, stand_in)) : mirror;
 	over(col, alpha, lamp_or_mirror.rgb, lamp_or_mirror.a);
 	// The sheen lies gently over the virtual room as interior_a approaches 1.0.
 	over(col, alpha, glass_sheen_col, mix(glass_a, min(glass_a * 0.55, 0.22), interior_a));
@@ -251,7 +259,7 @@ void fragment() {
 		vec2 sm = eval_streaks(streak_p, pane_size, cam_dist, streak_seed) * streak_w;
 		// A glint is light caught, so it is no brighter than the light: moonlight on a dark window, but pale
 		// over a window glowing from inside.
-		vec3 glint_light = out_side > 0.0 ? mix(outdoor.rgb, vec3(1.0), clamp(glow.a * 1.5, 0.0, 1.0)) : tint.rgb;
+		vec3 glint_light = out_side > 0.0 ? mix(outdoor.rgb, vec3(1.0), clamp(glow.a * 1.5, 0.0, 1.0)) : inside_light;
 		vec3 fill_col = vec3(0.96, 0.99, 1.0) * glint_light;
 		vec3 ink_col = vec3(0.102, 0.063, 0.063);
 		if (sm.x > 0.002) {
