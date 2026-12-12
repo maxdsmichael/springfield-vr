@@ -102,6 +102,9 @@ func setup(app: Node, weather: Node, cover: Cover) -> void:
 		var rustle := AudioStreamPlayer3D.new()
 		rustle.unit_size = 1.9
 		rustle.max_db = 0.0
+		# The default distance filter strips the high swish out of a
+		# footstep by the time it reaches a standing listener's ears.
+		rustle.attenuation_filter_db = -3.0
 		add_child(rustle)
 		_voices.append(rustle)
 	_timer.wait_time = STEP
@@ -429,7 +432,7 @@ func _rustle(point: Vector3, count: int) -> void:
 		_quiet_until = now + _rng.randi_range(260, 380)
 		voice.global_position = point + Vector3.UP * .08
 		_house.walls.place(voice)
-		voice.volume_db = -12.0 + minf(8.0, sqrt(count) * 2.0) - 7.0 * _damp
+		voice.volume_db = -10.5 + minf(6.5, sqrt(count) * 2.0) - 7.0 * _damp
 		voice.stream = Sounds._quick.get(_takes[take], _takes[take])
 		voice.play()
 		return
