@@ -382,6 +382,14 @@ func _start_episode() -> void:
 	video.stream = stream
 	var glow_file := path.get_basename() + ".glow"   # a few tens of kB, read as the channel changes
 	_track = FileAccess.get_file_as_bytes(glow_file) if FileAccess.file_exists(glow_file) else PackedByteArray()
+	if _track.is_empty():
+		# No track: the steady light, now. The last episode's light would stay otherwise, since only a track
+		# moves it (_follow_picture), and it may be well off GLOW: a bright frame's, or a dark one's held while
+		# the room was out of sight. One paint, even unseen: the episode only changes once.
+		_glow = GLOW
+		if _glow_told != GLOW:
+			_glow_told = GLOW
+			app.house.set_glow(get_meta("room", null), "tv", GLOW)
 	video.play()
 	feed.wake()
 	var at := start_at(path, app.settings.value("intro"))

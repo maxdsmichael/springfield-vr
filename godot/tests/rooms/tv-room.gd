@@ -58,7 +58,8 @@ func _glow_and_outside(t: Node, tv: Node) -> void:
 			tv.on and tv._track.is_empty() and glow.call() == tv.GLOW)
 
 	# A copy of the episode with a glow track beside it: dark for its first half, then a cut to a bright shot.
-	var copy := "user://glow-test/" + String(tv.seasons[tv.season][tv.episode]).get_file()
+	var original := String(tv.seasons[tv.season][tv.episode])
+	var copy := "user://glow-test/" + original.get_file()
 	DirAccess.make_dir_recursive_absolute(copy.get_base_dir())
 	DirAccess.copy_absolute(tv.seasons[tv.season][tv.episode], copy)
 	var track := PackedByteArray()
@@ -134,6 +135,16 @@ func _glow_and_outside(t: Node, tv: Node) -> void:
 	await t._frames(10)
 	t.check("on the front porch, with the TV room out of sight, the set plays on (%.2f s to %.2f s) and still lights its room, unpainted (%s)" % [at, tv.video.stream_position, unseen],
 			not view.drawn.has("room tv-room") and tv.on and tv.video.stream_position != at and unseen != Color.BLACK and unseen == before)
+	# Still out of sight, on to an episode with no glow track (one copied over before tracks, or not named
+	# SxxEyy): the room's light goes back to the steady blue-white at once, not the last tracked frame's.
+	var stale: Color = glow.call()
+	tv.seasons = {1: [original]}
+	tv.season = 1
+	tv.episode = 0
+	tv._tune()
+	await _until_playing(t, tv)
+	t.check("changing out of sight to an episode with no glow track, the room's light is the steady blue-white again (%s to %s)" % [stale, glow.call()],
+			not view.drawn.has("room tv-room") and tv._track.is_empty() and stale != tv.GLOW and glow.call() == tv.GLOW)
 
 	tv._power()
 	camera.look_at_from_position(Vector3(1.75, 1.6, -13.0), Vector3(1.75, 1.3, -4.66))
