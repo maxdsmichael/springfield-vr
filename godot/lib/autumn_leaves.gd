@@ -78,6 +78,10 @@ func setup(app: Node, weather: Node, cover: Cover) -> void:
 	add_child(_timer)
 	var yards: Dictionary = _house.layout.get("leaf_yards", {})
 	if yards.is_empty():
+		# A house built before the leaves: its yards have no leaf ground. Say so, rather than an autumn
+		# with no leaves and nothing to explain why.
+		if not _house.layout.get("yards", {}).is_empty():
+			push_warning("No leaf_yards in the house layout, so autumn has no leaves. Run: python tools/build.py")
 		return
 	ground.bake(_house.layout, cover)
 	art.setup(_house)
