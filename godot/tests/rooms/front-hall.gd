@@ -226,7 +226,7 @@ func _lights(t: Node) -> void:
 		var path: String = b.get_script().resource_path
 		if path.ends_with("/lamp.gd") and b.prop.name == "ceiling lamp" and t._in_room(b.prop, ROOM):
 			lamp = b
-		if path.ends_with("/light_switch.gd") and t._in_room(b.plate, ROOM):
+		if path.ends_with("/light_switch.gd") and t._in_room(b.plate, ROOM) and b.room.name == ROOM:
 			switch = b
 	t.check("the front hall has a light switch and a ceiling lamp that lights the room", switch != null and lamp != null and lamp.lights_room)
 	if switch == null or lamp == null:

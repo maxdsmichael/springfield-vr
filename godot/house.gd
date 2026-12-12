@@ -9,6 +9,7 @@ extends Node3D
 const RoomOccluder := preload("res://lib/room_occluder.gd")
 const GENERATED := "res://generated/"
 const LIGHTS_OFF := Color(0.42, 0.45, 0.6)   # what a room's colours are multiplied by with its lights off by day
+const YARD_LAMP := 0.6   # how much darker a yard is with its lamp off, times how dark the sky makes it (none by day, a third at night)
 const TIME_PALETTES := {
 	"day":      {"lit": Color.WHITE,               "off": LIGHTS_OFF,                "yard": Color.WHITE,               "sky": Color("#8FC9F0")},
 	"twilight": {"lit": Color(1.00, 0.94, 0.86),   "off": Color(0.35, 0.33, 0.52),   "yard": Color(1.00, 0.79, 0.65),   "sky": Color("#E88D67")},
@@ -1911,10 +1912,13 @@ func glow_share(room: Node3D) -> float:
 func _refresh_room_light(room: Node3D) -> void:
 	var pal: Dictionary = TIME_PALETTES[time_of_day] if TIME_PALETTES.has(time_of_day) else _palette_for_hour(solar_hour)
 	var tint: Color
+	var level: float = _room_levels.get(room, 1.0)
 	if _yards.has(String(room.name)):
-		tint = pal.yard
+		# A yard's lamp (the porch light) lights it after dark: switched off, the yard is moonlight only, a
+		# shade darker. By day the sun outshines it, so it changes nothing.
+		var yard: Color = pal.yard
+		tint = yard.darkened(YARD_LAMP * (1.0 - yard.get_luminance()) * (1.0 - level))
 	else:
-		var level: float = _room_levels.get(room, 1.0)
 		tint = (pal.off as Color).lerp(pal.lit as Color, level)
 		var glow := Color.BLACK
 		for c: Color in _room_glows.get(room, {}).values():

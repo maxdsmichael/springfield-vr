@@ -32,6 +32,7 @@ func run(test: Node) -> void:
 	await _driveway()
 	await _mailbox_and_birdbath()
 	await _window_streaks_door_panels_and_hand_shadow()
+	await t._room_light("front-hall", ROOM)   # the porch light, by its switch inside the front door
 	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
 	await t._frames(10)
 

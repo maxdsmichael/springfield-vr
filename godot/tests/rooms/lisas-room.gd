@@ -34,6 +34,7 @@ func run(t: Node) -> void:
 		sw.flip()
 		t.check("flipping it back lights Lisa's room again", sw.on)
 	await _saxophone(t)
+	await t._room_light(ROOM)
 	await _tidy(t)
 	t.get_tree().node_added.disconnect(_listen)
 

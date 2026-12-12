@@ -22,6 +22,7 @@ func run(t: Node) -> void:
 	await _towel(t)
 	await _paper(t)
 	await _mirror_and_soap(t)
+	await t._room_light(ROOM)
 	await _tidy(t)
 	t.get_tree().node_added.disconnect(_listen)
 

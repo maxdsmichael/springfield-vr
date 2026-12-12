@@ -21,6 +21,10 @@
     {"name": "mirror shine", "surface": "glass", "colour": "shine", "box": [[1.157, 0.88, 1.42], [1.16, 0.91, 1.7]]}
   ],
   "props": [
+    {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch", "note": "By the door on its latch side, on the east wall facing west: at your right hand as you come in. It switches the ceiling lamp.",
+     "source": {"model": "light_switch"}, "fit": {"z": 0.115}, "rot": 90, "at": {"y": 0.3, "flush": "east", "z": {"centre": 1.2}}},
+    {"name": "ceiling lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp", "note": "Flush-mount frosted ceiling dome (models/ceiling_dome.glb, CC0). In the middle of the ceiling. It has \"ceiling\" in its name, so it is the room's light and follows the light switch.",
+     "source": {"model": "ceiling_dome"}, "fit": {"x": 0.28}, "at": {"x": 0.6, "y": 1.0, "z": "ceiling"}},
     {"name": "toilet", "material": "ceramic", "tag": "opens", "behaviour": "toilet", "colour": "#F4F1E6",
      "note": "A clean-room porcelain toilet body, its oval bowl and its base in one piece (models/toilet_bowl.glb, CC0). The neck under the tank, the tank, the seat, the lid, the handle and the water are drawn from sizes. The tank sits on the neck, its lid's front 6 cm behind the toilet lid's hinge, so the toilet lid opened all the way (97 degrees) leans on the tank and not into it.",
      "source": {"model": "toilet_bowl"}, "fit": {"x": 0.37, "y": 0.47, "z": 0.39}, "at": {"x": 0.52, "y": 1.515},

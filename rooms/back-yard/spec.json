@@ -3576,6 +3576,122 @@
   ],
   "props": [
     {
+      "name": "back light",
+      "surface": "metal",
+      "tag": "fixed",
+      "behaviour": "lamp",
+      "note": "A wall lantern beside the patio door, on its east side, as the porch light is beside the front door. A lamp outdoors is its yard's light (godot/behaviours/lamp.gd). Its switch is inside, by the patio door (rooms/tv-room, back light switch).",
+      "source": {
+        "model": "wall_box"
+      },
+      "colour": "#D9B44A",
+      "fit": {
+        "x": 0.008,
+        "y": 0.06,
+        "z": 0.1
+      },
+      "rot": 90,
+      "at": {
+        "x": 4.22,
+        "flush": "south",
+        "z": {
+          "centre": 2.21
+        }
+      },
+      "add": [
+        {
+          "name": "back light plate",
+          "surface": "metal",
+          "shape": "box",
+          "box": [
+            [
+              4.17,
+              0.0,
+              2.05
+            ],
+            [
+              4.27,
+              0.015,
+              2.37
+            ]
+          ],
+          "colour": "#D9B44A"
+        },
+        {
+          "name": "back light arm",
+          "surface": "metal",
+          "shape": "box",
+          "box": [
+            [
+              4.205,
+              0.015,
+              2.19
+            ],
+            [
+              4.235,
+              0.03,
+              2.22
+            ]
+          ],
+          "colour": "#D9B44A"
+        },
+        {
+          "name": "back light shade",
+          "surface": "glass",
+          "shape": "box",
+          "box": [
+            [
+              4.15,
+              0.03,
+              2.09
+            ],
+            [
+              4.29,
+              0.17,
+              2.31
+            ]
+          ],
+          "colour": "#FFF2B8"
+        },
+        {
+          "name": "back light cap",
+          "surface": "metal",
+          "shape": "box",
+          "box": [
+            [
+              4.135,
+              0.015,
+              2.31
+            ],
+            [
+              4.305,
+              0.185,
+              2.35
+            ]
+          ],
+          "colour": "#D9B44A"
+        },
+        {
+          "name": "back light foot",
+          "surface": "metal",
+          "shape": "box",
+          "box": [
+            [
+              4.16,
+              0.04,
+              2.06
+            ],
+            [
+              4.28,
+              0.16,
+              2.09
+            ]
+          ],
+          "colour": "#D9B44A"
+        }
+      ]
+    },
+    {
       "name": "barbecue",
       "tag": "grabbable",
       "material": "metal",

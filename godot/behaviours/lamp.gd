@@ -60,6 +60,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	var prop_low := String(prop.name).to_lower()
 	var info := House.extras(prop)
 	lights_room = "ceiling" in prop_low or bool(info.get("lights_room", false)) or ("hanging lamp" in prop_low and "kitchen" in String(room.name if room != null else ""))
+	if room != null and app.house._yards.has(String(room.name)):
+		lights_room = true   # a lamp outdoors (the porch light) is its yard's light: House._refresh_room_light
 
 	for mi: MeshInstance3D in prop.find_children("*", "MeshInstance3D", true, false):
 		var part_name := String(mi.name)

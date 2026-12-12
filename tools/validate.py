@@ -111,8 +111,10 @@ def check_vessel(p: Problems, where: str, thing: dict) -> None:
 
 def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) -> None:
     check_keys(p, where, prop, {'name', 'tag', 'source', 'fit', 'at'},
-               {'rot', 'colour', 'solid', 'closed', 'grow', 'cap', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'surface', 'mass', 'has_place', 'vessel', 'tap'})
+               {'rot', 'colour', 'solid', 'closed', 'grow', 'cap', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'surface', 'mass', 'has_place', 'vessel', 'tap', 'switches'})
     p.need(isinstance(prop.get('has_place', False), bool), where, '"has_place" is true or false')
+    p.need('switches' not in prop or (prop.get('behaviour') == 'light_switch' and (ROOMS / str(prop['switches']) / 'spec.json').exists()), where,
+           '"switches" goes on a light switch and names the room whose lights it turns (a porch light\'s switch in the hall: "front-porch")')
     p.need('cap' not in prop or (HEX.match(str(prop['cap'])) and 'game' in prop.get('source', {})), where,
            '"cap" is the colour, like #A1B2C3, that closes the holes in the shell of a game prop (its missing underside or back)')
     check_matter(p, where, prop)

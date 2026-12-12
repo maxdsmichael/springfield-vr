@@ -44,6 +44,10 @@
     {"name": "tub drain", "surface": "metal", "colour": "chrome dark", "box": [[0.16, 0.36, 0.06], [0.2, 0.42, 0.063]]}
   ],
   "props": [
+    {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch", "note": "By the door on its latch side, facing south. Above the tiles and their cap (1.235 m), so 12 cm higher than the other switches. It switches the ceiling lamp.",
+     "source": {"model": "light_switch"}, "fit": {"z": 0.115}, "rot": 180, "at": {"x": 1.47, "flush": "north", "z": {"centre": 1.32}}},
+    {"name": "ceiling lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp", "note": "Flush-mount frosted ceiling dome (models/ceiling_dome.glb, CC0). Over the middle of the room, north of the shower curtain. It has \"ceiling\" in its name, so it is the room's light and follows the light switch.",
+     "source": {"model": "ceiling_dome"}, "fit": {"x": 0.3}, "at": {"x": 0.8, "y": 2.2, "z": "ceiling"}},
     {"name": "bath taps", "tag": "opens", "material": "metal", "behaviour": "tap", "colour": "#C9D1D6", "source": {"game": [[[-4.85, 7.37, 1.07], [-4.78, 7.42, 1.1]]]}, "fit": {"x": 0.05, "y": 0.05, "z": 0.012}, "rot": 90, "at": {"y": 0.39, "flush": "west", "z": {"bottom": 0.5}},
      "note": "The tub's spout, pull-up shower diverter pin, mirrored hot (left, CCW) and cold (right, CW) handles and overhead shower head, on the west end wall over the tub. The wall plate under the spout is one of the game's kitchen tap handles, made small; the rest is drawn from sizes. The tub has a plug in: a full stream fills it near the brim in about 25 seconds (\"fills\"), and it empties slowly once the taps are shut.",
      "tap": {"spout": [0.135, 0.39, 0.49], "shower": [0.24, 0.39, 1.84], "basins": [[[0.09, 0.09, 0.06], [1.51, 0.69, 0.43]]], "fills": 25},

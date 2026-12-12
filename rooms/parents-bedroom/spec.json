@@ -33,6 +33,10 @@
     {"name": "vanity east", "box": [[2.83, 5.15, 0.0], [3.21, 5.6, 0.72]], "face": "south", "drawers": 3}
   ],
   "props": [
+    {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch", "note": "By the door on its latch side, on the east wall facing west, above the outlet and clear of the bedside lamp. It switches the ceiling lamp.",
+     "source": {"model": "light_switch"}, "fit": {"z": 0.115}, "rot": 90, "at": {"y": 4.3, "flush": "east", "z": {"centre": 1.2}}},
+    {"name": "ceiling lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp", "note": "The game's own ceiling lamp, as in the TV room and the upstairs hall. Over the foot of the bed. It has \"ceiling\" in its name, so it is the room's light and follows the light switch.",
+     "source": {"game": [[[-13.8, -0.3, 3.3], [-12.8, 0.7, 3.75]]]}, "fit": {"x": 0.45}, "at": {"x": 2.1, "y": 2.8, "z": "ceiling"}},
     {"name": "revolver", "tag": "grabbable", "material": "metal", "behaviour": "revolver", "note": "Homer's revolver, put away as the family would keep it: in the dresser, in the drawer under his socks. Placed by hand in Blender and pulled into this spec (docs/placing-by-hand.md).",
      "source": {"model": "revolver"}, "fit": {"x": 0.21}, "colour": "#8E9499", "rot": 25, "at": {"x": 1.709, "y": 0.269, "z": {"bottom": 0.369}}},
     {"name": "bed", "material": "cloth", "tag": "fixed", "cap": "#AF8589", "note": "The game's bed with its orange cover and purple posts, made a real queen size: 1.65 m wide and 2.15 m long over its frame, the mattress 0.56 m up. Its head is against the hall wall.",
