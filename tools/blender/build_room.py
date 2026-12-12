@@ -1942,8 +1942,8 @@ def railing_mesh(r: dict, ceiling: float, material, placed_posts: list | None = 
     steps = max(1, round((c - a).length / gap))
     for i in range(1, steps):
         at_i = i / steps
-        if at_i > reach + 1e-6:
-            continue
+        # Balusters past the point where the rail is cut off at the ceiling still run up to the ceiling
+        # (docs/room-spec.md): the basement banister guards its whole open side that way.
         foot = a.lerp(c, at_i)
         top = (foot.z + height - rail / 2) if meets_above else min(foot.z + height - rail / 2, ceiling)
         if top - foot.z > 0.25:   # on a flight the foot is inside the steps, a riser down. Less than this never shows
