@@ -35,6 +35,7 @@ var _flicker_t := 0.0
 var _smoke_cd := 0.0
 var _poke_cd := 0.0
 var _burn_heat := 0.0
+var _seen: Array[MeshInstance3D] = []   # the coals, and logs it made itself: drawn with no shape for the physics (fluid_hit)
 
 
 func setup(p: Node3D, main: Node) -> void:
@@ -175,6 +176,7 @@ func _build_hearth_logs(fp_mi: MeshInstance3D, has_builtin_logs: bool) -> void:
 	ember_mi.material_override = _ember_mat
 	ember_mi.position = Vector3(-0.03, EMBER_FLOOR, 0.0)
 	_hearth_root.add_child(ember_mi)
+	_seen.append(ember_mi)
 
 	if not has_builtin_logs:
 		_log_mat = StandardMaterial3D.new()
@@ -198,6 +200,10 @@ func _build_hearth_logs(fp_mi: MeshInstance3D, has_builtin_logs: bool) -> void:
 			lg.material_override = _log_mat
 			lg.transform = tr
 			_hearth_root.add_child(lg)
+			_seen.append(lg)
+
+	for mi in _seen:
+		mi.mesh.generate_triangle_mesh()   # made now, at load, not the first time lighter fluid comes near
 
 	var flame_mesh := FluidTrail._build_flame_tongue_mesh()
 	for i in 5:
@@ -291,6 +297,12 @@ func coals_world() -> Vector3:
 	return _hearth_root.global_position if _hearth_root != null else global_position
 
 
+# Where a stream from `from` to `to` first meets the coals under the logs, or logs this made itself
+# (Fire.seen_hit). The fireplace's own logs have their exact shape for the physics; these have none.
+func fluid_hit(from: Vector3, to: Vector3) -> Dictionary:
+	return Fire.seen_hit(_seen, from, to)
+
+
 func flame_points() -> Array[Vector3]:
 	if not lit:
 		return []
@@ -308,8 +320,10 @@ func add_lighter_fluid(amount: float) -> void:
 		fluid_litres = 0.0
 
 
+# Burning fluid that reaches the logs (a trail, a lit stream) lights them with any fluid on them. A
+# lighter's little flame needs IGNITION_FUEL on them first (_physics_process).
 func ignite() -> void:
-	if lit or fluid_litres < IGNITION_FUEL:
+	if lit or fluid_litres <= 0.0:
 		return
 	lit = true
 	Fire.changed()

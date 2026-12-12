@@ -10,6 +10,7 @@ extends RefCounted
 
 const ROOM := "living-room"
 const OUT := Vector3.RIGHT   # the fireplace is on the living room's west wall: out of it is east
+const FLAME := Vector3(0.042, 0.21, 0.042)   # a trail's burning spot licks this far to each side and stands this tall (FluidTrail.FLAME_W, FLAME_H)
 
 var fp: Node   # the fireplace
 var lf: Node   # the patio's lighter-fluid bottle
@@ -47,6 +48,9 @@ func run(t: Node) -> void:
 	await _through_a_flame(t, lighter)
 	await _to_lit_logs(t)
 	await _up_the_wall(t)
+	await _lands_on_logs(t)
+	await _trail_to_logs(t, lighter, true)
+	await _trail_to_logs(t, lighter, false)
 
 
 # The playtest's twisted hand: the bottle turned itself in the hand after the fingers had shut on it, and
@@ -188,12 +192,137 @@ func _up_the_wall(t: Node) -> void:
 	await _clear(t)
 
 
+# The playtest: "it hits a hitbox above and in front" of the logs. It stopped wherever it first came into
+# the fire's bed (Fire.BED), up to 26 cm above them. Aimed at them from the front and from above, it lands
+# on them, where you see them.
+func _lands_on_logs(t: Node) -> void:
+	var seen := [fp.room.find_child("fireplace", true, false), fp._hearth_root.get_node("Embers")]
+	for aim in [["from the front", c + OUT * 0.6 + Vector3(0, 0.3, -0.05), c + Vector3(0, 0.26, -0.05)],
+			["from above", c + OUT * 0.2 + Vector3(0, 0.6, -0.05), c + Vector3(-0.03, 0.15, -0.05)]]:
+		await _aim(t, aim[1], aim[2])
+		t.triggering[t.left] = true
+		await t._frames(6)
+		var tip := stream_tip(lf)
+		var want := seen_landing(lf, seen)
+		t.triggering[t.left] = false
+		await t._frames(3)
+		t.check("aimed at the logs %s, the stream lands on them where you see them (%.1f cm off, at %s from their root)" % [aim[0], tip.distance_to(want) * 100.0, want - c],
+				want != Vector3.INF and Fire.in_bed(c, want) and want.y > c.y - 0.03 and tip.distance_to(want) < 0.03)
+	await _clear(t)
+
+
+# The playtest: "a fire trail leading up to soaked logs (even a bit of fluid on the log) should ignite".
+# A short squirt on the logs (less than a lighter needs to light them), then swept out across the hearth
+# and the floor to a metre out, lit there: the flame runs back along it and lights the logs. Laid the same
+# way from the hearth's edge, with no fluid on the logs, it burns up to them and they stay dry and unlit:
+# a few seconds of burning fluid beside dry logs only blackens them.
+func _trail_to_logs(t: Node, lighter: Node, soaked: bool) -> void:
+	# Walking back from the logs (or the hearth's edge), the bottle held 35 cm up and 12 cm behind where it lands.
+	var path := func(k: float) -> Vector3:
+		return c + OUT * lerpf(0.0 if soaked else 0.12, 1.15, k) + Vector3(0, -0.2, 0.1)
+	_hold(t, path.call(0.0) + OUT * 0.12 + Vector3(0, 0.35, 0), path.call(0.0) + (Vector3(0, 0.3, 0) if soaked else Vector3.ZERO))
+	await t._frames(10)
+	t.triggering[t.left] = true
+	if soaked:
+		await t._frames(10)   # about 4 ml on the logs
+	for k in 60:
+		var at: Vector3 = path.call(k / 59.0)
+		_hold(t, at + OUT * 0.12 + Vector3(0, 0.35, 0), at)
+		await t._frames(1)
+	t.triggering[t.left] = false
+	await t._frames(3)
+	var far := {}
+	var near := INF
+	for nd in trail.nodes:
+		near = minf(near, (nd.pos as Vector3).distance_to(c))
+		if far.is_empty() or (nd.pos as Vector3).distance_to(c) > (far.pos as Vector3).distance_to(c):
+			far = nd
+	var wet: float = fp.fluid_litres
+	t.check("%s, a trail lies from %.2f m to %.2f m out from the logs, its flame reaching them (%s)" % ["a little fluid on the logs (%.1f ml, a lighter needs %.0f)" % [wet * 1000.0, fp.IGNITION_FUEL * 1000.0] if soaked else "the logs dry",
+			near, (far.pos as Vector3).distance_to(c) if not far.is_empty() else 0.0, reaches(trail, c)],
+			not far.is_empty() and (far.pos as Vector3).distance_to(c) > 0.9 and reaches(trail, c) and ((wet > 0.0 and wet < fp.IGNITION_FUEL) if soaked else wet == 0.0) and not fp.lit)
+	if far.is_empty():
+		await _clear(t)
+		return
+	var home: Vector3 = lighter.prop.global_position
+	lighter.set_lit(true)
+	lighter.prop.global_position += (far.pos as Vector3) + Vector3(0, 0.03, 0) - lighter.flame_points()[0]
+	await t._frames(10)
+	lighter.set_lit(false)
+	lighter.prop.global_position = home
+	await t._frames(80)
+	var burnt := trail.nodes.filter(func(nd: Dictionary) -> bool: return nd.burning).size()
+	if soaked:
+		t.check("lit a metre out, the trail burns back to the logs and lights them (%d of %d places burning, fire %s)" % [burnt, trail.nodes.size(), "lit" if fp.lit else "out"], fp.lit)
+	else:
+		t.check("lit a metre out, the trail burns back to the dry logs and they stay unlit (%d of %d places burning, fire %s)" % [burnt, trail.nodes.size(), "lit" if fp.lit else "out"],
+				not fp.lit and burnt == trail.nodes.size())
+	await _clear(t)
+
+
+# Whether some spot of the trail, once burning, licks into the bed of the fire whose coals are at `coals`.
+static func reaches(fluid: FluidTrail, coals: Vector3) -> bool:
+	var bed := AABB(coals + Fire.BED.position, Fire.BED.size)
+	return fluid.nodes.any(func(nd: Dictionary) -> bool: return bed.intersects(AABB(nd.pos, Vector3(0, FLAME.y, 0)).grow(FLAME.x)))
+
+
+# Where the stream drawn now ends: the middle of its tube's last ring.
+static func stream_tip(bottle: Node) -> Vector3:
+	var mi := bottle.find_child("FluidStreamArc", false, false) as MeshInstance3D
+	if mi == null or not mi.visible or mi.mesh.get_surface_count() == 0:
+		return Vector3.INF
+	var arrays := mi.mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var sum := Vector3.ZERO
+	var n := 0
+	for i in verts.size():
+		if uvs[i].y > 0.999:
+			sum += verts[i]
+			n += 1
+	return sum / n if n > 0 else Vector3.INF
+
+
+# Where the stream, as the bottle is held now and squeezed as the test trigger squeezes it (0.9), first
+# meets the faces drawn of the meshes `seen`: in its own straight steps, as lighter_fluid.gd casts it.
+static func seen_landing(bottle: Node, seen: Array) -> Vector3:
+	var dir: Vector3 = bottle.spout_dir()
+	var start: Vector3 = bottle.spout_world() + dir * 0.006
+	var v0 := dir * lerpf(bottle.JET_SPEED_MIN, bottle.JET_SPEED_MAX, 0.9)
+	var prev := start
+	for k in range(1, bottle.STREAM_STEPS + 1):
+		var tt := float(k) * 0.024
+		var nxt := start + v0 * tt + Vector3(0, -4.9 * tt * tt, 0)
+		var best := Vector3.INF
+		for mi: MeshInstance3D in seen:
+			var to_mesh := mi.global_transform.affine_inverse()
+			var hit := mi.mesh.generate_triangle_mesh().intersect_segment(to_mesh * prev, to_mesh * nxt)
+			if not hit.is_empty() and (best == Vector3.INF or prev.distance_to(mi.global_transform * (hit.position as Vector3)) < prev.distance_to(best)):
+				best = mi.global_transform * (hit.position as Vector3)
+		if best != Vector3.INF:
+			return best
+		prev = nxt
+	return Vector3.INF
+
+
 # Holds the bottle with its nozzle at `from`, pointing at `to`.
 func _aim(t: Node, from: Vector3, to: Vector3) -> void:
 	var nozzle: Vector3 = t.left.global_basis.inverse() * lf.spout_dir()
 	t.left.global_basis = Basis(Quaternion(nozzle.normalized(), (to - from).normalized()))
 	for k in 3:
 		await t._go(t.left, t.left.global_position + from - lf.spout_world(), 8)
+
+
+# Puts the hand where the bottle's nozzle is at `from`, pointing at `to`, at once: by the bottle's hold in
+# the hand, not by where the bottle is this tick, which lags the hand. A hand pouring a trail as it goes.
+static func hold(hand: XRController3D, bottle: Node, from: Vector3, to: Vector3) -> void:
+	var grip: Transform3D = bottle.carried._grip
+	var turn := Basis(Quaternion(grip.basis.y.normalized(), (to - from).normalized()))   # the nozzle is the bottle's +y (spout_dir)
+	hand.global_transform = Transform3D(turn, from - turn * (grip * bottle._spout_local))
+
+
+func _hold(t: Node, from: Vector3, to: Vector3) -> void:
+	hold(t.left, lf, from, to)
 
 
 # Turns the bottle in the hand to point at `to`.

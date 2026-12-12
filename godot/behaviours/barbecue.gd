@@ -64,6 +64,7 @@ var _glow_fade := 0.0
 var _glow_cd := 0.0
 var _burn_heat := 0.0
 var _fireball_pool: _MushroomFireball
+var _seen: Array[MeshInstance3D] = []   # what you see of the grill, for lighter fluid's stream (fluid_hit)
 
 
 func setup(p: Node3D, main: Node) -> void:
@@ -82,6 +83,9 @@ func setup(p: Node3D, main: Node) -> void:
 			break
 
 	_build_charcoal_bed()
+	_seen = [prop, _coals_root.get_node("AshBed"), _coals_root.get_node("CharcoalGrate"), _coals_root.get_node("PillowedBriquettes")]
+	for mi in _seen:
+		mi.mesh.generate_triangle_mesh()   # made now, at load, not the first time the stream comes near
 
 	# Pre-allocate the mushroom-cloud fireball node & its OmniLight3D + pre-cache ignition audio takes
 	# at room load so lighting the grill in VR triggers zero allocations, zero node-added scans, and zero lag.
@@ -393,6 +397,14 @@ func flame_points() -> Array[Vector3]:
 		return []
 	var c := coals_world()
 	return [c + Vector3(0.0, 0.06, 0.0), c + Vector3(0.10, 0.08, 0.0), c + Vector3(-0.10, 0.08, 0.0)]
+
+
+# Where a stream from `from` to `to` first meets what you see of the grill: its bowl and legs, its grate,
+# its ash and its coals (Fire.seen_hit). Lighter fluid asks this (lighter_fluid.gd): the grill's body for
+# the physics is a hollow drum much wider than its bowl (Carried._add_hollow_container_shapes), there so
+# that tossed things stay in.
+func fluid_hit(from: Vector3, to: Vector3) -> Dictionary:
+	return Fire.seen_hit(_seen, from, to)
 
 
 func add_lighter_fluid(amount: float) -> void:
