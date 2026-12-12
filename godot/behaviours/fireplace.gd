@@ -12,6 +12,11 @@ extends Node3D
 
 const COALS_FROM_TOOLS := Vector3(0.08, 0.11, 1.0)   # fallback relative to fixed tool stand if fireplace mesh absent
 const IGNITION_FUEL := 0.01
+# The coals: one mesh, one draw, on the firebox floor (measured 7.1 cm below the logs' root). Its shader
+# flickers by itself; the script sets only its `heat` when the fire lights, dies down or goes out.
+const EMBER_SHADER := preload("res://shaders/hearth_embers.gdshader")
+const EMBER_FLOOR := -0.068
+const EMBER_BED := Vector2(0.075, 0.19)   # half its depth (x) and half its width (z): under the logs, behind the andirons' legs
 
 var app: Node
 var prop: Node3D
@@ -22,7 +27,7 @@ var fluid_litres := 0.0
 
 var _hearth_root: Node3D
 var _log_mat: StandardMaterial3D
-var _ember_mat: StandardMaterial3D
+var _ember_mat: ShaderMaterial
 var _flames: Array[MeshInstance3D] = []
 var _fire_light: OmniLight3D
 var _crackle: AudioStreamPlayer3D
@@ -160,18 +165,15 @@ func _build_hearth_logs(fp_mi: MeshInstance3D, has_builtin_logs: bool) -> void:
 	else:
 		_hearth_root.position = COALS_FROM_TOOLS
 
-	_ember_mat = StandardMaterial3D.new()
-	_ember_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_ember_mat.albedo_color = Color(0.18, 0.14, 0.12)
-
+	_ember_mat = ShaderMaterial.new()
+	_ember_mat.shader = EMBER_SHADER
 	var ember_mi := MeshInstance3D.new()
-	ember_mi.set_meta("no_ink", true)
+	ember_mi.name = "Embers"
+	ember_mi.set_meta("no_ink", true)   # dozens of little lumps: outlines would be noise, and two more draws
 	ember_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var ember_bm := BoxMesh.new()
-	ember_bm.size = Vector3(0.14, 0.032, 0.30)
-	ember_mi.mesh = ember_bm
+	ember_mi.mesh = _ember_bed_mesh()
 	ember_mi.material_override = _ember_mat
-	ember_mi.position = Vector3(0.0, -0.02, 0.0)
+	ember_mi.position = Vector3(-0.03, EMBER_FLOOR, 0.0)
 	_hearth_root.add_child(ember_mi)
 
 	if not has_builtin_logs:
@@ -210,6 +212,81 @@ func _build_hearth_logs(fp_mi: MeshInstance3D, has_builtin_logs: bool) -> void:
 		_flames.append(fl)
 
 
+# A ragged ash bed with a heap of chunky faceted lumps on it, all one mesh, made once. UV.x is each lump's
+# own number (the bed is 2) and UV.y how near the bed's middle it is: the shader reads both
+# (shaders/hearth_embers.gdshader).
+# Faces are flat (each triangle its own normal), so the lumps read as chunky cut facets in flat cartoon colours.
+func _ember_bed_mesh() -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7   # the same heap every time
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var tri := func(a: Vector3, b: Vector3, c: Vector3, out_from: Vector3, uv: Vector2) -> void:
+		var n := (b - a).cross(c - a).normalized()
+		if n.dot((a + b + c) / 3.0 - out_from) < 0.0:
+			n = -n
+		verts.append_array([a, b, c])
+		norms.append_array([n, n, n])
+		uvs.append_array([uv, uv, uv])
+
+	# The bed: a fan whose rim wanders in and out, lying just on the floor.
+	var rim := 20
+	var rim_pts: Array[Vector3] = []
+	for i in rim:
+		var a := TAU * float(i) / rim
+		var r := rng.randf_range(0.82, 1.08)
+		rim_pts.append(Vector3(cos(a) * EMBER_BED.x * r, 0.002, sin(a) * EMBER_BED.y * r))
+	for i in rim:
+		var a := rim_pts[i]
+		var b := rim_pts[(i + 1) % rim]
+		var mid := Vector3(0.0, 0.004, 0.0)
+		verts.append_array([mid, a, b])
+		norms.append_array([Vector3.UP, Vector3.UP, Vector3.UP])
+		uvs.append_array([Vector2(2.0, 1.0), Vector2(2.0, 0.0), Vector2(2.0, 0.0)])
+
+	# The lumps: bigger and taller in the middle, smaller toward the rim.
+	for k in 18:
+		var p := Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0))
+		while p.length() > 0.8:
+			p = Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0))
+		var inner := 1.0 - p.length()
+		var at := Vector3(p.x * EMBER_BED.x, 0.0, p.y * EMBER_BED.y)
+		var s := lerpf(0.018, 0.034, inner) * rng.randf_range(0.8, 1.2)
+		var h := s * rng.randf_range(0.7, 1.05)
+		var uv := Vector2(rng.randf(), inner)
+		var top := at + Vector3(rng.randf_range(-0.3, 0.3) * s, h, rng.randf_range(-0.3, 0.3) * s)
+		var mid_ring: Array[Vector3] = []
+		var foot_ring: Array[Vector3] = []
+		var a0 := rng.randf() * TAU
+		for i in 5:
+			var a := a0 + TAU * (float(i) + rng.randf_range(-0.2, 0.2)) / 5.0
+			var r := s * rng.randf_range(0.75, 1.1)
+			mid_ring.append(at + Vector3(cos(a) * r, h * 0.4, sin(a) * r))
+			foot_ring.append(at + Vector3(cos(a) * r * 1.12, 0.0, sin(a) * r * 1.12))
+		var centre := at + Vector3(0.0, h * 0.35, 0.0)
+		for i in 5:
+			var j := (i + 1) % 5
+			tri.call(top, mid_ring[i], mid_ring[j], centre, uv)
+			tri.call(mid_ring[i], foot_ring[i], foot_ring[j], centre, uv)
+			tri.call(mid_ring[i], foot_ring[j], mid_ring[j], centre, uv)
+
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return mesh
+
+
+# The coals follow the fire: bright while it burns, dimmer as water dies it down, grey ash once it is out.
+func _sync_embers() -> void:
+	if _ember_mat != null:
+		_ember_mat.set_shader_parameter("heat", clampf(_burn_heat, 0.0, 1.0) if lit else 0.0)
+
+
 func coals_world() -> Vector3:
 	return _hearth_root.global_position if _hearth_root != null else global_position
 
@@ -238,6 +315,7 @@ func ignite() -> void:
 	Fire.changed()
 	_burn_heat = 1.0
 	fluid_litres = 0.0
+	_sync_embers()
 	for fl in _flames:
 		fl.visible = true
 	if _fire_light != null:
@@ -264,8 +342,6 @@ func _physics_process(dt: float) -> void:
 
 	_flicker_t += dt * 7.0
 	var ember_pulse := 0.5 + 0.5 * sin(_flicker_t * 2.1)
-	if _ember_mat != null:
-		_ember_mat.albedo_color = Color(0.55, 0.20, 0.05).lerp(Color(1.0, 0.52, 0.12), ember_pulse)
 	if _log_mat != null:
 		_log_mat.albedo_color = Color(0.36, 0.18, 0.09).lerp(Color(0.68, 0.25, 0.08), ember_pulse)
 	for i in _flames.size():
@@ -308,6 +384,7 @@ func douse_at(at: Vector3, radius: float, litres: float) -> bool:
 		fluid_litres = maxf(0.0, fluid_litres - litres * 1.6)
 		return false
 	_burn_heat = maxf(0.0, _burn_heat - litres * 18.0)
+	_sync_embers()
 	Fire.spawn_steam_burst(self, c + Vector3(0.04, 0.14, 0.0), clampf(litres * 22.0, 0.45, 1.0))
 	if _burn_heat > 0.001:
 		return false
@@ -321,8 +398,7 @@ func douse_at(at: Vector3, radius: float, litres: float) -> bool:
 		_fire_light.visible = false
 	if _crackle != null:
 		_crackle.stop()
-	if _ember_mat != null:
-		_ember_mat.albedo_color = Color(0.18, 0.14, 0.12)
+	_sync_embers()
 	if _log_mat != null:
 		_log_mat.albedo_color = Color(0.24, 0.16, 0.10)
 	_sync_room_glow(false)
@@ -341,8 +417,7 @@ func tidy() -> void:
 		_fire_light.visible = false
 	if _crackle != null:
 		_crackle.stop()
-	if _ember_mat != null:
-		_ember_mat.albedo_color = Color(0.18, 0.14, 0.12)
+	_sync_embers()
 	if _log_mat != null:
 		_log_mat.albedo_color = Color(0.40, 0.24, 0.13)
 	_sync_room_glow(false)

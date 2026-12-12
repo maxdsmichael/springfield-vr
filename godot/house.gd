@@ -334,7 +334,8 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 	# Shaders loaded from a file are shared by everyone who loads that file while one is alive: keep them.
 	for path: String in ["res://shaders/fireball.gdshader", "res://shaders/glow.gdshader", "res://shaders/tv_screen.gdshader",
 			"res://shaders/car_dirt.gdshader", "res://shaders/car_glass_dirt.gdshader", "res://shaders/cloth.gdshader",
-			"res://shaders/concrete_slab.gdshader", "res://shaders/fireplace_brick.gdshader", "res://shaders/hand_skin.gdshader"]:
+			"res://shaders/concrete_slab.gdshader", "res://shaders/fireplace_brick.gdshader", "res://shaders/hand_skin.gdshader",
+			"res://shaders/hearth_embers.gdshader"]:
 		if ResourceLoader.exists(path):
 			var sh: Shader = load(path)
 			_warm_keep.append(sh)

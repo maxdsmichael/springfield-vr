@@ -363,6 +363,17 @@ func _fireplace_and_armchair(t: Node) -> void:
 		lighter.set_lit(true)
 		await t._frames(5)
 		t.check("a flame lights the fueled hearth and consumes the starter fuel", fp.lit and fp.fluid_litres == 0.0)
+		# The coals under the logs follow the fire: burning, dying down under a little water, out.
+		var embers: MeshInstance3D = fp._hearth_root.get_node_or_null("Embers")
+		var heat := func() -> float: return fp._ember_mat.get_shader_parameter("heat")
+		t.check("the coals lie on the firebox floor under the logs, not floating in front of them",
+				embers != null and embers.global_position.y < fp.coals_world().y - 0.05)
+		t.check("the coals glow fully while the fire burns (heat %.2f)" % heat.call(), heat.call() > 0.99)
+		fp.douse_at(fp.coals_world(), 0.05, 0.02)
+		t.check("a splash of water dies the fire down and dims its coals (heat %.2f)" % heat.call(),
+				fp.lit and heat.call() > 0.1 and heat.call() < 0.9)
+		fp.douse_at(fp.coals_world(), 0.05, 0.1)
+		t.check("doused out, the coals go grey (heat %.2f)" % heat.call(), not fp.lit and heat.call() == 0.0)
 		t.app.house.tidy()
 		await t._frames(3)
 
