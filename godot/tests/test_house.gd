@@ -40,6 +40,8 @@ func _ready() -> void:
 		await _tv()
 		await _lights()
 		_switches_flat()
+		_made_parts_on()
+		_feet_set_in()
 		await _kitchen_things()
 	if only == "" or "view" in wanted:   # --room view: just this
 		await _room_view()
@@ -327,6 +329,85 @@ func _switches_flat() -> void:
 			var back := box.position[thin] if side > 0.0 else box.end[thin]   # the face away from the front
 			flat = flat or (not hit.is_empty() and absf(hit.position[thin] - back) < 0.005)
 		check("the light switch in %s lies flat on its wall" % switch.room.name, thin != Vector3.AXIS_Y and flat)
+
+
+# Every part a behaviour makes for a hand to press or pinch sits on the thing it is part of: its back on that
+# thing, or in it. One placed by a guessed number floats beside it instead (the blender's button did, by
+# 2 cm; the tissue box's pop-up tissue hung 1.5 cm over the tissue in it). The build's own parts are cut out of the
+# thing, so they are left out. Looked for from the middle of its front and halfway to each edge, along the
+# way it is pushed (a pinched part: down, into what it rises from), since its back may be sunk in the thing:
+# one of them must meet the thing no more than 2 mm past its back.
+func _made_parts_on() -> void:
+	var parts := []   # [the part, the way into its thing, in its parent's frame]
+	for pb: PushButton in get_tree().get_nodes_in_group(PushButton.GROUP):
+		parts.append([pb.part, pb._push])
+	for h: Node in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if not (h is Carried) and h.get_parent() is MeshInstance3D:
+			var pinched := h.get_parent() as MeshInstance3D
+			parts.append([pinched, (pinched.get_parent() as Node3D).global_basis.inverse() * Vector3.DOWN])
+	for entry in parts:
+		var btn := entry[0] as MeshInstance3D
+		if btn == null or btn.mesh == null or not House.extras(btn).is_empty():
+			continue
+		var host: Node = btn.get_parent()
+		while host != null and not (host is MeshInstance3D and (host as MeshInstance3D).mesh != null):
+			host = host.get_parent()
+		if host == null:
+			continue
+		var push := (btn.basis.inverse() * (entry[1] as Vector3)).normalized()   # in the part's own frame
+		var box := btn.mesh.get_aabb()
+		var half := 0.0
+		for i in 8:
+			half = maxf(half, (box.get_endpoint(i) - box.get_center()).dot(push))
+		var front := box.get_center() - push * half
+		var starts: Array[Vector3] = [front]
+		var along := push.abs().max_axis_index()
+		for axis in 3:
+			for way: float in [-0.25, 0.25]:
+				if axis != along:
+					var spot := front
+					spot[axis] += box.size[axis] * way
+					starts.append(spot)
+		var gap := INF
+		for other: MeshInstance3D in [host] + host.find_children("*", "MeshInstance3D", true, false):
+			if other == btn or btn.is_ancestor_of(other) or other.mesh == null or _is_ink(other):
+				continue
+			var faces := other.mesh.generate_triangle_mesh()
+			var to_other := other.global_transform.affine_inverse() * btn.global_transform
+			for start in starts:
+				var hit := faces.intersect_segment(to_other * start, to_other * (start + push * (2.0 * half + 0.05)))
+				if not hit.is_empty():
+					gap = minf(gap, (to_other.affine_inverse() * hit.position - start).length() - 2.0 * half)
+		check("%s sits on %s (%.1f mm off it)" % [btn.name, host.name, gap * 1000.0], gap <= 0.002)
+
+
+# A cap across the bottom of a loose thing is set 2 mm up into it (tools/blender/build_room.py `set_foot_in`). Left
+# in the plane the thing stands on, it flickers with the counter it is put down on, wherever it shows from
+# above: through the blender's glass jug, into its hollow base. A room built before that fails here until
+# it is built again.
+func _feet_set_in() -> void:
+	var flat: Array[String] = []
+	for c in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if not (c is Carried and c.looks is MeshInstance3D):
+			continue
+		var mesh: Mesh = (c.looks as MeshInstance3D).mesh
+		var lowest := mesh.get_aabb().position.y
+		for s in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(s)
+			if mat == null or not mat.resource_name.begins_with("cap "):
+				continue
+			var arrays := mesh.surface_get_arrays(s)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(verts.size()))
+			for i in range(0, idx.size(), 3):
+				if verts[idx[i]].y < lowest + 0.001 and verts[idx[i + 1]].y < lowest + 0.001 and verts[idx[i + 2]].y < lowest + 0.001:
+					flat.append(String(c.looks.name))
+					break
+	check("no loose thing has a cap in the plane it stands on (%s)" % ", ".join(flat), flat.is_empty())
+
+
+func _is_ink(mi: MeshInstance3D) -> bool:
+	return mi.material_override == app.house.ink_material or mi.material_override == app.house.line_material
 
 
 # The player's own hand on the house's own curtains.

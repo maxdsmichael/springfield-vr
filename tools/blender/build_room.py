@@ -462,6 +462,8 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
         split_off(scene, ob, piece, prop)
     if 'cap' in prop and prop.get('split'):
         cap(me, prop['name'], prop['cap'], annuli_only=True)
+    if prop['tag'] == 'grabbable':
+        set_foot_in(me)
     whole = [v.co.copy() for v in me.vertices]   # the prop with every part added to it, for checks.whole
     contact_boxes, contact_surfaces = [], []
     for piece in prop.get('add', []):
@@ -855,6 +857,31 @@ def cap(me, name: str, colour: str, part: bool = False, annuli_only: bool = Fals
     print('CAP', name, len(made), 'faces closed')
 
 
+def set_foot_in(me) -> None:
+    """A carried thing's cap across its bottom lies in the plane it stands on. The game's colours are drawn
+    on both sides, so set down on a counter it flickers with the counter wherever it can be seen from
+    above: through the blender's glass jug, into its hollow base. It is set 2 mm up into the thing, with a
+    2 mm rim round it. The edge it stands on stays, so it still stands at the same height."""
+    caps = {i for i, m in enumerate(me.materials) if m and m.name.startswith('cap ')}
+    if not caps or not me.vertices:
+        return
+    b = bmesh.new()
+    b.from_mesh(me)
+    lowest = min(v.co.z for v in b.verts)
+    # A cap may bend round a corner (the end of Lisa's loose book 6). Left whole, the export cuts it into
+    # triangles its own way, and one may lie in the bottom. So those that reach the bottom are cut here, and
+    # kept, and the triangles lying in it are found.
+    bmesh.ops.triangulate(b, faces=[f for f in b.faces if f.material_index in caps and len(f.verts) > 3
+                                    and any(v.co.z - lowest < 0.001 for v in f.verts)])
+    foot = [f for f in b.faces if f.material_index in caps and all(v.co.z - lowest < 0.001 for v in f.verts)]
+    if foot:
+        raised = bmesh.ops.extrude_face_region(b, geom=foot)['geom']
+        bmesh.ops.translate(b, verts=[v for v in raised if isinstance(v, bmesh.types.BMVert)], vec=(0.0, 0.0, 0.002))
+        bmesh.ops.delete(b, geom=foot, context='FACES')
+    b.to_mesh(me)
+    b.free()
+
+
 def split_off(scene, ob, piece: dict, prop: dict) -> None:
     """Make part of a prop its own object, parented to the prop: something the app moves (name starts
     with "moving ") or repaints (the TV screen). Faces are chosen by a box (room metres; faces wholly
@@ -903,6 +930,8 @@ def split_off(scene, ob, piece: dict, prop: dict) -> None:
         cap(part, piece['name'], piece['cap'], part=True)
     if 'hole' in piece:
         hole(part, piece['hole'], origin)
+    if piece.get('loose'):
+        set_foot_in(part)
     link_part(scene, ob, piece, prop, part)
 
 
