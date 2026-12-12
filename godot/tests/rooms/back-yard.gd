@@ -256,6 +256,39 @@ func _west_path_and_treehouse_climb(t: Node) -> void:
 	await t._grip(t.left, false)
 	await t._grip(t.right, false)
 
+	# 5. Let go a little above a floor, facing away from the hold: you drop straight down onto that floor.
+	# The mantle is for nothing under you; a floor up to its lowest step below your feet (MANTLE_DROP) is
+	# where you land, not a spot to be slid across to. Off the bottom rung facing along the lawn, and on
+	# the landing facing the clubhouse door: each used to slide you 0.3 m sideways.
+	await _let_go_just_above(t, "of rung 3 at the foot of the ladder, facing east", t._holdable("treehouse rung 03", ROOM),
+			Vector3(8.4, -0.34, -12.92), -PI / 2.0, 0.2)
+	await _let_go_just_above(t, "of the landing grip, facing the clubhouse door", rail, Vector3(8.4, 2.44, -13.45), 0.0, 0.12)
+	t.app.grabber.release_all()
+	await t._grip(t.left, false)
+	await t._grip(t.right, false)
+
+
+# Stood on a floor at `spawn_at` facing `yaw`, take `hold` and pull down `over` metres, so your feet are
+# that far over the floor, then let go: you come down where you are, not to one side.
+func _let_go_just_above(t: Node, what: String, hold: Holdable, spawn_at: Vector3, yaw: float, over: float) -> void:
+	var player: Player = t.app.player
+	var body: XRToolsPlayerBody = player.body
+	player.spawn(spawn_at, yaw)
+	await t._frames(20)
+	if not await _take_rung(t, t.left, hold):
+		await t._grip(t.left, false)
+		return
+	t.left.position.y -= over
+	await t._frames(31)
+	var hung := body.global_position
+	await t._grip(t.left, false)
+	await t._frames(36)
+	var landed := body.global_position
+	var across := Vector2(landed.x - hung.x, landed.z - hung.z).length()
+	t.check("let go %s with your feet %.2f m over the floor, you drop straight down onto it (moved %.2f m across, to %s)" % [
+			what, hung.y - spawn_at.y, across, landed],
+			hung.y - spawn_at.y > over - 0.05 and across < 0.03 and absf(landed.y - spawn_at.y) < 0.05 and body.on_ground)
+
 
 func _middle(rung: Holdable) -> Vector3:
 	return rung.part.to_global((rung.part as MeshInstance3D).get_aabb().get_center())
