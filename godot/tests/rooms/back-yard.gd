@@ -256,6 +256,39 @@ func _west_path_and_treehouse_climb(t: Node) -> void:
 	await t._grip(t.left, false)
 	await t._grip(t.right, false)
 
+	# 5. Let go a little above a floor, facing away from the hold: you drop straight down onto that floor.
+	# The mantle is for nothing under you; a floor up to its lowest step below your feet (MANTLE_DROP) is
+	# where you land, not a spot to be slid across to. Off the bottom rung facing along the lawn, and on
+	# the landing facing the clubhouse door: each used to slide you 0.3 m sideways.
+	await _let_go_just_above(t, "of rung 3 at the foot of the ladder, facing east", t._holdable("treehouse rung 03", ROOM),
+			Vector3(8.4, -0.34, -12.92), -PI / 2.0, 0.2)
+	await _let_go_just_above(t, "of the landing grip, facing the clubhouse door", rail, Vector3(8.4, 2.44, -13.45), 0.0, 0.12)
+	t.app.grabber.release_all()
+	await t._grip(t.left, false)
+	await t._grip(t.right, false)
+
+
+# Stood on a floor at `spawn_at` facing `yaw`, take `hold` and pull down `over` metres, so your feet are
+# that far over the floor, then let go: you come down where you are, not to one side.
+func _let_go_just_above(t: Node, what: String, hold: Holdable, spawn_at: Vector3, yaw: float, over: float) -> void:
+	var player: Player = t.app.player
+	var body: XRToolsPlayerBody = player.body
+	player.spawn(spawn_at, yaw)
+	await t._frames(20)
+	if not await _take_rung(t, t.left, hold):
+		await t._grip(t.left, false)
+		return
+	t.left.position.y -= over
+	await t._frames(31)
+	var hung := body.global_position
+	await t._grip(t.left, false)
+	await t._frames(36)
+	var landed := body.global_position
+	var across := Vector2(landed.x - hung.x, landed.z - hung.z).length()
+	t.check("let go %s with your feet %.2f m over the floor, you drop straight down onto it (moved %.2f m across, to %s)" % [
+			what, hung.y - spawn_at.y, across, landed],
+			hung.y - spawn_at.y > over - 0.05 and across < 0.03 and absf(landed.y - spawn_at.y) < 0.05 and body.on_ground)
+
 
 func _middle(rung: Holdable) -> Vector3:
 	return rung.part.to_global((rung.part as MeshInstance3D).get_aabb().get_center())
@@ -332,7 +365,9 @@ func _barbecue_weight_and_clang(t: Node) -> void:
 
 
 # Held in one hand, the 14 kg grill hangs several centimetres below the hand (Carried._heft); a second
-# hand takes most of that back. A light thing still sits exactly in the hand.
+# hand takes most of that back. A light thing still sits exactly in the hand. How low it hangs is
+# measured from the real hand (the controller), not from where the thing's grip puts it: a grip taken
+# afresh at each change of hands moves with it, so it would never show the grill sinking.
 func _barbecue_hangs_heavy(t: Node) -> void:
 	var bbq: Carried = t._holdable("Loose barbecue", ROOM)
 	var bone: Carried = t._holdable("Loose chew bone", ROOM)
@@ -349,18 +384,41 @@ func _barbecue_hangs_heavy(t: Node) -> void:
 	if bbq.holder != t.left:
 		await t._grip(t.left, false)
 		return
+	# Taken where it stands, the hand holds it there. How far it then hangs is how much further below the
+	# hand it comes to be.
+	var held_at: float = t.left.global_position.y - bbq.body.global_position.y
+	var hangs := func() -> float: return t.left.global_position.y - bbq.body.global_position.y - held_at
 	await t._go(t.left, t.left.global_position + Vector3(0, 0.4, 0), 40)
 	await t._frames(150)
-	var one: float = bbq._hand_pose().origin.y - bbq.body.global_position.y
+	var one: float = hangs.call()
 	await t._go(t.right, side.call(b.position.x) + Vector3(0, 0.4, 0) + Vector3(-0.2, 0, 0))
 	await t._go(t.right, side.call(b.position.x))
 	await t._grip(t.right, true)
 	await t._frames(150)
-	var two: float = bbq._hand_pose().origin.y - bbq.body.global_position.y
-	t.check("in one hand the grill hangs %.1f cm low (5 to 9), in two %.1f cm (under 3.5)" % [one * 100.0, two * 100.0],
-			one > 0.05 and one < 0.09 and bbq.second_holder == t.right and two < 0.035)
+	var two: float = hangs.call()
+	t.check("in one hand the grill hangs %.1f cm low (5 to 9), in two %.1f cm (under 3.5): the second hand lifts it" % [one * 100.0, two * 100.0],
+			one > 0.05 and one < 0.09 and bbq.second_holder == t.right and two < 0.035 and two < one - 0.02)
+	# The second hand lets go and takes hold again: the grill comes back to the same heights, and doesn't
+	# sink a little further each time.
 	await t._grip(t.right, false)
+	await t._frames(150)
+	var one_again: float = hangs.call()
+	await t._go(t.right, side.call(b.position.x))
+	await t._grip(t.right, true)
+	await t._frames(150)
+	var two_again: float = hangs.call()
+	t.check("let go by the second hand and taken again, it hangs as before (%.1f then %.1f cm, was %.1f then %.1f)" % [
+			one_again * 100.0, two_again * 100.0, one * 100.0, two * 100.0],
+			bbq.second_holder == t.right and absf(one_again - one) < 0.005 and absf(two_again - two) < 0.005)
+	# Now the first hand lets go and the second keeps it: it comes down below that hand by what the second
+	# hand had taken back, no more.
+	var under_right: float = t.right.global_position.y - bbq.body.global_position.y
 	await t._grip(t.left, false)
+	await t._frames(150)
+	var drop: float = t.right.global_position.y - bbq.body.global_position.y - under_right
+	t.check("the first hand lets go: in the other hand alone it hangs %.1f cm lower (as one hand to two: %.1f)" % [drop * 100.0, (one - two) * 100.0],
+			bbq.holder == t.right and absf(drop - (one - two)) < 0.005)
+	await t._grip(t.right, false)
 	await t._go(t.left, t.left.global_position + Vector3(0.5, 0.3, 0))
 	await t._go(t.right, t.right.global_position + Vector3(-0.5, 0.3, 0))
 	t.app.house.tidy()

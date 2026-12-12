@@ -14,6 +14,7 @@ const MAX_SPEED := 2.0
 const BREAK_DISTANCE := 0.75  # lose a handhold rather than drag the view after tracking loss
 const MANTLE_TIME := 0.35     # seconds: quick, and eased at both ends so it reads as a move, not a jolt
 const MANTLE_RISE := 0.6      # the most a mantle lifts your feet: the last step a real leg would make
+const MANTLE_DROP := 0.3      # the most it lowers them. A floor this near under you is where you drop instead (_start_mantle)
 const MANTLE_REACH := 1.0     # how far ahead it looks for somewhere to stand
 const MANTLE_TURNS := [0.0, -0.5, 0.5, -1.0, 1.0]   # radians off the way you face: straight on first, then to the sides (you may be looking at a side grip)
 
@@ -77,7 +78,7 @@ func physics_movement(dt: float, body: XRToolsPlayerBody, disabled: bool) -> boo
 # Somewhere to stand just ahead: a floor under your eyes and no more than MANTLE_RISE over your feet,
 # wide enough that you stand on it and not on its very edge, with room for you on the way there (up
 # first, then across, so a railing or a wall in between rules it out). Only while nothing is under you:
-# let go of a rail while standing on a floor, and you stay where you are.
+# let go of a rail while standing on a floor, or just above one, and you come down where you are.
 func _start_mantle(body: XRToolsPlayerBody) -> bool:
 	var feet := body.global_position
 	var eyes := body.camera_node.global_transform
@@ -85,9 +86,11 @@ func _start_mantle(body: XRToolsPlayerBody) -> bool:
 	var ray := PhysicsRayQueryParameters3D.new()
 	ray.collision_mask = body.collision_mask
 	ray.exclude = [body.get_rid()]
-	var under := _floor(space, ray, feet, feet.y + 0.3, feet.y - 0.3)
-	if under.is_finite() and feet.y - under.y < 0.05:
-		return false   # standing on something already
+	# Any floor under you, as deep as the search below would take you down. Only counting one within a few
+	# centimetres let a floor further down pass as "nothing under you": the search then found that same
+	# floor a step to one side, and you slid across to it instead of dropping (toward the landing's edge).
+	if _floor(space, ray, feet, feet.y + 0.3, feet.y - MANTLE_DROP).is_finite():
+		return false
 	var face := -eyes.basis.z + eyes.basis.y   # the way your face points, along the floor, even looking down over the edge
 	face.y = 0.0
 	if face.length() < 0.1:
@@ -98,10 +101,10 @@ func _start_mantle(body: XRToolsPlayerBody) -> bool:
 		var way := face.rotated(Vector3.UP, turn)
 		for step in range(3, int(MANTLE_REACH * 10.0) + 1):
 			var at := feet + way * (step * 0.1)
-			var spot := _floor(space, ray, at, eyes.origin.y, feet.y - 0.3)
+			var spot := _floor(space, ray, at, eyes.origin.y, feet.y - MANTLE_DROP)
 			if not spot.is_finite() or spot.y - feet.y > MANTLE_RISE:
 				continue
-			if absf(_floor(space, ray, at - way * back, eyes.origin.y, feet.y - 0.3).y - spot.y) > 0.05:
+			if absf(_floor(space, ray, at - way * back, eyes.origin.y, feet.y - MANTLE_DROP).y - spot.y) > 0.05:
 				continue
 			var lift := Vector3.UP * (maxf(spot.y - feet.y, 0.0) + 0.03)
 			var across := Vector3(spot.x - feet.x, 0.0, spot.z - feet.z)
