@@ -99,18 +99,37 @@ def pop_option(args: list[str], opt: str) -> tuple[str, list[str]]:
     return args[idx + 1], args[:idx] + args[idx + 2:]
 
 
+TV_SIZE = (480, 360)
+
+
+def episode_cache_fresh(converted: Path, source: Path) -> bool:
+    """Keep current conversions. Older installations also cached 320x240 under these names."""
+    if not converted.is_file() or converted.stat().st_mtime_ns < source.stat().st_mtime_ns:
+        return False
+    # The first Theora packet contains the picture dimensions as two big-endian
+    # 24-bit integers. The padded frame size is different (360 lines become 368).
+    with converted.open('rb') as file:
+        header = file.read(4096)
+    start = header.find(b'\x80theora')
+    if not header.startswith(b'OggS') or start < 0 or len(header) < start + 42:
+        return False
+    return tuple(int.from_bytes(header[start+i:start+i+3], 'big') for i in (14, 17)) == TV_SIZE
+
+
 def convert(item: tuple[str, Path]) -> Path:
     code, source = item
     converted = OUT / 'episodes' / (code.upper() + '.ogv')
-    if not converted.exists():
+    if not episode_cache_fresh(converted, source):
         partial = converted.with_suffix('.part.ogv')
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(source), '-map', '0:v:0', '-map', '0:a:0',
-                        # 480x360 at q6: 320x240 looked soft on the headset. Tested on the Quest 3: it still
-                        # holds 72 fps with the TV playing (about +1.2 ms CPU), and all of seasons 1-11 fit.
-                        '-vf', r'crop=min(iw\,ih*4/3):ih,scale=480:360', '-pix_fmt', 'yuv420p',
-                        '-c:v', 'libtheora', '-q:v', '6', '-c:a', 'libvorbis', '-q:a', '2', '-ac', '1', str(partial)],
-                       check=True, stdin=subprocess.DEVNULL)
-        partial.rename(converted)
+        try:
+            size = '%d:%d' % TV_SIZE
+            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(source), '-map', '0:v:0', '-map', '0:a:0',
+                            '-vf', rf'crop=min(iw\,ih*4/3):ih,scale={size},setsar=1', '-pix_fmt', 'yuv420p',
+                            '-c:v', 'libtheora', '-q:v', '6', '-c:a', 'libvorbis', '-q:a', '2', '-ac', '1', str(partial)],
+                           check=True, stdin=subprocess.DEVNULL)
+            partial.replace(converted)
+        finally:
+            partial.unlink(missing_ok=True)
     print('converted', converted.name, converted.stat().st_size // 2**20, 'MB', flush=True)
     return converted
 
@@ -199,7 +218,7 @@ def episodes(args: list[str]) -> None:
         sys.exit(f'not in your episodes folder: {", ".join(missing)}')
     (OUT / 'episodes').mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(6) as pool:
-        files = list(pool.map(convert, [(c, found[c]) for c in sorted(wanted)]))
+        files = list(pool.map(convert, [(c, found[c]) for c in sorted(set(wanted))]))
         files += list(pool.map(lambda f: glow_track(f, f.with_suffix('.glow')), files))
     files.append(write_starts({c: found[c] for c in wanted}))
     install(files, to_pc)
@@ -336,15 +355,21 @@ def music(args: list[str]) -> None:
     to_pc, args = pop_flag(args, '--pc')
     if not args:
         sys.exit(__doc__)
+    if args[0] in ('.', '..') or Path(args[0]).name != args[0]:
+        sys.exit('Choose one album folder by name inside your music folder.')
     album = folder('music') / args[0]
     if not album.is_dir():
         sys.exit(f'no album folder called "{args[0]}" in {album.parent}')
     tracks = [f for f in album.rglob('*') if f.suffix.lower() in AUDIO_TYPES]
     if to_pc:
         dest = pc_userdata_dir() / 'music' / album.name
-        if dest.exists():
-            shutil.rmtree(dest)
-        shutil.copytree(album, dest)
+        # A player may have selected an album already inside the app's music folder.
+        # Never delete that folder, or erase artwork they added between syncs.
+        source, target = album.resolve(), dest.resolve()
+        if source in target.parents or target in source.parents:
+            sys.exit('Choose an album outside the destination folder tree.')
+        if source != target:
+            shutil.copytree(album, dest, dirs_exist_ok=True)
         print(f'on PC ({dest}): {album.name}, {len(tracks)} tracks')
         return
     run_adb('shell', 'mkdir', '-p', f'{QUEST}/music')

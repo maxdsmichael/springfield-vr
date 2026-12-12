@@ -16,6 +16,36 @@ import media  # noqa: E402
 TV_SCRIPT = (ROOT / 'godot' / 'behaviours' / 'tv.gd').read_text(encoding='utf-8')
 
 
+class EpisodeCache(unittest.TestCase):
+    def test_picture_size_and_source_age(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / 'source.mp4'
+            source.touch()
+            dest = Path(tmp) / 'test.ogv'
+            self.assertFalse(media.episode_cache_fresh(dest, source))
+            for size, expected in [((320, 240), False), ((480, 360), True)]:
+                picture = b''.join(n.to_bytes(3, 'big') for n in size)
+                dest.write_bytes(b'OggS\x80theora' + bytes(7) + picture + bytes(22))
+                self.assertEqual(media.episode_cache_fresh(dest, source), expected)
+            media.os.utime(dest, (1, 1))
+            self.assertFalse(media.episode_cache_fresh(dest, source))
+
+    def test_failed_replacement_preserves_previous_video(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(media, 'OUT', Path(tmp)):
+            dest = Path(tmp) / 'episodes' / 'S01E01.ogv'
+            dest.parent.mkdir()
+            dest.write_bytes(b'previous video')
+            source = Path(tmp) / 'source.mp4'
+            source.touch()
+            partial = dest.with_suffix('.part.ogv')
+            partial.touch()
+            with mock.patch.object(subprocess, 'run', side_effect=subprocess.CalledProcessError(1, 'ffmpeg')):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    media.convert(('S01E01', source))
+            self.assertEqual(dest.read_bytes(), b'previous video')
+            self.assertFalse(partial.exists())
+
+
 class DefaultTVChannels(unittest.TestCase):
     def test_every_default_channel_is_credited_and_compact(self):
         match = re.search(r'DEFAULT_EPISODES := "res://([^"]+)"', TV_SCRIPT)
