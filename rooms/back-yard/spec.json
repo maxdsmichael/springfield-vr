@@ -3561,12 +3561,12 @@
         [
           8.02,
           8.99,
-          4.66
+          4.86
         ],
         [
           8.78,
           9.02,
-          4.88
+          5.0
         ]
       ],
       "colour": "doghouse wall",
@@ -3574,6 +3574,26 @@
     }
   ],
   "props": [
+    {
+      "name": "lantern hanger",
+      "tag": "fixed",
+      "source": {"model": "lantern_hanger"},
+      "fit": {"z": 0.322},
+      "at": {"x": 8.99, "y": 10.18, "z": {"bottom": 4.678}},
+      "solid": false,
+      "material": "metal"
+    },
+    {
+      "name": "treehouse lantern",
+      "tag": "grabbable",
+      "source": {"model": "camp_lantern"},
+      "fit": {"z": 0.38},
+      "at": {"x": 8.99, "y": 10.18, "z": {"bottom": 4.31}},
+      "material": "metal",
+      "mass": 0.72,
+      "has_place": true,
+      "behaviour": "lantern"
+    },
     {
       "name": "barbecue",
       "tag": "grabbable",
@@ -4189,6 +4209,7 @@
       5.8
     ],
     "sizes": {
+      "treehouse lantern": {"z": [0.375, 0.385]},
       "barbecue": {
         "z": [
           0.78,

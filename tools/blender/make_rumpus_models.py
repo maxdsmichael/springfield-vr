@@ -838,12 +838,13 @@ def build_wall_register() -> None:
     finish_and_export('wall_register', bm, mats)
 
 
-build_beanbag_chair()
-build_clown_bop_bag()
-build_portable_tv()
-build_rumpus_table()
-build_reflex_bag()
-build_toy_phone()
-build_soda_can()
-build_smoke_detector()
-build_wall_register()
+if __name__ == '__main__':
+    build_beanbag_chair()
+    build_clown_bop_bag()
+    build_portable_tv()
+    build_rumpus_table()
+    build_reflex_bag()
+    build_toy_phone()
+    build_soda_can()
+    build_smoke_detector()
+    build_wall_register()

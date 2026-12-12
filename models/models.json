@@ -350,6 +350,22 @@
     "coloured": true,
     "notes": "Hollow crimson-red hemispherical kettle grill with rolled chrome rim, wooden side handles, tripod steel legs, whitewall rear wheels, triangular wire rack, aluminum ash-catcher saucer and separate domed lid with daisy-wheel damper vent and wooden arch handle, built by tools/blender/make_hero_models.py."
   },
+  "camp_lantern": {
+    "file": "camp_lantern.glb",
+    "title": "Red enamel camping lantern",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_lantern.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "lantern_hanger": {
+    "file": "lantern_hanger.glb",
+    "title": "Ceiling hanger for the camping lantern",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_lantern.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
   "beanbag_chair": {
     "file": "beanbag_chair.glb",
     "title": "Plump burnt-orange beanbag lounge chair",

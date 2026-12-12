@@ -241,6 +241,12 @@ A fixed box tagged `"climb": true` can be taken like any other holdable. After t
 
 The treehouse has extra handholds beside the landing railing so you can pull yourself above the deck and forward onto the landing. Sit on the hammock using the same fade as a couch. The fabric keeps still while you sit.
 
+### Hanging lantern
+
+Take the camping lantern by its handle. It comes off the ceiling clip with its light and ink. Pull the trigger while holding it by grip to switch it off or back on. Drop it away from its clip and it lands like any other metal prop. Release it near the clip and it goes back to swaying. "Tidy the room" hangs it up and lights it.
+
+`Carried` handles the grab, drop and return. The breeze moves the frozen body around the handle only while it hangs. One small light travels with the globe. The fixed wood near the hanger uses `lantern_wood.gdshader` to draw soft shadows from the four bars, hoop and cap, with a warm fill for reflected light. It projects from the moving globe in both eyes. Other props receive light without casting shadows. There is no shadow map.
+
 ### Cords
 
 `Cord` (`godot/lib/cord.gd`) draws a curly cord between two things: a tight coil at rest that stretches and sags as its ends part. `cord.join(phone, point, handset, point, colour)`, each point in that node's own frame. It is drawn, not simulated: it pulls on nothing.

@@ -235,6 +235,8 @@ A part named `moving drain ...` with a `knob` that has `turns` is the drain leve
 
 ### Lamps
 
+For a portable light, copy `lantern hanger` and `treehouse lantern` from [the back yard](../rooms/back-yard/spec.json). Keep both at the same x and y. Put the hanger's bottom 0.322 m below the ceiling and the lantern's bottom 0.69 m below it. Keep their sizes so the handle fits the clip. The lantern uses `"tag": "grabbable"`, `"has_place": true` and `"behaviour": "lantern"`. Leave space beside the walking route for its swing.
+
 ```json
 {"name": "ceiling lamp", "tag": "fixed", "behaviour": "lamp", "source": {"game": [[[-13.8, -0.3, 3.3], [-12.8, 0.7, 3.75]]]}, "fit": {"x": 0.4}, "at": {"x": 1.5, "y": 1.4, "z": "ceiling"},
  "add": [{"name": "moving pull chain", "shape": "ball", "box": [[1.4875, 1.3875, 1.95], [1.5125, 1.4125, 1.975]], "colour": "#C9A43A", "button": {"push": [0, 0, -1], "travel": 0.045}},

@@ -20,6 +20,7 @@ static func at(x: float, y: float, z: float) -> Vector3:
 func run(t: Node) -> void:
 	await _patio_door_and_kitchen_window_sky(t)
 	await _west_path_and_treehouse_climb(t)
+	await _lantern(t)
 	await _barbecue_retention_fireball_and_water_douse(t)
 	await _hammock_cellar_and_yard_props(t)
 	t.app._spawn()
@@ -74,7 +75,9 @@ func _patio_door_and_kitchen_window_sky(t: Node) -> void:
 	t.add_child(camera)
 	camera.make_current()
 	camera.look_at_from_position(Vector3(6.36, 1.55, -3.5), Vector3(6.36, 1.55, -8.0))
-	await t._frames(3)
+	# RoomView updates in _process. Several physics ticks can pass before the new camera is drawn.
+	await t.get_tree().process_frame
+	await t.get_tree().process_frame
 	view.settle()
 	var dome_vis := false
 	for mi: MeshInstance3D in t.app.house.get_node(ROOM).find_children("*", "MeshInstance3D", true, false):
@@ -184,6 +187,65 @@ func _west_path_and_treehouse_climb(t: Node) -> void:
 	t.app.grabber.release_all()
 	await t._grip(t.left, false)
 	await t._grip(t.right, false)
+
+
+func _lantern(t: Node) -> void:
+	var lamp: Node = t._behaviour("lantern", ROOM)
+	var item: Carried = t._holdable("Loose treehouse lantern", ROOM)
+	t.check("the treehouse lantern is a loose metal prop with a home", lamp != null and item != null and item.has_place)
+	if lamp == null or item == null:
+		return
+	var body := item.body
+	var clip: Vector3 = body.global_transform * lamp.BAIL
+	var start := body.global_position
+	t.check("the globe glows and one short-range light illuminates the toys without a shadow map",
+			lamp.lit and lamp._globe_surface >= 0 and lamp.prop.get_surface_override_material(lamp._globe_surface) == lamp._glow
+			and lamp._glow.get_shader_parameter("lit") and lamp.light.visible and lamp.light.omni_range <= 2.5
+			and not lamp.light.shadow_enabled and lamp.light.distance_fade_enabled and not lamp._boards.is_empty())
+	var swing := 0.0
+	var drift := 0.0
+	for i in 8:
+		await t._frames(12)
+		swing = maxf(swing, start.distance_to(body.global_position))
+		drift = maxf(drift, clip.distance_to(body.global_transform * lamp.BAIL))
+	t.check("the lantern drifts in the breeze while its handle stays in the clip", swing > 0.006 and swing < 0.10 and drift < 0.001)
+
+	var grip := body.to_global(Vector3(0.082, 0.28, 0))
+	await t._go(t.right, grip)
+	await t._grip(t.right, true)
+	t.check("grabbing the handle takes the lantern off its hanger", item.holder == t.right and not lamp.hanging)
+	var lower := grip + Vector3(-0.37, -0.51, 0.03)
+	await t._go(t.right, lower, 32)
+	await t._frames(4)
+	t.check("light and cage shadows follow the hand down",
+			body.global_position.y < start.y - 0.44 and lamp.light.global_position.distance_to(body.to_global(lamp.GLOBE)) < 0.01
+			and not lamp._boards.is_empty() and (lamp._boards[0].get_shader_parameter("world_to_globe") * lamp.light.global_position).length() < 0.01)
+	t.triggering[t.right] = true
+	await t._frames(5)
+	t.check("one trigger pull turns off both the light and its reflection on the planks",
+			not lamp.lit and not lamp.light.visible and not lamp._glow.get_shader_parameter("lit")
+			and not lamp._boards.is_empty() and not lamp._boards[0].get_shader_parameter("lit"))
+	t.triggering[t.right] = false
+	await t._frames(3)
+	t.triggering[t.right] = true
+	await t._frames(3)
+	t.triggering[t.right] = false
+	t.check("the next trigger pull relights the lantern", lamp.lit and lamp.light.visible)
+
+	await t._go(t.right, grip, 32)
+	await t._grip(t.right, false)
+	await t._frames(8)
+	t.check("letting go at the clip hangs it back up", lamp.hanging and body.freeze and clip.distance_to(body.global_transform * lamp.BAIL) < 0.001)
+	await t._grip(t.right, true)
+	await t._go(t.right, lower, 32)
+	await t._frames(6)
+	await t._grip(t.right, false)
+	await t._frames(80)
+	t.check("away from the clip the lantern lands on the clubhouse floor and stays lit",
+			not lamp.hanging and lamp.lit and body.global_position.y < at(0, 0, 3.18).y and body.global_position.y > at(0, 0, 2.75).y)
+	t.app.house.tidy()
+	await t._frames(4)
+	t.check("Tidy restores the lit lantern to its clip", lamp.hanging and lamp.lit and body.freeze and clip.distance_to(body.global_transform * lamp.BAIL) < 0.001)
 
 
 func _barbecue_retention_fireball_and_water_douse(t: Node) -> void:
