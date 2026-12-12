@@ -206,7 +206,7 @@ func deposit(pos: Vector3, normal: Vector3, litres: float, ignite_immediately :=
 
 	if existing_idx >= 0:
 		var ex: Dictionary = nodes[existing_idx]
-		ex.fuel = clampf(float(ex.fuel) + litres, 0.0, 0.04)
+		ex.fuel = float(ex.fuel) + litres
 		ex.life = 1.0
 		ex.wet_r = minf(float(ex.wet_r) + TRAIL_HALF_W * 0.15, PUDDLE_HALF_W)
 		if near_flame and not ex.burning:
@@ -219,7 +219,7 @@ func deposit(pos: Vector3, normal: Vector3, litres: float, ignite_immediately :=
 		var last_p: Vector3 = nodes[nodes.size() - 1].pos
 		if last_p.distance_to(pos) < SPACING * 0.55 and existing_idx < 0:
 			var tail: Dictionary = nodes[nodes.size() - 1]
-			tail.fuel = clampf(float(tail.fuel) + litres, 0.0, 0.04)
+			tail.fuel = float(tail.fuel) + litres
 			tail.life = 1.0
 			if near_flame and not tail.burning:
 				_ignite_node(tail)
@@ -239,7 +239,7 @@ func deposit(pos: Vector3, normal: Vector3, litres: float, ignite_immediately :=
 		"pos": pos + nrm * 0.004,
 		"normal": nrm,
 		"room": _resolve_room(pos),
-		"fuel": clampf(litres, 0.002, 0.04),
+		"fuel": litres,   # the litres that lie here, as poured: none made up, none dropped
 		"life": 1.0,
 		"burning": false,
 		"burn_t": BURN_DURATION,
@@ -263,7 +263,8 @@ func _ignite_node(nd: Dictionary) -> void:
 		Fire.light_soaked_beds(get_tree(), flame)
 	Fire.changed()   # a new flame for Fire.any_flame_near and Fire.douse
 	_dirty_mesh = true   # drawn as flame from now on, not as wet fluid
-	nd.burn_t = BURN_DURATION + clampf(float(nd.fuel) * 40.0, 0.0, 2.0)
+	# More fluid burns a little longer: 0.08 s more for a drop, up to 1.6 s for a puddle of 40 ml or more.
+	nd.burn_t = BURN_DURATION + clampf(float(nd.fuel) * 40.0, 0.08, 1.6)
 	nd.spread_cd = 0.055
 	nd.age = 0.0
 	if _ignite_sfx_cd <= 0.0:

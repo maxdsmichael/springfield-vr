@@ -13,6 +13,7 @@
 # - Squirting onto an ALREADY lit fire flares it at once with an orange whoosh puff.
 # - Sprayed through a flame, a lit fire's bed or a burning trail, the stream catches from there on, and what
 #   it lands on burns. Anywhere else it lays a wet line (`FluidTrail`) on floors, walls and logs alike.
+#   Off a ceiling or an underside it drips to what is below.
 # - Holds 0.50 L per bottle (Tidy refills), and pours only what its thin stream carries (flow_rate): a full
 #   bottle lasts about 20 s of squeezing hard.
 extends Node3D
@@ -28,6 +29,10 @@ const MAX_DROPS := 40           # drops in flight at once: one every 0.034 s, go
 const HOLD_LEAN := 30.0         # degrees the held bottle leans forward of the fist's tunnel: more and the fingers can't wrap it (hold_in)
 const HOLD_AT := 0.6            # how far up the bottle the fist is: the cap and nozzle stand out past the thumb
 const STREAM_MASK := Layers.WORLD | Layers.HAND_WORLD | Layers.DOORS | Layers.HINGED   # what the stream lands on, besides a fire's fluid_hit
+const UNDERSIDE := -0.3         # a face looking further down than this is an underside: fluid on it drips off
+const DRIP_REACH := 10.0        # m: a drip falls this far at most, past any ceiling (2.44 m) or the treehouse deck (2.78 m) to what is below
+const FALL_STEPS := 12          # past its drawn steps, the stream's arc goes on in this many longer ones to find where it lands
+const FALL_STEP_T := 0.1        # s each: 1.2 s more of flight, a fall of 12 m; each chord is within 1.2 cm of the arc
 
 const FLUID_STREAM_SHADER := """
 shader_type spatial;
@@ -102,6 +107,8 @@ var _gauge_span_y := 0.097
 var _gauge_x := 0.0402
 
 var stream_alight := false     # the stream is on fire: it passed a flame, a lit fire's bed or a burning trail
+var spilt_litres := 0.0        # poured where it lies on nothing you can see: on water, where it spreads too thin to see or
+                               # light, or off the edge of the world. Every litre poured is in a fire, on the trail or here.
 
 var _droplets: Array[Dictionary] = []   # {pos, vel, age}: only for the look; the stream carries the fluid
 var _splashes: Array[Dictionary] = []   # {mesh, mat, age, life}
@@ -491,7 +498,7 @@ func _physics_process(dt: float) -> void:
 
 
 # Where the stream goes this tick, what it lands on, and whether it burns. `litres` is what it pours this
-# tick: all of it goes where it lands, into a fire's bed or onto the trail.
+# tick: all of it goes where it lands (_land), into a fire's bed or onto the trail.
 func _update_continuous_stream(squeeze: float, sputter: float, dt: float, litres: float) -> void:
 	if _stream_mi == null or _stream_mesh == null:
 		return
@@ -502,42 +509,44 @@ func _update_continuous_stream(squeeze: float, sputter: float, dt: float, litres
 	var pts: Array[Vector3] = [start]
 	var step_t := 0.024
 	var prev := start
-	var hit_point := Vector3.INF
-	var hit_normal := Vector3.UP
-	var into_fire: Node = null   # the fire whose logs or coals it lands in
+	var hit_point := Vector3.INF   # where the stream drawn meets something
+	var landing := {}              # what what it pours lands on (_meet), drawn or past where it is drawn
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state if get_world_3d() != null else null
 	var excl: Array[RID] = []
 	if carried != null and carried.body != null:
 		excl.append(carried.body.get_rid())
 	# A grill's body for the physics is a coarse drum much wider than its bowl, and loose things are not in
-	# the mask: the stream asks it where it meets what you see of it instead (fluid_hit).
+	# the mask: the stream asks it where it meets what you see of it instead (fluid_hit). The nearest fire
+	# that has one, if it is within reach (the stream drawn reaches about 1.6 m).
 	var seen_fire: Node = null
+	var seen_d := 2.0
 	for f: Node in _fires():
-		if f.has_method("fluid_hit") and f.coals_world().distance_to(start) < 2.0:   # the stream reaches about 1.6 m
+		if f.has_method("fluid_hit") and f.coals_world().distance_to(start) < seen_d:
+			seen_d = f.coals_world().distance_to(start)
 			seen_fire = f
 
 	for k in range(1, STREAM_STEPS + 1):
 		var t := float(k) * step_t
 		var nxt := start + v0 * t + Vector3(0.0, -4.9 * t * t, 0.0)
-		var hit := {}
-		if space != null:
-			var q := PhysicsRayQueryParameters3D.create(prev, nxt, STREAM_MASK)
-			q.exclude = excl
-			hit = space.intersect_ray(q)
-		if seen_fire != null:
-			var on_it: Dictionary = seen_fire.fluid_hit(prev, nxt)
-			if not on_it.is_empty() and (hit.is_empty() or prev.distance_squared_to(on_it.position) < prev.distance_squared_to(hit.position)):
-				hit = on_it
+		var hit := _meet(space, prev, nxt, excl, seen_fire)
 		if not hit.is_empty():
 			# It stops on what it meets, and only there: the logs and the coals are solid where you see them.
 			# (It used to stop wherever it first came into a fire's bed, Fire.BED, up to 26 cm above the logs.)
-			var hp: Vector3 = hit.position
-			pts.append(hp)
-			hit_point = hp
-			hit_normal = hit.normal
-			into_fire = _fire_bed_at(hp)
+			hit_point = hit.position
+			pts.append(hit_point)
+			landing = hit
 			break
 		pts.append(nxt)
+		prev = nxt
+	# Past where it is drawn the stream still flies on, and lands: aimed level from the hand it falls only
+	# 72 cm in its drawn steps, and poured off the treehouse deck much further. Its arc goes on, undrawn, in
+	# longer steps until it meets something, so what it pours lands where it would and is never lost in the air.
+	var k_fall := 0
+	while landing.is_empty() and k_fall < FALL_STEPS:
+		k_fall += 1
+		var t := float(STREAM_STEPS) * step_t + float(k_fall) * FALL_STEP_T
+		var nxt := start + v0 * t + Vector3(0.0, -4.9 * t * t, 0.0)
+		landing = _meet(space, prev, nxt, excl, seen_fire)
 		prev = nxt
 
 	if pts.size() < 2:
@@ -571,26 +580,57 @@ func _update_continuous_stream(squeeze: float, sputter: float, dt: float, litres
 			_flare_cd = 0.07
 			Fire.spawn_puff(self, pts[randi_range(lit_from, pts.size() - 1)], Color(1.0, 0.56, 0.12), 0.03, 0.55, 0.3, false)
 
+	_land(landing, litres, space, excl, seen_fire)
 	if hit_point != Vector3.INF:
-		var lies := hit_point   # where what it pours ends up lying
-		var lies_n := hit_normal
-		if into_fire == null and hit_normal.y <= -0.3 and space != null:   # the underside of something (the grill's bowl): it drips off onto what is below
-			var q := PhysicsRayQueryParameters3D.create(hit_point + Vector3.DOWN * 0.01, hit_point + Vector3.DOWN * 2.0, STREAM_MASK)
-			q.exclude = excl
-			var drip := space.intersect_ray(q)
-			if not drip.is_empty():
-				lies = drip.position
-				lies_n = drip.normal
-		if into_fire != null:
-			_feed(into_fire, litres, stream_alight)
-		elif lies_n.y > -0.3 and not Fire.on_water(tree, lies):   # floors, walls, logs
-			var trail := FluidTrail.for_house(app.house if app and "house" in app else null, app)
-			if trail != null:
-				trail.deposit(lies, lies_n, litres, stream_alight)
 		_splash_cd -= dt
 		if _splash_cd <= 0.0:
 			_splash_cd = 0.065
 			_spawn_splash(hit_point)
+
+
+# What fluid going from `from` to `to` first meets: the house (STREAM_MASK), or what you see of the grill
+# nearby (seen_fire's fluid_hit). {position, normal}, or empty.
+func _meet(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, excl: Array[RID], seen_fire: Node) -> Dictionary:
+	var hit := {}
+	if space != null:
+		var q := PhysicsRayQueryParameters3D.create(from, to, STREAM_MASK)
+		q.exclude = excl
+		hit = space.intersect_ray(q)
+	if seen_fire != null:
+		var on_it: Dictionary = seen_fire.fluid_hit(from, to)
+		if not on_it.is_empty() and (hit.is_empty() or from.distance_squared_to(on_it.position) < from.distance_squared_to(hit.position)):
+			hit = on_it
+	return hit
+
+
+# Where `litres` poured this tick end up, landing as `landing` (_meet) says: in a fire's bed (its logs, its
+# coals), soaking it; dripping off an underside onto what is below; or lying on what it meets as the trail.
+# None is ever dropped: what lies on nothing you can see is counted in spilt_litres.
+func _land(landing: Dictionary, litres: float, space: PhysicsDirectSpaceState3D, excl: Array[RID], seen_fire: Node) -> void:
+	if litres <= 0.0:
+		return
+	if not landing.is_empty() and (landing.normal as Vector3).y <= UNDERSIDE:
+		# The underside of something (a ceiling, the grill's bowl, its ash pan from below): it drips off onto
+		# what is below, the floor under a ceiling too. Not into a fire's bed it meets from below, through the bowl.
+		var at: Vector3 = landing.position
+		landing = _meet(space, at + Vector3.DOWN * 0.01, at + Vector3.DOWN * DRIP_REACH, excl, seen_fire)
+	if landing.is_empty() or (landing.normal as Vector3).y <= UNDERSIDE:
+		spilt_litres += litres   # nothing below at all: off the edge of the world
+		return
+	var lies: Vector3 = landing.position
+	var into_fire := _fire_bed_at(lies)
+	if into_fire != null:
+		_feed(into_fire, litres, stream_alight)
+		return
+	var tree := get_tree()
+	if Fire.on_water(tree, lies):
+		spilt_litres += litres
+		return
+	var trail := FluidTrail.for_house(app.house if app and "house" in app else null, app)
+	if trail == null:
+		spilt_litres += litres
+		return
+	trail.deposit(lies, landing.normal, litres, stream_alight)
 
 
 # The fire whose bed (Fire.BED: its logs, its coals) `at` is in, if any.
