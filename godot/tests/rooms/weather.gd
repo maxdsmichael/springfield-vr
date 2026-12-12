@@ -124,13 +124,30 @@ func _sky(t: Node, house: House) -> void:
 	t.check("the house has skies for windows and the yards", skies.size() > 2)
 	if skies.is_empty():
 		return
-	house.set_moon_date({"year": 1970, "month": 1, "day": 1})
-	var slim: float = skies[0].get_shader_parameter("moon_phase")
-	house.set_moon_date({"year": 1970, "month": 1, "day": 16})
+	# The real moon, from a known new moon (2000-01-06 18:14 UTC) and a 29.530588-day month: real new and full
+	# moons, one at the anchor and two 24 years on, come out thinnest and full. Waxing, the lit side is the
+	# right (moon_waning 0); after full moon it is mirrored to the left.
+	var moon := func(date: Dictionary) -> Vector2:
+		house.set_moon_date(date)
+		return Vector2(skies[0].get_shader_parameter("moon_phase"), skies[0].get_shader_parameter("moon_waning"))
+	var new_2000: Vector2 = moon.call({"year": 2000, "month": 1, "day": 6, "hour": 18, "minute": 14})
+	var full_2000: Vector2 = moon.call({"year": 2000, "month": 1, "day": 21, "hour": 4, "minute": 40})
+	var new_2024: Vector2 = moon.call({"year": 2024, "month": 1, "day": 11, "hour": 11, "minute": 57})
+	var full_2024: Vector2 = moon.call({"year": 2024, "month": 1, "day": 25, "hour": 17, "minute": 54})
+	t.check("real new moons are the thinnest crescent and real full moons full, 24 years apart too (%.2f, %.2f; %.2f, %.2f)" % [new_2000.x, full_2000.x, new_2024.x, full_2024.x],
+			new_2000.x < -0.5 and new_2024.x < -0.5 and full_2000.x > 1.0 and full_2024.x > 1.0)
+	var first_quarter: Vector2 = moon.call({"year": 2000, "month": 1, "day": 14, "hour": 13, "minute": 34})
+	var last_quarter: Vector2 = moon.call({"year": 2000, "month": 1, "day": 28, "hour": 7, "minute": 57})
+	t.check("a waxing moon is lit on the right, a waning one of the same size mirrored on the left (%s, %s)" % [first_quarter, last_quarter],
+			first_quarter.y == 0.0 and last_quarter.y == 1.0 and absf(first_quarter.x - last_quarter.x) < 0.05)
+	var code: String = house.sky_shader.code if house.sky_shader else ""
+	t.check("the sky mirrors the moon's lit side when it wanes", code.contains("point.x = moon_waning > 0.5 ? -point.x : point.x;"))
+	house.set_moon_date({"year": 2000, "month": 1, "day": 21, "hour": 4, "minute": 40})
 	house.set_time_of_day("night")
-	var match_all := slim < 0.0
+	var match_all := true
 	for sky in skies:
-		match_all = match_all and sky.get_shader_parameter("moon_phase") > 1.0 and is_equal_approx(sky.get_shader_parameter("hour"), 23.2)
+		match_all = match_all and sky.get_shader_parameter("moon_phase") > 1.0 and sky.get_shader_parameter("moon_waning") == 0.0 \
+				and is_equal_approx(sky.get_shader_parameter("hour"), 23.2)
 	t.check("the window cards and domes share the lunar phase and the hour", match_all)
 	house.set_moon_date(Time.get_date_dict_from_system())
 

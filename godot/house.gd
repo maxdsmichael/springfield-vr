@@ -1833,12 +1833,22 @@ func flash_sky(colour: Color, decay_rate := 1.6) -> void:
 	_push_sky_uniforms()
 
 
+const NEW_MOON := 947182440.0   # a known new moon, 2000-01-06 18:14 UTC, as Unix time: the moon's age counts from it
+const LUNAR_MONTH := 29.530588  # days from one new moon to the next, on average
+
+
+# The moon as it really is on `date` (year, month, day, and the hour and minute if given, in UTC): its age
+# from a known new moon gives how much of it is lit. A sliver stays lit even at new moon, as a cartoon sky
+# still has its moon. It waxes lit on the right, as seen from the north, and wanes lit on the left: after
+# full moon the shader mirrors the lit side (moon_waning). Set at start and each midnight, never per frame.
 func set_moon_date(date: Dictionary) -> void:
-	# A cartoon month. Keep a sliver lit even on the darkest night.
-	var days := float(Time.get_unix_time_from_datetime_dict(date)) / 86400.0
-	var phase := 0.29 - 0.83 * cos(TAU * fposmod(days, 29.5) / 29.5)
+	var days := (float(Time.get_unix_time_from_datetime_dict(date)) - NEW_MOON) / 86400.0
+	var age := TAU * fposmod(days, LUNAR_MONTH) / LUNAR_MONTH   # 0 at new moon, PI at full
+	var phase := 0.29 - 0.83 * cos(age)
+	var waning := 1.0 if sin(age) < 0.0 else 0.0
 	for sm in sky_materials:
 		sm.set_shader_parameter("moon_phase", phase)
+		sm.set_shader_parameter("moon_waning", waning)
 
 
 func _push_sky_uniforms() -> void:

@@ -138,7 +138,7 @@ See "Things are physical" in [interactions.md](interactions.md).
 
 Open **The house** beside **Time of day**. **Season** starts on **Auto**. It uses the local calendar. Winter starts in December, spring in March, summer in June and autumn in September. Pick any season to keep it all year. **Weather** starts on **Clear**. Choose **Cloudy**, **Rain** or **Storm**. Winter also offers **Snow**. Leaving winter clears snow. Only Storm brings lightning and thunder.
 
-The window skies and yard domes share a line of sight, a sun and a moon. The house clock moves them. Local midnight advances the moon and checks the season. The moon uses a 29½-day cartoon cycle with a little light even at its thinnest.
+The window skies and yard domes share a line of sight, a sun and a moon. The house clock moves them. Local midnight advances the moon and checks the season. The moon follows the real one: its age counts from a known new moon (6 January 2000, 18:14 UTC) in months of 29.53 days. It waxes lit on the right and wanes lit on the left, as seen from the north, with a little light even at its thinnest.
 
 - `lib/weather.gd` sets the wind, light and rainfall. A storm flash lights the sky and briefly lifts the ambient light when you stand in a yard or a room with a window; in a windowless room it stays dark. The weather's share of the ambient light is added as an offset, so a share set by anything else stays. The thunder waits one second for each 343 metres to the strike.
 - `lib/rain_cover.gd` reads the rooms and pitched roofs once. A height map keeps rain and snow out. A second test follows the [umbrella](interactions.md#the-umbrella) along the wind. The sound, the falling drops and water collection use the same shelter.
