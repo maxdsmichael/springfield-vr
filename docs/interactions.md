@@ -293,11 +293,21 @@ A bare hand rapping something (a knuckle, a fingertip, the palm) plays the struc
 
 Hands pass through loose things so small things stay easy to pick up. Building blocks marked `swattable` are an exception. Sweep an empty hand sideways into a block to knock it loose. Approach slowly to take it. Doors do feel hands: they turn out of their way (above).
 
+### The hall clock and keys
+
+The grandfather clock counts the hour using the same house time as the mantel clock. Noon and midnight each have twelve strokes. Knock each brass weight separately, then tap the wood beside it. The weights sound at the point of contact. The deeper hourly sound comes from behind the dial.
+
+The Grabber holds the key ring. Two keys and a fob swing on separate ball joints. When a dropped bunch comes to rest on a rigid, level surface, the game checks its lowest point against the surface. It corrects any sinking by moving all four pieces together. Try taking it in the other hand after it settles.
+
 ### The umbrella
 
 The folded umbrella stands by the front door. Take the handle in either hand. Press that hand's trigger once to open it and again to close it. If the ribs would hit the door frame, the hand gives a short pulse. Move into the open and try again.
 
 The Grabber holds the pole like any other carried prop. `behaviours/umbrella.gd` follows the trigger edge and swaps the folded shape for the open canopy. Tilt the rim into the wind. Lean out to hear the open rain again. Hold it over a bucket to keep new rain out. Tidying folds it and returns it to its stand.
+
+### Downpipes
+
+In rain, put a hand in the stream just above a small grate. The water should run off your fingers and pulse the controller. Leave an upright mug there and take your hand away. The mug continues filling. Water that goes into the mug must be deducted from the amount reaching the street drain. Test this with the rain-runoff room check.
 
 ## What a behaviour still does
 

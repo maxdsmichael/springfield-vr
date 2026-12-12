@@ -48,6 +48,9 @@
        {"name": "moving coat green", "shape": "box", "box": [[0.130, 0.37, 0.86], [0.134, 0.83, 1.681]], "colour": "#3F9B4A", "cloth": "rag", "look": "coat", "rail": [[0.106, 0.589, 1.659], [0.133, 0.611, 1.681]]},
        {"name": "moving jacket red", "shape": "box", "box": [[0.080, 0.73, 1.2], [0.084, 1.09, 1.681]], "colour": "#D8432F", "cloth": "rag", "look": "shirt", "rail": [[0.056, 0.899, 1.659], [0.083, 0.921, 1.681]]}]},
     {"name": "grandfather clock", "tag": "fixed", "source": {"model": "longcase_clock"}, "fit": {"x": 0.48, "y": 0.3, "z": 2.01}, "rot": -90, "at": {"x": 1.032, "y": 3.445}, "behaviour": "grandfather_clock", "surface": "wood",
+     "split": [
+       {"name": "brass weight 1", "surface": "metal", "pieces": "whole", "box": [[0.927, 3.493, 0.798], [0.993, 3.559, 1.321]]},
+       {"name": "brass weight 2", "surface": "metal", "pieces": "whole", "box": [[0.927, 3.331, 0.894], [0.993, 3.397, 1.321]]}],
      "add": [
        {"name": "clock face", "shape": "round", "box": [[0.879, 3.296, 1.481], [0.884, 3.594, 1.779]], "colour": "#FFF1BE", "axis": [-1, 0, 0], "surface": "glass"},
        {"name": "moving clock hour hand", "shape": "box", "box": [[0.872, 3.433, 1.611], [0.878, 3.457, 1.712]], "colour": "#573344"},
@@ -60,7 +63,11 @@
     {"name": "right sneaker", "tag": "grabbable", "source": {"model": "sneaker"}, "fit": {"x": 0.236}, "at": {"x": 1.01, "y": 2.482, "z": {"bottom": 0.166}}, "material": "cloth", "rot": 5, "mass": 0.29},
     {"name": "hall plant", "tag": "grabbable", "source": {"model": "potted_aloe"}, "fit": {"x": 0.265, "z": 0.385, "y": 0.26}, "at": {"x": 1, "y": 2.692, "z": {"bottom": 0.777}}, "material": "ceramic", "mass": 0.82},
     {"name": "mail", "tag": "grabbable", "source": {"model": "letters"}, "fit": {"y": 0.218}, "at": {"x": 0.996, "y": 2.38, "z": {"bottom": 0.777}}, "material": "paper", "rot": 9},
-    {"name": "house keys", "tag": "grabbable", "source": {"model": "house_keys"}, "fit": {"y": 0.145}, "at": {"x": 0.975, "y": 2.091, "z": {"bottom": 0.777}}, "material": "metal", "rot": 22, "mass": 0.095},
+    {"name": "house keys", "tag": "grabbable", "source": {"model": "house_keys"}, "fit": {"y": 0.145}, "at": {"x": 0.975, "y": 2.091, "z": {"bottom": 0.777}}, "material": "metal", "rot": 22, "mass": 0.095, "behaviour": "house_keys",
+     "split": [
+       {"name": "key one", "surface": "metal", "pieces": true, "box": [[0.919, 2.089, 0.77], [0.974, 2.148, 0.8]]},
+       {"name": "key two", "surface": "metal", "pieces": true, "box": [[0.978, 2.093, 0.77], [1.021, 2.166, 0.8]]},
+       {"name": "key fob", "surface": "metal", "pieces": true, "box": [[0.978, 2.015, 0.77], [1.03, 2.05, 0.8]]}]},
     {"name": "valley picture", "tag": "grabbable", "source": {"model": "valley_print"}, "fit": {"x": 0.84, "y": 0.04, "z": 0.52}, "at": {"x": 0.021, "y": 3.632, "z": {"bottom": 1.17}}, "material": "picture_frame", "rot": 90, "has_place": true},
     {"name": "hall runner", "tag": "fixed", "source": {"model": "hall_runner"}, "fit": {"x": 0.62, "y": 2.24, "z": 0.005}, "at": {"x": 0.455, "y": 2.02, "z": {"bottom": 0.001}}, "solid": false, "material": "cloth"},
     {"name": "doorbell chime", "surface": "metal", "tag": "opens", "behaviour": "door_chime", "note": "The doorbell's chime box, high on the wall above the front door's latch side, with two brass tubes hanging under it: the short one, tube 1, is the higher note. Strike a tube and it rings. Its bell push is outside, on the porch (rooms/front-porch): pushed, the plunger between the tubes strikes tube 1, ding; let out, its spring throws it back into tube 2, dong.", "source": {"model": "wall_box"}, "colour": "#F4F1E6", "fit": {"x": 0.06, "y": 0.28, "z": 0.15}, "rot": 90, "at": {"x": 2.1, "flush": "south", "z": {"centre": 2.055}}, "add": [

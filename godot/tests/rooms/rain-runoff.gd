@@ -99,8 +99,50 @@ func run(t: Node) -> void:
 			absf((after.active_vessel_litres - initial.active_vessel_litres) - (after.caught_rain_litres - initial.caught_rain_litres)) < 0.0001)
 	t.check("the dry gutters stop running and drawing", not runoff.is_physics_processing()
 			and not runoff._channels.visible and not runoff._spouts.visible and not runoff._sump.visible)
+	await _downpipe(t, runoff)
 	weather.configure(mode, season)
 	# The yard is a step down. Leave the next room at its usual eye height.
 	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
 	await t._frames(5)
 	t.check("back at the start after the shower", t.app.player.body.global_position.distance_to(t.app.house.spawn_at) < 0.02)
+
+# Use the real mug and the same palm, touch and water path as the kitchen tap.
+func _downpipe(t: Node, runoff: Node) -> void:
+	var mug: Carried = t._holdable("Loose blue mug", "kitchen")
+	var cup := mug.looks.find_children("*", "Vessel", false, false)[0] as Vessel
+	var areas := Array(runoff._areas)
+	t.check("all five outlets have a share of the catchment",
+			areas.size() == 5 and areas.min() > 0.0 and absf(areas.reduce(func(total: float, area: float) -> float: return total + area, 0.0) - runoff.roof_area) < 0.0001)
+	var index := areas.find(areas.max())
+	var mouth: Vector3 = runoff.outlets[index]
+	var stream: Water = runoff._falls[index]
+	var before := WaterDrain.roof_rain_litres
+	var drained: float = runoff.street.drained_litres
+	cup.tidy()
+	mug.body.freeze = true
+	var point := Vector3(mouth.x, stream.return_grate.end.y + 0.008, mouth.z)
+	mug.body.global_position += point - cup.global_position
+	runoff.set_rain(12.0)
+	await t._frames(72 * 3)
+	var collected := cup.water / cup.gain
+	t.check("a mug left below the outlet fills from the roof (%.4f L)" % collected,
+			collected > 0.025 and stream.flow > 0.0 and not stream.diverted)
+	mug.tidy()
+	await t._frames(30)
+	t.check("removing the cup restores the single distant stream mesh", runoff._active == 0 and stream.flow == 0.0)
+	var rain: float = WaterDrain.roof_rain_litres - before
+	var accounted: float = runoff.street.drained_litres - drained + WaterDrain.roof_transit_litres + cup.water / cup.gain
+	t.check("caught runoff cannot also reach the street (%.5f of %.5f L)" % [accounted, rain], absf(accounted - rain) < 0.0001)
+	var start: Transform3D = t.left.global_transform
+	t.left.global_basis = Basis(Vector3.FORWARD, deg_to_rad(25.0))
+	await t._go(t.left, mouth + Vector3.DOWN * 0.085 - t.left.global_basis * Hands.PALM, 8)
+	await t._frames(12)
+	t.check("a palm under the pipe gets wet, receives patter and diverts the falling water",
+			stream.diverted and t.left in stream.deflectors and stream._runoff_column.visible
+			and int(t.left.get_meta("wet_until_ms", 0)) > Time.get_ticks_msec() and not stream._patter_cds.is_empty())
+	t.left.global_transform = start
+	runoff.set_rain(0.0)
+	await t._frames(72 * 4)
+	t.check("no outlet keeps running after the line drains", runoff._active == 0 and not runoff.is_physics_processing()
+			and runoff._falls.all(func(f: Water) -> bool: return f.flow == 0.0 and not f._sound.playing))
+	cup.tidy()

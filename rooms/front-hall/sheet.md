@@ -35,7 +35,7 @@ The closet door needs the space against the west wall. The console stands along 
 | coat rack | board 1.07 m long, 10 cm tall, at 1.62 m; pegs 6.5 cm long (the middle one 11.5 cm), 31 cm apart, with a flat round end | fixed | built from sizes (`models/wall_box.glb`, CC0, painted wood, is the board) |
 | brown jacket, green coat, red jacket | 50, 46 and 36 cm wide (a man's, a woman's, a boy's); hems at 0.95, 0.86 and 1.2 m | cloth (rags) drawn as coats | built from sizes |
 | console | 0.94 m long, 0.33 m deep, 0.776 m high | fixed, drawer slides | original model with a shared drawer |
-| grandfather clock | 2.01 m high, 0.48 m wide | fixed, hands turn and pendulum swings | original case with the shared clock mechanism |
+| grandfather clock | 2.01 m high, 0.48 m wide | fixed, working dial, swinging pendulum and hourly chime | original case with the shared clock mechanism |
 | mail, keys, aloe and two sneakers | plant 38.5 cm high | grabbable | original models |
 | valley landscape | 84 × 52 cm | grabbable | original model |
 | striped runner | 0.62 × 2.24 m | fixed, walked over | original model |
@@ -48,7 +48,8 @@ The eight original models come from `tools/blender/make_hall.py`.
 ## Interactive
 
 - Turn the long hand to set the time throughout the house. The pendulum swings once across the case each second. The brass weights stay put.
-- Pull the drawer by its brass handle. The keys, mail, plant and shoes lift off separately. The keys are a prop. The front door still locks with the thumb-turn.
+- Pull the drawer by its brass handle. The keys, mail, plant and shoes lift off separately. Lift the ring and shake it. Both keys and the fob should swing separately and rest on the table when dropped. The front door still locks with the thumb-turn.
+- Turn the clock through twelve. Count twelve strokes at noon or midnight and one at one o’clock. Knock the brass weights and compare their metal notes with the wooden case.
 - Take the valley picture down and let go near its place to hang it again.
 - **Umbrella** (`behaviours/umbrella.gd`). Grip the handle with either hand. Step clear of the wall and pull the trigger once to open it. Tilt the pole to move the dry spot. Pull again to fold it. Let go by its shelf to put it away. Tidy returns it folded.
 

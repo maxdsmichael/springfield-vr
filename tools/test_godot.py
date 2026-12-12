@@ -35,7 +35,7 @@ SLICE_NEEDS = {
     'weather': {'front-hall', 'front-porch', 'back-yard', 'kitchen', 'rumpus-room', 'basement', 'barts-room'},
     'leaves': {'front-porch', 'back-yard'},
     'umbrella': {'front-hall'},
-    'rain-runoff': {'front-porch', 'back-yard', 'garage', 'living-room', 'front-hall'},
+    'rain-runoff': {'front-porch', 'back-yard', 'garage', 'living-room', 'front-hall', 'kitchen'},
     'scorch': {'living-room'},
     'lighter-fluid': {'living-room', 'back-yard'},
     'perf-mirror': {'half-bath'},

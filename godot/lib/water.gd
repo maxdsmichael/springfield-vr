@@ -314,6 +314,9 @@ var _streaks: ShaderMaterial
 var _drop_paint: StandardMaterial3D
 var _patter_cds := {}                  # per-hand XRController3D instance id -> cooldown seconds for simultaneous dual-hand haptics
 var _stage_past: Array[RID] = []       # what this tick's stages fall past: `past`, and the props they bounced off
+# A roof outlet is fed by a finite batch. Water landing in its own grate
+# stays in that batch. Only the amount caught or spilled is taken from it.
+var return_grate := AABB()
 var poured := 0.0                      # litres it has carried since whoever feeds it last looked: a puddle, a sheet or a vessel running over
 
 
@@ -647,7 +650,7 @@ func _ready() -> void:
 
 func _update_running() -> void:
 	var active := flow > 0.0 and is_visible_in_tree()
-	set_physics_process(active)
+	set_physics_process(active and not return_grate.has_volume())
 	if not active:
 		diverted = false
 		deflection_count = 0
@@ -1064,7 +1067,12 @@ func _check_hand_interception(
 
 func _ray_hit(from_pt: Vector3, to_pt: Vector3, exclude_rids: Array[RID]) -> Dictionary:
 	var ray := PhysicsRayQueryParameters3D.create(from_pt, to_pt, STREAM_MASK, exclude_rids)
-	return get_world_3d().direct_space_state.intersect_ray(ray)
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if return_grate.has_volume() and from_pt.y >= return_grate.end.y and to_pt.y < return_grate.end.y:
+		var grate := _point_at_y(from_pt, to_pt, return_grate.end.y)
+		if return_grate.grow(0.0001).has_point(grate) and (hit.is_empty() or hit.position.y <= grate.y + 0.001):
+			return {"position": grate, "normal": Vector3.UP, "collider": null, "grate": true}
+	return hit
 
 
 func _landing_hit(drop_from: Vector3) -> Dictionary:
@@ -1261,6 +1269,8 @@ func _deliver_terminal(seg_start: Vector3, seg_end: Vector3, hit: Dictionary, in
 		var at_surf := _point_at_y(seg_start, seg_end, surf_y)
 		end = Vector3(at_surf.x, surf_y, at_surf.z)
 		into.stir_ripples_at(end)
+	elif hit.get("grate", false):
+		poured -= litres
 	elif not hit.is_empty():
 		var hit_col: Object = hit.get("collider")
 		if hit_col != null and hit_col.has_meta(&"car_wash"):
@@ -1367,6 +1377,10 @@ func _hide_unused_pool(used_falls: int, used_sheets: int, used_splashes: int) ->
 
 
 func _physics_process(dt: float) -> void:
+	advance(dt)
+
+
+func advance(dt: float) -> void:
 	if flow <= 0.0 or not is_visible_in_tree():
 		return
 	poured += flow * FULL * dt

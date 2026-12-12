@@ -29,12 +29,21 @@ var _waiting := 0.0
 var _channels: MeshInstance3D
 var _spouts: MeshInstance3D
 var _sump: MeshInstance3D
+var _hands: Array[XRController3D]
+var _falls: Array[Water] = []
+var _areas := PackedFloat64Array()
+var _active := 0      # which outlets currently use a physical stream
+var _blocked := 0     # items left under an outlet, including a cup on the grate
+var _batch := 0       # water at the outlets this step, before the buried line
+var _probe := PhysicsRayQueryParameters3D.new()
 
 
 func setup(app: Node, weather: Node) -> void:
 	set_physics_process(false)
 	_weather = weather
 	_view = app.house.view
+	_hands = app.player.hands
+	_probe.collision_mask = Layers.ITEMS | Layers.MOVING | Layers.HINGED
 	_line.resize(TRANSIT)
 	_cover_test.collision_mask = Layers.HAND_WORLD | Layers.ITEMS | Layers.HINGED | Layers.MOVING
 	_vessels.assign(get_tree().get_nodes_in_group(Vessel.GROUP))
@@ -53,6 +62,8 @@ func set_rain(mm_per_hour: float) -> void:
 
 func _physics_process(dt: float) -> void:
 	# Integrate even the last fraction of a shower when the weather changes.
+	if flow_lps > 0.0:
+		_pour(minf(dt, STEP - _elapsed))
 	_depth += _rate * dt / 3600.0
 	_elapsed += dt
 	if _elapsed < STEP:
@@ -63,6 +74,10 @@ func _physics_process(dt: float) -> void:
 		_cool(_depth)
 	if street:
 		_route(_depth * roof_area)
+		# A physics tick can straddle two batches. Deliver the fraction from
+		# the new batch at its own rate, even on the first and last drops.
+		if flow_lps > 0.0:
+			_pour(_elapsed)
 	_depth = 0.0
 	if _rate == 0.0 and WaterDrain.roof_transit_litres == 0.0:
 		_elapsed = 0.0
@@ -120,7 +135,18 @@ func _route(litres: float) -> void:
 	WaterDrain.roof_rain_litres += litres
 	_waiting += _line[_next]
 	_line[_next] = litres
-	flow_lps = _line[(_next + BURIED) % TRANSIT] / STEP
+	_batch = (_next + BURIED) % TRANSIT
+	flow_lps = _line[_batch] / STEP
+	_blocked = 0
+	if flow_lps > 0.0:
+		var space := get_world_3d().direct_space_state
+		for i in outlets.size():
+			_probe.from = outlets[i]
+			_probe.to = Vector3(_probe.from.x, _falls[i].return_grate.end.y, _probe.from.z)
+			if not space.intersect_ray(_probe).is_empty():
+				_blocked |= 1 << i
+	elif _active:
+		_switch(0)
 	_next = (_next + 1) % TRANSIT
 	# A restricted grate can back up. Only subtract what it really took.
 	street.draining_rate = 0.0
@@ -136,6 +162,45 @@ func _route(litres: float) -> void:
 	_channels.visible = yard and litres > 0.0
 	_spouts.visible = yard and flow_lps > 0.0
 	_sump.visible = front and (_waiting > 0.0 or street.draining_rate > 0.0)
+
+
+# A hand needs an immediate response. A cup left on a grate continues
+# filling after the hand leaves. Distant, empty falls share one cheap mesh.
+func _pour(dt: float) -> void:
+	var needed := _blocked
+	for hand in _hands:
+		var at := hand.global_position
+		for i in outlets.size():
+			if at.distance_squared_to(outlets[i]) < 0.48 * 0.48:
+				needed |= 1 << i
+	if needed != _active:
+		_switch(needed)
+	if _active == 0 or dt <= 0.0:
+		return
+	for i in outlets.size():
+		if not (_active & (1 << i)):
+			continue
+		var fall := _falls[i]
+		fall.flow = flow_lps * _areas[i] / roof_area / Water.FULL
+		fall.poured = 0.0
+		fall.advance(dt)
+		var used := clampf(fall.poured, 0.0, _line[_batch])
+		_line[_batch] -= used
+		WaterDrain.roof_transit_litres -= used
+
+
+func _switch(needed: int) -> void:
+	_active = needed
+	var mesh := _spouts.mesh as ImmediateMesh
+	mesh.clear_surfaces()
+	if needed != (1 << outlets.size()) - 1:
+		mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in outlets.size():
+			if needed & (1 << i):
+				continue
+			_falls[i].flow = 0.0
+			_stream(mesh, outlets[i], _falls[i].return_grate.end.y + 0.002)
+		mesh.surface_end()
 
 
 # All roof and grate positions come from the built yard. Only a roof with its
@@ -168,6 +233,11 @@ func _fit_pipes(house: House) -> void:
 		mouth.y = tube.position.y
 		mouth.z = foot.get_center().z
 		outlets.append(mouth)
+		var fall := Water.new()
+		fall.return_grate = foot
+		add_child(fall)
+		fall.global_position = mouth
+		_falls.append(fall)
 		var join := Vector3(mouth.x, a.y, a.z)
 		_strip(channels, a, join, Vector3.BACK * 0.039)
 		_strip(channels, b, join, Vector3.BACK * 0.039)
@@ -224,7 +294,8 @@ static func _stream(mesh: ImmediateMesh, top: Vector3, low: float) -> void:
 
 # The roof seen from the front and the one seen from the back overlap.
 # Split at their edges once and count each patch of sky only once.
-static func _catchment(roofs: Array[Dictionary]) -> float:
+func _catchment(roofs: Array[Dictionary]) -> float:
+	_areas.resize(roofs.size())
 	var xs: Array[float] = []
 	var zs: Array[float] = []
 	var faces: Array[Rect2] = []
@@ -245,6 +316,7 @@ static func _catchment(roofs: Array[Dictionary]) -> float:
 	for x in range(1, xs.size()):
 		for z in range(1, zs.size()):
 			var mid := Vector2((xs[x] + xs[x - 1]) * 0.5, (zs[z] + zs[z - 1]) * 0.5)
+			var covered := 0
 			for i in faces.size():
 				if not faces[i].has_point(mid):
 					continue
@@ -254,6 +326,16 @@ static func _catchment(roofs: Array[Dictionary]) -> float:
 						cut = true
 						break
 				if not cut:
-					area += (xs[x] - xs[x - 1]) * (zs[z] - zs[z - 1])
-					break
+					covered |= (1 << i)
+			if covered:
+				# Opposite eaves sharing the same roof divide its catchment.
+				var patch := (xs[x] - xs[x - 1]) * (zs[z] - zs[z - 1])
+				var count := 0
+				for i in faces.size():
+					if covered & (1 << i):
+						count += 1
+				for i in faces.size():
+					if covered & (1 << i):
+						_areas[i] += patch / count
+				area += patch
 	return area

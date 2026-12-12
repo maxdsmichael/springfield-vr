@@ -35,6 +35,53 @@ func _console(t: Node) -> void:
 	await t._grip(t.left, false)
 	await t._go(t.left, front + Vector3.LEFT * 0.4)
 	drawer.tidy()
+	var bunch: Node = t._behaviour("house_keys", ROOM)
+	t.check("two keys and their fob hang independently", bunch and bunch.links.size() == 3)
+	if not bunch or bunch.links.size() != 3:
+		return
+	var ring: MeshInstance3D = keys.looks
+	var rest := ring.global_transform * ring.get_aabb().get_center()
+	await t._go(t.left, rest + Vector3.UP * 0.12)
+	await t._go(t.left, rest)
+	await t._grip(t.left, true)
+	t.check("the ring comes away in the hand", keys.holder == t.left)
+	await t._go(t.left, rest + Vector3.UP * 0.28, 32)
+	await t._frames(45)
+	var hanging: Array = []
+	for link: RigidBody3D in bunch.links:
+		var part := ring.find_child(link.name, false, false) as MeshInstance3D
+		var below := (ring.global_transform * ring.get_aabb().get_center()).y - (part.global_transform * part.get_aabb().get_center()).y
+		hanging.append(snappedf(below, 0.001))
+	t.check("the pieces drop under gravity and stay on the ring (%s)" % [hanging],
+			hanging.all(func(h: float) -> bool: return h > 0.005 and h < 0.09))
+	await t._go(t.left, rest + Vector3.UP * 0.09, 24)
+	await t._grip(t.left, false)
+	await t._go(t.left, rest + Vector3.UP * 0.3)
+	await t._frames(130)
+	var bottom := INF
+	var top := -INF
+	for piece: MeshInstance3D in [ring, ring.get_node("key one"), ring.get_node("key two"), ring.get_node("key fob")]:
+		for point: Vector3 in piece.mesh.get_faces():
+			var y := (piece.global_transform * point).y
+			bottom = minf(bottom, y)
+			top = maxf(top, y)
+	var table := t.app.house.get_node("front-hall/side table") as MeshInstance3D
+	var surface := (table.global_transform * table.get_aabb()).end.y
+	t.check("keys settle on the tabletop without sinking (%.4f to %.4f over %.4f)" % [bottom, top, surface],
+			bottom >= surface - 0.0005 and bottom < surface + 0.004 and top < surface + 0.065)
+	var landed := ring.global_transform * ring.get_aabb().get_center()
+	await t._go(t.right, landed + Vector3.UP * 0.14)
+	await t._go(t.right, landed)
+	await t._grip(t.right, true)
+	await t._go(t.right, landed + Vector3.UP * 0.18, 25)
+	t.check("the other hand can pick the settled keys back up", keys.holder == t.right
+			and (ring.global_transform * ring.get_aabb().get_center()).y > surface + 0.12
+			and bunch.links.all(func(link: RigidBody3D) -> bool: return not link.freeze and link.global_position.y > surface + 0.05))
+	await t._grip(t.right, false)
+	keys.tidy()
+	bunch.tidy()
+	t.check("tidying lays all three pieces back on the console", bunch.links.all(func(link: RigidBody3D) -> bool:
+		return link.freeze and link.global_transform.is_equal_approx(bunch._homes[bunch.links.find(link)])))
 
 
 func _grandfather(t: Node) -> void:
@@ -44,7 +91,31 @@ func _grandfather(t: Node) -> void:
 		return
 	var house: Node = t.app.house
 	var before: Dictionary = house.time_dict()
+	house.set_time(23, 59, 59)
+	house.set_time(0, 0)
+	t.check("midnight starts a count of twelve from the dial", clock._remaining == 11 and is_instance_valid(clock._bell)
+			and clock._bell.global_position.distance_to(clock._pivot) < 0.001 and clock._bell.pitch_scale < 0.7)
+	house.set_time(0, 0, 2)
+	t.check("the count only starts once per hour", clock._remaining == 11)
+	house.set_time(14, 59, 59)
+	t.check("resetting the time cancels the old count", clock._remaining == 0)
 	house.set_time(15, 0)
+	t.check("three o'clock has three strokes", clock._remaining == 2)
+	for i in 2:
+		var hand := SurfaceKnocks.new()
+		var weight: AABB = clock._weights[i]
+		for k in range(6, -2, -1):
+			var here := weight.get_center()
+			here.x = weight.position.x - 0.04 * k - 0.002
+			hand.step(clock.get_world_3d().direct_space_state, Transform3D.IDENTITY, here, 1.0 / 90.0)
+		var note: AudioStreamPlayer3D = clock._notes[i]
+		t.check("knocking brass weight %d gives its own metal impact" % i,
+				note != null and note.global_position.distance_to(weight.get_center()) < 0.001)
+	var post: Vector3 = clock._weights[0].get_center() + Vector3(0.0, 0.0, -0.086)
+	var ray := PhysicsRayQueryParameters3D.create(post + Vector3.LEFT * 0.25, post, Layers.HAND_WORLD)
+	var wood: Dictionary = clock.get_world_3d().direct_space_state.intersect_ray(ray)
+	t.check("the wooden post beside the weight still sounds like wood", not wood.is_empty()
+			and Matter.knock_on(wood.collider, wood.shape, "", wood.position) == "door_knock")
 	t.check("the clock faces west across the hall", clock._axis.dot(Vector3.LEFT) > 0.99)
 	t.check("at three the hour hand points right towards the front door", clock.hour_hand.global_position.z > clock._pivot.z + 0.02)
 	var bob := clock.pendulum.find_child("moving pendulum bob", false, false) as Node3D
@@ -56,6 +127,8 @@ func _grandfather(t: Node) -> void:
 		swing = maxf(swing, absf(bob.global_position.z - first.z))
 		depth = maxf(depth, absf(bob.global_position.x - first.x))
 	t.check("the pendulum swings along the stair wall", swing > 0.01 and depth < 0.001)
+	await t._frames(52)
+	t.check("the running clock advances its hourly count", clock._remaining < 2)
 	var top: Vector3 = clock._pivot + Vector3.UP * 0.112 + Vector3.LEFT * 0.01
 	await t._go(t.left, top + Vector3.LEFT * 0.15)
 	await t._go(t.left, top)
