@@ -11,6 +11,36 @@ rather than recorded, and some recordings are stand-ins for the real thing (a cl
 draw for curtain rings): those are listed under "could be better" in [docs/sound-gaps.md](../../docs/sound-gaps.md). The household appliance, water, wheel and hand-contact recordings are individually credited in [CREDITS.md](CREDITS.md). Every sound effect is a recording (AGENTS.md rule 9). Only electronic tones are made from scratch, by [tools/make_sounds.py](../../tools/make_sounds.py) or a room's script in [tools/sounds/](../../tools/sounds/README.md), so
 those are ours, under the repo's MIT licence.
 
+## Weather and the neighbourhood
+
+The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the original Freesound recordings and licences. Each loop below is one continuous recording. The time shown is the length after the join. The [edit script](../../tools/sounds/recordings/weather.py) only needs the sources to remake the edits.
+
+| Sound | What it is | Playback | Recorded by |
+|---|---|---|---|
+| `rain_open` | Steady outdoor rain at a campground | 95 s loop | kyles, CC0 1.0 |
+| `rain_storm` | Heavy rain in a Florida storm | 79 s loop | InspectorJ, CC BY 4.0 |
+| `rain_leaves` | Close drops on leaves | 75 s loop | gyzhor, CC0 1.0 |
+| `rain_wood` | Rain striking a wooden farmhouse roof | 83 s loop | Yulathh, CC BY 4.0 |
+| `rain_glass` | Rain hitting a window | 78 s loop | SignatureSoundsOrg, CC0 1.0 |
+| `rain_nylon` | Rain recorded under an open umbrella | 88 s loop | SignatureSoundsOrg, CC0 1.0 |
+| `rain_gutter` | Rain hitting a metal gutter | 37 s loop | DaniloSFX, CC0 1.0 |
+| `wind_leaves` | Gusts through poplar leaves | 55 s loop | klankbeeld, CC BY 4.0 |
+| `wind_winter` | Gusts of winter wind | 87 s loop | kyles, CC0 1.0 |
+| `suburb_day` | Birds and distant traffic on a residential street | 92 s loop | conleec, CC0 1.0 |
+| `crickets` | Summer crickets in a garden at night | 85 s loop | Defelozedd94, CC0 1.0 |
+| `rain_drip_1` | Single drop on wood | Once | Elements-Library, CC0 1.0 |
+| `rain_drip_2` | Single drop on wood | Once | Elements-Library, CC0 1.0 |
+| `rain_drip_3` | Single drop on wood | Once | Elements-Library, CC0 1.0 |
+| `umbrella_open` | Umbrella opening | Once | funkysandwich, CC0 1.0 |
+| `umbrella_close` | Umbrella snapping shut at the press of a button | Once | OpenWindow_2023_Group_14, CC BY 4.0 |
+| `thunder_near_1` | Close crack of thunder | Once | InspectorJ, CC BY 4.0 |
+| `thunder_near_2` | Close peal of thunder | Once | bastipictures, CC0 1.0 |
+| `thunder_far_1` | Distant rolling thunder | Once | mikala_oidua, CC0 1.0 |
+| `thunder_far_2` | Distant thunderclap and rumble | Once | Fission9, CC0 1.0 |
+| `birds_1` | Male cardinal calling | Once | misternormmedia, CC0 1.0 |
+| `birds_2` | Northern cardinal song | Once | itinerantmonk108, CC0 1.0 |
+| `birds_3` | Cardinal and vireo calls | Once | southbysowhat, CC0 1.0 |
+
 ## Recordings
 
 | Sound | What it is | From |

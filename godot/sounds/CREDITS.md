@@ -205,6 +205,36 @@ The same [edit script](../../tools/sounds/recordings/house_foley.py) mixes the f
 | `chandelier_jingle.wav`, `chandelier_jingle_take2.wav` | Three Kenney light glass contacts in two different sequences |
 | `toilet_clack.wav` | stevielematt's plastic tap followed by a quieter ceramic tap by Penny_1527 |
 
+## Weather and the neighbourhood
+
+These are edits of real recordings from Freesound. The [editing script](../../tools/sounds/recordings/weather.py) lists the cuts, filters and gain. We used the high-quality Ogg previews at the original pitch. We trimmed the recordings, filtered rumble, adjusted levels and limited peaks. Long recordings have an equal-power crossfade at the join. Short sounds have faded ends. Sounds tied to a spot are mixed to mono so the game can place them.
+
+| File | Freesound recording | Creator | Licence |
+|---|---|---|---|
+| `rain_open.ogg` | [rain medium on group with leaves soft splatty campground lowcut.flac](https://freesound.org/people/kyles/sounds/451153/) | kyles | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `rain_storm.ogg` | [Ambience, Rain, Heavy, B.wav](https://freesound.org/people/InspectorJ/sounds/321172/) | [InspectorJ](https://www.jshaw.co.uk/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `rain_leaves.ogg` | [Rain close up on leaves](https://freesound.org/people/gyzhor/sounds/874301/) | gyzhor | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `rain_wood.ogg` | [(2023-07-26 05.41) Pölzau, 18th century farmer house in Styra - Rain partly falling on the wooden roof (Olympus LS-14)](https://freesound.org/people/Yulathh/sounds/767876/) | Yulathh | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `rain_glass.ogg` | [Rain_Hitting_Window_3](https://freesound.org/people/SignatureSoundsOrg/sounds/869845/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `rain_nylon.ogg` | [Rain_Hitting_Umbrella](https://freesound.org/people/SignatureSoundsOrg/sounds/871123/) | SignatureSoundsOrg | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `rain_gutter.ogg` | [Rain Gutter Close](https://freesound.org/people/DaniloSFX/sounds/672718/) | DaniloSFX | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `wind_leaves.ogg` | [wind trees 130910_11.wav](https://freesound.org/people/klankbeeld/sounds/207244/) | [klankbeeld](https://freesound.org/people/klankbeeld/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `wind_winter.ogg` | [swirling winter wind gusty grains sand.flac](https://freesound.org/people/kyles/sounds/454213/) | kyles | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `suburb_day.ogg` | [AMB_Ext_Residential_Day_Stereo_003.wav](https://freesound.org/people/conleec/sounds/149934/) | conleec | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `crickets.ogg` | [Crickets At Night - Clean sound](https://freesound.org/people/Defelozedd94/sounds/522298/) | Defelozedd94 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `rain_drip_1.ogg` | [Water Dripping on Wood (off mic)](https://freesound.org/people/Elements-Library/sounds/683783/) | Elements-Library | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `rain_drip_2.ogg` | [Water Dripping on Wood (off mic)](https://freesound.org/people/Elements-Library/sounds/683783/) | Elements-Library | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `rain_drip_3.ogg` | [Water Dripping on Wood (off mic)](https://freesound.org/people/Elements-Library/sounds/683783/) | Elements-Library | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `umbrella_open.ogg` | [umbrella open 1](https://freesound.org/people/funkysandwich/sounds/870210/) | funkysandwich | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `umbrella_close.ogg` | [Umbrella Closing Using a Button](https://freesound.org/people/OpenWindow_2023_Group_14/sounds/708341/) | Liora Caplan, OpenWindow_2023_Group_14 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `thunder_near_1.ogg` | [Thunder, Very Close, No Rain, C.wav](https://freesound.org/people/InspectorJ/sounds/321654/) | [InspectorJ](https://www.jshaw.co.uk/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `thunder_near_2.ogg` | [peal of thunder close](https://freesound.org/people/bastipictures/sounds/243778/) | bastipictures | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `thunder_far_1.ogg` | [Distant Thunder Clap_Gentle.wav](https://freesound.org/people/mikala_oidua/sounds/347562/) | mikala_oidua | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `thunder_far_2.ogg` | [Distant Thunder 4](https://freesound.org/people/Fission9/sounds/581125/) | Fission9 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `birds_1.ogg` | [cardinal.wav](https://freesound.org/people/misternormmedia/sounds/572420/) | misternormmedia | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `birds_2.ogg` | [Northern Cardinal Closeup](https://freesound.org/people/itinerantmonk108/sounds/737543/) | itinerantmonk108 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `birds_3.ogg` | [Colorado Bend State Park close cardinal and vireo at 0629 stereo](https://freesound.org/people/southbysowhat/sounds/862816/) | southbysowhat | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+
 ## Salamander Grand Piano (ScoreMux)
 
 The playable living-room piano's 30 `piano_*.ogg` notes (and the three low-note tails in the lid-slam recipe) come from the [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, a Yamaha C5 grand recorded note by note. The [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) licence text is in [salamander-license.txt](salamander-license.txt).
