@@ -18,6 +18,7 @@
   ],
   "boxes": [
     {"name": "coat rail solid backing", "surface": "metal", "box": [[-0.004, 0.031, 1.623], [0.009, 1.099, 1.717]], "colour": "coat rail"},
+    {"name": "umbrella shelf", "surface": "wood", "box": [[0.334, 0.0, 0.813], [0.486, 0.145, 0.84]], "colour": "coat rail"},
     {"name": "closet wall west", "box": [[0, 4.4, 0], [0.15, 5.0, 2.44]], "colour": "wall", "wall": true},
     {"name": "closet wall above", "box": [[0.15, 4.4, 2.05], [1.05, 5.0, 2.44]], "colour": "wall", "wall": true},
     {"name": "closet wall east", "box": [[1.05, 4.4, 0], [1.32, 5.0, 2.44]], "colour": "wall", "wall": true},
@@ -31,6 +32,10 @@
     {"name": "banister", "from": [1.215, 1.08, 0], "to": [1.215, 3.91, 2.74], "height": 0.90, "meets_above": true}
   ],
   "props": [
+    {"name": "umbrella", "tag": "grabbable", "material": "plastic", "mass": 0.46, "solid": false, "has_place": true, "behaviour": "umbrella",
+     "note": "On the shelf beside the coat hooks. The pole stays upright as the folded cover gives way to the open ribs.",
+     "source": {"model": "umbrella"}, "fit": {"z": 0.94}, "at": {"x": 0.41, "y": 0.09, "z": {"bottom": 0.841}},
+     "split": [{"name": "moving umbrella folds", "box": [[0.35, 0.03, 1.06], [0.47, 0.15, 1.7395]], "pieces": "whole"}]},
     {"name": "coat rack", "tag": "fixed", "note": "Three wood pegs on a faced rail with a solid back. Hang each garment back by its collar.", "source": {"model": "wall_box"}, "colour": "#8A5A2B", "fit": {"x": 0.025, "y": 1.07, "z": 0.1}, "at": {"x": 0.019, "y": 0.565, "z": {"bottom": 1.62}}, "add": [
        {"name": "coat peg 1", "shape": "round", "axis": [1, 0, 0], "box": [[0.025, 0.279, 1.659], [0.09, 0.301, 1.681]], "colour": "#7A4A22"},
        {"name": "coat peg 1 end", "shape": "round", "axis": [1, 0, 0], "box": [[0.085, 0.274, 1.654], [0.098, 0.306, 1.686]], "colour": "#7A4A22"},
