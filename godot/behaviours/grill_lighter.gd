@@ -26,11 +26,15 @@ var _inner_flame: MeshInstance3D
 var _trigger_was := false
 var _thumb_was := false
 var _flicker_t := 0.0
+var _previous_tip := Vector3.INF
 
 
 func setup(p: Node3D, main: Node) -> void:
 	app = main
 	prop = p as MeshInstance3D
+	# Keep the previous tip until the wicks, coals and logs have all
+	# checked this physics step, then remember the new one.
+	process_physics_priority = 1
 	add_to_group(Fire.GROUP)
 	add_to_group(&"hearth_lighters")
 
@@ -183,6 +187,8 @@ func set_lit(on: bool, click_hand: XRController3D = null) -> void:
 		return
 	var changed := (lit != on)
 	lit = on
+	if changed:
+		_previous_tip = Vector3.INF
 	if _flame_root != null:
 		_flame_root.visible = lit
 	if changed or click_hand != null:
@@ -203,6 +209,24 @@ func flame_points() -> Array[Vector3]:
 	if not lit or prop == null:
 		return []
 	return [tip_world() + Vector3(0.0, 0.015, 0.0)]
+
+
+# A spinning, thrown lighter can cross a whole wick in one physics step.
+# Only sweep a continuous flight. Picking up, tidying and tracking snaps
+# must never leave a line of ignition across the room.
+func flame_near(at: Vector3, within: float) -> bool:
+	if not lit:
+		return false
+	var tip := tip_world() + Vector3.UP * 0.015
+	if tip.distance_to(at) <= within:
+		return true
+	if not latched or carried == null or carried.holder or not _previous_tip.is_finite():
+		return false
+	var travel := tip.distance_to(_previous_tip)
+	var max_step := (Carried.TOP_SPEED + Carried.TOP_SPIN * 0.15) * get_physics_process_delta_time()
+	if travel < 0.001 or travel > max_step + 0.015:
+		return false
+	return Geometry3D.get_closest_point_to_segment(at, _previous_tip, tip).distance_to(at) <= within
 
 
 func douse_at(at: Vector3, radius: float, litres: float) -> bool:
@@ -244,6 +268,7 @@ func _physics_process(dt: float) -> void:
 	if Fire.on_water(get_tree(), tip + Vector3(0.0, 0.012, 0.0)):
 		douse_at(tip + Vector3(0.0, 0.015, 0.0), 0.10, 0.05)
 		return
+	_previous_tip = tip + Vector3.UP * 0.015
 	var sway_x := sin(_flicker_t * 1.3) * 0.08
 	var sway_z := cos(_flicker_t * 1.1) * 0.08
 	var up := Vector3(sway_x, 1.0, sway_z).normalized()

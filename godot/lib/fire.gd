@@ -88,6 +88,10 @@ static func any_flame_near(tree: SceneTree, at: Vector3, within := 0.11, ignore:
 	for src in tree.get_nodes_in_group(sources):
 		if src == ignore or not src.has_method("flame_points"):
 			continue
+		if src.has_method("flame_near"):
+			if src.flame_near(at, within):
+				return true
+			continue
 		for pt: Vector3 in src.flame_points():
 			if pt.distance_to(at) <= within:
 				return true

@@ -193,6 +193,39 @@ func run(t: Node) -> void:
 	t.check("tidying wipes every scorch mark (%d there were)" % kept.size(),
 			Fire.marks.is_empty() and not kept.is_empty() and kept.all(func(m: Variant) -> bool: return not is_instance_valid(m)))
 
+	await _thrown_lighter(t, lighter)
+
+
+func _thrown_lighter(t: Node, lighter: Node) -> void:
+	var fp: Node = t._behaviour("fireplace", "living-room")
+	fp.add_lighter_fluid(0.02)
+	# Latch the flame, then let the flying body carry it to the hearth.
+	var body: RigidBody3D = lighter.carried.body
+	var start: Vector3 = fp.coals_world() + Vector3(0.86, 0.17, 0)
+	body.global_position = start
+	await t._go(t.right, start, 6)
+	await t._grip(t.right, true)
+	t.thumbing[t.right] = true
+	await t._frames(3)
+	t.thumbing[t.right] = false
+	await t._grip(t.right, false)
+	t.check("the thumb latch keeps the released lighter alight", lighter.lit and lighter.latched and not fp.lit)
+	body.linear_velocity = Vector3.LEFT * 7.5
+	var crossed := false
+	var before: Vector3 = lighter.flame_points().front()
+	for i in 14:
+		await t.get_tree().physics_frame
+		var now: Vector3 = lighter.flame_points().front()
+		if before.distance_to(now) > 0.04:
+			var halfway := before.lerp(now, 0.5)
+			if Fire.any_flame_near(t.get_tree(), halfway, 0.015, null, &"hearth_lighters"):
+				crossed = true
+		before = now
+	t.check("a wick crossed between two frames also sees the flame", crossed)
+	t.check("the flying flame lights the prepared hearth and consumes the starter fuel", fp.lit and fp.fluid_litres == 0.0)
+	t.app.house.tidy()
+	await t._frames(3)
+
 
 # How far a point is from what is drawn of the thing a mark is on: from the nearest triangle of that
 # mesh, each one looked at (not the way lib/fire.gd finds the face).
