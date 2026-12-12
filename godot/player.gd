@@ -428,7 +428,7 @@ func _physics_process(dt: float) -> void:
 		var shadow: HandShadow = hand_shadows.get(c)
 		if shadow != null:
 			if seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE and (c.get_has_tracking_data() or c.position.length_squared() > 0.0001):
-				var held = grabber.holding.get(c) if grabber != null else null
+				var held: Holdable = grabber.held(c) if grabber != null else null
 				var held_body: CollisionObject3D = held.body if held is Carried else null
 				shadow.update_for_hand(space, c, seen, held_body)
 			else:

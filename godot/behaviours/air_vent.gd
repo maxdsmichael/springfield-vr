@@ -112,7 +112,7 @@ func _physics_process(dt: float) -> void:
 	if detached or app == null or app.player == null:
 		return
 	for hand: XRController3D in app.player.hands:
-		var held: Variant = app.grabber.holding.get(hand, {}).get("thing", null)
+		var held: Variant = app.grabber.held(hand)
 		if not held is Carried:
 			continue
 		var c := held as Carried

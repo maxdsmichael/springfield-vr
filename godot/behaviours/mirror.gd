@@ -858,10 +858,8 @@ func _check_wipers() -> void:
 	if steam_level <= 0.01 and _strokes.is_empty():
 		return
 	if app and app.player:
-		var holding_map: Dictionary = app.grabber.holding if (app.get("grabber") != null and "holding" in app.grabber) else {}
 		for c: XRController3D in app.player.hands:
-			var entry: Variant = holding_map.get(c, null)
-			var held: Variant = (entry as Dictionary).get("thing", null) if entry is Dictionary else null
+			var held: Holdable = app.grabber.held(c) if app.get("grabber") != null else null
 			if held is Carried and "lipstick" in String((held as Carried).part.name).to_lower():
 				continue
 			var palm := c.global_transform * Hands.PALM

@@ -274,7 +274,7 @@ func _paper(t: Node) -> void:
 	var since := heard.size()
 	await t._go(t.left, low + Vector3(0, -0.2, 0) + front * 0.1, 3)
 	await t._frames(3)
-	var held = t.app.grabber.holding.get(t.left, {}).get("thing")
+	var held = t.app.grabber.held(t.left)
 	t.check("a sharp tug tears it off: the hand holds a loose piece (%d pieces, holding %s, %.2f m left hanging)" % [paper.pieces.size(), held, paper.length],
 			paper.pieces.size() == 1 and held == paper.pieces[0] and paper.length == paper.END)
 	t.check("it rustles as it comes out, and rips", _played("paper_tear", since) == 1 and heard.has("paper_rustle"))
@@ -292,7 +292,7 @@ func _paper(t: Node) -> void:
 	t.check("a hand takes the short end again", paper.end.holder == t.left)
 	await t._go(t.left, tip + front * 0.92 + Vector3(0, -0.45, 0), 160)
 	await t._frames(3)
-	held = t.app.grabber.holding.get(t.left, {}).get("thing")
+	held = t.app.grabber.held(t.left)
 	t.check("pulled gently out past a metre, it tears (%d pieces, holding %s)" % [paper.pieces.size(), held],
 			paper.pieces.size() == 2 and held == paper.pieces[1] and paper.length == paper.END)
 	await t._grip(t.left, false)

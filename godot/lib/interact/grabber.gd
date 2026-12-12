@@ -35,8 +35,18 @@ const SMALL_WINDOW := 0.25   # and a thing smaller than a hand: the press must b
 const THROW_UNLATCH_SPEED := 2.15   # m/s: releasing a continuous initial grip squeeze mid-whip throws naturally
 const THROW_MIN_HOLD := 0.12        # seconds of continuous initial grip hold before whip-release counts as a throw
 
+# What one hand holds, and how it took it.
+class Hold:
+	var thing: Holdable
+	var anchor: Node3D           # the hand you see, fixed on the thing. Null where the hand stays your own (cloth)
+	var source := "grip"         # the squeeze that took it: "grip", "trigger", or "squeeze" from a fake hand
+	var latched := false         # it stays in the hand with the fingers relaxed
+	var latch_armed := false     # the squeeze that latched it has been let go, so the next click unlatches
+	var taken_at := 0.0          # when, on _clock
+
+
 var hands: Array[XRController3D] = []
-var holding := {}                             # hand -> {thing, anchor, source, latched, latch_armed, taken_at}
+var holding: Dictionary[XRController3D, Hold] = {}   # hand -> what it holds
 var grip_mode := "grip_latch"                 # "grip_latch" (default), "hold_both", or "both_latch"
 var grip: Callable = Hands.gripping           # (hand, threshold) -> bool: side grip button
 var trigger_hold: Callable = Hands.trigger_holding   # (hand, threshold) -> bool: index trigger as temporary grab
@@ -62,11 +72,11 @@ func set_grip_mode(mode: String) -> void:
 	grip_mode = mode
 	if grip_mode == "hold_both":
 		for c: XRController3D in holding.keys():
-			var h: Dictionary = holding[c]
-			if h.get("latched", false):
-				h["latched"] = false
-				h["latch_armed"] = false
-				if not _input_active_for_source(c, String(h.get("source", "grip"))):
+			var h: Hold = holding[c]
+			if h.latched:
+				h.latched = false
+				h.latch_armed = false
+				if not _input_active_for_source(c, h.source):
 					release(c)
 
 
@@ -104,11 +114,23 @@ func _update_hand_speed(c: XRController3D, dt: float) -> void:
 
 
 func is_latched(c: XRController3D) -> bool:
-	return holding.has(c) and bool(holding[c].get("latched", false))
+	return holding.has(c) and holding[c].latched
 
 
 func holding_by_trigger(c: XRController3D) -> bool:
-	return holding.has(c) and not bool(holding[c].get("latched", false)) and String(holding[c].get("source", "")) == "trigger"
+	return holding.has(c) and not holding[c].latched and holding[c].source == "trigger"
+
+
+# What this hand holds, or null. A behaviour asks this and anchor_of(): the Hold itself is the Grabber's own.
+func held(c: XRController3D) -> Holdable:
+	var h: Hold = holding.get(c)
+	return h.thing if h and is_instance_valid(h.thing) else null
+
+
+# The hand you see, fixed on what this hand holds. Null for an empty hand, and for one that stays your own.
+func anchor_of(c: XRController3D) -> Node3D:
+	var h: Hold = holding.get(c)
+	return h.anchor if h else null
 
 
 func _process(dt: float) -> void:
@@ -148,35 +170,35 @@ func _process(dt: float) -> void:
 
 		if c in resting:
 			_until.erase(c)
-			if holding.has(c) and not bool(holding[c].get("latched", false)):
+			if holding.has(c) and not holding[c].latched:
 				release(c)
 			continue
 
 		if holding.has(c):
-			var h: Dictionary = holding[c]
+			var h: Hold = holding[c]
 			var thing: Holdable = h.thing
-			var src: String = String(h.get("source", "grip"))
-			if bool(h.get("latched", false)):
+			var src: String = h.source
+			if h.latched:
 				var latch_down := grip_now if src == "grip" else trig_now
 				var unlatch_clicked := grip_just_pressed or (grip_mode == "both_latch" and src == "trigger" and trig_just_pressed)
-				if not bool(h.get("latch_armed", false)):
+				if not h.latch_armed:
 					if not latch_down:
 						# Opening grip mid-whip on the initial continuous squeeze throws naturally;
 						# relaxing at normal speed arms the latch so the item stays held hands-free.
-						if thing is Carried and (_clock - float(h.get("taken_at", _clock))) >= THROW_MIN_HOLD and float(_speeds.get(c, 0.0)) >= THROW_UNLATCH_SPEED:
+						if thing is Carried and (_clock - h.taken_at) >= THROW_MIN_HOLD and float(_speeds.get(c, 0.0)) >= THROW_UNLATCH_SPEED:
 							release(c)
 						else:
-							h["latch_armed"] = true
+							h.latch_armed = true
 				elif unlatch_clicked:
 					release(c)
 					_until.erase(c)   # this click unlatched; don't re-grab until released and clicked again
 			else:
 				# Temporary hold (or non-latchable fixture): clicking grip mid-hold on a portable item upgrades to a latch!
 				if src == "trigger" and grip_just_pressed and thing.can_latch() and _source_latches("grip"):
-					h["source"] = "grip"
-					h["latched"] = true
-					h["latch_armed"] = false
-					h["taken_at"] = _clock
+					h.source = "grip"
+					h.latched = true
+					h.latch_armed = false
+					h.taken_at = _clock
 					_last_source[c] = "grip"
 					if Hands.collision_hand(c):
 						Haptics.tick(c, 0.22, 215.0)
@@ -300,7 +322,7 @@ func _nearby() -> Array:
 func take(c: XRController3D, thing: Holdable) -> void:
 	var inherited_source := ""
 	if holding.has(c):
-		inherited_source = String(holding[c].get("source", ""))
+		inherited_source = holding[c].source
 	elif squeeze != Hands.squeezing:
 		inherited_source = "squeeze"
 	elif bool(_grip_was.get(c, false)):
@@ -335,14 +357,14 @@ func _take_with_source(c: XRController3D, thing: Holdable, source: String) -> vo
 			Haptics.pulse(c, 0.28, 0.024, 195.0)
 	var use_latch := (squeeze == Hands.squeezing) and thing.can_latch() and _source_latches(source)
 	var btn_currently_down := (source == "grip" and bool(_grip_was.get(c, false))) or (source == "trigger" and bool(_trig_was.get(c, false)))
-	holding[c] = {
-		"thing": thing,
-		"anchor": anchor,
-		"source": source,
-		"latched": use_latch,
-		"latch_armed": use_latch and not btn_currently_down,
-		"taken_at": _clock,
-	}
+	var h := Hold.new()
+	h.thing = thing
+	h.anchor = anchor
+	h.source = source
+	h.latched = use_latch
+	h.latch_armed = use_latch and not btn_currently_down
+	h.taken_at = _clock
+	holding[c] = h
 	_last_source[c] = source
 	if second_hand:
 		(thing as Carried).take_second(c)
@@ -374,7 +396,7 @@ func release_all() -> void:
 
 # The hand you see goes back to following the real one.
 func _unlock(c: XRController3D) -> Holdable:
-	var h: Dictionary = holding[c]
+	var h: Hold = holding[c]
 	holding.erase(c)
 	if h.anchor:
 		Hands.let_go(c, h.anchor, self)

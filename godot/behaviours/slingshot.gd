@@ -215,8 +215,7 @@ func _seat_upright_grip(hand: XRController3D) -> void:
 	var grip_origin := Hands.GRIP - grip_basis * _handle_local
 	carried._grip = Transform3D(grip_basis, grip_origin)
 	carried._wanted = (hand.global_transform * carried._grip).origin
-	var held_entry: Dictionary = app.grabber.holding.get(hand, {})
-	var anchor: Node3D = held_entry.get("anchor", null)
+	var anchor: Node3D = app.grabber.anchor_of(hand)
 	if is_instance_valid(anchor):
 		anchor.transform = carried._grip.affine_inverse()
 		if Hands.fingers(hand):

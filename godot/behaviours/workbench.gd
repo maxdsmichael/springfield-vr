@@ -335,8 +335,7 @@ func _on_drill_taken(hand: XRController3D) -> void:
 	var grip_origin := in_hand - grip_basis * HANDLE_LOCAL
 	drill_carried._grip = Transform3D(grip_basis, grip_origin)
 	drill_carried._wanted = (hand.global_transform * drill_carried._grip).origin
-	var held_entry: Dictionary = app.grabber.holding.get(hand, {})
-	var anchor: Node3D = held_entry.get("anchor", null)
+	var anchor: Node3D = app.grabber.anchor_of(hand)
 	if is_instance_valid(anchor):
 		anchor.transform = drill_carried._grip.affine_inverse()
 		if Hands.fingers(hand):

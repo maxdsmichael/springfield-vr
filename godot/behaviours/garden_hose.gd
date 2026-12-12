@@ -386,7 +386,7 @@ func _on_nozzle_taken(hand: XRController3D) -> void:
 	nozzle._grip = Transform3D(turned, Hands.GRIP + Vector3(0, 0, -0.02) - turned * ((_back + _mouth) / 2.0))
 	nozzle._wanted = (hand.global_transform * nozzle._grip).origin
 	set_physics_process(true)
-	var anchor: Node3D = app.grabber.holding.get(hand, {}).get("anchor", null)
+	var anchor: Node3D = app.grabber.anchor_of(hand)
 	if is_instance_valid(anchor) and Hands.fingers(hand):   # the hand you see takes it again as it now lies
 		nozzle.body.global_transform = hand.global_transform * nozzle._grip
 		await get_tree().physics_frame
