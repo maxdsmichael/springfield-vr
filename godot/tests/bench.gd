@@ -13,7 +13,7 @@
 # tour runs once per level, the house tidied between as the menu's Tidy does (main.gd tidy: spilt water mopped
 # up, and the lights as the settings say), then every door opened again. Tidying lifts the record player's
 # needle, so a music `autostart` plays only in a plain tour; the TV's `autostart` keeps the set on. Each
-# step's line then starts with its level (`BENCH fov-low:view_tv-room ...`), each level's settings are
+# step's line then starts with its level (`BENCH fov-high:view_tv-room ...`), each level's settings are
 # logged as the headset took them (`BENCH level ...`: the eye picture's size and the refresh rate really in
 # use), and each ends with its own `BENCH total`. `sweep` runs every level in LEVELS. An empty file runs the
 # tour once, as the game is. Foveation, render size, refresh rate and the compositor only exist on a headset.
@@ -31,36 +31,34 @@ extends Node
 
 const WARMUP_S := 20.0    # the house settles, the menu goes, shaders that warm up at load have warmed up
 const SETTLE_S := 3.0     # after a level's tidy and settings: a new render size or refresh rate takes hold
-# What each level changes from the game as it is ("base"). One change each, then all of them together. The
-# render size and refresh rate come last in a sweep: if the headset can't take one while running, the levels
-# before it are already in bench.log.
+const MAIN := preload("res://main.gd")   # the game's own eye picture size (EYE_SCALE), for a desktop run's log
+# What each level changes from the game as it is ("base"), one thing each. Since 2026-12-12 the game is what the
+# "all" level was before (docs/decisions.md R10), so most levels step one thing back down from it. "old-base" is
+# the game as it was before then (foveation 3, scale 1.0, normal filter, the window tiers, props culled as
+# built), to compare with the sweeps before it. The render size and refresh rate come last in a sweep: if the
+# headset can't take one while running, the levels before it are already in bench.log.
 # foveation: 0 off .. 3 high (dynamic stays as it is, so the headset still lowers it when there's headroom).
-# scale: the eye pictures' size, times the headset's own (1680 x 1760 on a Quest 3).
-# supersampling: the compositor's filter for our picture, 1 normal, 2 quality.
-# hz: the refresh rate, with physics ticking as often.
-# windows: the window tiers from a yard (WINDOWS). props: how far small props and outlines are drawn
-# (House.set_distance_lod: 1 as built, 0 any distance).
+#   The game: 1 (project.godot).
+# scale: the eye pictures' size, times the headset's own (1680 x 1760 on a Quest 3). The game: 1.2 (main.gd).
+# supersampling: the compositor's filter for our picture, 1 normal, 2 quality. The game: 2 (project.godot).
+# hz: the refresh rate, with physics ticking as often. The game: 72.
+# windows: the window tiers from a yard (RoomView.WINDOW_TIERS). The game: "full", never a painted room.
+# props: how far small props and outlines are drawn (House.set_distance_lod: 1 as built, 0 any distance).
+#   The game: 0.
 const LEVELS := {
 	"base": {},
 	"fov-medium": {"foveation": 2},
-	"fov-low": {"foveation": 1},
+	"fov-high": {"foveation": 3},
 	"fov-off": {"foveation": 0},
-	"supersample": {"supersampling": 2},
-	"windows": {"windows": "first"},
-	"windows-full": {"windows": "full"},
+	"supersample-normal": {"supersampling": 1},
+	"windows-tiers": {"windows": "tiers"},
+	"windows-first": {"windows": "first"},
+	"props-built": {"props": 1.0},
 	"props-2x": {"props": 2.0},
-	"props": {"props": 0.0},
+	"old-base": {"foveation": 3, "scale": 1.0, "supersampling": 1, "windows": "tiers", "props": 1.0},
 	"hz-90": {"hz": 90.0},
-	"scale-1.2": {"scale": 1.2},
+	"scale-1.0": {"scale": 1.0},
 	"scale-1.4": {"scale": 1.4},
-	"all": {"foveation": 1, "scale": 1.2, "supersampling": 2, "windows": "full", "props": 0.0},
-}
-# The window tiers (RoomView window_*, window_glass.gdshader): "now" as the game is; "first" as they were
-# first made (2026-12-10, real room to 8.5 m, arches to 4.6 m, no high-window cut); "full" never a painted room.
-const WINDOWS := {
-	"now": {"arch": 2.8, "cull": 6.8, "high": 1.38, "graze": 4.6, "fade_start": 5.0, "fade_end": 6.6, "graze_start": 3.8, "high_start": 0.9},
-	"first": {"arch": 4.6, "cull": 8.5, "high": 1000.0, "graze": 5.7, "fade_start": 6.2, "fade_end": 8.3, "graze_start": 4.2, "high_start": 1000.0},
-	"full": {"arch": 1000.0, "cull": 1000.0, "high": 1000.0, "graze": 1000.0, "fade_start": 1000.0, "fade_end": 1001.0, "graze_start": 1000.0, "high_start": 1000.0},
 }
 const WALK_SPEED := 1.3   # metres a second, a normal walk
 const EYE := 1.6
@@ -376,16 +374,17 @@ func _taps(on: bool) -> void:
 			b.run(on)
 
 
-# The settings a level can change, as they are now. Off a headset, only the house's own.
+# The settings a level can change, as they are now. Off a headset, the headset's ones are what the game would ask
+# a headset for.
 func _settings_now() -> Dictionary:
 	var xr := _xr()
 	return {
-		"foveation": xr.foveation_level if xr else 3,
-		"scale": xr.render_target_size_multiplier if xr else 1.0,
+		"foveation": xr.foveation_level if xr else int(ProjectSettings.get_setting("xr/openxr/foveation_level", 0)),
+		"scale": xr.render_target_size_multiplier if xr else MAIN.EYE_SCALE,
 		"hz": xr.display_refresh_rate if xr and xr.display_refresh_rate > 0.0 else 72.0,
 		"supersampling": int(ProjectSettings.get_setting("xr/openxr/extensions/meta/composition_layer_settings/main_projection_layer/filtering/supersampling_mode", 1)),
-		"windows": "now",
-		"props": 1.0,
+		"windows": app.house.view.window_tiers,
+		"props": app.house.distance_lod,
 	}
 
 
@@ -403,29 +402,21 @@ func _apply(want: Dictionary) -> void:
 			var layer: Object = Engine.get_singleton("OpenXRFbCompositionLayerSettingsExtension")
 			if layer.call("is_enabled"):
 				layer.call("set_projection_layer_supersampling_mode", want.supersampling)
-	var w: Dictionary = WINDOWS[want.windows]
-	var view: RoomView = app.house.view
-	view.window_arch_dist = w.arch
-	view.window_cull_dist = w.cull
-	view.window_high_sill = w.high
-	view.window_graze = w.graze
-	for pane: MeshInstance3D in app.house.find_children("pane_surface", "MeshInstance3D", true, false):
-		var m := pane.material_override as ShaderMaterial
-		if m:
-			for key in ["fade_start", "fade_end", "graze_start", "high_start"]:
-				m.set_shader_parameter(key, w[key])
+	app.house.view.set_window_tiers(want.windows)
 	app.house.set_distance_lod(want.props)
 
 
 # What the headset really took: a setting it can't change while running shows here as unchanged. The eye
-# picture's size (rt) is what OpenXR was asked for; if gpu_ms doesn't move with it, it wasn't taken.
+# picture's size (rt) is what OpenXR was asked for; if gpu_ms doesn't move with it, it wasn't taken. Off a
+# headset nothing is taken: the line shows what was asked (scale, foveation) and says so.
 func _describe(want: Dictionary) -> String:
 	var xr := _xr()
 	_hz = xr.display_refresh_rate if xr and xr.display_refresh_rate > 0.0 else 72.0
 	var size := xr.get_render_target_size() if xr else Vector2.ZERO
-	return "BENCH level %s rt=%dx%d hz=%.0f physics=%d foveation=%d dynamic=%s supersampling=%d windows=%s props=%.1f" % [
-		_level, size.x, size.y, _hz, Engine.physics_ticks_per_second, xr.foveation_level if xr else -1,
-		str(xr.foveation_dynamic) if xr else "-", want.supersampling, want.windows, want.props]
+	return "BENCH level %s rt=%dx%d scale=%.2f hz=%.0f physics=%d foveation=%d dynamic=%s supersampling=%d windows=%s props=%.1f%s" % [
+		_level, size.x, size.y, xr.render_target_size_multiplier if xr else float(want.scale), _hz, Engine.physics_ticks_per_second,
+		xr.foveation_level if xr else int(want.foveation), str(xr.foveation_dynamic) if xr else "-", want.supersampling,
+		want.windows, want.props, "" if xr else " (no headset: as asked)"]
 
 
 func _xr() -> OpenXRInterface:

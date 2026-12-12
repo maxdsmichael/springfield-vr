@@ -56,6 +56,10 @@ var _paint_lists := {}          # room Node3D -> [its meshes to paint, what each
 var _user_models := -1          # whether Media.folder("models") holds any .glb: -1 not looked yet, 0 no, 1 yes
 var _repaint_queue := []           # rooms still to repaint for the sky's slow drift, one a frame
 var _distance_lod: Array = []      # [GeometryInstance3D, the visibility_range_end _apply_distance_lod gave it]
+# How far the small props and outlines _apply_distance_lod picks out are drawn, times the distances it gives them:
+# 0 at any distance, 1 as it gives them. 0 since 2026-12-12: on the Quest 3 the whole house held 72 fps with every
+# prop drawn at any distance, so nothing small pops in across a room any more (docs/decisions.md R10).
+var distance_lod := 0.0
 
 
 func _init() -> void:
@@ -111,6 +115,9 @@ func _finalize_house(app: Node, layout: Dictionary, gym: bool) -> void:
 	_apply_distance_lod()
 	if not gym and not layout.is_empty():
 		_batch_static_rooms()
+	# Only now, with the batches made: the meshes _apply_distance_lod picked out stay out of them, each drawn on
+	# its own, as on the headset when 0 was measured, and the benchmark's old-base can still cull them again.
+	set_distance_lod(distance_lod)
 	if not _tree_hooked and is_inside_tree():
 		get_tree().node_added.connect(_on_tree_node_added)
 		get_tree().node_removed.connect(_on_tree_node_removed)
@@ -1234,7 +1241,8 @@ static func _sample_mesh_colour(mi: MeshInstance3D, img_cache: Dictionary) -> Co
 
 # C++ hardware distance culling (GeometryInstance3D.visibility_range_end) for small interior clutter and
 # distant prop 3x outlines, so looking across multi-room arches or mid-distance windows sheds tiny clutter
-# and sub-pixel outline shimmer before draw calls are even submitted to GLES3.
+# and sub-pixel outline shimmer before draw calls are even submitted to GLES3. These are the distances at
+# distance_lod 1; the game draws them at any distance (distance_lod 0), which _finalize_house sets afterwards.
 func _apply_distance_lod() -> void:
 	for child in get_children():
 		if not (child is Node3D) or child == _solids or child == view or child == walls:
@@ -1279,10 +1287,12 @@ func _apply_distance_lod() -> void:
 						_distance_lod.append([sub, outline_end])
 
 
-# How far the small props and outlines _apply_distance_lod culls are drawn: 1 as it set them, 2 twice as far,
-# 0 at any distance. The benchmark tour's detail levels use it (tests/bench.gd). What it culled was kept out of
-# the room's StaticBatch, so with 0 those meshes are each still drawn on their own.
+# How far the small props and outlines _apply_distance_lod picks out are drawn (distance_lod): 1 as it set them,
+# 2 twice as far, 0 at any distance. The house sets its own once built; the benchmark tour's detail levels change
+# it (tests/bench.gd). What it picked out was kept out of the room's StaticBatch, so with 0 those meshes are each
+# still drawn on their own.
 func set_distance_lod(scale: float) -> void:
+	distance_lod = scale
 	for pair: Array in _distance_lod:
 		if is_instance_valid(pair[0]):
 			(pair[0] as GeometryInstance3D).visibility_range_end = pair[1] * scale

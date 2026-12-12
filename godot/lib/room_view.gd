@@ -15,7 +15,10 @@
 #
 # From a yard (the front porch) you do see in: the house's windows there are clear holes. Each window
 # that opens on the yard the eye is in, and is in view, draws its room, and the view goes on from
-# there narrowed to the window, as through a doorway. Windows out of view draw nothing.
+# there narrowed to the window, as through a doorway. Windows out of view draw nothing. The game does
+# this at any distance. The window tiers (WINDOW_TIERS), off in the game since 2026-12-12 and kept for
+# the benchmark, stop at the window's own room past a few metres, and further off, through high windows
+# and at steep slants, let the window glass paint a stand-in room instead.
 #
 # A room with something in it that must be seen as it is from outside (a TV that is on: its picture and
 # its light on the room) is "live" (set_live), and tells where its screen is. Drawing a whole room from far
@@ -96,12 +99,23 @@ var awake := {}             # room name -> true while its things are working
 var impostor_rooms := {}    # room name -> true when in view through a distant/2nd-storey window and rendered by 1-quad 3D interior mapping
 var live := {}              # room name -> the plane of its screen (facing out) while it must be seen as itself from outside (set_live)
 var _glass_of := {}         # live room name -> its window glass materials, found the first time it goes live
-# The window tiers seen from a yard (_look_in). Vars, so the benchmark tour's detail levels can widen them
-# (tests/bench.gd); window_glass.gdshader's fades match them (fade_start, fade_end, graze_start, high_start).
-var window_arch_dist := 2.8  # metres: peering into an exterior window draws interior arches behind it (covers front lawn bay test at 2.67 m)
-var window_cull_dist := 6.8  # metres: beyond this (once window_glass.gdshader reaches 100% 3D interior mapping at 6.6 m), the 3D room is culled
-var window_high_sill := 1.38 # metres: looking up from ground level at a 2nd-storey window (sill > 1.38 m above eye) uses 1-quad 3D interior mapping
-var window_graze := 4.6      # metres: past this, a window seen at a steep slant (cos < 0.18) uses 1-quad 3D interior mapping too
+# The window tiers seen from a yard (_look_in), with window_glass.gdshader's fades that match them (fade_start,
+# fade_end, graze_start, high_start). 1000 m is never, in a house. The game uses "full" (GAME_TIERS) since
+# 2026-12-12: through a window every room is drawn as itself at any distance, and no glass fades to a painted
+# room. On the Quest 3 in a release build the house held 72 fps with it (docs/decisions.md R10). "tiers" is how
+# it was before, and "first" how the tiers were first made (2026-12-10). set_window_tiers puts one on: the
+# benchmark tour's levels (tests/bench.gd, old-base) and the tests of the painted rooms still use the others.
+const WINDOW_TIERS := {
+	"full": {"arch": 1000.0, "cull": 1000.0, "high": 1000.0, "graze": 1000.0, "fade_start": 1000.0, "fade_end": 1001.0, "graze_start": 1000.0, "high_start": 1000.0},
+	"tiers": {"arch": 2.8, "cull": 6.8, "high": 1.38, "graze": 4.6, "fade_start": 5.0, "fade_end": 6.6, "graze_start": 3.8, "high_start": 0.9},
+	"first": {"arch": 4.6, "cull": 8.5, "high": 1000.0, "graze": 5.7, "fade_start": 6.2, "fade_end": 8.3, "graze_start": 4.2, "high_start": 1000.0},
+}
+const GAME_TIERS := "full"   # the shader's own defaults for the fades are this one's too (tests/rooms/front-porch.gd checks)
+var window_tiers := GAME_TIERS   # which WINDOW_TIERS is on; the four below are its distances
+var window_arch_dist: float = WINDOW_TIERS[GAME_TIERS].arch   # metres: closer, peering into an exterior window draws interior arches behind it too
+var window_cull_dist: float = WINDOW_TIERS[GAME_TIERS].cull   # metres: further, the 3D room is culled and the glass's painted room stands in
+var window_high_sill: float = WINDOW_TIERS[GAME_TIERS].high   # metres: a window whose sill is this far over the eye shows its painted room
+var window_graze: float = WINDOW_TIERS[GAME_TIERS].graze      # metres: further, a window seen at a steep slant (cos < 0.18) shows its painted room
 var _yards := {}            # yard room name -> true
 var _of := {}               # room name -> indices of its portals
 var _windows_of := {}       # room name -> indices of its windows
@@ -208,6 +222,25 @@ func _glass(room: String) -> void:
 		if live.has(room) and screen.normal != Vector3.ZERO and screen.distance_to(m.get_shader_parameter("pane_center")) > SCREEN_AHEAD:
 			plane = Vector4(screen.normal.x, screen.normal.y, screen.normal.z, screen.d)
 		m.set_shader_parameter("screen_plane", plane)
+
+
+# Puts one of WINDOW_TIERS on: its distances here, and its fades on every window glass in the house (the panes,
+# the back door's porthole). Not for play: it walks every room's nodes. The next frame looks again with it.
+func set_window_tiers(tiers: String) -> void:
+	var w: Dictionary = WINDOW_TIERS[tiers]
+	window_tiers = tiers
+	window_arch_dist = w.arch
+	window_cull_dist = w.cull
+	window_high_sill = w.high
+	window_graze = w.graze
+	for nodes: Array in _scenes.values():
+		for top: Node in nodes:
+			for mi: MeshInstance3D in top.find_children("*", "MeshInstance3D", true, false):
+				var m := mi.material_override as ShaderMaterial
+				if m != null and m.shader == WINDOW_GLASS:
+					for key: String in ["fade_start", "fade_end", "graze_start", "high_start"]:
+						m.set_shader_parameter(key, w[key])
+	_looked_camera = 0   # as if from another camera: the eye may not have moved, but what it sees has
 
 
 # After every room is loaded. `layout` is house.json's, or empty.
@@ -782,12 +815,12 @@ func _first_view(key: String, poly: PackedVector2Array) -> bool:
 	return true
 
 
-# In through a window, from the yard it opens on:
+# In through a window, from the yard it opens on (with the game's own WINDOW_TIERS, "full", always close):
 # - Close (<= window_arch_dist): draw the room and up to 2 interior portal hops behind it.
 # - Mid (window_arch_dist..window_cull_dist): draw the window's own room without chaining deeper through
-#   2nd/3rd-hop interior arches while window_glass.gdshader smoothly cross-fades in across 6.2..8.3 m.
-# - Far (> window_cull_dist, or steep sidewalk grazing angles): skip the 3D interior room completely and
-#   let the window's 2-triangle 3D Stereoscopic Interior Mapping shader stand in for it.
+#   2nd/3rd-hop interior arches while window_glass.gdshader smoothly cross-fades in (fade_start..fade_end).
+# - Far (> window_cull_dist, a high sill or a steep sidewalk grazing angle): skip the 3D interior room
+#   completely and let the window's 2-triangle 3D Stereoscopic Interior Mapping shader stand in for it.
 func _look_in(i: int, view: PackedVector2Array, to_view: Transform3D) -> void:
 	var window: Dictionary = windows[i]
 	var perp: float = (_eye[window.axis] - window.face) * window.out

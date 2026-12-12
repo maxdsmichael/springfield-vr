@@ -11,6 +11,11 @@ extends Node3D
 
 const RESET_HOLD := 1.0          # seconds Y must be held, so a stray press doesn't send you back
 const HEIGHT_TRACK_SECONDS := 2.0 # seconds the open menu rides up or down with you after a height step
+# The eye pictures' size, times the headset's own (1680 x 1760 on a Quest 3, so 2016 x 2112 an eye): sharper ink
+# lines and text, paid for with the GPU time the perf work freed. On the Quest 3 in a release build 1.2 held
+# 72 fps with no dropped frames, and 1.4 dropped frames (docs/decisions.md R10). Foveation and the compositor's
+# filter that go with it are project settings (project.godot, xr/openxr).
+const EYE_SCALE := 1.2
 
 var settings := Settings.new()
 var house := House.new()
@@ -45,7 +50,7 @@ func _ready() -> void:
 	if xr and xr.is_initialized():
 		get_viewport().use_xr = true
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # the headset paces frames
-		_configure_quest_xr()
+		_configure_quest_xr(xr)
 	else:
 		push_warning("OpenXR not initialised; running flat")
 	_lights()
@@ -256,14 +261,19 @@ func _lights() -> void:
 	add_child(sun)
 
 
-# Quest 3 / Meta OpenXR hardware tuning: crisp compositor layer sharpening for 2 px cartoon ink lines,
-# REC709 colour gamut, and GPU frame-time telemetry for quest_measure.sh.
-func _configure_quest_xr() -> void:
+# Quest 3 / Meta OpenXR hardware tuning: the eye pictures' size (EYE_SCALE), crisp compositor layer sharpening
+# and quality filtering for 2 px cartoon ink lines, REC709 colour gamut, and GPU frame-time telemetry for
+# quest_measure.sh.
+func _configure_quest_xr(xr: XRInterface) -> void:
+	# OpenXR starts before any scene does, so the size is asked for after the fact. The headset takes it at the
+	# next frame it draws (a bigger picture than its swapchain makes a new one), as the benchmark's levels do.
+	if xr is OpenXRInterface:
+		(xr as OpenXRInterface).render_target_size_multiplier = EYE_SCALE
 	if Engine.has_singleton("OpenXRFbCompositionLayerSettingsExtension"):
 		var layer_ext: Object = Engine.get_singleton("OpenXRFbCompositionLayerSettingsExtension")
 		if layer_ext and layer_ext.call("is_enabled"):
 			layer_ext.call("set_projection_layer_sharpening_mode", 2)      # SHARPENING_MODE_QUALITY
-			layer_ext.call("set_projection_layer_supersampling_mode", 1)   # SUPERSAMPLING_MODE_NORMAL
+			layer_ext.call("set_projection_layer_supersampling_mode", 2)   # SUPERSAMPLING_MODE_QUALITY, as project.godot
 	if Media.diagnostics and Engine.has_singleton("OpenXRVendorPerformanceMetrics"):
 		var pm: Object = Engine.get_singleton("OpenXRVendorPerformanceMetrics")
 		if pm and pm.call("is_enabled"):
