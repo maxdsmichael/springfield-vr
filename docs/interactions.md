@@ -419,6 +419,7 @@ Check these in the headset after changing anything about grabbing. They describe
 - Push the doorbell outside the front door, on the porch: the chime inside, above the door, rings "ding" as the button goes in and "dong" as it comes out. You hear it through the door.
 - Take the front door by its outside knob: it swings in, into the hall. It isn't locked at the start.
 - Take a jacket off its peg by the front door: it comes away in the hand and drops to the floor. "Tidy the room" hangs it back.
+- Touch the light switch beside the front door, under the chime: the hall goes dark and its ceiling lamp goes out. Touch it again: both come back.
 
 **Garage**
 - Press the red button by the house door: the opener hums and the big door goes up its tracks, bending round onto the ceiling, and stops flat overhead with a clunk. Press again: it comes down and stops with a thud. Pressed while it moves, it stops; the next press sends it back. Throw something at the button: it presses it. "Tidy the room" shuts the door.
@@ -434,7 +435,7 @@ Check these in the headset after changing anything about grabbing. They describe
 - Knock a picture on the wall, or throw something at it: it knocks and hangs crooked. Take its frame and turn it level: it stays level. "Tidy the room" hangs every picture straight (behaviour `wall_picture`).
 
 **Light switches**
-- Touch one with a fingertip, or throw something at it: the room goes dark, or light again. The TV picture stays bright. The plate turns over, outline and all.
+- Touch one with a fingertip, or throw something at it: the room goes dark, or light again. The TV picture stays bright. The plate turns over, outline and all. Its click is soft, under the room's own sound.
 
 **Record player**
 - Take the album off its stand. Hold it, take its open edge with the other hand: pull and a sleeve slides out, lift and the cover opens like a book.
