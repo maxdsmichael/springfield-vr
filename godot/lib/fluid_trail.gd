@@ -19,6 +19,8 @@ const BURN_DURATION := 5.0
 const EVAP_SECONDS := 34.0
 const TRAIL_HALF_W := 0.012   # a squirted line of fluid is a couple of centimetres wide, not a band
 const PUDDLE_HALF_W := 0.022   # where it is squirted on one spot a while, it spreads a little
+const FLAME_H := 0.21   # metres: a burning spot's flame, as drawn (_build_flame_tongue_mesh), stands this tall
+const FLAME_W := 0.042  # and licks this far to each side
 
 # Lighter fluid soaks into what it lands on: a darker, faintly amber stain with a thin pale sheen down its
 # middle, fading as it evaporates (COLOR.a). Not a light-blue band of water, and nothing that moves.
@@ -254,6 +256,8 @@ func _ignite_node(nd: Dictionary) -> void:
 	if nd.burning:
 		return
 	nd.burning = true
+	if is_inside_tree():   # its flame licking into logs or coals with fluid on them lights them
+		Fire.light_soaked_beds(get_tree(), AABB(nd.pos, Vector3(0.0, FLAME_H, 0.0)).grow(FLAME_W))
 	Fire.changed()   # a new flame for Fire.any_flame_near and Fire.douse
 	_dirty_mesh = true   # drawn as flame from now on, not as wet fluid
 	nd.burn_t = BURN_DURATION + clampf(float(nd.fuel) * 40.0, 0.0, 2.0)

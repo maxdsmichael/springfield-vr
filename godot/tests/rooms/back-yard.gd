@@ -21,6 +21,7 @@ func run(t: Node) -> void:
 	await _patio_door_and_kitchen_window_sky(t)
 	await _west_path_and_treehouse_climb(t)
 	await _barbecue_retention_fireball_and_water_douse(t)
+	await _barbecue_stream_and_trail(t)
 	await _hammock_cellar_and_yard_props(t)
 	t.app._spawn()
 	await t._frames(8)
@@ -382,6 +383,125 @@ func _barbecue_retention_fireball_and_water_douse(t: Node) -> void:
 
 	t.app.house.tidy()
 	await t._frames(5)
+
+
+# The playtest: the stream "seems to hit a hitbox above and in front" of the grill. It stopped wherever it
+# first came into the fire's bed (Fire.BED), up to 26 cm above the coals, and went through the kettle
+# itself (a loose thing). Aimed at the coals from the front (west, where the player comes from) and from
+# above, it lands on them where you see them. Then a trail poured round the rim and down the inside of the
+# bowl to coals with a little fluid on them, lit a metre along, burns to them and lights them; poured the
+# same way with the coals dry, it burns down beside them and they stay unlit. (A trail on the patio can't
+# climb the grill's legs to its coals, as in life.)
+func _barbecue_stream_and_trail(t: Node) -> void:
+	var LF: GDScript = load("res://tests/rooms/lighter-fluid.gd")
+	var bbq: Node = null
+	var lf: Node = null
+	var lighter: Node = null
+	for b: Node in t.app.house.behaviours:
+		if b.get_meta("room").name != ROOM:
+			continue
+		var sp: String = b.get_script().resource_path
+		if sp.ends_with("/barbecue.gd"):
+			bbq = b
+		elif sp.ends_with("/lighter_fluid.gd"):
+			lf = b
+		elif sp.ends_with("/grill_lighter.gd"):
+			lighter = b
+	if bbq == null or lf == null or lighter == null:
+		return
+	t.app.player.spawn(at(5.2, 2.4, 0.02), 0.0)
+	await t._frames(4)
+	var f_at: Vector3 = lf.carried.body.global_transform * lf.carried.box.get_center()
+	await t._go(t.left, f_at, 6)
+	await t._grip(t.left, true)
+	t.check("a hand takes the lighter fluid by the barbecue", lf.carried.holder == t.left)
+	if lf.carried.holder != t.left:
+		return
+	var c: Vector3 = bbq.coals_world()
+	var trail := FluidTrail.for_house(t.app.house, t.app)
+	var coals_root: Node3D = bbq.prop.get_node("CharcoalBed")
+	var seen := [bbq.prop, coals_root.get_node("AshBed"), coals_root.get_node("CharcoalGrate"), coals_root.get_node("PillowedBriquettes")]
+	for aim in [["from the front", c + Vector3(-0.65, 0.45, 0.0), c + Vector3(0.0, 0.12, 0.0)],
+			["from above", c + Vector3(-0.05, 0.6, 0.1), c + Vector3(0.0, 0.03, 0.0)]]:
+		LF.hold(t.left, lf, aim[1], aim[2])
+		await t._frames(10)
+		t.triggering[t.left] = true
+		await t._frames(6)
+		var tip: Vector3 = LF.stream_tip(lf)
+		var want: Vector3 = LF.seen_landing(lf, seen)
+		t.triggering[t.left] = false
+		await t._frames(3)
+		t.check("aimed at the grill's coals %s, the stream lands on them where you see them (%.1f cm off, at %s from the coals)" % [aim[0], tip.distance_to(want) * 100.0, want - c],
+				want != Vector3.INF and Fire.in_bed(c, want) and tip.distance_to(want) < 0.03)
+	# Up at the underside of the bowl, from low down beside the grill: it lands on the bowl, and drips off
+	# onto the patio under it rather than going nowhere.
+	trail.tidy()
+	LF.hold(t.left, lf, c + Vector3(-0.55, -0.32, 0.0), c + Vector3(-0.12, -0.08, 0.0))
+	await t._frames(10)
+	t.triggering[t.left] = true
+	await t._frames(6)
+	var on_bowl: Vector3 = LF.stream_tip(lf)
+	t.triggering[t.left] = false
+	await t._frames(3)
+	var ground: float = t.app.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(on_bowl, on_bowl + Vector3.DOWN * 2.0, Layers.WORLD)).get("position", Vector3.INF).y
+	var dripped := trail.nodes.filter(func(nd: Dictionary) -> bool: return absf((nd.pos as Vector3).y - ground) < 0.02 and Vector2((nd.pos as Vector3).x - on_bowl.x, (nd.pos as Vector3).z - on_bowl.z).length() < 0.05)
+	var off_middle := Vector2(on_bowl.x - c.x, on_bowl.z - c.z).length()
+	t.check("sprayed up at the underside of the bowl (it lands %.0f cm above the patio, %.0f cm from the bowl's middle), it drips off onto the patio under it (%d of %d places there)" % [(on_bowl.y - ground) * 100.0, off_middle * 100.0, dripped.size(), trail.nodes.size()],
+			on_bowl.y - ground > 0.38 and off_middle < 0.25 and dripped.size() > 0 and dripped.size() == trail.nodes.size())
+	bbq.tidy()
+	trail.tidy()
+	lf.fluid_left = lf.CAPACITY
+
+	for soaked in [true, false]:
+		# From the coals' edge (or the bowl's side just above them) up the inside of the bowl to its west rim,
+		# then round the rim through north for a metre, the bottle held 30 cm up and 10 cm in from where it lands.
+		var rim := func(a: float) -> Vector3: return c + Vector3(cos(a) * 0.36, 0.25, sin(a) * 0.36)
+		var path := func(k: float) -> Vector3:
+			if k < 0.3:
+				return (c + (Vector3(-0.15, 0.03, 0.0) if soaked else Vector3(-0.27, 0.06, 0.0))).lerp(rim.call(PI), k / 0.3)
+			return rim.call(lerpf(PI, PI + 1.0 / 0.36, (k - 0.3) / 0.7))
+		var over := func(p: Vector3) -> Vector3: return p + (Vector3(c.x, p.y, c.z) - p).normalized() * 0.1 + Vector3(0, 0.3, 0)
+		LF.hold(t.left, lf, over.call(path.call(0.0)), path.call(0.0))
+		await t._frames(10)
+		t.triggering[t.left] = true
+		if soaked:
+			await t._frames(8)   # about 3 ml on the coals
+		for k in 70:
+			var p: Vector3 = path.call(k / 69.0)
+			LF.hold(t.left, lf, over.call(p), p)
+			await t._frames(1)
+		t.triggering[t.left] = false
+		await t._frames(3)
+		var far := {}
+		for nd in trail.nodes:
+			if far.is_empty() or (nd.pos as Vector3).distance_to(path.call(0.0)) > (far.pos as Vector3).distance_to(path.call(0.0)):
+				far = nd
+		var wet: float = bbq.fluid_litres
+		t.check("%s, a trail lies round the rim and down into the bowl (%d places), its flame reaching them (%s)" % ["a little fluid on the coals (%.1f ml)" % (wet * 1000.0) if soaked else "the coals dry",
+				trail.nodes.size(), LF.reaches(trail, c)],
+				not far.is_empty() and LF.reaches(trail, c) and ((wet > 0.0 and wet < 0.01) if soaked else wet == 0.0) and not bbq.lit)
+		if far.is_empty():
+			continue
+		var home: Vector3 = lighter.prop.global_position
+		lighter.set_lit(true)
+		lighter.prop.global_position += (far.pos as Vector3) + Vector3(0, 0.03, 0) - lighter.flame_points()[0]
+		await t._frames(10)
+		lighter.set_lit(false)
+		lighter.prop.global_position = home
+		await t._frames(100)
+		var burnt := trail.nodes.filter(func(nd: Dictionary) -> bool: return nd.burning).size()
+		if soaked:
+			t.check("lit a metre along the rim, the trail burns down to the coals and lights them (%d of %d places burning, grill %s)" % [burnt, trail.nodes.size(), "lit" if bbq.lit else "out"], bbq.lit)
+		else:
+			t.check("lit a metre along the rim, the trail burns down beside the dry coals and they stay unlit (%d of %d places burning, grill %s)" % [burnt, trail.nodes.size(), "lit" if bbq.lit else "out"],
+					not bbq.lit and burnt == trail.nodes.size())
+		bbq.tidy()
+		trail.tidy()
+		lf.fluid_left = lf.CAPACITY
+		await t._frames(3)
+	await t._grip(t.left, false)
+	t.app.house.tidy()
+	await t._frames(4)
 
 
 func _hammock_cellar_and_yard_props(t: Node) -> void:

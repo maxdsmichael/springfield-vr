@@ -27,6 +27,7 @@ const STREAM_SIDES := 8
 const MAX_DROPS := 40           # drops in flight at once: one every 0.034 s, gone when they land
 const HOLD_LEAN := 30.0         # degrees the held bottle leans forward of the fist's tunnel: more and the fingers can't wrap it (hold_in)
 const HOLD_AT := 0.6            # how far up the bottle the fist is: the cap and nozzle stand out past the thumb
+const STREAM_MASK := Layers.WORLD | Layers.HAND_WORLD | Layers.DOORS | Layers.HINGED   # what the stream lands on, besides a fire's fluid_hit
 
 const FLUID_STREAM_SHADER := """
 shader_type spatial;
@@ -367,16 +368,9 @@ func flow_rate(squeeze: float) -> float:
 
 
 func _nearest_fire_target(at: Vector3, radius := 0.52) -> Node:
-	if app == null or not ("house" in app) or app.house == null:
-		return null
-	# The few that take lighter fluid, picked from all the house's behaviours once: this is asked at every
-	# step of the stream, each tick the bottle pours.
-	if _fire_targets_of != app.house.behaviours.size():
-		_fire_targets_of = app.house.behaviours.size()
-		_fire_targets = app.house.behaviours.filter(func(b: Node) -> bool: return b.has_method("add_lighter_fluid"))
 	var best: Node = null
 	var best_d := radius
-	for b: Node in _fire_targets:
+	for b: Node in _fires():
 		var pt: Vector3 = b.coals_world() if b.has_method("coals_world") else (b as Node3D).global_position
 		var d := Vector2(at.x - pt.x, at.z - pt.z).length()
 		var dy := absf(at.y - pt.y)
@@ -384,6 +378,17 @@ func _nearest_fire_target(at: Vector3, radius := 0.52) -> Node:
 			best_d = d
 			best = b
 	return best
+
+
+# The few behaviours that take lighter fluid, picked from all the house's behaviours once: they are asked
+# for each tick the bottle pours.
+func _fires() -> Array:
+	if app == null or not ("house" in app) or app.house == null:
+		return []
+	if _fire_targets_of != app.house.behaviours.size():
+		_fire_targets_of = app.house.behaviours.size()
+		_fire_targets = app.house.behaviours.filter(func(b: Node) -> bool: return b.has_method("add_lighter_fluid"))
+	return _fire_targets
 
 
 func _physics_process(dt: float) -> void:
@@ -504,26 +509,35 @@ func _update_continuous_stream(squeeze: float, sputter: float, dt: float, litres
 	var excl: Array[RID] = []
 	if carried != null and carried.body != null:
 		excl.append(carried.body.get_rid())
+	# A grill's body for the physics is a coarse drum much wider than its bowl, and loose things are not in
+	# the mask: the stream asks it where it meets what you see of it instead (fluid_hit).
+	var seen_fire: Node = null
+	for f: Node in _fires():
+		if f.has_method("fluid_hit") and f.coals_world().distance_to(start) < 2.0:   # the stream reaches about 1.6 m
+			seen_fire = f
 
 	for k in range(1, STREAM_STEPS + 1):
 		var t := float(k) * step_t
 		var nxt := start + v0 * t + Vector3(0.0, -4.9 * t * t, 0.0)
+		var hit := {}
 		if space != null:
-			var q := PhysicsRayQueryParameters3D.create(prev, nxt, Layers.WORLD | Layers.HAND_WORLD | Layers.DOORS | Layers.HINGED)
+			var q := PhysicsRayQueryParameters3D.create(prev, nxt, STREAM_MASK)
 			q.exclude = excl
-			var hit := space.intersect_ray(q)
-			if not hit.is_empty():
-				var hp: Vector3 = hit.position
-				pts.append(hp)
-				hit_point = hp
-				hit_normal = hit.normal
-				into_fire = _fire_bed_at(hp)   # on its logs: since they were made solid, the stream stops on them
-				break
-		pts.append(nxt)
-		into_fire = _fire_bed_at(nxt)
-		if into_fire != null:   # in among its coals, between the shapes a ray stops on
-			hit_point = nxt
+			hit = space.intersect_ray(q)
+		if seen_fire != null:
+			var on_it: Dictionary = seen_fire.fluid_hit(prev, nxt)
+			if not on_it.is_empty() and (hit.is_empty() or prev.distance_squared_to(on_it.position) < prev.distance_squared_to(hit.position)):
+				hit = on_it
+		if not hit.is_empty():
+			# It stops on what it meets, and only there: the logs and the coals are solid where you see them.
+			# (It used to stop wherever it first came into a fire's bed, Fire.BED, up to 26 cm above the logs.)
+			var hp: Vector3 = hit.position
+			pts.append(hp)
+			hit_point = hp
+			hit_normal = hit.normal
+			into_fire = _fire_bed_at(hp)
 			break
+		pts.append(nxt)
 		prev = nxt
 
 	if pts.size() < 2:
@@ -558,12 +572,21 @@ func _update_continuous_stream(squeeze: float, sputter: float, dt: float, litres
 			Fire.spawn_puff(self, pts[randi_range(lit_from, pts.size() - 1)], Color(1.0, 0.56, 0.12), 0.03, 0.55, 0.3, false)
 
 	if hit_point != Vector3.INF:
+		var lies := hit_point   # where what it pours ends up lying
+		var lies_n := hit_normal
+		if into_fire == null and hit_normal.y <= -0.3 and space != null:   # the underside of something (the grill's bowl): it drips off onto what is below
+			var q := PhysicsRayQueryParameters3D.create(hit_point + Vector3.DOWN * 0.01, hit_point + Vector3.DOWN * 2.0, STREAM_MASK)
+			q.exclude = excl
+			var drip := space.intersect_ray(q)
+			if not drip.is_empty():
+				lies = drip.position
+				lies_n = drip.normal
 		if into_fire != null:
 			_feed(into_fire, litres, stream_alight)
-		elif hit_normal.y > -0.3 and not Fire.on_water(tree, hit_point):   # floors, walls, logs; not the underside of things
+		elif lies_n.y > -0.3 and not Fire.on_water(tree, lies):   # floors, walls, logs
 			var trail := FluidTrail.for_house(app.house if app and "house" in app else null, app)
 			if trail != null:
-				trail.deposit(hit_point, hit_normal, litres, stream_alight)
+				trail.deposit(lies, lies_n, litres, stream_alight)
 		_splash_cd -= dt
 		if _splash_cd <= 0.0:
 			_splash_cd = 0.065
