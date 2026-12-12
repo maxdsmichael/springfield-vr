@@ -64,12 +64,12 @@
      ]}
   ],
   "boxes": [
-    {"name": "block red", "colour": "block red", "tag": "grabbable", "box": [[0.92, 1.87, 0.0], [0.98, 1.93, 0.06]]},
-    {"name": "block yellow", "colour": "block yellow", "tag": "grabbable", "box": [[0.921, 1.871, 0.06], [0.981, 1.931, 0.12]]},
-    {"name": "block blue", "colour": "block blue", "tag": "grabbable", "box": [[0.918, 1.874, 0.12], [0.978, 1.934, 0.18]]},
-    {"name": "block green", "colour": "block green", "tag": "grabbable", "box": [[1.1, 1.78, 0.0], [1.16, 1.84, 0.06]]},
-    {"name": "block orange", "colour": "block orange", "tag": "grabbable", "box": [[0.78, 2.04, 0.0], [0.84, 2.1, 0.06]]},
-    {"name": "block purple", "colour": "block purple", "tag": "grabbable", "box": [[1.06, 2.06, 0.0], [1.12, 2.12, 0.06]]}
+    {"name": "block red", "colour": "block red", "tag": "grabbable", "swattable": true, "box": [[0.92, 1.87, 0.0], [0.98, 1.93, 0.06]]},
+    {"name": "block yellow", "colour": "block yellow", "tag": "grabbable", "swattable": true, "box": [[0.921, 1.871, 0.06], [0.981, 1.931, 0.12]]},
+    {"name": "block blue", "colour": "block blue", "tag": "grabbable", "swattable": true, "box": [[0.918, 1.874, 0.12], [0.978, 1.934, 0.18]]},
+    {"name": "block green", "colour": "block green", "tag": "grabbable", "swattable": true, "box": [[1.1, 1.78, 0.0], [1.16, 1.84, 0.06]]},
+    {"name": "block orange", "colour": "block orange", "tag": "grabbable", "swattable": true, "box": [[0.78, 2.04, 0.0], [0.84, 2.1, 0.06]]},
+    {"name": "block purple", "colour": "block purple", "tag": "grabbable", "swattable": true, "box": [[1.06, 2.06, 0.0], [1.12, 2.12, 0.06]]}
   ],
   "cameras": [
     {"name": "1-south-west-corner", "eye": [0.25, 0.25, 1.6], "look": [2.05, 3.17, 1.0]},

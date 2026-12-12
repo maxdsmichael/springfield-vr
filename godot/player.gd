@@ -31,6 +31,7 @@ var grabber: HandGrabber:
 		if climber != null:
 			climber.grabber = value
 var climber: ClimbMovement
+var _swipe_start: Dictionary[XRController3D, Transform3D] = {}
 var _surface_knocks := {}   # one contact and release history per hand
 var head: XRCamera3D
 var left: XRController3D
@@ -366,6 +367,34 @@ func _feel_hinges(space: PhysicsDirectSpaceState3D, seen: Node3D) -> void:
 			hinge.feel()
 
 
+# Sweep the visible palm and fingers in tracking space. Walking and snap turns
+# should never launch a toy, nor should the hand snapping back after release.
+func _swipe_blocks(c: XRController3D, seen: Node3D, dt: float) -> void:
+	var pose := global_transform.affine_inverse() * seen.global_transform
+	var last: Transform3D = _swipe_start.get(c, pose)
+	_swipe_start[c] = pose
+	var delta := pose.origin - last.origin
+	var across := Vector2(delta.x, delta.z).length()
+	if delta.length() > 0.17 or across < 0.65 * dt or delta.y > across:
+		return
+	var velocity := global_basis * delta / dt
+	for block: Carried in get_tree().get_nodes_in_group(Carried.SWATTABLE):
+		if block.holder or block.seat or block.broken or not block.near_to(seen.global_position, 0.25):
+			continue
+		var local := block.body.global_transform.affine_inverse()
+		var box := block.box.grow(0.026)
+		for offset: Vector3 in [Hands.KNUCKLES, Hands.PALM, Hands.FINGERS]:
+			var start := local * (global_transform * (last * offset))
+			if box.has_point(start):
+				continue
+			var contact: Variant = box.intersects_segment(start, local * (seen.global_transform * offset))
+			if contact != null:
+				var at := block.body.to_global((contact as Vector3).clamp(block.box.position, block.box.end))
+				block.swat(c, at, velocity)
+				Haptics.tap(c, 0.32)
+				break
+
+
 # Leaning: furniture blocks the body only while the stick is walking you. Moving your real body (leaning
 # over the TV, bending down to a shelf) goes through it. Walls always block. If you start walking while
 # leaning inside something, it stays passable until you are clear, so nothing shoves you out.
@@ -381,9 +410,15 @@ func _physics_process(dt: float) -> void:
 		var off := seen.global_position.distance_to(c.global_position)
 		if seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE and off > HAND_SNAP and not _pressed_on_door(space, seen, c, off):
 			seen.global_transform = c.global_transform
+			_swipe_start.erase(c)
 		var knocks: SurfaceKnocks = _surface_knocks[c]
 		var busy := grabber != null and (grabber.holding.has(c) or c in grabber.resting)
-		if c.get_has_tracking_data() and not busy and off < 0.18 and seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE:
+		var free := not busy and off < 0.18 and seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE
+		if free and (c.get_has_tracking_data() or c.position.length_squared() > 0.0001):
+			_swipe_blocks(c, seen, dt)
+		else:
+			_swipe_start.erase(c)
+		if free and c.get_has_tracking_data():
 			var tip := knocks.finger.position if knocks.finger else Hands.FINGERS
 			knocks.step(space, global_transform, c.transform * Hands.KNUCKLES, dt, c.transform * Hands.PALM, c.transform * tip)
 		else:

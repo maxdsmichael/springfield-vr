@@ -1930,7 +1930,7 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
             add_dots(me, b['name'], lo - foot, hi - foot, b['dots'])
         ob = link(scene, b['name'], me, foot,
                   kind='wall' if b.get('wall') else 'prop', tag=b.get('tag', 'fixed'), solid=True, closed='plan' not in b)
-        for key in ('material', 'surface', 'mass', 'climb', 'decoration'):   # a grabbable box made of something other than wood: a folded towel is cloth
+        for key in ('material', 'surface', 'mass', 'climb', 'decoration', 'swattable'):   # a grabbable box made of something other than wood: a folded towel is cloth
             if key in b:
                 ob[key] = b[key]
         note(b['name'], b['box'][0], b['box'][1], b.get('tag', 'fixed'))

@@ -165,6 +165,25 @@ func _blocks(t: Node) -> void:
 	var tower_top: float = blue.body.global_position.y + blue.box.end.y
 	var tower := blue.body.global_position
 
+	# Use the actual collision hand. First reach gently, then sweep through
+	# the middle block without gripping anything. Blue has to fall as well.
+	var middle: Carried = found[1]
+	var centre := middle.body.to_global(middle.box.get_center()) - Hands.KNUCKLES
+	var start := centre + Vector3.LEFT * 0.23
+	await t._go(t.right, start, 5)
+	await t._frames(15)
+	await t._go(t.right, centre, 60)
+	t.check("a gentle reach leaves the tower standing", middle.body.freeze and blue.body.freeze)
+	await t._go(t.right, start, 60)
+	await t._go(t.right, centre + Vector3.RIGHT * 0.22, 10)
+	await t._frames(72)
+	t.check("an empty hand knocks the middle block away and the top falls",
+			not t.app.grabber.holding.has(t.right) and middle.body.global_position.distance_to(centre + Hands.KNUCKLES) > 0.06
+			and blue.body.global_position.y < tower.y - 0.04)
+	for block: Carried in found:
+		block.tidy()
+	await t._frames(5)
+
 	# Green goes on top of blue.
 	var at := green.body.global_transform * green.box.get_center()
 	await t._go(t.right, at + Vector3(0, 0.3, 0))

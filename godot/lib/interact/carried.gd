@@ -31,6 +31,7 @@ extends Holdable
 signal put_back              # let go at its place, it went back into it
 signal broke                 # it shattered
 
+const SWATTABLE := &"swattable_blocks"
 const PLACE_NEAR := 0.07     # metres: a loose part let go this near its place goes back into it
 const TOP_SPEED := 12.0      # metres a second: the fastest it chases the hand
 const TOP_SPIN := 30.0       # radians a second
@@ -118,6 +119,8 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 	carried.looks = mesh
 	carried.has_place = info.get("kind", "prop") == "part" or info.get("has_place", false)
 	b.add_child(carried)
+	if info.get("swattable", false):
+		carried.add_to_group(SWATTABLE)
 	if info.get("solid", true) and size.size.y > BIG:   # a chair still stops the body while it walks, like other furniture
 		b.collision_layer |= Layers.FURNITURE
 	return carried
@@ -282,6 +285,31 @@ func pushed_toward(point: Vector3) -> float:
 	if way.length() < 0.001:   # the point is in its box: from its middle
 		way = point - body.global_transform * box.get_center()
 	return (_wanted - body.global_position).dot(way.normalized())
+
+
+# A moving empty hand can strike a building block. Wake any frozen blocks
+# resting on it too, or removing the bottom of a tower leaves the top in midair.
+func swat(hand: XRController3D, at: Vector3, velocity: Vector3) -> void:
+	var stack: Array[Carried] = [self]
+	var blocks := get_tree().get_nodes_in_group(SWATTABLE)
+	var index := 0
+	while index < stack.size():
+		var base := stack[index]
+		index += 1
+		var bounds := base.body.global_transform * base.box
+		for other: Carried in blocks:
+			if other in stack or other.holder or other.seat or not other.body.freeze:
+				continue
+			var above := other.body.global_transform * other.box
+			if absf(above.position.y - bounds.end.y) < 0.004 and bounds.grow(0.002).intersects(above):
+				stack.append(other)
+	for block in stack:
+		block.body.freeze = false
+		block.body.sleeping = false
+		astir[block] = true
+	hit.emit(hand, at, velocity.length())
+	var impulse := velocity.limit_length(3.8) * (body.mass * 0.68)
+	body.apply_impulse(impulse, at - body.global_position)
 
 
 # Whether any of it could be within `near` metres of a point: a quick test, to a ball round its box.

@@ -44,6 +44,7 @@ How this works is in [interactions.md](interactions.md).
 - I4. **XR Tools' pickable is not used for holding.** It freezes a thing while it is held, which breaks R5. R2 still stands for walking, turning, hands and the menu.
 - I6. **Hands pass through loose things and take them; they don't shove them.** Small things stay easy to pick up. Doors do feel hands.
 - I7. **Hands don't bump into doors; a door turns out of a hand's way.** The hand you see and a door, a lid or a cupboard door never touch as physics bodies. A latched one is a wall to hands; an open one turns itself just far enough to keep an open hand out, no faster than the hand. Why: as two bodies, a hand that jumped into a light door (letting go, catching up with your real hand) flung it open and slammed it back into the hand. (2026-12-07. This narrows I3 and I6; it does not replace them. Pictures on their nails are still bumped the old way.)
+- I8. **An empty hand can knock building blocks over.** This narrows I6 for toy blocks marked `swattable`. Slow reaches still pass through so a hand can pick up a single block. (2026-12-12)
 - I5. **The names holdables send (`taken`, `released`, `hit` and each kind's own) are a promise.** Renaming or removing one is a decision, with a new line here.
 
 ## Media and rights

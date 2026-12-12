@@ -272,7 +272,7 @@ Anything that strikes something calls `Holdable.strike(body, by, at, speed)` wit
 
 So a TV that changes channel when shot is one small function in `tv.gd`, with no knowledge of guns.
 
-Hands don't shove loose things about: they pass through them and take them. That keeps small things easy to pick up. Doors do feel hands: they turn out of their way (above).
+Hands pass through loose things so small things stay easy to pick up. Building blocks marked `swattable` are an exception. Sweep an empty hand sideways into a block to knock it loose. Approach slowly to take it. Doors do feel hands: they turn out of their way (above).
 
 ## What a behaviour still does
 
@@ -417,7 +417,7 @@ Check these in the headset after changing anything about grabbing. They describe
 **Maggie's room**
 - Take the mobile over the crib by anything hanging from it and turn it, or slap it round: a lullaby plays on a music box, as fast as it turns, and slows and stops with it.
 - Tap a xylophone bar with a fingertip, or strike it with the little mallet: it rings, the long bar lowest.
-- Set a block on top of the little tower: it stays. Swing another through the tower: it falls.
+- Set a block on top of the little tower: it stays. Sweep an empty hand or another block through the tower and it falls.
 - Take the pacifier: it squeaks. Drop it: it squeaks as it lands.
 
 **Front hall**
