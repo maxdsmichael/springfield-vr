@@ -253,6 +253,41 @@ func _lamp(t: Node) -> void:
 	await t._press(chain)
 	t.check("pulling it again puts it out", not lamp.on)
 
+	# Playtest: "I can kind of grab onto it, but I can't move it anywhere." It is the TV room's lamp, and
+	# moves as that one does: carried within its cord's reach the plug stays in; further, it comes out.
+	var stand: Carried = lamp._carried
+	var cord: PowerCord = lamp._power_cord
+	t.check("the standing lamp is a loose metal thing a hand can carry, its cord plugged in",
+			stand != null and stand.kind == Matter.of({"material": "metal"}) and cord != null and cord.plugged)
+	if stand == null or cord == null:
+		return
+	await t._frames(5)
+	t.check("standing still, its cord does no work each frame", not lamp.is_physics_processing())
+	var home := stand.body.global_position
+	var pole := home + Vector3.UP * 0.8   # the body stands on the middle of the lamp's foot
+	await t._go(t.right, pole + Vector3(0.25, 0, 0.1))
+	await t._go(t.right, pole)
+	await t._grip(t.right, true)
+	t.check("a hand takes it by its pole", stand.holder == t.right)
+	await t._go(t.right, pole + Vector3(0.35, 0, 0.35), 40)   # out of its corner, into the room
+	await t._frames(20)
+	var moved := stand.body.global_position.distance_to(home)
+	t.check("it comes with the hand (%.2f m), the plug still in" % moved, moved > 0.25 and cord.plugged)
+	lamp.switch()
+	t.check("and lights there", lamp.on)
+	await t._go(t.right, pole + Vector3(2.6, 0, 1.6), 120)
+	await t._frames(10)
+	t.check("carried further than its cord reaches, the plug comes out and it goes out (%.2f m)" % stand.body.global_position.distance_to(home),
+			not cord.plugged and not lamp.on)
+	await t._grip(t.right, false)
+	await t._go(t.right, pole + Vector3(2.6, 0.6, 1.6))
+	stand.tidy()
+	lamp.tidy()
+	await t._frames(30)
+	t.check("tidied, it stands in its corner (%.3f m off), plugged in (%s) and off" % [stand.body.global_position.distance_to(home), cord.plugged],
+			stand.body.global_position.distance_to(home) < 0.01 and cord.plugged and not lamp.on)
+	t.check("and at rest again, its cord does no work each frame", not lamp.is_physics_processing())
+
 
 func _poker_and_photos(t: Node) -> void:
 	# The poker lifts out of its stand and is carried.

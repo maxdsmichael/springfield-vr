@@ -90,10 +90,10 @@
      "source": {"game": [[[-15.5, -6.5, -0.05], [-13.7, -5.2, 1.4]]]},
      "fit": {"x": 0.92, "z": 0.95}, "rot": 315, "at": {"x": 1.4, "y": 3.85}},
 
-    {"name": "standing lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp",
+    {"name": "standing lamp", "surface": "metal", "tag": "grabbable", "material": "metal", "mass": 3.2, "behaviour": "lamp",
      "source": {"game": [[[-10.45, -3.25, 0.9], [-8.98, -2.2, 2.85]]]},
      "fit": {"z": 1.6}, "rot": 180, "at": {"x": 0.495, "y": 4.597},
-     "note": "The same lamp as the TV room's, turned so its shade arches out toward the armchair. A pull chain hangs under the shade.",
+     "note": "The same lamp as the TV room's, turned so its shade arches out toward the armchair. A pull chain hangs under the shade. It is carried as that one is, as far as its cord reaches before the plug comes out.",
      "split": [{"name": "lamp shade", "surface": "cloth", "pieces": true, "box": [[0.45, 4.23, 1.03], [0.93, 4.72, 1.36]]}],
      "add": [
        {"name": "lamp bulb", "surface": "glass", "shape": "ball", "box": [[0.655, 4.44, 1.12], [0.725, 4.51, 1.19]], "colour": "#F4F1E6"},

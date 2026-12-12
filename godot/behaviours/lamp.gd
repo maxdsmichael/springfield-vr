@@ -68,24 +68,40 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	if glows.is_empty() and prop is MeshInstance3D:
 		glows.append(prop as MeshInstance3D)
 
-	var bulb_center_world := Vector3.INF
+	var bulb_on: MeshInstance3D = null   # the bulb's mesh, and where in it the bulb is
+	var bulb_box := AABB()
+	var bulb_surface := -1
 	for mi in glows:
 		if "bulb" in String(mi.name).to_lower() and mi.mesh != null:
-			bulb_center_world = mi.global_transform * mi.mesh.get_aabb().get_center()
+			bulb_on = mi
+			bulb_box = mi.mesh.get_aabb()
 			break
+	# The build joins a plain added part into a carried lamp's own mesh, so it is carried as one thing: a
+	# bulb there is one surface of the lamp, its paint still named for the bulb (part lamp bulb). It glows alone.
+	if bulb_on == null and prop is MeshInstance3D and (prop as MeshInstance3D).mesh != null and not glows.has(prop):
+		var whole := (prop as MeshInstance3D).mesh
+		for s in whole.get_surface_count():
+			var paint := whole.surface_get_material(s)
+			if paint != null and "bulb" in paint.resource_name:
+				bulb_on = prop as MeshInstance3D
+				bulb_surface = s
+				var corners: PackedVector3Array = whole.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+				bulb_box = AABB(corners[0], Vector3.ZERO)
+				for corner in corners:
+					bulb_box = bulb_box.expand(corner)
+				glows.append(bulb_on)
+				break
+	var bulb_center_world := bulb_on.global_transform * bulb_box.get_center() if bulb_on != null else Vector3.INF
 
 	for mi in glows:
-		var built := _build_surface_glows(mi, bulb_center_world)
+		var built := _build_surface_glows(mi, bulb_center_world, bulb_surface if mi == bulb_on else -1)
 		_off_mats.append(built[0])
 		_glow_mats.append(built[1])
 
-	if not glows.is_empty():
-		var halo_target := glows[0]
-		for mi in glows:
-			if "bulb" in String(mi.name).to_lower():
-				halo_target = mi
-				break
-		_add_halo(halo_target)
+	if bulb_on != null:
+		_add_halo(bulb_on, bulb_box)
+	elif not glows.is_empty() and glows[0].mesh != null:
+		_add_halo(glows[0], glows[0].mesh.get_aabb())
 
 	for button: PushButton in prop.find_children("*", "PushButton", true, false):
 		switches.append(button)
@@ -147,6 +163,11 @@ func setup(the_prop: Node3D, main: Node) -> void:
 			if where == room and lights_on != on:
 				_show(lights_on, false))
 
+	if _carried != null:   # a lamp that is carried: its cord and arms follow it only while it or its plug moves
+		for thing: Carried in [_carried] + ([_power_cord.plug] if _power_cord != null else []):
+			thing.taken.connect(_stir.unbind(1))
+			thing.hit.connect(_stir.unbind(3))
+			thing.body.sleeping_state_changed.connect(_stir)
 	set_physics_process(_power_cord != null or not _arms.is_empty())
 	if _carried == null:   # it stays in its room, and its cord's plug can't go far from it
 		app.house.finished_loading.connect(_rest_with_room, CONNECT_ONE_SHOT)
@@ -162,7 +183,8 @@ func _rest_with_room() -> void:
 		workers.append(self)
 
 
-func _build_surface_glows(mi: MeshInstance3D, bulb_center_world: Vector3) -> Array:
+# `only`: the one surface that glows (a bulb joined into the lamp's mesh), or -1 for any that should.
+func _build_surface_glows(mi: MeshInstance3D, bulb_center_world: Vector3, only := -1) -> Array:
 	var count := mi.mesh.get_surface_count() if mi.mesh != null else 0
 	var offs: Array = []
 	var mats: Array = []
@@ -182,7 +204,7 @@ func _build_surface_glows(mi: MeshInstance3D, bulb_center_world: Vector3) -> Arr
 		max_lum = maxf(max_lum, lum)
 
 	var mi_low := String(mi.name).to_lower()
-	var is_bulb := "bulb" in mi_low or "dome" in mi_low
+	var is_bulb := "bulb" in mi_low or "dome" in mi_low or only >= 0
 	var bulb_loc := mi.mesh.get_aabb().get_center()
 	if bulb_center_world != Vector3.INF:
 		bulb_loc = mi.to_local(bulb_center_world)
@@ -191,6 +213,9 @@ func _build_surface_glows(mi: MeshInstance3D, bulb_center_world: Vector3) -> Arr
 	for s in count:
 		var own := base_mats[s] as BaseMaterial3D
 		offs.append(mi.material_override if count == 1 else (mi.get_surface_override_material(s) if s < mi.get_surface_override_material_count() else null))
+		if only >= 0 and s != only:
+			mats.append(null)
+			continue
 		# Keep dark outer metal / charcoal trim surfaces unlit on multi-surface shades & domes:
 		if count > 1 and not is_bulb and max_lum > 0.45 and lums[s] < 0.24:
 			mats.append(null)
@@ -227,19 +252,18 @@ static func through(cloth: Color) -> Color:
 	return (hue * LAMPLIGHT).lerp(LAMPLIGHT, BULB_SHOWS)
 
 
-func _add_halo(target: MeshInstance3D) -> void:
-	if target.mesh == null:
-		return
+# `box`: where the bulb is in `target`'s frame.
+func _add_halo(target: MeshInstance3D, box: AABB) -> void:
 	var halo := MeshInstance3D.new()
 	halo.name = "LampHalo"
 	halo.set_meta("no_ink", true)
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var qm := QuadMesh.new()
-	var sz := maxf(target.mesh.get_aabb().size.length() * 1.15, 0.28)
+	var sz := maxf(box.size.length() * 1.15, 0.28)
 	qm.size = Vector2(sz, sz)
 	halo.mesh = qm
 	halo.material_override = halo_paint()
-	halo.position = target.mesh.get_aabb().get_center()
+	halo.position = box.get_center()
 	halo.visible = false
 	target.add_child(halo)
 	_halos.append(halo)
@@ -294,6 +318,9 @@ func _physics_process(dt: float) -> void:
 		plugged = _power_cord.plugged
 	for arm in _arms:
 		arm.sync_mount()
+	if _carried != null and _carried.lies_still() and (_power_cord == null or _power_cord.plug.lies_still()):
+		set_physics_process(false)   # at rest: nothing to follow until a hand, a knock or a push wakes it (_stir)
+		return
 	if _carried != null and _carried.holder != null and _tip_host != null and _sweep_query != null:
 		var tip_now := _tip_host.to_global(_tip_local)
 		if dt > 0.0001:
@@ -342,10 +369,18 @@ func _near(part: Node3D, at: Vector3) -> bool:
 	return false
 
 
+# Something took, struck or woke a carried lamp or its plug: its cord and arms follow it again.
+func _stir() -> void:
+	set_physics_process(true)
+
+
 # "Tidy the room": back as it started, and the chain or button out.
 func tidy() -> void:
 	for button in switches:
 		button.stays = false
+	if _carried != null:   # its body was put back where it started: its arms and cord go with it
+		_carried.looks.global_transform = _carried.body.global_transform   # now, not when the body's follower catches up: the cord measures from it
+		_stir()
 	if _power_cord != null:
 		_power_cord.tidy()
 		plugged = _power_cord.plugged
