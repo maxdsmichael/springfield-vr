@@ -24,7 +24,8 @@ const PULL_IN_TIME := 0.40                        # seconds: horizontal roller f
 const DROP_DOWN_TIME := 0.18                      # seconds: vertical carriage drop onto spindle
 const EJECT_LIFT_TIME := 0.16                     # seconds: carriage lift off spindle
 const EJECT_OUT_TIME := 0.34                      # seconds: motorized spit halfway out of flap
-const SCRUB_TAP_SEC := 15.0                       # seconds jumped on a quick REW / FF tap
+const DRY_EJECT_TIME := 0.30                     # seconds the flap kicks open when EJECT is pressed with no tape in
+const SCRUB_TAP_SEC := 15.0                      # seconds jumped on a quick REW / FF tap
 const SHUTTLE_RATE := 14.0                        # seconds per second while holding REW / FF
 
 const SHELL_COLOURS := [
@@ -56,6 +57,7 @@ var _anim_from := Transform3D.IDENTITY
 var _deck_root: Node3D
 var _flap_pivot: Node3D
 var _flap_angle := 0.0
+var _dry_eject_t := 0.0             # seconds left of an empty EJECT's flap kick
 var _tower_root: Node3D
 
 var btn_rew: PushButton
@@ -541,7 +543,12 @@ func eject() -> void:
 		Sounds.play(sfx_mid, slot_mouth_world(), -2.5, 0.92)
 		return
 	if state != "loaded" or loaded_tape.is_empty():
-		Sounds.play("knob_click", slot_mouth_world(), -5.0, 0.9)
+		# Nothing in to spit out: the carriage still cycles, so it clunks and the flap kicks open and falls
+		# shut. A quiet click alone read as a broken key. Mid-eject or perched the flap is already open: only the clunk.
+		if state == "empty":
+			_dry_eject_t = DRY_EJECT_TIME
+		var clunk := "vcr_latch" if Sounds.stream("vcr_latch") != null else "knob_chunk"
+		Sounds.play(clunk, slot_mouth_world(), -4.0, 1.12)
 		return
 	_stop_shuttle()
 	_anim_tape = loaded_tape
@@ -723,6 +730,9 @@ func _process(dt: float) -> void:
 		wanted_flap = deg_to_rad(-76.0)
 	elif state in ["loading_drop", "ejecting_lift"]:
 		wanted_flap = deg_to_rad(-42.0)
+	elif _dry_eject_t > 0.0:   # EJECT pressed with nothing in (eject())
+		_dry_eject_t -= dt
+		wanted_flap = deg_to_rad(-34.0)
 	if _flap_angle != wanted_flap:   # moved only while it swings: at rest it is left alone
 		_flap_angle = lerpf(_flap_angle, wanted_flap, clampf(16.0 * dt, 0.0, 1.0))
 		if absf(_flap_angle - wanted_flap) < 0.0005:   # a thirtieth of a degree: there
@@ -821,6 +831,7 @@ func tidy() -> void:
 	_ejected_must_clear = {}
 	_anim_tape = {}
 	state = "empty"
+	_dry_eject_t = 0.0
 	_flap_angle = 0.0
 	if _flap_pivot != null:
 		_flap_pivot.rotation.x = 0.0
