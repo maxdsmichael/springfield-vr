@@ -1,11 +1,15 @@
-# Behaviour "phone": TV-room desk phone & kitchen wall phone, playing curated show clips from
-# clips/<room>/phone/*.ogg cut via `python tools/media.py clips`.
+# Behaviour "phone": the TV room's desk phone, the kitchen's wall phone and the bedside phone in the
+# parents' bedroom, playing curated show clips from clips/<room>/phone/*.ogg cut via
+# `python tools/media.py clips`. With no clips there, picking up and dialling play the dial tone.
 # Supports dynamic keypad orientation with a pixel-crisp QuadMesh overlay + aligned TouchPoints,
 # dynamic handset coiled cord attachment, and >10 clip banks paged via '*' and '#'.
 extends Node3D
 
 const KEYS := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "star", "0", "hash"]   # as laid out, row by row
-# Exact TV-room desk phone keypad corners (side table with lamp and phone), in prop's local space:
+# The TV room's phone is part of the game's side table, whose keypad is too rough a shape to measure,
+# so its corners were measured by hand, in the prop's own frame. They belong to that one prop: matched
+# by its whole name, as "side table" alone is also in "bedside table".
+const TV_PROP := "side table with lamp and phone"
 const TV_TOP_LEFT := Vector3(-0.1159, 0.5703, 0.0365)
 const TV_TOP_RIGHT := Vector3(-0.1159, 0.5703, 0.1223)
 const TV_BOTTOM_LEFT := Vector3(-0.1995, 0.5087, 0.0365)
@@ -119,52 +123,103 @@ func setup(prop: Node3D, main: Node) -> void:
 		_pick_up()
 
 
+# The keypad's face, in the prop's frame: its corners and the way it faces. The face is the keypad's
+# biggest flat side that looks away from the middle of the phone, so a keypad standing upright on a
+# wall phone and one sloping up the front of a desk phone are both found, keys laid on the slope. Its
+# top is the edge nearest the ceiling, or for a keypad lying flat, the edge furthest from you.
 func _keypad_geometry(prop: Node3D, keypad: MeshInstance3D) -> Dictionary:
-	if "side table" in String(prop.name).to_lower():
+	if String(prop.name) == TV_PROP:
 		return {
 			"top_left": TV_TOP_LEFT,
 			"top_right": TV_TOP_RIGHT,
 			"bottom_left": TV_BOTTOM_LEFT,
 			"facing": TV_FACING,
 		}
-	var kbox := keypad.mesh.get_aabb()
 	var to_prop := prop.global_transform.affine_inverse() * keypad.global_transform
-	var thin := kbox.size.min_axis_index()
-	var axes: Array[int] = [0, 1, 2]
-	axes.erase(thin)
-	# Identify vertical vs horizontal axis in prop space:
-	var vert_idx: int = axes[0] if absf((to_prop.basis[axes[0]]).normalized().y) >= absf((to_prop.basis[axes[1]]).normalized().y) else axes[1]
-	var horiz_idx: int = axes[1] if vert_idx == axes[0] else axes[0]
 	var prop_box := (prop as MeshInstance3D).mesh.get_aabb() if prop is MeshInstance3D and (prop as MeshInstance3D).mesh != null else AABB()
-	var facing_dir := (to_prop.basis[thin]).normalized()
-	var k_mid := to_prop * kbox.get_center()
-	if facing_dir.dot(k_mid - prop_box.get_center()) < 0.0:
-		facing_dir = -facing_dir
-	var up_dir := (to_prop.basis[vert_idx]).normalized()
-	if up_dir.y < 0.0:
-		up_dir = -up_dir
-	var right_dir := (-facing_dir).cross(up_dir).normalized()
-	var half_w := kbox.size[horiz_idx] * 0.48
-	var half_h := kbox.size[vert_idx] * 0.48
-	var front_off := kbox.size[thin] * 0.5
-	var center := k_mid + facing_dir * front_off
+	var k_mid := to_prop * keypad.mesh.get_aabb().get_center()
+	var out := (k_mid - prop_box.get_center()).normalized()
+	# The keypad's triangles, grouped by the line they face along: [normal, area, corners]. A triangle's
+	# own winding may face it either way (Godot's front faces wind clockwise), so each normal is turned to
+	# look away from the phone's middle, and a slab's front and back share a group.
+	var sides: Array = []
+	var tri := keypad.mesh.get_faces()
+	for i in range(0, tri.size(), 3):
+		var a := to_prop * tri[i]
+		var b := to_prop * tri[i + 1]
+		var c := to_prop * tri[i + 2]
+		var n := (b - a).cross(c - a)
+		var area := n.length() * 0.5
+		if area < 1e-8:
+			continue
+		n = n.normalized()
+		if n.dot(out) < 0.0:
+			n = -n
+		var side = null
+		for s: Array in sides:
+			if (s[0] as Vector3).dot(n) > 0.99:
+				side = s
+				break
+		if side == null:
+			side = [n, 0.0, []]
+			sides.append(side)
+		side[1] += area
+		side[2].append_array([a, b, c])
+	var face: Array = sides[0]
+	for s: Array in sides:   # the biggest sides that look out from the phone, not across it
+		if (s[0] as Vector3).dot(out) > 0.2 and (face[0].dot(out) <= 0.2 or s[1] > face[1]):
+			face = s
+	var facing: Vector3 = face[0]
+	var front := -INF   # of those, the one in front: its corners furthest out
+	for p: Vector3 in face[2]:
+		front = maxf(front, p.dot(facing))
+	var corners: Array = (face[2] as Array).filter(func(p: Vector3) -> bool: return p.dot(facing) > front - 0.001)
+	var up_dir := Vector3.UP - facing * facing.dot(Vector3.UP)   # up the face
+	if up_dir.length() < 0.3:   # lying flat: its top is the edge away from you
+		up_dir = -out - facing * facing.dot(-out)
+	up_dir = up_dir.normalized()
+	var right_dir := (-facing).cross(up_dir).normalized()
+	var mid := Vector3.ZERO
+	for p in corners:
+		mid += p / corners.size()
+	var r := Vector2(INF, -INF)
+	var u := Vector2(INF, -INF)
+	for p in corners:
+		r = Vector2(minf(r.x, (p - mid).dot(right_dir)), maxf(r.y, (p - mid).dot(right_dir)))
+		u = Vector2(minf(u.x, (p - mid).dot(up_dir)), maxf(u.y, (p - mid).dot(up_dir)))
+	var center := mid + right_dir * (r.x + r.y) * 0.5 + up_dir * (u.x + u.y) * 0.5
+	var half_w := (r.y - r.x) * 0.48
+	var half_h := (u.y - u.x) * 0.48
 	return {
 		"top_left": center - right_dir * half_w + up_dir * half_h,
 		"top_right": center + right_dir * half_w + up_dir * half_h,
 		"bottom_left": center - right_dir * half_w - up_dir * half_h,
-		"facing": facing_dir,
+		"facing": facing,
 	}
 
 
+# Where the curly cord joins the phone and the handset, each in the prop's frame. On the handset it is
+# near the end of its length: the lower end of an upright handset (a wall phone's), or for one lying
+# in its cradle (a desk phone's), the end nearer the cord's place on the phone.
 func _cord_anchors(prop: Node3D) -> Array[Vector3]:
-	if "side table" in String(prop.name).to_lower():
+	if String(prop.name) == TV_PROP:
 		return [TV_CORD_STUB, TV_CORD_HANDSET]
 	var pbox := (prop as MeshInstance3D).mesh.get_aabb() if prop is MeshInstance3D and (prop as MeshInstance3D).mesh != null else AABB()
 	var hbox := (handset as MeshInstance3D).mesh.get_aabb() if handset is MeshInstance3D and (handset as MeshInstance3D).mesh != null else AABB()
 	var h_to_p := prop.global_transform.affine_inverse() * handset.global_transform
-	var h_bot := h_to_p * Vector3(hbox.get_center().x, hbox.position.y + 0.015, hbox.get_center().z)
 	var stub := Vector3(lerpf(pbox.position.x, pbox.end.x, 0.25), pbox.position.y + 0.01, lerpf(pbox.position.z, pbox.end.z, 0.5))
-	return [stub, h_bot]
+	var long := hbox.size.max_axis_index()
+	var ends: Array[Vector3] = []
+	for way in [-1.0, 1.0]:
+		var end := hbox.get_center()
+		end[long] += way * (hbox.size[long] * 0.5 - 0.015)
+		ends.append(h_to_p * end)
+	var pick := ends[0]
+	if absf(ends[0].y - ends[1].y) > 0.02:
+		pick = ends[0] if ends[0].y < ends[1].y else ends[1]
+	elif ends[1].distance_to(stub) < ends[0].distance_to(stub):
+		pick = ends[1]
+	return [stub, pick]
 
 
 # The handset's hull lies deep in its cradle: they are one prop's mesh, and the hull fills the curve
