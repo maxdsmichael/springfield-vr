@@ -99,8 +99,10 @@ func run(t: Node) -> void:
 	t.check("no kick across a teleport", leaves.flying.is_empty())
 	leaves._step_at(place)
 	t.check("walking through the scatter kicks a few leaves", not leaves.flying.is_empty() and leaves.flying.size() <= 6)
-	leaves.tidy()
-	t.check("tidying returns the same patch to the same walk", leaves.count_near(place, .37) == before
+	# Through main.gd's tidy(), as the menu's Tidy the room and the benchmark's levels do: that is the path a
+	# player takes, and the leaves must be on it, not only reachable by calling leaves.tidy() directly.
+	t.app.tidy()
+	t.check("Tidy the room returns the same patch to the same walk", leaves.count_near(place, .37) == before
 			and leaves.amount == start and _accounted(leaves) and leaves._moved.is_empty())
 	var tree := leaves._trees[0]
 	var released := leaves._shed(tree)
