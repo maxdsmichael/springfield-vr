@@ -440,3 +440,12 @@ func _knocker_strength_and_carry(front: Door) -> void:
 			front.body.freeze and rooms.size() == 2 and rooms.has("front-hall") and rooms.has("front-porch"))
 	t.check("the knocker carries round the house like the doorbell",
 			not heard.is_empty() and heard.all(func(h: Array) -> bool: return h[1] >= 5.0))
+	# The door shuts at the inside of its wall, so a knuckle rap on its outside face is nearer the hall's
+	# box than the porch's. It is still the porch's sound: the shut leaf divides the doorway.
+	if walls:
+		var mid := front.body.global_transform * front._box.get_center()
+		var face := Basis(front._axis, front.angle()) * front._face
+		var out := walls.room_of(mid + face * 0.04)
+		var into := walls.room_of(mid - face * 0.04)
+		t.check("a rap on the shut front door is heard on the side it was knocked (outside: %s, inside: %s)" % [out, into],
+				out == "front-porch" and into == "front-hall")

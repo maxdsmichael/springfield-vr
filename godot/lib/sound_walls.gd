@@ -74,7 +74,7 @@ var _names := PackedStringArray()
 var _number := {}           # room name -> its number
 var _buses: Array[StringName] = []   # each room's bus
 var _bus_at := PackedInt32Array()    # and where it is in the AudioServer's list now (_find_buses)
-var _doorways := []         # for each room: exact box of each passage and the room across it
+var _doorways := []         # for each room: exact box of each passage, the room across it and its door's number in _doors or -1
 var _filters: Array[AudioEffectLowPassFilter] = []
 var _filter_on := PackedByteArray()
 var _amps: Array[AudioEffectAmplify] = []   # each room's bus's volume
@@ -225,8 +225,8 @@ func _make_edges() -> void:
 		var b: int = _number[p.rooms[1]]
 		_edges[a].append([b, cost, door])
 		_edges[b].append([a, cost, door])
-		_doorways[a].append([box, b])
-		_doorways[b].append([box, a])
+		_doorways[a].append([box, b, door])
+		_doorways[b].append([box, a, door])
 	for a in _names.size():
 		for b in range(a + 1, _names.size()):
 			var cost := _shared(_names[a], _names[b])
@@ -563,6 +563,9 @@ func _local_bus(dry_bus: StringName) -> StringName:
 
 # An ear and an emitter use the same physical room boundary. The renderer's
 # expanded visibility boxes may overlap through a closed wall or an entire slab.
+# A point in a wall's thickness belongs to the nearest room, except in a doorway whose door is shut: there
+# the leaf divides it. A front door shuts at the inside of its wall, so a knock on its outside face is
+# nearer the hall's box than the porch's, but it is on the porch.
 func room_of(point: Vector3) -> String:
 	if _names.size() == 1:
 		return _names[0]
@@ -573,6 +576,17 @@ func room_of(point: Vector3) -> String:
 		if depth > deepest or (depth == deepest and (view.rooms[room] as AABB).has_point(point)):
 			deepest = depth
 			found = room
+	if deepest < 0.0 and _number.has(found):
+		for opening: Array in _doorways[_number[found]]:
+			var box: AABB = opening[0]
+			var d: int = opening[2]
+			if d < 0 or _open[d] != 0 or not _doors[d] is Door or not box.has_point(point) or box.size.y < minf(box.size.x, box.size.z):
+				continue
+			var leaf: Door = _doors[d]
+			var across := 0 if box.size.x < box.size.z else 2   # the doorway's thin way, through the wall
+			var mid := (leaf.body.global_transform * leaf._box.get_center())[across]
+			if (point[across] - mid) * ((view.rooms[found] as AABB).get_center()[across] - mid) < 0.0:
+				return _names[opening[1]]   # on the far side of the shut leaf
 	return found
 
 
