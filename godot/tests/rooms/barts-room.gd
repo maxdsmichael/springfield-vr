@@ -7,6 +7,8 @@ extends RefCounted
 const ROOM := "barts-room"
 const OFFSET := Vector3(6.98, 0.6, 2.74)   # the room's offset in the house (x east, y north, z up)
 
+var _camera: Camera3D   # looking at the toy box with the yard drawn, while the toy box is tested
+
 
 # A point in the room's own metres (x east, y north, z up), in Godot's axes.
 static func at(x: float, y: float, z: float) -> Vector3:
@@ -15,8 +17,11 @@ static func at(x: float, y: float, z: float) -> Vector3:
 
 func run(t: Node) -> void:
 	await _drawers(t)
+	await _clear_of_the_yard(t)
 	await _toy_box(t)
 	await _toys(t)
+	if _camera:
+		_camera.queue_free()
 	await _skateboard(t)
 	await _bat(t)
 	await _slingshot_and_batting(t)
@@ -69,6 +74,40 @@ func _drawers(t: Node) -> void:
 			await t._grip(t.left, false)
 			await t._frames(40)
 		await t._go(t.left, t.left.global_position + Vector3(-0.3, 0.3, 0))
+
+
+# The back yard is drawn whenever it can be seen, through Bart's window say, and what it builds is solid to
+# hands all the time. The rumpus wing's roof once ran on into this room and filled the toy box. Looked at
+# with the yard drawn and with it not drawn, nothing of the yard is inside the room. The yard stays drawn
+# for the toy box's own tests after this, which open it and take the toys out.
+func _clear_of_the_yard(t: Node) -> void:
+	var yard: Node = t.app.house.get_node_or_null("back-yard")
+	if yard == null:
+		return   # not built in this checkout
+	var view: RoomView = t.app.house.view
+	_camera = Camera3D.new()
+	_camera.fov = 90.0
+	t.add_child(_camera)
+	_camera.make_current()
+	var looks := [["away from the window, to the door", at(2.0, 3.0, 1.6), at(1.87, -1.0, 1.0), false],
+			["at the toy box and the window over it", at(1.6, 0.8, 1.6), at(1.8, 4.0, 0.8), true]]
+	for look in looks:
+		_camera.look_at_from_position(look[1], look[2])
+		await t._frames(3)
+		view.settle()
+		t.check("looking %s, the yard is %s" % [look[0], "drawn" if look[3] else "not drawn"], view.drawn.has("room back-yard") == look[3])
+		var query := PhysicsShapeQueryParameters3D.new()
+		var inside := BoxShape3D.new()
+		inside.size = Vector3(3.3 - 0.04, 2.44 - 0.04, 4.0 - 0.04)   # the room's inside, walls to walls and floor to ceiling, 2 cm in
+		query.shape = inside
+		query.transform = Transform3D(Basis(), at(1.65, 2.0, 1.22))
+		query.collision_mask = Layers.HAND_WORLD
+		var in_room := []
+		for hit in t.get_world_3d().direct_space_state.intersect_shape(query, 1024):
+			var mesh: Node = hit.collider.get_meta("prop", null)
+			if mesh and yard.is_ancestor_of(mesh):
+				in_room.append(String(mesh.name))
+		t.check("and nothing of the yard is inside Bart's room (%s)" % ", ".join(in_room), in_room.is_empty())
 
 
 # The toy box's lid: lifted part way and let go, it falls shut with a thud; pushed back past upright, it
