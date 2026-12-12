@@ -177,7 +177,7 @@ func listen(eye: Vector3, storm: bool, gust: float) -> void:
 	_level("rain_storm" if storm else "rain_open", open)
 	# The close microphone picks up the low drum of the fabric. Leave
 	# headroom for its peaks as the ambience falls away.
-	var nylon := (0.135 + 0.385 * sheltered) * (0.79 + 0.27 * gust) if catches and eye.distance_squared_to(disk) < 16.0 else 0.0
+	var nylon := (0.088 + 0.26 * sheltered) * (0.79 + 0.27 * gust) if catches and eye.distance_squared_to(disk) < 16.0 else 0.0
 	_level("rain_nylon", nylon, disk if catches else Vector3.INF)
 
 
@@ -224,4 +224,4 @@ func _pane(eye: Vector3, wind: Vector2, gust: float, axis: int, cue: String) -> 
 		near[axis] -= w.out * 0.11
 		var into: float = -w.out * (wind.x if axis == 0 else wind.y)
 		amount = clampf(0.13 + 0.24 * gust + 0.29 * maxf(into, 0.0), 0.0, 1.0)
-	_level(cue, (0.065 + amount * 0.28) * (1.0 - smoothstep(3.3, 5.5, distance)), near)
+	_level(cue, (0.046 + amount * 0.20) * (1.0 - smoothstep(3.3, 5.5, distance)), near)
