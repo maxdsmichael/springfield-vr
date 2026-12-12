@@ -52,6 +52,7 @@ var _hand_sizzle_cd := {}     # XRController3D -> cooldown between sizzle SFX & 
 var _hand_prev_pos := {}      # XRController3D -> previous world position (waving clears soot faster)
 
 var stick: Callable = func() -> Vector2: return left.get_vector2("primary")   # the walking stick. Tests swap in a fake
+static var moved_at := -100   # the physics step you were last moved by the house, not your legs (spawn, sit, stand, a ladder): what you hold comes along, walls or none (Carried)
 var seated := false           # sitting on a seat (sit()): the body is switched off and your view is lowered
 var seat_eye := Vector3.INF   # where your eyes went when you sat
 var _seat_stand: Vector3      # where you stand up to
@@ -198,6 +199,7 @@ func spawn(at: Vector3, yaw: float) -> void:
 			_fading.kill()
 		_set_fade(0.0)
 	body.teleport(Transform3D(Basis(Vector3.UP, yaw), at))
+	moved_at = Engine.get_physics_frames()
 
 
 # Sitting down (a couch: behaviours/couch.gd), decision R8. The view fades out, and fades in with your
@@ -228,6 +230,7 @@ func sit(eye: Vector3, yaw: float, stand_at: Vector3) -> void:
 	var ahead := -head.transform.basis.z   # which way your head faces in your real room
 	var turn := yaw - atan2(-ahead.x, -ahead.z)
 	global_transform = Transform3D(Basis(Vector3.UP, turn), eye - Basis(Vector3.UP, turn) * head.position)
+	moved_at = Engine.get_physics_frames()
 	await _fade_to(0.0)
 	if mine != _turn:
 		return
@@ -250,6 +253,7 @@ func stand() -> void:
 	var head_at := global_transform * head.position
 	global_position += Vector3(_seat_stand.x - head_at.x, 0.0, _seat_stand.z - head_at.z)
 	global_position.y = _stand_height
+	moved_at = Engine.get_physics_frames()
 	body.velocity = Vector3.ZERO
 	body.enabled = true
 	await _fade_to(0.0)
@@ -304,6 +308,7 @@ func _reseat() -> void:
 	if mine != _turn:
 		return
 	global_position += seat_eye - global_transform * head.position
+	moved_at = Engine.get_physics_frames()
 	await _fade_to(0.0)
 	if mine != _turn:
 		return

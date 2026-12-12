@@ -172,24 +172,30 @@ func _curtain(t: Node) -> void:
 	if rail == null or curtain == null:
 		return
 	await t._frames(30)
-	var along := curtain._across.normalized()
-	var far := 1.0 if along.x < 0.0 else 0.0   # it gathers at the west end, by the wall, away from the taps
-	var from := 1.0 - far
-	var hem: Vector3 = curtain._corner + curtain._across * (0.08 + 0.84 * from) + curtain._down * 0.8
 	var since := heard.size()
-	await t._go(t.left, hem + curtain._out * 0.3, 30)
-	await t._go(t.left, hem + curtain._out * 0.03, 20)
-	await t._grip(t.left, true)
-	t.check("a hand takes the shower curtain", curtain.holder == t.left)
-	var to: Vector3 = curtain._corner + curtain._across * (0.1 + 0.8 * far) + curtain._down * 0.8 + curtain._out * 0.1
-	await t._go(t.left, to, 90)
-	await t._grip(t.left, false)
-	await t._go(t.left, t.left.global_position + curtain._out * 0.4, 20)
+	t.check("a hand takes the shower curtain", await _draw_back(t, curtain))
 	await t._frames(144)
+	var far := 1.0 if curtain._across.x < 0.0 else 0.0
 	var rings: Array[float] = curtain._rings
 	var gathered: float = rings.max() if far == 0.0 else curtain._across.length() - rings.min()
 	t.check("drawn along the rail and let go, the curtain gathers at the wall and stays (its rings within %.2f m of the end)" % gathered, gathered < 0.6)
 	t.check("its rings rattle along the rail (%d rattles)" % rail.rattles, rail.rattles >= 2 and _played("shower_curtain_rings", since) >= 2)
+
+
+# The left hand takes the curtain by its hem and draws it to the west end of the rail, by the wall, away
+# from the taps. Whether the hand took it.
+func _draw_back(t: Node, curtain: Cloth) -> bool:
+	var far := 1.0 if curtain._across.x < 0.0 else 0.0
+	var hem: Vector3 = curtain._corner + curtain._across * (0.08 + 0.84 * (1.0 - far)) + curtain._down * 0.8
+	await t._go(t.left, hem + curtain._out * 0.3, 30)
+	await t._go(t.left, hem + curtain._out * 0.03, 20)
+	await t._grip(t.left, true)
+	var taken: bool = curtain.holder == t.left
+	var to: Vector3 = curtain._corner + curtain._across * (0.1 + 0.8 * far) + curtain._down * 0.8 + curtain._out * 0.1
+	await t._go(t.left, to, 90)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + curtain._out * 0.4, 20)
+	return taken
 
 
 # Each tap, turned by a hand, runs water into the bath, which keeps it: its plug is in. Turned
@@ -473,17 +479,23 @@ func _duck(t: Node) -> void:
 	t.check("come to rest on the floor, away from any water, it stops looking for some", held.body.sleeping and not duck.watching())
 	await t._go(t.left, t.left.global_position + Vector3(0, 0.4, 0))
 
-	# The bath half full: let go above it, the duck drops in and floats.
+	# The bath half full: let go above it, the duck drops in and floats. The curtain drawn back first: hung
+	# across the bath, it stops a duck in the hand as it stops the hand.
+	await _draw_back(t, t._holdable("moving shower curtain", ROOM))
+	await t._frames(30)
 	var bath: Vessel = tap.basins[0]
 	bath.water = bath.holds * 0.45
 	await t._frames(2)
-	var over := bath.surface() + Vector3(-0.2, 0.25, 0)
+	var over := bath.surface() + Vector3(0.3, 0.25, 0)   # east of the middle: the curtain stands gathered at the west end
 	var at: Vector3 = held.body.global_position
 	await t._go(t.left, at + Vector3(0, 0.3, 0), 20)
 	await t._go(t.left, at + Vector3(0, 0.01, 0))
 	await t._grip(t.left, true)
 	t.check("a hand picks the duck up again", held.holder == t.left)
-	await t._go(t.left, over, 40)
+	# Up, across and down into the tub: drawn straight there, it would catch on the tub's side and stay out.
+	await t._go(t.left, Vector3(at.x, over.y + 0.3, at.z), 20)
+	await t._go(t.left, over + Vector3(0, 0.3, 0), 20)
+	await t._go(t.left, over, 10)
 	await t._grip(t.left, false)
 	await t._go(t.left, over + Vector3(0, 0.4, 0.3))
 	await t._frames(72 * 4)

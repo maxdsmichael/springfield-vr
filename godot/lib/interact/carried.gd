@@ -35,6 +35,8 @@ const PLACE_NEAR := 0.07     # metres: a loose part let go this near its place g
 const TOP_SPEED := 12.0      # metres a second: the fastest it chases the hand
 const TOP_SPIN := 30.0       # radians a second
 const LEFT_BEHIND := 0.25    # caught on something, this far behind the hand, it comes to the hand
+const LETS_GO := 0.8         # metres: held back by a wall while your real hand went on through, this far from where you hold it, it is let go (_physics_process)
+const JUST_MOVED := 2        # physics steps: this soon after you were moved (Player.moved_at), it comes to the hand through walls too
 const NUDGES := 0.5          # metres a second: up against another loose thing, it goes no faster than the hand plus this (_physics_process)
 const HIT_SPEED := 0.6       # metres a second: slower touches are not a hit
 const PUSHING := 0.3         # metres a second: a hand slower than this, with the thing it holds stopped short of it, is pushing the thing on (pushed_toward)
@@ -697,11 +699,19 @@ func _physics_process(dt: float) -> void:
 	# Nor does it jump to the hand into a loose thing: the two would be left inside each other, and the
 	# physics would shoot them apart. Jumping clear of one it is caught on (a level hung on the pegboard
 	# against the tape measure) is fine: that is how it comes away.
-	if lag > snap_dist and not needs_two_hands and not (nudging and _loose_at(want.orthonormalized())):
-		body.global_transform = want.orthonormalized()
-		body.linear_velocity = Vector3.ZERO
-		body.angular_velocity = Vector3.ZERO
-		return
+	if lag > snap_dist and not (nudging and _loose_at(want.orthonormalized())):
+		# Nor through a wall, a floor or furniture (R5): your real hand went on into it, and the thing stays
+		# on this side, the hand you see on it. Past LETS_GO the wall has it, and your hand lets go. But
+		# when you were moved (sat down, stood up, sent back to the start, pulled up a ladder) the hand did
+		# not go through anything: what you hold comes along.
+		if Engine.get_physics_frames() - Player.moved_at > JUST_MOVED and _walled_off(want.orthonormalized()):
+			if _let_go_if_far():
+				return
+		elif not needs_two_hands:
+			body.global_transform = want.orthonormalized()
+			body.linear_velocity = Vector3.ZERO
+			body.angular_velocity = Vector3.ZERO
+			return
 	var keen := 1.0 if eff_mass <= KEEPS_UP else clampf(weight_share, 0.075, 1.0)
 	var max_speed := TOP_SPEED if eff_mass <= KEEPS_UP else lerpf(2.4, TOP_SPEED, weight_share)
 	if nudging:
@@ -721,6 +731,29 @@ func _physics_process(dt: float) -> void:
 	if angle > PI:
 		angle -= TAU
 	body.angular_velocity = body.angular_velocity.lerp((turn.get_axis() * angle / dt).limit_length(max_spin) if absf(angle) > 0.001 else Vector3.ZERO, keen)
+
+
+# Whether a wall, a floor or fixed furniture lies between it and where the hand has it: the straight way
+# from its middle there goes into one. Only asked when it would jump to the hand. A face it starts behind
+# (a remote resting a little into the couch's arm) doesn't count.
+func _walled_off(want: Transform3D) -> bool:
+	var ask := PhysicsRayQueryParameters3D.create(body.global_transform * box.get_center(), want * box.get_center(), Layers.WORLD | Layers.HAND_WORLD, [body.get_rid()])
+	ask.hit_back_faces = false
+	return not body.get_world_3d().direct_space_state.intersect_ray(ask).is_empty()
+
+
+# Walled off from your real hand: once it is LETS_GO from where you hold the thing, the hand lets go,
+# and the thing falls on this side. Measured at your grip, not its middle: a mop caught by its head
+# while your wrist turns is still in your hand. Any hand that holds it lets go. Whether it was let go.
+func _let_go_if_far() -> bool:
+	var gripped_at := body.global_transform * _grip.affine_inverse().origin
+	var grabber = holder.get_parent().get("grabber")   # the Player's, or a test's
+	if holder.global_position.distance_to(gripped_at) <= LETS_GO or not grabber is HandGrabber:
+		return false
+	if second_holder:
+		grabber.release(second_holder)
+	grabber.release(holder)
+	return true
 
 
 # Whether it touches another loose thing now: one a hand could take, frozen where its room put it or not.

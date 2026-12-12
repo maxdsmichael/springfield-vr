@@ -40,7 +40,7 @@ func run(t: Node) -> void:
 	t.check("a hand takes the lighter fluid", lf.carried.holder == t.left)
 	if lf.carried.holder != t.left:
 		return
-	await t._go(t.left, c + OUT * 0.6 + Vector3(0, 0.9, 0), 30)   # carried in from the patio
+	await t._carry(t.left, c + OUT * 0.6 + Vector3(0, 0.9, 0), 30)   # carried in from the patio
 	await _in_the_fist(t)
 	await _onto_lit_fire(t)
 	await _lasts(t)

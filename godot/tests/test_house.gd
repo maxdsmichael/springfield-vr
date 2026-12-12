@@ -1185,6 +1185,18 @@ func _go(c: XRController3D, to: Vector3, frames := 15) -> void:
 	await get_tree().process_frame
 
 
+# The hand taken far in a straight line, through walls: a test's shortcut for walking you there by the
+# doors. What it holds comes along, as when the house moves you (Player.moved_at); with `_go`, a held thing
+# stops at the first wall (Carried._walled_off).
+func _carry(c: XRController3D, to: Vector3, frames := 15) -> void:
+	var from := c.global_position
+	for i in frames:
+		c.global_position = from.lerp(to, float(i + 1) / frames)
+		Player.moved_at = Engine.get_physics_frames()
+		await get_tree().physics_frame
+	await get_tree().process_frame
+
+
 func _grip(c: XRController3D, on: bool) -> void:
 	squeezing[c] = on
 	await get_tree().process_frame

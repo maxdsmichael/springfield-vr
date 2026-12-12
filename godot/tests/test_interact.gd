@@ -180,7 +180,32 @@ func _carried_checks() -> void:
 		await _hold(origin + Vector3(0.03 * (i + 1), 0.3, -0.3), true, 1)
 	await _frames(20)
 	check("a wall stops it, at x %.2f" % (cube.global_position.x - origin.x), cube.global_position.x - origin.x < 0.42)
+	# The hand goes on until it is 50 cm past the wall's far side, much further behind than LEFT_BEHIND.
+	# It used to jump to the hand, through the wall (a mop down the basement stairs).
+	for i in 15:
+		await _hold(origin + Vector3(0.6 + 0.03 * (i + 1), 0.3, -0.3), true, 1)
+	await _frames(20)
+	check("the hand 50 cm through the wall, it stays on this side, still held (x %.2f)" % (cube.global_position.x - origin.x),
+		cube.global_position.x - origin.x < 0.42 and thing.holder == left_hand)
 	await _hold(origin + Vector3(0, 0.3, -0.3), true, 30)
+	check("drawn back, it comes with the hand again", cube.global_position.distance_to(origin + Vector3(0, 0.3, -0.3)) < 0.03)
+	for i in 45:   # through the wall again and on, until the hand is more than LETS_GO from where it holds it
+		await _hold(origin + Vector3(0.03 * (i + 1), 0.3, -0.3), true, 1)
+	await _frames(5)
+	check("further on, the wall has it: the hand lets go, and it falls on this side (x %.2f)" % (cube.global_position.x - origin.x),
+		thing.holder == null and cube.global_position.x - origin.x < 0.42)
+	await _hold(origin + Vector3(0, 0.3, -0.3), false, 2)
+	thing.tidy()
+	await _hold(origin, true, 2)
+	await _hold(origin + Vector3(0, 0.3, -0.3), true, 30)
+	# Moved by the house rather than by the hand (sat down, sent back to the start), it comes along, walls or none.
+	Player.moved_at = Engine.get_physics_frames()
+	await _hold(origin + Vector3(1.05, 0.3, -0.3), true, 3)
+	check("moved by the house (Player.moved_at), it comes along through the wall (x %.2f)" % (cube.global_position.x - origin.x),
+		cube.global_position.x - origin.x > 0.95 and thing.holder == left_hand)
+	Player.moved_at = Engine.get_physics_frames()
+	await _hold(origin + Vector3(0, 0.3, -0.3), true, 30)
+	check("and back", cube.global_position.distance_to(origin + Vector3(0, 0.3, -0.3)) < 0.03)
 
 	# Thrown at a second cube, which is still frozen, and at a fixed prop behind that.
 	var second := _loose_cube(origin + Vector3(0, 0.25, -1.2))

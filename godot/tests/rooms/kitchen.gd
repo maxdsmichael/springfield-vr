@@ -347,6 +347,9 @@ func run(t: Node) -> void:
 		if not paper_b.pieces.is_empty():
 			var puddle := Water.place_puddle(t.get_tree().current_scene, Vector3(6.4, 0.003, -2.2), 0.05, Water.COLOUR)
 			var start_w: float = puddle.water
+			# Out from the counter, then down to the puddle: swept straight down through the counter, it stays on it.
+			await t._go(t.left, Vector3(tip_pt.x, tip_pt.y - 0.2, -3.3), 10)
+			await t._go(t.left, Vector3(6.4, 0.5, -2.2), 10)
 			await t._go(t.left, Vector3(6.4, 0.04, -2.2), 6)
 			await t._frames(24)
 			var left_w: float = puddle.water if is_instance_valid(puddle) else 0.0
