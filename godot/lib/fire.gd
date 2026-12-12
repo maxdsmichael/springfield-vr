@@ -178,9 +178,10 @@ static func in_bed(coals: Vector3, at: Vector3) -> bool:
 	return BED.has_point(at - coals)
 
 
-# Where a segment from `from` to `to` first meets the faces drawn of `meshes`: {position, normal}, in the
-# world, the normal toward `from`; empty if it misses them all. For lighter fluid, which lands on what you
-# see of a fire's bed where its shape for the physics is coarser, or missing (a behaviour's fluid_hit).
+# Where a segment from `from` to `to` first meets the faces drawn of `meshes`: {position, normal, on}, in
+# the world, the normal toward `from`, `on` the mesh it meets; empty if it misses them all. For lighter
+# fluid, which lands on what you see of a fire's bed where its shape for the physics is coarser, or missing
+# (a behaviour's fluid_hit).
 static func seen_hit(meshes: Array[MeshInstance3D], from: Vector3, to: Vector3) -> Dictionary:
 	var best := {}
 	var best_d := INF
@@ -196,7 +197,7 @@ static func seen_hit(meshes: Array[MeshInstance3D], from: Vector3, to: Vector3) 
 		if from.distance_squared_to(at) < best_d:
 			best_d = from.distance_squared_to(at)
 			var out := (to_mesh.basis.transposed() * (hit.normal as Vector3)).normalized()
-			best = {"position": at, "normal": out if out.dot(from - at) >= 0.0 else -out}
+			best = {"position": at, "normal": out if out.dot(from - at) >= 0.0 else -out, "on": mi}
 	return best
 
 

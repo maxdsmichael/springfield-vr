@@ -12,8 +12,8 @@
 #   while soaking the coals (`>= 0.12 L`, about 5 s of squeezing) primes Homer's iconic towering mushroom-cloud fireball!
 # - Squirting onto an ALREADY lit fire flares it at once with an orange whoosh puff.
 # - Sprayed through a flame, a lit fire's bed or a burning trail, the stream catches from there on, and what
-#   it lands on burns. Anywhere else it lays a wet line (`FluidTrail`) on floors, walls and logs alike.
-#   Off a ceiling or an underside it drips to what is below.
+#   it lands on burns. Anywhere else it lays a wet line (`FluidTrail`) on floors, walls and logs alike, and
+#   on the grill or a door, where it goes with them. Off a ceiling or an underside it drips to what is below.
 # - Holds 0.50 L per bottle (Tidy refills), and pours only what its thin stream carries (flow_rate): a full
 #   bottle lasts about 20 s of squeezing hard.
 extends Node3D
@@ -29,6 +29,7 @@ const MAX_DROPS := 40           # drops in flight at once: one every 0.034 s, go
 const HOLD_LEAN := 30.0         # degrees the held bottle leans forward of the fist's tunnel: more and the fingers can't wrap it (hold_in)
 const HOLD_AT := 0.6            # how far up the bottle the fist is: the cap and nozzle stand out past the thumb
 const STREAM_MASK := Layers.WORLD | Layers.HAND_WORLD | Layers.DOORS | Layers.HINGED   # what the stream lands on, besides a fire's fluid_hit
+const MOVES := Layers.DOORS | Layers.HINGED | Layers.MOVING | Layers.ITEMS   # of those, what swings or is carried: fluid on it goes with it
 const UNDERSIDE := -0.3         # a face looking further down than this is an underside: fluid on it drips off
 const DRIP_REACH := 10.0        # m: a drip falls this far at most, past any ceiling (2.44 m) or the treehouse deck (2.78 m) to what is below
 const FALL_STEPS := 12          # past its drawn steps, the stream's arc goes on in this many longer ones to find where it lands
@@ -589,13 +590,17 @@ func _update_continuous_stream(squeeze: float, sputter: float, dt: float, litres
 
 
 # What fluid going from `from` to `to` first meets: the house (STREAM_MASK), or what you see of the grill
-# nearby (seen_fire's fluid_hit). {position, normal}, or empty.
+# nearby (seen_fire's fluid_hit). {position, normal, host}, or empty. `host` is the thing it is on if that
+# swings or is carried (a door, a lid, the grill), so fluid left there goes with it; null on the house itself.
 func _meet(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, excl: Array[RID], seen_fire: Node) -> Dictionary:
 	var hit := {}
 	if space != null:
 		var q := PhysicsRayQueryParameters3D.create(from, to, STREAM_MASK)
 		q.exclude = excl
 		hit = space.intersect_ray(q)
+		if not hit.is_empty():
+			var body := hit.collider as CollisionObject3D
+			hit.host = body if body != null and (body.collision_layer & MOVES) != 0 else null
 	if seen_fire != null:
 		var on_it: Dictionary = seen_fire.fluid_hit(from, to)
 		if not on_it.is_empty() and (hit.is_empty() or from.distance_squared_to(on_it.position) < from.distance_squared_to(hit.position)):
@@ -604,8 +609,9 @@ func _meet(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, excl: A
 
 
 # Where `litres` poured this tick end up, landing as `landing` (_meet) says: in a fire's bed (its logs, its
-# coals), soaking it; dripping off an underside onto what is below; or lying on what it meets as the trail.
-# None is ever dropped: what lies on nothing you can see is counted in spilt_litres.
+# coals), soaking it; dripping off an underside onto what is below; or lying on what it meets as the trail,
+# on that thing if it moves (FluidTrail.deposit's host). None is ever dropped: what lies on nothing you can
+# see is counted in spilt_litres.
 func _land(landing: Dictionary, litres: float, space: PhysicsDirectSpaceState3D, excl: Array[RID], seen_fire: Node) -> void:
 	if litres <= 0.0:
 		return
@@ -630,7 +636,7 @@ func _land(landing: Dictionary, litres: float, space: PhysicsDirectSpaceState3D,
 	if trail == null:
 		spilt_litres += litres
 		return
-	trail.deposit(lies, landing.normal, litres, stream_alight)
+	trail.deposit(lies, landing.normal, litres, stream_alight, landing.get("host"))
 
 
 # The fire whose bed (Fire.BED: its logs, its coals) `at` is in, if any.

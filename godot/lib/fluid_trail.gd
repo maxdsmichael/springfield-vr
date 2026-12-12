@@ -4,6 +4,8 @@
 #   Burning fluid is drawn only as flame, never as wet fluid under it.
 # - It lies on floors, walls and logs alike, and catches and burns along them in any direction. It catches
 #   from a flame, from a lit fire's bed (Fire.burning_at) or from its own burning fluid nearby.
+# - A spot laid on something that moves (the grill, a door, a lid: deposit's `host`) is kept in that
+#   thing's own frame and goes with it, as a scorch mark does (Fire.scorch_mark).
 # - Its flames light logs or coals with fluid on them (Fire.light_soaked_beds), as a spot catches and
 #   again while it burns.
 # - 1 MultiMeshInstance3D draw call for burning flame tongues (two-tone vertex-coloured cel flames).
@@ -182,7 +184,10 @@ func _resolve_room(pos: Vector3) -> Node3D:
 	return null
 
 
-func deposit(pos: Vector3, normal: Vector3, litres: float, ignite_immediately := false) -> void:
+# `litres` of fluid landing at `pos` on a face looking along `normal`. `host` is the thing it lands on if
+# that can move (a door, a lid, the grill: lighter_fluid.gd says which): the spot then keeps its place on
+# that thing (_follow), and never runs together with fluid on anything else.
+func deposit(pos: Vector3, normal: Vector3, litres: float, ignite_immediately := false, host: Node3D = null) -> void:
 	if litres <= 0.0:
 		return
 	var nrm := normal.normalized() if normal.length_squared() > 0.01 else Vector3.UP
@@ -190,6 +195,8 @@ func deposit(pos: Vector3, normal: Vector3, litres: float, ignite_immediately :=
 	var best_d := MERGE_DIST
 	for i in nodes.size():
 		var nd: Dictionary = nodes[i]
+		if nd.host != host:
+			continue
 		var d := (nd.pos as Vector3).distance_to(pos)
 		if d < best_d:
 			best_d = d
@@ -215,7 +222,7 @@ func deposit(pos: Vector3, normal: Vector3, litres: float, ignite_immediately :=
 		set_physics_process(true)
 		return
 
-	if not nodes.is_empty():
+	if not nodes.is_empty() and nodes[nodes.size() - 1].host == host:
 		var last_p: Vector3 = nodes[nodes.size() - 1].pos
 		if last_p.distance_to(pos) < SPACING * 0.55 and existing_idx < 0:
 			var tail: Dictionary = nodes[nodes.size() - 1]
@@ -246,7 +253,13 @@ func deposit(pos: Vector3, normal: Vector3, litres: float, ignite_immediately :=
 		"age": 0.0,
 		"wet_r": TRAIL_HALF_W,
 		"spread_cd": 0.05,
+		"host": host,
 	}
+	if host != null:   # where it lies on the thing, in the thing's own frame
+		var xf := host.global_transform
+		entry.host_xf = xf
+		entry.local = xf.affine_inverse() * (entry.pos as Vector3)
+		entry.local_n = (xf.basis.inverse() * nrm).normalized()
 	if near_flame:
 		_ignite_node(entry)
 	nodes.append(entry)
@@ -277,6 +290,21 @@ static func _flame_box(pos: Vector3) -> AABB:
 	return AABB(pos, Vector3(0.0, FLAME_H, 0.0)).grow(FLAME_W)
 
 
+# A spot on something that moves keeps its place on it: moved with it, turned with it. True if it moved.
+# A thing that is gone (freed) leaves the spot where it last was, on the house.
+func _follow(nd: Dictionary) -> bool:
+	if not is_instance_valid(nd.host):
+		nd.host = null
+		return false
+	var xf: Transform3D = (nd.host as Node3D).global_transform
+	if xf.is_equal_approx(nd.host_xf):
+		return false
+	nd.host_xf = xf
+	nd.pos = xf * (nd.local as Vector3)
+	nd.normal = (xf.basis * (nd.local_n as Vector3)).normalized()
+	return true
+
+
 func _physics_process(dt: float) -> void:
 	if nodes.is_empty():
 		_stop_all()
@@ -296,9 +324,12 @@ func _physics_process(dt: float) -> void:
 	var tree := get_tree()
 	var burning_indices: Array[int] = []
 	var wet_dirty := false
+	var carried_off := false   # a spot on something that moved this tick: drawn there now, not up to 66 ms later
 
 	for i in nodes.size():
 		var nd: Dictionary = nodes[i]
+		if nd.host != null and _follow(nd):
+			carried_off = true
 		nd.age = float(nd.age) + dt
 		if nd.burning:
 			nd.burn_t = float(nd.burn_t) - dt
@@ -359,10 +390,10 @@ func _physics_process(dt: float) -> void:
 		_stop_all()
 		return
 
-	if wet_dirty:
+	if wet_dirty or carried_off:
 		_dirty_mesh = true
 
-	if _dirty_mesh and _mesh_cd <= 0.0:
+	if _dirty_mesh and (_mesh_cd <= 0.0 or carried_off):
 		_rebuild_wet_mesh()
 		_dirty_mesh = false
 		_mesh_cd = 0.066

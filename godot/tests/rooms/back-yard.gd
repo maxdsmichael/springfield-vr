@@ -613,6 +613,48 @@ func _barbecue_stream_and_trail(t: Node) -> void:
 	trail.tidy()
 	lf.fluid_left = lf.CAPACITY
 
+	# The review's probe: fluid squirted onto the rim lies on the grill, and goes with it. The grill moved
+	# 60 cm out onto the lawn wet, then lit and moved 60 cm on to the west, every spot is still on the grill,
+	# none left hanging in the air where the rim was, and none of what was poured is lost.
+	var spilt: float = lf.spilt_litres
+	var full: float = lf.fluid_left
+	var rim_at := c + Vector3(-0.36, 0.25, 0.0)
+	LF.hold(t.left, lf, rim_at + Vector3(0.1, 0.3, 0.0), rim_at)
+	await t._frames(10)
+	t.triggering[t.left] = true
+	await t._frames(10)
+	t.triggering[t.left] = false
+	await t._frames(3)
+	var poured: float = full - lf.fluid_left
+	var held := 0.0
+	for nd in trail.nodes:
+		held += float(nd.fuel)
+	t.check("squirted onto the grill's rim, the fluid lies on the grill (%d of %d places), holding %.1f of the %.1f ml poured, %.1f ml spilt" % [_on_grill(bbq, trail), trail.nodes.size(), held * 1000.0, poured * 1000.0, (lf.spilt_litres - spilt) * 1000.0],
+			trail.nodes.size() > 0 and _on_grill(bbq, trail) == trail.nodes.size() and absf(held - poured) < 0.00001 and lf.spilt_litres == spilt)
+	var body: RigidBody3D = bbq.carried.body
+	var grill_home := body.global_transform
+	for lit in [false, true]:
+		if lit and not trail.nodes.is_empty():
+			var lighter_home: Vector3 = lighter.prop.global_position
+			lighter.set_lit(true)
+			lighter.prop.global_position += (trail.nodes[0].pos as Vector3) + Vector3(0, 0.03, 0) - lighter.flame_points()[0]
+			await t._frames(10)
+			lighter.set_lit(false)
+			lighter.prop.global_position = lighter_home
+		body.global_position += Vector3(-0.6, 0, 0) if lit else Vector3(0, 0, -0.6)   # north, out onto the lawn; then west
+		body.linear_velocity = Vector3.ZERO
+		await t._frames(12)
+		var burning := trail.nodes.filter(func(nd: Dictionary) -> bool: return nd.burning).size()
+		t.check("the grill moved 60 cm with the fluid on it %s, every spot went with it (%d of %d still on the grill)" % ["burning (%d places)" % burning if lit else "wet", _on_grill(bbq, trail), trail.nodes.size()],
+				trail.nodes.size() > 0 and _on_grill(bbq, trail) == trail.nodes.size() and (burning > 0 if lit else burning == 0))
+	body.global_transform = grill_home
+	body.linear_velocity = Vector3.ZERO
+	body.angular_velocity = Vector3.ZERO
+	bbq.tidy()
+	trail.tidy()
+	lf.fluid_left = lf.CAPACITY
+	await t._frames(3)
+
 	for soaked in [true, false]:
 		# From the coals' edge (or the bowl's side just above them) up the inside of the bowl to its west rim,
 		# then round the rim through north for a metre, the bottle held 30 cm up and 10 cm in from where it lands.
@@ -671,6 +713,18 @@ func _barbecue_stream_and_trail(t: Node) -> void:
 	await t._grip(t.left, false)
 	t.app.house.tidy()
 	await t._frames(4)
+
+
+# How many spots of the trail lie on what you see of the grill: its drawn faces within 3 cm of each, along
+# the face it was laid on.
+static func _on_grill(bbq: Node, trail: FluidTrail) -> int:
+	var on := 0
+	for nd in trail.nodes:
+		var p: Vector3 = nd.pos
+		var n: Vector3 = nd.normal
+		if not bbq.fluid_hit(p + n * 0.03, p - n * 0.03).is_empty():
+			on += 1
+	return on
 
 
 func _hammock_cellar_and_yard_props(t: Node) -> void:
