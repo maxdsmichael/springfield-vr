@@ -1,7 +1,7 @@
 # Universal drain sink and global water mass-accounting ledger (`WaterDrain`).
 #
-# Every sink/tub basin drain, garage floor grate, yard storm runoff, wipe, and thin-film
-# evaporation step reports its volume here so future plumbing/sewer systems can hook straight
+# Every sink/tub basin drain, garage floor grate, yard storm runoff, wipe, thin-film evaporation
+# step, sip drunk (kind "drunk") and dishwasher wash (kind "dishwasher") reports its volume here so future plumbing/sewer systems can hook straight
 # into `runoff_accepted` or route between `WaterDrain` endpoints, while acting as clean sinks now.
 class_name WaterDrain
 extends Node3D

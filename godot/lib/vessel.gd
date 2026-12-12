@@ -135,6 +135,9 @@ func _ready() -> void:
 		_pour.past = [body.get_rid()]
 	add_child(_pour)
 	set_physics_process(false)   # on only while it pours out
+	var part := get_parent()
+	if part != null and part.has_meta("carried"):   # a loose cup: when it breaks, its water spills
+		(part.get_meta("carried") as Carried).broke.connect(_spill, CONNECT_DEFERRED)
 
 
 func set_liquid(colour: Color) -> void:
@@ -208,7 +211,7 @@ func _drain_endpoint_id() -> StringName:
 func add(litres: float, colour := Water.COLOUR) -> void:
 	var prev := water
 	var added := litres * gain
-	var after := minf(water + added, maxf(water, holds + maxf(POURS, Water.FULL * 1.5)))
+	var after := water + added   # no cap: what it can't hold runs over its rim (_physics_process)
 	if after > 0.0001 and added > 0.0:
 		set_liquid(liquid.lerp(colour, clampf(added / after, 0.0, 1.0)))
 		if has_meta("water_temp"):
@@ -229,11 +232,33 @@ func falling() -> float:
 	return _sent - _pour.poured if _pour != null else 0.0
 
 
-func tidy() -> void:
+# `litres` of its water leave the world: drunk, or washed down a dishwasher's drain. The ledger says how.
+func take(litres: float, kind: StringName) -> void:
+	var gone := clampf(litres, 0.0, water)
+	water -= gone
+	WaterDrain.record_drain(_drain_endpoint_id(), gone / maxf(gain, 0.001), liquid, kind)
+
+
+# Empties it at once, and stops its stream: gives back the litres that were in it or still to fall from it,
+# for the caller to put somewhere or write down.
+func empty() -> float:
+	var litres := water / maxf(gain, 0.001) + falling()
 	water = 0.0
 	_sent = 0.0
 	if _pour != null:
 		_pour.poured = 0.0
+		_pour.flow = 0.0
+	return litres
+
+
+# It broke: its water splashes down where it was (lib/water.gd), and is not lost with it.
+func _spill() -> void:
+	if is_inside_tree():
+		Water.splash(get_world_3d(), get_tree().current_scene, global_position, empty(), liquid, _pour.past)
+
+
+func tidy() -> void:
+	WaterDrain.record_wiped(empty())   # tidied away, as a cloth would
 	if has_meta("water_temp"):
 		set_meta("water_temp", 0.0)
 	_slosh = Vector2.ZERO
@@ -276,10 +301,6 @@ func _update_slosh(dt: float) -> void:
 func _process(dt: float) -> void:
 	if water <= 0.0 and _told == 0.0 and _pour.flow == 0.0 and not _surface.visible:
 		return   # empty, and already drawn so: nothing to do this frame
-	var holder_part := get_parent() as Node3D
-	var owner_carried: Carried = holder_part.get_meta("carried") if holder_part and holder_part.has_meta("carried") else null
-	if (owner_carried and owner_carried.broken) or (holder_part and not holder_part.visible):   # it broke (ignore RoomView hiding whole rooms)
-		water = 0.0
 	# Settled, still, as full as it was and not being heated (the stove sets water_temp): all below would
 	# come out as it did last frame. A full bottle on a shelf, a cup on the table, costs no more than this.
 	if _resting and _ripple == 0.0 and water == _rest_water and sealed == _rest_sealed and global_transform == _rest_xf \
@@ -369,12 +390,13 @@ func _process(dt: float) -> void:
 # Pouring out is done here, on the physics tick, where its stream runs, and not in _process: frames and
 # ticks do not come one for one, so a stream told a rate each frame carried a little more or less than
 # the vessel lost. Each tick the stream is given what the vessel loses in that tick, and says what it
-# carried: four half-litre bottles fill a two-litre one.
+# carried: four half-litre bottles fill a two-litre one. The stream carries real litres; in here each
+# counts `gain` (a bath's), so a bath running over spills only the water that fell in.
 func _physics_process(dt: float) -> void:
-	water = maxf(water + _sent - _pour.poured, 0.0)   # what the stream did not carry last tick is still in here
+	water = maxf(water + (_sent - _pour.poured) * gain, 0.0)   # what the stream did not carry last tick is still in here
 	_pour.poured = 0.0
-	_sent = clampf(water - _keeps, 0.0, _pour_rate * dt)
-	water -= _sent
+	_sent = clampf(water - _keeps, 0.0, _pour_rate * dt) / gain
+	water -= _sent * gain
 	_pour.flow = _sent / dt / Water.FULL
 	if _sent <= 0.0:
 		set_physics_process(false)

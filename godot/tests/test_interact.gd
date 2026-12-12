@@ -2054,6 +2054,103 @@ func _water_accounting_and_flow_checks() -> void:
 	check("four half-litre bottles fill a two-litre bottle (%.6f L)" % big.water, absf(big.water - 2.0) < 0.00001)
 	big.free()
 
+	# 8. A vessel's water leaves the world only through the ledger: what a full cup can't hold runs over,
+	#    a broken cup spills, a hidden one keeps its water, and tidying, washing and drinking are written down.
+	var away := base + Vector3(64.0, 0.0, 0.0)   # nothing under it: what runs over is written down as run off
+	var brim := _test_vessel(away, 0.5)
+	brim.water = 0.5
+	had = _water_accounted()
+	brim.add(1.0)   # a litre into a full half-litre cup
+	for i in 72 * 6:
+		await get_tree().physics_frame
+		if brim.water <= brim.holds and brim._pour.flow == 0.0:
+			break
+	check("what a full cup can't hold runs over its brim, and none of it is lost (%.6f of 1.000000 L more, %.4f L left)" % [_water_accounted() - had, brim.water],
+			absf(_water_accounted() - had - 1.0) < 0.00001 and brim.water <= brim.holds + 0.00001)
+	brim.free()
+
+	var bath := _test_vessel(away, 2.0)
+	bath.gain = 50.0   # each litre that falls in counts 50: what runs over is only a fiftieth as much water
+	bath.water = 2.0
+	had = _water_accounted()
+	bath.add(0.005)
+	for i in 72 * 4:
+		await get_tree().physics_frame
+		if bath.water <= bath.holds and bath._pour.flow == 0.0:
+			break
+	check("a bath whose water counts for more spills only the water that fell in (%.6f of 0.005000 L more)" % (_water_accounted() - had),
+			absf(_water_accounted() - had - 0.005) < 0.00001)
+	bath.free()
+
+	var hider := Node3D.new()
+	add_child(hider)
+	var hidden := _test_vessel(away, 0.5, hider)
+	hidden.water = 0.2
+	hider.visible = false
+	await _frames(4)
+	check("a hidden vessel keeps its water (%.4f of 0.2000 L)" % hidden.water, is_equal_approx(hidden.water, 0.2))
+	hidden.water = 0.3
+	had = _water_accounted()
+	hidden.tidy()
+	check("tidying a vessel writes its water down (%.6f L out)" % (_water_accounted() - had), hidden.water == 0.0 and absf(_water_accounted() - had) < 0.00001)
+	hider.free()
+
+	var solids := Node3D.new()
+	add_child(solids)
+	var cup := _test_cup(solids, base + Vector3(3.2, 0.5, -1.0), "glass")   # over the lower slab
+	cup.water = 0.3
+	await _frames(2)
+	had = _water_accounted()
+	(cup.get_parent().get_meta("carried") as Carried).shatter()
+	await _frames(6)
+	check("a broken cup spills its water rather than losing it (%.6f L out, %.4f L left in it)" % [_water_accounted() - had, cup.water],
+			cup.water == 0.0 and absf(_water_accounted() - had) < 0.00001)
+
+	var washer: Node3D = (load("res://behaviours/dishwasher.gd") as GDScript).new()
+	add_child(washer)
+	washer.set_physics_process(false)   # no door or racks: only its wash is tried
+	washer.prop = washer
+	washer.global_position = away + Vector3(0.0, 0.0, 3.0)
+	var dirty := _test_cup(solids, washer.to_global(washer.TUB.get_center()), "ceramic")
+	dirty.water = 0.2
+	await _frames(2)
+	had = _water_accounted()
+	washer._wash_contents()
+	check("a dishwasher washes a cup's water down its drain, and says so (%.6f L out)" % (_water_accounted() - had),
+			washer.cleaned_items == 1 and dirty.water == 0.0 and absf(_water_accounted() - had) < 0.00001)
+	washer.free()
+
+	var can_mi := MeshInstance3D.new()
+	can_mi.mesh = CylinderMesh.new()
+	(can_mi.mesh as CylinderMesh).top_radius = 0.033
+	(can_mi.mesh as CylinderMesh).bottom_radius = 0.033
+	(can_mi.mesh as CylinderMesh).height = 0.122
+	add_child(can_mi)
+	can_mi.global_position = away + Vector3(0.0, 1.0, 6.0)
+	var can_c := Carried.make(can_mi, solids, {"tag": "grabbable", "kind": "prop", "material": "metal", "mass": 0.38})
+	can_mi.set_meta("carried", can_c)
+	var can: Node = (load("res://behaviours/soda_can.gd") as GDScript).new()
+	add_child(can)
+	can.setup(can_mi, null)
+	can.open_can()
+	var drinker := Drinker.new()
+	add_child(drinker)
+	drinker.head = Node3D.new()
+	drinker.add_child(drinker.head)
+	drinker.head.global_position = can.rim_world() + Vector3(0.0, 0.07, 0.0)
+	can.app = drinker
+	can_c.holder = left_hand
+	had = _water_accounted()
+	can._physics_process(0.5)   # half a second's sip
+	can_c.holder = null
+	check("drinking from a can writes down what was drunk (%.4f L drunk, %.6f L out)" % [0.355 - can.vessel.water, _water_accounted() - had],
+			can.vessel.water < 0.355 - 0.04 and absf(_water_accounted() - had) < 0.00001)
+	can.free()
+	drinker.free()
+	for mi: Node in [cup.get_parent(), dirty.get_parent(), can_mi]:
+		mi.free()
+	solids.free()
+
 	for p_old in get_tree().get_nodes_in_group(Water.PUDDLES):
 		if is_instance_valid(p_old):
 			p_old.free()
@@ -2069,6 +2166,37 @@ func _water_accounted() -> float:
 	var s := WaterDrain.summary(get_tree())
 	return float(s["active_surface_litres"]) + float(s["active_vessel_litres"]) + float(s["falling_litres"]) \
 			+ float(s["drained_litres"]) + float(s["evaporated_litres"]) + float(s["wiped_litres"])
+
+
+# An upright open vessel at `at`, holding `holds` litres, under `parent` (this test, by default).
+func _test_vessel(at: Vector3, holds: float, parent: Node = self) -> Vessel:
+	var v := Vessel.new()
+	v.holds = holds
+	v.deep = 0.10
+	v.bottom = Vector2(0.04, 0.04)
+	v.mouth = Vector2(0.04, 0.04)
+	parent.add_child(v)
+	v.global_position = at
+	return v
+
+
+# A loose cup of `material` at `at`, with its vessel, as a room's grabbable cup is made.
+func _test_cup(solids: Node3D, at: Vector3, material: String) -> Vessel:
+	var mi := MeshInstance3D.new()
+	mi.mesh = CylinderMesh.new()
+	(mi.mesh as CylinderMesh).top_radius = 0.04
+	(mi.mesh as CylinderMesh).bottom_radius = 0.035
+	(mi.mesh as CylinderMesh).height = 0.10
+	add_child(mi)
+	mi.global_position = at
+	mi.set_meta("carried", Carried.make(mi, solids, {"tag": "grabbable", "kind": "prop", "material": material, "mass": 0.3}))
+	return Vessel.of(mi, Vector3.UP)
+
+
+# Stands in for the app where a behaviour wants only its head: the player's mouth.
+class Drinker extends Node:
+	var head: Node3D
+	var grabber = null
 
 
 func _fixed_box(at: Vector3, size: Vector3, layer: int) -> StaticBody3D:

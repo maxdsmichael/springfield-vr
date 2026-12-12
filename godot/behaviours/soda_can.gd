@@ -146,7 +146,7 @@ func _physics_process(dt: float) -> void:
 		if app != null and "head" in app and app.head != null:
 			var mouth: Vector3 = (app.head as Node3D).global_position + Vector3(0.0, -0.07, 0.0)
 			if rim_world().distance_to(mouth) < DRINK_NEAR:
-				vessel.water = maxf(0.0, vessel.water - DRINK_RATE * dt)
+				vessel.take(DRINK_RATE * dt, &"drunk")
 				_sip_cd -= dt
 				if _sip_cd <= 0.0:
 					_sip_cd = 0.38
