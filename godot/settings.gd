@@ -29,6 +29,9 @@ const OPTIONS := [
 	# How the TV's one speaker sounds (behaviours/tv.gd).
 	{"key": "tv_sound", "group": "Look and sound", "label": "TV speaker", "values": ["clear", "small", "old"],
 	 "names": ["Clear", "Small", "Old and tinny"], "default": 1},
+	# Where the TV starts an episode (behaviours/tv.gd, from tools/media.py's starts.json).
+	{"key": "intro", "group": "Look and sound", "label": "Episodes start", "values": ["show", "couch", "full"],
+	 "names": ["After the opening", "At the couch gag", "With the opening"], "default": 0},
 	# Cartoon time-of-day palettes & cel sky (decision L2): fixed presets, local clock, or 15-minute loop.
 	{"key": "time", "group": "The house", "label": "Time of day", "values": ["day", "twilight", "night", "local", "cycle"],
 	 "names": ["Day", "Twilight", "Night", "Local time", "15m cycle"], "default": 0},

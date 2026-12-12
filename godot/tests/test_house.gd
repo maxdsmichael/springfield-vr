@@ -266,6 +266,29 @@ func _tv() -> void:
 	await _frames(40)
 	check("near its middle it catches there, and the picture is clear", absf(ear.angle()) < 0.01 and tv.detune < 0.01)
 
+	# Where an episode starts, by the "Episodes start" setting, from tools/media.py's starts.json.
+	var kept: Dictionary = tv.starts
+	tv.starts = {"S03E09": {"intro": 0.0, "couch": 66.2, "show": 78.6}, "S04E05": null,
+			"S03E07": {"intro": 42.5, "couch": 108.7, "show": 121.1}}
+	var at := func(file: String, intro: String) -> float: return tv.start_at("user://episodes/" + file, intro)
+	check("with the opening, an episode starts at its beginning", at.call("S03E09.ogv", "full") == 0.0)
+	check("at the couch gag, or after the opening, where starts.json says",
+			at.call("S03E09.ogv", "couch") == 66.2 and at.call("S03E09.ogv", "show") == 78.6 and tv._jump_at < 0.0)
+	check("one with no opening found starts at its beginning", at.call("S04E05.ogv", "show") == 0.0)
+	check("a scene before the opening plays first, and the opening is to be jumped over",
+			at.call("S03E07.ogv", "show") == 0.0 and tv._jump_at == 42.5 and tv._jump_to == 121.1)
+	check("a short clip starts.json doesn't know starts at its beginning", at.call("S01E01 Test Signal.ogv", "show") == 0.0)
+	tv.starts = kept
+	for i in 60:
+		if tv.video.is_playing() and tv.static_left <= 0.0:
+			break
+		await _frames(1)
+	tv._jump_at = 0.0   # the test signal is a second long: its "opening" comes at once, and is jumped to 0.6 s
+	tv._jump_to = 0.6
+	await _frames(2)
+	check("playing, it jumps over the opening when it comes (at %.2f s)" % tv.video.stream_position,
+			tv._jump_at < 0.0 and tv.video.stream_position >= 0.55)
+
 	# The plug pulled from the wall: the set goes off and stays dead until it is back in.
 	check("the set is on and plugged in", tv.on and tv.plugged)
 	await _go(left, tv.socket + Vector3(0.3, 0.2, 0.3))
