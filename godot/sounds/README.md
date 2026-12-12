@@ -40,7 +40,7 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `rain_drip_2` | Single drop on wood | Once | Elements-Library, CC0 1.0 |
 | `rain_drip_3` | Single drop on wood | Once | Elements-Library, CC0 1.0 |
 | `umbrella_open` | Umbrella opening | Once | funkysandwich, CC0 1.0 |
-| `umbrella_close` | Umbrella snapping shut at the press of a button | Once | OpenWindow_2023_Group_14, CC BY 4.0 |
+| `umbrella_close` | Umbrella snapping shut at the press of a button | Once | Liora Caplan, OpenWindow_2023_Group_14, CC BY 4.0 |
 | `thunder_near_1` | Close crack of thunder | Once | InspectorJ, CC BY 4.0 |
 | `thunder_near_2` | Close peal of thunder | Once | bastipictures, CC0 1.0 |
 | `thunder_far_1` | Distant rolling thunder | Once | mikala_oidua, CC0 1.0 |
