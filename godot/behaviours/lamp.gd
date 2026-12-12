@@ -8,6 +8,8 @@ const QUIET := 0.4    # seconds after a thrown thing works it, before another ca
 const PULLED := 0.3   # seconds a chain stays down when a thrown thing pulls it
 const SWING_HIT_SPEED := 1.25
 const SWING_COOLDOWN_MS := 140
+const LAMPLIGHT := Color(1.0, 0.93, 0.62)   # an ordinary bulb's warm light
+const BULB_SHOWS := 0.2                     # how much of the bulb's own light comes through the weave unchanged
 # A soft glow round a lit bulb, always facing you. It is the same for every lamp, so every halo shares
 # one material (halo_paint): one shader to compile, which the house's warm-up can draw.
 const HALO_SHADER := """
@@ -204,12 +206,25 @@ func _build_surface_glows(mi: MeshInstance3D, bulb_center_world: Vector3) -> Arr
 		paint.set_shader_parameter("glow", 0.88 if is_bulb else 0.58)
 		paint.set_shader_parameter("bulb_local", bulb_loc)
 		paint.set_shader_parameter("bulb_radius", b_rad)
+		paint.set_shader_parameter("tint", Color.WHITE)   # set, so House._paint gives it the room's light
+		var cloth := Color.WHITE
 		if own != null:
-			paint.set_shader_parameter("colour", own.get_meta("lit", own.albedo_color))
+			cloth = own.get_meta("lit", own.albedo_color)
+			paint.set_shader_parameter("colour", cloth)
 			if own.albedo_texture != null:
 				paint.set_shader_parameter("picture", own.albedo_texture)
+				cloth *= Matter.colour_of(mi)   # a palette picture: its colour is in the picture (read once, loading)
+		paint.set_shader_parameter("light", through(cloth))
 		mats.append(paint)
 	return [offs, mats]
+
+
+# Lamplight as it comes through cloth of this colour: the cloth's colour at full strength, with a little of
+# the bulb's own light. A red shade glows a warm red, a cream one cream, a white bulb the bulb's own light.
+static func through(cloth: Color) -> Color:
+	var top := maxf(maxf(cloth.r, cloth.g), maxf(cloth.b, 0.1))
+	var hue := Color(cloth.r / top, cloth.g / top, cloth.b / top)
+	return (hue * LAMPLIGHT).lerp(LAMPLIGHT, BULB_SHOWS)
 
 
 func _add_halo(target: MeshInstance3D) -> void:

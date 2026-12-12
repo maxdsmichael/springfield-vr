@@ -1287,9 +1287,15 @@ func _lamp_checks() -> void:
 	check("and the room's lights are left alone", lamp.on and (wall.get_surface_override_material(0) as BaseMaterial3D).albedo_color.is_equal_approx(lit_wall))
 	app.house.light(room, false)
 	check("the room going dark leaves a floor lamp lit", other.on and shade.material_override is ShaderMaterial)
+	var dim: Variant = (shade.material_override as ShaderMaterial).get_shader_parameter("tint")
+	check("and its shade still takes the dark room's light, as the wall does (%s)" % [dim], dim is Color and (dim as Color).v < 0.8)
 	app.house.light(room, true)
 	var glow := shade.material_override as ShaderMaterial
 	check("it glows in its own colour pushed toward lamplight", (glow.get_shader_parameter("colour") as Color).is_equal_approx(Color(0.6, 0.2, 0.1)))
+	# Playtest: a red shade lit went "from this red looking lamp to pure white". Lamplight through red cloth is red.
+	var through: Variant = glow.get_shader_parameter("light")
+	check("the light through a red shade is a warm red, not white (%s)" % [through],
+			through is Color and (through as Color).r > 0.9 and (through as Color).g < 0.6 and (through as Color).b < (through as Color).g)
 	PushButton.fake_tips = []
 	await _frames(3)
 	check("let go, it stays on", other.on)
