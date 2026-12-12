@@ -302,7 +302,8 @@ func _grip_off_bat(t: Node) -> void:
 
 
 # Bart's slingshot loads a marble one-handed with the top thumb button, stretches its rubber bands to the
-# off-hand, and launches on release; swinging Bart's bat cracks the yellow toy ball across the room.
+# off-hand, and launches on release, a dozen times; dropped and tidied, its pouch and bands stay on it.
+# Swinging Bart's bat cracks the yellow toy ball across the room.
 func _slingshot_and_batting(t: Node) -> void:
 	t.app.player.spawn(at(1.5, 1.8, 0.0), 0.0)
 	await t._frames(6)
@@ -343,8 +344,38 @@ func _slingshot_and_batting(t: Node) -> void:
 		await t._frames(4)
 		t.check("releasing the drawn pouch twangs the bands and launches the marble fast (shots=%d, %.1f m/s)" % [sling_b.shots, marble.body.linear_velocity.length() if marble else 0.0],
 				sling_b.shots == 1 and marble != null and marble.body.linear_velocity.length() > 6.0)
+		# More shots than it has marbles: the first ones fired come back to the pouch. Nothing is made for a
+		# shot, so no outline is added (or left behind by a marble taken away).
+		var made_before: int = sling_b.get_child_count()
+		var ink_before: int = t.app.house.ink_nodes.size()
+		for i in sling_b.MAX_MARBLES + 1:
+			await t._go(t.right, at(1.9, 1.9, 1.0), 6)
+			t.thumbing[t.left] = true
+			await t._frames(3)
+			t.thumbing[t.left] = false
+			await t._frames(2)
+			var at_pouch: Vector3 = sling_b._pouch_node.global_position
+			await t._go(t.right, at_pouch, 8)
+			await t._grip(t.right, true)
+			await t._go(t.right, at_pouch + Vector3(0.0, -0.04, 0.36), 14)
+			await t._frames(2)
+			await t._grip(t.right, false)
+			await t._frames(4)
+		t.check("%d shots in all, with %d marbles taken in turn: nothing made, no outline added (%d things, was %d; %d outlines, was %d)" % [
+				sling_b.shots, sling_b.marbles.size(), sling_b.get_child_count(), made_before, t.app.house.ink_nodes.size(), ink_before],
+				sling_b.shots == sling_b.MAX_MARBLES + 2 and sling_b.marbles.size() == sling_b.MAX_MARBLES
+				and sling_b.get_child_count() == made_before and t.app.house.ink_nodes.size() == ink_before)
 		await t._grip(t.left, false)
-		await t._frames(10)
+		await t._frames(40)
+		t.check("dropped, the slingshot takes its pouch and bands down with it (%s)" % _sling_strays(sling_b), _sling_strays(sling_b) == "")
+		# "Tidy the room" now, not only at the end: a dozen marbles about the room (one may knock the desk
+		# lamp's plug out of the wall) would spoil the tests after this one.
+		t.app.house.tidy()
+		await t._frames(30)
+		var out := sling_b.get_children().filter(func(m: Node) -> bool: return m is RigidBody3D and (m as RigidBody3D).is_visible_in_tree())
+		t.check("tidying puts the slingshot's marbles away, its pouch and bands back on it (%d marbles still out%s)" % [
+				out.size(), "; " + _sling_strays(sling_b) if _sling_strays(sling_b) else ""],
+				out.is_empty() and sling_b.marbles.is_empty() and _sling_strays(sling_b) == "")
 
 	var bat_b: Node = _mine(t, "bat")
 	var bat_c: Carried = t._holdable("Loose bat", ROOM)
@@ -429,6 +460,30 @@ func _tidy(t: Node) -> void:
 	var chest: Node = _mine(t, "toy_chest")
 	if sk and chest:
 		t.check("tidied, the skateboard and the toy box do no work each frame", not sk.is_physics_processing() and not chest.is_physics_processing())
+
+
+# What of the slingshot's pouch and bands is not on it, at rest: the pouch between the fork tips, each band
+# from its tip to the pouch. And any outline of its things filed apart from its part with the room view,
+# which would be left drawn when its part is put out of sight. "" when all is as it should be.
+static func _sling_strays(s: Node) -> String:
+	var prop: Node3D = s.prop
+	var rest := prop.to_global(s._pouch_rest_local)
+	var out := []
+	var off: float = (s._pouch_node as Node3D).global_position.distance_to(rest)
+	if off > 0.005:
+		out.append("pouch %.2f m off" % off)
+	for band: Array in [[s._band_l, s._fork_l_local], [s._band_r, s._fork_r_local]]:
+		var mi: MeshInstance3D = band[0]
+		var gap := maxf((mi.global_transform * Vector3(0, -0.5, 0)).distance_to(prop.to_global(band[1])),
+				(mi.global_transform * Vector3(0, 0.5, 0)).distance_to(rest))
+		if gap > 0.005:
+			out.append("%s %.2f m off" % [mi.name, gap])
+	for ink: MeshInstance3D in prop.find_children("*", "MeshInstance3D", true, false) + s.find_children("*", "MeshInstance3D", true, false):
+		var part := ink.get_parent()
+		var is_ink: bool = ink.material_override == s.app.house.ink_material or ink.material_override == s.app.house.line_material
+		if is_ink and part is MeshInstance3D and ink.has_meta("room_view") != part.has_meta("room_view"):
+			out.append("outline of %s drawn apart from it" % part.name)
+	return ", ".join(out)
 
 
 # This room's behaviour of that script, and on that prop if it says which prop it runs.
