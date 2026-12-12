@@ -75,11 +75,11 @@
         "hinge": {"line": [[2.22, 3.19, 0.96], [2.22, 3.13, 0.96]], "min": -40, "max": 40}}
      ]},
 
-    {"name": "armchair", "tag": "fixed", "colour": "#4FA35A", "note": "The living room's armchair from the game, painted green, facing the TV.",
+    {"name": "armchair", "tag": "grabbable", "material": "cloth", "mass": 22.0, "colour": "#4FA35A", "note": "The living room's armchair from the game, painted green, facing the TV.",
      "source": {"game": [[[-15.5, -6.5, -0.05], [-13.7, -5.2, 1.4]]]},
      "fit": {"x": 0.9, "z": 0.9}, "rot": 180, "at": {"x": 1.7, "y": 1.75}},
 
-    {"name": "beanbag", "tag": "fixed", "colour": "#D9502B",
+    {"name": "beanbag", "tag": "grabbable", "material": "cloth", "mass": 4.0, "colour": "#D9502B",
      "note": "The game has no beanbag: it is two squashed balls drawn round a game wall outlet, made tiny and hidden inside.",
      "source": {"game": [[[-13.74, -3.5, 0.24], [-13.5, -3.35, 0.55]]]}, "fit": {"x": 0.01, "y": 0.01, "z": 0.012}, "at": {"x": 2.9, "y": 2.1, "z": {"bottom": 0.2}},
      "add": [

@@ -24,6 +24,11 @@ CUTS = {
     'break_glass_1': ('glassbreak', 2.77, 3.68, -5, 0),
     'break_glass_2': ('glassbreak', 6.10, 7.17, -5, 0),
     'break_glass_3': ('glassbreak', 11.80, 13.00, -5, 0),
+    # A grill or its lid landing: thaighaudio's lid drops and SamsterBirdies' sheet metal (CC0).
+    'land_sheet_metal_1': ('metal_lid_drops', 3.98, 4.85, -6, 0),
+    'land_sheet_metal_2': ('metal_lid_drops', 7.98, 8.62, -6, 0),
+    'land_sheet_metal_3': ('metal_lid_drops', 15.97, 17.00, -6, 0),
+    'land_sheet_metal_4': ('sheet_metal_drop', 5.05, 6.65, -6, 0),
 }
 
 KENNEY_CUTS = {

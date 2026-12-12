@@ -222,6 +222,13 @@ func _loose_things() -> void:
 	var rests := chair.body.global_transform * chair.box.get_center()
 	check("let go, it lands on the floor (its middle is %.2f m up)" % rests.y, rests.y > 0.15 and rests.y < 0.7)
 
+	# Chairs move; the couch and the beds stay put (the user's wish: "not the couch, not beds").
+	var fixed_loose: Array[String] = []
+	for h: Holdable in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if h is Carried and (h as Carried).looks and String((h as Carried).looks.name) in ["couch", "bed"]:
+			fixed_loose.append(str((h as Carried).looks.get_path()))
+	check("the couch and the beds are fixed, not loose things %s" % fixed_loose, fixed_loose.is_empty())
+
 	# The coffee maker lifted off the counter and put back stays on the counter.
 	var kettle: Carried = _holdable("Loose coffee maker")
 	var home := kettle.body.global_position
@@ -1136,6 +1143,32 @@ func _holdable(part_name: String, room := "") -> Holdable:
 		if name_is == part_name and _in_room(seen, room):
 			return h
 	return null
+
+
+# A chair: a loose thing a hand can drag, tip and carry, as heavy as a real one. It waits frozen where
+# the room put it. Knocked loose and let fall 3 cm, it lands upright on the floor, where it stood (not in
+# a table, not through the floor), and goes to sleep: no jitter. "Tidy the room" puts it back.
+func _movable_chair(part_name: String, room: String, low_kg: float, high_kg: float) -> void:
+	var chair := _holdable("Loose " + part_name, room) as Carried
+	check("the %s is a loose thing a hand can move" % part_name, chair != null)
+	if chair == null:
+		return
+	app.house.tidy()   # where the room put it, whatever an earlier test did with it
+	await _frames(3)
+	check("the %s weighs as a real one does (%.1f kg)" % [part_name, chair.body.mass], chair.body.mass >= low_kg and chair.body.mass <= high_kg)
+	check("the %s waits frozen where the room put it" % part_name, chair.body.freeze)
+	var home := chair.body.global_transform
+	chair.body.freeze = false
+	chair.body.global_position += Vector3(0, 0.03, 0)
+	await _frames(150)
+	var now := chair.body.global_transform
+	var aside := Vector2(now.origin.x - home.origin.x, now.origin.z - home.origin.z).length()
+	check("let fall, the %s lands upright where it stood and sleeps (%.3f m from its height, %.3f m aside, asleep: %s)" % [part_name, now.origin.y - home.origin.y, aside, chair.body.sleeping],
+			chair.body.sleeping and absf(now.origin.y - home.origin.y) < 0.015 and aside < 0.03 and now.basis.y.normalized().y > 0.99)
+	chair.body.global_position += Vector3(0, 0.25, 0)   # somewhere else, for tidying to bring it back from
+	app.house.tidy()
+	await _frames(3)
+	check("tidying puts the %s back where it was" % part_name, chair.body.freeze and chair.body.global_position.distance_to(home.origin) < 0.005)
 
 
 # The push button on the part with this name, and a room as for _holdable.

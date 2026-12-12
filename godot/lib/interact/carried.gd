@@ -42,6 +42,8 @@ const THROWS_OFF := 1.5     # metres a second: striking something this fast, it 
 const KEEPS_UP := 1.5        # kilograms: up to this it follows the hand at once; heavier things lag
 const TWO_HAND_SIZE := 0.30  # metres: long tools and wide boxes can be held with both hands at once
 const TWO_HAND_MASS := 2.5   # kilograms: heavy things can be lifted with both hands to halve the weight lag
+const HEAVY := 20.0          # kilograms in one hand: at this and over, it hangs SAG low and is slowest to follow and to turn
+const SAG := 0.10            # metres: how far below the hand the heaviest one-handed lift hangs
 const PALM_OUT := 0.08      # metres: a palm this far from the outside of a thing or less is put on it. Further inside, it is a big hollow thing (a chair)
 const BIG := 0.4             # metres: taller loose things stop the walking body. Smaller ones would trip it
 const SEAT_TILT := 0.75      # set down on a seat tipped further than this (the cosine: about 40 degrees), it is being poured or dropped, not put down
@@ -642,7 +644,22 @@ func shatter() -> void:
 	broke.emit()
 
 
+# Where the hands want it. A heavy thing hangs lower than the hands hold it, as an arm gives under the
+# weight: by mass, up to SAG at HEAVY. The hand you see stays on the thing, so it hangs with it.
 func _wanted_pose() -> Transform3D:
+	var pose := _hand_pose()
+	pose.origin.y -= SAG * _heft()
+	return pose
+
+
+# How heavy it is for the hands holding it: 0 up to KEEPS_UP (it feels exactly as it always did), 1 at
+# HEAVY in one hand. Two hands share the weight, as they do for the lag, so they lift it higher and quicker.
+func _heft() -> float:
+	var eff_mass := body.mass * (0.42 if second_holder != null else 1.0)
+	return clampf((eff_mass - KEEPS_UP) / (HEAVY - KEEPS_UP), 0.0, 1.0)
+
+
+func _hand_pose() -> Transform3D:
 	if second_holder == null or not is_instance_valid(second_holder):
 		return holder.global_transform * _grip
 	var q1 := (holder.global_basis * _grip.basis).orthonormalized().get_rotation_quaternion()
@@ -704,9 +721,13 @@ func _physics_process(dt: float) -> void:
 		return
 	var keen := 1.0 if eff_mass <= KEEPS_UP else clampf(weight_share, 0.075, 1.0)
 	var max_speed := TOP_SPEED if eff_mass <= KEEPS_UP else lerpf(2.4, TOP_SPEED, weight_share)
+	var heft := _heft()   # heavier still: slower to follow, to speed up and to turn (0 for light things)
+	keen *= 1.0 - 0.6 * heft
+	max_speed *= 1.0 - 0.5 * heft
 	if nudging:
 		max_speed = minf(max_speed, maxf(_hand_speed, _hand_speed_was) + NUDGES)
 	var max_spin := TOP_SPIN if eff_mass <= KEEPS_UP else lerpf(3.5, TOP_SPIN, weight_share)
+	max_spin *= 1.0 - 0.6 * heft
 	if body.mass >= 4.5 and lag > 0.06 and _hand_speed > 0.25:
 		_strain_clock -= dt
 		if _strain_clock <= 0.0:

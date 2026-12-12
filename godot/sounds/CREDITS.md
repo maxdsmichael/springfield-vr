@@ -125,6 +125,8 @@ These sources are [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The
 | `garage_door_hum.wav` | [MrM_GarageDoorOpen](https://freesound.org/people/mrmccormack/sounds/116604/) by mrmccormack |
 | `bottle_pop_1.ogg` | [Beer bottle - Pop and cling](https://freesound.org/people/ldezem/sounds/386169/) by ldezem |
 | `break_glass_1.ogg`, `break_glass_2.ogg`, `break_glass_3.ogg` | [Glass Bottle Breaking](https://freesound.org/people/IENBA/sounds/607910/) by the IENBA Animation and Video Games class of 2021 |
+| `land_sheet_metal_1.ogg`, `land_sheet_metal_2.ogg`, `land_sheet_metal_3.ogg` | [071616 Metal lid drops](https://freesound.org/people/thaighaudio/sounds/350809/) by thaighaudio: three single drops, each with its ring |
+| `land_sheet_metal_4.ogg` | [Dropping sheet metal](https://freesound.org/people/SamsterBirdies/sounds/587442/) by SamsterBirdies: the louder of its two drops |
 | `picture_knock_1.ogg`, `picture_knock_2.ogg`, `picture_knock_3.ogg`, `land_glass_1.ogg`, `land_glass_2.ogg`, `land_glass_3.ogg`, `record_lid_down.ogg`, `needle_drop.ogg` | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds). The lid and stylus use quiet recorded stand-ins. |
 
 ## Household recordings

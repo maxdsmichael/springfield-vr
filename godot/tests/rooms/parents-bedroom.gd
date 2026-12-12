@@ -9,6 +9,7 @@ const OFFSET := Vector3(0, 2.74, 5.24)   # a room point (x, y, z) is (x, z, -y) 
 
 
 func run(t: Node) -> void:
+	await t._movable_chair("vanity stool", ROOM, 3.0, 5.5)   # a small upholstered stool
 	await _lamps(t)
 	await _alarm_clock(t)
 	for drawer in ["dresser west drawer 1", "dresser east drawer 3", "vanity west drawer 2", "vanity east drawer 1"]:

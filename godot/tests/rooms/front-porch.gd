@@ -362,6 +362,19 @@ func _mailbox_and_birdbath() -> void:
 		flag.set_angle(flag.high * 0.9)
 		await t._frames(4)
 		t.check("the mailbox door folds down and its red flag pivots upright", door.angle() > deg_to_rad(70.0) and flag.angle() > deg_to_rad(70.0))
+	# Its post is wood and knocks as wood; the box on it is still galvanized metal.
+	var post := t.app.house.get_node(ROOM).find_child("mailbox", false, false) as MeshInstance3D
+	var hood := post.find_child("mailbox hood", true, false) as MeshInstance3D if post else null
+	var heard := {}
+	for part: MeshInstance3D in [post, hood]:
+		if part == null:
+			continue
+		var middle := part.global_transform * part.get_aabb().get_center()
+		var ray := PhysicsRayQueryParameters3D.create(middle + Vector3(0.3, 0, 0), middle, Layers.HAND_WORLD)
+		var hit := post.get_world_3d().direct_space_state.intersect_ray(ray)
+		heard[part] = Matter.knock_on(hit.collider, hit.shape) if hit else ""
+	t.check("a knock on the mailbox's post sounds of wood (%s), on its box of metal (%s)" % [heard.get(post), heard.get(hood)],
+			heard.get(post) == "door_knock" and heard.get(hood) == "knock_metal")
 	var bath_found := false
 	for v: Vessel in t.get_tree().get_nodes_in_group(Vessel.GROUP):
 		if t._in_room(v, ROOM):

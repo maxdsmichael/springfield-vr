@@ -21,6 +21,8 @@ func run(t: Node) -> void:
 	await _patio_door_and_kitchen_window_sky(t)
 	await _west_path_and_treehouse_climb(t)
 	await _barbecue_retention_fireball_and_water_douse(t)
+	await _barbecue_weight_and_clang(t)
+	await _barbecue_hangs_heavy(t)
 	await _hammock_cellar_and_yard_props(t)
 	t.app._spawn()
 	await t._frames(8)
@@ -200,6 +202,79 @@ func _west_path_and_treehouse_climb(t: Node) -> void:
 	t.app.grabber.release_all()
 	await t._grip(t.left, false)
 	await t._grip(t.right, false)
+
+
+# The kettle grill weighs what a real 22-inch one does, and so does its domed lid. Each is sheet steel:
+# dropped onto the patio, or knocked over, it rings out (land_sheet_metal), not the concrete's knock.
+func _barbecue_weight_and_clang(t: Node) -> void:
+	var bbq: Carried = t._holdable("Loose barbecue", ROOM)
+	var lid: Carried = t._holdable("Loose barbecue lid", ROOM)
+	t.check("the barbecue has its body and its lid", bbq != null and lid != null)
+	if bbq == null or lid == null:
+		return
+	t.check("the kettle grill weighs %.1f kg (12 to 16) and its lid %.1f kg (2.3 to 3.2)" % [bbq.body.mass, lid.body.mass],
+			bbq.body.mass >= 12.0 and bbq.body.mass <= 16.0 and lid.body.mass >= 2.3 and lid.body.mass <= 3.2)
+	t.check("both are sheet steel", bbq.kind == Matter.KINDS.sheet_metal and lid.kind == Matter.KINDS.sheet_metal)
+	t.check("the clang is a real recording in the build (%d takes)" % Sounds.takes("land_sheet_metal").size(), Sounds.takes("land_sheet_metal").size() >= 2)
+	var heard: Array[String] = []
+	var take_re := RegEx.create_from_string("_(?:take)?\\d+$")
+	var listen := func(node: Node):
+		if node is AudioStreamPlayer3D and node.stream:
+			heard.append(take_re.sub(node.stream.resource_path.get_file().get_basename(), ""))
+	t.get_tree().node_added.connect(listen)
+	# The lid comes off and falls half a metre onto the patio, west of the grill; then the grill itself
+	# is lifted a little and let fall.
+	for drop: Array in [[lid, at(5.8, 1.6, 0.5)], [bbq, bbq.body.global_position + Vector3(0, 0.3, 0)]]:
+		var thing: Carried = drop[0]
+		thing.hit.emit(thing.body, thing.body.global_position, 0.0)   # knocked loose, off its seat
+		await t._frames(2)
+		thing.body.global_position = drop[1]
+		thing.body.linear_velocity = Vector3.ZERO
+		thing.body.angular_velocity = Vector3.ZERO
+		heard.clear()
+		await t._frames(70)
+		t.check("the %s dropped on the patio clangs like sheet metal (heard %s)" % [thing.looks.name, heard],
+				heard.has("land_sheet_metal") and not heard.has("knock_concrete"))
+	t.get_tree().node_added.disconnect(listen)
+	t.app.house.tidy()
+	await t._frames(4)
+	t.check("tidying puts the lid back on the grill", lid.seat == bbq and bbq.body.global_transform.origin.distance_to(bbq._home.origin) < 0.005)
+
+
+# Held in one hand, the 14 kg grill hangs several centimetres below the hand (Carried._heft); a second
+# hand takes most of that back. A light thing still sits exactly in the hand.
+func _barbecue_hangs_heavy(t: Node) -> void:
+	var bbq: Carried = t._holdable("Loose barbecue", ROOM)
+	var bone: Carried = t._holdable("Loose chew bone", ROOM)
+	if bbq == null or bone == null:
+		return
+	t.check("a light thing (the %.2f kg chew bone) doesn't hang at all" % bone.body.mass, bone._heft() == 0.0)
+	var b := bbq.box
+	var side := func(x: float) -> Vector3:   # the side of the bowl, below the lid's rim
+		return bbq.body.global_transform * Vector3(x, lerpf(b.position.y, b.end.y, 0.55), b.get_center().z)
+	await t._go(t.left, side.call(b.end.x) + Vector3(0.2, 0, 0))
+	await t._go(t.left, side.call(b.end.x))
+	await t._grip(t.left, true)
+	t.check("a hand at the side of the bowl takes the grill", bbq.holder == t.left)
+	if bbq.holder != t.left:
+		await t._grip(t.left, false)
+		return
+	await t._go(t.left, t.left.global_position + Vector3(0, 0.4, 0), 40)
+	await t._frames(150)
+	var one: float = bbq._hand_pose().origin.y - bbq.body.global_position.y
+	await t._go(t.right, side.call(b.position.x) + Vector3(0, 0.4, 0) + Vector3(-0.2, 0, 0))
+	await t._go(t.right, side.call(b.position.x))
+	await t._grip(t.right, true)
+	await t._frames(150)
+	var two: float = bbq._hand_pose().origin.y - bbq.body.global_position.y
+	t.check("in one hand the grill hangs %.1f cm low (5 to 9), in two %.1f cm (under 3.5)" % [one * 100.0, two * 100.0],
+			one > 0.05 and one < 0.09 and bbq.second_holder == t.right and two < 0.035)
+	await t._grip(t.right, false)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + Vector3(0.5, 0.3, 0))
+	await t._go(t.right, t.right.global_position + Vector3(-0.5, 0.3, 0))
+	t.app.house.tidy()
+	await t._frames(4)
 
 
 func _barbecue_retention_fireball_and_water_douse(t: Node) -> void:

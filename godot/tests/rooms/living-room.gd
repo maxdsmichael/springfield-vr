@@ -13,6 +13,7 @@ func run(t: Node) -> void:
 	await _switch(t)
 	_clock(t)
 	await _fireplace_and_armchair(t)
+	await _armchair(t)
 	await _curtains(t)
 	await _music_and_bench(t)
 	await _tidy(t)
@@ -491,6 +492,58 @@ func _tidy(t: Node) -> void:
 
 # This room's behaviour of that script, and on that prop if it says which prop it runs. Not by the
 # node's name: a second "light_switch (light switch)" in the house is renamed by Godot.
+# The armchair is a chair that moves: a hand on it above the cushion (its back) drags it out into the
+# room, slowly, for it is heavy. Patting its cushion still sits you, wherever it now stands, and while
+# you sit in it no hand can pull it from under you. "Tidy the room" puts it back.
+func _armchair(t: Node) -> void:
+	await t._movable_chair("armchair", ROOM, 18.0, 35.0)   # an upholstered armchair
+	var chair := t._holdable("Loose armchair", ROOM) as Carried
+	var couch: Node = _mine(t, "couch")
+	if chair == null or couch == null or couch.seats.is_empty():
+		return
+	var player: Player = t.app.player
+	var seat: Dictionary = couch.seats[0]
+	var out := Vector3(1, 0, 1).normalized()   # south-east, into the open room, away from the standing lamp
+	var top := chair.body.global_transform * Vector3(chair.box.get_center().x, chair.box.end.y, chair.box.get_center().z)
+	await t._go(t.left, top + Vector3(0, 0.3, 0))
+	await t._go(t.left, top)
+	await t._grip(t.left, true)
+	t.check("a hand above the armchair's seat takes the chair, not the cushion", chair.holder == t.left and not player.seated)
+	var from := chair.body.global_position
+	await t._go(t.left, top + out * 0.5 + Vector3(0, 0.02, 0), 60)   # dragged half a metre out into the room
+	await t._frames(20)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + Vector3(0, 0.6, 0))
+	await t._frames(150)
+	var moved := Vector2(chair.body.global_position.x - from.x, chair.body.global_position.z - from.z).length()
+	t.check("let go, the armchair stands %.2f m out from where it was, upright and asleep" % moved,
+			moved > 0.35 and chair.body.global_basis.y.normalized().y > 0.99 and chair.body.sleeping)
+
+	var cushion: AABB = seat.cushion
+	var pat: Vector3 = couch._to_now() * Vector3(cushion.get_center().x, cushion.position.y + 0.1, cushion.get_center().z)
+	await t._go(t.left, pat + Vector3(0, 0.3, 0))
+	await t._go(t.left, pat)
+	await t._grip(t.left, true)
+	await t._frames(int(Player.SIT_FADE * 2.0 * 60.0) + 20)
+	var eye := player.head.global_position
+	var meant: Vector3 = couch._to_now() * (seat.eye as Vector3)
+	t.check("patting the moved armchair's cushion sits you in it where it stands now (eyes %.3f m from its seat's, %.2f m from where it was built)" % [eye.distance_to(meant), eye.distance_to(seat.eye)],
+			player.seated and eye.distance_to(meant) < 0.01 and eye.distance_to(seat.eye) > 0.3)
+	await t._grip(t.left, false)
+	await t._go(t.right, top + out * 0.5 + Vector3(0, 0.3, 0))
+	await t._go(t.right, chair.body.global_transform * Vector3(chair.box.get_center().x, chair.box.end.y, chair.box.get_center().z))
+	await t._grip(t.right, true)
+	t.check("sitting in it, no hand can take the armchair from under you", chair.holder == null)
+	await t._grip(t.right, false)
+	await t._go(t.right, t.right.global_position + Vector3(0, 0.5, 0))
+	player.stand()
+	await t._frames(int(Player.SIT_FADE * 2.0 * 60.0) + 20)
+	t.check("and you stand up again", not player.seated)
+	t.app.house.tidy()
+	await t._frames(3)
+	t.check("tidying puts the armchair back by the fireplace", chair.body.freeze and chair.body.global_transform.origin.distance_to(chair._home.origin) < 0.005)
+
+
 func _mine(t: Node, script: String, prop_name := "") -> Node:
 	for b: Node in t.app.house.behaviours:
 		var prop = b.get("prop")
