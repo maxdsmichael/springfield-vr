@@ -6,6 +6,11 @@
 # the house warms its shaders behind black (_prime), and pauses straight away. After that no loop is stopped:
 # one that falls silent pauses once it has been quiet for QUIET_S, and goes on from where it was when it is
 # wanted again, which costs a few microseconds.
+#
+# In clear and cloudy weather the beds follow the house palette's own day, dawn, dusk and night weights
+# (House.time_weights), so they cross over as the sky changes colour: over minutes of house time in Local time
+# or the 15-minute cycle, never at a set hour. Dawn brings a chorus of the garden birds, dusk their evening
+# song and the first crickets, and spring nights a few slow crickets under a light breeze.
 extends Node
 
 const Cover := preload("res://lib/rain_cover.gd")
@@ -19,6 +24,8 @@ const PANE := Vector2(4.9, 5.5)         # taps on the nearest window of each fac
 const GUTTER := Vector2(3.3, 3.8)       # a gutter's outlet
 const BOARDS := Vector2(4.9, 5.4)       # rain on the treehouse boards and leaves
 const UNDER_TREE := Vector2(3.9, 4.5)   # close enough that the boards and leaves take over from the open wind
+# Garden bird calls a minute (birds_1..3), for x day, y the dawn chorus, z the evening song.
+const SONG := {"spring": Vector3(2.7, 16.0, 6.0), "summer": Vector3(1.7, 13.0, 5.0), "autumn": Vector3(0.0, 4.0, 1.5), "winter": Vector3.ZERO}
 var players := {}
 var levels := {}   # target gains in linear amplitude
 var thunder := AudioStreamPlayer.new()
@@ -35,7 +42,7 @@ var _near := {}                            # which of the distance checks are on
 var _bird := Timer.new()
 var _mode := ""
 var _season := ""
-var _day := false
+var _time := Vector4(1.0, 0.0, 0.0, 0.0)   # the hour's day, dawn, dusk and night weights, summing to 1
 var _wind := "wind_leaves"
 
 
@@ -144,8 +151,10 @@ func change(mode: String, season: String, hour: float) -> void:
 	_mode = mode
 	_season = season
 	_wind = "wind_winter" if season == "winter" else "wind_leaves"
-	_day = hour >= 5.7 and hour < 18.3
+	_time = _weights(hour)
 	_near.clear()
+	# Spring's crickets chirp slower, and so a little lower: the nights are still cool.
+	players.crickets.pitch_scale = 0.9 if season == "spring" else 1.0
 	_bird.stop()
 	if mode not in ["rain", "storm"]:
 		canopy.stop()
@@ -160,15 +169,20 @@ func change(mode: String, season: String, hour: float) -> void:
 	_ambience()
 
 
+# The house's hour moved (House.daylight_changed: each 0.08 h of house time, or a new Time of day). The new
+# weights move the levels a little; the loops play on.
 func sunlight(hour: float) -> void:
-	var daylight := hour >= 5.7 and hour < 18.3
-	if daylight != _day:
-		_day = daylight
-		_ambience()
+	_time = _weights(hour)
+	_ambience()
 
 
-# Only the change of daylight wakes this mix. The recordings loop in the
-# audio server. A bird answers from a different branch after a long silence.
+static func _weights(hour: float) -> Vector4:
+	var w := House.time_weights(hour)
+	return w / maxf(w.x + w.y + w.z + w.w, 0.001)
+
+
+# Only a change of the hour, weather or season wakes this mix. The recordings loop in the audio server. Birds
+# answer from the garden on a timer: now and then by day, often in the dawn chorus, less in the evening.
 func _ambience() -> void:
 	if _mode == "snow":
 		_level("wind_winter", 0.28)
@@ -176,24 +190,54 @@ func _ambience() -> void:
 	if _mode not in ["clear", "cloudy"] or _walls.yard_bus == &"":
 		return
 	var cloudy := _mode == "cloudy"
-	_level("wind_winter", (0.35 if cloudy else 0.18) if _season == "winter" else 0.0)
+	var winter := _season == "winter"
+	var day := _time.x
+	var dawn := _time.y
+	var dusk := _time.z
+	var night := _time.w
+	_level("wind_winter", (0.35 if cloudy else 0.18) if winter else 0.0)
+	# Wind in the leaves: all autumn, on a cloudy day, and a light breeze under spring's night insects.
 	var leaves := 0.39 if _season == "autumn" else 0.19 if cloudy else 0.0
-	_level("wind_leaves", leaves if _season != "winter" else 0.0)
-	_level("suburb_day", (0.31 if cloudy else 0.44) if _day and _season != "winter" else 0.0)
-	_level("crickets", 0.41 if not _day and _season == "summer" else 0.0)
-	if _day and _season in ["spring", "summer"]:
-		_bird.start(randf_range(5.0, 15.0))
-	else:
+	if _season == "spring":
+		leaves = maxf(leaves, 0.11 * night)
+	_level("wind_leaves", leaves if not winter else 0.0)
+	# The street by day, birds and far traffic: waking under the dawn chorus, thinning through dusk.
+	var street := day + 0.75 * dawn + 0.6 * dusk
+	_level("suburb_day", (0.31 if cloudy else 0.44) * street if not winter else 0.0)
+	# Summer crickets start at dusk and are in full voice by night. Spring's are fewer.
+	var crickets := 0.0
+	if _season == "summer":
+		crickets = 0.41 * (night + 0.55 * dusk)
+	elif _season == "spring":
+		crickets = 0.17 * (night + 0.3 * dusk)
+	_level("crickets", crickets)
+	var rate := _song_rate()
+	if rate < 0.3:
 		_bird.stop()
+	elif _bird.is_stopped() or _bird.time_left > 93.0 / rate:   # none due, or the next due long after a chorus would call
+		_bird.start(60.0 / rate * randf_range(0.2, 0.7))
 
 
+# Garden bird calls a minute at this hour, season and weather.
+func _song_rate() -> float:
+	var song: Vector3 = SONG.get(_season, Vector3.ZERO)
+	return (song.x * _time.x + song.y * _time.y + song.z * _time.z) * (0.7 if _mode == "cloudy" else 1.0)
+
+
+# One call from a branch. The more there are, the further round the garden they come from, some nearer and
+# some further off, and a little higher or lower: several birds, not one.
 func _song() -> void:
+	var rate := _song_rate()
+	if rate < 0.3 or _mode not in ["clear", "cloudy"]:
+		return
+	var chorus := clampf(rate / 12.0, 0.0, 1.0)
 	var yard := String(_walls.yard_bus).trim_prefix(SoundWalls.PREFIX)
 	if yard in _walls.view.rooms:
 		var b: AABB = _walls.view.rooms[yard]
-		var branch := b.get_center() + Vector3(randf_range(-5.0, 5.0), 0.9, randf_range(-2.0, 2.0))
-		Sounds.play("birds", branch, -6.0, randf_range(0.97, 1.03))
-	_bird.start(randf_range(12.0, 33.0) if _season == "spring" else randf_range(22.0, 49.0))
+		var spread := 1.0 + 0.5 * chorus
+		var branch := b.get_center() + Vector3(randf_range(-5.0, 5.0) * spread, 0.9, randf_range(-2.0, 2.0) * spread)
+		Sounds.play("birds", branch, -6.0 - 7.0 * chorus * randf(), randf_range(0.97, 1.03) + randf_range(-0.03, 0.03) * chorus)
+	_bird.start(60.0 / rate * randf_range(0.45, 1.55))
 
 
 func _level(cue: String, gain: float, point := Vector3.INF) -> void:

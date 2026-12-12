@@ -15,6 +15,7 @@ func run(t: Node) -> void:
 	camera.position = Vector3(5.62, 1.55, 9.9)
 	_sky(t, house)
 	await _seasons(t)
+	await _times(t)
 	await _pausing(t)
 	app.settings.reset("weather")
 	app._apply_settings()
@@ -150,6 +151,34 @@ func _seasons(t: Node) -> void:
 	app.panel.changed.emit("season", 1)
 	t.check("spring birds return in daylight", app.weather.season == "spring" and not mix._bird.is_stopped())
 	app.panel.changed.emit("season", 1)
+
+
+# The beds follow the house palette's day, dawn, dusk and night weights, not a switch at a set hour.
+func _times(t: Node) -> void:
+	var app: Node = t.app
+	var mix: Node = app.weather.sound
+	app.weather.configure("clear", "summer")
+	mix.sunlight(13.2)
+	var day_birds: float = mix._song_rate()
+	mix.sunlight(6.4)
+	t.check("the dawn chorus calls far more often than the day's birds, over the waking street",
+			mix._song_rate() > 4.0 * day_birds and not mix._bird.is_stopped() and mix.levels.suburb_day > 0.0)
+	var steps := PackedFloat32Array()   # summer crickets as the clock runs through dusk, 0.08 h a step as the house moves it
+	for i in 50:
+		mix.sunlight(16.5 + 0.08 * i)
+		steps.append(mix.levels.crickets)
+	var jump := 0.0
+	for i in range(1, steps.size()):
+		jump = maxf(jump, absf(steps[i] - steps[i - 1]))
+	mix.sunlight(18.6)
+	t.check("at dusk the first crickets come in under the thinning street, a little each step (largest %.3f)" % jump,
+			jump < 0.03 and steps[0] == 0.0 and steps[-1] > 0.3 and mix.levels.crickets > 0.0 and mix.levels.crickets < 0.41
+			and mix.levels.suburb_day > 0.0 and mix.levels.suburb_day < 0.44)
+	app.weather.configure("clear", "spring")
+	mix.sunlight(23.2)
+	t.check("spring nights have a light bed: fewer, slower crickets and a breeze", mix.levels.crickets > 0.0 and mix.levels.crickets < 0.25
+			and mix.players.crickets.pitch_scale < 1.0 and mix.levels.wind_leaves > 0.0 and mix._bird.is_stopped())
+	mix.sunlight(app.house.solar_hour)
 
 
 # A loop that falls silent pauses and later goes on from where it was: none is stopped, so none seeks again.

@@ -1810,13 +1810,23 @@ static func time_text(time: Dictionary) -> String:
 	return "%d:%02d" % [12 if hour == 0 else hour, time.minute]
 
 
-func _palette_for_hour(h: float) -> Dictionary:
+# How much of each palette an hour takes: x day, y dawn, z dusk, w night (dawn and dusk both use "twilight").
+# The sky and rooms (_palette_for_hour) and the outdoor sounds (lib/weather_sounds.gd) follow the same weights,
+# so the birds and crickets cross over as the colours do. Not normalised: _palette_for_hour divides by the sum.
+static func time_weights(h: float) -> Vector4:
 	var hr := fposmod(h, 24.0)
 	var day_w := smoothstep(5.6, 7.6, hr) * (1.0 - smoothstep(17.2, 19.6, hr))
 	var dawn_w := smoothstep(4.8, 6.4, hr) * (1.0 - smoothstep(6.4, 8.2, hr))
 	var dusk_w := smoothstep(16.8, 18.5, hr) * (1.0 - smoothstep(18.5, 20.3, hr))
-	var twi_w := clampf(dawn_w + dusk_w, 0.0, 1.0)
-	var nig_w := clampf(1.0 - day_w - twi_w * 0.65, 0.0, 1.0)
+	var nig_w := clampf(1.0 - day_w - clampf(dawn_w + dusk_w, 0.0, 1.0) * 0.65, 0.0, 1.0)
+	return Vector4(day_w, dawn_w, dusk_w, nig_w)
+
+
+func _palette_for_hour(h: float) -> Dictionary:
+	var w := time_weights(h)
+	var day_w := w.x
+	var twi_w := clampf(w.y + w.z, 0.0, 1.0)
+	var nig_w := w.w
 	var sum_w := maxf(day_w + twi_w + nig_w, 0.001)
 	var out := {}
 	for k: String in ["lit", "off", "yard", "sky"]:
