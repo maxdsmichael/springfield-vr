@@ -11,11 +11,8 @@ extends Node3D
 
 const RESET_HOLD := 1.0          # seconds Y must be held, so a stray press doesn't send you back
 const HEIGHT_TRACK_SECONDS := 2.0 # seconds the open menu rides up or down with you after a height step
-# The eye pictures' size on a Quest, times the headset's own (1680 x 1760 on a Quest 3, so 2016 x 2112 an eye):
-# sharper ink lines and text, paid for with the GPU time the perf work freed. On the Quest 3 in a release build
-# 1.2 held 72 fps with no dropped frames, and 1.4 dropped frames (docs/decisions.md R10). Foveation and the
-# compositor's filter that go with it are project settings (project.godot, xr/openxr). PC VR keeps its runtime's
-# own size (_configure_quest_xr).
+# 2016 by 2112 pixels per eye on Quest 3. Limit distant work to keep nearby ink
+# and text sharp (docs/decisions.md R10). PC VR keeps its runtime's own size.
 const EYE_SCALE := 1.2
 
 var settings := Settings.new()
@@ -34,7 +31,6 @@ var _menu_player_y := 0.0
 var _height_track_left := 0.0
 var _slowest_frame := 0.0
 var _env: Environment
-var _xr_metrics: Object
 var _time_applied := ""   # the Time of day setting the house was last set to (_apply_settings),
 var _time_mode := ""      # and the house's mode and hour just after
 var _time_hour := 0.0
@@ -76,14 +72,16 @@ func _ready() -> void:
 		_set_lights(false)
 	var cmd_args := OS.get_cmdline_user_args()
 	var is_test_or_shot := ("--shot" in cmd_args) or ("--run-shot-script" in cmd_args) or (get_parent() != get_tree().root)
-	perf_hud.xr_metrics = _xr_metrics
 	player.head.add_child(perf_hud)
-	# Avoid periodic disk writes on the render thread during normal play.
-	perf_hud.setup(self, (Media.diagnostics and not is_test_or_shot) or ("--perf-log" in cmd_args))
-	if _xr_metrics == null and perf_hud.xr_metrics != null:
-		_xr_metrics = perf_hud.xr_metrics
+	# Preserve the last walk when the bench or a test is launched. Ordinary Quest
+	# sessions keep a local one-second summary even after hiding the stats card.
+	var tour := "--bench" in cmd_args or FileAccess.file_exists(Media.QUEST_DIR + "bench")
+	var walk := OS.has_feature("android") and not tour and not is_test_or_shot
+	perf_hud.setup(self, walk, (Media.diagnostics and not is_test_or_shot and not tour) or "--perf-log" in cmd_args)
 	_build_menu()
 	_apply_settings()
+	if get_viewport().use_xr and not is_test_or_shot:
+		panel.warm_pages()
 	_next_midnight()
 	# Show-off picket signs over the shoulder, for a video only (lib/picket_signs.gd). Made now, before the
 	# shader warm-up looks, or not at all: off, the file is never loaded.
@@ -105,7 +103,7 @@ func _ready() -> void:
 	await get_tree().create_timer(1.0).timeout
 	_spawn()
 	_dev_shot()
-	if "--bench" in cmd_args or FileAccess.file_exists(Media.QUEST_DIR + "bench"):
+	if tour:
 		add_child(load("res://tests/bench.gd").new())   # the benchmark tour: tests/bench.gd
 	elif get_viewport().use_xr and not is_test_or_shot and not settings.welcomed and not menu.visible:
 		# Wait for tracking and the last spawn before anchoring a panel in the room.
@@ -273,26 +271,32 @@ func _lights() -> void:
 
 
 # Quest 3 / Meta OpenXR hardware tuning: the eye pictures' size (EYE_SCALE), crisp compositor layer sharpening
-# and quality filtering for 2 px cartoon ink lines, REC709 colour gamut, and GPU frame-time telemetry for
-# quest_measure.sh.
+# and quality filtering for 2 px cartoon ink lines.
 func _configure_quest_xr(xr: XRInterface) -> void:
 	# OpenXR starts before any scene does, so the size is asked for after the fact. The headset takes it at the
 	# next frame it draws (a bigger picture than its swapchain makes a new one), as the benchmark's levels do.
 	# Only on a Quest (Android), where it was measured. On PC VR the runtime already picks the size, and SteamVR
 	# may have scaled it up for the GPU it found: 1.2 on top of that is 44% more pixels nobody has measured.
 	if xr is OpenXRInterface and OS.get_name() == "Android":
-		(xr as OpenXRInterface).render_target_size_multiplier = EYE_SCALE
+		# Four samples pushed the runtime below the requested resolution during
+		# busy crossings. Keep the full eye target and use two samples on Quest.
+		get_viewport().msaa_3d = Viewport.MSAA_2X
+		var headset := xr as OpenXRInterface
+		headset.render_target_size_multiplier = EYE_SCALE
+		headset.session_focussed.connect(_quest_focus.bind(headset))
+		if headset.get_session_state() == OpenXRInterface.SESSION_STATE_FOCUSED:
+			_quest_focus(headset)
 	if Engine.has_singleton("OpenXRFbCompositionLayerSettingsExtension"):
 		var layer_ext: Object = Engine.get_singleton("OpenXRFbCompositionLayerSettingsExtension")
 		if layer_ext and layer_ext.call("is_enabled"):
 			layer_ext.call("set_projection_layer_sharpening_mode", 2)      # SHARPENING_MODE_QUALITY
 			layer_ext.call("set_projection_layer_supersampling_mode", 2)   # SUPERSAMPLING_MODE_QUALITY, as project.godot
-	var benchmarking := "--bench" in OS.get_cmdline_user_args() or FileAccess.file_exists(Media.QUEST_DIR + "bench")
-	if (Media.diagnostics or benchmarking) and Engine.has_singleton("OpenXRVendorPerformanceMetrics"):
-		var pm: Object = Engine.get_singleton("OpenXRVendorPerformanceMetrics")
-		if pm and pm.call("is_enabled"):
-			pm.call("set_capture_performance_metrics", true)
-			_xr_metrics = pm
+
+
+# Crossing a doorway wakes several rooms at once. Request sustained CPU
+# performance on focus, including after sleep. Leave GPU scheduling to the runtime.
+func _quest_focus(headset: OpenXRInterface) -> void:
+	headset.set_cpu_level(OpenXRInterface.PERF_SETTINGS_LEVEL_SUSTAINED_HIGH)
 
 
 func _next_midnight() -> void:
@@ -329,8 +333,6 @@ func _apply_settings() -> void:
 	player.apply(settings, ink[0])
 	if perf_hud != null:
 		perf_hud.set_mode(String(settings.value("perf_hud")))
-		if _xr_metrics == null and perf_hud.xr_metrics != null:
-			_xr_metrics = perf_hud.xr_metrics
 	panel.refresh(settings)
 
 
@@ -353,6 +355,7 @@ func _build_menu() -> void:
 	add_child(menu)
 	panel = menu.get_scene_instance()
 	panel.setup(Settings.OPTIONS)
+	panel.fit_cursor(menu)
 	panel.guide_opened.connect(func(): _guide_visited = true)
 	panel.changed.connect(func(key: String, by: int):
 		player.cancel_finding_floor()
@@ -427,6 +430,7 @@ func _show_menu(on: bool, guide := false) -> void:
 		panel.open(guide)
 		_place_menu(player.head.global_transform)
 	else:
+		panel.pointer_left()
 		player.cancel_finding_floor()
 		settings.save()
 
@@ -483,11 +487,8 @@ func _log_performance(dt: float) -> void:
 	_slowest_frame = maxf(_slowest_frame, dt)
 	if Engine.get_process_frames() % 90 != 0:
 		return
-	var gpu_extra := ""
-	if _xr_metrics != null:
-		var gpu_state: Variant = _xr_metrics.call("query_performance_metrics_counter", "/perfmetrics_meta/app/gpu_time")
-		if gpu_state is Dictionary and int(gpu_state.get("counter_flags", 0)) & 4:
-			gpu_extra = " gpu_ms=%.1f" % float(gpu_state.get("float_value", 0.0))
+	var gpu_ms := perf_hud.gpu_time_ms()
+	var gpu_extra := " gpu_ms=%.1f" % gpu_ms if gpu_ms >= 0.0 else ""
 	print("POSE head=%.2f left_hand=%.2f right_hand=%.2f fps=%d slowest_ms=%.0f physics_ms=%.1f draws=%d rooms=%d awake=%d sound_us=%d%s" % [
 		player.head.position.y, player.left.position.y, player.right.position.y, Engine.get_frames_per_second(),
 		_slowest_frame * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,

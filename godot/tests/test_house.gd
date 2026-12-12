@@ -844,9 +844,32 @@ func _occlusion_opening() -> void:
 	check("the wall occluder preserves the doorway and the wall around it", opening_clear and is_equal_approx(area, 3.0))
 
 
+# A Quest on its stand can face down or be rolled on its side. The costly view
+# must still point at the house, even when the head is offset from the origin.
+func _bench_pose() -> void:
+	var tour := preload("res://tests/bench.gd").new()
+	tour.app = app
+	tour._plan_walkthrough()
+	var step: Dictionary = tour._steps.filter(func(s: Dictionary) -> bool: return s.name == "treehouse menu")[0]
+	var head: Node3D = app.player.head
+	var origin: Node3D = head.get_parent()
+	var kept_origin := origin.global_transform
+	var kept_head := head.transform
+	head.transform = Transform3D(Basis.from_euler(Vector3(-1.1, 0.5, 0.8)), Vector3(0.14, 1.1, -0.26))
+	tour._place(step)
+	var eye: Vector3 = step.path[0]
+	var look: Vector3 = step.path[1]
+	var target := Transform3D(Basis.looking_at(look - eye), eye)
+	check("the treehouse replay cancels tracked offset, pitch, yaw and roll", step.menu and head.global_transform.is_equal_approx(target))
+	origin.global_transform = kept_origin
+	head.transform = kept_head
+	tour.free()
+
+
 # Only what can be seen is drawn, and rooms nobody is near rest (lib/room_view.gd). Points here are in
 # house coordinates (x east, y north, z up), as in a spec; upstairs is 2.74 higher.
 func _room_view() -> void:
+	_bench_pose()
 	_occlusion_opening()
 	var view: RoomView = app.house.view
 	var at := func(x: float, y: float, z: float) -> Vector3: return Vector3(x, z, -y)

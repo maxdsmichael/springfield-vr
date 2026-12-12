@@ -57,9 +57,8 @@ var _user_models := -1          # whether Media.folder("models") holds any .glb:
 var _repaint_queue := []           # rooms still to repaint for the sky's slow drift, one a frame
 var _distance_lod: Array = []      # [GeometryInstance3D, the visibility_range_end _apply_distance_lod gave it]
 # How far the small props and outlines _apply_distance_lod picks out are drawn, times the distances it gives them:
-# 0 at any distance, 1 as it gives them. 0 since 2026-12-12: on the Quest 3 the whole house held 72 fps with every
-# prop drawn at any distance, so nothing small pops in across a room any more (docs/decisions.md R10).
-var distance_lod := 0.0
+# Use 0.8 for busy crossings. The comparison level can still use 0 to draw them at any distance.
+var distance_lod := 0.8
 
 
 func _init() -> void:
@@ -115,8 +114,7 @@ func _finalize_house(app: Node, layout: Dictionary, gym: bool) -> void:
 	_apply_distance_lod()
 	if not gym and not layout.is_empty():
 		_batch_static_rooms()
-	# Only now, with the batches made: the meshes _apply_distance_lod picked out stay out of them, each drawn on
-	# its own, as on the headset when 0 was measured, and the benchmark's old-base can still cull them again.
+	# Apply the scale after batching so every distance setting uses the same meshes.
 	set_distance_lod(distance_lod)
 	if not _tree_hooked and is_inside_tree():
 		get_tree().node_added.connect(_on_tree_node_added)
@@ -1244,7 +1242,7 @@ static func _sample_mesh_colour(mi: MeshInstance3D, img_cache: Dictionary) -> Co
 # C++ hardware distance culling (GeometryInstance3D.visibility_range_end) for small interior clutter and
 # distant prop 3x outlines, so looking across multi-room arches or mid-distance windows sheds tiny clutter
 # and sub-pixel outline shimmer before draw calls are even submitted to GLES3. These are the distances at
-# distance_lod 1; the game draws them at any distance (distance_lod 0), which _finalize_house sets afterwards.
+# distance_lod 1. The benchmark can vary this once the batches have been built.
 func _apply_distance_lod() -> void:
 	for child in get_children():
 		if not (child is Node3D) or child == _solids or child == view or child == walls:
@@ -1279,14 +1277,17 @@ func _apply_distance_lod() -> void:
 			else:
 				mesh_end = 0.0
 				outline_end = 14.0
-			if mesh_end > 0.0:
+			# A fixed mesh without its own silhouette is inked in the room bake.
+			# It must stay with that ink or we leave a floating outline behind.
+			var own_ink := false
+			for sub in mi.get_children():
+				if sub is MeshInstance3D and (sub.material_override == ink_material or sub.material_override == line_material):
+					own_ink = own_ink or sub.material_override == ink_material
+					sub.visibility_range_end = outline_end
+					_distance_lod.append([sub, outline_end])
+			if mesh_end > 0.0 and own_ink:
 				mi.visibility_range_end = mesh_end
 				_distance_lod.append([mi, mesh_end])
-			if outline_end > 0.0:
-				for sub in mi.get_children():
-					if sub is MeshInstance3D and (sub.material_override == ink_material or sub.material_override == line_material):
-						(sub as MeshInstance3D).visibility_range_end = outline_end
-						_distance_lod.append([sub, outline_end])
 
 
 # How far the small props and outlines _apply_distance_lod picks out are drawn (distance_lod): 1 as it set them,

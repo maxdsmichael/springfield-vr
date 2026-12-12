@@ -43,6 +43,17 @@ func run(t: Node) -> void:
 			room_of[mi] = room
 			before[mi] = [_place(mi, room, house), mi.visible]
 
+	# Anything cut off by distance must take its ink with it. Otherwise a fixed
+	# outlet, for instance, leaves a rectangle floating over the wall.
+	var detached: Array[String] = []
+	for mi: MeshInstance3D in meshes:
+		if mi.visibility_range_end <= 0.0:
+			continue
+		var ink := _hull(mi, house)
+		if not ink or ink.visibility_range_end <= 0.0 or ink.visibility_range_end > mi.visibility_range_end:
+			detached.append(_path(mi, room_of[mi]))
+	t.check("distance-limited meshes own their ink and outlast it (%s)" % [detached], detached.is_empty())
+
 	# 1. What can move by what it is.
 	var movers := {}   # MeshInstance3D -> why
 	for mi in meshes:

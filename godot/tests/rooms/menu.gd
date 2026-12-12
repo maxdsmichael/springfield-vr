@@ -20,9 +20,18 @@ var t: Node
 
 func run(test: Node) -> void:
 	t = test
+	var panel: Menu = t.app.panel
+	var visited: bool = t.app._guide_visited
+	await panel.warm_pages()
+	t.check("warming hidden tabs leaves the welcome and the selected page alone",
+		not t.app.menu.visible and panel.current == "House" and panel.pages.House.visible
+		and panel.pages.values().filter(func(page: Control) -> bool: return page.visible).size() == 1
+		and t.app._guide_visited == visited)
+	panel.warm_pages()
 	await _welcome()
 	t.app._show_menu(true)
 	await t._frames(3)
+	await _laser()
 	await _fits()
 	await _tab("Comfort")
 	await _turn_speed()
@@ -38,12 +47,28 @@ func run(test: Node) -> void:
 	await _house_actions()
 
 
+func _laser() -> void:
+	var panel: Menu = t.app.panel
+	var screen := panel.get_viewport()
+	var motion := InputEventMouseMotion.new()
+	motion.position = panel.tabs.House.get_global_rect().get_center()
+	screen.push_input(motion, true)
+	await t._frames(4)
+	var centre := panel._cursor.position
+	motion.position += Vector2(12, 6)
+	screen.push_input(motion, true)
+	t.check("moving the laser over one button moves the ring without painting the whole menu",
+		panel._cursor.visible and panel._cursor.position.is_equal_approx(centre + Vector3(0.010, -0.005, 0)) and panel._redraws == 0)
+	panel.pointer_left()
+	t.check("leaving the panel hides the laser ring", not panel._cursor.visible)
+
+
 func _welcome() -> void:
 	var app: Node = t.app
 	var panel: Menu = app.panel
 	app._show_menu(true, true)
 	await t._frames(4)
-	t.check("the guide opens without moving the player", panel.current == "Controls" and not app.player.walker.enabled and not app.player.turner.enabled)
+	t.check("the guide opens without moving the player", panel.current == "Controls" and panel.pages.Controls.visible and not app.player.walker.enabled and not app.player.turner.enabled)
 	var screen := Rect2(Vector2.ZERO, Menu.SIZE).grow(-MARGIN)
 	var sample := Settings.new()
 	var tips := []

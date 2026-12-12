@@ -7,7 +7,7 @@
 # the groups in settings.gd. Switching tabs only changes which controls are visible.
 #
 # Nothing on it moves by itself (the sky is still, and drawn once into a picture of its own), so it is
-# drawn again only when something changes: the laser moves or clicks, or main.gd writes on it (_changed).
+# drawn again only when something changes: a button lights up or clicks, or main.gd writes on it (_changed).
 # main.gd sets the panel to draw once.
 class_name Menu
 extends Control
@@ -50,7 +50,8 @@ const SUBTEXT := Color("56403a")
 var hint: Label                         # the line at the bottom; main.gd talks to you through it
 var values := {}                        # key -> the Label showing the current choice
 var _font: Font
-var _cursor: Control                    # the dot where the laser is
+var _cursor: MeshInstance3D   # one ring on the 3D panel, moved without redrawing its texture
+var _warming := false
 var _redraws := 0                       # frames left to draw the panel again (_changed)
 var tabs := {}
 var pages := {}
@@ -154,9 +155,24 @@ func setup(options: Array) -> void:
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	bubble.add_child(hint)
 	show_tab("House")
-	_cursor = Cursor.new()
-	_cursor.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_cursor)
+	for button: BaseButton in find_children("*", "BaseButton", true, false):
+		button.mouse_entered.connect(_changed)
+		button.mouse_exited.connect(_changed)
+
+
+func fit_cursor(screen: XRToolsViewport2DIn3D) -> void:
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * (36.0 * screen.screen_size.x / SIZE.x)
+	var ring := ShaderMaterial.new()
+	ring.shader = preload("res://shaders/menu_cursor.gdshader")
+	ring.render_priority = screen.material.render_priority + 1
+	_cursor = MeshInstance3D.new()
+	_cursor.name = "LaserRing"
+	_cursor.mesh = quad
+	_cursor.material_override = ring
+	_cursor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cursor.hide()
+	screen.add_child(_cursor)
 
 
 func _settings_page(tab: String, options: Array) -> VBoxContainer:
@@ -214,14 +230,37 @@ func open(first_visit: bool) -> void:
 	show_tab("Controls" if first_visit else _last_settings)
 
 
+# Prepare text and icon drawing on the hidden panel during XR startup. Never
+# visit the guide, change the saved tab or get in the way of an early Menu press.
+func warm_pages() -> void:
+	_warming = true
+	for tab: String in TABS:
+		if tab == current:
+			continue
+		_display_page(tab)
+		_changed()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if not _warming:
+			return
+	_display_page(current)
+	_changed()
+	_warming = false
+
+
+func _display_page(tab: String) -> void:
+	for name: String in TABS:
+		pages[name].visible = name == tab
+		tabs[name].theme_type_variation = "SelectedTab" if name == tab else "TabButton"
+
+
 func show_tab(tab: String) -> void:
+	_warming = false
 	if current == "Comfort" and _measuring:
 		cancel_floor.emit()
 	_confirm_tidy(false)
 	current = tab
-	for name: String in TABS:
-		pages[name].visible = name == tab
-		tabs[name].theme_type_variation = "SelectedTab" if name == tab else "TabButton"
+	_display_page(tab)
 	if tab == "Controls":
 		guide_opened.emit()
 	else:
@@ -392,9 +431,13 @@ func pointer_left() -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
-		_cursor.at = event.position
-		_cursor.queue_redraw()
-	_changed()   # the laser moved or clicked: a button may light up or press
+		if _cursor:
+			var at: Vector2 = event.position
+			_cursor.visible = Rect2(Vector2.ZERO, SIZE).has_point(at)
+			var pixel := (_cursor.mesh as QuadMesh).size.x / 36.0
+			_cursor.position = Vector3(at.x - SIZE.x * 0.5, SIZE.y * 0.5 - at.y, 0.001) * pixel
+	elif event is InputEventMouseButton or event is InputEventKey:
+		_changed()
 
 
 # Something on the panel changed: draw it again, this frame and the next (a new text is laid out a
@@ -587,15 +630,3 @@ class Arrow extends Button:
 		var side := tip.orthogonal()
 		var points := PackedVector2Array([c + tip * 1.1, c - tip * 0.75 - side, c - tip * 0.75 + side])
 		draw_colored_polygon(points, Color("aa9982") if disabled else INK)
-
-
-# A dot where the laser meets the panel, drawn over everything, so you can see what you are pointing at.
-class Cursor extends Control:
-	var at := Vector2(-100, -100)
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:   # a ring, so what is under it still shows
-		draw_arc(at, 13.0, 0.0, TAU, 32, INK, 6.0, true)
-		draw_arc(at, 13.0, 0.0, TAU, 32, Color.WHITE, 2.5, true)

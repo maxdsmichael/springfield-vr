@@ -98,10 +98,8 @@ func _glow_and_outside(t: Node, tv: Node) -> void:
 
 	# From outside. The TV room's window looks onto the back yard; the patio door beside it too. From the
 	# front lawn the TV room shows through the living room's bay window and its arch. The set faces east, and
-	# all three openings are east of its screen, in front of it. A live room only matters where windows show
-	# painted rooms: the game draws every room as itself at any distance, so the window tiers it had before
-	# (RoomView.WINDOW_TIERS, the benchmark's old-base) go on for these checks.
-	view.set_window_tiers("tiers")
+	# all three openings are east of its screen. A visible live screen must survive the distance fade.
+	view.set_window_tiers(RoomView.GAME_TIERS)
 	var pane: Array = room.find_children("pane_surface", "MeshInstance3D", true, false).filter(func(m: Node) -> bool: return m.get_meta("window_pane", false))
 	var clear := func() -> bool: return pane.all(func(m: MeshInstance3D) -> bool:
 		return m.material_override.get_shader_parameter("screen_plane") != Vector4.ZERO and m.material_override.get_shader_parameter("has_interior") == 1.0)
@@ -158,12 +156,13 @@ func _glow_and_outside(t: Node, tv: Node) -> void:
 	view.settle()
 	t.check("switched off, from the far back yard the TV room is the glass's painted room again", not view.drawn.has("room tv-room") and view.impostor_rooms.has("tv-room")
 			and pane.all(func(m: MeshInstance3D) -> bool: return m.material_override.get_shader_parameter("screen_plane") == Vector4.ZERO))
-	view.set_window_tiers(RoomView.GAME_TIERS)
+	view.set_window_tiers("full")
 	await t._frames(3)
 	view.settle()
-	t.check("with the game's own window tiers, from there the TV room is drawn as itself though its set is off, and its glass paints no room",
+	t.check("with the unlimited comparison level, from there the TV room is drawn as itself though its set is off, and its glass paints no room",
 			view.drawn.has("room tv-room") and view.impostor_rooms.is_empty() and not pane.is_empty()
 			and pane.all(func(m: MeshInstance3D) -> bool: return m.material_override.get_shader_parameter("fade_start") >= 1000.0))
+	view.set_window_tiers(RoomView.GAME_TIERS)
 	tv.seasons = kept
 	house.light(room, true)
 	DirAccess.remove_absolute(copy)

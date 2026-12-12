@@ -1,22 +1,23 @@
 # View-space VR Performance Stats HUD + rolling telemetry & frame-spike file logger.
 #
-# - Toggleable in the wrist settings menu ("The house -> Dev stats: Off / Compact / Detailed") or via
+# - Toggleable in the wrist settings menu ("Picture & sound -> Dev stats: Off / Compact / Detailed") or via
 #   `--perf-hud compact|detailed`.
 # - Sits at a compact, unobtrusive spot in the upper-left inner view cone (-0.125, +0.088, -0.68 m from
 #   the eye, ~10.4 deg left and 7.4 deg up): comfortably out of the centre sightline and hands, yet 100%
 #   inside Meta Quest 3's single-eye video-capture crop rectangle so recorded walk-throughs show live stats!
 # - Redraws its tiny SubViewport only 4 times a second (UPDATE_ONCE) when visible, and UPDATE_DISABLED when
-#   Off, so the HUD itself costs < 0.02 ms/frame.
-# - Writes structured 1-second PERF summaries and >18.5 ms SPIKE alerts (flushed every 2 s) to `logs/perf_latest.log`
+#   Off.
+# - Writes structured 1-second PERF summaries and, with diagnostics, the first spike each second to `logs/perf_latest.log`
 #   (plus rolling `logs/perf_<timestamp>.log`, keeping the newest 8 sessions) in the Quest external files
 #   folder (`/sdcard/Android/data/org.springfieldvr.app/files/logs/` when present, else `user://logs/`).
 class_name PerfHud
 extends Node3D
 
+const GPU_TIME := "/perfmetrics_meta/app/gpu_frametime"
 const SPIKE_THRESHOLD_MS := 18.5
 const WARMUP_GRACE_S := 2.5
 const REFRESH_INTERVAL_S := 0.25
-const FLUSH_INTERVAL_S := 2.0
+const FLUSH_INTERVAL_S := 4.0
 const MAX_ROLLING_LOGS := 8
 
 const COMPACT_VP := Vector2i(384, 146)
@@ -28,7 +29,6 @@ static var _active_instance: PerfHud
 
 var app: Node
 var mode := "off"
-var xr_metrics: Object
 var log_dir := ""
 var log_path_latest := ""
 var log_path_session := ""
@@ -60,6 +60,13 @@ var _recent_event_t := -99.0
 var _file_latest: FileAccess
 var _file_session: FileAccess
 var _logging_enabled := false
+var _detail_log := false
+var _previous_us := 0
+var _spikes_at_start := 0
+var _hud_frames := 0
+var _xr: OpenXRInterface
+var _metrics: Object
+var _metrics_checked := false
 
 
 static func mark_event(tag: String) -> void:
@@ -68,13 +75,15 @@ static func mark_event(tag: String) -> void:
 		_active_instance._recent_event_t = _active_instance._session_t
 
 
-func setup(main: Node, enable_file_log := false) -> void:
+func setup(main: Node, enable_file_log := false, detail_log := false) -> void:
 	app = main
 	_active_instance = self
 	name = "PerfHud"
 	set_meta("no_ink", true)
 	_build_hud_nodes()
-	if enable_file_log:
+	_detail_log = detail_log
+	if enable_file_log or detail_log:
+		_xr = XRServer.find_interface("OpenXR") as OpenXRInterface
 		_open_logs()
 	set_mode(mode)
 
@@ -96,9 +105,9 @@ func set_mode(new_mode: String) -> void:
 	if _quad_mi == null or _vp == null:
 		return
 	var show_on := mode != "off"
+	if not is_processing():
+		_previous_us = 0
 	set_process(show_on or _logging_enabled)
-	if show_on:
-		_ensure_xr_metrics()
 	visible = show_on
 	_quad_mi.visible = show_on
 	if not show_on:
@@ -107,16 +116,6 @@ func set_mode(new_mode: String) -> void:
 	_apply_layout_for_mode()
 	_refresh_labels(0.0138)
 	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-
-
-func _ensure_xr_metrics() -> void:
-	if xr_metrics != null:
-		return
-	if Engine.has_singleton("OpenXRVendorPerformanceMetrics"):
-		var pm: Object = Engine.get_singleton("OpenXRVendorPerformanceMetrics")
-		if pm and pm.call("is_enabled"):
-			pm.call("set_capture_performance_metrics", true)
-			xr_metrics = pm
 
 
 func _build_hud_nodes() -> void:
@@ -224,7 +223,6 @@ func _open_logs() -> void:
 	_file_session = FileAccess.open(log_path_session, FileAccess.WRITE)
 	_logging_enabled = _file_latest != null or _file_session != null
 	if _logging_enabled:
-		_ensure_xr_metrics()
 		var header := "# Springfield VR Performance & Spike Log\n# started=%04d-%02d-%02d %02d:%02d:%02d os=%s model=%s xr=%s\n" % [
 			dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second,
 			OS.get_name(), OS.get_model_name(), str(get_viewport().use_xr if get_viewport() else false)
@@ -286,18 +284,36 @@ func _current_room_name() -> String:
 	return _last_room
 
 
-func _query_gpu_ms() -> float:
-	if xr_metrics == null:
+# The card, walk log and bench all read the app counter. A vendor may expose
+# only compositor timings or no counters at all. Never poll an unsupported path.
+func gpu_time_ms() -> float:
+	if not _metrics_checked:
+		_metrics_checked = true
+		if get_viewport().use_xr and Engine.has_singleton("OpenXRVendorPerformanceMetrics"):
+			var pm := Engine.get_singleton("OpenXRVendorPerformanceMetrics")
+			if pm.call("is_enabled") and GPU_TIME in pm.call("get_performance_metrics_counter_paths"):
+				pm.call("set_capture_performance_metrics", true)
+				_metrics = pm
+	if _metrics == null:
 		return -1.0
-	var state: Variant = xr_metrics.call("query_performance_metrics_counter", "/perfmetrics_meta/app/gpu_time")
-	if state is Dictionary and (int(state.get("counter_flags", 0)) & 4) != 0:
-		var val := float(state.get("float_value", 0.0))
-		# Meta OpenXR reports seconds or milliseconds depending on firmware counter unit; normalize to ms:
-		return val * 1000.0 if (val > 0.0 and val < 0.5) else val
-	return -1.0
+	var state: Dictionary = _metrics.call("query_performance_metrics_counter", GPU_TIME)
+	return float(state.get("float_value", -1.0))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_RESUMED:
+		_previous_us = 0
+		if _logging_enabled:
+			_write_log("# %s %s\n" % ["pause" if what == NOTIFICATION_APPLICATION_PAUSED else "resume", Time.get_time_string_from_system()], true)
 
 
 func _process(dt: float) -> void:
+	# The simulation step may be smoothed or capped. Compare actual frame intervals with the recording.
+	var now := Time.get_ticks_usec()
+	if _previous_us:
+		dt = (now - _previous_us) * 0.000001
+	_previous_us = now
+	_hud_frames += 1
 	_session_t += dt
 	_hud_accum += dt
 	_sec_accum += dt
@@ -314,7 +330,7 @@ func _process(dt: float) -> void:
 	var frame_ms := dt * 1000.0
 	if _session_t > WARMUP_GRACE_S and frame_ms >= SPIKE_THRESHOLD_MS:
 		spike_count += 1
-		if _logging_enabled:
+		if _detail_log and spike_count == _spikes_at_start + 1:
 			var rname := _current_room_name()
 			_last_room = rname
 			var draws := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
@@ -354,43 +370,49 @@ func _process(dt: float) -> void:
 					n_awake = app.house.view.awake.size()
 				if app.house.walls:
 					snd_us = app.house.walls.slowest_us
-			var gpu_ms := _query_gpu_ms()
+			var gpu_ms := gpu_time_ms()
 			var gpu_part := (" gpu_ms=%.1f" % gpu_ms) if gpu_ms >= 0.0 else ""
 			var mem_mb := float(OS.get_static_memory_usage()) / (1024.0 * 1024.0)
 			var flush_now := _flush_accum >= FLUSH_INTERVAL_S
 			if flush_now:
 				_flush_accum = 0.0
-			_write_log("PERF t=%.1fs room=%s fps=%.1f avg_ms=%.2f max_ms=%.2f phys_ms=%.2f%s draws=%d prims=%d rooms=%d lod=%d awake=%d sound_us=%d spikes=%d mem_mb=%.1f\n" % [
-				_session_t, rname, fps, avg_ms, max_ms, phys_ms, gpu_part, draws, prims, n_rooms, n_lod, n_awake, snd_us, spike_count, mem_mb
+			var rt := _xr.get_render_target_size() if _xr and _xr.is_initialized() else Vector2.ZERO
+			var menu: String = app.panel.current.replace(" ", "_") if app.menu and app.menu.visible else "off"
+			var view_info := "clock=%s rt=%dx%d menu=%s weather=%s late=%d" % [
+				Time.get_time_string_from_system(), rt.x, rt.y, menu, app.weather.mode, spike_count - _spikes_at_start]
+			_write_log("PERF t=%.1fs room=%s fps=%.1f avg_ms=%.2f max_ms=%.2f phys_ms=%.2f%s draws=%d prims=%d rooms=%d lod=%d awake=%d sound_us=%d spikes=%d mem_mb=%.1f %s\n" % [
+				_session_t, rname, fps, avg_ms, max_ms, phys_ms, gpu_part, draws, prims, n_rooms, n_lod, n_awake, snd_us, spike_count, mem_mb, view_info
 			], flush_now)
+		_spikes_at_start = spike_count
 		_sec_accum = 0.0
 		_sec_frames = 0
 		_sec_sum_dt = 0.0
 		_sec_max_dt = 0.0
 
-	if mode != "off" and _hud_accum >= REFRESH_INTERVAL_S:
+	if _hud_accum >= REFRESH_INTERVAL_S:
 		var peak_dt := _hud_max_dt
+		var avg_dt := _hud_accum / maxi(_hud_frames, 1)
+		_hud_frames = 0
 		_hud_accum = 0.0
 		_hud_max_dt = 0.0
-		_refresh_labels(maxf(dt, peak_dt))
+		if mode == "off":
+			return
+		_refresh_labels(maxf(dt, peak_dt), avg_dt)
 		_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-func _refresh_labels(peak_dt: float) -> void:
-	var fps := Engine.get_frames_per_second()
-	if fps <= 0:
-		fps = roundi(1.0 / maxf(peak_dt, 0.001))
-	var proc_ms := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+func _refresh_labels(peak_dt: float, avg_dt := 1.0 / 72.0) -> void:
+	var fps := roundi(1.0 / maxf(avg_dt, 0.001))
 	var phys_ms := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 	var peak_ms := peak_dt * 1000.0
 	var draws := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 	var prims := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
-	var gpu_ms := _query_gpu_ms()
+	var gpu_ms := gpu_time_ms()
 
 	var status_col := Color("#66E866") if fps >= 71 else (Color("#FED90F") if fps >= 60 else Color("#FF5959"))
 	_accent_style.border_color = status_col
 	_line1.add_theme_color_override("font_color", status_col)
-	_line1.text = "%d FPS  %.1f ms (max %.1f)" % [fps, maxf(proc_ms, peak_ms * 0.85), peak_ms]
+	_line1.text = "%d FPS  %.1f ms (max %.1f)" % [fps, avg_dt * 1000.0, peak_ms]
 
 	if gpu_ms >= 0.0:
 		_line2.text = "GPU %.1f  Phys %.1f  Draws %d" % [gpu_ms, phys_ms, draws]

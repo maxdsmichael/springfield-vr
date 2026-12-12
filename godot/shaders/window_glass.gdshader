@@ -11,9 +11,7 @@
 //     floor, ceiling, skirting board, up to 4 auto-extracted hero furniture blocks, crisp #1A1010 cartoon
 //     edge ink lines, and live room light / TV glow / day-night sync via `tint`.
 //
-// The distances below are RoomView's window tiers (RoomView.WINDOW_TIERS). Their defaults are the game's own,
-// "full" since 2026-12-12: 1000 m, so the glass never fades to its painted room and the real room is always
-// drawn behind it. RoomView.set_window_tiers sets them on every pane for the benchmark's old-base and the tests.
+// Match RoomView.GAME_TIERS. The glass finishes fading before the room behind it is culled.
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 
@@ -37,10 +35,10 @@ uniform vec3 pane_outward = vec3(0.0, 0.0, 1.0);                      // unit no
 uniform float draw_streaks = 1.0;                                     // 0.0 if a game prop already supplies glass_whiteline
 uniform float streak_seed = 0.0;                                      // subtle per-window hand-drawn variation
 uniform float has_interior = 0.0;                                     // 1.0 when backed by a 3D room box
-uniform float fade_start = 1000.0;                                  // metres where 3D interior mapping begins cross-fading in (tiers: 5.0)
-uniform float fade_end = 1001.0;                                      // metres where 3D interior mapping reaches 100% (tiers: 6.6, as RoomView culls the room at 6.8)
-uniform float graze_start = 1000.0;                                   // metres past which a steeply slanted window fades to it (RoomView window_graze; tiers: 3.8)
-uniform float high_start = 1000.0;                                    // metres a sill stands over the eye where a high window starts to fade to it (RoomView window_high_sill; tiers: 0.9)
+uniform float fade_start = 5.0;
+uniform float fade_end = 6.6;
+uniform float graze_start = 3.8;
+uniform float high_start = 0.9;
 
 uniform vec3 room_min = vec3(-2.0, 0.0, -4.0);
 uniform vec3 room_max = vec3(2.0, 2.44, 0.0);

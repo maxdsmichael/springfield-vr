@@ -16,9 +16,8 @@
 # From a yard (the front porch) you do see in: the house's windows there are clear holes. Each window
 # that opens on the yard the eye is in, and is in view, draws its room, and the view goes on from
 # there narrowed to the window, as through a doorway. Windows out of view draw nothing. The game does
-# this at any distance. The window tiers (WINDOW_TIERS), off in the game since 2026-12-12 and kept for
-# the benchmark, stop at the window's own room past a few metres, and further off, through high windows
-# and at steep slants, let the window glass paint a stand-in room instead.
+# this up close. Past a few metres, the window tiers stop at the window's own room.
+# Further off, through high windows and at steep slants, the glass paints a stand-in room.
 #
 # A room with something in it that must be seen as it is from outside (a TV that is on: its picture and
 # its light on the room) is "live" (set_live), and tells where its screen is. Drawing a whole room from far
@@ -100,17 +99,15 @@ var impostor_rooms := {}    # room name -> true when in view through a distant/2
 var live := {}              # room name -> the plane of its screen (facing out) while it must be seen as itself from outside (set_live)
 var _glass_of := {}         # live room name -> its window glass materials, found the first time it goes live
 # The window tiers seen from a yard (_look_in), with window_glass.gdshader's fades that match them (fade_start,
-# fade_end, graze_start, high_start). 1000 m is never, in a house. The game uses "full" (GAME_TIERS) since
-# 2026-12-12: through a window every room is drawn as itself at any distance, and no glass fades to a painted
-# room. On the Quest 3 in a release build the house held 72 fps with it (docs/decisions.md R10). "tiers" is how
-# it was before, and "first" how the tiers were first made (2026-12-10). set_window_tiers puts one on: the
-# benchmark tour's levels (tests/bench.gd, old-base) and the tests of the painted rooms still use the others.
+# fade_end, graze_start, high_start). The lawn and treehouse can see many windows at once.
+# Keep the nearby room and any visible live TV. Fade other distant rooms before culling.
+# The benchmark can still request "full" for the cost of each room at any distance.
 const WINDOW_TIERS := {
 	"full": {"arch": 1000.0, "cull": 1000.0, "high": 1000.0, "graze": 1000.0, "fade_start": 1000.0, "fade_end": 1001.0, "graze_start": 1000.0, "high_start": 1000.0},
 	"tiers": {"arch": 2.8, "cull": 6.8, "high": 1.38, "graze": 4.6, "fade_start": 5.0, "fade_end": 6.6, "graze_start": 3.8, "high_start": 0.9},
 	"first": {"arch": 4.6, "cull": 8.5, "high": 1000.0, "graze": 5.7, "fade_start": 6.2, "fade_end": 8.3, "graze_start": 4.2, "high_start": 1000.0},
 }
-const GAME_TIERS := "full"   # the shader's own defaults for the fades are this one's too (tests/rooms/front-porch.gd checks)
+const GAME_TIERS := "tiers"   # the shader's own defaults for the fades are this one's too (tests/rooms/front-porch.gd checks)
 var window_tiers := GAME_TIERS   # which WINDOW_TIERS is on; the four below are its distances
 var window_arch_dist: float = WINDOW_TIERS[GAME_TIERS].arch   # metres: closer, peering into an exterior window draws interior arches behind it too
 var window_cull_dist: float = WINDOW_TIERS[GAME_TIERS].cull   # metres: further, the 3D room is culled and the glass's painted room stands in
@@ -829,7 +826,7 @@ func _first_view(key: String, poly: PackedVector2Array) -> bool:
 	return true
 
 
-# In through a window, from the yard it opens on (with the game's own WINDOW_TIERS, "full", always close):
+# In through a window, from the yard it opens on:
 # - Close (<= window_arch_dist): draw the room and up to 2 interior portal hops behind it.
 # - Mid (window_arch_dist..window_cull_dist): draw the window's own room without chaining deeper through
 #   2nd/3rd-hop interior arches while window_glass.gdshader smoothly cross-fades in (fade_start..fade_end).
@@ -1004,7 +1001,7 @@ static func _poly_encloses(outer: PackedVector2Array, inner: PackedVector2Array)
 
 
 # Draw what this frame's look found, and stop drawing the rest. Only what changed is touched. What
-# comes into view is drawn now. What goes out of view stays drawn for HIDE_AFTER frames, and if it
+# comes into view is drawn now. What goes out of view stays drawn for HIDE_AFTER, and if it
 # comes back before then nothing is touched at all; after that it is put away a few hundred a frame.
 func _draw() -> void:
 	var now := {}

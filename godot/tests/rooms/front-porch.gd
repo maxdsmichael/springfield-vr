@@ -305,24 +305,22 @@ func _from_the_street() -> void:
 	var upper_front := ["parents-bedroom", "bathroom", "maggies-room"]   # 2nd-storey windows (> 1.38 m above ground eye)
 	var behind := ground_front + upper_front
 	var far := ["kitchen", "kitchen-hallway", "rumpus-room", "garage", "basement", "half-bath", "lisas-room", "barts-room", "parents-bathroom", "tv-room"]
-	# The game's own window tiers ("full", 2026-12-12): from the street every front room is drawn as itself,
-	# upstairs too, and no window glass paints a stand-in room.
 	var game: Dictionary = RoomView.WINDOW_TIERS[RoomView.GAME_TIERS]
 	var fades := {}   # window_glass.gdshader's own defaults, which every pane keeps until set_window_tiers
 	for key: String in ["fade_start", "fade_end", "graze_start", "high_start"]:
 		var found := RegEx.create_from_string("uniform float %s = ([0-9.]+);" % key).search(RoomView.WINDOW_GLASS.code)
 		fades[key] = float(found.get_string(1)) if found else -1.0
-	t.check("the game draws every room through its windows at any distance (tiers %s; the glass's own fades %s)" % [view.window_tiers, fades],
-		view.window_tiers == RoomView.GAME_TIERS and view.window_cull_dist >= 1000.0 and view.window_high_sill >= 1000.0 and view.window_graze >= 1000.0 and view.window_arch_dist >= 1000.0
+	t.check("window fades match the active distances and finish before culling (%s)" % fades,
+		view.window_tiers == RoomView.GAME_TIERS and view.window_cull_dist > fades.fade_end
 		and fades.keys().all(func(k: String) -> bool: return is_equal_approx(fades[k], game[k])))
+	view.set_window_tiers("full")
 	camera.look_at_from_position(Vector3(5.64, 1.6, 16.5), Vector3(5.64, 2.4, 5.0))   # in the street, looking at the house
 	await t._frames(3)
 	view.settle()
 	var full_rooms: Array = view.drawn.keys().filter(func(k: String) -> bool: return k.begins_with("room "))
-	t.check("from the street, with the game's own tiers, all 5 front rooms are drawn as themselves and none is painted (%s)" % ", ".join(full_rooms),
+	t.check("from the street, with the unlimited comparison level, all 5 front rooms are drawn as themselves and none is painted (%s)" % ", ".join(full_rooms),
 		behind.all(func(r: String) -> bool: return view.drawn.has("room " + r)) and view.impostor_rooms.is_empty())
-	# The tiers the game had before (the benchmark's old-base): the painted rooms still work.
-	view.set_window_tiers("tiers")
+	view.set_window_tiers(RoomView.GAME_TIERS)
 	# Mid-yard on the front walk (~5.0 m from the front windows): ground-floor window rooms draw in 3D without chaining
 	# into 2nd-hop interior arches, while 2nd-storey windows above eye level use 1-quad 3D Stereoscopic Interior Mapping.
 	camera.look_at_from_position(Vector3(5.64, 1.6, 10.2), Vector3(5.64, 2.4, 5.0))

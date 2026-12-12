@@ -8,11 +8,23 @@ Use the Quest export preset, your own signing key and **Export With Debug** clea
 2. Check stick motion stops while the panel is open. In **Comfort**, switch between snap and smooth turning. Check the speed arrows work only in Smooth. Start a floor check and switch to House to cancel it. Change a setting, close the panel and relaunch. The setting should persist and the welcome should stay closed. Hold Y for one second and check the porch has clear foot space.
 3. Try a slow head turn, both hands on a prop, a dropped item, a fully opened drawer and a return through a doorway. Compare hand and object knocks on different surfaces. Close a door between you and the TV. Check the voice location, level and muffling. Try **House → Tidy the house**. Click the same spot twice to cancel. Confirm once on the other side, then check **Return to porch** leaves moved objects in place.
 
+## Recording a walk
+
+Quest saves a local one-second summary in `logs/perf_latest.log` inside the app files folder. The last eight dated sessions sit beside it. Match the device clock to the recording. Compare room, weather, menu, eye target, draw count, FPS, worst interval and the number over 18.5 ms (`late`). Hiding Dev stats keeps the summary running. A recording can cost time and its frame rate can differ from the app's. The app log cannot measure compositor repeats.
+
+The eye target (`rt`) is the requested size. For a live USB test also save `adb logcat -v threadtime -s VrApi:I` locally and filter by the game process ID (`adb shell pidof org.springfieldvr.app`). Another app can print its own line in the same second. Compare [Meta's scale factor](https://developers.meta.com/vr/documentation/unity/ts-logcat-stats/) (`SF`) with the requested 1.20. Look for falling scale, stale frames and long GPU times near the matching clock time. A one-second sample can miss a brief dip.
+
+Files flush every four seconds and on pause. A forced stop can lose the last few seconds. The ordinary summary omits coordinates and media names. Explicit diagnostics can include them. Review any log before sharing. Running a benchmark leaves the walk log intact.
+
 ## Automated tour
 
 Connect by USB, authorize adb and check `adb devices`. Use the default server on port 5037. Install in place with `adb install -r out/springfield-vr.apk` if that is your local export path. If signing keys differ, stop and check the key. Uninstalling can erase the player's media.
 
 The app folder is `/sdcard/Android/data/org.springfieldvr.app/files/`. Check for existing markers and save any previous `bench.log` you need. An empty file named `bench` in that folder triggers the house tour **on every launch**. Put the word `weather` in it to add rain, storms, snow and blowing leaves. For a TV comparison, repeat with an empty `episodes/autostart` file and your own converted video.
+
+To replay the difficult views, put `walkthrough base` in `bench`. It uses summer rain at night with the doors shut and lights off. It faces the house from the lawn, treehouse and patio and moves a pointer over the menu. Try `walkthrough unlimited base` to compare full interiors, unlimited prop ranges, four edge samples and dynamic foveation with the current defaults. Keep the same media and saved settings. The route compensates for a headset resting at an angle.
+
+Use `base weather` for the full house and extra outdoor checks, including a walk towards the house, the view back from the treehouse and the patio flare. For a shorter check, `crossings base` starts in Bart's room and covers the doorways and stairs with all doors open. Walks include the jump from the preceding view. The `early` column counts how many late intervals fell in the first half-second of each walk. Run the full tour as well as the difficult views before changing a rendering default.
 
 With the app closed and the markers in place, launch from the headset or use the commands below. The proximity override is only for an unattended tour.
 
@@ -37,5 +49,5 @@ Check the next launch goes to the porch. Keep personal filenames and tracking de
 
 - Check **BENCH level** for the actual refresh rate, eye target and scale. **BENCH video** reports dimensions and play position without the filename. Confirm the position advances and `defaults=false` when testing personal media.
 - At 72 Hz one refresh takes 13.89 ms. The tour counts an app interval above 1.5 refreshes (20.83 ms) as one late frame. A total of 72.0 FPS can still include spikes. These are application timings. Compositor drops and discomfort require separate checks.
-- Report measured seconds, frame count, average FPS, worst interval, late count and the affected steps. Report the first half-second of stationary views separately via `arrive_ms`. Walks include their transitions. Weather gets its own total. A GPU counter of zero means unavailable.
+- Report measured seconds, frame count, average FPS, worst interval, late count and the affected steps. Report the first half-second of stationary views separately via `arrive_ms` (worst) and `arrive_drops` (count). Include these when checking how it feels to open a menu. Walks include their transitions. Weather gets its own total. A GPU counter of zero means unavailable.
 - Repeat a close result with the same settings, workload and video. Check the TV view, stairs, running taps, spill, mirrors and yard. Keep the 72 Hz target and report regressions before merging. Never judge headset comfort from a desktop run.

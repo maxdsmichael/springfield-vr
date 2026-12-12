@@ -22,7 +22,7 @@ Springfield VR is a free, unofficial walkthrough of the Simpson family's house f
 - **Make every action feel physical.** A drawer has weight, a stop and room to open. A hand lands on the handle. Cups can be filled, tipped, dropped and put back. Both hands, nearby objects and walls should agree about where contact happens.
 - **Keep the classic look at arm's length.** Aim for the colours and silhouettes of seasons 3–8, stable ink in both eyes and a believable house at real scale. Check the backs, undersides, hinges and reflections people can inspect in VR.
 - **Let people hear what they touch.** A knuckle on wood, metal and cloth should sound different. Play a credited recording at the point of contact, respond to force, vary repeated hits and muffle the right sources through doors, walls and floors. [Sound audit](docs/sound-audit.md)
-- **Protect comfort.** Target 72 Hz on Quest 3, about 13.9 ms for drawing, physics and scripts together. Check movement, mirrors, water, weather and media in a release build on the headset. Record the slow frames too.
+- **Protect comfort.** Target 72 Hz on Quest 3, about 13.9 ms for drawing, physics and scripts together. Check movement, mirrors, water, weather and media in a release build on the headset. Record the slow frames too. Include the [rainy treehouse and menu route](docs/quest-testing.md) along with the house tour.
 - **Reward curiosity.** Let people discover a few surprises through ordinary actions. Build depth into familiar rooms before filling shelves with new props.
 - **Free forever.** No paywalls, paid builds, donation prompts or locked features. Contribute only work we can share, with its licence and credits.
 
