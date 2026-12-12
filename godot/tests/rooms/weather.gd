@@ -69,6 +69,7 @@ func run(t: Node) -> void:
 	await t._frames(82)
 	t.check("thunder follows 343 metres away, through the yard bus", mix.thunder.playing and mix.thunder.bus == house.walls.yard_bus
 			and is_equal_approx(app._env.ambient_light_energy, ambience))
+	await _lightning(t, camera)
 	weather.strike(1550.0)
 	weather.configure("clear", "summer")
 	t.check("leaving a storm cancels pending thunder and the rain tick", weather._thunder_in < 0.0 and not mix.thunder.playing
@@ -81,6 +82,41 @@ func run(t: Node) -> void:
 	app._apply_settings()
 	camera.queue_free()
 	app.head.make_current()
+
+
+# A flash lifts the whole house's ambient light, so only an eye that can see the sky gets it: in a yard or a room
+# with a window. In the windowless basement it stays dark. And the weather lays its share on as an offset: a share
+# something else has put on the ambient light is still there when the flash has gone.
+func _lightning(t: Node, camera: Camera3D) -> void:
+	var app: Node = t.app
+	var weather: Node = app.weather
+	var view: RoomView = app.house.view
+	t.check("the rooms a flash is seen from are listed once: the yards and the rooms with windows, not the basement",
+			weather._sky_rooms.has("back-yard") and weather._sky_rooms.has("front-porch") and weather._sky_rooms.has("kitchen")
+			and not weather._sky_rooms.has("basement"))
+	if not view.rooms.has("basement"):
+		return
+	var cellar: AABB = view.rooms.basement
+	camera.global_position = Vector3(cellar.get_center().x, cellar.position.y + 1.5, cellar.get_center().z)
+	await t._frames(4)
+	var dark: float = app._env.ambient_light_energy
+	weather.strike(343.0)
+	await t._frames(3)
+	t.check("in the windowless basement (eye in %s) a flash lights the sky but not the room (%.3f, then %.3f)" % [view.eye_rooms(), dark, app._env.ambient_light_energy],
+			view.eye_rooms().has("basement") and app.house._sky_flash.b > 0.1 and weather._flash > 0.5
+			and is_equal_approx(app._env.ambient_light_energy, dark))
+	await t._frames(90)   # that flash fades, unseen
+	camera.global_position = Vector3(6.0, 1.6, -12.0)   # out on the back lawn
+	await t._frames(4)
+	app._env.ambient_light_energy += 0.05   # another share of the ambient light, put on by something else
+	var base: float = app._env.ambient_light_energy
+	weather.strike(343.0)
+	await t._frames(3)
+	var lit: float = app._env.ambient_light_energy
+	await t._frames(90)
+	t.check("on the back lawn a flash lifts the light (%.3f to %.3f) and, faded, leaves the other share on it (%.3f)" % [base, lit, app._env.ambient_light_energy],
+			view.eye_rooms().has("back-yard") and lit > base + 0.1 and absf(app._env.ambient_light_energy - base) < 1e-4)
+	app._env.ambient_light_energy -= 0.05
 
 
 func _sky(t: Node, house: House) -> void:

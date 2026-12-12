@@ -153,6 +153,12 @@ func add_room(room: String, nodes: Array) -> void:
 	_scenes[room] = nodes
 
 
+# The rooms the eye was in at the last look: one, or two in a doorway; none outside every room. Kept by the look
+# itself, so asking costs nothing (weather.gd asks every frame of a lightning flash). Not to be changed.
+func eye_rooms() -> Array:
+	return _inner
+
+
 # Something in `room` must be seen as it is from outside (a TV switched on), or no longer. `screen` is the plane
 # of its screen, facing the way the picture does: it is seen only from in front of that. A plane with no facing
 # (Plane()) is seen from everywhere. The eye looks again at once, so a set switched on from the yard shows without
