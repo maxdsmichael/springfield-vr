@@ -380,6 +380,11 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 # Materials drawn as a batch of copies that the game makes later: water drops and a burning trail's flames.
 func _warm_extra_copies() -> Array[Material]:
 	var out: Array[Material] = [Water.paint()]
+	# Shaving foam and lipstick marks (lib/smears.gd), and a spray's mist (behaviours/spray_bottle.gd):
+	# made at load by their behaviours, but kept here too should those rooms ever load later.
+	out.append(Smears.paint(Smears.Kind.FOAM))
+	out.append(Smears.paint(Smears.Kind.LIPSTICK))
+	out.append(load("res://behaviours/spray_bottle.gd").mist_paint())
 	var flames := FluidTrail._build_flame_tongue_mesh()
 	for i in flames.get_surface_count():
 		if flames.surface_get_material(i) != null:

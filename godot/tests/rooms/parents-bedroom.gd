@@ -264,10 +264,36 @@ func _revolver_and_vanity_props(t: Node) -> void:
 					crown = crown.expand(vertex)
 		t.check("the two crown loops arch across the head, in front of one another", crown.size.x > 0.08 and crown.size.z < 0.065)
 
-		# Draw a red lipstick stroke right across the vanity mirror glass:
+		# Marge's lipstick: the other hand pulls its cap off, a twist winds the stick up, and it draws on the
+		# mirror's glass and along the vanity top. The cap goes back on, and a tissue wipes both clean.
+		var cap: Carried = lip_b.get("cap")
+		t.check("the lipstick has a loose cap, on it, and its stick is wound down",
+				cap != null and lip_b.cap_on() and lip_b.up == 0.0)
 		var l_at := lip_c.body.global_transform * lip_c.box.get_center()
 		await t._go(t.right, l_at, 8)
 		await t._grip(t.right, true)
+		await t._go(t.right, l_at + Vector3(0, 0.15, 0.1), 10)
+		t.check("a hand takes the lipstick by its case, cap and all", lip_c.holder == t.right and cap != null and lip_b.cap_on())
+		t.triggering[t.right] = true
+		await t._frames(4)
+		t.triggering[t.right] = false
+		await t._frames(30)
+		t.check("with the cap on, a twist does nothing", lip_b.up == 0.0)
+		if cap == null:
+			return
+		var cap_at := cap.body.global_position
+		await t._go(t.left, cap_at + Vector3(0.1, 0, 0), 8)
+		await t._go(t.left, cap_at, 6)
+		await t._grip(t.left, true)
+		await t._go(t.left, cap_at + Vector3(0.1, 0.1, 0), 10)
+		t.check("the other hand pulls the cap off", cap.holder == t.left and not lip_b.cap_on()
+				and cap.body.global_position.distance_to(lip_c.body.global_position) > 0.08)
+		t.triggering[t.right] = true
+		await t._frames(4)
+		t.triggering[t.right] = false
+		await t._frames(36)
+		t.check("cap off, a twist winds the red stick up out of the sleeve (%.2f, its top %.1f cm over the case)" % [lip_b.up, (lip_b.tip_world().y - lip_c.body.global_position.y) * 100.0],
+				lip_b.up == 1.0 and lip_b.stick.position.y > 0.05)
 		var glass_c: Vector3 = mirror_b._mirror_origin
 		var glass_n: Vector3 = mirror_b._mirror_normal
 		var glass_u: Vector3 = mirror_b._mirror_u
@@ -278,6 +304,28 @@ func _revolver_and_vanity_props(t: Node) -> void:
 			await t._frames(2)
 		t.check("gliding Marge's lipstick across the vanity mirror draws 3D red strokes on the glass (%d points)" % mirror_b.stroke_points_count,
 				mirror_b.stroke_points_count >= 2 and lip_b.marks_drawn >= 2)
+		# Turned tip down and drawn 6 cm along the vanity top, clear of the things on it:
+		var marks: Smears = lip_b.get("_marks")
+		await t._go(t.right, t.right.global_position + Vector3(0, 0, 0.15), 8)
+		t.right.global_basis = Basis(Vector3.RIGHT, PI)
+		await t._frames(24)
+		var line_from := at(2.86, 5.28, 0.75)
+		for step in 7:
+			var target := line_from + Vector3(step * 0.01, -0.001, 0)
+			await t._go(t.right, t.right.global_position + (target - lip_b.tip_world()), 4)
+			await t._frames(2)
+		var drawn: int = marks.count() if marks else 0
+		t.check("drawn along the vanity top, tip down, it leaves a red line of marks (%d dabs)" % drawn, drawn >= 20)
+		t.right.global_basis = Basis.IDENTITY
+		await t._go(t.right, t.right.global_position + Vector3(0, 0.25, 0), 10)
+		await t._frames(24)
+		# The cap let go just over its place goes back on, and the stick winds down under it:
+		var place: Vector3 = lip_c.body.global_transform * cap.get("_home_on_seat").origin
+		await t._go(t.left, t.left.global_position + (place - cap.body.global_position), 10)
+		await t._grip(t.left, false)
+		await t._frames(6)
+		t.check("the cap goes back on, and the stick is wound down", lip_b.cap_on() and lip_b.up == 0.0)
+		await t._go(t.left, t.left.global_position + Vector3(0.2, 0.1, 0), 6)
 		await t._grip(t.right, false)
 		lip_c.tidy()
 
@@ -293,6 +341,11 @@ func _revolver_and_vanity_props(t: Node) -> void:
 			await t._frames(2)
 		t.check("wiping the mirror with a pulled tissue erases the lipstick marks (%d left)" % mirror_b.stroke_points_count,
 				mirror_b.stroke_points_count == 0)
+		for step in 5:
+			await t._go(t.left, line_from + Vector3(step * 0.015, 0.03, 0), 4)
+			await t._frames(4)
+		t.check("wiped along the vanity top, the tissue takes the lipstick line off (%d dabs left)" % (marks.count() if marks else -1),
+				marks != null and marks.count() == 0)
 		await t._grip(t.left, false)
 		tbox_b.tidy()
 
@@ -303,8 +356,27 @@ func _revolver_and_vanity_props(t: Node) -> void:
 		await t._go(t.right, p_at + Vector3(0, 0.22, 0.15), 8)
 		t.thumbing[t.right] = true
 		await t._frames(3)
+		var mist: CPUParticles3D = perf_b.get("_mist")
+		var way: Vector3 = mist.direction.normalized() if mist else Vector3.ZERO
 		t.thumbing[t.right] = false
 		t.check("pressing the thumb button spritzes Marge's perfume atomizer one-handed", perf_b.sprays == 1)
+		# The atomizer's top (above the bottle's shoulder): the end of its thin nozzle tube is the point of it
+		# furthest out the way the mist goes, and its squeeze bulb is on the other side.
+		var looks: MeshInstance3D = perf_c.looks as MeshInstance3D
+		var tip := Vector3.ZERO
+		var back := Vector3.ZERO
+		for s in looks.mesh.get_surface_count():
+			for v: Vector3 in looks.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+				if v.y < 0.09:
+					continue
+				var w := looks.global_transform * v
+				if tip == Vector3.ZERO or w.dot(way) > tip.dot(way):
+					tip = w
+				if back == Vector3.ZERO or w.dot(way) < back.dot(way):
+					back = w
+		var from := mist.global_position if mist else Vector3.INF
+		t.check("its mist leaves the end of the nozzle tube (%.1f mm from it), level and away from the bulb (%.1f cm behind)" % [from.distance_to(tip) * 1000.0, from.distance_to(back) * 100.0],
+				from.distance_to(tip) < 0.005 and absf(way.y) < 0.2 and from.distance_to(back) > 0.06)
 		await t._grip(t.right, false)
 		perf_c.tidy()
 		await t._frames(4)
