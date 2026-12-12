@@ -517,19 +517,9 @@ func _on_released(c: XRController3D) -> void:
 	body.gravity_scale = 1.0
 	if broken:
 		return
-	var place: Transform3D = _seat_home.body.global_transform * _home_on_seat if _seat_home else _home   # on its seat, wherever that has gone
 	# Measured to where your real hand has it: the thing itself may be held off by the very cradle it sits in.
-	if has_place and (c.global_transform * _grip).origin.distance_to(place.origin) < PLACE_NEAR:
-		if _seat_home:
-			_take_seat(_seat_home, _home_on_seat)
-		body.freeze = true
-		body.global_transform = place
-		body.linear_velocity = Vector3.ZERO
-		body.angular_velocity = Vector3.ZERO
-		var cue := Matter.contact_cue(Matter.surface(_seat_home.body), Matter.surface(body)) if _seat_home else ""
-		Sounds.play(cue if cue else "land_" + kind.sound, place.origin, -12.0, 1.0)
-		Haptics.clack(c, 0.24)
-		put_back.emit()
+	if has_place and (c.global_transform * _grip).origin.distance_to(_place().origin) < PLACE_NEAR:
+		go_back(c)
 		return
 	for other in body.get_colliding_bodies():   # let go lying in a drawer
 		if _lie_in(other):
@@ -539,6 +529,27 @@ func _on_released(c: XRController3D) -> void:
 	# Prevent a vertical thin rod (like a screwdriver) dropped with synthetic zero angular velocity from balancing on its point.
 	if box.size.y > maxf(box.size.x, box.size.z) * 3.5 and absf(body.global_basis.y.normalized().y) > 0.92 and body.angular_velocity.length_squared() < 0.04:
 		body.angular_velocity += Vector3(0.35, 0.0, 0.22)
+
+
+# Into its place, as if let go there: it lies in it, still, with the sound of it going in, and says
+# `put_back`. A behaviour may send it there when it knows better than PLACE_NEAR where the part was
+# put (phone.gd: a handset let go anywhere inside its phone).
+func go_back(c: XRController3D) -> void:
+	var place := _place()
+	if _seat_home:
+		_take_seat(_seat_home, _home_on_seat)
+	body.freeze = true
+	body.global_transform = place
+	body.linear_velocity = Vector3.ZERO
+	body.angular_velocity = Vector3.ZERO
+	var cue := Matter.contact_cue(Matter.surface(_seat_home.body), Matter.surface(body)) if _seat_home else ""
+	Sounds.play(cue if cue else "land_" + kind.sound, place.origin, -12.0, 1.0)
+	Haptics.clack(c, 0.24)
+	put_back.emit()
+
+
+func _place() -> Transform3D:   # on its seat, wherever that has gone
+	return _seat_home.body.global_transform * _home_on_seat if _seat_home else _home
 
 
 func _on_hit(_by: Node3D, _at: Vector3, how_fast: float) -> void:

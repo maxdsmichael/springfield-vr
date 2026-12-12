@@ -337,7 +337,8 @@ Check these in the headset after changing anything about grabbing. They describe
 - Sweep a hand through the air between an antenna's bends: it meets nothing. Only the wire you see stops it (`Hinge.as_wire`).
 
 **Phone**
-- Lift the handset: a clip or the dial tone plays from it, faint at arm's length and clear at your ear. Put it back and it hangs up.
+- Lift the handset: a clip or the dial tone plays from it, faint at arm's length and clear at your ear. Put it back and it hangs up. Let it go anywhere on or in the phone, a little off the cradle, and it drops into the cradle and hangs up too. It never ends up inside the phone.
+- Pass the handset from hand to hand, then drop it on the phone from above: it lands on the phone, not in it.
 - The handset comes off its cradle cleanly and stays steady in your hand. In a hand it passes through its own phone, so the cradle it lies in never catches it (`phone.gd`, as a record and its stand). In the TV room that includes the side table, which is one piece with the phone. Everything else still stops it, a lamp or a table beside it too, so nothing stands in the way from the cradle to your ear (`tests/phone_lift.gd`).
 - All twelve keys are on the phone's face: up the sloping front of a desk phone, upright on the wall phone. Press one: its tone, then its clip. With no clip for that key, the dial tone.
 - A curly cord joins the handset to the phone, and stretches wherever you carry it.

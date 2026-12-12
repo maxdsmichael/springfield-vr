@@ -37,6 +37,8 @@ var _keypad := Vector3.ZERO               # the middle of the keys, in the world
 var _ahead: Media.Ahead                   # the clip wanted next, read on a worker thread so it plays with no wait for the disk
 var _tips_were := false                   # a test's fingertips were here last frame
 var _own: Array[StaticBody3D] = []        # the phone's own solid shape, which its handset passes through in a hand (_through_phone)
+var _loose: Carried                       # the handset's loose body
+var _passing := false                     # the handset passes through _own now
 
 
 func setup(prop: Node3D, main: Node) -> void:
@@ -91,16 +93,16 @@ func setup(prop: Node3D, main: Node) -> void:
 	for at: Vector3 in spots.values():
 		_keypad += at / spots.size()
 
-	var loose: Carried = handset.get_meta("carried")
+	_loose = handset.get_meta("carried")
 	for solid: Node in app.house._solids.get_children():   # the phone's own exact shape, keypad and all
 		if solid is StaticBody3D and solid.has_meta("prop") and (solid.get_meta("prop") == prop or prop.is_ancestor_of(solid.get_meta("prop"))):
 			_own.append(solid)
-	loose.taken.connect(func(_hand):
-		_through_phone(loose, true)
+	_loose.taken.connect(func(_hand):   # also when passed from one hand to the other, with no let go between
+		_through_phone(true)
 		if not off_hook:
 			_pick_up())
-	loose.released.connect(func(_hand): _through_phone(loose, _in_phone(loose)))
-	loose.put_back.connect(_hang_up)
+	_loose.released.connect(_let_go)
+	_loose.put_back.connect(_hang_up)
 
 	voice = _player()
 	voice.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
@@ -225,26 +227,42 @@ func _cord_anchors(prop: Node3D) -> Array[Vector3]:
 # The handset's hull lies deep in its cradle: they are one prop's mesh, and the hull fills the curve
 # the cradle's hooks rise into. Solid to each other, a hand taking the handset would have physics push
 # it out of the cradle every step while the hand pulls it back in: it thrashed about. So in a hand it
-# passes through its own phone, as a record does its stand (record_player.gd). Let go still inside the
-# phone, it goes on passing through and falls clear, rather than being flung out.
-func _through_phone(loose: Carried, through: bool) -> void:
+# passes through its own phone, as a record does its stand (record_player.gd).
+# Only once: Jolt keeps a copy of an exception each time it is added, and a removal takes away one
+# copy. Added again as it passes from hand to hand, a copy would stay after it is let go, and the
+# handset would fall through its phone from then on.
+func _through_phone(through: bool) -> void:
+	if through == _passing:
+		return
+	_passing = through
 	for solid: StaticBody3D in _own:
 		if through:
-			loose.body.add_collision_exception_with(solid)
+			_loose.body.add_collision_exception_with(solid)
 		else:
-			loose.body.remove_collision_exception_with(solid)
+			_loose.body.remove_collision_exception_with(solid)
 
 
-func _in_phone(loose: Carried) -> bool:
-	if loose.body.freeze:   # hung up: it lies in its cradle, and moves only when taken again
+# Let go, the handset is solid to its phone again. Let go still inside the phone, though further from
+# the cradle than Carried.PLACE_NEAR, it goes back into the cradle and the phone hangs up: you put it
+# down on the phone. Left passing through, it would fall on through the phone, and come to rest inside
+# it on whatever the phone stands on, if that is not part of the phone (the bedroom's table). Made solid
+# where it is, physics would fling it out.
+func _let_go(hand: XRController3D) -> void:
+	if _loose.seat == null and _in_phone():   # not already back in its cradle, or lying in a drawer
+		_loose.go_back(hand)
+	_through_phone(false)
+
+
+func _in_phone() -> bool:
+	if _loose.body.freeze:   # hung up: it lies in its cradle, and moves only when taken again
 		return false
 	var ask := PhysicsShapeQueryParameters3D.new()
 	ask.collision_mask = Layers.HAND_WORLD
-	for shape: Node in loose.body.get_children():
+	for shape: Node in _loose.body.get_children():
 		if shape is CollisionShape3D:
 			ask.shape = (shape as CollisionShape3D).shape
 			ask.transform = (shape as CollisionShape3D).global_transform
-			for found: Dictionary in loose.body.get_world_3d().direct_space_state.intersect_shape(ask, 8):
+			for found: Dictionary in _loose.body.get_world_3d().direct_space_state.intersect_shape(ask, 8):
 				if found.collider in _own:
 					return true
 	return false
@@ -381,8 +399,11 @@ func _clunk() -> void:
 	beep.play()
 
 
-# "Tidy the room" in the settings: hang up.
+# "Tidy the room" in the settings: hang up. The handset is back in its cradle (Carried.tidy), solid to
+# its phone again unless a hand still holds it.
 func tidy() -> void:
 	bank = 0
+	if _loose.holder == null:
+		_through_phone(false)
 	if off_hook:
 		_hang_up()
