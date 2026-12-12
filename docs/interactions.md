@@ -143,6 +143,16 @@ Anything can push anything (decision I3). A door hangs on a real hinge, so a thr
 
 A thing in your hand that is up against another loose thing pushes it no faster than your hand moves, plus half a metre a second (`Carried.NUDGES`). It doesn't jump to your hand through that thing either (`LEFT_BEHIND`). So a broom pulled out of the closet past the mop in front of it pushes the mop out and lets it fall. Why: a held thing chases your hand as fast as it must to close the gap in one step. Held back by the mop while your hand went on, the broom used to shove it at up to 12 m/s and fling it down the hall.
 
+A thing in your hand never goes through a wall, a floor, a shut door or furniture, even when your real hand does:
+
+- Caught on something and more than `LEFT_BEHIND` (25 cm, more for heavy things) behind your hand, a held thing jumps to your hand. It doesn't when the straight way from its middle to where your hand has it goes into a wall, a floor or fixed furniture, or anything else that stops hands: a shut door or lid, a drawn curtain (`WORLD` and `HAND_WORLD`; `Carried._walled_off`: one ray, asked only when it would jump). It stays on your side, pushed up against it, and the hand you see stays on it.
+- Bring your hand back and it follows again.
+- Push on until your real hand is 80 cm from where you hold the thing (`Carried.LETS_GO`), and the wall has it: your hand lets go, the thing falls on your side, and the hand you see goes back to your real hand. The 80 cm is measured at your grip, not at the thing's middle, so a mop caught by its head while your wrist turns stays in your hand.
+- Heavy things and things held in two hands follow the same rule. When it lets go, both hands let go.
+- When the house moves you, rather than your hand moving, what you hold comes along, walls or none: sitting down, standing up, sitting again (`_reseat`), being sent back to the start (`spawn`), and being pulled up a ladder. Each of these sets `Player.moved_at`, and for two physics steps after it (`Carried.JUST_MOVED`) a held thing jumps to your hand as before. Walking with the stick is your own move: a thing caught on a door frame as you walk stays behind, and past 80 cm it is let go. A snap turn is your own move too: a hand swung into a wall by the turn is a hand in the wall.
+
+Why: a held thing used to jump to your hand wherever your hand was, so a hand that went through a wall took the thing with it. That is how a mop ended up down the basement stairs.
+
 Physics layers, in `godot/lib/layers.gd`:
 
 | Layer | What's on it | What it bumps into |
@@ -236,7 +246,7 @@ Its buttons are drawn under the remote, so they move with it. Each is a chunky c
 - Your real head still moves the view, so you can lean to the arm.
 - Push the stick, or move your head 0.65 m across the floor from where you sat, and you stand up: a fade, and you are on the floor 0.35 m in front of the seat, at the height you stood at before.
 - Snap turning does nothing while you sit.
-- Anything in your hand comes with you. The hand moves with you, and a held thing left behind in the couch's arm comes to the hand (`Carried.LEFT_BEHIND`). So you can pick up the remote first and then sit.
+- Anything in your hand comes with you. The hand moves with you, and a held thing left behind in the couch's arm comes to the hand (`Carried.LEFT_BEHIND`), even through the arm: sitting is the house moving you, not your hand going through it (`Player.moved_at`, "Things are physical"). So you can pick up the remote first and then sit.
 
 The seated height is the same however tall you are and whether you sit or stand in your real room. It is measured as you sit, from how high the headset is. If you then sit down for real (or get up for real), your head stays well away from the seat's eye height: 0.25 m or more (`Player.RESEAT_DROP`), with your head still over the seat (within 0.3 m across the floor). After 1.5 s of that (`RESEAT_STILL`), the view fades and your eyes are put back at the seat's. A quick duck does not count, and nor does leaning out to the arm or a table. Sit down for real first and the view never needs it.
 
@@ -463,7 +473,7 @@ Check these in the headset after changing anything about grabbing. They describe
 **Record player**
 - Take the album off its stand. Hold it, take its open edge with the other hand: pull and a sleeve slides out, lift and the cover opens like a book.
 - A sleeve or disc slides in its pocket, comes free most of the way out, and stays peeking out if let go earlier. Lined up with an empty pocket, it goes back in.
-- A carried thing stops at the shelf and the wall, and the hand you see stays on it. Let go while moving and it flies on.
+- A carried thing stops at the shelf and the wall, and the hand you see stays on it. Push your real hand on through the wall: the thing stays on your side, and once your hand is 80 cm off, it is let go there. Let go while moving and it flies on.
 - Lift the lid. A disc let go over the platter sits on it. The tone arm let go over the record plays from where the needle lands.
 - The four right-hand buttons: previous, play / pause, stop, next.
 - The left speaker plays the record's left side and the right speaker its right side. Stand between them, then walk up to one.

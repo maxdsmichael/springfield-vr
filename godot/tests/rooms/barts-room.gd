@@ -157,6 +157,7 @@ func _toy_box(t: Node) -> void:
 
 # The toys in the box: the tank, the slingshot and the ball are each taken out and carried.
 func _toys(t: Node) -> void:
+	var lid: Hinge = t._holdable("moving toy box lid", ROOM)
 	for n in ["Loose tank", "Loose slingshot", "Loose toy ball"]:
 		var toy: Carried = t._holdable(n, ROOM)
 		t.check("the %s is a loose thing in the toy box" % n.trim_prefix("Loose "), toy != null)
@@ -166,10 +167,14 @@ func _toys(t: Node) -> void:
 		var inside := Rect2(at(2.16, 3.86, 0).x, at(2.16, 3.86, 0).z, 0.42, 0.78)   # the box's inside, from above (x, Godot z)
 		t.check("the %s starts inside the toy box" % n.trim_prefix("Loose "), inside.has_point(Vector2(middle.x, middle.z)) and middle.y < at(0, 0, 0.46).y)
 		await t._go(t.right, middle + Vector3(0.1, 0.4, 0))
+		if lid:   # the hand on its way here sweeps the standing lid over its balance point, and it falls shut: open it right back
+			lid.set_angle(lid.high)
+			await t._frames(2)
 		await t._go(t.right, middle)
 		await t._grip(t.right, true)
 		t.check("a hand takes the %s" % n.trim_prefix("Loose "), toy.holder == t.right)
-		await t._go(t.right, middle + Vector3(0.6, 0.6, 0.3), 30)
+		await t._go(t.right, middle + Vector3(0, 0.6, 0), 20)   # up out of the box first: drawn out through its side, it stays in the box
+		await t._go(t.right, middle + Vector3(0.6, 0.6, 0.3), 15)
 		await t._frames(10)
 		t.check("and lifts it out of the box (it rose %.2f m)" % (toy.body.global_position.y - middle.y), toy.body.global_position.y - middle.y > 0.4)
 		await t._grip(t.right, false)

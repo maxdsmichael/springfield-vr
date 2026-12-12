@@ -66,6 +66,7 @@ func physics_movement(dt: float, body: XRToolsPlayerBody, disabled: bool) -> boo
 		return false
 	_climbing = true
 	body.velocity = Vector3.ZERO
+	Player.moved_at = Engine.get_physics_frames()   # pulled up the ladder: what the other hand holds comes along (Carried)
 	var motion := pull.limit_length(dt * MAX_SPEED)
 	var collision := body.move_and_collide(motion)
 	if collision:
