@@ -30,6 +30,8 @@ For a fridge check, put `fridge base` in `bench`. Keep video autostart off. Comp
 
 Put `nursery base` in `bench` for Maggie's room. The tour looks in from the door, opens the seven drawers together and lifts the pacifier to the mouth. Check `BENCH nursery` for `drawers=7`, `held=true` and a positive beat count. With matching clips installed, `pairs` counts recordings started. With no clips it stays at zero and you should hear two soft rubber squeaks per pair.
 
+Put `workbench base` in `bench` for a close look at the basement. The tour switches on the task lamp, pulls out the three drawers and tips the level in a tracked hand. Check `BENCH workbench` for `lit=true drawers=3 held=true` and bubble travel close to `-1.00..1.00`. Compare the workbench, tool drawers and spirit level frames separately. The ordinary house tour views the bench from across the room.
+
 For a repeatable interaction check, put `interactions base` in `bench`. Leave `episodes/autostart` absent. The tour runs the kitchen tap and holds a glass under it. The other hand sweeps through the flow and turns the cold handle shut. Check that `BENCH stream` shows a positive `palm_frames` count and that `held`, `filled`, `turned` and `shut` are all true.
 
 The Android export limits Godot's worker pool to two threads. Six repeated glass and tap tests on a Quest 3 went from 14 intervals over 20.83 ms to zero with that one change. The worst physics sample fell from 25.8 to 7.6 ms. Desktop keeps its normal thread count. When testing a different limit, repeat the two-handed step and check video startup as well. The pool also prepares TV episodes.

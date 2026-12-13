@@ -192,31 +192,42 @@ def wedge_mesh(name: str, lo, hi, up: str, material):
 
 
 def add_dots(me, name: str, lo, hi, dots: dict) -> None:
-    """Holes in a board (a pegboard): a grid of little squares, "size" across and "step" apart, in
-    "colour", just proud of the box's two broad faces. One mesh with the box, so it costs no more to draw.
-    Each square's edges are open, so the app inks them too and they read as holes from across the room."""
+    """Colour the holes into both faces of a pegboard. A second layer of dark
+    squares just above the board fights the wood for the same pixels in VR."""
     lo, hi = Vector(lo), Vector(hi)
     size = hi - lo
     thin = min(range(3), key=lambda i: size[i])
     a, c = [i for i in range(3) if i != thin]
     step, half = dots['step'], dots['size'] / 2
-    counts = [max(1, int(size[i] / step)) for i in (a, c)]
-    starts = [lo[i] + (size[i] - (n - 1) * step) / 2 for i, n in zip((a, c), counts)]
+
+    def cuts(axis):
+        n = max(1, int(size[axis] / step))
+        start = lo[axis] + (size[axis] - (n - 1) * step) / 2
+        return [lo[axis]] + [start + i * step + edge for i in range(n) for edge in (-half, half)] + [hi[axis]]
+
     b = bmesh.new()
-    b.from_mesh(me)
-    for depth, out in ((lo[thin] - 0.0005, -1), (hi[thin] + 0.0005, 1)):
-        for i in range(counts[0]):
-            for j in range(counts[1]):
-                verts = []
-                for da, dc in ((-half, -half), (half, -half), (half, half), (-half, half)):
-                    v = Vector((0.0, 0.0, 0.0))
-                    v[thin], v[a], v[c] = depth, starts[0] + i * step + da, starts[1] + j * step + dc
-                    verts.append(b.verts.new(v))
-                f = b.faces.new(verts)
-                f.material_index = len(me.materials)
-                f.normal_update()
-                if f.normal[thin] * out < 0:
-                    f.normal_flip()
+    xs, zs = cuts(a), cuts(c)
+    rims = []
+    for depth in (lo[thin], hi[thin]):
+        grid = []
+        for x in xs:
+            row = []
+            for z in zs:
+                v = Vector()
+                v[thin], v[a], v[c] = depth, x, z
+                row.append(b.verts.new(v))
+            grid.append(row)
+        for i in range(1, len(xs)):
+            for j in range(1, len(zs)):
+                face = b.faces.new((grid[i-1][j-1], grid[i][j-1], grid[i][j], grid[i-1][j]))
+                if i % 2 == 0 and j % 2 == 0:
+                    face.material_index = len(me.materials)
+        rims.append([row[0] for row in grid[:-1]] + grid[-1][:-1] +
+                    [row[-1] for row in grid[:0:-1]] + grid[0][:0:-1])
+    front, back = rims
+    for i in range(len(front)):
+        b.faces.new((front[i-1], front[i], back[i], back[i-1]))
+    bmesh.ops.recalc_face_normals(b, faces=list(b.faces))
     b.to_mesh(me)
     b.free()
     me.materials.append(flat_material('dots ' + name, dots['colour']))
@@ -436,6 +447,10 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
     for key in ('swings', 'material', 'surface', 'mass', 'has_place', 'switches'):
         if key in prop:
             properties[key] = prop[key]
+    if prop.get('behaviour') == 'spirit_level':
+        # The live vials sit in sockets in the model. Its fit and turn are baked into the
+        # vertices above, so the object's transform alone cannot put them in their seats.
+        properties['level_frame'] = [scale.x, scale.z, scale.y, math.radians(prop.get('rot', 0))]
     if 'vessel' in prop:             # the way its mouth faces (godot/lib/vessel.gd)
         properties['vessel'] = prop['vessel'].get('mouth', [0, 0, 1])
     if 'tap' in prop:                # the spout, then each basin's two corners, in the prop's frame (godot/behaviours/tap.gd)
@@ -2052,7 +2067,7 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
         for number, (r, d0, d1) in enumerate(spans, 1):   # top down, then low to high along each row
             z0, z1 = z_top - (r + 1) * row + 0.006, z_top - r * row - 0.006
             build_drawer(scene, '%s drawer %d' % (c['name'], number), M, front, along, out,
-                         d0, d1, z0, z1, depth, c.get('drawer_knobs', False))
+                         d0, d1, z0, z1, depth, c.get('drawer_knobs', False), c.get('drawer_bars', False))
             # Its bay is a real hollow in the carcass, so what lies at the back of an open drawer is seen
             # under the one above, not poking through a flat face. The drawer's front, a little bigger, covers it.
             bay = bounds([front + along * (d0 + 0.01) - out * (depth + 0.01) + Vector((0, 0, z0 + 0.008)),
@@ -2133,7 +2148,7 @@ def drawer_spans(rows: list, start: float, end: float):
 
 
 def build_drawer(scene, name: str, M: dict, front: Vector, along: Vector, out: Vector,
-                 d0: float, d1: float, z0: float, z1: float, depth: float, knobs: bool) -> None:
+                 d0: float, d1: float, z0: float, z1: float, depth: float, knobs: bool, bars: bool) -> None:
     """One drawer of a cupboard: a front with a pull on it, and an open box behind the front that slides
     out of the carcass along `out`. `front` is on the carcass's face; d0, d1 are along it, z0, z1 up."""
     def at(a, o, z):   # along the face, out from it, up
@@ -2159,6 +2174,12 @@ def build_drawer(scene, name: str, M: dict, front: Vector, along: Vector, out: V
                                             matrix=Matrix.Translation(centre))['verts']
             for f in {f for v in made for f in v.link_faces}:
                 f.material_index = 1
+    elif bars:
+        # Three separate solids leave room for fingers behind a metal pull.
+        reach = min(.076, (d1 - d0) * .4)
+        for side in (mid - reach, mid + reach - .016):
+            pieces.append(((side, .018, middle - .009), (side + .016, .05, middle + .009), 1))
+        pieces.append(((mid - reach, .05, middle - .009), (mid + reach, .066, middle + .009), 1))
     else:
         pieces.insert(1, ((mid - pull, 0.018, middle - 0.01), (mid + pull, 0.04, middle + 0.01), 1))
     for p0, p1, material_index in pieces:

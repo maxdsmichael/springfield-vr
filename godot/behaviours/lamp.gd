@@ -102,6 +102,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 
 	if bulb_on != null:
 		_add_halo(bulb_on, bulb_box)
+		if prop_low == "bench lamp":
+			_add_work_light(bulb_center_world)
 	elif not glows.is_empty() and glows[0].mesh != null:
 		_add_halo(glows[0], glows[0].mesh.get_aabb())
 
@@ -269,6 +271,40 @@ func _add_halo(target: MeshInstance3D, box: AABB) -> void:
 	halo.visible = false
 	target.add_child(halo)
 	_halos.append(halo)
+
+
+# The desk lamp stays put. Its foot sits on the worktop and its reflector points
+# straight down. One soft patch under the bulb costs no shadow map or per-frame work.
+func _add_work_light(bulb_world: Vector3) -> void:
+	var foot := prop.to_local(bulb_world)
+	var radius := foot.y * 1.1
+	foot.y = 0.0
+	var fade := GradientTexture2D.new()
+	fade.width = 128
+	fade.height = 128
+	fade.fill = GradientTexture2D.FILL_RADIAL
+	fade.fill_from = Vector2(0.5, 0.5)
+	fade.fill_to = Vector2(1.0, 0.5)
+	fade.gradient = Gradient.new()
+	fade.gradient.offsets = PackedFloat32Array([0.0, 0.4, 0.73, 1.0])
+	fade.gradient.colors = PackedColorArray([Color(1, 0.74, 0.35, 0.42), Color(1, 0.68, 0.28, 0.32),
+			Color(1, 0.61, 0.23, 0.1), Color(1, 0.56, 0.18, 0)])
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	paint.albedo_texture = fade
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * 2.0 * radius
+	var pool := MeshInstance3D.new()
+	pool.name = "WorktopLight"
+	pool.set_meta("no_ink", true)
+	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pool.mesh = plane
+	pool.material_override = paint
+	pool.position = foot
+	prop.add_child(pool)
+	_halos.append(pool)
 
 
 static func halo_paint() -> ShaderMaterial:

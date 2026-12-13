@@ -596,9 +596,9 @@ def check_room(name: str, models: dict) -> Problems:
                 p.need(type(doors) is int and doors >= 0, fw, 'doors must be a non-negative count')
     for c in spec.get('cupboards', []):
         cw = f'{where} cupboard "{c.get("name")}"'
-        check_keys(p, cw, c, {'name', 'box', 'face'}, {'doors', 'drawers', 'drawer_widths', 'drawer_knobs',
+        check_keys(p, cw, c, {'name', 'box', 'face'}, {'doors', 'drawers', 'drawer_widths', 'drawer_knobs', 'drawer_bars',
                                                        'shelves', 'closet', 'colours', 'filler', 'hinges', 'swing'})
-        if 'drawer_knobs' in c or 'drawer_widths' in c:
+        if 'drawer_knobs' in c or 'drawer_bars' in c or 'drawer_widths' in c:
             check_drawer_rows(p, c, cw)
         for k, v in c.get('colours', {}).items():
             p.need(k in ('cabinet', 'kick', 'door', 'knob') and v in colours, cw,
@@ -640,7 +640,10 @@ def check_room(name: str, models: dict) -> Problems:
 def check_drawer_rows(p: Problems, cupboard: dict, where: str) -> None:
     rows = cupboard.get('drawers')
     p.need(type(rows) is int and rows > 0, where, 'drawer options need at least one row of drawers')
-    p.need(isinstance(cupboard.get('drawer_knobs', False), bool), where, '"drawer_knobs" must be true or false')
+    for key in ('drawer_knobs', 'drawer_bars'):
+        p.need(isinstance(cupboard.get(key, False), bool), where, f'"{key}" must be true or false')
+    p.need(not (cupboard.get('drawer_knobs') and cupboard.get('drawer_bars')), where,
+           'choose either "drawer_knobs" or "drawer_bars" for a drawer')
     if 'drawer_widths' not in cupboard:
         return
     widths = cupboard['drawer_widths']

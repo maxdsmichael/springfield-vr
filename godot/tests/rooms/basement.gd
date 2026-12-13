@@ -21,7 +21,9 @@ func run(t: Node) -> void:
 	await _practice_set(t)
 	await _utility(t)
 	await _furnace_and_tape(t)
+	await _level(t)
 	await _drawer(t)
+	await _pegboard(t)
 	await _carry(t)
 	await _scorchbug(t)
 	await _tidy(t)
@@ -61,8 +63,23 @@ func _utility(t: Node) -> void:
 	var button: PushButton = t._button("moving bench lamp button", ROOM)
 	t.check("the bench has its own lamp switch", lamp and button)
 	if lamp and button:
+		var pool := lamp.prop.get_node_or_null("WorktopLight") as MeshInstance3D
+		var bulb := lamp.prop.get_node("bench lamp bulb") as MeshInstance3D
+		var at := bulb.to_global(bulb.mesh.get_aabb().get_center())
+		var cap := button.part as MeshInstance3D
+		var box := cap.global_transform * cap.mesh.get_aabb()
+		t.check("the cap is inside its bezel and stays proud when pressed", box.size.x < 0.028 and
+				box.end.y - button.travel > 0.948 - 2.74 and button.travel > 0.002)
+		t.check("the lamp starts dark, with the light under the bulb on the bench", pool and not pool.visible and
+				pool.global_position.distance_to(Vector3(at.x, 0.911 - 2.74, at.z)) < 0.001)
+		var since := heard.size()
 		await t._press(button)
-		t.check("the button lights the task lamp", lamp.on and not lamp.lights_room)
+		t.check("one press lights only the task lamp and the switch springs out", lamp.on and not lamp.lights_room and
+				pool and pool.visible and not button.down and _played("lamp_click", since) == 1)
+		await t._press(button)
+		t.check("the next press extinguishes the bulb and the pool", not lamp.on and pool and not pool.visible and
+				_played("lamp_off", since) == 1)
+		await t._press(button)
 	var tap: Node = t._behaviour("tap (laundry sink)", ROOM)
 	var hot: Knob = t._holdable("moving tap hot", ROOM)
 	t.check("the utility sink has two taps", tap and hot and tap.handles.size() == 2)
@@ -80,7 +97,8 @@ func _utility(t: Node) -> void:
 		t.check("turning the tap runs water into the deep sink", tap.water.flow > 0.5 and tap.basins[0].water > 0.02)
 	t.app.house.tidy()
 	await t._frames(8)
-	t.check("tidying shuts the taps and the task lamp", tap and tap.water.flow == 0.0 and lamp and not lamp.on)
+	t.check("tidying shuts the taps and the task lamp", tap and tap.water.flow == 0.0 and lamp and not lamp.on
+			and not lamp.prop.get_node("WorktopLight").visible)
 
 
 # The behaviour of the prop with this name in this room.
@@ -107,10 +125,20 @@ func _machine(t: Node, name: String, door_name: String, drum_name: String, dial_
 
 	# The dial clicks round under a twisting hand (with the lid down: up, it stands in front of the dial).
 	var at: Vector3 = dial.part.global_position
+	if name == "dryer":
+		# Leave a hand's width straight in from the front for both controls.
+		var towels: Carried = t._holdable("Loose folded washing", ROOM)
+		t.check("the folded washing is within reach on the dryer", towels != null)
+		if towels:
+			var stack := towels.body.global_transform * towels.box
+			t.check("the folded washing sits on top between the button and dial",
+					absf(stack.position.y - (0.911 - 2.74)) < 0.002 and
+					stack.position.x > button.part.global_position.x + 0.065 and stack.end.x < at.x - 0.065)
 	await t._go(t.left, at + Vector3(0, 0.05, 0.25))
 	await t._go(t.left, at + Vector3(0, 0, 0.02))
 	await t._grip(t.left, true)
-	t.check("a hand takes the %s's dial" % name, dial.holder == t.left)
+	var held: Holdable = t.app.grabber.held(t.left)
+	t.check("a hand takes the %s's dial (took %s)" % [name, held.part.name if held else "nothing"], dial.holder == t.left)
 	t.left.global_basis = Basis(Vector3.BACK, deg_to_rad(-50))
 	await t._frames(10)
 	await t._grip(t.left, false)
@@ -268,26 +296,111 @@ func _furnace_and_tape(t: Node) -> void:
 		f_door.set_angle(0.0)
 
 
-# The workbench's top drawer, pulled by a hand, brings the tape measure out with it.
-func _drawer(t: Node) -> void:
-	var drawer: Slide = t._holdable("workbench drawers drawer 1", ROOM)
-	var tape: Carried = t._holdable("Loose tape measure", ROOM)
-	t.check("the workbench has a top drawer with a tape measure in it", drawer != null and tape != null)
-	if drawer == null or tape == null:
+# The level is laid diagonally on the worktop. Rolling around the long rail should
+# leave its centre bubble still, even though the player's wrist turns through 90 degrees.
+func _level(t: Node) -> void:
+	var level: Node = t._behaviour("spirit_level (bench level)", ROOM)
+	var tool: Carried = t._holdable("Loose bench level", ROOM)
+	t.check("the bench level can be lifted and set down anywhere", level and tool and not tool.has_place)
+	if not level or not tool:
 		return
-	var box: AABB = drawer.part.global_transform * (drawer.part as MeshInstance3D).mesh.get_aabb()
-	var at := Vector3(box.get_center().x, box.end.y - 0.04, box.position.z + 0.005)   # its front faces north (-z)
-	var tape_was := tape.body.global_position
-	await t._go(t.left, at + Vector3(0, 0.1, -0.25))
+	var rail := Basis(Vector3.UP, deg_to_rad(-7.0))
+	var scale := 0.480 / 0.476
+	var centres := [Vector3(0, 0.043, 0), Vector3(-0.149, 0.028, 0), Vector3(0.149, 0.028, 0)]
+	var axes := [Vector3.RIGHT, Vector3.UP, Vector3(1, 1, 0).normalized()]
+	var openings := [0.078, 0.029, 0.0367]
+	for i in 3:
+		var tube: Transform3D = level.tube_transform(i)
+		var local := rail.inverse() * tube.origin / scale
+		t.check("vial %d is centred in the housing and reaches both supports" % i,
+				local.distance_to(centres[i]) < 0.0002 and tube.basis.y.normalized().dot(rail * axes[i]) > 0.99999
+				and tube.basis.y.length() >= openings[i] * scale)
+	var at := tool.body.global_transform * tool.box.get_center()
+	await t._go(t.left, at + Vector3.UP * 0.18)
 	await t._go(t.left, at)
 	await t._grip(t.left, true)
-	t.check("a hand takes the drawer by its front", drawer.holder == t.left)
-	await t._pull(t.left, drawer, at, 0.3)
+	await t._go(t.left, at + Vector3(0, 0.31, -0.48), 18)
+	t.check("a hand lifts the level clear of the bench", tool.holder == t.left and tool.body.global_position.y > at.y + 0.2)
+	t.left.global_basis = Basis(rail.x, PI / 2)
+	await t._frames(40)
+	t.check("rolling about the rail leaves the level reading true", absf(level.bubble_offset()) < 0.05)
+	t.left.global_basis = Basis(rail.z, -PI / 4)
+	await t._frames(40)
+	t.check("a 45 degree tilt centres the mitre bubble and sends the long one uphill",
+			absf(level.bubble_offset(2)) < 0.1 and level.bubble_offset() < -0.9)
 	await t._grip(t.left, false)
-	await t._frames(20)
-	t.check("it slides out (%.2f m), and the tape measure comes with it (%.2f m)" % [drawer.offset(), tape_was.z - tape.body.global_position.z],
-		drawer.offset() > 0.2 and tape_was.z - tape.body.global_position.z > 0.15)
-	await t._go(t.left, t.left.global_position + Vector3(0, 0.3, -0.2))
+	t.left.global_basis = Basis.IDENTITY
+	await t._go(t.left, at + Vector3(0, 0.4, -0.65))
+	t.app.house.tidy()
+	await t._frames(6)
+	t.check("tidying settles the level flat and puts the bubbles to sleep", level.is_level() and
+			not level.is_processing() and tool.body.global_transform.origin.distance_to(Vector3(4.724, 0.911 - 2.74, -0.437)) < 0.002)
+
+
+# Pull each drawer by its handle and lift the contents clear with the other hand.
+func _drawer(t: Node) -> void:
+	var stock := ["tape measure", "shop rags", "sample tin"]
+	for i in stock.size():
+		var drawer: Slide = t._holdable("workbench drawers drawer %d" % (i + 1), ROOM)
+		var item: Carried = t._holdable("Loose " + stock[i], ROOM)
+		t.check("drawer %d carries the %s" % [i + 1, stock[i]], drawer and item and item.seat == drawer
+				and not item.takeable(t.right))
+		if not drawer or not item:
+			continue
+		var box: AABB = drawer.part.global_transform * (drawer.part as MeshInstance3D).mesh.get_aabb()
+		var at := Vector3(box.get_center().x, box.get_center().y, box.position.z + 0.005)
+		var start := item.body.global_position
+		t.check("drawer %d has two posts, an open bar and five panels" % (i + 1),
+				drawer.body.find_children("*", "CollisionShape3D", false, false).size() == 8)
+		t.check("the %s is resting on the drawer bottom" % stock[i], absf(start.y - box.position.y - 0.027) < 0.001)
+		await t._go(t.left, at + Vector3(0, 0, -0.25))
+		await t._go(t.left, at)
+		await t._grip(t.left, true)
+		t.check("the hand takes drawer %d by its pull" % (i + 1), drawer.holder == t.left)
+		await t._pull(t.left, drawer, at, drawer.high)
+		await t._grip(t.left, false)
+		await t._go(t.left, at + Vector3(0, 0, -0.65))
+		t.check("drawer %d brings its contents out to the stop" % (i + 1),
+				drawer.offset() > 0.34 and absf(start.z - item.body.global_position.z - drawer.offset()) < 0.01)
+		var grip := item.body.global_transform * item.box.get_center()
+		await t._go(t.right, grip + Vector3.UP * 0.25)
+		await t._go(t.right, grip)
+		await t._grip(t.right, true)
+		await t._go(t.right, grip + Vector3.UP * 0.31, 20)
+		t.check("the %s lifts out of the drawer" % stock[i], item.holder == t.right and item.seat == null
+				and item.body.global_position.y > box.end.y)
+		await t._grip(t.right, false)
+		await t._go(t.right, grip + Vector3(0, 0.36, -0.34))
+		t.app.house.tidy()
+		await t._frames(6)
+		t.check("tidying restocks and closes drawer %d" % (i + 1), drawer.offset() < 0.01 and
+				item.seat == drawer and item.body.global_position.distance_to(start) < 0.005)
+
+
+func _pegboard(t: Node) -> void:
+	for label in ["bench wrench", "flat screwdriver", "cross screwdriver", "bench rule", "bench hammer"]:
+		var tool: Carried = t._holdable("Loose " + label, ROOM)
+		t.check("the %s has a home on the pegboard" % label, tool and tool.has_place and tool.body.freeze)
+		if not tool:
+			continue
+		var home := tool.body.global_transform
+		var grip := home * tool.box.get_center()
+		if "screwdriver" in label:
+			grip.y += 0.064
+		var free := grip + Vector3(0, 0.045, -0.41)
+		await t._go(t.left, free)
+		await t._go(t.left, grip)
+		await t._grip(t.left, true)
+		await t._go(t.left, grip + Vector3.UP * 0.035)
+		await t._go(t.left, free, 18)
+		t.check("the %s lifts clear of its support" % label, tool.holder == t.left and
+				home.origin.z - tool.body.global_position.z > 0.31)
+		await t._go(t.left, grip + Vector3.UP * 0.035, 18)
+		await t._go(t.left, grip)
+		await t._grip(t.left, false)
+		await t._go(t.left, free)
+		t.check("releasing the %s at its hook seats it again" % label, tool.body.freeze and
+				tool.body.global_position.distance_to(home.origin) < 0.001)
 
 
 # The hammer comes off its peg and falls when let go; a cardboard box is lifted and set down. Both are
@@ -381,7 +494,8 @@ func _tidy(t: Node) -> void:
 	t.check("tidying shuts the workbench drawer", drawer != null and drawer.offset() < 0.01)
 	if hammer:
 		home = hammer.body.global_transform * hammer.box.get_center()
-		t.check("tidying hangs the hammer back on the pegboard (%s)" % home, absf(home.x - 4.0) < 0.03 and absf(home.y - (1.36 - 2.74)) < 0.05 and hammer.body.freeze)
+		t.check("tidying hangs the hammer back on both pegs (%s)" % home,
+				home.distance_to(Vector3(4.0125, 1.52225 - 2.74, -0.046)) < 0.002 and hammer.body.freeze)
 	for name in ["washer", "dryer"]:
 		var machine: Node = _laundry(t, name)
 		t.check("tidying stops the %s" % name, machine != null and not machine.running)
@@ -390,7 +504,7 @@ func _tidy(t: Node) -> void:
 		t.check("tidying puts the big box back in its corner (%s)" % at, Vector2(at.x, at.z).distance_to(Vector2(0.55, -0.45)) < 0.05 and box.body.freeze)
 	if tape:
 		var at := tape.body.global_transform * tape.box.get_center()
-		t.check("tidying puts the tape measure back in its drawer (%s)" % at, Vector2(at.x, at.z).distance_to(Vector2(5.035, -0.335)) < 0.05)
+		t.check("tidying puts the tape measure back in its drawer (%s)" % at, Vector2(at.x, at.z).distance_to(Vector2(5.035, -0.445)) < 0.01)
 	for b: Node in t.app.house.behaviours:
 		if _is(b, "lamp") and b.prop.name == "ceiling light" and t._in_room(b.prop, ROOM):
 			t.check("tidying lights the bulb again", b.on)

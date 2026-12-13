@@ -294,6 +294,54 @@
     "licence": "CC0-1.0",
     "coloured": true
   },
+  "worktop": {
+    "file": "worktop.glb",
+    "title": "Three-board hardwood worktop",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "tool_hooks": {
+    "file": "tool_hooks.glb",
+    "title": "Framed pegboard hardware and screwdriver forks",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "bench_hammer": {
+    "file": "bench_hammer.glb",
+    "title": "Claw hammer with hickory handle",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "flat_driver": {
+    "file": "flat_driver.glb",
+    "title": "Slotted screwdriver",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "cross_driver": {
+    "file": "cross_driver.glb",
+    "title": "Cross-head screwdriver",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "bench_rule": {
+    "file": "bench_rule.glb",
+    "title": "30 cm workshop rule",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_basement.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
   "work_light": {
     "file": "work_light.glb",
     "title": "Gooseneck task lamp",

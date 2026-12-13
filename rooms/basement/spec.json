@@ -9,7 +9,7 @@
   "skirting": {"height": 0.1, "depth": 0.015},
   "colours": {"wall": "#607B98", "skirting": "#4E6380", "floor": "#5F535F", "ceiling": "#17393C", "sky": "#8FC9F0", "beyond": "#7E8486",
               "railing": "#934E04", "joist": "#D07B1E", "post": "#422A01", "steel": "#5F6A72", "wood": "#54260A", "pegboard": "#782A15",
-              "cabinet": "#762017", "door": "#762017", "knob": "#5E6468", "kick": "#5A1811", "box": "#C49A5A"},
+              "cabinet": "#762017", "door": "#762017", "knob": "#5E6468", "pull": "#B0B4BF", "kick": "#5A1811", "box": "#C49A5A"},
   "openings": [],
   "stairs": [
     {"name": "stairs", "box": [[9.08, 0.66], [9.77, 4.0]], "up": "north", "rise": 2.74, "steps": 14}
@@ -34,27 +34,28 @@
     {"name": "post by the stairs", "colour": "post", "wall": true, "box": [[8.9, 2.26, 0.0], [9.0, 2.36, 2.24]]},
     {"name": "stairwell lid", "colour": "ceiling", "box": [[9.08, 0.66, 2.69], [9.77, 1.44, 2.735]]},
 
-    {"name": "workbench top", "colour": "wood", "box": [[3.6, 0.02, 0.86], [5.4, 0.68, 0.91]]},
+    {"name": "workbench front rail", "colour": "cabinet", "box": [[3.68, 0.608, 0.795], [4.86, 0.65, 0.86]]},
+    {"name": "workbench back rail", "colour": "cabinet", "box": [[3.68, 0.052, 0.795], [4.86, 0.094, 0.86]]},
     {"name": "workbench leg 1", "colour": "cabinet", "box": [[3.62, 0.04, 0.0], [3.68, 0.1, 0.86]]},
     {"name": "workbench leg 2", "colour": "cabinet", "box": [[3.62, 0.6, 0.0], [3.68, 0.66, 0.86]]},
     {"name": "workbench leg 3", "colour": "cabinet", "box": [[5.32, 0.04, 0.0], [5.38, 0.1, 0.86]]},
     {"name": "workbench leg 4", "colour": "cabinet", "box": [[5.32, 0.6, 0.0], [5.38, 0.66, 0.86]]},
     {"name": "workbench shelf", "colour": "cabinet", "box": [[3.68, 0.06, 0.15], [4.86, 0.64, 0.18]]},
-    {"name": "pegboard", "colour": "pegboard", "dots": {"step": 0.075, "size": 0.012, "colour": "#2A100A"}, "box": [[3.7, 0.0, 1.0], [5.3, 0.015, 1.75]]},
-    {"name": "peg hammer", "surface": "metal", "colour": "steel", "box": [[3.955, 0.015, 1.47], [3.975, 0.06, 1.48]]},
-    {"name": "peg wrench", "surface": "metal", "colour": "steel", "box": [[4.345, 0.015, 1.49], [4.355, 0.05, 1.5]]}
+    {"name": "pegboard", "colour": "pegboard", "dots": {"step": 0.075, "size": 0.012, "colour": "#2A100A"}, "box": [[3.7, 0.0, 1.0], [5.3, 0.015, 1.75]]}
   ],
   "cupboards": [
-    {"name": "workbench drawers", "box": [[4.86, 0.06, 0.0], [5.32, 0.64, 0.85]], "face": "north", "drawers": 3}
+    {"name": "workbench drawers", "box": [[4.86, 0.06, 0.0], [5.32, 0.64, 0.85]], "face": "north", "drawers": 3, "drawer_bars": true, "colours": {"knob": "pull"}}
   ],
   "props": [
     {"name": "ceiling joists", "tag": "fixed", "source": {"model": "cellar_joists"}, "fit": {"x": 8.098, "y": 3.99, "z": 0.128}, "at": {"x": 4.176, "y": 1.995, "z": {"bottom": 2.312}}, "solid": false},
     {"name": "laundry supply", "tag": "fixed", "source": {"model": "wall_box"}, "fit": {"x": 0.095, "y": 0.075, "z": 0.216}, "at": {"x": 2.937, "y": 4.562, "z": {"bottom": 1.306}}, "surface": "metal", "colour": "#A2A1A9",
      "add": [
        {"name": "copper run upper", "shape": "round", "box": [[2.937, 4.509, 1.98], [3.919, 4.549, 2.02]], "colour": "#BB7947", "axis": [1, 0, 0]},
+       {"name": "upper wall elbow", "shape": "round", "box": [[3.892, 4.504, 1.974], [3.944, 4.6, 2.026]], "colour": "#C78951", "axis": [0, 1, 0]},
        {"name": "copper downpipe upper", "shape": "round", "box": [[2.917, 4.509, 0.0], [2.957, 4.549, 2.02]], "colour": "#C78951", "axis": [0, 0, 1]},
        {"name": "pipe band upper", "shape": "round", "box": [[2.905, 4.497, 0.651], [2.969, 4.561, 0.693]], "colour": "#566275", "axis": [0, 0, 1]},
        {"name": "copper run lower", "shape": "round", "box": [[3.044, 4.509, 1.897], [3.919, 4.549, 1.937]], "colour": "#BB7947", "axis": [1, 0, 0]},
+       {"name": "lower wall elbow", "shape": "round", "box": [[3.892, 4.504, 1.891], [3.944, 4.6, 1.943]], "colour": "#C78951", "axis": [0, 1, 0]},
        {"name": "copper downpipe lower", "shape": "round", "box": [[3.024, 4.509, 0.0], [3.064, 4.549, 1.937]], "colour": "#C78951", "axis": [0, 0, 1]},
        {"name": "pipe band lower", "shape": "round", "box": [[3.012, 4.497, 0.651], [3.076, 4.561, 0.693]], "colour": "#566275", "axis": [0, 0, 1]}]},
     {"name": "laundry sink", "tag": "opens", "source": {"model": "utility_tub"}, "fit": {"x": 0.78, "y": 0.62, "z": 1.249}, "at": {"x": 2.287, "y": 4.265}, "material": "metal", "behaviour": "tap", "tap": {"spout": [2.287, 4.245, 1.125], "basins": [[[1.967, 4.015, 0.59], [2.607, 4.435, 0.887]]]},
@@ -63,12 +64,10 @@
        {"name": "moving tap cold", "shape": "round", "box": [[2.398, 4.466, 0.947], [2.478, 4.544, 0.988]], "colour": "#B5CCDC", "axis": [0, 0, 1], "mark": "#4772DD", "knob": {"axis": [0, 0, -1], "turns": [0, 90]}}]},
     {"name": "laundry soap", "tag": "grabbable", "source": {"model": "soap_jug"}, "fit": {"z": 0.325}, "at": {"x": 0.441, "y": 4.431, "z": {"bottom": 1.633}}, "material": "plastic", "mass": 0.9},
     {"name": "spare bath towels", "tag": "grabbable", "source": {"model": "folded_towels"}, "fit": {"x": 0.393, "y": 0.241, "z": 0.218}, "at": {"x": 1.448, "y": 4.426, "z": {"bottom": 1.633}}, "material": "cloth"},
-    {"name": "folded washing", "tag": "grabbable", "source": {"model": "folded_towels"}, "fit": {"x": 0.428, "y": 0.323, "z": 0.221}, "at": {"x": 1.385, "y": 4.126, "z": {"bottom": 0.911}}, "material": "cloth", "rot": -6},
+    {"name": "folded washing", "tag": "grabbable", "source": {"model": "folded_towels"}, "fit": {"x": 0.216, "y": 0.26, "z": 0.142}, "at": {"x": 1.35, "y": 4.084, "z": {"bottom": 0.911}}, "material": "cloth", "rot": -4},
     {"name": "laundry basket", "tag": "grabbable", "source": {"model": "wash_basket"}, "fit": {"x": 0.557}, "at": {"x": 0.428, "y": 2.772}, "material": "plastic", "rot": -11, "mass": 1.15},
     {"name": "rinse cup", "tag": "grabbable", "source": {"model": "mug"}, "fit": {"z": 0.102}, "at": {"x": 2.566, "y": 4.498, "z": {"bottom": 0.901}}, "material": "ceramic", "vessel": {}, "colour": "#FFF59E", "rot": 150},
-    {"name": "hot water tank", "tag": "fixed", "source": {"model": "hot_water_tank"}, "fit": {"x": 0.612, "y": 0.712, "z": 1.9}, "at": {"x": 5.543, "y": 4.237}, "surface": "metal",
-     "add": [
-       {"name": "tank vent", "shape": "round", "box": [[5.486, 4.175, 1.9], [5.6, 4.289, 2.14]], "colour": "#76828E", "axis": [0, 0, 1]}]},
+    {"name": "hot water tank", "tag": "fixed", "source": {"model": "hot_water_tank"}, "fit": {"x": 0.612, "y": 0.712, "z": 2.111}, "at": {"x": 5.543, "y": 4.244}, "surface": "metal"},
     {"name": "store rack", "tag": "fixed", "source": {"model": "storage_shelves"}, "fit": {"x": 1.918, "y": 0.458, "z": 1.84}, "at": {"x": 7.17, "y": 4.294}, "surface": "metal"},
     {"name": "winter clothes", "tag": "grabbable", "source": {"model": "storage_tote"}, "fit": {"x": 0.55}, "at": {"x": 6.613, "y": 4.27, "z": {"bottom": 0.151}}, "material": "plastic", "mass": 2},
     {"name": "old toys", "tag": "grabbable", "source": {"model": "storage_tote"}, "fit": {"x": 0.558}, "at": {"x": 7.216, "y": 4.27, "z": {"bottom": 0.151}}, "material": "plastic", "mass": 2},
@@ -85,12 +84,14 @@
     {"name": "small keg", "tag": "grabbable", "source": {"model": "oak_keg"}, "fit": {"z": 0.596}, "at": {"x": 2.56, "y": 0.392}, "material": "wood", "mass": 4},
     {"name": "bottle crate", "tag": "grabbable", "source": {"model": "bottle_crate"}, "fit": {"x": 0.532}, "at": {"x": 2.214, "y": 1.005}, "material": "wood", "rot": -9, "mass": 3.2},
     {"name": "shop stool", "tag": "grabbable", "source": {"model": "shop_stool"}, "fit": {"z": 0.602}, "at": {"x": 3.94, "y": 1.15}, "material": "metal", "mass": 3.2},
-    {"name": "bench lamp", "tag": "fixed", "source": {"model": "work_light"}, "fit": {"x": 0.381, "y": 0.22, "z": 0.401}, "at": {"x": 3.898, "y": 0.267, "z": {"bottom": 0.911}}, "behaviour": "lamp", "surface": "metal",
+    {"name": "workbench top", "tag": "fixed", "source": {"model": "worktop"}, "fit": {"x": 1.8}, "at": {"x": 4.5, "y": 0.35, "z": {"bottom": 0.86}}, "surface": "wood"},
+    {"name": "bench lamp", "tag": "fixed", "source": {"model": "work_light"}, "fit": {"x": 0.44}, "at": {"x": 3.945, "y": 0.31, "z": {"bottom": 0.911}}, "behaviour": "lamp", "surface": "metal",
+     "note": "A fixed gooseneck lamp. The head is 23 cm from the foot. The switch seats inside the brass ring on the front of the base.",
      "add": [
-       {"name": "bench lamp bulb", "shape": "ball", "box": [[3.942, 0.223, 1.104], [4.033, 0.311, 1.194]], "colour": "#FFF0A6", "surface": "glass"},
-       {"name": "moving bench lamp button", "shape": "round", "box": [[3.795, 0.325, 0.944], [3.84, 0.37, 0.967]], "colour": "#FFE787", "axis": [0, 0, 1], "button": {"push": [0, 0, -1], "travel": 0.009}}]},
+       {"name": "bench lamp bulb", "shape": "ball", "box": [[4.03, 0.275, 1.121], [4.1, 0.345, 1.191]], "colour": "#FFF0C2", "surface": "glass"},
+       {"name": "moving bench lamp button", "shape": "round", "box": [[3.822, 0.361, 0.943], [3.848, 0.387, 0.954]], "colour": "#FFF1CA", "axis": [0, 0, 1], "button": {"push": [0, 0, -1], "travel": 0.004}}]},
     {"name": "bench paint", "tag": "grabbable", "source": {"model": "paint_tin"}, "fit": {"z": 0.197}, "at": {"x": 5.197, "y": 0.237, "z": {"bottom": 0.911}}, "material": "metal"},
-    {"name": "bench level", "tag": "grabbable", "source": {"model": "spirit_level"}, "fit": {"x": 0.48}, "at": {"x": 4.724, "y": 0.437, "z": {"bottom": 0.911}}, "material": "wood", "behaviour": "spirit_level", "mass": 0.48, "rot": -7},
+    {"name": "bench level", "tag": "grabbable", "source": {"model": "spirit_level"}, "fit": {"x": 0.48}, "at": {"x": 4.724, "y": 0.437, "z": {"bottom": 0.911}}, "material": "metal", "behaviour": "spirit_level", "mass": 0.48, "rot": -7},
     {"name": "bench mug", "tag": "grabbable", "source": {"model": "mug"}, "fit": {"z": 0.112}, "at": {"x": 4.221, "y": 0.239, "z": {"bottom": 0.911}}, "material": "ceramic", "vessel": {}, "colour": "#FFBB37", "rot": 58},
     {"name": "pins sign", "tag": "grabbable", "source": {"model": "bowling_sign"}, "fit": {"x": 1.17, "y": 0.075, "z": 0.592}, "at": {"x": 7.515, "y": 0.0375, "z": {"bottom": 1.155}}, "material": "picture_frame", "rot": 180, "has_place": true},
     {"name": "practice mat", "tag": "fixed", "source": {"model": "practice_mat"}, "fit": {"x": 1.22, "y": 3.1, "z": 0.005}, "at": {"x": 7.52, "y": 1.779, "z": {"bottom": 0.001}}, "solid": false, "material": "rubber"},
@@ -138,7 +139,7 @@
        {"name": "washer lid handle", "surface": "plastic", "shape": "box", "box": [[0.545, 3.85, 0.93], [0.645, 3.875, 0.945]], "colour": "#9AA3A8", "on": "moving washer lid"},
        {"name": "washer console", "shape": "box", "box": [[0.25, 4.46, 0.91], [0.94, 4.56, 1.17]], "colour": "#F2F0E8"},
        {"name": "washer console panel", "surface": "plastic", "shape": "box", "box": [[0.29, 4.455, 0.97], [0.9, 4.46, 1.14]], "colour": "#4C5A61"},
-       {"name": "moving washer dial", "surface": "plastic", "shape": "round", "axis": [0, -1, 0], "box": [[0.74, 4.43, 1.02], [0.81, 4.455, 1.09]], "colour": "#E8E4D8", "mark": "#2E2A28",
+       {"name": "moving washer dial", "surface": "plastic", "shape": "round", "axis": [0, -1, 0], "box": [[0.74, 4.42, 1.02], [0.81, 4.455, 1.09]], "colour": "#E8E4D8", "mark": "#2E2A28",
         "knob": {"axis": [0, 1, 0]}},
        {"name": "moving washer button", "surface": "plastic", "shape": "round", "axis": [0, -1, 0], "box": [[0.37, 4.44, 1.035], [0.41, 4.455, 1.075]], "colour": "#D9443F",
         "button": {"push": [0, 1, 0], "travel": 0.008}}
@@ -170,7 +171,7 @@
        {"name": "dryer door handle", "surface": "plastic", "shape": "box", "box": [[1.575, 3.8, 0.44], [1.6, 3.822, 0.52]], "colour": "#9AA3A8", "on": "moving dryer door"},
        {"name": "dryer console", "shape": "box", "box": [[1.02, 4.46, 0.91], [1.71, 4.56, 1.17]], "colour": "#F2F0E8"},
        {"name": "dryer console panel", "surface": "plastic", "shape": "box", "box": [[1.06, 4.455, 0.97], [1.67, 4.46, 1.14]], "colour": "#4C5A61"},
-       {"name": "moving dryer dial", "surface": "plastic", "shape": "round", "axis": [0, -1, 0], "box": [[1.51, 4.43, 1.02], [1.58, 4.455, 1.09]], "colour": "#E8E4D8", "mark": "#2E2A28",
+       {"name": "moving dryer dial", "surface": "plastic", "shape": "round", "axis": [0, -1, 0], "box": [[1.51, 4.42, 1.02], [1.58, 4.455, 1.09]], "colour": "#E8E4D8", "mark": "#2E2A28",
         "knob": {"axis": [0, 1, 0]}},
        {"name": "moving dryer button", "surface": "plastic", "shape": "round", "axis": [0, -1, 0], "box": [[1.14, 4.44, 1.035], [1.18, 4.455, 1.075]], "colour": "#D9443F",
         "button": {"push": [0, 1, 0], "travel": 0.008}}
@@ -197,19 +198,27 @@
      ]},
 
     {"name": "tape measure", "tag": "grabbable", "material": "plastic", "mass": 0.38, "behaviour": "tape_measure",
-     "note": "Homer's locking contractor tape measure (models/tape_measure.glb, CC0) lying in the workbench's top drawer.",
-     "source": {"model": "tape_measure"}, "fit": {"x": 0.082}, "at": {"x": 5.035, "y": 0.335, "z": {"bottom": 0.625}}},
+     "note": "The top drawer holds the same locking tape measure as the garage. Leave space to take the tang with the other hand.",
+     "source": {"model": "tape_measure"}, "fit": {"x": 0.086}, "at": {"x": 5.035, "y": 0.445, "z": {"bottom": 0.625}}},
+    {"name": "shop rags", "tag": "grabbable", "material": "cloth", "mass": 0.24,
+     "source": {"model": "folded_towels"}, "fit": {"x": 0.235, "y": 0.173, "z": 0.104}, "at": {"x": 5.095, "y": 0.45, "z": {"bottom": 0.392}}},
+    {"name": "sample tin", "tag": "grabbable", "material": "metal", "mass": 0.54,
+     "source": {"model": "paint_tin"}, "fit": {"z": 0.138}, "at": {"x": 5.115, "y": 0.465, "z": {"bottom": 0.1585}}},
 
-    {"name": "bench hammer", "tag": "grabbable", "material": "metal", "mass": 0.6, "has_place": true, "colour": "#B5773A", "cap": "#B5773A",
-     "note": "Hangs by its head on a peg in the pegboard. The handle is a plain game box, made thin; the steel head is added and joined to it.",
-     "source": {"game": [[[11.219, 1.806, 5.954], [11.249, 1.836, 5.984]]]}, "fit": {"x": 0.028, "y": 0.022, "z": 0.27}, "at": {"x": 4.0, "y": 0.036, "z": {"bottom": 1.21}},
-     "add": [
-       {"name": "bench hammer head", "shape": "box", "box": [[3.95, 0.022, 1.48], [4.05, 0.05, 1.505]], "colour": "#7C858C"}
-     ]},
-
+    {"name": "tool hooks", "tag": "fixed", "surface": "metal",
+     "source": {"model": "tool_hooks"}, "fit": {"x": 1.616}, "at": {"x": 4.5, "y": 0.0355, "z": {"bottom": 0.992}}},
+    {"name": "bench hammer", "tag": "grabbable", "material": "metal", "mass": 0.6, "has_place": true,
+     "note": "Both shoulders sit on the pins at 3.975 and 4.05. The handle can come straight out above the lamp.",
+     "source": {"model": "bench_hammer"}, "fit": {"z": 0.3075}, "at": {"x": 4.0125, "y": 0.046, "z": {"bottom": 1.3685}}},
     {"name": "bench wrench", "tag": "grabbable", "material": "metal", "mass": 0.4, "has_place": true,
-     "note": "A forged combination spanner (models/wrench.glb, CC0) hanging by its 12-point ring on its peg in the pegboard.",
-     "source": {"model": "wrench"}, "fit": {"z": 0.245}, "at": {"x": 4.35, "y": 0.045, "z": {"bottom": 1.2675}}},
+     "note": "The top of the 12-point ring bears on the straight pin.",
+     "source": {"model": "wrench"}, "fit": {"z": 0.245}, "at": {"x": 4.35, "y": 0.045, "z": {"bottom": 1.2575}}},
+    {"name": "flat screwdriver", "tag": "grabbable", "material": "metal", "mass": 0.16, "has_place": true,
+     "source": {"model": "flat_driver"}, "fit": {"z": 0.233}, "at": {"x": 4.575, "y": 0.047, "z": {"bottom": 1.283}}},
+    {"name": "cross screwdriver", "tag": "grabbable", "material": "metal", "mass": 0.15, "has_place": true,
+     "source": {"model": "cross_driver"}, "fit": {"z": 0.233}, "at": {"x": 4.725, "y": 0.047, "z": {"bottom": 1.283}}},
+    {"name": "bench rule", "tag": "grabbable", "material": "wood", "mass": 0.07, "has_place": true,
+     "source": {"model": "bench_rule"}, "fit": {"x": 0.3}, "at": {"x": 4.9875, "y": 0.048, "z": {"bottom": 1.4925}}},
 
     {"name": "box big", "tag": "grabbable", "material": "paper", "mass": 2.5, "colour": "#C49A5A", "cap": "#C49A5A",
      "note": "A cardboard box of junk: a plain game box, coloured cardboard, with a strip of tape across its top.",

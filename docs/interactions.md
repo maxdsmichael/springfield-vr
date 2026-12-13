@@ -404,6 +404,10 @@ Check these in the headset after changing anything about grabbing. They describe
 - Take the end of the paper and pull gently: it comes out and the roll turns. Tug sharply: it tears and the hand holds a loose piece. Spin the roll: paper unrolls.
 
 **Basement**
+- Press the cream switch on the red lamp. The bench lights up even with the ceiling bulb off.
+- Tip the level to send the middle bubble uphill. Roll it around the long rail and that bubble should stay centred. Stand it on end to use the plumb vial or tilt it 45° for the diagonal vial.
+- Lift the hammer, wrench, screwdrivers or ruler off the board. Let go by the matching hook to hang a tool back up.
+- Pull any of the three silver handles. Use the other hand to take the tape measure, shop rags or small paint tin. The drawer hides its contents from your grip when shut.
 - Lift the washer's lid by its front, or swing the dryer's round door open: each stays where you leave it, and shuts with a clunk.
 - Take a drum by its rim and move the hand round: it turns, ticking, and runs on a little when let go.
 - Twist a dial: it clicks round. Press the red button with the lid or door shut: the drum turns by itself and rumbles for six seconds, then the buzzer. Open up mid-run and it stops; press it while open and it only buzzes.

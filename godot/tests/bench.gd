@@ -77,6 +77,7 @@ var _walkthrough := false
 var _interactions := false
 var _fridge := false
 var _nursery := false
+var _workbench := false
 var _crossings := false
 var _last_frame_us := 0
 var _with_weather := false              # "weather" in the bench file, or --bench-weather
@@ -100,6 +101,9 @@ func _plan() -> void:
 		var f := FileAccess.open("res://generated/house.json", FileAccess.READ)
 		layout = JSON.parse_string(f.get_as_text()).get("layout", {}) if f else {}
 	var rooms: Dictionary = layout.get("rooms", {})
+	if _workbench:
+		_plan_workbench()
+		return
 	if _nursery:
 		_plan_nursery()
 		_say("BENCH plan nursery steps=%d" % _steps.size())
@@ -263,6 +267,46 @@ func _plan_interactions() -> void:
 		"start": func(): app.weather.configure("storm", "autumn"), "action": _change_sky})
 
 
+# The normal basement view is across the room. Here the moving parts fill the view.
+func _plan_workbench() -> void:
+	var floor_at := Vector3(0, -2.74, 0)
+	var drawers: Array[Slide] = []
+	var lamp: Node
+	var level: Node
+	for item: Holdable in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if item is Slide and item.part.name.begins_with("workbench drawers drawer "):
+			drawers.append(item)
+	for prop in app.house.behaviours:
+		if prop.name == &"lamp (bench lamp)":
+			lamp = prop
+		elif prop.name == &"spirit_level (bench level)":
+			level = prop
+	if not lamp or not level:
+		_say("BENCH workbench missing basement tools")
+		return
+	var wide := [floor_at + Vector3(4.52, 1.5, -2.0), floor_at + Vector3(4.5, 0.97, -0.15)]
+	var top := [floor_at + Vector3(4.44, 1.31, -1.65), floor_at + Vector3(5.08, 0.55, -0.7)]
+	var close := [floor_at + Vector3(4.72, 1.44, -1.27), floor_at + Vector3(4.72, 1.18, -0.61)]
+	var lift := LevelLift.new()
+	lift.main = app
+	lift.prop = level
+	var saved := {}
+	_steps.append({"name": "workbench", "path": wide, "secs": 5.0, "action": lamp.switch,
+		"start": func():
+			saved.lit = lamp.on
+			lamp.set_lights(false)})
+	_steps.append({"name": "tool drawers", "path": top, "secs": 5.0, "action": func():
+		for drawer in drawers:
+			drawer.set_offset(drawer.high)})
+	_steps.append({"name": "spirit level", "path": close, "secs": 6.0, "hands": lift,
+		"start": lift.start, "end": func():
+			var opened := drawers.filter(func(d: Slide): return d.offset() > 0.34).size()
+			_say("BENCH workbench lit=%s drawers=%d %s" % [lamp.on, opened, lift.finish()])
+			for drawer in drawers:
+				drawer.set_offset(0.0)
+			lamp.set_lights(saved.lit)})
+
+
 # Run the same camera path on the old painted chest and the working one.
 # Show all the hollows and their contents together, then lift the real pacifier.
 func _plan_nursery() -> void:
@@ -289,7 +333,7 @@ func _plan_nursery() -> void:
 			break
 
 
-class NurseryLift extends RefCounted:
+class SingleHandLift extends RefCounted:
 	var main: Node
 	var prop: Node
 	var hand: XRController3D
@@ -298,7 +342,6 @@ class NurseryLift extends RefCounted:
 	var saved_grip: Callable
 	var home: Vector3
 	var grip := false
-	var before: int
 
 	func start() -> void:
 		hand = main.player.right
@@ -307,9 +350,47 @@ class NurseryLift extends RefCounted:
 		saved_grip = main.grabber.squeeze
 		hand.pose = &"bench_hand"
 		grip = false
-		before = prop.mouth_sucks
 		main.grabber.squeeze = func(h: XRController3D, _threshold: float) -> bool: return h == hand and grip
 		home = prop.carried.body.global_transform * prop.carried.box.get_center()
+
+	func restore() -> void:
+		main.grabber.release(hand)
+		main.grabber.squeeze = saved_grip
+		hand.pose = saved_pose
+		hand.transform = saved_transform
+		prop.carried.tidy()
+
+
+class LevelLift extends SingleHandLift:
+	var low := 0.0
+	var high := 0.0
+
+	func start() -> void:
+		super()
+		low = 0.0
+		high = 0.0
+
+	func move(elapsed: float) -> void:
+		grip = elapsed >= 0.8
+		var at := home + Vector3(0, 0.26, -0.28) * smoothstep(1.0, 1.8, elapsed)
+		var tilt := deg_to_rad(22.0) * sin(maxf(0.0, elapsed - 2.0) * PI)
+		hand.global_transform = Transform3D(Basis(Vector3.BACK, tilt), at)
+		low = minf(low, prop.bubble_offset())
+		high = maxf(high, prop.bubble_offset())
+
+	func finish() -> String:
+		var line := "held=%s bubble=%.2f..%.2f" % [prop.carried.holder == hand, low, high]
+		restore()
+		prop.tidy()
+		return line
+
+
+class NurseryLift extends SingleHandLift:
+	var before: int
+
+	func start() -> void:
+		super()
+		before = prop.mouth_sucks
 
 	func move(elapsed: float) -> void:
 		grip = elapsed >= 0.8
@@ -321,11 +402,7 @@ class NurseryLift extends RefCounted:
 	func finish() -> String:
 		var line := "BENCH nursery held=%s beats=%d pairs=%s" % [
 			prop.carried.holder == hand, prop.mouth_sucks - before, prop.get("pairs_played")]
-		main.grabber.release(hand)
-		main.grabber.squeeze = saved_grip
-		hand.pose = saved_pose
-		hand.transform = saved_transform
-		prop.carried.tidy()
+		restore()
 		return line
 
 
@@ -532,6 +609,8 @@ func _wanted(flag: String) -> Array:
 			_walkthrough = true
 		elif word == "fridge":
 			_fridge = true
+		elif word == "workbench":
+			_workbench = true
 		elif word == "nursery":
 			_nursery = true
 		elif word == "interactions":
@@ -546,7 +625,7 @@ func _wanted(flag: String) -> Array:
 		elif LEVELS.has(word):
 			names.append(word)
 		elif word != "":
-			_say("BENCH unknown level %s (known: sweep weather walkthrough interactions fridge nursery crossings %s)" % [word, " ".join(LEVELS.keys())])
+			_say("BENCH unknown level %s (known: sweep weather walkthrough interactions fridge nursery workbench crossings %s)" % [word, " ".join(LEVELS.keys())])
 	return names
 
 

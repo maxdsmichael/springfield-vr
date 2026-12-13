@@ -755,7 +755,7 @@ def build_spirit_level() -> None:
         make_mat('rubber_cap', '#24262A'),    # 3: shock-absorbing end caps & vial bezels
     ]
     bm = bmesh.new()
-    # Total length 0.48 m along X (-0.24..+0.24), thickness 0.024 m along Y (-0.012..+0.012), height 0.056 m along Z (0..0.056)
+    # The model is 476 x 25 x 56 mm including the end caps. Room specs fit it to 480 mm.
     # Machined aluminium bottom rail (continuous) & top rail (split around centre top-read vial window x=-0.040..+0.040)
     add_box(bm, (-0.214, -0.012, 0.000), ( 0.214, 0.012, 0.0045), 2)
     add_box(bm, (-0.214, -0.012, 0.0515), (-0.040, 0.012, 0.056), 2)
@@ -785,7 +785,7 @@ def build_spirit_level() -> None:
         add_box(bm, (cx - 0.017, -0.0105, 0.010), (cx + 0.017, 0.0105, 0.0135), 3)
         add_box(bm, (cx - 0.017, -0.0105, 0.0425), (cx + 0.017, 0.0105, 0.046), 3)
 
-    # Rubberized shock-absorbing end caps at x = +-0.214..+-0.240, with open hang holes!
+    # Rubber end caps at x = +/-0.214..0.238, with open hang holes.
     for side in (-1.0, 1.0):
         x_in = side * 0.214
         x_out = side * 0.238
@@ -860,15 +860,16 @@ def build_tape_measure() -> None:
             f = bm.faces.new(tri)
             f.material_index = 0
 
-    # Front (-Y) circular red & cream medallion badge
-    for rad, y_off, m_i in ((0.022, -half_y - 0.0008, 2), (0.013, -half_y - 0.0014, 3)):
-        c = bm.verts.new(Vector((0.002, y_off, 0.039)))
-        ring = [bm.verts.new(Vector((0.002 + rad * math.cos(2 * math.pi * s / 18), y_off,
-                                     0.039 + rad * math.sin(2 * math.pi * s / 18)))) for s in range(18)]
-        for s in range(18):
-            sn = (s + 1) % 18
-            f = bm.faces.new((c, ring[sn], ring[s]))
-            f.material_index = m_i
+    # A single raised medallion. The cream centre and red rim share an edge
+    # instead of layering two thin discs over the housing.
+    badge = []
+    for rad, depth in ((.022, 0), (.021, .002), (.013, .002)):
+        badge.append([bm.verts.new((.002 + rad * math.cos(math.tau * i / 20), -half_y - depth,
+                                    .039 + rad * math.sin(math.tau * i / 20))) for i in range(20)])
+    for outer, inner in zip(badge, badge[1:]):
+        for i in range(20):
+            bm.faces.new((outer[i-1], outer[i], inner[i], inner[i-1])).material_index = 2
+    bm.faces.new(badge[-1]).material_index = 3
 
     # Back (+Y) brushed-steel spring belt clip
     add_box(bm, (-0.008, half_y, 0.052), (0.012, half_y + 0.004, 0.062), 4)

@@ -5,7 +5,7 @@ extends RefCounted
 
 const ROOM := "garage"
 const OFFSET := Vector2(10.52, -3.64)   # the garage's south-west corner in the house, as its spec says
-const TOOLS := {"hammer": "metal", "level": "wood", "tape measure": "plastic", "small saw": "metal", "big saw": "metal",
+const TOOLS := {"hammer": "metal", "level": "metal", "tape measure": "plastic", "small saw": "metal", "big saw": "metal",
 		"screwdriver": "metal", "big screwdriver": "metal", "drill": "plastic", "wrench": "metal"}
 
 
@@ -621,6 +621,11 @@ func _level_and_tape(t: Node) -> void:
 	var level_c: Carried = t._holdable("Loose level", ROOM)
 	t.check("the spirit level has its working vial behaviour", level_b != null and level_c != null)
 	if level_b and level_c:
+		var plumb: Transform3D = level_b.tube_transform(1)
+		var mitre: Transform3D = level_b.tube_transform(2)
+		t.check("the end tubes sit on the pegboard level's centre line", level_c.has_place and
+				plumb.origin.distance_to(Vector3(-0.15025, 0.02824, 0)) < 0.0002 and
+				mitre.origin.distance_to(Vector3(0.15025, 0.02824, 0)) < 0.0002)
 		t.check("hanging level on the pegboard, its centre bubble sits between the hairlines (%.2f)" % level_b.bubble_offset(0),
 				level_b.is_level())
 		var lvl_at := level_c.body.global_transform * level_c.box.get_center()

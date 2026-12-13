@@ -37,7 +37,7 @@ The big door runs in two tracks: straight up beside the doorway, round a bend of
 | drill | 0.3 × 0.56 high | grabbable, plastic, 1.4 kg | game, off the backboard, where it hangs by its handle on `drill peg` |
 | pegboard | 1.2 × 0.75 | fixed | Game board with a pair of short pegs under the shoulders of the wrench and straight pegs for the saws |
 | hammer | 0.34 long | grabbable, metal, 0.6 kg | game, off its two pegboard hooks |
-| level | 0.48 long | grabbable, wood, 0.48 kg (`spirit_level`) | `models/spirit_level.glb` (CC0): yellow/aluminium I-beam carpenter's level with three working air-bubble vials |
+| level | 0.48 long | grabbable, metal, 0.48 kg (`spirit_level`) | `models/spirit_level.glb` (CC0) with aluminium rails and live horizontal, vertical and 45° vials |
 | tape measure | 0.086 across | grabbable, plastic, 0.38 kg (`tape_measure`) | `models/tape_measure.glb` (CC0): pullable steel blade, thumb lock, and spring retraction with haptics + CHUNK |
 | small saw, big saw | 0.45 and 0.64 long, 16 and 22 mm thick at the handle | grabbable, metal, 0.4 and 0.7 kg | `models/hand_saw.glb` (CC0, built by `tools/blender/make_hero_models.py`): a steel blade with 40 teeth and both faces (each tooth its own triangle and the body a fan from the heel, so the app's ink draws only its outline), a closed wooden handle with a grip hole and three brass rivets. Each hangs by its grip hole on a short straight peg |
 | wrench | 0.235 long | grabbable, metal, 0.35 kg | `models/wrench.glb` (CC0): forged chrome combination spanner with 15° open jaw and 12-point ring |

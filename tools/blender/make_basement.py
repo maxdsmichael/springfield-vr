@@ -97,6 +97,11 @@ def tank():
         p = f.calc_center_median()
         if p.z < .14 or p.z > 1.38:
             f.material_index = 1
+    # Turn through the wall below the large trunk which starts at 2.14 m.
+    elbow = [(0, .105 * (1 - math.cos(i * math.pi / 12)),
+              1.932 + .105 * math.sin(i * math.pi / 12)) for i in range(7)]
+    pipe(bm, [(0, 0, 1.897)] + elbow + [(0, .344, 2.037)], .057, 1, 16)
+    pipe(bm, [(0, .338, 2.037), (0, .36, 2.037)], .074, 1, 16)
     for x, mat in [(-.161, 2), (.161, 3)]:
         pipe(bm, [(x, 0, 1.45), (x, 0, 1.65), (x, .047, 1.71), (x, .36, 1.71)], .025, 4)
         pipe(bm, [(x, 0, 1.455), (x, 0, 1.531)], .041, mat)
@@ -150,15 +155,180 @@ def stool():
     save('shop_stool', bm, ['#555970', '#C0473B'])
 
 
+def worktop():
+    bm = bmesh.new()
+    # Three flush hardwood boards with eased outer edges and a single, flat working
+    # surface. The dark seams are only paint, so even a small part slides across.
+    ys = [-.33, -.322, -.111, -.109, .109, .111, .322, .33]
+    rings = []
+    for y in ys:
+        z = .044 if abs(y) == .33 else .05
+        rings.append([bm.verts.new((x, y, h)) for x, h in
+                      [(-.90, 0), (.90, 0), (.90, z - .005), (.893, z), (-.893, z), (-.90, z - .005)]])
+    for i, (a, b) in enumerate(zip(rings, rings[1:])):
+        for j in range(len(a)):
+            face = bm.faces.new((a[j - 1], a[j], b[j], b[j - 1]))
+            if i in (2, 4) and j in (2, 3, 4, 5):
+                face.material_index = 2
+            elif j in (3, 5) or (j == 4 and i in (0, 6)):
+                face.material_index = 1
+    bm.faces.new(rings[0])
+    bm.faces.new(rings[-1])
+    save('worktop', bm, ['#54260A', '#985024', '#38190C'])
+
+
 def work_light():
     bm = bmesh.new()
-    lathe(bm, [(0, 0), (.109, 0), (.11, .027), (.062, .046), (.027, .051), (0, .051)],
-          Vector(), sides=18)
-    pipe(bm, [(0, 0, .045), (-.074, 0, .26), (-.042, 0, .34),
-              (.014, 0, .382), (.106, 0, .386), (.17, 0, .352), (.17, 0, .31)], .015, 1)
-    lathe(bm, [(0, .32), (.033, .32), (.055, .29), (.101, .222),
-               (.098, .215), (.088, .215), (.035, .28), (0, .28)], Vector((.17, 0, 0)), sides=20)
-    save('work_light', bm, ['#DD5433', '#30354D'])
+    red, rubber, steel, liner, trim = range(5)
+    # Weighted enamel base. The moving cap in the spec fits the brass switch bezel.
+    lathe(bm, [(0, 0), (.099, 0), (.105, .004), (.105, .01), (0, .01)], Vector(), 24, rubber)
+    lathe(bm, [(0, .008), (.107, .008), (.11, .012), (.11, .018), (.104, .024),
+               (.091, .031), (.084, .032), (0, .032)], Vector(), 24, red)
+    lathe(bm, [(.014, .031), (.019, .031), (.018, .035), (.016, .037), (.014, .037),
+               (.014, .031)], Vector((0, .064, 0)), 16, trim)
+    lathe(bm, [(0, .032), (.026, .032), (.026, .04), (.018, .048), (.018, .05),
+               (.018, .056), (.018, .069), (.014, .073), (0, .073)], Vector(), 16, steel)
+    for face in bm.faces:
+        if face.material_index == steel and .05 < face.calc_center_median().z < .056:
+            face.material_index = rubber
+
+    # Straight stem into a smooth gooseneck. The socket and reflector share its centre.
+    pipe(bm, [(0, 0, .072), (0, 0, .279)], .011, rubber, 12)
+    for z in (.083, .093, .103, .258, .268, .278):
+        pipe(bm, [(0, 0, z), (0, 0, z + .004)], .0125, steel)
+    arc = [(.115 * (1 - math.cos(i * math.pi / 16)), 0,
+            .276 + .115 * math.sin(i * math.pi / 16)) for i in range(17)]
+    # Lift the arch high enough for the shade and end vertically above the socket.
+    pipe(bm, [(x, y, z + .065 * x / .230) for x, y, z in arc], .011, rubber, 12)
+    head = Vector((.23, 0, 0))
+    lathe(bm, [(0, .265), (.024, .265), (.024, .331), (.016, .342), (.016, .351),
+               (0, .351)], head, 16, steel)
+    lathe(bm, [(0, .319), (.028, .319), (.028, .328), (0, .328)], head, 16, rubber)
+    first_face = len(bm.faces)
+    lathe(bm, [(0, .318), (.029, .318), (.036, .312), (.037, .297),
+               (.059, .286), (.077, .268), (.091, .242), (.097, .224),
+               (.100, .222), (.100, .217), (.097, .214), (.091, .214),
+               (.086, .238), (.072, .264), (.055, .28), (.027, .292), (0, .292)], head, 24, red)
+    # The rolled lip and the inside are cream, sharing their edges with the red shell.
+    for face in list(bm.faces)[first_face + 10 * 24:]:
+        face.material_index = liner
+    save('work_light', bm, ['#D94730', '#242638', '#888E9D', '#FFE5AC', '#EAA44B'])
+
+
+def hammer():
+    bm = bmesh.new()
+    # An oval hickory handle, flared heel, grip bands and a wedge through the eye.
+    lathe(bm, [(0, 0), (.015, 0), (.019, .005), (.019, .014), (.016, .027),
+               (.0165, .075), (.014, .132), (.0115, .204), (.014, .265),
+               (.014, .279), (0, .279)], Vector(), 14, 0, (1, .73))
+    for z, r in [(.018, .019), (.029, .017), (.231, .0136), (.243, .014)]:
+        lathe(bm, [(0, z), (r, z), (r, z + .005), (0, z + .005)], Vector(), 14, 1, (1, .73))
+    panel(bm, [(-.043, .274), (-.031, .274), (-.022, .271), (.019, .271),
+               (.029, .274), (.038, .274), (.044, .298), (.009, .306),
+               (-.02, .306), (-.043, .299)], -.012, .012, 2)
+    add_box(bm, (-.013, -.008, .302), (.008, .008, .307), 0)
+    add_box(bm, (-.012, -.001, .307), (.007, .001, .3075), 1)
+    pipe(bm, [(-.058, 0, .287), (-.041, 0, .287)], .0105, 2, 12)
+    sweep_tube(bm, [Vector((x, 0, .287)) for x in (-.067, -.065, -.058, -.054)],
+               [.014, .016, .016, .011], 16, True, True, 3)
+    # The two sides of the curved claw taper apart at the tip.
+    for side in (-1, 1):
+        rings = []
+        for x, bottom, top, gap in [(.037, .274, .298, .0003), (.046, .269, .294, .0006),
+                                    (.056, .257, .284, .0015), (.064, .244, .267, .003),
+                                    (.067, .238, .244, .0045)]:
+            rings.append([bm.verts.new((x, side * y, z)) for y, z in
+                          [(gap, bottom), (.012, bottom), (.012, top), (gap, top)]])
+        bm.faces.new(rings[0]).material_index = 2
+        bm.faces.new(rings[-1]).material_index = 3
+        for a, b in zip(rings, rings[1:]):
+            for i in range(4):
+                bm.faces.new((a[i-1], a[i], b[i], b[i-1])).material_index = 2
+    save('bench_hammer', bm, ['#DB9047', '#854229', '#51566A', '#BBC4D1'])
+
+
+def driver(cross):
+    bm = bmesh.new()
+    if cross:
+        for i in range(2):
+            start = set(bm.verts)
+            panel(bm, [(-.0035, .012), (-.0007, 0), (.0007, 0), (.0035, .012)],
+                  -.00075, .00075, 0)
+            if i:
+                bmesh.ops.rotate(bm, matrix=Matrix.Rotation(math.pi / 2, 3, 'Z'),
+                                 verts=list(set(bm.verts) - start))
+    else:
+        panel(bm, [(-.0045, 0), (.0045, 0), (.003, .013), (-.003, .013)], -.0009, .0009, 0)
+    pipe(bm, [(0, 0, .01), (0, 0, .135)], .0035, 0)
+    lathe(bm, [(0, .13), (.0145, .13), (.016, .133), (.016, .14), (.012, .145),
+               (.017, .162), (.017, .219), (.014, .23), (.010, .233), (0, .233)], Vector(), 16, 1)
+    for i in range(6):
+        a = i * math.tau / 6
+        x, y = .015 * math.cos(a), .015 * math.sin(a)
+        pipe(bm, [(x, y, .162), (x, y, .218)], .003, 2, 6)
+    lathe(bm, [(0, .143), (.014, .143), (.014, .148), (0, .148)], Vector(), 16, 2)
+    save('cross_driver' if cross else 'flat_driver', bm,
+         ['#BBC4D1', '#277CA3' if cross else '#ED5B34', '#29263B'])
+
+
+def rule():
+    bm = bmesh.new()
+    # The scale is part of the surface. A second layer of thin boxes over the
+    # wood used to shimmer. Divide each face at the marks and colour the cells.
+    xs = [-.15]
+    marks = {}
+    for i in range(1, 60):
+        x = i * .005 - .15
+        width = .001 if i % 10 == 0 else .00055
+        marks[len(xs)] = .014 if i % 10 == 0 else (.024 if i % 2 == 0 else .031)
+        xs.extend([x - width, x + width])
+    xs.append(.15)
+    zs = [0, .002, .006, .014, .024, .031, .038]
+    for y in (-.004, .004):
+        grid = [[bm.verts.new((x, y, z)) for z in zs] for x in xs]
+        for i, (a, b) in enumerate(zip(grid, grid[1:])):
+            for j in range(len(zs) - 1):
+                face = bm.faces.new((a[j], b[j], b[j+1], a[j+1]))
+                if j == 1:
+                    face.material_index = 2
+                elif i in marks and zs[j] >= marks[i]:
+                    face.material_index = 2 if marks[i] == .014 else 1
+        if y < 0:
+            front = grid
+        else:
+            back = grid
+    for edge in (0, -1):
+        for i in range(1, len(xs)):
+            bm.faces.new((front[i-1][edge], front[i][edge], back[i][edge], back[i-1][edge]))
+        for j in range(1, len(zs)):
+            bm.faces.new((front[edge][j-1], front[edge][j], back[edge][j], back[edge][j-1]))
+    save('bench_rule', bm, ['#FFDD82', '#392B3D', '#B83F33'])
+
+
+def tool_hooks():
+    bm = bmesh.new()
+    # Measured in room coordinates. The frame runs from 3.692 to 5.308, back to front
+    # 0 to .071, and every pin uses a real hole on the board's 75 mm grid.
+    for x in [3.692, 5.274]:
+        add_box(bm, (x, 0, .992), (x + .034, .026, 1.758), 0)
+        for z in (1.018, 1.732):
+            disc(bm, (x + .017, .027, z), (.007, .002, .007), 1, 10)
+    for z in [.992, 1.724]:
+        add_box(bm, (3.726, 0, z), (5.274, .026, z + .034), 0)
+    for x in [3.975, 4.05, 4.35, 4.875, 5.1]:
+        z = 1.6375 if x < 4.1 else 1.4875  # lift the hammer clear of the lamp's arch
+        disc(bm, (x, .017, z), (.013, .002, .013), 2, 12)
+        pipe(bm, [(x, .018, z), (x, .066, z)], .005, 1, 12)
+        # Leave the ring spanner a straight path off its pin.
+        if x != 4.35:
+            pipe(bm, [(x, .066, z), (x, .066, z + .014)], .005, 1, 12)
+    # Two open forks let the shanks come straight out towards the hand.
+    add_box(bm, (4.538, .015, 1.384), (4.762, .025, 1.429), 2)
+    for x in (4.575, 4.725):
+        disc(bm, (x, .025, 1.4125), (.006, .003, .006), 1, 10)
+        for side in (-.01, .01):
+            pipe(bm, [(x + side, .024, 1.409), (x + side, .065, 1.409)], .004, 1, 12)
+    save('tool_hooks', bm, ['#C68349', '#B2B6C2', '#434558'])
 
 
 def keg():
@@ -278,7 +448,13 @@ if __name__ == '__main__':
     rack()
     tote()
     stool()
+    worktop()
     work_light()
+    hammer()
+    driver(False)
+    driver(True)
+    rule()
+    tool_hooks()
     keg()
     pins()
     mat()

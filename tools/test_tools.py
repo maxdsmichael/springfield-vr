@@ -287,6 +287,16 @@ class PartialBuild(unittest.TestCase):
         self.assertTrue(any('base' in p and 'no room for the doors' in p for p in problems), problems)
         self.assertTrue(any('chest' in p and 'under 8 cm' in p for p in problems), problems)
 
+    def test_drawer_bars_require_drawers_and_a_single_pull_style(self):
+        for options, valid in [({'drawers': 3, 'drawer_bars': True}, True),
+                               ({'drawer_bars': True}, False),
+                               ({'drawers': 3, 'drawer_bars': 1}, False),
+                               ({'drawers': 3, 'drawer_bars': True, 'drawer_knobs': True}, False)]:
+            with self.subTest(options=options):
+                problems = validate.Problems()
+                validate.check_drawer_rows(problems, options, 'bench')
+                self.assertEqual(not problems, valid)
+
     def test_side_by_side_drawers_have_room_for_their_sides(self):
         spec = json.loads((validate.ROOMS / 'gym' / 'spec.json').read_text(encoding='utf-8'))
         chest = spec['cupboards'][2]

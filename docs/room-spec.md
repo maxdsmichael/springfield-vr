@@ -327,6 +327,8 @@ For one up a flight of stairs, start the foot at the floor where the flight star
 
 Give every visible drawer its own hollow and slide. Match the fronts and pulls in the furnished room, including drawers painted on the source model. Check the texture as well as the clay views.
 
+Use `"drawer_bars": true` for workshop pulls. Each bar has two posts and a 32 mm gap for fingers. All three pieces move with the drawer. Choose one style of pull per cupboard.
+
 For side-by-side drawers, give `drawer_widths` one list per row. The numbers are proportions. Maggie's changing table uses `"drawers": 3, "drawer_widths": [[1, 1.7, 1], [1, 1], [1, 1]]`. That makes seven drawers, with a wider one in the middle of the top row. Allow at least 10 cm per slot. Numbering starts at `<cupboard> drawer 1` and runs from low to high x or y across each row, then down. Set `"drawer_knobs": true` for round pulls. Fronts wider than 59 cm get two knobs on the same drawer.
 
 ```json

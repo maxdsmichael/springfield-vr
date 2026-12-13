@@ -150,7 +150,7 @@
      "note": "The same hand saw at full size, hanging by its grip hole on its peg.",
      "source": {"model": "hand_saw"}, "fit": {"z": 0.64}, "at": {"x": 4.4945, "y": 5.8045, "z": {"bottom": 1.1365}}},
 
-    {"name": "level", "tag": "grabbable", "material": "wood", "mass": 0.48, "has_place": true, "behaviour": "spirit_level",
+    {"name": "level", "tag": "grabbable", "material": "metal", "mass": 0.48, "has_place": true, "behaviour": "spirit_level",
      "note": "A carpenter's I-beam spirit level (models/spirit_level.glb, CC0) resting on the pegboard's two hooks, with working horizontal, plumb and 45-degree air-bubble vials.",
      "source": {"model": "spirit_level"}, "fit": {"x": 0.48}, "at": {"x": 3.912, "y": 5.796, "z": {"bottom": 1.3755}}},
 

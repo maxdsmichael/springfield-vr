@@ -10,18 +10,20 @@ const FULL_TILT := deg_to_rad(14.0)   # tilt angle that pins the air bubble agai
 const VISCOSITY := 11.0               # how smoothly the bubble glides through the spirit fluid
 const SETTLED := 0.0004               # normalized offset difference small enough to sleep
 
-# [name, local centre in prop frame, local vial axis, tube length, tube radius, max bubble travel]
+# The three windows in make_hero_models.build_spirit_level, before fitting the model.
+# [centre, axis, length seated into both bezels, radius, bubble travel to either end]
 const VIALS := [
-	["level", Vector3(0.0, 0.043, 0.0), Vector3(1, 0, 0), 0.072, 0.0058, 0.023],
-	["plumb", Vector3(-0.150, 0.0285, 0.0), Vector3(0, 1, 0), 0.028, 0.0046, 0.0085],
-	["mitre", Vector3(0.150, 0.0285, 0.0), Vector3(0.707107, 0.707107, 0.0), 0.026, 0.0044, 0.0078],
+	[Vector3(0, 0.043, 0), Vector3.RIGHT, 0.080, 0.0058, 0.030],
+	[Vector3(-0.149, 0.028, 0), Vector3.UP, 0.030, 0.0046, 0.0085],
+	[Vector3(0.149, 0.028, 0), Vector3(1, 1, 0), 0.039, 0.0044, 0.010],
 ]
 
 var app: Node
 var prop: Node3D
 var carried: Carried
 var offsets: Array[float] = [0.0, 0.0, 0.0]   # normalized bubble position in each vial, -1 to +1
-var _bubbles: Array[MeshInstance3D] = []
+var _vials: Array[Transform3D] = []
+var _bubbles: MultiMesh
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -31,7 +33,6 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_build_vials()
 	_snap_bubbles()
 	if carried:
-		carried.has_place = true
 		carried.taken.connect(func(_hand): set_process(true))
 		carried.released.connect(func(_hand): set_process(true))
 		carried.hit.connect(func(_by, _at, _speed): set_process(true))
@@ -42,76 +43,77 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	set_process(false)
 
 
+# All three tubes draw together, as do the six hairlines and the moving bubbles.
+func _batch(label: String, shape: PrimitiveMesh, count: int, colour: Color) -> MultiMesh:
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if colour.a < 1.0:
+		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.albedo_color = colour
+	var copies := MultiMesh.new()
+	copies.transform_format = MultiMesh.TRANSFORM_3D
+	copies.mesh = shape
+	copies.instance_count = count
+	var part := MultiMeshInstance3D.new()
+	part.name = label
+	part.multimesh = copies
+	part.material_override = paint
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	prop.add_child(part)
+	return copies
+
+
 func _build_vials() -> void:
-	var vial_mat := StandardMaterial3D.new()
-	vial_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	vial_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	vial_mat.albedo_color = Color(0.74, 0.96, 0.18, 0.78)
-
-	var bubble_mat := StandardMaterial3D.new()
-	bubble_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bubble_mat.albedo_color = Color(1.0, 0.99, 0.88, 1.0)
-
-	var mark_mat := StandardMaterial3D.new()
-	mark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mark_mat.albedo_color = Color(0.08, 0.08, 0.09, 1.0)
+	var fit: Array = House.extras(prop).get("level_frame", [1.0, 1.0, 1.0, 0.0])
+	var frame := Basis(Vector3.UP, fit[3]) * Basis.from_scale(Vector3(fit[0], fit[1], fit[2]))
+	var tube := CylinderMesh.new()
+	tube.top_radius = 1.0
+	tube.bottom_radius = 1.0
+	tube.height = 1.0
+	tube.radial_segments = 12
+	tube.rings = 0
+	# Open bands let the bubble pass behind the ink without cutting it in two.
+	tube.cap_top = false
+	tube.cap_bottom = false
+	var tubes := _batch("Tubes", tube, VIALS.size(), Color(0.74, 0.96, 0.18, 0.68))
+	var marks := _batch("Hairlines", tube, VIALS.size() * 2, Color(0.08, 0.08, 0.09))
+	var bubble := CapsuleMesh.new()
+	bubble.radius = 0.74
+	bubble.height = 2.15
+	bubble.radial_segments = 10
+	bubble.rings = 4
+	_bubbles = _batch("Bubbles", bubble, VIALS.size(), Color(1.0, 0.99, 0.88))
 
 	for i in VIALS.size():
 		var spec: Array = VIALS[i]
-		var centre: Vector3 = spec[1]
-		var axis: Vector3 = (spec[2] as Vector3).normalized()
-		var length: float = spec[3]
-		var radius: float = spec[4]
+		var up := (spec[1] as Vector3).normalized()
+		var radius: float = spec[3]
+		# Local Y runs along the tube. The very same axis drives gravity below.
+		var axes := Basis(up.cross(Vector3.BACK), up, Vector3.BACK)
+		var vial := Transform3D(frame * axes, frame * (spec[0] as Vector3))
+		_vials.append(vial)
+		tubes.set_instance_transform(i, tube_transform(i))
+		for j in 2:
+			var mark := vial.translated_local(Vector3.UP * (2 * j - 1) * radius * 1.15)
+			marks.set_instance_transform(2 * i + j, mark.scaled_local(Vector3(radius * 1.04, 0.001, radius * 1.04)))
 
-		var holder_node := Node3D.new()
-		holder_node.name = "vial_" + String(spec[0])
-		prop.add_child(holder_node)
-		# CylinderMesh height runs along local +Y; align local +Y with `axis`.
-		var up := axis
-		var side := Vector3.BACK if absf(up.dot(Vector3.BACK)) < 0.9 else Vector3.RIGHT
-		var ortho_x := up.cross(side).normalized()
-		var ortho_z := ortho_x.cross(up).normalized()
-		holder_node.transform = Transform3D(Basis(ortho_x, up, ortho_z), centre)
 
-		var tube := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = radius
-		cyl.bottom_radius = radius
-		cyl.height = length
-		cyl.radial_segments = 12
-		tube.mesh = cyl
-		tube.material_override = vial_mat
-		holder_node.add_child(tube)
+# Pose of the unit cylinder in the housing. Keep it available to geometry checks
+# without reading the renderer's MultiMesh back (the headless driver returns identity).
+func tube_transform(i: int) -> Transform3D:
+	var radius: float = VIALS[i][3]
+	return _vials[i].scaled_local(Vector3(radius, VIALS[i][2], radius))
 
-		# Two crisp black centre hairlines straddling the zero point.
-		var mark_gap := radius * 1.15
-		for s in [-1.0, 1.0]:
-			var ring := MeshInstance3D.new()
-			var r_mesh := CylinderMesh.new()
-			r_mesh.top_radius = radius * 1.04
-			r_mesh.bottom_radius = radius * 1.04
-			r_mesh.height = 0.0011
-			r_mesh.radial_segments = 12
-			ring.mesh = r_mesh
-			ring.material_override = mark_mat
-			ring.position.y = s * mark_gap
-			holder_node.add_child(ring)
 
-		var bubble := MeshInstance3D.new()
-		var cap := CapsuleMesh.new()
-		cap.radius = radius * 0.74
-		cap.height = radius * 2.15
-		cap.radial_segments = 10
-		cap.rings = 4
-		bubble.mesh = cap
-		bubble.material_override = bubble_mat
-		holder_node.add_child(bubble)
-		_bubbles.append(bubble)
+func _move_bubble(i: int) -> void:
+	var vial := _vials[i].translated_local(Vector3.UP * offsets[i] * float(VIALS[i][4]))
+	_bubbles.set_instance_transform(i, vial.scaled_local(Vector3.ONE * float(VIALS[i][3])))
 
 
 func _target_offset(i: int) -> float:
-	var axis: Vector3 = (VIALS[i][2] as Vector3).normalized()
-	var world_axis := (prop.global_basis * axis).normalized()
+	# The carried mesh follows its body. On Tidy the body is home a frame before the mesh.
+	var pose := carried.body.global_basis if carried else prop.global_basis
+	var world_axis := (pose * _vials[i].basis.y).normalized()
 	var slope := clampf(world_axis.dot(Vector3.UP), -1.0, 1.0)
 	return clampf(asin(slope) / FULL_TILT, -1.0, 1.0)
 
@@ -119,7 +121,7 @@ func _target_offset(i: int) -> float:
 func _snap_bubbles() -> void:
 	for i in VIALS.size():
 		offsets[i] = _target_offset(i)
-		_bubbles[i].position.y = offsets[i] * float(VIALS[i][5])
+		_move_bubble(i)
 
 
 func bubble_offset(vial_index := 0) -> float:
@@ -142,7 +144,7 @@ func _process(dt: float) -> void:
 		offsets[i] = lerpf(offsets[i], want, blend)
 		if absf(offsets[i] - want) > SETTLED:
 			all_settled = false
-		_bubbles[i].position.y = offsets[i] * float(VIALS[i][5])
+		_move_bubble(i)
 	if all_settled and (carried == null or carried.lies_still()):
 		_snap_bubbles()
 		set_process(false)
