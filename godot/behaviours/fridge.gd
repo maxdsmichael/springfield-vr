@@ -6,6 +6,7 @@
 #   "fridge front"                                 the game's solid wall behind the doors, which is hidden
 extends Node3D
 
+const SixPack := preload("res://behaviours/six_pack.gd")
 const WALL := 0.035                  # thickness of the cabinet around the liner
 const LINER_LIT := Color(0.98, 0.96, 0.84)   # warm bulb glow when the fridge door opens
 const LINER_OFF := Color(0.82, 0.89, 0.88)
@@ -14,6 +15,7 @@ const SHELF := Color(0.72, 0.86, 0.90)
 var app: Node
 var fridge: Node3D
 var bottles: Array[Bottle] = []
+var pack: SixPack
 var cartons: Array[Carried] = []
 var _fridge_liner_mat: StandardMaterial3D
 var _fridge_hinge: Hinge
@@ -92,7 +94,8 @@ func setup(prop: Node3D, main: Node) -> void:
 	_frame_st = null
 	_stock_fridge(openings[0], all_shelves[0], openings[1], all_shelves[1])
 	for item in _stock_items:
-		item.allowed = func(_hand): return item.looks.visible
+		if not item.allowed.is_valid():
+			item.allowed = func(_hand): return item.looks.visible
 	_sync_interior_visibility()
 	if _fridge_liner_mat:
 		_lit_keeper = _fridge_liner_mat.duplicate()
@@ -228,11 +231,14 @@ func _inside(door: AABB, cabinet: AABB, shelves: int, main_compartment: bool) ->
 		var sy := lerpf(low.y, high.y, share)
 		var shelf := MeshInstance3D.new()
 		shelf.mesh = BoxMesh.new()
-		var sz := Vector3(high.x - low.x - 0.03, 0.015, high.z - low.z)
+		# Set the shelf above the bottles back so the handle and both rows of
+		# caps are in view when standing. Its glass and collider share the edge.
+		var recess := 0.145 if main_compartment and i == 1 else 0.03
+		var sz := Vector3(high.x - low.x - recess, 0.015, high.z - low.z)
 		shelf.mesh.size = sz
 		shelf.material_override = _paint(SHELF)
 		add_child(shelf)
-		shelf.global_position = Vector3((low.x + high.x) / 2.0 + 0.015, sy, (low.z + high.z) / 2.0)
+		shelf.global_position = Vector3((low.x + high.x + recess) * 0.5, sy, (low.z + high.z) / 2.0)
 		app.house.outline(shelf)
 		app.house.box_lines(shelf, AABB(-sz / 2.0, sz))
 		inside.append(shelf)
@@ -248,21 +254,16 @@ func _stock_fridge(main_box: Array, main_shelves: Array, freezer_box: Array, fre
 		return
 	var low: Vector3 = main_box[0]
 	var high: Vector3 = main_box[1]
-	var x_front := lerpf(low.x, high.x, 0.34)
-	var x_back := lerpf(low.x, high.x, 0.66)
-	# Four cold malt bottles on the middle shelf (shelf index 1), easy to grab as soon as the door swings open.
+	var x_front := low.x + 0.103
+	# Leave room for the gasket at the front and a hand above the handle.
 	if main_shelves.size() >= 2:
-		var shelf_y: float = float(main_shelves[1]) + 0.109
-		var spots := [
-			Vector3(x_front, shelf_y, lerpf(low.z, high.z, 0.25)),
-			Vector3(x_front, shelf_y, lerpf(low.z, high.z, 0.50)),
-			Vector3(x_front, shelf_y, lerpf(low.z, high.z, 0.75)),
-			Vector3(x_back,  shelf_y, lerpf(low.z, high.z, 0.38)),
-		]
-		for i in spots.size():
-			var b := Bottle.make_on_shelf(app, room_scene, solids, "malt bottle %d" % (i + 1), spots[i])
-			bottles.append(b)
-			_stock_items.append(b.carried)
+		pack = SixPack.new()
+		add_child(pack)
+		var base := Vector3(low.x + 0.126, main_shelves[1], (low.z + high.z) * 0.5)
+		bottles = pack.stock(app, room_scene, solids, base)
+		_stock_items.append(pack.carried)
+		for bottle in bottles:
+			_stock_items.append(bottle.carried)
 
 	# Bottom compartment floor: a milk carton and an orange juice carton.
 	var floor_y: float = main_shelves[0]
@@ -366,10 +367,16 @@ func _sync_interior_visibility() -> void:
 		if item.broken:
 			continue
 		var open := upper if item == _freezer_stock else lower
-		item.looks.visible = open or not item.body.freeze or not _cabinet_box.encloses(item.body.global_transform * item.box)
+		# A rider is frozen even as it moves. Use the carrier for the whole pack.
+		var support: Carried = item.seat if item.seat is Carried else item
+		# A bottle brushing the lip wakes the pack. It can settle back on
+		# the shelf asleep without ever being frozen again.
+		item.looks.visible = open or not support.lies_still() or not _cabinet_box.encloses(support.body.global_transform * support.box)
 
 
 func tidy() -> void:
+	if pack:
+		pack.tidy()
 	_set_bulb(_fridge_hinge.angle() > 0.03)
 	_sync_interior_visibility()
 

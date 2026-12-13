@@ -386,7 +386,8 @@ Check these in the headset after changing anything about grabbing. They describe
 - The plant in the TV room: each leaf moves by itself and springs back, and the whole plant sways a little.
 - The pot comes out of the coffee maker. Take the coffee maker by its top and the pot rides along; throw it and the pot flies out.
 - A cup dropped on the floor lands dead; walk over it and nothing lifts you. A chair is heavy in the hand: it hangs a little low and lags. The grill in one hand hangs lower and swings round slowly; take it with both hands and it comes up.
-- The fridge, doors shut: no gap shows the inside or the wall behind.
+- Look between the two shut fridge doors, including from the side. You should see the frame. Open just the freezer and the lower shelf should stay out of reach.
+- Lift the red six-pack by the handle and shut the fridge. Take one bottle by the neck with your other hand. Check that you get the one under your palm, even with a finger on its neighbour. Put it upright in an empty pocket. An occupied pocket should block it. Turn the pack upside down to empty it. Tidy as the bottles land and check that all six return intact.
 - Press a hand on a curtain, open or as a fist: the curtain is knocked back and the hand rests on it. No cloth comes out in front of the hand, and the hand does not go through. The hand carries three balls that only cloth feels (`godot/lib/pusher.gd`), and a curtain keeps them from pinning it against the wall, which would squeeze it out past the hand (`Cloth._keep_off`).
 - Brush a hand along a curtain, or take it and pull: it draws along its rail, gathers, and stays there. "Tidy the house" spreads it again. It never swings through the wall or the window.
 - The rag lies over the oven door's bar and hangs down both sides of it. Take it, or knock it: it comes off and lies where it lands. "Tidy the house" hangs it back.

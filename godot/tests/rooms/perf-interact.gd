@@ -244,7 +244,7 @@ func _kept_through_repaints(cup: Carried) -> void:
 	house.light(kitchen, false)
 	_colours_kept(" with the kitchen's light off")
 	var bottles := t.get_tree().get_nodes_in_group(Holdable.GROUP).filter(func(h) -> bool: return h is Carried and (h as Carried).looks != null and String((h as Carried).looks.name).begins_with("malt bottle"))
-	t.check("perf: the fridge has its four malt bottles (%d)" % bottles.size(), bottles.size() == 4)
+	t.check("perf: the fridge has six malt bottles (%d)" % bottles.size(), bottles.size() == 6)
 	var looks := cup.looks as MeshInstance3D
 	var was := looks.material_override
 	var red := Image.create(4, 4, false, Image.FORMAT_RGBA8)

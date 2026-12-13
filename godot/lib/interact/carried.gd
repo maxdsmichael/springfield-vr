@@ -565,6 +565,10 @@ func tidy() -> void:
 		_take_seat(_seat_home, _home_on_seat)
 	body.freeze = true
 	body.global_transform = _home
+	# Physics can report the last floor contact after the reset. The old spin
+	# about a point now metres away would shatter a bottle back on its shelf.
+	_moving = Vector3.ZERO
+	_spin_before_hit = Vector3.ZERO
 	body.linear_velocity = Vector3.ZERO
 	body.angular_velocity = Vector3.ZERO
 	astir.erase(self)
@@ -644,6 +648,8 @@ func _on_touch(other: Node) -> void:
 	if _lie_in(other):
 		return
 	var at := _met(other)
+	if not at.is_finite():
+		return
 	var speed := impact_speed(at)
 	if speed <= HIT_SPEED:
 		return
@@ -667,6 +673,8 @@ func impact_speed(at: Vector3) -> float:
 
 func _sound_contact(_rid: RID, other: Node, other_shape: int, local_shape: int) -> void:
 	var at := _met(other, other_shape, local_shape)
+	if not at.is_finite():
+		return
 	var speed := impact_speed(at)
 	if speed <= HIT_SPEED:
 		return
@@ -700,11 +708,26 @@ func sound_impact(other: Node, at: Vector3, speed: float, other_shape := -1, loc
 # Where it met `other`: the point of its own shape that touched, so a key or a button under that
 # point is the one struck, however big the thing. Its middle, if the physics no longer says.
 func _met(other: Node, other_shape := -1, local_shape := -1) -> Vector3:
+	# A bottle drawn from its pocket can pass a neighbour 14 mm away.
+	# Jolt reports these speculative contacts even with zero impulse. They
+	# must not sound a hit or knock the next bottle out of its seat.
+	var lifting := false
+	if holder and _seat_home is Carried:
+		var target := Holdable.of(other) as Carried
+		lifting = target == _seat_home or (target != null and target.seat == _seat_home)
 	var state := PhysicsServer3D.body_get_direct_state(body.get_rid())
 	for i in state.get_contact_count() if state else 0:
-		if state.get_contact_collider_object(i) == other and (other_shape < 0 or (state.get_contact_collider_shape(i) == other_shape and state.get_contact_local_shape(i) == local_shape)):
-			return state.get_contact_collider_position(i)
-	return body.global_position
+		if state.get_contact_collider_object(i) != other:
+			continue
+		if other_shape >= 0 and (state.get_contact_collider_shape(i) != other_shape or state.get_contact_local_shape(i) != local_shape):
+			continue
+		var at := state.get_contact_collider_position(i)
+		if lifting and state.get_contact_impulse(i).is_zero_approx():
+			var gap := (state.get_contact_local_position(i) - at).dot(state.get_contact_local_normal(i))
+			if gap > 0.002:
+				continue
+		return at
+	return Vector3.INF if lifting else body.global_position
 
 
 # It breaks: it is gone from the hand and the room, and its pieces lie where they fall.

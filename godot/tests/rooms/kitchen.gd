@@ -63,9 +63,9 @@ func run(t: Node) -> void:
 		if String(b.name).begins_with("fridge"):
 			fridge_beh = b
 			break
-	t.check("the fridge is stocked with four cold malt bottles and cartons",
-			fridge_beh != null and fridge_beh.bottles.size() == 4 and fridge_beh.cartons.size() >= 3)
-	if fridge_beh and fridge_beh.bottles.size() == 4:
+	t.check("the fridge is stocked with six cold malt bottles and cartons",
+			fridge_beh != null and fridge_beh.bottles.size() == 6 and fridge_beh.cartons.size() >= 3)
+	if fridge_beh and fridge_beh.bottles.size() == 6:
 		var fdoor: Hinge = t._holdable("moving fridge door", "kitchen")
 		var freezer: Hinge = t._holdable("moving freezer door", "kitchen")
 		var frame := fridge_beh.get_node("fridge frame") as MeshInstance3D
@@ -92,15 +92,23 @@ func run(t: Node) -> void:
 		t.check("opening the fridge switches on its warm interior light",
 				fridge_beh._fridge_liner_mat.albedo_color.is_equal_approx(fridge_beh.LINER_LIT))
 
+		await _six_pack(t, fridge_beh)
+		fdoor.set_angle(deg_to_rad(95.0))
+		fdoor.opened.emit()
+		await t._frames(5)
 		var b1: Bottle = fridge_beh.bottles[0]
 		var b1_at: Vector3 = b1.body.global_position
 		await t._go(t.left, b1_at + Vector3(-0.35, 0, 0), 15)
 		await t._go(t.left, b1_at, 15)
 		await t._grip(t.left, true)
-		await t._go(t.left, b1_at + Vector3(-0.65, 0.02, 0), 20)
+		await t._go(t.left, b1_at + Vector3.UP * 0.097, 15)
+		await t._go(t.left, b1_at + Vector3(-0.45, 0.097, 0), 30)
 		await t._go(t.left, Vector3(7.35, 1.15, -1.2), 20)
 		t.check("a hand takes a cold malt bottle off the fridge shelf", b1.carried.holder == t.left)
 		t.check("a bottle stays capped while it is taken off the shelf", b1.sealed)
+		var carrier: Carried = fridge_beh.pack.carried
+		t.check("the passing bottle leaves the other five in their pockets",
+				carrier.riders.filter(func(r: Carried) -> bool: return r.seat == carrier).size() == 5)
 		fdoor.set_angle(0.0)
 		fdoor.shut.emit()
 		t.check("closing the fridge hides its stock but keeps the bottle in the hand and the frame in view",
@@ -400,6 +408,84 @@ func run(t: Node) -> void:
 			and (fridge_beh == null or fridge_beh.bottles.all(func(b: Bottle) -> bool: return b.sealed and not b.jagged and not b.carried.broken and absf(b.vessel.water - Bottle.CAPACITY) < 0.001)))
 	t.get_tree().node_added.disconnect(listen)
 
+
+# Use both tracked poses and the ordinary Grabber, including the narrow lift
+# between the cardboard lip and the shelf above it.
+func _six_pack(t: Node, fridge: Node) -> void:
+	var pack: Carried = fridge.pack.carried
+	var door: Hinge = fridge._fridge_hinge
+	var home := pack.body.global_position
+	var full := pack.body.mass
+	var handle: Vector3 = home + Vector3.UP * fridge.pack.GRIP_Y
+	var seated := func() -> int:
+		return pack.riders.filter(func(r: Carried) -> bool: return r.seat == pack).size()
+	t.check("six full bottles rest on the cardboard base", seated.call() == 6
+			and absf(full - (6 * (Bottle.EMPTY_MASS + Bottle.CAPACITY) + fridge.pack.MASS)) < 0.001
+			and pack.riders.all(func(r: Carried) -> bool:
+				return absf(r.body.global_position.y + r.box.position.y - home.y - fridge.pack.FLOOR) < 0.0001))
+	# Pose a bottle over an occupied cell without advancing physics. Its
+	# neighbour must block the snap even when perfectly centred.
+	var loose: Bottle = fridge.bottles[0]
+	var start := loose.body.global_transform
+	loose.carried.knock_free()
+	loose.body.global_position = fridge.bottles[1].body.global_position + Vector3.UP * 0.06
+	fridge.pack._replace(t.left, loose)
+	t.check("a second bottle cannot snap into an occupied pocket", loose.carried.seat == null)
+	loose.body.global_transform = start
+	fridge.pack._replace(t.left, loose)
+	t.check("the original free pocket still accepts the bottle", loose.carried.seat == pack)
+	for hand in [t.left, t.right]:
+		for r in pack.riders:
+			hand.global_position = r.body.global_position + Vector3.UP * 0.062
+			t.check("%s can select %s without taking its neighbour" % [hand.name, r.looks.name],
+					t.app.grabber.nearest(hand) == r)
+		hand.global_position = handle + Vector3.LEFT * 0.55
+	await t._go(t.right, handle + Vector3.LEFT * 0.35, 16)
+	await t._go(t.right, handle, 20)
+	await t._grip(t.right, true)
+	await t._go(t.right, handle + Vector3.UP * 0.055, 12)
+	await t._go(t.right, handle + Vector3(-0.56, 0.055, 0), 42)
+	await t._go(t.right, handle + Vector3(-0.56, 0.37, 0), 25)
+	await t._frames(8)
+	var moved := home.distance_to(pack.body.global_position)
+	t.check("a hand draws the six-pack out by its handle with six bottles aboard (%.3f m)" % moved,
+			pack.holder == t.right and moved > 0.58 and seated.call() == 6
+			and pack.riders.all(func(r: Carried) -> bool: return r.body.global_position.distance_to(r._place().origin) < 0.002))
+	door.set_angle(0.0)
+	door.shut.emit()
+	t.check("the loaded carrier stays visible outside the shut fridge", pack.looks.visible
+			and pack.riders.all(func(r: Carried) -> bool: return r.looks.visible))
+	var bottle: Bottle = fridge.bottles[0]
+	var grip := bottle.body.global_position + Vector3.UP * 0.056
+	await t._go(t.left, grip + Vector3.LEFT * 0.22, 15)
+	await t._go(t.left, grip, 16)
+	await t._grip(t.left, true)
+	await t._go(t.left, grip + Vector3.UP * 0.15, 22)
+	await t._frames(5)
+	t.check("the other hand lifts just one sealed bottle and the carrier is lighter (%.3f kg)" % pack.body.mass,
+			bottle.carried.holder == t.left and pack.holder == t.right and bottle.sealed
+			and seated.call() == 5 and absf(full - bottle.body.mass - pack.body.mass) < 0.001)
+	await t._go(t.left, grip + Vector3.UP * 0.045, 20)
+	await t._frames(8)
+	await t._grip(t.left, false)
+	await t._frames(5)
+	t.check("a gentle upright return settles into the empty pocket (%d aboard)" % seated.call(),
+			bottle.carried.seat == pack and seated.call() == 6 and absf(pack.body.mass - full) < 0.001)
+	await t._go(t.left, grip + Vector3.LEFT * 0.32, 12)
+	for i in 60:
+		t.right.global_basis = Basis(Vector3.FORWARD, PI * (i + 1) / 60.0)
+		await t.get_tree().physics_frame
+	await t._frames(8)
+	t.check("turning the carrier upside down lets the bottles fall free",
+			pack.body.global_basis.y.y < -0.7 and seated.call() == 0 and absf(pack.body.mass - fridge.pack.MASS) < 0.001)
+	await t._grip(t.right, false)
+	t.right.global_basis = Basis.IDENTITY
+	await t._frames(2)
+	t.app.house.tidy()
+	await t._frames(3)
+	t.check("tidying restores a loaded six-pack on the original shelf behind the shut door",
+			seated.call() == 6 and not pack.looks.visible and pack.body.global_position.is_equal_approx(home)
+			and pack.riders.all(func(r: Carried) -> bool: return not r.looks.visible and r.body.global_position.distance_to(r._place().origin) < 0.0001))
 
 
 # Review cards 27, 31, 35, 40, 41 and 47: what the kitchen's machines do.
