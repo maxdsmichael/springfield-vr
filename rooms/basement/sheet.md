@@ -75,7 +75,7 @@ The workbench faces north. A stool stands in front of it and two loose boards st
 
 ## Easter eggs
 
-**Scorchbug** is a cartoon flame thrower with a curled scorpion tail, a nod to Hank Scorpio. Look beside the box under the workbench. Grip the toy, then hold the trigger to make it breathe fire. The flame reaches candles, prepared coals and fireplace logs. Let go or splash it with water to stop it.
+**Globex Hardware Dept.** Look beside the box on the bottom shelf of the workbench. The grey and lilac prop is a nod to *You Only Move Twice*. Its little red and cream inventory plate reads **GLOBEX** on either side. The tag and its number, **08-02**, are our own addition.
 
 ## Checks
 

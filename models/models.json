@@ -760,12 +760,12 @@
   },
   "scorchbug": {
     "file": "scorchbug.glb",
-    "title": "Scorchbug cartoon flame thrower",
+    "title": "Globex Hardware Dept. cartoon prop",
     "creator": "Springfield VR contributors",
     "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_scorchbug.py",
     "licence": "CC0-1.0",
     "coloured": true,
-    "notes": "Original fire-breathing toy with a curled scorpion tail. Built by tools/blender/make_scorchbug.py."
+    "notes": "Original fan-made geometry and two-sided inventory badge, built by tools/blender/make_scorchbug.py. The licence covers the contributed artwork. No show images or game textures are included."
   },
   "wall_register": {
     "file": "wall_register.glb",

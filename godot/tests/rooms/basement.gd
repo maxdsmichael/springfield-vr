@@ -435,10 +435,14 @@ func _carry(t: Node) -> void:
 func _scorchbug(t: Node) -> void:
 	var toy: Node = t._behaviour("scorchbug")
 	var item: Carried = t._holdable("Loose scorchbug", ROOM)
-	t.check("the scorpion is on the low shelf, cold and asleep", toy != null and item != null
+	t.check("the Globex prop starts cold and asleep", toy != null and item != null
 			and not toy.is_physics_processing() and toy.flame_points().is_empty())
 	if toy == null or item == null:
 		return
+	var art: AABB = toy.prop.global_transform * toy.prop.mesh.get_aabb()
+	t.check("the Globex prop sits on the shelf between the carton and the drawers",
+			absf(art.position.y - (0.18 - 2.74)) < 0.001 and art.position.x > 4.325
+			and art.end.x < 4.86 and art.position.z > -0.64 and art.end.z < -0.06)
 	var grip := item.body.to_global(item.box.get_center())
 	await t._go(t.right, grip + Vector3.FORWARD * 0.55, 8)
 	await t._go(t.right, grip, 15)

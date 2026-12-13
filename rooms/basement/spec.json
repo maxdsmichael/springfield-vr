@@ -236,8 +236,8 @@
      "add": [{"name": "box tall tape", "shape": "box", "box": [[0.94, 0.32, 0.45], [1.36, 0.38, 0.456]], "colour": "#E0C27E"}]},
 
     {"name": "scorchbug", "tag": "grabbable", "material": "plastic", "mass": 0.68, "behaviour": "scorchbug",
-     "note": "A little fire-breathing scorpion tucked between the carton and the drawers on the bottom shelf.",
-     "source": {"model": "scorchbug"}, "fit": {"x": 0.38}, "at": {"x": 4.59, "y": 0.32, "z": {"bottom": 0.18}}},
+     "note": "The Globex Hardware Dept. tag faces out between the carton and the drawers. Both feet rest on the shelf.",
+     "source": {"model": "scorchbug"}, "fit": {"x": 0.46}, "at": {"x": 4.59, "y": 0.46, "z": {"bottom": 0.18}}},
     {"name": "box under bench", "tag": "grabbable", "material": "paper", "mass": 1.5, "colour": "#B88D4F", "cap": "#B88D4F",
      "note": "A box on the workbench's bottom shelf.",
      "source": {"game": [[[10.257, 2.194, 4.238], [10.287, 2.224, 4.268]]]}, "fit": {"x": 0.45, "y": 0.38, "z": 0.3}, "at": {"x": 4.1, "y": 0.37, "z": {"bottom": 0.18}},

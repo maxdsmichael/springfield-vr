@@ -1,5 +1,4 @@
-# A cartoon scorpion that breathes a ribbon of fire. Its visible flame and
-# Fire's contact points stop at the same surface.
+# The Globex cartoon prop keeps the old Scorchbug key for existing rooms.
 extends Node3D
 
 const REACH := 3.0
@@ -54,6 +53,8 @@ func setup(p: Node3D, main: Node) -> void:
 	var bounds := prop.mesh.get_aabb()
 	_mouth = bounds.get_center()
 	_mouth.x = bounds.end.x
+	# The feet lower the middle of the model. Centre the effect on the round end face.
+	_mouth.y = bounds.end.y - bounds.size.z * 0.5
 	var tube := CylinderMesh.new()
 	tube.radial_segments = 12
 	tube.rings = 36
