@@ -31,7 +31,7 @@ var next_slot := 0                        # index into the sorted slot numbers, 
 var bank := 0                             # page of 10 slots when slots.size() > 10 (* / # step banks)
 var off_hook := false
 var voice: AudioStreamPlayer3D            # clips and the dial tone, from the handset
-var beep: AudioStreamPlayer3D             # key tones and the cradle's clunk
+var beep: AudioStreamPlayer3D             # keypad tones
 var _clips_dir := "clips/tv-room/phone"
 var _keypad := Vector3.ZERO               # the middle of the keys, in the world
 var _ahead: Media.Ahead                   # the clip wanted next, read on a worker thread so it plays with no wait for the disk
@@ -94,12 +94,15 @@ func setup(prop: Node3D, main: Node) -> void:
 		_keypad += at / spots.size()
 
 	_loose = handset.get_meta("carried")
+	_loose.place_sound = "phone_seat"
 	for solid: Node in app.house._solids.get_children():   # the phone's own exact shape, keypad and all
 		if solid is StaticBody3D and solid.has_meta("prop") and (solid.get_meta("prop") == prop or prop.is_ancestor_of(solid.get_meta("prop"))):
 			_own.append(solid)
 	_loose.taken.connect(func(_hand):   # also when passed from one hand to the other, with no let go between
 		_through_phone(true)
 		if not off_hook:
+			# The hook moves at the base. Only the voice travels to your ear.
+			Sounds.play("phone_lift", _loose._place().origin, -12.0)
 			_pick_up())
 	_loose.released.connect(_let_go)
 	_loose.put_back.connect(_hang_up)
@@ -330,7 +333,6 @@ func _read_ahead(slot: int) -> void:
 
 func _pick_up() -> void:
 	off_hook = true
-	_clunk()
 	var numbers := slots.keys()
 	numbers.sort()
 	if numbers.is_empty():
@@ -344,7 +346,7 @@ func _pick_up() -> void:
 func _hang_up() -> void:
 	off_hook = false
 	voice.stop()
-	_clunk()
+	beep.stop()
 
 
 func _press(key: String) -> void:
@@ -392,11 +394,6 @@ func _play(slot: int) -> void:
 		voice.stream = tone
 		print("PHONE dial tone")
 	voice.play()
-
-
-func _clunk() -> void:
-	beep.stream = load("res://sounds/knob_chunk.wav")
-	beep.play()
 
 
 # "Tidy the room" in the settings: hang up. The handset is back in its cradle (Carried.tidy), solid to

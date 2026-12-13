@@ -17,6 +17,16 @@ else:
 
 # Output, Freesound ID, first and last seconds, peak dBFS, overlap at the loop seam.
 CUTS = [
+    # The cradle stays where the handset was. Keep its small mechanical release
+    # separate from the harder sound of the receiver going back down.
+    ('phone_lift.ogg', 467199, .086, .478, -6, 0, .07),
+    ('phone_seat.ogg', 467200, .184, .602, -5, 0, .085),
+    ('wall_on_1.ogg', 361371, 1.001, 1.176, -6, 0, .055),
+    ('wall_off_1.ogg', 361371, 2.286, 2.468, -6, 0, .055),
+    ('wall_on_2.ogg', 361371, 7.605, 7.782, -6, 0, .055),
+    ('wall_off_2.ogg', 361371, 10.467, 10.67, -6, 0, .06),
+    ('lamp_click.wav', 503135, 1.038, 1.285, -9, 0, .07),
+    ('lamp_off.ogg', 503135, 3.018, 3.242, -9, 0, .07),
     # Lisa's saxophone (behaviours/saxophone.gd): totalaj's alto sax C4 at concert pitch, from 5 ms before its
     # attack, at its recorded pitch. Her blues line plays it higher and lower, no note for longer than 0.6 s,
     # so 1.5 s of it is plenty. As loud as the made note it replaced would put it above -1.5 dBFS: held there.
@@ -122,6 +132,8 @@ CUTS = [
 # 8 dB, not the 12 it would need: more would flatten the squelch. Up close Godot caps every sound at
 # +3 dB, so there the file's own energy decides: held down 8 dB, the knocker has as much as a knuckle rap.
 SQUEEZE = {
+    'phone_lift.ogg': 2, 'phone_seat.ogg': 3,
+    'wall_on_1.ogg': 2, 'wall_on_2.ogg': 2, 'wall_off_1.ogg': 2, 'wall_off_2.ogg': 2,
     'crown_cap_1.ogg': 3, 'crown_cap_2.ogg': 3,
     'door_knocker_1.ogg': 8, 'door_knocker_2.ogg': 8, 'door_knocker_3.ogg': 8, 'door_knocker_4.ogg': 8,
     'beanbag_plop_2.ogg': 5, 'duck_plop_1.ogg': 4, 'duck_plop_2.ogg': 5,

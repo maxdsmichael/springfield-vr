@@ -57,6 +57,7 @@ static var astir := {}       # the loose things in a hand or on the move, as key
 static var seats := []       # [[what it is on, where on that, how far across], ...] (add_seat)
 
 var has_place := false       # it goes back into its place when let go near it: loose parts of a prop
+var place_sound := ""        # a recorded fit, e.g. a receiver landing in its cradle
 var collide_when_lifted := false   # the barbecue lid must meet the rim again on the way down
 var seat = null              # the loose thing (a Carried) or the drawer (a Slide) it rides on, until taken or knocked
 var riders: Array[Carried] = []
@@ -620,7 +621,9 @@ func go_back(c: XRController3D) -> void:
 	body.global_transform = place
 	body.linear_velocity = Vector3.ZERO
 	body.angular_velocity = Vector3.ZERO
-	var cue := Matter.contact_cue(Matter.surface(_seat_home.body), Matter.surface(body)) if _seat_home else ""
+	var cue := place_sound
+	if cue.is_empty() and _seat_home:
+		cue = Matter.contact_cue(Matter.surface(_seat_home.body), Matter.surface(body))
 	Sounds.play(cue if cue else "land_" + kind.sound, place.origin, -12.0, 1.0)
 	Haptics.clack(c, 0.24)
 	put_back.emit()

@@ -380,9 +380,17 @@ func _lights(t: Node) -> void:
 	PushButton.fake_tips = [[off, off]]
 	await t._frames(3)
 	t.check("a fingertip on the switch darkens the hall, and its ceiling lamp goes out", not switch.on and not lamp.on)
+	var first_off: AudioStream = switch.click.stream
+	t.check("the off stroke plays at the plate", first_off == Sounds.decoded(Sounds.takes("wall_off")[0]) and switch.click.global_position.is_equal_approx(at))
 	await t.get_tree().create_timer(TouchPoints.QUIET + 0.1).timeout
 	PushButton.fake_tips = [[at, at]]
 	await t._frames(3)
 	PushButton.fake_tips = []
 	await t._frames(3)
 	t.check("touched again, it lights the hall again", switch.on and lamp.on)
+	t.check("the return stroke has its own recording", switch.click.stream == Sounds.decoded(Sounds.takes("wall_on")[0]) and switch.click.stream != first_off)
+	switch.flip()
+	t.check("the next throw in the same direction uses another take", switch.click.stream == Sounds.decoded(Sounds.takes("wall_off")[1]) and switch.click.stream != first_off)
+	var last: AudioStream = switch.click.stream
+	switch.tidy()
+	t.check("tidying changes the lights without a fresh click", switch.on and switch.click.stream == last)

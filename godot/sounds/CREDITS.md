@@ -45,7 +45,6 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 | `door_knock_take3.wav` | Impact Sounds `impactWood_medium_004.ogg` (0 to 0.18 s) + Impact Sounds `impactPlank_medium_003.ogg` (0 to 0.22 s, at 1.12 speed, 4 ms in, -6 dB) | -2 dB |
 | `knob_chunk.wav` | Interface Sounds `switch_003.ogg` (0 to 0.1 s) | -4 dB |
 | `knob_click.wav` | Interface Sounds `switch_002.ogg` (0 to 0.09 s) | -6 dB |
-| `lamp_click.wav` | Interface Sounds `switch_002.ogg` (0 to 0.22 s) | -6 dB |
 | `spin_click.wav` | RPG Audio `metalClick.ogg` (0.266 to 0.31 s: its second, bright clack) | -8 dB |
 | `slide_knock.wav` | Impact Sounds `impactWood_light_002.ogg` (0 to 0.15 s) | -4 dB |
 | `slide_knock_take2.wav` | Impact Sounds `impactWood_light_004.ogg` (0 to 0.15 s) | -4 dB |
@@ -130,6 +129,12 @@ These sources are [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The
 | `picture_knock_1.ogg`, `picture_knock_2.ogg`, `picture_knock_3.ogg`, `land_glass_1.ogg`, `land_glass_2.ogg`, `land_glass_3.ogg`, `record_lid_down.ogg`, `needle_drop.ogg` | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds). The lid and stylus use quiet recorded stand-ins. |
 
 ## Household recordings
+
+The following [CC0 recordings](https://creativecommons.org/publicdomain/zero/1.0/) keep the mechanical sounds separate from any electronic tones. The [edit list](../../tools/sounds/recordings/house_foley.py) trims the high-quality previews, folds them to mono, removes low rumble and fades the tails. The receiver and wall switch cuts also have light peak limiting.
+
+- ThunderQuads recorded [Phone Pickup](https://freesound.org/people/ThunderQuads/sounds/467199/) and [Phone Hangup](https://freesound.org/people/ThunderQuads/sounds/467200/). `phone_lift.ogg` keeps the hook release and `phone_seat.ogg` keeps the receiver landing in the cradle.
+- dr19 recorded [light switch flick on off](https://freesound.org/people/dr19/sounds/361371/). The first and last pairs give `wall_on_1.ogg`, `wall_off_1.ogg`, `wall_on_2.ogg` and `wall_off_2.ogg`.
+- se2001 recorded [Lamp Switch On and Off](https://freesound.org/people/se2001/sounds/503135/). The two throws give `lamp_click.wav` and `lamp_off.ogg`.
 
 These edits use Freesound's high-quality previews. Each cue is trimmed, mixed to mono and levelled. The microwave completion cue also filters out the low motor rumble underneath its bell. Continuous sounds overlap at the loop seam. The [edit list](../../tools/sounds/recordings/house_foley.py) gives the source times and levels. The game ships the finished cues.
 

@@ -190,6 +190,7 @@ func _phone(t: Node) -> void:
 	await t._grip(hand, true)
 	await t._go(hand, cradle + Vector3(-0.15, 0.3, 0.1), 30)
 	var tone: AudioStream = load("res://sounds/dial_tone.wav")
+	t.check("the receiver has a separate hook release and a single cradle landing", handset.place_sound == "phone_seat" and Sounds.stream("phone_lift") != null and Sounds.stream(handset.place_sound) != null and Sounds.stream("phone_lift") != Sounds.stream(handset.place_sound))
 	t.check("taken, the handset picks up: the dial tone", handset.holder == hand and phone.off_hook and phone.voice.playing and phone.voice.stream == tone)
 	PushButton.fake_tips = [[spots["5"], spots["5"]]]
 	await t._frames(3)

@@ -4,6 +4,8 @@ This is a source and code inventory for the shipped sound effects. Keep means th
 
 ## What plays in the house
 
+Lift each receiver and pass it between hands. The hook releases once at the base. The dial tone travels with the receiver. A gentle return should give one solid landing and end the tone. Drop it away from the cradle to hear the ordinary impact instead. Try each light switch twice in both directions. Each throw should be quieter than a nearby appliance. A held finger stays quiet, as do the menu's light settings.
+
 | Action | Where the sound comes from | What to listen for |
 |---|---|---|
 | Rap the front door, then the wood wall beside it | The door keeps its three original wood knocks. The wall uses those same takes at the point the knuckles cross the wall. | A gentle tap is quieter than a hard rap. Pulling back, sliding a hand along the surface and resting on it are quiet. |
@@ -202,7 +204,14 @@ The table covers all 287 .ogg and .wav files in godot/sounds. The [resource inde
 | `knock_plastic_1.ogg` | Recorded Freesound edit. CC0. |
 | `knock_plastic_2.ogg` | Recorded Freesound edit. CC0. |
 | `knock_plastic_3.ogg` | Recorded Freesound edit. CC0. |
-| `lamp_click.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
+| `lamp_click.wav` | Keep. Recorded lamp switch engaging. |
+| `lamp_off.ogg` | Keep. The return stroke on the same switch. |
+| `phone_lift.ogg` | Keep. Recorded landline receiver lifting off the hook. |
+| `phone_seat.ogg` | Keep. The same receiver returning to its cradle. |
+| `wall_on_1.ogg` | Keep. Recorded wall toggle engaging. |
+| `wall_on_2.ogg` | Keep. Second throw on the same toggle. |
+| `wall_off_1.ogg` | Keep. Recorded return stroke. |
+| `wall_off_2.ogg` | Keep. Second return stroke. |
 | `land_glass.ogg` | Legacy recording. The corresponding gameplay cue has numbered takes. |
 | `land_glass_1.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `land_glass_2.ogg` | Keep. Direct CC0 recording edited for playback. |

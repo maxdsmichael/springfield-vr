@@ -305,7 +305,7 @@ func _show(lit: bool, refresh_room := true) -> void:
 
 
 func switch() -> void:
-	Sounds.play("lamp_click", switches[0].part.global_position if not switches.is_empty() else prop.global_position)
+	Sounds.play("lamp_off" if on else "lamp_click", switches[0].part.global_position if not switches.is_empty() else prop.global_position, -11.0)
 	set_lights(not on)
 
 

@@ -67,9 +67,11 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `door_slam`, `door_slam_take2` | A door swung hard into its frame | Kenney, RPG Audio and Impact Sounds |
 | `door_rattle` | A locked door's knob being tried: two metal clacks | Kenney, RPG Audio |
 | `door_knock`, `door_knock_take2`, `door_knock_take3` | Knuckles rapping on a wooden door panel ([lib/interact/door.gd](../lib/interact/door.gd)) | Kenney, Impact Sounds |
-| `knob_chunk` | A chunky click: a door's thumb-turn reaching its stop, the TV's channel knob, the phone's cradle | Kenney, Interface Sounds |
-| `knob_click` | A small switch or knob: wall switches, the record player, the TV's power and volume, a volume knob's ticks, the TV remote's buttons, the hutch doors opening | Kenney, Interface Sounds |
-| `lamp_click` | A lamp's switch or pull chain: click-clack (`behaviours/lamp.gd`) | Kenney, Interface Sounds |
+| `knob_chunk` | A door's thumb-turn reaching its stop and the TV's channel knob | Kenney, Interface Sounds |
+| `knob_click` | The record player, TV power and volume, knob ticks, remote buttons and hutch doors | Kenney, Interface Sounds |
+| `phone_lift`, `phone_seat` | The receiver releases the hook and settles back into the cradle | ThunderQuads on Freesound, CC0 |
+| `wall_on_1`, `wall_on_2`, `wall_off_1`, `wall_off_2` | Each wall toggle alternates two takes in each direction | dr19 on Freesound, CC0 |
+| `lamp_click`, `lamp_off` | The lamp mechanism switching on and off | se2001 on Freesound, CC0 |
 | `spin_click` | A ratchet's tick as something that spins passes each of its teeth ([lib/interact/spin.gd](../lib/interact/spin.gd)) | Kenney, RPG Audio |
 | `slide_knock`, `slide_knock_take2`, `slide_shut`, `slide_shut_take2` | A drawer or a sliding door knocking softly at the end of its run, and bumping home with a little catch ([lib/interact/slide.gd](../lib/interact/slide.gd)) | Kenney, Impact Sounds and RPG Audio |
 | `bottle_pop` | Legacy cap sound, superseded in play | Kenney, Impact Sounds, RPG Audio and Interface Sounds |
@@ -150,7 +152,7 @@ A real recording usually sounds better than a made one. To swap one in:
    repo's [CREDITS.md](../../CREDITS.md).
 
 Some code loads a `.wav` by its full path rather than through `Sounds`, so these must stay `.wav` files (or the code must
-change): `knob_click` (light switches, record player, TV), `knob_chunk` (TV, phone), `tv_static` (TV), `dial_tone`
+change): `knob_click` (record player, TV), `knob_chunk` (TV), `tv_static` (TV), `dial_tone`
 and the `key_` tones (phone). The shared loop player accepts WAV and Ogg.
 
 To add a new sound, add the file and a row. A name with no file is silent, so code can ask for a sound before anyone has made it.

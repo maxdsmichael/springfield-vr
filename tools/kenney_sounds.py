@@ -113,7 +113,6 @@ RECIPES = {
     'knob_chunk': (-4, [[Layer('ui/switch_003', 0.0, 0.10, fade_out=0.01)]]),
     # A small switch or knob: wall switches, the record player, the TV's power knob, the fridge door.
     'knob_click': (-6, [[Layer('ui/switch_002', 0.0, 0.09, fade_out=0.01)]]),
-    'lamp_click': (-6, [[Layer('ui/switch_002', 0.0, 0.22, fade_out=0.01)]]),   # click-clack
     # Ticks are cut from RPG Audio's metalClick (a real latch: a dull clack at 0.09 s, a bright one at 0.27 s)
     # and metalLatch (one bright snap at 0.04 s). Interface Sounds' click_002 to click_004 are made blips.
     'spin_click': (-8, [[Layer('rpg/metalClick', 0.266, 0.31, fade_in=0.001, fade_out=0.015)]]),   # the gym wheel's ratchet

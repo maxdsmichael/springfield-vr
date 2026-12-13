@@ -13,6 +13,8 @@ var home: Node3D   # the room it is in, which it rests with
 var on := true
 var touch: TouchPoints
 var click := AudioStreamPlayer3D.new()
+var _next_on := 0
+var _next_off := 0
 var _middle: Vector3
 var _switches := ""   # the other room it lights, from its spec ("switches"), or ""
 
@@ -27,11 +29,11 @@ func setup(prop: Node3D, main: Node) -> void:
 	_switches = String(House.extras(prop).get("switches", ""))
 	_middle = plate.global_transform * plate.mesh.get_aabb().get_center()
 	touch = TouchPoints.new({"switch": _middle}, 0.045)
-	click.stream = load("res://sounds/knob_click.wav")
-	# A soft tick under the room's own sound. At 0 dB it was the loudest click in the house, right at
-	# your ear-height hand (playtest: "way quieter"); -14 dB sits just below the dimmer's tick.
+	# Keep the click local even when leaning in. The normal distance gain
+	# otherwise brings an ear-height switch right back up to full volume.
 	click.volume_db = -14.0
-	click.process_mode = Node.PROCESS_MODE_ALWAYS   # it still clicks while the switch rests: tidying the house flips it
+	click.max_db = -9.0
+	click.unit_size = 0.8
 	add_child(click)
 	click.global_position = _middle
 	app.house.lit.connect(func(where: Node3D, lights_on: bool):   # a ceiling lamp's chain switched the room: the switch follows
@@ -71,7 +73,15 @@ func hit(_by: Node3D, _at: Vector3, _speed: float) -> void:
 func flip() -> void:
 	if room == null:   # its room isn't built (_rest_with_room): no click, nothing to switch
 		return
-	click.play()
+	var takes := Sounds.takes("wall_off" if on else "wall_on")
+	if not takes.is_empty():
+		var index := _next_off if on else _next_on
+		click.stream = Sounds.decoded(takes[index % takes.size()])
+		click.play()
+		if on:
+			_next_off += 1
+		else:
+			_next_on += 1
 	set_lights(not on)
 
 
@@ -96,5 +106,4 @@ func _turn_plate() -> void:
 
 
 func tidy() -> void:
-	if not on:
-		flip()
+	set_lights(true)
