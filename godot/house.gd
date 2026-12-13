@@ -83,6 +83,7 @@ func build(app: Node) -> void:
 	add_child(view)
 	walls.name = "SoundWalls"
 	add_child(walls)
+	Water.prepare_runoff(app)
 	var manifest_file := GENERATED + "house.json"
 	if not FileAccess.file_exists(manifest_file):
 		push_error("No built house. Run: python tools/build.py")
@@ -336,6 +337,7 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 		sm.shader = sh
 		out.append(sm)
 	out.append(Water.surface_paint())
+	out.append(Water.drain_paint())
 	out.append(Water.puddle_paint())
 	Fire._mark_shape()   # makes Fire's one scorch-mark material
 	out.append(Fire._mark_paint)

@@ -71,6 +71,10 @@ func setup(prop: Node3D, _main: Node) -> void:
 	if fills > 0.0:
 		for basin in basins:
 			_plug(basin, fills)
+	else:
+		for basin in basins:
+			basin.drains = _drains
+			basin.fit_strainer()
 	for part in prop.find_children("moving tap*", "", true, false):
 		var knob: Knob = part.find_children("*", "Knob", false, false)[0]
 		handles.append(knob)

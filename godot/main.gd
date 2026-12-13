@@ -312,6 +312,7 @@ func _next_midnight() -> void:
 
 
 func _apply_settings() -> void:
+	Water.set_auto_dry(settings.value("spills") == "dry")
 	var ink: Array = settings.value("ink")
 	# A weather click should not walk the outline of every prop in the house.
 	var widths := Vector2(ink[0], ink[1])

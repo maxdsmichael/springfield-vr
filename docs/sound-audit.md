@@ -70,7 +70,7 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 | Upright piano, fallboard and lamp pull chain | The playable piano has soft and hard CC0 layers. The fallboard is a combination of recorded wood and strings. Source a real fallboard and a pull chain. |
 | Record player dust cover and stylus landing | Both use quiet recorded impacts as stand-ins. A dry lid-close and a close-miked stylus landing would replace them. |
 | Dishwasher latch, fridge hum, microwave door and running fan | The dishwasher pump and refrigerator doors have direct recordings. The microwave fan and keypad now use appliance recordings. Source the fridge compressor, dishwasher latch and microwave door. |
-| Water into water, steel and a cup, dripping, shower and drain | Running water and simmering boil have direct recordings. Source the impacts, pour, washing-up sounds and draining separately. |
+| Water and spills | The opening and impact have separate recordings. The eight new loops use mono 24 kHz cuts with a 70 ms crossfade. Check transitions, balance and muffling on Quest. Deep water, washing up, the shower and the last sink gurgle still need dedicated takes. |
 | Coffee machine gurgle and rocker | The coffee maker currently shares the tap stream. Source a drip brewer filling its pot and the rocker switch. |
 | Toaster lowering, release and ding | The timer bell now comes from a recorded toaster oven. The lever and release still use edited mechanical recordings. |
 | Garage door opener, relay and button | The opener loop is a real recording. Source its relay/button and impact at each end of travel. |
@@ -80,7 +80,7 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 
 ## Packaged effects
 
-The table covers all 287 .ogg and .wav files in godot/sounds. The [resource index](../godot/sounds/README.md) describes the game actions that use them.
+The table lists recordings in `godot/sounds`. The [resource index](../godot/sounds/README.md) describes the game actions that use them.
 
 | File | Verdict |
 |---|---|
@@ -379,6 +379,14 @@ The table covers all 287 .ogg and .wav files in godot/sounds. The [resource inde
 | `washer_run.ogg` | Keep. CC BY 4.0 recording of a top-loading washer agitating. |
 | `water_boil.wav` | Keep. Direct CC0 recording edited for playback. |
 | `water_run.ogg` | Recorded Freesound edit. CC0. |
+| `pour_neck.wav` | Bottle or can. A low glug at the opening. CC0. |
+| `pour_wide.wav` | Open rim. The steady rush without the bucket being moved. CC0. |
+| `water_cloth.wav` | Dry cloth. Quieter on fabric and carpet. CC0. |
+| `water_glass.wav` | Filling a glass or cup. CC0. |
+| `water_pan.wav` | Filling a metal pan. CC0. |
+| `water_soil.wav` | Splash on soil, also used for grass. CC0. |
+| `water_stone.wav` | Pour onto stone and concrete. Also used on tile. CC0. |
+| `water_wood.wav` | Pour onto a wooden floor or table. CC0. |
 | `wind_leaves.ogg` | Keep. Gusts through poplar leaves. CC BY 4.0. |
 | `wind_winter.ogg` | Keep. Gusts of winter wind. CC0 1.0. |
 | `xylophone_c5.ogg` | Keep. CC0 recording of an orchestral xylophone bar, sounding C6. |

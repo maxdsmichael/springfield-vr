@@ -103,6 +103,9 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `knock_plastic_1`, `knock_plastic_2`, `knock_plastic_3` | Taps on plastic containers | stevielematt and Foxfire-, CC0 |
 | `leaf_blower` | Seven seconds of the handheld blower running, looped at the motor. The trigger controls speed. | Kiano.ow, CC0 |
 | `blender_run`, `stove_burn`, `hood_fan`, `skateboard_roll`, `water_run` | Blender motor, gas flame, kitchen extractor, rolling wheels and running water | Freesound, CC0 |
+| `pour_neck`, `pour_wide` | At the vessel mouth, a bottle glug or an open pour | Freesound, CC0 |
+| `water_cloth`, `water_soil`, `water_stone`, `water_wood` | At the landing point, fabric and carpet, earth and lawn, tile and stone, wood | Freesound, CC0 |
+| `water_glass`, `water_pan` | Filling a cup or metal pot. A steel sink uses `water_run`. | Freesound, CC0 |
 | `dishwasher_run`, `water_boil`, `garage_door_hum`, `drill_whir`, `fire_crackle` | Appliance, tool and hearth loops | Freesound, CC0 |
 | `fridge_door_open`, `fridge_door_close` | The opening seal and closing latch | Freesound, CC0 |
 | `picture_knock_1`, `picture_knock_2`, `picture_knock_3`, `land_glass_1`, `land_glass_2`, `land_glass_3` | Quiet frame taps and light glass clinks | Kenney Impact Sounds, CC0 |

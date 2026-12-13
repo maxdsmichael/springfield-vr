@@ -9,7 +9,9 @@ class_name Vessel
 extends Node3D
 
 const GROUP := "vessels"
-const POURS := 0.30            # litres a second: peak pour rate of a tipped open cup or pot
+const GRAVITY := 9.81
+const DISCHARGE := 0.52        # the jet contracts as it leaves the lip
+const AIR_SPEED := 0.26        # m/s through a narrow neck, sharing the passage with returning air
 const WALL := 0.86             # the inside is this much of the outside (accounts for ceramic/steel wall thickness)
 const TELLS := 0.01            # metres: emits `level_changed` each time its water moves this much
 const MENISCUS_HOLD := 0.055   # brim surface-tension + lip margin so a full cup or bottle doesn't dribble at 2° tilt
@@ -23,6 +25,7 @@ var gain := 1.0       # each litre that falls in counts as this many: a bath fil
 var round := true     # a disc of water, or a rectangle
 var sealed := false   # a capped bottle neither catches drops nor pours out until uncapped
 var liquid := Water.COLOUR
+var impact := "water_glass"
 var deep := 0.1       # metres from its bottom to its mouth
 var bottom := Vector2(0.03, 0.03)   # half its width and length inside, at the bottom...
 var mouth := Vector2(0.04, 0.04)    # ...and at the mouth
@@ -30,6 +33,8 @@ var body: CollisionObject3D         # its own solid shape, which its water falls
 var _surface: MeshInstance3D
 var _surface_mat: ShaderMaterial
 var _pour: Water
+var _strainer: MeshInstance3D
+var _outlet := Vector3.ZERO
 var _ripple := 0.0
 var _drops: Array[Vector4] = [Vector4(0, 0, 99, 0), Vector4(0, 0, 99, 0), Vector4(0, 0, 99, 0)]
 var _drop_slot := 0
@@ -117,8 +122,51 @@ static func basin(prop: Node3D, box: AABB, oval := false) -> Vessel:
 	return vessel
 
 
+# A sink's strainer sits on its floor. A single cast tub can have a centred waste pipe
+# under an off-centre bowl. Keep the grate over that pipe when the base is already there.
+func fit_strainer() -> void:
+	var radius := clampf(minf(bottom.x, bottom.y) * 0.25, 0.025, 0.043)
+	var prop := get_parent() as MeshInstance3D
+	var top := 0.0
+	if prop and prop.mesh:
+		var extent := AABB()
+		var found := false
+		for s in prop.mesh.get_surface_count():
+			for point: Vector3 in prop.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+				var local := point - position
+				if absf(local.y) < 0.009 and Vector2(local.x, local.z).length() < minf(bottom.x, bottom.y) * 0.48:
+					extent = extent.expand(local) if found else AABB(local, Vector3.ZERO)
+					found = true
+		if found and extent.size.x > 0.012 and extent.size.x < radius * 2.4 and extent.size.z < radius * 2.4:
+			_outlet = extent.get_center()
+			top = extent.end.y
+	_outlet.y = maxf(0.003 if round else 0.0, top) + 0.0012
+	_strainer = MeshInstance3D.new()
+	_strainer.name = "Strainer"
+	_strainer.mesh = _surface.mesh
+	_strainer.material_override = Water.drain_paint()
+	_strainer.position = _outlet
+	_strainer.scale = Vector3(radius, 1.0, radius)
+	_strainer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_strainer.set_meta("no_ink", true)
+	add_child(_strainer)
+	_surface_mat.set_shader_parameter("sink", true)
+	_surface_mat.set_shader_parameter("outlet", Vector2(_outlet.x, _outlet.z))
+	_surface_mat.set_shader_parameter("bowl", bottom)
+
+
+func _enter_tree() -> void:
+	Water.vessels.append(self)
+
+
+func _exit_tree() -> void:
+	Water.vessels.erase(self)
+
+
 func _ready() -> void:
 	add_to_group(GROUP)
+	var material := String(House.extras(get_parent()).get("material", "glass"))
+	impact = Water.impact_cue(material, drains == 0.0)
 	_surface = MeshInstance3D.new()
 	var sheet := PlaneMesh.new()
 	sheet.size = Vector2(2.0, 2.0)
@@ -224,7 +272,30 @@ func add(litres: float, colour := Water.COLOUR) -> void:
 
 # The middle of its water's surface, in the world.
 func surface() -> Vector3:
-	return global_transform * Vector3(0, maxf(0.004, clampf(water / holds, 0.0, 1.0) * deep), 0)
+	var floor_y := _outlet.y + 0.001 if _strainer else 0.004
+	return global_transform * Vector3(0, maxf(floor_y, clampf(water / holds, 0.0, 1.0) * deep), 0)
+
+
+# Litres per second. An open rim can drain its whole cross-section under gravity.
+# A bottleneck has to admit air through the same hole. Blend by area ratio so a
+# tapered cup, a can and a new vessel measured from its mesh use the same rule.
+func neck_openness() -> float:
+	return smoothstep(0.30, 0.85, mouth.x * mouth.y / maxf(bottom.x * bottom.y, 0.00001))
+
+
+func discharge_rate(excess: float) -> float:
+	if sealed or excess <= 0.0:
+		return 0.0
+	var area := mouth.x * mouth.y * (PI if round else 4.0)
+	var head := deep * clampf(excess / holds, 0.0, 1.0)
+	var speed := DISCHARGE * sqrt(2.0 * GRAVITY * head)
+	var air_limited := minf(AIR_SPEED, speed)
+	# The far side still needs time to fall to the opening, even in a shallow bowl.
+	var transit := sqrt(2.0 * maxf(deep, 0.01) / GRAVITY)
+	var rate := minf(1000.0 * area * lerpf(air_limited, speed, neck_openness()), holds / transit)
+	if water > holds:   # an incoming tap overflows even an upright vessel
+		rate = maxf(rate, Water.FULL * 1.35 + (water - holds) * 4.0)
+	return rate
 
 
 # Litres it has given its stream that the stream has still to carry: the ledger counts them (lib/water_drain.gd).
@@ -308,7 +379,11 @@ func _process(dt: float) -> void:
 		return
 	_resting = false
 	if drains > 0.0 and water > 0.0 and dt > 0.0:
-		var drained_v := minf(water, water * drains * dt)
+		var rate := water * drains
+		if _strainer:
+			# The thin film keeps moving into the grate instead of taking many seconds to vanish.
+			rate = maxf(rate, 0.035 * drains)
+		var drained_v := minf(water, rate * dt)
 		if water - drained_v < 0.00001:
 			drained_v = water   # the last drop runs away too, so an emptied basin comes to rest
 		water = maxf(water - drained_v, 0.0)
@@ -350,25 +425,24 @@ func _process(dt: float) -> void:
 		var neck_margin := MENISCUS_HOLD + (1.0 - neck_ratio) * 0.095
 		var eff_tip := maxf(raw_tip - neck_margin, 0.0) if down.y < -0.001 else INF
 		_keeps = 0.0 if eff_tip == INF else holds * (1.0 - eff_tip if eff_tip < 0.5 else 0.25 / maxf(eff_tip, 0.01))
-		_pour_rate = POURS * lerpf(0.68, 1.05, neck_ratio)
-		if water > holds:
-			_pour_rate = maxf(_pour_rate, Water.FULL * 1.35 + (water - holds) * 4.0)
+		_pour_rate = discharge_rate(water - _keeps)
 	var pouring := water > _keeps
 	if pouring:
 		set_physics_process(true)
 	var low := Vector2(down.x, down.z)   # the lowest point of the rim, just outside it
-	low = low.normalized() if low.length() > 0.05 else Vector2.RIGHT
-	_pour.position = Vector3(low.x, 0, low.y) * (mouth.x + 0.006) + Vector3(0, deep, 0)
+	low = low.normalized() if low.length() > 0.001 else Vector2.RIGHT
+	var lip := 1.0 - smoothstep(0.70, 1.0, down.y)
+	_pour.position = Vector3(low.x * (mouth.x + 0.006) * lip, deep, low.y * (mouth.y + 0.006) * lip)
 
 	# The surface: level in the world (with subtle inertia slosh tilt when carried!). A draining sink basin
 	# wets right across its bottom as soon as a tap runs (~0.07 L), then draws smoothly inward into the drain.
 	var level := clampf(water / maxf(holds, 0.001), 0.0, 1.0)
-	_surface.visible = water > 0.0015 and not sealed
-	var spread := 1.0
-	if drains > 0.05:
-		var wet_full := clampf(holds * 0.008, 0.025, 0.08)
-		spread = minf(0.97, pow(clampf(water / wet_full, 0.0, 1.0), 0.36))
-	var half := bottom.lerp(mouth, level) * spread
+	_surface.visible = water > (0.0 if _strainer else 0.0015) and not sealed and down.y < 0.0
+	var half := bottom.lerp(mouth, level)
+	if _strainer and _surface.visible:
+		# Keep the plane fixed to the bowl. The wet contour and the eddy move in metres,
+		# so rings stay at the actual point of impact as the last film recedes.
+		_surface_mat.set_shader_parameter("film", minf(water / 0.085, 1.0))
 	var slosh_up := Vector3(_slosh.x, 1.0, _slosh.y).normalized()
 	var slosh_q := Quaternion(Vector3.UP, slosh_up)
 	var flat := Basis(slosh_q) if round else (Basis(slosh_q) * global_basis.orthonormalized())

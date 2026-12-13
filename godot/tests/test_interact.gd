@@ -67,6 +67,7 @@ func _ready() -> void:
 	await _latch_and_trigger_hold_checks()
 	_knob_checks()
 	await _rumpus_prop_checks()
+	await _pour_checks()
 	await _water_accounting_and_flow_checks()
 
 	var hung := Cord.coil(Vector3.ZERO, Vector3(0.5, 0, 0), 0.6, 60)
@@ -1960,6 +1961,64 @@ func _rumpus_prop_checks() -> void:
 	await _frames(2)
 
 
+func _pour_checks() -> void:
+	var bottle := Vessel.new()
+	bottle.holds = 0.35
+	bottle.bottom = Vector2.ONE * 0.031
+	bottle.mouth = Vector2.ONE * 0.013
+	bottle.deep = 0.19
+	var pan := Vessel.new()
+	pan.holds = 1.5
+	pan.bottom = Vector2.ONE * 0.082
+	pan.mouth = pan.bottom
+	pan.deep = 0.075
+	for v in [bottle, pan]:
+		v.water = v.holds
+		var ticks := 0
+		while v.water > 0.0 and ticks < 500:
+			v.water = maxf(v.water - v.discharge_rate(v.water) / 72.0, 0.0)
+			ticks += 1
+		if v == bottle:
+			check("a narrow 350 ml bottle takes a few seconds to empty", ticks >= 144 and ticks < 288)
+		else:
+			check("the whole open pan dumps in less than half a second", ticks > 0 and ticks < 36)
+		v.free()
+	check("wet carpet, soil, stone and metal have separate recordings",
+			Water.impact_cue("carpet") == "water_cloth" and Water.impact_cue("dirt") == "water_soil"
+			and Water.impact_cue("stone") == "water_stone" and Water.impact_cue("metal") == "water_run")
+
+	var centre := Vector3(130.0, 0.8, 130.0)
+	var table := _fixed_box(centre - Vector3.UP * 0.05, Vector3(1.2, 0.1, 1.0), Layers.WORLD)
+	var floor_slab := _fixed_box(centre - Vector3.UP * 0.85, Vector3(5.0, 0.1, 5.0), Layers.WORLD)
+	await _frames(2)
+	var at_edge := centre + Vector3.RIGHT * 0.55
+	var local := true
+	var ran := false
+	for i in 18:
+		var pool := Water.place_puddle(self, at_edge, 0.002, Water.AMBER, table)
+		await _frames(4)
+		for stream in pool._falls:
+			if stream:
+				ran = true
+				local = local and stream.global_position.x > centre.x + 0.59 and absf(stream.global_position.z - centre.z) < 0.05
+	check("a trickle beside one lip runs over that edge alone", ran and local)
+	var flood := Water.place_puddle(self, centre, 2.5, Water.AMBER, table)
+	var all_sides := false
+	for i in 36:
+		await get_tree().physics_frame
+		all_sides = all_sides or flood._falls.count(null) == 0
+	check("a sudden pour reaches all four sides of the same table", all_sides)
+	await _frames(72)
+	var litres := 0.0
+	for patch in get_tree().get_nodes_in_group(Water.PUDDLES):
+		if patch.global_position.distance_to(centre) < 4.0:
+			litres += patch.water
+			patch.free()
+	check("the table and floor retain all the spilled beer (%.6f L)" % litres, absf(litres - 2.536) < 0.00002)
+	table.queue_free()
+	floor_slab.queue_free()
+
+
 func _water_accounting_and_flow_checks() -> void:
 	check("ground water shaders declare ALPHA and depth_draw_never for true translucency",
 			"ALPHA" in Water.SHEET_SHADER and "depth_draw_never" in Water.SHEET_SHADER
@@ -2038,6 +2097,7 @@ func _water_accounting_and_flow_checks() -> void:
 	WaterDrain.reset_ledger()
 	await _frames(2)
 	var rest_at := drain.global_position + Vector3(1.2, 0.0, 0.6)
+	Water.set_auto_dry(true)
 	var resting := Water.place_puddle(self, rest_at, 0.05, Water.COLOUR, lower_slab) as Water.WaterSheet
 	var slept_after := -1
 	for i in 600:
@@ -2085,6 +2145,7 @@ func _water_accounting_and_flow_checks() -> void:
 	check("a puddle that runs off a table loses nothing on the way down (at worst %.6f L out, of 0.3 L)" % worst,
 			fell and worst < 0.00002)
 	table.queue_free()
+	Water.set_auto_dry(false)
 
 	# 6. A stream with nothing under it as far as it falls is written down as run off.
 	WaterDrain.reset_ledger()

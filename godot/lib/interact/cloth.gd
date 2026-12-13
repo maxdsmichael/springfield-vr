@@ -243,7 +243,7 @@ static func _coat(picture: Image, colour: Color, front: float, shirt := false) -
 
 func _ready() -> void:
 	if rag:
-		add_to_group(Water.WIPERS)
+		Water.register_wiper(self)
 	part = _pattern
 	within = 0.07
 	locks_hand = false   # the cloth comes with the hand, not the hand with the cloth

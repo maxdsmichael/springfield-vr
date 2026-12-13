@@ -38,6 +38,9 @@ func run(t: Node) -> void:
 				break
 	else:
 		var basin: Vessel = tap_beh.basins[0]
+		t.check("both bowls have a visible drain strainer",
+				tap_beh.basins.size() == 2 and tap_beh.basins.all(func(b: Vessel) -> bool:
+					return b._strainer != null and b._strainer.visible and b._outlet.y > 0.0))
 		basin.add(0.08, Water.COLOUR)
 		await t._frames(4)
 		var span_x: float = basin._surface.global_transform.basis.get_scale().x
@@ -395,6 +398,8 @@ func run(t: Node) -> void:
 		t.check("a sharp tug tears a wide loose paper towel sheet into your hand", not paper_b.pieces.is_empty())
 		if not paper_b.pieces.is_empty():
 			var puddle := Water.place_puddle(t.get_tree().current_scene, Vector3(6.4, 0.003, -2.2), 0.05, Water.COLOUR)
+			# The same floor sheet still holds the broken bottle from the earlier check.
+			var wiped_before := WaterDrain.total_wiped_litres
 			var start_w: float = puddle.water
 			# Out from the counter, then down to the puddle: swept straight down through the counter, it stays on it.
 			await t._go(t.left, Vector3(tip_pt.x, tip_pt.y - 0.2, -3.3), 10)
@@ -402,8 +407,9 @@ func run(t: Node) -> void:
 			await t._go(t.left, Vector3(6.4, 0.04, -2.2), 6)
 			await t._frames(24)
 			var left_w: float = puddle.water if is_instance_valid(puddle) else 0.0
-			t.check("rubbing a torn paper towel across a puddle wipes it up rapidly (%.3f -> %.3f L)" % [start_w, left_w],
-					left_w < start_w * 0.45)
+			var wiped := WaterDrain.total_wiped_litres - wiped_before
+			t.check("a torn paper towel absorbs most of a fresh 50 ml spill (%.3f L wiped)" % wiped,
+					wiped > 0.0275 and start_w - left_w > 0.0275)
 		await t._grip(t.left, false)
 
 	# 6b. The shell of the 2026-12-08 review: real cupboards, a real dishwasher, oven and microwave, a spout a hand can swing.

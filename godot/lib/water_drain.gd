@@ -11,6 +11,7 @@ signal runoff_accepted(drain_id: StringName, litres: float, colour: Color, dt: f
 static var total_drained_litres := 0.0
 static var total_evaporated_litres := 0.0
 static var total_wiped_litres := 0.0
+static var outlets: Array[WaterDrain] = []
 static var roof_rain_litres := 0.0     # rain entering the connected gutters
 static var caught_rain_litres := 0.0   # rain entering vessels, before any vessel gain
 static var steam_rain_litres := 0.0    # rain on flames, also counted in evaporation
@@ -109,6 +110,14 @@ static func summary(tree: SceneTree = null) -> Dictionary:
 		"wiped_litres": total_wiped_litres,
 		"drains": ledger_by_drain.duplicate(true),
 	}
+
+
+func _enter_tree() -> void:
+	outlets.append(self)
+
+
+func _exit_tree() -> void:
+	outlets.erase(self)
 
 
 func _ready() -> void:

@@ -659,7 +659,13 @@ func _kitchen_things() -> void:
 	check("tipped, the glass pours out (%.2f l left of %.2f)" % [vessel.water, full], vessel.water < 0.02 and full > 0.15)
 	check("and leaves a puddle on the floor", not get_tree().get_nodes_in_group(Water.PUDDLES).is_empty())
 	await _frames(72 * 8)
-	check("which dries", get_tree().get_nodes_in_group(Water.PUDDLES).is_empty())
+	check("the spill stays until cleaned", not get_tree().get_nodes_in_group(Water.PUDDLES).is_empty())
+	app.settings.step("spills", 1)
+	app._apply_settings()
+	await _frames(72 * 8)
+	check("which dries with automatic drying", get_tree().get_nodes_in_group(Water.PUDDLES).is_empty())
+	app.settings.reset("spills")
+	app._apply_settings()
 	tumbler.tidy()
 
 	# The phone: lifting the handset picks up, putting it back hangs up.

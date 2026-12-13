@@ -62,6 +62,9 @@ const OPTIONS := [
 	{"key": "lights", "group": "House", "label": "House lights", "help": "Switch lamps and ceiling lights together.",
 	 "values": ["on", "off"],
 	 "names": ["All on", "All off"], "default": 0},
+	{"key": "spills", "group": "House", "label": "Spills", "help": "Wipe up with paper towels or a rag.",
+	 "values": ["stay", "dry"],
+	 "names": ["Stay put", "Dry over time"], "default": 0},
 	# Compact VR view-space performance HUD (Quest 3 video-capture safe) + rolling telemetry/spike log.
 	{"key": "perf_hud", "group": "Picture & sound", "label": "Dev stats", "help": "Show frame rate and timing in your view.",
 	 "values": ["off", "compact", "detailed"],

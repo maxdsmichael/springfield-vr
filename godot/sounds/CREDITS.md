@@ -127,6 +127,8 @@ The following [CC0 recordings](https://creativecommons.org/publicdomain/zero/1.0
 
 These edits use Freesound's high-quality previews. Each cue is trimmed, mixed to mono and levelled. The microwave completion cue also filters out the low motor rumble underneath its bell. Continuous sounds overlap at the loop seam. The [edit list](../../tools/sounds/recordings/house_foley.py) gives the source times and levels. The game ships the finished cues.
 
+The two pouring loops and six surface impacts below use the listed excerpts at 24 kHz mono. Each joins the last 70 ms to the start with an equal-power crossfade.
+
 | Files | Recording and creator | License |
 |---|---|---|
 | `sax_note.ogg` | [Alto Sax C4](https://freesound.org/people/totalaj/sounds/584382/) by totalaj: an alto saxophone's C4 at concert pitch, kept at its recorded pitch. Lisa's saxophone plays its blues line from it | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -141,6 +143,14 @@ These edits use Freesound's high-quality previews. Each cue is trimmed, mixed to
 | `drill_whir.wav` | [Electric drill](https://freesound.org/people/Throndronis/sounds/799512/) by Throndronis | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `fire_crackle.wav` | [Fireplace wood crackling](https://freesound.org/people/Sadiquecat/sounds/707262/) by Sadiquecat | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `water_run.ogg` | [Running Water Into Metal Sink Basin](https://freesound.org/people/JakIsDead/sounds/171377/) by JakIsDead | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `pour_neck.wav` | [Gallon Bottle Pouring into Sink](https://freesound.org/people/megashroom/sounds/391489/) by megashroom, 5.30–9.24 s | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `pour_wide.wav` | [Water Pouring Out of Bucket](https://freesound.org/people/Breviceps/sounds/508178/) by Breviceps, 7.89–9.80 s | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `water_cloth.wav` | [Water On cloth](https://freesound.org/people/BillyPalmer/sounds/431120/) by BillyPalmer, 0.11–0.94 s | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `water_glass.wav` | [Pouring water fast into a glass](https://freesound.org/people/PlayPauseAndRewind/sounds/120527/) by PlayPauseAndRewind, 0.28–1.51 s | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `water_pan.wav` | [Water Pour Small Pan](https://freesound.org/people/Rudmer_Rotteveel/sounds/699581/) by Rudmer_Rotteveel, 0.14–2.24 s | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `water_soil.wav` | [Watering Plant](https://freesound.org/people/om.satalkar/sounds/739415/) by om.satalkar, 4.15–8.35 s | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `water_stone.wav` | [Water - Pouring on the ground, in a jar](https://freesound.org/people/Vrymaa/sounds/770039/) by Vrymaa, 2.17–6.16 s | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `water_wood.wav` | [Water on Wood_1-2](https://freesound.org/people/lucaslara/sounds/154457/) by lucaslara, 0.65–6.40 s | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `knock_metal_1.ogg`, `knock_metal_2.ogg`, `knock_metal_3.ogg` | [Knuckles Hitting a Metal Box](https://freesound.org/people/bassimat/sounds/863059/) by bassimat | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `knock_cloth_1.ogg`, `knock_cloth_2.ogg`, `knock_cloth_3.ogg` | [Falling on ground 1.wav](https://freesound.org/people/studiobonk/sounds/648514/) by studiobonk | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `door_unlatch.wav`, `door_unlatch_take2.wav`, `door_latch.wav`, `door_slam.wav` | [Wooden door opening and closing](https://freesound.org/people/sethlind/sounds/265006/) by sethlind. Two short handle turns, the door settling in its frame and a firm slam. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |

@@ -44,6 +44,16 @@ func run(test: Node) -> void:
 	await _time_of_day()
 	await _doors()
 	await _lights()
+	await _click_row("spills")
+	t.app._show_menu(false)
+	t.check("automatic drying applies and saves", Water.auto_dry and Settings.new().value("spills") == "dry")
+	t.app._show_menu(true)
+	await t._frames(3)
+	await _click_row("spills")
+	t.app._show_menu(false)
+	t.check("spills stay until wiped by default", not Water.auto_dry and Settings.new().value("spills") == "stay")
+	t.app._show_menu(true)
+	await t._frames(3)
 	await _house_actions()
 
 
