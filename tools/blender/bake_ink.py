@@ -53,15 +53,45 @@ def y_up(v) -> tuple:
     return (v.x, v.z, -v.y)
 
 
-def bake(objects: list, name: str, in_world: bool, out: str) -> bpy.types.Object:
+def footprint(a, b) -> tuple:
+    return tuple(sorted((round(p.x, 4), round(p.y, 4)) for p in (a, b)))
+
+
+def paving_edges(o, me, ground_z: float, edges: dict) -> bool:
+    """A thin paving slab sits on the grass. Its hull, sides and base would give each eye a
+    different stack of lines. Keep only the top rim, once where two slabs meet."""
+    if o.get('kind') not in ('wall', 'prop') or o.get('surface') != 'concrete' or o.get('tag') != 'fixed':
+        return False
+    heights = [v.co.z for v in me.vertices]
+    top = max(heights)
+    if abs(min(heights) - ground_z) > 0.001 or not 0.001 < top - ground_z <= 0.04:
+        return False
+    for edge in me.edges:
+        a, b = (me.vertices[i].co for i in edge.vertices)
+        if min(a.z, b.z) < top - 0.0001:
+            continue
+        key = footprint(a, b)
+        if key not in edges or edges[key][0][1] < top:
+            edges[key] = y_up(a), y_up(b)
+    return True
+
+
+def bake(objects: list, name: str, in_world: bool, out: str, ground=None) -> bpy.types.Object:
     """Lines and an ink hull for a group of objects. What moves (in_world False) is baked in the space of
     the first of them, the one its outline will hang on."""
     bm = bmesh.new()
     silhouette = bm.faces.layers.int.new('silhouette')
     space = objects[0].matrix_world.inverted() if not in_world and objects else None
+    paving = {}
     for o in objects:
+        # The cutouts in the outdoor ground sheet are room boundaries, never physical steps.
+        if o == ground:
+            continue
         me = o.data.copy()
         me.transform(o.matrix_world if in_world else space @ o.matrix_world)
+        if ground is not None and paving_edges(o, me, ground.matrix_world.translation.z, paving):
+            bpy.data.meshes.remove(me)
+            continue
         if o.get('silhouette'):
             # This flag follows faces through the weld so organic lobes only get the hull.
             layer = me.attributes.new('silhouette', 'INT', 'FACE')
@@ -71,19 +101,28 @@ def bake(objects: list, name: str, in_world: bool, out: str) -> bpy.types.Object
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.001)
 
     pos, other, idx = [], [], []
+
+    def line(a, b):
+        n = len(pos) // 3
+        # Four corners. "side" is relative to the direction toward the other end, so the far end's
+        # signs flip to land on the same side of the line.
+        for p, q, side in ((a, b, 1), (a, b, -1), (b, a, -1), (b, a, 1)):
+            pos.extend(p)
+            other.extend((*q, side))
+        idx.extend((n, n + 1, n + 2, n + 1, n + 3, n + 2))
+
+    for a, b in paving.values():
+        line(a, b)
     for e in bm.edges:
         if e.link_faces and all(f[silhouette] for f in e.link_faces):
             continue
         if len(e.link_faces) == 2 and e.calc_face_angle(0) < CREASE:
             continue
-        a, b = y_up(e.verts[0].co), y_up(e.verts[1].co)
-        n = len(pos) // 3
-        # Four corners. "side" is relative to the direction toward the other end, so the far end's
-        # signs flip to land on the same side of the line.
-        for p, q, side in ((a, b, 1), (a, b, -1), (b, a, -1), (b, a, 1)):
-            pos += p
-            other += (*q, side)
-        idx += (n, n + 1, n + 2, n + 1, n + 3, n + 2)
+        a, b = e.verts[0].co, e.verts[1].co
+        # The foot of a ramp can run under the lip of the adjoining slab.
+        if paving and max(a.z, b.z) <= ground.matrix_world.translation.z + 0.001 and footprint(a, b) in paving:
+            continue
+        line(y_up(a), y_up(b))
     prefix = 'lines_' + (name + '_' if name else '')
     for suffix, fmt, data in (('pos.bin', 'f', pos), ('other.bin', 'f', other), ('idx.bin', 'i', idx)):
         with open(os.path.join(out, prefix + suffix), 'wb') as f:
@@ -116,7 +155,8 @@ def main() -> None:
     # The sky has no outline: an outdoor room's dome, and the flat sky out of a window, whose edges are
     # behind the wall. A window's sky panel the app hides (a yard is out there: house.gd) leaves no ink behind.
     meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH' and not o.get('dome') and o.get('kind') != 'sky']
-    inks = [bake([o for o in meshes if not own_outline(o)], '', True, out)]
+    ground = next((o for o in meshes if o.get('kind') == 'floor' and o.name == 'ground'), None)
+    inks = [bake([o for o in meshes if not own_outline(o)], '', True, out, ground)]
     inks += [bake([o], o.name, False, out) for o in meshes if own_outline(o)]
     ink_set = set(inks)
     for o in list(bpy.data.objects):
