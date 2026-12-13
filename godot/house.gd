@@ -348,7 +348,7 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 	for path: String in ["res://shaders/fireball.gdshader", "res://shaders/glow.gdshader", "res://shaders/tv_screen.gdshader",
 			"res://shaders/car_dirt.gdshader", "res://shaders/car_glass_dirt.gdshader", "res://shaders/cloth.gdshader",
 			"res://shaders/concrete_slab.gdshader", "res://shaders/fireplace_brick.gdshader", "res://shaders/hand_skin.gdshader",
-			"res://shaders/hearth_embers.gdshader", "res://shaders/rain_glass.gdshader",
+			"res://shaders/hearth_embers.gdshader", "res://shaders/paper_towel.gdshader", "res://shaders/rain_glass.gdshader",
 			"res://shaders/rain_paving.gdshader", "res://shaders/snow_ground.gdshader"]:
 		if ResourceLoader.exists(path):
 			var sh: Shader = load(path)

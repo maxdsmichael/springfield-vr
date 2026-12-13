@@ -393,23 +393,40 @@ func run(t: Node) -> void:
 		var tip_pt: Vector3 = paper_b.end.part.global_position
 		await t._go(t.left, tip_pt, 8)
 		await t._grip(t.left, true)
-		await t._go(t.left, tip_pt + Vector3(0.0, -0.32, 0.22), 3)
+		await t._go(t.left, tip_pt + Vector3(0.0, -0.075, 0.36), 8)
 		await t._frames(4)
 		t.check("a sharp tug tears a wide loose paper towel sheet into your hand", not paper_b.pieces.is_empty())
 		if not paper_b.pieces.is_empty():
-			var puddle := Water.place_puddle(t.get_tree().current_scene, Vector3(6.4, 0.003, -2.2), 0.05, Water.COLOUR)
+			var towel := paper_b.pieces.back() as PaperTowel
+			t.check("the kitchen towel has a folded sheet with real depth",
+					towel != null and towel.holder == t.left and PaperTowel.folded_mesh().get_aabb().size.y > 0.035)
+			var puddle := Water.place_puddle(t.get_tree().current_scene, Vector3(6.4, 0.003, -2.2), 0.35, Water.AMBER)
 			# The same floor sheet still holds the broken bottle from the earlier check.
 			var wiped_before := WaterDrain.total_wiped_litres
 			var start_w: float = puddle.water
-			# Out from the counter, then down to the puddle: swept straight down through the counter, it stays on it.
-			await t._go(t.left, Vector3(tip_pt.x, tip_pt.y - 0.2, -3.3), 10)
-			await t._go(t.left, Vector3(6.4, 0.5, -2.2), 10)
-			await t._go(t.left, Vector3(6.4, 0.04, -2.2), 6)
-			await t._frames(24)
+			# Lift clear of the dish rack and reach around the north chair.
+			var beside_chair := Vector3(6.71, 0.19, -2.75)
+			await t._go(t.left, Vector3(6.7, 1.11, -3.24), 24)
+			await t._go(t.left, beside_chair, 18)
+			await t._frames(120)
+			t.check("the towel leaves the floor alone until it touches the spill",
+					absf(WaterDrain.total_wiped_litres - wiped_before) < 0.001)
+			await t._go(t.left, Vector3(6.4, 0.04, -2.2), 12)
+			await t._frames(18)
 			var left_w: float = puddle.water if is_instance_valid(puddle) else 0.0
 			var wiped := WaterDrain.total_wiped_litres - wiped_before
-			t.check("a torn paper towel absorbs most of a fresh 50 ml spill (%.3f L wiped)" % wiped,
-					wiped > 0.0275 and start_w - left_w > 0.0275)
+			t.check("one touch picks up a whole 350 ml spill and leaves the separate spill (%.3f L wiped)" % wiped,
+					absf(wiped - 0.35) < 0.001 and absf(start_w - left_w - wiped) < 0.001)
+			await t._go(t.left, beside_chair, 12)
+			await t._go(t.left, Vector3(6.71, 1.0, -2.75), 18)
+			var table := Vector3(6.14, 0.75, -1.9)
+			var pool := Water.place_puddle(t.get_tree().current_scene, table, 0.2, Water.COLOUR)
+			await t._go(t.left, table + Vector3.UP * 0.23, 18)
+			await t._go(t.left, table + Vector3.UP * 0.06, 6)
+			await t._frames(15)
+			t.check("the same towel picks up another 200 ml from the kitchen table",
+					not is_instance_valid(pool) and towel != null and absf(towel.soaked - 0.55) < 0.001
+					and absf(WaterDrain.total_wiped_litres - wiped_before - 0.55) < 0.001)
 		await t._grip(t.left, false)
 
 	# 6b. The shell of the 2026-12-08 review: real cupboards, a real dishwasher, oven and microwave, a spout a hand can swing.

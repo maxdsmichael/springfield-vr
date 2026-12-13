@@ -48,6 +48,8 @@ func setup(prop: Node3D, main: Node) -> void:
 	var box := part.global_transform * part.mesh.get_aabb()
 	_centre = box.get_center()
 	wide = clampf(box.size.dot(_axis.abs()), 0.09, 0.28)
+	if wide > 0.2:
+		PaperTowel.folded_mesh()
 	var across := box.size - box.size * _axis.abs()   # its size square to the axle
 	_radius = maxf(across.x, maxf(across.y, across.z)) / 2.0
 	# Into the room: level and square to the axle, on the side where the room's floor mostly lies.
@@ -182,8 +184,21 @@ func _tear(hand: XRController3D, tip: Vector3) -> void:
 	set_physics_process(false)
 
 
-# A loose piece of paper, the shape of the strip between two points.
+# A wide kitchen sheet bunches up under the hand as it comes free.
 func _piece(top: Vector3, tip: Vector3) -> Carried:
+	var carried: Carried
+	if wide > 0.2:
+		var pose := Transform3D(Basis(_axis, Vector3.UP, _axis.cross(Vector3.UP)), tip - Vector3.UP * 0.025)
+		carried = PaperTowel.make_folded(self, pose)
+	else:
+		carried = _strip_piece(top, tip)
+	pieces.append(carried)
+	if pieces.size() > KEEP:
+		_throw_away(pieces.pop_front())
+	return carried
+
+
+func _strip_piece(top: Vector3, tip: Vector3) -> Carried:
 	var long := maxf(top.distance_to(tip), 0.03)
 	var size := Vector3(wide, long, THIN * 2.0)
 	var body := RigidBody3D.new()
@@ -208,9 +223,6 @@ func _piece(top: Vector3, tip: Vector3) -> Carried:
 	carried.box = box
 	carried.kind = Matter.of({"material": "paper"})
 	body.add_child(carried)
-	pieces.append(carried)
-	if pieces.size() > KEEP:
-		_throw_away(pieces.pop_front())
 	return carried
 
 

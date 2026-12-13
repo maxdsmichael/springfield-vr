@@ -1877,6 +1877,8 @@ class Puddle extends MeshInstance3D:
 	var _slope_xz := Vector2.ZERO
 	var _sent := [1.0, Vector4(2.0, 2.0, 2.0, 2.0), Vector4(2.0, 2.0, 2.0, 2.0)]
 	var _radius := 0.0
+	# Keep a brief contact that woke the puddle even if the hand has moved by the next step.
+	var _towel: PaperTowel
 	var _elapsed := 0.0
 	var _edges := PackedInt32Array([0, 0, 0, 0])
 	var _weights := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
@@ -2023,10 +2025,13 @@ class Puddle extends MeshInstance3D:
 			return
 		var elapsed := _elapsed
 		_elapsed = 0.0
-		var wiping := _wiped_nearby()
+		var wiping := is_instance_valid(_towel) or _wiped_nearby()
 		if wiping or Water.auto_dry:
 			var rate := 0.85 + water * 3.6 if wiping else 0.018 + water * 0.06
 			var lost := minf(water, rate * elapsed)
+			if is_instance_valid(_towel):
+				lost = water
+				_towel.absorb(lost, colour)
 			water -= lost
 			if wiping:
 				WaterDrain.record_wiped(lost)
@@ -2124,6 +2129,7 @@ class Puddle extends MeshInstance3D:
 				sm.set_shader_parameter("cliff_b", cb)
 
 	func _wiped_nearby() -> bool:
+		var wiping := false
 		for item in Water._wipers:
 			var pt := Water.wipe_point(item)
 			var delta := pt - global_position
@@ -2132,8 +2138,11 @@ class Puddle extends MeshInstance3D:
 			var reach := _radius + 0.11
 			if Vector2(delta.x, delta.z).length_squared() < reach * reach and \
 					(not surface_bounds.has_area() or surface_bounds.grow(0.04).has_point(Vector2(pt.x, pt.z))):
-				return true
-		return false
+				wiping = true
+				if item is PaperTowel:
+					_towel = item
+					break
+		return wiping
 
 
 # Granular 5 cm height-aware cellular spreading water sheet across any broad horizontal/sloped surface:
@@ -2199,7 +2208,7 @@ class WaterSheet extends Puddle:
 	var _touched := PackedInt32Array()       # the cells this step copied: the wet ones and those water ran into
 	var _late := PackedInt32Array()          # cells water was poured on while a step was under way (a cell may be twice)
 	var _kept := PackedInt32Array()          # the cells still wet after this step
-	var _phase := 0                          # 0: waiting for the next step, 1: flowing, 2: drying and keeping
+	var _phase := 0                          # -1: wicking, 0: waiting, 1: flowing, 2: drying and keeping
 	var _cursor := 0
 	var _budget := 0                         # cells a tick, so a step is done before the next one is due
 	var _step_dt := 0.0
@@ -2230,6 +2239,7 @@ class WaterSheet extends Puddle:
 	# What a step gathers once at its start.
 	var _wipers := PackedVector3Array()
 	var _wipe_box := Rect2()
+	var _wick_from := -1
 	var _check_fire := false                 # a flame burns near this sheet's height
 	var _fire_all := false                   # a fire soaked in lighter fluid with nothing to say where it is
 	var _fire_pts := PackedVector3Array()    # douse targets: x, z, and in y how far across they reach
@@ -2631,6 +2641,12 @@ class WaterSheet extends Puddle:
 		for item in Water._wipers:
 			var wp := Water.wipe_point(item)
 			if wp.is_finite() and absf(wp.y - sheet_y) < 0.065:
+				if item is PaperTowel:
+					if not is_instance_valid(_towel):
+						_wick_from = _wet_cell_under(wp)
+						if _wick_from >= 0:
+							_towel = item
+					continue
 				if _wipers.is_empty():
 					_wipe_box = Rect2(wp.x, wp.z, 0.0, 0.0)
 				else:
@@ -2690,6 +2706,8 @@ class WaterSheet extends Puddle:
 		return _fire_box.intersects(Rect2(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z).grow(CELL_M))
 
 	func _wipers_near_water() -> bool:
+		if is_instance_valid(_towel):
+			return true
 		if _wipers.is_empty():
 			return false
 		var lo := _cell_to_world(_min_cx, _min_cz)
@@ -2699,14 +2717,66 @@ class WaterSheet extends Puddle:
 		# A dry spot between two spills can be inside the combined box.
 		# Only wake the solver for actual contact with a wet cell.
 		for point in _wipers:
-			var c := _world_to_cell(point)
-			for z in range(maxi(0, c.y - 4), mini(GRID_N, c.y + 5)):
-				for x in range(maxi(0, c.x - 4), mini(GRID_N, c.x + 5)):
-					if _depth[z * GRID_N + x] > 0.0:
-						var wp := _cell_to_world(x, z)
-						if Vector2(wp.x - point.x, wp.z - point.z).length_squared() < 0.17 * 0.17:
-							return true
+			if _wet_cell_under(point) >= 0:
+				return true
 		return false
+
+	func _wet_cell_under(point: Vector3) -> int:
+		var c := _world_to_cell(point)
+		var nearest := -1
+		var best := 0.17 * 0.17
+		for z in range(maxi(_min_cz, c.y - 4), mini(_max_cz + 1, c.y + 5)):
+			for x in range(maxi(_min_cx, c.x - 4), mini(_max_cx + 1, c.x + 5)):
+				var idx := z * GRID_N + x
+				if _depth[idx] > 0.0:
+					var wp := _cell_to_world(x, z)
+					var d := Vector2(wp.x - point.x, wp.z - point.z).length_squared()
+					if d < best:
+						best = d
+						nearest = idx
+		return nearest
+
+	# Wick out a connected patch before it flows. A dry gap stops the towel.
+	# Reuse the flow queue and take the work out of the usual cell budget.
+	# A negative stamp means queued for the towel, not yet copied for flow.
+	func _wick(budget: int) -> int:
+		const LIMIT := 1152
+		var units := 0.0
+		while _cursor < _touched.size() and budget > 0:
+			var idx := _touched[_cursor]
+			_cursor += 1
+			budget -= 4
+			@warning_ignore("integer_division")
+			var z := idx / GRID_N
+			var x := idx - z * GRID_N
+			units += _depth[idx]
+			_depth[idx] = 0.0
+			_write_texel(x, z, 0.0, 0.0, 0.0, 0.0)
+			for k in 8:
+				if _touched.size() >= LIMIT:
+					break
+				var nx: int = x + DX[k]
+				var nz: int = z + DZ[k]
+				if nx < 0 or nx >= GRID_N or nz < 0 or nz >= GRID_N:
+					continue
+				var next := nz * GRID_N + nx
+				if _depth[next] > 0.0 and _touch[next] != -_stamp:
+					_touch[next] = -_stamp
+					_touched.append(next)
+		var litres := units * CELL_FULL_L
+		if litres > 0.0:
+			WaterDrain.record_wiped(litres)
+			water -= litres
+			_wiped_l += litres
+		if _cursor == _touched.size():
+			if is_instance_valid(_towel) and _wiped_l > 0.0:
+				_towel.absorb(_wiped_l, Color(_col_r[_wick_from], _col_g[_wick_from], _col_b[_wick_from]))
+			_towel = null
+			_wick_from = -1
+			_touched.clear()
+			_cursor = 0
+			_phase = 1
+		return budget
 
 	# Whether anyone could see it: it is in a room that is drawn, or an eye is near it. Without RoomView
 	# (a test scene) it always counts as seen.
@@ -2731,7 +2801,7 @@ class WaterSheet extends Puddle:
 
 	func _process(dt: float) -> void:
 		_since_upload += dt
-		if not _dirty_tex or _phase == 2 or _since_upload < STEP_INTERVAL or _texture == null or _image == null:
+		if not _dirty_tex or _phase == 2 or _phase == -1 or _since_upload < STEP_INTERVAL or _texture == null or _image == null:
 			return   # at most one upload a step, and never one with half a step's cells written
 		if not _seen:
 			_seen_check += dt
@@ -2768,6 +2838,8 @@ class WaterSheet extends Puddle:
 		_work(1 << 30)
 
 	func _work(budget: int) -> void:
+		if _phase == -1:
+			budget = _wick(budget)
 		if _phase == 1:
 			budget = _flow(budget)
 		if _phase == 2:
@@ -2812,6 +2884,10 @@ class WaterSheet extends Puddle:
 		_deepest = 0.0
 		_cursor = 0
 		_phase = 1
+		if _wick_from >= 0 and is_instance_valid(_towel):
+			_touched.append(_wick_from)
+			_touch[_wick_from] = -_stamp
+			_phase = -1
 		# Flowing a cell costs about four times keeping one; spread both over the ticks until the next step.
 		var ticks := maxi(ceili(interval * float(Engine.physics_ticks_per_second)), 1)
 		_budget = ceili(float(_wet.size()) * 6.0 / float(ticks)) + 24
