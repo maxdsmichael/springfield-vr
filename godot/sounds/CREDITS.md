@@ -10,7 +10,16 @@ Most of the house's clicks, knocks, thuds and creaks are cut from three free sou
 
 All three are [CC0](https://creativecommons.org/publicdomain/zero/1.0/): anyone may use them for anything, and credit isn't required. We credit Kenney anyway. The packs' own licence notes are in [kenney-license.txt](kenney-license.txt). Only the sounds below are in the repo, already edited, not the packs.
 
-## How they were edited
+## Snow blower and leaf fires
+
+The [seasonal edit list](../../tools/sounds/recordings/seasonal.py) trims the high-quality Freesound previews, filters rumble, mixes to mono and levels the cuts. The starter fades under the engine. The engine and leaf loops overlap at their joins.
+
+| Cue | Recording | Licence |
+|---|---|---|
+| `snow_start.ogg`, `snow_engine.ogg` | [Snowblower_start_run2.wav](https://freesound.org/people/DCElliott/sounds/381453/) by DCElliott | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| `leaf_burn.ogg` | [The sound of wind blowing and burning leaves in a Vermont forest](https://freesound.org/people/River_flowers/sounds/720878/) by River_flowers | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+
+## How the Kenney packs were edited
 
 [tools/kenney_sounds.py](../../tools/kenney_sounds.py) makes every file below from the packs, so its list of recipes is the exact record. To change one, edit its recipe and run `python tools/kenney_sounds.py <folder with the unzipped packs>`. For each one it:
 

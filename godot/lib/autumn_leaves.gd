@@ -9,6 +9,8 @@ const CELL := 0.24
 const AIR_LIMIT := 40
 const STEP := 0.16
 const SEED := 1028
+const CAN_CAPACITY := 96
+const RIM := .56
 
 
 class LeafTree:
@@ -30,6 +32,7 @@ class Leaf:
 	var point: Vector3
 	var yaw: float
 	var size: float
+	var weight: float
 	var velocity: Vector3
 	var phase: float
 	var layer := 0
@@ -39,11 +42,20 @@ class Leaf:
 	var initial_phase: float
 	var initial_layer: int
 	var initial_pose: Transform3D
+	var fuel := 0.0
+	var spent := false
+	var stored := false
+	var tint: Color
 
 
 var ground := Ground.new()
+var fires := preload("res://lib/leaf_fire.gd").new()
 var art := Art.new()
 var amount := 0
+var can: RigidBody3D
+var contents: Array[Leaf] = []
+var _fill: MultiMesh
+var _can_draw: MultiMeshInstance3D
 var flying: Array[Leaf] = []
 var _trees: Array[LeafTree] = []
 var _leaves: Array[Leaf] = []
@@ -87,6 +99,23 @@ func setup(app: Node, weather: Node, cover: Cover) -> void:
 		return
 	ground.bake(_house.layout, cover)
 	art.setup(_house)
+	var garage := _house.get_node_or_null("garage")
+	var bin := garage.find_child("trash can", true, false) if garage else null
+	if bin and bin.has_meta("carried"):
+		can = bin.get_meta("carried").body
+		# The contents travel as one batch, even when the can leaves the yard.
+		_can_draw = MultiMeshInstance3D.new()
+		_fill = MultiMesh.new()
+		_fill.transform_format = MultiMesh.TRANSFORM_3D
+		_fill.use_custom_data = true
+		_fill.mesh = art.mesh
+		_fill.instance_count = CAN_CAPACITY
+		_fill.visible_instance_count = 0
+		_can_draw.multimesh = _fill
+		_can_draw.material_override = art.paint
+		_can_draw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		can.add_child(_can_draw)
+		_can_draw.hide()
 	for room: String in yards:
 		for source: Dictionary in yards[room].trees:
 			var tree := LeafTree.new()
@@ -94,7 +123,8 @@ func setup(app: Node, weather: Node, cover: Cover) -> void:
 			tree.room_key = "room " + room
 			tree.crown = Cover.bounds(source.crown)
 			tree.palette = _trees.size() % Art.PALETTE.size()
-			tree.capacity = roundi(190.0 + 8.0 * tree.crown.size.x * tree.crown.size.z)
+			# More litter per draw. Keep the same cap on the costly airborne set.
+			tree.capacity = roundi(245.0 + 10.0 * tree.crown.size.x * tree.crown.size.z)
 			tree.batch = art.batch(self, tree.capacity)
 			art.crown(room, source.name, tree.palette)
 			_trees.append(tree)
@@ -117,6 +147,8 @@ func setup(app: Node, weather: Node, cover: Cover) -> void:
 	_timer.wait_time = STEP
 	_timer.timeout.connect(_pulse)
 	_house.daylight_changed.connect(art.sunlight)
+	add_child(fires)
+	fires.setup(self, _house)
 	_scatter_all()
 
 
@@ -127,12 +159,15 @@ func change(autumn: bool, raining: bool) -> void:
 	if autumn == visible:
 		return
 	visible = autumn
+	if can:
+		_can_draw.visible = autumn
 	art.season(autumn)
 	_feet = Vector3.INF
 	if autumn:
 		_timer.start()
 		_pulse()
 	else:
+		fires.stop()
 		_timer.stop()
 		for voice in _voices:
 			voice.stop()
@@ -142,6 +177,7 @@ func change(autumn: bool, raining: bool) -> void:
 # Tidy restores the original scatter. Changing weather or visiting a
 # different season keeps the work the player has already done.
 func tidy() -> void:
+	fires.tidy()
 	if _moved.is_empty():
 		return
 	# Empty every disturbed patch first. That returns enough free cells
@@ -155,6 +191,9 @@ func tidy() -> void:
 			pile.append_array(_initial_bins[key])
 			_bins[key] = pile
 	_changed_bins.clear()
+	contents.clear()
+	if can:
+		_fill.visible_instance_count = 0
 	flying.clear()
 	_picked.clear()
 	amount = 0
@@ -163,12 +202,17 @@ func tidy() -> void:
 		tree.batch.visible_instance_count = tree.initial_count
 		amount += tree.initial_count
 	for leaf: Leaf in _moved:
+		if leaf.fuel > 0.0:
+			leaf.batch.set_instance_custom_data(leaf.slot, leaf.tint)
 		if leaf.slot < leaf.batch.visible_instance_count:
 			leaf.batch.set_instance_transform(leaf.slot, leaf.initial_pose)
 		leaf.point = leaf.home
 		leaf.yaw = leaf.initial_yaw
 		leaf.phase = leaf.initial_phase
 		leaf.layer = leaf.initial_layer
+		leaf.stored = false
+		leaf.spent = false
+		leaf.fuel = 0.0
 	_moved.clear()
 	_feet = Vector3.INF
 	_until_drop = .25
@@ -196,10 +240,12 @@ func _scatter_all() -> void:
 			leaf.phase = _rng.randf() * TAU
 			leaf.yaw = _rng.randf() * TAU
 			leaf.size = _rng.randf_range(.105, .183)
+			leaf.weight = remap(leaf.size, .105, .183, .84, 1.24)
 			var tint: Color = Art.PALETTE[tree.palette][_rng.randi_range(0, 2)]
 			tint = tint.lerp(Color("#FFCC45"), _rng.randf_range(0.0, .32))
 			tint.a = _rng.randf_range(.7, 1.0) if i % 3 == 0 else _rng.randf_range(0.0, .14)
 			tree.batch.set_instance_custom_data(i, tint)
+			leaf.tint = tint
 		# Leave part of each tree's supply in the branches.
 		for i in int(tree.capacity * .76):
 			var place := _scatter(tree, i)
@@ -297,6 +343,142 @@ func _recycle(key: Vector2i) -> void:
 	_bins.erase(key)
 
 
+func can_surface() -> Vector3:
+	return can.to_global(Vector3.UP * (.055 + contents.size() * .0051))
+
+
+# A leaf must cross the open end. It can't be blown through the steel wall.
+func _enter_can(a: Vector3, b: Vector3) -> bool:
+	if not can or contents.size() >= CAN_CAPACITY or b.distance_squared_to(can.global_position) > .64:
+		return false
+	var start := can.to_local(a)
+	var end := can.to_local(b)
+	if start.y < RIM or end.y >= RIM:
+		return false
+	var at := start.lerp(end, (RIM - start.y) / (end.y - start.y))
+	return Vector2(at.x, at.z).length_squared() <= .19 * .19
+
+
+# A glancing stroke can skirt the curved side. Never trap a leaf
+# the player has already covered by putting the can down on top.
+func _brush_can(a: Vector3, b: Vector3) -> Vector3:
+	var end := can.to_local(b)
+	if end.y < -.01 or end.y >= RIM or end.x * end.x + end.z * end.z > .20 * .20:
+		return b
+	var start := can.to_local(a)
+	if start.y < -.01:
+		return b - can.global_basis.y * (end.y + .01)
+	var normal := Vector3(start.x, 0, start.z)
+	if normal.length_squared() < .20 * .20:
+		return b
+	return can.to_global(start + (end - start).slide(normal.normalized()))
+
+
+func _store(leaf: Leaf) -> void:
+	var slot := contents.size()
+	contents.append(leaf)
+	leaf.stored = true
+	leaf.batch.set_instance_transform(leaf.slot, Transform3D().scaled(Vector3.ZERO))
+	var theta := slot * 2.39996
+	var r := sqrt(fmod(slot * .73, 1.0)) * .105
+	var p := Vector3(r * cos(theta), .05 + .0051 * slot, r * sin(theta))
+	var pose := Basis(Vector3.UP, leaf.yaw) * Basis(Vector3.RIGHT, .26 * sin(leaf.phase))
+	_fill.set_instance_transform(slot, Transform3D(pose.scaled(Vector3.ONE * leaf.size), p))
+	_fill.set_instance_custom_data(slot, leaf.tint.darkened(.36) if leaf.fuel > 0.0 else leaf.tint)
+	_fill.visible_instance_count = contents.size()
+
+
+func take_from_can() -> Leaf:
+	var leaf: Leaf = contents.pop_back()
+	leaf.stored = false
+	_fill.visible_instance_count = contents.size()
+	return leaf
+
+
+func _scoop() -> void:
+	var axis := can.global_basis.y
+	if axis.y > .34:
+		return
+	var lip := can.to_global(Vector3.UP * RIM)
+	if axis.y < -.38:
+		var exit := lip + axis * .13
+		var floor_y := ground.height(exit)
+		if contents.is_empty() or floor_y == Ground.OUT:
+			return
+		exit.y = maxf(exit.y, floor_y + .045)
+		var n := mini(8, mini(contents.size(), AIR_LIMIT - flying.size()))
+		for i in n:
+			var leaf := take_from_can()
+			_launch(leaf, exit, axis * .72 + Vector3.RIGHT.rotated(Vector3.UP, leaf.phase) * .55)
+		if n > 0:
+			_rustle(exit, n)
+		return
+	# Lay the can on its side and push the lip into a pile, or rake in
+	# from the open side. The bottom of the rim is just above the lawn.
+	if contents.size() == CAN_CAPACITY:
+		return
+	var moved := 0
+	_pick(lip, lip, .32)
+	for leaf in _picked:
+		var p := can.to_local(leaf.point + Vector3.UP * _depth(leaf.layer))
+		if p.y < .49 or p.y > RIM + .05 or p.x * p.x + p.z * p.z > .225 * .225:
+			continue
+		_lift(leaf)
+		_store(leaf)
+		moved += 1
+		if moved == 10 or contents.size() == CAN_CAPACITY:
+			break
+	if moved:
+		_rustle(lip, moved)
+
+
+# Fire and fluid ask about the visible surface, including the upper
+# layers of a raked pile. The mouth of the can is open to a lighter.
+func at_can(point: Vector3) -> bool:
+	if contents.is_empty():
+		return false
+	var local := can.to_local(point)
+	return local.y >= .025 and local.y < RIM + .085 and Vector2(local.x, local.z).length_squared() < .037
+
+
+func nearest(point: Vector3, radius: float) -> Leaf:
+	var best: Leaf
+	var closest := radius * radius
+	_pick(point, point, radius)
+	for leaf in _picked:
+		var delta := point - leaf.point
+		delta.y -= clampf(delta.y, 0, _depth(leaf.layer))
+		var d := delta.length_squared()
+		if d < closest:
+			best = leaf
+			closest = d
+	return best
+
+
+func soak(point: Vector3, litres: float) -> bool:
+	var in_can := at_can(point)
+	var leaf := contents.back() as Leaf if in_can else nearest(point, .116)
+	if leaf == null:
+		return false
+	_moved[leaf] = true
+	leaf.fuel += litres
+	if in_can:
+		_fill.set_instance_custom_data(contents.size() - 1, leaf.tint.darkened(.36))
+	else:
+		leaf.batch.set_instance_custom_data(leaf.slot, leaf.tint.darkened(.36))
+	return true
+
+
+func consume(leaf: Leaf) -> void:
+	if leaf.stored:
+		take_from_can()
+	else:
+		_lift(leaf)
+	leaf.spent = true
+	amount -= 1
+	leaf.batch.set_instance_transform(leaf.slot, Transform3D().scaled(Vector3.ZERO))
+
+
 func _lift(leaf: Leaf) -> void:
 	_moved[leaf] = true
 	var key := _key(leaf.point)
@@ -370,11 +552,18 @@ func sweep(from: Vector3, to: Vector3, radius: float) -> int:
 		var front := sqrt(maxf(0.0, radius * radius - side.length_squared()))
 		var reach := minf(length + .035, length - along + front + .003)
 		var goal := ground.slide(at, axis * reach)
+		var enters := _enter_can(at, goal)
+		if can and not enters and goal.distance_squared_to(can.global_position) < .64:
+			var side_step := _brush_can(at, goal) - at
+			goal = ground.slide(at, Vector3(side_step.x, 0, side_step.z))
 		if at.distance_squared_to(goal) < .000001:
 			continue
 		_lift(leaf)
 		leaf.yaw += sin(leaf.phase) * reach * 2.5
-		_settle(leaf, goal)
+		if enters:
+			_store(leaf)
+		else:
+			_settle(leaf, goal)
 		moved += 1
 	if moved > 0:
 		_rustle(to, moved)
@@ -394,14 +583,14 @@ func blow(origin: Vector3, direction: Vector3, reach: float, strength: float, de
 	# house wall cannot stir a patch on the far side.
 	var distance := 0.0
 	while distance < reach:
-		if ground.height(origin + axis * distance) == Ground.OUT:
+		if ground.height(origin + axis * distance, true) == Ground.OUT:
 			reach = distance
 			break
 		distance += .14
 	if reach == 0.0:
 		return 0
 	var speed := minf(strength, 1.0) * (1.0 - .50 * _damp)
-	var force := speed * minf(delta, .08) * 17.0
+	var force := speed * minf(delta, .08) * 18.0
 	var touched := 0
 	var centre := Vector3.ZERO
 	for leaf in flying:
@@ -410,22 +599,22 @@ func blow(origin: Vector3, direction: Vector3, reach: float, strength: float, de
 			var flow := axis
 			# Air striking the ground fans out and lifts the blade.
 			if leaf.point.y < leaf.floor_y + .26:
-				flow.y = maxf(.26, flow.y)
-			leaf.velocity += flow * air * force
+				flow.y = maxf(.37, flow.y)
+			leaf.velocity += flow * air * force / leaf.weight
 			leaf.velocity = leaf.velocity.limit_length(5.0)
 	if flying.size() == AIR_LIMIT:
 		return 0
 	_pick(origin, origin + axis * reach, .16 + .23 * reach)
 	for leaf in _picked:
 		var p := leaf.point
-		var weight := _pressure(p - origin, axis, reach)
-		if weight * speed < .08:
-			continue
 		var start := p + Vector3.UP * _depth(leaf.layer)
+		var pressure := _pressure(start - origin, axis, reach) / leaf.weight
+		if pressure * speed < .074:
+			continue
 		_lift(leaf)
-		var spread := Vector3(-axis.z, 0, axis.x) * (.45 * sin(leaf.phase))
-		var push := Vector3(axis.x, .72 + maxf(axis.y, 0.0), axis.z) + spread
-		_launch(leaf, start, push * (weight * speed * 2.8 + weight * force))
+		var spread := Vector3(-axis.z, 0, axis.x) * (.32 * sin(leaf.phase))
+		var push := Vector3(axis.x, .59 + maxf(axis.y, 0.0), axis.z) + spread
+		_launch(leaf, start, push * pressure * (speed * 3.25 + force))
 		touched += 1
 		centre += p
 		if flying.size() >= AIR_LIMIT:
@@ -494,18 +683,39 @@ func _process(dt: float) -> void:
 		# Side-to-side stall and recovery. Air drag limits the descent
 		# and flattens the blade as it settles. Wet leaves fall faster.
 		var sail := Vector3(cos(leaf.phase), 0, sin(leaf.phase * .65))
-		var target := _wind * .38 + sail * (.72 * hover)
-		target.y = -.86 - _damp * .5 + .27 * sin(2.0 * leaf.phase)
-		leaf.velocity = leaf.velocity.lerp(target, 1.0 - exp(-dt * 3.4))
+		var target := (_wind * .28 + sail * (.57 * hover)) / leaf.weight
+		target.y = -1.14 * leaf.weight - _damp * .63 + .21 * sin(2.0 * leaf.phase)
+		leaf.velocity = leaf.velocity.lerp(target, 1.0 - exp(-dt * 3.1))
 		var step := leaf.velocity * dt
 		var surface := ground.slide(Vector3(p.x, floor_y, p.z), Vector3(step.x, 0, step.z))
-		if absf(surface.x - p.x - step.x) + absf(surface.z - p.z - step.z) > .001:
-			leaf.velocity.x *= -.38
-			leaf.velocity.z *= -.38
-		p = Vector3(surface.x, p.y + step.y, surface.z)
+		var next := Vector3(surface.x, p.y + step.y, surface.z)
+		if can and next.distance_squared_to(can.global_position) < .64:
+			if _enter_can(p, next):
+				flying.remove_at(i)
+				_store(leaf)
+				_rustle(next, 1)
+				continue
+			var skim := _brush_can(p, next)
+			if skim != next:
+				surface = ground.slide(Vector3(p.x, floor_y, p.z), Vector3(skim.x - p.x, 0, skim.z - p.z))
+				next.y = skim.y
+		# Lose only the motion into the obstacle. A glancing blow keeps
+		# carrying the leaf along a hedge instead of reversing both axes.
+		var lost := Vector3(p.x + step.x - surface.x, 0, p.z + step.z - surface.z)
+		if lost.length_squared() > .000001 and dt > 0:
+			leaf.velocity -= lost * (1.12 / dt)
+		p = Vector3(surface.x, next.y, surface.z)
 		if p.y <= surface.y and leaf.velocity.y <= 0:
-			flying.remove_at(i)
-			_settle(leaf, surface)
+			# A fast blade skitters once or twice before it folds flat.
+			var slide := Vector3(leaf.velocity.x, 0, leaf.velocity.z)
+			if slide.length_squared() > .64 and _damp < .72:
+				leaf.point = surface
+				leaf.floor_y = surface.y
+				leaf.velocity = slide * .57 + Vector3.UP * .21
+				_draw_flight(leaf, .12)
+			else:
+				flying.remove_at(i)
+				_settle(leaf, surface)
 		else:
 			leaf.point = p
 			leaf.floor_y = surface.y
@@ -524,6 +734,9 @@ func _pulse() -> void:
 	if not _rain:
 		_weather.breeze(STEP)
 	_wind = Vector3(_weather.wind.x, 0, _weather.wind.y)
+	if can:
+		_scoop()
+	fires.probe()
 	var yard_seen := false
 	for tree in _trees:
 		if _house.view.drawn.has(tree.room_key):
@@ -573,7 +786,7 @@ func _gust() -> void:
 	# Pick a patch, never a whole yard. A raked pile holds together.
 	for i in 8:
 		var leaf := _leaves[_rng.randi_range(0, _leaves.size() - 1)]
-		if leaf.slot >= leaf.batch.visible_instance_count or leaf in flying:
+		if leaf.spent or leaf.stored or leaf.slot >= leaf.batch.visible_instance_count or leaf in flying:
 			continue
 		var cell := _key(leaf.point)
 		if not _bins.has(cell) or _bins[cell].size() > 3:
@@ -612,7 +825,7 @@ func _kick(at: Vector3, push: Vector3, radius: float, limit: int) -> void:
 			continue
 		var start := leaf.point + Vector3.UP * _depth(leaf.layer)
 		_lift(leaf)
-		var up := _rng.randf_range(.48, 1.15)
+		var up := _rng.randf_range(.44, 1.02) / leaf.weight
 		var kick := push.rotated(Vector3.UP, _rng.randf_range(-.8, .8)) + Vector3.UP * up
 		_launch(leaf, start, kick * (1.0 - _damp * .59))
 		moved += 1

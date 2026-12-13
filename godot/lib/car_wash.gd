@@ -571,7 +571,8 @@ func dry(body: CollisionObject3D, seconds: float) -> void:
 
 func weather(mode: String, exposure: float) -> void:
 	var rain := 1.0 if mode == "storm" else (.69 if mode == "rain" else 0.0)
-	var next := Vector2(rain, 1.0 if mode == "snow" else 0.0) * exposure
+	var frost := .45 if mode == "flurries" else 1.0 if mode in Settings.SNOW_LEVELS else 0.0
+	var next := Vector2(rain, frost) * exposure
 	if _weather.is_equal_approx(next):
 		return
 	_weather = next

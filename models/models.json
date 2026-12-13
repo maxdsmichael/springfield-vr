@@ -52,12 +52,12 @@
   },
   "snow_thrower": {
     "file": "snow_thrower.glb",
-    "title": "Walk-behind snow blower",
+    "title": "Mr. Plow walk-behind snow blower",
     "creator": "Springfield VR contributors",
     "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_garage.py",
     "licence": "CC0-1.0",
     "coloured": true,
-    "notes": "Lug wheels, opposing spiral flights, discharge chute and bail handle."
+    "notes": "Original red pickup engine cover with an amber beacon, rolled yellow plow wings, opposing spiral flights, discharge chute and bail handle."
   },
   "paint_tin": {
     "file": "paint_tin.glb",

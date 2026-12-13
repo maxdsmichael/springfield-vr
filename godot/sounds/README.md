@@ -35,6 +35,9 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `nylon_tap_8` | A drop on the canopy, cut outside the loop | Once | SignatureSoundsOrg, CC0 1.0 |
 | `rain_gutter` | Rain hitting a metal gutter | 37 s loop | DaniloSFX, CC0 1.0 |
 | `leaf_rustle_1` | Dry leaves swishing in a park | Once | [SpinOpel](https://freesound.org/people/SpinOpel/sounds/771130/), CC0 1.0 |
+| `leaf_burn` | Leaves crackling at the pile or inside the can | 13.93 s loop | [River_flowers](https://freesound.org/people/River_flowers/sounds/720878/), CC0 1.0 |
+| `snow_start` | Snow blower cord and engine catch | Once | [DCElliott](https://freesound.org/people/DCElliott/sounds/381453/), CC BY 3.0 |
+| `snow_engine` | Running snow blower, slowing under load | 10.4 s loop | [DCElliott](https://freesound.org/people/DCElliott/sounds/381453/), CC BY 3.0 |
 | `leaf_rustle_2` | Dry leaves crackling as they crush | Once | [Garuda1982](https://freesound.org/people/Garuda1982/sounds/528853/), CC0 1.0 |
 | `leaf_rustle_3` | Dry leaves swishing in a park | Once | [SpinOpel](https://freesound.org/people/SpinOpel/sounds/771130/), CC0 1.0 |
 | `leaf_rustle_4` | Dry leaves crackling as they crush | Once | [Garuda1982](https://freesound.org/people/Garuda1982/sounds/528853/), CC0 1.0 |

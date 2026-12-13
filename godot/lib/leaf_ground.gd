@@ -1,5 +1,5 @@
 # A leaf can cross a lawn, path or sloping drive without a physics body.
-# The two small maps use the roof grid so a test never has to search the yard.
+# The maps share the rain grid, but a roof high above a path is no barrier.
 extends RefCounted
 
 const Cover := preload("res://lib/rain_cover.gd")
@@ -10,10 +10,28 @@ var _paving := Image.create_empty(Cover.SIZE, Cover.SIZE, false, Image.FORMAT_RF
 var _cover: Cover
 var _ramps: Array[AABB] = []
 var _grades: Array[Vector3] = []
+var _near := {}  # coarse cell -> small list of exact footprints
+var _hit: Obstacle
+
+
+class Obstacle:
+	var box: AABB
+	var radius: float
+	var spine: AABB
+
+	func setup(b: AABB, rounded: bool) -> void:
+		box = b
+		# A line of shrubs has rounded ends. A single trunk becomes a circle.
+		radius = minf(b.size.x, b.size.z) * .5 if rounded else 0.0
+		var edge := Vector3(radius, 0, radius)
+		spine = AABB(b.position + edge, (b.size - edge * 2).max(Vector3.ZERO))
 
 
 func bake(layout: Dictionary, cover: Cover) -> void:
 	_cover = cover
+	_near.clear()
+	_ramps.clear()
+	_grades.clear()
 	_yard.fill(Color(OUT, 0, 0))
 	_paving.fill(Color(OUT, 0, 0))
 	var yards: Dictionary = layout.get("leaf_yards", {})
@@ -22,8 +40,17 @@ func bake(layout: Dictionary, cover: Cover) -> void:
 			var land := Cover.bounds(pair)
 			_yard.fill_rect(_area(land), Color(land.position.y, 0, 0))
 	for room: String in yards:
-		for pair: Array in yards[room].edges:
-			_yard.fill_rect(_area(Cover.bounds(pair).grow(0.04)), Color(OUT, 0, 0))
+		for kind in ["edges", "plants"]:
+			for pair: Array in yards[room].get(kind, []):
+				var obstacle := Obstacle.new()
+				obstacle.setup(Cover.bounds(pair), kind == "plants")
+				var b := obstacle.box
+				for z in range(floori(b.position.z), floori(b.end.z) + 1):
+					for x in range(floori(b.position.x), floori(b.end.x) + 1):
+						var key := Vector2i(x, z)
+						if not _near.has(key):
+							_near[key] = []
+						_near[key].append(obstacle)
 		for path: Dictionary in yards[room].paths:
 			var b := Cover.bounds(path.box)
 			if path.up == "":
@@ -54,12 +81,33 @@ func normal(p: Vector3) -> Vector3:
 	return (Vector3.UP - _grades[i]).normalized() if i >= 0 else Vector3.UP
 
 
-func height(p: Vector3) -> float:
+func _blocked(p: Vector3, air: bool) -> bool:
+	var nearby: Variant = _near.get(Vector2i(floori(p.x), floori(p.z)))
+	if nearby == null:
+		return false
+	for obstacle: Obstacle in nearby:
+		var box := obstacle.box
+		if p.x < box.position.x or p.z < box.position.z or p.x > box.end.x or p.z > box.end.z:
+			continue
+		if air and box.size.y > 0 and p.y > box.end.y:
+			continue
+		if obstacle.radius > 0.0:
+			var delta := p - p.clamp(obstacle.spine.position, obstacle.spine.end)
+			delta.y = 0
+			if delta.length_squared() >= obstacle.radius * obstacle.radius:
+				continue
+		_hit = obstacle
+		return true
+	return false
+
+
+func height(p: Vector3, air := false) -> float:
+	_hit = null
 	var uv := (Vector2(p.x, p.z) - Cover.ORIGIN) / Cover.CELL
 	if uv.x < 0 or uv.y < 0 or uv.x >= Cover.SIZE or uv.y >= Cover.SIZE:
 		return OUT
 	var y := _yard.get_pixel(int(uv.x), int(uv.y)).r
-	if y == OUT or _cover.under_roof(Vector3(p.x, y + 0.08, p.z)):
+	if y == OUT or _blocked(p, air):
 		return OUT
 	var i := _ramp(p)
 	if i >= 0:
@@ -68,15 +116,30 @@ func height(p: Vector3) -> float:
 	return maxf(y, _paving.get_pixel(int(uv.x), int(uv.y)).r)
 
 
-# Check every crossed strip. A quick stroke must not pull litter through a
-# hedge, over the edge of the raised drive or into the house.
+# Substeps also catch slender legs. Remove the inward part of a stroke
+# against a trunk, keeping the part that brushes past it.
 func slide(at: Vector3, offset: Vector3) -> Vector3:
-	var n := maxi(1, ceili(offset.length() / (Cover.CELL * 0.85)))
+	var n := maxi(1, ceili(offset.length() / .05))
 	var step := offset / n
 	for i in n:
 		var next := at + step
 		next.y = height(next)
 		if absf(next.y - at.y) > 0.07:
-			break
+			if _hit:
+				# A normal measured inside a curved trunk tilts past the
+				# contact and can push a grazing leaf into the bark.
+				var outward := at - at.clamp(_hit.spine.position, _hit.spine.end)
+				outward.y = 0
+				var tangent := step.slide(outward.normalized())
+				next = at + tangent
+				next.y = height(next)
+			else:
+				next = at + Vector3(step.x, 0, 0)
+				next.y = height(next)
+				if absf(next.y - at.y) > .07 or is_zero_approx(step.x):
+					next = at + Vector3(0, 0, step.z)
+					next.y = height(next)
+			if absf(next.y - at.y) > .07 or next.is_equal_approx(at):
+				break
 		at = next
 	return at

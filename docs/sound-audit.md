@@ -243,6 +243,9 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `laundry_drum.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `laundry_shut.wav` | Keep. Previously credited recording or layered recording. |
 | `leaf_rustle_1.ogg` | Keep. Dry leaves swishing in a park. CC0 1.0. |
+| `leaf_burn.ogg` | Keep. Recorded leaf fire, CC0 1.0. Listen for a low crackle on dry leaves, a louder rush on soaked leaves and silence after dousing. Walk round the can and check the sound follows it. |
+| `snow_start.ogg` | Keep. Snow blower starter, CC BY 3.0. One pull from rest. Feather the trigger to check for retriggering. |
+| `snow_engine.ogg` | Keep. Snow blower running, CC BY 3.0. Listen through two joins, take a pass through snow, then release and listen for the coast to silence. |
 | `leaf_rustle_2.ogg` | Keep. Dry leaves crackling as they crush. CC0 1.0. |
 | `leaf_rustle_3.ogg` | Keep. Dry leaves swishing in a park. CC0 1.0. |
 | `leaf_rustle_4.ogg` | Keep. Dry leaves crackling as they crush. CC0 1.0. |

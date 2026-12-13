@@ -81,7 +81,7 @@ def godot_box(low, high) -> list:
 
 def leaf_layout(spec: dict, ox: float, oy: float, oz: float) -> dict:
     """Tree crowns, low obstacles and changes of grade in the playable yard."""
-    trees, edges, paths = [], [], []
+    trees, edges, paths, plants = [], [], [], []
 
     def bounds(a, b, bottom=0, top=0):
         return godot_box((ox + a[0], oy + a[1], oz + bottom), (ox + b[0], oy + b[1], oz + top))
@@ -95,24 +95,45 @@ def leaf_layout(spec: dict, ox: float, oy: float, oz: float) -> dict:
                           (x + w / 2, y + d / 2), base, base + h)})
             # Match the default tapered trunk in yard_meshes or the first custom branch.
             radius = plant['branches'][0][0][1] if plant.get('branches') else .075 * w
-            edges.append(bounds((x - radius, y - radius), (x + radius, y + radius)))
+            plants.append(bounds((x - radius, y - radius), (x + radius, y + radius), 0, base))
         else:
             u, v = plant.get('to', (x, y))
-            edges.append(bounds((min(x, u) - w / 2, min(y, v) - d / 2),
-                                (max(x, u) + w / 2, max(y, v) + d / 2)))
+            # The low lobe in yard_meshes narrows at the ground. The outer sprays overhang it.
+            plants.append(bounds((min(x, u) - w * .41, min(y, v) - d * .41),
+                                 (max(x, u) + w * .41, max(y, v) + d * .41), 0,
+                                 plant.get('bottom', 0) + h))
     for box in spec.get('boxes', []):
         a, b = box['box']
         if a[2] > .05 or b[2] <= 0:
             continue
-        if 'slope' in box or (box.get('colour') == 'concrete' and b[2] > .1):
+        if 'slope' in box or box['name'] == 'driveway apron':
             paths.append({'box': bounds(a, b, a[2], b[2]), 'up': box.get('slope', '')})
         elif b[2] <= .04:
             paths.append({'box': bounds(a, b, b[2], b[2]), 'up': ''})
         else:
-            edges.append(bounds(a, b))
+            edges.append(bounds(a, b, a[2], b[2]))
     for stair in spec.get('stairs', []):
-        edges.append(bounds(*stair['box']))
-    return {'trees': trees, 'edges': edges, 'paths': paths}
+        edges.append(bounds(*stair['box'], 0, stair['rise']))
+    # Low fixed parts matter. Using a prop's whole fitted box would stop
+    # leaves under the mailbox door or the overhanging bowl of the birdbath.
+    for prop in spec.get('props', []):
+        if prop.get('tag') not in ('fixed', 'opens'):
+            continue
+        if prop['name'] in ('mailbox', 'cellar bulkhead'):
+            at, fit = prop['at'], prop['fit']
+            x, y = at['x'], at['y']
+            w, d = fit['x'] / 2, fit['y'] / 2
+            edges.append(bounds((x - w, y - d), (x + w, y + d), 0, fit['z']))
+        for part in prop.get('add', []):
+            if 'box' in part:
+                a, b = part['box']
+                if a[2] <= .01 < b[2]:
+                    target = plants if part.get('shape') == 'round' else edges
+                    target.append(bounds(a, b, a[2], b[2]))
+    drive = [bounds(a, b, a[2] if 'slope' in box else b[2], b[2])
+             for box in spec.get('boxes', []) if box['name'].startswith('driveway')
+             for a, b in [box['box']]]
+    return {'trees': trees, 'edges': edges, 'paths': paths, 'plants': plants, 'drive': drive}
 
 
 def house_layout(rooms: list[str]) -> dict:

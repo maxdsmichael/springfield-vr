@@ -460,7 +460,7 @@ func _process(dt: float) -> void:
 	wash.weather(mode, exposure)
 	radio.set_storm(mode == "storm")
 	if _yard:
-		_yard.set_snow(mode == "snow", exposure)
+		_yard.set_snow(mode in Settings.SNOW_LEVELS, exposure)
 
 
 func _build_lights() -> void:

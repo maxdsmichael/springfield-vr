@@ -22,6 +22,12 @@ var _at := PackedVector3Array()
 var _speed := PackedVector3Array()
 var _turn := PackedFloat32Array()
 var _outdoor_leaves: Node
+var _drive: Node
+var _starter := AudioStreamPlayer3D.new()
+var _load_time := 0.0
+var _spray := 0
+var _leaf_mesh: Mesh
+var _clump := SphereMesh.new()
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -29,6 +35,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	app = main
 	if "weather" in app and app.weather and "leaves" in app.weather:
 		_outdoor_leaves = app.weather.leaves
+		_drive = app.weather.fall.drive
 	var room: Node3D = get_meta("room")
 	# Room coordinates from the rail's mounting point. Debris stays in place when a tool travels.
 	global_position = prop.to_global(Vector3(-.075, -.35, 2.75))
@@ -39,13 +46,24 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	blower = tools[4]
 	thrower = tools[5]
 	auger = thrower.looks.find_child("snow auger", true, false)
+	for side in [-1.0, 1.0]:
+		var sign_3d := Trim.letter(thrower.looks, "MR. PLOW", Vector3(side * .217, .342, -.034), .049)
+		sign_3d.rotation.y = side * PI / 2
+		sign_3d.outline_size = 5
+		sign_3d.outline_modulate = Color("#562338")
+	_starter.stream = Sounds.stream("snow_start")
+	_starter.position = Vector3(0,.36,0)
+	_starter.volume_db = -4
+	thrower.body.add_child(_starter)
 	for tool in [blower, thrower]:
 		var motor := AudioStreamPlayer3D.new()
-		motor.stream = Sounds.looping("leaf_blower" if tool == blower else "drill_whir")
+		motor.stream = Sounds.looping("leaf_blower" if tool == blower else "snow_engine")
 		if tool == blower:
 			motor.position = Vector3(-.31, .16, 0)
 			motor.unit_size = 3.4
 			motor.max_db = 0.0
+		else:
+			motor.position = Vector3(0, .34, 0)
 		motor.max_distance = 14
 		tool.body.add_child(motor)
 		_motors[tool] = motor
@@ -71,7 +89,12 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_at.resize(COUNT)
 	_speed.resize(COUNT)
 	_turn.resize(COUNT)
-	_pile.mesh = _leaves()
+	_leaf_mesh = _leaves()
+	_clump.radial_segments = 7
+	_clump.rings = 3
+	_clump.radius = .081
+	_clump.height = .084
+	_pile.mesh = _leaf_mesh
 	tidy()
 
 
@@ -97,15 +120,7 @@ func set_snow(snow: bool, opening: float) -> void:
 	if snow == _snow:
 		return
 	_snow = snow
-	if snow:
-		var clump := SphereMesh.new()
-		clump.radial_segments = 7
-		clump.rings = 3
-		clump.radius = .137
-		clump.height = .124
-		_pile.mesh = clump
-	else:
-		_pile.mesh = _leaves()
+	_pile.mesh = _clump if snow else _leaf_mesh
 	_scatter()
 
 
@@ -124,11 +139,15 @@ func _scatter() -> void:
 
 
 func _floor(z: float) -> float:
+	if _snow and _drive and _drive.level > 0 and z > 0:
+		return _drive.floor_at(global_position.z + z) - global_position.y + .021
 	return (.022 if _snow else .007) - maxf(0, z) * .085
 
 
 func _draw_piece(i: int) -> void:
-	var size := (.73 + .08 * (i % 7)) * clampf((2.3 - _at[i].z) * 2, 0.0, 1.0)
+	var size := .73 + .08 * (i % 7)
+	if not _snow:
+		size *= clampf((2.3 - _at[i].z) * 2, 0.0, 1.0)
 	var roll := minf(1.3, _at[i].y - _floor(_at[i].z)) * sin(4 * _turn[i])
 	var turn := Basis(Vector3.UP, _turn[i]) * Basis(Vector3.RIGHT, roll)
 	_pile.set_instance_transform(i, Transform3D(turn.scaled(Vector3.ONE * size), _at[i]))
@@ -142,6 +161,7 @@ func _start(_hand: XRController3D, tool: Carried) -> void:
 func _physics_process(dt: float) -> void:
 	var awake := false
 	_buzz -= dt
+	_load_time = maxf(_load_time - dt, 0.0)
 	for tool in tools:
 		if tool in _motors:
 			_motor(tool, dt)
@@ -167,20 +187,31 @@ func _physics_process(dt: float) -> void:
 
 func _motor(tool: Carried, dt: float) -> void:
 	var thrust: float = app.grabber.trigger_analog(tool.holder) if tool.holder else 0.0
-	var rpm := move_toward(float(_rev[tool]), thrust, dt * 3.6)
+	var prior: float = _rev[tool]
+	var rpm := move_toward(prior, thrust, dt * 3.6)
 	_rev[tool] = rpm
 	var sound: AudioStreamPlayer3D = _motors[tool]
 	if rpm <= .01:
 		sound.stop()
+		if tool == thrower:
+			_starter.stop()
 		return
+	var loaded := tool == thrower and _load_time > 0
 	if tool == blower:
 		# The recording is already at full speed. Keep its low motor tone
 		# and fade below the 3D player's near-field cap on the way down.
 		sound.pitch_scale = lerpf(.53, 1.0, rpm)
 		sound.volume_db = -4.0 + 2.0 * linear_to_db(rpm)
 	else:
-		sound.pitch_scale = .38 + rpm * .35
+		sound.pitch_scale = .64 + rpm * .39 - (.08 if loaded else 0.0)
 		sound.volume_db = -8.0 + linear_to_db(rpm)
+		if prior <= .01 and _starter.stream:
+			_starter.play()
+		# Let the pull cord speak before the running engine takes over.
+		if _starter.playing:
+			sound.volume_db -= 18.0 * (1.0 - smoothstep(.3, 1.25, _starter.get_playback_position()))
+		if loaded:
+			sound.volume_db += 2.0
 	if not sound.playing and sound.stream:
 		sound.play()
 	if tool == thrower:
@@ -188,7 +219,7 @@ func _motor(tool: Carried, dt: float) -> void:
 	if not tool.holder:
 		return
 	if _buzz <= 0:
-		Haptics.pulse(tool.holder, rpm * .26, .08, 86 + rpm * 64)
+		Haptics.pulse(tool.holder, rpm * (.41 if loaded else .26), .08, 86 + rpm * 64)
 	if tool == blower:
 		_blow(dt, rpm)
 	else:
@@ -219,11 +250,24 @@ func _blow(dt: float, rpm := 1.0) -> void:
 
 
 func _throw(rpm: float) -> void:
+	if _snow and _drive and rpm > .2:
+		var lip := thrower.body.to_global(Vector3(0,.035,.437))
+		var bites: int = _drive.clear_at(lip, .29)
+		if bites > 0:
+			_load_time = .27
+			for n in mini(bites, 5):
+				_eject(_spray, rpm)
+				_spray = (_spray + 1) % COUNT
 	for i in COUNT:
 		var p := thrower.body.to_local(to_global(_at[i]))
 		if absf(p.x) < .294 and p.z > .28 and p.z < .6 and p.y > -.06 and p.y < .3:
-			_at[i] = to_local(thrower.body.to_global(Vector3(-.182,.67,.26)))
-			_speed[i] = thrower.body.global_basis * Vector3(-2.35, 2.1, .7 + .13*(i%6)) * rpm
+			_eject(i, rpm)
+
+
+func _eject(i: int, rpm: float) -> void:
+	_at[i] = to_local(thrower.body.to_global(Vector3(-.182,.67,.26)))
+	_speed[i] = thrower.body.global_basis * Vector3(-2.35 - .13*(i%5), 2.1 + .19*(i%3), .35 + .13*(i%6)) * rpm
+	_load_time = .27
 
 
 func _sweep(tool: Carried, from: Vector3, tip: Vector3, dt: float) -> void:
@@ -233,6 +277,8 @@ func _sweep(tool: Carried, from: Vector3, tip: Vector3, dt: float) -> void:
 	var reach := .23 if tool == tools[0] else .185
 	if _outdoor_leaves:
 		_outdoor_leaves.sweep(to_global(from), to_global(tip), reach)
+	if _snow and _drive and tool == tools[3]:
+		_drive.clear_at(to_global(tip), reach)
 	for i in COUNT:
 		var nearest := Geometry3D.get_closest_point_to_segment(_at[i], from, tip)
 		if _at[i].distance_to(nearest) < reach:
@@ -254,9 +300,12 @@ func _advance(i: int, dt: float) -> void:
 		p.y = _floor(p.z)
 		v.y = 0
 		v = v.move_toward(Vector3.ZERO, dt * 6.2)
-	p.x = clampf(p.x, 3.18, 5.16)
-	p.z = maxf(-4.88,p.z)
-	if p.z >= 2.3:
+	if _snow:
+		# The plume follows the moving chute across the whole slope.
+		# Spent particles disappear into the bank where they land.
+		if v == Vector3.ZERO:
+			p.y = -2.0
+	elif p.z >= 2.3:
 		p = Vector3(p.x, -1, 2.31)
 		v = Vector3.ZERO
 	_turn[i] += dt * (3 + i%7)
@@ -267,6 +316,9 @@ func _advance(i: int, dt: float) -> void:
 
 func tidy() -> void:
 	_last.clear()
+	_load_time = 0.0
+	_spray = 0
+	_starter.stop()
 	for tool in _motors:
 		_motors[tool].stop()
 		_rev[tool] = 0.0

@@ -5,7 +5,8 @@ extends Node3D
 const Cover := preload("res://lib/rain_cover.gd")
 const Fall := preload("res://lib/precipitation.gd")
 const Ambience := preload("res://lib/weather_sounds.gd")
-const OVERCAST := {"clear": 0.0, "cloudy": 0.53, "rain": 0.78, "storm": 1.0, "snow": 0.72}
+const OVERCAST := {"clear": 0.0, "cloudy": 0.53, "rain": 0.78, "storm": 1.0,
+		"flurries": 0.40, "snow": 0.72, "blizzard": 0.96}
 var mode := ""
 var season := "summer"
 var cover := Cover.new()
@@ -44,10 +45,12 @@ func setup(app: Node) -> void:
 	fall.setup(_house, cover)
 	add_child(sound)
 	sound.setup(_house, cover)
-	add_child(runoff)
-	runoff.setup(app, self)
 	add_child(leaves)
 	leaves.setup(app, self, cover)
+	# Register the leaf fire before rain records its list of things to douse.
+	add_child(runoff)
+	runoff.setup(app, self)
+	leaves.fires.sources = runoff._sources
 	_house.daylight_changed.connect(fall.sunlight)
 	_house.daylight_changed.connect(sound.sunlight)
 	# Listed once here, so a flash's frames look up names that exist rather than build "room ..." strings.
@@ -63,7 +66,7 @@ func configure(weather: String, chosen_season: String) -> void:
 		mode = "clear"
 		season = chosen_season
 		return
-	if not OVERCAST.has(weather) or (weather == "snow" and chosen_season != "winter"):
+	if not OVERCAST.has(weather) or (weather in Settings.SNOW_LEVELS and chosen_season != "winter"):
 		weather = "clear"
 	if season != chosen_season or mode != weather:
 		season = chosen_season
@@ -130,10 +133,10 @@ func _process(dt: float) -> void:
 	var eye := camera.global_position
 	var storm := mode == "storm"
 	breeze(dt)
-	var snow := mode == "snow"
+	var snow := mode in Settings.SNOW_LEVELS
 	if snow:
-		wind *= 0.18
-	cover.follow(wind, Fall.SNOW_SPEED if snow else Fall.RAIN_SPEED)
+		wind *= fall.wind_scale
+	cover.follow(wind, fall.speed)
 	_refresh -= dt
 	if _refresh <= 0.0:
 		_refresh = 0.2

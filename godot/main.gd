@@ -332,7 +332,7 @@ func _apply_settings() -> void:
 		sky = house._palette_for_hour(house.solar_hour).sky   # what set_time_of_day would give
 	if _env:
 		_env.background_color = sky
-	if settings.value("weather") == "snow" and settings.season() != "winter":
+	if settings.value("weather") in Settings.SNOW_LEVELS and settings.season() != "winter":
 		settings.reset("weather")
 	weather.configure(settings.value("weather"), settings.season())
 	grabber.set_grip_mode(String(settings.value("holding")))
@@ -381,7 +381,7 @@ func _build_menu() -> void:
 		if key == "season" and settings.value("season") == "auto":
 			panel.say("Auto follows the calendar. It's " + settings.season() + " here.")
 		elif key == "season" and settings.season() == "winter":
-			panel.say("Winter adds Snow to the Weather choices.")
+			panel.say("Try Flurries, Snow or Blizzard under Weather.")
 		_apply_settings())
 	panel.back_to_start.connect(func():
 		_show_menu(false)
@@ -407,6 +407,7 @@ func tidy() -> void:
 	grabber.release_all()
 	house.tidy()
 	weather.leaves.tidy()   # the first scatter and full branches again; does nothing in the gym, which has no leaves
+	weather.fall.drive.tidy()
 	if settings.value("doors") == "open":   # tidying shuts the doors; the setting says open
 		doorways.set_all(true, true)
 	if settings.value("lights") == "off":   # tidying lights the rooms; the setting says off

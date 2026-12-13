@@ -604,6 +604,19 @@ func _meet(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, excl: A
 		var on_it: Dictionary = seen_fire.fluid_hit(from, to)
 		if not on_it.is_empty() and (hit.is_empty() or from.distance_squared_to(on_it.position) < from.distance_squared_to(hit.position)):
 			hit = on_it
+	# The mouth and leaves aren't solid physics bodies. Catch the pour at
+	# the fill level, before the normal ray would meet the ground below.
+	if app and app.weather.leaves.visible:
+		var leaves: Node = app.weather.leaves
+		if not leaves.contents.is_empty() and to.distance_squared_to(leaves.can.global_position) < .84:
+			var top: Vector3 = leaves.can_surface()
+			var up: Vector3 = leaves.can.global_basis.y
+			var a := (from - top).dot(up)
+			var b := ((hit.get("position", to) as Vector3) - top).dot(up)
+			if a >= 0 and b < 0:
+				var point := from.lerp(hit.get("position", to), a / (a - b))
+				if leaves.at_can(point):
+					return {"position": point, "normal": up, "host": leaves.can}
 	return hit
 
 
@@ -630,6 +643,10 @@ func _land(landing: Dictionary, litres: float, space: PhysicsDirectSpaceState3D,
 	var tree := get_tree()
 	if Fire.on_water(tree, lies):
 		spilt_litres += litres
+		return
+	if app and app.weather.leaves.visible and app.weather.leaves.soak(lies, litres):
+		if stream_alight:
+			app.weather.leaves.fires.ignite(lies)
 		return
 	var trail := FluidTrail.for_house(app.house if app and "house" in app else null, app)
 	if trail == null:

@@ -8,12 +8,21 @@ const DOWNPOUR := 2700
 const RAIN_SPEED := 8.0
 const FLAKES := 980
 const SNOW_SPEED := 1.08
+const COUNTS := [0, 365, FLAKES, 2310]
+const FALL_SPEEDS := [RAIN_SPEED, .78, SNOW_SPEED, 1.48]
+const WIND_SCALES := [1.0, .10, .18, .80]
+const RIME := [0.0, .38, .68, 1.0]
+var level := 0
+var speed := RAIN_SPEED
+var wind_scale := 1.0
+var frost := 0.0
 var cover: Cover
 var drops := MultiMeshInstance3D.new()
 var air := ShaderMaterial.new()
 var glass := ShaderMaterial.new()
 var paving := ShaderMaterial.new()
 var powder := ShaderMaterial.new()
+var drive := preload("res://lib/drive_snow.gd").new()
 var _lawns: Array[MeshInstance3D] = []
 var _snow := false
 var panes: Array[MeshInstance3D] = []
@@ -29,6 +38,8 @@ var _until_leak := 0.0
 func setup(house: House, shelter: Cover) -> void:
 	_view = house.view
 	cover = shelter
+	add_child(drive)
+	drive.setup(house)
 	air.shader = preload("res://shaders/rain.gdshader")
 	glass.shader = preload("res://shaders/rain_glass.gdshader")
 	glass.render_priority = 3
@@ -42,6 +53,7 @@ func setup(house: House, shelter: Cover) -> void:
 	var pattern := noise.get_seamless_image(192, 192)
 	pattern.generate_mipmaps()
 	var map := ImageTexture.create_from_image(pattern)
+	glass.set_shader_parameter("crystals", map)
 	paving.set_shader_parameter("pools", map)
 	powder.set_shader_parameter("drifts", map)
 	for m: ShaderMaterial in [air, paving, powder]:
@@ -117,7 +129,14 @@ func _surface(size: Vector2, paint: ShaderMaterial) -> MeshInstance3D:
 
 
 func change(mode: String) -> void:
-	_snow = mode == "snow"
+	level = Settings.SNOW_LEVELS.get(mode, 0)
+	_snow = level > 0
+	speed = FALL_SPEEDS[level]
+	wind_scale = WIND_SCALES[level]
+	frost = maxf(.12, frost) if _snow else 0.0
+	glass.set_shader_parameter("frost", frost)
+	powder.set_shader_parameter("snowfall", RIME[level])
+	drive.change(level)
 	visible = _snow or mode in ["rain", "storm"]
 	air.set_shader_parameter("snow", _snow)
 	for lawn in _lawns:
@@ -126,7 +145,7 @@ func change(mode: String) -> void:
 		pane.visible = false
 	for patch in patches:
 		patch.visible = false
-	drops.multimesh.visible_instance_count = FLAKES if _snow else DOWNPOUR if mode == "storm" else DROPS
+	drops.multimesh.visible_instance_count = COUNTS[level] if _snow else DOWNPOUR if mode == "storm" else DROPS
 	_drip.hide()
 	_until_leak = randf_range(2.0, 5.8)
 
@@ -137,14 +156,20 @@ func sunlight(hour: float) -> void:
 	glass.set_shader_parameter("light", light)
 	paving.set_shader_parameter("light", light)
 	powder.set_shader_parameter("light", light * light)
+	drive.paint.set_shader_parameter("light", light * light)
 
 
 # Called at five Hz. Sky cards and impostor windows still get droplets.
 func nearby(eye: Vector3, wind: Vector2, gust: float) -> void:
-	if _snow:
-		return
 	for i in panes.size():
 		panes[i].visible = panes[i].position.distance_squared_to(eye) < 64.0
+	if _snow:
+		# Condensation forms slowly along the cold sash. The same glass
+		# pass draws either frost or rain, never both.
+		if frost != RIME[level]:
+			frost = move_toward(frost, RIME[level], .022)
+			glass.set_shader_parameter("frost", frost)
+		return
 	for patch in patches:
 		var box := (patch.transform * patch.mesh.get_aabb()).grow(9.0)
 		patch.visible = box.has_point(eye)
@@ -155,8 +180,10 @@ func nearby(eye: Vector3, wind: Vector2, gust: float) -> void:
 
 
 func advance(eye: Vector3, wind: Vector2, dt: float) -> void:
+	if _snow:
+		drive.advance(dt)
 	drops.global_position = eye
-	_travel += Vector3(wind.x, -SNOW_SPEED if _snow else -RAIN_SPEED, wind.y) * dt
+	_travel += Vector3(wind.x, -speed, wind.y) * dt
 	air.set_shader_parameter("travel", _travel)
 	air.set_shader_parameter("upstream", cover.upstream)
 	if cover.radius > 0.0 or _was_open:

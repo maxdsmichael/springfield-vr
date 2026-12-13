@@ -54,7 +54,7 @@ func run(t: Node) -> void:
 	var window: AudioStreamPlayer3D = mix.players.rain_glass
 	t.check("the kitchen taps come from the inside face of the sink window", window.playing and window.bus == &"Walls kitchen"
 			and window.global_position.distance_to(Vector3(6.385, 1.55, -4.55)) < 0.1)
-	await _ears(t, camera, Vector3(13.34, 1.2, -5.67))
+	await _ears(t, camera, Vector3(13.94, 1.2, -5.67))
 	t.check("both rumpus windows have their own 3D impacts (%s, %s)" % [window.bus, mix.players.rain_side.bus],
 			window.bus == &"Walls rumpus-room" and mix.players.rain_side.bus == &"Walls rumpus-room"
 			and window.playing and mix.players.rain_side.playing)
@@ -177,13 +177,52 @@ func _snow(t: Node) -> void:
 	var reloaded := Settings.new()
 	t.check("Snow reopens with Winter selected", reloaded.season() == "winter" and reloaded.value("weather") == "snow")
 	await t._frames(30)
-	t.check("winter flakes drift outside, with wind and dry glass", weather.mode == "snow" and weather.fall.visible
+	t.check("winter flakes drift outside with wind and frost", weather.mode == "snow" and weather.fall.visible
 			and weather.fall.drops.multimesh.visible_instance_count == weather.fall.FLAKES and weather.fall._lawns[0].visible
 			and weather.exposed(Vector3(4, 1.4, 10)) and not weather.exposed(Vector3(6, 1.4, -3.6))
-			and not weather.fall.panes[0].visible and weather.sound.players.wind_winter.playing and weather._rate() == 0.0)
+			and weather.fall.glass.get_shader_parameter("frost") > 0 and weather.sound.players.wind_winter.playing and weather._rate() == 0.0)
+	var fall: Node = weather.fall
+	var pane: Node3D = fall.panes[0]
+	var drive: Node = fall.drive
+	var on_slope := Vector3(14.8, -.17, 7.48)
+	var beside := on_slope + Vector3.RIGHT * .6
+	var snow: float = drive.depth(on_slope)
+	t.check("snow follows the incline and ignores tools in midair", snow > .02 and
+			is_equal_approx(drive.floor_at(7.48), -.17) and drive.clear_at(on_slope + Vector3.UP, .28) == 0)
+	t.check("a cut clears only the blade width", drive.clear_at(on_slope, .28) > 0
+			and drive.depth(on_slope) < .001 and drive.depth(beside) == snow)
+	if app.house.has_node("garage"):
+		var yard: Node = t._behaviour("yard_tools", "garage")
+		if yard:
+			var body: RigidBody3D = yard.thrower.body
+			var home := body.global_transform
+			body.global_transform = Transform3D(Basis.IDENTITY, beside - Vector3(0,0,.437))
+			yard._throw(1.0)
+			t.check("the running blower cuts the actual drive, loads the motor and throws through the chute",
+					yard._drive == drive and yard._snow and drive.depth(beside) < .001
+					and yard._load_time > 0 and yard._speed[0].x < -2)
+			t.check("the starter and the two motors have their own recordings", yard._starter.stream
+					and yard._motors[yard.thrower].stream and yard._motors[yard.blower].stream
+					and yard._motors[yard.thrower].stream != yard._motors[yard.blower].stream)
+			body.global_transform = home
+			beside = on_slope - Vector3.RIGHT * .6
+		else:
+			t.check("garage tools are present for snow", false)
+	app.panel.changed.emit("weather", 1)
+	for i in 50:
+		fall.nearby(pane.global_position, Vector2.ZERO, .5)
+		drive.advance(.2)
+	t.check("a blizzard builds frost, drives more flakes and fills tracks", weather.mode == "blizzard"
+			and fall.drops.multimesh.visible_instance_count > fall.FLAKES and pane.visible
+			and fall.frost > .9 and drive.depth(on_slope) > .04 and drive.depth(on_slope) < drive.depth(beside))
+	app.panel.changed.emit("weather", 1)
+	for i in 50:
+		fall.nearby(pane.global_position, Vector2.ZERO, .5)
+	t.check("flurries thin the frost and soften the wind", weather.mode == "flurries"
+			and fall.drops.multimesh.visible_instance_count < fall.FLAKES and fall.wind_scale < .18 and fall.frost < .45)
 	app.panel.changed.emit("season", 1)
 	t.check("leaving winter clears the snow and updates the menu", weather.mode == "clear" and app.settings.value("weather") == "clear"
-			and not weather.fall.visible and not weather.is_processing())
+			and not weather.fall.visible and not weather.is_processing() and fall.frost == 0.0 and not drive.visible)
 
 
 func _seasons(t: Node) -> void:

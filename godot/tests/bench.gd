@@ -560,6 +560,37 @@ func _plan_weather() -> void:
 				"end": func(): prop.tidy(),
 				"flare": prop})
 			break
+	# Keep the original weather views in the same order. Measure the new
+	# work separately so the old lawn and blower runs still compare.
+	if app.house.layout.get("leaf_yards", {}).has("front-porch"):
+		_weather_steps.append({"name": "leaf fire", "secs": 6.0,
+			"path": [Vector3(2.75, .6, 13.25), Vector3(2.06, .02, 12.10)],
+			"start": _rake_pile, "action": _light_pile, "end": app.weather.leaves.tidy})
+		if app.weather.fall.drive.mesh:
+			_weather_steps.append({"name": "blizzard drive", "secs": 5.0, "scrape": true,
+				"path": [Vector3(14.8, 1.1, 10.3), Vector3(14.8, 0, 6.4)],
+				"start": func(): app.weather.configure("blizzard", "winter")})
+		_weather_steps.append({"name": "flurries glass", "secs": 5.0,
+			"path": [Vector3(6.46, 1.38, -3.9), Vector3(6.4, 1.44, -6.9)],
+			"start": func(): app.weather.configure("flurries", "winter")})
+
+
+func _rake_pile() -> void:
+	app.weather.configure("clear", "autumn")
+	for i in 4:
+		var dir := Vector3.RIGHT.rotated(Vector3.UP, i * PI / 2)
+		for j in 6:
+			var p := Vector3(2.06, -.33, 12.10) - dir * (1.12 - j * .128)
+			app.weather.leaves.sweep(p, p + dir * .128, .36)
+
+
+func _light_pile() -> void:
+	var field: Node = app.weather.leaves
+	var leaf = field.nearest(Vector3(2.06, -.33, 12.10), .4)
+	if leaf:
+		field.soak(leaf.point, .025)
+		field.fires.ignite(leaf.point)
+	_say("BENCH leaf fire lit=%s count=%d" % [field.fires.is_processing(), field.amount])
 
 
 # One weather step. Its name leaves out "weather": the pass's lines already start `BENCH weather:`.
@@ -720,12 +751,15 @@ func _process(dt: float) -> void:
 		motion.global_position = motion.position
 		app.panel.get_viewport().push_input(motion, true)
 	if s.get("leaves", false):
-		# A worst case: a stream that stands in for the leaf blower the game doesn't have yet (the body is off
-		# on the bench, so there are no footsteps), sweeping the same patch so that leaves are picked up, fly
+		# A repeatable stream stands in for the handheld blower, sweeping the same patch so leaves lift, fly
 		# and settle all through the step. It keeps the most leaves the field allows in the air (40); wind and
 		# feet alone have never put more than about 8 up at once.
 		var direction := Vector3(sin(_t * 4.2) * .65, -.18, -1)
 		app.weather.leaves.blow(Vector3(2.06, -.13, 12.82), direction, 3.2, .94, dt)
+	if s.get("scrape", false):
+		var drive: Node = app.weather.fall.drive
+		var z := 5.7 + _t * .78
+		drive.clear_at(Vector3(14.8, drive.floor_at(z) + .035, z), .29)
 	var settled: bool = s.get("walk", false) or _t > 0.5
 	if not settled:
 		s["arrive"] = maxf(s["arrive"], dt)

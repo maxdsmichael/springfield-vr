@@ -33,7 +33,7 @@ func run(t: Node) -> void:
 			shared += 1
 	t.check("either yard draws the same five batches", shared == 5)
 	t.check("both yards have a scatter and leaves to spare in the crown",
-			start > 1000 and start < leaves._leaves.size() and _accounted(leaves))
+			start > 1400 and start < leaves._leaves.size() and _accounted(leaves))
 	var grass := Vector3(3.7, -.34, 9.3)
 	var ramp := Vector3(13.5, -.17, 7.48)
 	t.check("the drive slopes toward the sidewalk", is_equal_approx(leaves.ground.height(ramp), -.17)
@@ -44,6 +44,18 @@ func run(t: Node) -> void:
 			and leaves.ground.height(Vector3(5.1, 0, -11.2)) == Leaves.Ground.OUT
 			and leaves.ground.height(Vector3(1.14, 0, 10.68)) == Leaves.Ground.OUT
 			and leaves.ground.slide(Vector3(9.55, -.34, 10.1), Vector3.RIGHT * 2).x < 9.91)
+	var trunk := Vector3(1.14, -.34, 10.68)
+	var corner := trunk + Vector3(.22, 0, .22)
+	var brush := leaves.ground.slide(trunk + Vector3(-.42, 0, .195), Vector3.RIGHT * .74)
+	t.check("leaves round the trunk without hitting square corners", leaves.ground.height(corner) != Leaves.Ground.OUT
+			and brush.x > trunk.x and brush.z > trunk.z + .23)
+	t.check("the rounded end of a shrub is open beside its base", leaves.ground.height(Vector3(4.26, -.34, 6.94)) != Leaves.Ground.OUT
+			and leaves.ground.height(Vector3(3.96, -.34, 6.64)) == Leaves.Ground.OUT)
+	t.check("only the mailbox post and the birdbath foot block ground strokes",
+			leaves.ground.height(Vector3(6.68, -.34, 11.5)) == Leaves.Ground.OUT
+			and leaves.ground.height(Vector3(6.76, -.34, 11.5)) != Leaves.Ground.OUT
+			and leaves.ground.height(Vector3(8.45, -.34, 9.03)) == Leaves.Ground.OUT
+			and leaves.ground.height(Vector3(8.65, -.34, 9.03)) != Leaves.Ground.OUT)
 	var place := Vector3(2.06, -.33, 12.10)
 	t.check("the west tree drops leaves on the walk", leaves.count_near(place, .54) > 8)
 	t.check("an overhead stroke and a teleport move nothing", leaves.sweep(place + Vector3.UP, place + Vector3(1, 1, 0), .3) == 0
@@ -117,10 +129,84 @@ func run(t: Node) -> void:
 	leaves.tidy()
 	t.check("tidying returns falling leaves to their branches", leaves.amount == start
 			and _accounted(leaves) and leaves._spare_bins.size() + leaves._bins.size() == leaves._leaves.size())
+	_fire_and_can(t, leaves, place, start)
 	w.configure("clear", "summer")
 	w.configure(mode, season)
 	camera.queue_free()
 	t.app.head.make_current()
+
+
+func _fire_and_can(t: Node, leaves: Leaves, place: Vector3, start: int) -> void:
+	var fire := leaves.fires
+	var lighter: Node = t._behaviour("grill_lighter", "back-yard")
+	var bottle: Node = t._behaviour("lighter_fluid", "back-yard")
+	var leaf := leaves.nearest(place, .5)
+	if not leaf or not lighter or not bottle:
+		t.check("the patch, the patio lighter and the bottle are available", false)
+		return
+	var p := leaf.point
+	var home: Transform3D = lighter.prop.global_transform
+	lighter.prop.global_position += p - lighter.tip_world()
+	lighter.set_lit(true)
+	fire.probe()
+	lighter.set_lit(false)
+	lighter.prop.global_transform = home
+	fire._process(.1)
+	var dry := fire.beds[fire.LIMIT - 1]
+	t.check("an actual lighter starts a weak crackling fire and a smoke plume", fire.burnt == 1
+			and dry.going and dry.hot == 0 and dry.voice.playing and fire._smoke.visible_instance_count > 0
+			and fire._ash.visible_instance_count == 1 and leaves.amount == start - 1 and _accounted(leaves))
+	t.check("water douses leaf fire through the shared fire system", Fire.douse(t.get_tree(), p, .21, .08) > 0 and not dry.voice.playing)
+	leaves.tidy()
+	var exclude: Array[RID] = []
+	bottle._land({"position": p, "normal": Vector3.UP}, .025, null, exclude, null)
+	fire.ignite(p)
+	fire._process(.125)
+	t.check("fluid on the lawn gives a stronger burn", dry.hot > 1 and dry.voice.volume_db > -6)
+	leaves.tidy()
+	if not t.app.house.has_node("garage"):
+		return
+	t.check("the garage metal can accepts leaves", leaves.can != null)
+	if not leaves.can:
+		return
+	var can_home := leaves.can.global_transform
+	leaves.can.global_transform = Transform3D(Basis(Vector3.RIGHT, PI/2), p + Vector3(0,.185,-.56))
+	leaves._scoop()
+	t.check("a sideways rim gathers leaves without deleting any", not leaves.contents.is_empty()
+			and leaves.amount == start and _accounted(leaves))
+	leaves.can.global_transform = Transform3D(Basis.IDENTITY, p + Vector3.RIGHT)
+	var rim := leaves.can.to_global(Vector3.UP * .56)
+	var side := leaves.can.global_position + Vector3.UP * .11
+	var grazed := leaves._brush_can(side + Vector3.RIGHT * .21, side + Vector3(.16, 0, .08))
+	t.check("a leaf brushes past the steel wall without going through it",
+			grazed.x > side.x + .19 and grazed.z > side.z + .07)
+	t.check("a falling leaf fits through the open top but misses past the rim",
+			leaves._enter_can(rim + Vector3.UP * .05, rim - Vector3.UP * .06)
+			and not leaves._enter_can(rim + Vector3(.27,.05,0), rim + Vector3(.27,-.06,0)))
+	var hit: Dictionary = bottle._meet(null, rim + Vector3.UP * .2, leaves.can.global_position, exclude, null)
+	t.check("the pour lands inside the can before it reaches the lawn", not hit.is_empty() and hit.position.is_equal_approx(leaves.can_surface()))
+	if not hit.is_empty():
+		bottle._land(hit, .02, null, exclude, null)
+		fire.ignite(hit.position)
+		leaves.can.global_position += Vector3.RIGHT * .32
+		fire._process(.08)
+		t.check("the burning bed, ash and sound travel with the can", dry.in_can and dry.hot > .1
+				and dry.voice.global_position.distance_to(leaves.can_surface()) < .01 and fire._can_ash.visible)
+		for i in 520:
+			fire._process(.12)
+		t.check("only ash remains and the last crackle stops", leaves.contents.is_empty() and not fire.is_processing()
+				and not dry.voice.playing and fire.burnt + leaves.amount == start and _accounted(leaves))
+	leaves.tidy()
+	leaves.can.global_transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), p + Vector3(0,.185,-.56))
+	leaves._scoop()
+	leaves.can.global_transform = Transform3D(Basis(Vector3.RIGHT, PI), p + Vector3.UP * .94)
+	leaves._scoop()
+	t.check("tipping the can returns its leaves to flight", not leaves.flying.is_empty()
+			and leaves.amount == start and _accounted(leaves))
+	leaves.can.global_transform = can_home
+	leaves.tidy()
+	t.check("tidying removes ash, fluid and fire and restores the whole scatter", fire.burnt == 0
+			and not fire._can_ash.visible and leaf.fuel == 0 and leaves.amount == start and _accounted(leaves))
 
 
 func _accounted(leaves: Leaves) -> bool:
@@ -136,6 +222,10 @@ func _accounted(leaves: Leaves) -> bool:
 			seen[leaf] = true
 	for leaf in leaves.flying:
 		if seen.has(leaf):
+			return false
+		seen[leaf] = true
+	for leaf in leaves.contents:
+		if seen.has(leaf) or not leaf.stored or leaf.spent:
 			return false
 		seen[leaf] = true
 	return seen.size() == leaves.amount

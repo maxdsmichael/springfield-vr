@@ -349,7 +349,8 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 			"res://shaders/car_dirt.gdshader", "res://shaders/car_glass_dirt.gdshader", "res://shaders/cloth.gdshader",
 			"res://shaders/concrete_slab.gdshader", "res://shaders/fireplace_brick.gdshader", "res://shaders/hand_skin.gdshader",
 			"res://shaders/hearth_embers.gdshader", "res://shaders/rain_glass.gdshader",
-			"res://shaders/rain_paving.gdshader", "res://shaders/snow_ground.gdshader"]:
+			"res://shaders/rain_paving.gdshader", "res://shaders/snow_ground.gdshader",
+			"res://shaders/drive_snow.gdshader"]:
 		if ResourceLoader.exists(path):
 			var sh: Shader = load(path)
 			_warm_keep.append(sh)
@@ -403,6 +404,7 @@ func _warm_extra_copies() -> Array[Material]:
 	rain.shader = preload("res://shaders/rain.gdshader")
 	out.append(rain)
 	out.append(preload("res://lib/leaf_art.gd").material())
+	out.append(preload("res://lib/leaf_fire.gd").paint(1))
 	# Shaving foam and lipstick marks (lib/smears.gd), and a spray's mist (behaviours/spray_bottle.gd):
 	# made at load by their behaviours, but kept here too should those rooms ever load later.
 	out.append(Smears.paint(Smears.Kind.FOAM))

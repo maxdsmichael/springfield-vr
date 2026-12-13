@@ -397,7 +397,7 @@ func refresh(settings: Settings) -> void:
 	_tips.turn_speed.text = "How fast you turn with the right stick." if smooth else "Set Turning to Smooth to adjust this."
 	values.turn_speed.modulate = Color.WHITE if smooth else Color("ffffff77")
 	_tips.season.text = "Auto uses your calendar. It’s %s here." % settings.season() if settings.value("season") == "auto" else "Changes the trees and the yard."
-	_tips.weather.text = "Storms bring lightning and thunder." if settings.season() == "winter" else "Storms flash. Snow needs winter."
+	_tips.weather.text = "Flurries, snow or a blizzard." if settings.season() == "winter" else "Storms flash. Snow needs winter."
 	match settings.value("holding"):
 		"hold_both":
 			_tips.holding.text = "Hold grip or trigger. Release to drop."
