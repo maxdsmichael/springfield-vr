@@ -10,6 +10,7 @@ const TOUCHES := ["primary_touch", "ax_touch", "by_touch"]   # where a thumb res
 const SPEED := 8.0   # it lifts or settles in an eighth of a second
 
 var hand: XRController3D
+var wrap: FingerWrap
 var _lift := 0.0
 var _up := {}   # bone -> how it is turned with the thumb up
 
@@ -24,6 +25,9 @@ func _ready() -> void:
 
 
 func _process_modification() -> void:
+	if wrap and not wrap.curl.is_empty():   # a relaxed controller thumb still supports a held object
+		_lift = 0.0
+		return
 	var resting := not hand.get_has_tracking_data()
 	for touch: String in TOUCHES:   # a loop, not any(): this runs every frame, and any() would make a new lambda each time
 		resting = resting or hand.is_button_pressed(touch)

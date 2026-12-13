@@ -216,6 +216,14 @@ func _toy_box(t: Node) -> void:
 	t.check("let go nearly shut, the lid closes (%.1f degrees)" % rad_to_deg(lid.angle()), absf(lid.angle()) < 0.01)
 	t.check("with a thud", box.thuds - thuds == 1)
 
+	# A short lid may stand a palm-width above the rim when the fingers slip out.
+	lid.set_angle(deg_to_rad(12.0))
+	await t._frames(30)
+	t.check("it stays up when left a little wider than a hand", rad_to_deg(lid.angle()) > 11.0 and box.thuds == thuds + 1)
+	lid.set_angle(deg_to_rad(8.0))
+	await t._frames(30)
+	t.check("from a hand-width it settles with one more thud", lid.body.freeze and absf(lid.angle()) < 0.01 and box.thuds == thuds + 2)
+
 
 # A block thrown at the bag strikes it: the bag thumps and moves a little.
 func _bag_hit_by_a_block(t: Node) -> void:

@@ -471,7 +471,9 @@ static func _make_retro_vhs_label_texture() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-func _on_tape_taken(entry: Dictionary, hand: XRController3D) -> void:
+func _on_tape_taken(entry: Dictionary, _hand: XRController3D) -> void:
+	# Carried keeps the point that was actually grabbed, including the exposed end of
+	# an ejected tape. Changing its grip here used to jump the cassette through the hand.
 	if entry.has("shape") and entry.shape != null:
 		(entry.shape as CollisionShape3D).set_deferred("disabled", false)
 	var c: Carried = entry.carried
@@ -483,23 +485,6 @@ func _on_tape_taken(entry: Dictionary, hand: XRController3D) -> void:
 		perched_tape = {}
 		state = "empty"
 		Sounds.play("knob_click", slot_mouth_world(), -4.0, 1.15)
-	if hand != null and hand.get_has_tracking_data():
-		if was_perched:
-			# Keep the exact pinch offset on the protruding spine so pulling your hand back slides the
-			# cassette straight out of the VCR mouth instead of snapping it forward toward the rollers.
-			c._grip = hand.global_transform.affine_inverse() * (entry.body as RigidBody3D).global_transform
-		else:
-			# Taking from the tower or floor: align horizontally with front guard-edge (-Z) pointing forward.
-			var up_ax := hand.global_basis.y.normalized()
-			var fwd_ax := (-hand.global_basis.z).normalized()
-			var right_ax := fwd_ax.cross(up_ax)
-			if right_ax.length_squared() < 0.01:
-				right_ax = hand.global_basis.x
-			right_ax = right_ax.normalized()
-			var true_up := right_ax.cross(fwd_ax).normalized()
-			var world_basis := Basis(right_ax, true_up, -fwd_ax).orthonormalized()
-			var grip_pos := hand.global_transform * Hands.GRIP + fwd_ax * 0.032
-			c._grip = hand.global_transform.affine_inverse() * Transform3D(world_basis, grip_pos)
 
 
 func insert_tape(entry: Dictionary) -> void:

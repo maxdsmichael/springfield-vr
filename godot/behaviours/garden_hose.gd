@@ -392,8 +392,7 @@ func _on_nozzle_taken(hand: XRController3D) -> void:
 		await get_tree().physics_frame
 		await get_tree().physics_frame
 		if is_instance_valid(anchor) and nozzle.holder == hand:
-			var at := nozzle.grip_at(hand.global_transform)
-			at = Hands.fingers(hand).clear_of(nozzle.touches, at)
+			var at := Hands.fingers(hand).fit_carried(nozzle, hand.global_transform)
 			anchor.global_transform = at
 			Hands.fingers(hand).close_round(nozzle.touches, at)
 

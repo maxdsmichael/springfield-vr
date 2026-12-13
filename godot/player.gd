@@ -141,9 +141,10 @@ func build(ink: ShaderMaterial, the_grabber: HandGrabber = null) -> void:
 		solid.hand_skeleton.add_child(FourFingers.new())
 		var wrap := FingerWrap.new()   # the fingers close round what the hand holds
 		wrap.hand = c
-		solid.hand_skeleton.add_child(wrap)   # before the thumb, which still lifts when yours does
+		solid.hand_skeleton.add_child(wrap)
 		var thumb := Thumb.new()   # it lifts when yours does
 		thumb.hand = c
+		thumb.wrap = wrap
 		solid.hand_skeleton.add_child(thumb)
 		FingerTips.add(solid, solid.hand_skeleton)   # fingertips stop at walls too
 		var index := Hands.bone_index(solid.hand_skeleton, "Index_Tip")

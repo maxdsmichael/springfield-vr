@@ -4,6 +4,7 @@ extends RefCounted
 
 
 func run(t: Node) -> void:
+	_glass_grip(t)
 	for chair in ["chair south", "chair west", "chair east", "chair north"]:
 		await t._movable_chair(chair, "kitchen", 4.5, 7.0)   # a wooden kitchen chair
 	await t._movable_chair("high chair", "kitchen", 5.0, 8.0)   # a wooden high chair
@@ -1209,3 +1210,67 @@ func _in_hand(b: RigidBody3D, hand: XRController3D, hold: Transform3D, was: Vect
 		if not what in worst.met:
 			worst.met.append(what)
 	return b.global_position
+
+
+# A finger joint can be clear while the skin is well through a transparent glass.
+# Check the weighted vertices against Jolt independently of the fitting code.
+func _glass_grip(t: Node) -> void:
+	var glass: Carried = t._holdable("Loose cup", "kitchen")
+	t.check("the clear glass is in the rack", glass != null)
+	if glass == null:
+		return
+	var before := glass.body.global_transform
+	for hand: XRController3D in [t.left, t.right]:
+		var wrap := Hands.fingers(hand)
+		var sk := wrap.get_skeleton()
+		var model: MeshInstance3D = Hands.model(hand).find_children("*", "MeshInstance3D", true, false)[0]
+		var skin := model.mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = skin[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = skin[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = skin[Mesh.ARRAY_WEIGHTS]
+		var width := int(bones.size() / vertices.size())
+		var binds := PackedInt32Array()
+		for i in model.skin.get_bind_count():
+			var bone := model.skin.get_bind_bone(i)
+			binds.append(bone if bone >= 0 else sk.find_bone(model.skin.get_bind_name(i)))
+		var rest := {}
+		for finger: String in wrap._poses:
+			rest[finger] = wrap._pose_of(finger)
+		var side := 1.0 if hand == t.right else -1.0
+		var good := 0
+		for i in 12:
+			var pitch: float = [-0.18, -0.77, -1.34][int(i / 4)]
+			var roll: float = [0.12, 0.52, -0.31, -0.62][i % 4]
+			var basis := Basis.from_euler(Vector3(pitch, (i % 4) * PI / 2, side * roll))
+			var aim := basis.z + basis.x * 0.38 * side
+			var ratio := aim.abs() / (glass.box.size * 0.5)
+			var start := glass.box.get_center() + aim / ratio[ratio.max_axis_index()] - basis * Hands.GRIP
+			var at := wrap.fit_carried(glass, before * Transform3D(basis, start))
+			wrap.close_round(glass.touches, at)
+			for finger: String in wrap.curl:
+				wrap._bend(finger, wrap.curl[finger], 1.0)
+			var to_world := at * Hands.collision_hand(hand).global_transform.affine_inverse() * sk.global_transform
+			var pose: Array[Transform3D] = []
+			for j in binds.size():
+				pose.append(to_world * sk.get_bone_global_pose(binds[j]) * model.skin.get_bind_pose(j))
+			var near := false
+			var inside := false
+			for j in vertices.size():
+				if sk.get_bone_name(binds[bones[j * width]]).begins_with("Little"):
+					continue
+				var p := Vector3.ZERO
+				for k in range(j * width, (j + 1) * width):
+					if weights[k] > 0.0:
+						p += (pose[bones[k]] * vertices[j]) * weights[k]
+				near = near or glass.touches(p, 0.006)
+				if glass.touches(p, 0.0005) and [Vector3.RIGHT, Vector3.UP, Vector3.BACK].all(
+						func(d: Vector3): return glass.touches(p + d * 0.002, 0.0005) and glass.touches(p - d * 0.002, 0.0005)):
+					inside = true
+					break
+			if near and not inside and wrap.curl.size() == 4:
+				good += 1
+			wrap.open()
+		for finger: String in rest:
+			wrap._put_back(finger, rest[finger])
+		t.check("%s hand touches the glass without the skin going inside from the side or above (%d/12)" % [Hands.side(hand), good], good == 12)
+	t.check("fitting either hand leaves the glass in place", before.is_equal_approx(glass.body.global_transform))

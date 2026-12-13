@@ -360,10 +360,9 @@ func _take_with_source(c: XRController3D, thing: Holdable, source: String) -> vo
 	var anchor: Node3D = null
 	if Hands.collision_hand(c):   # no hand model in headless tests
 		if thing.locks_hand:
-			var at := thing.grip_at(Hands.collision_hand(c).global_transform)
+			var reach := Hands.collision_hand(c).global_transform
 			var wrap: FingerWrap = Hands.fingers(c) if thing is Carried else null   # a search of the hand: once
-			if wrap:   # turned about the palm until no finger starts inside the thing
-				at = wrap.clear_of(thing.touches, at)
+			var at := wrap.fit_carried(thing, reach) if wrap else thing.grip_at(reach)
 			anchor = Hands.hold_on(c, thing.part, self, at, thing.touches)
 		else:   # the hand stays your own, shut on the thing
 			Hands.set_pose(c, self, Hands.HOLDING)

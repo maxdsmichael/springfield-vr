@@ -621,6 +621,20 @@ func _record_lid_and_vhs_eject(t: Node, tv: Node, records: Node) -> void:
 		var tape1: Dictionary = vcr.tapes[0]
 		var tape_c: Carried = tape1.carried
 		var tape_body: RigidBody3D = tape1.body
+		# In its rack a tape has no live physics. Both hands must still find
+		# the spine, with a thumb and fingers on opposite faces.
+		var home := tape_body.global_transform
+		for hand: XRController3D in [t.left, t.right]:
+			var wrap := Hands.fingers(hand)
+			var reach := home.translated_local(Vector3.BACK * (tape_c.box.end.z + 0.01))
+			var fit := wrap.fit_carried(tape_c, reach)
+			wrap.close_round(tape_c.touches, fit)
+			var fitted := home.affine_inverse() * fit
+			var spine := absf(fitted.origin.z - tape_c.box.end.z)
+			t.check("the %s hand takes the parked cassette at the spine" % Hands.side(hand),
+					tape1.shape.disabled and spine < 0.05 and wrap.curl.size() == 4 and fitted.basis.z.z > 0.35)
+			wrap.open()
+		t.check("fitting the hands does not move or turn the parked tape", tape_body.global_transform.is_equal_approx(home))
 		vcr.insert_tape(tape1)
 		await t._frames(45)
 		t.check("inserting Season 1 loads the cassette into the VCR", vcr.state == "loaded" and not vcr.loaded_tape.is_empty())

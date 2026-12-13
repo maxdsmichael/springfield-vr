@@ -5,7 +5,7 @@
 #                 in the kitchen; by the parents' duck, the fingertip in the shower curtain; at the kids'
 #                 tub's cold tap under its curtain; and in the kitchen again with every coat lying loose
 #   - buttons:    one frame of every button that is awake, with no fingertip near
-#   - take:       the fingers going round the kitchen's glass, from the side and from above (clear_of
+#   - take:       the fingers going round the kitchen's glass, from the side and from above (fit_carried
 #                 and close_round, as a hand taking it does)
 #   - strike:     a loose thing striking something, told to every button in the house
 # It also checks that the quick ways give the slow ways' answers: cloth's one-pass reach, the shower
@@ -282,9 +282,8 @@ func _take(cup: Carried) -> void:
 	var middle := cup.body.global_transform * cup.box.get_center()
 	for way: Array in [["side", Basis.from_euler(Vector3(0, deg_to_rad(90), 0)), Vector3(0.05, 0, 0)], ["above", Basis.from_euler(Vector3(deg_to_rad(-90), 0, 0)), Vector3(0, 0.06, 0)]]:
 		var hand := Transform3D(way[1], middle + way[2])
-		var at := cup.grip_at(hand)
 		var us := _time(func():
-			var fit := wrap.clear_of(cup.touches, at)
+			var fit := wrap.fit_carried(cup, hand)
 			wrap.close_round(cup.touches, fit)
 			wrap.open(), 20)
 		_say("take glass from the %s" % way[0], us)

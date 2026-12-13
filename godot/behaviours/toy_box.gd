@@ -22,6 +22,10 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		push_error("toy_box %s: no \"moving toy box lid\"" % prop.name)
 		return
 	lid = part.find_children("*", "Hinge", false, false)[0]
+	# A palm under the front edge holds it about 8 cm up (the hand's radius
+	# plus half the lid thickness). Let this half-metre lid fall the last
+	# hand-width as the hand slips out. The hinge still checks for obstacles.
+	lid.shut_within = asin((Hands.PUSH + 0.02) / 0.50)
 	lid.opened.connect(func():
 		creaks += 1
 		Sounds.play("toy_box_creak", lid.part.global_position, -4.0, randf_range(0.95, 1.05)))

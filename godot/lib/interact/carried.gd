@@ -521,7 +521,8 @@ func grip_at(hand: Transform3D) -> Transform3D:
 	var d_min: float = box.size[axes[0]]
 	var d_mid: float = box.size[axes[1]]
 	var d_max: float = box.size[axes[2]]
-	if d_max > d_mid * 1.28 and d_mid > 0.012 and (d_mid < 0.16 or (d_max > 0.55 and d_min < 0.12)):
+	var flat := d_min < 0.042 and d_mid > maxf(0.065, d_min * 2.5)
+	if not flat and d_max > d_mid * 1.28 and d_mid > 0.012 and (d_mid < 0.16 or (d_max > 0.55 and d_min < 0.12)):
 		var shaft := body.global_basis[axes[2]].normalized()
 		var fist_axis := placed.basis.y.normalized()
 		var target_shaft := shaft if fist_axis.dot(shaft) >= 0.0 else -shaft
@@ -530,7 +531,7 @@ func grip_at(hand: Transform3D) -> Transform3D:
 			var grip_world := placed * Hands.GRIP
 			var turned := Basis(spin) * placed.basis.orthonormalized()
 			placed = Transform3D(turned, grip_world - turned * Hands.GRIP)
-	elif d_min > 0.002 and d_min < 0.042 and d_mid > d_min * 2.5:
+	elif flat:
 		var face_n := body.global_basis[axes[0]].normalized()
 		var fingers := -placed.basis.z.normalized()
 		if absf(fingers.dot(face_n)) > 0.72:
