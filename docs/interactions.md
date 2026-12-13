@@ -383,6 +383,8 @@ Check these in the headset after changing anything about grabbing. They describe
 - The kitchen's wall phone hangs between the fridge and the hallway arch. Its handset hangs on the arch side, where there is room. Take it by the middle or either end, with either hand, and turn it to your ear on the way up: it stays steady in your hand and never reaches the fridge. Turn it right round while it still hangs against the wall, and the wall stops its far end, as it would stop a real one.
 - All twelve keys are on the phone's face: up the sloping front of a desk phone, upright on the wall phone. Press one: its tone, then its clip. With no clip for that key, the dial tone.
 - A curly cord joins the handset to the phone, and stretches wherever you carry it.
+- The bedside keypad clears the pink housing all the way to the bottom row. The phone uses [local calls](audio-and-clips.md) from the bedroom first, then the TV room, then the kitchen. Lifting the receiver clears the lamp and pull chain.
+- Both drawers on each bedside table pull toward the foot of the bed. The clock, lamps and phone stay on their tops.
 
 **Kitchen**
 - The plates and the cup come out of the dish rack, and the salt and pepper off the stove. They can be thrown.
@@ -499,6 +501,7 @@ Check these in the headset after changing anything about grabbing. They describe
 - Take the saxophone, lift its mouthpiece to your mouth and pull the trigger: a note, and more while you keep pulling. Let go of the trigger, or lower it, and it stops. Away from your mouth the trigger does nothing.
 
 **Upstairs hall**
+- Pull the knob on the red table, then close the drawer with the other hand. The photos should stay on top. Tidying closes the drawer.
 - Take a linen closet door by its knob: it swings out into the hall and stays; nearly shut, it clicks shut. The top towels come off the shelves and drop softly.
 - Knock a picture on the wall, or throw something at it: it knocks and hangs crooked. Take its frame and turn it level: it stays level. "Tidy the house" hangs every picture straight (behaviour `wall_picture`).
 

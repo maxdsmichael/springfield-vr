@@ -77,6 +77,7 @@ var _walkthrough := false
 var _interactions := false
 var _fridge := false
 var _nursery := false
+var _upstairs := false
 var _workbench := false
 var _crossings := false
 var _last_frame_us := 0
@@ -103,6 +104,9 @@ func _plan() -> void:
 	var rooms: Dictionary = layout.get("rooms", {})
 	if _workbench:
 		_plan_workbench()
+		return
+	if _upstairs:
+		_plan_upstairs()
 		return
 	if _nursery:
 		_plan_nursery()
@@ -333,9 +337,46 @@ func _plan_nursery() -> void:
 			break
 
 
+# A close view of the trays, then a pickup, a keypad press and a real return
+# to the cradle. The normal walkthrough only looks in from the door.
+func _plan_upstairs() -> void:
+	var hall: Array[Slide] = []
+	var bedside: Array[Slide] = []
+	for item: Holdable in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if item is Slide:
+			if item.part.name == &"side table drawer 1":
+				hall.append(item)
+			elif item.part.name.begins_with("bedside table "):
+				bedside.append(item)
+	_tray_view("hall drawer", hall, [Vector3(8.92, 3.76, 0.42), Vector3(9.87, 3.26, 0.16)])
+	_tray_view("bedside drawers", bedside, [Vector3(1.66, 4.04, 2.49), Vector3(3.7, 3.22, 2.49)])
+	for prop in app.house.behaviours:
+		if prop.get_script() == preload("res://behaviours/phone.gd") and prop.get_meta("room").name == &"parents-bedroom":
+			var lift := ReceiverLift.new()
+			lift.main = app
+			lift.prop = prop
+			lift.item = prop._loose
+			_steps.append({"name": "bedside call", "path": [Vector3(3.49, 3.95, 3.47), Vector3(4.04, 3.40, 3.47)],
+				"secs": 6.0, "hands": lift, "start": lift.start, "end": func(): _say(lift.finish())})
+			return
+	_say("BENCH upstairs missing bedside phone")
+
+
+func _tray_view(label: String, drawers: Array[Slide], path: Array) -> void:
+	_steps.append({"name": label, "path": path, "secs": 4.0, "action": func():
+		for drawer in drawers:
+			drawer.set_offset(drawer.high),
+		"end": func():
+			var opened := drawers.filter(func(d: Slide): return d.offset() > 0.20).size()
+			_say("BENCH upstairs %s open=%d" % [label, opened])
+			for drawer in drawers:
+				drawer.tidy()})
+
+
 class SingleHandLift extends RefCounted:
 	var main: Node
 	var prop: Node
+	var item: Carried
 	var hand: XRController3D
 	var saved_pose: StringName
 	var saved_transform: Transform3D
@@ -351,14 +392,52 @@ class SingleHandLift extends RefCounted:
 		hand.pose = &"bench_hand"
 		grip = false
 		main.grabber.squeeze = func(h: XRController3D, _threshold: float) -> bool: return h == hand and grip
-		home = prop.carried.body.global_transform * prop.carried.box.get_center()
+		if not item:
+			item = prop.carried
+		home = item.body.global_transform * item.box.get_center()
 
 	func restore() -> void:
 		main.grabber.release(hand)
 		main.grabber.squeeze = saved_grip
 		hand.pose = saved_pose
 		hand.transform = saved_transform
-		prop.carried.tidy()
+		item.tidy()
+
+
+class ReceiverLift extends SingleHandLift:
+	var picked_up := false
+	var key := false
+	var answered := false
+
+	func start() -> void:
+		super()
+		picked_up = false
+		key = false
+		answered = false
+
+	func move(elapsed: float) -> void:
+		grip = elapsed >= 0.8 and elapsed < 5.0
+		var height := smoothstep(1.0, 1.8, elapsed) - smoothstep(3.9, 4.75, elapsed)
+		hand.global_transform = Transform3D(Basis.IDENTITY, home + Vector3(-0.43, 0.46, 0.07) * height)
+		if elapsed > 1.8 and elapsed < 2.3:
+			picked_up = picked_up or (item.holder == hand and prop.off_hook and prop.voice.playing)
+		if elapsed >= 2.3 and elapsed < 2.4:
+			var spot: Vector3 = prop.keys.points["5"]
+			PushButton.fake_tips = [[spot, spot]]
+			key = key or prop.beep.playing
+		else:
+			PushButton.fake_tips = []
+		if elapsed > 2.9 and elapsed < 3.9:
+			answered = answered or (item.holder == hand and prop.voice.playing and prop.voice.stream is AudioStreamOggVorbis)
+
+	func finish() -> String:
+		PushButton.fake_tips = []
+		var seated: bool = item.body.freeze and not prop.off_hook and not prop.voice.playing
+		var line := "BENCH upstairs calls=%d pickup=%s key=%s slot5=%s answered=%s seated=%s" % [
+			prop.slots.size(), picked_up, key, prop.slots.has(5), answered, seated]
+		restore()
+		prop.tidy()
+		return line
 
 
 class LevelLift extends SingleHandLift:
@@ -655,6 +734,8 @@ func _wanted(flag: String) -> Array:
 			_workbench = true
 		elif word == "nursery":
 			_nursery = true
+		elif word == "upstairs":
+			_upstairs = true
 		elif word == "interactions":
 			_interactions = true
 			_walkthrough = true
@@ -667,7 +748,7 @@ func _wanted(flag: String) -> Array:
 		elif LEVELS.has(word):
 			names.append(word)
 		elif word != "":
-			_say("BENCH unknown level %s (known: sweep weather walkthrough interactions fridge nursery workbench crossings %s)" % [word, " ".join(LEVELS.keys())])
+			_say("BENCH unknown level %s (known: sweep weather walkthrough interactions fridge nursery upstairs workbench crossings %s)" % [word, " ".join(LEVELS.keys())])
 	return names
 
 

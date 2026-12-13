@@ -37,7 +37,7 @@ Counters run along the north wall, from 0.7 m in (so the TV room arch opens onto
 | window and curtains | 1.16 m frame | gather either curtain | game frame and cloth with an [original corn print](../../godot/textures/corn.svg) |
 | wall phone | 0.24 m tall | lift the receiver and press the keys | [wall phone model](../../models/models.json) |
 | sunburst clock | 0.35 m tall | hands follow local time | game |
-| paper towel | 0.30 m wide | pull a sheet off the roll | game |
+| paper towel | 0.30 m wide | pull off a sheet, then wipe a spill with the folded towel | game roll and a procedural sheet |
 | saucepan, kitchen lighter | on east and north-east counters | grabbable (`vessel` / `grill_lighter`) | CC0 `.glb` models (`models/saucepan.glb`, `models/grill_lighter.glb`) |
 | sink and tap | 0.8 wide; basins 30 cm front to back and 20 cm deep; straight centered spout 38 cm over their floor | opens | game sink, made deeper; straight pivoting spout and mirrored wrist-lever handles drawn from sizes |
 | display cabinet | 0.9 × 0.4 × 1.9 | fixed | game |

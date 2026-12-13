@@ -163,6 +163,7 @@ Open questions:
 
 - [ ] **Linen closet doors.** Take either by its knob and swing it out into the hall, up to 110°. It stays where you leave it. It clicks gently shut or thumps if slammed.
 - [ ] **Towels.** The top towel of each bath towel stack and the top hand towel come off the shelves: loose things made of cloth, light and soft, that land with a soft thump The rest of the linen is fixed
+- [ ] **Red hall table.** Pull the round knob, leave the drawer open and push it shut with the other hand. All three photos should stay put.
 - [ ] **Family photos.** All three photos on the side table can be picked up and carried. A photo hit by something thrown tilts or falls.
 - [ ] **Pictures on nails.** Each picture hangs on a nail: a hinge whose line runs out of the wall through the nail, 20° either side of level. Knock one with a hand or hit it with something thrown, and it knocks on the wall and tilts, and stays crooked.
 - [ ] **Light switch.** At the top of the stairs: a fingertip on the plate darkens the hall and both ceiling lamps, and lights them again
@@ -177,7 +178,8 @@ Open questions:
 
 - [ ] **Bedside lamps.** A little brass ball hangs on a chain under each shade, on the side toward the pillows, about 0.78 m up. Hook a finger over it and pull down: it clicks, and the shade and bulb glow.
 - [ ] **Alarm clock.** Red figures on its dark face show the real time, as "7:05", facing the pillows. Push the cream bar on top: it clicks and the alarm goes off, beep-beep-beep-beep, the figures flashing.
-- [ ] **Dresser and vanity drawers.** Take a drawer by its front and pull; it comes out three quarters of its depth and stays, and pushed nearly shut it closes itself with a bump.
+- [ ] **Bedside phone.** Lift the pink receiver beside the bed. With calls installed downstairs, listen for a call and try a number. Without clips, listen for the dial tone. Seat the receiver to hang up.
+- [ ] **Drawers.** Try both knobs on each bedside table, the dresser and the vanity. Pull out a drawer, let it stay open, then push it nearly shut. It should close the rest of the way itself.
 - [ ] **Closet.** Each door slides along the closet's front, past the other, up to 1 m: the south one north, the north one south. A hand takes it anywhere.
 - [ ] **Curtains.** Two at each window, hanging from under a pelmet to just below the sill and above the dresser. Push them, or take a hem and draw them aside: they gather on their rail and stay.
 - [ ] **Things to pick up.** The vanity stool, the perfume, the tissue box, the lipstick, the comb, the hairbrush, the socks and the undershirt. "Tidy the house" puts them all back, whole
