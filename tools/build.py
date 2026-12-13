@@ -87,6 +87,8 @@ def leaf_layout(spec: dict, ox: float, oy: float, oz: float) -> dict:
         return godot_box((ox + a[0], oy + a[1], oz + bottom), (ox + b[0], oy + b[1], oz + top))
 
     for plant in spec.get('plantings', []):
+        if plant.get('skyline'):
+            continue  # Beyond the yard. Leaves will never run into these.
         x, y = plant['at']
         w, d, h = plant['size']
         if 'bark' in plant:
@@ -188,8 +190,10 @@ def house_layout(rooms: list[str]) -> dict:
                     (x0, y0), (x2, y2) = box
                     return godot_box((ox + x0, oy + y0, oz + roof['eave']),
                                      (ox + x2, oy + y2, oz + roof['ridge']))
+                (x, y), far = roof['box']
                 layout.setdefault('roofs', []).append({
-                    'room': room, 'name': roof['name'], 'box': roof_box(roof['box']),
+                    'room': room, 'name': roof['name'], 'box': roof_box([[x, y - roof.get('verge', 0)], far]),
+                    'axis': roof.get('axis', 'east'),
                     'cut': [roof_box(cut) for cut in roof.get('cut', [])]})
             (vx0, vy0), (vx1, vy1) = spec['outdoors'].get('view', [[0, 0], spec['size']])
             layout['rooms'][room] = godot_box((ox + vx0, oy + vy0, oz), (ox + vx1, oy + vy1, top))

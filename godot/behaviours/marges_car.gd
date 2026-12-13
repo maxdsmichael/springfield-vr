@@ -46,7 +46,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	prop = the_prop as MeshInstance3D
 	frame = prop
 	if sedan:
-		# The model's origin is at the lowest tire. Its center follows the grade of the drive.
+		# The model's local cabin is pitched at its original grade. Its
+		# parent aligns the whole assembly with the current driveway.
 		frame = Node3D.new()
 		frame.name = "uphill cabin"
 		frame.transform = Transform3D(Basis(Vector3.RIGHT, atan(.085)), Vector3(0,.12992,-.03041))

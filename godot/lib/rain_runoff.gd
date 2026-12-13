@@ -225,8 +225,9 @@ func _fit_pipes(house: House) -> void:
 		var gutter := channel.global_transform * channel.get_aabb()
 		var a := gutter.get_center()
 		var b := a
-		a.x = gutter.position.x + 0.018
-		b.x = gutter.end.x - 0.018
+		var along := Vector3.AXIS_Z if gutter.size.z > gutter.size.x else Vector3.AXIS_X
+		a[along] = gutter.position[along] + 0.018
+		b[along] = gutter.end[along] - 0.018
 		var tube := spout.global_transform * spout.get_aabb()
 		var foot := sump.global_transform * sump.get_aabb()
 		var mouth := tube.get_center()
@@ -238,9 +239,11 @@ func _fit_pipes(house: House) -> void:
 		add_child(fall)
 		fall.global_position = mouth
 		_falls.append(fall)
-		var join := Vector3(mouth.x, a.y, a.z)
-		_strip(channels, a, join, Vector3.BACK * 0.039)
-		_strip(channels, b, join, Vector3.BACK * 0.039)
+		var join := a
+		join[along] = clampf(mouth[along], a[along], b[along])
+		var across := Vector3.RIGHT if along == Vector3.AXIS_Z else Vector3.BACK
+		_strip(channels, a, join, across * 0.039)
+		_strip(channels, b, join, across * 0.039)
 		_stream(spouts, mouth, foot.end.y + 0.002)
 	if roofs.is_empty():
 		return

@@ -19,7 +19,7 @@ Approved as bullets by Max on 2026-12-06: a bed, bedside tables with lamps that 
   - upstairs hall: a doorway in the east wall, 4.44 m along, 0.90 m wide, 2.03 m high, with a real door (the shared doors part), round-topped like the arch, purple (`hall door`) with brass-yellow knobs (`hall knob`), in a frame of the skirting colour. It hangs from its north end and swings into the room, up to 95° (100° would bring its knob to the north wall). It makes `upstairs hall door`, `upstairs hall knob`, `upstairs hall knob beyond` (the hall's side) and `upstairs hall frame`. Wide open it lies along the north wall, east of the vanity.
   - bathroom door: a doorway in the north wall, 1.00 m along, 0.90 m wide, 2.03 m high. Its door is declared by their bathroom and swings into it, so this side keeps a plain arch.
   - window: a window in the south wall (the front of the house), 1.30 m along, 1.60 m wide, sill at 0.90 m, 1.20 m high.
-  - side window: a window in the west wall, 1.60 m along, 1.40 m wide, sill at 0.90 m, 1.20 m high.
+  - side window: a west window 0.40 m along, 1.20 m wide and 1.20 m high, with its sill at 0.90 m. The opening and its curtains sit south of the chimney.
 - **Where it sits in the house:** offset `[0, -5.24, 2.74]` (upstairs, 2.74 m up). East to the upstairs hall, north to their bathroom. The west end of the floor, at the front, over the living room.
 
 ## Layout

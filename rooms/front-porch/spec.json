@@ -1,6 +1,6 @@
 {
   "room": "front-porch",
-  "about": "The front yard, west side garden path and driveway of 742 Evergreen Terrace, where the app starts: the covered front porch step with its gable awning and pillars, the walk to the sidewalk, the rural mailbox with its hinged lid, red flag and morning newspaper, foundation flowerbeds with organic shrubs and lawn shade trees, stone birdbath, stepping stones to the sloped driveway, exterior brick chimney, a walkable west garden path leading around the house into the back yard, and Ned Flanders' house next door. Format: docs/room-spec.md.",
+  "about": "The front yard, west side garden path and driveway of 742 Evergreen Terrace, where the app starts: the front landing and shallow canopy, twin hooded bay windows, divided sashes and a garage gable with a four-light loft window, the walk to the sidewalk, the rural mailbox with its hinged lid, red flag and morning newspaper, foundation flowerbeds with organic shrubs and lawn shade trees, stone birdbath, stepping stones to the sloped driveway, exterior brick chimney, a walkable west garden path leading around the house into the back yard, and Ned Flanders' house next door. Format: docs/room-spec.md.",
   "size": [
     10.28,
     8.0
@@ -60,7 +60,7 @@
       ],
       [
         [-2.45, 8.0],
-        [-1.02, 11.3]
+        [-0.24, 11.3]
       ],
       [
         [-2.45, 11.3],
@@ -123,24 +123,39 @@
           ]
         ],
         "eave": 5.64,
-        "ridge": 9.4,
+        "ridge": 8.82,
         "colour": "roof"
       },
       {
         "name": "garage roof",
         "box": [
           [
-            11.72,
-            9.3
+            10.54,
+            9.6
           ],
           [
-            17.36,
+            17.3,
             15.3
           ]
         ],
         "eave": 3.08,
-        "ridge": 4.8,
-        "colour": "roof"
+        "ridge": 4.88,
+        "colour": "roof",
+        "axis": "north",
+        "cut": [
+          [
+            [
+              10.54,
+              9.32
+            ],
+            [
+              11.72,
+              12.32
+            ]
+          ]
+        ],
+        "verge": 0.28,
+        "loft": 0.66
       },
       {
         "name": "porch roof",
@@ -155,7 +170,7 @@
           ]
         ],
         "eave": 2.86,
-        "ridge": 3.48,
+        "ridge": 3.035,
         "colour": "roof",
         "ends": "trim"
       },
@@ -181,22 +196,25 @@
   "colours": {
     "drain": "#302B32",
     "metal": "#9BA4AB",
-    "wall": "#F2A07B",
+    "wall": "#E89D93",
     "skirting": "#F4F1E6",
-    "floor": "#6CBF4E",
+    "floor": "#62BD78",
     "ceiling": "#8FC9F0",
     "sky": "#8FC9F0",
     "beyond": "#8FC9F0",
-    "trim": "#F4F1E6",
-    "threshold": "#C8C3B8",
-    "concrete": "#C8C3B8",
-    "kerb": "#D8D4CC",
-    "street": "#6B6E75",
+    "trim": "#704025",
+    "threshold": "#ACADC1",
+    "concrete": "#ACADC1",
+    "kerb": "#C6C6D7",
+    "street": "#696B8B",
     "hedge": "#3F8F3A",
-    "roof": "#6E5249",
+    "roof": "#86502C",
     "brass": "#D9B44A",
     "glass": "#FFF2B8",
-    "brick": "#A64B38",
+    "brick": "#AD6055",
+    "chimney": "#BF6C68",
+    "hood": "#90532F",
+    "attic": "#76CDDD",
     "soil": "#5E432C",
     "bark": "#8A5734",
     "leaf": "#387C37",
@@ -225,7 +243,8 @@
       "from": 1.0,
       "width": 2.2,
       "sill": 0.94,
-      "height": 1.5
+      "height": 1.5,
+      "bay": 0.46
     },
     {
       "name": "dining room window",
@@ -234,7 +253,8 @@
       "from": 7.88,
       "width": 1.6,
       "sill": 1.14,
-      "height": 1.4
+      "height": 1.4,
+      "bay": 0.46
     },
     {
       "name": "bedroom window",
@@ -243,7 +263,8 @@
       "from": 1.3,
       "width": 1.6,
       "sill": 3.98,
-      "height": 1.2
+      "height": 1.2,
+      "divided": true
     },
     {
       "name": "landing window",
@@ -252,7 +273,8 @@
       "from": 5.04,
       "width": 1.2,
       "sill": 3.98,
-      "height": 1.2
+      "height": 1.2,
+      "divided": true
     },
     {
       "name": "bathroom window",
@@ -261,7 +283,8 @@
       "from": 7.48,
       "width": 0.8,
       "sill": 4.28,
-      "height": 0.8
+      "height": 0.8,
+      "divided": true
     },
     {
       "name": "maggies window",
@@ -270,7 +293,8 @@
       "from": 9.42,
       "width": 1.6,
       "sill": 3.98,
-      "height": 1.2
+      "height": 1.2,
+      "divided": true
     }
   ],
   "stairs": [
@@ -309,12 +333,12 @@
     {"name": "roof sump bar 2", "box": [[0.245, 7.66, 0.012], [0.265, 7.87, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
     {"name": "roof sump bar 3", "box": [[0.295, 7.66, 0.012], [0.315, 7.87, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
     {"name": "roof sump bar 4", "box": [[0.345, 7.66, 0.012], [0.365, 7.87, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
-    {"name": "garage roof gutter bed", "box": [[11.72, 9.196, 2.99], [17.36, 9.316, 3.004]], "colour": "trim", "surface": "metal", "wall": true, "batch": "garage roof gutter"},
-    {"name": "garage roof outer lip", "box": [[11.72, 9.196, 3.004], [17.36, 9.212, 3.08]], "colour": "trim", "surface": "metal", "wall": true, "batch": "garage roof gutter"},
-    {"name": "garage roof inner lip", "box": [[11.72, 9.3, 3.004], [17.36, 9.316, 3.08]], "colour": "trim", "surface": "metal", "wall": true, "batch": "garage roof gutter"},
-    {"name": "garage roof gutter west end", "box": [[11.72, 9.212, 3.004], [11.736, 9.3, 3.08]], "colour": "trim", "surface": "metal", "wall": true, "batch": "garage roof gutter"},
-    {"name": "garage roof gutter east end", "box": [[17.344, 9.212, 3.004], [17.36, 9.3, 3.08]], "colour": "trim", "surface": "metal", "wall": true, "batch": "garage roof gutter"},
-    {"name": "garage roof rain elbow", "box": [[16.678, 9.214, 2.906], [16.762, 9.6, 2.99]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rain pipes"},
+    {"name": "garage roof gutter bed", "box": [[17.284, 9.32, 2.99], [17.404, 15.3, 3.004]], "colour": "trim", "surface": "metal", "wall": true, "batch": "garage roof gutter"},
+    {"name": "garage roof outer lip", "box": [[17.388, 9.32, 3.004], [17.404, 15.3, 3.08]], "colour": "trim", "surface": "metal", "wall": true, "batch": "garage roof gutter"},
+    {"name": "garage roof inner lip", "box": [[17.284, 9.32, 3.004], [17.3, 15.3, 3.08]], "colour": "trim", "surface": "metal", "wall": true, "batch": "garage roof gutter"},
+    {"name": "garage roof gutter south end", "box": [[17.3, 9.32, 3.004], [17.388, 9.336, 3.08]], "colour": "trim", "surface": "metal", "wall": true, "batch": "garage roof gutter"},
+    {"name": "garage roof gutter north end", "box": [[17.3, 15.284, 3.004], [17.388, 15.3, 3.08]], "colour": "trim", "surface": "metal", "wall": true, "batch": "garage roof gutter"},
+    {"name": "garage roof rain elbow", "box": [[16.678, 9.516, 2.906], [17.39, 9.6, 2.99]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rain pipes"},
     {"name": "garage roof downpipe", "box": [[16.678, 9.516, 0.19], [16.762, 9.6, 2.906]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rain pipes"},
     {"name": "garage roof lower strap", "box": [[16.673, 9.511, 0.48], [16.767, 9.6, 0.507]], "colour": "metal", "surface": "metal", "wall": true, "batch": "rain pipes"},
     {"name": "garage roof upper strap", "box": [[16.673, 9.511, 2.59], [16.767, 9.6, 2.617]], "colour": "metal", "surface": "metal", "wall": true, "batch": "rain pipes"},
@@ -489,7 +513,7 @@
         ],
         [
           16.37,
-          4.0,
+          2.0,
           0.01
         ]
       ],
@@ -502,12 +526,12 @@
       "box": [
         [
           11.47,
-          4.0,
-          0.0
+          2.0,
+          0.01
         ],
         [
           16.37,
-          8.0,
+          9.5,
           0.34
         ]
       ],
@@ -520,7 +544,7 @@
       "box": [
         [
           11.47,
-          8.0,
+          9.5,
           0.0
         ],
         [
@@ -537,12 +561,12 @@
       "box": [
         [
           -0.24,
-          8.0,
-          0.0
+          8,
+          0
         ],
         [
           -0.12,
-          9.5,
+          8.64,
           5.64
         ]
       ],
@@ -822,23 +846,6 @@
       "wall": true
     },
     {
-      "name": "floor band",
-      "box": [
-        [
-          -0.24,
-          7.96,
-          2.96
-        ],
-        [
-          10.4,
-          8.0,
-          3.08
-        ]
-      ],
-      "colour": "trim",
-      "wall": true
-    },
-    {
       "name": "eave band",
       "box": [
         [
@@ -860,14 +867,14 @@
       "surface": "wood",
       "box": [
         [
-          4.46,
+          4.47,
           6.22,
           0.34
         ],
         [
-          4.56,
-          6.32,
-          2.86
+          4.55,
+          6.3,
+          2.785
         ]
       ],
       "colour": "trim"
@@ -877,14 +884,14 @@
       "surface": "wood",
       "box": [
         [
-          6.72,
+          6.73,
           6.22,
           0.34
         ],
         [
-          6.82,
-          6.32,
-          2.86
+          6.81,
+          6.3,
+          2.785
         ]
       ],
       "colour": "trim"
@@ -896,7 +903,7 @@
         [
           4.42,
           6.2,
-          2.74
+          2.785
         ],
         [
           6.86,
@@ -907,13 +914,25 @@
       "colour": "trim",
       "wall": true
     },
+    {"name": "west wall under bedroom light", "box": [[-0.24, 8.64, 0], [-0.12, 9.84, 3.98]], "colour": "wall", "wall": true},
+    {"name": "west wall above bedroom light", "box": [[-0.24, 8.64, 5.18], [-0.12, 9.84, 5.64]], "colour": "wall", "wall": true},
+    {"name": "west bedroom left", "box": [[-0.27, 8.57, 3.98], [-0.24, 8.64, 5.18]], "colour": "trim", "surface": "wood", "wall": true, "batch": "side sashes"},
+    {"name": "west bedroom right", "box": [[-0.27, 9.84, 3.98], [-0.24, 9.91, 5.18]], "colour": "trim", "surface": "wood", "wall": true, "batch": "side sashes"},
+    {"name": "west bedroom lintel", "box": [[-0.27, 8.57, 5.18], [-0.24, 9.91, 5.25]], "colour": "trim", "surface": "wood", "wall": true, "batch": "side sashes"},
+    {"name": "west bedroom sill", "box": [[-0.3, 8.54, 3.91], [-0.24, 9.94, 3.98]], "colour": "trim", "surface": "wood", "wall": true, "batch": "side sashes"},
+    {"name": "west bedroom divider", "box": [[-0.275, 9.216, 3.98], [-0.224, 9.264, 5.18]], "colour": "trim", "surface": "wood", "wall": true, "batch": "side sashes"},
+    {"name": "west bedroom rail", "box": [[-0.27, 8.64, 4.56], [-0.23, 9.84, 4.6]], "colour": "trim", "surface": "wood", "wall": true, "batch": "side sashes"},
+    {"name": "west lounge divider", "box": [[-0.275, 12.016, 1.24], [-0.224, 12.064, 2.44]], "colour": "trim", "surface": "wood", "wall": true, "batch": "side sashes"},
+    {"name": "west lounge rail", "box": [[-0.27, 11.44, 1.82], [-0.23, 12.64, 1.86]], "colour": "trim", "surface": "wood", "wall": true, "batch": "side sashes"},
+    {"name": "west bath divider", "box": [[-0.275, 15.656, 4.28], [-0.224, 15.704, 5.08]], "colour": "trim", "surface": "wood", "wall": true, "batch": "side sashes"},
+    {"name": "west bath rail", "box": [[-0.27, 15.28, 4.66], [-0.23, 16.08, 4.7]], "colour": "trim", "surface": "wood", "wall": true, "batch": "side sashes"},
     {
       "name": "house west wall south",
       "box": [
         [
           -0.24,
-          9.5,
-          0.0
+          9.84,
+          0
         ],
         [
           -0.12,
@@ -1154,6 +1173,13 @@
       "colour": "wall",
       "wall": true
     },
+    {"name": "roof aerial mast", "box": [[2.14, 10.46, 7.65], [2.174, 10.494, 9.29]], "colour": "drain", "surface": "metal", "decoration": true, "batch": "roof aerial"},
+    {"name": "aerial rod 1", "box": [[1.537, 10.462, 9.17], [2.777, 10.492, 9.198]], "colour": "drain", "surface": "metal", "decoration": true, "batch": "roof aerial"},
+    {"name": "aerial rod 2", "box": [[1.677, 10.462, 9.01], [2.637, 10.492, 9.038]], "colour": "drain", "surface": "metal", "decoration": true, "batch": "roof aerial"},
+    {"name": "aerial rod 3", "box": [[1.837, 10.462, 8.85], [2.477, 10.492, 8.878]], "colour": "drain", "surface": "metal", "decoration": true, "batch": "roof aerial"},
+    {"name": "garage west reveal", "box": [[11.396, 9.553, 0], [11.47, 9.6, 2.47]], "colour": "trim", "surface": "wood", "wall": true, "batch": "garage reveals"},
+    {"name": "garage east reveal", "box": [[16.37, 9.553, 0], [16.444, 9.6, 2.47]], "colour": "trim", "surface": "wood", "wall": true, "batch": "garage reveals"},
+    {"name": "garage lintel", "box": [[11.396, 9.553, 2.47], [16.444, 9.6, 2.555]], "colour": "trim", "surface": "wood", "wall": true, "batch": "garage reveals"},
     {
       "name": "chimney stack",
       "surface": "concrete",
@@ -1169,7 +1195,7 @@
           9.75
         ]
       ],
-      "colour": "brick",
+      "colour": "chimney",
       "wall": true
     },
     {
@@ -1187,7 +1213,7 @@
           9.9
         ]
       ],
-      "colour": "stone",
+      "colour": "wall",
       "wall": true
     },
     {
@@ -1522,11 +1548,11 @@
       "material": "plastic",
       "tag": "fixed",
       "behaviour": "doorbell",
-      "note": "The bell push, outside the front door by its latch side, at 1.2 m above the step. It rings the chime box inside in the front hall, so you hear it through the door. Its plate is one solid brass box, 14 mm proud of the wall.",
+      "note": "The violet bell on the right of the arch rings the hall chime through the door.",
       "source": {
         "model": "wall_box"
       },
-      "colour": "#D9B44A",
+      "colour": "#653543",
       "fit": {
         "x": 0.008,
         "y": 0.06,
@@ -1556,7 +1582,7 @@
               1.598
             ]
           ],
-          "colour": "#D9B44A"
+          "colour": "#663748"
         },
         {
           "name": "moving doorbell button",
@@ -1569,17 +1595,17 @@
           ],
           "box": [
             [
-              6.383,
-              7.972,
-              1.523
+              6.375,
+              7.965,
+              1.515
             ],
             [
-              6.417,
+              6.425,
               7.986,
-              1.557
+              1.565
             ]
           ],
-          "colour": "#F4F1E6",
+          "colour": "#96548B",
           "button": {
             "push": [
               0,
@@ -1854,7 +1880,8 @@
       "material": "metal",
       "tag": "fixed",
       "behaviour": "homers_car",
-      "note": "Pink four-door sedan, nose uphill on the west half of the drive. The wheels and door pivots follow its 8.5 percent grade.",
+      "note": "The sedan is split in its model pose. Seat the whole assembly on the long, gentle drive, including both axles and all four hinges.",
+      "park": {"slope": "driveway slope", "grade": 0.085},
       "source": {"model": "pink_sedan"},
       "fit": {"x": 1.938},
       "at": {"x": 13.25, "y": 6.0, "z": {"bottom": 0.0426}},
@@ -2075,15 +2102,15 @@
     {
       "name": "west lawn tree",
       "at": [
-        1.14,
-        2.8
+        -0.53,
+        5.84
       ],
       "size": [
         3.45,
         3.1,
         2.75
       ],
-      "bottom": 1.85,
+      "bottom": 2.32,
       "bark": "bark",
       "foliage": [
         "leaf",
@@ -2094,15 +2121,15 @@
     {
       "name": "east lawn tree",
       "at": [
-        8.72,
-        2.55
+        17.12,
+        4.7
       ],
       "size": [
-        2.75,
-        2.6,
-        2.4
+        3.24,
+        3.04,
+        3.12
       ],
-      "bottom": 1.75,
+      "bottom": 2.35,
       "bark": "bark",
       "foliage": [
         "leaf",
@@ -2122,9 +2149,9 @@
       ],
       "bottom": 0.12,
       "size": [
-        0.76,
-        0.56,
-        0.56
+        0.71,
+        0.55,
+        0.5
       ],
       "foliage": [
         "leaf",
@@ -2178,9 +2205,9 @@
       ],
       "bottom": 0.12,
       "size": [
-        0.74,
-        0.56,
-        0.58
+        0.7,
+        0.55,
+        0.54
       ],
       "foliage": [
         "leaf",
@@ -2209,6 +2236,10 @@
         "leaf shade"
       ]
     },
+    {"name": "neighbourhood east crowns", "at": [22.5, 4], "skyline": true, "to": [23.8, 25], "size": [6.9, 7.3, 7.4], "foliage": ["leaf", "leaf light", "leaf shade"]},
+    {"name": "neighbourhood north crowns", "at": [-6.7, 35], "skyline": true, "to": [23, 34.5], "size": [8.8, 8.2, 11.3], "foliage": ["leaf", "leaf light", "leaf shade"]},
+    {"name": "neighbourhood west crowns", "at": [-13, 5], "skyline": true, "to": [-14, 28], "size": [8.6, 8.1, 9.4], "foliage": ["leaf", "leaf light", "leaf shade"]},
+    {"name": "across the street", "at": [-17, -13.4], "skyline": true, "to": [26, -12.6], "size": [7.3, 6.3, 5.7], "foliage": ["leaf", "leaf light", "leaf shade"]},
     {
       "name": "west side hedge",
       "at": [

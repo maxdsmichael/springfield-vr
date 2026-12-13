@@ -29,7 +29,7 @@ The big door runs in two tracks: straight up beside the doorway, round a bend of
 | Prop | Real size | Tag | From |
 |---|---|---|---|
 | marges car | 4.9 × 1.95 × 1.45 (a 1980s wagon is 4.8 to 5.0 long) | fixed | game, squeezed narrower and lower than the game draws it. A closed body: its underside is capped (`cap`), two axles join the wheels to it, blocks behind the door handles and the tail lights join those to it, an upright centre bar joins the three grille bars to the nose, and a pad under each of two tailgate strips joins it to the tailgate. Its red tail-light lenses in the rear bumper and its headlight lenses are parts (`car tail lights`, `car head lights`) |
-| big door | 4.99 × 2.16, four sections | moves (behaviour garage_door) | built from sizes, off-white, a rib on each section and a handle |
+| big door | 4.99 × 2.16, four sections | moves (behaviour garage_door) | salmon panels with inner ribs, an inside handle and a dark outside plate on the bottom section |
 | door tracks, opener, rail | opener 0.36 × 0.46 × 0.18 | fixed | built from sizes |
 | wall button | plate 0.084 × 0.124, 14 mm proud of the wall, red button 4 cm | fixed, button | one solid added box for the plate, let 2 mm into the wall; button added on its face |
 | workbench | 1.9 long, 0.72 deep, top at 0.9, backboard and shelf to 2.0 | fixed | game, capped. Its face vice is parts: `moving vice jaw` (a slide, 11 cm out, moved only by the handle), `moving vice handle` (a knob of two whole turns between stops, anticlockwise opens, rides on the jaw) and `vice screw`, which is fixed in the jaw and rides with it, running back through the bench's front. `drill peg` is a peg in the backboard under the drill's handle |

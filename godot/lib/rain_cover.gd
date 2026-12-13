@@ -29,25 +29,36 @@ func bake(house: House) -> void:
 		var b := bounds(roof.box)
 		if roof.name == "treehouse pitched roof":
 			tree = b
+		# Scan parallel to the ridge in either orientation. A cut at
+		# the garage wall must stay clear all the way up to the verge.
+		var along := 1 if roof.get("axis") == "north" else 0
+		var across := 1 - along
+		var axis := Vector3.AXIS_X if along == 1 else Vector3.AXIS_Z
 		var area := _footprint(b)
 		var cuts: Array[Rect2i] = []
 		for cut: Array in roof.cut:
 			cuts.append(_footprint(bounds(cut)))
-		for row in range(area.position.y, area.end.y):
-			var z := ORIGIN.y + (row + 0.5) * CELL
-			var high := b.end.y - b.size.y * absf(z - b.get_center().z) / (0.5 * b.size.z)
-			var x := area.position.x
+		cuts.sort_custom(func(a: Rect2i, c: Rect2i) -> bool: return a.position[along] < c.position[along])
+		for row in range(area.position[across], area.end[across]):
+			var distance := ORIGIN[across] + (row + .5) * CELL - b.get_center()[axis]
+			var high := b.end.y - b.size.y * absf(distance) / (.5 * b.size[axis])
+			var start := area.position[along]
 			for cut in cuts:
-				if row >= cut.position.y and row < cut.end.y:
-					if x < cut.position.x:
-						spans.append([high, Rect2i(x, row, cut.position.x - x, 1)])
-					x = maxi(x, cut.end.x)
-			if x < area.end.x:
-				spans.append([high, Rect2i(x, row, area.end.x - x, 1)])
+				if row >= cut.position[across] and row < cut.end[across]:
+					var stop := mini(cut.position[along], area.end[along])
+					if start < stop:
+						spans.append([high, _run(along, row, start, stop)])
+					start = maxi(start, cut.end[along])
+			if start < area.end[along]:
+				spans.append([high, _run(along, row, start, area.end[along])])
 	spans.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for span: Array in spans:
 		heights.fill_rect(span[1], Color(span[0], 0, 0))
 	texture = ImageTexture.create_from_image(heights)
+
+
+static func _run(along: int, row: int, start: int, stop: int) -> Rect2i:
+	return Rect2i(start, row, stop - start, 1) if along == 0 else Rect2i(row, start, 1, stop - start)
 
 
 static func bounds(pair: Array) -> AABB:

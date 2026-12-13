@@ -122,9 +122,12 @@ def bake(objects: list, name: str, in_world: bool, out: str, ground=None) -> bpy
         if len(e.link_faces) == 2 and e.calc_face_angle(0) < CREASE:
             continue
         a, b = e.verts[0].co, e.verts[1].co
-        # The foot of a ramp can run under the lip of the adjoining slab.
-        if paving and max(a.z, b.z) <= ground.matrix_world.translation.z + 0.001 and footprint(a, b) in paving:
-            continue
+        # The ramp's bottom and its toe can both meet the same slab.
+        # The slab already owns the top line, including a flush join.
+        if paving:
+            rim = paving.get(footprint(a, b))
+            if rim and max(a.z, b.z) <= rim[0][1] + 0.001:
+                continue
         line(y_up(a), y_up(b))
     prefix = 'lines_' + (name + '_' if name else '')
     for suffix, fmt, data in (('pos.bin', 'f', pos), ('other.bin', 'f', other), ('idx.bin', 'i', idx)):

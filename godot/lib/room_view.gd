@@ -824,6 +824,10 @@ func _look_through(room: String, view: PackedVector2Array, came: int, deep: int,
 		if _looked_shut[i] == 1:   # a shut door: only its doorway shows, and through a glass pane in it, the room
 			_doorways[p.key[beyond]] = true
 			if p.door and not p.porthole.is_empty():
+				# Only the inside of the front viewer is clear. A tiny
+				# sightline needn't keep the yard awake across the hall.
+				if p.door.entrance and (not _yards.has(beyond) or _eye.distance_squared_to(p.porthole[0]) > 0.64):
+					continue
 				var port_poly := _through(p.porthole, through, to_view)
 				if port_poly.size() >= 3 and not (via_window and _yards.has(beyond)):
 					var pbox: AABB = p.box

@@ -476,7 +476,8 @@ Check these in the headset after changing anything about grabbing. They describe
 **Front hall**
 - Push the doorbell outside the front door, on the porch: inside, above the door, the chime's plunger strikes its short tube, "ding", as the button goes in, and its long tube, "dong", as it comes out. You hear it through the door.
 - Rap either of the chime's tubes with a knuckle or a fingertip, or strike it with something you hold: it rings its own note, louder the harder. Lay a fingertip on it and it stops.
-- Take the front door by its outside knob: it swings in, into the hall. It isn't locked at the start.
+- Push the left knob from the porch. The front door swings into the hall toward the stairs. It starts unlocked.
+- Close the front door and bring one eye up to the peephole from the hall to see the yard. The glass looks dark from the step.
 - Take a jacket off its peg by the front door: it comes away in the hand and drops to the floor. "Tidy the house" hangs it back.
 - Touch the light switch beside the front door, under the chime: the hall goes dark and its ceiling lamp goes out. Touch it again: both come back.
 - At night (Time of day), touch the second switch beside it: the porch light outside goes out and the front yard is a shade darker. Touch it again: both come back. The TV room's switch by the patio door does the same for the back light and the back yard.

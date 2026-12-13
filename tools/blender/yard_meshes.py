@@ -85,6 +85,17 @@ def build_planting(scene, plant, materials, link):
         count = max(1, math.ceil(end.length / (min(w, d) * .68)))
         for i in range(count + 1 if end.length else 1):
             p = end * i / count
+            if plant.get('skyline'):
+                # Seen through most windows. Put detail on the skyline
+                # instead of spending it on lobes hidden in the middle.
+                height = h * rng.uniform(.83, 1.08)
+                crown_cluster(leafy, (p.x, p.y, bottom + .37 * height),
+                              (.57 * w, .56 * d, .49 * height), rng, 0, 4, 9)
+                for side, colour in ((-1, 2), (1, 1)):
+                    q = p + end.normalized() * (side * .22 * min(w, d))
+                    crown_cluster(leafy, (q.x, q.y, bottom + height * rng.uniform(.55, .71)),
+                                  (.32 * w, .34 * d, .31 * height), rng, colour, 4, 7)
+                continue
             crown_cluster(leafy, (p.x, p.y, bottom + .38 * h), (.52 * w, .5 * d, .47 * h), rng, 0)
             for j, (dx, dy, dz) in enumerate(((-.26, .12, .62), (.24, .07, .59), (.03, -.22, .45))):
                 crown_cluster(leafy, (p.x + dx * w, p.y + dy * d, bottom + dz * h),

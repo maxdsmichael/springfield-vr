@@ -35,6 +35,7 @@ uniform vec3 pane_outward = vec3(0.0, 0.0, 1.0);                      // unit no
 uniform float draw_streaks = 1.0;                                     // 0.0 if a game prop already supplies glass_whiteline
 uniform float streak_seed = 0.0;                                      // subtle per-window hand-drawn variation
 uniform float has_interior = 0.0;                                     // 1.0 when backed by a 3D room box
+uniform bool storm = false;                                           // outer light of a projecting bay
 uniform float fade_start = 5.0;
 uniform float fade_end = 6.6;
 uniform float graze_start = 3.8;
@@ -247,6 +248,13 @@ void fragment() {
 	float fresnel = pow(clamp(1.0 - cos_inc, 0.0, 1.0), 3.2);
 	vec3 glass_sheen_col = mix(vec3(0.84, 0.93, 1.0), vec3(0.96, 0.99, 1.0), fresnel) * near_light;
 	float glass_a = clamp(0.045 + sash_rim * 0.075 + fresnel * 0.14, 0.0, 0.30);
+	// A cool patch of sky in daylight from the street. Stay clear up
+	// close, looking out, and wherever a live screen needs to be legible.
+	float daylight = smoothstep(0.30, 0.88, outdoor.g);
+	float reflection = out_side > 0.0 ? daylight * smoothstep(1.6, 5.6, cam_dist) * (1.0 - v_live) : 0.0;
+	vec3 sky = mix(vec3(0.16, 0.58, 0.68), vec3(0.37, 0.80, 0.85), smoothstep(-0.6, 0.6, v_local_xy.y));
+	glass_sheen_col = mix(glass_sheen_col, sky * outdoor.rgb, reflection);
+	glass_a = mix(glass_a, storm ? 0.48 : 0.82, reflection);
 
 	// Layers from the back: the virtual room far off, then the glow or mirror, then the sheen.
 	vec3 col = vec3(0.0);
@@ -263,7 +271,7 @@ void fragment() {
 	vec4 lamp_or_mirror = out_side > 0.0 ? vec4(glow.rgb, glow.a * mix(GLOW_NEAR, 1.0, stand_in)) : mirror;
 	over(col, alpha, lamp_or_mirror.rgb, lamp_or_mirror.a);
 	// The sheen lies gently over the virtual room as interior_a approaches 1.0.
-	over(col, alpha, glass_sheen_col, mix(glass_a, min(glass_a * 0.55, 0.22), interior_a));
+	over(col, alpha, glass_sheen_col, mix(glass_a, min(glass_a * 0.55, 0.22), interior_a * (1.0 - reflection)));
 
 	float streak_w = clamp(max(draw_streaks, interior_a), 0.0, 1.0);
 	if (streak_w > 0.01) {

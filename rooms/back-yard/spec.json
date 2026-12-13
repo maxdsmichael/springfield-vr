@@ -91,7 +91,7 @@
           ]
         ],
         "eave": 5.64,
-        "ridge": 9.4,
+        "ridge": 8.82,
         "colour": "roof"
       },
       {
@@ -166,18 +166,18 @@
   },
   "colours": {
     "drain": "#302B32",
-    "wall": "#F2A07B",
+    "wall": "#E89D93",
     "skirting": "#F4F1E6",
-    "floor": "#6CBF4E",
+    "floor": "#62BD78",
     "ceiling": "#8FC9F0",
     "sky": "#8FC9F0",
     "beyond": "#8FC9F0",
-    "trim": "#F4F1E6",
-    "threshold": "#C8C3B8",
-    "concrete": "#C8C3B8",
+    "trim": "#704025",
+    "threshold": "#ACADC1",
+    "concrete": "#ACADC1",
     "stone": "#A6A298",
     "hedge": "#3F8F3A",
-    "roof": "#6E5249",
+    "roof": "#86502C",
     "fence": "#C28E56",
     "fence dark": "#A67442",
     "bark": "#A46B36",
@@ -238,6 +238,7 @@
     {
       "name": "lisas window",
       "wall": "south",
+      "divided": true,
       "type": "window",
       "from": 3.84,
       "width": 1.2,
@@ -247,6 +248,7 @@
     {
       "name": "barts window",
       "wall": "south",
+      "divided": true,
       "type": "window",
       "from": 7.83,
       "width": 1.6,
@@ -494,7 +496,7 @@
           3.08
         ]
       ],
-      "colour": "trim",
+      "colour": "wall",
       "wall": true
     },
     {

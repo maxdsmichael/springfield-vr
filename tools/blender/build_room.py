@@ -159,7 +159,7 @@ def plan_mesh(name: str, plan: list, z0: float, z1: float, material) -> bpy.type
     return me
 
 
-def wedge_mesh(name: str, lo, hi, up: str, material):
+def wedge_mesh(name: str, lo, hi, up: str, material, base=0.0):
     """A box whose top slopes: level with its bottom along the edge away from the wall `up`, and full
     height along the edge toward it. Returns the mesh, and the slope the body walks up, as build_stairs
     gives a flight's: four corners for each side (under the ground at its foot, its top, the end of a
@@ -176,10 +176,16 @@ def wedge_mesh(name: str, lo, hi, up: str, material):
         return p
 
     b = bmesh.new()
-    sides = [[b.verts.new(point(across, along, z)) for along, z in ((0, 0), (run, 0), (run, rise))] for across in (0, 1)]
-    (a0, a1, a2), (b0, b1, b2) = sides
-    for face in ((a0, a1, a2), (b0, b2, b1), (a0, a2, b2, b0), (a1, b1, b2, a2), (a0, b0, b1, a1)):
-        b.faces.new(face)
+    # Where the low end meets a paved path its top is already above the
+    # lawn. Carry the underside all the way down on both exposed shoulders.
+    profile = [(0, 0), (run, rise), (run, -base)]
+    if base > 0:
+        profile.append((0, -base))
+    a, b_side = [[b.verts.new(point(across, along, z)) for along, z in profile] for across in (0, 1)]
+    b.faces.new(a)
+    b.faces.new(b_side)
+    for i in range(len(profile)):
+        b.faces.new((a[i-1], a[i], b_side[i], b_side[i-1]))
     bmesh.ops.recalc_face_normals(b, faces=b.faces)
     me = bpy.data.meshes.new(name)
     b.to_mesh(me)
@@ -503,6 +509,17 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
     if prop.get('add') and whole:
         lo, hi = bounds(whole)
         report['props'][prop['name']]['whole'] = [round(v, 3) for v in hi - lo]
+    if 'park' in prop:
+        # The model and its measured door splits share the original pitch. Rotate their
+        # common parent once, then seat the lowest tread on the plane of the paving.
+        parking = prop['park']
+        low, high = next(b['box'] for b in spec['boxes'] if b['name'] == parking['slope'])
+        grade = (high[2] - low[2]) / (high[1] - low[1])
+        ob.rotation_euler.x = math.atan(grade) - math.atan(parking['grade'])
+        rotation = ob.rotation_euler.to_matrix()
+        clearance = min(p.z - grade * p.y for p in (rotation @ v.co for v in me.vertices))
+        ob.location.z = low[2] + grade * (origin.y - low[1]) - clearance
+        report['props'][prop['name']]['at'] = [round(v, 4) for v in ob.location]
     print('PROP', prop['name'], 'parts', count, 'size', [round(v, 2) for v in size], 'at', [round(v, 2) for v in origin])
 
 
@@ -1295,7 +1312,7 @@ def build_shell(scene, spec: dict, report: dict) -> None:
                 centre = w['o'] + w['a'] * ((a0 + a1) / 2) + w['out'] * (thick / 2) + Vector((0, 0, z))
                 size = [abs(w['a'][i]) * op['width'] + abs(w['out'][i]) * 0.015 for i in (0, 1)]
                 link(scene, op['name'] + ' pane', None, centre, pane=[size[0], op['height'], size[1]])
-            if op['type'] == 'window' and outdoors:   # the house's window seen from outside: a hole in a white frame
+            if op['type'] == 'window' and outdoors:
                 z0, z1 = op['sill'], op['sill'] + op['height']
                 # Where a room's own window stands right behind it, the two holes make one and nothing stands
                 # in it: the glass is clear both ways. From outside you see into the room (godot/lib/room_view.gd
@@ -1304,8 +1321,12 @@ def build_shell(scene, spec: dict, report: dict) -> None:
                 cutters = [on_wall('cut', wall, a0, a1, z0, z1, -0.05, thick + 0.05, M['wall'])]
                 if not window_behind(spec, op):
                     on_wall('glass ' + op['name'], wall, a0, a1, z0, z1, thick - 0.02, thick - 0.01, M['sky'], 'sky')
+                if op.get('bay') or op.get('divided'):
+                    street_window(scene, op, w['o'].y, M)
                 for part, (b0, b1, c0, c1) in (('left', (a0 - 0.08, a0, z0, z1)), ('right', (a1, a1 + 0.08, z0, z1)),
                                                ('top', (a0 - 0.08, a1 + 0.08, z1, z1 + 0.08)), ('sill', (a0 - 0.12, a1 + 0.12, z0 - 0.06, z0))):
+                    if op.get('bay'):
+                        continue
                     on_wall('%s frame %s' % (op['name'], part), wall, b0, b1, c0, c1, -0.05 if part == 'sill' else -0.025, 0.0, M['trim'], 'trim')
             elif op['type'] == 'window':
                 cutters = [on_wall('cut', wall, a0, a1, op['sill'], op['sill'] + op['height'], -0.05, thick + 0.05, M['wall'])]
@@ -1429,6 +1450,118 @@ def floor_mesh(scene, spec: dict, M: dict) -> None:
     link(scene, 'floor', me, kind='floor')
 
 
+def trim_mesh(scene, name, parts, kind='trim'):
+    """Keep the fixed pieces of one sash or fascia together in a single draw per paint."""
+    bm = bmesh.new()
+    for part in parts:
+        bm.from_mesh(part)
+    mesh = door_mesh(name, bm, Vector(), [parts[0].materials[0]])
+    for part in parts:
+        bpy.data.meshes.remove(part)
+    return link(scene, name, mesh, kind=kind, solid=True, surface='wood')
+
+
+def street_window(scene, op: dict, wall: float, M: dict) -> None:
+    x, width = op['from'], op['width']
+    z, top = op['sill'], op['sill'] + op['height']
+    mid, half = x + width / 2, z + op['height'] / 2
+    name = op['name']
+    trim = M['trim']
+
+    def upright(cx, y, w):
+        return box_mesh(name, (cx - w, y - .032, z), (cx + w, y + .032, top), trim)
+
+    if not op.get('bay'):
+        side = -1 if op['wall'] == 'north' else 1
+        bars = [upright(mid, wall + side * .014, .026)]
+        for a, b in ((x, mid - .026), (mid + .026, x + width)):
+            y = wall + side * .014
+            bars.append(box_mesh(name, (a, y - .019, half - .018), (b, y + .019, half + .018), trim))
+        trim_mesh(scene, name + ' sash', bars)
+        return
+
+    # The two angled lights return to the jambs. The same points locate the
+    # glazing, the rail halfway up, the projecting stool and the curved hood.
+    depth = op['bay']
+    front = wall - depth
+    corner = width * .27
+    path = [(x, wall), (mid - corner, front), (mid + corner, front), (x + width, wall)]
+    rim = [(x - .095, wall), (mid - corner - .05, front - .075),
+           (mid + corner + .05, front - .075), (x + width + .095, wall)]
+    stool = plan_mesh(name, rim, z - .085, z, trim)
+    link(scene, name + ' frame sill', stool, kind='wall', solid=True, surface='wood')
+    bars = [upright(px, py, .034) for px, py in path]
+    bars.append(upright(mid, front, .022))
+    for i, ((a, u), (b, v)) in enumerate(zip(path, path[1:])):
+        delta = Vector((b - a, v - u))
+        inset = delta.normalized() * .032
+        off = Vector((-inset.y, inset.x)) * .7
+        left, right = Vector((a, u)) + inset, Vector((b, v)) - inset
+        bars.append(plan_mesh(name, [left - off, right - off, right + off, left + off],
+                              half - .021, half + .021, trim))
+        pane = link(scene, '%s light %d' % (name, i), None, ((a + b) / 2, (u + v) / 2, half),
+                    pane=[delta.length, top - z, .012], storm=True)
+        pane.rotation_euler.z = math.atan2(v - u, b - a)
+    bars.append(plan_mesh(name, rim, top, top + .075, trim))
+    trim_mesh(scene, name + ' sash', bars)
+
+    # A half dome, flattened slightly, with a rolled bottom edge. The back
+    # stops at the house face. No second plate running through the inside wall.
+    bm = bmesh.new()
+    rows = []
+    for j in range(7):
+        angle = j * math.pi / 14
+        radius = math.cos(angle)
+        row = []
+        for i in range(17):
+            t = math.pi * i / 16
+            row.append(bm.verts.new((mid - (width / 2 + .11) * math.cos(t) * radius,
+                                     wall - (depth + .19) * math.sin(t) * radius,
+                                     top + .075 + .505 * math.sin(angle))))
+        rows.append(row)
+        if j:
+            for i in range(16):
+                bm.faces.new([rows[j-1][i], rows[j-1][i+1], row[i+1], row[i]])
+    apex = bm.verts.new((mid, wall, top + .58))
+    for i in range(16):
+        bm.faces.new([rows[-1][i], rows[-1][i+1], apex])
+    bm.faces.new(rows[0])
+    bm.faces.new([row[0] for row in rows] + [apex] + [row[-1] for row in reversed(rows)])
+    hood = door_mesh(name + ' hood', bm, Vector(), [M['hood']])
+    link(scene, name + ' hood', hood, kind='trim', solid=True, surface='wood')
+
+
+def front_gable(scene, roof: dict, M: dict) -> None:
+    """The overhanging rake and the fixed four-light window of an unoccupied attic."""
+    (left, face), (right, _) = roof['box']
+    eave, ridge = roof['eave'], roof['ridge']
+    mid = (left + right) / 2
+    start = max([left] + [hi[0] for lo, hi in roof.get('cut', []) if lo[0] <= left and lo[1] <= face < hi[1]])
+    rise = (ridge - eave) / (right - mid)
+    along = [(start, eave + (start - left) * rise), (mid, ridge), (right, eave)]
+    strip = along + [(x, z - .135) for x, z in reversed(along)]
+    # The bottom of the rake shadows the wall and projects past the attic casing.
+    bm = bmesh.new()
+    door_slab(bm, lambda x, z, y: Vector((x, y, z)), strip, face - roof['verge'], face, 0)
+    fascia = door_mesh(roof['name'] + ' verge', bm, Vector(), [M[roof['colour']]])
+    link(scene, roof['name'] + ' verge', fascia, kind='trim', solid=True)
+    if 'loft' not in roof:
+        return
+    side = roof['loft']
+    l, r = mid - side / 2, mid + side / 2
+    low = eave + .28
+    high = low + side
+    cross = (low + high) / 2
+    parts = []
+    for a, b, c, d in [(l - .06, l, low, high), (r, r + .06, low, high),
+                       (l - .06, r + .06, high, high + .06), (l - .08, r + .08, low - .065, low),
+                       (mid - .022, mid + .022, low, high),
+                       (l, mid - .022, cross - .022, cross + .022), (mid + .022, r, cross - .022, cross + .022)]:
+        parts.append(box_mesh('attic casing', (a, face - .085, c), (b, face - .02, d), M['trim']))
+    trim_mesh(scene, roof['name'] + ' loft frame', parts)
+    glass = box_mesh('attic glass', (l - .06, face - .02, low - .055), (r + .06, face, high + .06), M['attic'])
+    link(scene, roof['name'] + ' loft glass', glass, kind='trim', solid=True, surface='glass')
+
 def build_outdoors(scene, spec: dict, M: dict) -> None:
     """An outdoor room (docs/room-spec.md, "Outdoors"): ground out to the sky, except where the house
     stands; a sky dome over it all; and the roofs seen from here. No ceiling. The walls it lists are the
@@ -1481,9 +1614,16 @@ def build_outdoors(scene, spec: dict, M: dict) -> None:
     me.materials.append(sky)
     link(scene, 'sky dome', me, kind='sky', dome=True)
 
-    for r in o.get('roofs', []):   # a gable roof: two slopes up to a ridge running east to west, closed at both ends
+    for r in o.get('roofs', []):
         (x0, y0), (x1, y1) = r['box']
-        mid, eave, cuts = (y0 + y1) / 2, r['eave'], r.get('cut', [])
+        crosswise = r.get('axis') == 'north'
+        cuts = r.get('cut', [])
+        if crosswise:
+            if r.get('verge'):
+                front_gable(scene, r, M)
+            x0, y0, x1, y1 = y0, x0, y1, x1
+            cuts = [[(y, x) for x, y in cut] for cut in cuts]
+        mid, eave = (y0 + y1) / 2, r['eave']
 
         def height(y: float) -> float:
             return eave + (r['ridge'] - eave) * (1 - abs(y - mid) / ((y1 - y0) / 2))
@@ -1506,6 +1646,8 @@ def build_outdoors(scene, spec: dict, M: dict) -> None:
         def face(points, colour: int) -> None:
             vs = []
             for p in points:
+                if crosswise:
+                    p = (p[1], p[0], p[2])
                 key = tuple(round(c, 5) for c in p)
                 if key not in corners:
                     corners[key] = b.verts.new(key)
@@ -1728,7 +1870,7 @@ def door_panels(a0: float, a1: float, height: float, round_top: bool) -> list[tu
 
 
 def door_slab(b, place, outline: list, d0: float, d1: float, material: int,
-              panels: list | None = None, bevel_material: int | None = None) -> None:
+              panels: list | None = None, bevel_material: int | None = None, viewer=None) -> None:
     """A solid shape with that outline (which must bulge outward everywhere), d0 to d1 thick: the leaf.
     When `panels` is supplied, carves manifold bevelled Colonial recesses into both faces so bake_ink.py
     bakes crisp cartoon moulding lines for VR stereo depth perception."""
@@ -1736,6 +1878,26 @@ def door_slab(b, place, outline: list, d0: float, d1: float, material: int,
     back = [b.verts.new(place(a, z, d1)) for a, z in outline]
     for k in range(len(outline)):
         b.faces.new((front[k], back[k], back[k - 1], front[k - 1])).material_index = material
+    if viewer:
+        # A bevelled sleeve through the actual slab. The hall end flares out so
+        # the rim stays readable with one eye close to the door.
+        rows = []
+        for depth, radius, outer, colour in [(d0, .029, front, 0), (d0 - .005, .027, None, 2),
+                                              (d0 - .005, .022, None, 2), (d1 + .003, .014, None, 1),
+                                              (d1 + .003, .019, None, 2), (d1, .021, back, 2)]:
+            circle = [(viewer[0] + radius * math.cos(math.tau * i / 20),
+                       viewer[1] - radius * math.sin(math.tau * i / 20)) for i in range(20)]
+            ring = [b.verts.new(place(a, z, depth)) for a, z in circle]
+            if outer:
+                vs = list(reversed(outer)) + ring
+                loops = [[Vector((a, z, 0)) for a, z in p] for p in (reversed(outline), circle)]
+                for tri in tessellate_polygon(loops):
+                    b.faces.new([vs[i] for i in tri]).material_index = material
+            if rows:
+                for k in range(len(ring)):
+                    b.faces.new((rows[-1][k-1], rows[-1][k], ring[k], ring[k-1])).material_index = colour
+            rows.append(ring)
+        return
     if not panels:
         b.faces.new(front).material_index = material
         b.faces.new(back[::-1]).material_index = material
@@ -1801,7 +1963,7 @@ def build_doors(scene, spec: dict, report: dict) -> None:
         b = bmesh.new()
         opening = door_outline(a0, a1, height, round_top, 0.0)
         door_ring(b, place, opening, door_outline(a0, a1, height, round_top, CASING), -CASING_DEPTH, 0.0, 0)
-        door_ring(b, place, opening, door_outline(a0, a1, height, round_top, CASING), far, far + CASING_DEPTH, 1)   # the far face's casing: outdoors, a front door's is white
+        door_ring(b, place, opening, door_outline(a0, a1, height, round_top, CASING), far, far + CASING_DEPTH, 1)
         door_ring(b, place, door_outline(a0, a1, height, round_top, -LINING), door_outline(a0, a1, height, round_top, -0.001), 0.0, far,
                   1 if d.get('entrance') else 0)   # a hair inside the wall's cut, so the two never flicker. A front door's is the outside's colour
         if d.get('entrance'):   # a sill board across the doorway's floor, in front of the shut door on the outside
@@ -1824,9 +1986,27 @@ def build_doors(scene, spec: dict, report: dict) -> None:
         b = bmesh.new()
         colour_key = d.get('colour', 'door')
         bevel_mat = flat_material('door bevel ' + colour_key, darken_hex(spec['colours'][colour_key], 0.87))
+        viewer = ((a0 + a1) / 2, d['peephole']) if 'peephole' in d else None
+        paints = [M[colour_key], bevel_mat]
+        if viewer:
+            paints = [M[colour_key], flat_material('viewer glass', '#241832'), M[d.get('plate', 'knob')]]
         door_slab(b, place, door_outline(a0, a1, height, round_top, -LINING - LEAF_GAP, FLOOR_GAP), face, face + back, 0,
-                  panels=door_panels(a0, a1, height, round_top), bevel_material=1)
-        leaf = link(scene, op['name'] + ' door', door_mesh(op['name'] + ' door', b, hinge_point, [M[colour_key], bevel_mat]), hinge_point)
+                  panels=None if viewer else door_panels(a0, a1, height, round_top), bevel_material=1, viewer=viewer)
+        leaf = link(scene, op['name'] + ' door', door_mesh(op['name'] + ' door', b, hinge_point, paints), hinge_point)
+        if viewer:
+            # One-way glass. Its outward face is dark from the step. Seen from
+            # the hall the reverse is culled, leaving a direct stereo sightline.
+            centre = place(*viewer, face + back + .002)
+            disk = bpy.data.meshes.new('viewer glass')
+            points = [place(viewer[0] + .015 * math.cos(math.tau * i / 20),
+                            viewer[1] + .015 * math.sin(math.tau * i / 20), face + back + .002) - centre for i in range(20)]
+            disk.from_pydata(points, [], [list(range(20))])
+            if w['a'].cross(Vector((0, 0, 1))).dot(w['out']) < 0:
+                disk.flip_normals()
+            disk.materials.append(paints[1])
+            lens = link(scene, op['name'] + ' viewer glass', disk, centre - hinge_point,
+                        kind='part', tag='moves', closed=True, decoration=True, one_way=True)
+            lens.parent = leaf
         # It swings counter-clockwise about the hinge line seen from above when, from the hinge, the door
         # lies along `away` with the way it opens to the left of that; otherwise the line points down.
         away = w['a'] if hinge_low else -w['a']
@@ -1842,7 +2022,8 @@ def build_doors(scene, spec: dict, report: dict) -> None:
                                                  'at': [round(v, 3) for v in hinge_point], 'parts': 1, 'faces': len(leaf.data.polygons)}
 
         # A round knob on each face, near the free edge. They ride on the door; a hand takes the door by them.
-        knob_along = l1 - BACKSET if hinge_low else l0 + BACKSET
+        backset = .106 if 'plate' in d else BACKSET
+        knob_along = l1 - backset if hinge_low else l0 + backset
         sides = [('knob', face + (0.0 if inward else -LEAF), -1.0), ('knob beyond', face + (LEAF if inward else 0.0), 1.0)]
         for suffix, surface, outward in sides:
             centre = place(knob_along, KNOB_HEIGHT, surface + outward * 0.045)
@@ -1853,8 +2034,16 @@ def build_doors(scene, spec: dict, report: dict) -> None:
             for radius, depth, middle in ((0.026, 0.008, 0.004), (0.009, 0.03, 0.02)):   # the round plate on the door, the neck
                 bmesh.ops.create_cone(b, cap_ends=True, segments=16, radius1=radius, radius2=radius, depth=depth,
                                       matrix=Matrix.Translation(at_face + facing * middle) @ turn)
-            bmesh.ops.create_uvsphere(b, u_segments=16, v_segments=8, radius=0.028, matrix=Matrix.Translation(centre))
-            me = door_mesh(op['name'] + ' ' + suffix, b, centre, [M[d.get('knob', 'knob')]])
+            bmesh.ops.create_uvsphere(b, u_segments=16, v_segments=8, radius=.035 if 'plate' in d else .028, matrix=Matrix.Translation(centre))
+            paints = [M[d.get('knob', 'knob')]]
+            if 'plate' in d:
+                paints.append(M[d['plate']])
+                plate = bmesh.ops.create_cube(b, size=1.0)['verts']
+                bmesh.ops.scale(b, vec=(.096, .19, .006), verts=plate)
+                bmesh.ops.transform(b, matrix=Matrix.Translation(at_face + facing * .003 - Vector((0, 0, .017))) @ turn, verts=plate)
+                for f in {f for v in plate for f in v.link_faces}:
+                    f.material_index = 1
+            me = door_mesh(op['name'] + ' ' + suffix, b, centre, paints)
             me.shade_smooth()
             me.set_sharp_from_angle(angle=math.radians(CREASE))
             knob = link(scene, op['name'] + ' ' + suffix, me, centre - hinge_point, kind='part', tag='moves', solid=True, handle=True)
@@ -1883,7 +2072,7 @@ def build_doors(scene, spec: dict, report: dict) -> None:
             out_dir = w['out']
             turn_out = Vector((0, 0, 1)).rotation_difference(out_dir).to_matrix().to_4x4()
             turn_ax = Vector((0, 0, 1)).rotation_difference(w['a']).to_matrix().to_4x4()
-            brass_key = d.get('knob', 'knob')
+            brass_key = d.get('plate', d.get('knob', 'knob'))
             brass_mat = M[brass_key]
             bronze_mat = flat_material('knocker bronze ' + brass_key, darken_hex(spec['colours'][brass_key], 0.78))
 
@@ -2051,7 +2240,7 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
             continue
         foot = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))   # its own origin, so a "grabbable" box turns about itself
         if 'slope' in b:   # a wedge the body walks up: a driveway up to a garage floor
-            me, ramp = wedge_mesh(b['name'], lo - foot, hi - foot, b['slope'], M[b['colour']])
+            me, ramp = wedge_mesh(b['name'], lo - foot, hi - foot, b['slope'], M[b['colour']], max(0, foot.z))
             link(scene, b['name'], me, foot, kind='trim', tag='fixed', solid=True, ramp=ramp, surface=b.get('surface', 'wood'))
             note(b['name'], b['box'][0], b['box'][1], 'fixed')
             continue

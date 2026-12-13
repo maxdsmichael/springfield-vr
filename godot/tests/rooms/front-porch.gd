@@ -112,6 +112,9 @@ func _door_from_outside() -> void:
 	if outside.is_empty():
 		return
 	var at: Vector3 = outside[0].global_position
+	t.check("from the street the knob is on the left of the arch", at.x < 5.34 and door._pivot.x > 6.0)
+	var reach: float = outside[0].visibility_range_end
+	t.check("the outside knob stays visible from the far sidewalk", reach == 0.0 or reach > 16.0)
 	t.check("the outside knob is in the doorway, reachable from the step (%.2f m in, %.2f m up)" % [FACE - at.z, at.y], at.z > 5.24 and at.z < FACE and at.y > 0.85 and at.y < 1.05)
 	var back := Vector3(0, 0, 0.35)   # out on the porch
 	await t._go(t.left, at + back)
@@ -234,6 +237,12 @@ func _what_is_drawn() -> void:
 	view.settle()
 	t.check("from the start, the porch is drawn", view.drawn.has("room " + ROOM))
 	t.check("and the hall isn't, behind the shut door", not view.drawn.has("room front-hall"))
+	camera.look_at_from_position(Vector3(5.64, 1.68, 5.18), Vector3(5.64, 1.68, 6.0))
+	await t._frames(4)
+	view.settle()
+	t.check("a close look out through the viewer draws the porch with the door still shut",
+			view.drawn.has("room " + ROOM) and absf(door.angle()) < .001)
+	camera.look_at_from_position(t.app.house.spawn_at + Vector3(0, 1.6, 0), Vector3(5.64, 1.2, 5.48))
 	door.set_angle(deg_to_rad(80.0))
 	await t._frames(3)
 	t.check("open the door and the hall is drawn", view.drawn.has("room front-hall"))
@@ -264,12 +273,21 @@ func _no_sky_slabs() -> void:
 	var living: Array = t.app.house.get_node("living-room").find_children("sky*", "MeshInstance3D", true, false)
 	t.check("the living room's west window beside the fireplace is also clear to the side yard", living.all(func(mi: Node3D) -> bool: return not mi.is_visible_in_tree()))
 	var bedroom: Array = t.app.house.get_node("parents-bedroom").find_children("sky*", "MeshInstance3D", true, false)
-	t.check("the parents' bedroom west window behind the chimney keeps its panel", bedroom.any(func(mi: Node3D) -> bool: return mi.is_visible_in_tree()))
+	t.check("the parents' west window looks past the chimney with no sky panel sticking out",
+			bedroom.size() == 2 and bedroom.all(func(mi: Node3D) -> bool: return not mi.is_visible_in_tree()))
 	var glass: Array = t.app.house.get_node(ROOM).find_children("glass*", "MeshInstance3D", true, false)
-	var frames: Array = t.app.house.get_node(ROOM).find_children("* frame sill", "MeshInstance3D", true, false)   # one to a window
-	var looked_in: int = view._windows_into.get(ROOM, []).size()
-	t.check("each of the porch's %d windows is clear with its room looked into (%d), or has sky glass (%d), and those show" % [frames.size(), looked_in, glass.size()],
-		frames.size() >= 6 and looked_in >= 5 and looked_in + glass.size() == frames.size() and glass.all(func(mi: Node3D) -> bool: return mi.is_visible_in_tree()))
+	# The bedroom's side sill shares the side sash batch. Check that
+	# opening separately so a missing portal cannot hide a missing frame.
+	var west := 0
+	for i: int in view._windows_into.get(ROOM, []):
+		var w: Dictionary = view.windows[i]
+		if w.room == "parents-bedroom" and w.axis == 0 and w.out == -1:
+			west += 1
+	t.check("the new west bedroom sash opens onto the garden path", west == 1)
+	var frames: Array = t.app.house.get_node(ROOM).find_children("* frame sill", "MeshInstance3D", true, false)
+	var looked_in: int = view._windows_into.get(ROOM, []).size() - west
+	t.check("each of the other %d porch windows is clear with its room looked into (%d), or has sky glass (%d), and those show" % [frames.size(), looked_in, glass.size()],
+		frames.size() >= 8 and looked_in >= 5 and looked_in + glass.size() == frames.size() and glass.all(func(mi: Node3D) -> bool: return mi.is_visible_in_tree()))
 	for i: int in view._windows_into.get(ROOM, []):   # no glass stands in a window that is looked into
 		var corners: Array = view.windows[i].corners
 		var hole := AABB(corners[0], corners[7] - corners[0]).grow(RoomView.WALLS)
@@ -376,6 +394,8 @@ func _mailbox_and_birdbath() -> void:
 	t.check("the curbside mailbox has its hinged front door, pivoting red flag and rolled morning newspaper",
 			door != null and flag != null and paper != null)
 	if door != null and flag != null:
+		var reach := (door.part as MeshInstance3D).visibility_range_end
+		t.check("a closed mailbox hides its paper even from the far sidewalk", reach == 0.0 or reach > 16.0)
 		door.set_angle(door.high * 0.85)
 		flag.set_angle(flag.high * 0.9)
 		await t._frames(4)
@@ -426,7 +446,7 @@ func _window_streaks_door_panels_and_hand_shadow() -> void:
 	t.check("every window across the house carries its Simpsons cartoon glass & 3D interior-mapping pane (missing=%s, bare_streaks=%s)" % [
 		missing_panes, bare_streaked], missing_panes.is_empty() and bare_streaked)
 
-	# 2. The front door has 3D recessed Colonial panels with baked cartoon ink lines for binocular stereo depth.
+	# 2. A smooth entrance with a real hole, a one-way pane and a moving ring.
 	var front: Door = t._holdable("front door", "front-hall")
 	var front_lines: MeshInstance3D = null
 	if front != null and front.part != null:
@@ -434,8 +454,10 @@ func _window_streaks_door_panels_and_hand_shadow() -> void:
 	var line_tris := 0
 	if front_lines != null and front_lines.mesh != null and front_lines.mesh.get_surface_count() > 0:
 		line_tris = front_lines.mesh.get_faces().size() / 3
-	t.check("the front door has 3D recessed Colonial panels with baked cartoon ink lines (%d line tris)" % line_tris, line_tris >= 80)
-	t.check("the front door has its sculpted brass eagle knocker ring", front != null and front.knocker != null)
+	var lens := front.part.find_child("front viewer glass", true, false) as MeshInstance3D if front else null
+	t.check("the inked leaf carries a centred viewer above its ring", lens != null and line_tris >= 32
+			and absf(lens.global_position.x - 5.64) < .001 and absf(lens.global_position.y - 1.68) < .001)
+	t.check("the front door has its sculpted eagle knocker ring", front != null and front.knocker != null)
 	if front != null and front.knocker != null:
 		var heard_knocks := [0]
 		var on_knock := func(_hard: float): heard_knocks[0] += 1

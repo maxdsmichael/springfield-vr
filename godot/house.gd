@@ -1022,6 +1022,30 @@ func _setup_window_panes(layout: Dictionary) -> void:
 		if rname.begins_with("Ink ") or rname == "ShaderWarmup":
 			continue
 		if _yards.has(rname):
+			# The projecting lights share the indoor sash's view through
+			# the wall. Only the latter needs to draw a distant room.
+			for light: Node3D in room_node.get_children():
+				var info := extras(light)
+				if not info.get("storm", false):
+					continue
+				var glass := MeshInstance3D.new()
+				var quad := QuadMesh.new()
+				quad.size = Vector2(info.pane[0], info.pane[1])
+				glass.mesh = quad
+				glass.name = "pane_surface"
+				glass.set_meta("no_ink", true)
+				glass.set_meta("window_pane", true)
+				var coat := ShaderMaterial.new()
+				coat.shader = window_glass_shader
+				coat.set_shader_parameter("pane_size", quad.size)
+				coat.set_shader_parameter("pane_center", light.global_position)
+				coat.set_shader_parameter("pane_outward", light.global_basis.z)
+				coat.set_shader_parameter("storm", true)
+				coat.set_shader_parameter("draw_streaks", .26)
+				coat.set_shader_parameter("streak_seed", float(streak_idx) * 1.37)
+				glass.material_override = coat
+				light.add_child(glass)
+				streak_idx += 1
 			var yard_mid := room_node.global_position
 			if rooms_layout.has(rname):
 				var yb: Array = rooms_layout[rname]
@@ -1287,6 +1311,15 @@ func _apply_distance_lod() -> void:
 			else:
 				mesh_end = 0.0
 				outline_end = 14.0
+			# Keep the entry hardware and the mailbox lid with their
+			# frames across the street. Only the fine outlines fall away.
+			if rname == "front-hall" and extras(mi.get_parent()).get("entrance", false):
+				mesh_end = 0.0
+			if rname == "front-porch":
+				var parent := mi.get_parent()
+				if info.get("behaviour") == "doorbell" or extras(parent).get("behaviour") == "doorbell" \
+						or parent.name == &"mailbox" or parent.name == &"moving mailbox flag":
+					mesh_end = 0.0
 			# A fixed mesh without its own silhouette is inked in the room bake.
 			# It must stay with that ink or we leave a floating outline behind.
 			var own_ink := false
@@ -1696,7 +1729,9 @@ func _suppress_transparent_ink(root: Node) -> void:
 			continue
 		if mi.material_override == ink_material or mi.material_override == line_material:
 			continue
-		if not _all_surfaces_transparent(mi):
+		# One-way glass has an opaque front. Its inverted ink hull
+		# would fill in the view from the clear side.
+		if not _all_surfaces_transparent(mi) and not extras(mi).get("one_way", false):
 			continue
 		for child in mi.get_children():
 			if child is MeshInstance3D and child.material_override == ink_material:

@@ -517,14 +517,31 @@ class HouseLayout(unittest.TestCase):
             self.assertAlmostEqual(got, expected)
         drive, = [p for p in yards['front-porch']['paths'] if p['up']]
         self.assertEqual(drive['up'], 'north')
-        self.assertAlmostEqual(drive['box'][0][2], 5.48)
-        self.assertAlmostEqual(drive['box'][1][2], 9.48)
+        toe, slope, apron = yards['front-porch']['drive']
+        self.assertEqual(slope, drive['box'])
+        self.assertAlmostEqual(slope[0][2], apron[1][2])
+        self.assertAlmostEqual(slope[1][2], toe[0][2])
+        self.assertAlmostEqual(slope[0][1], toe[1][1])
+        self.assertAlmostEqual(slope[1][1], apron[1][1])
+        self.assertAlmostEqual((slope[1][1] - slope[0][1]) / (slope[1][2] - slope[0][2]), .044)
         self.assertFalse(build.house_layout(['kitchen']).get('leaf_yards'))
+
+    def test_leaves_only_hit_the_hedge_in_the_playable_yard(self):
+        import build
+        hedge = {'at': [1, 2], 'to': [2, 2], 'size': [1, 1, 1]}
+        row = dict(hedge, skyline=True, at=[21, 2], to=[23, 2])
+        layout = build.leaf_layout({'plantings': [hedge, row]}, 0, 0, 0)
+        self.assertEqual(len(layout['plants']), 1)
+        self.assertLess(layout['plants'][0][1][0], 3)
 
     def test_weather_uses_the_same_pitched_roofs_and_cutouts_as_the_yard(self):
         import build
         layout = build.house_layout(['back-yard', 'front-porch'])
         roofs = {r['name']: r for r in layout['roofs']}
+        garage = roofs['garage roof']
+        self.assertEqual(garage['axis'], 'north')
+        self.assertAlmostEqual(sum(point[0] for point in garage['box']) / 2, 13.92)
+        self.assertAlmostEqual(garage['cut'][0][1][2], garage['box'][1][2])
         tree = roofs['treehouse pitched roof']
         self.assertEqual(tree['room'], 'back-yard')
         low, high = tree['box']

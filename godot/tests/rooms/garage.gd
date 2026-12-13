@@ -83,6 +83,24 @@ func _yard_work(t: Node) -> void:
 	t.app.house.tidy()
 
 
+func _check_grade(t: Node, car: Node) -> void:
+	# Check the mesh itself, since a parked car can have a perfectly
+	# level seat and still float by one axle after the ramp changes.
+	var road: Node = t.app.weather.fall.drive
+	var body: MeshInstance3D = car.prop
+	var lowest := [INF, INF, INF, INF]
+	for i in body.mesh.get_surface_count():
+		var vertices: PackedVector3Array = body.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+		for p in vertices:
+			var world := body.to_global(p)
+			var corner := (1 if p.x > 0 else 0) + (2 if p.z > 0 else 0)
+			lowest[corner] = minf(lowest[corner], world.y - road.floor_at(world.z))
+	t.check("each tire rests within a millimetre of the drive (%s)" % [lowest],
+			lowest.all(func(clearance: float) -> bool: return absf(clearance) < .001))
+	var pitch: float = (road.floor_at(6.5) - road.floor_at(8.5)) / 2.0
+	t.check("the seat, wheel and controls follow the drive", car.frame.global_basis.y.is_equal_approx(Vector3(0, 1, pitch).normalized()))
+
+
 func _drivers(t: Node) -> void:
 	var cars := [t._behaviour("marges_car (marges car)")]
 	if t.app.house.has_node("front-porch"):
@@ -96,6 +114,7 @@ func _drivers(t: Node) -> void:
 		t.app.player.spawn(car.frame.to_global(Vector3(-1.5,0,1.65)),0)
 		await t._frames(6)
 		if car.sedan:
+			_check_grade(t, car)
 			for door: Door in car.doors:
 				var handle: Vector3 = door.knobs[0].global_position
 				await t._go(t.left, handle)
@@ -411,12 +430,12 @@ func _driveway(t: Node) -> void:
 		await t.get_tree().physics_frame
 		if on_slope == Vector3.ZERO and body.global_position.z > at(0, -3.84, 0).z:   # half way down the slope
 			on_slope = body.global_position
-		if body.global_position.z > at(0, -7.0, 0).z:
+		if body.global_position.z > at(0, -7.98, 0).z:
 			break
 	var out := body.global_position
 	stick.push = Vector2.ZERO
 	t.check("the apron outside is level with the garage floor, and half way down the slope you are half way down (%.2f m)" % on_slope.y, on_slope.y < -0.1 and on_slope.y > -0.25)
-	t.check("door up, the stick walks you out and down the drive to the level of the lawn (you are at %s)" % out, out.z > at(0, -7.0, 0).z and absf(out.y + 0.34) < 0.04)
+	t.check("door up, the stick walks you out and down the drive to the level of the lawn (you are at %s)" % out, out.z > at(0, -7.98, 0).z and absf(out.y + 0.33) < 0.02)
 	body._movement_providers.erase(stick)
 	stick.free()
 	opener.tidy()

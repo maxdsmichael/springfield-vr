@@ -16,14 +16,14 @@ A grandfather clock stands against the stair wall. Beside it, the console has a 
 - **Openings:**
   - living room arch: west wall, 1.20 m along, 1.80 m wide, 2.10 m high
   - dining room arch: east wall, 0.05 m along, 0.80 m wide, 2.10 m high
-  - front door: south wall, 0.70 m along, 1.00 m wide, 2.10 m high, round-topped. The opening is called `front`, so its door is `front door`. It opens onto the front porch (rooms/front-porch), where the app starts. It is the house's entrance (`"entrance": true`): "Doors: All open" in the settings leaves it shut, since you ring the bell and open it yourself. Its frame's outside faces are the porch's white trim (`"frame_beyond"`).
+  - front door: south wall, 0.70 m along, 1.00 m wide, 2.10 m high, round-topped. The opening is called `front`, so its door is `front door`. It opens onto the front porch (rooms/front-porch), where the app starts. It is the house's entrance (`"entrance": true`): "Doors: All open" in the settings leaves it shut, since you ring the bell and open it yourself. Its outside casing and lining use dark brown trim (`"frame_beyond"`).
 - **Stairs:** one straight flight along the east wall, 1.2 m wide, from 1.08 m to 3.96 m along the room, climbing north. 13 risers of 21 cm, up 2.74 m to the stairwell's landing.
 - **Banister and closet:** from the house-shell branch, not this pass. The banister runs down the open side of the flight from a newel post at its foot. The closet is the mystery door in the north-west corner (x 0 to 1.2, y 4.4 to 5.0), kept clear.
 - **Where it sits in the house:** offset `[4.44, -5.24]` (ground floor). West to the living room, east to the dining room, north to the kitchen wall.
 
 ## Layout
 
-Coming in the front door, the stairs are on your right. The door hangs on its west side and swings into the hall, toward the west wall. On that wall, between the door and the living room arch, is a board of three coat pegs with a coat on each. They are hung close and overlap, as coats on pegs do: the middle peg is longer, so the green coat hangs in front of the other two. The doorbell's chime box hangs on the south wall just east of the door, high over its latch side, at about 2 m. Its push is outside, on the porch.
+Coming in the front door, the stairs are on your right. The door hangs on the east jamb and opens toward the stairs. On the west wall, between the door and the living room arch, is a board of three coat pegs with a coat on each. They are hung close and overlap, as coats on pegs do: the middle peg is longer, so the green coat hangs in front of the other two. The doorbell's chime box hangs on the south wall just east of the door, high over its hinge side, at about 2 m. Its push is outside, on the porch.
 
 The closet door needs the space against the west wall. The console stands along the stair rail instead, with the drawer facing west. Its shallow top holds keys, mail and a potted aloe. The clock sits just beyond the console, where the stair wall is tall enough for the whole case. Its dial faces west across the runner toward the valley landscape.
 
@@ -31,7 +31,7 @@ The closet door needs the space against the west wall. The console stands along 
 
 | Prop | Real size | Tag | From |
 |---|---|---|---|
-| front door | leaf 1.0 × 2.1, round top, brown, brass knobs, thumb-turn deadbolt, and outdoor spread-wing brass eagle door knocker | opens | the shared doors part |
+| front door | leaf 1.0 × 2.1, plain coral arch, violet knobs, thumb-turn deadbolt, one-way viewer and a silver-toned eagle knocker | opens | the shared doors part |
 | coat rack | board 1.07 m long, 10 cm tall, at 1.62 m; pegs 6.5 cm long (the middle one 11.5 cm), 31 cm apart, with a flat round end | fixed | built from sizes (`models/wall_box.glb`, CC0, painted wood, is the board) |
 | brown jacket, green coat, red jacket | 50, 46 and 36 cm wide (a man's, a woman's, a boy's); hems at 0.95, 0.86 and 1.2 m | cloth (rags) drawn as coats | built from sizes |
 | console | 0.94 m long, 0.33 m deep, 0.776 m high | fixed, drawer slides | original model with a shared drawer |
@@ -53,7 +53,7 @@ The eight original models come from `tools/blender/make_hall.py`.
 - Take the valley picture down and let go near its place to hang it again.
 - **Umbrella** (`behaviours/umbrella.gd`). Grip the handle with either hand. Step clear of the wall and pull the trigger once to open it. Tilt the pole to move the dry spot. Pull again to fold it. Let go by its shelf to put it away. Tidy returns it folded.
 
-- **Front door** (shared doors part + `lib/interact/door_knocker.gd`). It is not locked at the start. On its outdoor upper arched panel hangs the Simpsons' brass spread-wing eagle door knocker: lift the brass ring up to 80 degrees and let go to rap the strike stud with a wood-and-brass knock and haptic thump. Take the door by either knob, the outside one from the porch, and swing it: it opens into the hall up to 100 degrees, which stops it short of the coats. It clicks gently into the frame or thumps if you slam it. Turn the thumb-turn above the knob a quarter and the shut door stays shut: the knob rattles. "Tidy the room" shuts and unlocks it.
+- **Front door**. It starts unlocked. Push the left knob from the porch or pull from the hall. The east hinge stops at 96 degrees, clear of the bottom stair. The thumb-turn locks the shut door and the knob rattles. Tidy shuts and unlocks it. Bring one eye up to the small viewer above the knocker to see the porch. Its dark outside face keeps the reverse view private. The ring still lifts to 80 degrees and falls onto the stud with a recorded knock and a haptic pulse.
 - **Doorbell chime** (`behaviours/door_chime.gd`). Two brass tubes hang under the box: tube 1, the short one on the west, is the high note; tube 2, the long one, the low note. Strike either with a fingertip, a knuckle or something in your hand, or throw a thing at it, and it rings its own note, louder the harder. It rings on and dies away; a fingertip laid on it while it rings stops it. A thing thrown at the box itself rings nothing.
 - **Doorbell** (`behaviours/doorbell.gd`). The push is outside, on the porch (see its sheet). It drives the chime's plunger, which you can watch: pushed in, the plunger shoots across and strikes tube 1, "ding"; let out, its spring throws it back into tube 2, "dong", like a real two-note chime. Hold it in and you hear only the ding. A thing thrown at the button rings it. The sound comes from the tubes, here in the hall, and reaches the porch through the door. Neither behaviour does anything between strikes.
 - **Jackets** (shared cloth, `"cloth": "rag"` with a `"rail"` and `"look": "coat"` or `"shirt"`). Each hooks its collar directly onto its wooden peg shaft behind the peg's round wooden end-cap, with sloped shoulders draping downward and back toward the wall below the rack board, and a coat or short-sleeved jacket drawn on its front: a collar, lapels, three buttons, sleeves and pockets. Take one anywhere and it comes off with the hand; let go, it drops to the floor. Hold its collar back against the peg and let go to hang it up again, or knocked hard it falls off. "Tidy the room" hangs them back.
@@ -75,7 +75,6 @@ None.
 - The clay shots are drawn by Blender's line finder, which sometimes draws the east wall's hidden bottom edge through the side of the stairs (a stray line or two dashes on the wall under the stairs). It isn't in the app, whose lines are baked from the meshes.
 - The closet door opens up to 95 degrees about its west edge onto a hollow coat-closet interior (`"shelves": 0`), stopping cleanly before meeting the west wall or its skirting.
 - The runner lies on the same teal carpet as the other downstairs rooms.
-- The front door has no window. On the show it has a small one near the top.
 
 ## Sounds
 

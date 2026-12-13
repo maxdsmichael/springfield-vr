@@ -539,7 +539,7 @@ func _plan_weather() -> void:
 	# The front walk clear in summer, then the same walk in autumn with leaves blown about: the pair compare
 	# (`weather:clear_walk`, `weather:autumn_leaves`). Part of this pass, so it runs once and never in the tour.
 	if app.house.layout.has("leaf_yards"):
-		var walk := [Vector3(3.0, 1.25, 12.78), Vector3(1.15, .8, 10.68)]
+		var walk := [LEAF_PATCH + Vector3(.94, 1.58, .68), LEAF_PATCH + Vector3(-.91, 1.13, -1.42)]
 		_weather("clear", "walk", walk)
 		_weather_steps.append({"name": "autumn leaves", "secs": 5.0, "path": walk,
 				"start": func(): app.weather.configure("clear", "autumn"),
@@ -564,7 +564,7 @@ func _plan_weather() -> void:
 	# work separately so the old lawn and blower runs still compare.
 	if app.house.layout.get("leaf_yards", {}).has("front-porch"):
 		_weather_steps.append({"name": "leaf fire", "secs": 6.0,
-			"path": [Vector3(2.75, .6, 13.25), Vector3(2.06, .02, 12.10)],
+			"path": [LEAF_PATCH + Vector3(.69, .93, 1.15), LEAF_PATCH + Vector3.UP * .35],
 			"start": _rake_pile, "action": _light_pile, "end": app.weather.leaves.tidy})
 		var drive: Node = app.weather.fall.drive
 		if not drive.slabs.is_empty():
@@ -583,18 +583,21 @@ func _plan_weather() -> void:
 			"start": func(): app.weather.configure("snow", "winter")})
 
 
+const LEAF_PATCH := Vector3(.39, -.34, 9.06)  # 92 cm east and 1.42 m south of the west tree
+
+
 func _rake_pile() -> void:
 	app.weather.configure("clear", "autumn")
 	for i in 4:
 		var dir := Vector3.RIGHT.rotated(Vector3.UP, i * PI / 2)
 		for j in 6:
-			var p := Vector3(2.06, -.33, 12.10) - dir * (1.12 - j * .128)
+			var p := LEAF_PATCH - dir * (1.12 - j * .128)
 			app.weather.leaves.sweep(p, p + dir * .128, .36)
 
 
 func _light_pile() -> void:
 	var field: Node = app.weather.leaves
-	var leaf = field.nearest(Vector3(2.06, -.33, 12.10), .4)
+	var leaf = field.nearest(LEAF_PATCH, .4)
 	if leaf:
 		field.soak(leaf.point, .025)
 		field.fires.ignite(leaf.point)
@@ -763,7 +766,7 @@ func _process(dt: float) -> void:
 		# and settle all through the step. It keeps the most leaves the field allows in the air (40); wind and
 		# feet alone have never put more than about 8 up at once.
 		var direction := Vector3(sin(_t * 4.2) * .65, -.18, -1)
-		app.weather.leaves.blow(Vector3(2.06, -.13, 12.82), direction, 3.2, .94, dt)
+		app.weather.leaves.blow(LEAF_PATCH + Vector3(0, .2, .72), direction, 3.2, .94, dt)
 	if s.get("scrape", false):
 		var drive: Node = app.weather.fall.drive
 		var z := 5.7 + _t * .78

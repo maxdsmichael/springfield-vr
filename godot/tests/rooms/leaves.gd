@@ -12,7 +12,7 @@ func run(t: Node) -> void:
 	var camera := Camera3D.new()
 	t.add_child(camera)
 	camera.make_current()
-	camera.position = Vector3(2.4, 1.32, 12.94)
+	camera.position = Vector3(.73, 1.32, 9.90)
 	w.configure("clear", "summer")
 	leaves.tidy()
 	await t._frames(4)
@@ -35,16 +35,16 @@ func run(t: Node) -> void:
 	t.check("both yards have a scatter and leaves to spare in the crown",
 			start > 1400 and start < leaves._leaves.size() and _accounted(leaves))
 	var grass := Vector3(3.7, -.34, 9.3)
-	var ramp := Vector3(13.5, -.17, 7.48)
-	t.check("the drive slopes toward the sidewalk", is_equal_approx(leaves.ground.height(ramp), -.17)
-			and leaves.ground.normal(ramp).z > .07 and is_equal_approx(leaves.ground.height(grass), -.34))
+	var ramp := Vector3(13.5, -.165, 7.73)
+	t.check("the drive slopes gently toward the sidewalk", is_equal_approx(leaves.ground.height(ramp), -.165)
+			and absf(leaves.ground.normal(ramp).z - .044) < .001 and is_equal_approx(leaves.ground.height(grass), -.34))
 	t.check("leaves stop at porch, indoor walls, shrubs, sandbox and trunk",
 			leaves.ground.height(Vector3(5.6, 0, 6.3)) == Leaves.Ground.OUT
 			and leaves.ground.height(Vector3(3.5, 0, 3.0)) == Leaves.Ground.OUT
 			and leaves.ground.height(Vector3(5.1, 0, -11.2)) == Leaves.Ground.OUT
-			and leaves.ground.height(Vector3(1.14, 0, 10.68)) == Leaves.Ground.OUT
+			and leaves.ground.height(Vector3(-.53, 0, 7.64)) == Leaves.Ground.OUT
 			and leaves.ground.slide(Vector3(9.55, -.34, 10.1), Vector3.RIGHT * 2).x < 9.91)
-	var trunk := Vector3(1.14, -.34, 10.68)
+	var trunk := Vector3(-.53, -.34, 7.64)
 	var corner := trunk + Vector3(.22, 0, .22)
 	var brush := leaves.ground.slide(trunk + Vector3(-.42, 0, .195), Vector3.RIGHT * .74)
 	t.check("leaves round the trunk without hitting square corners", leaves.ground.height(corner) != Leaves.Ground.OUT
@@ -56,8 +56,8 @@ func run(t: Node) -> void:
 			and leaves.ground.height(Vector3(6.76, -.34, 11.5)) != Leaves.Ground.OUT
 			and leaves.ground.height(Vector3(8.45, -.34, 9.03)) == Leaves.Ground.OUT
 			and leaves.ground.height(Vector3(8.65, -.34, 9.03)) != Leaves.Ground.OUT)
-	var place := Vector3(2.06, -.33, 12.10)
-	t.check("the west tree drops leaves on the walk", leaves.count_near(place, .54) > 8)
+	var place := trunk + Vector3(.92, 0, 1.42)
+	t.check("the west tree drops leaves beside the path", leaves.count_near(place, .54) > 8)
 	t.check("an overhead stroke and a teleport move nothing", leaves.sweep(place + Vector3.UP, place + Vector3(1, 1, 0), .3) == 0
 			and leaves.sweep(place, place + Vector3.RIGHT * 4.5, .3) == 0)
 	var before := leaves.count_near(place, .37)
@@ -91,7 +91,7 @@ func run(t: Node) -> void:
 	var total := leaves.amount
 	var nozzle := place + Vector3(0, .15, .74)
 	t.check("a stream from inside a trunk cannot move the scatter",
-			leaves.blow(Vector3(1.14, -.28, 10.68), Vector3.BACK, 4.0, 1.0, .014) == 0)
+			leaves.blow(trunk + Vector3.UP * .06, Vector3.BACK, 4.0, 1.0, .014) == 0)
 	var hits := 0
 	for i in 24:
 		hits += leaves.blow(nozzle, Vector3(0, -.16, -1), 2.75, .9, 1.0 / 72.0)

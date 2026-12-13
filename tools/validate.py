@@ -112,7 +112,13 @@ def check_vessel(p: Problems, where: str, thing: dict) -> None:
 
 def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) -> None:
     check_keys(p, where, prop, {'name', 'tag', 'source', 'fit', 'at'},
-               {'rot', 'colour', 'solid', 'closed', 'grow', 'cap', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'surface', 'mass', 'has_place', 'vessel', 'tap', 'switches'})
+               {'rot', 'colour', 'solid', 'closed', 'grow', 'cap', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'surface', 'mass', 'has_place', 'vessel', 'tap', 'switches', 'park'})
+    if 'park' in prop:
+        park = prop['park']
+        p.need(isinstance(park, dict) and set(park) == {'slope', 'grade'} and is_number(park['grade'])
+               and prop.get('tag') == 'fixed' and any(box.get('name') == park['slope'] and box.get('slope') == 'north'
+                                                      for box in spec.get('boxes', [])), where,
+               '"park" needs a fixed prop, a northbound slope by name and the model’s original grade')
     p.need(isinstance(prop.get('has_place', False), bool), where, '"has_place" is true or false')
     p.need('switches' not in prop or (prop.get('behaviour') == 'light_switch' and (ROOMS / str(prop['switches']) / 'spec.json').exists()), where,
            '"switches" goes on a light switch and names the room whose lights it turns (a porch light\'s switch in the hall: "front-porch")')
@@ -280,7 +286,12 @@ def check_door(p: Problems, where: str, op: dict, colours: dict) -> None:
     d = op['door']
     if not p.need(isinstance(d, dict), where, '"door" is {"hinge": ...} (docs/room-spec.md, "Doors")'):
         return
-    check_keys(p, where + ' door', d, {'hinge'}, {'opens', 'max', 'start', 'lock', 'colour', 'knob', 'frame', 'frame_beyond', 'entrance'})
+    check_keys(p, where + ' door', d, {'hinge'}, {'opens', 'max', 'start', 'lock', 'colour', 'knob', 'frame', 'frame_beyond', 'entrance', 'peephole', 'plate'})
+    if 'peephole' in d:
+        p.need(d.get('entrance') and d.get('opens', 'in') == 'in' and is_number(d['peephole'])
+               and 1.65 <= d['peephole'] <= op.get('height', 0) - .1, where, 'a peephole goes above the knocker on an inward opening entrance')
+    if 'plate' in d:
+        p.need(d['plate'] in colours, where, 'the plate needs a colour')
     p.need(op.get('type') in ('square', 'arch'), where, 'a door goes in a "square" opening (flat top) or an "arch" (round top)')
     along = ('west', 'east') if op.get('wall') in ('north', 'south') else ('south', 'north')
     p.need(d.get('hinge') in along, where, f'on this wall the hinge is at one end: one of {along}')
@@ -331,7 +342,11 @@ def roof_in_room(yard: dict, roof: dict, room: dict):
     its slopes, its gable ends and its underside at the eaves, so all of it counts."""
     (ox, oy, oz), (rx, ry, rz) = [(list(s.get('offset', [0, 0])) + [0])[:3] for s in (yard, room)]
     (x0, y0), (x1, y1) = [[c[0] + ox, c[1] + oy] for c in roof['box']]
-    eave, ridge, mid = roof['eave'] + oz, roof['ridge'] + oz, (y0 + y1) / 2
+    eave, ridge = roof['eave'] + oz, roof['ridge'] + oz
+    crosswise = roof.get('axis') == 'north'
+    lo, hi = (x0, x1) if crosswise else (y0, y1)
+    mid = (lo + hi) / 2
+    y0 -= roof.get('verge', 0)
     cuts = [[[c[0] + ox, c[1] + oy] for c in cut] for cut in roof.get('cut', [])]
     xs = sorted({x0, x1} | {c[0] for cut in cuts for c in cut if x0 < c[0] < x1})   # the roof in pieces, round its cuts
     ys = sorted({y0, y1} | {c[1] for cut in cuts for c in cut if y0 < c[1] < y1})
@@ -344,8 +359,9 @@ def roof_in_room(yard: dict, roof: dict, room: dict):
             west, east, south, north = max(xa, rx), min(xb, rx + width), max(ya, ry), min(yb, ry + depth)
             if east - west <= 0.001 or north - south <= 0.001:
                 continue
-            nearest = min(max(mid, south), north)   # the roof is highest at its ridge, so over the room highest here
-            top = eave + (ridge - eave) * (1 - abs(nearest - mid) / ((y1 - y0) / 2))
+            start, end = (west, east) if crosswise else (south, north)
+            nearest = min(max(mid, start), end)
+            top = eave + (ridge - eave) * (1 - abs(nearest - mid) / ((hi - lo) / 2))
             up = min(top, rz + room['ceiling']) - max(eave, rz)
             if up > 0.001:
                 hits.append((west, east, south, north, up))
@@ -405,7 +421,9 @@ def check_yard_meshes(p: Problems, where: str, spec: dict, colours: dict) -> Non
 
     for plant in spec.get('plantings', []):
         pw = f'{where} planting "{plant.get("name")}"'
-        check_keys(p, pw, plant, {'name', 'at', 'size', 'foliage'}, {'to', 'bottom', 'bark', 'branches'})
+        check_keys(p, pw, plant, {'name', 'at', 'size', 'foliage'}, {'to', 'bottom', 'bark', 'branches', 'skyline'})
+        if 'skyline' in plant:
+            p.need(isinstance(plant['skyline'], bool) and 'to' in plant, pw, 'skyline is a boolean for distant rows of foliage')
         p.need(safe_name(plant.get('name')) and is_point(plant.get('at'), 2), pw, 'give a name and an [x, y] position')
         p.need(is_point(plant.get('size')) and all(v > 0 for v in plant['size']), pw, 'size is [width, depth, foliage height], all greater than zero')
         p.need(paint(plant.get('foliage'), 3) and len(plant['foliage']) == 3, pw, 'foliage lists three room colours')
@@ -474,7 +492,12 @@ def check_room(name: str, models: dict) -> Problems:
                        fjw, f'"{ax_k}" is a list of cut positions inside the room along {ax_k}')
     for op in spec.get('openings', []):
         ow = f'{where} opening "{op.get("name")}"'
-        check_keys(p, ow, op, {'name', 'wall', 'type', 'from', 'width', 'height'}, {'sill', 'open', 'door', 'backdrop', 'shutter'})
+        check_keys(p, ow, op, {'name', 'wall', 'type', 'from', 'width', 'height'}, {'sill', 'open', 'door', 'backdrop', 'shutter', 'divided', 'bay'})
+        if 'bay' in op or 'divided' in op:
+            p.need('outdoors' in spec and op.get('wall') in ('north', 'south') and op.get('type') == 'window'
+                   and isinstance(op.get('divided', False), bool) and ('bay' not in op or
+                   (op.get('wall') == 'north' and is_number(op['bay']) and .1 <= op['bay'] <= .6 and 'hood' in colours and not op.get('divided'))),
+                   ow, 'use a divided sash on the front or back, or a front bay with a hood colour and 10-60 cm projection')
         p.need(op.get('wall') in WALLS, ow, f'wall must be one of {WALLS}')
         p.need(op.get('type') in ('window', 'arch', 'square'), ow, 'type is "window", "arch" or "square"')
         p.need(op.get('type') != 'window' or 'sill' in op, ow, 'a window needs a "sill" height')
@@ -488,7 +511,7 @@ def check_room(name: str, models: dict) -> Problems:
                    '"backdrop" is one of the room\'s "colours", for an arch or square opening into nothing yet: not with "open"')
         p.need(is_number(op.get('sill', 0)) and op.get('sill', 0) >= 0, ow, '"sill" is a height in metres: for a window, its bottom; for a doorway up a step, how high its floor is')
         if 'outdoors' in spec and op.get('type') == 'window':
-            p.need('trim' in colours, ow, 'an outdoor room\'s windows have white frames: colours needs "trim"')
+            p.need('trim' in colours, ow, 'outdoor window frames use the "trim" colour')
     def on_floor(v) -> bool:   # [[x, y], [x, y]], low corner first, inside the room
         return (isinstance(v, list) and len(v) == 2 and all(is_point(c, 2) for c in v) and is_point(spec.get('size'), 2)
                 and all(0 <= v[0][i] < v[1][i] <= spec['size'][i] for i in range(2)))
@@ -529,7 +552,11 @@ def check_room(name: str, models: dict) -> Problems:
             for r in o.get('roofs', []) if isinstance(o.get('roofs', []), list) else [None]:
                 ok = isinstance(r, dict)
                 if ok:
-                    check_keys(p, ow + ' roof', r, {'name', 'box', 'eave', 'ridge', 'colour'}, {'ends', 'cut'})
+                    check_keys(p, ow + ' roof', r, {'name', 'box', 'eave', 'ridge', 'colour'}, {'ends', 'cut', 'axis', 'verge', 'loft'})
+                    p.need(r.get('axis', 'east') in ('north', 'east') and (not ('verge' in r or 'loft' in r) or
+                           (r.get('axis') == 'north' and is_number(r.get('verge')) and 0 < r['verge'] <= .5
+                            and ('loft' not in r or (is_number(r['loft']) and 0 < r['loft'] < 1 and 'attic' in colours)))),
+                           ow, 'a north-running ridge can have a front verge and a square loft light with an attic colour')
                     ok = (safe_name(r.get('name')) and is_point(r.get('box', [None])[0], 2) and is_point(r.get('box', [None, None])[-1], 2) and len(r.get('box', [])) == 2
                           and is_number(r.get('eave')) and is_number(r.get('ridge')) and r.get('ridge', 0) > r.get('eave', 0)
                           and r.get('colour') in colours and r.get('ends', 'wall') in colours

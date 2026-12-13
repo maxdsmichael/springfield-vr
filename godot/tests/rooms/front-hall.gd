@@ -160,9 +160,9 @@ func _front_door(t: Node) -> void:
 	t.check("a hand takes the front door by its knob", door.holder == t.left)
 	await t._swing(t.left, door, at, 60)
 	t.check("it swings open into the hall with the hand (%.0f degrees)" % rad_to_deg(door.angle()), absf(rad_to_deg(door.angle()) - 60) < 6)
-	t.check("toward the coats on the west wall, round its hinge on the west side", door._pivot.x < at.x)
+	t.check("it swings toward the stair side about the east jamb", door._pivot.x > at.x)
 	await t._swing(t.left, door, at, 150, 60)
-	t.check("it opens no further than its stop, before it reaches the coats (%.0f degrees)" % rad_to_deg(door.angle()), rad_to_deg(door.angle()) < 104 and rad_to_deg(door.angle()) > 92)
+	t.check("it stops clear of the stair rail (%.0f degrees)" % rad_to_deg(door.angle()), absf(rad_to_deg(door.angle()) - 96) < 3)
 	await t._swing(t.left, door, at, 3, 100)
 	await t._grip(t.left, false)
 	await t._frames(60)
@@ -202,7 +202,7 @@ func _front_door(t: Node) -> void:
 	t.check("tidying shuts it and unlocks it", absf(door.angle()) < 0.001 and not door.locked())
 
 
-# The doorbell's chime box hangs high above the front door's latch side. Its bell push is outside the
+# The doorbell's chime box hangs high above the front door's hinge side. Its bell push is outside the
 # front door now, on the porch, so there is none in the hall.
 func _chime(t: Node) -> void:
 	var chimes: Array = t.app.house.find_children("doorbell chime", "MeshInstance3D", true, false).filter(func(n: Node) -> bool: return t._in_room(n, ROOM))

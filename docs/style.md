@@ -18,18 +18,20 @@ The look is the classic show, seasons 3 to 8: flat colours and even ink lines. E
 
 | Where | Colour | Note |
 |---|---|---|
-| House front | `#F2A07B` | salmon, as the show's outside walls |
-| Trim, window frames, bands | `#F4F1E6` | off-white |
-| Lawn | `#6CBF4E` | the garage's lawn green |
-| Sky | `#8FC9F0` | the app's sky blue, with soft white clouds (`tools/draw_sky.py`) |
-| Step, walk, sidewalk, driveway | `#C8C3B8` | pale concrete; the kerb is `#D8D4CC` |
-| Street | `#6B6E75` | grey asphalt |
-| Hedges, shrubs | `#3F8F3A` | dark green |
-| Roof | `#6E5249` | brown shingles |
-| Porch light, bell plate | `#D9B44A` | brass; the lantern's glass is `#FFF2B8` |
-| Garage door | `#EAE3CF` | ribs `#D3CAB1`, as inside the garage |
+| Outside walls | `#E89D93` | dusty salmon with a darker chimney |
+| Trim and sashes | `#704025` | brown, including gutters |
+| Front door | `#E77B60` | plain coral leaf under a dark `#663419` arch |
+| Knobs and plates | `#885689` and `#CEABC6` | knob on the left as seen from the porch |
+| Lawn | `#62BD78` | continuous around the house |
+| Sky | `#8FC9F0` | soft white clouds |
+| Step, walk, sidewalk, driveway | `#ACADC1` | cool concrete with a `#C6C6D7` kerb |
+| Street | `#696B8B` | lavender grey asphalt |
+| Shrubs | `#387C37` | lighter tips and dark green shade |
+| Roof and window hoods | `#86502C` and `#90532F` | warm browns |
+| Porch lamp | `#D9B44A` | brass with `#FFF2B8` glass |
+| Garage door | `#F2B39A` | pale salmon with a dark outside plate |
 
-Provisional: picked by eye, not sampled from frames of the show.
+Keep the daylight reflection blue at street distance. Let it fade as you approach so you can see into the room. At night the room lamps shine through.
 
 ### Weather and night
 
@@ -90,7 +92,7 @@ Sampled from a season 1 to 5 frame of the room (the punching bag in front of the
 | Skirting | `#9C99AD` | a darker step of the wall colour |
 | Concrete floor | `#B2AEA4` | monolithic poured concrete slab with `#7E7B73` saw-cut control joints and `#98948B` doorway threshold apron (no chequered grid) |
 | Ceiling | `#CFCDD8` | a lighter step of the wall colour |
-| Big door | `#EAE3CF` | off-white sections, ribs `#D3CAB1`; tracks and opener rail `#7E848A`, opener `#5A6066` |
+| Big door | `#F2B39A` | salmon sections with `#D3CAB1` ribs, `#7E848A` tracks and `#5A6066` opener |
 | Steel shelves, boxes | `#8E9499`, `#C49A62` | grey steel, cardboard |
 
 Provisional: picked from the game's garage and real concrete, not yet sampled from clean frames of the show.

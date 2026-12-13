@@ -14,8 +14,13 @@ func run(t: Node) -> void:
 	t.check("the rain test has its bucket, umbrella, fires and street drain", ready)
 	if not ready:
 		return
+	# Measure the exposed strips on the plan independently of the gutter
+	# solver. The garage and wing cutouts lie under the main roof.
+	var house := 12.76 * 8.80 + 11.32 * 2.32
+	var garage_and_porch := 5.18 * 5.98 + 2.56 * 1.44
+	var wing := 7.12 * 5.12 - 3.28 * .68 - 1.84 * 2.32
 	t.check("five connected roofs share one footprint (%.3f m²), including overlaps and cuts" % runoff.roof_area,
-			runoff.outlets.size() == 5 and absf(runoff.roof_area - 203.632) < 0.01)
+			runoff.outlets.size() == 5 and absf(runoff.roof_area - (house + garage_and_porch + wing)) < 0.01)
 	var mode: String = weather.mode
 	var season: String = weather.season
 	weather.configure("clear", "summer")

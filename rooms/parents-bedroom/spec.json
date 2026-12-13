@@ -14,7 +14,7 @@
      "door": {"hinge": "north", "opens": "in", "max": 95, "colour": "hall door", "knob": "hall knob"}},
     {"name": "bathroom door", "wall": "north", "type": "arch", "from": 1.0, "width": 0.9, "height": 2.03, "open": true},
     {"name": "window", "wall": "south", "type": "window", "from": 1.3, "width": 1.6, "sill": 0.9, "height": 1.2},
-    {"name": "side window", "wall": "west", "type": "window", "from": 1.6, "width": 1.4, "sill": 0.9, "height": 1.2}
+    {"name": "side window", "wall": "west", "type": "window", "from": 0.4, "width": 1.2, "sill": 0.9, "height": 1.2}
   ],
   "boxes": [
     {"name": "dresser top", "box": [[1.33, 0.0, 0.78], [2.87, 0.52, 0.81]], "colour": "cabinet"},
@@ -100,9 +100,9 @@
      "add": [{"name": "moving front curtain west", "shape": "box", "box": [[0.98, 0.045, 0.86], [1.48, 0.055, 2.26]], "colour": "#EFE3B8", "cloth": "curtain"},
              {"name": "moving front curtain east", "shape": "box", "box": [[2.72, 0.045, 0.86], [3.22, 0.055, 2.26]], "colour": "#EFE3B8", "cloth": "curtain"}]},
     {"name": "side curtains", "material": "cloth", "tag": "opens", "cap": "#FEF3AB", "note": "The game's pelmet from over its side window, with the same curtains as the front window.",
-     "source": {"game": [[[-18.0, -8.2, 7.0], [-17.7, -4.5, 7.5]]]}, "fit": {"x": 0.12, "y": 2.0, "z": 0.2}, "at": {"y": 2.3, "flush": "west", "z": {"bottom": 2.14}},
-     "add": [{"name": "moving side curtain south", "shape": "box", "box": [[0.045, 1.32, 0.86], [0.055, 1.72, 2.26]], "colour": "#EFE3B8", "cloth": "curtain"},
-             {"name": "moving side curtain north", "shape": "box", "box": [[0.045, 2.88, 0.86], [0.055, 3.28, 2.26]], "colour": "#EFE3B8", "cloth": "curtain"}]},
+     "source": {"game": [[[-18.0, -8.2, 7.0], [-17.7, -4.5, 7.5]]]}, "fit": {"x": 0.12, "y": 1.8, "z": 0.2}, "at": {"y": 1.0, "flush": "west", "z": {"bottom": 2.14}},
+     "add": [{"name": "moving side curtain south", "shape": "box", "box": [[0.045, 0.12, 0.86], [0.055, 0.52, 2.26]], "colour": "#EFE3B8", "cloth": "curtain"},
+             {"name": "moving side curtain north", "shape": "box", "box": [[0.045, 1.48, 0.86], [0.055, 1.88, 2.26]], "colour": "#EFE3B8", "cloth": "curtain"}]},
     {"name": "outlet east north", "material": "plastic", "tag": "fixed", "source": {"model": "wall_outlet"}, "fit": {"z": 0.115}, "at": {"y": 4.30, "flush": "east", "z": {"centre": 0.30}}},
     {"name": "outlet east south", "material": "plastic", "tag": "fixed", "source": {"model": "wall_outlet"}, "fit": {"z": 0.115}, "at": {"y": 1.15, "flush": "east", "z": {"centre": 0.30}}}
   ],

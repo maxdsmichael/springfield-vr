@@ -140,9 +140,14 @@ func _scatter() -> void:
 
 
 func _floor(p: Vector3) -> float:
-	if _snow and _drive and _drive.level > 0:
-		return _drive.ground_at(to_global(p)) - global_position.y + .021
-	return (.022 if _snow else .007) - maxf(0, p.z) * .085
+	var clearance := .021 if _snow else .007
+	if _drive and not _drive.slabs.is_empty() and (p.z > 0 or _snow):
+		# A leaf swept out under the shutter meets the same apron as
+		# the snow. Keep the indoor floor level up to the threshold.
+		var world := to_global(p)
+		if world.z >= _drive.slabs[-1].position.z:
+			return _drive.ground_at(world) - global_position.y + clearance
+	return clearance
 
 
 func _draw_piece(i: int, floor_y: float) -> void:

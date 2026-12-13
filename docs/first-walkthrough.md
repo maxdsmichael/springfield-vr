@@ -35,7 +35,7 @@ Open questions:
 
 - [ ] **Start.** You stand on the front step, facing the front door, 1.2 m from it, the bell push a lean away. **House → Return to porch** brings you here.
 - [ ] **Doorbell.** The push is outside, east of the door. Push it with a fingertip: the chime inside rings "ding" as it goes in and "dong" as it comes out. You hear it through the door.
-- [ ] **Front door.** Take the outside knob and push: the door swings into the hall. Walk in, and walk back out onto the step.
+- [ ] **Front door.** Push the knob on the left. The door swings toward the stairs and stops clear of the rail. Step inside and close it. Look out at the yard through the peephole. Walk back outside and check that the viewer looks dark from the step.
 - [ ] **Front steps.** Walk down the two steps to the walk and the lawn, and back up.
 
 Open questions:
