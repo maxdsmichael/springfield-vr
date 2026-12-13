@@ -1,6 +1,6 @@
 # Behaviour "phone": the TV room's desk phone, the kitchen's wall phone and the bedside phone in the
 # parents' bedroom, playing curated show clips from clips/<room>/phone/*.ogg cut via
-# `python tools/media.py clips`. With no clips there, picking up and dialling play the dial tone.
+# `python tools/media.py clips`. The bedroom can use the downstairs calls. With no clips, you hear a dial tone.
 # Supports dynamic keypad orientation with a pixel-crisp QuadMesh overlay + aligned TouchPoints,
 # dynamic handset coiled cord attachment, and >10 clip banks paged via '*' and '#'.
 extends Node3D
@@ -120,6 +120,13 @@ func setup(prop: Node3D, main: Node) -> void:
 	app.house.outline(cord)
 
 	_scan(Media.folder(_clips_dir))
+	# The two downstairs clip lists are identical. A bedroom-only set still takes
+	# priority, and an autostart marker belongs to just the phone it was put on.
+	if rname == "parents-bedroom":
+		for source in ["tv-room", "kitchen"]:
+			if not slots.is_empty():
+				break
+			_scan(Media.folder("clips/%s/phone" % source))
 	var numbers := slots.keys()
 	numbers.sort()
 	if not numbers.is_empty():

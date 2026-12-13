@@ -9,7 +9,15 @@ How sound effects, music, and show-dialogue easter eggs work in Springfield VR w
 
 ## 2. Show Clip Cues (`rooms/<room>/clips.json`)
 
-The TV room desk phone, Lisa's saxophone and Maggie's pacifier can play short excerpts from your own episodes. Without matching files they use their built-in recordings. Only the matching information goes in `rooms/<room>/clips.json`. A cue holds about eight seconds of Chromaprint hashes, usually 43 integers. The audio stays on your devices.
+The three phones, Lisa's saxophone and Maggie's pacifier can play short excerpts from your own episodes. Without matching files they use their built-in sounds. Only the matching information goes in `rooms/<room>/clips.json`. A cue holds about eight seconds of Chromaprint hashes, usually 43 integers. The audio stays on your devices.
+
+The bedside phone uses the first folder with numbered Ogg files in this order.
+
+1. `clips/parents-bedroom/phone` for an optional set of your own.
+2. `clips/tv-room/phone` for the usual calls.
+3. `clips/kitchen/phone` if only the wall phone has calls.
+
+Each pickup plays the next available call. Use `#` and `*` to move forward and back through groups of ten. Dial `0` for the tenth call. With no clips, the receiver plays the dial tone. The bedroom shares files in place, so an existing downstairs installation works without another transfer.
 
 Each [pacifier cue](../rooms/maggies-room/clips.json) locates a complete pair of sounds. The two taps in [squeaky.gd](../godot/behaviours/squeaky.gd) follow that recording. Keep the cue order and tap timings together. Test with either episode by itself, both episodes and an empty media folder. The pair plays only at the mouth and stops when you lower or release the pacifier. A drop uses the usual surface sound.
 

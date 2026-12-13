@@ -745,6 +745,40 @@ def build_wrench() -> None:
     export_glb('wrench.glb')
 
 
+def build_hairbrush() -> None:
+    """A 22 cm brush with the handle toward the room and the pins facing up."""
+    clear_scene()
+    mats = [make_mat('coral', '#E04753'), make_mat('collar', '#FFC555'),
+            make_mat('cushion', '#FFE3B3'), make_mat('pins', '#51324A')]
+    bm = bmesh.new()
+    # The paddle and the rounded end of the handle both rest on the dresser.
+    head = Vector((0, -.047, 0))
+    lathe(bm, [(0, 0), (.026, 0), (.037, .004), (.04, .011), (.039, .018),
+               (.035, .021), (0, .021)], head, scale_xy=(1, 1.575))
+    lathe(bm, [(0, .018), (.034, .018), (.033, .023), (.026, .026), (0, .027)],
+          head, mat_idx=2, scale_xy=(1, 1.58))
+    shaft = [(.002, .013), (.021, .011), (.042, .010), (.089, .014), (.104, .013), (.110, .007)]
+    sweep_tube(bm, [Vector((0, y, .014)) for y, _ in shaft], [r for _, r in shaft],
+               sides=12, cap_start=True, cap_end=True)
+    sweep_tube(bm, [Vector((0, y, .014)) for y in (.018, .028)], [.0125, .012],
+               sides=12, cap_start=True, cap_end=True, mat_idx=1)
+    for row, count in enumerate([3, 4, 5, 5, 5, 4, 3]):
+        for col in range(count):
+            base = head + Vector(((col - (count - 1) * .5) * .012, (row - 3) * .013, 0))
+            lathe(bm, [(0, .021), (.002, .021), (.0015, .041), (.0025, .043), (0, .045)],
+                  base, sides=6, mat_idx=3)
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    me = bpy.data.meshes.new('hairbrush')
+    bm.to_mesh(me)
+    bm.free()
+    for mat in mats:
+        me.materials.append(mat)
+    for face in me.polygons:
+        face.use_smooth = True
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new('hairbrush', me))
+    export_glb('hairbrush.glb')
+
+
 # ---------- 7. Carpenter's I-Beam Spirit Level ----------
 def build_spirit_level() -> None:
     clear_scene()
@@ -1816,6 +1850,6 @@ if __name__ == '__main__':
     ONLY = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     for build in (build_saxophone, build_rubber_duck, build_mug, build_bowl, build_sheet_music, build_wrench,
                   build_spirit_level, build_tape_measure, build_trash_can, build_lighter_fluid, build_grill_lighter,
-                  build_saucepan, build_soap_bar, build_hand_saw, build_barbecue, build_tv_remote):
+                  build_saucepan, build_soap_bar, build_hand_saw, build_barbecue, build_tv_remote, build_hairbrush):
         if not ONLY or build.__name__[len('build_'):] in ONLY:
             build()

@@ -456,6 +456,15 @@
     "coloured": true,
     "notes": "Chrome combination spanner with 15-degree angled open jaw, recessed I-beam grip panel and 12-point box ring, built by tools/blender/make_hero_models.py."
   },
+  "hairbrush": {
+    "file": "hairbrush.glb",
+    "title": "Oval paddle hairbrush",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Coral handle, gold collar, padded oval head and round-tipped pins. Built by tools/blender/make_hero_models.py."
+  },
   "spirit_level": {
     "file": "spirit_level.glb",
     "title": "Carpenter's I-beam spirit level",

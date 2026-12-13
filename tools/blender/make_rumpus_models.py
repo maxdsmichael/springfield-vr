@@ -673,14 +673,13 @@ def build_toy_phone() -> None:
     for py in (-0.048, 0.048):
         lathe_z(bm, [(0.0, 0.098), (0.007, 0.098), (0.006, 0.110), (0.0, 0.110)], Vector((0.046, py, 0.0)), sides=10, mat_idx=2)
 
-    # 2. Separate sloped `phone keypad` panel island on the -X front slope (clean 4 mm gap!)
-    kp_corners = [
-        (-0.084, -0.044, 0.036), (-0.084, 0.044, 0.036),
-        (-0.014,  0.044, 0.088), (-0.014, -0.044, 0.088),
-    ]
-    n_kp = Vector((-0.59, 0.0, 0.81)).normalized()
-    bot_kp = [bm.verts.new(Vector(p) + n_kp * 0.004) for p in kp_corners]
-    top_kp = [bm.verts.new(Vector(p) + n_kp * 0.010) for p in kp_corners]
+    # Follow the housing's actual slope. The old, steeper plate buried the bottom keys in the shell.
+    x0, _, _, z0, _ = base_stations[2]
+    x1, _, _, z1, _ = base_stations[3]
+    kp_corners = [(x0, -0.044, z0), (x0, 0.044, z0), (x1, 0.044, z1), (x1, -0.044, z1)]
+    n_kp = Vector((z0 - z1, 0.0, x1 - x0)).normalized()
+    bot_kp = [bm.verts.new(Vector(p) - n_kp * 0.005) for p in kp_corners]
+    top_kp = [bm.verts.new(Vector(p) + n_kp * 0.004) for p in kp_corners]
     bm.faces.new((bot_kp[0], bot_kp[3], bot_kp[2], bot_kp[1])).material_index = 1
     bm.faces.new((top_kp[0], top_kp[1], top_kp[2], top_kp[3])).material_index = 1
     for k in range(4):

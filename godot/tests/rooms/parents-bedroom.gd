@@ -15,6 +15,9 @@ func run(t: Node) -> void:
 	await _lamps(t)
 	await _alarm_clock(t)
 	await _phone(t)
+	for side in ["north", "south"]:
+		for row in [1, 2]:
+			await _drawer(t, "bedside table %s drawer %d" % [side, row])
 	for drawer in ["dresser west drawer 1", "dresser east drawer 3", "vanity west drawer 2", "vanity east drawer 1"]:
 		await _drawer(t, drawer)
 	await _riders(t)
@@ -34,7 +37,7 @@ static func at(x: float, y: float, z: float) -> Vector3:
 
 # Both bedside lamps: a finger pulls the chain under the shade and the lamp lights; again, it goes out.
 func _lamps(t: Node) -> void:
-	for pair in [["bedside table north", "moving lamp chain north"], ["bedside lamp south", "moving lamp chain south"]]:
+	for pair in [["bedside lamp north", "moving lamp chain north"], ["bedside lamp south", "moving lamp chain south"]]:
 		var lamp: Node = _mine(t, "lamp", pair[0])
 		var chain: PushButton = t._button(pair[1], ROOM)
 		t.check("the %s has a pull chain, and starts off" % pair[0], lamp != null and chain != null and not lamp.on)
@@ -57,6 +60,10 @@ func _alarm_clock(t: Node) -> void:
 	t.check("the alarm clock has its behaviour and a snooze bar", clock != null and bar != null)
 	if clock == null or bar == null:
 		return
+	var top := _box_of(t, "bedside top north")
+	var body := _box_of(t, "alarm clock body")
+	t.check("the alarm clock rests on the fixed tabletop", top.has_surface() and body.has_surface()
+			and absf(body.position.y - top.end.y) < 0.0005)
 	t.check("its sounds have been made", Sounds.stream("alarm_clock_buzz") != null and Sounds.stream("alarm_clock_click") != null)
 	var now: String = clock.time_text(Time.get_time_dict_from_system())
 	t.check("its face shows the time, as a bedside clock does (\"%s\", the time is %s)" % [clock.readout.text, now],
@@ -90,8 +97,8 @@ func _alarm_clock(t: Node) -> void:
 
 
 # Marge's bedside phone, on the half of her table by the bed: a phone like the others. Its keys lie on
-# its sloping face, the top row away from you, and they dial. Taken, the handset picks up: with no clips
-# for this room, the dial tone. Lifted to your ear, sitting on the bed's edge beside the table (taken by
+# its sloping face, the top row away from you, and they dial. Pickup can play a shared call.
+# Lifted to your ear, sitting on the bed's edge beside the table (taken by
 # its middle or by its near end), standing beside it, and standing by the lamp, it stays in the hand all
 # the way and touches nothing, well clear of the lamp's shade and chain (tests/phone_lift.gd). Put back,
 # or let go anywhere inside the phone, it lies in its cradle again and hangs up.
@@ -103,12 +110,24 @@ func _phone(t: Node) -> void:
 			phone != null and handset != null and keypad != null and handset.has_place and handset.body.freeze)
 	if phone == null or handset == null or keypad == null:
 		return
-	var table: AABB = _box_of(t, "bedside table south")
+	var table: AABB = _box_of(t, "bedside top south")
 	var cradle := handset.body.to_global(handset.box.get_center())
 	t.check("on Marge's table, by the bed (the handset at %s)" % (cradle - OFFSET),
 			cradle.x > table.position.x and cradle.x < table.end.x and cradle.z > table.position.z and cradle.z < table.get_center().z)
 	t.check("the handset passes through its own phone in a hand: the phone's shape was found (%d bodies)" % phone._own.size(), not phone._own.is_empty())
-	t.check("its clips are this room's, clips/parents-bedroom/phone (%s, %d there)" % [phone._clips_dir, phone.slots.size()], phone._clips_dir == "clips/parents-bedroom/phone")
+	# Use the first nonempty set, without mixing a private set with the downstairs calls.
+	var expected := {}
+	for source in [ROOM, "tv-room", "kitchen"]:
+		var folder := Media.folder("clips/%s/phone" % source)
+		if not DirAccess.dir_exists_absolute(folder):
+			continue
+		for file in DirAccess.get_files_at(folder):
+			if file.get_extension() == "ogg" and file.get_basename().is_valid_int():
+				expected[int(file.get_basename())] = folder.path_join(file)
+		if not expected.is_empty():
+			break
+	t.check("bedroom calls take priority, then the downstairs calls (%d slots)" % expected.size(),
+			phone._clips_dir == "clips/parents-bedroom/phone" and phone.slots == expected)
 
 	# The keys lie on the face that slopes up the phone's front, toward the bed, "1" at its top left.
 	var spots: Dictionary = phone.keys.points
@@ -141,6 +160,17 @@ func _phone(t: Node) -> void:
 		for i in range(0, faces.size(), 3):   # the picture's middle: the keypad doesn't cover it
 			in_front += 1 if Geometry3D.segment_intersects_triangle(picture.global_position, picture.global_position + facing * 0.03, faces[i], faces[i + 1], faces[i + 2]) != null else 0
 	t.check("the keypad's picture lies on its face, uncovered (%s, %d faces over it)" % ["there" if picture else "missing", in_front], picture != null and in_front == 0)
+	# A clear decal can still be buried in the pink housing, especially on the bottom row.
+	var housing := keypad.get_parent() as MeshInstance3D
+	var shell := housing.global_transform * housing.mesh.get_faces()
+	for key: String in spots:
+		var face: Vector3 = spots[key] - facing * 0.0032
+		var clear_key := true
+		for i in range(0, shell.size(), 3):
+			if Geometry3D.segment_intersects_triangle(face, face + facing * 0.04, shell[i], shell[i + 1], shell[i + 2]) != null:
+				clear_key = false
+				break
+		t.check("the phone case clears key %s" % key, clear_key)
 
 	# Nothing is where your head is, sitting on the bed's edge or standing beside the table.
 	var sitting := at(3.55, 2.0, 1.2)       # eyes over the bed's south edge, facing the window, the table at your front left
@@ -182,7 +212,7 @@ func _phone(t: Node) -> void:
 	await t._go(t.right, by_lamp + right_side * 0.2 + Vector3(0, -0.6, 0), 20)
 	await PhoneLift.to_ear(t, handset, t.right, by_lamp + right_side * 0.08 + Vector3(0, -0.05, 0), to_phone, "standing by the lamp", clear)
 
-	# Taken: it picks up, the dial tone. A key: its tone, and the dial tone again, as no clip answers.
+	# Lift the receiver and dial a specific slot. Missing clips still give the dial tone.
 	var hand: XRController3D = t.left
 	hand.global_basis = Basis.IDENTITY
 	await t._go(hand, cradle + Vector3(0, 0.25, 0), 20)
@@ -191,14 +221,17 @@ func _phone(t: Node) -> void:
 	await t._go(hand, cradle + Vector3(-0.15, 0.3, 0.1), 30)
 	var tone: AudioStream = load("res://sounds/dial_tone.wav")
 	t.check("the receiver has a separate hook release and a single cradle landing", handset.place_sound == "phone_seat" and Sounds.stream("phone_lift") != null and Sounds.stream(handset.place_sound) != null and Sounds.stream("phone_lift") != Sounds.stream(handset.place_sound))
-	t.check("taken, the handset picks up: the dial tone", handset.holder == hand and phone.off_hook and phone.voice.playing and phone.voice.stream == tone)
+	t.check("pickup plays an installed call or a dial tone on an empty phone",
+			handset.holder == hand and phone.off_hook and phone.voice.playing
+			and (phone.voice.stream == tone if expected.is_empty() else phone.voice.stream is AudioStreamOggVorbis))
 	PushButton.fake_tips = [[spots["5"], spots["5"]]]
 	await t._frames(3)
 	PushButton.fake_tips = []
 	await t._frames(3)
 	t.check("a fingertip on 5 plays its tone", phone.beep.playing and phone.beep.stream == load("res://sounds/key_5.wav"))
 	await t._frames(roundi(Phone.DIAL_DELAY * Engine.physics_ticks_per_second) + 10)
-	t.check("with no clip to answer, the dial tone again", phone.off_hook and phone.voice.playing and phone.voice.stream == tone)
+	t.check("5 plays its call, or the dial tone when that slot is empty", phone.off_hook and phone.voice.playing
+			and (phone.voice.stream is AudioStreamOggVorbis if expected.has(5) else phone.voice.stream == tone))
 
 	# Put back: it lies in its cradle again, and the phone hangs up.
 	await t._go(hand, cradle + Vector3(0, 0.03, 0), 30)
@@ -663,7 +696,8 @@ func _hall_door_clear(t: Node) -> void:
 	if door == null:
 		return
 	var vanity: AABB = _box_of(t, "vanity east")
-	var table: AABB = _box_of(t, "bedside table north")
+	var table := _box_of(t, "bedside table north").merge(_box_of(t, "bedside top north"))
+	table = table.merge(_box_of(t, "bedside lamp north"))
 	var closest := INF
 	for degrees in [30.0, 60.0, 90.0, rad_to_deg(door.high)]:
 		door.set_angle(deg_to_rad(degrees))
@@ -690,7 +724,7 @@ func _tidy(t: Node) -> void:
 	var drawer: Slide = t._holdable("dresser west drawer 2", ROOM)
 	if drawer:
 		drawer.set_offset(0.3)
-	var lamp: Node = _mine(t, "lamp", "bedside table north")
+	var lamp: Node = _mine(t, "lamp", "bedside lamp north")
 	if lamp:
 		lamp.switch()
 	t.app.house.tidy()
