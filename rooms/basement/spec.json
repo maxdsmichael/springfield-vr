@@ -218,7 +218,7 @@
     {"name": "cross screwdriver", "tag": "grabbable", "material": "metal", "mass": 0.15, "has_place": true,
      "source": {"model": "cross_driver"}, "fit": {"z": 0.233}, "at": {"x": 4.725, "y": 0.047, "z": {"bottom": 1.283}}},
     {"name": "bench rule", "tag": "grabbable", "material": "wood", "mass": 0.07, "has_place": true,
-     "source": {"model": "bench_rule"}, "fit": {"x": 0.3}, "at": {"x": 4.9875, "y": 0.048, "z": {"bottom": 1.4925}}},
+     "source": {"model": "bench_rule"}, "fit": {"x": 0.3}, "at": {"x": 4.9875, "y": 0.048, "z": {"bottom": 1.6425}}},
 
     {"name": "box big", "tag": "grabbable", "material": "paper", "mass": 2.5, "colour": "#C49A5A", "cap": "#C49A5A",
      "note": "A cardboard box of junk: a plain game box, coloured cardboard, with a strip of tape across its top.",

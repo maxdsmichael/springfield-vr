@@ -42,7 +42,7 @@ The workbench faces north. A stool stands in front of it and two loose boards st
 | pegboard | 1.6 × 0.75, holes 7.5 cm apart | fixed | `dots` in the board surface and a frame with hooks in `tool_hooks.glb` |
 | hammer and wrench | 30.75 cm and 24.5 cm | grabbable, metal | `bench_hammer.glb` and `wrench.glb` |
 | screwdrivers | 23.3 cm | grabbable, metal | `flat_driver.glb` and `cross_driver.glb` |
-| ruler | 30 cm, marks every 5 mm | grabbable, wood | `bench_rule.glb` |
+| ruler | 30 cm, marks every 5 mm, supported on the hammer’s row above the screwdriver handles | grabbable, wood | `bench_rule.glb` |
 | box big, box small, box tall, box under bench | 0.42 to 0.55 wide, 1.5 to 2.5 kg | grabbable, paper | game boxes, coloured cardboard, with taped tops (added and joined) |
 | beam and three posts | 0.12 × 0.2 beam; 0.1 posts, wooden | fixed (walls) | built from sizes |
 | sink and taps | 78 cm wide | fixed, two turning handles | original tub with the shared tap |

@@ -316,7 +316,9 @@ def tool_hooks():
     for z in [.992, 1.724]:
         add_box(bm, (3.726, 0, z), (5.274, .026, z + .034), 0)
     for x in [3.975, 4.05, 4.35, 4.875, 5.1]:
-        z = 1.6375 if x < 4.1 else 1.4875  # lift the hammer clear of the lamp's arch
+        # Only the wrench uses the lower row. The hammer clears the
+        # lamp and the ruler clears the screwdriver as it swings home.
+        z = 1.4875 if x == 4.35 else 1.6375
         disc(bm, (x, .017, z), (.013, .002, .013), 2, 12)
         pipe(bm, [(x, .018, z), (x, .066, z)], .005, 1, 12)
         # Leave the ring spanner a straight path off its pin.
