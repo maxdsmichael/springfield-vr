@@ -405,6 +405,13 @@ func release(c: XRController3D) -> void:
 	thing.released.emit(c)
 
 
+# A one-shot action such as pulling off a cap uses up the press. Otherwise
+# the still-closed hand can take the bottle on the next frame.
+func finish_action(c: XRController3D) -> void:
+	_until.erase(c)
+	release(c)
+
+
 func release_all() -> void:
 	for c in holding.keys():
 		release(c)

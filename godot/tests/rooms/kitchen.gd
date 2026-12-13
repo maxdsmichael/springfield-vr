@@ -117,7 +117,14 @@ func run(t: Node) -> void:
 		fdoor.opened.emit()
 
 		var since_uncap := heard.size()
-		b1.uncap(t.left)
+		await t._go(t.right, b1._cap_mesh.global_position + Vector3.UP * 0.14, 22)
+		await t._go(t.right, b1._cap_mesh.global_position, 12)
+		await t._grip(t.right, true)
+		await t._frames(5)
+		t.check("pulling the cap leaves the open bottle in the first hand",
+				b1.carried.holder == t.left and t.app.grabber.held(t.right) == null and is_instance_valid(b1._loose_cap))
+		await t._grip(t.right, false)
+		await t._go(t.right, b1.body.global_position + Vector3.RIGHT * 0.35, 12)
 		var uncap_sounds := heard.slice(since_uncap)
 		t.check("the crown cap comes off with one recorded pop (%s)" % [uncap_sounds],
 				not b1.sealed and not b1.vessel.sealed and uncap_sounds.count("crown_cap") == 1 and "bottle_fizz" not in uncap_sounds)

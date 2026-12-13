@@ -180,7 +180,7 @@ func _build_visuals() -> void:
 		return sealed and not jagged and carried.holder != null and hand != carried.holder
 	_cap_hold.taken.connect(func(hand: XRController3D):
 		if app and app.grabber:
-			app.grabber.release(hand)
+			app.grabber.finish_action(hand)
 		uncap(hand))
 	_cap_mesh.add_child(_cap_hold)
 
