@@ -8,6 +8,7 @@ Lift each receiver and pass it between hands. The hook releases once at the base
 
 | Action | Where the sound comes from | What to listen for |
 |---|---|---|
+| Open a bedroom door slowly, then shut it gently and firmly | Two recorded handle turns, three wood catches and two slams. | The handle sounds on the side you take. Travel stays quiet. Only a hard close slams. |
 | Rap the front door, then the wood wall beside it | The door keeps its three original wood knocks. The wall uses those same takes at the point the knuckles cross the wall. | A gentle tap is quieter than a hard rap. Pulling back, sliding a hand along the surface and resting on it are quiet. |
 | Rap the oven, fridge or dishwasher | The appliance body and its metal panels use three recorded knuckle impacts on a metal enclosure. The oven door inherits the stove material. | A short, hollow metal response. The timer bell belongs to the timer. |
 | Pat the couch, armchair or bed | Three recorded pillow-on-couch impacts play at the contact. A hard prop landing on the upholstery also gets a damped impact. | The cloth taps are about 7 dB below the metal taps at the same speed. |
@@ -108,9 +109,6 @@ The table covers all 287 .ogg and .wav files in godot/sounds. The [resource inde
 | `dial_tone.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
 | `dimmer_click.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `dishwasher_run.wav` | Keep. Direct CC0 recording edited for playback. |
-| `door_creak.wav` | Keep. Previously credited recording or layered recording. |
-| `door_creak_take2.wav` | Keep. Previously credited recording or layered recording. |
-| `door_creak_take3.wav` | Keep. Previously credited recording or layered recording. |
 | `door_knock.wav` | Keep. Layered CC0 wood-panel knock recording. |
 | `door_knock_take2.wav` | Keep. Layered CC0 wood-panel knock recording. |
 | `door_knock_take3.wav` | Keep. Layered CC0 wood-panel knock recording. |
@@ -118,14 +116,14 @@ The table covers all 287 .ogg and .wav files in godot/sounds. The [resource inde
 | `door_knocker_2.ogg` | Keep. CC0 recording of a brass knocker on a wooden front door. Louder with a harder swing, and heard through the house. |
 | `door_knocker_3.ogg` | Keep. CC0 recording of a brass knocker on a wooden front door. Louder with a harder swing, and heard through the house. |
 | `door_knocker_4.ogg` | Keep. CC0 recording of a brass knocker on a wooden front door. Louder with a harder swing, and heard through the house. |
-| `door_latch.wav` | Keep. Previously credited recording or layered recording. |
-| `door_latch_take2.wav` | Keep. Previously credited recording or layered recording. |
-| `door_latch_take3.wav` | Keep. Previously credited recording or layered recording. |
-| `door_rattle.wav` | Keep. Previously credited recording or layered recording. |
-| `door_slam.wav` | Keep. Previously credited recording or layered recording. |
-| `door_slam_take2.wav` | Keep. Previously credited recording or layered recording. |
-| `door_unlatch.wav` | Keep. Previously credited recording or layered recording. |
-| `door_unlatch_take2.wav` | Keep. Previously credited recording or layered recording. |
+| `door_latch.wav` | Wooden door recording, trimmed and faded. CC0. |
+| `door_latch_take2.wav` | Wooden door recording, trimmed and faded. CC0. |
+| `door_latch_take3.wav` | Wooden door recording, trimmed and faded. CC0. |
+| `door_rattle.wav` | Wooden door recording, trimmed and faded. CC0. |
+| `door_slam.wav` | Wooden door recording, trimmed and faded. CC0. |
+| `door_slam_take2.wav` | Wooden door recording, trimmed and faded. CC0. |
+| `door_unlatch.wav` | Wooden door recording, trimmed and faded. CC0. |
+| `door_unlatch_take2.wav` | Wooden door recording, trimmed and faded. CC0. |
 | `doorbell_ding.ogg` | Recorded Freesound edit. CC0. |
 | `doorbell_dong.ogg` | Recorded Freesound edit. CC0. |
 | `drain_gurgle.ogg` | Keep. CC0 recording of a bath draining. |

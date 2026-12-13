@@ -61,11 +61,10 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 
 | Sound | What it is | From |
 |---|---|---|
-| `door_creak`, `door_creak_take2`, `door_creak_take3` | A door's hinge creaking once as it swings fast ([lib/interact/door.gd](../lib/interact/door.gd)) | Kenney, RPG Audio |
-| `door_latch`, `door_latch_take2`, `door_latch_take3` | A door meeting its frame and the latch snapping home | Kenney, RPG Audio |
-| `door_unlatch`, `door_unlatch_take2` | A shut door's knob turning and drawing the latch bolt back | Kenney, RPG Audio |
-| `door_slam`, `door_slam_take2` | A door swung hard into its frame | Kenney, RPG Audio and Impact Sounds |
-| `door_rattle` | A locked door's knob being tried: two metal clacks | Kenney, RPG Audio |
+| `door_latch`, `door_latch_take2`, `door_latch_take3` | Wood settling in the frame, louder with speed | sethlind and SarahAGGross, CC0 |
+| `door_unlatch`, `door_unlatch_take2` | The handle turns on the side you take | sethlind, CC0 |
+| `door_slam`, `door_slam_take2` | A hard slam and the frame's short resonance | sethlind and SarahAGGross, CC0 |
+| `door_rattle` | Trying the locked handle | SarahAGGross, CC0 |
 | `door_knock`, `door_knock_take2`, `door_knock_take3` | Knuckles rapping on a wooden door panel ([lib/interact/door.gd](../lib/interact/door.gd)) | Kenney, Impact Sounds |
 | `knob_chunk` | A door's thumb-turn reaching its stop and the TV's channel knob | Kenney, Interface Sounds |
 | `knob_click` | The record player, TV power and volume, knob ticks, remote buttons and hutch doors | Kenney, Interface Sounds |

@@ -57,7 +57,7 @@ The stairs come up at the west end, on the south side, through the [stairwell](.
 
 ## Interactive
 
-- **Linen closet doors.** Take either by its knob and swing it out into the hall, up to 110°. It stays where you leave it; brought back nearly shut, it closes itself with a click, and swung hard it creaks (the shared doors part, `godot/lib/interact/door.gd`). Shut, it stops you walking into it.
+- **Linen closet doors.** Take either by its knob and swing it out into the hall, up to 110°. It stays where you leave it. It clicks gently shut or thumps if slammed (the shared doors part, `godot/lib/interact/door.gd`). Shut, it stops you walking into it.
 - **Towels.** The top towel of each bath towel stack and the top hand towel come off the shelves: loose things made of cloth, light and soft, that land with a soft thump (`land_soft`). The rest of the linen is fixed.
 - **Family photos.** All three photos on the side table can be picked up and carried. A photo hit by something thrown tilts or falls. As in the living room.
 - **Pictures on nails** (`godot/behaviours/wall_picture.gd`). Each picture hangs on a nail: a hinge whose line runs out of the wall through the nail, 20° either side of level. Knock one with a hand or hit it with something thrown, and it knocks on the wall (`picture_knock`) and tilts, and stays crooked. A hand's bump knocks once, however long the hand slides across the frame. Take its frame and turn it, and it stays where you leave it: straighten it, or tilt it on purpose. It never latches, so it is never frozen and anything can knock it; at rest it sleeps and costs nothing. The pictures can't be taken off the wall: the photos on the table are the ones to carry.
@@ -94,4 +94,4 @@ None.
 
 - `picture_knock`: a framed picture knocking against the wall when struck, a dull wooden tap and a softer one as it bounces back. Now a Kenney recording (`godot/sounds/CREDITS.md`).
 
-The closet doors use the shared door sounds (`door_latch`, `door_creak`), the towels `land_soft`, the photos `land_wood`, and the switch `knob_click`.
+The closet doors use the shared door sounds (`door_unlatch`, `door_latch`, `door_slam`), the towels `land_soft`, the photos `land_wood`, and the switch `knob_click`.

@@ -71,35 +71,6 @@ def strings(seconds: float) -> np.ndarray:
 # name: (level in dB against the landing sounds, [take, ...]), each take a list of layers.
 # The game turns some of these down again as it plays them (`loud` in Sounds.play); the levels allow for it.
 RECIPES = {
-    # Doors (lib/interact/door.gd). The creak plays once each time a door swings fast, at -4 dB: a short,
-    # dry hinge creak, rising and falling. Three takes from two recordings, played a little slow so the
-    # wood sounds heavier than Kenney's squeaky originals.
-    'door_creak': (-7, [
-        [Layer('rpg/creak1', 0.14, 0.62, pitch=0.9, fade_in=0.02, fade_out=0.06)],
-        [Layer('rpg/creak2', 0.30, 0.80, pitch=0.85, fade_in=0.02, fade_out=0.06)],
-        [Layer('rpg/creak1', 0.32, 0.64, pitch=0.8, fade_in=0.02, fade_out=0.06)],
-    ]),
-    # The door meeting its frame and the latch snapping home. Three full-length takes keep the wood's
-    # resonance and the latch bolt's catch (door.gd scales loudness for a soft vs firm shut).
-    'door_latch': (-3, [
-        [Layer('rpg/doorClose_4', 0.08, 0.56, fade_out=0.06)],
-        [Layer('rpg/doorClose_2', 0.00, 0.48, fade_out=0.06)],
-        [Layer('rpg/doorClose_1', 0.11, 0.48, fade_out=0.06)],
-    ]),
-    # Turning a shut door's knob: the spindle and latch bolt drawing out of the strike plate.
-    'door_unlatch': (-8, [
-        [Layer('rpg/doorOpen_1', 0.06, 0.34, fade_out=0.05)],
-        [Layer('rpg/doorOpen_2', 0.12, 0.38, fade_out=0.05)],
-    ]),
-    # A door swung hard into its frame: heavy wood thud, frame shudder, and latch snap.
-    'door_slam': (1, [
-        [Layer('rpg/doorClose_3', 0.00, 0.62, fade_out=0.08), Layer('impact/impactWood_heavy_001', at=0.008, db=-2),
-         Layer('rpg/metalLatch', 0.03, 0.14, at=0.045, db=-8)],
-        [Layer('rpg/doorClose_1', 0.11, 0.50, pitch=0.88, fade_out=0.08), Layer('impact/impactWood_heavy_003', at=0.006, db=-2),
-         Layer('rpg/metalLatch', 0.03, 0.14, at=0.040, db=-8)],
-    ]),
-    # A locked door's knob tried: two metal clacks, a little lower than recorded for a heavier knob.
-    'door_rattle': (-4, [[Layer('rpg/metalClick', 0.07, 0.38, pitch=0.85)]]),
     # Rapping knuckles on a wooden door panel: three hollow-panel wood takes so repeated knocks vary naturally.
     'door_knock': (-2, [
         [Layer('impact/impactWood_medium_001', 0.0, 0.18, fade_out=0.04),

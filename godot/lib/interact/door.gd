@@ -4,7 +4,7 @@
 #
 # How it feels: take it by either knob, or by its free edge while it stands open, and swing it. It
 # hangs on the same physics joint as every hinge, so thrown things and elbows swing it too. Nearly
-# shut it pulls itself closed and latches with a click; swung fast it creaks. Shut, it stops the body
+# shut it pulls itself closed with a click or a wooden thump. Shut, it stops the body
 # like a wall; open, the body pushes it aside. Turn the thumb-turn and a shut door stays shut: the
 # knob rattles in the hand and nothing moves.
 #
@@ -20,10 +20,6 @@ signal knocked(how_hard: float)   # rapped by a hand or by something held or thr
 
 const KNOB := 0.028         # metres: the radius of a knob's ball. A hand that close is on it
 const EDGE := 0.05          # metres: the strip along the free edge a hand can take an open door by
-const CREAK_SPEED := 1.2    # radians a second: a door swinging faster than this creaks...
-const QUIET_SPEED := 0.4    # ...once, until it has slowed below this
-const SNEAK_LOW := 0.18     # radians a second: moved slowly between this and SNEAK_HIGH, the hinge groans softly
-const SNEAK_HIGH := 0.75
 const SLAM_SPEED := 3.2     # radians a second: arriving at the frame this fast slams instead of merely latching
 const KNOB_GRIP := 0.15     # metres: a hand whose grip is this near a knob as it takes the door goes onto the knob
 const TALL := 2.0           # metres: how tall you count as, holding a door. A door wholly above or below that is on another floor
@@ -39,8 +35,6 @@ var knobs: Array[Node3D] = []   # the round knobs on its faces, which ride on th
 var lock: Knob              # the thumb-turn on this room's side, or null
 var knocker: DoorKnocker    # the swinging brass eagle knocker ring on the front door, or null
 var _edge := AABB()         # the free edge, in the leaf's own frame
-var _creaks := true
-var _sneak_travel := 0.0    # radians crept slowly since the last soft groan
 var _last_hand: XRController3D
 var _you: XRToolsPlayerBody # the walking body of the person holding it, once found (Player.body)
 var _you_side := 0.0        # which face of the door you are on: +1 or -1, 0 if not in its swing
@@ -162,13 +156,10 @@ func reach(point: Vector3) -> float:
 # for a shut door, the hand you see stops where its fingers meet the face, short of the knob.
 func grip_at(hand: Transform3D) -> Transform3D:
 	var grip := hand * Hands.GRIP
-	var nearest: Node3D = null
-	for k in knobs:
-		if nearest == null or k.global_position.distance_to(grip) < nearest.global_position.distance_to(grip):
-			nearest = k
-	if nearest == null or nearest.global_position.distance_to(grip) > KNOB_GRIP:
+	var nearest := _knob_at(grip)
+	if knobs.is_empty() or nearest.distance_to(grip) > KNOB_GRIP:
 		return hand
-	return hand.translated(nearest.global_position - grip)
+	return hand.translated(nearest - grip)
 
 
 # Held, it stops at the body of whoever holds it rather than shoving them: XR Tools would move the
@@ -219,51 +210,52 @@ func _on_taken(c: XRController3D) -> void:
 		let_pass(c, body)
 		set_physics_process(true)
 		Haptics.thud(c, 0.65)
-		Sounds.play("door_rattle", _middle())
+		Sounds.play("door_rattle", _knob_at(c.global_position), -3.0)
 		return
 	var was_latched := body.freeze
 	super(c)
 	if was_latched:   # the spindle turns and the latch bolt draws out of the strike plate
-		Haptics.clack(c, 0.38)
-		Sounds.play("door_unlatch", _middle(), -5.0, randf_range(0.96, 1.05))
+		_unlatch(c)
+
+
+# Play on the face being touched. A source in the middle of a shut leaf can be
+# assigned to the far room and sound muffled even to the hand turning the knob.
+func _knob_at(point: Vector3) -> Vector3:
+	var nearest: Node3D = null
+	for knob in knobs:
+		if nearest == null or knob.global_position.distance_squared_to(point) < nearest.global_position.distance_squared_to(point):
+			nearest = knob
+	return nearest.global_position if nearest else _middle()
+
+
+func _unlatch(hand: XRController3D) -> void:
+	Haptics.clack(hand, 0.38)
+	Sounds.play("door_unlatch", _knob_at(hand.global_position), -3.0, randf_range(0.98, 1.02))
 
 
 func _on_door_shut() -> void:
+	# The bolt strikes the frame on both faces. Use the near one so a door
+	# that just latched cannot muffle its own closing sound.
+	var camera := get_viewport().get_camera_3d()
+	var at := _knob_at(camera.global_position) if camera else _middle()
 	var v := closing_speed
 	closing_speed = 0.0
-	_sneak_travel = 0.0
 	if v >= SLAM_SPEED:
-		var loud := lerpf(0.0, 2.5, clampf((v - SLAM_SPEED) / 4.0, 0.0, 1.0))
-		Sounds.play("door_slam", _middle(), loud, randf_range(0.95, 1.04))
+		var loud := lerpf(-1.5, 0.0, clampf((v - SLAM_SPEED) / 4.0, 0.0, 1.0))
+		Sounds.play("door_slam", at, loud, randf_range(0.95, 1.04))
 		if _last_hand and is_instance_valid(_last_hand) and _last_hand.global_position.distance_to(_middle()) < 0.8:
 			Haptics.thud(_last_hand, 0.9)
 	else:
 		# Eased gently shut, the latch clicks softly; swung firmly, the wood meets the stop with full weight.
-		var share := clampf((v - 0.8) / (SLAM_SPEED - 0.8), 0.0, 1.0)
-		Sounds.play("door_latch", _middle(), lerpf(-8.0, 0.5, share), lerpf(1.04, 0.96, share))
+		var share := inverse_lerp(CLOSING, SLAM_SPEED, clampf(v, CLOSING, SLAM_SPEED))
+		Sounds.play("door_latch", at, lerpf(-7.0, 0.0, share), lerpf(1.02, 0.96, share))
 
 
 func _physics_process(dt: float) -> void:
 	if holder and body.freeze and not locked():   # unlocked by the other hand while this one holds the knob
 		super._on_taken(holder)
-		Haptics.clack(holder, 0.38)
-		Sounds.play("door_unlatch", _middle(), -5.0)
+		_unlatch(holder)
 	super(dt)
-	if body == null or body.freeze or body.sleeping:
-		return
-	var speed := absf(body.angular_velocity.dot(_axis))
-	if _creaks and speed > CREAK_SPEED:
-		_creaks = false
-		_sneak_travel = 0.0
-		var share := clampf((speed - CREAK_SPEED) / 3.5, 0.0, 1.0)
-		Sounds.play("door_creak", _middle(), lerpf(-6.5, -2.0, share), lerpf(0.92, 1.12, share))
-	elif speed >= SNEAK_LOW and speed <= SNEAK_HIGH:
-		_sneak_travel += speed * dt
-		if _sneak_travel > deg_to_rad(14.0):   # a slow, sneaky push elicits a quiet low hinge groan
-			_sneak_travel = 0.0
-			Sounds.play("door_creak", _middle(), -11.0, randf_range(0.74, 0.83))
-	elif speed < QUIET_SPEED:
-		_creaks = true
 
 
 func tidy() -> void:

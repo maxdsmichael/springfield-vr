@@ -45,7 +45,7 @@ Open questions:
 
 ### Front hall and stairs
 
-- [ ] **Front door.** Take it by its knob and swing it: it opens into the hall up to 100 degrees, which stops it short of the coats. Nearly shut, it latches with a click; swung hard, it creaks.
+- [ ] **Front door.** Take it by its knob and swing it: it opens into the hall up to 100 degrees, which stops it short of the coats. It clicks gently into the frame or thumps if you slam it.
 - [ ] **Doorbell chime.** Its push is outside now, on the porch. Rung from there, the plunger under the chime box over the door strikes the short tube, then the long one: ding-dong. There is no push inside. Rap each tube with a knuckle: the short one rings high, the long one low, louder the harder. A fingertip on a ringing tube stops it.
 - [ ] **Jackets.** Each hangs folded over its peg, with a coat drawn on its front: a collar, lapels, three buttons, sleeves and pockets. Take one anywhere and it comes off with the hand; let go, it drops to the floor.
 
@@ -153,7 +153,7 @@ Open questions:
 
 ### Upstairs hall
 
-- [ ] **Linen closet doors.** Take either by its knob and swing it out into the hall, up to 110°. It stays where you leave it; brought back nearly shut, it closes itself with a click, and swung hard it creaks 
+- [ ] **Linen closet doors.** Take either by its knob and swing it out into the hall, up to 110°. It stays where you leave it. It clicks gently shut or thumps if slammed.
 - [ ] **Towels.** The top towel of each bath towel stack and the top hand towel come off the shelves: loose things made of cloth, light and soft, that land with a soft thump The rest of the linen is fixed
 - [ ] **Family photos.** All three photos on the side table can be picked up and carried. A photo hit by something thrown tilts or falls.
 - [ ] **Pictures on nails.** Each picture hangs on a nail: a hinge whose line runs out of the wall through the nail, 20° either side of level. Knock one with a hand or hit it with something thrown, and it knocks on the wall and tilts, and stays crooked.

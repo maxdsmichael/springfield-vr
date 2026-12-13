@@ -137,9 +137,8 @@ if __name__ == '__main__':
     # (The piano's notes are a real piano now: tools/salamander_notes.py.)
     # A music box's tine, C5: bright and bell-like, its partials not quite in tune with each other.
     replaced('note_music_box.wav', note(1.5, 523.25, [(1, 1.0, 3.0), (2.98, 0.3, 7), (5.6, 0.15, 12)], attack=0.001))
-    # A door: its latch clicks home (the bolt slides, then snaps), its hinge creaks, a locked one rattles.
+    # The latch and locked handle are now recordings.
     replaced('door_latch.wav', after(click(0.04, 1500, 120, 0.4, rng), click(0.06, 2400, 150, 0.6, rng), 0.05))
-    replaced('door_creak.wav', creak(0.7, rng))
     replaced('door_rattle.wav', after(click(0.05, 700, 90, 0.7, rng), click(0.05, 650, 90, 0.7, rng), 0.07))
     # A drawer or a sliding door: a soft, dull knock at the end of its run, and a bump with a little catch
     # when it goes home. Its own random numbers, so the sounds above stay as they were.

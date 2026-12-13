@@ -17,6 +17,15 @@ else:
 
 # Output, Freesound ID, first and last seconds, peak dBFS, overlap at the loop seam.
 CUTS = [
+    # Interior doors. Keep the bolt and wood together on closure, with no loop during travel.
+    ('door_unlatch.wav', 265006, 3.671, 3.96, -8, 0, .07),
+    ('door_unlatch_take2.wav', 265006, 7.849, 8.21, -8, 0, .08),
+    ('door_latch.wav', 265006, 5.397, 5.83, -5, 0, .10),
+    ('door_latch_take2.wav', 736902, 4.189, 4.75, -5, 0, .10),
+    ('door_latch_take3.wav', 736902, 24.616, 25.22, -5, 0, .12),
+    ('door_slam.wav', 265006, 8.611, 9.37, -4, 0, .15),
+    ('door_slam_take2.wav', 736902, 15.572, 16.41, -4, 0, .16),
+    ('door_rattle.wav', 736902, 6.806, 7.49, -9, 0, .10),
     # The cradle stays where the handset was. Keep its small mechanical release
     # separate from the harder sound of the receiver going back down.
     ('phone_lift.ogg', 467199, .086, .478, -6, 0, .07),
