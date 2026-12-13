@@ -63,11 +63,13 @@ func _clear(to: Vector3) -> bool:
 # XR Tools' own turn (XRToolsForceBody.rotate_and_collide), asking about fewer shapes for the same answer.
 func rotate_and_collide(target_global_basis: Basis, step_angle: float = deg_to_rad(5.0)) -> ForceBodyCollision:
 	sync_to_physics = false
-	var from_quat := Quaternion(global_basis)
-	var to_quat := Quaternion(target_global_basis)
+	# Composing tracked transforms can leave a few parts per million of
+	# scale. Use just the rotation, even for a turn too small to sweep.
+	var from_quat := global_basis.get_rotation_quaternion()
+	var to_quat := target_global_basis.get_rotation_quaternion()
 	var angle := from_quat.angle_to(to_quat)
 	if angle < 0.008:
-		global_basis = target_global_basis
+		global_basis = Basis(to_quat)
 		return null
 	var ret: ForceBodyCollision = null
 	var direct_state := PhysicsServer3D.space_get_direct_state(PhysicsServer3D.body_get_space(get_rid()))

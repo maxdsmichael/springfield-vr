@@ -417,6 +417,14 @@ func _fireplace_and_armchair(t: Node) -> void:
 # Each bay curtain: an open hand pressed on it rests on it, in front of the window (it hangs behind the
 # pelmet, so this is where it must know which way is into the room), and taken by its hem it draws aside.
 func _curtains(t: Node) -> void:
+	# A tracked hand can be a few parts per million off a unit basis after
+	# composing transforms. Even a tiny turn must leave a pure rotation.
+	var seen_hand := Hands.collision_hand(t.left)
+	var pose := seen_hand.global_basis.orthonormalized()
+	seen_hand.global_basis = pose.scaled(Vector3.ONE * 1.00002)
+	seen_hand.rotate_and_collide(pose.scaled(Vector3.ONE * 1.00001))
+	t.check("the collision hand sheds drift before turning against cloth",
+			absf(seen_hand.global_basis.determinant() - 1.0) < 0.000002)
 	for side in ["west", "east"]:
 		var curtain = t._holdable("moving curtain " + side, ROOM)
 		t.check("the bay window's %s curtain is cloth" % side, curtain is Cloth and not curtain.rag)
