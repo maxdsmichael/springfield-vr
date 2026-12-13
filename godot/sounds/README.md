@@ -61,11 +61,10 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 
 | Sound | What it is | From |
 |---|---|---|
-| `door_creak`, `door_creak_take2`, `door_creak_take3` | A door's hinge creaking once as it swings fast ([lib/interact/door.gd](../lib/interact/door.gd)) | Kenney, RPG Audio |
-| `door_latch`, `door_latch_take2`, `door_latch_take3` | A door meeting its frame and the latch snapping home | Kenney, RPG Audio |
-| `door_unlatch`, `door_unlatch_take2` | A shut door's knob turning and drawing the latch bolt back | Kenney, RPG Audio |
-| `door_slam`, `door_slam_take2` | A door swung hard into its frame | Kenney, RPG Audio and Impact Sounds |
-| `door_rattle` | A locked door's knob being tried: two metal clacks | Kenney, RPG Audio |
+| `door_latch`, `door_latch_take2`, `door_latch_take3` | Wood settling in the frame, louder with speed | sethlind and SarahAGGross, CC0 |
+| `door_unlatch`, `door_unlatch_take2` | The handle turns on the side you take | sethlind, CC0 |
+| `door_slam`, `door_slam_take2` | A hard slam and the frame's short resonance | sethlind and SarahAGGross, CC0 |
+| `door_rattle` | Trying the locked handle | SarahAGGross, CC0 |
 | `door_knock`, `door_knock_take2`, `door_knock_take3` | Knuckles rapping on a wooden door panel ([lib/interact/door.gd](../lib/interact/door.gd)) | Kenney, Impact Sounds |
 | `knob_chunk` | A door's thumb-turn reaching its stop and the TV's channel knob | Kenney, Interface Sounds |
 | `knob_click` | The record player, TV power and volume, knob ticks, remote buttons and hutch doors | Kenney, Interface Sounds |
@@ -76,7 +75,9 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `slide_knock`, `slide_knock_take2`, `slide_shut`, `slide_shut_take2` | A drawer or a sliding door knocking softly at the end of its run, and bumping home with a little catch ([lib/interact/slide.gd](../lib/interact/slide.gd)) | Kenney, Impact Sounds and RPG Audio |
 | `bottle_pop` | Legacy cap sound, superseded in play | Kenney, Impact Sounds, RPG Audio and Interface Sounds |
 | `land_glass`, `land_metal`, `land_plastic`, `land_soft`, `land_wood`, and each one's `_take2` and `_take3` (`land_glass_take2`, `land_glass_take3`, `land_metal_take2`, `land_metal_take3`, `land_plastic_take2`, `land_plastic_take3`, `land_soft_take2`, `land_soft_take3`, `land_wood_take2`, `land_wood_take3`) | Something of that material landing ([lib/matter.gd](../lib/matter.gd)) | Kenney, Impact Sounds |
-| `break_glass` | Glass or china shattering | [Glass Break](https://opengameart.org/content/glass-break) by Till Behrend, CC0 |
+| `drop_glass_1`, `drop_glass_2`, `drop_glass_3` | Glassware landing hard enough to clatter but staying intact | j1987, CC0 |
+| `break_ceramic` | China smashing on tile | geraldfiebig, CC0 |
+| `break_glass` | Legacy glass break. The numbered takes play in the house. | [Glass Break](https://opengameart.org/content/glass-break) by Till Behrend, CC0 |
 | `toy_chest_creak`, `toy_chest_thud` | Bart's toy chest: its lid's hinge creaking, and the lid landing with the toys rattling ([sheet](../../rooms/barts-room/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
 | `laundry_shut`, `laundry_drum` | The basement: the washer lid or dryer door shutting, a drum's soft tick ([sheet](../../rooms/basement/sheet.md)) | Kenney, Impact Sounds and RPG Audio |
 | `mirror_cabinet_open`, `mirror_cabinet_shut`, `shower_curtain_rings` | The bathrooms: the mirror cabinet's catch letting go and its door caught shut, the shower curtain's rings ([sheet](../../rooms/bathroom/sheet.md)) | Kenney, all three packs |
@@ -100,6 +101,7 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `knock_cloth_1`, `knock_cloth_2`, `knock_cloth_3` | A pillow striking couch upholstery | studiobonk, CC BY 4.0 |
 | `knock_ceramic_1`, `knock_ceramic_2`, `knock_ceramic_3` | Taps on a ceramic cup | Penny_1527, CC0 |
 | `knock_plastic_1`, `knock_plastic_2`, `knock_plastic_3` | Taps on plastic containers | stevielematt and Foxfire-, CC0 |
+| `leaf_blower` | Seven seconds of the handheld blower running, looped at the motor. The trigger controls speed. | Kiano.ow, CC0 |
 | `blender_run`, `stove_burn`, `hood_fan`, `skateboard_roll`, `water_run` | Blender motor, gas flame, kitchen extractor, rolling wheels and running water | Freesound, CC0 |
 | `dishwasher_run`, `water_boil`, `garage_door_hum`, `drill_whir`, `fire_crackle` | Appliance, tool and hearth loops | Freesound, CC0 |
 | `fridge_door_open`, `fridge_door_close` | The opening seal and closing latch | Freesound, CC0 |

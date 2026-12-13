@@ -282,6 +282,36 @@ class OutlineAndSmall(unittest.TestCase):
 class FurnishedClearance(unittest.TestCase):
     """Check real meshes where available. Leave every finding in the standalone sweep report."""
 
+    def test_yard_paving_has_one_top_line_per_edge(self):
+        yards = [room for room in ('front-porch', 'back-yard') if (cs.GENERATED / room / 'lines_pos.bin').exists()]
+        if not yards:
+            self.skipTest('build a yard to check its paving outlines')
+        for room in yards:
+            spec = json.loads((cs.ROOT / 'rooms' / room / 'spec.json').read_text(encoding='utf-8'))
+            ox, oy, oz = spec['offset']
+            rims = {}
+            for b in spec['boxes']:
+                (x, y, z), (right, far, top) = b['box']
+                if b.get('surface') != 'concrete' or z != 0 or top > 0.04 or b.get('tag', 'fixed') != 'fixed':
+                    continue
+                corners = [(x, -y), (x, -far), (right, -far), (right, -y)]
+                for a, end in zip(corners, corners[1:] + corners[:1]):
+                    pair = tuple(sorted((a, end)))
+                    rims[pair] = max(top, rims.get(pair, 0.0))
+            self.assertTrue(rims)
+            # Four strip vertices in Godot space, two copies at each end.
+            found = {pair: [] for pair in rims}
+            data = (cs.GENERATED / room / 'lines_pos.bin').read_bytes()
+            for quad in struct.iter_unpack('<12f', data):
+                x, h, z, _, _, _, xx, hh, zz = quad[:9]
+                a, end = (round(x - ox, 4), round(z + oy, 4)), (round(xx - ox, 4), round(zz + oy, 4))
+                pair = tuple(sorted((a, end)))
+                if pair in rims and max(h, hh) < oz + 0.05:
+                    found[pair].append((round(h - oz, 4), round(hh - oz, 4)))
+            for pair, height in rims.items():
+                with self.subTest(room=room, edge=pair):
+                    self.assertEqual(found[pair], [(height, height)])
+
     def test_moving_parts_clear_the_room(self):
         built = sorted(cs.GENERATED.glob('*/room.glb'))
         if not built:

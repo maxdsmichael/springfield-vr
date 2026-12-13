@@ -12,8 +12,8 @@ void vertex() {
 	vec3 n = normalize(MODELVIEW_NORMAL_MATRIX * NORMAL);
 	float grow = ink * clamp(-v.z, 0.5, 4.0);
 	v += n * grow;
-	// Then back away from the eye (origin in view space) by as much, so the grown hull never comes nearer than the thing itself.
-	v += normalize(v) * grow;
+	// Then back away from the rendering eye by as much, so the grown hull never comes nearer than the thing itself.
+	v += normalize(v - EYE_OFFSET) * grow;
 	VERTEX = v;
 }
 

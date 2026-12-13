@@ -17,6 +17,15 @@ else:
 
 # Output, Freesound ID, first and last seconds, peak dBFS, overlap at the loop seam.
 CUTS = [
+    # Interior doors. Keep the bolt and wood together on closure, with no loop during travel.
+    ('door_unlatch.wav', 265006, 3.671, 3.96, -8, 0, .07),
+    ('door_unlatch_take2.wav', 265006, 7.849, 8.21, -8, 0, .08),
+    ('door_latch.wav', 265006, 5.397, 5.83, -5, 0, .10),
+    ('door_latch_take2.wav', 736902, 4.189, 4.75, -5, 0, .10),
+    ('door_latch_take3.wav', 736902, 24.616, 25.22, -5, 0, .12),
+    ('door_slam.wav', 265006, 8.611, 9.37, -4, 0, .15),
+    ('door_slam_take2.wav', 736902, 15.572, 16.41, -4, 0, .16),
+    ('door_rattle.wav', 736902, 6.806, 7.49, -9, 0, .10),
     # The cradle stays where the handset was. Keep its small mechanical release
     # separate from the harder sound of the receiver going back down.
     ('phone_lift.ogg', 467199, .086, .478, -6, 0, .07),
@@ -37,6 +46,7 @@ CUTS = [
     ('microwave_ding.wav', 185883, 5.196, 5.95, -9, 0),
     ('microwave_key.wav', 457029, 25.54, 25.89, -13, 0),
     ('microwave_hum.wav', 457029, 8.0, 24.9, -12, .24),
+    ('leaf_blower.wav', 594138, 2.35, 9.65, -6, .30),
     ('hood_fan.wav', 214354, 2.5, 22.7, -12, .35),
     ('blender_run.wav', 809281, 5.0, 29.0, -9, .3),
     ('stove_burn.wav', 264990, 6.5, 19.1, -15, .24),
@@ -50,8 +60,13 @@ CUTS = [
     ('knock_cloth_1.ogg', 648514, .212, .52, -17, 0),
     ('knock_cloth_2.ogg', 648514, 2.501, 2.82, -17, 0),
     ('knock_cloth_3.ogg', 648514, 7.277, 7.59, -17, 0),
-    ('knock_ceramic_1.ogg', 849319, .19, .45, -13, 0),
-    ('knock_ceramic_2.ogg', 849319, .655, .875, -13, 0),
+    # Free drops have a second contact as the rim settles. Keep light taps separate.
+    ('drop_glass_1.ogg', 829240, 10.696, 11.22, -5, 0, .08),
+    ('drop_glass_2.ogg', 829240, 14.463, 14.99, -5, 0, .08),
+    ('drop_glass_3.ogg', 829240, 18.554, 19.08, -5, 0, .08),
+    ('break_ceramic.ogg', 524999, .182, 1.82, -5, 0, .15),
+    ('knock_ceramic_1.ogg', 849319, 1.691, 1.91, -13, 0),
+    ('knock_ceramic_2.ogg', 849319, .637, .875, -13, 0),
     ('knock_ceramic_3.ogg', 849319, 3.156, 3.4, -13, 0),
     ('knock_plastic_1.ogg', 707823, .004, .208, -13, 0),
     ('knock_plastic_2.ogg', 707823, .249, .42, -13, 0),
@@ -132,6 +147,7 @@ CUTS = [
 # 8 dB, not the 12 it would need: more would flatten the squelch. Up close Godot caps every sound at
 # +3 dB, so there the file's own energy decides: held down 8 dB, the knocker has as much as a knuckle rap.
 SQUEEZE = {
+    'leaf_blower.wav': 3,
     'phone_lift.ogg': 2, 'phone_seat.ogg': 3,
     'wall_on_1.ogg': 2, 'wall_on_2.ogg': 2, 'wall_off_1.ogg': 2, 'wall_off_2.ogg': 2,
     'crown_cap_1.ogg': 3, 'crown_cap_2.ogg': 3,

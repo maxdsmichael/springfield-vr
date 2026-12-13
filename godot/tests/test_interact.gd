@@ -82,16 +82,16 @@ func _ready() -> void:
 	check("one piano note plays as another: four semitones up (pitch %.3f)" % (e4.pitch_scale if e4 else 0.0), e4 != null and e4.playing and absf(e4.pitch_scale - 1.26) < 0.001)
 	check("and the music box an octave down", c5 != null and is_equal_approx(c5.pitch_scale, 0.5))
 	check("a note with no sound is silent, not an error", Sounds.note("no_such_note", Vector3.ZERO, 2) == null)
-	# A sound with takes (door_creak, door_creak_take2, ...): each play picks one, and over many plays all are heard.
-	var creaks := Sounds.takes("door_creak")
+	# A sound with takes (door_latch, door_latch_take2, ...): each play picks one, and over many plays all are heard.
+	var latches := Sounds.takes("door_latch")
 	var heard := {}
 	for i in 60:
-		var creak := Sounds.play("door_creak", Vector3.ZERO, -80.0)
-		if creak:
-			heard[creak.stream.resource_path] = true
-			creak.queue_free()
-	check("a door's creak has several takes (%d), and playing it picks among them (%d heard)" % [creaks.size(), heard.size()],
-		creaks.size() >= 2 and heard.size() == creaks.size() and Sounds.stream("door_creak") == creaks[0])
+		var latch := Sounds.play("door_latch", Vector3.ZERO, -80.0)
+		if latch:
+			heard[latch.stream.resource_path] = true
+			latch.queue_free()
+	check("a door's latch has several takes (%d), and playing it picks among them (%d heard)" % [latches.size(), heard.size()],
+		latches.size() >= 2 and heard.size() == latches.size() and Sounds.stream("door_latch") == latches[0])
 	check("a sound with one take has just that one", Sounds.takes("knob_click").size() == 1 and Sounds.takes("no_such_sound").is_empty())
 	print("INTERACT %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
 	get_tree().quit(1 if failed else 0)
@@ -1202,6 +1202,12 @@ func _wrap_sweep(wrap: FingerWrap, solid: Node3D, skeleton: Skeleton3D, origin: 
 class FakeApp extends Node:
 	var house := House.new()
 
+	# These fixtures skip House.build(). Give its two room helpers their
+	# normal owner so freeing the house also frees the view and sound walls.
+	func _init() -> void:
+		house.add_child(house.view)
+		house.add_child(house.walls)
+
 
 # A box mesh in a colour, as the house paints what it loads.
 func _painted(parent: Node, part_name: String, size: Vector3, at: Vector3, colour: Color) -> MeshInstance3D:
@@ -1388,6 +1394,14 @@ func _door_checks() -> void:
 
 	await _knock_checks(door, at)
 
+	var cues: Array[String] = []
+	var listen := func(node: Node) -> void:
+		if node is AudioStreamPlayer3D and node.stream:
+			var cue: String = node.stream.resource_path.get_file().get_basename()
+			if cue.begins_with("door_"):
+				cues.append(cue.get_slice("_take", 0))
+	get_tree().node_added.connect(listen)
+
 	await _hold(at + Vector3(0, 0.3, 0), false, 2)
 	await _hold(at + Vector3(0, 0, -0.2), false, 2)
 	check("a hand beside the shut door, off its knob, doesn't take it", door.reach(at + Vector3(-0.3, 0, -0.05)) > door.within)
@@ -1396,11 +1410,16 @@ func _door_checks() -> void:
 	for i in 30:
 		await _hold(round_to.call(2.0 * (i + 1)), true, 1)
 	await _frames(15)
+	check("the handle turns once and the hinge stays quiet throughout the swing", cues == ["door_unlatch"])
 	check("the door swings open with the hand, to %.0f degrees" % rad_to_deg(door.angle()), absf(rad_to_deg(door.angle()) - 60) < 5)
 	await _hold(round_to.call(170), true, 40)
 	check("it opens no further than its stop, is at %.0f" % rad_to_deg(door.angle()), rad_to_deg(door.angle()) < 103 and rad_to_deg(door.angle()) > 95)
 	await _hold(round_to.call(3), true, 50)
 	await _hold(round_to.call(3), false, 60)
+	check("a gentle close plays one wooden latch", cues == ["door_unlatch", "door_latch"])
+	door.closing_speed = Door.SLAM_SPEED + 1.0
+	door._on_door_shut()
+	check("a hard close plays a slam without a second latch", cues == ["door_unlatch", "door_latch", "door_slam"])
 	check("pushed nearly shut and let go, it latches, is at %.1f" % rad_to_deg(door.angle()), absf(door.angle()) < 0.001 and door.body.freeze and heard == ["shut"])
 	await _hold(at + Vector3(0, 0, -0.4), false, 2)
 
@@ -1447,6 +1466,8 @@ func _door_checks() -> void:
 	await twist.call(70)
 	check("the thumb-turn turns to locked (%.0f degrees)" % rad_to_deg(lock.angle), door.locked() and is_equal_approx(lock.angle, lock.high))
 	await _hold(at, true, 2)
+	get_tree().node_added.disconnect(listen)
+	check("the locked knob gives a rattle", not cues.is_empty() and cues.back() == "door_rattle")
 	check("the locked door's knob is still taken", door.holder == left_hand)
 	for i in 30:
 		await _hold(round_to.call(2.0 * (i + 1)), true, 1)

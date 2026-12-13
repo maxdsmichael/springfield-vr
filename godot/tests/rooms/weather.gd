@@ -17,6 +17,7 @@ func run(t: Node) -> void:
 	await _seasons(t)
 	await _times(t)
 	await _pausing(t)
+	await _garden_walk(t, camera)
 	app.settings.reset("weather")
 	app._apply_settings()
 	t.check("clear starts without a weather tick or drops", not weather.is_processing() and not weather.fall.visible)
@@ -27,7 +28,8 @@ func run(t: Node) -> void:
 	t.check("Rain applies through the menu and reloads from disk", weather.mode == "rain" and Settings.new().value("weather") == "rain")
 	await t._frames(22)
 	t.check("the yard has visible rain and a playing outdoor recording", weather.fall.visible and weather.fall.drops.multimesh.visible_instance_count > 0
-			and mix.players.rain_open.playing and mix.players.rain_open.bus == &"Walls front-porch")
+			and mix.players.rain_open.playing and mix.players.rain_open.bus == house.walls.yard_bus
+			and house.walls.audible_yard == "front-porch" and AudioServer.get_bus_index(house.walls.yard_bus) > 0)
 	# Beads on a window lit warm at night were drawn in their own flat colour, darker than the glow behind
 	# them: specks of dirt. Laid on with premultiplied alpha they dim what is behind on their dark side and add
 	# light where they shine, so they read as water on any glass (seen in local renders at night and by day).
@@ -381,3 +383,33 @@ func _on_the_rim(t: Node, camera: Camera3D, umbrella: Node, rim: Transform3D) ->
 			cloth.wet == 0.0 and cloth.pan.pan == 0.0 and not cloth.voices[0].playing and not cloth.voices[1].playing)
 	weather.configure("rain", "summer")
 	await t._frames(10)
+
+
+func _garden_walk(t: Node, camera: Camera3D) -> void:
+	var view: RoomView = t.app.house.view
+	var walls: SoundWalls = t.app.house.walls
+	var weather: Node = t.app.weather
+	var home := camera.transform
+	weather.configure("clear", "autumn")
+	var wind: AudioStreamPlayer = weather.sound.players.wind_leaves
+	await _ears(t, camera, Vector3(-1.5, 1.3, 8.0))
+	var bus := wind.bus
+	var voice := wind.get_stream_playback()
+	var continuous := wind.playing
+	for way in [-1.0, 1.0]:
+		var destination := "back-yard" if way < 0 else "front-porch"
+		for z in [8.0, 3.0, -2.0, -4.5, -4.86, -5.1, -5.34, -6.9]:
+			var at := Vector3(-1.5, 1.3, z if way < 0 else 1.1 - z)
+			camera.look_at_from_position(at, at + Vector3.BACK * way)
+			await t._frames(2)
+			view.settle()
+			t.check("the side path already shows %s from %.2f" % [destination, at.z],
+					view.drawn.has("room " + destination) and view.drawn.size() < view.rooms.size())
+			continuous = continuous and wind.playing and not wind.stream_paused and wind.bus == bus \
+					and wind.get_stream_playback() == voice and absf(walls._bus_db(AudioServer.get_bus_index(bus))) < 0.1
+		t.check("the listener reaches " + destination, walls._ears == [destination] and walls.audible_yard == destination)
+		var other := "front-porch" if way < 0 else "back-yard"
+		t.check("distant point sounds still travel round the house", walls._target[walls._number[other]].x > 0.0)
+	t.check("the same autumn recording stays at outdoor level in both directions", continuous)
+	camera.transform = home
+	await t._frames(24)

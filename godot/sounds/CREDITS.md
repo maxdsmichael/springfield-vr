@@ -29,17 +29,6 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 
 | File | Made from | Level |
 |---|---|---|
-| `door_creak.wav` | RPG Audio `creak1.ogg` (0.14 to 0.62 s, at 0.9 speed) | -7 dB |
-| `door_creak_take2.wav` | RPG Audio `creak2.ogg` (0.3 to 0.8 s, at 0.85 speed) | -7 dB |
-| `door_creak_take3.wav` | RPG Audio `creak1.ogg` (0.32 to 0.64 s, at 0.8 speed) | -7 dB |
-| `door_latch.wav` | RPG Audio `doorClose_4.ogg` (0.08 to 0.56 s) | -3 dB |
-| `door_latch_take2.wav` | RPG Audio `doorClose_2.ogg` (0 to 0.48 s) | -3 dB |
-| `door_latch_take3.wav` | RPG Audio `doorClose_1.ogg` (0.11 to 0.48 s) | -3 dB |
-| `door_unlatch.wav` | RPG Audio `doorOpen_1.ogg` (0.06 to 0.34 s) | -8 dB |
-| `door_unlatch_take2.wav` | RPG Audio `doorOpen_2.ogg` (0.12 to 0.38 s) | -8 dB |
-| `door_slam.wav` | RPG Audio `doorClose_3.ogg` (0 to 0.62 s) + Impact Sounds `impactWood_heavy_001.ogg` (8 ms in, -2 dB) + RPG Audio `metalLatch.ogg` (0.03 to 0.14 s, 45 ms in, -8 dB) | +1 dB |
-| `door_slam_take2.wav` | RPG Audio `doorClose_1.ogg` (0.11 to 0.50 s, at 0.88 speed) + Impact Sounds `impactWood_heavy_003.ogg` (6 ms in, -2 dB) + RPG Audio `metalLatch.ogg` (0.03 to 0.14 s, 40 ms in, -8 dB) | +1 dB |
-| `door_rattle.wav` | RPG Audio `metalClick.ogg` (0.07 to 0.38 s, at 0.85 speed) | -4 dB |
 | `door_knock.wav` | Impact Sounds `impactWood_medium_001.ogg` (0 to 0.18 s) + Impact Sounds `impactPlank_medium_000.ogg` (0 to 0.22 s, at 1.08 speed, 5 ms in, -6 dB) | -2 dB |
 | `door_knock_take2.wav` | Impact Sounds `impactWood_medium_002.ogg` (0 to 0.18 s) + Impact Sounds `impactPlank_medium_002.ogg` (0 to 0.22 s, at 1.04 speed, 5 ms in, -6 dB) | -2 dB |
 | `door_knock_take3.wav` | Impact Sounds `impactWood_medium_004.ogg` (0 to 0.18 s) + Impact Sounds `impactPlank_medium_003.ogg` (0 to 0.22 s, at 1.12 speed, 4 ms in, -6 dB) | -2 dB |
@@ -144,6 +133,7 @@ These edits use Freesound's high-quality previews. Each cue is trimmed, mixed to
 | `toaster_ding.wav` | [Toaster oven timer and ding.wav](https://freesound.org/people/sethlind/sounds/265022/) by sethlind | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `microwave_ding.wav` | [microwave.wav](https://freesound.org/people/Eirikr/sounds/185883/) by Eirikr | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `microwave_key.wav`, `microwave_hum.wav` | [Microwave oven (Open / Close + Operating sounds)](https://freesound.org/people/Breviceps/sounds/457029/) by Breviceps | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `leaf_blower.wav` | [Leaf Blower.wav](https://freesound.org/people/Kiano.ow/sounds/594138/) by Kiano.ow. Steady motor and air, mono, 300 ms overlap at the wrap and gentle peak limiting. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `hood_fan.wav` | [Operate the extractor hood](https://freesound.org/people/edhutschek/sounds/214354/) by edhutschek | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `blender_run.wav` | [Immersion Blender Mixing Tomato Sauce and Vegetables](https://freesound.org/people/MLVF2020/sounds/809281/) by MLVF2020 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `stove_burn.wav` | [Gas stovetop.wav](https://freesound.org/people/sethlind/sounds/264990/) by sethlind | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -153,6 +143,10 @@ These edits use Freesound's high-quality previews. Each cue is trimmed, mixed to
 | `water_run.ogg` | [Running Water Into Metal Sink Basin](https://freesound.org/people/JakIsDead/sounds/171377/) by JakIsDead | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `knock_metal_1.ogg`, `knock_metal_2.ogg`, `knock_metal_3.ogg` | [Knuckles Hitting a Metal Box](https://freesound.org/people/bassimat/sounds/863059/) by bassimat | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `knock_cloth_1.ogg`, `knock_cloth_2.ogg`, `knock_cloth_3.ogg` | [Falling on ground 1.wav](https://freesound.org/people/studiobonk/sounds/648514/) by studiobonk | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `door_unlatch.wav`, `door_unlatch_take2.wav`, `door_latch.wav`, `door_slam.wav` | [Wooden door opening and closing](https://freesound.org/people/sethlind/sounds/265006/) by sethlind. Two short handle turns, the door settling in its frame and a firm slam. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `door_latch_take2.wav`, `door_latch_take3.wav`, `door_slam_take2.wav`, `door_rattle.wav` | [Door opening and shutting inside](https://freesound.org/people/SarahAGGross/sounds/736902/) by SarahAGGross. Two wood closures, a slam and a handle jiggle. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `drop_glass_1.ogg`, `drop_glass_2.ogg`, `drop_glass_3.ogg` | [thin_glass](https://freesound.org/people/j1987/sounds/829240/) by j1987. Three individual tumbler drops on a hard counter, trimmed and faded. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `break_ceramic.ogg` | [Ceramic cup shatters on tile floor](https://freesound.org/people/geraldfiebig/sounds/524999/) by geraldfiebig. The first impact and scattering pieces, faded after the last bounce. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `knock_ceramic_1.ogg`, `knock_ceramic_2.ogg`, `knock_ceramic_3.ogg` | [Tapping of nails on ceramic cup](https://freesound.org/people/Penny_1527/sounds/849319/) by Penny_1527 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `knock_plastic_1.ogg`, `knock_plastic_2.ogg` | [PLASTIC_TAPPING_44100](https://freesound.org/people/stevielematt/sounds/707823/) by stevielematt | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `knock_plastic_3.ogg` | [Plastic Container Tap](https://freesound.org/people/Foxfire-/sounds/844254/) by Foxfire- | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |

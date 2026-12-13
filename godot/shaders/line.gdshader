@@ -11,11 +11,17 @@ void vertex() {
 	// Pull toward the eye so the line wins over the surface it lies on. A fixed 3 mm, not a share of the
 	// distance: a share grows to centimetres across a room, and lines then show through whatever is just
 	// in front of them (a curtain rod through its curtain).
-	va.xyz -= normalize(va.xyz) * 0.003;
-	vb.xyz -= normalize(vb.xyz) * 0.003;
+	va.xyz -= normalize(va.xyz - EYE_OFFSET) * 0.003;
+	vb.xyz -= normalize(vb.xyz - EYE_OFFSET) * 0.003;
 	vec4 a = PROJECTION_MATRIX * va;
 	vec4 b = PROJECTION_MATRIX * vb;
-	vec2 d = (b.xy / max(b.w, 0.001) - a.xy / max(a.w, 0.001)) * VIEWPORT_SIZE;
+	// A long strip (the sidewalk) can cross behind an eye. Widening it there
+	// flips its two sides and stretches the diagonal across the visible half.
+	// Clip the centre line first. Each end runs this same code with a and b swapped.
+	vec2 d = (b.xy * a.w - a.xy * b.w) * VIEWPORT_SIZE;
+	if (a.w < 0.001 && b.w >= 0.001) {
+		a = mix(a, b, (0.001 - a.w) / (b.w - a.w));
+	}
 	vec2 n = length(d) > 1e-5 ? normalize(vec2(-d.y, d.x)) : vec2(0.0);
 	a.xy += n * CUSTOM0.w * width_px / VIEWPORT_SIZE * a.w;
 	POSITION = a;

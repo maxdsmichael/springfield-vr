@@ -5,6 +5,10 @@ extends RefCounted
 
 func run(t: Node) -> void:
 	_glass_grip(t)
+	for side in ["west", "east"]:
+		var panel: Cloth = t._holdable("moving curtain " + side, "kitchen")
+		t.check("the " + side + " sink curtain carries the corn print on its moving cloth",
+				panel and not panel.rag and panel._paint.get_shader_parameter("picture") == preload("res://textures/corn.svg"))
 	for chair in ["chair south", "chair west", "chair east", "chair north"]:
 		await t._movable_chair(chair, "kitchen", 4.5, 7.0)   # a wooden kitchen chair
 	await t._movable_chair("high chair", "kitchen", 5.0, 8.0)   # a wooden high chair

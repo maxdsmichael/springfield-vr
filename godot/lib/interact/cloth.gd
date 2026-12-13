@@ -152,13 +152,18 @@ static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null, rail 
 	var drop := -cloth._down.y * (cloth._total - 1.0) / (cloth._rows - 1.0)   # the whole sheet, both sides of the rail
 	cloth._paint.set_shader_parameter("tint", Color.WHITE)
 	cloth._paint.set_shader_parameter("lift", 0.0 if cloth.rag else LIFT)
-	var picture := _drawing(Matter.colour_of(pattern), Vector2(box.size[wide], drop), 0 if cloth.rag else roundi(box.size[wide] / 0.08))   # no fold strokes on a rag: one would run over the rail and look like a slit
-	if (look == "coat" or cloth._shirt) and cloth.rag:   # the front starts just past the rail
-		_coat(picture, Matter.colour_of(pattern), (cloth._flap + 1.0) / (cloth._total - 1.0), cloth._shirt)
-		if rail.has_volume():
-			cloth._rehang = rail.get_center()
-	picture.generate_mipmaps()
-	cloth._paint.set_shader_parameter("picture", ImageTexture.create_from_image(picture))
+	if look == "corn":
+		# The print travels with the cloth UVs as the rings gather. Both
+		# panels share one mipmapped picture, including its hem and folds.
+		cloth._paint.set_shader_parameter("picture", preload("res://textures/corn.svg"))
+	else:
+		var picture := _drawing(Matter.colour_of(pattern), Vector2(box.size[wide], drop), 0 if cloth.rag else roundi(box.size[wide] / 0.08))   # no fold strokes on a rag: one would run over the rail and look like a slit
+		if (look == "coat" or cloth._shirt) and cloth.rag:   # the front starts just past the rail
+			_coat(picture, Matter.colour_of(pattern), (cloth._flap + 1.0) / (cloth._total - 1.0), cloth._shirt)
+			if rail.has_volume():
+				cloth._rehang = rail.get_center()
+		picture.generate_mipmaps()
+		cloth._paint.set_shader_parameter("picture", ImageTexture.create_from_image(picture))
 	pattern.visible = false
 	if not cloth.rag:   # a window has no wall in it, and a swinging cloth's points go through a thin one: a thick block, felt only by cloth
 		var stop := StaticBody3D.new()

@@ -47,6 +47,14 @@ func _yard_work(t: Node) -> void:
 		pulled[t.left] = true
 		await t._frames(12)
 		t.check(tool.body.name + " spins up at the trigger", yard._rev[tool] > .2 and yard._motors[tool].playing)
+		if tool == yard.blower:
+			var motor: AudioStreamPlayer3D = yard._motors[tool]
+			var rising := Vector2(motor.pitch_scale, motor.volume_db)
+			await t._frames(12)
+			t.check("the blower reaches the recorded speed and loops at its motor",
+					motor.stream == Sounds.looping("leaf_blower") and motor.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD
+					and motor.get_parent() == tool.body and is_equal_approx(motor.pitch_scale, 1.0)
+					and rising.x < motor.pitch_scale and rising.y < motor.volume_db)
 		if tool == yard.thrower:
 			t.check("the auger turns inside the intake", absf(yard.auger.rotation.x) > .02)
 		pulled[t.left] = false

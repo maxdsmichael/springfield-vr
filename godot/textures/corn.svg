@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="256" height="1280" viewBox="0 0 256 1280">
+  <defs>
+    <!-- A golden ear, curling husk and the short rows of kernels. -->
+    <g id="ear" stroke="#412a24" stroke-linejoin="round" stroke-linecap="round">
+      <path fill="#ffb22b" stroke-width="6" d="M-30 39C-35 7-32-51-15-72Q-2-89 12-76C32-56 36 8 28 42Z"/>
+      <path fill="#ffe459" stroke="none" d="M-26 27Q-31-31-14-68Q-6-81 4-76C18-58 19-3 10 22Z"/>
+      <path fill="none" stroke="#a75921" stroke-width="3.6" d="M-7-67Q-15-35-12 19M9-59Q15-20 10 23M-18-55Q0-62 17-55M-24-36Q-3-43 23-36M-26-15Q-1-22 25-15M-26 6Q-2 0 25 7"/>
+      <path fill="none" stroke="#fff3ab" stroke-width="5" d="M-18-46l2-4M-21-27v-3M-21-5v-4"/>
+      <path fill="#498f45" stroke-width="6" d="M-2 57Q-8 13 48-15Q40 0 37 24Q34 52 5 61L6 78L-9 78Z"/>
+      <path fill="#8aca48" stroke-width="6" d="M-4 65Q-39 53-40 21Q-40 1-52-18Q-2 7 6 61Z"/>
+      <path fill="none" stroke="#355137" stroke-width="4" d="M-26 15Q-8 36-4 55M28 13Q13 31 10 46"/>
+    </g>
+  </defs>
+  <rect x="3" y="3" width="250" height="1274" rx="3" fill="#fff295" stroke="#281b25" stroke-width="6"/>
+  <path fill="#f4d56c" d="M43 6H58L47 349ZM197 6H220L203 296ZM91 1274L110 1009L111 1274ZM215 1274L212 1070L229 1274Z"/>
+  <path fill="none" stroke="#42252b" stroke-linecap="round" stroke-width="5" d="M39 6L43 316M121 6L118 105M219 6L215 227M92 1273L102 1025M218 1272L213 1121"/>
+  <use xlink:href="#ear" transform="translate(109 176) rotate(27)"/>
+  <use xlink:href="#ear" transform="translate(160 364) rotate(-31)"/>
+  <use xlink:href="#ear" transform="translate(93 556) rotate(31)"/>
+  <use xlink:href="#ear" transform="translate(161 749) rotate(-24)"/>
+  <use xlink:href="#ear" transform="translate(99 937) rotate(30)"/>
+  <use xlink:href="#ear" transform="translate(158 1129) rotate(-28)"/>
+</svg>

@@ -114,6 +114,7 @@ var window_cull_dist: float = WINDOW_TIERS[GAME_TIERS].cull   # metres: further,
 var window_high_sill: float = WINDOW_TIERS[GAME_TIERS].high   # metres: a window whose sill is this far over the eye shows its painted room
 var window_graze: float = WINDOW_TIERS[GAME_TIERS].graze      # metres: further, a window seen at a steep slant (cos < 0.18) shows its painted room
 var _yards := {}            # yard room name -> true
+var _yard_passages := {}     # outdoor room -> overlapping walkable strips leading to another yard
 var _of := {}               # room name -> indices of its portals
 var _windows_of := {}       # room name -> indices of its windows
 var _windows_into := {}     # yard name -> indices of the other rooms' windows that open on it: from the yard you see in through them
@@ -271,6 +272,7 @@ func begin(layout: Dictionary, main: Node) -> void:
 			_outer_boxes[room] = yard_outer
 		else:
 			_outer_boxes[room] = [AABB(rooms[room].position - Vector3(INDOOR_WALL, 0.0, INDOOR_WALL), rooms[room].size + Vector3(INDOOR_WALL * 2.0, 0.0, INDOOR_WALL * 2.0))]
+	_join_yards()
 	var all_doors: Array = get_tree().get_nodes_in_group(Holdable.GROUP).filter(func(h: Node) -> bool: return h is Door)
 	for p: Dictionary in layout.portals:
 		if not (rooms.has(p.rooms[0]) and rooms.has(p.rooms[1])):
@@ -367,6 +369,46 @@ func add_yard_visual(visual: VisualInstance3D) -> void:
 		if _key_of.has(room):
 			_groups[_key_of[room]].append(n)
 			_wants[n] += 1
+
+
+# Only the walkable extra strips can join yards. Their much larger sky/view
+# boxes can overlap through walls. Keep both ends of the approach so a look
+# from the middle of the street cannot go diagonally through the house.
+func _join_yards() -> void:
+	for room: String in _yards:
+		for other: String in _yards:
+			if room == other or not rooms.has(room) or not rooms.has(other):
+				continue
+			for path: AABB in _also[room]:
+				for destination: AABB in _also[other]:
+					if not path.intersects(destination):
+						continue
+					var seam := path.intersection(destination)
+					var axis := 0 if seam.size.x < seam.size.z else 2
+					var home: AABB = rooms[room]
+					var way := signf(seam.get_center()[axis] - home.get_center()[axis])
+					var entry := minf(path.end[axis], home.position[axis]) if way < 0.0 else maxf(path.position[axis], home.end[axis])
+					var exit_at := seam.end[axis] if way < 0.0 else seam.position[axis]
+					if not _yard_passages.has(room):
+						_yard_passages[room] = []
+					_yard_passages[room].append({
+						"other": other, "axis": axis, "way": way, "entry": entry,
+						"near": PackedVector3Array(_face_corners(seam, axis, entry, STEREO_MARGIN)),
+						"far": PackedVector3Array(_face_corners(seam, axis, exit_at, STEREO_MARGIN)),
+					})
+
+
+# This is a sight line, not another starting room. Do not wake distant
+# props or open new views into the house through all of the other windows.
+func _look_along_path(room: String, whole: PackedVector2Array, to_view: Transform3D) -> void:
+	for path: Dictionary in _yard_passages[room]:
+		if _seen.has(path.other):
+			continue
+		var patch := whole
+		if (path.entry - _eye[path.axis]) * path.way > STEREO_MARGIN:
+			patch = _through(path.near, whole, to_view)
+		if not patch.is_empty() and not _through(path.far, patch, to_view).is_empty():
+			_seen[path.other] = true
 
 
 # The manifest references a spec ID, independent of Godot's display names.
@@ -718,6 +760,8 @@ func _look_from(eye: Transform3D, tan_half: Vector2, from: Array) -> void:
 		_seen[room] = true
 		_seen_portal[room] = true
 	for room: String in from:
+		if _yard_passages.has(room):
+			_look_along_path(room, whole, to_view)
 		_look_through(room, whole, -1, 0, to_view, false)
 		for i: int in _windows_into.get(room, []):
 			_look_in(i, whole, to_view)

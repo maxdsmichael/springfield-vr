@@ -73,7 +73,6 @@ func setup(house: House, cover: Cover) -> void:
 	_bird.one_shot = true
 	add_child(_bird)
 	_bird.timeout.connect(_song)
-	_walls.yard_changed.connect(_route)
 	_route(_walls.yard_bus)
 	set_process(false)
 	_prime()
@@ -231,7 +230,7 @@ func _song() -> void:
 	if rate < 0.3 or _mode not in ["clear", "cloudy"]:
 		return
 	var chorus := clampf(rate / 12.0, 0.0, 1.0)
-	var yard := String(_walls.yard_bus).trim_prefix(SoundWalls.PREFIX)
+	var yard := _walls.audible_yard
 	if yard in _walls.view.rooms:
 		var b: AABB = _walls.view.rooms[yard]
 		var spread := 1.0 + 0.5 * chorus
