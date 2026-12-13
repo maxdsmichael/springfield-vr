@@ -54,7 +54,8 @@ var _tree_hooked := false
 var _flat_mats := {}
 var _paint_lists := {}          # room Node3D -> [its meshes to paint, what each is (PAINT_* bits)]: see _paint
 var _user_models := -1          # whether Media.folder("models") holds any .glb: -1 not looked yet, 0 no, 1 yes
-var _repaint_queue := []           # rooms still to repaint for the sky's slow drift, one a frame
+var _repaint_queue := []           # rooms still to repaint for a change of sky, one a frame
+var _window_paints := {}          # panes seen from outside even when their room is not drawn
 var _distance_lod: Array = []      # [GeometryInstance3D, the visibility_range_end _apply_distance_lod gave it]
 # How far the small props and outlines _apply_distance_lod picks out are drawn, times the distances it gives them:
 # Use 0.8 for busy crossings. The comparison level can still use 0 to draw them at any distance.
@@ -393,6 +394,9 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 # Materials drawn as a batch of copies that the game makes later: water drops and a burning trail's flames.
 func _warm_extra_copies() -> Array[Material]:
 	var out: Array[Material] = [Water.paint()]
+	var smoke := ShaderMaterial.new()
+	smoke.shader = preload("res://shaders/fireball_smoke.gdshader")
+	out.append(smoke)
 	var rain := ShaderMaterial.new()
 	rain.shader = preload("res://shaders/rain.gdshader")
 	out.append(rain)
@@ -1185,6 +1189,9 @@ func _setup_window_panes(layout: Dictionary) -> void:
 			sm.set_shader_parameter("furn_max", furn_maxs)
 			sm.set_shader_parameter("furn_col", furn_cols)
 			surf.material_override = sm
+			if not _window_paints.has(room_node):
+				_window_paints[room_node] = []
+			_window_paints[room_node].append(sm)
 			pnode.add_child(surf)
 			surf.global_transform = Transform3D(Basis.looking_at(-outward, Vector3.UP), pcenter)
 			streak_idx += 1
@@ -1783,7 +1790,7 @@ func dim(room: Node3D, level: float) -> void:
 
 
 # Switches the whole house between Day, Twilight, Night, Local time, 15m cycle, or an explicit numeric hour.
-func set_time_of_day(mode: String) -> Color:
+func set_time_of_day(mode: String, spread_hidden := false) -> Color:
 	if mode.is_valid_float():
 		time_of_day = "custom"
 		solar_hour = fposmod(float(mode), 24.0)
@@ -1802,7 +1809,7 @@ func set_time_of_day(mode: String) -> Color:
 		time_of_day = "day"
 		solar_hour = 13.2
 	_cycle_accum = 0.0
-	return _apply_solar_hour(true)
+	return _apply_solar_hour(true, spread_hidden and view.on and not view.drawn.is_empty())
 
 
 # The house's one time: {"hour": 0-23, "minute": 0-59, "second": 0-59}. Every clock in the house shows
@@ -1898,7 +1905,7 @@ func _push_sky_uniforms() -> void:
 		sm.set_shader_parameter("sky_flash", fv)
 
 
-func _apply_solar_hour(force_rooms: bool) -> Color:
+func _apply_solar_hour(force_rooms: bool, spread_hidden := false) -> Color:
 	_push_sky_uniforms()
 	var pal := _palette_for_hour(solar_hour)
 	if force_rooms or absf(solar_hour - _last_paint_hour) >= 0.08:
@@ -1907,11 +1914,20 @@ func _apply_solar_hour(force_rooms: bool) -> Color:
 		_repaint_queue.clear()
 		for child in get_children():
 			if child is Node3D and child != _solids and not String(child.name).begins_with("Ink ") and not child in behaviours:
-				if force_rooms:
+				# A menu change colours the view immediately. A closed room can
+				# wait its turn, except for its glass seen from a yard.
+				if force_rooms and (not spread_hidden or _in_view(child)):
 					_refresh_room_light(child)
-				else:   # the sky's slow drift (cycle, local): one room a frame (_process), not the whole house in one
+				else:
+					if spread_hidden and _window_paints.has(child):
+						_refresh_room_light(child, true)
 					_repaint_queue.append(child)
 	return pal.sky
+
+
+func _in_view(room: Node3D) -> bool:
+	var key := String(room.name)
+	return _yards.has(key) or view.drawn.has("room " + key) or view.awake.has(key)
 
 
 func _process(dt: float) -> void:
@@ -1964,7 +1980,7 @@ func glow_share(room: Node3D) -> float:
 	return 1.0 - _room_levels.get(room, 1.0) * 0.85
 
 
-func _refresh_room_light(room: Node3D) -> void:
+func _refresh_room_light(room: Node3D, panes_only := false) -> void:
 	var pal: Dictionary = TIME_PALETTES[time_of_day] if TIME_PALETTES.has(time_of_day) else _palette_for_hour(solar_hour)
 	var tint: Color
 	var lamps: Color   # the room's light from its lamps alone: what its windows glow with at night
@@ -1983,7 +1999,12 @@ func _refresh_room_light(room: Node3D) -> void:
 			glow += c
 		var dark_share := glow_share(room)
 		tint = Color(minf(tint.r + glow.r * dark_share, 1.0), minf(tint.g + glow.g * dark_share, 1.0), minf(tint.b + glow.b * dark_share, 1.0), 1.0)
-	_paint(room, tint, lamps, pal.sky, pal.yard)
+	if panes_only:
+		var done := {}
+		for pane: ShaderMaterial in _window_paints[room]:
+			_paint_one(pane, 0, tint, lamps, pal.sky, pal.yard, done)
+	else:
+		_paint(room, tint, lamps, pal.sky, pal.yard)
 
 
 # Every colour in the room, times `tint` (and window skies / outdoor sky domes shifted to the time of day).

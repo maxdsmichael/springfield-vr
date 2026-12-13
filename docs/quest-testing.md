@@ -10,7 +10,9 @@ Use the Quest export preset, your own signing key and **Export With Debug** clea
 
 ## Recording a walk
 
-Quest saves a local one-second summary in `logs/perf_latest.log` inside the app files folder. The last eight dated sessions sit beside it. Match the device clock to the recording. Compare room, weather, menu, eye target, draw count, FPS, worst interval and the number over 18.5 ms (`late`). Hiding Dev stats keeps the summary running. A recording can cost time and its frame rate can differ from the app's. The app log cannot measure compositor repeats.
+Quest saves a local one-second summary in `logs/perf_latest.log` inside the app files folder. The last eight dated sessions sit beside it. Match the device clock to the recording. Compare room, weather, menu, eye target, draw count, FPS, worst interval and the count at or above 18.5 ms (`late`). Hiding Dev stats keeps the summary running. A recording can cost time and its frame rate can differ from the app's. The app log cannot measure compositor repeats.
+
+When a second has a late frame, `late72` counts intervals over 20.83 ms, the same threshold as the 72 Hz tour. `worst_t` is the time of its longest interval in seconds since the app timer started. `near` names a recent action such as tuning the TV. It helps locate a moment in the recording. It cannot establish the cause by itself. `sound_us` is the peak time the sound walls took during that second. The clock marks the end of the sampling window.
 
 The eye target (`rt`) is the requested size. For a live USB test also save `adb logcat -v threadtime -s VrApi:I` locally and filter by the game process ID (`adb shell pidof org.springfieldvr.app`). Another app can print its own line in the same second. Compare [Meta's scale factor](https://developers.meta.com/vr/documentation/unity/ts-logcat-stats/) (`SF`) with the requested 1.20. Look for falling scale, stale frames and long GPU times near the matching clock time. A one-second sample can miss a brief dip.
 
@@ -23,6 +25,12 @@ Connect by USB, authorize adb and check `adb devices`. Use the default server on
 The app folder is `/sdcard/Android/data/org.springfieldvr.app/files/`. Check for existing markers and save any previous `bench.log` you need. An empty file named `bench` in that folder triggers the house tour **on every launch**. Put the word `weather` in it to add rain, storms, snow and blowing leaves. For a TV comparison, repeat with an empty `episodes/autostart` file and your own converted video.
 
 To replay the difficult views, put `walkthrough base` in `bench`. It uses summer rain at night with the doors shut and lights off. It faces the house from the lawn, treehouse and patio and moves a pointer over the menu. Try `walkthrough unlimited base` to compare full interiors, unlimited prop ranges, four edge samples and dynamic foveation with the current defaults. Keep the same media and saved settings. The route compensates for a headset resting at an angle.
+
+For a repeatable interaction check, put `interactions base` in `bench`. Leave `episodes/autostart` absent. The tour runs the kitchen tap and holds a glass under it. The other hand sweeps through the flow and turns the cold handle shut. Check that `BENCH stream` shows a positive `palm_frames` count and that `held`, `filled`, `turned` and `shut` are all true.
+
+The Android export limits Godot's worker pool to two threads. Six repeated glass and tap tests on a Quest 3 went from 14 intervals over 20.83 ms to zero with that one change. The worst physics sample fell from 25.8 to 7.6 ms. Desktop keeps its normal thread count. When testing a different limit, repeat the two-handed step and check video startup as well. The pool also prepares TV episodes.
+
+The same tour changes TV channels, inserts a tape, watches the grill flare at arm's length and changes the sky from the treehouse. Check that `BENCH video` reports playback after each tune and the flare is visible with sound playing. Compare like runs with the same episode files and Episode start setting. The burst of static gives a worker time to open the video and seek to the selected start. Check the speaker, picture and glow all follow the last channel when you turn a knob quickly. Ejecting a tape during the snow must leave the deck silent.
 
 Use `base weather` for the full house and extra outdoor checks, including a walk towards the house, the view back from the treehouse and the patio flare. For a shorter check, `crossings base` starts in Bart's room and covers the doorways and stairs with all doors open. Walks include the jump from the preceding view. The `early` column counts how many late intervals fell in the first half-second of each walk. Run the full tour as well as the difficult views before changing a rendering default.
 

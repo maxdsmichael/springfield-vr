@@ -52,6 +52,10 @@ var _flush_accum := 0.0
 var _sec_frames := 0
 var _sec_sum_dt := 0.0
 var _sec_max_dt := 0.0
+var _sec_sound_us := 0
+var _sec_worst_t := 0.0
+var _sec_event := ""
+var _sec_misses := 0
 var _hud_max_dt := 0.0
 var _last_room := "unknown"
 var _recent_event := ""
@@ -320,6 +324,14 @@ func _process(dt: float) -> void:
 	_flush_accum += dt
 	_sec_frames += 1
 	_sec_sum_dt += dt
+	if _logging_enabled:
+		# The POSE log resets slowest_us only in diagnostics. Keep our own peak
+		# so a single expensive sound at launch cannot mask the rest of a walk.
+		if app.house.walls:
+			_sec_sound_us = maxi(_sec_sound_us, app.house.walls.cost_us)
+		if dt > _sec_max_dt:
+			_sec_worst_t = _session_t
+			_sec_event = _recent_event if _session_t - _recent_event_t < 1.0 else ""
 	if _session_t > 0.35:
 		_sec_max_dt = maxf(_sec_max_dt, dt)
 		_hud_max_dt = maxf(_hud_max_dt, dt)
@@ -330,6 +342,8 @@ func _process(dt: float) -> void:
 	var frame_ms := dt * 1000.0
 	if _session_t > WARMUP_GRACE_S and frame_ms >= SPIKE_THRESHOLD_MS:
 		spike_count += 1
+		if dt > 1.5 / 72.0:
+			_sec_misses += 1
 		if _detail_log and spike_count == _spikes_at_start + 1:
 			var rname := _current_room_name()
 			_last_room = rname
@@ -360,7 +374,6 @@ func _process(dt: float) -> void:
 			var n_rooms := 0
 			var n_lod := 0
 			var n_awake := 0
-			var snd_us := 0
 			if app and app.get("house"):
 				if app.house.view:
 					for k: String in app.house.view.drawn:
@@ -368,8 +381,6 @@ func _process(dt: float) -> void:
 							n_rooms += 1
 					n_lod = app.house.view.impostor_rooms.size()
 					n_awake = app.house.view.awake.size()
-				if app.house.walls:
-					snd_us = app.house.walls.slowest_us
 			var gpu_ms := gpu_time_ms()
 			var gpu_part := (" gpu_ms=%.1f" % gpu_ms) if gpu_ms >= 0.0 else ""
 			var mem_mb := float(OS.get_static_memory_usage()) / (1024.0 * 1024.0)
@@ -380,14 +391,20 @@ func _process(dt: float) -> void:
 			var menu: String = app.panel.current.replace(" ", "_") if app.menu and app.menu.visible else "off"
 			var view_info := "clock=%s rt=%dx%d menu=%s weather=%s late=%d" % [
 				Time.get_time_string_from_system(), rt.x, rt.y, menu, app.weather.mode, spike_count - _spikes_at_start]
+			if spike_count > _spikes_at_start:
+				view_info += " late72=%d worst_t=%.3f" % [_sec_misses, _sec_worst_t]
+				if not _sec_event.is_empty():
+					view_info += " near=" + _sec_event
 			_write_log("PERF t=%.1fs room=%s fps=%.1f avg_ms=%.2f max_ms=%.2f phys_ms=%.2f%s draws=%d prims=%d rooms=%d lod=%d awake=%d sound_us=%d spikes=%d mem_mb=%.1f %s\n" % [
-				_session_t, rname, fps, avg_ms, max_ms, phys_ms, gpu_part, draws, prims, n_rooms, n_lod, n_awake, snd_us, spike_count, mem_mb, view_info
+				_session_t, rname, fps, avg_ms, max_ms, phys_ms, gpu_part, draws, prims, n_rooms, n_lod, n_awake, _sec_sound_us, spike_count, mem_mb, view_info
 			], flush_now)
 		_spikes_at_start = spike_count
 		_sec_accum = 0.0
 		_sec_frames = 0
 		_sec_sum_dt = 0.0
 		_sec_max_dt = 0.0
+		_sec_sound_us = 0
+		_sec_misses = 0
 
 	if _hud_accum >= REFRESH_INTERVAL_S:
 		var peak_dt := _hud_max_dt

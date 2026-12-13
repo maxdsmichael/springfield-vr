@@ -34,6 +34,7 @@ var _env: Environment
 var _time_applied := ""   # the Time of day setting the house was last set to (_apply_settings),
 var _time_mode := ""      # and the house's mode and hour just after
 var _time_hour := 0.0
+var _ink_applied := Vector2(-1, -1)
 
 # Behaviours read these, and `grabber`.
 var head: XRCamera3D:
@@ -312,13 +313,17 @@ func _next_midnight() -> void:
 
 func _apply_settings() -> void:
 	var ink: Array = settings.value("ink")
-	house.show_ink(ink[0], ink[1])
+	# A weather click should not walk the outline of every prop in the house.
+	var widths := Vector2(ink[0], ink[1])
+	if widths != _ink_applied:
+		house.show_ink(widths.x, widths.y)
+		_ink_applied = widths
 	# Setting the time of day repaints every room in the house, and this runs on every click on the panel
 	# and every floor found: only when the setting changed, or the house's time was set some other way.
 	var time := String(settings.value("time"))
 	var sky: Color
 	if time != _time_applied or house.time_of_day != _time_mode or (not house.time_of_day in ["local", "cycle"] and house.solar_hour != _time_hour):
-		sky = house.set_time_of_day(time)
+		sky = house.set_time_of_day(time, menu.visible)
 		_time_applied = time
 		_time_mode = house.time_of_day
 		_time_hour = house.solar_hour
@@ -359,6 +364,7 @@ func _build_menu() -> void:
 	panel.guide_opened.connect(func(): _guide_visited = true)
 	panel.changed.connect(func(key: String, by: int):
 		player.cancel_finding_floor()
+		PerfHud.mark_event("menu_" + key)
 		settings.step(key, by)
 		panel.say("")
 		if key == "floor" or key == "floor_fine":

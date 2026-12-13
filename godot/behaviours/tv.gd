@@ -92,6 +92,8 @@ var season := 0
 var episode := 0
 var on := false
 var video: VideoStreamPlayer
+var _cue: Cue
+var _discard_cue := false
 var screen: MeshInstance3D
 var picture: ShaderMaterial
 var click: AudioStreamPlayer3D
@@ -192,12 +194,7 @@ func setup(prop: Node3D, main: Node) -> void:
 	_speaker_at = tv.to_local(_part("moving tv knob bottom").global_position) + Vector3(0, -0.06 if _is_portable else -0.17 * set_scale, 0)
 	feed = SpeakerFeed.new("TV", [tv.to_global(_speaker_at)], 1.5)
 	add_child(feed)
-	video = VideoStreamPlayer.new()
-	video.bus = feed.bus
-	video.modulate = Color(1, 1, 1, 0)   # it plays into the screen's picture; on a flat window it would also draw itself over the view
-	video.finished.connect(_random_episode)
-	add_child(video)
-	feed.source = video
+	_attach(VideoStreamPlayer.new())
 	_readouts()
 	click = _sound("res://sounds/knob_click.wav")
 	chunk = _sound("res://sounds/knob_chunk.wav")
@@ -316,7 +313,8 @@ func _power() -> void:
 	app.house.set_glow(get_meta("room", null), "tv", GLOW)
 	app.house.view.set_live(_room_name, true, _screen_plane())
 	off_left = 0.0
-	video.stop()
+	if video.is_playing():
+		video.stop()
 	video.paused = false
 	picture.set_shader_parameter("collapse", 0.0)
 	if not seasons.is_empty():
@@ -330,8 +328,8 @@ func _power() -> void:
 func _switch_off() -> void:
 	app.house.set_glow(get_meta("room", null), "tv", Color.BLACK)
 	app.house.view.set_live(_room_name, false)
+	cancel_tune()
 	video.paused = true
-	static_left = 0.0
 	off_left = OFF_SECONDS
 	_osd_left = 0.0
 	if picture != null:
@@ -359,9 +357,12 @@ func _step(knob: String, by: int) -> void:
 
 
 func _tune() -> void:   # a moment of snow, then the episode
-	video.stop()
-	_jump_at = -1.0
+	cancel_tune()
+	if video.is_playing():
+		video.stop()
+	video.paused = false
 	static_left = STATIC_SECONDS
+	PerfHud.mark_event("tv_tune")
 	picture.set_shader_parameter("mode", 3)
 	var file: String = seasons[season][episode].get_file()
 	var found := RegEx.create_from_string(EPISODE).search(file)
@@ -374,20 +375,107 @@ func _say(top: String, bottom: String) -> void:
 	lines[1].text = bottom
 
 
-func _start_episode() -> void:
+# Opening the movie and decoding up to the first picture can take several
+# refreshes. Give the worker a private player outside the scene tree. Only
+# the main thread attaches it, starts the sound or touches the live set.
+class Cue extends RefCounted:
+	var player := VideoStreamPlayer.new()
+	var track := PackedByteArray()
+	var task := -1
+
+	func prepare(path: String, at: float) -> void:
+		task = WorkerThreadPool.add_task(_read.bind(path, at))
+
+	func _read(path: String, at: float) -> void:
+		if not path.begins_with("res://") and not FileAccess.file_exists(path):
+			return
+		var stream: VideoStream
+		if path.begins_with("res://"):
+			stream = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as VideoStream
+		if stream == null:
+			stream = VideoStreamTheora.new()
+			stream.file = path
+		player.stream = stream
+		if at < 0.0:
+			at = guess_start(path, player)
+		if at > 0.0:
+			player.stream_position = at
+		var glow_file := path.get_basename() + ".glow"
+		if FileAccess.file_exists(glow_file):
+			track = FileAccess.get_file_as_bytes(glow_file)
+
+	static func guess_start(path: String, player: VideoStreamPlayer) -> float:
+		var fa := FileAccess.open(path, FileAccess.READ)
+		var is_full_episode := fa != null and fa.get_length() > 5_000_000
+		var length := player.get_stream_length() if player else 0.0
+		return SKIP_INTRO if is_full_episode and (length > SKIP_INTRO * 2.0 or length == 0.0) else 0.0
+
+	func ready() -> bool:
+		return WorkerThreadPool.is_task_completed(task)
+
+	func finish(discard: bool) -> void:
+		WorkerThreadPool.wait_for_task_completion(task)
+		if discard:
+			player.free()
+
+
+func _attach(next: VideoStreamPlayer) -> void:
+	if video:
+		video.queue_free()
+	video = next
+	video.bus = feed.bus
+	video.modulate = Color(1, 1, 1, 0)   # only the tube draws it
+	video.finished.connect(_random_episode)
+	add_child(video)
+	feed.source = video
+
+
+# No waiting on a knob turn, eject or power cut. At most one decoder prepares
+# per set, and a cancelled tune can never start the wrong episode.
+func cancel_tune() -> void:
+	static_left = 0.0
+	_jump_at = -1.0
+	_discard_cue = _cue != null
+
+
+func _exit_tree() -> void:
+	if _cue:
+		_cue.finish(true)
+		_cue = null
+	_discard_cue = false
+
+
+func _snow(dt: float) -> void:
+	if _discard_cue and _cue.ready():
+		_cue.finish(true)
+		_cue = null
+		_discard_cue = false
+	if static_left <= 0.0:
+		return
+	static_left = maxf(0.001, static_left - dt)
+	# Let quick clicks pass before reading. Keep the hiss if storage is slow.
+	if _discard_cue or static_left > STATIC_SECONDS - 0.06:
+		return
 	if not seasons.has(season) or episode < 0 or episode >= seasons[season].size():
+		cancel_tune()
 		return
 	var path: String = seasons[season][episode]
-	var stream: VideoStream = null
-	if path.begins_with("res://"):
-		stream = load(path) as VideoStream
-	if stream == null:
-		var theora := VideoStreamTheora.new()
-		theora.file = path
-		stream = theora
-	video.stream = stream
-	var glow_file := path.get_basename() + ".glow"   # a few tens of kB, read as the channel changes
-	_track = FileAccess.get_file_as_bytes(glow_file) if FileAccess.file_exists(glow_file) else PackedByteArray()
+	if _cue == null:
+		_cue = Cue.new()
+		_cue.prepare(path, start_at(path, app.settings.value("intro"), true))
+	if static_left > 0.001 or not _cue.ready():
+		return
+	static_left = 0.0
+	_cue.finish(false)
+	if _cue.player.stream == null:
+		_cue.player.free()
+		_cue = null
+		_jump_at = -1.0
+		return
+	_attach(_cue.player)
+	_track = _cue.track
+	_cue = null
+	PerfHud.mark_event("tv_play")
 	if _track.is_empty():
 		# No track: the steady light, now. The last episode's light would stay otherwise, since only a track
 		# moves it (_follow_picture), and it may be well off GLOW: a bright frame's, or a dark one's held while
@@ -398,9 +486,6 @@ func _start_episode() -> void:
 			app.house.set_glow(get_meta("room", null), "tv", GLOW)
 	video.play()
 	feed.wake()
-	var at := start_at(path, app.settings.value("intro"))
-	if at > 0.0:
-		video.stream_position = at
 	picture.set_shader_parameter("tex", video.get_video_texture())
 	picture.set_shader_parameter("mode", 1)
 	Media.detail("TV playing %s" % path.get_file())
@@ -409,7 +494,7 @@ func _start_episode() -> void:
 # Where an episode starts, in seconds: "full" with its opening, "couch" at its couch gag, "show" after the
 # opening. One with a scene before its opening starts at the beginning and jumps over the opening (_jump_at).
 # One starts.json found no opening in (Halloween specials, one-off openings) always starts at the beginning.
-func start_at(path: String, intro: String) -> float:
+func start_at(path: String, intro: String, defer_probe := false) -> float:
 	_jump_at = -1.0
 	var found := RegEx.create_from_string(EPISODE).search(path.get_file())
 	var code := "S%02dE%02d" % [int(found.get_string(1)), int(found.get_string(2))] if found else ""
@@ -429,10 +514,8 @@ func start_at(path: String, intro: String) -> float:
 	# at 0. Only the file's length is asked for: reading the whole 45 MB file here stalled the frame.
 	if intro != "show" or using_defaults or path.begins_with("res://"):
 		return 0.0
-	var fa := FileAccess.open(path, FileAccess.READ)
-	var is_full_episode := fa != null and fa.get_length() > 5_000_000
-	var length := video.get_stream_length() if video else 0.0
-	return SKIP_INTRO if is_full_episode and (length > SKIP_INTRO * 2.0 or length == 0.0) else 0.0
+	# An unknown clip needs the new decoder's duration, never the last channel's.
+	return -1.0 if defer_probe else Cue.guess_start(path, video)
 
 
 # ---------- knobs ----------
@@ -447,11 +530,10 @@ func _knob_turned(steps: int, which: String) -> void:
 
 
 func _process(dt: float) -> void:
-	if static_left > 0.0:
-		static_left -= dt
-		if static_left <= 0.0:
-			_start_episode()
+	if static_left > 0.0 or _discard_cue:
+		_snow(dt)
 	if _jump_at >= 0.0 and video.is_playing() and video.stream_position >= _jump_at:
+		PerfHud.mark_event("tv_opening")
 		video.stream_position = _jump_to
 		_jump_at = -1.0
 	if off_left > 0.0:

@@ -69,10 +69,26 @@ func _glow_and_outside(t: Node, tv: Node) -> void:
 	file.store_buffer(track)
 	file.close()
 	var kept: Dictionary = tv.seasons
-	tv.seasons = {1: [copy]}
+	# Cut power during the snow, then turn the knob while the next
+	# decoder is still detached. Only the last channel may reach the tube.
+	tv._tune()
+	tv._snow(0.09)
+	var cancelled: Node = tv._cue.player
 	tv._power()
+	await t._frames(30)
+	t.check("a tune interrupted by power off cannot start playing in the dark",
+		not tv.on and not tv.video.is_playing() and tv._cue == null and not is_instance_valid(cancelled))
+	tv.seasons = {1: [original, copy]}
 	tv._power()
+	tv.episode = 0
+	tv._tune()
+	tv._snow(0.09)
+	var skipped: Node = tv._cue.player
+	tv._step("episode", 1)
 	await _until_playing(t, tv)
+	t.check("rapid tuning discards the first decoder and connects just the selected channel to the speaker",
+		not is_instance_valid(skipped) and tv._cue == null and tv.video.is_playing() and tv.video.stream.file == copy
+		and tv.video.bus == tv.feed.bus and tv.feed.source == tv.video and tv.episode == 1)
 	t.check("beside the episode, its glow track is read (%d bytes)" % tv._track.size(), tv._track == track)
 	tv.video.paused = true
 	# One sample at a time, where the picture is: the set's own frames sample nothing meanwhile.
@@ -611,6 +627,8 @@ func _record_lid_and_vhs_eject(t: Node, tv: Node, records: Node) -> void:
 
 		await t._press(vcr.btn_eject)
 		await t._frames(40)
+		t.check("ejecting during loading cannot start the tape after it comes out",
+			tv.static_left == 0.0 and tv._cue == null and (tv.video.paused or not tv.video.is_playing()))
 		var perch_loc: Vector3 = vcr._slot_frame().affine_inverse() * tape_body.global_position
 		t.check("pressing EJECT spits the cassette cleanly out into the perch (state=%s, z=%.3f m)" % [vcr.state, perch_loc.z],
 				vcr.state == "perched" and not vcr.perched_tape.is_empty() and perch_loc.z > 0.074)

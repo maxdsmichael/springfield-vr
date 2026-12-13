@@ -111,6 +111,8 @@ func _set_flow() -> void:
 	var open := 0.0
 	for knob in handles:
 		open += knob.angle / knob.high
+	if (water.flow > 0.001) != (open > 0.001):
+		PerfHud.mark_event("tap_on" if open > 0.001 else "tap_off")
 	water.flow = clampf(open, 0.0, 1.0)
 	if diverter != null and water.flow <= 0.001 and diverter.holder == null and diverter.offset() > diverter.shut_within:
 		diverter.set_offset(0.0)   # water pressure drops when both taps shut: the spout diverter pin falls back down

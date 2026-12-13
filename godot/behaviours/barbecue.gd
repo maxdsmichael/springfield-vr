@@ -754,7 +754,7 @@ func tidy() -> void:
 
 # Volumetric 3D cel-shaded Mushroom-Cloud Fireball (Treehouse of Horror I, Season 2).
 # Uses godot/shaders/fireball.gdshader (3D scrolling turbulent noise vertex displacement + 5-band stepped
-# Simpsons cel fire-to-charcoal-soot ramp + Fresnel comic-ink rim + opaque scissor smoke dissolution, zero
+# Simpsons cel fire-to-charcoal-soot ramp + Fresnel comic-ink rim + opaque smoke dissolution, zero
 # per-sphere circular outlines and zero alpha overdraw on Quest 3!) plus a 14-point 3D comic starburst
 # shockwave ring, ballistic cel spark streaks, and a dynamic warm orange blast OmniLight3D.
 class _MushroomFireball extends Node3D:
@@ -775,6 +775,10 @@ class _MushroomFireball extends Node3D:
 	var _cap_mat: ShaderMaterial
 	var _rim_mat: ShaderMaterial
 
+	var _lobes: Array[MultiMeshInstance3D] = []
+	var _solid: Array[ShaderMaterial] = []
+	var _smoke: Array[ShaderMaterial] = []
+	var _fading := false
 	var _starburst: MeshInstance3D
 	var _sparks: MultiMesh
 	var _spark_positions: Array[Vector3] = []
@@ -792,6 +796,14 @@ class _MushroomFireball extends Node3D:
 		_stem_mat = _make_fb_mat(fb_shader, 1.08, 0.34, 2.05, 2.5)
 		_cap_mat = _make_fb_mat(fb_shader, 1.15, 0.40, 1.65, 2.0)
 		_rim_mat = _make_fb_mat(fb_shader, 0.92, 0.38, 1.85, 2.3)
+
+		var noise := _noise_volume()
+		_solid.assign([_stem_mat, _cap_mat, _rim_mat])
+		for material in _solid:
+			material.set_shader_parameter("lattice", noise)
+			var smoke := material.duplicate() as ShaderMaterial
+			smoke.shader = preload("res://shaders/fireball_smoke.gdshader")
+			_smoke.append(smoke)
 
 		var plume_mesh := SphereMesh.new()
 		plume_mesh.radial_segments = 20
@@ -825,6 +837,8 @@ class _MushroomFireball extends Node3D:
 		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		batch.extra_cull_margin = 1.1
 		batch.material_override = paint
+		if paint is ShaderMaterial and paint in _solid:
+			_lobes.append(batch)
 		var copies := MultiMesh.new()
 		copies.transform_format = MultiMesh.TRANSFORM_3D
 		copies.mesh = mesh
@@ -857,6 +871,23 @@ class _MushroomFireball extends Node3D:
 			_blast_light.light_energy = 0.0
 			_blast_light.visible = false
 		set_physics_process(false)
+
+	# The same small, repeating field feeds every lobe and both eyes. Build it
+	# once while the house loads. Don't disturb the game's random sequence.
+	static func _noise_volume() -> ImageTexture3D:
+		const SIDE := 32
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 13487
+		var slices: Array[Image] = []
+		var pixels := PackedByteArray()
+		pixels.resize(SIDE * SIDE)
+		for z in SIDE:
+			for i in pixels.size():
+				pixels[i] = rng.randi() & 255
+			slices.append(Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_R8, pixels))
+		var field := ImageTexture3D.new()
+		field.create(Image.FORMAT_R8, SIDE, SIDE, SIDE, false, slices)
+		return field
 
 	func _make_fb_mat(sh: Shader, heat: float, disp: float, freq: float, scroll: float) -> ShaderMaterial:
 		var m := ShaderMaterial.new()
@@ -939,6 +970,15 @@ class _MushroomFireball extends Node3D:
 		var cap_y := lerpf(0.28, max_height, rise_t)
 		var spread := (1.38 if outdoors else 1.58) * smoothstep(0.01, 0.46, t)
 		var dissolve_v := smoothstep(0.66, 1.0, t)
+		# Switch once, before the first holes appear. The next ignition starts solid again.
+		if _fading != (t >= 0.60):
+			_fading = t >= 0.60
+			var paints := _smoke if _fading else _solid
+			for i in _lobes.size():
+				_lobes[i].material_override = paints[i]
+			_stem_mat = paints[0]
+			_cap_mat = paints[1]
+			_rim_mat = paints[2]
 
 		# Update shared shader uniforms (3 materials total for the entire mushroom cloud!):
 		_stem_mat.set_shader_parameter("age", age)

@@ -376,6 +376,14 @@ func _time_of_day() -> void:
 	t.check("the 15m cycle advances the sky's solar hour smoothly", app.house.solar_hour != h_before and not app.house.sky_materials.is_empty())
 	await _click_row("time")
 	t.check("clicking Time of day again returns to Day", app.settings.value("time") == "day" and porch_mat.albedo_color.is_equal_approx(day_col))
+	# Several clicks can arrive before the hidden rooms finish. The latest
+	# choice must win, even in a room the player never entered.
+	await t._frames(32)
+	var settled := kmat.albedo_color
+	var caught_up: bool = app.house._repaint_queue.is_empty()
+	app.house.set_time_of_day("day")
+	t.check("a rapid change of sky leaves no room painted for the previous hour",
+		caught_up and kmat.albedo_color.is_equal_approx(settled))
 	app.settings.save()
 
 

@@ -74,6 +74,7 @@ var _base := {}            # the game's own settings, put back before each level
 var _then := Callable()    # what to do once _wait runs out
 var _hz := 72.0            # the refresh rate in use: a frame slower than 1.5 of these is a drop
 var _walkthrough := false
+var _interactions := false
 var _crossings := false
 var _last_frame_us := 0
 var _with_weather := false              # "weather" in the bench file, or --bench-weather
@@ -97,6 +98,12 @@ func _plan() -> void:
 		var f := FileAccess.open("res://generated/house.json", FileAccess.READ)
 		layout = JSON.parse_string(f.get_as_text()).get("layout", {}) if f else {}
 	var rooms: Dictionary = layout.get("rooms", {})
+	if _interactions:
+		_plan_interactions()
+		if _with_weather:
+			_plan_weather()
+		_say("BENCH plan interactions steps=%d rooms=%d" % [_steps.size(), rooms.size()])
+		return
 	if _walkthrough:
 		_plan_walkthrough()
 		if _with_weather:
@@ -161,6 +168,164 @@ func _plan() -> void:
 		_steps.clear()    # straight to the weather pass: no house tour, no levels
 		_levels.clear()
 	_say("BENCH plan steps=%d weather=%d rooms=%d" % [_steps.size(), _weather_steps.size(), rooms.size()])
+
+
+# Repeat the interactions that can hitch even when a walk through the room is smooth.
+# Use a cold launch without episodes/autostart. Let the snow and the actual seek finish in view.
+func _plan_interactions() -> void:
+	var sets := {}
+	var tap: Node
+	var grill: Node
+	var deck: Node
+	for prop in app.house.behaviours:
+		var script: Script = prop.get_script()
+		if script == preload("res://behaviours/tv.gd"):
+			sets[String(prop.get_meta("room").name)] = prop
+		elif script == preload("res://behaviours/vcr.gd") and prop.get_meta("room").name == &"tv-room":
+			deck = prop
+		elif script == preload("res://behaviours/tap.gd") and prop.get_meta("room").name == &"kitchen":
+			tap = prop
+		elif script == preload("res://behaviours/barbecue.gd"):
+			grill = prop
+	if tap:
+		var sink: Vector3 = tap.water.global_position
+		var gaze := [sink + Vector3(0, 0.48, 0.65), sink - Vector3.UP * 0.16]
+		_steps.append({"name": "sink", "path": gaze, "secs": 8.0, "start": tap.run.bind(true)})
+		var hands := SinkHands.new()
+		if hands.setup(app, tap):
+			_steps.append({"name": "glass", "path": gaze, "secs": 7.5, "hands": hands,
+				"start": hands.start, "end": func(): _say(hands.finish())})
+		_steps.append({"name": "drain", "path": gaze, "secs": 3.0, "start": tap.run.bind(false)})
+	for room in ["rumpus-room", "tv-room"]:
+		if not sets.has(room):
+			continue
+		var tv: Node = sets[room]
+		var screen: Vector3 = tv.screen_middle()
+		var path := [screen + tv.front * 0.78 + Vector3.UP * 0.42, screen]
+		var keys: Array = tv.seasons.keys()
+		keys.sort()
+		if keys.is_empty():
+			_say("BENCH video unavailable")
+			continue
+		var first: int = keys[0]
+		if room == "tv-room" and deck and not deck.tapes.is_empty():
+			var tape: Dictionary = deck.tapes[mini(2, deck.tapes.size() - 1)]
+			_steps.append({"name": "insert", "path": path, "secs": 5.5, "action": deck.insert_tape.bind(tape), "tv": tv})
+		else:
+			_steps.append({"name": "power", "path": path, "secs": 4.0, "action": _channel.bind(tv, first), "tv": tv})
+		_steps.append({"name": "tune " + room, "path": path, "secs": 4.0, "action": tv._step.bind("episode", 1), "tv": tv})
+		_steps.append({"name": "off " + room, "path": path, "secs": 2.0, "action": tv._power})
+	if grill:
+		var coals: Vector3 = grill.coals_world()
+		_steps.append({"name": "flare close", "path": [coals + Vector3(0, 0.75, -0.58), coals + Vector3.UP * 0.47],
+			"secs": 4.0, "start": func(): app.weather.configure("cloudy", "summer"), "flare": grill, "end": grill.tidy})
+	var tree := [Vector3(8.35, 3.68, -15.35), Vector3(7.65, 2.35, -4.2)]
+	_steps.append({"name": "sky", "path": tree, "secs": 4.5, "menu": true,
+		"start": func(): app.weather.configure("storm", "autumn"), "action": _change_sky})
+
+
+# Use the real glass, collision hands and Grabber. Drive only the poses and
+# grip input. The real trackers stay connected for touch and water haptics.
+class SinkHands extends RefCounted:
+	var left: XRController3D
+	var right: XRController3D
+	var grabber: HandGrabber
+	var saved_grip: Callable
+	var saved := {}
+	var tap: Node
+	var spout: Hinge
+	var cold: Knob
+	var cup: Carried
+	var glass: Vessel
+	var wet := 0
+	var turned := false
+	var placed := false
+	var time := -0.5
+
+	func setup(main: Node, fixture: Node) -> bool:
+		left = main.player.left
+		right = main.player.right
+		grabber = main.grabber
+		tap = fixture
+		for knob: Knob in tap.handles:
+			if knob.part.name == &"moving tap cold":
+				cold = knob
+		for hinge: Hinge in tap.water.get_parent().find_children("*", "Hinge", false, false):
+			if hinge.part.name == &"moving spout":
+				spout = hinge
+		for item: Holdable in main.get_tree().get_nodes_in_group(Holdable.GROUP):
+			if item is Carried and item.looks and item.looks.name == &"cup":
+				cup = item
+				for vessel: Vessel in cup.looks.find_children("*", "Vessel", false, false):
+					glass = vessel
+				break
+		return cold != null and spout != null and glass != null
+
+	func start() -> void:
+		for hand: XRController3D in [left, right]:
+			saved[hand] = [hand.pose, hand.transform]
+			hand.pose = &"bench_hand"
+		saved_grip = grabber.squeeze
+		grabber.squeeze = _grip
+		wet = 0
+		turned = false
+		placed = false
+		time = -0.5
+		spout.set_angle(deg_to_rad(43.0))
+		tap.run(false)
+		cold.turn_to(cold.high)
+		tap._set_flow()
+
+	func _grip(hand: XRController3D, _threshold: float) -> bool:
+		return time >= 0.0 if hand == left else time >= 4.6 and time < 5.55
+
+	func move(elapsed: float) -> void:
+		# Let the spout settle over the right basin before placing the glass.
+		time = elapsed - 0.5
+		var nozzle: Vector3 = tap.water.global_position
+		var under := nozzle - Vector3.UP * 0.14
+		if not placed and time > -0.18:
+			placed = true
+			cup.seat = null
+			cup.body.global_transform = Transform3D(Basis(Vector3.RIGHT, PI), under)
+		var aside := Vector3(-0.39, 0.04, 0.12) * smoothstep(1.6, 2.25, time)
+		left.global_transform = Transform3D(Basis.IDENTITY, under + aside + Vector3.UP * 0.005 * sin(time * 6.0))
+		var sweep := nozzle + Vector3(sin(time * 5.0) * 0.07, -0.105, 0.02) - Hands.PALM
+		var reach := sweep.lerp(cold.part.global_position, smoothstep(3.9, 4.6, time))
+		var away := under + Vector3(0.15, 0.02, 0.18)
+		var twist := smoothstep(4.75, 5.45, time) - smoothstep(5.9, 6.45, time)
+		var turn := Basis((cold.part.global_basis * cold.axis).normalized(), -cold.high * 1.1 * twist)
+		right.global_transform = Transform3D(turn, reach.lerp(away, smoothstep(5.6, 6.2, time)))
+		if tap.water.deflectors.has(right):
+			wet += 1
+		turned = turned or cold.holder == right
+
+	func finish() -> String:
+		var result := "BENCH stream palm_frames=%d held=%s filled=%s turned=%s shut=%s" % [
+			wet, cup.holder == left, glass.water > glass.holds * 0.9, turned, tap.water.flow <= 0.001]
+		grabber.squeeze = saved_grip
+		for hand: XRController3D in [left, right]:
+			grabber.release(hand)
+			hand.transform = saved[hand][1]
+			hand.pose = saved[hand][0]
+		glass.tidy()
+		cup.tidy()
+		spout.tidy()
+		return result
+
+
+func _channel(tv: Node, first: int) -> void:
+	if not tv.on:
+		tv._power()
+	tv.season = first
+	tv.episode = 0
+	tv._tune()
+
+
+func _change_sky() -> void:
+	app._env.background_color = app.house.set_time_of_day("twilight", true)
+	await get_tree().create_timer(0.5).timeout
+	app._env.background_color = app.house.set_time_of_day("day", true)
 
 
 func _plan_walkthrough() -> void:
@@ -260,6 +425,9 @@ func _wanted(flag: String) -> Array:
 		word = word.strip_edges()
 		if word == "walkthrough":
 			_walkthrough = true
+		elif word == "interactions":
+			_interactions = true
+			_walkthrough = true
 		elif word == "crossings":
 			_crossings = true
 		elif word == "sweep":
@@ -269,7 +437,7 @@ func _wanted(flag: String) -> Array:
 		elif LEVELS.has(word):
 			names.append(word)
 		elif word != "":
-			_say("BENCH unknown level %s (known: sweep weather walkthrough crossings %s)" % [word, " ".join(LEVELS.keys())])
+			_say("BENCH unknown level %s (known: sweep weather walkthrough interactions crossings %s)" % [word, " ".join(LEVELS.keys())])
 	return names
 
 
@@ -287,7 +455,7 @@ func _begin() -> void:
 	if _walkthrough:
 		app._env.background_color = app.house.set_time_of_day("night")
 		app._set_lights(false)
-		app.weather.configure("rain", "summer")
+		app.weather.configure("storm" if _interactions else "rain", "summer")
 	else:
 		app.weather.configure("clear", "summer")
 	if "doorways" in app:
@@ -345,6 +513,10 @@ func _process(dt: float) -> void:
 	_t += dt
 	var s := _s
 	_place(s)
+	if s.has("hands"):
+		s.hands.move(_t)
+	if s.has("action") and _t >= 1.0 and _t - dt < 1.0:
+		s.action.call()
 	if s.has("flare") and _t >= 1.0 and _t - dt < 1.0:
 		s.flare.add_lighter_fluid(0.18)
 		s.flare.ignite()
@@ -387,6 +559,8 @@ func _process(dt: float) -> void:
 			s["gpu"] = maxf(s["gpu"], app.perf_hud.gpu_time_ms())
 	if _t >= s["secs"]:
 		_report(s)
+		if s.has("tv"):
+			_report_tv(s.tv)
 		if s.get("menu", false):
 			app.panel.pointer_left()
 			app.menu.visible = false
@@ -465,10 +639,10 @@ func _place(s: Dictionary) -> void:
 		origin.global_position += eye - head.global_position
 
 
-func _report_tv() -> void:
+func _report_tv(only: Node = null) -> void:
 	# Prove playback without putting the owner's filenames in a shareable log.
 	for prop in app.house.behaviours:
-		if prop.get_script() == preload("res://behaviours/tv.gd"):
+		if (not only or only == prop) and prop.get_script() == preload("res://behaviours/tv.gd"):
 			var video: VideoStreamPlayer = prop.video
 			if video and video.is_playing() and not video.paused:
 				var texture := video.get_video_texture()

@@ -421,7 +421,16 @@ func _barbecue_lid(t: Node) -> void:
 	await t._frames(6)
 	t.check("the fireball knocks the closed lid free", lid.seat == null and lid.body.linear_velocity.y > 1.0)
 	var first: AudioStreamPlayer3D = bbq._surge
+	var plume: Node = bbq._fireball_pool
+	var field: Texture3D = plume._cap_mat.get_shader_parameter("lattice")
+	plume.age = plume.life * 0.75
+	plume._step_visuals(0.0)
+	t.check("the smoke keeps the shape and noise of the three solid batches as it breaks up",
+		plume._lobes.size() == 3 and field != null and plume._fading
+		and plume._cap_mat.get_shader_parameter("lattice") == field
+		and plume._cap_mat.get_shader_parameter("dissolve") > 0.0)
 	bbq.add_lighter_fluid(0.18)
+	t.check("another flash starts solid again", not plume._fading and plume._cap_mat.get_shader_parameter("dissolve") == 0.0)
 	t.check("a second fireball replaces the previous tail with the other take",
 			is_instance_valid(first) and not first.playing and is_instance_valid(bbq._surge)
 			and first.stream.resource_path != bbq._surge.stream.resource_path)

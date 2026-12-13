@@ -564,6 +564,7 @@ func eject() -> void:
 	_anim_t = 0.0
 	state = "ejecting_lift"
 	if tv_b != null and tv_b.on and tv_b.video != null:
+		tv_b.cancel_tune()
 		tv_b.video.paused = true
 		if tv_b.picture != null:
 			tv_b.picture.set_shader_parameter("mode", 3)   # snowy blue/static VCR screen on eject

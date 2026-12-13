@@ -1001,8 +1001,14 @@ func _vice_hose_and_drill_fit(t: Node) -> void:
 		await t._go(t.left, grip, 6)
 		await t._grip(t.left, true)
 		await t._go(t.left, grip + Vector3(-0.3, 0.1, 0), 8)
-		await t._go(t.left, t.left.global_position + gap.middle - driver.body.global_transform * driver.box.get_center(), 12)
-		await t._frames(4)
+		# Lower the screwdriver between the jaws, beside the horizontal screw.
+		# A diagonal sweep through the bench and screw tips it onto its side.
+		var target: Vector3 = gap.middle + Vector3(0, 0, 0.08)
+		await t._go(t.left, target + Vector3.UP * 0.49, 42)
+		await t._go(t.left, target, 24)
+		await t._frames(6)
+		t.check("the hand seats the screwdriver clear of the vice screw before closing the jaws",
+				driver.holder == t.left and (driver.body.global_transform * driver.box.get_center()).distance_to(target) < 0.01)
 		knob.turn_to(0.0)
 		knob.turned.emit(-1)
 		await t._frames(3)
@@ -1023,7 +1029,14 @@ func _vice_hose_and_drill_fit(t: Node) -> void:
 		var dropped_pos := driver.body.global_transform * driver.box.get_center()
 		t.check("unwound, the vice unfreezes the screwdriver so it drops under gravity instead of floating in mid-air (y=%.2f -> %.2f)" % [held.y, dropped_pos.y],
 				bench_b.gripped == null and driver.enabled and not driver.body.freeze and dropped_pos.y < held.y - 0.15)
-		await t._go(t.left, dropped_pos, 8)
+		# It can still be falling after half a second. Aim at the landing,
+		# not the point it passed on the way down.
+		for _tick in 144:
+			if driver.body.sleeping or (driver.body.linear_velocity.length() < 0.04 and driver.body.angular_velocity.length() < 0.12):
+				break
+			await t._frames(1)
+		var landed := driver.body.global_transform * driver.box.get_center()
+		await t._go(t.left, landed, 8)
 		await t._grip(t.left, true)
 		t.check("and a hand takes it again where it landed", driver.holder == t.left)
 		await t._grip(t.left, false)
