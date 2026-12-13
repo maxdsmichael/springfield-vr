@@ -64,7 +64,7 @@ The stairs in the front hall lead up to them.
 | [Homer and Marge's bathroom](rooms/parents-bathroom/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: a washbasin |
 | [Bart's room](rooms/barts-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: curtains, ceiling light |
 | [Lisa's room](rooms/lisas-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: her own colours, cloth curtains |
-| [Maggie's room](rooms/maggies-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: toy shelves, nursery colours |
+| [Maggie's room](rooms/maggies-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Seven drawers, toy shelf, star light and pacifier clips. Check hand feel and nursery colours. |
 | [Bathroom](rooms/bathroom/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough |
 
 </details>

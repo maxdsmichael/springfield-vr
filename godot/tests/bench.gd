@@ -76,6 +76,7 @@ var _hz := 72.0            # the refresh rate in use: a frame slower than 1.5 of
 var _walkthrough := false
 var _interactions := false
 var _fridge := false
+var _nursery := false
 var _crossings := false
 var _last_frame_us := 0
 var _with_weather := false              # "weather" in the bench file, or --bench-weather
@@ -99,6 +100,10 @@ func _plan() -> void:
 		var f := FileAccess.open("res://generated/house.json", FileAccess.READ)
 		layout = JSON.parse_string(f.get_as_text()).get("layout", {}) if f else {}
 	var rooms: Dictionary = layout.get("rooms", {})
+	if _nursery:
+		_plan_nursery()
+		_say("BENCH plan nursery steps=%d" % _steps.size())
+		return
 	if _fridge:
 		_plan_fridge()
 		_say("BENCH plan fridge steps=%d" % _steps.size())
@@ -256,6 +261,72 @@ func _plan_interactions() -> void:
 	var tree := [Vector3(8.35, 3.68, -15.35), Vector3(7.65, 2.35, -4.2)]
 	_steps.append({"name": "sky", "path": tree, "secs": 4.5, "menu": true,
 		"start": func(): app.weather.configure("storm", "autumn"), "action": _change_sky})
+
+
+# Run the same camera path on the old painted chest and the working one.
+# Show all the hollows and their contents together, then lift the real pacifier.
+func _plan_nursery() -> void:
+	var floor_at := Vector3(8.92, 2.74, 5.24)
+	var wide := [floor_at + Vector3(1.55, 1.5, -3.5), floor_at + Vector3(1.1, 0.8, -0.6)]
+	var top := [floor_at + Vector3(1.5, 1.18, -1.9), floor_at + Vector3(0.42, 0.45, -0.9)]
+	var drawers: Array[Slide] = []
+	for item: Holdable in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if item is Slide and item.part.name.begins_with("changing chest drawer "):
+			drawers.append(item)
+	_steps.append({"name": "nursery", "path": wide, "secs": 5.0})
+	_steps.append({"name": "drawers", "path": top, "secs": 5.0, "action": func():
+		for drawer in drawers:
+			drawer.set_offset(drawer.high)})
+	_say("BENCH nursery drawers=%d" % drawers.size())
+	for prop in app.house.behaviours:
+		if prop.get_script() == preload("res://behaviours/squeaky.gd") and prop.carried.looks.name == &"pacifier":
+			var lift := NurseryLift.new()
+			lift.main = app
+			lift.prop = prop
+			var path := [floor_at + Vector3(0.95, 1.24, -1.56), floor_at + Vector3(0.24, 0.74, -1.39)]
+			_steps.append({"name": "pacifier", "path": path, "secs": 6.0, "hands": lift,
+				"start": lift.start, "end": func(): _say(lift.finish())})
+			break
+
+
+class NurseryLift extends RefCounted:
+	var main: Node
+	var prop: Node
+	var hand: XRController3D
+	var saved_pose: StringName
+	var saved_transform: Transform3D
+	var saved_grip: Callable
+	var home: Vector3
+	var grip := false
+	var before: int
+
+	func start() -> void:
+		hand = main.player.right
+		saved_pose = hand.pose
+		saved_transform = hand.transform
+		saved_grip = main.grabber.squeeze
+		hand.pose = &"bench_hand"
+		grip = false
+		before = prop.mouth_sucks
+		main.grabber.squeeze = func(h: XRController3D, _threshold: float) -> bool: return h == hand and grip
+		home = prop.carried.body.global_transform * prop.carried.box.get_center()
+
+	func move(elapsed: float) -> void:
+		grip = elapsed >= 0.8
+		var mouth: Vector3 = main.head.global_transform * prop.MOUTH
+		var lift := home + Vector3.UP * 0.18
+		var at := home.lerp(lift, smoothstep(1.0, 1.4, elapsed))
+		hand.global_transform = Transform3D(Basis.IDENTITY, at.lerp(mouth, smoothstep(1.4, 2.4, elapsed)))
+
+	func finish() -> String:
+		var line := "BENCH nursery held=%s beats=%d pairs=%s" % [
+			prop.carried.holder == hand, prop.mouth_sucks - before, prop.get("pairs_played")]
+		main.grabber.release(hand)
+		main.grabber.squeeze = saved_grip
+		hand.pose = saved_pose
+		hand.transform = saved_transform
+		prop.carried.tidy()
+		return line
 
 
 # Use the real glass, collision hands and Grabber. Drive only the poses and
@@ -461,6 +532,8 @@ func _wanted(flag: String) -> Array:
 			_walkthrough = true
 		elif word == "fridge":
 			_fridge = true
+		elif word == "nursery":
+			_nursery = true
 		elif word == "interactions":
 			_interactions = true
 			_walkthrough = true
@@ -473,7 +546,7 @@ func _wanted(flag: String) -> Array:
 		elif LEVELS.has(word):
 			names.append(word)
 		elif word != "":
-			_say("BENCH unknown level %s (known: sweep weather walkthrough interactions fridge crossings %s)" % [word, " ".join(LEVELS.keys())])
+			_say("BENCH unknown level %s (known: sweep weather walkthrough interactions fridge nursery crossings %s)" % [word, " ".join(LEVELS.keys())])
 	return names
 
 

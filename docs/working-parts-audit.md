@@ -74,5 +74,5 @@ This is a room-by-room playtest list for controls and moving parts a visitor can
 | 68 | Kids’ bathroom basin, toilet and cabinet | Check both handles, the flush, both leaves of the toilet and the mirror-cabinet catch. Implemented. |
 | 69 | Maggie’s room mobile | Turn it by a hanging part. Confirm the music slows and stops with it. Implemented. |
 | 70 | Maggie’s room xylophone | Strike each bar with a hand and then the mallet. Check the notes run low to high. Implemented. |
-| 71 | Maggie’s room crib, changing table and toys | Take the pacifier and blocks. Check the visible crib and changing-table hardware for any latch or obstruction that suggests a missing interaction. Review. |
+| 71 | Maggie’s room crib, changing table and toys | Pull each of seven drawers, transfer a teether and tidy. Lift the pacifier to the mouth. Press the star, roll the ball and squeeze the duck. The crib rails are fixed. Implemented. |
 | 72 | Gym test fixtures | Exercise the hinge, drawer, lamps, spin wheel and loose things before retesting the house. Implemented. |

@@ -11,7 +11,7 @@ Tick what works, and note anything that looks, feels or sounds wrong. "Tidy the 
 1. **The kitchen hallway is too narrow for the basement stairs.** It is 1.2 m wide, so the flight is 0.69 m wide with a 0.45 m walkway beside it. Fix: widen the hall about 1 m (move the garage and rumpus room east), or put the basement door in the kitchen as on the show.
 2. **Maggie's room hangs over the driveway.** Its south-east corner (about 1.2 x 1.6 m) has no garage under it. Fix: bring the garage forward to the front of the house, as Weinstein's plan draws it.
 3. **An unused strip upstairs over the front door.** The stairwell stops 1.08 m short of the front wall. Fix: stretch the stairwell to the front.
-4. **Rooms with no ceiling light or switch** (the bullets didn't ask for one): both bedrooms upstairs, Bart's, Lisa's and Maggie's rooms, both upstairs bathrooms, the half bath. Their lamps glow but don't light the room.
+4. **Upstairs lighting.** In Maggie's room the door switch controls the ceiling lamp. The star over the toy shelf works independently. Recheck the wall switches and ceiling lights in the other bedrooms and bathrooms.
 5. **Toilets** are built from simple shapes in all three bathrooms. A real CC0 toilet model would improve all three at once.
 
 ## Ground floor
@@ -244,16 +244,16 @@ Open questions:
 - [ ] **Xylophone.** Tap a bar with a fingertip: it dips and rings. C, D, E, F, G and A from the long bar to the short one.
 - [ ] **Mallet.** Pick it up by its handle; it is light, and stops at the floor and the toy
 - [ ] **Blocks.** Light wooden cubes. Set one on top of another and it stays; build the tower up.
-- [ ] **Pacifier.** Take it: it squeaks, as a squeezed rubber toy does Throw or drop it: it bounces, and squeaks as it lands, softer for a gentle drop.
+- [ ] **Changing table.** Pull the three drawers on top and both on each lower row. Try both knobs on a wide drawer. Move a teether into an empty drawer, shut it, then open it again. Take the bottle and each closed pin.
+- [ ] **Pacifier.** Pick it up and bring it to your mouth. Listen for two sounds and feel the matching taps. Pull it away halfway through a pair. It should stop immediately. Drop it to hear the separate rubber squeak.
+- [ ] **Toy shelf.** Squeeze the duck, roll the ball into the pins and stack the play shapes. With the ceiling lamp off, press the big star twice. The four stars should light, then go dark.
 - [ ] **Door.** Opens by its knobs, latches shut
 - [ ] **Tidy the house.** The mobile stops where it was built and its tune starts again from the top, the blocks build their tower again, the pacifier goes back on the changing table and the mallet beside the xylophone, and the door shuts
 
 Open questions:
 - The garage below starts 1.6 m back from the front of the house, so this room's south-east corner overhangs the driveway.
-- The changing table's two drawers are the game's painted fronts and don't open.
-- The room is plain: the game also has three toy shelves, framed pictures, a pull-along phone, a nappy pail and its own wall pictures.
+- The game also has framed pictures, a pull-along phone and a nappy pail.
 - The game's blocks have letters on them, but are hollow shells of loose faces, so the blocks are plain coloured cubes drawn from sizes.
-- A light switch and a ceiling light: not in the approved list, so not built.
 
 ### Kids' bathroom
 

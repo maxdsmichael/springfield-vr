@@ -133,7 +133,7 @@ A piece of a prop becomes a Carried thing of its own with `"loose": true` in its
 
 **A thing in a thing.** A loose part of a loose prop sits in it (the pot in the coffee maker). It rides along until a hand takes it, or until its seat strikes something hard. A hand right on it takes it; anywhere else takes the prop.
 
-**A thing in a drawer.** A loose thing lying in a drawer (a Slide) when the room loads rides in it, frozen in its place, until a hand takes it: `Carried.sit_on(slide)`, done by House. Taken out, it feels the drawer like anything else. Let go into the drawer, or landing in it, it lies there and rides along again, so shutting the drawer can't jam it against the furniture. "Tidy the house" shuts the drawer and puts the thing back in it.
+**A thing in a drawer.** A loose thing on a drawer floor rides with that drawer. The hand can take it once its near edge clears the cabinet. This keeps a hand on the counter from picking up an item through the wood. As the fingers close around the item, the hand can clear the drawer without driving it down into the next row. The item itself still touches the drawer. Put it down inside any open drawer and it rides there. **Tidy the house** closes the drawers and restores their original contents.
 
 A behaviour with a motion nobody else has uses a plain `Holdable` with its own `measure` and `allowed`, and moves the part itself while it is held. The record player's tone arm, the album's opening edge and things sliding in pockets work this way (`_grip` in `record_player.gd`). If a second prop needs the same motion, it becomes a kind of its own.
 
@@ -462,7 +462,10 @@ Check these in the headset after changing anything about grabbing. They describe
 - Take the mobile over the crib by anything hanging from it and turn it, or slap it round: a lullaby plays on a music box, as fast as it turns, and slows and stops with it.
 - Tap a xylophone bar with a fingertip, or strike it with the little mallet: it rings, the long bar lowest.
 - Set a block on top of the little tower: it stays. Sweep an empty hand or another block through the tower and it falls.
-- Take the pacifier: it squeaks. Drop it: it squeaks as it lands.
+- Pull any of the seven changing table drawers by a knob. Hold one open while you take a teether with your other hand. Put it in another drawer and slide it shut.
+- Lift the pacifier to your mouth to hear a pair of sucks and feel two taps. Lower it to stop. Pickup and hard landings have a separate rubber squeak.
+- Press the big star above the shelf. All four stars light up together, even with the ceiling lamp off.
+- Roll the small ball into the pins, squeeze the duck or stack the play shapes.
 
 **Front hall**
 - Push the doorbell outside the front door, on the porch: inside, above the door, the chime's plunger strikes its short tube, "ding", as the button goes in, and its long tube, "dong", as it comes out. You hear it through the door.

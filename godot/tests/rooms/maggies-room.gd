@@ -1,12 +1,16 @@
-# Maggie's room's own test, run by tests/test_house.gd (see README.md here): the mobile turns and plays
-# its tune, the xylophone's bars play under a fingertip and under the mallet, the blocks stack and get
-# knocked over, the pacifier squeaks, nothing stands in the door's way, and "Tidy the room" puts it all back.
+# Maggie's room. Exercise the instruments, changing table, pacifier and toy shelf
+# with the house hands, then check that Tidy restores the room.
 extends RefCounted
 
 const ROOM := "maggies-room"
 const FLOOR := 2.74   # the room's floor, upstairs
 const BLOCKS := ["block red", "block yellow", "block blue", "block green", "block orange", "block purple"]
-const LOOSE := BLOCKS + ["pacifier", "xylophone mallet"]
+const DRAWER_ITEMS := ["coral teether", "folded bibs", "mint teether", "changing cloths", "", "", "crib sheets"]
+const TOYS := ["nursery duck", "bowling pin 1", "bowling pin 2", "bowling pin 3",
+	"nursery ball", "play star", "play cylinder", "play cube"]
+const SUPPLIES := ["powder bottle", "closed pin south", "closed pin north"]
+const LOOSE := BLOCKS + TOYS + SUPPLIES + ["pacifier", "xylophone mallet", "coral teether",
+	"folded bibs", "mint teether", "changing cloths", "crib sheets"]
 
 var _homes := {}   # each loose thing's name -> where the room put it, to check "Tidy the room" puts it back
 
@@ -19,6 +23,9 @@ func run(t: Node) -> void:
 	await _mobile(t)
 	await _xylophone(t)
 	await _blocks(t)
+	await _drawers(t)
+	await _supplies(t)
+	await _shelf(t)
 	await _pacifier(t)
 	_door_clear(t)
 	await t._room_light(ROOM)
@@ -222,6 +229,149 @@ func _blocks(t: Node) -> void:
 	await t._go(t.right, t.right.global_position + Vector3(0, 0.4, 0))
 
 
+# Take each front at a real knob. The two pulls on a broad front belong to one drawer.
+func _drawers(t: Node) -> void:
+	var drawers: Array[Slide] = []
+	var teether: Carried = t._holdable("Loose coral teether", ROOM)
+	for i in DRAWER_ITEMS.size():
+		var slide: Slide = t._holdable("changing chest drawer %d" % (i + 1), ROOM)
+		t.check("drawer %d is a separate slide" % (i + 1), slide != null)
+		if slide == null:
+			return
+		drawers.append(slide)
+	for i in drawers.size():
+		var slide := drawers[i]
+		var label := String(slide.part.name)
+		var front := slide.part.global_position + Vector3.RIGHT * 0.052
+		if i >= 3:
+			front.z += 0.1565 if i % 2 else -0.1565
+		var item: Carried
+		if DRAWER_ITEMS[i] != "":
+			item = t._holdable("Loose " + DRAWER_ITEMS[i], ROOM)
+			t.check(label + " contains " + DRAWER_ITEMS[i], item != null and item.seat == slide)
+			t.check(label + " keeps its contents out of reach while shut", item != null and not item.takeable(t.right))
+		else:
+			t.check(label + " has room to put things away", slide.riders.is_empty())
+		await t._go(t.left, front + Vector3.RIGHT * 0.44)
+		await t._go(t.left, front)
+		await t._grip(t.left, true)
+		t.check(label + " takes the hand at its knob", slide.holder == t.left)
+		var reach := slide.high + 0.02
+		await t._pull(t.left, slide, front, reach)
+		t.check(label + " opens fully (%.3f m)" % slide.offset(), absf(slide.offset() - 0.345) < 0.006)
+		for other in drawers:
+			if other != slide and absf(other.offset()) > 0.003:
+				t.check(label + " also moved " + String(other.part.name), false)
+		if item:
+			var delta: Vector3 = item.body.global_position - _homes[DRAWER_ITEMS[i]]
+			t.check(label + " carries its contents", delta.distance_to(Vector3.RIGHT * slide.offset()) < 0.004)
+			t.check(label + " exposes its contents when open", item.takeable(t.right))
+		if i == 0 and item:
+			var ring := item.body.to_global(item.box.get_center())
+			await t._go(t.right, ring + Vector3.UP * 0.25)
+			await t._go(t.right, ring)
+			await t._grip(t.right, true)
+			t.check("the hand on the ring cannot drive the drawer into the row below",
+					Hands.collision_hand(t.right) in slide.body.get_collision_exceptions())
+			await t._go(t.right, ring + Vector3.UP * 0.25, 24)
+			t.check("the drawer feels that hand again once clear",
+					not Hands.collision_hand(t.right) in slide.body.get_collision_exceptions())
+			t.check("the other hand can take the ring out", item.holder == t.right and item.seat == null
+					and item.body.to_global(item.box.get_center()).y > ring.y + 0.20)
+		if i == 4 and teether:
+			# Put the ring from the top row in the empty middle drawer.
+			var into := slide.part.global_position + Vector3(-0.14, -0.026, 0)
+			var grip: Vector3 = t.right.global_position - teether.body.to_global(teether.box.get_center())
+			await t._go(t.right, into + grip + Vector3.UP * 0.34, 36)
+			await t._go(t.right, into + grip, 30)
+			await t._frames(10)
+			await t._grip(t.right, false)
+			await t._go(t.right, into + Vector3.UP * 0.32, 24)
+			t.check("the empty drawer takes the teether", teether.seat == slide)
+		await t._pull(t.left, slide, front + Vector3.RIGHT * reach, -reach)
+		await t._grip(t.left, false)
+		await t._go(t.left, front + Vector3.RIGHT * 0.44)
+		t.check(label + " latches shut at %.4f" % slide.offset(), absf(slide.offset()) < 0.003 and slide.body.freeze)
+		if i == 0 and item:
+			t.check("shutting the drawer leaves the ring in hand", item.holder == t.right)
+			await t._go(t.right, front + Vector3(0.65, 0.35, 0))
+		if i == 4 and teether:
+			var where := teether.body.to_global(teether.box.get_center())
+			t.check("the ring rides in its new drawer when shut", teether.seat == slide
+					and slide.holds(where) and where.x < slide.part.global_position.x - 0.06)
+			var mint: Carried = t._holdable("Loose mint teether", ROOM)
+			t.check("putting the ring away leaves the teether in the drawer above undisturbed",
+					mint != null and mint.seat == drawers[2] and _home(t, "mint teether"))
+
+
+func _supplies(t: Node) -> void:
+	for n in SUPPLIES:
+		var loose: Carried = t._holdable("Loose " + n, ROOM)
+		if not loose:
+			t.check(n + " is separate from the changing table", false)
+			continue
+		var centre := loose.body.to_global(loose.box.get_center())
+		var above := centre + Vector3.UP * 0.18
+		await t._go(t.left, above)
+		await t._go(t.left, centre)
+		await t._grip(t.left, true)
+		await t._go(t.left, above, 18)
+		t.check(n + " lifts clear of the deck", loose.holder == t.left
+				and loose.body.to_global(loose.box.get_center()).y > centre.y + 0.15)
+		await t._go(t.left, centre, 18)
+		await t._grip(t.left, false)
+		await t._go(t.left, above)
+
+
+func _shelf(t: Node) -> void:
+	var light: Node = t._behaviour("lamp (star night light)")
+	var star: PushButton = t._button("moving star shade", ROOM)
+	t.check("the star is a separate night light", light != null and star != null
+			and not light.lights_room and not light.on)
+	if light != null and star != null:
+		await t._press(star)
+		t.check("pressing the big star lights all four", light.on and light.glows.size() == 4)
+	for toy in TOYS:
+		t.check(toy + " is loose on the shelf", _homes.has(toy))
+	var ball: Carried = t._holdable("Loose nursery ball", ROOM)
+	if ball:
+		var at := ball.body.to_global(ball.box.get_center())
+		await t._go(t.right, at + Vector3.LEFT * 0.4)
+		await t._go(t.right, at)
+		await t._grip(t.right, true)
+		await t._go(t.right, at + Vector3.LEFT * 0.4, 25)
+		t.check("the ball comes out through the open shelf", ball.holder == t.right
+				and ball.body.to_global(ball.box.get_center()).x < at.x - 0.35)
+		# Roll it along the shelf, just clear of the duck. The pins must be
+		# free to move on first contact, like the large ones downstairs.
+		var above := at + Vector3(-0.05, 0.29, -0.22)
+		await t._go(t.right, above + Vector3.LEFT * 0.35, 25)
+		await t._go(t.right, above, 25)
+		await t._frames(6)
+		await t._grip(t.right, false)
+		ball.body.linear_velocity = Vector3.FORWARD * 2.4
+		ball.body.angular_velocity = Vector3.LEFT * (2.4 / 0.072)
+		await t._frames(85)
+		var set_up: Node = t._behaviour("bowling (nursery ball)")
+		t.check("a roll can knock the pins down", set_up != null and set_up.pins.size() == 3
+				and set_up.pins.any(func(pin: Carried) -> bool: return pin.body.global_basis.y.y < 0.65))
+	var duck: Node = t._behaviour("rubber_duck (nursery duck)")
+	if duck:
+		var at: Vector3 = duck.body.global_position
+		await t._go(t.left, at + Vector3.UP * 0.25)
+		await t._go(t.left, at)
+		await t._grip(t.left, true)
+		var before: int = duck.squeaks
+		var trigger: Callable = t.app.grabber.trigger
+		t.app.grabber.trigger = func(hand: XRController3D) -> bool: return hand == t.left
+		await t._frames(4)
+		t.check("the duck squeaks when squeezed", duck.squeezed and duck.squeaks == before + 1)
+		t.app.grabber.trigger = trigger
+		await t._grip(t.left, false)
+	else:
+		t.check("the duck has its squeeze behaviour", false)
+
+
 # The pacifier: rubber, small, and it squeaks when taken (squeezed) and when it lands.
 func _pacifier(t: Node) -> void:
 	var squeaky: Node = t._behaviour("squeaky (pacifier)")
@@ -241,12 +391,24 @@ func _pacifier(t: Node) -> void:
 	var mouth_pt: Vector3 = t.app.head.global_transform * squeaky.MOUTH
 	await t._carry(t.left, t.left.global_position + (mouth_pt - (dummy.body.global_transform * dummy.box.get_center())), 16)   # your head may be rooms away
 	await t._frames(40)
-	t.check("brought to the mouth, Maggie's pacifier sucks rhythmically (%d mouth sucks)" % squeaky.mouth_sucks,
-			squeaky.mouth_sucks >= 2)
+	t.check("brought to the mouth, Maggie's pacifier pulses twice (%d)" % squeaky.mouth_sucks,
+			squeaky.mouth_sucks == 2)
+	if squeaky.pairs.is_empty():
+		t.check("without clips the two soft squeaks still work", squeaky.pairs_played == 0 and squeaky.squeaks == before + 3)
+	else:
+		t.check("one whole local pair plays at normal pitch, without squeaks", squeaky.pairs_played == 1
+				and squeaky.squeaks == before + 1 and squeaky._player.pitch_scale == 1.0)
+	await t._frames(35)
+	t.check("the next pair starts after a pause", squeaky.pairs.is_empty() or squeaky.pairs_played == 2)
 	await t._carry(t.left, at + Vector3(0.6, 0.2, 0), 30)
+	var count: int = squeaky.mouth_sucks
+	await t._frames(45)
+	t.check("moving away stops the sound and cancels any pending tap", not squeaky._player.playing
+			and squeaky.mouth_sucks == count and not squeaky._near)
 	before = squeaky.squeaks
 	await t._grip(t.left, false)
 	await t._frames(90)
+	t.check("at rest the pacifier is silent and idle", not squeaky.is_physics_processing() and not squeaky._player.playing)
 	t.check("dropped onto the floor, it squeaks as it lands (%d)" % (squeaky.squeaks - before), squeaky.squeaks > before)
 	await t._go(t.left, t.left.global_position + Vector3(0, 0.3, 0))
 
@@ -294,12 +456,32 @@ func _tidy(t: Node) -> void:
 				and Vector2(y.x - r.x, y.z - r.z).length() < 0.01 and Vector2(b.x - r.x, b.z - r.z).length() < 0.01)
 	t.check("tidied, the pacifier is back on the changing table", _home(t, "pacifier"))
 	t.check("tidied, the mallet lies by the xylophone again", _home(t, "xylophone mallet"))
+	var light: Node = t._behaviour("lamp (star night light)")
+	t.check("tidied, the night light is off", light != null and not light.on)
+	# The pins must remain dynamic for the first roll. Give the physics engine
+	# time to settle them onto the shelf and put them to sleep.
+	await t._frames(90)
+	var missing := LOOSE.filter(func(n: String) -> bool: return not _home(t, n))
+	t.check("tidied, toys and changing supplies are home (%s)" % ", ".join(missing), missing.is_empty())
+	for i in DRAWER_ITEMS.size():
+		var drawer: Slide = t._holdable("changing chest drawer %d" % (i + 1), ROOM)
+		var count := 0
+		if drawer:
+			for item in drawer.riders:
+				if item.seat == drawer:
+					count += 1
+		t.check("tidied, drawer %d is shut and stocked" % (i + 1), drawer != null
+				and absf(drawer.offset()) < 0.003 and count == (0 if DRAWER_ITEMS[i] == "" else 1))
 
 
 # Whether a loose thing is back where the room put it, and lies still there.
 func _home(t: Node, n: String) -> bool:
 	var thing: Carried = t._holdable("Loose " + n, ROOM)
-	return thing != null and _homes.has(n) and thing.body.freeze and thing.body.global_position.distance_to(_homes[n]) < 0.002
+	if not thing or not _homes.has(n) or thing.body.global_position.distance_to(_homes[n]) >= 0.002:
+		return false
+	if n.begins_with("bowling pin "):
+		return thing.body.sleeping and thing.body.global_basis.y.y > 0.99
+	return thing.body.freeze
 
 
 func _room(t: Node) -> Node3D:
