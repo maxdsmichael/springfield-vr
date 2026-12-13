@@ -67,6 +67,25 @@ func run(t: Node) -> void:
 			fridge_beh != null and fridge_beh.bottles.size() == 4 and fridge_beh.cartons.size() >= 3)
 	if fridge_beh and fridge_beh.bottles.size() == 4:
 		var fdoor: Hinge = t._holdable("moving fridge door", "kitchen")
+		var freezer: Hinge = t._holdable("moving freezer door", "kitchen")
+		var frame := fridge_beh.get_node("fridge frame") as MeshInstance3D
+		var split: float = (fdoor._box.end.y + fdoor.body.global_position.y + freezer._box.position.y + freezer.body.global_position.y) * 0.5
+		var middle: Vector3 = fridge_beh._cabinet_box.get_center()
+		var eye := frame.to_local(Vector3(middle.x - 1.0, split, middle.z))
+		var faces := frame.mesh.get_faces()
+		var covered := false
+		for i in range(0, faces.size(), 3):
+			if Geometry3D.ray_intersects_triangle(eye, Vector3.RIGHT, faces[i], faces[i + 1], faces[i + 2]) != null:
+				covered = true
+				break
+		t.check("the cabinet frame fills the gap between two shut doors", frame.is_visible_in_tree() and covered)
+		freezer.set_angle(deg_to_rad(95.0))
+		freezer.opened.emit()
+		t.check("opening only the freezer leaves the lower shelf hidden and out of reach",
+				fridge_beh._inside_freezer[0].visible and not fridge_beh._inside_fridge[0].visible
+				and not fridge_beh.bottles[0].carried.takeable(t.left))
+		freezer.set_angle(0.0)
+		freezer.shut.emit()
 		fdoor.set_angle(deg_to_rad(95.0))
 		fdoor.opened.emit()
 		await t._frames(5)
@@ -82,6 +101,12 @@ func run(t: Node) -> void:
 		await t._go(t.left, Vector3(7.35, 1.15, -1.2), 20)
 		t.check("a hand takes a cold malt bottle off the fridge shelf", b1.carried.holder == t.left)
 		t.check("a bottle stays capped while it is taken off the shelf", b1.sealed)
+		fdoor.set_angle(0.0)
+		fdoor.shut.emit()
+		t.check("closing the fridge hides its stock but keeps the bottle in the hand and the frame in view",
+				b1.prop.visible and not fridge_beh.bottles[1].prop.visible and frame.is_visible_in_tree())
+		fdoor.set_angle(deg_to_rad(95.0))
+		fdoor.opened.emit()
 
 		var since_uncap := heard.size()
 		b1.uncap(t.left)

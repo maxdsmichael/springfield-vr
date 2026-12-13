@@ -75,6 +75,7 @@ var _then := Callable()    # what to do once _wait runs out
 var _hz := 72.0            # the refresh rate in use: a frame slower than 1.5 of these is a drop
 var _walkthrough := false
 var _interactions := false
+var _fridge := false
 var _crossings := false
 var _last_frame_us := 0
 var _with_weather := false              # "weather" in the bench file, or --bench-weather
@@ -98,6 +99,10 @@ func _plan() -> void:
 		var f := FileAccess.open("res://generated/house.json", FileAccess.READ)
 		layout = JSON.parse_string(f.get_as_text()).get("layout", {}) if f else {}
 	var rooms: Dictionary = layout.get("rooms", {})
+	if _fridge:
+		_plan_fridge()
+		_say("BENCH plan fridge steps=%d" % _steps.size())
+		return
 	if _interactions:
 		_plan_interactions()
 		if _with_weather:
@@ -168,6 +173,35 @@ func _plan() -> void:
 		_steps.clear()    # straight to the weather pass: no house tour, no levels
 		_levels.clear()
 	_say("BENCH plan steps=%d weather=%d rooms=%d" % [_steps.size(), _weather_steps.size(), rooms.size()])
+
+
+# Keep the eye fixed for the two door transitions. Trigger after the arrival frames,
+# so bringing the shelves into view and popping the cap count towards the frame budget.
+func _plan_fridge() -> void:
+	for f in app.house.behaviours:
+		if f.get_script() != preload("res://behaviours/fridge.gd"):
+			continue
+		var middle: Vector3 = f._cabinet_box.get_center()
+		var view := [middle + Vector3(-1.55, 0.32, 0), middle]
+		var shelf := Vector3(middle.x - 0.14, f.bottles[0].body.global_position.y, middle.z)
+		var close := [shelf + Vector3(-0.52, 0.21, 0.05), shelf]
+		var door: Hinge = f._fridge_hinge
+		var freezer: Hinge = f._freezer_hinge
+		_steps.append({"name": "closed", "path": view, "secs": 4.0})
+		_steps.append({"name": "open", "path": view, "secs": 4.0, "action": _fridge_door.bind(door, true)})
+		_steps.append({"name": "cap", "path": close, "secs": 4.0, "action": f.bottles[0].uncap})
+		_steps.append({"name": "both", "path": view, "secs": 4.0, "action": _fridge_door.bind(freezer, true)})
+		_steps.append({"name": "freezer", "path": view, "secs": 4.0, "action": _fridge_door.bind(door, false)})
+		_steps.append({"name": "shut", "path": view, "secs": 4.0, "action": _fridge_door.bind(freezer, false)})
+		return
+
+
+func _fridge_door(door: Hinge, open: bool) -> void:
+	door.set_angle(deg_to_rad(95.0) if open else 0.0)
+	if open:
+		door.opened.emit()
+	else:
+		door.shut.emit()
 
 
 # Repeat the interactions that can hitch even when a walk through the room is smooth.
@@ -425,6 +459,8 @@ func _wanted(flag: String) -> Array:
 		word = word.strip_edges()
 		if word == "walkthrough":
 			_walkthrough = true
+		elif word == "fridge":
+			_fridge = true
 		elif word == "interactions":
 			_interactions = true
 			_walkthrough = true
@@ -437,7 +473,7 @@ func _wanted(flag: String) -> Array:
 		elif LEVELS.has(word):
 			names.append(word)
 		elif word != "":
-			_say("BENCH unknown level %s (known: sweep weather walkthrough interactions crossings %s)" % [word, " ".join(LEVELS.keys())])
+			_say("BENCH unknown level %s (known: sweep weather walkthrough interactions fridge crossings %s)" % [word, " ".join(LEVELS.keys())])
 	return names
 
 

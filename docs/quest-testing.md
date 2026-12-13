@@ -26,6 +26,8 @@ The app folder is `/sdcard/Android/data/org.springfieldvr.app/files/`. Check for
 
 To replay the difficult views, put `walkthrough base` in `bench`. It uses summer rain at night with the doors shut and lights off. It faces the house from the lawn, treehouse and patio and moves a pointer over the menu. Try `walkthrough unlimited base` to compare full interiors, unlimited prop ranges, four edge samples and dynamic foveation with the current defaults. Keep the same media and saved settings. The route compensates for a headset resting at an angle.
 
+For a fridge check, put `fridge base` in `bench`. Keep video autostart off. Compare the same view with the doors shut, opening the lower door, both open, the freezer alone, and both shut again. The close view pops a bottle cap. The actions happen a second into each step, after the arrival frames.
+
 For a repeatable interaction check, put `interactions base` in `bench`. Leave `episodes/autostart` absent. The tour runs the kitchen tap and holds a glass under it. The other hand sweeps through the flow and turns the cold handle shut. Check that `BENCH stream` shows a positive `palm_frames` count and that `held`, `filled`, `turned` and `shut` are all true.
 
 The Android export limits Godot's worker pool to two threads. Six repeated glass and tap tests on a Quest 3 went from 14 intervals over 20.83 ms to zero with that one change. The worst physics sample fell from 25.8 to 7.6 ms. Desktop keeps its normal thread count. When testing a different limit, repeat the two-handed step and check video startup as well. The pool also prepares TV episodes.

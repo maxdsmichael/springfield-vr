@@ -18,11 +18,12 @@ var cartons: Array[Carried] = []
 var _fridge_liner_mat: StandardMaterial3D
 var _fridge_hinge: Hinge
 var _freezer_hinge: Hinge
-var _interior_visuals: Array[Node3D] = []
+var _inside_fridge: Array[Node3D] = []
+var _inside_freezer: Array[Node3D] = []
 var _stock_items: Array[Carried] = []
+var _freezer_stock: Carried
 var _cabinet_box := AABB()
 var _frame_st: SurfaceTool
-var _doors_open := -1
 # The liner as it looks with the bulb on, never shown. While it lives, Godot keeps the lit liner's shader;
 # with nothing else using that shader, it was thrown away at every shut and built again at every open.
 var _lit_keeper: StandardMaterial3D
@@ -51,6 +52,8 @@ func setup(prop: Node3D, main: Node) -> void:
 		all_shelves.append(built[2])
 		var hinge: Hinge = node.find_children("*", "Hinge", false, false)[0]
 		_fit_door_liner(node, spec[2])
+		# A door can be held a few degrees ajar without crossing the bulb switch.
+		hinge.taken.connect(func(_hand): _sync_interior_visibility())
 		hinge.opened.connect(func():
 			Sounds.play("fridge_door_open", node.global_position, -5.0)
 			_sync_interior_visibility())
@@ -85,9 +88,11 @@ func setup(prop: Node3D, main: Node) -> void:
 	frame_mi.mesh = _frame_st.commit()
 	frame_mi.material_override = _paint(LINER_OFF)
 	add_child(frame_mi)
-	_interior_visuals.append(frame_mi)
+	# This is exterior trim too. The middle band fills the gap between the shut doors.
 	_frame_st = null
 	_stock_fridge(openings[0], all_shelves[0], openings[1], all_shelves[1])
+	for item in _stock_items:
+		item.allowed = func(_hand): return item.looks.visible
 	_sync_interior_visibility()
 	if _fridge_liner_mat:
 		_lit_keeper = _fridge_liner_mat.duplicate()
@@ -143,6 +148,7 @@ func _slab(low: Vector3, high: Vector3) -> void:
 func _fit_door_liner(door_node: MeshInstance3D, main_compartment: bool) -> void:
 	# Moulded inner fridge/freezer door liner + perimeter magnetic rubber gasket on the +X inside face
 	# (projects 10 mm inward, well clear of the 32 mm-recessed interior shelves).
+	var inside := _inside_fridge if main_compartment else _inside_freezer
 	var dbox := door_node.mesh.get_aabb()
 	var x_back := dbox.end.x
 	var y0 := dbox.position.y + 0.024
@@ -169,7 +175,7 @@ func _fit_door_liner(door_node: MeshInstance3D, main_compartment: bool) -> void:
 		gm.position = strip[1]
 		door_node.add_child(gm)
 		app.house.outline(gm)
-		_interior_visuals.append(gm)   # inside the cabinet while the doors are shut: hidden with the shelves
+		inside.append(gm)   # inside the cabinet while the doors are shut: hidden with the shelves
 	var panel := MeshInstance3D.new()
 	var pb := BoxMesh.new()
 	pb.size = Vector3(0.008, y1 - y0 - g_wide * 2.4, z1 - z0 - g_wide * 2.4)
@@ -178,7 +184,7 @@ func _fit_door_liner(door_node: MeshInstance3D, main_compartment: bool) -> void:
 	panel.position = Vector3(x_back + 0.004, (y0 + y1) * 0.5, (z0 + z1) * 0.5)
 	door_node.add_child(panel)
 	app.house.outline(panel)
-	_interior_visuals.append(panel)
+	inside.append(panel)
 	var bar_shares := [0.22, 0.58] if main_compartment else [0.28]
 	for sh: float in bar_shares:
 		var rail := MeshInstance3D.new()
@@ -189,11 +195,12 @@ func _fit_door_liner(door_node: MeshInstance3D, main_compartment: bool) -> void:
 		rail.position = Vector3(x_back + 0.009, lerpf(y0 + g_wide, y1 - g_wide, sh), (z0 + z1) * 0.5)
 		door_node.add_child(rail)
 		app.house.outline(rail)
-		_interior_visuals.append(rail)
+		inside.append(rail)
 
 
 # The compartment behind a door: a pale box seen from inside, with solid shelves.
 func _inside(door: AABB, cabinet: AABB, shelves: int, main_compartment: bool) -> Array:
+	var inside := _inside_fridge if main_compartment else _inside_freezer
 	var low := Vector3(door.end.x + 0.002, door.position.y + WALL, door.position.z + WALL + 0.02)
 	var high := Vector3(cabinet.end.x - WALL, door.end.y - WALL, door.end.z - WALL)
 	var liner := MeshInstance3D.new()
@@ -207,7 +214,7 @@ func _inside(door: AABB, cabinet: AABB, shelves: int, main_compartment: bool) ->
 	add_child(liner)
 	liner.global_position = (low + high) / 2.0
 	app.house.box_lines(liner, AABB(-liner.mesh.size / 2.0, liner.mesh.size))
-	_interior_visuals.append(liner)
+	inside.append(liner)
 	# Five solid walls (back, floor, ceiling, south side, north side), leaving the west doorway open.
 	_add_wall_collider(Vector3(high.x, low.y, low.z), Vector3(high.x + WALL, high.y, high.z))
 	_add_wall_collider(Vector3(low.x, low.y - WALL, low.z), Vector3(high.x, low.y, high.z))
@@ -228,7 +235,7 @@ func _inside(door: AABB, cabinet: AABB, shelves: int, main_compartment: bool) ->
 		shelf.global_position = Vector3((low.x + high.x) / 2.0 + 0.015, sy, (low.z + high.z) / 2.0)
 		app.house.outline(shelf)
 		app.house.box_lines(shelf, AABB(-sz / 2.0, sz))
-		_interior_visuals.append(shelf)
+		inside.append(shelf)
 		_add_wall_collider(shelf.global_position - sz * 0.5, shelf.global_position + sz * 0.5, "glass")
 		shelf_tops.append(sy + sz.y * 0.5)
 	return [low, high, shelf_tops]
@@ -275,6 +282,7 @@ func _stock_fridge(main_box: Array, main_shelves: Array, freezer_box: Array, fre
 		var tub := _make_tub(room_scene, solids, "ice cream tub",
 				Vector3(lerpf(f_low.x, f_high.x, 0.38), float(freezer_shelves[1]) + 0.056, lerpf(f_low.z, f_high.z, 0.5)),
 				0.062, 0.11, Color("#E98FB0"), Color("#F4F1E6"))
+		_freezer_stock = tub
 		cartons.append(tub)
 		_stock_items.append(tub)
 
@@ -345,24 +353,24 @@ func _make_tub(room_scene: Node3D, solids: Node3D, item_name: String, at: Vector
 	return c
 
 
+# Hide only what the shut door covers. A loose bottle in someone's hand or on
+# the counter stays visible even when the door closes behind it.
 func _sync_interior_visibility() -> void:
-	var open := (_fridge_hinge != null and _fridge_hinge._open) or (_freezer_hinge != null and _freezer_hinge._open)
-	var state := 1 if open else 0
-	if state == _doors_open:
-		return
-	_doors_open = state
-	for n: Node3D in _interior_visuals:
-		if is_instance_valid(n):
-			n.visible = open
-
-
-func _process(_dt: float) -> void:
-	_sync_interior_visibility()
+	var lower := not _fridge_hinge.body.freeze
+	var upper := not _freezer_hinge.body.freeze
+	for part in _inside_fridge:
+		part.visible = lower
+	for part in _inside_freezer:
+		part.visible = upper
+	for item in _stock_items:
+		if item.broken:
+			continue
+		var open := upper if item == _freezer_stock else lower
+		item.looks.visible = open or not item.body.freeze or not _cabinet_box.encloses(item.body.global_transform * item.box)
 
 
 func tidy() -> void:
-	_set_bulb(_fridge_hinge != null and _fridge_hinge.angle() > 0.03)
-	_doors_open = -1
+	_set_bulb(_fridge_hinge.angle() > 0.03)
 	_sync_interior_visibility()
 
 
