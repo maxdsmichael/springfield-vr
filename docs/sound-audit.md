@@ -90,9 +90,11 @@ The table covers all 287 .ogg and .wav files in godot/sounds. The [resource inde
 | `bop_hit_1.ogg` | Keep for now. CC0 and CC BY 4.0 recordings of an inflatable mattress, wet plastic and a beach ball struck. A real bop bag would be better. |
 | `bop_hit_2.ogg` | Keep for now. CC0 and CC BY 4.0 recordings of an inflatable mattress, wet plastic and a beach ball struck. A real bop bag would be better. |
 | `bop_hit_3.ogg` | Keep for now. CC0 and CC BY 4.0 recordings of an inflatable mattress, wet plastic and a beach ball struck. A real bop bag would be better. |
-| `bottle_fizz.ogg` | Keep. CC BY 4.0 recording of a drink fizzing. |
+| `bottle_fizz.ogg` | Soda cans only. CC BY 4.0 recording of a drink fizzing. |
 | `bottle_pop.wav` | Legacy recording. The corresponding gameplay cue has numbered takes. |
-| `bottle_pop_1.ogg` | Keep. Direct CC0 recording edited for playback. |
+| `bottle_pop_1.ogg` | The soda can still uses the earlier CC0 pop. |
+| `crown_cap_1.ogg` | Beer bottle. Clean pop from a CC0 recording. Cut before the cap bounced. |
+| `crown_cap_2.ogg` | Beer bottle. Shorter metal snap from a second CC0 recording. Both takes play without a separate fizz. |
 | `break_glass.ogg` | Legacy recording. The corresponding gameplay cue has numbered takes. |
 | `break_glass_1.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `break_glass_2.ogg` | Keep. Direct CC0 recording edited for playback. |

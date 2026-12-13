@@ -99,6 +99,9 @@ CUTS = [
     # The washer and dryer play one six-second run (behaviours/laundry.gd), not a loop.
     ('washer_run.ogg', 845412, 6, 12.4, -2.5, 0, .3),
     ('dryer_run.ogg', 117423, 100, 106.4, -7, 0, .3),
+    # The flying cap is a separate body. Stop before the recorded cap hits the floor.
+    ('crown_cap_1.ogg', 329806, 1.29, 1.84, -5, 0, .095),
+    ('crown_cap_2.ogg', 708205, 1.279, 1.64, -5, 0, .095),
     ('bottle_fizz.ogg', 238564, .9, 2.4, -2.5, 0, .6),
     ('hand_sizzle_1.ogg', 81205, .186, .9, -4, 0, .25),
     ('hand_sizzle_2.ogg', 382313, 1.024, 1.36, -3.5, 0),
@@ -119,6 +122,7 @@ CUTS = [
 # 8 dB, not the 12 it would need: more would flatten the squelch. Up close Godot caps every sound at
 # +3 dB, so there the file's own energy decides: held down 8 dB, the knocker has as much as a knuckle rap.
 SQUEEZE = {
+    'crown_cap_1.ogg': 3, 'crown_cap_2.ogg': 3,
     'door_knocker_1.ogg': 8, 'door_knocker_2.ogg': 8, 'door_knocker_3.ogg': 8, 'door_knocker_4.ogg': 8,
     'beanbag_plop_2.ogg': 5, 'duck_plop_1.ogg': 4, 'duck_plop_2.ogg': 5,
     'pacifier_squeak.ogg': 7, 'soap_slip_1.ogg': 8, 'soap_slip_2.ogg': 8, 'soap_slip_3.ogg': 8,
@@ -223,6 +227,12 @@ def main():
         # Eirikr's bell rings over the motor winding down. Keep the metal ring clear.
         highpass = 550 if name == 'microwave_ding.wav' else 28
         pcm = decoded(args.sources / f'{sound_id}.mp3', start, end - start, highpass_hz=highpass)
+        if name == 'crown_cap_1.ogg':
+            # Keep the real puff of air but close the pause before the cap pops.
+            cut, resume, join = round(.072 * RATE), round(.184 * RATE), round(.004 * RATE)
+            for i in range(join):
+                pcm[cut - join + i] += (pcm[resume + i] - pcm[cut - join + i]) * i / join
+            del pcm[cut:resume + join]
         save(args.output / name, pcm, peak, overlap, *fade, squeeze=SQUEEZE.get(name, 0))
     if only is None or CHIME_ID in only:
         door_chime(args.sources, args.output)

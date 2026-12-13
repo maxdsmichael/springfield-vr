@@ -262,7 +262,7 @@ func _process(dt: float) -> void:
 	_update_mass_and_gauge()
 
 
-# Pops the crown cap off, releasing a fizz and a loose metal cap.
+# The recording includes the brief pressure release. The metal cap flies loose.
 func uncap(by_hand: XRController3D = null) -> void:
 	if not sealed or jagged or carried.broken:
 		return
@@ -270,8 +270,7 @@ func uncap(by_hand: XRController3D = null) -> void:
 	vessel.sealed = false
 	_cap_mesh.visible = false
 	var top := prop.global_transform * Vector3(0, 0.108, 0)
-	Sounds.play("bottle_pop", top)
-	Sounds.play("bottle_fizz", top, -4.0)
+	Sounds.play("crown_cap", top)
 	if by_hand:
 		Haptics.clack(by_hand, 0.6)
 	elif carried.holder:

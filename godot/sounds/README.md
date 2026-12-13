@@ -72,7 +72,7 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `lamp_click` | A lamp's switch or pull chain: click-clack (`behaviours/lamp.gd`) | Kenney, Interface Sounds |
 | `spin_click` | A ratchet's tick as something that spins passes each of its teeth ([lib/interact/spin.gd](../lib/interact/spin.gd)) | Kenney, RPG Audio |
 | `slide_knock`, `slide_knock_take2`, `slide_shut`, `slide_shut_take2` | A drawer or a sliding door knocking softly at the end of its run, and bumping home with a little catch ([lib/interact/slide.gd](../lib/interact/slide.gd)) | Kenney, Impact Sounds and RPG Audio |
-| `bottle_pop` | A crown cap pried off a glass bottle | Kenney, Impact Sounds, RPG Audio and Interface Sounds |
+| `bottle_pop` | Legacy cap sound, superseded in play | Kenney, Impact Sounds, RPG Audio and Interface Sounds |
 | `land_glass`, `land_metal`, `land_plastic`, `land_soft`, `land_wood`, and each one's `_take2` and `_take3` (`land_glass_take2`, `land_glass_take3`, `land_metal_take2`, `land_metal_take3`, `land_plastic_take2`, `land_plastic_take3`, `land_soft_take2`, `land_soft_take3`, `land_wood_take2`, `land_wood_take3`) | Something of that material landing ([lib/matter.gd](../lib/matter.gd)) | Kenney, Impact Sounds |
 | `break_glass` | Glass or china shattering | [Glass Break](https://opengameart.org/content/glass-break) by Till Behrend, CC0 |
 | `toy_chest_creak`, `toy_chest_thud` | Bart's toy chest: its lid's hinge creaking, and the lid landing with the toys rattling ([sheet](../../rooms/barts-room/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
@@ -103,7 +103,7 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `fridge_door_open`, `fridge_door_close` | The opening seal and closing latch | Freesound, CC0 |
 | `picture_knock_1`, `picture_knock_2`, `picture_knock_3`, `land_glass_1`, `land_glass_2`, `land_glass_3` | Quiet frame taps and light glass clinks | Kenney Impact Sounds, CC0 |
 | `record_lid_down`, `needle_drop` | Lid closing and stylus landing | Kenney Impact Sounds, CC0 stand-ins |
-| `bottle_pop_1`, `break_glass_1`, `break_glass_2`, `break_glass_3` | Crown cap coming off and three glass breaks | Freesound, CC0 |
+| `bottle_pop_1`, `break_glass_1`, `break_glass_2`, `break_glass_3` | Pop used on soda cans and three glass breaks | Freesound, CC0 |
 | `land_sheet_metal_1`, `land_sheet_metal_2`, `land_sheet_metal_3`, `land_sheet_metal_4` | The grill or its lid landing: a sheet-metal clang that rings, whatever it lands on ([lib/matter.gd](../lib/matter.gd)) | thaighaudio and SamsterBirdies on Freesound, CC0 |
 | `fluid_squirt_1`, `fluid_squirt_2`, `fluid_squirt_3`, `fluid_squirt_loop`, `fluid_glug_1`, `fluid_glug_2` | Squeezing a filled lighter-fluid bottle (short bursts and continuous stream) and the wet suck-back glug when releasing a still-filled bottle ([behaviours/lighter_fluid.gd](../behaviours/lighter_fluid.gd)) | belanhud on Freesound, CC0 |
 | `fluid_empty_1`, `fluid_empty_2`, `fluid_empty_3`, `fluid_empty_4` | Squeezing an empty plastic lighter-fluid bottle: four hollow air-puff and plastic rebound takes ([behaviours/lighter_fluid.gd](../behaviours/lighter_fluid.gd)) | jhumbucker on Freesound, CC0 |
@@ -119,6 +119,7 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `slingshot_twang_1`, `slingshot_twang_2`, `slingshot_twang_3`, `revolver_shot_1`, `revolver_shot_2`, `revolver_shot_3` | An elastic band released; a revolver fired | dsebeste and Nox_Sound on Freesound, CC0 |
 | `toilet_flush`, `toilet_refill`, `paper_tear_1`, `paper_tear_2` | The toilet flushing and its tank refilling, a sheet torn off the roll | chromakei, Fuzzy_Pause, Garuda1982 and haratman on Freesound, CC0 and CC BY 4.0 |
 | `washer_run`, `dryer_run` | The washer agitating and the dryer tumbling, one six-second run each ([sheet](../../rooms/basement/sheet.md)) | sniffinfersounds and joedeshon on Freesound, CC BY 4.0 |
+| `crown_cap_1`, `crown_cap_2` | Opening a glass beer bottle. The two recordings alternate, with only the air in the take. | mixtus and Kate_is_yellow on Freesound, CC0 |
 | `bottle_fizz`, `car_horn` | Soda foaming after it is opened; Marge's car horn (a 1985 car's) | odilonmarcenaro and lmbubec on Freesound, CC BY 4.0 and CC0 |
 | `pacifier_squeak`, `xylophone_c5`, `note_music_box` | Maggie's pacifier squeezed (a rubber toy), her xylophone's bar (a xylophone's written C5, sounding C6) and the mobile's music box (C6) | InspectorJ, sgossner and UbikPhonik on Freesound, CC0 and CC BY 4.0 |
 | `duck_squeak`, `duck_squeak_take2`, `duck_squeak_take3`, `duck_squeak_take4`, `duck_squeak_take5`, `duck_squeak_take6`, `duck_squeak_take7`, `duck_squeak_take8`, `duck_squeak_take9`, `duck_squeak_take10`, `duck_squeak_take11`, `duck_squeak_take12`, `duck_squeak_take13`, `duck_squeak_take14`, `duck_squeak_take15` | The rubber duck squeezed, cut by [duck_takes.py](../../tools/duck_takes.py) | ermfilm on Freesound, CC BY 4.0 |

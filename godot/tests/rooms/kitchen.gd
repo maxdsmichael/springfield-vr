@@ -111,8 +111,8 @@ func run(t: Node) -> void:
 		var since_uncap := heard.size()
 		b1.uncap(t.left)
 		var uncap_sounds := heard.slice(since_uncap)
-		t.check("cracking the bottle open pops the crown cap and fizzes (%s)" % [uncap_sounds],
-				not b1.sealed and not b1.vessel.sealed and "bottle_pop" in uncap_sounds and "bottle_fizz" in uncap_sounds)
+		t.check("the crown cap comes off with one recorded pop (%s)" % [uncap_sounds],
+				not b1.sealed and not b1.vessel.sealed and uncap_sounds.count("crown_cap") == 1 and "bottle_fizz" not in uncap_sounds)
 
 		# Pouring golden malt liquid onto the kitchen floor.
 		t.get_tree().call_group(Water.PUDDLES, "free")
