@@ -22,7 +22,7 @@ The TV den with the punching bag in a corner (decision D7, Max 2026-12-10: "the 
   - hallway arch: west wall, 0.76 m along, 1.00 m wide, 2.10 m high (matches the kitchen hallway's "rumpus room arch")
   - window: north wall, 1.35 m along, 1.70 m wide, sill at 0.80 m, 1.40 m high. The same size and height as the TV room's, so the three back windows match. (The shell had it 1.6 m wide with the sill at 0.9 m.)
   - side window: east wall, 1.40 m along, 1.60 m wide, sill at 0.90 m, 1.20 m high. The shell's window, kept as it was: bare, without curtains (the bullets dress one window).
-- **Where it sits in the house:** offset `[10.52, 2.44]` (ground floor). West to the kitchen hallway, south to the garage (solid wall), north and east are outside.
+- **Where it sits in the house:** offset `[11.12, 2.44]` (ground floor). West to the kitchen hallway, south to the garage (solid wall), north and east are outside.
 
 ## Layout
 

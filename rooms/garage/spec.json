@@ -2,7 +2,7 @@
   "room": "garage",
   "about": "Garage: concrete floor with a recessed slotted floor drain, plain grey walls, the big door in the south wall that rolls up from a button by the house door and opens on the driveway (rooms/front-porch), Marge's car, a workbench and a pegboard of tools, shelves, a garden-tool rack, and a bare bulb on a pull chain. West to the kitchen hallway. Format: docs/room-spec.md.",
   "size": [5.6, 5.84],
-  "offset": [10.52, -3.64],
+  "offset": [11.12, -3.64],
   "ceiling": 2.44,
   "floor_surface": "concrete",
   "wall_thickness": 0.12,

@@ -14,7 +14,7 @@ Marge parks inside. Homer's sedan faces the door from the drive. Both have worki
 - **Openings:**
   - kitchen hallway: west wall, 4.04 m along, 0.90 m wide, 2.03 m high, an arch, with the house door in it. The door belongs to this room: it swings into the garage (hinged north, up to 85 degrees, where it stands along the west wall), so the hallway keeps its plain opening of the same type and size. Lavender like the hallway's doors, with a pink frame (the hallway's trim colour), so the hallway side matches.
   - driveway: south wall, 0.35 m along, 4.90 m wide (a 16 ft double door), 2.13 m high, square, open. It leads straight out onto the driveway, which belongs to the front yard (`rooms/front-porch`, `outdoors.also`). No sky panel and no painted street stand in it. The big door shuts it (`"shutter": "garage door opener"`): shut, the garage draws nothing of the yard and the yard nothing of the garage but the door itself; up, each is drawn through the doorway when you look that way.
-- **Where it sits in the house:** offset `[10.52, -3.64]` (ground floor). West to the kitchen hallway (and the dining room's east wall, back to back), north to the rumpus room. South and east are outside.
+- **Where it sits in the house:** offset `[11.12, -3.64]` (ground floor). West to the kitchen hallway, north to the rumpus room. South and east are outside.
 
 ## Layout
 

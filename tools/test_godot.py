@@ -27,6 +27,7 @@ SLICE_NEEDS = {
     'core': {'tv-room', 'kitchen'},
     'view': {'tv-room', 'kitchen', 'dining-room', 'front-hall', 'front-porch', 'garage', 'half-bath', 'upstairs-hall'},
     'stairs': {'front-hall', 'upstairs-hall', 'stairwell'},
+    'kitchen-hallway': {'kitchen', 'kitchen-hallway', 'basement'},
     'audio': {'tv-room', 'kitchen'},
     'door-hands': {'garage', 'kitchen-hallway', 'barts-room', 'upstairs-hall'},
     'menu': {'tv-room', 'kitchen'},

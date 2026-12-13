@@ -11,16 +11,16 @@
 
 ## Size and shell
 
-- **Room:** 1.2 m west to east by 2.0 m south to north, a usual size for a half bath (the smallest are about 0.9 × 1.5 m). Unchanged from the shell.
+- The room measures 1.80 m east to west and 1.64 m south to north. The wider, shallower layout leaves room to turn at the basement door and keeps the toilet under the same window.
 - **Ceiling:** 2.44 m.
 - **Walls, floor, skirting:** the house's pink walls and skirting; 0.2 m floor tiles in off-white and teal (docs/style.md, "Half bath").
-- **Openings:** the door from the kitchen hallway in the south wall (0.2 m along, 0.8 m wide, 2.03 m high, round topped); a small window over the toilet in the north wall (0.3 m along, 0.6 m wide, sill at 1.3 m).
-- **The door:** a real door (the shared doors part), declared here because it swings into this room, as bathroom doors do. It hangs on the west side, opens up to 95 degrees, and has a thumb-turn lock on this side. The hallway keeps its plain opening, "half bath door", of the same type and size, with no door: nothing in the hallway's spec changes.
-- **Where it sits in the house:** offset `[9.08, 4.84]`, ground floor, north of the kitchen hallway and beside the rumpus room.
+- **Openings:** the door from the kitchen hallway in the south wall (0.4 m along, 0.8 m wide, 2.03 m high, round topped); a small window over the toilet in the north wall (0.3 m along, 0.6 m wide, sill at 1.3 m).
+- **The door:** a real door (the shared doors part), declared here because it swings into this room, as bathroom doors do. It hangs on the west side, opens up to 95 degrees, and has a thumb-turn lock on this side. The hallway keeps its plain opening, "half bath door", of the same type and size, without a second door.
+- **Where it sits in the house:** offset `[9.08, 5.20]`, ground floor, north of the kitchen hallway and beside the rumpus room.
 
 ## Layout
 
-The toilet stands against the north wall under the window, a little west of the middle (0.52 m from the west wall, so the paper holder fits beside it). The pedestal sink is on the east wall, just past the door's swing, with the mirror over it. The towel ring is on the east wall between the sink and the toilet, and the paper holder on the west wall a little in front of the bowl (its roll about 0.2 m in front of the bowl's front edge, within reach when seated), clear of the door's swing. The door swings in along the west side; nothing stands in its way.
+The toilet stands against the north wall under the window, west of the middle (0.52 m from the west wall, so the paper holder fits beside it). The pedestal sink is on the east wall, just past the door's swing, with the mirror over it. The towel ring is on the east wall between the sink and the toilet, and the paper holder on the west wall a little in front of the bowl (its roll about 0.2 m in front of the bowl's front edge, within reach when seated), clear of the door's swing. The door swings in along the west side; nothing stands in its way.
 
 ## Props
 

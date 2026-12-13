@@ -81,11 +81,12 @@ def bake(objects: list, name: str, in_world: bool, out: str, ground=None) -> bpy
     the first of them, the one its outline will hang on."""
     bm = bmesh.new()
     silhouette = bm.faces.layers.int.new('silhouette')
+    floor_seam = bm.edges.layers.int.new('floor_seam')
     space = objects[0].matrix_world.inverted() if not in_world and objects else None
     paving = {}
     for o in objects:
-        # The cutouts in the outdoor ground sheet are room boundaries, never physical steps.
-        if o == ground:
+        # Flush thresholds and garden cutouts mark room boundaries, not physical steps.
+        if o == ground or o.data.get('flush_threshold'):
             continue
         me = o.data.copy()
         me.transform(o.matrix_world if in_world else space @ o.matrix_world)
@@ -114,6 +115,8 @@ def bake(objects: list, name: str, in_world: bool, out: str, ground=None) -> bpy
     for a, b in paving.values():
         line(a, b)
     for e in bm.edges:
+        if e[floor_seam]:
+            continue
         if e.link_faces and all(f[silhouette] for f in e.link_faces):
             continue
         if len(e.link_faces) == 2 and e.calc_face_angle(0) < CREASE:

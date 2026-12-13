@@ -15,7 +15,7 @@ func run(t: Node) -> void:
 	if not ready:
 		return
 	t.check("five connected roofs share one footprint (%.3f m²), including overlaps and cuts" % runoff.roof_area,
-			runoff.outlets.size() == 5 and absf(runoff.roof_area - 196.96) < 0.01)
+			runoff.outlets.size() == 5 and absf(runoff.roof_area - 203.632) < 0.01)
 	var mode: String = weather.mode
 	var season: String = weather.season
 	weather.configure("clear", "summer")

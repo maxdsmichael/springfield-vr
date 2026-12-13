@@ -841,6 +841,10 @@ class ClipCuesAndTestShards(unittest.TestCase):
         self.assertNotIn('garage', to_run)
         self.assertNotIn('stairs', to_run)
         self.assertTrue(any(s.startswith('garage') for s in skipped))
+        route = {'kitchen', 'kitchen-hallway', 'basement'}
+        self.assertIn('kitchen-hallway', test_godot.runnable_slices(route)[0])
+        for missing in ('kitchen', 'basement'):
+            self.assertNotIn('kitchen-hallway', test_godot.runnable_slices(route - {missing})[0])
 
 
 if __name__ == '__main__':

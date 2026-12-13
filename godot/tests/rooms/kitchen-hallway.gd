@@ -4,15 +4,45 @@
 extends RefCounted
 
 const ROOM := "kitchen-hallway"
+const WALK_X := 10.355   # centre between the stairwell and the east wall
 
 
 func run(t: Node) -> void:
+	_floor_ink(t)
 	await _doors(t)
 	await _broom_and_mop(t)
 	await _lights(t)
 	await _basement_light(t)
 	await _walkway(t)
 	await _stairs(t)
+
+
+# The basement lining used to draw an L through the carpet, even with the
+# door shut. Check the actual baked lines, including both sides of the arches.
+func _floor_ink(t: Node) -> void:
+	var kitchen_to_garage := Rect2(8.82, 0.5, 2.32, 0.7)
+	var rumpus := Rect2(10.82, 3.25, 0.36, 0.9)
+	var stray := []
+	var lip := false
+	for room in [ROOM, "basement", "kitchen", "garage", "rumpus-room"]:
+		if not t.app.house.has_node(room):
+			continue
+		var lines: MeshInstance3D = t.app.house.get_node(room + "/Lines")
+		var points: PackedVector3Array = lines.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for i in range(0, points.size(), 4):   # each strip has two vertices at each end
+			var a := lines.global_transform * points[i]
+			var b := lines.global_transform * points[i + 2]
+			# Include both the recessed lid and the underside of each 2 cm threshold.
+			var top := maxf(a.y, b.y)
+			if top < -0.021 or top > 0.001:
+				continue
+			var edge := Rect2(Vector2(a.x, -a.z), Vector2.ZERO).expand(Vector2(b.x, -b.z)).grow(0.001)
+			if kitchen_to_garage.intersects(edge) or rumpus.intersects(edge):
+				stray.append([room, a, b])
+			if room == ROOM and absf(top) < 0.001 and edge.has_point(Vector2(9.43, 4.0)):
+				lip = true
+	t.check("no ink across the carpet or either arch (%s)" % [stray], stray.is_empty())
+	t.check("the true edge of the stair opening still has ink", lip)
 
 
 # Each door, taken by its knob on this side and swung, opens; let go nearly shut, it latches again.
@@ -76,6 +106,9 @@ func _stairwell_walls(t: Node) -> void:
 		rays.append(["east side, from the walkway", Vector3(west + 0.8, 0, -north), Vector3(west + 0.6, 0, -north), west + 0.75])
 	for north in [1.6, 2.7, 3.9]:
 		rays.append(["east side, from inside the well", Vector3(west + 0.55, 0, -north), Vector3(west + 0.92, 0, -north), west + 0.69])
+	# The walls opposite the stair enclosure leave a 1.05 m passage and a 0.90 m turn.
+	rays.append(["passage east wall", Vector3(WALK_X, 0, -2.0), Vector3(west + 2.0, 0, -2.0), west + 1.8])
+	rays.append(["landing north wall", Vector3(west + 0.2, 0, -4.5), Vector3(west + 0.2, 0, -5.1), -4.96])
 	var missed := []
 	for r: Array in rays:
 		var from: Vector3 = r[1]
@@ -87,7 +120,7 @@ func _stairwell_walls(t: Node) -> void:
 				var off := absf(hit.position[along] - float(r[3])) if hit else INF
 				if off > (0.02 if h < 0.1 else 0.003) or not hit.collider is StaticBody3D:
 					missed.append("%s at %.2f m up on %s (%s)" % [r[0], h, "WORLD" if layer == Layers.WORLD else "HAND_WORLD", "stopped at %s" % hit.position if hit else "went through"])
-	t.check("the stairwell wall stands from the floor to the ceiling, round the south end and the east side of the stairs, solid to body and hands (open: %s)" % [missed],
+	t.check("the stair enclosure, passage and landing walls meet body and hands at the expected positions (open: %s)" % [missed],
 		missed.is_empty())
 
 	# The basement door's frame (its east jamb up to 2.03 m, its header above) is set in the stairwell
@@ -253,9 +286,9 @@ func _walkway(t: Node) -> void:
 	var face := 9.08 + 0.765   # the wall's skirting on the walkway side, in the house's x
 	# [what, start x, start north, facing, push, a test of where you end up (x, north, up)]
 	var walks := [
-		["the stick walks you the length of the walkway beside the stairwell, south to north", 10.055, 0.8, 0.0, Vector2(0, speed),
-			func(x: float, north: float, up: float) -> bool: return north > 4.2 and x > face and absf(up) < 0.05],
-		["pushed at the stairwell wall from the walkway, you stay in the walkway", 10.055, 2.7, PI, Vector2(speed, 0),
+		["the stick walks you the length of the walkway beside the stairwell, south to north", WALK_X, 0.8, 0.0, Vector2(0, speed),
+			func(x: float, north: float, up: float) -> bool: return north > 4.5 and absf(x - WALK_X) < 0.05 and absf(up) < 0.05],
+		["pushed at the stairwell wall from the walkway, you stay in the walkway", WALK_X, 2.7, PI, Vector2(speed, 0),
 			func(x: float, north: float, up: float) -> bool: return x > face and absf(up) < 0.05],
 		["walking north from the kitchen arch, the stairwell wall's south end stops you", 9.43, 0.8, 0.0, Vector2(0, speed),
 			func(x: float, north: float, up: float) -> bool: return north < 1.365 and absf(up) < 0.05],
@@ -280,8 +313,22 @@ func _stairs(t: Node) -> void:
 	var stick = load("res://tests/test_house.gd").Stick.new()   # the house test's stick
 	body._movement_providers.append(stick)
 	var door: Door = t._holdable("moving basement door", ROOM)
-	t.app.player.spawn(Vector3(9.43, 0, -4.4), PI)   # on the landing by the half bath, facing south down the flight
+	# Stay facing south. Strafe out through the kitchen arch, back up the
+	# passage and turn the corner onto the landing without respawning.
+	t.app.player.spawn(Vector3(8.45, 0, -0.75), PI)
 	await t._frames(20)
+	for target: Vector2 in [Vector2(WALK_X, 0.75), Vector2(WALK_X, 4.51), Vector2(9.43, 4.51)]:
+		for i in 500:
+			var delta := target - Vector2(body.global_position.x, -body.global_position.z)
+			if delta.length() < 0.02:
+				break
+			stick.push = (-delta * 6.0).limit_length(t.app.player.walker.max_speed)
+			await t.get_tree().physics_frame
+		stick.push = Vector2.ZERO
+		await t._frames(10)
+		var feet := body.global_position
+		t.check("the stick reaches %s on level floor from the kitchen (%s)" % [target, feet],
+			feet.distance_to(Vector3(target.x, 0, -target.y)) < 0.05)
 	stick.push = Vector2(0, t.app.player.walker.max_speed)
 	await t._frames(120)
 	var at := body.global_position

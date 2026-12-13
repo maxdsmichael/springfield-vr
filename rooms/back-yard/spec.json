@@ -62,7 +62,7 @@
           -18.32
         ],
         [
-          16.36,
+          16.96,
           0.0
         ]
       ],
@@ -72,7 +72,7 @@
           0.0
         ],
         [
-          15.16,
+          15.76,
           2.24
         ]
       ]
@@ -102,7 +102,7 @@
             -2.6
           ],
           [
-            15.36,
+            15.96,
             2.52
           ]
         ],
@@ -290,21 +290,21 @@
     {"name": "house back roof sump bar 2", "box": [[5.525, 0.12, 0.024], [5.545, 0.33, 0.035]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
     {"name": "house back roof sump bar 3", "box": [[5.575, 0.12, 0.024], [5.595, 0.33, 0.035]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
     {"name": "house back roof sump bar 4", "box": [[5.625, 0.12, 0.024], [5.645, 0.33, 0.035]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
-    {"name": "rumpus wing roof gutter bed", "box": [[8.84, 2.504, 2.89], [15.36, 2.624, 2.904]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rumpus wing roof gutter"},
-    {"name": "rumpus wing roof outer lip", "box": [[8.84, 2.608, 2.904], [15.36, 2.624, 2.98]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rumpus wing roof gutter"},
-    {"name": "rumpus wing roof inner lip", "box": [[8.84, 2.504, 2.904], [15.36, 2.52, 2.98]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rumpus wing roof gutter"},
+    {"name": "rumpus wing roof gutter bed", "box": [[8.84, 2.504, 2.89], [15.96, 2.624, 2.904]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rumpus wing roof gutter"},
+    {"name": "rumpus wing roof outer lip", "box": [[8.84, 2.608, 2.904], [15.96, 2.624, 2.98]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rumpus wing roof gutter"},
+    {"name": "rumpus wing roof inner lip", "box": [[8.84, 2.504, 2.904], [15.96, 2.52, 2.98]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rumpus wing roof gutter"},
     {"name": "rumpus wing roof gutter west end", "box": [[8.84, 2.52, 2.904], [8.856, 2.608, 2.98]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rumpus wing roof gutter"},
-    {"name": "rumpus wing roof gutter east end", "box": [[15.344, 2.52, 2.904], [15.36, 2.608, 2.98]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rumpus wing roof gutter"},
-    {"name": "rumpus wing roof rain elbow", "box": [[14.408, 2.24, 2.806], [14.492, 2.606, 2.89]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rain pipes"},
-    {"name": "rumpus wing roof downpipe", "box": [[14.408, 2.24, 0.19], [14.492, 2.324, 2.806]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rain pipes"},
-    {"name": "rumpus wing roof lower strap", "box": [[14.403, 2.24, 0.48], [14.497, 2.329, 0.507]], "colour": "metal", "surface": "metal", "wall": true, "batch": "rain pipes"},
-    {"name": "rumpus wing roof upper strap", "box": [[14.403, 2.24, 2.49], [14.497, 2.329, 2.517]], "colour": "metal", "surface": "metal", "wall": true, "batch": "rain pipes"},
-    {"name": "rumpus wing roof outlet", "box": [[14.408, 2.324, 0.19], [14.492, 2.44, 0.274]], "colour": "trim", "surface": "metal", "wall": true},
-    {"name": "rumpus wing roof sump", "box": [[14.345, 2.33, 0], [14.555, 2.54, 0.012]], "colour": "drain", "surface": "metal", "decoration": true},
-    {"name": "rumpus wing roof sump bar 1", "box": [[14.365, 2.33, 0.012], [14.385, 2.54, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
-    {"name": "rumpus wing roof sump bar 2", "box": [[14.415, 2.33, 0.012], [14.435, 2.54, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
-    {"name": "rumpus wing roof sump bar 3", "box": [[14.465, 2.33, 0.012], [14.485, 2.54, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
-    {"name": "rumpus wing roof sump bar 4", "box": [[14.515, 2.33, 0.012], [14.535, 2.54, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "rumpus wing roof gutter east end", "box": [[15.944, 2.52, 2.904], [15.96, 2.608, 2.98]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rumpus wing roof gutter"},
+    {"name": "rumpus wing roof rain elbow", "box": [[15.008, 2.24, 2.806], [15.092, 2.606, 2.89]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rain pipes"},
+    {"name": "rumpus wing roof downpipe", "box": [[15.008, 2.24, 0.19], [15.092, 2.324, 2.806]], "colour": "trim", "surface": "metal", "wall": true, "batch": "rain pipes"},
+    {"name": "rumpus wing roof lower strap", "box": [[15.003, 2.24, 0.48], [15.097, 2.329, 0.507]], "colour": "metal", "surface": "metal", "wall": true, "batch": "rain pipes"},
+    {"name": "rumpus wing roof upper strap", "box": [[15.003, 2.24, 2.49], [15.097, 2.329, 2.517]], "colour": "metal", "surface": "metal", "wall": true, "batch": "rain pipes"},
+    {"name": "rumpus wing roof outlet", "box": [[15.008, 2.324, 0.19], [15.092, 2.44, 0.274]], "colour": "trim", "surface": "metal", "wall": true},
+    {"name": "rumpus wing roof sump", "box": [[14.945, 2.33, 0], [15.155, 2.54, 0.012]], "colour": "drain", "surface": "metal", "decoration": true},
+    {"name": "rumpus wing roof sump bar 1", "box": [[14.965, 2.33, 0.012], [14.985, 2.54, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "rumpus wing roof sump bar 2", "box": [[15.015, 2.33, 0.012], [15.035, 2.54, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "rumpus wing roof sump bar 3", "box": [[15.065, 2.33, 0.012], [15.085, 2.54, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
+    {"name": "rumpus wing roof sump bar 4", "box": [[15.115, 2.33, 0.012], [15.135, 2.54, 0.023]], "colour": "metal", "surface": "metal", "decoration": true, "batch": "drain covers"},
     {
       "name": "patio landing",
       "surface": "concrete",
@@ -655,7 +655,7 @@
           0.0
         ],
         [
-          11.87,
+          12.47,
           2.24,
           2.98
         ]
@@ -667,12 +667,12 @@
       "name": "wing under rumpus window",
       "box": [
         [
-          11.87,
+          12.47,
           2.12,
           0.0
         ],
         [
-          13.57,
+          14.17,
           2.24,
           1.14
         ]
@@ -684,12 +684,12 @@
       "name": "wing over rumpus window",
       "box": [
         [
-          11.87,
+          12.47,
           2.12,
           2.54
         ],
         [
-          13.57,
+          14.17,
           2.24,
           2.98
         ]
@@ -701,12 +701,12 @@
       "name": "rumpus frame left",
       "box": [
         [
-          11.79,
+          12.39,
           2.24,
           1.14
         ],
         [
-          11.87,
+          12.47,
           2.265,
           2.54
         ]
@@ -717,12 +717,12 @@
       "name": "rumpus frame right",
       "box": [
         [
-          13.57,
+          14.17,
           2.24,
           1.14
         ],
         [
-          13.65,
+          14.25,
           2.265,
           2.54
         ]
@@ -733,12 +733,12 @@
       "name": "rumpus frame top",
       "box": [
         [
-          11.79,
+          12.39,
           2.24,
           2.54
         ],
         [
-          13.65,
+          14.25,
           2.265,
           2.62
         ]
@@ -749,12 +749,12 @@
       "name": "rumpus frame sill",
       "box": [
         [
-          11.75,
+          12.35,
           2.24,
           1.08
         ],
         [
-          13.69,
+          14.29,
           2.29,
           1.14
         ]
@@ -765,12 +765,12 @@
       "name": "wing north east",
       "box": [
         [
-          13.57,
+          14.17,
           2.12,
           0.0
         ],
         [
-          15.16,
+          15.76,
           2.24,
           2.98
         ]
@@ -782,12 +782,12 @@
       "name": "wing east north of window",
       "box": [
         [
-          15.04,
+          15.64,
           0.6,
           0.0
         ],
         [
-          15.16,
+          15.76,
           2.12,
           2.98
         ]
@@ -962,24 +962,6 @@
       "colour": "fence dark",
       "decoration": true,
       "batch": "perimeter fence rails"
-    },
-    {
-      "name": "fence south east return",
-      "surface": "wood",
-      "box": [
-        [
-          15.16,
-          2.12,
-          0.0
-        ],
-        [
-          15.76,
-          2.24,
-          1.78
-        ]
-      ],
-      "colour": "fence",
-      "wall": true
     },
     {
       "name": "flanders back house",

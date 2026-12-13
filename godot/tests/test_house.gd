@@ -931,7 +931,7 @@ func _room_view() -> void:
 	camera.look_at_from_position(at.call(5.64, -4.5, 4.3), at.call(5.64, -10.5, 1.5))
 	await _frames(3)
 	check("out of the stairwell's street window the front yard is drawn, not a sky box", view.drawn.has("room front-porch") and not "front-porch" in view.neighbours("stairwell"))
-	camera.look_at_from_position(at.call(14.6, 5.2, 1.6), at.call(15.6, 2.3, 1.0))
+	camera.look_at_from_position(at.call(15.2, 5.2, 1.6), at.call(16.2, 2.3, 1.0))
 	await _frames(3)
 	check("and out of the rumpus room's east window, the garage's", view.drawn.has("room garage") and not "garage" in view.neighbours("rumpus-room"))
 	# But a room over or under the one beyond a window does not show through it: only the part of its box

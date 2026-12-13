@@ -127,8 +127,8 @@ func _plan() -> void:
 	# Spec views (rooms/<room>/spec.json cameras) in house coordinates: standing still.
 	for v in [["tv-room", [3.4, 1.15, -1.75], [0.3, 0.8, -2.3]], ["kitchen", [8.54, 1.6, -0.75], [5.94, 1.1, -4.6]],
 			["living-room", [3.9, 1.6, 3.14], [0.0, 0.9, 3.04]], ["front-hall", [4.94, 1.6, 4.99], [6.36, 1.0, 1.24]],
-			["dining-room", [7.38, 1.6, 4.79], [9.58, 1.0, 0.64]], ["rumpus-room", [10.82, 1.6, -3.7], [14.72, 0.8, -3.84]],
-			["garage", [15.42, 1.6, 3.24], [12.02, 0.9, -1.76]], ["basement", [0.35, -1.14, -0.3], [7.07, -1.74, -3.68]],
+			["dining-room", [7.38, 1.6, 4.79], [9.58, 1.0, 0.64]], ["rumpus-room", [11.42, 1.6, -3.7], [15.32, 0.8, -3.84]],
+			["garage", [16.02, 1.6, 3.24], [12.62, 0.9, -1.76]], ["basement", [0.35, -1.14, -0.3], [7.07, -1.74, -3.68]],
 			["upstairs-hall", [6.24, 4.34, 0.79], [10.28, 3.74, 0.14]], ["parents-bedroom", [3.3, 4.34, -0.01], [1.0, 3.64, 4.54]],
 			["bathroom", [8.08, 4.34, 1.54], [7.53, 3.49, 4.84]], ["barts-room", [8.85, 4.34, -0.95], [8.18, 3.54, -4.2]]]:
 		_steps.append({"name": "view " + v[0], "secs": 3.5, "path": [_v(v[1]), _v(v[2])]})
@@ -533,7 +533,7 @@ func _plan_weather() -> void:
 		_weather_steps.append({"name": "rain umbrella", "secs": 5.0, "path": lawn,
 				"start": _umbrella.bind(true), "end": _umbrella.bind(false)})
 	_weather("rain", "kitchen", [Vector3(6.46, 1.38, -3.9), Vector3(6.4, 1.44, -6.9)])
-	_weather("rain", "rumpus", [Vector3(13.34, 1.15, -5.45), Vector3(13.5, 1.45, -7.0)])
+	_weather("rain", "rumpus", [Vector3(13.94, 1.15, -5.45), Vector3(14.1, 1.45, -7.0)])
 	_weather("rain", "treehouse", [Vector3(8.35, 3.6, -15.4), Vector3(8.4, 3.6, -12.0)])
 	_weather("storm", "yard", [Vector3(6.1, 1.34, -9.3), Vector3(5.3, 1.4, -4.4)])
 	# The front walk clear in summer, then the same walk in autumn with leaves blown about: the pair compare

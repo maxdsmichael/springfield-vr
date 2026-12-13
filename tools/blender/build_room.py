@@ -1197,6 +1197,15 @@ def swap_textures(spec: dict, room_dir: str) -> None:
 
 # ---------- the shell: walls, openings, floor, ceiling, skirting ----------
 
+def floor_seams(me, is_seam) -> None:
+    """Keep the faces for collision, but tell the ink bake which edges join a level floor."""
+    layer = me.attributes.new('floor_seam', 'INT', 'EDGE')
+    for edge in me.edges:
+        a, b = (me.vertices[i].co for i in edge.vertices)
+        if is_seam(a, b):
+            layer.data[edge.index].value = 1
+
+
 def wall_frames(spec: dict) -> dict:
     """Each wall's frame: "o" its start corner, "a" along it, "out" away from the room."""
     width, depth = spec['size']
@@ -1246,6 +1255,15 @@ def build_shell(scene, spec: dict, report: dict) -> None:
         corners = [w['o'] + w['a'] * a + w['out'] * d + Vector((0, 0, z)) for a in (a0, a1) for d in (d0, d1) for z in (z0, z1)]
         me = box_mesh(name, *bounds(corners), material)
         if kind == 'floor':
+            if not outdoors and z1 == 0:
+                # Both halves meet the floor flush. Even the inflated silhouette
+                # of this box can flicker across the adjoining floor.
+                me['flush_threshold'] = True
+                # Tuck the underside under the floor so subpixel gaps at a
+                # doorway show the same colour. The walking surface stays flat.
+                for v in me.vertices:
+                    if v.co.z < 0 and abs((v.co - w['o']).dot(w['out'])) < 1e-5:
+                        v.co -= w['out'] * (z1 - z0)
             return link(scene, name, me, kind=kind, surface=spec.get('floor_surface', 'wood'))
         return link(scene, name, me, kind=kind) if kind else bpy.data.objects.new(name, me)
 
@@ -1261,7 +1279,7 @@ def build_shell(scene, spec: dict, report: dict) -> None:
         if ob.get('kind') == 'floor':
             ob['surface'] = spec.get('floor_surface', 'wood')
     for s in spec.get('stairs', []):
-        build_stairs(scene, s, height, {**M, **{k: M[s['colour']] for k in ('floor', 'skirting', 'wall')}} if 'colour' in s else M)
+        build_stairs(scene, s, spec, {**M, **{k: M[s['colour']] for k in ('floor', 'skirting', 'wall')}} if 'colour' in s else M)
 
     for wall, w in walls.items():
         if outdoors and wall not in outdoors['walls']:
@@ -1404,6 +1422,10 @@ def floor_mesh(scene, spec: dict, M: dict) -> None:
             shader = next(n for n in paint.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
             paint.node_tree.links.new(picture.outputs['Color'], shader.inputs['Base Color'])
         me.materials.append(paint)
+    # Walls and skirting draw their own bottom edges. The sheet can span several
+    # doorways in a single edge. Keep its inner borders around actual stair holes.
+    floor_seams(me, lambda a, b: (a.x == b.x and (a.x == 0 or abs(a.x - width) < 1e-5))
+                               or (a.y == b.y and (a.y == 0 or abs(a.y - depth) < 1e-5)))
     link(scene, 'floor', me, kind='floor')
 
 
@@ -1514,7 +1536,23 @@ def build_outdoors(scene, spec: dict, M: dict) -> None:
         link(scene, r['name'], me, kind='trim', tag='fixed', solid=True)
 
 
-def build_stairs(scene, s: dict, ceiling: float, M: dict) -> None:
+def stair_lid(spec: dict, flight: dict):
+    """A box above the ceiling that spans the lower end of a flight."""
+    along = 1 if flight['up'] in ('north', 'south') else 0
+    across = 1 - along
+    foot = 0 if flight['up'] in ('north', 'east') else 1
+    well = flight['box']
+    for piece in spec.get('boxes', []):
+        box = piece['box']
+        if (spec['ceiling'] < box[0][2] < box[1][2] <= flight['rise']
+                and all(box[i][across] == well[i][across] for i in (0, 1))
+                and box[foot][along] == well[foot][along]
+                and well[0][along] < box[1 - foot][along] < well[1][along]):
+            return piece
+    return None
+
+
+def build_stairs(scene, s: dict, spec: dict, M: dict) -> None:
     """One straight flight (docs/room-spec.md, "Stairs"): a solid block of steps, which you see and
     your hands feel; the slope over their noses that the body walks up, carried as "ramp" for
     godot/house.gd to make solid; and the lining of the hole it goes up through."""
@@ -1556,16 +1594,35 @@ def build_stairs(scene, s: dict, ceiling: float, M: dict) -> None:
             for c in point(across, along, z)]
     link(scene, s['name'], me, kind='trim', tag='fixed', solid=True, ramp=ramp, surface=s.get('surface', 'wood'))
 
+    ceiling = spec['ceiling']
     if rise > ceiling:   # the hole in the ceiling is lined, up to the floor above
+        # Stop at the underside of a lid where it covers the flight. Otherwise
+        # the wall itself reaches the carpet and can sparkle through it.
+        rim = [(0, rise)]
+        lid = stair_lid(spec, s)
+        if lid:
+            lo, hi = lid['box']
+            axis = 1 if s['up'] in ('north', 'south') else 0
+            end = hi[axis] - lo[axis]
+            rim = [(0, lo[2]), (end, lo[2]), (end, rise)]
+        profile = [(0, ceiling), *rim, (run, rise), (run, ceiling)]
         b = bmesh.new()
-        ring = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-        low = [b.verts.new((x, y, ceiling)) for x, y in ring]
-        high = [b.verts.new((x, y, rise)) for x, y in ring]
-        for i in range(4):
-            b.faces.new([low[i], high[i], high[i - 3], low[i - 3]])   # facing into the hole
+        sides = [[b.verts.new(point(across, along, z)) for along, z in profile] for across in (0, 1)]
+        for side in sides:
+            b.faces.new(side)
+        for i, j in ((0, 1), (-2, -1)):
+            b.faces.new([sides[0][i], sides[0][j], sides[1][j], sides[1][i]])
+        centre = Vector(((x0 + x1) / 2, (y0 + y1) / 2, ceiling))
+        b.normal_update()
+        for face in b.faces:
+            if face.normal.dot(centre - face.calc_center_median()) < 0:
+                face.normal_flip()   # facing into the hole
         me = bpy.data.meshes.new(s['name'] + ' well')
         b.to_mesh(me)
         b.free()
+        # The floor above draws the exposed rim. Keep the ceiling edge here,
+        # but no strokes reaching up through solid carpet, even at the corners.
+        floor_seams(me, lambda a, b: max(a.z, b.z) > ceiling + 1e-5)
         me.materials.append(M['wall'])
         link(scene, s['name'] + ' well', me, kind='wall')
 
@@ -2002,6 +2059,10 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
             me = plan_mesh(b['name'], [(x - foot.x, y - foot.y) for x, y in b['plan']], 0, hi.z - lo.z, M[b['colour']])
         else:
             me = box_mesh(b['name'], lo - foot, hi - foot, M[b['colour']])
+        # A lid in the gap between the ceiling and the next floor is seen
+        # from below. Even a recessed top can bleed through the floor in ink.
+        if lo.z > spec['ceiling'] and any(b is stair_lid(spec, s) for s in spec.get('stairs', [])):
+            floor_seams(me, lambda a, b: max(a.z, b.z) > 0)
         if 'dots' in b:
             add_dots(me, b['name'], lo - foot, hi - foot, b['dots'])
         ob = link(scene, b['name'], me, foot,

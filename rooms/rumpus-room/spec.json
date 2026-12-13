@@ -2,7 +2,7 @@
   "room": "rumpus-room",
   "about": "The rumpus room as the TV den, the version the show draws most: lilac built-in cupboards either side of a window seat on the north wall, a small TV on a low table in front of it, a green armchair and a beanbag, and a noughts-and-crosses carpet. The punching bag of the early seasons hangs in the south-east corner, and the spotted toy box stands against the south wall under a dartboard. West to the kitchen hallway, through an arch. Sheet: rooms/rumpus-room/sheet.md. Format: docs/room-spec.md.",
   "size": [4.4, 4.4],
-  "offset": [10.52, 2.44],
+  "offset": [11.12, 2.44],
   "ceiling": 2.44,
   "floor_surface": "carpet",
   "wall_thickness": 0.12,

@@ -8,7 +8,7 @@ Tick what works, and note anything that looks, feels or sounds wrong. "Tidy the 
 
 ## The big questions (layout, for you to decide)
 
-1. **The kitchen hallway is too narrow for the basement stairs.** It is 1.2 m wide, so the flight is 0.69 m wide with a 0.45 m walkway beside it. Fix: widen the hall about 1 m (move the garage and rumpus room east), or put the basement door in the kitchen as on the show.
+1. **Kitchen hallway.** Does the 1.05 m passage feel wide enough coming through the kitchen arch? Can you turn comfortably on the 0.90 m landing to open the basement door?
 2. **Maggie's room hangs over the driveway.** Its south-east corner (about 1.2 x 1.6 m) has no garage under it. Fix: bring the garage forward to the front of the house, as Weinstein's plan draws it.
 3. **An unused strip upstairs over the front door.** The stairwell stops 1.08 m short of the front wall. Fix: stretch the stairwell to the front.
 4. **Upstairs lighting.** In Maggie's room the door switch controls the ceiling lamp. The star over the toy shelf works independently. Recheck the wall switches and ceiling lights in the other bedrooms and bathrooms.
@@ -73,6 +73,7 @@ Open questions:
 
 ### Kitchen hallway
 
+- [ ] Walk from the kitchen to the basement door, then back through the rumpus room arch. Look down as you move. The carpet should stay clear of black lines and flickering dashes.
 - [ ] All three doors open by the knob with the shared doors part and latch when let go nearly shut. The basement door opens onto the stairs, which have walls round them
 - [ ] The broom and mop come out of the closet in a hand, carried as one thing with their heads, and land as wood. "Tidy the house" stands them back in the closet
 - [ ] A fingertip on the light switch darkens the hallway and the ceiling lamp goes out with it
@@ -80,7 +81,6 @@ Open questions:
 - [ ] The basement light's pull chain switches the basement's lights
 
 Open questions:
-- The hall is too narrow for real sizes: it is 1.2 m wide inside.
 - The broom closet is a slim cupboard in the corner because there's no room behind any wall 
 - The wall phone by the arch isn't built
 

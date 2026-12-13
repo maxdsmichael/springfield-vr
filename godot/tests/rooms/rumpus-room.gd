@@ -5,7 +5,7 @@
 extends RefCounted
 
 const ROOM := "rumpus-room"
-const OFFSET := Vector2(10.52, 2.44)   # the room's south-west corner in the house
+const OFFSET := Vector2(11.12, 2.44)   # the room's south-west corner in the house
 
 
 func run(t: Node) -> void:

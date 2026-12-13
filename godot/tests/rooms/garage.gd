@@ -4,7 +4,7 @@
 extends RefCounted
 
 const ROOM := "garage"
-const OFFSET := Vector2(10.52, -3.64)   # the garage's south-west corner in the house, as its spec says
+const OFFSET := Vector2(11.12, -3.64)   # the garage's south-west corner in the house, as its spec says
 const TOOLS := {"hammer": "metal", "level": "metal", "tape measure": "plastic", "small saw": "metal", "big saw": "metal",
 		"screwdriver": "metal", "big screwdriver": "metal", "drill": "plastic", "wrench": "metal"}
 
