@@ -1,0 +1,17 @@
+{
+  "about": "Each clip is one whole pair. Keep the pause between the two sounds.",
+  "pacifier": [
+    {
+      "episode": "S04E10",
+      "seconds": 0.7,
+      "fingerprint": "7aAp9i2QKrY1xCqnF/wqpAb/KqQW3q6gP8auoC9GrbBvBuy0zyYstN8uLJXnPy6XZw1ulzUFr5cPAKSXDSCklQ0gp4QNMKbEGVCnxDnVtMQriXTEOYk0xBmIPMQ8mTzczLs+3IyFLt+NgS/enYEs3reRLvam8C72pvFu9qZh/vKiIv7ykgbv84YC6/KHImjyjCIo8swmKPLoFyji6Exs4mjIrOIoyKziCMikYg==",
+      "note": "Two quick pacifier sounds before the next line"
+    },
+    {
+      "episode": "S07E01",
+      "seconds": 0.64,
+      "fingerprint": "DxA6Mi0AGzIsAAgz7DFIMagWSDC4HsgwmMrJMZiaixCJno4Qj77OMI6lzBDulNxQbpT4UG6w+FB+oGpRzqEuco7lLnKG9y7yt84u8qfO6vKltrnirba44oyi/OKMojzi7KI6433yKqMt1SihL8UooC5laKAKHW+gCj5qpA4+aqQuH+q8LhSrvC8EqLltAKi7jTCom40kqJmPbaiYn//omK+NKIiljCiIoZQ9mA==",
+      "note": "Two slower pacifier sounds in the quiet pause"
+    }
+  ]
+}

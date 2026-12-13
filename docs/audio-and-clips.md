@@ -4,14 +4,14 @@ How sound effects, music, and show-dialogue easter eggs work in Springfield VR w
 
 ## 1. Built-in Sound Effects (`godot/sounds/`)
 
-- **License & credits:** Every `.wav` or `.ogg` in `godot/sounds/` must be CC0 or CC BY 4.0 and listed in `godot/sounds/README.md` (checked by `tools/test_tools.py`), or synthesized locally by a script in `tools/sounds/` or `tools/make_sounds.py`.
+- Use a recording of the real object under CC0 or CC BY 4.0. List it in [the sound index](../godot/sounds/README.md) and credit its creator, source and licence in [CREDITS.md](../godot/sounds/CREDITS.md). Only electronic tones such as dial tones or beeps may be synthesized.
 - **Headroom rule:** No sound file may peak above `-1.0 dBFS` (`tools/test_tools.py::AudioQuality`). Keep clean dynamic headroom so spatial 3D mixing and wall muffling (`godot/lib/sound_walls.gd`) never clip on the Quest 3 speakers.
 
 ## 2. Show Clip Cues (`rooms/<room>/clips.json`)
 
-Some props play short clips from *The Simpsons* when the player has their own episode files: the TV room desk phone plays lines, and Lisa's saxophone plays her solos from the opening (one per blow, `rooms/lisas-room/clips.json`). Without the files they fall back to their own sounds. The repository **never** holds show audio. Instead, `rooms/<room>/clips.json` stores **Chromaprint audio-fingerprint cues** (~8 seconds of 32-bit perceptual sub-band hashes, `43` integers).
+The TV room desk phone, Lisa's saxophone and Maggie's pacifier can play short excerpts from your own episodes. Without matching files they use their built-in recordings. Only the matching information goes in `rooms/<room>/clips.json`. A cue holds about eight seconds of Chromaprint hashes, usually 43 integers. The audio stays on your devices.
 
-A Chromaprint fingerprint cannot be turned back into audio; it only locates the start timestamp inside the player's own video file, regardless of DVD/Blu-ray/PAL intro timing differences.
+Each [pacifier cue](../rooms/maggies-room/clips.json) locates a complete pair of sounds. The two taps in [squeaky.gd](../godot/behaviours/squeaky.gd) follow that recording. Keep the cue order and tap timings together. Test with either episode by itself, both episodes and an empty media folder. Pickup and landing still use the recorded toy squeak.
 
 ### Making a New Cue
 
