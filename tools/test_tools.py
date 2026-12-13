@@ -287,6 +287,18 @@ class PartialBuild(unittest.TestCase):
         self.assertTrue(any('base' in p and 'no room for the doors' in p for p in problems), problems)
         self.assertTrue(any('chest' in p and 'under 8 cm' in p for p in problems), problems)
 
+    def test_side_by_side_drawers_have_room_for_their_sides(self):
+        spec = json.loads((validate.ROOMS / 'gym' / 'spec.json').read_text(encoding='utf-8'))
+        chest = spec['cupboards'][2]
+        with tempfile.TemporaryDirectory() as rooms, mock.patch.object(validate, 'ROOMS', Path(rooms)):
+            (Path(rooms) / 'gym').mkdir()
+            chest.update(drawer_widths=[[1, 2, 1], [1, 1], [1, 1]], drawer_knobs=True)
+            self.assertEqual(self.check(spec, rooms), [])
+            for invalid in (None, [[1]], [[], [1], [1]], [[0], [1], [1]], [[1, 8], [1], [1]], [1, 2, 3]):
+                with self.subTest(widths=invalid):
+                    chest['drawer_widths'] = invalid
+                    self.assertTrue(any('drawer' in p for p in self.check(spec, rooms)))
+
     @staticmethod
     def check(spec: dict, rooms: str) -> list:
         (Path(rooms) / 'gym' / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')

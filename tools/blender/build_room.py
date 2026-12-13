@@ -2048,9 +2048,11 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
         z_top = hi.z - 0.025
         row = DRAWER_ROW if n else (z_top - lo.z - kick - 0.025) / max(rows, 1)   # alone, drawers fill the face
         depth = min(abs((hi - lo).dot(out)) - 0.04, DRAWER_DEEP)
-        for r in range(rows):   # from the top down
-            d0, d1, z0, z1 = a0 + 0.012, a1 - 0.012, z_top - (r + 1) * row + 0.006, z_top - r * row - 0.006
-            build_drawer(scene, '%s drawer %d' % (c['name'], r + 1), M, front, along, out, d0, d1, z0, z1, depth)
+        spans = drawer_spans(c.get('drawer_widths', [[1]] * rows), a0, a1)
+        for number, (r, d0, d1) in enumerate(spans, 1):   # top down, then low to high along each row
+            z0, z1 = z_top - (r + 1) * row + 0.006, z_top - r * row - 0.006
+            build_drawer(scene, '%s drawer %d' % (c['name'], number), M, front, along, out,
+                         d0, d1, z0, z1, depth, c.get('drawer_knobs', False))
             # Its bay is a real hollow in the carcass, so what lies at the back of an open drawer is seen
             # under the one above, not poking through a flat face. The drawer's front, a little bigger, covers it.
             bay = bounds([front + along * (d0 + 0.01) - out * (depth + 0.01) + Vector((0, 0, z0 + 0.008)),
@@ -2117,8 +2119,21 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
         note(r['name'], *bounds([v.co for v in me.vertices]), 'fixed')
 
 
+def drawer_spans(rows: list, start: float, end: float):
+    """One span per real drawer, including its hollow. Keep a stile between neighbours."""
+    for r, weights in enumerate(rows):
+        total = sum(weights)
+        used = 0
+        left = start
+        for weight in weights:
+            used += weight
+            right = end if used == total else start + (end - start) * used / total
+            yield r, left + 0.012, right - 0.012
+            left = right
+
+
 def build_drawer(scene, name: str, M: dict, front: Vector, along: Vector, out: Vector,
-                 d0: float, d1: float, z0: float, z1: float, depth: float) -> None:
+                 d0: float, d1: float, z0: float, z1: float, depth: float, knobs: bool) -> None:
     """One drawer of a cupboard: a front with a pull on it, and an open box behind the front that slides
     out of the carcass along `out`. `front` is on the carcass's face; d0, d1 are along it, z0, z1 up."""
     def at(a, o, z):   # along the face, out from it, up
@@ -2129,12 +2144,23 @@ def build_drawer(scene, name: str, M: dict, front: Vector, along: Vector, out: V
     s0, s1 = d0 + 0.02, d1 - 0.02           # its box's sides, just inside the carcass's
     b0, b1 = z0 + 0.015, z1 - 0.025         # its bottom, and the tops of its sides
     pieces = [((d0, 0, z0), (d1, 0.018, z1), 0),                                       # the front
-              ((mid - pull, 0.018, middle - 0.01), (mid + pull, 0.04, middle + 0.01), 1),   # its pull
               ((s0, -depth, b0), (s0 + t, 0, b1), 2), ((s1 - t, -depth, b0), (s1, 0, b1), 2),   # its sides
               ((s0 + t, -depth + t, b0), (s1 - t, 0, b0 + t), 2),                     # its bottom
               ((s0 + t, -depth, b0), (s1 - t, -depth + t, b1), 2)]                    # its back
     origin = at(mid, 0, middle)
     b = bmesh.new()
+    if knobs:
+        # A wide drawer has two handholds on the same moving front. The balls
+        # overlap the face by 3 mm and count as individual solids in slide_extras.
+        spacing = (d1 - d0) / 4
+        for where in ([mid - spacing, mid + spacing] if d1 - d0 > 0.59 else [mid]):
+            centre = at(where, 0.037, middle) - origin
+            made = bmesh.ops.create_uvsphere(b, u_segments=12, v_segments=6, radius=0.022,
+                                            matrix=Matrix.Translation(centre))['verts']
+            for f in {f for v in made for f in v.link_faces}:
+                f.material_index = 1
+    else:
+        pieces.insert(1, ((mid - pull, 0.018, middle - 0.01), (mid + pull, 0.04, middle + 0.01), 1))
     for p0, p1, material_index in pieces:
         lo, hi = bounds([at(*p0) - origin, at(*p1) - origin])
         made = bmesh.ops.create_cube(b, size=1.0)['verts']

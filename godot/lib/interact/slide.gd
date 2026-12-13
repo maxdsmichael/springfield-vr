@@ -32,6 +32,7 @@ var body: RigidBody3D
 var riders: Array[Carried] = []   # loose things lying in it (Carried.sit_on)
 var _rest: Transform3D      # the body when shut
 var _axis: Vector3          # the way it opens, in the world
+var _lip: float             # stationary cabinet face along that axis, in world metres
 var _box := AABB()          # its size, in its own frame
 var _offset := 0.0          # the hand's place along the line minus the drawer's, when it was taken
 var _speed := 0.0           # last step's speed along the line: a stop has already slowed it when we hear of it
@@ -49,6 +50,7 @@ func build(axis: Vector3, run: float, hidden: float, boxes: Array, solids: Node3
 	_rest = mesh.global_transform
 	_axis = (_rest.basis * axis).normalized()
 	_box = mesh.mesh.get_aabb()
+	_lip = (_rest * _box.get_support(-axis)).dot(_axis) + inside
 
 	body = RigidBody3D.new()
 	body.name = "Sliding " + mesh.name
@@ -57,6 +59,12 @@ func build(axis: Vector3, run: float, hidden: float, boxes: Array, solids: Node3
 	body.mass = MASS
 	body.gravity_scale = 0.0          # the runners hold it up
 	body.lock_rotation = true         # it only runs along its line
+	# A tracked fist can shove a slider joint sideways by several centimetres
+	# in one step, enough to knock things out of the drawer above. Constrain
+	# the body itself on every world axis perpendicular to its runners.
+	body.axis_lock_linear_x = is_zero_approx(_axis.x)
+	body.axis_lock_linear_y = is_zero_approx(_axis.y)
+	body.axis_lock_linear_z = is_zero_approx(_axis.z)
 	body.linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	body.linear_damp = DRAG
 	body.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
@@ -121,6 +129,12 @@ func tidy() -> void:
 # Whether a point in the world is in it, or just on it: a loose thing there rides along.
 func holds(point: Vector3) -> bool:
 	return _box.grow(0.02).has_point(body.global_transform.affine_inverse() * point)
+
+
+# A fingertip can be below the counter while the palm is on a prop above.
+# Only offer a rider once its near edge has cleared the cabinet.
+func exposes(bounds: AABB) -> bool:
+	return inside <= 0.0 or (offset() > LATCHED and bounds.get_support(_axis).dot(_axis) > _lip)
 
 
 # A hand takes it anywhere that shows: its front while shut, and as much of it as has come out.

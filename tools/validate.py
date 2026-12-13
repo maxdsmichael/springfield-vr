@@ -596,7 +596,10 @@ def check_room(name: str, models: dict) -> Problems:
                 p.need(type(doors) is int and doors >= 0, fw, 'doors must be a non-negative count')
     for c in spec.get('cupboards', []):
         cw = f'{where} cupboard "{c.get("name")}"'
-        check_keys(p, cw, c, {'name', 'box', 'face'}, {'doors', 'drawers', 'shelves', 'closet', 'colours', 'filler', 'hinges', 'swing'})
+        check_keys(p, cw, c, {'name', 'box', 'face'}, {'doors', 'drawers', 'drawer_widths', 'drawer_knobs',
+                                                       'shelves', 'closet', 'colours', 'filler', 'hinges', 'swing'})
+        if 'drawer_knobs' in c or 'drawer_widths' in c:
+            check_drawer_rows(p, c, cw)
         for k, v in c.get('colours', {}).items():
             p.need(k in ('cabinet', 'kick', 'door', 'knob') and v in colours, cw,
                    f'"colours" repaints its "cabinet", "kick", "door" or "knob" in another of the room\'s colours; "{k}": "{v}" is not one')
@@ -632,6 +635,27 @@ def check_room(name: str, models: dict) -> Problems:
             p.need(prop_name in names, where, f'checks.{key} names "{prop_name}", which is not a prop')
     check_clips_file(p, ROOMS / name / 'clips.json', f'rooms/{name}/clips.json')
     return p
+
+
+def check_drawer_rows(p: Problems, cupboard: dict, where: str) -> None:
+    rows = cupboard.get('drawers')
+    p.need(type(rows) is int and rows > 0, where, 'drawer options need at least one row of drawers')
+    p.need(isinstance(cupboard.get('drawer_knobs', False), bool), where, '"drawer_knobs" must be true or false')
+    if 'drawer_widths' not in cupboard:
+        return
+    widths = cupboard['drawer_widths']
+    if not p.need(isinstance(widths, list) and len(widths) == rows, where,
+                  '"drawer_widths" needs one list of widths per row'):
+        return
+    filler = cupboard.get('filler', [0, 0])
+    for weights in widths:
+        if not p.need(isinstance(weights, list) and len(weights) > 0 and all(is_number(w) and w > 0 for w in weights),
+                      where, 'each row of "drawer_widths" needs positive widths'):
+            continue
+        if is_box(cupboard.get('box')) and isinstance(filler, list) and all(is_number(n) for n in filler):
+            axis = 1 if cupboard.get('face') in ('east', 'west') else 0
+            span = cupboard['box'][1][axis] - cupboard['box'][0][axis] - sum(filler)
+            p.need(span * min(weights) / sum(weights) >= 0.10, where, 'a drawer needs at least 10 cm across for its sides and pull')
 
 
 def check_clips_data(p: Problems, data: object, where: str) -> None:

@@ -1566,6 +1566,7 @@ func _drawer_checks(house: House) -> void:
 	var axis: Vector3 = drawer._axis
 	var pull: Vector3 = drawer.part.global_position + axis * 0.03   # on its pull
 	var home := block.body.global_position
+	check("the block cannot be taken through a shut drawer", not block.takeable(left_hand))
 	check("a hand on the chest's top, back from the drawer's front, doesn't take it", drawer.reach(pull - axis * 0.15 + Vector3(0, 0.12, 0)) > drawer.within)
 
 	await _hold(pull, true, 2)
@@ -1579,6 +1580,7 @@ func _drawer_checks(house: House) -> void:
 		await _hold(pull + axis * (0.2 + 0.05 * (i + 1)), true, 1)
 	await _frames(15)
 	check("it stops at its end, at %.3f m" % drawer.offset(), absf(drawer.offset() - drawer.high) < 0.01)
+	check("the block is within reach once the drawer exposes it", block.takeable(left_hand))
 	check("and knocked there", drawer._knocked)
 	check("the block is still in it", (block.body.global_position - home).distance_to(axis * drawer.offset()) < 0.01 and block.body.freeze)
 	await _hold(pull + axis * 0.7, false, 2)

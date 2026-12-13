@@ -430,6 +430,8 @@ func lies_still() -> bool:   # frozen where it was put, or its body asleep, or i
 
 
 func can_take(hand: XRController3D) -> bool:   # also out of the other hand, or as a second hand on a big/heavy prop
+	if seat is Slide and not seat.exposes(body.global_transform * box):
+		return false
 	return hand != holder and hand != second_holder
 
 
@@ -585,6 +587,11 @@ func _on_taken(c: XRController3D) -> void:
 	_grip = c.global_transform.affine_inverse() * (_held_pose() if _in_hand else body.global_transform)
 	_in_hand = true
 	_wanted = _wanted_pose().origin
+	if seat is Slide:
+		# The grip pose can put a knuckle below the drawer floor for a frame.
+		# Until that hand clears the box, only the lifted object can push it.
+		seat.let_pass(c, seat.body)
+		seat.set_physics_process(true)
 	_leave_seat()
 	body.freeze = false
 	body.gravity_scale = 1.0 if needs_two_hands else 0.0

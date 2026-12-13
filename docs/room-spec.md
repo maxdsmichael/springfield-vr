@@ -323,7 +323,11 @@ A cupboard door turns about the outer corner of its hinge edge. So up to a right
 
 For one up a flight of stairs, start the foot at the floor where the flight starts and end it one riser below the floor above, so the balusters stand in the treads. Give it 0.9 m plus one riser as its height. Where the rail would pass the room's ceiling it is cut off, and the balusters beyond run up to the ceiling.
 
-`"drawers": n` gives a cupboard that many drawers, stacked from the top. Alone, they fill the face: a chest of drawers, a bedside table. With `doors` too, each drawer is 16 cm tall and the doors fill the rest below them: a kitchen unit, a desk's pedestal. `tools/validate.py` says so if they don't fit. Each drawer is a front in the `door` colour with a pull in `knob`, and an open box behind it in `cabinet`, as deep as the carcass allows (up to 50 cm). Its bay is a real hollow in the carcass, so what lies in it is never cut off by a flat face. It slides out three quarters of its depth, and closes itself when pushed nearly shut (a `slide`, above). They are called `<cupboard> drawer 1` (the top one), `drawer 2`, and so on.
+`"drawers": n` gives a cupboard that many rows from the top. Each row has one drawer by default. The rows fill the face unless the cupboard also has doors. With doors, each row is 16 cm tall and the doors fill the space below. Each drawer has a front in the `door` colour, a pull in `knob` and an open box in `cabinet`. The box runs as deep as the carcass allows, up to 50 cm. It slides out three quarters of its depth and closes itself when pushed nearly shut.
+
+Give every visible drawer its own hollow and slide. Match the fronts and pulls in the furnished room, including drawers painted on the source model. Check the texture as well as the clay views.
+
+For side-by-side drawers, give `drawer_widths` one list per row. The numbers are proportions. Maggie's changing table uses `"drawers": 3, "drawer_widths": [[1, 1.7, 1], [1, 1], [1, 1]]`. That makes seven drawers, with a wider one in the middle of the top row. Allow at least 10 cm per slot. Numbering starts at `<cupboard> drawer 1` and runs from low to high x or y across each row, then down. Set `"drawer_knobs": true` for round pulls. Fronts wider than 59 cm get two knobs on the same drawer.
 
 ```json
 {"name": "dresser", "box": [[0.2, 2.5, 0.0], [1.2, 3.0, 0.8]], "face": "south", "drawers": 3}
