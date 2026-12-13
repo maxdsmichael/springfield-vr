@@ -41,7 +41,11 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	auger = thrower.looks.find_child("snow auger", true, false)
 	for tool in [blower, thrower]:
 		var motor := AudioStreamPlayer3D.new()
-		motor.stream = Sounds.looping("hood_fan" if tool == blower else "drill_whir")
+		motor.stream = Sounds.looping("leaf_blower" if tool == blower else "drill_whir")
+		if tool == blower:
+			motor.position = Vector3(-.31, .16, 0)
+			motor.unit_size = 3.4
+			motor.max_db = 0.0
 		motor.max_distance = 14
 		tool.body.add_child(motor)
 		_motors[tool] = motor
@@ -169,8 +173,14 @@ func _motor(tool: Carried, dt: float) -> void:
 	if rpm <= .01:
 		sound.stop()
 		return
-	sound.pitch_scale = (.8 + rpm * .9) if tool == blower else (.38 + rpm * .35)
-	sound.volume_db = -8.0 + linear_to_db(rpm)
+	if tool == blower:
+		# The recording is already at full speed. Keep its low motor tone
+		# and fade below the 3D player's near-field cap on the way down.
+		sound.pitch_scale = lerpf(.53, 1.0, rpm)
+		sound.volume_db = -4.0 + 2.0 * linear_to_db(rpm)
+	else:
+		sound.pitch_scale = .38 + rpm * .35
+		sound.volume_db = -8.0 + linear_to_db(rpm)
 	if not sound.playing and sound.stream:
 		sound.play()
 	if tool == thrower:

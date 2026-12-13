@@ -46,6 +46,7 @@ CUTS = [
     ('microwave_ding.wav', 185883, 5.196, 5.95, -9, 0),
     ('microwave_key.wav', 457029, 25.54, 25.89, -13, 0),
     ('microwave_hum.wav', 457029, 8.0, 24.9, -12, .24),
+    ('leaf_blower.wav', 594138, 2.35, 9.65, -6, .30),
     ('hood_fan.wav', 214354, 2.5, 22.7, -12, .35),
     ('blender_run.wav', 809281, 5.0, 29.0, -9, .3),
     ('stove_burn.wav', 264990, 6.5, 19.1, -15, .24),
@@ -146,6 +147,7 @@ CUTS = [
 # 8 dB, not the 12 it would need: more would flatten the squelch. Up close Godot caps every sound at
 # +3 dB, so there the file's own energy decides: held down 8 dB, the knocker has as much as a knuckle rap.
 SQUEEZE = {
+    'leaf_blower.wav': 3,
     'phone_lift.ogg': 2, 'phone_seat.ogg': 3,
     'wall_on_1.ogg': 2, 'wall_on_2.ogg': 2, 'wall_off_1.ogg': 2, 'wall_off_2.ogg': 2,
     'crown_cap_1.ogg': 3, 'crown_cap_2.ogg': 3,

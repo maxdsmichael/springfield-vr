@@ -101,6 +101,7 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `knock_cloth_1`, `knock_cloth_2`, `knock_cloth_3` | A pillow striking couch upholstery | studiobonk, CC BY 4.0 |
 | `knock_ceramic_1`, `knock_ceramic_2`, `knock_ceramic_3` | Taps on a ceramic cup | Penny_1527, CC0 |
 | `knock_plastic_1`, `knock_plastic_2`, `knock_plastic_3` | Taps on plastic containers | stevielematt and Foxfire-, CC0 |
+| `leaf_blower` | Seven seconds of the handheld blower running, looped at the motor. The trigger controls speed. | Kiano.ow, CC0 |
 | `blender_run`, `stove_burn`, `hood_fan`, `skateboard_roll`, `water_run` | Blender motor, gas flame, kitchen extractor, rolling wheels and running water | Freesound, CC0 |
 | `dishwasher_run`, `water_boil`, `garage_door_hum`, `drill_whir`, `fire_crackle` | Appliance, tool and hearth loops | Freesound, CC0 |
 | `fridge_door_open`, `fridge_door_close` | The opening seal and closing latch | Freesound, CC0 |

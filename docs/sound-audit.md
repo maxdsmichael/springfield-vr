@@ -31,6 +31,7 @@ Times are seconds of distinct audio before playback wraps at normal speed. The e
 | Sound and location | Previous | Current |
 |---|---:|---:|
 | Microwave motor inside the cavity | 1.0 | 16.7 |
+| Handheld leaf blower at full trigger | 1.0 | 7.0 |
 | Extractor fan above the stove | 1.0 | 19.9 |
 | Blender motor on the appliance | 1.0 | 23.7 |
 | Gas flame at the lit burner (between them when several burn) | 1.0 | 12.4 |
@@ -175,6 +176,7 @@ The table covers all 287 .ogg and .wav files in godot/sounds. The [resource inde
 | `garage_door_thud.wav` | Keep. Previously credited recording or layered recording. |
 | `hand_sizzle_1.ogg` | Keep. CC BY 3.0 and CC0 recordings of a sizzle. |
 | `hand_sizzle_2.ogg` | Keep. CC BY 3.0 and CC0 recordings of a sizzle. |
+| `leaf_blower.wav` | Real blower motor and air. Listen through two wraps at full power and release it to hear the coast down. CC0. |
 | `hood_fan.wav` | Recorded Freesound edit. CC0. |
 | `hose_rewind.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `hutch_door_shut.wav` | Keep. Previously credited recording or layered recording. |
