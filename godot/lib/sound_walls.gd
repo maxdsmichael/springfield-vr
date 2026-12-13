@@ -49,8 +49,8 @@ const MOVED := 0.03                    # metres before rechecking an emitter aga
 const OUTDOORS := "outdoors"           # in the ears' rooms: the head is outside every room, by the first one
 const STEPS := 10                      # how finely a door's openness is followed, from shut to AJAR
 const PREFIX := "Walls "
-signal yard_changed(bus: StringName)
-var yard_bus: StringName
+var yard_bus: StringName       # one continuous mix for wind, rain and distant street sounds
+var audible_yard := ""         # the garden heard most clearly, for individual bird calls
 
 # Indexed by room when its imported shell is loaded, before props start moving.
 var shells := {}
@@ -125,9 +125,9 @@ func begin(the_view: RoomView) -> void:
 			_number[room] = _names.size()
 			_names.append(room)
 			_in_room.append([])
-		_target.resize(_names.size())
-		_now.resize(_names.size())
 		_make_buses()
+		_target.resize(_buses.size())
+		_now.resize(_buses.size())
 		_make_edges()
 		_windowed.resize(_names.size())
 		for w: Dictionary in view.windows:
@@ -138,7 +138,7 @@ func begin(the_view: RoomView) -> void:
 			_look_at_door(d)
 		_ways(_ears)
 		_local_room = int(_number[_ears[0]]) if _ears.size() == 1 else -1
-		for r in _names.size():
+		for r in _buses.size():
 			_now[r] = _target[r]
 			_apply(r, _now[r])
 		_settling.clear()
@@ -152,7 +152,11 @@ func begin(the_view: RoomView) -> void:
 # later (a speaker's, the piano's) can send through a room's.
 func _make_buses() -> void:
 	var at := 1
-	for room in _names:
+	var destinations := _names.duplicate()
+	if not view._yards.is_empty():
+		destinations.append("garden ambience")
+		yard_bus = StringName(PREFIX + destinations[-1])
+	for room in destinations:
 		var bus := StringName(PREFIX + room)
 		if AudioServer.get_bus_index(bus) < 0:   # not left from an earlier house (the app built again)
 			AudioServer.add_bus(at)
@@ -175,7 +179,7 @@ func _make_buses() -> void:
 	_find_buses()
 	AudioServer.bus_layout_changed.connect(_find_buses)   # a bus added before ours, or one taken away
 	AudioServer.bus_renamed.connect(_renamed)
-	for r in _names.size():
+	for r in _buses.size():
 		_apply(r, Vector2.ZERO)
 
 
@@ -411,22 +415,23 @@ func _ways(ears: Array) -> void:
 				db[there] = db[here] + step.x
 				dull[there] = dull[here] + step.y
 	for r in count:
-		var want := Vector2(minf(db[r], MOST), minf(dull[r], 8.0))
-		if want != _target[r]:
-			_target[r] = want
-			_settling[r] = true
-	# A diffuse outdoor recording reaches both sides of the house. Use
-	# the better of the two paths, including a door that's just opened.
-	var best := INF
-	var yard := yard_bus
-	for name: String in view._yards:
-		var r: int = _number[name]
-		if _target[r].x < best:
-			best = _target[r].x
-			yard = _buses[r]
-	if yard != yard_bus:
-		yard_bus = yard
-		yard_changed.emit(yard_bus)
+		_aim(r, Vector2(minf(db[r], MOST), minf(dull[r], 8.0)))
+	# Let the diffuse bed follow the clearest garden without changing bus
+	# mid-recording. A point sound in the far yard still has the house in its way.
+	if yard_bus != &"":
+		var best := INF
+		for name: String in view._yards:
+			var r: int = _number[name]
+			if _target[r].x < best:
+				best = _target[r].x
+				audible_yard = name
+		_aim(count, _target[_number[audible_yard]])
+
+
+func _aim(r: int, want: Vector2) -> void:
+	if want != _target[r]:
+		_target[r] = want
+		_settling[r] = true
 
 
 # What it costs to hear a room from just outside it: through its outside wall (glass, if it has a window),
