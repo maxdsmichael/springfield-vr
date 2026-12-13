@@ -75,7 +75,9 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `slide_knock`, `slide_knock_take2`, `slide_shut`, `slide_shut_take2` | A drawer or a sliding door knocking softly at the end of its run, and bumping home with a little catch ([lib/interact/slide.gd](../lib/interact/slide.gd)) | Kenney, Impact Sounds and RPG Audio |
 | `bottle_pop` | Legacy cap sound, superseded in play | Kenney, Impact Sounds, RPG Audio and Interface Sounds |
 | `land_glass`, `land_metal`, `land_plastic`, `land_soft`, `land_wood`, and each one's `_take2` and `_take3` (`land_glass_take2`, `land_glass_take3`, `land_metal_take2`, `land_metal_take3`, `land_plastic_take2`, `land_plastic_take3`, `land_soft_take2`, `land_soft_take3`, `land_wood_take2`, `land_wood_take3`) | Something of that material landing ([lib/matter.gd](../lib/matter.gd)) | Kenney, Impact Sounds |
-| `break_glass` | Glass or china shattering | [Glass Break](https://opengameart.org/content/glass-break) by Till Behrend, CC0 |
+| `drop_glass_1`, `drop_glass_2`, `drop_glass_3` | Glassware landing hard enough to clatter but staying intact | j1987, CC0 |
+| `break_ceramic` | China smashing on tile | geraldfiebig, CC0 |
+| `break_glass` | Legacy glass break. The numbered takes play in the house. | [Glass Break](https://opengameart.org/content/glass-break) by Till Behrend, CC0 |
 | `toy_chest_creak`, `toy_chest_thud` | Bart's toy chest: its lid's hinge creaking, and the lid landing with the toys rattling ([sheet](../../rooms/barts-room/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
 | `laundry_shut`, `laundry_drum` | The basement: the washer lid or dryer door shutting, a drum's soft tick ([sheet](../../rooms/basement/sheet.md)) | Kenney, Impact Sounds and RPG Audio |
 | `mirror_cabinet_open`, `mirror_cabinet_shut`, `shower_curtain_rings` | The bathrooms: the mirror cabinet's catch letting go and its door caught shut, the shower curtain's rings ([sheet](../../rooms/bathroom/sheet.md)) | Kenney, all three packs |

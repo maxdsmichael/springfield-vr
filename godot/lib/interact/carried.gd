@@ -689,6 +689,10 @@ func _sound_contact(_rid: RID, other: Node, other_shape: int, local_shape: int) 
 	var speed := impact_speed(at)
 	if speed <= HIT_SPEED:
 		return
+	# The break recording contains its own first hit. Avoid a second intact
+	# landing over it when _on_touch schedules the shards this step.
+	if speed > kind.get("breaks", INF):
+		return
 	var target := Holdable.of(other) as Carried
 	if target:
 		var theirs := target.impact_speed(at)
@@ -705,7 +709,10 @@ func sound_impact(other: Node, at: Vector3, speed: float, other_shape := -1, loc
 		if floor_hit:
 			other = floor_hit.collider
 			other_shape = floor_hit.shape
-	var cue := Matter.knock_on(other, other_shape, Matter.surface(body, local_shape, at), at)
+	var striker := Matter.surface(body, local_shape, at)
+	var cue := Matter.knock_on(other, other_shape, striker, at)
+	if striker == "glass" and cue == "land_glass" and speed >= 1.8:
+		cue = "drop_glass"
 	if cue.is_empty():
 		return
 	var frame := Engine.get_physics_frames()
@@ -713,7 +720,10 @@ func sound_impact(other: Node, at: Vector3, speed: float, other_shape := -1, loc
 		return
 	_last_impact_frame = frame
 	_last_impact_at = at
-	Sounds.play(cue, at, linear_to_db(clampf(speed / 4.0, 0.07, 1.0)), randf_range(0.97, 1.03))
+	# Contact points can be a fraction below the kitchen tile, which sends
+	# the whole hit through the basement bus. Stay on the incoming side.
+	var source := at.move_toward(body.global_transform * box.get_center(), 0.015)
+	Sounds.play(cue, source, linear_to_db(clampf(speed / 4.0, 0.07, 1.0)), randf_range(0.97, 1.03))
 
 
 # Where it met `other`: the point of its own shape that touched, so a key or a button under that
@@ -753,7 +763,7 @@ func shatter() -> void:
 	for rider in riders:   # what sat on it falls
 		if rider.seat == self:
 			rider.hit.emit(body, body.global_position, 0.0)
-	Sounds.play("break_" + kind.sound, body.global_position)
+	Sounds.play(kind.get("break_cue", "break_" + kind.sound), body.global_position)
 	var colour := Matter.colour_of(looks as MeshInstance3D, _pictures)   # quick: its pictures were read while loading
 	_shards = Shards.burst(body.get_parent(), body.global_transform, box, colour, _moving)
 	(looks if looks else body).visible = false

@@ -12,6 +12,7 @@ Lift each receiver and pass it between hands. The hook releases once at the base
 | Rap the front door, then the wood wall beside it | The door keeps its three original wood knocks. The wall uses those same takes at the point the knuckles cross the wall. | A gentle tap is quieter than a hard rap. Pulling back, sliding a hand along the surface and resting on it are quiet. |
 | Rap the oven, fridge or dishwasher | The appliance body and its metal panels use three recorded knuckle impacts on a metal enclosure. The oven door inherits the stove material. | A short, hollow metal response. The timer bell belongs to the timer. |
 | Pat the couch, armchair or bed | Three recorded pillow-on-couch impacts play at the contact. A hard prop landing on the upholstery also gets a damped impact. | The cloth taps are about 7 dB below the metal taps at the same speed. |
+| Drop the glass from the kitchen rack onto tile | Three full glass drops for a firm landing. Light contacts keep the short clinks. | Try 10 cm, 85 cm and 1.5 m. The first two should sound different. The last should break once. A rug muffles an intact landing. |
 | Tap a ceramic basin or a hard plastic appliance casing | Ceramic uses three individual taps on a cup. Plastic uses three taps on containers. Glass keeps the light glass takes. | A small transient with the material's own decay. Very light touches stay quiet. |
 | Lower and release the toaster | The lever catches and the spring releases at the lever. The toaster's own timer bell follows the release. | The recording starts at the strike and keeps the bell's decay. |
 | Drop the grill or its lid | Sheet metal rings, so the grill and its lid play their own recorded clang when they land on the patio or anything hard, not the surface's knock. | The 14 kg grill and the 2.7 kg lid both clang. On the grass, a rug or a bed the soft landing wins. |
@@ -62,7 +63,7 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 
 | Search for or record | What the build has now |
 |---|---|
-| Wood, glass, metal, plastic, cloth, paper and ceramic impacts at soft and hard strengths | Wood, metal, plastic, cloth and ceramic each have three hand takes. Glass has light takes and three breaks. Books and rubber still share a generic soft impact. A tile floor and a concrete slab need their own heavier taps. |
+| Wood, glass, metal, plastic, cloth, paper and ceramic impacts at soft and hard strengths | Wood, metal, plastic, cloth and ceramic each have three hand takes. Glass has light taps, three intact drops and three breaks. China has its own break. Books and rubber still share a generic soft impact. A tile floor and a concrete slab need their own heavier taps. |
 | Wood front-door knock and mechanical two-note doorbell | The wood knock is the reference for the house. The brass knocker is a recording. The chime's two tubes use one bar each of a real two-bar chime, struck by the plunger or by hand. |
 | Handheld lighter flick, separate flame hiss and fireplace crackle | Recorded flicks and a hearth loop are in this branch. A sustained close flame hiss would help distinguish the flame from the click. |
 | Upright piano, fallboard and lamp pull chain | The playable piano has soft and hard CC0 layers. The fallboard is a combination of recorded wood and strings. Source a real fallboard and a pull chain. |
@@ -98,6 +99,7 @@ The table covers all 287 .ogg and .wav files in godot/sounds. The [resource inde
 | `bottle_pop_1.ogg` | The soda can still uses the earlier CC0 pop. |
 | `crown_cap_1.ogg` | Beer bottle. Clean pop from a CC0 recording. Cut before the cap bounced. |
 | `crown_cap_2.ogg` | Beer bottle. Shorter metal snap from a second CC0 recording. Both takes play without a separate fizz. |
+| `break_ceramic.ogg` | A ceramic cup breaking on kitchen tile. CC0. |
 | `break_glass.ogg` | Legacy recording. The corresponding gameplay cue has numbered takes. |
 | `break_glass_1.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `break_glass_2.ogg` | Keep. Direct CC0 recording edited for playback. |
@@ -124,6 +126,9 @@ The table covers all 287 .ogg and .wav files in godot/sounds. The [resource inde
 | `door_slam_take2.wav` | Wooden door recording, trimmed and faded. CC0. |
 | `door_unlatch.wav` | Wooden door recording, trimmed and faded. CC0. |
 | `door_unlatch_take2.wav` | Wooden door recording, trimmed and faded. CC0. |
+| `drop_glass_1.ogg` | Glass landing on a hard counter. CC0. |
+| `drop_glass_2.ogg` | Glass landing on a hard counter. CC0. |
+| `drop_glass_3.ogg` | Glass landing on a hard counter. CC0. |
 | `doorbell_ding.ogg` | Recorded Freesound edit. CC0. |
 | `doorbell_dong.ogg` | Recorded Freesound edit. CC0. |
 | `drain_gurgle.ogg` | Keep. CC0 recording of a bath draining. |
@@ -188,8 +193,8 @@ The table covers all 287 .ogg and .wav files in godot/sounds. The [resource inde
 | `key_star.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
 | `knob_chunk.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `knob_click.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
-| `knock_ceramic_1.ogg` | Recorded Freesound edit. CC0. |
-| `knock_ceramic_2.ogg` | Recorded Freesound edit. CC0. |
+| `knock_ceramic_1.ogg` | Recropped to an actual cup tap. The former cut contained only room noise. CC0. |
+| `knock_ceramic_2.ogg` | Restored the start of the cup tap. CC0. |
 | `knock_ceramic_3.ogg` | Recorded Freesound edit. CC0. |
 | `knock_cloth_1.ogg` | Recorded Freesound edit. CC BY 4.0. |
 | `knock_cloth_2.ogg` | Recorded Freesound edit. CC BY 4.0. |

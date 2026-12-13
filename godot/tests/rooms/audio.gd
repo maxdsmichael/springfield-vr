@@ -22,6 +22,7 @@ func run(tt: Node) -> void:
 	camera = Camera3D.new()
 	t.add_child(camera)
 	camera.make_current()
+	await _cup_drops()
 	var lisas: Door = t._holdable("upstairs hall door", "lisas-room")
 	var barts: Door = t._holdable("upstairs hall door", "barts-room")
 	lisas.set_angle(0.0)
@@ -628,3 +629,33 @@ func _object_contacts() -> void:
 	block.body.queue_free()
 	mesh.queue_free()
 	controller.queue_free()
+
+
+# Exercise the real rack glass, the tile and the overlapping safety slab.
+func _cup_drops() -> void:
+	var glass: Carried = t._holdable("Loose cup", "kitchen")
+	var floor_spot := glass.body.global_position + Vector3.BACK
+	floor_spot.y = 0.0
+	camera.global_position = floor_spot + Vector3.UP * 1.6
+	await t._frames(20)
+	t.check("soft surfaces still absorb a glass landing", Matter.contact_cue("carpet", "glass") == "knock_cloth"
+			and Matter.contact_cue("grass", "glass") == "land_soft")
+	for trial in [[0.13, "land_glass"], [0.85, "drop_glass"], [1.55, "break_glass"]]:
+		glass.tidy()
+		glass.seat = null
+		glass.body.global_position = floor_spot + Vector3.UP * trial[0]
+		glass.body.linear_velocity = Vector3.ZERO
+		glass.body.freeze = false
+		glass.body.sleeping = false
+		var heard := {}
+		var previous := t.get_tree().current_scene.get_children()
+		for i in 58:
+			await t._frames(1)
+			for p in t.get_tree().current_scene.get_children():
+				if p is AudioStreamPlayer3D and p.stream and p not in previous and p.global_position.distance_to(floor_spot) < 0.2:
+					heard[p.get_instance_id()] = [p.stream.resource_path.get_file(), p.bus]
+		var one: Array = heard.values()[0] if heard.size() == 1 else []
+		t.check("glass dropped %.2f m onto kitchen tile plays one %s in the kitchen (%s)" % [trial[0], trial[1], heard.values()],
+				not one.is_empty() and one[0].begins_with(trial[1]) and one[1] == &"Walls kitchen"
+				and glass.broken == (trial[1] == "break_glass"))
+	glass.tidy()
