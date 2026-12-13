@@ -4,7 +4,6 @@
 
 ## References
 
-- Max's approved bullets (2026-12-06): tub and curtain, taps, toilet, sink, mirror cabinet; teal tile and a pedestal sink, from the show.
 - The show, seasons 3 to 8: the kids' upstairs bathroom has teal tiled walls, a white tub with a shower curtain across it, the toilet beside it and a pedestal sink with a mirror cabinet over it.
 - Josh Weinstein's staff floor plan for where it sits: upstairs at the front, between the stairwell and Maggie's room.
 - Real sizes: a standard alcove tub is 1.52 m (60") long, 0.76 m (30") wide and 0.36 to 0.48 m high, and fills the wall between two walls; a toilet seat is 0.40 to 0.43 m high, its centre at least 0.38 m from anything beside it; a pedestal sink's rim is 0.83 to 0.86 m high; a medicine cabinet is about 0.4 to 0.6 m wide, 0.6 to 0.75 m high and 0.1 to 0.15 m deep, its bottom a little over 1.1 m up; a shower rod is about 2 m up.

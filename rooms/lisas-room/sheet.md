@@ -4,7 +4,7 @@
 
 ## References
 
-- Max's approved list (2026-12-06): bed, desk, a bookshelf whose books can be pulled out, the saxophone.
+- The original plan called for a bed, a desk, a bookshelf with removable books and a saxophone.
 - Josh Weinstein's staff floor plan: the back row upstairs is three rooms of about the same width, their bathroom, Lisa's room and Bart's room.
 - The show, seasons 3 to 8: Lisa's bed against the wall under her pictures, a bookcase full of books, her saxophone and its case, a music stand, a desk; her jazz pictures (Bleeding Gums Murphy) on the wall.
 - The game's own Lisa's room, which supplies almost everything: the bed, the bedside table and lamp, the bookcase with its books and globe, the saxophone case, the music stand, the vanity (her desk here) and its bench, the window with its curtains, the rug and her three pictures. It has no saxophone, only the case.
@@ -73,8 +73,8 @@ None.
 
 ## Open questions
 
-- The game's rug is a hot pink that was the brightest thing in the room, so it is repainted a dusty rose (`#C9779F`, docs/style.md). Max may want another colour.
-- The room's colours are the house's pink and teal. The show's Lisa's room has its own look in some episodes; sample it from a still if Max wants it different.
+- The game's rug is a hot pink that was the brightest thing in the room, so it is repainted a dusty rose (`#C9779F`, docs/style.md).
+- The room's colours are the house's pink and teal. Compare the room with a reference still before changing the palette.
 - The curtains are the game's tied-back drapes, fixed. They could be cloth like the kitchen's, but tied back they would lose their shape.
 - A wall light switch sits beside the door on the south wall (`behaviours/light_switch.gd`) and dims/lights the room.
 - The game's vanity drawers are drawn on, not real drawers. A desk drawer that slides would need a new box behind each front.

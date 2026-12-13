@@ -34,7 +34,10 @@ Counters run along the north wall, from 0.7 m in (so the TV room arch opens onto
 | stove | 1.3 high | opens (`stove`) | game + 4 cel-shaded gas flame crowns |
 | oven | the inside of the stove: a hollow enamel cavity 0.65 × 0.5 × 0.52, a heating element on its floor, two wire racks on slides | opens (`oven`) | CC0 `.glb` model (`models/oven.glb`) |
 | range hood | 0.76 × 0.5 × 0.12 | fixed (`range_hood`) | game + front work-light and exhaust blower push buttons |
-| window frame and curtains, sunburst clock, paper towel | | fixed (`mantel_clock` on sunburst clock) | game + real local-time clock hands |
+| window and curtains | 1.16 m frame | gather either curtain | game frame and cloth with an [original corn print](../../godot/textures/corn.svg) |
+| wall phone | 0.24 m tall | lift the receiver and press the keys | [wall phone model](../../models/models.json) |
+| sunburst clock | 0.35 m tall | hands follow local time | game |
+| paper towel | 0.30 m wide | pull a sheet off the roll | game |
 | saucepan, kitchen lighter | on east and north-east counters | grabbable (`vessel` / `grill_lighter`) | CC0 `.glb` models (`models/saucepan.glb`, `models/grill_lighter.glb`) |
 | sink and tap | 0.8 wide; basins 30 cm front to back and 20 cm deep; straight centered spout 38 cm over their floor | opens | game sink, made deeper; straight pivoting spout and mirrored wrist-lever handles drawn from sizes |
 | display cabinet | 0.9 × 0.4 × 1.9 | fixed | game |
@@ -58,6 +61,4 @@ The fridge and cupboard doors swing open onto hollow shelved interiors. The wall
 - Twelve cameras. Four cover the room: from the TV room arch looking east, from the hallway arch to the sink, from the sink to the table, from the dining room arch to the stove. Eight stand where the 2026-12-08 review looked: the dishwasher, the oven, the counter corner, the wall cupboards, the microwave, the sink and tap, the toaster's lever, the coffee maker.
 - `godot/tests/rooms/kitchen.gd` checks the cupboard doors' swing, the corner doors wide open, the dishwasher's door and racks, the oven's racks and element, that the microwave is shut in on every side, the spout taken by its arm, the saucepan set down on each burner, the dishwasher held by its open door and carrying on, a handle running the water and the stream leaving the nozzle wherever the spout is swung, the oven warming up and heating what is in it, the brewer's rocker and where its coffee leaves the basket, the toaster's lever going straight down and popping up with its snap and a bell that rings on after it (`toaster_ding`; until that is recorded, the doorbell's bell an octave up), and the microwave's door, START key and clock.
 
-## Open questions
-
-- The wall phone and the corn-cob pattern on the curtains are missing: the game's kitchen has neither.
+- Check the corn print as you gather each curtain. Lift the wall phone receiver to your ear and listen for the dial tone to stop when you hang up.

@@ -1,18 +1,18 @@
-# First walkthrough: what to try in each room
+# First walkthrough
 
-Branch `rooms-draft`, not pushed. Every room below was built, checked by an independent checker, and has a test that drives its interactions with fake hands. None of it has been seen in a headset yet: this list is for that.
+Start on the front porch. Open **Left Menu → Controls** to revisit the guide. For a quick tour, try the doorbell, carry a glass from the kitchen to the yard, then climb the stairs to Maggie's room.
 
-Tick what works, and note anything that looks, feels or sounds wrong. "Tidy the house" in the settings puts each room back.
+Tick what works and note anything that looks, feels or sounds wrong. Include the room, which hand you used and what happened just before the problem. **House → Return to porch** keeps your changes. **Tidy the house** puts everything back and clears spills.
 
-**Everywhere:** doors open by their knob and latch when pushed nearly shut; the two upstairs bathroom doors lock. A pull chain needs a finger hooked over its ball and pulled down about 4 cm. A light switch works with a fingertip on the plate. Watch the frame rate in the busy rooms.
+Take a door by its knob and push it nearly shut to hear it latch. Try a bathroom lock from the inside. Hook a finger over a pull chain's ball and pull down about 4 cm. Press a light switch with a fingertip. You can turn on frame timing under **Picture & sound**.
 
-## The big questions (layout, for you to decide)
+## Layout and lighting checks
 
 1. **Kitchen hallway.** Does the 1.05 m passage feel wide enough coming through the kitchen arch? Can you turn comfortably on the 0.90 m landing to open the basement door?
-2. **Maggie's room hangs over the driveway.** Its south-east corner (about 1.2 x 1.6 m) has no garage under it. Fix: bring the garage forward to the front of the house, as Weinstein's plan draws it.
-3. **An unused strip upstairs over the front door.** The stairwell stops 1.08 m short of the front wall. Fix: stretch the stairwell to the front.
+2. **Garage setback.** Look up from the driveway. Part of Maggie's room projects past the garage. Check how the roof meets that corner.
+3. **Stairwell.** From the landing, check the space above the front door. The stairs end 1.08 m short of the front wall.
 4. **Upstairs lighting.** In Maggie's room the door switch controls the ceiling lamp. The star over the toy shelf works independently. Recheck the wall switches and ceiling lights in the other bedrooms and bathrooms.
-5. **Toilets** are built from simple shapes in all three bathrooms. A real CC0 toilet model would improve all three at once.
+5. **Bathroom fixtures.** All three bathrooms share the same bowl model. Check that the lid and seat clear the tank and the rim when you move them.
 
 ## Ground floor
 
@@ -40,12 +40,12 @@ Open questions:
 
 Open questions:
 - The colours are picked by eye, and the roof's shape is a guess.
-- The garage and Maggie's overhang are fronts only, seen from outside.
-- No trees, neighbours or cars.
+- Walk down the drive past the sedan. Check the garage window, roof and both bays from the street, then look at the trees and neighbouring house from the path.
 
 ### Front hall and stairs
 
-- [ ] **Front door.** Take it by its knob and swing it: it opens into the hall up to 100 degrees, which stops it short of the coats. It clicks gently into the frame or thumps if you slam it.
+- [ ] **Front door.** Open the door toward the stairs and check the clearance at the rail. Close it gently to hear the latch, then firmly to hear the thump.
+- [ ] **Clock and keys.** Tap the wooden case, then the metal chime bars. Pick up the key ring by the door, turn it over and set it down on the console.
 - [ ] **Doorbell chime.** Its push is outside now, on the porch. Rung from there, the plunger under the chime box over the door strikes the short tube, then the long one: ding-dong. There is no push inside. Rap each tube with a knuckle: the short one rings high, the long one low, louder the harder. A fingertip on a ringing tube stops it.
 - [ ] **Jackets.** Each hangs folded over its peg, with a coat drawn on its front: a collar, lapels, three buttons, sleeves and pockets. Take one anywhere and it comes off with the hand; let go, it drops to the floor.
 
@@ -54,8 +54,6 @@ Open questions:
 - The three jackets are soft bodies, simulated every physics frame, as all cloth is.
 - The clay shots are drawn by Blender's line finder, which sometimes draws the east wall's hidden bottom edge through the side of the stairs 
 - The closet door opens to 110 degrees about its west edge, which swings its free edge into the west wall past about 100 degrees.
-- The game's hall also has an orange sideboard with blue doors, a grandfather clock, a potted plant and a green rug on an orange floor.
-- The front door has no window.
 
 ### Dining room
 
@@ -68,8 +66,21 @@ Open questions:
 Open questions:
 - The hutch reuses the top of the game's display cabinet, which also stands whole in the kitchen.
 - The rug is not in the bullets; it is the game's own rug from under its dining table, and is kept.
-- Not built, beyond the bullets: the game's still-life painting with its picture light, and its sideboard with the vase of flowers and the tea set, would fill the long east wall.
+- Can you open the sideboard drawers past the chairs? Check the tea service, flowers and the light above the still life.
 - The chandelier's bulbs stay at full glow while the dimmer turns the room down 
+
+### Kitchen
+
+- [ ] Open the fridge. Look at the shelves through the open door, then shut it and check the seal from both sides.
+- [ ] Gather each corn-print curtain by its hem. Pick up the glass from the dish rack and check your fingertips against its rim.
+- [ ] Fill the glass under the tap, pour a little onto the counter and wipe it up. Try a gentle set-down and a hard drop on the tile.
+- [ ] Lift the wall phone to your ear. Pass it to the other hand and listen as you return it to the cradle.
+
+### TV room and back yard
+
+- [ ] Turn on the TV and change channels. Sit on the couch, look away and listen for the sound coming from the set.
+- [ ] Carry a record to the turntable, lower the needle and step out through the patio door. Listen as you close it behind you.
+- [ ] Set the grill lid on the rim. Lift it again and hang it up. Check the view back toward the house from the treehouse, first in daylight and then in rain with the menu open.
 
 ### Kitchen hallway
 
@@ -82,7 +93,6 @@ Open questions:
 
 Open questions:
 - The broom closet is a slim cupboard in the corner because there's no room behind any wall 
-- The wall phone by the arch isn't built
 
 ### Half bath
 
@@ -96,8 +106,6 @@ Open questions:
 
 Open questions:
 - The show's own downstairs bathroom, if one is ever seen clearly: its colours would replace these
-- A light switch and a ceiling light: not in the approved list, so not built.
-- The toilet is assembled from simple shapes 
 - The hallway's matching opening stays a plain doorway.
 
 ### Rumpus room
@@ -126,7 +134,7 @@ Open questions:
 - Only Marge's car: the room is 5.6 m wide, a little narrow for two cars 
 - The colours are from the game's garage, not sampled from the show.
 - The big door rolls up onto the real driveway, which is part of the front yard.
-- The game's barbecue, hose and garden-tool rack are there as set dressing and do nothing.
+- Take the hose nozzle through the open garage door. Wash the sedan, then return the nozzle and check that the hose winds in.
 - A wall light switch by the house door, as well as the chain?
 
 ## Basement (down the stairs in the kitchen hallway)
@@ -147,7 +155,7 @@ Open questions:
 - The furnace does nothing.
 - A hinge follows a hand a little behind it, more so for a big lid like the washer's 
 - Looking up the stairwell from the foot of the stairs, a strip of the kitchen hallway shows above the basement ceiling.
-- The bulb is the only light.
+- Press the cream button on the workbench lamp. Turn off the ceiling bulb to check the light on the bench. Tilt the spirit level and watch the bubble in each vial.
 
 ## Upstairs (up the stairs in the front hall)
 
@@ -178,7 +186,7 @@ Open questions:
 
 Open questions:
 - The game's bedroom also has a purple armchair, framed pictures of the children over the bed and a waste bin by the vanity.
-- No ceiling light or light switch: the bullets name none, and the bedside lamps glow without lighting the room
+- Check that the switch by the door controls the ceiling light independently of the bedside lamps.
 - The closet doors are the upstairs doors' purple, so they read as doors rather than furniture.
 
 ### Homer and Marge's bathroom
@@ -189,12 +197,12 @@ Open questions:
 - [ ] **Drain lever.** Turn it over: it pulls the plug with a clunk and a gurgle, and the tub empties over about half a minute Turn it back to put the plug in and fill the tub again
 - [ ] **Toilet lid, seat and flush.** Lift the lid by its front; only then the seat. Push the handle down: the water swirls down a whirlpool with a rush and fills again with a hiss.
 - [ ] **Mirror cabinet.** Take the mirrored door by its knob or its free edge and swing it open, up to 110°: it clicks off its magnet catch Inside, on two shelves: Marge's hairspray, Homer's shaving cream, a pill bottle and a tube of toothpaste, each to pick up, carry and throw. Pull the trigger holding a can: the hairspray mists from the hole in its nozzle; the shaving cream gives a rope of foam that piles up in an open palm or the tub, rubs off with the other palm, and rinses away under the tap.
-- [ ] **Rubber duck.** Take it and it squeaks Throw it and it squeaks again where it lands, and bounces.
+- [ ] **Rubber duck.** Pick it up quietly, then squeeze it with the trigger. A hard bounce should squeak. Rolling should stay quiet.
 - [ ] **Tidy the house.** The door shuts and unlocks, the curtain hangs across the tub again, the taps turn off, the drain shuts and the tub is empty, the lid and seat close and the bowl is still, the cabinet shuts, the hairspray, shaving cream, pills, toothpaste and duck go back where they were, and any foam is gone
 
 Open questions:
 - A washbasin. The approved list has no sink, so none is built; the draft sheet had "a double basin along the north wall", and the mirror cabinet would usually hang over one.
-- A light and its switch, a towel rail, a bath mat, toilet paper: not in the approved list, so not built.
+- The towel rail, bath mat and toilet paper are still missing.
 - The show's own colours for this bathroom, if a clean frame is ever found: they would replace the half bath's
 - The tub fills many times as fast as a real one, so it fills while you watch.
 - A vessel keeps no more than it holds: a full cup or basin with water still pouring in spills a trickle over its brim, and stops a moment after the pouring does 
@@ -212,7 +220,7 @@ Open questions:
 - [ ] **Closet.** Its door swings, as before
 
 Open questions:
-- Curtains, a ceiling light and a wall switch are not built yet
+- The window still needs curtains.
 - The skateboard's wheels don't turn as it rolls.
 - The game's dresser is not built: there is no wall left for it without crowding the door
 - The colours of the desk and toy box are from memory of the show.
@@ -234,7 +242,6 @@ Open questions:
 - The room's colours are the house's pink and teal.
 - The curtains are the game's tied-back drapes, fixed.
 - The saxophone is drawn from shapes.
-- A light switch and a ceiling light: not in the approved list, so not built.
 - The game's vanity drawers are drawn on, not real drawers.
 - The dresser from the blockout became the chest of drawers under the window; the blockout's "vanity under the window" became the desk on the west wall, since its mirror would stand across the window
 
@@ -245,7 +252,7 @@ Open questions:
 - [ ] **Mallet.** Pick it up by its handle; it is light, and stops at the floor and the toy
 - [ ] **Blocks.** Light wooden cubes. Set one on top of another and it stays; build the tower up.
 - [ ] **Changing table.** Pull the three drawers on top and both on each lower row. Try both knobs on a wide drawer. Move a teether into an empty drawer, shut it, then open it again. Take the bottle and each closed pin.
-- [ ] **Pacifier.** Pick it up and bring it to your mouth. Listen for two sounds and feel the matching taps. Pull it away halfway through a pair. It should stop immediately. Drop it to hear the separate rubber squeak.
+- [ ] **Pacifier.** Pick it up quietly. Bring it to your mouth and listen for two sounds with matching taps. Pull it away halfway through a pair, then try letting go halfway through. Both should stop the pair immediately. Listen for just the soft impact when it lands.
 - [ ] **Toy shelf.** Squeeze the duck, roll the ball into the pins and stack the play shapes. With the ceiling lamp off, press the big star twice. The four stars should light, then go dark.
 - [ ] **Door.** Opens by its knobs, latches shut
 - [ ] **Tidy the house.** The mobile stops where it was built and its tune starts again from the top, the blocks build their tower again, the pacifier goes back on the changing table and the mallet beside the xylophone, and the door shuts
@@ -267,7 +274,6 @@ Open questions:
 
 Open questions:
 - A toilet-paper roll and a towel rail: not in the approved bullets, so not built.
-- A light switch and a ceiling light: not in the bullets either.
 - The tub's plug: it is always in.
 - The shower head is only drawn: it doesn't run.
 - The colours are picked to the show's look, not sampled from frames; the show's own frames should replace them

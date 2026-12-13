@@ -43,6 +43,8 @@ The toilet stands against the north wall under the window, west of the middle (0
 
 ## Interactive
 
+- The wall switch by the door controls the ceiling light.
+
 - **Door** (shared doors part). Take a knob and swing it; it latches shut with a click. Turn the thumb-turn a quarter on the inside and the shut door won't open.
 - **Toilet lid and seat** (hinges, behaviour `toilet`). Lift the lid by its front edge and it stays up, leaning on the tank (97 degrees: it goes no further, so it never passes into the tank). The seat lies under the lid, so a hand gets at it only once the lid is well up (60 degrees); lift it too. With the lid only part way up, the seat stops just under it, not through it. The lid comes down only onto a lowered seat. Each clacks when it shuts.
 - **Flush** (behaviour `toilet`). Push the handle down with a finger (a button with 3 cm of travel). A rush of water: a curved cel-shaded spiral whirlpool funnel and aerated rim-jet foam wash open in the bowl and deepen, the water swirling round faster and faster as it goes down the siphon; then the bowl fills again with a hiss and expanding refill rings, slowing to a stop. Pressing again mid-flush does nothing. About six seconds in all.
@@ -77,7 +79,6 @@ None.
 ## Open questions
 
 - The show's own downstairs bathroom, if one is ever seen clearly: its colours would replace these.
-- A light switch and a ceiling light: not in the approved list, so not built. The room is lit with the house.
 - The hallway's matching opening stays a plain doorway. If the hallway's spec ever declares a door there too, one of the two must go (validate says so).
 
 ## Sounds

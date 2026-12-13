@@ -32,12 +32,12 @@ Rooms follow Josh Weinstein's staff floor plan ([decision D6](docs/decisions.md)
 | Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
 |---|:-:|:-:|:-:|:-:|:-:|---|
 | [TV room](rooms/tv-room/sheet.md) | ✅ | ✅ | ✅ | ✅ | 🔶 | Other records and books on the shelf |
-| [Kitchen](rooms/kitchen/sheet.md) | ✅ | ✅ | ✅ | ✅ | 🔶 | Headset walkthrough. Open: wall phone, corn-cob pattern on curtains |
+| [Kitchen](rooms/kitchen/sheet.md) | ✅ | ✅ | ✅ | ✅ | 🔶 | Try the wall phone and gather the corn-print curtains over the sink. |
 | [Living room](rooms/living-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: piano height, a sofa |
-| [Dining room](rooms/dining-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: the bare east wall, rug |
+| [Dining room](rooms/dining-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Check the sideboard drawers and carry a cup from the plate rack to the table. |
 | [Front hall and stairs](rooms/front-hall/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: coats read as flat sheets |
 | [Kitchen hallway](rooms/kitchen-hallway/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough of the wider passage and landing |
-| [Half bath](rooms/half-bath/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: a real toilet model |
+| [Half bath](rooms/half-bath/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Check the light switch, toilet seat, lid and flush handle. |
 | [Rumpus room](rooms/rumpus-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: carpet X's, one arch |
 | [Garage](rooms/garage/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: bring it forward under Maggie's room |
 | [Basement](rooms/basement/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: sampled concrete colours |
@@ -50,11 +50,11 @@ The stairs in the front hall lead up to them.
 |---|:-:|:-:|:-:|:-:|:-:|---|
 | [Upstairs hall](rooms/upstairs-hall/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: redrawn pictures |
 | [Stairwell and landing](rooms/stairwell/sheet.md) | ✅ |  | 🔶 |  |  | Banisters are in. A sheet; the unused strip over the front door |
-| [Homer and Marge's bedroom](rooms/parents-bedroom/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: armchair, ceiling light |
+| [Homer and Marge's bedroom](rooms/parents-bedroom/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Check the bedside lamps and ceiling light. Find room for the armchair. |
 | [Homer and Marge's bathroom](rooms/parents-bathroom/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: a washbasin |
-| [Bart's room](rooms/barts-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: curtains, ceiling light |
+| [Bart's room](rooms/barts-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Check the desk and ceiling lights. Curtains are still missing. |
 | [Lisa's room](rooms/lisas-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: her own colours, cloth curtains |
-| [Maggie's room](rooms/maggies-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Seven drawers, toy shelf, star light and pacifier clips. Check hand feel and nursery colours. |
+| [Maggie's room](rooms/maggies-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Try the seven drawers and the star light. Listen for the pacifier pair only at your mouth. |
 | [Bathroom](rooms/bathroom/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough |
 
 </details>
@@ -64,7 +64,7 @@ The stairs in the front hall lead up to them.
 
 | Place | Shell | Designed | Furnished | Working | Headset-checked | Next |
 |---|:-:|:-:|:-:|:-:|:-:|---|
-| [Front yard and driveway](rooms/front-porch/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough |
+| [Front yard and driveway](rooms/front-porch/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Check the bay windows from the street, the driveway slope and the view through the peephole from inside. |
 | [Back yard](rooms/back-yard/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Includes Bart's treehouse and Homer's barbecue |
 
 </details>
@@ -154,7 +154,7 @@ Work that isn't a room:
 - [x] [Autumn leaves](docs/architecture.md#autumn-leaves) that fall from the trees, gather in piles and rustle underfoot
 - [x] Gather [autumn leaves](docs/architecture.md#autumn-leaves) with a rake or leaf blower. Collect them in the metal can or burn a pile down to ash.
 - [ ] Rework the yard trees and shrubs. Give each planting a distinct silhouette, visible forked branches, gaps between sprays of leaves and smaller outer twigs. Check the close view from the hammock, front walk and treehouse as well as the view from the street.
-- [x] Snow builds up on the sloped driveway. Clear a path with the shovel or Mr. Plow snow blower and watch a blizzard fill it back in.
+- [x] Snow builds up across the lawns, paths and driveway. Clear a path with the shovel or Mr. Plow snow blower and watch a blizzard fill it back in.
 - [x] Doors between rooms that open and close, with knobs and locks (`"door"` on an opening, [room-spec.md](docs/room-spec.md)). Every upstairs bedroom and bathroom has one
 - [x] Stairs between floors, built from a room spec ([room-spec.md](docs/room-spec.md#stairs)). The stick walks you up them ([decision R7](docs/decisions.md)). The front hall has the first flight
 - [x] Openings wider than an arch (`"type": "square"`), and holes in floors and ceilings for stairwells

@@ -1,29 +1,12 @@
-# Sounds that still need a real recording
+# Sound recordings wanted
 
-The [sound audit](sound-audit.md) has the complete current inventory and the headset review's sourcing list.
-
-Most of the house's sounds are now real recordings from Kenney's free packs ([godot/sounds/CREDITS.md](../godot/sounds/CREDITS.md)). These are still made from scratch, because Kenney has nothing like them. Each needs a recording that is **CC0** (best) or **CC BY** (then the maker is credited in [CREDITS.md](../CREDITS.md)). Nothing from the show or the game.
-
-[freesound.org](https://freesound.org) has most of these. Sign in, search for the words given, and in the filters on the left tick **Creative Commons 0** under "License". Prefer a clean, close, dry recording (no music, no talking, no echoey room) that is longer than needed: we cut it.
-
-When one is found, it goes in as `godot/sounds/<name>.ogg` (or, for the two that loop as a `.wav`, as a `.wav`), mono, trimmed to the length given, with its maker, link and licence in `godot/sounds/CREDITS.md` and its row moved in `godot/sounds/README.md`. Mark it `replaced(...)` in the script that made it, so the script can't write over it.
-
-| Sound | What it should sound like | Length | Search for |
-|---|---|---|---|
-| `toilet_flush` | A toilet flushing: the handle's click, the rush of water, then the swirl dying away | 2.5 to 3 s | `toilet flush` |
-| `toilet_refill` | The tank refilling after a flush: a steady hiss of water rising in pitch, ending with the valve shutting | 3 to 4 s | `toilet tank refill` or `cistern filling` |
-| `drain_gurgle` | Bath water going down the plughole: gurgling and glugging | about 2.5 s | `bath drain gurgle` |
-| `duck_plop` | A small toy dropped into a bath: a light plop and splash | 0.2 to 0.4 s | `small object water plop` |
-| `washer_run` | A top-loading washer agitating: a motor hum with the water sloshing back and forth. It plays for about 6 s and stops when the lid opens | about 6 s | `washing machine agitate top loader` |
-| `dryer_run` | A tumble dryer running: a motor hum with clothes thudding softly round the drum | about 6 s | `clothes dryer tumbling` |
-| `pacifier_squeak` | A small rubber toy squeezed: a short squeak | 0.2 to 0.3 s | `squeaky toy squeeze` |
-| `paper_tear` | A sheet of toilet paper torn off along its perforation: a short, soft rip | about 0.3 s | `toilet paper tear` |
+The [sound audit](sound-audit.md) lists every shipped sound. The toilet, bath drain, duck splash, washer, dryer and paper tear now use credited recordings. The pacifier uses a recorded toy only for its two mouth sounds when local clips are unavailable.
 
 ## Could be better
 
-These have a sound, but not the right one yet. The same rules apply to a replacement; a sound cut from Kenney's packs now is
-made by `tools/kenney_sounds.py`, so to swap one, save the recording as `godot/sounds/<name>.ogg`, take its recipe out of
-that script, delete its `.wav`, and move its row in `godot/sounds/CREDITS.md` to "Other recordings".
+These effects use stand-ins or a mix of other recordings. A clean recording of the object itself would help. Choose **CC0** or **CC BY** and record close to the object, away from music, speech and echoes. Keep the start of the action and the full decay.
+
+Follow the [recording guide](../CONTRIBUTING.md#contributing-a-recording) and [replacement instructions](../godot/sounds/README.md#replacing-one-with-a-recording). Check for a direct WAV reference before changing formats. Update the [credits](../godot/sounds/CREDITS.md), sound index and listening audit together.
 
 | Sound | What it is now | What it should sound like | Search for |
 |---|---|---|---|
@@ -34,4 +17,4 @@ that script, delete its `.wav`, and move its row in `godot/sounds/CREDITS.md` to
 | `chandelier_jingle`, `chandelier_jingle_take2`, and the glass in `mirror_cabinet_shut` and `hutch_glass_shut` | Layered wood and glass contacts. The timing and level approximate each fixture | Crystal drops knocking together; bottles chinking in a cabinet; a glass door pane rattling as it shuts | `crystal chandelier tinkle`, `glass bottles clink` |
 | `spin_click`, `dimmer_click`, `mantel_clock_tick`, `laundry_drum` | Real recordings, but all cut from one door latch's clacks (RPG Audio `metalClick` and `metalLatch`) | A ratchet's tick, a dimmer's soft detent, a mantel clock's tick and tock, a washer drum's tick | `ratchet click`, `clock tick tock`, `dimmer switch` |
 
-The playable piano uses a real Kawai upright with soft and hard layers. The [recording credits](../godot/sounds/CREDITS.md) also document the new garage opener, drill, dishwasher, refrigerator and boiling sounds. The phone's tones, the TV's static, the alarm clock's beep and the laundry buzzer are synthesized on purpose.
+The playable piano uses [Salamander Grand Piano recordings](../godot/sounds/CREDITS.md#salamander-grand-piano-scoremux). The phone's tones, the TV's static, the alarm clock's beep and the laundry buzzer are synthesized on purpose.

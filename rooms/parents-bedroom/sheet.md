@@ -2,7 +2,7 @@
 
 **Status:** built (the furniture, the bedside lamps, the alarm clock, the bedside phone, the dresser's and the vanity's drawers, the closet's sliding doors and the curtains all work)
 
-Approved as bullets by Max on 2026-12-06: a bed, bedside tables with lamps that switch on, an alarm clock with a button, a dresser with drawers that slide out, closet doors, Marge's vanity, cloth curtains.
+Try the alarm clock button, slide open the dresser drawers and draw the cloth curtains at both windows.
 
 ## References
 
@@ -52,6 +52,8 @@ The game's bedroom is about one and a half times real size, and its furniture is
 
 ## Interactive
 
+- The wall switch by the door controls the ceiling light. Each bedside lamp has its own switch.
+
 - **Bedside lamps** (behaviour `lamp`): a little brass ball hangs on a chain under each shade, on the side toward the pillows, about 0.78 m up. Hook a finger over it and pull down: it clicks, and the shade and bulb glow. Pull again and it goes out. Something thrown at the chain works it too.
 - **Alarm clock** (behaviour `alarm_clock`, `godot/behaviours/alarm_clock.gd`): red figures on its dark face show the real time, as "7:05", facing the pillows. Push the cream bar on top: it clicks and the alarm goes off, beep-beep-beep-beep, the figures flashing. Push it again while it rings and it snoozes: it goes quiet, the face says "ZZZ" for a moment, and a minute later it rings again. Left alone it gives up after 20 seconds. Something thrown at the bar pushes it. "Tidy the room" quiets it and forgets the snooze.
 - **Bedside phone** (behaviour `phone`, the same as the TV room's and the kitchen's): a pink desk phone on Marge's table, its keys facing the pillows. Lift the handset: it picks up, and it plays the dial tone, as there are no clips for this room. Its curly cord stretches after it. Press a key: its tone, then the dial tone again. Put the handset back on its cradle and it hangs up. Let it go anywhere on or in the phone and it drops back into its cradle and hangs up too. The lamp stands at the table's south edge and the phone in the corner by the bed and the wall, so the handset comes straight up to your ear, whether you sit on the bed's edge beside the table or stand beside it, and the lamp's shade and chain stay well clear. Taken by the end nearer you as you sit, its far end swings toward the lamp on the way up, and still passes 3 cm clear of the shade. Show clips can be added in `rooms/parents-bedroom/clips.json`, under `phone` ([room-spec.md](../../docs/room-spec.md), "Show clips"); they play from `clips/parents-bedroom/phone`. "Tidy the room" hangs it up.
@@ -63,7 +65,7 @@ The game's bedroom is about one and a half times real size, and its furniture is
 
 ## Easter eggs
 
-- **Homer's revolver** (`behaviours/revolver.gd`, asked for by Max on 2026-12-07): in the west dresser's second drawer, under his socks. Grabbing it seats the pistol grip upright in your palm; tapping the holding hand's top thumb button spins and reloads the 6-shot cylinder with metallic ratchet clicks, and pulling the trigger fires a pop shot (`revolver_shot` + 3D cel muzzle star + 25 m physics ray). Shooting the TV downstairs switches it ON or steps to the next channel, just like Homer!
+- **Homer's revolver** (`behaviours/revolver.gd`): in the west dresser's second drawer, under his socks. Grabbing it seats the pistol grip upright in your palm; tapping the holding hand's top thumb button spins and reloads the 6-shot cylinder with metallic ratchet clicks, and pulling the trigger fires a pop shot (`revolver_shot` + 3D cel muzzle star + 25 m physics ray). Shooting the TV downstairs switches it ON or steps to the next channel, just like Homer!
 - **Marge's 3D vanity mirror, ruby lipstick, tissue box & perfume atomizer** (`behaviours/mirror.gd`, `lipstick.gd`, `tissue_box.gd`, `spray_bottle.gd`): the round vanity mirror renders a zero-lag 3D planar stereo reflection of your yellow VR hands, head silhouette and held props; Marge's `lipstick` has a cap the other hand pulls off (it goes back on when let go near its place). Cap off, pull the trigger while holding it: the case twists (`knob_click`) and the red stick winds up out of the gold sleeve; again, it winds down, and putting the cap back on winds it down too. Its tip drawn across the mirror's glass draws red strokes on the mirror; drawn along the vanity top, a wall or anything else that stays put, it leaves a red line there (`lib/smears.gd`). Pinching the `tissue box` top slot pulls out a fluttering `Loose tissue` that wipes lipstick or puddles clean; a palm rubbed over a mark wipes it too. Pull the trigger (or press the thumb button) while holding Marge's glass `perfume` and it sprays a fine mist out of the end of its thin nozzle tube, away from its squeeze bulb, for as long as you hold it (`spray_mist`); in a tracked hand it stands with that tube pointing forward.
 
 ## Checks
@@ -75,7 +77,6 @@ The game's bedroom is about one and a half times real size, and its furniture is
 ## Open questions
 
 - The game's bedroom also has a purple armchair, framed pictures of the children over the bed and a waste bin by the vanity. The bullets don't name them, so they aren't built. The south-west corner, by the dresser and the side window, has room for the armchair.
-- No ceiling light or light switch: the bullets name none, and the bedside lamps glow without lighting the room (as every lamp does).
 - The closet doors are the upstairs doors' purple, so they read as doors rather than furniture. The show's closet, if it is ever seen clearly, may say otherwise.
 
 ## Sounds

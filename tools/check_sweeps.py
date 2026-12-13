@@ -60,7 +60,7 @@ MOTION_SET = set(MOTION)
 # Names that say a thing joins two others, so both its ends must touch something.
 JOINS = re.compile(r'\b(cord|cable|wire|hose|pipe|rail|rod|bar|track|hanger|bracket|strap|flex|lead)\b')
 
-# What Max found by eye on 2026-12-08, so a finding can say which card it is: (room, part of the part's name or =all of it, sweep, card).
+# Match each finding to its card from the 2026-12-08 visual review using (room, part of the part's name or =all of it, sweep, card).
 CARDS = [
     ('front-hall', 'coat rack', 'surface', 4), ('tv-room', 'record lid', 'surface', 22), ('tv-room', '=tv', 'attached', 16),
     ('kitchen', 'microwave', 'surface', 47), ('kitchen', ' door ', 'travel', 37),

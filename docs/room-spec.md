@@ -291,7 +291,7 @@ Open `out/game.blend` (made by the first build) in Blender. Click a piece of the
 "textures": {"picture_bartboat": "textures/sailboat.png"}
 ```
 
-This replaces every game texture whose name contains the key with a file from the room folder, for a game texture that is wrong or unreadable (a sky panel, a tablecloth's pattern). Make the file with a script in `tools/`. Never commit the game's own texture. Don't redraw the game's pictures and posters as made-up art: the house keeps the game's own (Max, 2026-12-07). To put one of the game's own pictures where the game has none, use `game_texture` on an added box ("Added parts", above), or take the game's own picture as the prop's `source`.
+This replaces every game texture whose name contains the key with a file from the room folder, for a game texture that is wrong or unreadable (a sky panel, a tablecloth's pattern). Make the file with a script in `tools/`. Never commit the game's own texture. Don't redraw the game's pictures and posters as made-up art: the house keeps the game's own. To put one of the game's own pictures where the game has none, use `game_texture` on an added box ("Added parts", above), or take the game's own picture as the prop's `source`.
 
 ## Show clips
 

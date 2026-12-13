@@ -1,8 +1,8 @@
 # Room sheet: Rumpus room
 
-**Status:** approved by Max and built, 2026-12-10 ("Yes, build it"). What the build does differently from this sheet is listed under "As built", below.
+Built on 2026-12-10. The “As built” section covers changes to the original plan.
 
-The TV den with the punching bag in a corner (decision D7, Max 2026-12-10: "the most used one, TV den, but that bag version is too fun"). The first pass was the bag-only version, from the approved bullets (2026-12-06).
+The TV den keeps the punching bag in one corner, following [decision D7](../../docs/decisions.md).
 
 ## References
 
@@ -103,7 +103,7 @@ Built 2026-12-10. These differ from the sheet above:
 
 ## Open questions
 
-- **The east window's curtains.** The east window stays (Max, 2026-12-10: "the window has to be there"). It is bare now. Give it the same clover curtains as the north window?
+- **The east window's curtains.** The east window stays in place. It is bare now. Give it the same clover curtains as the north window?
 - **Darts.** The dartboard is fixed for now. Three darts that can be thrown and stick would need a new behaviour. Want them?
 - **Later-season extras.** Seasons 15 on add wall shelves of books, a rocking horse and an easel. Left out to keep the room walkable; say if any should come in.
 

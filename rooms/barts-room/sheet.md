@@ -50,9 +50,11 @@ The middle of the room, between the hall door and the window, stays open to walk
 | Bat | 0.62 m | grabbable | game |
 | Skateboard, red with a yellow stripe, white wheels | 0.8 x 0.2 m | grabbable | spec parts |
 
-The game's toy car (a flat cut-out) and football (half a ball) were left out. Its dresser, curtains and ceiling lamp are not built.
+The game's toy car (a flat cut-out) and football (half a ball) were left out. The dresser and curtains are still missing.
 
 ## Interactive
+
+- Use the switch by the door to turn the ceiling lamp on and off. The desk lamp has its own switch.
 
 - **Desk drawers.** Each of the seven drawers slides out three quarters of its depth and pulls itself shut when pushed nearly closed (built-in cupboard drawers). The comic book in the north pedestal's top drawer rides out with it and can be taken out and read.
 - **Toy box** (`behaviours/toy_chest.gd`). Lift the lid by its front edge: it creaks. Push it back past upright (86°) and it tips back to rest against its stop at 100°, leaning a little over the bed's foot, clear of the footboard (seen in a dev shot, 2026-12-07). Let go lower, or knock it, and it falls shut, faster and faster, with a hollow thud and a rattle of toys, louder the further it fell. It works only while the lid falls.
@@ -78,8 +80,8 @@ None yet.
 
 ## Open questions
 
-- Curtains, a ceiling light and a wall switch are not built yet.
-- The wide poster frame is still blank (`textures/poster_blank.png`): the game's house has no other picture of Bart's to put in it (its Bart's room has only the Krusty poster, the rocket and a small framed Krusty photo). The game's "Grand Theft Scratchy" poster (`mob_gtsposter01`) would suit it, but it is in the game's Springfield streets, not its house, so the build can't read it yet. Openly licensed candidates, not downloaded, for Max to choose from (each would need a licence entry): a skate halfpipe photo, CC0 (commons.wikimedia.org/wiki/File:Skate_Halfpipe_ISPO_2014_Munich_(02).jpg, 4032 x 2342, 5.6 MB); Apollo 17's night launch, NASA, public domain (commons.wikimedia.org/wiki/File:Apollo_17_The_Last_Moon_Shot_Edit1.jpg, 1024 x 816, 0.35 MB); Atlantis lifting off on STS-132, NASA, public domain (commons.wikimedia.org/wiki/File:Space_Shuttle_Atlantis_launches_from_KSC_on_STS-132_side_view.jpg, 3424 x 2739, 3.8 MB).
+- The window still needs curtains.
+- The wide poster frame is still blank (`textures/poster_blank.png`): the game's house has no other picture of Bart's to put in it (its Bart's room has only the Krusty poster, the rocket and a small framed Krusty photo). The game's "Grand Theft Scratchy" poster (`mob_gtsposter01`) would suit it, but it is in the game's Springfield streets, not its house, so the build can't read it yet. Possible references for the blank frame include a skate halfpipe photo, CC0 (commons.wikimedia.org/wiki/File:Skate_Halfpipe_ISPO_2014_Munich_(02).jpg, 4032 x 2342, 5.6 MB); Apollo 17's night launch, NASA, public domain (commons.wikimedia.org/wiki/File:Apollo_17_The_Last_Moon_Shot_Edit1.jpg, 1024 x 816, 0.35 MB); Atlantis lifting off on STS-132, NASA, public domain (commons.wikimedia.org/wiki/File:Space_Shuttle_Atlantis_launches_from_KSC_on_STS-132_side_view.jpg, 3424 x 2739, 3.8 MB).
 - The skateboard's wheels don't turn as it rolls. Spinning them is cheap but adds per-frame work while rolling.
 - The game's dresser is not built: there is no wall left for it without crowding the door.
 - The colours of the desk and toy box are from memory of the show. Sample them from a still.

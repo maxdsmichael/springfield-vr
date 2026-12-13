@@ -4,7 +4,7 @@
 
 ## References
 
-- Max's approved bullets (2026-12-06): a railing in place of the half wall (not this room's), a linen closet that opens, family photos, a light switch. The show: pink hall, framed pictures, a red side table on a green rug.
+- The show gives the hall pink walls, framed pictures and a red side table on a green rug. The linen closet opens. The stairwell owns the railing.
 - The game's own upstairs hall, which supplies the side table (it held a plant there). The game draws its hall rugs into the floor, so the rug is drawn here.
 - Josh Weinstein's staff floor plan (upstairs): the hall runs west to east through the middle of the floor, with the stairs coming up at its west end.
 
@@ -78,7 +78,7 @@ None.
 ## Open questions
 
 - The family photos on the table are the game's Marge photo and two of its Lisa photos (its other photos are too wide for the table). Swap one for a redrawn Bart or Homer?
-- The pictures were drawn from coloured blocks until 2026-12-07, when Max asked for no made-up art. Since 2026-12-08 the frames show the game's own pictures, taken from your game when the room is built (`game_texture` on the panel, docs/room-spec.md). Open: the sailboat is the same painting as the TV room's. The game's own upstairs hall has one picture of its own, a portrait of a man in a top hat (`sim_potrait01`), which could take the sailboat's place.
+- The frames show the game's own pictures, taken from your game when the room is built (`game_texture` on the panel, docs/room-spec.md). Open: the sailboat is the same painting as the TV room's. The game's own upstairs hall has one picture of its own, a portrait of a man in a top hat (`sim_potrait01`), which could take the sailboat's place.
 - The linen closet stands out from the north wall, as a built-in cupboard. A real one would be set into the wall, which would take 0.42 m out of Lisa's or Bart's room. Keep it standing out?
 - On the show the kids' doors may differ from the hall's purple. Sample them from a still. (From the size pass.)
 
