@@ -30,6 +30,7 @@ func run(t: Node) -> void:
 		await _door(t, d[0], d[1], d[2])
 	await _linen_closet(t)
 	await _towels(t)
+	await _table_drawer(t)
 	await _photos(t)
 	await _pictures(t)
 	await _switch(t)
@@ -162,6 +163,43 @@ func _towels(t: Node) -> void:
 	var rest := teal.body.global_position.y - FLOOR
 	t.check("dropped, it lands on the hall floor (%.2f m up)" % rest, rest < 0.1 and rest > -0.02)
 	await t._go(t.right, t.right.global_position + Vector3(0, 0.4, 0))
+
+
+# Open by the knob with one hand and close with the other. The photos rest on the fixed top.
+func _table_drawer(t: Node) -> void:
+	var drawer: Slide = t._holdable("side table drawer 1", ROOM)
+	t.check("the red table has a drawer that opens into the hall", drawer != null and drawer._axis.dot(Vector3.LEFT) > 0.99)
+	if drawer == null:
+		return
+	var frames := {}
+	for name in ["marge", "piano", "lisa"]:
+		var photo: Carried = t._holdable("Loose photo " + name, ROOM)
+		if photo:
+			frames[photo] = photo.body.global_transform
+	var box: AABB = drawer.part.global_transform * drawer.part.get_aabb()
+	var knob := Vector3(box.position.x + 0.02, box.get_center().y, box.get_center().z)
+	await t._go(t.right, knob + Vector3.LEFT * 0.3)
+	await t._go(t.right, knob)
+	await t._grip(t.right, true)
+	t.check("the knob takes the right hand", drawer.holder == t.right)
+	await t._pull(t.right, drawer, knob, drawer.high + 0.03)
+	await t._grip(t.right, false)
+	await t._go(t.right, knob + Vector3(-0.5, 0.05, 0.35))
+	await t._frames(20)
+	t.check("the drawer stays at its stop with an open tray", drawer.offset() > 0.21
+			and absf(drawer.offset() - drawer.high) < 0.005 and drawer.body.get_child_count() >= 6)
+	var open := knob + Vector3.LEFT * drawer.offset()
+	await t._go(t.left, open + Vector3.LEFT * 0.25)
+	await t._go(t.left, open)
+	await t._grip(t.left, true)
+	t.check("the left hand can take the open drawer", drawer.holder == t.left)
+	await t._pull(t.left, drawer, open, -drawer.offset() + 0.012)
+	await t._grip(t.left, false)
+	await t._go(t.left, knob + Vector3.LEFT * 0.35)
+	await t._frames(40)
+	t.check("the drawer pulls itself shut", drawer.body.freeze and drawer.offset() < 0.003)
+	for photo: Carried in frames:
+		t.check("the photo stays on the tabletop", photo.seat == null and photo.body.global_transform.is_equal_approx(frames[photo]))
 
 
 # The photos on the side table: one is carried off, and then thrown by the hand at another, which tilts
@@ -340,7 +378,12 @@ func _switch(t: Node) -> void:
 # "Tidy the room" puts back what the tests above moved: the towels and photos, the pictures (level,
 # and still free), the closet's doors (shut) and the lights.
 func _tidy(t: Node) -> void:
+	var drawer: Slide = t._holdable("side table drawer 1", ROOM)
+	if drawer:
+		drawer.set_offset(drawer.high)
 	t.app.house.tidy()
+	if drawer:
+		t.check("tidying shuts the side table drawer", drawer.offset() < 0.003 and drawer.body.freeze)
 	await t._frames(72)
 	for name in TOWELS + ["Loose photo marge", "Loose photo lisa"]:
 		var thing: Carried = t._holdable(name, ROOM)
