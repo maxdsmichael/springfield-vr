@@ -12,10 +12,15 @@ void vertex() {
 	// A periodic field in world space. Only its edges wrap as the head
 	// moves. Both eyes see the very same streaks, even on a snap turn.
 	vec4 seed = INSTANCE_CUSTOM;
-	vec3 span = vec3(16.0, 9.0, 16.0);
+	// A sparser field reaches past the front window even when seen
+	// through the TV-room arch. Both fields fade before they wrap.
+	bool far_field = (INSTANCE_ID % 4) == 0;
+	float radius = far_field ? 15.0 : 8.0;
+	float below = far_field ? 5.0 : 3.0;
+	vec3 span = vec3(radius * 2.0, 9.0, radius * 2.0);
 	vec3 focus = MODEL_MATRIX[3].xyz;
 	float speed = 0.84 + seed.w * 0.32;
-	vec3 offset = mod(seed.xyz * span + travel * speed - focus, span) - vec3(8.0, 2.0, 8.0);
+	vec3 offset = mod(seed.xyz * span + travel * speed - focus, span) - vec3(radius, below, radius);
 	if (snow) {
 		float phase = seed.z * 30.0 + TIME * (1.2 + seed.w);
 		offset.xz += vec2(sin(phase), cos(phase * 0.63)) * 0.18;
@@ -24,7 +29,10 @@ void vertex() {
 	float dist = length(offset);
 	float half_len = snow ? 0.018 : (0.050 + seed.w * 0.044) * (1.0 + gust * 0.28);
 	float half_width = 0.0031 + dist * 0.00080;
-	strength = (0.48 + seed.w * 0.26) * smoothstep(0.20, 0.68, dist) * (1.0 - smoothstep(5.8, 7.95, dist));
+	float vertical = offset.y + below;
+	float fade = smoothstep(0.0, 0.7, vertical) * (1.0 - smoothstep(8.3, 9.0, vertical));
+	fade *= 1.0 - smoothstep(radius * 0.73, radius - 0.2, dist);
+	strength = (0.48 + seed.w * 0.26) * smoothstep(0.20, 0.68, dist) * fade;
 	if (p.y < -0.34 || under_roof(p - upstream * half_len) || under_canopy(p - upstream * half_len)) {
 		strength = 0.0;
 	}

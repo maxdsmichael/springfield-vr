@@ -15,9 +15,11 @@ varying vec2 metres;
 varying vec2 half_size;
 varying float pressure;
 varying float across;
+varying float detail;
 
 void vertex() {
 	vec3 n = MODEL_MATRIX[2].xyz;
+	detail = 1.0 - smoothstep(8.0, 14.0, distance(CAMERA_POSITION_WORLD, MODEL_MATRIX[3].xyz));
 	across = dot(wind, MODEL_MATRIX[0].xz);
 	float against = max(0.0, -dot(wind, n.xz));
 	pressure = min(1.0, 0.13 + 0.24 * gust + 0.29 * against);
@@ -37,7 +39,7 @@ void fragment() {
 		float fog = 1.0 - smoothstep(0.0, front * 1.9, edge);
 		float ice = 1.0 - smoothstep(front * .45, front, edge);
 		float ridge = 1.0 - smoothstep(.012, .08, abs(grain - .5));
-		float alpha = fog * .22 + ice * (.27 + .21 * ridge);
+		float alpha = detail * (fog * .22 + ice * (.27 + .21 * ridge));
 		ALBEDO = vec3(.76, .90, 1.0) * light * alpha;
 		ALPHA = alpha;
 	} else {
@@ -57,6 +59,7 @@ void fragment() {
 		float cover = max(bead * 0.72, trail * 0.33) * smoothstep(0.0, 0.04, phase) * (1.0 - smoothstep(0.8, 1.0, phase)) * smoothstep(h - 0.12, h + 0.10, pressure);
 		// The dark side hides 45% of what is behind and tints it cool; the shining side hides 25% and adds pale light.
 		vec3 own = mix(vec3(0.15, 0.28, 0.40) * 0.45, vec3(0.93, 0.98, 1.0) * 0.8, shine) * light;
+		cover *= detail;
 		ALBEDO = own * cover;
 		ALPHA = cover * mix(0.45, 0.25, shine);
 	}

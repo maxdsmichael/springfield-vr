@@ -488,6 +488,7 @@ Check these in the headset after changing anything about grabbing. They describe
 - Turn on the hose tap and sweep the jet along the paint and glass. Follow the muddy edges. Each clean section sparkles and plays a note. The lamps blink twice when the car is clean. Open the shutter to reach the back of the wagon and the sedan outside.
 - Grip a blower and use the trigger for speed. The handheld one also dries the cars. In Autumn, sweep with the head of the broom, either rake or the shovel. Lay the metal can on its side and push the rim into a pile. Turn it upright to keep the leaves or upside down to spill them. Try the patio lighter on a pile and listen for the crackle.
 - In Winter, select Flurries, Snow or Blizzard. Open the shutter. Hold the Mr. Plow blower by its handles, squeeze the trigger and walk it down the drive. The motor labours as the auger bites. Lift it clear and listen for the change.
+- Cross from the drive onto the grass or shovel a path across the patio. The same track should continue across the edge. Leave it for a while to see falling snow fill it back in.
 - Press the red button by the house door: the opener hums and the big door goes up its tracks, bending round onto the ceiling, and stops flat overhead with a clunk. Press again: it comes down and stops with a thud. Pressed while it moves, it stops; the next press sends it back. Throw something at the button: it presses it. "Tidy the house" shuts the door.
 - The tools come off the pegboard and the bench's backboard in the hand; "Tidy the house" hangs them back.
 

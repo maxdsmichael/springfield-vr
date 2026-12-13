@@ -566,13 +566,21 @@ func _plan_weather() -> void:
 		_weather_steps.append({"name": "leaf fire", "secs": 6.0,
 			"path": [Vector3(2.75, .6, 13.25), Vector3(2.06, .02, 12.10)],
 			"start": _rake_pile, "action": _light_pile, "end": app.weather.leaves.tidy})
-		if app.weather.fall.drive.mesh:
+		var drive: Node = app.weather.fall.drive
+		if not drive.slabs.is_empty():
 			_weather_steps.append({"name": "blizzard drive", "secs": 5.0, "scrape": true,
-				"path": [Vector3(14.8, 1.1, 10.3), Vector3(14.8, 0, 6.4)],
+				"path": [Vector3(14.8, 1.1, 10.3), Vector3(14.8, drive.floor_at(6.4) + .08, 6.4)],
 				"start": func(): app.weather.configure("blizzard", "winter")})
 		_weather_steps.append({"name": "flurries glass", "secs": 5.0,
 			"path": [Vector3(6.46, 1.38, -3.9), Vector3(6.4, 1.44, -6.9)],
 			"start": func(): app.weather.configure("flurries", "winter")})
+		# Approach the living-room window across the former puddle cutoff.
+		_weather_steps.append({"name": "rain street", "secs": 5.0, "walk": true,
+			"path": [Vector3(2.08, 1.65, 3.6), Vector3(2.08, 1.48, 4.95)],
+			"start": func(): app.weather.configure("rain", "summer")})
+		_weather_steps.append({"name": "snow through arch", "secs": 5.0, "walk": true,
+			"path": [Vector3(2.08, 1.67, -3.1), Vector3(2.08, 1.5, -.8)],
+			"start": func(): app.weather.configure("snow", "winter")})
 
 
 func _rake_pile() -> void:

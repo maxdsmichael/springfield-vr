@@ -1,20 +1,36 @@
-// A thin layer on the two lawns. The paving, steps and sandbox stand proud.
+// Both lawns, their paths, the sloping drive and the distant ground
+// share one depth field and one continuous wind pattern in world space.
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
-#include "res://shaders/rain_cover.gdshaderinc"
+render_mode unshaded, cull_disabled, shadows_disabled;
+
+uniform sampler2D scrapes : filter_nearest, repeat_disable;
 uniform sampler2D drifts : filter_linear_mipmap, repeat_enable;
+uniform float fallen;
+uniform float ceiling;
 uniform float light = 1.0;
-uniform float snowfall = 0.68;
-varying vec3 p;
+varying float depth;
+varying vec2 ground;
 
 void vertex() {
-	p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	ground = VERTEX.xz;
+	depth = clamp(fallen - textureLod(scrapes, UV, 0.0).r, 0.0, ceiling) * UV2.x;
+	// Let a drift slump over the lip of the slope. The ground beneath
+	// still has its true height when a tool cuts through.
+	float bank = UV2.y * smoothstep(0.0, 0.038, depth);
+	float wind = textureLod(drifts, ground * vec2(0.057, 0.081), 0.0).r;
+	VERTEX.y += 0.0025 + depth * (0.88 + wind * 0.24) + bank;
 }
 
 void fragment() {
-	float thick = texture(drifts, p.xz * vec2(0.07, 0.091)).r;
-	vec3 sky = mix(vec3(0.70, 0.81, 0.93), vec3(0.93, 0.97, 1.0), smoothstep(0.42, 0.46, thick));
-	ALBEDO = sky * light;
-	float edge = .69 - .64 * snowfall;
-	ALPHA = under_roof(p) ? 0.0 : 0.98 * smoothstep(edge, edge + .08, thick);
+	float broad = texture(drifts, ground * vec2(0.057, 0.081)).r;
+	float fine = texture(drifts, ground * vec2(0.25, 0.48)).r;
+	float wind = broad * 0.78 + fine * 0.22;
+	float slope = fwidth(depth) / max(length(fwidth(ground)), 0.001);
+	// Shallow snow first settles in patches. Their edges recede together
+	// wherever the sunken tracks of a blade fill in again.
+	if (depth < mix(0.002, 0.021, smoothstep(0.35, 0.83, wind))) { discard; }
+	float thick = smoothstep(0.0, 0.066, depth);
+	float shade = smoothstep(0.26, 0.56, wind) * 0.44 + thick * 0.56;
+	vec3 powder = mix(vec3(0.67, 0.80, 0.93), vec3(0.94, 0.98, 1.0), shade);
+	ALBEDO = powder * light * (1.0 - 0.14 * smoothstep(0.045, 0.32, slope));
 }

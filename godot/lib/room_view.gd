@@ -850,9 +850,6 @@ func _look_through(room: String, view: PackedVector2Array, came: int, deep: int,
 	if not via_window and deep <= 1:
 		for i: int in _windows_of[room]:
 			var w: Dictionary = windows[i]
-			var wbox: AABB = w.box
-			if _eye.distance_to(_eye.clamp(wbox.position, wbox.end)) > window_cull_dist:
-				continue
 			var through := _through(w.points, view, to_view)
 			if through.size() >= 3:
 				_look_out(i, through, to_view)
@@ -926,9 +923,13 @@ func _look_out(i: int, view: PackedVector2Array, to_view: Transform3D) -> void:
 	var window: Dictionary = windows[i]
 	if not _first_view(window.key, view):   # looked out through it as much already
 		return
+	# A distant interior has a painted stand-in. A yard seen from inside
+	# has none, even through the arch between the TV and living rooms.
+	var box: AABB = window.box
+	var far := _eye.distance_to(_eye.clamp(box.position, box.end)) > window_cull_dist
 	for outside: Array in window.outside:
 		var room: String = outside[0]
-		if _seen.has(room):
+		if _seen.has(room) or (far and not _yards.has(room)):
 			continue
 		if _lines_up(window, outside[1]) and not _through(outside[2], view, to_view).is_empty():
 			_seen[room] = true

@@ -131,24 +131,25 @@ func _scatter() -> void:
 		var x := rng.randf_range(3.42, 4.83)
 		var depth := rng.randf_range(.12, 1.13) * (.5 if i % 2 else 1.0)
 		_at[i] = Vector3(x, .007, (depth + .09) if _snow else -depth)
-		_at[i].y = _floor(_at[i].z)
+		var floor_y := _floor(_at[i])
+		_at[i].y = floor_y
 		_turn[i] = rng.randf_range(0, TAU)
 		_speed[i] = Vector3.ZERO
 		_pile.set_instance_color(i, Color("#E0F5FF") if _snow else Color(PALETTE[i%5]))
-		_draw_piece(i)
+		_draw_piece(i, floor_y)
 
 
-func _floor(z: float) -> float:
-	if _snow and _drive and _drive.level > 0 and z > 0:
-		return _drive.floor_at(global_position.z + z) - global_position.y + .021
-	return (.022 if _snow else .007) - maxf(0, z) * .085
+func _floor(p: Vector3) -> float:
+	if _snow and _drive and _drive.level > 0:
+		return _drive.ground_at(to_global(p)) - global_position.y + .021
+	return (.022 if _snow else .007) - maxf(0, p.z) * .085
 
 
-func _draw_piece(i: int) -> void:
+func _draw_piece(i: int, floor_y: float) -> void:
 	var size := .73 + .08 * (i % 7)
 	if not _snow:
 		size *= clampf((2.3 - _at[i].z) * 2, 0.0, 1.0)
-	var roll := minf(1.3, _at[i].y - _floor(_at[i].z)) * sin(4 * _turn[i])
+	var roll := minf(1.3, _at[i].y - floor_y) * sin(4 * _turn[i])
 	var turn := Basis(Vector3.UP, _turn[i]) * Basis(Vector3.RIGHT, roll)
 	_pile.set_instance_transform(i, Transform3D(turn.scaled(Vector3.ONE * size), _at[i]))
 
@@ -296,8 +297,9 @@ func _advance(i: int, dt: float) -> void:
 	if _opening * 2.13 < p.y + .06 and absf(p.z) < .1:
 		p.z = -.1 if _at[i].z < 0 else .1
 		v.z = 0
-	if p.y <= _floor(p.z):
-		p.y = _floor(p.z)
+	var floor_y := _floor(p)
+	if p.y <= floor_y:
+		p.y = floor_y
 		v.y = 0
 		v = v.move_toward(Vector3.ZERO, dt * 6.2)
 	if _snow:
@@ -311,7 +313,7 @@ func _advance(i: int, dt: float) -> void:
 	_turn[i] += dt * (3 + i%7)
 	_speed[i] = v
 	_at[i] = p
-	_draw_piece(i)
+	_draw_piece(i, floor_y)
 
 
 func tidy() -> void:

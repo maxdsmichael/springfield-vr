@@ -50,6 +50,7 @@ func run(t: Node) -> void:
 				leaks.append(room)
 	t.check("the precipitation field excludes every corner of every indoor room %s" % [leaks], leaks.is_empty())
 	t.check("rain on its own cannot trigger thunder", weather._thunder_in < 0.0 and not mix.thunder.playing)
+	await _through_windows(t, camera)
 	await _ears(t, camera, Vector3(6.4, 1.4, -3.97))
 	var window: AudioStreamPlayer3D = mix.players.rain_glass
 	t.check("the kitchen taps come from the inside face of the sink window", window.playing and window.bus == &"Walls kitchen"
@@ -86,7 +87,7 @@ func run(t: Node) -> void:
 			and not weather.fall.visible and not weather.is_processing())
 	await t._frames(300)
 	t.check("after runoff and fades settle no weather step is running", not weather.runoff.is_physics_processing() and not mix.is_processing())
-	await _snow(t)
+	await _snow(t, camera)
 	app.settings.chosen = saved
 	app.settings.save()
 	app._apply_settings()
@@ -162,7 +163,76 @@ func _sky(t: Node, house: House) -> void:
 	house.set_moon_date(Time.get_date_dict_from_system())
 
 
-func _snow(t: Node) -> void:
+func _through_windows(t: Node, camera: Camera3D) -> void:
+	var view: RoomView = t.app.house.view
+	var fall: Node = t.app.weather.fall
+	var home := camera.transform
+	var street: MeshInstance3D
+	var patio: MeshInstance3D
+	for patch: MeshInstance3D in fall.patches:
+		if patch.position.z > 14:
+			street = patch
+		if patch.position.z < -5 and patch.mesh.get_aabb().size.x > 5:
+			patio = patch
+	t.check("the street and patio have rain surfaces", street != null and patio != null)
+	if not street or not patio:
+		return
+	# A small step back from the front window used to dry the entire road.
+	var front := Vector3(2.08, 1.58, 4.3)
+	var road := Vector3(2.1, .2, 12.9)
+	for shot in [[front + Vector3.BACK * .33, road], [front, road],
+			[front, Vector3(8, .42, 10.8)], [front, Vector3(2, 1.2, 1)], [front, road],
+			[Vector3(1.75, 1.58, -3.2), Vector3(1.84, .18, -9.5)],
+			[Vector3(2.08, 1.61, -2.7), road]]:
+		camera.look_at_from_position(shot[0], shot[1])
+		await t._frames(2)
+		view.settle()
+		fall.nearby(shot[0], Vector2.ZERO, .5)
+		if shot[0] == front and shot[1].z < front.z:
+			continue  # Face into the room, then look straight back out.
+		var rear: bool = shot[1].z < 0
+		var yard := "back-yard" if rear else "front-porch"
+		var patch := patio if rear else street
+		var surface: MeshInstance3D = fall.drive if fall.level > 0 else patch
+		t.check("the %s surface stays with %s through the window at %s" % [t.app.weather.mode, yard, shot[0]],
+				view.drawn.has("room " + yard) and surface.is_visible_in_tree() and surface.layers != 0
+				and patch.visible == (fall.level == 0))
+	camera.transform = home
+
+
+func _snow_cover(t: Node, drive: Node) -> void:
+	var lip := Vector3(14.7, drive.floor_at(3.87), 3.87)
+	t.check("a thinner layer blows under the eave onto the apron and the blade reaches it",
+			drive.depth(lip) > .006 and drive.depth(lip) < drive.depth(lip + Vector3.BACK * 1.5)
+			and drive.depth(Vector3(14.7, 0, 3.73)) == 0
+			and drive.clear_at(lip, .19) > 0 and drive.depth(lip) < .001)
+	var top := Vector3(14.7, drive.floor_at(4.96), 4.96)
+	var lower := Vector3(15.2, drive.floor_at(10.32), 10.32)
+	var grass := Vector3(17.02, -.34, lower.z)
+	for p: Vector3 in [top, lower, grass, Vector3(4.6, -.34, 9), Vector3(5.64, -.33, 9),
+			Vector3(3, -.33, 12), Vector3(2, -.334, 16), Vector3(-1.5, -.33, 3),
+			Vector3(6.5, -.328, -7.7), Vector3(7, -.34, -10)]:
+		t.check("snow reaches the ground and can be cleared at %s" % p,
+				absf(drive.ground_at(p) - p.y) < .012 and drive.depth(p) > .02
+				and drive.clear_at(p, .2) > 0 and drive.depth(p) < .001)
+	t.check("snow continues past the lawn but stays outside the house and garage",
+			drive.depth(Vector3(21, -.34, 9)) > .02 and drive.depth(Vector3(6, 0, 0)) == 0
+			and drive.depth(Vector3(14, 0, 3)) == 0 and drive.depth(Vector3(5.6, 0, 6.35)) == 0)
+	var across := true
+	for i in 22:
+		var p := lower + Vector3.RIGHT * .09 * i
+		p.y = drive.ground_at(p)
+		drive.clear_at(p, .19)
+		across = across and drive.depth(p) < .001
+	drive.advance(5)
+	t.check("one unbroken cut across concrete and grass refills on both sides",
+			across and drive.depth(lip) > .001 and drive.depth(lower) > .005
+			and is_equal_approx(drive.depth(lower), drive.depth(grass))
+			and drive.depth(grass + Vector3.BACK) > drive.depth(grass))
+	drive.tidy()
+
+
+func _snow(t: Node, camera: Camera3D) -> void:
 	var app: Node = t.app
 	var weather: Node = app.weather
 	app.settings.reset("season")
@@ -178,17 +248,20 @@ func _snow(t: Node) -> void:
 	t.check("Snow reopens with Winter selected", reloaded.season() == "winter" and reloaded.value("weather") == "snow")
 	await t._frames(30)
 	t.check("winter flakes drift outside with wind and frost", weather.mode == "snow" and weather.fall.visible
-			and weather.fall.drops.multimesh.visible_instance_count == weather.fall.FLAKES and weather.fall._lawns[0].visible
+			and weather.fall.drops.multimesh.visible_instance_count == weather.fall.FLAKES and weather.fall.drive.visible
 			and weather.exposed(Vector3(4, 1.4, 10)) and not weather.exposed(Vector3(6, 1.4, -3.6))
 			and weather.fall.glass.get_shader_parameter("frost") > 0 and weather.sound.players.wind_winter.playing and weather._rate() == 0.0)
 	var fall: Node = weather.fall
 	var pane: Node3D = fall.panes[0]
 	var drive: Node = fall.drive
-	var on_slope := Vector3(14.8, -.17, 7.48)
+	await _through_windows(t, camera)
+	_snow_cover(t, drive)
+	var on_slope := Vector3(14.8, drive.floor_at(7.48), 7.48)
 	var beside := on_slope + Vector3.RIGHT * .6
 	var snow: float = drive.depth(on_slope)
 	t.check("snow follows the incline and ignores tools in midair", snow > .02 and
-			is_equal_approx(drive.floor_at(7.48), -.17) and drive.clear_at(on_slope + Vector3.UP, .28) == 0)
+			drive.floor_at(5.8) > on_slope.y and on_slope.y > drive.floor_at(9.2)
+			and drive.clear_at(on_slope + Vector3.UP, .28) == 0)
 	t.check("a cut clears only the blade width", drive.clear_at(on_slope, .28) > 0
 			and drive.depth(on_slope) < .001 and drive.depth(beside) == snow)
 	if app.house.has_node("garage"):
@@ -201,6 +274,13 @@ func _snow(t: Node) -> void:
 			t.check("the running blower cuts the actual drive, loads the motor and throws through the chute",
 					yard._drive == drive and yard._snow and drive.depth(beside) < .001
 					and yard._load_time > 0 and yard._speed[0].x < -2)
+			var lawn := Vector3(7.0, -.34, -10)
+			body.global_transform = Transform3D(Basis.IDENTITY, lawn - Vector3(0, 0, .437))
+			yard._throw(1.0)
+			var walk := Vector3(5.6, -.33, 9)
+			yard._sweep(yard.tools[3], yard.to_local(walk - Vector3.RIGHT * .1), yard.to_local(walk), .05)
+			t.check("the blower clears the back lawn and the shovel clears the walk",
+					drive.depth(lawn) < .001 and drive.depth(walk) < .001)
 			t.check("the starter and the two motors have their own recordings", yard._starter.stream
 					and yard._motors[yard.thrower].stream and yard._motors[yard.blower].stream
 					and yard._motors[yard.thrower].stream != yard._motors[yard.blower].stream)
