@@ -469,7 +469,7 @@ Check these in the headset after changing anything about grabbing. They describe
 - Tap a xylophone bar with a fingertip, or strike it with the little mallet: it rings, the long bar lowest.
 - Set a block on top of the little tower: it stays. Sweep an empty hand or another block through the tower and it falls.
 - Pull any of the seven changing table drawers by a knob. Hold one open while you take a teether with your other hand. Put it in another drawer and slide it shut.
-- Lift the pacifier to your mouth to hear a pair of sucks and feel two taps. Lower it to stop. Pickup and hard landings have a separate rubber squeak.
+- Lift the pacifier to your mouth to hear a pair of sucks and feel two taps. Lower it or let go to stop. It stays quiet on pickup. A drop makes just the usual contact sound.
 - Press the big star above the shelf. All four stars light up together, even with the ceiling lamp off.
 - Roll the small ball into the pins, squeeze the duck or stack the play shapes.
 

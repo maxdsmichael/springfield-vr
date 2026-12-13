@@ -1,14 +1,5 @@
-# Behaviour "squeaky": a rubber thing that squeaks when you squeeze it: Maggie's pacifier.
-#
-# How it feels: take it in your hand and it squeaks, as a squeezed rubber toy does. Throw it or drop it
-# and it squeaks again when it lands, softer for a gentle drop. Something thrown at it makes it squeak too.
-#
-# What the spec gives the prop: "tag": "grabbable" (best with "material": "rubber"). The sound is named
-# for the prop: "<its name, with spaces as underscores>_squeak", so the pacifier plays "pacifier_squeak"
-# and the optional pairs come from the player's clips folder.
-#
-# Taking hold is the squeeze: a behaviour never reads the trigger itself (docs/interactions.md), so a
-# squeeze is heard when the hand takes it. Only the held pacifier needs a mouth check.
+# Rubber toys use their own squeeze recording. Maggie's pacifier only sounds at the mouth.
+# Carried handles the ordinary contact sound when the pacifier hits a surface.
 extends Node3D
 
 const LANDS := 1.0      # metres a second: landing faster than this, it squeaks
@@ -29,7 +20,6 @@ var pairs_played := 0   # whole recordings started, excluding the rubber fallbac
 var pairs: Array[AudioStream] = []
 var _pulses: Array[Vector2] = []
 var _player: AudioStreamPlayer3D
-var _is_pacifier := false
 var _near := false
 var _suck_clock := 0.0
 var _suck_beat := 0
@@ -45,17 +35,13 @@ func setup(prop: Node3D, main: Node) -> void:
 		set_physics_process(false)
 		return
 	sound = String(prop.name).replace(" ", "_") + "_squeak"
-	_is_pacifier = prop.name == "pacifier"
-	if _is_pacifier:
-		_prepare_pairs()
 	set_physics_process(false)
-	carried.taken.connect(func(_hand):
-		if is_physics_processing():
-			return   # passed straight to the other hand
-		squeak(-8.0 if _is_pacifier else 0.0)
-		if _is_pacifier:
-			set_physics_process(true))
-	carried.released.connect(func(_hand): tidy())
+	if prop.name == "pacifier":
+		_prepare_pairs()
+		carried.taken.connect(func(_hand): set_physics_process(true))
+		carried.released.connect(func(_hand): tidy())
+		return
+	carried.taken.connect(func(_hand): squeak(0.0))
 	carried.hit.connect(func(_by, _at, speed): squeak(_loud(speed)))
 	carried.body.body_entered.connect(_on_touch)
 
@@ -99,6 +85,10 @@ func _start_pair() -> void:
 	_suck_beat = 0
 	if pairs.is_empty():
 		_beats = Vector2(0.05, 0.32)
+		# The fallback must stop on release just like a matched clip.
+		if _player.stream == null:
+			_player.stream = Sounds.decoded(Sounds.stream(sound))
+			_player.volume_db = -12.0
 		return
 	var index := pairs_played % pairs.size()
 	_beats = _pulses[index]
@@ -108,7 +98,7 @@ func _start_pair() -> void:
 
 
 func _physics_process(dt: float) -> void:
-	if not _is_pacifier or carried == null or carried.holder == null or app == null or app.head == null:
+	if carried == null or carried.holder == null or app == null or app.head == null:
 		tidy()
 		return
 	var mouth_pt: Vector3 = app.head.global_transform * MOUTH
@@ -121,9 +111,10 @@ func _physics_process(dt: float) -> void:
 	_suck_clock += dt
 	if _suck_beat < 2 and _suck_clock >= _beats[_suck_beat]:
 		mouth_sucks += 1
-		if pairs.is_empty():
+		if pairs.is_empty() and _player.stream:
 			squeaks += 1
-			Sounds.play(sound, tip, -12.0, 1.14 if _suck_beat == 0 else 1.02)
+			_player.pitch_scale = 1.14 if _suck_beat == 0 else 1.02
+			_player.play()
 		Haptics.tap(carried.holder, 0.30 if _suck_beat == 0 else 0.22)
 		_suck_beat += 1
 

@@ -372,32 +372,39 @@ func _shelf(t: Node) -> void:
 		t.check("the duck has its squeeze behaviour", false)
 
 
-# The pacifier: rubber, small, and it squeaks when taken (squeezed) and when it lands.
+# The pacifier only makes its pair of sounds at the mouth. A drop still has a normal impact.
 func _pacifier(t: Node) -> void:
 	var squeaky: Node = t._behaviour("squeaky (pacifier)")
 	var dummy: Carried = t._holdable("Loose pacifier", ROOM)
-	t.check("the pacifier is a rubber thing that squeaks", squeaky != null and dummy != null and dummy.kind == Matter.KINDS.rubber and squeaky.sound == "pacifier_squeak")
+	t.check("the pacifier has a rubber body and a mouth cue", squeaky != null and dummy != null and dummy.kind == Matter.KINDS.rubber and squeaky.sound == "pacifier_squeak")
 	if squeaky == null or dummy == null:
 		return
 	t.check("it is pacifier-sized (%.1f cm across its shield, %.1f cm with its ring)" % [dummy.box.size.x * 100, dummy.box.size.z * 100],
 			dummy.box.size.x > 0.035 and dummy.box.size.x < 0.06 and dummy.box.size.z < 0.08)
+	var heard: Array[String] = []
+	var listen := func(node: Node):
+		if node is AudioStreamPlayer3D and node.stream:
+			heard.append(node.stream.resource_path.get_file().get_basename())
+	t.get_tree().node_added.connect(listen)
 	var before: int = squeaky.squeaks
 	var at := dummy.body.global_transform * dummy.box.get_center()
 	await t._go(t.left, at + Vector3(0.2, 0.25, 0))
 	await t._go(t.left, at)
 	await t._grip(t.left, true)
-	t.check("squeezed in the hand, it squeaks", dummy.holder == t.left and squeaky.squeaks == before + 1)
-	# Lifting Maggie's pacifier to the player's mouth triggers her rhythmic double-suck!
+	t.check("the hand takes the pacifier without a squeak", dummy.holder == t.left
+			and squeaky.squeaks == before and not squeaky._player.playing and not heard.has(squeaky.sound))
+	dummy.hit.emit(t.right, at, 2.5)
+	t.check("a knock cannot trigger the mouth sound", squeaky.squeaks == before and not heard.has(squeaky.sound))
 	var mouth_pt: Vector3 = t.app.head.global_transform * squeaky.MOUTH
 	await t._carry(t.left, t.left.global_position + (mouth_pt - (dummy.body.global_transform * dummy.box.get_center())), 16)   # your head may be rooms away
 	await t._frames(40)
 	t.check("brought to the mouth, Maggie's pacifier pulses twice (%d)" % squeaky.mouth_sucks,
 			squeaky.mouth_sucks == 2)
 	if squeaky.pairs.is_empty():
-		t.check("without clips the two soft squeaks still work", squeaky.pairs_played == 0 and squeaky.squeaks == before + 3)
+		t.check("without clips the two soft squeaks still work", squeaky.pairs_played == 0 and squeaky.squeaks == before + 2)
 	else:
 		t.check("one whole local pair plays at normal pitch, without squeaks", squeaky.pairs_played == 1
-				and squeaky.squeaks == before + 1 and squeaky._player.pitch_scale == 1.0)
+				and squeaky.squeaks == before and squeaky._player.pitch_scale == 1.0)
 	await t._frames(35)
 	t.check("the next pair starts after a pause", squeaky.pairs.is_empty() or squeaky.pairs_played == 2)
 	await t._carry(t.left, at + Vector3(0.6, 0.2, 0), 30)
@@ -405,11 +412,29 @@ func _pacifier(t: Node) -> void:
 	await t._frames(45)
 	t.check("moving away stops the sound and cancels any pending tap", not squeaky._player.playing
 			and squeaky.mouth_sucks == count and not squeaky._near)
+	# Lean back in so the real drop starts in the nursery, halfway through a pair.
+	var head: XRCamera3D = t.app.head
+	var saved := head.global_transform
+	head.global_position += dummy.body.global_transform * dummy.box.get_center() - head.global_transform * squeaky.MOUTH
+	# Release on the first pulse. Clip timings differ and a slow render frame
+	# can outlast a short sound in a headless run.
+	for step in 18:
+		await t.get_tree().physics_frame
+		if squeaky.mouth_sucks > count:
+			break
+	t.check("the first beat is playing before release", squeaky._player.playing and squeaky.mouth_sucks == count + 1)
 	before = squeaky.squeaks
+	heard.clear()
+	var dropped := Engine.get_physics_frames()
 	await t._grip(t.left, false)
+	head.global_transform = saved
+	t.check("letting go stops the pair immediately", not squeaky._player.playing and not squeaky._near)
 	await t._frames(90)
-	t.check("at rest the pacifier is silent and idle", not squeaky.is_physics_processing() and not squeaky._player.playing)
-	t.check("dropped onto the floor, it squeaks as it lands (%d)" % (squeaky.squeaks - before), squeaky.squeaks > before)
+	t.get_tree().node_added.disconnect(listen)
+	t.check("at rest the pacifier is silent and idle", not squeaky.is_physics_processing()
+			and not squeaky._player.playing and squeaky.mouth_sucks == count + 1)
+	t.check("the dropped pacifier makes contact without a toy squeak", dummy.holder == null
+			and dummy._last_impact_frame >= dropped and squeaky.squeaks == before and not heard.has(squeaky.sound))
 	await t._go(t.left, t.left.global_position + Vector3(0, 0.3, 0))
 
 

@@ -265,7 +265,7 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `mirror_cabinet_shut.wav` | Layered CC0 material recordings. A recording of the complete fixture is still wanted. |
 | `needle_drop.ogg` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `note_music_box.ogg` | Keep. CC BY 4.0 recording of a music box note, C6. |
-| `pacifier_squeak.ogg` | Keep. CC BY 4.0 rubber toy recording for pickup, impacts and the quiet two-beat fallback. At the mouth, matched episode clips take priority. |
+| `pacifier_squeak.ogg` | Keep as a quiet two-beat fallback at the mouth when no episode clips match. Check that pickup, knocks and drops never trigger this CC BY 4.0 rubber toy recording. |
 | `paper_rustle.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `paper_tear_1.ogg` | Keep. CC0 and CC BY 4.0 recordings of toilet paper torn off the roll. |
 | `paper_tear_2.ogg` | Keep. CC0 and CC BY 4.0 recordings of toilet paper torn off the roll. |
