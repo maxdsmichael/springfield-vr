@@ -10,6 +10,12 @@ Most of the house's clicks, knocks, thuds and creaks are cut from three free sou
 
 All three are [CC0](https://creativecommons.org/publicdomain/zero/1.0/): anyone may use them for anything, and credit isn't required. We credit Kenney anyway. The packs' own licence notes are in [kenney-license.txt](kenney-license.txt). Only the sounds below are in the repo, already edited, not the packs.
 
+## Basement flame effect
+
+| Files | Recording | Licence |
+|---|---|---|
+| `scorchbug_roar.ogg`, `scorchbug_tail.ogg` | [Hot air balloon burner](https://freesound.org/people/YannSauvin/sounds/778358/) by YannSauvin. The [offline edit](../../tools/sounds/recordings/scorchbug.py) layers three cuts at different pitches, overlaps the loop and keeps the recorded cutoff separate. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+
 ## Snow blower and leaf fires
 
 The [seasonal edit list](../../tools/sounds/recordings/seasonal.py) trims the high-quality Freesound previews, filters rumble, mixes to mono and levels the cuts. The starter fades under the engine. The engine and leaf loops overlap at their joins.

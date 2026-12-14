@@ -439,6 +439,18 @@ func _scorchbug(t: Node) -> void:
 			and not toy.is_physics_processing() and toy.flame_points().is_empty())
 	if toy == null or item == null:
 		return
+	var roar := toy._roar as AudioStreamPlayer3D
+	var tail := toy._tail as AudioStreamPlayer3D
+	var loop := roar.stream as AudioStreamOggVorbis
+	var cutoff := tail.stream as AudioStreamOggVorbis
+	t.check("the recorded rush loops past its opening and the short release plays once",
+			loop != null and loop.loop and is_equal_approx(loop.loop_offset, 0.8)
+			and loop.get_length() > 5.0 and cutoff != null and cutoff.get_length() < 0.5
+			and not cutoff.loop and not roar.playing and not tail.playing)
+	var batch: MultiMesh = toy.plume.multimesh
+	t.check("the whole breath shares a single batch prepared at load",
+			batch.instance_count > 1 and batch.mesh.get_surface_count() == 1
+			and not toy.plume.visible and not toy._glow.visible)
 	var art: AABB = toy.prop.global_transform * toy.prop.mesh.get_aabb()
 	t.check("the Globex prop sits on the shelf between the carton and the drawers",
 			absf(art.position.y - (0.18 - 2.74)) < 0.001 and art.position.x > 4.325
@@ -450,9 +462,20 @@ func _scorchbug(t: Node) -> void:
 	t.check("the toy comes off the shelf in a hand", item.holder == t.right)
 	await t._go(t.right, grip + Vector3.FORWARD * 0.9, 24)
 	await t._go(t.right, Vector3(4.5, -1.5, -1.4), 25)
+	Haptics.clear_recorded()
+	Haptics.recording = true
 	t.triggering[t.right] = true
 	await t._frames(25)
+	Haptics.recording = false
+	var pulses := Haptics.recorded.filter(func(p: Dictionary) -> bool: return p.hand == t.right)
+	t.check("a single strong pulse settles into a lower rumble", pulses.size() >= 2
+			and pulses.front().strength >= 0.75 and pulses.back().strength < 0.4
+			and pulses.back().frequency < pulses.front().frequency)
+	Haptics.clear_recorded()
 	var mouth: Vector3 = toy.prop.to_global(toy._mouth)
+	t.check("light and sound follow the visible flame", roar.playing and not tail.playing
+			and toy._glow.visible and toy._glow.global_position.is_equal_approx(toy.plume.global_position)
+			and roar.global_position.distance_to(mouth) < 0.001)
 	var along: Vector3 = toy.prop.global_basis.x
 	var reach := mouth + along * 1.8
 	t.check("a distant point in the plume can light the hearth, a point beside it cannot",
@@ -466,15 +489,28 @@ func _scorchbug(t: Node) -> void:
 		t.check("the flame lights a real wick across the room", candle.lit)
 	Fire.douse(t.get_tree(), reach, 0.15, 0.1)
 	await t._frames(3)
-	t.check("water cuts the plume until the trigger is released", not toy.plume.visible and toy.flame_points().is_empty())
+	t.check("water cuts the plume, glow and sound until the trigger is released",
+			not toy.plume.visible and not toy._glow.visible and not roar.playing
+			and not tail.playing and toy.flame_points().is_empty())
 	t.triggering[t.right] = false
 	await t._frames(3)
+	t.check("a doused flame has no delayed release", not tail.playing)
 	t.triggering[t.right] = true
 	await t._frames(8)
-	t.check("a fresh pull brings it back", toy.plume.visible)
+	t.check("a fresh pull brings it back", toy.plume.visible and roar.playing)
+	t.triggering[t.right] = false
+	await t._frames(3)
+	t.check("release leaves only the brief wind-down", not toy.plume.visible
+			and not toy._glow.visible and not roar.playing and tail.playing)
+	t.triggering[t.right] = true
+	await t._frames(5)
+	t.check("quick bursts cancel the last tail and reuse the batch", roar.playing and not tail.playing
+			and toy.plume.visible and toy.plume.multimesh == batch)
 	await t._grip(t.right, false)
 	t.triggering[t.right] = false
-	t.check("letting go stops the flame and sound", not toy.plume.visible and not toy._crackle.playing and toy.flame_points().is_empty())
+	t.check("letting go stops the flame, glow and sound", not toy.plume.visible and not toy._glow.visible
+			and not roar.playing and not tail.playing and toy.flame_points().is_empty()
+			and not toy.is_physics_processing())
 
 
 # "Tidy the room" returns the laundry, tools and boxes to their places.

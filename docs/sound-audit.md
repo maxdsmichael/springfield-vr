@@ -332,6 +332,8 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `revolver_shot_2.ogg` | Keep. CC0 recording of a revolver fired. |
 | `revolver_shot_3.ogg` | Keep. CC0 recording of a revolver fired. |
 | `sax_note.ogg` | Recorded Freesound edit. CC0. |
+| `scorchbug_roar.ogg` | Keep. Recorded balloon burner, CC0. Listen for one strong start and an even roar over two loop joins. Check the balance on Quest. |
+| `scorchbug_tail.ogg` | Keep. The same burner shutting off, CC0. A quick second burst cuts the tail short. Dousing or dropping the prop should be silent. |
 | `shower_curtain_rings.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `skateboard_roll.wav` | Recorded Freesound edit. CC0. |
 | `slide_knock.wav` | Keep. Previously credited recording or layered recording. |

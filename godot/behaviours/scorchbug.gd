@@ -4,43 +4,21 @@ extends Node3D
 const REACH := 3.0
 const SPACING := 0.085
 const SOLIDS := Layers.HAND_WORLD | Layers.WORLD | Layers.MOVING | Layers.HINGED | Layers.ITEMS
-const PLUME := """
-shader_type spatial;
-render_mode unshaded, cull_disabled;
-uniform float clock = 0.0;
-varying float along;
-
-void vertex() {
-	// CylinderMesh packs the end caps into its UV map. Measure along the
-	// actual side wall so the flame tapers exactly at its far end.
-	float t = 0.5 - VERTEX.y;
-	along = t;
-	float ripple = sin(t * 25.0 - clock * 15.0 + sin(UV.x * 18.84956));
-	float taper = smoothstep(0.0, 0.28 + 0.12 * ripple, 1.0 - t);
-	VERTEX.xz *= (0.019 + t * (0.14 + 0.044 * ripple)) * taper;
-	VERTEX.x += t * 0.018 * sin(t * 18.0 - clock * 13.0);
-	VERTEX.z += t * 0.024 * cos(t * 13.0 - clock * 9.0);
-}
-void fragment() {
-	float t = along;
-	float edge = abs(dot(normalize(NORMAL), VIEW));
-	float wave = t + 0.17 * sin(18.84956 * UV.x + t * 21.0 - clock * 15.0);
-	float heat = wave + (1.0 - edge) * 0.55;
-	ALBEDO = heat < 0.31 ? vec3(1.0, 0.98, 0.73) :
-			(heat < 0.73 ? vec3(1.0, 0.83, 0.13) :
-			(heat < 1.04 ? vec3(1.0, 0.45, 0.04) : vec3(0.94, 0.16, 0.05)));
-}
-"""
+const BREATH := preload("res://shaders/scorchbug.gdshader")
+const COPIES := 24   # one centre, seven forks, six rolls and ten embers
 
 var app: Node
 var prop: MeshInstance3D
 var carried: Carried
-var plume: MeshInstance3D
+var plume: MultiMeshInstance3D
 var _flame_mat: ShaderMaterial
-var _crackle: AudioStreamPlayer3D
+var _glow := OmniLight3D.new()
+var _roar := AudioStreamPlayer3D.new()
+var _tail := AudioStreamPlayer3D.new()
 var _mouth: Vector3
 var _points: Array[Vector3] = []
 var _clock := 0.0
+var _next_rumble := 0.0
 var _wet := false
 
 
@@ -56,31 +34,51 @@ func setup(p: Node3D, main: Node) -> void:
 	# The feet lower the middle of the model. Centre the effect on the round end face.
 	_mouth.y = bounds.end.y - bounds.size.z * 0.5
 	var tube := CylinderMesh.new()
-	tube.radial_segments = 12
-	tube.rings = 36
+	tube.radial_segments = 8
+	tube.rings = 14
 	tube.height = 1.0
 	tube.top_radius = 1.0
 	tube.bottom_radius = 1.0
 	tube.cap_top = false
 	tube.cap_bottom = false
+	# The shader animates every copy. Only the clock and the shared transform
+	# change during play, even for a full burst.
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = tube
+	batch.instance_count = COPIES
+	for i in COPIES:
+		batch.set_instance_transform(i, Transform3D.IDENTITY)
 	_flame_mat = ShaderMaterial.new()
-	_flame_mat.shader = Shader.new()
-	_flame_mat.shader.code = PLUME
-	plume = MeshInstance3D.new()
+	_flame_mat.shader = BREATH
+	plume = MultiMeshInstance3D.new()
 	plume.name = "Scorchbug breath"
 	plume.set_meta("no_ink", true)
 	plume.set_meta("no_reflection", true)
-	plume.mesh = tube
+	plume.multimesh = batch
 	plume.material_override = _flame_mat
 	plume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	plume.visible = false
 	prop.add_child(plume)
-	_crackle = AudioStreamPlayer3D.new()
-	_crackle.stream = Sounds.looping("fire_crackle")
-	_crackle.pitch_scale = 1.4
-	_crackle.volume_db = -4.0
-	_crackle.position = _mouth
-	prop.add_child(_crackle)
+	_glow.light_color = Color(1.0, 0.48, 0.10)
+	_glow.omni_range = 2.7
+	_glow.omni_attenuation = 1.25
+	_glow.shadow_enabled = false
+	_glow.visible = false
+	prop.add_child(_glow)
+	# The attack is part of the recording. Wrap past it, at the crossfade
+	# prepared in tools/sounds/recordings/scorchbug.py.
+	var loop := Sounds.looping("scorchbug_roar") as AudioStreamOggVorbis
+	if loop != null:
+		loop.loop_offset = 0.8
+	_roar.stream = loop
+	_tail.stream = Sounds.stream("scorchbug_tail")
+	for voice: AudioStreamPlayer3D in [_roar, _tail]:
+		voice.position = _mouth
+		voice.unit_size = 3.6
+		voice.volume_db = -4.0
+		voice.max_db = -1.5
+		prop.add_child(voice)
 	carried.taken.connect(func(_hand): set_physics_process(true))
 	carried.released.connect(func(_hand): tidy())
 	set_physics_process(false)
@@ -109,7 +107,7 @@ func _physics_process(dt: float) -> void:
 	var hand := carried.holder
 	if hand == null or not app.grabber.pulling_trigger(hand):
 		_wet = false
-		_stop()
+		_stop(hand != null)
 		return
 	if _wet:
 		return
@@ -133,11 +131,20 @@ func _physics_process(dt: float) -> void:
 	plume.transform = Transform3D(Basis(Vector3.UP, Vector3.LEFT * length, Vector3.BACK),
 			_mouth + Vector3.RIGHT * (length * 0.5))
 	_flame_mat.set_shader_parameter("clock", _clock)
+	_glow.position = plume.position
+	_glow.light_energy = minf(length, 1.0) * (1.25 + 0.14 * sin(19.0 * _clock) + 0.08 * sin(31.0 * _clock))
 	if not plume.visible:
-		Haptics.thump(hand, 0.55)
-		Sounds.play("fluid_ignite", start, -5.0, 1.25)
-		_crackle.play()
+		Haptics.thump(hand)
+		_next_rumble = _clock + 0.10
+		_tail.stop()
+		_roar.play()
+		_glow.visible = true
 		plume.visible = true
+	elif _clock >= _next_rumble:
+		# Keep a low flutter under the roar. Short pulses end on their own
+		# even if the hand lets go in the middle of one.
+		Haptics.pulse(hand, 0.25 + 0.07 * sin(19.0 * _clock), 0.070, 122.0)
+		_next_rumble = _clock + 0.085
 	var count := ceili(length / SPACING)
 	_points.resize(count + 1)
 	for i in count + 1:
@@ -157,15 +164,20 @@ func douse_at(at: Vector3, radius: float, litres: float) -> bool:
 	return false
 
 
-func _stop() -> void:
+func _stop(release_sound := false) -> void:
 	_points.clear()
 	_clock = 0.0
 	if plume.visible:
 		plume.visible = false
-		_crackle.stop()
+		_glow.visible = false
+		_roar.stop()
+		if release_sound:
+			_tail.stream = Sounds.decoded(_tail.stream)
+			_tail.play()
 
 
 func tidy() -> void:
 	_wet = false
 	_stop()
+	_tail.stop()
 	set_physics_process(false)
