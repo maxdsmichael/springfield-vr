@@ -20,6 +20,8 @@ func run(t: Node) -> void:
 		var thing: Carried = t._holdable("Loose " + n, ROOM)
 		if thing:
 			_homes[n] = thing.body.global_position
+	# Check the layout before play and after tidying. The bowling test can roll the ball to the door.
+	_door_clear(t)
 	await _mobile(t)
 	await _xylophone(t)
 	await _blocks(t)
@@ -27,9 +29,9 @@ func run(t: Node) -> void:
 	await _supplies(t)
 	await _shelf(t)
 	await _pacifier(t)
-	_door_clear(t)
 	await t._room_light(ROOM)
 	await _tidy(t)
+	_door_clear(t)
 
 
 # The mobile: turned round by a hand it plays the lullaby, note by note as it turns; let go turning, it
@@ -448,7 +450,8 @@ func _door_clear(t: Node) -> void:
 	var swept := AABB()
 	for step in 11:
 		door.set_angle(door.high * step / 10.0)
-		var leaf := door.part.global_transform * (door.part as MeshInstance3D).mesh.get_aabb()
+		# The visible leaf follows through RemoteTransform3D on the next frame.
+		var leaf := door.body.global_transform * (door.part as MeshInstance3D).mesh.get_aabb()
 		swept = leaf if step == 0 else swept.merge(leaf)
 	door.set_angle(was)
 	swept = swept.grow(-0.01)
