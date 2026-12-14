@@ -78,6 +78,7 @@ var _interactions := false
 var _fridge := false
 var _nursery := false
 var _upstairs := false
+var _bathrooms := false
 var _workbench := false
 var _crossings := false
 var _last_frame_us := 0
@@ -104,6 +105,9 @@ func _plan() -> void:
 	var rooms: Dictionary = layout.get("rooms", {})
 	if _workbench:
 		_plan_workbench()
+		return
+	if _bathrooms:
+		_plan_bathrooms()
 		return
 	if _upstairs:
 		_plan_upstairs()
@@ -371,6 +375,76 @@ func _tray_view(label: String, drawers: Array[Slide], path: Array) -> void:
 			_say("BENCH upstairs %s open=%d" % [label, opened])
 			for drawer in drawers:
 				drawer.tidy()})
+
+
+# The regular tour crosses the door, but never faces the new vanity or leans into the glass.
+func _plan_bathrooms() -> void:
+	var sink: Node
+	var glass: Node
+	var toilet: Node
+	for prop in app.house.behaviours:
+		if prop.name == &"tap (vanity sink)":
+			sink = prop
+		elif prop.get_script() == preload("res://behaviours/mirror_cabinet.gd") and prop.get_meta("room").name == &"parents-bathroom":
+			glass = prop.mirror
+		elif prop.get_script() == preload("res://behaviours/toilet.gd") and prop.coriolis_switch:
+			toilet = prop
+	if not sink or not glass or not toilet:
+		_say("BENCH bathrooms missing sink, mirror or switch")
+		return
+	var origin: Vector3 = glass.glass_mesh.to_global(glass._local_center)
+	_steps.append({"name": "vanity doorway", "secs": 4.0, "path": [Vector3(1.45, 4.34, -0.85), origin]})
+	_steps.append({"name": "vanity tap", "secs": 5.0,
+		"path": [origin + Vector3(-0.85, 0.10, 0), origin + Vector3.DOWN * 0.34],
+		"action": sink.run.bind(true), "end": func():
+			_say("BENCH bathrooms water=%s mirror=%s" % [sink.water.flow > 0.0, glass.active_reflection])
+			sink.run(false)})
+	_steps.append({"name": "mirror close", "secs": 4.0, "path": [origin + Vector3.LEFT * 0.16, origin],
+		"end": func(): _say("BENCH bathrooms close=%s" % glass.active_reflection)})
+	var flick := SwitchFlick.new()
+	flick.hand = app.player.right
+	flick.lever = toilet.coriolis_switch
+	var tip := flick.lever.part.global_position
+	_steps.append({"name": "tank switch", "secs": 4.0, "hands": flick, "path": [tip + Vector3(0.4, 0.28, -0.48), tip],
+		"start": flick.start, "action": toilet.flush, "end": func():
+			flick.restore()
+			_say("BENCH bathrooms flips=%d usa=%s" % [flick.flips, not flick.lever.down])
+			toilet.tidy()})
+
+
+# Sweep one fingertip across the tip twice while the bowl swirls. Back off between flicks.
+class SwitchFlick extends RefCounted:
+	var hand: XRController3D
+	var lever: FlipSwitch
+	var flips: int
+	var saved_pose: StringName
+	var saved_transform: Transform3D
+	var centre: Vector3
+	var down: bool
+
+	func start() -> void:
+		saved_pose = hand.pose
+		saved_transform = hand.transform
+		hand.pose = &"bench_hand"
+		centre = lever.part.global_position
+		centre.y = lever.part.get_parent_node_3d().global_position.y
+		down = lever.down
+		flips = 0
+
+	func move(t: float) -> void:
+		if lever.down != down:
+			down = lever.down
+			flips += 1
+		var second := t >= 1.95
+		var stroke := t - (2.45 if second else 1.45)
+		var y := lerpf(0.06, -0.06, smoothstep(-0.15, 0.15, stroke))
+		var away := 0.20 * smoothstep(0.18, 0.40, absf(stroke))
+		hand.global_basis = Basis(Vector3.UP, PI)
+		hand.global_position += centre + Vector3(0, -y if second else y, -away) - Hands.fingertip(hand)
+
+	func restore() -> void:
+		hand.pose = saved_pose
+		hand.transform = saved_transform
 
 
 class SingleHandLift extends RefCounted:
@@ -734,6 +808,8 @@ func _wanted(flag: String) -> Array:
 			_workbench = true
 		elif word == "nursery":
 			_nursery = true
+		elif word == "bathrooms":
+			_bathrooms = true
 		elif word == "upstairs":
 			_upstairs = true
 		elif word == "interactions":
@@ -748,7 +824,7 @@ func _wanted(flag: String) -> Array:
 		elif LEVELS.has(word):
 			names.append(word)
 		elif word != "":
-			_say("BENCH unknown level %s (known: sweep weather walkthrough interactions fridge nursery upstairs workbench crossings %s)" % [word, " ".join(LEVELS.keys())])
+			_say("BENCH unknown level %s (known: sweep weather walkthrough interactions fridge nursery upstairs bathrooms workbench crossings %s)" % [word, " ".join(LEVELS.keys())])
 	return names
 
 

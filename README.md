@@ -61,11 +61,11 @@ The stairs in the front hall lead up to them.
 | [Upstairs hall](rooms/upstairs-hall/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: redrawn pictures |
 | [Stairwell and landing](rooms/stairwell/sheet.md) | ✅ |  | 🔶 |  |  | Banisters are in. A sheet; the unused strip over the front door |
 | [Homer and Marge's bedroom](rooms/parents-bedroom/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Check the bedside lamps and ceiling light. Find room for the armchair. |
-| [Homer and Marge's bathroom](rooms/parents-bathroom/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: a washbasin |
+| [Homer and Marge's bathroom](rooms/parents-bathroom/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Try the sink, vanity cupboards, towels and hamper. Check the mirror up close. |
 | [Bart's room](rooms/barts-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Check the desk and ceiling lights. Curtains are still missing. |
 | [Lisa's room](rooms/lisas-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough. Open: her own colours, cloth curtains |
 | [Maggie's room](rooms/maggies-room/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Try the seven drawers and the star light. Listen for the pacifier pair only at your mouth. |
-| [Bathroom](rooms/bathroom/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Headset walkthrough |
+| [Kids' bathroom](rooms/bathroom/sheet.md) | ✅ | ✅ | ✅ | ✅ |  | Flick the red switch both ways during a flush. |
 
 </details>
 

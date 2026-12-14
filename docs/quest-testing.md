@@ -32,6 +32,8 @@ Put `nursery base` in `bench` for Maggie's room. The tour looks in from the door
 
 Put `upstairs base` in `bench` to look into the hall drawer and both bedside tables, then lift the pink receiver, dial 5 and hang up. Look for one hall drawer and four bedside drawers open. The `BENCH upstairs` line reports the number of available calls. Expect `pickup=true`, `key=true` and `seated=true`. With a call installed in slot 5, expect `answered=true`. With that slot empty, the key should give a dial tone and `answered=false`.
 
+Put `bathrooms base` in `bench` for the parents' vanity, running sink and a view 16 cm from the mirror. The last step flicks the red lever twice during a flush in the kids' bathroom. Check the four timing lines and look for `water=true mirror=true`, `close=true` and `flips=2 usa=true` on the `BENCH bathrooms` lines.
+
 Put `workbench base` in `bench` for a close look at the basement. The tour switches on the task lamp, pulls out the three drawers and tips the level in a tracked hand. Check `BENCH workbench` for `lit=true drawers=3 held=true` and bubble travel close to `-1.00..1.00`. Compare the workbench, tool drawers and spirit level frames separately. The ordinary house tour views the bench from across the room.
 
 For a repeatable interaction check, put `interactions base` in `bench`. Leave `episodes/autostart` absent. The tour runs the kitchen tap and holds a glass under it. The other hand sweeps through the flow and turns the cold handle shut. Check that `BENCH stream` shows a positive `palm_frames` count and that `held`, `filled`, `turned` and `shut` are all true.

@@ -195,16 +195,17 @@ Open questions:
 
 - [ ] **Door.** Take a knob and swing it; it latches shut with a click. Turn the thumb-turn a quarter on the inside and the shut door won't open
 - [ ] **Shower curtain.** Take it by its hem and draw it along the rail, or brush it aside with a hand: it slides on its rings and gathers there, and stays. Its rings rattle along the rail as they slide : the kids' bathroom's curtain behaviour and sound.
-- [ ] **Bath taps.** Turn the hot or cold handle on the tub wall: water runs from the spout into the tub, more the further you turn.
+- [ ] **Vanity.** Turn on each sink tap. The basin should drain when you shut the taps. Take out both toothbrushes and open the cupboards for a washcloth.
+- [ ] **Reflection.** Lean toward the mirror and turn your head. Both eyes should stay on the face. Try the light switch and check the three lights above the glass.
+- [ ] **Linen.** Lift the hamper lid by its knob. Pull a towel off the rail and the robe from its peg behind the door. Check that you can unroll the toilet paper.
+- [ ] **Bath taps.** Turn each handle on the tub wall. The further you turn, the faster the water runs. The sink taps should stay shut.
 - [ ] **Drain lever.** Turn it over: it pulls the plug with a clunk and a gurgle, and the tub empties over about half a minute Turn it back to put the plug in and fill the tub again
 - [ ] **Toilet lid, seat and flush.** Lift the lid by its front; only then the seat. Push the handle down: the water swirls down a whirlpool with a rush and fills again with a hiss.
 - [ ] **Mirror cabinet.** Take the mirrored door by its knob or its free edge and swing it open, up to 110°: it clicks off its magnet catch Inside, on two shelves: Marge's hairspray, Homer's shaving cream, a pill bottle and a tube of toothpaste, each to pick up, carry and throw. Pull the trigger holding a can: the hairspray mists from the hole in its nozzle; the shaving cream gives a rope of foam that piles up in an open palm or the tub, rubs off with the other palm, and rinses away under the tap.
 - [ ] **Rubber duck.** Pick it up quietly, then squeeze it with the trigger. A hard bounce should squeak. Rolling should stay quiet.
-- [ ] **Tidy the house.** The door shuts and unlocks, the curtain hangs across the tub again, the taps turn off, the drain shuts and the tub is empty, the lid and seat close and the bowl is still, the cabinet shuts, the hairspray, shaving cream, pills, toothpaste and duck go back where they were, and any foam is gone
+- [ ] **Tidy the house.** Check that the door shuts and unlocks, the curtain closes and the sink and tub stop running. The tub empties and the drain closes. The seat and lids close, the bowl settles and the paper rewinds. The cabinets shut, the toiletries and duck return and the foam clears. Look for the towels and robe on their hooks and rail, including in the mirror.
 
 Open questions:
-- A washbasin. The approved list has no sink, so none is built; the draft sheet had "a double basin along the north wall", and the mirror cabinet would usually hang over one.
-- The towel rail, bath mat and toilet paper are still missing.
 - The show's own colours for this bathroom, if a clean frame is ever found: they would replace the half bath's
 - The tub fills many times as fast as a real one, so it fills while you watch.
 - A vessel keeps no more than it holds: a full cup or basin with water still pouring in spills a trickle over its brim, and stops a moment after the pouring does 
@@ -269,7 +270,8 @@ Open questions:
 - [ ] **Door.** Take the inside knob and swing it into the room; it latches shut with a click. Turn the thumb-turn a quarter and the shut door won't open
 - [ ] **Tub taps.** Turn the hot or cold handle on the west wall over the tub: water runs from the spout into the tub, more the further you turn, and the tub fills, rising a good way in a few seconds and nearly full in about 45 
 - [ ] **Shower curtain.** It hangs across the tub just inside its front wall, the hem below the rim, facing into the room. Take it by its hem and pull, or push it with a hand: it slides along the rod and gathers there, and its rings rattle as they go.
-- [ ] **Toilet.** Lift the lid, then the seat; lower them, each clacks; push the handle down and it flushes, swirls and refills
+- [ ] **Toilet.** Lift the lid and then the seat. Listen for each to clack as you lower it. Push the handle down and watch the bowl flush and refill.
+- [ ] **Red switch.** During the flush, flick the lever down to Australia and up to USA. The swirl should reverse each time. Try gripping the tip to move it. A straight push should leave it alone.
 - [ ] **Sink taps.** Turn the hot or cold handle: water runs into the oval basin, which drains when you shut it
 - [ ] **Mirror cabinet.** Take the door by its edge or its pull: it comes off its magnet catch with a soft click and swings open on its south side, up to 110°, showing two shelves with toothpaste, a cold cream jar, a bottle of mouthwash and a pill bottle 
 - [ ] **Tidy the house.** The door shuts and unlocks, the toilet's lid and seat close and its water is still, the taps are off and the tub and sink empty, the curtain hangs across the tub again and the cabinet shuts
