@@ -172,7 +172,6 @@ func cabin(prop: Node3D, sedan: bool) -> MeshInstance3D:
 		cushion(Vector3(side * 0.825, 0.40, 0.19), Vector3(0.13, 0.13, 1.95), Color("#654851"))
 		cushion(Vector3(side * 0.785, 0.59, -0.73), Vector3(0.09, 0.41, 0.22), carpet)
 	cushion(Vector3(0, 0.34, 0.32), Vector3(1.70, 0.065, 2.92), carpet)
-	cushion(Vector3(0, .52, 1.62), Vector3(1.51, .10, .88), carpet)
 	if sedan:
 		cushion(Vector3(0,.77,1.329), Vector3(1.58,.22,.43), vinyl)
 		for x in [-.52,.52]:

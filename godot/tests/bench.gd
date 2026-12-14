@@ -186,12 +186,48 @@ func _plan() -> void:
 	for v in [["front-porch", [5.0, 1.26, 8.75], [5.0, 3.2, 0.0]], ["back-yard", [4.4, 1.26, -8.25], [4.4, 3.2, 0.0]]]:
 		if layout.get("yards", {}).has(v[0]):
 			_steps.append({"name": "yard %s near" % v[0], "secs": 4.0, "path": [_v(v[1]), _v(v[2])]})
+	_plan_cars()
 	if _with_weather:
 		_plan_weather()
 	if "--weather-only" in OS.get_cmdline_user_args():
 		_steps.clear()    # straight to the weather pass: no house tour, no levels
 		_levels.clear()
 	_say("BENCH plan steps=%d weather=%d rooms=%d" % [_steps.size(), _weather_steps.size(), rooms.size()])
+
+
+# Leave the existing garage and yard views intact for comparisons. See
+# the engine up close, then look past both cars through the open shutter.
+func _plan_cars() -> void:
+	var sedan: Node
+	var wagon: Node
+	var shutter: Node
+	for prop in app.house.behaviours:
+		match prop.get_script():
+			preload("res://behaviours/homers_car.gd"):
+				sedan = prop
+			preload("res://behaviours/marges_car.gd"):
+				wagon = prop
+			preload("res://behaviours/garage_door.gd"):
+				shutter = prop
+	if not sedan or not wagon or not shutter:
+		return
+	_steps.append({"name": "sedan bay", "secs": 4.0,
+		"path": [sedan.frame.to_global(Vector3(-.45,1.65,-2.88)), sedan.frame.to_global(Vector3(0,.74,-1.59))],
+		"action": func():
+			for lid: Hinge in sedan.lids:
+				lid.set_angle(lid.high)})
+	_steps.append({"name": "wagon gate", "secs": 5.0,
+		"path": [Vector3(11.74,1.52,6.28), wagon.frame.to_global(Vector3(0,.88,1.7))],
+		"start": func():
+			shutter.opening = 1.0
+			shutter._place()
+			for lid: Hinge in wagon.lids:
+				lid.set_angle(lid.high),
+		"end": func():
+			for car: Node in [wagon, sedan]:
+				for lid: Hinge in car.lids:
+					lid.tidy()
+			shutter.tidy()})
 
 
 # Keep the eye fixed for the two door transitions. Trigger after the arrival frames,

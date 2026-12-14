@@ -8,6 +8,7 @@ Lift each receiver and pass it between hands. The hook releases once at the base
 
 | Action | Where the sound comes from | What to listen for |
 |---|---|---|
+| Lift each hood and rear lid, then close it gently and firmly | Kenney's metal latch and tin release, tin catch and heavier metal stop. | Listen for one release at the catch. Regripping a supported lid should stay quiet. Check that a firm close has more weight. |
 | Open a bedroom door slowly, then shut it gently and firmly | Two recorded handle turns, three wood catches and two slams. | The handle sounds on the side you take. Travel stays quiet. Only a hard close slams. |
 | Rap the front door, then the wood wall beside it | The door keeps its three original wood knocks. The wall uses those same takes at the point the knuckles cross the wall. | A gentle tap is quieter than a hard rap. Pulling back, sliding a hand along the surface and resting on it are quiet. |
 | Rap the oven, fridge or dishwasher | The appliance body and its metal panels use three recorded knuckle impacts on a metal enclosure. The oven door inherits the stove material. | A short, hollow metal response. The timer bell belongs to the timer. |

@@ -6,7 +6,7 @@
 # real sectional garage door does. At the top it stops with a clunk and the hum stops. Press again and
 # it comes back down, and settles on the floor with a thud. Press while it is moving and it stops where
 # it is; the next press sends it the other way. A thrown thing that strikes the button presses it too.
-# Nothing stops the door: a hand or a thing in its way is passed through.
+# The wagon's liftgate must latch before the shutter can come down.
 #
 # The doorway leads out onto the driveway (rooms/front-porch). The door stops the body like a wall
 # while any of it hangs in the doorway: a block as big as the shut door rides up with its bottom edge,
@@ -35,6 +35,7 @@ const HUM_LOUD := -4.0      # decibels
 var app: Node
 var prop: Node3D
 var button: PushButton
+var liftgate: Hinge
 var sections: Array[MeshInstance3D] = []   # from the bottom up
 var opening := 0.0          # 0 shut, 1 all the way up: how far along its run the door is
 var heading := 0            # +1 going up, -1 coming down, 0 standing still
@@ -104,6 +105,9 @@ func press() -> void:
 		heading = -1
 	else:
 		heading = -_last
+	if heading < 0 and liftgate and (liftgate.holder or not liftgate.body.freeze or absf(liftgate.angle()) > Hinge.LATCHED):
+		heading = 0
+		return
 	_last = heading
 	_hum.play()
 	set_physics_process(true)

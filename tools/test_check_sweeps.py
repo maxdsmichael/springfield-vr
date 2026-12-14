@@ -317,10 +317,14 @@ class FurnishedClearance(unittest.TestCase):
         if not built:
             self.skipTest('build the rooms to check their moving parts')
         # These parts are coupled. Godot tests their permitted joint positions
-        # in toilet.gd and oven.gd, while a mesh sweep moves them independently.
+        # in the room tests, while a mesh sweep moves them independently.
         paired = {
             'kitchen': [('oven door', 'oven rack 1'), ('oven door', 'oven rack 2'),
                         ('dishwasher door', 'dishwasher rack upper'), ('dishwasher door', 'dishwasher rack lower')],
+            # The liftgate only opens under the fully raised shutter. The
+            # garage test sweeps both motions, including each section's rib.
+            'garage': [('car liftgate', 'garage door section ' + section)
+                       for section in ('2', '2 rib', '3', '3 rib', '4')],
             **{room: [('toilet lid', 'toilet seat')] for room in ('bathroom', 'half-bath', 'parents-bathroom')},
         }
         for path in built:

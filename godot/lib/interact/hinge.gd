@@ -38,6 +38,7 @@ const SETTLE := 10        # physics steps: a hand that has just let go pushes no
 var low := 0.0                        # radians: as far as it goes the other way (usually 0, shut)
 var high := deg_to_rad(110.0)         # radians: fully open
 var shut_within := deg_to_rad(6.0)    # nearer than this to shut, it closes itself. 0: it never latches
+var stay_open_within := 0.0          # a supported lid rests on its upper stop until taken again
 var stays := false                    # it moves only in a hand, and stands still wherever it is let go: a tap's spout
 var body: RigidBody3D
 var _rest: Transform3D                # the body when shut
@@ -336,6 +337,11 @@ func _on_taken(c: XRController3D) -> void:
 # The hand that let go pushes nothing until it is back out on the side it held the door from. It may
 # be inside the door, or right through it (pushed past its stop): drawing it back mustn't drag the door.
 func _on_released(c: XRController3D) -> void:
+	# An extended lift support takes the weight at the top. A hand
+	# returning for the lip mustn't push it away before it can grip.
+	if stay_open_within > 0 and angle() >= high - stay_open_within and _hand_speed > -0.4:
+		set_angle(high)
+		_latch(true)
 	# Let go, it swings on no faster than the hand was going: a held door lags its hand a little, and
 	# a hand that stopped and let go leaves the door where it is.
 	if not body.freeze:

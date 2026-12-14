@@ -74,17 +74,17 @@ var total_panels := 0
 var all_clean := false
 
 
-func setup(car: MeshInstance3D, panels: Array, frame: Node3D) -> void:
+func setup(car: MeshInstance3D, panels: Array, outside: bool) -> void:
 	set_process(false)
-	_car = frame
-	_outside = frame != car
+	_car = car
+	_outside = outside
 	var jobs := []
 	for mesh: MeshInstance3D in panels:
 		if mesh == null or mesh.mesh == null or _coats.has(mesh):
 			continue
 		var coat := Coat.new()
 		coat.mesh = mesh
-		coat.rest = frame.global_transform.affine_inverse() * mesh.global_transform
+		coat.rest = car.global_transform.affine_inverse() * mesh.global_transform
 		coat.sections = 5 if mesh == car else 1
 		total_panels += coat.sections
 		var local_box: AABB = coat.rest * mesh.mesh.get_aabb()
@@ -132,19 +132,8 @@ func apply_panel_materials(mesh: MeshInstance3D) -> void:
 			is_glass = true
 		var paint := ShaderMaterial.new()
 		paint.shader = GLASS_PAINT if is_glass else PAINT
-		if current is BaseMaterial3D:
-			var old := current as BaseMaterial3D
-			paint.set_shader_parameter("base_color", old.albedo_color)
-			if not is_glass and old.albedo_texture != null:
-				paint.set_shader_parameter("base_picture", old.albedo_texture)
-		elif current is ShaderMaterial:
-			var sm := current as ShaderMaterial
-			var bc = sm.get_shader_parameter("base_color")
-			if bc is Color:
-				paint.set_shader_parameter("base_color", bc)
-			var bp = sm.get_shader_parameter("base_picture")
-			if not is_glass and bp is Texture2D:
-				paint.set_shader_parameter("base_picture", bp)
+		if is_glass and current is BaseMaterial3D:
+			paint.set_shader_parameter("base_color", current.albedo_color)
 		paint.set_shader_parameter("grain", GRAIN)
 		paint.set_shader_parameter("dirt", coat.texture)
 		paint.set_shader_parameter("rest_pose", coat.rest)

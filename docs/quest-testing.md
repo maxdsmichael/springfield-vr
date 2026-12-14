@@ -44,6 +44,8 @@ The same tour changes TV channels, inserts a tape, watches the grill flare at ar
 
 Use `base weather` for the full house and extra outdoor checks, including a walk towards the house, the view back from the treehouse and the patio flare. For a shorter check, `crossings base` starts in Bart's room and covers the doorways and stairs with all doors open. Walks include the jump from the preceding view. The `early` column counts how many late intervals fell in the first half-second of each walk. Run the full tour as well as the difficult views before changing a rendering default.
 
+The last two house views cover the cars. In `sedan_bay` the hood rises a second into the view. In `wagon_gate` both cars have their hoods and cargo spaces open and the garage shutter is up. Compare the earlier `view_garage` step for the original view with everything shut.
+
 With the app closed and the markers in place, launch from the headset or use the commands below. The proximity override is only for an unattended tour.
 
 ```sh

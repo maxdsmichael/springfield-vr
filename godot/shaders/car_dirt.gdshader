@@ -4,8 +4,6 @@
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 
-uniform sampler2D base_picture : source_color, hint_default_white, filter_nearest;
-uniform vec4 base_color : source_color = vec4(1.0);
 uniform vec3 tint : source_color = vec3(1.0);
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform sampler2D dirt : repeat_disable, filter_linear;
@@ -51,36 +49,15 @@ void fragment() {
 	vec3 fine = texture(grain, panel * vec2(2.35, 2.15) + vec2(0.37, 0.19)).rgb;
 	float low = 1.0 - smoothstep(0.28, 1.28, car_point.y);
 	float arch = 1.0 - smoothstep(0.26, 0.96, abs(abs(car_point.z) - 1.38));
-	float mud_density = clamp(0.18 + marks.r * 0.34 + fine.g * 0.16 + low * (0.20 + 0.28 * arch)
-		+ marks.g * (0.22 + low * 0.18) + marks.b * n.x * 0.20, 0.0, 0.96);
-
-	// No cut-out here: see-through and cut-out surfaces get car_glass_dirt (car_wash.gd), and the
-	// opaque materials this replaces drew every pixel whatever its alpha. A discard would also stop
-	// the GPU skipping hidden pixels early over the whole car.
-	vec3 paint = texture(base_picture, UV).rgb * base_color.rgb;
-	// The game gave both cars pink paint. Replace only the wagon's body swatches,
-	// leaving the chrome, lights, windows, rack and tires in their original colours.
-	if (!outside && UV.x > 0.219 && UV.x < 0.25 && (UV.y > 0.90 || (UV.y > 0.40 && UV.y < 0.44))) {
-		paint = UV.y < 0.42 ? vec3(0.88,0.213,0.036) : vec3(1.0,0.314,0.046);
-	}
-	// Pressed wheel covers on the wagon. Drawing on the original wheel keeps every detail
-	// under the same grime and wet sheen, with no extra meshes or collision surfaces.
-	if (!outside && bodywork && abs(car_point.x) > 0.867 && car_point.y < 0.5) {
-		vec2 hub = vec2((car_point.z - (car_point.z < 0.0 ? -1.475 : 1.313)) * 0.88, car_point.y - 0.3025);
-		float d = length(hub);
-		if (d < 0.172) {
-			paint = mix(vec3(0.26,0.26,0.31), vec3(0.74,0.80,0.87), smoothstep(-0.03,0.02,hub.y - hub.x * 0.42));
-			if (d > 0.157 || abs(d - 0.081) < 0.004) { paint = vec3(0.09,0.073,0.10); }
-			if (d < 0.06) { paint = vec3(0.52,0.54,0.61); }
-			if (d > 0.099 && d < 0.13 && cos(atan(hub.y,hub.x)*8.0) > 0.44) {
-				paint = vec3(0.064,0.05,0.072);
-			}
-		}
-	}
+	// A broad wash of road dust below the belt line and a few darker spatters
+	// at the wheels. The upper paint stays a single readable cartoon colour.
+	float mud_density = 0.09 + low * (0.09 + 0.16 * arch)
+		+ marks.r * 0.05 + low * low * (marks.g * 0.18 + fine.g * 0.06);
+	vec3 paint = COLOR.rgb;
 
 	// Crisp PowerWash stripping threshold so partial brush edges read as sharp clean vs. caked mud:
 	float caked = smoothstep(0.04, 0.62, residual) * mud_density * (outside ? 0.48 : 0.66);
-	vec3 dry_soil = mix(vec3(0.14, 0.095, 0.062), vec3(0.46, 0.34, 0.20), clamp(marks.r * 0.75 + fine.r * 0.35, 0.0, 1.0));
+	vec3 dry_soil = mix(vec3(0.14, 0.095, 0.062), vec3(0.46, 0.34, 0.20), clamp(marks.r * 0.46 + 0.2, 0.0, 1.0));
 	vec3 wet_soil = dry_soil * 0.64;
 	vec3 soil = mix(dry_soil, wet_soil, wet * 0.75);
 

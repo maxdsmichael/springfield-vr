@@ -134,6 +134,7 @@ Open questions:
 - Only Marge's car: the room is 5.6 m wide, a little narrow for two cars 
 - The colours are from the game's garage, not sampled from the show.
 - The big door rolls up onto the real driveway, which is part of the front yard.
+- Lift both hoods and check the engine bays. Leave each lid raised, take it again and lower it. Try putting something small in the sedan's trunk. Open the garage door, raise the wagon's liftgate and try the wall button. The garage door should wait for the gate to latch.
 - Take the hose nozzle through the open garage door. Wash the sedan, then return the nozzle and check that the hose winds in.
 - A wall light switch by the house door, as well as the chain?
 

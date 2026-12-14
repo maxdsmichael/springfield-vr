@@ -25,6 +25,7 @@ func run(t: Node) -> void:
 	await _yard_work(t)
 	await _drivers(t)
 	await _bulb(t)
+	await _car_lids(t)   # finishes outside, behind the sedan
 
 
 func _yard_work(t: Node) -> void:
@@ -202,8 +203,118 @@ func _wash_outside(t: Node, car: Node) -> void:
 	var parts := []
 	for coat in wash._coats.values():
 		parts.append([coat.scores,coat.totals])
-	t.check("%s can finish all nine sections from outside (%d, %s)" % [car.prop.name, wash.panels_completed, parts],
-			wash.total_panels == 9 and wash.panels_completed == 9 and wash.all_clean and is_equal_approx(wash.clean_progress(),1.0))
+	t.check("%s can finish all eleven sections from outside (%d, %s)" % [car.prop.name, wash.panels_completed, parts],
+			wash.total_panels == 11 and wash.panels_completed == 11 and wash.all_clean and is_equal_approx(wash.clean_progress(),1.0))
+
+
+# The independent mesh sweep crosses a closed shutter. Check the two
+# allowed paths here, with each section in its real place along the track.
+func _gate_clearance(t: Node, shutter: Node, gate: Hinge) -> void:
+	var panels: Array[MeshInstance3D] = []
+	for section: MeshInstance3D in shutter.sections:
+		panels.append(section)
+		for detail in section.get_children():
+			if detail is MeshInstance3D:
+				panels.append(detail)
+	var closed := gate.body.global_transform * gate._box
+	var clear := true
+	var locked := true
+	for step in 51:
+		shutter.opening = step / 50.0
+		shutter._place()
+		if step < 50 and gate.takeable(t.left):
+			locked = false
+		for panel in panels:
+			if closed.intersects(panel.global_transform * panel.mesh.get_aabb()):
+				clear = false
+	t.check("the moving shutter clears the closed hatch", clear)
+	t.check("a partly open shutter keeps the hatch latched", locked and gate.takeable(t.left))
+	var lowest := INF
+	for panel in panels:
+		var bounds := panel.global_transform * panel.mesh.get_aabb()
+		lowest = minf(lowest, bounds.position.y)
+	var gap := INF
+	for step in 51:
+		gate.set_angle(gate.high * step / 50.0)
+		var bounds := gate.body.global_transform * gate._box
+		gap = minf(gap, lowest - bounds.end.y)
+	t.check("the entire hatch arc clears the raised shutter (%.0f mm)" % (gap * 1000), gap > 0)
+	gate.tidy()
+
+
+# Approach each catch from outside. The same rays that find a shut lid
+# must see the engine or the load floor through the actual opening.
+func _car_lids(t: Node) -> void:
+	var shutter: Node = t._behaviour("garage_door (garage door opener)")
+	t.app.house.tidy()
+	var cars := [t._behaviour("marges_car (marges car)")]
+	if t.app.house.has_node("front-porch"):
+		cars.append(t._behaviour("homers_car (homers car)"))
+	for car: Node in cars:
+		t.check("the car has a hood and a rear lid", car != null and car.lids.size() == 2)
+		if car == null or car.lids.size() != 2:
+			continue
+		var state := car.get_world_3d().direct_space_state as PhysicsDirectSpaceState3D
+		t.app.player.spawn(car.frame.to_global(Vector3(1.48,0,.5)),0)
+		for lid: Hinge in car.lids:
+			var label: String = str(car.prop.name, " ", lid.part.name)
+			var front := lid.part.name == &"moving car hood"
+			var gate := lid.part.name == &"moving car liftgate"
+			var origin := Vector3(0,1.12,-1.56 if front else 1.97)
+			var target := Vector3(origin.x,.38,origin.z)
+			var handle := Vector3(0,.76,2.285)
+			if front:
+				handle.z = -2.28 if car.sedan else -2.355
+			if gate:
+				handle = Vector3(0,.71,2.287)
+				origin = Vector3(0,.61,2.58)
+				target = Vector3(0,.61,1.17)
+				t.check(label + " waits for the shutter", not lid.takeable(t.left))
+				_gate_clearance(t, shutter, lid)
+			await t._frames(5)
+			var ray := PhysicsRayQueryParameters3D.create(car.frame.to_global(origin), car.frame.to_global(target), Layers.HAND_WORLD|Layers.HINGED)
+			var hit := state.intersect_ray(ray)
+			t.check(label + " catches the hand and jet when closed", hit.get("collider") == lid.body and lid.body.get_meta("car_wash",null) == car.wash)
+			var hand: XRController3D = t.left if front else t.right
+			var at_grip: Vector3 = car.frame.to_global(handle)
+			await t._go(hand, at_grip)
+			await t._grip(hand, true)
+			t.check(label + " can be taken at the lip", lid.holder == hand)
+			var angle := rad_to_deg(lid.high) - 2.0
+			await t._swing(hand,lid,at_grip,angle)
+			await t._grip(hand,false)
+			await t._go(hand, hand.global_position + Vector3.RIGHT*.23 + Vector3.UP*.15)
+			await t._frames(15)
+			var held := rad_to_deg(lid.angle())
+			t.check(label + " stays raised after release (%.1f degrees)" % held, absf(held-angle)<4)
+			hit = state.intersect_ray(ray)
+			t.check(label + " exposes a solid compartment", hit.has("collider") and hit.collider.has_meta("prop") and hit.collider.get_meta("prop") == car.prop)
+			if gate:
+				shutter.press()
+				t.check("the shutter waits for the liftgate to latch", shutter.heading == 0 and not shutter._hum.playing)
+				var gate_box: AABB = lid.part.global_transform * lid.part.mesh.get_aabb()
+				t.check("the liftgate clears the raised shutter", gate_box.end.y < shutter.door_box().position.y)
+				var down := PhysicsRayQueryParameters3D.create(car.frame.to_global(Vector3(0,.75,1.97)),car.frame.to_global(Vector3(0,.33,1.97)),Layers.HAND_WORLD)
+				hit = state.intersect_ray(down)
+			if not front:
+				t.check(label + " has a reachable cargo floor", hit.has("position") and absf(car.frame.to_local(hit.position).y - .473) < .004)
+			var grip_local: Vector3 = lid._rest.affine_inverse() * at_grip
+			await t._go(hand,lid.part.to_global(grip_local))
+			await t._grip(hand,true)
+			await t._frames(3)
+			t.check(label + " can be taken again while open (distance %.3f)" % lid.distance(hand.global_position), lid.holder == hand)
+			await t._swing(hand,lid,at_grip,1.5,held)
+			await t._grip(hand,false)
+			await t._frames(28)
+			t.check(label + " latches with the hand off it", lid.body.freeze and absf(lid.angle()) < .01)
+			if gate:
+				shutter.press()
+				t.check("the shutter can close after the gate clicks home", shutter.heading == -1 and not lid.takeable(hand))
+				shutter.tidy()
+			lid.set_angle(lid.high * .7)
+			t.app.house.tidy()
+			t.check(label + " resets with Tidy", lid.body.freeze and absf(lid.angle()) < .01)
+	t.app.house.tidy()
 
 
 func _car_doors(t: Node) -> void:
@@ -460,15 +571,21 @@ func _drawn(view: RoomView) -> Array:
 	return [view.drawn.keys().filter(func(k: String) -> bool: return k.begins_with("room ")).size(), things, triangles]
 
 
-# Whether a point is inside a closed mesh: a line from it crosses the surface an odd number of times.
+# Each skin has thickness. A ray through the roof crosses both the
+# headliner and the roof panel. Check for enclosure above, below and
+# in front of the controls, independent of the number of layers.
 func _inside(mi: MeshInstance3D, point: Vector3) -> bool:
 	var faces := mi.mesh.get_faces()
-	var from := mi.global_transform.affine_inverse() * point
-	var crossings := 0
-	for i in range(0, faces.size(), 3):
-		if Geometry3D.ray_intersects_triangle(from, Vector3(0.013, 1.0, 0.007), faces[i], faces[i + 1], faces[i + 2]) != null:
-			crossings += 1
-	return crossings % 2 == 1
+	var origin := mi.to_local(point)
+	for direction: Vector3 in [Vector3.UP, Vector3.DOWN, Vector3.FORWARD]:
+		var covered := false
+		for i in range(0, faces.size(), 3):
+			if Geometry3D.ray_intersects_triangle(origin,direction,faces[i],faces[i+1],faces[i+2]) != null:
+				covered = true
+				break
+		if not covered:
+			return false
+	return true
 
 
 # How things are joined (headset review cards 50 to 56): the tools hang against the pegboard, the saws
@@ -910,19 +1027,15 @@ func _car_wash_drain_and_glass(t: Node) -> void:
 		t.check("spraying water across an open flame extinguishes it systemically via Fire.douse", not lighter_b.lit)
 
 	# 4. Power-washing Marge's hood, windshield/roof seam, and right doors strips grime cleanly (including
-	#    the sunken hood valley!), forms ZERO puddles on the hood or inside the car cabin, and sends muddy
+	#    the curved hood shoulder!), forms ZERO puddles on the hood or inside the car cabin, and sends muddy
 	#    runoff streaming across the concrete floor into the floor drain all on its own!
 	t.app.house.tidy()
 	await t._frames(4)
 	hose_b.open_spigot(1.0)
 	hose_b.nozzle.body.freeze = true
-	var car_body_col: CollisionObject3D = null
-	for b_col in t.app.house._solids.get_children():
-		if b_col is StaticBody3D and b_col.get_meta("prop", null) == car_b.prop and b_col.collision_layer == Layers.HAND_WORLD:
-			car_body_col = b_col
-			break
+	var hood: Hinge = car_b.prop.find_child("moving car hood", false, false).find_children("*","Hinge",false,false)[0]
 
-	# 4a. Wash across the sunken hood valley (from realistic waist height beside the raised fender ridge!),
+	# 4a. Wash across the curved hood shoulder (from realistic waist height beside the raised fender ridge!),
 	#     the hood crown, and the windshield/A-pillar/roof-to-door window seam:
 	for step in 72:
 		var local_target: Vector3
@@ -930,7 +1043,7 @@ func _car_wash_drain_and_glass(t: Node) -> void:
 		if step < 44:
 			# Spray from waist height (y = 1.02 m) beside the right fender across the raised fender ridge into the hood:
 			var su := float(step) / 43.0
-			local_target = Vector3(lerpf(0.66, -0.10, su), 0.81, -1.55)
+			local_target = Vector3(lerpf(0.66, -0.10, su), 0.86, -1.55)
 			from_pt = car_b.prop.to_global(Vector3(1.38, 1.03, -1.55))
 		else:
 			# Sweep right across the windshield, A-pillar, and roof-to-door window seam (|x| = 0.78, z = -0.82 .. +0.45):
@@ -943,11 +1056,9 @@ func _car_wash_drain_and_glass(t: Node) -> void:
 		hose_b.nozzle.body.global_transform = Transform3D(aim_basis, from_pt - aim_basis * hose_b._mouth)
 		await t._frames(1)
 
-	var hood_gutter_clean := true
-	if car_body_col != null:
-		var rem_center: float = car_b.wash.remaining_at(car_body_col, car_b.prop.to_global(Vector3(0.0, 0.82, -1.55)))
-		var rem_gutter: float = car_b.wash.remaining_at(car_body_col, car_b.prop.to_global(Vector3(0.58, 0.80, -1.55)))
-		hood_gutter_clean = rem_center < 0.35 and rem_gutter < 0.35
+	var rem_center: float = car_b.wash.remaining_at(hood.body, car_b.prop.to_global(Vector3(0.0, .872, -1.55)))
+	var rem_gutter: float = car_b.wash.remaining_at(hood.body, car_b.prop.to_global(Vector3(.58, .858, -1.55)))
+	var hood_gutter_clean := rem_center < 0.35 and rem_gutter < 0.35
 	var elevated_car_puddles := 0
 	var car_world_box: AABB = (car_b.prop.global_transform * car_b.prop.mesh.get_aabb()).grow(0.05)
 	for p_node: Node in t.get_tree().get_nodes_in_group(Water.PUDDLES):
@@ -955,7 +1066,7 @@ func _car_wash_drain_and_glass(t: Node) -> void:
 			var pp := (p_node as Node3D).global_position
 			if pp.y > 0.14 and car_world_box.has_point(pp):
 				elevated_car_puddles += 1
-	t.check("washing Marge's hood, windshield and roof seams cleans the sunken hood gutter and traps zero puddles on the hood or inside the cabin (elevated_puddles=%d)" % elevated_car_puddles,
+	t.check("washing Marge's hood, windshield and roof seams cleans the hood shoulder and traps zero puddles on the hood or inside the cabin (elevated_puddles=%d)" % elevated_car_puddles,
 			hood_gutter_clean and elevated_car_puddles == 0)
 
 	# 4b. Sweep the right passenger doors/fenders and shut the hose OFF — muddy water on the garage floor

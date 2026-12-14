@@ -255,7 +255,8 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
             p.need(str(part.get('name', '')).startswith('moving '), pw, 'a part with a knob must be a "moving " part')
         if 'hinge' in part:
             h = part['hinge']
-            p.need(isinstance(h, dict) and set(h) <= {'line', 'min', 'max', 'door'} and is_number(h.get('max')) and is_number(h.get('min', 0))
+            p.need(isinstance(h, dict) and set(h) <= {'line', 'min', 'max', 'door', 'tilt'} and is_number(h.get('max')) and is_number(h.get('min', 0))
+                   and is_number(h.get('tilt', 0)) and -90 <= h.get('tilt', 0) <= 90
                    and is_number(h.get('door', 0)) and 0 <= h.get('door', 0) <= h['max']
                    and isinstance(h.get('line'), list) and len(h['line']) == 2 and all(is_point(q) for q in h['line']),
                    pw, 'hinge needs "line" [[x,y,z],[x,y,z]] and "max" degrees ("min" is optional; "door": degrees open at the start makes it a door that stops the body)')

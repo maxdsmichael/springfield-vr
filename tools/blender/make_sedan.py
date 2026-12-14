@@ -1,114 +1,270 @@
-"""The family saloon, an original CC0 model. Run with blender -b --python tools/blender/make_sedan.py."""
+"""Original family cars, CC0. Run blender -b --python tools/blender/make_sedan.py.
+
+Both cars face north on level ground. The room builder seats the sedan on
+the driveway. Each skin, pane, light and lid is a whole island so the room
+specs can separate them without cutting any faces.
+"""
 import math
 import sys
 from pathlib import Path
 
-from mathutils import Matrix, Vector
-
 sys.path.insert(0, str(Path(__file__).parent))
 from make_garage import Model, INK, RUBBER, CHROME, STEEL, CREAM, RED, GOLD
 
-PINK, LIGHT, SHADE = '#F588AC', '#FFABBF', '#C9567C'
 GLASS = '#9CDDEA'
+PINK, ORANGE = '#FF8FBA', '#FF832C'
+BAY, CARPET = '#554351', '#66465A'
 
 
-def make():
-    m = Model('pink_sedan')
-    # Local north is up the drive. The four doors, handles and lamps separate in the room spec.
-    m.box(RUBBER, (0, 0, .292), (1.60, 4.39, .134))
-    for sign in (-1, 1):
-        x = sign*.863
-        m.box(SHADE, (x,-.1,.319), (.117,2.08,.112))
-        m.box(CHROME, (sign*.927,-.1,.328), (.016,2.08,.025))
-        # Squared-off door skins with a turned top lip, and tapered framed glass above the waist.
-        for lo, hi in [(-1.116,-.193),(-.135,.87)]:
-            m.rings(PINK, [[(x0,lo,z),(x1,lo,z),(x1,hi,z),(x0,hi,z)] for x0,x1,z in [
-                (sign*.822,sign*.905,.376), (sign*.822,sign*.943,.482),
-                (sign*.811,sign*.929,.8), (sign*.804,sign*.893,.866)]])
-            m.box(SHADE, (sign*.942,(lo+hi)/2,.522), (.015,hi-lo-.01,.034))
-            m.box(CHROME, (sign*.897,(lo+hi)/2,.861), (.025,hi-lo-.008,.02))
-            # Leave the windscreen posts on the body when the framed glass swings out.
-            roof_lo, roof_hi = max(lo,-.94), min(hi,.425)
-            def pane(paint, bottom, top, width):
-                m.rings(paint, [[(a*sign, y, z) for a,y in [(x0,y0),(x1,y0),(x1,y1),(x0,y1)]]
-                                for x0,x1,z,y0,y1 in [(.824-width,.824+width,.864,*bottom),
-                                                       (.692-width,.692+width,1.263,*top)]])
-            pane(GLASS,(lo+.03,hi-.03),(roof_lo+.03,roof_hi-.03),.004)
-            for a,b in [(lo,roof_lo),(hi-.035,roof_hi-.035)]:
-                pane(PINK,(a,a+.035),(b,b+.035),.018)
-            m.box(INK, (sign*.697,(roof_lo+roof_hi)/2,1.262), (.027,roof_hi-roof_lo-.004,.017))
-        m.box(SHADE, (sign*.849,-.164,.609), (.102,.057,.493))
-        m.pipe(INK, .023, (sign*.814,-.164,.85), (sign*.69,-.164,1.283))
-        # The arch has a high inner wall behind the tire and a rolled lip above it.
-        for y in (-1.534,1.396):
-            m.pipe(INK, .319, (sign*.665,y,.319), (sign*.932,y,.319), sides=20)
-            m.pipe(RUBBER, .248, (sign*.922,y,.319), (sign*.94,y,.319), sides=20)
-            m.pipe(CHROME,[.184,.162,.124],(sign*.935,y,.319),(sign*.95,y,.319),(sign*.954,y,.319),sides=16)
-            m.pipe(STEEL, .101, (sign*.952,y,.319), (sign*.962,y,.319), sides=16)
-            m.pipe(CREAM,.043,(sign*.958,y,.319),(sign*.969,y,.319),sides=8)
-            pts = [(sign*.912,y+.375*math.cos(i*math.pi/12),.32+.375*math.sin(i*math.pi/12)) for i in range(13)]
-            m.pipe(SHADE,.025,*pts,sides=8)
-        m.box(PINK, (sign*.866,1.033,.58), (.113,.32,.519))
-        m.box(PINK, (sign*.865,2.012,.578), (.131,.521,.47))
-        m.box(PINK, (sign*.864,-2.05,.59), (.123,.419,.477))
-        # A dent is a crease in the left fender itself, with two tiny folds catching the light.
-        for y0,y1 in [(.874,2.205),(-2.221,-1.14)]:
-            dent = sign == -1 and y0 > 0
-            sections = []
-            for t in (0,.30,.56,.69,.83,1):
-                y = y0 + t*(y1-y0)
-                dip = (.105 if t==.69 else .027 if t==.56 else 0) if dent else 0
-                sections.append([(sign*a,y,z) for a,z in [(.695,.66),(.925,.66),(.933-dip,.775),
-                                                           (.875-dip,.85-dip*.62),(.695,.837-dip*.27)]])
-            m.rings(PINK,sections)
-        m.box(RED,(sign*.861,-2.261,.637),(.107,.038,.285))
-        m.box(CHROME,(sign*.856,-2.277,.637),(.123,.024,.022))
-        m.box(GOLD,(sign*.932,2.116,.526),(.019,.137,.064))
-    # A low crown down the bonnet, short rear deck, tapered pillars and broad roof cap.
-    for y0,y1 in [(.86,2.278),(-2.28,-1.143)]:
-        m.box(PINK,(0,(y0+y1)/2,.537),(1.54,y1-y0-.012,.361))
-        m.rings(LIGHT, [[(x,y,z) for x,z in [(-.777,.705),(-.725,h),(-.21,h+.012),(.21,h+.012),(.725,h),(.777,.705)]]
-                       for y,h in [(y0,.841 if y0>0 else .797),(y1,.793 if y0>0 else .845)]])
-    for y0,y1 in [(1.002,.498),(-1.592,-1.025)]:
-        m.rings(GLASS, [[(-w,y-.005,z),(-w,y+.005,z),(w,y+.005,z),(w,y-.005,z)]
-                        for y,w,z in [(y0,.805,.843),(y1,.692,1.285)]])
-        for sign in (-1,1):
-            m.pipe(PINK, .043,(sign*.81,y0,.831),(sign*.693,y1,1.29),sides=8)
-            m.rings(PINK,[[(sign*a,b,z) for a,b in [(x-.036,y),(x+.036,y),(x+.036,d),(x-.036,d)]]
-                          for z,x,y,d in [(.827,.808,y0, .88 if y0>0 else -1.15),
-                                          (1.29,.679,y1, .446 if y0>0 else -.948)]])
-    m.rings(PINK, [[(-w+.06,a,z),(w-.06,a,z),(w,a+.06,z),(w,b-.06,z),
-                    (w-.06,b,z),(-w+.06,b,z),(-w,b-.06,z),(-w,a+.06,z)]
-                   for w,a,b,z in [(.728,-1.073,.55,1.272),(.736,-1.08,.56,1.312),(.641,-.973,.454,1.389)]])
-    # Twin round lamps, egg-crate grille, number plate recess and bumper guards.
-    m.box(INK,(0,2.28,.594),(.999,.046,.213))
-    for i in range(-6,7):
-        m.box(STEEL,(i*.074,2.309,.594),(.015,.022,.215))
-    for z in (.484,.594,.704):
-        m.box(CHROME,(0,2.315,z),(1.02,.028,.021))
+def arch(m, side, front, wagon, paint):
+    """One continuous wing. Its lower edge follows the wheel, even at the dent."""
+    sign = 1 if front else -1
+    start = .875 if front else 1.12
+    end = 2.334 if wagon else 2.26
+    axle = 1.427 if front else 1.554
+    cuts = [(start, .315), (axle - .37, .301)]
+    for j in range(1, 16):
+        a = j * math.pi / 16
+        cuts.append((axle - .37 * math.cos(a), .301 + .392 * math.sin(a)))
+    damaged = front and side == -1 and not wagon
+    cuts.append((axle + .37, .301))
+    if damaged:
+        cuts.extend([(1.858,.305), (1.92,.31)])
+    cuts += [(end - .22, .315), (end - .082, .328), (end, .39)]
+    rows = []
+    for t, low in cuts:
+        # Turn the corners into the nose and curl down over the bumpers.
+        turn = max(0, (t - end + .22) / .22) ** 2
+        h = .87 - .044 * (t-start)/(end-start) - .046*turn
+        dent = 0
+        if damaged:
+            dent = .114 * max(0, 1 - abs(t-1.797)/.148)
+        w = .948 - .09 * turn
+        lip = h - .055 - dent*.52
+        rows.append([(side*x, sign*t, z) for x, z in [
+            (.667, low), (w-.027, low), (w, low+.031), (w-dent, lip-.047),
+            (w-.022-dent, lip), (w-.079-dent, h-dent*.25), (.667, h-.009)]])
+    m.rings(paint, rows)
+    if damaged:
+        # Two tapered ink strokes follow the folds pressed into the metal.
+        crease = rows[17]
+        m.pipe(INK, [.002,.007,.004], rows[16][4], crease[4], rows[18][5], sides=6)
+        m.pipe(INK, [.005,.003,.001], crease[4], crease[3], rows[16][3], sides=6)
+    # One dark well behind the tyre, one domed hubcap, and a small painted centre.
+    y = sign * axle
+    m.rings(INK, [[(side*x, y + .379*math.cos(j*math.pi/16), .285 + .426*math.sin(j*math.pi/16))
+                   for j in range(17)] for x in (.649,.747)])
+    m.pipe(RUBBER, [.273,.322,.322,.295,.245],
+           *[(side*x, y, .322) for x in (.70,.74,.88,.927,.938)], sides=24)
+    m.pipe(INK, .197, (side*.928,y,.322), (side*.942,y,.322), sides=24)
+    m.pipe(CHROME, [.176,.156,.088], *[(side*x, y, .322) for x in (.941,.957,.966)], sides=24)
+    m.pipe(STEEL, .059, (side*.964,y,.322), (side*.969,y,.322), sides=16)
+
+
+def window(m, colour, side, lower, upper, width, fixed=False):
+    m.rings(colour, [[(side*a, y, z) for a,y in [(x-width,lo),(x+width,lo),(x+width,hi),(x-width,hi)]]
+                     for x,z,(lo,hi) in [(.846,.854,lower), (.697,1.283 if fixed else 1.265,upper)]])
+
+
+def flank(m, side, wagon, paint):
+    for front in (True, False):
+        arch(m, side, front, wagon, paint)
+    # Let the waist tuck in above the door handle. A single seam separates adjacent panels.
+    m.box(paint, (side*.858,-.12,.32), (.131,2.02,.085))
+    m.box(paint, (side*.864,-.164,.601), (.125,.042,.514))
+    window(m, INK, side, (-.184,-.144), (-.19,-.141), .018, fixed=True)
+    for lo, hi in [(-1.101,-.195),(-.129,.869)]:
+        rows = []
+        for x,z in [(.921,.366),(.948,.46),(.948,.739),(.931,.813),(.894,.858)]:
+            rows.append([(side*a,y,z) for a,y in [(.825,lo),(x,lo),(x,hi),(.825,hi)]])
+        m.rings(paint, rows)
+        a = max(lo+.034, -1.038 if wagon else -.899)
+        b = min(hi, .416)
+        window(m, GLASS, side, (lo+.024,hi-.024), (a+.024,b-.024), .003)
+        for y,t in [(lo,a),(hi-.026,b-.026)]:
+            window(m, paint, side, (y,y+.026), (t,t+.026), .015)
+    window(m, paint, side, (.873,1.023), (.420,.52), .032, fixed=True)
+    if wagon:
+        window(m, paint, side, (-1.201,-1.116), (-1.188,-1.087), .026, fixed=True)
+        window(m, GLASS, side, (-2.141,-1.199), (-1.926,-1.185), .003, fixed=True)
+        window(m, paint, side, (-2.232,-2.139), (-2.022,-1.921), .033, fixed=True)
+        # Quarter window sill, tapered into the hatch pillar.
+        m.box(paint, (side*.768,-1.664,.813), (.166,1.09,.086))
+        m.rings(paint, [[(side*x,-y,z) for x,y in [(a,r),(b,r),(b,r-.08),(a,r-.08)]]
+                        for a,b,r,z in [(.670,.853,2.244,.766),(.670,.855,2.214,.86),
+                                        (.684,.727,2.014,1.284)]])
+    else:
+        window(m, paint, side, (-1.579,-1.116), (-1.059,-.953), .029, fixed=True)
+        m.box(GOLD, (side*.944,2.014,.553), (.021,.137,.067))
+
+
+def cabin(m, wagon, paint):
+    m.box(RUBBER, (0,0,.294), (1.612,4.42,.125))
+    for y in (1.427,-1.554):
+        m.pipe(INK, .071, (-.77,y,.322),(.77,y,.322))
+    for side in (-1,1):
+        flank(m, side, wagon, paint)
+    # The glass meets the posts of both pairs of doors at the same rake.
+    for y0,y1 in [(1.009,.497)] + ([] if wagon else [(-1.559,-1.032)]):
+        m.rings(GLASS, [[(-w,y-.004,z),(-w,y+.004,z),(w,y+.004,z),(w,y-.004,z)]
+                        for y,w,z in [(y0,.838,.846),(y1,.697,1.292)]])
+    rear = -2.022 if wagon else -1.059
+    # A crowned roof with round shoulders, one broad patch of colour.
+    rows = []
+    for width, inset, z in [(.706,.01,1.268),(.731,0,1.3),(.704,.028,1.342),
+                            (.613,.10,1.376),(.395,.22,1.401)]:
+        row = []
+        for x,y,turn in [(1,.55-inset,0),(-1,.55-inset,1),(-1,rear+inset,2),(1,rear+inset,3)]:
+            for j in range(4):
+                angle = (turn + j/3)*math.pi/2
+                row.append((x*(width-.145)+.145*math.cos(angle),
+                            y + (.145 if y < 0 else -.145) + .145*math.sin(angle), z))
+        rows.append(row)
+    m.rings(paint, rows)
+    if wagon:
+        for x in (-.57,.57):
+            m.pipe(STEEL, .025, (x,-1.825,1.344), (x,-1.78,1.49),
+                   (x,-1.71,1.504), (x,.148,1.504), (x,.226,1.478), (x,.26,1.342))
+            m.pipe(STEEL, .019, (x,-.79,1.35), (x,-.79,1.51))
+        for y in (-1.721,.147):
+            m.pipe(STEEL, .02, (-.571,y,1.504), (.571,y,1.504))
+    else:
+        m.pipe(INK,.021,(.782,1.103,.83),(.782,1.103,.897))
+        m.pipe(INK,.006,(.782,1.103,.89),(.784,1.072,1.2),(.87,.983,1.277),(.831,.87,1.567),sides=6)
+        m.pipe(INK,.012,(.831,.872,1.56),(.831,.87,1.582))
+
+
+def deck(m, paint, start, end, base):
+    """Shallow crown, rolled outer lip and a grip just below it."""
+    d = 1 if end > 0 else -1
+    for side in (-1,1):
+        m.pipe(STEEL, .023, (side*.421,start,base-.004), (side*.544,start,base-.004))
+    sections = []
+    for t,fall in [(0,0),(.41,.009),(.86,.031),(.978,.043),(1,.069)]:
+        y = start+(end-start)*t
+        z = base-fall
+        sections.append([(x,y,z+h) for x,h in [
+            (-.662,-.042),(.662,-.042),(.662,-.009),(.601,0),
+            (.36,.011),(0,.016),(-.36,.011),(-.601,0),(-.662,-.009)]])
+    m.rings(paint, sections)
+    m.box(INK, (0,end-d*.021,base-.114), (.232,.047,.022))
+    m.box(CHROME, (0,end+d*.003,base-.103), (.192,.022,.021))
+    # Recessed liner and pair of ribs visible from below.
+    m.box(BAY, (0,(start+end)/2,base-.064), (1.088,abs(end-start)*.65,.04), -d*.036)
+    for x in (-.493,.493):
+        m.box(paint, (x,(start+end)/2,base-.09), (.047,abs(end-start)*.74,.026), -d*.036)
+
+
+def engine(m, wagon, paint):
+    # Deep well with a bulkhead at each end and liners behind the wheel arches.
+    end = 2.334 if wagon else 2.26
+    m.box(paint,(0,.955,.593), (1.688,.171,.528))
+    m.box(BAY,(0,1.577,.368), (1.352,1.226,.09))
     for s in (-1,1):
-        m.box(CHROME,(0,s*2.276,.354),(1.91,.148,.142))
-        m.box(RUBBER,(0,s*2.345,.35),(1.75,.018,.037))
-        m.box(PINK,(0,s*2.264,.24),(1.56,.105,.114))
-        for x in (-.54,.54):
-            m.box(RUBBER,(x,s*2.345,.359),(.064,.065,.193))
-        for i in (.61,.802):
-            m.pipe(INK,.102,(i*s,2.231,.61),(i*s,2.298,.61),sides=12)
-            m.pipe(CREAM,.084,(i*s,2.296,.61),(i*s,2.319,.61),sides=12)
-    m.box(CHROME,(0,-2.286,.568),(.386,.021,.176))
-    m.box('#F4CC78',(0,-2.299,.568),(.358,.012,.149))
-    m.pipe(INK,.022,(.753,1.042,.84),(.753,1.042,.895))
-    m.pipe(STEEL,.006,(.753,1.042,.89),(.754,1.019,1.2),(.84,.933,1.277),(.801,.82,1.567),sides=6)
-    m.pipe(INK,.012,(.801,.822,1.562),(.801,.82,1.582))
-    # Park on the 34 cm rise across the four metre driveway. Keep tires tangent to the concrete.
-    slope = Matrix.Rotation(math.atan(.34/4),3,'X')
-    for v in m.bm.verts:
-        v.co = slope @ v.co
-    low = Vector(min(v.co[i] for v in m.bm.verts) for i in range(3))
-    high = Vector(max(v.co[i] for v in m.bm.verts) for i in range(3))
-    print("Sedan bounds",low,high,"origin relative to bottom centre",-(low.y+high.y)/2,-low.z)
+        m.box(BAY, (s*.65,1.582,.574), (.055,1.175,.351))
+    # Air cleaner on the V, valve covers, plug leads, oil filler, radiator,
+    # battery with contrasting terminals and the translucent coolant bottle.
+    m.box(BAY,(0,1.53,.495), (.619,.691,.22))
+    for s in (-1,1):
+        m.box(STEEL,(s*.259,1.54,.605), (.176,.597,.117), -s*.22,'Y')
+        for i in range(4):
+            y = 1.35+i*.123
+            m.pipe('#A5413C',.014,(s*.316,y,.646),(s*.188,y,.703),(s*.056,1.318,.662),sides=6)
+    m.pipe(INK,.249,(0,1.566,.599),(0,1.566,.687),sides=24)
+    m.pipe(STEEL,[.263,.263,.23], (0,1.566,.682),(0,1.566,.709),(0,1.566,.732),sides=24)
+    m.pipe(CHROME,.041,(0,1.566,.726),(0,1.566,.747))
+    m.pipe(GOLD,.038,(-.253,1.267,.646),(-.253,1.267,.69))
+    m.box(INK,(0,2.082,.542), (1.126,.094,.295))
+    m.box(STEEL,(0,2.082,.689), (1.159,.106,.044))
+    m.pipe(RUBBER,.042,(.11,1.827,.575),(.191,1.94,.682),(.274,2.075,.654))
+    m.pipe(GOLD,.05,(-.31,2.083,.699),(-.31,2.083,.734))
+    m.box(INK,(-.48,1.63,.526),(.24,.373,.246))
+    m.box(STEEL,(-.481,1.63,.65),(.247,.389,.035))
+    for y,c in [(1.494,RED),(1.767,RUBBER)]:
+        m.pipe(c,.036,(-.512,y,.66),(-.512,y,.694))
+    m.pipe(CREAM,.105,(.491,1.374,.41),(.491,1.374,.646))
+    m.pipe('#428DC1',.063,(.491,1.374,.64),(.491,1.374,.691))
+    deck(m,paint,1.045,end+.019,.867)
+
+
+def hatch(m, paint):
+    # One slanted liftgate from the roof to the bumper. Its pane, lower
+    # panel and two narrow uprights all turn around the same roof hinge.
+    def panel(c, x1, x2, bottom, top, depth):
+        m.rings(c, [[(x*width, -y+b, z) for x,b in [(x1,0),(x2,0),(x2,depth),(x1,depth)]]
+                   for y,z,width in [bottom,top]])
+    sill = (2.337,.438,.661)
+    belt = (2.211,.849,.661)
+    crown = (2.024,1.302,.678)
+    panel(paint,-1,1,sill,belt,.059)
+    panel(GLASS,-.94,.94,belt,crown,.009)
+    for s in (-1,1):
+        panel(paint,s*.94,s,belt,crown,.034)
+    m.box(paint,(0,-2.013,1.287),(1.363,.04,.038))
+    m.box(INK,(0,-2.260,.701),(.304,.054,.064))
+    m.box(CHROME,(0,-2.287,.716),(.277,.026,.028))
+
+
+def cargo(m, wagon, paint):
+    # The mat is the real cargo floor. Objects can rest in the well.
+    m.box(CARPET, (0,-1.765,.412), (1.336,1.002,.122))
+    for s in (-1,1):
+        m.box(CARPET, (s*.651,-1.701,.574), (.056,.894,.313))
+    if wagon:
+        m.box(BAY,(0,-1.329,.636),(1.38,.098,.431))
+        m.box(paint,(0,-2.263,.372),(1.562,.111,.121))
+        hatch(m,paint)
+    else:
+        m.box(paint,(0,-1.356,.608),(1.675,.472,.487))
+        m.box(paint,(0,-2.215,.545),(1.536,.096,.354))
+        deck(m,paint,-1.598,-2.282,.865)
+        m.box(CHROME,(0,-2.269,.559),(.386,.021,.176))
+        m.box('#F4CC78',(0,-2.283,.559),(.358,.012,.149))
+
+
+def face(m, wagon, paint):
+    end = 2.334 if wagon else 2.26
+    m.box(paint,(0,end-.048,.525),(1.66,.104,.39))
+    m.box(INK,(0,end+.006,.579),(1.014,.038,.235))
+    if wagon:
+        for z in (.517,.58,.643):
+            m.box('#FFB468',(0,end+.029,z),(1.025,.02,.025))
+    else:
+        for i in range(-4,5):
+            m.box(STEEL,(i*.11,end+.026,.58),(.032,.017,.224))
+        m.box(CHROME,(0,end+.034,.586),(1.018,.012,.023))
+    for s in (-1,1):
+        for x in ([.697] if wagon else [.603,.798]):
+            r = .139 if wagon else .095
+            m.pipe(INK,r,(s*x,end-.044,.594),(s*x,end+.033,.594),sides=20)
+            m.pipe(CREAM,[r-.015,r-.024],(s*x,end+.031,.594),(s*x,end+.054,.594),sides=20)
+        if wagon:
+            for x in (.37,.688):
+                m.box(INK,(s*x,-2.450,.338),(.238,.014,.104))
+                m.box(RED,(s*x,-2.457,.338),(.211,.005,.079))
+        else:
+            m.box(RED,(s*.788,-2.264,.59),(.159,.03,.203))
+        # Broad chrome bumpers wrap around each corner in a single sweep.
+        reach = .109 if wagon else .104
+        lip = .017 if wagon else 0
+        m.rings(CHROME,[[(x,s*(end+dy+y),z) for y,z in [
+            (-.109,.263),(.064,.263),(reach,.286),(reach,.394),(.08,.421),(-.109,.421)]]
+            for x,dy in [(-.964,-.155),(-.935,-.058),(-.842,lip),(-.815,0),(.815,0),(.842,lip),(.935,-.058),(.964,-.155)]])
+        if not wagon:
+            for x in (-.551,.551):
+                m.box(RUBBER,(x,s*(end+.096),.35),(.069,.042,.206))
+
+
+def make(wagon):
+    m = Model('orange_wagon' if wagon else 'pink_sedan')
+    paint = ORANGE if wagon else PINK
+    cabin(m, wagon, paint)
+    engine(m, wagon, paint)
+    cargo(m, wagon, paint)
+    face(m, wagon, paint)
     m.save()
 
 
 if __name__ == '__main__':
-    make()
+    make(False)
+    make(True)

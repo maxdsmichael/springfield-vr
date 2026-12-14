@@ -36,32 +36,31 @@ func run(t: Node) -> void:
 	t.check("the mask built again matches the one built at load (%d and %d cells of paint)" % [copy.surface_total, body_coat.surface_total],
 			copy.surface_total == body_coat.surface_total and copy.surface_total > 1000)
 
-	# The body's paint shader has no cut-out: every point it paints must be opaque. (Cut-out and
-	# see-through surfaces get the glass shader.)
+	# Paint comes from the vertex colours. Glass must be on a separate
+	# surface so the opaque paint pass never draws over a window.
 	var looked := 0
 	var see_through := 0
-	var pictures := 0
+	var panes := 0
 	for coat in wash._coats.values():
 		var mi: MeshInstance3D = coat.mesh
 		for s in mi.mesh.get_surface_count():
 			var paint := mi.get_surface_override_material(s) as ShaderMaterial
+			if mi.mesh.surface_get_name(s) == "car_glass":
+				t.check("%s uses the glass shader for its window" % mi.name, paint != null and paint.shader == CarWash.GLASS_PAINT)
+				panes += 1
+				continue
+			t.check("%s has a washable paint surface" % mi.name, paint != null and paint.shader == CarWash.PAINT)
 			if paint == null or paint.shader != CarWash.PAINT:
 				continue
-			var colour: Variant = paint.get_shader_parameter("base_color")
-			var alpha: float = (colour as Color).a if colour is Color else 1.0
-			var picture: Variant = paint.get_shader_parameter("base_picture")
-			var image: Image = (picture as Texture2D).get_image() if picture is Texture2D else null
-			if image != null and image.is_compressed():
-				image.decompress()
-			pictures += 1 if image != null else 0
-			for uv: Vector2 in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_TEX_UV]:
-				var a := alpha
-				if image != null:
-					a *= image.get_pixel(posmod(floori(uv.x * image.get_width()), image.get_width()), posmod(floori(uv.y * image.get_height()), image.get_height())).a
+			var data := mi.mesh.surface_get_arrays(s)
+			var colours: PackedColorArray = data[Mesh.ARRAY_COLOR]
+			t.check("%s has a swatch at every vertex" % mi.name, colours.size() == data[Mesh.ARRAY_VERTEX].size())
+			for colour in colours:
 				looked += 1
-				if a < 0.5:
+				if colour.a < 1.0:
 					see_through += 1
-	t.check("the car's paint is opaque wherever it is painted (%d of %d points see-through, %d pictures read)" % [see_through, looked, pictures], looked > 0 and see_through == 0)
+	t.check("the body, four doors and liftgate have glass", panes == 6)
+	t.check("the car's paint is opaque (%d of %d points see-through)" % [see_through, looked], looked > 0 and see_through == 0)
 
 	# The side of the body behind the rear door, square on, at full pressure.
 	wash.reset()
@@ -77,13 +76,20 @@ func run(t: Node) -> void:
 	# The hood, from waist height beside the fender: the grazing jet stretches the brush.
 	wash.reset()
 	var from: Vector3 = car.prop.to_global(Vector3(1.38, 1.03, -1.55))
-	var aim: Vector3 = car.prop.to_global(Vector3(0.30, 0.81, -1.55))
+	var aim: Vector3 = car.prop.to_global(Vector3(0.30, 0.87, -1.55))
 	var hood := _hit(space, from, from + (aim - from) * 3.0)
-	t.check("a ray finds the washable hood", hood.get("collider") != null and hood.collider.has_meta(&"car_wash") and hood.normal.y > 0.48)
+	var lid: Hinge = car.prop.find_child("moving car hood", false, false).find_children("*", "Hinge", false, false)[0]
+	t.check("a ray finds the washable hood", hood.get("collider") == lid.body and hood.collider.has_meta(&"car_wash") and hood.normal.y > 0.48)
 	if not hood.is_empty():
 		_time_spray(wash, "spray_hood", hood.collider, hood.position, hood.normal, (aim - from).normalized())
 		t.check("the sprayed hood comes clean", wash.remaining_at(hood.collider, hood.position) < 0.01)
 		_check_reads(t, wash, hood.collider, hood.position, "hood")
+		var mark := lid.part.to_local(hood.position)
+		lid.set_angle(lid.high)
+		await t._frames(4)
+		var raised := lid.part.to_global(mark)
+		t.check("the washed spot moves with the hood", raised.distance_to(hood.position) > .25 and wash.remaining_at(lid.body, raised) < .01)
+		lid.tidy()
 	var tint := 0.0
 	wash.reset()
 	for i in 6:

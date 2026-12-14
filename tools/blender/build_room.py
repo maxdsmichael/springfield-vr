@@ -510,8 +510,14 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
     if prop.get('add') and whole:
         lo, hi = bounds(whole)
         report['props'][prop['name']]['whole'] = [round(v, 3) for v in hi - lo]
+    # Outline the frames and the edge of each panel. On a pressed
+    # fender the intermediate facets are one continuous sweep.
+    if prop.get('behaviour') in ('marges_car', 'homers_car'):
+        ob['ink_crease'] = 87
+        for panel in ob.children:
+            panel['ink_crease'] = 77
     if 'park' in prop:
-        # The model and its measured door splits share the original pitch. Rotate their
+        # The model and its measured panel splits share the original pitch. Rotate their
         # common parent once, then seat the lowest tread on the plane of the paving.
         parking = prop['park']
         low, high = next(b['box'] for b in spec['boxes'] if b['name'] == parking['slope'])
@@ -1171,14 +1177,23 @@ def link_part(scene, ob, piece: dict, prop: dict, part) -> None:
         child['button'] = [*piece['button']['push'], piece['button'].get('travel', 0.012)]
     if 'hinge' in piece:             # the line it swings about, in the part's own frame (see godot/lib/interact/hinge.gd)
         h = piece['hinge']
-        child['hinge'] = [c for p in h['line'] for c in Vector(p) - origin - centre]
+        # Align the hand's push plane with a raked panel. Counter-rotate
+        # the mesh and pivot so nothing moves in the model's closed pose.
+        child.rotation_euler.x = math.radians(h.get('tilt', 0))
+        local = child.rotation_euler.to_matrix().transposed()
+        if 'tilt' in h:
+            part.transform(local.to_4x4())
+        child['hinge'] = [c for p in h['line'] for c in local @ (Vector(p) - origin - centre)]
         child['swing'] = [h.get('min', 0), h['max']]
         if 'door' in h:              # a door of the room's own (godot/lib/interact/door.gd): how far open it starts
             child['door'] = h['door']
     if 'on' in piece and not ('swings' in piece or 'cloth' in piece):   # it rides on a part that moves: a knob on a door
         carrier = next(c for c in ob.children if c.name == piece['on'])
         child.parent = carrier
-        child.location = centre - carrier.location   # both were placed in the prop's frame, and props don't turn
+        child.location = centre - carrier.location
+        if carrier.rotation_euler.x:
+            child.rotation_euler.x = -carrier.rotation_euler.x
+            child.location = child.rotation_euler.to_matrix() @ child.location
         if 'door' in carrier:        # a hand takes the door by it
             child['handle'] = True
     if 'slide' in piece:

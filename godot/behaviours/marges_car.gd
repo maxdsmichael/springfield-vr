@@ -1,5 +1,5 @@
 # The station wagon and the sedan share their controls and their wash. Cabin measurements are
-# relative to the car floor. Only the sedan needs the uphill transform.
+# relative to the car floor. Both models inherit their parking angle from the room.
 extends Node3D
 
 const Trim := preload("res://lib/car_trim.gd")
@@ -11,7 +11,7 @@ const DRIVER_STAND_LOCAL := Vector3(-1.28, 0.0, -0.22)
 const SEAT_GRAB_LOCAL := Vector3(-0.58, 0.84, -0.22)
 const HORN_LOCAL := Vector3(-0.42, 0.827, -0.43)
 const SWITCH_LOCAL := Vector3(-0.626, 0.751, -0.496)
-const HEADLIGHTS_LOCAL := [Vector3(-0.731, 0.60, -2.40), Vector3(0.731, 0.60, -2.40)]   # the middles of the two headlight lenses
+const HEADLIGHTS_LOCAL := [Vector3(-0.697, 0.594, -2.388), Vector3(0.697, 0.594, -2.388)]   # the middles of the two headlight lenses
 
 var sedan := false
 var app: Node
@@ -22,6 +22,8 @@ var headlight_button: PushButton
 var headlights_on := false
 var honks := 0
 var doors: Array[Door] = []
+var lids: Array[Hinge] = []
+var _gate: Hinge
 var wash := CarWash.new()
 var radio := Radio.new()
 var frame: Node3D
@@ -45,13 +47,6 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	app = main
 	prop = the_prop as MeshInstance3D
 	frame = prop
-	if sedan:
-		# The model's local cabin is pitched at its original grade. Its
-		# parent aligns the whole assembly with the current driveway.
-		frame = Node3D.new()
-		frame.name = "uphill cabin"
-		frame.transform = Transform3D(Basis(Vector3.RIGHT, atan(.085)), Vector3(0,.12992,-.03041))
-		prop.add_child(frame)
 	if "weather" in app:
 		_weather = app.weather
 	_build_driver_seat()
@@ -101,32 +96,59 @@ func _build_bodywork() -> void:
 			mirror_shape.shape = housing
 			door.body.add_child(mirror_shape)
 			mirror_shape.global_position = frame.to_global(Vector3(side * 0.965, 0.90, -0.68))
-	for panel_mi: MeshInstance3D in panels:
-		_split_car_window_glass(panel_mi)
+	# The upper surfaces are their own wash sections. Keep them on the
+	# shared hinges so leaning, gripping, pushing and Tidy agree on the pose.
+	for panel: MeshInstance3D in prop.find_children("moving car *", "MeshInstance3D", false, false):
+		if panel in panels:
+			continue
+		var joints := panel.find_children("*", "Hinge", false, false)
+		if joints.is_empty():
+			continue
+		var lid := joints[0] as Hinge
+		lid.stay_open_within = deg_to_rad(5)
+		var skin := lid.body.get_child(0) as CollisionShape3D
+		skin.shape = panel.mesh.create_convex_shape()
+		skin.position = Vector3.ZERO
+		lids.append(lid)
+		panels.append(panel)
+		_lid_feedback(lid, panel)
+		if panel.name == &"moving car liftgate":
+			_gate = lid
+			# Both may move through the same space. A descending shutter
+			# owns it until it is parked overhead and the motor has stopped.
+			lid.allowed = func(_hand: XRController3D) -> bool:
+				return _opener != null and _opener.opening >= 1.0 and _opener.heading == 0
+	for panel: MeshInstance3D in panels:
+		_panel_paint(panel)
 	add_child(wash)
-	wash.setup(prop, panels, frame)
+	wash.setup(prop, panels, sedan)
 	wash.finished.connect(_clean)
 	for door in doors:
 		wash.bind_body(door.body, door.part as MeshInstance3D)
+	for lid in lids:
+		wash.bind_body(lid.body, lid.part as MeshInstance3D)
 	for body in app.house._solids.get_children():
 		if body is StaticBody3D and body.get_meta("prop", null) == prop and body.collision_layer == Layers.HAND_WORLD:
-			if sedan:
-				wash.bind_body(body, prop)
-				continue
-			# Add an inset weatherstrip seal under the windshield cowl, roof headliner, and rear hatch glass
-			# so high-pressure wash rays grazing acute pillar/door seams can never leak into the cabin:
-			for seal_cfg in [
-				[Vector3(1.36, 0.06, 2.02), Vector3(0.0, 1.25, 0.62), 0.0],
-				[Vector3(1.42, 0.06, 0.76), Vector3(0.0, 1.02, -0.66), deg_to_rad(37.0)],
-				[Vector3(1.38, 0.06, 0.72), Vector3(0.0, 1.00, 1.92), deg_to_rad(-42.0)],
-			]:
-				var scs := CollisionShape3D.new()
-				var sbox := BoxShape3D.new()
-				sbox.size = seal_cfg[0]
-				scs.shape = sbox
-				scs.transform = Transform3D(Basis(Vector3.RIGHT, float(seal_cfg[2])), seal_cfg[1])
-				body.add_child(scs)
 			wash.bind_body(body, prop)
+
+
+func _lid_feedback(lid: Hinge, panel: MeshInstance3D) -> void:
+	# Play at the latch. Gripping a raised hood or just touching the
+	# grip shouldn't make a second release sound.
+	var edge := panel.mesh.get_aabb()
+	var latch := edge.get_center()
+	latch.z = edge.position.z if panel.name == &"moving car hood" else edge.end.z
+	latch.y = edge.position.y
+	if panel.name == &"moving car liftgate":
+		latch = panel.transform.affine_inverse() * Vector3(0,.71,2.287)
+	lid.opened.connect(func():
+		Sounds.play("toaster_pop", panel.to_global(latch), -5, .88)
+		if lid.holder:
+			Haptics.clack(lid.holder, .42))
+	lid.shut.connect(func():
+		var weight := clampf((lid.closing_speed - Hinge.CLOSING) / 4.0, 0, 1)
+		var take := "garage_door_clunk" if weight > .55 else "laundry_shut"
+		Sounds.play(take, panel.to_global(latch), lerpf(-7,-1,weight), .92))
 
 
 func _build_driver_seat() -> void:
@@ -160,99 +182,50 @@ func _driver_door_open() -> bool:
 	return true
 
 
-# The wagon uses a palette swatch and the sedan uses a separate glass material. Keep the
-# triangles for collision and washing, but leave the window panes out of the black outline.
-func _split_car_window_glass(mi: MeshInstance3D) -> void:
-	if mi == null or not (mi.mesh is ArrayMesh):
+# Both original models use one glass colour. Keep the windows out of the
+# opaque ink hull. Pack every other swatch in vertex colours so a whole
+# engine or a two-tone door still takes just one opaque draw per panel.
+func _panel_paint(panel: MeshInstance3D) -> void:
+	var source := panel.mesh as ArrayMesh
+	var opaque := SurfaceTool.new()
+	opaque.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var glass: Array = []
+	for i in source.get_surface_count():
+		var material := source.surface_get_material(i) as BaseMaterial3D
+		var colour := material.albedo_color if material else Color.WHITE
+		var data := source.surface_get_arrays(i)
+		if colour.to_html(false) == "9cddea":
+			glass = data
+			continue
+		var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
+		var indices: PackedInt32Array = data[Mesh.ARRAY_INDEX]
+		opaque.set_color(colour)
+		for j in indices.size() if not indices.is_empty() else vertices.size():
+			var index := indices[j] if not indices.is_empty() else j
+			opaque.set_normal(normals[index])
+			opaque.add_vertex(vertices[index])
+	opaque.index()
+	var body := opaque.commit()
+	panel.mesh = body
+	panel.set_surface_override_material(0, null)
+	if glass.is_empty():
 		return
-	var am := mi.mesh as ArrayMesh
-	var new_mesh := ArrayMesh.new()
-	var new_overrides: Array[Material] = []
-	var glass_indices: Array[int] = []
-	var ink_st := SurfaceTool.new()
-	ink_st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var has_ink_tris := false
-	var any_glass := false
-
-	for s in am.get_surface_count():
-		var arr := am.surface_get_arrays(s)
-		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		var norms: PackedVector3Array = arr[Mesh.ARRAY_NORMAL] if arr[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
-		var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] if arr[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
-		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-		if idx.is_empty():
-			idx.resize(verts.size())
-			for k in verts.size():
-				idx[k] = k
-		var body_tris: Array[int] = []
-		var glass_tris: Array[int] = []
-		var tri_n := idx.size() / 3
-		var paint := am.surface_get_material(s) as BaseMaterial3D
-		var pane := sedan and paint != null and paint.albedo_color.to_html(false) == "9cddea"
-		for t in tri_n:
-			var is_glass := pane
-			if uvs.size() == verts.size():
-				var avg_uv := (uvs[idx[t * 3]] + uvs[idx[t * 3 + 1]] + uvs[idx[t * 3 + 2]]) / 3.0
-				if absf(avg_uv.x - 0.352) < 0.022 and (absf(avg_uv.y - 0.398) < 0.022 or absf(avg_uv.y - (1.0 - 0.398)) < 0.022):
-					is_glass = true
-			if is_glass:
-				glass_tris.append(t)
-				any_glass = true
-			else:
-				body_tris.append(t)
-		var base_mat := am.surface_get_material(s)
-		var ov_mat := mi.get_surface_override_material(s)
-		if not body_tris.is_empty():
-			var bst := SurfaceTool.new()
-			bst.begin(Mesh.PRIMITIVE_TRIANGLES)
-			for t in body_tris:
-				for k in 3:
-					var vi := idx[t * 3 + k]
-					if norms.size() == verts.size():
-						bst.set_normal(norms[vi])
-						ink_st.set_normal(norms[vi])
-					if uvs.size() == verts.size():
-						bst.set_uv(uvs[vi])
-					bst.add_vertex(verts[vi])
-					ink_st.add_vertex(verts[vi])
-					has_ink_tris = true
-			new_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, bst.commit_to_arrays())
-			new_mesh.surface_set_name(new_mesh.get_surface_count() - 1, am.surface_get_name(s))
-			if base_mat != null:
-				new_mesh.surface_set_material(new_mesh.get_surface_count() - 1, base_mat)
-			new_overrides.append(ov_mat)
-		if not glass_tris.is_empty():
-			var gst := SurfaceTool.new()
-			gst.begin(Mesh.PRIMITIVE_TRIANGLES)
-			for t in glass_tris:
-				for k in 3:
-					var vi := idx[t * 3 + k]
-					if norms.size() == verts.size():
-						gst.set_normal(norms[vi])
-					if uvs.size() == verts.size():
-						gst.set_uv(uvs[vi])
-					gst.add_vertex(verts[vi])
-			var gmat := StandardMaterial3D.new()
-			gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			gmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-			gmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-			gmat.albedo_color = Color(0.70, 0.90, 0.94, 0.22)
-			new_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, gst.commit_to_arrays())
-			var g_idx := new_mesh.get_surface_count() - 1
-			new_mesh.surface_set_name(g_idx, "car_glass")
-			new_mesh.surface_set_material(g_idx, gmat)
-			new_overrides.append(gmat)
-			glass_indices.append(g_idx)
-
-	if not any_glass:
-		return
-	mi.mesh = new_mesh
-	mi.set_meta("glass_surfaces", glass_indices)
-	for s in new_overrides.size():
-		mi.set_surface_override_material(s, new_overrides[s])
-	for child in mi.get_children():
+	for child in panel.get_children():
 		if child is MeshInstance3D and child.material_override == app.house.ink_material:
-			(child as MeshInstance3D).mesh = ink_st.commit() if has_ink_tris else ArrayMesh.new()
+			child.mesh = body
+	# Give the glass its own surface and keep it out of the hull above.
+	var combined := ArrayMesh.new()
+	combined.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, body.surface_get_arrays(0))
+	combined.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, glass)
+	combined.surface_set_name(1, "car_glass")
+	var pane := StandardMaterial3D.new()
+	pane.albedo_color = Color(.64,.89,.96,.24)
+	pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	combined.surface_set_material(1, pane)
+	panel.mesh = combined
+	panel.set_surface_override_material(1, null)
+	panel.set_meta("glass_surfaces", [1])
 
 
 func _build_controls() -> void:
@@ -394,15 +367,15 @@ func _build_washers() -> void:
 		_blades.append(parts.finish(frame, "wiper %d" % i))
 	_blade_angle(0)
 	if sedan:
-		Trim.letter(frame, "2 0 2 V X X", Vector3(0,.568,2.306), .062, Color("#392B40"))
+		Trim.letter(frame, "2 0 2 V X X", Vector3(0,.559,2.292), .052, Color("#392B40"))
 	else:
 		var plate := Trim.new()
-		plate.cushion(Vector3(0,.309,2.431), Vector3(.376,.15,.046), Color("#4C4140"))
-		plate.cushion(Vector3(0,.31,2.456), Vector3(.355,.128,.009), Color("#FADE97"))
+		plate.cushion(Vector3(0,.342,2.443), Vector3(.376,.15,.046), Color("#4C4140"))
+		plate.cushion(Vector3(0,.342,2.469), Vector3(.355,.128,.009), Color("#FADE97"))
 		for x in [-.132, .132]:
-			plate.bar(Vector3(x,.357,2.462),Vector3(.011,.007,.004),Color("#766975"))
+			plate.bar(Vector3(x,.388,2.475),Vector3(.011,.007,.004),Color("#766975"))
 		plate.finish(frame, "tailgate plate")
-		Trim.letter(frame, "S I M P", Vector3(0,.308,2.462), .067, Color("#3B3344"))
+		Trim.letter(frame, "S I M P", Vector3(0,.342,2.475), .067, Color("#3B3344"))
 		_find_garage.call_deferred()
 	_weather_time = 0
 
@@ -413,6 +386,7 @@ func _find_garage() -> void:
 			continue
 		if b.has_method("door_box"):
 			_opener = b
+			_opener.liftgate = _gate
 		if b.has_method("set_snow"):
 			_yard = b
 
@@ -435,9 +409,7 @@ func _blade_angle(t: float) -> void:
 
 
 func _screen(x: float, up: float) -> Vector3:
-	if sedan:
-		return Vector3(x, .852 + up*.659, -1.015 + up*.752)
-	return Vector3(x, .864 + up*.603, -1.067 + absf(x)*.175 + up*.798)
+	return Vector3(x, .852 + up*.657, -1.017 + up*.754)
 
 
 func _process(dt: float) -> void:
@@ -493,7 +465,7 @@ func _build_lights() -> void:
 	beam_mat.no_depth_test = false
 	beam_mat.albedo_color = Color(1.0, 0.95, 0.72, 0.24)
 
-	var lights := [Vector3(-.706,.61,-2.32),Vector3(.706,.61,-2.32)] if sedan else HEADLIGHTS_LOCAL
+	var lights := [Vector3(-.703,.594,-2.314),Vector3(.703,.594,-2.314)] if sedan else HEADLIGHTS_LOCAL
 	for pos: Vector3 in lights:
 		var cone := MeshInstance3D.new()
 		cone.mesh = beam_cone

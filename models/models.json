@@ -70,7 +70,16 @@
     "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_sedan.py",
     "licence": "CC0-1.0",
     "coloured": true,
-    "notes": "Inclined for the driveway, with a crumpled wing, bent aerial, chrome grille and inset headlights."
+    "notes": "Rounded fenders, a bent aerial, a crumpled wing, four doors and a separate hood and trunk. The builder handles the driveway pitch."
+  },
+  "orange_wagon": {
+    "file": "orange_wagon.glb",
+    "title": "Orange station wagon",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_sedan.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Original family wagon with a luggage rack, four doors, an engine bay and a roof-hinged rear window and gate."
   },
   "yard_rack": {
     "file": "yard_rack.glb",

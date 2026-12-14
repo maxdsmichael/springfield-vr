@@ -52,11 +52,11 @@ void fragment() {
 	if (car_point.z < -0.48 && n.z > n.x) {
 		spray = spritz;
 		float pivot = car_point.x < -0.08 ? -0.116 : 0.496;
-		vec2 arm = vec2(pivot - car_point.x, (car_point.y - (outside ? 0.852 : 0.864)) / (outside ? 0.659 : 0.603));
+		vec2 arm = vec2(pivot - car_point.x, (car_point.y - 0.852) / 0.657);
 		float theta = atan(arm.y, arm.x);
 		clear = step(0.055, theta) * step(theta, swept + 0.055) * step(0.12,length(arm)) * step(length(arm),0.47);
 	}
-	float dust = (1.0 - clear * 0.95) * smoothstep(0.05, 0.65, residual) * clamp(0.11 + marks.r * 0.38 + fine.g * 0.19, 0.0, 0.70);
+	float dust = (1.0 - clear * 0.95) * smoothstep(0.05, 0.65, residual) * clamp(0.055 + marks.r * 0.20 + fine.g * 0.07, 0.0, 0.70);
 	vec3 glass_rgb = mix(base_color.rgb, vec3(0.88, 0.97, 1.0), wet * 0.30 + shine * 0.45);
 	vec3 soil = mix(vec3(0.24, 0.19, 0.14), vec3(0.52, 0.43, 0.30), marks.r) * mix(1.0, 0.72, wet);
 

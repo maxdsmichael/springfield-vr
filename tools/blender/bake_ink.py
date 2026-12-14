@@ -102,6 +102,7 @@ def bake(objects: list, name: str, in_world: bool, out: str, ground=None) -> bpy
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.001)
 
     pos, other, idx = [], [], []
+    crease = math.radians(objects[0]['ink_crease']) if len(objects) == 1 and 'ink_crease' in objects[0] else CREASE
 
     def line(a, b):
         n = len(pos) // 3
@@ -119,7 +120,7 @@ def bake(objects: list, name: str, in_world: bool, out: str, ground=None) -> bpy
             continue
         if e.link_faces and all(f[silhouette] for f in e.link_faces):
             continue
-        if len(e.link_faces) == 2 and e.calc_face_angle(0) < CREASE:
+        if len(e.link_faces) == 2 and e.calc_face_angle(0) < crease:
             continue
         a, b = e.verts[0].co, e.verts[1].co
         # The ramp's bottom and its toe can both meet the same slab.
