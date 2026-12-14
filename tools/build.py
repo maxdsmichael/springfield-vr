@@ -16,6 +16,7 @@ from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check  # noqa: E402
+import driveway
 import game_files
 import validate  # noqa: E402
 from config import GAME_BLEND, GENERATED, OUT, ROOMS, ROOT, godot, load_local, run_blender  # noqa: E402
@@ -135,7 +136,12 @@ def leaf_layout(spec: dict, ox: float, oy: float, oz: float) -> dict:
     drive = [bounds(a, b, a[2] if 'slope' in box else b[2], b[2])
              for box in spec.get('boxes', []) if box['name'].startswith('driveway')
              for a, b in [box['box']]]
-    return {'trees': trees, 'edges': edges, 'paths': paths, 'plants': plants, 'drive': drive}
+    yard = {'trees': trees, 'edges': edges, 'paths': paths, 'plants': plants, 'drive': drive}
+    across, along = driveway.profile(spec)
+    if across:
+        yard['verges'] = {'x': [[ox + x, scale] for x, scale in across],
+                          'z': [[-oy - y, height] for y, height in reversed(along)]}
+    return yard
 
 
 def house_layout(rooms: list[str]) -> dict:

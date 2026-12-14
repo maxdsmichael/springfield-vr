@@ -213,7 +213,44 @@ func _driveway() -> void:
 			break
 	at = body.global_position
 	t.check("the sidewalk leads from the drive round to the front walk (you are at %s)" % at, at.x < 6.0 and absf(at.y + 0.33) < 0.03)
-	stick.push = Vector2.ZERO
+	# Cross from the last stepping stone, beside the garage and on either
+	# side of the tree. Use the real walker in both directions.
+	var drive: Node = t.app.weather.fall.drive
+	for point: Vector2 in [Vector2(9.77, 6.8), Vector2(10.79, 4.6), Vector2(17.37, 5.2), Vector2(17.37, 9.9)]:
+		# Begin at foot height. Dropping the body from the garage floor
+		# height would mix falling onto the bank with walking across it.
+		var start := Vector3(point.x, 0, point.y)
+		start.y = drive.ground_at(start) + .01
+		var west := start.x < 11.47
+		var direction := 1.0 if west else -1.0
+		var across := 11.85 if west else 16.0
+		stick.push = Vector2.ZERO
+		t.app.player.spawn(start, -direction * PI / 2)
+		await t._frames(35)
+		var lawn := body.global_position
+		await t._frames(18)
+		t.check("standing still beside the drive at %s" % lawn, body.global_position.distance_to(lawn) < .01)
+		var biggest_step := 0.0
+		for way: float in [direction, -direction]:
+			var onto := way == direction
+			var target := across if onto else lawn.x
+			stick.push = Vector2(0, t.app.player.walker.max_speed * (1 if onto else -1))
+			for frame in 180:
+				var height := body.global_position.y
+				await t.app.get_tree().physics_frame
+				biggest_step = maxf(biggest_step, absf(body.global_position.y - height))
+				if (body.global_position.x - target) * way >= 0:
+					break
+			at = body.global_position
+			var expected: float = drive.floor_at(at.z) if onto else lawn.y
+			t.check("walk %s the driveway at z %.2f without a detour (%s)" % ["onto" if onto else "off", start.z, at],
+					absf(at.x - target) < .06 and absf(at.z - start.z) < .15 and absf(at.y - expected) < .03)
+		t.check("no jolt crossing the lawn at z %.2f (%.3f m)" % [start.z, biggest_step], biggest_step < .025)
+		stick.push = Vector2.ZERO
+		await t._frames(5)
+		var stopped := body.global_position
+		await t._frames(18)
+		t.check("let go on the return to %s and stay there" % stopped, body.global_position.distance_to(stopped) < .01)
 	body._movement_providers.erase(stick)
 	stick.free()
 

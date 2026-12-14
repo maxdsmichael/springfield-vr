@@ -8,7 +8,7 @@ const SPACING := .15
 const DEEP := 4
 const DEPTH := [0.0, .024, .062, .115, .42]
 const RATE := [0.0, .00035, .0015, .005, .0045]
-const SHOULDER := .54
+var _verges := preload("res://lib/drive_verges.gd").new()
 var paint := ShaderMaterial.new()
 var bounds := AABB()
 var slabs: Array[AABB] = []
@@ -34,6 +34,7 @@ var _check_drift := false
 func setup(house: House, cover: Cover, drifts: Texture2D) -> void:
 	hide()
 	var layout := house.layout
+	_verges.setup(layout)
 	var yards: Dictionary = layout.get("yards", {})
 	if yards.is_empty():
 		return
@@ -63,8 +64,11 @@ func setup(house: House, cover: Cover, drifts: Texture2D) -> void:
 				breaks.append_array([step.position.z - .012, step.position.z, step.end.z])
 				break
 	if not slabs.is_empty():
-		edges.append_array([_drive.position.x - SHOULDER, _drive.position.x - .06,
-				_drive.position.x, _drive.end.x, _drive.end.x + .06, _drive.end.x + SHOULDER])
+		edges.append_array([_drive.position.x, _drive.end.x])
+		for point: Array in _verges.across:
+			edges.append(point[0])
+		for point: Array in _verges.along:
+			breaks.append(point[0])
 		# Keep the last dry row inside the sill, even with a coarse grid.
 		breaks.append(_drive.position.z - .01)
 		for slab in slabs:
@@ -164,10 +168,14 @@ func _build_surface(cover: Cover) -> void:
 	texels.resize(w * h)
 	shape.resize(w * h)
 	indices.resize((w - 1) * (h - 1) * 6)
+	var weights := PackedFloat32Array()
+	for east in _xs:
+		weights.append(_verges.sample(_verges.across, east))
 	var used := 0
 	for z in h:
 		var north := _zs[z]
 		var drive_y := floor_at(north)
+		var rise := _verges.sample(_verges.along, north)
 		for x in w:
 			var i := z * w + x
 			var east := _xs[x]
@@ -176,20 +184,18 @@ func _build_surface(cover: Cover) -> void:
 			if uv.x >= 0 and uv.y >= 0 and uv.x < Cover.SIZE and uv.y < Cover.SIZE:
 				exposure -= smoothstep(.12, .91, shade.get_pixel(int(uv.x), int(uv.y)).r)
 			var base := _ground.get_pixel(x, z).r
-			var bank := 0.0
-			if not slabs.is_empty() and north >= _drive.position.z and north <= _drive.end.z:
+			if not slabs.is_empty():
 				var side := maxf(_drive.position.x - east, east - _drive.end.x)
-				if side <= .0001:
+				var from_sill := north - _drive.position.z
+				if side > .0001:
+					base = maxf(base, bounds.position.y + weights[x] * rise)
+				elif from_sill >= 0 and north <= _drive.end.z:
 					base = maxf(base, drive_y)
-					# The apron sits under the eave. Wind carries a thinner
-					# layer right up to the shutter, ending at the threshold.
-					var from_sill := north - _drive.position.z
-					if from_sill < 1.0:
-						exposure = maxf(exposure, .30 + .70 * smoothstep(0, 1.0, from_sill))
-				elif side < SHOULDER:
-					# Wind packs a rounded skirt against the raised side of
-					# the concrete. It goes away when the blade reaches it.
-					bank = maxf(0, drive_y - base) * (1.0 - smoothstep(0, SHOULDER, side))
+				# Wind carries some snow under the eave. Fade it onto the
+				# adjoining grass, ending at the shutter and garage walls.
+				if from_sill >= 0 and from_sill < 1.0 and side < .55:
+					var blown := .30 + .70 * smoothstep(0, 1.0, from_sill)
+					exposure = maxf(exposure, blown * (1.0 - smoothstep(0, .55, side)))
 			# Wind can still carry flakes under the raised treehouse.
 			if under_tree.has_point(Vector2(east, north)):
 				exposure = maxf(exposure, .21)
@@ -204,7 +210,7 @@ func _build_surface(cover: Cover) -> void:
 			_ground.set_pixel(x, z, Color(base, exposure, 0))
 			points[i] = Vector3(east, base, north)
 			texels[i] = Vector2((x + .5) / w, (z + .5) / h)
-			shape[i] = Vector2(exposure, bank)
+			shape[i] = Vector2(exposure, 0)
 			if x == 0 or z == 0:
 				continue
 			if exposure == 0.0 and shape[i - 1].x == 0 and shape[i - w].x == 0 and shape[i - w - 1].x == 0:
@@ -285,6 +291,10 @@ static func _nearest(axis: PackedFloat32Array, pos: float) -> int:
 func ground_at(p: Vector3) -> float:
 	if _xs.is_empty():
 		return bounds.position.y
+	if p.x < _drive.position.x or p.x > _drive.end.x:
+		var rise := _verges.rise(p.x, p.z)
+		if rise > 0:
+			return bounds.position.y + rise
 	return _ground.get_pixel(_nearest(_xs, p.x), _nearest(_zs, p.z)).r
 
 

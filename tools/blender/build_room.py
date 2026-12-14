@@ -37,6 +37,7 @@ from mathutils.geometry import tessellate_polygon
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import driveway  # noqa: E402
 import picture_map  # noqa: E402  (plain arithmetic for "game_texture", shared with tools/test_tools.py)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import yard_meshes  # noqa: E402  (organic swept trees, multi-lobe foliage crowns, and striped catenary hammocks)
@@ -1390,6 +1391,27 @@ def flat(name: str, xs, ys, z: float, holes, up=True):
     return me, cells
 
 
+def driveway_surface(box, lo, hi, materials):
+    """Lawn meets both edges. Hands and feet can use the same continuous top.
+    Paint the control joints into that surface so they never float or catch."""
+    def divisions(a, b, count):
+        half = .007
+        return [a] + [a + (b - a) * i / count + d for i in range(1, count) for d in (-half, half)] + [b]
+
+    nx, ny = box.get('panels', (1, 1))
+    me, cells = flat(box['name'], divisions(lo.x, hi.x, nx), divisions(lo.y, hi.y, ny), 0, [])
+    me.materials.append(materials[box['colour']])
+    if nx > 1 or ny > 1:
+        me.materials.append(materials['joint'])
+        for face, (col, row) in zip(me.polygons, cells):
+            face.material_index = int(col % 2 or row % 2)
+    for v in me.vertices:
+        v.co.z = lo.z + (v.co.y - lo.y) * (hi.z - lo.z) / (hi.y - lo.y)
+    # The toe and apron already draw a line at the shared edge.
+    floor_seams(me, lambda a, b: a.y == b.y)
+    return me
+
+
 def floor_mesh(scene, spec: dict, M: dict) -> None:
     width, depth = spec['size']
     holes = spec.get('floor_holes', [])   # a stairwell: the flight comes up from the room below
@@ -1567,18 +1589,32 @@ def build_outdoors(scene, spec: dict, M: dict) -> None:
     stands; a sky dome over it all; and the roofs seen from here. No ceiling. The walls it lists are the
     house's own, seen from outside: build_shell makes them.
 
-    The ground is one level sheet, so it has no edges for the app to ink except round the house, where
-    walls stand on them. The dome is half a ball round the room's middle, painted with the room's sky
+    The ground is one sheet, including the banks beside a driveway. The dome is half a ball
+    round the room's middle, painted with the room's sky
     picture: it is "sky" (no collision, never darkened), and "dome" keeps it out of the ink outlines and
     tells the app to draw it unlit, so the picture's colours are the sky's."""
     o = spec['outdoors']
     width, depth = spec['size']
     cx, cy, radius = width / 2, depth / 2, o['radius']
-    holes = o.get('house', [])
+    holes = list(o.get('house', []))
     edge = radius * 1.05   # the ground reaches a little past the dome all round, so no gap shows at its foot
-    xs = sorted({cx - edge, cx + edge} | {c[0] for box in holes for c in box})
-    ys = sorted({cy - edge, cy + edge} | {c[1] for box in holes for c in box})
-    ground, _ = flat('ground', xs, ys, 0.0, holes)
+    across, along = driveway.profile(spec)
+    xs = {cx - edge, cx + edge} | {c[0] for box in holes for c in box}
+    ys = {cy - edge, cy + edge} | {c[1] for box in holes for c in box}
+    if across:
+        # Concrete owns the middle. Only subdivide enough to keep the
+        # twist across a triangle under a few millimetres.
+        lo, hi = next(b['box'] for b in spec['boxes'] if 'verges' in b)
+        holes.append([[lo[0], along[0][0]], [hi[0], along[-2][0]]])
+        xs.update(x for x, _ in across)
+        ys.update(y for y, _ in along)
+        for (a, low), (b, high) in zip(along, along[1:]):
+            count = math.ceil(abs(high - low) / .025)
+            ys.update(a + (b - a) * i / count for i in range(1, count))
+    ground, _ = flat('ground', sorted(xs), sorted(ys), 0.0, holes)
+    if across:
+        for v in ground.vertices:
+            v.co.z = driveway.sample(across, v.co.x) * driveway.sample(along, v.co.y)
     ground.materials.append(M['floor'])
     link(scene, 'ground', ground, kind='floor')
 
@@ -2239,7 +2275,12 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
             note(b['name'], lo, hi, 'fixed')
             continue
         foot = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))   # its own origin, so a "grabbable" box turns about itself
-        if 'slope' in b:   # a wedge the body walks up: a driveway up to a garage floor
+        if 'verges' in b:
+            me = driveway_surface(b, lo - foot, hi - foot, M)
+            link(scene, b['name'], me, foot, kind='wall', tag='fixed', solid=True, surface=b['surface'])
+            note(b['name'], lo, hi, 'fixed')
+            continue
+        if 'slope' in b:
             me, ramp = wedge_mesh(b['name'], lo - foot, hi - foot, b['slope'], M[b['colour']], max(0, foot.z))
             link(scene, b['name'], me, foot, kind='trim', tag='fixed', solid=True, ramp=ramp, surface=b.get('surface', 'wood'))
             note(b['name'], b['box'][0], b['box'][1], 'fixed')

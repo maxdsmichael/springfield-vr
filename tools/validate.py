@@ -574,6 +574,19 @@ def check_room(name: str, models: dict) -> Problems:
         if 'slope' in b:
             p.need(b['slope'] in WALLS and 'dots' not in b and b.get('tag', 'fixed') == 'fixed' and not b.get('wall'), f'{where} box "{b.get("name")}"',
                    f'"slope" is the wall a ramp climbs toward, one of {WALLS}: a fixed box, with no "dots" or "wall"')
+        if 'verges' in b:
+            verges = b['verges']
+            p.need(b.get('name') == 'driveway slope' and b.get('slope') == 'north' and 'outdoors' in spec and b.get('surface') == 'concrete'
+                   and {'driveway', 'driveway apron'} <= {item.get('name') for item in spec['boxes']}
+                   and isinstance(verges, dict) and set(verges) == {'west', 'east'} and is_box(b.get('box'))
+                   and all(is_point(v, 2) and 0 < v[1] < v[0] and v[0] - v[1] >= 2 * b['box'][1][2] for v in verges.values()),
+                   f'{where} box "{b.get("name")}"',
+                   'driveway verges need west and east [total width, level width], with twice the rise left for the bank')
+        if 'panels' in b:
+            panels = b['panels']
+            p.need('verges' in b and 'joint' in colours and is_point(panels, 2)
+                   and all(isinstance(n, int) and 1 <= n <= 16 for n in panels),
+                   f'{where} box "{b.get("name")}"', 'a graded drive takes [columns, rows] of panels and a joint colour')
         if 'dots' in b:
             d = b['dots']
             p.need(isinstance(d, dict) and set(d) == {'step', 'size', 'colour'} and is_number(d['step']) and is_number(d['size'])

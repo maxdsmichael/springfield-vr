@@ -201,6 +201,21 @@ func _through_windows(t: Node, camera: Camera3D) -> void:
 
 
 func _snow_cover(t: Node, drive: Node) -> void:
+	# The lawn stays banked after every flake is scraped away. Probe both
+	# seams, including the last few centimetres either side of the concrete.
+	var space: PhysicsDirectSpaceState3D = t.app.get_world_3d().direct_space_state
+	var leaves: RefCounted = t.app.weather.leaves.ground
+	for z: float in [4.6, 6.8, 10.32]:
+		var gap := 0.0
+		for x: float in [10.8, 11.12, 11.46, 11.48, 16.36, 16.38, 16.92, 17.22, 17.46]:
+			var p := Vector3(x, 0, z)
+			var height: float = drive.ground_at(p)
+			gap = maxf(gap, absf(height - leaves.height(p)))
+			for layer: int in [Layers.WORLD, Layers.HAND_WORLD]:
+				var ray := PhysicsRayQueryParameters3D.create(p + Vector3.UP * .1, p + Vector3.DOWN * .5, layer)
+				var hit := space.intersect_ray(ray)
+				gap = maxf(gap, absf(height - hit.get("position", Vector3.INF).y))
+		t.check("feet, hands, snow and leaves meet the same bank at z %.2f (gap %.4f m)" % [z, gap], gap < .005)
 	var lip := Vector3(14.7, drive.floor_at(3.87), 3.87)
 	t.check("a thinner layer blows under the eave onto the apron and the blade reaches it",
 			drive.depth(lip) > .006 and drive.depth(lip) < drive.depth(lip + Vector3.BACK * 1.5)
@@ -208,7 +223,7 @@ func _snow_cover(t: Node, drive: Node) -> void:
 			and drive.clear_at(lip, .19) > 0 and drive.depth(lip) < .001)
 	var top := Vector3(14.7, drive.floor_at(4.96), 4.96)
 	var lower := Vector3(15.2, drive.floor_at(10.32), 10.32)
-	var grass := Vector3(17.02, -.34, lower.z)
+	var grass := Vector3(17.225, lerpf(-.34, lower.y, .5), lower.z)   # halfway down the east bank
 	for p: Vector3 in [top, lower, grass, Vector3(4.6, -.34, 9), Vector3(5.64, -.33, 9),
 			Vector3(3, -.33, 12), Vector3(2, -.334, 16), Vector3(-1.5, -.33, 3),
 			Vector3(6.5, -.328, -7.7), Vector3(7, -.34, -10)]:
@@ -219,7 +234,7 @@ func _snow_cover(t: Node, drive: Node) -> void:
 			drive.depth(Vector3(21, -.34, 9)) > .02 and drive.depth(Vector3(6, 0, 0)) == 0
 			and drive.depth(Vector3(14, 0, 3)) == 0 and drive.depth(Vector3(5.6, 0, 6.35)) == 0)
 	var across := true
-	for i in 22:
+	for i in 24:
 		var p := lower + Vector3.RIGHT * .09 * i
 		p.y = drive.ground_at(p)
 		drive.clear_at(p, .19)

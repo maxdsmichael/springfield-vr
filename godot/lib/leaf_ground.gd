@@ -10,6 +10,7 @@ var _paving := Image.create_empty(Cover.SIZE, Cover.SIZE, false, Image.FORMAT_RF
 var _cover: Cover
 var _ramps: Array[AABB] = []
 var _grades: Array[Vector3] = []
+var _verges := preload("res://lib/drive_verges.gd").new()
 var _near := {}  # coarse cell -> small list of exact footprints
 var _hit: Obstacle
 
@@ -29,6 +30,7 @@ class Obstacle:
 
 func bake(layout: Dictionary, cover: Cover) -> void:
 	_cover = cover
+	_verges.setup(layout)
 	_near.clear()
 	_ramps.clear()
 	_grades.clear()
@@ -78,7 +80,13 @@ func _ramp(p: Vector3) -> int:
 
 func normal(p: Vector3) -> Vector3:
 	var i := _ramp(p)
-	return (Vector3.UP - _grades[i]).normalized() if i >= 0 else Vector3.UP
+	if i >= 0:
+		return (Vector3.UP - _grades[i]).normalized()
+	if _verges.rise(p.x, p.z) > 0:
+		# Match the incline over the width of a leaf.
+		return Vector3(_verges.rise(p.x - .03, p.z) - _verges.rise(p.x + .03, p.z), .06,
+				_verges.rise(p.x, p.z - .03) - _verges.rise(p.x, p.z + .03)).normalized()
+	return Vector3.UP
 
 
 func _blocked(p: Vector3, air: bool) -> bool:
@@ -113,7 +121,7 @@ func height(p: Vector3, air := false) -> float:
 	if i >= 0:
 		var mid := _ramps[i].get_center()
 		return mid.y + _grades[i].dot(p - mid)
-	return maxf(y, _paving.get_pixel(int(uv.x), int(uv.y)).r)
+	return maxf(y + _verges.rise(p.x, p.z), _paving.get_pixel(int(uv.x), int(uv.y)).r)
 
 
 # Substeps also catch slender legs. Remove the inward part of a stroke

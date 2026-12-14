@@ -526,6 +526,28 @@ class HouseLayout(unittest.TestCase):
         self.assertAlmostEqual((slope[1][1] - slope[0][1]) / (slope[1][2] - slope[0][2]), .044)
         self.assertFalse(build.house_layout(['kitchen']).get('leaf_yards'))
 
+    def test_driveway_grass_meets_both_edges_and_carries_the_garage_drain(self):
+        import driveway
+        spec = json.loads((validate.ROOMS / 'front-porch' / 'spec.json').read_text(encoding='utf-8'))
+        boxes = {b['name']: b['box'] for b in spec['boxes']}
+        across, along = driveway.profile(spec)
+        lo, hi = boxes['driveway slope']
+        self.assertEqual([across[0][1], across[-1][1]], [0, 0])
+        for (a, scale), (b, next_scale) in zip(across, across[1:]):
+            self.assertGreater(b, a)
+            self.assertLess(hi[2] * abs(next_scale - scale) / (b - a), math.tan(math.radians(30)))
+        for x in [lo[0], hi[0]]:
+            self.assertEqual(driveway.sample(across, x), 1)
+            for _, y, z in (lo, hi):
+                self.assertAlmostEqual(driveway.sample(along, y), z)
+        low, high = boxes['garage roof sump']
+        for x in (low[0], high[0]):
+            for y in (low[1], high[1]):
+                ground = driveway.sample(across, x) * driveway.sample(along, y)
+                self.assertLessEqual(low[2], ground)
+                self.assertGreater(high[2], ground)
+        self.assertAlmostEqual(boxes['garage roof outlet'][0][2] - high[2], .178)
+
     def test_leaves_only_hit_the_hedge_in_the_playable_yard(self):
         import build
         hedge = {'at': [1, 2], 'to': [2, 2], 'size': [1, 1, 1]}
