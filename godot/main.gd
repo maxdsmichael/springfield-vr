@@ -84,10 +84,6 @@ func _ready() -> void:
 	if get_viewport().use_xr and not is_test_or_shot:
 		panel.warm_pages()
 	_next_midnight()
-	# Show-off picket signs over the shoulder, for a video only (lib/picket_signs.gd). Made now, before the
-	# shader warm-up looks, or not at all: off, the file is never loaded.
-	if "--signs" in cmd_args or FileAccess.file_exists(Media.QUEST_DIR + "signs"):
-		add_child(load("res://lib/picket_signs.gd").new())
 	player.floor_countdown.connect(panel.floor_countdown)
 	player.floor_found.connect(func(message: String, measured: bool):
 		panel.say(message)

@@ -17,10 +17,15 @@ A room test is a script with one function, `run(t)`. `t` is the house test, so y
 
 Points are in Godot's axes, not a spec's: x east, y up, and north is -z, in house metres (your room's `offset` is already added). Take them from the parts rather than typing them: `door.knobs[0].global_position`, `drawer.part.global_position`, `lamp_part.global_position`.
 
-`door-hands.gd` is not a room. It takes a few doors and hinged parts from several rooms through what a person does with them (pull, push, walk round, let go mid-swing, an open hand), with the player's real hands, and checks that nothing kicks or snags. Run it alone with `--room door-hands`. `menu.gd` is not a room either: it checks the settings panel fits its screen, and the "Doors: All open" setting (`--room menu`). Nor is `audio.gd`: it checks how sounds are muffled through walls, doors and floors, and prints what that costs a frame (`--room audio`). Nor is `signs.gd`: it checks the show-off picket signs (`lib/picket_signs.gd`), off by default, pulled from over the shoulder (`--room signs`). Nor is `perf-mirror.gd`: it checks that each mirror reflects only while its glass is in view, and prints what a mirror, its lipstick and its steam cost (`--room perf-mirror`).
+Some tests cover the whole house or a shared interaction. Run each with its own `--room` name.
 
-The `perf-` scripts are not rooms either. Each times one part of the house and prints `PERF` lines, to compare a change before and after, and checks that the faster way still does what the slower one did:
+- `--room door-hands` checks for kicks and snags as the player's hands pull, push, walk around and release hinged parts in several rooms.
+- `--room menu` checks the panel fits its screen and exercises the “Doors: All open” setting.
+- `--room audio` checks how walls, doors and floors muffle sounds and measures the cost per frame.
 
+The `perf-` scripts check that a change preserves the behaviour and print `PERF` lines for timing comparisons.
+
+- `perf-mirror.gd` checks that each mirror reflects only while its glass is in view. It times the mirror, lipstick and steam (`--room perf-mirror`).
 - `perf-carwash.gd` times washing Marge's car and carrying the garden hose. It checks that the washed spot comes clean, the paint beside it stays dirty, and every mask cell the paint shader reads round the spot was washed (`--room perf-carwash`).
 - `perf-media.gd` times the house's sounds and the TV room's media. It checks that a speaker with nothing playing does no work, and one that plays is fed (`--room perf-media`).
 - `perf-interact.gd` times what the Grabber, buttons and cloth do each frame. It checks that the quick ways give the slow ways' answers (`--room perf-interact`).

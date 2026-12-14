@@ -41,7 +41,6 @@ SLICE_NEEDS = {
     'lighter-fluid': {'living-room', 'back-yard'},
     'perf-mirror': {'half-bath'},
     'outlines': set(),
-    'signs': set(),
     'perf-house': {'kitchen'},
     'perf-carwash': {'garage'},
     'perf-media': {'tv-room', 'living-room'},
