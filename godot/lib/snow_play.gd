@@ -61,12 +61,17 @@ func setup(app: Node) -> void:
 	add_child(batch)
 	for i in LIMIT:
 		_pieces.append(Clump.new())
+	var packed := _packed_ball()
 	for controller in _grabber.hands:
 		var ball := MeshInstance3D.new()
-		ball.mesh = sphere
+		ball.mesh = packed
 		ball.set_meta("no_ink", true)
-		ball.scale = Vector3.ONE * .052
-		add_child(ball)
+		# Follow the hand that stops at a wall, even between physics ticks.
+		var seen := Hands.collision_hand(controller)
+		if seen:
+			seen.add_child(ball)
+		else:
+			add_child(ball)
 		var palm := preload("res://lib/snow_hand.gd").new()
 		ball.add_child(palm)
 		palm.setup(self, _grabber, controller)
@@ -74,6 +79,33 @@ func setup(app: Node) -> void:
 	app.house.daylight_changed.connect(_light)
 	_light(app.house.solar_hour)
 	set_physics_process(false)
+
+
+# Dents where the palms pressed it and little flecks of ice. Keep the
+# airborne batch simple. Only the two close-ups share this denser mesh.
+func _packed_ball() -> ArrayMesh:
+	var ball := SphereMesh.new()
+	ball.radius = 1
+	ball.height = 2
+	ball.radial_segments = 28
+	ball.rings = 17
+	var data := ball.get_mesh_arrays()
+	var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var colors := PackedColorArray()
+	for i in points.size():
+		var p := points[i]
+		var grain := sin(p.x * 37 + p.z * 11) * cos(p.y * 49 - p.x * 8)
+		var dent := sin(p.y * 9 + p.z * 3) * cos(p.x * 8 - p.y * 4)
+		points[i] *= .987 + .024 * dent + .012 * grain
+		colors.append(Color("#A9D1EE").lerp(Color.WHITE, clampf(.79 + dent * .19 + grain * .32, 0, 1)))
+	data[Mesh.ARRAY_VERTEX] = points
+	data[Mesh.ARRAY_COLOR] = colors
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
+	var snow := StandardMaterial3D.new()
+	snow.vertex_color_use_as_albedo = true
+	mesh.surface_set_material(0, snow)
+	return mesh
 
 
 func _light(hour: float) -> void:

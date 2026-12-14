@@ -501,6 +501,20 @@ func _revolver_and_vanity_props(t: Node) -> void:
 			both_live = both_live and Hands.bone_index(live, "Thumb_Tip") >= 0
 			both_live = both_live and copy.global_transform.is_equal_approx(mirror_b.reflection_transform() * pair.source.global_transform)
 		t.check("both reflected hands use the live thumb and finger skeletons at their mirrored poses", both_live)
+		var rack: Node = t._behaviour("mittens (mitten rail)")
+		if rack and rack.hooks.size() == 2 and both_live:
+			var pair: Dictionary = mirror_b._refl_hands[0]
+			var hand: XRController3D = pair.controller
+			var bare: MeshInstance3D = pair.source
+			var mitten := Hands.fingers(hand).mitten
+			var reflected: MeshInstance3D = pair.reflection
+			t.app.grabber.take(hand, rack.hooks[0])
+			t.check("one reflected hand wears the actual mitten on its live skeleton", pair.source == mitten
+					and reflected.skin == mitten.skin and reflected.mesh == mitten.mesh and reflected.get_node(reflected.skeleton) == Hands.skeleton(hand)
+					and reflected.material_override.get_shader_parameter("has_tex") == 1.0)
+			rack.tidy()
+			t.check("returning the mitten restores the bare hand in the mirror", pair.source == bare
+					and reflected.skin == bare.skin and reflected.mesh == bare.mesh and reflected.material_override == pair.skin_mat)
 
 		# In head space X runs ear to ear. Exclude the two short pieces beside the ears.
 		var hair := mirror_b._refl_head.get_node("Hair") as MeshInstance3D

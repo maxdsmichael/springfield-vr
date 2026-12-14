@@ -33,6 +33,14 @@
     {"name": "banister", "from": [1.215, 1.08, 0], "to": [1.215, 3.91, 2.74], "height": 0.90, "meets_above": true}
   ],
   "props": [
+    {"name": "mitten rail", "tag": "fixed", "material": "wood", "behaviour": "mittens",
+     "note": "Between the chime tubes and the two switches. Take a mitten to wear it, then touch the empty peg and grip to hang it back up.",
+     "source": {"model": "wall_box"}, "colour": "#904B38", "fit": {"x": 0.025, "y": 0.378, "z": 0.081}, "rot": 90, "at": {"x": 2.075, "flush": "south", "z": {"centre": 1.585}},
+     "add": [
+       {"name": "mitten peg 1", "surface": "metal", "shape": "round", "axis": [0, 1, 0], "box": [[1.976, 0.025, 1.576], [1.994, 0.104, 1.594]], "colour": "#CC842E"},
+       {"name": "mitten peg 2", "surface": "metal", "shape": "round", "axis": [0, 1, 0], "box": [[2.156, 0.025, 1.576], [2.174, 0.104, 1.594]], "colour": "#CC842E"},
+       {"name": "mitten hook 1", "surface": "metal", "shape": "ball", "box": [[1.969, 0.091, 1.569], [2.001, 0.121, 1.601]], "colour": "#FFCE54"},
+       {"name": "mitten hook 2", "surface": "metal", "shape": "ball", "box": [[2.149, 0.091, 1.569], [2.181, 0.121, 1.601]], "colour": "#FFCE54"}]},
     {"name": "umbrella", "tag": "grabbable", "material": "plastic", "mass": 0.46, "has_place": true, "behaviour": "umbrella",
      "note": "On the shelf beside the coat hooks. The pole stays upright as the folded cover gives way to the open ribs.",
      "source": {"model": "umbrella"}, "fit": {"z": 0.94}, "at": {"x": 0.41, "y": 0.09, "z": {"bottom": 0.841}},

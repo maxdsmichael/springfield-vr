@@ -41,11 +41,14 @@ The closet door needs the space against the west wall. The console stands along 
 | striped runner | 0.62 × 2.24 m | fixed, walked over | original model |
 | red umbrella | 94 cm tall, 1.16 m across the open ribs | grabbable | `models/umbrella.glb` (CC0) on a small wooden shelf beside the coats |
 | doorbell chime | 28 × 15 cm box at about 2 m, with two brass tubes hanging under it (22 and 28 cm long) and a steel plunger between their tops, in a dark coil | opens | built from sizes (`models/wall_box.glb`, CC0, painted off-white, is the box) |
+| mitten rail | 38 cm wide, 1.59 m above the floor | fixed, two wearable mittens | Wooden rail with brass pegs below the doorbell chime |
 | banister, closet | | fixed / opens | house-shell branch |
 
 The eight original models come from `tools/blender/make_hall.py`.
 
 ## Interactive
+
+- **Mittens** (`behaviours/mittens.gd`). Grip either mitten to put it on. The hand is free to open the door or scoop snow. Grip either empty peg to put it back. Tidying returns both mittens.
 
 - Turn the long hand to set the time throughout the house. The pendulum swings once across the case each second. The brass weights stay put.
 - Pull the drawer by its brass handle. The keys, mail, plant and shoes lift off separately. Lift the ring and shake it. Both keys and the fob should swing separately and rest on the table when dropped. The front door still locks with the thumb-turn.

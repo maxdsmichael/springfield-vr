@@ -26,6 +26,7 @@ const TRIES := 6          # how many of those turns may be closed on in full: th
 const GripFit := preload("res://lib/grip_fit.gd")
 
 var hand: XRController3D
+var mitten: MeshInstance3D
 var curl := {}            # finger -> how far shut, 0 to 1. Empty when it holds nothing
 var _poses := {}          # finger -> [[bone, how it is turned open, and in a fist], ...]
 var _joints := {}         # finger -> its bones past the knuckle: the ones that touch. The knuckle is in the palm, which is on the thing already
@@ -188,6 +189,17 @@ func close_round(touches: Callable, seen: Transform3D) -> void:
 	var mean: float = found.values().reduce(func(sum: float, shut: float) -> float: return sum + maxf(shut, 0.0), 0.0) / found.size()
 	for finger: String in _poses:
 		curl[finger] = found.get(finger, mean)
+
+
+func fit_ball(radius: float, bends: Dictionary) -> Vector3:
+	return _surface.ball(radius, bends)
+
+
+func cup(bends: Dictionary) -> void:
+	_around = true
+	_surface.flat = false
+	_closed = 0.0
+	curl.assign(bends)
 
 
 func open() -> void:

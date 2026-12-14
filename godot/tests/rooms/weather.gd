@@ -369,6 +369,34 @@ func _snow_play(t: Node, camera: Camera3D) -> void:
 			and play._pieces[before].velocity.z > 5)
 	palm.hand = original
 	play.tidy()
+	var rail: Node = t._behaviour("mittens (mitten rail)")
+	for i in 2:
+		var scoop: Holdable = play.palms[i]
+		var hand: XRController3D = scoop.hand
+		var fingers := Hands.fingers(hand)
+		var bare_seat := Vector3.ZERO
+		for padded in [false, true]:
+			if padded:
+				app.grabber.take(hand, rail.hooks[i])
+			app.grabber.take(hand, scoop)
+			var seat := Hands.collision_hand(hand).to_local(scoop.part.global_position)
+			var gap := INF
+			for finger: String in fingers.curl:
+				var samples: Array = fingers._surface._digits[finger]
+				var bend := roundi(fingers.curl[finger] * (samples.size() - 1))
+				for point: Vector3 in samples[bend]:
+					gap = minf(gap, seat.distance_to(point) - scoop.RADIUS)
+			t.check("all four digits cup the ball outside the skin", fingers.curl.size() == 4 and gap >= 0 and gap < .014)
+			if padded:
+				t.check("the ball clears the extra wool", gap > .006 and seat.distance_to(bare_seat) > .006)
+			else:
+				bare_seat = seat
+			var released_at := scoop.part.global_position
+			app.grabber.release(hand)
+			t.check("the ball leaves the fitted grip and the hand opens", fingers.curl.is_empty()
+					and play._pieces[play._count - 1].at.is_equal_approx(released_at))
+			play.tidy()
+	rail.tidy()
 	camera.position = Vector3(2.4, 1.3, 4.6)
 	await t._frames(4)
 	var bay: Holdable

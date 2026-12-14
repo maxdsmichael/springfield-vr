@@ -2,6 +2,10 @@
 # poses, latching and release just as it does for other portable things.
 extends Holdable
 
+const RADIUS := .044
+const WOOL := .008
+const LOOSE := Vector3(.86, .91, 1.07)
+
 var hand: XRController3D
 var play: Node
 var _grabber: HandGrabber
@@ -13,7 +17,12 @@ var _age := 0.0
 var _ready_for := 0.0
 var _buzz := 0.0
 var _first := true
-var radius := .052
+var _formed := 0.0
+var _bare := {}
+var _wool := {}
+var _seat: Vector3
+var _padded_seat: Vector3
+var _wrap: FingerWrap
 
 
 func setup(owner_play: Node, grabber: HandGrabber, controller: XRController3D) -> void:
@@ -21,6 +30,14 @@ func setup(owner_play: Node, grabber: HandGrabber, controller: XRController3D) -
 	_grabber = grabber
 	_drive = play.drive
 	hand = controller
+	_wrap = Hands.fingers(hand)
+	if _wrap:
+		_seat = _wrap.fit_ball(RADIUS, _bare)
+		_padded_seat = _wrap.fit_ball(RADIUS + WOOL, _wool)
+		# The mitten bends as one pocket. Its index seam stops as soon
+		# as any of the three fingers makes contact.
+		if not _wool.is_empty():
+			_wool.Index = minf(_wool.Index, minf(_wool.Middle, _wool.Ring))
 	within = .105
 	priority = -3
 	latchable = true
@@ -53,10 +70,18 @@ func _palm() -> Vector3:
 func _pack(_c: XRController3D) -> void:
 	var p := _palm()
 	_drive.clear_at(p, .148, .065)
-	radius = .052
-	part.global_position = p
-	part.scale = Vector3.ONE * radius
+	if _wrap and _wrap.hand == hand:
+		var padded := _wrap.mitten != null and _wrap.mitten.visible
+		_wrap.cup(_wool if padded else _bare)
+		part.position = _padded_seat if padded else _seat
+	else:
+		part.global_position = p
+	# A loose handful rounds out over the same tenth of a second as the grip.
+	_formed = 0
+	part.scale = LOOSE * RADIUS
 	part.show()
+	_last = part.global_position
+	_age = 0
 	_throw = Vector3.ZERO
 	_velocity = Vector3.ZERO
 	_ready_for = 0
@@ -66,7 +91,11 @@ func _pack(_c: XRController3D) -> void:
 
 func _throw_ball(_c: XRController3D) -> void:
 	if part.visible and play.active:
-		play.launch(part.global_position, _throw.limit_length(15.0), radius, play.BALL)
+		play.launch(part.global_position, _throw.limit_length(15.0), RADIUS, play.BALL)
+	if _wrap and _wrap.hand == hand:
+		_wrap.open()
+	# Switching back to the digging point isn't a swipe through the snow.
+	_first = true
 	part.hide()
 	enabled = false
 
@@ -84,7 +113,8 @@ func tidy() -> void:
 
 
 func advance(dt: float) -> void:
-	var p := _palm()
+	# Measure the actual throw, including the arc around the wrist.
+	var p := part.global_position if holder and _wrap and _wrap.hand == hand else _palm()
 	var step := p - _last
 	var before := _last
 	_last = p
@@ -93,15 +123,20 @@ func advance(dt: float) -> void:
 		_ready_for = 0
 		_velocity = Vector3.ZERO
 		_throw = Vector3.ZERO
-		part.global_position = p
-		enabled = false
+		if not holder:
+			part.global_position = p
+			enabled = false
 		return
 	_buzz -= dt
 	_ready_for -= dt
 	_velocity = _velocity.lerp(step / maxf(dt, .001), 1 - exp(-33 * dt))
 	var speed := _velocity.length()
 	if holder:
-		part.global_position = p
+		if not _wrap or _wrap.hand != hand:
+			part.global_position = p
+		if _formed < 1:
+			_formed = minf(1, _formed + dt * FingerWrap.SPEED)
+			part.scale = LOOSE.lerp(Vector3.ONE, _formed) * RADIUS
 		# Remember the throw briefly as the fingers start opening.
 		_age += dt
 		if _age > .075 or speed >= _throw.length() or _throw.dot(_velocity) < 0:

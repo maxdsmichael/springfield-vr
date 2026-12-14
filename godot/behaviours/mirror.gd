@@ -474,6 +474,15 @@ func _ensure_room_reflection() -> void:
 	if _room_built or _refl_room_root == null:
 		return
 	_room_built = true
+	# The hall with the mitten rail may have loaded after this mirror.
+	for pair: Dictionary in _refl_hands:
+		var fingers := Hands.fingers(pair.controller)
+		if fingers and fingers.mitten:
+			var mitten := fingers.mitten
+			var wool := _cached_surface_mat(_active_base_material(mitten, 0), true)
+			var change := _dress_reflection.bind(pair, pair.source, mitten, wool)
+			mitten.visibility_changed.connect(change)
+			change.call()
 	var room := _room_root(prop)
 	if room == null:
 		return
@@ -650,8 +659,9 @@ func _build_reflected_avatars() -> void:
 			continue
 		var skin_mat := _make_refl_mat(Player.HAND_COLOR)
 		skin_mat.next_pass = _shared_ink_mat
+		var fingers := Hands.fingers(c)
 		for source: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
-			if source.mesh == null or source.skin == null:
+			if source.mesh == null or source.skin == null or (fingers and source == fingers.mitten):
 				continue
 			var reflection := MeshInstance3D.new()
 			reflection.name = "reflected_%s_hand" % Hands.side(c)
@@ -662,6 +672,19 @@ func _build_reflected_avatars() -> void:
 			reflection.skeleton = reflection.get_path_to(skeleton)
 			source.tree_exiting.connect(_detach_hand.bind(reflection), CONNECT_ONE_SHOT)
 			_refl_hands.append({"controller": c, "source": source, "reflection": reflection, "skin_mat": skin_mat, "singe": -1.0})
+
+
+# Keep one live reflection per hand. Swap its skin only when dressing or
+# undressing, so a mitten never has a second yellow hand drawn through it.
+func _dress_reflection(pair: Dictionary, bare: MeshInstance3D, mitten: MeshInstance3D, wool: Material) -> void:
+	if not mitten.is_inside_tree() or not is_instance_valid(bare):
+		return
+	var source := mitten if mitten.visible else bare
+	var reflection: MeshInstance3D = pair.reflection
+	pair.source = source
+	reflection.mesh = source.mesh
+	reflection.skin = source.skin
+	reflection.material_override = wool if mitten.visible else pair.skin_mat
 
 
 # The player leaves the tree before the house. Release each mirror's link to

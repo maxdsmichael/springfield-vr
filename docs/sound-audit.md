@@ -261,7 +261,7 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `lighter_click_2.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `lighter_click_3.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `lisa_book_shelve.wav` | Keep. Previously credited recording or layered recording. |
-| `lisa_book_slide.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
+| `lisa_book_slide.wav` | Recorded cloth rub. Check for one swish at the peg when putting on or returning a mitten. Still a stand-in for the book slide. |
 | `lisa_globe_tick.wav` | Keep. Previously credited recording or layered recording. |
 | `mantel_clock_tick.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `microwave_ding.wav` | Recorded Freesound edit. CC0. |

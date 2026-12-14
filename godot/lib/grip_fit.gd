@@ -204,6 +204,21 @@ class Surface:
 		return false
 
 
+# A snowball has no rigid body. Seat it against the same skin samples as a
+# carried sphere, just below the middle knuckle, in the moving hand's frame.
+func ball(radius: float, bends: Dictionary) -> Vector3:
+	var normal := Vector3.RIGHT * _side
+	var at := Transform3D(Basis.IDENTITY, normal * radius + Vector3(0, -.003, .028))
+	if _open.is_empty():
+		return -at.origin
+	var half := Vector3.ONE * radius
+	var surface := Surface.new(AABB(-half, 2 * half), null)
+	surface.sphere = true
+	surface.radius = radius + CLEARANCE
+	flat = false
+	return -_seat(at, normal, surface, bends).origin
+
+
 func place(thing: Carried, reach: Transform3D, bends: Dictionary) -> Transform3D:
 	var surface := Surface.new(thing.box, null)
 	var parts: Array[Surface] = []

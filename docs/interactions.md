@@ -304,6 +304,12 @@ The grandfather clock counts the hour using the same house time as the mantel cl
 
 The Grabber holds the key ring. Two keys and a fob swing on separate ball joints. When a dropped bunch comes to rest on a rigid, level surface, the game checks its lowest point against the surface. It corrects any sinking by moving all four pieces together. Try taking it in the other hand after it settles.
 
+### Mittens and snowballs
+
+Two red mittens hang below the chime by the front door. Grip either one with an empty hand. It slips on and leaves that hand free. Grip either empty peg with a mittened hand to hang it back up. Tidying returns both.
+
+Hold the trigger in snow to pack a ball. Your thumb and fingers close around it. Turn your palm up to see it, then swing and release. This works with bare hands too.
+
 ### The umbrella
 
 The folded umbrella stands by the front door. Take the handle in either hand. Press that hand's trigger once to open it and again to close it. If the ribs would hit the door frame, the hand gives a short pulse. Move into the open and try again.
@@ -499,7 +505,7 @@ Check these in the headset after changing anything about grabbing. They describe
 - In Winter, select Flurries, Snow, Blizzard or Snowed in. Open the shutter. Hold the Mr. Plow blower by its handles, squeeze the trigger and walk it down the drive. The motor labours as the auger bites. With your free hand, grab the red chute and twist your wrist to aim left, straight ahead or right. Feel the ticks as it turns. Lift the intake clear and listen for the change.
 - Cross from the drive onto the grass or shovel a path across the patio. The same track should continue across the edge. Leave it for a while to see falling snow fill it back in.
 - Choose Snowed in for a deep bank at the front door. Open the door from inside. Sweep the bank away with either hand or use the shovel. Dig the centre down below knee height to walk out.
-- Hold the trigger with an empty hand in the snow to pack a ball. Swing and release. Try the window, then the wall beside it. Look for the spray, listen for the different thuds and watch the snow slowly slip away. The blower leaves the same marks.
+- Put on one mitten. Pack a ball in each hand. Check the fingers from both sides, then throw at the window and the wall beside it. Look for the spray, listen for the different thuds and watch the snow slowly slip away. The blower leaves the same marks.
 - Face the garage from the driveway. Push the red button to the left of the shutter. Stop it with the button inside and use the outside button to reverse it.
 - Grab the lower rail of a house window. Lift it and let go. Throw through the gap or hit the glass above it. Pull the rail down to close it.
 - Tap a tree trunk, then hit it hard with a snowball. Watch snow drop from the branches and gradually settle on them again.

@@ -10,6 +10,7 @@ func run(t: Node) -> void:
 	await _front_door(t)
 	_chime(t)
 	await _strikes(t)
+	await _mittens(t)
 	_coats_look(t)
 	for jacket in ["moving jacket brown", "moving coat green", "moving jacket red"]:
 		await _jacket(t, jacket)
@@ -17,6 +18,40 @@ func run(t: Node) -> void:
 	await _lights(t)
 	await _console(t)
 	await _grandfather(t)
+
+
+func _mittens(t: Node) -> void:
+	var rack: Node = t._behaviour("mittens (mitten rail)")
+	t.check("two mittens hang between the chime and switches", rack and rack.hooks.size() == 2)
+	if not rack or rack.hooks.size() != 2:
+		return
+	var grab: HandGrabber = t.app.grabber
+	for i in 2:
+		var c: XRController3D = t.app.hands[i]
+		var hook: Holdable = rack.hooks[1 - i]
+		var post := hook.get_parent() as MeshInstance3D
+		var cuff: Vector3 = hook.part.to_local(post.to_global(post.mesh.get_aabb().get_center()))
+		t.check("the brass peg runs through the cuff", absf(cuff.x) < .03 and absf(cuff.y) < .04 and cuff.z > .057 and cuff.z < .1)
+		var centre: Vector3 = hook.part.to_global(hook.part.mesh.get_aabb().get_center())
+		t.check("a free hand can take either mitten", grab.nearest(c, null, true, [centre]) == hook)
+		await t._go(c, centre + Vector3.FORWARD * .02)
+		await t._grip(c, true)
+		var mitten := Hands.fingers(c).mitten
+		t.check("a grip puts it on and frees the hand immediately", mitten.visible and not rack._bare[c].visible
+				and not hook.part.visible and grab.held(c) == null)
+		t.check("the mitten moves with that hand's skeleton", mitten.get_node(mitten.skeleton) == Hands.skeleton(c)
+				and hook.takeable(c) and (i == 1 or not hook.takeable(t.right)))
+		await t._grip(c, false)
+		await t._go(c, centre + Vector3.FORWARD * .3)
+	var peg: MeshInstance3D = rack.hooks[0].part
+	await t._go(t.left, peg.global_position + Vector3.UP * .08)
+	await t._grip(t.left, true)
+	await t._grip(t.left, false)
+	t.check("returning to either empty peg leaves the other hand dressed", peg.visible and rack._bare[t.left].visible
+			and not Hands.fingers(t.left).mitten.visible and Hands.fingers(t.right).mitten.visible)
+	rack.tidy()
+	t.check("tidying restores both mittens and both hands", rack.hooks[1].part.visible and rack.hooks[0].part.visible
+			and not Hands.fingers(t.right).mitten.visible and rack._bare[t.right].visible)
 
 
 func _console(t: Node) -> void:
