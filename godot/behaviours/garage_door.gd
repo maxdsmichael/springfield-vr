@@ -1,4 +1,4 @@
-# Behaviour "garage_door": the garage's big door, run by a button on the wall.
+# Both wall buttons run the same sectional garage door.
 #
 # How it feels: press the button by the house door and the opener on the ceiling starts to hum. The
 # door rises in its tracks: its sections climb straight up beside the doorway, turn the corner at the
@@ -18,7 +18,7 @@
 # car. Sections bend round the corner of the track and stay close to it.
 #
 # What the spec gives the prop (rooms/garage/spec.json, "garage door opener"):
-#   "moving garage door button"      a part with a "button": the wall button
+#   "moving garage door button" and the porch's "moving outside garage button" run the same opener.
 #   "moving garage door section 1"   the door's sections, from the bottom up: flat boxes standing just
 #   ... "section 4"                  inside the doorway, one on top of the other
 #   "moving garage door section N ..."  anything else named so rides on that section: a rib, the handle
@@ -35,6 +35,7 @@ const HUM_LOUD := -4.0      # decibels
 var app: Node
 var prop: Node3D
 var button: PushButton
+var outside_button: PushButton
 var liftgate: Hinge
 var sections: Array[MeshInstance3D] = []   # from the bottom up
 var opening := 0.0          # 0 shut, 1 all the way up: how far along its run the door is
@@ -53,7 +54,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	prop = the_prop
 	app = main
 	button = PushButton.on(prop.find_child("moving garage door button", false, false))
-	button.pressed.connect(func(_hand): press())
+	button.pressed.connect(_pushed.bind(button))
+	_connect_driveway.call_deferred()
 	for i in range(1, 10):
 		var section := prop.find_child("moving garage door section %d" % i, false, false) as MeshInstance3D
 		if section == null:
@@ -91,6 +93,20 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_hum.global_position = motor.global_transform * motor.mesh.get_aabb().get_center() if motor else prop.global_position
 	set_physics_process(false)
 	print("GARAGE DOOR: %d sections, %.2f m high" % [sections.size(), _height])
+
+
+func _connect_driveway() -> void:
+	# Mounted on the porch wall so it still works while the garage rests.
+	var driveway: Node = app.house.get_node_or_null("front-porch")
+	if driveway:
+		outside_button = PushButton.on(driveway.find_child("moving outside garage button", true, false))
+		outside_button.pressed.connect(_pushed.bind(outside_button))
+
+
+func _pushed(_hand: XRController3D, source: PushButton) -> void:
+	var face := source.part as MeshInstance3D
+	Sounds.play("lamp_click", face.to_global(face.mesh.get_aabb().get_center()), -6, .93)
+	press()
 
 
 # The button was pressed: start, stop, or turn round.

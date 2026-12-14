@@ -29,6 +29,8 @@ The angled outer panes on both bays stop hands at the glass. Daylight reflects b
 
 ## Interactive
 
+- **Garage opener**. Push the red button under the rain hood to the left of the garage door. It starts, stops and reverses the same motor as the button inside the garage.
+
 - Brown gutters collect rain from the house, porch and garage. The garage ridge runs back from the street. Its gutter follows the east edge and feeds the downpipe beside the shutter. Water spills from the downpipes into small grates. Buried pipes take it to the storm drain by the kerb.
 - The birdbath also catches rain. Its surface ripples as it fills.
 - **Doorbell** (`behaviours/doorbell.gd`): push or strike with a thrown prop to chime "ding-dong" inside the front hall.

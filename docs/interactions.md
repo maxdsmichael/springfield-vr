@@ -500,6 +500,7 @@ Check these in the headset after changing anything about grabbing. They describe
 - Cross from the drive onto the grass or shovel a path across the patio. The same track should continue across the edge. Leave it for a while to see falling snow fill it back in.
 - Choose Snowed in for a deep bank at the front door. Open the door from inside. Sweep the bank away with either hand or use the shovel. Dig the centre down below knee height to walk out.
 - Hold the trigger with an empty hand in the snow to pack a ball. Swing and release. Try the window, then the wall beside it. Look for the spray, listen for the different thuds and watch the snow slowly slip away. The blower leaves the same marks.
+- Face the garage from the driveway. Push the red button to the left of the shutter. Stop it with the button inside and use the outside button to reverse it.
 - Grab the lower rail of a house window. Lift it and let go. Throw through the gap or hit the glass above it. Pull the rail down to close it.
 - Tap a tree trunk, then hit it hard with a snowball. Watch snow drop from the branches and gradually settle on them again.
 - Press the red button by the house door: the opener hums and the big door goes up its tracks, bending round onto the ceiling, and stops flat overhead with a clunk. Press again: it comes down and stops with a thud. Pressed while it moves, it stops; the next press sends it back. Throw something at the button: it presses it. "Tidy the house" shuts the door.

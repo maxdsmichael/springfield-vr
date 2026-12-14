@@ -78,7 +78,7 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `knob_click` | The record player, TV power and volume, knob ticks, remote buttons and hutch doors | Kenney, Interface Sounds |
 | `phone_lift`, `phone_seat` | The receiver releases the hook and settles back into the cradle | ThunderQuads on Freesound, CC0 |
 | `wall_on_1`, `wall_on_2`, `wall_off_1`, `wall_off_2` | Each wall toggle alternates two takes in each direction | dr19 on Freesound, CC0 |
-| `lamp_click`, `lamp_off` | The lamp mechanism switching on and off | se2001 on Freesound, CC0 |
+| `lamp_click`, `lamp_off` | The lamp mechanism switching on and off. Each garage opener button also uses the short on click at its face. | se2001 on Freesound, CC0 |
 | `spin_click` | A ratchet's tick as something that spins passes each of its teeth ([lib/interact/spin.gd](../lib/interact/spin.gd)) | Kenney, RPG Audio |
 | `slide_knock`, `slide_knock_take2`, `slide_shut`, `slide_shut_take2` | A drawer or a sliding door knocking softly at the end of its run, and bumping home with a little catch ([lib/interact/slide.gd](../lib/interact/slide.gd)) | Kenney, Impact Sounds and RPG Audio |
 | `bottle_pop` | Legacy cap sound, superseded in play | Kenney, Impact Sounds, RPG Audio and Interface Sounds |

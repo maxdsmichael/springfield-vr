@@ -40,7 +40,7 @@
   ],
   "props": [
     {"name": "garage door opener", "material": "metal", "tag": "fixed", "behaviour": "garage_door",
-     "note": "The wall button by the house door, and everything the big door is made of. The button's plate is one solid box, 14 mm proud of the wall and let 2 mm into it, so no face of it lies in the wall's plane. A small game picture frame sits hidden inside it, because every prop needs a source. The door, its ribs and handle, its tracks and their hangers, and the opener on the ceiling are parts of the prop, so the behaviour finds them.",
+     "note": "The wall button by the house door and a second button under a rain hood on the driveway side of the west jamb. Both run the same ceiling opener. The sections, ribs, handle, tracks and hangers travel with this prop.",
      "source": {"game": [[[-8.95, -4.6, 2.1], [-8.92, -4.48, 2.3]]]}, "colour": "#F2EEE2", "fit": {"x": 0.008, "y": 0.08, "z": 0.12}, "at": {"x": 0.003, "y": 3.75, "z": {"centre": 1.25}},
      "add": [
        {"name": "garage door button plate", "surface": "plastic", "shape": "box", "box": [[-0.002, 3.708, 1.188], [0.014, 3.792, 1.312]], "colour": "#F2EEE2"},

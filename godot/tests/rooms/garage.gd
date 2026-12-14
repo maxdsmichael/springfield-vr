@@ -397,9 +397,12 @@ static func at(x: float, y: float, z: float) -> Vector3:
 func _big_door(t: Node) -> void:
 	var opener: Node = t._behaviour("garage_door (garage door opener)")
 	var button: PushButton = t._button("moving garage door button", ROOM)
-	t.check("the garage has a big door with a button on the wall", opener != null and button != null)
-	if opener == null or button == null:
+	var outside: PushButton = t._button("moving outside garage button", "front-porch")
+	t.check("the garage has buttons inside and on the driveway", opener != null and button != null and outside != null)
+	if opener == null or button == null or outside == null:
 		return
+	var face: AABB = outside.part.global_transform * outside.part.mesh.get_aabb()
+	t.check("the outside button stands proud of the west jamb", face.end.x < at(.35, 0, 0).x and face.position.z > at(0, -.24, 0).z + .01)
 	t.check("the big door is in four sections", opener.sections.size() == 4)
 	var shut: AABB = opener.door_box()
 	var doorway := AABB(at(0.35, 0.0, 0.0), Vector3(4.9, 2.13, 0.001))   # the opening, on the wall's inside face
@@ -409,16 +412,16 @@ func _big_door(t: Node) -> void:
 	opener.seconds = 2.0   # quicker than in the house, so the whole house test fits its time
 
 
-	await t._press(button)
-	t.check("pressed, the door starts up and the opener hums", opener.heading == 1 and opener._hum.playing)
+	await t._press(outside)
+	t.check("pressing from the driveway starts the same opener", opener.heading == 1 and opener._hum.playing)
 	await t.get_tree().create_timer(0.4).timeout
 	var part_way: float = opener.opening
 	t.check("a moment later it is on its way up (%.0f%%, tipped %.0f degrees)" % [part_way * 100, opener.angle()], part_way > 0.1 and part_way < 0.4 and opener.angle() > 3.0 and opener.door_box().position.y > 0.01)
 	await t._press(button)
 	await t._frames(20)
 	t.check("pressed while moving, it stops where it is, and the hum stops", opener.heading == 0 and absf(opener.opening - part_way) < 0.08 and not opener._hum.playing)
-	await t._press(button)
-	t.check("pressed again, it goes back down", opener.heading == -1 and opener._hum.playing)
+	await t._press(outside)
+	t.check("stopped from inside, another press outside sends it back down", opener.heading == -1 and opener._hum.playing)
 	await t.get_tree().create_timer(part_way * opener.seconds + 1.0).timeout
 	t.check("it comes to rest shut, and the hum stops", opener.opening == 0.0 and opener.heading == 0 and not opener._hum.playing
 		and opener.door_box().is_equal_approx(shut))

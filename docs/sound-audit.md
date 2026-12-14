@@ -74,7 +74,7 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 | Water and spills | The opening and impact have separate recordings. The eight new loops use mono 24 kHz cuts with a 70 ms crossfade. Check transitions, balance and muffling on Quest. Deep water, washing up, the shower and the last sink gurgle still need dedicated takes. |
 | Coffee machine gurgle and rocker | The coffee maker currently shares the tap stream. Source a drip brewer filling its pot and the rocker switch. |
 | Toaster lowering, release and ding | The timer bell now comes from a recorded toaster oven. The lever and release still use edited mechanical recordings. |
-| Garage door opener, relay and button | The opener loop is a real recording. Source its relay/button and impact at each end of travel. |
+| Garage door opener, relay and button | Listen for one switch click at the pressed button indoors or out, then the motor overhead. Source a dedicated garage button and relay recording. |
 | Drill from slow to full speed and biting into wood, tape pull and retract, saw and clamp | The drill uses a steady-state recorded motor segment driven directly by the analog trigger with instant torque and low-RPM feathering (6.2 s loop). Source the separate sound of the bit biting into wood. Tape sounds are stand-ins. Saw and clamp need their own recordings. |
 | Hose spray, perfume spritz and squeeze-bottle stream | The squeeze bottle now uses direct recordings for short squirts, sustained squeeze stream, wet release suck-back and empty plastic puffs. The hose shares the running-water stream; source nozzle open/close and perfume spritz. |
 | Sax and skateboard | The squeaks, plops, flush, refill, washer, dryer and paper tear are recordings now. The sax uses totalaj's recorded alto C4, pitched for the melody. A real bop bag and a spring-pole reflex ball would replace the stand-ins. |
@@ -210,7 +210,7 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `knock_plastic_1.ogg` | Recorded Freesound edit. CC0. |
 | `knock_plastic_2.ogg` | Recorded Freesound edit. CC0. |
 | `knock_plastic_3.ogg` | Recorded Freesound edit. CC0. |
-| `lamp_click.wav` | Keep. Recorded lamp switch engaging. |
+| `lamp_click.wav` | Keep. Recorded lamp switch engaging. Also stands in for the push buttons on both sides of the garage. |
 | `lamp_off.ogg` | Keep. The return stroke on the same switch. |
 | `phone_lift.ogg` | Keep. Recorded landline receiver lifting off the hook. |
 | `phone_seat.ogg` | Keep. The same receiver returning to its cradle. |

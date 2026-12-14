@@ -1430,6 +1430,14 @@
     }
   ],
   "props": [
+    {"name": "driveway opener", "tag": "fixed", "material": "metal",
+     "note": "The red push button under the small rain hood just west of the big garage door. The same opener runs from inside or out.",
+     "source": {"model": "wall_box"}, "colour": "#414156", "fit": {"x": 0.03, "y": 0.13, "z": 0.166}, "rot": -90, "at": {"x": 11.28, "y": 9.587, "z": {"centre": 1.59}},
+     "add": [
+       {"name": "outside opener rain hood", "surface": "metal", "shape": "box", "box": [[11.205, 9.53, 1.673], [11.355, 9.601, 1.688]], "colour": "#595870"},
+       {"name": "outside opener face", "surface": "metal", "shape": "box", "box": [[11.225, 9.565, 1.517], [11.335, 9.572, 1.663]], "colour": "#FFECC6"},
+       {"name": "outside opener bezel", "surface": "metal", "shape": "round", "axis": [0, 1, 0], "box": [[11.237, 9.558, 1.547], [11.323, 9.565, 1.633]], "colour": "#413341"},
+       {"name": "moving outside garage button", "surface": "plastic", "shape": "round", "axis": [0, 1, 0], "box": [[11.246, 9.542, 1.556], [11.314, 9.558, 1.624]], "colour": "#F24338", "button": {"push": [0, 1, 0], "travel": 0.01}}]},
     {
       "name": "porch light",
       "surface": "metal",
