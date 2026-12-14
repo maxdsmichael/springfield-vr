@@ -68,7 +68,7 @@
        {"name": "curtain rod flange east", "surface": "metal", "shape": "round", "axis": [1, 0, 0], "box": [[1.588, 0.635, 1.965], [1.6, 0.685, 2.015]], "colour": "#C9D1D6"},
        {"name": "moving shower curtain", "shape": "box", "box": [[0.03, 0.61, 0.3], [1.57, 0.62, 1.96]], "colour": "#F2D45C", "cloth": "curtain"}]},
     {"name": "toilet", "tag": "opens", "material": "ceramic", "behaviour": "toilet", "colour": "#F4F1E6", "source": {"model": "toilet_bowl"}, "fit": {"x": 0.37, "y": 0.47, "z": 0.39}, "rot": 90, "at": {"x": 0.485, "y": 1.25},
-     "note": "The half bath's toilet (behaviour toilet), turned to face east from the west wall beside the tub: its body is models/toilet_bowl.glb, the rest is drawn from sizes. Only its place and its turn differ.",
+     "note": "The toilet faces east. The Coriolis lever pivots on a fixed collar on the north side of the tank. Its flush handle is on the front.",
      "add": [
        {"name": "toilet neck", "shape": "box", "box": [[0.02, 1.16, 0.0], [0.3, 1.34, 0.39]], "colour": "#F4F1E6"},
        {"name": "toilet tank", "shape": "box", "box": [[0.02, 1.0, 0.39], [0.2, 1.5, 0.76]], "colour": "#F4F1E6"},
@@ -80,7 +80,7 @@
        {"name": "moving toilet lid", "surface": "plastic", "shape": "round", "axis": [0, 0, 1], "box": [[0.265, 1.065, 0.412], [0.74, 1.435, 0.43]], "colour": "#F4F1E6", "hinge": {"line": [[0.265, 1.43, 0.421], [0.265, 1.07, 0.421]], "max": 97}},
        {"name": "coriolis switch box", "surface": "metal", "shape": "box", "box": [[0.065, 1.50, 0.47], [0.195, 1.524, 0.73]], "colour": "#B8C2CA"},
        {"name": "coriolis conduit", "surface": "metal", "shape": "round", "axis": [0.0, 0.0, 1], "box": [[0.118, 1.488, 0.35], [0.142, 1.512, 0.47]], "colour": "#C9A43A"},
-       {"name": "moving coriolis switch", "surface": "metal", "shape": "round", "axis": [0.0, 1.0, 0.0], "box": [[0.112, 1.522, 0.582], [0.148, 1.540, 0.618]], "colour": "#9AA4AB", "button": {"push": [0.0, -1.0, 0.0], "travel": 0.005}}]},
+       {"name": "coriolis switch collar", "surface": "metal", "shape": "round", "axis": [0.0, 1.0, 0.0], "box": [[0.112, 1.522, 0.582], [0.148, 1.540, 0.618]], "colour": "#9AA4AB"}]},
     {"name": "sink", "tag": "opens", "material": "ceramic", "behaviour": "tap", "colour": "#F4F1E6", "source": {"model": "sink_pedestal"}, "fit": {"x": 0.17, "y": 0.17, "z": 0.71}, "at": {"x": 0.23, "y": 2.3},
      "note": "The half bath's pedestal sink, against the west wall under the mirror cabinet: the pedestal is the fluted porcelain model; the oval basin, its ledge, the taps and the spout are drawn from sizes.",
      "tap": {"spout": [0.135, 2.3, 0.92], "basins": [[[0.1, 2.12, 0.74], [0.38, 2.48, 0.845]]], "round": true},

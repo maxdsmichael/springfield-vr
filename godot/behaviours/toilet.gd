@@ -47,14 +47,12 @@ static var _aus_flag_tex: ImageTexture
 var lid: Hinge
 var seat: Hinge
 var handle: PushButton
-var coriolis_switch: PushButton
+var coriolis_switch: FlipSwitch
 var spin_dir := 1.0            # +1.0 Northern Hemisphere (USA, default), -1.0 Southern Hemisphere (Australia!)
 var southern_hemisphere := false
 var water: MeshInstance3D
 var whirl: MeshInstance3D      # the whirlpool: a curved vortex funnel of water, seen only while it flushes
 var flushes := 0               # how many times it has been flushed: for the room's test
-var _coriolis_lever: Node3D
-var _coriolis_face_normal := Vector3.FORWARD
 var _whirl_mat: ShaderMaterial
 var _pool: AABB       # full water surface in the bowl's parent frame
 var _t := -1.0                 # seconds into a flush, or -1 when there isn't one
@@ -217,7 +215,7 @@ func _still() -> void:
 # "Tidy the room": the bowl is full and still, and any Coriolis switch flips back to USA.
 func tidy() -> void:
 	_still()
-	if coriolis_switch != null and southern_hemisphere:
+	if coriolis_switch != null:
 		set_southern_hemisphere(false, null, true)
 
 
@@ -225,11 +223,8 @@ func tidy() -> void:
 # kids' bathroom toilet tank. Defaults to USA (+1.0 spin); flipping to Australia reverses water spin (-1.0)!
 func _setup_coriolis_switch(prop: Node3D, main: Node) -> void:
 	var box_mi := prop.find_child("coriolis switch box", true, false) as MeshInstance3D
-	var sw_node := prop.find_child("moving coriolis switch", true, false) as Node3D
-	if box_mi == null or sw_node == null or box_mi.mesh == null:
-		return
-	coriolis_switch = PushButton.on(sw_node)
-	if coriolis_switch == null:
+	var collar := prop.find_child("coriolis switch collar", true, false) as MeshInstance3D
+	if box_mi == null or collar == null:
 		return
 
 	if _usa_flag_tex == null:
@@ -238,11 +233,10 @@ func _setup_coriolis_switch(prop: Node3D, main: Node) -> void:
 		_aus_flag_tex = _make_aus_flag_texture()
 
 	var wb := box_mi.global_transform * box_mi.mesh.get_aabb()
-	var sw_wb := (sw_node as MeshInstance3D).global_transform * (sw_node as MeshInstance3D).mesh.get_aabb() if sw_node is MeshInstance3D else wb
+	var centre := collar.global_transform * collar.mesh.get_aabb().get_center()
 	var thin_axis := wb.size.min_axis_index()
 	var n := Vector3.ZERO
-	n[thin_axis] = 1.0 if sw_wb.get_center()[thin_axis] >= wb.get_center()[thin_axis] else -1.0
-	_coriolis_face_normal = n
+	n[thin_axis] = 1.0 if centre[thin_axis] >= wb.get_center()[thin_axis] else -1.0
 	var face_center := wb.get_center()
 	face_center[thin_axis] = wb.end[thin_axis] if n[thin_axis] > 0.0 else wb.position[thin_axis]
 
@@ -271,11 +265,12 @@ func _setup_coriolis_switch(prop: Node3D, main: Node) -> void:
 		prop.add_child(fmi)
 		fmi.global_transform = Transform3D(plaque_basis, face_center + Vector3(0.0, float(entry.dy), 0.0) + n * 0.0018)
 
-	# Physical pivoting chrome & red-rubber-tipped toggle lever arm centered on the switch collar:
-	_coriolis_lever = Node3D.new()
-	_coriolis_lever.name = "coriolis lever pivot"
-	prop.add_child(_coriolis_lever)
-	_coriolis_lever.global_transform = Transform3D(plaque_basis, Vector3(face_center.x, sw_wb.get_center().y, face_center.z) + n * 0.008)
+	# The collar stays bolted to the tank. Only the shaft and red tip rotate.
+	var pivot := Node3D.new()
+	pivot.name = "coriolis lever pivot"
+	pivot.set_meta("extras", {"tag": "moves"})   # the mirror follows both pieces
+	prop.add_child(pivot)
+	pivot.global_transform = Transform3D(plaque_basis, centre)
 
 	var shaft_mi := MeshInstance3D.new()
 	shaft_mi.name = "coriolis lever shaft"
@@ -291,10 +286,10 @@ func _setup_coriolis_switch(prop: Node3D, main: Node) -> void:
 	chrome_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	shaft_mi.material_override = chrome_mat
 	shaft_mi.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.0, 0.018))
-	_coriolis_lever.add_child(shaft_mi)
+	pivot.add_child(shaft_mi)
 
 	var tip_mi := MeshInstance3D.new()
-	tip_mi.name = "coriolis lever tip"
+	tip_mi.name = "moving coriolis switch"
 	var tip_cap := CapsuleMesh.new()
 	tip_cap.radius = 0.0072
 	tip_cap.height = 0.020
@@ -307,24 +302,22 @@ func _setup_coriolis_switch(prop: Node3D, main: Node) -> void:
 	red_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	tip_mi.material_override = red_mat
 	tip_mi.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.0, 0.038))
-	_coriolis_lever.add_child(tip_mi)
+	pivot.add_child(tip_mi)
 
 	if main != null and "house" in main and main.house != null:
 		main.house.outline(shaft_mi)
 		main.house.outline(tip_mi)
 
-	coriolis_switch.pressed.connect(func(hand: XRController3D):
-		set_southern_hemisphere(not southern_hemisphere, hand, false))
-	set_southern_hemisphere(false, null, true)
+	coriolis_switch = FlipSwitch.new()
+	coriolis_switch.build(pivot, tip_mi, deg_to_rad(36.0), main.grabber)
+	coriolis_switch.flipped.connect(set_southern_hemisphere)
 
 
 func set_southern_hemisphere(south: bool, hand: XRController3D = null, silent := false) -> void:
 	southern_hemisphere = south
 	spin_dir = -1.0 if south else 1.0
-	if _coriolis_lever != null:
-		var tilt := deg_to_rad(36.0 if south else -36.0)
-		var base_b := Basis(Vector3.UP.cross(_coriolis_face_normal).normalized(), Vector3.UP, _coriolis_face_normal).orthonormalized()
-		_coriolis_lever.global_basis = base_b * Basis(Vector3.RIGHT, tilt)
+	if coriolis_switch != null and (silent or coriolis_switch.down != south):
+		coriolis_switch.set_down(south)
 	if not silent and coriolis_switch != null:
 		Sounds.play("knob_chunk", coriolis_switch.part.global_position, -3.0, 0.94 if south else 1.08)
 		Haptics.tick(hand, 0.55, 165.0)

@@ -149,17 +149,69 @@ func _toilet(t: Node) -> void:
 	t.check("then the bowl fills again, with a hiss, and lies still", not toilet.flushing() and water.visible and water.position.is_equal_approx(full)
 			and not toilet.whirl.visible and _played("toilet_refill", since) == 1)
 
-	# S06E16 Bart vs. Australia: USA (top) / Australia (bottom) Coriolis switch on the upstairs kids' toilet!
-	var coriolis: PushButton = t._button("moving coriolis switch", ROOM)
-	t.check("the upstairs kids' toilet has the USA/Australia Coriolis switch defaulted to USA (+1 spin)",
-			coriolis != null and is_equal_approx(float(toilet.spin_dir), 1.0) and not bool(toilet.southern_hemisphere))
-	if coriolis != null:
-		await t._press(coriolis)
-		t.check("flipping the Coriolis switch down to Australia reverses the water spin direction (-1 spin)",
-				is_equal_approx(float(toilet.spin_dir), -1.0) and bool(toilet.southern_hemisphere))
-		await t._press(coriolis)
-		t.check("flipping the Coriolis switch back up to USA restores Northern Hemisphere spin (+1 spin)",
-				is_equal_approx(float(toilet.spin_dir), 1.0) and not bool(toilet.southern_hemisphere))
+	await _coriolis(t, toilet)
+
+
+func _coriolis(t: Node, toilet: Node) -> void:
+	var toggle := t._holdable("moving coriolis switch", ROOM) as FlipSwitch
+	t.check("the red tip is a lever with a fixed collar", toggle != null and toggle == toilet.coriolis_switch
+			and t._button("moving coriolis switch", ROOM) == null)
+	if toggle == null:
+		return
+	var tip := toggle.part
+	var pivot := tip.get_parent_node_3d().global_position
+	var up := tip.global_position
+	t.check("the lever starts up at USA", up.y > pivot.y + 0.02 and toilet.spin_dir == 1.0 and not toggle.down)
+	var hand: XRController3D = t.left
+	hand.global_basis = Basis(Vector3.UP, PI)   # facing the north side of the tank
+	await t._go(hand, up + Vector3.FORWARD * 0.24, 30)
+	var offset := Hands.fingertip(hand) - hand.global_position
+	var at := up - offset
+	await t._go(hand, at + Vector3.BACK * 0.024)
+	await t._go(hand, at)
+	t.check("pushing straight into the tank cannot flip it", not toggle.down and tip.global_position.is_equal_approx(up))
+	await t._grip(hand, true)
+	t.check("the Grabber takes the red tip", toggle.holder == hand)
+	await t._go(hand, at + Vector3.DOWN * 0.013, 8)
+	t.check("a short stroke tilts the lever without changing the swirl",
+			tip.global_position.y < up.y - 0.008 and tip.global_position.y > pivot.y
+			and is_equal_approx(tip.global_position.distance_to(pivot), up.distance_to(pivot)) and toilet.spin_dir == 1.0)
+	await t._grip(hand, false)
+	t.check("released before centre it springs back", tip.global_position.is_equal_approx(up))
+	await t._go(hand, at)
+	await t._grip(hand, true)
+	await t._go(hand, at + Vector3.DOWN * 0.06, 14)
+	await t._frames(10)
+	await t._grip(hand, false)
+	await t._go(hand, at + Vector3(0, -0.06, -0.23))
+	var down := tip.global_position
+	t.check("one downward flip stays at Australia", down.y < pivot.y - 0.02 and toggle.down
+			and toilet.southern_hemisphere and toilet.spin_dir == -1.0)
+	hand.global_basis = Basis.IDENTITY
+
+	# A bare fingertip can move it both ways, even while the water is turning.
+	toilet.flush()
+	var right: XRController3D = t.right
+	right.global_basis = Basis(Vector3.UP, PI)
+	await t._go(right, down + Vector3.FORWARD * 0.24, 30)
+	var start := down - (Hands.fingertip(right) - right.global_position)
+	await t._go(right, start + Vector3.DOWN * 0.034)
+	await t._go(right, start + Vector3.UP * 0.064, 14)
+	var phase: float = toilet._phase
+	await t._frames(6)
+	t.check("an upward flick reverses a running flush to USA", not toggle.down and tip.global_position.is_equal_approx(up)
+			and toilet.spin_dir == 1.0 and toilet._phase > phase)
+	await t._go(right, start + Vector3(0, 0.08, -0.20))
+	await t._go(right, start + Vector3.UP * 0.078)
+	await t._go(right, start + Vector3.DOWN * 0.015, 12)
+	t.check("a downward flick selects Australia again", toggle.down and toilet.spin_dir == -1.0)
+	await t._go(right, start + Vector3(0, -0.02, -0.24))
+	right.global_basis = Basis.IDENTITY
+	await t._frames(12)
+	t.check("the switch sleeps when both hands leave", not toggle.is_physics_processing())
+	t.app.house.tidy()
+	t.check("tidying returns the lever and spin to USA", tip.global_position.is_equal_approx(up)
+			and not toggle.down and not toilet.southern_hemisphere and toilet.spin_dir == 1.0)
 
 
 # Where a hand takes a lid or seat that is shut: the middle of its front edge. This toilet faces east (+x).

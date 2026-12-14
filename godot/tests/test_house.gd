@@ -378,10 +378,12 @@ func _made_parts_on() -> void:
 	for h: Node in get_tree().get_nodes_in_group(Holdable.GROUP):
 		if not (h is Carried) and h.get_parent() is MeshInstance3D:
 			var pinched := h.get_parent() as MeshInstance3D
-			# Knobs are mounted along the spindle. World down misses a vertical dashboard.
+			# Follow each mounting axis. World down misses a dashboard or a tilted lever.
 			var into := (pinched.get_parent() as Node3D).global_basis.inverse() * Vector3.DOWN
 			if h is Knob:
 				into = pinched.basis * h.axis
+			elif h is FlipSwitch:
+				into = -pinched.position   # back along the shaft to its pivot
 			parts.append([pinched, into])
 	for entry in parts:
 		var btn := entry[0] as MeshInstance3D
@@ -412,8 +414,11 @@ func _made_parts_on() -> void:
 				continue
 			var faces := other.mesh.generate_triangle_mesh()
 			var to_other := other.global_transform.affine_inverse() * btn.global_transform
+			# Short segments miss small triangles on the switch shaft. A unit ray
+			# finds them, and the measured gap still decides whether they touch.
+			var ray := (to_other.basis * push).normalized()
 			for start in starts:
-				var hit := faces.intersect_segment(to_other * start, to_other * (start + push * (2.0 * half + 0.05)))
+				var hit := faces.intersect_ray(to_other * start, ray)
 				if not hit.is_empty():
 					gap = minf(gap, (to_other.affine_inverse() * hit.position - start).length() - 2.0 * half)
 		check("%s sits on %s (%.1f mm off it)" % [btn.name, host.name, gap * 1000.0], gap <= 0.002)
