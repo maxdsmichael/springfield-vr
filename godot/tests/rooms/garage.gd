@@ -890,6 +890,10 @@ func _drill_hose_car_and_vent(t: Node) -> void:
 		await t._go(t.left, d_at + Vector3(-0.3, 0, 0), 8)
 		await t._go(t.left, d_at, 6)
 		await t._grip(t.left, true)
+		await t._go(t.left, d_at + Vector3(-.05, 0, 0), 6)
+		var tip := drill_c.body.to_global(bench_b.BIT_TIP_LOCAL)
+		t.check("the drill slides off its peg bit down, clear of the backboard",
+				drill_c.holder == t.left and tip.y < d_at.y - .20 and drill_c.body.global_position.x < d_at.x - .025)
 		await t._go(t.left, d_at + Vector3(-0.4, 0.05, 0), 10)
 		t.thumbing[t.left] = true
 		await t._frames(3)

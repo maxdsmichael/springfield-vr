@@ -46,6 +46,8 @@ var _dir_bolt: MeshInstance3D
 var _whir: AudioStreamPlayer3D
 var _thumb_was := false
 var _was_spinning := false
+var _aim_grip: Transform3D
+var _unhooking := false
 var _buzz_cd := 0.0
 var vice_jaw: Slide
 var _bite := 0.0               # how far out the jaw stands on what it holds
@@ -355,14 +357,25 @@ func _on_drill_taken(hand: XRController3D) -> void:
 	var grip_basis := Basis(Vector3.RIGHT, deg_to_rad(-10.0)) * Basis(Vector3.LEFT, Vector3.BACK, Vector3.UP)
 	var in_hand := IN_HAND * Vector3(-1.0 if Hands.side(hand) == "left" else 1.0, 1, 1)
 	var grip_origin := in_hand - grip_basis * HANDLE_LOCAL
-	drill_carried._grip = Transform3D(grip_basis, grip_origin)
-	drill_carried._wanted = (hand.global_transform * drill_carried._grip).origin
+	_aim_grip = Transform3D(grip_basis, grip_origin)
+	# The bit hangs down against the backboard. Turning it while the peg
+	# is still inside the handle can lever the drill into the wall. Keep
+	# the initial grip from Carried until the tool slides off the peg.
+	_unhooking = drill_carried.body.global_position.distance_to(drill_carried._home.origin) < .02
+	if not _unhooking:
+		_aim_drill(hand)
 	var anchor: Node3D = app.grabber.anchor_of(hand)
 	if is_instance_valid(anchor):
-		anchor.transform = drill_carried._grip.affine_inverse()
+		anchor.transform = _aim_grip.affine_inverse()
 		if Hands.fingers(hand):
 			Hands.fingers(hand).close_round(drill_carried.touches, anchor.global_transform)
 	set_physics_process(true)
+
+
+func _aim_drill(hand: XRController3D) -> void:
+	_unhooking = false
+	drill_carried._grip = _aim_grip
+	drill_carried._wanted = (hand.global_transform * _aim_grip).origin
 
 
 func _on_drill_released(_hand: XRController3D) -> void:
@@ -414,6 +427,13 @@ func _physics_process(dt: float) -> void:
 		set_physics_process(false)
 		return
 	var hand := drill_carried.holder
+	if _unhooking:
+		# The peg points west. Leave room for the grip and the bit,
+		# including when the wrist points straight at the east wall.
+		var back := drill_carried._home.origin.x
+		var tip: Vector3 = hand.global_transform * (_aim_grip * BIT_TIP_LOCAL)
+		if drill_carried.body.global_position.x < back - .12 and tip.x < back - .04:
+			_aim_drill(hand)
 
 	var thumb_now: bool = app.grabber.pressing_thumb(hand)
 	if thumb_now and not _thumb_was:
