@@ -296,6 +296,7 @@ def import_into_godot() -> None:
     if not load_local().get('godot'):
         print('(skipping the Godot import: no Godot set in local.json)')
         return
+    print('Importing rooms into Godot.', flush=True)
     result = subprocess.run([godot(), '--headless', '--xr-mode', 'off', '--path', str(ROOT / 'godot'), '--import'],
                             stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8',
                             errors='replace', timeout=600)

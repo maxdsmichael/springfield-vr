@@ -777,6 +777,42 @@ class ProgramDefaults(unittest.TestCase):
         self.assertTrue(any(p.endswith('Library/Android/sdk/platform-tools/adb') for p in adb))
         self.assertTrue(any(p.endswith('Android/Sdk/platform-tools/adb') for p in adb))
 
+    def test_windows_portable_editor_skips_the_console_wrapper(self):
+        import config
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(config.sys, 'platform', 'win32'), \
+             mock.patch.object(config.Path, 'home', return_value=Path(folder)):
+            tools = Path(folder) / 'Tools' / 'Godot'
+            tools.mkdir(parents=True)
+            editor = tools / 'Godot_v4.7.2-stable_win64.exe'
+            wrapper = tools / 'Godot_v4.7.2-stable_win64_console.exe'
+            editor.touch()
+            wrapper.touch()
+            options = config.default_paths('godot')
+            self.assertIn(str(editor), options)
+            self.assertNotIn(str(wrapper), options)
+
+    def test_invalid_program_leaves_saved_paths_untouched(self):
+        import setup
+        args = mock.Mock(build_house='game', blender='absent/blender', godot='')
+        with mock.patch.object(setup, 'select_source'), mock.patch.object(setup, 'load_local', return_value={}), \
+             mock.patch.object(setup, 'save_local') as save, self.assertRaisesRegex(SystemExit, 'blender executable'):
+            setup.build_house(args)
+        save.assert_not_called()
+
+    def test_optional_editor_can_be_cleared_for_a_room_build(self):
+        import build
+        import get_addons
+        import setup
+        args = mock.Mock(build_house='game', blender=setup.sys.executable, godot='')
+        settings = {'godot': 'old/location', 'episodes': 'keep'}
+        with mock.patch.object(setup, 'select_source'), mock.patch.object(setup, 'load_local', return_value=settings), \
+             mock.patch.object(setup, 'save_local') as save, mock.patch.object(get_addons, 'install'), \
+             mock.patch.object(build, 'main', return_value=0):
+            self.assertEqual(setup.build_house(args), 0)
+        saved = save.call_args.args[0]
+        self.assertNotIn('godot', saved)
+        self.assertEqual(saved['episodes'], 'keep')
+
     def test_setup_guess_uses_default_paths(self):
         import setup
         target = '/Applications/Godot.app/Contents/MacOS/Godot'

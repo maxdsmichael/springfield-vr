@@ -46,6 +46,15 @@ def default_paths(key: str) -> list[str]:
             home / 'Applications/Godot.app/Contents/MacOS/Godot',
             *sorted(Path('/Applications').glob('Godot*.app/Contents/MacOS/Godot'), reverse=True),
         ]
+        if sys.platform == 'win32':
+            # Godot's Windows download is portable. Pick the editor, not the console wrapper.
+            folders = [home / 'Tools' / 'Godot']
+            if os.environ.get('ProgramFiles'):
+                folders.append(Path(os.environ['ProgramFiles']) / 'Godot')
+            if os.environ.get('LOCALAPPDATA'):
+                folders.append(Path(os.environ['LOCALAPPDATA']) / 'Programs' / 'Godot')
+            for folder in folders:
+                paths.extend(sorted(folder.glob('Godot_v4.7*-stable_win64.exe'), reverse=True))
     elif key == 'adb':
         sdks = [Path(os.environ[e]) for e in ('ANDROID_HOME', 'ANDROID_SDK_ROOT') if os.environ.get(e)]
         if os.environ.get('LOCALAPPDATA'):

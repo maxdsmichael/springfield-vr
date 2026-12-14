@@ -145,13 +145,20 @@ def build_house(args):
     settings = load_local()
     select_source(settings, args.build_house)
     for key, names in [('blender', ['blender']), ('godot', ['godot', 'godot4'])]:
-        path = resolve_executable(key, getattr(args, key) or settings.get(key) or guess(key, names))
-        if path and not Path(path).is_file():
+        selected = getattr(args, key)
+        if selected is None:
+            selected = settings.get(key) or guess(key, names)
+        path = resolve_executable(key, selected)
+        if path and (not Path(path).is_file() or not os.access(path, os.X_OK)
+                     or (sys.platform == 'win32' and Path(path).suffix.lower() != '.exe')):
             sys.exit(f'Choose a valid {key} executable.')
         if key == 'blender' and not path:
             sys.exit('Install Blender and select its executable in Build house.')
         if path:
             settings[key] = str(Path(path).resolve())
+        else:
+            # Clearing a stale optional editor in the window must also skip its import.
+            settings.pop(key, None)
     try:
         import build
     except ModuleNotFoundError as exc:
