@@ -246,6 +246,11 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `leaf_burn.ogg` | Keep. Recorded leaf fire, CC0 1.0. Listen for a low crackle on dry leaves, a louder rush on soaked leaves and silence after dousing. Walk round the can and check the sound follows it. |
 | `snow_start.ogg` | Keep. Snow blower starter, CC BY 3.0. One pull from rest. Feather the trigger to check for retriggering. |
 | `snow_engine.ogg` | Keep. Snow blower running, CC BY 3.0. Listen through two joins, take a pass through snow, then release and listen for the coast to silence. |
+| `snow_glass.ogg` | Snowball on a window, CC0. Compare from inside and out. Aim a steady stream at the same pane and check the spacing of the thuds. |
+| `snow_wall.ogg` | Snowball on brick, CC BY 4.0. Throw at siding beside the window and check that the glass resonance stops. |
+| `snow_pack.ogg` | Crush in hand, CC0. Check that each hand gets one crunch when it closes on snow. |
+| `snow_scoop.ogg` | Short scrape through snow, CC0. Dig with the shovel and both hands. Check silence at rest. |
+| `snow_shed.ogg` | Snow falling from a tree, CC0. Compare a tap with a hard hit and listen for a quieter response on the bare tree. |
 | `leaf_rustle_2.ogg` | Keep. Dry leaves crackling as they crush. CC0 1.0. |
 | `leaf_rustle_3.ogg` | Keep. Dry leaves swishing in a park. CC0 1.0. |
 | `leaf_rustle_4.ogg` | Keep. Dry leaves crackling as they crush. CC0 1.0. |

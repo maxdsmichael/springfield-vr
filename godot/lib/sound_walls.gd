@@ -284,13 +284,35 @@ func _window_between(a: String, b: String, axis: int, seam: AABB) -> bool:
 	return false
 
 
+var _vents := {}
+var _vent_changed := false
+
+
+# A lifted sash is another route to the yard. Keep both directions
+# together and let the normal room buses smooth each change.
+func set_window(sash: Holdable, room: String, yard: String, share: float) -> void:
+	if not on or not _number.has(room) or not _number.has(yard):
+		return
+	var a: int = _number[room]
+	var b: int = _number[yard]
+	if not _vents.has(sash):
+		_vents[sash] = [_edges[a].size(), _edges[b].size()]
+		_edges[a].append([b, GLASS, -1])
+		_edges[b].append([a, GLASS, -1])
+	var cost := Vector2(INF, 8) if share == 0 else GLASS.lerp(Vector2(4, .4), sqrt(share))
+	_edges[a][_vents[sash][0]][1] = cost
+	_edges[b][_vents[sash][1]][1] = cost
+	_vent_changed = true
+
+
 func _process(dt: float) -> void:
 	Sounds.finish_warming()
 	if not on:
 		return
 	var start := Time.get_ticks_usec()
 	var ears := _ears_now()
-	var changed := ears != _ears
+	var changed := ears != _ears or _vent_changed
+	_vent_changed = false
 	# A door that is moving (swinging, in a hand, being opened by the settings) runs its physics step:
 	# it is followed every frame. One more door a frame, in turn, catches one put somewhere at once.
 	for d in _doors.size():

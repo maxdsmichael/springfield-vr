@@ -8,10 +8,10 @@ const DOWNPOUR := 2700
 const RAIN_SPEED := 8.0
 const FLAKES := 980
 const SNOW_SPEED := 1.08
-const COUNTS := [0, 365, FLAKES, 2310]
-const FALL_SPEEDS := [RAIN_SPEED, .78, SNOW_SPEED, 1.48]
-const WIND_SCALES := [1.0, .10, .18, .80]
-const RIME := [0.0, .38, .68, 1.0]
+const COUNTS := [0, 365, FLAKES, 2310, 1840]
+const FALL_SPEEDS := [RAIN_SPEED, .78, SNOW_SPEED, 1.48, 1.21]
+const WIND_SCALES := [1.0, .10, .18, .80, .53]
+const RIME := [0.0, .38, .68, 1.0, .94]
 var level := 0
 var speed := RAIN_SPEED
 var wind_scale := 1.0
@@ -77,6 +77,20 @@ func setup(house: House, shelter: Cover) -> void:
 		var pane := _surface(Vector2(b.size[2 - w.axis], b.size.y), glass)
 		pane.transform = Transform3D(Basis.looking_at(-n, Vector3.UP), b.get_center() + n * 0.01)
 		panes.append(pane)
+		for sash in house.sashes:
+			if sash.room == w.room and sash.panes[0].global_position.distance_to(b.get_center()) < .1:
+				var yard := ""
+				var outside := b.get_center() + n * .35
+				var best := INF
+				for key: String in house._yards:
+					if _view.rooms.has(key):
+						var box: AABB = _view.rooms[key]
+						var gap := outside.distance_squared_to(outside.clamp(box.position, box.end))
+						if gap < best:
+							best = gap
+							yard = key
+				sash.weather_pane(pane, yard)
+				break
 	for pair: Array in house.layout.get("paving", []):
 		var b := Cover.bounds(pair)
 		var patch := _surface(Vector2(b.size.x, b.size.z), paving)

@@ -6,7 +6,7 @@ extends RefCounted
 
 # The house tests change and reload settings. Give each worker its own file.
 static var file := "user://settings.cfg"
-const SNOW_LEVELS := {"flurries": 1, "snow": 2, "blizzard": 3}
+const SNOW_LEVELS := {"flurries": 1, "snow": 2, "blizzard": 3, "snowed_in": 4}
 var welcomed := false
 const OPTIONS := [
 	{"key": "turn", "group": "Comfort", "label": "Turning", "help": "Use the right stick to turn.",
@@ -53,8 +53,8 @@ const OPTIONS := [
 	 "values": ["auto", "summer", "autumn", "winter", "spring"],
 	 "names": ["Auto", "Summer", "Autumn", "Winter", "Spring"], "default": 0},
 	{"key": "weather", "group": "House", "label": "Weather", "help": "Storms flash. Snow needs winter.",
-	 "values": ["clear", "cloudy", "rain", "storm", "snow", "blizzard", "flurries"],
-	 "names": ["Clear", "Cloudy", "Rain", "Storm", "Snow", "Blizzard", "Flurries"], "default": 0},
+	 "values": ["clear", "cloudy", "rain", "storm", "snow", "blizzard", "flurries", "snowed_in"],
+	 "names": ["Clear", "Cloudy", "Rain", "Storm", "Snow", "Blizzard", "Flurries", "Snowed in"], "default": 0},
 	# Every door in a doorway swings open, or shut again (lib/doorways.gd). Cupboards and closets stay as they are.
 	{"key": "doors", "group": "House", "label": "Interior doors", "help": "Excludes the front door and closets.",
 	 "values": ["shut", "open"],

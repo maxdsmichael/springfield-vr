@@ -56,6 +56,7 @@ var _paint_lists := {}          # room Node3D -> [its meshes to paint, what each
 var _user_models := -1          # whether Media.folder("models") holds any .glb: -1 not looked yet, 0 no, 1 yes
 var _repaint_queue := []           # rooms still to repaint for a change of sky, one a frame
 var _window_paints := {}          # panes seen from outside even when their room is not drawn
+var sashes: Array[Holdable] = []
 var _distance_lod: Array = []      # [GeometryInstance3D, the visibility_range_end _apply_distance_lod gave it]
 # How far the small props and outlines _apply_distance_lod picks out are drawn, times the distances it gives them:
 # Use 0.8 for busy crossings. The comparison level can still use 0 to draw them at any distance.
@@ -349,7 +350,7 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 			"res://shaders/car_dirt.gdshader", "res://shaders/car_glass_dirt.gdshader", "res://shaders/cloth.gdshader",
 			"res://shaders/concrete_slab.gdshader", "res://shaders/fireplace_brick.gdshader", "res://shaders/hand_skin.gdshader",
 			"res://shaders/hearth_embers.gdshader", "res://shaders/paper_towel.gdshader", "res://shaders/rain_glass.gdshader",
-			"res://shaders/rain_paving.gdshader", "res://shaders/snow_ground.gdshader"]:
+			"res://shaders/rain_paving.gdshader", "res://shaders/snow_ground.gdshader", "res://shaders/branch_snow.gdshader"]:
 		if ResourceLoader.exists(path):
 			var sh: Shader = load(path)
 			_warm_keep.append(sh)
@@ -1016,6 +1017,7 @@ func _setup_window_panes(layout: Dictionary) -> void:
 	var img_cache := {}
 	var rooms_layout: Dictionary = layout.get("rooms", {})
 	var streak_idx := 0
+	var bays: Array[MeshInstance3D] = []
 	for child in get_children():
 		if not (child is Node3D) or child == _solids or child == view or child == walls or child in behaviours:
 			continue
@@ -1047,6 +1049,7 @@ func _setup_window_panes(layout: Dictionary) -> void:
 				coat.set_shader_parameter("streak_seed", float(streak_idx) * 1.37)
 				glass.material_override = coat
 				light.add_child(glass)
+				bays.append(glass)
 				streak_idx += 1
 			var yard_mid := room_node.global_position
 			if rooms_layout.has(rname):
@@ -1223,7 +1226,17 @@ func _setup_window_panes(layout: Dictionary) -> void:
 			_window_paints[room_node].append(sm)
 			pnode.add_child(surf)
 			surf.global_transform = Transform3D(Basis.looking_at(-outward, Vector3.UP), pcenter)
+			var sash := preload("res://lib/window_sash.gd").new()
+			sash.build(surf, rname, walls)
+			sashes.append(sash)
 			streak_idx += 1
+	for light in bays:
+		for sash in sashes:
+			var pane: MeshInstance3D = sash.panes[0]
+			var rel := pane.to_local(light.global_position)
+			if absf(rel.y) < .05 and absf(rel.x) < pane.mesh.size.x * .5 and rel.z > 0 and rel.z < .8:
+				sash.add_light(light)
+				break
 
 
 static func _sample_mesh_colour(mi: MeshInstance3D, img_cache: Dictionary) -> Color:

@@ -88,8 +88,10 @@ var _weather_steps: Array[Dictionary] = []   # the weather pass, still to run on
 
 func _ready() -> void:
 	app = get_parent()
-	var dir := Media.QUEST_DIR if DirAccess.dir_exists_absolute(Media.QUEST_DIR) else "user://"
-	var flag := FileAccess.get_file_as_string(Media.QUEST_DIR + "bench") if FileAccess.file_exists(Media.QUEST_DIR + "bench") else ""
+	# A separate local release must read and write its own test files.
+	var quest := Media.quest_dir()
+	var dir := quest if DirAccess.dir_exists_absolute(quest) else "user://"
+	var flag := FileAccess.get_file_as_string(quest + "bench") if FileAccess.file_exists(quest + "bench") else ""
 	_file = FileAccess.open(dir + "bench.log", FileAccess.WRITE)
 	_levels = _wanted(flag)   # first: it also reads whether the weather pass was asked for, which _plan needs
 	_plan()
@@ -734,6 +736,10 @@ func _plan_weather() -> void:
 		_weather_steps.append({"name": "snow through arch", "secs": 5.0, "walk": true,
 			"path": [Vector3(2.08, 1.67, -3.1), Vector3(2.08, 1.5, -.8)],
 			"start": func(): app.weather.configure("snow", "winter")})
+		_weather_steps.append({"name": "snow on glass", "secs": 6.0, "snowballs": true,
+			"path": [Vector3(3.1, 1.43, 8.08), Vector3(2.4, 1.3, 5.9)],
+			"start": func(): app.weather.configure("snowed_in", "winter"),
+			"end": func(): _say("BENCH snow marks=%d" % app.weather.snow_play.marks.count)})
 
 
 const LEAF_PATCH := Vector3(.39, -.34, 9.06)  # 92 cm east and 1.42 m south of the west tree
@@ -928,6 +934,10 @@ func _process(dt: float) -> void:
 		var drive: Node = app.weather.fall.drive
 		var z := 5.7 + _t * .78
 		drive.clear_at(Vector3(14.8, drive.floor_at(z) + .035, z), .29)
+	if s.get("snowballs", false) and int(_t * 4) > int((_t - dt) * 4):
+		var play: Node = app.weather.snow_play
+		play.launch(Vector3(2.4 + .3 * sin(_t * 5), 1.16 + .23 * cos(_t * 7), 8),
+				Vector3(0, 1.92, -7.2), .052, play.BALL)
 	var settled: bool = s.get("walk", false) or _t > 0.5
 	if not settled:
 		s["arrive"] = maxf(s["arrive"], dt)

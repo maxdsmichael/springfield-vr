@@ -13,3 +13,4 @@ const PUSHERS := 1 << 14     # 15: felt only by cloth: the block behind a curtai
 const HINGED := 1 << 15      # 16: doors, lids and flaps on a hinge. Hands don't bump into them: a hinge turns out of a hand's way itself
 const CLOTH_SOUND := 1 << 16 # 17: query the sheet itself without making it stop the rigid hand
 const HANDS := 1 << 17       # 18: the hands you see. XR Tools puts them here itself
+const BRANCHES := 1 << 18    # 19: only flying snow traces the canopy and forks

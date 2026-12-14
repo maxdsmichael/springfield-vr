@@ -274,6 +274,14 @@ func _snow(t: Node, camera: Camera3D) -> void:
 			t.check("the running blower cuts the actual drive, loads the motor and throws through the chute",
 					yard._drive == drive and yard._snow and drive.depth(beside) < .001
 					and yard._load_time > 0 and yard._speed[0].x < -2)
+			yard.chute.turn_to(PI / 2)
+			yard._eject(0, 1.0)
+			var ahead: bool = yard._speed[0].z > 5 and absf(yard._speed[0].x) < .5
+			yard.chute.turn_to(PI)
+			yard._eject(0, 1.0)
+			t.check("the chute turns the mouth, hand contact and spray together", ahead and yard._speed[0].x > 5
+					and body.to_local(yard.to_global(yard._at[0])).x > .17 and yard.chute.solid.position.x > 0)
+			yard.chute.turn_to(0)
 			var lawn := Vector3(7.0, -.34, -10)
 			body.global_transform = Transform3D(Basis.IDENTITY, lawn - Vector3(0, 0, .437))
 			yard._throw(1.0)
@@ -300,9 +308,157 @@ func _snow(t: Node, camera: Camera3D) -> void:
 		fall.nearby(pane.global_position, Vector2.ZERO, .5)
 	t.check("flurries thin the frost and soften the wind", weather.mode == "flurries"
 			and fall.drops.multimesh.visible_instance_count < fall.FLAKES and fall.wind_scale < .18 and fall.frost < .45)
+	app.panel.changed.emit("weather", 1)
+	await _snow_play(t, camera)
 	app.panel.changed.emit("season", 1)
 	t.check("leaving winter clears the snow and updates the menu", weather.mode == "clear" and app.settings.value("weather") == "clear"
-			and not weather.fall.visible and not weather.is_processing() and fall.frost == 0.0 and not drive.visible)
+			and not weather.fall.visible and not weather.is_processing() and fall.frost == 0.0 and not drive.visible
+			and not weather.snow_play.is_physics_processing() and weather.snow_play.marks.count == 0)
+
+
+func _snow_play(t: Node, camera: Camera3D) -> void:
+	var app: Node = t.app
+	var play: Node = app.weather.snow_play
+	var drive: Node = play.drive
+	var porch: AABB = drive.porch
+	var door := Vector3(porch.get_center().x, porch.end.y + .18, porch.position.z + .09)
+	var full: float = drive.depth(door)
+	t.check("Snowed in starts with a deep bank outside the front door", app.weather.mode == "snowed_in"
+			and full > 1 and drive.depth(door + Vector3.FORWARD * .24) == 0)
+	drive.clear_at(door, .22, .19)
+	t.check("a shovel bite removes only the top layer", absf(drive.depth(door) - full + .19) < .001)
+	drive.clear_at(door, .3)
+	drive.advance(.2)
+	t.check("a second cut reaches the porch", drive.depth(door) < .01)
+	drive.advance(95)
+	t.check("the drift can fill back in", drive.depth(door) > 1.3)
+	var c := XRController3D.new()
+	t.add_child(c)
+	var palm: Holdable = play.palms[0]
+	var original: XRController3D = palm.hand
+	palm.hand = c
+	c.global_position = door + Vector3.UP * .65
+	palm.advance(.02)
+	c.global_position.x += .04
+	palm.advance(.02)
+	t.check("brushing cuts the bank and either hand can scoop", drive.depth(door) < 1.35 and play.palms.size() == 2
+			and app.grabber.nearest(c, play.palms, true, [c.global_position]) == palm)
+	app.grabber.take(c, palm)
+	t.check("a packed ball is visible in the palm", palm.part.visible and palm.holder == c)
+	for i in 5:
+		c.global_position.z += .103
+		palm.advance(.015)
+	var before: int = play._count
+	app.grabber.release(c)
+	t.check("a released ball keeps the throwing speed", not palm.part.visible and play._count == before + 1
+			and play._pieces[before].velocity.z > 5)
+	palm.hand = original
+	play.tidy()
+	camera.position = Vector3(2.4, 1.3, 4.6)
+	await t._frames(4)
+	var bay: Holdable
+	var fitted := 0
+	for sash in app.house.sashes:
+		if sash._yard != "" and sash._shapes.size() == sash.panes.size():
+			fitted += 1
+		if sash.room == "living-room" and sash.panes.size() > 1:
+			bay = sash
+	t.check("each house window has a lift and an outdoor sound path", fitted == app.house.sashes.size() and bay != null)
+	await _window_paths(t, play)
+	var start := Vector3(2.43, 1.12, 8)
+	var end := Vector3(2.43, 1.12, 4.9)
+	var throw_speed := Vector3.FORWARD * 7.1
+	play.contact(start, end, throw_speed, play.BALL, .052)
+	play.contact(start + Vector3.UP * .065, end + Vector3.UP * .065, throw_speed, play.BLOWER, .035)
+	t.check("blower and hand leave overlapping marks on real glass", play.marks.count == 2 and play.marks.spots[0].glass
+			and play.marks.spots[1].sash == bay and Sounds.stream("snow_glass") != Sounds.stream("snow_wall"))
+	if bay:
+		c.global_position = bay.part.global_position
+		app.grabber.take(c, bay)
+		c.global_position.y += bay.travel
+		bay._physics_process(1)
+		app.grabber.release(c)
+		await t._frames(2)
+		t.check("lifting the bay opens both the inner and outer glass", bay.rise > .4
+				and not play.contact(start, end, throw_speed, play.BALL, .052))
+		bay.tidy()
+		await t._frames(2)
+		t.check("closing the window blocks snow again", play.contact(start, end, throw_speed, play.BALL, .052))
+	play.contact(Vector3(3.58, 1.4, 8), Vector3(3.58, 1.4, 5), throw_speed, play.BALL, .052)
+	t.check("the wall beside the glass takes a solid hit", play.marks.count > 2 and not play.marks.spots[play.marks.count - 1].glass)
+	play.marks.advance(42)
+	t.check("old marks slide away and melt", play.marks.count == 0 and not play.marks.visible)
+	var tree = play.trees.trees[0]
+	var load_before: float = tree.load
+	play.contact(Vector3(-.509, .85, 8.8), Vector3(-.509, .85, 6.6), Vector3.FORWARD * 1.7, play.BALL, .052)
+	var tapped: float = tree.load
+	play.contact(Vector3(-.509, 2.88, 9.88), Vector3(-.509, 2.88, 6.68), throw_speed, play.BALL, .052)
+	t.check("a tap sheds a little and a hard canopy hit drops most of the rest", tapped < load_before
+			and tapped > load_before * .7 and tree.load < tapped * .1 and play._count > 12)
+	c.queue_free()
+	await _dig_out(t, drive, porch)
+
+
+func _dig_out(t: Node, drive: Node, porch: AABB) -> void:
+	var door: Door = t._holdable("front door", "front-hall")
+	if not door:
+		t.check("the entrance is present", false)
+		return
+	var player: Node = t.app.player
+	var body: XRToolsPlayerBody = player.body
+	var start := body.global_transform
+	var actual: Callable = player.stick
+	var stick: XRToolsMovementProvider = t.Stick.new()
+	body._movement_providers.append(stick)
+	player.stick = func(): return stick.push
+	door.set_angle(deg_to_rad(95))
+	var foot := Vector3(porch.get_center().x, porch.end.y, porch.position.z)
+	player.spawn(foot + Vector3.FORWARD, 0)
+	await t._frames(20)
+	stick.push = Vector2(0, -player.walker.max_speed)
+	await t._frames(155)
+	var stopped := body.global_position.z
+	t.check("the drift stops a walker at the open door", stopped < foot.z and stopped > foot.z - .25)
+	for i in 10:
+		drive.clear_at(foot + Vector3.BACK * i * .14, .36)
+	for i in 280:
+		await t.get_tree().physics_frame
+		if body.global_position.z > foot.z + 1.2:
+			break
+	t.check("the same stick pressure walks through the cut", body.global_position.z > foot.z + 1.2)
+	player.stick = actual
+	body._movement_providers.erase(stick)
+	stick.free()
+	body.teleport(start)
+	door.tidy()
+
+
+# Find an unobstructed strip on each lower pane. Some have a centre
+# bar, some a deep sill, and the bay windows have a second glass layer.
+func _window_paths(t: Node, play: Node3D) -> void:
+	var space: PhysicsDirectSpaceState3D = play.get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.new()
+	ray.collision_mask = play.MASK
+	for open in [false, true]:
+		for sash in t.app.house.sashes:
+			sash.set_rise(sash.travel if open else 0)
+		await t._frames(2)
+		for sash in t.app.house.sashes:
+			var pane: MeshInstance3D = sash.panes[0]
+			var size: Vector2 = pane.mesh.size
+			var through := false
+			for u in [-.33, -.15, .15, .33]:
+				var p := pane.to_global(Vector3(u * size.x, -.20 * size.y, 0))
+				ray.from = p + pane.global_basis.z * .96
+				ray.to = p - pane.global_basis.z * .12
+				var hit: Dictionary = space.intersect_ray(ray)
+				if (open and not hit) or (not open and hit and hit.collider.has_meta("sash") and hit.collider.get_meta("sash") == sash):
+					through = true
+					break
+			t.check("%s window at %s responds to snow when %s" % [sash.room, pane.global_position, "raised" if open else "shut"], through)
+	for sash in t.app.house.sashes:
+		sash.tidy()
+	await t._frames(2)
 
 
 func _seasons(t: Node) -> void:

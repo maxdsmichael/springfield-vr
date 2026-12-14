@@ -216,6 +216,8 @@ void vertex() {
 	v_live = dot(screen_plane.xyz, screen_plane.xyz) > 0.5 ? smoothstep(0.0, 0.4, facing) : 0.0;
 }
 
+uniform float lift = 0.0;
+
 void fragment() {
 	vec3 cam = INV_VIEW_MATRIX[3].xyz;
 	vec3 to_frag = v_world_pos - cam;
@@ -263,6 +265,7 @@ void fragment() {
 		col = trace_interior(v_world_pos, rd, cam_dist);
 		alpha = interior_a;
 	}
+	vec3 background = col;
 	// The glow lies fully over the painted room far off, but only lightly over the real room drawn close up (or far
 	// off behind a live TV), so its ink and colours still read through it. A pane with no painted room (the back
 	// door's porthole) goes by distance alone: past fade_end the room behind it isn't drawn either, and the glow
@@ -291,6 +294,9 @@ void fragment() {
 		}
 	}
 
-	ALBEDO = col;
-	ALPHA = clamp(alpha, 0.0, 1.0);
+	// Keep the distant room behind an open sash. No streak or reflection
+	// may bridge the opening, even where the room has faded out.
+	bool open = v_local_xy.y + pane_size.y * 0.5 < lift;
+	ALBEDO = open ? background : col;
+	ALPHA = open ? interior_a : clamp(alpha, 0.0, 1.0);
 }

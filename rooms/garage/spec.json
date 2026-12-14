@@ -179,7 +179,8 @@
      "note": "Mr. Plow walk-behind with a pickup cab engine cover. The open auger sits between the yellow plow wings.",
      "source": {"model": "snow_thrower"}, "fit": {"x": 0.586}, "at": {"x": 5.2, "y": 0.80},
      "split": [
-       {"name": "snow auger", "pieces": "whole", "box": [[4.94, 0.34, 0.045], [5.46, 0.575, 0.27]]}
+       {"name": "snow auger", "pieces": "whole", "box": [[4.94, 0.34, 0.045], [5.46, 0.575, 0.27]]},
+       {"name": "snow chute", "pieces": "whole", "box": [[4.94, 0.435, 0.35], [5.29, 0.638, 0.765]]}
      ]},
     {"name": "paint tin", "tag": "grabbable", "material": "metal", "mass": 2.1, "has_place": true,
      "source": {"model": "paint_tin"}, "fit": {"z": 0.214}, "at": {"x": 0.21, "y": 0.63, "z": {"bottom": 1.151}}},

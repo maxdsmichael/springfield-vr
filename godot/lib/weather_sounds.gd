@@ -184,7 +184,7 @@ static func _weights(hour: float) -> Vector4:
 # answer from the garden on a timer: now and then by day, often in the dawn chorus, less in the evening.
 func _ambience() -> void:
 	if _mode in Settings.SNOW_LEVELS:
-		_level("wind_winter", .14 if _mode == "flurries" else .58 if _mode == "blizzard" else .28)
+		_level("wind_winter", .14 if _mode == "flurries" else .58 if _mode in ["blizzard", "snowed_in"] else .28)
 		return
 	if _mode not in ["clear", "cloudy"] or _walls.yard_bus == &"":
 		return

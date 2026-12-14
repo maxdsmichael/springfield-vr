@@ -23,6 +23,10 @@ The [seasonal edit list](../../tools/sounds/recordings/seasonal.py) trims the hi
 | Cue | Recording | Licence |
 |---|---|---|
 | `snow_start.ogg`, `snow_engine.ogg` | [Snowblower_start_run2.wav](https://freesound.org/people/DCElliott/sounds/381453/) by DCElliott | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| `snow_glass.ogg` | [FX_SNOWBALL_HITS_WINDOW_OUTSIDE.wav](https://freesound.org/people/Olichite/sounds/238895/) by Olichite, trimmed and filtered | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `snow_wall.ogg` | [Snowball to wall.wav](https://freesound.org/people/juskiddink/sounds/65926/) by juskiddink, trimmed and filtered | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `snow_pack.ogg`, `snow_scoop.ogg` | [sfx_snow_crush-01.wav](https://freesound.org/people/bajko/sounds/378049/) by bajko, two filtered cuts | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `snow_shed.ogg` | [Snow falling from the trees 2-12-2010.mp3](https://freesound.org/people/Barbamiz/sounds/116136/) by Barbamiz, trimmed and filtered | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `leaf_burn.ogg` | [The sound of wind blowing and burning leaves in a Vermont forest](https://freesound.org/people/River_flowers/sounds/720878/) by River_flowers | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
 ## How the Kenney packs were edited

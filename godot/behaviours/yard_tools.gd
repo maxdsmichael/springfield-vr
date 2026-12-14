@@ -10,6 +10,8 @@ var app: Node
 var blower: Carried
 var thrower: Carried
 var auger: Node3D
+var chute := Chute.new()
+var _snow_play: Node
 var tools: Array[Carried] = []
 var _last := {}
 var _motors := {}
@@ -27,7 +29,24 @@ var _starter := AudioStreamPlayer3D.new()
 var _load_time := 0.0
 var _spray := 0
 var _leaf_mesh: Mesh
-var _clump := SphereMesh.new()
+var _clump: Mesh
+
+
+class Chute extends Knob:
+	var tube: MeshInstance3D
+	var solid: CollisionShape3D
+
+	func _reach_box() -> AABB:
+		return tube.transform * tube.mesh.get_aabb()
+
+	func reach(point: Vector3) -> float:
+		var p := tube.to_local(point)
+		var bounds := tube.mesh.get_aabb()
+		return p.distance_to(p.clamp(bounds.position, bounds.end))
+
+	func _show(radians: float) -> void:
+		super._show(radians)
+		solid.transform = part.transform * tube.transform
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -36,6 +55,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	if "weather" in app and app.weather and "leaves" in app.weather:
 		_outdoor_leaves = app.weather.leaves
 		_drive = app.weather.fall.drive
+		_snow_play = app.weather.snow_play
 	var room: Node3D = get_meta("room")
 	# Room coordinates from the rail's mounting point. Debris stays in place when a tool travels.
 	global_position = prop.to_global(Vector3(-.075, -.35, 2.75))
@@ -46,6 +66,32 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	blower = tools[4]
 	thrower = tools[5]
 	auger = thrower.looks.find_child("snow auger", true, false)
+	# The tube turns around the collar, not its bounding-box centre.
+	var tube := thrower.looks.find_child("snow chute", true, false) as MeshInstance3D
+	if tube:
+		var pivot := Node3D.new()
+		thrower.looks.add_child(pivot)
+		pivot.position = Vector3(0, .53, tube.position.z)
+		tube.reparent(pivot)
+		chute.axis = Vector3.UP
+		chute.low = -.16
+		chute.high = PI + .16
+		chute.ticks = 14
+		chute.priority = 2
+		chute.tube = tube
+		for child in thrower.body.get_children():
+			if child is CollisionShape3D and child.has_meta("prop") and child.get_meta("prop") == tube:
+				chute.solid = child
+		if not chute.solid:
+			chute.solid = CollisionShape3D.new()
+			chute.solid.shape = tube.mesh.create_convex_shape()
+			chute.solid.transform = pivot.transform * tube.transform
+			thrower.body.add_child(chute.solid)
+		# The blower can leave the garage. Its knob must travel with
+		# the body even when the switches in that room are asleep.
+		chute.part = pivot
+		thrower.body.add_child(chute)
+		chute.within = .14
 	for side in [-1.0, 1.0]:
 		var sign_3d := Trim.letter(thrower.looks, "MR. PLOW", Vector3(side * .217, .342, -.034), .049)
 		sign_3d.rotation.y = side * PI / 2
@@ -90,12 +136,28 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_speed.resize(COUNT)
 	_turn.resize(COUNT)
 	_leaf_mesh = _leaves()
-	_clump.radial_segments = 7
-	_clump.rings = 3
-	_clump.radius = .081
-	_clump.height = .084
+	_clump = _powder()
 	_pile.mesh = _leaf_mesh
 	tidy()
+
+
+func _powder() -> Mesh:
+	# Fine powder follows the larger clumps. Group the flecks in the
+	# same mesh so a stream still takes one draw and one sweep per clump.
+	var grain := SphereMesh.new()
+	grain.radial_segments = 6
+	grain.rings = 3
+	grain.radius = .056
+	grain.height = .071
+	var shape := SurfaceTool.new()
+	shape.begin(Mesh.PRIMITIVE_TRIANGLES)
+	shape.append_from(grain, 0, Transform3D.IDENTITY)
+	for i in 6:
+		var angle := 2.4 * i
+		var offset := Vector3(sin(angle), sin(i * 3.9) * .84, cos(angle)) * (.054 + i * .023)
+		var size := .39 - i * .048
+		shape.append_from(grain, 0, Transform3D(Basis.from_scale(Vector3.ONE * size), offset))
+	return shape.commit()
 
 
 func _leaves() -> Mesh:
@@ -145,7 +207,7 @@ func _floor(p: Vector3) -> float:
 		# A leaf swept out under the shutter meets the same apron as
 		# the snow. Keep the indoor floor level up to the threshold.
 		var world := to_global(p)
-		if world.z >= _drive.slabs[-1].position.z:
+		if _snow or world.z >= _drive.slabs[-1].position.z:
 			return _drive.ground_at(world) - global_position.y + clearance
 	return clearance
 
@@ -180,7 +242,8 @@ func _physics_process(dt: float) -> void:
 			var tip := to_local(tool.body.to_global(Vector3(0,tool.box.end.y - .04,0)))
 			var from: Vector3 = _last.get(tool, tip)
 			_last[tool] = tip
-			if tip.distance_to(from) < .24 and minf(from.y,tip.y) < .34:
+			var digging: bool = _snow and tool == tools[3] and _drive and _drive.level == _drive.DEEP
+			if tip.distance_to(from) < .24 and (digging or minf(from.y,tip.y) < .34):
 				_sweep(tool, from, tip, dt)
 	if _buzz <= 0:
 		_buzz = .09
@@ -258,12 +321,20 @@ func _blow(dt: float, rpm := 1.0) -> void:
 func _throw(rpm: float) -> void:
 	if _snow and _drive and rpm > .2:
 		var lip := thrower.body.to_global(Vector3(0,.035,.437))
-		var bites: int = _drive.clear_at(lip, .29)
+		var bites: int = _drive.clear_at(lip, .29, .27)
 		if bites > 0:
 			_load_time = .27
-			for n in mini(bites, 5):
-				_eject(_spray, rpm)
+			# At a fast walk through deep snow, let each clump finish
+			# its arc before reusing its slot for another mouthful.
+			var remaining := mini(bites, 5)
+			for n in COUNT:
+				var slot := _spray
 				_spray = (_spray + 1) % COUNT
+				if _speed[slot] == Vector3.ZERO:
+					_eject(slot, rpm)
+					remaining -= 1
+					if remaining == 0:
+						break
 	for i in COUNT:
 		var p := thrower.body.to_local(to_global(_at[i]))
 		if absf(p.x) < .294 and p.z > .28 and p.z < .6 and p.y > -.06 and p.y < .3:
@@ -271,8 +342,11 @@ func _throw(rpm: float) -> void:
 
 
 func _eject(i: int, rpm: float) -> void:
-	_at[i] = to_local(thrower.body.to_global(Vector3(-.182,.67,.26)))
-	_speed[i] = thrower.body.global_basis * Vector3(-2.35 - .13*(i%5), 2.1 + .19*(i%3), .35 + .13*(i%6)) * rpm
+	var axis := Basis(Vector3.UP, chute.angle)
+	var mouth := Vector3(0, .67, .26) + axis * Vector3(-.185, 0, 0)
+	_at[i] = to_local(thrower.body.to_global(mouth))
+	var spray := Vector3(-5.26 - .18 * (i % 5), 3.96 + .31 * (i % 4), -.42 + .16 * (i % 6))
+	_speed[i] = thrower.body.global_basis * axis * spray * rpm
 	_load_time = .27
 
 
@@ -284,7 +358,12 @@ func _sweep(tool: Carried, from: Vector3, tip: Vector3, dt: float) -> void:
 	if _outdoor_leaves:
 		_outdoor_leaves.sweep(to_global(from), to_global(tip), reach)
 	if _snow and _drive and tool == tools[3]:
-		_drive.clear_at(to_global(tip), reach)
+		if _drive.clear_at(to_global(tip), reach, .21) > 0:
+			_snow_play.brush(to_global(tip), velocity)
+			if _buzz <= 0:
+				Sounds.play("snow_scoop", to_global(tip), -5, .89)
+				Haptics.pulse(tool.holder, .24, .06)
+				_buzz = .18
 	for i in COUNT:
 		var nearest := Geometry3D.get_closest_point_to_segment(_at[i], from, tip)
 		if _at[i].distance_to(nearest) < reach:
@@ -298,11 +377,23 @@ func _sweep(tool: Carried, from: Vector3, tip: Vector3, dt: float) -> void:
 func _advance(i: int, dt: float) -> void:
 	var p := _at[i] + _speed[i] * dt
 	var v := _speed[i] - Vector3.UP * dt * (9.8 if _snow else 6.0)
-	# A shut door catches a pile on either side of the sill.
-	if _opening * 2.13 < p.y + .06 and absf(p.z) < .1:
+	# Snow can travel round the whole house. Its swept path finds the
+	# actual shutter, including when only half open.
+	if _snow and _snow_play and _snow_play.active:
+		if _snow_play.contact(to_global(_at[i]), to_global(p), v, _snow_play.BLOWER, .035):
+			_speed[i] = Vector3.ZERO
+			_at[i].y = -2
+			_draw_piece(i, -2)
+			return
+	elif _opening * 2.13 < p.y + .06 and absf(p.z) < .1:
 		p.z = -.1 if _at[i].z < 0 else .1
 		v.z = 0
 	var floor_y := _floor(p)
+	if _snow and _snow_play and _snow_play.active and v.y < 0 and p.y <= floor_y + _drive.depth(to_global(p)):
+		_drive.deposit(to_global(p), .014)
+		p.y = -2
+		v = Vector3.ZERO
+		floor_y = -2
 	if p.y <= floor_y:
 		p.y = floor_y
 		v.y = 0
@@ -330,5 +421,7 @@ func tidy() -> void:
 		_motors[tool].stop()
 		_rev[tool] = 0.0
 	auger.rotation = Vector3.ZERO
+	if chute.part:
+		chute.turn_to(0)
 	_scatter()
 	set_physics_process(false)

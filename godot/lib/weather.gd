@@ -6,11 +6,12 @@ const Cover := preload("res://lib/rain_cover.gd")
 const Fall := preload("res://lib/precipitation.gd")
 const Ambience := preload("res://lib/weather_sounds.gd")
 const OVERCAST := {"clear": 0.0, "cloudy": 0.53, "rain": 0.78, "storm": 1.0,
-		"flurries": 0.40, "snow": 0.72, "blizzard": 0.96}
+		"flurries": 0.40, "snow": 0.72, "blizzard": 0.96, "snowed_in": 0.91}
 var mode := ""
 var season := "summer"
 var cover := Cover.new()
 var fall := Fall.new()
+var snow_play := preload("res://lib/snow_play.gd").new()
 var sound := Ambience.new()
 var runoff := preload("res://lib/rain_runoff.gd").new()
 var leaves := preload("res://lib/autumn_leaves.gd").new()
@@ -43,6 +44,8 @@ func setup(app: Node) -> void:
 	cover.bake(_house)
 	add_child(fall)
 	fall.setup(_house, cover)
+	add_child(snow_play)
+	snow_play.setup(app)
 	add_child(sound)
 	sound.setup(_house, cover)
 	add_child(leaves)
@@ -86,6 +89,7 @@ func configure(weather: String, chosen_season: String) -> void:
 		sky.set_shader_parameter("overcast", overcast)
 	_set_light(0.0)
 	fall.change(mode)
+	snow_play.change()
 	runoff.set_rain(_rate())
 	set_process(fall.visible)
 

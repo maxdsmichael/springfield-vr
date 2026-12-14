@@ -76,7 +76,7 @@ func _ready() -> void:
 	player.head.add_child(perf_hud)
 	# Preserve the last walk when the bench or a test is launched. Ordinary Quest
 	# sessions keep a local one-second summary even after hiding the stats card.
-	var tour := "--bench" in cmd_args or FileAccess.file_exists(Media.QUEST_DIR + "bench")
+	var tour := "--bench" in cmd_args or FileAccess.file_exists(Media.quest_dir() + "bench")
 	var walk := OS.has_feature("android") and not tour and not is_test_or_shot
 	perf_hud.setup(self, walk, (Media.diagnostics and not is_test_or_shot and not tour) or "--perf-log" in cmd_args)
 	_build_menu()
@@ -408,6 +408,7 @@ func tidy() -> void:
 	house.tidy()
 	weather.leaves.tidy()   # the first scatter and full branches again; does nothing in the gym, which has no leaves
 	weather.fall.drive.tidy()
+	weather.snow_play.tidy()
 	if settings.value("doors") == "open":   # tidying shuts the doors; the setting says open
 		doorways.set_all(true, true)
 	if settings.value("lights") == "off":   # tidying lights the rooms; the setting says off

@@ -38,6 +38,11 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `leaf_burn` | Leaves crackling at the pile or inside the can | 13.93 s loop | [River_flowers](https://freesound.org/people/River_flowers/sounds/720878/), CC0 1.0 |
 | `snow_start` | Snow blower cord and engine catch | Once | [DCElliott](https://freesound.org/people/DCElliott/sounds/381453/), CC BY 3.0 |
 | `snow_engine` | Running snow blower, slowing under load | 10.4 s loop | [DCElliott](https://freesound.org/people/DCElliott/sounds/381453/), CC BY 3.0 |
+| `snow_glass` | Packed snow striking glass | Once per hit or short burst | [Olichite](https://freesound.org/people/Olichite/sounds/238895/), CC0 |
+| `snow_wall` | Packed snow striking a solid surface | Once per hit or short burst | [juskiddink](https://freesound.org/people/juskiddink/sounds/65926/), CC BY 4.0 |
+| `snow_pack` | Squeezing a handful into a ball | Once | [bajko](https://freesound.org/people/bajko/sounds/378049/), CC0 |
+| `snow_scoop` | Brushing, digging and dropping snow | Once per stroke or landing | [bajko](https://freesound.org/people/bajko/sounds/378049/), CC0 |
+| `snow_shed` | Snow falling off a tree | Once per shake | [Barbamiz](https://freesound.org/people/Barbamiz/sounds/116136/), CC0 |
 | `leaf_rustle_2` | Dry leaves crackling as they crush | Once | [Garuda1982](https://freesound.org/people/Garuda1982/sounds/528853/), CC0 1.0 |
 | `leaf_rustle_3` | Dry leaves swishing in a park | Once | [SpinOpel](https://freesound.org/people/SpinOpel/sounds/771130/), CC0 1.0 |
 | `leaf_rustle_4` | Dry leaves crackling as they crush | Once | [Garuda1982](https://freesound.org/people/Garuda1982/sounds/528853/), CC0 1.0 |

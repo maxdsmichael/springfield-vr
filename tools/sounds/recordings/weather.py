@@ -74,7 +74,7 @@ def loop_seam(overlap):
             f'[rest][first]acrossfade=ns={n}:c1=qsin:c2=qsin')
 
 
-def render(inputs, output, cut, loops, pcm=False):
+def render(inputs, output, cut, loops, pcm=False, extension='ogg'):
     name, source, start, end, channels, gain, fade, eq = cut
     duration = end - start
     layout = 'mono' if channels == 1 else 'stereo'
@@ -87,7 +87,7 @@ def render(inputs, output, cut, loops, pcm=False):
     codec = ['-c:a', 'pcm_s16le'] if pcm else ['-c:a', 'libvorbis', '-q:a', '5']
     suffix = '.wav' if pcm else '.ogg'
     subprocess.run(['ffmpeg', '-v', 'error', '-y',
-                    '-i', str(inputs / f'{source}.ogg'), '-filter_complex', graph,
+                    '-i', str(inputs / f'{source}.{extension}'), '-filter_complex', graph,
                     '-map_metadata', '-1', *codec, str(output / (name + suffix))], check=True)
 
 

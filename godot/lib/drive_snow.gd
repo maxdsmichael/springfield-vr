@@ -5,8 +5,9 @@ extends MeshInstance3D
 
 const Cover := preload("res://lib/rain_cover.gd")
 const SPACING := .15
-const DEPTH := [0.0, .024, .062, .115]
-const RATE := [0.0, .00035, .0015, .005]
+const DEEP := 4
+const DEPTH := [0.0, .024, .062, .115, .42]
+const RATE := [0.0, .00035, .0015, .005, .0045]
 const SHOULDER := .54
 var paint := ShaderMaterial.new()
 var bounds := AABB()
@@ -14,6 +15,8 @@ var slabs: Array[AABB] = []
 var total := 0.0
 var level := 0
 var _drive := AABB()
+var porch := AABB()
+var removed := 0.0
 var _xs := PackedFloat32Array()
 var _zs := PackedFloat32Array()
 var _ground := Image.new()
@@ -22,6 +25,10 @@ var _tracks: ImageTexture
 var _dirty := false
 var _last_upload := 0.0
 var _last_cut := 0.0
+var _bank := StaticBody3D.new()
+var _blocks: Array[CollisionShape3D] = []
+var _next_check := 0.0
+var _check_drift := false
 
 
 func setup(house: House, cover: Cover, drifts: Texture2D) -> void:
@@ -43,6 +50,18 @@ func setup(house: House, cover: Cover, drifts: Texture2D) -> void:
 			slabs.append(slab)
 	var edges := PackedFloat32Array()
 	var breaks := PackedFloat32Array()
+	# The landing is an obstacle to leaves. Snow can sit on its top.
+	for portal: Dictionary in layout.get("portals", []):
+		if not "front-porch" in portal.rooms or not "front-hall" in portal.rooms:
+			continue
+		var door := Cover.bounds(portal.box)
+		for pair: Array in layout.leaf_yards["front-porch"].edges:
+			var step := Cover.bounds(pair)
+			if step.grow(.01).has_point(Vector3(door.get_center().x, door.position.y, door.end.z)):
+				porch = step
+				edges.append_array([step.position.x, step.end.x])
+				breaks.append_array([step.position.z - .012, step.position.z, step.end.z])
+				break
 	if not slabs.is_empty():
 		edges.append_array([_drive.position.x - SHOULDER, _drive.position.x - .06,
 				_drive.position.x, _drive.end.x, _drive.end.x + .06, _drive.end.x + SHOULDER])
@@ -63,16 +82,48 @@ func setup(house: House, cover: Cover, drifts: Texture2D) -> void:
 				var end := Vector2i(_xs.bsearch(b.end.x, false), _zs.bsearch(b.end.z, false))
 				_ground.fill_rect(Rect2i(a, end - a), Color(b.end.y, 0, 0))
 	_build_surface(cover)
-	_scrapes = Image.create_empty(_xs.size(), _zs.size(), false, Image.FORMAT_RF)
+	_scrapes = Image.create_empty(_xs.size(), _zs.size(), false, Image.FORMAT_RGF)
 	_tracks = ImageTexture.create_from_image(_scrapes)
 	paint.shader = preload("res://shaders/snow_ground.gdshader")
 	paint.set_shader_parameter("scrapes", _tracks)
 	paint.set_shader_parameter("drifts", drifts)
 	material_override = paint
-	extra_cull_margin = .45
+	extra_cull_margin = 1.65
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	set_meta("no_ink", true)
 	house.view.add_yard_visual(self)
+	_setup_drift()
+
+
+# Only the high part of the drift resists stick walking. Use the same
+# layer as furniture so a hand can still reach in and dig. The player
+# already guards against turning this layer on inside an obstacle.
+func _setup_drift() -> void:
+	_bank.collision_layer = Layers.FURNITURE
+	_bank.collision_mask = 0
+	add_child(_bank)
+	if porch.size.x == 0:
+		return
+	var block := BoxShape3D.new()
+	block.size = Vector3(.184, .49, .184)
+	for row in 7:
+		for col in range(-4, 5):
+			var shape := CollisionShape3D.new()
+			shape.shape = block
+			shape.disabled = true
+			shape.position = Vector3(porch.get_center().x + col * .185, porch.end.y + .245,
+					porch.position.z + (row + .5) * .185)
+			_bank.add_child(shape)
+			_blocks.append(shape)
+
+
+func _refresh_drift() -> void:
+	for shape in _blocks:
+		var clear := level != DEEP or depth(shape.position) < .50
+		if shape.disabled != clear:
+			shape.disabled = clear
+	_check_drift = false
+	_next_check = .12
 
 
 # A close grid in reach of the tools, then only a few wide rows to
@@ -142,13 +193,21 @@ func _build_surface(cover: Cover) -> void:
 			# Wind can still carry flakes under the raised treehouse.
 			if under_tree.has_point(Vector2(east, north)):
 				exposure = maxf(exposure, .21)
+			# A negative weight marks a sheltered drift, present only
+			# in Snowed in. The highest part is against the door.
+			if porch.size.x > 0 and north >= porch.position.z and north <= porch.end.z and east >= porch.position.x and east <= porch.end.x:
+				base = porch.end.y
+				var edge := absf(east - porch.get_center().x) / (.5 * porch.size.x)
+				var distance := (north - porch.position.z) / porch.size.z
+				var ridge := (1.0 - smoothstep(.25, 1, edge)) * (1.0 - smoothstep(.04, 1, distance))
+				exposure = -(.68 + 2.65 * ridge)
 			_ground.set_pixel(x, z, Color(base, exposure, 0))
 			points[i] = Vector3(east, base, north)
 			texels[i] = Vector2((x + .5) / w, (z + .5) / h)
 			shape[i] = Vector2(exposure, bank)
 			if x == 0 or z == 0:
 				continue
-			if exposure == 0.0 and shape[i - 1].x + shape[i - w].x + shape[i - w - 1].x == 0:
+			if exposure == 0.0 and shape[i - 1].x == 0 and shape[i - w].x == 0 and shape[i - w - 1].x == 0:
 				continue
 			indices[used] = i - w - 1
 			indices[used + 1] = i - w
@@ -181,7 +240,8 @@ func change(next: int) -> void:
 		return
 	visible = next > 0
 	paint.set_shader_parameter("ceiling", DEPTH[next])
-	var fresh := level == 0 or next == 0
+	var fresh := level == 0 or next == 0 or (level == DEEP) != (next == DEEP)
+	paint.set_shader_parameter("snowed_in", next == DEEP)
 	level = next
 	if fresh:
 		tidy()
@@ -192,10 +252,11 @@ func tidy() -> void:
 		return
 	_scrapes.fill(Color.BLACK)
 	_tracks.update(_scrapes)
-	total = DEPTH[level] * .56
+	total = DEPTH[level] * (.82 if level == DEEP else .56)
 	_last_cut = 0.0
 	_dirty = false
 	paint.set_shader_parameter("fallen", total)
+	_refresh_drift()
 
 
 func advance(dt: float) -> void:
@@ -205,6 +266,11 @@ func advance(dt: float) -> void:
 	if total < _last_cut + DEPTH[level]:
 		total = minf(_last_cut + DEPTH[level], total + dt * RATE[level])
 		paint.set_shader_parameter("fallen", total)
+		_check_drift = level == DEEP
+	if level == DEEP and _check_drift:
+		_next_check -= dt
+		if _next_check <= 0:
+			_refresh_drift()
 	if _dirty and _last_upload > .06:
 		_tracks.update(_scrapes)
 		_last_upload = 0.0
@@ -227,11 +293,33 @@ func depth(p: Vector3) -> float:
 		return 0
 	var x := _nearest(_xs, p.x)
 	var z := _nearest(_zs, p.z)
-	return _ground.get_pixel(x, z).g * clampf(total - _scrapes.get_pixel(x, z).r, 0, DEPTH[level])
+	var cut := _scrapes.get_pixel(x, z)
+	return _weight(_ground.get_pixel(x, z).g) * clampf(total - cut.r, 0, DEPTH[level]) + cut.g
+
+
+func _weight(exposure: float) -> float:
+	return absf(exposure) if level == DEEP else maxf(exposure, 0)
+
+
+# Deposits are extra depth on top of the snowfall. A blade removes both.
+func deposit(p: Vector3, metres: float) -> void:
+	if level == 0 or metres <= 0 or not bounds.grow(.5).has_point(p):
+		return
+	var x := _nearest(_xs, p.x)
+	var z := _nearest(_zs, p.z)
+	var ground := _ground.get_pixel(x, z)
+	if _weight(ground.g) <= 0 or p.y < ground.r - .12:
+		return
+	var cut := _scrapes.get_pixel(x, z)
+	cut.g = minf(.24, cut.g + metres)
+	_scrapes.set_pixel(x, z, cut)
+	_dirty = true
+	_check_drift = true
 
 
 # Read and change only the samples within reach of the blade.
-func clear_at(p: Vector3, radius: float) -> int:
+func clear_at(p: Vector3, radius: float, bite := INF) -> int:
+	removed = 0
 	if level == 0 or radius <= 0 or not bounds.grow(.5).has_point(p):
 		return 0
 	var left := _xs.bsearch(p.x - radius)
@@ -245,12 +333,18 @@ func clear_at(p: Vector3, radius: float) -> int:
 				continue
 			var ground := _ground.get_pixel(x, z)
 			var dy := p.y - ground.r
-			var y := ground.g * minf(DEPTH[level], total - _scrapes.get_pixel(x, z).r)
-			if y < maxf(.002, .006 * ground.g) or dy > y + .065 or dy < -.09:
+			var weight := _weight(ground.g)
+			var cut := _scrapes.get_pixel(x, z)
+			var y := weight * minf(DEPTH[level], total - cut.r) + cut.g
+			if weight <= 0 or y < .002 or dy > y + .065 or dy < -.09:
 				continue
-			_scrapes.set_pixel(x, z, Color(total, 0, 0))
+			var take := minf(bite, y)
+			var left_over := minf(y - take, weight * DEPTH[level])
+			_scrapes.set_pixel(x, z, Color(total - left_over / weight, maxf(0, y - take - left_over), 0))
+			removed += take
 			bites += 1
 	if bites > 0:
 		_last_cut = total
 		_dirty = true
+		_check_drift = true
 	return bites

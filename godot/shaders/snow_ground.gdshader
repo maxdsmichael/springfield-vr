@@ -7,18 +7,21 @@ uniform sampler2D scrapes : filter_nearest, repeat_disable;
 uniform sampler2D drifts : filter_linear_mipmap, repeat_enable;
 uniform float fallen;
 uniform float ceiling;
+uniform bool snowed_in;
 uniform float light = 1.0;
 varying float depth;
 varying vec2 ground;
 
 void vertex() {
 	ground = VERTEX.xz;
-	depth = clamp(fallen - textureLod(scrapes, UV, 0.0).r, 0.0, ceiling) * UV2.x;
+	vec2 track = textureLod(scrapes, UV, 0.0).rg;
+	float exposure = snowed_in ? abs(UV2.x) : max(0.0, UV2.x);
+	depth = clamp(fallen - track.r, 0.0, ceiling) * exposure + track.g;
 	// Let a drift slump over the lip of the slope. The ground beneath
 	// still has its true height when a tool cuts through.
 	float bank = UV2.y * smoothstep(0.0, 0.038, depth);
 	float wind = textureLod(drifts, ground * vec2(0.057, 0.081), 0.0).r;
-	VERTEX.y += 0.0025 + depth * (0.88 + wind * 0.24) + bank;
+	VERTEX.y += 0.0025 + depth + min(depth, 0.15) * (wind - 0.5) * 0.24 + bank;
 }
 
 void fragment() {
