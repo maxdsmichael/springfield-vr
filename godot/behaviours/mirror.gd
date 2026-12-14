@@ -9,6 +9,8 @@ const FOG_RES := 48
 const STROKE_HALF_W := 0.0034
 const STROKE_STEP_M := 0.0016
 const MAX_DYNAMIC_PROPS := 20
+const EYE_CENTER := Vector2(0.031, 0.008)   # from the middle of the head, mirrored for the other eye
+const FACE_DEPTH := 0.075                  # from the head origin to the front of the skin
 const HOLD_FRAMES := 16       # frames the reflection stays on after it stops being wanted, as RoomView.HIDE_AFTER: no flicker at a doorway
 const SLACK_M := 0.3          # metres further it may go before an active reflection switches off
 const SLACK_TAN := 0.3        # and how much wider the view is for it, so a turn of the head at the edge doesn't flip it
@@ -26,7 +28,8 @@ uniform float has_tex = 0.0;
 uniform float singe : hint_range(0.0, 1.0) = 0.0;
 uniform float is_outline = 0.0;
 uniform float ink_push = 0.0042;
-uniform bool eye_rim = false;
+uniform vec2 eye_center = vec2(0.0);
+uniform vec4 scalp = vec4(0.0);
 // The glass: columns are its across (u), up (v) and out (normal) directions and its middle. One
 // matrix instead of four vectors, so a swinging cabinet door sets one value per material a frame.
 uniform mat4 mirror_frame = mat4(1.0);
@@ -36,7 +39,7 @@ uniform float mirror_round = 0.0;
 uniform float use_vcol = 0.0;
 
 varying vec3 v_glass;
-varying float v_side;
+varying float v_clip;
 varying float v_facing;
 varying vec3 v_local_pos;
 varying vec3 v_col;
@@ -57,7 +60,14 @@ void vertex() {
 	vec3 ray = world - eye;
 	float e = max(dot(eye - mirror_origin, mirror_normal), 0.015);
 	float d = dot(mirror_origin - world, mirror_normal);
-	v_side = d;
+	v_clip = d - 0.003;
+	// The glass compresses depth. Clip buried hair against the rounded
+	// scalp too, so a distant mirror never draws it over the forehead.
+	if (scalp.w > 0.0) {
+		vec3 p = VERTEX - scalp.xyz;
+		p.y = max(p.y, 0.0);
+		v_clip = min(v_clip, length(p) - scalp.w);
+	}
 	// Reflecting reverses triangle winding. Test the outward normal instead
 	// of relying on front-face conventions for mirrored and skinned meshes.
 	v_facing = dot(MODEL_NORMAL_MATRIX * NORMAL, ray);
@@ -76,7 +86,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (v_side < 0.003 || (is_outline > 0.5 && v_facing < 0.0)) {
+	if (v_clip < 0.0 || (is_outline > 0.5 && v_facing < 0.0)) {
 		discard;
 	}
 	vec2 v_glass_uv = v_glass.xy / (v_glass.z * mirror_half);
@@ -103,12 +113,17 @@ void fragment() {
 			col = mix(col, vec3(0.13, 0.10, 0.09), blotch * 0.88);
 		}
 		ALBEDO = mix(col, vec3(0.78, 0.90, 0.95), 0.07);
-		if (eye_rim) {
-			// Paint the contour on the sphere itself. A second shell can
-			// cut across the other eye when the head turns.
-			float edge = abs(dot(normalize(NORMAL), VIEW));
-			float aa = clamp(fwidth(edge) * 0.5, 0.01, 0.16);
-			ALBEDO = mix(vec3(0.10, 0.063, 0.063), ALBEDO, smoothstep(0.40 - aa, 0.40 + aa, edge));
+		if (eye_center.x > 0.0 && v_local_pos.z < 0.0) {
+			// Paint the eyes on the front of the head. The pupils, whites and
+			// ink share one surface even in profile and at the glass.
+			vec2 p = vec2(abs(v_local_pos.x), v_local_pos.y) - eye_center;
+			float radius = length(p);
+			float aa = max(0.5 * fwidth(radius), 0.0001);
+			vec3 ink = vec3(0.10, 0.063, 0.063);
+			float pupil = length(p + vec2(0.001, 0.0));
+			vec3 eye = mix(ink, vec3(0.98, 0.98, 0.96), smoothstep(0.0083 - aa, 0.0083 + aa, pupil));
+			eye = mix(eye, ink, smoothstep(0.029 - aa, 0.029 + aa, radius));
+			ALBEDO = mix(eye, ALBEDO, smoothstep(0.032 - aa, 0.032 + aa, radius));
 		}
 	}
 }
@@ -517,14 +532,10 @@ func _build_reflected_avatars() -> void:
 	_refl_room_root.name = "reflected room"
 	_refl_root.add_child(_refl_room_root)
 
-	# 1. Sculpted Simpsons cartoon head + brow + nose + ears + hair loops + white polo shirt torso:
+	# A single rounded face keeps the area below the eyes free of overlapping ink.
 	_refl_head = Node3D.new()
 	_refl_head.name = "reflected head"
 	_refl_root.add_child(_refl_head)
-
-	var head_ink := _shared_ink_mat
-	var head_skin := _make_refl_mat(Player.HAND_COLOR, false)
-	head_skin.next_pass = head_ink
 
 	var h_st := SurfaceTool.new()
 	h_st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -532,23 +543,10 @@ func _build_reflected_avatars() -> void:
 	var dome := CapsuleMesh.new()
 	dome.radius = 0.090
 	dome.height = 0.255
-	dome.radial_segments = 24
-	dome.rings = 6
-	h_st.append_from(dome, 0, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.022, 0.015)))
-
-	var muzzle := SphereMesh.new()
-	muzzle.radius = 0.076
-	muzzle.height = 0.102
-	muzzle.radial_segments = 24
-	muzzle.rings = 6
-	h_st.append_from(muzzle, 0, Transform3D(Basis.IDENTITY.scaled(Vector3(1.04, 0.92, 1.12)), Vector3(0.0, -0.056, -0.032)))
-
-	var nose := CapsuleMesh.new()
-	nose.radius = 0.018
-	nose.height = 0.072
-	nose.radial_segments = 16
-	nose.rings = 4
-	h_st.append_from(nose, 0, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, -0.006, -0.092)))
+	dome.radial_segments = 32
+	dome.rings = 8
+	var center := Vector3(0.0, 0.022, dome.radius - FACE_DEPTH)
+	h_st.append_from(dome, 0, Transform3D(Basis.IDENTITY, center))
 
 	var ear := SphereMesh.new()
 	ear.radius = 0.021
@@ -558,9 +556,13 @@ func _build_reflected_avatars() -> void:
 	for ex in [-0.092, 0.092]:
 		h_st.append_from(ear, 0, Transform3D(Basis.IDENTITY.scaled(Vector3(0.65, 1.0, 0.9)), Vector3(ex, -0.008, 0.012)))
 
+	var face := _make_refl_mat(Player.HAND_COLOR)
+	face.set_shader_parameter("eye_center", EYE_CENTER)
+	face.next_pass = _shared_ink_mat
 	var cranium := MeshInstance3D.new()
+	cranium.name = "Face"
 	cranium.mesh = h_st.commit()
-	cranium.material_override = head_skin
+	cranium.material_override = face
 	_refl_head.add_child(cranium)
 
 	var hair_st := SurfaceTool.new()
@@ -568,7 +570,7 @@ func _build_reflected_avatars() -> void:
 	var hair_loop := TorusMesh.new()
 	hair_loop.inner_radius = 0.036
 	hair_loop.outer_radius = 0.044
-	hair_loop.rings = 12
+	hair_loop.rings = 20
 	hair_loop.ring_segments = 6
 	for hz in [-0.006, 0.030]:
 		var h_basis := Basis(Vector3.RIGHT, deg_to_rad(80.0))   # arches in the ear-to-ear (XY) plane
@@ -580,51 +582,11 @@ func _build_reflected_avatars() -> void:
 	var hair_mi := MeshInstance3D.new()
 	hair_mi.name = "Hair"
 	hair_mi.mesh = hair_st.commit()
-	hair_mi.material_override = _make_refl_mat(Color(0.08, 0.06, 0.07), false)
+	var hair := _make_refl_mat(Color(0.08, 0.06, 0.07))
+	var crown := center + Vector3.UP * (dome.height * 0.5 - dome.radius)
+	hair.set_shader_parameter("scalp", Vector4(crown.x, crown.y, crown.z, dome.radius))
+	hair_mi.material_override = hair
 	_refl_head.add_child(hair_mi)
-
-	# Fit the mouth to the cheek curve so it stays on the face in profile.
-	var smile := SurfaceTool.new()
-	smile.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	for i in 17:
-		var t := (float(i) - 8.0) / 8.0
-		var x := 0.044 * t
-		var y := -0.065 + 0.009 * t * t
-		var z := -0.032 - 0.085 * sqrt(1.0 - pow(x / 0.079, 2.0) - pow((y + 0.056) / 0.047, 2.0))
-		smile.add_vertex(Vector3(x, y - 0.0016, z - 0.002))
-		smile.add_vertex(Vector3(x, y + 0.0016, z - 0.002))
-	var mouth := MeshInstance3D.new()
-	mouth.mesh = smile.commit()
-	mouth.material_override = hair_mi.material_override
-	_refl_head.add_child(mouth)
-
-	var eye_mesh := SphereMesh.new()
-	eye_mesh.radius = 0.032
-	eye_mesh.height = 0.064
-	eye_mesh.radial_segments = 20
-	eye_mesh.rings = 10
-	var eye_mat := _make_refl_mat(Color(0.99, 0.99, 0.97), false)
-	eye_mat.set_shader_parameter("eye_rim", true)
-	var pupil_mesh := SphereMesh.new()
-	pupil_mesh.radius = 0.0075
-	pupil_mesh.height = 0.015
-	pupil_mesh.radial_segments = 12
-	pupil_mesh.rings = 6
-	var pupil_mat := _make_refl_mat(Color(0.07, 0.05, 0.05), false)
-
-	for x_side in [-0.032, 0.032]:
-		var eyeball := MeshInstance3D.new()
-		eyeball.mesh = eye_mesh
-		eyeball.material_override = eye_mat
-		eyeball.position = Vector3(x_side, 0.018, -0.074)
-		_refl_head.add_child(eyeball)
-
-		var pupil := MeshInstance3D.new()
-		pupil.mesh = pupil_mesh
-		pupil.material_override = pupil_mat
-		pupil.position = Vector3(x_side * 0.96, 0.018, -0.108)
-		pupil.scale.z = 0.65
-		_refl_head.add_child(pupil)
 
 	_refl_torso = Node3D.new()
 	_refl_torso.name = "reflected torso"
@@ -637,7 +599,9 @@ func _build_reflected_avatars() -> void:
 	neck_cyl.height = 0.098
 	neck_cyl.radial_segments = 12
 	neck_mi.mesh = neck_cyl
-	neck_mi.material_override = head_skin
+	var neck_skin := _make_refl_mat(Player.HAND_COLOR)
+	neck_skin.next_pass = _shared_ink_mat
+	neck_mi.material_override = neck_skin
 	neck_mi.position = Vector3(0.0, 0.151, 0.012)
 	_refl_torso.add_child(neck_mi)
 
@@ -663,7 +627,7 @@ func _build_reflected_avatars() -> void:
 	var shirt_mi := MeshInstance3D.new()
 	shirt_mi.mesh = shirt_st.commit()
 	var shirt_mat := _make_refl_mat(Color(0.96, 0.96, 0.98), false)
-	shirt_mat.next_pass = head_ink
+	shirt_mat.next_pass = _shared_ink_mat
 	shirt_mi.material_override = shirt_mat
 	_refl_torso.add_child(shirt_mi)
 
@@ -1114,13 +1078,16 @@ func _sync_reflection_poses() -> void:
 		dst.visible = src.visible and _pair_seen[i] == 1
 
 	var head_xf: Transform3D = (app.head as Node3D).global_transform
+	# The tracked pose is between the eyes. Put the face behind that point
+	# so leaning right up to the glass cannot slice through the eyes.
+	head_xf = head_xf.translated_local(Vector3(0.0, -EYE_CENTER.y, FACE_DEPTH))
 	_refl_head.global_transform = refl * head_xf
 	if _refl_torso != null:
 		var flat_fwd := Vector3(-head_xf.basis.z.x, 0.0, -head_xf.basis.z.z)
 		if flat_fwd.length_squared() < 0.001:
 			flat_fwd = Vector3.FORWARD
 		var torso_basis := Basis.looking_at(flat_fwd.normalized(), Vector3.UP)
-		_refl_torso.global_transform = refl * Transform3D(torso_basis, head_xf.origin - Vector3(0.0, 0.245, 0.0))
+		_refl_torso.global_transform = refl * Transform3D(torso_basis, head_xf.origin - Vector3(0.0, 0.237, 0.0))
 
 	for entry: Dictionary in _refl_hands:
 		var c: XRController3D = entry.controller

@@ -38,6 +38,16 @@ func run(t: Node) -> void:
 		print("PERF MIRROR %s sync_us=%.1f clones=%d culled=%d glass=%.2f,%.2f,%.2f eye=%.2f,%.2f,%.2f" % [room, sync_us, clones,
 				culled, glass.x, -glass.z, glass.y, eye.x, -eye.z, eye.y])
 
+		# At 9 cm the old nose, smile and pupils passed through the glass.
+		# Check the actual mesh bounds against the reflected eye.
+		await _look(t, origin, glass + out * 0.09, glass)
+		var nearest := INF
+		for part: MeshInstance3D in m._refl_head.get_children():
+			var bounds := part.global_transform * part.get_aabb()
+			nearest = minf(nearest, (glass - bounds.get_support(out)).dot(out))
+		t.check("the %s mirror keeps the whole face at eye depth when leaning close (%.3f m)" % [room, nearest],
+				m.active_reflection and absf(nearest - 0.09) < 0.001)
+
 		var side := Vector3(out.z, 0.0, -out.x).normalized()   # along the wall
 		await _look(t, origin, eye, eye + side)
 		await t._frames(30)
