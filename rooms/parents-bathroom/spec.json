@@ -1,6 +1,6 @@
 {
   "room": "parents-bathroom",
-  "about": "Homer and Marge's bathroom: a tub with a cloth shower curtain in an alcove on the north wall, the toilet on the east wall with the mirror cabinet over it, and a rubber duck. South to their bedroom. The back left corner, over the TV room. Format: docs/room-spec.md.",
+  "about": "Homer and Marge's bathroom. A vanity under the mirror, a tub with a shower curtain and a duck, and a linen shelf beside the alcove. South to their bedroom. Format in docs/room-spec.md.",
   "size": [3.2, 4.0],
   "offset": [0, 0.6, 2.74],
   "ceiling": 2.44,
@@ -8,7 +8,8 @@
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
   "floor_tiles": 0.2,
-  "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#F4F1E6", "floor2": "#7FC4C9", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A", "hall door": "#8E63B8", "hall knob": "#F2C230", "tile": "#F4F1E6", "tile band": "#7FC4C9"},
+  "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#F4F1E6", "floor2": "#7FC4C9", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A", "hall door": "#8E63B8", "hall knob": "#F2C230", "tile": "#F4F1E6", "tile band": "#7FC4C9",
+              "cabinet": "#CA7948", "door": "#FFCC79", "kick": "#944E42", "knob": "#803F68", "window trim": "#FFF1D1"},
   "openings": [
     {"name": "parents bedroom", "wall": "south", "type": "arch", "from": 1.0, "width": 0.9, "height": 2.03, "open": true, "door": {"hinge": "west", "opens": "in", "max": 100, "lock": true, "colour": "hall door", "knob": "hall knob"}},
     {"name": "window", "wall": "west", "type": "window", "from": 1.2, "width": 0.8, "sill": 1.2, "height": 0.8}
@@ -20,7 +21,15 @@
     {"name": "tub tiles east", "surface": "ceramic", "colour": "tile", "box": [[1.515, 3.24, 0.5], [1.52, 3.99, 1.75]]},
     {"name": "tub tile band north", "surface": "ceramic", "colour": "tile band", "box": [[0.0, 3.985, 1.75], [1.52, 4.0, 1.8]]},
     {"name": "tub tile band west", "surface": "ceramic", "colour": "tile band", "box": [[0.0, 3.24, 1.75], [0.015, 3.985, 1.8]]},
-    {"name": "tub tile band east", "surface": "ceramic", "colour": "tile band", "box": [[1.505, 3.24, 1.75], [1.52, 3.985, 1.8]]}
+    {"name": "tub tile band east", "surface": "ceramic", "colour": "tile band", "box": [[1.505, 3.24, 1.75], [1.52, 3.985, 1.8]]},
+    {"name": "vanity backsplash", "surface": "ceramic", "colour": "tile", "box": [[3.18, 1.63, 0.865], [3.2, 2.77, 1.025]]},
+    {"name": "backsplash cap", "surface": "ceramic", "colour": "tile band", "box": [[3.17, 1.625, 1.025], [3.2, 2.775, 1.065]]},
+    {"name": "window sill", "colour": "window trim", "box": [[0, 1.10, 1.155], [0.205, 2.10, 1.20]]},
+    {"name": "window south casing", "colour": "window trim", "box": [[0, 1.15, 1.20], [0.03, 1.20, 2.0]]},
+    {"name": "window north casing", "colour": "window trim", "box": [[0, 2.0, 1.20], [0.03, 2.05, 2.0]]}
+  ],
+  "cupboards": [
+    {"name": "vanity", "box": [[2.71, 1.65, 0.0], [3.184, 2.75, 0.715]], "face": "west", "doors": 2, "shelves": 0, "swing": 100}
   ],
   "props": [
     {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch", "note": "By the door on its latch side, facing north: at your right hand as you come in. It switches the ceiling lamp.",
@@ -82,18 +91,71 @@
       "source": {"model": "toilet_bowl"},
       "fit": {"x": 0.37, "y": 0.47, "z": 0.39},
       "rot": 270,
-      "at": {"x": 2.715, "y": 2.2},
+      "at": {"x": 2.715, "y": 0.8},
       "add": [
-        {"name": "toilet neck", "shape": "box", "box": [[2.9, 2.11, 0.0], [3.18, 2.29, 0.39]], "colour": "#F4F1E6"},
-        {"name": "toilet tank", "shape": "box", "box": [[3.0, 1.95, 0.39], [3.18, 2.45, 0.76]], "colour": "#F4F1E6"},
-        {"name": "toilet tank lid", "shape": "box", "box": [[2.995, 1.94, 0.76], [3.19, 2.46, 0.79]], "colour": "#F4F1E6"},
-        {"name": "toilet handle hub", "surface": "metal", "shape": "round", "axis": [-1, 0, 0], "box": [[2.985, 2.39, 0.69], [3.0, 2.42, 0.72]], "colour": "#C9D1D6"},
-        {"name": "moving toilet handle", "surface": "metal", "shape": "box", "box": [[2.972, 2.405, 0.697], [2.992, 2.45, 0.713]], "colour": "#C9D1D6", "button": {"push": [0, 0, -1], "travel": 0.03}},
-        {"name": "moving toilet water", "shape": "round", "axis": [0, 0, 1], "box": [[2.56, 2.09, 0.27], [2.84, 2.31, 0.274]], "colour": "#5DB7E8", "mark": "#CFEFFF"},
-        {"name": "moving toilet seat", "surface": "plastic", "shape": "ring", "axis": [0, 0, 1], "hole": 0.64, "box": [[2.465, 2.015, 0.39], [2.92, 2.385, 0.412]], "colour": "#F4F1E6", "hinge": {"line": [[2.91, 2.02, 0.401], [2.91, 2.38, 0.401]], "max": 95}},
-        {"name": "moving toilet lid", "surface": "plastic", "shape": "round", "axis": [0, 0, 1], "box": [[2.46, 2.015, 0.412], [2.935, 2.385, 0.43]], "colour": "#F4F1E6", "hinge": {"line": [[2.935, 2.02, 0.421], [2.935, 2.38, 0.421]], "max": 97}}
+        {"name": "toilet neck", "shape": "box", "box": [[2.9, 0.71, 0.0], [3.18, 0.89, 0.39]], "colour": "#F4F1E6"},
+        {"name": "toilet tank", "shape": "box", "box": [[3.0, 0.55, 0.39], [3.18, 1.05, 0.76]], "colour": "#F4F1E6"},
+        {"name": "toilet tank lid", "shape": "box", "box": [[2.995, 0.54, 0.76], [3.19, 1.06, 0.79]], "colour": "#F4F1E6"},
+        {"name": "toilet handle hub", "surface": "metal", "shape": "round", "axis": [-1, 0, 0], "box": [[2.985, 0.99, 0.69], [3.0, 1.02, 0.72]], "colour": "#C9D1D6"},
+        {"name": "moving toilet handle", "surface": "metal", "shape": "box", "box": [[2.972, 1.005, 0.697], [2.992, 1.05, 0.713]], "colour": "#C9D1D6", "button": {"push": [0, 0, -1], "travel": 0.03}},
+        {"name": "moving toilet water", "shape": "round", "axis": [0, 0, 1], "box": [[2.56, 0.69, 0.27], [2.84, 0.91, 0.274]], "colour": "#5DB7E8", "mark": "#CFEFFF"},
+        {"name": "moving toilet seat", "surface": "plastic", "shape": "ring", "axis": [0, 0, 1], "hole": 0.64, "box": [[2.465, 0.615, 0.39], [2.92, 0.985, 0.412]], "colour": "#F4F1E6", "hinge": {"line": [[2.91, 0.62, 0.401], [2.91, 0.98, 0.401]], "max": 95}},
+        {"name": "moving toilet lid", "surface": "plastic", "shape": "round", "axis": [0, 0, 1], "box": [[2.46, 0.615, 0.412], [2.935, 0.985, 0.43]], "colour": "#F4F1E6", "hinge": {"line": [[2.935, 0.62, 0.421], [2.935, 0.98, 0.421]], "max": 97}}
       ]
     },
+    {"name": "toilet paper holder", "tag": "opens", "surface": "metal", "behaviour": "paper_roll", "colour": "#C9D1D6",
+     "source": {"model": "tp_holder"}, "fit": {"x": 0.125, "y": 0.12, "z": 0.212}, "rot": 270, "at": {"y": 1.30, "flush": "east", "z": {"bottom": 0.557}},
+     "add": [
+       {"name": "south spindle", "shape": "round", "axis": [0, 1, 0], "box": [[3.125, 1.239, 0.67], [3.145, 1.247, 0.69]], "colour": "#9AA4AB"},
+       {"name": "north spindle", "shape": "round", "axis": [0, 1, 0], "box": [[3.125, 1.353, 0.67], [3.145, 1.361, 0.69]], "colour": "#9AA4AB"}
+     ],
+     "split": [{"name": "moving paper roll", "surface": "paper", "box": [[3.07, 1.2415, 0.618], [3.21, 1.3585, 0.742]], "colour": "#F4F1E6",
+                "spin": {"axis": [0, 1, 0], "drag": 1.2}}]},
+    {"name": "goldfish picture", "tag": "grabbable", "material": "picture_frame", "has_place": true,
+     "source": {"model": "fish_picture"}, "fit": {"x": 0.52}, "rot": 270, "at": {"y": 0.80, "flush": "east", "z": {"centre": 1.50}}},
+    {"name": "vanity sink", "tag": "opens", "material": "ceramic", "behaviour": "tap",
+     "note": "The counter and hollow bowl are one casting. The chrome spout bends out over the bowl. Only the two handles turn.",
+     "source": {"model": "vanity_sink"}, "fit": {"x": 0.54}, "at": {"x": 2.93, "y": 2.20, "z": {"bottom": 0.715}},
+     "tap": {"spout": [2.964, 2.2, 0.945], "basins": [[[2.735, 1.992, 0.740], [3.045, 2.408, 0.861]]], "round": true},
+     "add": [
+       {"name": "moving tap vanity hot", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[3.069, 2.308, 0.865], [3.133, 2.372, 0.913]], "colour": "#D9E2E8", "mark": "#E0453A", "knob": {"axis": [0, 0, 1], "turns": [0, 90]}},
+       {"name": "moving tap vanity cold", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[3.069, 2.028, 0.865], [3.133, 2.092, 0.913]], "colour": "#D9E2E8", "mark": "#3F8FD9", "knob": {"axis": [0, 0, -1], "turns": [0, 90]}}
+     ]},
+    {"name": "vanity ceiling lights", "tag": "fixed", "surface": "metal", "solid": false, "behaviour": "lamp", "colour": "#C9D1D6",
+     "source": {"model": "wood_pole"}, "fit": {"x": 0.036, "y": 0.036, "z": 0.23}, "at": {"x": 2.96, "y": 2.20, "z": "ceiling"},
+     "add": [
+       {"name": "vanity rose", "shape": "round", "axis": [0, 0, 1], "box": [[2.885, 2.125, 2.41], [3.035, 2.275, 2.44]], "colour": "#D99B42"},
+       {"name": "vanity light bar", "shape": "box", "box": [[2.92, 1.85, 2.16], [3.00, 2.55, 2.21]], "colour": "#D99B42"},
+       {"name": "vanity bulb middle", "surface": "glass", "shape": "ball", "box": [[2.87, 2.11, 1.99], [3.05, 2.29, 2.17]], "colour": "#FFF4CB"},
+       {"name": "vanity bulb north", "surface": "glass", "shape": "ball", "box": [[2.88, 2.38, 2.01], [3.04, 2.54, 2.17]], "colour": "#FFF4CB"},
+       {"name": "vanity bulb south", "surface": "glass", "shape": "ball", "box": [[2.88, 1.86, 2.01], [3.04, 2.02, 2.17]], "colour": "#FFF4CB"}
+     ]},
+    {"name": "under sink cleaner", "tag": "grabbable", "material": "plastic", "mass": 0.84,
+     "source": {"model": "soap_jug"}, "fit": {"z": 0.29}, "rot": 263, "at": {"x": 2.94, "y": 1.89, "z": {"bottom": 0.128}}},
+    {"name": "clean washcloths", "tag": "grabbable", "material": "cloth", "mass": 0.27,
+     "source": {"model": "folded_towels"}, "fit": {"x": 0.32, "y": 0.24, "z": 0.17}, "rot": 270, "at": {"x": 2.91, "y": 2.48, "z": {"bottom": 0.128}}},
+    {"name": "soap dish", "tag": "fixed", "surface": "ceramic", "solid": false, "colour": "#4C9F9A",
+     "source": {"model": "wood_pole"}, "fit": {"x": 0.115, "y": 0.164, "z": 0.016}, "at": {"x": 2.90, "y": 1.815, "z": {"bottom": 0.865}}},
+    {"name": "hand soap", "tag": "grabbable", "material": "plastic", "mass": 0.12, "has_place": true, "behaviour": "soap_bar",
+     "source": {"model": "soap_bar"}, "fit": {"x": 0.084}, "rot": 78, "at": {"x": 2.90, "y": 1.815, "z": {"bottom": 0.882}}},
+    {"name": "toothbrush stand", "tag": "fixed", "surface": "ceramic", "solid": false, "colour": "#F3B642",
+     "source": {"model": "wood_pole"}, "fit": {"x": 0.126, "y": 0.217, "z": 0.018}, "at": {"x": 2.995, "y": 2.61, "z": {"bottom": 0.865}},
+     "add": [
+       {"name": "blue brush socket", "shape": "ring", "axis": [0, 0, 1], "hole": 0.55, "box": [[2.959, 2.519, 0.883], [3.031, 2.591, 0.952]], "colour": "#FFE08B"},
+       {"name": "red brush socket", "shape": "ring", "axis": [0, 0, 1], "hole": 0.55, "box": [[2.959, 2.629, 0.883], [3.031, 2.701, 0.952]], "colour": "#FFE08B"}
+     ]},
+    {"name": "blue toothbrush", "tag": "grabbable", "material": "plastic", "mass": 0.026, "has_place": true, "colour": "#3F8FD9",
+     "source": {"model": "wood_pole"}, "fit": {"x": 0.014, "y": 0.018, "z": 0.114}, "at": {"x": 2.995, "y": 2.555, "z": {"bottom": 0.884}},
+     "add": [
+       {"name": "blue brush neck", "shape": "box", "box": [[2.991, 2.549, 0.996], [2.999, 2.561, 1.073]], "colour": "#3F8FD9"},
+       {"name": "blue brush bristles", "shape": "box", "box": [[2.979, 2.548, 1.042], [2.991, 2.562, 1.072]], "colour": "#FFFBE9"}
+     ]},
+    {"name": "red toothbrush", "tag": "grabbable", "material": "plastic", "mass": 0.026, "has_place": true, "colour": "#E4505B",
+     "source": {"model": "wood_pole"}, "fit": {"x": 0.014, "y": 0.018, "z": 0.114}, "at": {"x": 2.995, "y": 2.665, "z": {"bottom": 0.884}},
+     "add": [
+       {"name": "red brush neck", "shape": "box", "box": [[2.991, 2.659, 0.996], [2.999, 2.671, 1.061]], "colour": "#E4505B"},
+       {"name": "red brush bristles", "shape": "box", "box": [[2.979, 2.658, 1.030], [2.991, 2.672, 1.060]], "colour": "#FFFBE9"}
+     ]},
     {
       "name": "mirror cabinet",
       "tag": "opens",
@@ -121,12 +183,12 @@
       "behaviour": "spray_bottle",
       "material": "metal",
       "colour": "#3F8FD9",
-      "note": "Marge's hairspray: a blue can with a white cap and nozzle, drawn from sizes and joined round a speck of the game's broom handle (the handle itself is bent, so it can't be the can).",
-      "source": {"game": [[[-15.9, -2.92, 0.6], [-15.8, -2.82, 1.5]]], "min_span": 0.5},
-      "fit": {"x": 0.02, "y": 0.02, "z": 0.02},
-      "at": {"x": 3.13, "y": 2.08, "z": {"centre": 1.25}},
+      "note": "The seam between the two blues keeps the can's origin 127 mm below its nozzle, as measured in spray_bottle.gd.",
+      "source": {"model": "wood_pole"},
+      "fit": {"x": 0.05, "y": 0.05, "z": 0.085},
+      "at": {"x": 3.13, "y": 2.08, "z": {"bottom": 1.24}},
       "add": [
-        {"name": "hairspray can", "shape": "round", "axis": [0, 0, 1], "box": [[3.105, 2.055, 1.165], [3.155, 2.105, 1.325]], "colour": "#3F8FD9"},
+        {"name": "hairspray can base", "shape": "round", "axis": [0, 0, 1], "box": [[3.105, 2.055, 1.165], [3.155, 2.105, 1.24]], "colour": "#69C9EA"},
         {"name": "hairspray shoulder", "shape": "round", "axis": [0, 0, 1], "box": [[3.108, 2.058, 1.325], [3.152, 2.102, 1.332]], "colour": "#C9D1D6"},
         {"name": "hairspray cap", "surface": "plastic", "shape": "round", "axis": [0, 0, 1], "box": [[3.11, 2.06, 1.332], [3.15, 2.1, 1.362]], "colour": "#F4F1E6"},
         {"name": "hairspray nozzle", "surface": "plastic", "shape": "box", "box": [[3.124, 2.074, 1.362], [3.136, 2.086, 1.372]], "colour": "#F4F1E6"},
@@ -176,6 +238,53 @@
         {"name": "toothpaste cap", "surface": "plastic", "shape": "round", "axis": [0, 1, 0], "box": [[3.113, 2.003, 1.505], [3.137, 2.025, 1.529]], "colour": "#E0453A"}
       ]
     },
+    {"name": "window valance", "tag": "fixed", "surface": "cloth", "solid": false,
+     "source": {"model": "dining_valance"}, "fit": {"x": 1.04, "y": 0.125, "z": 0.175}, "rot": 270, "at": {"y": 1.60, "flush": "west", "z": {"bottom": 1.92}}},
+    {"name": "bathroom aloe", "tag": "grabbable", "material": "ceramic", "mass": 0.53,
+     "source": {"model": "potted_aloe"}, "fit": {"x": 0.19, "y": 0.22, "z": 0.30}, "at": {"x": 0.103, "y": 1.40, "z": {"bottom": 1.201}}},
+    {"name": "bath mat", "tag": "fixed", "material": "cloth", "solid": false,
+     "source": {"model": "bath_mat"}, "fit": {"x": 1.18}, "at": {"x": 0.82, "y": 2.81}},
+    {"name": "bath towel rail", "tag": "opens", "surface": "metal", "colour": "#C9D1D6",
+     "source": {"model": "round_plate"}, "fit": {"x": 0.119, "y": 0.07, "z": 0.07}, "at": {"y": 2.23, "flush": "west", "z": {"centre": 1.39}},
+     "add": [
+       {"name": "bath towel bar", "shape": "round", "axis": [0, 1, 0], "box": [[0.085, 2.24, 1.377], [0.111, 3.06, 1.403]], "colour": "#C9D1D6"},
+       {"name": "rail north bracket", "shape": "round", "axis": [1, 0, 0], "box": [[0, 3.035, 1.355], [0.119, 3.105, 1.425]], "colour": "#C9D1D6"},
+       {"name": "moving coral towel", "shape": "box", "box": [[0.092, 2.31, 0.73], [0.104, 2.64, 1.40]], "colour": "#F37D63", "cloth": "rag", "rail": [[0.085, 2.31, 1.377], [0.111, 2.64, 1.403]]},
+       {"name": "moving lilac towel", "shape": "box", "box": [[0.092, 2.69, 0.82], [0.104, 2.99, 1.40]], "colour": "#B183D4", "cloth": "rag", "rail": [[0.085, 2.69, 1.377], [0.111, 2.99, 1.403]]}
+     ]},
+    {"name": "linen shelf", "tag": "fixed", "surface": "wood", "solid": false,
+     "source": {"model": "linen_shelf"}, "fit": {"x": 0.96}, "at": {"x": 2.25, "flush": "north", "z": {"bottom": 1.12}}},
+    {"name": "folded bath towels", "tag": "grabbable", "material": "cloth", "mass": 0.61,
+     "source": {"model": "folded_towels"}, "fit": {"x": 0.365, "y": 0.242, "z": 0.205}, "at": {"x": 2.025, "y": 3.832, "z": {"bottom": 1.254}}},
+    {"name": "bubble bath", "tag": "grabbable", "material": "plastic", "mass": 0.58, "colour": "#9775D5",
+     "source": {"model": "wood_pole"}, "fit": {"x": 0.118, "y": 0.085, "z": 0.120}, "at": {"x": 2.355, "y": 3.82, "z": {"bottom": 1.254}},
+     "add": [
+       {"name": "bubble bath shoulder", "shape": "ball", "box": [[2.296, 3.7775, 1.316], [2.414, 3.8625, 1.432]], "colour": "#9775D5"},
+       {"name": "bubble bath top", "shape": "round", "axis": [0, 0, 1], "box": [[2.328, 3.793, 1.422], [2.382, 3.847, 1.46]], "colour": "#FFD259"},
+       {"name": "bubble bath label", "shape": "round", "axis": [0, -1, 0], "box": [[2.317, 3.773, 1.282], [2.393, 3.805, 1.362]], "colour": "#FFEADD"}
+     ]},
+    {"name": "bath salts", "tag": "grabbable", "material": "plastic", "mass": 0.36, "colour": "#65BEC3",
+     "source": {"model": "wood_pole"}, "fit": {"x": 0.135, "y": 0.135, "z": 0.09}, "at": {"x": 2.554, "y": 3.815, "z": {"bottom": 1.254}},
+     "add": [{"name": "bath salts lid", "shape": "round", "axis": [0, 0, 1], "box": [[2.484, 3.745, 1.344], [2.624, 3.885, 1.375]], "colour": "#FFF4CB"}]},
+    {"name": "bathroom flowers", "tag": "grabbable", "material": "ceramic", "mass": 0.54,
+     "source": {"model": "buffet_flowers"}, "fit": {"x": 0.25, "y": 0.22, "z": 0.345}, "at": {"x": 2.035, "y": 3.83, "z": {"bottom": 1.521}}},
+    {"name": "folded hand towels", "tag": "grabbable", "material": "cloth", "mass": 0.35,
+     "source": {"model": "folded_towels"}, "fit": {"x": 0.29, "y": 0.215, "z": 0.15}, "rot": 180, "at": {"x": 2.467, "y": 3.825, "z": {"bottom": 1.521}}},
+    {"name": "laundry hamper", "tag": "opens", "surface": "wood",
+     "source": {"model": "laundry_hamper"}, "fit": {"x": 0.6}, "at": {"x": 2.28, "y": 3.66},
+     "add": [
+       {"name": "moving hamper lid", "shape": "round", "axis": [0, 0, 1], "box": [[1.977, 3.434, 0.621], [2.583, 3.886, 0.655]], "colour": "#FFCD7E",
+        "hinge": {"line": [[2.375, 3.886, 0.655], [2.185, 3.886, 0.655]], "max": 97}},
+       {"name": "hamper pull", "shape": "ball", "box": [[2.242, 3.479, 0.648], [2.318, 3.541, 0.708]], "colour": "#803F68", "on": "moving hamper lid"}
+     ]},
+    {"name": "robe hook", "tag": "fixed", "surface": "metal", "solid": false,
+     "source": {"model": "round_plate"}, "fit": {"x": 0.025, "y": 0.115, "z": 0.115}, "rot": 90, "at": {"x": 0.44, "flush": "south", "z": {"centre": 1.72}},
+     "add": [
+       {"name": "robe peg", "shape": "round", "axis": [0, 1, 0], "box": [[0.429, 0.025, 1.709], [0.451, 0.107, 1.731]], "colour": "#D9B44A"},
+       {"name": "robe peg end", "shape": "ball", "box": [[0.418, 0.099, 1.698], [0.462, 0.143, 1.742]], "colour": "#F2C230"},
+       {"name": "moving bathrobe", "shape": "box", "box": [[0.19, 0.090, 0.71], [0.69, 0.094, 1.731]], "colour": "#7196D3",
+        "cloth": "rag", "look": "coat", "rail": [[0.429, 0.064, 1.709], [0.451, 0.091, 1.731]]}
+     ]},
     {
       "name": "rubber duck",
       "tag": "grabbable",
@@ -185,7 +294,7 @@
       "source": {"model": "rubber_duck"},
       "fit": {"x": 0.136},
       "rot": 180,
-      "at": {"x": 1.136, "y": 3.283, "z": {"bottom": 0.502}}
+      "at": {"x": 1.136, "y": 3.283, "z": {"bottom": 0.501}}
     },
     {
       "name": "soap bar",
@@ -197,7 +306,7 @@
       "note": "A pink bar of bath soap (models/soap_bar.glb, CC0) resting on the front rim of the tub: gets wet and squirts out of your fist when squeezed.",
       "source": {"model": "soap_bar"},
       "fit": {"x": 0.085},
-      "at": {"x": 0.88, "y": 3.28, "z": {"bottom": 0.502}}
+      "at": {"x": 0.88, "y": 3.28, "z": {"bottom": 0.500}}
     }
   ],
   "cameras": [
@@ -206,5 +315,27 @@
     {"name": "3-toilet-and-cabinet", "eye": [0.6, 1.4, 1.55], "look": [3.1, 2.2, 1.0]},
     {"name": "4-north-east-to-door", "eye": [2.95, 3.75, 1.6], "look": [1.2, 0.2, 1.0]}
   ],
-  "checks": {"ceiling": [2.4, 2.5], "sizes": {"toilet": {"z": [0.37, 0.42], "y": [0.34, 0.4]}, "rubber duck": {"x": [0.1, 0.16], "z": [0.07, 0.11]}, "hairspray": {"x": [0.04, 0.07], "y": [0.04, 0.07], "z": [0.16, 0.22]}, "shaving cream": {"x": [0.05, 0.08], "y": [0.05, 0.07], "z": [0.16, 0.21]}, "pill bottle": {"z": [0.07, 0.11]}}, "whole": {"tub": {"x": [1.45, 1.6], "y": [0.72, 0.8]}, "mirror cabinet": {"x": [0.12, 0.2], "z": [0.6, 0.8]}, "shower rail": {"x": [1.45, 1.6]}}, "tops": {"toilet": [0.38, 0.41], "rubber duck": [0.55, 0.62]}}
+  "checks": {
+    "ceiling": [2.4, 2.5],
+    "sizes": {
+      "toilet": {"z": [0.37, 0.42], "y": [0.34, 0.4]},
+      "rubber duck": {"x": [0.1, 0.16], "z": [0.07, 0.11]},
+      "hairspray": {"x": [0.04, 0.07], "y": [0.04, 0.07], "z": [0.16, 0.22]},
+      "shaving cream": {"x": [0.05, 0.08], "y": [0.05, 0.07], "z": [0.16, 0.21]},
+      "pill bottle": {"z": [0.07, 0.11]},
+      "vanity sink": {"x": [0.51, 0.56], "y": [1.10, 1.18]},
+      "blue toothbrush": {"z": [0.17, 0.20]},
+      "red toothbrush": {"z": [0.17, 0.20]},
+      "bath mat": {"x": [1.1, 1.25], "z": [0.005, 0.015]},
+      "linen shelf": {"y": [0.28, 0.32]},
+      "laundry hamper": {"x": [0.55, 0.65], "z": [0.58, 0.66]}
+    },
+    "whole": {
+      "tub": {"x": [1.45, 1.6], "y": [0.72, 0.8]},
+      "mirror cabinet": {"x": [0.12, 0.2], "z": [0.6, 0.8]},
+      "shower rail": {"x": [1.45, 1.6]},
+      "bath towel rail": {"y": [0.85, 0.95]}
+    },
+    "tops": {"toilet": [0.38, 0.41], "rubber duck": [0.55, 0.62], "vanity": [0.70, 0.73], "linen shelf": [1.80, 1.95]}
+  }
 }

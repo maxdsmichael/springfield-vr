@@ -1,5 +1,5 @@
 # Homer and Marge's bathroom's own test, run by tests/test_house.gd (see README.md here): its door and
-# lock, the toilet's lid, seat and flush, the shower curtain, the bath's taps and drain, the mirror
+# lock, the toilet and paper, the vanity, towels, the shower curtain, the bath's taps and drain, the mirror
 # cabinet and what is in it, and the rubber duck (squeezed, thrown, floating), each worked by a hand;
 # then "Tidy the room" puts it all back.
 extends RefCounted
@@ -19,6 +19,11 @@ func run(t: Node) -> void:
 	t.get_tree().node_added.connect(listen)
 	await _door(t)
 	await _toilet(t)
+	await _vanity(t)
+	await _brushes(t)
+	await _cupboard(t)
+	await _laundry(t)
+	await _linens_and_paper(t)
 	await _curtain(t)
 	await _bath(t)
 	await _cabinet(t)
@@ -36,10 +41,11 @@ func _played(sound: String, since: int) -> int:
 
 # This room's behaviour of that script (the half bath has a toilet and a tap too). By its script, not its
 # name: two behaviours called "toilet (toilet)" can't both keep the name.
-func _mine(t: Node, script_name: String) -> Node:
+func _mine(t: Node, script_name: String, tap_fixture := "") -> Node:
 	for b: Node in t.app.house.behaviours:
 		if b.get_script().resource_path.get_file().get_basename() == script_name and b.has_meta("room") and b.get_meta("room").name == ROOM:
-			return b
+			if tap_fixture == "" or b.water.get_parent().name == tap_fixture:
+				return b
 	return null
 
 
@@ -108,6 +114,7 @@ func _toilet(t: Node) -> void:
 	t.check("a hand takes the seat by its front", seat.holder == t.left)
 	await t._swing(t.left, seat, seat_front, 90)
 	t.check("the seat lifts (%.0f degrees)" % rad_to_deg(seat.angle()), rad_to_deg(seat.angle()) > 80)
+	t.check("with the seat raised the lid cannot be pulled through it", not lid.takeable(t.right))
 	var since := heard.size()
 	await t._swing(t.left, seat, seat_front, 2, rad_to_deg(seat.angle()))
 	await t._grip(t.left, false)
@@ -168,6 +175,154 @@ func _turned(hinge: Hinge, shut_point: Vector3) -> Vector3:
 	return pivot + Basis(hinge.get("_axis"), hinge.angle()) * (shut_point - pivot)
 
 
+# A second pair of taps in this room. Neither handle should send water to the tub.
+func _vanity(t: Node) -> void:
+	var sink: Node = _mine(t, "tap", "vanity sink")
+	var tub: Node = _mine(t, "tap", "tub")
+	var hot: Knob = t._holdable("moving tap vanity hot", ROOM)
+	var cold: Knob = t._holdable("moving tap vanity cold", ROOM)
+	t.check("the vanity has its own hot and cold taps", sink != null and tub != null and hot != null and cold != null)
+	if sink == null or tub == null or hot == null or cold == null:
+		return
+	var basin: Vessel = sink.basins[0]
+	t.check("the oval sink faces west with hot on the left", basin.round and hot.part.global_position.z < cold.part.global_position.z)
+	for knob: Knob in [hot, cold]:
+		var angle := 80.0 if knob == hot else -80.0
+		await _twist(t, knob, angle, Vector3.UP)
+		await t._frames(72)
+		t.check("%s runs into the sink alone" % knob.part.name,
+				sink.water.flow > 0.5 and basin.water > 0.02 and tub.water.flow == 0.0 and tub.basins[0].water == 0.0)
+		await _twist(t, knob, -angle, Vector3.UP)
+		await t._frames(360)
+		t.check("the sink stops and drains (%.3f litres left)" % basin.water, sink.water.flow == 0.0 and basin.water < 0.01)
+
+
+func _brushes(t: Node) -> void:
+	for colour in ["blue", "red"]:
+		var brush: Carried = t._holdable("Loose " + colour + " toothbrush", ROOM)
+		t.check("the %s toothbrush comes out of its socket" % colour, brush != null)
+		if brush == null:
+			continue
+		var hand: XRController3D = t.left if colour == "blue" else t.right
+		var spot := brush.body.global_position + Vector3.UP * 0.10
+		await t._go(hand, spot + Vector3.LEFT * 0.35)
+		await t._go(hand, spot)
+		await t._grip(hand, true)
+		t.check("the hand takes just the %s brush" % colour, brush.holder == hand)
+		await t._go(hand, spot + Vector3.UP * 0.21, 26)
+		await t._go(hand, spot + Vector3(-0.55, 0.21, 0), 35)
+		t.check("the %s brush clears the stand" % colour, brush.body.global_position.x < spot.x - 0.4)
+		await t._grip(hand, false)
+		await t._go(hand, spot + Vector3(-0.7, 0.24, 0))
+	t.app.house.tidy()
+	await t._frames(4)
+	for colour in ["blue", "red"]:
+		var brush: Carried = t._holdable("Loose " + colour + " toothbrush", ROOM)
+		t.check("tidying returns the %s brush to its own socket" % colour,
+				brush != null and brush.body.global_position.distance_to(brush._home.origin) < 0.002)
+
+
+func _cupboard(t: Node) -> void:
+	var door: Hinge = t._holdable("vanity door 2", ROOM)
+	var stack: Carried = t._holdable("Loose clean washcloths", ROOM)
+	t.check("the vanity has a cupboard with clean washcloths", door != null and stack != null)
+	if door == null or stack == null:
+		return
+	var box: AABB = door.part.global_transform * door.part.mesh.get_aabb()
+	var handle := Vector3(box.position.x, box.end.y - 0.10, box.end.z - 0.05)
+	await t._go(t.left, handle + Vector3.LEFT * 0.28)
+	await t._go(t.left, handle)
+	await t._grip(t.left, true)
+	t.check("the hand takes the vanity door by its knob", door.holder == t.left)
+	await t._swing(t.left, door, handle, 90)
+	await t._grip(t.left, false)
+	t.check("the vanity opens under the sink", door.angle() > deg_to_rad(82))
+	var cloths := stack.body.global_position + Vector3.UP * 0.08
+	await t._go(t.right, cloths + Vector3.LEFT * 0.62)
+	await t._go(t.right, cloths + Vector3.LEFT * 0.105, 30)
+	await t._grip(t.right, true)
+	await t._go(t.right, cloths + Vector3(-0.62, 0.07, 0), 36)
+	t.check("the other hand draws the washcloths out without snagging",
+			stack.holder == t.right and stack.body.global_position.x < cloths.x - 0.4)
+	await t._grip(t.right, false)
+	await t._go(t.left, t.left.global_position + Vector3.LEFT * 0.3)
+	t.app.house.tidy()
+	await t._frames(10)
+	t.check("tidying closes the cupboard and refills it", absf(door.angle()) < 0.01 and stack.body.global_position.distance_to(stack._home.origin) < 0.01)
+
+
+func _laundry(t: Node) -> void:
+	var lid: Hinge = t._holdable("moving hamper lid", ROOM)
+	var robe: Cloth = t._holdable("moving bathrobe", ROOM)
+	t.check("there is a lidded hamper and a robe on a peg", lid != null and robe != null)
+	if lid == null or robe == null:
+		return
+	var box: AABB = lid.part.global_transform * lid.part.mesh.get_aabb()
+	var pull := Vector3(box.get_center().x, box.end.y + 0.02, box.end.z - 0.076)
+	await t._go(t.left, pull + Vector3(0, 0.2, 0.3))
+	await t._go(t.left, pull)
+	await t._grip(t.left, true)
+	t.check("a hand can take the hamper by its pull", lid.holder == t.left)
+	await t._swing(t.left, lid, pull, 93)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + Vector3(0, 0, 0.35))
+	t.check("the hamper opens under the linen shelf", lid.angle() > deg_to_rad(86))
+	var hem: Vector3 = robe.soft.get_point_transform(robe._foot)
+	# Face the south wall so the fingertips reach the cloth before the wrist pushes it away.
+	t.right.global_basis = Basis(Vector3.UP, PI)
+	await t._go(t.right, hem + Vector3(0, 0.1, -0.40), 30)
+	await t._go(t.right, hem + Vector3(0, 0.18, -0.06))
+	await t._grip(t.right, true)
+	await t._go(t.right, hem + Vector3(0, 0.28, -0.52), 35)
+	t.check("the robe pulls off its peg", robe.loose and robe.holder == t.right)
+	await t._grip(t.right, false)
+	t.right.global_basis = Basis.IDENTITY
+	t.app.house.tidy()
+	await t._frames(20)
+	t.check("tidying closes the hamper and hangs up the robe", absf(lid.angle()) < 0.01 and not robe.loose and robe.out_of_place() < 0.05)
+
+
+func _linens_and_paper(t: Node) -> void:
+	var towel: Cloth = t._holdable("moving coral towel", ROOM)
+	var other: Cloth = t._holdable("moving lilac towel", ROOM)
+	var paper: Node = _mine(t, "paper_roll")
+	t.check("the bath has a pair of loose towels and the toilet has paper", towel != null and other != null and paper != null)
+	if towel == null or other == null or paper == null:
+		return
+	var cabinet := _mine(t, "mirror_cabinet")
+	t.check("there is a mirror opposite the towel rail", cabinet != null and cabinet.mirror != null)
+	if cabinet == null or cabinet.mirror == null:
+		return
+	var mirror: Node = cabinet.mirror
+	mirror._ensure_room_reflection()
+	var slot: int = mirror._pair_src.find(towel.soft)
+	var second: int = mirror._pair_src.find(other.soft)
+	t.check("both towels appear in the mirror", slot >= 0 and second >= 0)
+	if slot >= 0 and second >= 0:
+		var coral: Color = mirror._pair_dst[slot].material_override.get_shader_parameter("base_color")
+		var lilac: Color = mirror._pair_dst[second].material_override.get_shader_parameter("base_color")
+		t.check("the mirror keeps the coral and lilac colours", coral.r > coral.b and lilac.b > lilac.r)
+	var hem: Vector3 = towel.soft.get_point_transform(towel._foot)
+	await t._go(t.right, hem + Vector3.RIGHT * 0.35)
+	await t._go(t.right, hem + Vector3(0.02, 0.05, 0))
+	await t._grip(t.right, true)
+	await t._go(t.right, hem + Vector3(0.45, 0.2, 0), 35)
+	t.check("taking the coral towel leaves the lilac one on its rail", towel.loose and towel.holder == t.right and not other.loose)
+	await t._grip(t.right, false)
+	var tip: Vector3 = paper.end.part.global_position
+	await t._go(t.left, tip + Vector3.LEFT * 0.25)
+	await t._go(t.left, tip + Vector3.LEFT * 0.01)
+	await t._grip(t.left, true)
+	await t._go(t.left, tip + Vector3(-0.12, -0.21, 0), 50)
+	t.check("paper unrolls towards the room", paper.end.holder == t.left and paper.length > 0.20 and paper._front.x < -0.9)
+	await t._grip(t.left, false)
+	t.app.house.tidy()
+	await t._frames(20)
+	t.check("tidying hangs the towel and winds the paper back", not towel.loose and towel.out_of_place() < 0.05 and is_equal_approx(paper.length, paper.END))
+	t.check("the reflected towel follows its new cloth after tidying",
+			slot >= 0 and mirror._pair_src[slot] == towel.soft and mirror._pair_dst[slot].mesh == towel.soft.mesh)
+
+
 # The shower curtain, taken by its hem and drawn along its rail, slides on its rings with a rattle, and
 # stays drawn back: the bath behind it is open to the hands.
 func _curtain(t: Node) -> void:
@@ -206,7 +361,7 @@ func _draw_back(t: Node, curtain: Cloth) -> bool:
 # Each tap, turned by a hand, runs water into the bath, which keeps it: its plug is in. Turned
 # off, the water stays. The drain lever turned over, it clunks, gurgles, and the bath empties.
 func _bath(t: Node) -> void:
-	var tap: Node = _mine(t, "tap")
+	var tap: Node = _mine(t, "tap", "tub")
 	var hot: Knob = t._holdable("moving tap hot", ROOM)
 	var cold: Knob = t._holdable("moving tap cold", ROOM)
 	var lever: Knob = t._holdable("moving drain lever", ROOM)
@@ -266,15 +421,14 @@ func _bath(t: Node) -> void:
 		bath.water = 0.0
 
 
-# A hand takes a handle on the tub's end wall from the room's side, twists it that many degrees about
-# its east-west line and lets go.
-func _twist(t: Node, knob: Knob, degrees: float) -> void:
+# The tub's knobs face into the room and the sink's face up.
+func _twist(t: Node, knob: Knob, degrees: float, axis := Vector3.RIGHT) -> void:
 	var at: Vector3 = knob.part.global_position
 	await t._go(t.left, at + Vector3(-0.3, 0.1, 0))
-	await t._go(t.left, at + Vector3(-0.03, 0, 0))
+	await t._go(t.left, at + (Vector3.UP if axis == Vector3.UP else Vector3.LEFT) * 0.03)
 	await t._grip(t.left, true)
 	t.check("a hand takes %s" % knob.part.name, knob.holder == t.left)
-	t.left.global_basis = Basis(Vector3.RIGHT, deg_to_rad(degrees))
+	t.left.global_basis = Basis(axis, deg_to_rad(degrees))
 	await t._frames(5)
 	await t._grip(t.left, false)
 	t.left.global_basis = Basis.IDENTITY
@@ -362,7 +516,7 @@ func _sprays(t: Node) -> void:
 	var hair_c: Carried = t._holdable("Loose hairspray")
 	var cream: Node = _spray(t, "shaving cream")
 	var cream_c: Carried = t._holdable("Loose shaving cream")
-	var tap: Node = _mine(t, "tap")
+	var tap: Node = _mine(t, "tap", "tub")
 	t.check("the cabinet holds the hairspray and a can of shaving cream, both sprays",
 			door != null and hair != null and hair_c != null and cream != null and cream_c != null)
 	if door == null or hair == null or hair_c == null or tap == null:
@@ -443,7 +597,7 @@ func _sprays(t: Node) -> void:
 func _duck(t: Node) -> void:
 	var duck: Node = _mine(t, "rubber_duck")
 	var held: Carried = t._holdable("Loose rubber duck")
-	var tap: Node = _mine(t, "tap")
+	var tap: Node = _mine(t, "tap", "tub")
 	t.check("the rubber duck is a carried thing, with its behaviour", duck != null and held != null)
 	if duck == null or held == null or tap == null:
 		return
@@ -580,7 +734,7 @@ func _duck_by_curtain(t: Node, duck: Node, held: Carried, home: Vector3) -> void
 func _tidy(t: Node) -> void:
 	var door: Door = t._holdable("parents bedroom door", ROOM)
 	var toilet: Node = _mine(t, "toilet")
-	var tap: Node = _mine(t, "tap")
+	var tap: Node = _mine(t, "tap", "tub")
 	var curtain: Cloth = t._holdable("moving shower curtain", ROOM)
 	var cabinet: Hinge = t._holdable("moving cabinet door", ROOM)
 	var spray: Carried = t._holdable("Loose hairspray")

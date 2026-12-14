@@ -1,4 +1,44 @@
 {
+  "vanity_sink": {
+    "file": "vanity_sink.glb",
+    "title": "Porcelain vanity with an oval basin and curved spout",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_bathroom.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "bath_mat": {
+    "file": "bath_mat.glb",
+    "title": "Scalloped bath mat with a daisy",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_bathroom.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "laundry_hamper": {
+    "file": "laundry_hamper.glb",
+    "title": "Oval laundry hamper with a folded liner",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_bathroom.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "linen_shelf": {
+    "file": "linen_shelf.glb",
+    "title": "Arched wooden towel shelf",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_bathroom.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "fish_picture": {
+    "file": "fish_picture.glb",
+    "title": "Goldfish in a round wooden frame",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_bathroom.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
   "socket_strip": {
     "file": "socket_strip.glb",
     "title": "Socket rail with one missing socket",

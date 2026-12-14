@@ -21,6 +21,7 @@ class_name Cloth
 extends Holdable
 
 signal drawn   # a curtain's rings slid along its rail this step: a hand drew it or pushed it aside
+signal rehung(sheet: SoftBody3D)
 
 const WEAVE := 0.065         # metres between the points of small cloths/rags.
 const WEAVE_CURTAIN := 0.068 # metres for large curtains (<= 1.4 * Hands.PUSH = 0.084 so balls never slip through)
@@ -58,6 +59,7 @@ var _out: Vector3            # the way it faces
 var _columns := 2
 var _rows := 2
 var _paint: ShaderMaterial
+var _colour := Color.WHITE
 var _pattern: MeshInstance3D
 var _point := -1             # the point a hand holds
 var _in_hand: Vector3        # where that point is, in the hand's own frame
@@ -157,9 +159,10 @@ static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null, rail 
 		# panels share one mipmapped picture, including its hem and folds.
 		cloth._paint.set_shader_parameter("picture", preload("res://textures/corn.svg"))
 	else:
-		var picture := _drawing(Matter.colour_of(pattern), Vector2(box.size[wide], drop), 0 if cloth.rag else roundi(box.size[wide] / 0.08))   # no fold strokes on a rag: one would run over the rail and look like a slit
+		cloth._colour = Matter.colour_of(pattern)
+		var picture := _drawing(cloth._colour, Vector2(box.size[wide], drop), 0 if cloth.rag else roundi(box.size[wide] / 0.08))   # no fold strokes on a rag: one would run over the rail and look like a slit
 		if (look == "coat" or cloth._shirt) and cloth.rag:   # the front starts just past the rail
-			_coat(picture, Matter.colour_of(pattern), (cloth._flap + 1.0) / (cloth._total - 1.0), cloth._shirt)
+			_coat(picture, cloth._colour, (cloth._flap + 1.0) / (cloth._total - 1.0), cloth._shirt)
 			if rail.has_volume():
 				cloth._rehang = rail.get_center()
 		picture.generate_mipmaps()
@@ -323,6 +326,8 @@ func _hang() -> void:
 	soft.name = "Cloth " + _pattern.name
 	soft.mesh = st.commit()
 	soft.material_override = _paint
+	# Mirrors cannot read the cloth shader's picture. Keep its base colour when rehanging it too.
+	soft.set_meta("reflection_colour", _colour)
 	soft.top_level = true   # its points live in the world, wherever the prop it belongs to stands
 	soft.collision_layer = Layers.CLOTH_SOUND
 	# A hand's balls and thrown things push it from either side, and it stops at the block behind it
@@ -356,6 +361,7 @@ func _hang() -> void:
 	_on_part = _pins.map(func(pin): return _on.global_transform.affine_inverse() * soft.get_point_transform(pin)) if _on else []
 	_foot = (rows - 1) * _columns + _columns / 2
 	_foot_rest = soft.get_point_transform(_foot) - soft.get_point_transform(_pins[0])   # measured from a pin: what it hangs on may move (an oven door)
+	rehung.emit(soft)
 
 
 func tidy() -> void:

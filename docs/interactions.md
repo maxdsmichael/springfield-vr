@@ -425,7 +425,10 @@ Check these in the headset after changing anything about grabbing. They describe
 **Homer and Marge's bathroom**
 - Draw the shower curtain along its rail by its hem, or brush it aside: its rings rattle and it gathers at the wall. A hand by the duck on the rim takes the duck, not the curtain.
 - Turn a mirrored bath tap (hot on the left counter-clockwise, cold on the right clockwise): water runs into the tub (or out of the overhead shower head when the spout's diverter pin is pulled up), which fills in under half a minute, settles just under the brim and keeps its water. Turn the drain lever on the tub's end: a clunk, a gurgle, and it empties.
-- Open the mirror cabinet over the toilet: it clicks off its catch; the hairspray, pills and toothpaste come off the shelves. Swing it back: it clicks shut.
+- Turn either tap under the mirror. Water runs into the oval sink and drains away. Lift either toothbrush out of its hole. Open the cupboard below and take out the washcloths.
+- Pull the mirror cabinet open above the sink. Take the hairspray, shaving cream, pills or toothpaste off the shelves. Swing it back until it clicks shut.
+- Pull a towel from the rail or the robe from its peg behind the door. Lift the hamper lid by the knob below the linen shelf.
+- Pull the end of the toilet paper to unroll it. The round goldfish picture lifts off the wall.
 - Take the rubber duck off the tub's rim: handling it gently is quiet. Pull the trigger while holding it to squeeze it: it squashes and squeaks (one of fifteen real takes). Throw it: it squeaks once or twice as it bounces on the floor. Drop it in the bath water: it bobs up and floats, upright, and goes down with the water as it drains.
 
 **Stairs**

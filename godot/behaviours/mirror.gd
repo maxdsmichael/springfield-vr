@@ -487,6 +487,10 @@ func _ensure_room_reflection() -> void:
 		else:
 			_apply_refl_materials(clone, mi, false)
 		_refl_room_root.add_child(clone)
+		if mi is SoftBody3D and mi.has_meta("holdable"):
+			var cloth := mi.get_meta("holdable") as Cloth
+			if cloth != null:
+				cloth.rehung.connect(_replace_cloth.bind(_pair_src.size()))
 		_pair_src.append(mi)
 		_pair_dst.append(clone)
 		_pair_moving.append(1 if _belongs_to_moving(mi) else 0)
@@ -494,6 +498,12 @@ func _ensure_room_reflection() -> void:
 		_pair_seen.append(1)
 	_last_refl = Transform3D(Basis.IDENTITY, Vector3.INF)
 	_sync_uniforms()
+
+
+# Hanging a towel back creates a new soft body. Keep its reflection in the same slot.
+func _replace_cloth(sheet: SoftBody3D, slot: int) -> void:
+	_pair_src[slot] = sheet
+	_pair_dst[slot].mesh = sheet.mesh
 
 
 func _build_reflected_avatars() -> void:
