@@ -10,7 +10,7 @@ The first load builds the city and prepares the room materials. Start outside nu
 
 | Destination key | Stop | Something to try |
 | --- | --- | --- |
-| 1 | 742 Evergreen Terrace | Look for the public works meter near the pavement. |
+| 1 | 742 Evergreen Terrace | In a storm, check the round gauge above the basement laundry sink and listen for the sump pump. |
 | 2 | Flanders | Carry a cocoa mug from the parlour. |
 | 3 | Milhouse | Pull the duck forward off the collector shelf. |
 | 4 | Springfield Elementary | Open the upper drawer of the teacher’s desk and take the ruler. |
@@ -70,6 +70,8 @@ The PC profile requests the highest supported rate among 90, 80 and 72 Hz when t
 ## What the town simulates
 
 Every site has a supply meter, a sanitary connection, power and a route from roof to street drain. The original home uses its own gutters. Other roofs use their footprints and a delayed flow calculation. Nearby channels show the computed flow. The water balance continues at a distance. Supply, sewage and stormwater have separate ledgers.
+
+At home, watch the gauge above the laundry sink as a shower ends. The blue needle shows rainfall in millimetres per hour. It drops to zero while the red needle still shows water coming down the gutters in litres per second. The green light goes out when the power fails. At the plant, look above the red wheel by the tanks for the same gauge with a larger runoff scale. On desktop, press Tab for exact figures at the nearest building.
 
 Background buildings have closed exteriors. Their connections do not imply equipped rooms. The school has a classroom, a music room and a row of cypress on its church side. The upper storeys and most of the estate and industrial works are scenery. The plant console is a lunch puzzle. There is one drivable car and no moving traffic.
 
