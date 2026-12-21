@@ -31,9 +31,22 @@ func _init() -> void:
 	assert(not buildings.lights.get_child(0).visible)
 	buildings.lights.set_power("one", true)
 	assert(buildings.lights.get_child(0).visible)
+	# The transparent wings belong to the solid street furniture, not the opaque wall.
+	var store := preload("res://town/lots/lots.gd").new()
+	buildings.add_child(store)
+	for lot: Dictionary in lots:
+		if lot.kind == "kwik":
+			store.setup(root, [lot])
+			var glass: MeshInstance3D = store.get_node("kwik fixtures/Shop windows")
+			assert(glass.mesh.surface_get_material(0).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA)
+			batches.append(glass)
 	var fronts := {}
 	for child: MeshInstance3D in batches:
 		var vertices := child.mesh.get_faces()
+		var placement: Transform3D = child.transform
+		if child.get_parent() != buildings:
+			placement = child.get_parent().transform * placement
+		vertices = placement * vertices
 		print(child.name, " triangles ", vertices.size() / 3)
 		for i in range(0, vertices.size(), 3):
 			var a := vertices[i]
@@ -57,6 +70,7 @@ func _init() -> void:
 			buildings.free()
 			quit(1)
 			return
+	store.free()
 	var letters := Batch.new()
 	letters.lettering("A", Vector3.ZERO, 1, 1, Color.WHITE)
 	letters.bake(buildings, "Letters", buildings.paint, 0)

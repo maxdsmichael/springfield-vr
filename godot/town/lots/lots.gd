@@ -42,8 +42,6 @@ func setup(_app: Node, lots: Array) -> void:
 			"school": _school()
 			"plant": _plant()
 			"flanders", "milhouse": _garden(lot.id == "flanders")
-		if lot.id in ["kwik", "plant", "school", "mansion"]:
-			_pinned_doors(WOOD if lot.id in ["school", "mansion"] else TEAL)
 		_mesh.bake(_body, "Entrance", _paint, 112)
 		_fine.bake(_body, "Close detail", _paint, 62)
 	_mesh = null
@@ -111,27 +109,51 @@ func _parking(center: float, count: int, width: float, length: float, stripe: Co
 
 
 func _market() -> void:
+	var glass := Batch.new()
+	var tint := StandardMaterial3D.new()
+	tint.albedo_color = Color(.32, .72, .91, .25)
+	tint.roughness = .32
+	tint.metallic_specular = .13
+	tint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for side in [-1, 1]:
+		glass.panel(side * 2.72, 1.195, .105, 3.28, 2.21, Color.WHITE)
+	glass.bake(_body, "Shop windows", tint, 116)
 	for side in [-1, 1]:
 		_parking(side * 3.95, 2, 2.06, 6.99, CREAM)
-	var freezer := Vector3(-4.72, 0, 0.67)
-	_box(freezer + Vector3.UP * 0.64, Vector3(1.69, 1.28, 0.85), Color("#d0edf0"))
-	_mesh.box(freezer + Vector3.UP * 1.29, Vector3(1.76, 0.11, 0.93), BLUE)
+	# The glass is clear. Keep both wings solid for bodies, thrown cans and hands.
 	for side in [-1, 1]:
-		var x: float = freezer.x + side * 0.401
-		_mesh.panel(x, 0.66, 1.101, 0.776, 1.09, STEEL)
-		_mesh.panel(x, 0.66, 1.108, 0.731, 1.044, Color("#f7ffff"))
-		_fine.box(Vector3(x - side * 0.29, 0.73, 1.132), Vector3(0.045, 0.24, 0.053), INK)
-		_fine.lettering("ICE", Vector3(x + side * 0.039, 0.74, 1.118), 0.51, 0.3, BLUE)
-		for i in 3:
-			_fine.panel(x, 0.24 + i * 0.048, 1.116, 0.45, 0.024, STEEL)
-	_board(-2.41, 0.98, true)
-	var bin := Vector3(2.25, 0, 0.81)
-	_rod(bin, bin + Vector3.UP * 0.97, 0.31, TEAL, 1.17, 16)
-	_rod(bin + Vector3.UP * 0.9, bin + Vector3.UP * 1.01, 0.389, INK, 1, 16)
-	_bud(bin + Vector3.UP, Vector3(0.38, 0.22, 0.38), TEAL)
-	_mesh.panel(bin.x, 0.81, 1.176, 0.42, 0.14, INK)
-	_fine.lettering("TRASH", Vector3(bin.x, 0.58, 1.179), 0.46, 0.145, CREAM)
-	_solid(bin + Vector3.UP * 0.59, Vector3(0.68, 1.18, 0.68))
+		_solid(Vector3(side * 2.72, 1.15, 0.081), Vector3(3.28, 2.3, 0.06))
+	# Glass fronts are sealed. The open shelf with the loose cans stays accessible.
+	_solid(Vector3(-6.1, 1.17, -6.95), Vector3(.042, 1.89, 3.7))
+	_solid(Vector3(-.075, 1.245, -8.569), Vector3(5.839, 2.068, .032))
+	_solid(Vector3(5.624, 1.175, -6.355), Vector3(.041, .994, 2.39))
+	# Two newspaper boxes on the left of the front doors.
+	for i in 2:
+		var x := -5.34 + i * 0.73
+		var paint := BLUE if i == 0 else RED
+		_box(Vector3(x, 0.24, 0.627), Vector3(0.48, 0.48, 0.467), paint.darkened(.13))
+		_box(Vector3(x, 0.79, 0.625), Vector3(0.661, 0.62, 0.567), paint)
+		_mesh.box(Vector3(x, 1.13, 0.625), Vector3(.685, .063, .59), paint.lightened(.16))
+		_mesh.panel(x, .773, .916, .562, .414, INK)
+		_mesh.panel(x, .767, .922, .492, .354, CREAM)
+		_fine.lettering("SHOPPER" if i else "SPRINGFIELD", Vector3(x, .884, .927), .438, .074, INK)
+		_fine.panel(x - .09, .727, .927, .218, .16, STEEL)
+		for j in 4:
+			_fine.panel(x + .128, .794 - .042*j, .927, .165, .018, ROAD)
+		_mesh.box(Vector3(x, .512, .948), Vector3(.422, .049, .08), INK)
+		_mesh.panel(x + .2, 1.035, .918, .165, .082, STEEL)
+		_mesh.panel(x + .2, 1.035, .924, .097, .024, INK)
+	# Black bicycle stand, raked towards the glass, outside the sliding track.
+	for z: float in [.578, 1.205]:
+		_rod(Vector3(1.41, .055, z), Vector3(3.37, .055, z), .035, INK)
+	for i in 7:
+		var x := 1.46 + .31 * i
+		var apex := Vector3(x, .622, .629)
+		_rod(Vector3(x, .055, 1.205), apex, .023, INK)
+		_rod(apex, Vector3(x, .055, .578), .023, INK)
+	_rod(Vector3(1.43, .622, .629), Vector3(3.35, .622, .629), .03, INK)
+	_solid(Vector3(2.39, .315, .887), Vector3(1.95, .63, .67))
 
 
 func _board(x: float, z: float, slush: bool) -> void:
@@ -228,12 +250,15 @@ func _school() -> void:
 func _plant() -> void:
 	_parking(-9.65, 4, 2.51, 7.93, GOLD)
 	_parking(10.8, 3, 2.58, 5.07, GOLD)
+	var station := preload("res://town/fronts/station.gd").new()
+	station.gateway(_mesh, _fine)
+	# Narrow columns follow the arched plate for thrown objects overhead.
+	for i in 12:
+		var base := station.arch((i-5.5)*.6)
+		_solid(base + Vector3(0, .87, -.08), Vector3(.6, 1.68, .16))
 	for side in [-1, 1]:
-		var base := Vector3(2.72 * side, 0, 3.21)
-		_box(base + Vector3.UP * 1.99, Vector3(0.39, 3.98, 0.57), ORANGE)
-		_mesh.box(base + Vector3.UP * 0.37, Vector3(0.56, 0.74, 0.65), INK)
-		for j in 3:
-			_mesh.box(base + Vector3.UP * (0.94 + j * 0.33), Vector3(0.41, 0.155, 0.59), CREAM)
+		# The lower striped posts and both raised barriers belong to Grounds.
+		_solid(Vector3(side * 3.64, 4.56, 8.04), Vector3(.18, 3.28, .18))
 		for i in 4:
 			var p := Vector3(side * 2.14, 0, 0.65 + i * 1.51)
 			_rod(p, p + Vector3.UP * 1.08, 0.056, GOLD)
@@ -242,37 +267,47 @@ func _plant() -> void:
 			var p := Vector3(side * 2.14, y, 0.65)
 			_rod(p, p + Vector3.BACK * 4.53, 0.057, GOLD)
 		_solid(Vector3(side * 2.14, 0.54, 2.91), Vector3(0.12, 1.08, 4.63))
-	_mesh.box(Vector3(0, 4, 3.21), Vector3(5.91, 0.68, 0.61), ORANGE)
-	_mesh.panel(0, 4, 3.53, 5.29, 0.49, INK)
-	_fine.lettering("SAFETY THIRD", Vector3(0, 4, 3.551), 3.87, 0.37, GOLD)
 
 
 
 func _garden(narrow: bool) -> void:
 	var trim := Color("#763d59") if narrow else TEAL
 	var near := 4.94 if narrow else 3.46
-	var mail := Vector3(2.07, 0, near)
+	var mail := Vector3(-1.96 if narrow else 2.061, 0, near)
 	_box(mail + Vector3.UP * 0.52, Vector3(0.14, 1.04, 0.14), WOOD)
 	_box(mail + Vector3.UP * 1.085, Vector3(0.45, 0.27, 0.61), trim)
-	_rod(mail + Vector3(0, 1.216, -0.305), mail + Vector3(0, 1.216, 0.305), 0.224, trim, 1, 16)
+	# Half-round roof starts at the box top. A full cylinder would also
+	# put its lower end caps on both flat mail panels.
+	var front := mail + Vector3(0, 1.22, 0.305)
+	var rear := mail + Vector3(0, 1.22, -0.305)
+	for i in 8:
+		var a := Vector3.RIGHT.rotated(Vector3.BACK, PI * i / 8) * 0.225
+		var b := Vector3.RIGHT.rotated(Vector3.BACK, PI * (i + 1) / 8) * 0.225
+		_mesh.face(rear + a, rear + b, front + b, trim, front + a)
+		_mesh.face(front, front + a, front + b, trim)
+		_mesh.face(rear, rear + b, rear + a, trim)
 	_fine.panel(mail.x, 1.265, mail.z + 0.32, 0.31, 0.045, INK)
 	_fine.lettering("744" if narrow else "316", mail + Vector3(0, 1.122, 0.319), 0.33, 0.12, CREAM)
 	_mesh.box(mail + Vector3(0.247, 1.36, 0.11), Vector3(0.036, 0.47, 0.046), RED)
 	_mesh.box(mail + Vector3(0.247, 1.55, 0.193), Vector3(0.043, 0.113, 0.19), RED)
 	for side in [-1, 1]:
-		var outer := (2.6 if side < 0 else 3.29) if narrow else (4.08 if side < 0 else 4.86)
-		var inner := 1.79 if side < 0 else 2.5
-		var width := outer - inner
-		var middle: float = side * (outer + inner) / 2
-		for y in [0.25, 0.61]:
-			_mesh.box(Vector3(middle, y, near), Vector3(width, 0.081, 0.086), CREAM)
-		var count := ceili(width / 0.24)
-		for j in count + 1:
-			var x: float = side * (inner + width * j / count)
-			_mesh.box(Vector3(x, 0.4, near + 0.067), Vector3(0.13, 0.8, 0.055), CREAM)
-			_rod(Vector3(x, 0.8, near + 0.067), Vector3(x, 0.93, near + 0.067),
-					0.069, CREAM, 0.05, 4)
-		_solid(Vector3(middle, 0.429, near + 0.036), Vector3(width + 0.13, 0.858, 0.14))
+		var outer := (2.64 if narrow else 4.08) if side < 0 else 2.595
+		if side > 0 and narrow:
+			continue
+		var inner := 2.301 if narrow else 1.735
+		if side < 0:
+			var width := outer - inner
+			var middle := -(outer + inner) / 2
+			var timber := GOLD.lightened(0.24) if narrow else CREAM
+			for y: float in [0.25, 0.61]:
+				_mesh.box(Vector3(middle, y, near), Vector3(width, 0.081, 0.086), timber.darkened(0.13))
+			var count := ceili(width / 0.213)
+			for j in count + 1:
+				var x := -(inner + width * j / count)
+				_mesh.box(Vector3(x, 0.4, near + 0.085), Vector3(0.13, 0.8, 0.055), timber)
+				_rod(Vector3(x, 0.8, near + 0.085), Vector3(x, 0.93, near + 0.085),
+						0.069, timber, 0.05, 4)
+			_solid(Vector3(middle, 0.429, near + 0.036), Vector3(width + 0.13, 0.858, 0.154))
 		var length := outer - 1.83
 		var bed := Vector3(side * (1.83 + length / 2), 0, 0.79)
 		_box(bed + Vector3.UP * 0.148, Vector3(length, 0.296, 0.71), WOOD)
@@ -284,21 +319,38 @@ func _garden(narrow: bool) -> void:
 			for k in 3:
 				var blossom := leaf + Vector3((k - 1) * 0.122, 0.11 if k != 1 else 0.22, 0.18)
 				_bud(blossom, Vector3.ONE * 0.073, [PINK, GOLD, RED][k], 6)
-		var hedge := Vector3(side * (outer - 0.39), 0, 2.07)
+		if side > 0:
+			continue
+		var hedge := Vector3(-(outer - 0.39), 0, 2.07)
 		_bud(hedge + Vector3.UP * 0.43, Vector3(0.47, 0.61, 0.53), Color("#3f864b"))
 		_bud(hedge + Vector3.UP * 0.83, Vector3(0.38, 0.39, 0.38), Color("#549a44"))
 		_solid(hedge + Vector3.UP * 0.49, Vector3(0.79, 0.98, 0.82))
-
-
-func _pinned_doors(trim: Color) -> void:
-	# Folded against the inside wall, with the full opening left between the hinges.
-	for side in [-1, 1]:
-		var x: float = side * 1.53
-		_box(Vector3(x, 1.145, -0.056), Vector3(0.992, 2.25, 0.069), trim)
-		var saved := _fine.frame
-		_fine.frame = Transform3D(Basis(Vector3.UP, PI), Vector3(x, 0, -0.091))
-		_fine.panel(0, 1.611, 0.009, 0.782, 0.975, INK)
-		_fine.panel(0, 1.611, 0.017, 0.707, 0.902, SKY)
-		_fine.panel(0, 0.23, 0.022, 0.863, 0.3, STEEL)
-		_fine.box(Vector3(0, 0.967, 0.058), Vector3(0.8, 0.084, 0.121), INK)
-		_fine.frame = saved
+	# Front geometry is measured from the outer wall, 65 mm beyond the threshold.
+	var garage_x := 2.36 if narrow else 3.913
+	var depth := 1.477 if narrow else 1.333
+	_solid(Vector3(garage_x, 1.15, depth / 2), Vector3(2.26, 2.3, depth))
+	var end := 5.597 if narrow else 4.077
+	var drive := 2.038 if narrow else 2.27
+	var center := 2.436 if narrow else garage_x
+	_mesh.box(Vector3(center, 0.003, end / 2), Vector3(drive, 0.014, end), Color("#bcb4ae"))
+	for i in [1, 2]:
+		var z: float = depth + (end - depth) * i / 3
+		_fine.box(Vector3(center, 0.011, z), Vector3(drive, 0.003, 0.027), Color("#958589"))
+	if narrow:
+		# The pickets turn into the side yard before the downspout channel.
+		for i in 12:
+			var z := 0.447 + i * 0.365
+			_mesh.box(Vector3(-3.407, 0.479, z), Vector3(0.066, 0.958, 0.328), GOLD.lightened(0.24))
+		for y: float in [0.225, 0.718]:
+			_mesh.box(Vector3(-3.369, y, 2.452), Vector3(0.076, 0.08, 4.341), GOLD.darkened(0.11))
+		_solid(Vector3(-3.389, 0.479, 2.452), Vector3(0.105, 0.958, 4.345))
+	else:
+		# A short gate across the side return. The alley beyond stays open.
+		for x: float in [5.154, 6.278]:
+			_box(Vector3(x, 0.766, 0.405), Vector3(0.141, 1.532, 0.148), WOOD)
+		for i in 6:
+			_mesh.box(Vector3(5.309 + i * 0.163, 0.727, 0.405), Vector3(0.152, 1.395, 0.078), Color("#bc7851"))
+		for y: float in [0.283, 1.149]:
+			_mesh.box(Vector3(5.715, y, 0.463), Vector3(0.944, 0.091, 0.066), WOOD)
+		_fine.box(Vector3(5.345, 1.149, 0.506), Vector3(0.234, 0.056, 0.032), INK)
+		_solid(Vector3(5.716, 0.727, 0.417), Vector3(0.963, 1.396, 0.104))
