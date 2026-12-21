@@ -327,6 +327,15 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `paper_rustle.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `paper_tear_1.ogg` | Keep. CC0 and CC BY 4.0 recordings of toilet paper torn off the roll. |
 | `paper_tear_2.ogg` | Keep. CC0 and CC BY 4.0 recordings of toilet paper torn off the roll. |
+| `organ_bass.wav` | Quiet pedal. Listen for the octave in the lowest notes. |
+| `organ_blower.wav` | Real wind motor. Check the loop and the balance under a single flute. |
+| `organ_bombarde.wav` | Full pedal registration. Check the low end with both manuals coupled. |
+| `organ_chorus.wav` | Loud Great registration. Check that long chords hold across the loop. |
+| `organ_diapason.wav` | Quiet Great registration. Check short and held notes. |
+| `organ_flute.wav` | Renaissance 4-foot. Check the attack against the 8-foot. |
+| `organ_plenum.wav` | Full Renaissance registration. Check releases with the shutters closed. |
+| `organ_stops.wav` | Four recorded switch actions. Check level at the bench. No separate pedal thumps or key clacks yet. |
+| `organ_wood.wav` | Renaissance 8-foot. Listen to a single note as the shutters move. |
 | `piano_a0.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
 | `piano_a1.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
 | `piano_a2.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |

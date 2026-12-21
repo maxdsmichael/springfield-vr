@@ -18,7 +18,7 @@ The first load builds the city and prepares the room materials. Start outside nu
 | 6 | Moe’s Tavern | Take a shot at the existing pool table. |
 | 7 | Power plant | Match the green columns to yellow with the three dials, press Start and take the runner to the office. |
 | 8 | Burns Manor | Walk through the gallery and lift a cup in the reception room. |
-| 0 | First Church | Read the sign to the right of the front walk. |
+| 0 | First Church | Read the sign to the right of the front walk. Press O to play the organ. |
 
 ## Change the signs
 
@@ -32,9 +32,31 @@ Pull the cover down to close it. Each sign remembers your changes for each messa
 
 ## First Church
 
-Walk under the porch and the oak doors swing open. Go down the centre aisle and grab the top of a pew armrest to sit. In VR you can also reach down to a red cushion. Move the stick or press a movement key to stand in the aisle again. The pipe organ is scenery.
+Walk under the porch and the oak doors swing open. Go down the centre aisle and grab the top of a pew armrest to sit. In VR you can also reach down to a red cushion. Move the stick or press a movement key to stand in the aisle again.
 
 Try a night visit. The sign, porch and hanging lamps go dark together when the district loses power. Press F8 again to bring them back.
+
+### Play the pipe organ
+
+Run `python tools/play_town.py --organ` to start seated. Add `--vr` to start beside the bench in PC VR.
+
+The bench is on the right of the raised platform. Grip the cushion to sit. On desktop press **0**, wait for the church to appear, then press **O**. Start with the lower keyboard. Hold a chord while you pull out **II - I** on the right. It adds the upper keyboard's stops to the same keys. Try closing the shutters while you hold that chord.
+
+| Action | VR | Desktop |
+|---|---|---|
+| Play | Press with the same pointing fingers as the piano. Slide or lift to release. | Click or drag across the keys. Drag with the right button to look around. |
+| Great, lower keyboard | 61 keys from C2 to C7 | `Z S X D C V G B H N J M ,` from C to C, including sharps |
+| Swell, upper keyboard | 61 keys from C2 to C7 | `Q 2 W 3 E R 5 T 6 Y 7 U I` from C to C. Left and right arrows shift both rows by an octave. |
+| Pedals | Nudge the left stick sideways to move the green mark, then hold forward to sound the pedal. You can also touch the pedals. | Choose with `[` and `]` and hold Space, or click individual pedals. |
+| Expression | Move the right stick up or down, or grip the striped shoe and lift or lower your hand. | Up and down arrows or click the shoe. |
+| Change stops | Pull out to add, push in to remove. A short grip toggles. | Click a knob. |
+| Leave | Right B | **O** or **Esc**. Backspace releases all notes without standing. |
+
+The four numbered buttons below the manuals recall combinations from quiet to full. Press **SET** and then a number to store the current stops for this visit. **GC** pushes all the stops in. Press **1** to get a sound again. You can also use number pad 1–4 and 0. **WIND** controls the blower. Watch the gauge as the reservoir empties. The motor and desk lights also need district power.
+
+* The left jamb carries Great and Swell stops. The right has the pedals, couplers and a tremulant for the Swell. **I - P** and **II - P** bring the respective keyboards onto the pedals. Two routes to the same pipe share one attack.
+* Connect a MIDI keyboard or pedalboard before pressing **MIDI**. Channels 1, 2 and 3 play Great, Swell and pedals. Pedal notes run from 36 to 67. Controller 11 moves the expression shoe, 120 and 123 release all notes. Program numbers 0–3 recall the combinations. Press MIDI again to disconnect.
+* The seven [recorded registrations](../godot/sounds/CREDITS.md#church-organ) cover 145 sampled notes on two instruments. Nearby notes share a recording at a different speed. Octaves, the quint and the sub bass borrow pipes. Each sample keeps its own attack, sustaining loop and key release. Key speed does not change the volume.
 
 ## Behind the counter
 
@@ -115,6 +137,7 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `interact.gd` | `--walk-plant` | Simulated grips, console, plant walk, sedan and street furniture |
 | `services.gd` | | Hookups, local outages, storm runoff and water balance |
 | `marquees.gd` | | Glass covers, sightlines, mouse and two-hand lettering, spare type, seasonal changes, church lights and pews |
+| `organ.gd` | | Two keyboards, 32 pedals, stop grips, power, combinations, MIDI and the bench |
 | `seasons.gd` | | All twelve presets, the desktop and laser menus, classic playback, sound, driving and a simulated cinema. Use a window and add `--views` with an existing private folder to save pictures. |
 | `season_landscape.gd` | | Trees, roofs, streets and ground cover |
 | `festivals.gd` | | Decorations, mounting points, lights and power |

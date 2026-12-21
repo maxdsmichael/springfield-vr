@@ -471,9 +471,7 @@ func _tube(at: Vector3,h: float,low: float,high: float,tint: Color) -> void:
 
 
 func _organ() -> void:
-	_box(4.577,.954,-13.678,2.634,1.158,1.056,DARK)
-	_box(4.577,1.421,-13.051,2.518,.179,.448,OAK)
-	_box(4.577,1.446,-12.826,2.502,.042,.03,BRASS)
+	_box(4.577,.954,-13.87,2.634,1.158,.672,DARK)
 	_box(4.577,.896,-12.429,1.566,.13,.452,OAK)
 	_box(4.577,.979,-12.429,1.519,.074,.413,RUG)
 	for s: int in [-1,1]:
@@ -481,6 +479,17 @@ func _organ() -> void:
 		_box(4.577+s*1.207,3.846,-13.797,.29,.104,.689,BRASS)
 		_box(4.577+s*.661,.627,-12.429,.127,.476,.398,DARK)
 		_box(4.577+s*1.207,2.549,-13.484,.083,1.852,.043,MAPLE)
+		# Two small towers of open flues stand in front of the display pipes.
+		_box(4.577+s*.953,1.499,-13.503,.388,.091,.25,OAK)
+		_box(4.577+s*.953,1.551,-13.503,.406,.021,.267,BRASS)
+		for j in 5:
+			var cx := 4.577+s*(.82+j*.069)
+			var top := 2.654-j*.098
+			_tube(Vector3(cx,1.555,-13.477),.155,.01,.031,Color("adc3d1"))
+			_tube(Vector3(cx,1.71,-13.477),top-1.71,.031,.031,Color("dbe1e5"))
+			_box(cx,1.74,-13.447,.04,.038,.008,INK)
+			_box(cx,1.767,-13.445,.045,.012,.009,BRASS)
+			_tube(Vector3(cx,top,-13.477),.014,.034,.034,BRASS)
 	for i in 13:
 		var x := 4.577+(i-6)*.166
 		var h := 1.226+.212*absf(i-6)
@@ -488,7 +497,3 @@ func _organ() -> void:
 		_tube(Vector3(x,1.475+h,-13.69),.054,.081,.081,BRASS)
 		_box(x,1.686,-13.611,.099,.108,.022,INK)
 		_box(x,1.772,-13.607,.122,.046,.018,BRASS)
-	for i in 24:
-		_d.box(Vector3(3.521+i*.092,1.536,-13.069),Vector3(.088,.056,.374),WHITE)
-		if i%7 not in [2,6]:
-			_d.box(Vector3(3.566+i*.092,1.583,-13.121),Vector3(.051,.064,.241),INK)

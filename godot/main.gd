@@ -9,6 +9,8 @@
 # with the right hand, pull the trigger), hold Y for one second to go back to the start.
 extends Node3D
 
+signal player_positioned   # both startup spawns are over, including the one after tracking settles
+
 const RESET_HOLD := 1.0          # seconds Y must be held, so a stray press doesn't send you back
 const HEIGHT_TRACK_SECONDS := 2.0 # seconds the open menu rides up or down with you after a height step
 # 2016 by 2112 pixels per eye on Quest 3. Limit distant work to keep nearby ink
@@ -102,6 +104,7 @@ func _ready() -> void:
 	await get_tree().create_timer(1.0).timeout
 	_spawn()
 	_start_at_tv = false   # subsequent resets still take you to the usual start
+	player_positioned.emit()
 	_dev_shot()
 	if tour:
 		add_child(load("res://tests/bench.gd").new())   # the benchmark tour: tests/bench.gd

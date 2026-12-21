@@ -187,6 +187,8 @@ func _update_area() -> void:
 			if d < best:
 				best = d
 				_area.text = "%s   %s" % [SHORTCUTS[i], NAMES[i]]
+				if KEYS[i] == "row-03" and best < 9.:
+					_area.text += "     O   Play organ"
 	if _near_door():
 		_area.text = "G   Down to shop" if at.y > 3.1 else "G   Up to roof garden"
 
@@ -206,6 +208,8 @@ func driving_changed(on: bool) -> void:
 
 
 func _pressed(button: String) -> void:
+	if _app.organ.at_bench():
+		return
 	if _blocked() or _player.grabber.held(_player.right) != null or _fade > 0:
 		return
 	if button == "by_button":
