@@ -146,6 +146,22 @@ func _opening_cues(pilot: Node) -> void:
 		and not cues._cycle.visible and not pilot._drive._driveway, "seeking back resets staged props")
 	pilot.pose(1726.)
 	_check(not cues._gag.visible and not cues._pacifier.visible, "no overlays during credits")
+	var ident: MeshInstance3D = pilot._cards._credit[0]
+	var closing: MeshInstance3D = pilot._cards._credit[1]
+	var ident_paint: ShaderMaterial = ident.material_override
+	var closing_paint: ShaderMaterial = closing.material_override
+	_check(ident.mesh == closing.mesh and ident.transform == closing.transform and
+		ident_paint.get_shader_parameter(&"artwork") != null and
+		ident_paint.get_shader_parameter(&"artwork") == closing_paint.get_shader_parameter(&"artwork"),
+		"both cues keep the same picture and code on the glass")
+	var tv_pose: Transform3D = pilot.camera.global_transform
+	for frame in [1726, 1809, 1810, 1884, 1726]:
+		pilot.pose(frame)
+		var last: bool = frame >= 1810
+		_check(pilot.camera.global_transform.is_equal_approx(tv_pose) and
+			ident.is_visible_in_tree() != last and closing.is_visible_in_tree() == last and
+			(ident_paint if not last else closing_paint).get_shader_parameter(&"closing") == last,
+			"television holds still and shows one cue at frame %d" % frame)
 
 
 func run(app: Node) -> void:

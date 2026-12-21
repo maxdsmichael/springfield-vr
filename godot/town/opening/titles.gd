@@ -81,39 +81,48 @@ func _receiver() -> void:
 	var b := Batch.new()
 	b.panel(0,0,-2.4,26,18,Color("d77996"))
 	b.box(Vector3(0,2.79,-.56),Vector3(3.21,.59,.6),Color("322659"))
+	b.panel(0,3.045,-.25,3.09,.034,Color("594181"))
 	b.panel(-.3,2.79,-.24,1.98,.23,Color("180e2e"))
+	b.panel(-.3,2.746,-.23,1.83,.035,Color("392454"))
+	_disc(b,Vector3(.88,2.79,-.23),.046,.046,Color("f46967"))
 	b.panel(1.21,2.79,-.23,.21,.1,SKY)
 	b.box(Vector3(0,-.18,-.82),Vector3(7.24,5.26,1.1),INK)
 	b.box(Vector3(0,-.16,-.26),Vector3(7.08,5.09,.27),RUBY)
+	b.panel(0,2.332,-.12,7.02,.064,Color("d687a3"))
+	b.panel(0,-2.62,-.12,7.02,.105,Color("713869"))
+	b.panel(-.49,-.20,-.11,5.63,4.54,Color("723966"))
 	b.box(Vector3(-.49,-.18,-.16),Vector3(5.52,4.41,.29),INK)
-	# Rounded tube corners by rounding the square's two axes independently.
-	for k in 96:
-		var p := Vector3(-.49,-.18,0)
-		var a := Vector2.from_angle(k*TAU/96.)
-		var c := Vector2.from_angle((k+1)*TAU/96.)
-		b.face(p,p+_edge(a),p+_edge(c),Color("496de3"))
 	for j in 2:
 		var p := Vector3(2.87,1.39-j*.86,.04)
+		_disc(b,p+Vector3(0,-.027,-.02),.409,.409,Color("773b68"))
 		_disc(b,p,.385,.385,INK)
-		_disc(b,p+Vector3.BACK*.008,.337,.337,Color("7094af"))
+		_disc(b,p+Vector3.BACK*.008,.333,.333,Color("58779b"))
+		_disc(b,p+Vector3(.0,.03,.016),.309,.301,Color("88a9c0"))
 		b.frame = Transform3D(Basis(Vector3.BACK,.66 if j==0 else -1.07),p)
 		b.box(Vector3(0,0,.073),Vector3(.64,.095,.096),INK)
+		b.panel(.196,0,.124,.154,.031,Color("ffe488"))
 		b.frame = Transform3D.IDENTITY
 	for i in 7:
+		b.panel(2.48+i*.13,-1.28,-.092,.089,1.77,Color("cb7698"))
 		b.box(Vector3(2.48+i*.13,-1.26,-.08),Vector3(.068,1.73,.14),Color("332047"))
 	b.bake(_set,"Tube",_paint,0)
+	# The director switches between two cues. Both use the same tube,
+	# camera and raster so nothing moves underneath a scanning phone.
+	var tube := QuadMesh.new()
+	tube.size = Vector2(5.24,4.22)
 	for j in 2:
-		var item := Node3D.new()
+		var signal_material := ShaderMaterial.new()
+		signal_material.shader = preload("res://town/opening/tube.gdshader")
+		signal_material.set_shader_parameter(&"artwork",preload("res://town/opening/broadcast.svg"))
+		signal_material.set_shader_parameter(&"closing",j == 1)
+		var item := MeshInstance3D.new()
+		item.mesh = tube
+		item.material_override = signal_material
+		item.position = Vector3(-.49,-.18,.01)
+		item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		item.set_meta(&"no_ink",true)
 		_set.add_child(item)
 		_credit.append(item)
-		var ink := Batch.new()
-		ink.lettering("SPRINGFIELD" if j==0 else "BACK HOME",Vector3(-.49,.28,.036),4.15,.6,GOLD)
-		ink.lettering("VR" if j==0 else "742 EVERGREEN TERRACE",Vector3(-.49,-.6,.036),4.2,.43,GOLD)
-		ink.bake(item,"End card",_paint,0)
-
-
-func _edge(a: Vector2) -> Vector3:
-	return Vector3(2.53*signf(a.x)*pow(absf(a.x),.34),2.04*signf(a.y)*pow(absf(a.y),.34),.01)
 
 
 func _hide_matte() -> void:
