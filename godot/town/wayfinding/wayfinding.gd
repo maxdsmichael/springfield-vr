@@ -1,0 +1,203 @@
+# Interior enamel signs and chalk. Distances follow the room specs, measured
+# east, north and up from each lot's inside southwest floor corner.
+extends Node3D
+
+const Batch := preload("res://town/exteriors/batch.gd")
+const INK := Color("282337")
+const IVORY := Color("fff0c6")
+const GOLD := Color("f5bc47")
+const BLUE := Color("275676")
+const GREEN := Color("19534e")
+const RED := Color("88354a")
+const MINT := Color("9de5cf")
+const SOUTH := Vector3.BACK
+
+var _paint := StandardMaterial3D.new()
+var _b: Batch
+var _origin: Vector3
+var _district := ""
+var _live: MeshInstance3D
+var _dark: MeshInstance3D
+
+
+func setup(app: Node, lots: Array) -> void:
+	_paint.vertex_color_use_as_albedo = true
+	_paint.vertex_color_is_srgb = true
+	_paint.roughness = 0.86
+	for site: Dictionary in lots:
+		if site.id not in ["school", "plant", "plant-office"]:
+			continue
+		var rect: Rect2 = site.rect
+		_origin = Vector3(rect.position.x, site.floor, rect.end.y)
+		_b = Batch.new()
+		match site.id:
+			"school":
+				_school()
+			"plant":
+				_district = site.block
+				_plant()
+				var grid = app.get("grid")
+				if grid:
+					grid.power_changed.connect(_power)
+					_power(_district, grid.has_power(grid.index_of("plant")))
+				else:
+					_power(_district, false)
+			"plant-office":
+				_mount(6, 0, 2.55, Vector3.FORWARD)
+				_plate(1.82, 0.29, RED, GOLD)
+				_text("SECTOR 7G", 0, 0, 1.3, 0.155, IVORY)
+		_b.bake(self, site.id + " signs", _paint, 56)
+	_b = null
+
+
+# Batch draws its front faces toward local +Z. Up cross normal is the
+# reader's right, even for a plaque on either side of the hallway.
+func _mount(east: float, north: float, height: float, normal := SOUTH) -> void:
+	var at := _origin + Vector3(east, height, -north)
+	_b.frame = Transform3D(Basis(Vector3.UP.cross(normal), Vector3.UP, normal), at)
+
+
+func _text(words: String, x: float, y: float, width: float, h: float, color: Color, z := 0.032) -> void:
+	_b.lettering(words, Vector3(x, y, z), width, h, color)
+
+
+func _plate(w: float, h: float, face: Color, rim := INK) -> void:
+	_b.box(Vector3(0, 0, 0.012), Vector3(w, h, 0.024), rim)
+	_b.panel(0, 0, 0.027, w - 0.032, h - 0.032, face)
+	for side: float in [-1.0, 1.0]:
+		_b.panel(side * (w * 0.5 - 0.036), 0, 0.03, 0.014, 0.014, rim)
+
+
+func _arrow(x: float, y: float, angle: float, size: float, color: Color) -> void:
+	var saved := _b.frame
+	_b.frame = saved * Transform3D(Basis(Vector3.BACK, angle), Vector3(x, y, 0.033))
+	_b.panel(-0.17 * size, 0, 0, size * 0.66, size * 0.27, color)
+	_b.face(Vector3(0.16, -0.48, 0) * size, Vector3(0.61, 0, 0) * size,
+			Vector3(0.16, 0.48, 0) * size, color)
+	_b.frame = saved
+
+
+func _hang(w: float, h: float, rise: float, face: Color) -> void:
+	for side: float in [-1.0, 1.0]:
+		_b.box(Vector3(side * w * 0.36, (rise + h * 0.5) / 2, 0.012),
+				Vector3(0.035, rise - h * 0.5, 0.024), INK)
+	_plate(w, h, face)
+
+
+func _school() -> void:
+	_mount(8.846, 2.72, 1.55, Vector3.RIGHT)
+	_text("PRINCIPAL'S", 0, 0.057, 0.55, 0.088, INK, 0.004)
+	_text("OFFICE", 0, -0.066, 0.4, 0.075, RED, 0.004)
+	# Both entrances lead to the same class. Fix the signs above the
+	# transoms, clear of the hinged door and its small host at 3.08 m.
+	for north: float in [2.35, 9.71]:
+		_mount(13.2, north, 3.37, Vector3.LEFT)
+		_plate(1.18, 0.29, BLUE)
+		_text("GRADE 4", 0, 0, 0.9, 0.16, IVORY)
+	_mount(11, 0.88, 2.89)
+	_hang(3.45, 0.47, 1.11, GREEN)
+	_arrow(-1.47, 0, PI, 0.25, GOLD)
+	_text("OFFICE", -0.72, 0, 1.04, 0.19, IVORY)
+	_b.panel(0, 0, 0.03, 0.014, 0.3, IVORY)
+	_text("GRADE 4", 0.72, 0, 1.06, 0.19, IVORY)
+	_arrow(1.47, 0, 0, 0.25, GOLD)
+	_mount(11, 15, 2.62)
+	_plate(2.34, 0.42, BLUE)
+	_text("PLAYGROUND", -0.14, 0, 1.73, 0.2, IVORY)
+	_arrow(0.95, 0, PI / 2, 0.22, GOLD)
+	_lesson()
+
+
+func _lesson() -> void:
+	_mount(17.6, 11.455, 1.56)
+	_text("FRACTIONS", -1.39, 0.38, 1.95, 0.18, GOLD, 0.004)
+	_b.panel(-1.39, 0.219, 0.004, 2.1, 0.012, IVORY)
+	_text("1/2  +  1/4  =  3/4", -1.39, -0.075, 2.35, 0.2, IVORY, 0.004)
+	_text("How much is left?", -1.39, -0.405, 1.97, 0.14, MINT, 0.004)
+	# Three of four equal slices, drawn directly on the slate.
+	var center := Vector3(1.26, 0, 0.004)
+	for i in 48:
+		var a := Vector2.from_angle(i * TAU / 48)
+		var b := Vector2.from_angle((i + 1) * TAU / 48)
+		var u := Vector3(a.x, a.y, 0)
+		var v := Vector3(b.x, b.y, 0)
+		if i < 36:
+			_b.face(center, center + u * 0.455, center + v * 0.455, MINT if i < 24 else GOLD)
+		_b.face(center + u * 0.475, center + u * 0.49, center + v * 0.49, IVORY, center + v * 0.475)
+	_b.panel(1.26, 0, 0.007, 0.018, 0.96, IVORY)
+	_b.panel(1.26, 0, 0.008, 0.96, 0.018, IVORY)
+	_text("?", 1.45, -0.19, 0.17, 0.18, IVORY, 0.004)
+	for i in 6:
+		_mount(15.2 + 0.94 * i + (0.05 if i == 5 else 0.0), 11.45, 2.46)
+		_text(["A B C D", "E F G H", "I J K L", "M N O P", "Q R S T U", "V W X Y Z"][i],
+				0, 0, 0.74, 0.117, BLUE if i % 2 == 0 else RED, 0.004)
+
+
+func _plant() -> void:
+	_mount(16, 4.6, 3.02)
+	_hang(4.05, 0.62, 2.78, BLUE)
+	_text("SECTOR 7G", -0.33, 0, 2.95, 0.35, IVORY)
+	_arrow(1.59, 0, PI / 2, 0.35, GOLD)
+	# Suspended below the cross tray, over the split between the two bays.
+	_mount(16, 21.8, 3.02)
+	_hang(5.4, 0.64, 2.03, GREEN)
+	_arrow(-2.32, 0, PI, 0.37, GOLD)
+	_text("7G", -1.27, 0, 1.2, 0.42, IVORY)
+	_b.panel(-0.46, 0, 0.032, 0.02, 0.44, GOLD)
+	_text("MR. BURNS", 0.86, 0, 2.23, 0.27, IVORY)
+	_arrow(2.33, 0, PI * 0.25, 0.36, GOLD)
+	_mount(23.1, 7.3, 2.42, Vector3.RIGHT)
+	_plate(1.92, 0.44, RED)
+	_text("CAFETERIA CLOSED", 0, 0, 1.69, 0.18, IVORY)
+	_mount(24, 29.77, 2.55)
+	_plate(2.31, 0.28, RED, GOLD)
+	_text("22-F     MR. BURNS' OFFICE", 0, 0, 2.0, 0.167, IVORY)
+	# The backing reaches the existing sign panel. The raised face clears
+	# its three decorative blocks by 6 mm inside the original frame.
+	_mount(8.5, 29.95, 3.2)
+	_b.box(Vector3(0, 0, 0.029), Vector3(3.44, 0.64, 0.006), BLUE)
+	_b.box(Vector3(1.33, 0, 0.013), Vector3(0.55, 0.55, 0.026), INK)
+	_b.box(Vector3(-1.49, 0, 0.013), Vector3(0.15, 0.55, 0.026), INK)
+	_text("SECTOR", -0.57, 0, 1.96, 0.36, IVORY, 0.036)
+	_text("7G", 1.03, 0, 1.03, 0.53, GOLD, 0.036)
+	_controls()
+
+
+func _controls() -> void:
+	_mount(8, 27.1, 1.9)
+	_plate(2.4, 0.17, INK, GOLD)
+	_text("SECTOR 7G", -0.57, 0, 1.02, 0.1, GOLD)
+	_text("DISTRICT", 0.31, 0, 0.5, 0.073, IVORY)
+	_live = _indicator("ONLINE", MINT)
+	_dark = _indicator("OFFLINE", Color("ff9078"))
+	# Fix the labels to the 26.98 m face, outside the swept knob and
+	# button outlines. The real controls still own touch and movement.
+	_mount(8, 26.98, 0)
+	_tag("CORE", 7.17, 1.724, 0.28)
+	_tag("COOLANT", 7.62, 1.724, 0.36)
+	_tag("FLOW", 7.24, 1.349, 0.27)
+	_tag("BOILER", 8.2, 1.18, 0.36)
+	_tag("START", 8.66, 1.367, 0.20)
+	_tag("VENT", 8.90, 1.367, 0.19)
+	_tag("SCRAM", 8.77, 1.7, 0.32)
+	_tag("KLAXON", 8.77, 1.024, 0.36)
+
+
+func _tag(words: String, east: float, height: float, width: float) -> void:
+	_b.box(Vector3(east - 8, height, 0.005), Vector3(width, 0.076, 0.01), INK)
+	_text(words, east - 8, height, width - 0.023, 0.045, IVORY, 0.013)
+
+
+func _indicator(words: String, tint: Color) -> MeshInstance3D:
+	var indicator := Batch.new()
+	indicator.frame = _b.frame
+	indicator.box(Vector3(0.68, 0, 0.036), Vector3(0.068, 0.068, 0.018), tint)
+	indicator.lettering(words, Vector3(0.936, 0, 0.032), 0.345, 0.068, tint)
+	indicator.bake(self, "District " + words, _paint, 35)
+	return get_child(get_child_count() - 1) as MeshInstance3D
+
+
+func _power(block: String, powered: bool) -> void:
+	if block == _district:
+		_live.visible = powered
+		_dark.visible = not powered
