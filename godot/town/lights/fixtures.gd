@@ -69,6 +69,8 @@ func setup(app: Node, lots: Array) -> void:
 	_light(Vector3(100,2.11,-3.87), COOL,4.15,1.33)
 	_light(Vector3(105.45,1.3,-2.26), Color("ffda94"),2.0,1.08)
 	_light(Vector3(100,2.69,5.44), WARM,6,2.28,true)
+	_site = app.index["E3-s2"]
+	_grocery(lots[_site], lit)
 	_site = app.index.moes
 	for x in [3.17,8.78]:
 		_light(Vector3(x,1.52,86.10),Color("ff9953"),3.53,1.56,true)
@@ -81,6 +83,35 @@ func setup(app: Node, lots: Array) -> void:
 	_grid.power_changed.connect(_change)
 	_trim = null
 	_tubes = null
+
+
+func _grocery(lot: Dictionary, lit: Material) -> void:
+	# The luminous diffusers and their pools of light share a circuit.
+	# Keep the unlit housings and louvres in the building during outages.
+	var circuit := Node3D.new()
+	circuit.name = "Grocery fluorescents"
+	var rect: Rect2 = lot.rect
+	circuit.position = Vector3(rect.get_center().x, lot.floor, rect.end.y)
+	add_child(circuit)
+	_register(circuit, false)
+	var faces := Batch.new()
+	for at in preload("res://town/opening/grocery.gd").fixtures():
+		faces.frame = Transform3D(Basis(Vector3.RIGHT, PI/2), at-Vector3.UP*.046)
+		faces.panel(0,0,0,2.27,.543,Color("fff1c3"))
+		var light := SpotLight3D.new()
+		light.position = at-Vector3.UP*.08
+		light.rotation.x = -PI/2
+		light.light_color = Color("fff1d8")
+		light.light_energy = 2.2
+		light.light_specular = .035
+		light.spot_range = 4.65
+		light.spot_angle = 65
+		light.spot_attenuation = 1.1
+		light.distance_fade_enabled = true
+		light.distance_fade_begin = 24
+		light.distance_fade_length = 12
+		circuit.add_child(light)
+	faces.bake(circuit, "Diffusers", lit, 56)
 
 
 func _register(item: Node3D, night_only: bool) -> void:

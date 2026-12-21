@@ -7,6 +7,7 @@ const BLACK := Color("101423")
 const STEEL := Color("768aab")
 const RIM := Color("b6dedd")
 const WALNUT := Color("73403d")
+const LOUVRE := Color("ddc6a4")
 const BRICK := Color("b62e38")
 const RED := Color("e44335")
 const PEACH := Color("ed8551")
@@ -101,10 +102,10 @@ func _store(edge: float, height: float) -> void:
 			_lights.clear(_b.frame,x,1.517,step,1.846,-.076)
 			if j>0:
 				_box(side*(1.128+j*step),1.517,-.07,.061,1.846,.137,INK)
-		_box(middle,2.075,-.039,end-1,.048,.063,STEEL)
-		_box(middle,2.516,-.068,end-1,.106,.14,GOLD)
+		_box(side*(1.128+2*step),2.075,-.039,4*step,.048,.063,STEEL)
+		_box(middle,2.516,-.068,end-1.012,.106,.14,GOLD)
 		# The two fixed sidelights bracket the two-metre entrance.
-		_box(side*1.065,1.22,-.15,.13,2.44,.026,STEEL)
+		_box(side*1.066,1.22,-.152,.12,2.44,.024,STEEL)
 		_box(side*1.065,1.22,.002,.118,2.44,.018,RIM)
 	_box(0,2.675,-.07,2,.47,.14,TEAL)
 	_d.lettering("OPEN",Vector3(0,2.66,.003),1.02,.235,CREAM)
@@ -125,23 +126,29 @@ func _store(edge: float, height: float) -> void:
 		_d.box(Vector3(0,.019,-.215-i*.093),Vector3(1.86,.002,.02),INK)
 
 
+static func fixtures() -> PackedVector3Array:
+	var centers := PackedVector3Array()
+	for row in 3:
+		for column in 6:
+			centers.append(Vector3((column-2.5)*2.445, 3.421, -1.59-row*2.91))
+	return centers
+
+
 func _overhead() -> void:
-	# Acoustic panels and three long rows of louvred fluorescent fixtures.
-	_box(0,3.515,-4.5,15.59,.09,8.71,Color("eda455"))
+	# Seat the suspended ceiling inside all four walls. End the T-bars
+	# against the plaster so no daylight can flicker along the perimeter.
+	_box(0,3.515,-4.5,15.64,.09,8.76,Color("eda455"))
 	for i in 19:
-		_box((i-9)*.815,3.461,-4.5,.018,.018,8.71,WALNUT)
+		_box((i-9)*.815,3.461,-4.5,.018,.018,8.72,WALNUT)
 	for i in 9:
-		_box(0,3.46,-4.5+(i-4)*.97,15.59,.018,.019,WALNUT)
-	for i in 3:
-		for j in 6:
-			var x := (j-2.5)*2.445
-			var z := -1.59-i*2.91
-			_box(x,3.421,z,2.32,.066,.59,INK)
-			_box(x,3.383,z,2.272,.012,.545,Color("ffe485"))
-			for k in 14:
-				_d.box(Vector3(x+(k-6.5)*.156,3.372,z),Vector3(.011,.014,.55),WALNUT)
-			for k in 3:
-				_d.box(Vector3(x,3.367,z+(k-1)*.135),Vector3(2.27,.018,.009),WALNUT)
+		_box(0,3.459,-4.5+(i-4)*.97,15.6,.022,.019,WALNUT)
+	for at in fixtures():
+		_b.box(at,Vector3(2.32,.066,.59),INK)
+		_b.box(at-Vector3.UP*.038,Vector3(2.272,.012,.545),Color("cec3ae"))
+		for k in 14:
+			_d.box(at+Vector3((k-6.5)*.156,-.049,0),Vector3(.011,.014,.55),LOUVRE)
+		for k in 3:
+			_d.box(at+Vector3(0,-.054,(k-1)*.135),Vector3(2.27,.018,.009),LOUVRE)
 
 
 func _checkout(lane: int) -> void:

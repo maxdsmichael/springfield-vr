@@ -215,9 +215,38 @@ func _music_prints(shells: Node3D) -> void:
 			"one flat print per sheet on the wall at " + str(wall))
 
 
+func _grocery_lights(app: Node) -> void:
+	var circuit: Node3D = app.accents.get_node_or_null("Grocery fluorescents")
+	_check(circuit != null, "grocery light circuit")
+	if not circuit:
+		return
+	var panels := circuit.get_node_or_null("Diffusers") as MeshInstance3D
+	_check(panels != null and panels.mesh.get_faces().size() == 18*6, "three rows of six diffusers")
+	var centers := preload("res://town/opening/grocery.gd").fixtures()
+	var count := 0
+	for source in circuit.get_children():
+		if source is SpotLight3D:
+			var at: Vector3 = source.position + Vector3.UP*.08
+			if (centers.has(at) and source.light_energy > 0 and source.spot_range > at.y
+					and -source.basis.z.dot(Vector3.DOWN) > .999):
+				centers.remove_at(centers.find(at))
+				count += 1
+	_check(count == 18 and centers.is_empty(), "each housing lights the floor from below its louvres")
+	var lot: Dictionary = app.lots[app.index["E3-s2"]]
+	_check(circuit.global_position.is_equal_approx(Vector3(lot.rect.get_center().x,lot.floor,lot.rect.end.y)),
+		"light bank aligned with the south-facing shop")
+	for powered: bool in [false, true]:
+		app.grid.set_power(lot.block, powered)
+		var matched := true
+		for child in circuit.get_children():
+			matched = matched and child.is_visible_in_tree() == powered
+		_check(matched, "grocery lights and diffusers follow district power " + str(powered))
+
+
 func run(app: Node) -> void:
 	await _frames(12)
 	_music_prints(app.shells)
+	_grocery_lights(app)
 	var places: Dictionary = app.destinations
 	var eye: Camera3D = app.player.head
 	_detail(app.house)
