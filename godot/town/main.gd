@@ -14,6 +14,7 @@ var _cells := {}
 var travel := preload("res://town/travel/travel.gd").new()
 var car := preload("res://town/vehicle/car.gd").new()
 var console := preload("res://town/console/console.gd").new()
+var opening := preload("res://town/opening/director.gd").new()
 var _weather_step := Timer.new()
 var _night := false
 
@@ -171,19 +172,26 @@ func _build_city() -> void:
 	travel.setup(self, destinations)
 	_attach(car, "Family sedan")
 	car.setup(self, Vector3(7,-.34,15))
-	if not get_viewport().use_xr:
-		var opening := preload("res://town/opening/director.gd").new()
-		_attach(opening, "Opening")
-		opening.setup(self)
+	_attach(opening, "Opening")
+	opening.setup(self)
 	house.daylight_changed.connect(_daylight)
 	weather.climate_changed.connect(_climate)
 	_climate()
 	print("TOWN READY | ",lots.size()," buildings | ", destinations.size()," arrivals | ",Time.get_ticks_msec()-now," ms")
 
 
+# Recentring the headset during the film moves the screen. You are put back where you stood afterwards.
+func _spawn() -> void:
+	if opening.playback.running():
+		opening.playback.recenter(true)
+	else:
+		super._spawn()
+
+
 func _horizon() -> void:
 	var sky := ShaderMaterial.new()
 	sky.shader = preload("res://town/sky/suburbs.gdshader")
+	sky.set_shader_parameter("cloud_atlas", preload("res://textures/clouds.png"))
 	sky.set_shader_parameter("hour", house.solar_hour)
 	sky.set_shader_parameter("overcast",house.overcast)
 	house.sky_materials.append(sky)

@@ -158,6 +158,7 @@ var _seen := {}             # this frame's look: room -> true
 var _seen_portal := {}      # rooms reached directly or through open portals (not merely glimpsed through a closed exterior window)
 var _doorways := {}         # this frame's look: "door <i> <room>" -> true
 var _explored := {}         # room (or "window <i>") -> the views already looked through into it (or out of it) this frame
+var film: Camera3D          # a film shown on a screen in the world: the rooms follow its camera, not the player's
 var _eye := Vector3.ZERO    # this frame's eye
 var _looked_from := Transform3D()      # where the eye was at the last look
 var _looked_with := Vector2.ZERO       # and how wide the view was
@@ -738,10 +739,14 @@ func neighbours(room: String) -> Array:
 	return found
 
 
+func _camera() -> Camera3D:
+	return film if film else get_viewport().get_camera_3d()
+
+
 func _process(_dt: float) -> void:
 	if not on:
 		return
-	var camera := get_viewport().get_camera_3d()
+	var camera := _camera()
 	if camera == null:
 		return
 	if _moved(camera):   # a head held still sees what it saw: no need to look again
@@ -777,8 +782,8 @@ static func _shut(p: Dictionary) -> bool:
 func _view_size(camera: Camera3D) -> Vector2:
 	if camera is XRCamera3D and get_viewport().use_xr:
 		return XR_TAN
-	# A flat camera: the dev shot, the desktop window.
-	var size := get_viewport().get_visible_rect().size
+	# A flat camera: the dev shot, the desktop window, a film in a picture of its own.
+	var size := camera.get_viewport().get_visible_rect().size
 	var up := tan(deg_to_rad(camera.fov) * 0.5) * 1.1
 	return Vector2(up * size.x / maxf(size.y, 1.0), up) if camera.keep_aspect == Camera3D.KEEP_HEIGHT else Vector2(up, up * size.y / maxf(size.x, 1.0))
 
@@ -1253,7 +1258,7 @@ func _put_away(most: int) -> void:
 # Put away everything that nothing wants now, and rest every room that should, at once. The tests
 # use it, to count what is drawn and what rests.
 func settle() -> void:
-	var camera := get_viewport().get_camera_3d()
+	var camera := _camera()
 	if on and camera:
 		look(camera)
 		_draw()

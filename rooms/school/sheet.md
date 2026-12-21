@@ -17,14 +17,14 @@ The room measures 22 m east to west and 15 m south to north. Its ceiling is 4 m 
 
 ## Layout
 
-Follow the lockers to the rear playground. The principal’s door is on the west side of the hall. The classroom to the east has a teaching wall, desks and a reading corner. The double blue doors past the west lockers lead to the music room. The principal’s office occupies the front of that wing.
+Follow the lockers to the rear playground. The principal’s office is at the front of the west wing. The double blue doors past the west lockers lead to the music room. In the east classroom, the long chalkboard faces the desks from the north wall. The solid green corner beside it holds the clock and a closed side door. The windows start just south of the corner.
 
 ## Props
 
 | Object | Size check in metres | Tag | Source |
 |---|---|---|---|
 | chalk eraser | x 0.15–0.17, y 0.05–0.065 | grabbable | wall_box |
-| chalkboard slate | x 5.7–5.9, z 1.25–1.4 | fixed | room geometry |
+| chalkboard slate | x 6.5–6.7, z 1.5–1.6 | fixed | room geometry |
 | principal door | y 0.88–0.92, z 2.1–2.18 | fixed | room geometry |
 | principal door sign panel | y 0.6–0.68, z 0.34–0.42 | fixed | room geometry |
 | hall locker pair | y 1.15–1.25, z 1.78–1.86 | fixed | room geometry |

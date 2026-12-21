@@ -172,7 +172,7 @@ func _classroom_details() -> void:
 	# Inlaid linoleum changes the finish, keeping the same collision floor for the stools.
 	_mount(17.66, 5.74, 0.002)
 	_b.frame.basis = Basis(Vector3.RIGHT, -PI * 0.5)
-	_b.panel(0, 0, 0, 8.68, 11.48, Color("9e5560"))
+	_b.panel(0, 0, 0, 8.68, 11.48, Color("4a2f26"))
 	_mount(13.79, 11.42, 2.83)
 	_b.box(Vector3(-0.27, -0.38, 0.035), Vector3(0.035, 1.58, 0.035), GOLD)
 	for i in 13:
@@ -185,9 +185,9 @@ func _classroom_details() -> void:
 					0.053, 0.015, 0.015, IVORY)
 	# Match the original red sashes around the new through-openings.
 	var sash := Color("9a4845")
-	for i in 4:
-		var north: float = [1.525, 3.455, 5.385, 10.09][i]
-		var clear_w := 1.9 if i == 3 else 1.73
+	for i in 3:
+		var north: float = [1.525, 3.455, 5.385][i]
+		var clear_w := 1.73
 		_mount(21.955, north, 2.375, Vector3.LEFT)
 		for side: int in [-1,1]:
 			_b.box(Vector3(side*(clear_w+.06)*.5,0,0),Vector3(.06,2.07,.09),sash)
@@ -196,14 +196,31 @@ func _classroom_details() -> void:
 		for side: int in [-1,1]:
 			_b.box(Vector3(side*(clear_w+.044)*.25,.07,0),Vector3((clear_w-.044)*.5,.05,.088),sash)
 		# Stagger the shade pulls along the window wall.
-		var width := 1.97 if i == 3 else 1.81
-		var drop: float = [0.35, 0.53, 0.32, 0.72][i]
+		var width := 1.81
+		var drop: float = [0.35, 0.53, 0.32][i]
 		_mount(21.893, north, 3.43, Vector3.LEFT)
 		_b.box(Vector3(0, 0, 0.018), Vector3(width, 0.076, 0.085), Color("563a41"))
 		_b.box(Vector3(0, -0.5 * drop, 0.037), Vector3(width - 0.04, drop, .008), Color("e1be89"))
 		_b.box(Vector3(0, -drop, 0.04), Vector3(width - 0.03, 0.033, 0.021), Color("9d6848"))
 		_b.box(Vector3(0, -drop - 0.072, 0.041), Vector3(0.009, 0.112, 0.009), IVORY)
 		_b.box(Vector3(0, -drop - 0.154, 0.042), Vector3(0.029, 0.052, 0.028), IVORY)
+	# A tall print hangs in the corner between the board and the side wall:
+	# a plain bust on a gold ground.
+	_mount(21.68, 11.453, 1.62)
+	_b.panel(0, .02, .003, .19, .46, GOLD)
+	_b.panel(0, -.13, .005, .15, .16, IVORY)
+	_b.panel(0, -.02, .005, .05, .1, IVORY)
+	for i in 14:
+		var a := Vector2.from_angle(TAU * i / 14.) * Vector2(.05, .068)
+		var c := Vector2.from_angle(TAU * (i + 1) / 14.) * Vector2(.05, .068)
+		_b.face(Vector3(0, .09, .006), Vector3(a.x, .09 + a.y, .006), Vector3(c.x, .09 + c.y, .006), IVORY)
+	for side: int in [-1, 1]:
+		_b.box(Vector3(side * .045, .335, 0), Vector3(.1, .006, .006), INK)
+	# Numerals for the red clock on the side wall.
+	_mount(21.951, 10.72, 2.25, Vector3.LEFT)
+	for i in 12:
+		var at := Vector3.UP.rotated(Vector3.FORWARD, TAU * i / 12.)
+		_text(str(12 if i == 0 else i), at.x * .16, at.y * .16, .06, .045, INK, 0.)
 	# Exercise books left in the rear row. Keep the front desks clear for the loose props.
 	for i in [0, 2, 4, 5]:
 		var col := int(i) % 3
@@ -217,8 +234,8 @@ func _classroom_details() -> void:
 
 
 func _lesson() -> void:
-	_mount(17.6, 11.45, 1.56)
-	var smudge: Color = Color("284a3e")
+	_mount(18.0, 11.45, 1.5)
+	var smudge: Color = Color("24292b")
 	_b.panel(-2.02, 0.04, 0.006, 1.34, 0.94, smudge)
 	_b.panel(-0.18, 0.02, 0.006, 1.92, 0.98, smudge)
 	_b.panel(1.78, -0.04, 0.006, 1.72, 0.92, smudge)
@@ -260,7 +277,7 @@ func _lesson() -> void:
 
 
 func _alphabet_strip() -> void:
-	var centers: Array[float] = [15.2, 16.14, 17.08, 18.02, 18.96, 19.95]
+	var centers: Array[float] = [15.6, 16.54, 17.48, 18.42, 19.36, 20.35]
 	var groups: Array[String] = [
 		"Aa Bb Cc Dd", "Ee Ff Gg Hh", "Ii Jj Kk Ll",
 		"Mm Nn Oo Pp", "Qq Rr Ss Tt Uu", "Vv Ww Xx Yy Zz"

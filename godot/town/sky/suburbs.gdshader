@@ -3,6 +3,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
 
+#include "res://shaders/clouds.gdshaderinc"
+
 uniform float hour = 13.2;
 uniform float overcast = 0.0;
 uniform vec3 cyclone = vec3(0.0);
@@ -35,16 +37,13 @@ void vertex() {
 	float me = sin(m * PI) * 0.80 + 0.04;
 	moon_axis = normalize(vec3(cos(ma) * cos(me), me, sin(ma) * cos(me) * 0.82 + 0.36));
 	float rain = smoothstep(0.35, 1.0, overcast);
-	float dusk = twilight;
-	float night = weights.z;
-	cloud_top = mix(vec3(1.13, 1.16, 1.17), vec3(1.17, 0.57, 0.28), dusk);
-	cloud_top = mix(cloud_top, vec3(0.106, 0.137, 0.258), night);
-	cloud_bottom = mix(vec3(0.55, 0.74, 0.89), vec3(0.56, 0.114, 0.21), dusk);
-	cloud_bottom = mix(cloud_bottom, vec3(0.052, 0.065, 0.143), night);
-	cloud_top = mix(cloud_top, vec3(0.118, 0.164, 0.233) * (1.0 - 0.79 * night), rain);
-	cloud_bottom = mix(cloud_bottom, vec3(0.041, 0.054, 0.11) * (1.0 - 0.79 * night), rain);
-	cloud_ink = mix(vec3(0.073, 0.144, 0.245), vec3(0.081, 0.024, 0.098), dusk);
-	cloud_ink *= 1.0 - 0.8 * max(rain, night);
+	vec3 top;
+	vec3 low;
+	vec3 ink;
+	cloud_palette(weights, rain, top, low, ink);   // a varying cannot be an out parameter
+	cloud_top = top;
+	cloud_bottom = low;
+	cloud_ink = ink;
 }
 
 float seed(vec3 index) {
@@ -53,30 +52,30 @@ float seed(vec3 index) {
 	return fract((p.x + p.y) * p.z);
 }
 
-// Each bank has a broad shelf, a domed crown and three smaller shoulders.
-// The silhouettes have room on both ends of their cell. Wrapping the
-// integer cell number keeps the painted shapes continuous across north.
-vec2 bank(float turn, float height, float cells, float base, float size, float rain) {
+// One belt of clouds round the sky, one cloud to a cell. Each is laid flat on its own patch of sky,
+// facing the eye, so it keeps its drawn shape at any height. tilt is the cosine and sine of how
+// high the belt is. A cloud always fits in its cell: size, sway and the number of cells go together.
+// Neighbours are different drawings. Both eyes see a cloud in the same direction, infinitely far off.
+vec4 belt(vec3 d, float turn, float cells, vec2 tilt, float size, vec2 sway, float first, float px, out float unit) {
 	float column = turn * cells;
-	float n = seed(vec3(mod(floor(column), cells), cells, 0.37));
+	float id = mod(floor(column), cells);
+	float n = seed(vec3(id, cells, 0.37 + first));
 	float j = fract(31.7 * n);
-	float scale = size * (0.73 + 0.27 * j);
-	vec2 p = vec2((fract(column) - 0.5) * TAU / cells,
-			height - base - (n - 0.5) * 0.135);
-	p.x *= n < 0.5 ? -1.0 : 1.0;
-	p.x += (j - 0.5) * 0.034;
-	p /= scale;
-	p.y *= 1.0 - 0.18 * rain;
-	float crown = length(p - vec2(-0.035, 0.043)) - (0.102 + 0.040 * n);
-	float left = length(p - vec2(-0.150, 0.012)) - 0.076;
-	float right = length(p - vec2(0.099, 0.023)) - (0.077 + 0.020 * j);
-	float ear = length(p - vec2(0.192, -0.004)) - 0.054;
-	float shelf = length(vec2(max(abs(p.x - 0.006) - 0.214, 0.0), (p.y + 0.023) * 1.19)) - 0.047;
-	float edge = min(min(crown, shelf), min(left, min(right, ear)));
-	float shade = p.y + 0.017 + 0.013 * (p.x > 0.056 ? -1.0 : 1.0);
-	// Scalloped underpainting, with a narrow reflected lower edge.
-	shade = min(shade + 0.015, max(p.y + 0.011, -min(crown, right) - 0.023));
-	return vec2(edge * scale, shade * scale);
+	float a = (fract(column) - 0.5) * TAU / cells;
+	float reach = length(d.xz);
+	float ahead = reach * cos(a);
+	float scale = size * (0.68 + 0.32 * fract(57.3 * n));
+	unit = px / scale;
+	float depth = ahead * tilt.x + d.y * tilt.y;
+	vec2 p = vec2(reach * sin(a), d.y * tilt.x - ahead * tilt.y) / max(depth, 0.05);
+	p = (p - (vec2(j, n) - 0.5) * sway) / scale;
+	p.x *= j < 0.5 ? -1.0 : 1.0;
+	// The outline breathes. TIME starts again each hour, after whole numbers of waves.
+	p += 0.0055 * sin(p.yx * vec2(7.0, 5.0) + TIME * TAU * vec2(150.0, 110.0) / 3600.0 + n * TAU);
+	if (depth < 0.05 || abs(p.x) > 1.0 || abs(p.y) > 0.5) {
+		return vec4(-CLOUD_RANGE);
+	}
+	return cloud_field(p, mod(id * 3.0 + first, 8.0), unit);
 }
 
 vec3 stars(vec3 d, vec3 sky, float fade) {
@@ -105,6 +104,8 @@ void fragment() {
 	// to world space, independent of dome UVs, radius and player position.
 	vec3 d = normalize(mat3(INV_VIEW_MATRIX) * -VIEW);
 	float y = clamp(d.y, 0.0, 1.0);
+	// How much sky a pixel covers. The direction has no jumps, so neither does this.
+	float px = max(length(dFdx(d)), length(dFdy(d)));
 	float day = weights.x;
 	float dusk = weights.y;
 	float night = weights.z;
@@ -145,25 +146,47 @@ void fragment() {
 		sky = mix(sky, vec3(1.08, 1.0, 0.65), fade * (1.0 - smoothstep(0.053, 0.056, r)) * smoothstep(-0.002, 0.002, lit));
 	}
 
-	if (y > 0.012 && y < 0.923) {
+	if (d.y > 0.004 && y < 0.955) {
 		float turn = atan(d.z, abs(d.x) < 0.000001 ? 0.000001 : d.x) / TAU + 0.5;
 		float gust = dot(cyclone.xy, vec2(0.018, 0.009));
-		vec2 cloud = vec2(1.0);
-		if (y < 0.56) {
-			cloud = bank(turn + 0.039 + gust, y, 10.0, 0.234, 0.99, rain);
+		// Higher clouds cross faster. Whole turns an hour, because TIME starts again each hour.
+		float hours = TIME / 3600.0;
+		float thin = 1.0 - 0.38 * night;
+		float unit;
+		vec4 f;
+		vec4 paint;
+		if (y < 0.36) {
+			f = belt(d, turn + 0.013 + hours + gust * 0.4, 14.0, vec2(0.982, 0.191), 0.196, vec2(0.035, 0.05), 5.0, px, unit);
+			paint = cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink);
+			// Far off, a cloud takes on the colour of the air in front of it.
+			sky = mix(sky, mix(paint.rgb, sky, 0.36), paint.a * thin);
 		}
-		if (y > 0.272) {
-			vec2 high = bank(turn + 0.127 - gust * 0.56, y, 7.0, 0.516, 1.38, rain);
-			cloud = high.x < cloud.x ? high : cloud;
+		if (y > 0.17 && y < 0.68) {
+			f = belt(d, turn + 0.039 + 2.0 * hours + gust, 8.0, vec2(0.899, 0.438), 0.338, vec2(0.035, 0.13), 0.0, px, unit);
+			paint = cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink);
+			sky = mix(sky, mix(paint.rgb, sky, 0.08), paint.a * thin);
+		}
+		if (y > 0.52) {
+			f = belt(d, turn + 0.127 + 3.0 * hours - gust * 0.56, 5.0, vec2(0.616, 0.788), 0.345, vec2(0.05, 0.10), 2.0, px, unit);
+			paint = cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink);
+			sky = mix(sky, paint.rgb, paint.a * thin);
 		}
 		if (rain > 0.01) {
-			vec2 front = bank(turn + 0.219 + gust * 1.31, y, 8.0, 0.37, 1.28, rain);
-			front.x += (1.0 - rain) * 0.24 - cyclone.z * 0.012;
-			cloud = front.x < cloud.x ? front : cloud;
+			// The storm front swells out of nothing as the sky closes in.
+			float swell = cyclone.z * 0.012 - (1.0 - rain) * 0.2;
+			if (y < 0.47) {
+				f = belt(d, turn + 0.071 + hours + gust * 0.8, 10.0, vec2(0.961, 0.276), 0.275, vec2(0.02, 0.05), 6.0, px, unit);
+				f.r += swell;
+				paint = cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink);
+				sky = mix(sky, mix(paint.rgb, sky, 0.22), paint.a * thin);
+			}
+			if (y > 0.31 && y < 0.87) {
+				f = belt(d, turn + 0.219 + 2.0 * hours + gust * 1.31, 6.0, vec2(0.788, 0.616), 0.40, vec2(0.02, 0.06), 5.0, px, unit);
+				f.r += swell;
+				paint = cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink);
+				sky = mix(sky, paint.rgb, paint.a * thin);
+			}
 		}
-		float cover = (1.0 - smoothstep(0.001, 0.005, cloud.x)) * (1.0 - 0.76 * night);
-		vec3 fill = mix(cloud_bottom, cloud_top, smoothstep(-0.007, 0.006, cloud.y));
-		sky = mix(sky, mix(cloud_ink, fill, 1.0 - smoothstep(-0.004, -0.001, cloud.x)), cover);
 	}
 
 	if (overcast > 0.99 && sky_flash.b > max(0.17, sky_flash.r) && dot(d.xz, strike_dir) > 0.58 && y < 0.78) {

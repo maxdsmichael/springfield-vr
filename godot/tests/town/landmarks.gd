@@ -123,6 +123,9 @@ func _opening_cues(pilot: Node) -> void:
 	_check(pilot._bag.position.y < .056, "paper bag touches down on the wire shelf")
 	pilot.pose(1011.)
 	_check(cues._sax.visible and not cues._baton.visible, "sax exits after the downbeat")
+	var sax: Vector3 = cues._sax.global_position
+	_check(Rect2(-133.44, -8.60, 3.12, 2.10).has_point(Vector2(sax.x, sax.z)),
+		"the solo goes between the music room's real passage walls")
 	_check(pilot._doors.size() == 2, "pair of working music doors")
 	for door: Hinge in pilot._doors:
 		_check(door.part.global_transform.is_equal_approx(door._rest), "exit begins with both leaves shut")
@@ -133,6 +136,7 @@ func _opening_cues(pilot: Node) -> void:
 		_check((door.angle() < .02) == south, "tour never moves the physical door")
 	_check(cues._sax.global_position.x > -130.2, "solo reaches the locker hall")
 	pilot.pose(1501.)
+	_check(not cues._sax.visible, "the solo clears before the bicycle arrives")
 	for door: Hinge in pilot._doors:
 		_check(door.part.global_transform.is_equal_approx(door.body.global_transform), "live leaf restored on cut")
 	_check(pilot._board.visible and pilot._board.position.y >= 1.5, "board on the car roof")
@@ -238,33 +242,42 @@ func run(app: Node) -> void:
 	await _frames(100)
 	_check(not app.get_node("Entrances").opened["row-03"],"church closes behind player")
 	var start_position := body.global_position
+	var play: Node = pilot.playback
 	pilot.begin(true)
 	pilot.pose(741.)
 	await _frames(2)
 	_check(pilot.active and not pilot.is_processing() and pilot._cues._gag.visible,
 		"manual capture stays on its requested frame")
-	_check(not pilot._soundtrack or not pilot._soundtrack.playing, "manual capture is silent")
+	_check(not play._music.playing and not play.running(), "manual capture is silent")
 	pilot.finish()
+	var recording: Media.Ahead = play._find_track()
+	var with_sound := recording != null
+	if recording:
+		recording.take()
 	_press(pilot,KEY_F9)
-	await _frames(4)
-	_check(pilot.active and pilot.camera.is_current(),"F9 starts")
-	_check(pilot._soundtrack.playing if pilot._soundtrack else pilot._time > 0.,
-		"real time uses the private track when present and advances without it")
-	if pilot._soundtrack and not AudioServer.is_bus_mute(0):
-		_check(AudioServer.is_bus_solo(AudioServer.get_bus_index(pilot._soundtrack.bus)),
-			"town sounds leave the opening mix clear")
+	_check(pilot.active and pilot.camera.is_current() and get_tree().paused,"F9 starts")
 	_check(pilot._cards._fade.is_visible_in_tree(),"desktop fade starts black")
+	for i in 240:
+		if play.seconds > .05:
+			break
+		await get_tree().process_frame
+	_check(play.seconds > 0. and play._music.playing == with_sound,
+		"real time uses the private track when present and advances without it")
+	if with_sound and not AudioServer.is_bus_mute(0):
+		_check(AudioServer.is_bus_solo(play._mix), "town sounds leave the opening mix clear")
 	_press(pilot,KEY_ESCAPE)
-	_check(not pilot._soundtrack or not pilot._soundtrack.playing, "escape stops the track")
+	for i in 240:
+		if play._phase == play.Phase.REST:
+			break
+		await get_tree().process_frame
+	_check(not play._music.playing and not get_tree().paused, "escape stops the track and resumes the town")
 	_check(not pilot._cards._fade.is_visible_in_tree(),"abort during title clears matte")
 	_press(pilot,KEY_F9)
-	_check(pilot.active and pilot._time == 0., "restart returns to the first frame")
+	_check(pilot.active and play.seconds == 0., "restart returns to the first frame")
 	_press(pilot,KEY_F9)
-	_check(not pilot.active and (not pilot._soundtrack or not pilot._soundtrack.playing),
+	_check(not pilot.active and not play._music.playing,
 		"second F9 stops both picture and sound")
-	if pilot._soundtrack:
-		_check(not AudioServer.is_bus_solo(AudioServer.get_bus_index(pilot._soundtrack.bus)),
-			"normal game audio returns")
+	_check(not AudioServer.is_bus_solo(play._mix), "normal game audio returns")
 	_press(pilot,KEY_F9)
 	pilot.pose(36.)
 	_check(pilot._cards._fade.color.a < .001,"title fade clear at 36")
