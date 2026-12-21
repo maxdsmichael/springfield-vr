@@ -32,7 +32,7 @@ Pull the cover down to close it. Each sign remembers your changes for each messa
 
 ## First Church
 
-Walk under the porch and the oak doors swing open. Go down the centre aisle and grab a red cushion to sit. Move the stick or press a movement key to stand in the aisle again. The pipe organ is scenery.
+Walk under the porch and the oak doors swing open. Go down the centre aisle and grab the top of a pew armrest to sit. In VR you can also reach down to a red cushion. Move the stick or press a movement key to stand in the aisle again. The pipe organ is scenery.
 
 Try a night visit. The sign, porch and hanging lamps go dark together when the district loses power. Press F8 again to bring them back.
 

@@ -210,7 +210,34 @@ func _desktop(board: Board) -> void:
 	await _frames(13)
 	_check(board._edits.summer[source+1] == before[source] and board._edits.summer[source] == before[source+1],
 			"mouse swaps two letters")
+	# The mouse has a short reach from directly under the open pane.
+	eye.look_at(board.to_global(Vector3(0, 1.952, .55)))
+	_mouse(true)
+	await _frames(9)
+	_check(_town.grabber.held(_rig.right) == board.lid, "mouse catches the raised pane")
+	for i in 67:
+		eye.look_at(board.to_global(Vector3(0, 1.952 - .019*i, .55)))
+		await _frames(1)
+	_mouse(false)
+	await _frames(96)
+	_check(board.lid.body.freeze and board.lid.angle() < .01 and not board._sockets.can_process(),
+			"glass latches after pulling down with the mouse")
 	_town.tidy()
+
+
+func _desktop_seat() -> void:
+	var church: Node3D = _town.get_node("Entrances/row-03")
+	_rig.spawn(church.to_global(Vector3(.76,.078,-4.795)), 0.)
+	await _frames(18)
+	_rig.head.look_at(church.to_global(Vector3(1.272,1.029,-4.795)))
+	_mouse(true)
+	await _frames(14)
+	_mouse(false)
+	await _frames(45)
+	_check(_rig.seated, "mouse can reach a pew from the aisle")
+	_rig.stand()
+	await _frames(65)
+	_check(not _rig.seated, "mouse player back on foot")
 
 
 func _sanctuary() -> void:
@@ -261,6 +288,7 @@ func run(app: Node) -> void:
 	app.grabber.squeeze = saved
 	if DisplayServer.get_name() == "headless":
 		await _desktop(app.storefronts.boards.school)
+		await _desktop_seat()
 	print("MARQUEES ", "PASS" if not _failed else "FAIL", " checks=", _count, " failures=", _failed)
 	if _failed:
 		get_tree().quit(1)

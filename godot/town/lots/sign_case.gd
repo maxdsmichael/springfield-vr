@@ -106,6 +106,8 @@ func _cover(root: Node3D, lid: Hinge, casing: Color, paint: Material, glass: Mat
 	pull.bake(frame, "Pull", paint, 47)
 	frame.add_child(lid)
 	lid.stay_open_within = deg_to_rad(37)
-	lid.shut_within = deg_to_rad(13)
+	# Once it leaves the support, the weight of the glass finishes the
+	# swing. A mouse hand directly under the pane has very little leverage.
+	lid.shut_within = deg_to_rad(58)
 	lid.within = .106
 	lid.build(Vector3(0, TOP, PANE), Vector3(-1, TOP, PANE), [0., 96.], root)

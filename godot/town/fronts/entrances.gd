@@ -201,17 +201,20 @@ func _fanlight(b: Batch, glass: Batch, x: float, tint: Color) -> void:
 	b.box(center, Vector3(0.884, 0.045, 0.096), CREAM)
 
 
-# The pews are in a static batch. Use just the cushion for the grip and
-# leave the armrests and the backs of the pews ahead out of it.
+# The cushion is low enough that a standing player in the aisle cannot
+# always reach it. The top of the armrest offers a second grip on each end.
 class Pew extends Holdable:
 	const TOP := AABB(Vector3(-1.97,-.04,-.23),Vector3(3.94,.16,.46))
+	const ARM := AABB(Vector3(1.969,.32,-.42),Vector3(.19,.1,.87))
 
 	func _reach_box() -> AABB:
-		return TOP
+		return AABB(Vector3(-ARM.end.x, TOP.position.y, ARM.position.z),
+				Vector3(ARM.end.x * 2., ARM.end.y - TOP.position.y, ARM.size.z))
 
 	func reach(point: Vector3) -> float:
 		var p := part.to_local(point)
-		return p.distance_to(p.clamp(TOP.position, TOP.end))
+		p.x = absf(p.x)
+		return minf(p.distance_to(p.clamp(TOP.position, TOP.end)), p.distance_to(p.clamp(ARM.position, ARM.end)))
 
 
 func _pews(root: Node3D, player: Player) -> void:
