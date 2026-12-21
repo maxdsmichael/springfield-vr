@@ -1,5 +1,5 @@
 extends Node3D
-## Frame-accurate desktop location tour. No media files or XR camera overrides.
+## Frame-accurate desktop location tour. No bundled media or XR camera overrides.
 ## The same poses serve real-time playback, single frames and the review reel.
 
 const RATE := 24000.0 / 1001
@@ -17,6 +17,8 @@ var _cues := preload("res://town/opening/cues.gd").new()
 var _rod := Node3D.new()
 var _board := Node3D.new()
 var _app: Node
+var _soundtrack: AudioStreamPlayer
+var _latency := 0.0
 var _time := 0.0
 var _previous := -1
 var _car_visible := false
@@ -64,6 +66,34 @@ func setup(app: Node) -> void:
 	_basket()
 	add_child(_cues)
 	_cues.setup(_board,_rod,_bag,app.shells.paint)
+	_load_soundtrack()
+
+
+func _load_soundtrack() -> void:
+	# Only local project runs can use a private recording. Exports never look for it.
+	if not OS.has_feature("editor"):
+		return
+	var path := Media.folder("opening").path_join("soundtrack.wav")
+	if not FileAccess.file_exists(path):
+		return
+	var track := Media.audio(path) as AudioStreamWAV
+	if not track or absf(track.get_length() * RATE - FRAMES) > .5:
+		push_warning("Opening audio skipped. Use a WAV cut to the length of the tour.")
+		return
+	track.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	# The recording already includes the street, cars and room sounds.
+	var bus := AudioServer.bus_count
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(bus, "Opening soundtrack")
+	_soundtrack = AudioStreamPlayer.new()
+	_soundtrack.stream = track
+	_soundtrack.bus = AudioServer.get_bus_name(bus)
+	add_child(_soundtrack)
+
+
+func _exit_tree() -> void:
+	if _soundtrack:
+		AudioServer.remove_bus(AudioServer.get_bus_index(_soundtrack.bus))
 
 
 func _input(event: InputEvent) -> void:
@@ -102,6 +132,11 @@ func begin(manual := false) -> void:
 	show()
 	camera.make_current()
 	pose(0)
+	if _soundtrack and not manual:
+		_latency = AudioServer.get_output_latency()
+		if not AudioServer.is_bus_mute(0):
+			AudioServer.set_bus_solo(AudioServer.get_bus_index(_soundtrack.bus), true)
+		_soundtrack.play()
 	set_process(not manual)
 
 
@@ -110,6 +145,9 @@ func finish() -> void:
 		return
 	active = false
 	set_process(false)
+	if _soundtrack:
+		_soundtrack.stop()
+		AudioServer.set_bus_solo(AudioServer.get_bus_index(_soundtrack.bus), false)
 	hide()
 	_return_camera.make_current()
 	_app.car.visible = _car_visible
@@ -119,7 +157,15 @@ func finish() -> void:
 
 
 func _process(dt: float) -> void:
-	_time += dt
+	if _soundtrack and _soundtrack.playing:
+		# Follow the samples reaching the speakers, even after a slow render.
+		# A mix boundary can make two consecutive readings go slightly backwards.
+		var position := _soundtrack.get_playback_position()
+		if position > 0.0:
+			_time = maxf(_time, position + AudioServer.get_time_since_last_mix() - _latency)
+	else:
+		# Silent playback, or the last few samples still in the output buffer.
+		_time += dt
 	if _time*RATE >= FRAMES:
 		finish()
 	else:
