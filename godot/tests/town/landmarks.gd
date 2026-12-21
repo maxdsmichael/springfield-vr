@@ -215,8 +215,8 @@ func run(app: Node) -> void:
 					Vector2(-134.66,-4.9),Vector2(-134.66,.25)]),
 			PackedVector2Array([Vector2(100,6),Vector2(100,1.57),Vector2(100,-2.21),
 					Vector2(104.66,-2.21),Vector2(105.12,-3)]),
-			PackedVector2Array([Vector2(-104.5,8.6),Vector2(-104.5,4.35)]),
-			PackedVector2Array([Vector2(-104.5,4.35),Vector2(-104.5,-5.9)]),
+			PackedVector2Array([Vector2(-72.0,8.6),Vector2(-72.0,4.35)]),
+			PackedVector2Array([Vector2(-72.0,4.35),Vector2(-72.0,-5.9)]),
 			PackedVector2Array([Vector2(-128,43),Vector2(-128,23.3)])]:
 		for j in range(1,path.size()):
 			var start := path[j-1]
@@ -224,17 +224,17 @@ func run(app: Node) -> void:
 			var n := ceili(start.distance_to(end)/.137)
 			for i in n+1:
 				var point := start.lerp(end,i/float(n))
-				var church := point.x == -104.5
+				var church := point.x == -72.0
 				sweep.transform.origin = Vector3(point.x,.681 if church else .593,point.y)
 				var obstacles := space.intersect_shape(sweep,1)
 				if not obstacles.is_empty():
 					_check(false,"obstructed at %s by %s" % [point,obstacles[0].collider.name])
 					break
 			_count += 1
-	app.player.spawn(Vector3(-104.5,-.34,6.36),0)
+	app.player.spawn(Vector3(-72.0,-.34,6.36),0)
 	await _frames(42)
 	_check(app.get_node("Entrances").opened["row-03"],"church opens")
-	app.player.spawn(Vector3(-104.5,-.26,-4.5),0)
+	app.player.spawn(Vector3(-72.0,-.26,-4.5),0)
 	await _frames(100)
 	_check(not app.get_node("Entrances").opened["row-03"],"church closes behind player")
 	var start_position := body.global_position
