@@ -107,7 +107,8 @@ func _landscape(w: float, h: float, style: int) -> void:
 func _photo(x: float, y: float, w: float, h: float, style: int, wood := OAK) -> void:
 	var prev := _b.frame
 	_b.frame = prev.translated_local(Vector3(x,y,.006))
-	_box(0,0,.016,w,h,.026,wood)
+	# Rebate the backing inside the moulding so their edges never share a face.
+	_box(0,0,.016,w-.012,h-.012,.026,wood)
 	_frame(0,0,.041,w,h,.031,wood)
 	_b.panel(0,0,.031,w-.052,h-.052,CREAM)
 	_b.frame = _b.frame.translated_local(Vector3(0,0,.027))
@@ -167,11 +168,15 @@ func _tiles(start: float, finish: float, tint: Color, z: float) -> void:
 func _ranch() -> void:
 	# Two postcard windows brighten the planter bay and the back dining table.
 	_wall(10,0,PI)
-	_window(8.41,1.642,2.24,1.275,0,CORAL)
-	_sign("THE VAN HOUTENS",5,2.536,1.727,.302,DENIM)
+	_window(8.41,1.642,2.24,1.275,0,LEMON)
+	for i in 5:
+		_box(8.41,2.25-.041*i,.117,1.981,.034,.023,Color("d69b47"))
+	for s: int in [-1,1]:
+		_box(8.41+s*.511,1.642,.081,.025,1.275,.038,CREAM)
+	for x: float in [6.27,6.38,6.49]:
+		_box(x,.704,.139,.022,.502,.026,OAK)
 	_photo(1.993,1.462,.819,.597,1,TEAL)
 	_wall(10,10,-PI/2)
-	_sign("MESSAGES",8.69,2.026,1.015,.247,TEAL)
 	_box(8.69,1.587,.023,1.008,.598,.034,Color("b77d49"))
 	_frame(8.69,1.587,.054,1.039,.627,.038,OAK)
 	for j in 3:
@@ -190,11 +195,10 @@ func _ranch() -> void:
 	_photo(3.927,1.59,.858,1.054,2,TEAL)
 	_photo(2.927,1.75,.835,.663,0,CORAL)
 	_photo(2.94,1.068,.653,.515,1,NAVY)
-	_sign("BREAKFAST",1.378,2.008,1.211,.317,CORAL)
 	_box(1.378,1.433,.026,1.141,.751,.045,JADE)
 	_frame(1.378,1.433,.061,1.16,.784,.049,OAK)
-	_b.lettering("Pancakes",Vector3(1.378,1.616,.063),.836,.12,IVORY)
-	_b.lettering("Berry pie",Vector3(1.378,1.435,.063),.82,.114,LEMON)
+	_b.lettering("Shopping",Vector3(1.378,1.616,.063),.836,.12,IVORY)
+	_b.lettering("Eggs and milk",Vector3(1.378,1.435,.063),.82,.114,LEMON)
 	_b.lettering("Orange juice",Vector3(1.378,1.251,.063),.842,.105,CREAM)
 	_wall(0,0,PI/2)
 	_window(7.898,1.694,1.956,1.085,1,TEAL)
@@ -228,7 +232,7 @@ func _bedroom() -> void:
 	_window(8.497,1.734,1.402,1.05,2,DENIM)
 	# Keep the constellation mural and working clock unobstructed.
 	_frame(6.7,1.62,.026,1.435,.83,.045,LEMON)
-	_box(6.7,1.115,.152,1.286,.043,.128,DENIM)
+	_box(6.7,1.115,.099,1.286,.043,.121,Color("327e45"))
 	_wall(0,9.42)
 	_sign("TOYS",8.603,.282,.532,.211,CORAL)
 	# A pennant above the desk, just clear of the lamp and wall-mounted card board.
@@ -245,19 +249,29 @@ func _bedroom() -> void:
 	_b.lettering("1 4 7",Vector3(2.108,1.037,.058),.681,.155,CREAM)
 	_wall(10,2.48,PI)
 	_photo(.552,1.549,.589,.877,1,NAVY)
-	# Star quilt, folded cuff and a plump pillow follow the fixed bed only.
+	_racing_print()
+	# Powder-blue room, violet carpet and a red comforter below the star mural.
+	# Inset the colour faces so they cannot peek through the other side of a wall.
+	_b.frame = Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3(7.76,.0016,-6.24))
+	_b.panel(0,0,0,4.47,7.51,Color("8966a0"))
 	_wall(0,0)
-	_oval(Vector3(6.7,.626,-9.617),Vector3(.473,.091,.219),CREAM,16,8)
-	_box(6.7,.552,-8.957,1.162,.028,.809,DENIM)
-	_box(6.7,.569,-9.262,1.172,.029,.196,TEAL)
-	_box(6.7,.568,-8.244,1.165,.018,.591,MAUVE)
-	_b.frame = Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3(6.7,.583,-8.564))
-	for j in 5:
-		for k in 5:
-			_star((j-2)*.215,(k-2)*.221,.001,.062,LEMON if (j+k)%2 else CREAM)
-	_wall(0,0)
-	for j in 5:
-		_star(6.285+j*.204,.393,-7.843,.061,LEMON)
+	_b.panel(7.76,1.53,-9.997,4.47,2.93,Color("a8c4e6"))
+	_oval(Vector3(6.7,.626,-9.617),Vector3(.473,.091,.219),Color("608dd7"),16,8)
+	_box(6.7,.552,-8.957,1.162,.028,.809,Color("bf213b"))
+	_box(6.7,.569,-9.264,1.168,.029,.19,Color("e23d53"))
+	_box(6.7,.568,-8.244,1.165,.018,.591,Color("c22b45"))
+	for j in 7:
+		_oval(Vector3(6.21+j*.163,.558,-8.571),Vector3(.088,.048,.625),Color("d22944"),12,6)
+	# Clip-on reading light is mounted at the far end from the clock and glass.
+	_box(6.143,1.083,-9.889,.107,.102,.143,INK)
+	var last := Vector3(6.143,1.128,-9.861)
+	for i in range(1,13):
+		var t := float(i)/12
+		var next := Vector3(6.143+.271*t,1.128+.18*t+.121*sin(PI*t),-9.861+.33*t)
+		_line(last,next,.022,INK)
+		last = next
+	_oval(last,Vector3(.096,.085,.094),INK)
+	_oval(last-Vector3.UP*.063,Vector3(.083,.032,.081),LIGHT)
 	for j in 21:
 		_b.frame = Transform3D(Basis(Vector3.RIGHT,PI/2),
 				Vector3(5.83+fmod(j*1.697,3.86),2.987,-3.03-fmod(j*2.73,6.57)))
@@ -265,15 +279,74 @@ func _bedroom() -> void:
 	_wall(0,0)
 
 
+func _racing_print() -> void:
+	# Over the wardrobe, above the sweep of both doors.
+	_box(1.915,2.457,.029,1.473,.574,.044,NAVY)
+	_frame(1.915,2.457,.055,1.474,.577,.023,OAK)
+	_b.panel(1.915,2.442,.054,1.405,.481,LEMON)
+	_b.panel(1.915,2.313,.058,1.401,.176,DENIM)
+	_b.panel(1.896,2.399,.061,.962,.134,SCARLET)
+	_disc(1.927,2.456,.064,.291,.132,SCARLET)
+	_disc(1.918,2.473,.067,.237,.093,NAVY)
+	_b.panel(1.924,2.406,.070,.876,.084,SCARLET)
+	_b.panel(1.925,2.436,.073,.019,.282,CORAL)
+	for x: float in [1.596,2.221]:
+		_disc(x,2.345,.074,.103,.103,INK)
+		_disc(x,2.345,.076,.062,.062,CREAM)
+		_disc(x,2.345,.078,.038,.038,NAVY)
+	_b.lettering("27",Vector3(1.922,2.387,.081),.139,.088,CREAM)
+	for j in 5:
+		_b.panel(2.486,2.384+.041*j,.063,.196-.026*(j%3),.014,CREAM)
+
+
+func _television() -> void:
+	# A small dark CRT with a bevelled wood surround and gold tuning rings.
+	# All details face the sofa. The room owns the two solid wooden cases.
+	_box(1.458,.239,-.522,.826,.417,.023,OAK)
+	_frame(1.458,.235,-.537,.838,.441,.037,WALNUT)
+	for x: float in [1.259,1.657]:
+		_frame(x,.238,-.547,.364,.34,.017,BRASS)
+		_oval(Vector3(x,.308,-.561),Vector3(.024,.024,.022),GILT,8,4)
+	_box(1.458,.477,-.287,.906,.042,.501,WALNUT)
+	_box(1.395,.716,-.476,.472,.385,.018,INK)
+	_frame(1.395,.716,-.484,.454,.364,.021,BRASS)
+	_box(1.395,.716,-.491,.406,.314,.018,Color("344856"))
+	_oval(Vector3(1.395,.714,-.499),Vector3(.203,.154,.024),Color("455f73"),20,8)
+	_oval(Vector3(1.33,.791,-.52),Vector3(.063,.009,.003),Color("8fa7b0"),12,4)
+	for y: float in [.752,.85]:
+		_disc(1.70,y,-.475,.046,.046,GILT)
+		_disc(1.70,y,-.477,.039,.039,INK)
+		_box(1.70,y,-.484,.009,.043,.012,CREAM)
+	for i in 7:
+		_box(1.70,.554+.018*i,-.477,.097,.008,.017,SHADOW)
+
+
+func _shelves() -> void:
+	# Finish the static encyclopedia rows and leave the separate books exposed.
+	var covers := [JADE,RUBY,DENIM,BRASS,WALNUT,TEAL]
+	for row: Array in [[.92,1.52,.79],[.50,.84,1.64],[4.18,4.54,.79],[3.76,4.66,1.64]]:
+		var span: float = row[1]-row[0]
+		var count := floori(span/.056)
+		for i in count:
+			var x: float = row[0] + span*(i+.5)/count
+			var height := .281+.024*sin(i*4.17)
+			var tint: Color = covers[(i*5+count)%covers.size()]
+			_box(x,row[2]+height*.5,.247,span/count-.004,height,.105,tint)
+			_b.panel(x,row[2]+height-.048,.302,.037,.009,LIGHT)
+			_b.panel(x,row[2]+.028,.302,.037,.009,BRASS)
+			_b.panel(x,row[2]+.15,.302,.026,.039,IVORY)
+
+
 func _cottage() -> void:
+	_wall(.2,0)
+	_television()
 	_wall(7,0,PI)
 	_sign("BLESS THIS HOME",3.5,2.558,1.808,.317,JADE)
-	_window(5.639,1.723,1.429,1.098,2,SAGE)
+	_window(5.639,1.777,1.429,1.098,2,MAUVE)
 	# Wainscot on the entry wall, offset from the existing rail.
 	for j in 3:
-		_frame(4.974+j*.721,.517,.028,.615,.621,.024,CREAM)
+		_frame(4.974+j*.721,.517,.028,.615,.621,.024,OAK)
 	_wall(7,9,-PI/2)
-	_sign("Welcome",7.762,2.125,1.243,.346,JADE)
 	_photo(7.405,1.61,.573,.464,0,OAK)
 	_photo(8.085,1.558,.583,.59,2,OAK)
 	# Inset details leave the clock and the teacups on the china rack untouched.
@@ -285,15 +358,17 @@ func _cottage() -> void:
 		_disc(x,2.357,.036,.103,.103,CREAM)
 		_flower(x,2.357,.04,.065,JADE)
 	_wall(0,5.2)
-	_sign("THE FLANDERS FAMILY",1.289,2.289,1.892,.29,OAK)
+	_box(1.438,.497,.014,2.067,.788,.027,Color("66332d"))
+	_box(1.438,.891,.023,2.078,.069,.045,OAK)
+	for j in 11:
+		_box(.484+.19*j,.487,.03,.019,.732,.019,WOOD)
 	_photo(.654,1.712,.575,.726,2,JADE)
 	_photo(1.312,1.712,.609,.486,1,OAK)
 	_photo(1.279,1.204,.499,.39,0,OAK)
 	_photo(1.949,1.676,.536,.697,0,JADE)
-	_sign("KITCHEN",3.494,2.592,1.236,.268,JADE)
-	_sign("Fresh pie",5.68,2.216,1.085,.274,JADE)
 	# Oak dentils accent the hearth and the two banks of bookcases.
 	_wall(0,0,PI/2)
+	_shelves()
 	for x: float in [1.03,4.261]:
 		_box(x,2.196,.189,1.449,.058,.407,OAK)
 		_box(x,2.228,.202,1.463,.021,.419,BRASS)
@@ -309,14 +384,15 @@ func _cottage() -> void:
 	_box(2.65,2.36,.296,1.036,.06,.081,OAK)
 	# Tea nook and kitchen, seen through the arch from the street.
 	_wall(0,9)
-	_window(1.266,1.769,1.778,1.195,2,SAGE)
+	_window(1.266,1.769,1.778,1.195,2,MAUVE)
+	for j in 3:
+		_box(.835+j*.431,1.769,.118,.036,1.191,.023,Color("873d39"))
+	_box(1.266,1.969,.119,1.547,.036,.024,Color("873d39"))
 	_window(4.063,1.976,1.261,.835,0,JADE)
 	_tiles(3.122,6.962,SAGE,.032)
 	_wall(7,9,-PI/2)
 	_tiles(.064,3.125,SAGE,.032)
-	_sign("SOUP",2.722,1.932,.675,.241,JADE)
 	_wall(7,5.32,PI)
-	_sign("Sunday breakfast",5.722,2.247,1.882,.337,JADE)
 	_photo(5.327,1.532,.806,.67,2,OAK)
 	_photo(6.234,1.53,.807,.664,1,OAK)
 	# Chair rail under the hatch and four ceramic accents above it.
@@ -328,9 +404,11 @@ func _cottage() -> void:
 		_box(.129,.686,-6.53-j*.267,.019,.348,.012,CREAM)
 	for j in 6:
 		_box(.682+j*.269,.686,-8.841,.014,.348,.022,CREAM)
+	# Linen fits in the millimetre of clearance below the breakfast setting.
+	_box(1.44,.76024,-7.35,1.357,.00046,1.593,CREAM)
 	for side: int in [-1,1]:
-		_box(1.44+side*.67,.736,-7.35,.035,.026,1.601,CREAM)
-		_box(1.44,.736,-7.35+side*.784,1.379,.029,.035,CREAM)
+		_box(1.44+side*.675,.715,-7.35,.034,.092,1.611,CREAM)
+		_box(1.44,.715,-7.35+side*.793,1.39,.092,.032,CREAM)
 
 
 func _flower(x: float, y: float, z: float, r: float, tint: Color) -> void:

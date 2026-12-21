@@ -15,31 +15,37 @@ func setup(camera: Node3D, at: Vector3, material: Material) -> void:
 	add_child(leaf)
 	leaf.position = Vector3(-.744,0,.147)
 	var b := Batch.new()
-	b.box(Vector3(W/2,1.156,0),Vector3(W,2.249,.086),Color("873240"))
+	b.box(Vector3(W/2,1.156,0),Vector3(W,2.249,.086),Color("602643"))
 	for s: float in [-1,1]:
 		b.frame = Transform3D(Basis(Vector3.UP, 0 if s > 0 else PI),Vector3(0 if s > 0 else W,0,0))
-		b.panel(W/2,1.15,.047,W-.095,2.146,Color("b03d40"))
+		b.panel(W/2,1.15,.051,W-.095,2.146,Color("96365a"))
 		var handle := W/2+s*.603
 		b.box(Vector3(handle,1.04,.055),Vector3(.156,.49,.036),RIM)
 		b.box(Vector3(handle,1.04,.079),Vector3(.121,.452,.023),Color("c68a3b"))
 		for h in [.9,1.18]:
 			b.box(Vector3(handle,h,.116),Vector3(.049,.048,.09),RIM)
 		b.box(Vector3(handle,1.04,.16),Vector3(.056,.33,.049),Color("edd06f"))
-		b.box(Vector3(W/2,.149,.063),Vector3(W-.116,.157,.016),Color("864437"))
+		b.box(Vector3(W/2,.149,.056),Vector3(W-.116,.157,.029),RIM)
+		b.panel(W/2,.149,.078,W-.146,.129,Color("ad6839"))
+		b.panel(W/2,.199,.085,W-.148,.018,Color("e5af58"))
+		for x in [.103,W-.103]:
+			b.box(Vector3(x,.143,.083),Vector3(.023,.023,.019),RIM)
 		for i in 36:
 			var a := Vector3.RIGHT.rotated(Vector3.BACK,TAU*i/36)
 			var next := Vector3.RIGHT.rotated(Vector3.BACK,TAU*(i+1)/36)
-			var c := Vector3(W/2,1.65,.047)
+			var c := Vector3(W/2,1.65,.049)
 			b.face(c+a*.292,c+next*.292,c+next*.261+Vector3.BACK*.06,RIM,c+a*.261+Vector3.BACK*.06)
 			c.z += .06
-			b.face(c+a*.261,c+next*.261,c+next*.228,Color("c79446"),c+a*.228)
+			var brass := Color("f7d57d") if i in [10,11,12,13,14,28,29] else Color("c79446")
+			b.face(c+a*.261,c+next*.261,c+next*.228,brass,c+a*.228)
 			b.face(c+a*.228,c+next*.228,c+next*.21-Vector3.BACK*.046,RIM,c+a*.21-Vector3.BACK*.046)
 			c.z -= .046
-			b.face(c,c+a*.21,c+next*.21,Color("ffd767"))
+			b.face(c+a*.21,c+next*.21,c+next*.175,Color("eda543"),c+a*.175)
+			b.face(c,c+a*.175,c+next*.175,Color("ffe070"))
 			if i%3 == 0:
 				b.box(c + a*.243 + Vector3.BACK*.049,Vector3.ONE*.013,RIM)
-		b.face(Vector3(.58,1.55,.065),Vector3(.64,1.55,.065),Vector3(.883,1.771,.065),
-				Color("fff1af"),Vector3(.823,1.771,.065))
+		b.face(Vector3(.58,1.55,.071),Vector3(.64,1.55,.071),Vector3(.883,1.771,.071),
+				Color("fff5bc"),Vector3(.823,1.771,.071))
 	b.bake(leaf,"Brass and oak",material,0)
 	var eye := Area3D.new()
 	eye.collision_layer = EYE
