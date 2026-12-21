@@ -79,6 +79,13 @@ func _init() -> void:
 							fronts[lot.kind] = true
 					assert(Geometry3D.segment_intersects_triangle(lot.entry + Vector3(0, 1.5, 1),
 							lot.entry + Vector3(0, 1.5, -1), a, b, c) == null)
+					# The neighbours' single doors open a full metre, and the porch posts leave it clear.
+					if lot.kind in Exterior.PITCH:
+						for side: float in [-.49, .49]:
+							for y: float in [.05, 2.05]:
+								var edge: Vector3 = lot.entry + Vector3(side, y, 0)
+								assert(Geometry3D.segment_intersects_triangle(edge + Vector3.BACK * 3,
+										edge + Vector3.FORWARD, a, b, c) == null)
 	for kind: String in Exterior.FRONTS:
 		if not fronts.has(kind):
 			push_error("No wall beside the entrance at " + kind)
