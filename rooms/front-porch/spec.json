@@ -1,4 +1,5 @@
 {
+  "town": {"omit": ["flanders roof", "flanders house body", "flanders window trim low", "flanders window trim high", "far hedge", "neighbourhood east crowns", "neighbourhood north crowns", "neighbourhood west crowns", "across the street"], "ground": [[-2.5, -1], [17, 31]], "clip": {"sidewalk": [-1, 18], "street": [-1, 18], "kerb": [-1, 18]}},
   "room": "front-porch",
   "pc_meshes": {"homers car": "washer-tank"},
   "pc_edges_mm": {

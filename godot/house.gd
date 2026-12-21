@@ -84,7 +84,8 @@ func _init() -> void:
 # `app` is main.gd: behaviours read the player's hands and head from it.
 func build(app: Node) -> void:
 	var boot_ms := Time.get_ticks_msec()
-	Media.mount_optional_packs()
+	if not app.has_meta("town"):
+		Media.mount_optional_packs()
 	_solids = Node3D.new()
 	_solids.name = "Solids"
 	add_child(_solids)
@@ -101,7 +102,15 @@ func build(app: Node) -> void:
 	# Standalone destinations share the player. A dedicated test export can
 	# select its room with a feature tag, without a flag file on the headset.
 	var start := manifest
+	if app.has_meta("town"):
+		if not manifest.has("town"):
+			push_error("Missing PC town rooms. Run python tools/build.py.")
+			return
+		start = manifest.town
+		app.load_plan(start)
 	for key: String in ["gym", "moes"]:
+		if app.has_meta("town"):
+			break
 		if manifest.has(key) and (OS.has_feature(key) or "--" + key in OS.get_cmdline_user_args()
 				or FileAccess.file_exists(Media.quest_dir() + key)):
 			start = manifest[key]
@@ -724,8 +733,12 @@ func _apply_picture_to_mesh(mi: MeshInstance3D, room_node: Node3D, hint: String,
 
 func _load_room(room: String, app: Node, layout: Dictionary = {}) -> void:
 	var folder := GENERATED + room + "/"
+	if layout.has("town_rooms") and room in ["front-porch", "back-yard"]:
+		folder = GENERATED + "town-" + room + "/"
 	var scene: Node3D = load(folder + "room.glb").instantiate()
 	scene.name = room
+	var shift: Array = layout.get("shifts", {}).get(room, [0, 0, 0])
+	scene.position += Vector3(shift[0], shift[1], shift[2])
 	add_child(scene)
 	_apply_user_models(room, scene)
 	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
@@ -734,6 +747,7 @@ func _load_room(room: String, app: Node, layout: Dictionary = {}) -> void:
 	var shell := RoomOccluder.new(scene)
 	walls.shells[room] = shell
 	var ink := _add_ink(scene, folder)
+	ink.position += Vector3(shift[0], shift[1], shift[2])
 	_add_lines(scene, folder, "")
 	var nodes := scene.find_children("*", "Node3D", true, false)
 	for node: Node3D in nodes:   # first, so a behaviour finds its parts' hinges ready
@@ -906,6 +920,8 @@ func _flatten_materials(mi: MeshInstance3D) -> void:
 	var info := extras(mi)
 	var kind: String = info.get("kind", "prop")
 	var is_dome := bool(info.get("dome", false))
+	if is_dome and layout.has("town_rooms"):
+		mi.visible = false  # The same sky material goes on the PC horizon.
 	var is_open_sky := kind == "sky" or is_dome or String(mi.name) == "beyond driveway back"
 	var watertight: bool = (kind in ["wall", "floor", "ceiling", "beyond", "trim"] or bool(info.get("closed", false))) and not is_dome and not String(mi.name).ends_with(" well")
 	var mi_name_low := String(mi.name).to_lower()
@@ -1657,6 +1673,11 @@ func _ground() -> void:
 	_solids.add_child(ground)
 	var xs := [-30.0, 30.0]
 	var zs := [-30.0, 30.0]
+	var city := layout.has("town_rooms")
+	if city:
+		# The street is below the house slab. Keep the opening for the stairs.
+		xs = [-254.0, 314.0, 0.0, 16.5]
+		zs = [-164.0, 342.0, -4.84, 5.48]
 	for well in _wells:
 		xs.append_array([well.position.x, well.end.x])
 		zs.append_array([well.position.y, well.end.y])
@@ -1671,6 +1692,8 @@ func _ground() -> void:
 			slab.size = Vector3(cell.size.x, 1, cell.size.y)
 			var shape := _shape(slab)
 			shape.position = Vector3(cell.get_center().x, -0.5, cell.get_center().y)
+			if city and not Rect2(0.0, -4.84, 16.5, 10.32).has_point(cell.get_center()):
+				shape.position.y -= 0.34
 			ground.add_child(shape)
 
 
@@ -1920,9 +1943,22 @@ func dim(room: Node3D, level: float) -> void:
 
 # The supply changes independently of the switch plates and dimmers. A switch
 # turned in the dark still decides what comes back when the storm passes.
+var _district_available := true
+var _weather_mains := true
+var _weather_retry := false
+
+
+func set_district(powered: bool) -> void:
+	_district_available = powered
+	set_mains(_weather_mains, _weather_retry)
+
+
 func set_mains(powered: bool, retry := false) -> void:
 	if not Settings.pc_detail:
 		return
+	_weather_mains = powered
+	_weather_retry = retry
+	powered = powered and _district_available
 	# Clearing a storm during the flicker restores the motors even though the lights are already on.
 	var stable := powered and not retry
 	var lamps_changed := mains_on != powered
@@ -2143,7 +2179,8 @@ func set_glow(room: Node3D, source: String, glow_colour: Color) -> void:
 
 
 func _lamp_level(room: Node3D) -> float:
-	return _room_levels.get(room, 1.0) if mains_on else 0.0
+	var supplied: bool = room.get_meta("district_on", mains_on)
+	return _room_levels.get(room, 1.0) if supplied else 0.0
 
 
 # How much of a glow shows in a room: all of it with the lights off, a little with them on.

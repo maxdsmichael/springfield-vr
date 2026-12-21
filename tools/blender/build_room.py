@@ -1626,6 +1626,10 @@ def build_outdoors(scene, spec: dict, M: dict) -> None:
         for (a, low), (b, high) in zip(along, along[1:]):
             count = math.ceil(abs(high - low) / .025)
             ys.update(a + (b - a) * i / count for i in range(1, count))
+    if 'bounds' in o:
+        (x0, y0), (x1, y1) = o['bounds']
+        xs = {x0, x1} | {x for x in xs if x0 < x < x1}
+        ys = {y0, y1} | {y for y in ys if y0 < y < y1}
     ground, _ = flat('ground', sorted(xs), sorted(ys), 0.0, holes)
     if across:
         for v in ground.vertices:
@@ -2742,9 +2746,14 @@ def render_shots(scene, spec: dict, out: str) -> None:
 
 
 def main() -> None:
-    spec_path, out = map(os.path.abspath, sys.argv[sys.argv.index('--') + 1:])
+    args = sys.argv[sys.argv.index('--') + 1:]
+    spec_path, out = map(os.path.abspath, args[:2])
     with open(spec_path, encoding='utf-8') as f:
         spec = json.load(f)
+    town_yard = args[2:] == ['--town-yard']
+    if town_yard:
+        import town
+        town.yard_variant(spec)
     with open(os.path.join(ROOT, 'models', 'models.json'), encoding='utf-8') as f:
         models = json.load(f)
     os.makedirs(out, exist_ok=True)
@@ -2783,7 +2792,11 @@ def main() -> None:
     if 'outdoors' not in spec:
         import room_acoustics
         report['acoustics'] = room_acoustics.survey(scene, spec)
-    shutil.copy(spec_path, os.path.join(out, 'spec.json'))
+    if town_yard:
+        with open(os.path.join(out, 'spec.json'), 'w', encoding='utf-8') as saved:
+            json.dump(spec, saved)
+    else:
+        shutil.copy(spec_path, os.path.join(out, 'spec.json'))
     export(scene, out, report)
     render_shots(scene, spec, out)
     import pc_edges

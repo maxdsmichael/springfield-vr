@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 
 import bpy
+import bmesh
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -82,6 +83,35 @@ def include(obj):
 
 
 graph = bpy.context.evaluated_depsgraph_get()
+entrance = next((o for o in bar_spec['openings'] if o['name'] == 'street'), None)
+
+
+def clear_entrance(part):
+    """Exchange the middle booth for a walk-in entrance, including the dado behind it."""
+    if not bar or not entrance or not part.vertices:
+        return
+    left = entrance['from'] - offset.x
+    right = left + entrance['width']
+    if min(v.co.y for v in part.vertices) > 1.2 - offset.y:
+        return
+    if max(v.co.x for v in part.vertices) <= left or min(v.co.x for v in part.vertices) >= right:
+        return
+    bm = bmesh.new()
+    bm.from_mesh(part)
+    for point, normal in [((left, 0, 0), (1, 0, 0)), ((right, 0, 0), (1, 0, 0)),
+                          ((0, 1.2 - offset.y, 0), (0, 1, 0)), ((0, 0, entrance['height']), (0, 0, 1))]:
+        bmesh.ops.bisect_plane(bm, geom=list(bm.verts)+list(bm.edges)+list(bm.faces),
+                               plane_co=point, plane_no=normal, dist=0.00001)
+    cut = []
+    for face in bm.faces:
+        x, y, z = face.calc_center_median()
+        if left < x < right and y < 1.2 - offset.y and z < entrance['height']:
+            cut.append(face)
+    bmesh.ops.delete(bm, geom=cut, context='FACES')
+    bm.to_mesh(part)
+    bm.free()
+
+
 positions, faces, colours = [], [], []
 for obj in scene.objects:
     if obj.type not in ('MESH', 'CURVE', 'FONT') or obj.hide_render:
@@ -94,6 +124,10 @@ for obj in scene.objects:
         evaluated.to_mesh_clear()
         continue
     part.transform(evaluated.matrix_world)
+    clear_entrance(part)
+    if not part.polygons:
+        evaluated.to_mesh_clear()
+        continue
     base = len(positions)
     positions.extend(v.co + offset for v in part.vertices)
     survey.add(positions[base:], (p.vertices for p in part.polygons), material(obj.name))

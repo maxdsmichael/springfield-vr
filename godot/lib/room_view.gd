@@ -114,6 +114,8 @@ var window_cull_dist: float = WINDOW_TIERS[GAME_TIERS].cull   # metres: further,
 var window_high_sill: float = WINDOW_TIERS[GAME_TIERS].high   # metres: a window whose sill is this far over the eye shows its painted room
 var window_graze: float = WINDOW_TIERS[GAME_TIERS].graze      # metres: further, a window seen at a steep slant (cos < 0.18) shows its painted room
 var _yards := {}            # yard room name -> true
+var _town_boxes := {}
+var _in_town := false
 var _yard_passages := {}     # outdoor room -> overlapping walkable strips leading to another yard
 var _of := {}               # room name -> indices of its portals
 var _windows_of := {}       # room name -> indices of its windows
@@ -248,6 +250,7 @@ func set_window_tiers(tiers: String) -> void:
 # After every room is loaded. `layout` is house.json's, or empty.
 func begin(layout: Dictionary, main: Node) -> void:
 	app = main
+	_in_town = layout.has("town_rooms")
 	if layout.is_empty() or not layout.has("rooms"):
 		return
 	for yard_name: String in layout.get("yards", {}):
@@ -257,6 +260,8 @@ func begin(layout: Dictionary, main: Node) -> void:
 			continue
 		var b: Array = layout.rooms[room]
 		rooms[room] = AABB(_point(b[0]), _point(b[1]) - _point(b[0]))
+		if room in layout.get("town_rooms", []):
+			_town_boxes[room] = rooms[room].grow(24.0)
 		_of[room] = []
 		_windows_of[room] = []
 		_also[room] = layout.get("also", {}).get(room, []).map(func(a: Array) -> AABB: return AABB(_point(a[0]), _point(a[1]) - _point(a[0])))
@@ -781,6 +786,21 @@ func _look_from(eye: Transform3D, tan_half: Vector2, from: Array) -> void:
 	_doorways.clear()
 	_explored.clear()
 	_eye = eye.origin
+	if _in_town:
+		# A doorway onto the street has no second room. Keep its interior
+		# within sight of the sidewalk, and leave distant fixtures asleep.
+		for room: String in _town_boxes:
+			if _town_boxes[room].has_point(_eye):
+				_seen[room] = true
+		if from.is_empty() or _town_boxes.has(from[0]):
+			_seen["front-porch"] = true
+			_seen["back-yard"] = true
+			if from.is_empty():
+				# The street can only see inside 742 through a yard opening.
+				# Reuse the same portal test as someone standing on the lawn.
+				if absf(_eye.x - 7.0) > 20.0 or absf(_eye.z) > 27.0:
+					return
+				from = ["front-porch" if _eye.z > 0 else "back-yard"]
 	if from.is_empty():
 		for room: String in rooms:
 			_seen[room] = true

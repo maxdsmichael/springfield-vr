@@ -12,6 +12,7 @@
     "door": "#542B33", "frame": "#613433", "knob": "#DDA858"
   },
   "openings": [
+    {"name": "street", "wall": "south", "type": "square", "from": 3.8, "width": 2.0, "height": 2.3, "open": true},
     {"name": "rest rooms", "wall": "west", "type": "square", "from": 3.298, "width": 1.004, "height": 2.04, "open": true,
      "door": {"hinge": "south", "opens": "in", "max": 92}}
   ],

@@ -19,6 +19,7 @@ from tempfile import TemporaryDirectory
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check  # noqa: E402
 import driveway
+import town
 import game_files
 import validate  # noqa: E402
 from config import GAME_BLEND, GENERATED, MODELS, OUT, ROOMS, ROOT, godot, load_local, run_blender  # noqa: E402
@@ -97,7 +98,22 @@ def build_room(room: str, needs_game: bool) -> bool:
         else:
             scenery.unlink(missing_ok=True)
             print('No local tavern study. Building a plain pool room.')
-    return check.main(room, approve=False) == 0
+    passed = check.main(room, approve=False) == 0
+    if room in ('front-porch', 'back-yard'):
+        # Compare the unmodified house against its original clay reference
+        # first. Build the PC street cut as its own room, with its own report.
+        label = 'town-' + room
+        yard = OUT / 'rooms' / label
+        run_blender('build_room.py', ROOMS / room / 'spec.json', yard, '--town-yard',
+                    blend=GAME_BLEND if needs_game else None)
+        run_blender('bake_ink.py', GENERATED / label, blend=yard / 'room.blend')
+        spec = json.loads((yard / 'spec.json').read_text(encoding='utf-8'))
+        report = json.loads((yard / 'report.json').read_text(encoding='utf-8'))
+        errors = check.check_sizes(spec, report)
+        for issue in errors:
+            print('PROBLEM', label, issue)
+        passed = passed and not errors
+    return passed
 
 
 def godot_box(low, high) -> list:
@@ -169,7 +185,7 @@ def leaf_layout(spec: dict, ox: float, oy: float, oz: float) -> dict:
     return yard
 
 
-def house_layout(rooms: list[str]) -> dict:
+def house_layout(rooms: list[str], offsets=None) -> dict:
     """Where each room is, and the openings you can see from one room into another, for the app's
     "draw only what can be seen" (godot/lib/room_view.gd). All in Godot coordinates.
 
@@ -189,6 +205,14 @@ def house_layout(rooms: list[str]) -> dict:
     yard whose ground lies outside it, and its portal names the prop that shuts it (a roll-up garage
     door), as "shutter": [room, prop]."""
     specs = {room: json.loads((ROOMS / room / 'spec.json').read_text(encoding='utf-8')) for room in rooms}
+    if offsets:
+        for spec in specs.values():
+            if 'town' in spec:
+                town.yard_variant(spec)
+    for room, shift in (offsets or {}).items():
+        spec = specs[room]
+        ox, oy, oz = (list(spec.get('offset', [0, 0])) + [0])[:3]
+        spec['offset'] = [ox + shift[0], oy - shift[2], oz + shift[1]]
     floor = {}
     for room, spec in specs.items():
         ox, oy, oz = (list(spec.get('offset', [0, 0])) + [0])[:3]
@@ -327,6 +351,16 @@ def write_house_manifest(house: dict) -> None:
             surveyed.update(group)
             if len(group) > 1:
                 manifest[destination].update(rooms=group, layout=house_layout(group))
+    # Keep the practice room and its tests at their own origin. Only the
+    # separate PC scene uses the common street frame and translated portals.
+    if all(built(r) for r in (*house['rooms'], *town.PLACES, *house['moes']['rooms'], 'town-front-porch', 'town-back-yard')):
+        shifts = {room: town.TAVERN for room in house['moes']['rooms']}
+        group = rooms + list(town.PLACES) + list(shifts)
+        layout = house_layout(group, shifts)
+        layout['shifts'] = shifts
+        layout['town_rooms'] = list(town.PLACES) + list(shifts)
+        manifest['town'] = {'rooms': group, **start(spawn), 'layout': layout, **town.street_plan(ROOMS)}
+        surveyed.update(group)
     for name in sorted(surveyed):
         report = OUT / 'rooms' / name / 'report.json'
         if report.is_file():
@@ -400,7 +434,7 @@ def main(rooms: list[str]) -> int:
     if '--clean' in rooms:
         sys.exit('The furnished house requires your PS3 copy. Run Build house.pyw or use "python tools/build.py gym" for the practice room.')
     house = json.loads((ROOT / 'house.json').read_text(encoding='utf-8'))
-    rooms = rooms or house['rooms'] + [house['gym']['room'], house['moes']['room']]
+    rooms = rooms or house['rooms'] + [house['gym']['room'], house['moes']['room']] + list(town.PLACES)
     if 'moes' in rooms:
         rooms = list(dict.fromkeys(rooms + house['moes']['rooms']))
     if validate.main(rooms) != 0:

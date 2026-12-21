@@ -1,4 +1,5 @@
 {
+  "town": {"omit": ["flanders back roof", "flanders back house"], "ground": [[-2.5, -18.32], [17, 13.16]]},
   "room": "back-yard",
   "pc_edges_mm": {
     "barbecue": 3,

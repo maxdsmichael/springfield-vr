@@ -380,7 +380,15 @@ def check_neighbours(rooms: list[str]) -> Problems:
     p = Problems()
     specs = {}
     destinations = json.loads((ROOT / 'house.json').read_text(encoding='utf-8'))
+    import town
     house = destinations['rooms']
+    # Outside the house and tavern, only the plant and office share a wall.
+    city = list(town.PLACES)
+    if any(room in city for room in rooms):
+        if any(room not in city for room in rooms):
+            p.extend(check_neighbours([room for room in rooms if room not in city]))
+            rooms = [room for room in rooms if room in city]
+        house = city
     tavern = destinations.get('moes', {}).get('rooms', [])
     # The two destinations have independent origins. They cannot share openings.
     if any(room in tavern for room in rooms):
@@ -475,7 +483,18 @@ def check_room(name: str, models: dict) -> Problems:
         return p
     where = f'rooms/{name}/spec.json'
     check_keys(p, where, spec, {'room', 'size', 'ceiling', 'wall_thickness', 'skirting', 'colours', 'openings', 'props', 'cameras', 'checks'},
-               {'about', 'offset', 'floor_surface', 'wall_surface', 'floor_tiles', 'floor_joints', 'floor_picture', 'textures', 'boxes', 'cupboards', 'railings', 'stairs', 'floor_holes', 'outdoors', 'plantings', 'hammocks', 'pc_meshes', 'pc_edges_mm'})
+               {'about', 'offset', 'floor_surface', 'wall_surface', 'floor_tiles', 'floor_joints', 'floor_picture', 'textures', 'boxes', 'cupboards', 'railings', 'stairs', 'floor_holes', 'outdoors', 'plantings', 'hammocks', 'pc_meshes', 'pc_edges_mm', 'town'})
+    if 'town' in spec:
+        import copy
+        import town
+        try:
+            opts = spec['town']
+            p.need(set(opts) <= {'ground','omit','clip'} and 'outdoors' in spec, where, 'town adjusts a yard only')
+            (x, y), (a, b) = opts['ground']
+            p.need(a > x and b > y, where, 'town ground needs a positive area')
+            town.yard_variant(copy.deepcopy(spec))
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:
+            p.append(f'{where}: bad town yard: {exc}')
     if 'wall_surface' in spec:
         check_surface(p, where, spec['wall_surface'])
     check_surface(p, where, spec.get('floor_surface', 'wood'))
