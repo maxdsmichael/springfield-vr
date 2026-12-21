@@ -73,7 +73,7 @@ Every site has a supply meter, a sanitary connection, power and a route from roo
 
 At home, watch the gauge above the laundry sink as a shower ends. The blue needle shows rainfall in millimetres per hour. It drops to zero while the red needle still shows water coming down the gutters in litres per second. The green light goes out when the power fails. At the plant, look above the red wheel by the tanks for the same gauge with a larger runoff scale. On desktop, press Tab for exact figures at the nearest building.
 
-Background buildings have closed exteriors. Their connections do not imply equipped rooms. The school has a classroom, a music room and a row of cypress on its church side. The upper storeys and most of the estate and industrial works are scenery. The plant console is a lunch puzzle. There is one drivable car and no moving traffic.
+Background buildings have closed exteriors. Their connections do not imply equipped rooms. The school has offices, a classroom, a music room and a corridor beside the playground. The houses along the street share their porches, roofs and trim with 742. The upper storeys and most of the estate and industrial works are scenery. The plant console is a lunch puzzle. There is one drivable car and no moving traffic.
 
 ## Local checks
 

@@ -48,6 +48,13 @@ How this works is in [interactions.md](interactions.md).
 - I8. **An empty hand can knock building blocks over.** This narrows I6 for toy blocks marked `swattable`. Slow reaches still pass through so a hand can pick up a single block. (2026-12-12)
 - I5. **The names holdables send (`taken`, `released`, `hit` and each kind's own) are a promise.** Renaming or removing one is a decision, with a new line here.
 
+## Town
+
+- T1. **Town houses share one set of building rules.** Roof slopes, eaves, porches, front doors, trim and drives read the same numbers, in `godot/town/exteriors/grammar.gd`. A house stays itself through its width, the way its roof runs, its colours, its fence and its tree. A garage stands beside or behind the house, never across the front. Why: with numbers of their own, the neighbours' fronts looked like shops beside 742. (2026-12-21)
+- T2. **A landmark gets a corner of its own.** The church stands well clear of the school, so it does not fill the classroom windows. Check what a new landmark blocks from inside the buildings near it, not only from the street. (2026-12-21)
+- T3. **Trees and fences end a view.** Look down a street or across a garden and something stands there: a group of trees, a gate or a landmark. That makes the town feel larger than an open lawn does. Planting never hides a sign, a front door or a crossing, and keeps 1.3 m clear on each side of a front walk. (2026-12-21)
+- T4. **The town has one night.** Yards from the standalone house take the town's light and do not darken a second time. (2026-12-21)
+
 ## Media and rights
 
 - M1. **Your own files only.** The house is built from your own copy of the game; the TV and record player play your own media from the headset's storage. The repo holds none of it.
