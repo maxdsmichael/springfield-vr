@@ -379,6 +379,7 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 		var glazing := ShaderMaterial.new()
 		glazing.shader = load("res://town/lights/glazing.gdshader")
 		out.append(glazing)
+		out.append(load("res://town/opening/cart.tres"))
 	out.append(Water.drain_paint())
 	out.append(Water.puddle_paint())
 	if Settings.pc_detail:

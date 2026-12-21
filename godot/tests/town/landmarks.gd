@@ -74,6 +74,14 @@ func _approach(app: Node, pilot: Node) -> void:
 		_check(view.drawn.has("room school"), "school interior in view at frame " + str(frame))
 		if frame == 219:
 			_check(not view.awake.has("school"), "distant school interactions rest")
+	pilot.pose(781)
+	var wire := pilot._cart.get_node("Wire basket") as MeshInstance3D
+	var paper := pilot._cart.get_node("Trolley") as MeshInstance3D
+	_check(wire.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "wire grid skips shadow map")
+	_check(paper.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "solid groceries still cast")
+	_check(paper.get_active_material(0) == preload("res://town/opening/cart.tres"),
+		"paper and lettering use the cart's soft rail shadow")
+	_check(not app.shells.paint.disable_receive_shadows, "street still receives shadows")
 
 
 func run(app: Node) -> void:

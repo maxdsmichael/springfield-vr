@@ -275,6 +275,9 @@ func _skateboard() -> void:
 func _basket() -> void:
 	var b := Batch.new()
 	var rail := Color("8890bb")
+	# Keep the overhead fill and face shading. The sun through the window
+	# grid otherwise throws a crawling shadow map across this close-up.
+	var finish := preload("res://town/opening/cart.tres")
 	for i in 2:
 		var side := 1 if i else -1
 		b.box(Vector3(.497*side,.99,0),Vector3(.034,.038,.725),Color("cb4a3a"))
@@ -287,20 +290,29 @@ func _basket() -> void:
 		for j in 12:
 			b.box(Vector3((j-5.5)*.086,.756,.35*side),Vector3(.012,.46,.012),rail)
 		for j in 3:
-			b.box(Vector3(0,.605+j*.148,.351*side),Vector3(.967,.011,.014),rail)
-			b.box(Vector3(.488*side,.605+j*.148,0),Vector3(.011,.011,.712),rail)
+			b.box(Vector3(0,.605+j*.148,.36*side),Vector3(.98,.011,.014),rail)
+			b.box(Vector3(.493*side,.605+j*.148,0),Vector3(.011,.011,.724),rail)
 		for x: float in [-.42,.42]:
 			b.box(Vector3(x,.372,.27*side),Vector3(.032,.28,.033),rail)
 			b.box(Vector3(x,.194,.27*side),Vector3(.032,.16,.03),rail)
 			b.box(Vector3(x,.091,.27*side),Vector3(.134,.153,.066),Color("291838"))
 	for k in 13:
 		b.box(Vector3((k-6)*.08,.513,0),Vector3(.016,.018,.69),rail)
+	# The individual wires are narrower than shadow texels. Only the
+	# solid basket contents should cast onto the floor.
+	b.bake(_cart,"Wire basket",finish,0)
+	(_cart.get_node("Wire basket") as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b = Batch.new()
 	for j in 2:
 		var x := -.24+j*.49
-		b.box(Vector3(x,.85,0),Vector3(.435,.652,.507),Color("bd813c"))
+		# The folded lip breaks the straight edge of the kraft paper.
+		var top := 1.163 + .016*j
+		b.box(Vector3(x,(top+.524)*.5,0),Vector3(.435,top-.524,.507),Color("b97c40"))
+		b.box(Vector3(x,top-.008,0),Vector3(.442,.032,.514),Color("d09755"))
+		b.box(Vector3(x,top-.029,0),Vector3(.438,.009,.511),Color("985c32"))
 		b.panel(x,.87,.257,.383,.33,Color("edd381"))
 		b.lettering("SPRINGFIELD",Vector3(x,.935,.261),.329,.066,Color("902d3d"))
 		b.lettering("MALL",Vector3(x,.82,.261),.24,.116,Color("902d3d"))
 		for i in 3:
 			b.box(Vector3(x+(i-1)*.12,1.2,i*.078),Vector3(.097,.16+i*.036,.1),Color("708e3d") if i else Color("e17d26"))
-	b.bake(_cart,"Trolley",_app.shells.paint,0)
+	b.bake(_cart,"Trolley",finish,0)
