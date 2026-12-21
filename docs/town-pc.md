@@ -58,6 +58,16 @@ The four numbered buttons below the manuals recall combinations from quiet to fu
 * Connect a MIDI keyboard or pedalboard before pressing **MIDI**. Channels 1, 2 and 3 play Great, Swell and pedals. Pedal notes run from 36 to 67. Controller 11 moves the expression shoe, 120 and 123 release all notes. Program numbers 0–3 recall the combinations. Press MIDI again to disconnect.
 * The seven [recorded registrations](../godot/sounds/CREDITS.md#church-organ) cover 145 sampled notes on two instruments. Nearby notes share a recording at a different speed. Octaves, the quint and the sub bass borrow pipes. Each sample keeps its own attack, sustaining loop and key release. Key speed does not change the volume.
 
+### Let the organ play
+
+Put a Standard MIDI File named `recital.mid` in the `organ` folder of your private media library. On Windows the default is `%APPDATA%\SpringfieldTownPC\organ\recital.mid`. Restart the town to load a new file. The book shows the title when a playable score is present. You can always play the organ by hand.
+
+Run `python tools/play_town.py --organ-play` for an automatic performance. Add `--vr` for PC VR. On an ordinary visit, sit at the console and press **Enter** or the right controller's **A** button to start, pause or resume. You can also click or grip the left page. The right page stops the music. **Backspace** stops it and releases your own notes too.
+
+Play along or stand up to listen from the pews. The music pauses in the settings panel and during the intro. At the end, or when you stop or leave the church, the stops and expression return to their previous settings.
+
+For your own arrangements, use format 0 or 1 with ticks per quarter note. Keep the file under 1 MB. Channels 1 and 2 play notes 36–96 on the Great and Swell. Channel 3 plays notes 36–67 on the pedals. Use program changes 0–3 to recall the four combinations and controller 11 to move the expression shoe. The player follows tempo changes across tracks and ignores other instruments on channels 4–16.
+
 ## Behind the counter
 
 From the front doors, turn right and walk around the yellow end of the counter. Enter a price in cents. The customer and clerk displays show the same amount. Press CASH to release the drawer. Push it back in until it catches. The next number starts a new sale. CLEAR resets the amount. The cash insert stays in the drawer.
@@ -138,6 +148,7 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `services.gd` | | Hookups, local outages, storm runoff and water balance |
 | `marquees.gd` | | Glass covers, sightlines, mouse and two-hand lettering, spare type, seasonal changes, church lights and pews |
 | `organ.gd` | | Two keyboards, 32 pedals, stop grips, power, combinations, MIDI and the bench |
+| `recital.gd` | | MIDI timing, damaged files and a quiet startup. Add `--organ-play --media "<private folder>"` with a score in `organ/recital.mid` to test both pages, playing along, the pews and the final release. |
 | `seasons.gd` | | All twelve presets, the desktop and laser menus, classic playback, sound, driving and a simulated cinema. Use a window and add `--views` with an existing private folder to save pictures. |
 | `season_landscape.gd` | | Trees, roofs, streets and ground cover |
 | `festivals.gd` | | Decorations, mounting points, lights and power |

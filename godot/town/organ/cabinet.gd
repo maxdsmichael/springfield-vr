@@ -29,6 +29,7 @@ var pistons: Array[Node3D] = []
 var shoe := Node3D.new()
 var needle := Node3D.new()
 var cursor := Node3D.new()
+var pages: Array[Node3D] = []
 var _paint: Material
 var _pivots: Array[Transform3D] = []
 var _pedals: Array[MultiMesh] = []
@@ -65,7 +66,7 @@ func _mesh(label: String, b: Batch, count: int) -> MultiMesh:
 	return m
 
 
-func build(paint: Material) -> void:
+func build(paint: Material, title := "", artist := "") -> void:
 	_paint = paint
 	var b := Batch.new()
 	b.box(Vector3(0,.956,-.478), Vector3(1.406,.474,.372), WALNUT)
@@ -100,7 +101,7 @@ func build(paint: Material) -> void:
 	blade.box(Vector3.ZERO, Vector3(1.41,.013,.048), OAK)
 	blade.box(Vector3(0,0,.02), Vector3(1.409,.012,.01), EDGE)
 	_shade = _mesh("Swell shutters", blade, 6)
-	_music_desk(b)
+	_music_desk(b,title,artist)
 	_lamps_over_keys(b)
 	_gauge(b)
 	_thumb_buttons()
@@ -168,17 +169,25 @@ func _lamps_over_keys(b: Batch) -> void:
 		b.box(Vector3(x,1.24,-.144),Vector3(.014,.018,.246),BRASS)
 		b.box(Vector3(x,1.233,-.032),Vector3(.246,.022,.041),BRASS)
 		b.box(Vector3(x,1.218,-.032),Vector3(.219,.009,.028),IVORY)
-		var lamp := OmniLight3D.new()
-		lamp.position = Vector3(x,1.16,.068)
-		lamp.omni_range = .89
-		lamp.light_color = Color("ffe2af")
-		lamp.light_energy = .45
-		lamp.light_specular = .14
-		lamp.distance_fade_enabled = true
-		lamp.distance_fade_begin = 4.
-		lamp.distance_fade_length = 2.
-		_lamps.append(lamp)
-		add_child(lamp)
+		_lamp(Vector3(x,1.16,.068),.89,.45)
+	# A shaded strip under the key desk picks out the moving pedal keys.
+	b.box(Vector3(0,.697,-.064),Vector3(.824,.025,.05),BRASS)
+	b.box(Vector3(0,.683,-.064),Vector3(.799,.009,.039),IVORY)
+	_lamp(Vector3(0,.56,.05),.82,.23)
+
+
+func _lamp(at: Vector3, reach: float, energy: float) -> void:
+	var lamp := OmniLight3D.new()
+	lamp.position = at
+	lamp.omni_range = reach
+	lamp.light_color = Color("ffe2af")
+	lamp.light_energy = energy
+	lamp.light_specular = .14
+	lamp.distance_fade_enabled = true
+	lamp.distance_fade_begin = 4.
+	lamp.distance_fade_length = 2.
+	_lamps.append(lamp)
+	add_child(lamp)
 
 
 func lamps(enabled: bool) -> void:
@@ -211,7 +220,7 @@ func _gauge(b: Batch) -> void:
 	b.lettering("OPUS   742",Vector3(.313,1.05,-.225),.09,.014,GOLD)
 
 
-func _music_desk(b: Batch) -> void:
+func _music_desk(b: Batch, title: String, artist: String) -> void:
 	b.frame = Transform3D(Basis(Vector3.RIGHT,-.24),Vector3(0,1.094,-.204))
 	b.box(Vector3.ZERO,Vector3(.434,.218,.024),WALNUT)
 	b.box(Vector3(0,-.103,.027),Vector3(.45,.014,.063),BRASS)
@@ -220,16 +229,27 @@ func _music_desk(b: Batch) -> void:
 		var x := s*.097
 		b.box(Vector3(x,0,.018),Vector3(.195,.194,.011),FELT)
 		b.box(Vector3(x,0,.025),Vector3(.19,.19,.005),IVORY)
-		b.lettering("VOLUNTARY" if s < 0 else "EVENSONG", Vector3(x,.073,.028),.109,.014,BOX)
+		var heading := "VOLUNTARY" if s < 0 else "EVENSONG"
+		if not title.is_empty():
+			heading = title if s < 0 else (artist if not artist.is_empty() else "RECITAL")
+			var page := Node3D.new()
+			page.name = "Play or pause" if s < 0 else "Stop"
+			page.transform = b.frame.translated_local(Vector3(x,0,.028))
+			add_child(page)
+			pages.append(page)
+			b.panel(x,.05,.028,.169,.021,Color("155045") if s < 0 else Color("792337"))
+			b.lettering("PLAY / PAUSE" if s < 0 else "STOP",Vector3(x,.05,.029),.146,.014,IVORY)
+		b.lettering(heading.to_upper(),Vector3(x,.075,.028),.168,.016,BOX)
 		for line in 3:
-			var y := .034 - line*.048
+			var y := .034 - line*.048 if title.is_empty() else .019 - line*.04
 			for j in range(-2,3):
 				b.panel(x,y+j*.005,.028,.162,.0012,WALNUT)
 			for j in 8:
 				var u := x-.071+j*.0198
 				var v: float = y+.0025*([0,2,4,7,5,4,3,1][(j+line+(1 if s>0 else 0))%8]-3)
 				_disc(b,Vector3(u,v,.0286),.0036,.0004,BOX,BOX)
-				b.panel(u+.003,v+.008,.0287,.0016,.016,BOX)
+				var stem := -1. if v > y else 1.
+				b.panel(u+stem*.003,v+stem*.008,.0287,.0016,.016,BOX)
 			for j in 3:
 				b.panel(x-.08+j*.08,y,.0285,.0016,.021,BOX)
 	b.frame = Transform3D.IDENTITY

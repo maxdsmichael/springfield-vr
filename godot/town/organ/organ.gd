@@ -7,6 +7,7 @@ const Wind = preload("res://town/organ/wind.gd")
 const SEAT := Vector3(0,1.342,.489)
 const BENCH := Vector3(0,.623,.397)
 const AISLE := Vector3(-1.09,0.,.57)
+const CHURCH := AABB(Vector3(-11.,-.6,-2.),Vector3(13.,6.6,15.3))
 const GREAT := [KEY_Z,KEY_S,KEY_X,KEY_D,KEY_C,KEY_V,KEY_G,KEY_B,KEY_H,KEY_N,KEY_J,KEY_M,KEY_COMMA]
 const SWELL := [KEY_Q,KEY_2,KEY_W,KEY_3,KEY_E,KEY_R,KEY_5,KEY_T,KEY_6,KEY_Y,KEY_7,KEY_U,KEY_I]
 const NAMES := ["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"]
@@ -29,6 +30,8 @@ class Grip extends Holdable:
 
 var wind := Wind.new()
 var cabinet := Cabinet.new()
+var recital := preload("res://town/organ/recital.gd").new()
+var _autoplay := false
 var manuals: Array[Manual] = []
 var pedal_down: Array[int] = []
 var memory := [0x0111, 0x0135, 0x5335, 0x737f]
@@ -63,7 +66,11 @@ func setup(app: Node) -> void:
 	position = app.lots[site].entry + Vector3(4.577,.388,-12.826)
 	add_child(wind)
 	add_child(cabinet)
-	cabinet.build(app.shells.paint)
+	recital.load_book()
+	if recital.available():
+		cabinet.build(app.shells.paint,recital.score.title,recital.score.artist)
+	else:
+		cabinet.build(app.shells.paint)
 	for i in 2:
 		_manual(i)
 	pedal_down.resize(32)
@@ -86,7 +93,8 @@ func setup(app: Node) -> void:
 	set_expression(.85)
 	registration(memory[0],true)
 	set_process(false)
-	if "--organ" in OS.get_cmdline_user_args():
+	_autoplay = "--organ-play" in OS.get_cmdline_user_args()
+	if _autoplay or "--organ" in OS.get_cmdline_user_args():
 		app.player_positioned.connect(_arrive,CONNECT_ONE_SHOT)
 	if get_viewport().use_xr:
 		_player.right.button_pressed.connect(_vr_button)
@@ -96,7 +104,7 @@ func setup(app: Node) -> void:
 		_hint = Label.new()
 		panel.add_child(_hint)
 		_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-		_hint.offset_top = -65.
+		_hint.offset_top = -88. if recital.available() else -65.
 		_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_hint.add_theme_color_override("font_outline_color", Color("241928"))
 		_hint.add_theme_constant_override("outline_size", 6)
@@ -109,7 +117,24 @@ func setup(app: Node) -> void:
 func _arrive() -> void:
 	_player.spawn(to_global(AISLE),-.98)
 	if not get_viewport().use_xr:
-		sit()
+		await sit()
+	if _autoplay:
+		if not recital.available():
+			push_warning("Place a MIDI score in organ/recital.mid to play automatically.")
+		elif _local:
+			_start_score()
+
+
+func _start_score() -> void:
+	_autoplay = false
+	recital.toggle(self)
+
+
+func _let_ring() -> void:
+	# The low sub bass plays its recorded release at half speed.
+	await get_tree().create_timer(2.8).timeout
+	if not _local and not recital.active:
+		wind.listen(false)
 
 
 func _manual(i: int) -> void:
@@ -159,6 +184,9 @@ func _install_grips() -> void:
 	add_child(seat)
 	var bench := _grip(seat,Vector3(1.566,.14,.44),-1)
 	bench.taken.connect(func(_hand: XRController3D): sit())
+	for i in cabinet.pages.size():
+		var page := _grip(cabinet.pages[i],Vector3(.182,.172,.016))
+		page.taken.connect(func(_hand: XRController3D): _page(i))
 	for i in cabinet.knobs.size():
 		var knob := cabinet.knobs[i]
 		var grip := _grip(knob,Vector3(.058,.058,.043))
@@ -223,10 +251,11 @@ func _near(on: bool) -> void:
 	if not on:
 		_leave()
 		_pulls.clear()
-		_suspended = false
+		if not recital.active:
+			_suspended = false
 	_controls.process_mode = PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED
-	wind.listen(on)
-	set_process(on)
+	wind.listen(on or recital.active)
+	set_process(on or recital.active)
 	_status()
 
 
@@ -255,8 +284,16 @@ func sit() -> void:
 		_status()
 
 
+func _stand() -> void:
+	# The desktop shortcut can seat a player from the front walk. Stand
+	# inside for a running recital so the first step doesn't end the music.
+	if recital.active and at_bench() and not CHURCH.has_point(to_local(_player._seat_stand)):
+		_player._seat_stand = to_global(AISLE)
+	_player.stand()
+
+
 func _leave() -> void:
-	release_all()
+	release_all(true)
 	if _sitting:
 		_sitting = false
 		_player.reserve_stick(_player.left,false)
@@ -319,7 +356,9 @@ func set_expression(amount: float) -> void:
 
 # MIDI, a finger, and a computer key may all be holding the same note.
 func play(source: Variant, division: int, note: int) -> void:
-	if not _local or division < 0 or division > 2 or note < 36 or note > (67 if division == 2 else 96):
+	if not _local and not (recital.active and source is Vector2i):
+		return
+	if division < 0 or division > 2 or note < 36 or note > (67 if division == 2 else 96):
 		return
 	var id := division * 128 + note
 	if _owners.get(source,-1) == id:
@@ -358,9 +397,12 @@ func release(source: Variant) -> void:
 		m._let_go(m.midi.find(note))
 
 
-func release_all() -> void:
+func release_all(keep_score := false) -> void:
+	if not keep_score:
+		recital.stop(self)
 	for source in _owners.keys():
-		release(source)
+		if not keep_score or not source is Vector2i:
+			release(source)
 	_fingers.clear()
 	_pressed.clear()
 	_mouse_down = false
@@ -408,14 +450,37 @@ func _touch(who: Variant, point: Vector3) -> void:
 func _process(dt: float) -> void:
 	if _sitting and not at_bench():
 		_leave()
-	if _app.menu.visible or _app.opening.active or _app.seasons.is_open() or _player._changing:
+	if _app.menu.visible or _app.opening.active or _app.seasons.is_open():
 		_suspend()
 		return
 	if _suspended:
 		_suspended = false
+		if not recital.paused:
+			recital.silence(self,false)
 		if _sitting and not get_viewport().use_xr:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		_status()
+	if _autoplay and _local and (get_viewport().use_xr or _sitting):
+		_start_score()
+	if recital.active:
+		# You can walk down the aisle and listen from the pews. The
+		# proximity trigger still puts the controls to sleep at the bench.
+		var p := to_local(_player.head.global_position)
+		if not CHURCH.has_point(p):
+			recital.stop(self)
+		else:
+			recital.advance(self,dt)
+			if not recital.active and not _local:
+				set_process(false)
+				_let_ring()
+				return
+	if not _local:
+		if not recital.active:
+			wind.listen(false)
+			set_process(false)
+		return
+	if _player._changing:
+		return
 	for hand: XRController3D in _pulls:
 		_pull(hand,_pulls[hand])
 	for hand: XRController3D in _app.hands:
@@ -463,8 +528,19 @@ func _feet(left: Vector2, right: Vector2, dt: float) -> void:
 
 
 func _vr_button(button: String) -> void:
-	if _sitting and button == "by_button" and not _app.travel._blocked():
-		_player.stand()
+	if not _sitting or _app.travel._blocked() or _app.opening.active:
+		return
+	if button == "by_button":
+		_stand()
+	elif button == "ax_button":
+		_page(0)
+
+
+func _page(index: int) -> void:
+	if index == 0:
+		recital.toggle(self)
+	else:
+		recital.stop(self)
 
 
 func _status() -> void:
@@ -487,7 +563,7 @@ func _status() -> void:
 		base = "All stops in   •   Pull a stop or press a numbered piston"
 	if midi_open:
 		base += "     MIDI  " + str(OS.get_connected_midi_inputs().size())
-	_hint.text = line + "\n" + base
+	_hint.text = (recital.hint() + "\n" if recital.available() else "") + line + "\n" + base
 
 
 func _input(event: InputEvent) -> void:
@@ -500,7 +576,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_O:
 		var p := to_local(_player.head.global_position)
 		if _sitting:
-			_player.stand()
+			_stand()
 		elif p.x > -11. and p.x < 2. and p.z > -2. and p.z < 18. and not _player.seated:
 			sit()
 		else:
@@ -531,7 +607,8 @@ func _key(event: InputEventKey) -> bool:
 		play(key,1,octave+SWELL.find(key))
 	else:
 		match key:
-			KEY_ESCAPE: _player.stand()
+			KEY_ENTER, KEY_KP_ENTER: _page(0)
+			KEY_ESCAPE: _stand()
 			KEY_LEFT, KEY_RIGHT:
 				octave = clampi(octave + (12 if key == KEY_RIGHT else -12),36,84)
 				_status()
@@ -565,6 +642,15 @@ func _mouse(event: InputEventMouse) -> void:
 
 func _ray(origin: Vector3, ray: Vector3, first: bool) -> void:
 	if first:
+		for i in cabinet.pages.size():
+			var page := cabinet.pages[i]
+			var point: Variant = Plane(page.global_basis.z,page.global_position).intersects_ray(origin,ray)
+			if point != null:
+				var p := page.to_local(point)
+				if absf(p.x) <= .095 and absf(p.y) <= .095:
+					_page(i)
+					_mouse_down = false
+					return
 		for parts: Array in [cabinet.knobs,cabinet.pistons]:
 			for i in parts.size():
 				var node: Node3D = parts[i]
@@ -609,7 +695,7 @@ func _close_midi() -> void:
 		OS.close_midi_inputs()
 	_midi_owned = false
 	midi_open = false
-	release_all()
+	release_all(true)
 	cabinet.push(MIDI,false)
 	_status()
 
@@ -627,7 +713,7 @@ func _midi(event: InputEventMIDI) -> void:
 		MIDI_MESSAGE_CONTROL_CHANGE:
 			match event.controller_number:
 				11: set_expression(event.controller_value/127.)
-				120,123: release_all()
+				120,123: release_all(true)
 		MIDI_MESSAGE_PROGRAM_CHANGE:
 			if event.instrument < 4:
 				piston(event.instrument+1)
@@ -638,11 +724,12 @@ func _suspend() -> void:
 		_suspended = true
 		if _hint:
 			_hint.hide()
-		release_all()
+		recital.silence(self,true)
+		release_all(true)
 
 
 func _notification(what: int) -> void:
-	if _local and what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_PAUSED]:
+	if (_local or recital.active) and what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_PAUSED]:
 		_suspend()
 
 
