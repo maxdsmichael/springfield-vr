@@ -37,6 +37,7 @@ var _box := AABB()          # its size, in its own frame
 var _offset := 0.0          # the hand's place along the line minus the drawer's, when it was taken
 var _speed := 0.0           # last step's speed along the line: a stop has already slowed it when we hear of it
 var _open := false
+var _released := false    # the catch is lifted while a spring starts the drawer
 var _knocked := false       # it has knocked at the end it is at
 
 
@@ -110,6 +111,7 @@ func offset() -> float:
 
 # Put it so far out at once (tidying up, test hooks).
 func set_offset(metres: float) -> void:
+	_released = false
 	body.global_transform = _rest.translated(_axis * metres)
 	body.linear_velocity = Vector3.ZERO
 	_speed = 0.0
@@ -118,6 +120,17 @@ func set_offset(metres: float) -> void:
 	if not body.freeze:
 		body.sleeping = false
 		set_physics_process(true)
+
+
+# A till latch releases the real joint. A hand can still stop the drawer.
+func spring_open(metres_per_second: float) -> void:
+	if holder or not body.freeze or metres_per_second <= 0.0:
+		return
+	_released = true
+	body.freeze = false
+	body.sleeping = false
+	body.linear_velocity = _axis * minf(metres_per_second, TOP_SPEED)
+	set_physics_process(true)
 
 
 func tidy() -> void:
@@ -182,6 +195,10 @@ func _physics_process(_dt: float) -> void:
 		return
 	var s := offset()
 	var now := body.linear_velocity.dot(_axis)   # after the last step: an end has stopped it
+	if _released:
+		if holder == null and now > 0.01 and s < shut_within:
+			return
+		_released = false
 	# Arriving at an end faster than a gentle touch: a soft knock, once.
 	var at_end := s > high - LATCHED or (s < LATCHED and shut_within == 0.0)
 	if at_end and not _knocked and absf(_speed) > KNOCK_SPEED and absf(now) < absf(_speed) * 0.5:

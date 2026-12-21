@@ -4,7 +4,7 @@ Built for the PC town. Headset review is pending.
 
 ## References
 
-Homer and Apu, season 5 episode 13, at 00:56 shows the shingled canopy, taped offers and twin phones. [Location article](https://simpsons.fandom.com/wiki/Kwik-E-Mart) and [gallery](https://simpsons.fandom.com/wiki/Kwik-E-Mart/Gallery).
+In Homer and Apu, season 5 episode 13, compare 00:55 to 01:24 for the counter, bargain stand, change tray, magazines and doors. At 03:58 to 04:08 the view through the windows places the till behind the offers. See the [location article](https://simpsons.fandom.com/wiki/Kwik-E-Mart) and the entrance and store sections of the [gallery](https://simpsons.fandom.com/wiki/Kwik-E-Mart/Gallery).
 
 ## Size and shell
 
@@ -14,7 +14,7 @@ The room measures 14 m east to west and 11 m south to north. Its ceiling is 3.5 
 
 ## Layout
 
-Checkout is on the left. Follow the low shelves to the drinks, coolers and closed stockroom door. Check that sale cards leave the door in view.
+Enter with the checkout on your right. The till faces the staff aisle between the candy counter and the drinks machines. The front glass, magazine bins and bargain table line up with the till. The centre aisle leads past two rows of orange shelves to a refrigerated back wall. Turn left for the other coolers. The stockroom door stays closed. This plan keeps one orientation across shots and leaves extra room to turn in VR.
 
 ## Props
 
@@ -29,7 +29,7 @@ Checkout is on the left. Follow the low shelves to the drinks, coolers and close
 
 ## Interactive
 
-Turn the counter snack box around. Compare the reach to a can and a coffee mug. The drink dispenser and cooler graphics are set dressing.
+Turn the counter snack box around. Take a mug to either Squishee paddle. Test a partial fill, then change flavours. At the register, enter 2, 9, 9 and press CASH. Look at both displays and close the tray by hand. Shelf stock and the change insert are fixed. See the [PC controls](../../docs/town-pc.md).
 
 ## Checks
 

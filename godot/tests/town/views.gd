@@ -17,6 +17,9 @@ func run(app: Node) -> void:
 	var t := Time.get_ticks_msec()
 	var frame_index := 0
 	for shot: Dictionary in book:
+		# Optional key names mapped to capture frames for a repeatable moving drawer check.
+		var presses: Dictionary = shot.get("keys", {})
+		var till = app.get_node_or_null("Groceries/Register")
 		app.house.set_time_of_day(shot.get("time","day"))
 		app.weather.configure(shot.get("weather","clear"),"summer")
 		var eye := _v(shot.eye)
@@ -44,6 +47,14 @@ func run(app: Node) -> void:
 			var length := int(shot.duration)
 			var first := frame_index
 			for step in length:
+				if not presses.is_empty() and presses.has(str(step)):
+					var k := str(presses[str(step)])
+					if till and k in till.KEYS:
+						till._keys[till.KEYS.find(k)].press()
+					else:
+						push_error("Unknown checkout key " + k)
+						get_tree().quit(1)
+						return
 				var u := (step + .5) / length
 				var blend := lerpf(u, smoothstep(0, 1, u), .32)
 				var at := eye.lerp(_v(shot.end_eye), blend)

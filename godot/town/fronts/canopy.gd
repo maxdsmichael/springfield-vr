@@ -1,27 +1,20 @@
-# Kwik-E-Mart street-facing canopy storefront facade.
-# Replaces the default front wall with a mustard-yellow masonry shell, unobstructed central doorway,
-# deep cyan black-framed plate-glass display bays with matching glazed transom, stepped reddish-brown
-# shingled mansard canopy rising to 4.35 m, backlit cream/cobalt/green KWIK-E-MART lightbox with
-# oversized central E, left drain line integration, right periodical rack, and double blue payphones.
+# Aluminum glazing frames the open shop wall. The lot owns the solid glass. The room owns the racks.
 extends RefCounted
 
 # Mustard butter-yellow masonry & concrete base palette
 const C_WALL: Color = Color("#ECC24B")
 const C_WALL_HI: Color = Color("#F5D164")
 const C_WALL_SHADE: Color = Color("#D3A332")
-const C_WALL_INNER: Color = Color("#DFB958")
+const C_WALL_INNER: Color = Color("#ADB2DA")
 const C_PLINTH: Color = Color("#A8A9B8")
 const C_PLINTH_TOP: Color = Color("#C2C3D1")
 const C_INK: Color = Color("#1C1311")
 
-# Black-anodized storefront mullions & cyan plate glass
-const C_FRAME: Color = Color("#1E2024")
-const C_FRAME_HI: Color = Color("#31353D")
-const C_FRAME_DEEP: Color = Color("#141518")
-const C_GLASS: Color = Color("#5CC6E3")
-const C_GLASS_TRANSOM: Color = Color("#63CCE8")
-const C_GLASS_DEEP: Color = Color("#45ABC8")
-const C_GLASS_CEIL: Color = Color("#8EE2F5")
+# Silver storefront mullions & plate glass
+const C_FRAME: Color = Color("#636977")
+const C_FRAME_HI: Color = Color("#ABB4BC")
+const C_GLASS: Color = Color("#9ACFE9")
+const C_GLASS_TRANSOM: Color = Color("#9ACFE9")
 const C_GLINT_BRIGHT: Color = Color("#F6FCFF")
 const C_GLINT_SOFT: Color = Color("#BCEFFF")
 
@@ -68,17 +61,14 @@ const C_SNACK_RED: Color = Color("#E2412D")
 const C_SNACK_ORANGE: Color = Color("#F08624")
 const C_SNACK_YELLOW: Color = Color("#F5C838")
 const C_SNACK_GREEN: Color = Color("#3EA64E")
-const C_SNACK_PURPLE: Color = Color("#8250B8")
-const C_SNACK_PINK: Color = Color("#E98FB0")
 const C_SHELF: Color = Color("#D8D3C8")
-const C_SHELF_DARK: Color = Color("#585550")
 
 
 func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: float) -> void:
 	var half_w: float = w * 0.5
 	var door_half: float = 1.0
 	var door_h: float = 2.30
-	var glass_outer: float = clampf(half_w - 2.705, 3.20, half_w - 1.85)
+	var glass_outer: float = 4.36
 	var canopy_top: float = maxf(4.35, h + 0.85)
 
 	_build_masonry_shell(shell, detail, half_w, h, glass_outer)
@@ -150,7 +140,7 @@ func _build_masonry_shell(
 	detail.box(Vector3(half_w - wing_w * 0.48, 0.065, 0.041), Vector3(0.014, 0.120, 0.010), C_INK)
 
 
-# Builds the floor-to-ceiling black-framed cyan plate glass wings on both sides of the open doors,
+# Builds the floor-to-ceiling black-framed plate glass wings on both sides of the open doors,
 # the unobstructed doorway jambs/header, and the slim matching 8-light glazed transom.
 func _build_storefront_glazing(
 	shell: RefCounted,
@@ -161,31 +151,31 @@ func _build_storefront_glazing(
 	glass_outer: float
 ) -> void:
 	var frame_z0: float = -0.120
-	var frame_z1: float = 0.144
+	var frame_z1: float = 0.102
 	var frame_d: float = frame_z1 - frame_z0
 	var frame_cz: float = (frame_z0 + frame_z1) * 0.5
-	var transom_bar_y0: float = door_h
+	var transom_bar_y0: float = door_h + 0.005
 	var transom_bar_y1: float = 2.380
 	var transom_top: float = 2.660
 	var post_w: float = 0.080
 	var mul_w: float = 0.062
 
 	# Doorway main vertical jamb posts strictly outside x = -1.0 .. +1.0
-	var full_frame_h: float = transom_top
-	shell.box(Vector3(-door_half - post_w * 0.5, full_frame_h * 0.5, frame_cz), Vector3(post_w, full_frame_h, frame_d), C_FRAME)
-	shell.box(Vector3(door_half + post_w * 0.5, full_frame_h * 0.5, frame_cz), Vector3(post_w, full_frame_h, frame_d), C_FRAME)
+	var full_frame_h: float = transom_bar_y0
+	shell.box(Vector3(-door_half - post_w * 0.5, full_frame_h * 0.5, frame_cz), Vector3(post_w - .008, full_frame_h, frame_d), C_FRAME)
+	shell.box(Vector3(door_half + post_w * 0.5, full_frame_h * 0.5, frame_cz), Vector3(post_w - .008, full_frame_h, frame_d), C_FRAME)
 	# Front anodized bevel catchlight on doorway jambs
 	detail.box(Vector3(-door_half - post_w * 0.5, full_frame_h * 0.5, frame_z1 + 0.005), Vector3(post_w - 0.022, full_frame_h - 0.02, 0.010), C_FRAME_HI)
 	detail.box(Vector3(door_half + post_w * 0.5, full_frame_h * 0.5, frame_z1 + 0.005), Vector3(post_w - 0.022, full_frame_h - 0.02, 0.010), C_FRAME_HI)
 
 	# Outer storefront end jambs at +-glass_outer
-	shell.box(Vector3(-glass_outer + post_w * 0.5, full_frame_h * 0.5, frame_cz), Vector3(post_w, full_frame_h, frame_d), C_FRAME)
-	shell.box(Vector3(glass_outer - post_w * 0.5, full_frame_h * 0.5, frame_cz), Vector3(post_w, full_frame_h, frame_d), C_FRAME)
+	shell.box(Vector3(-glass_outer + post_w * 0.5, full_frame_h * 0.5, frame_cz), Vector3(post_w - .008, full_frame_h, frame_d), C_FRAME)
+	shell.box(Vector3(glass_outer - post_w * 0.5, full_frame_h * 0.5, frame_cz), Vector3(post_w - .008, full_frame_h, frame_d), C_FRAME)
 
 	# Continuous horizontal transom division bar (y = 2.30 .. 2.38, strictly >= 2.30 over open doorway)
 	var span_total: float = glass_outer * 2.0
 	shell.box(Vector3(0.0, (transom_bar_y0 + transom_bar_y1) * 0.5, frame_cz), Vector3(span_total, transom_bar_y1 - transom_bar_y0, frame_d), C_FRAME)
-	detail.box(Vector3(0.0, (transom_bar_y0 + transom_bar_y1) * 0.5, frame_z1 + 0.005), Vector3(span_total - 0.04, 0.042, 0.010), C_FRAME_HI)
+	detail.box(Vector3(0.0, (transom_bar_y0 + transom_bar_y1) * 0.5, frame_z1 + 0.005), Vector3(span_total - 0.04, 0.042, 0.008), C_FRAME_HI)
 
 	# Top storefront header rail under mansard soffit (y = 2.635 .. 2.665)
 	shell.box(Vector3(0.0, 2.650, frame_cz), Vector3(span_total, 0.030, frame_d), C_FRAME)
@@ -201,6 +191,9 @@ func _build_storefront_glazing(
 
 	# Two glazed transom lights above the open doorway (glass front face at z = 0.055 for lights.glass)
 	var door_tr_w: float = door_half - mul_w * 0.5
+	for edge in [-1, 1]:
+		for x: float in [door_half + 0.04, glass_outer - 0.04]:
+			shell.box(Vector3(x * edge, tr_cy, frame_cz), Vector3(post_w, tr_h, frame_d), C_FRAME)
 	var door_tr_lx: float = -(mul_w * 0.5 + door_tr_w * 0.5)
 	var door_tr_rx: float = mul_w * 0.5 + door_tr_w * 0.5
 	_add_transom_pane(shell, detail, lights, door_tr_lx, tr_cy, door_tr_w, tr_h)
@@ -217,18 +210,6 @@ func _build_storefront_glazing(
 		# Low floor-to-ceiling aluminum/concrete kick sill (y = 0.00 .. 0.09, z = -0.12 .. 0.158)
 		shell.box(Vector3(bay_cx, 0.045, 0.019), Vector3(clear_wing_w, 0.090, 0.278), C_FRAME)
 		detail.box(Vector3(bay_cx, 0.084, 0.150), Vector3(clear_wing_w, 0.016, 0.022), C_CHROME)
-
-		# Recessed window display box deck (y = 0.09 .. 0.115) & inner bay ceiling soffit (y = 2.285 .. 2.30)
-		shell.box(Vector3(bay_cx, 0.102, -0.010), Vector3(clear_wing_w, 0.024, 0.200), C_SHELF_DARK)
-		shell.box(Vector3(bay_cx, 2.292, -0.010), Vector3(clear_wing_w, 0.016, 0.200), C_FRAME_DEEP)
-
-		# Deep cyan plate-glass / bright store backdrop wall just in front of the interior wall
-		var main_glass_h: float = transom_bar_y0 - 0.090
-		var main_glass_cy: float = 0.090 + main_glass_h * 0.5
-		shell.box(Vector3(bay_cx, main_glass_cy, 0.001), Vector3(clear_wing_w, main_glass_h, 0.016), C_GLASS)
-		# Bright cyan interior ceiling light wash band & deeper teal aisle depth bands
-		shell.box(Vector3(bay_cx, 2.18, 0.014), Vector3(clear_wing_w - 0.02, 0.21, 0.010), C_GLASS_CEIL)
-		shell.box(Vector3(bay_cx, 0.62, 0.014), Vector3(clear_wing_w - 0.02, 1.02, 0.010), C_GLASS_DEEP)
 
 		# Two intermediate vertical mullions dividing each wing into 3 tall panes (split cleanly around transom bar)
 		var pane_w: float = (clear_wing_w - 2.0 * mul_w) / 3.0
@@ -250,18 +231,13 @@ func _build_storefront_glazing(
 			# Matching slim glazed transom light directly above this pane
 			_add_transom_pane(shell, detail, lights, px, tr_cy, pane_w, tr_h)
 
-			# Inner glazing gasket bead around the outer glass plane (z = 0.095)
-			detail.box(Vector3(px, 0.100, 0.095), Vector3(pane_w, 0.018, 0.018), C_INK)
-			detail.box(Vector3(px, 2.290, 0.095), Vector3(pane_w, 0.018, 0.018), C_INK)
 
-			# Classic Simpsons diagonal twin-ribbon sunshine reflection glints at z = 0.096 .. 0.106
-			var glint_y: float = 1.66 - float(p_idx) * 0.14
-			_tilted_box_z(shell, Vector3(px - 0.05, glint_y, 0.096), Vector3(0.058, 0.62, 0.008), -32.0, C_GLINT_BRIGHT)
-			_tilted_box_z(detail, Vector3(px + 0.07, glint_y - 0.08, 0.105), Vector3(0.026, 0.46, 0.008), -32.0, C_GLINT_SOFT)
-			_tilted_box_z(detail, Vector3(px + 0.12, 0.68 + float(p_idx) * 0.09, 0.096), Vector3(0.032, 0.34, 0.008), -32.0, C_GLINT_SOFT)
+			# Keep the little catches of sky above the paper adverts.
+			if p_idx != 1:
+				_tilted_box_z(detail, Vector3(px - 0.25, 1.96, 0.047), Vector3(0.026, 0.28, 0.005), -32.0, C_GLINT_SOFT)
+				_tilted_box_z(detail, Vector3(px - 0.19, 1.978, 0.047), Vector3(0.017, 0.17, 0.005), -32.0, C_GLINT_SOFT)
 
 
-# Adds one slim transom glass light whose front cyan face sits at z = 0.055 so lights.glass adds night glow at z = 0.057.
 func _add_transom_pane(
 	shell: RefCounted,
 	detail: RefCounted,
@@ -279,7 +255,6 @@ func _add_transom_pane(
 	_tilted_box_z(detail, Vector3(cx, cy, 0.068), Vector3(0.032, ph * 0.82, 0.008), -34.0, C_GLINT_BRIGHT)
 
 
-# Builds 3D stepped snack displays, crooked taped paper posters, tear-off coupons, and store hours sign behind glass.
 func _build_window_interiors(detail: RefCounted, door_half: float, glass_outer: float) -> void:
 	var post_w: float = 0.080
 	var mul_w: float = 0.062
@@ -292,70 +267,16 @@ func _build_window_interiors(detail: RefCounted, door_half: float, glass_outer: 
 	var p1: float = inner_edge + pane_w * 1.5 + mul_w
 	var p2: float = inner_edge + pane_w * 2.5 + mul_w * 2.0
 
-	# Left wing 3D display shelves & colorful snack merchandise (z = -0.085 .. +0.026)
-	_build_snack_shelf_bay(detail, -p2, pane_w - 0.10, 0)
-	_build_snack_shelf_bay(detail, -p1, pane_w - 0.10, 1)
-	_build_snack_shelf_bay(detail, -p0, pane_w - 0.10, 2)
-
-	# Right wing 3D display shelves & beverage/snack merchandise (z = -0.085 .. +0.026)
-	_build_snack_shelf_bay(detail, p0, pane_w - 0.10, 3)
-	_build_snack_shelf_bay(detail, p1, pane_w - 0.10, 4)
-	_build_snack_shelf_bay(detail, p2, pane_w - 0.10, 5)
-
-	# Crooked paper posters & sale coupons taped inside the glass plane (z = 0.052 .. 0.072, behind z = 0.096 glints)
-	_build_crooked_poster(detail, Vector3(-p1, 1.54, 0.054), Vector2(0.46, 0.58), -5.5, C_PAPER_YELLOW, C_SNACK_RED, "SALE", "99c")
-	_build_crooked_coupon(detail, Vector3(-p0 - 0.10, 1.42, 0.054), Vector2(0.32, 0.22), 6.2, C_PAPER_MINT, C_SIGN_GREEN, "2 FOR 1")
-	_build_crooked_coupon(detail, Vector3(-p0 + 0.14, 1.18, 0.054), Vector2(0.28, 0.19), -4.4, C_PAPER_CREAM, C_SNACK_ORANGE, "SAVE")
+	_build_crooked_poster(detail, Vector3(-p1, 1.54, 0.052), Vector2(0.46, 0.58), -5.5, C_PAPER_MINT, C_SNACK_RED, "CHIPS", "99c")
+	_build_crooked_coupon(detail, Vector3(-p0 - 0.10, 1.42, 0.052), Vector2(0.32, 0.22), 6.2, C_PAPER_MINT, C_SIGN_GREEN, "2 FOR 1")
+	_build_crooked_coupon(detail, Vector3(-p0 + 0.14, 1.18, 0.052), Vector2(0.28, 0.19), -4.4, C_PAPER_CREAM, C_SNACK_ORANGE, "SAVE")
 
 	# Store Hours sign right beside the open entrance doorway on right inner pane (+p0)
 	_build_hours_sign(detail, Vector3(p0 - 0.14, 1.42, 0.054), -1.8)
 
 	# Right wing promo posters & discount coupon
-	_build_crooked_poster(detail, Vector3(p1, 1.56, 0.054), Vector2(0.44, 0.56), 4.8, C_PAPER_CREAM, C_SNACK_ORANGE, "FRESH", "ICE COLD")
-	_build_crooked_coupon(detail, Vector3(p2, 1.36, 0.054), Vector2(0.34, 0.26), -6.8, C_PAPER_PINK, C_SIGN_RED, "49c")
-
-
-func _build_snack_shelf_bay(detail: RefCounted, cx: float, sw: float, variant: int) -> void:
-	# Two stepped gondola window shelves inside the recessed bay (z = -0.088 .. +0.024)
-	detail.box(Vector3(cx, 0.36, -0.028), Vector3(sw, 0.024, 0.108), C_SHELF)
-	detail.box(Vector3(cx, 0.36, 0.031), Vector3(sw, 0.030, 0.010), C_SNACK_RED)
-	detail.box(Vector3(cx, 0.72, -0.040), Vector3(sw - 0.04, 0.024, 0.088), C_SHELF)
-	detail.box(Vector3(cx, 0.72, 0.009), Vector3(sw - 0.04, 0.028, 0.010), C_SIGN_COBALT)
-	# Gondola rear pegboard riser panel (z = -0.088 .. -0.078)
-	detail.box(Vector3(cx, 0.52, -0.083), Vector3(sw - 0.02, 0.78, 0.010), C_SHELF_DARK)
-
-	var palette: Array[Color] = [
-		C_SNACK_RED,
-		C_SNACK_YELLOW,
-		C_SNACK_GREEN,
-		C_SNACK_ORANGE,
-		C_SNACK_PINK,
-		C_SNACK_PURPLE
-	]
-
-	# Bottom deck cartons/cases (y = 0.114 .. 0.34)
-	for i: int in range(3):
-		var bx: float = cx + (float(i) - 1.0) * (sw * 0.31)
-		var col_a: Color = palette[(variant + i) % 6]
-		var col_b: Color = palette[(variant + i + 2) % 6]
-		detail.box(Vector3(bx, 0.215, -0.020), Vector3(sw * 0.26, 0.19, 0.078), col_a)
-		detail.box(Vector3(bx, 0.230, 0.024), Vector3(sw * 0.20, 0.055, 0.010), C_PAPER_WHITE)
-		detail.box(Vector3(bx, 0.230, 0.033), Vector3(sw * 0.13, 0.022, 0.008), col_b)
-
-	# Middle shelf chip bags & cereal boxes (y = 0.374 .. 0.69)
-	for j: int in range(4):
-		var sx: float = cx + (float(j) - 1.5) * (sw * 0.23)
-		var bag_h: float = 0.23 if (j + variant) % 2 == 0 else 0.19
-		var bag_c: Color = palette[(variant * 2 + j + 1) % 6]
-		detail.box(Vector3(sx, 0.372 + bag_h * 0.5, -0.026), Vector3(sw * 0.18, bag_h, 0.056), bag_c)
-		detail.box(Vector3(sx, 0.382 + bag_h * 0.55, 0.007), Vector3(sw * 0.13, 0.044, 0.010), C_PAPER_YELLOW)
-
-	# Top shelf cup pyramids / snack boxes (y = 0.734 .. 0.99)
-	for k: int in range(3):
-		var tx: float = cx + (float(k) - 1.0) * (sw * 0.28)
-		var top_c: Color = palette[(variant + k * 2 + 3) % 6]
-		detail.box(Vector3(tx, 0.835, -0.038), Vector3(sw * 0.20, 0.20, 0.054), top_c)
-		detail.box(Vector3(tx, 0.855, -0.006), Vector3(sw * 0.15, 0.048, 0.010), C_PAPER_CREAM)
+	_build_crooked_poster(detail, Vector3(p1, 1.56, 0.052), Vector2(0.44, 0.56), 4.8, C_PAPER_PINK, C_SIGN_RED, "DONUTS", "3 FOR 1")
+	_build_crooked_coupon(detail, Vector3(p2, 1.36, 0.052), Vector2(0.34, 0.26), -6.8, C_PAPER_PINK, C_SIGN_RED, "49c")
 
 
 func _build_crooked_poster(
@@ -441,12 +362,12 @@ func _build_mansard_canopy(
 	var y_slope_top: float = canopy_top - 0.050
 
 	# Paneled canopy soffit ceiling (y = 2.66 .. 2.75, z = 0.02 .. 0.90) & perimeter fascia beam
-	shell.box(Vector3(0.0, 2.685, 0.455), Vector3(over_x * 2.0 - 0.10, 0.050, 0.870), C_SOFFIT)
+	shell.box(Vector3(0.0, 2.685, 0.455), Vector3(over_x * 2.0 - 0.14, 0.050, 0.870), C_SOFFIT)
 	# Front eave fascia beam (y = 2.61 .. 2.75, z = 0.89 .. 0.96)
 	shell.box(Vector3(0.0, 2.680, 0.925), Vector3(over_x * 2.0, 0.140, 0.070), C_FASCIA)
 	# Left and right fascia return beams closing the soffit ends back to z_back
-	var side_beam_d: float = z_eave - z_back
-	var side_beam_cz: float = (z_eave + z_back) * 0.5
+	var side_beam_d: float = z_eave - 0.07 - z_back
+	var side_beam_cz: float = (z_eave - 0.07 + z_back) * 0.5
 	shell.box(Vector3(-over_x + 0.035, 2.680, side_beam_cz), Vector3(0.070, 0.140, side_beam_d), C_FASCIA)
 	shell.box(Vector3(over_x - 0.035, 2.680, side_beam_cz), Vector3(0.070, 0.140, side_beam_d), C_FASCIA)
 	# Rear soffit ledger against wall (y = 2.65 .. 2.75, z = -0.09 .. 0.02)
@@ -917,7 +838,12 @@ func _glyph_a(batch: RefCounted, center: Vector3, gw: float, gh: float, t: float
 	batch.box(Vector3(0.0, gh * 0.5 - t * 0.43, cz), Vector3(t * 1.44, t * 0.86, d), C_SIGN_RED)
 	_slant_bar(batch, -gw * 0.5, -gw * 0.5 + t * 1.10, -gh * 0.5, -t * 0.72, 0.0, y_apex, z0, z1, C_SIGN_RED, C_SIGN_RED_SIDE)
 	_slant_bar(batch, gw * 0.5 - t * 1.10, gw * 0.5, -gh * 0.5, 0.0, t * 0.72, y_apex, z0, z1, C_SIGN_RED, C_SIGN_RED_SIDE)
-	batch.box(Vector3(0.0, -gh * 0.12, cz), Vector3(gw * 0.34, t * 0.80, d), C_SIGN_RED)
+	# End the crossbar exactly on the two sloping stems.
+	var bottom := -gh * 0.12 - t * 0.40
+	var top := bottom + t * 0.80
+	var lower := (gw * 0.5 - t * 1.10) * (y_apex - bottom) / (y_apex + gh * 0.5)
+	var upper := (gw * 0.5 - t * 1.10) * (y_apex - top) / (y_apex + gh * 0.5)
+	_slant_bar(batch, -lower, lower, bottom, -upper, upper, top, z0, z1, C_SIGN_RED, C_SIGN_RED_SIDE)
 	batch.frame = saved
 
 
