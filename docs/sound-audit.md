@@ -11,6 +11,12 @@ The sky bursts are silent. A distant outdoor fireworks recording with a
 clear licence is still needed. Listen from the square and behind closed
 windows once one is available.
 
+## School and church signs
+
+The glass hinge, catch and press-in letters are silent. We still need
+recordings of a hinged sign case and plastic type clicking into slots.
+Loose type uses the usual plastic contact sounds.
+
 ## Urinals at Moe's
 
 Both valves currently share the recorded `toilet_flush.ogg` with the toilets.

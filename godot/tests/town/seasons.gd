@@ -73,7 +73,10 @@ func _visit(id: String) -> void:
 	var notice: String = preset[1] if preset[4] == "none" else preset[4]
 	if id in ["blizzard", "hurricane"]:
 		notice = id
-	_check(_app.storefronts.notice == notice and _app.storefronts._notices[notice].visible, id + " school sign")
+	_check(_app.storefronts.notice == notice and _app.storefronts.boards.size() == 2, id + " notice")
+	for board: Node in _app.storefronts.boards.values():
+		_check(board.message == notice and board.read_row(0) == board._messages[notice][0],
+				id + " " + board.name)
 	var wet: bool = preset[2] != "clear"
 	var kit: RefCounted = _mix.motoring
 	_check(not kit._screens[0].visible and not kit._beams[0].visible, "parked car is off")

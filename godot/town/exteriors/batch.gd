@@ -9,9 +9,7 @@ var _colors := PackedColorArray()
 var _indices := PackedInt32Array()
 
 
-func bake(parent: Node, label: String, paint: Material, distance: float) -> void:
-	if _points.is_empty():
-		return
+func mesh_with(paint: Material) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _points
@@ -21,6 +19,13 @@ func bake(parent: Node, label: String, paint: Material, distance: float) -> void
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, paint)
+	return mesh
+
+
+func bake(parent: Node, label: String, paint: Material, distance: float) -> void:
+	if _points.is_empty():
+		return
+	var mesh := mesh_with(paint)
 	var instance := MeshInstance3D.new()
 	instance.name = label
 	instance.mesh = mesh

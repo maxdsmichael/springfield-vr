@@ -57,7 +57,6 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, lot: Dictionary)
 	_frame(front)
 	_roof()
 	_steeple()
-	_board()
 	_nave()
 	_b.frame = front
 	_d.frame = previous
@@ -281,16 +280,6 @@ func _rose() -> void:
 	_box(0,6.369,.248,.127,1.265,.069,WHITE)
 	_box(0,6.56,.246,.804,.132,.084,WHITE)
 
-
-func _board() -> void:
-	for s: int in [-1,1]:
-		_box(4.047+s*1.285,.498,.19,.134,.991,.137,FOREST)
-	_box(4.047,1.142,.244,3.427,1.379,.16,FOREST)
-	_box(4.047,1.016,.323,3.269,.961,.07,INK)
-	_b.lettering("FIRST CHURCH OF SPRINGFIELD",Vector3(4.047,1.658,.337),3.158,.156,WHITE)
-	_b.lettering("SUNDAY AT TEN",Vector3(4.047,1.302,.374),2.92,.158,BRASS)
-	_b.lettering("COME AS YOU ARE",Vector3(4.047,1.029,.374),2.914,.189,WHITE)
-	_b.lettering("STAY FOR THE COFFEE",Vector3(4.047,.756,.374),2.907,.184,WHITE)
 
 func _nave() -> void:
 	_box(0,.021,-7.51,12.821,.112,14.796,MAPLE)

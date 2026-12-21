@@ -60,6 +60,10 @@ func setup(app: Node, lots: Array) -> void:
 	_light(Vector3(-121.4,2.76,-4.73), Color("fff1ce"),4.85,1.73)
 	_light(Vector3(-128,2.65,1.52), WARM,4.15,1.18)
 	_light(Vector3(-128,2.9,7.11), WARM,6,1.45,true)
+	_light(lots[_site].entry + Vector3(-5.75, 2.24, 4.62), COOL, 3.05, 1.4, true)
+	_site = app.index["row-03"]
+	var porch: Vector3 = lots[_site].entry
+	_light(porch + Vector3(5.20, 1.04, 4.01), Color("ffecbd"), 3.35, 1.75, true)
 	_site = app.index.kwik
 	_light(Vector3(100,2.22,.23), Color("cafff1"),4.4,1.2)
 	_light(Vector3(94.48,1.83,-.87), COOL,4.5,1.51)

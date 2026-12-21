@@ -122,6 +122,7 @@ func _build_city() -> void:
 	parked.setup(self, roads, lots)
 	_attach(storefronts, "Storefronts")
 	storefronts.setup(shells.lights, lots)
+	preload("res://town/lots/marquee.gd").install(self)
 	streets = preload("res://town/streetscape/streetscape.gd").new()
 	_attach(streets, "Street furniture")
 	streets.setup(self, roads, lots)

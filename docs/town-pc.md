@@ -18,6 +18,17 @@ The first load builds the city and prepares the room materials. Start outside nu
 | 6 | Moe’s Tavern | Take a shot at the existing pool table. |
 | 7 | Power plant | Match the green columns to yellow with the three dials, press Start and take the runner to the office. |
 | 8 | Burns Manor | Walk through the gallery and lift a cup in the reception room. |
+| 0 | First Church | Read the sign to the right of the front walk. |
+
+## Change the signs
+
+Find the school sign left of the front walk and the church sign on the right. Try reading both during a hurricane.
+
+Stand within arm's reach. On desktop, hold the left mouse button over the middle of the glass and look up until it stays open. In VR, grab the lower rail and lift it. The glass swings out towards you. Give it room.
+
+Take a letter and let go against a slot. If the slot is full, the letters swap places. Miss and the letter goes back. The little bins along the bottom have spare letters and numbers. Put a letter back in the bins to remove it. On desktop, scroll to adjust your reach.
+
+Pull the cover down to close it. Each sign remembers your changes for each message, even when the weather changes or you play the intro. Tidy or leaving the game restores the original words.
 
 ## Behind the counter
 
@@ -97,6 +108,7 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `travel/route.gd` | `--route-pool` | Street clearances, jumps, walk and teleport through the doors and back, then a pool shot |
 | `interact.gd` | `--walk-plant` | Simulated grips, console, plant walk, sedan and street furniture |
 | `services.gd` | | Hookups, local outages, storm runoff and water balance |
+| `marquees.gd` | | Glass covers, sightlines, mouse and two-hand lettering, spare type and seasonal changes |
 | `seasons.gd` | | All twelve presets, the desktop and laser menus, classic playback, sound, driving and a simulated cinema. Use a window and add `--views` with an existing private folder to save pictures. |
 | `season_landscape.gd` | | Trees, roofs, streets and ground cover |
 | `festivals.gd` | | Decorations, mounting points, lights and power |
