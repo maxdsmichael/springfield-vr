@@ -42,7 +42,7 @@ const KEEP_CLEAR_742 := Rect2(-11.0, -25.0, 32.0, 48.0)
 # road and leave every door in view. By block: x, z, species, palette, size, seed.
 const TERRACE_TREES := {
 	Vector2i(3, 1): [
-		[-3.7, 9.9, 4, 1, 1.0, 17],
+		[-3.7, 9.7, 4, 1, 1.0, 17],     # inside the picket fence next door
 		[33.25, 9.98, 3, 0, 1.0, 40],
 	],
 	Vector2i(3, 2): [
@@ -765,7 +765,7 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 			float(db_edge["hi"]) - 9.2,
 			float(db_edge["lo"]) + 11.8,
 			float(db_edge["hi"]) - 11.8,
-			float(db_edge["lo"]) + 8.6,   # Evergreen Terrace: between the corner and the first drive
+			float(db_edge["lo"]) + 8.35,  # Evergreen Terrace: between the corner and the first drive
 		]
 		for db_along: float in db_spots:
 			var dx := db_along if db_ew else (db_road + db_sign * 6.28)
