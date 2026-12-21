@@ -67,6 +67,21 @@ static func porch_posts(kind: String) -> Array:
 	return [-1.8, 0.89] if kind == "milhouse" else [-POST_X, POST_X]
 
 
+# The porch and garage of a house in the world, as the rain map wants them: dry underneath.
+static func shelters(lot: Dictionary) -> Array:
+	var xs := porch_posts(lot.kind)
+	var reach := PORCH_REACH if lot.special else PORCH_SHORT
+	var plans := {Rect2(xs[0] - PORCH_END, 0.0, xs[1] - xs[0] + PORCH_END * 2.0, reach): PORCH_UNDER}
+	if GARAGES.has(lot.kind):
+		plans[GARAGES[lot.kind]] = GARAGE_WALL
+	var roofs := []
+	for plan: Rect2 in plans:
+		var corner := plan.position if lot.front == "south" else -plan.end
+		roofs.append({"rect": Rect2(Vector2(lot.entry.x, lot.entry.z) + corner, plan.size),
+				"floor": lot.floor, "height": plans[plan]})
+	return roofs
+
+
 # A flat piece that faces `out` whichever way its corners run, so mirrored halves share one line.
 static func plate(batch: Batch, out: Vector3, tint: Color, a: Vector3, b: Vector3, c: Vector3,
 		d := Vector3.INF) -> void:
