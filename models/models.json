@@ -190,7 +190,7 @@
     "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
     "licence": "CC0-1.0",
     "coloured": true,
-    "notes": "Swept tubular alto saxophone with flared bell, curved gooseneck, ebonite mouthpiece and pearl key cups, built by tools/blender/make_hero_models.py."
+    "notes": "Alto saxophone laid out from real instruments: a conical body and bow, flared bell with a rolled rim, curved neck, ebonite mouthpiece with reed and ligature, and full keywork (cups, arms, rods, pearls and a wire guard). Built by tools/blender/make_hero_models.py."
   },
   "rubber_duck": {
     "file": "rubber_duck.glb",
