@@ -29,7 +29,8 @@ func _init() -> void:
 				"outlet": Vector3(x + 0.45, -0.34, 12.25)})
 	buildings.setup(root, lots)
 	var batches := buildings.find_children("*", "MeshInstance3D", false, false)
-	assert(batches.size() == 2 and buildings.lights.get_child_count() == 1)
+	# The block's two merged meshes, then the music room's prints and its instruments.
+	assert(batches.size() == 4 and buildings.lights.get_child_count() == 1)
 	var glasswork := buildings.get_node("Windows")
 	var sheet: MeshInstance3D = glasswork.get_node("Glass one")
 	assert(sheet.visible and sheet.mesh.surface_get_material(0) is ShaderMaterial)
