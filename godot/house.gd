@@ -2266,7 +2266,10 @@ func _refresh_room_light(room: Node3D, panes_only := false) -> void:
 		# A yard's lamp (the porch light) lights it after dark: switched off, the yard is moonlight only, a
 		# shade darker. By day the sun outshines it, so it changes nothing.
 		var yard: Color = pal.yard
-		tint = yard.darkened(YARD_LAMP * (1.0 - yard.get_luminance()) * (1.0 - level))
+		var unlit := YARD_LAMP * (1.0 - yard.get_luminance()) * (1.0 - level)
+		if layout.has("town_rooms"):
+			yard = Color.WHITE   # the town's own dusk and night already fall on it
+		tint = yard.darkened(unlit)
 		lamps = tint
 	else:
 		tint = (pal.off as Color).lerp(pal.lit as Color, level)

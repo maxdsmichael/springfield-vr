@@ -18,7 +18,7 @@ const PLAZA_RISE: float = 0.0132
 const ALLEY_RISE: float = 0.0135
 const CURB_RISE: float = 0.018
 
-const ASPHALT: Color = Color("#696b82")
+const ASPHALT: Color = Color("#63668b")   # looks the same as the street at 742, across the join
 const PATCH_DARK: Color = Color("#5a5c73")
 const PATCH_LIGHT: Color = Color("#73758d")
 const TAR_SEAM: Color = Color("#47485b")

@@ -295,6 +295,10 @@ func run(app: Node) -> void:
 	_press(app.travel, KEY_9)
 	await _frames(41)
 	_check(body.global_position.distance_to(places.square)<.2 and app.car.visible, "travel after tour")
+	for id: String in ["flanders","milhouse","C2-s1"]:
+		var door: Vector3 = app.lots[app.index[id]].entry
+		_check(app.weather.cover.under_roof(door+Vector3(0,1.7,1.)),"the porch keeps rain off at "+id)
+		_check(not app.weather.cover.under_roof(door+Vector3(0,1.7,3.)),"rain falls on the walk at "+id)
 	print("LANDMARK CHECKS ",_count," failures ",_errors)
 	if _errors:
 		get_tree().quit(1)
