@@ -62,7 +62,10 @@ func setup(app: Node, lots: Array) -> void:
 	_light(Vector3(-128,2.9,7.11), WARM,6,1.45,true)
 	_site = app.index.kwik
 	_light(Vector3(100,2.22,.23), Color("cafff1"),4.4,1.2)
-	_light(Vector3(105.31,1.86,.62), COOL,3.5,1.27)
+	_light(Vector3(94.48,1.83,-.87), COOL,4.5,1.51)
+	_light(Vector3(103.3,2.21,1.72), Color("fff1d5"),4.1,1.49)
+	_light(Vector3(100,2.11,-3.87), COOL,4.15,1.33)
+	_light(Vector3(105.45,1.3,-2.26), Color("ffda94"),2.0,1.08)
 	_light(Vector3(100,2.69,5.44), WARM,6,2.28,true)
 	_site = app.index.moes
 	for x in [3.17,8.78]:
@@ -94,6 +97,8 @@ func _light(at: Vector3, tint: Color, reach: float, energy: float, night_only :=
 	light.omni_range = reach
 	light.omni_attenuation = 1.19
 	light.light_size = .11
+	if _lots[_site].id == "kwik":
+		light.light_specular = .035
 	light.distance_fade_enabled = true
 	light.distance_fade_begin = 32
 	light.distance_fade_length = 12

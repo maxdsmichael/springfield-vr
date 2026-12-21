@@ -73,11 +73,11 @@ func _bed() -> void:
 	block(Vector3(0, -0.0075, 0), Vector3(2.28, 0.015, 1.16), GREEN)
 	for side: float in [-1.0, 1.0]:
 		# Dark beds, maple caps and the green rubber nose.
-		block(Vector3(side * 1.193, 0.018, 0), Vector3(0.094, 0.067, 1.044), INK)
-		block(Vector3(side * 1.218, 0.018, 0), Vector3(0.044, 0.067, 1.30), INK)
+		block(Vector3(side * 1.171, 0.018, 0), Vector3(0.050, 0.067, 1.044), INK)
+		block(Vector3(side * 1.22, 0.018, 0), Vector3(0.048, 0.067, 1.308), INK)
 		block(Vector3(side * 1.193, 0.052, 0), Vector3(0.084, 0.006, 1.04), WOOD)
 		block(Vector3(side * 1.135, 0.018, 0), Vector3(0.030, 0.036, 2*(Table.Z - Table.CORNER)), Color("#125947"))
-		block(Vector3(0, 0.018, side * 0.639), Vector3(2.40, 0.067, 0.022), INK)
+		block(Vector3(0, 0.018, side * 0.641), Vector3(2.392, 0.067, 0.026), INK)
 		for end: float in [-1.0, 1.0]:
 			block(Vector3(end * 0.558, 0.018, side * 0.605), Vector3(0.991, 0.067, 0.083), INK)
 			block(Vector3(end * 0.558, 0.052, side * 0.607), Vector3(0.978, 0.006, 0.075), WOOD)
