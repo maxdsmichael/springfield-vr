@@ -2,7 +2,7 @@
   "room": "milhouse",
   "about": "Milhouse's house (the Van Houten split-ranch residence): a distinctive mid-century slatted entry foyer, indoor frontage planter bay and mudroom gallery opening into a lived-in coral-and-teak family TV lounge and breakfast-bar dinette, connected through a wide cased doorway to a kid's bedroom filled with eye-level shelves, constellation star art, pegboard, prize wheel and working toys. Format: docs/room-spec.md.",
   "size": [10, 10],
-  "offset": [34, -7, -0.34],
+  "offset": [34, -5.48, -0.34],
   "ceiling": 3,
   "floor_surface": "carpet",
   "wall_thickness": 0.06,

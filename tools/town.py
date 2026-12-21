@@ -57,7 +57,10 @@ def parcel(key, kind, x, z, w, d, h, side='south', special=False, entrance=None)
 # Keep the services, gutters and solid bounds on the same parcel when replacing
 # a generated building. The civic lawn runs from the hall steps to Main Street.
 LANDMARKS = {
-    'row-03': ('First Church of Springfield', 'church', -111, -10, 13, 15, 6.4),
+    # The church has its own corner across Oak Avenue. A house stands between it and the school, so
+    # you meet the two landmarks one at a time.
+    'row-03': ('First Church of Springfield', 'church', -78.5, -10, 13, 15, 6.4),
+    'C2-s1': ('', 'house', -107, -4.52, 11, 10, 5.5),
     'B3-n2': ('Candy Most Dandy', 'shop', -143.85, 28.92, 11.14, 15, 6.4),
     'B3-n3': ('Scoops', 'shop', -123.32, 30.01, 13.18, 13, 6.4),
     'C3-n2': ('Records', 'office', -61.78, 30.26, 13.56, 12, 6.2),
@@ -128,7 +131,7 @@ def street_plan(root):
         ('shop',113,-56,14,14,4,'north'),('shop',-14,74,8,11,5,'south'),
         ('shop',14,73,13,12,5,'south'),('apartment',31,71,19,14,11,'south'),
         ('shop',-13,28,10,11,4,'north'),('shop',18,28,13,11,4,'north'),
-        ('office',35,28,15,14,19,'north'),('warehouse',146,134,11,22,6,'south'),
+        ('apartment',35,28,15,14,6,'north'),('warehouse',146,134,11,22,6,'south'),
         ('warehouse',197,141,12,15,8,'south')
     )):
         lots.append(parcel('row-%02d'%index,kind,x,z,w,d,h,front))
