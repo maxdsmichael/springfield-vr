@@ -119,6 +119,14 @@ func _environment(env: Environment) -> void:
 		env.ssao_power = 1.8
 		env.ssao_light_affect = 0.42
 		env.ssao_detail = 0.55
+		if house.layout.has("town_rooms"):
+			# At grazing angles the depth edge of a ceiling can lock the
+			# half-size AO samples into a moving sawtooth along the wall.
+			# Blend across the seam, keeping the broad contact shadow.
+			env.ssao_detail = .24
+			env.ssao_sharpness = .4
+			RenderingServer.environment_set_ssao_quality(
+				RenderingServer.ENV_SSAO_QUALITY_MEDIUM, true, .5, 3, 50., 300.)
 		env.glow_enabled = true
 		env.glow_intensity = 0.45
 		env.glow_hdr_threshold = 1.06

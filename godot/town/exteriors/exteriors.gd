@@ -704,9 +704,13 @@ func _pitched(w: float, h: float, d: float) -> void:
 
 
 func _flat(w: float, h: float, d: float) -> void:
-	_shell.box(Vector3(0, h + 0.056, 0), Vector3(w + 0.2, 0.1, d + 0.2), _roof.darkened(0.17))
+	# The tavern has its own raised shopfront at the roof's front edge.
+	# Stop the slab and side caps behind it, keeping the rear lip in place.
+	var inset := .06 if _kind == "moes" else 0.
+	var depth := d + .2 - inset
+	_shell.box(Vector3(0, h + 0.056, -inset*.5), Vector3(w + 0.2, 0.1, depth), _roof.darkened(0.17))
 	for side in [-1, 1]:
-		_shell.box(Vector3(side * w / 2, h + 0.21, 0), Vector3(0.24, 0.4, d + 0.2), _roof)
+		_shell.box(Vector3(side * w / 2, h + 0.21, -inset*.5), Vector3(0.24, 0.4, depth), _roof)
 		if side == 1 and _kind in ["moes", "kwik", "school", "plant"]:
 			continue
 		_shell.box(Vector3(0, h + 0.2, side * d / 2), Vector3(w + 0.26, 0.38, 0.22), _roof)

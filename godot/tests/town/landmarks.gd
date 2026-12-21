@@ -194,6 +194,15 @@ func _music_prints(shells: Node3D) -> void:
 	# The south and north walls of the music passage face each other.
 	# Each sheet is two triangles, including its letters, border and notes.
 	var points := sheets.mesh.get_faces()
+	var stand := preload("res://town/opening/music.gd").ROOM * Transform3D(
+		Basis(Vector3.RIGHT,-1.083), Vector3(0,1.154,-4.33))
+	var local := stand.affine_inverse()
+	var score := 0
+	for point in points:
+		var p: Vector3 = local * point
+		if absf(p.x) < .52 and absf(p.y) < .29 and absf(p.z-.032) < .0001:
+			score += 1
+	_check(score == 12, "two flat pages on the conductor's stand")
 	for wall: float in [-6.50, -8.60]:
 		var into_hall := 1.0 if wall == -8.60 else -1.0
 		var count := 0

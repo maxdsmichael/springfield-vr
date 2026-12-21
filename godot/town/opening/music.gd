@@ -44,13 +44,13 @@ func build(shell: Batch, detail: Batch, parent: Node3D) -> void:
 	_prints.set_material(preload("res://town/opening/music_prints.tres"))
 	_hall()
 	_decor()
+	_ensemble()
 	var paper := MeshInstance3D.new()
 	paper.name = "Music room prints"
 	paper.mesh = _prints.commit()
 	paper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	paper.set_meta(&"no_ink", true)
 	parent.add_child(paper)
-	_ensemble()
 	shell.frame = saved
 	detail.frame = saved
 
@@ -70,16 +70,20 @@ func _panels(width: float, holes: Array[Rect2] = []) -> void:
 		if cut.position.y <= 0:
 			continue
 		var mid := cut.get_center()
+		# The casing laps the lining and the reveal. Butt each rail
+		# against its post instead of crossing it at the same depth.
+		var half := cut.size*.5 - Vector2(.02,.024)
+		var rail := half.x - .027
 		for side: float in [-1,1]:
-			_s.box(Vector3(mid.x + side * 1.397, mid.y, .018), Vector3(.072,2,.082), PLUM)
-			_s.box(Vector3(mid.x, mid.y + side * .965, .02), Vector3(2.72,.068,.086), PLUM)
-			_s.box(Vector3(mid.x + side*.680,mid.y+.19,-.019),Vector3(1.331,.049,.065),PLUM)
-		_s.box(Vector3(mid.x,mid.y,-.019),Vector3(.054,1.86,.065),PLUM)
+			_s.box(Vector3(mid.x+side*(half.x+.044),mid.y,.01), Vector3(.088,2,.098), PLUM)
+			_s.box(Vector3(mid.x,mid.y+side*(half.y+.044),.012), Vector3(half.x*2,.088,.102), PLUM)
+			_s.box(Vector3(mid.x+side*(rail*.5+.027),mid.y+.19,-.019), Vector3(rail,.049,.065), PLUM)
+		_s.box(Vector3(mid.x,mid.y,-.019),Vector3(.054,half.y*2,.065),PLUM)
 		_s.box(Vector3(mid.x, 1.234, .077), Vector3(2.98,.08,.202), OAK)
 
 
 func _floor() -> void:
-	_s.box(Vector3(0, 3.955, -5.44), Vector3(8.64, .07, 10.84), Color("ffe0a2"))
+	_s.box(Vector3(0, 3.955, -5.44), Vector3(8.67, .07, 10.87), Color("ffe0a2"))
 	_s.frame = ROOM * Transform3D(Basis(Vector3.RIGHT,-PI/2), Vector3.ZERO)
 	_s.panel(0, 5.44, .004, 8.64, 10.84, NAVY)
 	for i in 12:
@@ -133,7 +137,7 @@ func _decor() -> void:
 	_notice(1.38, 1.97, .151, .51, .57, PAPER, 0)
 	_notice(1.62, 2.77, .151, .38, .46, Color("f6cc85"), 1)
 	_notice(2.29, 2.15, .151, .67, .9, Color("d69860"), 2)
-	_notice(2.72, 2.79, .151, .54, .35, PAPER, 3)
+	_notice(2.72, 2.84, .151, .54, .35, PAPER, 3)
 	_notice(3.21, 2.24, .151, .35, .53, PAPER, 4)
 	_notice(3.79, 2.66, .151, .53, .79, Color("c7ded4"), 5)
 	_notice(3.8, 1.77, .151, .49, .24, Color("ffdb90"), 1)
@@ -253,22 +257,9 @@ func _stand(at: Vector3, conductor: bool) -> void:
 	_s.box(Vector3.ZERO,Vector3(w,h,.043),INK)
 	_s.panel(0,0,.029,w-.026,h-.029, METAL)
 	_s.box(Vector3(0,-h/2,.053),Vector3(w+.008,.032,.073),METAL)
-	for s: float in [-1,1]:
-		var page := s*w*.214
-		_d.panel(page,0,.037,w*.419,h*.856,PAPER)
-		if not conductor:
-			for row in 4:
-				_d.panel(page,(row-1.5)*.061,.041,w*.35,.014,METAL)
-			continue
-		for row in 2:
-			var center := (row-.5)*.209
-			for k in 5:
-				_d.panel(page,center+(k-2)*.019,.042,w*.349,.007,INK)
-			for k in 8:
-				var x := page-.148+k*.041
-				var height := center+.009*((k*7+row*3)%8-4)
-				_d.box(Vector3(x,height,.049),Vector3(.024,.017,.007),INK)
-				_d.panel(x+.009,height+.032,.051,.006,.067,INK)
+	for i in 2:
+		var page := (i-.5)*w*.428
+		_sheet(Vector3(page,0,.032),Vector2(w*.419,h*.856),Rect2(1440+304*i,1816,288,216))
 	if conductor:
 		_beam(Vector3(.32,-.167,.109),Vector3(.487,.206,.068),.018,RED)
 	_zone()
