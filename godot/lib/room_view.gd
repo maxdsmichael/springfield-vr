@@ -682,7 +682,11 @@ func _town_detail(part: MeshInstance3D) -> void:
 	part.visibility_range_end = 34.0 + radius
 	part.visibility_range_end_margin = 7.0
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
-		part.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		# Same depth rule as the movable props in House.set_distance_lod.
+		if part.mesh and part.mesh.get_surface_count() > 1:
+			part.visibility_range_end_margin = 2.0
+		else:
+			part.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 
 func _visuals(top: Node) -> Array:

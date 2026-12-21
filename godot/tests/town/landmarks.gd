@@ -36,7 +36,7 @@ func _detail(house: Node) -> void:
 		if item.material_override == house.ink_material or item.material_override == house.line_material:
 			stroke = item
 			tier = pair[1]
-		else:
+		elif item is MeshInstance3D and item.mesh and item.mesh.get_surface_count() == 1:
 			mesh = item
 		if mesh and stroke:
 			break
@@ -54,11 +54,23 @@ func _detail(house: Node) -> void:
 	for paint: ShaderMaterial in house._ink_ranges[tier]:
 		_check(is_equal_approx(paint.get_shader_parameter("ink_end"), stroke.visibility_range_end),
 			"ink tapers to its cull distance")
+	# The cover and printed pages occupy the same silhouette through
+	# the small ground-floor window just east of the entrance.
+	var book := house.get_node("school/lesson book") as MeshInstance3D
+	_check(book.mesh.get_surface_count() > 1, "lesson book has distinct pages and cover")
+	_check(book.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED,
+		"opaque cover hides the pages throughout the approach")
 	house.set_distance_lod(0.)
+	_check(book.visibility_range_end == 0 and book.visibility_range_end_margin == 0,
+		"unlimited range resets the book cutoff and hysteresis")
 	_check(mesh.visibility_range_end == 0 and stroke.visibility_range_end == 0, "unlimited detail")
 	for paint: ShaderMaterial in house._ink_ranges[tier]:
 		_check(paint.get_shader_parameter("ink_end") == 0., "no taper at unlimited range")
 	house.set_distance_lod(saved)
+	var nearest_cut := book.visibility_range_end - book.visibility_range_end_margin
+	var center := book.global_transform * book.get_aabb().get_center()
+	for eye: Vector3 in [Vector3(-128,1.38,47), Vector3(-127.7,1.46,54)]:
+		_check(nearest_cut > eye.distance_to(center), "book stays solid for both directions of the walk")
 
 
 func _approach(app: Node, pilot: Node) -> void:

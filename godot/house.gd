@@ -1431,8 +1431,11 @@ func _apply_distance_lod() -> void:
 			if pc:
 				if mesh_end > 0.0:
 					# Keep the fade beyond a 16 m sightline even at .8.
-					# At PC detail (1.25), finish before the town group ends.
 					mesh_end = 26.0 + diag * 16.0
+					# Layered solids cannot alpha-fade. Let them recede to a
+					# few pixels before culling, still subject to room visibility.
+					if mi.mesh.get_surface_count() > 1:
+						mesh_end = maxf(mesh_end, diag * 128.0)
 				# Start thinning where the old outline would have vanished.
 				outline_end *= 2.0
 			# Keep the entry hardware and the mailbox lid with their
@@ -1482,10 +1485,17 @@ func set_distance_lod(scale: float) -> void:
 	var fade := OS.has_feature("pc") and RenderingServer.get_current_rendering_method() == "forward_plus"
 	for pair: Array in _distance_lod:
 		if is_instance_valid(pair[0]):
-			var part := pair[0] as GeometryInstance3D
+			var part := pair[0] as MeshInstance3D
 			var reach: float = pair[1] * scale
 			part.visibility_range_end = reach
-			if fade and part.material_override != ink_material and part.material_override != line_material:
+			if not fade or part.material_override == ink_material or part.material_override == line_material:
+				continue
+			# Alpha sorting can put a book's pages in front of its cover.
+			# Keep the depth test and use the margin for hysteresis instead.
+			if part.mesh and part.mesh.get_surface_count() > 1:
+				part.visibility_range_end_margin = minf(2.0, reach * .05)
+				part.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			else:
 				part.visibility_range_end_margin = minf(8.0, reach * .2)
 				part.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
