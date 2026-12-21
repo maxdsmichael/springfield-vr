@@ -115,7 +115,7 @@ func _physics_process(dt: float) -> void:
 		var stick := _player.left.get_vector2("primary")
 		stick.x += float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
 		stick.y += float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
-		if _neutral and stick.length() < .16:
+		if _neutral and (not get_viewport().use_xr or stick.length() < .16):
 			_neutral = false
 		if not _neutral:
 			_drive(_axis(stick.x), _axis(stick.y), dt)

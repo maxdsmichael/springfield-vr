@@ -67,6 +67,9 @@ func run(app: Node) -> void:
 				inside = Vector3(4.0, GRADE, 16.98)
 			var walked := await _cross(at, inside, i == 0)
 			_record(name_id, "walk in" if i else "curb out", walked, why)
+			if i > 0:
+				var opened: bool = app.get_node("Tavern entrance").open if name_id == "moes" else app.get_node("Entrances").opened.get(name_id,false)
+				_record(name_id, "door opens on approach", opened, "open=%s" % opened)
 			var returned := await _cross(inside, at, i == 0)
 			_record(name_id, "walk back", returned and walked, why if walked else "outbound incomplete")
 			if i > 0:

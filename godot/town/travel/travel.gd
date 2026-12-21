@@ -44,6 +44,7 @@ var _grab := false
 var _use := false
 var _poke := false
 var _distance := 0.65
+var _wrist := 0.0
 var _tip := [Vector3.ZERO, Vector3.ZERO, null]
 var _last_pos := Vector3.INF
 var _hidden := false
@@ -234,6 +235,7 @@ func _cancel() -> void:
 		_keyboard.push = Vector2.ZERO
 		_set_bridge(false)
 		_grab = false
+		_wrist = 0.0
 		_use = false
 		_poke = false
 		_rest()
@@ -294,6 +296,7 @@ func _input(event: InputEvent) -> void:
 		match event.button_index:
 			MOUSE_BUTTON_LEFT:
 				_grab = event.pressed
+				_wrist = 0.0
 				_draw = 0.0
 			MOUSE_BUTTON_RIGHT:
 				if event.pressed:
@@ -302,7 +305,11 @@ func _input(event: InputEvent) -> void:
 					_release = true
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 				if event.pressed:
-					_distance = clampf(_distance + (0.06 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -0.06), 0.22, 1.1)
+					var turn := 1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0
+					if _player.grabber.held(_player.right) is Knob:
+						_wrist += 0.45 * turn
+					else:
+						_distance = clampf(_distance + .06 * turn, .22, 1.1)
 		set_physics_process(true)
 
 
@@ -365,7 +372,11 @@ func _desktop(space: PhysicsDirectSpaceState3D) -> void:
 		if not hit.is_empty():
 			stop = hit.position
 			_distance = clampf(eye.origin.distance_to(stop), 0.22, 1.1)
-	hand.global_transform = Transform3D(eye.basis, stop - ray * 0.045)
+	var palm := eye.basis
+	var grip := _player.grabber.held(hand) as Knob
+	if grip:
+		palm = Basis((grip.part.global_basis * grip.axis).normalized(), _wrist) * palm
+	hand.global_transform = Transform3D(palm, stop - ray * 0.045)
 	if _poke and not _grab:
 		# Flat mode has no tracked fingertip. Supply the same two contact
 		# points used by the house's --hand camera, leaving switches in charge.
