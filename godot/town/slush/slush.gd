@@ -13,7 +13,7 @@ func setup(app: Node, lots: Array) -> void:
 	var rect: Rect2 = site.rect
 	var origin := Vector3(rect.position.x, site.floor, rect.end.y)
 	transform = Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT),
-			origin + Vector3(11.686, .9, -3.57))
+			origin + Vector3(9.006, .9, -5.85))
 	var paint := StandardMaterial3D.new()
 	paint.vertex_color_use_as_albedo = true
 	paint.vertex_color_is_srgb = true

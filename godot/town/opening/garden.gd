@@ -59,7 +59,7 @@ func _chiller(glass: Node) -> void:
 			trim.lettering("PRIVATE", Vector3(0,1.77,.024),.8,.143,INK)
 		else:
 			panes.panel(cx,1.238,.006,1.227,2.064,glass.CLEAR)
-		b.box(Vector3(cx-.537,1.22,.057),Vector3(.049,.46,.081),Color("bbc1d7"))
+		b.box(Vector3(cx-.6,1.22,.045),Vector3(.049,.46,.081),Color("bbc1d7"))
 	for i in 4:
 		b.box(Vector3(1.296*(i-1.5),1.24,-.312),Vector3(.063,2.08,.704),TIN)
 	panes.bake(lot._body, "Drinks", glass.glazing, 52)

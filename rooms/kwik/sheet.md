@@ -14,7 +14,7 @@ The room measures 14 m east to west and 11 m south to north. Its ceiling is 3.5 
 
 ## Layout
 
-Enter with the checkout on your right. The till faces the staff aisle between the candy counter and the drinks machines. The front glass, magazine bins and bargain table line up with the till. The centre aisle leads past two rows of orange shelves to a refrigerated back wall. Turn left for the other coolers. The stockroom door stays closed. This plan keeps one orientation across shots and leaves extra room to turn in VR.
+Enter with the checkout on your right. The till faces the staff aisle between the candy counter and the shelves of small goods. Two vending machines and a storage rack stand behind those shelves. The front glass, magazine bins and bargain table line up with the till. The frozen drink machine and the coffee stand on their own island past the checkout, facing the customers. Its far side is a snack rack. You can walk all the way round it. The centre aisle leads past two rows of orange shelves to a refrigerated back wall. Turn left for the other coolers. The stockroom door stays closed. This plan keeps one orientation across shots and leaves extra room to turn in VR.
 
 ## Props
 
@@ -24,16 +24,17 @@ Enter with the checkout on your right. The till faces the staff aisle between th
 | counter snack box | x 0.22–0.26, z 0.18–0.22 | grabbable | room geometry |
 | back stockroom door | x 0.92–1, z 2.12–2.2 | fixed | room geometry |
 | checkout cupboard | y 1.7–1.8, z 0.85–0.91 | fixed | room geometry |
-| beverage cupboard | y 3.45–3.55, z 0.83–0.89 | fixed | room geometry |
+| beverage cupboard | y 2.17–2.27, z 0.83–0.89 | fixed | room geometry |
+| back counter cupboard | y 3.19–3.29, z 0.83–0.89 | fixed | room geometry |
 | back rack west | x 1.88–1.96, z 1.8–1.88 | fixed | storage_shelves |
 
 ## Interactive
 
-Turn the counter snack box around. Take a mug to either Squishee paddle. Test a partial fill, then change flavours. At the register, enter 2, 9, 9 and press CASH. Look at both displays and close the tray by hand. Shelf stock and the change insert are fixed. See the [PC controls](../../docs/town-pc.md).
+Turn the counter snack box around. Take a mug from beside the coffee to either Squishee paddle. Test a partial fill, then change flavours. At the register, enter 2, 9, 9 and press CASH. Look at both displays and close the tray by hand. Shelf stock and the change insert are fixed. See the [PC controls](../../docs/town-pc.md).
 
 ## Checks
 
-The room has 6 inspection views in [the spec](spec.json). Model sources and licences are in the [catalogue](../../models/models.json).
+The room has 8 inspection views in [the spec](spec.json). Model sources and licences are in the [catalogue](../../models/models.json).
 
 ## Headset walkthrough
 

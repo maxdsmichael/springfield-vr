@@ -25,7 +25,7 @@ func run(app: Node) -> void:
 	var ready := grape != null and cherry != null and cups.size() == 3 and is_instance_valid(WaterDrain.municipal)
 	_check(ready,"two installed valves, municipal meter and three portable mugs")
 	if ready:
-		app.player.spawn(Vector3(103.85,-.34,.43),-PI/2)
+		app.player.spawn(Vector3(101.17,-.34,-1.85),-PI/2)
 		await _frames(10)
 		app.player.head.look_at(grape.to_global(Valve.SPOUT))
 		app.house.view.look(app.player.head)
@@ -45,8 +45,8 @@ func _exercise(grape: Valve,cherry: Valve,cups: Array[Vessel]) -> void:
 	await _frames(5)
 	_check(_meter() == before and not grape.is_physics_processing() and not cherry.is_physics_processing(),
 			"no vessel, no flow, both asleep")
-	_check(grape.to_global(Valve.SPOUT).distance_to(Vector3(104.573,.726,.215)) < .001 and
-			cherry.to_global(Valve.SPOUT).distance_to(Vector3(104.573,.726,.645)) < .001,
+	_check(grape.to_global(Valve.SPOUT).distance_to(Vector3(101.893,.726,-2.065)) < .001 and
+			cherry.to_global(Valve.SPOUT).distance_to(Vector3(101.893,.726,-1.635)) < .001,
 			"nozzles coincide with shop barrels")
 	# Exercise the actual Area3D callbacks. Never call the valves' tick or inject a fill.
 	_place(cups[0],grape, .066)
