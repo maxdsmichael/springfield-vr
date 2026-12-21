@@ -96,6 +96,47 @@ func _approach(app: Node, pilot: Node) -> void:
 	_check(not app.shells.paint.disable_receive_shadows, "street still receives shadows")
 
 
+# Exercise discontinuous seeks too. A cut must not depend on whether
+# the player saw the previous shot or arrived here from a later one.
+func _opening_cues(pilot: Node) -> void:
+	var cues: Node3D = pilot._cues
+	pilot.pose(306.)
+	_check(pilot._lesson.is_visible_in_tree(), "lesson already in place through the window")
+	pilot.pose(415.)
+	var resting: float = pilot._lesson._hammer.rotation.z
+	pilot.pose(416.)
+	_check(pilot._lesson._hammer.rotation.z > resting, "hammer strikes on the school bell")
+	pilot.pose(519.)
+	_check(absf(pilot._board.position.y+.205)<.05, "wheels return to the pavement")
+	pilot.pose(735.)
+	_check(cues._display.visible and cues._beam.visible and not cues._gag.visible,
+		"first scan leaves the ordinary display in frame")
+	pilot.pose(741.)
+	_check(cues._gag.visible and cues._beam.visible and not cues._display.visible,
+		"second scan replaces the subtotal")
+	var pose_on_belt: Transform3D = cues._pacifier.transform
+	pilot.pose(746.)
+	_check(not cues._display.visible and not cues._gag.visible, "total before the cart cut")
+	pilot.pose(747.)
+	_check(pilot._bag.position.y > 2.0, "the second bag has not landed")
+	pilot.pose(774.)
+	_check(pilot._bag.position.y < .056, "paper bag touches down on the wire shelf")
+	pilot.pose(1011.)
+	_check(cues._sax.visible and not cues._baton.visible, "sax exits after the downbeat")
+	pilot.pose(1501.)
+	_check(pilot._board.visible and pilot._board.position.y >= 1.5, "board on the car roof")
+	pilot.pose(1542.)
+	_check(cues._cycle.visible, "music ride crosses the drive")
+	pilot.pose(1721.)
+	_check(cues._board.visible and cues._sax.visible and cues._bundle.visible and
+		cues._rod.visible and cues._pacifier.visible, "five objects land for the couch gag")
+	pilot.pose(741.)
+	_check(cues._pacifier.transform.is_equal_approx(pose_on_belt) and not cues._sax.visible
+		and not cues._cycle.visible and not pilot._drive._driveway, "seeking back resets staged props")
+	pilot.pose(1726.)
+	_check(not cues._gag.visible and not cues._pacifier.visible, "no overlays during credits")
+
+
 func run(app: Node) -> void:
 	await _frames(12)
 	var places: Dictionary = app.destinations
@@ -169,6 +210,7 @@ func run(app: Node) -> void:
 	pilot.pose(36.)
 	_check(pilot._cards._fade.color.a < .001,"title fade clear at 36")
 	_approach(app, pilot)
+	_opening_cues(pilot)
 	pilot.pose(1103.)
 	_check(pilot._rod.visible,"capsule appears before toss")
 	pilot.pose(1154.)

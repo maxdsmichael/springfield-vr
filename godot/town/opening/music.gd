@@ -390,6 +390,14 @@ func _tuba() -> void:
 	_pipe(p+axis*.801,p+axis*.812,.375,.375,Color("ad6530"),14)
 
 
+# The hall shot uses the same instrument as the first chair.
+func solo(parent: Node3D, paint: Material) -> void:
+	_d = Batch.new()
+	_d.frame = Transform3D(Basis.IDENTITY,Vector3.DOWN*.487)
+	_sax()
+	_d.bake(parent,"Solo",paint,0)
+
+
 func _sax() -> void:
 	# Bent neck, hooked bow, lilac palm keys and a broad upturned bell.
 	var path := [

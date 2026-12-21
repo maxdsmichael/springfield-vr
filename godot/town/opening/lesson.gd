@@ -21,6 +21,7 @@ var _hammer := Node3D.new()
 var _track := PackedVector3Array()
 var _marks: Array[Node3D] = []
 var _hood := Node3D.new()
+var _alarm := Node3D.new()
 var _slide := Node3D.new()
 var _ram: Node3D
 var _grip := Node3D.new()
@@ -41,7 +42,7 @@ func setup(_app: Node) -> void:
 
 
 func pose(camera: Camera3D, seconds: float) -> void:
-	_school.visible = seconds < 21
+	_school.visible = seconds < 22.2
 	_plant.visible = not _school.visible
 	if _school.visible:
 		_class_pose(camera, seconds)
@@ -192,10 +193,11 @@ func _class_pose(camera: Camera3D, seconds: float) -> void:
 		_marks[i].scale.x = clampf(progress-i,.002,1)
 	var index := mini(int(progress),_marks.size()-1)
 	var tip := _track[index*2].lerp(_track[index*2+1], progress-index)
-	var ring := maxf(0,seconds-16.03)
-	_minute.rotation.z = .105*(1-smoothstep(15.9,16.04,seconds))
-	_hammer.rotation.z = .19 + .34*sin(ring*49)*maxf(0,1-ring*.73)
-	var fall := smoothstep(17.28,17.53,seconds)
+	var ring := maxf(0,seconds-17.33)
+	_minute.rotation.z = .105*(1-smoothstep(17.19,17.33,seconds))
+	_hammer.rotation.z = .08 if ring == 0 else .32+.299*cos(ring*49.)
+	_hammer.rotation.z *= 1.-smoothstep(21.42,21.8,seconds)
+	var fall := smoothstep(17.33,17.53,seconds)
 	_chalk.position = tip.lerp(Vector3(2.147,-.581,.056),fall*fall)
 	var hop := clampf((seconds-17.525)/.406,0,1)
 	_eraser.position = Vector3(2.116+.073*hop,-.66+.138*4*hop*(1-hop),.047)
@@ -241,6 +243,11 @@ func _station() -> void:
 		_circle(b,lamp+Vector3.BACK*.009,.066,RED if i else Color("41b679"),20)
 	for x: float in [-1.33,.212]:
 		b.box(Vector3(x,2.671,-.667),Vector3(.046,.211,.047),METAL)
+	_plant.add_child(_alarm)
+	var signal_lamp := Batch.new()
+	_circle(signal_lamp,Vector3(.324,2.243,-.586),.077,Color("ff8340"))
+	_circle(signal_lamp,Vector3(.324,2.243,-.581),.049,Color("ffff99"))
+	signal_lamp.bake(_alarm,"Whistle light",_paint,0)
 	# The red tray is open at the top. The rod can fall below its lip.
 	b.box(Vector3(-.41,.703,-.033),Vector3(1.065,.654,.414),RED)
 	b.box(Vector3(-.41,.978,-.038),Vector3(1.325,.18,.654),INK)
@@ -325,7 +332,9 @@ func _plant_pose(camera: Camera3D, seconds: float) -> void:
 	_view(camera,eye,focus,lerpf(39,52,pull))
 	_hood.position = Vector3(0,1.616+2.253*smoothstep(22.55,23.15,seconds),.481)
 	var lift := smoothstep(22.76,23.45,seconds)
-	var sweep := smoothstep(23.94,25.30,seconds)
+	# The long whistle ends with the short metallic release.
+	_alarm.visible = seconds >= 24.08 and seconds < 25.65
+	var sweep := smoothstep(24.08,25.30,seconds)
 	var recoil := smoothstep(25.68,26.19,seconds)
 	var toss := smoothstep(25.37,25.71,seconds)
 	var x := .647*lift-.992*sweep-.213*toss+.886*recoil
@@ -335,16 +344,16 @@ func _plant_pose(camera: Camera3D, seconds: float) -> void:
 	_grip.position = Vector3(x,y,0)
 	var roll := .68*lift+.831*sweep-.387*toss
 	_grip.rotation.z = roll
-	var release := smoothstep(25.59,25.76,seconds)
+	var release := smoothstep(25.48,25.67,seconds)
 	for i in 2:
 		_jaws[i].rotation.y = (i*2-1)*.851*release
-	if seconds < 25.68:
+	if seconds < 25.59:
 		_rod.position = _grip.position
 		_rod.rotation.z = roll
 	else:
 		# Release on the downbeat. Use a constant-gravity arc and let the
 		# spent rod bounce once onto its side in the open receptacle.
-		var t := seconds-25.68
+		var t := seconds-25.59
 		var time := minf(t,1.068)
 		_rod.rotation.z = 1.132 + (2.5*PI-1.132)*time/1.068
 		var height := 1.66 + 4.82*time - 4.91*time*time

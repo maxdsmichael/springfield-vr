@@ -290,7 +290,7 @@ func _view(camera: Camera3D, eye: Vector3, aim: Vector3, angle: float) -> void:
 func pose(camera: Camera3D, seconds: float) -> void:
 	_stage(seconds >= 60.643907)
 	_saloon.body.visible = seconds < 54.095698 or _driveway
-	_wagon.body.visible = seconds >= 54.095698 and (not _driveway or seconds >= 65.69)
+	_wagon.body.visible = seconds >= 54.095698 and (not _driveway or seconds >= 65.37)
 	_saloon.door.rotation.y = 0
 	_dust(seconds)
 	if _driveway:
@@ -303,7 +303,7 @@ func pose(camera: Camera3D, seconds: float) -> void:
 
 func _sedan(camera: Camera3D, t: float) -> void:
 	var travel := (t-43.585)*12.5
-	var swerve := smoothstep(46.13,46.68,t)
+	var swerve := smoothstep(46.41,47.29,t)
 	var at := Vector3(-74+travel,-.337,18.31+1.16*swerve)
 	var yaw := -PI/2 - .204*sin(PI*swerve)
 	_saloon.run(at,yaw,travel,-1.2*sin(PI*swerve)+.08*sin(travel*.56))
@@ -320,7 +320,7 @@ func _sedan(camera: Camera3D, t: float) -> void:
 func _dust(t: float) -> void:
 	for i in _puffs.size():
 		var puff := _puffs[i]
-		var age := t - 46.881 - i*.034
+		var age := t - 47.024 - i*.034
 		puff.visible = age > 0 and t < 47.631
 		if not puff.visible:
 			continue
@@ -333,10 +333,19 @@ func _dust(t: float) -> void:
 
 func _steering(camera: Camera3D, t: float) -> void:
 	# Intercut the wheel and long lens shots. The road always moves past the seats.
-	var turn := .82*sin((t-54.1)*5.46) + .29*sin((t-54.1)*8.7)
+	var left := smoothstep(53.9,54.24,t)-smoothstep(54.28,54.79,t)
+	var right := smoothstep(54.86,55.19,t)-smoothstep(55.34,55.84,t)
+	var skid := smoothstep(56.01,56.48,t)-smoothstep(56.63,57.09,t)
+	var turn := 1.21*(left-right+skid)+.21*sin((t-54.1)*5.46)
 	var distance := (t-54.095698)*16.5
 	var at := Vector3(128.0-distance,-.337,15.17+.33*sin(distance*.2))
-	_wagon.run(at,PI/2+.066*cos(distance*.2),distance,turn)
+	_wagon.run(at,PI/2+.16*turn,distance,turn)
+	# The two short honks have separate attacks. Depress the toy hub
+	# and let the wheel spring back between them.
+	var beep := smoothstep(59.325,59.394,t)-smoothstep(59.55,59.68,t)
+	beep += smoothstep(59.787,59.86,t)-smoothstep(60.01,60.17,t)
+	_wagon.toy.position.z = -.299+.037*beep
+	_wagon.toy.scale = Vector3.ONE*(1.-.146*beep)
 	if t >= 54.846448 and t < 55.346948:
 		_view(camera,Vector3(105.71,3.61,20.52),Vector3(110.49,.301,15.33),43)
 	elif t >= 56.05599 and t < 56.639907:
@@ -347,6 +356,7 @@ func _steering(camera: Camera3D, t: float) -> void:
 		var eye := Vector3(x,1.161+.008*sin(t*19),lerpf(-.73,-1.366,reveal))
 		var aim := Vector3(x,1.058+.092*reveal,-.108)
 		_view(camera,_wagon.body.global_transform * eye,_wagon.body.global_transform * aim,lerpf(48,43,reveal))
+		camera.rotate_object_local(Vector3.FORWARD,.058*turn+.032*beep)
 
 
 func _drive(car: PictureCar, x: float, z: float, turn: float) -> void:
@@ -357,21 +367,32 @@ func _drive(car: PictureCar, x: float, z: float, turn: float) -> void:
 
 
 func _home(camera: Camera3D, t: float) -> void:
-	var brake := clampf((t-61.005)/1.443,0,1)
+	var brake := clampf((t-60.975)/1.267,0,1)
 	var z := 6.612 + 10.66*pow(1-brake,1.65)
 	_drive(_saloon,15.085,z,.12*(1-brake))
-	_lift(smoothstep(61.455,62.707,t))
-	_saloon.door.rotation.y = -.87*(smoothstep(62.723,63.062,t)-smoothstep(64.544,64.899,t))
+	_lift(smoothstep(61.718,62.595,t))
+	_saloon.door.rotation.y = -.87*(smoothstep(62.91,63.15,t)-smoothstep(64.18,64.40,t))
+	# Let the impacts read through the suspension, with no impulses
+	# applied to the player's parked car.
+	var roof := sin(PI*clampf((t-62.56)/.27,0,1))
+	var jolt := sin(PI*clampf((t-64.25)/.35,0,1))
+	_saloon.body.position.y -= .058*roof
+	_saloon.body.rotate_object_local(Vector3.BACK,.046*jolt)
+	_wagon.toy.scale = Vector3.ONE
+	_wagon.toy.position.z = -.299
 	if _wagon.body.visible:
-		var u := clampf((t-65.69)/1.743,0,1)
-		var stop := 1.062 + 12.7*pow(1-u,1.51)
+		var u := clampf((t-65.37)/1.96,0,1)
+		var stop := 1.062 + 15.63*pow(1-u,1.43)
 		var align := smoothstep(2.44,5.96,stop)
 		_drive(_wagon,13.288-.54*align,stop,.13*sin(PI*align))
 	if t < 66.274532:
 		var settle := smoothstep(60.643907,62.066,t)
 		var eye := Vector3(7.786,3.166,20.47).lerp(Vector3(9.65,3.312,13.774),settle)
 		var aim := Vector3(9.681,1.927,3.451).lerp(Vector3(14.124,1.095,5.268),settle)
-		_view(camera,eye,aim,lerpf(47,37,settle))
+		# Follow the bicycle through the foreground without losing its wheels.
+		var dip := smoothstep(63.04,64.09,t)-smoothstep(64.96,66.17,t)
+		aim += Vector3(-.64,-.83,.94)*dip
+		_view(camera,eye,aim,lerpf(47,37,settle)+6.3*dip)
 	else:
 		# The kitchen entrance is on the west wall in this house.
 		var pan := smoothstep(66.274532,67.507,t)

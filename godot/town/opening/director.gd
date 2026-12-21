@@ -12,6 +12,8 @@ var _drive := preload("res://town/opening/drive.gd").new()
 var _lesson := preload("res://town/opening/lesson.gd").new()
 var _cards := preload("res://town/opening/titles.gd").new()
 var _cart := Node3D.new()
+var _bag: MeshInstance3D
+var _cues := preload("res://town/opening/cues.gd").new()
 var _rod := Node3D.new()
 var _board := Node3D.new()
 var _app: Node
@@ -60,6 +62,8 @@ func setup(app: Node) -> void:
 	_rod.add_child(glow)
 	add_child(_cart)
 	_basket()
+	add_child(_cues)
+	_cues.setup(_board,_rod,_bag,app.shells.paint)
 
 
 func _input(event: InputEvent) -> void:
@@ -141,14 +145,21 @@ func pose(frame: float) -> void:
 	var t := frame/RATE
 	_drive.visible = start in [1045,1297,1454]
 	_cards.visible = start in [0,1726,1810]
-	_lesson.visible = start in [312,362,452,533]
+	_lesson.visible = start in [219,266,312,362,452,533]
 	_cart.visible = start == 747
 	if _cart.visible:
 		_cart.position = Vector3(96.35+.66*v,-.335,82.13)
 		_cart.rotation.y = -.14-.11*u
+		# The second bag drops to the wire shelf on the dull impact.
+		var age := t-32.25
+		var drop := 4.905*(.80*.80-pow(maxf(0.,age+.80),2))
+		var bounce := sin(PI*clampf(age/.225,0,1))
+		_bag.position.y = maxf(0.,drop)+.052*bounce
+		_cart.position.y -= .029*sin(PI*clampf(age/.19,0,1))
 	_board.visible = start in [483,503,1168,1196,1211,1233,1254]
-	if start in [312,452]:
-		_lesson.pose(camera,15.10 if start==312 else 18.85)
+	if start in [219,266,312,452]:
+		# Set the board while it is still behind glass, before the push in.
+		_lesson.pose(camera,t)
 	if _drive.visible:
 		_drive.pose(camera,t)
 	elif _cards.visible:
@@ -179,11 +190,11 @@ func pose(frame: float) -> void:
 				_move(Vector3(-126.83,.71,9.04),Vector3(-126.83,.63,15.65),
 						Vector3(-128,.17,7.56),Vector3(-128,0,12.5),62,53,u)
 			647:
-				_move(Vector3(93.17,.88,82.04),Vector3(95.79,.94,82.49),
-						Vector3(93.26,1,80.75),Vector3(95.87,.95,80.75),40,41,smoothstep(.12,.86,u))
+				_move(Vector3(93.17,.88,82.04),Vector3(95.80,.95,82.21),
+						Vector3(93.26,1,80.75),Vector3(95.82,.926,80.75),40,38,smoothstep(.12,.845,u))
 			747:
-				_move(Vector3(95.61,.17,83.05),Vector3(96.57,.24,83.13),
-						Vector3(96.49,.69,82.12),Vector3(97.14,.88,82.13),68,67,v)
+				_move(Vector3(95.53,.17,83.13),Vector3(96.57,.24,83.13),
+						Vector3(96.30,.69,82.12),Vector3(97.14,.88,82.13),68,67,v)
 			839:
 				_move(Vector3(-149.78,1.39,1.68),Vector3(-152.12,1.2,-.01),
 						Vector3(-149.69,1.08,-3.83),Vector3(-153.44,1.04,-1.46),65,56,v)
@@ -211,8 +222,8 @@ func pose(frame: float) -> void:
 				_view(Vector3(x,1.69,16.03), Vector3(x,2.17,30.4),43)
 				camera.rotate_object_local(Vector3.FORWARD,.32)
 			1629:
-				_move(Vector3(.97,1.18,-1.75),Vector3(1.16,1.11,-1.75),Vector3(4.23,.98,-1.75),
-						Vector3(4.23,.96,-1.75),52,49,u)
+				_move(Vector3(.97,1.18,-1.75),Vector3(1.16,1.06,-1.75),Vector3(4.23,.92,-1.75),
+						Vector3(4.23,.79,-1.75),52,49,u)
 	# The discarded capsule briefly crosses the camera before it rolls
 	# under the shop window. It is a prop only, parked outside live play.
 	_rod.visible = (t >= 45.55 and t < 46.48) or start == 1142
@@ -227,21 +238,43 @@ func pose(frame: float) -> void:
 		else:
 			# The second parabola begins at pavement level after the first impact.
 			var q := (frame-1142.)/26.
-			var flight := maxf(0.,q-.462)
-			var y := 1.948-9.85*q*q if q < .462 else -.155+flight*(6.36-11.83*flight)
-			_rod.position = Vector3(-14.53-.64*q,y,82.63+3.49*q)
+			var fall := clampf((t-47.63)/.638,0,1)
+			var flight := clampf((t-48.268)/.477,0,1)
+			var y := 2.6-2.755*fall*fall+2.67*flight*(1.-flight)
+			_rod.position = Vector3(-14.53-.64*q,y,82.63+3.24*q)
 			_rod.rotation = Vector3(PI*(q*2.88-.3),.14,0)
 	if _board.visible:
 		if frame < 533:
-			var progress := clampf((frame-483.)/50.,0,1)
-			_board.position = Vector3(-128,-.205+sin(progress*PI)*1.14,5.72+progress*7.1)
-			_board.rotation = Vector3(.45*cos(progress*PI),-PI/2,0)
+			# Kick the tail against the doorstep, clear the low camera
+			# and touch down with a short wheel rebound on the cymbal.
+			var travel := (frame-483.)/50.
+			var jump := clampf((t-20.45)/1.202,0,1)
+			var land := sin(PI*clampf((t-21.652)/.186,0,1))
+			var kick := smoothstep(20.15,20.25,t)-smoothstep(20.25,20.62,t)
+			_board.position = Vector3(-128,-.205+3.46*jump*(1.-jump)+.054*land+.122*kick,5.72+travel*7.1)
+			_board.rotation = Vector3(-.39*kick-.28*sin(TAU*jump)+.077*land,-PI/2,0)
 		elif frame < 1254:
-			_board.position = Vector3(camera.position.x,-.202,86.43)
-			_board.rotation = Vector3.ZERO
+			var landing := sin(PI*clampf((t-48.715)/.352,0,1))
+			var hop := sin(PI*clampf((t-51.67)/.366,0,1))
+			var rattle := .009*sin(TAU*8.*t)
+			_board.position = Vector3(camera.position.x,-.202+.125*landing+.181*hop+absf(rattle),86.43)
+			_board.rotation = Vector3(0,0,rattle+.357*hop-.15*landing)
 		else:
 			_board.position = Vector3(-55,-.22,83.48-u*9)
 			_board.rotation = Vector3(0,PI/2,0)
+	if start == 1454 and t >= 61.97 and t < 63.97:
+		# Two knocks, first on the roof, then on the driveway.
+		var age := t-62.595
+		var arc := clampf(age/.53,0.,1.)
+		var y := 1.645 + 1.04*arc*(1.-arc) - 1.612*arc*arc
+		if age < 0:
+			y += -1.73*age-4.7*age*age
+		elif age > .53:
+			y -= (age-.53)*.103
+		_board.visible = true
+		_board.position = Vector3(15.09-6.24*age,y,6.39+2.18*age)
+		_board.rotation = Vector3(0,.337,.18*sin(TAU*arc))
+	_cues.pose(frame,t,start,_cart,_drive._wagon.body)
 	if _previous != shot:
 		_previous = shot
 		_app.house.view.settle()
@@ -315,4 +348,7 @@ func _basket() -> void:
 		b.lettering("MALL",Vector3(x,.82,.261),.24,.116,Color("902d3d"))
 		for i in 3:
 			b.box(Vector3(x+(i-1)*.12,1.2,i*.078),Vector3(.097,.16+i*.036,.1),Color("708e3d") if i else Color("e17d26"))
-	b.bake(_cart,"Trolley",finish,0)
+		b.bake(_cart,"Trolley" if j == 0 else "Second bag",finish,0)
+		if j == 0:
+			b = Batch.new()
+	_bag = _cart.get_node("Second bag")
