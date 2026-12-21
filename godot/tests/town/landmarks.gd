@@ -61,6 +61,21 @@ func _detail(house: Node) -> void:
 	house.set_distance_lod(saved)
 
 
+func _approach(app: Node, pilot: Node) -> void:
+	var view: Node = app.house.view
+	var school := app.house.get_node("school/StaticBatch") as MeshInstance3D
+	_check((school.layers & pilot.camera.cull_mask) != 0, "fixed school interior stays behind glass at distance")
+	var block := app.shells.get_node("Windows/Furnishings B2") as MeshInstance3D
+	var edge := block.visibility_range_end - block.visibility_range_end_margin - block.mesh.get_aabb().size.length()*.5
+	_check(edge >= 68.99, "furniture survives 69 m from the nearest edge")
+	for frame: int in [219, 239, 241, 243, 244, 255]:
+		pilot.pose(frame)
+		view.settle()
+		_check(view.drawn.has("room school"), "school interior in view at frame " + str(frame))
+		if frame == 219:
+			_check(not view.awake.has("school"), "distant school interactions rest")
+
+
 func run(app: Node) -> void:
 	await _frames(12)
 	var places: Dictionary = app.destinations
@@ -133,6 +148,7 @@ func run(app: Node) -> void:
 	_press(pilot,KEY_F9)
 	pilot.pose(36.)
 	_check(pilot._cards._fade.color.a < .001,"title fade clear at 36")
+	_approach(app, pilot)
 	pilot.pose(1103.)
 	_check(pilot._rod.visible,"capsule appears before toss")
 	pilot.pose(1154.)

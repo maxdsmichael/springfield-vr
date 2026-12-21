@@ -263,7 +263,9 @@ func begin(layout: Dictionary, main: Node) -> void:
 		var b: Array = layout.rooms[room]
 		rooms[room] = AABB(_point(b[0]), _point(b[1]) - _point(b[0]))
 		if room in layout.get("town_rooms", []):
-			_town_boxes[room] = rooms[room].grow(24.0)
+			# Admit the group before individual props come into range.
+			# Only actual proximity or an open passage wakes interactions.
+			_town_boxes[room] = rooms[room].grow(46.0)
 		_of[room] = []
 		_windows_of[room] = []
 		_also[room] = layout.get("also", {}).get(room, []).map(func(a: Array) -> AABB: return AABB(_point(a[0]), _point(a[1]) - _point(a[0])))
@@ -584,8 +586,16 @@ func _sort_nodes() -> void:
 		var mine := PackedInt32Array()
 		for top: Node in _scenes[room]:
 			for vi in _visuals(top):
-				if not roaming.has(vi.get_instance_id()):
-					mine.append(_index(vi))
+				# One combined floor, walls and fixed furniture mesh per
+				# walkable shop. Keep it with the facade behind the glazing.
+				if roaming.has(vi.get_instance_id()):
+					continue
+				if _town_boxes.has(room):
+					if vi.name == &"StaticBatch":
+						continue
+					if vi is MeshInstance3D and not vi.has_meta("batched") and vi.visibility_range_end == 0:
+						_town_detail(vi)
+				mine.append(_index(vi))
 		_groups["room " + room] = mine
 		var workers := []
 		for h in get_tree().get_nodes_in_group(Holdable.GROUP) + get_tree().get_nodes_in_group(PushButton.GROUP):
@@ -662,6 +672,17 @@ func _sort_nodes() -> void:
 			drawn[g] = true
 			for n in _groups[g]:
 				_wants[n] += 1
+
+
+# Unbatched fittings (doors, drawers, their ink) used to appear together
+# with the room. Fade by each piece's bounds on the way across the street.
+# Leave loose props and meshes with their own distance settings alone.
+func _town_detail(part: MeshInstance3D) -> void:
+	var radius := minf(6.0, part.get_aabb().size.length() * .5)
+	part.visibility_range_end = 34.0 + radius
+	part.visibility_range_end_margin = 7.0
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		part.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 
 func _visuals(top: Node) -> Array:

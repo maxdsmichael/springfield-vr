@@ -25,8 +25,14 @@ func bake(parent: Node, label: String, paint: Material, distance: float) -> void
 	instance.mesh = mesh
 	instance.set_meta(&"no_ink", true)
 	if distance > 0:
-		instance.visibility_range_end = distance
-		instance.visibility_range_end_margin = 12.0
+		# Godot measures from the centre. The near edge of a block can
+		# already be across the street when the centre is still far away.
+		var radius := mesh.get_aabb().size.length() * .5
+		var margin := clampf(distance * .18, 3., 24.)
+		instance.visibility_range_end = distance + radius + margin
+		instance.visibility_range_end_margin = margin
+		if RenderingServer.get_current_rendering_method() == "forward_plus":
+			instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(instance)
 
