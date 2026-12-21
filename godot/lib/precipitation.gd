@@ -57,7 +57,7 @@ func setup(house: House, shelter: Cover) -> void:
 	drive.setup(house, cover, map)
 	for m: ShaderMaterial in [air, paving]:
 		m.set_shader_parameter("heights", cover.texture)
-		m.set_shader_parameter("field", Vector3(Cover.ORIGIN.x, Cover.ORIGIN.y, 1.0 / Cover.SPAN))
+		m.set_shader_parameter("field", Vector3(cover.origin.x, cover.origin.y, 1.0 / cover.span_m))
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.use_custom_data = true

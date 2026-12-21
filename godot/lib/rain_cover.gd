@@ -7,6 +7,10 @@ const SPAN := 48.0
 const ORIGIN := Vector2(-16, -24)
 const CELL := SPAN / SIZE
 var heights := Image.create_empty(SIZE, SIZE, false, Image.FORMAT_RF)
+var origin := ORIGIN
+var span_m := SPAN
+var cells := SIZE
+var pitch := CELL
 var texture: ImageTexture
 var tree := AABB()
 var umbrella: Node
@@ -17,9 +21,20 @@ var driving := false
 
 
 func bake(house: House) -> void:
+	if house.layout.has("town_rooms"):
+		# Keep the original texel pitch at 742. Every outlying roof also
+		# shelters its occupants and any vessel carried through the door.
+		origin = Vector2(-256, -192)
+		cells = 6144
+		span_m = cells * pitch
+		heights = Image.create_empty(cells, cells, false, Image.FORMAT_RH)
 	umbrella = house.get_tree().get_first_node_in_group(&"rain_umbrella")
 	heights.fill(Color(-1.0, 0, 0))
 	var spans := []
+	for lot: Dictionary in house.layout.get("facades", []):
+		var r: Rect2 = lot.rect
+		var area := AABB(Vector3(r.position.x, lot.floor, r.position.y), Vector3(r.size.x, lot.height, r.size.y))
+		spans.append([area.end.y, _footprint(area)])
 	for room: String in house.view.rooms:
 		if not house._yards.has(room):
 			var b: AABB = house.view.rooms[room]
@@ -41,7 +56,7 @@ func bake(house: House) -> void:
 			cuts.append(_footprint(bounds(cut)))
 		cuts.sort_custom(func(a: Rect2i, c: Rect2i) -> bool: return a.position[along] < c.position[along])
 		for row in range(area.position[across], area.end[across]):
-			var distance := ORIGIN[across] + (row + .5) * CELL - b.get_center()[axis]
+			var distance := origin[across] + (row + .5) * pitch - b.get_center()[axis]
 			var high := b.end.y - b.size.y * absf(distance) / (.5 * b.size[axis])
 			var start := area.position[along]
 			for cut in cuts:
@@ -68,14 +83,14 @@ static func bounds(pair: Array) -> AABB:
 
 
 func _footprint(box: AABB) -> Rect2i:
-	var a := Vector2i(((Vector2(box.position.x, box.position.z) - ORIGIN) / CELL).floor())
-	var b := Vector2i(((Vector2(box.end.x, box.end.z) - ORIGIN) / CELL).ceil())
-	return Rect2i(a, b - a).intersection(Rect2i(0, 0, SIZE, SIZE))
+	var a := Vector2i(((Vector2(box.position.x, box.position.z) - origin) / pitch).floor())
+	var b := Vector2i(((Vector2(box.end.x, box.end.z) - origin) / pitch).ceil())
+	return Rect2i(a, b - a).intersection(Rect2i(0, 0, cells, cells))
 
 
 func under_roof(p: Vector3) -> bool:
-	var uv := (Vector2(p.x, p.z) - ORIGIN) / CELL
-	return uv.x >= 0 and uv.y >= 0 and uv.x < SIZE and uv.y < SIZE and heights.get_pixel(int(uv.x), int(uv.y)).r > p.y
+	var uv := (Vector2(p.x, p.z) - origin) / pitch
+	return uv.x >= 0 and uv.y >= 0 and uv.x < cells and uv.y < cells and heights.get_pixel(int(uv.x), int(uv.y)).r > p.y
 
 
 # A wall also shelters a strip of ground downwind. Match the six
