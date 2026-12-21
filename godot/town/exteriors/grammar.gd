@@ -5,6 +5,8 @@ extends RefCounted
 
 const Batch = preload("res://town/exteriors/batch.gd")
 
+const HOMES := ["house", "milhouse", "flanders"]
+
 # The front door: one leaf. The leaf, its collider and the hole in the wall all read these.
 const DOOR_HALF := 0.5
 const DOOR_TALL := 2.1
@@ -16,6 +18,7 @@ const PORCH_REACH := 1.8
 const PORCH_SHORT := 1.55
 const PORCH_UNDER := 2.5
 const PORCH_EAVE := 0.14
+const PORCH_END := 0.12      # the beam runs this far past the middle of each end post
 const POST_X := 1.08
 const POST := 0.12
 const BEAM := 0.12
@@ -41,9 +44,27 @@ const RING := 0.087
 const WALK := 1.35
 const DRIVE := 2.4
 
+# Walls you can walk behind stand this far outside their plot, clear of the room's own.
+const FACE := 0.065
+
+# The neighbours' garages, seen from above and measured from the middle of the front door on the face
+# of the wall: x along the street, z towards it. Walls, colliders and drives all read these. The east
+# wall of Flanders' ends inside the wall of the house.
+const GARAGES := {
+	"flanders": Rect2(-7.1, -8.665, 3.57, 7.0),
+	"milhouse": Rect2(4.8, -18.745, 3.4, 5.2),
+}
+const GARAGE_WALL := 2.6
+
 
 static func trim(tiles: Color) -> Color:
 	return tiles.darkened(TRIM_DARK)
+
+
+# Where the porch posts stand, left and right of the door. Milhouse's porch stretches away from
+# the bay window beside it.
+static func porch_posts(kind: String) -> Array:
+	return [-1.8, 0.89] if kind == "milhouse" else [-POST_X, POST_X]
 
 
 # A flat piece that faces `out` whichever way its corners run, so mirrored halves share one line.
@@ -148,8 +169,14 @@ static func lean(shell: Batch, detail: Batch, left: float, right: float, front: 
 				low + proud + drop)
 
 
+# The slope of a hipped porch on a one-storey house: its peak stops at the main gutter. Any higher and
+# it pokes through the roof behind like a chimney pot.
+static func low_hip(width: float, h: float) -> float:
+	return minf(tan(deg_to_rad(PITCH_PORCH)), (h - PORCH_UNDER) / (width * 0.5))
+
+
 # A hipped porch roof. It falls away on its three open sides from a short ridge that runs back into
-# the wall at z = 0, or into the main roof above a low one. y = 0 is the porch ceiling.
+# the wall at z = 0. y = 0 is the porch ceiling.
 static func hip(shell: Batch, detail: Batch, left: float, right: float, front: float, slope: float,
 		tiles: Color) -> void:
 	var dark := trim(tiles)
@@ -191,10 +218,18 @@ static func courses(detail: Batch, a: Vector3, b: Vector3, c: Vector3, d: Vector
 
 
 # Square posts and the beam they carry. The top of the beam meets the porch ceiling at `under`.
-static func posts(shell: Batch, xs: Array, z: float, under: float, left: float, right: float,
-		tint: Color) -> void:
+static func posts(shell: Batch, xs: Array, z: float, under: float, tint: Color) -> void:
 	var tall := under - BEAM
 	for x: float in xs:
 		shell.box(Vector3(x, 0.05, z), Vector3(POST + 0.06, 0.1, POST + 0.06), tint)
 		shell.box(Vector3(x, (tall + 0.1) * 0.5, z), Vector3(POST, tall - 0.1, POST), tint)
-	shell.box(Vector3((left + right) * 0.5, under - BEAM * 0.5, z), Vector3(right - left, BEAM, POST), tint)
+	shell.box(Vector3((xs[0] + xs[-1]) * 0.5, under - BEAM * 0.5, z),
+			Vector3(xs[-1] - xs[0] + 2 * PORCH_END, BEAM, POST), tint)
+
+
+# A louvred vent, high in a gable.
+static func vent(shell: Batch, detail: Batch, at: Vector3, tiles: Color) -> void:
+	shell.box(at + Vector3.BACK * 0.02, Vector3(0.52, 0.46, 0.06), trim(tiles))
+	shell.panel(at.x, at.y, at.z + 0.053, 0.42, 0.36, tiles.darkened(0.2))
+	for i in 3:
+		detail.panel(at.x, at.y + (i - 1) * 0.11, at.z + 0.058, 0.42, 0.04, trim(tiles))

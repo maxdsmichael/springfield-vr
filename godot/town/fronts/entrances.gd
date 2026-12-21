@@ -4,6 +4,7 @@
 extends Node3D
 
 const Batch := preload("res://town/exteriors/batch.gd")
+const Grammar := preload("res://town/exteriors/grammar.gd")
 const Entrance := preload("res://town/fronts/swing.gd")
 const INK := Color("292038")
 const CREAM := Color("ffdb8a")
@@ -137,7 +138,8 @@ func _close(at: Vector3) -> void:
 # Both leaf styles pivot inward from the left jamb. Keep the proximity
 # trigger and tween shared with the other entrances.
 func _residential(root: Node3D, kind: String, paint: Material) -> void:
-	var half := 0.65 if kind == "flanders" else 0.58
+	var half: float = Grammar.DOOR_HALF
+	var tall: float = Grammar.DOOR_TALL
 	var leaf := Node3D.new()
 	leaf.position = Vector3(-half + 0.016, 0, 0.062)
 	root.add_child(leaf)
@@ -146,17 +148,22 @@ func _residential(root: Node3D, kind: String, paint: Material) -> void:
 	var tint: Color = LEAVES[kind]
 	if kind == "flanders":
 		var glass := Batch.new()
-		_fanlight(b, glass, x, tint)
+		_fanlight(b, glass, x, tall - 0.02, tint)
 		glass.bake(leaf, "Fanlight", _glass, 85)
 	else:
-		b.box(Vector3(x, 1.15, 0), Vector3(x * 2, 2.26, 0.072), tint)
+		b.box(Vector3(x, tall / 2, 0), Vector3(x * 2, tall - 0.04, 0.072), tint)
 	for face: int in [-1, 1]:
 		var z := 0.041 * face
 		if kind == "flanders":
 			for side: int in [-1, 1]:
 				var px := x + side * x * 0.43
-				b.box(Vector3(px, 0.876, z), Vector3(0.449, 1.274, 0.019), tint.darkened(0.24))
-				b.box(Vector3(px, 0.876, z * 1.35), Vector3(0.399, 1.224, 0.017), tint.lightened(0.06))
+				b.box(Vector3(px, 0.836, z), Vector3(0.34, 1.194, 0.019), tint.darkened(0.24))
+				b.box(Vector3(px, 0.836, z * 1.35), Vector3(0.29, 1.144, 0.017), tint.lightened(0.06))
+		else:
+			for i in 3:
+				var y := 0.46 + i * 0.58
+				b.box(Vector3(x, y, z), Vector3(0.62, 0.42, 0.019), tint.darkened(0.24))
+				b.box(Vector3(x, y, z * 1.35), Vector3(0.57, 0.37, 0.017), tint.lightened(0.08))
 		var knob := Vector3(2 * x - 0.102, 1.062, z * 1.31)
 		b.box(knob, Vector3(0.082, 0.172, 0.038), INK)
 		for j in 12:
@@ -168,29 +175,29 @@ func _residential(root: Node3D, kind: String, paint: Material) -> void:
 					CREAM.darkened(0.21), outer + a * 0.049)
 			b.face(outer + Vector3.BACK * face * 0.021, outer + a * 0.049, outer + d * 0.049, CREAM)
 	b.bake(leaf, "Wood and brass", paint, 96)
-	# Match the return panels in neighbors.gd. Nothing solid travels with
+	# Match the wall round the door in neighbors.gd. Nothing solid travels with
 	# the leaf, so the sensor can open it around an arriving player.
 	var frame := StaticBody3D.new()
 	frame.collision_layer = Layers.WORLD | Layers.HAND_WORLD
 	frame.collision_mask = 0
 	root.add_child(frame)
-	for side: int in [-1, 1]:
+	for wall: Rect2 in [Rect2(-1, 0, 1 - half, 2.3), Rect2(half, 0, 1 - half, 2.3),
+			Rect2(-half, tall, 2 * half, 2.3 - tall)]:
 		var collider := CollisionShape3D.new()
 		var shape := BoxShape3D.new()
-		shape.size = Vector3(1 - half, 2.3, 0.122)
+		shape.size = Vector3(wall.size.x, wall.size.y, Grammar.FACE)
 		collider.shape = shape
-		collider.position = Vector3(side * (1 + half) / 2, 1.15, 0.061)
+		collider.position = Vector3(wall.get_center().x, wall.get_center().y, Grammar.FACE / 2)
 		frame.add_child(collider)
 
 
-func _fanlight(b: Batch, glass: Batch, x: float, tint: Color) -> void:
-	const R := 0.397
-	const Y := 1.72
-	const TOP := 2.28
+func _fanlight(b: Batch, glass: Batch, x: float, top: float, tint: Color) -> void:
+	const R := 0.34
+	const Y := 1.62
 	b.box(Vector3(x, (Y + 0.02) / 2, 0), Vector3(x * 2, Y - 0.02, 0.072), tint)
 	for side: int in [-1, 1]:
-		b.box(Vector3(x + side * (x + R) * 0.5, (Y + TOP) / 2, 0),
-				Vector3(x - R, TOP - Y, 0.072), tint)
+		b.box(Vector3(x + side * (x + R) * 0.5, (Y + top) / 2, 0),
+				Vector3(x - R, top - Y, 0.072), tint)
 	var center := Vector3(x, Y, 0)
 	for i in 24:
 		var a := Vector3.RIGHT.rotated(Vector3.BACK, PI * i / 24)
@@ -200,14 +207,14 @@ func _fanlight(b: Batch, glass: Batch, x: float, tint: Color) -> void:
 			var c := center + Vector3.BACK * 0.036 * side
 			var left := c + (d if side == 1 else a) * R
 			var right := c + (a if side == 1 else d) * R
-			b.face(left, right, Vector3(right.x, TOP, right.z), tint,
-					Vector3(left.x, TOP, left.z))
+			b.face(left, right, Vector3(right.x, top, right.z), tint,
+					Vector3(left.x, top, left.z))
 			var ahead := Vector3.BACK * 0.011 * side
 			b.face(left + ahead, right + ahead, c + (right - c) * 1.104 + ahead,
 					CREAM, c + (left - c) * 1.104 + ahead)
 		b.face(center + a * R + Vector3.BACK * 0.036, center + d * R + Vector3.BACK * 0.036,
 				center + d * R - Vector3.BACK * 0.036, INK, center + a * R - Vector3.BACK * 0.036)
-	b.box(center, Vector3(0.884, 0.045, 0.096), CREAM)
+	b.box(center, Vector3(2 * R + 0.09, 0.045, 0.096), CREAM)
 
 
 func _church_leaf(root: Node3D, side: int, paint: Material) -> void:

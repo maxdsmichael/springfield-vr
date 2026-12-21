@@ -41,7 +41,6 @@ const SHOP_PANE := ["e8c27a", "8e9aa8", "e5b84e", "d8c9a0", "cfe8ee", "e3b24c", 
 const TIMBER := Color("#8a6148")
 const BRICK := Color("#ad5745")
 const PLAIN := ["shop", "office", "apartment", "warehouse"]
-const HOMES := ["house", "milhouse", "flanders"]
 # Hand-made houses pick their pitch. The rest draw one between the two in the grammar.
 const PITCH := {"flanders": 32.0, "milhouse": 30.0}
 
@@ -103,7 +102,7 @@ func _build(lot: Dictionary) -> void:
 	if PAINT.has(_kind):
 		_wall = Color(PAINT[_kind][0])
 		_roof = Color(PAINT[_kind][1])
-	_line = Grammar.trim(_roof) if _kind in HOMES else INK
+	_line = Grammar.trim(_roof) if _kind in Grammar.HOMES else INK
 	_shop = _rng.randi() % SHOPS.size()
 	_style = _rng.randi() % 3
 	var rect: Rect2 = lot.rect
@@ -113,7 +112,7 @@ func _build(lot: Dictionary) -> void:
 		h = 5.4
 	var w := rect.size.x
 	var d := rect.size.y
-	var house := _kind in HOMES
+	var house := _kind in Grammar.HOMES
 	var front := Vector3.BACK if lot.front == "south" else Vector3.FORWARD
 	if LANDMARKS.has(lot.id):
 		_shell.frame = Transform3D(Basis(Vector3.UP.cross(front), Vector3.UP, front), center + front*d*.5)
@@ -127,7 +126,7 @@ func _build(lot: Dictionary) -> void:
 	for normal: Vector3 in [front, -front, Vector3.LEFT, Vector3.RIGHT]:
 		var horizontal := normal.x == 0
 		var span := w if horizontal else d
-		var inset := 0.065 if lot.special else 0.0
+		var inset: float = Grammar.FACE if lot.special else 0.0
 		var origin := center + normal * ((d if horizontal else w) * 0.5 + inset)
 		# Keep new trim clear of the downspout, which stands on one long face.
 		_spout = rel.x * normal.z if normal.z != 0.0 and signf(rel.z) == normal.z else INF
@@ -173,7 +172,7 @@ func _build(lot: Dictionary) -> void:
 	_shell.frame = Transform3D(Basis.IDENTITY, center)
 	_detail.frame = _shell.frame
 	if house or _kind == "mansion":
-		_pitched(w, h, d, .065 if lot.special and house else 0.0)
+		_pitched(w, h, d, Grammar.FACE if lot.special and house else 0.0)
 	else:
 		_flat(w, h, d)
 	_drain(lot.outlet - center, h)
@@ -236,7 +235,7 @@ func _skin(span: float, h: float, opening: bool, door: float) -> void:
 	_shell.pierced(0, h * .5, 0, span, h, _wall, _holes)
 	_shell.pierced(0, .17, .012, span, .34, _wall.darkened(.32), _holes)
 	_detail.pierced(0, .35, .017, span, .03, _line, _holes)
-	if _kind not in HOMES:
+	if _kind not in Grammar.HOMES:
 		# A house has real eaves to shade the top of its wall.
 		_shell.pierced(0, h - .12, .018, span, .24, _wall.darkened(.24), _holes)
 	for side in [-1, 1]:
@@ -329,9 +328,11 @@ func _surround(hole: Rect2, real_room: bool) -> void:
 	var y := hole.get_center().y
 	var w := hole.size.x
 	var h := hole.size.y
-	var slim := real_room or _kind in HOMES
+	var slim := real_room or _kind in Grammar.HOMES
 	var rim := Grammar.trim(_roof) if slim else INK
-	var sash := METAL.lightened(.3) if _kind in ["plant", "plant-office"] else CREAM
+	var ledge := METAL.lightened(.3) if _kind in ["plant", "plant-office"] else CREAM
+	# The two neighbours have dark sashes in front, as number 742 does, so their other sides match.
+	var sash := rim if _kind in PITCH else ledge
 	var border := Grammar.RING if slim else .11
 	for side: float in [-1.0, 1.0]:
 		_shell.panel(x + side * (w + border) / 2, y, .032, border, h, rim)
@@ -339,7 +340,7 @@ func _surround(hole: Rect2, real_room: bool) -> void:
 		_shell.panel(x + side * (w + .061) / 2, y, .045, .061, h, sash)
 		_shell.panel(x, y + side * (h + .061) / 2, .045, w + .122, .061, sash)
 	var sill := .17 if real_room else .35
-	_detail.box(Vector3(x, hole.position.y - .088, .072), Vector3(w + sill, .085, .18), sash)
+	_detail.box(Vector3(x, hole.position.y - .088, .072), Vector3(w + sill, .085, .18), ledge)
 	if real_room:
 		# The office, homes and classroom own their interior mullions.
 		return
@@ -436,15 +437,17 @@ func _porch(style: int, h: float) -> void:
 	var reach: float = Grammar.PORCH_SHORT
 	var half: float = Grammar.PORCH_WIDE / 2
 	var eave: float = Grammar.PORCH_EAVE
-	Grammar.posts(_shell, [-Grammar.POST_X, Grammar.POST_X], reach - Grammar.POST / 2, under,
-			-half, half, _line)
-	# Two floors: stay below the bedroom sill. One floor: a ridge runs on into the main roof, but a
-	# plain slope has to tuck under the gutter and gives way to a gable where there is no room.
+	Grammar.posts(_shell, Grammar.porch_posts(_kind), reach - Grammar.POST / 2, under, _line)
+	# Two floors: stay below the bedroom sill. One floor: a gable runs on into the main roof and a hip
+	# stops at the gutter, but a plain slope has to tuck under it and gives way to a gable where there
+	# is no room.
 	var floors := maxi(1, roundi(h / 3.15))
 	var room := h / floors + (.68 if floors > 1 else -.01) - under - Grammar.FASCIA
 	var slope := tan(deg_to_rad(Grammar.PITCH_PORCH))
 	if floors > 1:
 		slope = minf(slope, room / (half + eave))
+	elif style == 2:
+		slope = Grammar.low_hip(2 * (half + eave), h)
 	elif style == 1 and room < .6:
 		style = 0
 	_shell.frame = base.translated_local(Vector3.UP * under)
@@ -705,7 +708,7 @@ func _display(x: float, y: float, w: float, h: float) -> void:
 
 
 func _pitched(w: float, h: float, d: float, inset: float) -> void:
-	var home := _kind in HOMES
+	var home := _kind in Grammar.HOMES
 	var depth: float = d / 2 + (Grammar.EAVE if home else .24)
 	var rise := 3.6
 	if home:
@@ -738,17 +741,14 @@ func _gabled(w: float, h: float, d: float, slope: float, inset: float) -> float:
 		_shell.frame = base * Transform3D(Basis(Vector3.UP, side * PI / 2),
 				Vector3(side * (w / 2 + inset), h + peak * .52, 0))
 		_detail.frame = _shell.frame
-		_shell.box(Vector3(0, 0, .02), Vector3(.52, .46, .06), _line)
-		_shell.panel(0, 0, .053, .42, .36, _roof.darkened(.2))
-		for i in 3:
-			_detail.panel(0, (i - 1) * .11, .058, .42, .04, _line)
+		Grammar.vent(_shell, _detail, Vector3.ZERO, _roof)
 	_shell.frame = base
 	_detail.frame = base
 	return h + .006 + peak
 
 
 func _hipped(half: float, depth: float, h: float, rise: float) -> float:
-	var home := _kind in HOMES
+	var home := _kind in Grammar.HOMES
 	var ridge := half - minf(half * 0.68, depth * 0.9)
 	var base := _shell.frame
 	_shell.box(Vector3(0, h + 0.066, 0), Vector3(half * 2, 0.12, depth * 2),
@@ -847,7 +847,7 @@ func _tank(base: Vector3) -> void:
 
 
 func _drain(outlet: Vector3, h: float) -> void:
-	var home := _kind in HOMES
+	var home := _kind in Grammar.HOMES
 	var pipe := _line if home else METAL
 	var width := (0.45 - outlet.x) * 2 + (2 * Grammar.VERGE - .06 if home else .3)
 	var toward := Vector3.BACK * signf(outlet.z)
