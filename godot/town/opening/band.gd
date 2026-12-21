@@ -19,6 +19,7 @@ const SEAT := Color("aa6b37")
 const BACK := Color("ce944c")
 const WOOD := Color("be7742")
 const DARK := Color("963f37")
+const CARPET := Color("9a4773")
 # Each side as the conductor sees it, front row first, from the aisle outwards.
 const WEST := [["flute", "clarinet", "sax"], ["trumpet", "violin", "trumpet"], ["tuba", "snare", "bass"]]
 const EAST := [["clarinet", "flute", "recorder"], ["trumpet", "case", "triangle"], ["tuba", "cymbals", "drum"]]
@@ -132,11 +133,13 @@ static func chair() -> Solids:
 	var b := Solids.new()
 	for s: float in [-1., 1.]:
 		var tube := Solids.bend([Vector3(.222 * s, 0, .222), Vector3(.196 * s, .438, .178),
-				Vector3(.196 * s, .438, -.178), Vector3(.182 * s, .895, -.268)], .055, .9)
+				Vector3(.196 * s, .438, -.178), Vector3(.182 * s, .895, -.268)], .055)
 		var run := Solids.length(tube)
 		b.sweep(tube, [INK, Vector2(.0175, 0), Vector2(.0125, .034), METAL, Vector2(.0125, run), Vector2(0, run)], 6)
 		b.sweep(PackedVector3Array([Vector3(.226 * s, 0, -.236), Vector3(.196 * s, .438, -.090)]),
 				[INK, Vector2(.0175, 0), Vector2(.0125, .034), METAL, Vector2(.0125, .46)], 6)
+		b.shade(Vector3(.222 * s, 0, .222), CARPET)
+		b.shade(Vector3(.226 * s, 0, -.236), CARPET)
 	b.strut(Vector3(-.213, .200, -.170), Vector3(.213, .200, -.170), .0085, METAL)
 	# The seat rolls down under the knees and its sides turn up.
 	var dished := func(p: Vector2) -> float:
@@ -156,11 +159,11 @@ static func chair() -> Solids:
 # Plywood is cut flat, then pressed. The mould says how far each point moves
 # forward, and its slope turns the normals to match.
 static func _board(b: Solids, at: Transform3D, size: Vector2, tint: Color, mould: Callable) -> void:
-	# A squared-off oval (its power is 5). It turns by the same amount at every
-	# point, so a few points are enough to look round.
+	# A squared-off oval (its power is 5). These directions keep every side within
+	# two millimetres of the curve, so a few points are enough to look round.
 	var outline := PackedVector2Array()
-	for i in 20:
-		var out := Vector2.from_angle(TAU * i / 20)
+	for i in 28:
+		var out := Vector2.from_angle(deg_to_rad(90 * (i / 7) + [3, 14, 28, 45, 62, 76, 87][i % 7]))
 		var reach := (out * size * .5).abs()
 		var whole := pow(pow(reach.x, 5 / 4.) + pow(reach.y, 5 / 4.), 1 / 5.)
 		outline.push_back(out.sign() * size * .5 * Vector2(pow(reach.x, 1 / 4.), pow(reach.y, 1 / 4.)) / whole)
@@ -188,6 +191,7 @@ static func stool() -> Solids:
 		b.pipe(PackedVector3Array([Vector3.UP * .440, out * .245 + Vector3.UP * .014]), .0110, .0110, METAL, 6)
 		b.strut(Vector3.UP * .215, out * .140 + Vector3.UP * .195, .0075, METAL, 5)
 		b.turn(out * .247, Vector3.UP, [INK, Vector2(.0190, 0), Vector2(.0165, .022), Vector2(0, .024)], 6)
+		b.shade(out * .247, CARPET)
 	return b
 
 
@@ -222,6 +226,11 @@ static func _desk(y: float, tilt: float, size: Vector2, reach: float, bar: float
 # Three kinds of desk: an open part, a single sheet, and a folder left closed.
 static func stand(kind: int) -> Solids:
 	var b := _desk(DESKS[kind].x, DESKS[kind].y, Vector2(.505, .345), .265, .0125)
+	var desk := b.frame
+	b.frame = Transform3D.IDENTITY
+	for i in 3:
+		b.shade(Vector3.BACK.rotated(Vector3.UP, TAU * i / 3) * .258, CARPET)
+	b.frame = desk
 	match kind:
 		0:
 			for s: float in [-1., 1.]:
@@ -238,14 +247,14 @@ static func stand(kind: int) -> Solids:
 static func podium() -> Solids:
 	var b := _desk(1.142, 1.083, Vector2(1.024, .563), .330, .0190)
 	for s: float in [-1., 1.]:
-		_page(b, Vector2(s * .219, .010), Vector2(.430, .490), 2, 8, 1 + int(s), 8)
+		_page(b, Vector2(s * .219, .010), Vector2(.430, .490), 2, 8, 1 + int(s))
 	b.box(Vector3(0, .010, .0060), Vector3(.007, .490, .0070), BRASS)
 	baton(b, Vector3(.330, -.196, .0170), Vector3(.470, .190, .0130), BACK, RED)
 	return b
 
 
 # Printed music: staves with noteheads that climb and fall on the lines.
-static func _page(b: Solids, middle: Vector2, size: Vector2, staves: int, notes: int, tune: int, sides := 6) -> void:
+static func _page(b: Solids, middle: Vector2, size: Vector2, staves: int, notes: int, tune: int) -> void:
 	b.panel(middle.x, middle.y, .0045, size.x, size.y, PAPER)
 	var gap := size.y * .030
 	for row in staves:
@@ -256,8 +265,8 @@ static func _page(b: Solids, middle: Vector2, size: Vector2, staves: int, notes:
 			var step := (k * 5 + row * 3 + tune) % 7 - 3
 			var at := Vector3(middle.x + size.x * (-.32 + .68 * k / (notes - 1)), y + step * gap * .5, .0085)
 			var head: Array[Vector3] = []
-			for i in sides:
-				var a := TAU * i / sides
+			for i in 10:
+				var a := TAU * i / 10
 				head.push_back(at + Vector3(cos(a) * .80, sin(a) * .58, 0).rotated(Vector3.BACK, .38) * gap)
 				if i > 1:
 					b.face(head[0], head[i - 1], head[i], INK)
@@ -278,14 +287,15 @@ static func baton(b: Solids, from: Vector3, to: Vector3, stick: Color, grip: Col
 			Vector2(run * .0055, run)], 9)
 
 
-# Clarinet peg: a felt-covered cone on three folding feet.
+# Clarinet peg: a felt-covered cone on three folding feet, turned so that none
+# hangs over the step beside the aisle.
 static func peg() -> Solids:
 	var b := Solids.new()
 	b.turn(Vector3.ZERO, Vector3.UP, [INK, Vector2(.030, .022), Vector2(.034, .030), Vector2(.034, .046),
 			Vector2(.026, .052), KEY, Vector2(.0150, .053), Vector2(.0125, .150), Vector2(.0060, .166),
 			Vector2(0, .168)], 8)
 	for i in 3:
-		var out := Vector3.BACK.rotated(Vector3.UP, TAU * i / 3 + .3)
+		var out := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 3)
 		b.pipe(PackedVector3Array([Vector3.UP * .036, out * .085 + Vector3.UP * .026,
 				out * .150 + Vector3.UP * .007]), .0085, .0060, INK, 5)
 	return b
@@ -300,6 +310,8 @@ static func crutch() -> Solids:
 		b.pipe(arm, .0110, .0110, METAL, 5)
 		b.rod(Vector3(.215 * s, .165, -.240), Vector3(.270 * s, .012, -.330), .0110, METAL, 5)
 		b.rod(Vector3(.247 * s, .165, .015), Vector3(.285 * s, .012, .070), .0110, METAL, 5)
+		b.shade(Vector3(.270 * s, 0, -.330), CARPET)
+		b.shade(Vector3(.285 * s, 0, .070), CARPET)
 		b.sweep(PackedVector3Array([Vector3(.238 * s, .166, -.090), Vector3(.248 * s, .166, .035)]),
 				[INK, Vector2(.0110, 0), Vector2(.0200, .004), Vector2(.0200, .120), Vector2(.0110, .124)], 7)
 	b.strut(Vector3(0, .160, -.265), Vector3(0, .800, -.330), .0120, METAL)

@@ -56,6 +56,8 @@ func build(shell: Batch, detail: Batch, parent: Node3D, paint: Material) -> void
 	band.frame = ROOM
 	Band.new().seat(band)
 	band.bake(parent, "School band", paint, 48)
+	# Late in the day the sun comes in low and lays its shadow across the floor.
+	(parent.get_node("School band") as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	shell.frame = saved
 	detail.frame = saved
 

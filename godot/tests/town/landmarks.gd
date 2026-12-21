@@ -287,8 +287,13 @@ func run(app: Node) -> void:
 	_check(footprint.has_point(Vector2(places.music.x,places.music.z)), "music room is inside Elementary")
 	# Every instrument, chair and stand shares one draw, and this is its budget.
 	var band: ArrayMesh = (app.shells.get_node("School band") as MeshInstance3D).mesh
-	_check(band.get_surface_count() == 1 and band.surface_get_array_index_len(0) < 60000 * 3,
+	_check(band.get_surface_count() == 1 and band.surface_get_array_index_len(0) < 65000 * 3,
 		"the school band is one mesh within its triangle budget")
+	# An aisle parts the steps. A foot reaching over it would hang in the air.
+	var astray := 0
+	for p: Vector3 in band.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		astray += int(absf(p.x + 134.66) < .62 and p.z > -4.43)
+	_check(astray == 0, "no foot of the band stands past the edge of its step")
 	_check(not places.has("row-02"), "old street destination retired")
 	for pair: Array in [[KEY_9,"square"],[KEY_0,"row-03"],[KEY_BRACKETLEFT,"music"],
 			[KEY_BRACKETRIGHT,"E3-s2"],[KEY_5,"kwik"]]:

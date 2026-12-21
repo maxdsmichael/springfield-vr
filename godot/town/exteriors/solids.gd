@@ -95,6 +95,15 @@ func ball(at: Vector3, size: Vector3, tint: Color, sides := 10, bands := 5) -> v
 	skin(rings, tints)
 
 
+# A patch on the floor, dark under a foot and fading out to the floor's own colour.
+# It holds furniture down in a room the sun does not reach.
+func shade(foot: Vector3, ground: Color) -> void:
+	var rim := _points.size()
+	turn(foot + Vector3.UP * .002, Vector3.UP, [ground.darkened(.55), Vector2(.055, 0), Vector2.ZERO], 6)
+	for i in 6:
+		_colors[rim + i] = ground
+
+
 # Raise a flat outline into a body. Each layer is (how far the edge has moved in,
 # height), from the back to the front. Fully in, the edge meets on the spine, a
 # line up the middle. Repeat a point in the outline to keep a sharp corner there.
