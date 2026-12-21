@@ -15,7 +15,6 @@ const PLUM := Color("673681")
 const ORANGE := Color("ea672e")
 const FOIL := Color("f9fff7")
 const PACKS := [SUN, ORANGE, BLUE, PLUM, LEAF, RED, RED, LEAF, SUN, BLUE, ORANGE, BLUE, SUN, LEAF]
-const GLASS := Color(.3, .75, .94, .22)
 const STEEL := Color("858699")
 const EGG := Color("f9d995")
 const VIOLET := Color("605ca3")
@@ -115,6 +114,12 @@ func _storefront() -> void:
 	for i in [-1, 0, 1]:
 		_b.panel(i * .093, 1.64, .003, .009, .384, STEEL)
 		_b.panel(0, 1.64 + i * .093, .005, .384, .009, STEEL)
+	# Fine suspended-ceiling seams match the long light boxes.
+	_at(7,4.61,3.453)
+	for i in 14:
+		_b.box(Vector3(i-.5-6.,0,0),Vector3(.014,.009,9.16),Color("b6a3a3"))
+	for i in 9:
+		_b.box(Vector3(0,.003,i-4),Vector3(13.96,.01,.016),Color("b6a3a3"))
 	# Slim overhead fluorescent diffusers. The room owns the light switches.
 	for x in [2.02, 4.48, 7.05, 9.31, 11.78]:
 		for n in [1.86, 4.65, 7.55]:
@@ -151,9 +156,9 @@ func _checkout() -> void:
 	# Rubber mat inset beside the register.
 	_at(9.12, 2.476, .923, Vector3.LEFT)
 	_b.frame.basis *= Basis(Vector3.RIGHT, -PI * .5)
-	_b.panel(0, .065, 0, .414, .551, Color("847964"))
-	_b.panel(0, .065, .001, .39, .51, Color("B9A787"))
-	_type("CASH", 0, .059, .002, .324, .113, INK)
+	_b.panel(0, .065, 0, .414, .551, TEAL)
+	_b.panel(0, .065, .001, .39, .51, EGG)
+	_type("CASH", 0, .059, .002, .366, .147, TEAL)
 	_at(9.03, 2.056, 1.087, Vector3.LEFT)
 	_b.panel(0, .023, .004, .276, .095, INK)
 	_b.panel(0, .031, .008, .212, .035, CREAM)
@@ -245,22 +250,44 @@ func _news() -> void:
 
 
 func _bakery() -> void:
-	_at(12.60, 6.355, 0, Vector3.LEFT)
-	for sign_x in [-1.214, 1.214]:
-		_b.box(Vector3(sign_x, 1.175, -.592), Vector3(.064, .99, 1.167), VIOLET)
-	_b.panel(0, 1.75, .003, 2.396, .139, SUN)
-	_type("FRESH DONUTS", 0, 1.75, .008, 1.568, .116, RED)
+	# The narrow end is seen from the aisle. The long side faces out through
+	# the shop window, so let the front row of each tray show between the posts.
+	_at(10.30, .60, 0, Vector3.LEFT)
+	for side: float in [-1,1]:
+		_b.box(Vector3(.329*side,1.054,-1.016),Vector3(.041,.736,.04),VIOLET)
+		var saved := _b.frame
+		_b.frame = saved.translated_local(Vector3(side*.333,1.045,-.131)).rotated_local(Vector3.RIGHT,-.304)
+		_b.box(Vector3.ZERO,Vector3(.032,.779,.032),VIOLET)
+		_b.frame = saved
+	_b.panel(0,1.455,.004,.692,.088,PINK)
+	_type("DONUTS",0,1.455,.009,.57,.075,INK)
 	for row in 3:
-		var h := .693 + row * .303
-		var d := -.11 - .22 * row
-		_b.box(Vector3(0, h, d - .367), Vector3(2.356, .026, .799), STEEL)
-		_b.box(Vector3(0, h + .016, d + .033), Vector3(2.348, .038, .02), EGG)
-		for k in 2:
-			for i in 12:
-				if (i * 9 + row * 5 + k) % 13 == 0:
+		var h := .695+row*.241
+		var z := -.047-.087*row
+		_b.box(Vector3(0,h,(z-1.039)/2),Vector3(.633,.024,z+1.039),STEEL)
+		_b.box(Vector3(0,h+.013,z),Vector3(.633,.036,.02),EGG)
+		for k in 4:
+			for i in 3:
+				if (k==2 and row==1 and i==1) or (row==2 and k==3):
 					continue
-				var icing: Color = [PINK, Color("67332B"), CREAM][(row + i / 4) % 3]
-				_donut(Vector3((i - 5.5) * .184, h + .05, d - .093 - .177 * k), icing)
+				var center := Vector3((i-1)*.196,h+.051,z-.109-.194*k)
+				var glaze: Color = [PINK, Color("67332B"), CREAM][(row+k)%3]
+				_donut(center,glaze)
+				for j in 7:
+					var angle := j*TAU/7+i*.4+k*.17
+					var crumb := center+Vector3(.054*sin(angle),.036,.054*cos(angle))
+					_b.box(crumb,Vector3(.008,.008,.016),PACKS[(j+i)%PACKS.size()])
+	_at(10.85,.25,0)
+	_b.panel(0,1.455,.006,1.09,.09,PINK)
+	_type("FRESH DONUTS",0,1.455,.011,.904,.072,INK)
+	# A crooked card with marker pen lettering on a wire holder.
+	_at(10.865,.61,1.5,Vector3.LEFT)
+	_b.box(Vector3(0,.149,0),Vector3(.019,.298,.018),STEEL)
+	_b.frame = _b.frame.translated_local(Vector3(0,.346,0)).rotated_local(Vector3.BACK,-.097)
+	_b.box(Vector3.ZERO,Vector3(.52,.24,.019),PLUM)
+	_b.box(Vector3(0,0,.011),Vector3(.502,.221,.009),PINK)
+	_type("DONUTS",0,-.03,.019,.456,.097,INK)
+	_type("2 FOR 1",0,.065,.019,.273,.05,PLUM)
 
 
 func _donut(center: Vector3, icing: Color) -> void:
@@ -345,10 +372,20 @@ func _cold_cases() -> void:
 	_b.panel(0, 0, 0, 5.834, 2.07, FOIL)
 	_at(.918, 6.95, 1.18, Vector3.RIGHT)
 	_b.panel(0, 0, 0, 3.696, 1.88, FOIL)
-	_at(12.62, 6.355, 1.175, Vector3.LEFT)
-	_b.panel(0, 0, 0, 2.388, .988, FOIL)
+	_at(10.30,.60,0,Vector3.LEFT)
+	var a := Vector3(-.327,.695,-.014)
+	var c := Vector3(.327,1.41,-.241)
+	_b.face(a,Vector3(-a.x,a.y,a.z),c,FOIL,Vector3(-c.x,c.y,c.z))
+	for side: int in [-1,1]:
+		var x := side*.332
+		_b.face(Vector3(x,.697,-1.033), Vector3(x,.697,a.z), Vector3(x,c.y,c.z),
+				FOIL,Vector3(x,c.y,-1.033))
+	_at(9.9,.47,.92)
+	_b.panel(0,.369,.198,.573,.411,FOIL)
+	_b.panel(0,.369,-.194,.573,.411,FOIL)
 	var tint := StandardMaterial3D.new()
-	tint.albedo_color = GLASS
+	tint.albedo_color = Color(.52,.82,.98,.145)
+	tint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	tint.roughness = .31
 	tint.metallic_specular = .08
 	tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -443,38 +480,43 @@ func _loose_box(carton: MeshInstance3D, paint: Material) -> void:
 
 func _hot_food() -> void:
 	# Roller grill on the window leg of the counter. Clear beneath the glass cover.
-	_at(10.414, .672, .921, Vector3.FORWARD)
-	_b.box(Vector3(0, .063, -.208), Vector3(.856, .126, .407), INK)
-	_b.box(Vector3(0, .076, .004), Vector3(.82, .088, .019), STEEL)
-	for x in [-.373, .373]:
-		_b.box(Vector3(x, .28, -.19), Vector3(.041, .342, .376), RED)
-		_seal(x, .075, .019, .026, INK)
-		_seal(x + .004, .078, .022, .015, SUN)
-	for i in 10:
+	_at(9.90,.675,.921,Vector3.FORWARD)
+	_b.box(Vector3(0,.077,-.204),Vector3(.585,.154,.385),INK)
+	_b.box(Vector3(0,.085,-.008),Vector3(.565,.108,.016),STEEL)
+	for x: float in [-.273,.273]:
+		for z: float in [-.376,-.025]:
+			_b.box(Vector3(x,.362,z),Vector3(.024,.422,.025),RED)
+		_seal(x*.86,.085,.005,.036,INK)
+		_seal(x*.86,.085,.012,.025,ORANGE)
+	for i in 8:
 		var saved := _b.frame
-		_b.frame = saved.translated_local(Vector3((i - 4.5) * .067, .141, -.365)).rotated_local(Vector3.RIGHT, PI * .5)
-		_lathe(Vector3.ZERO, [Vector2(.021, 0), Vector2(.021, .32)], [STEEL])
-		if i in [0, 1, 2, 4, 7]:
-			_lathe(Vector3(.033, .021, -.034), [Vector2(.011, 0), Vector2(.025, .02),
-					Vector2(.025, .237), Vector2(.011, .26)], [ORANGE, Color("B44424"), ORANGE])
+		_b.frame = saved.translated_local(Vector3((i-3.5)*.064,.177,-.369)).rotated_local(Vector3.RIGHT,PI*.5)
+		_lathe(Vector3.ZERO,[Vector2(.022,0),Vector2(.022,.32)],[STEEL])
+		if i in [0,1,3,4,6]:
+			_lathe(Vector3(.032,.016,-.038),[Vector2(0,0),Vector2(.029,.02),
+					Vector2(.029,.263),Vector2(0,.282)],[ORANGE,Color("c14729"),ORANGE])
 		_b.frame = saved
-	_b.box(Vector3(0, .45, -.197), Vector3(.879, .099, .422), RED)
-	_type("HOT DOGS", 0, .45, .021, .615, .071, EGG)
-	# Yellow napkin box with a single folded napkin.
-	_b.box(Vector3(-.645, .094, -.228), Vector3(.182, .188, .182), EGG)
-	_b.panel(-.645, .108, -.132, .134, .086, INK)
-	_b.box(Vector3(-.644, .079, -.119), Vector3(.088, .091, .022), FOIL)
+	_b.box(Vector3(0,.618,-.203),Vector3(.605,.129,.431),Color("d3592a"))
+	_b.panel(0,.616,.017,.591,.113,Color("ef9873"))
+	_type("HOT DOGS",0,.616,.021,.526,.083,INK)
+	_at(9.9,.258,1.539)
+	_b.panel(0,0,.008,.592,.114,Color("f2835c"))
+	_type("HOT DOGS",0,0,.015,.514,.083,INK)
+	_at(9.242,1.025,.92,Vector3.LEFT)
+	_b.box(Vector3(0,.094,0),Vector3(.182,.188,.182),EGG)
+	_b.panel(0,.108,.096,.134,.086,INK)
+	_b.box(Vector3(.001,.079,.109),Vector3(.088,.091,.022),FOIL)
 	_at(9.035, 2.049, 1.235, Vector3.LEFT)
 	_b.panel(0, .048, -.007, .152, .054, INK)
 	_type(" 1.99", 0, .05, -.004, .102, .028, LEAF)
-	# Counter pies and chilled sandwiches are advertised on the backs of the racks.
-	for i in 2:
-		_at(4.73 if i == 0 else 8.735, .116, .52)
-		var w := 2.053 if i == 0 else 1.268
-		_b.panel(0, 0, .004, w, .864, EGG)
-		_b.panel(0, 0, .009, w - .061, .811, RED if i == 0 else TEAL)
-		_type("LUNCH" if i == 0 else "DAILY NEWS", 0, .178, .013, w - .189, .237, CREAM)
-		_type("ANY SUB   99c" if i == 0 else "25c", 0, -.139, .013, w - .201, .196, SUN)
+	# Blue sheet-metal bins face inward. Leave their backs low and unprinted.
+	for side in 2:
+		var w := 2.16 if side == 0 else 1.332
+		_at(4.73 if side == 0 else 8.735, .116, .56)
+		_b.box(Vector3.ZERO,Vector3(w,.97,.025),Color("3279a9") if side else Color("51709c"))
+		for i in 4:
+			_b.box(Vector3((i-1.5)*w*.245,0,.017),Vector3(.018,.946,.014),Color("6885af"))
+		_b.box(Vector3(0,.475,.021),Vector3(w+.01,.035,.057),Color("98b4c7"))
 	# Short stacks of returnable cartons occupy the spare bays of the back racks.
 	for x: float in [2.85, 12.8]:
 		for r in 4:

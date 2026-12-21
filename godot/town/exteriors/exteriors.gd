@@ -16,7 +16,7 @@ const WALLS := ["ed9f84", "ffc975", "abd4bc", "df91af", "9ebae2", "dabe97", "c6a
 const ROOFS := ["78494a", "625478", "336b74", "af5440", "735240"]
 const PAINT := {
 	"flanders": ["d99783", "78517d"], "milhouse": ["e6b4cb", "c85d3d"],
-	"moes": ["deb989", "723958"], "kwik": ["ecaa46", "94422d"],
+	"moes": ["deb989", "723958"], "kwik": ["ecaa46", "7a4a36"],
 	"plant": ["6092ab", "575076"], "plant-office": ["96b5c8", "475474"],
 	"school": ["e8bda9", "846882"], "mansion": ["f2cf92", "47726d"]
 }

@@ -10,15 +10,15 @@
   "colours": {
     "wall": "#ADB2DA",
     "skirting": "#454868",
-    "floor": "#818FB5",
-    "ceiling": "#E1E2F1",
+    "floor": "#418C98",
+    "ceiling": "#F3E4CF",
     "sky": "#8FC9F0",
     "beyond": "#B5C4B2",
     "stripe green": "#2A8F56",
     "stripe orange": "#E87428",
     "stripe red": "#D93B30",
-    "counter": "#BD4D29",
-    "counter top": "#FBE4A3",
+    "counter": "#A54934",
+    "counter top": "#F9DBA1",
     "cabinet": "#BF5628",
     "door": "#DF6938",
     "kick": "#502D38",
@@ -47,7 +47,7 @@
   ],
   "cupboards": [
     {"name": "checkout cupboard", "box": [[8.89, 1.16, 0], [9.52, 2.91, 0.88]], "face": "east", "drawers": 1, "doors": 2, "shelves": 1, "swing": 90, "drawer_bars": true, "filler": [0.05, 0.04]},
-    {"name": "beverage cupboard", "box": [[11.48, 0.71, 0], [12.195, 4.21, 0.86]], "face": "west", "doors": 3, "shelves": 1, "swing": 85, "filler": [0.04, 0.04]}
+    {"name": "beverage cupboard", "box": [[11.48, 0.71, 0], [12.195, 4.21, 0.86]], "face": "west", "doors": 3, "shelves": 1, "swing": 85, "filler": [0.30, 0.04]}
   ],
   "boxes": [
     {"name": "back stockroom wall", "colour": "wall", "wall": true, "batch": "kwik partitions", "box": [[0.0, 9.24, 0.0], [14.0, 9.36, 3.5]]},
@@ -68,8 +68,8 @@
     {"name": "checkout end", "colour": "counter", "box": [[8.89, 2.91, 0.09], [9.51, 4.25, 0.88]]},
     {"name": "checkout end kick", "colour": "kick", "box": [[8.89, 2.92, 0], [9.46, 4.24, 0.09]]},
     {"name": "checkout main top", "colour": "counter top", "box": [[8.755, 0.46, 0.88], [9.57, 4.29, 0.92]]},
-    {"name": "checkout window return", "colour": "counter", "box": [[9.51, 0.256, 0], [11.414, 0.664, 0.87]]},
-    {"name": "checkout window ledge", "colour": "counter top", "box": [[9.57, 0.236, 0.87], [11.429, 0.691, 0.92]]},
+    {"name": "checkout window return", "colour": "counter", "box": [[9.51, 0.256, 0], [10.237, 0.664, 0.87]]},
+    {"name": "checkout window ledge", "colour": "counter top", "box": [[9.57, 0.236, 0.87], [10.25, 0.691, 0.92]]},
     {"name": "beverage counter top", "colour": "counter top", "box": [[11.44, 0.67, 0.86], [12.21, 4.25, 0.9]]},
     {"name": "beverage splashback", "colour": "counter", "box": [[12.2, 0.71, 0.9], [12.24, 4.21, 1.17]]},
     {"name": "beverage back", "colour": "counter", "box": [[12.195, 0.71, 0], [12.24, 4.21, 0.86]]},
@@ -121,9 +121,12 @@
     {"name": "back cold wall", "colour": "cooler glass", "box": [[4.01, 9.03, 0], [9.84, 9.205, 2.28]]},
     {"name": "back cold wall kick", "colour": "gondola base", "box": [[4.01, 8.57, 0], [9.84, 9.03, 0.21]]},
     {"name": "back cold wall canopy", "colour": "cooler steel", "box": [[4, 8.53, 2.28], [9.85, 9.207, 2.46]]},
-    {"name": "bakery base", "colour": "counter", "box": [[12.6, 5.11, 0], [13.91, 7.6, 0.68]]},
-    {"name": "bakery back", "colour": "gondola base", "box": [[13.84, 5.11, 0.68], [13.91, 7.6, 1.67]]},
-    {"name": "bakery hood", "colour": "stripe orange", "box": [[12.606, 5.11, 1.67], [13.917, 7.6, 1.83]]}
+    {"name": "bakery base", "colour": "counter", "box": [[10.3, 0.25, 0], [11.4, 0.95, 0.68]]},
+    {"name": "bakery back", "colour": "gondola base", "box": [[11.35, 0.25, 0.68], [11.4, 0.95, 1.41]]},
+    {"name": "bakery hood", "colour": "pack purple", "box": [[10.30, 0.25, 1.41], [11.4, 0.95, 1.5]]},
+    {"name": "cold beer plinth", "colour": "cooler steel", "box": [[13.09, 5.05, 0], [13.97, 8.98, 0.2]]},
+    {"name": "cold beer lining", "colour": "cooler inside", "box": [[13.87, 5.05, 0.2], [13.97, 8.98, 2.28]]},
+    {"name": "cold beer header", "colour": "stripe red", "box": [[13.07, 5.04, 2.28], [13.98, 8.99, 2.57]]}
   ],
   "props": [
     {"name": "counter soda can", "tag": "grabbable", "material": "metal", "mass": 0.38, "note": "Crimson pop-top beverage can resting on the checkout counter for immediate grab interaction.", "source": {"model": "soda_can"}, "fit": {"z": 0.122}, "at": {"x": 9, "y": 2.38, "z": {"bottom": 0.921}}},
@@ -274,6 +277,6 @@
     "ceiling": [3.45, 3.55],
     "sizes": {"counter soda can": {"z": [0.11, 0.135]}, "counter snack box": {"x": [0.22, 0.26], "z": [0.18, 0.22]}, "back stockroom door": {"x": [0.92, 1.0], "z": [2.12, 2.2]}, "checkout cupboard": {"y": [1.7, 1.8], "z": [0.85, 0.91]}, "beverage cupboard": {"y": [3.45, 3.55], "z": [0.83, 0.89]}, "back rack west": {"x": [1.88, 1.96], "z": [1.8, 1.88]}, "shop ceiling lamp 1": {"x": [0.38, 0.46]}},
     "whole": {"cash register": {"z": [0.36, 0.44]}, "frozen drink machine": {"y": [0.8, 0.88], "z": [0.64, 0.7]}},
-    "tops": {"checkout main top": [0.9, 0.94], "beverage counter top": [0.88, 0.92], "gondola 1 cap": [1.36, 1.44], "gondola 2 cap": [1.36, 1.44], "open cooler canopy": [2.2, 2.28], "glass freezer canopy": [2.28, 2.36]}
+    "tops": {"bakery hood": [1.49, 1.51], "checkout main top": [0.9, 0.94], "beverage counter top": [0.88, 0.92], "gondola 1 cap": [1.36, 1.44], "gondola 2 cap": [1.36, 1.44], "open cooler canopy": [2.2, 2.28], "glass freezer canopy": [2.28, 2.36]}
   }
 }

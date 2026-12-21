@@ -108,7 +108,7 @@ func _build_city() -> void:
 	parked.setup(self, roads, lots)
 	var details: Node = preload("res://town/lots/lots.gd").new()
 	_attach(details, "Storefronts")
-	details.setup(self,lots)
+	details.setup(shells.lights,lots)
 	streets = preload("res://town/streetscape/streetscape.gd").new()
 	_attach(streets, "Street furniture")
 	streets.setup(self, roads, lots)

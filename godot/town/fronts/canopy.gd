@@ -1,10 +1,10 @@
 # Aluminum glazing frames the open shop wall. The lot owns the collision. The room owns the racks.
 extends RefCounted
 
-# Mustard butter-yellow masonry & concrete base palette
-const C_WALL: Color = Color("#ECC24B")
-const C_WALL_HI: Color = Color("#F5D164")
-const C_WALL_SHADE: Color = Color("#D3A332")
+# Warm ochre masonry & concrete base palette, toned to the lot's #ECAA46 side walls
+const C_WALL: Color = Color("#EBAE4A")
+const C_WALL_HI: Color = Color("#F3BE63")
+const C_WALL_SHADE: Color = Color("#CE9630")
 const C_WALL_INNER: Color = Color("#ADB2DA")
 const C_PLINTH: Color = Color("#A8A9B8")
 const C_PLINTH_TOP: Color = Color("#C2C3D1")
@@ -15,31 +15,31 @@ const C_FRAME: Color = Color("#636977")
 const C_FRAME_HI: Color = Color("#ABB4BC")
 const C_GLASS: Color = Color("#9ACFE9")
 
-# Stepped reddish-brown shingled mansard canopy
-const C_MANSARD_A: Color = Color("#9E432B")
-const C_MANSARD_B: Color = Color("#AC4D33")
-const C_MANSARD_C: Color = Color("#8D3924")
-const C_MANSARD_SIDE: Color = Color("#823320")
-const C_MANSARD_BUTT: Color = Color("#552016")
+# Earthy brick-red shingled mansard canopy: near-flat course tints as the show draws it
+const C_MANSARD_A: Color = Color("#98492C")
+const C_MANSARD_B: Color = Color("#A25130")
+const C_MANSARD_C: Color = Color("#8E4227")
+const C_MANSARD_SIDE: Color = Color("#7E3A22")
+const C_MANSARD_BUTT: Color = Color("#5E2B1B")
 const C_FASCIA: Color = Color("#6E2B1D")
 const C_FASCIA_CAP: Color = Color("#B5563B")
 const C_SOFFIT: Color = Color("#F2E5C6")
 const C_SOFFIT_TRIM: Color = Color("#D9C59A")
 
-# Lightbox sign: cream acrylic, cobalt cabinet sides, green strip & bold dark-red letters
-const C_SIGN_CREAM: Color = Color("#FFF4D4")
-const C_SIGN_COBALT: Color = Color("#1D4EA8")
-const C_SIGN_COBALT_HI: Color = Color("#2D66CA")
-const C_SIGN_COBALT_DARK: Color = Color("#133577")
+# Lightbox sign: ivory acrylic face edge to edge, slim pale-blue cabinet returns,
+# two kelly-green trim bars & hand-painted TV-red letters
+const C_SIGN_CREAM: Color = Color("#F9F4E3")
+const C_SIGN_COBALT: Color = Color("#2E5FC0")
+const C_SIGN_COBALT_HI: Color = Color("#4479D6")
+const C_SIGN_COBALT_DARK: Color = Color("#1C4190")
 const C_SIGN_GREEN: Color = Color("#1E8E45")
-const C_SIGN_GREEN_HI: Color = Color("#29A855")
-const C_SIGN_RED: Color = Color("#9B1B1B")
-const C_SIGN_RED_SIDE: Color = Color("#6D1111")
+const C_SIGN_RED: Color = Color("#BF2A1C")
+const C_SIGN_RED_SIDE: Color = Color("#83170E")
 
-# Double blue public payphones, drain line & right display rack
-const C_PHONE_BLUE: Color = Color("#2368CA")
-const C_PHONE_BLUE_HI: Color = Color("#3A82E6")
-const C_PHONE_BLUE_DARK: Color = Color("#164892")
+# Subdued navy double public payphones, drain line & right display rack
+const C_PHONE_BLUE: Color = Color("#35558C")
+const C_PHONE_BLUE_HI: Color = Color("#46679E")
+const C_PHONE_BLUE_DARK: Color = Color("#1E3357")
 const C_CHROME: Color = Color("#CED5DC")
 const C_STEEL_DARK: Color = Color("#2B2E34")
 const C_DRAIN: Color = Color("#7C6D61")
@@ -73,6 +73,7 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 	_build_window_interiors(detail, door_half, glass_outer)
 	_build_mansard_canopy(shell, detail, half_w, h, canopy_top)
 	_build_lightbox_sign(shell, detail, lights, canopy_top)
+	_side_roofs(shell,detail,lights,half_w)
 	_build_left_drain_line(shell, detail, half_w)
 	_build_right_rack(shell, detail, glass_outer, half_w)
 	_build_double_payphones(shell, detail, glass_outer, half_w)
@@ -242,18 +243,12 @@ func _build_window_interiors(detail: RefCounted, door_half: float, glass_outer: 
 
 	var p0: float = inner_edge + pane_w * 0.5
 	var p1: float = inner_edge + pane_w * 1.5 + mul_w
-	var p2: float = inner_edge + pane_w * 2.5 + mul_w * 2.0
-
-	_build_crooked_poster(detail, Vector3(-p1, 1.54, 0.009), Vector2(0.46, 0.58), -5.5, C_PAPER_MINT, C_SNACK_RED, "CHIPS", "99c")
-	_build_crooked_coupon(detail, Vector3(-p0 - 0.10, 1.42, 0.009), Vector2(0.32, 0.22), 6.2, C_PAPER_MINT, C_SIGN_GREEN, "2 FOR 1")
-	_build_crooked_coupon(detail, Vector3(-p0 + 0.14, 1.18, 0.009), Vector2(0.28, 0.19), -4.4, C_PAPER_CREAM, C_SNACK_ORANGE, "SAVE")
-
-	# Store Hours sign right beside the open entrance doorway on right inner pane (+p0)
-	_build_hours_sign(detail, Vector3(p0 - 0.14, 1.42, 0.009), -1.8)
-
-	# Right wing promo posters & discount coupon
-	_build_crooked_poster(detail, Vector3(p1, 1.56, 0.009), Vector2(0.44, 0.56), 4.8, C_PAPER_PINK, C_SIGN_RED, "DONUTS", "3 FOR 1")
-	_build_crooked_coupon(detail, Vector3(p2, 1.36, 0.009), Vector2(0.34, 0.26), -6.8, C_PAPER_PINK, C_SIGN_RED, "49c")
+	# The broad single sheets on the glass are the two street colour accents.
+	_build_crooked_poster(detail,Vector3(-p1,1.49,.034),Vector2(.752,1.03),14.0,
+			Color("aee47b"),Color("62445a"),"KWIK SALE","99c")
+	_build_hours_sign(detail,Vector3(p0-.216,1.244,.034),-1.8)
+	_build_crooked_poster(detail,Vector3(p0+.135,1.874,.034),Vector2(.597,.633),-8.7,
+			Color("f68856"),Color("953223"),"SPECIAL","2 FOR 1")
 
 
 func _build_crooked_poster(
@@ -278,28 +273,6 @@ func _build_crooked_poster(
 	# Corner masking tape strips holding poster inside glass
 	detail.box(Vector3(-sz.x * 0.42, sz.y * 0.45, 0.0085), Vector3(0.075, 0.024, 0.009), C_TAPE)
 	detail.box(Vector3(sz.x * 0.42, sz.y * 0.45, 0.0085), Vector3(0.075, 0.024, 0.009), C_TAPE)
-	detail.frame = saved
-
-
-func _build_crooked_coupon(
-	detail: RefCounted,
-	at: Vector3,
-	sz: Vector2,
-	tilt_deg: float,
-	paper_col: Color,
-	accent_col: Color,
-	label: String
-) -> void:
-	var saved: Transform3D = detail.frame
-	detail.frame = saved * Transform3D(Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(tilt_deg)), at)
-	detail.box(Vector3.ZERO, Vector3(sz.x, sz.y, 0.008), paper_col)
-	# Coupon dashed border ticks top & bottom (flush on +0.004 face, front at +0.012)
-	for d_idx: int in range(4):
-		var dx: float = (float(d_idx) - 1.5) * (sz.x * 0.22)
-		detail.box(Vector3(dx, sz.y * 0.41, 0.008), Vector3(sz.x * 0.14, 0.014, 0.008), accent_col)
-		detail.box(Vector3(dx, -sz.y * 0.41, 0.008), Vector3(sz.x * 0.14, 0.014, 0.008), accent_col)
-	detail.lettering(label, Vector3(0.0, 0.0, 0.015), sz.x * 0.80, sz.y * 0.42, accent_col)
-	detail.box(Vector3(0.0, sz.y * 0.46, 0.0085), Vector3(0.068, 0.022, 0.009), C_TAPE)
 	detail.frame = saved
 
 
@@ -367,7 +340,7 @@ func _build_mansard_canopy(
 		C_MANSARD_C,
 		C_MANSARD_A
 	]
-	var step_kick: float = 0.028
+	var step_kick: float = 0.020
 	var prev_z_top: float = z_eave
 
 	for c_idx: int in range(courses):
@@ -378,10 +351,12 @@ func _build_mansard_canopy(
 		var z0_base: float = lerpf(z_eave, z_ridge, t0)
 		var z1_top: float = lerpf(z_eave, z_ridge, t1)
 		var z0_butt: float = z0_base + step_kick
-		# Slight classic mansard hipped X-taper from bottom to top
-		var x_bot: float = lerpf(over_x + 0.02, half_w + 0.05, t0)
-		var x_top: float = lerpf(over_x + 0.02, half_w + 0.05, t1)
+		# Hipped ends: each course pulls in toward the ridge like the show's corner slopes
+		var x_bot: float = lerpf(over_x + 0.02, half_w - 0.30, t0)
+		var x_top: float = lerpf(over_x + 0.02, half_w - 0.30, t1)
 		var tint_front: Color = course_tints[c_idx]
+		# End cheeks stay the roof's own brown, only a step darker than the lit front
+		var tint_side: Color = tint_front.darkened(0.16)
 
 		var f_bl: Vector3 = Vector3(-x_bot, y0, z0_butt)
 		var f_br: Vector3 = Vector3(x_bot, y0, z0_butt)
@@ -395,8 +370,8 @@ func _build_mansard_canopy(
 		# Slanted front shingle face, left & right hipped end cheeks, and rear parapet wall closure
 		shell.face(f_bl, f_br, f_tr, tint_front, f_tl)
 		shell.face(b_br, b_bl, b_tl, C_MANSARD_SIDE, b_tr)
-		shell.face(f_br, b_br, b_tr, C_MANSARD_SIDE, f_tr)
-		shell.face(b_bl, f_bl, f_tl, C_MANSARD_SIDE, b_tl)
+		shell.face(f_br, b_br, b_tr, tint_side, f_tr)
+		shell.face(b_bl, f_bl, f_tl, tint_side, b_tl)
 
 		# Crisp underside butt overhang lip (closes step from previous course top or fascia beam)
 		var lip_inner_z: float = z_eave if c_idx == 0 else prev_z_top
@@ -410,7 +385,7 @@ func _build_mansard_canopy(
 			)
 		prev_z_top = z1_top
 
-		# Staggered vertical shingle keyway notches & varied shingle tabs oriented parallel to course slope (detail)
+		# Small spaced shingle joint dashes oriented parallel to course slope (detail)
 		var dy_c: float = y1 - y0
 		var dz_c: float = z1_top - z0_butt
 		var slope_len: float = sqrt(dy_c * dy_c + dz_c * dz_c)
@@ -420,39 +395,44 @@ func _build_mansard_canopy(
 		var mid_y: float = (y0 + y1) * 0.5
 		var mid_z: float = (z0_butt + z1_top) * 0.5
 		detail.frame = saved_d * Transform3D(Basis(Vector3(1.0, 0.0, 0.0), -pitch_rad), Vector3(0.0, mid_y, mid_z))
-		var stagger: float = 0.24 if (c_idx % 2 == 1) else 0.0
-		var tab_step: float = 0.48
-		var half_span_tabs: float = x_top - 0.28
+		var stagger: float = 0.25 if (c_idx % 2 == 1) else 0.0
+		var dash_step: float = 0.68
+		var half_span_tabs: float = x_top - 0.30
 		var tab_x: float = -half_span_tabs + stagger
 		var tab_i: int = 0
 		while tab_x <= half_span_tabs:
 			# Skip behind the central lightbox cabinet zone (x in -3.46..3.46, courses 1..5) to save triangles
-			var in_sign: bool = (absf(tab_x) < 3.32) and (c_idx >= 1 and c_idx <= 5)
-			if not in_sign:
-				# Dark shingle keyway slot & varied shingle tabs flush on slope, >= 0.008 m proud
-				detail.box(Vector3(tab_x, -0.01, 0.0045), Vector3(0.022, slope_len * 0.84, 0.011), C_MANSARD_BUTT)
-				if (tab_i + c_idx) % 3 == 0 and (tab_x + 0.21 <= half_span_tabs):
-					var accent_shingle: Color = C_FASCIA_CAP if (tab_i % 2 == 0) else C_MANSARD_C
-					detail.box(Vector3(tab_x + 0.22, -0.01, 0.0035), Vector3(0.38, slope_len * 0.80, 0.009), accent_shingle)
-			tab_x += tab_step
+			var in_sign: bool = (absf(tab_x) < 3.46) and (c_idx >= 1 and c_idx <= 5)
+			# Drop every fourth dash so the scatter reads hand-drawn, never a mortar grid
+			if not in_sign and (tab_i * 5 + c_idx) % 4 != 1:
+				# Short spaced shingle joint dash flush on slope, >= 0.008 m proud
+				var dash_len: float = slope_len * (0.20 + 0.06 * float((tab_i * 3 + c_idx) % 3))
+				var dash_y: float = -slope_len * 0.5 + dash_len * 0.5 \
+						+ slope_len * (0.08 + 0.12 * float((tab_i + 2 * c_idx) % 3))
+				detail.box(Vector3(tab_x, dash_y, 0.0045), Vector3(0.017, dash_len, 0.011), C_MANSARD_BUTT)
+			tab_x += dash_step
 			tab_i += 1
 		detail.frame = saved_d
 
 	# Chunky top mansard ridge coping cap peaking at canopy_top = 4.35 m (y = 4.30 .. 4.35, z = -0.10 .. +0.32)
 	var cap_h: float = canopy_top - y_slope_top
 	var cap_cy: float = y_slope_top + cap_h * 0.5
-	var cap_w: float = (half_w + 0.07) * 2.0
+	# The coping follows the hipped top course (half_w - 0.30) with a short overhang
+	var cap_w: float = (half_w - 0.21) * 2.0
 	shell.box(Vector3(0.0, cap_cy, 0.110), Vector3(cap_w, cap_h, 0.420), C_FASCIA)
 	detail.box(Vector3(0.0, canopy_top + 0.005, 0.110), Vector3(cap_w - 0.02, 0.010, 0.390), C_FASCIA_CAP)
 
 	# Rear parapet flashing trim where the mansard meets the h+0.50 (4.00 m) main roof
 	var roof_y: float = h + 0.50
 	if roof_y < canopy_top - 0.10:
-		detail.box(Vector3(0.0, roof_y + 0.03, z_back - 0.012), Vector3(half_w * 2.0 - 0.06, 0.060, 0.024), C_FASCIA)
+		# Stay inside the hipped parapet width at this height so no trim end floats free
+		detail.box(Vector3(0.0, roof_y + 0.03, z_back - 0.012), Vector3((half_w - 0.32) * 2.0, 0.060, 0.024), C_FASCIA)
 
 
-# Builds the cream lightbox with cobalt 3D cabinet sides, green lower strip & large center tab,
-# and hand-set bold dark-red 3D KWIK-E-MART block letters with oversized central E.
+# Builds the ivory lightbox: the acrylic face runs nearly edge to edge so the pale-blue
+# cabinet reads only as slim returns, two kelly-green trim bars hug the top and bottom
+# edges, and hand-set TV-red KWIK-E-MART letters lean each their own way round the
+# oversized, subtly angled central E on its raised tab.
 func _build_lightbox_sign(
 	shell: RefCounted,
 	detail: RefCounted,
@@ -473,22 +453,26 @@ func _build_lightbox_sign(
 	detail.box(Vector3(0.0, sign_cy + sign_h * 0.5 + 0.009, cab_cz + 0.01), Vector3(sign_w + 0.04, 0.018, cab_d + 0.02), C_SIGN_COBALT_HI)
 	detail.box(Vector3(0.0, sign_cy - sign_h * 0.5 - 0.009, cab_cz + 0.01), Vector3(sign_w + 0.03, 0.018, cab_d + 0.02), C_SIGN_COBALT_DARK)
 
-	# Main cream acrylic face (front face at z = 1.020, +0.010 m proud of cobalt cabinet)
-	var cream_w: float = sign_w - 0.16
-	var cream_h: float = sign_h - 0.14
+	# Main ivory acrylic face (front face at z = 1.020, +0.010 m proud of blue cabinet).
+	# Nearly edge to edge: the cabinet shows as a slim blue return, not a thick frame.
+	var cream_w: float = sign_w - 0.07
+	var cream_h: float = sign_h - 0.055
 	shell.box(Vector3(0.0, sign_cy, 1.005), Vector3(cream_w, cream_h, 0.030), C_SIGN_CREAM)
 
 	# Night glow for main cream lightbox via lights.signboard(z = 1.010 -> glow at 1.028)
 	if lights != null:
 		lights.signboard(shell.frame, "KWIK-E-MART", 0.0, sign_cy, cream_w, cream_h, C_SIGN_CREAM, C_SIGN_RED, 1.010)
 
-	# Kelly-green horizontal lower accent strip & slim upper pinstripe (front face at z = 1.038, +0.010 m proud of night glow)
-	var wing_strip_w: float = (cream_w - 1.24) * 0.5
-	var wing_strip_cx: float = 0.62 + wing_strip_w * 0.5
-	shell.box(Vector3(-wing_strip_cx, sign_cy - 0.34, 1.029), Vector3(wing_strip_w - 0.04, 0.125, 0.018), C_SIGN_GREEN)
-	shell.box(Vector3(wing_strip_cx, sign_cy - 0.34, 1.029), Vector3(wing_strip_w - 0.04, 0.125, 0.018), C_SIGN_GREEN)
-	detail.box(Vector3(-wing_strip_cx, sign_cy + 0.38, 1.029), Vector3(wing_strip_w - 0.04, 0.042, 0.018), C_SIGN_GREEN_HI)
-	detail.box(Vector3(wing_strip_cx, sign_cy + 0.38, 1.029), Vector3(wing_strip_w - 0.04, 0.042, 0.018), C_SIGN_GREEN_HI)
+	# Two matched kelly-green trim bars hugging the top and bottom face edges, broken
+	# only by the raised center tab (front face at z = 1.038, +0.010 m proud of night glow)
+	var bar_h: float = 0.085
+	var bar_dy: float = cream_h * 0.5 - 0.016 - bar_h * 0.5
+	var wing_strip_w: float = cream_w * 0.5 - 0.66
+	var wing_strip_cx: float = 0.64 + wing_strip_w * 0.5
+	for bar_s: int in range(2):
+		var bx: float = wing_strip_cx * (-1.0 if bar_s == 0 else 1.0)
+		shell.box(Vector3(bx, sign_cy + bar_dy, 1.029), Vector3(wing_strip_w, bar_h, 0.018), C_SIGN_GREEN)
+		shell.box(Vector3(bx, sign_cy - bar_dy, 1.029), Vector3(wing_strip_w, bar_h, 0.018), C_SIGN_GREEN)
 
 	# Large Center Tab turret housing the oversized central E (rises above main box & drops slightly below)
 	var tab_w: float = 1.22
@@ -504,8 +488,6 @@ func _build_lightbox_sign(
 	var tab_cream_w: float = tab_w - 0.20
 	var tab_cream_h: float = tab_h - 0.20
 	shell.box(Vector3(0.0, tab_cy, 1.0425), Vector3(tab_cream_w, tab_cream_h, 0.009), C_SIGN_CREAM)
-	# Green bottom pedestal bar inside center tab under the giant E (front at 1.065, +0.010 m proud of 1.055 night glow)
-	detail.box(Vector3(0.0, tab_cy - tab_cream_h * 0.5 + 0.055, 1.056), Vector3(tab_cream_w - 0.06, 0.070, 0.018), C_SIGN_GREEN_HI)
 
 	# Night glow for large center tab via lights.signboard(z = 1.037 -> glow at 1.055)
 	if lights != null:
@@ -515,33 +497,34 @@ func _build_lightbox_sign(
 	detail.box(Vector3(-2.45, sign_cy + 0.44, 0.42), Vector3(0.06, 0.06, 0.34), C_STEEL_DARK)
 	detail.box(Vector3(2.45, sign_cy + 0.44, 0.42), Vector3(0.06, 0.06, 0.34), C_STEEL_DARK)
 
-	# Hand-set bold 3D dark-red KWIK-E-MART letters mounted flush into cream acrylic faces
+	# Hand-set TV-red 3D KWIK-E-MART letters mounted flush into ivory acrylic faces.
+	# Each glyph gets its own lean and height so the row reads hand-painted, and all
+	# stay clear of the green trim bars at +-(cream_h/2 - 0.016 band).
 	# Side letters: z = 1.018 .. 1.052 (flush in 1.020 cream face, +0.024 m proud of 1.028 night glow)
 	# Center E: z = 1.045 .. 1.084 (flush in 1.047 center tab cream face, +0.029 m proud of 1.055 night glow)
 	var lz0: float = 1.018
 	var lz1: float = 1.052
 	var ez0: float = 1.045
 	var ez1: float = 1.084
-	var side_y: float = sign_cy + 0.05
-	var side_h: float = 0.53
+	var side_y: float = sign_cy + 0.02
 	var side_t: float = 0.104
 
 	# Left wing: K W I K -
-	_glyph_k(shell, Vector3(-2.86, side_y - 0.008, 0.0), 0.42, side_h, side_t, lz0, lz1, -1.7)
-	_glyph_w(shell, Vector3(-2.26, side_y + 0.009, 0.0), 0.54, side_h, 0.096, lz0, lz1, 1.2)
-	_glyph_i(shell, Vector3(-1.78, side_y - 0.006, 0.0), side_t * 1.15, side_h, lz0, lz1, -1.0)
-	_glyph_k(shell, Vector3(-1.36, side_y + 0.007, 0.0), 0.42, side_h, side_t, lz0, lz1, 1.5)
-	_glyph_dash(shell, Vector3(-0.88, side_y - 0.010, 0.0), 0.23, 0.108, lz0, lz1, -1.3)
+	_glyph_k(shell, Vector3(-2.86, side_y - 0.014, 0.0), 0.42, 0.55, side_t, lz0, lz1, -3.4)
+	_glyph_w(shell, Vector3(-2.26, side_y + 0.015, 0.0), 0.54, 0.52, 0.096, lz0, lz1, 2.6)
+	_glyph_i(shell, Vector3(-1.78, side_y - 0.010, 0.0), side_t * 1.15, 0.545, lz0, lz1, -2.2)
+	_glyph_k(shell, Vector3(-1.36, side_y + 0.013, 0.0), 0.42, 0.53, side_t, lz0, lz1, 3.1)
+	_glyph_dash(shell, Vector3(-0.88, side_y - 0.016, 0.0), 0.23, 0.108, lz0, lz1, -2.8)
 
-	# Central oversized hero E inside large center tab
-	_glyph_e(shell, Vector3(0.0, tab_cy + 0.04, 0.0), 0.68, 0.92, 0.148, ez0, ez1, 0.4)
+	# Central oversized hero E inside large center tab, leaning a clear few degrees
+	_glyph_e(shell, Vector3(0.0, tab_cy + 0.04, 0.0), 0.68, 0.92, 0.148, ez0, ez1, 5.5)
 
 	# Right wing: - M A R T
-	_glyph_dash(shell, Vector3(0.85, side_y + 0.008, 0.0), 0.23, 0.108, lz0, lz1, 1.4)
-	_glyph_m(shell, Vector3(1.35, side_y - 0.007, 0.0), 0.50, side_h, 0.096, lz0, lz1, -1.2)
-	_glyph_a(shell, Vector3(1.94, side_y + 0.009, 0.0), 0.44, side_h, 0.098, lz0, lz1, 1.4)
-	_glyph_r(shell, Vector3(2.48, side_y - 0.006, 0.0), 0.41, side_h, 0.100, lz0, lz1, -1.1)
-	_glyph_t(shell, Vector3(2.95, side_y + 0.008, 0.0), 0.40, side_h, side_t, lz0, lz1, 1.5)
+	_glyph_dash(shell, Vector3(0.85, side_y + 0.014, 0.0), 0.23, 0.108, lz0, lz1, 2.7)
+	_glyph_m(shell, Vector3(1.35, side_y - 0.012, 0.0), 0.50, 0.55, 0.096, lz0, lz1, -2.9)
+	_glyph_a(shell, Vector3(1.94, side_y + 0.015, 0.0), 0.44, 0.52, 0.098, lz0, lz1, 2.4)
+	_glyph_r(shell, Vector3(2.48, side_y - 0.011, 0.0), 0.41, 0.545, 0.100, lz0, lz1, -2.7)
+	_glyph_t(shell, Vector3(2.95, side_y + 0.014, 0.0), 0.40, 0.53, side_t, lz0, lz1, 3.5)
 
 
 # Integrates the scene's existing left gutter downpipe at x = -w/2 + 0.45, z = 0.185 with wall brackets
@@ -618,7 +601,7 @@ func _build_right_rack(shell: RefCounted, detail: RefCounted, glass_outer: float
 		detail.frame = saved
 
 
-# Builds the wall-mounted double blue public payphones in a twin acoustic hood near x = 6.0 on the right wall.
+# Builds the wall-mounted subdued navy double payphones in a twin acoustic hood near x = 6.0 on the right wall.
 # Strictly bounded within z = 0.00 .. 0.270 m (< 0.28 m clearance limit below 2.3 m).
 func _build_double_payphones(shell: RefCounted, detail: RefCounted, glass_outer: float, half_w: float) -> void:
 	var hood_w: float = 1.22
@@ -653,9 +636,9 @@ func _build_double_payphones(shell: RefCounted, detail: RefCounted, glass_outer:
 	# Twin payphone bays: left (cx - 0.30) and right (cx + 0.30)
 	for b_i: int in range(2):
 		var px: float = cx + (-0.30 if b_i == 0 else 0.30)
-		# White backlit-style "PHONE" marquee plaque on hood brow (flush at 0.250, front at z = 0.259, lettering at z = 0.268 < 0.28)
-		detail.box(Vector3(px, 1.93, 0.2545), Vector3(0.46, 0.082, 0.009), C_PAPER_WHITE)
-		detail.lettering("PHONE", Vector3(px, 1.93, 0.268), 0.36, 0.052, C_PHONE_BLUE_DARK)
+		# Modest "PHONE" plaque on hood brow (flush at 0.250, front at z = 0.259, lettering at z = 0.268 < 0.28)
+		detail.box(Vector3(px, 1.93, 0.2545), Vector3(0.33, 0.060, 0.009), C_PAPER_WHITE)
+		detail.lettering("PHONE", Vector3(px, 1.93, 0.268), 0.25, 0.040, C_PHONE_BLUE_DARK)
 
 		# Heavy charcoal cast-metal payphone housing box (y = 1.15 .. 1.67, z = 0.036 .. 0.142)
 		shell.box(Vector3(px + 0.025, 1.41, 0.089), Vector3(0.21, 0.52, 0.106), C_STEEL_DARK)
@@ -835,3 +818,60 @@ func _glyph_r(batch: RefCounted, center: Vector3, gw: float, gh: float, t: float
 	batch.box(Vector3(gw * 0.5 - t * 0.52, y_mid1 + cheek_h * 0.5, cz), Vector3(t * 0.96, cheek_h, d), C_SIGN_RED)
 	_slant_bar(batch, gw * 0.5 - t * 1.10, gw * 0.5, -gh * 0.5, 0.0, t * 1.04, y_mid0, z0, z1, C_SIGN_RED, C_SIGN_RED_SIDE)
 	batch.frame = saved
+
+
+# The pitched shingle courses continue above the side wall. Keep the drip line
+# free of the service gates and the walk from the car park.
+func _side_roofs(shell: RefCounted,detail: RefCounted,lights: Node,half_w: float) -> void:
+	var saved: Transform3D = shell.frame
+	for dir: int in [-1,1]:
+		var xf := saved * Transform3D(Basis(Vector3.UP,dir*PI*.5),Vector3(dir*half_w,0,-5.565))
+		shell.frame = xf
+		detail.frame = xf
+		shell.box(Vector3(0,2.681,.415),Vector3(10.86,.145,.916),C_FASCIA)
+		shell.box(Vector3(0,2.609,.384),Vector3(10.8,.046,.805),C_SOFFIT)
+		for row in 7:
+			var y := 2.755+.219*row
+			var z := .872-.089*row
+			var span := 5.438-row*.044
+			var a := Vector3(-span,y,z)
+			var edge := Vector3(.044,.219,-.089)
+			var c := Vector3(span,y,z)
+			var d := c+Vector3(-.044,.219,-.089)
+			shell.face(a,c,d,C_MANSARD_A if row%2==0 else C_MANSARD_B,a+edge)
+			shell.face(a+edge,d,c,C_MANSARD_SIDE,a)
+			shell.box(Vector3(0,y-.006,z-.009),Vector3(span*2,.019,.034),C_MANSARD_BUTT)
+			for side: int in [-1,1]:
+				var x := side*span
+				var f := Vector3(x,y,-.017)
+				var g := Vector3(x-side*.044,y+.219,-.017)
+				var u := Vector3(x,y,z)
+				var v := Vector3(x-side*.044,y+.219,z-.089)
+				if side==1:
+					shell.face(f,g,v,C_MANSARD_SIDE,u)
+				else:
+					shell.face(u,v,g,C_MANSARD_SIDE,f)
+		shell.box(Vector3(0,4.292,.067),Vector3(10.37,.073,.452),C_FASCIA_CAP)
+		shell.box(Vector3(0,4.041,-.024),Vector3(10.31,.477,.068),C_MANSARD_SIDE)
+		# Miter the two sloping runs. The forward fascia ends at the
+		# same height as the return, with a cap above the gutter.
+		var a0 := Vector3(half_w*dir,2.731,-.127)
+		var b0 := Vector3((half_w+.871)*dir,2.731,-.127)
+		var c0 := Vector3((half_w+.279)*dir,4.294,-.422)
+		var d0 := Vector3((half_w-.32)*dir,4.294,-.084)
+		var e0 := Vector3((half_w+.13)*dir,2.731,.96)
+		var f0 := Vector3((half_w-.299)*dir,4.294,.259)
+		shell.frame = saved
+		if dir > 0:
+			shell.face(e0,b0,c0,C_MANSARD_A,f0)
+			shell.face(a0,b0,e0,C_FASCIA)
+			shell.face(f0,c0,d0,C_FASCIA_CAP)
+		else:
+			shell.face(b0,e0,f0,C_MANSARD_A,c0)
+			shell.face(e0,b0,a0,C_FASCIA)
+			shell.face(d0,c0,f0,C_FASCIA_CAP)
+		shell.frame = xf
+		_build_lightbox_sign(shell,detail,lights,4.35)
+		detail.box(Vector3(0,.254,.034),Vector3(10.88,.49,.08),C_WALL_SHADE)
+	shell.frame = saved
+	detail.frame = saved

@@ -21,7 +21,7 @@ var _body: StaticBody3D
 var _paint := StandardMaterial3D.new()
 
 
-func setup(_app: Node, lots: Array) -> void:
+func setup(glass: Node, lots: Array) -> void:
 	_paint.vertex_color_use_as_albedo = true
 	_paint.vertex_color_is_srgb = true
 	_paint.roughness = 0.93
@@ -37,7 +37,9 @@ func setup(_app: Node, lots: Array) -> void:
 		_mesh = Batch.new()
 		_fine = Batch.new()
 		match lot.id:
-			"kwik": _market()
+			"kwik":
+				_market()
+				preload("res://town/opening/garden.gd").new().build(self, glass)
 			"moes": _tavern()
 			"school": _school()
 			"plant": _plant()
@@ -117,7 +119,9 @@ func _market() -> void:
 	# Glass fronts are sealed. The open shelf with the loose cans stays accessible.
 	_solid(Vector3(-6.1, 1.17, -6.95), Vector3(.042, 1.89, 3.7))
 	_solid(Vector3(-.075, 1.245, -8.569), Vector3(5.839, 2.068, .032))
-	_solid(Vector3(5.624, 1.175, -6.355), Vector3(.041, .994, 2.39))
+	_solid(Vector3(6.104, 1.24, -7.015), Vector3(.05, 2.08, 3.93))
+	_solid(Vector3(3.85, 1.045, -.6), Vector3(1.1, .73, .7))
+	_solid(Vector3(2.9, 1.26, -.47), Vector3(.6, .68, .42))
 	# Two newspaper boxes on the left of the front doors.
 	for i in 2:
 		var x := -5.34 + i * 0.73

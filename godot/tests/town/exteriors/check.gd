@@ -43,7 +43,7 @@ func _init() -> void:
 	buildings.add_child(store)
 	for lot: Dictionary in lots:
 		if lot.kind == "kwik":
-			store.setup(root, [lot])
+			store.setup(buildings.lights, [lot])
 			var body: StaticBody3D = store.get_node("kwik fixtures")
 			var stops := 0
 			for shape: CollisionShape3D in body.find_children("*", "CollisionShape3D", false, false):
