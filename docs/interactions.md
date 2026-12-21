@@ -185,6 +185,7 @@ A door knocks loose whatever it swings into, and pushes it: a chair left in fron
 - **Let go, a door swings on no faster than your hand was going.** A hand that stopped and let go leaves the door where it is.
 - **Through a shut door, the hand you see stays on your side** of it, against it, until your real hand comes back (`Player`, `THROUGH_DOOR`).
 - **What rides on a door** (its knobs, the lock, a cupboard's handle, a dryer's window) is part of its body, so it moves and is solid with the door.
+- **Paired cabinet pulls.** `Hinge.set_pull` gives each glass door its own knob. With the doors shut, a palm on a knob takes its door even if the fingertip crosses the seam or reaches the dishes. The frame is still a handhold. Opening the door returns the dishes to normal reach.
 - **Costs nothing at rest.** Each step the player looks for doors within 30 cm of each hand you see (`Player._feel_hinges`) and tells them (`Hinge.feel`). Only those wake to watch the balls. A door near a hand is never in a resting room (`godot/lib/room_view.gd`): a hand wakes the room it is in and every room next to it, and a door always belongs to one of the two rooms it joins. The garage's test checks this: its house door rests, then a hand comes to the knob and takes it.
 
 A picture on its nail turns about a line that runs out of its face, not along it. It can't be flung, so hands still bump it the old way, on `MOVING`.

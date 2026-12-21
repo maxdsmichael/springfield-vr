@@ -135,6 +135,7 @@ func _chair(t: Node) -> void:
 # a glass is carried out whole, then thrown down and breaks. Below, the drawer slides and a cupboard door swings.
 func _hutch(t: Node) -> void:
 	t.check("the hutch has its sounds", t._behaviour("hutch (hutch)") != null)
+	await t._glass_doors(ROOM, "hutch", Vector3.BACK)
 	var door: Hinge = t._holdable("moving hutch door west", ROOM)
 	t.check("the hutch has a glass door on a hinge", door != null)
 	if door == null:

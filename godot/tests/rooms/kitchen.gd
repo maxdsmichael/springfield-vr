@@ -5,6 +5,7 @@ extends RefCounted
 
 func run(t: Node) -> void:
 	_glass_grip(t)
+	await _display_cabinet(t)
 	for side in ["west", "east"]:
 		var panel: Cloth = t._holdable("moving curtain " + side, "kitchen")
 		t.check("the " + side + " sink curtain carries the corn print on its moving cloth",
@@ -1293,6 +1294,45 @@ func _in_hand(b: RigidBody3D, hand: XRController3D, hold: Transform3D, was: Vect
 		if not what in worst.met:
 			worst.met.append(what)
 	return b.global_position
+
+
+func _display_cabinet(t: Node) -> void:
+	await t._glass_doors("kitchen", "display", Vector3.FORWARD)
+	var west: Hinge = t._holdable("moving display door west", "kitchen")
+	var glass: Carried = t._holdable("Loose display glass 1", "kitchen")
+	var drawer: Slide = t._holdable("display base drawer 1", "kitchen")
+	t.check("the breakfast cabinet has loose china, glasses and a drawer",
+			west and glass and drawer and t._holdable("Loose display plate east", "kitchen"))
+	if not (west and glass and drawer):
+		return
+	var at := glass.body.to_global(glass.box.get_center())
+	await t._go(t.left, at + Vector3.FORWARD * 0.34)
+	await t._go(t.left, at + Vector3.FORWARD * 0.10)
+	await t._grip(t.left, true)
+	t.check("the closed glass stops a hand taking the goblet through it", west.holder == t.left and not glass.holder)
+	await t._swing(t.left, west, t.left.global_position, 92)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + Vector3.FORWARD * 0.32)
+	await t._go(t.right, at + Vector3.FORWARD * 0.45)
+	await t._go(t.right, at)
+	await t._grip(t.right, true)
+	await t._go(t.right, at + Vector3.FORWARD * 0.43, 32)
+	t.check("the glass comes off the shelf through the open door",
+			glass.holder == t.right and not glass.broken and glass.body.global_position.z < at.z - 0.32)
+	await t._grip(t.right, false)
+	var box: AABB = drawer.part.global_transform * drawer.part.mesh.get_aabb()
+	var front := Vector3(box.get_center().x - 0.17, box.get_center().y, box.position.z)
+	await t._go(t.left, front + Vector3.FORWARD * 0.22)
+	await t._go(t.left, front)
+	await t._grip(t.left, true)
+	await t._pull(t.left, drawer, front, 0.18)
+	t.check("the lower drawer pulls out by its knob", drawer.holder == t.left and drawer.offset() > 0.14)
+	await t._grip(t.left, false)
+	await t._go(t.left, front + Vector3.FORWARD * 0.4)
+	t.app.house.tidy()
+	await t._frames(8)
+	t.check("tidying closes the cabinet and restocks its glass", west.body.freeze and absf(drawer.offset()) < 0.001
+			and not glass.broken and glass.body.to_global(glass.box.get_center()).distance_to(at) < 0.01)
 
 
 # A finger joint can be clear while the skin is well through a transparent glass.

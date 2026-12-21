@@ -965,6 +965,8 @@ def split_off(scene, ob, piece: dict, prop: dict) -> None:
     if piece.get('remove'):          # the game's version of something the spec builds better with "add"
         bpy.data.meshes.remove(part)
         return
+    if 'grow' in piece:             # meeting doors can share corners until they are split apart
+        grow(part, origin, piece)
     if 'cap' in piece:
         cap(part, piece['name'], piece['cap'], part=True)
     if 'hole' in piece:
@@ -2376,13 +2378,41 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
         spans = drawer_spans(c.get('drawer_widths', [[1]] * rows), a0, a1)
         for number, (r, d0, d1) in enumerate(spans, 1):   # top down, then low to high along each row
             z0, z1 = z_top - (r + 1) * row + 0.006, z_top - r * row - 0.006
+            # A single drawer can keep the model's front, including both pulls.
+            # Measure the tray and its opening from that front before cutting the bay.
+            panel = None
+            if 'drawer_front' in c:
+                panel = scene.objects[c['drawer_front']]
+                offset = panel.parent.location + panel.location
+                corners = [offset + v.co for v in panel.data.vertices]
+                d0, d1 = min(v.dot(along) for v in corners), max(v.dot(along) for v in corners)
+                z0, z1 = min(v.z for v in corners), max(v.z for v in corners)
+                if not (c0 < d0 < d1 < c1 and lo.z < z0 < z1 < hi.z and
+                        abs(min(v.dot(out) for v in corners) - front.dot(out)) < 0.002):
+                    fail('drawer front "%s" must fit against the face of "%s"' % (panel.name, c['name']))
+                carcass['closed'] = False
             build_drawer(scene, '%s drawer %d' % (c['name'], number), M, front, along, out,
-                         d0, d1, z0, z1, depth, c.get('drawer_knobs', False), c.get('drawer_bars', False))
+                         d0, d1, z0, z1, depth, c.get('drawer_knobs', False), c.get('drawer_bars', False), panel)
             # Its bay is a real hollow in the carcass, so what lies at the back of an open drawer is seen
             # under the one above, not poking through a flat face. The drawer's front, a little bigger, covers it.
             bay = bounds([front + along * (d0 + 0.01) - out * (depth + 0.01) + Vector((0, 0, z0 + 0.008)),
                           front + along * (d1 - 0.01) + out * 0.001 + Vector((0, 0, z1 - 0.008))])
             cut(carcass, bpy.data.objects.new('bay', box_mesh('bay', *bay, M['cabinet'])))
+            if 'surround' in c:
+                # Carry the old face's palette swatch onto the rim of the real opening.
+                trim = scene.objects[c['surround']]
+                sample = trim.data.uv_layers.active.data[0].uv.copy()
+                if any((corner.uv - sample).length > 0.002 for corner in trim.data.uv_layers.active.data):
+                    fail('drawer surround "%s" must use one palette colour' % trim.name)
+                me = carcass.data
+                me.materials.append(trim.data.materials[trim.data.polygons[0].material_index])
+                uv = me.uv_layers.new().data
+                for face in me.polygons:
+                    if face.normal.dot(out) > 0.99 and abs((face.center - front).dot(out)) < 0.0001:
+                        face.material_index = len(me.materials) - 1
+                        for corner in face.loop_indices:
+                            uv[corner].uv = sample
+                bpy.data.objects.remove(trim, do_unlink=True)
         if 'shelves' in c and n > 0:
             # Hollow out the cupboard behind its doors and fit interior shelves, so hands reach inside onto them.
             z0_open, z1_open = lo.z + kick + 0.025, z_top - rows * row
@@ -2458,7 +2488,7 @@ def drawer_spans(rows: list, start: float, end: float):
 
 
 def build_drawer(scene, name: str, M: dict, front: Vector, along: Vector, out: Vector,
-                 d0: float, d1: float, z0: float, z1: float, depth: float, knobs: bool, bars: bool) -> None:
+                 d0: float, d1: float, z0: float, z1: float, depth: float, knobs: bool, bars: bool, panel=None) -> None:
     """One drawer of a cupboard: a front with a pull on it, and an open box behind the front that slides
     out of the carcass along `out`. `front` is on the carcass's face; d0, d1 are along it, z0, z1 up."""
     def at(a, o, z):   # along the face, out from it, up
@@ -2474,7 +2504,9 @@ def build_drawer(scene, name: str, M: dict, front: Vector, along: Vector, out: V
               ((s0 + t, -depth, b0), (s1 - t, -depth + t, b1), 2)]                    # its back
     origin = at(mid, 0, middle)
     b = bmesh.new()
-    if knobs:
+    if panel:
+        pieces.pop(0)   # only the tray is new
+    elif knobs:
         # A wide drawer has two handholds on the same moving front. The balls
         # overlap the face by 3 mm and count as individual solids in slide_extras.
         spacing = (d1 - d0) / 4
@@ -2504,6 +2536,12 @@ def build_drawer(scene, name: str, M: dict, front: Vector, along: Vector, out: V
     b.free()
     for key in ('door', 'knob', 'cabinet'):
         me.materials.append(M[key])
+    if panel:
+        original = panel.data
+        original.transform(Matrix.Translation(panel.parent.location + panel.location - origin))
+        bpy.data.objects.remove(panel, do_unlink=True)
+        join(original, me)
+        me = original
     ob = link(scene, name, me, origin, kind='part', tag='moves', solid=True)
     slide_extras(ob, {'axis': list(out), 'max': round(DRAWER_OUT * depth, 3), 'inside': depth})
 

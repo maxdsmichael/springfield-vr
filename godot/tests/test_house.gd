@@ -1338,6 +1338,40 @@ func _room_light(room: String, lit := "") -> void:
 	house.set_time_of_day(was)
 
 
+# Aim at the two close knobs from the table. In a pinch the index finger
+# can already be on the other door while the palm is over the right pull.
+func _glass_doors(room: String, cabinet: String, out: Vector3) -> void:
+	var west := _holdable("moving " + cabinet + " door west", room) as Hinge
+	var east := _holdable("moving " + cabinet + " door east", room) as Hinge
+	check(room + " has two glazed doors with separate pulls", west and east and west._pull and east._pull)
+	if not (west and east and west._pull and east._pull):
+		return
+	for door: Hinge in [west, east]:
+		var hand := left if door == west else right
+		var other := east if door == west else west
+		var grip := door._pull.global_position + out * 0.03
+		var pane := door.part.get_node("hutch door glass") as MeshInstance3D
+		var closed := pane.global_position
+		check(room + " has a pane within the frame", pane.mesh.get_aabb().size.x > 0.29 and pane.mesh.get_aabb().size.y > 1.0)
+		check(room + " chooses the knob under the palm when the fingertip crosses the seam",
+				app.grabber.nearest(hand, [other, door], true, [grip, other._pull.global_position]) == door)
+		await _go(hand, grip + out * 0.32)
+		await _go(hand, grip)
+		await _grip(hand, true)
+		check(room + " takes " + door.part.name, door.holder == hand and other.holder == null)
+		await _go(hand, grip + out * 0.25, 24)
+		await _frames(6)
+		check(room + " opens just that pane with a straight pull",
+				door.angle() > deg_to_rad(18) and other.body.freeze and pane.global_position.distance_to(closed) > 0.055)
+		await _swing(hand, door, grip, 88, rad_to_deg(door.angle()))
+		await _grip(hand, false)
+		await _go(hand, hand.global_position + out * 0.25)
+		check(room + " leaves the door wide open after release", door.angle() > deg_to_rad(75))
+		door.tidy()
+		await _frames(4)
+		check(room + " puts the knob back with the closed door", door.body.freeze and door._pull.global_position.distance_to(grip - out * 0.03) < 0.002)
+
+
 # The hand goes round a hinge (a door, a lid) or a spin (a wheel), from where it holds the part at
 # `from_degrees` open to `degrees` open. `shut_point` is where the hand held it at 0 degrees.
 func _swing(c: XRController3D, hinge: Holdable, shut_point: Vector3, degrees: float, from_degrees := 0.0) -> void:

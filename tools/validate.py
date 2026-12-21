@@ -110,6 +110,13 @@ def check_vessel(p: Problems, where: str, thing: dict) -> None:
                '"vessel" is {} for a mouth that faces up, or {"mouth": [x,y,z]}, the way it faces')
 
 
+def check_grow(p: Problems, where: str, part: dict) -> None:
+    if 'grow' in part:
+        g = part['grow']
+        p.need(isinstance(g, dict) and is_box(g.get('box')) and is_point(g.get('about')) and (is_number(g.get('by')) or is_point(g.get('by'))),
+               where, 'grow needs "box", "about" and "by" (a number, or [x, y, z])')
+
+
 def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) -> None:
     check_keys(p, where, prop, {'name', 'tag', 'source', 'fit', 'at'},
                {'rot', 'colour', 'solid', 'closed', 'silhouette', 'grow', 'cap', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'surface', 'mass', 'has_place', 'vessel', 'tap', 'switches', 'park'})
@@ -170,10 +177,7 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         p.need(HEX.match(str(prop['colour'])), where, 'colour must look like #A1B2C3')
     if 'behaviour' in prop:
         p.need(prop['behaviour'] in BEHAVIOURS, where, f'behaviour must be one of {BEHAVIOURS} (godot/behaviours/*.gd)')
-    if 'grow' in prop:
-        g = prop['grow']
-        p.need(isinstance(g, dict) and is_box(g.get('box')) and is_point(g.get('about')) and (is_number(g.get('by')) or is_point(g.get('by'))),
-               where, 'grow needs "box", "about" and "by" (a number, or [x, y, z])')
+    check_grow(p, where, prop)
     names = [q.get('name') for q in prop.get('split', []) + prop.get('add', [])]
     p.need(len(names) == len(set(names)), where, 'two parts have the same name')
     max_adds = 10 if prop.get('tag') == 'grabbable' else 22
@@ -209,11 +213,12 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         pw = f'{where} {"add" if added else "split"} "{part.get("name")}"'
         if not added:
             check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'pieces', 'project', 'colour', 'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth',
-                                               'material', 'surface', 'mass', 'pivot', 'on', 'span', 'remove', 'vessel', 'rail', 'look', 'cap', 'hole'})
+                                               'material', 'surface', 'mass', 'pivot', 'on', 'span', 'remove', 'vessel', 'rail', 'look', 'cap', 'hole', 'grow'})
+            check_grow(p, pw, part)
             p.need('hole' not in part or (set(part['hole']) == {'box', 'axis'} and 'remove' not in part), pw,
                    '"hole" is {"box": [[x, y, z], [x, y, z]], "axis": [x, y, z]}: an oval hole cut through a part that is kept')
             p.need('cap' not in part or HEX.match(str(part['cap'])), pw, '"cap" is the colour, like #A1B2C3, that closes the holes in this part (a door that is a hollow tray)')
-            p.need(part.get('remove', True) is True and not ('remove' in part and set(part) & {'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth', 'colour', 'project', 'cap'}),
+            p.need(part.get('remove', True) is True and not ('remove' in part and set(part) & {'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth', 'colour', 'project', 'cap', 'grow'}),
                    pw, '"remove": true takes the faces away, and goes with nothing but how to choose them')
         check_matter(p, pw, part)
         check_vessel(p, pw, part)
@@ -673,7 +678,17 @@ def check_room(name: str, models: dict) -> Problems:
     for c in spec.get('cupboards', []):
         cw = f'{where} cupboard "{c.get("name")}"'
         check_keys(p, cw, c, {'name', 'box', 'face'}, {'doors', 'drawers', 'drawer_widths', 'drawer_knobs', 'drawer_bars',
-                                                       'shelves', 'closet', 'colours', 'filler', 'hinges', 'swing'})
+                                                       'shelves', 'closet', 'colours', 'filler', 'hinges', 'swing', 'drawer_front', 'surround'})
+        p.need('surround' not in c or ('drawer_front' in c and c['surround'] != c['drawer_front']),
+               cw, '"surround" supplies the flat face around a separate "drawer_front"')
+        if 'drawer_front' in c:
+            p.need(c.get('drawers') == 1 and not c.get('doors') and not {'drawer_knobs', 'drawer_bars', 'drawer_widths', 'filler'} & c.keys(),
+                   cw, '"drawer_front" supplies the front and pulls for one drawer on its own')
+            for key in ('drawer_front', 'surround'):
+                if key in c:
+                    panels = [q for prop in spec.get('props', []) for q in prop.get('split', []) if q.get('name') == c[key]]
+                    p.need(len(panels) == 1 and not {'remove', 'loose', 'slide', 'hinge', 'on'} & panels[0].keys(),
+                           cw, f'"{key}" names a fixed split part in this room')
         if 'drawer_knobs' in c or 'drawer_bars' in c or 'drawer_widths' in c:
             check_drawer_rows(p, c, cw)
         for k, v in c.get('colours', {}).items():

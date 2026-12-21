@@ -245,6 +245,33 @@ class RoomSounds(unittest.TestCase):
 
 
 class Validate(unittest.TestCase):
+    def test_split_can_adjust_a_door_edge_before_capping(self):
+        spec = json.loads((validate.ROOMS / 'dining-room' / 'spec.json').read_text(encoding='utf-8'))
+        cabinet = next(p for p in spec['props'] if p['name'] == 'hutch')
+        door = next(part for part in cabinet['split'] if part.get('hinge'))
+        problems = validate.Problems()
+        validate.check_prop(problems, 'hutch', cabinet, validate.load_models(), spec)
+        self.assertEqual(list(problems), [])
+        door['grow']['by'] = [1, 2]
+        validate.check_prop(problems, 'hutch', cabinet, validate.load_models(), spec)
+        self.assertTrue(any('grow needs' in p for p in problems))
+
+    def test_drawer_front_has_one_tray_and_distinct_surround(self):
+        spec = json.loads((validate.ROOMS / 'kitchen' / 'spec.json').read_text(encoding='utf-8'))
+        cabinet = next(c for c in spec['cupboards'] if 'drawer_front' in c)
+        original = cabinet.copy()
+        with tempfile.TemporaryDirectory() as rooms, mock.patch.object(validate, 'ROOMS', Path(rooms)):
+            kitchen = Path(rooms) / 'kitchen'
+            kitchen.mkdir()
+            for change in ({'drawer_front': 'missing'}, {'drawers': 2}, {'drawer_knobs': True},
+                           {'surround': original['drawer_front']}):
+                with self.subTest(change=change):
+                    cabinet.clear()
+                    cabinet.update(original, **change)
+                    (kitchen / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
+                    problems = validate.check_room('kitchen', validate.load_models())
+                    self.assertTrue(any('drawer_front' in p for p in problems), problems)
+
     def test_example_room_is_valid(self):
         self.assertEqual(validate.check_room('tv-room', validate.load_models()), [])
 
