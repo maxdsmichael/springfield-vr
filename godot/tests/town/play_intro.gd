@@ -18,6 +18,12 @@ func _check(good: bool, what: String) -> void:
 		print("FAIL ", what)
 
 
+# The film waits when you turn to another window. This test shares its desktop, so it plays on.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _play:
+		_play.pause.call_deferred(false)
+
+
 func _frames(n: int) -> void:
 	for i in n:
 		await get_tree().process_frame

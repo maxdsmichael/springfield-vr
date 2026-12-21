@@ -29,6 +29,11 @@ const SAX := 1.10
 const REST := Vector3(0, .470, 0)
 # Height and tilt of the three kinds of music stand.
 const DESKS := [Vector2(.950, .42), Vector2(.900, .50), Vector2(.865, .36)]
+const PODIUM := Vector2(1.142, 1.083)
+
+# Where each page of printed music lies, and its size. The room prints them with its other
+# sheets, so the notes stay smooth from across the floor.
+var scores: Array = []
 
 var _made := {}
 
@@ -53,12 +58,28 @@ func seat(target: Batch) -> void:
 				var kind := order % 3
 				var stood := at * _turned(PI + atan2(aside, .65), Vector3(aside, 0, .66))
 				stands[kind].stamp(target, stood)
+				var desk := stood * _tipped(DESKS[kind])
+				if kind == 0:
+					_score(desk, Vector2(-.1175, .004), Vector2(.232, .305))
+					_score(desk, Vector2(.1175, .004), Vector2(.232, .305))
+				elif kind == 1:
+					_score(desk, Vector2(.020, .004), Vector2(.236, .312))
 				if part == "cymbals":
 					# The bass drum's beater waits on the ledge.
-					var desk := Transform3D(Basis(Vector3.RIGHT, -DESKS[kind].y), Vector3.UP * DESKS[kind].x)
-					_put(target, Drums.beater, stood * desk
+					_put(target, Drums.beater, desk
 							* Transform3D(Basis(Vector3.BACK, .065 - PI * .5), Vector3(-.21, -.1450, .034)))
-	podium().stamp(target, _turned(0, Vector3(0, .012, -4.33)))
+	var front := _turned(0, Vector3(0, .012, -4.33))
+	podium().stamp(target, front)
+	for s: float in [-1., 1.]:
+		_score(front * _tipped(PODIUM), Vector2(s * .219, .010), Vector2(.430, .490))
+
+
+func _score(desk: Transform3D, middle: Vector2, size: Vector2) -> void:
+	scores.append([desk.translated_local(Vector3(middle.x, middle.y, .0045)), size])
+
+
+static func _tipped(desk: Vector2) -> Transform3D:
+	return Transform3D(Basis(Vector3.RIGHT, -desk.y), Vector3.UP * desk.x)
 
 
 # One player's place. Everything rests on something, the way it would be left.
@@ -231,46 +252,18 @@ static func stand(kind: int) -> Solids:
 	for i in 3:
 		b.shade(Vector3.BACK.rotated(Vector3.UP, TAU * i / 3) * .258, CARPET)
 	b.frame = desk
-	match kind:
-		0:
-			for s: float in [-1., 1.]:
-				_page(b, Vector2(s * .1175, .004), Vector2(.232, .305), 3, 4, 2 + int(s))
-		1:
-			_page(b, Vector2(.020, .004), Vector2(.236, .312), 4, 4, 1)
-		2:
-			b.box(Vector3(-.030, -.002, .0085), Vector3(.262, .322, .010), RED)
-			b.box(Vector3(-.158, -.002, .0086), Vector3(.012, .324, .0125), PLUM)
-			_label(b, Vector3(-.026, .055, .0142))
+	if kind == 2:
+		b.box(Vector3(-.030, -.002, .0085), Vector3(.262, .322, .010), RED)
+		b.box(Vector3(-.158, -.002, .0086), Vector3(.012, .324, .0125), PLUM)
+		_label(b, Vector3(-.026, .055, .0142))
 	return b
 
 
 static func podium() -> Solids:
-	var b := _desk(1.142, 1.083, Vector2(1.024, .563), .330, .0190)
-	for s: float in [-1., 1.]:
-		_page(b, Vector2(s * .219, .010), Vector2(.430, .490), 2, 8, 1 + int(s))
+	var b := _desk(PODIUM.x, PODIUM.y, Vector2(1.024, .563), .330, .0190)
 	b.box(Vector3(0, .010, .0060), Vector3(.007, .490, .0070), BRASS)
 	baton(b, Vector3(.330, -.196, .0170), Vector3(.470, .190, .0130), BACK, RED)
 	return b
-
-
-# Printed music: staves with noteheads that climb and fall on the lines.
-static func _page(b: Solids, middle: Vector2, size: Vector2, staves: int, notes: int, tune: int) -> void:
-	b.panel(middle.x, middle.y, .0045, size.x, size.y, PAPER)
-	var gap := size.y * .030
-	for row in staves:
-		var y := middle.y + size.y * (.385 - .80 * (row + .35) / staves)
-		for k in 5:
-			b.panel(middle.x, y + (k - 2) * gap, .0070, size.x * .80, gap * .22, METAL)
-		for k in notes:
-			var step := (k * 5 + row * 3 + tune) % 7 - 3
-			var at := Vector3(middle.x + size.x * (-.32 + .68 * k / (notes - 1)), y + step * gap * .5, .0085)
-			var head: Array[Vector3] = []
-			for i in 10:
-				var a := TAU * i / 10
-				head.push_back(at + Vector3(cos(a) * .80, sin(a) * .58, 0).rotated(Vector3.BACK, .38) * gap)
-				if i > 1:
-					b.face(head[0], head[i - 1], head[i], INK)
-			b.panel(at.x + gap * .64, at.y + gap * 1.50, .0085, gap * .22, gap * 2.6, INK)
 
 
 static func _label(b: Solids, at: Vector3) -> void:

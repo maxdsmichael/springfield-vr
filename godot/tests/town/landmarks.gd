@@ -231,7 +231,7 @@ func _music_prints(shells: Node3D) -> void:
 	var score := 0
 	for point in points:
 		var p: Vector3 = local * point
-		if absf(p.x) < .52 and absf(p.y) < .29 and absf(p.z-.032) < .0001:
+		if absf(p.x) < .52 and absf(p.y) < .29 and absf(p.z-.0045) < .0001:
 			score += 1
 	_check(score == 12, "two flat pages on the conductor's stand")
 	for wall: float in [-6.50, -8.60]:

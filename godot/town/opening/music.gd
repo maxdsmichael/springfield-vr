@@ -43,21 +43,25 @@ func build(shell: Batch, detail: Batch, parent: Node3D, paint: Material) -> void
 	_prints.set_material(preload("res://town/opening/music_prints.tres"))
 	_hall()
 	_decor()
+	_risers()
+	# The players' things are one mesh of their own. It drops out down the
+	# street, long before the walls around it do.
+	var band := Batch.new()
+	band.frame = ROOM
+	var players := Band.new()
+	players.seat(band)
+	band.bake(parent, "School band", paint, 48)
+	# Late in the day the sun comes in low and lays its shadow across the floor.
+	(parent.get_node("School band") as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for i in players.scores.size():
+		_d.frame = ROOM * players.scores[i][0]
+		_sheet(Vector3.ZERO, players.scores[i][1], Rect2(1440+304*(i%2),1816,288,216))
 	var paper := MeshInstance3D.new()
 	paper.name = "Music room prints"
 	paper.mesh = _prints.commit()
 	paper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	paper.set_meta(&"no_ink", true)
 	parent.add_child(paper)
-	_risers()
-	# The players' things are one mesh of their own. It drops out down the
-	# street, long before the walls around it do.
-	var band := Batch.new()
-	band.frame = ROOM
-	Band.new().seat(band)
-	band.bake(parent, "School band", paint, 48)
-	# Late in the day the sun comes in low and lays its shadow across the floor.
-	(parent.get_node("School band") as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	shell.frame = saved
 	detail.frame = saved
 
