@@ -23,13 +23,32 @@ The first load builds the city and prepares the room materials. Start outside nu
 
 Press **4** for the school. Walk past the principal’s office and the west lockers. Turn left at the blue double doors and follow the concert posters into the music room. Both doors swing into the locker hall. Press **[** to arrive facing the conductor’s stand.
 
-On desktop, press **F9** on foot with empty hands to watch the opening. The camera visits this same room for the rehearsal and solo. Press **F9** or **Esc** to return to your starting spot.
+The opening visits this same room for the rehearsal and solo. See [Play Intro](#play-intro).
 
 ## Behind the counter
 
 From the front doors, turn right and walk around the yellow end of the counter. Enter a price in cents. The customer and clerk displays show the same amount. Press CASH to release the drawer. Push it back in until it catches. The next number starts a new sale. CLEAR resets the amount. The cash insert stays in the drawer.
 
 Hold one of the three mugs upright under a spout and push the rim gently against its paddle. Pull back to stop. Try the second flavour before the first reaches the fill line. Both spouts draw on the shop meter. F8 cuts power to the register and dispenser. It leaves the tray where it was.
+
+## Play Intro
+
+Press **Play Intro** on the desktop hints, or in the settings panel in the headset. F9 does the same on a keyboard. The town fades to black, the opening plays, and you return to where you stood. The town is paused meanwhile, so the weather, the clock and anything you left moving wait for you.
+
+| | Desktop | Headset |
+| --- | --- | --- |
+| Pause or resume | Space | A |
+| Start over | R | Point at the button and pull the trigger |
+| Leave | Esc or F9 | B |
+| Recentre the screen | | X |
+
+The controls hide after a few seconds. Move the mouse or point at the screen to see them again.
+
+In the headset the opening plays on a flat cinema screen that stays in one place, so your head is always free to turn. The film's camera never moves your view. The screen is drawn once for each film frame and your own view draws only the cinema.
+
+The opening is silent unless you supply a recording. Put `intro.ogg`, `intro.mp3` or `intro.wav` (or the same with the name `soundtrack`) in a folder named `opening` in the `SpringfieldTownPC` user folder, or in the folder you pass with `--media`. It must start on the first frame. The film lasts about 78.6 seconds and follows the sound. Keep the recording out of the repository.
+
+The clouds are our own drawings. The town's sky, the opening and the cinema use the same picture. Change them in `tools/draw_clouds.py`, then run `python tools/draw_clouds.py`.
 
 ## Desktop
 
@@ -50,7 +69,7 @@ The PC profile requests the highest supported rate among 90, 80 and 72 Hz when t
 
 Every site has a supply meter, a sanitary connection, power and a route from roof to street drain. The original home uses its own gutters. Other roofs use their footprints and a delayed flow calculation. Nearby channels show the computed flow. The water balance continues at a distance. Supply, sewage and stormwater have separate ledgers.
 
-Background buildings have closed exteriors. Their connections do not imply equipped rooms. The school has one classroom. The upper storeys and most of the estate and industrial works are scenery. The plant console is a lunch puzzle. There is one drivable car and no moving traffic.
+Background buildings have closed exteriors. Their connections do not imply equipped rooms. The school has one classroom and a row of cypress on its church side. The upper storeys and most of the estate and industrial works are scenery. The plant console is a lunch puzzle. There is one drivable car and no moving traffic.
 
 ## Local checks
 
@@ -65,6 +84,7 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `travel/route.gd` | `--route-pool` | Street clearances, jumps, walk and teleport through the doors and back, then a pool shot |
 | `interact.gd` | `--walk-plant` | Simulated grips, console, plant walk, sedan and street furniture |
 | `services.gd` | | Hookups, local outages, storm runoff and water balance |
+| `play_intro.gd` | `--media "<empty folder outside the repository>"` | Starting, pausing, starting over, leaving and being refused, with everything put back. Needs a window, so leave out `--headless`. Without `--media` it skips the sound |
 | `register.gd` | | Keypad, display limits, power loss, release, closing and reset |
 | `slush/check.gd` | | Vessel contact, mixing, metered volume, power loss and cut-off |
 | `surfaces.gd` | `--spots "100,1.3,7;100,1.3,0" --radius 7` | Search nearby, front-facing triangles for overlap. Check each clear sample in motion. A blocked sample can still show from a different angle. |

@@ -1,6 +1,6 @@
 extends Node3D
-## Frame-accurate desktop location tour. No bundled media or XR camera overrides.
-## The same poses serve real-time playback, single frames and the review reel.
+## The opening's shots, as poses of a film camera and its props at any frame. No clock and no media.
+## The same poses serve Play Intro (playback.gd), single frames and the review reel.
 
 const MUSIC := preload("res://town/opening/music.gd").ROOM
 const RATE := 24000.0 / 1001
@@ -18,9 +18,6 @@ var _cues := preload("res://town/opening/cues.gd").new()
 var _rod := Node3D.new()
 var _board := Node3D.new()
 var _app: Node
-var _soundtrack: AudioStreamPlayer
-var _latency := 0.0
-var _time := 0.0
 var _previous := -1
 var _doors: Array[Hinge] = []
 var _staging_doors := false
@@ -28,12 +25,13 @@ var _car_visible := false
 var _travel_awake := false
 var _show_hud := true
 var _return_camera: Camera3D
+var playback := preload("res://town/opening/playback.gd").new()
 var active := false
 
 
 func setup(app: Node) -> void:
 	_app = app
-	set_process(false)
+	process_mode = PROCESS_MODE_ALWAYS   # the film runs while the town is paused
 	hide()
 	camera.far = 1700
 	camera.near = .035
@@ -74,111 +72,70 @@ func setup(app: Node) -> void:
 		for child in leaf.get_children():
 			if child is Hinge:
 				_doors.append(child)
-	_load_soundtrack()
-
-
-func _load_soundtrack() -> void:
-	# Only local project runs can use a private recording. Exports never look for it.
-	if not OS.has_feature("editor"):
-		return
-	var path := Media.folder("opening").path_join("soundtrack.wav")
-	if not FileAccess.file_exists(path):
-		return
-	var track := Media.audio(path) as AudioStreamWAV
-	if not track or absf(track.get_length() * RATE - FRAMES) > .5:
-		push_warning("Opening audio skipped. Use a WAV cut to the length of the tour.")
-		return
-	track.loop_mode = AudioStreamWAV.LOOP_DISABLED
-	# The recording already includes the street, cars and room sounds.
-	var bus := AudioServer.bus_count
-	AudioServer.add_bus()
-	AudioServer.set_bus_name(bus, "Opening soundtrack")
-	_soundtrack = AudioStreamPlayer.new()
-	_soundtrack.stream = track
-	_soundtrack.bus = AudioServer.get_bus_name(bus)
-	add_child(_soundtrack)
-
-
-func _exit_tree() -> void:
-	if _soundtrack:
-		AudioServer.remove_bus(AudioServer.get_bus_index(_soundtrack.bus))
+	add_child(playback)
+	playback.setup(app, self)
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_F9:
-			if active:
-				finish()
-			else:
-				begin()
-			get_viewport().set_input_as_handled()
-			return
-		if active and event.keycode == KEY_ESCAPE:
-			finish()
-			get_viewport().set_input_as_handled()
-			return
-	if active:
+	if playback.key(event) or (active and not playback.running()):
 		get_viewport().set_input_as_handled()
 
 
+# What stands in the way of the film, in words for the player. Empty when nothing does.
+func refusal() -> String:
+	if _app.get_meta("town_driving", false):
+		return "Park the car and get out first."
+	if _app.player._changing:
+		return "Finish sitting down or standing up first."
+	if not _app.player.grabber.holding.is_empty():
+		return "Put down what you are holding first."
+	return ""
+
+
+# manual: stay on the frame that pose() was last given, for captures and tests.
 func begin(manual := false) -> void:
-	if active or get_viewport().use_xr or _app.travel._blocked() or _app.player.seated:
-		return
-	if not _app.player.grabber.holding.is_empty() or _app.menu.visible:
-		return
+	if not manual:
+		playback.start()
+	elif not active and not get_viewport().use_xr and not _app.menu.visible and not _app.player.seated and refusal().is_empty():
+		open()
+		camera.make_current()
+		pose(0)
+
+
+# Clear the stage. The caller chooses who looks through the film camera.
+func open() -> void:
 	_travel_awake = _app.travel.is_physics_processing()
 	_app.travel._cancel()
 	_app.travel.set_physics_process(false)
 	_return_camera = get_viewport().get_camera_3d()
-	_show_hud = _app.travel._hud.visible
-	_app.travel._hud.hide()
+	if _app.travel._hud:   # a headset has none
+		_show_hud = _app.travel._hud.visible
+		_app.travel._hud.hide()
 	_car_visible = _app.car.visible
 	_app.car.hide()
-	_time = 0
 	_previous = -1
 	active = true
-	show()
-	camera.make_current()
-	pose(0)
-	if _soundtrack and not manual:
-		_latency = AudioServer.get_output_latency()
-		if not AudioServer.is_bus_mute(0):
-			AudioServer.set_bus_solo(AudioServer.get_bus_index(_soundtrack.bus), true)
-		_soundtrack.play()
-	set_process(not manual)
 
 
+# At once, whatever is running.
 func finish() -> void:
-	if not active:
-		return
+	if playback.running():
+		playback.stop()
+	elif active:
+		close()
+
+
+func close() -> void:
 	active = false
-	set_process(false)
 	_music_doors(false, 0.)
-	if _soundtrack:
-		_soundtrack.stop()
-		AudioServer.set_bus_solo(AudioServer.get_bus_index(_soundtrack.bus), false)
 	hide()
+	_cards._fade.hide()
 	_return_camera.make_current()
 	_app.car.visible = _car_visible
-	_app.travel._hud.visible = _show_hud
+	if _app.travel._hud:
+		_app.travel._hud.visible = _show_hud
 	_app.travel.set_physics_process(_travel_awake)
 	_app.house.view.settle()
-
-
-func _process(dt: float) -> void:
-	if _soundtrack and _soundtrack.playing:
-		# Follow the samples reaching the speakers, even after a slow render.
-		# A mix boundary can make two consecutive readings go slightly backwards.
-		var position := _soundtrack.get_playback_position()
-		if position > 0.0:
-			_time = maxf(_time, position + AudioServer.get_time_since_last_mix() - _latency)
-	else:
-		# Silent playback, or the last few samples still in the output buffer.
-		_time += dt
-	if _time*RATE >= FRAMES:
-		finish()
-	else:
-		pose(_time*RATE)
 
 
 func _view(eye: Vector3, target: Vector3, angle: float) -> void:
@@ -209,6 +166,7 @@ func _music_doors(on: bool, t: float) -> void:
 
 
 func pose(frame: float) -> void:
+	show()
 	var shot := CUTS.bsearch(floori(frame), false) - 1
 	var start: int = CUTS[shot]
 	var end: int = CUTS[shot+1] if shot+1<CUTS.size() else FRAMES
@@ -216,7 +174,9 @@ func pose(frame: float) -> void:
 	var v := smoothstep(0,1,u)
 	var t := frame/RATE
 	_drive.visible = start in [1045,1297,1454]
-	_cards.visible = start in [0,1726,1810]
+	var card := start in [0,1726,1810]
+	var parting := start == 160 and frame < _cards.CLEAR
+	_cards.visible = card or parting
 	_lesson.visible = start in [219,266,312,362,452,533]
 	_cart.visible = start == 747
 	if _cart.visible:
@@ -234,7 +194,7 @@ func pose(frame: float) -> void:
 		_lesson.pose(camera,t)
 	if _drive.visible:
 		_drive.pose(camera,t)
-	elif _cards.visible:
+	elif card:
 		_cards.pose(camera,t)
 	elif start in [362,533]:
 		_lesson.pose(camera,t)
@@ -248,13 +208,14 @@ func pose(frame: float) -> void:
 						Vector3(-128,2.59,5),54,51,u)
 			266:
 				_move(Vector3(-128,2.97,12.95),Vector3(-122.33,1.36,6.94),Vector3(-128,2.59,5),
-						Vector3(-122.33,1.36,5),51,46,u)
+						Vector3(-121.9,1.32,5),51,46,u)
 			312:
-				_move(Vector3(-122.33,1.36,6.94),Vector3(-121.19,1.29,-4.27),Vector3(-122.33,1.36,5),
-						Vector3(-119.26,1.12,-6.42),46,36,u)
+				_move(Vector3(-122.33,1.36,6.94),_lesson.START,Vector3(-121.9,1.32,5),
+						_lesson.AIM,46,_lesson.FOV,u)
 			452:
-				_move(Vector3(-118.78,1.42,-4.59),Vector3(-113.87,1.49,-4.57),
-						Vector3(-121,1.42,-4.58),Vector3(-120,1.3,-4.6),52,56,u)
+				# Out through the same window, then along the wall to the doors.
+				_move(Vector3(-122.33,1.36,7.05),Vector3(-123,1.83,9.15),
+						Vector3(-121.75,1.3,5),Vector3(-128,1.03,5),46,63,v)
 			483:
 				_move(Vector3(-123,1.83,9.15),Vector3(-127,.98,8.98),
 						Vector3(-128,1.03,5),Vector3(-128,.18,7.1),63,68,u)
@@ -296,6 +257,8 @@ func pose(frame: float) -> void:
 			1629:
 				_move(Vector3(.97,1.18,-1.75),Vector3(1.16,1.06,-1.75),Vector3(4.23,.92,-1.75),
 						Vector3(4.23,.79,-1.75),52,49,u)
+	if parting:
+		_cards.part(camera,frame)
 	# The discarded capsule briefly crosses the camera before it rolls
 	# under the shop window. It is a prop only, parked outside live play.
 	_rod.visible = (t >= 45.55 and t < 46.48) or start == 1142

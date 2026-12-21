@@ -243,28 +243,18 @@ func run(app: Node) -> void:
 	await _frames(2)
 	_check(pilot.active and not pilot.is_processing() and pilot._cues._gag.visible,
 		"manual capture stays on its requested frame")
-	_check(not pilot._soundtrack or not pilot._soundtrack.playing, "manual capture is silent")
+	_check(not pilot.playback._music.playing, "manual capture is silent")
 	pilot.finish()
+	# play_intro.gd follows the whole running order. This only looks at the keys.
 	_press(pilot,KEY_F9)
 	await _frames(4)
 	_check(pilot.active and pilot.camera.is_current(),"F9 starts")
-	_check(pilot._soundtrack.playing if pilot._soundtrack else pilot._time > 0.,
-		"real time uses the private track when present and advances without it")
-	if pilot._soundtrack and not AudioServer.is_bus_mute(0):
-		_check(AudioServer.is_bus_solo(AudioServer.get_bus_index(pilot._soundtrack.bus)),
-			"town sounds leave the opening mix clear")
-	_check(pilot._cards._fade.is_visible_in_tree(),"desktop fade starts black")
 	_press(pilot,KEY_ESCAPE)
-	_check(not pilot._soundtrack or not pilot._soundtrack.playing, "escape stops the track")
-	_check(not pilot._cards._fade.is_visible_in_tree(),"abort during title clears matte")
+	_check(not pilot.active and not pilot.playback._music.playing,"escape stops picture and sound")
 	_press(pilot,KEY_F9)
-	_check(pilot.active and pilot._time == 0., "restart returns to the first frame")
+	_check(pilot.active and pilot.playback.seconds == 0.,"restart returns to the first frame")
 	_press(pilot,KEY_F9)
-	_check(not pilot.active and (not pilot._soundtrack or not pilot._soundtrack.playing),
-		"second F9 stops both picture and sound")
-	if pilot._soundtrack:
-		_check(not AudioServer.is_bus_solo(AudioServer.get_bus_index(pilot._soundtrack.bus)),
-			"normal game audio returns")
+	_check(not pilot.active,"second F9 stops at once")
 	_press(pilot,KEY_F9)
 	pilot.pose(36.)
 	_check(pilot._cards._fade.color.a < .001,"title fade clear at 36")
