@@ -5,39 +5,24 @@ class_name Fire
 extends RefCounted
 
 const GROUP := "fire_sources"   # nodes providing `flame_points() -> Array[Vector3]`; each calls Fire.changed() when it lights or goes out
-const SCORCHED_META := "fire_orig_albedo"
+const SCORCHED_META := "fire_oven_paints"
 const FLAMMABLE_KINDS := ["paper", "wood", "picture_frame", "cloth"]
 const MARK_REACH := 0.035       # metres: a flame held this near a solid thing leaves a scorch mark on it
 const MARKS := 40               # the most scorch marks in the house: after that the oldest is used again
 const MARK_SIZE := 0.032        # metres across, once the flame has been held there a moment
-const MARK_SMALL := 0.35        # of that: a mark when it is first made, and the smallest there is
-const MARK_APART := 0.02        # metres: a flame this far from every mark on the thing starts a new one
-const MARK_GROWS := 0.5         # seconds a flame is held still for its mark to grow to full size
-# A scorch mark is drawn like the rest of the house (docs/style.md): one flat colour inside an ink line.
-# It is a little nearer the eye than the surface it lies on, as the edge lines are (shaders/line.gdshader).
-const MARK_SHADER := """
-shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled;
-uniform vec3 ink : source_color = vec3(0.102, 0.063, 0.063);
-uniform vec3 soot : source_color = vec3(0.24, 0.17, 0.13);
-void vertex() {
-	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-	v.xyz -= normalize(v.xyz) * 0.002;
-	POSITION = PROJECTION_MATRIX * v;
-}
-void fragment() {
-	ALBEDO = mix(ink, soot, step(0.5, UV.x));
-}
-"""
+const MARK_APART := 0.012       # centre spacing along a lighter stroke
+const MARK_GROWS := 0.72        # seconds per unit of wick exposure
+const Patch := preload("res://lib/scorch_patch.gd")
+const DIRECTIONS := [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]
 
 static var _puff_mesh: SphereMesh
 static var _flame_mesh: PrismMesh
 static var hood_suction_at := Vector3.INF   # set by range_hood.gd while its exhaust fan runs
 static var marks := []          # the scorch marks (MeshInstance3D), oldest first. One may have gone with what it was on
 static var _marks_made := 0
+static var _singed_cloth := []
 static var mark_looks := 0     # how often the physics has been asked what a flame is near: no flame lit, it stands still
-static var _mark_mesh: ArrayMesh
-static var _mark_paint: ShaderMaterial
+static var _last_owner := RID()
 static var _mark_probe: PhysicsShapeQueryParameters3D
 static var _steam_sound_ms := 0
 
@@ -72,11 +57,8 @@ static var _puff_paint := {}            # one unshaded material per colour, shar
 static var _house: Node                 # for its ink material
 static var _bursts: Array = []          # [place, msec, strength] of the steam bursts just made (spawn_steam_burst)
 
-# The loose things that scorch (FLAMMABLE_KINDS), for the stove and the barbecue. A thing's kind is set
-# when it is made, so the list is made again only when holdables come or go, or once a second.
-static var _flammables: Array = []   # Carried, untyped: a static array typed with a script class holds that script
-static var _flammables_count := -1
-static var _flammables_ms := 0
+static var _heat_probe: PhysicsShapeQueryParameters3D
+static var _heat_box: BoxShape3D
 
 
 static func _ensure_meshes() -> void:
@@ -444,202 +426,248 @@ static func douse_path(tree: SceneTree, points: PackedVector3Array, radius := 0.
 	return put_out
 
 
-# The loose things made of what scorches (FLAMMABLE_KINDS): a short list, where every holdable in the
-# house (about 300 hinges, knobs, cloths and things) used to be walked for each lit burner every tick.
-static func flammables(tree: SceneTree) -> Array:
-	var count := tree.get_node_count_in_group(Holdable.GROUP)
-	var now := Time.get_ticks_msec()
-	if count != _flammables_count or now - _flammables_ms > 1000:
-		_flammables_count = count
-		_flammables_ms = now
-		var kinds := []
-		for k: String in FLAMMABLE_KINDS:
-			if Matter.KINDS.has(k):
-				kinds.append(Matter.KINDS[k])
-		_flammables = []
-		for h in tree.get_nodes_in_group(Holdable.GROUP):
-			if h is Carried and (h as Carried).kind in kinds:
-				_flammables.append(h)
-	return _flammables
+# A hot appliance samples just its cooking space a few times a second.
+# A pan with a handle can have several shapes on the same physics body.
+static func over_heat(world: World3D, centre: Vector3, half: Vector3) -> Array[Carried]:
+	if _heat_probe == null:
+		_heat_probe = PhysicsShapeQueryParameters3D.new()
+		_heat_probe.collision_mask = Layers.ITEMS
+		_heat_box = BoxShape3D.new()
+		_heat_probe.shape = _heat_box
+	_heat_box.size = half * 2.0
+	_heat_probe.transform = Transform3D(Basis.IDENTITY, centre)
+	var nearby: Array[Carried] = []
+	for hit in world.direct_space_state.intersect_shape(_heat_probe, 16):
+		var thing := Holdable.of(hit.collider) as Carried
+		if thing and not thing.broken and not nearby.has(thing):
+			nearby.append(thing)
+	return nearby
 
 
-# Darkens a flammable Carried prop with a toasted/charred scorch tint; `restore_scorched` undoes all scorching on Tidy.
+# An oven toasts the whole item. Keep its paint separate from other things
+# made from the same material. Tidy and a completed wash put the originals back.
 static func scorch_carried(carried: Carried, delta_amount: float) -> float:
-	if carried == null or carried.looks == null:
+	if not carried or not carried.looks:
 		return 0.0
 	var cur := float(carried.get_meta("scorch_level", 0.0))
 	var next := clampf(cur + delta_amount, 0.0, 1.0)
+	if next == cur:
+		return next
 	carried.set_meta("scorch_level", next)
-	var char_tint := Color.WHITE.lerp(Color(0.24, 0.17, 0.13), next)
-	for mi: MeshInstance3D in [carried.looks] + carried.looks.find_children("*", "MeshInstance3D", true, false):
-		if String(mi.name).begins_with("Ink") or mi.mesh == null:
+	if not carried.has_meta(SCORCHED_META):
+		var copies := []
+		for mi: MeshInstance3D in [carried.looks] + carried.looks.find_children("*", "MeshInstance3D", true, false):
+			if String(mi.name).begins_with("Ink") or not mi.mesh or mi is Patch:
+				continue
+			if mi.material_override:
+				if mi.material_override is BaseMaterial3D:
+					var paint := mi.material_override.duplicate() as BaseMaterial3D
+					copies.append([mi, -1, mi.material_override, paint, mi.material_override])
+					mi.material_override = paint
+				continue
+			for i in mi.mesh.get_surface_count():
+				var active := mi.get_active_material(i) as BaseMaterial3D
+				if active:
+					var paint := active.duplicate() as BaseMaterial3D
+					copies.append([mi, i, mi.get_surface_override_material(i), paint, active])
+					mi.set_surface_override_material(i, paint)
+		carried.set_meta(SCORCHED_META, copies)
+	var tint := Color.WHITE.lerp(Color(0.24, 0.17, 0.13), next)
+	for entry in carried.get_meta(SCORCHED_META):
+		var mi := entry[0] as MeshInstance3D
+		if not is_instance_valid(mi):
 			continue
-		if mi.material_override is BaseMaterial3D:
-			var bm := mi.material_override as BaseMaterial3D
-			if not bm.has_meta(SCORCHED_META):
-				bm.set_meta(SCORCHED_META, bm.albedo_color)
-			bm.albedo_color = (bm.get_meta(SCORCHED_META) as Color) * char_tint
-		for s in mi.get_surface_override_material_count():
-			var sm := mi.get_surface_override_material(s)
-			if sm is BaseMaterial3D:
-				if not sm.has_meta(SCORCHED_META):
-					sm.set_meta(SCORCHED_META, sm.albedo_color)
-				sm.albedo_color = (sm.get_meta(SCORCHED_META) as Color) * char_tint
+		if next == 0.0:
+			if entry[1] < 0:
+				mi.material_override = entry[2]
+			else:
+				mi.set_surface_override_material(entry[1], entry[2])
+		else:
+			var paint := entry[3] as BaseMaterial3D
+			var original := entry[4] as BaseMaterial3D
+			paint.albedo_color = original.albedo_color * tint
+			paint.set_meta("lit", (original.get_meta("lit", original.albedo_color) as Color) * tint)
+	if next == 0.0:
+		carried.remove_meta(SCORCHED_META)
 	return next
 
 
-# A live flame at `flame`, in the world, held within MARK_REACH of any solid thing, leaves a small scorch
-# mark there: on walls and furniture, on doors and drawers, on loose things. Never on water (a puddle, or
-# what a cup or a sink holds), on cloth, or on `own` (the body of the lighter itself). The mark is hung on
-# what it marks, so it goes with a door that swings or a thing that is carried off. Held still, it grows;
-# moved along, the flame leaves a trail. "Tidy the room" wipes them all (restore_all_scorched).
-#
-# The physics says which thing is near; the mark goes on what is drawn of it (`_drawn`), because a
-# thing's shape for the physics is often a box or a hull round it, and a mark laid on that would hang in
-# the air. No drawn face within reach, or none wide enough for the smallest mark: no mark.
-#
-# What burns calls this each physics frame while it burns, so an unlit flame costs nothing: one question
-# to the physics (what is within reach of this point?), a ray or two at the meshes of that one thing, and
-# now and then a small flat mesh.
-static func scorch_mark(world: World3D, flame: Vector3, own: CollisionObject3D = null, dt := 1.0 / 72.0) -> MeshInstance3D:
+# A wick heats only the nearest solid within reach. A hull can enclose empty
+# space, so finish the query against the visible triangle mesh.
+static func scorch_mark(world: World3D, flame: Vector3, own: CollisionObject3D = null, dt := 1.0 / 72.0) -> Patch:
 	if _mark_probe == null:
 		_mark_probe = PhysicsShapeQueryParameters3D.new()
 		_mark_probe.shape = SphereShape3D.new()
 		_mark_probe.shape.radius = MARK_REACH
-		_mark_probe.collision_mask = Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING | Layers.HINGED
+		_mark_probe.collision_mask = Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING | Layers.HINGED | Layers.CLOTH_SOUND
 	_mark_probe.transform = Transform3D(Basis.IDENTITY, flame)
-	var skip: Array[RID] = []
-	if own != null:
-		skip.append(own.get_rid())
-	_mark_probe.exclude = skip
+	var exclude := own.get_rid() if own else RID()
+	if exclude != _last_owner:
+		_last_owner = exclude
+		_mark_probe.exclude = [exclude] if own else []
 	mark_looks += 1
 	var touch := world.direct_space_state.get_rest_info(_mark_probe)
 	if touch.is_empty():
 		return null
-	var solid := instance_from_id(touch.collider_id) as Node
-	var thing: Node3D = null   # what is seen of the thing
-	if solid.has_meta("holdable"):
-		thing = (solid.get_meta("holdable") as Holdable).seen()
-	elif solid.has_meta("prop"):
-		thing = solid.get_meta("prop")
-	if thing == null or solid is SoftBody3D:
+	var target := instance_from_id(touch.collider_id)
+	if target is SoftBody3D:
+		_singe(target, touch.point, MARK_SIZE * 0.5, dt / MARK_GROWS)
 		return null
-	var face := _drawn(thing, flame, [(touch.point as Vector3) - flame, -(touch.normal as Vector3)])
+	var solid := target as CollisionObject3D
+	var thing := _receiver(solid)
+	if not thing:
+		return null
+	var way := (touch.point as Vector3) - flame
+	var face := _drawn(thing, flame, flame + way.normalized() * MARK_REACH)
 	if face.is_empty():
+		face = _drawn(thing, flame, flame - (touch.normal as Vector3) * MARK_REACH)
+	if face.is_empty():
+		# Inside the collision hull of a curved prop, the physics normal
+		# sometimes points away from the nearest visible face.
+		for axis: Vector3 in DIRECTIONS:
+			var found := _drawn(thing, flame, flame + axis * MARK_REACH)
+			if not found.is_empty() and (face.is_empty() or found.distance < face.distance):
+				face = found
+	return _expose(solid, face, MARK_SIZE * 0.5, dt, 1.0 / MARK_GROWS)
+
+
+# Use the body the flame actually struck. A second sphere query here could
+# select a different object or the other side of a thin door.
+static func scorch_hit(hit: Dictionary, from: Vector3, to: Vector3, radius: float, dt: float, strength: float) -> Patch:
+	if hit.is_empty():
 		return null
-	var on: MeshInstance3D = face.on   # the mesh the flame is at: the mark is hung on it
+	if hit.collider is SoftBody3D:
+		_singe(hit.collider, hit.position, radius, dt * strength)
+		return null
+	var solid := hit.collider as CollisionObject3D
+	var thing := _receiver(solid)
+	if not thing:
+		return null
+	return _expose(solid, _drawn(thing, from, to), radius, dt, strength)
+
+
+static func _singe(sheet: SoftBody3D, at: Vector3, radius: float, dose: float) -> void:
+	var cloth := Holdable.of(sheet) as Cloth
+	if cloth and not _on_water(sheet.get_tree(), at):
+		cloth.scorch(at, radius, dose)
+		if not _singed_cloth.has(cloth):
+			_singed_cloth.append(cloth)
+
+
+# Look up from a burner, coals or logs. A pan shields anything resting on
+# top. Return how far the hottest flammable surface has charred, for smoke.
+static func scorch_above(world: World3D, base: Vector3, width: float, height: float, dt: float, own: Carried = null) -> float:
+	var half := Vector3(width, height * 0.5, width)
+	var hottest := 0.0
+	mark_looks += 1
+	for item in over_heat(world, base + Vector3.UP * half.y, half):
+		if item == own:
+			continue
+		var bounds := item.body.global_transform * item.box
+		var offset := bounds.get_center() - base
+		offset.y = 0.0
+		# Aim at the middle of the ring if it already lies under the pan.
+		var under := base
+		if base.x < bounds.position.x or base.x > bounds.end.x or base.z < bounds.position.z or base.z > bounds.end.z:
+			under += offset.limit_length(width)
+		var ray := PhysicsRayQueryParameters3D.create(under - Vector3.UP * 0.06, under + Vector3.UP * height, Layers.ITEMS)
+		if own:
+			ray.exclude = [own.body.get_rid()]
+		var hit := world.direct_space_state.intersect_ray(ray)
+		if hit.is_empty() or hit.collider != item.body:
+			continue
+		var mark := scorch_hit(hit, ray.from, ray.to, width * 0.72, dt, 0.82)
+		if mark and Matter.KINDS.find_key(item.kind) in FLAMMABLE_KINDS:
+			hottest = maxf(hottest, mark.heat)
+	return hottest
+
+
+static func _receiver(body: CollisionObject3D) -> Node3D:
+	if body == null:
+		return null
+	var h := Holdable.of(body)
+	if h is Cloth or (h is Carried and h.broken):
+		return null
+	if h:
+		return h.seen()
+	return body.get_meta("prop") if body.has_meta("prop") else null
+
+
+# Only descend through the struck prop. Skip ink and previously deposited
+# soot, even when several marks on one mesh have been renamed by Godot.
+static func _drawn(thing: Node3D, from: Vector3, to: Vector3) -> Dictionary:
+	var face := {}
+	_trace(thing, from, to, AABB(from, Vector3.ZERO).expand(to).grow(0.0001), face)
+	return face
+
+
+static func _trace(node: Node3D, from: Vector3, to: Vector3, span: AABB, face: Dictionary) -> void:
+	if not node.visible or node is Patch or node is SoftBody3D or node is Vessel:
+		return
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.name == &"Lines" or String(mi.name).begins_with("Ink"):
+			return
+		if mi.mesh and mi.is_visible_in_tree() and span.intersects(mi.global_transform * mi.mesh.get_aabb()):
+			var faces := mi.mesh.generate_triangle_mesh()
+			if faces:
+				var xf := mi.global_transform.affine_inverse()
+				var hit := faces.intersect_segment(xf * from, xf * to)
+				if not hit.is_empty():
+					var pos: Vector3 = mi.global_transform * (hit.position as Vector3)
+					var distance := from.distance_squared_to(pos)
+					if distance < face.get("distance", INF):
+						var n := (xf.basis.transposed() * (hit.normal as Vector3)).normalized()
+						face.on = mi
+						face.at = pos
+						face.out = n if n.dot(from - pos) >= 0.0 else -n
+						face.distance = distance
+	for i in node.get_child_count():
+		var child := node.get_child(i)
+		if child is Node3D and not child.has_meta("carried") and not child is CollisionObject3D:
+			_trace(child, from, to, span, face)
+
+
+static func _expose(solid: CollisionObject3D, face: Dictionary, radius: float, dt: float, strength: float) -> Patch:
+	if face.is_empty() or dt <= 0.0 or radius <= 0.0:
+		return null
+	var on: MeshInstance3D = face.on
 	var at: Vector3 = face.at
-	var out: Vector3 = face.out
-	for old in marks:   # still at a mark, or back at one: it grows, and no second one is laid over it
-		if is_instance_valid(old) and old.get_parent() == on and old.global_position.distance_to(at) < MARK_APART:
-			old.scale = (old.scale + Vector3.ONE * dt / MARK_GROWS).min(Vector3.ONE * old.get_meta("full", 1.0))
-			return old
+	var normal: Vector3 = face.out
 	if _on_water(on.get_tree(), at):
 		return null
-	var side := out.cross(Vector3.UP if absf(out.y) < 0.9 else Vector3.RIGHT).normalized()
-	var turned := Basis(side, out.cross(side), out) * Basis(Vector3.BACK, randf() * TAU)   # at random, so no two look stamped
-	# As big as the face has room for: at an edge, or on a small thing, a full mark would stick out into the air.
-	var full := 0.0
-	for size: float in [1.0, 0.6, MARK_SMALL]:
-		if full == 0.0 and _lies_on(on, Transform3D(turned, at), MARK_SIZE / 2.0 * size):
-			full = size
-	if full == 0.0:
-		return null
-	var mark = null
-	if marks.size() >= MARKS:   # the oldest is used again
-		mark = marks.pop_front()
-		if is_instance_valid(mark):
-			mark.get_parent().remove_child(mark)
-	if not is_instance_valid(mark):
-		mark = MeshInstance3D.new()
-		mark.name = "scorch mark"
-		mark.mesh = _mark_shape()
-		mark.material_override = _mark_paint
-		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	on.add_child(mark)
-	# Each a hair further off the surface than the one before: marks in a trail overlap, and two flat
-	# things in one place would flicker.
-	_marks_made += 1
-	mark.global_transform = Transform3D(turned, at + out * (0.0003 + 0.00002 * (_marks_made % MARKS)))
-	mark.scale = Vector3.ONE * MARK_SMALL
-	mark.set_meta("full", full)
-	marks.append(mark)
-	return mark
-
-
-# What is drawn of `thing` (its own mesh and the meshes under it that are seen, not their outlines)
-# along the first of the `ways` from `flame` that meets any within MARK_REACH: {on: the mesh, at: the
-# point, out: the way its face looks there, toward the flame}, in the world. Empty if none does. A hidden
-# stand-in (the box under the piano's keys) has nothing drawn, so it takes no mark.
-static func _drawn(thing: Node3D, flame: Vector3, ways: Array) -> Dictionary:
-	var meshes := thing.find_children("*", "MeshInstance3D", true, false)
-	meshes.append(thing)
-	for way: Vector3 in ways:
-		if way.length() < 0.0005:
+	var nearest: Patch
+	var distance := INF
+	for old in marks:
+		if not is_instance_valid(old) or old.get_parent() != on:
 			continue
-		var best := {}
-		var nearest := MARK_REACH
-		for mi in meshes:
-			if not mi is MeshInstance3D or mi.mesh == null or not mi.is_visible_in_tree() or String(mi.name).begins_with("Ink") or mi.name == &"scorch mark":
-				continue
-			var to_mesh: Transform3D = mi.global_transform.affine_inverse()
-			var faces: TriangleMesh = mi.mesh.generate_triangle_mesh()   # the mesh keeps it: made once
-			var hit: Dictionary = faces.intersect_segment(to_mesh * flame, to_mesh * (flame + way.normalized() * MARK_REACH)) if faces else {}
-			if hit.is_empty():
-				continue
-			var at: Vector3 = mi.global_transform * (hit.position as Vector3)
-			if flame.distance_to(at) < nearest:
-				nearest = flame.distance_to(at)
-				var out: Vector3 = (to_mesh.basis.transposed() * (hit.normal as Vector3)).normalized()
-				best = {"on": mi, "at": at, "out": out if out.dot(flame - at) >= 0.0 else -out}
-		if not best.is_empty():
-			return best
-	return {}
-
-
-# Whether a mark of this radius, lying at `place` (its z out of the face), has the face of `on` under
-# all of its rim.
-static func _lies_on(on: MeshInstance3D, place: Transform3D, radius: float) -> bool:
-	var to_mesh := on.global_transform.affine_inverse() * place
-	var faces := on.mesh.generate_triangle_mesh()
-	for i in 6:
-		var rim := Vector3(cos(i * TAU / 6.0), sin(i * TAU / 6.0), 0.0) * radius
-		if faces.intersect_segment(to_mesh * (rim + Vector3(0, 0, 0.002)), to_mesh * (rim - Vector3(0, 0, 0.002))).is_empty():
-			return false
-	return true
-
-
-# The one shape of every mark, flat in its own x and y and facing +z: a soot blot with a ragged edge and
-# an ink line round it. UV.x says which is which to the shader.
-static func _mark_shape() -> ArrayMesh:
-	if _mark_mesh != null:
-		return _mark_mesh
-	var verts := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	const POINTS := 14
-	const LINE := 0.0016   # metres: the ink line, about the house's edge lines at arm's length
-	var spoke := func(i: int, inside: float) -> Vector3:   # a point on the ragged edge, or `inside` it by that much
-		var j := i % POINTS
-		var r := MARK_SIZE / 2.0 * (1.0 if j % 2 == 0 else 0.72) * (0.9 + 0.1 * sin(j * 2.4)) - inside
-		return Vector3(cos(j * TAU / POINTS) * r, sin(j * TAU / POINTS) * r, 0.0)
-	for i in POINTS:   # the ink line is a band round the soot, not a blot under it: two flat things in one place would flicker
-		var a_out: Vector3 = spoke.call(i, 0.0)
-		var b_out: Vector3 = spoke.call(i + 1, 0.0)
-		var a_in: Vector3 = spoke.call(i, LINE)
-		var b_in: Vector3 = spoke.call(i + 1, LINE)
-		verts.append_array([a_out, b_out, b_in, a_out, b_in, a_in, Vector3.ZERO, a_in, b_in])
-		for n in 9:
-			uvs.append(Vector2(0.0 if n < 6 else 1.0, 0.0))
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	_mark_mesh = ArrayMesh.new()
-	_mark_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_mark_paint = ShaderMaterial.new()
-	_mark_paint.shader = Shader.new()
-	_mark_paint.shader.code = MARK_SHADER
-	return _mark_mesh
+		var delta: Vector3 = at - old.global_position
+		var d := delta.length()
+		var apart := maxf(MARK_APART, minf(radius, old.limit) * 0.54)
+		if d >= minf(apart, distance) or absf(delta.dot(normal)) > 0.001 + apart * 0.2:
+			continue
+		if old.global_basis.z.normalized().dot(normal) > 0.8:
+			nearest = old
+			distance = d
+	if nearest == null:
+		if marks.size() >= MARKS:
+			nearest = marks.pop_front()
+			if is_instance_valid(nearest):
+				nearest.get_parent().remove_child(nearest)
+		if not is_instance_valid(nearest):
+			nearest = Patch.new()
+		var material := Matter.surface(solid, -1, at)
+		if on.has_meta("surface"):
+			material = on.get_meta("surface")
+		_marks_made += 1
+		nearest.start(on, at, normal, radius, material, fmod(_marks_made * 0.618034, 1.0))
+		marks.append(nearest)
+	nearest.expose(radius, dt, strength)
+	if nearest.mesh == null:
+		marks.erase(nearest)
+		nearest.queue_free()
+		return null
+	return nearest
 
 
 # Whether a point is on water, by what water shows of itself: a puddle or spreading sheet (lib/water.gd,
@@ -651,15 +679,9 @@ static func on_water(tree: SceneTree, at: Vector3) -> bool:
 static func _on_water(tree: SceneTree, at: Vector3) -> bool:
 	if tree == null:
 		return false
-	for puddle: Node3D in tree.get_nodes_in_group(Water.PUDDLES):
-		if puddle.has_method("wet_at"):
-			if bool(puddle.wet_at(at)):
-				return true
-			continue
-		var away := at - puddle.global_position
-		if absf(away.y) < 0.025 and absf(away.x) < puddle.scale.x and absf(away.z) < puddle.scale.z:
-			return true
-	for vessel: Vessel in tree.get_nodes_in_group(Vessel.GROUP):
+	if Water.spilled_at(at):
+		return true
+	for vessel in Water.vessels:
 		if vessel.water <= 0.0:
 			continue
 		var away := at - vessel.surface()
@@ -668,28 +690,26 @@ static func _on_water(tree: SceneTree, at: Vector3) -> bool:
 	return false
 
 
-static func clear_marks() -> void:
-	for mark in marks:
+static func clear_marks(only_on: Node = null) -> void:
+	if not only_on:
+		for cloth in _singed_cloth:
+			if is_instance_valid(cloth):
+				cloth.clear_scorch()
+		_singed_cloth.clear()
+	for i in range(marks.size() - 1, -1, -1):
+		var mark = marks[i]
 		if is_instance_valid(mark):
+			if only_on and not only_on.is_ancestor_of(mark):
+				continue
 			mark.queue_free()
-	marks.clear()
+		marks.remove_at(i)
 
 
 static func restore_all_scorched(tree: SceneTree) -> void:
 	clear_marks()
 	for h in tree.get_nodes_in_group(Holdable.GROUP):
-		if h is Carried and h.has_meta("scorch_level"):
-			h.set_meta("scorch_level", 0.0)
-			var c := h as Carried
-			if c.looks == null:
-				continue
-			for mi: MeshInstance3D in [c.looks] + c.looks.find_children("*", "MeshInstance3D", true, false):
-				if mi.material_override is BaseMaterial3D and mi.material_override.has_meta(SCORCHED_META):
-					(mi.material_override as BaseMaterial3D).albedo_color = mi.material_override.get_meta(SCORCHED_META)
-				for s in mi.get_surface_override_material_count():
-					var sm := mi.get_surface_override_material(s)
-					if sm is BaseMaterial3D and sm.has_meta(SCORCHED_META):
-						sm.albedo_color = sm.get_meta(SCORCHED_META)
+		if h is Carried and h.has_meta(SCORCHED_META):
+			scorch_carried(h, -1.0)
 	for v in tree.get_nodes_in_group(Vessel.GROUP):
 		if v.has_meta("water_temp"):
 			v.set_meta("water_temp", 0.0)

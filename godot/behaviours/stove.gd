@@ -51,6 +51,7 @@ var _boil_loop: AudioStreamPlayer3D
 var _pulse_t := 0.0
 var _steam_cd := 0.0
 var _scorch_cd := 0.0
+var _cook_time := 0.0
 var _boil_hot := false
 var _glows := {}   # source -> the glow House was last told (_glow)
 
@@ -496,10 +497,10 @@ func _physics_process(dt: float) -> void:
 	var boiling_at := Vector3.INF
 	var hottest_boil := 0.0
 	var now_ms := Time.get_ticks_msec()
-	# Asked once a tick, not once for each lit burner: where the hands are, what holds water, what burns.
-	var tree := get_tree()
+	_cook_time += dt
+	var cook := _cook_time if _cook_time >= 0.125 else 0.0
+	_cook_time -= cook
 	var vessels := Water.vessels
-	var flammables: Array = Fire.flammables(tree)   # untyped: a thing freed this frame is skipped, not an error
 	var hand_points: Array = []   # for each hand: its grip, its fingertip, and the hand you see
 	if _any_burner_lit():
 		for hand: XRController3D in app.hands:
@@ -550,17 +551,12 @@ func _physics_process(dt: float) -> void:
 									Color(0.96, 0.98, 1.0), lerpf(0.020, 0.036, intense) * clampf(v.mouth.x / 0.055, 0.85, 1.35),
 									lerpf(0.28, 0.48, intense), lerpf(0.85, 1.20, intense), false)
 
-		# 3. Scorch flammable loose props left on a lit burner!
-		for thing in flammables:
-			if not is_instance_valid(thing):
-				continue
-			var c := thing as Carried
-			var c_pos := c.body.global_transform * c.box.get_center()
-			if Vector2(c_pos.x - b_pos.x, c_pos.z - b_pos.z).length() < PROP_RADIUS and c_pos.y >= b_pos.y - 0.03 and c_pos.y <= b_pos.y + 0.18:
-				var charred := Fire.scorch_carried(c, dt * 0.42 * lvl)
-				if charred > 0.08 and _scorch_cd <= 0.0:
-					_scorch_cd = 0.22
-					Fire.spawn_puff(self, b_pos + Vector3(0, 0.07, 0), Color(0.28, 0.27, 0.29), 0.032, 0.36, 1.1)
+		# 3. Char the underside in contact with this flame.
+		if cook > 0.0:
+			var heat := Fire.scorch_above(get_world_3d(), b_pos, PROP_RADIUS, 0.18, cook * lvl)
+			if heat > 0.08 and _scorch_cd <= 0.0:
+				_scorch_cd = 0.22
+				Fire.spawn_puff(self, b_pos + Vector3(0, 0.07, 0), Color(0.28, 0.27, 0.29), 0.032, 0.36, 1.1)
 
 	# 4. The oven: it warms up while on and cools once off, and what is inside gets as hot as it is.
 	oven_heat = move_toward(oven_heat, 1.0 if oven_on else 0.0, dt / (OVEN_WARMS if oven_on else OVEN_COOLS))
@@ -579,9 +575,11 @@ func _physics_process(dt: float) -> void:
 						_steam_cd = 0.16
 						Fire.spawn_puff(self, top_pt, Color(0.95, 0.97, 1.0), 0.028, 0.22, 1.05, false)
 		if oven_heat > OVEN_SCORCHES:
-			for thing in flammables:
-				if is_instance_valid(thing) and in_oven(thing.body.global_transform * thing.box.get_center()):
-					Fire.scorch_carried(thing, dt * 0.18 * oven_heat)
+			if cook > 0.0:
+				var centre := element + Vector3.UP * OVEN_HALF.y
+				for thing in Fire.over_heat(get_world_3d(), centre, OVEN_HALF):
+					if Matter.KINDS.find_key(thing.kind) in Fire.FLAMMABLE_KINDS and in_oven(thing.body.global_transform * thing.box.get_center()):
+						Fire.scorch_carried(thing, cook * 0.18 * oven_heat)
 			for hand: XRController3D in app.hands:   # a hand laid on the hot element
 				var tip := Hands.fingertip(hand) - element
 				if absf(tip.x) < OVEN_HALF.x and absf(tip.z) < OVEN_HALF.z and absf(tip.y) < 0.05:

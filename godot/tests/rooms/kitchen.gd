@@ -10,6 +10,8 @@ func run(t: Node) -> void:
 		var panel: Cloth = t._holdable("moving curtain " + side, "kitchen")
 		t.check("the " + side + " sink curtain carries the corn print on its moving cloth",
 				panel and not panel.rag and panel._paint.get_shader_parameter("picture") == preload("res://textures/corn.svg"))
+		if panel and side == "west":
+			_curtain_soot(t, panel)
 	for chair in ["chair south", "chair west", "chair east", "chair north"]:
 		await t._movable_chair(chair, "kitchen", 4.5, 7.0)   # a wooden kitchen chair
 	await t._movable_chair("high chair", "kitchen", 5.0, 8.0)   # a wooden high chair
@@ -1110,6 +1112,49 @@ func _shell_checks(t: Node, dw_b: Node) -> void:
 			await t._frames(72)
 			t.check("the saucepan set down on burner %d stands level on its grate and stays (held %s, leaning %.1f degrees, %.3f m over the burner, frozen %s)" % [i + 1, held, lean, under, pan.body.freeze],
 					held and pan.body.freeze and lean < 1.0 and under > 0.0 and under < 0.04 and pan.body.global_transform.is_equal_approx(where))
+		await _burner_soot(t, stove, pan, dw_b)
+
+
+func _curtain_soot(t: Node, panel: Cloth) -> void:
+	var i := (panel._total / 2) * panel._columns + panel._columns / 2
+	var at := (panel._pt(i) + panel._pt(i + 1) + panel._pt(i + panel._columns)) / 3.0
+	var ray := PhysicsRayQueryParameters3D.create(at + panel._out * 0.09, at - panel._out * 0.09, Layers.CLOTH_SOUND)
+	var world := panel.soft.get_world_3d()
+	var hit := world.direct_space_state.intersect_ray(ray)
+	t.check("a flame can touch the actual weave of the curtain", hit.get("collider") == panel.soft)
+	if hit.is_empty():
+		return
+	Fire.scorch_mark(world, at + panel._out * 0.012)
+	t.check("a small flame leaves a spot in the curtain pattern", not panel._burns.is_empty() and panel._burns[0].z < 0.017)
+	Fire.scorch_hit(hit, ray.from, ray.to, 0.16, 0.35, 3.6)
+	t.check("a sustained jet chars the fabric and preserves its print", not panel._burns.is_empty()
+			and panel._burns[0].z > 0.15 and panel._paint.get_shader_parameter("picture") == preload("res://textures/corn.svg"))
+	Fire.clear_marks()
+	t.check("tidy also clears the cloth", panel._burns.is_empty() and panel._paint.get_shader_parameter("cloth_size") == Vector2.ZERO)
+
+
+func _burner_soot(t: Node, stove: Node, pan: Carried, washer: Node) -> void:
+	var cup := t._holdable("Loose blue mug", "kitchen") as Carried
+	var above: Vector3 = stove.burner_roots[3].global_position + Vector3.UP * 0.145
+	cup.body.freeze = true
+	cup.body.global_transform = Transform3D(Basis.IDENTITY, above - cup.box.get_center())
+	Fire.clear_marks()
+	stove.set_burner(3, 1.0)
+	await t._frames(60)
+	stove.tidy()
+	var underside := false
+	var shielded := true
+	for mark in Fire.marks:
+		if pan.looks.is_ancestor_of(mark):
+			underside = mark.global_basis.z.normalized().y < -0.8 and mark.radius > 0.055
+		if cup.looks.is_ancestor_of(mark):
+			shielded = false
+	t.check("a burner blackens the underside of the pan and the pan shields a mug above it", underside and shielded)
+	cup.tidy()
+	pan.body.global_position = washer.prop.to_global(washer.TUB.get_center())
+	washer._wash_contents()
+	t.check("the dishwasher removes the soot from the pan", underside and Fire.marks.is_empty())
+	pan.tidy()
 
 
 # Whether no part of a rack is inside a door: points all over the rack's box, in the door's own frame.

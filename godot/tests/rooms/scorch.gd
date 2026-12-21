@@ -39,11 +39,19 @@ func run(t: Node) -> void:
 	var off: Vector3 = mark.global_position - wall.position
 	t.check("the mark lies on the thing (%.1f mm off its face, %.1f mm from where the flame was held), facing the flame, and is hung on it" % [off.dot(wall.normal) * 1000.0, off.length() * 1000.0],
 			absf(off.dot(wall.normal)) < 0.003 and off.length() < 0.005 and mark.global_basis.z.normalized().dot(wall.normal) > 0.95 and mark.get_parent() == wall.collider.get_meta("prop"))
-	var small := mark.scale.x
+	var small := mark.radius
 	for i in 60:
 		Fire.scorch_mark(house.get_world_3d(), flame, null, 1.0 / 72.0)
-	t.check("held still, the one mark grows to full size, %.0f mm across (from %.2f to %.2f of it), and no more are made" % [Fire.MARK_SIZE * 1000.0, small, mark.scale.x],
-			small < 0.5 and is_equal_approx(mark.scale.x, 1.0) and Fire.marks.size() == 1)
+	t.check("held still, the one mark grows from %.1f to %.1f mm across and deepens" % [small * 2000.0, mark.radius * 2000.0],
+			small < Fire.MARK_SIZE * 0.25 and is_equal_approx(mark.radius * 2.0, Fire.MARK_SIZE) and mark.heat > 0.5 and Fire.marks.size() == 1)
+
+	# The same contact can be widened by a jet. Returning with the lighter
+	# must not shrink it or fit another mesh every frame.
+	var wide := Fire.scorch_hit(wall, flame, wall.position - wall.normal * 0.03, 0.19, 0.25, 3.6)
+	var fitted := mark.mesh
+	Fire.scorch_mark(house.get_world_3d(), flame)
+	t.check("a jet spreads an existing singe across the wall in place and it stays wide",
+			wide == mark and mark.radius > 0.18 and mark.mesh == fitted and Fire.marks.size() == 1)
 
 	# Moved along, a trail; and never more than MARKS, the oldest going first.
 	var along := (wall.normal as Vector3).cross(Vector3.UP).normalized()
@@ -67,7 +75,15 @@ func run(t: Node) -> void:
 		var puddle := Water.place_puddle(house, floor_hit.position, 0.4, Water.COLOUR, floor_hit.collider)
 		t.check("a flame held over a puddle leaves no mark", Fire.scorch_mark(house.get_world_3d(), over) == null and Fire.marks.is_empty())
 		puddle.free()
-		t.check("the puddle gone, the same flame marks the floor", Fire.scorch_mark(house.get_world_3d(), over) != null)
+		var dry_mark := Fire.scorch_mark(house.get_world_3d(), over)
+		t.check("the puddle gone, the same flame marks the floor", dry_mark != null)
+		if dry_mark:
+			var heat := dry_mark.heat
+			puddle = Water.place_puddle(house, floor_hit.position, 0.4, Water.COLOUR, floor_hit.collider)
+			Fire.scorch_hit(floor_hit, over, over + Vector3.DOWN * 0.05, 0.22, 1.0, 3.6)
+			t.check("water protects an existing mark from more heat", dry_mark.heat == heat and dry_mark.limit < 0.02)
+			puddle.free()
+		await _trail(t, floor_hit.position)
 	else:
 		t.check("there is floor under the test's point", false)
 	var vessel: Vessel = null
@@ -82,6 +98,8 @@ func run(t: Node) -> void:
 		var dry := Fire._on_water(t.get_tree(), vessel.surface() - Vector3.UP * 0.003)
 		vessel.water = before
 		t.check("the water in a vessel counts as water, and an empty vessel does not", wet and not dry)
+
+	_curved(t)
 
 	# On a door, the mark goes with the door.
 	var door: Hinge = null
@@ -145,8 +163,10 @@ func run(t: Node) -> void:
 					for k in 40:   # to its full size
 						Fire.scorch_mark(house.get_world_3d(), p)
 					var rim := 0.0
-					for a in 6:
-						rim = maxf(rim, _off(m, m.global_transform * (Vector3(cos(a * TAU / 6.0), sin(a * TAU / 6.0), 0.0) * Fire.MARK_SIZE / 2.0)))
+					# Sample the fitted footprint independently against the visible triangles.
+					var verts: PackedVector3Array = m.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+					for a in range(0, verts.size(), maxi(1, verts.size() / 8)):
+						rim = maxf(rim, _off(m, m.to_global(verts[a])))
 					var centre := _off(m, m.global_position)
 					if not m.is_visible_in_tree() or centre > 0.003 or rim > 0.004 or p.distance_to(m.global_position) > Fire.MARK_REACH + 0.003:
 						bad.append("%s / %s: %s, its middle %.0f mm and its rim %.0f mm off what is drawn, %.0f mm from the flame" % [house.get_path_to(seen).get_name(0),
@@ -208,6 +228,49 @@ func run(t: Node) -> void:
 			Fire.marks.is_empty() and not kept.is_empty() and kept.all(func(m: Variant) -> bool: return not is_instance_valid(m)))
 
 	await _thrown_lighter(t, lighter)
+
+
+func _trail(t: Node, at: Vector3) -> void:
+	var trail := FluidTrail.for_house(t.app.house, t.app)
+	Fire.clear_marks()
+	trail.deposit(at, Vector3.UP, 0.01)
+	await t._frames(20)
+	t.check("cold lighter fluid alone does not scorch", Fire.marks.is_empty())
+	trail.deposit(at, Vector3.UP, 0.01, true)
+	await t._frames(30)
+	var singe: bool = Fire.marks.size() == 1 and Fire.marks[0].heat < 0.5
+	await t._frames(64)
+	t.check("burning fluid singes the floor, then blackens the same patch",
+			singe and Fire.marks.size() == 1 and Fire.marks[0].heat > 0.9 and Fire.marks[0].radius > Fire.MARK_SIZE)
+	trail.tidy()
+	Fire.clear_marks()
+
+
+# Check triangle interiors as well as the rim. A flat chord on a round
+# object has its ends on the surface but can disappear into the middle.
+func _curved(t: Node) -> void:
+	var cylinder := CylinderMesh.new()
+	cylinder.radial_segments = 24
+	cylinder.height = 0.32
+	cylinder.top_radius = 0.06
+	cylinder.bottom_radius = 0.06
+	var cup := MeshInstance3D.new()
+	cup.mesh = cylinder
+	cup.position = Vector3(0, 20, 0)
+	t.add_child(cup)
+	var mark := Fire.Patch.new()
+	mark.start(cup, cup.to_global(Vector3.BACK * 0.06), Vector3.BACK, 0.18, "metal", 0.27)
+	mark.expose(0.18, 0.4, 3.6)
+	var sides := AABB()
+	var worst := 0.0
+	var verts := mark.mesh.get_faces()
+	for i in range(0, verts.size(), 3):
+		var mid := mark.to_global((verts[i] + verts[i + 1] + verts[i + 2]) / 3.0)
+		worst = maxf(worst, _off(mark, mid))
+		sides = sides.expand(cup.to_local(mid))
+	t.check("a broad burn follows both sides of the curve, stays off the back and has no sunken triangles",
+			sides.size.x > 0.11 and sides.position.z >= -0.001 and worst < 0.0002)
+	cup.free()
 
 
 func _thrown_lighter(t: Node, lighter: Node) -> void:

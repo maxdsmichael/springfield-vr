@@ -152,6 +152,7 @@ func _wash_contents() -> void:
 			if TUB.has_point(to_tub * c.body.global_position):
 				cleaned_items += 1
 				Fire.scorch_carried(c, -1.0)
+				Fire.clear_marks(c.seen())
 				c.body.set_meta("washed_clean", true)
 				for v: Vessel in c.body.find_children("*", "Vessel", true, false):
 					v.take(v.water, &"dishwasher")   # washed down its drain

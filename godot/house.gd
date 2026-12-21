@@ -384,8 +384,7 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 	out.append(Water.puddle_paint())
 	if Settings.pc_detail:
 		out.append(Water.spray_paint())
-	Fire._mark_shape()   # makes Fire's one scorch-mark material
-	out.append(Fire._mark_paint)
+	out.append(Fire.Patch.paint())
 	var puff := StandardMaterial3D.new()   # as Fire.spawn_puff paints smoke and steam
 	puff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	out.append(puff)

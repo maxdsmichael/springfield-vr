@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled;
 
 uniform float clock = 0.0;
+uniform vec3 impact = vec3(0.0); // world normal of the first obstruction
 varying float heat;
 
 void vertex() {
@@ -12,6 +13,7 @@ void vertex() {
 	float u = 0.5 - VERTEX.y;
 	float t = u;
 	float arc = max(0.0, sin(u * PI));
+	bool hit = dot(impact, impact) > 0.5;
 	float wave = sin(u * 23.0 - clock * 19.0 + seed);
 	// A spark travels as a whole. Bending it like a long fork would stretch
 	// the little streak into a hoop when looking along the flame.
@@ -23,7 +25,7 @@ void vertex() {
 
 	if (INSTANCE_ID == 0) {
 		// The pale centre stays connected even as the other flames peel away.
-		radius = (0.026 + u * (0.245 + 0.033 * wave)) * (1.0 - smoothstep(0.60, 1.0, u));
+		radius = (0.026 + u * (0.245 + 0.033 * wave)) * (1.0 - smoothstep(hit ? 0.91 : 0.60, 1.0, u));
 		heat = 1.24 - 0.90 * u + 0.11 * wave;
 	} else if (INSTANCE_ID < 8) {
 		// Long forks of unequal length. Their tips whip out and curl back.
@@ -54,10 +56,18 @@ void vertex() {
 	// stay narrow. No vertex moves beyond the end of the visible plume.
 	vec2 up = vec2(MODEL_MATRIX[0].y, MODEL_MATRIX[2].y);
 	float spread = smoothstep(0.0, 2.7, length(MODEL_MATRIX[1].xyz));
-	centre += up * (0.29 * t * t + 0.052 * t * sin(t * 15.0 - clock * 11.0));
-	centre += t * 0.056 * vec2(sin(t * 19.0 - clock * 14.0), cos(t * 13.0 - clock * 10.0));
-	VERTEX.y = 0.5 - t;
+	// At impact the tip flares over the mark. In open air it rises freely.
+	float drift = hit ? 1.0 - smoothstep(0.46, 1.0, t) : 1.0;
+	centre += drift * up * (0.29 * t * t + 0.052 * t * sin(t * 15.0 - clock * 11.0));
+	centre += drift * t * 0.056 * vec2(sin(t * 19.0 - clock * 14.0), cos(t * 13.0 - clock * 10.0));
 	VERTEX.xz = (centre + VERTEX.xz * radius) * (0.14 + 0.86 * spread);
+	if (hit) {
+		// At a glancing angle the near fork reaches the wall before the centre.
+		vec3 side = MODEL_MATRIX[0].xyz * VERTEX.x + MODEL_MATRIX[2].xyz * VERTEX.z;
+		float approach = max(0.001, dot(impact, MODEL_MATRIX[1].xyz));
+		t = min(t, max(0.0, 1.0 + dot(impact, side) / approach));
+	}
+	VERTEX.y = 0.5 - t;
 }
 
 void fragment() {

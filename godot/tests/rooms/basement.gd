@@ -432,6 +432,23 @@ func _carry(t: Node) -> void:
 		t.check("the hammer is metal, the box paper", hammer.kind == Matter.KINDS["metal"] and box.kind == Matter.KINDS["paper"])
 
 
+func _target(t: Node, at: Vector3, axes: Basis) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = Layers.HAND_WORLD
+	var face := MeshInstance3D.new()
+	var panel := BoxMesh.new()
+	panel.size = Vector3(0.008, 0.7, 0.7)
+	face.mesh = panel
+	body.add_child(face)
+	body.set_meta("prop", face)
+	var shape := CollisionShape3D.new()
+	shape.shape = panel.create_trimesh_shape()
+	body.add_child(shape)
+	t.add_child(body)
+	body.global_transform = Transform3D(axes, at)
+	return body
+
+
 func _scorchbug(t: Node) -> void:
 	var toy: Node = t._behaviour("scorchbug")
 	var item: Carried = t._holdable("Loose scorchbug", ROOM)
@@ -481,6 +498,25 @@ func _scorchbug(t: Node) -> void:
 	t.check("a distant point in the plume can light the hearth, a point beside it cannot",
 			toy.plume.visible and Fire.any_flame_near(t.get_tree(), reach, 0.08, null, &"hearth_lighters")
 			and not Fire.any_flame_near(t.get_tree(), reach + Vector3.UP * 0.35, 0.08))
+	# Two thin targets across the actual jet. Only the front should burn.
+	var front := _target(t, mouth + along * 1.52, toy.prop.global_basis)
+	var back := _target(t, mouth + along * 1.58, toy.prop.global_basis)
+	await t._frames(26)
+	var struck := false
+	var through := false
+	for mark in Fire.marks:
+		if not is_instance_valid(mark):
+			continue
+		if front.is_ancestor_of(mark):
+			struck = mark.radius > 0.15 and mark.heat > 0.85 and mark.global_basis.z.normalized().dot(along) < -0.95
+		if back.is_ancestor_of(mark):
+			through = true
+	t.check("a sustained burst blackens a broad patch on the first target and leaves the one behind it clear", struck and not through)
+	Fire.clear_marks(front)
+	Fire.clear_marks(back)
+	front.free()
+	back.free()
+	await t._frames(3)
 	# A partial build may not include the dining room.
 	var candle: Node = t._behaviour("candlestick", "dining-room")
 	if candle != null:

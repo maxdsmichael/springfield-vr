@@ -65,6 +65,8 @@ var _air_step := 0.0
 var _columns := 2
 var _rows := 2
 var _paint: ShaderMaterial
+var _burns := PackedVector4Array()   # centre on the pattern in metres, radius and heat
+var _next_burn := 0
 var _colour := Color.WHITE
 var _pattern: MeshInstance3D
 var _point := -1             # the point a hand holds
@@ -258,6 +260,53 @@ func dampen(litres: float) -> float:
 	return linen.absorb(litres) if linen else 0.0
 
 
+# A mark belongs to the woven pattern. Find where the hit lies between
+# neighbouring points of the current fold so it follows a loose rag too.
+func scorch(at: Vector3, radius: float, dose: float) -> void:
+	if dampness() > 0.05 or dose <= 0.0:
+		return
+	var span := Vector2(_across.length(), _down.length() * (_total - 1) / (_rows - 1))
+	var pts := _points()
+	var i := _nearest(at)
+	var column := i % _columns
+	var row := i / _columns
+	var across := 1 if column == 0 or (column < _columns - 1 and at.distance_squared_to(pts[i + 1]) < at.distance_squared_to(pts[i - 1])) else -1
+	var down := _columns if row == 0 or (row < _total - 1 and at.distance_squared_to(pts[i + _columns]) < at.distance_squared_to(pts[i - _columns])) else -_columns
+	var right := (pts[i + across] - pts[i]) * across
+	var below := (pts[i + down] - pts[i]) * signi(down)
+	var d := at - pts[i]
+	var x := column + clampf(d.dot(right) / maxf(0.000001, right.length_squared()), -1.0, 1.0)
+	var y := row + clampf(d.dot(below) / maxf(0.000001, below.length_squared()), -1.0, 1.0)
+	var centre := Vector2(x / (_columns - 1), y / (_total - 1)).clamp(Vector2.ZERO, Vector2.ONE) * span
+	if _burns.is_empty():
+		_burns.resize(4)
+		_paint.set_shader_parameter(&"cloth_size", span)
+	var slot := -1
+	for k in _burns.size():
+		var b := _burns[k]
+		if b.z > 0.0 and centre.distance_to(Vector2(b.x, b.y)) < maxf(0.014, minf(b.z, radius) * 0.55):
+			slot = k
+			break
+	if slot < 0:
+		slot = _next_burn
+		_next_burn = (slot + 1) % _burns.size()
+		_burns[slot] = Vector4(centre.x, centre.y, 0, 0)
+	var mark := _burns[slot]
+	if mark.w >= 1.0 and mark.z >= radius:
+		return
+	mark.z = maxf(mark.z, minf(radius, maxf(mark.z, radius * 0.38) + dose * radius))
+	mark.w = minf(1.0, mark.w + dose)
+	_burns[slot] = mark
+	_paint.set_shader_parameter(&"burns", _burns)
+
+
+func clear_scorch() -> void:
+	if not _burns.is_empty():
+		_burns.clear()
+		_next_burn = 0
+		_paint.set_shader_parameter(&"cloth_size", Vector2.ZERO)
+
+
 func _ready() -> void:
 	if rag:
 		Water.register_wiper(self)
@@ -379,6 +428,7 @@ func _hang() -> void:
 
 
 func tidy() -> void:
+	clear_scorch()
 	if linen:
 		linen.tidy()
 	if _on:   # what it hangs on goes back first, or the rag would be hung where a shut door isn't
