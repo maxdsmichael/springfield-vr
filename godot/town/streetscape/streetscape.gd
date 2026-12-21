@@ -569,6 +569,9 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 	var park_gate_rects: Array[Rect2] = []
 	if ix == 1 and iz == 2:
 		park_gate_rects.append(Rect2(-132.71,21.0,9.4,24.0))
+	if ix == 1 and iz == 1:
+		# The manor gates show through here from the school playground.
+		park_gate_rects.append(Rect2(-126,-63,5,4))
 	if ix == 4 and iz == 2:
 		park_gate_rects.append(Rect2(90.5,22.8,10,9.6))
 	if is_park_block or is_open_square:

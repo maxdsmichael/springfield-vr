@@ -2,12 +2,15 @@ extends Node3D
 ## Residential front, side and back gardens in each building's entry frame (+Z faces the street).
 
 const Batch = preload("res://town/exteriors/batch.gd")
+const Grammar = preload("res://town/exteriors/grammar.gd")
 const Layers = preload("res://lib/layers.gd")
 
 const BARK := Color("#68402c")
 const PALE_BARK := Color("#b8ac99")
 const CEDAR := Color("#9c5a38")
 const REDWOOD := Color("#824432")
+const HONEY := Color("#c28750")
+const WEATHERED := Color("#b7977d")
 const IVORY := Color("#f9efd6")
 const CREAM := Color("#ffedbe")
 const STONE := Color("#b49a8c")
@@ -59,6 +62,53 @@ const TREE_ROAD_CLEAR := 8.85
 const WALK_HALF_CLEAR := 1.02
 const DRAIN_HALF_CLEAR := 0.76
 const NEIGHBOR_WALL_CLEAR := 1.14
+
+# Planting that belongs to a block and not to one house, in world x and z. _yard plants each house by
+# itself, which left 38 m of bare lawn through the middle of the block behind 742.
+const BACK_GARDENS := {
+	"D2": {
+		# Both ends, height, wood. The boards face right of the run. A side fence stops 2.5 m short of the
+		# back one, and the back one has a gap, so the way through stays open.
+		fences = [
+			[-14.0, -32.1, 2.0, -32.1, 1.8, HONEY],
+			[13.5, -32.3, 2.2, -32.3, 1.7, WEATHERED],
+			[16.0, -32.0, 36.9, -32.0, 1.76, CEDAR],
+			[54.0, -32.2, 37.1, -32.2, 1.82, HONEY],
+			[-11.5, -29.6, -11.5, -18.1, 1.8, HONEY],
+			[19.2, -17.6, 19.2, -29.2, 1.66, WEATHERED],
+			[32.4, -29.7, 32.4, -13.6, 1.74, HONEY],
+			[45.4, -13.6, 45.4, -29.4, 1.8, CEDAR],
+			[2.0, -44.0, 2.0, -34.6, 1.72, WEATHERED],
+			[37.0, -34.6, 37.0, -44.0, 1.8, HONEY],
+		],
+		# Crown radius, then species as in _tree.
+		trees = [
+			[-13.3, -30.9, 2.0, 2], [-7.5, -33.9, 2.5, 0], [0.4, -30.4, 2.1, 1], [8.0, -34.3, 2.7, 2],
+			[17.4, -30.4, 2.3, 0], [24.5, -33.8, 2.6, 3], [34.3, -30.2, 2.0, 1], [41.0, -34.1, 2.7, 0],
+			[49.5, -30.6, 2.3, 2], [-5.4, -23.6, 1.9, 1], [36.6, -20.4, 2.3, 0],
+		],
+		# Half width and height. They hide the ends of the fences and break up the long runs.
+		shrubs = [
+			[-12.2, -27.4, 0.5, 0.85], [-12.1, -26.3, 0.36, 0.6], [-12.2, -20.6, 0.46, 0.75],
+			[-11.4, -17.5, 0.42, 0.9], [-11.4, -30.1, 0.4, 0.8], [-3.3, -31.4, 0.5, 0.7],
+			[5.6, -31.6, 0.55, 0.95], [6.8, -31.5, 0.4, 0.6], [12.9, -31.5, 0.45, 0.85],
+			[16.6, -31.2, 0.5, 0.95], [19.3, -29.8, 0.45, 0.8], [19.1, -17.0, 0.4, 0.75],
+			[26.2, -31.3, 0.5, 0.8], [27.4, -31.4, 0.38, 0.55], [32.5, -13.0, 0.42, 0.85],
+			[31.7, -24.5, 0.5, 0.8], [39.6, -31.4, 0.55, 0.9], [45.3, -30.1, 0.42, 0.8],
+			[46.1, -20.2, 0.5, 0.75], [52.4, -31.5, 0.45, 0.8],
+		],
+		# Stepping stones from one street to the other, through the gap in the back fence.
+		path = [
+			Vector2(16.3, -61.3), Vector2(16.8, -46.0), Vector2(14.8, -32.2), Vector2(17.5, -17.6), Vector2(18.7, 10.5),
+		],
+	},
+	"B2": {
+		# These frame the manor gates from the school playground. A 12 m slot stays open in line with the gates.
+		trees = [
+			[-139.0, -55.0, 2.3, 0], [-134.4, -58.0, 2.1, 3], [-117.8, -55.5, 2.3, 0], [-113.6, -51.0, 2.1, 2],
+		],
+	},
+}
 
 const FAR_RANGE := 216.0
 const MID_RANGE := 128.0
@@ -152,6 +202,7 @@ func setup(_app: Node, roads: Dictionary, lots: Array) -> void:
 				last_story = state.y
 				last_species = state.z
 
+		_back_gardens(key, float(roads.floor))
 		_far.bake(_body, "Gardens", paint, FAR_RANGE)
 		_mid.bake(_body, "Yard props", paint, MID_RANGE)
 		_near.bake(_body, "Flowers and trim", paint, NEAR_RANGE)
@@ -161,6 +212,35 @@ func setup(_app: Node, roads: Dictionary, lots: Array) -> void:
 	_near = null
 	_body = null
 	_placed_local.clear()
+
+
+# Each piece has its own seed, so moving one leaves the others as they were.
+func _back_gardens(key: String, ground: float) -> void:
+	var plan: Dictionary = BACK_GARDENS.get(key, {})
+	for f: Array in plan.get("fences", []):
+		var from := Vector3(f[0], ground, f[1])
+		var run := Vector3(f[2], ground, f[3]) - from
+		_privacy_fence(Transform3D(Basis(Vector3.UP, atan2(-run.z, run.x)), from + run * 0.5), run.length(), f[4], f[5])
+	_set_frame(Transform3D(Basis.IDENTITY, Vector3.UP * ground))
+	for tree: Array in plan.get("trees", []):
+		_rng.seed = hash(tree)
+		_tree(Vector3(tree[0], 0.0, tree[1]), tree[2], tree[3], _district_of(key))
+	for s: Array in plan.get("shrubs", []):
+		_rng.seed = hash(s)
+		_leaf = SHRUB_GREENS[_rng.randi() % SHRUB_GREENS.size()]
+		_accent = PETALS[_rng.randi() % PETALS.size()]
+		_shrub(Vector3(s[0], 0.0, s[1]), Vector3(s[2], s[3], s[2]), _rng.randf() < 0.4)
+	var path: Array = plan.get("path", [])
+	_rng.seed = hash(path)
+	for i in path.size() - 1:
+		var from: Vector2 = path[i]
+		var run: Vector2 = path[i + 1] - from
+		var count := roundi(run.length() / 0.74)
+		for j in count:
+			var at := from + run * ((j + 0.5) / count) + run.orthogonal().normalized() * _rng.randf_range(-0.09, 0.09)
+			_tilted_box(_mid, Transform3D(Basis(Vector3.UP, run.angle_to(Vector2.DOWN) + _rng.randf_range(-0.3, 0.3)),
+					Vector3(at.x, 0.005, at.y)), Vector3(_rng.randf_range(0.46, 0.6), 0.05, 0.4),
+					LIMESTONE.darkened(_rng.randf_range(0.0, 0.12)))
 
 
 func _prepare_plan(roads: Dictionary, lots: Array) -> void:
@@ -184,8 +264,8 @@ func _prepare_plan(roads: Dictionary, lots: Array) -> void:
 	# Special compounds, public greenways, parks, schoolyard and parking courts.
 	for zone: Rect2 in [
 		Rect2(-3.2, -19.2, 21.8, 34.5),     # 742 Evergreen Terrace yards and driveway
-		Rect2(-10.2, -4.5, 8.2, 16.0),      # Flanders house and front garden
-		Rect2(33.2, -8.0, 11.6, 19.5),      # Milhouse house and front garden
+		Rect2(-13.4, -4.5, 11.4, 16.0),     # Flanders house, front garden and garage on the west
+		Rect2(33.2, -13.0, 13.8, 24.5),     # Milhouse house, front garden and garage behind
 		Rect2(-144.8, -36.8, 33.8, 42.8),   # Springfield Elementary and north playground
 		Rect2(-130.0, -23.0, 4.5, 14.0),    # School playground connector path
 		Rect2(-154.5, -122.0, 56.0, 46.5),  # Burns Manor walled grounds
@@ -267,8 +347,9 @@ func _spot_ok(
 	if local_box.intersects(house_box):
 		return false
 
-	# Keep the 1.35 m front walk and porch canopy entry corridor open.
-	if absf(lx) - hw < WALK_HALF_CLEAR and lz + hd > -0.08:
+	# Keep the 1.35 m front walk and porch canopy entry corridor open, and miss the porch posts.
+	var walk_clear := Grammar.POST_X + 0.2 if lz - hd < Grammar.PORCH_REACH else WALK_HALF_CLEAR
+	if absf(lx) - hw < walk_clear and lz + hd > -0.08:
 		return false
 
 	# Keep the west downspout shoe and open concrete storm channel clear to the street grate.
