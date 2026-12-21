@@ -244,6 +244,8 @@ static func _litres(t: float) -> float:
 func _start(hand: XRController3D) -> void:
 	if is_processing():
 		return
+	if is_instance_valid(WaterDrain.municipal) and WaterDrain.municipal.dry("moes"):
+		return
 	flushes += 1
 	_elapsed = -START
 	_next_touch = 0.0
@@ -258,7 +260,22 @@ func _start(hand: XRController3D) -> void:
 
 
 func _process(dt: float) -> void:
-	_elapsed += dt
+	var next := _elapsed + dt
+	if is_instance_valid(WaterDrain.municipal) and _elapsed < OFF:
+		var wanted := maxf(0.0, _litres(next) - supplied)
+		var volume := WaterDrain.supply(wanted,"moes")
+		if volume < wanted:
+			# The rinse film follows the admitted volume, even at low pressure.
+			var lo := _elapsed
+			var hi := next
+			for i in 18:
+				var mid := (lo + hi) * .5
+				if _litres(mid) <= supplied + volume:
+					lo = mid
+				else:
+					hi = mid
+			next = lo
+	_elapsed = next
 	_paint.set_shader_parameter("elapsed", _elapsed)
 	var admitted := _litres(_elapsed)
 	var arrived := 0.0

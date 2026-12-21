@@ -8,6 +8,16 @@ extends Node3D
 
 signal runoff_accepted(drain_id: StringName, litres: float, colour: Color, dt: float)
 
+# Optional municipal meter. In a single-room test each endpoint retains its
+# original standalone source and drain. The town connects its meter at boot.
+static var municipal: Node
+
+
+static func supply(request: float, site := "home") -> float:
+	if request <= 0.0:
+		return 0.0
+	return municipal.draw(site, request) if is_instance_valid(municipal) else request
+
 static var total_drained_litres := 0.0
 static var total_evaporated_litres := 0.0
 static var total_wiped_litres := 0.0
@@ -60,6 +70,8 @@ static func record_drain(id: StringName, litres: float, colour := Color("#bfe8fb
 	if litres <= 0.0:
 		return
 	total_drained_litres += litres
+	if is_instance_valid(municipal) and kind not in [&"drunk", &"wipe", &"wiped"]:
+		municipal.receive(id, kind, litres)
 	var mud_l := litres * _mud_share(colour, kind)
 	if not ledger_by_drain.has(id):
 		ledger_by_drain[id] = {

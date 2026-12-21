@@ -537,6 +537,7 @@ static var _puddle_shader: Shader
 static var _sheet_shader: Shader
 static var _puddle_quad: PlaneMesh
 
+var from_main := false
 var flow := 0.0:
 	set(value):
 		var changed := (value > 0.0) != (flow > 0.0)
@@ -1812,6 +1813,15 @@ func _physics_process(dt: float) -> void:
 func advance(dt: float) -> void:
 	if flow <= 0.0 or not is_visible_in_tree():
 		return
+	if from_main and is_instance_valid(WaterDrain.municipal):
+		# Meter the single feed before it splits on hands or the shower head.
+		var delivered := WaterDrain.supply(flow * FULL * dt)
+		if delivered <= 0.0:
+			_hide_unused_pool(0,0,0)
+			if _sound.playing:
+				_sound.stop()
+			return
+		dt = delivered / (flow * FULL)
 	poured += flow * FULL * dt
 	var tree := get_tree()
 	if arc_points.size() >= 2 and tree and _fire_near_line(tree, arc_points, 0.14):

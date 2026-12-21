@@ -813,6 +813,13 @@ func _physics_process(_dt: float) -> void:
 		if hand == null and not _rewinding and nozzle.lies_still() and paid <= 0.0:
 			set_physics_process(false)
 		return
+	if is_instance_valid(WaterDrain.municipal):
+		# Meter before the spray reaches the car or divides among the jets.
+		var portion := Water.FULL * _dt
+		flow = WaterDrain.supply(clampf(flow, 0.2, 1.85) * portion) / portion
+		if flow <= 0.0:
+			_stop_water()
+			return
 	spraying = true
 	_spray(flow, hand)
 
@@ -905,7 +912,7 @@ func _spray(flow: float, hand: XRController3D) -> void:
 	var impact_vel := v0 + Vector3.DOWN * (JET_GRAVITY * flight)
 	water.incoming_dir = impact_vel.normalized() if impact_vel.length_squared() > 1e-4 else Vector3.DOWN
 	water.global_position = lands + off * 0.01 + (Vector3(0.0, 0.014, 0.0) if struck_hand else Vector3.ZERO)
-	water.flow = clampf(flow, 0.2, 1.85)
+	water.flow = flow if is_instance_valid(WaterDrain.municipal) else clampf(flow, 0.2, 1.85)
 
 
 # A round tube through `points` (in the world), `sides` round, `r0` wide at its start and `r1` at its

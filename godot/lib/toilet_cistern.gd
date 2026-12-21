@@ -342,6 +342,7 @@ func _feed(dt: float) -> void:
 	var incoming := 0.0 if held_up else MAIN * valve.share() * dt
 	if not held_down:
 		incoming = minf(incoming, missing)
+	incoming = WaterDrain.supply(incoming)
 	_hiss(incoming > .0000001)
 	if incoming > 0.0:
 		var into_bowl := minf(_bowl_refill, incoming * _bowl_refill / maxf(.000001, missing))

@@ -148,12 +148,20 @@ func _channel(batch: Batch, a: Vector3, b: Vector3, index: int) -> void:
 		batch.rib(bar - x * 0.008, x * 0.002, z * 0.166, 0.014, EDGE)
 	batch.rib(deck, x * 0.244, z * 0.009, 0.010, IRON)
 	var mouth := a + UP * 0.021
+	# A short free fall between the pipe shoe and the concrete runnel.
+	var lip := a + UP * .096 + z * .146
+	for step in 5:
+		var t := step / 5.0
+		var next := (step + 1) / 5.0
+		var p := lip + z * (.087*t) - UP * (.074*t*t)
+		var q := lip + z * (.087*next) - UP * (.074*next*next)
+		batch.sheet(p, q, x * .083, index, 0.0, p.distance_to(q))
 	var drain := b + UP * 0.032
 	batch.sheet(mouth, mouth + z * run, x * 0.15, index, 0.0, run)
 	batch.sheet(mouth + z * run, drain - z * 0.19, x * 0.15, index, 1.0, 0.026)
 	batch.sheet(drain - z * 0.19, drain + z * 0.14, x * 0.15, index, 2.0, 0.33)
 	for i in 16:
-		var base := mouth + z * 0.08 if i < 10 else drain - z * 0.1
+		var base := mouth + z * 0.233 if i < 10 else drain - z * 0.1
 		batch.sheet(base, base + UP * 0.01, x * 0.006, index, 3.0 + i, 1.0)
 
 
@@ -169,7 +177,7 @@ func set_rain(mm_per_hour: float) -> void:
 		_clock = STEP
 		set_process(true)
 	elif is_processing():
-		_tail = 4.0
+		_tail = .6
 
 
 func _process(dt: float) -> void:
@@ -178,7 +186,7 @@ func _process(dt: float) -> void:
 		return
 	if _rain == 0:
 		_tail -= _clock
-		if _tail <= 0:
+		if _tail <= 0 and not _grid.roof_flow:
 			_water.hide()
 			set_process(false)
 			return

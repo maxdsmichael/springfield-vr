@@ -55,7 +55,7 @@ void fragment() {
 		float rim = 1.0 - smoothstep(0.0, 0.05, abs(edge + 0.04));
 		float glint = smoothstep(0.74, 1.0, sin(29.0 * x + drift + 0.31 * wave));
 		glint *= smoothstep(0.2, 1.0, sin(12.0 * (y - t) + x * 32.0));
-		float impact = part > 1.5 ? 0.09 : 0.08;
+		float impact = part > 1.5 ? 0.09 : 0.233;
 		float r = length(vec2(x * 0.15, y - impact));
 		float ring = smoothstep(0.65, 1.0, cos(r * 113.0 - t * 14.0)) * (1.0 - smoothstep(0.018, 0.16, r));
 		float wet = 1.0 - smoothstep(0.65, 0.98, abs(x) + 0.035 * drift);
@@ -63,6 +63,7 @@ void fragment() {
 		vec3 water = mix(vec3(0.09, 0.27, 0.38), vec3(0.52, 0.75, 0.84), fresnel);
 		float foam = max(ring, 0.53 * rim + 0.74 * glint * lane);
 		ALBEDO = mix(mix(vec3(0.027, 0.042, 0.065), water, lane), vec3(0.88, 0.97, 1.0), foam);
+		EMISSION = water * (0.06 + 0.15 * fresnel) * lane + vec3(0.24, 0.32, 0.36) * foam;
 		float sink = part > 1.5 ? 1.0 - smoothstep(0.04, 0.32, y) : 1.0;
 		ALPHA = opacity * sink * max(foam, wet * (0.39 + 0.34 * lane));
 	}

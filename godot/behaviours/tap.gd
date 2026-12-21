@@ -52,6 +52,7 @@ func setup(prop: Node3D, main: Node) -> void:
 	var info: Dictionary = House.extras(prop)
 	var t: Array = info.tap   # the spout, then each basin's two corners: the prop's frame, Blender's axes (z up)
 	water = Water.new()
+	water.from_main = true
 	_drains = info.get("tap_drain", DRAINS)
 	prop.add_child(water)
 	_spout_pos = Vector3(t[0], t[2], -t[1])
