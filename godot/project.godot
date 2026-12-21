@@ -10,10 +10,12 @@ config_version=5
 
 [application]
 
-config/name="Springfield VR"
-config/icon="res://icon.svg"
+config/name="Springfield VR - Town PC"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="SpringfieldTownPC"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.svg"
 
 [autoload]
 
@@ -45,12 +47,11 @@ worker_pool/max_threads.android=2
 
 [xr]
 
-openxr/enabled=true
+openxr/enabled=false
 openxr/reference_space=2
 openxr/foveation_level=1
-openxr/foveation_dynamic=false
+shaders/enabled=true
 openxr/extensions/vendor_performance_metrics=true
 openxr/extensions/vendor_performance_metrics/capture_on_startup=false
-shaders/enabled=true
 openxr/extensions/meta/composition_layer_settings/main_projection_layer/filtering/supersampling_mode=2
 openxr/extensions/meta/composition_layer_settings/main_projection_layer/filtering/sharpening_mode=2

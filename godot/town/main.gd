@@ -1,0 +1,265 @@
+# The PC town shares the house player, physics, hand tools, clocks and weather.
+extends "res://main.gd"
+
+var lots: Array = []
+var index := {}
+var roads := {}
+var destinations := {}
+var grid: Node
+var channels: Node3D
+var streets: Node3D
+var accents := preload("res://town/lights/fixtures.gd").new()
+var shells := preload("res://town/exteriors/exteriors.gd").new()
+var _cells := {}
+var travel := preload("res://town/travel/travel.gd").new()
+var car := preload("res://town/vehicle/car.gd").new()
+var console := preload("res://town/console/console.gd").new()
+var _weather_step := Timer.new()
+var _night := false
+
+
+func _ready() -> void:
+	set_meta("town", true)
+	super._ready()
+	if lots.is_empty():
+		get_tree().quit(1)
+		return
+	_build_city()
+
+
+# Called while reading the manifest, before the rain shadow is baked.
+func load_plan(plan: Dictionary) -> void:
+	roads = plan.roads
+	lots = plan.lots
+	var markers := Node3D.new()
+	markers.name = "Waypoints"
+	add_child(markers)
+	var facades := []
+	for i in lots.size():
+		var lot: Dictionary = lots[i]
+		index[lot.id] = i
+		var r: Array = lot.rect
+		lot.rect = Rect2(r[0], r[1], r[2], r[3])
+		var cell := Vector2i((lot.rect.get_center() / 48.0).floor())
+		if not _cells.has(cell):
+			_cells[cell] = []
+		_cells[cell].append(i)
+		for key in ["entry", "outlet", "grate"]:
+			var a: Array = lot[key]
+			lot[key] = Vector3(a[0], a[1], a[2])
+		if not lot.special:
+			facades.append(lot)
+			continue
+		_mark(markers, lot.id + " entrance", lot.entry)
+		if lot.id == "plant-office":
+			continue
+		var at: Vector3 = lot.entry + Vector3.BACK * 3.5
+		if lot.id == "home":
+			at = Vector3(6, -.34, 11)
+		destinations[lot.id] = at
+		_mark(markers, lot.id + " arrival", at)
+	plan.layout.facades = facades
+
+
+func _mark(group: Node3D, place: String, point: Vector3) -> void:
+	var marker := Marker3D.new()
+	marker.name = place
+	marker.position = point
+	group.add_child(marker)
+
+
+func _attach(node: Node, label: String) -> void:
+	node.name = label
+	add_child(node)
+
+
+func _build_city() -> void:
+	var now := Time.get_ticks_msec()
+	head.far = 1700.0
+	_horizon()
+	var road := preload("res://town/roads.gd").new()
+	_attach(road, "Roads")
+	road.setup(self, roads, lots)
+	_attach(shells, "Architecture")
+	shells.setup(self, lots)
+	var swing := preload("res://town/fronts/swing.gd").new()
+	_attach(swing,"Tavern entrance")
+	swing.setup(head, lots[index.moes].entry, shells.paint)
+	var entrances := preload("res://town/fronts/entrances.gd").new()
+	_attach(entrances, "Entrances")
+	entrances.setup(self, lots)
+	var parks := preload("res://town/parks/parks.gd").new()
+	_attach(parks, "Parks")
+	parks.setup(self, roads, lots)
+	var ground := preload("res://town/grounds/grounds.gd").new()
+	_attach(ground, "Grounds")
+	ground.setup(self, lots)
+	var landscape := preload("res://town/landscape/landscape.gd").new()
+	_attach(landscape, "Gardens")
+	landscape.setup(self, roads, lots)
+	var parked := preload("res://town/parked/parked.gd").new()
+	_attach(parked,"Parking")
+	parked.setup(self, roads, lots)
+	var details: Node = preload("res://town/lots/lots.gd").new()
+	_attach(details, "Storefronts")
+	details.setup(self,lots)
+	streets = preload("res://town/streetscape/streetscape.gd").new()
+	_attach(streets, "Street furniture")
+	streets.setup(self, roads, lots)
+	grid = preload("res://town/utilities/grid.gd").new()
+	_attach(grid, "Public services")
+	grid.setup(self, lots)
+	var signs := preload("res://town/wayfinding/wayfinding.gd").new()
+	_attach(signs, "Hall signs")
+	signs.setup(self, lots)
+	var office := preload("res://town/office/office.gd").new()
+	_attach(office, "Executive wing")
+	office.setup(self, lots)
+	var estate := preload("res://town/estate/estate.gd").new()
+	_attach(estate,"Manor trim")
+	estate.setup(self,lots)
+	var grocer := preload("res://town/grocer/grocer.gd").new()
+	_attach(grocer, "Groceries")
+	grocer.setup(self, lots)
+	var works := preload("res://town/works/works.gd").new()
+	_attach(works, "Turbine hall")
+	works.setup(self, lots)
+	_attach(console, "Break time")
+	console.setup(self, lots[index.plant])
+	var homes := preload("res://town/domestic/domestic.gd").new()
+	_attach(homes, "Neighborhood interiors")
+	homes.setup(self, lots)
+	_attach(accents,"Street and task lighting")
+	accents.setup(self,lots)
+	var meter_link := preload("res://town/services.gd").new()
+	_attach(meter_link,"Service lines")
+	meter_link.setup(grid,index)
+	grid.power_changed.connect(_district)
+	for room: String in house.layout.town_rooms:
+		house.get_node(room).set_meta("district_on",true)
+	channels = preload("res://town/runoff/runoff.gd").new()
+	_attach(channels, "Rain channels")
+	channels.setup(self, lots, grid)
+	_weather_step.wait_time = .2
+	_attach(_weather_step, "Catchment clock")
+	_weather_step.timeout.connect(_rain)
+	var meter: Node = preload("res://town/instruments/panel.gd").new()
+	_attach(meter,"Public works")
+	meter.setup(self,lots,grid)
+	_attach(travel, "Travel")
+	travel.setup(self, destinations)
+	_attach(car, "Family sedan")
+	car.setup(self, Vector3(7,-.34,15))
+	house.daylight_changed.connect(_daylight)
+	weather.climate_changed.connect(_climate)
+	_climate()
+	print("TOWN READY | ",lots.size()," buildings | ", destinations.size()," arrivals | ",Time.get_ticks_msec()-now," ms")
+
+
+func _horizon() -> void:
+	var sky := ShaderMaterial.new()
+	sky.shader = preload("res://town/sky/suburbs.gdshader")
+	sky.set_shader_parameter("hour", house.solar_hour)
+	sky.set_shader_parameter("overcast",house.overcast)
+	house.sky_materials.append(sky)
+	house.set_moon_date(Time.get_date_dict_from_system())
+	var dome := SphereMesh.new()
+	dome.radius = 1050
+	dome.height = 2100
+	dome.material = sky
+	var horizon := MeshInstance3D.new()
+	horizon.mesh = dome
+	horizon.position = Vector3(30,0,89)
+	horizon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_attach(horizon, "Skyline")
+
+
+func _daylight(hour: float) -> void:
+	_night = hour < 6.1 or hour >= 18.0
+	shells.lights.set_night(_night)
+	accents.set_night(_night)
+	if streets:
+		streets.set_night(_night)
+	var day := smoothstep(5.8,7.4,hour) * (1.0-smoothstep(17.3,19.4,hour))
+	_env.ambient_light_energy = lerpf(.24,.36,day) - house.overcast * .05
+	_env.ambient_light_color = Color("adb6ed").lerp(Color("d3dfff"),day)
+	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	_env.tonemap_exposure = .87
+	_env.tonemap_white = 4.0
+	_env.glow_bloom = .01
+	_env.glow_intensity = .22
+	sun.directional_shadow_max_distance = 62.0
+	sun.directional_shadow_split_1 = .23
+	sun.shadow_blur = 1.2
+	sun.shadow_normal_bias = .52
+	_env.fog_enabled = true
+	_env.fog_light_color = Color("485078").lerp(Color("a0b7d8"),day)
+	_env.fog_light_energy = lerpf(.24,.70,day)
+	_env.fog_density = .0012 + house.overcast * .0016
+	_env.fog_sky_affect = .23
+	_env.adjustment_enabled = true
+	_env.adjustment_saturation = 1.05
+
+
+func _climate() -> void:
+	_daylight(house.solar_hour)
+	if grid:
+		_rain()
+		if weather._rate() > 0:
+			_weather_step.start()
+		else:
+			_weather_step.stop()
+
+
+func _rain() -> void:
+	var rate := weather._rate()
+	grid.set_rain(rate)
+	channels.set_rain(rate)
+
+
+func _input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	match event.keycode:
+		KEY_F1: weather.configure("clear", "summer")
+		KEY_F2: weather.configure("rain", "summer")
+		KEY_F3: weather.configure("storm", "summer")
+		KEY_F4: weather.configure("snow", "winter")
+		KEY_F5: _env.background_color = house.set_time_of_day("day" if _night else "night")
+		KEY_F6: _env.background_color = house.set_time_of_day("twilight")
+		KEY_F7: weather.configure("hurricane", "summer")
+		KEY_F8:
+			if grid:
+				var site := nearest_site(head.global_position)
+				grid.set_power(lots[site].block, not grid.has_power(site))
+
+
+func nearest_site(at: Vector3) -> int:
+	var point := Vector2(at.x, at.z)
+	var cell := Vector2i((point / 48.0).floor())
+	var best := INF
+	var site := 0
+	for x in range(cell.x-1,cell.x+2):
+		for z in range(cell.y-1,cell.y+2):
+			var key := Vector2i(x,z)
+			if not _cells.has(key):
+				continue
+			for i: int in _cells[key]:
+				var r: Rect2 = lots[i].rect
+				var d := point.distance_squared_to(point.clamp(r.position, r.end))
+				if d < best:
+					site = i
+					best = d
+	return site
+
+
+func _district(block: String, powered: bool) -> void:
+	shells.lights.set_power(block,powered)
+	if block == lots[index.home].block:
+		house.set_district(powered)
+	for room: String in house.layout.town_rooms:
+		var key := "moes" if room.begins_with("moes-") else room
+		if lots[index[key]].block == block:
+			var shell := house.get_node(room) as Node3D
+			shell.set_meta("district_on", powered)
+			house._refresh_room_light(shell)

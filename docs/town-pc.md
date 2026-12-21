@@ -1,0 +1,57 @@
+# Springfield VR for PC
+
+This branch holds the separate Windows town. The standalone house stays in its own checkout. Use the local build instructions for the house assets and tools. Build the rooms with `python tools/build.py`. The town uses its own plan in the generated manifest, the scene `res://town/main.tscn` and the user folder `SpringfieldTownPC`.
+
+## Start on foot
+
+Run `python tools/play_town.py --desktop`. For PC VR, connect the headset to the PC, start the OpenXR runtime and run `python tools/play_town.py --vr`. The launchers accept `--check` to check the files without starting Godot. Only the VR launcher requests OpenXR. If the headset fails to initialize, the VR session exits. The desktop launcher works without a headset.
+
+The first load builds the city and prepares the room materials. Start outside number 742. Walk along Evergreen Terrace or take the sedan from the street. Approach a public entrance to open the door. At the plant follow the yellow line to the opening in the rail. Turn left for 7G. Return to the aisle and turn east for the red carpet to the office.
+
+| Destination key | Stop | Something to try |
+| --- | --- | --- |
+| 1 | 742 Evergreen Terrace | Look for the public works meter near the pavement. |
+| 2 | Flanders | Carry a cocoa mug from the parlour. |
+| 3 | Milhouse | Pull the duck forward off the collector shelf. |
+| 4 | Springfield Elementary | Open the upper drawer of the teacher’s desk and take the ruler. |
+| 5 | Kwik-E-Mart | Pick up a snack, then try the coffee counter. |
+| 6 | Moe’s Tavern | Take a shot at the existing pool table. |
+| 7 | Power plant | Match the green columns to yellow with the three dials, press Start and take the runner to the office. |
+| 8 | Burns Manor | Walk through the gallery and lift a cup in the reception room. |
+
+## Desktop
+
+- Look with the mouse and walk with WASD. Shift runs. H hides the hints. Esc frees the pointer. Click the window to take it back.
+- Hold Space or the right mouse button to aim. Release on a valid landing to travel. The number keys above the letters jump to the stops in the table.
+- Hold the left mouse button to grab. Scroll for reach or to turn a held dial. F uses a held item. Q presses a button.
+- At the table, hold C on the cloth behind the white ball. Hold the left button for the back hand. Move sideways to aim, draw back and stroke forward. Release both to reset the stance.
+- Press E by the sedan to enter. Steer with A and D, accelerate with W and brake or reverse with S. Stop before using E to leave. R returns the car to the start.
+- Tab shows the meters. F1 clears the sky. F2 brings rain, F3 a storm, F4 snow and F7 a hurricane. F5 switches day and night. F6 selects twilight. F8 toggles the nearest building’s district power.
+
+## Headset
+
+Use the house movement, turn and grip controls. With the right hand free, hold A to aim and release to travel. B cycles through the destinations and A confirms. At the sedan use left X to get in or out. Centre the left stick, then use it to drive. Right B resets the car while driving.
+
+The PC profile requests the highest supported rate among 90, 80 and 72 Hz when the runtime allows it. Measure both eyes in the active headset mode. Check the 7G lettering, manor glass, curb runoff and car controls at close range. Check head turns, controller reach, teleport fades, the pool stance and entry and exit comfort. A desktop run cannot assess these.
+
+## What the town simulates
+
+Every site has a supply meter, a sanitary connection, power and a route from roof to street drain. The original home uses its own gutters. Other roofs use their footprints and a delayed flow calculation. Nearby channels show the computed flow. The water balance continues at a distance. Supply, sewage and stormwater have separate ledgers.
+
+Background buildings have closed exteriors. Their connections do not imply equipped rooms. The school has one classroom. The upper storeys and most of the estate and industrial works are scenery. The plant console is a lunch puzzle. There is one drivable car and no moving traffic.
+
+## Local checks
+
+Use the normal validation and unit tests. For a town check run the desktop Godot executable from the repository root with these arguments, replacing the last script and option for each row.
+
+```
+--headless --xr-mode off --path godot --fixed-fps 72 res://town/main.tscn -- --pc-detail --run-shot-script res://tests/town/travel/route.gd --route-pool
+```
+
+| Script under `res://tests/town/` | Option | Check |
+| --- | --- | --- |
+| `travel/route.gd` | `--route-pool` | Street clearances, jumps, walk and teleport through the doors and back, then a pool shot |
+| `interact.gd` | `--walk-plant` | Simulated grips, console, plant walk, sedan and street furniture |
+| `services.gd` | | Hookups, local outages, storm runoff and water balance |
+
+Check the engine log for script errors as well as the final totals. Use a private folder outside the repository for local inspection captures. Never commit footage, game files, media or generated rooms.

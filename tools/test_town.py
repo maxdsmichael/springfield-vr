@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 
 import play_town
+import media
 import town
 from config import ROOT, ROOMS
 
@@ -57,3 +58,13 @@ class TownTest(unittest.TestCase):
             self.assertIn('res://town/main.tscn', args)
             self.assertEqual(args[args.index('--xr-mode')+1], 'on' if vr else 'off')
             self.assertIn('--pc-detail', args)
+            self.assertEqual('--require-xr' in args, vr)
+            self.assertNotIn('--perf-log', args)
+
+    def test_town_media_and_runtime_are_separate(self):
+        project = (ROOT/'godot'/'project.godot').read_text(encoding='utf8')
+        self.assertIn('config/use_custom_user_dir=true', project)
+        self.assertIn('config/custom_user_dir_name="SpringfieldTownPC"', project)
+        self.assertEqual(media.pc_userdata_dir().name, 'SpringfieldTownPC')
+        self.assertNotIn('app_userdata', media.pc_userdata_dir().parts)
+        self.assertIn('openxr/enabled=false', project)

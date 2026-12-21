@@ -46,7 +46,7 @@ import game_files  # noqa: E402
 from validate import safe_name  # noqa: E402
 
 QUEST = '/sdcard/Android/data/org.springfieldvr.app/files'   # must match godot/lib/media.gd
-APP_NAME = 'Springfield VR'
+APP_NAME = 'SpringfieldTownPC'
 EPISODE_CODE = re.compile(r'S(\d\d)E(\d\d)', re.I)
 VIDEO_TYPES = ('.mkv', '.mp4', '.avi', '.m4v')
 AUDIO_TYPES = ('.mp3', '.ogg', '.wav')
@@ -61,14 +61,14 @@ SPEEDS = (1.0, 23.976 / 25)       # as it is, then slowed back to film speed for
 
 
 def pc_userdata_dir() -> Path:
-    """Matches Godot's OS.get_user_data_dir() for Springfield VR across Windows, macOS and Linux."""
+    """Match the town project's custom user directory on each PC platform."""
     if sys.platform == 'win32':
         base = Path(os.environ.get('APPDATA', Path.home() / 'AppData' / 'Roaming'))
-        return base / 'Godot' / 'app_userdata' / APP_NAME
+        return base / APP_NAME
     if sys.platform == 'darwin':
-        return Path.home() / 'Library' / 'Application Support' / 'Godot' / 'app_userdata' / APP_NAME
+        return Path.home() / 'Library' / 'Application Support' / APP_NAME
     xdg = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local' / 'share'))
-    return xdg / 'godot' / 'app_userdata' / APP_NAME
+    return xdg / APP_NAME
 
 
 def pop_flag(args: list[str], flag: str) -> tuple[bool, list[str]]:

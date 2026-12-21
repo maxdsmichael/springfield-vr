@@ -1,6 +1,6 @@
 # Where the app finds your own media. On the Quest that is the app's folder on the headset's storage,
 # which tools/media.py fills over USB. On a PC it is the app's user folder
-# (on Windows: %APPDATA%\Godot\app_userdata\Springfield VR\).
+# (on Windows the PC town uses %APPDATA%\SpringfieldTownPC\).
 class_name Media
 extends RefCounted
 
