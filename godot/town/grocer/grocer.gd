@@ -43,6 +43,10 @@ func setup(app: Node, lots: Array) -> void:
 		register.name = "Register"
 		add_child(register)
 		register.setup(app, site, _origin, paint)
+		var hum := preload("res://town/grocer/hum.gd").new()
+		hum.name = "Hum"
+		add_child(hum)
+		hum.setup(app, site, _origin)
 		_dispenser()
 		_news()
 		_bakery()

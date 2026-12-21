@@ -25,6 +25,7 @@ func setup(app: Node, site: Dictionary, origin: Vector3, paint: Material) -> voi
 	var register: Node = app.house.get_node("kwik/cash register")
 	var tray := register.find_child("moving register drawer",true,false) as MeshInstance3D
 	drawer = tray.find_children("*","Slide",false,false)[0] as Slide
+	drawer.shut_sound = "till_shut"
 	_money(tray, paint)
 	for k: String in KEYS:
 		var key := register.find_child("moving till key " + k,true,false) as MeshInstance3D
@@ -144,9 +145,12 @@ func _power(block: String, powered: bool) -> void:
 
 
 func _pressed(_hand: XRController3D, key: String) -> void:
+	Sounds.play("till_key", to_global(Vector3(9.29,1.1,-2.056)), -9.0)
 	if not _powered:
 		return
 	if key == "cash":
+		if drawer.body.freeze:  # only a shut drawer has a catch to lift
+			Sounds.play("till_open", drawer.body.global_position, -4.0)
 		drawer.spring_open(2.35)
 		_new_sale = true
 		return
