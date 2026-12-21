@@ -298,18 +298,17 @@ func run(app: Node) -> void:
 	_press(pilot,KEY_F9)
 	_check(pilot.active and pilot.camera.is_current() and get_tree().paused,"F9 starts")
 	_check(pilot._cards._fade.is_visible_in_tree(),"desktop fade starts black")
-	for i in 240:
-		if play.seconds > .05:
-			break
+	# By the clock: a fast computer draws hundreds of frames before the lights are down.
+	var patience := Time.get_ticks_msec() + 5000
+	while play.seconds <= .05 and Time.get_ticks_msec() < patience:
 		await get_tree().process_frame
 	_check(play.seconds > 0. and play._music.playing == with_sound,
 		"real time uses the private track when present and advances without it")
 	if with_sound and not AudioServer.is_bus_mute(0):
 		_check(AudioServer.is_bus_solo(play._mix), "town sounds leave the opening mix clear")
 	_press(pilot,KEY_ESCAPE)
-	for i in 240:
-		if play._phase == play.Phase.REST:
-			break
+	patience = Time.get_ticks_msec() + 5000
+	while play._phase != play.Phase.REST and Time.get_ticks_msec() < patience:
 		await get_tree().process_frame
 	_check(not play._music.playing and not get_tree().paused, "escape stops the track and resumes the town")
 	_check(not pilot._cards._fade.is_visible_in_tree(),"abort during title clears matte")
