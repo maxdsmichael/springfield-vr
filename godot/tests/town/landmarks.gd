@@ -172,8 +172,34 @@ func _opening_cues(pilot: Node) -> void:
 			"television holds still and shows one cue at frame %d" % frame)
 
 
+func _music_prints(shells: Node3D) -> void:
+	var sheets := shells.get_node_or_null("Music room prints") as MeshInstance3D
+	_check(sheets != null and sheets.mesh != null and sheets.mesh.get_surface_count() == 1,
+		"music prints share one surface")
+	if not sheets or not sheets.mesh:
+		return
+	var paint := sheets.get_active_material(0) as StandardMaterial3D
+	_check(paint != null and paint.albedo_texture != null and
+		paint.texture_filter == BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC,
+		"printed notes stay readable at grazing angles")
+	# The south and north walls of the music passage face each other.
+	# Each sheet is two triangles, including its letters, border and notes.
+	var points := sheets.mesh.get_faces()
+	for wall: float in [-6.50, -8.60]:
+		var into_hall := 1.0 if wall == -8.60 else -1.0
+		var count := 0
+		var flush := true
+		for point in points:
+			if absf(point.z - wall) < .1:
+				count += 1
+				flush = flush and absf(point.z - wall - into_hall*.0015) < .0001
+		_check(count == (18 if wall == -6.50 else 12) and flush,
+			"one flat print per sheet on the wall at " + str(wall))
+
+
 func run(app: Node) -> void:
 	await _frames(12)
+	_music_prints(app.shells)
 	var places: Dictionary = app.destinations
 	var eye: Camera3D = app.player.head
 	_detail(app.house)
