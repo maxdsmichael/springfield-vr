@@ -36,6 +36,7 @@ var _hud: CanvasLayer
 var _area: Label
 var _hint: Label
 var _intro: Button
+var _seasons: Button
 var _choice := -1
 var _timeout := 0.0
 var _aiming := false
@@ -160,6 +161,20 @@ func add_intro(on_press: Callable) -> void:
 	_intro.position = Vector2(_hud.get_viewport().get_visible_rect().size.x - _intro.custom_minimum_size.x * _intro.scale.x - 20.0, 18.0)
 
 
+func add_seasons(on_press: Callable) -> void:
+	_seasons = Button.new()
+	_seasons.theme = _intro.theme
+	_seasons.theme_type_variation = "TabButton"
+	_seasons.text = "Seasons  (F10)"
+	_seasons.focus_mode = Control.FOCUS_NONE
+	_seasons.scale = _intro.scale
+	_seasons.custom_minimum_size = _intro.custom_minimum_size
+	_seasons.pressed.connect(on_press)
+	_hud.add_child(_seasons)
+	_seasons.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_seasons.position = _intro.position + Vector2(0, 54)
+
+
 func _update_area() -> void:
 	var at := _player.head.global_position
 	if _last_pos.distance_squared_to(at) < 1.0:
@@ -177,7 +192,7 @@ func _update_area() -> void:
 
 
 func _blocked() -> bool:
-	return _app.get_meta("town_driving", false) or _player.pointer.enabled or _player._changing
+	return _app.get_meta("town_driving", false) or _player.pointer.enabled or _player._changing or _app.seasons.is_open()
 
 
 func driving_changed(on: bool) -> void:
@@ -326,8 +341,10 @@ func _input(event: InputEvent) -> void:
 		set_physics_process(true)
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless":
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			if _hud.visible and _intro and (_intro.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, _intro.size)).has_point(event.position):
-				return   # the button's own click
+			if _hud.visible:
+				for button: Button in [_intro, _seasons]:
+					if button and (button.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, button.size)).has_point(event.position):
+						return   # the button's own click
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		return
 	if event is InputEventMouseMotion:

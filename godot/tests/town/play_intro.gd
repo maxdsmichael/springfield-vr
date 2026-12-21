@@ -90,6 +90,11 @@ func run(app: Node) -> void:
 	_app = app
 	_pilot = app.get_node("Opening")
 	_play = _pilot.playback
+	# The window and button tests wait for the return fade. The live town
+	# has already resumed gusts by then. Use steady air for those comparisons.
+	# The storm test compares the exact hand-off before the first live tick.
+	app.weather.configure("clear", "summer")
+	app.house.set_time_of_day("day")
 	await _frames(30)
 	await _window()
 	await _hud_button()
@@ -180,7 +185,7 @@ func _weather() -> void:
 	await _frames(40)
 	await _shot("storm-before")
 	var was := _state()
-	_play.start()
+	_play.start(true)   # Classic intro still borrows a clear morning.
 	await _wait(_rolling)
 	_check(_app.house.overcast == 0.0 and not _app._night, "the film has its clear morning")
 	_check(not _app.weather.visible and _app.weather.mode == "storm", "the storm waits, unseen")

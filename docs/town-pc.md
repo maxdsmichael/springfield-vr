@@ -25,6 +25,17 @@ From the front doors, turn right and walk around the yellow end of the counter. 
 
 Hold one of the three mugs upright under a spout and push the rim gently against its paddle. Pull back to stop. Try the second flavour before the first reaches the fill line. Both spouts draw on the shop meter. F8 cuts power to the register and dispenser. It leaves the tray where it was.
 
+## Seasons
+
+Click **Seasons** or press **F10** on desktop. You can also start with `python tools/play_town.py --seasons`. In the headset, open the settings panel and choose **Seasons**. Pick a scene and the streets change straight away. Choose **Explore** to walk or drive there. **Play remix** films that same town. **Classic intro** borrows a clear summer day for one showing. **Clear day** resets the town itself.
+
+Try these trips.
+
+- Take the sedan down a tree-lined street in **Fall**. Switch to **Winter** for bare branches, snowy roofs and tyre tracks. The tracks are scenery. You can still shovel snow at home.
+- Look at the school sign on **Halloween**. Try a **Blizzard** and read it again. In a **Hurricane**, watch the wind change, then check the street drains. Storms have lightning flashes.
+- Walk from the porch to the square at dusk. **Christmas** brings firs, **Hanukkah** brings nine lights and **Holidays** mixes the two. Switch a district off and its lights go out. Look above the shops after dark on **July 4th**.
+- Mix the four controls freely. Choose winter to unlock snow. Decorations stay up when the weather changes. The holiday selection lasts for the session.
+
 ## Play Intro
 
 Press **Play Intro** on the desktop hints, or in the settings panel in the headset. F9 does the same on a keyboard. The town fades to black, the opening plays, and you return to where you stood. The town is paused meanwhile, so the weather, the clock and anything you left moving wait for you.
@@ -38,11 +49,19 @@ Press **Play Intro** on the desktop hints, or in the settings panel in the heads
 
 The controls hide after a few seconds. Move the mouse or point at the screen to see them again.
 
+Play Intro and F9 use the current season, hour, weather and holiday. The remix borrows the town's outdoor sounds. Both versions use the same screen and controls.
+
+### Classic intro
+
 In the headset the opening plays on a flat cinema screen that stays in one place, so your head is always free to turn. The film's camera never moves your view. The screen is drawn once for each film frame and your own view draws only the cinema.
 
-The opening is silent unless you supply a recording. Put `intro.ogg`, `intro.mp3` or `intro.wav` in a folder named `opening` in the `SpringfieldTownPC` user folder, or in the folder you pass with `--media`. It must start on the first frame. The film lasts about 78.6 seconds and follows the sound. Keep the recording out of the repository.
+The opening is silent unless you supply a recording. Put `intro.ogg`, `intro.mp3` or `intro.wav` (or the same with the name `soundtrack`) in a folder named `opening` in the `SpringfieldTownPC` user folder, or in the folder you pass with `--media`. It must start on the first frame. The film lasts about 78.6 seconds and follows the sound. Keep the recording out of the repository.
 
 The clouds are our own drawings. The town's sky, the opening and the cinema use the same picture. Change them in `tools/draw_clouds.py`, then run `python tools/draw_clouds.py`.
+
+### Music for a remix
+
+For a different recording on a particular preset, put a file such as `halloween.ogg` beside the regular one. The names are `spring`, `summer`, `fall`, `winter`, `halloween`, `christmas`, `hanukkah`, `holidays`, `july4`, `night`, `blizzard` and `hurricane`. All three file types work. Custom combinations and presets without a recording use `intro`, then `soundtrack` if needed. Only one recording plays.
 
 ## Desktop
 
@@ -78,6 +97,10 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `travel/route.gd` | `--route-pool` | Street clearances, jumps, walk and teleport through the doors and back, then a pool shot |
 | `interact.gd` | `--walk-plant` | Simulated grips, console, plant walk, sedan and street furniture |
 | `services.gd` | | Hookups, local outages, storm runoff and water balance |
+| `seasons.gd` | | All twelve presets, the desktop and laser menus, classic playback, sound, driving and a simulated cinema. Use a window and add `--views` with an existing private folder to save pictures. |
+| `season_landscape.gd` | | Trees, roofs, streets and ground cover |
+| `festivals.gd` | | Decorations, mounting points, lights and power |
+| `squalls.gd` | | Storms, shelter, repeatability, pausing and restoration |
 | `play_intro.gd` | `--media "<empty folder outside the repository>"` | Starting, pausing, starting over, leaving and being refused, with everything put back. Needs a window, so leave out `--headless`. Without `--media` it skips the sound |
 | `register.gd` | | Keypad, display limits, power loss, release, closing and reset |
 | `slush/check.gd` | | Vessel contact, mixing, metered volume, power loss and cut-off |

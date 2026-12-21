@@ -2,6 +2,7 @@ extends RefCounted
 ## One static surface. Local +Z points out of the current facade.
 
 var frame := Transform3D.IDENTITY
+var eave := INF    # Only building batches mark exposed roof faces.
 var _points := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _colors := PackedColorArray()
@@ -41,7 +42,10 @@ func bake(parent: Node, label: String, paint: Material, distance: float) -> void
 func face(a: Vector3, b: Vector3, c: Vector3, tint: Color, d := Vector3.INF) -> void:
 	var i := _points.size()
 	var normal := frame.basis * (b - a).cross(c - a).normalized()
-	_points.push_back(frame * a)
+	var start := frame * a
+	if start.y >= eave and normal.y > .1:
+		tint.a = .93
+	_points.push_back(start)
 	_points.push_back(frame * b)
 	_points.push_back(frame * c)
 	_normals.push_back(normal)

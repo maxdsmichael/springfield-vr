@@ -6,6 +6,13 @@ uniform sampler2D cloud_atlas : filter_linear_mipmap, repeat_disable;
 const float CLOUD_RANGE = 0.1;   // the same number as RANGE in draw_clouds.py
 const float CLOUD_TEXELS = 256.0; // the picture's pixels to one cloud unit
 
+vec3 sky_weights(float h) {
+	float daylight = smoothstep(5.55, 7.6, h) * (1.0 - smoothstep(17.3, 19.65, h));
+	float twilight = smoothstep(4.8, 6.35, h) * (1.0 - smoothstep(6.35, 8.0, h))
+			+ smoothstep(16.95, 18.55, h) * (1.0 - smoothstep(18.55, 20.35, h));
+	return vec3(daylight, twilight, (1.0 - daylight) * (1.0 - twilight));
+}
+
 // Colours for the hour and the weather. weights: day, twilight, night. Call it for each vertex.
 void cloud_palette(vec3 weights, float rain, out vec3 top, out vec3 low, out vec3 ink) {
 	float dusk = weights.y;

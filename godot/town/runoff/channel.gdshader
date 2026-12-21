@@ -2,6 +2,7 @@
 // the grid lot and the piece of the run. Both eyes share one world-space flow.
 shader_type spatial;
 render_mode cull_disabled, shadows_disabled, depth_draw_never, specular_disabled;
+#include "res://shaders/film_clock.gdshaderinc"
 
 uniform sampler2D rates : filter_nearest, repeat_disable;
 varying flat float part;
@@ -20,7 +21,7 @@ void vertex() {
 	opacity = 1.0 - smoothstep(24.0, 35.0, distance_m);
 	if (part > 2.5) {
 		float h = fract(seed + part * 0.75488);
-		float phase = fract(TIME * (2.8 + h * 1.6) + h * 8.0);
+		float phase = fract(film_seconds() * (2.8 + h * 1.6) + h * 8.0);
 		float angle = h * 39.1;
 		vec2 spray = vec2(cos(angle), sin(angle));
 		vec3 right = vec3(-spray.y, 0.0, spray.x);
@@ -41,7 +42,7 @@ void vertex() {
 void fragment() {
 	float x = UV.x;
 	float y = UV.y;
-	float t = TIME * (0.6 + flow * 1.5) + seed * 4.0;
+	float t = film_seconds() * (0.6 + flow * 1.5) + seed * 4.0;
 	if (part > 2.5) {
 		float edge = length(vec2(x, 2.0 * y - 1.0));
 		ALBEDO = vec3(0.77, 0.92, 1.0);

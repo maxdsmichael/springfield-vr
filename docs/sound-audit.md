@@ -2,6 +2,15 @@
 
 This is a source and code inventory for the shipped sound effects. Keep means the sound fits its use on paper or has a suitable direct recording. Replace marks a synthesized or approximate sound where a better recording is wanted. Ear checks on Quest are still open. The [credits](../godot/sounds/CREDITS.md) link to the source of every newly edited take. The TV and record player also accept local media, so those files depend on the installation.
 
+## Town seasons
+
+The film uses the existing outdoor recordings, including rain, winter wind
+and thunder. The wipers are silent until we have a wet windscreen recording.
+
+The sky bursts are silent. A distant outdoor fireworks recording with a
+clear licence is still needed. Listen from the square and behind closed
+windows once one is available.
+
 ## Urinals at Moe's
 
 Both valves currently share the recorded `toilet_flush.ogg` with the toilets.

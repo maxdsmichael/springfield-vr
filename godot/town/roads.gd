@@ -30,7 +30,7 @@ const WALK_JOINT: Color = Color("#8f8481")
 const RAMP_TINT: Color = Color("#c2b4a4")
 const CURB: Color = Color("#bcb8bc")
 const CURB_SIDE: Color = Color("#908c94")
-const GRASS: Color = Color("#6bad5b")
+const GRASS: Color = Color("#6bad5bd9")  # opaque turf tag in outdoors.gdshader
 const PALE: Color = Color("#fff2c8")
 const INK: Color = Color("#322842")
 const PAINT: Color = Color("#ffca59")
@@ -45,19 +45,13 @@ const BRASS_DARK: Color = Color("#8d6522")
 var _road: Batch = Batch.new()
 var _marks: Batch = Batch.new()
 var _prop: Batch = Batch.new()
-var _material: StandardMaterial3D = StandardMaterial3D.new()
 var _solid: StaticBody3D = StaticBody3D.new()
-var _wet: ShaderMaterial = ShaderMaterial.new()
 var _drains: Array[Dictionary] = []
 var _forecourts: Array[Rect2] = []
 var _grass_holes: Array[Rect2] = []
 
 
 func setup(app: Node, roads: Dictionary, lots: Array) -> void:
-	_material.vertex_color_use_as_albedo = true
-	_material.vertex_color_is_srgb = true
-	_material.roughness = 1.0
-	_wet.shader = preload("res://town/asphalt.gdshader")
 	_solid.collision_layer = Layers.WORLD | Layers.HAND_WORLD
 	_solid.collision_mask = 0
 	_solid.name = "Street walls"
@@ -241,28 +235,14 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 	for z_lim: float in [-164.0, 342.0]:
 		_block(Vector3(30.0, 1.0, z_lim), Vector3(568.0, 3.0, 0.3))
 
-	_road.bake(self, "Street surface", _wet, 0.0)
-	_marks.bake(self, "Walking paths", _material, 0.0)
-	_prop.bake(self, "Street signs", _material, 0.0)
+	_road.bake(self, "Street surface", app.landscape.asphalt, 0.0)
+	_marks.bake(self, "Walking paths", app.landscape.outdoors, 0.0)
+	_prop.bake(self, "Street signs", app.landscape.outdoors, 0.0)
 	_road = null
 	_marks = null
 	_prop = null
 	_drains.clear()
 	_grass_holes.clear()
-
-	var weather_node: Node = app.get("weather") as Node
-	if weather_node != null:
-		weather_node.connect("climate_changed", _climate.bind(weather_node))
-		_climate(weather_node)
-
-
-func _climate(weather: Node) -> void:
-	var stormy: bool = bool(weather.call("stormy"))
-	var mode: String = String(weather.get("mode"))
-	var rain_val: float = 1.0 if stormy else (0.55 if mode == "rain" else 0.0)
-	var snow_val: float = 0.8 if mode in Settings.SNOW_LEVELS else 0.0
-	_wet.set_shader_parameter("rain", rain_val)
-	_wet.set_shader_parameter("snow", snow_val)
 
 
 func _hash_u32(a: int, b: int, salt: int) -> int:

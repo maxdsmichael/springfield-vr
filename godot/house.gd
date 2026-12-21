@@ -380,9 +380,11 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 		glazing.shader = load("res://town/lights/glazing.gdshader")
 		out.append(glazing)
 		out.append(load("res://town/opening/cart.tres"))
-		var cloud := ShaderMaterial.new()
-		cloud.shader = load("res://town/opening/cloud_card.gdshader")
-		out.append(cloud)
+		for path: String in ["opening/cloud_card", "opening/title_sky", "seasons/landscape/outdoors",
+				"asphalt", "seasons/festivals/fireworks", "seasons/windshield"]:
+			var paint := ShaderMaterial.new()
+			paint.shader = load("res://town/" + path + ".gdshader")
+			out.append(paint)
 	out.append(Water.drain_paint())
 	out.append(Water.puddle_paint())
 	if Settings.pc_detail:
@@ -444,6 +446,11 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 # Materials drawn as a batch of copies that the game makes later: water drops and a burning trail's flames.
 func _warm_extra_copies() -> Array[Material]:
 	var out: Array[Material] = [Water.paint()]
+	if layout.has("town_rooms"):
+		for path: String in ["festivals/ornament", "landscape/understory"]:
+			var paint := ShaderMaterial.new()
+			paint.shader = load("res://town/seasons/" + path + ".gdshader")
+			out.append(paint)
 	if Settings.pc_detail:
 		out.append_array(preload("res://lib/bath_spray.gd").materials())
 		out.append(preload("res://lib/window_rain.gd").material())

@@ -41,6 +41,13 @@ anti_aliasing/quality/msaa_3d=2
 limits/opengl/max_renderable_lights=16
 limits/opengl/max_lights_per_object=4
 
+[shader_globals]
+
+town_film_time={
+"type": "float",
+"value": -1.0
+}
+
 [threading]
 
 worker_pool/max_threads.android=2

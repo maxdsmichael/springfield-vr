@@ -4,9 +4,11 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
 
 #include "res://shaders/clouds.gdshaderinc"
+#include "res://shaders/film_clock.gdshaderinc"
 
 uniform float hour = 13.2;
 uniform float overcast = 0.0;
+uniform float snow_air = 0.0;
 uniform vec3 cyclone = vec3(0.0);
 uniform vec3 sky_flash = vec3(0.0);
 uniform float moon_phase = -0.48;
@@ -23,10 +25,7 @@ varying flat vec3 cloud_ink;
 void vertex() {
 	// Keep the clock and celestial arcs off the fragment path.
 	float h = mod(hour, 24.0);
-	float daylight = smoothstep(5.55, 7.6, h) * (1.0 - smoothstep(17.3, 19.65, h));
-	float twilight = smoothstep(4.8, 6.35, h) * (1.0 - smoothstep(6.35, 8.0, h))
-			+ smoothstep(16.95, 18.55, h) * (1.0 - smoothstep(18.55, 20.35, h));
-	weights = vec3(daylight, twilight, (1.0 - daylight) * (1.0 - twilight));
+	weights = sky_weights(h);
 	float s = clamp((h - 6.0) / 13.0, 0.0, 1.0);
 	float az = mix(0.18, 2.96, s);
 	float el = sin(PI * s) * 0.98 - 0.04;
@@ -71,7 +70,7 @@ vec4 belt(vec3 d, float turn, float cells, vec2 tilt, float size, vec2 sway, flo
 	p = (p - (vec2(j, n) - 0.5) * sway) / scale;
 	p.x *= j < 0.5 ? -1.0 : 1.0;
 	// The outline breathes. TIME starts again each hour, after whole numbers of waves.
-	p += 0.0055 * sin(p.yx * vec2(7.0, 5.0) + TIME * TAU * vec2(150.0, 110.0) / 3600.0 + n * TAU);
+	p += 0.0055 * sin(p.yx * vec2(7.0, 5.0) + film_seconds() * TAU * vec2(150.0, 110.0) / 3600.0 + n * TAU);
 	if (depth < 0.05 || abs(p.x) > 1.0 || abs(p.y) > 0.5) {
 		return vec4(-CLOUD_RANGE);
 	}
@@ -150,7 +149,7 @@ void fragment() {
 		float turn = atan(d.z, abs(d.x) < 0.000001 ? 0.000001 : d.x) / TAU + 0.5;
 		float gust = dot(cyclone.xy, vec2(0.018, 0.009));
 		// Higher clouds cross faster. Whole turns an hour, because TIME starts again each hour.
-		float hours = TIME / 3600.0;
+		float hours = film_seconds() / 3600.0;
 		float thin = 1.0 - 0.38 * night;
 		float unit;
 		vec4 f;
@@ -189,6 +188,13 @@ void fragment() {
 		}
 	}
 
+	if (snow_air > 0.0) {
+		// Snow throws light back up into the cloud bank. Let the
+		// daylight or a deep blue night show through at the zenith.
+		vec3 haze = mix(vec3(0.48, 0.60, 0.76), vec3(0.20, 0.30, 0.48), rise);
+		haze *= 1.0 - 0.90 * night - 0.25 * dusk;
+		sky = mix(sky, haze, snow_air * (0.95 - 0.54 * rise));
+	}
 	if (overcast > 0.99 && sky_flash.b > max(0.17, sky_flash.r) && dot(d.xz, strike_dir) > 0.58 && y < 0.78) {
 		float lateral = dot(d.xz, vec2(strike_dir.y, -strike_dir.x));
 		float bend = 0.25 * abs(y - 0.42) - 0.53 * abs(y - 0.31) + 0.45 * abs(y - 0.26);

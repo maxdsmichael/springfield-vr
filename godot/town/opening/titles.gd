@@ -35,6 +35,7 @@ const CLEAR := 200.        # by this frame the last cloud has left the picture
 const WIDEST := 1.8        # half the width two metres from the lens, in the widest frame
 var _clouds := MultiMeshInstance3D.new()
 var _air := ShaderMaterial.new()
+var _back := ShaderMaterial.new()
 var _letters: Array[Node3D] = []
 var _title := Node3D.new()
 var _fade := ColorRect.new()
@@ -106,19 +107,32 @@ func _backdrop() -> void:
 	paint.width = 4
 	paint.height = 512
 	paint.fill_to = Vector2(0,1)
-	var blue := StandardMaterial3D.new()
-	blue.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	blue.albedo_texture = paint
+	_back.shader = preload("res://town/opening/title_sky.gdshader")
+	_back.set_shader_parameter("noon", paint)
 	var sheet := QuadMesh.new()
 	sheet.size = Vector2(118,46)
-	sheet.material = blue
+	sheet.material = _back
 	var sky := MeshInstance3D.new()
-	sky.name = "Morning"
+	sky.name = "Title sky"
 	sky.mesh = sheet
 	sky.position.z = -7
 	sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sky.set_meta(&"no_ink", true)
 	_title.add_child(sky)
+
+
+# Both sides of the cloud wipe use the same hour and bank of cloud as the street.
+func set_sky(hour: float, cover: float, season: String, mode: String, holiday: String) -> void:
+	var snow := float(Settings.SNOW_LEVELS.get(mode, 0)) / 3.0
+	for material: ShaderMaterial in [_air, _back]:
+		material.set_shader_parameter("hour", hour)
+		material.set_shader_parameter("overcast", cover)
+		material.set_shader_parameter("snow", minf(snow, 1.0))
+	_back.set_shader_parameter("fall", season == "autumn")
+	_back.set_shader_parameter("rain", mode in ["rain", "storm", "hurricane"])
+	_back.set_shader_parameter("gale", mode in ["hurricane", "blizzard"])
+	_back.set_shader_parameter("halloween", holiday == "halloween")
+	_back.set_shader_parameter("lights", ["christmas", "hanukkah", "holidays", "july4"].find(holiday) + 1)
 
 
 func _disc(b: RefCounted, p: Vector3, w: float, h: float, tint: Color) -> void:
@@ -189,6 +203,7 @@ func pose(camera: Camera3D, t: float) -> void:
 		return
 	_clouds.transform = Transform3D.IDENTITY
 	_air.set_shader_parameter("film_time", t)
+	_back.set_shader_parameter("film_time", t)
 	var n := 0
 	for group: Array in [FAR, BANK, RISE]:
 		for c: Array in group:

@@ -2,6 +2,7 @@ extends Node3D
 ## Static public gardens and the scenery across the river. All heights above street grade.
 
 const Batch = preload("res://town/exteriors/batch.gd")
+const Seasons := preload("res://town/seasons/landscape.gd")
 const Layers = preload("res://lib/layers.gd")
 const IRON := Color("#35344b")
 const IVORY := Color("#ffe6bb")
@@ -12,18 +13,18 @@ const WOOD := Color("#994c34")
 const PATH := Color("#deb693")
 const LIMITS := Rect2(-254, -164, 568, 506)
 
-var _paint := StandardMaterial3D.new()
+var _landscape: Seasons
 var _mesh: Batch
 var _body: StaticBody3D
 var _random := RandomNumberGenerator.new()
 var _ground := 0.0
 
 
-func setup(_app: Node, roads: Dictionary, _lots: Array) -> void:
+func setup(app: Node, roads: Dictionary, _lots: Array) -> void:
 	_ground = roads.floor
 	_random.seed = 9872
-	_paint.vertex_color_use_as_albedo = true
-	_paint.vertex_color_is_srgb = true
+	_landscape = app.landscape
+	var paint := _landscape.outdoors
 	_body = StaticBody3D.new()
 	_body.name = "Park fixtures"
 	_body.collision_layer = Layers.WORLD | Layers.HAND_WORLD
@@ -31,7 +32,7 @@ func setup(_app: Node, roads: Dictionary, _lots: Array) -> void:
 	add_child(_body)
 	_start(0, 0)
 	_scenery()
-	_mesh.bake(self, "River valley", _paint, 0)
+	_mesh.bake(self, "River valley", paint, 0)
 	_start(0, 0)
 	for x in roads.xs:
 		_barrier(Vector3(x, 0, LIMITS.position.y), 0)
@@ -39,16 +40,16 @@ func setup(_app: Node, roads: Dictionary, _lots: Array) -> void:
 	for z in roads.zs:
 		_barrier(Vector3(LIMITS.position.x, 0, z), PI / 2)
 		_barrier(Vector3(LIMITS.end.x, 0, z), -PI / 2)
-	_mesh.bake(self, "Road ends", _paint, 0)
+	_mesh.bake(self, "Road ends", paint, 0)
 	_start(6, 56)
 	_market_square()
-	_mesh.bake(self, "Market Square", _paint, 225)
+	_mesh.bake(self, "Market Square", paint, 225)
 	_start(-55, 134)
 	_gardens()
-	_mesh.bake(self, "Rose Gardens", _paint, 240)
+	_mesh.bake(self, "Rose Gardens", paint, 240)
 	_start(261, 213)
 	_depot()
-	_mesh.bake(self, "Foundry Park", _paint, 275)
+	_mesh.bake(self, "Foundry Park", paint, 275)
 	_mesh = null
 
 
@@ -103,11 +104,15 @@ func _tree(x: float, z: float, height: float, pine := false) -> void:
 	var trunk := height * 0.46
 	_block(root + Vector3.UP * trunk / 2, Vector3(0.45, trunk, 0.45), WOOD)
 	if pine:
+		green.a = .78
 		for i in 3:
 			var y := (0.25 + 0.2 * i) * height
 			_lathe(root, [Vector2(0, y), Vector2((0.24 - i * 0.04) * height, y),
 					Vector2(0, y + 0.37 * height)], [IRON, green.lightened(i * 0.07)], 8)
 	else:
+		var at := _mesh.frame * root
+		green.a = Seasons.crown(hash(at), false, height > 8.5)
+		_landscape.understory.plant(at, height * .59)
 		for i in 3:
 			var offset := Vector3((i - 1) * 0.139, 0, 0.066 if i == 1 else -0.03)
 			var scale := height * (1.0 if i == 1 else 0.81)
@@ -313,6 +318,8 @@ func _scenery() -> void:
 				colors[7] = Color("#98644f")
 				colors[8] = Color("#c39074")
 			for j in section.size() - 1:
+				if j in [0, 5, 6, 7]:
+					colors[j].a = .85
 				_mesh.face(previous[j], section[j], section[j+1], colors[j], previous[j+1])
 			for k in 3:
 				var p: Vector3 = previous[5].lerp(section[5], k / 3.0)
@@ -321,6 +328,7 @@ func _scenery() -> void:
 					continue
 				var height := _random.randf_range(5.8, 14.7)
 				var hue := Color("#285847").lerp(Color("#498f67"), _random.randf())
+				hue.a = .78 if i % 3 == 0 else Seasons.crown(hash(p))
 				_lathe(p, [Vector2(height * 0.36, -1), Vector2(0, height)], [hue], 6)
 		previous = section
 	_bridge()

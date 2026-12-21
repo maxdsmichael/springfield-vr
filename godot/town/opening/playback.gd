@@ -24,9 +24,11 @@ var _matte := ColorRect.new()
 var _notice := Label.new()
 var _notice_left := 0.0
 var _music := AudioStreamPlayer.new()
+var _ambience := preload("res://town/opening/ambience.gd").new()
 var _track: Media.Ahead
 var _late := 0.0           # seconds from the mixer to your ears
 var _morning: Morning
+var _classic := false
 var _phase := Phase.REST
 var _age := 0.0            # seconds in this phase
 var _fresh := false        # the first tick after a slow one: its time doesn't count
@@ -50,6 +52,8 @@ func setup(town: Node, tour: Node) -> void:
 	_morning = Morning.new(town)
 	add_child(_music)
 	_music.volume_db = LOUD
+	add_child(_ambience)
+	_ambience.setup(town)
 	add_child(_over)
 	_over.layer = 32
 	_matte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -96,7 +100,7 @@ func length() -> float:
 
 # ---------- the controls ----------
 
-func start() -> void:
+func start(classic := false) -> void:
 	if _phase == Phase.RETURN:   # asked again while the town comes back
 		_settle()
 	if _phase != Phase.REST or _tour.active:
@@ -105,6 +109,8 @@ func start() -> void:
 	if no:
 		_say(no)
 		return
+	_classic = classic
+	_town.seasons.close()
 	if _town.menu.visible:
 		_town._show_menu(false)
 	if cinema and not _screen:
@@ -116,7 +122,7 @@ func start() -> void:
 	_yaw = atan2(ahead.x, ahead.z)
 	_moved = false
 	_again = false
-	_track = _find_track()
+	_track = _select_track()
 	_tour.open()
 	get_tree().paused = true
 	_town.house.view.process_mode = PROCESS_MODE_ALWAYS
@@ -137,6 +143,7 @@ func pause(on: bool) -> void:
 	if _phase == Phase.RUN and paused != on:
 		paused = on
 		_music.stream_paused = on
+		_ambience.pause(on)
 		_wake()
 
 
@@ -230,13 +237,26 @@ func _notification(what: int) -> void:
 
 # ---------- the sound ----------
 
-# Your own recording of the music: intro.ogg, intro.mp3 or intro.wav in the media folder "opening". It
-# starts on the film's first frame. Read on a worker thread while the view darkens.
+# Select one recording before starting a worker. A remix can substitute a
+# private track without adding another player, clock or pause control.
+func _select_track() -> Media.Ahead:
+	var preset: String = "" if _classic else _town.seasons.current_preset()
+	if not preset.is_empty():
+		var folder := Media.folder("opening")
+		for kind: String in Media.AUDIO_EXTENSIONS:
+			var path := folder.path_join(preset + "." + kind)
+			if FileAccess.file_exists(path):
+				return Media.Ahead.new(path)
+	return _find_track()
+
+
+# The regular recording starts on the film's first frame.
 func _find_track() -> Media.Ahead:
-	for kind: String in Media.AUDIO_EXTENSIONS:
-		var path := Media.folder("opening").path_join("intro." + kind)
-		if FileAccess.file_exists(path):
-			return Media.Ahead.new(path)
+	for title: String in ["intro", "soundtrack"]:
+		for kind: String in Media.AUDIO_EXTENSIONS:
+			var path := Media.folder("opening").path_join(title + "." + kind)
+			if FileAccess.file_exists(path):
+				return Media.Ahead.new(path)
 	return null
 
 
@@ -294,6 +314,7 @@ func _process(dt: float) -> void:
 			var u := smoothstep(0.0, LIGHTS, _age)
 			_shade(u)
 			_music.volume_db = LOUD + linear_to_db(maxf(0.001, 1.0 - u))
+			_ambience.fade(1.0 - u)
 			if _age >= LIGHTS:
 				if _again:
 					_roll()
@@ -308,7 +329,9 @@ func _process(dt: float) -> void:
 
 # Behind the black: the slow work of the change.
 func _raise_curtain() -> void:
-	_morning.dress()
+	_town.seasons.begin_film(_classic)
+	if _classic:
+		_morning.dress()
 	if cinema:
 		_screen.open(_tour.camera, [_tour.camera, _tour._cards._fade.get_parent()] as Array[Node])
 		_town.house.view.film = _tour.camera
@@ -325,6 +348,7 @@ func _roll() -> void:
 	seconds = 0.0
 	_frame = -1
 	_tour._previous = -1
+	_ambience.start(_classic, _music.stream != null)
 	_show_frame()
 	_music.stop()
 	_music.stream_paused = false
@@ -347,16 +371,20 @@ func _show_frame() -> void:
 		at = whole
 		_screen.draw_frame()
 	_tour.pose(at)
+	_town.squalls.film_frame(at / _tour.RATE)
+	_ambience.frame(at / _tour.RATE, _tour.camera.global_position)
 
 
 # Still dark, or never darkened: everything back in its place.
 func _give_back() -> void:
+	_ambience.stop()
 	_music.stop()
 	_music.stream_paused = false
 	if _track:
 		_track.take()   # a worker's task must be waited for
 		_track = null
 	paused = false
+	_town.seasons.end_film()
 	if _screen and _screen.visible:
 		_town.house.view.film = null
 		_screen.close()

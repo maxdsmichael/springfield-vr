@@ -179,12 +179,20 @@ func breeze(dt: float) -> void:
 		gust = hurricane.gust
 		return
 	_elapsed += dt
+	var sample := breeze_at(_elapsed, mode == "storm")
+	wind = Vector2(sample.x, sample.y)
+	gust = sample.z
+
+
+# A film can sample the same wind at any frame without advancing the
+# weather, touching the shelter map or pouring water into a gutter.
+static func breeze_at(seconds: float, storm: bool) -> Vector3:
 	# The wind veers slowly, with shorter squalls that make the glass sing.
-	var storm := mode == "storm"
-	var wave := sin(0.34 * _elapsed) * 0.30 + sin(0.89 * _elapsed + 0.5) * 0.15 + sin(0.126 * _elapsed) * 0.12
-	gust = clampf(0.48 + wave + (0.24 if storm else 0.0), 0.0, 1.0)
-	var bearing := _elapsed * 0.072 + 0.69 * sin(_elapsed * 0.18) + 1.1
-	wind = Vector2.from_angle(bearing) * (0.24 + gust * (4.1 if storm else 2.35))
+	var wave := sin(0.34 * seconds) * 0.30 + sin(0.89 * seconds + 0.5) * 0.15 + sin(0.126 * seconds) * 0.12
+	var strength := clampf(0.48 + wave + (0.24 if storm else 0.0), 0.0, 1.0)
+	var bearing := seconds * 0.072 + 0.69 * sin(seconds * 0.18) + 1.1
+	var flow := Vector2.from_angle(bearing) * (0.24 + strength * (4.1 if storm else 2.35))
+	return Vector3(flow.x, flow.y, strength)
 
 
 func _process(dt: float) -> void:

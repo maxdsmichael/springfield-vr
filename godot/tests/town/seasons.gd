@@ -1,0 +1,222 @@
+extends Node
+## Exercise the actual desktop and panel buttons, then compare the live town with the
+## film. With --views, keep local inspection captures outside the project.
+
+var _app: Node
+var _play: Node
+var _mix: Node
+var _folder := ""
+var _count := 0
+var _failures := 0
+
+
+func _check(ok: bool, what: String) -> void:
+	_count += 1
+	if not ok:
+		_failures += 1
+		print("FAIL Seasons ", what)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _press(key: Key) -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.physical_keycode = key
+		event.pressed = down
+		get_viewport().push_input(event, true)
+
+
+func _click(button: Button) -> void:
+	var view := button.get_viewport()
+	var box := button.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, button.size)
+	_check(view.get_visible_rect().encloses(box), button.accessibility_name + " fits the window")
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = box.get_center()
+		event.global_position = event.position
+		event.pressed = down
+		view.push_input(event, true)
+
+
+func _picture(label: String, viewport: Viewport = null) -> void:
+	if _folder.is_empty():
+		return
+	await _frames(3)
+	await RenderingServer.frame_post_draw
+	var source := viewport if viewport else get_viewport()
+	var picture := source.get_texture().get_image()
+	_check(picture.save_jpg(_folder.path_join(label + ".jpg"), 0.97) == OK, label + " saved")
+
+
+func _rolling() -> void:
+	for i in 360:
+		if _play._phase == _play.Phase.RUN and _play._age > _play.LIGHTS:
+			break
+		await get_tree().process_frame
+	_play.pause(true)
+	_check(_play.paused, "can pause the loaded remix")
+
+
+func _visit(id: String) -> void:
+	var preset: Array = _mix.PRESETS[id]
+	_click(_mix._window._buttons[id])
+	await _frames(2)
+	_check(_app.weather.season == preset[1] and _app.weather.mode == preset[2], id + " outdoors")
+	_check(_mix.current_preset() == id, id + " recording key")
+	_check(_app.house.time_of_day == preset[3] and _app.festivals.holiday == preset[4], id + " hour and holiday")
+	var notice: String = preset[1] if preset[4] == "none" else preset[4]
+	if id in ["blizzard", "hurricane"]:
+		notice = id
+	_check(_app.storefronts.notice == notice and _app.storefronts._notices[notice].visible, id + " school sign")
+	var wet: bool = preset[2] != "clear"
+	var kit: RefCounted = _mix.motoring
+	_check(not kit._screens[0].visible and not kit._beams[0].visible, "parked car is off")
+	_check(kit._screens[1].visible == wet and kit._screens[2].visible == wet, id + " film wipers")
+	_check(kit._beams[1].visible == (wet or _app._night), id + " film running lights")
+	_check(_app.panel.values.weather.text == _mix._window._values.weather.text, id + " House page agrees")
+	_check(_mix._panel._buttons[id].theme_type_variation == "SelectedTab", id + " selected on laser panel")
+	if id == "fall":
+		await _picture("season-picker")
+	if id == "holidays":
+		_app.panel.show_tab("Seasons")
+		await _frames(4)
+		var panel: Control = _app.panel
+		for button: Button in panel.find_children("*", "Button", true, false):
+			if button.is_visible_in_tree():
+				_check(Rect2(Vector2.ZERO, Menu.SIZE).encloses(button.get_global_rect()), "VR target fits")
+		await _picture("season-panel", panel.get_viewport())
+		panel.show_tab("House")
+	var fog: float = _app._env.fog_density
+	_press(KEY_F9)
+	_check(_play.running() and not _mix.is_open(), id + " F9 closes the picker")
+	await _rolling()
+	_check(_app.festivals.holiday == preset[4] and _app.house.time_of_day == preset[3], id + " on film")
+	if wet:
+		var bed: AudioStreamPlayer = _play._ambience._bed
+		_check(bed.stream != null and bed.stream_paused, id + " weather track paused")
+		_play.pause(false)
+		_check(bed.playing and not bed.stream_paused, id + " weather track resumed")
+		_play.pause(true)
+	var air: ShaderMaterial = _app.opening._cards._air
+	_check(is_equal_approx(air.get_shader_parameter("hour"), _app.house.solar_hour), id + " title hour")
+	_check(is_equal_approx(air.get_shader_parameter("overcast"), _app.house.overcast), id + " title overcast")
+	var held: float = _app.grid.roof_collected_litres
+	_play._over.hide()
+	for frame: int in [100, 206, 248, 1075, 1279, 1398, 1563]:
+		_play.seconds = frame / _app.opening.RATE
+		_play._show_frame()
+		await _picture("mix-%s-%04d" % [id, frame])
+	_check(_app.grid.roof_collected_litres == held, id + " no extra water collected")
+	_play._over.show()
+	_play.stop()
+	_check(is_equal_approx(fog, _app._env.fog_density), id + " returns the exact fog before the next gust")
+	_check(not _app.opening.active and not get_tree().paused, id + " back on foot")
+	_check(not _play._ambience._bed.playing and not _play._ambience._roll.playing, id + " no film audio left")
+	_check(_app.festivals.holiday == preset[4] and _app.weather.mode == preset[2], id + " still active after stop")
+	_press(KEY_F10)
+	await _frames(2)
+
+
+func run(app: Node) -> void:
+	_app = app
+	_play = app.opening.playback
+	_mix = app.seasons
+	var args := OS.get_cmdline_user_args()
+	if DisplayServer.get_name() == "headless":
+		# The dummy window starts at 64 by 64. Give the same mouse events
+		# a desktop-sized surface, including the two buttons in the corner.
+		get_window().size = Vector2i(1280, 720)
+	if "--views" in args and DisplayServer.get_name() != "headless":
+		_folder = args[args.find("--views") + 1]
+	await _frames(14)
+	if "--seasons" in args:
+		_check(_mix.is_open() and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "launch directly into Seasons")
+		_press(KEY_ESCAPE)
+	_press(KEY_F10)
+	await _frames(3)
+	_check(_mix.is_open() and not app.travel._hud.visible, "F10 opens and frees the pointer")
+	_press(KEY_ESCAPE)
+	_check(not _mix.is_open() and app.travel._hud.visible, "Esc returns to the street")
+	_click(app.travel._seasons)
+	await _frames(3)
+	_check(_mix.is_open(), "clicking the Seasons button opens the picker")
+	if not _mix.is_open():
+		get_tree().quit(1)
+		return
+	for id: String in _mix.PRESETS:
+		await _visit(id)
+	_press(KEY_ESCAPE)
+	app._show_menu(true)
+	await _frames(4)
+	_click(app.panel.tabs.Seasons)
+	await _frames(4)
+	_check(app.panel.current == "Seasons" and _mix._panel.visible, "pointer reaches Seasons in settings")
+	_click(_mix._panel._buttons.christmas)
+	_check(_mix.current_preset() == "christmas", "laser panel selects a preset")
+	# Closing settings writes a profile. Leave the player's saved weather alone.
+	var profile := Settings.file
+	Settings.file = "user://season-check-%d-%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
+	app._show_menu(false)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.file))
+	Settings.file = profile
+	_mix.step("time", -1)
+	_mix.step("weather", 1)
+	_check(app.weather.mode == "blizzard" and app.house.time_of_day == "twilight" and _mix.holiday == "christmas",
+			"custom dusk snowstorm with Christmas lights")
+	_check(_mix.current_preset().is_empty(), "custom combinations use the regular track")
+	_mix.step("season", 1)
+	_check(app.weather.season == "spring" and app.weather.mode == "clear", "spring thaws snow")
+	_mix.step("holiday", 1)
+	_check(app.festivals.holiday == "hanukkah", "can leave decorations up regardless of weather")
+	_press(KEY_F7)
+	_press(KEY_F5)
+	_check(app.weather.mode == "hurricane" and app.settings.value("weather") == "hurricane", "F7 updates both menus")
+	_mix.play(true)
+	await _rolling()
+	_check(app.festivals.holiday == "none" and not app.weather.visible, "Classic hides seasonal details")
+	_check(app.storefronts.notice == "summer" and not _mix.motoring._screens[1].visible and
+			not _play._ambience._bed.playing, "Classic summer sign, dry glass and no storm track")
+	_play.stop()
+	_check(app.festivals.holiday == "hanukkah" and app.weather.mode == "hurricane", "Classic hands the mix back")
+	_mix.choose("july4")
+	_play.cinema = true
+	_mix.play(false)
+	await _rolling()
+	_check(app.festivals._fireworks.visible and app.house.view.film == app.opening.camera, "fireworks in the cinema")
+	_check(get_viewport().get_camera_3d() == app.head, "the film never moves the headset")
+	_play.seconds = 10.7
+	_play._show_frame()
+	await _picture("season-cinema")
+	_play.replay()
+	await _rolling()
+	_check(_play.seconds < 1.5 and app.festivals._fireworks.visible, "replay keeps the mix")
+	_play.stop()
+	_play.cinema = false
+	_mix.choose("spring")
+	app.player.head.rotation = Vector3.ZERO
+	app.player.spawn(app.car.to_global(Vector3(-1.57,0,0)), PI)
+	await _frames(12)
+	_press(KEY_E)
+	await _frames(6)
+	_check(app.car.driving and _mix.motoring._screens[0].visible and _mix.motoring._beams[0].visible,
+			"wipers and headlamps as soon as the driver gets in")
+	await _picture("spring-drive")
+	_press(KEY_F1)
+	_check(not _mix.motoring._screens[0].visible and not _mix.motoring._beams[0].visible, "clear windshield at noon")
+	_press(KEY_F6)
+	_check(_mix.motoring._beams[0].visible, "headlamps at dusk")
+	_press(KEY_E)
+	await _frames(6)
+	_check(not app.car.driving and not _mix.motoring._beams[0].visible, "parked car lights out")
+	_mix.choose("clear")
+	_check(app.weather.mode == "clear" and not app.squalls.is_processing() and not app.festivals._fireworks.visible,
+			"clear day switches off the effects")
+	print("SEASONS ", _count, " checks, ", _failures, " failures")
+	if _failures:
+		get_tree().quit(1)

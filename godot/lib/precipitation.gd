@@ -24,6 +24,7 @@ var glass := ShaderMaterial.new()
 var paving := ShaderMaterial.new()
 var drive := preload("res://lib/drive_snow.gd").new()
 var _snow := false
+var _town := false
 var panes: Array[MeshInstance3D] = []
 var patches: Array[MeshInstance3D] = []
 var _travel := Vector3.ZERO
@@ -36,6 +37,7 @@ var _until_leak := 0.0
 
 func setup(house: House, shelter: Cover) -> void:
 	_view = house.view
+	_town = house.layout.has("town_rooms") and Settings.pc_detail
 	cover = shelter
 	add_child(drive)
 	air.shader = preload("res://shaders/rain.gdshader")
@@ -133,6 +135,12 @@ func change(mode: String) -> void:
 	_snow = level > 0
 	speed = FALL_SPEEDS[level]
 	wind_scale = WIND_SCALES[level]
+	# The open town gets blowing snow. Wind, shelter and flake streaks
+	# all follow this same speed, including when the picture is paused.
+	var whiteout := _town and mode == "blizzard"
+	if whiteout:
+		wind_scale = 3.5
+	air.set_shader_parameter("whiteout", whiteout)
 	frost = maxf(.12, frost) if _snow else 0.0
 	glass.set_shader_parameter("frost", frost)
 	drive.change(level)
@@ -143,7 +151,7 @@ func change(mode: String) -> void:
 	for patch in patches:
 		patch.visible = visible and not _snow
 	var count: int = COUNTS[level] if _snow else DOWNPOUR if mode == "storm" else DROPS
-	drops.multimesh.visible_instance_count = count * 3 if Settings.pc_detail else count
+	drops.multimesh.visible_instance_count = SQUALL if whiteout else count * 3 if Settings.pc_detail else count
 	_drip.hide()
 	_until_leak = randf_range(2.0, 5.8)
 
@@ -156,12 +164,16 @@ func sunlight(hour: float) -> void:
 	drive.paint.set_shader_parameter("light", light * light)
 
 
-# Called at five Hz. Sky cards and impostor windows still get droplets.
-func nearby(eye: Vector3, wind: Vector2, gust: float) -> void:
+func show_panes(eye: Vector3) -> void:
 	# The glass shader has faded to zero at 14 m. Allow for motion
 	# between checks before skipping the draw altogether.
 	for pane in panes:
 		pane.visible = pane.position.distance_squared_to(eye) < 16.0 * 16.0
+
+
+# Called at five Hz. Sky cards and impostor windows still get droplets.
+func nearby(eye: Vector3, wind: Vector2, gust: float) -> void:
+	show_panes(eye)
 	if _snow:
 		if Settings.pc_detail:
 			air.set_shader_parameter("gust", gust)
@@ -175,10 +187,14 @@ func nearby(eye: Vector3, wind: Vector2, gust: float) -> void:
 	if cover.driving:
 		# Drawing a shorter prefix of the same drop field avoids a new
 		# random pattern every time a band of rain moves across the yard.
-		drops.multimesh.visible_instance_count = roundi(lerpf(690.0, SQUALL, smoothstep(.0, .92, gust)))
+		drops.multimesh.visible_instance_count = band_count(gust)
 	paving.set_shader_parameter("gust", gust)
 	glass.set_shader_parameter("gust", gust)
 	glass.set_shader_parameter("wind", wind)
+
+
+static func band_count(gust: float) -> int:
+	return roundi(lerpf(690.0, SQUALL, smoothstep(.0, .92, gust)))
 
 
 func advance(eye: Vector3, wind: Vector2, dt: float) -> void:

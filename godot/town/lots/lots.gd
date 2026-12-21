@@ -19,6 +19,21 @@ var _mesh: Batch
 var _fine: Batch
 var _body: StaticBody3D
 var _paint := StandardMaterial3D.new()
+var _notices := {}
+var notice := ""
+const BOARD := {
+	"summer": ["THIS WEEK", "SCIENCE FAIR", "NO VOLCANOES"],
+	"spring": ["THIS WEEK", "GARDEN CLUB", "BRING A SEED"],
+	"autumn": ["FALL FAIR", "PIE CONTEST", "JUDGES NEEDED"],
+	"winter": ["FIELD DAY", "SLED RACES", "MITTENS REQUIRED"],
+	"christmas": ["TOY DRIVE", "DROP OFF HERE", "BEFORE BREAK"],
+	"hanukkah": ["TONIGHT", "LATKE SUPPER", "BRING A PLATE"],
+	"holidays": ["TONIGHT", "WINTER CONCERT", "BRING A CANNED GOOD"],
+	"halloween": ["TONIGHT", "COSTUME BALL", "NO REAL GHOSTS"],
+	"july4": ["JULY FOURTH", "BIKE PARADE", "MEET AT NINE"],
+	"blizzard": ["SNOW DAY", "SCHOOL CLOSED", "NO HOMEWORK"],
+	"hurricane": ["STORM WATCH", "SCHOOL CLOSED", "BUS RUNS CANCELLED"]
+}
 
 
 func setup(glass: Node, lots: Array) -> void:
@@ -206,6 +221,20 @@ func _tavern() -> void:
 		_solid(p + Vector3.UP * 0.42, Vector3(0.22, 0.84, 0.22))
 
 
+# The sign beside the bike racks is a neighbourhood noticeboard, including on foot.
+# Bake each message once. Only its letters change when the forecast changes.
+func announce(season: String, mode: String, holiday: String) -> void:
+	var next := holiday if BOARD.has(holiday) else season
+	if mode in ["blizzard", "snowed_in", "hurricane"]:
+		next = "hurricane" if mode == "hurricane" else "blizzard"
+	if notice == next or not _notices.has(next):
+		return
+	if _notices.has(notice):
+		_notices[notice].hide()
+	notice = next
+	_notices[notice].show()
+
+
 func _school() -> void:
 	var pole := Vector3(8.5, 0, 3.5)
 	_rod(pole, pole + Vector3.UP * 7.8, 0.087, STEEL, 0.58)
@@ -225,9 +254,16 @@ func _school() -> void:
 	_mesh.box(Vector3(-5.75, 2.29, 3.5), Vector3(3.56, 0.18, 0.53), RED)
 	_mesh.panel(-5.75, 1.52, 3.602, 3.09, 1.18, CREAM)
 	_mesh.panel(-5.75, 1.88, 3.613, 3.05, 0.42, BLUE)
-	_fine.lettering("THIS WEEK", Vector3(-5.75, 1.88, 3.63), 2.2, 0.31, CREAM)
-	_fine.lettering("SCIENCE FAIR", Vector3(-5.75, 1.48, 3.63), 2.62, 0.26, INK)
-	_fine.lettering("NO VOLCANOES", Vector3(-5.75, 1.15, 3.63), 2.39, 0.2, RED)
+	for id: String in BOARD:
+		var letters := Batch.new()
+		var message: Array = BOARD[id]
+		letters.lettering(message[0], Vector3(-5.75, 1.88, 3.63), 2.62, 0.31, CREAM)
+		letters.lettering(message[1], Vector3(-5.75, 1.48, 3.63), 2.62, 0.26, INK)
+		letters.lettering(message[2], Vector3(-5.75, 1.15, 3.63), 2.58, 0.2, RED)
+		letters.bake(_body, id, _paint, 62)
+		_notices[id] = _body.get_node(id)
+		_notices[id].hide()
+	announce("summer", "clear", "none")
 	for i in 6:
 		var p := Vector3(2.52 + i * 0.71, 0, 2.36)
 		for side in [-1, 1]:

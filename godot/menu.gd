@@ -55,6 +55,7 @@ var _warming := false
 var _redraws := 0                       # frames left to draw the panel again (_changed)
 var tabs := {}
 var pages := {}
+var _nav: HBoxContainer
 var current := "House"
 var _last_settings := "House"
 var _resume: Button
@@ -130,20 +131,12 @@ func setup(options: Array) -> void:
 	_resume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(_resume)
 
-	var nav := HBoxContainer.new()
-	nav.add_theme_constant_override("separation", 20)
-	page.add_child(nav)
+	_nav = HBoxContainer.new()
+	_nav.add_theme_constant_override("separation", 20)
+	page.add_child(_nav)
 	for tab: String in TABS:
-		var button := _button(tab, show_tab.bind(tab))
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.custom_minimum_size.y = 92
-		button.size_flags_stretch_ratio = 1.42 if tab == "Picture & sound" else 1.0
-		nav.add_child(button)
-		tabs[tab] = button
 		var content := _build_guide() if tab == "Controls" else _settings_page(tab, options)
-		content.hide()
-		page.add_child(content)
-		pages[tab] = content
+		add_page(tab, content)
 
 	# Reserve both lines so a message cannot shift the targets under the laser.
 	var bubble := PanelContainer.new()
@@ -156,9 +149,29 @@ func setup(options: Array) -> void:
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	bubble.add_child(hint)
 	show_tab("House")
-	for button: BaseButton in find_children("*", "BaseButton", true, false):
-		button.mouse_entered.connect(_changed)
-		button.mouse_exited.connect(_changed)
+	_resume.mouse_entered.connect(_changed)
+	_resume.mouse_exited.connect(_changed)
+
+
+# The PC town adds its own page. Keep the standalone panel's four tabs and targets unchanged.
+func add_page(tab: String, content: Control) -> void:
+	var button := _button(tab, show_tab.bind(tab))
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size.y = 92
+	button.size_flags_stretch_ratio = 1.42 if tab == "Picture & sound" else 1.0
+	_nav.add_child(button)
+	tabs[tab] = button
+	content.hide()
+	var page := _nav.get_parent()
+	page.add_child(content)
+	if hint:
+		page.move_child(content, hint.get_parent().get_index())
+	pages[tab] = content
+	button.mouse_entered.connect(_changed)
+	button.mouse_exited.connect(_changed)
+	for item: BaseButton in content.find_children("*", "BaseButton", true, false):
+		item.mouse_entered.connect(_changed)
+		item.mouse_exited.connect(_changed)
 
 
 func fit_cursor(screen: XRToolsViewport2DIn3D) -> void:
@@ -246,7 +259,11 @@ func open(first_visit: bool) -> void:
 # visit the guide, change the saved tab or get in the way of an early Menu press.
 func warm_pages() -> void:
 	_warming = true
-	for tab: String in TABS:
+	# Let the PC town finish adding its own page before the first hidden draw.
+	await get_tree().process_frame
+	if not _warming:
+		return
+	for tab: String in pages:
 		if tab == current:
 			continue
 		_display_page(tab)
@@ -261,7 +278,7 @@ func warm_pages() -> void:
 
 
 func _display_page(tab: String) -> void:
-	for name: String in TABS:
+	for name: String in pages:
 		pages[name].visible = name == tab
 		tabs[name].theme_type_variation = "SelectedTab" if name == tab else "TabButton"
 
