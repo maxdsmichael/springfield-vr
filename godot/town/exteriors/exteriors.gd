@@ -2,6 +2,12 @@ extends Node3D
 ## Street architecture, drawn once at boot. Collision belongs to the town.
 
 const Batch = preload("res://town/exteriors/batch.gd")
+const FRONTS := {
+	"plant": preload("res://town/fronts/station.gd"),
+	"mansion": preload("res://town/fronts/manor.gd"),
+	"school": preload("res://town/fronts/academy.gd"),
+	"kwik": preload("res://town/fronts/canopy.gd"),
+}
 const INK := Color("#301d30")
 const CREAM := Color("#ffedca")
 const METAL := Color("#647286")
@@ -9,14 +15,15 @@ const GOLD := Color("#f4b347")
 const WALLS := ["ed9f84", "ffc975", "abd4bc", "df91af", "9ebae2", "dabe97", "c6a5d9", "ffdeb2"]
 const ROOFS := ["78494a", "625478", "336b74", "af5440", "735240"]
 const PAINT := {
-	"flanders": ["a3bd84", "6d4961"], "milhouse": ["d99a81", "427473"],
-	"moes": ["72607d", "56324b"], "kwik": ["ffe0a0", "27806c"],
+	"flanders": ["d99783", "78517d"], "milhouse": ["e6b4cb", "c85d3d"],
+	"moes": ["deb989", "723958"], "kwik": ["ecaa46", "94422d"],
 	"plant": ["aeabc5", "575076"], "plant-office": ["96b5c8", "475474"],
 	"school": ["d58968", "644851"], "mansion": ["f2cf92", "47726d"]
 }
 const SHOPS := ["BAGELS", "ACE AUTO", "RECORDS", "BOOKS", "SUNNY LAUNDRY", "PIZZA", "FLOWERS"]
 
 var paint := StandardMaterial3D.new()
+var lights := preload("res://town/lights/windows.gd").new()
 var _shell: Batch
 var _detail: Batch
 var _rng := RandomNumberGenerator.new()
@@ -26,6 +33,8 @@ var _kind: String
 
 
 func setup(_app: Node, lots: Array) -> void:
+	add_child(lights)
+	lights.setup()
 	paint.vertex_color_use_as_albedo = true
 	paint.vertex_color_is_srgb = true
 	paint.roughness = 1
@@ -40,11 +49,13 @@ func setup(_app: Node, lots: Array) -> void:
 		_shell = Batch.new()
 		_detail = Batch.new()
 		for lot: Dictionary in blocks[block]:
+			lights.lot(lot)
 			_build(lot)
 		_shell.bake(self, "Buildings " + str(block), paint, 0)
 		_detail.bake(self, "Trim " + str(block), paint, 128)
 	_shell = null
 	_detail = null
+	lights.finish()
 
 
 func _build(lot: Dictionary) -> void:
@@ -58,6 +69,8 @@ func _build(lot: Dictionary) -> void:
 	var rect: Rect2 = lot.rect
 	var center := Vector3(rect.get_center().x, lot.floor, rect.get_center().y)
 	var h: float = lot.height
+	if _kind == "flanders":
+		h = 5.4
 	var w := rect.size.x
 	var d := rect.size.y
 	var house := _kind in ["house", "milhouse", "flanders"]
@@ -78,13 +91,26 @@ func _build(lot: Dictionary) -> void:
 			door = lot.entry.x - center.x
 		if _kind == "plant-office" and normal == Vector3.BACK:
 			continue
+		if is_front and FRONTS.has(_kind):
+			FRONTS[_kind].new().build(_shell, _detail, lights, span + inset * 2, h)
+			continue
+		if is_front and _kind in ["flanders", "milhouse"]:
+			preload("res://town/fronts/neighbors.gd").new().build(_shell, _detail, lights,
+					span + inset*2, h, _kind == "flanders")
+			continue
+		if is_front and (_kind == "moes" or lot.id == "row-16"):
+			_shell.frame.origin.x += door
+			_detail.frame = _shell.frame
+			preload("res://town/fronts/tavern.gd").new().build(_shell, _detail, lights,
+					span + inset * 2, _kind != "moes")
+			continue
 		_facade(span + inset * 2, h, opening, is_front and _kind != "plant-office", door, house)
 		if _kind == "plant-office" and normal == Vector3.FORWARD:
 			_sign("EXECUTIVE OFFICE", 0, 3, 5, 0.78, _roof, CREAM)
 		if is_front and _kind != "plant-office":
 			_shell.frame.origin.x += door
 			_detail.frame = _shell.frame
-			_front(span, h, house)
+			_front(span, house)
 	_shell.frame = Transform3D(Basis.IDENTITY, center)
 	_detail.frame = _shell.frame
 	if house or _kind == "mansion":
@@ -154,6 +180,7 @@ func _facade(span: float, h: float, opening: bool, street: bool, door: float, ho
 
 
 func _window(x: float, y: float, w: float, h: float, house: bool) -> void:
+	lights.glass(_shell.frame, x, y, w, h)
 	var glass := Color("#80bbce")
 	if _kind == "moes":
 		glass = Color("#d98274")
@@ -194,6 +221,7 @@ func _window(x: float, y: float, w: float, h: float, house: bool) -> void:
 
 
 func _entry(x: float, opening: bool) -> void:
+	lights.entry(_shell.frame, x, opening)
 	var half := 1.0 if opening else 0.57
 	for side in [-1, 1]:
 		_detail.box(Vector3(x + side * (half + 0.07), 1.15, 0.059),
@@ -219,15 +247,16 @@ func _shutter(x: float, w: float) -> void:
 
 func _sign(words: String, x: float, y: float, width: float, height: float,
 		background: Color, letters: Color, z := 0.32) -> void:
+	lights.signboard(_shell.frame, words, x, y, width, height, background, letters, z)
 	var depth := z + 0.01 if z < 1.0 else 0.08
 	_shell.box(Vector3(x, y, z - 0.5 * depth), Vector3(width, height, depth), INK)
 	_shell.panel(x, y, z + 0.012, width - 0.08, height - 0.08, background)
 	_detail.lettering(words, Vector3(x, y, z + 0.027), width * 0.89, height * 0.69, letters)
 
 
-func _front(w: float, h: float, house: bool) -> void:
+func _front(w: float, house: bool) -> void:
 	if house:
-		var aw := 1.48 if _kind == "flanders" else 1.23
+		var aw := 1.23
 		_shell.box(Vector3(0, 2.53, 0.5), Vector3(aw * 2, 0.13, 1.05), CREAM)
 		_shell.face(Vector3(-aw, 2.59, 1.025), Vector3(aw, 2.59, 1.025),
 				Vector3(0, 3.27, 1.025), _wall)
@@ -239,69 +268,18 @@ func _front(w: float, h: float, house: bool) -> void:
 					Vector3(side * aw / 2, 2.96, 0.5))
 			_shell.box(Vector3.ZERO, Vector3(Vector2(aw, 0.68).length() + 0.15, 0.11, 1.16), _roof)
 			_shell.frame = saved
-		if _kind in ["milhouse", "flanders"]:
-			_sign("740" if _kind == "flanders" else "316", 0, 2.78, 0.65, 0.33, _roof, CREAM, 1.045)
-		return
-	match _kind:
-		"school":
-			_sign("SPRINGFIELD ELEMENTARY", 0, 3.26, 9.7, 1.08, CREAM, INK)
-			_shell.box(Vector3(0, 2.58, 0.65), Vector3(6.4, 0.18, 1.38), _roof)
-			_clock(h)
-		"kwik":
-			for i in 3:
-				_shell.box(Vector3(0, 2.74 + i * 0.23, 0.16), Vector3(w + 0.22, 0.23, 0.37),
-						[Color("#208569"), GOLD, Color("#d55144")][i])
-			_sign("KWIK-E-MART", 0, 3.25, 6.8, 1.22, CREAM, Color("#b7352e"), 0.52)
-			_sign("24 HRS", -2.4, 1.68, 1.13, 0.46, _roof, CREAM)
-		"moes":
-			_sign("MOE'S", 0, 3.18, minf(w - 0.5, 4.1), 1.16, INK, Color("#ff8fb9"))
-			_sign("OPEN", 2.52, 1.57, 0.95, 0.44, INK, GOLD)
-		"mansion":
-			_portico(h)
-		"plant":
-			_sign("SPRINGFIELD NUCLEAR POWER", 0, 3.62, 13, 1.4, _roof, CREAM)
-			_sign("SECTOR 7G", 0, 2.66, 2.7, 0.43, GOLD, INK)
-		"shop":
-			_sign(SHOPS[_rng.randi() % SHOPS.size()], 0, 3.36, minf(6, w - 0.7), 0.84, _roof, CREAM)
-			var stripes := ceili(w * 2)
-			for i in stripes:
-				var dx := w / stripes
-				var a := Vector3((i - stripes * 0.5) * dx, 2.88, 0)
-				var b := a + Vector3(0, -0.34, 0.89)
-				var step := Vector3(dx, 0, 0)
-				var color := CREAM if i % 2 == 0 else _roof
-				_shell.face(a, b, b + step, color, a + step)
-				_shell.face(a, a + step, b + step, color, b)
-				_shell.panel(b.x + dx / 2, b.y - 0.072, b.z, dx, 0.145, color)
-
-
-func _clock(h: float) -> void:
-	_shell.box(Vector3(0, h + 0.9, -1), Vector3(3.1, 2.3, 2.26), _wall)
-	_shell.box(Vector3(0, h + 2.11, -1), Vector3(3.48, 0.22, 2.64), _roof)
-	var hub := Vector3(0, h + 0.95, 0.17)
-	for i in 24:
-		var p := Vector2.from_angle(TAU * i / 24)
-		var q := Vector2.from_angle(TAU * (i + 1) / 24)
-		var a := Vector3(p.x, p.y, 0)
-		var b := Vector3(q.x, q.y, 0)
-		_shell.face(hub, hub + a * 0.87, hub + b * 0.87, INK)
-		var c := hub + Vector3.BACK * 0.02
-		_shell.face(c, c + a * 0.77, c + b * 0.77, CREAM)
-		if i % 2 == 0:
-			_detail.panel(a.x * 0.66, hub.y + a.y * 0.66, 0.21, 0.075, 0.075, INK)
-	_detail.panel(0, hub.y + 0.27, 0.22, 0.07, 0.54, INK)
-	_detail.panel(0.18, hub.y, 0.23, 0.36, 0.092, INK)
-
-
-func _portico(h: float) -> void:
-	_shell.box(Vector3(0, h + 0.08, 0.61), Vector3(7.7, 0.4, 1.6), CREAM)
-	for x in [-3.4, -1.52, 1.52, 3.4]:
-		_shell.box(Vector3(x, h / 2, 0.25), Vector3(0.39, h, 0.52), CREAM)
-		for y in [0.22, h - 0.34]:
-			_detail.box(Vector3(x, y, 0.25), Vector3(0.61, 0.43, 0.63), _wall)
-	_shell.face(Vector3(-3.85, h + 0.28, 1.41), Vector3(3.85, h + 0.28, 1.41),
-			Vector3(0, h + 1.94, 1.41), _roof)
-	_sign("BURNS MANOR", 0, h + 0.76, 3.8, 0.65, _roof, GOLD, 1.44)
+	elif _kind == "shop":
+		_sign(SHOPS[_rng.randi() % SHOPS.size()], 0, 3.36, minf(6, w - 0.7), 0.84, _roof, CREAM)
+		var stripes := ceili(w * 2)
+		for i in stripes:
+			var dx := w / stripes
+			var a := Vector3((i - stripes * 0.5) * dx, 2.88, 0)
+			var b := a + Vector3(0, -0.34, 0.89)
+			var step := Vector3(dx, 0, 0)
+			var color := CREAM if i % 2 == 0 else _roof
+			_shell.face(a, b, b + step, color, a + step)
+			_shell.face(a, a + step, b + step, color, b)
+			_shell.panel(b.x + dx / 2, b.y - 0.072, b.z, dx, 0.145, color)
 
 
 func _pitched(w: float, h: float, d: float) -> void:
@@ -309,6 +287,9 @@ func _pitched(w: float, h: float, d: float) -> void:
 	var half := w / 2 + 0.27
 	var depth := d / 2 + 0.24
 	var hip := _kind == "mansion" or _rng.randf() < 0.3
+	if _kind in ["flanders","milhouse"]:
+		hip = false
+		rise = 1.96 if _kind == "flanders" else 1.25
 	var ridge := half - (minf(half * 0.68, depth * 0.9) if hip else 0.0)
 	var base := _shell.frame
 	_shell.box(Vector3(0, h + 0.05, 0), Vector3(half * 2, 0.12, depth * 2), _roof.darkened(0.25))
@@ -348,6 +329,8 @@ func _flat(w: float, h: float, d: float) -> void:
 	_shell.box(Vector3(0, h + 0.035, 0), Vector3(w + 0.2, 0.1, d + 0.2), _roof.darkened(0.17))
 	for side in [-1, 1]:
 		_shell.box(Vector3(side * w / 2, h + 0.21, 0), Vector3(0.24, 0.4, d + 0.2), _roof)
+		if side == 1 and _kind in ["moes", "kwik", "school", "plant"]:
+			continue
 		_shell.box(Vector3(0, h + 0.2, side * d / 2), Vector3(w + 0.26, 0.38, 0.22), _roof)
 		_shell.box(Vector3(0, h + 0.45, side * d / 2), Vector3(w + 0.34, 0.14, 0.37), CREAM)
 	var vent := Vector3(w * 0.25, h + 0.53, -d * 0.16)
@@ -364,11 +347,18 @@ func _flat(w: float, h: float, d: float) -> void:
 func _drain(outlet: Vector3, h: float) -> void:
 	var width := (0.45 - outlet.x) * 2 + 0.3
 	for z in [outlet.z, -outlet.z]:
+		if z > 0 and _kind in ["moes", "kwik", "school", "plant"]:
+			_shell.box(Vector3(0, h - 0.012, z-.155), Vector3(width, .10, .13), _roof)
+			continue
 		_shell.box(Vector3(0, h - 0.012, z), Vector3(width, 0.16, 0.17), METAL)
 		_detail.box(Vector3(0, h + 0.055, z), Vector3(width + 0.02, 0.044, 0.19),
 				METAL.lightened(0.4))
-	_shell.box(outlet + Vector3.UP * (h / 2), Vector3(0.123, h, 0.123), METAL)
-	for y in [0.16, h * 0.49, h - 0.35]:
+	var toward := Vector3.BACK * signf(outlet.z)
+	_shell.box(outlet + Vector3.UP * (h / 2 + .025), Vector3(.123, h-.05, .123), METAL)
+	_shell.box(outlet + toward*.081 + Vector3.UP*.114,Vector3(.133,.13,.164),METAL)
+	_detail.box(outlet + toward*.16 + Vector3.UP*.114,Vector3(.151,.151,.029),METAL.lightened(.18))
+	_detail.box(outlet + toward*.175 + Vector3.UP*.114,Vector3(.118,.114,.004),INK)
+	for y in [0.26, h * 0.49, h - 0.35]:
 		_detail.box(outlet + Vector3.UP * y, Vector3(0.162, 0.087, 0.164), INK)
 		_detail.box(outlet + Vector3(0, y, -signf(outlet.z) * 0.14), Vector3(0.09, 0.06, 0.26), METAL)
 

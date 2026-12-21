@@ -134,7 +134,7 @@ func _estate(drain: float) -> void:
 		for i in 8:
 			_post(-125+16.8*side,-102+i*2.6,.7,.66,1.73,Color("568557"),.78)
 	_booth(-117,-80.25,SLATE,STONE,"ESTATE SECURITY")
-	_sign("BURNS MANOR",-132.14,1.37,-76.84,4.86,1.02,SLATE,GOLD)
+	_sign("BURNS MANOR",-132.14,1.37,-76.66,4.86,1.02,SLATE,GOLD)
 
 
 func _topiary(x: float, z: float) -> void:

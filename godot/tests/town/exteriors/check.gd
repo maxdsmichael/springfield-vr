@@ -5,6 +5,13 @@ const Batch = preload("res://town/exteriors/batch.gd")
 
 
 func _init() -> void:
+	# GDScript can abort an individual builder and still finish a street.
+	# Check each script before testing the combined batches.
+	for kind: String in Exterior.FRONTS:
+		if not Exterior.FRONTS[kind].can_instantiate():
+			push_error("Missing street front for " + kind)
+			quit(1)
+			return
 	var buildings := Exterior.new()
 	var lots := []
 	for kind: String in ["school", "moes", "plant", "plant-office", "mansion", "kwik",
@@ -16,8 +23,16 @@ func _init() -> void:
 				"front": "south", "entry": Vector3(x + (10 if kind == "moes" else 8), -0.34, 12),
 				"outlet": Vector3(x + 0.45, -0.34, 12.25)})
 	buildings.setup(root, lots)
-	assert(buildings.get_child_count() == 2)
-	for child: MeshInstance3D in buildings.get_children():
+	var batches := buildings.find_children("*", "MeshInstance3D", false, false)
+	assert(batches.size() == 2 and buildings.lights.get_child_count() == 1)
+	buildings.lights.set_night(true)
+	assert(buildings.lights.visible and buildings.lights.get_child(0).visible)
+	buildings.lights.set_power("one", false)
+	assert(not buildings.lights.get_child(0).visible)
+	buildings.lights.set_power("one", true)
+	assert(buildings.lights.get_child(0).visible)
+	var fronts := {}
+	for child: MeshInstance3D in batches:
 		var vertices := child.mesh.get_faces()
 		print(child.name, " triangles ", vertices.size() / 3)
 		for i in range(0, vertices.size(), 3):
@@ -27,13 +42,26 @@ func _init() -> void:
 			assert(a.is_finite() and b.is_finite() and c.is_finite())
 			for lot: Dictionary in lots:
 				if lot.special and absf(a.x - lot.entry.x) < 15:
+					# A missing front also has a clear opening. Check that there
+					# is a solid wall or window to the side of the door.
+					if lot.kind in Exterior.FRONTS and not fronts.has(lot.kind):
+						var probe: Vector3 = lot.entry + Vector3(2.6, 1.6, 0)
+						if Geometry3D.segment_intersects_triangle(probe + Vector3.BACK * 2,
+								probe + Vector3.FORWARD, a, b, c) != null:
+							fronts[lot.kind] = true
 					assert(Geometry3D.segment_intersects_triangle(lot.entry + Vector3(0, 1.5, 1),
 							lot.entry + Vector3(0, 1.5, -1), a, b, c) == null)
+	for kind: String in Exterior.FRONTS:
+		if not fronts.has(kind):
+			push_error("No wall beside the entrance at " + kind)
+			buildings.free()
+			quit(1)
+			return
 	var letters := Batch.new()
 	letters.lettering("A", Vector3.ZERO, 1, 1, Color.WHITE)
 	letters.bake(buildings, "Letters", buildings.paint, 0)
-	assert(buildings.get_child_count() == 3)
-	var faces: PackedVector3Array = buildings.get_child(2).mesh.get_faces()
+	assert(buildings.get_child_count() == 4)
+	var faces: PackedVector3Array = buildings.get_node("Letters").mesh.get_faces()
 	assert((faces[2] - faces[0]).cross(faces[1] - faces[0]).z > 0)
 	buildings.free()
 	print("Exterior checks passed")
