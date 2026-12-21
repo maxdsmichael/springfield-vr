@@ -1,6 +1,7 @@
 # The PC town shares the house player, physics, hand tools, clocks and weather.
 extends "res://main.gd"
 
+const Grammar := preload("res://town/exteriors/grammar.gd")
 var lots: Array = []
 var index := {}
 var roads := {}
@@ -49,6 +50,8 @@ func load_plan(plan: Dictionary) -> void:
 		for key in ["entry", "outlet", "grate"]:
 			var a: Array = lot[key]
 			lot[key] = Vector3(a[0], a[1], a[2])
+		if lot.kind in Grammar.HOMES:
+			facades.append_array(Grammar.shelters(lot))
 		if not lot.special:
 			facades.append(lot)
 			continue

@@ -99,8 +99,9 @@ void fragment() {
 	float snow_cover = snow * mix(clamp(0.95 + 0.10 * regional, 0.0, 1.0), 0.80, paint_mask);
 
 	ALBEDO = mix(wet_col, vec3(0.79, 0.83, 0.97), snow_cover);
-	float dry_rough = mix(0.93, 0.74, paint_mask);
+	// Dry, it is as rough as the street at 742, so the join hardly shows.
+	float dry_rough = mix(1.0, 0.74, paint_mask);
 	float wet_rough = mix(0.35, 0.13, puddle);
 	ROUGHNESS = mix(mix(dry_rough, wet_rough, rain), 0.88, snow_cover);
-	SPECULAR = mix(0.28 + rain * (0.32 + 0.20 * puddle), 0.24, snow_cover);
+	SPECULAR = mix(0.50 + rain * (0.10 + 0.20 * puddle), 0.24, snow_cover);
 }
