@@ -2,7 +2,6 @@ extends Node3D
 ## Residential front, side and back gardens in each building's entry frame (+Z faces the street).
 
 const Batch = preload("res://town/exteriors/batch.gd")
-const Grammar = preload("res://town/exteriors/grammar.gd")
 const Layers = preload("res://lib/layers.gd")
 
 const BARK := Color("#68402c")
@@ -59,7 +58,7 @@ const MOWER_TINTS := [
 # entry walks, west roof-drain channels, neighbouring walls and special compounds.
 const ROAD_CLEAR := 7.72
 const TREE_ROAD_CLEAR := 8.85
-const WALK_HALF_CLEAR := 1.02
+const WALK_HALF_CLEAR := 1.3    # misses the porch posts, 1.08 m from the middle of the door
 const DRAIN_HALF_CLEAR := 0.76
 const NEIGHBOR_WALL_CLEAR := 1.14
 
@@ -77,7 +76,7 @@ const BACK_GARDENS := {
 			[-11.5, -29.6, -11.5, -18.1, 1.8, HONEY],
 			[19.2, -17.6, 19.2, -29.2, 1.66, WEATHERED],
 			[32.4, -29.7, 32.4, -13.6, 1.74, HONEY],
-			[45.4, -13.6, 45.4, -29.4, 1.8, CEDAR],
+			[45.4, -14.8, 45.4, -29.4, 1.8, CEDAR],
 			[2.0, -44.0, 2.0, -34.6, 1.72, WEATHERED],
 			[37.0, -34.6, 37.0, -44.0, 1.8, HONEY],
 		],
@@ -264,8 +263,8 @@ func _prepare_plan(roads: Dictionary, lots: Array) -> void:
 	# Special compounds, public greenways, parks, schoolyard and parking courts.
 	for zone: Rect2 in [
 		Rect2(-3.2, -19.2, 21.8, 34.5),     # 742 Evergreen Terrace yards and driveway
-		Rect2(-13.4, -4.5, 11.4, 16.0),     # Flanders house, front garden and garage on the west
-		Rect2(33.2, -13.0, 13.8, 24.5),     # Milhouse house, front garden and garage behind
+		Rect2(-13.7, -4.5, 11.7, 16.0),     # Flanders house, front garden and garage on the west
+		Rect2(33.2, -13.6, 14.5, 25.1),     # Milhouse house, front garden and garage behind
 		Rect2(-144.8, -36.8, 33.8, 42.8),   # Springfield Elementary and north playground
 		Rect2(-130.0, -23.0, 4.5, 14.0),    # School playground connector path
 		Rect2(-154.5, -122.0, 56.0, 46.5),  # Burns Manor walled grounds
@@ -347,9 +346,8 @@ func _spot_ok(
 	if local_box.intersects(house_box):
 		return false
 
-	# Keep the 1.35 m front walk and porch canopy entry corridor open, and miss the porch posts.
-	var walk_clear := Grammar.POST_X + 0.2 if lz - hd < Grammar.PORCH_REACH else WALK_HALF_CLEAR
-	if absf(lx) - hw < walk_clear and lz + hd > -0.08:
+	# Keep the 1.35 m front walk and porch canopy entry corridor open.
+	if absf(lx) - hw < WALK_HALF_CLEAR and lz + hd > -0.08:
 		return false
 
 	# Keep the west downspout shoe and open concrete storm channel clear to the street grate.
@@ -525,7 +523,7 @@ func _yard(lot: Dictionary, lot_order: int, prev_fence: int, prev_story: int, pr
 
 	# --- 1. FRONT GARDEN & FOUNDATION ---
 	if front_limit >= 1.85:
-		var walk_gap := _rng.randf_range(1.16, 1.42)
+		var walk_gap := maxf(_rng.randf_range(1.16, 1.42), WALK_HALF_CLEAR + 0.01)
 		# Optional white wood lattice trellis on a verified window-free front wall pier.
 		var front_trellis_x := INF
 		if not is_flat and (gardener or district in [0, 2] or story_id == 4) and _rng.randf() < 0.68:
