@@ -10,6 +10,7 @@ const LIGHTS := 0.5        # and from black to the picture, or back
 const TILT := 0.30         # radians the desktop view lifts toward the clouds as it darkens
 const LINGER := 2.6        # seconds the controls stay once nothing asks for them
 const LOUD := -2.0         # decibels
+const SYNC_WINDOW := 0.5 / 72.0   # half a display frame at 72 Hz
 enum Phase { REST, ENTER, RUN, LEAVE, RETURN }
 
 var cinema := false        # on a screen in the world, for a headset. Set before start()
@@ -267,8 +268,11 @@ func _advance(dt: float) -> void:
 	if _music.playing:
 		var heard := _music.get_playback_position() + AudioServer.get_time_since_last_mix() - _late
 		var gap := heard - next
-		# Close a small gap gently: the mixer reports in steps, which would show as a tremble.
+		# Smooth the mixer's small steps. Resuming between mixes can leave
+		# a partial buffer outstanding each time. Keep that error bounded
+		# even when the player pauses again before the clocks settle.
 		next += gap if absf(gap) > 0.08 else gap * minf(1.0, dt * 4.0)
+		next = clampf(next, heard - SYNC_WINDOW, heard + SYNC_WINDOW)
 	seconds = maxf(seconds, next)
 
 
