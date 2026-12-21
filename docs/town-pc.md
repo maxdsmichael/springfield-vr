@@ -14,10 +14,16 @@ The first load builds the city and prepares the room materials. Start outside nu
 | 2 | Flanders | Carry a cocoa mug from the parlour. |
 | 3 | Milhouse | Pull the duck forward off the collector shelf. |
 | 4 | Springfield Elementary | Open the upper drawer of the teacher’s desk and take the ruler. |
-| 5 | Kwik-E-Mart | Pick up a snack, then try the coffee counter. |
+| 5 | Kwik-E-Mart | Walk behind the checkout, ring up a sale and fill a mug at the Squishee machine. |
 | 6 | Moe’s Tavern | Take a shot at the existing pool table. |
 | 7 | Power plant | Match the green columns to yellow with the three dials, press Start and take the runner to the office. |
 | 8 | Burns Manor | Walk through the gallery and lift a cup in the reception room. |
+
+## Behind the counter
+
+From the front doors, turn right and walk around the yellow end of the counter. Enter a price in cents. The customer and clerk displays show the same amount. Press CASH to release the drawer. Push it back in until it catches. The next number starts a new sale. CLEAR resets the amount. The cash insert stays in the drawer.
+
+Hold one of the three mugs upright under a spout and push the rim gently against its paddle. Pull back to stop. Try the second flavour before the first reaches the fill line. Both spouts draw on the shop meter. F8 cuts power to the register and dispenser. It leaves the tray where it was.
 
 ## Desktop
 
@@ -53,5 +59,8 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `travel/route.gd` | `--route-pool` | Street clearances, jumps, walk and teleport through the doors and back, then a pool shot |
 | `interact.gd` | `--walk-plant` | Simulated grips, console, plant walk, sedan and street furniture |
 | `services.gd` | | Hookups, local outages, storm runoff and water balance |
+| `register.gd` | | Keypad, display limits, power loss, release, closing and reset |
+| `slush/check.gd` | | Vessel contact, mixing, metered volume, power loss and cut-off |
+| `surfaces.gd` | `--spots "100,1.3,7;100,1.3,0" --radius 7` | Search nearby, front-facing triangles for overlap. Check each clear sample in motion. A blocked sample can still show from a different angle. |
 
 Check the engine log for script errors as well as the final totals. Use a private folder outside the repository for local inspection captures. Never commit footage, game files, media or generated rooms.
