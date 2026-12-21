@@ -33,14 +33,12 @@ func run(app: Node) -> void:
 	_check(till.cents == 78903, "five digit limit")
 	till._keys[11].press()
 	await _frames(35)
-	print("CASH offset ",drawer.offset())
 	_check(drawer.offset() > .195 and drawer.offset() <= drawer.high + .003,"cash releases drawer on its runners")
 	_check(till.cents == 78903, "sale stays displayed")
 	till._keys[8].press()
 	_check(till.cents == 3, "next sale")
 	drawer.set_offset(.018)
 	await _frames(36)
-	print("CASH shut ",drawer.offset()," freeze ",drawer.body.freeze," contacts ",drawer.body.get_colliding_bodies()," active ",drawer.is_physics_processing())
 	_check(drawer.body.freeze and drawer.offset() < .001, "shuts and latches")
 	till._keys[11].press()
 	await _frames(31)
@@ -50,8 +48,46 @@ func run(app: Node) -> void:
 	app.grid.set_power(block,true)
 	drawer.tidy()
 	_check(drawer.body.freeze and till._display.visible, "tidy and restore")
+	await _desktop_checkout(app, till)
 	print("CASH TOTAL ", "PASS" if not _failures else "FAIL"," checks=",_checks," failures=",_failures)
 	get_tree().quit(1 if _failures else 0)
+
+
+# Aim at the real caps from two clerk positions. A slanting ray used to
+# press the next row as well, even though the key signals worked in isolation.
+func _desktop_checkout(app: Node, till: Node) -> void:
+	var previous := Input.mouse_mode
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var head: Node3D = app.player.head
+	var sequence := ["1","2","3","4","5","clear","6","7","8","9","0","clear","2","9","9","cash"]
+	for at in [Vector3(102.95,-.34,1.944),Vector3(103.05,-.34,2.126)]:
+		head.rotation = Vector3.ZERO
+		app.player.spawn(at, PI/2)
+		await _frames(18)
+		var amount := 0
+		for k in sequence:
+			var button: PushButton = till._keys[till.KEYS.find(k)]
+			var key := button.part as MeshInstance3D
+			var bounds := key.mesh.get_aabb()
+			head.look_at(key.to_global(bounds.get_center()+Vector3.UP*bounds.size.y*.5),Vector3.UP)
+			await _frames(3)
+			var event := InputEventKey.new()
+			event.physical_keycode = KEY_Q
+			event.pressed = true
+			app.travel._input(event)
+			await _frames(11)
+			event.pressed = false
+			app.travel._input(event)
+			await _frames(10)
+			if k == "clear":
+				amount = 0
+			elif k != "cash":
+				amount = amount * 10 + int(k)
+			var open: bool = till.drawer.offset() > .16
+			_check(till.cents == amount and open == (k == "cash"),
+					"desktop Q %s from %s reads %d expected %d" % [k,at,till.cents,amount])
+		till.drawer.tidy()
+	Input.mouse_mode = previous
 
 
 func _frames(n: int) -> void:

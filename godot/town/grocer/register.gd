@@ -29,6 +29,9 @@ func setup(app: Node, site: Dictionary, origin: Vector3, paint: Material) -> voi
 	for k: String in KEYS:
 		var key := register.find_child("moving till key " + k,true,false) as MeshInstance3D
 		var button := PushButton.on(key)
+		# The rectangular caps are 44 mm apart along the short axis.
+		# The default circumscribed targets overlap neighbouring rows.
+		button.radius = .021
 		_keys.append(button)
 		button.pressed.connect(_pressed.bind(k))
 		var bounds := key.mesh.get_aabb()

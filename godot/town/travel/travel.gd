@@ -366,11 +366,16 @@ func _desktop(space: PhysicsDirectSpaceState3D) -> void:
 	var eye := _player.head.global_transform
 	var ray := -eye.basis.z
 	var stop := eye.origin + ray * _distance
+	var into := ray
 	var hand := _player.right
 	if not _player.grabber.held(hand):
 		var hit := _landing.cast(space, eye.origin, eye.origin + ray * 1.1, REACH)
 		if not hit.is_empty():
 			stop = hit.position
+			# A mouse press goes into the surface. Continuing along an oblique
+			# view ray can put the fingertip a whole key beyond the one under the cursor.
+			if not hit.normal.is_zero_approx():
+				into = -hit.normal
 			_distance = clampf(eye.origin.distance_to(stop), 0.22, 1.1)
 	var palm := eye.basis
 	var grip := _player.grabber.held(hand) as Knob
@@ -380,7 +385,7 @@ func _desktop(space: PhysicsDirectSpaceState3D) -> void:
 	if _poke and not _grab:
 		# Flat mode has no tracked fingertip. Supply the same two contact
 		# points used by the house's --hand camera, leaving switches in charge.
-		_tip[0] = stop + ray * 0.027
+		_tip[0] = stop + into * 0.027
 		_tip[1] = Hands.seen_bone(hand, "Index_Tip")
 		if not _tip in PushButton.fake_tips:
 			PushButton.fake_tips.append(_tip)
