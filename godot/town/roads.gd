@@ -3,6 +3,7 @@
 extends Node3D
 
 const Batch = preload("res://town/exteriors/batch.gd")
+const Grammar = preload("res://town/exteriors/grammar.gd")
 const G: float = -0.34
 
 # Surface elevations above the common grade G, partitioned so horizontal
@@ -135,6 +136,13 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 				_block(lot.entry + Vector3((k-3.5)*17.96/7.,1.412,-.843),Vector3(.14,2.824,.14))
 		elif lot_id == "row-15":
 			_block(Vector3(-5.045,G+.85,84.77), Vector3(1.9,1.7,.16))
+		elif lot["kind"] == "house":
+			# The two posts of the porch that exteriors.gd draws.
+			var post: float = Grammar.POST
+			var ahead: float = 1.0 if lot["front"] == "south" else -1.0
+			for side: float in [-1.0, 1.0]:
+				_block(lot.entry + Vector3(side * Grammar.POST_X, Grammar.PORCH_UNDER * 0.5,
+						ahead * (Grammar.PORCH_SHORT - post * 0.5)), Vector3(post, Grammar.PORCH_UNDER, post))
 		if lot_id != "home":
 			var outlet: Vector3 = lot["outlet"] as Vector3
 			var grate: Vector3 = lot["grate"] as Vector3
@@ -200,6 +208,16 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 			else:
 				cover_holes.append(c_rect)
 				_service_cover(cx, cz, WALK_RISE)
+		if lot["kind"] == "house":
+			# One slab under the porch, wide enough for the posts to stand on. The walk starts at its edge.
+			var edge_z: float = a.z + dir_to_street * (Grammar.PORCH_SHORT + 0.07)
+			var pad: float = 2.0 * Grammar.POST_X + 0.18
+			var pz0: float = minf(start_z, edge_z)
+			var pz1: float = maxf(start_z, edge_z)
+			_grass_holes.append(Rect2(a.x - pad * 0.5, pz0, pad, pz1 - pz0))
+			_slab(_marks, a.x - pad * 0.5, pz0, a.x + pad * 0.5, pz1, SKIRT_LOW, WALK_RISE,
+					_concrete_tint(roundi(a.x), roundi(a.z), 71), CURB_SIDE, 14 if dir_to_street > 0.0 else 13)
+			start_z = edge_z
 		if not in_plaza and absf(end_z - start_z) > 0.08:
 			var wz0: float = minf(start_z, end_z)
 			var wz1: float = maxf(start_z, end_z)
