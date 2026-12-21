@@ -1,17 +1,17 @@
 # The power plant's administrative wing: street-facing front plus two stepped
 # upper storeys (sides, rear and roof included). Sheer sky-blue curtain-wall
-# grids in black steel mullions, cream trim, a bronze rounded portico with a
+# grids in black steel mullions, blue trim, a bronze rounded portico with a
 # graphic atom, rooftop equipment, and legible original signage.
 # Frame convention: x right from the door's centre, y up from the floor,
-# z out toward the street. The doorway x -1..1, y 0..2.30 stays unobstructed,
-# nothing protrudes lower than y 2.5 over it, and nothing stands past z 1.2.
+# z out toward the street. The doorway x -1..1, y 0..2.30 stays unobstructed.
+# The separate gateway uses the lot fixture batch, in the same local axes.
 extends RefCounted
 
-const C_WALL: Color = Color(0.937, 0.878, 0.737)
-const C_WALL2: Color = Color(0.906, 0.839, 0.690)
-const C_TRIM: Color = Color(0.851, 0.761, 0.580)
-const C_TRIM_INK: Color = Color(0.420, 0.341, 0.220)
-const C_PLINTH: Color = Color(0.561, 0.502, 0.420)
+const C_WALL := Color("467c9c")
+const C_WALL2 := Color("316a8a")
+const C_TRIM := Color("b1d5da")
+const C_TRIM_INK := Color("203052")
+const C_PLINTH := Color("384e72")
 const C_GLASS: Color = Color(0.451, 0.792, 0.929)
 const C_GLASS2: Color = Color(0.361, 0.710, 0.890)
 const C_GLINT: Color = Color(0.839, 0.949, 0.980)
@@ -19,8 +19,8 @@ const C_MULL: Color = Color(0.125, 0.115, 0.105)
 const C_PORT: Color = Color(0.808, 0.455, 0.153)
 const C_PORT2: Color = Color(0.722, 0.400, 0.141)
 const C_PORT_D: Color = Color(0.478, 0.235, 0.071)
-const C_SIGN_BG: Color = Color(0.961, 0.925, 0.820)
-const C_SIGN_INK: Color = Color(0.129, 0.302, 0.192)
+const C_SIGN_BG := Color("ffde42")
+const C_SIGN_INK := Color("b51d28")
 const C_BOARD_G: Color = Color(0.180, 0.361, 0.251)
 const C_CREAM_LT: Color = Color(0.949, 0.890, 0.761)
 const C_BRONZE: Color = Color(0.541, 0.349, 0.141)
@@ -37,6 +37,102 @@ const C_HEDGE_L: Color = Color(0.471, 0.702, 0.341)
 const C_LAMP: Color = Color(0.969, 0.898, 0.631)
 
 
+# Outer entrance, centred over the 7.28 m opening between the existing posts.
+# Its lower corners clear 4.4 m. Both service drives remain outside the sign.
+func gateway(b: RefCounted, fine: RefCounted) -> void:
+	for s: int in [-1, 1]:
+		var x := s*3.64
+		b.box(Vector3(x, 4.56, 8.04), Vector3(.18, 3.28, .18), C_TRIM_INK)
+		b.box(Vector3(x, 6.21, 8.04), Vector3(.225, .075, .22), C_GALV)
+		for h: float in [4.69, 5.87]:
+			b.box(Vector3(x, h, 8.04), Vector3(.224, .145, .214), C_PLINTH)
+			fine.box(Vector3(x, h, 8.164), Vector3(.063, .063, .043), C_GALV)
+	# A closed bent steel fascia with a rolled, dark edge and a painted face.
+	for i in 36:
+		var a := arch((i-18)*.2)
+		var d := arch((i-17)*.2)
+		var top := Vector3.UP*1.74
+		var back := Vector3.FORWARD*.16
+		b.face(a, d, d+top, C_TRIM_INK, a+top)
+		b.face(d+back, a+back, a+top+back, C_TRIM_INK, d+top+back)
+		b.face(a+top, d+top, d+top+back, C_WALL, a+top+back)
+		b.face(d, a, a+back, C_PLINTH, d+back)
+		var edge := Vector3(0, .064, .012)
+		var paint := Vector3.UP*1.612
+		b.face(a+edge, d+edge, d+edge+paint, C_SIGN_BG, a+edge+paint)
+		var rear := Vector3(0, .064, -.172)
+		b.face(d+rear, a+rear, a+rear+paint, C_SIGN_BG, d+rear+paint)
+	for direction: int in [-1, 1]:
+		_curved_type(b, "SPRINGFIELD", 4.86, 1.245, .605, direction)
+		_curved_type(b, "NUCLEAR POWER PLANT", 6.52, .49, .447, direction)
+
+	# Same street bays as Grounds._works. Leave gaps at the drain and booth.
+	for bay: Vector2 in [Vector2(-22.28, -16.49), Vector2(-14.61, -3.91),
+			Vector2(3.91, 5.13), Vector2(8.87, 19.43), Vector2(29.32, 32.48)]:
+		_chain_link(fine, bay.x, bay.y)
+
+
+func arch(x: float) -> Vector3:
+	return Vector3(x, 5.62-.092*x*x, 8.12)
+
+
+# Shape whole lines first to keep the font's spacing, then bend their vertices.
+func _curved_type(b: RefCounted, words: String, width: float, y: float, height: float, direction: int) -> void:
+	var text := TextMesh.new()
+	text.font = ThemeDB.fallback_font
+	text.font_size = 64
+	text.depth = 0
+	text.curve_step = 1.5
+	text.text = words
+	var bounds := text.get_aabb()
+	var points := text.get_faces()
+	for i in points.size():
+		var offset := points[i] - bounds.get_center()
+		var p := arch(direction*offset.x*width/bounds.size.x)
+		p.y += y + offset.y*height/bounds.size.y
+		p.z += direction*.107-.08
+		points[i] = p
+	for i in range(0, points.size(), 3):
+		b.face(points[i], points[i+2], points[i+1], C_SIGN_INK)
+
+
+# Long clipped diagonals instead of a separate mesh for every opening.
+func _chain_link(b: RefCounted, start: float, end: float) -> void:
+	var steps := ceili((end-start+1.45)/.236)
+	for i in steps:
+		var x := start-1.45+i*.236
+		var a := maxf(x, start)
+		var d := minf(x+1.45, end)
+		if d <= a:
+			continue
+		for s: int in [-1, 1]:
+			var y := .21 if s > 0 else 2.31
+			var z := 8.264+s*.006
+			var rise := s*2.1/1.45
+			_strand(b, Vector3(a, y+(a-x)*rise, z), Vector3(d, y+(d-x)*rise, z), .011)
+	# Coil tilted along the run so its loops read from the street as well as
+	# along the fence. Stagger the twisted ends on alternating turns.
+	var loops := maxi(2, roundi((end-start)/.5))
+	var previous := Vector3(start, 2.515, 8.22)
+	for i in range(1, loops*12+1):
+		var t := i*TAU/12
+		var here := Vector3(lerpf(start, end, i/(loops*12.0))+.163*sin(t),
+				2.759-.244*cos(t), 8.22+.206*sin(t))
+		_strand(b, previous, here, .022)
+		if i%12 == 6:
+			var tip := Vector3(.045, .062, .014 if i%24 == 6 else -.014)
+			_strand(b, here-tip, here+tip, .019)
+			tip.x = -tip.x
+			_strand(b, here-tip, here+tip, .019)
+		previous = here
+
+
+func _strand(b: RefCounted, a: Vector3, d: Vector3, width: float) -> void:
+	var r := (d-a).cross(Vector3.BACK).normalized()*width*.5
+	b.face(a+r, d+r, d-r, C_TRIM_INK, a-r)
+	b.face(a-r, d-r, d+r, C_PLINTH, a+r)
+
+
 func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: float) -> void:
 	var half: float = w * 0.5
 	_ground(shell, detail, lights, half, h)
@@ -49,10 +145,10 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 
 func _ground(shell: RefCounted, detail: RefCounted, lights: Node, half: float, h: float) -> void:
 	# Base wall with the clear door cutout: two full-height slabs and a header.
-	_slab(shell, Vector3(-half, 0.0, -0.10), Vector3(-1.0, h, 0.02), C_WALL)
-	_slab(shell, Vector3(1.0, 0.0, -0.10), Vector3(half, h, 0.02), C_WALL)
-	_slab(shell, Vector3(-1.0, 2.30, -0.10), Vector3(1.0, h, 0.02), C_WALL)
-	# Cream corner pilasters, full height. They stop short of z 0.115 so the
+	_slab(shell, Vector3(-half, 0.0, -0.058), Vector3(-1.0, h, 0.02), C_WALL)
+	_slab(shell, Vector3(1.0, 0.0, -0.058), Vector3(half, h, 0.02), C_WALL)
+	_slab(shell, Vector3(-1.0, 2.309, -0.058), Vector3(1.0, h, 0.02), C_WALL)
+	# Blue corner pilasters, full height. They stop short of z 0.115 so the
 	# scene's gutter downpipe at x -15.615, z 0.185 keeps its clearance.
 	_slab(shell, Vector3(-half, 0.0, -0.04), Vector3(-half + 0.78, h, 0.10), C_WALL2)
 	_slab(shell, Vector3(half - 0.78, 0.0, -0.04), Vector3(half, h, 0.10), C_WALL2)
@@ -65,7 +161,7 @@ func _ground(shell: RefCounted, detail: RefCounted, lights: Node, half: float, h
 	var mids: PackedFloat32Array = PackedFloat32Array([3.19])
 	_grid(shell, detail, lights, -half + 0.78, -2.55, 1.00, h - 0.50, 8, mids, C_GLASS, true)
 	_grid(shell, detail, lights, 2.55, half - 0.78, 1.00, h - 0.50, 8, mids, C_GLASS, true)
-	# Wall sconces on the cream strip between the pylons and the glass.
+	# Wall sconces between the pylons and the glass.
 	for s: float in [-1.0, 1.0]:
 		_slab(detail, Vector3(s * 2.32 - 0.12, 2.62, 0.0), Vector3(s * 2.32 + 0.12, 3.10, 0.14), C_BRONZE)
 		detail.panel(s * 2.32, 2.86, 0.147, 0.16, 0.40, C_LAMP)
@@ -89,18 +185,18 @@ func _planter(detail: RefCounted, cx: float) -> void:
 func _portico(shell: RefCounted, detail: RefCounted, lights: Node) -> void:
 	# Bronze jambs and pylons flank the doorway; nothing enters x -1..1.
 	for s: float in [-1.0, 1.0]:
-		_slab(shell, Vector3(s * 1.15 - 0.13, 0.0, -0.10), Vector3(s * 1.15 + 0.13, 2.62, 0.30), C_PORT2)
-		_slab(detail, Vector3(s * 1.17 - 0.17, 0.0, -0.10), Vector3(s * 1.17 + 0.17, 0.38, 0.33), C_PORT_D)
-		_slab(shell, Vector3(s * 1.725 - 0.375, 0.0, -0.10), Vector3(s * 1.725 + 0.375, 3.10, 0.75), C_PORT2)
-		_slab(detail, Vector3(s * 1.725 - 0.43, 0.0, -0.10), Vector3(s * 1.725 + 0.43, 0.34, 0.79), C_PORT_D)
+		_slab(shell, Vector3(s * 1.15 - 0.13, 0.0, -0.018), Vector3(s * 1.15 + 0.13, 2.62, 0.30), C_PORT2)
+		_slab(detail, Vector3(s * 1.17 - 0.17, 0.006, -0.013), Vector3(s * 1.17 + 0.17, 0.38, 0.33), C_PORT_D)
+		_slab(shell, Vector3(s * 1.725 - 0.375, 0.0, -0.018), Vector3(s * 1.725 + 0.375, 3.10, 0.75), C_PORT2)
+		_slab(detail, Vector3(s * 1.725 - 0.43, 0.006, -0.013), Vector3(s * 1.725 + 0.43, 0.34, 0.79), C_PORT_D)
 	# Rounded crown over the door, stepped slabs lightening upward. The dark
 	# strip's underside is 2.56, keeping the 2.5 m clearance over the doorway.
-	_slab(detail, Vector3(-2.2, 2.56, -0.10), Vector3(2.2, 2.62, 0.74), C_PORT_D)
-	_slab(shell, Vector3(-2.2, 2.62, -0.10), Vector3(2.2, 3.12, 0.78), C_PORT)
-	_slab(shell, Vector3(-2.02, 3.12, -0.10), Vector3(2.02, 3.38, 0.745), Color(0.839, 0.494, 0.184))
-	_slab(shell, Vector3(-1.78, 3.38, -0.10), Vector3(1.78, 3.60, 0.71), Color(0.871, 0.533, 0.220))
-	_slab(shell, Vector3(-1.46, 3.60, -0.10), Vector3(1.46, 3.77, 0.675), Color(0.902, 0.573, 0.255))
-	_slab(shell, Vector3(-1.02, 3.77, -0.10), Vector3(1.02, 3.88, 0.64), Color(0.933, 0.612, 0.290))
+	_slab(detail, Vector3(-2.2, 2.56, -0.018), Vector3(2.2, 2.62, 0.74), C_PORT_D)
+	_slab(shell, Vector3(-2.2, 2.62, -0.018), Vector3(2.2, 3.12, 0.78), C_PORT)
+	_slab(shell, Vector3(-2.02, 3.12, -0.018), Vector3(2.02, 3.38, 0.745), Color(0.839, 0.494, 0.184))
+	_slab(shell, Vector3(-1.78, 3.38, -0.018), Vector3(1.78, 3.60, 0.71), Color(0.871, 0.533, 0.220))
+	_slab(shell, Vector3(-1.46, 3.60, -0.018), Vector3(1.46, 3.77, 0.675), Color(0.902, 0.573, 0.255))
+	_slab(shell, Vector3(-1.02, 3.77, -0.018), Vector3(1.02, 3.88, 0.64), Color(0.933, 0.612, 0.290))
 	detail.lettering("ADMINISTRATION", Vector3(0.0, 2.87, 0.792), 2.70, 0.26, C_CREAM_LT)
 	detail.lettering("100", Vector3(0.0, 3.49, 0.722), 0.42, 0.16, C_CREAM_LT)
 	# Wayfinding on the left pylon, a dark sign so its letters glow at night.
@@ -119,7 +215,7 @@ func _portico(shell: RefCounted, detail: RefCounted, lights: Node) -> void:
 
 
 func _upper(shell: RefCounted, detail: RefCounted, lights: Node, h: float) -> void:
-	var s2y0: float = h               # 5.8, walls rest on the first-storey ledge
+	var s2y0: float = h + .012           # Seat in the slab above the room ceiling.
 	var s2y1: float = h + 3.35        # 9.15
 	var s3y1: float = 12.0
 	# Storey 2 shell: front, sides, rear, roof slab. The block is hollow, so
@@ -163,14 +259,15 @@ func _upper(shell: RefCounted, detail: RefCounted, lights: Node, h: float) -> vo
 	_atom(detail, Vector3(0.0, 7.55, 0.125), 1.05, Color(0.078, 0.231, 0.290), C_ORANGE)
 	shell.frame = ss
 	detail.frame = sd
-	# Storey 3 street front: ribbon glass under the skyline fascia sign.
+	# High ventilation band. The street arch now carries the plant name.
 	_face_front(shell, detail, lights, -1.15, 13.5, 12.6, 9.72, 10.78, 12, s2y1, s3y1)
 	shell.frame = ss * Transform3D(Basis(), Vector3(0.0, 0.0, -1.15))
 	detail.frame = sd * Transform3D(Basis(), Vector3(0.0, 0.0, -1.15))
-	_slab(shell, Vector3(-12.9, 10.95, 0.0), Vector3(12.9, 11.62, 0.13), C_SIGN_BG)
-	shell.lettering("SPRINGFIELD NUCLEAR POWER PLANT", Vector3(0.0, 11.285, 0.159), 22.5, 0.46, C_SIGN_INK)
-	lights.signboard(shell.frame, "SPRINGFIELD NUCLEAR POWER PLANT", 0.0, 11.285, 25.8, 0.67, C_SIGN_BG, C_SIGN_INK, 0.13)
-	_slab(detail, Vector3(-12.9, 10.89, 0.0), Vector3(12.9, 10.95, 0.124), C_TRIM_INK)
+	for bay in 12:
+		var x := (bay-5.5)*2.1
+		shell.panel(x, 11.25, .022, 1.79, .53, C_TRIM_INK)
+		for slat in 4:
+			detail.box(Vector3(x, 11.05+slat*.13, .068), Vector3(1.79, .056, .12), C_WALL)
 	shell.frame = ss
 	detail.frame = sd
 	# Ribbon windows along both sides and the rear of each added storey.

@@ -25,6 +25,7 @@ func setup(app: Node, lots: Array) -> void:
 		_gallery()
 		_mains()
 		_corridor()
+		_shift_break()
 		_windows()
 		_structure.bake(self, "Trusses and gallery", app.shells.paint, 62)
 		_sky.vertex_color_use_as_albedo = true
@@ -36,6 +37,215 @@ func setup(app: Node, lots: Array) -> void:
 		_structure = null
 		_vista = null
 		break
+
+
+# Fixtures share the existing static mesh. East wall local X points south,
+# local Z measures out from the wall toward the lunch table.
+func _shift_break() -> void:
+	_structure.frame = Transform3D(Basis(Vector3.UP, -PI/2), Vector3(32, 0, -12.29))
+	_vending_stock()
+	_structure.frame = Transform3D(Basis(Vector3.UP, -PI/2), Vector3(32, 0, -9.8))
+	_tea_counter()
+	_shift_board()
+	_structure.frame = Transform3D(Basis(Vector3.RIGHT, -PI/2), Vector3(26.85, .781, -7.83))
+	_crossword()
+	_structure.frame = Transform3D(Basis(Vector3.UP, PI), Vector3(26.6, 0, -.002))
+	_lunch_clock()
+	for i in 2:
+		var axis := Vector3(4.5, 0, -8.991) if i == 0 else Vector3(4.516, 0, -16.4345)
+		_structure.frame = Transform3D(Basis(Vector3.UP, PI/2), axis)
+		_boiler_trim(i)
+	_structure.frame = Transform3D.IDENTITY
+
+
+func _vending_stock() -> void:
+	# The original glass is opaque. Place the shallow display between its
+	# front surface and the inner lip of the 20 mm bezel.
+	var swatches := [Color("e85056"), GOLD, Color("68d5b6"), Color("61aeda"), Color("ab80cb")]
+	for row in 4:
+		var base := 1.007 + row*.174
+		_structure.box(Vector3(0, base, .859), Vector3(.47, .015, .017), SILVER)
+		for col in 5:
+			if (row == 1 and col == 2) or (row == 3 and col == 4):
+				continue
+			var x := (col-2)*.092
+			var tint: Color = swatches[(col+row*2)%5]
+			if row < 2:
+				_structure.box(Vector3(x, base+.066, .856), Vector3(.068, .115, .012), tint)
+				for h: float in [.014, .12]:
+					_structure.panel(x, base+h, .865, .064, .009, SILVER)
+				_bar(Vector3(x-.032,base+.042,.865), Vector3(x+.032,base+.078,.865), .018,.003,IVORY)
+				_structure.panel(x, base+.095, .866, .033, .007, INK)
+			else:
+				_structure.box(Vector3(x, base+.064, .857), Vector3(.074, .112, .013), tint)
+				for h: float in [.015, .114]:
+					_structure.panel(x, base+h, .865, .078, .012, tint.lightened(.37))
+				_pipe(Vector3(x,base+.07,.864),Vector3(x,base+.07,.866),.028,IVORY)
+				_structure.panel(x, base+.072, .868, .047, .014, tint.darkened(.35))
+	_structure.panel(-.11, 1.8, .827, .825, .096, INK)
+	_structure.lettering("FIZZ  &  CHIPS", Vector3(-.11,1.8,.834),.72,.068,IVORY)
+	_structure.panel(-.45, 1.203, .828, .19, .095, IRON)
+	_structure.lettering("75c", Vector3(-.45,1.203,.836),.142,.062,GOLD)
+	_structure.panel(-.44, 1.027, .844, .009, .093, SILVER)
+	_structure.panel(0, .466, .854, .387, .205, INK)
+	_structure.box(Vector3(0,.504,.866), Vector3(.369,.101,.02),STEEL)
+	_structure.panel(0, .46, .879, .364, .012, SILVER)
+	for i in 5:
+		_structure.panel(-.436,.343+i*.039,.826,.192,.017,IRON)
+
+
+func _tea_counter() -> void:
+	var walnut := Color("723c35")
+	var honey := Color("b86a46")
+	_structure.box(Vector3(0,.918,1.101),Vector3(3.796,.05,.016),walnut)
+	_structure.box(Vector3(0,.066,.971),Vector3(3.595,.13,.026),IRON)
+	for i in 6:
+		var x := (i-2.5)*.6
+		_structure.box(Vector3(x,.515,.973),Vector3(.589,.759,.027),walnut)
+		_structure.panel(x,.427,.991,.522,.51,honey)
+		_structure.panel(x,.79,.991,.522,.139,honey)
+		for y: float in [.625,.79]:
+			_pipe(Vector3(x,y,.99),Vector3(x,y,1.031),.025,GOLD)
+	# Tray recessed at the back. Leave the loose mug at (.2,.94,.7)
+	# and the outlet at (-.5,1.15,0) clear.
+	_structure.box(Vector3(-1.132,.948,.347),Vector3(1.22,.016,.623),walnut)
+	_structure.box(Vector3(-1.132,.957,.347),Vector3(1.173,.005,.577),honey)
+	var brewer := Vector3(-1.38,.96,.326)
+	# Only the fixed appliances rise beyond the existing counter collision.
+	# Leave the working surface in front and beside the loose mug untouched.
+	var tray := StaticBody3D.new()
+	tray.name = "Coffee service"
+	tray.collision_layer = preload("res://lib/layers.gd").WORLD | preload("res://lib/layers.gd").HAND_WORLD
+	tray.collision_mask = 0
+	tray.transform = _structure.frame
+	add_child(tray)
+	_service_shape(tray,brewer+Vector3(0,.286,0),Vector3(.455,.604,.49))
+	_service_shape(tray,Vector3(-.938,1.062,.39),Vector3(.253,.233,.108))
+	_service_shape(tray,Vector3(-.707,1.025,.44),Vector3(.14,.157,.149))
+	_structure.box(brewer+Vector3(0,.286,-.161),Vector3(.425,.57,.16),IRON)
+	_structure.box(brewer+Vector3(0,.041,0),Vector3(.453,.082,.484),INK)
+	_structure.box(brewer+Vector3(0,.509,0),Vector3(.455,.165,.494),Color("8372ae"))
+	_structure.panel(-1.38,1.47,.578,.395,.105,INK)
+	_structure.lettering("BREW",Vector3(-1.421,1.47,.585),.2,.05,IVORY)
+	_structure.panel(-1.237,1.47,.586,.048,.04,Color("87eb97"))
+	_pipe(Vector3(-1.38,1.346,.382),Vector3(-1.38,1.391,.382),.085,INK)
+	_pipe(Vector3(-1.38,1.042,.382),Vector3(-1.38,1.082,.382),.142,SILVER)
+	_pipe(Vector3(-1.38,1.082,.382),Vector3(-1.38,1.244,.382),.127,Color("442333"))
+	_pipe(Vector3(-1.38,1.244,.382),Vector3(-1.38,1.292,.382),.11,Color("98bbc4"))
+	_pipe(Vector3(-1.38,1.292,.382),Vector3(-1.38,1.315,.382),.123,INK)
+	for y: float in [1.104,1.264]:
+		_bar(Vector3(-1.291,y,.382),Vector3(-1.181,y,.382),.026,.032,INK)
+	_bar(Vector3(-1.181,1.104,.382),Vector3(-1.181,1.264,.382),.028,.032,INK)
+	for i in 2:
+		var p := Vector3(-1.011+i*.146,.96,.39)
+		_pipe(p,p+Vector3.UP*(.245-i*.063),.049,IVORY)
+		for j in 8-i*3:
+			var rim := p+Vector3.UP*(.089+j*.021)
+			_pipe(rim,rim+Vector3.UP*.009,.054,Color("d29c65"))
+		var top := p+Vector3.UP*(.245-i*.063)
+		_pipe(top,top+Vector3.UP*.002,.041,walnut)
+	_structure.box(Vector3(-.707,1.006,.44),Vector3(.14,.092,.149),TEAL)
+	for i in 6:
+		_structure.box(Vector3(-.707,1.06,.386+i*.021),Vector3(.104,.061+i%3*.01,.016),IVORY if i<3 else Color("ed8298"))
+	_structure.box(Vector3(-1.17,2.029,.023),Vector3(.947,.675,.048),IVORY)
+	_structure.lettering("KEEP THIS",Vector3(-1.17,2.177,.055),.814,.157,INK)
+	_structure.lettering("AREA CLEAN",Vector3(-1.17,1.905,.055),.849,.155,Color("aa3441"))
+
+
+func _service_shape(tray: StaticBody3D, center: Vector3, size: Vector3) -> void:
+	var collider := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collider.position = center
+	collider.shape = shape
+	tray.add_child(collider)
+
+
+func _shift_board() -> void:
+	_structure.box(Vector3(.654,1.979,.028),Vector3(2.242,1.288,.061),Color("6c3c39"))
+	_structure.panel(.654,1.979,.064,2.134,1.179,Color("cc8c56"))
+	_structure.panel(.275,2.414,.069,1.238,.207,INK)
+	_structure.lettering("SHIFT SWAPS",Vector3(.275,2.414,.076),1.078,.127,IVORY)
+	var notes := [IVORY,Color("ffa6b6"),Color("a7dad8"),Color("ffe18c")]
+	for i in 6:
+		var save := _structure.frame
+		var at := Vector3(-.176+(i%3)*.416,1.681+floorf(i/3.0)*.416,.074)
+		_structure.frame = save*Transform3D(Basis(Vector3.BACK, .082 if i%2 else -.12),at)
+		_structure.panel(0,0,0,.303,.342,notes[i%4])
+		_structure.panel(-.028,.093,.003,.179,.027,IRON)
+		for line in 4:
+			_structure.panel(-.016,-.093+line*.039,.003,.147+.032*((line+i)%3),.008,STEEL)
+		_pipe(Vector3(0,.143,.002),Vector3(0,.143,.023),.016,Color("bd3541"))
+		_structure.frame = save
+	_structure.panel(1.299,2.013,.077,.644,.903,IVORY)
+	_structure.panel(1.299,2.184,.083,.584,.472,Color("4783bd"))
+	_pipe(Vector3(1.445,2.305,.085),Vector3(1.445,2.305,.088),.078,GOLD)
+	_structure.face(Vector3(1.011,1.957,.09),Vector3(1.478,1.957,.09),Vector3(1.195,2.328,.09),TEAL)
+	_structure.face(Vector3(1.148,1.958,.094),Vector3(1.587,1.958,.094),Vector3(1.408,2.18,.094),IRON)
+	for i in 7:
+		for j in 4:
+			_structure.panel(1.058+i*.08,1.631+j*.082,.084,.067,.062,COPPER if i==5 and j==1 else SILVER)
+
+
+func _crossword() -> void:
+	# Printed insert on the south end of the table, opposite the loose can.
+	_structure.panel(0,0,0,.343,.437,IVORY)
+	_structure.lettering("LUNCH PUZZLE",Vector3(0,.171,.001),.306,.032,INK)
+	_structure.panel(0,-.026,.001,.307,.307,INK)
+	for row in 11:
+		for col in 11:
+			if (row*3+col*7)%13 in [2,6] or (row==5 and col in [1,9]):
+				continue
+			_structure.panel((col-5)*.0276,(row-5)*.0276-.026,.002,.025,.025,IVORY)
+
+
+func _lunch_clock() -> void:
+	for i in 2:
+		var x := -2.8 if i==0 else 2.8
+		_vent(x,2.279,2.248,.751)
+	_structure.panel(0,1.047,.005,9.46,.109,STEEL)
+	var center := Vector3(0,2.421,0)
+	_pipe(center,center+Vector3.BACK*.105,.634,IRON)
+	center.z = .109
+	_pipe(center-Vector3.BACK*.008,center,.572,IVORY)
+	for i in 12:
+		var axis := Vector3.UP.rotated(Vector3.BACK,i*TAU/12)
+		_bar(center+axis*.454,center+axis*.532,.028,.014,INK)
+	center.z += .021
+	_bar(center,center+Vector3(-.094,.298,0),.048,.02,IRON)
+	_bar(center,center+Vector3(-.364,.233,.013),.031,.016,INK)
+	_pipe(center,center+Vector3.BACK*.033,.056,COPPER)
+
+
+func _boiler_trim(index: int) -> void:
+	# Follow the vessel, including the slight axis offset of the rotated model.
+	# Keep the two existing service ports on the sides of each shell clear.
+	for height: float in [.262,.843,2.018,2.902]:
+		for k in 28:
+			var a := Vector3.BACK.rotated(Vector3.UP,k*TAU/28)*.657+Vector3.UP*height
+			var d := Vector3.BACK.rotated(Vector3.UP,(k+1)*TAU/28)*.657+Vector3.UP*height
+			_bar(a,d,.066,.035,IRON)
+			if k%2==0:
+				var radial := (a-Vector3.UP*height).normalized()
+				_pipe(a,a+radial*.032,.021,SILVER)
+	_structure.box(Vector3(0,1.457,.597),Vector3(.829,.762,.142),INK)
+	_structure.panel(0,1.457,.672,.772,.705,IVORY)
+	_structure.panel(0,1.669,.676,.766,.246,GOLD)
+	_structure.lettering("HOT WATER",Vector3(0,1.669,.684),.705,.119,INK)
+	_structure.lettering("B-01" if index==0 else "B-02",Vector3(0,1.338,.687),.676,.272,IRON)
+	for side: int in [-1,1]:
+		for h: float in [1.125,1.79]:
+			_pipe(Vector3(side*.362,h,.674),Vector3(side*.362,h,.69),.014,STEEL)
+	var gauge := Vector3(0,2.456,.623)
+	_pipe(gauge,gauge+Vector3.BACK*.086,.241,IRON)
+	gauge.z = .716
+	_pipe(gauge-Vector3.BACK*.009,gauge,.203,IVORY)
+	for i in 11:
+		var axis := Vector3.UP.rotated(Vector3.BACK,(i-5)*.426)
+		_bar(gauge+axis*.138,gauge+axis*.186,.015,.008,COPPER if i<3 else INK)
+	gauge.z += .012
+	_bar(gauge,gauge+Vector3(.069 if index==0 else -.099,.116,0),.016,.008,Color("c73646"))
+	_pipe(gauge,gauge+Vector3.BACK*.012,.023,IRON)
 
 
 func _daylight(hour: float) -> void:
@@ -61,14 +271,14 @@ func _steelwork() -> void:
 		for side: int in [-1, 1]:
 			var center := 16.0 + side * 8.61
 			_structure.box(Vector3(center, 4.921, z), Vector3(14.78, 0.144, 0.226), IRON)
-			_structure.box(Vector3(center, 4.841, z), Vector3(14.78, 0.041, 0.295), STEEL)
+			_structure.box(Vector3(center, 4.841, z), Vector3(14.792, 0.041, 0.295), STEEL)
 			for i in 14:
 				var x := center - 7.39 + i * 1.055
 				var a := Vector3(x, 4.964 if i % 2 == 0 else 5.59, z)
 				var b := Vector3(x + 1.055, 5.59 if i % 2 == 0 else 4.964, z)
 				_bar(a, b, 0.095, 0.103, STEEL)
 			for i in 8:
-				var x := center - 7.39 + i * 2.11
+				var x := center - 7.253 + i * 2.072
 				_structure.box(Vector3(x, 4.977, z), Vector3(0.265, 0.224, 0.245), IRON)
 				for face: int in [-1, 1]:
 					_structure.panel(x, 4.953, z + face * 0.13, 0.06, 0.063, SILVER)
@@ -187,6 +397,7 @@ func _corridor() -> void:
 	_structure.panel(16.49, 1.743, -29.959, 4.746, 0.781, TEAL)
 	_structure.lettering("NORTH HALL", Vector3(16.49, 1.743, -29.946), 3.988, 0.489, IVORY)
 	_vent_wall()
+	_grid_wall()
 
 
 func _vent_wall() -> void:
@@ -194,6 +405,28 @@ func _vent_wall() -> void:
 	for y: float in [2.143, 3.494]:
 		_vent(0, y, 4.562, 1.13)
 	_structure.frame = Transform3D.IDENTITY
+
+
+func _grid_wall() -> void:
+	# A blue service grid behind the 7G bay, with twin intake vents to its
+	# west. The chunky bars part around the hung sector sign, never across it.
+	_structure.frame = Transform3D(Basis.IDENTITY, Vector3(0, 0, -29.99))
+	for y: float in [1.45, 3.15]:
+		_vent(2.0, y, 1.9, 1.0)
+	for i in 7:
+		var x := 3.55 + i * 1.22
+		if x > 6.5 and x < 10.5:
+			_grid_bar(x, 0.25, 2.55)
+			_grid_bar(x, 3.85, 5.3)
+		else:
+			_grid_bar(x, 0.25, 5.3)
+	for y: float in [1.35, 4.0, 4.95]:
+		_structure.box(Vector3(7.21, y, 0.018), Vector3(7.5, 0.07, 0.036), STEEL)
+	_structure.frame = Transform3D.IDENTITY
+
+
+func _grid_bar(x: float, a: float, b: float) -> void:
+	_structure.box(Vector3(x, (a + b) / 2, 0.024), Vector3(0.075, b - a, 0.048), STEEL)
 
 
 func _windows() -> void:
