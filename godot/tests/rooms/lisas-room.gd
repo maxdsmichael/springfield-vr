@@ -199,9 +199,12 @@ func _saxophone(t: Node) -> void:
 	t.check("Lisa's saxophone is there to pick up, with its behaviour", sax != null and player != null)
 	if sax == null or player == null:
 		return
-	var where := _at(0.73, 1.5, 0.0)   # its place on its stand
-	t.check("its mouthpiece is where the behaviour thinks (%.3f m off)" % player.mouthpiece().distance_to(where + Vector3(0, 0.75, 0.155)),
-			player.mouthpiece().distance_to(where + Vector3(0, 0.75, 0.155)) < 0.01)
+	var tip := Vector3(0, 0, -INF)   # the model's own: on its stand nothing reaches further south
+	for corner: Vector3 in sax.looks.mesh.get_faces():
+		var point := sax.looks.global_transform * corner
+		tip = point if point.z > tip.z else tip
+	t.check("its mouthpiece is where the behaviour thinks (%.4f m off)" % player.mouthpiece().distance_to(tip),
+			player.mouthpiece().distance_to(tip) < 0.005)
 	var pulled := {}
 	var real_trigger: Callable = t.app.grabber.trigger
 	t.app.grabber.trigger = func(c: XRController3D) -> bool: return pulled.get(c, false)
