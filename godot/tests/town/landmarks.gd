@@ -24,10 +24,48 @@ func _press(target: Node, code: int) -> void:
 	target._input(key)
 
 
+# Exercise the settings path as well as the defaults. At unlimited range
+# both the outline and the mesh must stay visible.
+func _detail(house: Node) -> void:
+	var saved: float = house.distance_lod
+	var mesh: GeometryInstance3D
+	var stroke: GeometryInstance3D
+	var tier := 0.
+	for pair: Array in house._distance_lod:
+		var item := pair[0] as GeometryInstance3D
+		if item.material_override == house.ink_material or item.material_override == house.line_material:
+			stroke = item
+			tier = pair[1]
+		else:
+			mesh = item
+		if mesh and stroke:
+			break
+	_check(mesh != null and stroke != null, "small objects and strokes use distance settings")
+	if not mesh or not stroke:
+		return
+	house.set_distance_lod(.8)
+	_check(mesh.visibility_range_end >= 20.8, "small objects stay through a long hallway")
+	_check(stroke.visibility_range_end >= 8.79, "strokes stay past the old hard cut")
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		_check(mesh.visibility_range_end_margin > 0 and
+			mesh.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF,
+			"Forward+ fades props before culling")
+	_check(house._ink_ranges.size() <= 3 and house._ink_ranges.has(tier), "shared outline materials")
+	for paint: ShaderMaterial in house._ink_ranges[tier]:
+		_check(is_equal_approx(paint.get_shader_parameter("ink_end"), stroke.visibility_range_end),
+			"ink tapers to its cull distance")
+	house.set_distance_lod(0.)
+	_check(mesh.visibility_range_end == 0 and stroke.visibility_range_end == 0, "unlimited detail")
+	for paint: ShaderMaterial in house._ink_ranges[tier]:
+		_check(paint.get_shader_parameter("ink_end") == 0., "no taper at unlimited range")
+	house.set_distance_lod(saved)
+
+
 func run(app: Node) -> void:
 	await _frames(12)
 	var places: Dictionary = app.destinations
 	var eye: Camera3D = app.player.head
+	_detail(app.house)
 	var pilot: Node = app.get_node("Opening")
 	var body: CharacterBody3D = app.player.body
 	for pair: Array in [[KEY_9,"square"],[KEY_0,"row-03"],[KEY_BRACKETLEFT,"row-02"],

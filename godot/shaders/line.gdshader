@@ -5,6 +5,10 @@ render_mode unshaded, cull_disabled, skip_vertex_transform;
 
 uniform float width_px = 2.5;
 
+// The two meshes of an outlined prop share one range. Keep the taper
+// geometric so the surface stays opaque in both eyes, even in Compatibility.
+uniform float ink_end = 0.0;
+
 void vertex() {
 	vec4 va = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec4 vb = MODELVIEW_MATRIX * vec4(CUSTOM0.xyz, 1.0);
@@ -23,7 +27,11 @@ void vertex() {
 		a = mix(a, b, (0.001 - a.w) / (b.w - a.w));
 	}
 	vec2 n = length(d) > 1e-5 ? normalize(vec2(-d.y, d.x)) : vec2(0.0);
-	a.xy += n * CUSTOM0.w * width_px / VIEWPORT_SIZE * a.w;
+	float width = width_px;
+	if (ink_end > 0.0) {
+		width *= 1.0 - smoothstep(0.5 * ink_end, 0.93 * ink_end, length(va.xyz));
+	}
+	a.xy += n * CUSTOM0.w * width / VIEWPORT_SIZE * a.w;
 	POSITION = a;
 }
 

@@ -65,6 +65,7 @@ var _user_models := -1          # whether Media.folder("models") holds any .glb:
 var _repaint_queue := []           # rooms still to repaint for a change of sky, one a frame
 var _window_paints := {}          # panes seen from outside even when their room is not drawn
 var sashes: Array[Holdable] = []
+var _ink_ranges := {}             # unscaled reach -> shared silhouette and crease paints
 var _distance_lod: Array = []      # [GeometryInstance3D, the visibility_range_end _apply_distance_lod gave it]
 # How far the small props and outlines _apply_distance_lod picks out are drawn, times the distances it gives them:
 # Use 0.8 for busy crossings. The comparison level can still use 0 to draw them at any distance.
@@ -1390,6 +1391,7 @@ static func _sample_mesh_colour(mi: MeshInstance3D, img_cache: Dictionary) -> Co
 # and sub-pixel outline shimmer before draw calls are even submitted to GLES3. These are the distances at
 # distance_lod 1. The benchmark can vary this once the batches have been built.
 func _apply_distance_lod() -> void:
+	var pc := OS.has_feature("pc")
 	for child in get_children():
 		if not (child is Node3D) or child == _solids or child == view or child == walls:
 			continue
@@ -1423,6 +1425,15 @@ func _apply_distance_lod() -> void:
 			else:
 				mesh_end = 0.0
 				outline_end = 14.0
+			# PC rooms can show a whole corridor. A visible prop should survive
+			# the trip through it. Keep the existing distances for mobile.
+			if pc:
+				if mesh_end > 0.0:
+					# Keep the fade beyond a 16 m sightline even at .8.
+					# At PC detail (1.25), finish before the town group ends.
+					mesh_end = 26.0 + diag * 16.0
+				# Start thinning where the old outline would have vanished.
+				outline_end *= 2.0
 			# Keep the entry hardware and the mailbox lid with their
 			# frames across the street. Only the fine outlines fall away.
 			if rname == "front-hall" and extras(mi.get_parent()).get("entrance", false):
@@ -1440,9 +1451,22 @@ func _apply_distance_lod() -> void:
 					own_ink = own_ink or sub.material_override == ink_material
 					sub.visibility_range_end = outline_end
 					_distance_lod.append([sub, outline_end])
+					if pc:
+						_range_ink(sub, outline_end)
 			if mesh_end > 0.0 and own_ink:
 				mi.visibility_range_end = mesh_end
 				_distance_lod.append([mi, mesh_end])
+
+
+# The Compatibility renderer has very little space for per-instance
+# uniforms. Three pairs of paints cover the whole house. Assign them at
+# the renderer so behaviours can still recognise the original ink nodes
+# by material_override, just as they do for merged geometry.
+func _range_ink(part: MeshInstance3D, reach: float) -> void:
+	if not _ink_ranges.has(reach):
+		_ink_ranges[reach] = [ink_material.duplicate(), line_material.duplicate()]
+	var brush: ShaderMaterial = _ink_ranges[reach][int(part.material_override == line_material)]
+	RenderingServer.instance_geometry_set_material_override(part.get_instance(), brush.get_rid())
 
 
 # How far the small props and outlines _apply_distance_lod picks out are drawn (distance_lod): 1 as it set them,
@@ -1451,9 +1475,18 @@ func _apply_distance_lod() -> void:
 # still drawn on their own.
 func set_distance_lod(scale: float) -> void:
 	distance_lod = scale
+	for distance: float in _ink_ranges:
+		for paint: ShaderMaterial in _ink_ranges[distance]:
+			paint.set_shader_parameter("ink_end", distance * scale)
+	var fade := OS.has_feature("pc") and RenderingServer.get_current_rendering_method() == "forward_plus"
 	for pair: Array in _distance_lod:
 		if is_instance_valid(pair[0]):
-			(pair[0] as GeometryInstance3D).visibility_range_end = pair[1] * scale
+			var part := pair[0] as GeometryInstance3D
+			var reach: float = pair[1] * scale
+			part.visibility_range_end = reach
+			if fade and part.material_override != ink_material and part.material_override != line_material:
+				part.visibility_range_end_margin = minf(8.0, reach * .2)
+				part.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 
 func _crown_paint() -> ShaderMaterial:
@@ -1942,6 +1975,9 @@ func show_ink(silhouette: float, line_width: float) -> void:
 			n.visible = line_width > 0.0
 	ink_material.set_shader_parameter("ink", silhouette)
 	line_material.set_shader_parameter("width_px", line_width)
+	for paints: Array in _ink_ranges.values():
+		paints[0].set_shader_parameter("ink", silhouette)
+		paints[1].set_shader_parameter("width_px", line_width)
 
 
 # A room's lights, off or on. No lamps are simulated: the house is drawn in flat colours, and lamps
