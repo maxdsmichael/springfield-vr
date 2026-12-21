@@ -53,6 +53,8 @@ func setup(app: Node, lots: Array) -> void:
 		_b = Batch.new()
 		_labels = Batch.new()
 		_gondolas()
+		_small_goods()
+		_snacks()
 		_b.bake(self, "Aisle stock", paint, 29)
 		# Batch has a 12 m return margin. Allow the lettering to wake at 10 m.
 		_labels.bake(self, "Shelf labels", paint, 22)
@@ -83,10 +85,11 @@ func _seal(x: float, y: float, depth: float, radius: float, ink: Color, burst :=
 
 # Tapered sections keep bottle shoulders, feet, cup rims and lids legible
 # in stereo. Only the top and bottom of each stack need end caps.
+# One flat facet faces local +Z, so a label lies on it instead of standing off.
 func _lathe(at: Vector3, profile: Array, colors: Array, sides := 10) -> void:
 	for i in sides:
-		var a := Vector3.BACK.rotated(Vector3.UP, TAU * i / sides)
-		var b := Vector3.BACK.rotated(Vector3.UP, TAU * (i + 1) / sides)
+		var a := Vector3.BACK.rotated(Vector3.UP, TAU * (i - .5) / sides)
+		var b := Vector3.BACK.rotated(Vector3.UP, TAU * (i + .5) / sides)
 		var u: Vector2 = profile[0]
 		var bottom := at + Vector3.UP * u.y
 		_b.face(bottom, bottom + b * u.x, bottom + a * u.x, colors[0])
@@ -153,6 +156,8 @@ func _checkout() -> void:
 			_b.panel(x, h + .093, .141, .079, .036, SUN)
 			_b.panel(x, h + .09, .144, .047, .018, INK)
 		_b.box(Vector3(-.757, h + .025, .183), Vector3(1.242, .032, .018), EGG)
+	for x: float in [-1.396, -.118]:
+		_b.box(Vector3(x, .47, .1), Vector3(.018, .584, .2), INK)
 	# Rubber mat inset beside the register.
 	_at(9.12, 2.476, .923, Vector3.LEFT)
 	_b.frame.basis *= Basis(Vector3.RIGHT, -PI * .5)
@@ -164,10 +169,14 @@ func _checkout() -> void:
 	_b.panel(0, .031, .008, .212, .035, CREAM)
 	_at(8.897, 3.568, .922, Vector3.LEFT)
 	_lathe(Vector3.ZERO, [Vector2(.07, 0), Vector2(.071, .013), Vector2(.071, .178), Vector2(.074, .19)], [STEEL, PINK, STEEL], 16)
-	_type("GIVE", 0, .102, .075, .113, .054, INK)
+	var tin := _b.frame
+	for i in 4:
+		_b.frame = tin.rotated_local(Vector3.UP, (i - 1.5) * .37)
+		_type("GIVE"[i], 0, .102, .0735, .03, .038, INK)
+	_b.frame = tin
 	_b.box(Vector3(0, .191, 0), Vector3(.077, .003, .012), INK)
 	# The pink bargain card stands on the small table by the door.
-	_at(8.368, 1.224, .737, Vector3.LEFT)
+	_at(8.368, 1.0, .737, Vector3.LEFT)
 	_b.box(Vector3(0, .232, 0), Vector3(.046, .464, .034), Color("9B5D39"))
 	_b.box(Vector3(0, .553, 0), Vector3(.72, .391, .03), PLUM)
 	_b.box(Vector3(0, .553, .019), Vector3(.7, .371, .017), PINK)
@@ -179,11 +188,12 @@ func _checkout() -> void:
 	_type("TABLE", 0, .52, .036, .365, .082, INK)
 	_type("ANY ITEM 10c", 0, .408, .037, .413, .039, PLUM)
 	for i in 3:
-		_lathe(Vector3(-.366, 0, -.196 + .146 * i), [Vector2(.061, 0), Vector2(.063, .13), Vector2(.063, .145)], [PACKS[i], STEEL])
+		_lathe(Vector3(-.24, 0, -.196 + .146 * i), [Vector2(.061, 0), Vector2(.063, .13), Vector2(.063, .145)], [PACKS[i], STEEL])
 
 
 func _dispenser() -> void:
-	_at(11.686, 3.57, .9, Vector3.LEFT)
+	# The drinks island stands on the shop floor, north of the till, for customers.
+	_at(9.006, 5.85, .9, Vector3.LEFT)
 	_b.box(Vector3(0, .672, -.199), Vector3(.891, .057, .475), VIOLET)
 	_b.box(Vector3(0, .295, .003), Vector3(.831, .023, .042), VIOLET)
 	for i in 2:
@@ -206,35 +216,43 @@ func _dispenser() -> void:
 	_b.box(Vector3(0, .696, .032), Vector3(.579, .096, .043), VIOLET)
 	_type("SQUISHEE", 0, .696, .057, .476, .067, FOIL)
 	for i in 5:
-		_b.box(Vector3(-.423, .163 + i * .035, -.164), Vector3(.012, .017, .218), INK)
-	_at(11.566, 2.68, .9, Vector3.LEFT)
-	_b.box(Vector3(0, .382, .019), Vector3(.294, .022, .018), INK)
-	_b.box(Vector3(0, .289, -.077), Vector3(.188, .109, .179), Color("4D303B"))
-	_b.box(Vector3(.103, .153, -.097), Vector3(.047, .1, .043), INK)
-	_type("COFFEE", 0, .462, .02, .237, .052, CREAM)
+		for side in [-1, 1]:
+			_b.box(Vector3(side * .423, .163 + i * .035, -.164), Vector3(.012, .017, .218), INK)
+		# The back shows from the beer aisle.
+		_b.box(Vector3(0, .37 + i * .045, -.404), Vector3(.52, .02, .012), INK)
+	_at(8.964, 6.62, .9, Vector3.LEFT)
+	_b.box(Vector3(0, .43, .004), Vector3(.342, .016, .012), INK)
+	_b.box(Vector3(0, .345, -.13), Vector3(.17, .15, .15), Color("4D303B"))
+	_b.box(Vector3(0, .245, -.13), Vector3(.05, .05, .05), INK)
+	_b.box(Vector3(.1, .13, -.13), Vector3(.05, .1, .03), INK)
+	_type("COFFEE", 0, .466, .004, .237, .046, CREAM)
 	for j in 2:
-		_at(12.46, 1.855 + j * 1.31, 0, Vector3.LEFT)
+		_at(13.09, 3.055 + j * 1.31, 0, Vector3.LEFT)
 		_b.panel(0, 1.21, .006, 1.196, 1.97, INK)
 		_b.panel(.163, 1.23, .014, .813, 1.802, TEAL if j else Color("CB2E28"))
 		_seal(.165, 1.525, .018, .367, LEAF if j else ORANGE, true)
-		_type("NUKE" if j else "BUZZ", .165, 1.495, .024, .722, .34, FOIL)
+		_type("NUKE" if j else "BUZZ", .163, 1.495, .024, .66, .32, FOIL)
 		_type("COLA", .161, 1.18, .027, .539, .134, SUN)
 		for k in 5:
 			_b.box(Vector3(-.401, 1.504 - k * .126, .018), Vector3(.192, .095, .045), PACKS[k])
 		_b.box(Vector3(.11, .462, .053), Vector3(.68, .198, .092), INK)
+		_b.box(Vector3(-.401, .822, .016), Vector3(.13, .15, .02), STEEL)
+		_b.box(Vector3(-.401, .85, .028), Vector3(.012, .052, .006), INK)
+		_b.box(Vector3(-.401, .776, .028), Vector3(.07, .026, .006), INK)
+
 
 func _news() -> void:
-	# The magazine stand faces into the store. The opposite bin holds wrapped sandwiches.
+	# Both bins stand under the west window and face into the store.
 	for j in 2:
-		var start := 9.27 if j == 0 else 5.673
-		var count := 5 if j == 0 else 8
+		var center := 3.32 if j == 0 else 4.93
+		var count := 5 if j == 0 else 7
 		for row in 2:
 			var h := .753 if row else .483
 			var n := .359 if row else .561
 			for i in count:
 				if j == 1 and not row and i >= 4:
 					continue
-				_at(start - i * .256, n, h, Vector3.FORWARD)
+				_at(center + (count * .5 - .5 - i) * .256, n, h, Vector3.FORWARD)
 				var tint: Color = PACKS[(i * 5 + row) % 14]
 				_b.frame = _b.frame.rotated_local(Vector3.RIGHT, -.23)
 				_b.box(Vector3(0, .128, 0), Vector3(.235, .257, .078), EGG if j else tint)
@@ -245,8 +263,8 @@ func _news() -> void:
 				else:
 					_b.box(Vector3(0, .121, 0), Vector3(.239, .097, .083), CREAM)
 					_b.panel(0, .121, .046, .108, .052, LEAF if i % 3 else RED)
-			_at(8.737 if j == 0 else 4.73, n + .061, h, Vector3.FORWARD)
-			_b.box(Vector3(0, .031, .002), Vector3(1.351 if j == 0 else 2.18, .073, .016), ORANGE)
+			_at(center, n + .061, h, Vector3.FORWARD)
+			_b.box(Vector3(0, .031, .002), Vector3(1.32 if j == 0 else 1.82, .073, .016), ORANGE)
 
 
 func _bakery() -> void:
@@ -256,11 +274,11 @@ func _bakery() -> void:
 	for side: float in [-1,1]:
 		_b.box(Vector3(.329*side,1.054,-1.016),Vector3(.041,.736,.04),VIOLET)
 		var saved := _b.frame
-		_b.frame = saved.translated_local(Vector3(side*.333,1.045,-.131)).rotated_local(Vector3.RIGHT,-.304)
+		_b.frame = saved.translated_local(Vector3(side*.333,1.045,-.136)).rotated_local(Vector3.RIGHT,-.304)
 		_b.box(Vector3.ZERO,Vector3(.032,.779,.032),VIOLET)
 		_b.frame = saved
+	# The hot dog case hides this end, so the name is on the clerk's side.
 	_b.panel(0,1.455,.004,.692,.088,PINK)
-	_type("DONUTS",0,1.455,.009,.57,.075,INK)
 	for row in 3:
 		var h := .695+row*.241
 		var z := -.047-.087*row
@@ -277,6 +295,9 @@ func _bakery() -> void:
 					var angle := j*TAU/7+i*.4+k*.17
 					var crumb := center+Vector3(.054*sin(angle),.036,.054*cos(angle))
 					_b.box(crumb,Vector3(.008,.008,.016),PACKS[(j+i)%PACKS.size()])
+	_at(10.85,.95,0,Vector3.FORWARD)
+	_b.panel(0,1.455,.006,1.09,.09,PINK)
+	_type("DONUTS",0,1.455,.011,.57,.072,INK)
 	_at(10.85,.25,0)
 	_b.panel(0,1.455,.006,1.09,.09,PINK)
 	_type("FRESH DONUTS",0,1.455,.011,.904,.072,INK)
@@ -310,7 +331,7 @@ func _bottle(base: Vector3, tint: Color, label: Color) -> void:
 			Vector2(.061, .184), Vector2(.061, .22), Vector2(.027, .266),
 			Vector2(.021, .307), Vector2(.026, .309), Vector2(.026, .334)],
 			[tint.darkened(.25), tint, label, tint, tint, tint.lightened(.17), label, label], 8)
-	_b.panel(base.x, base.y + .125, base.z + .063, .046, .043, CREAM)
+	_b.panel(base.x, base.y + .125, base.z + .0575, .045, .043, CREAM)
 
 
 func _cold_cases() -> void:
@@ -320,6 +341,8 @@ func _cold_cases() -> void:
 		var height: float = [.422, .962, 1.482][row]
 		for i in 19:
 			var x := (i - 9) * .164
+			if row == 0 and i in [3, 4, 5]:
+				continue  # the loose bottle crate stands here
 			if row > 0 and i < 10:
 				_bottle(Vector3(x, height, -.412), TEAL if row == 1 else PLUM, SUN if row == 1 else PINK)
 			else:
@@ -329,7 +352,7 @@ func _cold_cases() -> void:
 				_b.panel(x, height + .162, -.355, .143, .122, tint)
 				_b.panel(x, height + .169, -.351, .092, .038, FOIL)
 		for i in 5:
-			_b.panel((i - 2) * .615, height - .024, .003, .141, .043, SUN)
+			_b.panel((i - 2) * .615, height - .021, -.02 if row == 0 else -.06, .141, .036, SUN)
 	_b.panel(0, 2.13, .083, 3.334, .176, Color("425788"))
 	_type("ICE COLD", 0, 2.13, .088, 1.396, .137, ICE)
 	# Repeated glass-door cases with actual bottle rows and inlaid handles.
@@ -426,12 +449,13 @@ func _gondolas() -> void:
 					var depth := .014 + ((i * 7 + j) % 6) * .01
 					if k % 5 == 2:
 						_bottle(Vector3(along, 0, -.092 - depth), TEAL, color)
-						_labels.lettering(FOOD[k], Vector3(along,.125,-.027-depth), .043, .018, INK)
+						_labels.lettering(FOOD[k], Vector3(along,.125,-.033-depth), .04, .018, INK)
 					elif k % 4 == 0:
+						# The paper band goes right round the can.
 						_lathe(Vector3(along, 0, -.1 - depth), [Vector2(.082, 0), Vector2(.082, .02),
-								Vector2(.079, .202), Vector2(.081, .216)], [STEEL, color, STEEL])
-						_b.panel(along, .115, -.017 - depth, .088, .042, CREAM)
-						_labels.lettering(FOOD[k], Vector3(along,.115,-.015-depth), .078, .021, INK)
+								Vector2(.08, .078), Vector2(.08, .148), Vector2(.079, .202), Vector2(.081, .216)],
+								[STEEL, color, CREAM, color, STEEL], 8)
+						_labels.lettering(FOOD[k], Vector3(along,.113,-.0245-depth), .056, .024, INK)
 					else:
 						var h := .205 + .028 * (k % 5)
 						_b.box(Vector3(along, h * .5, -.109 - depth), Vector3(.185, h, .218), color)
@@ -450,12 +474,79 @@ func _gondolas() -> void:
 					if i % 4 == 1:
 						_b.panel(along, -.022, .007, .137, .051, SUN)
 						_labels.lettering(PRICES[k], Vector3(along,-.021,.009), .096, .031, INK)
-		_at(center, 2.5, 0)
-		_b.panel(0, .727, .006, .741, 1.285, ORANGE)
-		_b.panel(0, .766, .012, .688, 1.011, BLUE if j else PLUM)
-		_seal(0, .787, .016, .309, SUN, true)
-		_type("CHIPS" if j else "CEREAL", 0, .86, .021, .469, .088, INK)
-		_type("49c" if j else "99c", 0, .71, .021, .302, .145, RED)
+		for north in 2:
+			_at(center, 7.5 if north else 2.5, 0, Vector3.FORWARD if north else Vector3.BACK)
+			_b.panel(0, .727, .006, .741, 1.285, ORANGE)
+			_b.panel(0, .766, .012, .688, 1.011, BLUE if j else PLUM)
+			_seal(0, .787, .016, .309, SUN, true)
+			_type("CHIPS" if j else "CEREAL", 0, .86, .021, .469, .088, INK)
+			_type("49c" if j else "99c", 0, .71, .021, .302, .145, RED)
+
+
+# Small goods on the shelves behind the till. They face the clerk.
+func _small_goods() -> void:
+	const NAMES := ["FILM", "TAPE", "ASPIRIN", "COMBS", "GLUE", "MINTS", "CELLS", "PENS", "SOAP", "GUM"]
+	for r in 3:
+		_at(11.54, 2.59, [.9, 1.225, 1.485][r], Vector3.LEFT)
+		_labels.frame = _b.frame
+		if r > 0:
+			_b.panel(0, -.0125, .023, 3.17, .021, EGG)
+		for i in 22:
+			if (i * 5 + r * 3) % 11 == 4:
+				continue
+			var k := (i / 2 + r * 3) % 10
+			var along := (i - 10.5) * .142
+			var h: float = [.152, .118, .136, .104][k % 4] * (1.3 if r == 0 else 1.0)
+			var z := -.075 - .008 * ((i * 3 + r) % 3)
+			_b.box(Vector3(along, h * .5, z), Vector3(.124, h, .1), PACKS[k])
+			_b.panel(along, h * .6, z + .052, .108, h * .34, CREAM)
+			_labels.lettering(NAMES[k], Vector3(along, h * .6, z + .054), .094, .026, INK)
+	# The other side of the shelves faces the vending machines.
+	for i in 3:
+		_at(11.74, 1.56 + i * 1.03, 1.28, Vector3.RIGHT)
+		_b.box(Vector3(0, -.01, .004), Vector3(.6, .68, .008), FOIL)
+		_b.panel(0, .2, .01, .56, .27, [BLUE, RED, LEAF.darkened(.3)][i])
+		_type(["ICE", "MILK", "BREAD"][i], 0, .2, .013, .44, .16, FOIL)
+		_seal(0, -.14, .011, .17, SUN, true)
+		_type(["99c", "1.09", "79c"][i], 0, -.14, .014, .2, .09, INK)
+
+
+# Crisps on the back of the drinks island, towards the beer case.
+func _snacks() -> void:
+	const NAMES := ["CHIPS", "PUFFS", "RINGS", "CORN", "NUTS"]
+	for r in 3:
+		_at([9.86, 9.84, 9.82][r], 6.45, [.16, .525, .845][r], Vector3.RIGHT)
+		_labels.frame = _b.frame
+		_b.panel(0, -.013, .004, 2.15, .022, EGG)
+		for i in 20:
+			var row := i / 10
+			if (i * 3 + r * 5) % 13 == 4:
+				continue
+			var k := ((i % 10) / 2 + r * 2) % 5
+			var at := Vector3((i % 10 - 4.5) * .213, 0, -.07 - row * .085)
+			_bag(at, .198, .25 + .012 * (k % 3), [RED, SUN, BLUE, LEAF, PLUM][k], CREAM if k != 1 else ORANGE)
+			if row == 0 or (i % 10 * 3 + r * 5) % 13 == 4:  # the back row shows in a gap
+				_labels.lettering(NAMES[k], at + Vector3(0, .13, .047), .108, .05, INK)
+
+
+# A pillow pack: thin at both seams, full and flat where the name goes.
+func _bag(at: Vector3, w: float, h: float, tint: Color, band: Color) -> void:
+	const RISE := [0.0, .05, .3, .7, .95, 1.0]
+	const FULL := [.08, .25, 1.0, 1.0, .25, .08]
+	const HALF := [.5, .48, .46, .46, .48, .5]
+	var rows := []
+	for i in 6:
+		var y := RISE[i] as float * h
+		var z := FULL[i] as float * .045
+		var x := HALF[i] as float * w
+		rows.append([at + Vector3(-x, y, -.012), at + Vector3(-x, y, z * .3), at + Vector3(-w * .3, y, z),
+				at + Vector3(w * .3, y, z), at + Vector3(x, y, z * .3), at + Vector3(x, y, -.012)])
+	for i in 5:
+		for j in 5:
+			var ink := band if i == 2 and j == 2 else tint.darkened(.18) if i % 4 == 0 else tint
+			_b.face(rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], ink, rows[i + 1][j])
+	for j in range(1, 5):
+		_b.face(rows[5][0], rows[5][j], rows[5][j + 1], tint)
 
 
 # Printing lives on the moving mesh, so it stays with a box you pick up.
@@ -506,25 +597,25 @@ func _hot_food() -> void:
 	_b.box(Vector3(0,.094,0),Vector3(.182,.188,.182),EGG)
 	_b.panel(0,.108,.096,.134,.086,INK)
 	_b.box(Vector3(.001,.079,.109),Vector3(.088,.091,.022),FOIL)
-	_at(9.035, 2.049, 1.235, Vector3.LEFT)
-	_b.panel(0, .048, -.007, .152, .054, INK)
-	_type(" 1.99", 0, .05, -.004, .102, .028, LEAF)
 	# Blue sheet-metal bins face inward. Leave their backs low and unprinted.
 	for side in 2:
-		var w := 2.16 if side == 0 else 1.332
-		_at(4.73 if side == 0 else 8.735, .116, .56)
+		var w := 1.8 if side == 0 else 1.3
+		_at(4.93 if side == 0 else 3.32, .116, .56)
 		_b.box(Vector3.ZERO,Vector3(w,.97,.025),Color("3279a9") if side else Color("51709c"))
 		for i in 4:
 			_b.box(Vector3((i-1.5)*w*.245,0,.017),Vector3(.018,.946,.014),Color("6885af"))
 		_b.box(Vector3(0,.475,.021),Vector3(w+.01,.035,.057),Color("98b4c7"))
-	# Short stacks of returnable cartons occupy the spare bays of the back racks.
-	for x: float in [2.85, 12.8]:
+	# Short stacks of returnable cartons occupy the spare bays of the stock racks.
+	for rack in 2:
 		for r in 4:
 			var y: float = [.151, .636, 1.111, 1.586][r]
-			var right := r % 2 == 0
-			_at(x + (.339 if right else -.378), 8.992, y)
+			if rack == 0:
+				_at(2.85, 8.972, y)
+			else:
+				_at(13.717, 1.31, y, Vector3.LEFT)
+			var x := .339 if r % 2 == 0 else -.378
 			var height := .214 if r == 3 else .305
-			_b.box(Vector3(0, height * .5, 0), Vector3(.624, height, .315), Color("B7834B"))
-			_b.box(Vector3(0, height * .5, 0), Vector3(.076, height + .002, .32), EGG)
-			_b.panel(-.163, height * .55, .164, .21, .116, CREAM)
-			_type("12 PK", -.163, height * .55, .168, .143, .057, INK)
+			_b.box(Vector3(x, height * .5, 0), Vector3(.624, height, .315), Color("B7834B"))
+			_b.box(Vector3(x, height * .5, 0), Vector3(.076, height + .002, .32), EGG)
+			_b.panel(x - .163, height * .55, .164, .21, .116, CREAM)
+			_type("12 PK", x - .163, height * .55, .168, .143, .057, INK)

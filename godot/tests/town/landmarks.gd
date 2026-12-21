@@ -252,8 +252,10 @@ func run(app: Node) -> void:
 			PackedVector2Array([Vector2(-128,4.35),Vector2(-128,-8.07),Vector2(-134.91,-8.07),
 					Vector2(-134.91,-6.32),Vector2(-135.65,-6.32),Vector2(-135.65,-4.9),
 					Vector2(-134.66,-4.9),Vector2(-134.66,.25)]),
-			PackedVector2Array([Vector2(100,6),Vector2(100,1.57),Vector2(100,-2.21),
-					Vector2(104.66,-2.21),Vector2(105.12,-3)]),
+			# In past the till, then right round the drinks island.
+			PackedVector2Array([Vector2(100,6),Vector2(100,1.57),Vector2(100,-.75),
+					Vector2(104.66,-.75),Vector2(105.12,-3),Vector2(104.66,-4.1),
+					Vector2(100,-4.1),Vector2(100,-.75)]),
 			PackedVector2Array([Vector2(-104.5,8.6),Vector2(-104.5,4.35)]),
 			PackedVector2Array([Vector2(-104.5,4.35),Vector2(-104.5,-5.9)]),
 			PackedVector2Array([Vector2(-128,43),Vector2(-128,23.3)])]:

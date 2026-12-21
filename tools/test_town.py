@@ -61,6 +61,25 @@ class TownTest(unittest.TestCase):
             self.assertEqual('--require-xr' in args, vr)
             self.assertNotIn('--perf-log', args)
 
+    def test_store_fixtures_do_not_share_space(self):
+        # The room build only tests loose things. The store has a lot of fixed ones.
+        spec = json.loads((ROOMS/'kwik'/'spec.json').read_text(encoding='utf8'))
+        solid = {b['name']: b['box'] for b in spec['boxes'] + spec['cupboards']
+                 if not b.get('decoration') and 'skirting' not in b['name']}
+        for prop in spec['props']:
+            fit, at = prop.get('fit', {}), prop['at']
+            if prop['tag'] == 'fixed' and set(fit) == set('xyz') and prop.get('solid', True):
+                wide, deep = (fit['y'], fit['x']) if prop.get('rot', 0) % 180 else (fit['x'], fit['y'])
+                low = at['z']['bottom'] if 'z' in at else 0
+                solid[prop['name']] = [[at['x']-wide/2, at['y']-deep/2, low], [at['x']+wide/2, at['y']+deep/2, low+fit['z']]]
+        # garden.gd draws the beer case itself, in front of its plinth and lining.
+        solid['cold beer case'] = [[13.05, 5.04, 0], [13.98, 8.99, 2.57]]
+        def piece(name):   # parts of one fitting are joined on purpose
+            return ' '.join(name.split()[:2])
+        clash = [(a, b) for a, p in solid.items() for b, q in solid.items() if a < b and piece(a) != piece(b)
+                 and all(min(p[1][i], q[1][i]) - max(p[0][i], q[0][i]) > .004 for i in range(3))]
+        self.assertEqual(clash, [])
+
     def test_town_media_and_runtime_are_separate(self):
         project = (ROOT/'godot'/'project.godot').read_text(encoding='utf8')
         self.assertIn('config/use_custom_user_dir=true', project)

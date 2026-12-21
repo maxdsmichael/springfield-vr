@@ -244,7 +244,7 @@ func _build_window_interiors(detail: RefCounted, door_half: float, glass_outer: 
 	var p0: float = inner_edge + pane_w * 0.5
 	var p1: float = inner_edge + pane_w * 1.5 + mul_w
 	# The broad single sheets on the glass are the two street colour accents.
-	_build_crooked_poster(detail,Vector3(-p1,1.49,.034),Vector2(.752,1.03),14.0,
+	_build_crooked_poster(detail,Vector3(-p1,1.49,.034),Vector2(.752,1.03),6.0,
 			Color("aee47b"),Color("62445a"),"KWIK SALE","99c")
 	_build_hours_sign(detail,Vector3(p0-.216,1.244,.034),-1.8)
 	_build_crooked_poster(detail,Vector3(p0+.135,1.874,.034),Vector2(.597,.633),-8.7,
@@ -265,11 +265,15 @@ func _build_crooked_poster(
 	detail.frame = saved * Transform3D(Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(tilt_deg)), at)
 	# Closed 3D poster sheet (z = -0.004 .. +0.004)
 	detail.box(Vector3.ZERO, Vector3(sz.x, sz.y, 0.008), paper_col)
-	# Bold top banner & lower price block (flush on +0.004 face, front at +0.012)
-	detail.box(Vector3(0.0, sz.y * 0.31, 0.008), Vector3(sz.x - 0.04, sz.y * 0.24, 0.008), accent_col)
-	detail.box(Vector3(0.0, -sz.y * 0.22, 0.008), Vector3(sz.x * 0.72, sz.y * 0.26, 0.008), C_PAPER_WHITE)
-	detail.lettering(headline, Vector3(0.0, sz.y * 0.31, 0.020), sz.x * 0.76, sz.y * 0.16, C_PAPER_WHITE)
-	detail.lettering(subline, Vector3(0.0, -sz.y * 0.22, 0.020), sz.x * 0.62, sz.y * 0.17, accent_col)
+	# Bold top banner & lower price block (flush on +0.004 face, front at +0.012).
+	# Printed on both sides: shoppers see the back through the glass.
+	var front: Transform3D = detail.frame
+	for turn: float in [PI, 0.0]:
+		detail.frame = front.rotated_local(Vector3.UP, turn)
+		detail.box(Vector3(0.0, sz.y * 0.31, 0.008), Vector3(sz.x - 0.04, sz.y * 0.24, 0.008), accent_col)
+		detail.box(Vector3(0.0, -sz.y * 0.22, 0.008), Vector3(sz.x * 0.72, sz.y * 0.26, 0.008), C_PAPER_WHITE)
+		detail.lettering(headline, Vector3(0.0, sz.y * 0.31, 0.020), sz.x * 0.76, sz.y * 0.16, C_PAPER_WHITE)
+		detail.lettering(subline, Vector3(0.0, -sz.y * 0.22, 0.020), sz.x * 0.62, sz.y * 0.17, accent_col)
 	# Corner masking tape strips holding poster inside glass
 	detail.box(Vector3(-sz.x * 0.42, sz.y * 0.45, 0.0085), Vector3(0.075, 0.024, 0.009), C_TAPE)
 	detail.box(Vector3(sz.x * 0.42, sz.y * 0.45, 0.0085), Vector3(0.075, 0.024, 0.009), C_TAPE)

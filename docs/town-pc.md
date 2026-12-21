@@ -29,7 +29,7 @@ The rehearsal and saxophone solo in the opening take place in this room.
 
 From the front doors, turn right and walk around the yellow end of the counter. Enter a price in cents. The customer and clerk displays show the same amount. Press CASH to release the drawer. Push it back in until it catches. The next number starts a new sale. CLEAR resets the amount. The cash insert stays in the drawer.
 
-Hold one of the three mugs upright under a spout and push the rim gently against its paddle. Pull back to stop. Try the second flavour before the first reaches the fill line. Both spouts draw on the shop meter. F8 cuts power to the register and dispenser. It leaves the tray where it was.
+The frozen drink machine is on the customer side, on the island between the checkout and the coolers. Hold one of the two mugs beside it, or the one on the checkout, upright under a spout and push the rim gently against its paddle. Pull back to stop. Try the second flavour before the first reaches the fill line. Both spouts draw on the shop meter. F8 cuts power to the register and dispenser. It leaves the tray where it was.
 
 ## Play Intro
 
