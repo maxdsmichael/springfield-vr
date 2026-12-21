@@ -1,13 +1,14 @@
-# A church with a full-depth nave. The five lights above the platform
-# are seen through the clear lower panes on either side of the pews.
+# Street-facing bell wall and a walkable nave. The middle side bays
+# look out into town. Stained glass frames both ends of the aisle.
 extends RefCounted
 
-const WHITE := Color("fff7df")
-const PLASTER := Color("f4dcc1")
-const WALL := Color("fff1cb")
-const TRIM := Color("b4bdad")
-const FOREST := Color("236353")
-const ROOF := Color("398162")
+const WHITE := Color("ffdeac")
+const PLASTER := Color("ffdeb7")
+const WALL := Color("f1bf88")
+const TRIM := Color("c7906e")
+const TILE := Color("a3412b")
+const FOREST := Color("255752")
+const ROOF := Color("9a503b")
 const INK := Color("322638")
 const OAK := Color("965043")
 const DARK := Color("572935")
@@ -16,8 +17,7 @@ const BRASS := Color("efb44c")
 const LILAC := Color("cf93d3")
 const RUG := Color("aa3455")
 const LEAD := Color("54243e")
-const CLEAR := Color(.55,.79,.9,.12)
-const JEWELS := [Color("fd5598ba"),Color("ffad4fca"),Color("ae4ac2c9"),Color("f33474c5"),Color("f6845cb5")]
+const JEWELS := [Color("f24674ce"),Color("ffab53ce"),Color("ac58bada"),Color("ee4250ce"),Color("f385b6ce")]
 
 var _b: RefCounted
 var _d: RefCounted
@@ -42,18 +42,18 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, lot: Dictionary)
 		_holes.clear()
 		if i == 0:
 			for x: float in [-4.137,4.137]:
-				_window(x,1.121,.92,4.419,false)
+				_window(x,1.121,.92,4.419,true)
 			_entrance()
 		elif i == 2:
 			for j in range(-2,3):
 				_window(j*2.083,1.354,.899,5.112-.41*absf(j),true)
 		else:
 			for j in range(-2,3):
-				_window(j*2.842,.914,.946,4.376,false)
+				_window(j*2.842,.914,.946,4.376,abs(j) == 2)
 			_side(span)
 		_wall(span,height,i == 0)
 		if i%2 == 0:
-			_gable()
+			_gable(i == 0)
 	_frame(front)
 	_roof()
 	_steeple()
@@ -87,10 +87,31 @@ func _wall(span: float,h: float,entry: bool) -> void:
 	else:
 		_box(0,.239,.013,span,.471,.186,TRIM)
 		_box(0,.492,.026,span,.07,.203,WHITE)
-	_box(0,6.184,.036,span,.238,.189,WHITE)
-	_box(0,6.351,.04,span+.041,.102,.237,FOREST)
+	if not entry:
+		_box(0,6.184,.036,span,.238,.189,WHITE)
+		_box(0,6.351,.04,span+.041,.102,.237,TILE)
 	for s: int in [-1,1]:
 		_box(s*(span*.5-.155),3.282,.024,.299,5.788,.179,WHITE)
+		if entry:
+			_bricks(s*2.35,.636)
+			_bricks(s*5.722,3.46)
+		# Low panelling wraps below the sills and stops at the door jambs.
+		var width := (span-.36)*.5 - (1.52 if entry else 0.)
+		var x := s * (width*.5 + (1.52 if entry else 0.))
+		_box(x,.438,-.187,width,.734,.054,OAK)
+		_box(x,.803,-.209,width,.067,.081,DARK)
+		_box(x,.732,-.222,width,.023,.031,MAPLE)
+		_box(x,.15,-.213,width,.133,.062,DARK)
+		for j in int(width/.78):
+			_box(x+s*(j*.78-width*.5+.33),.453,-.22,.052,.533,.046,MAPLE)
+
+
+func _bricks(x: float, y: float) -> void:
+	for row in 3:
+		for col in 2 + row % 2:
+			var p := Vector3(x + (col - .5 - .5 * (row % 2)) * .258, y + row*.106, .006)
+			_d.panel(p.x, p.y, p.z, .255, .102, OAK)
+			_d.panel(p.x, p.y, p.z+.002, .232, .085, TRIM if col == 1 else Color("d68d5f"))
 
 
 func _strip(a: Vector3,b: Vector3,w: float,color: Color,reverse := false) -> void:
@@ -112,7 +133,9 @@ func _window(x: float,sill: float,r: float,y: float,stained: bool) -> void:
 	_holes.append(Rect2(x-r,sill,r*2,h+r))
 	for s: int in [-1,1]:
 		_box(x+s*(r+.059),mid,-.072,.121,h+.011,.252,TRIM if stained else WHITE)
-		_box(x+s*(r+.124),mid,.056,.047,h,.044,FOREST)
+		_box(x+s*(r+.124),mid,.056,.047,h,.044,LEAD)
+		_box(x+s*(r+.051),mid,-.192,.11,h,.081,OAK)
+	_box(x,sill-.046,-.188,2*r+.21,.094,.232,MAPLE)
 	_box(x,sill-.069,-.013,2*r+.421,.147,.449,TRIM)
 	_box(x,sill-.164,.038,2*r+.22,.071,.243,WHITE)
 	for i in 12:
@@ -131,11 +154,11 @@ func _window(x: float,sill: float,r: float,y: float,stained: bool) -> void:
 		_b.face(a,b,b+back,TRIM,a+back)
 		_strip(a+Vector3.BACK*.047,b+Vector3.BACK*.047,.189,WHITE)
 		_strip(a+back*1.07,b+back*1.07,.121,MAPLE,true)
-		_strip(_arch(x,y,.059,r+.117,i),_arch(x,y,.059,r+.117,i+1),.047,FOREST)
+		_strip(_arch(x,y,.059,r+.117,i),_arch(x,y,.059,r+.117,i+1),.047,LEAD)
 		var tint: Color = JEWELS[((i>>1)+2)%5]
 		_lights.facet(_b.frame,Vector3(x,y,-.077),a+Vector3.FORWARD*.077,b+Vector3.FORWARD*.077,tint)
 		if i%2 == 0:
-			_strip(Vector3(x,y,-.064),a+Vector3.FORWARD*.064,.028,LEAD)
+			_lead(Vector3(x,y,-.077),a+Vector3.FORWARD*.077)
 	_box(x,y,-.075,2*r,.056,.105,LEAD)
 	if stained:
 		_mosaic(x,sill,r,h)
@@ -181,6 +204,28 @@ func _entrance() -> void:
 	_box(0,3.69,.025,2.638,.285,.487,DARK)
 	_box(0,3.873,.169,3.453,.175,.396,WHITE)
 	_box(0,.034,.192,3.456,.078,.621,TRIM)
+	# A cantilevered porch. The two posts stand outside the door swings.
+	_box(0,3.94,1.036,4.133,.174,2.314,DARK)
+	_box(0,4.043,1.036,4.353,.154,2.494,TILE)
+	_box(0,4.111,1.036,4.443,.052,2.568,Color("e56b3a"))
+	_box(0,3.948,2.2,3.941,.044,.035,BRASS)
+	for s: int in [-1,1]:
+		var x := s * 1.804
+		_box(x,1.933,1.782,.233,3.865,.256,WHITE)
+		_box(x,.38,1.782,.353,.76,.39,TRIM)
+		_box(x,.773,1.782,.389,.111,.428,TILE)
+		_box(x,3.78,1.782,.338,.181,.369,TRIM)
+		_box(x,2.26,1.917,.061,2.856,.022,TRIM)
+	for i in 9:
+		_d.box(Vector3((i-4)*.445,3.817,1.051),Vector3(.094,.079,2.124),OAK)
+	_box(0,3.7,1.23,.468,.202,.46,WHITE)
+	_box(0,3.596,1.23,.52,.057,.514,BRASS)
+	_box(0,3.551,1.23,.36,.08,.349,Color("fff7c6"))
+	for i in 4:
+		var turn := Basis(Vector3.UP, i*PI*.5)
+		var a := Vector3(0,3.512,1.23)+turn*Vector3(-.18,0,.182)
+		var c := a+turn.x*.36
+		_lights.highlight(_b.frame,a,c,c+Vector3.UP*.065,a+Vector3.UP*.065,Color("ffe99b"))
 
 
 func _side(span: float) -> void:
@@ -193,13 +238,15 @@ func _side(span: float) -> void:
 		_d.box(Vector3((i-8)*.86,6.034,.1),Vector3(.115,.155,.291),TRIM)
 
 
-func _gable() -> void:
+func _gable(bell_wall: bool) -> void:
 	var a := Vector3(-6.5,6.4,0)
 	var b := Vector3(6.5,6.4,0)
 	var c := Vector3(0,9.843,0)
-	_b.face(a,b,c,WHITE)
 	var back := Vector3.FORWARD*.169
 	_b.face(a+back,c+back,b+back,PLASTER)
+	if bell_wall:
+		return
+	_b.face(a,b,c,WHITE)
 	for s: int in [-1,1]:
 		_strip(Vector3(s*6.73,6.182,.275),Vector3(0,9.745,.275),.204,WHITE)
 		_strip(Vector3(s*6.712,6.343,.302),Vector3(0,9.901,.302),.134,FOREST)
@@ -215,8 +262,8 @@ func _roof() -> void:
 		_b.face(a,b,b+back,ROOF,a+back)
 		var low := Vector3.DOWN*.142
 		_b.face(a+low,a+back+low,b+back+low,PLASTER,b+low)
-		_box(s*6.731,6.263,-7.5,.172,.211,15.634,FOREST)
-	_box(0,9.892,-7.5,.247,.139,15.689,FOREST)
+		_box(s*6.731,6.263,-7.5,.172,.211,15.634,TILE)
+	_box(0,9.892,-7.5,.247,.139,15.689,TILE)
 	for z: float in [-2.212,-5.172,-8.131,-11.07,-14.098]:
 		_box(0,6.252,z,12.689,.183,.187,OAK)
 		for side: int in [-1,1]:
@@ -240,32 +287,45 @@ func _roof() -> void:
 
 
 func _steeple() -> void:
-	# A two-stage belfry rises out of the main ridge at the entrance.
-	_box(0,6.91,.054,3.709,6.064,.208,WHITE)
-	_box(0,9.382,-1.648,3.687,1.164,3.542,WHITE)
-	_box(0,9.907,-1.648,3.97,.249,3.881,TRIM)
-	_box(0,10.14,-1.648,4.101,.236,4.016,WHITE)
-	_box(0,10.312,-1.648,3.638,.128,3.601,FOREST)
-	var f: Transform3D = _b.frame
-	for quarter in 4:
-		var turn := Basis(Vector3.UP,quarter*PI*.5)
-		_frame(f*Transform3D(turn,Vector3(0,0,-1.648)+turn.z*1.477))
-		_box(0,11.592,0,2.906,2.477,.197,WHITE)
-		_box(0,11.642,.104,1.627,1.982,.099,INK)
-		for i in 9:
-			_box(0,10.861+i*.199,.169,1.553,.124,.121,TRIM)
-		for side: int in [-1,1]:
-			_box(side*1.246,11.59,.098,.245,2.49,.189,TRIM)
-			_box(side*.879,11.66,.156,.156,2.09,.186,WHITE)
-		var tip := Vector3(0,17.211,-1.477)
-		_b.face(Vector3(-1.74,13.146,.263),Vector3(1.74,13.146,.263),tip,WHITE)
-		_b.face(Vector3(-1.744,13.141,.281),Vector3(-1.584,13.141,.281),tip+Vector3.BACK*.009,TRIM)
-	_frame(f)
-	_box(0,12.903,-1.648,3.537,.227,3.537,TRIM)
-	_box(0,13.079,-1.648,3.689,.172,3.689,FOREST)
-	_box(0,17.793,-1.648,.148,2.017,.162,BRASS)
-	_box(0,18.149,-1.648,1.236,.161,.169,BRASS)
+	# A high wedge facing the street, with a much narrower return above
+	# the roof. The rear stops at the two pitches of the nave ceiling.
+	var a := Vector3(-6.51, 6.387, .348)
+	var b := Vector3(6.51, 6.387, .348)
+	var crown := Vector3(.38, 15.74, .348)
+	var right := Vector3(2.527, 14.293, .348)
+	var knee := Vector3(right.x, 8.692, .348)
+	var back := Vector3.FORWARD * 2.967
+	var peak := Vector3(0, 9.904, .348)
+	var apron := Vector3(0, 6.387, .348)
+	_b.face(a, apron, crown, WALL)
+	_b.face(apron, knee, right, WALL, crown)
+	_b.face(apron, b, knee, WALL)
+	_b.face(a+back,crown+back,peak+back,TRIM)
+	_b.face(peak+back,crown+back,right+back,TRIM,knee+back)
+	_b.face(a,crown,crown+back,WHITE,a+back)
+	_b.face(crown,right,right+back,TILE,crown+back)
+	_b.face(right,knee,knee+back,TRIM,right+back)
+	_b.face(knee,b,b+Vector3.FORWARD*.35,TILE,knee+Vector3.FORWARD*.35)
+	var lip := Vector3.BACK*.013
+	_strip(a+lip,crown+lip,.092,DARK)
+	_strip(knee+lip,b+lip,.109,TILE)
+	_box(0,6.325,.145,13.24,.186,.502,TILE)
+	_box(0,6.191,.104,13.11,.116,.351,DARK)
+	_box(0,6.395,.381,13.315,.057,.071,Color("e76e41"))
+	# Vertical bronze fins step down with the shorter edge.
+	for i in 5:
+		var x := .595 + i * .426
+		var top := 15.74 - (x - .38) * .674 - .155
+		var bottom := 9.172 - i * .052
+		_box(x, (top+bottom)*.5, .373, .423, top-bottom, .079, Color("856442"))
+		_box(x-.193, (top+bottom)*.5, .441, .04, top-bottom, .103, DARK)
+		_box(x-.144, (top+bottom)*.5, .444, .052, top-bottom, .119, Color("c69858"))
+	# Bring the rose forward of the bell wall. Keep the roof trim below its rim.
+	_box(0,5.192,.071,3.568,2.36,.146,WALL)
+	var front: Transform3D = _b.frame
+	_frame(front.translated_local(Vector3(0, 1.484, .231)))
 	_rose()
+	_frame(front)
 
 
 func _rose() -> void:
@@ -274,7 +334,7 @@ func _rose() -> void:
 		var a := Vector3(cos(TAU*i/16),sin(TAU*i/16),0)
 		var b := Vector3(cos(TAU*(i+1)/16),sin(TAU*(i+1)/16),0)
 		_b.face(c+a*1.092,c+a*1.092+Vector3.FORWARD*.052,c+b*1.092+Vector3.FORWARD*.052,FOREST,c+b*1.092)
-		_b.face(c+a*.959,c+a*1.092,c+b*1.092,FOREST,c+b*.959)
+		_b.face(c+a*.959,c+a*1.092,c+b*1.092,DARK,c+b*.959)
 		_b.face(c,c+a*.96,c+b*.96,JEWELS[i%5])
 		_strip(c+Vector3.BACK*.017,c+a+Vector3.BACK*.017,.041,LEAD)
 	_box(0,6.369,.248,.127,1.265,.069,WHITE)
@@ -286,53 +346,148 @@ func _nave() -> void:
 	_box(0,.084,-5.909,2.118,.018,11.539,RUG)
 	for s: int in [-1,1]:
 		_box(s*.982,.095,-5.822,.031,.008,11.297,BRASS)
+		_box(s*.93,.095,-5.822,.012,.008,11.297,WHITE)
+		for i in 17:
+			_d.box(Vector3(s*(1.14+i*.305),.078,-5.55),Vector3(.009,.002,11.03),OAK)
 		for i in 7:
 			_pew(s*3.336,-2.251-i*1.264)
 	_box(0,.17,-13.022,12.594,.213,3.741,OAK)
 	_box(0,.321,-13.352,12.628,.133,2.997,MAPLE)
+	_box(0,.255,-11.15,12.59,.04,.038,MAPLE)
+	_box(0,.367,-11.852,12.62,.04,.038,BRASS)
 	_box(0,.396,-13.426,5.58,.024,2.667,RUG)
+	for s: int in [-1,1]:
+		_box(s*2.682,.41,-13.426,.044,.006,2.667,BRASS)
+		_box(0,.41,-13.426+s*1.24,5.36,.006,.043,BRASS)
+	# The chancel cross stands clear of the leaded lights.
+	_box(0,2.68,-14.483,.208,4.54,.172,DARK)
+	_box(0,3.823,-14.482,2.066,.211,.177,DARK)
+	_box(0,2.69,-14.387,.088,4.414,.034,BRASS)
+	_box(0,3.823,-14.382,1.972,.093,.039,BRASS)
+	_box(0,.506,-14.48,.58,.196,.393,OAK)
 	_box(0,.548,-12.678,1.368,.283,.974,DARK)
 	_box(0,1.064,-12.678,1.054,.969,.653,OAK)
 	_box(0,1.585,-12.678,1.627,.144,.921,DARK)
 	_box(0,1.087,-12.339,.721,.827,.055,FOREST)
 	_box(0,1.12,-12.299,.05,.531,.032,BRASS)
 	_box(0,1.213,-12.296,.32,.064,.047,BRASS)
+	_box(0,.722,-12.302,.721,.047,.028,BRASS)
+	_box(0,1.591,-12.211,1.577,.029,.017,MAPLE)
+	_box(0,1.673,-12.682,1.032,.032,.665,RUG)
 	for s: int in [-1,1]:
-		_box(s*.253,1.694,-12.665,.48,.066,.631,WHITE)
-		_box(s*1.821,.617,-12.971,.487,.461,.482,TRIM)
-		for i in 6:
-			var x := s*1.821+.311*cos(i*1.88)
-			var z := -12.971+.231*sin(i*1.88)
-			var y := .99+.097*cos(i*2.15)
-			_d.box(Vector3(x,y,z),Vector3(.356,.467,.319),FOREST)
-			_d.box(Vector3(x,y+.231,z+.136),Vector3(.13,.141,.142),RUG if i%2 else BRASS)
+		_box(s*.253,1.718,-12.68,.476,.062,.621,Color("fff3d6"))
+		_box(s*.473,1.083,-12.331,.079,.786,.102,MAPLE)
+		for i in 14:
+			var w := .287 if i%4 == 3 else .384
+			_d.box(Vector3(s*(.049+w*.5),1.75,-12.443-i*.034),Vector3(w,.002,.008),TRIM)
+		_flowers(s*1.821)
+	_box(.095,1.754,-12.653,.024,.003,.701,RUG)
+	_box(.095,1.715,-12.302,.024,.082,.005,RUG)
+	_choir()
 	_organ()
 
 
 func _pew(x: float,z: float) -> void:
 	_box(x,.529,z,4.232,.116,.568,MAPLE)
+	_box(x,.603,z-.016,3.942,.047,.458,Color("b53b45"))
 	_box(x,.779,z+.297,4.119,.827,.117,OAK)
 	_box(x,1.191,z+.297,4.173,.073,.167,DARK)
+	_box(x,1.153,z+.382,4.162,.024,.023,MAPLE)
 	_box(x,.807,z+.398,3.78,.192,.126,DARK)
+	_box(x,.861,z+.463,3.805,.043,.022,MAPLE)
 	for s: int in [-1,1]:
 		_box(x+s*2.064,.534,z,.16,.926,.829,OAK)
 		_box(x+s*2.064,.992,z,.188,.091,.871,DARK)
+		_box(x+s*2.064,.168,z,.212,.158,.876,DARK)
+		var edge := x+s*2.151
+		_box(edge,.601,z,.033,.622,.669,MAPLE)
+		_box(edge+s*.016,.601,z,.033,.539,.582,OAK)
+		_box(edge+s*.037,.637,z,.015,.317,.038,BRASS)
+		_box(edge+s*.037,.705,z,.015,.041,.213,BRASS)
 	for i in 4:
-		_d.box(Vector3(x+(i-1.5)*.861,.944,z+.388),Vector3(.236,.321,.041),LILAC if i%2 else BRASS)
+		var cx := x+(i-1.5)*.861+.038*sin(i+z)
+		var cover: Color = [RUG,FOREST,LILAC,DARK][(i+int(absf(z)))%4]
+		_d.box(Vector3(cx,.944,z+.391),Vector3(.233,.312,.053),cover)
+		_d.box(Vector3(cx+.009,1.101,z+.391),Vector3(.207,.005,.037),WHITE)
+		_d.box(Vector3(cx,.987,z+.419),Vector3(.019,.114,.005),BRASS)
+		_d.box(Vector3(cx,1.01,z+.419),Vector3(.084,.018,.005),BRASS)
+
+
+func _choir() -> void:
+	# A processional banner and a pair of chairs balance the organ.
+	var x := -4.47
+	var z := -14.194
+	_box(x,.452,z,.652,.129,.53,DARK)
+	_box(x,2.376,z,.064,3.847,.064,BRASS)
+	_box(x,4.263,z,1.872,.061,.064,BRASS)
+	_box(x,3.189,z+.051,1.377,2.147,.035,FOREST)
+	for side: int in [-1,1]:
+		_box(x+.631*side,3.238,z+.074,.022,2.021,.016,BRASS)
+		var chair := x+.56*side
+		for foot: int in [-1,1]:
+			_box(chair+foot*.353,.699,-13.009,.088,.612,.086,DARK)
+			_box(chair+foot*.353,1.096,-13.703,.082,1.416,.092,DARK)
+		_box(chair,1.417,-13.703,.654,.65,.071,OAK)
+		_box(chair,1.799,-13.703,.847,.114,.135,MAPLE)
+		_box(chair,.958,-13.354,.83,.104,.797,OAK)
+		_box(chair,1.055,-13.331,.779,.107,.678,RUG)
+	for i in 15:
+		_d.box(Vector3(x+(i-7)*.091,2.085,z+.055),Vector3(.068,.102,.021),BRASS)
+	var c := Vector3(x,3.238,z+.079)
+	for i in 24:
+		var a := Vector3.RIGHT.rotated(Vector3.BACK,TAU*i/24)
+		var b := Vector3.RIGHT.rotated(Vector3.BACK,TAU*(i+1)/24)
+		_b.face(c+a*.466,c+b*.466,c+b*.439,BRASS,c+a*.439)
+	_box(x,3.231,z+.09,.083,1.341,.022,WHITE)
+	_box(x,3.391,z+.093,.773,.092,.023,WHITE)
+
+
+func _flowers(x: float) -> void:
+	var foot := Vector3(x,.411,-12.971)
+	_box(x,.457,foot.z,.428,.092,.416,DARK)
+	_tube(foot+Vector3.UP*.084,.308,.198,.136,TRIM)
+	_tube(foot+Vector3.UP*.381,.239,.136,.227,BRASS)
+	for i in 9:
+		var dir := Vector3.RIGHT.rotated(Vector3.UP,i*2.401)
+		var head := foot + dir*(.144+.037*(i%5)) + Vector3.UP*(.808+.178*cos(i*2.18))
+		var stem := foot+Vector3.UP*.554
+		var normal := dir.cross(Vector3.UP)*.124
+		var leaf := (stem+head)*.5+dir*.164
+		_d.face(stem, leaf+normal, head, FOREST, leaf-normal)
+		_d.face(stem, leaf-normal, head, Color("468155"), leaf+normal)
+		var color: Color = [Color("f15b7b"),Color("fff3d4"),Color("ffac45")][i%3]
+		_tube(head,.077,.041,.106,color)
+		_tube(head+Vector3.UP*.07,.081,.109,.059,color.lightened(.15))
+		_tube(head+Vector3.UP*.149,.018,.037,.024,BRASS)
+
+
+func _tube(at: Vector3,h: float,low: float,high: float,tint: Color) -> void:
+	var top := at+Vector3.UP*h
+	for i in 10:
+		var a := Vector3.RIGHT.rotated(Vector3.UP,TAU*i/10)
+		var b := Vector3.RIGHT.rotated(Vector3.UP,TAU*(i+1)/10)
+		_d.face(at+a*low,at+b*low,top+b*high,tint,top+a*high)
+		_d.face(top,top+a*high,top+b*high,tint)
 
 
 func _organ() -> void:
 	_box(4.577,.954,-13.678,2.634,1.158,1.056,DARK)
 	_box(4.577,1.421,-13.051,2.518,.179,.448,OAK)
+	_box(4.577,1.446,-12.826,2.502,.042,.03,BRASS)
+	_box(4.577,.896,-12.429,1.566,.13,.452,OAK)
+	_box(4.577,.979,-12.429,1.519,.074,.413,RUG)
 	for s: int in [-1,1]:
 		_box(4.577+s*1.207,2.124,-13.797,.205,3.407,.615,OAK)
 		_box(4.577+s*1.207,3.846,-13.797,.29,.104,.689,BRASS)
+		_box(4.577+s*.661,.627,-12.429,.127,.476,.398,DARK)
+		_box(4.577+s*1.207,2.549,-13.484,.083,1.852,.043,MAPLE)
 	for i in 13:
 		var x := 4.577+(i-6)*.166
 		var h := 1.226+.212*absf(i-6)
-		_box(x,1.495+h*.5,-13.81,.142,h,.289,TRIM)
-		_box(x,1.589+h*.5,-13.659,.031,h-.237,.036,WHITE)
-		_box(x,1.676,-13.655,.109,.108,.056,INK)
+		_tube(Vector3(x,1.49,-13.69),h,.078,.075,Color("b7b7ca"))
+		_tube(Vector3(x,1.475+h,-13.69),.054,.081,.081,BRASS)
+		_box(x,1.686,-13.611,.099,.108,.022,INK)
+		_box(x,1.772,-13.607,.122,.046,.018,BRASS)
 	for i in 24:
 		_d.box(Vector3(3.521+i*.092,1.536,-13.069),Vector3(.088,.056,.374),WHITE)
 		if i%7 not in [2,6]:

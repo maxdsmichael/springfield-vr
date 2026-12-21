@@ -34,6 +34,7 @@ func setup(app: Node, lots: Array) -> void:
 		if lot.id == "row-03":
 			for side: int in [-1,1]:
 				_church_leaf(root,side,app.shells.paint)
+			_pews(root, app.player)
 		elif lot.id == "milhouse" or lot.id == "flanders":
 			_residential(root, lot.id, app.shells.paint)
 		else:
@@ -200,6 +201,54 @@ func _fanlight(b: Batch, glass: Batch, x: float, tint: Color) -> void:
 	b.box(center, Vector3(0.884, 0.045, 0.096), CREAM)
 
 
+# The pews are in a static batch. Use just the cushion for the grip and
+# leave the armrests and the backs of the pews ahead out of it.
+class Pew extends Holdable:
+	const TOP := AABB(Vector3(-1.97,-.04,-.23),Vector3(3.94,.16,.46))
+
+	func _reach_box() -> AABB:
+		return TOP
+
+	func reach(point: Vector3) -> float:
+		var p := part.to_local(point)
+		return p.distance_to(p.clamp(TOP.position, TOP.end))
+
+
+func _pews(root: Node3D, player: Player) -> void:
+	var seats := Node3D.new()
+	seats.name = "Pews"
+	root.add_child(seats)
+	seats.process_mode = PROCESS_MODE_DISABLED
+	var near := Area3D.new()
+	near.collision_layer = 0
+	near.collision_mask = Entrance.EYE
+	var shape := CollisionShape3D.new()
+	var volume := BoxShape3D.new()
+	volume.size = Vector3(14., 4., 12.)
+	shape.position = Vector3(0, 1.45, -6.)
+	shape.shape = volume
+	near.add_child(shape)
+	near.area_entered.connect(func(_eye: Area3D): seats.process_mode = PROCESS_MODE_INHERIT)
+	near.area_exited.connect(func(_eye: Area3D): seats.process_mode = PROCESS_MODE_DISABLED)
+	root.add_child(near)
+	for side: int in [-1,1]:
+		for i in 7:
+			var seat := Node3D.new()
+			seat.position = Vector3(side*3.336,.627,-2.267-i*1.264)
+			seats.add_child(seat)
+			var grip := Pew.new()
+			grip.priority = -1
+			grip.within = .06
+			grip.locks_hand = false
+			seat.add_child(grip)
+			grip.taken.connect(func(hand: XRController3D):
+				var x := clampf(seat.to_local(hand.global_position).x, -1.69, 1.69)
+				# Stand in the aisle on the side you sat on. No head or
+				# controller should land inside the next row's book rack.
+				var aisle := root.to_global(Vector3(side*.67,.077,seat.position.z))
+				player.sit(seat.to_global(Vector3(x,.705,0)), 0., aisle))
+
+
 func _church_leaf(root: Node3D, side: int, paint: Material) -> void:
 	var leaf := Node3D.new()
 	root.add_child(leaf)
@@ -211,5 +260,13 @@ func _church_leaf(root: Node3D, side: int, paint: Material) -> void:
 		for y: float in [1.117,2.675]:
 			b.box(Vector3(x,y,facing*.052),Vector3(1.047,1.273,.041),Color("582d3c"))
 			b.box(Vector3(x,y,facing*.083),Vector3(.914,1.128,.033),Color("cd805f"))
-		b.box(Vector3(-side*1.115,1.51,.113*facing),Vector3(.102,.412,.097),Color("f8bd48"))
+			for j in 5:
+				b.box(Vector3(x+(j-2)*.183,y,facing*.102),Vector3(.017,1.12,.014),Color("9a4f38"))
+		b.box(Vector3(x,.255,facing*.052),Vector3(1.14,.216,.017),Color("bb7741"))
+		b.box(Vector3(-side*1.115,1.413,.106*facing),Vector3(.162,.647,.036),Color("683444"))
+		for h: float in [1.19, 1.63]:
+			b.box(Vector3(-side*1.115,h,.152*facing),Vector3(.077,.074,.109),Color("db9249"))
+		b.box(Vector3(-side*1.115,1.41,.205*facing),Vector3(.054,.488,.057),Color("ffd56d"))
+		for h: float in [.439,1.946,3.306]:
+			b.box(Vector3(-side*.094,h,.087*facing),Vector3(.186,.086,.039),INK)
 	b.bake(leaf,"Oak panels",paint,0)

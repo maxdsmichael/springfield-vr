@@ -213,6 +213,41 @@ func _desktop(board: Board) -> void:
 	_town.tidy()
 
 
+func _sanctuary() -> void:
+	var church: Node3D = _town.get_node("Entrances/row-03")
+	var site: int = _town.index["row-03"]
+	var block: String = _town.grid.block_of(site)
+	_town.seasons.choose("night")
+	await _frames(8)
+	var lamps: Array[OmniLight3D] = []
+	for pair in _town.accents._groups[block].items:
+		var light := pair[0] as OmniLight3D
+		if light and absf(light.position.x - church.global_position.x) < 7.:
+			lamps.append(light)
+	_check(lamps.size() >= 5, "porch, sign and sanctuary lights")
+	for power in [true, false, true]:
+		_town.grid.set_power(block, power)
+		for lamp in lamps:
+			_check(lamp.visible == power, "church lighting follows the power district")
+	_town.seasons.choose("clear")
+	var seats := church.get_node("Pews")
+	_check(seats.get_child_count() == 14 and not seats.can_process(), "pews sleep outside church")
+	for side: int in [-1, 1]:
+		var hand := _rig.left if side < 0 else _rig.right
+		var aisle := church.to_global(Vector3(side*.67,.078,-4.795))
+		_rig.spawn(aisle, 0.)
+		await _frames(15)
+		_check(seats.can_process(), "pews wake in nave")
+		await _hold(hand, church.to_global(Vector3(side * 1.62,.65,-4.795)))
+		await _let_go(hand)
+		await _frames(50)
+		_check(_rig.seated and absf(_rig.head.global_position.y - church.global_position.y - 1.332) < .04,
+				"sit on cushion")
+		_rig.stand()
+		await _frames(65)
+		_check(not _rig.seated and _rig.body.global_position.distance_to(aisle) < .12, "stand in aisle")
+
+
 func run(app: Node) -> void:
 	_town = app
 	_rig = app.player
@@ -222,6 +257,7 @@ func run(app: Node) -> void:
 	await _frames(12)
 	await _try_case(app.storefronts.boards.school, _rig.right, _rig.left)
 	await _try_case(app.storefronts.boards["row-03"], _rig.left, _rig.right)
+	await _sanctuary()
 	app.grabber.squeeze = saved
 	if DisplayServer.get_name() == "headless":
 		await _desktop(app.storefronts.boards.school)

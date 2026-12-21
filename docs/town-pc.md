@@ -30,6 +30,12 @@ Take a letter and let go against a slot. If the slot is full, the letters swap p
 
 Pull the cover down to close it. Each sign remembers your changes for each message, even when the weather changes or you play the intro. Tidy or leaving the game restores the original words.
 
+## First Church
+
+Walk under the porch and the oak doors swing open. Go down the centre aisle and grab a red cushion to sit. Move the stick or press a movement key to stand in the aisle again. The pipe organ is scenery.
+
+Try a night visit. The sign, porch and hanging lamps go dark together when the district loses power. Press F8 again to bring them back.
+
 ## Behind the counter
 
 From the front doors, turn right and walk around the yellow end of the counter. Enter a price in cents. The customer and clerk displays show the same amount. Press CASH to release the drawer. Push it back in until it catches. The next number starts a new sale. CLEAR resets the amount. The cash insert stays in the drawer.
@@ -108,7 +114,7 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `travel/route.gd` | `--route-pool` | Street clearances, jumps, walk and teleport through the doors and back, then a pool shot |
 | `interact.gd` | `--walk-plant` | Simulated grips, console, plant walk, sedan and street furniture |
 | `services.gd` | | Hookups, local outages, storm runoff and water balance |
-| `marquees.gd` | | Glass covers, sightlines, mouse and two-hand lettering, spare type and seasonal changes |
+| `marquees.gd` | | Glass covers, sightlines, mouse and two-hand lettering, spare type, seasonal changes, church lights and pews |
 | `seasons.gd` | | All twelve presets, the desktop and laser menus, classic playback, sound, driving and a simulated cinema. Use a window and add `--views` with an existing private folder to save pictures. |
 | `season_landscape.gd` | | Trees, roofs, streets and ground cover |
 | `festivals.gd` | | Decorations, mounting points, lights and power |
