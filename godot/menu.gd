@@ -60,6 +60,7 @@ var _last_settings := "House"
 var _resume: Button
 var _tidy: Button
 var _porch: Button
+var _actions: HBoxContainer   # the big buttons under the House rows
 var _floor: Button
 var _floor_help: Label
 var _confirming := false
@@ -72,7 +73,7 @@ var _arrows := {}
 
 func setup(options: Array) -> void:
 	_font = font()
-	theme = _theme()
+	theme = cartoon(_font)
 	# The sky is drawn once, into a picture of its own, and the panel shows that picture. Its clouds are
 	# sixty round puffs worked out for every pixel: drawn with the panel, they cost the headset a few
 	# milliseconds every frame the laser moves over it.
@@ -196,15 +197,15 @@ func _settings_page(tab: String, options: Array) -> VBoxContainer:
 			rows.add_child(rule)
 		rows.add_child(_row(option))
 	if tab == "House":
-		var actions := HBoxContainer.new()
-		actions.add_theme_constant_override("separation", 24)
-		page.add_child(actions)
+		_actions = HBoxContainer.new()
+		_actions.add_theme_constant_override("separation", 24)
+		page.add_child(_actions)
 		_tidy = _button("Tidy the house", _tidy_pressed)
 		_porch = _button("Return to porch", _porch_pressed)
 		for button in [_tidy, _porch]:
 			button.custom_minimum_size.y = 96
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			actions.add_child(button)
+			_actions.add_child(button)
 		_tidy.theme_type_variation = "PinkButton"
 	elif tab == "Comfort":
 		var actions := HBoxContainer.new()
@@ -222,6 +223,17 @@ func _settings_page(tab: String, options: Array) -> VBoxContainer:
 		_floor.custom_minimum_size = Vector2(476, 94)
 		actions.add_child(_floor)
 	return page
+
+
+# The town has an opening to play; the house alone does not.
+func add_intro(on_press: Callable) -> void:
+	var button := _button("Play Intro", on_press)
+	button.custom_minimum_size.y = 96
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.mouse_entered.connect(_changed)
+	button.mouse_exited.connect(_changed)
+	_actions.add_child(button)
+	_actions.move_child(button, 0)
 
 
 func open(first_visit: bool) -> void:
@@ -569,7 +581,7 @@ func _arrow(dir: int, up_down: bool, on_press: Callable) -> Button:
 
 
 # A rounded box with an ink outline and a hard ink shadow `drop` pixels below it, like a cartoon cel.
-func _box(colour: Color, line: int, round: int, drop: int, pad := Vector2(16, 6)) -> StyleBoxFlat:
+static func _box(colour: Color, line: int, round: int, drop: int, pad := Vector2(16, 6)) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = colour
 	s.border_color = INK
@@ -588,9 +600,10 @@ func _box(colour: Color, line: int, round: int, drop: int, pad := Vector2(16, 6)
 	return s
 
 
-func _theme() -> Theme:
+# The panel's buttons, for anything else that wants to look like it (town/opening/bar.gd).
+static func cartoon(face: Font) -> Theme:
 	var t := Theme.new()
-	t.default_font = _font
+	t.default_font = face
 	t.default_font_size = TEXT
 	t.set_color("font_color", "Label", INK)
 	for type: String in ["Button", "ArrowButton", "PinkButton", "SelectedTab", "TabButton"]:

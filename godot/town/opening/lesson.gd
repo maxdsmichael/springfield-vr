@@ -2,13 +2,17 @@ extends Node3D
 ## Two opening inserts, evaluated at absolute edit time. No physics, timers,
 ## or camera movement outside the director's shots.
 const Batch := preload("res://town/exteriors/batch.gd")
-const SLATE := Color("12342f")
+const SLATE := Color("121416")
 const CHALK := Color("fff1cb")
 const RED := Color("cb352b")
 const INK := Color("2c1b28")
 const GOLD := Color("ffbe3d")
 const METAL := Color("72758b")
 const CLASS := Vector3(-121.4,1.22,-6.42)
+## Where the push through the window ends and the lesson begins.
+const START := Vector3(-121.5,1.33,-3.95)
+const AIM := Vector3(-118.5,.83,-6.42)
+const FOV := 40.
 const BAY := Vector3(169,-.34,130)
 
 var _school := Node3D.new()
@@ -77,51 +81,48 @@ func _tube(b: Batch, a: Vector3, c: Vector3, r: float, end: float, color: Color,
 
 func _classroom() -> void:
 	var b := Batch.new()
-	b.box(Vector3(0,0,-.006),Vector3(5.798,1.315,.012),SLATE)
-	# The short pen strokes are drawn once, with the final word revealed
-	# from the same stroke coordinates that guide the moving chalk.
-	for col in 3:
-		for row in 3:
-			var x := -2.761 + col*1.883
-			var y := .494 - row*.416
-			_write(b,"I WILL NOT LEAN ON",x,y,false)
-			_write(b,"VR TABLES.",x+.268,y-.176,col==2 and row==2)
-	for x: float in [1.796,2.237,2.402]:
-		_tube(b,Vector3(x,-.644,.045),Vector3(x+.092,-.644,.062),.011,.011,CHALK,8)
-	# Clock, electric bell and a matching red waste basket.
-	var clock := Vector3(3.494,.312,0)
-	_tube(b,clock-Vector3.BACK*.094,clock+Vector3.BACK*.041,.304,.304,INK,48)
-	_circle(b,clock+Vector3.BACK*.046,.293,RED,48)
-	_circle(b,clock+Vector3.BACK*.052,.251,Color("ffd289"),48)
+	b.box(Vector3(.4,-.12,-.006),Vector3(6.598,1.555,.012),SLATE)
+	# Two columns of lines, one sentence to a line, down to the ledge. The
+	# short pen strokes are drawn once, with the final word revealed from
+	# the same stroke coordinates that guide the moving chalk.
+	for col in 2:
+		for row in 9:
+			_write(b,"I WILL NOT LEAN ON VR TABLES.",-2.52+col*3.17,.555-row*.158,
+					22 if col==1 and row==8 else -1)
+		b.panel(-2.68+col*3.17,-.09,.007,.012,1.36,CHALK)
+	for x: float in [2.196,2.737,2.902]:
+		_tube(b,Vector3(x,-.884,.045),Vector3(x+.092,-.884,.062),.011,.011,CHALK,8)
+	# The side wall faces west. Its clock covers the room's own, so that the
+	# minute hand can reach the hour, and the electric bell sits over the door.
+	var side := Basis(Vector3.UP,-PI*.5)
+	var clock := Vector3.ZERO
+	b.frame = Transform3D(side,Vector3(4.348,.69,.70))
+	_tube(b,clock-Vector3.BACK*.03,clock+Vector3.BACK*.014,.262,.262,INK,48)
+	_circle(b,clock+Vector3.BACK*.018,.254,RED,48)
+	_circle(b,clock+Vector3.BACK*.022,.212,Color("ffd289"),48)
 	for i in 12:
 		var at := Vector3.UP.rotated(Vector3.FORWARD,TAU*i/12)
-		b.lettering(str(12 if i==0 else i),clock+at*.205+Vector3.BACK*.058,.079,.054,INK)
-	b.box(clock+Vector3(.067,0,.069),Vector3(.162,.029,.011),INK)
-	_circle(b,clock+Vector3.BACK*.097,.029,RED,16)
+		b.lettering(str(12 if i==0 else i),clock+at*.172+Vector3.BACK*.026,.066,.046,INK)
+	b.box(clock+Vector3(.055,0,.032),Vector3(.134,.024,.009),INK)
+	_circle(b,clock+Vector3.BACK*.052,.024,RED,16)
 	_school.add_child(_minute)
-	_minute.position = clock + Vector3.BACK*.083
+	_minute.transform = b.frame*Transform3D(Basis.IDENTITY,Vector3.BACK*.043)
 	var hand := Batch.new()
-	hand.box(Vector3(0,.077,0),Vector3(.018,.179,.01),INK)
+	hand.box(Vector3(0,.071,0),Vector3(.017,.166,.009),INK)
 	hand.bake(_minute,"Minute",_paint,0)
-	var bell := Vector3(3.476,-.237,0)
+	b.frame = Transform3D(side,Vector3(4.388,.96,1.90))
+	var bell := Vector3.ZERO
 	b.box(bell,Vector3(.381,.326,.132),INK)
 	_tube(b,bell+Vector3.BACK*.06,bell+Vector3.BACK*.134,.146,.125,RED,24)
 	_circle(b,bell+Vector3.BACK*.139,.117,Color("ed5a38"))
 	_circle(b,bell+Vector3.BACK*.144,.032,GOLD)
 	_school.add_child(_hammer)
-	_hammer.position = bell + Vector3(.277,-.141,.124)
+	_hammer.transform = b.frame*Transform3D(Basis.IDENTITY,Vector3(.277,-.141,.124))
 	var striker := Batch.new()
 	striker.box(Vector3(0,.105,0),Vector3(.024,.221,.02),METAL)
 	_circle(striker,Vector3(0,.216,.016),.049,INK,12)
 	striker.bake(_hammer,"Bell striker",_paint,0)
-	var bin := Vector3(3.658,-1.556,.401)
-	_tube(b,bin,bin+Vector3.UP*.512,.189,.248,Color("a32b42"),20)
-	_tube(b,bin+Vector3.UP*.493,bin+Vector3.UP*.542,.263,.262,RED,20)
-	_tube(b,bin+Vector3.UP*.541,bin+Vector3.UP*.547,.232,.232,INK,20)
-	for i in 4:
-		b.frame = Transform3D(Basis(Vector3.UP,1.25*i)*Basis(Vector3.RIGHT,.37+i*.21),
-				bin+Vector3(.132*cos(i*1.58),.549,.122*sin(i*1.58)))
-		b.box(Vector3.ZERO,Vector3(.112,.098,.092),CHALK)
+	b.frame = Transform3D.IDENTITY
 	b.bake(_school,"Detention",_paint,0)
 	_school.add_child(_chalk)
 	var stick := Batch.new()
@@ -145,7 +146,7 @@ const LETTERS := {
 }
 
 
-func _write(board: Batch, text: String, x: float, y: float, animate: bool) -> void:
+func _write(board: Batch, text: String, x: float, y: float, animate: int) -> void:
 	for i in text.length():
 		if text[i] == " ":
 			continue
@@ -158,13 +159,13 @@ func _write(board: Batch, text: String, x: float, y: float, animate: bool) -> vo
 				continue
 			var id := strokes.unicode_at(j)-65
 			var row := floorf(id*.2)
-			var point := Vector3(x+i*.094+(id%5)*.016-row*.002,
+			var point := Vector3(x+i*.1+(id%5)*.0168-row*.002,
 					y+(.5-row*.25)*.106+.006*sin(i*1.7+x+y*4),.007)
 			if not lift:
 				var step := point-last
 				var pose3 := Transform3D(Basis(Vector3.BACK,atan2(step.y,step.x)),last)
 				var length := step.length()
-				if animate and i>=3:
+				if animate>=0 and i>=animate:
 					var mark := Node3D.new()
 					_school.add_child(mark)
 					mark.transform = pose3
@@ -172,11 +173,11 @@ func _write(board: Batch, text: String, x: float, y: float, animate: bool) -> vo
 					_track.append(point)
 					_marks.append(mark)
 					var stroke := Batch.new()
-					stroke.panel(length*.5,0,0,length+.004,.012,CHALK)
+					stroke.panel(length*.5,0,0,length+.004,.0095,CHALK)
 					stroke.bake(mark,"Stroke",_paint,0)
 				else:
 					board.frame = pose3
-					board.panel(length*.5,0,0,length+.004,.012,CHALK)
+					board.panel(length*.5,0,0,length+.004,.0095,CHALK)
 			last = point
 			lift = false
 	board.frame = Transform3D.IDENTITY
@@ -184,9 +185,10 @@ func _write(board: Batch, text: String, x: float, y: float, animate: bool) -> vo
 
 func _class_pose(camera: Camera3D, seconds: float) -> void:
 	var slide := smoothstep(16.72,18.85,seconds)
-	var eye := Vector3(-121.19,1.29,-4.27).lerp(Vector3(-120.24,1.27,-3.40),slide)
-	var focus := Vector3(-119.26,1.12,-6.42).lerp(Vector3(-118.32,1.04,-6.38),slide)
-	_view(camera,eye,focus,36+8*slide)
+	# Close on the end of the board, then follow the chalk round the corner.
+	var eye := START.lerp(Vector3(-122.35,1.44,-1.75),slide)
+	var focus := AIM.lerp(Vector3(-117.4,.72,-5.0),slide)
+	_view(camera,eye,focus,FOV+5*slide)
 	var progress := clampf((seconds-15.055)/.98,0,1)*_marks.size()
 	for i in _marks.size():
 		_marks[i].visible = progress>i
@@ -198,13 +200,13 @@ func _class_pose(camera: Camera3D, seconds: float) -> void:
 	_hammer.rotation.z = .08 if ring == 0 else .32+.299*cos(ring*49.)
 	_hammer.rotation.z *= 1.-smoothstep(21.42,21.8,seconds)
 	var fall := smoothstep(17.33,17.53,seconds)
-	_chalk.position = tip.lerp(Vector3(2.147,-.581,.056),fall*fall)
+	_chalk.position = tip.lerp(Vector3(3.447,-.821,.056),fall*fall)
 	var hop := clampf((seconds-17.525)/.406,0,1)
-	_eraser.position = Vector3(2.116+.073*hop,-.66+.138*4*hop*(1-hop),.047)
+	_eraser.position = Vector3(3.416+.073*hop,-.90+.138*4*hop*(1-hop),.047)
 	_eraser.rotation.z = -.43*sin(hop*TAU)
 	if seconds>17.53:
 		var u := clampf((seconds-17.53)/.954,0,1)
-		_chalk.position = Vector3(2.147,-.581,.056).lerp(Vector3(3.658,-1.22,.401),u)
+		_chalk.position = Vector3(3.447,-.821,.056).lerp(Vector3(4.04,-1.14,.32),u)
 		_chalk.position.y += 3.38*u*(1-u)
 		_chalk.position.z += .386*sin(PI*u)
 		_chalk.rotation = Vector3(PI*3*u,0,TAU*2*u)

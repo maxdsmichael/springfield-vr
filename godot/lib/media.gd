@@ -24,7 +24,7 @@ static func detail(message: String) -> void:
 		print(message)
 
 
-# "episodes", "music", "vhs", or a clips folder like "clips/tv-room/phone". Starting with "-- --media <folder>" looks
+# "episodes", "music", "vhs", "opening", or a clips folder like "clips/tv-room/phone". Starting with "-- --media <folder>" looks
 # in that folder instead (tests do). On PC builds, a "./media/" folder beside the executable takes precedence over
 # hidden %APPDATA% userdata so players can drag-and-drop files straight in.
 static func folder(kind: String) -> String:
@@ -55,7 +55,7 @@ static func mount_optional_packs() -> void:
 			break
 	var root := qdir if DirAccess.dir_exists_absolute(qdir) else (OS.get_user_data_dir() + "/")
 	if DirAccess.dir_exists_absolute(root):
-		for sub: String in ["episodes", "music", "vhs", "pictures", "models"]:
+		for sub: String in ["episodes", "music", "vhs", "pictures", "models", "opening"]:
 			if not DirAccess.dir_exists_absolute(root + sub):
 				DirAccess.make_dir_recursive_absolute(root + sub)
 

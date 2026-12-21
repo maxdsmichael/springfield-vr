@@ -26,6 +26,7 @@ var _cycle := Node3D.new()
 var _wheels: Array[Node3D] = []
 var _board := Node3D.new()
 var _rod := Node3D.new()
+var _hall := Node3D.new()
 var _group: Array[Node3D] = [_rod,_board,_pacifier,_sax,_bundle]
 
 
@@ -33,13 +34,15 @@ func setup(deck: Node3D, capsule: Node3D, bag: MeshInstance3D, finish: Material)
 	_paint.vertex_color_use_as_albedo = true
 	_paint.vertex_color_is_srgb = true
 	_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	for prop: Node3D in [_pacifier,_sax,_baton,_display,_gag,_beam,_bundle,_board,_rod]:
+	for prop: Node3D in [_pacifier,_sax,_baton,_display,_gag,_beam,_bundle,_board,_rod,_hall]:
 		add_child(prop)
 	_checkout()
 	_soother()
 	_bicycle(finish)
 	var wing := preload("res://town/opening/music.gd").new()
 	wing.solo(_sax, finish)
+	wing.hall_end(_hall, finish)
+	_hall.position = Vector3(-150,-.34,5)   # the street door of the music wing
 	var stick := Batch.new()
 	stick.box(Vector3(0,.248,0),Vector3(.013,.385,.013),WHITE)
 	stick.box(Vector3(0,.049,0),Vector3(.032,.125,.032),DARK)
@@ -272,6 +275,7 @@ func pose(frame: float, t: float, shot: int, cart: Node3D, wagon: Node3D) -> voi
 	_cycle.visible = shot == 1454 and t >= 63.71 and t < 65.27
 	_sax.visible = shot == 996 or home or _cycle.visible
 	_baton.visible = shot == 839 or shot == 935
+	_hall.visible = shot == 996
 	_board.visible = home
 	_rod.visible = home
 	_bundle.visible = home

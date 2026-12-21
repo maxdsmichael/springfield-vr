@@ -35,6 +35,7 @@ var _label := Label3D.new()
 var _hud: CanvasLayer
 var _area: Label
 var _hint: Label
+var _intro: Button
 var _choice := -1
 var _timeout := 0.0
 var _aiming := false
@@ -56,7 +57,7 @@ var _bridge := false
 var _plant := Vector3.INF
 var _cue_yaw := 0.0
 var _draw := 0.0
-const HELP := "WASD walk   Shift run   Space or right click aim   1–0 travel   [ ] music / grocery   F9 opening   H hide\nLeft click grab   Wheel reach   F use   Q press   Hold C bridge   Esc cursor"
+const HELP := "WASD walk   Shift run   Space or right click aim   1–0 travel   [ ] music / grocery   F9 Play Intro   H hide\nLeft click grab   Wheel reach   F use   Q press   Hold C bridge   Esc cursor"
 const BRIDGE_HELP := "Pool   Hold C on cloth behind the white. Hold left click for the back hand.\nMove sideways to aim, pull back, then stroke forward. Release both to reset."
 var _driving := false
 
@@ -143,6 +144,20 @@ func _build_hud() -> void:
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_hint.position += Vector2(20, -16)
 	_update_area()
+
+
+# The same button as on the settings panel, for a mouse. Esc frees the cursor to reach it.
+func add_intro(on_press: Callable) -> void:
+	_intro = Button.new()
+	_intro.theme = Menu.cartoon(Menu.font())
+	_intro.text = "Play Intro  (F9)"
+	_intro.focus_mode = Control.FOCUS_NONE
+	_intro.scale = Vector2.ONE * 0.5
+	_intro.custom_minimum_size = Vector2(400, 84)
+	_intro.pressed.connect(on_press)
+	_hud.add_child(_intro)
+	_intro.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_intro.position = Vector2(_hud.get_viewport().get_visible_rect().size.x - _intro.custom_minimum_size.x * _intro.scale.x - 20.0, 18.0)
 
 
 func _update_area() -> void:
@@ -311,6 +326,8 @@ func _input(event: InputEvent) -> void:
 		set_physics_process(true)
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless":
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			if _hud.visible and _intro and (_intro.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, _intro.size)).has_point(event.position):
+				return   # the button's own click
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		return
 	if event is InputEventMouseMotion:

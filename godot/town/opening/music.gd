@@ -133,10 +133,7 @@ func _hall() -> void:
 	_s.box(Vector3(-4.306, 1.25, -1.346), Vector3(1.13, 2.5, .092), NAVY)
 	_d.box(Vector3(-4.83, 1.02, -2.975), Vector3(.10, .078, .85), METAL)
 	_d.box(Vector3(-4.306, 1.02, -1.45), Vector3(.9, .078, .116), METAL)
-	for z: float in [-1.24, -3.56]:
-		_s.box(Vector3(-3.05, 1.55, z), Vector3(3.66, 3.1, .12), Color("ea7b32"))
-		_s.box(Vector3(-3.05, .085, z), Vector3(3.658, .17, .164), BASE)
-	_s.box(Vector3(-3.05, 3.18, -2.4), Vector3(3.66, .16, 2.45), ORANGE)
+	_passage(-3.05, 3.66)
 	for z: float in [-1.83, -2.97]:
 		_s.box(Vector3(-3.05, 3.053, z), Vector3(3.21, .094, .44), Color("ffda80"))
 	_zone(Vector3(-3.06, 0, -3.50))
@@ -147,6 +144,21 @@ func _hall() -> void:
 	_notice(.418, 1.49, .02, .67, 1.42, Color("efbc86"), 3)
 	_notice(-.633, 2.04, .018, .74, .92, PAPER, 4)
 	_zone()
+
+
+func _passage(x: float, length: float) -> void:
+	for z: float in [-1.24, -3.56]:
+		_s.box(Vector3(x, 1.55, z), Vector3(length, 3.1, .12), Color("ea7b32"))
+		_s.box(Vector3(x, .085, z), Vector3(length - .002, .17, .164), BASE)
+	_s.box(Vector3(x, 3.18, -2.4), Vector3(length, .16, 2.45), ORANGE)
+
+
+# The hall shot starts back in the band room, where you walk in from the
+# street. These walls carry the hall on past the lens, for that shot alone.
+func hall_end(parent: Node3D, paint: Material) -> void:
+	_s = Batch.new()
+	_passage(.09, 2.62)
+	_s.bake(parent, "Hall end", paint, 0)
 
 
 func _decor() -> void:
