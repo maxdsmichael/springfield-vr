@@ -1,6 +1,7 @@
 extends Node3D
 ## Fixtures at the six front walks. Local zero is the centre of the threshold.
 const Batch = preload("res://town/exteriors/batch.gd")
+const Grammar = preload("res://town/exteriors/grammar.gd")
 const Layers = preload("res://lib/layers.gd")
 const INK := Color("#33263b")
 const BLUE := Color("#326d97")
@@ -266,8 +267,9 @@ func _plant() -> void:
 
 func _garden(narrow: bool) -> void:
 	var trim := Color("#763d59") if narrow else TEAL
-	var near := 4.94 if narrow else 3.46
-	var mail := Vector3(-1.96 if narrow else 2.061, 0, near)
+	# Fence and mailbox stand by the pavement, whose edge is 5.6 m from the door.
+	var near := 4.6
+	var mail := Vector3(-1.96 if narrow else 2.061, 0, 5.2)
 	_box(mail + Vector3.UP * 0.52, Vector3(0.14, 1.04, 0.14), WOOD)
 	_box(mail + Vector3.UP * 1.085, Vector3(0.45, 0.27, 0.61), trim)
 	# Half-round roof starts at the box top. A full cylinder would also
@@ -284,67 +286,80 @@ func _garden(narrow: bool) -> void:
 	_fine.lettering("744" if narrow else "316", mail + Vector3(0, 1.122, 0.319), 0.33, 0.12, CREAM)
 	_mesh.box(mail + Vector3(0.247, 1.36, 0.11), Vector3(0.036, 0.47, 0.046), RED)
 	_mesh.box(mail + Vector3(0.247, 1.55, 0.193), Vector3(0.043, 0.113, 0.19), RED)
-	for side in [-1, 1]:
-		var outer := (2.64 if narrow else 4.08) if side < 0 else 2.595
-		if side > 0 and narrow:
-			continue
-		var inner := 2.301 if narrow else 1.735
-		if side < 0:
-			var width := outer - inner
-			var middle := -(outer + inner) / 2
-			var timber := GOLD.lightened(0.24) if narrow else CREAM
-			for y: float in [0.25, 0.61]:
-				_mesh.box(Vector3(middle, y, near), Vector3(width, 0.081, 0.086), timber.darkened(0.13))
-			var count := ceili(width / 0.213)
-			for j in count + 1:
-				var x := -(inner + width * j / count)
-				_mesh.box(Vector3(x, 0.4, near + 0.085), Vector3(0.13, 0.8, 0.055), timber)
-				_rod(Vector3(x, 0.8, near + 0.085), Vector3(x, 0.93, near + 0.085),
-						0.069, timber, 0.05, 4)
-			_solid(Vector3(middle, 0.429, near + 0.036), Vector3(width + 0.13, 0.858, 0.154))
-		var length := outer - 1.83
-		var bed := Vector3(side * (1.83 + length / 2), 0, 0.79)
-		_box(bed + Vector3.UP * 0.148, Vector3(length, 0.296, 0.71), WOOD)
-		_mesh.box(bed + Vector3.UP * 0.31, Vector3(length + 0.053, 0.072, 0.754), trim)
-		var plants := ceili(length / 0.47)
-		for j in plants:
-			var leaf := bed + Vector3(length * ((j + 0.5) / plants - 0.5), 0.48, 0)
-			_bud(leaf, Vector3(0.216, 0.24, 0.32), Color("#4c923d"), 8)
-			for k in 3:
-				var blossom := leaf + Vector3((k - 1) * 0.122, 0.11 if k != 1 else 0.22, 0.18)
-				_bud(blossom, Vector3.ONE * 0.073, [PINK, GOLD, RED][k], 6)
-		if side > 0:
-			continue
-		var hedge := Vector3(-(outer - 0.39), 0, 2.07)
-		_bud(hedge + Vector3.UP * 0.43, Vector3(0.47, 0.61, 0.53), Color("#3f864b"))
-		_bud(hedge + Vector3.UP * 0.83, Vector3(0.38, 0.39, 0.38), Color("#549a44"))
-		_solid(hedge + Vector3.UP * 0.49, Vector3(0.79, 0.98, 0.82))
-	# Front geometry is measured from the outer wall, 65 mm beyond the threshold.
-	var garage_x := 2.36 if narrow else 3.913
-	var depth := 1.477 if narrow else 1.333
-	_solid(Vector3(garage_x, 1.15, depth / 2), Vector3(2.26, 2.3, depth))
-	var end := 5.597 if narrow else 4.077
-	var drive := 2.038 if narrow else 2.27
-	var center := 2.436 if narrow else garage_x
-	_mesh.box(Vector3(center, 0.003, end / 2), Vector3(drive, 0.014, end), Color("#bcb4ae"))
-	for i in [1, 2]:
-		var z: float = depth + (end - depth) * i / 3
-		_fine.box(Vector3(center, 0.011, z), Vector3(drive, 0.003, 0.027), Color("#958589"))
+	var timber := GOLD.lightened(0.24) if narrow else CREAM
+	# The storm channel by the west corner stays open, so the fence stops short of it.
+	_pickets(-2.8 if narrow else -4.2, -1.0, near, timber)
+	if narrow:
+		_pickets(1.0, 3.4, near, timber)
+	# One planted bed under each window.
+	var beds := [Vector2(-2.75, -1.5), Vector2(1.5, 3.1)] if narrow else \
+			[Vector2(-4.2, -2.3), Vector2(1.3, 2.75), Vector2(3.25, 4.7)]
+	for run: Vector2 in beds:
+		_bed(run.x, run.y, trim)
+	var hedge := Vector3(-2.25 if narrow else -3.69, 0, 2.07)
+	_bud(hedge + Vector3.UP * 0.43, Vector3(0.47, 0.61, 0.53), Color("#3f864b"))
+	_bud(hedge + Vector3.UP * 0.83, Vector3(0.38, 0.39, 0.38), Color("#549a44"))
+	_solid(hedge + Vector3.UP * 0.49, Vector3(0.79, 0.98, 0.82))
+	# Garage plans are measured from the outer wall, which stands outside the threshold.
+	var garage: Rect2 = Grammar.GARAGES["flanders" if narrow else "milhouse"]
+	garage.position.y += Grammar.FACE
+	var middle := garage.get_center()
+	_solid(Vector3(middle.x, Grammar.GARAGE_WALL / 2, middle.y),
+			Vector3(garage.size.x, Grammar.GARAGE_WALL, garage.size.y))
 	if narrow:
 		# The pickets turn into the side yard before the downspout channel.
 		for i in 12:
 			var z := 0.447 + i * 0.365
-			_mesh.box(Vector3(-3.407, 0.479, z), Vector3(0.066, 0.958, 0.328), GOLD.lightened(0.24))
+			_mesh.box(Vector3(-3.407, 0.479, z), Vector3(0.066, 0.958, 0.328), timber)
 		for y: float in [0.225, 0.718]:
 			_mesh.box(Vector3(-3.369, y, 2.452), Vector3(0.076, 0.08, 4.341), GOLD.darkened(0.11))
 		_solid(Vector3(-3.389, 0.479, 2.452), Vector3(0.105, 0.958, 4.345))
 	else:
-		# A short gate across the side return. The alley beyond stays open.
-		for x: float in [5.154, 6.278]:
-			_box(Vector3(x, 0.766, 0.405), Vector3(0.141, 1.532, 0.148), WOOD)
-		for i in 6:
-			_mesh.box(Vector3(5.309 + i * 0.163, 0.727, 0.405), Vector3(0.152, 1.395, 0.078), Color("#bc7851"))
-		for y: float in [0.283, 1.149]:
-			_mesh.box(Vector3(5.715, y, 0.463), Vector3(0.944, 0.091, 0.066), WOOD)
-		_fine.box(Vector3(5.345, 1.149, 0.506), Vector3(0.234, 0.056, 0.032), INK)
-		_solid(Vector3(5.716, 0.727, 0.417), Vector3(0.963, 1.396, 0.104))
+		_trellis(Vector3(3.97, 0, 0.12))
+
+
+func _pickets(from: float, to: float, z: float, timber: Color) -> void:
+	var width := to - from
+	var middle := (from + to) / 2
+	for y: float in [0.25, 0.61]:
+		_mesh.box(Vector3(middle, y, z), Vector3(width, 0.081, 0.086), timber.darkened(0.13))
+	var count := ceili(width / 0.213)
+	for j in count + 1:
+		var x := from + width * j / count
+		_mesh.box(Vector3(x, 0.4, z + 0.085), Vector3(0.13, 0.8, 0.055), timber)
+		_rod(Vector3(x, 0.8, z + 0.085), Vector3(x, 0.93, z + 0.085), 0.069, timber, 0.05, 4)
+	_solid(Vector3(middle, 0.429, z + 0.036), Vector3(width + 0.13, 0.858, 0.154))
+
+
+func _bed(from: float, to: float, trim: Color) -> void:
+	var length := to - from
+	var bed := Vector3((from + to) / 2, 0, 0.62)
+	_box(bed + Vector3.UP * 0.1, Vector3(length, 0.2, 0.62), WOOD)
+	_mesh.box(bed + Vector3.UP * 0.215, Vector3(length + 0.053, 0.05, 0.66), trim)
+	var plants := ceili(length / 0.47)
+	for j in plants:
+		var leaf := bed + Vector3(length * ((j + 0.5) / plants - 0.5), 0.38, 0)
+		_bud(leaf, Vector3(0.23, 0.26, 0.3), Color("#4c923d"), 8)
+		for k in 3:
+			var blossom := leaf + Vector3((k - 1) * 0.122, 0.11 if k != 1 else 0.22, 0.18)
+			_bud(blossom, Vector3.ONE * 0.073, [PINK, GOLD, RED][k], 6)
+
+
+# A climber on the plain wall where a garage used to stand.
+func _trellis(at: Vector3) -> void:
+	for i in 5:
+		_mesh.box(at + Vector3((i - 2) * 0.26, 1.2, 0), Vector3(0.045, 1.9, 0.04), CREAM)
+	for i in 6:
+		_mesh.box(at + Vector3(0, 0.4 + i * 0.34, 0.03), Vector3(1.16, 0.045, 0.03), CREAM)
+	# Bushy at the foot and thinner as it climbs: x, y and size of each clump of leaves.
+	var clumps := [Vector3(-0.38, 0.45, 0.25), Vector3(0.02, 0.5, 0.29), Vector3(0.38, 0.46, 0.24),
+			Vector3(-0.22, 0.75, 0.27), Vector3(0.2, 0.79, 0.25), Vector3(-0.42, 0.98, 0.19),
+			Vector3(0, 1.04, 0.25), Vector3(0.36, 1.08, 0.19), Vector3(-0.2, 1.29, 0.22),
+			Vector3(0.14, 1.38, 0.19), Vector3(-0.36, 1.52, 0.15), Vector3(-0.08, 1.63, 0.18),
+			Vector3(0.24, 1.7, 0.13), Vector3(-0.2, 1.89, 0.13)]
+	for i in clumps.size():
+		var leaf: Vector3 = clumps[i]
+		var p := at + Vector3(leaf.x, leaf.y, 0.06)
+		_bud(p, Vector3(leaf.z, leaf.z * 0.72, 0.1), Color("#3f864b") if i % 2 else Color("#4c923d"), 7)
+		if i % 3 != 1:
+			_bud(p + Vector3(0.05, 0.04, 0.09), Vector3.ONE * 0.055, PINK, 6)
