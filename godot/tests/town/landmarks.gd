@@ -94,6 +94,15 @@ func _approach(app: Node, pilot: Node) -> void:
 	_check(paper.get_active_material(0) == preload("res://town/opening/cart.tres"),
 		"paper and lettering use the cart's soft rail shadow")
 	_check(not app.shells.paint.disable_receive_shadows, "street still receives shadows")
+	var sun: DirectionalLight3D = app.sun
+	var reach := sun.directional_shadow_max_distance
+	_check(sun.shadow_enabled and sun.shadow_opacity == 1.0 and reach >= 62.0,
+		"the approach keeps full-strength sunlight shadows across the street")
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		_check(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+			and sun.directional_shadow_blend_splits, "shadow detail blends through all four ranges")
+		_check(sun.directional_shadow_split_1 * reach < 6.0 and sun.directional_shadow_split_2 * reach < 15.0
+			and sun.directional_shadow_split_3 * reach < 33.0, "fine shadows cover the doorway and school approach")
 
 
 # Exercise discontinuous seeks too. A cut must not depend on whether

@@ -25,6 +25,7 @@ func _ready() -> void:
 	if lots.is_empty():
 		get_tree().quit(1)
 		return
+	_sun_shadows()
 	_build_city()
 
 
@@ -207,6 +208,34 @@ func _horizon() -> void:
 	_attach(horizon, "Skyline")
 
 
+# A single near map covering 14 m left visible steps under thin projections.
+# Concentrate the first three maps on doorways, storefronts and the opposite
+# sidewalk. Blend into the fourth for the skyline without shortening the range.
+func _sun_shadows() -> void:
+	sun.directional_shadow_max_distance = 62.0
+	if not Settings.pc_detail or RenderingServer.get_current_rendering_method() != "forward_plus":
+		sun.directional_shadow_split_1 = .23
+		sun.shadow_blur = 1.2
+		sun.shadow_normal_bias = .52
+		return
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_split_1 = .085
+	sun.directional_shadow_split_2 = .215
+	sun.directional_shadow_split_3 = .49
+	sun.directional_shadow_blend_splits = true
+	# Keep the shadow attached to the sill even in the coarser street view.
+	sun.shadow_bias = .05
+	sun.shadow_normal_bias = .4
+	sun.shadow_blur = 1.0
+	# These affect every viewport. Select once at town startup, including the
+	# cinema. Both eyes share the same detail, with fewer filter taps in VR.
+	var device := RenderingServer.get_rendering_device()
+	if device and device.limit_get(RenderingDevice.LIMIT_MAX_TEXTURE_SIZE_2D) >= 8192:
+		RenderingServer.directional_shadow_atlas_set_size(8192, true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(
+		RenderingServer.SHADOW_QUALITY_SOFT_HIGH if get_viewport().use_xr else RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
+
+
 func _daylight(hour: float) -> void:
 	_night = hour < 6.1 or hour >= 18.0
 	shells.lights.set_night(_night)
@@ -222,10 +251,6 @@ func _daylight(hour: float) -> void:
 	_env.tonemap_white = 4.0
 	_env.glow_bloom = .01
 	_env.glow_intensity = .22
-	sun.directional_shadow_max_distance = 62.0
-	sun.directional_shadow_split_1 = .23
-	sun.shadow_blur = 1.2
-	sun.shadow_normal_bias = .52
 	_env.fog_enabled = true
 	_env.fog_light_color = Color("485078").lerp(Color("a0b7d8"),day)
 	_env.fog_light_energy = lerpf(.24,.70,day)
