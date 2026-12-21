@@ -10,6 +10,8 @@ const BRICK := Color("#ad5141")
 const GOLD := Color("#edac4d")
 const WOOD := Color("#994c34")
 const PATH := Color("#deb693")
+const LEAF := Color("#4f9a48")
+const BLOSSOM := Color("#ff9ca8")
 const LIMITS := Rect2(-254, -164, 568, 506)
 
 var _paint := StandardMaterial3D.new()
@@ -58,9 +60,21 @@ func _start(x: float, z: float) -> void:
 
 
 func _solid(at: Vector3, size: Vector3) -> void:
-	var collider := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = size
+	_collide(at, shape)
+
+
+# Stands on the ground at the given point.
+func _solid_round(at: Vector3, radius: float, height: float) -> void:
+	var shape := CylinderShape3D.new()
+	shape.radius = radius
+	shape.height = height
+	_collide(at + Vector3.UP * height / 2, shape)
+
+
+func _collide(at: Vector3, shape: Shape3D) -> void:
+	var collider := CollisionShape3D.new()
 	collider.shape = shape
 	collider.transform = _mesh.frame.translated_local(at)
 	_body.add_child(collider)
@@ -72,10 +86,11 @@ func _block(at: Vector3, size: Vector3, color: Color) -> void:
 
 
 # Rings run from bottom to top. A zero radius closes the surface at a point.
-func _lathe(at: Vector3, rings: Array, colors: Array, sides := 12) -> void:
+# A phase swells some sides more than others. Without one the shape is round.
+func _lathe(at: Vector3, rings: Array, colors: Array, sides := 12, phase := 0.0) -> void:
 	for i in sides:
-		var a := Vector3.BACK.rotated(Vector3.UP, TAU * i / sides)
-		var b := Vector3.BACK.rotated(Vector3.UP, TAU * (i + 1) / sides)
+		var a := _spoke(TAU * i / sides, phase)
+		var b := _spoke(TAU * (i + 1) / sides, phase)
 		for j in rings.size() - 1:
 			var low: Vector2 = rings[j]
 			var high: Vector2 = rings[j+1]
@@ -88,6 +103,23 @@ func _lathe(at: Vector3, rings: Array, colors: Array, sides := 12) -> void:
 				_mesh.face(p, q + b * high.x, q + a * high.x, tint)
 			else:
 				_mesh.face(p + a * low.x, p + b * low.x, q + b * high.x, tint, q + a * high.x)
+
+
+func _spoke(turn: float, phase: float) -> Vector3:
+	var swell := 0.1 * sin(turn * 3 + phase) + 0.07 * cos(turn * 2 - phase * 2) if phase else 0.0
+	return Vector3.BACK.rotated(Vector3.UP, turn) * (1 + swell)
+
+
+# A cloud of leaves or blossom. The phase sets its lumps and its lean, so it needs no random draw.
+func _puff(at: Vector3, radius: float, height: float, tint: Color, phase: float) -> void:
+	var saved := _mesh.frame
+	_mesh.frame = saved * Transform3D(Basis(Vector3.BACK.rotated(Vector3.UP, phase * 5), 0.26), at)
+	var size := Vector2(radius, height)
+	_lathe(Vector3.ZERO, [Vector2(0, -0.74) * size, Vector2(0.62, -0.56) * size, Vector2(0.98, -0.14) * size,
+			Vector2(0.95, 0.28) * size, Vector2(0.62, 0.68) * size, Vector2(0, 0.86) * size],
+			[tint.darkened(0.3), tint.darkened(0.16), tint, tint.lightened(0.14), tint.lightened(0.28)],
+			9, phase)
+	_mesh.frame = saved
 
 
 func _path(x: float, z: float, w: float, d: float, y := 0.016, color := PATH) -> void:
@@ -165,6 +197,60 @@ func _market_square() -> void:
 		_bench(35, side * 3, PI if side > 0 else 0)
 	_bandstand(Vector3(16, 0, 0))
 	_wheel(Vector3(35, 0, 0))
+	_blossom_bed(Vector3(0, 0, -20))
+
+
+# The front door of 742 looks straight down the greenway at the door of Moe's. This bed stands between
+# them, so the tavern appears only as you walk round. Its shape is fixed. A draw from _random here would
+# rearrange every garden after it.
+func _blossom_bed(p: Vector3) -> void:
+	# The path opens out to 7.5 m, which leaves 2 m to walk in on either side.
+	_lathe(p, [Vector2(3.75, 0.021), Vector2(0, 0.021)], [IVORY], 28)
+	_lathe(p, [Vector2(3.52, 0.024), Vector2(0, 0.024)], [PATH], 28)
+	_lathe(p, [Vector2(1.6, 0), Vector2(1.6, 0.34), Vector2(1.68, 0.34), Vector2(1.68, 0.45),
+			Vector2(1.42, 0.45), Vector2(1.42, 0.38), Vector2(0, 0.38)],
+			[BRICK, IVORY, IVORY, IVORY, IVORY, WOOD.darkened(0.45)], 20)
+	_solid_round(p, 1.68, 0.45)
+	_solid_round(p, 1.4, 1.9)
+	# Tall shrubs in the middle, shorter ones between them, and flowers along the edge.
+	for i in 5:
+		_puff(_around(p, i * 1.257, 0.62, 1.14 + 0.05 * sin(i * 4.0)), 0.62, 0.92,
+				LEAF.lerp(Color("#8db744"), 0.2 * (i % 3)), 1.0 + i)
+	for i in 7:
+		_puff(_around(p, 0.5 + i * 0.898, 0.95, 0.78 + 0.13 * sin(i * 2.6)), 0.46, 0.58,
+				LEAF.lerp(Color("#8db744"), 0.25 * (i % 4)).darkened(0.06), 7.0 + i)
+	for i in 13:
+		var turn := i * 0.483 + 0.09 * sin(i * 3.1)
+		_puff(_around(p, turn, 1.17, 0.46), 0.25, 0.25, LEAF.darkened(0.1), 15.0 + i)
+		var bloom: Color = [BLOSSOM, IVORY, GOLD, BLOSSOM, Color("#e95274")][i % 5]
+		for k in 3:
+			var head := _around(p, turn + (k - 1) * 0.11, 1.28 - 0.1 * (k % 2), 0.61 + 0.07 * (k % 2))
+			_lathe(head, [Vector2(0, -0.055), Vector2(0.068, -0.02), Vector2(0.06, 0.035), Vector2(0, 0.055)],
+					[bloom.darkened(0.14), bloom, bloom.lightened(0.16)], 6, k + 1.0)
+	var saved := _mesh.frame
+	var bark := WOOD.darkened(0.3)
+	_lathe(p, [Vector2(0.24, 0.38), Vector2(0.17, 0.9), Vector2(0.14, 2.36), Vector2(0, 2.5)], [bark], 8)
+	# Angle, reach, height and size of each cloud of blossom. The low ones each have a bough.
+	for b: Array in [[0.4, 1.04, 3.3, 0.94], [1.5, 0.9, 3.62, 0.8], [2.5, 1.12, 3.36, 0.9],
+			[3.55, 0.86, 3.7, 0.86], [4.6, 1.08, 3.28, 0.96], [5.6, 0.92, 3.66, 0.82],
+			[0.9, 0.52, 4.3, 0.92], [2.95, 0.5, 4.42, 0.84], [5.0, 0.46, 4.36, 0.9], [2.0, 0.1, 4.86, 0.74]]:
+		var size: float = b[3]
+		var cloud := _around(p, b[0], b[1], b[2])
+		_puff(cloud, size, size * 0.86, BLOSSOM.lightened(0.12 * fmod(size * 7, 1.0)), 30 + b[0])
+		if b[1] > 0.6:
+			var fork := p + Vector3.UP * 2.1
+			var bough := cloud - fork
+			_mesh.frame = saved * Transform3D(Basis(Quaternion(Vector3.UP, bough.normalized())), fork)
+			_lathe(Vector3.ZERO, [Vector2(0.1, 0), Vector2(0.05, bough.length())], [bark], 6)
+			_mesh.frame = saved
+	# Fallen petals on the paving.
+	for i in 26:
+		var at := _around(p, i * 2.4, 1.78 + fmod(i * 0.618, 1.0) * 1.5, 0)
+		_path(at.x, at.z, 0.09, 0.07, 0.028, BLOSSOM.lightened(0.2 * (i % 3)))
+
+
+func _around(p: Vector3, turn: float, reach: float, y: float) -> Vector3:
+	return p + Vector3(sin(turn) * reach, y, cos(turn) * reach)
 
 
 func _lantern(x: float, z: float) -> void:
