@@ -2,6 +2,20 @@ extends Node3D
 ## Street architecture, drawn once at boot. Collision belongs to the town.
 
 const Batch = preload("res://town/exteriors/batch.gd")
+const LANDMARKS := {
+	"row-02": preload("res://town/opening/music.gd"),
+	"row-03": preload("res://town/opening/church.gd"),
+	"B3-n2": preload("res://town/opening/candy.gd"),
+	"B3-n3": preload("res://town/opening/candy.gd"),
+	"C3-s2": preload("res://town/opening/civic.gd"),
+	"C3-s3": preload("res://town/opening/civic.gd"),
+	"E3-n2": preload("res://town/opening/retirement.gd"),
+	"E3-s2": preload("res://town/opening/grocery.gd"),
+	"row-15": preload("res://town/opening/televisions.gd"),
+	"row-17": preload("res://town/opening/televisions.gd"),
+	"row-21": preload("res://town/opening/yardline.gd"),
+	"F3-s2": preload("res://town/opening/yardline.gd"),
+}
 const FRONTS := {
 	"plant": preload("res://town/fronts/station.gd"),
 	"mansion": preload("res://town/fronts/manor.gd"),
@@ -96,6 +110,16 @@ func _build(lot: Dictionary) -> void:
 	var d := rect.size.y
 	var house := _kind in ["house", "milhouse", "flanders"]
 	var front := Vector3.BACK if lot.front == "south" else Vector3.FORWARD
+	if LANDMARKS.has(lot.id):
+		_shell.frame = Transform3D(Basis(Vector3.UP.cross(front), Vector3.UP, front), center + front*d*.5)
+		_detail.frame = _shell.frame
+		LANDMARKS[lot.id].new().build(_shell, _detail, lights, lot)
+		_shell.frame = Transform3D(Basis.IDENTITY, center)
+		_detail.frame = _shell.frame
+		if lot.id == "row-02":
+			_flat(w, h, d)
+		_drain(lot.outlet - center, h)
+		return
 	var rel: Vector3 = lot.outlet - center
 	for normal: Vector3 in [front, -front, Vector3.LEFT, Vector3.RIGHT]:
 		var horizontal := normal.x == 0

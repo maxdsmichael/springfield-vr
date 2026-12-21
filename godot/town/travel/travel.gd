@@ -3,9 +3,12 @@
 extends Node3D
 
 const Landing := preload("res://town/travel/landing.gd")
-const KEYS := ["home", "flanders", "milhouse", "school", "kwik", "moes", "plant", "mansion"]
+const KEYS := ["home", "flanders", "milhouse", "school", "kwik", "moes", "plant", "mansion",
+		"square", "row-03", "row-02", "E3-s2", "roof", "cooler"]
 const NAMES := ["742 Evergreen Terrace", "Flanders", "Milhouse", "Springfield Elementary",
-		"Kwik-E-Mart", "Moe's Tavern", "Power Plant", "Burns Manor"]
+		"Kwik-E-Mart", "Moe's Tavern", "Power Plant", "Burns Manor",
+		"Town Square", "First Church", "Music room", "Springfield Grocery", "Roof garden", "Beer cooler"]
+const SHORTCUTS := ["1","2","3","4","5","6","7","8","9","0","[","]","G","G"]
 const REACH := Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING | Layers.HINGED | Layers.WORLD | Layers.DOORS
 const FADE := 0.12
 
@@ -53,7 +56,7 @@ var _bridge := false
 var _plant := Vector3.INF
 var _cue_yaw := 0.0
 var _draw := 0.0
-const HELP := "WASD walk   Shift run   Space or right click aim   1–8 travel   H hide\nLeft click grab   Wheel reach   F use   Q press   Hold C bridge   Esc cursor"
+const HELP := "WASD walk   Shift run   Space or right click aim   1–0 travel   [ ] music / grocery   H hide\nLeft click grab   Wheel reach   F use   Q press   Hold C bridge   Esc cursor"
 const BRIDGE_HELP := "Pool   Hold C on cloth behind the white. Hold left click for the back hand.\nMove sideways to aim, pull back, then stroke forward. Release both to reset."
 var _driving := false
 
@@ -149,11 +152,13 @@ func _update_area() -> void:
 	_last_pos = at
 	var best := INF
 	for i in KEYS.size():
-		if _places.has(KEYS[i]):
+		if i < 12 and _places.has(KEYS[i]):
 			var d := at.distance_squared_to(_places[KEYS[i]])
 			if d < best:
 				best = d
-				_area.text = "%d   %s" % [i + 1, NAMES[i]]
+				_area.text = "%s   %s" % [SHORTCUTS[i], NAMES[i]]
+	if _near_door():
+		_area.text = "G   Down to shop" if at.y > 3.1 else "G   Up to roof garden"
 
 
 func _blocked() -> bool:
@@ -179,6 +184,8 @@ func _pressed(button: String) -> void:
 		elif jumps_enabled and not _places.is_empty():
 			for i in KEYS.size():
 				_choice = (_choice + 1) % KEYS.size()
+				if _choice >= 12 and (not _near_door() or _choice != _passage()):
+					continue
 				if _places.has(KEYS[_choice]):
 					_label.text = "%s\nB  Next     A  Go" % NAMES[_choice]
 					_label.show()
@@ -205,10 +212,27 @@ func _begin() -> void:
 	set_physics_process(true)
 
 
+func _near_door() -> bool:
+	var at := _player.head.global_position
+	var key := "roof" if at.y > 3.1 else "cooler"
+	if not _places.has(key):
+		return false
+	var point: Vector3 = _places[key]
+	return absf(point.y + 1.45 - at.y) < 1.3 and Vector2(point.x,point.z).distance_to(Vector2(at.x,at.z)) < 1.7
+
+
+func _passage() -> int:
+	return 13 if _player.head.global_position.y > 3.1 else 12
+
+
 func jump_to(index: int) -> void:
 	if _bridge or not jumps_enabled or index < 0 or index >= KEYS.size() or not _places.has(KEYS[index]):
 		return
 	if _blocked() or _fade > 0 or _player.seated:
+		return
+	# A VR selection can stay on screen for four seconds after walking away.
+	if index >= 12 and (not _near_door() or index != _passage()):
+		_end_aim()
 		return
 	_end_aim()
 	_jump = index
@@ -265,7 +289,13 @@ func _input(event: InputEvent) -> void:
 		if key == KEY_H and event.pressed:
 			_hidden = not _hidden
 			_hud.visible = not _hidden
-		if key >= KEY_1 and key <= KEY_8 and event.pressed:
+		if key == KEY_G and event.pressed and _near_door():
+			jump_to(_passage())
+			return
+		if event.pressed and key in [KEY_0, KEY_BRACKETLEFT, KEY_BRACKETRIGHT]:
+			jump_to(9 + [KEY_0, KEY_BRACKETLEFT, KEY_BRACKETRIGHT].find(key))
+			return
+		if key >= KEY_1 and key <= KEY_9 and event.pressed:
 			jump_to(key - KEY_1)
 		if key == KEY_SPACE:
 			if event.pressed:

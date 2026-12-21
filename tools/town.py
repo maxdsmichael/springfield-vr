@@ -54,6 +54,25 @@ def parcel(key, kind, x, z, w, d, h, side='south', special=False, entrance=None)
                 grate=[drain_x, GRADE, curb], street=road, label=NAMES.get(key, ''))
 
 
+# Keep the services, gutters and solid bounds on the same parcel when replacing
+# a generated building. The civic lawn runs from the hall steps to Main Street.
+LANDMARKS = {
+    'row-02': ('Music room', 'school-annex', -155, -6, 10, 11, 6),
+    'row-03': ('First Church of Springfield', 'church', -111, -10, 13, 15, 6.4),
+    'B3-n2': ('Candy Most Dandy', 'shop', -143.85, 28.92, 11.14, 15, 6.4),
+    'B3-n3': ('Scoops', 'shop', -123.32, 30.01, 13.18, 13, 6.4),
+    'C3-n2': ('Records', 'office', -61.78, 30.26, 13.56, 12, 6.2),
+    'C3-s2': ('Town Hall', 'office', -64, 44.5, 18, 11, 12.8),
+    'C3-s3': ('Courthouse', 'office', -44.05, 70.68, 12, 14, 9.6),
+    'E3-n2': ('Springfield Retirement Castle', 'apartment', 89.5, 32, 19, 14, 6.7),
+    'E3-s2': ('Springfield Grocery', 'shop', 91.06, 74.4, 15.88, 9, 6.7),
+    'row-15': ('Books', 'shop', -14, 74, 8, 11, 5),
+    'row-17': ('Televisions', 'apartment', 31, 71, 19, 14, 11),
+    'row-21': ('Tire yard', 'warehouse', 146, 134, 11, 22, 6),
+    'F3-s2': ('Springfield State Prison', 'warehouse', 180.01, 66.55, 27.47, 15, 10),
+}
+
+
 def street_plan(root):
     rng = random.Random(742)
     home = parcel('home', 'home', -1.5, -7, 18.2, 12.48, 5.7, special=True, entrance=[6, 0, 6.48])
@@ -114,4 +133,10 @@ def street_plan(root):
         ('warehouse',197,141,12,15,8,'south')
     )):
         lots.append(parcel('row-%02d'%index,kind,x,z,w,d,h,front))
+    for i, lot in enumerate(lots):
+        key = lot['id']
+        if key in LANDMARKS:
+            label, *bounds = LANDMARKS[key]
+            lots[i] = parcel(key, *bounds, side=lot['front'])
+            lots[i]['label'] = label
     return dict(roads=dict(xs=XS, zs=ZS, floor=GRADE, streets=STREETS, avenues=AVENUES), lots=lots)

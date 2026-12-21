@@ -89,6 +89,13 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 	_grass_holes.append(Rect2(183.93, 156.0, 7.74, 5.07))
 	_grass_holes.append(Rect2(81.84, 5.965, 5.36, 2.61))
 	_grass_holes.append(Rect2(76.08, -40.99, 8.34, 5.65))
+	# The pedestrian lane aligns the two shop windows with the school gates.
+	var promenade := Rect2(-132.7,22.88,9.37,21.07)
+	_grass_holes.append(promenade)
+	_paving(-132.7,-123.33,22.88,43.95,[])
+	var parking := Rect2(90.68,23.08,9.48,8.9)
+	_grass_holes.append(parking)
+	_paving(90.68,100.16,23.08,31.98,[])
 	_grass_holes.append(Rect2(-144.0, -33.5, 12.0, 17.0))
 	_grass_holes.append(Rect2(-124.0, -33.5, 12.0, 17.0))
 
@@ -101,11 +108,30 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 		var r: Rect2 = lot["rect"] as Rect2
 		var is_special: bool = bool(lot["special"])
 		var lot_h: float = float(lot["height"])
-		if not is_special:
+		if lot_id in ["row-02", "row-03", "E3-s2"]:
+			preload("res://town/opening/bounds.gd").new().install(self, lot)
+		elif not is_special:
 			_block(Vector3(r.get_center().x, G + lot_h * 0.5, r.get_center().y),
 					Vector3(r.size.x, lot_h, r.size.y))
 		else:
 			_grass_holes.append(r)
+		# Portico posts, the bookseller's fence, and two rows of heavy tubs.
+		if lot_id == "B3-n2":
+			for p: Vector2 in [Vector2(-1.95,1.14), Vector2(3.93,1.14),
+					Vector2(-6.71,-7.52), Vector2(-6.71,-1.64)]:
+				_block(lot.entry + Vector3(-p.x,1.25,-p.y), Vector3(.28,2.5,.28))
+		elif lot_id == "B3-n3":
+			for p: Vector2 in [Vector2(-5.56,.72), Vector2(5.56,.72),
+					Vector2(7.31,-1.03), Vector2(7.31,-11.97)]:
+				_block(lot.entry + Vector3(-p.x,.31,-p.y), Vector3(.58,.62,.58))
+				_block(lot.entry + Vector3(-p.x,1.30,-p.y), Vector3(.19,1.36,.19))
+		elif lot_id == "E3-n2":
+			_block(lot.entry + Vector3(-5.05,1.55,-5.54),Vector3(7.7,3.1,2.28))
+			_block(lot.entry + Vector3(3.76,1.095,-3.62),Vector3(3.16,2.19,.20))
+			for k in 8:
+				_block(lot.entry + Vector3((k-3.5)*17.96/7.,1.412,-.843),Vector3(.14,2.824,.14))
+		elif lot_id == "row-15":
+			_block(Vector3(-5.045,G+.85,84.77), Vector3(1.9,1.7,.16))
 		if lot_id != "home":
 			var outlet: Vector3 = lot["outlet"] as Vector3
 			var grate: Vector3 = lot["grate"] as Vector3
@@ -150,6 +176,10 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 		var dir_to_street: float = signf(street_z - a.z)
 		var end_z: float = street_z - dir_to_street * 5.90
 		var start_z: float = a.z + dir_to_street * (0.065 if is_special else 0.005)
+		if lot_id == "E3-n2":
+			start_z = 23.08
+		if lot_id == "C3-s2":
+			start_z = 84.9 # The four park paths cover the rest of this walk.
 		var width: float = 2.80 if is_special else 1.35
 		var mid_pt: Vector2 = Vector2(a.x, (start_z + end_z) * 0.5)
 		var in_plaza: bool = _forecourts[0].has_point(mid_pt) or _forecourts[1].has_point(mid_pt)

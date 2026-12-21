@@ -58,6 +58,11 @@ func load_plan(plan: Dictionary) -> void:
 			at = Vector3(6, -.34, 11)
 		destinations[lot.id] = at
 		_mark(markers, lot.id + " arrival", at)
+	destinations.roof = Vector3(103.81, 3.294, -.14)
+	destinations.cooler = Vector3(105.12, -.34, -3)
+	destinations.square = Vector3(-55, -.34, 82.4)
+	for id: String in ["row-03", "row-02", "E3-s2"]:
+		destinations[id] = lots[index[id]].entry + Vector3.BACK * 3.6
 	plan.layout.facades = facades
 
 
@@ -85,6 +90,9 @@ func _build_city() -> void:
 	road.setup(self, roads, lots)
 	_attach(shells, "Architecture")
 	shells.setup(self, lots, house.layout.windows)
+	var square := preload("res://town/opening/square.gd").new()
+	_attach(square, "Town square")
+	square.setup(self)
 	var swing := preload("res://town/fronts/swing.gd").new()
 	_attach(swing,"Tavern entrance")
 	swing.setup(head, lots[index.moes].entry, shells.paint)

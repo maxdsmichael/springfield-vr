@@ -1,0 +1,402 @@
+# Walk-in store for the PC street. Local +Z faces the pavement.
+# Both counters share one layout so the collision plan stays the same.
+extends RefCounted
+
+const INK := Color("251c30")
+const BLACK := Color("101423")
+const STEEL := Color("768aab")
+const RIM := Color("b6dedd")
+const WALNUT := Color("73403d")
+const BRICK := Color("b62e38")
+const RED := Color("e44335")
+const PEACH := Color("ed8551")
+const GOLD := Color("ffbd45")
+const CREAM := Color("fff2c4")
+const INDIGO := Color("243f86")
+const SHADE := Color("182959")
+const BLUE := Color("4a88c0")
+const TEAL := Color("327270")
+const MINT := Color("99daab")
+const STOCK := [BRICK, BLUE, GOLD, TEAL, Color("994d91"), RED, Color("8aba50")]
+
+var _b: RefCounted
+var _d: RefCounted
+var _lights: Node
+var _origin: Transform3D
+
+
+func build(shell: RefCounted, detail: RefCounted, lights: Node, lot: Dictionary) -> void:
+	_b = shell
+	_d = detail
+	_lights = lights
+	_origin = shell.frame
+	var prev: Transform3D = detail.frame
+	_store(lot.rect.size.x * .5, lot.height)
+	_overhead()
+	for lane in 2:
+		_place(-4.22, -2.65-2.59*lane)
+		_checkout(lane)
+	for i in 2:
+		_place(2.04+2.76*i, -4.5)
+		_aisle(i)
+	_place(7.29, -4.5, -PI/2)
+	_produce()
+	_place(0, -8.415)
+	_chillers()
+	shell.frame = _origin
+	detail.frame = prev
+
+
+func _place(x: float, z: float, angle := 0.0) -> void:
+	_b.frame = _origin * Transform3D(Basis(Vector3.UP,angle),Vector3(x,0,z))
+	_d.frame = _b.frame
+
+
+func _box(x: float, y: float, z: float, w: float, h: float, depth: float, tint: Color) -> void:
+	_b.box(Vector3(x,y,z),Vector3(w,h,depth),tint)
+
+
+func _stroke(a: Vector3, b: Vector3, width: float, tint: Color) -> void:
+	var dir := a.direction_to(b)
+	var x := dir.cross(Vector3.BACK if absf(dir.z)<.94 else Vector3.RIGHT).normalized()
+	_d.frame = _b.frame * Transform3D(Basis(x,dir,x.cross(dir)),(a+b)*.5)
+	_d.box(Vector3.ZERO,Vector3(width,a.distance_to(b),width),tint)
+	_d.frame = _b.frame
+
+
+# Two radii give the same inexpensive profile for bottles, cartons and lamps.
+func _round(at: Vector3, r: float, top: float, h: float, tint: Color, n := 10) -> void:
+	var high := at+Vector3.UP*h
+	var a := Vector3.BACK
+	for k in range(1,n+1):
+		var b := Vector3.BACK.rotated(Vector3.UP,k*TAU/n)
+		_d.face(at+a*r,at+b*r,high+b*top,tint,high+a*top)
+		_d.face(high,high+a*top,high+b*top,tint)
+		a = b
+
+
+func _store(edge: float, height: float) -> void:
+	_place(0,0)
+	var w := edge*2
+	_box(0,-.028,-4.5,w,.072,9,Color("ded3a7"))
+	_box(0,height-.08,-4.5,w,.16,9,INK)
+	_box(0,height-.26,-8.93,w,.36,.14,TEAL)
+	_box(0,(height-.44)*.5,-8.93,w,height-.44,.14,PEACH)
+	for side: int in [-1,1]:
+		_box(side*(edge-.07),(height-.16)*.5,-4.43,.14,height-.16,8.86,PEACH)
+		_box(side*(edge-.07),height-.32,-4.43,.146,.28,8.86,TEAL)
+		_box(side*(edge-.15),.217,-4.5,.02,.42,8.72,TEAL)
+		_box(side*(edge-.15),2.679,-4.5,.022,.143,8.72,BRICK)
+		_box(side*(edge-.15),2.823,-4.5,.022,.071,8.72,GOLD)
+		var end := edge-.14
+		var middle := side*(end+1)*.5
+		_box(middle,.28,-.07,end-1,.56,.14,TEAL)
+		_box(middle,.577,-.07,end-1,.034,.14,CREAM)
+		_box(middle,2.675,-.07,end-1,.47,.14,TEAL)
+		_box(side*1.064,1.517,-.07,.128,1.846,.14,INK)
+		_box(side*(end-.125),1.517,-.07,.25,1.846,.14,INK)
+		var step := (end-.25-1.128)/4
+		for j in 4:
+			var x := side*(1.128+step*(j+.5))
+			_lights.clear(_b.frame,x,1.517,step,1.846,-.076)
+			if j>0:
+				_box(side*(1.128+j*step),1.517,-.07,.061,1.846,.137,INK)
+		_box(middle,2.075,-.039,end-1,.048,.063,STEEL)
+		_box(middle,2.516,-.068,end-1,.106,.14,GOLD)
+		# The two fixed sidelights bracket the two-metre entrance.
+		_box(side*1.065,1.22,-.15,.13,2.44,.026,STEEL)
+		_box(side*1.065,1.22,.002,.118,2.44,.018,RIM)
+	_box(0,2.675,-.07,2,.47,.14,TEAL)
+	_d.lettering("OPEN",Vector3(0,2.66,.003),1.02,.235,CREAM)
+	_box(0,(height+2.75)*.5,-.084,w-.28,height-3.07,.106,PEACH)
+	_box(0,3.17,-.069,w,.32,.13,BRICK)
+	_box(0,5.168,-.077,w-.28,1.444,.111,INK)
+	_box(0,5.168,-.021,w-.56,1.294,.036,TEAL)
+	_b.lettering("SPRINGFIELD GROCERY",Vector3(0,5.168,.003),13.66,1.05,CREAM)
+	_lights.luminous(_b.frame,"SPRINGFIELD GROCERY",Vector3(0,5.168,.01),13.66,1.05,CREAM)
+	_box(0,height-.305,-.071,w,.29,.134,TEAL)
+	# Ceramic mosaic. Keep the asphalt and shop floor at different depths.
+	for i in 17:
+		_d.box(Vector3(0,.009,-.5-i*.5),Vector3(w-.29,.002,.01),Color("baab96"))
+	for i in 31:
+		_d.box(Vector3((i-15)*.5,.009,-4.5),Vector3(.01,.0024,8.71),Color("baab96"))
+	_box(0,.014,-.682,1.946,.008,1.097,TEAL)
+	for i in 11:
+		_d.box(Vector3(0,.019,-.215-i*.093),Vector3(1.86,.002,.02),INK)
+
+
+func _overhead() -> void:
+	# Acoustic panels and three long rows of louvred fluorescent fixtures.
+	_box(0,3.515,-4.5,15.59,.09,8.71,Color("eda455"))
+	for i in 19:
+		_box((i-9)*.815,3.461,-4.5,.018,.018,8.71,WALNUT)
+	for i in 9:
+		_box(0,3.46,-4.5+(i-4)*.97,15.59,.018,.019,WALNUT)
+	for i in 3:
+		for j in 6:
+			var x := (j-2.5)*2.445
+			var z := -1.59-i*2.91
+			_box(x,3.421,z,2.32,.066,.59,INK)
+			_box(x,3.383,z,2.272,.012,.545,Color("ffe485"))
+			for k in 14:
+				_d.box(Vector3(x+(k-6.5)*.156,3.372,z),Vector3(.011,.014,.55),WALNUT)
+			for k in 3:
+				_d.box(Vector3(x,3.367,z+(k-1)*.135),Vector3(2.27,.018,.009),WALNUT)
+
+
+func _checkout(lane: int) -> void:
+	_box(0,.094,0,4.36,.172,1.085,INK)
+	_box(0,.469,0,4.48,.579,1.126,RED)
+	_box(0,.827,0,4.56,.137,1.2,BLACK)
+	_box(0,.907,0,4.56,.023,1.2,RIM)
+	_box(0,.927,-.449,4.559,.017,.302,TEAL)
+	_box(0,.928,.119,4.49,.019,.812,BLACK)
+	for x: float in [-2.247,.318,1.126,2.247]:
+		_box(x,.929,.12,.045,.022,.846,RIM)
+	for z: float in [-.289,.54]:
+		_box(0,.93,z,4.536,.021,.026,RIM)
+	# The registered red light sits under a bevelled scanner lid.
+	_box(.724,.943,.119,.756,.014,.801,INK)
+	_box(.724,.952,.119,.708,.005,.755,Color("806573"))
+	_box(.724,.956,.119,.523,.004,.415,Color("431f38"))
+	for angle: float in [-.55,0,.55]:
+		var radius := Vector3(.215,0,0).rotated(Vector3.UP,angle)
+		var center := Vector3(.724,.96,.119)
+		_stroke(center-radius,center+radius,.006,Color("ff3342"))
+	for k in 9:
+		_d.box(Vector3(.722,.958,-.128+k*.006),Vector3(.34,.004,.002),RED)
+	# An inset cart grille below the belt stays within the counter footprint.
+	for i in 13:
+		var x := -2.05+i*.145
+		_stroke(Vector3(x,.265,.575),Vector3(x-.052,.72,.575),.014,STEEL)
+	for y: float in [.262,.488,.72]:
+		_box(-1.205,y,.581,1.887,.023,.02,STEEL)
+	_box(-1.206,.726,.584,1.219,.047,.029,BRICK)
+	_periodicals(lane)
+	_register(lane)
+	_bags()
+	if lane==0:
+		_groceries()
+
+
+func _register(lane: int) -> void:
+	# Wedge-shaped till with a real sloping key bed facing the clerk.
+	_box(-.235,1.015,-.3,.8,.158,.54,SHADE)
+	_box(-.235,1.133,-.294,.751,.098,.486,INDIGO)
+	var a := Vector3(-.58,1.182,-.065)
+	var b := Vector3(.119,1.182,-.065)
+	var c := Vector3(-.053,1.563,-.065)
+	var d := Vector3(-.492,1.563,-.065)
+	var back := Vector3.FORWARD*.462
+	_b.face(a,b,c,INDIGO,d)
+	_b.face(d+back,c+back,b+back,SHADE,a+back)
+	_b.face(a,d,d+back,SHADE,a+back)
+	_b.face(d,c,c+back,BLUE,d+back)
+	_b.face(b,b+back,c+back,INK,c)
+	var saved: Transform3D = _d.frame
+	var slope := (c-b).normalized()
+	_d.frame = saved*Transform3D(Basis(Vector3.FORWARD,slope,Vector3.FORWARD.cross(slope)),b)
+	for row in 6:
+		for col in 7:
+			var key: Color = (RED if row==0 else GOLD) if col==6 else (STEEL if col<3 else RIM)
+			_d.box(Vector3(.057+.057*col,.042+row*.055,.009),Vector3(.047,.045,.019),key)
+	_d.box(Vector3(.229,.383,.006),Vector3(.412,.042,.012),TEAL)
+	_d.frame = saved
+	_box(-.409,1.339,-.058,.331,.291,.041,INDIGO)
+	_box(-.405,1.432,-.036,.212,.018,.009,INK)
+	_box(-.405,1.295,-.024,.187,.264,.012,CREAM)
+	_d.lettering("CHECKS",Vector3(-.405,1.39,-.016),.157,.029,INK)
+	for i in 4:
+		_d.panel(-.412,1.345-i*.039,-.016,.136-(i%3)*.024,.008,WALNUT)
+	for s: int in [-1,1]:
+		_d.panel(-.405+s*.079,1.419,-.015,.013,.013,STEEL)
+	_box(-.2,1.234,-.046,.144,.09,.045,RIM)
+	_d.panel(-.2,1.241,-.021,.11,.013,INK)
+	_d.panel(-.21,1.217,-.021,.085,.009,STEEL)
+	_round(Vector3(-.23,1.562,-.39),.046,.046,.454,INK)
+	_box(-.23,2.188,-.39,.33,.35,.33,CREAM)
+	_box(-.23,2.358,-.39,.348,.023,.348,BRICK)
+	_box(-.23,2.017,-.39,.336,.022,.336,BRICK)
+	for i in 4:
+		_d.frame = saved*Transform3D(Basis(Vector3.UP,i*PI/2),Vector3(-.23,2.19,-.39))
+		_d.lettering(str(4+lane),Vector3(0,0,.171),.265,.248,BRICK)
+	_d.frame = saved
+	_round(Vector3(1.27,.938,-.05),.025,.025,.537,STEEL)
+	_box(1.27,1.439,-.05,.068,.068,.061,INK)
+	_box(1.27,1.531,-.05,.31,.166,.10,Color("694266"))
+	_box(1.27,1.531,.003,.275,.139,.012,INK)
+	_d.panel(1.27,1.531,.011,.252,.104,SHADE)
+	var digits := "847.63" if lane==0 else "0.00"
+	_d.lettering(digits,Vector3(1.27,1.531,.015),.229,.075,Color("bcffff"))
+	_lights.luminous(_b.frame,digits,Vector3(1.27,1.531,.018),.229,.075,Color("bcffff"))
+
+
+func _periodicals(lane: int) -> void:
+	_box(-1.53,1.477,-.49,1.4,1.08,.121,BRICK)
+	for side: int in [-1,1]:
+		_box(-1.53+side*.683,1.472,-.308,.034,1.061,.242,RED)
+	_box(-1.53,2.014,-.358,1.368,.03,.378,RED)
+	var titles := ["FRESH","GAMES","FIELDS","MOM","GOAL","LIFE","SCIENCE","BIKES"]
+	for i in 4:
+		var x := -2.022+i*.33
+		var index := i+4*lane
+		var cover: Color = [MINT,GOLD,CREAM,Color("ffa8a0")][(i+lane)%4]
+		_box(x,1.358,-.323,.285,.418,.212,Color("e3ccad"))
+		_d.panel(x,1.358,-.214,.279,.414,cover)
+		_d.lettering(titles[index],Vector3(x,1.517,-.21),.242,.067,BRICK if i%2 else INK)
+		_d.panel(x,1.46,-.208,.212,.012,INK)
+		_d.panel(x,1.343,-.209,.237,.178,STOCK[(index+1)%7])
+		_d.face(Vector3(x-.116,1.258,-.205),Vector3(x+.116,1.258,-.205),Vector3(x-.022,1.394,-.205),cover)
+		for j in 3:
+			_d.panel(x-.009*j,1.225-j*.015,-.206,.201-.018*j,.006,WALNUT)
+		# Postcards hung by clips on the higher rail.
+		_box(x,1.809,-.377,.174,.179,.115,STOCK[(index+4)%7])
+		_box(x,1.905,-.348,.036,.057,.098,INK)
+		_d.panel(x,1.841,-.317,.143,.034,CREAM)
+		_d.panel(x,1.772,-.316,.048,.05,GOLD)
+	_box(-1.53,1.13,-.304,1.334,.038,.251,SHADE)
+	for y: float in [1.205,1.373]:
+		_box(-1.53,y,-.191,1.338,.014,.017,RIM)
+	for j in 5:
+		_box(-2.195+j*.3325,1.26,-.194,.012,.244,.019,STEEL)
+
+
+func _bags() -> void:
+	for i in 2:
+		var x := 1.745+i*.291
+		var y := .942
+		var h := .421-i*.053
+		var z := -.214+i*.139
+		var kraft := Color("d8a563") if i==0 else Color("bd804b")
+		_box(x,y+.01,z,.273,.02,.336,WALNUT)
+		for side: int in [-1,1]:
+			_box(x,y+h*.5,z+side*.164,.281,h,.012,kraft)
+			_box(x+side*.134,y+h*.5,z,.011,h-.025,.317,kraft.darkened(.18))
+			_d.box(Vector3(x,y+h-.03,z+side*.168),Vector3(.285,.045,.014),Color("f6d28a"))
+		_d.panel(x,y+.204,z+.171,.17,.102,TEAL)
+		_d.lettering("FRESH",Vector3(x,y+.204,z+.175),.146,.036,CREAM)
+		for j in 5:
+			_box(x,1.048+j*.063,z,.245,.061,.276,WALNUT)
+
+
+func _groceries() -> void:
+	# The items ride inside the stainless rim, in front of the till.
+	var floor_y := .938
+	_box(-.269,floor_y+.126,.159,.19,.252,.126,BLUE)
+	_d.panel(-.269,1.143,.224,.168,.061,GOLD)
+	_d.panel(-.269,1.011,.225,.151,.054,GOLD)
+	_d.lettering("OATS",Vector3(-.269,1.143,.228),.142,.038,BRICK)
+	_box(-.192,.981,.334,.307,.086,.109,CREAM)
+	for i in 5:
+		_box(-.312+i*.059,1.022,.334,.045,.009,.112,RED if i%2 else GOLD)
+	_d.lettering("ROLLS",Vector3(-.192,.98,.392),.208,.049,BRICK)
+	for i in 2:
+		var p := Vector3(-.081+.353*i,floor_y,.193+.045*i)
+		_round(p,.069,.067,.184,Color("efc97b"))
+		_round(p+Vector3.UP*.184,.069,.071,.021,CREAM)
+		_round(p+Vector3.UP*.205,.062,.062,.004,Color("dfa853"))
+	var bottle := Vector3(.096,floor_y,.239)
+	var green := Color("205537")
+	_round(bottle,.074,.074,.221,green,14)
+	_round(bottle+Vector3.UP*.221,.074,.031,.054,green,14)
+	_round(bottle+Vector3.UP*.275,.031,.031,.071,green)
+	_round(bottle+Vector3.UP*.346,.037,.037,.019,BRICK)
+	_d.panel(.096,1.061,.315,.114,.124,CREAM)
+	_d.lettering("POP",Vector3(.096,1.06,.319),.096,.051,INK)
+
+
+func _aisle(index: int) -> void:
+	_box(0,.096,0,.94,.176,4.22,INK)
+	_box(0,.934,0,.092,1.50,4.184,TEAL)
+	_box(0,1.693,0,.927,.054,4.22,TEAL)
+	var pose: Transform3D = _b.frame
+	for i in 2:
+		var across := pose*Transform3D(Basis(Vector3.UP,PI*(i-.5)),Vector3.ZERO)
+		_b.frame = across
+		_d.frame = across
+		for row in 4:
+			var y := .19+.375*row
+			_box(0,y,.252,4.14,.046,.413,BRICK)
+			_d.panel(0,y,.461,4.083,.032,CREAM)
+			for j in 6:
+				var x := (j-2.5)*.68
+				var label: Color = STOCK[(i+row*2+index+j)%7]
+				_d.panel(x,y,.466,.112,.051,GOLD)
+				for k in 3:
+					var cx := x+(k-1)*.214
+					var h := .305-.026*((j+row*2+k%2)%4)
+					_box(cx,y+.023+h*.5,.269,.204,h,.305,label)
+					_d.panel(cx,y+.63*h,.425,.154,.077,CREAM)
+					_d.panel(cx,y+.63*h,.428,.096,.021,BRICK)
+					_d.panel(cx,y+.266*h,.424,.198,.032,INK)
+	_b.frame = pose
+	_d.frame = pose
+	for i in 2:
+		var cap := pose*Transform3D(Basis(Vector3.UP,i*PI),Vector3.ZERO)
+		_b.frame = cap
+		_d.frame = cap
+		_box(0,.935,2.087,.922,1.5,.04,TEAL)
+		_d.panel(0,1.063,2.109,.793,1.078,CREAM)
+		_d.panel(0,1.465,2.112,.793,.26,BRICK)
+		_d.lettering("PANTRY" if index==0 else "CEREAL",Vector3(0,1.465,2.116),.68,.107,CREAM)
+		_d.lettering("2 for 1" if index==0 else "SAVE",Vector3(0,.742,2.117),.67,.173,BRICK)
+		for j in 3:
+			_d.panel((j-1)*.225,1.119,2.115,.184,.311,STOCK[j+index*3])
+			_d.panel((j-1)*.225,1.126,2.119,.149,.081,CREAM)
+	_b.frame = pose
+	_d.frame = pose
+
+
+func _produce() -> void:
+	_box(0,.377,0,4.22,.738,.98,TEAL)
+	_box(0,.813,-.233,4.218,.137,.512,WALNUT)
+	_box(0,.995,-.454,4.214,.51,.069,TEAL)
+	var colors := [Color("97bd43"),RED,Color("fc903a"),Color("85344d"),Color("7ba658"),GOLD]
+	for col in 6:
+		var x := (col-2.5)*.698
+		for row in 2:
+			var h := .745+.136*row
+			var z := .226-.439*row
+			_box(x,h+.056,z+.211,.676,.112,.019,Color("c78a52"))
+			for s: int in [-1,1]:
+				_box(x+s*.328,h+.055,z,.019,.11,.401,WALNUT)
+			_d.panel(x,h+.059,z+.225,.182,.083,CREAM)
+			_d.panel(x,h+.06,z+.23,.103,.038,INK)
+			for k in 8:
+				var fruit := Vector3(x+((k%4)-1.5)*.151,h+.022,z+(.091 if k<4 else -.091))
+				var tint: Color = colors[(col+row*2)%6]
+				if k%3==0:
+					tint = tint.lightened(.19)
+				_round(fruit,.059,.078,.071,tint,7)
+				_round(fruit+Vector3.UP*.071,.078,.041,.057,tint.lightened(.08),7)
+				_d.box(fruit+Vector3.UP*.134,Vector3(.014,.036,.014),WALNUT)
+
+
+func _chillers() -> void:
+	_box(0,1.186,-.35,14.40,2.356,.19,TEAL)
+	_box(0,.114,.096,14.40,.212,.682,INK)
+	_box(0,2.143,.094,14.40,.438,.679,TEAL)
+	for bay in 6:
+		var x := (bay-2.5)*2.4
+		_box(x,1.052,-.238,2.37,1.733,.032,BLUE)
+		_d.panel(x,2.145,.437,2.336,.329,CREAM)
+		var aisle: String = ["DAIRY","JUICE","BUTTER","YOGURT","ICE CREAM","FROZEN"][bay]
+		_d.lettering(aisle,Vector3(x,2.143,.44),1.944,.218,TEAL)
+		if bay>0:
+			_box(x-1.2,1.075,.089,.061,1.712,.672,STEEL)
+		for row in 4:
+			var y := .242+row*.412
+			_box(x,y,.061,2.324,.039,.553,RIM)
+			for i in 8:
+				var cx := x+.282*(i-3.5)
+				var h := .314-.037*((bay+i%2+row)%3)
+				var hue: Color = STOCK[(bay+row+int(i/3.0))%7]
+				_box(cx,y+.02+h*.5,.068,.257,h,.374,CREAM if bay%2 else hue)
+				_d.panel(cx,y+h*.49,.258,.223,.095,hue if bay%2 else CREAM)
+				_d.panel(cx,y+h*.49,.261,.143,.024,INDIGO)
+		_lights.clear(_b.frame,x,1.072,2.336,1.7,.376)
+		_box(x,1.069,.387,.041,1.708,.051,INK)
+		for side: int in [-1,1]:
+			_box(x+side*.066,1.107,.421,.028,.472,.046,STEEL)
+	for side: int in [-1,1]:
+		_box(side*7.171,1.07,.075,.058,1.702,.697,STEEL)

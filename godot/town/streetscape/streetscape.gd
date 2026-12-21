@@ -547,6 +547,10 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 	# If this block is a public park/square (or open plaza block with 0 building lots),
 	# reserve wide axial gateway openings at the midpoints of all 4 sides so plaza walks stay clear.
 	var park_gate_rects: Array[Rect2] = []
+	if ix == 1 and iz == 2:
+		park_gate_rects.append(Rect2(-132.71,21.0,9.4,24.0))
+	if ix == 4 and iz == 2:
+		park_gate_rects.append(Rect2(90.5,22.8,10,9.6))
 	if is_park_block or is_open_square:
 		var mid_x := 0.5 * (x_w + x_e)
 		var mid_z := 0.5 * (z_n + z_s)

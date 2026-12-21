@@ -12,6 +12,11 @@ func _init() -> void:
 			push_error("Missing street front for " + kind)
 			quit(1)
 			return
+	for key: String in Exterior.LANDMARKS:
+		if not Exterior.LANDMARKS[key].can_instantiate():
+			push_error("Missing landmark for " + key)
+			quit(1)
+			return
 	var buildings := Exterior.new()
 	var lots := []
 	for kind: String in ["school", "moes", "plant", "plant-office", "mansion", "kwik",

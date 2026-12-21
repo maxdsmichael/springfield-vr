@@ -9,6 +9,7 @@ const INK := Color("292038")
 const CREAM := Color("ffdb8a")
 const METAL := Color("a3b3c7")
 const LEAVES := {
+	"row-03": Color("965043"),
 	"flanders": Color("824584"), "milhouse": Color("b53f35"),
 	"kwik": Color("858D9B"), "plant": Color("4d6381"),
 	"school": Color("396da4"), "mansion": Color("774132")
@@ -30,7 +31,10 @@ func setup(app: Node, lots: Array) -> void:
 		add_child(root)
 		root.position = lot.entry
 		var sliding: bool = lot.id == "kwik" or lot.id == "plant"
-		if lot.id == "milhouse" or lot.id == "flanders":
+		if lot.id == "row-03":
+			for side: int in [-1,1]:
+				_church_leaf(root,side,app.shells.paint)
+		elif lot.id == "milhouse" or lot.id == "flanders":
 			_residential(root, lot.id, app.shells.paint)
 		else:
 			for side: int in [-1,1]:
@@ -194,3 +198,18 @@ func _fanlight(b: Batch, glass: Batch, x: float, tint: Color) -> void:
 		b.face(center + a * R + Vector3.BACK * 0.036, center + d * R + Vector3.BACK * 0.036,
 				center + d * R - Vector3.BACK * 0.036, INK, center + a * R - Vector3.BACK * 0.036)
 	b.box(center, Vector3(0.884, 0.045, 0.096), CREAM)
+
+
+func _church_leaf(root: Node3D, side: int, paint: Material) -> void:
+	var leaf := Node3D.new()
+	root.add_child(leaf)
+	leaf.position = Vector3(side*1.294,0,.134)
+	var b := Batch.new()
+	var x := -.642*side
+	b.box(Vector3(x,1.82,0),Vector3(1.284,3.434,.092),LEAVES["row-03"])
+	for facing: int in [-1,1]:
+		for y: float in [1.117,2.675]:
+			b.box(Vector3(x,y,facing*.052),Vector3(1.047,1.273,.041),Color("582d3c"))
+			b.box(Vector3(x,y,facing*.083),Vector3(.914,1.128,.033),Color("cd805f"))
+		b.box(Vector3(-side*1.115,1.51,.113*facing),Vector3(.102,.412,.097),Color("f8bd48"))
+	b.bake(leaf,"Oak panels",paint,0)
