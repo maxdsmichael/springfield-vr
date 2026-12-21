@@ -4,7 +4,7 @@ Built for the PC town. Headset review is pending.
 
 ## References
 
-The raised central entry, clock and paired classroom panes frame the approach. The upper storey is scenery. [Location article](https://simpsons.fandom.com/wiki/Springfield_Elementary_School) and [gallery](https://simpsons.fandom.com/wiki/Springfield_Elementary_School/Gallery).
+The pale raised entry, round clock and repeated plum window frames follow the early school views in the [gallery](https://simpsons.fandom.com/wiki/Springfield_Elementary_School/Gallery). The upper storey is scenery. Compare season 3 episode 23 at 04:30 and season 6 episode 21 at 16:59 and 17:23 for the teaching wall, red chairs, pale green paint and high windows. See also the [location article](https://simpsons.fandom.com/wiki/Springfield_Elementary_School).
 
 ## Size and shell
 
