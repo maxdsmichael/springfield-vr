@@ -3,6 +3,8 @@ extends Node3D
 ## The same poses serve Play Intro (playback.gd), single frames and the review reel.
 
 const MUSIC := preload("res://town/opening/music.gd").ROOM
+const KICK_EYE := Vector3(-126.83,.71,9.04)
+const KICK_AIM := Vector3(-128.46,.17,7.56)
 const RATE := 24000.0 / 1001
 const FRAMES := 1885
 const CUTS := [0,160,219,266,312,362,452,483,503,533,647,747,839,935,996,1045,1142,
@@ -21,6 +23,8 @@ var _app: Node
 var _previous := -1
 var _doors: Array[Hinge] = []
 var _staging_doors := false
+var _entry: Node3D
+var _staging_entry := false
 var _car_visible := false
 var _travel_awake := false
 var _show_hud := true
@@ -69,6 +73,7 @@ func setup(app: Node) -> void:
 	_basket()
 	add_child(_cues)
 	_cues.setup(_board,_rod,_bag,app.shells.paint)
+	_entry = app.get_node("Entrances/school")
 	for name_: String in ["north","south"]:
 		var leaf: Node = app.house.get_node("school/music room doors/moving music door " + name_)
 		for child in leaf.get_children():
@@ -129,6 +134,8 @@ func finish() -> void:
 
 func close() -> void:
 	active = false
+	_app.shells.lights.glazing.set_shader_parameter("camera_pass", false)
+	_school_entry(false, 0.)
 	_music_doors(false, 0.)
 	hide()
 	_cards._fade.hide()
@@ -148,6 +155,21 @@ func _view(eye: Vector3, target: Vector3, angle: float) -> void:
 
 func _move(eye: Vector3, end: Vector3, target: Vector3, stop: Vector3, angle: float, to: float, u: float) -> void:
 	_view(eye.lerp(end,u),target.lerp(stop,u),lerpf(angle,to,u))
+
+
+func _school_entry(on: bool, frame: float) -> void:
+	if not on and not _staging_entry:
+		return
+	_staging_entry = on
+	# Only pose the frame and glass relative to the live hinges. The
+	# player's proximity sensor and any paused door tween keep their state.
+	var swing := smoothstep(464.,475.,frame) - smoothstep(490.,508.,frame)
+	for i in 2:
+		var leaf: Node3D = _entry.get_child(i)
+		var angle := (1-2*i) * deg_to_rad(82.) * swing
+		var offset := angle - leaf.rotation.y if on else 0.
+		leaf.get_node("Joinery").rotation.y = offset
+		leaf.get_node("Glass").rotation.y = offset
 
 
 func _music_doors(on: bool, t: float) -> void:
@@ -190,7 +212,9 @@ func pose(frame: float) -> void:
 		var bounce := sin(PI*clampf(age/.225,0,1))
 		_bag.position.y = maxf(0.,drop)+.052*bounce
 		_cart.position.y -= .029*sin(PI*clampf(age/.19,0,1))
-	_board.visible = start in [483,503,1168,1196,1211,1233,1254]
+	# The camera reaches the doors before the kick. Let the board roll
+	# through from the hall along the same path, including on a seek.
+	_board.visible = start in [452,483,503,1168,1196,1211,1233,1254]
 	if start in [219,266,312,452]:
 		# Set the board while it is still behind glass, before the push in.
 		_lesson.pose(camera,t)
@@ -219,11 +243,10 @@ func pose(frame: float) -> void:
 				_move(Vector3(-122.33,1.36,7.05),Vector3(-123,1.83,9.15),
 						Vector3(-121.75,1.3,5),Vector3(-128,1.03,5),46,63,v)
 			483:
-				_move(Vector3(-123,1.83,9.15),Vector3(-127,.98,8.98),
-						Vector3(-128,1.03,5),Vector3(-128,.18,7.1),63,68,u)
+				# The sidestep and the backward track are one camera move.
+				_move(Vector3(-123,1.83,9.15),KICK_EYE,Vector3(-128,1.03,5),KICK_AIM,63,62,v)
 			503:
-				_move(Vector3(-126.83,.71,9.04),Vector3(-126.83,.63,15.65),
-						Vector3(-128,.17,7.56),Vector3(-128,0,12.5),62,53,u)
+				_move(KICK_EYE,Vector3(-126.83,.63,15.65),KICK_AIM,Vector3(-128,0,12.5),62,53,u)
 			647:
 				_move(Vector3(93.17,.88,82.04),Vector3(95.80,.95,82.21),
 						Vector3(93.26,1,80.75),Vector3(95.82,.926,80.75),40,38,smoothstep(.12,.845,u))
@@ -299,21 +322,28 @@ func pose(frame: float) -> void:
 		else:
 			_board.position = Vector3(-55,-.22,83.48-u*9)
 			_board.rotation = Vector3(0,PI/2,0)
-	if start == 1454 and t >= 61.97 and t < 63.97:
+	if start == 1454 and t < 63.97:
 		# Two knocks, first on the roof, then on the driveway.
 		var age := t-62.595
 		var arc := clampf(age/.53,0.,1.)
 		var y := 1.645 + 1.04*arc*(1.-arc) - 1.612*arc*arc
+		var z := 6.39 + 2.18*absf(age)
 		if age < 0:
-			y += -1.73*age-4.7*age*age
+			# Roll in from beyond the right edge, then launch. The
+			# parabola reaches the roof at the original impact time.
+			var flight := clampf(age+.815,0.,.815)
+			y = -.205 + (1.85/.815 + 4.905*.815)*flight - 4.905*flight*flight
 		elif age > .53:
 			y -= (age-.53)*.103
 		_board.visible = true
-		_board.position = Vector3(15.09-6.24*age,y,6.39+2.18*age)
-		_board.rotation = Vector3(0,.337,.18*sin(TAU*arc))
+		_board.position = Vector3(15.09-6.24*age,y,z)
+		var heading := lerpf(-.337,.337,smoothstep(-.16,.07,age))
+		_board.rotation = Vector3(0,heading,.18*sin(TAU*arc))
+	_school_entry(start in [452,483,503], frame)
 	_music_doors(start == 996, t)
 	_cues.pose(frame,t,start,_cart,_drive._wagon.body)
 	if _previous != shot:
+		_app.shells.lights.glazing.set_shader_parameter("camera_pass", start == 312)
 		_previous = shot
 		_app.house.view.settle()
 

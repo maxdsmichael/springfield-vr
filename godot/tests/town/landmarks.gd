@@ -111,13 +111,38 @@ func _opening_cues(pilot: Node) -> void:
 	var cues: Node3D = pilot._cues
 	pilot.pose(306.)
 	_check(pilot._lesson.is_visible_in_tree(), "lesson already in place through the window")
+	var glass_paint: ShaderMaterial = pilot._app.shells.lights.glazing
+	pilot.pose(319.)
+	_check(glass_paint.get_shader_parameter("camera_pass") == true, "ease glass as the lens crosses it")
 	pilot.pose(415.)
+	_check(glass_paint.get_shader_parameter("camera_pass") == false, "restore normal glass on cut")
 	var resting: float = pilot._lesson._hammer.rotation.z
 	pilot.pose(416.)
 	_check(pilot._lesson._hammer.rotation.z > resting, "hammer strikes on the school bell")
+	var entry: Node3D = pilot._entry.get_child(0)
+	var live_angle := entry.rotation.y
+	pilot.pose(476.)
+	var glass: Node3D = entry.get_node("Glass")
+	_check(is_zero_approx(entry.rotation.y - live_angle) and
+		absf(glass.rotation.y + live_angle) > deg_to_rad(75.) and
+		is_equal_approx(glass.rotation.y, entry.get_node("Joinery").rotation.y),
+		"street doors open together ahead of the board without moving the live hinge")
+	pilot.pose(482.)
+	var approach: Vector3 = pilot._board.position
+	_check(pilot._board.is_visible_in_tree(), "skateboard already rolling out through the doors")
+	pilot.pose(483.)
+	_check(absf(pilot._board.position.z - approach.z - .142) < .001, "continuous roll into the kick")
+	pilot.pose(502.99)
+	var eye: Vector3 = pilot.camera.position
+	var lens: float = pilot.camera.fov
+	pilot.pose(503.)
+	_check(eye.distance_to(pilot.camera.position) < .01 and absf(lens-pilot.camera.fov) < .01,
+		"continuous camera and lens across the skateboard jump")
 	pilot.pose(519.)
 	_check(absf(pilot._board.position.y+.205)<.05, "wheels return to the pavement")
 	pilot.pose(735.)
+	_check(is_zero_approx(glass.rotation.y) and is_zero_approx(entry.get_node("Joinery").rotation.y),
+		"cut restores street doors")
 	_check(cues._display.visible and cues._beam.visible and not cues._gag.visible,
 		"first scan leaves the ordinary display in frame")
 	pilot.pose(741.)
@@ -144,6 +169,12 @@ func _opening_cues(pilot: Node) -> void:
 		_check(door.part.global_transform.is_equal_approx(door._rest) != south, "right leaf opens for the solo")
 		_check((door.angle() < .02) == south, "tour never moves the physical door")
 	_check(cues._sax.global_position.x > -130.2, "solo reaches the locker hall")
+	pilot.pose(1484.)
+	_check(pilot._board.visible and pilot._board.position.y > -.21, "driveway approach before lift-off")
+	pilot.pose(62.595*pilot.RATE)
+	_check(pilot._board.position.is_equal_approx(Vector3(15.09,1.645,6.39)), "roof strike on cue")
+	pilot.pose(63.125*pilot.RATE)
+	_check(absf(pilot._board.position.y-.033) < .001, "driveway strike on cue")
 	pilot.pose(1501.)
 	_check(not cues._sax.visible, "the solo clears before the bicycle arrives")
 	for door: Hinge in pilot._doors:
@@ -324,7 +355,17 @@ func run(app: Node) -> void:
 	_check(pilot.active and not pilot.is_processing() and pilot._cues._gag.visible,
 		"manual capture stays on its requested frame")
 	_check(not play._music.playing and not play.running(), "manual capture is silent")
+	pilot.pose(478.)
 	pilot.finish()
+	for i in 2:
+		var leaf: Node3D = pilot._entry.get_child(i)
+		_check(is_zero_approx(leaf.get_node("Joinery").rotation.y) and
+			is_zero_approx(leaf.get_node("Glass").rotation.y), "stopping during the exit releases both doors")
+	pilot.begin(true)
+	pilot.pose(319.)
+	pilot.finish()
+	_check(app.shells.lights.glazing.get_shader_parameter("camera_pass") == false,
+		"stopping at the window restores the player's reflections")
 	var recording: Media.Ahead = play._find_track()
 	var with_sound := recording != null
 	if recording:
