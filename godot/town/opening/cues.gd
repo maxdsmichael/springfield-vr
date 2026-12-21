@@ -8,6 +8,7 @@ const CONDUCTOR := [35.11,35.81,36.46,37.195,37.90,38.755,39.88,40.52,40.94,41.3
 const SOLO := [41.78,42.24,42.47,42.95,43.11,43.44,43.66]
 const WHEEL := [54.74,56.725,58.09,58.715,59.33]
 const COUCH := [69.76,70.06,70.62,70.945]
+const MUSIC := preload("res://town/opening/music.gd").ROOM
 const LANE := Vector3(94.78,-.34,80.75)
 const ORANGE := Color("f68026")
 const GOLD := Color("ffca47")
@@ -147,8 +148,9 @@ func _belt(frame: float, t: float) -> void:
 func _solo(t: float) -> void:
 	var kick := _accents(t,SOLO)
 	var run := clampf((t-41.49)/2.12,0,1)
-	_sax.position = Vector3(-150.93-5.05*run,.35+.146*kick,2.38+.63*run)
-	_sax.rotation = Vector3(.16,1.02+.26*sin(11.*t),.17+.31*kick)
+	var exit := .93+3.20*run+1.67*smoothstep(.72,.99,run)
+	_sax.position = MUSIC * Vector3(-exit,.69+.146*kick,-2.62-.38*smoothstep(.09,.72,run))
+	_sax.rotation = Vector3(.16,PI+1.02+.26*sin(11.*t),.17+.31*kick)
 	_sax.scale = Vector3.ONE*.83
 
 
@@ -288,8 +290,8 @@ func pose(frame: float, t: float, shot: int, cart: Node3D, wagon: Node3D) -> voi
 		_pacifier.scale = Vector3.ONE*(1.24-.19*pulse)
 	elif _baton.visible:
 		var beat := _accents(t,CONDUCTOR)
-		_baton.position = Vector3(-149.84+.19*sin(6.4*t),1.21-.18*beat,.81)
-		_baton.rotation = Vector3(-.24,0,.41+.46*sin(t*7.)+.67*beat)
+		_baton.position = MUSIC * Vector3(.16+.19*sin(6.4*t),1.55-.18*beat,-4.19)
+		_baton.rotation = Vector3(-.24,PI,.41+.46*sin(t*7.)+.67*beat)
 	elif shot == 996:
 		_solo(t)
 	elif shot == 1297 and _pacifier.visible:

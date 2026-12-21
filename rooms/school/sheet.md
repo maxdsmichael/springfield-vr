@@ -6,6 +6,8 @@ Built for the PC town. Headset review is pending.
 
 The pale raised entry, round clock and repeated plum window frames follow the early school views in the [gallery](https://simpsons.fandom.com/wiki/Springfield_Elementary_School/Gallery). The upper storey is scenery. Compare season 3 episode 23 at 04:30 and season 6 episode 21 at 16:59 and 17:23 for the teaching wall, red chairs, pale green paint and high windows. See also the [location article](https://simpsons.fandom.com/wiki/Springfield_Elementary_School).
 
+The classic opening shows the tiered ensemble, orange paneling, blue floor, and a short exit passage at 35–44 seconds. The shot does not show which corridor the doors open onto. The west wing gives the room daylight and a direct route to the main hall.
+
 ## Size and shell
 
 The room measures 22 m east to west and 15 m south to north. Its ceiling is 4 m high. Door and furniture clearances set the walking scale. The room offset is `[-139, -5, -0.34]` in house coordinates.
@@ -15,7 +17,7 @@ The room measures 22 m east to west and 15 m south to north. Its ceiling is 4 m 
 
 ## Layout
 
-Follow the lockers to the rear playground. The principal’s door is on the west side of the hall. The classroom to the east has a teaching wall, desks and a reading corner. Other rooms stay closed.
+Follow the lockers to the rear playground. The principal’s door is on the west side of the hall. The classroom to the east has a teaching wall, desks and a reading corner. The double blue doors past the west lockers lead to the music room. The principal’s office occupies the front of that wing.
 
 ## Props
 
@@ -30,11 +32,11 @@ Follow the lockers to the rear playground. The principal’s door is on the west
 
 ## Interactive
 
-Move the mail at the entrance. Try the chalk eraser, teacher’s ruler and locker doors. Return through the playground.
+Move the mail at the entrance. Try the chalk eraser, teacher’s ruler and locker doors. Try both handles of the blue doors and walk between the risers. Return through the playground.
 
 ## Checks
 
-The room has 6 inspection views in [the spec](spec.json). Model sources and licences are in the [catalogue](../../models/models.json).
+The room has 8 inspection views in [the spec](spec.json). Model sources and licences are in the [catalogue](../../models/models.json).
 
 ## Headset walkthrough
 

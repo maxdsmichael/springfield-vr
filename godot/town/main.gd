@@ -61,7 +61,8 @@ func load_plan(plan: Dictionary) -> void:
 	destinations.roof = Vector3(103.81, 3.294, -.14)
 	destinations.cooler = Vector3(105.12, -.34, -3)
 	destinations.square = Vector3(-55, -.34, 82.4)
-	for id: String in ["row-03", "row-02", "E3-s2"]:
+	destinations.music = preload("res://town/opening/music.gd").ROOM * Vector3(.25,0,-2.2)
+	for id: String in ["row-03", "E3-s2"]:
 		destinations[id] = lots[index[id]].entry + Vector3.BACK * 3.6
 	plan.layout.facades = facades
 

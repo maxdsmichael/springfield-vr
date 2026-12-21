@@ -57,7 +57,6 @@ def parcel(key, kind, x, z, w, d, h, side='south', special=False, entrance=None)
 # Keep the services, gutters and solid bounds on the same parcel when replacing
 # a generated building. The civic lawn runs from the hall steps to Main Street.
 LANDMARKS = {
-    'row-02': ('Music room', 'school-annex', -155, -6, 10, 11, 6),
     'row-03': ('First Church of Springfield', 'church', -111, -10, 13, 15, 6.4),
     'B3-n2': ('Candy Most Dandy', 'shop', -143.85, 28.92, 11.14, 15, 6.4),
     'B3-n3': ('Scoops', 'shop', -123.32, 30.01, 13.18, 13, 6.4),

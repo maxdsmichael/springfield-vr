@@ -117,6 +117,10 @@ func _school() -> void:
 	_b.panel(0.0, 0.0, 0.032, 0.016, 0.30, IVORY)
 	_text("GRADE 4", 0.72, 0.0, 1.06, 0.19, IVORY)
 	_arrow(1.47, 0.0, 0.0, 0.25, GOLD)
+	_mount(11.0, 9.04, 3.24)
+	_hang(2.98, .38, .5, BLUE)
+	_arrow(-1.23, 0., PI, .224, GOLD)
+	_text("MUSIC ROOM", .105, 0., 1.99, .188, IVORY)
 	_mount(11.0, 15.0, 2.62)
 	_plate(2.34, 0.42, BLUE)
 	_text("PLAYGROUND", -0.14, 0.0, 1.73, 0.20, IVORY)
@@ -129,7 +133,7 @@ func _school() -> void:
 # The closed office is visible through the west bank for the first time.
 # Furnish the real space up to its back partition, clear of the foyer.
 func _office_view() -> void:
-	_mount(4.3, 7.435, 0)
+	_mount(4.3, 3.995, 0)
 	var walnut := Color("774137")
 	var oak := Color("b57043")
 	for side: float in [-1,1]:
@@ -147,6 +151,9 @@ func _office_view() -> void:
 	_b.panel(0,2.194,.089,1.208,.099,BLUE)
 	for i in 4:
 		_b.panel(0,2.0-.124*i,.093,1.46-i*.169,.038,INK)
+	# Pull the desk and chair forward to leave a seat behind the desk
+	# now that the music room shares the back wall.
+	_mount(4.3, 5.59, 0)
 	_b.box(Vector3(0,.793,4.05),Vector3(3.18,.103,1.24),walnut)
 	_b.box(Vector3(0,.385,4.516),Vector3(2.909,.77,.196),oak)
 	for x: float in [-1.26,1.26]:

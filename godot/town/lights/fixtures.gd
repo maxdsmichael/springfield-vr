@@ -57,6 +57,8 @@ func setup(app: Node, lots: Array) -> void:
 			_light(Vector3(x,2.4,z),WARM,2.4,.68)
 	_light(Vector3(-125,4.1,-81.8), WARM,8,3.5,true)
 	_site = app.index.school
+	_light(Vector3(-134.65,2.85,-3.54), Color("fff0cf"),5.6,1.6)
+	_light(Vector3(-132.25,2.45,-7.56), WARM,3.1,.87)
 	_light(Vector3(-121.4,2.76,-4.73), Color("fff1ce"),4.85,1.73)
 	_light(Vector3(-128,2.65,1.52), WARM,4.15,1.18)
 	_light(Vector3(-128,2.9,7.11), WARM,6,1.45,true)

@@ -2,6 +2,7 @@ extends Node3D
 ## Frame-accurate desktop location tour. No bundled media or XR camera overrides.
 ## The same poses serve real-time playback, single frames and the review reel.
 
+const MUSIC := preload("res://town/opening/music.gd").ROOM
 const RATE := 24000.0 / 1001
 const FRAMES := 1885
 const CUTS := [0,160,219,266,312,362,452,483,503,533,647,747,839,935,996,1045,1142,
@@ -21,6 +22,8 @@ var _soundtrack: AudioStreamPlayer
 var _latency := 0.0
 var _time := 0.0
 var _previous := -1
+var _doors: Array[Hinge] = []
+var _staging_doors := false
 var _car_visible := false
 var _travel_awake := false
 var _show_hud := true
@@ -66,6 +69,11 @@ func setup(app: Node) -> void:
 	_basket()
 	add_child(_cues)
 	_cues.setup(_board,_rod,_bag,app.shells.paint)
+	for name_: String in ["north","south"]:
+		var leaf: Node = app.house.get_node("school/music room doors/moving music door " + name_)
+		for child in leaf.get_children():
+			if child is Hinge:
+				_doors.append(child)
 	_load_soundtrack()
 
 
@@ -145,6 +153,7 @@ func finish() -> void:
 		return
 	active = false
 	set_process(false)
+	_music_doors(false, 0.)
 	if _soundtrack:
 		_soundtrack.stop()
 		AudioServer.set_bus_solo(AudioServer.get_bus_index(_soundtrack.bus), false)
@@ -180,6 +189,23 @@ func _view(eye: Vector3, target: Vector3, angle: float) -> void:
 
 func _move(eye: Vector3, end: Vector3, target: Vector3, stop: Vector3, angle: float, to: float, u: float) -> void:
 	_view(eye.lerp(end,u),target.lerp(stop,u),lerpf(angle,to,u))
+
+
+func _music_doors(on: bool, t: float) -> void:
+	if not on and not _staging_doors:
+		return
+	# Only the visible leaves perform the exit. Leave the player's hinges
+	# and colliders where they were, even when skipping or cancelling a shot.
+	_staging_doors = on
+	for leaf in _doors:
+		if not on:
+			leaf.part.global_transform = leaf.body.global_transform
+			continue
+		var swing := 0.
+		if leaf.part.name == "moving music door south":
+			swing = deg_to_rad(86.) * smoothstep(42.93,43.18,t)
+		var turn := Transform3D(Basis(leaf._axis, swing),leaf._pivot)
+		leaf.part.global_transform = turn * Transform3D(Basis.IDENTITY,-leaf._pivot) * leaf._rest
 
 
 func pose(frame: float) -> void:
@@ -242,14 +268,14 @@ func pose(frame: float) -> void:
 				_move(Vector3(95.53,.17,83.13),Vector3(96.57,.24,83.13),
 						Vector3(96.30,.69,82.12),Vector3(97.14,.88,82.13),68,67,v)
 			839:
-				_move(Vector3(-149.78,1.39,1.68),Vector3(-152.12,1.2,-.01),
-						Vector3(-149.69,1.08,-3.83),Vector3(-153.44,1.04,-1.46),65,56,v)
+				_move(MUSIC*Vector3(.22,1.73,-3.32),MUSIC*Vector3(-1.95,1.54,-5.01),
+						MUSIC*Vector3(.31,1.42,-8.83),MUSIC*Vector3(-3.04,1.38,-6.46),65,56,v)
 			935:
-				_move(Vector3(-150.73,1.33,1.56),Vector3(-150.31,1.24,1.13),
-						Vector3(-148.73,.94,-2.31),Vector3(-148.73,1.21,-2.31),64,56,v)
+				_move(MUSIC*Vector3(-.73,1.67,-3.44),MUSIC*Vector3(-.31,1.58,-3.87),
+						MUSIC*Vector3(1.17,1.28,-7.31),MUSIC*Vector3(1.17,1.55,-7.31),64,56,v)
 			996:
-				_move(Vector3(-149.56,1.04,2.34),Vector3(-150.75,1.25,2.59),
-						Vector3(-154.63,1.14,2.74),Vector3(-155.25,1.18,2.95),61,53,u)
+				_move(MUSIC*Vector3(.44,1.38,-2.66),MUSIC*Vector3(-.75,1.59,-2.41),
+						MUSIC*Vector3(-4.10,1.48,-2.26),MUSIC*Vector3(-4.62,1.52,-2.05),61,53,u)
 			1142:
 				_view(Vector3(-17.31,-.203,85.423), Vector3(-14,.657,84.15),51)
 				camera.rotate_object_local(Vector3.FORWARD, .354-.159*u)
@@ -320,6 +346,7 @@ func pose(frame: float) -> void:
 		_board.visible = true
 		_board.position = Vector3(15.09-6.24*age,y,6.39+2.18*age)
 		_board.rotation = Vector3(0,.337,.18*sin(TAU*arc))
+	_music_doors(start == 996, t)
 	_cues.pose(frame,t,start,_cart,_drive._wagon.body)
 	if _previous != shot:
 		_previous = shot

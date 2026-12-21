@@ -1,6 +1,5 @@
 extends RefCounted
-## Three street sets have walkable interiors. Shape coordinates use the same
-## front-door frame as the buffered vertices and the utility footprint.
+## Town furniture shares the same placement frames as its visible meshes.
 
 var _street: Node
 var _origin: Vector3
@@ -9,27 +8,31 @@ var _origin: Vector3
 func install(street: Node, lot: Dictionary) -> void:
 	_street = street
 	_origin = lot.entry
+	if lot.id == "school":
+		# The school spec supports the risers. Block the seated sections above
+		# them and the conductor's desk, leaving the centre aisle clear.
+		_origin = preload("res://town/opening/music.gd").ROOM.origin
+		for side: int in [-1,1]:
+			_box(side*2.105,.735,8.07,2.96,1.47,4.91)
+		_box(0,.639,4.33,1.04,1.278,.58)
+		return
 	var r: Rect2 = lot.rect
 	if lot.id == "row-03":
 		_church()
 		return
-	var grocery: bool = lot.id == "E3-s2"
-	var t := .14 if grocery else .12
+	var t := .14
 	var w := r.size.x
 	var d := r.size.y
-	var h := 3.47 if grocery else 3.92
-	var y := 2.44 if grocery else 2.5
+	var h := 3.47
+	var y := 2.44
 	_box(0, h + .1, -d/2, w, .2, d)
 	_box(0, h/2, -d + t/2, w, h, t)
 	_box(w/2 - t/2, h/2, -d/2, t, h, d)
 	for side: int in [-1, 1]:
 		_box(side*(w+2)/4, h/2, -t/2, w/2-1, h, t)
 	_box(0, (h+y)/2, -t/2, 2, h-y, t)
-	if grocery:
-		_box(-w/2+t/2, h/2, -d/2, t, h, d)
-		_market()
-	else:
-		_annex()
+	_box(-w/2+t/2, h/2, -d/2, t, h, d)
+	_market()
 
 
 func _box(x: float, y: float, z: float, w: float, h: float, d: float) -> void:
@@ -51,19 +54,6 @@ func _market() -> void:
 		_box(x,.86,-4.5,.94,1.72,4.22)
 	_box(7.29,.625,-4.5,.98,1.25,4.22)
 	_box(0,1.18,-8.415,14.4,2.36,.89)
-
-
-func _annex() -> void:
-	# West door has a fixed leaf on the north half.
-	_box(-4.94,1.96,-.65,.12,3.92,1.3)
-	_box(-4.94,1.96,-6.725,.12,3.92,8.55)
-	_box(-4.94,3.21,-1.875,.12,1.42,1.15)
-	for z: float in [-1.24,-3.56]:
-		_box(-3.05,1.55,z,3.66,3.1,.12)
-	_box(-4.555,.71,-5.26,.65,1.42,2.84)
-	for x: float in [-2.295,2.295]:
-		_box(x,.72,-8.025,3.43,1.44,5.01)
-	_box(0,.63,-4.33,1.04,1.26,.58)
 
 
 func _church() -> void:

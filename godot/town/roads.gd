@@ -111,12 +111,12 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 		var r: Rect2 = lot["rect"] as Rect2
 		var is_special: bool = bool(lot["special"])
 		var lot_h: float = float(lot["height"])
-		if lot_id in ["row-02", "row-03", "E3-s2"]:
+		if lot_id in ["school", "row-03", "E3-s2"]:
 			preload("res://town/opening/bounds.gd").new().install(self, lot)
 		elif not is_special:
 			_block(Vector3(r.get_center().x, G + lot_h * 0.5, r.get_center().y),
 					Vector3(r.size.x, lot_h, r.size.y))
-		else:
+		if is_special:
 			_grass_holes.append(r)
 		# Portico posts, the bookseller's fence, and two rows of heavy tubs.
 		if lot_id == "B3-n2":

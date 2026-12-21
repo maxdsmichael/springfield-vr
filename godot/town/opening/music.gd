@@ -1,11 +1,10 @@
 extends RefCounted
-## Music wing. The street entrance is the origin, with the risers to the north.
-## One shell and one detail batch, shared with the rest of the school block.
+## Rehearsal furniture inside the school's west wing. The spec owns the
+## partitions, doors, risers and windows. The shot and the playable room
+## share the same frame, looking south from the north wall.
+const ROOM := Transform3D(Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD), Vector3(-134.66, -.34, -10))
 const Batch := preload("res://town/exteriors/batch.gd")
-const WALL := Color("e8bda9")
-const CAP := Color("846882")
 const PLUM := Color("693e64")
-const PIER := Color("b99bbc")
 const ORANGE := Color("ed923b")
 const OAK := Color("be7742")
 const BASE := Color("963f37")
@@ -21,137 +20,117 @@ const KEY := Color("983e80")
 
 var _s: Batch
 var _d: Batch
-var _lights: Node
-var _base: Transform3D
 
 
-func build(shell: RefCounted, detail: RefCounted, lights: Node, lot: Dictionary) -> void:
-	_s = shell as Batch
-	_d = detail as Batch
-	_lights = lights
-	_base = _s.frame
-	var height: float = lot.height
-	_facade(10, height, [Rect2(-4.19, 1.06, 2.6, 1.64), Rect2(1.59, 1.06, 2.6, 1.64)], 0)
-	_s.box(Vector3(0, 2.71, .36), Vector3(2.65, .19, .89), PLUM)
-	_s.box(Vector3(0, 2.88, .38), Vector3(2.74, .15, .96), PIER)
-	_s.lettering("MUSIC", Vector3(0, 3.47, .056), 2.22, .45, PLUM)
-	_zone(Vector3(-5, 0, -5.5), -PI/2)
-	_facade(11, height, [Rect2(-4.78, 1.22, 3.08, 1.97)], 3.1)
-	_zone(Vector3(5, 0, -5.5), PI/2)
-	_facade(11, height, [Rect2(-4.4, 1.13, 3.25, 1.82), Rect2(1.11, 1.13, 3.25, 1.82)])
-	_zone(Vector3(0, 0, -11), PI)
-	_facade(10, height, [Rect2(2.96, 1.42, 1.52, 1.78)])
+func build(shell: Batch, detail: Batch) -> void:
+	_s = shell
+	_d = detail
+	var saved := shell.frame
+	# Orange acoustic lining stops at the school window reveals and
+	# at the pair of working doors to the central locker hallway.
+	_zone(Vector3(0, 0, -10.86))
+	_panels(8.64)
+	_zone(Vector3(0, 0, -.02), PI)
+	_panels(8.64)
+	_zone(Vector3(4.32, 0, -5.44), -PI/2)
+	_panels(10.84, [Rect2(-3.41,1.32,2.72,1.86), Rect2(-.29,1.32,2.72,1.86)])
+	_zone(Vector3(-4.32, 0, -5.44), PI/2)
+	_panels(10.84, [Rect2(-4.04,0,2.1,2.5)])
 	_zone()
 	_floor()
 	_hall()
 	_decor()
 	_ensemble()
-	_zone()
+	shell.frame = saved
+	detail.frame = saved
 
 
 func _zone(origin := Vector3.ZERO, yaw := 0.0) -> void:
-	_s.frame = _base * Transform3D(Basis(Vector3.UP, yaw), origin)
+	_s.frame = ROOM * Transform3D(Basis(Vector3.UP, yaw), origin)
 	_d.frame = _s.frame
 
 
-# Exterior and interior faces are clipped separately. The reveals close
-# the 12 cm gap around each pane without putting a wall behind the glass.
-func _facade(width: float, height: float, panes: Array, door := INF) -> void:
-	var holes := panes.duplicate()
-	if door != INF:
-		var half := 1.0 if door == 0 else 1.1
-		holes.append(Rect2(door-half, 0, half*2, 2.5))
-		for side: float in [-1, 1]:
-			_s.box(Vector3(door+side*(half+.048), 1.25, -.06), Vector3(.096, 2.5, .244), NAVY)
-		_s.box(Vector3(door, 2.555, -.06), Vector3(half*2+.26, .11, .27), NAVY)
-	for opening: Rect2 in panes:
-		var c := opening.get_center()
-		_lights.clear(_s.frame, c.x, c.y, opening.size.x, opening.size.y, -.06)
-		_surround(opening, false)
-	var outer := _s.frame
-	var interior := outer * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -.12))
-	_s.frame = interior
-	var inside: Array[Rect2] = []
-	for hole: Rect2 in holes:
-		inside.append(Rect2(-hole.end.x, hole.position.y, hole.size.x, hole.size.y))
-	_s.pierced(0, 1.96, 0, width-.24, 3.92, ORANGE, inside)
-	_s.pierced(0, .108, .018, width-.24, .216, BASE, inside)
-	_d.frame = interior
+func _panels(width: float, holes: Array[Rect2] = []) -> void:
+	_s.pierced(0, 1.98, 0, width, 3.96, ORANGE, holes)
+	_s.pierced(0, .108, .018, width, .216, BASE, holes)
 	for i in range(1,16):
-		var x := (float(i) / 16 - .5) * (width-.24)
-		_d.pierced(x, 2.065, .006, .024, 3.69, Color("b46436"), inside)
-	_s.frame = outer
-	_d.frame = outer
-	for side: float in [-1, 1]:
-		var x := side * width * .224
-		var w := width * .37
-		var upper := Rect2(x-w/2, 4.39, w, 1.19)
-		holes.append(upper)
-		_lights.recess(outer, x, 4.985, w, 1.19, -.055, .74)
-		_surround(upper, true)
-	_s.pierced(0, height/2, 0, width, height, WALL, holes)
-	_s.pierced(0, .155, .025, width, .31, Color("a57977"), holes)
-	_s.panel(0, 3.995, .042, width, .186, PIER)
-	_s.panel(0, height-.123, .035, width, .246, CAP)
-
-
-func _surround(hole: Rect2, upper: bool) -> void:
-	var c := hole.get_center()
-	var w := hole.size.x
-	var h := hole.size.y
-	for side: float in [-1, 1]:
-		_s.box(Vector3(c.x + side * (w+.096)/2, c.y, -.055), Vector3(.096, h, .212), PLUM)
-		_s.box(Vector3(c.x, c.y + side*(h+.095)/2, -.055), Vector3(w+.192, .095, .212), PLUM)
-	_s.box(Vector3(c.x, hole.position.y-.149, .04), Vector3(w+.34, .108, .245), PIER)
-	var count := maxi(2, roundi(w/.79))
-	for i in range(1, count):
-		_s.box(Vector3(hole.position.x+w*i/count, c.y, -.059), Vector3(.059, h, .093), PLUM)
-	_s.box(Vector3(c.x, c.y+h*.115, -.06), Vector3(w, .063, .116), PLUM)
-	if upper:
-		_s.box(Vector3(c.x, hole.end.y+.152, .026), Vector3(w+.29, .114, .126), PIER)
+		var x := (float(i) / 16 - .5) * width
+		_d.pierced(x, 2.065, .006, .024, 3.69, Color("b46436"), holes)
+	for cut in holes:
+		if cut.position.y <= 0:
+			continue
+		var mid := cut.get_center()
+		for side: float in [-1,1]:
+			_s.box(Vector3(mid.x + side * 1.397, mid.y, .018), Vector3(.072,2,.082), PLUM)
+			_s.box(Vector3(mid.x, mid.y + side * .965, .02), Vector3(2.72,.068,.086), PLUM)
+			_s.box(Vector3(mid.x + side*.680,mid.y+.19,-.019),Vector3(1.331,.049,.065),PLUM)
+		_s.box(Vector3(mid.x,mid.y,-.019),Vector3(.054,1.86,.065),PLUM)
+		_s.box(Vector3(mid.x, 1.234, .077), Vector3(2.98,.08,.202), OAK)
 
 
 func _floor() -> void:
-	# Only one skin per tile. Recessed blue joints show in the gaps.
-	_s.box(Vector3(0, 3.98, -5.5), Vector3(9.82, .12, 10.82), Color("ffe0a2"))
-	_s.frame = _base * Transform3D(Basis(Vector3.RIGHT,-PI/2), Vector3.ZERO)
-	_s.panel(0, 5.5, .004, 9.84, 10.84, NAVY)
-	for i in 14:
+	_s.box(Vector3(0, 3.955, -5.44), Vector3(8.64, .07, 10.84), Color("ffe0a2"))
+	_s.frame = ROOM * Transform3D(Basis(Vector3.RIGHT,-PI/2), Vector3.ZERO)
+	_s.panel(0, 5.44, .004, 8.64, 10.84, NAVY)
+	for i in 12:
 		for j in 15:
 			var tint := TILE.lightened(.041 * ((i+j)%2))
-			_s.panel((i-6.5)*.70, .10+(j+.5)*.72, .012, .683, .703, tint)
+			_s.panel((i-5.5)*.72, .04+(j+.5)*.72, .012, .703, .703, tint)
 	_zone()
-	for x: float in [-3.4, 0, 3.4]:
+	for x: float in [-3.1, 0, 3.1]:
 		for z: float in [-5.39, -8.99]:
 			_s.box(Vector3(x, 3.857, z), Vector3(.53, .126, 2.54), METAL)
 			_s.box(Vector3(x, 3.773, z), Vector3(.447, .042, 2.39), PAPER)
 
 
 func _hall() -> void:
-	# The west fire exit has one leaf parked against the south return.
-	_s.box(Vector3(-4.924, 1.25, -2.975), Vector3(.088, 2.5, 1.05), NAVY)
-	_s.box(Vector3(-4.306, 1.25, -1.346), Vector3(1.13, 2.5, .092), NAVY)
-	_d.box(Vector3(-4.83, 1.02, -2.975), Vector3(.10, .078, .85), METAL)
-	_d.box(Vector3(-4.306, 1.02, -1.45), Vector3(.9, .078, .116), METAL)
-	for z: float in [-1.24, -3.56]:
-		_s.box(Vector3(-3.05, 1.55, z), Vector3(3.66, 3.1, .12), Color("ea7b32"))
-		_s.box(Vector3(-3.05, .085, z), Vector3(3.658, .17, .164), BASE)
-	_s.box(Vector3(-3.05, 3.18, -2.4), Vector3(3.66, .16, 2.45), ORANGE)
-	for z: float in [-1.83, -2.97]:
-		_s.box(Vector3(-3.05, 3.053, z), Vector3(3.21, .094, .44), Color("ffda80"))
-	_zone(Vector3(-3.06, 0, -3.50))
-	_notice(-.84, 1.79, .029, .907, 1.12, Color("b6d09c"), 2)
-	_notice(.53, 2.22, .028, .81, .98, Color("ece2a8"), 0)
-	_notice(.64, 1.24, .028, .986, .72, Color("cf89a0"), 1)
-	_zone(Vector3(-2.40, 0, -1.30), PI)
-	_notice(.418, 1.49, .02, .67, 1.42, Color("efbc86"), 3)
-	_notice(-.633, 2.04, .018, .74, .92, PAPER, 4)
+	# Sign faces the lockers. Notes and concert announcements face each
+	# other, just as they appear on the walk from the podium to the exit.
+	_zone(Vector3(-4.51, 0, -2.45), -PI/2)
+	_d.lettering("MUSIC",Vector3(0,2.864,.012),1.22,.218,PAPER)
 	_zone()
+	for z: float in [-1.46, -3.44]:
+		_s.box(Vector3(-2.77, .085, z), Vector3(3.098, .17, .155), BASE)
+	for z: float in [-1.88, -3.02]:
+		_s.box(Vector3(-2.74, 3.053, z), Vector3(2.77, .094, .44), Color("ffda80"))
+	_zone(Vector3(-2.70, 0, -3.50))
+	_notice(-.74, 1.79, .029, .907, 1.12, Color("b6d09c"), 2)
+	_poster(.53,2.22,Color("ece2a8"),"SPRING","CONCERT")
+	_d.panel(.64,1.24,.022,.986,.72,INK)
+	_d.panel(.64,1.24,.027,.964,.698,Color("cf89a0"))
+	_d.lettering("BAND TRYOUTS",Vector3(.64,1.469,.032),.797,.098,INK)
+	for i in 4:
+		_d.panel(.64,1.35-.084*i,.033,.79,.009,KEY)
+		_d.panel(.492,1.38-.084*i,.034,.008,.067,KEY)
+	_d.lettering("FRIDAY",Vector3(.64,.981,.033),.369,.071,PLUM)
+	_zone(Vector3(-2.70, 0, -1.40), PI)
+	_notice(.518, 1.49, .02, .67, 1.42, Color("efbc86"), 3)
+	_poster(-.633,2.04,PAPER,"AFTER SCHOOL","JAZZ CLUB")
+	_zone()
+
+
+func _poster(x: float, y: float, paper: Color, title: String, event: String) -> void:
+	_d.panel(x,y,.017,.80,.986,INK)
+	_d.panel(x,y,.023,.774,.96,paper)
+	_d.lettering(title,Vector3(x,y+.333,.029),.681,.107,PLUM)
+	_d.lettering(event,Vector3(x,y-.3,.029),.686,.136,INK)
+	# Printed bands curve around a pair of notes.
+	for i in 4:
+		var r := .315-i*.038
+		var tint: Color = [RED,ORANGE,BRASS,AQUA][i]
+		for j in 14:
+			var a := Vector2.LEFT.rotated(PI*(j+1)/14.)
+			var b := Vector2.LEFT.rotated(PI*j/14.)
+			_d.face(Vector3(x+a.x*r,y-.106-a.y*r,.03), Vector3(x+b.x*r,y-.106-b.y*r,.03),
+				Vector3(x+b.x*(r-.039),y-.106-b.y*(r-.039),.03),tint,
+				Vector3(x+a.x*(r-.039),y-.106-a.y*(r-.039),.03))
+	_note(x-.069,y-.07,.052,.219,INK)
+	_note(x+.043,y-.045,.052,.205,KEY)
 
 
 func _decor() -> void:
 	# A pair of framed instruments and the pinboard behind the back row.
-	_zone(Vector3(0, 0, -10.88))
+	_zone(Vector3(-.18, 0, -10.86))
 	_s.box(Vector3(2.526, 2.35, .069), Vector3(3.62, 1.91, .138), Color("981f27"))
 	_s.panel(2.526, 2.35, .151, 3.37, 1.67, Color("783224"))
 	_notice(1.38, 1.97, .172, .51, .57, PAPER, 0)
@@ -170,13 +149,13 @@ func _decor() -> void:
 	for i in 3:
 		_d.lettering(["A","B","C"][i], Vector3(-2.566,3.0-i*.34,.057), .129, .149, INK)
 		_d.panel(-2.129, 3.0-i*.34, .059, .44-i*.084, .21, [AQUA,RED,BRASS][i])
-	_zone(Vector3(-4.88, 0, -5.26), PI/2)
-	_s.box(Vector3(0, .72, .32), Vector3(2.84, 1.42, .64), INK)
+	_zone(Vector3(-4.32, 0, -5.26), PI/2)
 	for i in 4:
 		var x := (i-1.5)*.677
 		_s.box(Vector3(x, .734, .655), Vector3(.659, 1.24, .03), RED)
 		_d.box(Vector3(x+.216, .85, .701), Vector3(.035, .27, .062), BRASS)
 	_notice(.298, 1.017, .684, .266, .315, PAPER, 0)
+	_zone(Vector3(-4.32, 0, -5.73), PI/2)
 	_s.box(Vector3(-.184, 2.662, .079), Vector3(3.78, 1.56, .158), OAK)
 	_s.panel(-.184, 2.662, .167, 3.649, 1.443, Color("f0d197"))
 	for y: float in [2.332, 3.005]:
@@ -264,10 +243,9 @@ func _ensemble() -> void:
 		for row in 3:
 			var z := -6.40 - row*1.67
 			var level := .079 + row*.218
-			_s.box(Vector3(side*2.295,level/2,z),Vector3(3.43,level,1.664),BASE)
-			_s.box(Vector3(side*2.295,level+.019,z),Vector3(3.42,.038,1.659),Color("9a4773"))
+			_s.box(Vector3(side*2.105,level+.019,z),Vector3(2.96,.038,1.659),Color("9a4773"))
 			for col in 3:
-				var x := side * (1.138 + col*1.129)
+				var x := side * (1.092 + col*.985)
 				var y := level+.038
 				var at := Vector3(x,y,z-.163)
 				_zone(at, -side*(.083+col*.087))

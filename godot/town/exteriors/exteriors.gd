@@ -3,7 +3,6 @@ extends Node3D
 
 const Batch = preload("res://town/exteriors/batch.gd")
 const LANDMARKS := {
-	"row-02": preload("res://town/opening/music.gd"),
 	"row-03": preload("res://town/opening/church.gd"),
 	"B3-n2": preload("res://town/opening/candy.gd"),
 	"B3-n3": preload("res://town/opening/candy.gd"),
@@ -116,8 +115,6 @@ func _build(lot: Dictionary) -> void:
 		LANDMARKS[lot.id].new().build(_shell, _detail, lights, lot)
 		_shell.frame = Transform3D(Basis.IDENTITY, center)
 		_detail.frame = _shell.frame
-		if lot.id == "row-02":
-			_flat(w, h, d)
 		_drain(lot.outlet - center, h)
 		return
 	var rel: Vector3 = lot.outlet - center
@@ -170,6 +167,8 @@ func _build(lot: Dictionary) -> void:
 	else:
 		_flat(w, h, d)
 	_drain(lot.outlet - center, h)
+	if _kind == "school":
+		preload("res://town/opening/music.gd").new().build(_shell, _detail)
 	if _kind == "plant":
 		for x in [-11.0, 20.0]:
 			_tower(Vector3(x, 0, -36))

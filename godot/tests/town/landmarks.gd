@@ -123,7 +123,18 @@ func _opening_cues(pilot: Node) -> void:
 	_check(pilot._bag.position.y < .056, "paper bag touches down on the wire shelf")
 	pilot.pose(1011.)
 	_check(cues._sax.visible and not cues._baton.visible, "sax exits after the downbeat")
+	_check(pilot._doors.size() == 2, "pair of working music doors")
+	for door: Hinge in pilot._doors:
+		_check(door.part.global_transform.is_equal_approx(door._rest), "exit begins with both leaves shut")
+	pilot.pose(1040.)
+	for door: Hinge in pilot._doors:
+		var south := door.part.name == "moving music door south"
+		_check(door.part.global_transform.is_equal_approx(door._rest) != south, "right leaf opens for the solo")
+		_check((door.angle() < .02) == south, "tour never moves the physical door")
+	_check(cues._sax.global_position.x > -130.2, "solo reaches the locker hall")
 	pilot.pose(1501.)
+	for door: Hinge in pilot._doors:
+		_check(door.part.global_transform.is_equal_approx(door.body.global_transform), "live leaf restored on cut")
 	_check(pilot._board.visible and pilot._board.position.y >= 1.5, "board on the car roof")
 	pilot.pose(1542.)
 	_check(cues._cycle.visible, "music ride crosses the drive")
@@ -144,12 +155,17 @@ func run(app: Node) -> void:
 	_detail(app.house)
 	var pilot: Node = app.get_node("Opening")
 	var body: CharacterBody3D = app.player.body
-	for pair: Array in [[KEY_9,"square"],[KEY_0,"row-03"],[KEY_BRACKETLEFT,"row-02"],
+	var footprint: Rect2 = app.lots[app.index.school].rect
+	_check(footprint.has_point(Vector2(places.music.x,places.music.z)), "music room is inside Elementary")
+	_check(not places.has("row-02"), "old street destination retired")
+	for pair: Array in [[KEY_9,"square"],[KEY_0,"row-03"],[KEY_BRACKETLEFT,"music"],
 			[KEY_BRACKETRIGHT,"E3-s2"],[KEY_5,"kwik"]]:
 		_press(app.travel,pair[0])
 		await _frames(41)
 		print("ARRIVAL ",pair[1]," ",body.global_position)
 		_check(body.global_position.distance_to(places[pair[1]])<.2,pair[1])
+		if pair[1] == "music":
+			_check(eye.global_basis.z.z < -.9, "music arrival faces the risers")
 	_press(app.travel,KEY_G)
 	_check(app.travel._jump<0,"passage only opens at cooler")
 	app.travel.jump_to(app.travel.KEYS.find("roof"))
@@ -174,7 +190,9 @@ func run(app: Node) -> void:
 			PackedVector2Array([Vector2(99,85),Vector2(99,82.4),Vector2(91.85,82.4),
 					Vector2(91.85,79.46),Vector2(99,79.46),Vector2(99,76.11),Vector2(102.42,76.11),
 					Vector2(102.42,82.2),Vector2(105.03,82.2),Vector2(105.03,76.11)]),
-			PackedVector2Array([Vector2(-150,7),Vector2(-150,3.095),Vector2(-156,3.095)]),
+			PackedVector2Array([Vector2(-128,4.35),Vector2(-128,-8.07),Vector2(-134.91,-8.07),
+					Vector2(-134.91,-6.32),Vector2(-135.65,-6.32),Vector2(-135.65,-4.9),
+					Vector2(-134.66,-4.9),Vector2(-134.66,.25)]),
 			PackedVector2Array([Vector2(100,6),Vector2(100,1.57),Vector2(100,-2.21),
 					Vector2(104.66,-2.21),Vector2(105.12,-3)]),
 			PackedVector2Array([Vector2(-104.5,8.6),Vector2(-104.5,4.35)]),
@@ -239,11 +257,18 @@ func run(app: Node) -> void:
 	for frame: int in pilot.CUTS:
 		pilot.pose(frame)
 		_check(pilot.camera.global_transform.is_finite(),"camera at "+str(frame))
+		if frame in [839,935,996]:
+			var camera_at: Vector3 = pilot.camera.global_position
+			_check(footprint.has_point(Vector2(camera_at.x,camera_at.z)) and camera_at.x < -130.3,
+				"rehearsal camera stays in the school west wing")
 		if frame == 1297:
 			_check(pilot.camera.position.x>120,"wheel on the first cut frame")
 		if frame == 1454:
 			_check(pilot.camera.position.x<10,"house on the first cut frame")
+	pilot.pose(1039.)
 	_press(pilot,KEY_ESCAPE)
+	for door: Hinge in pilot._doors:
+		_check(door.part.global_transform.is_equal_approx(door.body.global_transform), "abort restores doors")
 	await _frames(5)
 	_check(not pilot.active and eye.is_current(),"escape restores player camera")
 	_check(body.global_position.distance_to(start_position)<.05,"tour leaves feet in place")

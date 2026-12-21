@@ -19,6 +19,12 @@ The first load builds the city and prepares the room materials. Start outside nu
 | 7 | Power plant | Match the green columns to yellow with the three dials, press Start and take the runner to the office. |
 | 8 | Burns Manor | Walk through the gallery and lift a cup in the reception room. |
 
+## Inside Springfield Elementary
+
+Press **4** for the school. Walk past the principal’s office and the west lockers. Turn left at the blue double doors and follow the concert posters into the music room. Both doors swing into the locker hall. Press **[** to arrive facing the conductor’s stand.
+
+On desktop, press **F9** on foot with empty hands to watch the opening. The camera visits this same room for the rehearsal and solo. Press **F9** or **Esc** to return to your starting spot.
+
 ## Behind the counter
 
 From the front doors, turn right and walk around the yellow end of the counter. Enter a price in cents. The customer and clerk displays show the same amount. Press CASH to release the drawer. Push it back in until it catches. The next number starts a new sale. CLEAR resets the amount. The cash insert stays in the drawer.

@@ -4,10 +4,10 @@ extends Node3D
 
 const Landing := preload("res://town/travel/landing.gd")
 const KEYS := ["home", "flanders", "milhouse", "school", "kwik", "moes", "plant", "mansion",
-		"square", "row-03", "row-02", "E3-s2", "roof", "cooler"]
+		"square", "row-03", "music", "E3-s2", "roof", "cooler"]
 const NAMES := ["742 Evergreen Terrace", "Flanders", "Milhouse", "Springfield Elementary",
 		"Kwik-E-Mart", "Moe's Tavern", "Power Plant", "Burns Manor",
-		"Town Square", "First Church", "Music room", "Springfield Grocery", "Roof garden", "Beer cooler"]
+		"Town Square", "First Church", "School music room", "Springfield Grocery", "Roof garden", "Beer cooler"]
 const SHORTCUTS := ["1","2","3","4","5","6","7","8","9","0","[","]","G","G"]
 const REACH := Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING | Layers.HINGED | Layers.WORLD | Layers.DOORS
 const FADE := 0.12
@@ -459,7 +459,10 @@ func _arrive(space: PhysicsDirectSpaceState3D) -> void:
 		var held := _player.grabber.held(hand)
 		if is_instance_valid(held) and held.part.has_meta(ClimbMovement.ANCHOR):
 			_player.grabber.release(hand)
-	_player.spawn(at, atan2(look.x, look.z) if _jump < 0 else 0.0)
+	var facing := atan2(look.x, look.z) if _jump < 0 else 0.0
+	if _jump >= 0 and KEYS[_jump] == "music":
+		facing = PI
+	_player.spawn(at, facing)
 	_player.body.velocity = Vector3.ZERO
 	if _flat:
 		_last_pos = Vector3.INF
