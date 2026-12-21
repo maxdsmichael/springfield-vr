@@ -151,16 +151,20 @@ func _opening_cues(pilot: Node) -> void:
 	var ident_paint: ShaderMaterial = ident.material_override
 	var closing_paint: ShaderMaterial = closing.material_override
 	_check(ident.mesh == closing.mesh and ident.transform == closing.transform and
-		ident_paint.get_shader_parameter(&"artwork") != null and
-		ident_paint.get_shader_parameter(&"artwork") == closing_paint.get_shader_parameter(&"artwork"),
-		"both cues keep the same picture and code on the glass")
+		ident.mesh.get_aabb().size.z > .2, "both cues share one convex picture tube")
+	for picture: ShaderMaterial in [ident_paint, closing_paint]:
+		var video := picture.get_shader_parameter(&"tex") as ViewportTexture
+		_check(picture.shader == preload("res://shaders/tv_screen.gdshader") and
+			picture.get_shader_parameter(&"mode") == 1 and video != null and
+			video.get_size() == Vector2(1280, 960), "credit is a 4:3 frame on the house TV material")
+	_check(ident_paint.get_shader_parameter(&"tex") != closing_paint.get_shader_parameter(&"tex"),
+		"the final line has its own still frame")
 	var tv_pose: Transform3D = pilot.camera.global_transform
 	for frame in [1726, 1809, 1810, 1884, 1726]:
 		pilot.pose(frame)
 		var last: bool = frame >= 1810
 		_check(pilot.camera.global_transform.is_equal_approx(tv_pose) and
-			ident.is_visible_in_tree() != last and closing.is_visible_in_tree() == last and
-			(ident_paint if not last else closing_paint).get_shader_parameter(&"closing") == last,
+			ident.is_visible_in_tree() != last and closing.is_visible_in_tree() == last,
 			"television holds still and shows one cue at frame %d" % frame)
 
 

@@ -106,22 +106,12 @@ func _receiver() -> void:
 		b.panel(2.48+i*.13,-1.28,-.092,.089,1.77,Color("cb7698"))
 		b.box(Vector3(2.48+i*.13,-1.26,-.08),Vector3(.068,1.73,.14),Color("332047"))
 	b.bake(_set,"Tube",_paint,0)
-	# The director switches between two cues. Both use the same tube,
-	# camera and raster so nothing moves underneath a scanning phone.
-	var tube := QuadMesh.new()
-	tube.size = Vector2(5.24,4.22)
+	const EndCard := preload("res://town/opening/end_card.gd")
+	var tube := EndCard.glass()
 	for j in 2:
-		var signal_material := ShaderMaterial.new()
-		signal_material.shader = preload("res://town/opening/tube.gdshader")
-		signal_material.set_shader_parameter(&"artwork",preload("res://town/opening/broadcast.svg"))
-		signal_material.set_shader_parameter(&"closing",j == 1)
-		var item := MeshInstance3D.new()
-		item.mesh = tube
-		item.material_override = signal_material
-		item.position = Vector3(-.49,-.18,.01)
-		item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		item.set_meta(&"no_ink",true)
+		var item := EndCard.new()
 		_set.add_child(item)
+		item.setup(tube, j == 1)
 		_credit.append(item)
 
 

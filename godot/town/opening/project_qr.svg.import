@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://holr7tt686fh"
-path="res://.godot/imported/broadcast.svg-e032c5b50b98c74a4fd589299f19502a.ctex"
+uid="uid://b0d5ike0e4jms"
+path="res://.godot/imported/project_qr.svg-1110d7e60b97acd438210b2ee8729616.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://town/opening/broadcast.svg"
-dest_files=["res://.godot/imported/broadcast.svg-e032c5b50b98c74a4fd589299f19502a.ctex"]
+source_file="res://town/opening/project_qr.svg"
+dest_files=["res://.godot/imported/project_qr.svg-1110d7e60b97acd438210b2ee8729616.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
@@ -37,7 +37,7 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1
 svg/scale=1.0
 editor/scale_with_editor_scale=false
 editor/convert_colors_with_editor_theme=false
