@@ -27,6 +27,7 @@ const REACH_PAST := 0.03  # metres: a hand pulling past an end still pushes it t
 
 var high := 0.4             # metres: how far it runs out
 var inside := 0.0           # metres of it, along its line, hidden in the furniture when shut. Hands take only what shows
+var shut_sound := "slide_shut"
 var shut_within := 0.03     # metres: nearer than this to shut, it closes itself. 0: it never does
 var body: RigidBody3D
 var riders: Array[Carried] = []   # loose things lying in it (Carried.sit_on)
@@ -218,7 +219,7 @@ func _physics_process(_dt: float) -> void:
 		if not at_end:
 			Haptics.rub(holder, absf(_speed), 0.9, 0.12, 95.0)
 	elif shut_within > 0.0 and s < LATCHED:
-		Sounds.play("slide_shut", _middle(), linear_to_db(clampf(absf(_speed) / 0.5, 0.3, 1.0)))
+		Sounds.play(shut_sound, _middle(), linear_to_db(clampf(absf(_speed) / 0.5, 0.3, 1.0)))
 		set_offset(0.0)
 		shut.emit()
 		return

@@ -11,6 +11,23 @@ See the [credits](CREDITS.md) for sources and edits, the [listening audit](../..
 
 The cue uses `pool_cue_1` and `pool_cue_2`. The first hard hit on a rack plays `pool_break`. Other contacts use `pool_ball_1`, `pool_ball_2` and `pool_ball_3`. A cushion plays `pool_rail`. The quiet `pool_roll` follows the moving balls across the felt. A ball falling in plays `pool_pocket` at that pocket and `pool_return` under the bed. These are [Freesound recordings](CREDITS.md#pool-at-moes).
 
+## The Kwik-E-Mart
+
+The doors of the store and the power plant share one pair of recordings. The bell belongs to the store. The coolers, vending machines and frozen drink machine hum only while you are inside and the store has power ([town/grocer/hum.gd](../town/grocer/hum.gd)). The drink valve clicks with `knob_click`. See the [credits](CREDITS.md#the-kwik-e-mart).
+
+| Sound | What it is | Playback | Recorded by |
+|---|---|---|---|
+| `shop_door_open_1`, `shop_door_open_2` | Automatic sliding doors opening | Once | [klangfabrik](https://freesound.org/people/klangfabrik/sounds/195905/), CC0 1.0 |
+| `shop_door_close_1`, `shop_door_close_2` | The same doors closing, with the thump as they meet | Once | [klangfabrik](https://freesound.org/people/klangfabrik/sounds/195905/), CC0 1.0 |
+| `shop_bell_1`, `shop_bell_2`, `shop_bell_3` | The bell over a shop door | Once as the store doors open | [775noise](https://freesound.org/people/775noise/sounds/494565/), CC0 1.0 |
+| `till_key_1`, `till_key_2`, `till_key_3`, `till_key_4`, `till_key_5` | A key going down on an antique cash register | Once per key | [sound_and_fury](https://freesound.org/people/sound_and_fury/sounds/878692/), CC0 1.0 |
+| `till_open_1`, `till_open_2`, `till_open_3` | An antique till drawer springing out, with its bell | Once on CASH | [kyles](https://freesound.org/people/kyles/sounds/452572/), CC0 1.0 |
+| `till_shut_1`, `till_shut_2` | The same drawer pushed home | Once | [kyles](https://freesound.org/people/kyles/sounds/452572/), CC0 1.0 |
+| `slush_motor` | A frozen drink machine running in a gas station | 27.5 s loop | [motherisopod](https://freesound.org/people/motherisopod/sounds/859821/), CC0 1.0 |
+| `slush_pour` | A soda fountain pouring | 3.9 s loop, slowed for ice | [MAGS1330](https://freesound.org/people/MAGS1330/sounds/832250/), CC0 1.0 |
+| `cooler_hum` | A grocery store fridge | 29.8 s loop | [tlalexander](https://freesound.org/people/tlalexander/sounds/609830/), CC0 1.0 |
+| `vending_hum` | A vending machine | 18 s loop | [doom.blu](https://freesound.org/people/doom.blu/sounds/636034/), CC0 1.0 |
+
 ## Weather and the neighbourhood
 
 The six [dry leaf cuts](../../tools/sounds/recordings/leaves.py) play as `leaf_rustle`. Three have a broad swish and three have a sharper crackle.

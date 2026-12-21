@@ -99,13 +99,23 @@ func _swing(_sensor: Area3D, root: Node3D, sliding: bool, opening: bool) -> void
 	if old and old.is_valid():
 		old.kill()
 	opened[root.name] = opening
+	var at := root.global_position + Vector3.UP
+	# Standing on the edge of the sensor does not ring the bell again.
+	if sliding and opening and absf(root.get_child(0).position.x) < 1.2:
+		Sounds.play("shop_door_open", at + Vector3.UP, -9.0)
+		if root.name == &"kwik":
+			Sounds.play("shop_bell", at + Vector3(0, 1.3, -.5), -6.0)
 	var pair := create_tween()
 	motion[root.name] = pair
 	if not opening:
 		pair.tween_interval(.49)
+		if sliding:
+			pair.tween_callback(Sounds.play.bind("shop_door_close", at + Vector3.UP, -9.0))
 	elif not sliding:
-		Sounds.play("door_unlatch",root.global_position + Vector3.UP,-11.0)
+		Sounds.play("door_unlatch",at,-11.0)
 	var time := .42 if opening else .74
+	if sliding:
+		time = .62 if opening else .8  # as long as the recorded motor runs
 	var single := root.name == &"milhouse" or root.name == &"flanders"
 	for i in (1 if single else 2):
 		var sign_x := -1 if i == 0 else 1

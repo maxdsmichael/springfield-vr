@@ -27,6 +27,34 @@ Try a soft cut, a hard break, a bank and a scratch. Listen for the initial crack
 | `pool_return.ogg` | Keep. CC BY 3.0. Return mechanism under the bed. |
 | `pool_roll.ogg` | Keep. CC BY 4.0. Ball rolling on the cloth between the cue strike and first impact. |
 
+## The Kwik-E-Mart
+
+Walk in from the street and stand still. Listen for one bell over the sliding doors, then the coolers around the walls. Step back into the doorway and wait. The bell should stay quiet until you leave and return. Fill a cup at the frozen drink machine and stop halfway. Ring up 2.99, press CASH and push the drawer home. Press F8 for a power cut. Every hum should stop together. These cuts were chosen from spectrograms and measured levels, so an ear check on speakers and on a headset is still open.
+
+| File | Listening check |
+|---|---|
+| `shop_door_open_1.ogg` | Keep. CC0. Automatic sliding doors opening. The motor runs for as long as the doors move. |
+| `shop_door_open_2.ogg` | Keep. CC0. Automatic sliding doors opening. The motor runs for as long as the doors move. |
+| `shop_door_close_1.ogg` | Keep. CC0. The same doors closing, with the thump as they meet. The thump lands as the two panes touch. |
+| `shop_door_close_2.ogg` | Keep. CC0. The same doors closing, with the thump as they meet. The thump lands as the two panes touch. |
+| `shop_bell_1.ogg` | Keep. CC0. The bell over a shop door. One ring for each visit. Waiting in the doorway does not repeat it. |
+| `shop_bell_2.ogg` | Keep. CC0. The bell over a shop door. One ring for each visit. Waiting in the doorway does not repeat it. |
+| `shop_bell_3.ogg` | Keep. CC0. The bell over a shop door. One ring for each visit. Waiting in the doorway does not repeat it. |
+| `till_key_1.ogg` | Keep. CC0. A key going down on an antique cash register. Short and dry, with a different take each time. |
+| `till_key_2.ogg` | Keep. CC0. A key going down on an antique cash register. Short and dry, with a different take each time. |
+| `till_key_3.ogg` | Keep. CC0. A key going down on an antique cash register. Short and dry, with a different take each time. |
+| `till_key_4.ogg` | Keep. CC0. A key going down on an antique cash register. Short and dry, with a different take each time. |
+| `till_key_5.ogg` | Keep. CC0. A key going down on an antique cash register. Short and dry, with a different take each time. |
+| `till_open_1.ogg` | Keep. CC0. An antique till drawer springing out, with its bell. The bell keeps its full decay. An open drawer does not ring again. |
+| `till_open_2.ogg` | Keep. CC0. An antique till drawer springing out, with its bell. The bell keeps its full decay. An open drawer does not ring again. |
+| `till_open_3.ogg` | Keep. CC0. An antique till drawer springing out, with its bell. The bell keeps its full decay. An open drawer does not ring again. |
+| `till_shut_1.ogg` | Keep. CC0. The same drawer pushed home. Heavier than a kitchen drawer. |
+| `till_shut_2.ogg` | Keep. CC0. The same drawer pushed home. Heavier than a kitchen drawer. |
+| `slush_motor.ogg` | Keep. CC0. A frozen drink machine running in a gas station. A low steady note at the machine. No swell or dip at the join. |
+| `slush_pour.ogg` | Keep. CC0. A soda fountain pouring. Starts and stops with the paddle. The note rises as the cup fills. |
+| `cooler_hum.ogg` | Keep. CC0. A grocery store fridge. Quiet enough to talk over. Three places start at different points. |
+| `vending_hum.ogg` | Keep. CC0. A vending machine. Only clear within a few steps of the machines. |
+
 ## What plays in the house
 
 Lift each receiver and pass it between hands. The hook releases once at the base. The dial tone travels with the receiver. A gentle return should give one solid landing and end the tone. Drop it away from the cradle to hear the ordinary impact instead. Try each light switch twice in both directions. Each throw should be quieter than a nearby appliance. A held finger stays quiet, as do the menu's light settings.

@@ -12,6 +12,7 @@ var _tint: Color
 var _cups: Array[Vessel] = []
 var _paddle := Node3D.new()
 var _stream := MeshInstance3D.new()
+var _pour := AudioStreamPlayer3D.new()
 
 
 func setup(grid: Node, site: int, paint: Material, tint: Color) -> void:
@@ -51,6 +52,12 @@ func setup(grid: Node, site: int, paint: Material, tint: Color) -> void:
 	_stream.set_meta("no_ink",true)
 	_stream.hide()
 	add_child(_stream)
+	_pour.stream = Sounds.looping("slush_pour")
+	_pour.position = SPOUT
+	_pour.volume_db = -15.0
+	_pour.unit_size = 1.3
+	_pour.max_distance = 7.0
+	add_child(_pour)
 
 
 func _cup(body: Node3D) -> Vessel:
@@ -104,6 +111,8 @@ func _wake() -> void:
 func _stop(watch := false) -> void:
 	if _stream.visible:
 		_stream.hide()
+		_pour.stop()
+		Sounds.play("knob_click", _pour.global_position, -14.0, .9)
 		_paddle.position.z = 0
 	set_physics_process(watch)
 
@@ -144,6 +153,11 @@ func _physics_process(dt: float) -> void:
 		var length := maxf(.001,nozzle.y-cup.surface().y)
 		_stream.position = SPOUT + Vector3.DOWN * (length*.5)
 		_stream.scale.y = length
-		_stream.show()
+		if not _stream.visible:
+			_stream.show()
+			_pour.play(randf() * 3.0)
+			Sounds.play("knob_click", nozzle, -12.0)
+		# Ice is thicker than the soda in the recording, and a cup's note rises as it fills.
+		_pour.pitch_scale = lerpf(.74, .92, cup.water / cup.holds)
 		return
 	_stop(moving)

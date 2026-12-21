@@ -15,6 +15,21 @@ Each cue is a cut from a Freesound recording. The [editing script](../../tools/s
 | `pool_return.ogg` | [pool ball rolling through the mechanism](https://freesound.org/people/cameronmusic/sounds/138403/) by cameronmusic | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | `pool_roll.ogg` | [ae.Billiard Ball Rolling](https://freesound.org/people/Bunyi/sounds/45804/) by Bunyi | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
+## The Kwik-E-Mart
+
+These are cuts of eight Freesound recordings. The [shop edit list](../../tools/sounds/recordings/shop.py) names each source by its ID, with the in and out points, mono mix, rumble filter, gain and fades. The high-quality Ogg previews play at their original pitch, except the drink pour. The game slows that a little as it plays, because ice is thicker than soda. The join of each motor loop sits where the two ends hold the same level.
+
+| Files | Recording and creator | Licence |
+|---|---|---|
+| `shop_door_open_1.ogg`, `shop_door_open_2.ogg`, `shop_door_close_1.ogg`, `shop_door_close_2.ogg` | [autoslidingdoors01.aiff](https://freesound.org/people/klangfabrik/sounds/195905/) by klangfabrik | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `shop_bell_1.ogg`, `shop_bell_2.ogg`, `shop_bell_3.ogg` | [Shop door bell.wav](https://freesound.org/people/775noise/sounds/494565/) by 775noise | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `till_key_1.ogg`, `till_key_2.ogg`, `till_key_3.ogg`, `till_key_4.ogg`, `till_key_5.ogg` | [Antique Cash Register](https://freesound.org/people/sound_and_fury/sounds/878692/) by sound_and_fury | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `till_open_1.ogg`, `till_open_2.ogg`, `till_open_3.ogg`, `till_shut_1.ogg`, `till_shut_2.ogg` | [cash register old antique open close drawer with bell ring various combinations.wav](https://freesound.org/people/kyles/sounds/452572/) by kyles | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `slush_motor.ogg` | [Ice and Slushie Machine](https://freesound.org/people/motherisopod/sounds/859821/) by motherisopod | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `slush_pour.ogg` | [sodamachine](https://freesound.org/people/MAGS1330/sounds/832250/) by MAGS1330 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cooler_hum.ogg` | [grocery store fridge mechanical sound, spaceship ambient droning](https://freesound.org/people/tlalexander/sounds/609830/) by tlalexander | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `vending_hum.ogg` | [Vending Machine Hum.wav](https://freesound.org/people/doom.blu/sounds/636034/) by doom.blu | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+
 ## Household effects
 
 The [Kenney](https://kenney.nl) effects come from two packs of physical recordings.
