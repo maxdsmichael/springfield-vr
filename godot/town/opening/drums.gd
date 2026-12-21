@@ -12,6 +12,7 @@ const MAPLE := Color("ce944c")
 const BRASS := Color("f4bc54")
 const BRONZE := Color("e6a141")
 const SHINE := Color("ffe486")
+const CARPET := Color("9a4773")
 
 
 static func snare() -> Solids:
@@ -45,6 +46,7 @@ static func snare() -> Solids:
 		b.pipe(PackedVector3Array([Vector3.UP * .335, foot * .245 + Vector3.UP * .016]), .0085, .0085, METAL, 6)
 		b.strut(Vector3.UP * .150, foot * .150 + Vector3.UP * .145, .0062, METAL, 5)
 		b.turn(foot * .247, Vector3.UP, [INK, Vector2(.0165, 0), Vector2(.0140, .022), Vector2(0, .024)], 6)
+		b.shade(foot * .247, CARPET)
 	b.turn(Vector3.ZERO, Vector3.UP, [METAL, Vector2(0, .110), Vector2(.013, .112), Vector2(.013, .315),
 			INK, Vector2(.022, .316), Vector2(.022, .356), METAL, Vector2(.0105, .357), Vector2(.0105, .455),
 			INK, Vector2(.022, .456), Vector2(.022, .488), Vector2(0, .492)], 9)
@@ -98,6 +100,7 @@ static func bass_drum() -> Solids:
 		for z: float in [-1., 1.]:
 			b.turn(Vector3(x * .245, 0, z * .257), Vector3.UP, [INK, Vector2(.0200, 0), Vector2(.0165, .030),
 					Vector2(0, .032)], 6)
+			b.shade(Vector3(x * .245, 0, z * .257), CARPET)
 	for z: float in [-1., 1.]:
 		b.strut(Vector3(-.245, .150, z * .208), Vector3(.245, .150, z * .208), .0100, METAL)
 	return b

@@ -341,30 +341,27 @@ static func tuba() -> Solids:
 			PAPER, Vector2(.0100, .021), Vector2(.0130, .050), Vector2(.0235, .072), Vector2(.0265, .092),
 			Vector2(.0310, .098), Vector2(.0270, .109), Vector2(.0205, .105), INK, Vector2(0, .080)], 11)
 	# A wear plate wraps the outside of the bottom bow, and three feet hold it level.
+	var bow: Array[Vector3] = []
+	for p in outer:
+		if p.y < .242:
+			bow.push_back(p)
+	bow.insert(1, bow[0].lerp(bow[1], .5))
+	bow.insert(bow.size() - 1, bow[-1].lerp(bow[-2], .5))
 	var plate: Array[PackedVector3Array] = []
 	var tints := PackedColorArray()
-	for p in outer:
-		if p.y > .20 or p.x > .19:
-			continue
+	for p in bow:
 		var out := Vector3(clampf(p.x, -.019, .001), .241, 0).direction_to(p)
 		var r := remap(p.x, -.184, .166, .0575, .0690)
-		# It narrows as it climbs each side.
-		var wrap := 1.22 * sqrt(-out.y)
+		# It narrows as it climbs each side, and its tips sink into the brass.
+		var wrap := 1.22 * sqrt(maxf(-out.y, 0))
+		var face := r + (.0055 if wrap > .1 else -.003)
 		var ring := PackedVector3Array()
 		for k in 7:
 			var a := lerpf(-wrap, wrap, k / 6.)
-			ring.push_back(p + (out * cos(a) + Vector3.FORWARD * sin(a)) * (r + .0055))
-		for a: float in [wrap - .12, .12 - wrap]:
+			ring.push_back(p + (out * cos(a) + Vector3.FORWARD * sin(a)) * face)
+		for a: float in [maxf(wrap - .12, 0), minf(.12 - wrap, 0)]:
 			ring.push_back(p + (out * cos(a) + Vector3.FORWARD * sin(a)) * (r - .008))
 		plate.push_back(ring)
-	for end_ring: int in [0, plate.size() - 1]:
-		var middle := PackedVector3Array()
-		middle.resize(9)
-		middle.fill((plate[end_ring][3] + plate[end_ring][7] + plate[end_ring][8]) / 3.)
-		if end_ring == 0:
-			plate.push_front(middle)
-		else:
-			plate.push_back(middle)
 	tints.resize(plate.size())
 	tints.fill(SHINE)
 	b.skin(plate, tints)
@@ -379,7 +376,7 @@ static func tuba() -> Solids:
 
 
 static func _loop(b: Solids, points: Array) -> void:
-	var path := Solids.bend(points, .0238, .8)
+	var path := Solids.bend(points, .0238, .55)
 	b.sweep(path, [BRASS, Vector2(.0125, 0), Vector2(.0125, Solids.length(path))], 7)
 	# Ferrules where the slide pulls out.
 	for e: float in [.034, Solids.length(path) - .034]:
