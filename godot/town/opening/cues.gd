@@ -41,9 +41,8 @@ func setup(deck: Node3D, capsule: Node3D, bag: MeshInstance3D, finish: Material)
 	_bicycle(finish)
 	var wing := preload("res://town/opening/music.gd").new()
 	wing.solo(_sax, finish)
-	var stick := Batch.new()
-	stick.box(Vector3(0,.248,0),Vector3(.013,.385,.013),WHITE)
-	stick.box(Vector3(0,.049,0),Vector3(.032,.125,.032),DARK)
+	var stick := preload("res://town/exteriors/solids.gd").new()
+	preload("res://town/opening/band.gd").baton(stick,Vector3(0,-.014,0),Vector3(0,.440,0),WHITE,DARK)
 	stick.bake(_baton,"Baton",_paint,0)
 	# These copies share the exact meshes and materials. Keep the originals
 	# on their own stages, including the lamp on the moving fuel rod.

@@ -168,7 +168,7 @@ func _build(lot: Dictionary) -> void:
 		_flat(w, h, d)
 	_drain(lot.outlet - center, h)
 	if _kind == "school":
-		preload("res://town/opening/music.gd").new().build(_shell, _detail)
+		preload("res://town/opening/music.gd").new().build(_shell, _detail, self, paint)
 	if _kind == "plant":
 		for x in [-11.0, 20.0]:
 			_tower(Vector3(x, 0, -36))
