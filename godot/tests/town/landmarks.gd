@@ -216,6 +216,10 @@ func run(app: Node) -> void:
 	var body: CharacterBody3D = app.player.body
 	var footprint: Rect2 = app.lots[app.index.school].rect
 	_check(footprint.has_point(Vector2(places.music.x,places.music.z)), "music room is inside Elementary")
+	# Every instrument, chair and stand shares one draw, and this is its budget.
+	var band: ArrayMesh = (app.shells.get_node("School band") as MeshInstance3D).mesh
+	_check(band.get_surface_count() == 1 and band.surface_get_array_index_len(0) < 60000 * 3,
+		"the school band is one mesh within its triangle budget")
 	_check(not places.has("row-02"), "old street destination retired")
 	for pair: Array in [[KEY_9,"square"],[KEY_0,"row-03"],[KEY_BRACKETLEFT,"music"],
 			[KEY_BRACKETRIGHT,"E3-s2"],[KEY_5,"kwik"]]:
