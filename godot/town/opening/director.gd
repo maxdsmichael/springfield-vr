@@ -41,18 +41,23 @@ func setup(app: Node) -> void:
 	_skateboard()
 	add_child(_rod)
 	var cylinder := CylinderMesh.new()
-	cylinder.top_radius = .025
-	cylinder.bottom_radius = .025
+	cylinder.top_radius = .039
+	cylinder.bottom_radius = .039
 	cylinder.height = .315
 	var lime := StandardMaterial3D.new()
-	lime.albedo_color = Color("c2ff34")
+	lime.albedo_color = Color("9bf908")
 	lime.emission_enabled = true
-	lime.emission = Color("6cff19")
-	lime.emission_energy_multiplier = 1.9
+	lime.emission = Color("60ff06")
+	lime.emission_energy_multiplier = 1.3
 	cylinder.material = lime
 	var fuel := MeshInstance3D.new()
 	fuel.mesh = cylinder
 	_rod.add_child(fuel)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color("93ff11")
+	glow.light_energy = .57
+	glow.omni_range = .94
+	_rod.add_child(glow)
 	add_child(_cart)
 	_basket()
 
@@ -189,8 +194,8 @@ func pose(frame: float) -> void:
 				_move(Vector3(-149.56,1.04,2.34),Vector3(-150.75,1.25,2.59),
 						Vector3(-154.63,1.14,2.74),Vector3(-155.25,1.18,2.95),61,53,u)
 			1142:
-				_view(Vector3(-15.84,.14,89.85), Vector3(-13,1.44,85),59)
-				camera.rotate_object_local(Vector3.FORWARD, .31-.16*u)
+				_view(Vector3(-17.31,-.203,85.423), Vector3(-14,.657,84.15),51)
+				camera.rotate_object_local(Vector3.FORWARD, .354-.159*u)
 			1168,1196,1211,1233:
 				var x := lerpf(-14,-11,u) if start==1168 else lerpf(-11,-5,u)
 				if start == 1211:
@@ -210,12 +215,22 @@ func pose(frame: float) -> void:
 						Vector3(4.23,.96,-1.75),52,49,u)
 	# The discarded capsule briefly crosses the camera before it rolls
 	# under the shop window. It is a prop only, parked outside live play.
-	_rod.visible = frame >= 1142 and frame < 1211
+	_rod.visible = (t >= 45.55 and t < 46.48) or start == 1142
 	if _rod.visible:
-		var q := clampf((frame-1142.)/34.,0.,1.)
-		var y := maxf(-.294,2.31-3.2*q*q)
-		_rod.position = Vector3(-14.22+2.44*q,y,88.46-2.04*q)
-		_rod.rotation = Vector3(.65-.65*q,2.1*q,PI*(4.5*q))
+		if start == 1045:
+			# Lift by the driver's wheel and leave through the open side window.
+			var lift := smoothstep(45.55,45.94,t)
+			var toss := smoothstep(46.04,46.39,t)
+			var point := Vector3(-.098-.09*lift-1.32*toss,.681+.531*lift+.071*sin(toss*PI),-.162)
+			_rod.global_position = _drive._saloon.body.to_global(point)
+			_rod.rotation = Vector3(.26-.42*lift,0,PI*(toss*1.37-.09))
+		else:
+			# The second parabola begins at pavement level after the first impact.
+			var q := (frame-1142.)/26.
+			var flight := maxf(0.,q-.462)
+			var y := 1.948-9.85*q*q if q < .462 else -.155+flight*(6.36-11.83*flight)
+			_rod.position = Vector3(-14.53-.64*q,y,82.63+3.49*q)
+			_rod.rotation = Vector3(PI*(q*2.88-.3),.14,0)
 	if _board.visible:
 		if frame < 533:
 			var progress := clampf((frame-483.)/50.,0,1)

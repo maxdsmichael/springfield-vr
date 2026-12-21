@@ -17,20 +17,27 @@ class PictureCar extends "res://town/vehicle/coachwork.gd":
 		_material.vertex_color_use_as_albedo = true
 		_material.roughness = .62
 		_bodywork(wagon)
+		_finish(body, "Panels", _material)
+		# Keep the bodywork lit by the street but fill the dark cabin for the
+		# wheel close-ups. Reuse the same finish on seats, controls and booster.
+		var paintwork := _material
+		_material = paintwork.duplicate()
+		_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_cabin()
 		if wagon:
 			_booster()
-		_finish(body, "Panels and upholstery", _material)
+		_finish(body, "Upholstery", _material)
 		_controls(body)
 		steering.position = Vector3(-.4, 1.055, -.35)
 		if wagon:
 			_little_wheel()
+		_material = paintwork
 		for z: float in [-1.39, 1.39]:
 			for side: int in [-1, 1]:
 				_wheel(body, side, z)
 		var glass := StandardMaterial3D.new()
 		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		glass.albedo_color = Color(.46, .73, .92, .09)
+		glass.albedo_color = Color(.46, .73, .92, .042)
 		_box(0, 1.162, -.79, 1.56, .719, .005, BLUE, .68)
 		if wagon:
 			_box(0, 1.17, 2.018, 1.55, .55, .005, BLUE, -.12)
@@ -47,10 +54,11 @@ class PictureCar extends "res://town/vehicle/coachwork.gd":
 		door.position = Vector3(-.84, 0, -.768)
 		_door(-1)
 		_finish(door, "Enamel", _material).position = -door.position
-		_side_glass(-1)
-		var pane := _finish(door, "Window", glass)
-		pane.position = -door.position
-		pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if wagon:
+			_side_glass(-1)
+			var pane := _finish(door, "Window", glass)
+			pane.position = -door.position
+			pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	func _side_glass(s: int) -> void:
 		_box(.81*s, 1.16, -.154, .004, .55, .758, BLUE)
@@ -302,23 +310,23 @@ func _sedan(camera: Camera3D, t: float) -> void:
 	if t < 46.504782:
 		var push := smoothstep(43.585,44.233,t)
 		var tilt := .014*sin(t*14)
-		var eye := Vector3(4.44,1.33,-8.62).lerp(Vector3(-.309,1.226+tilt,-2.027),push)
-		var aim := Vector3(0,.82,0).lerp(Vector3(-.215,1.117,-.236),push)
-		_view(camera,_saloon.body.global_transform * eye,_saloon.body.global_transform * aim,lerpf(32,26,push))
+		var eye := Vector3(4.44,1.33,-8.62).lerp(Vector3(.241,1.123+tilt,-2.726),push)
+		var aim := Vector3(0,.82,0).lerp(Vector3(-.123,1.091,-.137),push)
+		_view(camera,_saloon.body.global_transform * eye,_saloon.body.global_transform * aim,lerpf(32,22,push))
 	else:
-		_view(camera,Vector3(-34,-.008,17.845),Vector3(-40,.551,18.29),49)
+		_view(camera,Vector3(-29.6,.002,18.381),Vector3(-36,.397,19.45),40)
 
 
 func _dust(t: float) -> void:
 	for i in _puffs.size():
 		var puff := _puffs[i]
-		var age := t - 46.706 - i*.034
+		var age := t - 46.881 - i*.034
 		puff.visible = age > 0 and t < 47.631
 		if not puff.visible:
 			continue
 		var spread := smoothstep(.0,.616,age)
 		var sign_z := -1.0 if i%2 else 1.0
-		puff.position = Vector3(-37.91 + .95*sin(i*2.01) - .58*age,
+		puff.position = Vector3(-32.28 + .95*sin(i*2.01) - .58*age,
 			-.18 + spread*(.71+.61*sin(i*1.14)), 19.39 + sign_z*(.61+spread*2.26*cos(.8*i)))
 		puff.scale = Vector3.ONE*(.18+spread*(2.51+.51*cos(i*3.0)))
 
@@ -332,13 +340,13 @@ func _steering(camera: Camera3D, t: float) -> void:
 	if t >= 54.846448 and t < 55.346948:
 		_view(camera,Vector3(105.71,3.61,20.52),Vector3(110.49,.301,15.33),43)
 	elif t >= 56.05599 and t < 56.639907:
-		_view(camera,Vector3(88.13,-.121,13.619),Vector3(99,.43,15),41)
+		_view(camera,Vector3(83.892,-.121,13.73),Vector3(93,.551,15.19),39)
 	else:
 		var reveal := smoothstep(56.639907,57.31,t)
 		var x := lerpf(.4,0,reveal)
-		var eye := Vector3(x,1.124+.008*sin(t*19),lerpf(-.72,-1.348,reveal))
-		var aim := Vector3(x,1.011+.054*reveal,-.205)
-		_view(camera,_wagon.body.global_transform * eye,_wagon.body.global_transform * aim,lerpf(49,50,reveal))
+		var eye := Vector3(x,1.161+.008*sin(t*19),lerpf(-.73,-1.366,reveal))
+		var aim := Vector3(x,1.058+.092*reveal,-.108)
+		_view(camera,_wagon.body.global_transform * eye,_wagon.body.global_transform * aim,lerpf(48,43,reveal))
 
 
 func _drive(car: PictureCar, x: float, z: float, turn: float) -> void:
@@ -361,9 +369,9 @@ func _home(camera: Camera3D, t: float) -> void:
 		_drive(_wagon,13.288-.54*align,stop,.13*sin(PI*align))
 	if t < 66.274532:
 		var settle := smoothstep(60.643907,62.066,t)
-		var eye := Vector3(5.918,3.099,19.757).lerp(Vector3(10.091,3.124,12.816),settle)
-		var aim := Vector3(7.342,1.993,2.874).lerp(Vector3(13.948,1.204,5.107),settle)
-		_view(camera,eye,aim,lerpf(49,36,settle))
+		var eye := Vector3(7.786,3.166,20.47).lerp(Vector3(9.65,3.312,13.774),settle)
+		var aim := Vector3(9.681,1.927,3.451).lerp(Vector3(14.124,1.095,5.268),settle)
+		_view(camera,eye,aim,lerpf(47,37,settle))
 	else:
 		# The kitchen entrance is on the west wall in this house.
 		var pan := smoothstep(66.274532,67.507,t)

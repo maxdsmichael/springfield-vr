@@ -96,6 +96,9 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 	var parking := Rect2(90.68,23.08,9.48,8.9)
 	_grass_holes.append(parking)
 	_paving(90.68,100.16,23.08,31.98,[])
+	# The grating by the bookshop sits in a paved lane on the west side.
+	_grass_holes.append(Rect2(-16.099,74.,2.099,11.))
+	_paving(-16.099,-14.001,74.,84.999,[])
 	_grass_holes.append(Rect2(-144.0, -33.5, 12.0, 17.0))
 	_grass_holes.append(Rect2(-124.0, -33.5, 12.0, 17.0))
 

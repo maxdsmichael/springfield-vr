@@ -53,7 +53,7 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, lot: Dictionary)
 				_bookshop()
 			else:
 				_appliances()
-		_shell(width,h,books,i==0)
+		_shell(width,h,books,i==0,books and i==3)
 	_b.frame = start
 	_d.frame = start
 	_box(0,h-.137,-size.y*.5,size.x,.177,size.y,PLUM if books else NAVY)
@@ -73,8 +73,22 @@ func _frame(x: float, y: float, w: float, h: float, t: float, z: float, color: C
 		_box(x,y+s*(h+t)*.5,z*.5,w+2*t,t,z,color)
 
 
-func _shell(w: float, h: float, books: bool, street: bool) -> void:
+func _shell(w: float, h: float, books: bool, street: bool, brick: bool) -> void:
 	var tint := PURPLE if books else MINT
+	if brick:
+		# The west return is the red brick corner leading into the purple storefront.
+		tint = Color("ac442f")
+		for p: Vector2 in [Vector2(3.2,.41), Vector2(4.61,.86), Vector2(4.36,2.15),
+				Vector2(2.48,2.51),Vector2(.56,.78),Vector2(-2.95,.55)]:
+			_box(p.x,p.y,.012,.395,.132,.024,Color("673038"))
+			_box(p.x,p.y,.029,.369,.106,.016,Color("de7647"))
+		_box(w*.5-.126,1.995,.107,.114,4,.106,TEAL)
+		for y: float in [.23,1.051,2.84]:
+			_box(w*.5-.126,y,.106,.147,.065,.148,INK)
+		# A grated rain inlet at the foot of the brickwork.
+		_box(3.55,.017,.787,1.21,.044,.598,INK)
+		for i in 9:
+			_box(3.046+i*.126,.047,.787,.065,.02,.558,Color("626d82"))
 	var rim := PLUM if books else TEAL
 	var count := floori(w/2.81)
 	var step := w/count

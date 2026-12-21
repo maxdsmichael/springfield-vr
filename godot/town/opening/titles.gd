@@ -8,6 +8,7 @@ const RUBY := Color("a25481")
 var _clouds: Array[Node3D] = []
 var _letters: Array[Node3D] = []
 var _title := Node3D.new()
+var _fade := ColorRect.new()
 var _set := Node3D.new()
 var _credit: Array[Node3D] = []
 var _paint := StandardMaterial3D.new()
@@ -17,6 +18,15 @@ func setup() -> void:
 	_paint.vertex_color_use_as_albedo = true
 	_paint.vertex_color_is_srgb = true
 	_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# This canvas is part of the desktop-only stage. An opaque frame also
+	# masks residual sky light while the camera is still behind the clouds.
+	var matte := CanvasLayer.new()
+	add_child(matte)
+	matte.add_child(_fade)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fade.hide()
+	visibility_changed.connect(_hide_matte)
 	add_child(_title)
 	add_child(_set)
 	position.y = 260.0
@@ -106,7 +116,17 @@ func _edge(a: Vector2) -> Vector3:
 	return Vector3(2.53*signf(a.x)*pow(absf(a.x),.34),2.04*signf(a.y)*pow(absf(a.y),.34),.01)
 
 
+func _hide_matte() -> void:
+	if not is_visible_in_tree():
+		_fade.hide()
+
+
 func pose(camera: Camera3D, t: float) -> void:
+	# Keep the opening dark until frame 25, then reveal the layers over 12 frames.
+	_fade.visible = t < 1.57
+	if _fade.visible:
+		var light := clampf((t*24000./1001.-24.)/12.,0.,1.)
+		_fade.color = Color(0,0,0,1.-light)
 	_title.visible = t < 7
 	_set.visible = not _title.visible
 	if _set.visible:
@@ -118,7 +138,7 @@ func pose(camera: Camera3D, t: float) -> void:
 	for i in _clouds.size():
 		var side := 1. if i%2 else -1.
 		var row := floorf(i*.5)
-		var x := 7.92+9.47*smoothstep(.79,5.19,t)+.65*sin(t*.54+i)
+		var x := 8.64+(6.4+row*1.26)*smoothstep(1.27,5.87,t)+.9*sin(t*.54+i)
 		_clouds[i].position = Vector3(x*side, (row-1.5)*3.1, 3.1+row*.62+i*.016)
 	for i in _letters.size():
 		var at := 3.01+.045*i
