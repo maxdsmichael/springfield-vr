@@ -56,7 +56,7 @@ var _bridge := false
 var _plant := Vector3.INF
 var _cue_yaw := 0.0
 var _draw := 0.0
-const HELP := "WASD walk   Shift run   Space or right click aim   1–0 travel   [ ] music / grocery   H hide\nLeft click grab   Wheel reach   F use   Q press   Hold C bridge   Esc cursor"
+const HELP := "WASD walk   Shift run   Space or right click aim   1–0 travel   [ ] music / grocery   F9 opening   H hide\nLeft click grab   Wheel reach   F use   Q press   Hold C bridge   Esc cursor"
 const BRIDGE_HELP := "Pool   Hold C on cloth behind the white. Hold left click for the back hand.\nMove sideways to aim, pull back, then stroke forward. Release both to reset."
 var _driving := false
 

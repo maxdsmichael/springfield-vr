@@ -1,0 +1,130 @@
+extends Node3D
+## The lettering, billowing cloud banks and the end television are all meshes.
+const Batch := preload("res://town/exteriors/batch.gd")
+const GOLD := Color("ffdc4b")
+const SKY := Color("67b8f5")
+const INK := Color("201832")
+const RUBY := Color("a25481")
+var _clouds: Array[Node3D] = []
+var _letters: Array[Node3D] = []
+var _title := Node3D.new()
+var _set := Node3D.new()
+var _credit: Array[Node3D] = []
+var _paint := StandardMaterial3D.new()
+
+
+func setup() -> void:
+	_paint.vertex_color_use_as_albedo = true
+	_paint.vertex_color_is_srgb = true
+	_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	add_child(_title)
+	add_child(_set)
+	position.y = 260.0
+	var sky := Batch.new()
+	sky.panel(0,0,-7,118,80,SKY)
+	sky.bake(_title,"Morning",_paint,0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 742
+	for j in 8:
+		var bank := Node3D.new()
+		_title.add_child(bank)
+		_clouds.append(bank)
+		var b := Batch.new()
+		for i in 13:
+			var x := (i-6)*1.41
+			var y := rng.randf_range(-.51,.52)
+			var r := rng.randf_range(1.01,2.16)
+			var height := rng.randf_range(1.,2.06)
+			_disc(b,Vector3(x,y,.01*i),r,height,Color("e2aaa5"))
+			_disc(b,Vector3(x,y+.09,.01*i+.003),r-.02,height-.04,Color("f1d6be"))
+			_disc(b,Vector3(x,y+.38,.01*i+.006),r*.91,height*.8,Color("fff2d5"))
+		b.bake(bank,"Cloud",_paint,0)
+	var words := ["SPRINGFIELD", "V R"]
+	for j in 2:
+		var word: String = words[j]
+		for i in word.length():
+			if word[i] == " ":
+				continue
+			var letter := Node3D.new()
+			_title.add_child(letter)
+			_letters.append(letter)
+			var span := 1.18 if j==0 else .91
+			var x := (i-(word.length()-1)*.5)*span
+			letter.position = Vector3(x,1.1-j*2.13+.11*sin(i*2.17),.05*cos(i))
+			letter.rotation.z = sin(i*4.1)*.096
+			var b := Batch.new()
+			for k in 4:
+				b.lettering(word[i],Vector3(.032*(3-k),.031*(k-3),.028*k),
+						span*1.02,1.48 if j==0 else 1.21, GOLD if k==3 else Color("c27039"))
+			b.bake(letter,"Type",_paint,0)
+	_receiver()
+
+
+func _disc(b: RefCounted, p: Vector3, w: float, h: float, tint: Color) -> void:
+	for k in 32:
+		var a := Vector2.from_angle(k*TAU/32.)
+		var c := Vector2.from_angle((k+1)*TAU/32.)
+		b.face(p,p+Vector3(w*a.x,h*a.y,0),p+Vector3(w*c.x,h*c.y,0),tint)
+
+
+func _receiver() -> void:
+	var b := Batch.new()
+	b.panel(0,0,-2.4,26,18,Color("d77996"))
+	b.box(Vector3(0,2.79,-.56),Vector3(3.21,.59,.6),Color("322659"))
+	b.panel(-.3,2.79,-.24,1.98,.23,Color("180e2e"))
+	b.panel(1.21,2.79,-.23,.21,.1,SKY)
+	b.box(Vector3(0,-.18,-.82),Vector3(7.24,5.26,1.1),INK)
+	b.box(Vector3(0,-.16,-.26),Vector3(7.08,5.09,.27),RUBY)
+	b.box(Vector3(-.49,-.18,-.16),Vector3(5.52,4.41,.29),INK)
+	# Rounded tube corners by rounding the square's two axes independently.
+	for k in 96:
+		var p := Vector3(-.49,-.18,0)
+		var a := Vector2.from_angle(k*TAU/96.)
+		var c := Vector2.from_angle((k+1)*TAU/96.)
+		b.face(p,p+_edge(a),p+_edge(c),Color("496de3"))
+	for j in 2:
+		var p := Vector3(2.87,1.39-j*.86,.04)
+		_disc(b,p,.385,.385,INK)
+		_disc(b,p+Vector3.BACK*.008,.337,.337,Color("7094af"))
+		b.frame = Transform3D(Basis(Vector3.BACK,.66 if j==0 else -1.07),p)
+		b.box(Vector3(0,0,.073),Vector3(.64,.095,.096),INK)
+		b.frame = Transform3D.IDENTITY
+	for i in 7:
+		b.box(Vector3(2.48+i*.13,-1.26,-.08),Vector3(.068,1.73,.14),Color("332047"))
+	b.bake(_set,"Tube",_paint,0)
+	for j in 2:
+		var item := Node3D.new()
+		_set.add_child(item)
+		_credit.append(item)
+		var ink := Batch.new()
+		ink.lettering("SPRINGFIELD" if j==0 else "BACK HOME",Vector3(-.49,.28,.036),4.15,.6,GOLD)
+		ink.lettering("VR" if j==0 else "742 EVERGREEN TERRACE",Vector3(-.49,-.6,.036),4.2,.43,GOLD)
+		ink.bake(item,"End card",_paint,0)
+
+
+func _edge(a: Vector2) -> Vector3:
+	return Vector3(2.53*signf(a.x)*pow(absf(a.x),.34),2.04*signf(a.y)*pow(absf(a.y),.34),.01)
+
+
+func pose(camera: Camera3D, t: float) -> void:
+	_title.visible = t < 7
+	_set.visible = not _title.visible
+	if _set.visible:
+		_credit[0].visible = t < 1810./(24000./1001)
+		_credit[1].visible = not _credit[0].visible
+		camera.global_transform = Transform3D(Basis.IDENTITY, global_position+Vector3(0,0,6.57))
+		camera.fov = 49
+		return
+	for i in _clouds.size():
+		var side := 1. if i%2 else -1.
+		var row := floorf(i*.5)
+		var x := 7.92+9.47*smoothstep(.79,5.19,t)+.65*sin(t*.54+i)
+		_clouds[i].position = Vector3(x*side, (row-1.5)*3.1, 3.1+row*.62+i*.016)
+	for i in _letters.size():
+		var at := 3.01+.045*i
+		var u := smoothstep(at,at+.49,t)
+		_letters[i].visible = u > .001
+		_letters[i].scale = Vector3.ONE*maxf(.01,u*(1+.12*sin((u-.38)*PI*1.6)))
+	var d := lerpf(21,1.45,pow(clampf((t-4.3)/2.4,0,1),2.35))
+	camera.global_transform = Transform3D(Basis.IDENTITY,global_position+Vector3(.03,0,d))
+	camera.fov = 46

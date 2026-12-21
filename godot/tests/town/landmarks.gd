@@ -1,0 +1,108 @@
+extends Node
+## Exercise the actual keypad jumps, rear passage, shop doors, and tour handoff.
+var _errors := 0
+var _count := 0
+
+
+func _check(good: bool, what: String) -> void:
+	_count += 1
+	if not good:
+		_errors += 1
+		push_error("LANDMARK FAIL " + what)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+func _press(target: Node, code: int) -> void:
+	var key := InputEventKey.new()
+	key.physical_keycode = code
+	key.keycode = code
+	key.pressed = true
+	target._input(key)
+
+
+func run(app: Node) -> void:
+	await _frames(12)
+	var places: Dictionary = app.destinations
+	var eye: Camera3D = app.player.head
+	var pilot: Node = app.get_node("Opening")
+	var body: CharacterBody3D = app.player.body
+	for pair: Array in [[KEY_9,"square"],[KEY_0,"row-03"],[KEY_BRACKETLEFT,"row-02"],
+			[KEY_BRACKETRIGHT,"E3-s2"],[KEY_5,"kwik"]]:
+		_press(app.travel,pair[0])
+		await _frames(41)
+		print("ARRIVAL ",pair[1]," ",body.global_position)
+		_check(body.global_position.distance_to(places[pair[1]])<.2,pair[1])
+	_press(app.travel,KEY_G)
+	_check(app.travel._jump<0,"passage only opens at cooler")
+	app.travel.jump_to(app.travel.KEYS.find("roof"))
+	_check(app.travel._jump<0,"stale VR selection away from cooler")
+	app.player.spawn(places.cooler,0)
+	await _frames(12)
+	app.travel.jump_to(app.travel.KEYS.find("cooler"))
+	_check(app.travel._jump<0,"passage direction follows current floor")
+	for landing: String in ["roof","cooler"]:
+		_press(app.travel,KEY_G)
+		await _frames(43)
+		print("PASSAGE ",landing," ",body.global_position)
+		_check(body.global_position.distance_to(places[landing])<.2,landing)
+	var space := body.get_world_3d().direct_space_state
+	var sweep := PhysicsShapeQueryParameters3D.new()
+	sweep.collision_mask = Layers.WORLD | Layers.FURNITURE | Layers.STEPS | Layers.DOORS
+	var capsule := CapsuleShape3D.new()
+	capsule.height = 1.74
+	capsule.radius = .207
+	sweep.shape = capsule
+	for path: PackedVector2Array in [
+			PackedVector2Array([Vector2(99,85),Vector2(99,82.4),Vector2(91.85,82.4),
+					Vector2(91.85,79.46),Vector2(99,79.46),Vector2(99,76.11),Vector2(102.42,76.11),
+					Vector2(102.42,82.2),Vector2(105.03,82.2),Vector2(105.03,76.11)]),
+			PackedVector2Array([Vector2(-150,7),Vector2(-150,3.095),Vector2(-156,3.095)]),
+			PackedVector2Array([Vector2(100,6),Vector2(100,1.57),Vector2(100,-2.21),
+					Vector2(104.66,-2.21),Vector2(105.12,-3)]),
+			PackedVector2Array([Vector2(-104.5,8.6),Vector2(-104.5,4.35)]),
+			PackedVector2Array([Vector2(-104.5,4.35),Vector2(-104.5,-5.9)]),
+			PackedVector2Array([Vector2(-128,43),Vector2(-128,23.3)])]:
+		for j in range(1,path.size()):
+			var start := path[j-1]
+			var end := path[j]
+			var n := ceili(start.distance_to(end)/.137)
+			for i in n+1:
+				var point := start.lerp(end,i/float(n))
+				var church := point.x == -104.5
+				sweep.transform.origin = Vector3(point.x,.681 if church else .593,point.y)
+				var obstacles := space.intersect_shape(sweep,1)
+				if not obstacles.is_empty():
+					_check(false,"obstructed at %s by %s" % [point,obstacles[0].collider.name])
+					break
+			_count += 1
+	app.player.spawn(Vector3(-104.5,-.34,6.36),0)
+	await _frames(42)
+	_check(app.get_node("Entrances").opened["row-03"],"church opens")
+	app.player.spawn(Vector3(-104.5,-.26,-4.5),0)
+	await _frames(100)
+	_check(not app.get_node("Entrances").opened["row-03"],"church closes behind player")
+	var start_position := body.global_position
+	_press(pilot,KEY_F9)
+	await _frames(4)
+	_check(pilot.active and pilot.camera.is_current(),"F9 starts")
+	for frame: int in pilot.CUTS:
+		pilot.pose(frame)
+		_check(pilot.camera.global_transform.is_finite(),"camera at "+str(frame))
+		if frame == 1297:
+			_check(pilot.camera.position.x>120,"wheel on the first cut frame")
+		if frame == 1454:
+			_check(pilot.camera.position.x<10,"house on the first cut frame")
+	_press(pilot,KEY_ESCAPE)
+	await _frames(5)
+	_check(not pilot.active and eye.is_current(),"escape restores player camera")
+	_check(body.global_position.distance_to(start_position)<.05,"tour leaves feet in place")
+	_press(app.travel, KEY_9)
+	await _frames(41)
+	_check(body.global_position.distance_to(places.square)<.2 and app.car.visible, "travel after tour")
+	print("LANDMARK CHECKS ",_count," failures ",_errors)
+	if _errors:
+		get_tree().quit(1)

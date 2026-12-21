@@ -170,6 +170,10 @@ func _build_city() -> void:
 	travel.setup(self, destinations)
 	_attach(car, "Family sedan")
 	car.setup(self, Vector3(7,-.34,15))
+	if not get_viewport().use_xr:
+		var opening := preload("res://town/opening/director.gd").new()
+		_attach(opening, "Opening")
+		opening.setup(self)
 	house.daylight_changed.connect(_daylight)
 	weather.climate_changed.connect(_climate)
 	_climate()
