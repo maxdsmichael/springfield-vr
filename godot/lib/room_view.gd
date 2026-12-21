@@ -103,6 +103,8 @@ var _glass_of := {}         # live room name -> its window glass materials, foun
 # Keep the nearby room and any visible live TV. Fade other distant rooms before culling.
 # The benchmark can still request "full" for the cost of each room at any distance.
 const WINDOW_TIERS := {
+	# Keep the real furniture in view across the width of Evergreen Terrace.
+	"street": {"arch": 3.6, "cull": 16.5, "high": 5.5, "graze": 10.8, "fade_start": 13.0, "fade_end": 16.0, "graze_start": 9.7, "high_start": 5.0},
 	"full": {"arch": 1000.0, "cull": 1000.0, "high": 1000.0, "graze": 1000.0, "fade_start": 1000.0, "fade_end": 1001.0, "graze_start": 1000.0, "high_start": 1000.0},
 	"tiers": {"arch": 2.8, "cull": 6.8, "high": 1.38, "graze": 4.6, "fade_start": 5.0, "fade_end": 6.6, "graze_start": 3.8, "high_start": 0.9},
 	"first": {"arch": 4.6, "cull": 8.5, "high": 1000.0, "graze": 5.7, "fade_start": 6.2, "fade_end": 8.3, "graze_start": 4.2, "high_start": 1000.0},

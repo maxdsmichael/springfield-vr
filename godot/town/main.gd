@@ -84,7 +84,7 @@ func _build_city() -> void:
 	_attach(road, "Roads")
 	road.setup(self, roads, lots)
 	_attach(shells, "Architecture")
-	shells.setup(self, lots)
+	shells.setup(self, lots, house.layout.windows)
 	var swing := preload("res://town/fronts/swing.gd").new()
 	_attach(swing,"Tavern entrance")
 	swing.setup(head, lots[index.moes].entry, shells.paint)
@@ -193,6 +193,7 @@ func _daylight(hour: float) -> void:
 	if streets:
 		streets.set_night(_night)
 	var day := smoothstep(5.8,7.4,hour) * (1.0-smoothstep(17.3,19.4,hour))
+	shells.lights.set_daylight(day * (1.0 - house.overcast * .48))
 	_env.ambient_light_energy = lerpf(.24,.36,day) - house.overcast * .05
 	_env.ambient_light_color = Color("adb6ed").lerp(Color("d3dfff"),day)
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES

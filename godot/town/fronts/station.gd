@@ -1,5 +1,5 @@
 # The power plant's administrative wing: street-facing front plus two stepped
-# upper storeys (sides, rear and roof included). Sheer sky-blue curtain-wall
+# upper storeys (sides, rear and roof included). Glazed curtain-wall
 # grids in black steel mullions, blue trim, a bronze rounded portico with a
 # graphic atom, rooftop equipment, and legible original signage.
 # Frame convention: x right from the door's centre, y up from the floor,
@@ -12,8 +12,6 @@ const C_WALL2 := Color("316a8a")
 const C_TRIM := Color("b1d5da")
 const C_TRIM_INK := Color("203052")
 const C_PLINTH := Color("384e72")
-const C_GLASS: Color = Color(0.451, 0.792, 0.929)
-const C_GLASS2: Color = Color(0.361, 0.710, 0.890)
 const C_GLINT: Color = Color(0.839, 0.949, 0.980)
 const C_MULL: Color = Color(0.125, 0.115, 0.105)
 const C_PORT: Color = Color(0.808, 0.455, 0.153)
@@ -144,10 +142,12 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 # ---------------------------------------------------------------- ground floor
 
 func _ground(shell: RefCounted, detail: RefCounted, lights: Node, half: float, h: float) -> void:
-	# Base wall with the clear door cutout: two full-height slabs and a header.
-	_slab(shell, Vector3(-half, 0.0, -0.058), Vector3(-1.0, h, 0.02), C_WALL)
-	_slab(shell, Vector3(1.0, 0.0, -0.058), Vector3(half, h, 0.02), C_WALL)
-	_slab(shell, Vector3(-1.0, 2.309, -0.058), Vector3(1.0, h, 0.02), C_WALL)
+	# The two partitions stop at the heavy posts. Keep the clock
+	# and exhausts on a solid spandrel below the eastern clerestory.
+	var cuts := [Rect2(-1, 0, 2, 2.3), Rect2(-15.215, 1, 9.08, 4.3),
+			Rect2(-5.865, 1, 3.315, 4.3), Rect2(2.55, 1, 3.315, 4.3),
+			Rect2(6.135, 3.26, 9.08, 2.04)]
+	shell.pierced(0, h * .5, .02, half * 2, h, C_WALL, cuts)
 	# Blue corner pilasters, full height. They stop short of z 0.115 so the
 	# scene's gutter downpipe at x -15.615, z 0.185 keeps its clearance.
 	_slab(shell, Vector3(-half, 0.0, -0.04), Vector3(-half + 0.78, h, 0.10), C_WALL2)
@@ -159,8 +159,11 @@ func _ground(shell: RefCounted, detail: RefCounted, lights: Node, half: float, h
 	_slab(detail, Vector3(-half + 0.78, h - 0.36, -0.04), Vector3(half - 0.78, h - 0.30, 0.085), C_TRIM_INK)
 	# Curtain-wall grids either side of the entrance bay, one mid rail each.
 	var mids: PackedFloat32Array = PackedFloat32Array([3.19])
-	_grid(shell, detail, lights, -half + 0.78, -2.55, 1.00, h - 0.50, 8, mids, C_GLASS, true)
-	_grid(shell, detail, lights, 2.55, half - 0.78, 1.00, h - 0.50, 8, mids, C_GLASS, true)
+	_grid(shell, detail, lights, -15.215, -6.135, 1.0, h - .5, 6, mids)
+	for side: float in [-1.0, 1.0]:
+		_grid(shell, detail, lights, 4.2075 * side - 1.6575, 4.2075 * side + 1.6575,
+				1.0, h - .5, 2, mids)
+	_grid(shell, detail, lights, 6.135, 15.215, 3.26, h - .5, 6, PackedFloat32Array())
 	# Wall sconces between the pylons and the glass.
 	for s: float in [-1.0, 1.0]:
 		_slab(detail, Vector3(s * 2.32 - 0.12, 2.62, 0.0), Vector3(s * 2.32 + 0.12, 3.10, 0.14), C_BRONZE)
@@ -220,10 +223,6 @@ func _upper(shell: RefCounted, detail: RefCounted, lights: Node, h: float) -> vo
 	var s3y1: float = 12.0
 	# Storey 2 shell: front, sides, rear, roof slab. The block is hollow, so
 	# the existing lower roof and its vents sit untouched inside it.
-	_slab(shell, Vector3(-15.1, s2y0, -0.67), Vector3(15.1, s2y1, -0.42), C_WALL2)
-	_slab(shell, Vector3(-15.1, s2y0, -30.0), Vector3(-14.85, s2y1, -0.42), C_WALL2)
-	_slab(shell, Vector3(14.85, s2y0, -30.0), Vector3(15.1, s2y1, -0.42), C_WALL2)
-	_slab(shell, Vector3(-14.85, s2y0, -30.0), Vector3(14.85, s2y1, -29.75), C_WALL2)
 	_slab(shell, Vector3(-15.1, s2y1, -30.0), Vector3(15.1, s2y1 + 0.15, -0.42), C_ROOF)
 	# Storey 2 parapet with coping, pieces trimmed so no coplanar tops meet.
 	_slab(shell, Vector3(-15.1, 9.30, -0.72), Vector3(15.1, 9.66, -0.42), C_WALL2)
@@ -234,10 +233,6 @@ func _upper(shell: RefCounted, detail: RefCounted, lights: Node, h: float) -> vo
 	_slab(shell, Vector3(-14.74, 9.30, -30.0), Vector3(14.74, 9.66, -29.70), C_WALL2)
 	_slab(detail, Vector3(-14.70, 9.66, -30.06), Vector3(14.70, 9.74, -29.64), C_TRIM)
 	# Storey 3 shell, stepped back and in, standing on the storey 2 roof slab.
-	_slab(shell, Vector3(-13.5, s2y1, -1.40), Vector3(13.5, s3y1, -1.15), C_WALL2)
-	_slab(shell, Vector3(-13.5, s2y1, -28.6), Vector3(-13.25, s3y1, -1.40), C_WALL2)
-	_slab(shell, Vector3(13.25, s2y1, -28.6), Vector3(13.5, s3y1, -1.40), C_WALL2)
-	_slab(shell, Vector3(-13.25, s2y1, -28.6), Vector3(13.25, s3y1, -28.35), C_WALL2)
 	_slab(shell, Vector3(-13.5, s3y1, -28.6), Vector3(13.5, s3y1 + 0.15, -1.15), C_ROOF)
 	_slab(shell, Vector3(-13.5, 12.15, -1.45), Vector3(13.5, 12.48, -1.15), C_WALL2)
 	_slab(detail, Vector3(-13.56, 12.48, -1.51), Vector3(13.56, 12.56, -1.09), C_TRIM)
@@ -291,7 +286,9 @@ func _face_front(shell: RefCounted, detail: RefCounted, lights: Node, zf: float,
 	_slab(detail, Vector3(-gw, by1 - 0.39, -0.04), Vector3(gw, by1 - 0.33, 0.074), C_TRIM_INK)
 	_slab(shell, Vector3(-hw, by0, -0.04), Vector3(-gw, by1, 0.078), C_WALL2)
 	_slab(shell, Vector3(gw, by0, -0.04), Vector3(hw, by1, 0.078), C_WALL2)
-	_grid(shell, detail, lights, -gw, gw, gy0, gy1, bays, PackedFloat32Array(), C_GLASS2, true)
+	shell.pierced(0, (by0 + by1) * .5, 0, 2 * hw, by1 - by0, C_WALL2,
+			[Rect2(-gw, gy0, 2 * gw, gy1 - gy0)])
+	_grid(shell, detail, lights, -gw, gw, gy0, gy1, bays, PackedFloat32Array())
 	shell.frame = ss
 	detail.frame = sd
 
@@ -302,7 +299,14 @@ func _ribbon(shell: RefCounted, detail: RefCounted, lights: Node, t: Transform3D
 	shell.frame = ss * t
 	detail.frame = sd * t
 	_slab(detail, Vector3(a0 - 0.3, y0 - 0.42, 0.0), Vector3(a1 + 0.3, y0 - 0.14, 0.05), C_TRIM)
-	_grid(shell, detail, lights, a0, a1, y0, y1, bays, PackedFloat32Array(), C_GLASS2, false)
+	var third := y0 > 9
+	var bottom := 9.30 if third else 5.812
+	var top := 12.0 if third else 9.15
+	var extent := (13.5 if third else 15.1) if a0 < 0 else (13.725 if third else 14.79)
+	var cx := 0.0 if a0 < 0 else extent
+	shell.pierced(cx, (top + bottom) * .5, 0, 2 * extent, top - bottom, C_WALL2,
+			[Rect2(a0, y0, a1 - a0, y1 - y0)])
+	_grid(shell, detail, lights, a0, a1, y0, y1, bays, PackedFloat32Array())
 	shell.frame = ss
 	detail.frame = sd
 
@@ -333,53 +337,29 @@ func _slab(b: RefCounted, lo: Vector3, hi: Vector3, tint: Color) -> void:
 	b.box((lo + hi) * 0.5, hi - lo, tint)
 
 
-func _grid(shell: RefCounted, detail: RefCounted, lights: Node, x0: float, x1: float, y0: float, y1: float, bays: int, mids: PackedFloat32Array, pane: Color, glow: bool) -> void:
-	# A curtain-wall bay grid in the current frame: glass sheets at z 0.055
-	# (the plane the night-glow helper expects), mullions and rails in front
-	# at z 0.088 so no layer sits closer than 0.007 m to another.
+func _grid(shell: RefCounted, detail: RefCounted, lights: Node, x0: float, x1: float, y0: float, y1: float, bays: int, mids: PackedFloat32Array) -> void:
 	var bw: float = (x1 - x0) / float(bays)
-	_slab(detail, Vector3(x0 - 0.07, y0 - 0.14, -0.06), Vector3(x1 + 0.07, y0, 0.088), C_MULL)
-	_slab(detail, Vector3(x0 - 0.07, y1, -0.06), Vector3(x1 + 0.07, y1 + 0.14, 0.088), C_MULL)
+	_slab(detail, Vector3(x0 - 0.055, y0 - 0.126, -0.045), Vector3(x1 + 0.055, y0 + .008, 0.088), C_MULL)
+	_slab(detail, Vector3(x0 - 0.055, y1 - .008, -0.045), Vector3(x1 + 0.055, y1 + 0.126, 0.088), C_MULL)
 	for m: float in mids:
-		_slab(detail, Vector3(x0, m - 0.07, -0.06), Vector3(x1, m + 0.07, 0.088), C_MULL)
+		_slab(detail, Vector3(x0, m - 0.07, -0.045), Vector3(x1, m + 0.07, 0.088), C_MULL)
 	for i: int in range(bays + 1):
 		var vx: float = x0 + bw * float(i)
-		_slab(detail, Vector3(vx - 0.07, y0 - 0.14, -0.06), Vector3(vx + 0.07, y1 + 0.14, 0.088), C_MULL)
-	var edges: Array[float] = [y0]
-	for m: float in mids:
-		edges.append(m - 0.07)
-		edges.append(m + 0.07)
-	edges.append(y1)
-	for i: int in range(bays):
-		var cx: float = x0 + bw * (float(i) + 0.5)
-		for r: int in range(0, edges.size(), 2):
-			var ry0: float = edges[r]
-			var ry1: float = edges[r + 1]
-			var cy: float = (ry0 + ry1) * 0.5
-			shell.panel(cx, cy, 0.055, bw, ry1 - ry0, pane)
-			if glow:
-				lights.glass(shell.frame, cx, cy, bw - 0.2, ry1 - ry0 - 0.1)
-			if i % 3 == 1 and r == edges.size() - 2:
-				_glint(detail, cx, cy, 0.062, bw, ry1 - ry0)
-
-
-func _glint(b: RefCounted, cx: float, cy: float, z: float, w: float, h: float) -> void:
-	# Two diagonal cartoon highlight stripes laid over a pane.
-	for k: int in range(2):
-		var sw: float = w * (0.13 if k == 0 else 0.065)
-		var run: float = w * 0.30
-		var xb: float = cx - w * 0.18 + float(k) * w * 0.26
-		var a: Vector3 = Vector3(xb, cy - h * 0.42, z)
-		var bb: Vector3 = Vector3(xb + sw, cy - h * 0.42, z)
-		var c: Vector3 = Vector3(xb + sw - run, cy + h * 0.42, z)
-		var d: Vector3 = Vector3(xb - run, cy + h * 0.42, z)
-		b.face(a, bb, c, C_GLINT, d)
+		_slab(detail, Vector3(vx - 0.07, y0 - 0.14, -0.06), Vector3(vx + 0.07, y1 + 0.14, 0.11), C_MULL)
+	var y := (y0 + y1) * .5
+	if y0 < 5.8:
+		lights.clear(shell.frame, (x0 + x1) * .5, y, x1 - x0, y1 - y0, -.035)
+	else:
+		for i in bays:
+			var cx := x0 + bw * (i + .5)
+			lights.recess(shell.frame, cx, y, bw, y1 - y0, .012, .71)
 
 
 func _atom(b: RefCounted, c: Vector3, r: float, ink: Color, core: Color) -> void:
 	# Graphic atom: three tilted elliptical orbits, a nucleus, three electrons.
 	for k: int in range(3):
-		_ring(b, c, r, r * 0.38, PI * float(k) / 3.0, r * 0.085, ink)
+		# Separate the crossing orbits, keeping each inside its electron.
+		_ring(b, c + Vector3.BACK * (k * .009), r, r * 0.38, PI * float(k) / 3.0, r * 0.085, ink)
 	b.box(c, Vector3(r * 0.34, r * 0.34, r * 0.10), core)
 	for k: int in range(3):
 		var rot: float = PI * float(k) / 3.0

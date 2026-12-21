@@ -109,16 +109,6 @@ func _parking(center: float, count: int, width: float, length: float, stripe: Co
 
 
 func _market() -> void:
-	var glass := Batch.new()
-	var tint := StandardMaterial3D.new()
-	tint.albedo_color = Color(.32, .72, .91, .25)
-	tint.roughness = .32
-	tint.metallic_specular = .13
-	tint.cull_mode = BaseMaterial3D.CULL_DISABLED
-	tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	for side in [-1, 1]:
-		glass.panel(side * 2.72, 1.195, .105, 3.28, 2.21, Color.WHITE)
-	glass.bake(_body, "Shop windows", tint, 116)
 	for side in [-1, 1]:
 		_parking(side * 3.95, 2, 2.06, 6.99, CREAM)
 	# The glass is clear. Keep both wings solid for bodies, thrown cans and hands.

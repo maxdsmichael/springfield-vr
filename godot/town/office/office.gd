@@ -33,9 +33,9 @@ func setup(_app: Node, lots: Array) -> void:
 		_chairs()
 		_reception()
 		_drapery()
+		for x: float in [2.4, 6.0, 9.6]:
+			_grid(x)
 		_bake("Joinery", false)
-		_skyline()
-		_bake("Painted glass", true)
 		_b = null
 		return
 
@@ -323,104 +323,10 @@ func _drapery() -> void:
 						SHADOW if fold%2 else WINE,8,8)
 
 
-# Only 10 mm separate the front of each pane from its crossbars. The view is
-# layered through that gap, every overlapping sheet at least 1.1 mm from the
-# next so nothing fights at a slant: sky, clouds, a far ridge, the low plant
-# sheds, the pale cooling towers (the big pair framed by the middle window,
-# straight behind the chair), their steam, a dark yard silhouette, and last
-# the black muntin grid that turns each pane into one giant gridded window.
-func _skyline() -> void:
-	var glass: Array[float] = [2.4,6.0,9.6]
-	for i in 3:
-		var x: float = glass[i]
-		for j in 12:
-			var col := Color("cdeef4").lerp(Color("6fb0e6"),j/11.0)
-			_b.panel(x,1+(j+.5)*2.8/12,-9.9285,1.56,2.8/12,col)
-		var side := 1 if i == 1 else -1
-		_cloud(x+.28*side,3.44-.08*i,.37,-9.9274)
-		_cloud(x-.36*side,3.04+.1*i,.25,-9.9274)
-		var prev := Vector3.ZERO
-		for j in 25:
-			var u := x-.78+1.56*j/24
-			var h := 1.63+.11*sin(u*2.1+i)+.05*sin(u*5.3)
-			var next := Vector3(u,h,-9.9274)
-			if j:
-				_b.face(Vector3(prev.x,1.2,prev.z),Vector3(next.x,1.2,next.z),
-						next,Color("9db6cd"),prev)
-			prev = next
-		var start := x-.75
-		for j in 10:
-			var h := .33+.17*sin(i+2.62*j)+.04*(j%3)
-			_b.panel(start+.075,1.06+h*.5,-9.9263,.15,h,Color("70879c"))
-			start += .15
-		if i == 1:
-			_tower(x-.36,2.05,.42,-9.9252)
-			_tower(x+.38,1.72,.37,-9.9241)
-			_cloud(x-.30,3.28,.26,-9.9228,Color("eef5f5"))
-			_cloud(x+.44,2.95,.22,-9.9228,Color("e6eff2"))
-		else:
-			_tower(x+.31*side,1.24,.25,-9.9252)
-			_tower(x-.43*side,.98,.2,-9.9241)
-			_cloud(x+.27*side,2.5,.18,-9.9228,Color("eef5f5"))
-		_b.panel(x,1.07,-9.9219,1.56,.16,Color("38485f"))
-		for k in 5:
-			var h := .09+.09*((k+i)%2)
-			_b.panel(x-.62+.31*k,1.145+h*.5,-9.9219,.09+.05*((k+i)%3),h-.01,Color("38485f"))
-		_grid(x)
-
-
-# The black muntin grid, flat and unlit between the crossbars and the view.
 func _grid(x: float) -> void:
 	for dx: float in [-.39,.39]:
-		_b.box(Vector3(x+dx,2.4,-9.921),Vector3(.045,2.92,.0018),SHADOW)
+		_b.box(Vector3(x+dx,2.4,-9.938),Vector3(.045,2.92,.016),SHADOW)
 	for dy: float in [1.68,3.11]:
 		for s: int in [-1,1]:
-			_b.box(Vector3(x+s*.19725,dy,-9.921),Vector3(.3405,.045,.0018),SHADOW)
-			_b.box(Vector3(x+s*.60625,dy,-9.921),Vector3(.3875,.045,.0018),SHADOW)
-
-
-func _cloud(x: float, y: float, w: float, z: float, col := Color("fff7e7")) -> void:
-	var shapes: Array[PackedVector2Array] = []
-	for puff: Array in [[-.51,.03,.48,.21],[-.14,.19,.36,.36],[.26,.104,.31,.274],[.62,.01,.364,.149]]:
-		shapes.append(_ellipse(x+w*puff[0],y+w*puff[1],w*puff[2],w*puff[3],16))
-	_silhouette(shapes,z,col)
-
-
-func _ellipse(x: float,y: float,rx: float,ry: float,steps := 32) -> PackedVector2Array:
-	var contour := PackedVector2Array()
-	for j in steps:
-		var t := TAU*j/steps
-		contour.append(Vector2(x+rx*cos(t),y+ry*sin(t)))
-	return contour
-
-
-# Each successive shape overlaps the previous outline. Trace the combined
-# edge once at boot, so the painted sky has only one face per colour layer.
-func _silhouette(shapes: Array[PackedVector2Array],z: float,col: Color) -> void:
-	var outline := shapes[0]
-	for j in range(1,shapes.size()):
-		outline = Geometry2D.merge_polygons(outline,shapes[j])[0]
-	var indices := Geometry2D.triangulate_polygon(outline)
-	for j in range(0,indices.size(),3):
-		var a := outline[indices[j]]
-		var b := outline[indices[j+1]]
-		var c := outline[indices[j+2]]
-		_b.face(Vector3(a.x,a.y,z),Vector3(b.x,b.y,z),Vector3(c.x,c.y,z),col)
-
-
-# Hyperboloid cooling tower in cool pale blues, a sheer dark edge each side.
-func _tower(x: float, height: float, width: float, z: float) -> void:
-	var shades := ["3d5068","7e96ad","a9bfce","c9d8e0","cfdde2","b2c4d1","647d96","3d5068"]
-	var divisions := [-1.0,-.925,-.8,-.58,-.24,.23,.72,.925,1.0]
-	for j in 8:
-		var y := 1+j*height/8
-		var r := width*(.576+.81*pow(j/8.0-.721,2))
-		var s := width*(.576+.81*pow((j+1)/8.0-.721,2))
-		for k in 8:
-			var left: float = divisions[k]
-			var right: float = divisions[k+1]
-			_b.face(Vector3(x+r*left,y,z),Vector3(x+r*right,y,z),
-					Vector3(x+s*right,y+height/8,z),Color(shades[k]),
-					Vector3(x+s*left,y+height/8,z))
-	_b.panel(x,1+height-.00825,z+.0012,width*1.33,.0335,Color("41536b"))
-	_b.panel(x,1+height+.01675,z+.0012,width*1.2,.0165,Color("d6e2e6"))
+			_b.box(Vector3(x+s*.19725,dy,-9.938),Vector3(.3405,.045,.016),SHADOW)
+			_b.box(Vector3(x+s*.60625,dy,-9.938),Vector3(.3875,.045,.016),SHADOW)

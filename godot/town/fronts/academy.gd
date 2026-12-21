@@ -22,6 +22,8 @@ const DEPTH := 15.13
 const CENTER := 3.82
 const NAME := "SPRINGFIELD ELEMENTARY SCHOOL"
 
+var _holes: Array[Rect2] = []
+
 
 func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: float) -> void:
 	var half_w := w * 0.5
@@ -32,7 +34,7 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 		var x := side * (CENTER + span * 0.5)
 		# Stay behind the downpipe on the left. The window banks stop
 		# short of the pipe and leave a little more wall at the corners.
-		shell.box(Vector3(x, roof * 0.5, 0.04), Vector3(span, roof, 0.08), WALL)
+		_holes.clear()
 		shell.box(Vector3(x, 0.16, 0.092), Vector3(span, 0.32, 0.024), BASE)
 		shell.box(Vector3(x + side * 0.065, roof + 0.09, -0.045), Vector3(span + 0.13, 0.18, 0.35), CAP)
 		shell.box(Vector3(x, roof - 0.13, 0.097), Vector3(span, 0.26, 0.034), PEACH)
@@ -40,6 +42,9 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 		for row in 2:
 			var y := 2.02 if row == 0 else h + 1.31
 			_classrooms(shell, detail, lights, center, y, span - 1.16, row + int(side + 1))
+		shell.pierced(x, roof * .5, .08, span, roof, WALL, _holes)
+		# Close the return to the side skin, including the lower floor.
+		shell.box(Vector3(side*(half_w+.04), roof*.5, .04), Vector3(.08,roof,.08), WALL)
 		_hedge(shell, center, side)
 
 		# The school sits 65 mm in from this frame on each face.
@@ -65,7 +70,7 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 func _upper_wall(shell: RefCounted, detail: RefCounted, lights: Node,
 		w: float, h: float, roof: float, count: int) -> void:
 	var edge := w * 0.5
-	_box_span(shell, -edge, edge, h + 0.26, roof, -0.17, 0.08, WALL)
+	_holes.clear()
 	# Side caps butt against the full-width strips at the front and back.
 	var cap_edge := edge - 0.22 if is_equal_approx(w, DEPTH) else edge + 0.13
 	_box_span(shell, -cap_edge, cap_edge, roof, roof + 0.18, -0.22, 0.13, CAP)
@@ -73,6 +78,10 @@ func _upper_wall(shell: RefCounted, detail: RefCounted, lights: Node,
 	for i in count:
 		var x := step * (i + 0.5) - edge
 		_classrooms(shell, detail, lights, x, h + 1.31, step - 1.16, i)
+	shell.pierced(0, (h+.26+roof)*.5, .08, w, roof-h-.26, WALL, _holes)
+	if not is_equal_approx(w, DEPTH):
+		for side: float in [-1.0, 1.0]:
+			shell.box(Vector3(side*(edge+.04),(h+.26+roof)*.5,.04),Vector3(.08,roof-h-.26,.08),WALL)
 
 
 func _classrooms(shell: RefCounted, detail: RefCounted, lights: Node,
@@ -93,48 +102,60 @@ func _window(shell: RefCounted, detail: RefCounted, lights: Node,
 	var top := y + height * 0.5
 	var rail := y + height * 0.14
 	var shade: Array[float] = [0.17, 0.31, 0.24, 0.12, 0.20, 0.39, 0.17]
+	var hole := Rect2(x-width*.5+.075, y-height*.5+.075, width-.15, height-.15)
+	_holes.append(hole)
+	var upper := y > 4.0
+	if lights != null:
+		# One pane per bank. The crossbars divide it without partitions
+		# between adjacent views of the same room.
+		if upper:
+			lights.recess(shell.frame, x, y, hole.size.x, hole.size.y, z+.022, .85)
+		else:
+			lights.clear(shell.frame, x, y, hole.size.x, hole.size.y, -.035)
 	for i in columns:
 		var cx := x + step * (i + 0.5) - width * 0.5
 		var drop := height * shade[(offset * 3 + i) % shade.size()]
-		shell.panel(cx, y, z + 0.014, step, height, Color("#84c6ca"))
-		shell.panel(cx, (rail + top) * 0.5, z + 0.021, step, top - rail, Color("#a5d8d5"))
-		if lights != null:
-			# The town light layer places illuminated glass 57 mm from its origin.
-			var frame: Transform3D = shell.frame
-			lights.glass(frame.translated_local(Vector3.BACK * (z - 0.028)), cx, y, step, height)
-		if offset >= 0:
-			shell.panel(cx, top - drop * 0.5, z + 0.037, step, drop, Color("#f5dfbf"))
-			detail.panel(cx, top - drop, z + 0.044, step, 0.042, Color("#c8988b"))
+		if offset >= 0 and not upper:
+			shell.box(Vector3(cx, top-drop*.5, -.092), Vector3(step-.005, drop, .008), Color("#f5dfbf"))
+			detail.box(Vector3(cx, top-drop, -.092), Vector3(step-.012,.042,.021), Color("#c8988b"))
 		if i > 0:
 			shell.box(Vector3(cx - step * 0.5, y, z + 0.059),
 					Vector3(0.062, height - 0.15, 0.024), trim)
-	_frame_bars(shell, x, y, width, height, 0.075, z, z + 0.093, trim)
+	# Continue the lining through the setback to the playable room.
+	_frame_bars(shell, x, y, width, height, .075 if upper else .084, z if upper else -.078, z+.093, trim)
 	shell.box(Vector3(x, rail, z + 0.069), Vector3(width - 0.15, 0.067, 0.03), trim)
 
 
 func _entry(shell: RefCounted, detail: RefCounted, lights: Node, roof: float) -> void:
+	_holes.clear()
 	# Keep the full two-metre opening and the swing of both glazed leaves.
 	for side: float in [-1.0, 1.0]:
 		var x := side * 2.41
-		shell.box(Vector3(x, 1.155, 0.06), Vector3(CENTER - 1.0, 2.31, 0.12), PEACH)
 		shell.box(Vector3(side * 3.03, 0.16, 0.17), Vector3(1.58, 0.32, 0.1), BASE)
 		shell.box(Vector3(side * 2.02, 1.49, 0.19), Vector3(0.44, 2.98, 0.14), PIER)
 		shell.box(Vector3(side * 1.40, 0.35, 0.155), Vector3(0.80, 0.70, 0.07), BLUE)
 		_window(shell, detail, lights, side * 1.40, 1.505, 0.80, 1.61, 0.12, 1, -1, BLUE)
 		_window(shell, detail, lights, side * 3.02, 1.55, 1.14, 1.35, 0.12, 2, 1)
+		shell.pierced(x, 1.155, .12, CENTER-1.0, 2.31, PEACH, _holes)
 		shell.box(Vector3(side * 3.02, 0.815, 0.19), Vector3(1.26, 0.12, 0.14), LIP)
 		shell.box(Vector3(side * 2.02, 2.54, 0.30), Vector3(0.23, 0.40, 0.08), PLUM)
 		detail.box(Vector3(side * 2.02, 2.54, 0.365), Vector3(0.16, 0.31, 0.05), CLOCK_FACE)
-	_box_span(shell, -CENTER, CENTER, 2.31, 3.12, 0, 0.12, PEACH)
 	_window(shell, detail, lights, 0, 2.645, 3.60, 0.67, 0.12, 5, -1, BLUE)
+	shell.pierced(0, 2.715, .12, CENTER*2, .81, PEACH, _holes)
 	_box_span(shell, -2.46, 2.46, 2.98, 3.12, 0.12, 0.95, PLUM)
 	_box_span(shell, -2.52, 2.52, 3.12, 3.29, 0.235, 1.01, PIER)
-	_box_span(shell, -CENTER, CENTER, 3.12, roof, 0, 0.235, PEACH)
 	_box_span(shell, -CENTER, CENTER, roof, roof + 1.02, -3.50, 0.235, PEACH)
 	_box_span(shell, -CENTER - 0.08, CENTER + 0.08, roof + 1.02, roof + 1.20, -3.58, 0.33, CAP)
 	for side: float in [-1.0, 1.0]:
 		_window(shell, detail, lights, side * 2.34, roof - 1.35, 1.98, 1.54, 0.235, 2, 2)
 		shell.box(Vector3(side * 2.34, roof - 2.18, 0.307), Vector3(2.1, 0.12, 0.144), LIP)
+	shell.pierced(0, (3.12+roof)*.5, .235, CENTER*2, roof-3.12, PEACH, _holes)
+	# Side cheeks close the step between the clock bay and the wings.
+	for side: float in [-1.0, 1.0]:
+		shell.box(Vector3(side*CENTER, 1.56, .10), Vector3(.012,3.12,.046), PEACH)
+		shell.box(Vector3(side*CENTER, (3.12+roof)*.5, .1575), Vector3(.012,roof-3.12,.161), PEACH)
+	_box_span(shell, -CENTER, CENTER, 3.105, 3.12, .12, .235, PEACH)
+	_box_span(shell, -1, 1, 2.30, 2.31, .002, .12, PEACH)
 	_build_school_clock(shell, detail, 0.0, roof - 1.35)
 	var sign_y := roof + 0.46
 	shell.lettering(NAME, Vector3(0, sign_y, 0.264), 7.08, 0.35, INK)

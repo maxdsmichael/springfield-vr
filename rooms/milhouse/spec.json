@@ -33,7 +33,14 @@
     "navy": "#1F2E54"
   },
   "openings": [
-    {"name": "street", "wall": "south", "type": "square", "from": 4.0, "width": 2.0, "height": 2.3, "open": true}
+    {"name": "street", "wall": "south", "type": "square", "from": 4.0, "width": 2.0, "height": 2.3, "open": true},
+    {"name": "planter west", "wall": "south", "type": "window", "from": 0.715, "width": 0.95, "sill": 0.965, "height": 1.31},
+    {"name": "planter east", "wall": "south", "type": "window", "from": 1.925, "width": 0.95, "sill": 0.965, "height": 1.31},
+    {"name": "foyer bay", "wall": "south", "type": "window", "from": 6.09, "width": 0.61, "sill": 1.39, "height": 0.77},
+    {"name": "mudroom bay", "wall": "south", "type": "window", "from": 6.90, "width": 0.74, "sill": 1.04, "height": 1.12},
+    {"name": "dinette", "wall": "west", "type": "window", "from": 6.92, "width": 1.956, "sill": 1.1515, "height": 1.085},
+    {"name": "kitchenette", "wall": "north", "type": "window", "from": 0.7775, "width": 2.175, "sill": 1.563, "height": 0.832},
+    {"name": "bedroom", "wall": "north", "type": "window", "from": 7.796, "width": 1.402, "sill": 1.209, "height": 1.05}
   ],
   "boxes": [
     {"name": "foyer chair seat", "colour": "teak", "surface": "wood", "box": [[3.405, 0.12, 0.394], [3.855, 0.576, 0.431]]},

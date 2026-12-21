@@ -14,22 +14,39 @@ const BRASS := Color("#d89840")
 var _wall: Batch
 var _trim: Batch
 var _lights: Node
+var _bay_glass: StaticBody3D
 var _base: Transform3D
+var _holes: Array[Rect2] = []
+
+enum View { ROOM, BAY, UPSTAIRS, GABLE }
 
 
 func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: float,
-		flanders: bool) -> void:
+		flanders: bool, architecture: Node3D) -> void:
 	_wall = shell as Batch
 	_trim = detail as Batch
 	_lights = lights
 	_base = _wall.frame
+	_holes.clear()
+	if flanders:
+		_next_door(h)
+	else:
+		_bay_glass = StaticBody3D.new()
+		_bay_glass.name = "Bay glass"
+		_bay_glass.collision_layer = Layers.WORLD | Layers.HAND_WORLD
+		_bay_glass.collision_mask = 0
+		_bay_glass.set_meta("surface", "glass")
+		architecture.add_child(_bay_glass)
+		_bungalow()
+	_wall.frame = _base
+	_trim.frame = _base
 	var paint := SALMON if flanders else STUCCO
 	var border := PLUM if flanders else CEDAR
 	var half := 0.65 if flanders else 0.58
 	var run := (w - 2.0) * 0.5
 	for side: int in [-1, 1]:
 		var x := side * (1.0 + run * 0.5)
-		_wall.panel(x, h * 0.5, 0, run, h, paint)
+		_wall.pierced(x, h * 0.5, 0, run, h, paint, _holes)
 		_wall.panel(x, 0.17, 0.011, run, 0.34, paint.darkened(0.31))
 		_trim.panel(x, 0.36, 0.019, run, 0.04, border)
 		var jamb := side * (half + 0.052)
@@ -44,18 +61,12 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 		if flanders:
 			for row in range(1, floori(h / 0.224)):
 				var y := row * 0.224
-				_trim.panel(x, y, 0.009, run, 0.023, SALMON.darkened(0.098))
-	_wall.panel(0, (h + 2.3) / 2, 0, 2, h - 2.3, paint)
+				_trim.pierced(x, y, 0.009, run, 0.023, SALMON.darkened(0.098), _holes)
+	_wall.pierced(0, (h + 2.3) / 2, 0, 2, h - 2.3, paint, _holes)
 	_wall.box(Vector3(0, 2.373, 0.045), Vector3(2 * half + 0.304, 0.14, 0.145), border)
 	_trim.box(Vector3(0, 2.324, 0.125), Vector3(2 * half + 0.18, 0.038, 0.033), PEARL)
 	_wall.panel(0, h - 0.086, 0.021, w, 0.172, paint.darkened(0.25))
 	_lantern()
-	if flanders:
-		_next_door(h)
-	else:
-		_bungalow()
-	_wall.frame = _base
-	_trim.frame = _base
 
 
 func _lantern() -> void:
@@ -71,7 +82,7 @@ func _lantern() -> void:
 
 
 func _next_door(h: float) -> void:
-	_sash(-2.11, 1.58, 1.07, 1.34, CEDAR, 2)
+	_sash(-2.11, 1.69, 1.29, 1.41, CEDAR, 2)
 	_garage(2.36, 2.26, 1.312, true)
 	# Burgundy fabric runs continuously across the entry, with stitched
 	# ridges at the ribs and a narrow rolled hem under the leading edge.
@@ -91,22 +102,22 @@ func _next_door(h: float) -> void:
 	# The original yard has a high sash with a 3.6 m sill.
 	if h > 4.9:
 		_wall.box(Vector3(0, 3.082, 0.05), Vector3(7.12, 0.107, 0.136), PEARL)
-		_sash(0.10, 4.15, 1.41, 1.11, CEDAR, 2)
-		_sash(2.38, 4.17, 0.94, 1.11, CEDAR, 2)
-		_sash(-2.13, 4.15, 1.06, 1.34, CEDAR, 2)
+		_sash(0.10, 4.15, 1.41, 1.11, CEDAR, 2, View.UPSTAIRS)
+		_sash(2.38, 4.17, 0.94, 1.11, CEDAR, 2, View.UPSTAIRS)
+		_sash(-2.13, 4.15, 1.06, 1.34, CEDAR, 2, View.UPSTAIRS)
 		for side: int in [-1, 1]:
 			_shutter(-2.13 + side * 0.72, 4.15, 1.31)
 	else:
 		_gable(-2.13, 2.521, 1.13, 0.86, 0.62, SALMON, CEDAR, PEARL)
-	_flower_box(-2.11, 0.74)
+	_flower_box(-2.11, 0.85)
 	if h > 4.9:
 		_flower_box(0.1, 3.412)
 
 
 func _bungalow() -> void:
-	_sash(-3.612, 1.47, 1.42, 1.53, PLUM, 2)
-	_sash(-2.128, 1.47, 1.42, 1.53, PLUM, 2)
-	_wall.box(Vector3(-2.87, 0.625, 0.094), Vector3(3.05, 0.102, 0.244), PLUM)
+	_sash(-3.81, 1.62, 1.16, 1.52, PLUM, 1)
+	_sash(-2.60, 1.62, 1.16, 1.52, PLUM, 1)
+	_wall.box(Vector3(-3.205, 0.771, 0.094), Vector3(2.46, 0.102, 0.244), PLUM)
 	_bay(1.867, 0.998)
 	_garage(3.913, 2.257, 1.168, false)
 	_wall.box(Vector3(0, 2.594, 0.414), Vector3(1.957, 0.138, 0.934), TERRA)
@@ -137,8 +148,23 @@ func _gable(x: float, y: float, half: float, rise: float, depth: float, face: Co
 	var a := Vector3(x - half, y, depth)
 	var b := Vector3(x + half, y, depth)
 	var peak := Vector3(x, y + rise, depth)
-	var back := Vector3.FORWARD * (depth + 0.067)
-	_wall.face(a, b, peak, face)
+	# The room wall is 65 mm behind the facade. End the gable and roof
+	# seams inside that wall so they cannot poke into the mudroom.
+	var back := Vector3.FORWARD * (depth + 0.028)
+	if face == SALMON:
+		# Cut the little loft light into the triangle, leaving both slopes intact.
+		var l := a.lerp(peak, .2335 / rise)
+		var r := b.lerp(peak, .2335 / rise)
+		var u := a.lerp(peak, .4345 / rise)
+		var v := b.lerp(peak, .4345 / rise)
+		var lo := Vector3(x - .181, l.y, depth)
+		var hi := Vector3(x + .181, l.y, depth)
+		_wall.face(a, b, r, face, l)
+		_wall.face(l, lo, lo + Vector3.UP * .201, face, u)
+		_wall.face(hi, r, v, face, hi + Vector3.UP * .201)
+		_wall.face(u, v, peak, face)
+	else:
+		_wall.face(a, b, peak, face)
 	_wall.face(b + back, a + back, peak + back, face)
 	_wall.face(a, a + back, b + back, face.darkened(0.18), b)
 	_wall.box(Vector3(x, y + 0.02, depth), Vector3(half * 2, 0.096, 0.106), fascia)
@@ -154,13 +180,13 @@ func _gable(x: float, y: float, half: float, rise: float, depth: float, face: Co
 		_rake(_trim, side, length, slope, -0.056, -0.028, depth + 0.1635, depth + 0.172, INK)
 		for row in floori(length / 0.26):
 			var along := (row + 0.49) * 0.26 - length / 2
-			_trim.box(Vector3(along, 0.104, 0), Vector3(0.026, 0.012, depth + 0.177), tiles.darkened(0.17))
+			_trim.box(Vector3(along, 0.104, 0.031), Vector3(0.026, 0.012, depth + 0.115), tiles.darkened(0.17))
 	_wall.frame = _base
 	_trim.frame = _base
 	if face == SALMON:
 		_wall.frame = _base.translated_local(Vector3(0, 0, depth))
 		_trim.frame = _wall.frame
-		_sash(x, y + 0.334, 0.572, 0.411, PLUM, 1)
+		_sash(x, y + 0.334, 0.572, 0.411, PLUM, 1, View.GABLE)
 		_wall.frame = _base
 		_trim.frame = _base
 
@@ -211,14 +237,17 @@ func _garage(x: float, w: float, depth: float, flanders: bool) -> void:
 
 
 func _bay(x: float, w: float) -> void:
-	# Three actual window planes share the same sash profile and light offsets.
+	# Two wall openings straddle the foyer pier. Glass sits only on the
+	# three outer faces, leaving a single shared bay beyond the pier.
+	_holes.append(Rect2(1.09, 1.39, .61, .77))
+	_holes.append(Rect2(1.90, 1.04, .74, 1.12))
 	var front := 0.422
 	var outer := 0.353
 	var left := x - w / 2
 	var right := x + w / 2
 	_wall.frame = _base.translated_local(Vector3(0, 0, front))
 	_trim.frame = _wall.frame
-	_sash(x, 1.601, w, 1.334, PLUM, 2, false)
+	_sash(x, 1.601, w, 1.334, PLUM, 2, View.BAY)
 	for side: int in [-1, 1]:
 		var corner := left if side < 0 else right
 		var span := Vector2(outer, front).length()
@@ -226,7 +255,7 @@ func _bay(x: float, w: float) -> void:
 		var yaw := Basis(Vector3.UP, side * atan2(front, outer))
 		_wall.frame = _base * Transform3D(yaw, pivot)
 		_trim.frame = _wall.frame
-		_sash(0, 1.601, span, 1.334, PLUM, 1, false)
+		_sash(0, 1.601, span, 1.334, PLUM, 1, View.BAY)
 	_wall.frame = _base
 	_trim.frame = _base
 	# One continuous sill follows all three panes, including the mitres.
@@ -242,13 +271,12 @@ func _bay(x: float, w: float) -> void:
 		_wall.face(p, q, q + up, PEARL, p + up)
 	_wall.face(ledge[0] + up, ledge[1] + up, ledge[2] + up, PEARL, ledge[3] + up)
 	_wall.face(ledge[3], ledge[2], ledge[1], PEARL, ledge[0])
-	for height: float in [0.941, 2.268]:
-		var a := Vector3(left - outer, height, 0)
-		var b := Vector3(left, height, front)
-		var c := Vector3(right, height, front)
-		var d := Vector3(right + outer, height, 0)
-		_wall.face(a, b, c, PLUM, d)
-		_wall.face(d, c, b, PLUM, a)
+	var slab := ConvexPolygonShape3D.new()
+	var points := ledge.duplicate()
+	for point in ledge:
+		points.append(point + up)
+	slab.points = points
+	_bay_shape(_base, slab)
 	# Hipped red hood over the three projecting window faces.
 	var eave := w / 2 + 0.374
 	var back_left := Vector3(x - eave, 2.318, -0.008)
@@ -261,6 +289,9 @@ func _bay(x: float, w: float) -> void:
 	_wall.face(back_left, front_left, peak_left, TERRA.darkened(0.14))
 	_wall.face(front_right, back_right, peak_right, TERRA.darkened(0.1))
 	_wall.box(Vector3(x, 2.285, 0.305), Vector3(eave * 2, 0.069, 0.644), CEDAR)
+	var hood := BoxShape3D.new()
+	hood.size = Vector3(eave * 2, .069, .644)
+	_bay_shape(_base.translated_local(Vector3(x, 2.285, .305)), hood)
 	for i in range(1, 4):
 		var t := i * 0.219
 		var a := front_left.lerp(peak_left, t) + Vector3.UP * 0.011
@@ -269,42 +300,56 @@ func _bay(x: float, w: float) -> void:
 
 
 
-func _sash(x: float, y: float, w: float, h: float, trim: Color, panes: int, sill := true) -> void:
-	_wall.box(Vector3(x, y, 0.009), Vector3(w, h, 0.068), INK)
-	_wall.panel(x, y, 0.048, w - 0.21, h - 0.21, Color("#96c6cd"))
-	_lights.glass(_wall.frame, x, y, w, h)
-	if panes > 1:
-		# The night layer sits at .057, in front of these folded daytime drapes.
-		for hand: int in [-1, 1]:
-			var edge := Vector3(x + hand * (w / 2 - 0.105), y, 0.052)
-			var top := edge + Vector3.UP * (h / 2 - 0.105)
-			var bottom := edge - Vector3.UP * (h / 2 - 0.105)
-			var waist := edge - Vector3.UP * 0.16
-			var fold := Vector3.LEFT * hand * w * 0.132
-			var hem := waist + fold * 0.34
-			var curtain := Color("#edb176") if trim == CEDAR else Color("#f6ca99")
-			if hand > 0:
-				_trim.face(waist, top, top + fold, curtain, hem)
-				_trim.face(bottom, waist, hem, curtain.darkened(0.07), bottom + fold * 0.74)
-			else:
-				_trim.face(top, waist, hem, curtain, top + fold)
-				_trim.face(waist, bottom, bottom + fold * 0.74, curtain.darkened(0.07), hem)
+func _bay_shape(at: Transform3D, shape: Shape3D) -> void:
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	collision.transform = at
+	_bay_glass.add_child(collision)
+
+
+func _sash(x: float, y: float, w: float, h: float, trim: Color, panes: int,
+		view := View.ROOM) -> void:
+	var opening := Vector2(w - .21, h - .21)
+	if view == View.ROOM or view == View.UPSTAIRS:
+		_holes.append(Rect2(Vector2(x, y) - opening * .5, opening))
+	match view:
+		View.ROOM:
+			# Match the room's pane collider halfway through its 60 mm wall.
+			_lights.clear(_wall.frame, x, y, opening.x, opening.y, -.035)
+		View.BAY:
+			_lights.clear(_wall.frame, x, y, opening.x, opening.y, .017)
+			# Extend each box 2 cm under the corner posts so there is
+			# no diagonal gap between panes, even at the mitres.
+			var sheet := BoxShape3D.new()
+			sheet.size = Vector3(w + .04, h, .016)
+			_bay_shape(_wall.frame.translated_local(Vector3(x, y, .017)), sheet)
+		View.UPSTAIRS:
+			_lights.recess(_wall.frame, x, y, opening.x, opening.y, .017, 1.24)
+		View.GABLE:
+			_lights.recess(_wall.frame, x, y, opening.x, opening.y, .017, .32)
+	var back := -.025 if view == View.BAY else -.005
+	var depth := .043 - back
+	var rail := PLUM if trim == PLUM else PEARL
 	for side: int in [-1, 1]:
+		_wall.box(Vector3(x + side * (w - .105) * .5, y, back + depth * .5),
+				Vector3(.105, h, depth), INK)
+		_wall.box(Vector3(x, y + side * (h - .105) * .5, back + depth * .5),
+				Vector3(opening.x, .105, depth), INK)
 		_wall.box(Vector3(x + side * (w / 2 - 0.061), y, 0.074), Vector3(0.108, h, 0.085), trim)
 		_wall.box(Vector3(x, y + side * (h / 2 - 0.062), 0.074), Vector3(w - 0.218, 0.102, 0.084), trim)
 		_trim.box(Vector3(x + side * (w / 2 - 0.119), y, 0.086),
-				Vector3(0.024, h - 0.182, 0.034), PEARL)
+				Vector3(0.024, h - 0.182, 0.034), rail)
 	for i in range(1, panes):
 		var px := x + (w - 0.205) * (float(i) / panes - 0.5)
-		_wall.box(Vector3(px, y, 0.086), Vector3(0.056, h - 0.19, 0.049), PEARL)
-	_wall.box(Vector3(x, y + h * 0.129, 0.087), Vector3(w - 0.211, 0.056, 0.075), PEARL)
-	if sill:
+		_wall.box(Vector3(px, y, 0.086), Vector3(0.056, h - 0.19, 0.049), rail)
+	if view == View.BAY:
+		for side: float in [-1.0, 1.0]:
+			_wall.box(Vector3(x, y + side * opening.y / 6, .087),
+					Vector3(opening.x, .041, .075), rail)
+	elif trim != PLUM:
+		_wall.box(Vector3(x, y + h * .129, .087), Vector3(w - .211, .056, .075), rail)
+	if view != View.BAY:
 		_wall.box(Vector3(x, y - h / 2, 0.093), Vector3(w + 0.049, 0.076, 0.214), PEARL)
-	if w > 0.88:
-		var a := Vector3(x - w / 2 + 0.151, y + 0.213, 0.066)
-		var b := a + Vector3(0.061, 0, 0)
-		var line := Vector3(0.122, 0.167, 0)
-		_trim.face(a, b, b + line, Color("#d8f0f0"), a + line)
 
 
 func _shutter(x: float, y: float, height: float) -> void:

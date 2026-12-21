@@ -11,8 +11,6 @@ const TEAL := Color("#42878c")
 const IVORY := Color("#fff2ce")
 
 var _structure := Batch.new()
-var _vista := Batch.new()
-var _sky := StandardMaterial3D.new()
 
 
 func setup(app: Node, lots: Array) -> void:
@@ -28,14 +26,7 @@ func setup(app: Node, lots: Array) -> void:
 		_shift_break()
 		_windows()
 		_structure.bake(self, "Trusses and gallery", app.shells.paint, 62)
-		_sky.vertex_color_use_as_albedo = true
-		_sky.vertex_color_is_srgb = true
-		_sky.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_vista.bake(self, "River valley beyond the glass", _sky, 62)
-		app.house.daylight_changed.connect(_daylight)
-		_daylight(app.house.solar_hour)
 		_structure = null
-		_vista = null
 		break
 
 
@@ -248,11 +239,6 @@ func _boiler_trim(index: int) -> void:
 	_pipe(gauge,gauge+Vector3.BACK*.012,.023,IRON)
 
 
-func _daylight(hour: float) -> void:
-	var day := smoothstep(5.8, 7.4, hour) * (1.0 - smoothstep(17.3, 19.4, hour))
-	_sky.albedo_color = Color("#354069").lerp(Color("#fffaf1"), day)
-
-
 func _bar(a: Vector3, b: Vector3, width: float, depth: float, color: Color) -> void:
 	var y := (b - a).normalized()
 	var x := y.cross(Vector3.BACK if absf(y.z) < 0.95 else Vector3.RIGHT).normalized()
@@ -430,37 +416,15 @@ func _grid_bar(x: float, a: float, b: float) -> void:
 
 
 func _windows() -> void:
-	# The frames are real geometry. Beyond them, silhouettes occupy a shallow
-	# recess, so a glance from the side still sees the mullions in front.
-	_window(Transform3D(Basis.IDENTITY, Vector3(16.486, 2.578, -29.996)), 10.906, 2.782, 7)
+	# The executive wing abuts the north wall at x=18. End the
+	# clerestory just before it so no pane looks into a solid wall.
+	_window(Transform3D(Basis.IDENTITY, Vector3(14.3915, 2.578, -29.996)), 6.717, 2.782, 5)
 	_window(Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0.006, 3.824, -13.208)), 15.854, 1.637, 10)
 	_structure.frame = Transform3D.IDENTITY
 
 
 func _window(frame: Transform3D, w: float, h: float, panes: int) -> void:
 	_structure.frame = frame
-	_vista.frame = frame
-	_vista.panel(0, h / 2, 0.008, w, h, Color("#95ceed"))
-	_vista.panel(0, h * 0.183, 0.018, w, h * 0.366, Color("#c4dfeb"))
-	var dx := w / 16
-	for i in 16:
-		var x := -w / 2 + dx * i
-		var ridge := Vector3(x + dx * 0.451, h * (0.405 + 0.155 * sin(i * 7.326)), 0.026)
-		var a := Vector3(x, 0, 0.026)
-		_vista.face(a, a + Vector3.RIGHT * dx, ridge, Color("#7c81a0"))
-		var height := h * (0.142 + 0.049 * sin(i * 4.148))
-		_vista.panel(x + dx / 2, height / 2, 0.036, dx, height, Color("#4c657b"))
-		for j in 3:
-			_vista.panel(x + dx * (0.25 + j * 0.25), height * 0.616, 0.041,
-					dx * 0.117, height * 0.217, Color("#d8bf84"))
-	for i in 3:
-		var x := w * (0.204 + 0.071 * i)
-		var height := h * (0.479 + 0.088 * i)
-		_vista.panel(x, height / 2, 0.052, 0.122, height, IRON)
-		for j in 3:
-			_vista.panel(x, height - 0.102 - j * 0.227, 0.061, 0.127, 0.106, COPPER)
-	_tower(-w * 0.314, h * 0.758)
-	_tower(-w * 0.104, h * 0.922)
 	_structure.box(Vector3(0, 0, 0.139), Vector3(w + 0.216, 0.134, 0.275), STEEL)
 	_structure.box(Vector3(0, h, 0.098), Vector3(w + 0.176, 0.133, 0.192), IRON)
 	_structure.box(Vector3(0, h * 0.464, 0.138), Vector3(w, 0.053, 0.067), IRON)
@@ -470,24 +434,3 @@ func _window(frame: Transform3D, w: float, h: float, panes: int) -> void:
 		_structure.box(Vector3(x, h / 2, 0.182), Vector3(0.046, h, 0.032), STEEL)
 		for y: float in [0.159, h - 0.161]:
 			_structure.box(Vector3(x, y, 0.201), Vector3(0.067, 0.067, 0.033), SILVER)
-		if i < panes and i % 3 != 1:
-			var p := Vector3(x + 0.116, h * 0.563, 0.089)
-			var q := p + Vector3(w / panes * 0.424, h * 0.312, 0)
-			var offset := Vector3(0.092, 0, 0)
-			_vista.face(p, p + offset, q + offset, Color("#cfebee"), q)
-
-
-func _tower(x: float, height: float) -> void:
-	var profile := [Vector2(0.322, 0), Vector2(0.25, 0.236), Vector2(0.199, 0.534),
-			Vector2(0.188, 0.739), Vector2(0.202, 0.9), Vector2(0.224, 1)]
-	for i in profile.size() - 1:
-		var a: Vector2 = profile[i] * height
-		var b: Vector2 = profile[i + 1] * height
-		for j in 3:
-			var start := [-1.0, -0.311, 0.675, 1.0]
-			var color: Color = [Color("#81889f"), Color("#b1b4c1"), Color("#e4dccd")][j]
-			_vista.face(Vector3(x + a.x * start[j], a.y, 0.067),
-					Vector3(x + a.x * start[j + 1], a.y, 0.067),
-					Vector3(x + b.x * start[j + 1], b.y, 0.067), color,
-					Vector3(x + b.x * start[j], b.y, 0.067))
-	_vista.panel(x, height * 0.984, 0.077, height * 0.459, height * 0.03, IRON)

@@ -153,6 +153,8 @@ func _finalize_house(app: Node, layout: Dictionary, gym: bool) -> void:
 		_tree_hooked = true
 	_ground()
 	view.begin(layout, app)
+	if layout.has("town_rooms"):
+		view.set_window_tiers("street")
 	walls.begin(view)
 	_prewarm_shaders()
 	finished_loading.emit()
@@ -372,6 +374,10 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 		var flood := ShaderMaterial.new()
 		flood.shader = preload("res://shaders/sump_water.gdshader")
 		out.append(flood)
+	if layout.has("town_rooms"):
+		var glazing := ShaderMaterial.new()
+		glazing.shader = load("res://town/lights/glazing.gdshader")
+		out.append(glazing)
 	out.append(Water.drain_paint())
 	out.append(Water.puddle_paint())
 	if Settings.pc_detail:
@@ -752,9 +758,14 @@ func _load_room(room: String, app: Node, layout: Dictionary = {}) -> void:
 	var nodes := scene.find_children("*", "Node3D", true, false)
 	for node: Node3D in nodes:   # first, so a behaviour finds its parts' hinges ready
 		var pane: Array = extras(node).get("pane", [])
-		if not pane.is_empty():
+		# The town builds the three projecting lights and sill together.
+		# No sheet spans the two openings behind that bay.
+		var bay := room == "milhouse" and layout.has("town_rooms") and node.name in [&"foyer bay pane", &"mudroom bay pane"]
+		if not pane.is_empty() and not bay:
 			var glass := StaticBody3D.new()
 			glass.collision_layer = Layers.HAND_WORLD
+			if room in layout.get("town_rooms", []):
+				glass.collision_layer |= Layers.WORLD
 			glass.collision_mask = 0
 			glass.set_meta("surface", "glass")
 			var box := BoxShape3D.new()
@@ -793,6 +804,9 @@ func _tavern_scenery(room: Node3D, path: String) -> void:
 	paint.vertex_color_use_as_albedo = true
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for mesh: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		if mesh.name == &"StudyWindows" and layout.has("town_rooms"):
+			mesh.visible = false
+			continue
 		mesh.set_meta("no_ink", true)
 		mesh.material_override = paint
 		var body := StaticBody3D.new()
@@ -920,8 +934,10 @@ func _flatten_materials(mi: MeshInstance3D) -> void:
 	var info := extras(mi)
 	var kind: String = info.get("kind", "prop")
 	var is_dome := bool(info.get("dome", false))
-	if is_dome and layout.has("town_rooms"):
-		mi.visible = false  # The same sky material goes on the PC horizon.
+	if layout.has("town_rooms") and (is_dome or (kind == "sky" and not _yards.has(room_key))):
+		# The town supplies the actual view behind the glass. Keep the
+		# baked sky cards for standalone rooms and the separate pool scene.
+		mi.visible = false
 	var is_open_sky := kind == "sky" or is_dome or String(mi.name) == "beyond driveway back"
 	var watertight: bool = (kind in ["wall", "floor", "ceiling", "beyond", "trim"] or bool(info.get("closed", false))) and not is_dome and not String(mi.name).ends_with(" well")
 	var mi_name_low := String(mi.name).to_lower()
@@ -1100,6 +1116,10 @@ func _setup_window_panes(layout: Dictionary) -> void:
 		var rname := String(room_node.name)
 		if rname.begins_with("Ink ") or rname == "ShaderWarmup":
 			continue
+		if rname == "moes" or rname in layout.get("town_rooms", []):
+			# These panes are fixed glass batched with the street. They have
+			# their own frames and should never acquire a sliding house sash.
+			continue
 		if _yards.has(rname):
 			# The projecting lights share the indoor sash's view through
 			# the wall. Only the latter needs to draw a distant room.
@@ -1120,6 +1140,7 @@ func _setup_window_panes(layout: Dictionary) -> void:
 				coat.set_shader_parameter("pane_center", light.global_position)
 				coat.set_shader_parameter("pane_outward", light.global_basis.z)
 				coat.set_shader_parameter("storm", true)
+				coat.set_shader_parameter("street", layout.has("town_rooms"))
 				coat.set_shader_parameter("draw_streaks", .26)
 				coat.set_shader_parameter("streak_seed", float(streak_idx) * 1.37)
 				glass.material_override = coat
@@ -1280,6 +1301,7 @@ func _setup_window_panes(layout: Dictionary) -> void:
 			sm.set_shader_parameter("tint", Color.WHITE)
 			sm.set_shader_parameter("pane_size", Vector2(pw, ph))
 			sm.set_shader_parameter("pane_center", pcenter)
+			sm.set_shader_parameter("street", layout.has("town_rooms"))
 			sm.set_shader_parameter("pane_outward", outward)
 			sm.set_shader_parameter("draw_streaks", 0.0 if has_prop_streaks else 1.0)
 			sm.set_shader_parameter("streak_seed", float(streak_idx) * 1.73)

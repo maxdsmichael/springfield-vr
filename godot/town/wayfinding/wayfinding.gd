@@ -32,6 +32,7 @@ func setup(app: Node, lots: Array) -> void:
 		_b = Batch.new()
 		match site.id:
 			"school":
+				_classroom_transoms(app)
 				_school()
 			"plant":
 				_district = site.block
@@ -84,7 +85,22 @@ func _hang(w: float, h: float, rise: float, face: Color) -> void:
 	_plate(w, h, face)
 
 
+func _classroom_transoms(app: Node) -> void:
+	# Keep both solid panes and their collision meshes. The other three
+	# transoms face solid partitions behind closed doors and stay frosted.
+	var glass := app.house.get_node_or_null("school/classroom transoms") as MeshInstance3D
+	if glass == null:
+		return
+	var tint := StandardMaterial3D.new()
+	tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tint.albedo_color = Color(.55,.79,.9,.09)
+	tint.roughness = .19
+	glass.material_override = tint
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 func _school() -> void:
+	_office_view()
 	_mount(8.848, 2.72, 1.55, Vector3.RIGHT)
 	_text("PRINCIPAL'S", 0.0, 0.058, 0.55, 0.088, INK, 0.006)
 	_text("OFFICE", 0.0, -0.066, 0.40, 0.075, RED, 0.006)
@@ -110,6 +126,41 @@ func _school() -> void:
 	_classroom_details()
 
 
+# The closed office is visible through the west bank for the first time.
+# Furnish the real space up to its back partition, clear of the foyer.
+func _office_view() -> void:
+	_mount(4.3, 7.435, 0)
+	var walnut := Color("774137")
+	var oak := Color("b57043")
+	for side: float in [-1,1]:
+		var x := side*2.69
+		_b.box(Vector3(x,1.16,.198),Vector3(2.41,2.32,.39),walnut)
+		for row in 4:
+			var base := .43+row*.445
+			_b.box(Vector3(x,base,.226),Vector3(2.32,.053,.441),oak)
+			for j in 12:
+				var h := .255+.036*((j+row)%4)
+				var color: Color = [BLUE, GREEN, RED, GOLD, IVORY][(row*3+j)%5]
+				_b.box(Vector3(x+(j-5.5)*.18,base+.026+h*.5,.347),Vector3(.163,h,.159),color)
+	_b.box(Vector3(0,1.921,.036),Vector3(2.06,1.46,.072),walnut)
+	_b.panel(0,1.921,.078,1.876,1.291,IVORY)
+	_b.panel(0,2.194,.089,1.208,.099,BLUE)
+	for i in 4:
+		_b.panel(0,2.0-.124*i,.093,1.46-i*.169,.038,INK)
+	_b.box(Vector3(0,.793,4.05),Vector3(3.18,.103,1.24),walnut)
+	_b.box(Vector3(0,.385,4.516),Vector3(2.909,.77,.196),oak)
+	for x: float in [-1.26,1.26]:
+		_b.box(Vector3(x,.38,3.937),Vector3(.469,.76,.97),walnut)
+	_b.box(Vector3(0,.895,2.974),Vector3(1.01,1.214,.237),GREEN)
+	_b.box(Vector3(0,.521,3.323),Vector3(1.01,.21,.811),GREEN)
+	_b.box(Vector3(0,.212,3.302),Vector3(.378,.424,.32),INK)
+	for i in 5:
+		_b.box(Vector3(.828,.874+i*.059,4.046),Vector3(.541,.057,.471),IVORY if i%2 else BLUE)
+	_b.box(Vector3(-.93,.872,4.03),Vector3(.398,.054,.342),INK)
+	_b.box(Vector3(-.93,1.181,4.03),Vector3(.048,.586,.048),GOLD)
+	_b.box(Vector3(-.93,1.436,4.03),Vector3(.735,.218,.371),GREEN)
+
+
 func _classroom_details() -> void:
 	# Inlaid linoleum changes the finish, keeping the same collision floor for the stools.
 	_mount(17.66, 5.74, 0.002)
@@ -125,14 +176,24 @@ func _classroom_details() -> void:
 		for col in 6 - (row % 2):
 			_b.panel(-0.217 + col * 0.06 + (row % 2) * 0.03, 0.265 - row * 0.031,
 					0.053, 0.015, 0.015, IVORY)
-	# Stagger the shade pulls along the window wall.
+	# Match the original red sashes around the new through-openings.
+	var sash := Color("9a4845")
 	for i in 4:
 		var north: float = [1.525, 3.455, 5.385, 10.09][i]
+		var clear_w := 1.9 if i == 3 else 1.73
+		_mount(21.955, north, 2.375, Vector3.LEFT)
+		for side: int in [-1,1]:
+			_b.box(Vector3(side*(clear_w+.06)*.5,0,0),Vector3(.06,2.07,.09),sash)
+			_b.box(Vector3(0,side*1.065,0),Vector3(clear_w+.12,.06,.09),sash)
+		_b.box(Vector3.ZERO,Vector3(.044,2.07,.088),sash)
+		for side: int in [-1,1]:
+			_b.box(Vector3(side*(clear_w+.044)*.25,.07,0),Vector3((clear_w-.044)*.5,.05,.088),sash)
+		# Stagger the shade pulls along the window wall.
 		var width := 1.97 if i == 3 else 1.81
 		var drop: float = [0.35, 0.53, 0.32, 0.72][i]
 		_mount(21.893, north, 3.43, Vector3.LEFT)
 		_b.box(Vector3(0, 0, 0.018), Vector3(width, 0.076, 0.085), Color("563a41"))
-		_b.panel(0, -0.5 * drop, 0.037, width - 0.04, drop, Color("e1be89"))
+		_b.box(Vector3(0, -0.5 * drop, 0.037), Vector3(width - 0.04, drop, .008), Color("e1be89"))
 		_b.box(Vector3(0, -drop, 0.04), Vector3(width - 0.03, 0.033, 0.021), Color("9d6848"))
 		_b.box(Vector3(0, -drop - 0.072, 0.041), Vector3(0.009, 0.112, 0.009), IVORY)
 		_b.box(Vector3(0, -drop - 0.154, 0.042), Vector3(0.029, 0.052, 0.028), IVORY)

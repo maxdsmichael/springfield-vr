@@ -13,7 +13,6 @@ const CORAL := Color("ec6846")
 const LEMON := Color("f9c747")
 const SKY := Color("92cdec")
 const MAUVE := Color("a474be")
-var _art := Batch.new()
 
 
 func setup(_app: Node, lots: Array) -> void:
@@ -21,8 +20,6 @@ func setup(_app: Node, lots: Array) -> void:
 	paint.vertex_color_use_as_albedo = true
 	paint.vertex_color_is_srgb = true
 	paint.roughness = .94
-	var daylight := paint.duplicate() as StandardMaterial3D
-	daylight.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for lot: Dictionary in lots:
 		if lot.id not in ["milhouse","flanders"]:
 			continue
@@ -36,9 +33,7 @@ func setup(_app: Node, lots: Array) -> void:
 		else:
 			_cottage()
 		_b.bake(root,"Family gallery",paint,34)
-		_art.bake(root,"Window scenes",daylight,34)
 		_b = Batch.new()
-		_art = Batch.new()
 
 
 func _wall(x: float, north: float, yaw := 0.0) -> void:
@@ -59,8 +54,7 @@ func _pennant(x: float, y: float, z: float, w: float, h: float, tint: Color) -> 
 	_b.face(Vector3(x-w/2,y,z),Vector3(x+w/2,y,z),Vector3(x,y+h,z),tint)
 
 
-# The same illustrated landscapes appear as little framed souvenirs and as
-# deeper recessed window views. A local rectangle keeps every silhouette inside.
+# Small framed prints. The window openings themselves look out onto the street.
 func _landscape(w: float, h: float, style: int) -> void:
 	var warm := style == 1
 	var grove := style == 2
@@ -116,15 +110,16 @@ func _photo(x: float, y: float, w: float, h: float, style: int, wood := OAK) -> 
 	_b.frame = prev
 
 
-func _window(x: float, y: float, w: float, h: float, style: int, fabric: Color) -> void:
+func _window(x: float, y: float, w: float, h: float, fabric: Color, divided := true) -> void:
 	var prev := _b.frame
 	var base := prev.translated_local(Vector3(x,y,0))
 	_b.frame = base
 	_frame(0,0,.053,w+.126,h+.126,.067,OAK)
 	_frame(0,0,.074,w+.039,h+.039,.036,CREAM)
 	_box(0,-h*.5-.072,.096,w+.292,.066,.177,IVORY)
-	_box(0,0,.079,.033,h,.046,CREAM)
-	_box(0,h*.168,.079,w,.033,.042,CREAM)
+	if divided:
+		_box(0,0,.079,.033,h,.046,CREAM)
+		_box(0,h*.168,.069,w,.033,.042,CREAM)
 	_box(0,h*.5+.093,.125,w+.409,.034,.032,BRASS)
 	for s: int in [-1,1]:
 		_oval(Vector3(s*(w*.5+.209),h*.5+.093,.125),Vector3(.047,.047,.047),GILT,8,4)
@@ -136,12 +131,6 @@ func _window(x: float, y: float, w: float, h: float, style: int, fabric: Color) 
 			_box(edge,-h*.425,.163,.046,.024,.009,IVORY)
 		_box(s*w*.5,-h*.175,.179,.249,.055,.032,LEMON)
 		_oval(Vector3(s*w*.5,-h*.22,.189),Vector3(.029,.065,.022),BRASS,8,4)
-	# Only the recessed scene gets daylight. Mullions and fabric take room light.
-	var furniture := _b
-	_b = _art
-	_b.frame = base
-	_landscape(w,h,style)
-	_b = furniture
 	_b.frame = prev
 
 
@@ -166,16 +155,22 @@ func _tiles(start: float, finish: float, tint: Color, z: float) -> void:
 
 
 func _ranch() -> void:
-	# Two postcard windows brighten the planter bay and the back dining table.
+	# South faces inward here, so local x runs east to west. Both planter
+	# windows share one curtain rod. The exterior sashes carry the muntins.
 	_wall(10,0,PI)
-	_window(8.41,1.642,2.24,1.275,0,LEMON)
+	_window(8.205,1.62,2.16,1.31,LEMON,false)
+	_box(8.205,1.62,.041,.26,1.272,.065,OAK)
 	for i in 5:
-		_box(8.41,2.25-.041*i,.117,1.981,.034,.023,Color("d69b47"))
-	for s: int in [-1,1]:
-		_box(8.41+s*.511,1.642,.081,.025,1.275,.038,CREAM)
+		_box(8.205,2.23-.041*i,.102,1.837,.034,.023,Color("d69b47"))
+	# The landing pier ends between the two openings behind the bay.
+	# Leave solid plaster below its west light for the working light switch.
+	_frame(3.605,1.775,.018,.668,.828,.032,OAK)
+	_frame(2.73,1.60,.018,.798,1.178,.032,OAK)
+	_box(3.605,1.36,.052,.676,.048,.10,IVORY)
+	_box(2.73,1.01,.052,.806,.048,.10,IVORY)
 	for x: float in [6.27,6.38,6.49]:
 		_box(x,.704,.139,.022,.502,.026,OAK)
-	_photo(1.993,1.462,.819,.597,1,TEAL)
+	_photo(1.69,1.462,.819,.597,1,TEAL)
 	_wall(10,10,-PI/2)
 	_box(8.69,1.587,.023,1.008,.598,.034,Color("b77d49"))
 	_frame(8.69,1.587,.054,1.039,.627,.038,OAK)
@@ -201,7 +196,7 @@ func _ranch() -> void:
 	_b.lettering("Eggs and milk",Vector3(1.378,1.435,.063),.82,.114,LEMON)
 	_b.lettering("Orange juice",Vector3(1.378,1.251,.063),.842,.105,CREAM)
 	_wall(0,0,PI/2)
-	_window(7.898,1.694,1.956,1.085,1,TEAL)
+	_window(7.898,1.694,1.956,1.085,TEAL)
 	_photo(1.432,1.706,.925,.726,0,NAVY)
 	# The TV's original removable landscape sits between the two circular prints.
 	for x: float in [3.192,5.302]:
@@ -209,7 +204,7 @@ func _ranch() -> void:
 		_disc(x,1.797,.019,.206,.206,TEAL)
 		_star(x,1.797,.022,.172,CREAM)
 	_wall(0,10)
-	_window(1.865,1.979,2.175,.832,0,LEMON)
+	_window(1.865,1.979,2.175,.832,LEMON)
 	_tiles(.413,4.875,TEAL,.032)
 	_wall(0,6.5)
 	for i in 17:
@@ -229,7 +224,7 @@ func _star(x: float, y: float, z: float, radius: float, col: Color) -> void:
 
 func _bedroom() -> void:
 	_wall(0,10)
-	_window(8.497,1.734,1.402,1.05,2,DENIM)
+	_window(8.497,1.734,1.402,1.05,DENIM)
 	# Keep the constellation mural and working clock unobstructed.
 	_frame(6.7,1.62,.026,1.435,.83,.045,LEMON)
 	_box(6.7,1.115,.099,1.286,.043,.121,Color("327e45"))
@@ -255,7 +250,7 @@ func _bedroom() -> void:
 	_b.frame = Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3(7.76,.0016,-6.24))
 	_b.panel(0,0,0,4.47,7.51,Color("8966a0"))
 	_wall(0,0)
-	_b.panel(7.76,1.53,-9.997,4.47,2.93,Color("a8c4e6"))
+	_b.pierced(7.76,1.53,-9.997,4.47,2.93,Color("a8c4e6"),[Rect2(7.796,1.209,1.402,1.05)])
 	_oval(Vector3(6.7,.626,-9.617),Vector3(.473,.091,.219),Color("608dd7"),16,8)
 	_box(6.7,.552,-8.957,1.162,.028,.809,Color("bf213b"))
 	_box(6.7,.569,-9.264,1.168,.029,.19,Color("e23d53"))
@@ -342,7 +337,7 @@ func _cottage() -> void:
 	_television()
 	_wall(7,0,PI)
 	_sign("BLESS THIS HOME",3.5,2.558,1.808,.317,JADE)
-	_window(5.639,1.777,1.429,1.098,2,MAUVE)
+	_window(5.61,1.69,1.08,1.20,MAUVE,false)
 	# Wainscot on the entry wall, offset from the existing rail.
 	for j in 3:
 		_frame(4.974+j*.721,.517,.028,.615,.621,.024,OAK)
@@ -384,11 +379,11 @@ func _cottage() -> void:
 	_box(2.65,2.36,.296,1.036,.06,.081,OAK)
 	# Tea nook and kitchen, seen through the arch from the street.
 	_wall(0,9)
-	_window(1.266,1.769,1.778,1.195,2,MAUVE)
+	_window(1.266,1.769,1.778,1.195,MAUVE,false)
 	for j in 3:
 		_box(.835+j*.431,1.769,.118,.036,1.191,.023,Color("873d39"))
 	_box(1.266,1.969,.119,1.547,.036,.024,Color("873d39"))
-	_window(4.063,1.976,1.261,.835,0,JADE)
+	_window(4.063,1.976,1.261,.835,JADE)
 	_tiles(3.122,6.962,SAGE,.032)
 	_wall(7,9,-PI/2)
 	_tiles(.064,3.125,SAGE,.032)

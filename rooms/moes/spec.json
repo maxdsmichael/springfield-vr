@@ -14,7 +14,11 @@
   "openings": [
     {"name": "street", "wall": "south", "type": "square", "from": 3.8, "width": 2.0, "height": 2.3, "open": true},
     {"name": "rest rooms", "wall": "west", "type": "square", "from": 3.298, "width": 1.004, "height": 2.04, "open": true,
-     "door": {"hinge": "south", "opens": "in", "max": 92}}
+     "door": {"hinge": "south", "opens": "in", "max": 92}},
+    {"name": "west booth", "wall": "south", "type": "window", "from": 1.76, "width": 1.88, "sill": 1.21, "height": 1.04},
+    {"name": "east booth", "wall": "south", "type": "window", "from": 5.96, "width": 1.88, "sill": 1.21, "height": 1.04},
+    {"name": "pool room side light", "wall": "east", "type": "window", "from": 0.91, "width": 1.88, "sill": 1.21, "height": 1.04},
+    {"name": "bar side light", "wall": "east", "type": "window", "from": 4.81, "width": 1.88, "sill": 1.21, "height": 1.04}
   ],
   "props": [],
   "boxes": [

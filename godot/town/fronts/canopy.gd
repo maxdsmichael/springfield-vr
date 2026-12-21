@@ -1,4 +1,4 @@
-# Aluminum glazing frames the open shop wall. The lot owns the solid glass. The room owns the racks.
+# Aluminum glazing frames the open shop wall. The lot owns the collision. The room owns the racks.
 extends RefCounted
 
 # Mustard butter-yellow masonry & concrete base palette
@@ -14,9 +14,6 @@ const C_INK: Color = Color("#1C1311")
 const C_FRAME: Color = Color("#636977")
 const C_FRAME_HI: Color = Color("#ABB4BC")
 const C_GLASS: Color = Color("#9ACFE9")
-const C_GLASS_TRANSOM: Color = Color("#9ACFE9")
-const C_GLINT_BRIGHT: Color = Color("#F6FCFF")
-const C_GLINT_SOFT: Color = Color("#BCEFFF")
 
 # Stepped reddish-brown shingled mansard canopy
 const C_MANSARD_A: Color = Color("#9E432B")
@@ -155,8 +152,7 @@ func _build_storefront_glazing(
 	var frame_d: float = frame_z1 - frame_z0
 	var frame_cz: float = (frame_z0 + frame_z1) * 0.5
 	var transom_bar_y0: float = door_h + 0.005
-	var transom_bar_y1: float = 2.380
-	var transom_top: float = 2.660
+	var transom_bar_y1: float = 2.373
 	var post_w: float = 0.080
 	var mul_w: float = 0.062
 
@@ -178,7 +174,7 @@ func _build_storefront_glazing(
 	detail.box(Vector3(0.0, (transom_bar_y0 + transom_bar_y1) * 0.5, frame_z1 + 0.005), Vector3(span_total - 0.04, 0.042, 0.008), C_FRAME_HI)
 
 	# Top storefront header rail under mansard soffit (y = 2.635 .. 2.665)
-	shell.box(Vector3(0.0, 2.650, frame_cz), Vector3(span_total, 0.030, frame_d), C_FRAME)
+	shell.box(Vector3(0.0, 2.647, frame_cz), Vector3(span_total, 0.04, frame_d), C_FRAME)
 
 	# Automatic-door motion radar sensor mounted on header bar above open doorway (y = 2.31 .. 2.37 > 2.30)
 	detail.box(Vector3(0.0, 2.342, frame_z1 + 0.024), Vector3(0.42, 0.056, 0.048), C_STEEL_DARK)
@@ -189,15 +185,17 @@ func _build_storefront_glazing(
 	var tr_cy: float = transom_bar_y1 + tr_h * 0.5
 	shell.box(Vector3(0.0, tr_cy, frame_cz), Vector3(mul_w, tr_h, frame_d), C_FRAME)
 
-	# Two glazed transom lights above the open doorway (glass front face at z = 0.055 for lights.glass)
+	# One room opening behind eight lights, from the outer jamb to its opposite.
+	# Keep the glass inside the frame depth and clear of the radar sensor.
 	var door_tr_w: float = door_half - mul_w * 0.5
 	for edge in [-1, 1]:
 		for x: float in [door_half + 0.04, glass_outer - 0.04]:
-			shell.box(Vector3(x * edge, tr_cy, frame_cz), Vector3(post_w, tr_h, frame_d), C_FRAME)
+			shell.box(Vector3(x * edge, tr_cy, frame_cz), Vector3(post_w + .014, tr_h, frame_d), C_FRAME)
 	var door_tr_lx: float = -(mul_w * 0.5 + door_tr_w * 0.5)
 	var door_tr_rx: float = mul_w * 0.5 + door_tr_w * 0.5
-	_add_transom_pane(shell, detail, lights, door_tr_lx, tr_cy, door_tr_w, tr_h)
-	_add_transom_pane(shell, detail, lights, door_tr_rx, tr_cy, door_tr_w, tr_h)
+	if lights != null:
+		lights.clear(shell.frame, door_tr_lx, tr_cy, door_tr_w, tr_h, -.035)
+		lights.clear(shell.frame, door_tr_rx, tr_cy, door_tr_w, tr_h, -.035)
 
 	# Build left (-1) and right (+1) 3-pane floor-to-ceiling plate glass wings + matching 3-light transoms
 	for side_i: int in range(2):
@@ -211,6 +209,9 @@ func _build_storefront_glazing(
 		shell.box(Vector3(bay_cx, 0.045, 0.019), Vector3(clear_wing_w, 0.090, 0.278), C_FRAME)
 		detail.box(Vector3(bay_cx, 0.084, 0.150), Vector3(clear_wing_w, 0.016, 0.022), C_CHROME)
 
+		if lights != null:
+			lights.clear(shell.frame, bay_cx, 1.195, clear_wing_w, 2.21, .040)
+
 		# Two intermediate vertical mullions dividing each wing into 3 tall panes (split cleanly around transom bar)
 		var pane_w: float = (clear_wing_w - 2.0 * mul_w) / 3.0
 		var low_mul_h: float = transom_bar_y0 - 0.090
@@ -223,36 +224,12 @@ func _build_storefront_glazing(
 			detail.box(Vector3(mx, low_mul_cy, frame_z1 + 0.005), Vector3(mul_w - 0.020, low_mul_h - 0.02, 0.010), C_FRAME_HI)
 			detail.box(Vector3(mx, tr_cy, frame_z1 + 0.005), Vector3(mul_w - 0.020, tr_h - 0.02, 0.010), C_FRAME_HI)
 
-		# Glazing beads, sunshine reflection glints, and matching slim transom panes for each of the 3 bays
+		# The lot already provides the lower panes.
 		for p_idx: int in range(3):
 			var p_dist: float = inner_edge + pane_w * (float(p_idx) + 0.5) + mul_w * float(p_idx)
 			var px: float = s * p_dist
-
-			# Matching slim glazed transom light directly above this pane
-			_add_transom_pane(shell, detail, lights, px, tr_cy, pane_w, tr_h)
-
-
-			# Keep the little catches of sky above the paper adverts.
-			if p_idx != 1:
-				_tilted_box_z(detail, Vector3(px - 0.25, 1.96, 0.047), Vector3(0.026, 0.28, 0.005), -32.0, C_GLINT_SOFT)
-				_tilted_box_z(detail, Vector3(px - 0.19, 1.978, 0.047), Vector3(0.017, 0.17, 0.005), -32.0, C_GLINT_SOFT)
-
-
-func _add_transom_pane(
-	shell: RefCounted,
-	detail: RefCounted,
-	lights: Node,
-	cx: float,
-	cy: float,
-	pw: float,
-	ph: float
-) -> void:
-	# Closed glass box from z = -0.115 to front face z = +0.055 (center -0.030, depth 0.170)
-	shell.box(Vector3(cx, cy, -0.030), Vector3(pw, ph, 0.170), C_GLASS_TRANSOM)
-	if lights != null:
-		lights.glass(shell.frame, cx, cy, pw, ph)
-	# Diagonal glint sits at z = 0.068 (>= 0.007 m proud of both z = 0.055 glass and z = 0.057 night glow)
-	_tilted_box_z(detail, Vector3(cx, cy, 0.068), Vector3(0.032, ph * 0.82, 0.008), -34.0, C_GLINT_BRIGHT)
+			if lights != null:
+				lights.clear(shell.frame, px, tr_cy, pane_w, tr_h, -.035)
 
 
 func _build_window_interiors(detail: RefCounted, door_half: float, glass_outer: float) -> void:
@@ -267,16 +244,16 @@ func _build_window_interiors(detail: RefCounted, door_half: float, glass_outer: 
 	var p1: float = inner_edge + pane_w * 1.5 + mul_w
 	var p2: float = inner_edge + pane_w * 2.5 + mul_w * 2.0
 
-	_build_crooked_poster(detail, Vector3(-p1, 1.54, 0.052), Vector2(0.46, 0.58), -5.5, C_PAPER_MINT, C_SNACK_RED, "CHIPS", "99c")
-	_build_crooked_coupon(detail, Vector3(-p0 - 0.10, 1.42, 0.052), Vector2(0.32, 0.22), 6.2, C_PAPER_MINT, C_SIGN_GREEN, "2 FOR 1")
-	_build_crooked_coupon(detail, Vector3(-p0 + 0.14, 1.18, 0.052), Vector2(0.28, 0.19), -4.4, C_PAPER_CREAM, C_SNACK_ORANGE, "SAVE")
+	_build_crooked_poster(detail, Vector3(-p1, 1.54, 0.009), Vector2(0.46, 0.58), -5.5, C_PAPER_MINT, C_SNACK_RED, "CHIPS", "99c")
+	_build_crooked_coupon(detail, Vector3(-p0 - 0.10, 1.42, 0.009), Vector2(0.32, 0.22), 6.2, C_PAPER_MINT, C_SIGN_GREEN, "2 FOR 1")
+	_build_crooked_coupon(detail, Vector3(-p0 + 0.14, 1.18, 0.009), Vector2(0.28, 0.19), -4.4, C_PAPER_CREAM, C_SNACK_ORANGE, "SAVE")
 
 	# Store Hours sign right beside the open entrance doorway on right inner pane (+p0)
-	_build_hours_sign(detail, Vector3(p0 - 0.14, 1.42, 0.054), -1.8)
+	_build_hours_sign(detail, Vector3(p0 - 0.14, 1.42, 0.009), -1.8)
 
 	# Right wing promo posters & discount coupon
-	_build_crooked_poster(detail, Vector3(p1, 1.56, 0.052), Vector2(0.44, 0.56), 4.8, C_PAPER_PINK, C_SIGN_RED, "DONUTS", "3 FOR 1")
-	_build_crooked_coupon(detail, Vector3(p2, 1.36, 0.052), Vector2(0.34, 0.26), -6.8, C_PAPER_PINK, C_SIGN_RED, "49c")
+	_build_crooked_poster(detail, Vector3(p1, 1.56, 0.009), Vector2(0.44, 0.56), 4.8, C_PAPER_PINK, C_SIGN_RED, "DONUTS", "3 FOR 1")
+	_build_crooked_coupon(detail, Vector3(p2, 1.36, 0.009), Vector2(0.34, 0.26), -6.8, C_PAPER_PINK, C_SIGN_RED, "49c")
 
 
 func _build_crooked_poster(
@@ -701,14 +678,6 @@ func _build_double_payphones(shell: RefCounted, detail: RefCounted, glass_outer:
 		detail.box(Vector3(hx + 0.012, 1.21, 0.166), Vector3(0.022, 0.20, 0.022), C_CHROME)
 		detail.box(Vector3(hx + 0.055, 1.12, 0.128), Vector3(0.105, 0.022, 0.088), C_CHROME)
 		detail.box(Vector3(hx + 0.098, 1.14, 0.092), Vector3(0.024, 0.044, 0.024), C_CHROME)
-
-
-# Helper: rotates a single box around +Z at center, then restores batch.frame.
-func _tilted_box_z(batch: RefCounted, center: Vector3, size: Vector3, angle_deg: float, tint: Color) -> void:
-	var saved: Transform3D = batch.frame
-	batch.frame = saved * Transform3D(Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(angle_deg)), center)
-	batch.box(Vector3.ZERO, size, tint)
-	batch.frame = saved
 
 
 # Helper: watertight 6-face sheared 3D prism stroke with flat horizontal top and bottom ends.

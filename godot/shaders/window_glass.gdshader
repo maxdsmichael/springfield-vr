@@ -38,6 +38,7 @@ uniform bool sash_glints = false;
 uniform float streak_seed = 0.0;                                      // subtle per-window hand-drawn variation
 uniform float has_interior = 0.0;                                     // 1.0 when backed by a 3D room box
 uniform bool storm = false;                                           // outer light of a projecting bay
+uniform bool street = false;
 uniform float fade_start = 5.0;
 uniform float fade_end = 6.6;
 uniform float graze_start = 3.8;
@@ -261,7 +262,10 @@ void fragment() {
 		sky = mix(vec3(0.008, 0.048, 0.071), vec3(0.034, 0.24, 0.32), smoothstep(-0.6, 0.6, v_local_xy.y));
 	}
 	glass_sheen_col = mix(glass_sheen_col, sky * outdoor.rgb, reflection);
-	glass_a = mix(glass_a, storm ? 0.48 : 0.82, reflection);
+	// The PC street has a view from both sides of the projecting bay.
+	// Keep enough contrast to read the room through both panes at once.
+	float reflective_alpha = street ? (storm ? 0.055 : 0.115) : (storm ? 0.48 : 0.82);
+	glass_a = mix(glass_a, reflective_alpha, reflection);
 
 	// Layers from the back: the virtual room far off, then the glow or mirror, then the sheen.
 	vec3 col = vec3(0.0);

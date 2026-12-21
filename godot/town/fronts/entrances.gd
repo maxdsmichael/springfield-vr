@@ -16,13 +16,12 @@ const LEAVES := {
 
 var motion := {}
 var opened := {}
-var _glass := StandardMaterial3D.new()
+const Windows = preload("res://town/lights/windows.gd")
+var _glass: ShaderMaterial
 
 
 func setup(app: Node, lots: Array) -> void:
-	_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_glass.albedo_color = Color(.24,.59,.69,.33)
-	_glass.roughness = .16
+	_glass = app.shells.lights.glazing
 	for lot: Dictionary in lots:
 		if not LEAVES.has(lot.id):
 			continue
@@ -87,7 +86,7 @@ func _leaf(root: Node3D, side: int, kind: String, sliding: bool, paint: Material
 			b.box(Vector3(x,.886,.067*facing),Vector3(.777,.024,.016),CREAM)
 	b.bake(leaf,"Joinery",paint,96)
 	var glass := Batch.new()
-	glass.box(Vector3(x,sill+h*.5,0),Vector3(.755,h,.014),Color.WHITE)
+	glass.panel(x, sill + h * .5, 0, .755, h, Windows.CLEAR)
 	glass.bake(leaf,"Glass",_glass,64)
 
 
@@ -182,8 +181,7 @@ func _fanlight(b: Batch, glass: Batch, x: float, tint: Color) -> void:
 	for i in 24:
 		var a := Vector3.RIGHT.rotated(Vector3.BACK, PI * i / 24)
 		var d := Vector3.RIGHT.rotated(Vector3.BACK, PI * (i + 1) / 24)
-		glass.face(center, center + a * R, center + d * R, Color.WHITE)
-		glass.face(center, center + d * R, center + a * R, Color.WHITE)
+		glass.face(center, center + a * R, center + d * R, Windows.CLEAR)
 		for side: int in [-1, 1]:
 			var c := center + Vector3.BACK * 0.036 * side
 			var left := c + (d if side == 1 else a) * R

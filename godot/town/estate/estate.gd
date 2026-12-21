@@ -27,8 +27,7 @@ func setup(_app: Node, lots: Array) -> void:
 		_bake("Manor trim",false)
 		for p in _fires:
 			_flame(p)
-		_vista()
-		_bake("Panorama and candle glass",true)
+		_bake("Candle glass",true)
 		_b = null
 		return
 
@@ -109,13 +108,14 @@ func _finish_wall(lo: float, hi: float, bays: int, skirt := true) -> void:
 	var mid := (lo+hi)/2
 	var length_m := hi-lo
 	var w := length_m/bays
-	for band: Array in [[5.451,.295,.18,WALNUT],[5.25,.133,.157,BRASS],[5.169,.042,.116,IVORY]]:
-		_box(mid,band[0],.038,length_m,band[1],band[2],band[3])
+	# Step the returns so overlapping courses do not end in the same plane.
+	for band: Array in [[5.451,.295,.18,WALNUT,0],[5.25,.133,.157,BRASS,.012],[5.169,.042,.116,IVORY,.024]]:
+		_box(mid,band[0],.038,length_m-band[4],band[1],band[2],band[3])
 	if skirt:
-		_box(mid,.665,.025,length_m,1.04,.04,MARBLE)
-		_box(mid,1.208,.047,length_m,.099,.095,IVORY)
-		_box(mid,1.27,.062,length_m,.033,.115,GILT)
-		_box(mid,.202,.053,length_m,.089,.086,IVORY)
+		_box(mid,.665,.021,length_m,1.04,.048,MARBLE)
+		_box(mid,1.208,.047,length_m-.012,.099,.095,IVORY)
+		_box(mid,1.27,.062,length_m-.024,.033,.115,GILT)
+		_box(mid,.202,.053,length_m-.012,.089,.086,IVORY)
 	for j in bays:
 		var x := lo+w*(j+.5)
 		if skirt:
@@ -147,6 +147,36 @@ func _portal(x: float, width: float) -> void:
 	_b.lettering("B",Vector3(x,3.594,.163),.198,.251,LIGHT)
 
 
+# Inside face of the tall arched bays. The stone reveals and curved gold
+# beads are part of the exterior batch, and are visible from both rooms.
+func _french_casing(x: float) -> void:
+	for arch: Vector3 in [Vector3(.56,2.90,.60),Vector3(3.90,4.60,.42)]:
+		var height := arch.y-arch.x
+		for side: int in [-1,1]:
+			var edge := x+side*(arch.z+.036)
+			_box(edge,arch.x+height*.5,.041,.108,height,.094,WALNUT)
+			_box(edge,arch.x+height*.5,.094,.024,height,.018,GILT)
+			_box(edge,arch.y+.031,.053,.146,.062,.127,BRASS)
+		# The sideboard ends 10 cm short of the parlour opening.
+		_box(x,arch.x-.055,.065,2*arch.z+.164,.126,.159,MARBLE)
+		_box(x,arch.x-.042,.151,2*arch.z+.138,.025,.022,BRASS)
+
+
+# Side and rear lights keep a broad, uninterrupted view below the transom.
+func _casement(x: float,w: float) -> void:
+	# Cover 6 mm of reveal on all four edges, including the two jambs.
+	_frame(x,2.71,.035,w+.180,3.020,.096,WALNUT)
+	_frame(x,2.71,.087,w+.112,2.952,.026,GILT)
+	_box(x,1.175,.078,w+.29,.112,.174,MARBLE)
+	_box(x,3.521,.021,w+.016,.042,.059,BRASS)
+	for side: int in [-1,1]:
+		_box(x+side*w*.21,3.836,.021,.033,.588,.05,WALNUT)
+	_box(x,4.264,.052,w+.32,.078,.133,IVORY)
+	_box(x,4.334,.054,w+.405,.062,.142,GILT)
+	_oval(Vector3(x,4.365,.119),Vector3(.117,.15,.052),BRASS)
+	_oval(Vector3(x,4.365,.156),Vector3(.083,.11,.035),JADE)
+
+
 func _hall() -> void:
 	# Both faces of the long partitions. Local x runs north on the west wall.
 	_b.frame = Transform3D(Basis(Vector3.UP,PI/2),Vector3(7,0,0))
@@ -167,18 +197,18 @@ func _hall() -> void:
 	_sconce(9.75)
 	_frame(8,.684,.04,1.10,.822,.042,BRASS)
 	_box(8,1.217,.054,5.4,.073,.095,BRASS)
-	# Keep the switch and wall outlet beside the front opening exposed.
+	# The front windows are in the long wall opposite the gallery. A
+	# narrower pier keeps the switch and outlet below the two sconces.
 	_b.frame = Transform3D(Basis(Vector3.UP,PI),Vector3(22,0,0))
-	for x: float in [8.53,13.47]:
-		_finish_wall(x-1.42,x+1.42,2,false)
-		_sconce(x)
-		_picture(x,3.99,1.84,1.27)
-	_box(11,2.408,.052,2.28,.213,.16,BRASS)
-	_box(11,2.552,.064,2.53,.083,.193,IVORY)
-	_frame(11,3.738,.058,1.763,1.78,.077,GILT)
-	_oval(Vector3(11,3.738,.058),Vector3(.676,.687,.097),WALNUT,20,10)
-	_oval(Vector3(11,3.738,.107),Vector3(.588,.593,.083),JADE,20,10)
-	_b.lettering("B",Vector3(11,3.738,.195),.519,.668,LIGHT)
+	for side: int in [-1,1]:
+		_french_casing(11+side*3.1)
+		_sconce(11+side*1.79)
+		_frame(11+side*1.79,3.03,.033,1.088,2.527,.051,GILT)
+	_box(11,2.356,.063,2.28,.094,.161,BRASS)
+	_frame(11,4.115,.058,1.763,1.56,.077,GILT)
+	_oval(Vector3(11,4.115,.058),Vector3(.676,.687,.097),WALNUT,20,10)
+	_oval(Vector3(11,4.115,.107),Vector3(.588,.593,.083),JADE,20,10)
+	_b.lettering("B",Vector3(11,4.115,.195),.519,.668,LIGHT)
 	_b.frame = Transform3D.IDENTITY
 	for s: int in [-1,1]:
 		for d: float in [.627,.682,.752]:
@@ -242,8 +272,11 @@ func _chair(x: float, north: float) -> void:
 
 func _parlor() -> void:
 	_b.frame = Transform3D(Basis(Vector3.UP,PI/2),Vector3.ZERO)
-	_finish_wall(.09,7.11,4)
-	_finish_wall(9.91,16.95,3,false)
+	_finish_wall(.09,3.46,2)
+	_casement(4.19,1.16)
+	_finish_wall(4.92,7.11,1)
+	_finish_wall(9.91,15.0,2,false)
+	_casement(15.73,1.16)
 	_sconce(5.31)
 	_sconce(11.095)
 	_picture(2.72,3.12,1.34,1.98)
@@ -272,11 +305,14 @@ func _parlor() -> void:
 	_sconce(8.16)
 	_picture(5.86,3.05,1.81,1.895)
 	_b.frame = Transform3D(Basis.IDENTITY,Vector3(0,0,-17))
-	_finish_wall(.12,6.762,3)
+	_casement(1.40,1.36)
+	_finish_wall(2.23,4.63,1)
+	_casement(5.46,1.36)
 	_picture(3.44,3.2,1.85,2.01)
 	_b.frame = Transform3D(Basis(Vector3.UP,PI),Vector3(6.88,0,0))
-	_finish_wall(.08,3.21,2)
-	_sconce(1.634)
+	_finish_wall(.08,1.994,1)
+	_sconce(1.08)
+	_french_casing(2.78)
 	_frame(4.68,2.022,.034,1.55,1.592,.059,GILT)
 	_b.frame = Transform3D.IDENTITY
 	for z: float in [6.75,10.25]:
@@ -290,10 +326,12 @@ func _parlor() -> void:
 
 func _library() -> void:
 	_b.frame = Transform3D(Basis(Vector3.UP,-PI/2),Vector3(22,0,-17))
-	_finish_wall(.11,7.66,4,false)
+	_finish_wall(.11,4.67,2,false)
+	_casement(5.4,1.16)
+	_finish_wall(6.13,7.66,1,false)
 	_picture(3.004,3.08,1.44,2.025)
 	_sconce(6.704)
-	_finish_wall(14.12,16.91,2)
+	_casement(15.50,1.16)
 	_sconce(10.9,3.49)
 	# Book bindings project from the spec's solid rows without extending past shelf edges.
 	var binding := [JADE,AZURE,WINE,WOOD,PLUM,WALNUT,ROSE]
@@ -313,7 +351,7 @@ func _library() -> void:
 					h = maxf(h,.334)
 				var pos := x+(k-10)*.112
 				var color: Color = binding[(j*4+k*k+k*3+int(x))%binding.size()]
-				_box(pos,y+h*.5,.461,.108,h,.161,color)
+				_box(pos,y+h*.5-.003,.461,.108,h+.006,.161,color)
 				_b.panel(pos,y+h-.054,.544,.092,.014,GILT)
 				_b.panel(pos,y+.033,.544,.082,.009,BRASS)
 				if k%3:
@@ -327,19 +365,21 @@ func _library() -> void:
 	_sconce(6.46)
 	_picture(8.60,3.426,1.695,2.125)
 	_b.frame = Transform3D(Basis.IDENTITY,Vector3(0,0,-17))
-	_finish_wall(15.25,17.76,1)
-	_finish_wall(19.24,21.91,1)
+	_casement(16.5,1.36)
+	_casement(20.5,1.36)
 	_frame(18.5,1.9,.045,1.306,1.18,.074,GILT)
 	_b.frame = Transform3D(Basis(Vector3.UP,PI),Vector3(22,0,0))
-	_finish_wall(.081,6.78,3,false)
-	_picture(3.433,2.87,1.9,2.257)
+	_finish_wall(.081,3.32,1,false)
+	_picture(1.70,2.87,1.9,2.257)
+	_french_casing(4.10)
+	_finish_wall(4.88,6.78,1,false)
 	_b.frame = Transform3D.IDENTITY
 	_chair(20.15,9.95)
 	_box(18.2,.009,-6.3,4.383,.013,3.726,JADE)
 	for s: int in [-1,1]:
-		_box(18.2+s*2.061,.018,-6.3,.037,.006,3.491,BRASS)
+		_box(18.2+s*2.061,.018,-6.3,.037,.006,3.416,BRASS)
 		_box(18.2,.018,-6.3+s*1.727,4.151,.006,.038,BRASS)
-		_box(18.2+s*1.201,.733,-6.3,.023,.027,1.82,GILT)
+		_box(18.2+s*1.201,.733,-6.3,.023,.027,1.781,GILT)
 		_box(18.2,.733,-6.3+s*.902,2.402,.027,.023,GILT)
 	# A reading pile left on the rug corner keeps the library lived-in.
 	_box(19.9,.053,-7.7,.36,.075,.26,WINE)
@@ -364,6 +404,10 @@ func _gallery() -> void:
 		_oval(Vector3(11+1.45*s,1.237,-11.05),Vector3(.102,.127,.101),GILT)
 		_oval(Vector3(11+1.45*s,2.246,-13.35),Vector3(.102,.127,.101),GILT)
 	_b.frame = Transform3D(Basis.IDENTITY,Vector3(11,0,-16.866))
+	# The deep lining joins the existing proscenium to the real wall.
+	for side: int in [-1,1]:
+		_box(side*3.025,3.25,-.071,.164,3.286,.153,WALNUT)
+		_box(0,3.25+side*1.725,-.071,6.214,.164,.153,WALNUT)
 	_frame(0,3.25,0,6.36,3.764,.083,WALNUT)
 	_frame(0,3.25,.024,6.192,3.597,.049,GILT)
 	_frame(0,3.25,.033,5.948,3.388,.055,BRASS)
@@ -382,57 +426,3 @@ func _gallery() -> void:
 		_oval(Vector3(side*3.745,5.261,.085),Vector3(.128,.129,.125),GILT)
 	_box(0,5.262,.075,7.453,.087,.089,BRASS)
 	_b.frame = Transform3D.IDENTITY
-
-
-# A layered mountain lake fills the old flat rectangle. Draw the silhouette of
-# each ridge as a strip so the view holds up from the gallery at arm's length.
-func _vista() -> void:
-	_b.frame = Transform3D(Basis.IDENTITY,Vector3(11,0,-16.898))
-	for j in 32:
-		var u := float(j)/31.0
-		var sky := Color("ffbb86").lerp(Color("75c4de"),smoothstep(.23,.97,u))
-		_b.panel(0,1.60+(j+.5)*3.30/32,0,5.90,3.30/32,sky)
-	_disc2(.821,3.811,.002,.401,Color("fff09a"))
-	for cloud: Array in [[-1.31,4.155,.57],[1.834,4.632,.46],[-2.36,3.728,.33],[1.57,3.71,.357]]:
-		var x: float = cloud[0]
-		var y: float = cloud[1]
-		var r: float = cloud[2]
-		_silhouette([_ellipse(x,y,r,r*.114),
-				_ellipse(x-r*.23,y+.049,r*.361,r*.361*.513),
-				_ellipse(x+r*.153,y+.057,r*.264,r*.132)],.004,IVORY)
-	for k in 3:
-		var col := [Color("99859a"),Color("646886"),Color("387481")]
-		var prev := Vector3.ZERO
-		for j in 97:
-			var x := -2.95+5.9*j/96
-			var h := 2.19+(.22-k*.042)*absf(x)+(.58-.225*k)
-			h += .152*sin(x*3.97+k*6.83)+.065*sin(x*9+k*12)+.023*sin(21*x+k)
-			var next := Vector3(x,h,.006+.002*k)
-			if j:
-				_b.face(Vector3(prev.x,1.6,prev.z),Vector3(next.x,1.6,next.z),next,col[k],prev)
-			prev = next
-	_b.panel(0,1.97,.013,5.9,.74,Color("75b3bc"))
-	for j in 16:
-		_b.panel(.821+.089*sin(j*12),2.319-j*.044,.015,.32+.083*cos(j*1.8),.018,Color("ffe5ab"))
-	for s: int in [-1,1]:
-		var trees: Array[PackedVector2Array] = []
-		for j in 26:
-			var u := float(j)/25
-			var x := s*(2.722-u*1.571)
-			var h := 1.121-u*.576+.126*sin(j*.774+s)
-			for row in 3:
-				var width := .209-.038*row
-				var y := 1.768+row*.172
-				trees.append(PackedVector2Array([Vector2(x-width,y),Vector2(x+width,y),
-						Vector2(x,y+h*(1-.15*row))]))
-		_silhouette(trees,.018,Color("275462"))
-		var shrubs: Array[PackedVector2Array] = []
-		for j in 8:
-			shrubs.append(_ellipse(s*(2.61-j*.271),1.741+.05*sin(j),.326,.326*.47))
-		_silhouette(shrubs,.02,Color("436c51"))
-	for j in 4:
-		var p := Vector3(-.616+.234*j,3.601+.138*sin(j),.021)
-		for s: int in [-1,1]:
-			var tip := p+Vector3(.109*s,.051,.0)
-			var wing := p+Vector3(.04*s,.046,0)
-			_b.face(p,tip if s > 0 else wing,wing if s > 0 else tip,INK)

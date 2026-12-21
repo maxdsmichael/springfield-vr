@@ -30,6 +30,8 @@ const PLAIN := ["shop", "office", "apartment", "warehouse"]
 
 var paint := StandardMaterial3D.new()
 var lights := preload("res://town/lights/windows.gd").new()
+var _cuts := {}
+var _holes: Array[Rect2] = []
 var _shell: Batch
 var _detail: Batch
 var _rng := RandomNumberGenerator.new()
@@ -41,7 +43,14 @@ var _style := 0     # which storefront construction that shop uses
 var _spout: float = INF   # downspout x in the current facade's frame, INF elsewhere
 
 
-func setup(_app: Node, lots: Array) -> void:
+func setup(_app: Node, lots: Array, windows: Array = []) -> void:
+	for window: Dictionary in windows:
+		var a: Array = window.box[0]
+		var b: Array = window.box[1]
+		var low := Vector3(a[0], a[1], a[2])
+		if not _cuts.has(window.room):
+			_cuts[window.room] = []
+		_cuts[window.room].append(AABB(low, Vector3(b[0], b[1], b[2]) - low))
 	add_child(lights)
 	lights.setup()
 	paint.vertex_color_use_as_albedo = true
@@ -64,7 +73,8 @@ func setup(_app: Node, lots: Array) -> void:
 		_detail.bake(self, "Trim " + str(block), paint, 128)
 	_shell = null
 	_detail = null
-	lights.finish()
+	_cuts.clear()
+	lights.finish(paint)
 
 
 func _build(lot: Dictionary) -> void:
@@ -103,6 +113,8 @@ func _build(lot: Dictionary) -> void:
 		var door := -8.0 if _kind == "plant" and not is_front else 0.0
 		if _kind == "moes" and is_front:
 			door = lot.entry.x - center.x
+		if lot.special:
+			_liner(lot.id, span + .086, lot.height, opening, door)
 		if _kind == "plant-office" and normal == Vector3.BACK:
 			continue
 		if is_front and FRONTS.has(_kind):
@@ -110,7 +122,7 @@ func _build(lot: Dictionary) -> void:
 			continue
 		if is_front and _kind in ["flanders", "milhouse"]:
 			preload("res://town/fronts/neighbors.gd").new().build(_shell, _detail, lights,
-					span + inset*2, h, _kind == "flanders")
+					span + inset*2, h, _kind == "flanders", self)
 			continue
 		if is_front and (_kind == "moes" or lot.id == "row-16"):
 			_shell.frame.origin.x += door
@@ -118,9 +130,11 @@ func _build(lot: Dictionary) -> void:
 			preload("res://town/fronts/tavern.gd").new().build(_shell, _detail, lights,
 					span + inset * 2, _kind != "moes")
 			continue
-		_facade(span + inset * 2, h, opening, is_front and _kind != "plant-office", door, house)
-		if _kind == "plant-office" and normal == Vector3.FORWARD:
-			_sign("EXECUTIVE OFFICE", 0, 3, 5, 0.78, _roof, CREAM)
+		_holes.clear()
+		if lot.special:
+			_room_side(lot.id, span + inset * 2, h, opening, door)
+			continue
+		_facade(span, h, opening, is_front, door, house)
 		if is_front and _kind != "plant-office":
 			_shell.frame.origin.x += door
 			_detail.frame = _shell.frame
@@ -137,19 +151,64 @@ func _build(lot: Dictionary) -> void:
 			_tower(Vector3(x, 0, -36))
 
 
-func _facade(span: float, h: float, opening: bool, street: bool, door: float, house: bool) -> void:
-	var clear := 1.0 if opening else 0.0
-	for side in [-1.0, 1.0]:
-		var width: float = span * 0.5 - door * side - clear
-		var x: float = door + side * (clear + width * 0.5)
-		_shell.panel(x, h * 0.5, 0, width, h, _wall)
-		_shell.panel(x, 0.17, 0.012, width, 0.34, _wall.darkened(0.32))
-		_detail.panel(x, 0.35, 0.017, width, 0.03, INK)
+# Once an interior sleeps, its street-facing shell is still there, but
+# the back of a single-sided facade is invisible. Keep a return face
+# within the wall thickness so the next street can't show through it.
+func _liner(id: String, span: float, h: float, opening: bool, door: float) -> void:
+	var base := _shell.frame
+	_shell.frame = base.rotated_local(Vector3.UP, PI)
+	var local := _shell.frame.affine_inverse()
+	var cuts: Array[Rect2] = []
+	for box: AABB in _cuts.get(id, []):
+		var r := local * box
+		if absf(r.get_center().z) < .1 and r.size.z <= .14:
+			cuts.append(Rect2(r.position.x, r.position.y, r.size.x, r.size.y))
+	if opening or (id == "plant-office" and base.basis.z == Vector3.BACK):
+		var half := 4.36 if id == "kwik" else 1.0
+		cuts.append(Rect2(-door - half, 0, 2 * half, 2.3))
+	_shell.pierced(0, h * .5, .022, span, h, _wall.darkened(.46), cuts)
+	_shell.frame = base
+
+
+# Match the room's cuts directly in wall space. The PC manifest has
+# already applied the offsets of the pool room and the executive annex.
+func _room_side(id: String, span: float, h: float, opening: bool, door: float) -> void:
+	var local := _shell.frame.affine_inverse()
+	for box: AABB in _cuts.get(id, []):
+		var r := local * box
+		if absf(r.get_center().z) > .1 or r.size.z > .14:
+			continue
+		var center := r.get_center()
+		var hole := Rect2(r.position.x, r.position.y, r.size.x, r.size.y)
+		_holes.append(hole)
+		if id == "moes":
+			preload("res://town/fronts/tavern.gd").new().side_light(_shell, _detail, lights, hole)
+			continue
+		lights.clear(_shell.frame, center.x, center.y, r.size.x, r.size.y, center.z)
+		_surround(hole, true)
+	if opening and _kind == "school":
+		_entry(door, true, span)
+	if id == "flanders":
+		# The bedroom storey sits above the playable ground floor.
+		for i in 3:
+			_window((i - 1) * span * .292, 4.15, 1.36, 1.29, true)
+	if id == "plant-office" and _shell.frame.basis.z == Vector3.FORWARD and _holes.is_empty():
+		_sign("EXECUTIVE OFFICE", 0, 3, 5, 0.78, _roof, CREAM)
+	_skin(span, h, opening, door)
+
+
+func _skin(span: float, h: float, opening: bool, door: float) -> void:
 	if opening:
-		_shell.panel(door, (h + 2.3) / 2, 0, 2, h - 2.3, _wall)
-	_shell.panel(0, h - 0.12, 0.018, span, 0.24, _wall.darkened(0.24))
+		_holes.append(Rect2(door - 1, 0, 2, 2.3))
+	_shell.pierced(0, h * .5, 0, span, h, _wall, _holes)
+	_shell.pierced(0, .17, .012, span, .34, _wall.darkened(.32), _holes)
+	_detail.pierced(0, .35, .017, span, .03, INK, _holes)
+	_shell.pierced(0, h - .12, .018, span, .24, _wall.darkened(.24), _holes)
 	for side in [-1, 1]:
-		_detail.panel(side * (span / 2 - 0.09), h / 2, 0.024, 0.18, h, _wall.darkened(0.16))
+		_detail.pierced(side * (span / 2 - .09), h / 2, .024, .18, h, _wall.darkened(.16), _holes)
+
+
+func _facade(span: float, h: float, opening: bool, street: bool, door: float, house: bool) -> void:
 	if _kind in PLAIN:
 		_cornice(span, h)
 	var floors := maxi(1, roundi(h / 3.15))
@@ -202,53 +261,54 @@ func _facade(span: float, h: float, opening: bool, street: bool, door: float, ho
 			_window(x, y, width, 1.73 if shop else 1.28, house)
 	if street or (opening and _kind != "plant"):
 		_entry(door, opening, span)
+	_skin(span, h, opening, door)
 
 
+# A recessed light, not a blue plate. The original goods were drawn on
+# the street side of the window. Put the entire display behind the glass.
 func _window(x: float, y: float, w: float, h: float, house: bool, display := false) -> void:
-	lights.glass(_shell.frame, x, y, w, h)
-	var glass := Color("#80bbce")
-	if _kind == "moes":
-		glass = Color("#d98274")
-	elif _kind in ["office", "plant-office", "plant"]:
-		glass = Color("#5386a4")
-	elif _rng.randf() < 0.2:
-		glass = Color("#ffce85")
-	_shell.panel(x, y, 0.032, w, h, INK)
-	_shell.panel(x, y, 0.043, w - 0.09, h - 0.09, CREAM)
-	_shell.panel(x, y, 0.055, w - 0.22, h - 0.22, glass)
-	_detail.panel(x, y, 0.063, 0.055, h - 0.2, INK)
-	_detail.panel(x, y + h * 0.13, 0.071, w - 0.2, 0.052, INK)
-	_detail.box(Vector3(x, y - h / 2, 0.076), Vector3(w + 0.14, 0.085, 0.18), CREAM)
-	if _kind == "moes":
-		for i in 3:
-			var a := Vector3(x + (i - 1) * (w - 0.26) / 3, y, 0.08)
-			var right := Vector3((w - 0.26) / 6, 0, 0)
-			var up := Vector3(0, h * 0.4, 0)
-			_detail.face(a - up, a + right, a + up, Color("#ffbf6a"), a - right)
-	else:
-		var a := Vector3(x - w * 0.39, y - h * 0.04, 0.059)
-		var rise := Vector3(w * 0.19, h * 0.32, 0)
-		var line := Vector3(w * 0.065, 0, 0)
-		_detail.face(a, a + line, a + rise + line, glass.lightened(0.46), a + rise)
+	var hole := Rect2(x - w / 2 + .11, y - h / 2 + .11, w - .22, h - .22)
+	_holes.append(hole)
+	var shop := display and _kind == "shop" and w > 1.1
+	var depth := 1.26 if shop else minf(1.06, w * .68)
+	lights.recess(_shell.frame, x, y, hole.size.x, hole.size.y, .027, depth, shop, _shop == 0)
+	_surround(hole, false)
 	if house:
 		for side in [-1, 1]:
-			var sx: float = x + side * (w / 2 + 0.16)
-			_detail.panel(sx, y, 0.039, 0.28, h, _roof)
+			var sx: float = x + side * (w / 2 + .16)
+			_detail.panel(sx, y, .039, .28, h, _roof)
 			for i in 5:
-				_detail.panel(sx, y + (i - 2) * 0.21, 0.048, 0.21, 0.033, _roof.darkened(0.3))
-	if _kind == "kwik":
-		_detail.panel(x, y - 0.5, 0.08, w - 0.25, 0.05, INK)
-		for i in 6:
-			var sx := x + (i - 2.5) * (w - 0.4) / 6
-			var size := _rng.randf_range(0.23, 0.49)
-			_detail.panel(sx, y - 0.48 + size / 2, 0.084, (w - 0.6) / 6, size, Color(WALLS[i]))
-			_detail.panel(sx, y - 0.36, 0.091, (w - 0.85) / 6, 0.065, CREAM)
-	elif _kind == "shop" and display and w > 1.1:
+				_detail.panel(sx, y + (i - 2) * .21, .048, .21, .033, _roof.darkened(.3))
+	if shop:
+		var base := _detail.frame
+		_detail.frame = base.translated_local(Vector3.FORWARD * .45)
 		_display(x, y, w, h)
+		_detail.frame = base
 	elif _kind == "apartment" or (_kind == "shop" and y > 2.6):
-		# A projecting head over the flats' windows, resting on the frame.
-		_shell.box(Vector3(x, y + h / 2 + 0.065, 0.025), Vector3(w + 0.26, 0.15, 0.09),
-				_wall.darkened(0.28))
+		_shell.box(Vector3(x, y + h / 2 + .065, .025), Vector3(w + .26, .15, .09),
+				_wall.darkened(.28))
+
+
+func _surround(hole: Rect2, real_room: bool) -> void:
+	var x := hole.get_center().x
+	var y := hole.get_center().y
+	var w := hole.size.x
+	var h := hole.size.y
+	var rim := _roof.darkened(.44) if real_room else INK
+	var sash := METAL.lightened(.3) if _kind in ["plant", "plant-office"] else CREAM
+	var border := .087 if real_room else .11
+	for side: float in [-1.0, 1.0]:
+		_shell.panel(x + side * (w + border) / 2, y, .032, border, h, rim)
+		_shell.panel(x, y + side * (h + border) / 2, .032, w + 2 * border, border, rim)
+		_shell.panel(x + side * (w + .061) / 2, y, .045, .061, h, sash)
+		_shell.panel(x, y + side * (h + .061) / 2, .045, w + .122, .061, sash)
+	var sill := .17 if real_room else .35
+	_detail.box(Vector3(x, hole.position.y - .088, .072), Vector3(w + sill, .085, .18), sash)
+	if real_room:
+		# The office, homes and classroom own their interior mullions.
+		return
+	_detail.box(Vector3(x, y, .056), Vector3(.046, h, .045), rim)
+	_detail.box(Vector3(x, y + h * .16, .063), Vector3(w, .046, .048), rim)
 
 
 func _entry(x: float, opening: bool, span := 0.0) -> void:
@@ -259,22 +319,23 @@ func _entry(x: float, opening: bool, span := 0.0) -> void:
 				Vector3(0.14, 2.3, 0.13), _roof)
 	_shell.box(Vector3(x, 2.387, 0.067), Vector3(2 * half + 0.34, 0.16, 0.15), _roof)
 	if not opening:
-		_shell.panel(x, 1.15, 0.045, half * 2, 2.3, INK)
-		_shell.panel(x, 1.13, 0.054, half * 2 - 0.08, 2.24, _roof.lightened(0.19))
-		_detail.panel(x, 1.69, 0.07, 0.76, 0.68, CREAM)
-		_detail.panel(x, 1.69, 0.08, 0.66, 0.58, Color("#89b4cc"))
+		var cut := Rect2(x - .33, 1.4, .66, .58)
+		_holes.append(cut)
+		_shell.pierced(x, 1.15, .045, half * 2, 2.3, INK, [cut])
+		_shell.pierced(x, 1.13, .054, half * 2 - .08, 2.24, _roof.lightened(.19), [cut])
+		_detail.pierced(x, 1.69, .07, .76, .68, CREAM, [cut])
+		lights.recess(_shell.frame, x, 1.69, .66, .58, .063, .76)
 		_detail.panel(x, 0.64, 0.07, 0.76, 0.92, _roof)
 		_detail.box(Vector3(x + 0.43, 1.05, 0.1), Vector3(0.085, 0.085, 0.12), GOLD)
 	_detail.box(Vector3(x - half - 0.32, 1.98, 0.08), Vector3(0.18, 0.32, 0.18), INK)
 	_detail.box(Vector3(x - half - 0.32, 1.98, 0.125), Vector3(0.19, 0.22, 0.17), CREAM)
 	if _kind != "shop" or opening:
 		return
-	# A transom light on the door lintel. Its glass sits behind the night
-	# pane at .057, so a lit flat glows through it without flicker.
-	_shell.panel(x, 2.65, 0.04, 1.3, 0.5, CREAM)
-	_shell.panel(x, 2.65, 0.049, 1.16, 0.38, Color("#89b4cc"))
-	_detail.panel(x, 2.65, 0.063, 0.05, 0.36, INK)
-	lights.glass(_shell.frame, x, 2.65, 1.37, 0.6)
+	var transom := Rect2(x - .58, 2.47, 1.16, .36)
+	_holes.append(transom)
+	_shell.pierced(x, 2.65, .04, 1.3, .5, CREAM, [transom])
+	_detail.panel(x, 2.65, .063, .05, .36, INK)
+	lights.recess(_shell.frame, x, 2.65, 1.16, .36, .028, .79)
 	if _style == 2 and span > 2 * (absf(x) + half + 1.4):
 		_blade(x + half + 0.78)
 
@@ -311,15 +372,15 @@ func _front(w: float, house: bool) -> void:
 	if house:
 		var aw := 1.23
 		_shell.box(Vector3(0, 2.53, 0.5), Vector3(aw * 2, 0.13, 1.05), CREAM)
-		_shell.face(Vector3(-aw, 2.59, 1.025), Vector3(aw, 2.59, 1.025),
+		_shell.face(Vector3(-aw, 2.595, 1.025), Vector3(aw, 2.595, 1.025),
 				Vector3(0, 3.27, 1.025), _wall)
-		_shell.face(Vector3(aw, 2.59, -0.065), Vector3(-aw, 2.59, -0.065),
+		_shell.face(Vector3(aw, 2.595, -0.065), Vector3(-aw, 2.595, -0.065),
 				Vector3(0, 3.27, -0.065), _wall)
 		for side in [-1, 1]:
 			var saved := _shell.frame
 			_shell.frame = saved * Transform3D(Basis(Vector3.BACK, -side * atan2(0.68, aw)),
 					Vector3(side * aw / 2, 2.96, 0.5))
-			_shell.box(Vector3.ZERO, Vector3(Vector2(aw, 0.68).length() + 0.15, 0.11, 1.16), _roof)
+			_shell.box(Vector3.ZERO, Vector3(Vector2(aw, 0.68).length() + 0.15, 0.11, 1.16 + .012 * side), _roof)
 			_shell.frame = saved
 	elif _kind == "shop":
 		_storefront(w)
@@ -447,25 +508,63 @@ func _shelf(x: float, y: float, w: float, tint: Color) -> void:
 				Vector3(0.05, 0.42, 0.1), tint)
 
 
-# Goods behind the shop glass, matching the trade on the sign. They sit in
-# front of the opaque pane, past z .07, so the night pane at .057 can glow
-# behind them without touching their faces.
+# Rounded rolls can be seen from the side when the player leans in.
+func _bagel(center: Vector3, radius: float, tilt: float, tint: Color) -> void:
+	var base := _detail.frame
+	_detail.frame = base * Transform3D(Basis(Vector3.RIGHT, tilt), center)
+	var rise := Vector3.BACK * radius * .345
+	var p := Vector3.RIGHT * radius
+	for j in 12:
+		var angle := TAU * (j + 1) / 12
+		var q := Vector3(cos(angle), sin(angle) * .92, 0) * radius
+		var a := p * .63 + rise
+		var b := q * .63 + rise
+		var lower_a := p * .93 - rise * .67
+		var lower_b := q * .93 - rise * .67
+		var lip_a := p * .93 + rise * .67
+		var lip_b := q * .93 + rise * .67
+		_detail.face(lower_a, lower_b, lip_b, tint.darkened(.11), lip_a)
+		_detail.face(lip_a, lip_b, b, tint, a)
+		_detail.face(a, b, q * .19, tint.darkened(.21), p * .19)
+		_detail.face(lower_b, lower_a, a - 2 * rise, tint.darkened(.15), b - 2 * rise)
+		_detail.face(b - 2 * rise, a - 2 * rise, p * .19, tint.darkened(.36), q * .19)
+		# A narrow warm rim under the display lamp goes out with the block.
+		if j < 5 or (tilt < -1.0 and j >= 7):
+			var offset := rise * .13
+			lights.highlight(_detail.frame, lip_a + offset, lip_b + offset,
+					b + offset, a + offset, tint.darkened(.43))
+		p = q
+	_detail.frame = base
+
+
+# Each shop displays the stock named on its sign.
 func _display(x: float, y: float, w: float, h: float) -> void:
 	var deck := y - h / 2 + 0.15
 	var trim := Color(SHOP_TRIM[_shop])
 	var pane := Color(SHOP_PANE[_shop])
-	_detail.box(Vector3(x, deck - 0.05, 0.145), Vector3(w - 0.3, 0.1, 0.15), TIMBER)
+	_detail.box(Vector3(x, deck - 0.05, 0.145), Vector3(w - 0.3, 0.1, .28 if _shop == 0 else .15), TIMBER)
 	var wide := w >= 1.9
 	match _shop:
-		0:  # trays of buns, one row on the deck and one raised
-			_shelf(x, deck + 0.42, w - 0.6, trim)
-			var buns := 4 if w >= 1.6 else 2
-			for tier in 2:
-				var ty := deck + tier * 0.44
-				for i in buns:
-					var bx := x + (i - (buns - 1) * 0.5) * (w - 0.8) / buns
-					_detail.box(Vector3(bx, ty + 0.06, 0.14), Vector3(0.16, 0.12, 0.13), pane)
-					_detail.box(Vector3(bx, ty + 0.13, 0.14), Vector3(0.11, 0.05, 0.09), CREAM)
+		0:
+			_shelf(x, deck + .42, w - .53, trim)
+			_detail.box(Vector3(x, deck + .448, .064), Vector3(w - .50, .046, .036), GOLD)
+			var count := maxi(2, floori((w - .6) / .285))
+			var pitch := (w - .58) / count
+			var pattern := hash(_detail.frame * Vector3(x, y, 0))
+			for i in count:
+				var seed_value := (pattern >> i) & 7
+				var radius := minf(pitch * .42, .097 + seed_value * .0026)
+				var bx := x + (i - (count - 1) * .5) * pitch
+				var crust := Color("ffcd78").darkened(.026 * seed_value)
+				if i != posmod(pattern, count):
+					var lean := -.14 - .034 * seed_value
+					_bagel(Vector3(bx,deck + .445 + radius * .91,.112),radius,lean,crust)
+				if i % 2 == 0:
+					var stack := 2 + seed_value % 3
+					for j in stack:
+						var top := j == stack - 1
+						var at := Vector3(bx + (.014 if top else 0),deck + (.345 + j * .69) * radius,.13)
+						_bagel(at, radius, -1.47 if top else -PI/2, crust.lightened(.04 * j))
 		1:  # tyres standing on the deck and a tin of oil
 			for side in ([-1.0, 1.0] if wide else [0.0]):
 				var tx: float = x + side * 0.45

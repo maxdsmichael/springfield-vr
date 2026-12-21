@@ -112,7 +112,11 @@ def clear_entrance(part):
     bm.free()
 
 
-positions, faces, colours = [], [], []
+# The standalone pool scene still sees the study's original windows.
+# Keep them separate so the PC town can supply its actual street instead.
+fixtures = ([], [], [])
+windows = ([], [], [])
+lintels = set()
 for obj in scene.objects:
     if obj.type not in ('MESH', 'CURVE', 'FONT') or obj.hide_render:
         continue
@@ -128,6 +132,16 @@ for obj in scene.objects:
     if not part.polygons:
         evaluated.to_mesh_clear()
         continue
+    name = obj.name.split('.')[0]
+    if name == 'Lintel':
+        # Some studies contain two copies of each rail, exactly coincident.
+        key = tuple(sorted(tuple(round(x, 5) for x in v.co) for v in part.vertices))
+        if key in lintels:
+            evaluated.to_mesh_clear()
+            continue
+        lintels.add(key)
+    glazing = bar and name in ('Window divider', 'Window frame', 'Diamond', 'Lintel')
+    positions, faces, colours = windows if glazing else fixtures
     base = len(positions)
     positions.extend(v.co + offset for v in part.vertices)
     survey.add(positions[base:], (p.vertices for p in part.polygons), material(obj.name))
@@ -141,7 +155,7 @@ for obj in scene.objects:
         colours.extend([tuple(min(1, c * shade) for c in rgb[:3]) + (1.0,)] * len(poly.vertices))
     evaluated.to_mesh_clear()
 
-if not faces:
+if not fixtures[1]:
     output.unlink(missing_ok=True)
     print('BAKED empty scenery for', spec['room'])
     sys.exit(0)
@@ -157,16 +171,19 @@ report = json.loads(report_path.read_text(encoding='utf-8'))
 report['acoustics'] = survey.measure(spec)
 report_path.write_text(json.dumps(report, indent=1), encoding='utf-8')
 
-mesh = bpy.data.meshes.new('Tavern')
-mesh.from_pydata(positions, [], faces)
-paint = mesh.color_attributes.new(name='Color', type='BYTE_COLOR', domain='CORNER')
-paint.data.foreach_set('color', [c for rgba in colours for c in rgba])
-scenery = bpy.data.objects.new('Tavern', mesh)
-scene.collection.objects.link(scenery)
 bpy.ops.object.select_all(action='DESELECT')
-scenery.select_set(True)
-bpy.context.view_layer.objects.active = scenery
+for label, (positions, faces, colours) in [('Tavern', fixtures), ('StudyWindows', windows)]:
+    if not faces:
+        continue
+    mesh = bpy.data.meshes.new(label)
+    mesh.from_pydata(positions, [], faces)
+    paint = mesh.color_attributes.new(name='Color', type='BYTE_COLOR', domain='CORNER')
+    paint.data.foreach_set('color', [c for rgba in colours for c in rgba])
+    scenery = bpy.data.objects.new(label, mesh)
+    scene.collection.objects.link(scenery)
+    scenery.select_set(True)
+    bpy.context.view_layer.objects.active = scenery
 bpy.ops.export_scene.gltf(filepath=str(output), export_format='GLB', use_selection=True,
                           export_materials='NONE', export_vertex_color='ACTIVE',
                           export_normals=False, export_texcoords=False, export_cameras=False)
-print('BAKED tavern:', len(faces), 'faces')
+print('BAKED tavern:', len(fixtures[1]) + len(windows[1]), 'faces')

@@ -28,10 +28,22 @@ func build(shell: Batch, detail: Batch, lights: Node, w: float, music: bool) -> 
 	_service_wall(west + run/2,run)
 	for s: float in [-1,1]:
 		var end := 4.76 if s < 0 else east
-		# Wrap the reveal just past the indoor jamb so their ends never share a plane.
-		wall.box(Vector3(s*(end+.994)/2,1.565,-.025),Vector3(end-.994,3.13,.12),STONE)
+		# The room origin is 4.8 m west of the doorway. These two cuts
+		# match the south wall openings over the booths in rooms/moes.
+		var x := s * 2.1
+		var hole := Rect2(x - .94, 1.21, 1.88, 1.04)
+		var center := s * (end + .994) / 2
+		wall.pierced(center, 1.41, .035, end - .994, 2.82, STONE, [hole])
+		wall.box(Vector3(center, 2.975, -.025), Vector3(end - .994, .31, .12), STONE)
+		var corner := Vector3(s * end, 0, .035)
+		var back := Vector3.FORWARD * (.012 if s < 0 else .053)
+		var high := Vector3.UP * 2.82
+		if s < 0:
+			wall.face(corner, corner + high, corner + high + back, STONE, corner + back)
+		else:
+			wall.face(corner, corner + back, corner + back + high, STONE, corner + high)
 		wall.box(Vector3(s*(end+1)/2,.128,.044),Vector3(end-1,.232,.065),MORTAR)
-		_diamonds(s*2.88,1.77,2.17,1.36)
+		_diamonds(x, 1.73, 1.88, 1.04)
 		_bricks(s*2.72,.61,s)
 		_bricks(s*(1.64 if s < 0 else 3.56),2.69,s)
 	wall.box(Vector3(0,2.718,-.025),Vector3(1.988,.824,.12),STONE)
@@ -112,72 +124,113 @@ func _bricks(x: float,y: float,s: float) -> void:
 		trim.panel(sx,sy,.067,.367,.096,Color("c07843"))
 
 
-func _diamonds(x: float,y: float,w: float,h: float) -> void:
-	wall.box(Vector3(x,y,.067),Vector3(w+.36,h+.30,.124),EDGE)
-	wall.panel(x,y,.137,w+.282,h+.22,WOOD)
-	wall.panel(x,y,.145,w+.09,h+.09,EDGE)
-	trim.box(Vector3(x,y-h/2-.058,.133),Vector3(w+.26,.105,.19),WOOD)
-	for s: float in [-1,1]:
-		trim.box(Vector3(x+s*(w/2+.028),y,.157),Vector3(.055,h+.04,.09),WOOD)
-	# Red glass warms to amber at night. A single sheet behind the green
-	# inserts keeps the diamonds continuous across each row.
-	var cols := 5
-	var rows := 4
-	var dx := w/cols
-	var dy := h/rows
-	var left := x-w/2
-	var bottom := y-h/2
-	trim.panel(x,y,.154,w,h,Color("d7472c"))
-	lamps.pane(trim.frame,Vector3(left,bottom,.162),Vector3.RIGHT*w,Vector3.UP*h,Color("ff9c2f"))
-	var right := Vector3.RIGHT*dx*.5
-	var up := Vector3.UP*dy*.5
-	for j in rows:
-		for i in cols:
-			var mid := Vector3(left+dx*(i+.5),bottom+dy*(j+.5),.170)
-			trim.face(mid-up,mid+right,mid+up,EDGE,mid-right)
-			mid.z = .179
-			var tint := Color("579636") if (i+2*j)%3 != 0 else Color("65ac41")
-			trim.face(mid-up*.87,mid+right*.87,mid+up*.87,tint,mid-right*.87)
-			mid.z = .187
-			lamps.diamond(trim.frame,mid,right*.87,up*.87,Color("b2ec43"))
-			# A narrow bevel catches the sky on the upper-left edge.
-			mid.z = .194
-			trim.face(mid+up*.83,mid-right*.83,mid-right*.66,Color("9ece57"),mid+up*.66)
+# Each frame surrounds a real hole. The rails finish at the sides of the
+# stiles, so no two front faces overlap in the corners.
+func _frame(x: float, y: float, w: float, h: float, rim: float,
+		back: float, front: float, paint: Color) -> void:
+	var z := (front + back) * 0.5
+	for s: float in [-1, 1]:
+		wall.box(Vector3(x + s * (w + rim) / 2, y, z), Vector3(rim, h, front - back), paint)
+		wall.box(Vector3(x, y + s * (h + rim) / 2, z), Vector3(w + rim * 2, rim, front - back), paint)
+
+
+func side_light(shell: Batch, detail: Batch, lights: Node, hole: Rect2) -> void:
+	wall = shell
+	trim = detail
+	lamps = lights
+	_diamonds(hole.get_center().x, hole.get_center().y, hole.size.x, hole.size.y)
+
+
+func _diamonds(x: float, y: float, w: float, h: float) -> void:
+	_frame(x, y, w, h, .122, -.005, .129, EDGE)
+	_frame(x, y, w + .05, h + .05, .078, .129, .162, WOOD)
+	trim.box(Vector3(x, y - h/2 - .079, .197), Vector3(w + .278, .076, .07), WOOD)
+	# Local zero sits 65 mm outside the room. Place the glass halfway
+	# through the 60 mm wall, in the same plane as the generated collider.
+	var dx := w / 5
+	var dy := h / 4
+	var right := Vector3.RIGHT * dx * .5
+	var up := Vector3.UP * dy * .5
+	var corners := [right, up, -right, -up]
+	for j in 4:
+		for i in 5:
+			var mid := Vector3(x - w/2 + dx*(i+.5), y - h/2 + dy*(j+.5), -.035)
+			var green := Color("73b842") if (i + 2*j) % 3 else Color("8ed455")
+			green.a = .47
+			lamps.facet(wall.frame, mid - up*.88, mid + right*.88, mid + up*.88, green, mid - right*.88)
+			# Four ruby corners, a lead border and one green centre tile
+			# partition each cell. No stacked glass or night overlay.
+			for k in 4:
+				var a: Vector3 = corners[k]
+				var b: Vector3 = corners[(k + 1) % 4]
+				var red := Color("ed5031") if (i + j + k) % 2 else Color("e9412c")
+				red.a = .39
+				lamps.facet(wall.frame, mid+a, mid+a+b, mid+b, red)
+				var p := mid + a
+				var q := mid + b
+				var r := mid + b*.88
+				var t := mid + a*.88
+				var lip := Vector3.BACK * .006
+				wall.face(p+lip, q+lip, r+lip, EDGE, t+lip)
+				wall.face(t-lip, r-lip, q-lip, EDGE, p-lip)
+				wall.face(p-lip, q-lip, q+lip, EDGE, p+lip)
+				wall.face(r-lip, t-lip, t+lip, Color("70405a"), r+lip)
 
 
 func _music(w: float) -> void:
 	# Let the front wrap slightly beyond the side panels facing the alley.
 	# The top trim also clears the flat roof slab at 4.985 m.
-	wall.box(Vector3(0,2.5,-.04),Vector3(w+.048,5,.08),COPPER)
+	var cuts: Array[Rect2] = [Rect2(-.685, .12, 1.37, 2.325)]
+	for s: float in [-1, 1]:
+		cuts.append(Rect2(s * 3.29 - 2.18, .596, 4.36, 1.9))
+	wall.pierced(0, 2.5, 0, w + .048, 5, COPPER, cuts)
 	wall.box(Vector3(0,3.03,.079),Vector3(w+.09,.136,.21),Color("8b3931"))
 	wall.box(Vector3(0,4.88,.096),Vector3(w+.12,.16,.23),Color("ffc04f"))
 	wall.lettering("KING TOOT'S", Vector3(0,4.235,.06),7.8,.84,EDGE)
 	wall.lettering("M U S I C   S T O R E", Vector3(0,3.506,.06),6.6,.39,EDGE)
 	for s: float in [-1,1]:
 		var x := s*3.29
-		wall.box(Vector3(x,1.546,.034),Vector3(4.62,2.17,.15),Color("ffba52"))
-		wall.panel(x,1.546,.119,4.47,2.014,EDGE)
-		wall.panel(x,1.546,.126,4.36,1.9,Color("659b9e"))
+		_frame(x, 1.546, 4.36, 1.90, .13, -.008, .109, Color("ffba52"))
+		_frame(x, 1.546, 4.36, 1.90, .055, .109, .14, EDGE)
+		lamps.recess(wall.frame, x, 1.546, 4.36, 1.9, .115, 1.24)
+		# The sleeves and hanging records sit behind the shop glass.
+		var front := trim.frame
+		trim.frame = front.translated_local(Vector3.FORWARD * .39)
 		for i in 10:
 			var rx := x+(i-4.5)*.428
 			var cover := Color.from_hsv(fmod(.142*i+.69*s+1,1),.58,.88)
 			trim.panel(rx,.865,.147,.42,.417,cover)
 			trim.panel(rx,.931,.155,.33,.039,EDGE)
 			trim.panel(rx,.868,.158,.27,.027,Color.WHITE)
-		wall.box(Vector3(x,.664,.158),Vector3(4.43,.12,.18),EDGE)
+		trim.box(Vector3(x,.587,.158),Vector3(4.35,.158,.18),EDGE)
+		trim.box(Vector3(x,.648,.254),Vector3(4.34,.032,.012),Color("ffba52"))
 		for i in 3:
 			var cx := x+(i-1)*1.17
+			trim.box(Vector3(cx, 2.404, .157), Vector3(.022, .34, .012), EDGE)
 			_disc(Vector3(cx,1.77,.166),.489,EDGE)
 			_disc(Vector3(cx,1.77,.174),.161,Color("ffd556") if i != 1 else RED)
 			_disc(Vector3(cx,1.77,.181),.032,EDGE)
+		trim.frame = front
 		var ex := s*4.88
 		trim.box(Vector3(ex,4,.055),Vector3(1.39,1.22,.12),Color("f7b83e"))
 		trim.panel(ex,4,.136,1.27,1.08,Color("9a3231"))
 		_disc(Vector3(ex-.14,3.84,.161),.196,Color("ffe97f"))
 		trim.panel(ex+.01,4.09,.168,.093,.56,Color("ffe97f"))
 		trim.panel(ex+.15,4.34,.177,.3,.104,Color("ffe97f"))
-	wall.box(Vector3(0,1.27,.089),Vector3(1.56,2.54,.18),EDGE)
-	wall.panel(0,1.23,.184,1.37,2.43,Color("60929c"))
+	_frame(0, 1.2825, 1.37, 2.325, .095, -.008, .179, EDGE)
+	lamps.recess(wall.frame, 0, 1.2825, 1.37, 2.325, .173, 1.38)
+	# A short stack of amplifiers at the back of the shop entrance.
+	for i in 2:
+		var y := .285 + .559 * i
+		trim.box(Vector3(-.304, y, -.87), Vector3(.81, .543, .456), EDGE)
+		for side: float in [-1, 1]:
+			var foot := .092 if i == 0 else .016
+			trim.box(Vector3(-.304 + side*.292, y - .2715 - foot/2, -.87),
+					Vector3(.11, foot, .371), Color("412938"))
+		trim.panel(-.304, y-.045, -.633, .735, .37, Color("76576a"))
+		trim.panel(-.304, y+.186, -.632, .734, .064, Color("fac365"))
+		for knob in 5:
+			_disc(Vector3(-.579 + knob*.108, y+.186, -.622), .023, EDGE)
 	wall.panel(0,1.58,.19,.84,.29,EDGE)
 	trim.lettering("BACK IN 5",Vector3(0,1.58,.20),.74,.17,Color.WHITE)
 	trim.box(Vector3(.53,1.14,.233),Vector3(.077,.54,.09),Color("f3cb59"))

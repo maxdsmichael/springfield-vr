@@ -7,7 +7,7 @@ const GOLD := Color("efb34f")
 const STONE := Color("e4bf89")
 const TRIM := Color("fcdfae")
 const SLATE := Color("396861")
-const GLASS := Color("7db4ca")
+const GLASS := Color(.55,.79,.9,.12)
 const CREAM := Color("fff4cd")
 const RED := Color("c24d40")
 const BLUE := Color("3177a4")
@@ -17,10 +17,11 @@ const ORANGE := Color("ed8d36")
 
 var _paint := StandardMaterial3D.new()
 var _mesh: Batch
+var _glass: Batch
 var _solid: StaticBody3D
 
 
-func setup(_app: Node, lots: Array) -> void:
+func setup(app: Node, lots: Array) -> void:
 	_paint.vertex_color_use_as_albedo = true
 	_paint.vertex_color_is_srgb = true
 	_paint.roughness = .95
@@ -33,12 +34,15 @@ func setup(_app: Node, lots: Array) -> void:
 		_solid.collision_layer = Layers.WORLD | Layers.HAND_WORLD
 		add_child(_solid)
 		_mesh = Batch.new()
+		_glass = Batch.new()
 		match lot.id:
 			"school": _playground()
 			"plant": _works(lot.outlet.x)
 			"mansion": _estate(lot.outlet.x)
 		_mesh.bake(_solid, "Grounds", _paint, 150)
+		_glass.bake(_solid, "Booth glass", app.shells.lights.glazing, 150)
 	_mesh = null
+	_glass = null
 
 
 func _block(center: Vector3, size: Vector3, basis := Basis.IDENTITY) -> void:
@@ -135,6 +139,182 @@ func _estate(drain: float) -> void:
 			_post(-125+16.8*side,-102+i*2.6,.7,.66,1.73,Color("568557"),.78)
 	_booth(-117,-80.25,SLATE,STONE,"ESTATE SECURITY")
 	_sign("BURNS MANOR",-132.14,1.37,-76.66,4.86,1.02,SLATE,GOLD)
+	_rear_garden()
+
+
+# The gallery and its central pane look due north along x = -125.
+# Keep the middle open above the armillary so the peaks are still visible.
+func _rear_garden() -> void:
+	var center := Vector3(-125, 0, -111)
+	# Tile the whole crossing, including its compass rose, on one plane.
+	# The gravel arms end exactly at the four sides of the tiled square.
+	for side: float in [-1, 1]:
+		_walk(-125, -111 + side * 4.6, 1.9, 4.6)
+		_walk(-125 + side * 8.05, -111, 11.5, 1.9)
+		for sign_z: float in [-1, 1]:
+			_parterre(center, side, sign_z)
+			var pot := center + Vector3(side * 10, 0, sign_z * 2.25)
+			_post(pot.x, pot.z, 0, .59, .71, STONE, 1.32)
+			_post(pot.x, pot.z, .53, .15, 1.08, TRIM)
+			_post(pot.x, pot.z, .62, .74, .18, Color("704831"))
+			_crown(pot + Vector3.UP * 1.61, .77, .79, Color("408356"), 10)
+			_block(pot + Vector3.UP * 1.04, Vector3(.73, 2.08, .73))
+			_cypress(-125 + side * 12.17, -111 + sign_z * 4.63, 5.3)
+		_cypress(-125 + side * 4.94, -116.81, 6.85)
+		_cypress(-125 + side * 2.71, -116.85, 4.16)
+		_cypress(-125 + side * 7.17, -116.66, 5.62)
+	var rose := center + Vector3.UP * .018
+	for i in 16:
+		var a := Vector3.BACK.rotated(Vector3.UP, i * TAU / 16)
+		var b := Vector3.BACK.rotated(Vector3.UP, (i + 1) * TAU / 16)
+		var p := rose + a * (2.3 / maxf(absf(a.x), absf(a.z)))
+		var q := rose + b * (2.3 / maxf(absf(b.x), absf(b.z)))
+		var u := rose + a * (1.16 if i % 2 else 2.01)
+		var v := rose + b * (2.01 if i % 2 else 1.16)
+		_mesh.face(rose, u, v, SLATE if i % 2 else Color("678e85"))
+		_mesh.face(u, rose + a * 2.12, rose + b * 2.12, CREAM, v)
+		_mesh.face(rose + a * 2.12, p, q, Color("b37655"), rose + b * 2.12)
+	_armillary(center)
+
+
+func _walk(x: float, z: float, width: float, depth: float) -> void:
+	var right := Vector3.RIGHT * width
+	var back := Vector3.BACK * depth
+	var a := Vector3(x, .018, z) - (right + back) / 2
+	var crosswise := width > depth
+	var across := back if crosswise else right
+	var run := right if crosswise else back
+	for i in 3:
+		var lo: float = [0, .085, .915][i]
+		var hi: float = [.085, .915, 1][i]
+		var p := a + across * lo
+		var q := a + across * hi
+		var color := Color("efd09f") if i == 1 else Color("b37655")
+		if crosswise:
+			_mesh.face(p, q, q + run, color, p + run)
+		else:
+			_mesh.face(p, p + run, q + run, color, q)
+
+
+# A continuous clipped box hedge around each bed. Chamfer the inside
+# corner to follow the paving and leave generous space around the plinth.
+func _parterre(center: Vector3, sx: float, sz: float) -> void:
+	var outline := PackedVector2Array([
+		Vector2(1.32, 2.66), Vector2(1.32, 5.29), Vector2(7.87, 5.29),
+		Vector2(7.87, 1.32), Vector2(2.66, 1.32)])
+	if sx * sz < 0:
+		outline.reverse()
+	var mirror := Vector3(sx, 1, sz)
+	var middle := center + Vector3(4.595, 0, 3.305) * mirror
+	var hedge := Color("2d6746")
+	var leaf := Color("65954c")
+	for i in outline.size():
+		var a := outline[i]
+		var b := outline[(i+1) % outline.size()]
+		var p := center + Vector3(a.x, 0, a.y) * mirror
+		var q := center + Vector3(b.x, 0, b.y) * mirror
+		var u := p + Vector3.UP * .34
+		var v := q + Vector3.UP * .34
+		var r := middle + (p - middle) * Vector3(.88, 0, .80) + Vector3.UP * .41
+		var s := middle + (q - middle) * Vector3(.88, 0, .80) + Vector3.UP * .41
+		_mesh.face(p, q, v, hedge, u)
+		_mesh.face(u, v, s, leaf, r)
+		_mesh.face(r, s, middle + Vector3.UP * .31, Color("3a7046"))
+	# The collision follows the planted area, leaving the diagonal corner free.
+	_block(center + Vector3(5.265, .185, 3.305) * mirror, Vector3(5.21, .37, 3.97))
+	_block(center + Vector3(1.99, .185, 3.975) * mirror, Vector3(1.34, .37, 2.63))
+	var petals := Color("ee5773") if sz > 0 else Color("ad79de")
+	for i in 9:
+		var angle := TAU * i / 9
+		var x := middle.x + sx * 2.15 * cos(angle)
+		var z := middle.z + sz * 1.08 * sin(angle)
+		_crown(Vector3(x, .49, z), .46, .24, petals if i % 3 else Color("ffad45"), 6)
+		_crown(Vector3(x + sx*.09, .69, z - .04), .17, .095, CREAM, 5)
+	_post(middle.x, middle.z, .26, .39, .165, Color("74513d"))
+	_crown(middle + Vector3.UP * 1.02, .61, .54, hedge, 9)
+	_crown(middle + Vector3.UP * 1.67, .39, .36, leaf, 8)
+
+
+func _cypress(x: float, z: float, height: float) -> void:
+	var base := Vector3(x, 0, z)
+	var radius := height * .147
+	_post(x, z, 0, 1.51, .35, Color("68463e"), .72)
+	_crown(base + Vector3.UP * height * .41, radius, height * .286, Color("215849"), 9)
+	_crown(base + Vector3.UP * height * .634, radius * .81, height * .244, Color("367651"), 9)
+	_crown(base + Vector3.UP * height * .81, radius * .55, height * .19, Color("539354"), 8)
+	_block(base + Vector3.UP * height * .28, Vector3(radius, height * .56, radius))
+
+
+# A faceted oval with a lighter upper shoulder and a dark, tucked underside.
+func _crown(center: Vector3, radius: float, rise: float, color: Color, sides: int) -> void:
+	var up := Vector3.UP * rise
+	for i in sides:
+		var a := Vector3.BACK.rotated(Vector3.UP, TAU * i / sides) * radius
+		var b := Vector3.BACK.rotated(Vector3.UP, TAU * (i+1) / sides) * radius
+		var p := center + a
+		var q := center + b
+		var u := center + (a + up) * .67
+		var v := center + (b + up) * .67
+		_mesh.face(center - up, q, p, color.darkened(.17))
+		_mesh.face(p, q, v, color, u)
+		_mesh.face(u, v, center + up, color.lightened(.14))
+
+
+func _armillary(base: Vector3) -> void:
+	# A stepped sandstone plinth with a turned bronze seat. Share each
+	# profile edge rather than stacking independently capped cylinders.
+	var profile := PackedVector2Array([
+		Vector2(.92, 0), Vector2(.92, .19), Vector2(.78, .26), Vector2(.78, .39),
+		Vector2(.53, .52), Vector2(.43, 1.07), Vector2(.63, 1.17), Vector2(.63, 1.29),
+		Vector2(.33, 1.29), Vector2(.23, 1.49), Vector2(0, 1.49)])
+	var finishes := [STONE, TRIM, SLATE, TRIM, STONE, TRIM, CREAM, STONE, SLATE, GOLD]
+	for i in 12:
+		var a := Vector3.BACK.rotated(Vector3.UP, TAU * i / 12)
+		var b := Vector3.BACK.rotated(Vector3.UP, TAU * (i+1) / 12)
+		for j in finishes.size():
+			var start := profile[j]
+			var end := profile[j+1]
+			var p := base + Vector3.UP * start.y
+			var q := base + Vector3.UP * end.y
+			if end.x == 0:
+				_mesh.face(p + a * start.x, p + b * start.x, q, finishes[j])
+			else:
+				_mesh.face(p + a * start.x, p + b * start.x, q + b * end.x,
+						finishes[j], q + a * end.x)
+	_block(base + Vector3.UP * .24, Vector3(1.49, .48, 1.49))
+	_block(base + Vector3.UP * .91, Vector3(.94, .86, .94))
+	var hub := base + Vector3.UP * 2.65
+	var axis := Vector3(.56, .82, .11).normalized()
+	var across := axis.cross(Vector3.BACK).normalized()
+	var bronze := Color("a06a36")
+	_orbit(hub, Vector3.RIGHT, Vector3.UP, 1.27, .132, SLATE)
+	_orbit(hub, axis, across.rotated(axis, 1.13), 1.14, .093, GOLD)
+	_orbit(hub, across, axis.cross(across), 1.25, .122, Color("ed9b34"))
+	_beam(hub - axis * 1.55, hub + axis * 1.54, .091, .091, bronze, false, true)
+	_beam(hub + axis * 1.51, hub + axis * 1.95, .31, .31, GOLD, false, true, .025)
+	_crown(hub - axis * 1.51, .157, .16, GOLD, 8)
+	_crown(hub, .392, .398, Color("ffc13d"), 12)
+	# Keep collision on the lower arc, out of the open centre.
+	_block(base + Vector3.UP * 1.47, Vector3(1.32, .32, .19))
+	for side: float in [-1, 1]:
+		_block(hub + Vector3(side * 1.16, -.34, 0), Vector3(.19, 1.57, .18))
+
+
+func _orbit(hub: Vector3, u: Vector3, v: Vector3, radius: float, width: float, tint: Color) -> void:
+	var half_depth := u.cross(v) * .052
+	for i in 32:
+		var t := i * TAU / 32
+		var theta := (i+1) * TAU / 32
+		var a := u * cos(t) + v * sin(t)
+		var b := u * cos(theta) + v * sin(theta)
+		var p := hub + a * radius
+		var q := hub + b * radius
+		var r := q - b * width
+		var s := p - a * width
+		_mesh.face(p+half_depth, q+half_depth, r+half_depth, tint, s+half_depth)
+		_mesh.face(s-half_depth, r-half_depth, q-half_depth, tint, p-half_depth)
+		_mesh.face(p-half_depth, q-half_depth, q+half_depth, tint.lightened(.21), p+half_depth)
+		_mesh.face(r-half_depth, s-half_depth, s+half_depth, tint.darkened(.29), r+half_depth)
 
 
 func _topiary(x: float, z: float) -> void:
@@ -164,23 +344,43 @@ func _rail(x: float, z: float, ex: float, ez: float) -> void:
 
 
 func _booth(x: float, z: float, trim: Color, wall: Color, label: String) -> void:
-	_box(x,1.37,z,3.08,2.74,2.55,wall,true)
+	# The locked hut keeps its original collision envelope.
+	_block(Vector3(x,1.37,z),Vector3(3.08,2.74,2.55))
+	_box(x,.575,z,3.08,1.15,2.55,wall)
+	_box(x,2.48,z,3.08,.40,2.55,wall)
 	_box(x,.16,z,3.18,.32,2.65,trim)
-	_box(x,1.74,z,3.12,1.14,2.61,IRON)
-	_box(x,1.74,z,3.14,1.02,2.63,GLASS)
+	_box(x,2.29,z,3.23,.15,2.74,trim)
 	for side: int in [-1,1]:
-		_box(x+side*1.5,1.75,z,.17,1.26,2.72,trim)
-		_box(x+side*.52,1.75,z,.073,1.26,2.70,trim)
-		_box(x,1.75,z+side*1.26,3.21,1.24,.14,trim)
-		_box(x,1.75,z+side*1.34,2.87,1.02,.048,GLASS)
-		for dx: float in [-.52,.52]:
-			_box(x+dx,1.75,z+side*1.37,.065,1.10,.04,trim)
+		_glass.panel(x,1.71,z+side*1.26,3,1.06,GLASS)
+		var edge := Vector3(x+side*1.5,1.18,z-1.26)
+		var along := Vector3(0,0,2.52)
+		var up := Vector3(0,1.06,0)
+		_glass.face(edge,edge+along,edge+along+up,GLASS,edge+up)
+		_box(x+side*1.5,1.71,z,.088,1.08,.071,trim)
+		for corner: int in [-1,1]:
+			_box(x+corner*1.5,1.71,z+side*1.26,.17,1.12,.17,trim)
+			_box(x+corner*.52,1.71,z+side*1.26,.065,1.07,.09,trim)
 	_box(x,1.15,z,3.35,.108,2.86,CREAM)
 	_box(x,2.76,z,3.57,.24,3.01,trim)
 	_box(x,2.92,z,3.32,.094,2.79,wall)
 	_box(x,1.07,z-1.39,.84,2.14,.074,trim)
 	_box(x-.27,1.05,z-1.46,.15,.055,.081,GOLD)
 	_sign(label,x,.73,z+1.30,2.63,.56,trim,CREAM)
+	# The sill doubles as the guard's desk. A radio, logbook and thermos
+	# give a sense of depth even when looking straight through the hut.
+	_box(x-.63,1.34,z+.93,.46,.272,.18,IRON)
+	_box(x-.63,1.384,z+1.025,.39,.098,.018,STEEL)
+	_box(x-.49,1.388,z+1.038,.014,.076,.012,RED)
+	_post(x-.80,z+.92,1.47,.31,.019,IRON)
+	_box(x+.07,1.221,z+.89,.46,.034,.33,BLUE)
+	_box(x+.08,1.244,z+.89,.42,.012,.31,CREAM)
+	_box(x+.08,1.254,z+.89,.012,.01,.31,IRON)
+	_post(x+.74,z+.94,1.204,.32,.126,RED)
+	_post(x+.74,z+.94,1.524,.055,.122,STEEL)
+	_box(x-.24,1.45,z-.48,.51,.48,.12,RUBBER)
+	_box(x-.24,1.46,z-.405,.46,.39,.045,SLATE)
+	_box(x,2.16,z+.12,1.06,.11,.29,IRON)
+	_box(x,2.098,z+.12,.99,.045,.22,CREAM)
 
 
 func _playground() -> void:
@@ -189,7 +389,7 @@ func _playground() -> void:
 	_box(-118,.009,-25,12,.018,17,Color("598b87"))
 	for x: float in [-138,-118]:
 		for s: int in [-1,1]:
-			_box(x+s*5.72,.023,-25,.078,.008,16.5,CREAM)
+			_box(x+s*5.72,.023,-25,.078,.008,16.265,CREAM)
 			_box(x,.023,-25+s*8.17,11.42,.008,.075,CREAM)
 		_bench(x,-35.32)
 		_bench(x,-15.1)

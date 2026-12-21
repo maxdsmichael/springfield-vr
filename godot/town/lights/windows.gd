@@ -5,9 +5,17 @@ extends Node3D
 const Batch := preload("res://town/exteriors/batch.gd")
 const WARM := [Color("ffd283"), Color("ffe2a8"), Color("ffb978"), Color("ffd79d")]
 const COOL := [Color("b2dee5"), Color("ffeabf"), Color("8bc6d8"), Color("c8e8dc")]
-const GLASS := 0.057    # between the glass at .055 and the diagonal glint at .059
+const CLEAR := Color(.55, .79, .9, .12)
+const BOOKS := [Color("9c6755"), Color("597789"), Color("d3983e"), Color("765473")]
+const CLOTH := [Color("c75757"), Color("589488"), Color("805889"), Color("bf884b")]
 const REACH := 112.0    # let the trim outlast the light
 
+var glazing := ShaderMaterial.new()
+var _panes := Node3D.new()
+var _blocks := {}
+var _lining: Batch
+var _inside: Batch
+var _glass: Batch
 var _paint := StandardMaterial3D.new()
 var _batches := {}
 var _parts := {}
@@ -19,6 +27,9 @@ var _night := false
 
 
 func setup() -> void:
+	_panes.name = "Windows"
+	get_parent().add_child(_panes)
+	glazing.shader = preload("res://town/lights/glazing.gdshader")
 	_paint.vertex_color_use_as_albedo = true
 	_paint.vertex_color_is_srgb = true
 	_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -32,12 +43,25 @@ func lot(site: Dictionary) -> void:
 	var block: String = site.block
 	if not _batches.has(block):
 		_batches[block] = Batch.new()
+		_blocks[block] = [Batch.new(), Batch.new(), Batch.new()]
+	_lining = _blocks[block][0]
+	_inside = _blocks[block][1]
+	_glass = _blocks[block][2]
 	_batch = _batches[block]
 	_kind = site.kind
 	_seed = hash(site.id)
 
 
-func finish() -> void:
+func finish(paint: Material) -> void:
+	for block: String in _blocks:
+		var b: Array = _blocks[block]
+		b[0].bake(_panes, "Reveals " + block, paint, 0)
+		b[1].bake(_panes, "Furnishings " + block, paint, 69)
+		b[2].bake(_panes, "Glass " + block, glazing, 162)
+	_blocks.clear()
+	_lining = null
+	_inside = null
+	_glass = null
 	for block: String in _batches:
 		var batch: Batch = _batches[block]
 		var count := get_child_count()
@@ -62,98 +86,145 @@ func set_power(block: String, on: bool) -> void:
 		_parts[block].visible = on
 
 
-func glass(frame: Transform3D, x: float, y: float, w: float, h: float) -> void:
-	if not _batch or w <= 0.24 or h <= 0.24:
+func set_daylight(amount: float) -> void:
+	glazing.set_shader_parameter("daylight", amount)
+
+
+# Fixed glass lives next to the light switch, never under it. The back
+# walls of unbuilt rooms can light up without painting over the window.
+func clear(frame: Transform3D, x: float, y: float, w: float, h: float, z: float) -> void:
+	_glass.frame = frame
+	_glass.panel(x, y, z, w, h, CLEAR)
+
+
+func facet(frame: Transform3D, a: Vector3, b: Vector3, c: Vector3, tint: Color,
+		d := Vector3.INF) -> void:
+	_glass.frame = frame
+	_glass.face(a, b, c, tint, d)
+
+
+# Real, shallow spaces for the buildings that have no walkable floor plan.
+# The reveal flares out behind the sill so both eyes can look past the frame.
+func recess(frame: Transform3D, x: float, y: float, w: float, h: float, z: float,
+		depth: float, showcase := false, bakery := false) -> void:
+	clear(frame, x, y, w, h, z)
+	var placement := frame.translated_local(Vector3(x, y, z))
+	_lining.frame = placement
+	_inside.frame = placement
+	_batch.frame = placement
+	var key := hash(placement.origin) ^ _seed
+	var shop := _kind in ["shop", "kwik", "moes"] and y < 2.35
+	var home := _kind in ["house", "apartment", "milhouse", "mansion", "flanders"]
+	var palette := WARM if home or shop else COOL
+	var tint: Color = palette[(key >> 9) & 3]
+	var lit := shop or (key % 100 < (62 if home else 29))
+	var wall := Color("67506a").lerp(tint, .13 + .08 * (key % 4))
+	if showcase:
+		wall = Color("f5c688")
+	var a := Vector3(-.5 * w, -.5 * h, 0)
+	var b := Vector3(-a.x, a.y, 0)
+	var c := Vector3(-a.x, -a.y, 0)
+	var d := Vector3(a.x, -a.y, 0)
+	var flare := minf(.21, depth * .25)
+	var left := Vector3(-flare, 0, -depth)
+	var right := Vector3(flare, 0, -depth)
+	var low := Vector3.DOWN * flare
+	var high := Vector3.UP * flare
+	_lining.face(a, b, b + right + low, wall.darkened(.51), a + left + low)
+	_lining.face(b, c, c + right + high, wall.darkened(.32), b + right + low)
+	_lining.face(c, d, d + left + high, wall.lightened(.18), c + right + high)
+	_lining.face(d, a, a + left + low, wall.darkened(.22), d + left + high)
+	_lining.panel(0, 0, -depth, w + 2 * flare, h + 2 * flare, wall)
+	if showcase:
+		_showcase(w, h, depth, key, bakery)
 		return
-	# Stable occupancy without drawing from the facade's random sequence.
-	var pattern := hash(frame * Vector3(x, y, 0)) ^ _seed
-	var shop := _kind in ["kwik", "shop", "moes"]
-	var home := _kind in ["flanders", "milhouse", "house", "apartment", "mansion"]
-	var occupied := 70 if home else 44
-	if _kind == "school":
-		occupied = 24
-	if not (shop and y < 2.0) and pattern % 100 >= occupied:
+	if lit:
+		_batch.panel(0, 0, -depth + .025, w + 2 * flare, h + 2 * flare, tint)
+	if w < .54 or h < .6 or depth < .38:
 		return
+	if home and key & 4:
+		_drapes(w, h, key)
+	elif not shop and key & 8:
+		var drop := h * (.09 + .055 * ((key >> 5) & 3))
+		_inside.panel(0, (h - drop) * .5, -.072, w, drop, Color("d8b887"))
+		_inside.panel(0, h * .5 - drop, -.082, w, .034, Color("705456"))
+	# Merchandise in the front window has its own deck and stock.
+	if shop:
+		return
+	var wood := Color("684958") if home else Color("424060")
+	var side := 1.0 if key & 2 else -1.0
+	var shelf := Vector3(side * .21 * w, -.28 * h, -.66 * depth)
+	_inside.box(shelf - Vector3.UP * (.13 * h), Vector3(w * .49, .26 * h, depth * .33), wood)
+	match (key >> 4) % 3:
+		0:
+			_inside.box(shelf + Vector3.UP * .11, Vector3(.04, .22, .04), wood.darkened(.32))
+			var shade := Color("f3ac7e") if home else Color("78acc1")
+			_inside.box(shelf + Vector3.UP * .26, Vector3(minf(.32, w * .34), .18, .15), shade)
+		1:
+			for i in 3:
+				var height := .21 + .06 * ((i + key) % 3)
+				var p := shelf + Vector3((i - 1) * w * .095, .5 * height, 0)
+				_inside.box(p, Vector3(.084 * w, height, depth * .21), BOOKS[(key + i) % 4])
+		2:
+			_inside.box(shelf + Vector3(0, .145, 0), Vector3(.31 * w, .29, .06), wood.darkened(.5))
+			_inside.panel(shelf.x, shelf.y + .15, shelf.z + .038, .265 * w, .24, Color("80a1ab"))
+
+
+func _showcase(w: float, h: float, depth: float, key: int, bakery: bool) -> void:
+	var amount := 1 if key & 1 else -1
+	var board := amount * w * .17
+	var wood := Color("81433c")
+	var rim := Color("fbc977")
+	_inside.panel(0, -.37 * h, -depth + .04, w + .35, h * .5, wood)
+	_inside.panel(0, -.12 * h, -depth + .053, w + .35, .052, rim)
+	_inside.panel(board, .195 * h, -depth + .092, w * .43, h * .42, wood)
+	_inside.panel(board, .195 * h, -depth + .105, w * .39, h * .37, Color("2a4243"))
+	if bakery:
+		var labels := ["BAGELS", "PLAIN   65c", "SESAME   75c"]
+		for j in labels.size():
+			var at := Vector3(board, (.305 - j * .11) * h, -depth + .117)
+			var chalk := rim if j == 0 else Color("ffefc4")
+			_inside.lettering(labels[j], at, .34 * w, .092 * h, chalk)
+			_batch.lettering(labels[j], at + Vector3.BACK * .01, .34 * w, .092 * h, chalk.darkened(.28))
+	for j in (0 if bakery else 4):
+		var y := (.32 - j * .081) * h
+		var line := .18 + .012 * ((key + j) % 6)
+		_inside.panel(board + amount * .055 * w, y, -depth + .118, w * line, .024, rim)
+		_inside.panel(board - amount * .124 * w, y, -depth + .118, w * .055, .024, rim)
+	_inside.box(Vector3(-amount * w * .31, .018, -.68 * depth),
+			Vector3(.048, h, .065), wood.darkened(.38))
+	_inside.box(Vector3(0, h * .431, -.27), Vector3(w * .86, .067, .09), wood)
+	_batch.panel(0, h * .415, -.219, w * .83, .028, Color("ffe6b8"))
+	_batch.panel(0, -.12 * h, -depth + .071, w, .029, Color("ffb669"))
+	_batch.panel(0, -.5 * h + .085, -.182, w * .91, .034, Color("ffdf9b"))
+
+
+func _drapes(w: float, h: float, key: int) -> void:
+	var cloth: Color = CLOTH[(key >> 6) & 3]
+	for side: float in [-1.0, 1.0]:
+		var p := Vector3(side * w * .5, -h * .5, -.085)
+		var q := p + Vector3.UP * (h * .39)
+		var r := p + Vector3.UP * h
+		var fold := Vector3(-side * w, 0, -.035)
+		var hem := p + fold * .18
+		var waist := q + fold * .089
+		var crown := r + fold * .235
+		if side > 0:
+			_inside.face(hem, p, q, cloth.darkened(.2), waist)
+			_inside.face(waist, q, r, cloth, crown)
+		else:
+			_inside.face(p, hem, waist, cloth, q)
+			_inside.face(q, waist, crown, cloth.lightened(.09), r)
+
+
+func highlight(frame: Transform3D, a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color) -> void:
 	_batch.frame = frame
-	var palette := WARM if home or _kind == "moes" else COOL
-	var tint: Color = palette[(pattern >> 9) & 3]
-	if _kind == "moes":
-		tint = Color("fc9460")
-	var width := w - 0.232
-	var height := h - 0.232
-	if home and (pattern & 4) and width > 0.6:
-		_curtains(x, y, width, height, tint)
-	elif not shop and (pattern & 8) and width > 0.65:
-		_blind(x, y, width, height, tint, 0.14 + 0.08 * ((pattern >> 5) & 3))
-	else:
-		_batch.panel(x, y, GLASS, width, height, tint)
-
-
-# Adjacent shapes share an edge on one plane. No stacked transparent cards.
-func _curtains(x: float, y: float, w: float, h: float, tint: Color) -> void:
-	var cloth := tint.darkened(0.61)
-	var fold := cloth.darkened(0.3)
-	for sign_x: float in [-1.0, 1.0]:
-		var bottom := Vector3(x, y - h * 0.5, GLASS)
-		var top := Vector3(x, y + h * 0.5, GLASS)
-		var waist := bottom.lerp(top, 0.32)
-		var side := Vector3.RIGHT * w * 0.5 * sign_x
-		var a := bottom + side * 0.63
-		var b := waist + side * 0.79
-		var c := top + side * 0.54
-		_strip(bottom, waist, a, b, tint, sign_x)
-		_strip(waist, top, b, c, tint, sign_x)
-		_strip(a, b, bottom + side, waist + side, fold, sign_x)
-		_strip(b, c, waist + side, top + side, cloth, sign_x)
-
-
-func _strip(a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color, side: float) -> void:
-	if side > 0:
-		_batch.face(a, c, d, tint, b)
-	else:
-		_batch.face(c, a, b, tint, d)
-
-
-func _blind(x: float, y: float, w: float, h: float, tint: Color, ratio: float) -> void:
-	var top := y + h * 0.5
-	var slat := h * ratio / 3
-	for i in 3:
-		_batch.panel(x, top - (i + 0.5) * slat, GLASS, w, slat, tint.darkened(0.49 + i * 0.075))
-	_batch.panel(x, y - h * ratio * 0.5, GLASS, w, h * (1.0 - ratio), tint)
-
-
-# The iron spokes sit in front of these lights. Follow the curved reveal
-# so no corner of the lit area can spill onto the stone around a window.
-func arch(frame: Transform3D, x: float, spring: float, radius: float, sill: float,
-		round_pane: bool = false) -> void:
-	if not _batch:
-		return
-	_batch.frame = frame
-	var tint: Color = WARM[hash(frame * Vector3(x, spring, 0)) & 3]
-	var center := Vector3(x, spring, .063)
-	if spring > sill:
-		_batch.panel(x, (sill+spring)*.5, center.z, radius*2, spring-sill, tint)
-	var p := center + Vector3.RIGHT * radius
-	for i in range(1, 17 if round_pane else 9):
-		var angle := i * PI / 8.0
-		var q := center + Vector3(cos(angle), sin(angle), 0) * radius
-		_batch.face(center, p, q, tint)
-		p = q
+	_batch.face(a, b, c, tint, d)
 
 
 func luminous(frame: Transform3D, glyph: String, at: Vector3, w: float, h: float, tint: Color) -> void:
 	_batch.frame = frame
 	_batch.lettering(glyph, at, w, h, tint)
-
-
-func pane(frame: Transform3D, p: Vector3, u: Vector3, v: Vector3, tint: Color) -> void:
-	_batch.frame = frame
-	_batch.face(p, p+u, p+u+v, tint, p+v)
-
-
-func diamond(frame: Transform3D, p: Vector3, u: Vector3, v: Vector3, tint: Color) -> void:
-	_batch.frame = frame
-	_batch.face(p-v, p+u, p+v, tint, p-u)
 
 
 func entry(frame: Transform3D, x: float, opening: bool) -> void:
@@ -163,8 +234,6 @@ func entry(frame: Transform3D, x: float, opening: bool) -> void:
 	var half := 1.0 if opening else 0.57
 	# The sconce's front face is at .125 + .085. Leave its rim showing.
 	_batch.panel(x - half - 0.32, 1.98, 0.212, 0.164, 0.195, Color("fff2b4"))
-	if not opening:
-		_batch.panel(x, 1.69, 0.082, 0.63, 0.55, Color("ffd696"))
 
 
 func signboard(frame: Transform3D, words: String, x: float, y: float, width: float,

@@ -1,6 +1,6 @@
 {
   "room": "mansion",
-  "about": "The mansion's ground floor: a double-height entry hall with a grand marble stair up to a railed gallery facing a huge gold-framed painted vista, a finished reception room with a fireplace and a laid tea table in the west wing, and a library in the east wing. Original clean-room dressing throughout; the exterior renderer adds the outside windows and the exterior artist builds the estate approach.",
+  "about": "The mansion's ground floor: a double-height entry hall with a grand marble stair up to a railed gallery facing a tall, gold-framed garden window, a finished reception room with a fireplace and a laid tea table in the west wing, and a library in the east wing. The arched windows look out onto the estate approach.",
   "size": [22, 17],
   "ceiling": 5.6,
   "wall_thickness": 0.06,
@@ -13,11 +13,30 @@
     "sky": "#8FC9F0", "beyond": "#5A3A44",
     "cabinet": "#6B3A2A", "door": "#7C4A33", "knob": "#C9A43A", "kick": "#3E2418", "railing": "#D9B44A",
     "gold": "#D9B44A", "ivory": "#F2E8D5", "velvet": "#7C2A33", "hearth": "#55555E", "firebox": "#26211C",
-    "vista sky": "#C8E4F4", "vista sun": "#F3D37A", "vista hill far": "#9CC08A", "vista hill": "#6E9E5B",
     "book green": "#4F7A52", "book blue": "#4A6B9C", "book plum": "#5E3A5E"
   },
   "openings": [
-    {"name": "street", "wall": "south", "type": "square", "from": 10.0, "width": 2.0, "height": 2.3, "open": true}
+    {"name": "street", "wall": "south", "type": "square", "from": 10.0, "width": 2.0, "height": 2.3, "open": true},
+    {"name": "parlour arch", "wall": "south", "type": "window", "from": 3.5, "width": 1.2, "sill": 0.56, "height": 2.94},
+    {"name": "parlour clerestory", "wall": "south", "type": "window", "from": 3.68, "width": 0.84, "sill": 3.9, "height": 1.12},
+    {"name": "hall west arch", "wall": "south", "type": "window", "from": 7.3, "width": 1.2, "sill": 0.56, "height": 2.94},
+    {"name": "hall west clerestory", "wall": "south", "type": "window", "from": 7.48, "width": 0.84, "sill": 3.9, "height": 1.12},
+    {"name": "hall east arch", "wall": "south", "type": "window", "from": 13.5, "width": 1.2, "sill": 0.56, "height": 2.94},
+    {"name": "hall east clerestory", "wall": "south", "type": "window", "from": 13.68, "width": 0.84, "sill": 3.9, "height": 1.12},
+    {"name": "library arch", "wall": "south", "type": "window", "from": 17.3, "width": 1.2, "sill": 0.56, "height": 2.94},
+    {"name": "library clerestory", "wall": "south", "type": "window", "from": 17.48, "width": 0.84, "sill": 3.9, "height": 1.12},
+    {"name": "entry fanlight", "wall": "south", "type": "window", "from": 10.2, "width": 1.6, "sill": 2.41, "height": 0.8},
+    {"name": "west roundel", "wall": "south", "type": "window", "from": 8.71, "width": 0.48, "sill": 4.61, "height": 0.48},
+    {"name": "east roundel", "wall": "south", "type": "window", "from": 12.81, "width": 0.48, "sill": 4.61, "height": 0.48},
+    {"name": "gallery outlook", "wall": "north", "type": "window", "from": 8.05, "width": 5.9, "sill": 1.6, "height": 3.3},
+    {"name": "west parlour garden", "wall": "north", "type": "window", "from": 0.72, "width": 1.36, "sill": 1.29, "height": 2.84},
+    {"name": "east parlour garden", "wall": "north", "type": "window", "from": 4.78, "width": 1.36, "sill": 1.29, "height": 2.84},
+    {"name": "west library garden", "wall": "north", "type": "window", "from": 15.82, "width": 1.36, "sill": 1.29, "height": 2.84},
+    {"name": "east library garden", "wall": "north", "type": "window", "from": 19.82, "width": 1.36, "sill": 1.29, "height": 2.84},
+    {"name": "hearth casement", "wall": "west", "type": "window", "from": 3.61, "width": 1.16, "sill": 1.29, "height": 2.84},
+    {"name": "writing desk casement", "wall": "west", "type": "window", "from": 15.15, "width": 1.16, "sill": 1.29, "height": 2.84},
+    {"name": "reading room casement", "wall": "east", "type": "window", "from": 0.92, "width": 1.16, "sill": 1.29, "height": 2.84},
+    {"name": "map chest casement", "wall": "east", "type": "window", "from": 11.02, "width": 1.16, "sill": 1.29, "height": 2.84}
   ],
   "stairs": [
     {"name": "grand stair", "box": [[9.5, 11.0], [12.5, 13.4]], "up": "north", "rise": 1.2, "steps": 6, "colour": "floor", "surface": "ceramic"}
@@ -126,8 +145,8 @@
 
     {"name": "entry runner", "colour": "velvet", "surface": "carpet", "decoration": true, "box": [[10.2, 0.05, 0.0], [11.8, 10.9, 0.012]]},
 
-    {"name": "wainscot south west", "colour": "ivory", "decoration": true, "batch": "hall wainscot", "box": [[7.06, 0.005, 0.14], [9.7, 0.035, 1.2]]},
-    {"name": "wainscot south east", "colour": "ivory", "decoration": true, "batch": "hall wainscot", "box": [[12.3, 0.005, 0.14], [14.94, 0.035, 1.2]]},
+    {"name": "wainscot south west", "colour": "ivory", "decoration": true, "batch": "hall wainscot", "box": [[8.57, 0.005, 0.14], [9.7, 0.035, 1.2]]},
+    {"name": "wainscot south east", "colour": "ivory", "decoration": true, "batch": "hall wainscot", "box": [[12.3, 0.005, 0.14], [13.43, 0.035, 1.2]]},
     {"name": "wainscot west", "colour": "ivory", "decoration": true, "batch": "hall wainscot", "box": [[7.005, 5.4, 0.14], [7.035, 10.8, 1.2]]},
     {"name": "wainscot east", "colour": "ivory", "decoration": true, "batch": "hall wainscot", "box": [[14.965, 5.4, 0.14], [14.995, 10.8, 1.2]]},
 
@@ -143,15 +162,6 @@
     {"name": "chandelier flame east", "colour": "gold", "decoration": true, "batch": "chandelier", "box": [[11.77, 6.45, 4.36], [11.87, 6.55, 4.48]]},
     {"name": "chandelier flame south", "colour": "gold", "decoration": true, "batch": "chandelier", "box": [[10.95, 5.63, 4.36], [11.05, 5.73, 4.48]]},
     {"name": "chandelier flame north", "colour": "gold", "decoration": true, "batch": "chandelier", "box": [[10.95, 7.27, 4.36], [11.05, 7.37, 4.48]]},
-
-    {"name": "vista frame top", "colour": "gold", "decoration": true, "batch": "estate vista", "box": [[7.9, 16.88, 4.9], [14.1, 16.92, 5.05]]},
-    {"name": "vista frame bottom", "colour": "gold", "decoration": true, "batch": "estate vista", "box": [[7.9, 16.88, 1.45], [14.1, 16.92, 1.6]]},
-    {"name": "vista frame west", "colour": "gold", "decoration": true, "batch": "estate vista", "box": [[7.9, 16.88, 1.6], [8.05, 16.92, 4.9]]},
-    {"name": "vista frame east", "colour": "gold", "decoration": true, "batch": "estate vista", "box": [[13.95, 16.88, 1.6], [14.1, 16.92, 4.9]]},
-    {"name": "vista sky", "colour": "vista sky", "decoration": true, "batch": "estate vista", "box": [[8.05, 16.96, 1.6], [13.95, 16.995, 4.9]]},
-    {"name": "vista sun", "colour": "vista sun", "decoration": true, "batch": "estate vista", "box": [[10.3, 16.94, 3.3], [11.7, 16.958, 4.4]]},
-    {"name": "vista hill far", "colour": "vista hill far", "decoration": true, "batch": "estate vista", "box": [[8.05, 16.92, 1.6], [13.95, 16.938, 2.7]]},
-    {"name": "vista hill near", "colour": "vista hill", "decoration": true, "batch": "estate vista", "box": [[8.05, 16.9, 1.6], [13.95, 16.918, 2.2]]},
 
     {"name": "tea table top", "colour": "cabinet", "box": [[3.6, 7.9, 0.4], [4.7, 9.1, 0.46]]},
     {"name": "tea table leg sw", "colour": "cabinet", "box": [[3.64, 7.94, 0.0], [3.76, 8.06, 0.4]]},

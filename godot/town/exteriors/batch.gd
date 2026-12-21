@@ -63,6 +63,29 @@ func panel(x: float, y: float, z: float, w: float, h: float, tint: Color) -> voi
 	face(corner, corner + right, corner + right + up, tint, corner + up)
 
 
+# The wall and its trim can have different extents. Clip each independently
+# against the same openings, including cuts that straddle a seam.
+func pierced(x: float, y: float, z: float, w: float, h: float, tint: Color, holes: Array) -> void:
+	var pieces: Array[Rect2] = [Rect2(x - w * .5, y - h * .5, w, h)]
+	for hole: Rect2 in holes:
+		for i in range(pieces.size() - 1, -1, -1):
+			var r := pieces[i]
+			if not r.intersects(hole):
+				continue
+			var cut := r.intersection(hole)
+			pieces.remove_at(i)
+			if cut.position.x - r.position.x > .0001:
+				pieces.append(Rect2(r.position.x, r.position.y, cut.position.x - r.position.x, r.size.y))
+			if r.end.x - cut.end.x > .0001:
+				pieces.append(Rect2(cut.end.x, r.position.y, r.end.x - cut.end.x, r.size.y))
+			if cut.position.y - r.position.y > .0001:
+				pieces.append(Rect2(cut.position.x, r.position.y, cut.size.x, cut.position.y - r.position.y))
+			if r.end.y - cut.end.y > .0001:
+				pieces.append(Rect2(cut.position.x, cut.end.y, cut.size.x, r.end.y - cut.end.y))
+	for r in pieces:
+		panel(r.get_center().x, r.get_center().y, z, r.size.x, r.size.y, tint)
+
+
 func box(at: Vector3, size: Vector3, tint: Color) -> void:
 	var a := at - size * 0.5
 	var x := Vector3(size.x, 0, 0)

@@ -17,6 +17,12 @@ func setup(_app: Node, lots: Array) -> void:
 		var b := Batch.new()
 		_cabinet(b, 2.787, 0)
 		_cabinet(b, 6.813, 2)
+		_window_trim(b, 2.70)
+		_window_trim(b, 6.90)
+		b.frame = Transform3D(Basis(Vector3.UP, PI / 2), Vector3(9.6, 0, 0))
+		_window_trim(b, 1.85)
+		_window_trim(b, 5.75)
+		b.frame = Transform3D.IDENTITY
 		_booths(b)
 		_tile(b)
 		var paint := StandardMaterial3D.new()
@@ -25,6 +31,18 @@ func setup(_app: Node, lots: Array) -> void:
 		paint.roughness = .86
 		b.bake(self, "Bar joinery and tile", paint, 24.0)
 		return
+
+
+# Leave the glass to the street mesh. A single sheet is visible both ways.
+# These returns stop below the signs and above the upholstered booth caps.
+func _window_trim(b: Batch, x: float) -> void:
+	for side: float in [-1, 1]:
+		var edge := x + side * 0.982
+		b.box(Vector3(edge, 1.73, -0.044), Vector3(0.092, 1.032, 0.096), TRIM)
+		b.box(Vector3(edge - side * 0.016, 1.73, -0.103), Vector3(0.028, 1.032, 0.022), LIP)
+	b.box(Vector3(x, 2.284, -0.058), Vector3(2.09, 0.076, 0.124), TRIM)
+	b.box(Vector3(x, 1.172, -0.076), Vector3(2.10, 0.084, 0.16), TRIM)
+	b.box(Vector3(x, 1.19, -0.168), Vector3(2.08, 0.028, 0.024), LIP)
 
 
 # Each display sits against a frosted panel inside its existing frame.

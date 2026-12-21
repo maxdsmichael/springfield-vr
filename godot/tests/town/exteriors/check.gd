@@ -25,21 +25,31 @@ func _init() -> void:
 	buildings.setup(root, lots)
 	var batches := buildings.find_children("*", "MeshInstance3D", false, false)
 	assert(batches.size() == 2 and buildings.lights.get_child_count() == 1)
+	var glasswork := buildings.get_node("Windows")
+	var sheet: MeshInstance3D = glasswork.get_node("Glass one")
+	assert(sheet.visible and sheet.mesh.surface_get_material(0) is ShaderMaterial)
+	assert(glasswork.has_node("Reveals one") and glasswork.has_node("Furnishings one"))
+	batches.append(sheet)
 	buildings.lights.set_night(true)
 	assert(buildings.lights.visible and buildings.lights.get_child(0).visible)
 	buildings.lights.set_power("one", false)
 	assert(not buildings.lights.get_child(0).visible)
+	assert(sheet.visible and sheet.get_parent() != buildings.lights)
 	buildings.lights.set_power("one", true)
 	assert(buildings.lights.get_child(0).visible)
-	# The transparent wings belong to the solid street furniture, not the opaque wall.
+	# The glass itself is drawn once by the street. Both physical
+	# shop windows still stop hands and the walking body.
 	var store := preload("res://town/lots/lots.gd").new()
 	buildings.add_child(store)
 	for lot: Dictionary in lots:
 		if lot.kind == "kwik":
 			store.setup(root, [lot])
-			var glass: MeshInstance3D = store.get_node("kwik fixtures/Shop windows")
-			assert(glass.mesh.surface_get_material(0).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA)
-			batches.append(glass)
+			var body: StaticBody3D = store.get_node("kwik fixtures")
+			var stops := 0
+			for shape: CollisionShape3D in body.find_children("*", "CollisionShape3D", false, false):
+				if shape.shape is BoxShape3D and is_equal_approx(shape.shape.size.x, 3.28):
+					stops += 1
+			assert(stops == 2)
 	var fronts := {}
 	for child: MeshInstance3D in batches:
 		var vertices := child.mesh.get_faces()
@@ -71,10 +81,14 @@ func _init() -> void:
 			quit(1)
 			return
 	store.free()
+	var bay := buildings.get_node("Bay glass") as StaticBody3D
+	assert(bay and bay.get_child_count() == 5)
+	assert(bay.collision_layer == (Layers.HAND_WORLD | Layers.WORLD))
+	var before := buildings.get_child_count()
 	var letters := Batch.new()
 	letters.lettering("A", Vector3.ZERO, 1, 1, Color.WHITE)
 	letters.bake(buildings, "Letters", buildings.paint, 0)
-	assert(buildings.get_child_count() == 4)
+	assert(buildings.get_child_count() == before + 1)
 	var faces: PackedVector3Array = buildings.get_node("Letters").mesh.get_faces()
 	assert((faces[2] - faces[0]).cross(faces[1] - faces[0]).z > 0)
 	buildings.free()
