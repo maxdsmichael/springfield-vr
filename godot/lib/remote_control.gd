@@ -47,6 +47,10 @@ var _first := ""            # the trigger presses this one
 var _trigger_was := true    # the trigger, last frame; true until the hand that holds it has let it go
 var _hand: XRController3D   # the hand that has it,
 var _in_hand := 0.0         # and for how long, in seconds
+var _player: Player
+var _centred := false
+var _repeat := 0.0
+var _key := ""
 
 
 static func make(thing: Carried, layout: Array, house: House, words := []) -> RemoteControl:
@@ -85,7 +89,7 @@ static func make(thing: Carried, layout: Array, house: House, words := []) -> Re
 		label.pixel_size = 0.00013
 		label.modulate = PRINT
 		label.outline_size = 0
-		label.shaded = false
+		label.shaded = true
 		label.visibility_range_end = LABEL_RANGE
 		# Lying on the top, read from the end you hold: the words run across it, their tops toward its front.
 		label.transform = Transform3D(Basis(Vector3.FORWARD, Vector3.LEFT, Vector3.UP), Vector3(w[1].x, top + 0.0004, w[1].y))
@@ -98,7 +102,8 @@ static func make(thing: Carried, layout: Array, house: House, words := []) -> Re
 static func _material() -> StandardMaterial3D:
 	if _paint == null:
 		_paint = StandardMaterial3D.new()
-		_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_paint.roughness = .78
+		_paint.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 		_paint.vertex_color_use_as_albedo = true
 		_paint.vertex_color_is_srgb = true
 	return _paint
@@ -180,7 +185,83 @@ static func _tri(st: SurfaceTool, colour: Color, p: Array, normals: Array, out: 
 
 func _ready() -> void:
 	set_process(false)   # nothing to watch until a hand takes it
-	carried.taken.connect(func(_by): set_process(true))
+	carried.taken.connect(_taken)
+	carried.released.connect(_released)
+
+
+func thumb_controls(player: Player) -> void:
+	_player = player
+	# Nose (-X) along the forearm, buttons tilted up toward the thumb.
+	var face := Basis(Vector3.RIGHT, deg_to_rad(19)) * Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT)
+	carried.grip_pose = Transform3D(face, Hands.GRIP - face * Vector3(.049, .002, 0))
+	# One surface for the inset panel, finger ridges and battery door.
+	var trim := preload("res://lib/car_trim.gd").new()
+	var top := carried.box.end.y
+	trim.cushion(Vector3(-.029, top-.001, 0), Vector3(.116, .0025, .048), Color("#242031"))
+	for i in 5:
+		var distance := .046 + .005*i
+		trim.cushion(Vector3(distance, top-.0006, 0), Vector3(.0028,.0025,.029-.002*i), Color("#544C62"))
+	var bottom := carried.box.position.y
+	trim.cushion(Vector3(.041, bottom+.0002, 0), Vector3(.091,.0014,.034), Color("#201E29"))
+	trim.cushion(Vector3(.041, bottom-.0001, 0), Vector3(.088,.0018,.031), Color("#443D4B"))
+	for i in 3:
+		trim.bar(Vector3(.070 + .003*i, bottom-.001, 0), Vector3(.0014,.001,.014), Color("#282632"))
+	for label in labels:
+		label.position.y = top + .0009
+	var panel := trim.finish(carried.looks, "Rubber grip and bezel")
+	panel.set_meta("no_ink", true)
+	panel.visibility_range_end = LABEL_RANGE
+
+
+func _taken(hand: XRController3D) -> void:
+	# A pass has no release event for the old hand.
+	if _hand and _player:
+		_player.reserve_stick(_hand, false)
+	_hand = hand
+	_in_hand = 0.0
+	_trigger_was = true
+	_centred = false
+	_key = ""
+	if _player:
+		_player.reserve_stick(hand, true)
+	set_process(true)
+
+
+func _released(hand: XRController3D) -> void:
+	if _player:
+		_player.reserve_stick(hand, false)
+	_hand = null
+	set_process(false)
+
+
+func _click(key: String) -> void:
+	var button: PushButton = buttons[key]
+	if not button.down:
+		button.knock(carried.body, _hand)
+		Haptics.tick(_hand, .34, 185.0)
+
+
+func _rock(axis: Vector2, dt: float) -> void:
+	if axis.length_squared() < .28*.28:
+		_centred = true
+		_key = ""
+		return
+	if not _centred or _in_hand < .18:
+		return
+	if _key.is_empty():
+		if maxf(absf(axis.x), absf(axis.y)) < .66:
+			return
+		if absf(axis.x) > absf(axis.y):
+			_key = "volume up" if axis.x > 0.0 else "volume down"
+		else:
+			_key = "channel up" if axis.y > 0.0 else "channel down"
+		_click(_key)
+		_repeat = .46
+	elif (_key == "volume up" and axis.x > .55) or (_key == "volume down" and axis.x < -.55):
+		_repeat -= dt
+		if _repeat <= 0.0:
+			_click(_key)
+			_repeat = .235
 
 
 func _press(key: String) -> void:
@@ -189,18 +270,15 @@ func _press(key: String) -> void:
 
 
 func _process(dt: float) -> void:
-	var hand := carried.holder
-	if hand == null:   # let go: asleep again until a hand takes it
-		_hand = null
-		set_process(false)
-		return
-	if hand != _hand:   # taken, or passed to the other hand: that hand's trigger must be let go first
-		_hand = hand
-		_in_hand = 0.0
+	if _player and _player.pointer.enabled:
+		_centred = false
 		_trigger_was = true
+		_key = ""
+		return
 	_in_hand += dt
-	var pulling := PushButton.grabber != null and PushButton.grabber.pulling_trigger(hand)
+	if _player:
+		_rock(_player.thumb.call(_hand), dt)
+	var pulling := PushButton.grabber != null and PushButton.grabber.pulling_trigger(_hand)
 	if pulling and not _trigger_was and _in_hand > SETTLE:
-		Hands.buzz(hand, 0.4, 0.04)
-		_press(_first)
+		_click(_first)
 	_trigger_was = pulling

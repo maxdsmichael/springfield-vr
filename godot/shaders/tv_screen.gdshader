@@ -10,6 +10,8 @@ uniform float detune = 0.0;     // the antennas: 0 = tuned in, 1 = lost in snow
 uniform float collapse = 0.0;   // switching off: 0 = full picture, 1 = squeezed to a line, 2 = to a dot, 3 = gone
 uniform float osd_volume = 0.0; // 0..1 volume bar shown briefly on volume changes
 uniform float osd_alpha = 0.0;  // 0..1 fade alpha for the retro green OSD
+uniform bool polished = false;
+uniform vec4 tint : source_color = vec4(1.0);
 
 vec3 snow(vec2 uv) {
 	vec2 cell = floor(uv * vec2(160.0, 120.0));
@@ -86,5 +88,27 @@ void fragment() {
 	}
 	// Old tubes are darker toward the edge of the glass.
 	vec2 p = (UV - 0.5) * 2.0;
+	if (polished) {
+		// A broad curved reflection on the convex tube. Each eye has its own
+		// angle, and the reflected light fades as the room goes dark.
+		vec3 eye = mat3(INV_VIEW_MATRIX) * VIEW;
+		vec3 face = mat3(INV_VIEW_MATRIX) * NORMAL;
+		vec2 shift = vec2(dot(cross(vec3(0.0, 1.0, 0.0), face), eye), -eye.y);
+		vec2 q = p - 0.30 * shift;
+		q *= 1.0 + 0.18 * q.yx * q.yx;
+		float patch = (1.0 - smoothstep(0.14, 0.20, abs(q.x - 0.64)))
+				* (1.0 - smoothstep(0.35, 0.44, abs(q.y + 0.38)));
+		patch *= smoothstep(0.0, 0.024, abs(q.y + 0.32));
+		float sheen = smoothstep(0.14, 0.78, -q.y + q.x * 0.16);
+		if (mode == 0) {
+			c = mix(vec3(0.008, 0.017, 0.032), vec3(0.045, 0.094, 0.105), 0.5 - 0.5 * p.y) * tint.rgb;
+		} else {
+			// Let the scan lines disappear before they become subpixel.
+			float line = uv.y * 240.0;
+			float fade = 1.0 - smoothstep(0.18, 0.48, fwidth(line));
+			c *= 1.12 + 0.065 * fade * sin(6.283185 * line);
+		}
+		c += tint.rgb * vec3(0.69, 0.89, 1.0) * (0.08 * patch + 0.038 * sheen) * (mode == 0 ? 1.0 : 0.18);
+	}
 	ALBEDO = c * (1.0 - 0.25 * pow(max(abs(p.x), abs(p.y)), 4.0));
 }

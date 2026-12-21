@@ -13,6 +13,7 @@ var umbrella: Node
 var canopy := Transform3D.IDENTITY
 var radius := 0.0
 var upstream := Vector3.UP
+var driving := false
 
 
 func bake(house: House) -> void:
@@ -75,6 +76,22 @@ func _footprint(box: AABB) -> Rect2i:
 func under_roof(p: Vector3) -> bool:
 	var uv := (Vector2(p.x, p.z) - ORIGIN) / CELL
 	return uv.x >= 0 and uv.y >= 0 and uv.x < SIZE and uv.y < SIZE and heights.get_pixel(int(uv.x), int(uv.y)).r > p.y
+
+
+# A wall also shelters a strip of ground downwind. Match the six
+# height samples in rain_cover.gdshaderinc. Snow retains its vertical
+# cover even when a gust blows the apparent flakes almost sideways.
+func in_rain_shadow(p: Vector3) -> bool:
+	if under_roof(p):
+		return true
+	if driving:
+		for height: float in SHADOW_HEIGHTS:
+			if under_roof(p + upstream * height):
+				return true
+	return false
+
+
+const SHADOW_HEIGHTS := [.35, .95, 1.65, 2.6, 3.9, 5.4]
 
 
 func follow(wind: Vector2, speed: float) -> void:

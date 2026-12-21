@@ -17,7 +17,12 @@ void fragment() {
 	float h = fract(52.982 * fract(dot(tile, vec2(0.06711, 0.00584))));
 	float t = fract(TIME * 1.35 + h * 5.3);
 	vec2 origin = vec2(h, fract(h * 11.3)) * 0.36 + 0.32;
-	float r = length(fract(d) - origin);
+	vec2 delta = fract(d) - origin;
+	if (driving) {
+		// The outer rings trail the point of impact in the wind.
+		delta += upstream.xz * (.052 * t);
+	}
+	float r = length(delta);
 	float ring = 1.0 - smoothstep(0.007, 0.027, abs(r - (0.03 + 0.25 * t)));
 	float wet = texture(pools, p.xz * vec2(0.104, 0.134)).r;
 	float edge = smoothstep(0.55, 0.58, wet);
@@ -28,5 +33,5 @@ void fragment() {
 	float rim = (edge - smoothstep(0.58, 0.61, wet)) * 0.57;
 	ALBEDO = mix(tone, vec3(0.93, 0.98, 1.0), max(splash, rim)) * light;
 	float wetness = 0.19 + edge * (0.11 + 0.23 * fresnel);
-	ALPHA = under_roof(p) ? 0.0 : wetness + (under_canopy(p) ? 0.0 : 0.58 * splash);
+	ALPHA = under_roof(p) ? 0.0 : wetness + (under_canopy(p) || (driving && in_rain_shadow(p)) ? 0.0 : 0.58 * splash);
 }

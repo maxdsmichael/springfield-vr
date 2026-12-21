@@ -37,10 +37,20 @@ void fragment() {
 	float foam = max(arcs, rim) * (1.0 - smoothstep(0.64, 0.9, inward));
 	vec3 pool = water_col * (1.0 - rush * 0.58 * smoothstep(0.42, 0.96, inward));
 	ALBEDO = mix(pool, vec3(0.91, 0.98, 1.0), foam * rush);
+#ifdef SEE_THROUGH
+	// Leave the obstruction visible through standing water. Keep the
+	// clean glints at the waterline and the foam on the moving crest.
+	float line = 1.0 - smoothstep(0.025, 0.07, inward);
+	float dash = smoothstep(0.91, 0.96, cos(3.0 * a + inward * 4.0))
+			* smoothstep(0.35, 0.43, inward) * (1.0 - smoothstep(0.43, 0.51, inward));
+	ALBEDO = mix(ALBEDO, vec3(0.92, 0.99, 1.0), max(line, dash) * 0.68);
+	ALPHA = mix(0.55, 0.95, max(rush, max(line, dash)));
+#endif
 }
 """
 
 static var _whirl_shader: Shader
+static var _clear_shader: Shader
 static var _usa_flag_tex: ImageTexture
 static var _aus_flag_tex: ImageTexture
 
@@ -53,6 +63,7 @@ var southern_hemisphere := false
 var water: MeshInstance3D
 var whirl: MeshInstance3D      # the whirlpool: a curved vortex funnel of water, seen only while it flushes
 var flushes := 0               # how many times it has been flushed: for the room's test
+var plumbing: Node             # on PC the water levels come from the cistern and bowl
 var _whirl_mat: ShaderMaterial
 var _pool: AABB       # full water surface in the bowl's parent frame
 var _t := -1.0                 # seconds into a flush, or -1 when there isn't one
@@ -109,6 +120,15 @@ func _build_whirl() -> void:
 	_shape_pool(0.0, 0.0)
 
 
+func show_submerged_items() -> void:
+	# Installed with the PC cistern, before House warms hidden materials.
+	if _clear_shader == null:
+		_clear_shader = Shader.new()
+		_clear_shader.code = "#define SEE_THROUGH\n" + WHIRL_SHADER
+	_whirl_mat.shader = _clear_shader
+	whirl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 static func _make_funnel_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -158,6 +178,8 @@ func _hinge(prop: Node3D, part_name: String) -> Hinge:
 func flush(hand: XRController3D = null) -> void:
 	if _t >= 0.0:
 		return
+	if plumbing and not plumbing.begin(hand):
+		return
 	flushes += 1
 	_t = 0.0
 	_phase = 0.0
@@ -169,7 +191,7 @@ func flush(hand: XRController3D = null) -> void:
 	if hand != null:
 		Haptics.thump(hand, 0.55)
 	Sounds.play("toilet_flush", water.global_position)
-	set_process(true)
+	set_process(plumbing == null)
 
 
 func flushing() -> bool:
@@ -193,11 +215,11 @@ func _process(dt: float) -> void:
 	_shape_pool(low, rush)
 
 
-func _shape_pool(low: float, rush: float) -> void:
+func _shape_pool(low: float, rush: float, rise := 0.0) -> void:
 	var lip := _pool.get_center()
-	lip.y = _pool.end.y - SINKS * low
+	lip.y = _pool.end.y - SINKS * low + rise
 	# The bowl narrows by about a fifth over the waterline's travel.
-	var width := 1.0 - 0.20 * low
+	var width := 1.0 - 0.20 * low + rise * 2.5
 	var depth := maxf(0.0001, FUNNEL * rush * low)
 	var size := Vector3(_pool.size.x * width, depth, _pool.size.z * width)
 	whirl.transform = Transform3D(Basis.from_scale(size), lip)
@@ -214,6 +236,8 @@ func _still() -> void:
 
 # "Tidy the room": the bowl is full and still, and any Coriolis switch flips back to USA.
 func tidy() -> void:
+	if plumbing:
+		plumbing.tidy()
 	_still()
 	if coriolis_switch != null:
 		set_southern_hemisphere(false, null, true)

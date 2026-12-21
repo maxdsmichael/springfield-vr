@@ -6,9 +6,41 @@ extends Carried
 const SIZE := Vector3(0.18, 0.048, 0.14)
 const PAPER := preload("res://shaders/paper_towel.gdshader")
 static var _mesh: ArrayMesh
+static var _sheets: Array[PaperTowel] = []
 var _paint: ShaderMaterial
 var soaked := 0.0
 var _stain := Color.WHITE
+
+
+func _enter_tree() -> void:
+	super()
+	_sheets.append(self)
+
+
+func _exit_tree() -> void:
+	_sheets.erase(self)
+	super()
+
+
+# A drop can pass right through a fold in one step. Test that short
+# segment against the actual tilted folds, nearest first if they overlap.
+# The kitchen roll keeps at most eight sheets, usually none.
+static func under_drop(start: Vector3, end: Vector3) -> PaperTowel:
+	var top: PaperTowel
+	var height := -INF
+	for paper in _sheets:
+		var delta := paper.body.global_position - start
+		if absf(delta.x) > .12 or absf(delta.z) > .12 or not paper.body.is_visible_in_tree():
+			continue
+		var pose := paper.body.global_transform
+		var local := pose.affine_inverse()
+		var hit: Variant = paper.box.intersects_segment(local * start, local * end)
+		if hit is Vector3:
+			var point: Vector3 = pose * hit
+			if point.y > height:
+				height = point.y
+				top = paper
+	return top
 
 
 static func make_folded(parent: Node3D, at: Transform3D) -> PaperTowel:

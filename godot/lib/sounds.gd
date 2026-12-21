@@ -169,6 +169,11 @@ static func _load(sound: String) -> AudioStream:
 # Every take of the sound. Numbered families start at 1 and continue without gaps.
 static func takes(sound: String) -> Array[AudioStream]:
 	if not _takes.has(sound):
+		if sound == "pan_clang":
+			# The first three are a dropped metal lid. The fourth is a
+			# much larger sheet of metal and would dwarf a saucepan.
+			_takes[sound] = takes("land_sheet_metal").slice(0, 3)
+			return _takes[sound]
 		var found: Array[AudioStream] = []
 		var pattern := "%s_%d" if _load(sound + "_1") else "%s_take%d"
 		var next := _load(sound + "_1") if pattern == "%s_%d" else stream(sound)

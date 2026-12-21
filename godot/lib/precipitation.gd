@@ -5,6 +5,7 @@ extends Node3D
 const Cover := preload("res://lib/rain_cover.gd")
 const DROPS := 1780
 const DOWNPOUR := 2700
+const SQUALL := DOWNPOUR * 5
 const RAIN_SPEED := 8.0
 const FLAKES := 980
 const SNOW_SPEED := 1.08
@@ -38,7 +39,9 @@ func setup(house: House, shelter: Cover) -> void:
 	cover = shelter
 	add_child(drive)
 	air.shader = preload("res://shaders/rain.gdshader")
+	air.set_shader_parameter("detailed", Settings.pc_detail)
 	glass.shader = preload("res://shaders/rain_glass.gdshader")
+	glass.set_shader_parameter("detailed", Settings.pc_detail)
 	glass.render_priority = 3
 	paving.shader = preload("res://shaders/rain_paving.gdshader")
 	# A small fixed patch of noise, shared by all the paving. Sampling it
@@ -59,11 +62,11 @@ func setup(house: House, shelter: Cover) -> void:
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.use_custom_data = true
 	batch.mesh = QuadMesh.new()
-	batch.instance_count = DOWNPOUR
+	batch.instance_count = SQUALL if Settings.pc_detail else DOWNPOUR
 	batch.custom_aabb = AABB(Vector3(-15.4, -5.4, -15.4), Vector3(30.8, 11.8, 30.8))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 117
-	for i in DOWNPOUR:
+	for i in batch.instance_count:
 		batch.set_instance_transform(i, Transform3D.IDENTITY)
 		batch.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf()))
 	drops.multimesh = batch
@@ -133,11 +136,14 @@ func change(mode: String) -> void:
 	frost = maxf(.12, frost) if _snow else 0.0
 	glass.set_shader_parameter("frost", frost)
 	drive.change(level)
-	visible = _snow or mode in ["rain", "storm"]
+	visible = _snow or mode in ["rain", "storm", "hurricane"]
+	air.set_shader_parameter("driving", cover.driving)
+	paving.set_shader_parameter("driving", cover.driving)
 	air.set_shader_parameter("snow", _snow)
 	for patch in patches:
 		patch.visible = visible and not _snow
-	drops.multimesh.visible_instance_count = COUNTS[level] if _snow else DOWNPOUR if mode == "storm" else DROPS
+	var count: int = COUNTS[level] if _snow else DOWNPOUR if mode == "storm" else DROPS
+	drops.multimesh.visible_instance_count = count * 3 if Settings.pc_detail else count
 	_drip.hide()
 	_until_leak = randf_range(2.0, 5.8)
 
@@ -157,6 +163,8 @@ func nearby(eye: Vector3, wind: Vector2, gust: float) -> void:
 	for pane in panes:
 		pane.visible = pane.position.distance_squared_to(eye) < 16.0 * 16.0
 	if _snow:
+		if Settings.pc_detail:
+			air.set_shader_parameter("gust", gust)
 		# Condensation forms slowly along the cold sash. The same glass
 		# pass draws either frost or rain, never both.
 		if frost != RIME[level]:
@@ -164,6 +172,10 @@ func nearby(eye: Vector3, wind: Vector2, gust: float) -> void:
 			glass.set_shader_parameter("frost", frost)
 		return
 	air.set_shader_parameter("gust", gust)
+	if cover.driving:
+		# Drawing a shorter prefix of the same drop field avoids a new
+		# random pattern every time a band of rain moves across the yard.
+		drops.multimesh.visible_instance_count = roundi(lerpf(690.0, SQUALL, smoothstep(.0, .92, gust)))
 	paving.set_shader_parameter("gust", gust)
 	glass.set_shader_parameter("gust", gust)
 	glass.set_shader_parameter("wind", wind)
@@ -176,6 +188,8 @@ func advance(eye: Vector3, wind: Vector2, dt: float) -> void:
 	_travel += Vector3(wind.x, -speed, wind.y) * dt
 	air.set_shader_parameter("travel", _travel)
 	air.set_shader_parameter("upstream", cover.upstream)
+	if cover.driving:
+		paving.set_shader_parameter("upstream", cover.upstream)
 	if cover.radius > 0.0 or _was_open:
 		var p := cover.canopy.origin
 		var disk := Vector4(p.x, p.y, p.z, cover.radius)

@@ -6,7 +6,6 @@ import fnmatch
 import json
 import math
 import re
-import runpy
 import shutil
 import tempfile
 import unittest
@@ -129,9 +128,8 @@ class SoundCredits(unittest.TestCase):
     def test_every_sound_is_listed_with_its_source(self):
         sounds = Path(__file__).resolve().parent.parent / 'godot' / 'sounds'
         listed = (sounds / 'README.md').read_text(encoding='utf-8')
-        made = ''.join(f.read_text(encoding='utf-8') for f in ROOM_SOUNDS.glob('*.py'))   # a room's own script made it: it is ours
         missing = [f.stem for f in sounds.iterdir() if f.suffix in ('.wav', '.ogg') and f'`{f.stem}`' not in listed
-                   and f"'{f.stem}.wav'" not in made and not f.stem.startswith('key_')]
+                   and not f.stem.startswith('key_')]
         self.assertEqual(missing, [], 'add a row to godot/sounds/README.md saying where each came from')
 
 
@@ -160,7 +158,17 @@ class SoundsAreRecordings(unittest.TestCase):
         made = {re.sub(r'\{[^}]*\}', '*', name) for script in scripts
                 for name in re.findall(r"\bwrite\(f?'([^']+)'", script.read_text(encoding='utf-8'))}
         self.assertEqual(sorted(made - self.ELECTRONIC), [],
-                         'a knock, drop or splash needs a real recording (AGENTS.md rule 9); mark it replaced(...)')
+                         'a knock, drop or splash needs a real recording (AGENTS.md rule 9)')
+
+    def test_mechanical_controls_use_recordings(self):
+        import kenney_sounds
+        from sounds.recordings import house_foley
+        self.assertNotIn('interface-sounds', kenney_sounds.PACKS.values())
+        controls = {'knob_click', 'knob_chunk', 'mirror_cabinet_open', 'alarm_clock_click',
+                    'microwave_open', 'microwave_shut'}
+        self.assertTrue({name + '.wav' for name in controls}.issubset({cut[0] for cut in house_foley.CUTS}))
+        self.assertFalse((self.ROOT / 'godot/sounds/bottle_pop.wav').exists(),
+                         'the old interface layer must not shadow the numbered bottle recording')
 
     def test_nothing_makes_sound_at_runtime(self):
         godot = self.ROOT / 'godot'
@@ -201,7 +209,7 @@ class RecordedSounds(unittest.TestCase):
 
     def test_scripts_dont_overwrite_recordings(self):
         made = ''.join(f.read_text(encoding='utf-8') for f in [ROOM_SOUNDS.parent / 'make_sounds.py', *ROOM_SOUNDS.glob('*.py')])
-        self.assertEqual([f for f in self.files if f"write('{f}'" in made], [], "mark it replaced('<name>.wav', ...)")
+        self.assertEqual([f for f in self.files if f"write('{f}'" in made], [], "recordings must stay outside the electronic tone generator")
 
     def test_no_peak_above_minus_1_dbfs(self):
         import kenney_sounds
@@ -219,12 +227,21 @@ class RoomSounds(unittest.TestCase):
         self.assertFalse((ROOM_SOUNDS / '__init__.py').exists(), 'tools/sounds must not be a package: unittest would look inside')
         self.assertEqual([f.name for f in ROOM_SOUNDS.glob('test*.py')], [], 'a sound script named test*.py looks like a test')
 
-    def test_room_sound_scripts_run(self):
+    def test_only_electronic_files_can_be_written(self):
         import make_sounds
-        with tempfile.TemporaryDirectory() as out, mock.patch.object(make_sounds, 'OUT', Path(out)):
-            for script in sorted(ROOM_SOUNDS.glob('*.py')):
-                runpy.run_path(str(script), run_name='__main__')   # its `from make_sounds import write` is this module
-            self.assertTrue(all(f.suffix == '.wav' for f in Path(out).iterdir()))
+        shipped = make_sounds.OUT
+        expected = {'dial_tone.wav', 'tv_static.wav', 'alarm_clock_buzz.wav', 'laundry_done.wav'}
+        expected.update(f'key_{key}.wav' for key in [*range(10), 'star', 'hash'])
+        with tempfile.TemporaryDirectory() as out, mock.patch.object(make_sounds, 'OUT', Path(out)), \
+                mock.patch.object(make_sounds, 'WRITTEN', []):
+            with self.assertRaises(ValueError):
+                make_sounds.write('knob_click.wav', [0.0])
+            make_sounds.main()
+            self.assertEqual(make_sounds.ELECTRONIC, expected)
+            self.assertCountEqual(make_sounds.WRITTEN, expected)
+            self.assertEqual({p.name for p in Path(out).iterdir()}, expected)
+            for name in expected:
+                self.assertTrue((Path(out) / name).read_bytes() == (shipped / name).read_bytes(), name)
 
 
 class Validate(unittest.TestCase):
@@ -266,6 +283,8 @@ class PartialBuild(unittest.TestCase):
                     (folder / asset).touch()
                 build.write_house_manifest(house)
                 manifest = json.loads((build.GENERATED / 'house.json').read_text())
+                detail = json.loads((build.GENERATED / 'pc_detail' / 'detail.json').read_text())
+                self.assertEqual('tv-room' in detail['props'], room == 'tv-room')
                 self.assertEqual(manifest['gym']['room'], 'gym')
                 if room == 'gym':
                     self.assertEqual(manifest['rooms'], ['gym'])
@@ -274,6 +293,13 @@ class PartialBuild(unittest.TestCase):
                     self.assertEqual(manifest['rooms'], ['living-room'])
                 else:
                     self.assertEqual(manifest['rooms'], ['tv-room', 'living-room'])
+                    self.assertEqual(detail['props']['tv-room']['couch'], ['sofa', 270])
+                    self.assertEqual(detail['fittings']['tv-room']['tv screen'], 'glass')
+                    self.assertEqual(detail['fittings']['tv-room']['moving tone arm'], 'pickup')
+                    self.assertEqual(detail['floors']['tv-room'], ['carpet', 0])
+                    self.assertTrue((build.GENERATED / 'pc_detail' / 'fittings.glb').is_file())
+                    self.assertEqual((build.GENERATED / 'pc_detail' / 'sofa.glb').read_bytes(),
+                                     (build.MODELS / 'pc_sofa.glb').read_bytes())
 
 
     def test_too_many_drawers_are_reported(self):

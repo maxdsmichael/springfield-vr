@@ -451,7 +451,7 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
         properties['portal_key'] = prop['name']
     if 'behaviour' in prop:
         properties['behaviour'] = prop['behaviour']
-    for key in ('swings', 'material', 'surface', 'mass', 'has_place', 'switches'):
+    for key in ('swings', 'material', 'surface', 'mass', 'has_place', 'switches', 'silhouette'):
         if key in prop:
             properties[key] = prop[key]
     if prop.get('behaviour') == 'spirit_level':
@@ -2312,7 +2312,7 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
             add_dots(me, b['name'], lo - foot, hi - foot, b['dots'])
         ob = link(scene, b['name'], me, foot,
                   kind='wall' if b.get('wall') else 'prop', tag=b.get('tag', 'fixed'), solid=True, closed='plan' not in b)
-        for key in ('material', 'surface', 'mass', 'climb', 'decoration', 'swattable'):   # a grabbable box made of something other than wood: a folded towel is cloth
+        for key in ('material', 'surface', 'mass', 'climb', 'decoration', 'swattable', 'behaviour'):
             if key in b:
                 ob[key] = b[key]
         note(b['name'], b['box'][0], b['box'][1], b.get('tag', 'fixed'))
@@ -2780,9 +2780,14 @@ def main() -> None:
         if ob.get('kind') == 'ceiling':
             ob.display_type = 'WIRE'
     report['placed'] = {ob.name: [round(v, 4) for v in ob.location] for ob in scene.objects if ob.parent is None}
+    if 'outdoors' not in spec:
+        import room_acoustics
+        report['acoustics'] = room_acoustics.survey(scene, spec)
     shutil.copy(spec_path, os.path.join(out, 'spec.json'))
     export(scene, out, report)
     render_shots(scene, spec, out)
+    import pc_edges
+    pc_edges.bake(scene, spec, out)
     print('ROOM', spec['room'], 'built with', len(report['props']), 'props')
 
 

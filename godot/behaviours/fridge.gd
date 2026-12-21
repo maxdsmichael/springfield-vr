@@ -25,6 +25,10 @@ var _inside_freezer: Array[Node3D] = []
 var _stock_items: Array[Carried] = []
 var _freezer_stock: Carried
 var _cabinet_box := AABB()
+var _freezer_box := AABB()
+var _cooler_box := AABB()
+var _bulb_switch := false
+var _bulb: OmniLight3D
 var _frame_st: SurfaceTool
 # The liner as it looks with the bulb on, never shown. While it lives, Godot keeps the lit liner's shader;
 # with nothing else using that shader, it was thrown away at every shut and built again at every open.
@@ -50,6 +54,11 @@ func setup(prop: Node3D, main: Node) -> void:
 		var box: AABB = node.global_transform * node.mesh.get_aabb()
 		face = face.merge(box.grow(-0.004))
 		var built := _inside(box, cabinet, spec[1], spec[2])
+		var compartment := AABB(built[0], built[1] - built[0])
+		if spec[2]:
+			_cooler_box = compartment
+		else:
+			_freezer_box = compartment
 		openings.append([built[0], built[1]])
 		all_shelves.append(built[2])
 		var hinge: Hinge = node.find_children("*", "Hinge", false, false)[0]
@@ -97,10 +106,33 @@ func setup(prop: Node3D, main: Node) -> void:
 		if not item.allowed.is_valid():
 			item.allowed = func(_hand): return item.looks.visible
 	_sync_interior_visibility()
+	if Settings.pc_detail:
+		_bulb = OmniLight3D.new()
+		_bulb.name = "Fridge bulb"
+		_bulb.light_color = Color(1.0, 0.91, 0.73)
+		_bulb.light_energy = 0.32
+		_bulb.omni_range = 1.05
+		_bulb.shadow_enabled = false
+		_bulb.visible = _bulb_switch and app.house.mains_on
+		fridge.add_child(_bulb)
+		_bulb.global_position = Vector3(_cooler_box.position.x, _cooler_box.end.y - 0.09, _cooler_box.get_center().z)
+		app.house.mains_changed.connect(func(_powered: bool): _set_bulb(_bulb_switch))
 	if _fridge_liner_mat:
 		_lit_keeper = _fridge_liner_mat.duplicate()
 		_lit_keeper.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_lit_keeper.get_rid()   # builds its shader now
+
+
+# A cup on the counter beside the freezer must stay warm. Allow a few mm at
+# the shelf for the difference between a prop's drawn foot and its collider.
+func cooling(foot: Vector3, rim: Vector3) -> float:
+	if _freezer_box.grow(0.005).has_point(foot) and _freezer_box.has_point(rim):
+		if absf(_freezer_hinge.angle()) > _freezer_hinge.shut_within:
+			return -0.38
+		return 1.0 if app.house.appliances_on else -0.12
+	if _cooler_box.has_point(foot.lerp(rim, 0.5)):
+		return -0.22 if app.house.appliances_on and absf(_fridge_hinge.angle()) <= _fridge_hinge.shut_within else -0.55
+	return 0.0
 
 
 # House gave `fridge` one solid closed box on HAND_WORLD because its raw game mesh is hollow. Replace that
@@ -134,6 +166,10 @@ func _add_wall_collider(low: Vector3, high: Vector3, surface := "plastic") -> vo
 
 
 func _set_bulb(on: bool) -> void:
+	_bulb_switch = on
+	if _bulb:
+		on = on and app.house.mains_on
+		_bulb.visible = on
 	if _fridge_liner_mat:
 		_fridge_liner_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if on else BaseMaterial3D.SHADING_MODE_PER_PIXEL
 		_fridge_liner_mat.albedo_color = LINER_LIT if on else LINER_OFF

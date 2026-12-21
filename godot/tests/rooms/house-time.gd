@@ -167,6 +167,88 @@ func run(t: Node) -> void:
 	t.check("tidying puts the house back on the real time", _apart(house.time_dict(), real) <= 2)
 	t.check("and the clocks show it (\"%s\", \"%s\")" % [alarm.readout.text, microwave.readout.text],
 			alarm.readout.text == House.time_text(real) and microwave.readout.text == House.time_text(real))
+	_storm_power(t, house)
+
+
+# Step just the storm clock so this checks both sides of its short retry
+# without depending on frame rate or waiting for random lightning.
+func _storm_power(t: Node, house: House) -> void:
+	var weather: Node = t.app.weather
+	weather.configure("storm", "summer")
+	if not Settings.pc_detail:
+		weather.strike(343.0)
+		weather._storm(1.2)
+		t.check("without PC detail even a close strike leaves the lights on", house.mains_on)
+		t.app._apply_settings()
+		return
+	house.set_time_of_day("night")
+	var room := house.get_node("living-room") as Node3D
+	var switch: Node = room.get_node("light switch").get_meta("behaviour")
+	var stand: Node = room.get_node("standing lamp").get_meta("behaviour")
+	var bulb := room.get_node("ceiling lamp").find_child("BulbLight", true, false) as Light3D
+	var pane: ShaderMaterial = house._window_paints[room][0]
+	var tv: Node = t._behaviour("tv (", "tv-room")
+	var lantern: Node = t._behaviour("lantern (", "back-yard")
+	var kitchen := house.get_node("kitchen") as Node3D
+	t.check("rooms built with a TV or camping lantern supply their power checks",
+			(not house.has_node("tv-room") or tv != null) and (not house.has_node("back-yard") or lantern != null))
+	house.light(kitchen, false)
+	house.dim(room, 0.5)
+	stand.set_lights(true)
+	if tv and not tv.on:
+		tv._power()
+	var half := bulb.light_energy
+	weather._next_flash = 0.0
+	weather._storm(0.01)
+	t.check("distant lightning leaves both lamps and the TV on", weather._thunder_in > 3.0 and house.mains_on
+			and bulb.is_visible_in_tree() and stand._halos[0].visible and (tv == null or tv.on))
+	weather._next_flash = 0.0
+	weather._storm(0.01)
+	t.check("the next strike cuts power without moving the switch or dimmer", not house.mains_on and switch.on
+			and not bulb.is_visible_in_tree() and stand.on and not stand._halos[0].visible
+			and house._room_levels[room] == 0.5 and pane.get_shader_parameter("glow").a == 0.0)
+	if lantern:
+		t.check("the camping lantern keeps working", lantern.lit and lantern.light.visible)
+	if tv:
+		tv._power()
+		tv._tune()
+		tv._say("VHS", "TAPE READY")
+		t.check("the TV loses its picture and cannot tune without power", tv.plugged and not tv.on
+				and tv.static_left == 0.0 and not house.view.live.has("tv-room") and tv.lines[0].text == "")
+	weather._storm(0.5)
+	if tv:
+		tv._power()
+	t.check("the power returns briefly at the original dimmer level", house.mains_on and bulb.is_visible_in_tree()
+			and bulb.light_energy == half and stand._halos[0].visible and (tv == null or not tv.on))
+	weather._storm(0.7)
+	t.check("an untouched switch goes dark again after the retry", not bulb.is_visible_in_tree() and switch.on)
+	stand._power_cord._unplug()
+	switch.set_lights(false)
+	house.dim(kitchen, 0.25)
+	house.set_time_of_day("day")
+	t.check("a change of hour and new switch positions leave the house dark", not house.mains_on
+			and not switch.on and house.glow_share(kitchen) == 1.0
+			and (pane.get_shader_parameter("tint") as Color).is_equal_approx(House.LIGHTS_OFF))
+	weather._storm(9.0)
+	t.check("power follows the new switches and leaves an unplugged lamp dark", house.mains_on
+			and not bulb.is_visible_in_tree() and not stand._halos[0].visible and not stand.plugged
+			and is_equal_approx(house.glow_share(kitchen), 1.0 - 0.25 * 0.85) and house.time_of_day == "day")
+	if tv:
+		tv._power()
+		t.check("the TV can be switched back on after the outage", tv.on and house.view.live.has("tv-room"))
+	switch.set_lights(true)
+	weather.strike(343.0)
+	weather.configure("clear", "summer")
+	t.check("clearing the storm restores power and stops the weather tick", house.mains_on
+			and bulb.is_visible_in_tree() and not weather.is_processing())
+	weather.configure("storm", "summer")
+	weather.strike(343.0)
+	weather._storm(0.5)
+	house.tidy()
+	weather._storm(1.0)
+	t.check("tidying during the brief retry cancels the second trip", house.mains_on and bulb.is_visible_in_tree()
+			and weather.mode == "storm" and stand.plugged and not stand.on)
+	t.app._apply_settings()
 
 
 # Windows at night (shaders/window_glass.gdshader, House.window_light). No picture can be taken headless, so

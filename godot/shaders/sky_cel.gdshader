@@ -7,6 +7,7 @@ render_mode unshaded, cull_disabled;
 
 uniform float hour = 13.2;                                             // 0..24 solar hour
 uniform float overcast = 0.0;
+uniform vec3 cyclone = vec3(0.0); // wind displacement on the sky and strength of this rain band
 uniform sampler2D clouds_tex : source_color, hint_default_black;       // front-porch sky.png on domes
 uniform float has_clouds_tex = 0.0;
 uniform vec3 sky_flash = vec3(0.0);                                    // additive fireball flash colour
@@ -176,6 +177,18 @@ void fragment() {
 		vec3 bank = mix(vec3(0.74, 0.81, 0.87), vec3(0.31, 0.39, 0.54), up_t);
 		bank *= (1.0 - shade) * (1.0 - 0.34 * smoothstep(0.68, 1.0, overcast));
 		bank *= mix(vec3(1.0), vec3(0.22, 0.27, 0.45), night_w);
+		if (cyclone.z > .001) {
+			// A high shelf and a low scalloped bank pass at different
+			// speeds. Use the sight line so window cards match the dome.
+			vec2 q = dir.xz / (.35 + max(elev, .0)) - cyclone.xy;
+			float sheet = .56 * sin(dot(q, vec2(4.1, 2.2))) + .31 * sin(dot(q, vec2(2.7, -6.0))) + .13 * sin(10.0*q.x);
+			vec2 low = q - .35 * cyclone.xy;
+			float crest = .23 + .057 * sin(8.0*low.x + 1.8 * sin(low.y*3.4)) + .054 * sin(low.y*5.4);
+			float ragged = smoothstep(crest - .012, crest + .009, elev);
+			float lining = ragged * (1.0 - smoothstep(crest + .012, crest + .032, elev));
+			float ink = .16 * smoothstep(-.43,-.36,sheet) + .22 * smoothstep(.22,.31,sheet);
+			bank *= mix(vec3(1.0), vec3(.75,.84,.99) * (1.0 - ink - .18*ragged + .43*lining), cyclone.z);
+		}
 		sky = mix(sky, bank, smoothstep(0.1, 0.81, overcast));
 		// Only a blue flash has a fork. Keep the barbecue's warm flash.
 		if (overcast > 0.99 && sky_flash.b > sky_flash.r && sky_flash.b > 0.17

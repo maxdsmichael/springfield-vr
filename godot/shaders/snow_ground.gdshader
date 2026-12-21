@@ -8,6 +8,7 @@ uniform sampler2D drifts : filter_linear_mipmap, repeat_enable;
 uniform float fallen;
 uniform float ceiling;
 uniform bool snowed_in;
+uniform bool detailed = false;
 uniform float light = 1.0;
 varying float depth;
 varying vec2 ground;
@@ -33,4 +34,11 @@ void fragment() {
 	float shade = smoothstep(0.26, 0.56, wind) * 0.44 + thick * 0.56;
 	vec3 powder = mix(vec3(0.67, 0.80, 0.93), vec3(0.94, 0.98, 1.0), shade);
 	ALBEDO = powder * light * (1.0 - 0.14 * smoothstep(0.045, 0.32, slope));
+	if (detailed) {
+		float crystals = texture(drifts, ground * vec2(3.2, 4.1)).r;
+		vec2 camber = vec2(dFdx(depth), dFdy(depth)) / max(length(fwidth(ground)), 0.001);
+		vec2 sunlight = (VIEW_MATRIX * vec4(0.82, 0.0, 0.57, 0.0)).xy;
+		float ridge = clamp(dot(camber, sunlight), -0.64, 0.64);
+		ALBEDO *= 0.97 + 0.07 * crystals + 0.18 * ridge;
+	}
 }

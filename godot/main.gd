@@ -31,6 +31,8 @@ var _menu_player_y := 0.0
 var _height_track_left := 0.0
 var _slowest_frame := 0.0
 var _env: Environment
+var sun: DirectionalLight3D
+var _start_at_tv := false
 var _time_applied := ""   # the Time of day setting the house was last set to (_apply_settings),
 var _time_mode := ""      # and the house's mode and hour just after
 var _time_hour := 0.0
@@ -74,10 +76,10 @@ func _ready() -> void:
 	var cmd_args := OS.get_cmdline_user_args()
 	var is_test_or_shot := ("--shot" in cmd_args) or ("--run-shot-script" in cmd_args) or (get_parent() != get_tree().root)
 	player.head.add_child(perf_hud)
-	# Preserve the last walk when the bench or a test is launched. Ordinary Quest
-	# sessions keep a local one-second summary even after hiding the stats card.
+	# Preserve the last walk when the bench or a test is launched.
 	var tour := "--bench" in cmd_args or FileAccess.file_exists(Media.quest_dir() + "bench")
-	var walk := OS.has_feature("android") and not tour and not is_test_or_shot
+	var walk := (OS.has_feature("android") or (Settings.pc_detail and get_viewport().use_xr)) and not tour and not is_test_or_shot
+	_start_at_tv = Settings.pc_detail and "--start-tv" in cmd_args and house.has_node("tv-room") and not tour
 	perf_hud.setup(self, walk, (Media.diagnostics and not is_test_or_shot and not tour) or "--perf-log" in cmd_args)
 	_build_menu()
 	_apply_settings()
@@ -99,6 +101,7 @@ func _ready() -> void:
 		xr.pose_recentered.connect(_spawn)   # holding the Meta button to recentre also puts you back at the start
 	await get_tree().create_timer(1.0).timeout
 	_spawn()
+	_start_at_tv = false   # subsequent resets still take you to the usual start
 	_dev_shot()
 	if tour:
 		add_child(load("res://tests/bench.gd").new())   # the benchmark tour: tests/bench.gd
@@ -243,7 +246,11 @@ func _spawn() -> void:
 		var held: Holdable = grabber.held(hand)
 		if is_instance_valid(held) and held.part.has_meta(ClimbMovement.ANCHOR):
 			grabber.release(hand)
-	player.spawn(house.spawn_at, house.spawn_yaw)
+	if _start_at_tv:
+		var room := house.get_node("tv-room") as Node3D
+		player.spawn(room.to_global(Vector3(1.40, 0.0, -2.25)), deg_to_rad(-102.0))
+	else:
+		player.spawn(house.spawn_at, house.spawn_yaw)
 	if menu.visible:
 		_place_menu(player.head.global_transform)
 	_height_track_left = 0.0
@@ -261,7 +268,7 @@ func _lights() -> void:
 	var world := WorldEnvironment.new()
 	world.environment = _env
 	add_child(world)
-	var sun := DirectionalLight3D.new()
+	sun = DirectionalLight3D.new()
 	sun.light_energy = 0.35
 	sun.rotation = Vector3(deg_to_rad(-60), deg_to_rad(30), 0)
 	add_child(sun)
@@ -270,6 +277,16 @@ func _lights() -> void:
 # Quest 3 / Meta OpenXR hardware tuning: the eye pictures' size (EYE_SCALE), crisp compositor layer sharpening
 # and quality filtering for 2 px cartoon ink lines.
 func _configure_quest_xr(xr: XRInterface) -> void:
+	if Settings.pc_detail and xr is OpenXRInterface:
+		var pc := xr as OpenXRInterface
+		get_viewport().msaa_3d = Viewport.MSAA_2X
+		pc.session_focussed.connect(_pc_focus.bind(pc))
+		pc.refresh_rate_changed.connect(_pc_rate)
+		if pc.get_session_state() == OpenXRInterface.SESSION_STATE_FOCUSED:
+			_pc_focus(pc)
+		else:
+			_pc_rate(0.0)
+		return
 	# OpenXR starts before any scene does, so the size is asked for after the fact. The headset takes it at the
 	# next frame it draws (a bigger picture than its swapchain makes a new one), as the benchmark's levels do.
 	# Only on a Quest (Android), where it was measured. On PC VR the runtime already picks the size, and SteamVR
@@ -294,6 +311,28 @@ func _configure_quest_xr(xr: XRInterface) -> void:
 # performance on focus, including after sleep. Leave GPU scheduling to the runtime.
 func _quest_focus(headset: OpenXRInterface) -> void:
 	headset.set_cpu_level(OpenXRInterface.PERF_SETTINGS_LEVEL_SUSTAINED_HIGH)
+
+
+func _pc_focus(headset: OpenXRInterface) -> void:
+	# Some desktop runtimes only expose the refresh control in their own app.
+	var best := 0.0
+	for rate: float in headset.get_available_display_refresh_rates():
+		if roundi(rate) in [72, 80, 90]:
+			best = maxf(best, rate)
+	var current := headset.display_refresh_rate
+	_pc_rate(current)
+	if best > 0.0 and absf(current - best) > 0.5:
+		print("PC VR requesting %.2f Hz" % best)
+		headset.display_refresh_rate = best
+
+
+func _pc_rate(rate: float) -> void:
+	# Some PC runtimes never report a display rate. Use the target for
+	# physics in that case, but leave the measured display rate unknown.
+	var target := roundi(rate) if roundi(rate) in [72, 80, 90] else 90
+	Engine.max_physics_steps_per_frame = 4
+	Engine.physics_ticks_per_second = 2 * target
+	print("PC VR runtime reports %.2f Hz" % rate if rate > 0.0 else "PC VR refresh set by the runtime")
 
 
 func _next_midnight() -> void:
@@ -374,6 +413,8 @@ func _build_menu() -> void:
 			panel.say("Every light in the house is on." if settings.value("lights") == "on" else "Every light in the house is off.")
 		if key == "weather" and settings.value("weather") == "storm":
 			panel.say("Storm brings flashes of lightning and thunder.")
+		if key == "weather" and settings.value("weather") == "hurricane":
+			panel.say("Lightning flashes. Wind reverses after the eye.")
 		if key == "season" and settings.value("season") == "auto":
 			panel.say("Auto follows the calendar. It's " + settings.season() + " here.")
 		elif key == "season" and settings.season() == "winter":
@@ -426,9 +467,8 @@ func _show_menu(on: bool, guide := false) -> void:
 		settings.welcomed = true
 	menu.visible = on
 	menu.enabled = on
-	player.walker.enabled = not on
-	player.turner.enabled = not on
 	player.pointer.enabled = on
+	player.refresh_sticks()
 	player.pointer.visible = on   # its laser line otherwise stays drawn
 	grabber.resting.assign([player.right] if on else [])   # its trigger is choosing in the menu, not grabbing
 	if on:

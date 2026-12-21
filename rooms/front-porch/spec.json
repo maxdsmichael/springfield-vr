@@ -1,5 +1,14 @@
 {
   "room": "front-porch",
+  "pc_meshes": {"homers car": "washer-tank"},
+  "pc_edges_mm": {
+    "driveway opener": 2,
+    "porch light": 2,
+    "doorbell": 1,
+    "mailbox": 3,
+    "homers car": 5,
+    "birdbath": 4
+  },
   "about": "The front yard, west side garden path and driveway of 742 Evergreen Terrace, where the app starts: the front landing and shallow canopy, twin hooded bay windows, divided sashes and a garage gable with a four-light loft window, the walk to the sidewalk, the rural mailbox with its hinged lid, red flag and morning newspaper, foundation flowerbeds with organic shrubs and lawn shade trees, stone birdbath, stepping stones to the sloped driveway, exterior brick chimney, a walkable west garden path leading around the house into the back yard, and Ned Flanders' house next door. Format: docs/room-spec.md.",
   "size": [
     10.28,

@@ -121,6 +121,10 @@ var _windows_into := {}     # yard name -> indices of the other rooms' windows t
 var _outer_boxes := {}      # room name -> Array[AABB] (unmerged yard/also boxes or horizontally-grown indoor wall boxes)
 var _nodes: Array[VisualInstance3D] = []   # everything a room draws, each switched on and off by its render layers
 var _layers := PackedInt32Array()          # each one's own layers, to give back when it is drawn
+# In Forward+ setting a lit mesh's last layer to zero leaves stale light pairs
+# in the renderer, even after the mesh is freed. Reserve layer 20 out of view.
+const PARKED := 1 << 19
+var hidden_layer := PARKED if Settings.pc_detail else 0
 var _wants := PackedInt32Array()           # how many of the things being drawn now (rooms, doorways) want it
 var _shown := PackedByteArray()            # 1 while it is on its layers: it may still be, a little after nothing wants it
 var _to_hide := PackedInt32Array()         # what nothing wants any more, to put away a few hundred a frame
@@ -157,7 +161,7 @@ var _looked_camera := 0               # and from which camera (its instance id: 
 var _looked_shut := PackedByteArray()  # and which openings were shut then, one to a portal
 var _wanted := PackedByteArray()       # by number, this frame: 2 must be awake, 1 is next to a room a hand or the eye is in, 0 neither
 var _awake := PackedByteArray()        # by number: 1 while awake (`awake` says the same by name)
-var _unwanted := PackedInt32Array()    # by number: the frame since when nothing has wanted it, or -1. It rests HIDE_AFTER frames on
+var _unwanted := PackedInt32Array()    # first physics tick with nobody nearby, or -1
 
 
 # A room's nodes, as House loads it: everything under them that draws belongs to the room.
@@ -355,6 +359,37 @@ func begin(layout: Dictionary, main: Node) -> void:
 	on = true
 	for room: String in live:   # switched on while the house was loading (a TV's autostart)
 		_glass(room)
+
+
+# Weather also installs indoor effects after the room lists are built. Keep
+# one slot for a returning pool, even across Tidy or complete evaporation.
+func add_room_effect(room: String, visual: VisualInstance3D, previous := -1) -> int:
+	if not on or not _key_of.has(room):
+		return -1
+	if visual.has_meta("room_view"):
+		return visual.get_meta("room_view")
+	if previous >= 0 and (not is_instance_valid(_nodes[previous]) or _nodes[previous].is_queued_for_deletion()):
+		_nodes[previous] = visual
+		_layers[previous] = visual.layers
+		visual.set_meta("room_view", previous)
+		if not _shown[previous]:
+			visual.layers = hidden_layer
+		return previous
+	var n := _index(visual)
+	_wants.append(0)
+	_shown.append(1)
+	_join_room(room, n)
+	return n
+
+
+func _join_room(room: String, n: int) -> void:
+	var key: String = _key_of[room]
+	_groups[key].append(n)
+	if drawn.has(key) or (_held.has(key) and not _early.has(key)):
+		_wants[n] = 1
+	else:
+		_nodes[n].layers = hidden_layer
+		_shown[n] = 0
 
 
 # Weather builds its batches after begin(), before the first view. A leaf
@@ -719,6 +754,8 @@ func _view_size(camera: Camera3D) -> Vector2:
 # What can be seen from this camera: fills _seen (whole rooms) and _doorways (shut doors in view).
 # From outside every room, everything is drawn.
 func look(camera: Camera3D) -> void:
+	if hidden_layer and camera.get_instance_id() != _looked_camera:
+		camera.cull_mask &= ~hidden_layer
 	var eye := camera.global_transform
 	_looked_from = eye
 	_looked_with = _view_size(camera)
@@ -1157,7 +1194,7 @@ func _put_away(most: int) -> void:
 		if _wants[n] == 0 and _shown[n] == 1:
 			_shown[n] = 0
 			if is_instance_valid(_nodes[n]):   # gone: a cloth made afresh when the room was tidied
-				_nodes[n].layers = 0
+				_nodes[n].layers = hidden_layer
 	if _hide_at >= _to_hide.size():
 		_to_hide.clear()
 		_hide_at = 0
@@ -1190,7 +1227,7 @@ func _show_loose(entry: Dictionary) -> void:
 	entry.shown = show
 	for n in entry.nodes:
 		if is_instance_valid(_nodes[n]):
-			_nodes[n].layers = _layers[n] if show else 0
+			_nodes[n].layers = _layers[n] if show else hidden_layer
 
 
 func _any_drawn(keys: Array) -> bool:
@@ -1313,21 +1350,15 @@ func _adopt() -> void:
 			if owner and _entry_of.has(owner):
 				var entry: Dictionary = _entry_of[owner]
 				entry.nodes.append(n)
-				vi.layers = _layers[n] if entry.shown else 0
+				vi.layers = _layers[n] if entry.shown else hidden_layer
 				_shown[n] = 0   # its entry, not its room, switches it
 				continue
-			_groups["room " + room].append(n)
-			var key: String = _key_of[room]
-			if drawn.has(key) or (_held.has(key) and not _early.has(key)):   # its room is drawn, or still is for a moment
-				_wants[n] = 1
-			else:
-				vi.layers = 0
-				_shown[n] = 0
+			_join_room(room, n)
 
 
 # The rooms that are drawn, that the eye or a hand is in, and those next to them, are awake; and the
 # rooms a thing in flight is in or is about to fly into. The rest rest, at most `most_resting` of them
-# this frame, once nothing has wanted them for HIDE_AFTER frames (or `at_once`), so a head or a hand at
+# this frame, once nothing has wanted them for half a second (or `at_once`), so a head or a hand at
 # the edge of a room does not wake and rest it over and over. A room wanted only because it is next to
 # the one a hand or the eye is in wakes one a frame too: a hand that reaches into it is in it, and that
 # wakes it at once. A test's fingertips (PushButton.fake_tips) count as a hand.
@@ -1353,7 +1384,10 @@ func _rest(camera: Camera3D, most_resting := 1, at_once := false) -> void:
 				_wanted[_number[room]] = 2
 	var moved := {}   # things that have been moved never rest
 	var most_waking := most_resting
-	var frame := Engine.get_process_frames()
+	# A struck switch needs time to spring back even if its striker bounces
+	# into another room. On a fast PC, 36 draws can take less than 0.2 s.
+	var tick := Engine.get_physics_frames()
+	var grace := ceili(Engine.physics_ticks_per_second * .5)
 	for r in _names.size():
 		var wanted := _wanted[r]
 		var up := false
@@ -1363,8 +1397,8 @@ func _rest(camera: Camera3D, most_resting := 1, at_once := false) -> void:
 				_unwanted[r] = -1
 			else:
 				if _unwanted[r] < 0:
-					_unwanted[r] = frame
-				down = most_resting > 0 and (at_once or frame - _unwanted[r] >= HIDE_AFTER)   # rooms go to rest one a frame
+					_unwanted[r] = tick
+				down = most_resting > 0 and (at_once or tick - _unwanted[r] >= grace)
 		else:
 			up = wanted == 2 or (wanted == 1 and most_waking > 0)   # all that must be awake wakes now; a room next door, one a frame
 		if not (up or down):

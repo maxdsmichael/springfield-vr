@@ -6,12 +6,15 @@ uniform vec3 travel;
 uniform float gust;
 uniform float light = 1.0;
 uniform bool snow = false;
+uniform bool detailed = false;
 varying float strength;
+varying float spin;
 
 void vertex() {
 	// A periodic field in world space. Only its edges wrap as the head
 	// moves. Both eyes see the very same streaks, even on a snap turn.
 	vec4 seed = INSTANCE_CUSTOM;
+	spin = 0.0;
 	// A sparser field reaches past the front window even when seen
 	// through the TV-room arch. Both fields fade before they wrap.
 	bool far_field = (INSTANCE_ID % 4) == 0;
@@ -24,6 +27,10 @@ void vertex() {
 	if (snow) {
 		float phase = seed.z * 30.0 + TIME * (1.2 + seed.w);
 		offset.xz += vec2(sin(phase), cos(phase * 0.63)) * 0.18;
+		if (detailed) {
+			spin = seed.x * 53.0 + TIME * (seed.y - 0.5) * 4.0;
+			offset.xz += vec2(sin(phase * 2.32), cos(phase * 1.97)) * (0.02 + gust * 0.06);
+		}
 	}
 	vec3 p = focus + offset;
 	float dist = length(offset);
@@ -33,15 +40,27 @@ void vertex() {
 	float fade = smoothstep(0.0, 0.7, vertical) * (1.0 - smoothstep(8.3, 9.0, vertical));
 	fade *= 1.0 - smoothstep(radius * 0.73, radius - 0.2, dist);
 	strength = (0.48 + seed.w * 0.26) * smoothstep(0.20, 0.68, dist) * fade;
-	if (p.y < -0.34 || under_roof(p - upstream * half_len) || under_canopy(p - upstream * half_len)) {
+	if (driving) {
+		// Fast slanted streaks near the eye thin to mist at the edge
+		// of the field. Keep the two eyes in the same world space.
+		half_width *= mix(.85, 1.35, seed.z * smoothstep(2.0, 9.0, dist));
+		strength *= .67 + .25 * seed.x;
+	}
+	if (p.y < -0.34 || in_rain_shadow(p - upstream * half_len) || under_canopy(p - upstream * half_len)) {
 		strength = 0.0;
 	}
-	vec3 across = normalize(vec3(offset.z, 0.0, -offset.x) + vec3(0.0001, 0.0, 0.0));
+	// Face the slanted path toward the head. Otherwise a drop viewed
+	// from below can turn edge-on in a gale and flicker between eyes.
+	vec3 axis = driving ? upstream : vec3(0., 1., 0.);
+	vec3 across = normalize(cross(axis, offset) + vec3(0.0001, 0.0, 0.0));
 	if (snow) {
 		float size = 0.019 + 0.022 * seed.w + dist * 0.003;
+		if (detailed) {
+			size *= (0.34 + 0.52 * seed.x) * (0.88 + 0.12 * sin(spin));
+		}
 		VERTEX = offset + (INV_VIEW_MATRIX[0].xyz * VERTEX.x + INV_VIEW_MATRIX[1].xyz * VERTEX.y) * size * strength;
 	} else {
-		VERTEX = offset + strength * (across * VERTEX.x * half_width + upstream * VERTEX.y * half_len) * 3.0;
+		VERTEX = offset + strength * (across * VERTEX.x * half_width + upstream * VERTEX.y * half_len) * (detailed ? 2.0 : 3.0);
 	}
 }
 
@@ -49,9 +68,16 @@ void fragment() {
 	vec2 d = UV * 2.0 - 1.0;
 	float taper = max(0.0, 1.0 - d.y*d.y);
 	ALBEDO = vec3(0.80, 0.91, 1.0) * light;
-	ALPHA = strength * taper * (1.0 - d.x*d.x);
+	// At a partially covered MSAA pixel the centre can be outside the
+	// streak. A negative alpha here left black dots along thin glints.
+	ALPHA = strength * taper * max(0.0, 1.0 - d.x*d.x);
 	if (snow) {
 		ALBEDO = vec3(0.97, 0.985, 1.0) * light;
 		ALPHA = 1.0 - smoothstep(0.33, 1.0, dot(d, d));
+		if (detailed) {
+			float close_up = 1.0 - smoothstep(0.11, 0.32, fwidth(d.x));
+			float edge = cos(6.0 * (atan(d.y, d.x + 0.0001) + spin));
+			ALPHA *= 1.0 - close_up * smoothstep(0.08, 0.5, dot(d,d)) * (0.5 + 0.5 * edge);
+		}
 	}
 }

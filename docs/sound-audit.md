@@ -2,6 +2,31 @@
 
 This is a source and code inventory for the shipped sound effects. Keep means the sound fits its use on paper or has a suitable direct recording. Replace marks a synthesized or approximate sound where a better recording is wanted. Ear checks on Quest are still open. The [credits](../godot/sounds/CREDITS.md) link to the source of every newly edited take. The TV and record player also accept local media, so those files depend on the installation.
 
+## Urinals at Moe's
+
+Both valves currently share the recorded `toilet_flush.ogg` with the toilets.
+Each bowl plays it at the porcelain through the men's room bus, without a
+cistern refill. Compare the tail inside with the door closed and open. From
+the landing, closing the door should make the flush quieter and duller.
+Listen for any tank sounds that would warrant a dedicated flush valve take.
+
+## Pool at Moe's
+
+Try a soft cut, a hard break, a bank and a scratch. Listen for the initial crack at the rack, separate impacts moving apart and the return coming from below. The roll on open cloth should fade away as the white slows.
+
+| File | Listening check |
+|---|---|
+| `pool_cue_1.ogg` | Keep. CC0. Cue tip at the white. |
+| `pool_cue_2.ogg` | Keep. CC0. Alternate cue strike. |
+| `pool_break.ogg` | Keep. CC0. Rack impact without the cue lead-in. |
+| `pool_ball_1.ogg` | Keep. CC0. Single clack. |
+| `pool_ball_2.ogg` | Keep. CC0. Isolated second contact. |
+| `pool_ball_3.ogg` | Keep. CC0. Quieter ball contact. |
+| `pool_rail.ogg` | Keep. CC0. A dull rebound at the rail. |
+| `pool_pocket.ogg` | Keep. CC0. Ball dropping in. |
+| `pool_return.ogg` | Keep. CC BY 3.0. Return mechanism under the bed. |
+| `pool_roll.ogg` | Keep. CC BY 4.0. Ball rolling on the cloth between the cue strike and first impact. |
+
 ## What plays in the house
 
 Lift each receiver and pass it between hands. The hook releases once at the base. The dial tone travels with the receiver. A gentle return should give one solid landing and end the tone. Drop it away from the cradle to hear the ordinary impact instead. Try each light switch twice in both directions. Each throw should be quieter than a nearby appliance. A held finger stays quiet, as do the menu's light settings.
@@ -17,13 +42,17 @@ Lift each receiver and pass it between hands. The hook releases once at the base
 | Tap a ceramic basin or a hard plastic appliance casing | Ceramic uses three individual taps on a cup. Plastic uses three taps on containers. Glass keeps the light glass takes. | A small transient with the material's own decay. Very light touches stay quiet. |
 | Lower and release the toaster | The lever catches and the spring releases at the lever. The toaster's own timer bell follows the release. | The recording starts at the strike and keeps the bell's decay. |
 | Drop the grill or its lid | Sheet metal rings, so the grill and its lid play their own recorded clang when they land on the patio or anything hard, not the surface's knock. | The 14 kg grill and the 2.7 kg lid both clang. On the grass, a rug or a bed the soft landing wins. |
-| Use the microwave | Buttons beep at the panel. The fan runs at the cavity. The completion signal plays there at the end of the timer. Opening the door mid-run stops the fan. | The microwave signal and the toaster bell are different recordings. The microwave's error feedback uses an appliance beep. |
+| Use the microwave | Each successful door release and closure plays its own recording at the latch. The keypad, fan and completion signal have separate takes. | Pull the handle, then try the bar. Check for one release and a lower closing clunk. Repeat during a blackout. The keypad should stay silent. A powered fault uses its appliance beep alone. |
 
 The chandelier now uses three short glass contacts at their recorded pitches. The glass-front hutch and bathroom cabinet close with wood first and a much quieter rattle. The toilet seat closes with plastic against ceramic.
 
 A hand, a held prop and a thrown prop use the surface at the contact point. Rap a wall with a wood block, move to the oven, then try the couch with the same block. The wall uses the front-door recordings, the oven uses metal taps, and the couch absorbs the strike. Soft objects also damp the surface they hit. A glass object can still shatter after a hard impact.
 
 Tile, carpet, concrete and the lawn have their own surface assignments. Windows have clear glass panes. A fridge shelf has a different response from its liner. The piano keys, toy xylophone bars, hanging frames and punching bag keep their own contact sounds. Their surrounding furniture follows its material.
+
+With PC detail on, tap a plastic counter with a dry hand. Rinse the hand or pat a soaked towel and try again. Listen for the wet plastic slap (`bop_hit_2`). A damp hand or the last wet spot on a loose prop softens taps for 3.5 seconds. Drop a block in a spill and then beside it. A tabletop film gives a small splash (`puddle_splash_1`). A firm hit in deeper water gives the fullest splash (`puddle_splash_3`). Sweep a fingertip through a large spill, drag a pan or roll a ball. The wash should follow motion and die away at rest. The same corner still sounds muffled on dry wood, without a second splash.
+
+Tap an empty mug, then fill it and tap its side again. Listen for a lower, quieter note and watch the ripples. Set a metal pan on kitchen tile and then on a rug. Only the first should ring. Hold it upside down under the tap. Listen for the water hitting the pan above the quieter sink. Pull the pan clear and the sink returns to full volume.
 
 ## Continuous recordings
 
@@ -61,6 +90,8 @@ Listen through two full repeats in each place on the headset. The longest repeat
 
 ## Shopping list
 
+Ice breaking free of a mug still needs a recording. A loose block uses the existing contact sound of the surface it hits. Listen for the difference between a hard counter and a rug. A dedicated ice clink would help at close range.
+
 Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, source URL and licence with each file. For repeated impacts, ask for three distinct takes at each strength, with a little silence on either side. For loops, capture a long uninterrupted stretch with natural variation and keep start and stop sounds in separate files if available.
 
 | Search for or record | What the build has now |
@@ -70,10 +101,15 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 | Handheld lighter flick, separate flame hiss and fireplace crackle | Recorded flicks and a hearth loop are in this branch. A sustained close flame hiss would help distinguish the flame from the click. |
 | Upright piano, fallboard and lamp pull chain | The playable piano has soft and hard CC0 layers. The fallboard is a combination of recorded wood and strings. Source a real fallboard and a pull chain. |
 | Record player dust cover and stylus landing | Both use quiet recorded impacts as stand-ins. A dry lid-close and a close-miked stylus landing would replace them. |
-| Dishwasher latch, fridge hum, microwave door and running fan | The dishwasher pump and refrigerator doors have direct recordings. The microwave fan and keypad now use appliance recordings. Source the fridge compressor, dishwasher latch and microwave door. |
-| Water and spills | The opening and impact have separate recordings. The eight new loops use mono 24 kHz cuts with a 70 ms crossfade. Check transitions, balance and muffling on Quest. Deep water, washing up, the shower and the last sink gurgle still need dedicated takes. |
+| Dishwasher latch and fridge hum | The dishwasher pump, refrigerator doors and microwave door have direct recordings. Source the fridge compressor and dishwasher latch. The microwave spark effect has no separate recording yet. |
+| Water and spills | The opening and impact have separate recordings. The eight new loops use mono 24 kHz cuts with a 70 ms crossfade. Check transitions, balance and muffling on Quest. Deep water, washing up, the shower and the last sink gurgle still need dedicated takes. For a stream deflected by skin, plastic, rubber or paper, the first impact stays silent until we have those recordings. |
+| PC bathrooms | Listen for a steady impact at the middle of the spray. The little bath uses the recorded drain lever click and bath gurgle. The spray hiss, wet cloth twist and towel landing in water still need recordings. Leave these layers silent until recorded. |
+| PC impacts | A firm pat on a saturated towel uses a quiet recorded squelch over the cloth. Listen for one squeeze. A close recording of a wet towel pat would be better. Listen for a light metal tap when setting the saucepan down and a fuller clang when dropping it on tile. The three lid takes stand in for the pan. Mug taps use the ceramic takes at different pitches. The slosh inside the cup and loose ice rattling against its walls still need recordings. Those layers are silent. |
+| PC laundry sump | Cut the power while pumping. The motor stops and the rising water burbles. Sweep a hand through the overflow to hear a separate splash. Restore power and listen as the well empties. The motor winds down and the last water gurgles away under the grate. A power cut mid-cycle should have no empty-pipe sound. The motor still uses a lower-pitched dishwasher pump recording and needs a dedicated take. |
+| PC windshield wash | Listen for a short recorded spray on a wet pass and silence from the jets on an empty pass. The washer cap shares the recorded knob click. The filler uses the cup recording. Dedicated cap, filler and jet recordings would be closer. The pump, blades on wet and dry glass and drips pattering on a paper towel still need recordings. Those layers are silent. |
+| PC toilets and washbasins | Close the blue valve and flush. Listen for the flush without the refill. Reopen it and lift the float to cut the hiss short. A blocked bowl gurgles when cleared. The stopper shares the bath lever and gurgle recordings. Separate takes for the pop-up cap, dry flush handle, long slow refill and overflow trickle are still wanted. |
 | Coffee machine gurgle and rocker | The coffee maker currently shares the tap stream. Source a drip brewer filling its pot and the rocker switch. |
-| Toaster lowering, release and ding | The timer bell now comes from a recorded toaster oven. The lever and release still use edited mechanical recordings. |
+| Toaster lowering, release and ding | The timer bell comes from a recorded toaster oven. The lever and release use edited mechanical recordings. Listen for the shared knob click on the PC browning dial. A power cut should release the spring without a ding. A dedicated recording of the ratchet is still wanted. |
 | Garage door opener, relay and button | Listen for one switch click at the pressed button indoors or out, then the motor overhead. Source a dedicated garage button and relay recording. |
 | Drill from slow to full speed and biting into wood, tape pull and retract, saw and clamp | The drill uses a steady-state recorded motor segment driven directly by the analog trigger with instant torque and low-RPM feathering (6.2 s loop). Source the separate sound of the bit biting into wood. Tape sounds are stand-ins. Saw and clamp need their own recordings. |
 | Hose spray, perfume spritz and squeeze-bottle stream | The squeeze bottle now uses direct recordings for short squirts, sustained squeeze stream, wet release suck-back and empty plastic puffs. The hose shares the running-water stream; source nozzle open/close and perfume spritz. |
@@ -85,8 +121,8 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 
 | File | Verdict |
 |---|---|
-| `alarm_clock_buzz.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
-| `alarm_clock_click.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
+| `alarm_clock_buzz.wav` | Keep. Electronic signal. |
+| `alarm_clock_click.wav` | Keep. Recorded snooze button on a plastic alarm clock. |
 | `beanbag_plop_1.ogg` | Keep. CC BY 3.0 recording of sitting down in a bean bag. |
 | `beanbag_plop_2.ogg` | Keep. CC BY 3.0 recording of sitting down in a bean bag. |
 | `birds_1.ogg` | Keep. Male cardinal calling. CC0 1.0. |
@@ -97,8 +133,7 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `bop_hit_2.ogg` | Keep for now. CC0 and CC BY 4.0 recordings of an inflatable mattress, wet plastic and a beach ball struck. A real bop bag would be better. |
 | `bop_hit_3.ogg` | Keep for now. CC0 and CC BY 4.0 recordings of an inflatable mattress, wet plastic and a beach ball struck. A real bop bag would be better. |
 | `bottle_fizz.ogg` | Soda cans only. CC BY 4.0 recording of a drink fizzing. |
-| `bottle_pop.wav` | Legacy recording. The corresponding gameplay cue has numbered takes. |
-| `bottle_pop_1.ogg` | The soda can still uses the earlier CC0 pop. |
+| `bottle_pop_1.ogg` | A real cap pop for the soda can and cartoon bottle gag. |
 | `crown_cap_1.ogg` | Beer bottle. Clean pop from a CC0 recording. Cut before the cap bounced. |
 | `crown_cap_2.ogg` | Beer bottle. Shorter metal snap from a second CC0 recording. Both takes play without a separate fizz. |
 | `break_ceramic.ogg` | A ceramic cup breaking on kitchen tile. CC0. |
@@ -110,7 +145,7 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `chandelier_jingle.wav` | Layered CC0 material recordings. A recording of the complete fixture is still wanted. |
 | `chandelier_jingle_take2.wav` | Layered CC0 material recordings. A recording of the complete fixture is still wanted. |
 | `crickets.ogg` | Keep. Summer crickets in a garden at night. CC0 1.0. |
-| `dial_tone.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
+| `dial_tone.wav` | Keep. Electronic signal. |
 | `dimmer_click.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `dishwasher_run.wav` | Keep. Direct CC0 recording edited for playback. |
 | `door_knock.wav` | Keep. Layered CC0 wood-panel knock recording. |
@@ -182,20 +217,20 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `hose_rewind.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `hutch_door_shut.wav` | Keep. Previously credited recording or layered recording. |
 | `hutch_glass_shut.wav` | Layered CC0 material recordings. A recording of the complete fixture is still wanted. |
-| `key_0.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
-| `key_1.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
-| `key_2.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
-| `key_3.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
-| `key_4.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
-| `key_5.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
-| `key_6.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
-| `key_7.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
-| `key_8.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
-| `key_9.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
-| `key_hash.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
-| `key_star.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
-| `knob_chunk.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
-| `knob_click.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
+| `key_0.wav` | Keep. Electronic signal. |
+| `key_1.wav` | Keep. Electronic signal. |
+| `key_2.wav` | Keep. Electronic signal. |
+| `key_3.wav` | Keep. Electronic signal. |
+| `key_4.wav` | Keep. Electronic signal. |
+| `key_5.wav` | Keep. Electronic signal. |
+| `key_6.wav` | Keep. Electronic signal. |
+| `key_7.wav` | Keep. Electronic signal. |
+| `key_8.wav` | Keep. Electronic signal. |
+| `key_9.wav` | Keep. Electronic signal. |
+| `key_hash.wav` | Keep. Electronic signal. |
+| `key_star.wav` | Keep. Electronic signal. |
+| `knob_chunk.wav` | Recorded rotary selector from an old radio. Check firm switch stops and TV channel steps. |
+| `knob_click.wav` | Recorded multimeter detent. Also stands in for small plastic buttons. Check quick repeated turns. |
 | `knock_ceramic_1.ogg` | Recropped to an actual cup tap. The former cut contained only room noise. CC0. |
 | `knock_ceramic_2.ogg` | Restored the start of the cup tap. CC0. |
 | `knock_ceramic_3.ogg` | Recorded Freesound edit. CC0. |
@@ -227,9 +262,9 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `land_metal.ogg` | Keep. Previously credited recording or layered recording. |
 | `land_metal_take2.ogg` | Keep. Previously credited recording or layered recording. |
 | `land_metal_take3.ogg` | Keep. Previously credited recording or layered recording. |
-| `land_sheet_metal_1.ogg` | Keep. Direct CC0 recording of a metal lid dropping, edited for playback. |
-| `land_sheet_metal_2.ogg` | Keep. Direct CC0 recording of a metal lid dropping, edited for playback. |
-| `land_sheet_metal_3.ogg` | Keep. Direct CC0 recording of a metal lid dropping and bouncing, edited for playback. |
+| `land_sheet_metal_1.ogg` | Keep. Direct CC0 metal lid drop. The cut ends before the first bounce. |
+| `land_sheet_metal_2.ogg` | Keep. Direct CC0 metal lid drop. The cut ends before the first bounce. |
+| `land_sheet_metal_3.ogg` | Keep. Direct CC0 metal lid drop. The cut ends before the first bounce. |
 | `land_sheet_metal_4.ogg` | Keep. Direct CC0 recording of sheet metal dropping, edited for playback. |
 | `land_plastic.ogg` | Keep. Previously credited recording or layered recording. |
 | `land_plastic_take2.ogg` | Keep. Previously credited recording or layered recording. |
@@ -240,7 +275,7 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `land_wood.ogg` | Keep. Previously credited recording or layered recording. |
 | `land_wood_take2.ogg` | Keep. Previously credited recording or layered recording. |
 | `land_wood_take3.ogg` | Keep. Previously credited recording or layered recording. |
-| `laundry_done.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
+| `laundry_done.wav` | Keep. Electronic signal. |
 | `laundry_drum.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `laundry_shut.wav` | Keep. Previously credited recording or layered recording. |
 | `leaf_rustle_1.ogg` | Keep. Dry leaves swishing in a park. CC0 1.0. |
@@ -267,7 +302,9 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `microwave_ding.wav` | Recorded Freesound edit. CC0. |
 | `microwave_hum.wav` | Recorded Freesound edit. CC0. |
 | `microwave_key.wav` | Recorded Freesound edit. CC0. |
-| `mirror_cabinet_open.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
+| `microwave_open.wav` | Keep. A microwave door unlatching after the final keypad beep was cut away. |
+| `microwave_shut.wav` | Keep. The same microwave closing, with the natural rattle of the housing. |
+| `mirror_cabinet_open.wav` | Keep. A magnetic cupboard catch releasing. Also used for the furnace door. |
 | `mirror_cabinet_shut.wav` | Layered CC0 material recordings. A recording of the complete fixture is still wanted. |
 | `needle_drop.ogg` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `note_music_box.ogg` | Keep. CC BY 4.0 recording of a music box note, C6. |
@@ -363,6 +400,8 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `stove_tick_2.ogg` | Keep. CC BY 4.0 recording of a gas cooker's spark igniter. |
 | `stove_tick_3.ogg` | Keep. CC BY 4.0 recording of a gas cooker's spark igniter. |
 | `suburb_day.ogg` | Keep. Birds and distant traffic on a residential street. CC0 1.0. |
+| `sump_inflow.ogg` | Keep. Water running in a drain, recorded by soundofsong. CC0 1.0. Check the loop from the grate and the basement stairs. |
+| `sump_tail.ogg` | Keep. ProductionNow recorded water draining from a tub and dripping into the pipe. CC0 1.0. The last drops should be quieter than the motor. |
 | `tape_chunk.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `tape_tick.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `tape_zip.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
@@ -380,7 +419,7 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `toy_box_shut.wav` | Keep. Previously credited recording or layered recording. |
 | `toy_chest_creak.wav` | Keep. Previously credited recording or layered recording. |
 | `toy_chest_thud.wav` | Keep. Previously credited recording or layered recording. |
-| `tv_static.wav` | Keep. Deliberately synthesized tone, static or dramatic effect. |
+| `tv_static.wav` | Keep. Electronic signal. |
 | `umbrella_close.ogg` | Keep. Umbrella snapping shut at the press of a button. CC BY 4.0. |
 | `umbrella_open.ogg` | Keep. Umbrella opening. CC0 1.0. |
 | `vcr_eject.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
@@ -396,6 +435,9 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `water_glass.wav` | Filling a glass or cup. CC0. |
 | `water_pan.wav` | Filling a metal pan. CC0. |
 | `water_soil.wav` | Splash on soil, also used for grass. CC0. |
+| `puddle_splash_1.ogg` | Keep. Light hand sweep in water, CC0. |
+| `puddle_splash_2.ogg` | Keep. A second, fuller hand splash, CC0. |
+| `puddle_splash_3.ogg` | Keep. Forceful splash with the last droplets left in, CC0. |
 | `water_stone.wav` | Pour onto stone and concrete. Also used on tile. CC0. |
 | `water_wood.wav` | Pour onto a wooden floor or table. CC0. |
 | `wind_leaves.ogg` | Keep. Gusts through poplar leaves. CC BY 4.0. |

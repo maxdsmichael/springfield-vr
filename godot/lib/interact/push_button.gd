@@ -31,11 +31,13 @@ extends Node
 
 signal pressed(hand: XRController3D)   # pushed home. `hand` is null when a thrown thing did it
 signal let_up                          # back out far enough to be pressed again
+signal stroke_changed                  # a swinging pull or a moving rack follows this stroke
 
 const GROUP := "buttons"
 const HOME := 0.8            # pushed this much of its travel, it clicks...
 const CLEAR := 0.3           # ...and must come back out to this much before it can click again
 const HELD_IN := 0.85        # how far in a button that stays in sits
+const SWITCH_IN := 0.52      # leave some travel for a second push to release it
 const REACH := 0.07          # metres: a fingertip further in than this is behind or inside the thing, not pressing
 const LEVER_TRAVEL := 0.03   # metres: a button travelling at least this far is a lever or pull chain, so a hand can pinch and pull it too
 const RETURN_SPEED := 1.4    # metres a second: how fast a let-go button springs back out (smooth, never a 1-frame snap)
@@ -62,6 +64,10 @@ var part: Node3D             # what goes in. Default: this node's parent
 var travel := 0.012          # metres it goes in
 var radius := 0.03           # metres: how near its middle a fingertip must be. `build` sets it from the part's size
 var stays := false           # held in, until its behaviour lets it out
+var push_to_release := false # the same button latches and unlatches, like the hood fan
+var bounce_seconds := 0.0    # one loose body can strike both a wide plate and its button
+var _striker := 0
+var _bounce_until := 0
 var down := false            # pushed home and not yet let up
 var depth := 0.0             # how far in it is now, metres
 var grip: Holdable           # on a long-travel lever or chain: lets a pinched hand pull it down instead of grabbing the whole appliance
@@ -76,6 +82,8 @@ var _waiting_hand: XRController3D   # whose fingertip clicked it
 var _grip_from := 0.0        # where the pinching hand started along `_into`
 var _grip_depth := 0.0       # how far in the lever already was when pinched
 var _rest: Vector3           # where the part is when out, in its parent's frame
+var _arm := Vector3.ZERO     # a lever's pivot to its centre, in the parent's frame
+var _rest_basis: Basis
 var _into: Vector3           # the way it goes in, in the world, now
 var _push: Vector3           # the same in its parent's frame: the thing it is on may be carried about
 var _face := 0.0             # how far its face is from its middle, against `_into`
@@ -130,6 +138,23 @@ func build(into: Vector3, how_far := 0.012) -> void:
 	add_to_group(GROUP)
 
 
+# The same finger and grip stroke can drive a rotating handle. Keep the
+# collar fixed and match the measured depth at the middle of the lever.
+func swing_from(pivot: Vector3) -> void:
+	_rest_basis = part.basis
+	_arm = -(_rest_basis * pivot)
+	assert(_arm.cross(_push).length_squared() > 0.000001)
+
+
+func _swing() -> void:
+	var axis := _arm.cross(_push).normalized()
+	var start := _arm.dot(_push)
+	var radius_m := _arm.length()
+	var angle := asin(clampf((start + depth) / radius_m, -1.0, 1.0)) - asin(start / radius_m)
+	var turn := Basis(axis, angle)
+	part.transform = Transform3D(turn * _rest_basis, _rest - _arm + turn * _arm)
+
+
 func _out_at() -> Vector3:   # where its middle is when out, in the world
 	return (part.get_parent() as Node3D).global_transform * _rest
 
@@ -138,6 +163,32 @@ func _out_at() -> Vector3:   # where its middle is when out, in the world
 func press(hand: XRController3D = null) -> void:
 	down = true
 	pressed.emit(hand)
+
+
+func _bouncing(by: Node3D) -> bool:
+	return bounce_seconds > 0.0 and by != null and _striker == by.get_instance_id() and Engine.get_physics_frames() < _bounce_until
+
+
+func _remember_hit(by: Node3D) -> void:
+	if bounce_seconds > 0.0 and by:
+		_striker = by.get_instance_id()
+		_bounce_until = Engine.get_physics_frames() + ceili(bounce_seconds * Engine.physics_ticks_per_second)
+
+
+# Both the prop's wider plate and the face ray must use the same contact.
+# Let a different object or a fingertip press as soon as the spring returns.
+func knock(by: Node3D, hand: XRController3D = null) -> void:
+	if down or _bouncing(by):
+		return
+	_remember_hit(by)
+	_knocked = KNOCKED
+	press(hand)
+
+
+func reset_knock() -> void:
+	_striker = 0
+	_bounce_until = 0
+	_knocked = 0.0
 
 
 # Something struck a prop or a loose thing (Holdable.strike tells us, after the prop itself): every button
@@ -161,8 +212,7 @@ static func struck(by: Node3D, at: Vector3) -> void:
 				continue
 		elif at.distance_to(out - b._into * b._face) > b._half + STRUCK_NEAR:
 			continue
-		b._knocked = KNOCKED
-		b.press(striker.holder if striker else null)
+		b.knock(by, striker.holder if striker else null)
 
 
 # The same rule for a row of keys that are not push buttons (a piano's): where loose things press on it.
@@ -250,7 +300,7 @@ func _process(dt: float) -> void:
 		for c in hands:
 			if is_instance_valid(c) and c.get_has_tracking_data():
 				all.append([Hands.real_bone(c, "Thumb_Tip"), Hands.seen_bone(c, "Thumb_Tip"), c])
-	var rest_depth := travel * HELD_IN if stays else 0.0
+	var rest_depth := travel * (SWITCH_IN if push_to_release else HELD_IN) if stays else 0.0
 	var held_by: XRController3D = grip.holder if grip else null
 	_knocked = maxf(_knocked - dt, 0.0)
 	_settle(dt)
@@ -265,6 +315,7 @@ func _process(dt: float) -> void:
 	_into = ((part.get_parent() as Node3D).global_basis * _push).normalized()
 	var deepest := 0.0
 	var presser: XRController3D
+	var loose: Node3D
 	if held_by:
 		deepest = clampf(_grip_depth + (held_by.global_position.dot(_into) - _grip_from), 0.0, travel)
 		presser = held_by
@@ -301,14 +352,24 @@ func _process(dt: float) -> void:
 		for other: Carried in Carried.astir:   # and the real shape of any loose thing in a hand or on the move
 			if other == thing or not other.near_to(out, near):
 				continue
+			if bounce_seconds > 0.0 and not other.holder and _bouncing(other.body):
+				continue
 			var d := _thing_on(other, out, ON_FACE)
 			if d > deepest and d < max_reach:
 				deepest = d
 				presser = other.holder
+				loose = other.body
 	deepest = minf(deepest, travel)
 	var target := maxf(deepest, travel * HELD_IN if _knocked > 0.0 else rest_depth)
+	var previous := depth
 	depth = target if target >= depth else move_toward(depth, target, dt * RETURN_SPEED)
-	part.position = _rest + _push * depth
+	if _arm != Vector3.ZERO:
+		if previous != depth:
+			_swing()
+	elif not by_grab or not Settings.pc_detail or not stroke_changed.has_connections():
+		part.position = _rest + _push * depth
+	if previous != depth and stroke_changed.has_connections():
+		stroke_changed.emit()
 	if deepest >= travel * HOME and not down:
 		if presser and thing and grabber:   # on a thing you can carry: it is told in a moment, unless that hand is taking the thing
 			down = true
@@ -319,8 +380,14 @@ func _process(dt: float) -> void:
 		else:
 			if presser:
 				Haptics.clack(presser, 0.65)
+			elif loose:
+				_remember_hit(loose)
 			press(presser)
-	elif depth < travel * CLEAR and down:
+	elif down:
+		# A latched switch can release the finger while the cap stays in.
+		var clear := travel * CLEAR
+		if depth >= clear and not (push_to_release and stays and deepest < clear and depth <= rest_depth):
+			return
 		_settle(INF)   # a quick tap: told before it is let up
 		down = false
 		if presser:

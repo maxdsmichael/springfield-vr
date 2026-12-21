@@ -1,0 +1,22 @@
+{
+  "room": "moes-landing",
+  "size": [1.54, 5.4],
+  "offset": [-1.66, 1.1],
+  "ceiling": 2.55,
+  "wall_thickness": 0.06,
+  "skirting": {"height": 0.10, "depth": 0.015},
+  "floor_surface": "ceramic",
+  "floor_tiles": 0.385,
+  "colours": {
+    "wall": "#7F4144", "skirting": "#593842", "floor": "#CDBCAB", "floor2": "#D0C2A9",
+    "ceiling": "#685163", "sky": "#8FC9F0", "beyond": "#52352C", "door": "#367659", "frame": "#582736", "knob": "#DDA858"
+  },
+  "openings": [
+    {"name": "bar", "wall": "east", "type": "square", "from": 2.198, "width": 1.004, "height": 2.04, "open": true},
+    {"name": "men", "wall": "west", "type": "square", "from": 1.328, "width": 0.944, "height": 2.04, "open": true},
+    {"name": "office", "wall": "west", "type": "square", "from": 3.128, "width": 0.944, "height": 2.04, "open": true}
+  ],
+  "props": [],
+  "cameras": [{"name": "entrance", "eye": [1.42, 2.7, 1.6], "look": [0.1, 2.7, 1.15]}],
+  "checks": {"ceiling": [2.54, 2.56]}
+}

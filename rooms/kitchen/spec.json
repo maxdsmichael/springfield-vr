@@ -1,5 +1,33 @@
 {
   "room": "kitchen",
+  "pc_meshes": {
+    "table": "breakfast",
+    "toaster": "toaster",
+    "moving toaster lever": "toast-lever"
+  },
+  "pc_edges_mm": {
+    "chair south": 6,
+    "chair west": 6,
+    "chair east": 6,
+    "chair north": 6,
+    "high chair": 6,
+    "fridge": 10,
+    "dishwasher": 6,
+    "stove": 5,
+    "oven": 5,
+    "range hood": 4,
+    "sink and tap": 3,
+    "display cabinet": 5,
+    "hanging lamp": 2,
+    "hanging fruit basket": 2,
+    "sunburst clock": 2,
+    "dish rack": 2,
+    "blender": 4,
+    "microwave": 5,
+    "saucepan": 2,
+    "coffee maker": 4,
+    "wall phone": 4
+  },
   "about": "The kitchen, east of the TV room. Counters and cupboards are drawn from real sizes (boxes, cupboards), because the game's are far wider than real ones. Format: docs/room-spec.md.",
   "offset": [4.44, 0.0],
   "size": [4.4, 4.6],

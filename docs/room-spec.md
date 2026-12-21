@@ -12,6 +12,8 @@ Metres. The origin is the room's **inside south-west corner at floor level**. **
 |---|---|---|
 | `room` | yes | the folder name, e.g. `"tv-room"` |
 | `about` | | a sentence for readers |
+| `pc_meshes` | | Optional map from a prop or moving part to a drawing in `models/pc_fittings.glb`. For instance, `"tv screen": "glass"` keeps the moving screen and its picture. The drawing uses the part's local origin. On either car, `"washer-tank"` adds the bottle, level and cap inside the car's own frame. The painted body and its dirt stay in place. In the kitchen, `"toaster"` and `"toast-lever"` keep the original push target, with a dial on the case and a lift on the lever. |
+| `pc_edges_mm` | | Optional map from prop name to edge radius in millimetres. Blender rounds suitable solid corners on a separate PC copy. Trim, doors and fitted cabinets get a small radius too. Thin faces keep their shape. |
 | `size` | yes | `[width east-west, depth north-south]` of the inside of the room |
 | `ceiling` | yes | ceiling height |
 | `wall_thickness` | yes | usually `0.12` |
@@ -19,6 +21,7 @@ Metres. The origin is the room's **inside south-west corner at floor level**. **
 | `offset` | | `[x, y]`: where the room's south-west corner is in the house. Default `[0, 0]`. A third number is the height of its floor, for a room on another floor: upstairs is `2.74`, the basement `-2.74` |
 | `colours` | yes | `wall`, `skirting`, `floor`, `ceiling`, `sky` (through windows), `beyond` (the placeholder behind arches), as `#RRGGBB`. Add `floor2` with `floor_tiles`, `cabinet`, `kick`, `door`, `knob` with `cupboards`, `door`, `knob` with a door in a doorway, and `railing` with `railings`. `threshold` paints the floor through the wall of an open opening (default `floor`). An outdoor room's windows need `trim` |
 | `floor_surface` | | What hands and loose objects hear on the floor and its thresholds. Defaults to wood. |
+| `wall_surface` | | Wall finish used for room reflections. Defaults to painted plaster. Use a surface such as `ceramic` for tile. Furnishings in front of the wall contribute their own materials. |
 | `floor_tiles` | | tile size for a chequered floor in `floor` and `floor2` |
 | `floor_joints` | | `{"x": [...], "y": [...], "width": 0.014, "apron": 0.14}`: poured-concrete saw-cut expansion joints in `joint` and an optional south doorway apron in `apron` across a monolithic `floor` slab |
 | `floor_picture` | | a picture laid across the whole floor, its top edge north: a patterned carpet. A file in the room folder, drawn by a script of ours (`tools/draw_rumpus_carpet.py`). Never the game's or the show's own |
@@ -148,6 +151,7 @@ A `hammocks` entry gives a `name`, two 3D tie points in `ends`, the fabric's `wi
 | `source` | where the geometry comes from. `{"game": [boxes], "min_span": m}`: every loose part of the game house whose centre is inside one of the boxes (game coordinates, `[[low x, y, z], [high x, y, z]]`); `min_span` skips parts smaller than that. Or `{"model": "sofa", "keep": ratio}`: a model from `models/models.json` (`CC0` or `CC BY 4.0`), optionally thinned to that share of its faces. Models with `"coloured": true` in `models/models.json` keep their own multi-material palette unless `"colour"` overrides it |
 | `fit` | target size in metres along `x`, `y` and/or `z`, measured before `rot`. One axis keeps proportions; several stretch to each, and any axis not given takes their average scale |
 | `rot` | degrees anticlockwise, seen from above |
+| `silhouette` | `true` keeps the outer ink outline and skips sharp edge lines. Use it when the triangles of a smooth curved prop leave streaks on its surface. |
 | `at` | placement of the prop's bottom centre. `x`, `y` in room metres; `"flush": "<wall>"` pushes it against that wall instead (2 cm short of it for floor-standing things). `z` is `"floor"` (default), `"ceiling"`, `{"bottom": m}` or `{"centre": m}` |
 | `colour` | paint the whole prop one colour. Required for models, which have no textures |
 | `solid` | `false` for flat things you walk over, like rugs: no body collision |
@@ -193,7 +197,7 @@ Three more things a part can be (one of them, or a hinge, a slide, a spin, or a 
 
 Smaller things a part can have:
 
-- **`"button": {"push": [x, y, z]}`** makes a moving part a button a fingertip pushes in. `push` is the way it goes in, in room axes; `travel` is how far, in metres (default 0.012). A long travel makes a lever (the toaster's is 0.04). The prop's behaviour says what a press does.
+- **`"button": {"push": [x, y, z]}`** makes a moving part a button a fingertip pushes in. `push` is the way it goes in, in room axes. `travel` is how far, in metres (default 0.012). A long travel makes a lever (the toaster's is 0.04). To swing a handle around a fixed collar, give the part a `pivot` point in room coordinates. Travel is measured at the centre of the handle. The prop's behaviour says what a press does.
 - **`"turns": [0, 90]`** inside a `knob` gives it two stops, in degrees either side of where it starts: a tap handle. Between them it turns with the hand, and stays where you leave it. Without `turns` a knob clicks round from position to position.
 - **`"ticks": 10`** inside a `knob` with `turns` makes it tick softly each time it passes one of that many even steps between its stops, and buzz the hand a little. It still turns smoothly in between. A volume knob has it.
 - **`"on": "<part name>"`** on cloth hangs it on another moving part of the prop, so it goes where that part goes: the rag on the oven door. On any other part (not one that swings) it names a part with a `hinge`, a `slide`, a `spin` or a `knob` listed before it, and the part rides on that one: a knob on a door, a handle on a drawer, a lever blade on a tap hub.

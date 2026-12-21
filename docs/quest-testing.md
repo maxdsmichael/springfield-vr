@@ -34,6 +34,8 @@ Put `upstairs base` in `bench` to look into the hall drawer and both bedside tab
 
 Put `bathrooms base` in `bench` for the parents' vanity, running sink and a view 16 cm from the mirror. The last step flicks the red lever twice during a flush in the kids' bathroom. Check the four timing lines and look for `water=true mirror=true`, `close=true` and `flips=2 usa=true` on the `BENCH bathrooms` lines.
 
+For the cost of room reflections, compare `bathrooms base dry` with `bathrooms base` in separate launches of the same release. Repeat with `base dry` and `base` for the house tour. Add a `moes` marker to repeat the last pair at the pool table. Check `BENCH acoustics` for the survey count and bypass state. The dry pass bypasses the reflection effects alone. Both runs still follow door motion and muffle sound through walls. Compare frame intervals and listen for audio breakup as well. The walk log’s `sound_us` covers script work only. The audio mixer runs separately.
+
 Put `workbench base` in `bench` for a close look at the basement. The tour switches on the task lamp, pulls out the three drawers and tips the level in a tracked hand. Check `BENCH workbench` for `lit=true drawers=3 held=true` and bubble travel close to `-1.00..1.00`. Compare the workbench, tool drawers and spirit level frames separately. The ordinary house tour views the bench from across the room.
 
 For a repeatable interaction check, put `interactions base` in `bench`. Leave `episodes/autostart` absent. The tour runs the kitchen tap and holds a glass under it. The other hand sweeps through the flow and turns the cold handle shut. Check that `BENCH stream` shows a positive `palm_frames` count and that `held`, `filled`, `turned` and `shut` are all true.

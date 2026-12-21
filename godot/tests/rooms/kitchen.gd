@@ -74,6 +74,7 @@ func run(t: Node) -> void:
 	t.check("the fridge is stocked with six cold malt bottles and cartons",
 			fridge_beh != null and fridge_beh.bottles.size() == 6 and fridge_beh.cartons.size() >= 3)
 	if fridge_beh and fridge_beh.bottles.size() == 6:
+		_bottle_contents(t, fridge_beh.bottles[0])
 		var fdoor: Hinge = t._holdable("moving fridge door", "kitchen")
 		var freezer: Hinge = t._holdable("moving freezer door", "kitchen")
 		var frame := fridge_beh.get_node("fridge frame") as MeshInstance3D
@@ -147,6 +148,8 @@ func run(t: Node) -> void:
 		var poured_puddles := t.get_tree().get_nodes_in_group(Water.PUDDLES)
 		t.check("tipping an open bottle pours an amber puddle onto the floor (%d puddles, %.2f L left)" % [poured_puddles.size(), b1.vessel.water],
 				not poured_puddles.is_empty() and b1.vessel.water < Bottle.CAPACITY - 0.03 and poured_puddles[0].colour.r > 0.7)
+		t.check("the beer drops inside the glass as it pours, with no disc outside",
+				not b1.vessel._surface.visible and (not b1._drink.visible or b1._drink._plane.w < 0.05))
 
 		# Smashing a HELD half-full bottle leaves the jagged broken bottle neck in your hand + spawns a puddle.
 		t.get_tree().call_group(Water.PUDDLES, "free")
@@ -198,10 +201,12 @@ func run(t: Node) -> void:
 		await t._go(t.left, middle)
 		await t._grip(t.left, true)
 		t.check("a hand takes the microwave door", door.holder == t.left)
+		var latch_start := heard.size()
 		await t._swing(t.left, door, middle, 65)
 		await t._grip(t.left, false)
 		await t._frames(20)
 		t.check("the microwave door swings open and stays there (%.0f degrees)" % rad_to_deg(door.angle()), absf(rad_to_deg(door.angle()) - 65) < 8)
+		t.check("pulling the door by hand releases its latch once", heard.slice(latch_start).count("microwave_open") == 1)
 		await t._go(t.left, t.left.global_position + Vector3(-0.4, 0.3, 0))
 
 		# Door interlock: pressing Start while open refuses to run.
@@ -220,6 +225,7 @@ func run(t: Node) -> void:
 		door.body.freeze = true
 		door.shut.emit()
 		await t._frames(3)
+		t.check("the closing latch has its own recording", heard.slice(latch_start).count("microwave_shut") == 1)
 
 		var since_mw := heard.size()
 		await t._press(mw_start)
@@ -253,10 +259,15 @@ func run(t: Node) -> void:
 		mw._press_pad_key("stop")
 		var mw_open_btn: PushButton = t._button("moving microwave open", "kitchen")
 		if mw_open_btn:
+			latch_start = heard.size()
 			await t._press(mw_open_btn)
 			await t._frames(4)
 			t.check("pressing the mechanical DOOR release bar pops the microwave door open (%.0f deg)" % rad_to_deg(door.angle()),
 					mw.door_is_open())
+			mw_open_btn.press()
+			var released := heard.slice(latch_start)
+			t.check("eject releases the latch once without a dial or keypad sound, even when pressed again",
+					released.count("microwave_open") == 1 and "knob_chunk" not in released and "microwave_key" not in released)
 
 	# 5. Stove gas burner ignition, hand singeing + soot smudge, tap-water hand diversion & soot wash, range hood, and sunburst clock.
 	var stove_beh: Node = null
@@ -444,10 +455,55 @@ func run(t: Node) -> void:
 	t.get_tree().node_added.disconnect(listen)
 
 
+# Move the sealed bottle between physics ticks. The drink follows the same
+# transforms as a real pickup, without disturbing its seat or spilling any.
+func _bottle_contents(t: Node, bottle: Bottle) -> void:
+	var v := bottle.vessel
+	var drink := bottle._drink
+	var start := bottle.prop.transform
+	var dt := 1.0 / 72.0
+	t.check("the sealed beer is inside the glass, with air in the neck",
+			drink.visible and not v._surface.visible and bottle.prop.get_node_or_null("InkHull") == null
+			and drink._plane.w > 0.04 and drink._plane.w < 0.085)
+	for i in 8:
+		bottle.prop.position.x += 0.001 * (i + 1)
+		v._process(dt)
+	var trailing := drink._plane.x
+	var rebound := 0.0
+	for i in 35:
+		v._process(dt)
+		rebound = minf(rebound, drink._plane.x)
+	t.check("the surface climbs the trailing side and rebounds after a stop",
+			trailing > 0.04 and rebound < -0.03)
+	bottle.prop.basis = Basis(Vector3.RIGHT, PI * 0.5)
+	for i in 320:
+		v._process(dt)
+	t.check("sideways beer settles level with gravity, stays sealed and sleeps",
+			drink._plane.z < -0.999 and drink._plane.w > 0.015 and drink._plane.w < 0.030
+			and v._resting and v.water == Bottle.CAPACITY)
+	bottle.prop.transform = start
+	for i in 320:
+		v._process(dt)
+	t.check("the upright beer settles back to the original fill",
+			v._resting and drink._plane.y > 0.999 and drink._plane.w > 0.04)
+
+
 # Use both tracked poses and the ordinary Grabber, including the narrow lift
 # between the cardboard lip and the shelf above it.
 func _six_pack(t: Node, fridge: Node) -> void:
 	var pack: Carried = fridge.pack.carried
+	var carton := pack.looks as MeshInstance3D
+	var label := fridge.bottles[0].prop.get_node("Label").material_override as StandardMaterial3D
+	t.check("all six bottles share their label", fridge.bottles.all(func(b: Bottle) -> bool:
+		return b.prop.get_node("Label").material_override == label))
+	if FileAccess.file_exists(Bottle.GAME_LABEL):
+		var print_mat := carton.get_surface_override_material(1) as StandardMaterial3D if carton.mesh.get_surface_count() > 1 else null
+		t.check("the carrier and bottles have the local print or a custom bottle wrap",
+				print_mat != null and print_mat.albedo_texture != null and label.albedo_texture != null
+				and label.uv1_scale.y == 2.0 and (label.uv1_scale.x == 1.0 or
+				(label.uv1_scale.x == 2.0 and label.albedo_texture == print_mat.albedo_texture)))
+	else:
+		t.check("without the game print the carrier keeps its painted six", carton.mesh.get_surface_count() == 1)
 	var door: Hinge = fridge._fridge_hinge
 	var home := pack.body.global_position
 	var full := pack.body.mass

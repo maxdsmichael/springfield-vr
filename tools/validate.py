@@ -112,7 +112,7 @@ def check_vessel(p: Problems, where: str, thing: dict) -> None:
 
 def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) -> None:
     check_keys(p, where, prop, {'name', 'tag', 'source', 'fit', 'at'},
-               {'rot', 'colour', 'solid', 'closed', 'grow', 'cap', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'surface', 'mass', 'has_place', 'vessel', 'tap', 'switches', 'park'})
+               {'rot', 'colour', 'solid', 'closed', 'silhouette', 'grow', 'cap', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'surface', 'mass', 'has_place', 'vessel', 'tap', 'switches', 'park'})
     if 'park' in prop:
         park = prop['park']
         p.need(isinstance(park, dict) and set(park) == {'slope', 'grade'} and is_number(park['grade'])
@@ -120,6 +120,7 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
                                                       for box in spec.get('boxes', [])), where,
                '"park" needs a fixed prop, a northbound slope by name and the model’s original grade')
     p.need(isinstance(prop.get('has_place', False), bool), where, '"has_place" is true or false')
+    p.need(isinstance(prop.get('silhouette', False), bool), where, '"silhouette" is true or false')
     p.need('switches' not in prop or (prop.get('behaviour') == 'light_switch' and (ROOMS / str(prop['switches']) / 'spec.json').exists()), where,
            '"switches" goes on a light switch and names the room whose lights it turns (a porch light\'s switch in the hall: "front-porch")')
     p.need('cap' not in prop or (HEX.match(str(prop['cap'])) and 'game' in prop.get('source', {})), where,
@@ -217,7 +218,8 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         check_matter(p, pw, part)
         check_vessel(p, pw, part)
         p.need('span' not in part or 'swings' in part, pw, '"span" goes with "swings"')
-        p.need('pivot' not in part or 'swings' in part or 'spin' in part, pw, '"pivot" goes with "swings" or "spin"')
+        p.need('pivot' not in part or any(k in part for k in ('swings', 'spin', 'button')), pw,
+               '"pivot" goes with "swings", "spin" or "button"')
         p.need('pivot' not in part or is_point(part['pivot']), pw, '"pivot" is a point [x,y,z]')
         p.need('rail' not in part or (part.get('cloth') == 'rag' and is_box(part['rail'])), pw,
                '"rail" is the box of the bar a "cloth": "rag" is folded over: [[x,y,z],[x,y,z]]')
@@ -377,7 +379,15 @@ def check_neighbours(rooms: list[str]) -> Problems:
     And no yard's roof reaches into a room: it is drawn and solid wherever the yard is."""
     p = Problems()
     specs = {}
-    house = json.loads((ROOT / 'house.json').read_text(encoding='utf-8'))['rooms']   # the gym stands alone, apart from the house
+    destinations = json.loads((ROOT / 'house.json').read_text(encoding='utf-8'))
+    house = destinations['rooms']
+    tavern = destinations.get('moes', {}).get('rooms', [])
+    # The two destinations have independent origins. They cannot share openings.
+    if any(room in tavern for room in rooms):
+        if any(room not in tavern for room in rooms):
+            p.extend(check_neighbours([room for room in rooms if room not in tavern]))
+            rooms = [room for room in rooms if room in tavern]
+        house = tavern
     for d in (ROOMS / room for room in house):
         try:
             specs[d.name] = json.loads((d / 'spec.json').read_text(encoding='utf-8'))
@@ -465,7 +475,9 @@ def check_room(name: str, models: dict) -> Problems:
         return p
     where = f'rooms/{name}/spec.json'
     check_keys(p, where, spec, {'room', 'size', 'ceiling', 'wall_thickness', 'skirting', 'colours', 'openings', 'props', 'cameras', 'checks'},
-               {'about', 'offset', 'floor_surface', 'floor_tiles', 'floor_joints', 'floor_picture', 'textures', 'boxes', 'cupboards', 'railings', 'stairs', 'floor_holes', 'outdoors', 'plantings', 'hammocks'})
+               {'about', 'offset', 'floor_surface', 'wall_surface', 'floor_tiles', 'floor_joints', 'floor_picture', 'textures', 'boxes', 'cupboards', 'railings', 'stairs', 'floor_holes', 'outdoors', 'plantings', 'hammocks', 'pc_meshes', 'pc_edges_mm'})
+    if 'wall_surface' in spec:
+        check_surface(p, where, spec['wall_surface'])
     check_surface(p, where, spec.get('floor_surface', 'wood'))
     p.need(spec.get('room') == name, where, f'"room" must be "{name}", the folder name')
     p.need(is_point(spec.get('size'), 2), where, 'size is [width east-west, depth north-south] in metres')
@@ -616,6 +628,9 @@ def check_room(name: str, models: dict) -> Problems:
             p.need(safe_name(fitted.get('name')), fw, 'use a portable object name')
             p.need(is_box(fitted.get('box')), fw, 'provide two ordered corners')
             if key == 'boxes':
+                if 'behaviour' in fitted:
+                    p.need(fitted['behaviour'] in BEHAVIOURS and not any(k in fitted for k in ('slope', 'verges', 'batch')),
+                           fw, 'use a known behaviour on an individual box')
                 p.need(fitted.get('colour') in colours, fw, 'name a colour in this room')
                 p.need(fitted.get('tag', 'fixed') in TAGS, fw, 'unknown object tag')
                 if 'batch' in fitted:
@@ -663,6 +678,18 @@ def check_room(name: str, models: dict) -> Problems:
             else:
                 p.need(face / c['drawers'] >= 0.08, cw, f'{c["drawers"]} drawers are each under 8 cm tall: make it taller, or have fewer drawers')
     names = [x.get('name') for key in ('props', 'boxes', 'cupboards') for x in spec.get(key, [])]
+    fittings = spec.get('pc_meshes', {})
+    edges = spec.get('pc_edges_mm', {})
+    if p.need(isinstance(edges, dict), where, 'pc_edges_mm must be a map of prop to radius'):
+        for prop, radius in edges.items():
+            p.need(prop in names, where, f'pc_edges_mm names an unknown prop "{prop}"')
+            p.need(is_number(radius) and 0 < radius <= 30, where, f'bad edge radius for "{prop}"')
+    if p.need(isinstance(fittings, dict), where, 'pc_meshes must be a map of part to drawing'):
+        parts = {item.get('name') for prop in spec.get('props', [])
+                 for item in [prop] + prop.get('split', []) + prop.get('add', [])}
+        for part, drawing in fittings.items():
+            p.need(part in parts, where, f'pc_meshes names an unknown part "{part}"')
+            p.need(safe_name(drawing), where, f'bad PC drawing name for "{part}"')
     for n in {n for n in names if names.count(n) > 1}:
         p.append(f'{where}: two props are called "{n}"')
     for prop in spec.get('props', []):

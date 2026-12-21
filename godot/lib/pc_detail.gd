@@ -1,0 +1,642 @@
+# Opt-in desktop look. Fit the new drawings once, with the room's original
+# collisions, water measurements, seat positions and behaviour nodes in place.
+extends Node
+
+const FOLDER := "res://generated/pc_detail/"
+const ROOF := preload("res://shaders/pc_roof.gdshader")
+const LAMP := preload("res://behaviours/lamp.gd")
+const TV := preload("res://behaviours/tv.gd")
+const FRIDGE := preload("res://behaviours/fridge.gd")
+const CLOTH := preload("res://shaders/pc_cloth.gdshader")
+const GLAZE := preload("res://shaders/pc_glaze.gdshader")
+const FURNITURE := preload("res://shaders/pc_furniture.gdshader")
+const FLOOR := preload("res://shaders/pc_floor.gdshader")
+const CEILING_ENERGY := 1.7
+
+var house: House
+var sun: DirectionalLight3D
+var _windows: Array[SpotLight3D] = []
+var _day_share := 0.0
+var _day_colour: Color
+var _key_colour: Color
+var _flash := 0.0
+var _bearing := Vector2.ZERO
+var _key_light: SpotLight3D
+var _screens := {}
+var _ceiling := {}  # room -> lamps that follow its dimmer
+var _sources := {}
+var _meshes := {}
+var _finishes := {}
+
+
+func setup(home: House, app: Node) -> void:
+	name = "PCDetail"
+	house = home
+	sun = app.sun
+	_environment(app._env)
+	preload("res://lib/pc_foliage.gd").new().dress(house)
+	house.distance_lod = 1.25
+	var count := 0
+	if FileAccess.file_exists(FOLDER + "detail.json"):
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FOLDER + "detail.json"))
+		count += _furnish(data.get("fittings", {}))
+		_joinery(data.get("edges", {}))
+		_floors(data.get("floors", {}))
+		for room: String in data.props:
+			var scene := house.get_node_or_null(room)
+			if scene == null:
+				continue
+			for prop: String in data.props[room]:
+				var part := scene.find_child(prop, true, false) as MeshInstance3D
+				if part and not part.has_meta("user_model") and _fit(part, room, data.props[room][prop]):
+					count += 1
+		for room: String in data.roofs:
+			for roof: String in data.roofs[room]:
+				var top := house.get_node_or_null(room + "/" + roof) as MeshInstance3D
+				if top and not top.has_meta("user_model"):
+					_shingles(top)
+	else:
+		push_warning("Build the house again for the PC models.")
+	# The fitted meshes and their materials now belong to the room nodes.
+	_sources.clear()
+	_meshes.clear()
+	_finishes.clear()
+	for mesh: MeshInstance3D in house.find_children("*", "MeshInstance3D", true, false):
+		var paint := mesh.material_override
+		if paint == house.ink_material or paint == house.line_material or mesh.get_meta("window_pane", false) \
+				or House.extras(mesh).get("kind", "") == "sky" or House.extras(mesh).get("dome", false):
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if paint is ShaderMaterial and paint.shader == house.window_glass_shader:
+			paint.set_shader_parameter("smoked_glass", true)
+	var rug := house.get_node_or_null("tv-room/rug") as MeshInstance3D
+	if rug and not rug.has_meta("user_model"):
+		rug.material_override = _cloth(1)
+	for sash in house.sashes:
+		_window(sash)
+	var fridge: Node
+	for behaviour in house.behaviours:
+		if behaviour.get_script() == LAMP:
+			_lamp(behaviour)
+		elif behaviour.get_script() == TV:
+			_screen(behaviour)
+		elif behaviour.get_script() == FRIDGE:
+			fridge = behaviour
+	# Wait until bottles and cans have set their real dimensions. Fixed
+	# basins use their own drains and gain and never travel into the cold.
+	for vessel in Water.vessels:
+		if vessel.body and vessel.drains == 0.0 and vessel.gain == 1.0:
+			# Already stocked bottles and cans have their own mass gauges.
+			if vessel.body is RigidBody3D and vessel.water == 0.0 and not vessel.sealed:
+				vessel.empty_kg = vessel.body.mass
+			vessel.ice = VesselIce.new()
+			vessel.ice.fit(vessel, house, app.weather, fridge)
+	# The pooled grips must be present when RoomView registers everything
+	# that can travel between rooms. Weather starts after that registration.
+	app.weather.loose_ice = preload("res://lib/loose_ice.gd").new()
+	app.add_child(app.weather.loose_ice)
+	app.weather.loose_ice.setup(app)
+	for item in Water._wipers:
+		if item is Cloth and "towel" in String(item.part.name).to_lower():
+			var linen := preload("res://lib/bath_linen.gd").new()
+			add_child(linen)
+			linen.fit(item, app)
+	house.tv_glow.connect(_spill)
+	house.lit.connect(_dim)
+	house.daylight_changed.connect(_sunlight.unbind(1))
+	app.weather.cloud_cover_changed.connect(_sunlight)
+	app.weather.lightning_changed.connect(_lightning)
+	_sunlight()
+	print("PC DETAIL %d props, %d windows, %d ceiling groups" % [count, _windows.size(), _ceiling.size()])
+
+
+func _environment(env: Environment) -> void:
+	env.ambient_light_color = Color("#e4dcff")
+	env.ambient_light_energy = 0.32
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		env.ssao_enabled = true
+		env.ssao_radius = 0.40
+		env.ssao_intensity = 2.6
+		env.ssao_power = 1.8
+		env.ssao_light_affect = 0.42
+		env.ssao_detail = 0.55
+		env.glow_enabled = true
+		env.glow_intensity = 0.45
+		env.glow_hdr_threshold = 1.06
+		env.glow_bloom = 0.04
+		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	sun.shadow_enabled = true
+	sun.shadow_caster_mask &= ~house.view.hidden_layer
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 28.0
+	sun.directional_shadow_blend_splits = true
+	sun.shadow_normal_bias = 0.7
+	sun.light_angular_distance = 0.0
+	sun.shadow_blur = 1.7
+
+
+# Follow the arc drawn by sky_cel.gdshader. Weather changes and clock steps
+# update the lights, with no extra process running between changes.
+func _sunlight() -> void:
+	var phase := clampf((house.solar_hour - 6.0) / 13.0, 0.0, 1.0)
+	var az := lerpf(0.18, 2.96, phase)
+	var el := sin(phase * PI) * 0.98 - 0.04
+	var toward := Vector3(cos(az) * cos(el), el, sin(az) * cos(el) * 0.85 + 0.32)
+	var day := smoothstep(0.0, 0.24, el)
+	sun.look_at(sun.global_position - toward)
+	sun.light_color = Color("#ffab6f").lerp(Color("#ffefd4"), smoothstep(0.0, 0.7, el))
+	sun.light_energy = 1.13 * day * (1.0 - 0.96 * house.overcast)
+	sun.visible = sun.light_energy > 0.02
+	_day_share = day * (1.0 - 0.86 * house.overcast)
+	var warmth := smoothstep(0.0, 0.6, el)
+	_day_colour = Color("#ffa062").lerp(Color("#fff5e2"), warmth)
+	_key_colour = Color("#ffa062").lerp(Color("#ffdfaa"), warmth)
+	_window_light()
+
+
+func _lightning(strength: float, bearing: Vector2) -> void:
+	_flash = strength
+	_bearing = bearing
+	_window_light()
+
+
+# Reuse the shafts of daylight. A short blue wash enters from the side
+# facing the bolt, with softer reflected light through the other windows.
+func _window_light() -> void:
+	for light in _windows:
+		var key := light == _key_light
+		var colour := _key_colour if key else _day_colour
+		var energy := (11.0 if key else 3.5) * _day_share
+		if _flash > 0.0:
+			var out := light.global_basis.z
+			var facing := Vector2(out.x, out.z).dot(_bearing)
+			var pulse := _flash * (0.55 + 0.45 * facing) * (18.0 if key else 11.0)
+			energy += pulse
+			colour = colour.lerp(Color("#b7d8ff"), pulse / energy)
+		light.light_color = colour
+		light.light_energy = energy
+		light.visible = light.light_energy > 0.02
+
+
+func _window(sash: Holdable) -> void:
+	var pane: MeshInstance3D = sash.panes[0]
+	for frame: MeshInstance3D in house.get_node(sash.room).find_children("*window frame*", "MeshInstance3D", true, false):
+		if frame.mesh and not frame.has_meta("user_model") and (frame.global_transform * frame.get_aabb()).grow(.26).has_point(pane.global_position):
+			_sliding_glints(frame, pane)
+	var light := SpotLight3D.new()
+	light.name = "WindowLight"
+	light.spot_range = 5.0
+	light.spot_angle = 59.0
+	light.spot_attenuation = 1.35
+	light.spot_angle_attenuation = 0.7
+	light.light_specular = 0.6
+	light.shadow_blur = 2.5
+	light.shadow_enabled = sash.room in ["tv-room", "kitchen"]
+	light.shadow_caster_mask &= ~house.view.hidden_layer
+	var inward := -pane.global_basis.z
+	pane.get_parent().add_child(light)
+	light.global_position = pane.global_position + inward * 0.13 + Vector3.UP * 0.28
+	light.look_at(light.global_position + inward + Vector3.DOWN * 0.47)
+	if sash.room == "tv-room":
+		# Direct the warm pool across the window-side arm and up the wall.
+		var couch := house.get_node_or_null("tv-room/couch") as MeshInstance3D
+		if couch:
+			_key_light = light
+			var box := couch.global_transform * couch.get_aabb()
+			light.look_at(Vector3(box.end.x, box.end.y - 0.09, box.position.z + 0.19))
+			if RenderingServer.get_current_rendering_method() == "forward_plus":
+				light.light_projector = _window_shape()
+			light.spot_angle = 39.0
+			light.spot_angle_attenuation = 0.45
+	_windows.append(light)
+
+
+# On a few older frames the white strokes are triangles spanning the
+# opening. Draw these with the glass so they rise with the moving sash.
+# Keep the frame, the curtains, the collision and the original file intact.
+func _sliding_glints(frame: MeshInstance3D, pane: MeshInstance3D) -> void:
+	var source := frame.mesh
+	if source.get_surface_count() != 1 or source.surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES:
+		return
+	var arrays := source.surface_get_arrays(0)
+	if arrays[Mesh.ARRAY_INDEX] == null:
+		return
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var faces: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var local := pane.global_transform.affine_inverse() * frame.global_transform
+	var half: Vector2 = pane.mesh.size * .5
+	var keep := PackedInt32Array()
+	for i in range(0, faces.size(), 3):
+		var a := local * points[faces[i]]
+		var b := local * points[faces[i + 1]]
+		var c := local * points[faces[i + 2]]
+		var box := AABB(a, Vector3.ZERO).expand(b).expand(c)
+		# Thin, flat diagonals wholly inside the glass. The wooden rails
+		# are rectangles, and the folds on either side have depth.
+		if box.size.z < .001 and absf(box.position.z) < .2 and minf(box.size.x, box.size.y) > .10 \
+				and box.position.x > -half.x and box.end.x < half.x and box.position.y > -half.y and box.end.y < half.y \
+				and (a - b).cross(c - b).length() < .15 * box.size.x * box.size.y:
+			continue
+		keep.append(faces[i])
+		keep.append(faces[i + 1])
+		keep.append(faces[i + 2])
+	if keep.size() == faces.size() or keep.is_empty():
+		return
+	var stripped := ArrayMesh.new()
+	arrays[Mesh.ARRAY_INDEX] = keep
+	stripped.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	stripped.surface_set_material(0, source.surface_get_material(0))
+	_redraw(frame, stripped, frame.get_active_material(0))
+	pane.material_override.set_shader_parameter("sash_glints", true)
+
+
+# Feather the window edges into the patch of sun instead of projecting a disc.
+func _window_shape() -> Texture2D:
+	var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var p := (Vector2(x, y) - Vector2(31.5, 31.5)).abs() / 32.0
+			var value := (1.0 - smoothstep(0.34, 0.86, p.x)) * (1.0 - smoothstep(0.21, 0.56, p.y))
+			image.set_pixel(x, y, Color(value, value, value))
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
+# Use the lamp's own halo as the parent. The light moves and goes out with
+# the bulb, including when the plug is pulled or a shade swings.
+func _lamp(lamp: Node3D) -> void:
+	var halo := lamp.prop.find_child("LampHalo", true, false) as MeshInstance3D
+	if not halo or house._yards.has(String(lamp.room.name)):
+		return
+	var light: Light3D
+	if lamp.lights_room:
+		# One downward shadow map covers the floor and furniture.
+		var down := SpotLight3D.new()
+		down.spot_angle = 81.0
+		down.spot_angle_attenuation = 0.5
+		down.spot_attenuation = 1.22
+		down.spot_range = 4.1
+		down.shadow_enabled = lamp.room.name in [&"tv-room", &"kitchen", &"dining-room"]
+		down.shadow_caster_mask &= ~house.view.hidden_layer
+		down.shadow_blur = 2.0
+		light = down
+	else:
+		var bulb := OmniLight3D.new()
+		bulb.omni_range = 1.65
+		bulb.omni_attenuation = 1.22
+		light = bulb
+	light.name = "BulbLight"
+	light.light_color = Color("#ffdbac")
+	light.light_specular = 0.55
+	light.light_energy = CEILING_ENERGY if lamp.lights_room else 0.64
+	halo.add_child(light)
+	if lamp.lights_room:
+		# Place the emitter below the shade so the shade cannot eclipse the room.
+		var shade := halo.get_parent() as MeshInstance3D
+		var box := shade.global_transform * shade.get_aabb()
+		light.global_position.y = box.position.y - 0.045
+		light.global_rotation = Vector3(-PI / 2.0, 0, 0)
+		if not _ceiling.has(lamp.room):
+			_ceiling[lamp.room] = []
+		_ceiling[lamp.room].append(light)
+
+
+func _dim(room: Node3D, _on: bool) -> void:
+	if _ceiling.has(room):
+		for light: SpotLight3D in _ceiling[room]:
+			light.light_energy = CEILING_ENERGY * float(house._room_levels.get(room, 1.0))
+
+
+func _screen(tv: Node3D) -> void:
+	tv.picture.set_shader_parameter("polished", true)
+	var light := SpotLight3D.new()
+	light.name = "ScreenLight"
+	light.spot_angle = 74.0
+	light.spot_range = 3.6
+	light.spot_attenuation = 1.0
+	light.light_specular = 0.3
+	light.visible = false
+	tv.screen.add_child(light)
+	light.global_position = tv.screen_middle() + tv.front * 0.08
+	light.look_at(light.global_position + tv.front)
+	_screens[tv.get_meta("room")] = light
+
+
+func _spill(room: Node3D, colour: Color) -> void:
+	var light: SpotLight3D = _screens.get(room)
+	if light:
+		light.visible = colour.v > 0.001
+		if light.visible:
+			light.light_color = colour / colour.v
+			light.light_energy = 5.0 * colour.v
+
+
+func _room_material(shader: Shader) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	# House._paint_one looks up this parameter before it writes the room
+	# light. A shader default alone can read back as null on a new material.
+	mat.set_shader_parameter("tint", Color.WHITE)
+	return mat
+
+
+func _cloth(style: int) -> ShaderMaterial:
+	var mat := _room_material(CLOTH)
+	mat.set_shader_parameter("style", style)
+	return mat
+
+
+func _shingles(top: MeshInstance3D) -> void:
+	top.set_surface_override_material(0, _room_material(ROOF))
+
+
+func _fit(part: MeshInstance3D, room: String, spec: Array) -> bool:
+	var key: String = spec[0]
+	var turn := deg_to_rad(float(spec[1]))
+	if not _sources.has(key):
+		var scene := load(FOLDER + key + ".glb") as PackedScene
+		if scene == null:
+			return false
+		var root := scene.instantiate()
+		var item := root.find_child("*", true, false) as MeshInstance3D
+		if item == null or item.mesh.get_surface_count() != 1:
+			root.free()
+			push_error("Expected one mesh and surface for PC model " + key)
+			return false
+		_sources[key] = item.mesh
+		root.free()
+	var box := part.get_aabb()
+	var cache_key := [key, turn, box]
+	if not _meshes.has(cache_key):
+		_meshes[cache_key] = _placed_mesh(_sources[key], box, turn, key in ["mug", "bowl"])
+	var finish := _cloth(2) if key == "sofa" else _glaze(part, room, key)
+	_redraw(part, _meshes[cache_key], finish)
+	if part.mesh.has_meta("well"):
+		for child in part.get_children():
+			if child is Vessel:
+				child.well = part.mesh.get_meta("well")
+				child.position = part.mesh.get_meta("foot")
+	return true
+
+
+# The additional GLBs have numbered placeholder materials. Reuse the original
+# slots, including their UVs, textures and any behaviour-owned overrides.
+func _joinery(rooms: Dictionary) -> void:
+	var count := 0
+	for room: String in rooms:
+		var level := house.get_node_or_null(room)
+		if level == null:
+			continue
+		var scene := load(FOLDER + room + ".glb") as PackedScene
+		if not scene:
+			continue
+		var root := scene.instantiate()
+		for item: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+			var key: String = rooms[room].get(String(item.name), "")
+			if key.is_empty():
+				continue
+			var part := level.find_child(key, true, false) as MeshInstance3D
+			if not part or part.has_meta("user_model") or not part.mesh or part.has_meta("pc_canopy"):
+				continue
+			var model := item.mesh
+			if model.get_surface_count() != part.mesh.get_surface_count():
+				continue
+			# Keep the imported resource immutable. The same material can be
+			# shared by a door and its trim, even when one gets batched.
+			for i in model.get_surface_count():
+				if not part.get_surface_override_material(i):
+					part.set_surface_override_material(i, part.mesh.surface_get_material(i))
+			part.mesh = model
+			count += 1
+		root.free()
+	print("PC rounded %d meshes" % count)
+
+
+func _floors(rooms: Dictionary) -> void:
+	for room: String in rooms:
+		var ground := house.get_node_or_null(room + "/floor") as MeshInstance3D
+		if not ground or ground.has_meta("user_model") or ground.material_override:
+			continue
+		var spec: Array = rooms[room] if rooms[room] is Array else [rooms[room], 0]
+		for i in ground.mesh.get_surface_count():
+			var base := ground.get_active_material(i) as BaseMaterial3D
+			if not base or base.albedo_texture:
+				continue
+			var mat := _room_material(FLOOR)
+			mat.set_shader_parameter("dye", base.get_meta("lit", base.albedo_color))
+			mat.set_shader_parameter("style", ["carpet", "wood", "ceramic", "concrete"].find(spec[0]))
+			mat.set_shader_parameter("tile", float(spec[1]))
+			ground.set_surface_override_material(i, mat)
+
+
+func _furnish(rooms: Dictionary) -> int:
+	if rooms.is_empty():
+		return 0
+	var scene := load(FOLDER + "fittings.glb") as PackedScene
+	if not scene:
+		return 0
+	var root := scene.instantiate()
+	var library := {}
+	for item: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		library[String(item.name)] = item.mesh
+	root.free()
+	# The stock tank and lid are solid boxes. Replace just these shapes
+	# when their PC drawings provide an open tank and removable cover.
+	var shells := {}
+	for body in house._solids.get_children():
+		if body is StaticBody3D and body.collision_layer == Layers.HAND_WORLD and body.has_meta("prop"):
+			var part: Node = body.get_meta("prop")
+			if part.name in [&"toilet tank", &"toilet tank lid"]:
+				shells[part] = body
+	var lamps := {}
+	for lamp in house.behaviours:
+		if lamp.get_script() == LAMP:
+			for glow in lamp.glows:
+				lamps[glow] = lamp
+	var count := 0
+	for room: String in rooms:
+		var level := house.get_node_or_null(room)
+		if level == null:
+			continue
+		var finish := _room_material(FURNITURE)
+		var lit := finish.duplicate() as ShaderMaterial
+		lit.set_shader_parameter("powered", true)
+		for key: String in rooms[room]:
+			var part := level.find_child(key, true, false) as MeshInstance3D
+			var drawing: String = rooms[room][key]
+			if drawing == "cistern-cap":
+				continue   # fitted together with its tank
+			var model := library.get(drawing) as Mesh
+			if not part or not model or model.get_surface_count() != 1:
+				push_warning("Missing PC fitting %s/%s (%s)" % [room, key, drawing])
+				continue
+			if part.has_meta("user_model"):
+				continue
+			if drawing == "washer-tank":
+				# The tank goes in the existing engine bay. Keep the car's
+				# washable skin, pitched frame and working hood intact.
+				var car: Node = part.get_meta("behaviour", null)
+				if car and library.has_all(["washer-cap", "washer-level"]):
+					var bottle := preload("res://lib/car_washer.gd").new()
+					bottle.fit(car, library, finish)
+					count += 3
+				continue
+			if drawing == "cistern":
+				if rooms[room].get("toilet tank lid") == "cistern-cap" and _plumb(part, library, finish, shells):
+					count += 2
+				continue
+			if drawing in ["dome", "chain", "pull", "bulb"]:
+				var fit := [drawing, part.get_aabb()]
+				if not _meshes.has(fit):
+					_meshes[fit] = _placed_mesh(model, part.get_aabb(), 0)
+				model = _meshes[fit]
+			_redraw(part, model, finish)
+			if drawing == "toaster" and library.has_all(["toast-lift", "toast-dial"]):
+				var toaster: Node = part.get_meta("behaviour", null)
+				if toaster:
+					toaster.fit_controls(part, library, finish)
+					count += 2 + toaster.bread.size()
+			if lamps.has(part):
+				part.set_surface_override_material(0, null)
+				lamps[part].replace_finish(part, finish, lit)
+				part.tree_exiting.connect(_remove_glow.bind(part), CONNECT_ONE_SHOT)
+			count += 1
+	return count
+
+
+func _plumb(tank: MeshInstance3D, library: Dictionary, finish: Material, shells: Dictionary) -> bool:
+	if not library.has_all(["cistern-cap", "cistern_feed", "cistern_key", "cistern_float"]):
+		return false
+	var toilet := tank.get_parent() as MeshInstance3D
+	var lid := toilet.get_node_or_null("toilet tank lid") as MeshInstance3D
+	if not shells.has(tank) or not shells.has(lid) or lid.has_meta("user_model") or toilet.has_meta("user_model"):
+		return false
+	var wc: Node = toilet.get_meta("behaviour")
+	var block := tank.global_transform * tank.mesh.get_aabb()
+	var centre: Vector3 = wc.water.global_transform * wc.water.mesh.get_aabb().get_center()
+	var front := (centre - block.get_center()) * Vector3(1, 0, 1)
+	var frame := Basis.looking_at(-front, Vector3.UP)
+	var top := lid.global_transform * lid.mesh.get_aabb().get_center()
+	var foot := block.get_center() - Vector3.UP * block.size.y * .5
+	shells[tank].free()
+	shells[lid].free()
+	tank.global_transform = Transform3D(frame, foot)
+	lid.global_transform = Transform3D(frame, top)
+	_redraw(tank, library.cistern, finish)
+	_redraw(lid, library["cistern-cap"], finish)
+	var info := House.extras(lid).duplicate()
+	info.tag = "grabbable"
+	lid.set_meta("extras", info)
+	var reservoir := preload("res://lib/toilet_cistern.gd").new()
+	reservoir.fit(wc, tank, lid, library, finish, house)
+	return true
+
+
+func _remove_glow(part: MeshInstance3D) -> void:
+	part.material_override = null
+
+
+func _redraw(part: MeshInstance3D, model: Mesh, finish: Material) -> void:
+	# Release old surface overrides before shrinking a multi-material prop
+	# to one slot. Otherwise the renderer can retain a dead material RID.
+	for i in part.get_surface_override_material_count():
+		part.set_surface_override_material(i, null)
+	part.mesh = model
+	part.set_surface_override_material(0, finish)
+	# With ink enabled, the smooth model supplies its own silhouette. The old
+	# polygon creases would draw a wire cage around a round handle.
+	for child in part.get_children():
+		if child is MeshInstance3D and child.material_override == house.ink_material:
+			child.mesh = part.mesh
+		elif child is MeshInstance3D and child.material_override == house.line_material:
+			child.mesh = ArrayMesh.new()
+
+
+# House paints a room's materials together, so its matching cups can share one.
+func _glaze(part: MeshInstance3D, room: String, key: String) -> ShaderMaterial:
+	var colour := Color.WHITE
+	if key == "dessert_spoon":
+		colour = Color("#bfcede")
+	elif key in ["bowl", "mug"]:
+		var base := part.get_active_material(0) as BaseMaterial3D
+		if base:
+			colour = base.get_meta("lit", base.albedo_color)
+	var finish := [room, key, colour]
+	if not _finishes.has(finish):
+		var mat := _room_material(GLAZE)
+		mat.set_shader_parameter("silver", key == "dessert_spoon")
+		mat.set_shader_parameter("dye", colour)
+		_finishes[finish] = mat
+	return _finishes[finish]
+
+
+# Bake the spec's turn into the vertices just like build_room.py. Measure the
+# rotated points directly since a mug at an angle barely fills its bounding box.
+func _placed_mesh(source: Mesh, target: AABB, turn: float, dish := false) -> ArrayMesh:
+	var arrays := source.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var well := _profile(points, normals) if dish else PackedVector3Array()
+	var rotation := Basis(Vector3.UP, turn)
+	var box := AABB(rotation * points[0], Vector3.ZERO)
+	for i in points.size():
+		points[i] = rotation * points[i]
+		box = box.expand(points[i])
+	var scale := target.size / box.size
+	for i in points.size():
+		points[i] = (points[i] - box.position) * scale + target.position
+		normals[i] = ((rotation * normals[i]) / scale).normalized()
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	var result := ArrayMesh.new()
+	if not well.is_empty():
+		for i in well.size():
+			well[i] *= scale
+		result.set_meta("well", well)
+		result.set_meta("foot", target.position - box.position * scale)
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	result.surface_set_material(0, source.surface_get_material(0))
+	return result
+
+
+# Look down one meridian of each turned Blender dish, clear of the handle.
+# Integrating the rings once gives an inexpensive table at equal volumes.
+# It keeps a small pour above the thick foot and fills a flared rim to its wall.
+func _profile(points: PackedVector3Array, normals: PackedVector3Array) -> PackedVector3Array:
+	var rings: Array[Vector2] = []
+	var floor_y := 0.0
+	var lip := 0.0
+	for i in points.size():
+		var p := points[i]
+		if absf(p.x) > 0.00001:
+			continue
+		lip = maxf(lip, p.y)
+		if absf(p.z) < 0.00001:
+			floor_y = maxf(floor_y, p.y)
+		elif p.z > 0.0 and normals[i].z < -0.01:
+			rings.append(Vector2(p.y, p.z))
+	rings.sort()
+	var profile := PackedVector3Array()
+	var volumes := PackedFloat32Array()
+	var volume := 0.0
+	for ring in rings:
+		if ring.x < floor_y - 0.00001 or ring.x > lip * 0.975:
+			continue
+		if not profile.is_empty():
+			var prev := profile[-1]
+			if ring.x <= prev.y + 0.00001:
+				continue
+			# Frustum volume. The constant pi / 3 cancels in the fraction.
+			volume += (ring.x - prev.y) * (prev.x * prev.x + prev.x * ring.y + ring.y * ring.y)
+		profile.append(Vector3(ring.y, ring.x, ring.y))
+		volumes.append(volume)
+	var table := PackedVector3Array()
+	if volume <= 0.0:
+		return table
+	var upper := 1
+	for i in 33:
+		var target := volume * i / 32.0
+		while upper + 1 < volumes.size() and target > volumes[upper]:
+			upper += 1
+		var t := inverse_lerp(volumes[upper - 1], volumes[upper], target)
+		table.append(profile[upper - 1].lerp(profile[upper], t))
+	return table

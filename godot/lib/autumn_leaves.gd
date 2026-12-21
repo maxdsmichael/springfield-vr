@@ -90,6 +90,9 @@ func setup(app: Node, weather: Node, cover: Cover) -> void:
 	_house = app.house
 	_player = app.player
 	add_child(_timer)
+	# Standalone indoor rooms still own the idle fire node on exit.
+	add_child(fires)
+	fires.set_process(false)
 	var yards: Dictionary = _house.layout.get("leaf_yards", {})
 	if yards.is_empty():
 		# A house built before the leaves: its yards have no leaf ground. Say so, rather than an autumn
@@ -147,7 +150,6 @@ func setup(app: Node, weather: Node, cover: Cover) -> void:
 	_timer.wait_time = STEP
 	_timer.timeout.connect(_pulse)
 	_house.daylight_changed.connect(art.sunlight)
-	add_child(fires)
 	fires.setup(self, _house)
 	_scatter_all()
 
@@ -156,12 +158,12 @@ func change(autumn: bool, raining: bool) -> void:
 	if _trees.is_empty():
 		return
 	_rain = raining
+	art.season(_weather.season)
 	if autumn == visible:
 		return
 	visible = autumn
 	if can:
 		_can_draw.visible = autumn
-	art.season(autumn)
 	_feet = Vector3.INF
 	if autumn:
 		_timer.start()

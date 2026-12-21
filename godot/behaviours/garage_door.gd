@@ -54,6 +54,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	prop = the_prop
 	app = main
 	button = PushButton.on(prop.find_child("moving garage door button", false, false))
+	button.bounce_seconds = 0.5
 	button.pressed.connect(_pushed.bind(button))
 	_connect_driveway.call_deferred()
 	for i in range(1, 10):
@@ -109,8 +110,16 @@ func _pushed(_hand: XRController3D, source: PushButton) -> void:
 	press()
 
 
+func supply_changed(powered: bool) -> void:
+	if not powered and heading != 0:
+		_stop("")
+		_last = -1   # the next press raises a door left halfway up
+
+
 # The button was pressed: start, stop, or turn round.
 func press() -> void:
+	if not app.house.appliances_on:
+		return
 	presses += 1
 	if heading != 0:   # moving: stop where it is
 		_stop("")
@@ -203,18 +212,18 @@ func door_box() -> AABB:
 # centimetres thick lands its middle that far off the wall: anything whose middle comes within NEAR of
 # the button counts. Strikes on the door, its tracks or the opener (also this prop's parts) are further off.
 const NEAR := 0.1   # metres
-func hit(_by: Node3D, at: Vector3, _speed: float) -> void:
+
+
+func hit(by: Node3D, at: Vector3, _speed: float) -> void:
 	var mi := button.part as MeshInstance3D
 	if button.down or not (mi.global_transform * mi.mesh.get_aabb()).grow(NEAR).has_point(at):
 		return
-	button.stays = true
-	button.press()
-	await get_tree().create_timer(0.2).timeout
-	button.stays = false
+	button.knock(by)
 
 
 # "Tidy the room": the door shut and still, the button out.
 func tidy() -> void:
+	button.reset_knock()
 	heading = 0
 	_last = -1
 	opening = 0.0

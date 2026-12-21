@@ -21,6 +21,8 @@ const FALLS := 4.0                 # metres: as far down as it looks for somethi
 const MAX_DEFLECTIONS := 4         # chained bounces across both VR hands and any number of solid props
 const STREAM_MASK := Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING | Layers.HINGED | Layers.DOORS
 const PUDDLES := "puddles"
+const DAMP_MS := 3500   # a hand or the rinsed end of a prop stays damp after leaving the stream
+const HOT_TAP := 0.22   # tap warmth on Vessel's scale, below the first simmer
 const WIPERS := &"water_wipers"
 const DRAINS := &"water_drains"
 
@@ -28,6 +30,7 @@ static var auto_dry := false
 static var vessels: Array[Vessel] = []
 static var _puddles: Array[Puddle] = []
 static var _wipers: Array[Holdable] = []
+static var held_towels: Array[Node] = []
 static var _pool: RunoffPool
 
 
@@ -42,6 +45,23 @@ static func set_auto_dry(enabled: bool) -> void:
 	auto_dry = enabled
 	for puddle in _puddles:
 		puddle.wake_spill()
+
+
+# Asked once per audible hit. Settled water still counts, including small pools on tables.
+static func spilled_at(at: Vector3) -> bool:
+	return spill_mm_at(at) > 0.0
+
+
+# Litres per square metre are millimetres of water. Use the local cell on
+# the floor, where a flood and a drying fringe can share the same sheet.
+static func spill_mm_at(at: Vector3, impulse := 0.0, cup: Vessel = null) -> float:
+	for puddle in _puddles:
+		if puddle.water > 0.0 and not puddle.is_queued_for_deletion() and puddle.wet_at(at):
+			var depth := puddle.millimetres(at)
+			if impulse > 0.0 and Settings.pc_detail:
+				puddle.disturb(at, impulse * clampf(0.55 + depth * 0.15, 0.6, 1.0), cup)
+			return depth
+	return 0.0
 
 
 static func register_wiper(item: Holdable) -> void:
@@ -60,6 +80,8 @@ static func wipe_point(item: Holdable) -> Vector3:
 		point.y = bounds.position.y
 		return point
 	if item is Cloth and item.loose:
+		if item.linen:
+			return item.linen.low_point() if item.dampness() < 1.0 else Vector3.INF
 		return item.where()
 	return Vector3.INF
 
@@ -75,6 +97,8 @@ static func prepare_runoff(root: Node) -> void:
 class RunoffPool extends Timer:
 	var available: Array[Water] = []
 	var sleeping: Array[Puddle] = []
+	var rippling: Array[Puddle] = []
+	var wakes: MultiMeshInstance3D
 	# Keep a blank floor grid ready. Allocating the full grid while four
 	# streams first hit the floor can cost most of a Quest physics tick.
 	var blank: WaterSheet
@@ -96,12 +120,16 @@ class RunoffPool extends Timer:
 		if blank:
 			blank.free()
 
-	func _process(_dt: float) -> void:
-		if not blank:
-			blank = WaterSheet.new()
-		blank.prepare_grid(_preparing)
-		_preparing += 1
-		if _preparing == 3:
+	func _process(dt: float) -> void:
+		if _preparing < 3:
+			if not blank:
+				blank = WaterSheet.new()
+			blank.prepare_grid(_preparing)
+			_preparing += 1
+		for i in range(rippling.size() - 1, -1, -1):
+			if not rippling[i].advance_wave(dt):
+				rippling.remove_at(i)
+		if _preparing == 3 and rippling.is_empty():
 			set_process(false)
 
 	func _ready() -> void:
@@ -116,6 +144,9 @@ class RunoffPool extends Timer:
 			stream.top_level = true
 			add_child(stream)
 			available.append(stream)
+		if Settings.pc_detail:
+			wakes = preload("res://lib/puddle_wakes.gd").new()
+			add_child(wakes)
 
 	func rest(puddle: Puddle) -> void:
 		puddle.set_physics_process(false)
@@ -126,15 +157,28 @@ class RunoffPool extends Timer:
 
 	func remove(puddle: Puddle) -> void:
 		sleeping.erase(puddle)
-		if sleeping.is_empty():
+		if sleeping.is_empty() and (not wakes or Water._puddles.is_empty()):
 			stop()
 
 	func _check_contacts() -> void:
-		# Only settled spills. Adding liquid or changing the drying setting wakes them directly.
+		# A moving hand or wheel only disturbs the surface. Use this same
+		# ten-Hz check to catch the first stroke over a settled spill.
+		if wakes and not wakes.is_physics_processing():
+			wakes.sample()
+		# Only drying, wiping and drainage need the flow solver again.
 		for i in range(sleeping.size() - 1, -1, -1):
 			var puddle := sleeping[i]
 			if puddle.needs_wake():
 				puddle.wake_spill()
+
+
+# Compile the extra highlights only for the PC. The ordinary puddle and
+# floor programs are still warmed along with the other house materials.
+static func spill_shader(code: String) -> Shader:
+	var shader := Shader.new()
+	shader.code = "#define CONTACT_RIPPLES\n" + code if Settings.pc_detail else code
+	return shader
+
 
 const SHEET_SHADER := """
 shader_type spatial;
@@ -145,6 +189,9 @@ uniform vec4 quad_uv_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec2 drain_uv = vec2(-10.0, -10.0);
 varying vec2 sheet_uv;
 varying vec2 world_xz;
+#ifdef CONTACT_RIPPLES
+#include "res://shaders/contact_ripple.gdshaderinc"
+#endif
 
 float sheet_caustics(vec2 q) {
 	vec2 i = floor(q);
@@ -218,6 +265,11 @@ void fragment() {
 	float meniscus_dark = (1.0 - smoothstep(0.022, 0.072, depth)) * 0.52;
 	float deep_mask = smoothstep(0.068, 0.165, depth);
 	float glint = (smoothstep(0.62, 0.78, caust) * 0.24 * (1.0 - turbidity * 0.65) + swirl * 0.34) * deep_mask;
+#ifdef CONTACT_RIPPLES
+	vec2 pulse = contact_crest(world_xz);
+	glint += pulse.x * 1.18;
+	body_col *= 1.0 - 0.47 * pulse.y;
+#endif
 	vec3 glinted = mix(body_col, mix(vec3(0.95, 0.99, 1.0), raw_liq * 1.25, turbidity * 0.7), clamp(glint, 0.0, 0.65));
 
 	ALBEDO = mix(glinted, rim_col, meniscus_dark);
@@ -230,11 +282,27 @@ const STREAKS := """
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform vec3 water : source_color;
+uniform bool detailed = false;
+uniform bool taper = false;
+void vertex() {
+	// Only individual pours are centred on their own tube axis.
+	// Gutters and downspouts share world-space vertices in one batch.
+	if (detailed && taper) {
+		float fall = 1.0 - UV.y;
+		float pulse = 0.032 * sin(26.0 * fall - 19.0 * TIME);
+		VERTEX.xz *= 1.0 - 0.20 * fall + pulse;
+	}
+}
 void fragment() {
 	float wave = sin(UV.y * 16.0 - TIME * 18.0) * 0.09;
 	float streak = step(0.66, fract(UV.x * 3.0 + wave));
 	float core = smoothstep(0.45, 0.05, abs(UV.x - 0.5));
 	ALBEDO = mix(water, vec3(1.0), clamp(streak * 0.55 + core * 0.18, 0.0, 0.78));
+	if (detailed) {
+		float rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0);
+		float glint = smoothstep(0.80, 1.0, cos(UV.x * 18.85 + wave * 4.0));
+		ALBEDO = mix(water * (0.73 + 0.22 * core), vec3(1.0), 0.46 * rim + 0.38 * glint);
+	}
 }
 """
 
@@ -266,6 +334,7 @@ render_mode unshaded, cull_disabled;
 uniform vec3 water : source_color = vec3(0.75, 0.91, 0.98);
 uniform float ripple = 0.0;
 uniform float boil = 0.0;
+uniform float frozen_share = 0.0;
 uniform float round_shape = 1.0;
 uniform bool sink = false;
 uniform vec2 bowl = vec2(1.0);
@@ -371,6 +440,15 @@ void fragment() {
 	vec3 foam = mix(water, vec3(1.0), 0.72 + 0.20 * boil);
 	float bright = clamp(caust + rim * (0.78 + 0.18 * boil) + rings * 0.68 + bubbling * 0.95, 0.0, 1.0);
 	ALBEDO = mix(deep_tint * (1.0 - throat * 0.73), foam, min(1.0, bright + eddy * 0.67));
+	if (frozen_share > 0.0) {
+		// A jagged pale ring closes from the cold wall towards the last
+		// patch of moving water. The solid underneath stays in the cup.
+		float angle = atan(p.y, p.x + 0.00001);
+		float rime = edge + 0.043 * sin(angle * 9.0) + 0.024 * sin(angle * 17.0);
+		float line = sqrt(max(0.0, 1.0 - frozen_share));
+		vec3 ice = mix(vec3(0.24, 0.53, 0.73), vec3(0.83, 0.94, 1.0), max(rim, 1.0 - smoothstep(0.015, 0.05, abs(rime - line))));
+		ALBEDO = mix(ALBEDO, ice, smoothstep(line - 0.025, line + 0.025, rime));
+	}
 }
 """
 
@@ -382,6 +460,13 @@ uniform float seed = 1.0;
 uniform float wet = 1.0;
 uniform vec4 cliff_a = vec4(2.0, 2.0, 2.0, 2.0);
 uniform vec4 cliff_b = vec4(2.0, 2.0, 2.0, 2.0);
+#ifdef CONTACT_RIPPLES
+#include "res://shaders/contact_ripple.gdshaderinc"
+varying vec2 spill_xz;
+void vertex() {
+	spill_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+}
+#endif
 
 float octant_val(int idx) {
 	int k = idx & 7;
@@ -431,6 +516,11 @@ void fragment() {
 	float inside = 1.0 - smoothstep(0.56, 0.78, norm_r);
 	float caustic = step(0.64, sin(p.x * 8.5 + seed + TIME * 0.9) * cos(p.y * 8.5 - seed * 0.7 - TIME * 1.1));
 	float glint = caustic * 0.22 * (1.0 - turbidity * 0.6) * inside;
+#ifdef CONTACT_RIPPLES
+	vec2 pulse = contact_crest(spill_xz);
+	glint = min(1.0, glint + pulse.x * 1.18);
+	base_col *= 1.0 - 0.47 * pulse.y;
+#endif
 	float meniscus = smoothstep(0.76, 0.96, norm_r) * 0.46;
 
 	vec3 glinted = mix(base_col, mix(vec3(0.95, 0.99, 1.0), water * 1.2, turbidity * 0.7), glint);
@@ -442,6 +532,7 @@ void fragment() {
 static var _stream_shader: Shader
 static var _surface_shader: Shader
 static var _drain_mat: ShaderMaterial
+static var _spray_mat: ShaderMaterial
 static var _puddle_shader: Shader
 static var _sheet_shader: Shader
 static var _puddle_quad: PlaneMesh
@@ -453,9 +544,12 @@ var flow := 0.0:
 		if changed and is_node_ready():
 			_update_running()
 var liquid := COLOUR
+var temperature := 0.0
+var spray: Node
 var past: Array[RID] = []
 var from: Vessel
 var runoff := false
+var windblown := false  # batched window spray shares the sound of rain at the glass
 var arc_points := PackedVector3Array() # optional upstream ballistic jet path (e.g. garden hose) for systemic flame dousing
 var incoming_dir := Vector3.DOWN       # arrival direction of Stage 0 (Vector3.DOWN for taps/pours; jet tangent for hose)
 var diverted := false                  # true while any VR hand or solid object is intercepting and diverting this stream
@@ -473,12 +567,9 @@ var _divider_mat: ShaderMaterial
 var _splash: CPUParticles3D
 var _runoff_splash: CPUParticles3D
 var _splashes: Array[CPUParticles3D] = []
-var _sound: AudioStreamPlayer3D
+var _sound: ImpactVoice
+var _deflection_sound: ImpactVoice
 var _lip_sound: AudioStreamPlayer3D
-var _hit_body := 0
-var _hit_shape := -1
-var _hit_point := Vector3.INF
-var _impact := ""
 # Match the different recording levels to the running tap. Cloth takes the sting out.
 const LEVELS := {"water_run": 0.0, "water_pan": -14.0, "water_glass": -12.0, "water_stone": -3.0,
 	"water_wood": -4.0, "water_soil": -9.0, "water_cloth": -20.0, "pour_wide": -9.0, "pour_neck": -6.0}
@@ -578,12 +669,34 @@ static func paint(colour := COLOUR) -> StandardMaterial3D:
 	return m
 
 
-static func stream_paint(colour := COLOUR) -> ShaderMaterial:
+# The spray is small in either eye. A dark rim and a broad glint hold
+# its shape in shadow even when a drop is only a few pixels across.
+static func spray_paint() -> ShaderMaterial:
+	if not _spray_mat:
+		_spray_mat = ShaderMaterial.new()
+		_spray_mat.shader = Shader.new()
+		_spray_mat.shader.code = """
+shader_type spatial;
+render_mode unshaded, shadows_disabled;
+void fragment() {
+	float facing = max(dot(NORMAL, VIEW), 0.0);
+	float highlight = dot(NORMAL, vec3(-0.40, 0.60, 0.69));
+	vec3 pearl = mix(vec3(0.075, 0.46, 0.81), vec3(0.51, 0.87, 0.99), smoothstep(0.32, 0.72, facing));
+	pearl = mix(pearl, vec3(1.0), smoothstep(0.73, 0.81, highlight));
+	ALBEDO = mix(vec3(0.014, 0.10, 0.22), pearl, smoothstep(0.24, 0.46, facing));
+}
+"""
+	return _spray_mat
+
+
+static func stream_paint(colour := COLOUR, taper := false) -> ShaderMaterial:
 	if _stream_shader == null:
 		_stream_shader = Shader.new()
 		_stream_shader.code = STREAKS
 	var m := ShaderMaterial.new()
 	m.shader = _stream_shader
+	m.set_shader_parameter("detailed", Settings.pc_detail)
+	m.set_shader_parameter("taper", taper)
 	m.set_shader_parameter("water", colour)
 	return m
 
@@ -611,8 +724,7 @@ static func surface_paint(colour := COLOUR, is_round := true) -> ShaderMaterial:
 
 static func puddle_paint(colour := COLOUR, puddle_seed := 1.0) -> ShaderMaterial:
 	if _puddle_shader == null:
-		_puddle_shader = Shader.new()
-		_puddle_shader.code = PUDDLE_SHADER
+		_puddle_shader = spill_shader(PUDDLE_SHADER)
 	var m := ShaderMaterial.new()
 	m.shader = _puddle_shader
 	m.set_shader_parameter("water", colour)
@@ -690,21 +802,28 @@ static func _use_floor_sheet(at: Vector3, collider: Object) -> bool:
 	return at.y <= 0.12 or absf(at.y - 2.84) < 0.09 or absf(at.y + 2.64) < 0.12
 
 
-static func place_puddle(scene_root: Node, at: Vector3, litres: float, colour := COLOUR, collider: Object = null) -> Puddle:
+static func floor_sheet_at(at: Vector3) -> WaterSheet:
+	for node in _puddles:
+		# A sheet already leaving would take the next pour with it.
+		if node is WaterSheet and not node.is_queued_for_deletion() and (node as WaterSheet).accepts_point(at):
+			return node as WaterSheet
+	return null
+
+
+static func place_puddle(scene_root: Node, at: Vector3, litres: float, colour := COLOUR, collider: Object = null, check_fire := true) -> Puddle:
 	if litres <= 0.0 or scene_root == null:
 		return null
 	var tree := scene_root.get_tree()
 	if not is_instance_valid(_pool):
 		prepare_runoff(tree.current_scene if tree.current_scene else scene_root)
-	if tree and _fire_near(tree, at, 0.16):
+	if check_fire and tree and _fire_near(tree, at, 0.16):
 		Fire.douse(tree, at, 0.16, litres)
 	if _use_floor_sheet(at, collider):
 		if tree:
-			for node in _puddles:
-				# Not one that is going this frame: what it took would go with it, written down nowhere.
-				if node is WaterSheet and not node.is_queued_for_deletion() and (node as WaterSheet).accepts_point(at):
-					(node as WaterSheet).add_water(at, litres, colour)
-					return node as WaterSheet
+			var existing := floor_sheet_at(at)
+			if existing:
+				existing.add_water(at, litres, colour)
+				return existing
 		var sheet := _pool.take_sheet()
 		sheet.add_to_group(PUDDLES)
 		scene_root.add_child(sheet)
@@ -770,9 +889,9 @@ func _ready() -> void:
 	tube.top_radius = 1.0
 	tube.bottom_radius = 1.0
 	tube.height = 1.0
-	tube.radial_segments = 8
-	tube.rings = 0
-	_streaks = stream_paint(liquid)
+	tube.radial_segments = 24 if Settings.pc_detail else 8
+	tube.rings = 14 if Settings.pc_detail else 0
+	_streaks = stream_paint(liquid, true)
 
 	for i in MAX_DEFLECTIONS + 1:
 		var fc := MeshInstance3D.new()
@@ -805,8 +924,8 @@ func _ready() -> void:
 	var drop := SphereMesh.new()
 	drop.radius = 0.004
 	drop.height = 0.008
-	drop.radial_segments = 6
-	drop.rings = 3
+	drop.radial_segments = 12 if Settings.pc_detail else 6
+	drop.rings = 6 if Settings.pc_detail else 3
 	_drop_paint = paint(liquid)
 	drop.material = _drop_paint
 
@@ -814,7 +933,7 @@ func _ready() -> void:
 	_runoff_splash = _make_particles(drop, 8)
 	_splashes = [_splash, _runoff_splash, _make_particles(drop, 8)]
 
-	_sound = AudioStreamPlayer3D.new()
+	_sound = ImpactVoice.new()
 	if _loops.is_empty():
 		for key: String in LEVELS:
 			_loops[key] = Sounds.looping(key)
@@ -832,6 +951,10 @@ func _ready() -> void:
 		sp.top_level = true
 		add_child(sp)
 	add_child(_sound)   # the idle emitter follows its spout
+	if Settings.pc_detail and not runoff:
+		_deflection_sound = ImpactVoice.new()
+		_deflection_sound.unit_size = _sound.unit_size
+		add_child(_deflection_sound)
 	if from and from.drains == 0.0:
 		_lip_sound = AudioStreamPlayer3D.new()
 		_lip_sound.unit_size = 0.85
@@ -860,6 +983,10 @@ func _update_running() -> void:
 		if _sound.playing:
 			_sound.stop()
 		_sound.position = Vector3.ZERO
+		if _deflection_sound:
+			if _deflection_sound.playing:
+				_deflection_sound.stop()
+			_deflection_sound.position = Vector3.ZERO
 		if _lip_sound and _lip_sound.playing:
 			_lip_sound.stop()
 
@@ -868,13 +995,13 @@ func _make_particles(drop: SphereMesh, count: int) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.emitting = false
 	p.mesh = drop
-	p.amount = count
+	p.amount = count * 2 if Settings.pc_detail else count
 	p.lifetime = 0.3
 	p.direction = Vector3.UP
 	p.spread = 65.0
 	p.initial_velocity_min = 0.4
 	p.initial_velocity_max = 0.85
-	p.gravity = Vector3(0, -6, 0)
+	p.gravity = Vector3(0, -9.81 if Settings.pc_detail else -6.0, 0)
 	return p
 
 
@@ -891,6 +1018,10 @@ func set_liquid(colour: Color) -> void:
 
 
 func _place_segment(mi: MeshInstance3D, a: Vector3, b: Vector3, radius: float) -> void:
+	if spray and mi == _column:
+		spray.finish_at(b)
+		mi.hide()
+		return
 	var seg := b - a
 	var len_m := seg.length()
 	if len_m < 0.002:
@@ -1261,7 +1392,18 @@ func _check_hand_interception(
 
 func _ray_hit(from_pt: Vector3, to_pt: Vector3, exclude_rids: Array[RID]) -> Dictionary:
 	var ray := PhysicsRayQueryParameters3D.create(from_pt, to_pt, STREAM_MASK, exclude_rids)
-	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if spray and spray.curtain:
+		ray.collision_mask |= Layers.CLOTH_SOUND
+	var space := get_world_3d().direct_space_state
+	var hit := space.intersect_ray(ray)
+	if spray and spray.curtain and hit.get("collider") is SoftBody3D:
+		if hit.collider == spray.curtain.soft:
+			hit["shower_curtain"] = true
+		else:
+			# Loose cloth wicks a share of the stream at its folds.
+			# Keep tracing the remaining water down to the bath.
+			ray.collision_mask = STREAM_MASK
+			hit = space.intersect_ray(ray)
 	if return_grate.has_volume() and from_pt.y >= return_grate.end.y and to_pt.y < return_grate.end.y:
 		var grate := _point_at_y(from_pt, to_pt, return_grate.end.y)
 		if return_grate.grow(0.0001).has_point(grate) and (hit.is_empty() or hit.position.y <= grate.y + 0.001):
@@ -1273,14 +1415,14 @@ func _landing_hit(drop_from: Vector3) -> Dictionary:
 	return _ray_hit(drop_from, drop_from + Vector3.DOWN * FALLS, past)
 
 
-func _catching_vessel(seg_start: Vector3, seg_end: Vector3, hit: Dictionary) -> Vessel:
+static func catching_vessel(seg_start: Vector3, seg_end: Vector3, hit: Dictionary, origin: Vessel = null) -> Vessel:
 	var end_y: float = (hit["position"] as Vector3).y if not hit.is_empty() else seg_end.y
 	var hit_col: Object = hit.get("collider") if not hit.is_empty() else null
 	var into: Vessel = null
 	var a2 := Vector2(seg_start.x, seg_start.z)
 	var b2 := Vector2(seg_end.x, seg_end.z)
 	for vessel in vessels:
-		if vessel == from or vessel.sealed:
+		if vessel == origin or vessel.sealed:
 			continue
 		# A drop falls straight down into a mouth, so a vessel whose mouth is nowhere under the stream
 		# cannot catch it: skip it before the sums. Nothing of it is further from its origin than this.
@@ -1462,15 +1604,21 @@ func _pulse_water_patter(hand: XRController3D, dt: float, strength_scale := 1.0)
 func _deliver_terminal(seg_start: Vector3, seg_end: Vector3, hit: Dictionary, into: Vessel, dt: float, share := 1.0, stage_past: Array[RID] = []) -> Vector3:
 	var end: Vector3 = hit["position"] if not hit.is_empty() else seg_end
 	var litres := flow * FULL * share * dt
+	if not held_towels.is_empty():
+		var floor_y := into.surface().y if into else end.y
+		for towel in held_towels:
+			litres -= towel.intercept(seg_start, seg_end, floor_y, litres)
 	var tree := get_tree()
 	if tree and litres > 0.0 and _fire_near_segment(tree, seg_start, end, 0.12):
 		Fire.douse_segment(tree, seg_start, end, 0.12, litres)
 	if into != null:
-		into.add(litres, liquid)
+		into.add(litres, liquid, temperature)
 		var surf_y := into.surface().y
 		var at_surf := _point_at_y(seg_start, seg_end, surf_y)
 		end = Vector3(at_surf.x, surf_y, at_surf.z)
 		into.stir_ripples_at(end)
+	elif hit.get("shower_curtain", false):
+		spray.run_down(end, litres, liquid, temperature)
 	elif hit.get("grate", false):
 		poured -= litres
 	elif not hit.is_empty():
@@ -1523,22 +1671,31 @@ static func impact_cue(material: String, container := false) -> String:
 		_: return "water_glass" if container else "water_stone"
 
 
-# A fixed landing normally stays on the same face. Recheck material boundaries
-# on a compound collider when the stream moves across it.
-func _impact_at(hit: Dictionary, vessel: Vessel) -> String:
-	if vessel:
-		return vessel.impact
-	var body := hit.get("collider") as CollisionObject3D
-	if not body:
-		return ""
-	var shape := int(hit.get("shape", -1))
-	var pt: Vector3 = hit.position
-	if body.get_instance_id() != _hit_body or _hit_shape != shape or _hit_point.distance_squared_to(pt) > 0.0004:
-		_hit_body = body.get_instance_id()
-		_hit_shape = shape
-		_hit_point = pt
-		_impact = impact_cue(Matter.surface(body, shape, pt))
-	return _impact
+# Each impact keeps its own material lookup. Sliding a prop under a fixed tap
+# changes which part is wet even if the world point stays still.
+class ImpactVoice extends AudioStreamPlayer3D:
+	var _hit_body := 0
+	var _hit_shape := -1
+	var _hit_point := Vector3.INF
+	var _impact := ""
+
+	func impact_at(hit: Dictionary, deflected := false) -> String:
+		var body := hit.get("collider") as CollisionObject3D
+		if not body:
+			return ""
+		var shape := int(hit.get("shape", -1))
+		var pt: Vector3 = hit.position
+		var local := body.to_local(pt) if deflected else pt
+		if body.get_instance_id() != _hit_body or _hit_shape != shape or _hit_point.distance_squared_to(local) > 0.0004:
+			_hit_body = body.get_instance_id()
+			_hit_shape = shape
+			_hit_point = local
+			var material := Matter.surface(body, shape, pt)
+			if deflected and material in ["", "plastic", "rubber", "paper"]:
+				_impact = ""   # no recording of a stream striking these
+			else:
+				_impact = Water.impact_cue(material, deflected and material in ["metal", "sheet_metal"])
+		return _impact
 
 
 func _voice(player: AudioStreamPlayer3D, cue: String, gain_db: float) -> void:
@@ -1556,10 +1713,26 @@ func _voice(player: AudioStreamPlayer3D, cue: String, gain_db: float) -> void:
 		player.play()
 
 
-func _sound_at(point: Vector3, cue: String) -> void:
-	_sound.global_position = point
+func _sound_at(point: Vector3, cue: String, first_point: Vector3, first_cue: String) -> void:
+	# A shower samples its outlets in turn. Follow the middle jet so
+	# the impact loop doesn't pan or restart at the physics tick rate.
+	if spray and spray._index != 0 and _sound.playing:
+		return
 	var gain_db := linear_to_db(clampf(sqrt(flow), 0.09, 1.18))
-	_voice(_sound, cue, gain_db - (7.0 if runoff else 0.0))
+	var landing_db := gain_db - (7.0 if runoff else 0.0)
+	if _deflection_sound:
+		# Keep the first surface distinct from the quieter runoff. Never double
+		# the same loop at both points when the materials match.
+		if first_cue == cue and not cue.is_empty():
+			point = first_point
+			first_cue = ""
+		elif diverted:
+			landing_db -= 6.0
+		if not first_cue.is_empty():
+			_deflection_sound.global_position = first_point
+		_voice(_deflection_sound, first_cue, gain_db)
+	_sound.global_position = point
+	_voice(_sound, cue, landing_db)
 	if _lip_sound:
 		var narrow := from.neck_openness() < 0.5
 		_lip_sound.pitch_scale = clampf(1.25 - from.mouth.x * 4.0, 0.8, 1.23)
@@ -1647,7 +1820,12 @@ func advance(dt: float) -> void:
 	var cur_thick := stream_radius(flow)
 	var cur_share := 1.0
 	var slope_xz := Vector2.ZERO
+	if spray:
+		slope_xz = spray.next_jet()
+		seg_start += spray.offset
 	_stage_past.assign(past)   # kept, not copied anew each tick
+	if spray and spray.backing.is_valid():
+		_stage_past.append(spray.backing)
 	var stage_past := _stage_past
 	var used_hands: Array[XRController3D] = []
 	deflectors.clear()
@@ -1657,10 +1835,12 @@ func advance(dt: float) -> void:
 	var used_falls := 0
 	var used_sheets := 0
 	var used_splashes := 0
+	var first_point := Vector3.INF
+	var first_cue := ""
 
 	for stage_idx in MAX_DEFLECTIONS + 1:
 		var seg_end := seg_start + Vector3(slope_xz.x * FALLS, -FALLS, slope_xz.y * FALLS)
-		var in_dir := incoming_dir if stage_idx == 0 else (seg_end - seg_start).normalized()
+		var in_dir := incoming_dir if stage_idx == 0 and not spray else (seg_end - seg_start).normalized()
 		var probe_hit := _ray_hit(seg_start, seg_end, stage_past)
 		var raw_floor_y: float = (probe_hit["position"] as Vector3).y if not probe_hit.is_empty() else seg_end.y
 
@@ -1677,7 +1857,7 @@ func advance(dt: float) -> void:
 
 				if player_node.has_method("wash_hand"):
 					player_node.wash_hand(hand, dt * 2.4)
-				hand.set_meta("wet_until_ms", Time.get_ticks_msec() + 3500)
+				hand.set_meta("wet_until_ms", Time.get_ticks_msec() + DAMP_MS)
 				_pulse_water_patter(hand, dt, 1.0)
 
 				if tree and _fire_near_segment(tree, seg_start, hit_pt, 0.12):
@@ -1703,7 +1883,7 @@ func advance(dt: float) -> void:
 				continue
 
 		# 2. Check whether an unblocked upright open Vessel catches this falling segment:
-		var catching := _catching_vessel(seg_start, seg_end, probe_hit)
+		var catching := catching_vessel(seg_start, seg_end, probe_hit, from)
 
 		# 3. If no upright Vessel caught it yet, check whether a solid prop / sloped surface deflects it:
 		if catching == null and stage_idx < MAX_DEFLECTIONS:
@@ -1715,6 +1895,11 @@ func advance(dt: float) -> void:
 				var spill_from_o: Vector3 = obj_hit["spill_from"]
 				var out_dir_o: Vector3 = obj_hit["out_dir"]
 				var throw_slope_o: float = float(obj_hit["throw_slope"])
+				if Settings.pc_detail and hold is Carried:
+					hold.mark_wet(hit_pt_o)
+				if _deflection_sound and not first_point.is_finite():
+					first_point = hit_pt_o
+					first_cue = _deflection_sound.impact_at(probe_hit, true)
 
 				# Subtle droplet-patter haptics felt through any hand holding the deflecting object!
 				if hold != null:
@@ -1759,8 +1944,8 @@ func advance(dt: float) -> void:
 				var vb: Vessel = split["b"]
 				var share_a: float = float(split["share_a"])
 				var share_b: float = float(split["share_b"])
-				va.add(flow * FULL * cur_share * share_a * dt, liquid)
-				vb.add(flow * FULL * cur_share * share_b * dt, liquid)
+				va.add(flow * FULL * cur_share * share_a * dt, liquid, temperature)
+				vb.add(flow * FULL * cur_share * share_b * dt, liquid, temperature)
 				var rim_a: Vector3 = split["rim_a"]
 				var rim_b: Vector3 = split["rim_b"]
 				var end_a := Vector3(rim_a.x, va.surface().y, rim_a.z)
@@ -1804,7 +1989,7 @@ func advance(dt: float) -> void:
 				diverted = deflection_count > 0
 				diverted_to = saddle_pt
 				_hide_unused_pool(used_falls, used_sheets, used_splashes)
-				_sound_at(saddle_pt, va.impact)
+				_sound_at(saddle_pt, va.impact, first_point, first_cue)
 				return
 
 		var land_end := _deliver_terminal(seg_start, seg_end, probe_hit, catching, dt, cur_share, stage_past)
@@ -1850,7 +2035,8 @@ func advance(dt: float) -> void:
 		diverted = deflection_count > 0
 		diverted_to = land_end
 		_hide_unused_pool(used_falls, used_sheets, used_splashes)
-		_sound_at(land_end, _impact_at(probe_hit, catching))
+		if not windblown:
+			_sound_at(land_end, catching.impact if catching else _sound.impact_at(probe_hit), first_point, first_cue)
 		return
 
 
@@ -1877,18 +2063,40 @@ class Puddle extends MeshInstance3D:
 	var _slope_xz := Vector2.ZERO
 	var _sent := [1.0, Vector4(2.0, 2.0, 2.0, 2.0), Vector4(2.0, 2.0, 2.0, 2.0)]
 	var _radius := 0.0
+	var _wave := Vector4.ZERO
+	var _echo := Vector4.ZERO
+	# World-space sections of a track. Match the eight slots in contact_ripple.
+	const TRAILS := 8
+	const TRAIL_LIFE := 0.90
+	var _paths := PackedVector4Array()
+	var _motion := PackedVector4Array()
+	var _writers := PackedInt64Array()
+	var _clock := 0.0
+	var _last_stroke := 0.0
+	var _tracks := 0
+	var _next_track := 0
 	# Keep a brief contact that woke the puddle even if the hand has moved by the next step.
 	var _towel: PaperTowel
+	var _rag: Cloth
 	var _elapsed := 0.0
 	var _edges := PackedInt32Array([0, 0, 0, 0])
 	var _weights := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 
 	func _enter_tree() -> void:
 		Water._puddles.append(self)
+		if Settings.pc_detail and is_instance_valid(Water._pool):
+			_paths.resize(TRAILS)
+			_motion.resize(TRAILS)
+			_writers.resize(TRAILS)
+			if Water._pool.is_stopped():
+				Water._pool.start()
 
 	func _exit_tree() -> void:
 		Water._puddles.erase(self)
 		if is_instance_valid(Water._pool):
+			Water._pool.rippling.erase(self)
+			if is_instance_valid(Water._pool.wakes):
+				Water._pool.wakes.forget(self)
 			Water._pool.remove(self)
 			_stop_falls(0)
 
@@ -1944,6 +2152,84 @@ class Puddle extends MeshInstance3D:
 	func wet_at(at: Vector3) -> bool:
 		var away := at - global_position
 		return absf(away.y) < 0.03 and Vector2(away.x, away.z).length() < _radius
+
+	func millimetres(_at: Vector3) -> float:
+		return water / maxf(PI * _radius * _radius, 0.00001)
+
+	# Keep the previous ring when a second hand or prop lands. Ignore
+	# contact chatter at the same point while a stronger crest is forming.
+	func disturb(at: Vector3, strength: float, cup: Vessel = null) -> void:
+		if _wave.z < 0.09 and _wave.w >= strength and Vector2(at.x - _wave.x, at.z - _wave.y).length_squared() < 0.01:
+			return
+		if _wave.w > 0.0:
+			_echo = _wave
+		_wave = Vector4(at.x, at.z, 0.0, strength)
+		Water._pool.wakes.splash(self, at, strength, Vector2.ZERO, cup)
+		_animate()
+		advance_wave(0.0)
+
+	# An extending stroke costs one slot. A turn leaves its old arc in
+	# place. A second hand can write the same spill without joining them.
+	func stroke(who: int, a: Vector3, b: Vector3, breadth: float, strength: float) -> void:
+		var start := Vector2(a.x, a.z)
+		var end := Vector2(b.x, b.z)
+		var slot := -1
+		for j in _tracks:
+			var i := posmod(_next_track - 1 - j, TRAILS)
+			if _writers[i] != who:
+				continue
+			var was := _paths[i]
+			var origin := Vector2(was.x, was.y)
+			var tip := Vector2(was.z, was.w)
+			if _clock - _motion[i].x < 0.16 and start.distance_squared_to(tip) < 0.0004 \
+					and (end - start).normalized().dot((tip - origin).normalized()) > 0.83:
+				slot = i
+				start = origin
+			break
+		var began := _clock
+		if slot < 0:
+			slot = _next_track
+			_next_track = (_next_track + 1) % TRAILS
+			if _tracks < TRAILS:
+				_tracks += 1
+				(material_override as ShaderMaterial).set_shader_parameter(&"wake_count", _tracks)
+		else:
+			began = _motion[slot].x
+		_writers[slot] = who
+		_paths[slot] = Vector4(start.x, start.y, end.x, end.y)
+		_motion[slot] = Vector4(began, _clock, breadth, strength)
+		_last_stroke = _clock
+		var paint := material_override as ShaderMaterial
+		paint.set_shader_parameter(&"wake_path", _paths)
+		paint.set_shader_parameter(&"wake_motion", _motion)
+		_animate()
+
+	func _animate() -> void:
+		if not Water._pool.rippling.has(self):
+			Water._pool.rippling.append(self)
+			Water._pool.set_process(true)
+
+	func advance_wave(dt: float) -> bool:
+		var paint := material_override as ShaderMaterial
+		if _wave.w > 0.0:
+			_wave.z += dt
+			if _wave.z >= 0.54:
+				_wave = Vector4.ZERO
+			paint.set_shader_parameter(&"contact_wave", _wave)
+		if _echo.w > 0.0:
+			_echo.z += dt
+			if _echo.z >= 0.54:
+				_echo = Vector4.ZERO
+			paint.set_shader_parameter(&"contact_echo", _echo)
+		if _tracks > 0:
+			_clock += dt
+			if _clock - _last_stroke >= TRAIL_LIFE:
+				_tracks = 0
+				_next_track = 0
+				_clock = 0.0
+				paint.set_shader_parameter(&"wake_count", 0)
+			paint.set_shader_parameter(&"wake_clock", _clock)
+		return _wave.w > 0.0 or _tracks > 0
 
 	# Batches leave the pool and arrive below in the same step.
 	func falling() -> float:
@@ -2032,9 +2318,12 @@ class Puddle extends MeshInstance3D:
 			if is_instance_valid(_towel):
 				lost = water
 				_towel.absorb(lost, colour)
+			elif _rag:
+				lost = _rag.dampen(lost)
 			water -= lost
 			if wiping:
-				WaterDrain.record_wiped(lost)
+				if not _rag:
+					WaterDrain.record_wiped(lost)
 			else:
 				WaterDrain.record_evaporation(lost)
 			if water <= 0.0:
@@ -2130,6 +2419,7 @@ class Puddle extends MeshInstance3D:
 
 	func _wiped_nearby() -> bool:
 		var wiping := false
+		_rag = null
 		for item in Water._wipers:
 			var pt := Water.wipe_point(item)
 			var delta := pt - global_position
@@ -2142,10 +2432,13 @@ class Puddle extends MeshInstance3D:
 				if item is PaperTowel:
 					_towel = item
 					break
+				if item is Cloth and item.linen:
+					_rag = item
+					break
 		return wiping
 
 
-# Granular 5 cm height-aware cellular spreading water sheet across any broad horizontal/sloped surface:
+# Height-aware spreading water sheet on a broad horizontal or sloped surface.
 # - Tightly wraps only the wet cell AABB via `quad_uv_rect` (minimal Quest 3 fillrate overdraw).
 # - Premultiplied RGBA8 colour storage + translucent cartoon shader with darkened meniscus & caustics.
 # - Lazy cached per-cell surface elevation `_elev` drives true downhill flow across grades/thresholds,
@@ -2174,8 +2467,15 @@ class WaterSheet extends Puddle:
 	const NEAR_DRAIN := 1                    # _dflag bit: a neighbour this near an open drain always takes water
 	const IN_BASIN := 2                      # _dflag bit: in a drain's catchment, so water spreads thinner
 
+	# Same footprint and litres per square metre. A finer grid must not create
+	# water, slow the front of a spill or change the size of a real drain.
+	var grid_n := 288 if Settings.pc_detail else GRID_N
+	var cell_m := SPAN_M / grid_n
+	var cell_full_l := CELL_FULL_L * cell_m * cell_m / (CELL_M * CELL_M)
+	var step_interval := STEP_INTERVAL * cell_m / CELL_M
 	var sheet_y := 0.0
 	var origin_xz := Vector2.ZERO
+	var _rough_slab := false
 
 	var _depth := PackedFloat32Array()
 	var _next_depth := PackedFloat32Array()
@@ -2194,9 +2494,9 @@ class WaterSheet extends Puddle:
 	var _step_accum := 0.0
 	var _dirty_tex := false
 	var _probes_left := 0
-	var _min_cx := GRID_N
+	var _min_cx := grid_n
 	var _max_cx := -1
-	var _min_cz := GRID_N
+	var _min_cz := grid_n
 	var _max_cz := -1
 
 	# The wet cells, and what a step under way has done so far.
@@ -2238,6 +2538,7 @@ class WaterSheet extends Puddle:
 
 	# What a step gathers once at its start.
 	var _wipers := PackedVector3Array()
+	var _wipe_cloth: Array[Cloth] = []
 	var _wipe_box := Rect2()
 	var _wick_from := -1
 	var _check_fire := false                 # a flame burns near this sheet's height
@@ -2287,17 +2588,17 @@ class WaterSheet extends Puddle:
 			return
 		visible = true
 		var ux0 := maxi(_min_cx - 2, 0)
-		var ux1 := mini(_max_cx + 2, GRID_N - 1)
+		var ux1 := mini(_max_cx + 2, grid_n - 1)
 		var uz0 := maxi(_min_cz - 2, 0)
-		var uz1 := mini(_max_cz + 2, GRID_N - 1)
+		var uz1 := mini(_max_cz + 2, grid_n - 1)
 		var quad := Vector4i(ux0, ux1, uz0, uz1)
 		if quad == _last_quad:
 			return   # the same box: nothing to move, and no shader parameter to send again
 		_last_quad = quad
-		var u0 := float(ux0) / float(GRID_N)
-		var v0 := float(uz0) / float(GRID_N)
-		var su := float(ux1 - ux0 + 1) / float(GRID_N)
-		var sv := float(uz1 - uz0 + 1) / float(GRID_N)
+		var u0 := float(ux0) / float(grid_n)
+		var v0 := float(uz0) / float(grid_n)
+		var su := float(ux1 - ux0 + 1) / float(grid_n)
+		var sv := float(uz1 - uz0 + 1) / float(grid_n)
 		scale = Vector3(su * SPAN_M, 1.0, sv * SPAN_M)
 		global_position = Vector3(
 			origin_xz.x + (u0 + su * 0.5 - 0.5) * SPAN_M,
@@ -2308,7 +2609,7 @@ class WaterSheet extends Puddle:
 			_mat.set_shader_parameter("quad_uv_rect", Vector4(u0, v0, su, sv))
 
 	func prepare_grid(stage: int) -> void:
-		var total := GRID_N * GRID_N
+		var total := grid_n * grid_n
 		if stage == 0:
 			_edge_slot.resize(8)
 			_edge_flux.resize(8)
@@ -2340,7 +2641,7 @@ class WaterSheet extends Puddle:
 			_touch.resize(total)
 			_touch.fill(-1)
 			return
-		_image = Image.create_empty(GRID_N, GRID_N, false, Image.FORMAT_RGBA8)
+		_image = Image.create_empty(grid_n, grid_n, false, Image.FORMAT_RGBA8)
 		_image.fill(Color(0.0, 0.0, 0.0, 0.0))
 		_texture = ImageTexture.create_from_image(_image)
 
@@ -2348,19 +2649,28 @@ class WaterSheet extends Puddle:
 		plane.size = Vector2(1.0, 1.0)
 		mesh = plane
 		if Water._sheet_shader == null:
-			Water._sheet_shader = Shader.new()
-			Water._sheet_shader.code = Water.SHEET_SHADER
+			Water._sheet_shader = Water.spill_shader(Water.SHEET_SHADER)
 		_mat = ShaderMaterial.new()
-		_mat.shader = Water._sheet_shader
 		_mat.render_priority = 1
-		_mat.set_shader_parameter("grid_tex", _texture)
-		_mat.set_shader_parameter("sheet_span", SPAN_M)
-		_mat.set_shader_parameter("quad_uv_rect", Vector4(0.0, 0.0, 1.0, 1.0))
-		_mat.set_shader_parameter("drain_uv", _drain_uv)
+		_set_sheet_shader(Water._sheet_shader)
 		material_override = _mat
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		set_meta("no_ink", true)
 		top_level = true
+
+	func _set_sheet_shader(shader: Shader) -> void:
+		_mat.shader = shader
+		_mat.set_shader_parameter("grid_tex", _texture)
+		_mat.set_shader_parameter("sheet_span", SPAN_M)
+		_mat.set_shader_parameter("quad_uv_rect", Vector4(0.0, 0.0, 1.0, 1.0))
+		_mat.set_shader_parameter("drain_uv", _drain_uv)
+
+	func flood_finish(shader: Shader, grate: Vector3, tint: Color) -> void:
+		_set_sheet_shader(shader)
+		_mat.set_shader_parameter("sump_xz", Vector2(grate.x, grate.z))
+		_mat.set_shader_parameter("tint", tint)
+		_last_quad = Vector4i(-1, -1, -1, -1)
+		_sync_quad_bounds()
 
 	func setup_sheet(center_world: Vector3, initial_colour: Color, tree: SceneTree = null) -> void:
 		colour = initial_colour
@@ -2371,9 +2681,10 @@ class WaterSheet extends Puddle:
 				if is_instance_valid(d) and d.has_method("drain_world"):
 					var dp: Vector3 = d.drain_world()
 					if absf(dp.y - sheet_y) < 0.09 and Vector2(dp.x - anchor.x, dp.z - anchor.y).length() < SPAN_M * 0.5:
+						_rough_slab = d.drain_kind == &"sump_pump"
 						anchor = (anchor + Vector2(dp.x, dp.z)) * 0.5
 						break
-		origin_xz = Vector2(roundf(anchor.x / CELL_M) * CELL_M, roundf(anchor.y / CELL_M) * CELL_M)
+		origin_xz = Vector2(roundf(anchor.x / cell_m) * cell_m, roundf(anchor.y / cell_m) * cell_m)
 		global_position = Vector3(origin_xz.x, sheet_y + 0.003, origin_xz.y)
 
 	func accepts_point(at: Vector3) -> bool:
@@ -2384,11 +2695,11 @@ class WaterSheet extends Puddle:
 	func _world_to_cell(at: Vector3) -> Vector2i:
 		var u := (at.x - origin_xz.x) / SPAN_M + 0.5
 		var v := (at.z - origin_xz.y) / SPAN_M + 0.5
-		return Vector2i(clampi(int(floor(u * float(GRID_N))), 0, GRID_N - 1), clampi(int(floor(v * float(GRID_N))), 0, GRID_N - 1))
+		return Vector2i(clampi(int(floor(u * float(grid_n))), 0, grid_n - 1), clampi(int(floor(v * float(grid_n))), 0, grid_n - 1))
 
 	func _cell_to_world(cx: int, cz: int) -> Vector3:
-		var wx := origin_xz.x + ((float(cx) + 0.5) / float(GRID_N) - 0.5) * SPAN_M
-		var wz := origin_xz.y + ((float(cz) + 0.5) / float(GRID_N) - 0.5) * SPAN_M
+		var wx := origin_xz.x + ((float(cx) + 0.5) / float(grid_n) - 0.5) * SPAN_M
+		var wz := origin_xz.y + ((float(cz) + 0.5) / float(grid_n) - 0.5) * SPAN_M
 		return Vector3(wx, sheet_y, wz)
 
 	func wet_at(at: Vector3) -> bool:
@@ -2396,15 +2707,18 @@ class WaterSheet extends Puddle:
 			return false
 		return depth_at(at) >= 0.028
 
+	func millimetres(at: Vector3) -> float:
+		return depth_at(at) * cell_full_l / (cell_m * cell_m)
+
 	func depth_at(at: Vector3) -> float:
 		if absf(at.x - origin_xz.x) >= SPAN_M * 0.5 or absf(at.z - origin_xz.y) >= SPAN_M * 0.5:
 			return 0.0
 		var c := _world_to_cell(at)
-		return _depth[c.y * GRID_N + c.x]
+		return _depth[c.y * grid_n + c.x]
 
 	func colour_at(at: Vector3) -> Color:
 		var c := _world_to_cell(at)
-		var idx := c.y * GRID_N + c.x
+		var idx := c.y * grid_n + c.x
 		return Color(_col_r[idx], _col_g[idx], _col_b[idx], 1.0)
 
 	func add_water(at: Vector3, litres: float, add_colour: Color) -> void:
@@ -2412,7 +2726,7 @@ class WaterSheet extends Puddle:
 			return
 		colour = colour.lerp(add_colour, clampf(litres / maxf(water + litres, 0.0001), 0.0, 1.0))
 		var c := _world_to_cell(at)
-		var added_units := litres / CELL_FULL_L
+		var added_units := litres / cell_full_l
 		# Distribute across a tight 5-cell cross so streams immediately seed crisp neighbor flow without clipping corners:
 		const KERNEL := [
 			[0, 0, 0.52], [1, 0, 0.12], [-1, 0, 0.12], [0, 1, 0.12], [0, -1, 0.12]
@@ -2420,14 +2734,14 @@ class WaterSheet extends Puddle:
 		var space := get_world_3d().direct_space_state if is_inside_tree() and get_world_3d() != null else null
 		var in_flight := _phase != 0
 		for k in KERNEL:
-			var nx: int = clampi(c.x + int(k[0]), 0, GRID_N - 1)
-			var nz: int = clampi(c.y + int(k[1]), 0, GRID_N - 1)
+			var nx: int = clampi(c.x + int(k[0]), 0, grid_n - 1)
+			var nz: int = clampi(c.y + int(k[1]), 0, grid_n - 1)
 			if space != null and (int(k[0]) != 0 or int(k[1]) != 0):
 				if _cell_state(space, nx, nz) != 1:
 					nx = c.x
 					nz = c.y
 			var share := added_units * float(k[2])
-			var idx := nz * GRID_N + nx
+			var idx := nz * grid_n + nx
 			var prev := _depth[idx]
 			var after := prev + share   # no cap: water poured in is never lost
 			if after > 0.0001:
@@ -2465,7 +2779,7 @@ class WaterSheet extends Puddle:
 		_sync_quad_bounds()
 
 	func _cell_state(space: PhysicsDirectSpaceState3D, cx: int, cz: int) -> int:
-		var idx := cz * GRID_N + cx
+		var idx := cz * grid_n + cx
 		var st := _state[idx]
 		if st != 0:
 			return st
@@ -2495,6 +2809,10 @@ class WaterSheet extends Puddle:
 		else:
 			st = 1   # open walkable/sloped surface
 			_elev[idx] = ((hit["position"] as Vector3).y - sheet_y) / ELEV_UNIT_M
+			if _rough_slab:
+				# Shallow dips in the laundry concrete steer the front of a
+				# spill. Their slope stays below the grade back to the well.
+				_elev[idx] += .020 * sin(wp.x * 4.2 + wp.z) * cos(wp.z * 4.6) + .009 * cos(wp.x * 3.7 - wp.z * 4.2)
 		_state[idx] = st
 		return st
 
@@ -2558,8 +2876,8 @@ class WaterSheet extends Puddle:
 		_cap_cells.clear()
 		_cap_frac.clear()
 		if _has_open and _grade.is_empty():
-			_grade.resize(GRID_N * GRID_N)
-			_dflag.resize(GRID_N * GRID_N)
+			_grade.resize(grid_n * grid_n)
+			_dflag.resize(grid_n * grid_n)
 		# Each cell is swallowed by the first open drain that reaches it, as the step used to ask them in turn.
 		var claimed := {}
 		for d_info: Dictionary in _open_drains:
@@ -2568,10 +2886,10 @@ class WaterSheet extends Puddle:
 			var cells := PackedInt32Array()
 			var frac := PackedFloat64Array()
 			var mid := _world_to_cell(dp)
-			var r := ceili(d_cap / CELL_M) + 1
-			for cz in range(maxi(mid.y - r, 0), mini(mid.y + r, GRID_N - 1) + 1):
-				for cx in range(maxi(mid.x - r, 0), mini(mid.x + r, GRID_N - 1) + 1):
-					var idx := cz * GRID_N + cx
+			var r := ceili(d_cap / cell_m) + 1
+			for cz in range(maxi(mid.y - r, 0), mini(mid.y + r, grid_n - 1) + 1):
+				for cx in range(maxi(mid.x - r, 0), mini(mid.x + r, grid_n - 1) + 1):
+					var idx := cz * grid_n + cx
 					if claimed.has(idx):
 						continue
 					var wp := _cell_to_world(cx, cz)
@@ -2590,16 +2908,16 @@ class WaterSheet extends Puddle:
 		if not _has_open:
 			return
 		x0 = maxi(x0, 0)
-		x1 = mini(x1, GRID_N - 1)
+		x1 = mini(x1, grid_n - 1)
 		z0 = maxi(z0, 0)
-		z1 = mini(z1, GRID_N - 1)
+		z1 = mini(z1, grid_n - 1)
 		var had := _g_x1 >= _g_x0
 		if had and x0 >= _g_x0 and x1 <= _g_x1 and z0 >= _g_z0 and z1 <= _g_z1:
 			return
 		var nx0 := maxi(x0 - 6, 0)
-		var nx1 := mini(x1 + 6, GRID_N - 1)
+		var nx1 := mini(x1 + 6, grid_n - 1)
 		var nz0 := maxi(z0 - 6, 0)
-		var nz1 := mini(z1 + 6, GRID_N - 1)
+		var nz1 := mini(z1 + 6, grid_n - 1)
 		if had:
 			nx0 = mini(nx0, _g_x0)
 			nx1 = maxi(nx1, _g_x1)
@@ -2627,7 +2945,7 @@ class WaterSheet extends Puddle:
 						near = true
 					if dist <= d_cap + -0.02:
 						near_in = true
-				var idx := cz * GRID_N + cx
+				var idx := cz * grid_n + cx
 				_grade[idx] = best
 				_dflag[idx] = (NEAR_DRAIN if near else 0) | (IN_BASIN if best < 1.34 and not near_in else 0)
 		_g_x0 = nx0
@@ -2638,6 +2956,7 @@ class WaterSheet extends Puddle:
 	# Wipers (a loose rag, a carried paper towel) near this sheet's height.
 	func _gather_wipers() -> void:
 		_wipers.clear()
+		_wipe_cloth.clear()
 		for item in Water._wipers:
 			var wp := Water.wipe_point(item)
 			if wp.is_finite() and absf(wp.y - sheet_y) < 0.065:
@@ -2652,6 +2971,7 @@ class WaterSheet extends Puddle:
 				else:
 					_wipe_box = _wipe_box.expand(Vector2(wp.x, wp.z))
 				_wipers.append(wp)
+				_wipe_cloth.append(item if item is Cloth and item.linen else null)
 		if not _wipers.is_empty():
 			_wipe_box = _wipe_box.grow(0.17)
 
@@ -2670,7 +2990,7 @@ class WaterSheet extends Puddle:
 			return
 		_fire_all = Water._fire_soaked
 		var at_y := sheet_y + 0.02
-		var r := CELL_M * 1.35
+		var r := cell_m * 1.35
 		for fp: Vector3 in Water._fire_flames:
 			var reach := r + 0.08 + Water.FIRE_SLACK
 			if absf(fp.y - at_y) <= reach:
@@ -2703,7 +3023,7 @@ class WaterSheet extends Puddle:
 			return false
 		var lo := _cell_to_world(_min_cx, _min_cz)
 		var hi := _cell_to_world(_max_cx, _max_cz)
-		return _fire_box.intersects(Rect2(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z).grow(CELL_M))
+		return _fire_box.intersects(Rect2(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z).grow(cell_m))
 
 	func _wipers_near_water() -> bool:
 		if is_instance_valid(_towel):
@@ -2712,7 +3032,7 @@ class WaterSheet extends Puddle:
 			return false
 		var lo := _cell_to_world(_min_cx, _min_cz)
 		var hi := _cell_to_world(_max_cx, _max_cz)
-		if not _wipe_box.intersects(Rect2(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z).grow(CELL_M)):
+		if not _wipe_box.intersects(Rect2(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z).grow(cell_m)):
 			return false
 		# A dry spot between two spills can be inside the combined box.
 		# Only wake the solver for actual contact with a wet cell.
@@ -2727,7 +3047,7 @@ class WaterSheet extends Puddle:
 		var best := 0.17 * 0.17
 		for z in range(maxi(_min_cz, c.y - 4), mini(_max_cz + 1, c.y + 5)):
 			for x in range(maxi(_min_cx, c.x - 4), mini(_max_cx + 1, c.x + 5)):
-				var idx := z * GRID_N + x
+				var idx := z * grid_n + x
 				if _depth[idx] > 0.0:
 					var wp := _cell_to_world(x, z)
 					var d := Vector2(wp.x - point.x, wp.z - point.z).length_squared()
@@ -2747,8 +3067,8 @@ class WaterSheet extends Puddle:
 			_cursor += 1
 			budget -= 4
 			@warning_ignore("integer_division")
-			var z := idx / GRID_N
-			var x := idx - z * GRID_N
+			var z := idx / grid_n
+			var x := idx - z * grid_n
 			units += _depth[idx]
 			_depth[idx] = 0.0
 			_write_texel(x, z, 0.0, 0.0, 0.0, 0.0)
@@ -2757,13 +3077,13 @@ class WaterSheet extends Puddle:
 					break
 				var nx: int = x + DX[k]
 				var nz: int = z + DZ[k]
-				if nx < 0 or nx >= GRID_N or nz < 0 or nz >= GRID_N:
+				if nx < 0 or nx >= grid_n or nz < 0 or nz >= grid_n:
 					continue
-				var next := nz * GRID_N + nx
+				var next := nz * grid_n + nx
 				if _depth[next] > 0.0 and _touch[next] != -_stamp:
 					_touch[next] = -_stamp
 					_touched.append(next)
-		var litres := units * CELL_FULL_L
+		var litres := units * cell_full_l
 		if litres > 0.0:
 			WaterDrain.record_wiped(litres)
 			water -= litres
@@ -2801,7 +3121,7 @@ class WaterSheet extends Puddle:
 
 	func _process(dt: float) -> void:
 		_since_upload += dt
-		if not _dirty_tex or _phase == 2 or _phase == -1 or _since_upload < STEP_INTERVAL or _texture == null or _image == null:
+		if not _dirty_tex or _phase == 2 or _phase == -1 or _since_upload < step_interval or _texture == null or _image == null:
 			return   # at most one upload a step, and never one with half a step's cells written
 		if not _seen:
 			_seen_check += dt
@@ -2822,7 +3142,7 @@ class WaterSheet extends Puddle:
 			return
 		_step_accum += dt
 		if _phase == 0:
-			var interval := STEP_INTERVAL if _seen else UNSEEN_INTERVAL
+			var interval := step_interval if _seen else UNSEEN_INTERVAL
 			if _step_accum < interval:
 				return
 			var step_dt := minf(_step_accum, 0.24)
@@ -2833,7 +3153,7 @@ class WaterSheet extends Puddle:
 
 	# One whole step at once (for tests and tools).
 	func _simulate_step(step_dt: float) -> void:
-		if _phase == 0 and not _begin_step(step_dt, STEP_INTERVAL):
+		if _phase == 0 and not _begin_step(step_dt, step_interval):
 			return
 		_work(1 << 30)
 
@@ -2908,7 +3228,7 @@ class WaterSheet extends Puddle:
 		var spread_limit := 0.25 if lasting else MIN_SPREAD
 		# Bound the eight simultaneous transfers (weights sum to 6.32).
 		# A larger step makes neighbouring cells slosh back and forth forever.
-		var dt_scale := clampf(_step_dt / 0.05, 0.5, 2.0)
+		var dt_scale := clampf(_step_dt / step_interval, 0.5, 2.0)
 		var film_flux := 0.14 if lasting else 0.19 * dt_scale
 		var space := get_world_3d().direct_space_state if get_world_3d() != null else null
 		var stamp := _stamp
@@ -2935,8 +3255,8 @@ class WaterSheet extends Puddle:
 				continue
 			budget -= 4
 			@warning_ignore("integer_division")
-			var cz := idx / GRID_N
-			var cx := idx - cz * GRID_N
+			var cz := idx / grid_n
+			var cx := idx - cz * grid_n
 			var grade_here := grade[idx] if has_open else 0.0
 			var in_drain_basin := has_open and (dflag[idx] & IN_BASIN) != 0
 			var e_here := _elev[idx]
@@ -2955,20 +3275,20 @@ class WaterSheet extends Puddle:
 				var nx: int = cx + DX[k]
 				var nz: int = cz + DZ[k]
 				var w: float = WEIGHT[k]
-				if nx < 0 or nx >= GRID_N or nz < 0 or nz >= GRID_N:
+				if nx < 0 or nx >= grid_n or nz < 0 or nz >= grid_n:
 					if d > spread_floor:
 						var b_flux := (d - spread_floor) * 0.18 * w
 						if b_flux > 0.0005:
 							var bwp := _cell_to_world(nx, nz)
 							_bound_x.append(bwp.x)
 							_bound_z.append(bwp.z)
-							_bound_l.append(b_flux * CELL_FULL_L)
+							_bound_l.append(b_flux * cell_full_l)
 							_bound_c.append(Color(col_r[idx], col_g[idx], col_b[idx], 1.0))
 							b_out += b_flux
 							raw_sum += b_flux
 					continue
 
-				var n_idx := nz * GRID_N + nx
+				var n_idx := nz * grid_n + nx
 				var st := _state[n_idx]
 				if has_open and (dflag[n_idx] & NEAR_DRAIN) != 0:
 					st = 1
@@ -3038,7 +3358,7 @@ class WaterSheet extends Puddle:
 					_next_b[t_idx] = lerpf(_next_b[t_idx], col_b[idx], adv)
 			for k in edge_count:
 				var side := _edge_slot[k]
-				var out := _edge_flux[k] * gain_s * CELL_FULL_L
+				var out := _edge_flux[k] * gain_s * cell_full_l
 				var amount := _cliff_l[side] + out
 				_tint[side] = _tint[side].lerp(Color(col_r[idx], col_g[idx], col_b[idx]), out / amount)
 				_cliff_l[side] = amount
@@ -3046,7 +3366,7 @@ class WaterSheet extends Puddle:
 					_peak[side] = out
 					var cell := _edge_cell[k]
 					@warning_ignore("integer_division")
-					_lip[side] = _cell_to_world(cell % GRID_N, cell / GRID_N) - Vector3.UP * 0.015
+					_lip[side] = _cell_to_world(cell % grid_n, cell / grid_n) - Vector3.UP * 0.015
 			if gain_s < 1.0 and b_start < _bound_l.size():
 				for bi in range(b_start, _bound_l.size()):
 					_bound_l[bi] = _bound_l[bi] * gain_s
@@ -3066,13 +3386,13 @@ class WaterSheet extends Puddle:
 	# looked at yet (0). Cells and heights never change once looked at, so the answer is kept.
 	func _flat_check(idx: int) -> int:
 		@warning_ignore("integer_division")
-		var cz := idx / GRID_N
-		var cx := idx - cz * GRID_N
-		if cx == 0 or cz == 0 or cx == GRID_N - 1 or cz == GRID_N - 1:
+		var cz := idx / grid_n
+		var cx := idx - cz * grid_n
+		if cx == 0 or cz == 0 or cx == grid_n - 1 or cz == grid_n - 1:
 			_flat[idx] = 2
 			return 2
 		var e := _elev[idx]
-		for n_idx: int in [idx + 1, idx - 1, idx + GRID_N, idx - GRID_N, idx + GRID_N + 1, idx + GRID_N - 1, idx - GRID_N + 1, idx - GRID_N - 1]:
+		for n_idx: int in [idx + 1, idx - 1, idx + grid_n, idx - grid_n, idx + grid_n + 1, idx + grid_n - 1, idx - grid_n + 1, idx - grid_n - 1]:
 			var st := _state[n_idx]
 			if st == 0:
 				return 0
@@ -3130,7 +3450,7 @@ class WaterSheet extends Puddle:
 				if nd <= 0.0005:
 					continue
 				var swallow := minf(nd, (1.25 + nd * 6.8) * _step_dt * frac[j])
-				var want_l := swallow * CELL_FULL_L
+				var want_l := swallow * cell_full_l
 				wants[j] = want_l
 				total += want_l
 				cr += _next_r[idx] * want_l
@@ -3154,7 +3474,7 @@ class WaterSheet extends Puddle:
 			for j in cells.size():
 				if wants[j] > 0.0:
 					var idx := cells[j]
-					_next_depth[idx] = _next_depth[idx] - wants[j] * share / CELL_FULL_L
+					_next_depth[idx] = _next_depth[idx] - wants[j] * share / cell_full_l
 			_swallowed += taken
 			water -= taken
 
@@ -3170,6 +3490,7 @@ class WaterSheet extends Puddle:
 		var dry_open := 0.004 * _step_dt
 		var evap_l := 0.0
 		var wiped_l := 0.0
+		var into_cloth := 0.0
 		var n := _touched.size()
 		var i := _cursor
 		while i < n and budget > 0:
@@ -3177,17 +3498,18 @@ class WaterSheet extends Puddle:
 			i += 1
 			budget -= 1
 			@warning_ignore("integer_division")
-			var cz := idx / GRID_N
-			var cx := idx - cz * GRID_N
+			var cz := idx / grid_n
+			var cx := idx - cz * grid_n
 			var nd: float = next_depth[idx]
 			if nd <= 0.0 or (Water.auto_dry and nd <= 0.0005):
 				if nd > 0.0:
-					evap_l += nd * CELL_FULL_L   # what is left is written down as dried
+					evap_l += nd * cell_full_l   # what is left is written down as dried
 				if _depth[idx] > 0.0:
 					_depth[idx] = 0.0
 					_write_texel(cx, cz, 0.0, 0.0, 0.0, 0.0)
 				continue
 			var wiped_cell := false
+			var cloth: Cloth
 			var wx := 0.0
 			var wz := 0.0
 			if has_wipers or fire:
@@ -3195,17 +3517,23 @@ class WaterSheet extends Puddle:
 				wx = wp.x
 				wz = wp.z
 				if has_wipers and _wipe_box.has_point(Vector2(wx, wz)):
-					for w_pt: Vector3 in _wipers:
+					for j in _wipers.size():
+						var w_pt := _wipers[j]
 						if Vector2(wx - w_pt.x, wz - w_pt.z).length_squared() < 0.17 * 0.17:
 							wiped_cell = true
+							cloth = _wipe_cloth[j]
 							break
 			var dry := ((2.2 + nd * 6.0) * _step_dt) if wiped_cell else (dry_open if _has_open else (0.044 + (0.022 if nd < 0.14 else 0.0)) * _step_dt)
 			var actual_dry := minf(nd, dry) if wiped_cell or Water.auto_dry else 0.0
+			if cloth:
+				actual_dry = cloth.dampen(actual_dry * cell_full_l) / cell_full_l
+				into_cloth += actual_dry * cell_full_l
 			nd -= actual_dry
 			if wiped_cell:
-				wiped_l += actual_dry * CELL_FULL_L
+				if not cloth:
+					wiped_l += actual_dry * cell_full_l
 			else:
-				evap_l += actual_dry * CELL_FULL_L
+				evap_l += actual_dry * cell_full_l
 
 			if nd > 0.0 and (nd > 0.002 or not Water.auto_dry):
 				_depth[idx] = nd
@@ -3218,9 +3546,9 @@ class WaterSheet extends Puddle:
 				if nd > _deepest:
 					_deepest = nd
 				if fire and nd > 0.04 and _fire_near_cell(wx, wz):
-					Fire.douse(tree, Vector3(wx, sheet_y + 0.02, wz), CELL_M * 1.35, nd * CELL_FULL_L)
+					Fire.douse(tree, Vector3(wx, sheet_y + 0.02, wz), cell_m * 1.35, nd * cell_full_l)
 			else:
-				evap_l += nd * CELL_FULL_L
+				evap_l += nd * cell_full_l
 				_depth[idx] = 0.0
 				_write_texel(cx, cz, 0.0, 0.0, 0.0, 0.0)
 		_cursor = i
@@ -3228,8 +3556,8 @@ class WaterSheet extends Puddle:
 			WaterDrain.record_evaporation(evap_l)
 		if wiped_l > 0.0:
 			WaterDrain.record_wiped(wiped_l)
-		water -= evap_l + wiped_l
-		_wiped_l += wiped_l
+		water -= evap_l + wiped_l + into_cloth
+		_wiped_l += wiped_l + into_cloth
 		_dirty_tex = true
 		set_process(true)
 		if i >= n:
@@ -3247,15 +3575,15 @@ class WaterSheet extends Puddle:
 		_list_id = new_id
 		_wet = _kept
 		_kept = PackedInt32Array()
-		var new_min_x := GRID_N
+		var new_min_x := grid_n
 		var new_max_x := -1
-		var new_min_z := GRID_N
+		var new_min_z := grid_n
 		var new_max_z := -1
 		var total_units := 0.0
 		for idx in _wet:
 			@warning_ignore("integer_division")
-			var cz := idx / GRID_N
-			var cx := idx - cz * GRID_N
+			var cz := idx / grid_n
+			var cx := idx - cz * grid_n
 			total_units += _depth[idx]
 			new_min_x = mini(new_min_x, cx)
 			new_max_x = maxi(new_max_x, cx)
@@ -3265,7 +3593,7 @@ class WaterSheet extends Puddle:
 		_max_cx = new_max_x
 		_min_cz = new_min_z
 		_max_cz = new_max_z
-		water = total_units * CELL_FULL_L
+		water = total_units * cell_full_l
 		_sync_quad_bounds()
 		_phase = 0
 
@@ -3319,7 +3647,7 @@ class WaterSheet extends Puddle:
 	func _sleep_tick(dt: float) -> void:
 		_sleep_accum += dt
 		_wake_check += dt
-		if _wake_check >= STEP_INTERVAL:
+		if _wake_check >= step_interval:
 			_wake_check = 0.0
 			if needs_wake():
 				_wake()
@@ -3339,19 +3667,19 @@ class WaterSheet extends Puddle:
 		var evap_l := 0.0
 		var kept := PackedInt32Array()
 		var total_units := 0.0
-		var new_min_x := GRID_N
+		var new_min_x := grid_n
 		var new_max_x := -1
-		var new_min_z := GRID_N
+		var new_min_z := grid_n
 		var new_max_z := -1
 		for idx in _wet:
 			@warning_ignore("integer_division")
-			var cz := idx / GRID_N
-			var cx := idx - cz * GRID_N
+			var cz := idx / grid_n
+			var cx := idx - cz * grid_n
 			var nd := _depth[idx]
 			var dry := (0.004 if _has_open else (0.044 + (0.022 if nd < 0.14 else 0.0))) * elapsed
 			var actual_dry := minf(nd, dry)
 			nd -= actual_dry
-			evap_l += actual_dry * CELL_FULL_L
+			evap_l += actual_dry * cell_full_l
 			if nd > 0.002:
 				_depth[idx] = nd
 				_write_texel(cx, cz, _col_r[idx], _col_g[idx], _col_b[idx], nd)
@@ -3362,7 +3690,7 @@ class WaterSheet extends Puddle:
 				new_min_z = mini(new_min_z, cz)
 				new_max_z = maxi(new_max_z, cz)
 			else:
-				evap_l += nd * CELL_FULL_L
+				evap_l += nd * cell_full_l
 				_depth[idx] = 0.0
 				_mark[idx] = -1
 				_write_texel(cx, cz, 0.0, 0.0, 0.0, 0.0)
@@ -3373,7 +3701,7 @@ class WaterSheet extends Puddle:
 		_max_cx = new_max_x
 		_min_cz = new_min_z
 		_max_cz = new_max_z
-		water = total_units * CELL_FULL_L
+		water = total_units * cell_full_l
 		_dirty_tex = true
 		set_process(true)
 		_seen = _is_seen()

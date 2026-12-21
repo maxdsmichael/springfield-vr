@@ -33,6 +33,8 @@ uniform vec2 pane_size = vec2(1.4, 1.2);                              // physica
 uniform vec3 pane_center = vec3(0.0);                                 // world centre of the window opening
 uniform vec3 pane_outward = vec3(0.0, 0.0, 1.0);                      // unit normal pointing OUT of the indoor room
 uniform float draw_streaks = 1.0;                                     // 0.0 if a game prop already supplies glass_whiteline
+uniform bool smoked_glass = false;
+uniform bool sash_glints = false;
 uniform float streak_seed = 0.0;                                      // subtle per-window hand-drawn variation
 uniform float has_interior = 0.0;                                     // 1.0 when backed by a 3D room box
 uniform bool storm = false;                                           // outer light of a projecting bay
@@ -255,6 +257,9 @@ void fragment() {
 	float daylight = smoothstep(0.30, 0.88, outdoor.g);
 	float reflection = out_side > 0.0 ? daylight * smoothstep(1.6, 5.6, cam_dist) * (1.0 - v_live) : 0.0;
 	vec3 sky = mix(vec3(0.16, 0.58, 0.68), vec3(0.37, 0.80, 0.85), smoothstep(-0.6, 0.6, v_local_xy.y));
+	if (smoked_glass) {
+		sky = mix(vec3(0.008, 0.048, 0.071), vec3(0.034, 0.24, 0.32), smoothstep(-0.6, 0.6, v_local_xy.y));
+	}
 	glass_sheen_col = mix(glass_sheen_col, sky * outdoor.rgb, reflection);
 	glass_a = mix(glass_a, storm ? 0.48 : 0.82, reflection);
 
@@ -277,10 +282,21 @@ void fragment() {
 	over(col, alpha, glass_sheen_col, mix(glass_a, min(glass_a * 0.55, 0.22), interior_a * (1.0 - reflection)));
 
 	float streak_w = clamp(max(draw_streaks, interior_a), 0.0, 1.0);
-	if (streak_w > 0.01) {
+	if (sash_glints) { streak_w = .47; }
+	if (streak_w > 0.01 && (!smoked_glass || sash_glints)) {
 		// Mirror X when viewed from the indoor side so cel-animation streaks always slash bottom-left to top-right (/).
 		vec2 streak_p = vec2(out_side < 0.0 ? -v_local_xy.x : v_local_xy.x, v_local_xy.y);
-		vec2 sm = eval_streaks(streak_p, pane_size, cam_dist, streak_seed) * streak_w;
+		vec2 sm = eval_streaks(streak_p, pane_size, cam_dist, streak_seed);
+		if (sash_glints && lift > .0) {
+			// The upper light is fixed. Its lower neighbour slides behind
+			// it, carrying the glint on that half up with the handle.
+			vec2 lower = streak_p - vec2(.0, lift);
+			sm *= step(.0, streak_p.y);
+			if (lower.y < .0) {
+				sm = max(sm, eval_streaks(lower, pane_size, cam_dist, streak_seed));
+			}
+		}
+		sm *= streak_w;
 		// A glint is light caught, so it is no brighter than the light: moonlight on a dark window, but pale
 		// over a window glowing from inside.
 		vec3 glint_light = out_side > 0.0 ? mix(outdoor.rgb, vec3(1.0), clamp(glow.a * 1.5, 0.0, 1.0)) : inside_light;

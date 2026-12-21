@@ -51,11 +51,17 @@ const BACKING := 0.1         # metres: how thick the slab behind a curtain that 
 
 var soft: SoftBody3D
 var rag := false
+var linen: Node
 var loose := false           # a rag that has come off
 var _corner: Vector3         # top corner of the sheet, in the world
 var _across: Vector3         # along its top edge, the full width
 var _down: Vector3           # down its side, the full drop
 var _out: Vector3            # the way it faces
+var _sash: Holdable
+var _weather: Node
+var _draft := false
+var _air_time := 0.0
+var _air_step := 0.0
 var _columns := 2
 var _rows := 2
 var _paint: ShaderMaterial
@@ -244,6 +250,14 @@ static func _coat(picture: Image, colour: Color, front: float, shirt := false) -
 		picture.fill_rect(Rect2i(c.x, c.y - button / 2, button, button), INK)
 
 
+func dampness() -> float:
+	return linen.dampness() if linen else 0.0
+
+
+func dampen(litres: float) -> float:
+	return linen.absorb(litres) if linen else 0.0
+
+
 func _ready() -> void:
 	if rag:
 		Water.register_wiper(self)
@@ -365,6 +379,8 @@ func _hang() -> void:
 
 
 func tidy() -> void:
+	if linen:
+		linen.tidy()
 	if _on:   # what it hangs on goes back first, or the rag would be hung where a shut door isn't
 		for other: Holdable in _on.find_children("*", "Holdable", false, false):
 			other.tidy()
@@ -616,9 +632,67 @@ func _any_pusher_near(margin := 0.0) -> bool:
 	return false
 
 
+# Pair a curtain with the nearest opening on its wall once. A bay can
+# have three lights, and the bedroom has curtains on two different walls.
+func find_window(house: House, weather: Node) -> void:
+	if "shower" in part.name:
+		return
+	var closest := INF
+	for sash: Holdable in house.sashes:
+		if not house.get_node(NodePath(sash.room)).is_ancestor_of(part):
+			continue
+		for pane: MeshInstance3D in sash.panes:
+			var delta := _sheet_mid - pane.global_position
+			if _out.dot(pane.global_basis.z) > -.7 or absf(_out.dot(delta)) > .85:
+				continue
+			if absf(delta.dot(pane.global_basis.x)) > (pane.mesh.size.x + _across.length())*.5 + .48:
+				continue
+			if delta.length_squared() < closest:
+				closest = delta.length_squared()
+				_sash = sash
+	if _sash:
+		_weather = weather
+		_air_time = _sheet_mid.x * 2.9 + _sheet_mid.z * 1.7
+		_sash.opening_changed.connect(_vent)
+		_vent()
+
+
+func _vent() -> void:
+	_draft = _sash.rise > .02
+	_air_step = 0.0
+
+
+func _billow(dt: float) -> void:
+	_air_step += dt
+	if _air_step < 1.0/30.0:
+		return
+	var step := minf(_air_step, .05)
+	_air_step = 0.0
+	_air_time += step
+	var air := Vector3(_weather.wind.x, 0, _weather.wind.y)
+	var incoming := clampf(air.dot(_out), 0.0, 10.0)
+	var side := _across.normalized()
+	var crosswind := clampf(air.dot(side), -4.0, 4.0)
+	var open := smoothstep(.02, _sash.travel, _sash.rise)
+	# Even a still day has a small draft at an open sash. In a storm the
+	# windward hem rises further and the crosswind catches the leading fold.
+	var flutter := .72 + .25*sin(3.6*_air_time) + .14*sin(6.1*_air_time)
+	var pressure := (.86 + .45*incoming + .12*absf(crosswind)) * flutter
+	var push := _out*pressure + side*(.22*crosswind + .15*sin(4.4*_air_time))
+	var impulse := push * (open * soft.total_mass * step / 3.0)
+	var row := (_total - maxi(1, _total/5)) * _columns
+	var rid := soft.get_physics_rid()
+	for j in 3:
+		var vertex := row + j*(_columns-1)/2
+		if vertex != _point:
+			PhysicsServer3D.soft_body_apply_point_impulse(rid, vertex, impulse * (1.0 + .32*sin(5.0*_air_time+j*2.1)))
+
+
 func _physics_process(_dt: float) -> void:
 	if _sleeping_loose:
 		return
+	if _draft and soft.can_process():
+		_billow(_dt)
 	if _point >= 0 and holder:   # the held point goes where the hand goes; the rest of the cloth follows it
 		PhysicsServer3D.soft_body_move_point(soft.get_physics_rid(), _point, holder.global_transform * _in_hand)
 	elif loose and is_instance_valid(soft) and _point < 0:

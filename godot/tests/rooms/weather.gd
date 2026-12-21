@@ -195,7 +195,7 @@ func _through_windows(t: Node, camera: Camera3D) -> void:
 		var patch := patio if rear else street
 		var surface: MeshInstance3D = fall.drive if fall.level > 0 else patch
 		t.check("the %s surface stays with %s through the window at %s" % [t.app.weather.mode, yard, shot[0]],
-				view.drawn.has("room " + yard) and surface.is_visible_in_tree() and surface.layers != 0
+				view.drawn.has("room " + yard) and surface.is_visible_in_tree() and (surface.layers & camera.cull_mask) != 0
 				and patch.visible == (fall.level == 0))
 	camera.transform = home
 
@@ -254,6 +254,9 @@ func _snow(t: Node, camera: Camera3D) -> void:
 	app.settings.reset("weather")
 	app.panel.changed.emit("season", 1)
 	app.panel.changed.emit("weather", -1)
+	if Settings.pc_detail:
+		t.check("PC weather wraps back to Hurricane", weather.mode == "hurricane")
+		app.panel.changed.emit("weather", -1)
 	t.check("outside winter the arrow skips Snow", weather.mode == "storm")
 	app.panel.changed.emit("season", 1)
 	app.panel.changed.emit("season", 1)
@@ -262,8 +265,10 @@ func _snow(t: Node, camera: Camera3D) -> void:
 	var reloaded := Settings.new()
 	t.check("Snow reopens with Winter selected", reloaded.season() == "winter" and reloaded.value("weather") == "snow")
 	await t._frames(30)
+	var snow_count: int = weather.fall.FLAKES * (3 if Settings.pc_detail else 1)
 	t.check("winter flakes drift outside with wind and frost", weather.mode == "snow" and weather.fall.visible
-			and weather.fall.drops.multimesh.visible_instance_count == weather.fall.FLAKES and weather.fall.drive.visible
+			and weather.fall.drops.multimesh.visible_instance_count == snow_count
+			and weather.fall.drive.visible and is_equal_approx(weather.fall.drive.spacing, .075 if Settings.pc_detail else .15)
 			and weather.exposed(Vector3(4, 1.4, 10)) and not weather.exposed(Vector3(6, 1.4, -3.6))
 			and weather.fall.glass.get_shader_parameter("frost") > 0 and weather.sound.players.wind_winter.playing and weather._rate() == 0.0)
 	var fall: Node = weather.fall
@@ -316,19 +321,82 @@ func _snow(t: Node, camera: Camera3D) -> void:
 		fall.nearby(pane.global_position, Vector2.ZERO, .5)
 		drive.advance(.2)
 	t.check("a blizzard builds frost, drives more flakes and fills tracks", weather.mode == "blizzard"
-			and fall.drops.multimesh.visible_instance_count > fall.FLAKES and pane.visible
+			and fall.drops.multimesh.visible_instance_count > snow_count and pane.visible
 			and fall.frost > .9 and drive.depth(on_slope) > .04 and drive.depth(on_slope) < drive.depth(beside))
 	app.panel.changed.emit("weather", 1)
 	for i in 50:
 		fall.nearby(pane.global_position, Vector2.ZERO, .5)
 	t.check("flurries thin the frost and soften the wind", weather.mode == "flurries"
-			and fall.drops.multimesh.visible_instance_count < fall.FLAKES and fall.wind_scale < .18 and fall.frost < .45)
+			and fall.drops.multimesh.visible_instance_count < snow_count and fall.wind_scale < .18 and fall.frost < .45)
 	app.panel.changed.emit("weather", 1)
 	await _snow_play(t, camera)
 	app.panel.changed.emit("season", 1)
 	t.check("leaving winter clears the snow and updates the menu", weather.mode == "clear" and app.settings.value("weather") == "clear"
 			and not weather.fall.visible and not weather.is_processing() and fall.frost == 0.0 and not drive.visible
 			and not weather.snow_play.is_physics_processing() and weather.snow_play.marks.count == 0)
+	await _melt(t, weather.snow_play)
+
+
+func _melt(t: Node, play: Node) -> void:
+	var grill: Node = t._behaviour("barbecue", "back-yard")
+	grill.ignite()
+	var flame: Vector3 = grill.flame_points()[0]
+	var above := flame + Vector3.UP * .18
+	if not Settings.pc_detail:
+		t.check("the standard profile leaves frozen contacts asleep", not play.melt_at_fire(above, flame, .015, .01)
+				and play._melts.is_empty() and not play.is_physics_processing())
+		grill.tidy()
+		return
+	var start := WaterDrain.summary(t.get_tree())
+	var side := Vector3.RIGHT * .4
+	t.check("ice missing the fire stays solid", not play.melt_at_fire(above + side, flame + side, .015, .01)
+			and not play.is_physics_processing())
+	t.check("ice cannot reach the fire through the bottom of the bowl",
+			not play.melt_at_fire(flame + Vector3.DOWN * .4, flame, .015, .01) and not play.is_physics_processing())
+	t.check("a small piece of ice reaches the coals even outside winter", play.melt_at_fire(above, flame, .015, .012))
+	await t._frames(2)
+	t.check("the ice shrinks as it melts and dims the fire", play._melting == 1 and play._melts[0].radius < .015
+			and play._air.visible_instance_count == 1 and grill._burn_heat > .79 and grill._burn_heat < 1.0)
+	await t._frames(14)
+	t.check("the last drop of a small piece steams away with the coals still lit", grill.lit
+			and is_equal_approx(grill._burn_heat, 1.0 - .012 * 18.0) and not play.is_physics_processing()
+			and is_equal_approx(WaterDrain.total_evaporated_litres - start.evaporated_litres, .012))
+	t.app.weather.configure("snow", "winter")
+	var powder := 2.0 * 4.0 * PI / 3.0 * .02 ** 3 * 90.0
+	for i in 2:
+		play.contact(above, flame, Vector3.DOWN * 8, play.BLOWER, .02)
+	t.check("two clumps hitting the same spot share one melting patch",
+			play._melting == 1 and is_equal_approx(play._melts[0].litres, powder))
+	await t._frames(14)
+	var cooled: float = grill._burn_heat
+	t.check("the flame loses only the heat of the two clumps",
+			grill.lit and is_equal_approx(cooled, 1.0 - (.012 + powder) * 18.0))
+	var ball: float = play.palms[0].RADIUS
+	play.launch(above, Vector3.DOWN * 8, ball, play.BALL)
+	await t._frames(4)
+	t.check("a fast snowball strikes the flame once and melts in stages", play._count == 0
+			and play._melting == 1 and grill.lit and grill._burn_heat < cooled and play.marks.count == 0)
+	t.app.weather.configure("clear", "spring")
+	await t._frames(Engine.physics_ticks_per_second)
+	var after := WaterDrain.summary(t.get_tree())
+	var steam: float = after.evaporated_litres - start.evaporated_litres
+	var wet: float = after.active_surface_litres - start.active_surface_litres
+	var total: float = steam + wet + after.falling_litres - start.falling_litres + after.drained_litres - start.drained_litres
+	var expected := .012 + powder + 4.0 * PI / 3.0 * ball ** 3 * 320.0
+	t.check("the fire goes out and the rest spills even if winter ends (%.5f L steam, %.5f L wet)" % [steam, wet],
+			not grill.lit and wet > .02 and absf(total - expected) < .00001)
+	t.check("the batch and physics sleep after the last melt", play._melting == 0
+			and play._air.visible_instance_count == 0 and not play.is_physics_processing())
+	grill.tidy()
+	if t.app.house.has_node("dining-room"):
+		var candle: Node = t._behaviour("candlestick (dining candlestick south)")
+		candle.set_lit(true)
+		var wick: Vector3 = candle.flame_points()[0]
+		t.check("ice resting against a candle reaches its wick", play.melt_at_fire(wick, wick, .01, .003))
+		await t._frames(2)
+		t.check("a few drops put out a wick and the cold wick melts nothing",
+				not candle.lit and not play.melt_at_fire(wick, wick, .01, .003) and not play.is_physics_processing())
+		candle.tidy()
 
 
 func _snow_play(t: Node, camera: Camera3D) -> void:
@@ -476,6 +544,26 @@ func _dig_out(t: Node, drive: Node, porch: AABB) -> void:
 	door.tidy()
 
 
+# Compare the actual wood with the bottom of the glass, its wet face and
+# the solid barrier. A ray well inside the opening misses a dangling strip.
+func _rail_fits(sash: Holdable) -> bool:
+	var pane: MeshInstance3D = sash.panes[0]
+	var rail := sash.part as MeshInstance3D
+	var wet: MeshInstance3D = sash._wet
+	if not wet or sash._shapes.is_empty():
+		return false
+	var local := pane.global_transform.affine_inverse()
+	var wood := local * rail.global_transform * rail.get_aabb()
+	var rain := local * wet.global_transform * wet.get_aabb()
+	var glass := pane.get_aabb()
+	var edge: float = glass.position.y + pane.material_override.get_shader_parameter("lift")
+	var shape: CollisionShape3D = sash._shapes[0]
+	var bottom := (local * shape.global_transform).origin.y - (shape.shape as BoxShape3D).size.y * .5
+	return wood.position.x <= glass.position.x + .0001 and wood.end.x >= glass.end.x - .0001 \
+			and absf(wood.position.y - edge) < .0001 and absf(rain.position.y - edge) < .0001 \
+			and absf(bottom - edge) < .0001 and absf(rain.end.y - glass.end.y) < .0001
+
+
 # Find an unobstructed strip on each lower pane. Some have a centre
 # bar, some a deep sill, and the bay windows have a second glass layer.
 func _window_paths(t: Node, play: Node3D) -> void:
@@ -500,6 +588,12 @@ func _window_paths(t: Node, play: Node3D) -> void:
 					break
 			t.check("%s window at %s responds to snow when %s" % [sash.room, pane.global_position, "raised" if open else "shut"], through)
 	for sash in t.app.house.sashes:
+		var fits := true
+		for fraction in [.35, .82, 1.0, .57, 0.0]:
+			sash.set_rise(sash.travel * fraction)
+			fits = _rail_fits(sash) and fits
+		t.check("%s window at %s keeps the glass and rain seated in the rail both ways" % [
+				sash.room, sash.part.global_position], fits)
 		sash.tidy()
 	await t._frames(2)
 

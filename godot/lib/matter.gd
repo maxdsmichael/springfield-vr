@@ -129,6 +129,100 @@ static func knock_on(body: Node, shape_index := -1, striker := "", at := Vector3
 	return contact_cue(surface(body, shape_index, at), striker)
 
 
+# Sample the spill at the contact itself. The sound source can sit above it on the
+# listener's side of a thin floor. One impact owns the sound even when both objects ring.
+static func play_contact(cue: String, target: Node, striker: Node, at: Vector3, source: Vector3, loud: float, material := "") -> void:
+	var pitch := randf_range(0.97, 1.03)
+	if not Settings.pc_detail:
+		Sounds.play(cue, source, loud, pitch)
+		return
+	var struck := Holdable.of(target)
+	var saturation: float = struck.dampness() if struck is Cloth else 0.0
+	var strike_db := loud
+	var moving_cup := Vessel.on_body(striker.body) if striker is Carried else null
+	var depth := Water.spill_mm_at(at, clampf(0.3 + db_to_linear(loud), 0.35, 1.0), moving_cup)
+	var damp := depth > 0.0 or _damp_at(striker, at) or _damp_at(struck, at)
+	if depth > 0.0 or saturation >= 0.6:
+		# Only fresh water wets the next spot. Repeated taps cannot renew the timer.
+		if striker is Carried:
+			striker.mark_wet(at)
+		elif striker is XRController3D:
+			striker.set_meta("wet_until_ms", Time.get_ticks_msec() + Water.DAMP_MS)
+	var hit_cup := Vessel.on_body(target)
+	var fill := maxf(_shake(hit_cup, at), _shake(moving_cup, at))
+	var soft := cushioned(cue)
+	if striker is XRController3D:
+		_tap(striker, cue, loud, soft, damp or saturation >= 0.25, hit_cup)
+	if not soft:
+		# A pan or mug landing rings differently from a knuckle on tile.
+		if moving_cup and cue in ["knock_concrete", "knock_ceramic", "knock_metal", "door_knock"]:
+			match material:
+				"metal":
+					if loud > -8.0 and cue != "door_knock":
+						cue = "pan_clang"
+						pitch *= 0.85
+						loud -= 3.0
+					else:
+						cue = "land_metal"
+				"plastic": cue = "land_plastic"
+				"ceramic": cue = "knock_ceramic"
+		# Water loads the vibrating walls. Ice locks them more firmly.
+		pitch *= 1.0 - 0.19 * fill
+		loud -= 4.5 * fill
+	elif saturation > 0.0:
+		pitch *= 1.0 - 0.14 * saturation
+		if saturation > 0.75 and loud > -12.0 and depth == 0.0:
+			Sounds.play("soap_slip", source, loud - 17.0, 0.78)
+	if damp:
+		if striker is XRController3D and cue == "knock_plastic":
+			cue = "bop_hit_2"   # this take is a hand slapping wet plastic
+		elif depth > 0.0 and striker is Carried:
+			var deep := depth >= 3.0 and strike_db > -15.0
+			Sounds.play("puddle_splash_3" if deep else "puddle_splash_1", source, strike_db - (5.0 if deep else 8.0))
+		loud -= 6.0 if depth > 0.0 else 4.0
+	elif saturation > 0.0:
+		loud -= 4.0 * smoothstep(0.0, 0.75, saturation)
+	Sounds.play(cue, source, loud, pitch)
+
+
+static func _shake(cup: Vessel, at: Vector3) -> float:
+	if not cup or cup.water <= 0.0:
+		return 0.0
+	if cup.free_water() > 0.002:
+		cup.stir_ripples_at(at)
+	var solid := cup.ice.litres if cup.ice else 0.0
+	return clampf((cup.water + solid * 0.35) / cup.holds, 0.0, 1.25)
+
+
+static func cushioned(cue: String) -> bool:
+	return cue == "knock_cloth" or cue == "land_soft" or cue == "paper_rustle"
+
+
+# A hand rap has already crossed the speed and repeat thresholds in SurfaceKnocks.
+# Held objects get their own feedback from Carried, never a second pulse here.
+static func _tap(hand: XRController3D, cue: String, loud: float, soft: bool, damp: bool, cup: Vessel) -> void:
+	var strength := lerpf(0.16, 0.55, clampf((loud + 20.0) / 14.0, 0.0, 1.0))
+	if damp:
+		strength *= 0.72
+	var temperature := cup.thermal_state() if cup else 0
+	if soft:
+		Haptics.pulse(hand, strength * 0.47, 0.049, 109.0)
+	elif temperature > 0:
+		Haptics.pulse(hand, strength, 0.076, 136.0)
+	elif temperature < 0:
+		Haptics.pulse(hand, strength, 0.036, 210.0)
+	elif cue == "door_knock" or cue == "knock_plastic":
+		Haptics.pulse(hand, strength * 0.82, 0.043, 149.0)
+	else:
+		Haptics.pulse(hand, strength, 0.032, 189.0)
+
+
+static func _damp_at(thing: Node, at: Vector3) -> bool:
+	if thing is XRController3D:
+		return int(thing.get_meta("wet_until_ms", 0)) > Time.get_ticks_msec()
+	return thing is Carried and thing.wet_at(at)
+
+
 # Give a body the weight and feel of what the part's extras say it is made of.
 static func apply(body: RigidBody3D, size: AABB, info: Dictionary) -> void:
 	var kind := of(info)
@@ -150,6 +244,9 @@ static func apply(body: RigidBody3D, size: AABB, info: Dictionary) -> void:
 static func colour_of(pattern: MeshInstance3D, read := {}) -> Color:
 	if pattern == null or pattern.mesh == null:
 		return Color.WHITE
+	# Coloured glass drawn by a shader has no StandardMaterial albedo to sample.
+	if pattern.has_meta(&"shard_colour"):
+		return pattern.get_meta(&"shard_colour")
 	var votes := {}    # a colour, rounded so near shades count together -> corners
 	var shades := {}   # the same key -> the colour itself
 	for surface in pattern.mesh.get_surface_count():

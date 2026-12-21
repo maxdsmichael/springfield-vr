@@ -358,18 +358,18 @@ func _take_with_source(c: XRController3D, thing: Holdable, source: String) -> vo
 		_until.erase(thing.holder)   # that hand's squeeze is spent: still shut, it doesn't snatch the thing straight back
 		_unlock(thing.holder)
 	var anchor: Node3D = null
-	if Hands.collision_hand(c):   # no hand model in headless tests
+	var hand := Hands.collision_hand(c)   # no hand model in headless tests
+	if hand:
 		if thing.locks_hand:
-			var reach := Hands.collision_hand(c).global_transform
+			var reach := hand.global_transform
 			var wrap: FingerWrap = Hands.fingers(c) if thing is Carried else null   # a search of the hand: once
+			if thing is Carried and thing.grip_pose != Transform3D.IDENTITY:
+				reach = thing.part.global_transform * thing.grip_pose.affine_inverse()
 			var at := wrap.fit_carried(thing, reach) if wrap else thing.grip_at(reach)
 			anchor = Hands.hold_on(c, thing.part, self, at, thing.touches)
 		else:   # the hand stays your own, shut on the thing
 			Hands.set_pose(c, self, Hands.HOLDING)
-		if thing is Carried and (thing as Carried).body and (thing as Carried).body.mass > 1.2:
-			Haptics.pulse(c, clampf(0.28 + (thing as Carried).body.mass * 0.06, 0.28, 0.6), 0.032, 95.0)
-		else:
-			Haptics.pulse(c, 0.28, 0.024, 195.0)
+	_pickup_feedback(c, thing, hand != null)
 	var use_latch := (squeeze == Hands.squeezing) and thing.can_latch() and _source_latches(source)
 	var btn_currently_down := (source == "grip" and bool(_grip_was.get(c, false))) or (source == "trigger" and bool(_trig_was.get(c, false)))
 	var h := Hold.new()
@@ -386,6 +386,25 @@ func _take_with_source(c: XRController3D, thing: Holdable, source: String) -> vo
 		return
 	thing.holder = c
 	thing.taken.emit(c)
+
+
+# One pulse per new grip. Keep the weight in its strength, and give ice
+# a short snap and a warm case or hot liquid a longer low buzz.
+func _pickup_feedback(c: XRController3D, thing: Holdable, has_hand: bool) -> void:
+	var body := (thing as Carried).body if thing is Carried else null
+	var heavy := body != null and body.mass > 1.2
+	var strength := clampf(0.28 + body.mass * 0.06, 0.28, 0.6) if heavy else 0.28
+	if Settings.pc_detail and body:
+		var cup := Vessel.on_body(body)
+		var state := cup.thermal_state() if cup else 0
+		if state < 0 or body.get_meta(&"surface", "") == "ice":
+			Haptics.pulse(c, strength + 0.07, 0.036, 210.0)
+			return
+		if state > 0 or body.get_meta(&"warm_case", false):
+			Haptics.pulse(c, strength + 0.12, 0.076, 136.0)
+			return
+	if has_hand:
+		Haptics.pulse(c, strength, 0.032 if heavy else 0.024, 95.0 if heavy else 195.0)
 
 
 func release(c: XRController3D) -> void:

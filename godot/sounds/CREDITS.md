@@ -1,14 +1,30 @@
 # Where the recorded sounds came from
 
-Most of the house's clicks, knocks, thuds and creaks are cut from three free sound packs by [Kenney](https://kenney.nl). RPG Audio and Impact Sounds are recordings. Interface Sounds is a pack of sounds for menus and buttons: we use only its switch clicks, which are very short and clean and may be made rather than recorded, so they are listed as "could be better" in [docs/sound-gaps.md](../../docs/sound-gaps.md). (Its `click_` sounds are plainly made blips, so none is used.)
+## Pool at Moe's
+
+Each cue is a cut from a Freesound recording. The [editing script](../../tools/sounds/recordings/pool.py) sets the in and out points, mono conversion, 55 Hz high-pass filter, fades and peak levels. The sound ID names the local HQ preview. The roll uses MP3 with a 1150 Hz low-pass filter and a crossfade for looping. The other cuts use Ogg. The sources use [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) except for the roll and the return.
+
+| Files | Recording and creator | Licence |
+|---|---|---|
+| `pool_cue_1.ogg`, `pool_cue_2.ogg` | [Pool Ball Strike](https://freesound.org/people/ChloePieterse/sounds/763603/) by ChloePieterse | CC0 |
+| `pool_ball_1.ogg` | [billiard ball clack](https://freesound.org/people/Za-Games/sounds/539854/) by Za-Games | CC0 |
+| `pool_ball_2.ogg`, `pool_ball_3.ogg` | [pool ball hits pool ball](https://freesound.org/people/Hankof/sounds/655629/) by Hankof | CC0 |
+| `pool_rail.ogg` | [pool-ball-bounce-off-rail](https://freesound.org/s/42364/) by mccarthy@bedmas.com | CC0 |
+| `pool_pocket.ogg` | [B_1 pool ball falling](https://freesound.org/people/Yarmonics/sounds/441857/) by Stuart Bowditch for Yarmonics | CC0 |
+| `pool_break.ogg` | [Pool_Table_Break](https://freesound.org/people/AmberdeMeillon/sounds/443052/) by AmberdeMeillon | CC0 |
+| `pool_return.ogg` | [pool ball rolling through the mechanism](https://freesound.org/people/cameronmusic/sounds/138403/) by cameronmusic | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| `pool_roll.ogg` | [ae.Billiard Ball Rolling](https://freesound.org/people/Bunyi/sounds/45804/) by Bunyi | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
+## Household effects
+
+The [Kenney](https://kenney.nl) effects come from two packs of physical recordings.
 
 | Pack | Page |
 |---|---|
 | RPG Audio | https://kenney.nl/assets/rpg-audio |
 | Impact Sounds | https://kenney.nl/assets/impact-sounds |
-| Interface Sounds | https://kenney.nl/assets/interface-sounds |
 
-All three are [CC0](https://creativecommons.org/publicdomain/zero/1.0/): anyone may use them for anything, and credit isn't required. We credit Kenney anyway. The packs' own licence notes are in [kenney-license.txt](kenney-license.txt). Only the sounds below are in the repo, already edited, not the packs.
+Both are [CC0](https://creativecommons.org/publicdomain/zero/1.0/): anyone may use them for anything, and credit isn't required. We credit Kenney anyway. The packs' own licence notes are in [kenney-license.txt](kenney-license.txt). Only the sounds below are in the repo, already edited, not the packs.
 
 ## Basement flame effect
 
@@ -51,8 +67,6 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 | `door_knock.wav` | Impact Sounds `impactWood_medium_001.ogg` (0 to 0.18 s) + Impact Sounds `impactPlank_medium_000.ogg` (0 to 0.22 s, at 1.08 speed, 5 ms in, -6 dB) | -2 dB |
 | `door_knock_take2.wav` | Impact Sounds `impactWood_medium_002.ogg` (0 to 0.18 s) + Impact Sounds `impactPlank_medium_002.ogg` (0 to 0.22 s, at 1.04 speed, 5 ms in, -6 dB) | -2 dB |
 | `door_knock_take3.wav` | Impact Sounds `impactWood_medium_004.ogg` (0 to 0.18 s) + Impact Sounds `impactPlank_medium_003.ogg` (0 to 0.22 s, at 1.12 speed, 4 ms in, -6 dB) | -2 dB |
-| `knob_chunk.wav` | Interface Sounds `switch_003.ogg` (0 to 0.1 s) | -4 dB |
-| `knob_click.wav` | Interface Sounds `switch_002.ogg` (0 to 0.09 s) | -6 dB |
 | `spin_click.wav` | RPG Audio `metalClick.ogg` (0.266 to 0.31 s: its second, bright clack) | -8 dB |
 | `slide_knock.wav` | Impact Sounds `impactWood_light_002.ogg` (0 to 0.15 s) | -4 dB |
 | `slide_knock_take2.wav` | Impact Sounds `impactWood_light_004.ogg` (0 to 0.15 s) | -4 dB |
@@ -60,10 +74,8 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 | `slide_shut_take2.wav` | Impact Sounds `impactWood_medium_004.ogg` + RPG Audio `metalLatch.ogg` (0.038 to 0.08 s, at 0.9 speed, 25 ms in, -8 dB) | -2 dB |
 | `toaster_down.wav` | Impact Sounds `impactTin_medium_002.ogg` + RPG Audio `metalClick.ogg` (0.07 to 0.2 s, -4 dB) | -4 dB |
 | `toaster_pop.wav` | RPG Audio `metalLatch.ogg` (0.03 to 0.24 s, -2 dB) + Impact Sounds `impactTin_medium_002.ogg` (0 to 0.16 s, 6 ms in, -4 dB) | -3 dB |
-| `bottle_pop.wav` | Impact Sounds `impactGlass_light_001.ogg` (0 to 0.14 s, at 1.25 speed, -4 dB) + RPG Audio `metalLatch.ogg` (0.035 to 0.11 s, at 1.45 speed, 6 ms in, -2 dB) + Interface Sounds `open_002.ogg` (0 to 0.12 s, 12 ms in, -6 dB) | -3 dB |
 | `laundry_shut.wav` | Impact Sounds `impactTin_medium_000.ogg` + RPG Audio `metalLatch.ogg` (15 ms in, -10 dB) | +0 dB |
 | `laundry_drum.wav` | RPG Audio `metalClick.ogg` (0.084 to 0.15 s: its first clack, at 0.9 speed) | -14 dB |
-| `mirror_cabinet_open.wav` | Interface Sounds `switch_006.ogg` (0 to 0.08 s) | -10 dB |
 | `shower_curtain_rings.wav` | RPG Audio `drawKnife3.ogg` (0.08 to 0.38 s) + RPG Audio `beltHandle1.ogg` (-8 dB) | -6 dB |
 | `dimmer_click.wav` | RPG Audio `metalClick.ogg` (0.266 to 0.3 s, at 1.3 speed) | -10 dB |
 | `hutch_door_shut.wav` | Impact Sounds `impactWood_medium_003.ogg` + RPG Audio `metalClick.ogg` (0.266 to 0.31 s, 30 ms in, -8 dB) | -3 dB |
@@ -83,7 +95,6 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 | `lisa_globe_tick.wav` | Impact Sounds `impactGeneric_light_001.ogg` (0 to 0.04 s, at 1.3 speed) | -12 dB |
 | `piano_lid_shut.wav` | Impact Sounds `impactWood_heavy_003.ogg` + the strings humming (5 ms in, -7 dB): the tails of our piano notes `piano_a2.ogg`, `piano_ds3.ogg` and `piano_fs3.ogg` from 0.4 s in, past the hammers, mixed and faded (Salamander Grand Piano, below) | +0 dB |
 | `mantel_clock_tick.wav` | RPG Audio `metalLatch.ogg` (0.038 to 0.07 s, at 1.15 speed) | -4 dB |
-| `alarm_clock_click.wav` | Interface Sounds `switch_007.ogg` (0 to 0.09 s) | -4 dB |
 | `punching_bag_thump.wav` | Impact Sounds `impactPunch_heavy_002.ogg` | -1 dB |
 | `punching_bag_thump_take2.wav` | Impact Sounds `impactPunch_heavy_000.ogg` | -1 dB |
 | `punching_bag_thump_take3.wav` | Impact Sounds `impactPunch_heavy_003.ogg` | -1 dB |
@@ -132,13 +143,13 @@ These sources are [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The
 | `garage_door_hum.wav` | [MrM_GarageDoorOpen](https://freesound.org/people/mrmccormack/sounds/116604/) by mrmccormack |
 | `bottle_pop_1.ogg` | [Beer bottle - Pop and cling](https://freesound.org/people/ldezem/sounds/386169/) by ldezem |
 | `break_glass_1.ogg`, `break_glass_2.ogg`, `break_glass_3.ogg` | [Glass Bottle Breaking](https://freesound.org/people/IENBA/sounds/607910/) by the IENBA Animation and Video Games class of 2021 |
-| `land_sheet_metal_1.ogg`, `land_sheet_metal_2.ogg`, `land_sheet_metal_3.ogg` | [071616 Metal lid drops](https://freesound.org/people/thaighaudio/sounds/350809/) by thaighaudio: three single drops, each with its ring |
+| `land_sheet_metal_1.ogg`, `land_sheet_metal_2.ogg`, `land_sheet_metal_3.ogg` | [071616 Metal lid drops](https://freesound.org/people/thaighaudio/sounds/350809/) by thaighaudio: three single impacts cut before the lid rebounds |
 | `land_sheet_metal_4.ogg` | [Dropping sheet metal](https://freesound.org/people/SamsterBirdies/sounds/587442/) by SamsterBirdies: the louder of its two drops |
 | `picture_knock_1.ogg`, `picture_knock_2.ogg`, `picture_knock_3.ogg`, `land_glass_1.ogg`, `land_glass_2.ogg`, `land_glass_3.ogg`, `record_lid_down.ogg`, `needle_drop.ogg` | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds). The lid and stylus use quiet recorded stand-ins. |
 
 ## Household recordings
 
-The following [CC0 recordings](https://creativecommons.org/publicdomain/zero/1.0/) keep the mechanical sounds separate from any electronic tones. The [edit list](../../tools/sounds/recordings/house_foley.py) trims the high-quality previews, folds them to mono, removes low rumble and fades the tails. The receiver and wall switch cuts also have light peak limiting.
+The following [CC0 recordings](https://creativecommons.org/publicdomain/zero/1.0/) keep the mechanical sounds separate from any electronic tones. The [edit list](../../tools/sounds/recordings/house_foley.py) trims the high-quality previews, folds them to mono, removes low rumble and fades the tails. The receiver, wall switches and rotary controls use light peak limiting.
 
 - ThunderQuads recorded [Phone Pickup](https://freesound.org/people/ThunderQuads/sounds/467199/) and [Phone Hangup](https://freesound.org/people/ThunderQuads/sounds/467200/). `phone_lift.ogg` keeps the hook release and `phone_seat.ogg` keeps the receiver landing in the cradle.
 - dr19 recorded [light switch flick on off](https://freesound.org/people/dr19/sounds/361371/). The first and last pairs give `wall_on_1.ogg`, `wall_off_1.ogg`, `wall_on_2.ogg` and `wall_off_2.ogg`.
@@ -153,6 +164,11 @@ The two pouring loops and six surface impacts below use the listed excerpts at 2
 | `sax_note.ogg` | [Alto Sax C4](https://freesound.org/people/totalaj/sounds/584382/) by totalaj: an alto saxophone's C4 at concert pitch, kept at its recorded pitch. Lisa's saxophone plays its blues line from it | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `toaster_ding.wav` | [Toaster oven timer and ding.wav](https://freesound.org/people/sethlind/sounds/265022/) by sethlind | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `microwave_ding.wav` | [microwave.wav](https://freesound.org/people/Eirikr/sounds/185883/) by Eirikr | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `knob_click.wav` | [switch.wav](https://freesound.org/people/samchitto/sounds/693942/) by samchitto. One multimeter detent, 0.202 to 0.290 s. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `knob_chunk.wav` | [Old radio switch.wav](https://freesound.org/people/eneibol/sounds/369964/) by eneibol. One firm turn, 0.872 to 1.086 s. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `alarm_clock_click.wav` | [Alarm clock, hit snooze button.wav](https://freesound.org/people/SpliceSound/sounds/218296/) by SpliceSound. One press, 2.669 to 2.840 s. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `mirror_cabinet_open.wav` | [Magnetic latch cupboard door](https://freesound.org/people/wlabarron/sounds/509112/) by wlabarron. Opening catch, 0.155 to 0.578 s. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `microwave_open.wav`, `microwave_shut.wav` | [Microwave oven](https://freesound.org/people/Breviceps/sounds/457029/) by Breviceps. Release at 29.031 to 29.640 s and closing latch at 31.663 to 32.380 s. Both cut after the beeps, at the recorded pitch. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `microwave_key.wav`, `microwave_hum.wav` | [Microwave oven (Open / Close + Operating sounds)](https://freesound.org/people/Breviceps/sounds/457029/) by Breviceps | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `leaf_blower.wav` | [Leaf Blower.wav](https://freesound.org/people/Kiano.ow/sounds/594138/) by Kiano.ow. Steady motor and air, mono, 300 ms overlap at the wrap and gentle peak limiting. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `hood_fan.wav` | [Operate the extractor hood](https://freesound.org/people/edhutschek/sounds/214354/) by edhutschek | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -202,6 +218,7 @@ These replaced effects that used to be synthesized (AGENTS.md rule 9). They are 
 | `reflex_hit_1.ogg`, `reflex_hit_2.ogg` | [punches on a speed bag 2 edit](https://freesound.org/people/Luisa_Sanchez/sounds/816827/) by Luisa_Sanchez | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `duck_plop_1.ogg` | [Object Drops In Water.wav](https://freesound.org/people/danhelbling/sounds/272392/) by danhelbling | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `duck_plop_2.ogg` | [small plop.wav](https://freesound.org/people/kgatto/sounds/240278/) by kgatto | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `puddle_splash_1.ogg`, `puddle_splash_2.ogg`, `puddle_splash_3.ogg` | [moving around in water- woosh, splash](https://freesound.org/people/morganveilleux/sounds/390006/) by morganveilleux. Three separate hand splashes, trimmed and levelled. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `stove_tick_1.ogg`, `stove_tick_2.ogg`, `stove_tick_3.ogg` | [Gas Cooker Igniting](https://freesound.org/people/iainmccurdy/sounds/697229/) by iainmccurdy | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `stove_ignite_1.ogg`, `stove_ignite_2.ogg` | [Flame of gas stove](https://freesound.org/people/AppleCorey/sounds/689189/) by AppleCorey | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `soap_slip_1.ogg`, `soap_slip_2.ogg`, `soap_slip_3.ogg` | [Squelching Noises](https://freesound.org/people/septalium1/sounds/583831/) by septalium1 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -212,6 +229,8 @@ These replaced effects that used to be synthesized (AGENTS.md rule 9). They are 
 | `toilet_flush.ogg` | [sfx: toilet flush and refill](https://freesound.org/people/chromakei/sounds/400394/) by chromakei | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `toilet_refill.ogg` | [Toilet Tank Fill.wav](https://freesound.org/people/Fuzzy_Pause/sounds/348807/) by Fuzzy_Pause | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `drain_gurgle.ogg` | [Emptying the Bath Gurgle](https://freesound.org/people/swiftoid/sounds/184304/) by swiftoid | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sump_inflow.ogg` | [water running drain loop](https://freesound.org/people/soundofsong/sounds/841983/) by soundofsong. Mono edit from 13.25 to 27.90 s with a 350 ms crossfade. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sump_tail.ogg` | [Water Going Down the Drain and Drips.wav](https://freesound.org/people/ProductionNow/sounds/223050/) by ProductionNow. First 2.31 seconds, mixed to mono, filtered, levelled and faded. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `washer_run.ogg` | [Maytag Dependable Care washing machine (pitman) Agitation (Lid Open)](https://freesound.org/people/sniffinfersounds/sounds/845412/) by sniffinfersounds | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `dryer_run.ogg` | [dryer_running.wav](https://freesound.org/people/joedeshon/sounds/117423/) by joedeshon | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `crown_cap_1.ogg` | [Beer Bottle Opening](https://freesound.org/people/mixtus/sounds/329806/) by mixtus. Trimmed to 1.290–1.840 s, shortened the pause between the puff and the pop, and cut before the cap landed. Mono, short fade and peak limiting. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -316,6 +335,6 @@ Every other sound here is a recording (AGENTS.md rule 9). These few are made by 
 |---|---|
 | `dial_tone.wav` | The phone's dial tone: two exact tones, 350 and 440 Hz |
 | `key_*.wav` | The phone's touch-tone keys: two exact tones per key |
-| `tv_static.wav` | Snow on the television: filtered noise |
+| `tv_static.wav` | Television snow and radio tuning static |
 | `alarm_clock_buzz.wav` | The clock radio's electronic alarm beep |
 | `laundry_done.wav` | The washer's and dryer's electric buzzer |

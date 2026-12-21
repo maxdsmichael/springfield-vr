@@ -1,5 +1,11 @@
 {
   "room": "stairwell",
+  "pc_edges_mm": {
+    "light switch": 1.5
+  },
+  "pc_meshes": {
+    "ceiling lamp": "dome"
+  },
   "about": "Stairwell and landing: where the stairs from the front hall come up, reaching south over the front door to the front wall so the landing window looks out on the front yard and street. The flight rises through the hole along the east wall, and the landing beside and south of it looks over it. North to the upstairs hall.",
   "size": [2.4, 3.96],
   "offset": [4.44, -5.24, 2.74],

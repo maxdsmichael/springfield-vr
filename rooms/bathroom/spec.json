@@ -1,5 +1,17 @@
 {
   "room": "bathroom",
+  "pc_edges_mm": {
+    "bath taps": 2,
+    "toilet": 6,
+    "sink": 5,
+    "mirror cabinet": 2,
+    "light switch": 1.5
+  },
+  "pc_meshes": {
+    "toilet tank": "cistern",
+    "toilet tank lid": "cistern-cap",
+    "ceiling lamp": "dome"
+  },
   "about": "The kids' bathroom, upstairs at the front between the stairwell and Maggie's room: a tub with a shower curtain across the south end, under the window; the toilet and a pedestal sink with a mirror cabinet over it along the west wall; teal tile. North to the upstairs hall. Format: docs/room-spec.md.",
   "size": [1.6, 3.96],
   "offset": [7.08, -5.24, 2.74],

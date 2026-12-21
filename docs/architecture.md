@@ -102,6 +102,14 @@ The whole house is loaded at once, but the headset draws only what you could see
 
 ### Sound through walls
 
+**Room reflections.** During the build, `tools/blender/room_acoustics.py` samples 7,776 directions in each furnished interior. Pairs of rays run along each axis from a grid of points inside the room. Each patch contributes its first visible material to an estimate of the exposed surface areas. Furniture covers what is behind it. The average clear spans include obstructions. Volume comes from the room dimensions and ceiling height. Moving a sofa during play does not repeat the survey.
+
+The build puts the results in `house.json` under `acoustics`. Rebuild every room once after updating. Older rooms without surveys and places outside stay dry. The tavern survey includes the optional local scenery before it is merged. The booth cushions, glazed tiles and other large surfaces use inferred finishes where a study supplies only colours.
+
+`lib/room_reverb.gd` uses estimated absorption for mid and high frequencies. The Eyring equation gives a target time for a 60 dB decay. The room controls Godot’s native reverb, including its level and brightness. The effect has a minimum decay, so the shortest rooms also get a much quieter return. The dry path keeps its original level. PC detail adds two short stereo reflections timed from measured clear spans. Quest uses just the shared reverb. A rack of pool balls shares one chain on its source room. The wall filter and volume follow the reflections, so closing the door muffles the remaining tail too.
+
+An arch or stair opening always lets some energy escape. A swinging door exposes its projected opening up to 90 degrees. A shutter exposes a fraction of its opening as it rises. Only rooms touching a changed opening update their decay. Updates stop once the effect settles. The direct path still uses the separate 20 degree threshold below. The model approximates energy lost into the next room. It does not simulate multiple bounces through the doorway or a different reflection pattern at each head position.
+
 The room builder marks walls, floors and ceilings with their structural kind. Godot collects their fixed triangles when it loads a room, including meshes under fixed groups. Sound uses those faces at their actual positions. The Quest renderer uses their opaque surfaces and leaves extra clearance at openings for stereo. An artist can rename a mesh without changing how it blocks sight or sound.
 
 The listener and each emitter occupy one physical room. An open door or arch lets sound into the next room. A shut door, solid wall or floor muffles it. A staircase connects levels only where the upper floor hole meets the lower stair opening. Inside a room, a fixed partition can muffle one speaker while another stays clear. Speaker effects and volume knobs still apply. These rules live in `lib/room_occluder.gd` and `lib/sound_walls.gd`.
@@ -151,7 +159,13 @@ See "Things are physical" in [interactions.md](interactions.md).
 
 ### Weather and the sky
 
-Open **The house** beside **Time of day**. **Season** starts on **Auto**. It uses the local calendar. Winter starts in December, spring in March, summer in June and autumn in September. Pick any season to keep it all year. **Weather** starts on **Clear**. Choose **Cloudy**, **Rain** or **Storm**. Winter also offers **Flurries**, **Snow**, **Blizzard** and **Snowed in**. Leaving winter clears snow. Only Storm brings lightning and thunder.
+Open **The house** beside **Time of day**. **Season** starts on **Auto**. It uses the local calendar. Winter starts in December, spring in March, summer in June and autumn in September. Pick any season to keep it all year. **Weather** starts on **Clear**. Choose **Cloudy**, **Rain** or **Storm**. Winter also offers **Flurries**, **Snow**, **Blizzard** and **Snowed in**. Leaving winter clears snow. The PC detail setting adds **Hurricane** in every season. Both Storm and Hurricane bring flashes of lightning and thunder.
+
+On PC, `lib/storm_front.gd` moves two bands of heavy rain across town in two minutes. The eye lasts ten seconds. The sky brightens, the wind drops and the rain goes quiet. Then it comes back from the other side. Changing the season leaves the storm clock alone. Tree crowns turn yellow-green in spring, regain their usual green in summer, turn red and gold in autumn and cool to blue-green in winter.
+
+On PC a lightning flash uses the windows' daylight lamps. The windows facing the bolt cast the brightest blue light. A strike within 560 metres cuts the power. `House.set_mains` updates lights and appliances together, then paints the rooms in view. The lights flicker back on from 0.38 to 1.05 seconds. The supply settles at ten seconds. Changing to clear weather or tidying cancels the trip, even during the flicker. See [what keeps running and what needs a fresh press](interactions.md#when-the-lights-go-out).
+
+The PC rain field holds up to 13,500 drops in one batch. The same gust moves the cloud banks, bends the treetops, drives streaks toward the glass and pushes rain rings across the paving. All the moving crowns in each yard share one surface. In a hurricane the shelter check also samples the roof map upwind. Both eyes and the rain that lands in a bucket use those same heights. `lib/yard_gusts.gd` checks three loose toys at a time. Walls and fences shelter them. A hand, a seat or enough water in a bucket keeps the wind from moving it.
 
 The window skies and yard domes share a line of sight, a sun and a moon. The house clock moves them. Local midnight advances the moon and checks the season. The moon follows the real one: its age counts from a known new moon (6 January 2000, 18:14 UTC) in months of 29.53 days. It waxes lit on the right and wanes lit on the left, as seen from the north, with a little light even at its thinnest.
 
@@ -169,6 +183,20 @@ The window skies and yard domes share a line of sight, a sun and a moon. The hou
 - Each weather loop starts once, at a random point, while the house warms up behind black. Starting a long recording part way in costs the Quest most of a frame. After that no loop is stopped. One that has been silent for two seconds pauses, and later plays on from where it was. A window's taps, a gutter and the treehouse each switch on a little nearer than they switch off, so standing at the edge doesn't flicker them.
 
 ### Where the rain goes
+
+In a PC hurricane, `lib/window_rain.gd` tracks raised sashes. The inward wind and the area of the opening determine the rain caught by each gap. The sill sheds the first two centimetres. A shared stream feeds the rest into the usual water simulation in small batches. `window_rain_litres` records this supply separately from the gutters and from rain falling directly into outdoor vessels. Lowering the sash cuts off the spray. The water already inside stays there.
+
+The PC hurricane can also back up the storm line under the laundry. Only rain that made it past the downspouts can enter the well. Above 40 mm an hour over the roof, up to 0.95 litres a second can branch off. The rest goes on to the street. The well holds 2.4 litres. Its float starts the pump at 1.55 litres and clears a smaller last trickle after a short wait.
+
+During a power cut the pump stops. The well can then overflow onto the concrete. The branch stops adding water when five litres are already on that slab. A basket across the slots blocks flow between the slab and the well. Once the power holds, the pump empties the well and the floor drains back into it. With drying off, the last thin film stays on the floor and goes to sleep.
+
+The grate plays a recording of running water. A trickle under the cover grows louder as the well fills, then swells when water spills through the slots. Only flow from the storm line drives that sound. It fades when the grate is covered or the flow stops. The electric motor and splashes in the puddle play independently.
+
+When the pump empties the well, the motor winds down and the last water can be heard in the pipe. A short pump run leaves a softer gurgle. Cutting power with water still in the well skips that sound. Tidy silences both.
+
+`WaterDrain.summary` includes the well in `active_surface_litres`. Its share is `sump_litres`. The flow through the branch is `basement_inlet_litres`, already counted in roof rain. The pump reports only water it sends away. Use `python tools/test_godot.py --pc-detail --room flood` to check the balance, power cut, obstruction, evaporation and reset.
+
+Run `python tools/test_godot.py --pc-detail --room hurricane,yard-gusts,weather,rain-runoff,umbrella` to check the two bands, the shelter map, open and closed windows, a mug catching spray, the wet and dry bucket and the return to clear weather.
 
 One millimetre of rain on a square metre gives a litre. Every fifth of a second `lib/rain_runoff.gd` collects the rain that fell on the five guttered roofs. It counts overlaps only once and leaves out roof cutouts. The water takes a second in the gutters, 0.6 seconds in the downpipes and two seconds underground to the street grate. A blocked drain holds the water until it can take it. The line empties even after the rain stops. Each roof receives its share of the footprint. While a hand or object is under an outlet, the same water solver as a tap takes over that fall. Water landing in the grate continues through the buried line. Only water caught in a vessel or deflected elsewhere leaves the batch. Empty outlets share a single mesh.
 

@@ -3,6 +3,7 @@
     python -m unittest discover tools          local suite: offline checks + test_interact.tscn
     python tools/test_godot.py                 test_interact + full built house in parallel (--jobs 4)
     python tools/test_godot.py --room kitchen  test_interact + one or more comma-separated room slices
+    python tools/test_godot.py --pc-detail     exercise the optional PC furnishings, water and weather
 
 Set SPRINGFIELD_FULL_TESTS=1 to include the full house physics walkthrough inside `unittest discover`.
 On a partial build (only some rooms in godot/generated/house.json), unbuilt rooms are skipped cleanly.
@@ -29,11 +30,25 @@ SLICE_NEEDS = {
     'stairs': {'front-hall', 'upstairs-hall', 'stairwell'},
     'kitchen-hallway': {'kitchen', 'kitchen-hallway', 'basement'},
     'audio': {'tv-room', 'kitchen'},
+    'contacts': {'kitchen', 'parents-bathroom'},
+    'temperature-touch': {'kitchen'},
     'door-hands': {'garage', 'kitchen-hallway', 'barts-room', 'upstairs-hall'},
     'menu': {'tv-room', 'kitchen'},
     'walk-cost': {'living-room', 'front-hall', 'tv-room'},
     'house-time': {'kitchen', 'living-room', 'parents-bedroom'},
+    'media-power': {'tv-room', 'half-bath'},
+    'power': {'kitchen', 'parents-bedroom', 'front-porch', 'front-hall', 'basement', 'garage', 'back-yard'},
+    'freezing': {'kitchen', 'front-porch'},
+    'ice': {'kitchen', 'front-porch', 'back-yard'},
+    'bath-mirror': {'bathroom', 'parents-bathroom'},
+    'bath-water': {'bathroom', 'parents-bathroom', 'kitchen'},
+    'sink-stop': {'half-bath', 'bathroom', 'parents-bathroom'},
+    'plumbing': {'half-bath', 'bathroom', 'parents-bathroom', 'kitchen'},
     'weather': {'front-hall', 'front-porch', 'back-yard', 'kitchen', 'rumpus-room', 'basement', 'barts-room'},
+    'hurricane': {'front-porch', 'back-yard', 'garage', 'kitchen', 'living-room', 'tv-room', 'front-hall'},
+    'puddle-wakes': {'kitchen', 'basement'},
+    'flood': {'front-porch', 'back-yard', 'garage', 'basement'},
+    'yard-gusts': {'back-yard', 'kitchen'},
     'leaves': {'front-porch', 'back-yard'},
     'umbrella': {'front-hall'},
     'rain-runoff': {'front-porch', 'back-yard', 'garage', 'living-room', 'front-hall', 'kitchen'},
@@ -43,6 +58,8 @@ SLICE_NEEDS = {
     'outlines': set(),
     'perf-house': {'kitchen'},
     'perf-carwash': {'garage'},
+    'car-washer': {'garage', 'front-porch', 'kitchen'},
+    'toaster': {'kitchen'},
     'perf-media': {'tv-room', 'living-room'},
     'perf-interact': {'kitchen', 'bathroom', 'parents-bathroom', 'front-hall'},
     'back-yard': {'back-yard', 'tv-room', 'kitchen', 'lisas-room', 'barts-room', 'half-bath', 'rumpus-room'},
@@ -65,13 +82,19 @@ def built_rooms() -> set[str]:
     manifest = GODOT / 'generated' / 'house.json'
     if not manifest.is_file():
         return set()
-    return set(json.loads(manifest.read_text(encoding='utf-8')).get('rooms', []))
+    data = json.loads(manifest.read_text(encoding='utf-8'))
+    rooms = set(data.get('rooms', []))
+    if 'moes' in data:
+        rooms.add('moes')
+    return rooms
 
 
 def runnable_slices(built: set[str], requested: str = '') -> tuple[list[str], list[str]]:
     """Returns (to_run, skipped) test_house slice names given the currently built rooms."""
     room_files = sorted(p.stem for p in (GODOT / 'tests' / 'rooms').glob('*.gd'))
     all_slices = ['core', 'view', *room_files, 'stairs']
+    if 'moes' in built:
+        all_slices.append('moes')
     candidates = [s.strip() for s in requested.split(',') if s.strip()] if requested else all_slices
     to_run, skipped = [], []
     for name in candidates:
@@ -83,7 +106,7 @@ def runnable_slices(built: set[str], requested: str = '') -> tuple[list[str], li
     return to_run, skipped
 
 
-def run_house_slices(slices: list[str], jobs: int = 1) -> tuple[bool, str]:
+def run_house_slices(slices: list[str], jobs: int = 1, pc_detail: bool = False) -> tuple[bool, str]:
     # Each slice gets the entire house, including adjacent rooms. Starting it fresh
     # prevents hand state, sleeping bodies and sound cooldowns leaking between tests.
     # Start slow tours early so they can run alongside the shorter checks.
@@ -95,10 +118,16 @@ def run_house_slices(slices: list[str], jobs: int = 1) -> tuple[bool, str]:
 
     def _worker(name: str) -> tuple[str, subprocess.CompletedProcess, float]:
         t0 = time.time()
+        if name == 'moes':
+            res = run_godot('--fixed-fps', '72', '--quit-after', '6000', '--', '--moes',
+                            '--run-shot-script', 'res://tests/test_moes.gd',
+                            *(['--pc-detail'] if pc_detail else []))
+            return name, res, time.time() - t0
         res = run_godot(
             '--quit-after', '300000',
             'res://tests/test_house.tscn',
             '--', '--media', media, '--room', name,
+            *(['--pc-detail'] if pc_detail else []),
             timeout=1800,
         )
         return name, res, time.time() - t0
@@ -108,6 +137,13 @@ def run_house_slices(slices: list[str], jobs: int = 1) -> tuple[bool, str]:
         for fut in as_completed(futures):
             label, res, elapsed = fut.result()
             combined = res.stdout + res.stderr
+            if label == 'moes':
+                passed = 'MOES tests complete, failures=0' in res.stdout and not res.returncode and 'ERROR:' not in combined
+                logs.append(f'[moes] {"ok" if passed else "FAILED"} ({elapsed:.1f}s)')
+                if not passed:
+                    ok = False
+                    logs.append(combined[-3000:])
+                continue
             errors = [line for line in combined.splitlines() if 'ERROR:' in line or 'FAILED:' in line]
             if label not in ('core', 'view', 'stairs') and f'ROOM TEST {label} ok' not in res.stdout:
                 errors.append(f'Missing success report for {label}')
@@ -134,6 +170,12 @@ class GodotTests(unittest.TestCase):
         self.assertIn('INTERACT ok', result.stdout, result.stdout[-3000:] + result.stderr[-3000:])
         self.assertNotIn('SCRIPT ERROR', result.stdout + result.stderr)
 
+    def test_pool(self):
+        result = run_godot('-s', 'res://tests/test_pool.gd')
+        self.assertIn('POOL tests complete, failures=0', result.stdout, result.stderr[-3000:])
+        self.assertEqual(result.returncode, 0)
+        self.assertNotIn('SCRIPT ERROR', result.stdout + result.stderr)
+
     def test_house(self):
         """Full house physics walkthrough; opt-in during `unittest discover` so routine checks need no furnished house."""
         if os.environ.get('SPRINGFIELD_FULL_TESTS') != '1':
@@ -153,6 +195,7 @@ def cli_main(argv: list[str] | None = None) -> int:
     parser.add_argument('--jobs', type=int, default=max(1, min(4, os.cpu_count() or 1)),
                         help='parallel headless Godot workers for house slices (default: up to 4)')
     parser.add_argument('--interact-only', action='store_true', help='run only test_interact.tscn')
+    parser.add_argument('--pc-detail', action='store_true', help='exercise the optional desktop PC profile')
     args = parser.parse_args(argv)
 
     if not READY:
@@ -165,7 +208,8 @@ def cli_main(argv: list[str] | None = None) -> int:
         return 1
 
     t0 = time.time()
-    inter = run_godot('--quit-after', '20000', 'res://tests/test_interact.tscn')
+    inter = run_godot('--quit-after', '20000', 'res://tests/test_interact.tscn',
+                      *(['--', '--pc-detail'] if args.pc_detail else []))
     if 'INTERACT ok' not in inter.stdout or 'SCRIPT ERROR' in inter.stdout + inter.stderr:
         print(inter.stdout[-3000:] + inter.stderr[-3000:], file=sys.stderr)
         return 1
@@ -185,7 +229,8 @@ def cli_main(argv: list[str] | None = None) -> int:
         print(f'ERROR: none of requested slices {args.room!r} can run with built rooms {sorted(built)}', file=sys.stderr)
         return 1
 
-    ok, summary = run_house_slices(slices, jobs=1 if args.room and ',' not in args.room else args.jobs)
+    ok, summary = run_house_slices(slices, jobs=1 if args.room and ',' not in args.room else args.jobs,
+                                   pc_detail=args.pc_detail)
     print(summary)
     return 0 if ok else 1
 

@@ -96,7 +96,7 @@ The workbench faces north. A stool stands in front of it and two loose boards st
 
 ## Sounds
 
-Made by `tools/sounds/basement.py`, except `laundry_shut` and `laundry_drum`, which are now Kenney recordings (`godot/sounds/CREDITS.md`).
+Only the cycle buzzer comes from `tools/sounds/basement.py`. The washer, dryer, latches and drums use [recordings](../../godot/sounds/CREDITS.md).
 
 | Sound | What it is |
 |---|---|

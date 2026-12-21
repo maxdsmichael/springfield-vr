@@ -890,7 +890,7 @@ func _room_view() -> void:
 	add_child(camera)
 	camera.make_current()
 	var drawn_in := func(room: String) -> int:   # how many of the room's own meshes are drawn
-		return app.house.get_node(room).find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.layers != 0).size()
+		return app.house.get_node(room).find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return (m.layers & camera.cull_mask) != 0).size()
 
 	# In the upstairs hall, looking east along it, past Bart's shut door.
 	var door: Door = _holdable("upstairs hall door", "barts-room")
@@ -898,10 +898,12 @@ func _room_view() -> void:
 	camera.look_at_from_position(at.call(5.0, -0.35, 4.3), at.call(9.5, 0.4, 4.0))
 	await _frames(3)
 	view.settle()   # what went out of view is put away after half a second: now, for the count
+	if Settings.pc_detail:
+		check("the active camera excludes parked geometry", (camera.cull_mask & RoomView.PARKED) == 0)
 	check("from the upstairs hall the basement isn't drawn", not view.drawn.has("room basement") and drawn_in.call("basement") == 0)
 	check("nor the garage", not view.drawn.has("room garage") and drawn_in.call("garage") == 0)
 	check("nor Bart's room, behind its shut door", not view.drawn.has("room barts-room"))
-	check("but his door is, with its frame", door.part.layers != 0 and view.drawn.has("door %d barts-room" % view.portals.find(view.portals.filter(func(p: Dictionary) -> bool: return p.door == door)[0])))
+	check("but his door is, with its frame", (door.part.layers & camera.cull_mask) != 0 and view.drawn.has("door %d barts-room" % view.portals.find(view.portals.filter(func(p: Dictionary) -> bool: return p.door == door)[0])))
 	door.set_angle(deg_to_rad(80.0))
 	await _frames(3)
 	check("open the door and Bart's room is drawn", view.drawn.has("room barts-room") and drawn_in.call("barts-room") > 20)
@@ -958,7 +960,7 @@ func _room_view() -> void:
 	var panes := []   # glass or a sky panel drawn across it would hide the room
 	for mi: MeshInstance3D in app.house.find_children("*", "MeshInstance3D", true, false):
 		var info := House.extras(mi)
-		if info.get("kind", "") == "sky" and not info.get("dome", false) and mi.is_visible_in_tree() and mi.layers != 0 and hole.intersects(mi.global_transform * mi.get_aabb()):
+		if info.get("kind", "") == "sky" and not info.get("dome", false) and mi.is_visible_in_tree() and (mi.layers & camera.cull_mask) != 0 and hole.intersects(mi.global_transform * mi.get_aabb()):
 			panes.append(String(mi.name))
 	check("and nothing stands in the window to hide it (%s)" % ", ".join(panes), panes.is_empty())
 	check("the TV room shows on through the living room's arch", view.drawn.has("room tv-room"))
@@ -1035,7 +1037,7 @@ func _room_view() -> void:
 	view.settle()
 	check("carried to the front hall, the kitchen is neither drawn nor awake (drawn %s, awake %s, flying %s)" % [view.drawn.keys(), view.awake.keys(), view._flying.map(func(e: Dictionary) -> String: return "%s at %s" % [e.thing.seen().name, e.thing.where()])],
 			not view.drawn.has("room kitchen") and not view.awake.has("kitchen"))
-	check("but the rag in the hand is drawn", rag.soft.layers != 0)
+	check("but the rag in the hand is drawn", (rag.soft.layers & camera.cull_mask) != 0)
 	await _go(left, Vector3(5.2, 1.5, 3.7), 40)
 	await _frames(10)
 	var in_hand: Vector3 = rag.soft.get_point_transform(rag._point)
@@ -1046,20 +1048,20 @@ func _room_view() -> void:
 	view.settle()
 	var lies: Vector3 = rag.where()
 	check("let go, it lies on the front hall's floor (%s)" % lies, view.rooms["front-hall"].has_point(lies + Vector3(0, 0.05, 0)) and lies.y < 0.2)
-	check("and is drawn with the front hall, while that is in view", view.drawn.has("room front-hall") and rag.soft.layers != 0)
+	check("and is drawn with the front hall, while that is in view", view.drawn.has("room front-hall") and (rag.soft.layers & camera.cull_mask) != 0)
 	check("a thing a hair below the front hall's floor still lies in the front hall", view._room_of(Vector3(lies.x, -0.001, lies.z)) == "front-hall")
 	camera.look_at_from_position(at.call(13.0, 0.5, 1.6), at.call(15.0, 0.5, 1.2))
 	await _frames(3)
 	# Out of view, the hall's own things stay on for half a second, and so does the rag: or a head at the
 	# edge of a doorway switched a room's loose things off and on at every turn.
-	check("just out of view, the rag stays drawn as long as the front hall's own things", not view.drawn.has("room front-hall") and view._held.has("room front-hall") and rag.soft.layers != 0)
+	check("just out of view, the rag stays drawn as long as the front hall's own things", not view.drawn.has("room front-hall") and view._held.has("room front-hall") and (rag.soft.layers & camera.cull_mask) != 0)
 	view.settle()
 	var lying: Dictionary = view._entry_of[rag]
 	check("from the garage, neither the front hall nor the rag on its floor is drawn (hall drawn %s; the rag lies in \"%s\", flying %s, at %s)" % [view.drawn.has("room front-hall"), lying.at, lying.flying, rag.where()],
-			not view.drawn.has("room front-hall") and rag.soft.layers == 0)
+			not view.drawn.has("room front-hall") and (rag.soft.layers & camera.cull_mask) == 0)
 	app.house.tidy()
 	await _frames(30)
-	check("tidying hangs it back on the oven door, drawn only when the kitchen is", not rag.loose and rag.out_of_place() < 0.05 and (rag.soft.layers != 0) == view.drawn.has("room kitchen"))
+	check("tidying hangs it back on the oven door, drawn only when the kitchen is", not rag.loose and rag.out_of_place() < 0.05 and ((rag.soft.layers & camera.cull_mask) != 0) == view.drawn.has("room kitchen"))
 	app.player.spawn(app.house.spawn_at, app.house.spawn_yaw)
 	await _frames(5)
 	await _go(left, Vector3(2, 1.5, -2), 5)

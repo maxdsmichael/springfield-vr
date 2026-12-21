@@ -1,0 +1,11 @@
+# Moe's pool table
+
+The west door by the dartboard opens onto a landing. Use the Classic study with the back rooms for the furnished men's room and office. The earlier study supplies the bar alone. Both versions use three working passage doors and four separate acoustic spaces. The office and restroom furnishings are fixed scenery. The room builder creates the walls and moving doors. The landing and the two rooms behind it share the tavern's coordinate system, separate from the house.
+
+This is a separate destination. Start with `-- --moes` on PC or put a file named `moes` beside the app's media folders on Quest. The house still starts on the porch.
+
+The reference is the player's editable Classic tavern study. The room measures 9.60 by 7.60 m with a 2.85 m ceiling. The table runs east to west under the light at (4.80, 2.86). Its bed is 2.48 by 1.30 m. The bar is to the north, the booths to the south. Start at the west end facing the rack.
+
+Run `python tools/setup.py --tavern path/to/Classic.blend` once to include the local study. Then run `python tools/build.py moes`. The build keeps the tavern scenery separate from the room shell and replaces the study's pool collection with a working table and a hanging scoreboard. Without the study the same table works in a plain room. Keep the study and its exports local.
+
+Walk with the stick and lean in over a rail. The rail controls select a game and skill, switch the guide on and off, and rack the balls. The screen keeps score and explains whose turn it is. See [playing pool](../../docs/pool.md).

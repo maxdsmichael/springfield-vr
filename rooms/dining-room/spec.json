@@ -1,5 +1,29 @@
 {
   "room": "dining-room",
+  "pc_meshes": {
+    "table": "supper",
+    "art light bulb": "bulb",
+    "moving art pull chain": "pull",
+    "moving art pull chain cord": "chain"
+  },
+  "pc_edges_mm": {
+    "dining chair west south": 6,
+    "dining chair west north": 6,
+    "dining chair east south": 6,
+    "dining chair east north": 6,
+    "dining chair north": 6,
+    "dining chair south": 6,
+    "high chair": 6,
+    "tea tray": 3,
+    "sugar pot": 2,
+    "arched plate rack": 5,
+    "plate stand": 3,
+    "salt mill": 2,
+    "pepper mill": 2,
+    "hutch": 6,
+    "ceiling chandelier": 2,
+    "art light": 1.5
+  },
   "about": "Dessert for six under the chandelier. Tea on the east sideboard, a plate rack opposite and china in the north hutch. North to the kitchen, west to the front hall. Format: docs/room-spec.md.",
   "size": [3.2, 5.0],
   "offset": [7.08, -5.24],
