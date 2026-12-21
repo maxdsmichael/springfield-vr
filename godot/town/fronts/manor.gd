@@ -46,12 +46,14 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 # The flat stone body: two flanks and the band over the door arch. The wall
 # face sits at z 0 so every layered piece steps streetward from there.
 func _base_wall(shell: RefCounted, detail: RefCounted, hw: float, h: float) -> void:
-	shell.box(Vector3(-(hw + 1.0) * 0.5, h * 0.5, -0.06), Vector3(hw - 1.0, h, 0.12), STONE)
-	shell.box(Vector3((hw + 1.0) * 0.5, h * 0.5, -0.06), Vector3(hw - 1.0, h, 0.12), STONE)
-	shell.box(Vector3(0.0, (2.30 + h) * 0.5, -0.06), Vector3(2.0, h - 2.30, 0.12), STONE)
+	# The room already owns the 2 m by 2.30 m reveal, including skirting.
+	# Recess these returns inside the masonry and clear the plinth backs.
+	for s: float in [-1.0, 1.0]:
+		shell.box(Vector3(s * (hw + 1.008) * .5, h * .5, -.047), Vector3(hw - 1.008, h, .094), STONE)
+	shell.box(Vector3(0, (2.308 + h) * .5, -.047), Vector3(2.016, h - 2.308, .094), STONE)
 	# Rusticated plinth with a lighter cap, in bays between the French
 	# windows so the band never crosses their glass.
-	var bays: Array[float] = [1.34, 3.10, 4.70, 6.50, 8.10, hw]
+	var bays: Array[float] = [1.4, 3.10, 4.70, 6.50, 8.10, hw]
 	for s: float in [-1.0, 1.0]:
 		for b: int in 3:
 			var bx0: float = bays[b * 2]
@@ -84,7 +86,7 @@ func _base_wall(shell: RefCounted, detail: RefCounted, hw: float, h: float) -> v
 func _entrance(shell: RefCounted, detail: RefCounted, lights: Node, h: float) -> void:
 	for s: float in [-1.0, 1.0]:
 		shell.box(Vector3(s * 1.21, 0.475, 0.055), Vector3(0.38, 0.95, 0.15), PLINTH)
-		shell.box(Vector3(s * 1.18, 1.655, 0.045), Vector3(0.32, 1.47, 0.13), STONE_LIGHT)
+		shell.box(Vector3(s * 1.18, 1.67, 0.045), Vector3(0.32, 1.44, 0.13), STONE_LIGHT)
 		shell.box(Vector3(s * 1.19, 2.32, 0.06), Vector3(0.38, 0.24, 0.16), STONE_LIGHT)
 		_flat(detail, s * 1.18 - 0.14, 1.0, s * 1.18 + 0.14, 1.04, 0.118, STONE_SHADE)
 		_flat(detail, s * 1.18 - 0.14, 1.62, s * 1.18 + 0.14, 1.66, 0.118, STONE_SHADE)
@@ -93,7 +95,7 @@ func _entrance(shell: RefCounted, detail: RefCounted, lights: Node, h: float) ->
 	_ring(shell, 0.0, 2.30, 0.84, 1.12, deg_to_rad(15.0), deg_to_rad(165.0), 9, -0.02, 0.12, STONE_LIGHT, STONE)
 	shell.box(Vector3(0.0, 3.40, 0.075), Vector3(0.30, 0.40, 0.19), STONE_LIGHT)
 	# Iron sunburst: hub and six spokes riding clear of the glass plane.
-	detail.box(Vector3(0.0, 2.36, 0.077), Vector3(0.30, 0.12, 0.014), IRON)
+	detail.box(Vector3(0.0, 2.36, 0.085), Vector3(0.30, 0.12, 0.014), IRON)
 	var saved: Transform3D = detail.frame
 	for i: int in 6:
 		var ang: float = deg_to_rad(22.5 + 27.0 * float(i))
@@ -103,7 +105,7 @@ func _entrance(shell: RefCounted, detail: RefCounted, lights: Node, h: float) ->
 	lights.arch(shell.frame, 0, 2.30, .825, 2.30)
 	# Spring blocks tie the ring onto the pilaster capitals, above the opening.
 	for s: float in [-1.0, 1.0]:
-		shell.box(Vector3(s * 1.0, 2.46, 0.045), Vector3(0.30, 0.32, 0.13), STONE)
+		shell.box(Vector3(s * 1.0, 2.468, 0.051), Vector3(0.30, 0.312, 0.13), STONE)
 	_flat(detail, -1.0, h - 0.62, 1.0, h - 0.58, 0.008, STONE_SHADE)
 
 
@@ -119,7 +121,7 @@ func _portico(shell: RefCounted, detail: RefCounted, lights: Node) -> void:
 		shell.box(Vector3(cx, 3.40, 0.32), Vector3(0.34, 0.12, 0.34), STONE_LIGHT)
 		shell.box(Vector3(cx, 3.51, 0.30), Vector3(0.42, 0.10, 0.42), STONE)
 	shell.box(Vector3(0.0, 3.74, 0.28), Vector3(4.10, 0.36, 0.64), STONE_LIGHT)
-	shell.box(Vector3(0.0, 3.90, 0.32), Vector3(4.30, 0.12, 0.72), STONE)
+	shell.box(Vector3(0.0, 3.90, 0.33), Vector3(4.30, 0.12, 0.70), STONE)
 	_flat(detail, -2.0, 3.60, 2.0, 3.625, 0.608, INK)
 	for i: int in 5:
 		detail.box(Vector3(-1.6 + 0.8 * float(i), 3.74, 0.62), Vector3(0.16, 0.16, 0.045), GOLD)
@@ -134,8 +136,8 @@ func _portico(shell: RefCounted, detail: RefCounted, lights: Node) -> void:
 	shell.box(Vector3(0.0, 4.96, 0.21), Vector3(0.24, 0.12, 0.30), VERDIGRIS)
 	# The only sign: a stylised gilded B on a dark green cartouche.
 	shell.box(Vector3(0.0, 4.28, 0.30), Vector3(0.84, 0.60, 0.71), CARTOUCHE)
-	detail.box(Vector3(0.0, 4.585, 0.315), Vector3(0.92, 0.05, 0.705), GOLD)
-	detail.box(Vector3(0.0, 3.975, 0.315), Vector3(0.92, 0.05, 0.705), GOLD)
+	detail.box(Vector3(0.0, 4.585, 0.315), Vector3(0.84, 0.05, 0.705), GOLD)
+	detail.box(Vector3(0.0, 3.975, 0.315), Vector3(0.84, 0.05, 0.705), GOLD)
 	detail.box(Vector3(-0.445, 4.28, 0.315), Vector3(0.05, 0.66, 0.705), GOLD)
 	detail.box(Vector3(0.445, 4.28, 0.315), Vector3(0.05, 0.66, 0.705), GOLD)
 	shell.lettering("B", Vector3(0.0, 4.28, 0.666), 0.46, 0.50, GOLD)
@@ -148,7 +150,7 @@ func _french_window(shell: RefCounted, detail: RefCounted, lights: Node, cx: flo
 	_flat(shell, cx - 0.60, 0.55, cx + 0.60, 2.90, 0.055, GLASS)
 	_fan(shell, cx, 2.90, 0.60, 0.0, PI, 8, 0.055, GLASS)
 	shell.face(Vector3(cx - 0.45, 0.95, 0.062), Vector3(cx - 0.17, 0.95, 0.062), Vector3(cx + 0.24, 2.35, 0.062), GLASS_HI, Vector3(cx - 0.04, 2.35, 0.062))
-	detail.box(Vector3(cx, 1.725, 0.076), Vector3(0.06, 2.35, 0.014), IRON)
+	detail.box(Vector3(cx, 1.725, 0.084), Vector3(0.06, 2.35, 0.014), IRON)
 	detail.box(Vector3(cx, 1.35, 0.076), Vector3(1.20, 0.05, 0.014), IRON)
 	detail.box(Vector3(cx, 2.10, 0.076), Vector3(1.20, 0.05, 0.014), IRON)
 	var saved: Transform3D = detail.frame
@@ -176,7 +178,7 @@ func _upper_window(shell: RefCounted, detail: RefCounted, lights: Node, cx: floa
 	_flat(shell, cx - 0.42, 3.90, cx + 0.42, 4.60, 0.055, GLASS)
 	_fan(shell, cx, 4.60, 0.42, 0.0, PI, 8, 0.055, GLASS)
 	shell.face(Vector3(cx - 0.30, 4.02, 0.062), Vector3(cx - 0.10, 4.02, 0.062), Vector3(cx + 0.16, 4.62, 0.062), GLASS_HI, Vector3(cx - 0.02, 4.62, 0.062))
-	detail.box(Vector3(cx, 4.28, 0.076), Vector3(0.05, 0.76, 0.014), IRON)
+	detail.box(Vector3(cx, 4.28, 0.084), Vector3(0.05, 0.76, 0.014), IRON)
 	detail.box(Vector3(cx, 4.26, 0.076), Vector3(0.84, 0.045, 0.014), IRON)
 	var saved: Transform3D = detail.frame
 	for i: int in 3:
@@ -198,7 +200,7 @@ func _oculus(shell: RefCounted, detail: RefCounted, lights: Node, cx: float) -> 
 	_fan(shell, cx, 4.85, 0.24, 0.0, TAU, 12, 0.055, GLASS)
 	_ring(detail, cx, 4.85, 0.21, 0.38, 0.0, TAU, 8, -0.02, 0.09, STONE_LIGHT, STONE)
 	detail.box(Vector3(cx, 4.85, 0.070), Vector3(0.46, 0.045, 0.014), IRON)
-	detail.box(Vector3(cx, 4.85, 0.070), Vector3(0.045, 0.46, 0.014), IRON)
+	detail.box(Vector3(cx, 4.85, 0.078), Vector3(0.045, 0.46, 0.014), IRON)
 	lights.arch(shell.frame, cx, 4.85, .205, 4.85, true)
 
 
@@ -208,8 +210,8 @@ func _relief(shell: RefCounted, detail: RefCounted, cx: float) -> void:
 	_flat(detail, cx - 0.40, 3.98, cx + 0.40, 4.72, 0.012, STONE_DEEP)
 	detail.box(Vector3(cx, 4.74, 0.02), Vector3(0.94, 0.07, 0.06), STONE_LIGHT)
 	detail.box(Vector3(cx, 3.96, 0.02), Vector3(0.94, 0.07, 0.06), STONE_LIGHT)
-	detail.box(Vector3(cx - 0.44, 4.35, 0.02), Vector3(0.07, 0.85, 0.06), STONE_LIGHT)
-	detail.box(Vector3(cx + 0.44, 4.35, 0.02), Vector3(0.07, 0.85, 0.06), STONE_LIGHT)
+	detail.box(Vector3(cx - 0.44, 4.35, 0.02), Vector3(0.07, 0.71, 0.06), STONE_LIGHT)
+	detail.box(Vector3(cx + 0.44, 4.35, 0.02), Vector3(0.07, 0.71, 0.06), STONE_LIGHT)
 	var saved: Transform3D = detail.frame
 	detail.frame = saved * Transform3D(Basis(Vector3(0, 0, 1), PI * 0.25), Vector3(cx, 4.35, 0.0))
 	detail.box(Vector3(0.0, 0.0, 0.04), Vector3(0.40, 0.40, 0.04), STONE)
@@ -239,7 +241,7 @@ func _balustrade(shell: RefCounted, detail: RefCounted) -> void:
 		shell.box(Vector3(s * 5.375, 5.68, 0.05), Vector3(6.15, 0.12, 0.22), STONE_LIGHT)
 		shell.box(Vector3(s * 5.375, 6.13, 0.05), Vector3(6.35, 0.14, 0.26), STONE_LIGHT)
 		for px: float in peds:
-			shell.box(Vector3(s * px, 5.92, 0.06), Vector3(0.34, 0.64, 0.28), STONE)
+			shell.box(Vector3(s * px, 5.925, 0.066), Vector3(0.34, 0.63, 0.28), STONE)
 		for b: int in 3:
 			var x0: float = peds[b] + 0.17
 			var x1: float = peds[b + 1] - 0.17
@@ -266,8 +268,8 @@ func _turret(shell: RefCounted, detail: RefCounted, cx: float) -> void:
 	# Lancet on the street face of the shaft (front flat sits at z 0.55).
 	_flat(detail, cx - 0.14, 3.60, cx + 0.14, 4.52, 0.558, GLASS)
 	_fan(detail, cx, 4.52, 0.14, 0.0, PI, 6, 0.558, GLASS)
-	detail.box(Vector3(cx - 0.17, 4.06, 0.575), Vector3(0.07, 1.04, 0.05), STONE_LIGHT)
-	detail.box(Vector3(cx + 0.17, 4.06, 0.575), Vector3(0.07, 1.04, 0.05), STONE_LIGHT)
+	detail.box(Vector3(cx - 0.17, 4.09, 0.575), Vector3(0.07, 0.98, 0.05), STONE_LIGHT)
+	detail.box(Vector3(cx + 0.17, 4.09, 0.575), Vector3(0.07, 0.98, 0.05), STONE_LIGHT)
 	detail.box(Vector3(cx, 4.62, 0.575), Vector3(0.42, 0.08, 0.05), STONE_LIGHT)
 	detail.box(Vector3(cx, 3.56, 0.575), Vector3(0.42, 0.08, 0.05), STONE_LIGHT)
 	_cone(shell, cx, 0.05, 6.30, 7.75, 0.85, SLATE, SLATE_DARK)
@@ -308,7 +310,11 @@ func _ring(b: RefCounted, cx: float, cy: float, r_in: float, r_out: float, a0: f
 	for i: int in segs:
 		var ang: float = a0 + (a1 - a0) * (float(i) + 0.5) / float(segs)
 		b.frame = saved * Transform3D(Basis(Vector3(0, 0, 1), ang - PI * 0.5), Vector3(cx, cy, 0.0))
-		b.box(Vector3(0.0, rm, (z0 + z1) * 0.5), Vector3(seg_w, r_out - r_in, z1 - z0), t_a if i % 2 == 0 else t_b)
+		# The inner ends overlap slightly. Alternate the dressed faces in relief
+		# and bury the backs clear of the window jambs.
+		var relief := .007 if i % 2 else 0.0
+		b.box(Vector3(0.0, rm, (z0 + z1) * .5 + .003 + relief),
+				Vector3(seg_w, r_out - r_in, z1 - z0 - .006), t_a if i % 2 == 0 else t_b)
 	b.frame = saved
 
 

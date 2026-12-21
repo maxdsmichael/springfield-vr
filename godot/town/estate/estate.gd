@@ -122,7 +122,7 @@ func _finish_wall(lo: float, hi: float, bays: int, skirt := true) -> void:
 			_frame(x,.69,.054,w-.112,.812,.052,IVORY)
 			_frame(x,.69,.068,w-.218,.706,.017,BRASS)
 		_frame(x,3.21,.025,w-.127,3.62,.066,WINE)
-		_frame(x,3.21,.049,w-.22,3.534,.023,GILT)
+		_frame(x,3.21,.049,w-.225,3.520,.023,GILT)
 		_frame(x,3.21,.024,w-.34,3.406,.036,ROSE)
 		_oval(Vector3(x,4.796,.061),Vector3(.093,.093,.023),BRASS,8,4)
 
@@ -257,6 +257,12 @@ func _parlor() -> void:
 		_box(x,1.251,.094,.732,.132,.153,BRASS)
 	_box(8.5,1.394,.183,2.844,.05,.047,GILT)
 	_box(8.5,1.487,.169,2.913,.044,.073,MARBLE)
+	# A folding brass fire screen stands on the hearth between the jambs.
+	_frame(8.5,.59,.30,1.08,.92,.05,BRASS)
+	_b.panel(8.5,.59,.292,1.0,.83,SHADOW)
+	for s: int in [-1,1]:
+		_box(8.5+s*.5,.08,.30,.06,.16,.2,BRASS)
+		_oval(Vector3(8.5+s*.515,1.07,.30),Vector3(.034,.05,.034),GILT,8,4)
 	# Wall opposite the sofa and the shorter wall by the tea service.
 	_b.frame = Transform3D(Basis(Vector3.UP,-PI/2),Vector3(6.88,0,-17))
 	_finish_wall(.11,11.61,5)
@@ -335,6 +341,10 @@ func _library() -> void:
 		_box(18.2,.018,-6.3+s*1.727,4.151,.006,.038,BRASS)
 		_box(18.2+s*1.201,.733,-6.3,.023,.027,1.82,GILT)
 		_box(18.2,.733,-6.3+s*.902,2.402,.027,.023,GILT)
+	# A reading pile left on the rug corner keeps the library lived-in.
+	_box(19.9,.053,-7.7,.36,.075,.26,WINE)
+	_box(19.86,.112,-7.66,.33,.048,.24,JADE)
+	_box(19.94,.147,-7.73,.3,.03,.22,WOOD)
 
 
 func _gallery() -> void:
@@ -381,15 +391,15 @@ func _vista() -> void:
 	for j in 32:
 		var u := float(j)/31.0
 		var sky := Color("ffbb86").lerp(Color("75c4de"),smoothstep(.23,.97,u))
-		_b.panel(0,1.60+(j+.5)*3.30/32,0,5.90,3.30/32+.0006,sky)
+		_b.panel(0,1.60+(j+.5)*3.30/32,0,5.90,3.30/32,sky)
 	_disc2(.821,3.811,.002,.401,Color("fff09a"))
 	for cloud: Array in [[-1.31,4.155,.57],[1.834,4.632,.46],[-2.36,3.728,.33],[1.57,3.71,.357]]:
 		var x: float = cloud[0]
 		var y: float = cloud[1]
 		var r: float = cloud[2]
-		_disc2(x,y,.004,r,IVORY,.114)
-		_disc2(x-r*.23,y+.049,.004,r*.361,IVORY,.513)
-		_disc2(x+r*.153,y+.057,.004,r*.264,IVORY,.5)
+		_silhouette([_ellipse(x,y,r,r*.114),
+				_ellipse(x-r*.23,y+.049,r*.361,r*.361*.513),
+				_ellipse(x+r*.153,y+.057,r*.264,r*.132)],.004,IVORY)
 	for k in 3:
 		var col := [Color("99859a"),Color("646886"),Color("387481")]
 		var prev := Vector3.ZERO
@@ -405,6 +415,7 @@ func _vista() -> void:
 	for j in 16:
 		_b.panel(.821+.089*sin(j*12),2.319-j*.044,.015,.32+.083*cos(j*1.8),.018,Color("ffe5ab"))
 	for s: int in [-1,1]:
+		var trees: Array[PackedVector2Array] = []
 		for j in 26:
 			var u := float(j)/25
 			var x := s*(2.722-u*1.571)
@@ -412,13 +423,16 @@ func _vista() -> void:
 			for row in 3:
 				var width := .209-.038*row
 				var y := 1.768+row*.172
-				_b.face(Vector3(x-width,y,.018),Vector3(x+width,y,.018),
-						Vector3(x,y+h*(1-.15*row),.018),Color("275462"))
+				trees.append(PackedVector2Array([Vector2(x-width,y),Vector2(x+width,y),
+						Vector2(x,y+h*(1-.15*row))]))
+		_silhouette(trees,.018,Color("275462"))
+		var shrubs: Array[PackedVector2Array] = []
 		for j in 8:
-			_disc2(s*(2.61-j*.271),1.741+.05*sin(j),.02,.326,Color("436c51"),.47)
+			shrubs.append(_ellipse(s*(2.61-j*.271),1.741+.05*sin(j),.326,.326*.47))
+		_silhouette(shrubs,.02,Color("436c51"))
 	for j in 4:
 		var p := Vector3(-.616+.234*j,3.601+.138*sin(j),.021)
 		for s: int in [-1,1]:
 			var tip := p+Vector3(.109*s,.051,.0)
-			_b.face(p,tip,p+Vector3(.04*s,.046,0),INK)
-			_b.face(p,p+Vector3(.04*s,.046,0),tip,INK)
+			var wing := p+Vector3(.04*s,.046,0)
+			_b.face(p,tip if s > 0 else wing,wing if s > 0 else tip,INK)
