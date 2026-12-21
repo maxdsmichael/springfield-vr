@@ -86,8 +86,8 @@ func _hang(w: float, h: float, rise: float, face: Color) -> void:
 
 
 func _classroom_transoms(app: Node) -> void:
-	# Keep both solid panes and their collision meshes. The other three
-	# transoms face solid partitions behind closed doors and stay frosted.
+	# Keep the solid panes and their collision meshes. The stair door's and
+	# the corridor pair's transoms stay frosted.
 	var glass := app.house.get_node_or_null("school/classroom transoms") as MeshInstance3D
 	if glass == null:
 		return
@@ -100,10 +100,7 @@ func _classroom_transoms(app: Node) -> void:
 
 
 func _school() -> void:
-	_office_view()
-	_mount(8.848, 2.72, 1.55, Vector3.RIGHT)
-	_text("PRINCIPAL'S", 0.0, 0.058, 0.55, 0.088, INK, 0.006)
-	_text("OFFICE", 0.0, -0.066, 0.40, 0.075, RED, 0.006)
+	_front_block()
 	# Both entrances lead to the same class. Fix the signs above the
 	# transoms, clear of the hinged door and its small host at 3.08 m.
 	for north: float in [2.35, 9.71]:
@@ -130,42 +127,49 @@ func _school() -> void:
 	_classroom_details()
 
 
-# The closed office is visible through the west bank for the first time.
-# Furnish the real space up to its back partition, clear of the foyer.
-func _office_view() -> void:
-	_mount(4.3, 3.995, 0)
-	var walnut := Color("774137")
-	var oak := Color("b57043")
-	for side: float in [-1,1]:
-		var x := side*2.69
-		_b.box(Vector3(x,1.16,.198),Vector3(2.41,2.32,.39),walnut)
-		for row in 4:
-			var base := .43+row*.445
-			_b.box(Vector3(x,base,.226),Vector3(2.32,.053,.441),oak)
-			for j in 12:
-				var h := .255+.036*((j+row)%4)
-				var color: Color = [BLUE, GREEN, RED, GOLD, IVORY][(row*3+j)%5]
-				_b.box(Vector3(x+(j-5.5)*.18,base+.026+h*.5,.347),Vector3(.163,h,.159),color)
-	_b.box(Vector3(0,1.921,.036),Vector3(2.06,1.46,.072),walnut)
-	_b.panel(0,1.921,.078,1.876,1.291,IVORY)
-	_b.panel(0,2.194,.089,1.208,.099,BLUE)
-	for i in 4:
-		_b.panel(0,2.0-.124*i,.093,1.46-i*.169,.038,INK)
-	# Pull the desk and chair forward to leave a seat behind the desk
-	# now that the music room shares the back wall.
-	_mount(4.3, 5.59, 0)
-	_b.box(Vector3(0,.793,4.05),Vector3(3.18,.103,1.24),walnut)
-	_b.box(Vector3(0,.385,4.516),Vector3(2.909,.77,.196),oak)
-	for x: float in [-1.26,1.26]:
-		_b.box(Vector3(x,.38,3.937),Vector3(.469,.76,.97),walnut)
-	_b.box(Vector3(0,.895,2.974),Vector3(1.01,1.214,.237),GREEN)
-	_b.box(Vector3(0,.521,3.323),Vector3(1.01,.21,.811),GREEN)
-	_b.box(Vector3(0,.212,3.302),Vector3(.378,.424,.32),INK)
-	for i in 5:
-		_b.box(Vector3(.828,.874+i*.059,4.046),Vector3(.541,.057,.471),IVORY if i%2 else BLUE)
-	_b.box(Vector3(-.93,.872,4.03),Vector3(.398,.054,.342),INK)
-	_b.box(Vector3(-.93,1.181,4.03),Vector3(.048,.586,.048),GOLD)
-	_b.box(Vector3(-.93,1.436,4.03),Vector3(.735,.218,.371),GREEN)
+# The offices and the cubby corridor. A folded paper boat marks each of
+# their signs, in that room's own colour.
+func _front_block() -> void:
+	_finish(6.27, 2.0, 4.82, 4.0, Color("dca872"), Color("a66e3e"))
+	_finish(1.87, 2.0, 3.74, 4.0, Color("a5485c"), GOLD)
+	_mount(8.8, 2.72, 3.37, Vector3.RIGHT)
+	_room_sign("OFFICE", 1.18, GOLD)
+	_mount(3.86, 3.2, 3.12, Vector3.RIGHT)
+	_room_sign("PRINCIPAL", 1.02, Color("7f9fc0"))
+	_mount(13.2, 13.27, 3.1, Vector3.LEFT)
+	_room_sign("CUBBIES", 1.36, Color("5fb7bd"))
+	_mount(8.8, 14.23, 3.1, Vector3.RIGHT)
+	_room_sign("STAFF STAIRS", 0.96, Color("c9c4d6"))
+
+
+# Laid flooring with a border strip. Like the classroom's, it lies on the
+# hall's own floor, so nothing on it sinks.
+func _finish(east: float, north: float, w: float, d: float, face: Color, line: Color) -> void:
+	_mount(east, north, 0.002)
+	_b.frame.basis = Basis(Vector3.RIGHT, -PI * 0.5)
+	_b.panel(0, 0, 0, w, d, face)
+	for side: float in [-1.0, 1.0]:
+		_b.panel(0, side * (d * 0.5 - 0.2), 0.001, w - 0.37, 0.03, line)
+		_b.panel(side * (w * 0.5 - 0.2), 0, 0.001, 0.03, d - 0.43, line)
+
+
+func _room_sign(words: String, w: float, tint: Color) -> void:
+	_plate(w, 0.29, BLUE)
+	_boat(0.2 - w * 0.5, -0.02, 0.23, tint)
+	_text(words, 0.125, 0.0, w - 0.45, 0.135, IVORY)
+
+
+func _boat(x: float, y: float, w: float, tint: Color, z := 0.033) -> void:
+	for ink: bool in [true, false]:
+		var s := w * (1.14 if ink else 1.0)
+		var at := func(u: float, v: float) -> Vector3:
+			return Vector3(x + u * s, y + (v - 0.08) * s, z if ink else z + 0.002)
+		var shade := func(by: float) -> Color:
+			return INK if ink else (tint.lightened(by) if by > 0.0 else tint.darkened(-by))
+		_b.face(at.call(-0.21, 0.08), at.call(0.0, 0.08), at.call(0.0, 0.47), shade.call(0.45))
+		_b.face(at.call(0.0, 0.08), at.call(0.21, 0.08), at.call(0.0, 0.47), shade.call(0.0))
+		_b.face(at.call(-0.5, 0.1), at.call(-0.29, -0.2), at.call(0.07, -0.2), shade.call(0.3), at.call(0.0, 0.08))
+		_b.face(at.call(0.0, 0.08), at.call(0.07, -0.2), at.call(0.29, -0.2), shade.call(-0.16), at.call(0.5, 0.1))
 
 
 func _classroom_details() -> void:

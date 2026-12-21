@@ -318,6 +318,17 @@ func run(app: Node) -> void:
 	capsule.height = 1.74
 	capsule.radius = .207
 	sweep.shape = capsule
+	# The oak pair to the cubby corridor starts shut. Open it for its walk.
+	var oak: Array[Hinge] = []
+	for side: String in ["south", "north"]:
+		for child in app.house.get_node("school/corridor doors/moving corridor door " + side).get_children():
+			if child is Hinge:
+				oak.append(child)
+	sweep.transform.origin = Vector3(-125.82,.593,-8.27)
+	_check(oak.size() == 2 and not space.intersect_shape(sweep,1).is_empty(), "shut corridor doors stop a walker")
+	for door in oak:
+		door.set_angle(door.high)
+	await _frames(2)
 	for path: PackedVector2Array in [
 			PackedVector2Array([Vector2(99,85),Vector2(99,82.4),Vector2(91.85,82.4),
 					Vector2(91.85,79.46),Vector2(99,79.46),Vector2(99,76.11),Vector2(102.42,76.11),
@@ -325,6 +336,9 @@ func run(app: Node) -> void:
 			PackedVector2Array([Vector2(-128,4.35),Vector2(-128,-8.07),Vector2(-134.91,-8.07),
 					Vector2(-134.91,-6.32),Vector2(-135.65,-6.32),Vector2(-135.65,-4.9),
 					Vector2(-134.66,-4.9),Vector2(-134.66,.25)]),
+			PackedVector2Array([Vector2(-128,2.34),Vector2(-131.7,2.34),Vector2(-134.5,2.0),
+					Vector2(-135.9,2.0),Vector2(-135.9,4.1)]),
+			PackedVector2Array([Vector2(-128,-8.27),Vector2(-117.55,-8.3)]),
 			# In past the till, then right round the drinks island.
 			PackedVector2Array([Vector2(100,6),Vector2(100,1.57),Vector2(100,-.75),
 					Vector2(104.66,-.75),Vector2(105.12,-3),Vector2(104.66,-4.1),
@@ -345,6 +359,8 @@ func run(app: Node) -> void:
 					_check(false,"obstructed at %s by %s" % [point,obstacles[0].collider.name])
 					break
 			_count += 1
+	for door in oak:
+		door.set_angle(0.)
 	app.player.spawn(Vector3(-72.0,-.34,6.36),0)
 	await _frames(42)
 	_check(app.get_node("Entrances").opened["row-03"],"church opens")
