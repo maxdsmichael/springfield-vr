@@ -7,8 +7,10 @@ ZS = [-154, -68, 16.98, 95, 173, 253, 332]
 GRADE = -0.34
 # The east end of the practice room faces south on Walnut Street.
 TAVERN = [2.2, GRADE, 75.4, -90]
-PLACES = ('flanders', 'milhouse', 'school', 'school-commons', 'kwik', 'plant', 'plant-office', 'mansion',
-          'king-toots')
+STREET_ROOMS = ('flanders', 'milhouse', 'school', 'school-commons', 'kwik', 'plant', 'plant-office',
+                'mansion', 'king-toots')
+# Both underground spaces share number 744's existing lot and service connections.
+PLACES = STREET_ROOMS + ('flanders-steps', 'flanders-shelter')
 NAMES = {'home': '742 Evergreen Terrace', 'flanders': 'Flanders', 'milhouse': 'Milhouse',
          'school': 'Springfield Elementary', 'school-commons': 'School commons', 'kwik': 'Kwik-E-Mart', 'moes': "Moe's Tavern",
          'plant': 'Sector 7G', 'plant-office': 'Executive office', 'mansion': 'Burns Manor',
@@ -102,7 +104,7 @@ def street_plan(root):
     home = parcel('home', 'home', -1.5, -7, 18.2, 12.48, 5.7, special=True, entrance=[6, 0, 6.48])
     home['grate'] = [5.52, GRADE, 13.68]
     lots = [home]
-    for room in PLACES:
+    for room in STREET_ROOMS:
         spec = json.loads((root/room/'spec.json').read_text(encoding='utf8'))
         x, y, floor = spec['offset']
         w, d = spec['size']

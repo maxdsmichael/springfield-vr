@@ -1740,6 +1740,8 @@ func _ground() -> void:
 		# The street is below the house slab. Keep the opening for the stairs.
 		xs = [-254.0, 314.0, 0.0, 16.5]
 		zs = [-164.0, 342.0, -4.84, 5.48]
+		for hole: Rect2 in layout.get("ground_holes", []):
+			_wells.append(hole)
 	for well in _wells:
 		xs.append_array([well.position.x, well.end.x])
 		zs.append_array([well.position.y, well.end.y])

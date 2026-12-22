@@ -59,7 +59,7 @@ An arch or a square opening can have a `sill` too: a doorway up a step, its floo
  "door": {"hinge": "west", "opens": "in", "max": 100, "start": 0, "lock": true}}
 ```
 
-`"door"` on a `square` or an `arch` opening hangs a real door in it. A square opening gets a flat-topped door, an arch a round-topped one. The build makes:
+`"door"` on a `square` or an `arch` opening hangs a real door in it. A square opening gets a flat-topped door, an arch a round-topped one. A square door without front door fittings can use `"steel": true` for a metal slab with riveted straps on both faces, like the shelter door. The build makes:
 
 - **A frame**: a casing 7 cm wide round the opening on both faces of the wall, and a lining inside it, in the room's `skirting` colour.
 - **The door**, on a hinge (docs/interactions.md, "Doors"), in the `door` colour. It sits flush with the face it opens toward, so it swings clear of its frame.
@@ -102,6 +102,8 @@ The room above needs the same rectangle in its own `floor_holes`, in its own coo
 Not built yet: handrails and banisters, a turn or a landing part way up, and steps you can see between.
 
 ## Outdoors
+
+For a sunken courtyard in the PC town, use `"outdoors": {"sky": "town", "walls": ["west", "east", "north"]}`. The floor stays inside the room and the town supplies the sky. The garden steps at 744 also have an opening in the town lawn and ground.
 
 ```json
 "outdoors": {"walls": ["north"], "sky": "textures/sky.png", "radius": 25,

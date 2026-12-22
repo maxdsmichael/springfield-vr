@@ -40,6 +40,15 @@ func _ready() -> void:
 func load_plan(plan: Dictionary) -> void:
 	roads = plan.roads
 	lots = plan.lots
+	# The street slab is a metre thick. Leave the stairs open and bridge
+	# the chamber and its doorway with a thinner, walkable roof.
+	if plan.layout.yards.has("flanders-steps") and plan.layout.rooms.has("flanders-shelter"):
+		var steps: Array = plan.layout.yards["flanders-steps"]
+		var room: Array = plan.layout.rooms["flanders-shelter"]
+		roads.stairwell = Rect2(steps[0][0], steps[0][2], steps[1][0] - steps[0][0], steps[1][2] - steps[0][2])
+		roads.shelter_roof = Rect2(room[0][0], room[0][2], room[1][0] - room[0][0], steps[0][2] - room[0][2])
+		roads.roof_depth = roads.floor - room[1][1]
+		plan.layout.ground_holes = [roads.stairwell, roads.shelter_roof]
 	var markers := Node3D.new()
 	markers.name = "Waypoints"
 	add_child(markers)
@@ -349,6 +358,8 @@ func _district(block: String, powered: bool) -> void:
 		house.set_district(powered)
 	for room: String in house.layout.town_rooms:
 		var key := "moes" if room.begins_with("moes-") else room
+		if room.begins_with("flanders-"):
+			key = "flanders"
 		if lots[index[key]].block == block:
 			var shell := house.get_node(room) as Node3D
 			shell.set_meta("district_on", powered)

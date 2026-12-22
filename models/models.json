@@ -1,4 +1,76 @@
 {
+  "shelter_bench": {
+    "file": "shelter_bench.glb",
+    "title": "Slatted bench with tubular feet",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_shelter.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "shelter_bricks": {
+    "file": "shelter_bricks.glb",
+    "title": "Long brick facing for the garden steps",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_shelter.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "shelter_pier": {
+    "file": "shelter_pier.glb",
+    "title": "Short brick facing beside the shelter door",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_shelter.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "shelter_peace": {
+    "file": "shelter_peace.glb",
+    "title": "Framed dove carrying an olive sprig",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_shelter.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "shelter_sign": {
+    "file": "shelter_sign.glb",
+    "title": "Enamel Shelter-ini sign with shooting star",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_shelter.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "shelter_vent": {
+    "file": "shelter_vent.glb",
+    "title": "Galvanized air vent with a rain cap",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_shelter.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "shelter_beans": {
+    "file": "shelter_beans.glb",
+    "title": "Baked beans in a pull-top tin",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_shelter.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "shelter_peas": {
+    "file": "shelter_peas.glb",
+    "title": "Sweet peas in a pull-top tin",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_shelter.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "shelter_comet": {
+    "file": "shelter_comet.glb",
+    "title": "Small pitted meteorite",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_shelter.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
   "urinal": {
     "file": "urinal.glb",
     "title": "Wall-hung porcelain urinal with flush valve and recessed strainer",

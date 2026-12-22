@@ -1629,6 +1629,10 @@ def build_outdoors(scene, spec: dict, M: dict) -> None:
     tells the app to draw it unlit, so the picture's colours are the sky's."""
     o = spec['outdoors']
     width, depth = spec['size']
+    if o['sky'] == 'town':
+        # The surrounding streets supply the ground and sky beyond this opening.
+        floor_mesh(scene, spec, M)
+        return
     cx, cy, radius = width / 2, depth / 2, o['radius']
     holes = list(o.get('house', []))
     edge = radius * 1.05   # the ground reaches a little past the dome all round, so no gap shows at its foot
@@ -2065,8 +2069,23 @@ def build_doors(scene, spec: dict, report: dict) -> None:
         if viewer:
             paints = [M[colour_key], flat_material('viewer glass', '#241832'), M[d.get('plate', 'knob')]]
         door_slab(b, place, door_outline(a0, a1, height, round_top, -LINING - LEAF_GAP, FLOOR_GAP), face, face + back, 0,
-                  panels=None if viewer else door_panels(a0, a1, height, round_top), bevel_material=1, viewer=viewer)
+                  panels=None if viewer or d.get('steel') else door_panels(a0, a1, height, round_top), bevel_material=1, viewer=viewer)
+        if d.get('steel'):
+            # Riveted straps on both faces move with the same solid leaf.
+            paints.append(M[frame])
+            for surface, outward in ((min(face, face + back), -1), (max(face, face + back), 1)):
+                for z in (.24, height - .24):
+                    ends = [(l0 + .03, z - .05), (l0 + .03, z + .05), (l1 - .03, z + .05), (l1 - .03, z - .05)]
+                    door_slab(b, place, ends, surface, surface + outward * .012, 1)
+                    for a in (l0 + .08, (l0 + l1) / 2, l1 - .08):
+                        at = place(a, z, surface + outward * .012)
+                        made = bmesh.ops.create_uvsphere(b, u_segments=8, v_segments=4, radius=.017,
+                                                         matrix=Matrix.Translation(at))['verts']
+                        for f in {f for v in made for f in v.link_faces}:
+                            f.material_index = 2
         leaf = link(scene, op['name'] + ' door', door_mesh(op['name'] + ' door', b, hinge_point, paints), hinge_point)
+        if d.get('steel'):
+            leaf['surface'] = 'metal'
         if viewer:
             # One-way glass. Its outward face is dark from the step. Seen from
             # the hall the reverse is culled, leaving a direct stereo sightline.
