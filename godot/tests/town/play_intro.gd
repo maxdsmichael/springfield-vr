@@ -103,6 +103,8 @@ func run(app: Node) -> void:
 	app.weather.configure("clear", "summer")
 	app.house.set_time_of_day("day")
 	await _frames(30)
+	_check(not _play.get_children().any(func(n: Node) -> bool: return n is SubViewport),
+			"the desktop driveway preview is gone before playback")
 	await _window()
 	await _hud_button()
 	await _weather()

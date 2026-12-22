@@ -43,7 +43,7 @@ func setup(eye: Camera3D, sky_shader: Shader, calendar: Node, done: Callable) ->
 	picture.gui_disable_input = true
 	picture.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(picture)
-	_prime_picture()
+	prime_driveway(picture)
 	_desk.size = Vector2i(Bar.SIZE) + Vector2i(20, 24)   # room for the ink shadow and the swell of a button
 	_desk.transparent_bg = true
 	_desk.disable_3d = true
@@ -149,10 +149,27 @@ func _ground(sky_shader: Shader) -> void:
 	_mesh(_place, lawn, Vector3.ZERO)
 
 
-# The 2x MSAA film target needs its own shadow and material pipelines.
-# Draw once while hidden at load, before the driveway cut needs them.
-# Include parked geometry here only. Never move the player or the shutter.
-func _prime_picture() -> void:
+# Desktop never builds the cinema and can use a different MSAA setting.
+# Render a small copy at its own aspect and detail level, without borrowing
+# the player's camera or keeping a second view alive during play.
+static func prime_desktop(parent: Node) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var window := parent.get_viewport()
+	var size := window.get_visible_rect().size
+	var scale := minf(1.0, 360.0 / maxf(1.0, size.y))
+	var preview := SubViewport.new()
+	preview.size = Vector2i((size * scale).round()).maxi(2)
+	preview.msaa_3d = window.msaa_3d
+	preview.mesh_lod_threshold = window.mesh_lod_threshold * scale
+	parent.add_child(preview)
+	prime_driveway(preview)
+	RenderingServer.frame_post_draw.connect(preview.queue_free, CONNECT_ONE_SHOT)
+
+
+# The first sight of the garage needs its own shadow and material pipelines.
+# Draw once at load, including parked geometry. Leave the shutter in place.
+static func prime_driveway(target: SubViewport) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	var lens := Camera3D.new()
@@ -160,9 +177,9 @@ func _prime_picture() -> void:
 	lens.far = 1700.
 	lens.fov = Drive.DRIVEWAY_FOV
 	lens.cull_mask = (lens.cull_mask | RoomView.PARKED) & ~LAYER
-	picture.add_child(lens)
+	target.add_child(lens)
 	lens.look_at_from_position(Drive.DRIVEWAY_EYE, Drive.DRIVEWAY_AIM)
-	picture.render_target_update_mode = SubViewport.UPDATE_ONCE
+	target.render_target_update_mode = SubViewport.UPDATE_ONCE
 	RenderingServer.frame_post_draw.connect(lens.queue_free, CONNECT_ONE_SHOT)
 
 

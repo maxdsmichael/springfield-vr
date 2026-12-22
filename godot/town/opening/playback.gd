@@ -93,6 +93,8 @@ func setup(town: Node, tour: Node) -> void:
 		var headset := XRServer.primary_interface as OpenXRInterface
 		if headset:   # the headset came off, or its own menu is over the film
 			headset.session_visible.connect(pause.bind(true))
+	else:
+		Screen.prime_desktop(self)
 	town.player.right.button_pressed.connect(_right.bind(true))
 	town.player.right.button_released.connect(_right.bind(false))
 	town.player.left.button_pressed.connect(_left)
