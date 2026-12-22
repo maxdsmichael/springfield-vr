@@ -56,7 +56,8 @@
     "office lower": "#94CAB7",
     "principal upper": "#B6D6E4",
     "corridor upper": "#EBDDB4",
-    "corridor lower": "#7FC4C9"
+    "corridor lower": "#7FC4C9",
+    "cubby violet": "#8E63B8"
   },
   "openings": [
     {"name": "street", "wall": "south", "type": "square", "from": 10.0, "width": 2.0, "height": 2.3, "open": true},
@@ -84,7 +85,10 @@
   "cupboards": [
     {"name": "hall locker pair", "box": [[8.8, 5.55, 0.1], [9.22, 6.75, 1.92]], "face": "east", "doors": 2, "shelves": 2, "closet": true, "swing": 90, "colours": {"cabinet": "locker dark", "door": "locker", "knob": "chrome"}},
     {"name": "teacher desk pedestal", "box": [[14.85, 9.25, 0.0], [15.35, 9.95, 0.72]], "face": "north", "drawers": 3, "drawer_knobs": true, "colours": {"cabinet": "oak", "kick": "dark oak", "door": "oak", "knob": "brass"}},
-    {"name": "classroom cupboard", "box": [[21.45, 6.5, 0.0], [21.985, 8.9, 0.88]], "face": "west", "doors": 4, "shelves": 1, "swing": 85, "filler": [0.04, 0.04]}
+    {"name": "classroom cupboard", "box": [[21.45, 6.5, 0.0], [21.985, 8.9, 0.88]], "face": "west", "doors": 4, "shelves": 1, "swing": 85, "filler": [0.04, 0.04]},
+    {"name": "office desk pedestal", "box": [[7.8, 0.46, 0], [8.62, 0.9, 0.72]], "face": "west", "drawers": 3, "drawer_knobs": true, "colours": {"cabinet": "cork", "kick": "dark oak", "door": "cork", "knob": "brass"}},
+    {"name": "office files", "box": [[7.2, 3.5, 0], [7.65, 3.985, 1.02]], "face": "south", "drawers": 3, "drawer_bars": true, "colours": {"cabinet": "sign panel", "kick": "locker dark", "door": "sign panel", "knob": "chrome"}},
+    {"name": "principal desk east", "box": [[2.04, 1.65, 0], [2.48, 2.31, 0.72]], "face": "north", "drawers": 3, "drawer_knobs": true, "colours": {"cabinet": "oak", "kick": "dark oak", "door": "cork", "knob": "brass"}}
   ],
   "boxes": [
     {"name": "hall north w sill", "colour": "dark oak", "decoration": true, "batch": "school trim", "box": [[8.96, 14.91, 1.0], [9.72, 15.0, 1.06]]},
@@ -317,13 +321,151 @@
     {"name": "cubby window east mullion west", "colour": "sash", "decoration": true, "batch": "school trim", "box": [[19.1775, 14.95, 1.352], [19.2225, 14.992, 2.788]]},
     {"name": "cubby window east mullion east", "colour": "sash", "decoration": true, "batch": "school trim", "box": [[19.9775, 14.95, 1.352], [20.0225, 14.992, 2.788]]},
     {"name": "cubby window east rail", "colour": "sash", "decoration": true, "batch": "school trim", "box": [[18.412, 14.957, 2.27], [20.788, 14.985, 2.315]]},
-    {"name": "waiting bench seat", "colour": "oak", "box": [[4.95, 3.55, 0.41], [6.35, 3.985, 0.45]]},
-    {"name": "waiting bench back", "colour": "oak", "box": [[4.95, 3.945, 0.52], [6.35, 3.992, 0.9]]},
-    {"name": "waiting bench leg west", "colour": "dark oak", "box": [[5.01, 3.59, 0], [5.09, 3.98, 0.41]]},
-    {"name": "waiting bench leg east", "colour": "dark oak", "box": [[6.21, 3.59, 0], [6.29, 3.98, 0.41]]},
-    {"name": "recess bench seat", "colour": "oak", "box": [[15.2, 14.56, 0.39], [16.12, 14.96, 0.43]]},
-    {"name": "recess bench leg 1", "colour": "dark oak", "box": [[15.26, 14.6, 0], [15.34, 14.93, 0.39]]},
-    {"name": "recess bench leg 2", "colour": "dark oak", "box": [[15.97, 14.6, 0], [16.05, 14.93, 0.39]]},
+    {"name": "office desk top", "colour": "desk top", "box": [[7.76, 0.42, 0.72], [8.655, 2.02, 0.76]]},
+    {"name": "office desk end", "colour": "cork", "box": [[7.82, 1.94, 0], [8.62, 1.98, 0.72]]},
+    {"name": "office desk back", "colour": "dark oak", "box": [[8.59, 0.9, 0.16], [8.62, 1.94, 0.72]]},
+    {"name": "in-tray base", "colour": "paper blue", "box": [[8.14, 0.98, 0.76], [8.4, 1.27, 0.768]]},
+    {"name": "in-tray south", "colour": "paper blue", "box": [[8.14, 0.98, 0.768], [8.4, 0.988, 0.815]]},
+    {"name": "in-tray north", "colour": "paper blue", "box": [[8.14, 1.262, 0.768], [8.4, 1.27, 0.815]]},
+    {"name": "in-tray back", "colour": "paper blue", "box": [[8.392, 0.988, 0.768], [8.4, 1.262, 0.815]]},
+    {"name": "chime foot", "colour": "dark oak", "box": [[8.855, 0.6, 1.152], [8.945, 0.87, 1.177]]},
+    {"name": "chime post south", "colour": "cork", "box": [[8.892, 0.615, 1.177], [8.908, 0.631, 1.4]]},
+    {"name": "chime post north", "colour": "cork", "box": [[8.892, 0.839, 1.177], [8.908, 0.855, 1.4]]},
+    {"name": "chime plunger bracket", "colour": "dark oak", "box": [[8.893, 0.729, 1.38], [8.907, 0.741, 1.402]]},
+    {"name": "office counter top", "colour": "desk top", "box": [[5.16, 0.008, 0.74], [6.95, 0.44, 0.78]]},
+    {"name": "office counter end west", "colour": "cork", "box": [[5.2, 0.015, 0], [5.24, 0.41, 0.74]]},
+    {"name": "office counter middle", "colour": "cork", "box": [[5.96, 0.015, 0], [6, 0.41, 0.74]]},
+    {"name": "office counter end east", "colour": "cork", "box": [[6.87, 0.015, 0], [6.91, 0.41, 0.74]]},
+    {"name": "office counter shelf", "colour": "cork", "box": [[5.24, 0.015, 0.34], [6.87, 0.38, 0.365]]},
+    {"name": "copy paper 1", "colour": "sign panel", "box": [[5.29, 0.06, 0.365], [5.51, 0.35, 0.47]]},
+    {"name": "copy paper 2", "colour": "paper yellow", "box": [[5.54, 0.05, 0.365], [5.76, 0.34, 0.42]]},
+    {"name": "copy paper 3", "colour": "sign panel", "box": [[5.3, 0.07, 0.47], [5.52, 0.36, 0.57]]},
+    {"name": "form boxes 1", "colour": "paper coral", "box": [[6.1, 0.05, 0.365], [6.34, 0.36, 0.55]]},
+    {"name": "form boxes 2", "colour": "locker", "box": [[6.37, 0.05, 0.365], [6.61, 0.36, 0.55]]},
+    {"name": "cot mattress", "colour": "porcelain", "box": [[3.875, 0.145, 0.3], [4.612, 2.015, 0.45]]},
+    {"name": "cot blanket", "colour": "paper blue", "box": [[3.866, 0.98, 0.26], [4.62, 2.024, 0.462]]},
+    {"name": "cot blanket fold", "colour": "sign panel", "box": [[3.87, 0.9, 0.29], [4.616, 0.98, 0.468]]},
+    {"name": "waiting bench seat", "colour": "cork", "box": [[4.95, 3.54, 0.41], [6.35, 3.985, 0.45]]},
+    {"name": "waiting bench back", "colour": "cork", "box": [[4.95, 3.945, 0.5], [6.35, 3.992, 0.92]]},
+    {"name": "waiting bench rail", "colour": "oak", "box": [[4.93, 3.935, 0.92], [6.37, 3.992, 0.96]]},
+    {"name": "waiting bench arm west", "colour": "oak", "box": [[4.93, 3.56, 0], [4.99, 3.985, 0.66]]},
+    {"name": "waiting bench arm east", "colour": "oak", "box": [[6.31, 3.56, 0], [6.37, 3.985, 0.66]]},
+    {"name": "waiting bench panel 1", "colour": "cork", "decoration": true, "batch": "school trim", "box": [[5.04, 3.582, 0.09], [5.38, 3.59, 0.36]]},
+    {"name": "waiting bench panel 2", "colour": "cork", "decoration": true, "batch": "school trim", "box": [[5.48, 3.582, 0.09], [5.82, 3.59, 0.36]]},
+    {"name": "waiting bench panel 3", "colour": "cork", "decoration": true, "batch": "school trim", "box": [[5.92, 3.582, 0.09], [6.26, 3.59, 0.36]]},
+    {"name": "pigeonhole back", "colour": "oak", "box": [[6.5, 3.98, 1.24], [7.1, 3.992, 1.84]]},
+    {"name": "pigeonhole base", "colour": "cork", "box": [[6.48, 3.778, 1.22], [7.12, 3.992, 1.24]]},
+    {"name": "pigeonhole top", "colour": "cork", "box": [[6.48, 3.778, 1.84], [7.12, 3.992, 1.86]]},
+    {"name": "pigeonhole end west", "colour": "cork", "box": [[6.488, 3.79, 1.24], [6.5, 3.98, 1.84]]},
+    {"name": "pigeonhole end east", "colour": "cork", "box": [[7.1, 3.79, 1.24], [7.112, 3.98, 1.84]]},
+    {"name": "pigeonhole upright 1", "colour": "cork", "box": [[6.645, 3.792, 1.24], [6.655, 3.98, 1.84]]},
+    {"name": "pigeonhole upright 2", "colour": "cork", "box": [[6.795, 3.792, 1.24], [6.805, 3.98, 1.84]]},
+    {"name": "pigeonhole upright 3", "colour": "cork", "box": [[6.945, 3.792, 1.24], [6.955, 3.98, 1.84]]},
+    {"name": "pigeonhole shelf 1", "colour": "cork", "box": [[6.5, 3.794, 1.435], [7.1, 3.98, 1.445]]},
+    {"name": "pigeonhole shelf 2", "colour": "cork", "box": [[6.5, 3.794, 1.635], [7.1, 3.98, 1.645]]},
+    {"name": "principal desk top", "colour": "cork", "box": [[0.86, 1.56, 0.72], [2.54, 2.37, 0.765]]},
+    {"name": "principal desk front", "colour": "oak", "box": [[0.92, 1.61, 0], [2.48, 1.65, 0.72]]},
+    {"name": "principal desk end", "colour": "oak", "box": [[0.92, 1.65, 0], [0.97, 2.31, 0.72]]},
+    {"name": "principal desk name block", "colour": "dark oak", "box": [[1.48, 1.63, 0.765], [1.9, 1.67, 0.822]]},
+    {"name": "principal bookcase plinth", "colour": "dark oak", "box": [[0.2, 3.66, 0], [2.5, 3.982, 0.09]]},
+    {"name": "principal bookcase back", "colour": "dark oak", "box": [[0.22, 3.965, 0.09], [2.48, 3.982, 2]]},
+    {"name": "principal bookcase side west", "colour": "cork", "box": [[0.2, 3.65, 0.09], [0.24, 3.965, 2]]},
+    {"name": "principal bookcase middle", "colour": "cork", "box": [[1.33, 3.655, 0.09], [1.37, 3.965, 2]]},
+    {"name": "principal bookcase side east", "colour": "cork", "box": [[2.46, 3.65, 0.09], [2.5, 3.965, 2]]},
+    {"name": "principal bookcase top", "colour": "oak", "box": [[0.16, 3.62, 2], [2.54, 3.985, 2.05]]},
+    {"name": "principal desk panel 1", "colour": "cork", "decoration": true, "batch": "school trim", "box": [[1, 1.6, 0.12], [1.4, 1.61, 0.62]]},
+    {"name": "principal desk panel 2", "colour": "cork", "decoration": true, "batch": "school trim", "box": [[1.5, 1.6, 0.12], [1.9, 1.61, 0.62]]},
+    {"name": "principal desk panel 3", "colour": "cork", "decoration": true, "batch": "school trim", "box": [[2, 1.6, 0.12], [2.4, 1.61, 0.62]]},
+    {"name": "principal bookcase shelf 1", "colour": "cork", "box": [[0.24, 3.66, 0.09], [2.46, 3.965, 0.12]]},
+    {"name": "principal bookcase shelf 2", "colour": "cork", "box": [[0.24, 3.66, 0.47], [2.46, 3.965, 0.5]]},
+    {"name": "principal bookcase shelf 3", "colour": "cork", "box": [[0.24, 3.66, 0.85], [2.46, 3.965, 0.88]]},
+    {"name": "principal bookcase shelf 4", "colour": "cork", "box": [[0.24, 3.66, 1.23], [2.46, 3.965, 1.26]]},
+    {"name": "principal bookcase shelf 5", "colour": "cork", "box": [[0.24, 3.66, 1.6], [2.46, 3.965, 1.63]]},
+    {"name": "principal books 1", "colour": "dark oak", "box": [[0.25, 3.76, 0.12], [1.32, 3.96, 0.305]]},
+    {"name": "principal books 2", "colour": "dark oak", "box": [[1.38, 3.76, 0.12], [2.45, 3.96, 0.305]]},
+    {"name": "principal books 3", "colour": "dark oak", "box": [[0.25, 3.76, 0.5], [1.09, 3.96, 0.685]]},
+    {"name": "principal books 4", "colour": "dark oak", "box": [[1.38, 3.76, 0.5], [2.45, 3.96, 0.685]]},
+    {"name": "principal books 5", "colour": "dark oak", "box": [[0.25, 3.76, 0.88], [1.32, 3.96, 1.065]]},
+    {"name": "principal books 6", "colour": "dark oak", "box": [[1.38, 3.76, 0.88], [2.03, 3.96, 1.065]]},
+    {"name": "principal books 7", "colour": "dark oak", "box": [[0.57, 3.76, 1.26], [1.32, 3.96, 1.445]]},
+    {"name": "principal books 8", "colour": "dark oak", "box": [[1.38, 3.76, 1.26], [2.09, 3.96, 1.445]]},
+    {"name": "principal books 9", "colour": "dark oak", "box": [[0.25, 3.76, 1.63], [0.93, 3.96, 1.815]]},
+    {"name": "principal books 10", "colour": "dark oak", "box": [[1.71, 3.76, 1.63], [2.45, 3.96, 1.815]]},
+    {"name": "cubby plinth", "colour": "dark oak", "box": [[14.6, 11.608, 0], [21, 11.9, 0.07]]},
+    {"name": "cubby floor", "colour": "desk top", "box": [[14.6, 11.608, 0.07], [21, 11.94, 0.095]]},
+    {"name": "cubby seat", "colour": "desk top", "box": [[14.585, 11.608, 0.36], [21.015, 11.985, 0.4]]},
+    {"name": "cubby hat shelf", "colour": "desk top", "box": [[14.57, 11.608, 1.38], [21.03, 11.965, 1.42]]},
+    {"name": "cubby name rail", "colour": "sign panel", "box": [[14.6, 11.94, 1.3], [21, 11.952, 1.38]]},
+    {"name": "cubby upright 1", "colour": "desk top", "box": [[14.6, 11.608, 0.095], [14.624, 11.94, 1.38]]},
+    {"name": "cubby upright 2", "colour": "desk top", "box": [[15.1213, 11.608, 0.095], [15.1453, 11.94, 1.38]]},
+    {"name": "cubby upright 3", "colour": "desk top", "box": [[15.6547, 11.608, 0.095], [15.6787, 11.94, 1.38]]},
+    {"name": "cubby upright 4", "colour": "desk top", "box": [[16.188, 11.608, 0.095], [16.212, 11.94, 1.38]]},
+    {"name": "cubby upright 5", "colour": "desk top", "box": [[16.7213, 11.608, 0.095], [16.7453, 11.94, 1.38]]},
+    {"name": "cubby upright 6", "colour": "desk top", "box": [[17.2547, 11.608, 0.095], [17.2787, 11.94, 1.38]]},
+    {"name": "cubby upright 7", "colour": "desk top", "box": [[17.788, 11.608, 0.095], [17.812, 11.94, 1.38]]},
+    {"name": "cubby upright 8", "colour": "desk top", "box": [[18.3213, 11.608, 0.095], [18.3453, 11.94, 1.38]]},
+    {"name": "cubby upright 9", "colour": "desk top", "box": [[18.8547, 11.608, 0.095], [18.8787, 11.94, 1.38]]},
+    {"name": "cubby upright 10", "colour": "desk top", "box": [[19.388, 11.608, 0.095], [19.412, 11.94, 1.38]]},
+    {"name": "cubby upright 11", "colour": "desk top", "box": [[19.9213, 11.608, 0.095], [19.9453, 11.94, 1.38]]},
+    {"name": "cubby upright 12", "colour": "desk top", "box": [[20.4547, 11.608, 0.095], [20.4787, 11.94, 1.38]]},
+    {"name": "cubby upright 13", "colour": "desk top", "box": [[20.976, 11.608, 0.095], [21, 11.94, 1.38]]},
+    {"name": "cubby back 1", "colour": "paper coral", "box": [[14.612, 11.608, 0.4], [15.1213, 11.616, 1.38]]},
+    {"name": "cubby peg 1", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[14.8557, 11.632, 1.213], [14.8777, 11.714, 1.235]]},
+    {"name": "cubby peg tip 1", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[14.8557, 11.704, 1.235], [14.8777, 11.714, 1.258]]},
+    {"name": "cubby back 2", "colour": "paper yellow", "box": [[15.1453, 11.608, 0.4], [15.6547, 11.616, 1.38]]},
+    {"name": "cubby peg 2", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[15.389, 11.632, 1.213], [15.411, 11.714, 1.235]]},
+    {"name": "cubby peg tip 2", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[15.389, 11.704, 1.235], [15.411, 11.714, 1.258]]},
+    {"name": "cubby back 3", "colour": "book green", "box": [[15.6787, 11.608, 0.4], [16.188, 11.616, 1.38]]},
+    {"name": "cubby peg 3", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[15.9223, 11.632, 1.213], [15.9443, 11.714, 1.235]]},
+    {"name": "cubby peg tip 3", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[15.9223, 11.704, 1.235], [15.9443, 11.714, 1.258]]},
+    {"name": "cubby back 4", "colour": "paper blue", "box": [[16.212, 11.608, 0.4], [16.7213, 11.616, 1.38]]},
+    {"name": "cubby peg 4", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[16.4557, 11.632, 1.213], [16.4777, 11.714, 1.235]]},
+    {"name": "cubby peg tip 4", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[16.4557, 11.704, 1.235], [16.4777, 11.714, 1.258]]},
+    {"name": "cubby back 5", "colour": "cubby violet", "box": [[16.7453, 11.608, 0.4], [17.2547, 11.616, 1.38]]},
+    {"name": "cubby peg 5", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[16.989, 11.632, 1.213], [17.011, 11.714, 1.235]]},
+    {"name": "cubby peg tip 5", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[16.989, 11.704, 1.235], [17.011, 11.714, 1.258]]},
+    {"name": "cubby back 6", "colour": "office lower", "box": [[17.2787, 11.608, 0.4], [17.788, 11.616, 1.38]]},
+    {"name": "cubby peg 6", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[17.5223, 11.632, 1.213], [17.5443, 11.714, 1.235]]},
+    {"name": "cubby peg tip 6", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[17.5223, 11.704, 1.235], [17.5443, 11.714, 1.258]]},
+    {"name": "cubby back 7", "colour": "paper coral", "box": [[17.812, 11.608, 0.4], [18.3213, 11.616, 1.38]]},
+    {"name": "cubby peg 7", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[18.0557, 11.632, 1.213], [18.0777, 11.714, 1.235]]},
+    {"name": "cubby peg tip 7", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[18.0557, 11.704, 1.235], [18.0777, 11.714, 1.258]]},
+    {"name": "cubby back 8", "colour": "paper yellow", "box": [[18.3453, 11.608, 0.4], [18.8547, 11.616, 1.38]]},
+    {"name": "cubby peg 8", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[18.589, 11.632, 1.213], [18.611, 11.714, 1.235]]},
+    {"name": "cubby peg tip 8", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[18.589, 11.704, 1.235], [18.611, 11.714, 1.258]]},
+    {"name": "cubby back 9", "colour": "book green", "box": [[18.8787, 11.608, 0.4], [19.388, 11.616, 1.38]]},
+    {"name": "cubby peg 9", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[19.1223, 11.632, 1.213], [19.1443, 11.714, 1.235]]},
+    {"name": "cubby peg tip 9", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[19.1223, 11.704, 1.235], [19.1443, 11.714, 1.258]]},
+    {"name": "cubby back 10", "colour": "paper blue", "box": [[19.412, 11.608, 0.4], [19.9213, 11.616, 1.38]]},
+    {"name": "cubby peg 10", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[19.6557, 11.632, 1.213], [19.6777, 11.714, 1.235]]},
+    {"name": "cubby peg tip 10", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[19.6557, 11.704, 1.235], [19.6777, 11.714, 1.258]]},
+    {"name": "cubby back 11", "colour": "cubby violet", "box": [[19.9453, 11.608, 0.4], [20.4547, 11.616, 1.38]]},
+    {"name": "cubby peg 11", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[20.189, 11.632, 1.213], [20.211, 11.714, 1.235]]},
+    {"name": "cubby peg tip 11", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[20.189, 11.704, 1.235], [20.211, 11.714, 1.258]]},
+    {"name": "cubby back 12", "colour": "office lower", "box": [[20.4787, 11.608, 0.4], [20.988, 11.616, 1.38]]},
+    {"name": "cubby peg 12", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[20.7223, 11.632, 1.213], [20.7443, 11.714, 1.235]]},
+    {"name": "cubby peg tip 12", "colour": "brass", "decoration": true, "batch": "school trim", "box": [[20.7223, 11.704, 1.235], [20.7443, 11.714, 1.258]]},
+    {"name": "recess bench seat", "colour": "desk top", "box": [[14.98, 14.54, 0.4], [16.62, 14.975, 0.44]]},
+    {"name": "recess bench plinth", "colour": "dark oak", "box": [[15.02, 14.6, 0], [16.58, 14.97, 0.07]]},
+    {"name": "lost property base", "colour": "paper blue", "box": [[17.16, 14.47, 0], [18.24, 14.96, 0.03]]},
+    {"name": "lost property front", "colour": "paper blue", "box": [[17.16, 14.47, 0.03], [18.24, 14.495, 0.46]]},
+    {"name": "lost property rear", "colour": "paper blue", "box": [[17.16, 14.935, 0.03], [18.24, 14.96, 0.46]]},
+    {"name": "lost property end west", "colour": "paper blue", "box": [[17.16, 14.495, 0.03], [17.185, 14.935, 0.46]]},
+    {"name": "lost property end east", "colour": "paper blue", "box": [[18.215, 14.495, 0.03], [18.24, 14.935, 0.46]]},
+    {"name": "bean trough front", "colour": "cork", "box": [[18.66, 14.6, 0], [20.54, 14.63, 0.5]]},
+    {"name": "bean trough rear", "colour": "cork", "box": [[18.66, 14.94, 0], [20.54, 14.97, 0.5]]},
+    {"name": "bean trough end west", "colour": "cork", "box": [[18.66, 14.63, 0], [18.69, 14.94, 0.5]]},
+    {"name": "bean trough end east", "colour": "cork", "box": [[20.51, 14.63, 0], [20.54, 14.94, 0.5]]},
+    {"name": "bean trough soil", "colour": "skirting", "box": [[18.69, 14.63, 0.3], [20.51, 14.94, 0.44]]},
+    {"name": "bean trough band", "colour": "oak", "box": [[18.652, 14.592, 0.2], [20.548, 14.6, 0.25]]},
+    {"name": "saxophone cradle west", "colour": "cork", "box": [[18.7875, 0.0945, 1.04], [18.8015, 0.295, 1.15]]},
+    {"name": "saxophone cradle east", "colour": "cork", "box": [[18.8985, 0.0945, 1.04], [18.9125, 0.295, 1.15]]},
+    {"name": "saxophone cradle south", "colour": "cork", "box": [[18.8015, 0.0945, 1.04], [18.8985, 0.1085, 1.15]]},
+    {"name": "saxophone cradle north", "colour": "cork", "box": [[18.8015, 0.281, 1.04], [18.8985, 0.295, 1.15]]},
+    {"name": "saxophone cradle foot west", "colour": "dark oak", "decoration": true, "batch": "school trim", "box": [[18.7695, 0.0765, 1.04], [18.7875, 0.313, 1.054]]},
+    {"name": "saxophone cradle foot east", "colour": "dark oak", "decoration": true, "batch": "school trim", "box": [[18.9125, 0.0765, 1.04], [18.9305, 0.313, 1.054]]},
+    {"name": "saxophone cradle foot south", "colour": "dark oak", "decoration": true, "batch": "school trim", "box": [[18.7875, 0.0765, 1.04], [18.9125, 0.0945, 1.054]]},
+    {"name": "saxophone cradle foot north", "colour": "dark oak", "decoration": true, "batch": "school trim", "box": [[18.7875, 0.295, 1.04], [18.9125, 0.313, 1.054]]},
     {"name": "west back lower", "colour": "wainscot", "box": [[8.68, 13.6, 0], [8.8, 15.0, 1.1]], "wall": true, "batch": "school partitions"},
     {"name": "west back dado", "colour": "dark oak", "box": [[8.68, 13.6, 1.1], [8.8, 15.0, 1.15]], "wall": true, "batch": "school partitions"},
     {"name": "west back upper", "colour": "wall", "box": [[8.68, 13.6, 1.15], [8.8, 15.0, 4.0]], "wall": true, "batch": "school partitions"},
@@ -737,18 +879,19 @@
       "rot": 180,
       "at": {"x": 13.19, "y": 13.27, "z": {"centre": 3.52}},
       "add": [
-        {"name": "moving corridor door south", "surface": "wood", "shape": "box", "box": [[13.164, 12.274, 0.012], [13.2, 13.265, 2.13]], "colour": "#A66E3E", "hinge": {"line": [[13.198, 12.276, 2.13], [13.198, 12.276, 0.012]], "max": 85, "door": 0}},
+        {"name": "moving corridor door south", "surface": "wood", "shape": "box", "box": [[13.164, 12.274, 0.012], [13.2, 13.269, 2.13]], "colour": "#A66E3E", "hinge": {"line": [[13.198, 12.276, 2.13], [13.198, 12.276, 0.012]], "max": 85, "door": 0}},
         {"name": "corridor door south kick plate", "surface": "metal", "shape": "box", "box": [[13.156, 12.31, 0.02], [13.208, 13.23, 0.2]], "colour": "#D9B44A", "on": "moving corridor door south"},
         {"name": "corridor door south porthole ring", "surface": "metal", "shape": "ring", "axis": [1, 0, 0], "hole": 0.8, "box": [[13.15, 12.815, 1.395], [13.214, 13.125, 1.705]], "colour": "#D9B44A", "on": "moving corridor door south"},
         {"name": "corridor door south porthole", "surface": "glass", "shape": "round", "axis": [1, 0, 0], "box": [[13.156, 12.842, 1.422], [13.208, 13.098, 1.678]], "colour": "#B6D6E4", "on": "moving corridor door south"},
         {"name": "corridor door south pull hall", "surface": "metal", "shape": "ring", "axis": [0, 1, 0], "hole": 0.72, "box": [[13.112, 13.157, 0.92], [13.176, 13.183, 1.18]], "colour": "#D9B44A", "on": "moving corridor door south"},
         {"name": "corridor door south pull corridor", "surface": "metal", "shape": "ring", "axis": [0, 1, 0], "hole": 0.72, "box": [[13.188, 13.157, 0.92], [13.252, 13.183, 1.18]], "colour": "#D9B44A", "on": "moving corridor door south"},
-        {"name": "moving corridor door north", "surface": "wood", "shape": "box", "box": [[13.164, 13.275, 0.012], [13.2, 14.266, 2.13]], "colour": "#A66E3E", "hinge": {"line": [[13.198, 14.264, 0.012], [13.198, 14.264, 2.13]], "max": 85, "door": 0}},
+        {"name": "moving corridor door north", "surface": "wood", "shape": "box", "box": [[13.164, 13.271, 0.012], [13.2, 14.266, 2.13]], "colour": "#A66E3E", "hinge": {"line": [[13.198, 14.264, 0.012], [13.198, 14.264, 2.13]], "max": 85, "door": 0}},
         {"name": "corridor door north kick plate", "surface": "metal", "shape": "box", "box": [[13.156, 13.31, 0.02], [13.208, 14.23, 0.2]], "colour": "#D9B44A", "on": "moving corridor door north"},
         {"name": "corridor door north porthole ring", "surface": "metal", "shape": "ring", "axis": [1, 0, 0], "hole": 0.8, "box": [[13.15, 13.415, 1.395], [13.214, 13.725, 1.705]], "colour": "#D9B44A", "on": "moving corridor door north"},
         {"name": "corridor door north porthole", "surface": "glass", "shape": "round", "axis": [1, 0, 0], "box": [[13.156, 13.442, 1.422], [13.208, 13.698, 1.678]], "colour": "#B6D6E4", "on": "moving corridor door north"},
         {"name": "corridor door north pull hall", "surface": "metal", "shape": "ring", "axis": [0, 1, 0], "hole": 0.72, "box": [[13.112, 13.357, 0.92], [13.176, 13.383, 1.18]], "colour": "#D9B44A", "on": "moving corridor door north"},
-        {"name": "corridor door north pull corridor", "surface": "metal", "shape": "ring", "axis": [0, 1, 0], "hole": 0.72, "box": [[13.188, 13.357, 0.92], [13.252, 13.383, 1.18]], "colour": "#D9B44A", "on": "moving corridor door north"}
+        {"name": "corridor door north pull corridor", "surface": "metal", "shape": "ring", "axis": [0, 1, 0], "hole": 0.72, "box": [[13.188, 13.357, 0.92], [13.252, 13.383, 1.18]], "colour": "#D9B44A", "on": "moving corridor door north"},
+        {"name": "corridor door meeting strip", "surface": "wood", "shape": "box", "box": [[13.158, 13.256, 0.012], [13.206, 13.27, 2.13]], "colour": "#6E4726", "on": "moving corridor door south"}
       ]
     },
     {
@@ -849,18 +992,6 @@
     {"name": "biology plant", "tag": "grabbable", "material": "ceramic", "mass": 0.82, "source": {"model": "potted_aloe"}, "fit": {"x": 0.25, "y": 0.25, "z": 0.36}, "at": {"x": 21.62, "y": 5.05, "z": {"bottom": 0.781}}},
     {"name": "science stool", "tag": "grabbable", "material": "metal", "mass": 3.2, "source": {"model": "shop_stool"}, "fit": {"z": 0.52}, "at": {"x": 20.82, "y": 4.40}},
     {"name": "reading beanbag", "tag": "fixed", "material": "cloth", "source": {"model": "beanbag_chair"}, "fit": {"x": 0.88}, "rot": 135, "at": {"x": 21.10, "y": 1.15}},
-    {
-      "name": "music saxophone",
-      "add": [
-        {"name": "octave key screw", "shape": "box", "box": [[18.826, 0.224, 1.592], [18.837, 0.235, 1.604]], "colour": "#ecb340", "surface": "metal"}
-      ],
-      "tag": "fixed",
-      "surface": "metal",
-      "source": {"model": "saxophone"},
-      "fit": {"z": 0.68},
-      "rot": 180,
-      "at": {"x": 18.85, "y": 0.22, "z": {"bottom": 1.041}}
-    },
     {"name": "classroom landscape print", "tag": "fixed", "material": "picture_frame", "source": {"model": "valley_print"}, "fit": {"x": 0.90, "y": 0.045, "z": 0.56}, "rot": 180, "at": {"x": 17.20, "flush": "south", "z": {"bottom": 2.94}}},
     {"name": "classroom outlet east", "tag": "fixed", "material": "plastic", "source": {"model": "wall_outlet"}, "fit": {"z": 0.115}, "at": {"y": 2.50, "flush": "east", "z": {"centre": 0.32}}},
     {"name": "classroom register east", "tag": "fixed", "surface": "metal", "source": {"model": "wall_register"}, "fit": {"y": 0.58}, "rot": 180, "at": {"y": 1.525, "flush": "east", "z": {"centre": 0.34}}},
@@ -874,7 +1005,469 @@
     {"name": "classroom ceiling lamp 3", "tag": "fixed", "surface": "metal", "behaviour": "lamp", "source": {"model": "ceiling_dome"}, "fit": {"x": 0.44}, "at": {"x": 15.60, "y": 8.20, "z": "ceiling"}},
     {"name": "classroom ceiling lamp 4", "tag": "fixed", "surface": "metal", "behaviour": "lamp", "source": {"model": "ceiling_dome"}, "fit": {"x": 0.44}, "at": {"x": 19.60, "y": 8.20, "z": "ceiling"}},
     {"name": "office ceiling lamp", "tag": "fixed", "surface": "metal", "behaviour": "lamp", "source": {"model": "ceiling_dome"}, "fit": {"x": 0.42}, "at": {"x": 5.3, "y": 2.1, "z": "ceiling"}},
-    {"name": "corridor ceiling lamp", "tag": "fixed", "surface": "metal", "behaviour": "lamp", "source": {"model": "ceiling_dome"}, "fit": {"x": 0.42}, "at": {"x": 17.66, "y": 13.3, "z": "ceiling"}}
+    {"name": "corridor ceiling lamp", "tag": "fixed", "surface": "metal", "behaviour": "lamp", "source": {"model": "ceiling_dome"}, "fit": {"x": 0.42}, "at": {"x": 17.66, "y": 13.3, "z": "ceiling"}},
+    {
+      "name": "office phone",
+      "tag": "opens",
+      "material": "plastic",
+      "behaviour": "phone",
+      "note": "The general office telephone, its keys toward the clerk. Lift the handset for the dial tone.",
+      "source": {"model": "toy_phone"},
+      "colour": "#8C221E",
+      "fit": {"x": 0.18},
+      "at": {"x": 8.23, "y": 1.7, "z": {"bottom": 0.761}},
+      "split": [{"name": "moving phone handset", "colour": "#8C221E", "pieces": true, "loose": true, "material": "plastic", "any": [{"box": [[8.255, 1.68, 0.863], [8.29, 1.72, 0.883]]}, {"box": [[8.255, 1.595, 0.843], [8.29, 1.625, 0.863]]}, {"box": [[8.255, 1.775, 0.843], [8.29, 1.805, 0.863]]}]}, {"name": "phone keypad", "surface": "plastic", "pieces": true, "project": true, "box": [[8.17, 1.68, 0.808], [8.2, 1.72, 0.838]]}]
+    },
+    {"name": "office mug", "tag": "grabbable", "material": "ceramic", "vessel": {}, "colour": "#E06754", "source": {"model": "mug"}, "fit": {"z": 0.1}, "rot": 205, "at": {"x": 7.95, "y": 1.8, "z": {"bottom": 0.761}}},
+    {"name": "office post", "tag": "grabbable", "material": "paper", "source": {"model": "letters"}, "fit": {"y": 0.2}, "rot": 6, "at": {"x": 8.27, "y": 1.125, "z": {"bottom": 0.769}}},
+    {"name": "office keys", "tag": "grabbable", "material": "metal", "mass": 0.09, "source": {"model": "house_keys"}, "fit": {"y": 0.13}, "rot": 65, "at": {"x": 8.02, "y": 0.66, "z": {"bottom": 0.539}}},
+    {
+      "name": "clerk chair",
+      "tag": "grabbable",
+      "material": "metal",
+      "mass": 9,
+      "behaviour": "couch",
+      "note": "Pat the seat to sit. Drag it by its back.",
+      "source": {"model": "wall_box"},
+      "colour": "#3A72C4",
+      "fit": {"x": 0.45, "y": 0.5, "z": 0.07},
+      "at": {"x": 7.22, "y": 1.42, "z": {"bottom": 0.43}},
+      "add": [
+        {"name": "clerk chair foot", "surface": "metal", "shape": "star", "axis": [0, 0, 1], "box": [[6.97, 1.17, 0], [7.47, 1.67, 0.045]], "colour": "#495174"},
+        {"name": "clerk chair column", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[7.195, 1.395, 0.04], [7.245, 1.445, 0.44]], "colour": "#C9D1D6"},
+        {"name": "clerk chair back post", "surface": "metal", "shape": "box", "box": [[6.983, 1.39, 0.45], [7.007, 1.45, 0.78]], "colour": "#495174"},
+        {"name": "clerk chair back", "surface": "cloth", "shape": "ball", "box": [[6.983, 1.2, 0.62], [7.045, 1.64, 0.94]], "colour": "#3A72C4"}
+      ]
+    },
+    {
+      "name": "visitor book",
+      "tag": "grabbable",
+      "material": "paper",
+      "mass": 0.4,
+      "note": "Everyone who comes in signs it. It lies on the hall side, clear of the shutter.",
+      "source": {"model": "wall_box"},
+      "colour": "#8C221E",
+      "fit": {"x": 0.19, "y": 0.27, "z": 0.012},
+      "at": {"x": 8.905, "y": 1.62, "z": {"bottom": 1.153}},
+      "add": [
+        {"name": "visitor book page south", "surface": "paper", "shape": "box", "box": [[8.817, 1.492, 1.165], [8.993, 1.617, 1.174]], "colour": "#F5EFE0"},
+        {"name": "visitor book page north", "surface": "paper", "shape": "box", "box": [[8.817, 1.623, 1.165], [8.993, 1.748, 1.174]], "colour": "#F5EFE0"},
+        {"name": "visitor book pencil", "surface": "wood", "shape": "round", "axis": [0, 1, 0], "box": [[8.935, 1.64, 1.174], [8.943, 1.74, 1.182]], "colour": "#F2D45C"}
+      ]
+    },
+    {
+      "name": "office chime",
+      "tag": "opens",
+      "surface": "wood",
+      "behaviour": "door_chime",
+      "note": "Two brass tubes in a frame on the hatch counter, for a visitor to strike with a finger. The short one is the higher note.",
+      "source": {"model": "wall_box"},
+      "colour": "#A66E3E",
+      "fit": {"x": 0.032, "y": 0.27, "z": 0.026},
+      "at": {"x": 8.9, "y": 0.735, "z": {"bottom": 1.4}},
+      "add": [
+        {"name": "doorbell chime tube 1", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[8.888, 0.683, 1.245], [8.912, 0.707, 1.404]], "colour": "#D9B44A"},
+        {"name": "doorbell chime tube 2", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[8.888, 0.763, 1.205], [8.912, 0.787, 1.404]], "colour": "#D9B44A"},
+        {"name": "moving doorbell chime plunger", "surface": "metal", "shape": "round", "axis": [0, 1, 0], "box": [[8.895, 0.716, 1.376], [8.905, 0.754, 1.386]], "colour": "#C9D1D6"}
+      ]
+    },
+    {
+      "name": "folder pack early",
+      "tag": "grabbable",
+      "material": "paper",
+      "mass": 0.6,
+      "source": {"model": "wall_box"},
+      "colour": "#F2D45C",
+      "fit": {"x": 0.3, "y": 0.052, "z": 0.19},
+      "at": {"x": 7.42, "y": 3.626, "z": {"bottom": 0.739}},
+      "add": [
+        {"name": "folder pack early card 2", "surface": "paper", "shape": "box", "box": [[7.282, 3.652, 0.739], [7.54, 3.702, 0.937]], "colour": "#E06754"},
+        {"name": "folder pack early card 3", "surface": "paper", "shape": "box", "box": [[7.294, 3.704, 0.739], [7.57, 3.754, 0.945]], "colour": "#F5EFE0"},
+        {"name": "folder pack early tab", "surface": "paper", "shape": "box", "box": [[7.32, 3.702, 0.929], [7.39, 3.708, 0.971]], "colour": "#D9443F"}
+      ]
+    },
+    {
+      "name": "folder pack late",
+      "tag": "grabbable",
+      "material": "paper",
+      "mass": 0.6,
+      "source": {"model": "wall_box"},
+      "colour": "#F5EFE0",
+      "fit": {"x": 0.3, "y": 0.052, "z": 0.19},
+      "at": {"x": 7.44, "y": 3.666, "z": {"bottom": 0.449}},
+      "add": [
+        {"name": "folder pack late card 2", "surface": "paper", "shape": "box", "box": [[7.302, 3.692, 0.449], [7.56, 3.742, 0.647]], "colour": "#4FA6DC"},
+        {"name": "folder pack late card 3", "surface": "paper", "shape": "box", "box": [[7.314, 3.744, 0.449], [7.59, 3.794, 0.655]], "colour": "#F2D45C"},
+        {"name": "folder pack late tab", "surface": "paper", "shape": "box", "box": [[7.34, 3.742, 0.639], [7.41, 3.748, 0.681]], "colour": "#D9443F"}
+      ]
+    },
+    {
+      "name": "biscuit tin",
+      "tag": "grabbable",
+      "material": "sheet_metal",
+      "mass": 0.5,
+      "note": "Filed under B, at the bottom.",
+      "source": {"model": "wall_box"},
+      "colour": "#D9443F",
+      "fit": {"x": 0.24, "y": 0.17, "z": 0.08},
+      "at": {"x": 7.42, "y": 3.72, "z": {"bottom": 0.16}},
+      "add": [
+        {"name": "biscuit tin lid", "surface": "metal", "shape": "box", "box": [[7.296, 3.631, 0.234], [7.544, 3.809, 0.26]], "colour": "#F2D45C"},
+        {"name": "biscuit on the lid", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[7.37, 3.67, 0.259], [7.47, 3.77, 0.264]], "colour": "#B9824E"}
+      ]
+    },
+    {
+      "name": "office clock",
+      "tag": "fixed",
+      "surface": "metal",
+      "behaviour": "mantel_clock",
+      "note": "It keeps the same time as every other clock.",
+      "source": {"model": "round_plate"},
+      "colour": "#8C221E",
+      "fit": {"z": 0.33999999999999997},
+      "rot": 270,
+      "at": {"x": 7.42, "y": 3.98, "z": {"centre": 2.2}},
+      "add": [
+        {"name": "clock face", "surface": "glass", "shape": "round", "axis": [0, -1, 0], "box": [[7.27, 3.962, 2.05], [7.57, 3.97, 2.35]], "colour": "#F4F1E6"},
+        {"name": "moving clock hour hand", "surface": "metal", "shape": "box", "box": [[7.414, 3.958, 2.2], [7.426, 3.9625, 2.278]], "colour": "#2B2530"},
+        {"name": "moving clock minute hand", "surface": "metal", "shape": "box", "box": [[7.416, 3.954, 2.2], [7.424, 3.9625, 2.318]], "colour": "#D9443F"}
+      ]
+    },
+    {
+      "name": "announcement set",
+      "tag": "opens",
+      "surface": "metal",
+      "note": "The clerk plays the chime, then talks into the microphone. The dials click round.",
+      "source": {"model": "wall_box"},
+      "colour": "#49759D",
+      "fit": {"x": 0.46, "y": 0.24, "z": 0.085},
+      "at": {"x": 6.42, "y": 0.2, "z": {"bottom": 0.78}},
+      "add": [
+        {"name": "announcement set panel", "surface": "metal", "shape": "box", "box": [[6.22, 0.319, 0.795], [6.62, 0.323, 0.85]], "colour": "#F5EFE0"},
+        {"name": "announcement set rail back", "surface": "wood", "shape": "box", "box": [[6.23, 0.135, 0.864], [6.61, 0.16, 0.8755]], "colour": "#6E4726"},
+        {"name": "announcement set rail front", "surface": "wood", "shape": "box", "box": [[6.23, 0.23, 0.864], [6.61, 0.265, 0.8755]], "colour": "#6E4726"},
+        {"name": "moving announcement dial 1", "surface": "plastic", "shape": "round", "axis": [0, 1, 0], "box": [[6.251, 0.323, 0.804], [6.289, 0.345, 0.842]], "colour": "#2B2530", "mark": "#F5EFE0", "knob": {"axis": [0, 1, 0]}},
+        {"name": "moving announcement dial 2", "surface": "plastic", "shape": "round", "axis": [0, 1, 0], "box": [[6.551, 0.323, 0.804], [6.589, 0.345, 0.842]], "colour": "#2B2530", "mark": "#F5EFE0", "knob": {"axis": [0, 1, 0]}}
+      ]
+    },
+    {
+      "name": "announcement chime",
+      "tag": "fixed",
+      "surface": "metal",
+      "behaviour": "xylophone",
+      "note": "Six bars, C to A, for the notes that go before an announcement.",
+      "source": {"model": "wall_box"},
+      "colour": "#2B2530",
+      "fit": {"x": 0.36, "y": 0.03, "z": 0.006},
+      "at": {"x": 6.42, "y": 0.196, "z": {"bottom": 0.866}},
+      "add": [
+        {"name": "moving xylophone bar 1", "surface": "metal", "shape": "box", "box": [[6.5515, 0.1, 0.874], [6.6035, 0.3, 0.886]], "colour": "#D9443F", "button": {"push": [0, 0, -1], "travel": 0.004}},
+        {"name": "moving xylophone bar 2", "surface": "metal", "shape": "box", "box": [[6.4885, 0.109, 0.874], [6.5405, 0.291, 0.886]], "colour": "#E0672B", "button": {"push": [0, 0, -1], "travel": 0.004}},
+        {"name": "moving xylophone bar 3", "surface": "metal", "shape": "box", "box": [[6.4255, 0.118, 0.874], [6.4775, 0.282, 0.886]], "colour": "#F2D45C", "button": {"push": [0, 0, -1], "travel": 0.004}},
+        {"name": "moving xylophone bar 4", "surface": "metal", "shape": "box", "box": [[6.3625, 0.127, 0.874], [6.4145, 0.273, 0.886]], "colour": "#4FA35A", "button": {"push": [0, 0, -1], "travel": 0.004}},
+        {"name": "moving xylophone bar 5", "surface": "metal", "shape": "box", "box": [[6.2995, 0.136, 0.874], [6.3515, 0.264, 0.886]], "colour": "#4FA6DC", "button": {"push": [0, 0, -1], "travel": 0.004}},
+        {"name": "moving xylophone bar 6", "surface": "metal", "shape": "box", "box": [[6.2365, 0.145, 0.874], [6.2885, 0.255, 0.886]], "colour": "#8E63B8", "button": {"push": [0, 0, -1], "travel": 0.004}}
+      ]
+    },
+    {
+      "name": "microphone",
+      "tag": "grabbable",
+      "material": "metal",
+      "mass": 0.45,
+      "source": {"model": "wall_box"},
+      "colour": "#2B2530",
+      "fit": {"x": 0.09, "y": 0.09, "z": 0.022},
+      "at": {"x": 6.79, "y": 0.26, "z": {"bottom": 0.781}},
+      "add": [
+        {"name": "microphone stem", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[6.783, 0.253, 0.8], [6.797, 0.267, 0.985]], "colour": "#C9D1D6"},
+        {"name": "microphone head", "surface": "metal", "shape": "ball", "box": [[6.76, 0.23, 0.985], [6.82, 0.29, 1.06]], "colour": "#C9D1D6"}
+      ]
+    },
+    {
+      "name": "duplicator",
+      "tag": "opens",
+      "surface": "metal",
+      "note": "A hand-cranked copier. The crank turns the drum.",
+      "source": {"model": "wall_box"},
+      "colour": "#607B98",
+      "fit": {"x": 0.38, "y": 0.26, "z": 0.09},
+      "at": {"x": 5.5, "y": 0.21, "z": {"bottom": 0.78}},
+      "add": [
+        {"name": "duplicator cheek east", "surface": "metal", "shape": "box", "box": [[5.65, 0.12, 0.86], [5.67, 0.3, 1.03]], "colour": "#607B98"},
+        {"name": "duplicator cheek west", "surface": "metal", "shape": "box", "box": [[5.33, 0.12, 0.86], [5.35, 0.3, 1.03]], "colour": "#607B98"},
+        {"name": "duplicator axle", "surface": "metal", "shape": "round", "axis": [1, 0, 0], "box": [[5.317, 0.198, 0.978], [5.66, 0.222, 1.002]], "colour": "#2B2530"},
+        {"name": "duplicator feed tray", "surface": "metal", "shape": "box", "box": [[5.37, 0.33, 0.868], [5.63, 0.41, 0.878]], "colour": "#C9D1D6"},
+        {"name": "duplicator paper", "surface": "paper", "shape": "box", "box": [[5.395, 0.31, 0.878], [5.605, 0.405, 0.892]], "colour": "#F5EFE0"},
+        {"name": "moving duplicator drum", "surface": "metal", "shape": "round", "axis": [1, 0, 0], "box": [[5.354, 0.125, 0.905], [5.646, 0.295, 1.075]], "colour": "#C9D1D6", "spin": {"axis": [1, 0, 0], "drag": 1.4, "click": "spin_click"}},
+        {"name": "duplicator stencil", "surface": "paper", "shape": "box", "box": [[5.4, 0.18, 1.068], [5.6, 0.24, 1.078]], "colour": "#8E63B8", "on": "moving duplicator drum"},
+        {"name": "duplicator crank", "surface": "metal", "shape": "box", "box": [[5.31, 0.197, 0.915], [5.324, 0.223, 0.998]], "colour": "#2B2530", "on": "moving duplicator drum"},
+        {"name": "duplicator crank handle", "surface": "wood", "shape": "round", "axis": [1, 0, 0], "box": [[5.245, 0.196, 0.916], [5.312, 0.224, 0.944]], "colour": "#D9443F", "on": "moving duplicator drum"}
+      ]
+    },
+    {
+      "name": "office basket",
+      "tag": "fixed",
+      "surface": "metal",
+      "note": "A bin, and a missed throw beside it.",
+      "source": {"model": "wall_box"},
+      "colour": "#8C221E",
+      "fit": {"x": 0.18, "y": 0.18, "z": 0.016},
+      "at": {"x": 7.36, "y": 0.22, "z": {"bottom": 0}},
+      "add": [
+        {"name": "office basket side", "surface": "metal", "shape": "ring", "axis": [0, 0, 1], "hole": 0.9, "box": [[7.23, 0.09, 0.01], [7.49, 0.35, 0.3]], "colour": "#8C221E"},
+        {"name": "office basket rim", "surface": "metal", "shape": "ring", "axis": [0, 0, 1], "hole": 0.84, "box": [[7.22, 0.08, 0.285], [7.5, 0.36, 0.31]], "colour": "#D9443F"},
+        {"name": "paper ball out", "surface": "paper", "shape": "ball", "box": [[7.56, 0.39, 0.001], [7.63, 0.46, 0.065]], "colour": "#F5EFE0", "loose": true, "material": "paper", "mass": 0.02}
+      ]
+    },
+    {"name": "health cot", "tag": "fixed", "surface": "cloth", "behaviour": "couch", "note": "The cot in the health corner. Pat it to sit down.", "source": {"model": "wall_box"}, "colour": "#C68B53", "fit": {"x": 0.69, "y": 1.84, "z": 0.44}, "at": {"x": 4.225, "y": 1.08, "z": {"bottom": 0}}},
+    {"name": "cot pillow", "tag": "fixed", "surface": "cloth", "source": {"model": "wall_box"}, "colour": "#F4F1E6", "fit": {"x": 0.46, "y": 0.34, "z": 0.1}, "at": {"x": 4.24, "y": 0.42, "z": {"bottom": 0.44}}},
+    {
+      "name": "curtain rail",
+      "tag": "fixed",
+      "surface": "metal",
+      "note": "The rail over the cot. Draw the curtain along it by its edge.",
+      "source": {"model": "wall_box"},
+      "colour": "#C9D1D6",
+      "fit": {"x": 0.026, "y": 2.04, "z": 0.026},
+      "at": {"x": 4.78, "y": 1.09, "z": {"bottom": 2.115}},
+      "add": [
+        {"name": "curtain rail drop south", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[4.774, 0.244, 2.14], [4.786, 0.256, 4]], "colour": "#C9D1D6"},
+        {"name": "curtain rail drop north", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[4.774, 2.034, 2.14], [4.786, 2.046, 4]], "colour": "#C9D1D6"},
+        {"name": "moving cot curtain", "shape": "box", "box": [[4.775, 0.1, 0.42], [4.785, 1.24, 2.112]], "colour": "#F2D45C", "cloth": "curtain"}
+      ]
+    },
+    {
+      "name": "first aid cupboard",
+      "tag": "opens",
+      "surface": "metal",
+      "note": "A white cupboard with a green cross. Its door opens away from the principal's doorway.",
+      "source": {"model": "wall_box"},
+      "colour": "#F4F1E6",
+      "fit": {"x": 0.012, "y": 0.42, "z": 0.48},
+      "at": {"x": 3.874, "y": 2.33, "z": {"bottom": 1.26}},
+      "add": [
+        {"name": "first aid base", "surface": "metal", "shape": "box", "box": [[3.88, 2.12, 1.26], [4.03, 2.54, 1.274]], "colour": "#F4F1E6"},
+        {"name": "first aid top", "surface": "metal", "shape": "box", "box": [[3.88, 2.12, 1.726], [4.03, 2.54, 1.74]], "colour": "#F4F1E6"},
+        {"name": "first aid side south", "surface": "metal", "shape": "box", "box": [[3.88, 2.12, 1.274], [4.03, 2.134, 1.726]], "colour": "#F4F1E6"},
+        {"name": "first aid side north", "surface": "metal", "shape": "box", "box": [[3.88, 2.526, 1.274], [4.03, 2.54, 1.726]], "colour": "#F4F1E6"},
+        {"name": "first aid shelf", "surface": "metal", "shape": "box", "box": [[3.88, 2.134, 1.5], [4.018, 2.526, 1.51]], "colour": "#F4F1E6"},
+        {"name": "moving first aid door", "surface": "metal", "shape": "box", "box": [[4.031, 2.12, 1.26], [4.047, 2.54, 1.74]], "colour": "#F4F1E6", "hinge": {"line": [[4.047000000000001, 2.12, 1.74], [4.047000000000001, 2.12, 1.26]], "max": 110}},
+        {"name": "first aid cross upright", "surface": "metal", "shape": "box", "box": [[4.046, 2.3, 1.4], [4.05, 2.36, 1.6]], "colour": "#19534E", "on": "moving first aid door"},
+        {"name": "first aid cross bar", "surface": "metal", "shape": "box", "box": [[4.046, 2.23, 1.47], [4.0505, 2.43, 1.53]], "colour": "#19534E", "on": "moving first aid door"},
+        {"name": "first aid knob", "surface": "metal", "shape": "ball", "box": [[4.044, 2.485, 1.485], [4.074, 2.515, 1.515]], "colour": "#C9D1D6", "on": "moving first aid door"},
+        {"name": "plaster tin", "surface": "metal", "shape": "box", "box": [[3.92, 2.25, 1.511], [3.99, 2.37, 1.545]], "colour": "#E06754", "loose": true, "material": "metal", "mass": 0.08}
+      ]
+    },
+    {"name": "health stool", "tag": "grabbable", "material": "metal", "mass": 3.4, "source": {"model": "shop_stool"}, "fit": {"z": 0.52}, "rot": 24, "at": {"x": 5.36, "y": 1.02}},
+    {"name": "waiting bench", "tag": "fixed", "surface": "wood", "behaviour": "couch", "note": "A settle for whoever is waiting. It faces the south windows.", "source": {"model": "wall_box"}, "colour": "#A66E3E", "fit": {"x": 1.32, "y": 0.39, "z": 0.449}, "at": {"x": 5.65, "y": 3.785, "z": {"bottom": 0}}},
+    {"name": "office landscape print", "tag": "fixed", "material": "picture_frame", "source": {"model": "valley_print"}, "fit": {"x": 0.86, "y": 0.045, "z": 0.536}, "at": {"x": 5.65, "y": 3.969, "z": {"bottom": 1.42}}},
+    {
+      "name": "principal chair",
+      "tag": "grabbable",
+      "material": "metal",
+      "mass": 16,
+      "behaviour": "couch",
+      "note": "Pat the seat to sit behind the desk. Drag it by its arms or back.",
+      "source": {"model": "wall_box"},
+      "colour": "#7FC4C9",
+      "fit": {"x": 0.54, "y": 0.11, "z": 0.72},
+      "at": {"x": 1.64, "y": 3.05, "z": {"bottom": 0.42}},
+      "add": [
+        {"name": "principal chair seat", "surface": "cloth", "shape": "box", "box": [[1.37, 2.58, 0.36], [1.91, 3.01, 0.47]], "colour": "#7FC4C9"},
+        {"name": "principal chair arm west", "surface": "wood", "shape": "box", "box": [[1.325, 2.64, 0.61], [1.395, 3.04, 0.66]], "colour": "#6E4726"},
+        {"name": "principal chair arm east", "surface": "wood", "shape": "box", "box": [[1.885, 2.64, 0.61], [1.955, 3.04, 0.66]], "colour": "#6E4726"},
+        {"name": "principal chair column", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[1.605, 2.805, 0.04], [1.675, 2.875, 0.37]], "colour": "#C9D1D6"},
+        {"name": "principal chair foot", "surface": "metal", "shape": "star", "axis": [0, 0, 1], "box": [[1.35, 2.55, 0], [1.93, 3.13, 0.05]], "colour": "#495174"}
+      ]
+    },
+    {
+      "name": "visitor chair west",
+      "tag": "grabbable",
+      "material": "wood",
+      "mass": 4.5,
+      "behaviour": "couch",
+      "source": {"model": "wall_box"},
+      "colour": "#E06754",
+      "fit": {"x": 0.44, "y": 0.4, "z": 0.035},
+      "at": {"x": 1.16, "y": 0.76, "z": {"bottom": 0.425}},
+      "add": [
+        {"name": "visitor chair west back", "surface": "wood", "shape": "box", "box": [[0.955, 0.562, 0.45], [1.365, 0.592, 0.83]], "colour": "#E06754"},
+        {"name": "visitor chair west column", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[1.138, 0.738, 0.02], [1.182, 0.782, 0.43]], "colour": "#C9D1D6"},
+        {"name": "visitor chair west foot", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[0.96, 0.56, 0], [1.36, 0.96, 0.024]], "colour": "#495174"}
+      ]
+    },
+    {
+      "name": "visitor chair east",
+      "tag": "grabbable",
+      "material": "wood",
+      "mass": 4.5,
+      "behaviour": "couch",
+      "source": {"model": "wall_box"},
+      "colour": "#E06754",
+      "fit": {"x": 0.44, "y": 0.4, "z": 0.035},
+      "at": {"x": 2.18, "y": 0.7, "z": {"bottom": 0.425}},
+      "add": [
+        {"name": "visitor chair east back", "surface": "wood", "shape": "box", "box": [[1.975, 0.502, 0.45], [2.385, 0.532, 0.83]], "colour": "#E06754"},
+        {"name": "visitor chair east column", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[2.158, 0.678, 0.02], [2.202, 0.722, 0.43]], "colour": "#C9D1D6"},
+        {"name": "visitor chair east foot", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[1.98, 0.5, 0], [2.38, 0.9, 0.024]], "colour": "#495174"}
+      ]
+    },
+    {"name": "confiscated duck", "tag": "grabbable", "material": "rubber", "behaviour": "rubber_duck", "source": {"model": "rubber_duck"}, "fit": {"x": 0.1}, "rot": 130, "at": {"x": 2.17, "y": 2.17, "z": {"bottom": 0.539}}},
+    {
+      "name": "confiscated yo-yo",
+      "tag": "grabbable",
+      "material": "wood",
+      "mass": 0.06,
+      "source": {"model": "wall_box"},
+      "colour": "#F5EFE0",
+      "fit": {"x": 0.02, "y": 0.02, "z": 0.012},
+      "at": {"x": 2.33, "y": 2.1, "z": {"bottom": 0.56}},
+      "add": [
+        {"name": "yo-yo half lower", "surface": "wood", "shape": "round", "axis": [0, 0, 1], "box": [[2.3, 2.07, 0.539], [2.36, 2.13, 0.561]], "colour": "#D9443F"},
+        {"name": "yo-yo half upper", "surface": "wood", "shape": "round", "axis": [0, 0, 1], "box": [[2.3, 2.07, 0.57], [2.36, 2.13, 0.592]], "colour": "#D9443F"}
+      ]
+    },
+    {
+      "name": "principal stamp pad",
+      "tag": "fixed",
+      "surface": "metal",
+      "source": {"model": "wall_box"},
+      "colour": "#2B2530",
+      "fit": {"x": 0.12, "y": 0.09, "z": 0.014},
+      "at": {"x": 2.28, "y": 1.92, "z": {"bottom": 0.765}},
+      "add": [
+        {"name": "principal stamp pad felt", "surface": "cloth", "shape": "box", "box": [[2.23, 1.885, 0.778], [2.33, 1.955, 0.781]], "colour": "#8E63B8"},
+        {"name": "bouncy ball", "surface": "rubber", "shape": "ball", "box": [[2.34, 2, 0.54], [2.385, 2.045, 0.585]], "colour": "#4FA35A", "loose": true, "material": "rubber"}
+      ]
+    },
+    {
+      "name": "principal stamp",
+      "tag": "grabbable",
+      "material": "wood",
+      "mass": 0.12,
+      "source": {"model": "wall_box"},
+      "colour": "#6E4726",
+      "fit": {"x": 0.07, "y": 0.045, "z": 0.02},
+      "at": {"x": 2.28, "y": 1.92, "z": {"bottom": 0.782}},
+      "add": [
+        {"name": "principal stamp grip", "surface": "wood", "shape": "ball", "box": [[2.262, 1.902, 0.794], [2.298, 1.938, 0.872]], "colour": "#A66E3E"}
+      ]
+    },
+    {
+      "name": "principal book red",
+      "tag": "grabbable",
+      "material": "paper",
+      "mass": 0.7,
+      "source": {"model": "wall_box"},
+      "colour": "#BB3647",
+      "fit": {"x": 0.045, "y": 0.2, "z": 0.24},
+      "at": {"x": 2.075, "y": 3.835, "z": {"bottom": 0.881}},
+      "add": [
+        {"name": "principal book red pages", "surface": "paper", "shape": "box", "box": [[2.058, 3.742, 0.891], [2.092, 3.937, 1.122]], "colour": "#F5EFE0"}
+      ]
+    },
+    {
+      "name": "principal book blue",
+      "tag": "grabbable",
+      "material": "paper",
+      "mass": 0.7,
+      "source": {"model": "wall_box"},
+      "colour": "#3A72C4",
+      "fit": {"x": 0.045, "y": 0.2, "z": 0.22},
+      "at": {"x": 2.135, "y": 3.835, "z": {"bottom": 0.881}},
+      "add": [
+        {"name": "principal book blue pages", "surface": "paper", "shape": "box", "box": [[2.118, 3.742, 0.891], [2.152, 3.937, 1.102]], "colour": "#F5EFE0"}
+      ]
+    },
+    {"name": "principal side table", "tag": "fixed", "source": {"model": "hall_side_table"}, "fit": {"x": 0.36}, "at": {"x": 0.26, "y": 0.31}},
+    {"name": "principal plant", "tag": "fixed", "material": "ceramic", "source": {"model": "potted_aloe"}, "fit": {"x": 0.24, "y": 0.24, "z": 0.36}, "rot": 35, "at": {"x": 0.25, "y": 0.3, "z": {"bottom": 0.7405}}},
+    {"name": "principal fish picture", "tag": "fixed", "material": "picture_frame", "source": {"model": "fish_picture"}, "fit": {"z": 0.5}, "rot": 90, "at": {"x": 0.032, "y": 3.1, "z": {"bottom": 1.6}}},
+    {
+      "name": "cubby peg rail",
+      "tag": "fixed",
+      "surface": "wood",
+      "note": "Twelve pegs, one to a child. Hang a coat back up by its collar.",
+      "source": {"model": "wall_box"},
+      "colour": "#A66E3E",
+      "fit": {"x": 6.36, "y": 0.016, "z": 0.07},
+      "at": {"x": 17.8, "y": 11.624, "z": {"bottom": 1.19}},
+      "add": [
+        {"name": "moving cubby coat 2", "shape": "box", "box": [[15.21, 11.696, 0.6], [15.59, 11.7, 1.235]], "colour": "#F2C230", "cloth": "rag", "look": "coat", "rail": [[15.389, 11.668, 1.213], [15.411, 11.695, 1.235]]},
+        {"name": "moving cubby shirt 5", "shape": "box", "box": [[16.82, 11.696, 0.72], [17.18, 11.7, 1.235]], "colour": "#D9443F", "cloth": "rag", "look": "shirt", "rail": [[16.989, 11.668, 1.213], [17.011, 11.695, 1.235]]},
+        {"name": "moving cubby coat 7", "shape": "box", "box": [[17.8667, 11.696, 0.56], [18.2667, 11.7, 1.235]], "colour": "#3A72C4", "cloth": "rag", "look": "coat", "rail": [[18.0557, 11.668, 1.213], [18.0777, 11.695, 1.235]]},
+        {"name": "moving cubby shirt 10", "shape": "box", "box": [[19.4967, 11.696, 0.76], [19.8367, 11.7, 1.235]], "colour": "#4FA35A", "cloth": "rag", "look": "shirt", "rail": [[19.6557, 11.668, 1.213], [19.6777, 11.695, 1.235]]},
+        {"name": "moving cubby coat 11", "shape": "box", "box": [[20.02, 11.696, 0.64], [20.38, 11.7, 1.235]], "colour": "#8E63B8", "cloth": "rag", "look": "coat", "rail": [[20.189, 11.668, 1.213], [20.211, 11.695, 1.235]]}
+      ]
+    },
+    {"name": "cubby sneaker left", "tag": "grabbable", "material": "cloth", "source": {"model": "sneaker"}, "fit": {"x": 0.2}, "rot": 84, "at": {"x": 18.0067, "y": 11.79, "z": {"bottom": 0.096}}},
+    {"name": "cubby sneaker right", "tag": "grabbable", "material": "cloth", "source": {"model": "sneaker"}, "fit": {"x": 0.2}, "rot": 101, "at": {"x": 18.1267, "y": 11.8, "z": {"bottom": 0.096}}},
+    {
+      "name": "cubby backpack",
+      "tag": "grabbable",
+      "material": "cloth",
+      "mass": 1.1,
+      "source": {"model": "wall_box"},
+      "colour": "#4FA6DC",
+      "fit": {"x": 0.28, "y": 0.13, "z": 0.3},
+      "at": {"x": 16.4967, "y": 11.75, "z": {"bottom": 0.401}},
+      "add": [
+        {"name": "cubby backpack top", "surface": "cloth", "shape": "round", "axis": [1, 0, 0], "box": [[16.3597, 11.687, 0.636], [16.6337, 11.813, 0.762]], "colour": "#4FA6DC"},
+        {"name": "cubby backpack pocket", "surface": "cloth", "shape": "box", "box": [[16.3917, 11.81, 0.421], [16.6017, 11.85, 0.561]], "colour": "#F2D45C"},
+        {"name": "cubby backpack straps", "surface": "cloth", "shape": "ring", "axis": [0, 1, 0], "hole": 0.7, "box": [[16.3967, 11.67, 0.421], [16.5967, 11.688, 0.731]], "colour": "#F2D45C"},
+        {"name": "cubby backpack loop", "surface": "cloth", "shape": "ring", "axis": [0, 1, 0], "hole": 0.62, "box": [[16.4617, 11.742, 0.741], [16.5317, 11.758, 0.811]], "colour": "#F2D45C"}
+      ]
+    },
+    {
+      "name": "cubby lunch box",
+      "tag": "grabbable",
+      "material": "sheet_metal",
+      "mass": 0.5,
+      "source": {"model": "wall_box"},
+      "colour": "#4FA35A",
+      "fit": {"x": 0.23, "y": 0.1, "z": 0.15},
+      "at": {"x": 19.0933, "y": 11.78, "z": {"bottom": 1.421}},
+      "add": [
+        {"name": "cubby lunch box lid", "surface": "metal", "shape": "round", "axis": [1, 0, 0], "box": [[18.9803, 11.731, 1.521], [19.2063, 11.829, 1.619]], "colour": "#4FA35A"},
+        {"name": "cubby lunch box star", "surface": "metal", "shape": "star", "axis": [0, 1, 0], "box": [[19.0533, 11.829, 1.451], [19.1333, 11.8315, 1.531]], "colour": "#F2D45C"},
+        {"name": "cubby lunch box handle", "surface": "metal", "shape": "ring", "axis": [0, 1, 0], "hole": 0.76, "box": [[19.0433, 11.772, 1.581], [19.1433, 11.788, 1.667]], "colour": "#C9D1D6"}
+      ]
+    },
+    {"name": "recess bench", "tag": "fixed", "surface": "wood", "behaviour": "couch", "note": "For changing shoes. Pat it to sit and look along the cubbies.", "source": {"model": "wall_box"}, "colour": "#526C89", "fit": {"x": 1.54, "y": 0.37, "z": 0.438}, "at": {"x": 15.8, "y": 14.775, "z": {"bottom": 0}}},
+    {
+      "name": "lost property heap",
+      "tag": "fixed",
+      "surface": "cloth",
+      "note": "Jumpers nobody has asked for.",
+      "source": {"model": "wall_box"},
+      "colour": "#8E63B8",
+      "fit": {"x": 0.5, "y": 0.36, "z": 0.12},
+      "at": {"x": 17.93, "y": 14.72, "z": {"bottom": 0.031}},
+      "add": [
+        {"name": "lost jumper 1", "surface": "cloth", "shape": "ball", "box": [[17.7, 14.52, 0.08], [18.06, 14.8, 0.24]], "colour": "#E0672B"},
+        {"name": "lost jumper 2", "surface": "cloth", "shape": "ball", "box": [[17.88, 14.6, 0.09], [18.2, 14.92, 0.28]], "colour": "#4FA35A"},
+        {"name": "lost jumper 3", "surface": "cloth", "shape": "ball", "box": [[17.72, 14.68, 0.07], [17.98, 14.93, 0.23]], "colour": "#F5EFE0"},
+        {"name": "lost ball", "surface": "rubber", "shape": "ball", "box": [[17.5, 14.79, 0.032], [17.62, 14.91, 0.152]], "colour": "#F2D45C", "loose": true, "material": "rubber", "mass": 0.12}
+      ]
+    },
+    {"name": "lost umbrella", "tag": "grabbable", "material": "cloth", "mass": 0.46, "source": {"model": "umbrella"}, "fit": {"z": 0.84}, "at": {"x": 17.27, "y": 14.86, "z": {"bottom": 0.0305}}},
+    {"name": "lost sneaker", "tag": "grabbable", "material": "cloth", "source": {"model": "sneaker"}, "fit": {"x": 0.21}, "rot": 14, "at": {"x": 17.46, "y": 14.6, "z": {"bottom": 0.0305}}},
+    {"name": "corridor light switch", "tag": "moves", "material": "plastic", "behaviour": "light_switch", "source": {"model": "light_switch"}, "fit": {"z": 0.115}, "at": {"x": 14.36, "y": 11.6165, "z": {"centre": 1.2}}},
+    {
+      "name": "music saxophone",
+      "tag": "grabbable",
+      "material": "metal",
+      "mass": 1.5,
+      "has_place": true,
+      "behaviour": "saxophone",
+      "note": "The classroom horn. Let go of it over its cradle and it goes back.",
+      "source": {"model": "saxophone"},
+      "fit": {"z": 0.68},
+      "rot": 180,
+      "at": {"x": 18.85, "y": 0.22, "z": {"bottom": 1.041}},
+      "add": [
+        {"name": "octave key screw", "surface": "metal", "shape": "box", "box": [[18.826, 0.224, 1.592], [18.837, 0.235, 1.604]], "colour": "#ECB340"}
+      ]
+    }
   ],
   "cameras": [
     {"name": "1-street-to-entry-hall", "eye": [11.00, 0.55, 1.62], "look": [11.00, 14.50, 1.45]},
@@ -895,6 +1488,6 @@
     "ceiling": [3.95, 4.05],
     "sizes": {"chalk eraser": {"x": [0.15, 0.17], "y": [0.05, 0.065]}, "chalkboard slate": {"x": [6.5, 6.7], "z": [1.5, 1.6]}, "classroom side door": {"y": [0.88, 0.92], "z": [2.1, 2.18]}, "hall locker pair": {"y": [1.15, 1.25], "z": [1.78, 1.86]}, "classroom cupboard": {"y": [2.35, 2.45], "z": [0.85, 0.91]}, "hall ceiling lamp 1": {"x": [0.38, 0.46]}, "hatch counter": {"x": [0.58, 0.62], "y": [1.55, 1.65]}, "stair door": {"y": [0.88, 0.92], "z": [2.1, 2.18]}},
     "whole": {"classroom globe": {"z": [0.3, 0.38]}},
-    "tops": {"chalk ledge": [0.64, 0.68], "teacher desk top": [0.74, 0.78], "student desk 1 top": [0.66, 0.7], "classroom counter top": [0.89, 0.93], "waiting bench seat": [0.43, 0.47], "science table top": [0.76, 0.8], "hatch counter": [1.13, 1.17]}
+    "tops": {"chalk ledge": [0.64, 0.68], "teacher desk top": [0.74, 0.78], "student desk 1 top": [0.66, 0.7], "classroom counter top": [0.89, 0.93], "waiting bench seat": [0.43, 0.47], "science table top": [0.76, 0.8], "hatch counter": [1.13, 1.17], "office desk top": [0.74, 0.78], "principal desk top": [0.74, 0.79], "cubby seat": [0.38, 0.42]}
   }
 }

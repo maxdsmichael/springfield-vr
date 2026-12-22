@@ -366,6 +366,12 @@ func run(app: Node) -> void:
 			_count += 1
 	for door in oak:
 		door.set_angle(0.)
+	# The horn's solid shape is wider than its brass. Its cradle must hold it up when physics wakes it.
+	var horn: Carried = app.house.get_node("school/music saxophone").get_meta("carried")
+	horn.body.freeze = false
+	await _frames(72)
+	_check(horn.body.global_basis.y.angle_to(Vector3.UP) < .1, "music saxophone stands in its cradle")
+	horn.tidy()
 	app.player.spawn(Vector3(-72.0,-.34,6.36),0)
 	await _frames(42)
 	_check(app.get_node("Entrances").opened["row-03"],"church opens")
