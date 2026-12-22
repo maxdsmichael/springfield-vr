@@ -1190,6 +1190,15 @@ func _let_go(frame: int) -> void:
 				_show_loose(things[thing])
 
 
+# A film can see across a street in a single cut. Use the normal doorway
+# budget to prepare the next view without moving the eye or waking physics.
+func prepare_rooms(names: Array) -> void:
+	if on:
+		for room: String in names:
+			if _key_of.has(room):
+				_show_early(_key_of[room])
+
+
 # A group the eye will see in a moment, from the room it is stepping into (_look_ahead): it is held, and
 # switched on a few hundred things a frame (_show_more), unless it is drawn or held already.
 func _show_early(g: String) -> void:

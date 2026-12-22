@@ -7,6 +7,10 @@ const KICK_EYE := Vector3(-126.83,.71,9.04)
 const KICK_AIM := Vector3(-128.46,.17,7.56)
 const RATE := 24000.0 / 1001
 const FRAMES := 1885
+# The driveway sees through several windows at once. Start with the garage
+# so even a late seek into the preceding pan gets its tools ready first.
+const DRIVEWAY_ROOMS := ["garage","living-room","dining-room","front-porch","parents-bedroom",
+		"maggies-room","bathroom","stairwell","flanders","milhouse"]
 const CUTS := [0,160,219,266,312,362,452,483,503,533,647,747,839,935,996,1045,1142,
 		1168,1196,1211,1233,1254,1297,1438,1454,1629,1726,1810]
 const Batch := preload("res://town/exteriors/batch.gd")
@@ -348,6 +352,8 @@ func pose(frame: float) -> void:
 		_app.shells.lights.glazing.set_shader_parameter("camera_pass", start == 312)
 		_previous = shot
 		_app.house.view.settle()
+	if start == 1438:
+		_app.house.view.prepare_rooms(DRIVEWAY_ROOMS)
 
 
 func _skateboard() -> void:

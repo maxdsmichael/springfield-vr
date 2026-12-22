@@ -209,7 +209,11 @@ func _opening_cues(pilot: Node) -> void:
 	_check(cues._sax.global_position.x > -130.2, "solo reaches the locker hall")
 	var view: RoomView = pilot._app.house.view
 	var opening: float = pilot._drive._opener.opening
+	pilot.pose(1438.)
+	_check(view._held.has("room garage") and view.staged_shutter == null,
+		"garage is queued during the pan without operating the shutter")
 	pilot.pose(1484.)
+	_check(not view._early.has("room garage"), "a direct seek finishes the garage before drawing")
 	_check(view.drawn.has("room garage"), "garage is furnished before the shutter reveals it")
 	_check(pilot._board.visible and pilot._board.position.y > -.21, "driveway approach before lift-off")
 	pilot.pose(62.595*pilot.RATE)
