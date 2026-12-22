@@ -919,5 +919,684 @@
     "licence": "CC0-1.0",
     "coloured": true,
     "notes": "Rounded, tapered dark plum remote body with a red infrared window, built by tools/blender/make_hero_models.py. Its buttons and labels are added in the app (godot/lib/remote_control.gd)."
+  },
+  "lunch_table": {
+    "file": "lunch_table.glb",
+    "title": "Folding school lunch table with benches",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Two halves on tube frames with a gap where they fold. Seats twelve children."
+  },
+  "school_chair": {
+    "file": "school_chair.glb",
+    "title": "Child's stacking chair",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "One bent plastic sheet with a hand slot, on a bent tube frame."
+  },
+  "swivel_chair": {
+    "file": "swivel_chair.glb",
+    "title": "Swivel chair on five castors",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "The seat, back and their column are loose pieces above 0.30 m, so a room can make them turn."
+  },
+  "school_door_yellow": {
+    "file": "school_door_yellow.glb",
+    "title": "School door with a tall narrow window, yellow",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "A leaf 1.05 m wide with kick plates. The frame and the handles are added in the room."
+  },
+  "school_door_green": {
+    "file": "school_door_green.glb",
+    "title": "School door with a tall narrow window, green",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "The same leaf as school_door_yellow."
+  },
+  "wall_hoop": {
+    "file": "wall_hoop.glb",
+    "title": "Child-sized basketball ring and board",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Its origin is the wall behind the board, level with the ring. The middle of the ring is 0.53 m out."
+  },
+  "hoop_net": {
+    "file": "hoop_net.glb",
+    "title": "Basketball net",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Knotted cords, 0.35 m long, hung from z 0."
+  },
+  "school_range": {
+    "file": "school_range.glb",
+    "title": "Steel kitchen range",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Four burners and a hollow for models/oven.glb behind a loose door. Its burners stand where behaviours/stove.gd lights them."
+  },
+  "range_canopy": {
+    "file": "range_canopy.glb",
+    "title": "Steel range canopy and flue",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Hangs over a range and does nothing."
+  },
+  "pendant_row": {
+    "file": "pendant_row.glb",
+    "title": "Four opal globe lamps in a row",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Each globe is a loose piece, 2.9 m from the next."
+  },
+  "school_basin": {
+    "file": "school_basin.glb",
+    "title": "Wall-hung child's washbasin",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "With its spout and the trap under it. The taps are added in the room."
+  },
+  "floor_beanbag": {
+    "file": "floor_beanbag.glb",
+    "title": "Two-coloured beanbag",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "With a dent to sit in and its back pulled up."
+  },
+  "desk_globe": {
+    "file": "desk_globe.glb",
+    "title": "Schoolroom globe",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "The ball is a loose piece, so it can spin. The land on it is made up."
+  },
+  "book_row_a": {
+    "file": "book_row_a.glb",
+    "title": "Shelf of books, 0.40 m",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Eleven or so covers in seven colours, the last one leaning."
+  },
+  "book_row_b": {
+    "file": "book_row_b.glb",
+    "title": "Another shelf of books, 0.40 m",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "The same as book_row_a in another order."
+  },
+  "backpack_blue": {
+    "file": "backpack_blue.glb",
+    "title": "Child's backpack, blue and yellow",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "backpack_coral": {
+    "file": "backpack_coral.glb",
+    "title": "Child's backpack, coral and cream",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "lunch_box": {
+    "file": "lunch_box.glb",
+    "title": "Tin lunch box with a paper boat on it",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "milk_carton": {
+    "file": "milk_carton.glb",
+    "title": "Small milk carton with a plain label",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "lunch_tray": {
+    "file": "lunch_tray.glb",
+    "title": "Moulded lunch tray with four hollows",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "play_ball": {
+    "file": "play_ball.glb",
+    "title": "Rubber playground ball with a stripe",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "towel_dispenser": {
+    "file": "towel_dispenser.glb",
+    "title": "Hooded paper towel holder",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "The roll is a loose piece, for behaviours/paper_roll.gd."
+  },
+  "mop": {
+    "file": "mop.glb",
+    "title": "String mop",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "mop_bucket": {
+    "file": "mop_bucket.glb",
+    "title": "Mop bucket on castors with a wringing sieve",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Hollow, so it can hold water."
+  },
+  "exit_sign": {
+    "file": "exit_sign.glb",
+    "title": "Green exit sign",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "fire_extinguisher": {
+    "file": "fire_extinguisher.glb",
+    "title": "Fire extinguisher in a wall bracket",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "The bracket is a loose piece, so the bottle can be lifted out."
+  },
+  "microphone_stand": {
+    "file": "microphone_stand.glb",
+    "title": "Microphone on a stand",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "The microphone is a loose piece above the clip."
+  },
+  "rain_boots": {
+    "file": "rain_boots.glb",
+    "title": "Pair of child's rain boots",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "raincoat_yellow": {
+    "file": "raincoat_yellow.glb",
+    "title": "Child's raincoat on a peg, yellow",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "raincoat_blue": {
+    "file": "raincoat_blue.glb",
+    "title": "Child's raincoat on a peg, blue",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "peg_rail": {
+    "file": "peg_rail.glb",
+    "title": "Rail of eight coat pegs",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "river_south": {
+    "file": "river_south.glb",
+    "title": "Painted river with paper boats, south stretch",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "A wall painting for the school commons, 4.57 m long, with its own motto."
+  },
+  "river_north": {
+    "file": "river_north.glb",
+    "title": "Painted river with paper boats, north stretch",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "The same river past the doorway, 4.87 m long."
+  },
+  "boat_sign_reading": {
+    "file": "boat_sign_reading.glb",
+    "title": "Paper boat sign carrying a book",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "boat_sign_girls": {
+    "file": "boat_sign_girls.glb",
+    "title": "Paper boat sign carrying a girl",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "boat_sign_boys": {
+    "file": "boat_sign_boys.glb",
+    "title": "Paper boat sign carrying a boy",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "boat_sign_kitchen": {
+    "file": "boat_sign_kitchen.glb",
+    "title": "Paper boat sign carrying a fork and spoon",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "notice_board": {
+    "file": "notice_board.glb",
+    "title": "School notice board",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Cork in an oak frame with our own notices, 2.4 m wide."
+  },
+  "notice_lost": {
+    "file": "notice_lost.glb",
+    "title": "Lost property notice",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "notice_wash": {
+    "file": "notice_wash.glb",
+    "title": "Hand washing notice",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "menu_board": {
+    "file": "menu_board.glb",
+    "title": "Chalked lunch menu",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "poster_reading": {
+    "file": "poster_reading.glb",
+    "title": "Reading poster with a boat on an open book",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "drawing_line": {
+    "file": "drawing_line.glb",
+    "title": "Seven children's drawings pegged on a line",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "scenery_waves": {
+    "file": "scenery_waves.glb",
+    "title": "Stage scenery: waves",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "scenery_boat": {
+    "file": "scenery_boat.glb",
+    "title": "Stage scenery: a large paper boat",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "scenery_hills": {
+    "file": "scenery_hills.glb",
+    "title": "Stage scenery: hills and a sun",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "tiles_washroom": {
+    "file": "tiles_washroom.glb",
+    "title": "Chequered washroom floor",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "tiles_kitchen": {
+    "file": "tiles_kitchen.glb",
+    "title": "Chequered kitchen floor",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "story_rug": {
+    "file": "story_rug.glb",
+    "title": "Round story rug with a compass and twelve spots",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "hoop_marks": {
+    "file": "hoop_marks.glb",
+    "title": "Painted marks for a basketball ring",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Its origin is on the floor under the middle of the ring."
+  },
+  "radiator": {
+    "file": "radiator.glb",
+    "title": "Iron radiator with eleven columns",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "lectern": {
+    "file": "lectern.glb",
+    "title": "Speaker's stand with a paper boat on its front",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "serving_pans": {
+    "file": "serving_pans.glb",
+    "title": "Serving pans of soup, rolls and peas",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "lost_box": {
+    "file": "lost_box.glb",
+    "title": "Blue lost property box",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "With a jumper, a hat and a scarf in it."
+  },
+  "paper_boat": {
+    "file": "paper_boat.glb",
+    "title": "Folded paper boat",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "paper_boat_yellow": {
+    "file": "paper_boat_yellow.glb",
+    "title": "Folded paper boat, yellow",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "boat_garland": {
+    "file": "boat_garland.glb",
+    "title": "Five paper boats on a string",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "For between two beams 2.9 m apart."
+  },
+  "pencil_pot": {
+    "file": "pencil_pot.glb",
+    "title": "Pot of pencils",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "cutlery_pot": {
+    "file": "cutlery_pot.glb",
+    "title": "Pot of soup spoons",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "story_book_boats": {
+    "file": "story_book_boats.glb",
+    "title": "Picture book of our own, about small boats",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "story_book_rain": {
+    "file": "story_book_rain.glb",
+    "title": "Picture book of our own, about rain",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "stage_pelmet": {
+    "file": "stage_pelmet.glb",
+    "title": "Scalloped stage pelmet",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "chair_stack": {
+    "file": "chair_stack.glb",
+    "title": "Five child's chairs, stacked",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "reading_table": {
+    "file": "reading_table.glb",
+    "title": "Table for four children",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Round corners on a bent tube frame, 0.60 m high."
+  },
+  "floor_beanbag_coral": {
+    "file": "floor_beanbag_coral.glb",
+    "title": "Two-coloured beanbag, coral",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "floor_beanbag_blue": {
+    "file": "floor_beanbag_blue.glb",
+    "title": "Two-coloured beanbag, blue",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "washroom_mirror": {
+    "file": "washroom_mirror.glb",
+    "title": "Washroom mirror in a steel frame",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "behaviours/mirror.gd finds its glass by the blue."
+  },
+  "tray_stack": {
+    "file": "tray_stack.glb",
+    "title": "Eight lunch trays, stacked",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "stock_pot": {
+    "file": "stock_pot.glb",
+    "title": "Big cooking pot with two handles",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Open at the top, so it can hold water."
+  },
+  "chopping_board": {
+    "file": "chopping_board.glb",
+    "title": "Chopping board with carrots",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "notice_cleaning": {
+    "file": "notice_cleaning.glb",
+    "title": "Paper notice for a wet floor",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "gym_mats": {
+    "file": "gym_mats.glb",
+    "title": "Four folding gym mats, stacked",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "queue_line": {
+    "file": "queue_line.glb",
+    "title": "Painted lunch queue",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "A small river with a paper boat for each child to stand on, 2.2 m along and 1.85 m up."
+  },
+  "door_mat": {
+    "file": "door_mat.glb",
+    "title": "Wide entrance mat with a paper boat",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "bowl_stack": {
+    "file": "bowl_stack.glb",
+    "title": "Five soup bowls, stacked",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "school_bin": {
+    "file": "school_bin.glb",
+    "title": "Round bin with paper in it",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "school_bin_green": {
+    "file": "school_bin_green.glb",
+    "title": "Round green bin with milk cartons in it",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "poster_tap": {
+    "file": "poster_tap.glb",
+    "title": "Washroom poster: a water drop asks about the tap",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "tile_band_girls": {
+    "file": "tile_band_girls.glb",
+    "title": "Two rows of small tiles round a washroom",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Three walls of a room 3.24 m by 4.58 m and the two ends of its south wall, with the doorway at the west."
+  },
+  "tile_band_boys": {
+    "file": "tile_band_boys.glb",
+    "title": "Two rows of small tiles round a washroom, mirrored",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school_art.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "The same as tile_band_girls, with the doorway at the east."
+  },
+  "lamp_rim": {
+    "file": "lamp_rim.glb",
+    "title": "Brass rim for a ceiling dome",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
+    "licence": "CC0-1.0",
+    "coloured": true
   }
 }
