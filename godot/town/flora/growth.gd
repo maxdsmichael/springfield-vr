@@ -530,7 +530,20 @@ func _hedge(_variant: int) -> void:
 	trunk = 0.0
 	var paint := BOX
 	paint.a = NEEDLE
-	var ball: Array = _balls[Vector2i(2 if fine else 1, 0)]
+	if not fine:
+		# A straight bar. The ends of a coarse ball taper, and the sun would shine between two pieces at the foot.
+		for x: float in [-0.56, 0.56]:
+			for k in 8:
+				var way := Vector2.from_angle(PI / 8.0 + k * PI / 4.0)
+				way *= pow(pow(way.x, 4.0) + pow(way.y, 4.0), -0.25)
+				_point(Vector3(x, 0.40 + way.x * 0.45, way.y * 0.30), Vector3(0.0, pow(way.x, 3.0), pow(way.y, 3.0)).normalized(), paint, Vector2(0.3, 0.25), 0.36)
+		for k in 8:
+			var next := (k + 1) % 8
+			index.append_array([k, 8 + k, 8 + next, k, 8 + next, next])
+			if k in range(1, 7):
+				index.append_array([0, k, k + 1, 8, 8 + k + 1, 8 + k])
+		return
+	var ball: Array = _balls[Vector2i(2, 0)]
 	var p := PackedVector3Array()
 	for v: Vector3 in ball[0]:
 		var u := v.normalized()

@@ -24,6 +24,7 @@ func run(app: Node) -> void:
 	var seen := DisplayServer.get_name() != "headless"
 	var hollow := _inside_out()
 	bad += _check(hollow.is_empty(), "every plant is right side out " + str(hollow))
+	bad += _check(_hedge_joined(), "neighbouring hedge shadows meet at the foot and crown")
 	var roots := [app.get_node("Street furniture/Town plants"), app.get_node("Grounds/Formal planting")]
 	var land: RefCounted = app.terrain
 	var trees := 0
@@ -100,6 +101,26 @@ func _inside_out() -> Array:
 				if wrong[part] > all[part] * 0.15:      # a few coarse hems lean past their own shading
 					bad.append([kind, "fine" if fine else "plain", part, wrong[part], all[part]])
 	return bad
+
+
+# The plain copy casts shadows even close up. Probe both ends of a one-metre
+# section where they meet the next, just above the ground and near the top.
+func _hedge_joined() -> bool:
+	var hedge := Growth.new()
+	hedge.grow(&"hedge", 0, false)
+	for x: float in [-0.5, 0.5]:
+		for y: float in [0.01, 0.8]:
+			var hit := false
+			for i in range(0, hedge.index.size(), 3):
+				var a := hedge.points[hedge.index[i]]
+				var b := hedge.points[hedge.index[i + 1]]
+				var c := hedge.points[hedge.index[i + 2]]
+				if Geometry3D.ray_intersects_triangle(Vector3(x, y, 1), Vector3.FORWARD, a, b, c) != null:
+					hit = true
+					break
+			if not hit:
+				return false
+	return true
 
 
 func _count(app: Node, roots: Array) -> void:
