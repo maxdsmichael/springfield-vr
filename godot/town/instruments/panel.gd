@@ -1,14 +1,9 @@
-extends Node3D
-## Two public meter cabinets and a desktop readout. No offscreen viewports.
+extends CanvasLayer
+## Optional desktop inspection. The gauges in the rooms work independently.
 
-const Batch := preload("res://town/exteriors/batch.gd")
-const INK := Color("162b36")
-const PANEL := Color("193d46")
-const TEAL := Color("287d7c")
 const LIGHT := Color("f7f3da")
 const MINT := Color("84f2cb")
 const AMBER := Color("ffcc64")
-const METAL := Color("adc3bd")
 const DIM := Color("b4cecf")
 const SERVICES := ["fresh", "storm", "sanitary", "treated", "rain"]
 
@@ -16,66 +11,36 @@ var _app: Node
 var _lots: Array
 var _grid: Node
 var _timer := Timer.new()
-var _hud: CanvasLayer
 var _card: Panel
 var _fields := {}
-var _stations: Array[Dictionary] = []
-var _paint := StandardMaterial3D.new()
 
 
 func setup(app: Node, lots: Array, grid: Node) -> void:
 	_app = app
 	_lots = lots
 	_grid = grid
-	if grid == null:
-		set_process_input(false)
-		return
-	_paint.vertex_color_use_as_albedo = true
-	_paint.vertex_color_is_srgb = true
-	_paint.roughness = .8
+	hide()
 	add_child(_timer)
 	_timer.wait_time = .65
 	_timer.timeout.connect(_sample)
-	if not get_viewport().use_xr:
-		_desktop()
-	else:
-		set_process_input(false)
-	for i in lots.size():
-		match lots[i].id:
-			"home": _station(i, Vector3(3, -.34, 10.73), .28, "EVERGREEN")
-			"plant": _station(i, Vector3(173.86, -.34, 161), .42, "SECTOR 7G")
+	_desktop()
 
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.keycode == KEY_TAB and event.pressed and not event.echo:
-		_hud.visible = not _hud.visible
+		visible = not visible
 		get_viewport().set_input_as_handled()
-		_wake()
-
-
-func _wake() -> void:
-	if _hud and _hud.visible:
-		_sample()
-		_timer.start()
-		return
-	for station in _stations:
-		if station.screen.is_on_screen():
+		if visible:
 			_sample()
 			_timer.start()
-			return
-	_timer.stop()
+		else:
+			_timer.stop()
 
 
 func _sample() -> void:
-	var eye: Vector3 = _app.head.global_position
-	var rain: float = _app.weather._rate()
-	if _hud and _hud.visible:
-		var site: int = _app.nearest_site(eye)
-		if site >= 0 and site < _lots.size():
-			_update_card(site, rain)
-	for station in _stations:
-		if station.screen.is_on_screen() and station.screen.global_position.distance_squared_to(eye) < 100:
-			_read_meter(station, rain)
+	var site: int = _app.nearest_site(_app.head.global_position)
+	if site >= 0 and site < _lots.size():
+		_update_card(site, _app.weather._rate())
 
 
 func _update_card(i: int, rain: float) -> void:
@@ -146,12 +111,9 @@ func _rule(y: int) -> void:
 
 
 func _desktop() -> void:
-	_hud = CanvasLayer.new()
-	_hud.visible = false
-	add_child(_hud)
 	_card = Panel.new()
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud.add_child(_card)
+	add_child(_card)
 	_card.size = Vector2(334,370)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("102831eb")
@@ -190,116 +152,3 @@ func _layout() -> void:
 	var factor := clampf(minf((size.x - 28)/334, (size.y - 56)/370), .35, 1.0)
 	_card.scale = Vector2.ONE * factor
 	_card.position = Vector2(size.x - 334*factor - 14, 14).round()
-
-
-func _station(i: int, at: Vector3, yaw: float, street: String) -> void:
-	var body := StaticBody3D.new()
-	body.name = street + " meter"
-	body.collision_layer = Layers.WORLD | Layers.HAND_WORLD
-	body.position = at
-	body.rotation.y = yaw
-	add_child(body)
-	var shell := Batch.new()
-	shell.box(Vector3(0,.06,0),Vector3(.74,.12,.42),METAL)
-	shell.box(Vector3(0,.155,0),Vector3(.55,.09,.31),INK)
-	shell.box(Vector3(0,.55,0),Vector3(.30,.78,.19),TEAL)
-	for x: float in [-.112,.112]:
-		shell.box(Vector3(x,.54,.098),Vector3(.023,.65,.023),PANEL)
-		shell.box(Vector3(x,.18,.117),Vector3(.053,.06,.057),METAL)
-	_collision(body, Transform3D(Basis.IDENTITY, Vector3(0,.5,0)),Vector3(.33,1,.22))
-	_collision(body, Transform3D(Basis.IDENTITY, Vector3(0,.093,0)),Vector3(.74,.186,.42))
-	var face := Transform3D(Basis(Vector3.RIGHT, -.17),Vector3(0,1.31,0))
-	_collision(body, face, Vector3(.93,.76,.263))
-	shell.frame = face
-	shell.box(Vector3.ZERO,Vector3(.93,.76,.22),INK)
-	shell.box(Vector3(0,0,.105),Vector3(.89,.72,.036),TEAL)
-	shell.box(Vector3(0,-.015,.121),Vector3(.81,.43,.03),PANEL)
-	shell.box(Vector3(0,.373,.026),Vector3(.969,.048,.31),AMBER)
-	shell.box(Vector3(0,-.29,.118),Vector3(.78,.075,.019),INK)
-	shell.lettering("PUBLIC WORKS",Vector3(0,.278,.126),.63,.066,LIGHT)
-	shell.lettering(street + "    /    " + str(_lots[i].block),Vector3(0,-.29,.132),.67,.042,AMBER)
-	for x: float in [-.416,.416]:
-		for y: float in [-.326,.317]:
-			shell.box(Vector3(x,y,.129),Vector3(.023,.023,.012),METAL)
-			shell.box(Vector3(x,y,.137),Vector3(.016,.003,.003),INK)
-	_dial(shell)
-	shell.bake(body, "Enamel cabinet", _paint, 48)
-	var meter := Node3D.new()
-	meter.transform = face
-	body.add_child(meter)
-	var needle := Node3D.new()
-	needle.position = Vector3(-.205,-.047,.155)
-	meter.add_child(needle)
-	var arrow := Batch.new()
-	arrow.box(Vector3(0,.054,0),Vector3(.011,.142,.006),Color("d14536"))
-	arrow.box(Vector3.ZERO,Vector3(.022,.022,.009),INK)
-	arrow.bake(needle, "Pointer", _paint, 19)
-	var screen := VisibleOnScreenNotifier3D.new()
-	screen.aabb = AABB(Vector3(-.5,-.42,-.1),Vector3(1,.84,.32))
-	meter.add_child(screen)
-	var station := {"site":i, "screen":screen, "needle":needle,
-		"rain":_display(meter,.17,.115), "flow":_display(meter,.17,.004),
-		"status":_display(meter,.17,-.125)}
-	_stations.append(station)
-	screen.screen_entered.connect(_wake)
-	screen.screen_exited.connect(_wake)
-	_read_meter(station, _app.weather._rate())
-
-
-func _dial(shell: Batch) -> void:
-	var center := Vector3(-.205,-.047,.142)
-	var last := center + Vector3.UP*.165
-	for j in range(1,33):
-		var next := center + Vector3.UP.rotated(Vector3.BACK,j*TAU/32)*.165
-		shell.face(center,last,next,LIGHT)
-		last = next
-	for j in 17:
-		var a := 1.95 - 3.9*j/16
-		var at := center + Vector3.UP.rotated(Vector3.BACK,a)*.139
-		var frame := shell.frame
-		shell.frame = frame * Transform3D(Basis(Vector3.BACK,a),at)
-		shell.box(Vector3.ZERO,Vector3(.007,.027 if j%4 == 0 else .013,.005),INK)
-		shell.frame = frame
-	shell.lettering("L/s",Vector3(-.205,-.116,.146),.082,.032,INK)
-	shell.lettering("0",Vector3(-.302,-.095,.146),.027,.026,INK)
-	shell.lettering("20",Vector3(-.112,-.095,.146),.044,.026,INK)
-
-
-func _display(parent: Node, x: float, y: float) -> Label3D:
-	var line := Label3D.new()
-	line.font_size = 64
-	line.pixel_size = .00071
-	line.position = Vector3(x,y,.149)
-	line.modulate = MINT
-	line.double_sided = false
-	line.outline_size = 0
-	line.visibility_range_end = 16
-	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(line)
-	return line
-
-
-func _read_meter(station: Dictionary, rain: float) -> void:
-	var i: int = station.site
-	var flow: float = _flow(i)
-	var live: bool = _grid.has_power(i)
-	var power := "POWER ON" if live else "POWER OFF"
-	if station.status.text != power:
-		station.status.text = power
-		station.status.modulate = MINT if live else AMBER
-	var rate := "%.1f mm/h" % rain
-	if station.rain.text != rate:
-		station.rain.text = rate
-	var amount := "%.2f L/s" % flow
-	if station.flow.text != amount:
-		station.flow.text = amount
-		station.needle.rotation.z = 1.95 - 3.9*clampf(flow/20,0,1)
-
-
-func _collision(body: StaticBody3D, pose: Transform3D, size: Vector3) -> void:
-	var node := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
-	node.shape = shape
-	node.transform = pose
-	body.add_child(node)

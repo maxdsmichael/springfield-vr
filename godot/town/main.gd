@@ -166,13 +166,14 @@ func _build_city() -> void:
 	_weather_step.wait_time = .2
 	_attach(_weather_step, "Catchment clock")
 	_weather_step.timeout.connect(_rain)
-	var meter: Node = preload("res://town/instruments/panel.gd").new()
-	_attach(meter,"Public works")
-	meter.setup(self,lots,grid)
 	_attach(travel, "Travel")
 	travel.setup(self, destinations)
 	_attach(car, "Family sedan")
 	car.setup(self, Vector3(7,-.34,15))
+	if not get_viewport().use_xr:
+		var meter := preload("res://town/instruments/panel.gd").new()
+		_attach(meter, "Public works")
+		meter.setup(self, lots, grid)
 	_attach(opening, "Opening")
 	opening.setup(self)
 	house.daylight_changed.connect(_daylight)

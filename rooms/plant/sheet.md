@@ -25,12 +25,15 @@ Follow the centre aisle to the rail opening. Turn west through it, then north pa
 | boiler tank b | z 4.4–4.8 | fixed | hot_water_tank |
 | master panel | z 0.8–0.9 | opens | wall_box |
 | feedwater valve | z 0.14–0.18 | opens | round_plate |
+| storm gauge | z 0.27–0.29 | fixed | round_plate |
 | operator stool | z 0.58–0.66 | grabbable | shop_stool |
 | punch clock | z 0.4–0.5 | fixed | wall_box |
 
 ## Interactive
 
 Turn the three dials to copy the yellow columns in green. Press Start to check them. Vent selects another round, the lever gives a hint and the red button resets the dials. The controls run a lunch puzzle only. Lift the pail by the mug.
+
+The round gauge above the red feedwater wheel reads rainfall and runoff from the plant roof. Its green light follows the plant district. Turning the wheel leaves both needles alone.
 
 ## Checks
 

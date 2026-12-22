@@ -1,6 +1,6 @@
 {
   "room": "plant",
-  "about": "The power plant's ground floor: an industrial entrance lobby off the street, a central corridor with painted guide lines, a west tank hall with two tall boiler tanks behind yellow railings, an east break and utility stretch, and the Sector 7G operator bay with an original wraparound console, then a crimson runner north to the executive office next door. Entirely original clean-room cartoon dressing; all interactions use shared parts, no behaviours.",
+  "about": "The power plant's ground floor has an industrial entrance lobby off the street, a central corridor with painted guide lines, a west tank hall with two tall boiler tanks behind yellow railings, an east break and utility stretch, and the Sector 7G operator bay with an original wraparound console, then a crimson runner north to the executive office next door. The cartoon dressing is original. The hand controls use shared parts. The gauge above the feedwater wheel reads the roof drain.",
   "size": [32.0, 30.0],
   "ceiling": 5.8,
   "wall_thickness": 0.06,
@@ -43,6 +43,9 @@
      "source": {"model": "trash_can"}, "fit": {"z": 0.92}, "at": {"x": 2.0, "y": 20.6}},
     {"name": "waste drum b", "tag": "fixed", "surface": "metal", "colour": "#C9803B",
      "source": {"model": "trash_can"}, "fit": {"z": 0.92}, "rot": 40, "at": {"x": 2.9, "y": 21.3}},
+    {"name": "storm gauge", "tag": "fixed", "behaviour": "storm_gauge", "surface": "metal", "silhouette": true, "colour": "#46525D",
+     "note": "On the pipe chase above the wheel. The lower scale reads the plant roof drain independently of the valve.",
+     "source": {"model": "round_plate"}, "fit": {"x": 0.052, "y": 0.28, "z": 0.28}, "at": {"x": 9.126, "y": 20.5, "z": {"centre": 1.77}}},
     {"name": "feedwater valve", "tag": "opens", "surface": "metal",
      "note": "A hand-spun valve wheel on the pipe-chase pillar, laid out like the gym's wheel: brass rose (models/round_plate.glb, CC0), axle, spinning wheel with a ratchet click, hub cap. Reached through the railing gap.",
      "source": {"model": "round_plate"}, "fit": {"z": 0.16}, "at": {"x": 9.11, "y": 20.5, "z": {"centre": 1.3}},
@@ -306,6 +309,7 @@
       "boiler tank b": {"z": [4.4, 4.8]},
       "master panel": {"z": [0.8, 0.9]},
       "feedwater valve": {"z": [0.14, 0.18]},
+      "storm gauge": {"z": [0.27, 0.29], "x": [0.05, 0.055]},
       "operator stool": {"z": [0.58, 0.66]},
       "punch clock": {"z": [0.4, 0.5]}
     },

@@ -46,6 +46,7 @@ The workbench faces north. A stool stands in front of it and two loose boards st
 | box big, box small, box tall, box under bench | 0.42 to 0.55 wide, 1.5 to 2.5 kg | grabbable, paper | game boxes, coloured cardboard, with taped tops (added and joined) |
 | beam and three posts | 0.12 × 0.2 beam; 0.1 posts, wooden | fixed (walls) | built from sizes |
 | sink and taps | 78 cm wide | fixed, two turning handles | original tub with the shared tap |
+| storm gauge | 28 cm across, centred 1.56 m above the floor | fixed | `round_plate.glb` with a live dial |
 | steel rack | 1.85 m tall | fixed | original rack with bins, towels, paint and crates |
 | water heater | upright, beside the furnace | fixed | wall elbow clears the overhead trunk |
 | gooseneck lamp | 26 mm push button on the base | switches independently | `work_light.glb` with the shared lamp behaviour |
@@ -55,6 +56,7 @@ The workbench faces north. A stool stands in front of it and two loose boards st
 ## Interactive
 
 - Turn either tap and fill a cup at the sink. The tub drains. The kegs can be carried, and the bottles move with their crate.
+- Above the sink, watch the blue rain needle move first. The red needle follows as water reaches the downpipes. The green lamp between them shows whether the house has power.
 - Press the cream button on the lamp base to light the worktop. Press it again to switch off. Listen for a different click each way.
 - Roll the level about its long edge to check the centre bubble stays put. Tip one end up and the bubble follows. The vial at one end reads vertical and the other reads 45°. Set the level down anywhere.
 - Roll the purple ball down the mat. The six pins can be picked up, stood on end and knocked down. Use “Tidy the room” to set up another round. It also turns off the taps and bench lamp.

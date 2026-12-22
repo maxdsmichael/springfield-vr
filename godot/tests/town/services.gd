@@ -10,6 +10,8 @@ var _runoff
 var _link
 var _home: int
 var _bar: int
+var _laundry: Node3D
+var _plant: Node3D
 var _area := 0.0
 var _checks := 0
 var _failed := 0
@@ -33,6 +35,7 @@ func run(app: Node) -> void:
 		_app.weather.configure("clear", "summer")
 		await _settle()
 		if _inventory():
+			_instruments()
 			await _services()
 			await _shower()
 		_app.weather.configure(mode, season)
@@ -79,6 +82,62 @@ func _inventory() -> bool:
 	return true
 
 
+func _instruments() -> void:
+	# A cabinet can disappear visually and still block feet or fingers.
+	var query := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.06, 1.8, .70)
+	query.shape = box
+	query.collision_mask = Layers.WORLD | Layers.FURNITURE | Layers.HAND_WORLD
+	var space: PhysicsDirectSpaceState3D = _app.house.get_world_3d().direct_space_state
+	for at: Vector3 in [Vector3(3, .6, 10.73), Vector3(173.86, .6, 161)]:
+		query.transform = Transform3D(Basis.IDENTITY, at)
+		_check(space.intersect_shape(query, 1).is_empty(), "clear grass from shoes to hands at %s" % at)
+
+	var sink: Node = _app.house.get_node_or_null("basement/storm gauge")
+	var pillar: Node = _app.house.get_node_or_null("plant/storm gauge")
+	_laundry = sink.get_meta("behaviour") if sink else null
+	_plant = pillar.get_meta("behaviour") if pillar else null
+	_check(_laundry != null and _plant != null, "two indoor gauges mounted on solid cases")
+	if _laundry and _plant:
+		for gauge in [_laundry, _plant]:
+			var normal: Vector3 = gauge.global_basis.z
+			var at: Vector3 = gauge.global_position
+			var ray := PhysicsRayQueryParameters3D.create(at + .12 * normal, at - .02 * normal, Layers.HAND_WORLD)
+			var hit := space.intersect_ray(ray)
+			_check(not hit.is_empty() and hit.position.distance_to(at) < .002, "hand meets the dial at %s" % at)
+		_readings("dry")
+
+	var panel: Node = _app.get_node("Public works")
+	_check(not panel.visible and panel._timer.is_stopped(), "desktop meters start hidden and asleep")
+	var tab := InputEventKey.new()
+	tab.keycode = KEY_TAB
+	tab.pressed = true
+	get_viewport().push_input(tab)
+	_check(panel.visible and panel._fields.site.text == _app.lots[_home].label
+			and panel._fields.roof.text == "0.00 L/s", "Tab shows the home's exact readings")
+	get_viewport().push_input(tab)
+	_check(not panel.visible and panel._timer.is_stopped(), "closing Tab stops sampling")
+
+
+func _readings(stage: String) -> void:
+	if not _laundry or not _plant:
+		return
+	# Headless runs have no camera visibility notifications. Sample the
+	# same live instruments as a player looking at each one in turn.
+	var rain: float = _app.weather._rate()
+	for gauge in [_laundry, _plant]:
+		gauge._sample()
+		var home: bool = gauge == _laundry
+		var flow: float = _runoff.flow_lps if home else _grid.litres_per_second(_app.index.plant)
+		var full := 5.0 if home else 25.0
+		var upper: float = .5 - gauge._rain.rotation.z / (2.0 * gauge.SWEEP)
+		var lower: float = .5 + gauge._flow.rotation.z / (2.0 * gauge.SWEEP)
+		_check(absf(upper * 100 - rain) < EPS and absf(lower * full - flow) < EPS
+				and (stage != "clear" or gauge._timer.is_stopped()),
+				"%s %s gauge %.1f mm/h, %.3f L/s" % [stage, "house" if home else "plant", rain, flow])
+
+
 func _services() -> void:
 	var before: Dictionary = _grid.summary()
 	var home_block: String = _grid.block_of(_home)
@@ -87,6 +146,8 @@ func _services() -> void:
 	var night: bool = lights.visible
 	lights.set_night(true)
 	_grid.set_power(home_block, false)
+	if _laundry and _plant:
+		_check(not _laundry._pilot.visible and _plant._pilot.visible, "only the home pilot goes dark")
 	var isolated := true
 	for i in ROOFS:
 		if _grid.has_power(i) != (_grid.block_of(i) != home_block):
@@ -101,6 +162,12 @@ func _services() -> void:
 			"unpowered home draws %.3f L from tank, tank change %.3f L" % [drawn, tank_used])
 	_grid.set_power(home_block, true)
 	_check(_app.house.mains_on and _grid.pressure(_home) == 1.0, "home breaker restores lights and pump")
+	if _laundry and _plant:
+		var plant_block: String = _grid.block_of(_app.index.plant)
+		_grid.set_power(plant_block, false)
+		_check(_laundry._pilot.visible and not _plant._pilot.visible, "only the plant pilot goes dark")
+		_grid.set_power(plant_block, true)
+		_check(_plant._pilot.visible, "the plant pilot comes back")
 	_grid.set_power(bar_block, false)
 	var room := _app.house.get_node_or_null("moes") as Node3D
 	var dark: bool = lights._parts.has(bar_block) and not lights._parts[bar_block].visible
@@ -191,6 +258,7 @@ func _shower() -> void:
 	_check(depth > 0 and absf(collected - depth * _area) < EPS,
 			"weather integral %.6f mm, expected %.4f L and collected %.4f L" % [depth, depth * _area, collected])
 	_balance(wet, "storm")
+	_readings("storm")
 	_app.weather.configure("clear", "summer")
 	await _wait(0.8)
 	var tail: Dictionary = _grid.summary()
@@ -199,6 +267,7 @@ func _shower() -> void:
 			and _runoff.flow_lps > 0 and _app.channels._water.visible,
 			"rain stopped, 259 grid roofs and 742 still flowing from storage")
 	_balance(tail, "tail")
+	_readings("tail")
 	await _settle()
 	var dry: Dictionary = _grid.summary()
 	var home_in := WaterDrain.roof_rain_litres - roof_start
@@ -214,6 +283,7 @@ func _shower() -> void:
 			and dry.lots_active == 0 and not _app.channels._water.visible and not _app.channels.is_processing(),
 			"river %.5f L equals municipal roofs plus physical storm drains, channels asleep" % river)
 	_balance(dry, "clear")
+	_readings("clear")
 
 
 func _storm_drains() -> float:
