@@ -17,7 +17,6 @@ func run(app: Node) -> void:
 		_check(not Sounds.takes(sound).is_empty(), sound + " is shipped")
 		for take in Sounds.takes(sound):
 			_names[take] = sound
-			_names[Sounds.decoded(take)] = sound
 	get_tree().node_added.connect(_added)
 	var hum = app.get_node("Groceries/Hum")
 	var block: String = app.lots[app.index.kwik].block
@@ -46,7 +45,8 @@ func run(app: Node) -> void:
 	_check(_heard.count("till_key") == 3 and _heard.count("till_open") == 1, "keys click, the open drawer rings once, heard %s" % [_heard])
 	till.drawer.set_offset(.018)
 	await _frames(40)
-	_check(_heard.has("till_shut") and not _heard.has("slide_shut"), "the till drawer shuts with its own sound")
+	_check(_heard.count("till_shut") == 1 and not _heard.has("slide_shut"),
+			"the till shuts once with its own sound, heard %s" % [_heard])
 	app.player.spawn(STREET, 0)
 	await _frames(20)
 	_check(_playing(hum) == 0, "the hum stays in the store")
@@ -57,8 +57,14 @@ func run(app: Node) -> void:
 
 
 func _added(node: Node) -> void:
-	if node is AudioStreamPlayer3D and _names.has(node.stream):
-		_heard.append(_names[node.stream])
+	if not node is AudioStreamPlayer3D:
+		return
+	# The sound worker can finish between opening and closing the drawer.
+	# Compare with the decoded take available when this player starts.
+	for take: AudioStream in _names:
+		if node.stream == take or node.stream == Sounds.decoded(take):
+			_heard.append(_names[take])
+			return
 
 
 func _playing(hum: Node) -> int:
