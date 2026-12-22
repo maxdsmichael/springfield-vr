@@ -213,10 +213,12 @@ var _panels: Array[Node3D] = []
 var _panel_rest: Array[Transform3D] = []
 var _parked_state: Array[bool] = []
 var _opener: Node
+var _rooms: RoomView
 var _driveway := false
 
 
 func setup(app: Node) -> void:
+	_rooms = app.house.view
 	_saloon.assemble(self, false)
 	_wagon.assemble(self, true)
 	# The billows share one sphere and stay behind the passing car.
@@ -250,6 +252,9 @@ func _stage(on: bool) -> void:
 	if on == _driveway:
 		return
 	_driveway = on
+	# Open the sightline on the cut. The panels still hide the tools until
+	# they roll up. The real motor, collisions and saved opening stay put.
+	_rooms.staged_shutter = _opener if on else null
 	if on:
 		for car in _parked:
 			_parked_state.append(car.visible)
@@ -396,6 +401,7 @@ func _home(camera: Camera3D, t: float) -> void:
 	else:
 		# The kitchen entrance is on the west wall in this house.
 		var pan := smoothstep(66.274532,67.507,t)
-		var eye := _wagon.body.global_transform * Vector3(.178*pan,1.205,-.991)
-		var aim := Vector3(12.771,1.092,-1.642).lerp(Vector3(11.132,1.13,-.867),pan)
-		_view(camera,eye,aim,lerpf(56,48,pan))
+		# Ride ahead of the windscreen posts even at the outside of the pan.
+		var eye := _wagon.body.global_transform * Vector3(-.57*pan,1.27,-1.22)
+		var aim := Vector3(12.771,1.092,-1.642).lerp(Vector3(11.132,1.08,-1.048),pan)
+		_view(camera,eye,aim,lerpf(56,53,pan))

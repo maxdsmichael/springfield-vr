@@ -105,6 +105,43 @@ func _approach(app: Node, pilot: Node) -> void:
 			and sun.directional_shadow_split_3 * reach < 33.0, "fine shadows cover the doorway and school approach")
 
 
+# Test the curved instrument itself. A single point at its origin misses
+# both the neck against the fixed leaf and the bell against the swinging one.
+func _solo_clearance(pilot: Node) -> void:
+	var sax: MeshInstance3D = pilot._cues._sax.get_node("Solo")
+	var vertices: PackedVector3Array = sax.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var clear := true
+	var framed := true
+	for frame in range(996, 1045):
+		pilot.pose(frame)
+		var camera: Camera3D = pilot.camera
+		var inverse := camera.global_transform.affine_inverse()
+		var slope := tan(deg_to_rad(camera.fov) * .5)
+		# At the cut the edges of a 3440x1440 image should land inside
+		# the passage mouth, without revealing the other sax on its chair.
+		if frame == 996:
+			for side in [-1, 1]:
+				var ray := camera.global_basis * Vector3(side * slope * 3440. / 1440., 0, -1)
+				var eye := camera.global_position
+				var z := eye.z + (-133.44 - eye.x) * ray.z / ray.x
+				_check(z > -8.60 and z < -6.50, "wide solo shot framed by the passage")
+		var points := sax.global_transform * vertices
+		for point in points:
+			var p := inverse * point
+			framed = framed and maxf(absf(p.x) * .75, absf(p.y)) < -p.z * slope
+			if point.x < -130.20:
+				clear = clear and point.z > -8.60 and point.z < -6.50
+		if frame >= 1030:
+			for leaf: Hinge in pilot._doors:
+				var panel := leaf.part as MeshInstance3D
+				var box := panel.get_aabb().grow(.01)
+				var local := panel.global_transform.affine_inverse()
+				for point in points:
+					clear = clear and not box.has_point(local * point)
+	_check(framed and not vertices.is_empty(), "whole horn stays in the shot from 4:3 up")
+	_check(clear, "bell and neck clear the passage and both door leaves")
+
+
 # Exercise discontinuous seeks too. A cut must not depend on whether
 # the player saw the previous shot or arrived here from a later one.
 func _opening_cues(pilot: Node) -> void:
@@ -155,6 +192,7 @@ func _opening_cues(pilot: Node) -> void:
 	_check(pilot._bag.position.y > 2.0, "the second bag has not landed")
 	pilot.pose(774.)
 	_check(pilot._bag.position.y < .056, "paper bag touches down on the wire shelf")
+	_solo_clearance(pilot)
 	pilot.pose(1011.)
 	_check(cues._sax.visible and not cues._baton.visible, "sax exits after the downbeat")
 	var sax: Vector3 = cues._sax.global_position
@@ -169,7 +207,10 @@ func _opening_cues(pilot: Node) -> void:
 		_check(door.part.global_transform.is_equal_approx(door._rest) != south, "right leaf opens for the solo")
 		_check((door.angle() < .02) == south, "tour never moves the physical door")
 	_check(cues._sax.global_position.x > -130.2, "solo reaches the locker hall")
+	var view: RoomView = pilot._app.house.view
+	var opening: float = pilot._drive._opener.opening
 	pilot.pose(1484.)
+	_check(view.drawn.has("room garage"), "garage is furnished before the shutter reveals it")
 	_check(pilot._board.visible and pilot._board.position.y > -.21, "driveway approach before lift-off")
 	pilot.pose(62.595*pilot.RATE)
 	_check(pilot._board.position.is_equal_approx(Vector3(15.09,1.645,6.39)), "roof strike on cue")
@@ -182,7 +223,11 @@ func _opening_cues(pilot: Node) -> void:
 	_check(pilot._board.visible and pilot._board.position.y >= 1.5, "board on the car roof")
 	pilot.pose(1542.)
 	_check(cues._cycle.visible, "music ride crosses the drive")
+	pilot.pose(1594.)
+	_check(view.drawn.has("room garage") and pilot._drive._opener.opening == opening,
+		"the hood camera sees the tools before crossing without moving the motor")
 	pilot.pose(1721.)
+	_check(view.staged_shutter == null, "couch cut restores ordinary shutter visibility")
 	_check(cues._board.visible and cues._sax.visible and cues._bundle.visible and
 		cues._rod.visible and cues._pacifier.visible, "five objects land for the couch gag")
 	pilot.pose(741.)

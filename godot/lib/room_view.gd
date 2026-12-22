@@ -159,6 +159,7 @@ var _seen_portal := {}      # rooms reached directly or through open portals (no
 var _doorways := {}         # this frame's look: "door <i> <room>" -> true
 var _explored := {}         # room (or "window <i>") -> the views already looked through into it (or out of it) this frame
 var film: Camera3D          # a film shown on a screen in the world: the rooms follow its camera, not the player's
+var staged_shutter: Node    # an opening whose visible panels move independently of the sleeping motor
 var _eye := Vector3.ZERO    # this frame's eye
 var _looked_from := Transform3D()      # where the eye was at the last look
 var _looked_with := Vector2.ZERO       # and how wide the view was
@@ -774,8 +775,9 @@ func _moved(camera: Camera3D) -> bool:
 
 
 # A door nearer shut than SHUT, or a shut roll-up door: what is behind it is hidden.
-static func _shut(p: Dictionary) -> bool:
-	return (p.door and absf(p.door.angle()) < SHUT) or (p.shutter and p.shutter.shut())
+func _shut(p: Dictionary) -> bool:
+	return (p.door and absf(p.door.angle()) < SHUT) or (
+			p.shutter and p.shutter != staged_shutter and p.shutter.shut())
 
 
 # How wide the view is, as tangents to each side and up and down.

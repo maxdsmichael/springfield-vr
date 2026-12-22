@@ -147,9 +147,11 @@ func _belt(frame: float, t: float) -> void:
 func _solo(t: float) -> void:
 	var kick := _accents(t,SOLO)
 	var run := clampf((t-41.49)/2.12,0,1)
-	var exit := .93+3.20*run+1.67*smoothstep(.72,.99,run)
-	_sax.position = MUSIC * Vector3(-exit,.69+.146*kick,-2.62-.38*smoothstep(.09,.72,run))
-	_sax.rotation = Vector3(.16,PI+1.02+.26*sin(11.*t),.17+.31*kick)
+	# Let the leaf swing clear of the bell before crossing the jamb.
+	var exit := 2.17+1.99*run+1.66*smoothstep(.756,.999,run)
+	var turn := smoothstep(.12,.73,run)
+	_sax.position = MUSIC * Vector3(-exit,.69+.146*kick,-2.54-.42*turn)
+	_sax.rotation = Vector3(.16,PI+1.02+.26*sin(11.*t),.14+.25*kick)
 	_sax.scale = Vector3.ONE*.83
 
 
@@ -270,7 +272,8 @@ func _couch(t: float) -> void:
 func pose(frame: float, t: float, shot: int, cart: Node3D, wagon: Node3D) -> void:
 	var home := shot == 1629
 	_pacifier.visible = shot == 647 or (shot == 747 and t >= 32.58) or home or shot == 1297
-	_cycle.visible = shot == 1454 and t >= 63.71 and t < 65.27
+	# Give the front wheel and its shadow a run-in past the wide right edge.
+	_cycle.visible = shot == 1454 and t >= 62.82 and t < 65.32
 	_sax.visible = shot == 996 or home or _cycle.visible
 	_baton.visible = shot == 839 or shot == 935
 	_board.visible = home

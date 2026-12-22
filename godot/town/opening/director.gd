@@ -260,8 +260,10 @@ func pose(frame: float) -> void:
 				_move(MUSIC*Vector3(-.73,1.67,-3.44),MUSIC*Vector3(-.31,1.58,-3.87),
 						MUSIC*Vector3(1.17,1.28,-7.31),MUSIC*Vector3(1.17,1.55,-7.31),64,56,v)
 			996:
-				_move(MUSIC*Vector3(.44,1.38,-2.66),MUSIC*Vector3(-.75,1.59,-2.41),
-						MUSIC*Vector3(-4.10,1.48,-2.26),MUSIC*Vector3(-4.62,1.52,-2.05),61,53,u)
+				# Start close enough to the passage that its returns frame both
+				# edges, even on ultrawide. Track just left of the moving horn.
+				_move(MUSIC*Vector3(-.62,1.34,-2.43),MUSIC*Vector3(-1.90,1.37,-2.68),
+						MUSIC*Vector3(-2.65,1.31,-2.54),MUSIC*Vector3(-5.14,1.29,-2.95),55,47,u)
 			1142:
 				_view(Vector3(-17.31,-.203,85.423), Vector3(-14,.657,84.15),51)
 				camera.rotate_object_local(Vector3.FORWARD, .354-.159*u)
