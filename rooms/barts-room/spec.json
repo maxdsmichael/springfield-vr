@@ -69,7 +69,8 @@
     {"name": "bookshelf", "tag": "fixed", "cap": "#1955A3", "note": "The game's blue bookshelf of toys, less the tank and the slingshot (in the toy box here), the bat and the lamp.",
      "source": {"game": [[[11.9, 12.5, 3.86], [13.7, 13.2, 4.57]], [[11.9, 12.5, 4.57], [12.49, 13.2, 4.99]], [[12.1, 12.5, 4.99], [13.7, 13.2, 6.53]],
                          [[11.9, 12.62, 4.99], [12.1, 13.2, 6.53]], [[12.55, 12.5, 6.53], [13.6, 13.2, 7.3]]]},
-     "fit": {"x": 1.12, "y": 0.36}, "rot": 180, "at": {"x": 0.62, "flush": "south"}},
+     "fit": {"x": 1.12, "y": 0.36}, "rot": 180, "at": {"x": 0.62, "flush": "south"},
+     "add": [{"name": "clock mount", "shape": "box", "surface": "metal", "box": [[0.459, 0.0, 1.799], [0.596, 0.028, 1.842]], "colour": "#474057"}]},
     {"name": "bat", "tag": "grabbable", "material": "wood", "behaviour": "bat", "note": "Leaning on the wall, as in the game.",
      "source": {"game": [[[11.5, 12.8, 3.88], [11.95, 13.25, 4.9]]]}, "fit": {"z": 0.62}, "rot": 180, "at": {"x": 3.12, "y": 3.55}},
     {"name": "chair", "tag": "grabbable", "material": "wood", "mass": 6.0, "cap": "#1955A3", "note": "The game's chair, narrowed to a kid's desk chair, about half a metre square.", "source": {"game": [[[11.6, 7.5, 3.85], [12.57, 8.75, 5.2]]]}, "fit": {"x": 0.5, "y": 0.48, "z": 0.86}, "at": {"x": 2.2, "y": 2.13}},
@@ -77,7 +78,7 @@
      "source": {"game": [[[13.0, 8.7, 4.77], [13.6, 9.4, 5.8]]]}, "fit": {"z": 0.5}, "at": {"x": 3.02, "y": 2.58, "z": {"bottom": 0.755}},
      "split": [{"name": "lamp shade", "surface": "cloth", "pieces": true, "box": [[2.84, 2.37, 1.08], [3.1, 2.65, 1.27]]}],
      "add": [
-       {"name": "arm pivot", "surface": "metal", "shape": "ball", "box": [[3.135, 2.728, 0.991], [3.171, 2.764, 1.027]], "colour": "#444154"},
+       {"name": "arm pivot", "surface": "metal", "shape": "ball", "box": [[3.129, 2.722, 0.990], [3.177, 2.770, 1.038]], "colour": "#444154"},
        {"name": "lamp bulb", "surface": "glass", "shape": "ball", "box": [[2.94, 2.48, 1.12], [3.00, 2.54, 1.18]], "colour": "#F4F1E6"},
              {"name": "lamp switch", "surface": "plastic", "shape": "box", "box": [[2.88, 2.68, 0.755], [2.95, 2.75, 0.78]], "colour": "#2B2530"},
              {"name": "moving lamp button", "surface": "plastic", "shape": "round", "axis": [0, 0, 1], "box": [[2.9, 2.7, 0.78], [2.93, 2.73, 0.79]], "colour": "#D9443F",

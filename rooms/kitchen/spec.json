@@ -73,7 +73,9 @@
     {"name": "chair east", "tag": "grabbable", "material": "wood", "mass": 5.5, "source": {"game": [[[-2.85, 1.7, 0.0], [-2.2, 2.35, 1.0]]]}, "fit": {"x": 0.46, "y": 0.46, "z": 0.86}, "at": {"x": 2.52, "y": 1.9}},
     {"name": "chair north", "tag": "grabbable", "material": "wood", "mass": 5.5, "source": {"game": [[[-3.95, 3.1, 0.0], [-3.3, 3.78, 1.0]]]}, "fit": {"x": 0.46, "y": 0.5, "z": 0.86}, "at": {"x": 1.8, "y": 2.72}},
     {"name": "high chair", "tag": "grabbable", "material": "wood", "mass": 6.5, "source": {"game": [[[-5.15, 2.9, 0.0], [-4.38, 3.75, 1.6]]]}, "fit": {"z": 0.95}, "at": {"x": 1.0, "y": 2.75}},
-    {"name": "fridge", "material": "metal", "tag": "opens", "closed": true, "source": {"game": [[[0.3, 2.1, 0.0], [1.9, 3.6, 3.0]]]}, "fit": {"x": 0.8, "y": 0.82, "z": 2.05}, "at": {"y": 1.9, "flush": "east"}, "behaviour": "fridge", "split": [{"name": "moving fridge door", "cap": "#D1E3E0", "box": [[3.57, 1.47, 0.14], [3.71, 2.32, 1.13]], "hinge": {"line": [[3.71, 1.47, 0.14], [3.71, 1.47, 1.13]], "max": 115}}, {"name": "moving freezer door", "cap": "#D1E3E0", "box": [[3.57, 1.47, 1.13], [3.71, 2.32, 1.71]], "hinge": {"line": [[3.71, 1.47, 1.13], [3.71, 1.47, 1.71]], "max": 115}}, {"name": "fridge front", "box": [[3.69, 1.47, 0.10], [3.71, 2.32, 1.68]]}],
+    {"name": "fridge", "material": "metal", "tag": "opens", "closed": true, "source": {"game": [[[0.3, 2.1, 0.0], [1.9, 3.6, 3.0]]]}, "fit": {"x": 0.8, "y": 0.82, "z": 2.05}, "at": {"y": 1.9, "flush": "east"}, "behaviour": "fridge",
+     "grow": {"box": [[3.839, 2.030, 1.706], [4.003, 2.034, 1.709]], "about": [3.92, 2.032, 1.75], "by": [1, 1, 1.066]},
+     "split": [{"name": "moving fridge door", "cap": "#D1E3E0", "box": [[3.57, 1.47, 0.14], [3.71, 2.32, 1.13]], "hinge": {"line": [[3.71, 1.47, 0.14], [3.71, 1.47, 1.13]], "max": 115}}, {"name": "moving freezer door", "cap": "#D1E3E0", "box": [[3.57, 1.47, 1.13], [3.71, 2.32, 1.71]], "hinge": {"line": [[3.71, 1.47, 1.13], [3.71, 1.47, 1.71]], "max": 115}}, {"name": "fridge front", "box": [[3.69, 1.47, 0.10], [3.71, 2.32, 1.68]]}],
      "add": [
        {"name": "magnet backing 1", "surface": "metal", "shape": "box", "box": [[3.626, 1.6720000000000002, 0.879], [3.656, 1.69, 0.897]], "colour": "#474057", "on": "moving fridge door"},
        {"name": "magnet backing 2", "surface": "metal", "shape": "box", "box": [[3.639, 2.0820000000000003, 0.875], [3.656, 2.1, 0.893]], "colour": "#474057", "on": "moving fridge door"},
@@ -90,7 +92,9 @@
        {"name": "moving dishwasher button", "surface": "plastic", "pieces": true, "box": [[1.19, 3.94, 0.79], [1.25, 3.965, 0.84]], "button": {"push": [0, 1, 0], "travel": 0.006}},
        {"name": "moving dishwasher rack lower", "pieces": true, "box": [[0.76, 3.99, 0.157], [1.28, 4.54, 0.285]], "slide": {"axis": [0, -1, 0], "max": 0.45, "inside": 0.5}},
        {"name": "moving dishwasher rack upper", "pieces": true, "box": [[0.76, 3.99, 0.4615], [1.28, 4.54, 0.575]], "slide": {"axis": [0, -1, 0], "max": 0.4, "inside": 0.5}}]},
-    {"name": "stove", "material": "metal", "tag": "opens", "cap": "#565218", "behaviour": "stove", "source": {"game": [[[-2.55, 6.5, 0.0], [-1.1, 7.7, 1.45]]]}, "fit": {"x": 0.76, "y": 0.64, "z": 1.3}, "at": {"x": 2.9, "flush": "north"}, "split": [
+    {"name": "stove", "material": "metal", "tag": "opens", "cap": "#565218", "behaviour": "stove", "source": {"game": [[[-2.55, 6.5, 0.0], [-1.1, 7.7, 1.45]]]}, "fit": {"x": 0.76, "y": 0.64, "z": 1.3}, "at": {"x": 2.9, "flush": "north"},
+     "grow": {"box": [[2.899, 4.449, 1.12], [2.935, 4.451, 1.185]], "about": [2.9, 4.446, 1.15], "by": [1, 1.75, 1]},
+     "split": [
        {"name": "salt shaker", "pieces": true, "loose": true, "material": "glass", "cap": "#B6BBC2", "box": [[3.06, 4.47, 1.2], [3.11, 4.52, 1.28]]},
        {"name": "pepper shaker", "pieces": true, "loose": true, "material": "glass", "cap": "#B6BBC2", "box": [[3.15, 4.47, 1.2], [3.2, 4.52, 1.28]]},
        {"name": "game stove knobs", "remove": true, "any": [
