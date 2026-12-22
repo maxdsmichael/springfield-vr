@@ -55,10 +55,15 @@ func _picture(label: String, viewport: Viewport = null) -> void:
 
 
 func _rolling() -> void:
-	for i in 360:
+	# At uncapped desktop rates, 360 frames can finish before the fade
+	# to black. Wait for the actual film, with the same five-second limit.
+	var deadline := Time.get_ticks_msec() + 5000
+	while Time.get_ticks_msec() < deadline:
 		if _play._phase == _play.Phase.RUN and _play._age > _play.LIGHTS:
 			break
 		await get_tree().process_frame
+	_check(_play._phase == _play.Phase.RUN and _play._age > _play.LIGHTS,
+			"remix reaches the picture after the fade")
 	_play.pause(true)
 	_check(_play.paused, "can pause the loaded remix")
 
