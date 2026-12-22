@@ -63,6 +63,7 @@ const MAX_HERO_TRASH_CANS := 2
 
 # The pole can move around driveways. Keep the final mount for seasonal lights.
 var lamp_mounts: Array[Transform3D] = []
+var lamp_globes := PackedVector3Array()
 
 var _app: Node
 var _is_night := false
@@ -132,6 +133,7 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 	_hero_trash_cans = 0
 	_tactile_summary.clear()
 	lamp_mounts.clear()
+	lamp_globes.clear()
 
 	# Build Evergreen-Terrace-adjacent blocks first in hero tactile allocation priority,
 	# while creating block nodes in deterministic (ix, iz) grid order.
@@ -900,6 +902,9 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 					var mount := _make_edge_xf(lx, lz, l_dir)
 					StreetProps.add_lamp_post(mb, mount, lamp_style)
 					lamp_mounts.append(mount)
+					# Centre of the globe under the gooseneck, or on the
+					# shorter upright post. Keep the actual nudge at build time.
+					lamp_globes.append(mount * (Vector3(0, 4.06, .55) if lamp_style == 0 else Vector3(0, 3.32, 0)))
 					_add_trunk_or_pole_collider(collider_body, lx, lz, _lamp_shape)
 					placed.append([Vector2(lx, lz), 1.05])
 					break

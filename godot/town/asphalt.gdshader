@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://shaders/film_clock.gdshaderinc"
+#include "res://town/seasons/landscape/lamps.gdshaderinc"
 
 uniform float rain = 0.0;
 uniform float snow = 0.0;
@@ -83,8 +84,8 @@ void fragment() {
 
 	// Restrained regional wear: broad sun-bleach drift + subtle close-range binder grain (no noise wash).
 	float regional = (vnoise(meters * 0.055) - 0.5) * 0.65 + (vnoise(meters * 0.17 + vec2(11.3, 4.7)) - 0.5) * 0.35;
-	float binder = vnoise(meters * 1.25 + vec2(5.1, 8.4)) - 0.5;
-	float grain = vnoise(meters * 3.80 - vec2(2.9, 6.3)) - 0.5;
+	float binder = w_med > 0.0 ? vnoise(meters * 1.25 + vec2(5.1, 8.4)) - 0.5 : 0.0;
+	float grain = w_grain > 0.0 ? vnoise(meters * 3.80 - vec2(2.9, 6.3)) - 0.5 : 0.0;
 
 	float asphalt_wear = regional * 0.10 * w_broad + binder * 0.045 * w_med + grain * 0.036 * w_grain;
 	float paint_wear = regional * 0.05 * w_broad + binder * 0.055 * w_med;
@@ -92,7 +93,10 @@ void fragment() {
 	dry_col += vec3(-0.004, -0.002, 0.006) * (regional * w_broad * (1.0 - paint_mask));
 
 	// Smooth world-space storm dampness & shallow puddle variation for day/night wet readability.
-	float damp_field = vnoise(meters * 0.16 + vec2(3.7, 9.1)) * 0.65 + vnoise(meters * 0.44 - vec2(6.2, 1.8)) * 0.35;
+	float damp_field = 0.0;
+	if (rain > 0.0 || snow > 0.0) {
+		damp_field = vnoise(meters * 0.16 + vec2(3.7, 9.1)) * 0.65 + vnoise(meters * 0.44 - vec2(6.2, 1.8)) * 0.35;
+	}
 	float puddle = smoothstep(0.47, 0.75, damp_field) * (1.0 - 0.55 * paint_mask);
 
 	float ring = 0.0;
@@ -126,6 +130,18 @@ void fragment() {
 	}
 
 	ALBEDO = mix(wet_col, vec3(0.79, 0.83, 0.97), snow_cover);
+	EMISSION = vec3(0.0);
+	if (rain > 0.0) {
+		// A low band of sky catches on the wet patches at grazing
+		// angles. Filter the grain and keep the markings readable.
+		float glaze = 1.0 - abs(dot(VIEW, NORMAL));
+		float reflected = rain * glaze * glaze * puddle * (1.0 - 0.72 * paint_mask);
+		EMISSION = (lamps_on ? vec3(.017, .026, .056) : vec3(.095, .136, .20)) * reflected;
+	}
+	if (lamps_on) {
+		vec3 eye = INV_VIEW_MATRIX[3].xyz + mat3(INV_VIEW_MATRIX) * EYE_OFFSET;
+		EMISSION += street_light(world_pos, eye, ALBEDO, rain * (0.27 + 0.73 * puddle), binder * w_med + ring);
+	}
 	// Dry, it is as rough as the street at 742, so the join hardly shows.
 	float dry_rough = mix(1.0, 0.74, paint_mask);
 	float wet_rough = mix(0.35, 0.13, puddle);

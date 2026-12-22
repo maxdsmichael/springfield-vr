@@ -22,7 +22,7 @@ func mesh_with(paint: Material) -> ArrayMesh:
 	return mesh
 
 
-func bake(parent: Node, label: String, paint: Material, distance: float) -> void:
+func bake(parent: Node, label: String, paint: Material, distance: float, cast_shadows := true) -> void:
 	if _points.is_empty():
 		return
 	var mesh := mesh_with(paint)
@@ -39,6 +39,7 @@ func bake(parent: Node, label: String, paint: Material, distance: float) -> void
 		instance.visibility_range_end_margin = margin
 		if RenderingServer.get_current_rendering_method() == "forward_plus":
 			instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	if distance > 0 or not cast_shadows:
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(instance)
 

@@ -2,6 +2,7 @@
 // so a painted green gate never turns red with the trees.
 shader_type spatial;
 #include "res://shaders/film_clock.gdshaderinc"
+#include "res://town/seasons/landscape/lamps.gdshaderinc"
 
 uniform bool roof_only = false;
 uniform int season = 0; // summer, spring, autumn, winter
@@ -94,6 +95,11 @@ void fragment() {
 		}
 	}
 	ALBEDO = paint;
+	if (lamps_on && !roof_only && world.y < -0.12 && exposed > 0.0) {
+		vec3 eye = INV_VIEW_MATRIX[3].xyz + mat3(INV_VIEW_MATRIX) * EYE_OFFSET;
+		float film = COLOR.a > .97 ? sheen : 0.0;
+		EMISSION = exposed * street_light(world, eye, paint, film, sheen - .5);
+	}
 	ROUGHNESS = 1. - .77 * sheen;
 	SPECULAR = .32 + .3 * sheen;
 }

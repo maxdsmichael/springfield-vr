@@ -14,6 +14,19 @@ func run(t: Node) -> void:
 	t.check("each threshold is merged into its room's batch (%d; apart: %s)" % [thresholds.size(), ", ".join(apart)], not thresholds.is_empty() and apart.is_empty())
 	# The batch spans its room, so each doorway it reaches draws it: a shut door still shows what is round it.
 	var view: RoomView = house.view
+	var empty_sources := 0
+	for group: PackedInt32Array in view._groups.values():
+		for n in group:
+			if view._nodes[n].has_meta("batched"):
+				empty_sources += 1
+	t.check("crossing a threshold only switches the merged geometry", empty_sources == 0)
+	t.check("the empty source meshes stay parked", thresholds.all(func(m: MeshInstance3D) -> bool:
+		return not m.has_meta("batched") or m.layers == view.hidden_layer))
+	var barriers := PackedInt32Array()
+	for i in view.portals.size():
+		if view.portals[i].door or view.portals[i].shutter:
+			barriers.append(i)
+	t.check("a still eye checks every moving barrier and skips open arches", barriers == view._barriers)
 	var missing := []
 	for p: Dictionary in view.portals:
 		var near: AABB = (p.box as AABB).grow(0.1)

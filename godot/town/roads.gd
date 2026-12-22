@@ -273,8 +273,10 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 	for z_lim: float in [-164.0, 342.0]:
 		_block(Vector3(30.0, 1.0, z_lim), Vector3(568.0, 3.0, 0.3))
 
-	_road.bake(self, "Street surface", app.landscape.asphalt, 0.0)
-	_marks.bake(self, "Walking paths", app.landscape.outdoors, 0.0)
+	# The two ground surfaces span the town. Receive shadows without
+	# drawing the entire street grid into every indoor light's shadow map.
+	_road.bake(self, "Street surface", app.landscape.asphalt, 0.0, false)
+	_marks.bake(self, "Walking paths", app.landscape.outdoors, 0.0, false)
 	_prop.bake(self, "Street signs", app.landscape.outdoors, 0.0)
 	_road = null
 	_marks = null

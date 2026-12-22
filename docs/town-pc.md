@@ -158,6 +158,18 @@ Use the house movement, turn and grip controls. With the right hand free, hold A
 
 The PC profile requests the highest supported rate among 90, 80 and 72 Hz when the runtime allows it. Measure both eyes in the active headset mode. Measure the school from its hall, the playground and the commons stage, where it draws the most. Check the 7G lettering, manor glass, curb runoff and car controls at close range. Check head turns, controller reach, teleport fades, the pool stance and entry and exit comfort. A desktop run cannot assess these.
 
+### Check desktop frame times
+
+Build the town first. From the project folder run the following command with the Godot executable on your path. Leave the window open until the check finishes.
+
+```sh
+godot --path godot --xr-mode off --disable-vsync --rendering-method forward_plus --rendering-driver vulkan --audio-driver Dummy res://town/main.tscn -- --pc-detail --run-shot-script res://tests/town/views.gd --frame-check
+```
+
+The check takes 160 samples after 36 warmup frames at each of 21 fixed views. It writes timing lines to the console and saves no pictures. The camera uses one 4,032 Ã— 2,112 image, 2Ã— MSAA, high sun shadow filtering and 180 physics ticks per second. Compare runs on the same PC with other builds and tests closed.
+
+Read `BENCH` for frame intervals in milliseconds. At 90 Hz the budget is 11.11 ms. `over90` counts intervals over that budget. Read `SAMPLE` for median draw and primitive counts. `gpu95` is the 95th percentile of viewport GPU time in milliseconds. A zero may mean the counter is unavailable. Confirm performance separately in both eyes on the headset.
+
 ## What the town simulates
 
 Every site has a supply meter, a sanitary connection, power and a route from roof to street drain. The original home uses its own gutters. Other roofs use their footprints and a delayed flow calculation. Nearby channels show the computed flow. The water balance continues at a distance. Supply, sewage and stormwater have separate ledgers.
