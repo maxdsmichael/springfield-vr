@@ -198,7 +198,10 @@
      "fit": {"x": 2.5, "y": 0.14, "z": 1.68}, "at": {"x": 1.75, "flush": "north", "z": {"centre": 1.52}},
      "split": [
        {"name": "moving curtain west", "pieces": true, "cloth": "curtain", "box": [[0.58, 4.44, 0.67], [1.03, 4.5, 2.37]]},
-       {"name": "moving curtain east", "pieces": true, "cloth": "curtain", "box": [[2.49, 4.44, 0.67], [2.94, 4.5, 2.37]]}]},
+       {"name": "moving curtain east", "pieces": true, "cloth": "curtain", "box": [[2.49, 4.44, 0.67], [2.94, 4.5, 2.37]]}],
+     "add": [
+       {"name": "lounge curtain bracket 0", "surface": "wood", "shape": "box", "box": [[0.919, 4.469, 2.237], [0.9530000000000001, 4.54, 2.31]], "colour": "#D6B584"},
+       {"name": "lounge curtain bracket 1", "surface": "wood", "shape": "box", "box": [[2.552, 4.469, 2.237], [2.586, 4.54, 2.31]], "colour": "#D6B584"}]},
 
     {"name": "patio door", "tag": "opens", "solid": false, "behaviour": "patio_door",
      "source": {"game": [[[-11.9, 7.25, -0.3], [-9.6, 7.85, 3.0]]]},
