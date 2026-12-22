@@ -51,7 +51,7 @@ const MOWER_TINTS := [
 const JOBS := ["mowing", "raking", "firewood", "watering"]
 
 # Keep private yard geometry clear of the 6.0..7.5 m municipal streetscape strip,
-# entry walks, west roof-drain channels, neighbouring walls and special compounds.
+# entry walks, west downspouts, neighbouring walls and special compounds.
 const ROAD_CLEAR := 7.72
 const TREE_ROAD_CLEAR := 8.85
 const WALK_HALF_CLEAR := 1.3    # misses the porch posts, 1.08 m from the middle of the door
@@ -337,6 +337,7 @@ func _prepare_plan(roads: Dictionary, lots: Array) -> void:
 		Rect2(-130.0, -23.0, 4.5, 14.0),    # School playground connector path
 		Rect2(-154.5, -122.0, 56.0, 46.5),  # Burns Manor walled grounds
 		Rect2(90.5, -10.5, 19.0, 22.5),     # Kwik-E-Mart forecourt and parking
+		Rect2(87.2, -36.0, 25.6, 26.0),     # the drive-in cinema behind it, fences and screen included
 		Rect2(-15.0, 70.5, 44.0, 20.5),     # Moe's Tavern, King Toot's and shop apron
 		Rect2(-16.0, 20.0, 68.0, 51.2),     # Market Square and greenway paths
 		Rect2(-16.1, 53.3, 72.2, 5.4),      # and its walk out to the pavement on both sides
@@ -402,7 +403,7 @@ func _set_frame(xf: Transform3D) -> void:
 
 
 # Tests a local-frame horizontal footprint against already placed items in this yard,
-# the building shell, front walk, west drain channel, streetscape strips and neighbour lots.
+# the building shell, front walk, west downspout, streetscape strips and neighbour lots.
 func _spot_ok(
 	lx: float, lz: float, hw: float, hd: float,
 	pad_local: float = 0.14, road_extra: float = 0.0,
@@ -419,7 +420,7 @@ func _spot_ok(
 	if absf(lx) - hw < WALK_HALF_CLEAR and lz + hd > -0.08:
 		return false
 
-	# Keep the west downspout shoe and open concrete storm channel clear to the street grate.
+	# Keep the west downspout and the line of its buried pipe clear to the street.
 	var drain_x := _cur_west_dir * (_cur_half - 0.45)
 	if absf(lx - drain_x) - hw < DRAIN_HALF_CLEAR and lz + hd > -0.32:
 		return false

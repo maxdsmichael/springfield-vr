@@ -27,6 +27,13 @@ func run(app: Node) -> void:
 		await get_tree().physics_frame
 	_walks(app)
 
+	# What has a roof keeps the rain and the snow off.
+	var cover: RefCounted = app.weather.cover
+	_check(cover.under_roof(Vector3(22, app.terrain.G + 1.7, 56)) and not cover.under_roof(Vector3(27.5, app.terrain.G + 1.7, 56)), "it is dry on the bandstand, and only there")
+	_check(not app.streets.shelters.is_empty(), "there are bus shelters")
+	for at: Vector3 in app.streets.shelters:
+		_check(cover.under_roof(at + Vector3.UP * 1.7), "the bus shelter at %s keeps the rain off" % at)
+
 	# The tavern must not show from the front door of 742. The bed between them is about 1.1 m to each side.
 	var from: Vector3 = app.destinations.get("home", app.lots[0].entry)
 	var to: Vector3 = app.lots[app.grid.index_of("moes")].entry

@@ -49,9 +49,10 @@ const PALE: Color = Color("#fff2c8")
 const INK: Color = Color("#322842")
 const PAINT: Color = Color("#ffca59")
 const COLLAR_CONCRETE: Color = Color("#9e99a2")
-const IRON_DARK: Color = Color("#373547")
-const IRON_MID: Color = Color("#4e5164")
-const IRON_HI: Color = Color("#686c80")
+# Alpha .94 is iron underfoot: no puddle stands on it (outdoors.gdshader).
+const IRON_DARK: Color = Color("#373547", .94)
+const IRON_MID: Color = Color("#4e5164", .94)
+const IRON_HI: Color = Color("#686c80", .94)
 const BRASS_MID: Color = Color("#dca43d")
 const BRASS_DARK: Color = Color("#8d6522")
 
@@ -67,7 +68,6 @@ var _weeds := {}
 var _solid: StaticBody3D = StaticBody3D.new()
 var _plan: RefCounted                # where the gutters run and the storm inlets stand
 var _inlets: Dictionary = {}         # by kerb: how far along it
-var _lots: Array
 var _drives: Array[Vector2] = []     # where a drive crosses the pavement: west and east edge
 var _forecourts: Array[Rect2] = []
 var _grass_holes: Array[Rect2] = []
@@ -89,7 +89,6 @@ func setup(app: Node, roads: Dictionary, plan: Array) -> void:
 		if not _inlets.has(key):
 			_inlets[key] = []
 		_inlets[key].append(at.x)
-	_lots = plan
 	_solid.collision_layer = Layers.WORLD | Layers.HAND_WORLD
 	_solid.collision_mask = 0
 	_solid.name = "Street walls"
@@ -660,7 +659,7 @@ func _copies(label: String, what: Batch, places: Dictionary, paint: Material, re
 func _stretch(line: float, start: float, length_m: float, hor: bool, gi: int, gj: int) -> void:
 	var is_home_ev: bool = hor and is_equal_approx(line, 16.98) and is_equal_approx(start, -22.0)
 	var mid_crossings: PackedFloat32Array = \
-			Drains.crossings(line, start, start + length_m, _lots) if hor else PackedFloat32Array()
+			_plan.crossings(line, start, start + length_m) if hor else PackedFloat32Array()
 
 	# 1. Zebra and stop-line zones at both ends of the stretch, up to 9.60 m from the centres.
 	_intersection_approach(hor, line, start, 1.0)
@@ -702,13 +701,10 @@ func _stretch(line: float, start: float, length_m: float, hor: bool, gi: int, gj
 			ramp_cuts.append_array(_drives)
 		_kerb(hor, line, side, walk_a, walk_b, ramp_cuts, curb_cuts)
 
-		# Sidewalk concrete squares, trimmed around Market Square's north entry path at x in [4..8], z >= 22.0.
+		# Sidewalk concrete squares.
 		var walk_lat0: float = minf(line + side * 3.60, line + side * 5.90)
 		var walk_lat1: float = maxf(line + side * 3.60, line + side * 5.90)
-		var extra_holes: Array[Rect2] = []
-		if is_home_ev and side > 0.0:
-			extra_holes.append(Rect2(4.0, 22.0, 4.0, 0.95))
-		_sidewalk_run(hor, walk_lat0, walk_lat1, walk_a, walk_b, side, extra_holes)
+		_sidewalk_run(hor, walk_lat0, walk_lat1, walk_a, walk_b, side, [])
 
 
 
@@ -1189,47 +1185,32 @@ func _service_cover(cx: float, cz: float, base_rise: float) -> void:
 			lid_top, rib_top + 0.001, IRON_HI, INK, 15)
 
 
-# Dimensional 8-sided cast-iron municipal manhole cover & concrete collar filling a 0.78 x 0.78 m road cutout.
+# Dimensional cast-iron municipal manhole cover in a 0.78 x 0.78 m road cutout. The asphalt runs right up to
+# its round frame.
 func _manhole_cover(cx: float, cz: float) -> void:
+	const SIDES := 16
 	manholes.append(Vector2(cx, cz))
 	var box_r: float = 0.39
 	var r_collar: float = 0.335
 	var r_inner: float = 0.278
 	var r_hub: float = 0.068
 	var y_road: float = G + ROAD_RISE
-	var y_col: float = G + 0.0095
 	var y_rim: float = G + 0.0160
 	var y_lid: float = G + 0.0130
 	var y_hub: float = G + 0.0172
 
-	var sq_pts: Array[Vector2] = [
-		Vector2(box_r, 0.0),
-		Vector2(box_r, box_r),
-		Vector2(0.0, box_r),
-		Vector2(-box_r, box_r),
-		Vector2(-box_r, 0.0),
-		Vector2(-box_r, -box_r),
-		Vector2(0.0, -box_r),
-		Vector2(box_r, -box_r),
-	]
+	for k: int in SIDES:
+		var d0: Vector2 = Vector2.from_angle(TAU * k / SIDES)
+		var d1: Vector2 = Vector2.from_angle(TAU * (k + 1) / SIDES)
+		var q0: Vector2 = d0 * box_r / maxf(absf(d0.x), absf(d0.y))
+		var q1: Vector2 = d1 * box_r / maxf(absf(d1.x), absf(d1.y))
 
-	for k: int in range(8):
-		var nk: int = (k + 1) % 8
-		var a0: float = float(k) * PI * 0.25
-		var a1: float = float(nk) * PI * 0.25
-		var d0: Vector2 = Vector2(cos(a0), sin(a0))
-		var d1: Vector2 = Vector2(cos(a1), sin(a1))
-		var q0: Vector2 = sq_pts[k]
-		var q1: Vector2 = sq_pts[nk]
+		var sq0: Vector3 = Vector3(cx + q0.x, y_road, cz + q0.y)
+		var sq1: Vector3 = Vector3(cx + q1.x, y_road, cz + q1.y)
+		var co0: Vector3 = Vector3(cx + d0.x * r_collar, y_road, cz + d0.y * r_collar)
+		var co1: Vector3 = Vector3(cx + d1.x * r_collar, y_road, cz + d1.y * r_collar)
 
-		var sq0: Vector3 = Vector3(cx + q0.x, y_col, cz + q0.y)
-		var sq1: Vector3 = Vector3(cx + q1.x, y_col, cz + q1.y)
-		var co0: Vector3 = Vector3(cx + d0.x * r_collar, y_col, cz + d0.y * r_collar)
-		var co1: Vector3 = Vector3(cx + d1.x * r_collar, y_col, cz + d1.y * r_collar)
-
-		# Concrete collar gussets bridging the square asphalt cutout to the octagonal iron ring.
-		_marks.face(co0, co1, sq1, COLLAR_CONCRETE, sq0)
-		_marks.face(Vector3(sq1.x, y_road, sq1.z), Vector3(sq0.x, y_road, sq0.z), sq0, CURB_SIDE, sq1)
+		_road.face(co0, co1, sq1, ASPHALT, sq0)
 
 		# Raised cast-iron outer ring wall, top flange, and inner drop wall to recessed lid.
 		var ro0: Vector3 = Vector3(co0.x, y_rim, co0.z)
@@ -1240,15 +1221,15 @@ func _manhole_cover(cx: float, cz: float) -> void:
 		var li1: Vector3 = Vector3(ri1.x, y_lid, ri1.z)
 
 		_marks.face(co1, co0, ro0, INK, ro1)
-		_marks.face(ri0, ri1, ro1, IRON_HI if (k % 2 == 0) else IRON_MID, ro0)
+		_marks.face(ri0, ri1, ro1, IRON_HI if k / 2 % 2 == 0 else IRON_MID, ro0)
 		_marks.face(li0, li1, ri1, INK, ri0)
 
-		# Recessed octagonal lid annulus around a raised 8-sided central stiffening hub.
+		# Recessed lid around a raised central stiffening hub.
 		var ho0: Vector3 = Vector3(cx + d0.x * r_hub, y_lid, cz + d0.y * r_hub)
 		var ho1: Vector3 = Vector3(cx + d1.x * r_hub, y_lid, cz + d1.y * r_hub)
 		var hi0: Vector3 = Vector3(ho0.x, y_hub, ho0.z)
 		var hi1: Vector3 = Vector3(ho1.x, y_hub, ho1.z)
-		var lid_col: Color = IRON_DARK if (k % 2 == 0) else IRON_MID.darkened(0.12)
+		var lid_col: Color = IRON_DARK if k / 2 % 2 == 0 else IRON_MID.darkened(0.12)
 		_marks.face(ho0, ho1, li1, lid_col, li0)
 		_marks.face(ho1, ho0, hi0, INK, hi1)
 		_marks.face(Vector3(cx, y_hub, cz), hi1, hi0, IRON_HI)
@@ -1308,7 +1289,7 @@ func _street_sign(x: float, z: float, street: String, avenue: String) -> void:
 	_prop.box(Vector3(0.0, 0.045, 0.0), Vector3(0.155, 0.09, 0.155), IRON_DARK)
 	_prop.box(Vector3(0.0, 0.135, 0.0), Vector3(0.112, 0.09, 0.112), post_col.darkened(0.14))
 	_prop.box(Vector3(0.0, 1.44, 0.0), Vector3(0.075, 2.52, 0.075), post_col)
-	_prop.box(Vector3(0.0, 2.755, 0.0), Vector3(0.092, 0.11, 0.092), post_col)
+	_prop.box(Vector3(0.0, 2.755, 0.0), Vector3(0.075, 0.11, 0.075), post_col)
 	_prop.box(Vector3(0.0, 2.825, 0.0), Vector3(0.118, 0.03, 0.118), IRON_DARK)
 
 	for side: int in range(4):

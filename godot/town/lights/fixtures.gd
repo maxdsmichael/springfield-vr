@@ -3,6 +3,7 @@
 extends Node3D
 
 const Batch := preload("res://town/exteriors/batch.gd")
+const Windows := preload("res://town/lights/windows.gd")
 const WARM := Color("ffcb8b")
 const COOL := Color("cdefff")
 const SODIUM := Color("ffbd6e")
@@ -10,7 +11,8 @@ var _groups := {}
 var _grid: Node
 var _lots: Array
 var _site := 0
-var _night := false
+var _hour := 12.0
+var _dusk := 0.0
 var _beams := {}      # light from the front of 742 -> the room it comes from
 var _trim := Batch.new()
 var _tubes := Batch.new()
@@ -45,7 +47,7 @@ func setup(app: Node, lots: Array) -> void:
 	_light(Vector3(169,2.09,130.6),Color("ffe3b6"),3.75,1.34)
 	_light(Vector3(165.7,2.52,144),Color("8cd2ef"),6.7,2.5)
 	_light(Vector3(177,2.92,158),WARM,5.8,2.25,true)
-	_light(Vector3(181.3,2.25,164.6),COOL,5.2,1.85,true)
+	_light(Vector3(184,2.0,162.72),COOL,5.2,1.85,true)      # under the lamp in the gatehouse (grounds.gd, _booth)
 	_site = app.index["plant-office"]
 	_light(Vector3(185,2.65,118.05), WARM,5.2,1.72)
 	_light(Vector3(185,2.25,123.35), Color("ffdfa5"),4.05,1.35)
@@ -109,7 +111,7 @@ func setup(app: Node, lots: Array) -> void:
 	for id: String in ["flanders","milhouse"]:
 		_site = app.index[id]
 		_light(lots[_site].entry + Vector3(-1.18,1.98,.65),WARM,3.8,1.55,true)
-	_after_dark(app, lit)
+	_after_dark(app)
 	_grid.power_changed.connect(_change)
 	_trim = null
 	_tubes = null
@@ -117,11 +119,11 @@ func setup(app: Node, lots: Array) -> void:
 
 # What makes a street livable at night: a pool under every lamp post, a small one at every front door
 # and a warm patch in front of every lit shop window. None has a shadow, so each is only a few more
-# lights for the pixels it falls on, and it fades out before the next street.
-func _after_dark(app: Node, lit: Material) -> void:
-	# Each park already places a light at its own glass and switches it with its district.
-	for globe: Vector3 in app.streets.lamp_globes:
-		_site = app.nearest_site(globe)
+# lights for the pixels it falls on, and it fades out before the next street. The parks light their own.
+func _after_dark(app: Node) -> void:
+	for i in app.streets.lamp_globes.size():
+		var globe: Vector3 = app.streets.lamp_globes[i]
+		_site = app.streets.lamp_sites[i]
 		var pool := SpotLight3D.new()
 		pool.rotation.x = -PI / 2
 		pool.position = globe + Vector3.UP * .1
@@ -140,7 +142,7 @@ func _after_dark(app: Node, lit: Material) -> void:
 		_register(pool, true)
 	for door: Array in app.shells.lights.sconces:
 		_site = app.index[door[1]]
-		_light(door[0], WARM, 4.2, 1.0, true)
+		_light(door[0], WARM, 4.2, 1.0, true, door[2])
 	for pane: Array in app.shells.lights.spills:
 		_site = app.index[pane[1]]
 		_light(pane[0], WARM, 3.2 + .5 * minf(pane[2], 4.0), 1.2, true)
@@ -156,7 +158,6 @@ func _home(house: Node3D, site: int) -> void:
 		var room: Node3D = house.get_node(spill[0])
 		var face := Node3D.new()
 		add_child(face)
-		_register(face, true)
 		var beam := SpotLight3D.new()
 		beam.position = spill[1]
 		beam.rotation = Vector3(deg_to_rad(spill[2] - 90.0), PI, 0)
@@ -170,6 +171,7 @@ func _home(house: Node3D, site: int) -> void:
 		beam.distance_fade_begin = 40
 		beam.distance_fade_length = 12
 		face.add_child(beam)
+		_register(face, true, beam)
 		_beams[beam] = room
 	var follow := func() -> void:
 		for beam: SpotLight3D in _beams:
@@ -208,15 +210,16 @@ func _grocery(lot: Dictionary, lit: Material) -> void:
 	faces.bake(circuit, "Diffusers", lit, 56)
 
 
-func _register(item: Node3D, night_only: bool) -> void:
+# `light` is what shines in it, and `group` counts the lamps beside the doors, which come on in turn.
+func _register(item: Node3D, night_only: bool, light := item as Light3D, group := -1) -> void:
 	var district: String = _lots[_site].block
 	if not _groups.has(district):
 		_groups[district] = {"items":[], "index":_site}
-	_groups[district].items.append([item,night_only])
-	item.visible = _grid.has_power(_site) and (not night_only or _night)
+	_groups[district].items.append([item, night_only, light, light.light_energy if light else 0.0, group])
+	item.visible = _grid.has_power(_site) and not night_only
 
 
-func _light(at: Vector3, tint: Color, reach: float, energy: float, night_only := false) -> void:
+func _light(at: Vector3, tint: Color, reach: float, energy: float, night_only := false, group := -1) -> void:
 	var light := OmniLight3D.new()
 	light.position = at
 	light.light_color = tint
@@ -231,18 +234,25 @@ func _light(at: Vector3, tint: Color, reach: float, energy: float, night_only :=
 	light.distance_fade_length = 12
 	light.shadow_enabled = false
 	add_child(light)
-	_register(light, night_only)
+	_register(light, night_only, light, group)
 
 
-func set_night(value: bool) -> void:
-	if value == _night:
+# The lights outside grow with the dusk, and are only there while they show.
+func set_hour(hour: float) -> void:
+	var dusk := Windows.dusk(hour)
+	_hour = hour
+	if dusk == _dusk and (dusk == 0.0 or dusk == 1.0):
 		return
-	_night = value
+	_dusk = dusk
 	for key: String in _groups:
 		_change(key, _grid.has_power(_groups[key].index))
 
 
 func _change(block: String, powered: bool) -> void:
 	if _groups.has(block):
-		for pair in _groups[block].items:
-			pair[0].visible = powered and (_night or not pair[1])
+		for item: Array in _groups[block].items:
+			var share := 1.0
+			if item[1]:
+				share = _dusk if item[4] < 0 or Windows.porch(_hour, item[4]) else 0.0
+				item[2].light_energy = item[3] * share
+			item[0].visible = powered and share > 0.0

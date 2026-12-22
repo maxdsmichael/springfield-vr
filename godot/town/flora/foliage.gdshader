@@ -124,10 +124,6 @@ void vertex() {
 			// Flowers and grass grow up out of the lawn as you come near, instead of popping in.
 			VERTEX = mix(root, VERTEX, 1.0 - .999 * smoothstep(27.0, 35.0, away));
 		}
-		if (merged) {
-			// Seen only by the sun: a little smaller than the crown it stands in for.
-			VERTEX -= IN_SHADOW_PASS && part < .3 ? NORMAL * .14 : vec3(0.0);
-		}
 	}
 	up = NORMAL;
 	world = VERTEX;
@@ -168,6 +164,10 @@ void fragment() {
 	}
 	// Snow sits on whatever faces up, with a scalloped blue rim below it.
 	float laid = snow * (1.0 - shed);
+	if (part > .3 && part < .5 && abs(UV.x - .5) < .001) {
+		// A blade stands up through it. White to the tip, a reed would leave its head hanging in the air.
+		laid *= 1.0 - smoothstep(.15, .5, weave.y);
+	}
 	if (laid > 0.0) {
 		float lie = n.y + .16 * sin(world.x * 5.1 + world.z * 3.3) * sin(world.z * 4.7 - world.y * 3.0);
 		float line = 1.02 - .74 * laid;

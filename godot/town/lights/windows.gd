@@ -9,6 +9,9 @@ const CLEAR := Color(.55, .79, .9, .12)
 const BOOKS := [Color("9c6755"), Color("597789"), Color("d3983e"), Color("765473")]
 const CLOTH := [Color("c75757"), Color("589488"), Color("805889"), Color("bf884b")]
 const REACH := 112.0    # let the trim outlast the light
+# The lamps beside the doors, in hours after noon: the first comes on, and each next group so much later.
+# Then the same for going out in the morning. night.gdshader draws them and fixtures.gd lights the step below.
+const PORCH := Vector4(5.3, .16, 18.2, .2)
 
 var glazing := ShaderMaterial.new()
 var _panes := Node3D.new()
@@ -24,7 +27,7 @@ var _batch: Batch
 var _kind := ""
 var _seed := 0
 var _night := false
-var sconces := []     # [where, lot id]: a lamp beside a front door. fixtures.gd lights them
+var sconces := []     # [where, lot id, group]: a lamp beside a front door. fixtures.gd lights them
 var spills := []      # [where, lot id, width]: a lit shop window at street level
 var _id := ""
 
@@ -34,6 +37,7 @@ func setup() -> void:
 	get_parent().add_child(_panes)
 	glazing.shader = preload("res://town/lights/glazing.gdshader")
 	_paint.shader = preload("res://town/lights/night.gdshader")
+	_paint.set_shader_parameter("porch_hours", PORCH)
 	visible = _night
 
 
@@ -86,6 +90,16 @@ func set_night(on: bool) -> void:
 func set_hour(hour: float) -> void:
 	visible = hour < 7.0 or hour >= 17.2
 	_paint.set_shader_parameter("hour", hour)
+
+
+# How much of a lamp's light shows. By day it is there and nobody sees it, and it grows as the sky darkens.
+static func dusk(hour: float) -> float:
+	return smoothstep(17.2, 18.7, hour) + 1.0 - smoothstep(5.4, 6.9, hour)
+
+
+static func porch(hour: float, group: int) -> bool:
+	var late := fposmod(hour + 12.0, 24.0)
+	return late >= PORCH.x + PORCH.y * group and late <= PORCH.z + PORCH.w * group
 
 
 func set_power(block: String, on: bool) -> void:
@@ -253,9 +267,10 @@ func entry(frame: Transform3D, x: float, opening: bool) -> void:
 		return
 	_batch.frame = frame
 	var half := 1.0 if opening else 0.57
-	sconces.append([frame * Vector3(x - half - .32, 2.0, .75), _id])
+	var group := posmod(hash(frame.origin), 4)
+	sconces.append([frame * Vector3(x - half - .32, 2.0, .75), _id, group])
 	# The sconce's front face is at .125 + .085. Leave its rim showing.
-	_batch.panel(x - half - 0.32, 1.98, 0.212, 0.164, 0.195, Color(Color("fff2b4"), (251 + posmod(hash(frame.origin), 4)) / 255.0))
+	_batch.panel(x - half - 0.32, 1.98, 0.212, 0.164, 0.195, Color(Color("fff2b4"), (251 + group) / 255.0))
 
 
 func signboard(frame: Transform3D, words: String, x: float, y: float, width: float,

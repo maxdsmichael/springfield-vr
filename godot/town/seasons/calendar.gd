@@ -245,6 +245,8 @@ func begin_film(classic: bool) -> void:
 	_filming = true
 	_look.chosen = _town.settings.chosen.duplicate()
 	_event = holiday
+	if classic:
+		_morning.remember()    # before hold(), which finishes the sky it has to give back
 	_town.landscape.hold(true)
 	if classic:
 		_event = "none"
@@ -262,6 +264,7 @@ func begin_film(classic: bool) -> void:
 
 func _preview() -> void:
 	_borrowed = true
+	_morning.remember()
 	var season := _look.season()
 	var mode: String = _look.value("weather")
 	dress(season, mode, _event)

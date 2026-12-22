@@ -13,6 +13,7 @@ uniform vec2 wind = vec2(0.0);
 // For props that brought a plain material of their own (landscape.gd).
 uniform bool linear_paint = false;
 uniform float finish = 1.0;
+uniform sampler2D slabs : filter_linear, repeat_disable;     // where the ground is paved
 uniform vec2 streets[16];
 uniform int street_count = 0;
 
@@ -115,6 +116,11 @@ void fragment() {
 		// A wall under the eaves gets wet all the same. Under a porch it stays dry.
 		float open = plant || lawn || (roof_only && tag > .9 && tag < .97) ? 1.
 				: open_sky(world + up * mix(.60, .14, step(.45, abs(up.y))) + vec3(0., .05, 0.), up.y > .5 && !ground);
+		if (up.y > .9 && open == 0.) {
+			// Wind blows some of it in under the edge of a roof. Without that the dry patch is a ruled box.
+			vec2 gust = vec2(texture(blobs, world.xz * .61).r, texture(blobs, world.zx * .67 + .3).r) - .5;
+			open = open_sky(world + vec3(gust.x, .05, gust.y) * 2.6, false);
+		}
 		float drift = texture(drifts, world.xz * vec2(.057, .081)).r;
 		float detail = texture(drifts, world.xz * vec2(.25, .48)).r;
 		// Far hills get patches the size of a field. Small ones would only shimmer there.
@@ -133,13 +139,24 @@ void fragment() {
 			if (ground) {
 				float damp = lawn ? wet : damp_at(world.xz, slope);
 				vec3 to_eye = normalize(CAMERA_POSITION_WORLD - world);
-				// Turf drinks the rain. Only the hollows of a lawn stay under water.
-				float hollow = smoothstep(.02, .10, hollow_at(world.xz));
-				float depth = puddle_at(world.xz, slope, lawn ? .30 - .24 * hollow : .06);
+				// Turf drinks the rain. Only the hollows of a lawn stay under water, and what runs over from a
+				// walk. At the edge both are equally wet, so a puddle never stops along a ruled line.
+				float thirst = .06;
+				if (lawn && pool > 0.) {
+					float hollow = smoothstep(.02, .10, hollow_at(world.xz));
+					float paved = finely(slabs, world.xz).r;
+					thirst = mix(.30 - .24 * hollow, .06, smoothstep(0., .45, paved));
+				}
+				// The slope is the land's. Turf and walks are cut into triangles that lean a little, and by their
+				// slope a puddle would end along the side of a triangle. A real ramp of paving still counts.
+				float lean = slope_at(world.xz);
+				lean += lawn ? 0. : max(slope - lean - .03, 0.);
+				float depth = puddle_at(world.xz, lean, thirst);
 				// The kerb is a step. Water on the walk stops short of it and never bridges to the road.
 				// A corner drains down its two ramps, so nothing stands there at all.
 				float corner = 1. - smoothstep(6.2, 8.2, max(offset.x, offset.y));
 				depth -= max(.60 * corner, .30 - .30 * smoothstep(3.55, 4.15, across));
+				depth -= step(tag, .97) * float(!lawn);      // iron lids stand a little proud (roads.gd)
 				vec4 pond = water_on(world, to_eye, depth, px, dist);
 				water = pond.a * step(.02, damp);
 				float shore = smoothstep(-.034, -.028, depth);
@@ -150,7 +167,7 @@ void fragment() {
 					light += lamps_in(world, to_eye, water, 1.) * damp * .8;
 				}
 				light = mix(light, pond.rgb, water);
-				paint *= 1. - water;
+				paint *= 1. - water * murk();
 				sheen = lawn ? 0. : damp * .4;
 			} else {
 				// Roofs, car bonnets and benches: darker, with bright runs down the slope.
@@ -181,7 +198,8 @@ void fragment() {
 		if (snow > 0. && open > 0.) {
 			float cover = smoothstep(0., .045 + px * .05, snow * 1.32 - .10 - grain * .84);
 			// Caps end in one drawn edge, lower down as the snow gets deeper.
-			float brim = up.y + (texture(blobs, world.xz * .43 + world.y * .19).r - .5) * .45 - mix(.62, .22, snow);
+			float brim = up.y + (texture(blobs, world.xz * .43 + world.y * .19).r - .5) * (roof_only && tag > .9 && tag < .97 ? .1 : .45)
+					- mix(.62, .22, snow);      // a steep roof keeps its snow in one sheet
 			cover *= ground || slope < .05 ? exposed : smoothstep(0., .03 + px * .2, brim);
 			float trodden = 0.;
 			if (ground && !lawn && tag > .97) {
@@ -217,9 +235,12 @@ void fragment() {
 				// Snow banks up against the foot of a wall, deepest on the weather side.
 				float edge = texture(blobs, vec2(along * .061, .57)).r;
 				float bank = snow * (.05 + (.16 + .24 * windward) * edge) * smoothstep(.2, .5, snow);
-				float banked = 1. - smoothstep(0., .015 + px, over - bank);
+				float banked = (1. - smoothstep(0., .015 + px, over - bank)) * step(-.6, over);      // not down in the river or a pipe
 				cover = max(cover, banked * wall);
-				powder = mix(powder, vec3(.80, .87, .97), banked);
+				// A kerb or a stepping stone lies under it altogether. There it is lit like the snow on either side.
+				float buried = banked * wall * (1. - smoothstep(.04, .07, over));
+				powder = mix(powder, vec3(.80, .87, .97), banked * (1. - buried));
+				NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0., 1., 0., 0.)).xyz, buried));
 			}
 			cover *= 1. - water * .9;
 			paint = mix(paint, powder, cover);
@@ -230,7 +251,7 @@ void fragment() {
 	ALBEDO = paint * cloud_light(world.xz);
 	EMISSION = light;
 	ROUGHNESS = finish - .62 * sheen;
-	if (lamps_on && !roof_only && tall < -0.12 && exposed > 0.0) {
+	if (lamplight > 0.0 && !roof_only && tall < -0.12 && exposed > 0.0) {
 		EMISSION += exposed * street_light(world, CAMERA_POSITION_WORLD, ALBEDO);
 	}
 	SPECULAR = .32 + .3 * sheen;

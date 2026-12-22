@@ -7,6 +7,7 @@ render_mode unshaded;
 #include "res://shaders/film_clock.gdshaderinc"
 
 uniform float hour = 23.2;
+uniform vec4 porch_hours;      // windows.gd, PORCH
 varying flat vec3 glow;
 
 float own(float a, float b) {
@@ -19,7 +20,7 @@ void vertex() {
 	float porch = floor(mine * 255.0 + .5) - 251.0;     // 0 to 3
 	if (mine < .995 && porch > -.5) {
 		float evening = mod(hour + 12.0, 24.0);
-		if (evening < 5.3 + .16 * porch || evening > 18.2 + .2 * porch) { VERTEX = vec3(0.0); }
+		if (evening < porch_hours.x + porch_hours.y * porch || evening > porch_hours.z + porch_hours.w * porch) { VERTEX = vec3(0.0); }
 	} else if (mine < .995) {
 		float t = film_seconds();
 		// Count the evening from noon, so midnight does not break it in two.

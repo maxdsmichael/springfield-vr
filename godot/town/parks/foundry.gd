@@ -416,8 +416,6 @@ func _planting() -> void:
 		sow(&"tuft", at[0], at[1], at[2], at[3])
 	sow(&"daisy", -26.0, 6.4, 3.0, 13, 1.1, 0.6)
 	sow(&"daisy", 10.0, 3.8, 3.0, 13, 1.1, 0.4)
-	for at: Array in [[-9.0, -19.2, Color("#ffcf4a")], [12.6, 11.6, Color("#9fc4ff")], [-26.0, 20.0, Color("#fff6e6")], [4.8, 5.0, Color("#f59a3c")], [24.0, -20.0, Color("#fff6e6")]]:
-		live.butterfly(spot(at[0], at[1], 1.0), at[2])
 
 
 func _furniture() -> void:

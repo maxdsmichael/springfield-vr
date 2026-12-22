@@ -447,6 +447,7 @@ func lantern(x: float, z: float) -> void:
 	live.lamp(spot(x, z, 3.27), Vector3(0.185, 0.21, 0.185))
 	_solid_round(x, z, 0.14, 3.0)
 	_parent.lanterns.append(spot(x, z, 3.27))
+	app.landscape.lamp(spot(x, z, 3.27), app.feeder(Vector3(x, 0, z)))     # wet paths mirror it
 	glow(x, z, 3.27, 8.5, 1.9)
 
 
@@ -454,7 +455,7 @@ func glow(x: float, z: float, y: float, reach: float, energy: float) -> void:
 	var lamp := OmniLight3D.new()
 	lamp.position = spot(x, z, y)
 	lamp.light_color = Color("#ffd08a")
-	lamp.light_energy = energy
+	lamp.set_meta("full", energy)
 	lamp.omni_range = reach
 	lamp.omni_attenuation = 1.2
 	lamp.light_specular = 0.05

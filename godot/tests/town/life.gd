@@ -78,6 +78,11 @@ func run(app: Node) -> void:
 	_check(pigeons._here and _life.squirrel._on and _life._dry, "pigeons, the squirrel and the washing are out on a fine day")
 	await _expect("clear", "summer", "7.5", ["sprinklers", "smoke", "sparrows"], ["fireflies", "steam"])
 	_check(not _life._tap.is_stopped(), "the lawns are metered while they are watered")
+	var before: Dictionary = _app.grid.summary()
+	_life._water()
+	var after: Dictionary = _app.grid.summary()
+	var used: float = before.reservoir_litres + before.block_tanks_litres - after.reservoir_litres - after.block_tanks_litres
+	_check(used > 0.0 and absf(used - after.lawn_litres + before.lawn_litres) < .001, "every litre from the sprinklers is written down: %.3f" % used)
 	await _expect("clear", "summer", "night", ["fireflies"], ["butterflies", "bees", "motes", "sparrows", "flocks", "sprinklers", "steam"])
 	_check(_life._tap.is_stopped() and not pigeons._here and not _life.squirrel._on and not _life._dry, "all four have gone in for the night")
 	await _expect("clear", "spring", "day", ["petals", "butterflies", "motes"], ["leaves", "fireflies"])
@@ -104,6 +109,17 @@ func run(app: Node) -> void:
 	for who: String in OUTDOORS:
 		var bad := _places(_life._out[who].node).filter(_inside)
 		_check(bad.is_empty(), "%d %s inside a building, first %s" % [bad.size(), who, bad.front() if bad else "none"])
+	var valley: Node = _app.get_node("Valley")
+	for flock: Transform3D in _stands(_life._out.ducks.node):
+		var at := flock.origin
+		if flock.basis.y.length() == 0.0:
+			continue    # a pond, which does not rise in a storm
+		var wet := range(8).all(func(k: int) -> bool:
+			var p := Vector2(at.x, at.z) + Vector2.from_angle(TAU * k / 8.0) * flock.basis.x.length()
+			return valley.shape.shore(p).x < 0.0)
+		_check(wet and absf(at.y - _app.terrain.G - valley.shape.WATER) < .02, "ducks at %s swim in the river" % at)
+	var street := _places(_life._out.leaves.node).filter(func(at: Vector3) -> bool: return absf(at.z - 16.98) < 4.0 and at.x > -8.0 and at.x < 24.0)
+	_check(not street.is_empty(), "leaves gather in the gutter outside 742 too")
 	var clogged := _places(_life._out.leaves.node).filter(func(at: Vector3) -> bool:
 		return _app.get_node("Roads")._plan.inlets.any(func(inlet: RefCounted) -> bool: return inlet.at.distance_to(Vector2(at.x, at.z)) < 2.5))
 	_check(clogged.is_empty(), "%d leaf rows lie over a storm inlet" % clogged.size())
@@ -113,6 +129,11 @@ func run(app: Node) -> void:
 			var dry: bool = _inside(at) or Array(_app.terrain.xs).any(func(x: float) -> bool: return absf(at.x - x) < 5.6) \
 					or Array(_app.terrain.zs).any(func(z: float) -> bool: return absf(at.z - z) < 5.6)
 			_check(not dry, "a sprinkler at %s waters a wall or the pavement at %s" % [from.origin, at])
+	var pond: Vector2 = _app.get_node("Parks").ways["Rose Gardens"][0] + _life.Roses.POND
+	for duck: Transform3D in _stands(_life._out.ducks.node):
+		var at := Vector2(duck.origin.x, duck.origin.z)
+		var round_it := duck.basis.x.length()
+		_check(_app.get_node("Valley").shape.shore(at).x < -round_it or at.distance_to(pond) + round_it < 2.2, "the ducks at %s swim on water, clear of the lilies" % duck.origin)
 	for line: Node3D in _life.washing:
 		_check(not _inside(line.global_position), "washing at %s hangs outdoors" % line.global_position)
 	_check(_life._caught.size() == 4, "two kites and two balloons")

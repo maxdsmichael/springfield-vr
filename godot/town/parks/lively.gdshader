@@ -1,4 +1,4 @@
-// What moves or glows in the parks: ponds, fountains, koi, ducks, swings, butterflies, lamps. All of it is
+// What moves or glows in the parks: ponds, fountains, koi, swings, lamps. All of it is
 // drawn in one go for each park and worked out here, so nothing in the parks needs a script while you play.
 // See lively.gd for what each corner carries. CUSTOM0 is the thing's own anchor and number.
 shader_type spatial;
@@ -9,18 +9,14 @@ render_mode cull_disabled, specular_disabled;
 
 uniform vec2 wind = vec2(0.0);
 uniform vec4 lit = vec4(0.0);      // the lamps of each park, by its number
-uniform float fair = 1.0;          // butterflies are about
 
 const float WATER = 0.0;       // UV.x metres from the rim, UV2.x radius of a fountain's landing ring
 const float HOLLOW = 1.0;      // a pond in the open ground: the shore is wherever the land meets it
 const float JET = 2.0;         // UV.x along the arc 0 to 1, UV.y the same in seconds
 const float VEIL = 3.0;        // the overflow of a bowl: UV.x metres round it, UV.y 0 to 1 down
 const float KOI = 4.0;         // UV along and across the fish, UV2.x the size of its rounds
-const float DUCK = 5.0;        // UV2.x the size of its rounds
-const float SWING = 6.0;       // UV the line it hangs from
-const float LAMP = 7.0;        // UV2.x which park
-const float WINGS = 8.0;       // UV.x out along the wing
-const float STILL = 9.0;
+const float SWING = 5.0;       // UV the line it hangs from
+const float LAMP = 6.0;        // UV2.x which park
 
 const vec3 DEEP = vec3(.045, .225, .33);
 const vec3 SHALLOW = vec3(.10, .37, .45);
@@ -61,20 +57,15 @@ void vertex() {
 		if (frozen > 0.0) { VERTEX = pin; }
 	} else if (part == VEIL) {
 		if (frozen > 0.0) { VERTEX = pin; }
-	} else if (part == KOI || part == DUCK) {
-		bool fish = part == KOI;
+	} else if (part == KOI) {
 		vec2 size = vec2(1.0, .7) * UV2.x;
-		float t = now * (fish ? .16 + .09 * hash(n) : .055) * (mod(n, 2.0) < 1.0 ? 1.0 : -1.0) + n * 5.0;
+		float t = now * (.16 + .09 * hash(n)) * (mod(n, 2.0) < 1.0 ? 1.0 : -1.0) + n * 5.0;
 		vec2 at = rounds(t, n, size);
 		float ahead = mod(n, 2.0) < 1.0 ? .03 : -.03;
 		vec2 way = normalize(rounds(t + ahead, n, size) - at);
 		vec3 p = VERTEX - pin;
-		if (fish) {
-			p.z += sin(now * 6.0 + n * 3.0 - UV.x * 5.0) * .028 * (1.0 - UV.x);
-			facing = vec3(0.0, 1.0, 0.0);
-		} else {
-			p.y += .010 * sin(now * 1.6 + n * 2.0);
-		}
+		p.z += sin(now * 6.0 + n * 3.0 - UV.x * 5.0) * .028 * (1.0 - UV.x);
+		facing = vec3(0.0, 1.0, 0.0);
 		mat2 turn = mat2(way, vec2(-way.y, way.x));
 		p.xz = turn * p.xz;
 		facing.xz = turn * facing.xz;
@@ -90,17 +81,6 @@ void vertex() {
 		VERTEX = pin + p * c + cross(axis, p) * s + axis * dot(axis, p) * (1.0 - c);
 		facing = facing * c + cross(axis, facing) * s;
 		NORMAL = facing;
-	} else if (part == WINGS) {
-		vec3 p = VERTEX - pin;
-		float beat = abs(sin(now * (9.0 + 3.0 * hash(n)) + n)) * 1.25;
-		p = vec3(p.x * cos(beat), p.y + abs(p.x) * sin(beat), p.z);
-		float t = now * .5 + n * 7.0;
-		float heading = t * 1.1 + sin(t * 1.7);
-		p.xz = mat2(vec2(cos(heading), sin(heading)), vec2(-sin(heading), cos(heading))) * p.xz;
-		VERTEX = pin + p + vec3(sin(t * 1.3) * 1.5 + sin(t * 2.9) * .4, .25 * sin(t * 3.7) + .12 * sin(t * 9.0), cos(t * 1.1) * 1.4);
-		facing = vec3(0.0, 1.0, 0.0);
-		NORMAL = facing;
-		if (fair < .5) { VERTEX = pin; }
 	}
 	world = VERTEX;
 	if (!OUTPUT_IS_SRGB && part != HOLLOW) {
@@ -185,12 +165,12 @@ void fragment() {
 		light = paint * mix(vec3(1.0, .62, .26), vec3(1.0, .80, .48), smoothstep(-.2, .8, up.y)) * lit[k] * 1.9;
 		paint *= 1.0 - .6 * lit[k];
 	} else {
-		if (snow > 0.0 && part != WINGS) {
+		if (snow > 0.0) {
 			paint = mix(paint, vec3(.90, .95, 1.0), smoothstep(1.02 - .62 * snow, 1.06 - .62 * snow, up.y));
 		}
 		paint *= 1.0 - .22 * wet;
 	}
-	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);     // both sides of a fin or a wing are lit from above
+	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);     // both sides of a fin are lit from above
 	ALBEDO = paint;
 	EMISSION = light;
 	ROUGHNESS = 1.0;

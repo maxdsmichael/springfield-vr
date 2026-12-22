@@ -8,6 +8,7 @@ const Ironwork := preload("ironwork.gd")
 const STEP := 0.25
 const AREA := 110.0        # one mesh for each square of town this wide
 const RANGE := 150.0
+const FREEZE := 8.0        # seconds until the gutters are ice, or run again
 const WIDE := 128          # of the picture that carries the rates
 # Across the gutter, close together where the water has its edge most of the time.
 const ACROSS := [0.002, 0.11, 0.22, 0.33, 0.448, 0.75, 1.15, 1.7]
@@ -15,6 +16,8 @@ const HEAR := 12.0
 const VOICES := ["sump_inflow", "sump_inflow", "rain_gutter"]
 enum { STREAM, FALL, PAST, SPOUT, FAN, SWIRL, DROP }
 
+var _town: Node
+var _frost: Tween
 var _grid: Node
 var _head: Node3D
 var _weather: Node
@@ -60,6 +63,7 @@ class Batch:
 
 func setup(app: Node, lots: Array, grid: Node) -> void:
 	set_process(false)
+	_town = app
 	_grid = grid
 	_head = app.get("head")
 	_weather = app.weather
@@ -273,7 +277,13 @@ func _listen(at: Vector3, rate: int, inlet: bool) -> void:
 
 func _climate() -> void:
 	var frozen: bool = _weather.mode in Settings.SNOW_LEVELS
-	_flow.set_shader_parameter("ice", 1.0 if frozen else 0.0)
+	if _frost:
+		_frost.kill()
+	if _town.landscape.easing:
+		_frost = create_tween()
+		_frost.tween_property(_flow, "shader_parameter/ice", float(frozen), FREEZE)
+	else:
+		_flow.set_shader_parameter("ice", float(frozen))
 	# A storm's last leaves are still going down after it.
 	var leaves: float = {"hurricane": 0.7, "storm": 0.35}.get(_weather.mode, 0.2 if _grid.flowing() else 0.0)
 	_flow.set_shader_parameter("leaves", 1.0 if _weather.season == "autumn" else leaves)

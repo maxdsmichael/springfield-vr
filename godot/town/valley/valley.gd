@@ -15,6 +15,7 @@ const Banks := preload("res://town/valley/banks.gd")
 const Flora := preload("res://town/flora/flora.gd")
 const Sounds := preload("res://lib/sounds.gd")
 const Layers := preload("res://lib/layers.gd")
+const LAMP := 2.6           # what the globe at the end of a street gives
 const RIVER := preload("res://town/valley/river.gdshader")
 const COUNTRY := preload("res://town/valley/country.gdshader")
 const SPILL := preload("res://town/valley/spill.gdshader")
@@ -108,7 +109,8 @@ var _order := 0
 var _patches := {}         # stretches of country, each a batch of whatever stands there
 var _body := StaticBody3D.new()
 var _voices: Array[AudioStreamPlayer3D] = []
-var _lights: Array[OmniLight3D] = []       # one at the end of a street
+var _lights := []          # one at the end of a street, and the building whose district feeds it
+var _globes := {}          # by that building: its globes, until they are baked
 var _falling := 0.0        # how thick the snow comes down
 var _clouds: Tween
 
@@ -143,17 +145,23 @@ func setup(town: Node) -> void:
 		_show(sheets[n].mesh(country if n % 2 else _paint), "%s %d" % ["Far country" if n % 2 else "Bank", n / 2])
 	_flood()
 
-	var lit := Solids.new()       # everything that shines after dark, in the lanterns' own paint
+	var lit := Solids.new()       # the windows of the farms, in the lanterns' own paint. They make their own power
 	var build := Country.new()
 	build.build(self, lit)
 	var bridge := Bridge.new()
-	bridge.build(self, lit)
+	var span := Vector3(Bridge.AT.x, 0, Bridge.AT.y)
+	bridge.build(self, globes(span))
 	for at in bridge.lamps:
-		_mirrored(at)
+		town.landscape.lamp(at, town.feeder(span))
 	var green := Flora.Planter.new()
-	Ends.new().build(self, green, lit)
-	lit.bake(self, "Lamps and lit windows", town.streets._lantern_material, 0)
+	Ends.new().build(self, green)
+	lit.bake(self, "Lit windows", town.streets._lantern_material, 0)
 	(get_child(-1) as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for site: int in _globes:
+		_globes[site].bake(self, "Lamps %d" % site, town.streets._lantern_material, 0)
+		(get_child(-1) as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		town.streets.hang((get_child(-1) as MeshInstance3D).mesh, 0, site)
+	_globes.clear()
 	Banks.new().build(self, green, build)
 	for key: Vector2i in _patches:
 		_patches[key].bake(self, "Stretch %d %d" % [key.x, key.y], _paint, 0)
@@ -165,13 +173,14 @@ func setup(town: Node) -> void:
 	# The town has to hear of the hour before the lamps ask it.
 	town.ready.connect(func() -> void:
 		town.house.daylight_changed.connect(func(_hour: float) -> void: _light_up())
+		town.grid.power_changed.connect(func(_block: String, _on: bool) -> void: _light_up())
 		_light_up(), CONNECT_ONE_SHOT)
 	print("VALLEY READY | ", Time.get_ticks_msec() - from, " ms")
 
 
 func _climate() -> void:
 	country.set_shader_parameter("season", _town.landscape.SEASONS.find(_town.weather.season))
-	var falling: float = {"flurries": 0.35, "snow": 0.75, "blizzard": 1.0}.get(_town.weather.mode, 0.0)
+	var falling: float = {"flurries": 0.35, "snow": 0.75, "blizzard": 1.0, "snowed_in": 0.9}.get(_town.weather.mode, 0.0)
 	if falling != _falling:
 		_falling = falling
 		if _clouds:
@@ -187,22 +196,24 @@ func _climate() -> void:
 
 
 func _light_up() -> void:
-	for light in _lights:
-		light.visible = _town._night
+	for light: Array in _lights:
+		light[0].light_energy = LAMP * _town.lamps
+		light[0].visible = _town.lamps > 0.0 and _town.grid.has_power(light[1])
 
 
-# Wet ground and the river show the reflection of a lamp in this list.
-func _mirrored(at: Vector3) -> void:
-	_town.landscape._lamps.append(at)
+# The batch for lamp globes near a point. Each hangs on one district.
+func globes(at: Vector3) -> Solids:
+	return _globes.get_or_add(_town.feeder(at), Solids.new())
 
 
 # A globe that lights the end of a street. You only pay for the one you stand under.
 func lamp(at: Vector3) -> void:
-	_mirrored(at)
+	var site: int = _town.feeder(at)
+	_town.landscape.lamp(at, site)
 	var light := OmniLight3D.new()
 	light.position = at + Vector3.UP * 0.2
 	light.light_color = Color("#ffd08a")
-	light.light_energy = 2.6
+	light.light_energy = LAMP
 	light.omni_range = 11.0
 	light.omni_attenuation = 1.2
 	light.light_specular = 0.05
@@ -211,7 +222,7 @@ func lamp(at: Vector3) -> void:
 	light.distance_fade_length = 14.0
 	light.visible = false
 	add_child(light)
-	_lights.append(light)
+	_lights.append([light, site])
 
 
 # The batch for whatever stands near a point. Each covers a square of country, so what is behind you is not drawn.
@@ -472,26 +483,26 @@ func _beyond(sheet: Sheet, i: int, j: int) -> void:
 
 
 # Grass, then rock, then snow. Each begins on one drawn line, cut through the triangles. The brown hills
-# behind the reservoir never see snow.
+# behind the reservoir never see snow: toward them the snow line climbs over the peaks and the rock warms.
 func _slope(sheet: Sheet, points: Array, normals: Array, grass: Color) -> void:
 	for part: Array in _cut(points, normals, _above(points, 62.0)):
 		if part[2] < 0.0:
 			_fan(sheet, part, grass)
 			continue
-		for half: Array in _cut(part[0], part[1], _west(part[0])):
-			if half[2] > 0.0:
-				_fan(sheet, half, MESA)
-				continue
-			for bit: Array in _cut(half[0], half[1], _above(half[0], 124.0)):
-				_fan(sheet, bit, ROCK if bit[2] < 0.0 else CAP)
+		var line := _above(part[0], 124.0)
+		for i in line.size():
+			line[i] -= 160.0 * _west(part[0][i])
+		for bit: Array in _cut(part[0], part[1], line):
+			var first := sheet.tints.size()
+			_fan(sheet, bit, ROCK if bit[2] < 0.0 else CAP)
+			for i in bit[0].size():
+				sheet.tints[first + i] = sheet.tints[first + i].lerp(MESA, _west(bit[0][i]))
 
 
-func _west(points: Array) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
-	for p: Vector3 in points:
-		var from := Vector2(p.x, p.z) - Shape.CENTRE
-		out.push_back(-from.x / from.length() - 0.72 + 0.10 * shape._bends.get_noise_2d(p.x * 0.004, p.z * 0.004))
-	return out
+# How far a place belongs to the brown hills, 0 to 1. The change takes more than a hundred metres.
+func _west(p: Vector3) -> float:
+	var from := Vector2(p.x, p.z) - Shape.CENTRE
+	return smoothstep(-0.10, 0.10, -from.x / from.length() - 0.72 + 0.16 * shape._bends.get_noise_2d(p.x * 0.004, p.z * 0.004))
 
 
 func _above(points: Array, line: float) -> PackedFloat32Array:

@@ -78,6 +78,16 @@ func bake(house: House) -> void:
 	texture = ImageTexture.create_from_image(heights)
 
 
+# A roof put up after the bake: a bandstand, a bus shelter. Call publish() once when all of them stand.
+func shade(area: Rect2, high: float) -> void:
+	var rect := _footprint(AABB(Vector3(area.position.x, 0, area.position.y), Vector3(area.size.x, 1, area.size.y)))
+	heights.fill_rect(rect, Color(high, 0, 0))
+
+
+func publish() -> void:
+	texture.update(heights)
+
+
 static func _run(along: int, row: int, start: int, stop: int) -> Rect2i:
 	return Rect2i(start, row, stop - start, 1) if along == 0 else Rect2i(row, start, 1, stop - start)
 

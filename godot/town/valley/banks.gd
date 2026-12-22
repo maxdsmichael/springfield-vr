@@ -44,7 +44,7 @@ func build(valley: Node3D, green: RefCounted, country: Country) -> void:
 		_streets.append_array([Vector2(x, Shape.TOWN.position.y), Vector2(x, Shape.TOWN.end.y)])
 	for z: float in _town.roads.zs:
 		_streets.append_array([Vector2(Shape.TOWN.position.x, z), Vector2(Shape.TOWN.end.x, z)])
-	_drains()
+	_drains(green)
 	_bars()
 	_boulders()
 	for x: float in [326.0, 364.0]:       # the piers of the bridge
@@ -277,7 +277,7 @@ func _wake(p: Vector2, r: float) -> void:
 
 
 # The drains run out under the edge of the town. Every so often a pipe in the bank lets them into the river.
-func _drains() -> void:
+func _drains(green: RefCounted) -> void:
 	var town := Shape.TOWN
 	for inlet: RefCounted in Drains.of(_town.terrain, _town.lots).inlets:
 		var at: Vector2 = inlet.at
@@ -296,11 +296,11 @@ func _drains() -> void:
 		if wet > 60.0 or not _room(_outfalls, foot, APART) or not _clear(foot, 14.0):
 			continue
 		_outfalls.append(foot)
-		_outfall(foot, way)
+		_outfall(foot, way, green)
 
 
 # x along the bank, y up from the water, z out over the river.
-func _outfall(foot: Vector2, way: Vector2) -> void:
+func _outfall(foot: Vector2, way: Vector2, green: RefCounted) -> void:
 	var batch: Solids = _valley.patch(foot)
 	var place := Transform3D(Basis(Vector3(way.y, 0, -way.x), Vector3.UP, _flat(way)), Vector3(foot.x, _g + Shape.WATER, foot.y))
 	batch.frame = place
@@ -317,9 +317,14 @@ func _outfall(foot: Vector2, way: Vector2) -> void:
 		var half := sqrt(0.56 * 0.56 - x * x)
 		batch.strut(Vector3(x, 1.10 - half, 0.03), Vector3(x, 1.10 + half, 0.03), 0.022, IRON, 5)
 	batch.frame = Transform3D.IDENTITY
-	# Turf is heaped over the pipe behind the wall.
-	var heap := place * Vector3(0, 0.55, -2.2)
-	_lump(heap, Vector3(2.1, 1.15, 1.9), place.basis.get_euler().y, _valley.BANK, 3)
+	# Turf is heaped over the pipe behind the wall: a low rise in the lawn's own green, with long grass
+	# round its foot, where a mower does not reach.
+	var heap := place * Vector3(0, -0.15, -2.7)
+	_lump(heap, Vector3(3.4, 1.85, 2.2), place.basis.get_euler().y, _valley.TURF.lerp(_valley.BANK, 0.55), 3)
+	for k in 9:
+		var round_it := PI * (k + 0.35 * sin(k * 2.4)) / 8.0
+		var tuft := place * Vector3(2.35 * cos(round_it), 0, -2.5 - 1.7 * sin(round_it))
+		green.add(&"tuft", _at(Vector2(tuft.x, tuft.z)) - Vector3.UP * 0.02, k * 2.4, 0.9 + 0.25 * sin(k * 1.7), k)
 	# The pour leaves the lip and falls in a curve to the river.
 	const STEPS := 7
 	var first: int = _spill.points.size()

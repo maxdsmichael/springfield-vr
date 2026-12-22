@@ -33,6 +33,10 @@ func aim(season: String, mode: String, overcast: float) -> void:
 	_cloud = overcast
 
 
+func thawing() -> bool:
+	return snow > _snow
+
+
 func settled() -> bool:
 	return rain == _rain and snow == _snow and cloud == _cloud and slush == 0.0 \
 			and wet == (1.0 if _rain > 0.0 else 0.0) and pool == _rain
@@ -48,7 +52,7 @@ func settle() -> void:
 
 
 func advance(dt: float) -> void:
-	var thaw := snow > _snow
+	var thaw := thawing()
 	_ease(&"rain", _rain, dt)
 	_ease(&"cloud", _cloud, dt)
 	_ease(&"snow", _snow, dt * (2.5 if _rain > 0.0 else 1.0))    # rain washes snow away

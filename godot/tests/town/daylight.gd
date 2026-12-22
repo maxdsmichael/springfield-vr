@@ -60,6 +60,24 @@ func run(town: Node) -> void:
 	_check(near.all(func(n: Node3D) -> bool: return not n.visible) and decor.get_shader_parameter("lit").x == 0.0,
 			"both the park glass and the lamp go out with the district")
 	town.grid.set_power(district, true)
+	# And so must a lamp in a street, with its light on the ground and its reflection in a puddle.
+	var globes: PackedVector3Array = town.streets.lamp_globes
+	var block: String = town.lots[town.streets.lamp_sites[0]].block
+	near = pools.filter(func(p: Node3D) -> bool: return p.position.distance_to(globes[0]) < .2)
+	var glows := func(on: bool) -> bool: return town.streets._glass[block].all(func(glass: Array) -> bool:
+		return (glass[0].surface_get_material(glass[1]).emission_energy_multiplier > 0.0) == on)
+	var mirrored := func() -> bool:
+		town.landscape._lamps_at = Vector3.INF
+		town.landscape.lamps_near(globes[0])
+		var lamps: PackedVector4Array = town.landscape._told.wet_lamps
+		return Array(lamps).any(func(lamp: Vector4) -> bool: return lamp.w > 0.0 and Vector3(lamp.x, lamp.y, lamp.z).distance_to(globes[0]) < .2)
+	_check(near.size() > 0 and glows.call(true) and mirrored.call(), "a street lamp shines")
+	town.grid.set_power(block, false)
+	_check(near.all(func(p: Node3D) -> bool: return not p.visible), "a street lamp goes out with its district")
+	_check(glows.call(false), "its glass goes dark")
+	_check(not mirrored.call(), "nothing shines in a puddle without power")
+	town.grid.set_power(block, true)
+	_check(glows.call(true), "the glass is lit again")
 	town.house.set_time_of_day("day")
 	_check(pools.all(func(n: Node3D) -> bool: return not n.visible) and decor.get_shader_parameter("lit") == Vector4.ZERO,
 			"all glass and lamps are off by day")
@@ -88,6 +106,14 @@ func run(town: Node) -> void:
 	await get_tree().create_timer(1.2).timeout
 	_check(not sun.visible and town.light._rooms[0].ambient_color_energy == room_light
 			and is_equal_approx(town._env.ambient_light_energy, fill), "the storm gets its own light back after a flash")
+	# The weather lays a tint on the ambient colour and takes it away again. Nothing may be left over.
 	town.seasons.choose("clear")
+	var tint: Color = town._env.ambient_light_color
+	for round in 3:
+		for mode: String in ["storm", "clear", "rain", "clear"]:
+			town.seasons.forecast("summer", mode)
+			await get_tree().create_timer(.4).timeout
+	town.seasons.choose("clear")
+	_check(town._env.ambient_light_color.is_equal_approx(tint), "four changes of weather turn %s into %s" % [tint, town._env.ambient_light_color])
 	print("DAYLIGHT CHECKS ", checks, " failures ", failures)
 	get_tree().quit(1 if failures else 0)

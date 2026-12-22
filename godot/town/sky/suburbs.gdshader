@@ -154,9 +154,7 @@ void fragment() {
 		behind = bolt * smoothstep(-0.35, 1.0, dot(d.xz, strike_dir) / max(length(d.xz), 0.001));
 		sky = mix(sky, vec3(0.27, 0.34, 0.70), 0.62 * behind * behind * (1.0 - 0.55 * y));
 	}
-	if (night * clear > 0.025 && y > 0.05) {
-		sky = stars(d, sky, night * clear * smoothstep(0.05, 0.24, y));
-	}
+	float open = 1.0;      // of the clouds and the moon: where stars can be seen
 	if (toward > 0.969 && clear > 0.0 && sun_axis.y > -0.038) {
 		float r = length(d - sun_axis);
 		float fade = clear * smoothstep(-0.038, 0.04, sun_axis.y);
@@ -175,6 +173,7 @@ void fragment() {
 		float fade = night * clear * smoothstep(0.0, 0.11, y);
 		sky = mix(sky, midnight, fade * (1.0 - smoothstep(0.058, 0.08, r)));
 		sky += vec3(0.067, 0.093, 0.16) * (1.0 - smoothstep(0.05, 0.16, r)) * fade;
+		open = smoothstep(0.061, 0.08, r);
 		sky = mix(sky, vec3(0.018, 0.014, 0.062), fade * (1.0 - smoothstep(0.058, 0.061, r)) * smoothstep(-0.008, -0.004, lit));
 		sky = mix(sky, vec3(1.08, 1.0, 0.65), fade * (1.0 - smoothstep(0.053, 0.056, r)) * smoothstep(-0.002, 0.002, lit));
 	}
@@ -193,16 +192,19 @@ void fragment() {
 			paint = backlit(cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink), f, behind);
 			// Far off, a cloud takes on the colour of the air in front of it.
 			sky = mix(sky, mix(paint.rgb, sky, 0.36), paint.a * thin);
+			open *= 1.0 - paint.a;
 		}
 		if (y > 0.17 && y < 0.68) {
 			f = belt(d, turn + 0.039 + 2.0 * hours + gust, 8.0, vec2(0.899, 0.438), 0.338, vec2(0.035, 0.13), 0.0, px, unit);
 			paint = backlit(cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink), f, behind);
 			sky = mix(sky, mix(paint.rgb, sky, 0.08), paint.a * thin);
+			open *= 1.0 - paint.a;
 		}
 		if (y > 0.52) {
 			f = belt(d, turn + 0.127 + 3.0 * hours - gust * 0.56, 5.0, vec2(0.616, 0.788), 0.345, vec2(0.05, 0.10), 2.0, px, unit);
 			paint = backlit(cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink), f, behind);
 			sky = mix(sky, paint.rgb, paint.a * thin);
+			open *= 1.0 - paint.a;
 		}
 		if (rain > 0.01) {
 			// The storm front swells out of nothing as the sky closes in.
@@ -212,16 +214,21 @@ void fragment() {
 				f.r += swell;
 				paint = backlit(cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink), f, behind);
 				sky = mix(sky, mix(paint.rgb, sky, 0.22), paint.a * thin);
+				open *= 1.0 - paint.a;
 			}
 			if (y > 0.31 && y < 0.87) {
 				f = belt(d, turn + 0.219 + 2.0 * hours + gust * 1.31, 6.0, vec2(0.788, 0.616), 0.40, vec2(0.02, 0.06), 5.0, px, unit);
 				f.r += swell;
 				paint = backlit(cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink), f, behind);
 				sky = mix(sky, paint.rgb, paint.a * thin);
+				open *= 1.0 - paint.a;
 			}
 		}
 	}
 
+	if (night * clear * open > 0.025 && y > 0.05) {
+		sky = stars(d, sky, night * clear * open * smoothstep(0.05, 0.24, y));
+	}
 	if (showers > 0.01 && y < 0.34 && d.y > -0.02) {
 		// Distant showers: slanting flat shafts from the cloud base to the hills, one denser than the next.
 		float turn = atan(d.z, abs(d.x) < 0.000001 ? 0.000001 : d.x) / TAU + 0.5;
@@ -260,7 +267,10 @@ void fragment() {
 		// daylight or a deep blue night show through at the zenith.
 		vec3 haze = mix(vec3(0.48, 0.60, 0.76), vec3(0.20, 0.30, 0.48), rise);
 		haze = mix(haze * (1.0 - 0.25 * dusk), mix(vec3(0.075, 0.105, 0.225), vec3(0.030, 0.045, 0.125), rise), night);
-		sky = mix(sky, haze, min(1.0, snow_air * (1.35 - 0.40 * rise)));
+		haze = mix(haze, vec3(0.62, 0.36, 0.38), 0.4 * dusk * (1.0 - night) * (1.0 - rise));
+		// At the horizon it is as thick as the fog in front of the hills, or they would stand out against it.
+		float low_down = (1.0 - smoothstep(0.0, 0.22, y)) * smoothstep(0.1, 0.6, snow_air);
+		sky = mix(sky, haze, min(1.0, snow_air * (1.35 - 0.40 * rise) + low_down));
 	}
 	if (bolt > 0.03 && y < 0.56 && dot(d.xz, strike_dir) > 0.6) {
 		vec2 p = vec2(dot(d.xz, vec2(strike_dir.y, -strike_dir.x)) / dot(d.xz, strike_dir), y);

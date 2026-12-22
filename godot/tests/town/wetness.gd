@@ -88,6 +88,51 @@ func run(town: Node) -> void:
 	town.seasons.choose("clear")
 	_check(sky.get_shader_parameter("snow_air") == 0.0 and sky.get_shader_parameter("closed") == 0.0, "a clear sky is blue at once")
 
+	# A season chosen while the sky still clears keeps the clear sky as its aim.
+	town.seasons.forecast("summer", "storm")
+	land.pass_time(60.0)
+	town.seasons.forecast("summer", "clear")
+	land.pass_time(1.0)
+	town.seasons.forecast("autumn", "clear")
+	land.pass_time(60.0)
+	_check(town.house.overcast == 0.0, "the sky clears after a quick change of season: %.2f" % town.house.overcast)
+
+	# Rain thins out over a few seconds, and a picked scene has none.
+	town.seasons.forecast("summer", "storm")
+	land.pass_time(60.0)
+	var thick: float = town._env.fog_density
+	town.seasons.forecast("summer", "clear")
+	_check(town.weather.fall.visible and is_equal_approx(town._env.fog_density, thick), "the last drops still fall")
+	town.seasons.choose("clear")
+	_check(not town.weather.fall.visible and is_equal_approx(town._env.fog_density, town.squalls._clear), "and none on a clear day that was picked")
+	_check(town.grid.streets.flows.count(0.0) == town.grid.streets.flows.size(), "whose gutters are dry")
+
+	# Melting snow runs off through the gutters. Every litre of it is in the ledger.
+	town.seasons.choose("winter")
+	town.seasons.forecast("winter", "clear")
+	_check(town.weather.melt > 0.0, "the snow melts")
+	town.grid.advance(60.0)
+	_check(town.grid.flowing() and town.grid.summary().street_gutter_litres > 100.0, "meltwater in the gutters")
+	land.pass_time(300.0)
+	_check(town.weather.melt == 0.0, "until it is all gone")
+	town.grid.drain()
+	var s: Dictionary = town.grid.summary()
+	var came: float = s.street_rain_litres + s.street_spout_litres
+	_check(absf(came - s.street_drained_litres) < came * 1e-6 and s.street_gutter_litres + s.street_film_litres + s.street_ponded_litres == 0.0,
+			"no litre is lost: %.3f in, %.3f out" % [came, s.street_drained_litres])
+
+	# Lightning darkens the whole town, and the blocks come back.
+	town.house.set_time_of_day("night")
+	town.weather._supply(false)
+	for i in 40:
+		await get_tree().physics_frame
+	_check(town.lamps == 0.0 and town.grid.summary().blocks_dark == town.grid.blocks().size(), "every block is dark")
+	town.weather._supply(true)
+	for i in 40:
+		await get_tree().physics_frame
+	_check(town.lamps == 1.0 and town.grid.summary().blocks_dark == 0, "and light again")
+	town.house.set_time_of_day("day")
+
 	# A film that starts on a half-dry street gives it back, and it goes on drying.
 	town.seasons.forecast("summer", "rain")
 	land.pass_time(5.0)

@@ -1,12 +1,13 @@
 extends Node3D
-## Public gardens. All heights above street grade.
-## Each park has a script of its own: village.gd, roses.gd and foundry.gd. They are built from garden.gd.
+## The three public parks and the lawns of the Town Square. All heights above street grade.
+## Each has a script of its own: village.gd, roses.gd, foundry.gd and hall.gd. They are built from garden.gd.
 
 const Lively := preload("res://town/parks/lively.gd")
 const PARKS := [
 	["Market Square", 6.0, 56.0, 225.0, preload("res://town/parks/village.gd")],
 	["Rose Gardens", -55.0, 134.0, 240.0, preload("res://town/parks/roses.gd")],
 	["Foundry Park", 261.0, 213.0, 275.0, preload("res://town/parks/foundry.gd")],
+	["Town Square", -55.0, 62.0, 200.0, preload("res://town/parks/hall.gd")],
 ]
 var lanterns := PackedVector3Array()    # glass centres for reflections
 var _app: Node
@@ -42,12 +43,12 @@ func _switch_on() -> void:
 func _light_up() -> void:
 	var lit := Vector4.ZERO
 	for i in _lights.size():
-		var on: bool = _app._night and _app.grid.has_power(_app.lots.find_custom(func(lot: Dictionary) -> bool: return lot.block == _blocks[i]))
-		lit[i] = float(on)
+		var powered: bool = _app.grid.has_power(_app.lots.find_custom(func(lot: Dictionary) -> bool: return lot.block == _blocks[i]))
+		lit[i] = _app.lamps * float(powered)
 		for lamp: OmniLight3D in _lights[i]:
-			lamp.visible = on
+			lamp.light_energy = lamp.get_meta("full") * _app.lamps
+			lamp.visible = lit[i] > 0.0
 	Lively.material().set_shader_parameter("lit", lit)
 	var fair: bool = not _app._night and _app.weather.season in ["summer", "spring"] and _app.weather._rate() == 0.0 and _app.house.overcast < 0.6
-	Lively.material().set_shader_parameter("fair", float(fair))
 	for thing in _outings:
 		thing.visible = fair

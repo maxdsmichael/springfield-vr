@@ -16,9 +16,7 @@ func _init(town: Node) -> void:
 func dress(season := "summer", mode := "clear", hour := "day") -> void:
 	var house: House = _town.house
 	var weather: Node3D = _town.weather
-	var env: Environment = _town._env
-	if _was.is_empty():
-		_remember(house, weather, env)
+	remember()
 	weather.visible = mode in ["rain", "storm", "hurricane"] or mode in Settings.SNOW_LEVELS
 	_town.channels.hide()
 	weather.leaves.art.season(season)
@@ -42,7 +40,13 @@ func dress(season := "summer", mode := "clear", hour := "day") -> void:
 	house.set_time_of_day(hour)
 
 
-func _remember(house: House, weather: Node3D, env: Environment) -> void:
+# The first call counts, until undress() has given it all back.
+func remember() -> void:
+	if not _was.is_empty():
+		return
+	var house: House = _town.house
+	var weather: Node3D = _town.weather
+	var env: Environment = _town._env
 	var fall: Node3D = weather.fall
 	var drive: Node3D = fall.drive
 	_was = {"hour": house.solar_hour, "time": house.time_of_day, "step": house._cycle_accum, "cloud": house.overcast,

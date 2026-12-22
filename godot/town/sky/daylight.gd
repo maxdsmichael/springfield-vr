@@ -109,6 +109,7 @@ func set_hour(hour: float) -> void:
 	_paint.set_shader_parameter("beside", (now[1] as Vector3).lerp(shut[1], grey))
 	_paint.set_shader_parameter("below", (now[2] as Vector3).lerp(shut[2], grey))
 	_env.ambient_light_energy = 1.0
+	_env.ambient_light_color = Color.WHITE    # not seen under a sky, but the weather adds its tint to it
 	var air := (now[4] as Vector3).lerp(shut[3], grey)
 	_env.fog_light_color = Color(air.x, air.y, air.z).linear_to_srgb()
 	_env.fog_light_energy = 1.0

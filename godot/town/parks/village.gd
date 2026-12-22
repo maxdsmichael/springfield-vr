@@ -16,12 +16,13 @@ func lay_out() -> void:
 func _ground() -> void:
 	mown(PackedVector2Array([Vector2(-19, -13), Vector2(-3, -14), Vector2(12, -14), Vector2(26, -14), Vector2(44, -11), Vector2(45, -4), Vector2(45, 8),
 			Vector2(43, 13), Vector2(22, 14), Vector2(8, 14), Vector2(-2, 14), Vector2(-14, 14.5), Vector2(-19.5, 12)]), 0.42)
-	mown(PackedVector2Array([Vector2(-7, -33), Vector2(10, -33), Vector2(10, -16), Vector2(-7, -16)]), 0.0)
+	# From wall to wall between the shops, and along the front of them. Every end is hidden or is the side of a stripe.
+	mown(PackedVector2Array([Vector2(-9, -28), Vector2(12, -28), Vector2(12, -17), Vector2(-9, -17)]), 0.0)
 	# The pigeons feed on the level middle of the west walk.
 	walk([Vector3(-19, 0, 4.2), Vector3(-14, 0, 4.2), Vector3(-6, 0, 4.2), Vector3(2, 0, 4.4), Vector3(8, 0, 5.4)])
 	walk([Vector3(24, 0, 5.0), Vector3(28, 0, 4.2), Vector3(32, 0, 4.6)])
 	walk([Vector3(38, 0, 4.6), Vector3(41, 0, 4.2), Vector3(45, 0, 4.2)])
-	walk([Vector3(0, -34, 4), Vector3(0, -28, 4), Vector3(0, -20, 4), Vector3(-0.5, -13, 3.4), Vector3(-0.7, -7, 3.2), Vector3(0, 0, 4.2)])
+	walk([Vector3(0, -33.1, 4), Vector3(0, -28, 4), Vector3(0, -20, 4), Vector3(-0.5, -13, 3.4), Vector3(-0.7, -7, 3.2), Vector3(0, 0, 4.2)])
 	# King Toot's shares a wall with Moe's. The alley through to Walnut is west of the tavern.
 	# Start the bend early so the inside edging never folds over itself.
 	# The concrete along the three booth windows begins at world z = 70.
@@ -104,8 +105,6 @@ func _planting() -> void:
 	sow(&"tuft", -14.0, 7.6, 4.0, 14)
 	sow(&"tuft", -8.0, -7.5, 5.5, 26, 1.0)
 	sow(&"tuft", 27.0, 4.0, 5.0, 18, 1.0, 0.5)
-	for at: Array in [[-13.6, -4.4, Color("#ffcf4a")], [15.0, -10.6, Color("#fff6e6")], [22.5, 10.0, Color("#f59a3c")], [36.0, -12.0, Color("#9fc4ff")], [-3.0, 16.8, Color("#fff6e6")]]:
-		live.butterfly(spot(at[0], at[1], 0.95), at[2])
 
 
 func _furniture() -> void:
@@ -167,6 +166,12 @@ func _bandstand(x: float, z: float) -> void:
 			COPPER, Vector2(4.80, 3.82), Vector2(3.70, 4.12), Vector2(2.50, 4.62), Vector2(1.50, 5.26), Vector2(0.92, 5.92), IVORY, Vector2(0.80, 5.92), Vector2(0.80, 6.58),
 			GOLD, Vector2(1.05, 6.60), Vector2(1.05, 6.68), COPPER, Vector2(0.98, 6.70), Vector2(0.62, 7.02), Vector2(0.24, 7.42), GOLD, Vector2(0.08, 7.52), Vector2(0.05, 7.72)], 32)
 	mesh.ball(at + Vector3.UP * 7.80, Vector3.ONE * 0.13, GOLD, 10, 7)
+	# The floor stays dry out to its edge, which is a step. The drip line is a hand farther out.
+	for i in 48:
+		var row := 4.55 * (i - 23.5) / 24.0
+		var half := sqrt(4.55 * 4.55 - row * row)
+		var under := spot(x, z, 3.46)
+		app.weather.cover.shade(Rect2(under.x - half, under.z + row - 4.55 / 48.0, half * 2.0, 4.55 / 24.0), under.y)
 	for i in 8:
 		var turn := TAU * (i + 0.5) / 8
 		var out := Vector3(cos(turn), 0, sin(turn))

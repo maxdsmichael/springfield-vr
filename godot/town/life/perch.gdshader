@@ -1,11 +1,13 @@
 // Small birds. Sparrows sit on a wire: the instance stands at one end of the span and its first column
-// reaches to the other. Ducks paddle round a pond: the first column is the pond's radius.
+// reaches to the other. Ducks paddle round a pond: the first column is the pond's radius, and the second how
+// far the water rises in a storm.
 shader_type spatial;
 render_mode skip_vertex_transform, cull_disabled, specular_disabled, shadows_disabled;
 #include "res://town/life/life.gdshaderinc"
 
 uniform bool ducks = false;
 uniform float reach = 70.0;
+uniform float pool = 0.0;      // how wet the town is (weathering.gdshaderinc)
 
 // The wires are drawn in six straight pieces (street_props.gd), so sit on those and not on the curve.
 vec3 on_wire(float along, vec3 from, vec3 run, float sag) {
@@ -30,11 +32,16 @@ void vertex() {
 	float here = turn_up(INSTANCE_CUSTOM.w);
 	float gone = 1.0 - here;
 	if (ducks) {
+		// They all go round one way, each at its own angle. Nobody ever gains more than a fifth of a radian
+		// on the next, so no two can meet.
 		float r = length(run);
-		float turn = t * (.10 + .05 * mine) * (mine < .5 ? 1.0 : -1.0) + mine * 30.0;
+		float turn = film_seconds() * TAU * 63.0 / 3600.0 + mine * TAU + .1 * sin(t * .13);
 		float ring = r * (.45 + .4 * INSTANCE_CUSTOM.y + .12 * sin(t * .17 + mine * 9.0));
-		at = root + vec3(cos(turn) * ring, .012 * sin(t * 1.7), sin(turn) * ring);
-		way = vec2(-sin(turn), cos(turn)) * (mine < .5 ? 1.0 : -1.0);
+		at = root + vec3(cos(turn) * ring, .012 * sin(t * 1.7) + MODEL_MATRIX[1].y * pool, sin(turn) * ring);
+		way = vec2(-sin(turn), cos(turn));
+		if (INSTANCE_CUSTOM.z < .5 && part < 4.5) {      // a hen is brown all over
+			COLOR.rgb = vec3(.98, .74, .50) * min(dot(COLOR.rgb, vec3(.3, .5, .2)), .72);
+		}
 		if (part < 2.5 && part > 1.5) {      // the head nods a little with every stroke
 			p.z += .018 * sin(t * 3.1);
 		}

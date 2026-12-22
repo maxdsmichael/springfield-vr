@@ -131,7 +131,9 @@ void fragment() {
 	paint *= 1.0 - wet * (turf ? 0.13 : 0.22);
 	if (snow > 0.0) {
 		float grain = texture(blobs, world.xz * 0.0045).r;
-		float lie = snow * 1.32 - 0.10 - grain * 0.84;
+		// High up it lies by height, and the snow line climbs as it melts. Patches there would look like a cow.
+		float height = 0.8 - 0.6 * smoothstep(20.0, 110.0, world.y) + 0.2 * (grain - 0.5);
+		float lie = snow * 1.32 - 0.10 - 0.84 * mix(grain, height, smoothstep(14.0, 40.0, world.y));
 		float cover = smoothstep(0.0, 0.045 + px * 0.05, lie) * smoothstep(0.30, 0.62, n.y + 0.25 * snow);
 		vec3 powder = mix(vec3(0.62, 0.74, 0.90), vec3(0.96, 0.98, 1.0), smoothstep(0.40, 0.44, grain));
 		// A wood stays dark under its white tops.

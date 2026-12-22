@@ -1,7 +1,6 @@
 // One set of weather uniforms and one puddle pattern for every outdoor paint in the town.
-// The street, the walks, the walls and the short piece of road that belongs to number 742 all read
-// this, so a puddle can lie across the join between two of them. All positions are world metres:
-// both eyes and every mesh see the same shore line.
+// The street, the walks, the walls and the river all read this, so a puddle can lie across the join
+// between two of them. All positions are world metres: both eyes and every mesh see the same shore line.
 // Needs film_clock.gdshaderinc and ground.gdshaderinc first.
 
 uniform float rain = 0.0;     // falling now
@@ -11,11 +10,11 @@ uniform float snow = 0.0;
 uniform float slush = 0.0;
 uniform sampler2D drifts : filter_linear_mipmap, repeat_enable;
 uniform sampler2D blobs : filter_linear_mipmap, repeat_enable;       // one smooth octave: round shapes
-uniform sampler2D basins : filter_linear, repeat_disable;            // how far a spot lies below the land around it
+uniform sampler2D basins : filter_linear, repeat_disable;            // how far a spot lies below the land around it, and the slope
 uniform vec3 sky_low = vec3(0.4, 0.5, 0.6);     // what still water mirrors, near the horizon and overhead
 uniform vec3 sky_high = vec3(0.1, 0.15, 0.25);
 uniform vec4 wet_lamps[8];        // the nearest lit street lamps: position and strength
-uniform vec3 shade = vec3(0.0);      // cloud shadows, wind crests on the lawns, unused
+uniform vec3 shade = vec3(0.0);      // cloud shadows, wind crests on the lawns, night
 uniform vec2 blown = vec2(0.0);      // how far the wind has blown, in metres
 
 // The weather comes from the west, and a little from the north. Real gusts veer all the time.
@@ -39,6 +38,21 @@ float hollow_at(vec2 xz) {
 	return town_ground_rect.z == 0.0 ? 0.0 : textureLod(basins, (xz - town_ground_rect.xy) * town_ground_rect.zw, 0.0).r;
 }
 
+// A picture of the whole town, mixed by hand. The sampler mixes in 256 steps, and at the size of these
+// pixels that would fray a shore.
+vec4 finely(sampler2D picture, vec2 xz) {
+	ivec2 size = textureSize(picture, 0);
+	vec2 at = (xz - town_ground_rect.xy) * town_ground_rect.zw * vec2(size) - 0.5;
+	ivec2 low = clamp(ivec2(floor(at)), ivec2(0), size - 2);
+	vec2 part = clamp(at - vec2(low), 0.0, 1.0);
+	return mix(mix(texelFetch(picture, low, 0), texelFetch(picture, low + ivec2(1, 0), 0), part.x),
+			mix(texelFetch(picture, low + ivec2(0, 1), 0), texelFetch(picture, low + ivec2(1, 1), 0), part.x), part.y);
+}
+
+float slope_at(vec2 xz) {
+	return pool <= 0.0 || town_ground_rect.z == 0.0 ? 0.0 : finely(basins, xz).g;
+}
+
 // Above zero there is water. The value rises from the shore to the middle of the puddle.
 float puddle_at(vec2 xz, float slope, float thirst) {
 	if (pool <= 0.0) { return -1.0; }
@@ -47,6 +61,19 @@ float puddle_at(vec2 xz, float slope, float thirst) {
 	float bed = texture(blobs, xz * 0.047).r * 0.86 + texture(blobs, xz.yx * 0.139 + 0.37).r * 0.14;
 	float shore = mix(1.04, mix(0.70 + thirst, 0.50 + 0.5 * thirst, low), sqrt(pool) * flatness);
 	return bed - shore;
+}
+
+// How hard a spot of a street is for a puddle to reach, by its distance from the middle. The road is highest
+// along its middle and dishes towards the kerb, so the water keeps to the sides. Beside the kerb the gutter
+// carries it off (runoff/), so a puddle stops short of the pan.
+float street_thirst(float side) {
+	return 0.07 + 0.34 * (1.0 - smoothstep(0.2, 1.9, side)) + 0.4 * smoothstep(2.45, 3.0, side);
+}
+
+// How much of the ground a puddle hides. After dark the sky in it is nearly black, and by a lamp you
+// look through to the lit road.
+float murk() {
+	return 1.0 - 0.5 * shade.z;
 }
 
 float water_ring(vec2 p, float px, float seconds) {
@@ -96,7 +123,8 @@ vec3 mirror_at(vec3 p, vec3 to_eye) {
 // The colour is light the water sends to the eye, so it goes to EMISSION on a lit surface.
 vec4 water_on(vec3 p, vec3 to_eye, float depth, float px, float dist) {
 	// Measure from the shore in metres, so a shallow puddle has as crisp an edge as a steep one.
-	float shore = depth * px / max(length(vec2(dFdx(depth), dFdy(depth))), 0.00001);
+	// The bounds even out the small steps in the picture of the bed, which show in the rim close up.
+	float shore = depth / clamp(length(vec2(dFdx(depth), dFdy(depth))) / px, 0.2, 0.6);
 	float body = smoothstep(-0.6 * px, 0.6 * px, shore);
 	if (body <= 0.0) { return vec4(0.0); }
 	vec3 tone = mirror_at(p, to_eye);

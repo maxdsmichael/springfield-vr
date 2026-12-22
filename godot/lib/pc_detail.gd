@@ -12,6 +12,7 @@ const GLAZE := preload("res://shaders/pc_glaze.gdshader")
 const FURNITURE := preload("res://shaders/pc_furniture.gdshader")
 const FLOOR := preload("res://shaders/pc_floor.gdshader")
 const CEILING_ENERGY := 1.7
+const PARTY_WALL := 1 << 17     # drawing layer of the one thing that shades the half-bath's lights
 
 var house: House
 var sun: DirectionalLight3D
@@ -218,6 +219,8 @@ func _window(room: String, pane: MeshInstance3D) -> void:
 	light.shadow_enabled = room in ["tv-room", "kitchen"]
 	light.shadow_caster_mask &= ~house.view.camera_exclusions
 	_limit_range(light)
+	if room == "half-bath":
+		_keep_in(light)
 	var inward := -pane.global_basis.z
 	pane.get_parent().add_child(light)
 	light.global_position = pane.global_position + inward * 0.13 + Vector3.UP * 0.28
@@ -297,6 +300,22 @@ func _limit_range(light: Light3D) -> void:
 	light.distance_fade_shadow = 5.5
 	light.distance_fade_begin = 14.0
 	light.distance_fade_length = 3.5
+# The half-bath is so narrow that its lights would shine through its west wall, onto the back of the house
+# and the patio. One unseen sheet inside that wall stops them. A shadow of everything near costs 0.3 ms.
+func _keep_in(light: SpotLight3D) -> void:
+	light.shadow_enabled = true
+	light.shadow_caster_mask = PARTY_WALL
+	light.distance_fade_shadow = light.distance_fade_begin    # as far off as the light itself shows
+	if house.has_node("Party wall"):
+		return
+	var wall := MeshInstance3D.new()
+	wall.name = "Party wall"
+	wall.mesh = BoxMesh.new()
+	wall.mesh.size = Vector3(0.04, 3.0, 7.0)
+	wall.position = Vector3(9.02, 1.2, -3.5)
+	wall.layers = PARTY_WALL
+	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	house.add_child(wall)
 
 
 # Use the lamp's own halo as the parent. The light moves and goes out with
@@ -342,6 +361,8 @@ func _lamp(lamp: Node3D) -> void:
 		light = bulb
 	light.name = "BulbLight"
 	_limit_range(light)
+	if lamp.lights_room and lamp.room.name == &"half-bath":
+		_keep_in(light)
 	light.light_color = Color("#ffdbac")
 	light.light_specular = 0.55
 	light.light_energy = CEILING_ENERGY if lamp.lights_room else 0.64

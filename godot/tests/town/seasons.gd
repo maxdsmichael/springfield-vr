@@ -182,6 +182,8 @@ func _live_edit() -> void:
 	_press(KEY_H)
 	_press(KEY_SPACE)
 	_check(not _play.paused and camera.global_transform.is_equal_approx(shot), "Space restores the lens before advancing")
+	if _play._music.playing:
+		_play._music.seek(10.2)    # or the picture waits there until the sound has caught up
 	await _frames(5)
 	_click(_play._bar.seasons)
 	await _frames(2)

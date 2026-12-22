@@ -20,8 +20,6 @@ const CATCH := 7.5         # square metres that drain to a metre of kerb: half t
 const MIN_FALL := 0.004    # level gutters are laid with this much fall, less than the eye sees
 const OLD_DRAIN := 5.52    # there was always a drain near number 742. It has moved clear of the front walk
 
-# Crossings between corners: the school, the manor, the square, the Kwik-E-Mart and the plant.
-const MIDBLOCK := [Vector2(-128, 16.98), Vector2(100, 16.98), Vector2(-125, -68), Vector2(6, 95), Vector2(177, 173)]
 const Grammar := preload("res://town/exteriors/grammar.gd")
 
 
@@ -94,19 +92,12 @@ static func of(terrain: RefCounted, lots: Array) -> RefCounted:
 	return plan
 
 
-# Zebras in the middle of a run, shifted if a roof drain comes through the kerb there.
-static func crossings(line: float, from: float, to: float, lots: Array) -> PackedFloat32Array:
+# Zebras in the middle of a run.
+func crossings(line: float, from: float, to: float) -> PackedFloat32Array:
 	var result := PackedFloat32Array()
-	for place: Vector2 in MIDBLOCK:
-		if not is_equal_approx(line, place.y) or place.x <= from + 15.0 or place.x >= to - 15.0:
-			continue
-		var x := place.x
-		for attempt in 5:
-			if not lots.any(func(lot: Dictionary) -> bool:
-					return is_equal_approx(lot.street, line) and absf(lot.outlet.x - x) < 1.38):
-				break
-			x = place.x + (1.45 if attempt % 2 == 0 else -1.45) * float(1 + attempt / 2)
-		result.push_back(x)
+	for place: Vector2 in land.midblock:
+		if is_equal_approx(line, place.y) and place.x > from + 15.0 and place.x < to - 15.0:
+			result.push_back(place.x)
 	return result
 
 
@@ -256,7 +247,7 @@ func _loop(runs: Array) -> Array:
 		elif absf(ha - hb) < 0.1:
 			if run.avenue:
 				for x: float in crossings(land.zs[run.line], minf(run.from.x, run.from.x + run.along.x * run.length),
-						maxf(run.from.x, run.from.x + run.along.x * run.length), _lots):
+						maxf(run.from.x, run.from.x + run.along.x * run.length)):
 					crowns.append(run.arc + (x - run.from.x) * run.along.x)
 			_inlet(run, a, 0.3)
 			if run.avenue and run.block == "D2" and run.line == 2:
@@ -342,7 +333,7 @@ func _clear(run: Run, d: float) -> bool:
 		for drive in _drives:
 			if x > drive.x - APRON - 0.1 and x < drive.y + APRON + 0.1:
 				return false
-	for c in crossings(line, land.xs[0], land.xs[-1], _lots):
+	for c in crossings(line, land.xs[0], land.xs[-1]):
 		if absf(c - x) < APRON + 1.7:
 			return false
 	return true

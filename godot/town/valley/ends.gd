@@ -37,12 +37,10 @@ var _b: Solids            # whichever stretch is being built
 var _floor: Solids        # and what lies flat on its ground, which casts no shadow
 var _gaps := {}           # by edge: where the low rail stops
 var _g := 0.0
-var _lit: Solids
 var _views := 0
 
 
-func build(valley: Node3D, green: RefCounted, lit: Solids) -> void:
-	_lit = lit
+func build(valley: Node3D, green: RefCounted) -> void:
 	_valley = valley
 	_town = valley._town
 	_green = green
@@ -102,11 +100,11 @@ func _plant(kind: StringName, x: float, z: float, size: float, seed: int) -> voi
 
 # The land lifts the post, but not the globe: that is in the batch of everything lit.
 func _lamp(foot: Vector3) -> void:
-	_lit.frame = _b.frame
 	var at := _b.frame * foot
-	_lit.frame.origin.y += _town.terrain.height(at.x, at.z)
-	_valley.lamp(_lit.frame * Bridge.post(_b, _lit, foot, 3.0))
-	_lit.frame = Transform3D.IDENTITY
+	var glass: Solids = _valley.globes(at)
+	glass.frame = _b.frame
+	glass.frame.origin.y += _town.terrain.height(at.x, at.z)
+	_valley.lamp(glass.frame * Bridge.post(_b, glass, foot, 3.0))
 	_solid(foot + Vector3.UP * 1.5, Vector3(0.24, 3.0, 0.24))
 
 

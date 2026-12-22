@@ -455,6 +455,8 @@ static func add_tactile_bus_shelter(
 	opaque_mat: Material, label: String
 ) -> Node3D:
 	StreetProps.add_bus_shelter(block_mb, xf, false)
+	var under := xf * AABB(Vector3(-1.56, 0, -0.60), Vector3(3.12, 2.26, 1.20))      # it keeps the rain off
+	app.weather.cover.shade(Rect2(under.position.x, under.position.z, under.size.x, under.size.z), under.end.y)
 
 	var root := attach_bench_seat(parent, app, xf, true, label)
 
