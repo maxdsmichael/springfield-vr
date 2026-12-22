@@ -330,7 +330,10 @@ func _thaw(dt: float) -> void:
 				continue
 		# As soon as the heat goes away, the rest runs down as ordinary water.
 		if m.litres > 0:
-			Water.splash(get_world_3d(), get_tree().current_scene, m.at, m.litres)
+			var drip := m.at
+			if is_instance_valid(m.source) and m.source.has_method("melt_runoff"):
+				drip = m.source.melt_runoff(m.at)
+			Water.splash(get_world_3d(), get_tree().current_scene, drip, m.litres)
 		_melting -= 1
 		_melts[i] = _melts[_melting]
 		_melts[_melting] = m

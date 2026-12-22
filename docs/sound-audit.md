@@ -293,7 +293,7 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `garage_door_clunk.wav` | Keep. Previously credited recording or layered recording. |
 | `garage_door_hum.wav` | Keep. Direct CC0 recording edited for playback. |
 | `garage_door_thud.wav` | Keep. Previously credited recording or layered recording. |
-| `hand_sizzle_1.ogg` | Keep. CC BY 3.0 and CC0 recordings of a sizzle. |
+| `hand_sizzle_1.ogg` | Keep. CC BY 3.0. On PC, listen for one quiet hiss as a snowball puts out the logs. |
 | `hand_sizzle_2.ogg` | Keep. CC BY 3.0 and CC0 recordings of a sizzle. |
 | `leaf_blower.wav` | Real blower motor and air. Listen through two wraps at full power and release it to hear the coast down. CC0. |
 | `hood_fan.wav` | Recorded Freesound edit. CC0. |

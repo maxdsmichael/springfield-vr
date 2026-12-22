@@ -311,6 +311,13 @@ func flame_points() -> Array[Vector3]:
 	return [c + Vector3(0.0, 0.12, -0.10), c + Vector3(0.0, 0.14, 0.0), c + Vector3(0.0, 0.12, 0.10)]
 
 
+# Snow left when the flame dies runs off the rounded logs. Start the drop
+# just past the edge of the coal bed, over the stone hearth below it.
+func melt_runoff(at: Vector3) -> Vector3:
+	var c := coals_world()
+	return Vector3(c.x + EMBER_BED.x + .06, c.y + EMBER_FLOOR, at.z)
+
+
 func add_lighter_fluid(amount: float) -> void:
 	fluid_litres = clampf(fluid_litres + amount, 0.0, 0.40)
 	Fire.changed()   # soaked: water can dry it now
@@ -404,7 +411,10 @@ func douse_at(at: Vector3, radius: float, litres: float) -> bool:
 		return false
 	_burn_heat = maxf(0.0, _burn_heat - litres * 18.0)
 	_sync_embers()
-	Fire.spawn_steam_burst(self, c + Vector3(0.04, 0.14, 0.0), clampf(litres * 22.0, 0.45, 1.0))
+	# Small successive drops should leave the snow and the receding flame visible.
+	if _burn_heat > .001 or not Settings.pc_detail:
+		var minimum := .15 if Settings.pc_detail else .45
+		Fire.spawn_steam_burst(self, c + Vector3(.04, .14, 0), clampf(litres * 22., minimum, 1.))
 	if _burn_heat > 0.001:
 		return false
 	lit = false
@@ -421,7 +431,7 @@ func douse_at(at: Vector3, radius: float, litres: float) -> bool:
 	if _log_mat != null:
 		_log_mat.albedo_color = Color(0.24, 0.16, 0.10)
 	_sync_room_glow(false)
-	Fire.spawn_steam_burst(self, c + Vector3(0.04, 0.18, 0.0), 0.95)
+	Fire.spawn_steam_burst(self, c + Vector3(0.04, 0.18, 0.0), .52 if Settings.pc_detail else .95)
 	return true
 
 
