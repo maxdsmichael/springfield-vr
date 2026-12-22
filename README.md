@@ -93,12 +93,14 @@ Next door. It gets its full room list when someone writes its first sheet.
 </details>
 
 <details>
-<summary><b>Moe's Tavern</b> — 2 rooms: not started</summary>
+<summary><b>Moe's Tavern</b> — 4 rooms: 4 shells</summary>
 
 | Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
 |---|:-:|:-:|:-:|:-:|:-:|---|
-| The bar |  |  |  |  |  |  |
-| The back room |  |  |  |  |  |  |
+| [The bar](rooms/moes/sheet.md) | ✅ | 🔶 | 🔶 | 🔶 |  | Try the [pool table](docs/pool.md) with both controllers. Check reach, stroke speed and sound. |
+| Landing | ✅ | 🔶 |  | 🔶 |  |  |
+| Office | ✅ | 🔶 | 🔶 | 🔶 |  |  |
+| Men's room | ✅ | 🔶 | 🔶 | 🔶 |  |  |
 
 </details>
 
@@ -206,6 +208,24 @@ If an update reports a signature mismatch, re-export with the original signing k
 
 Connect your headset, start your OpenXR runtime and press **Play** in Godot. Quest 3 is the measured target. PC VR feedback is welcome.
 
+#### Try the detailed PC house
+
+Build the house with the latest tools first. Connect the Quest to the PC over Link or Wi-Fi and select **90 Hz** in your streaming app. Start the PC VR session, then double-click **Play PC VR.pyw**. You start on the rug facing the couch. Hold Y to return to the usual start.
+
+The PC draws the house with Vulkan and Forward+. Look closely at the curved TV glass, the turntable, the stitching on the cushions and the brass fittings on the lamps. Try pulling a chain to one side and letting it go. The PC also draws finer water and snow. It uses a separate settings file. Ink starts off and can be turned back on under **Picture & sound**. The regular Play button and the standalone Quest build keep the original look.
+
+Try filling a mug halfway with tap water and leaving it upright in the top freezer with the door shut. Check it after about twelve seconds. A frosty rim creeps in and the ice takes the shape of the mug. Tip it over, add a splash of water or let it thaw on the table. A bowl left outside under a clear winter sky freezes more slowly. A warm saucepan on the stove melts the ice before the water simmers.
+
+The equivalent command from the repository root is
+
+```sh
+godot --path godot --xr-mode on --rendering-method forward_plus --rendering-driver vulkan -- --pc-detail --start-tv
+```
+
+The headset runtime chooses the eye resolution. When the runtime offers a refresh control, the game requests 90 Hz, then 80 or 72 if needed. The PC runs two physics steps per display interval at those rates. If the headset doesn't report its rate, the PC uses 180 physics steps per second.
+
+To check performance, turn on the performance display and look around with the TV playing. **Project → Open User Data Folder** in Godot opens the folder containing `logs/perf_latest.log`. Each second, `pc_hz` records the reported display rate (zero if unavailable) and `physics_hz` records the simulation rate. After warm-up, `over_11_11_ms` and `over_13_89_ms` count game frames longer than the 90 Hz and 72 Hz budgets. Check the streaming app for dropped or reprojected frames too.
+
 Contributors without the game can work on tests and room sheets or use the isolated [practice room](CONTRIBUTING.md#local-checks).
 
 ### Your episodes, music and wall pictures
@@ -224,6 +244,8 @@ The episode and music folders are set with `tools/setup.py` (or chosen directly 
 ## Controls
 
 You start on the front porch facing the door. On the first VR visit, point with the right controller and pull the trigger to choose **Start exploring**. Try the bell to the right of the door, then hold the knob and push inward. The guide is always available under **Left Menu → Controls**.
+
+If your build includes both locations, choose **Left Menu → House → Start at Moe's**, then quit and reopen the app. The tavern and its [pool table](docs/pool.md) load on their own. To come home, choose **Start at 742** and relaunch. Your choice stays in effect until you change it.
 
 For a [first walkthrough](docs/first-walkthrough.md), try filling a glass in the kitchen, playing a record and listening from the patio. The checklist covers each room and what to report if something feels off.
 

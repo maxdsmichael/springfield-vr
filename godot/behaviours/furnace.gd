@@ -9,6 +9,7 @@ var prop: Node3D
 var door: Hinge
 var flame_roots: Array[Node3D] = []
 var lit_burners: Array[bool] = [true, true, true, true]
+var _heat_time := 0.0
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -19,6 +20,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		var hinges := door_part.find_children("*", "Hinge", false, false)
 		if not hinges.is_empty():
 			door = hinges[0]
+			door.opened.connect(func(): set_physics_process(lit_burners.has(true)))
+			door.shut.connect(func(): set_physics_process(false))
 			door.opened.connect(func(): Sounds.play("mirror_cabinet_open", door.part.global_position, -2.0, 0.78))
 			door.shut.connect(func(): Sounds.play("laundry_shut", door.part.global_position, -3.0, 0.88))
 		if door_part is MeshInstance3D:
@@ -85,6 +88,17 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		flame_roots.append(f_root)
 	add_to_group(Fire.GROUP)
 	set_physics_process(false)
+
+
+# Nothing can reach a burner while the access door is latched.
+func _physics_process(dt: float) -> void:
+	_heat_time += dt
+	if _heat_time < 0.16:
+		return
+	for i in flame_roots.size():
+		if lit_burners[i]:
+			Fire.scorch_above(get_world_3d(), flame_roots[i].global_position, 0.058, 0.10, _heat_time)
+	_heat_time = 0.0
 
 
 func flame_points() -> Array[Vector3]:
@@ -163,10 +177,14 @@ func douse_at(at: Vector3, radius: float, litres: float) -> bool:
 			any_out = true
 	if any_out:
 		Fire.changed()
+		if not lit_burners.has(true):
+			set_physics_process(false)
 	return any_out
 
 
 func tidy() -> void:
+	set_physics_process(false)
+	_heat_time = 0.0
 	for i in flame_roots.size():
 		lit_burners[i] = true
 		flame_roots[i].visible = true

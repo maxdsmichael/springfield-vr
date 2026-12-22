@@ -5,6 +5,7 @@
 #   shoot a thin, clear, continuous parabolic stream (`no_ink = true`, glossy Fresnel-rimmed liquid shader
 #   with travelling highlights, a few fine drops breaking off it and a small splash) out of the nozzle.
 # - Live vertical fluid-level sight gauge on the bottle's +X flank drains visibly from full to empty.
+# - On PC, a loose bottle passing through a lit hearth or grill spends its remaining fill in one cartoon puff.
 # - When empty (`fluid_left <= 0`), squeezing squashes the hollow plastic walls deeper and plays `fluid_empty`
 #   (authentic hollow HDPE crinkle/buckle + dry air puff through the tiny nozzle) with a light air puff.
 # - The stream landing in a fire's bed (`Fire.BED`: the kettle `barbecue`'s coals, the living-room
@@ -19,6 +20,7 @@
 extends Node3D
 
 const CAPACITY := 0.50          # litres in a full bottle: a small real bottle of charcoal lighter fluid
+const EMPTY := 0.0005          # below the last usable squeeze
 const NOZZLE_R := 0.0014        # m: the jet's radius where it leaves the nozzle, a 2.8 mm stream (flow_rate)
 const JET_SPEED_MIN := 1.85     # m/s
 const JET_SPEED_MAX := 4.10     # m/s
@@ -78,6 +80,11 @@ var app: Node
 var prop: MeshInstance3D
 var carried: Carried
 var fluid_left := CAPACITY
+var popped_litres := 0.0       # spent in the cartoon puff, separate from everything poured
+
+var _flight_left := 0.0
+var _flight_from := Vector3.ZERO
+var _flight_ray: PhysicsRayQueryParameters3D
 
 var _spout_local := Vector3(0.0, 0.216, 0.0)
 var _rest_scale := Vector3.ONE
@@ -203,6 +210,10 @@ func setup(p: Node3D, main: Node) -> void:
 	if carried != null:
 		carried.taken.connect(_on_taken)
 		carried.released.connect(_on_released)
+		if Settings.pc_detail:
+			_flight_ray = PhysicsRayQueryParameters3D.new()
+			_flight_ray.collision_mask = STREAM_MASK | MOVES
+			_flight_ray.exclude = [carried.body.get_rid()]
 
 	set_physics_process(false)
 
@@ -237,6 +248,7 @@ func _update_fluid_gauge() -> void:
 
 
 func _on_taken(hand: XRController3D) -> void:
+	_flight_left = 0.0
 	var raw_trig := Hands.trigger_amount(hand)
 	var raw_grip := clampf(hand.get_float("grip"), 0.0, 1.0) if hand != null and hand.get_has_tracking_data() else 0.0
 	var trig_on: bool = raw_trig > 0.30 or (app != null and "grabber" in app and bool(app.grabber.pulling_trigger(hand)))
@@ -324,8 +336,43 @@ func _on_released(_hand: XRController3D) -> void:
 	_empty_armed = true
 	_hide_stream()
 	_flush_feed()
-	if _droplets.is_empty() and _splashes.is_empty():
-		set_physics_process(false)
+	if _flight_ray != null and fluid_left > EMPTY and not carried.body.freeze and not _fires().is_empty():
+		_flight_from = carried.body.global_transform * carried.box.get_center()
+		_flight_left = 3.0
+	set_physics_process(_flight_left > 0.0 or not _droplets.is_empty() or not _splashes.is_empty())
+
+
+# Watch just this toss. Sweep the centre between physics ticks so a quick pass still counts.
+# A lid or wall between the bottle and the flames blocks the gag.
+func _step_flight(dt: float) -> void:
+	if carried.body.sleeping or carried.body.freeze or fluid_left <= EMPTY:
+		_flight_left = 0.0
+		return
+	_flight_left = maxf(0.0, _flight_left - dt)
+	var before := _flight_from
+	_flight_from = carried.body.global_transform * carried.box.get_center()
+	if before.is_equal_approx(_flight_from):
+		return
+	for fire: Node in _fire_targets:
+		if not fire.lit:
+			continue
+		var flame: Vector3 = fire.coals_world() + Vector3.UP * 0.14
+		var at := Geometry3D.get_closest_point_to_segment(flame, before, _flight_from)
+		if at.distance_squared_to(flame) > 0.20 * 0.20:
+			continue
+		_flight_ray.from = at
+		_flight_ray.to = flame
+		if not at.is_equal_approx(flame) and not get_world_3d().direct_space_state.intersect_ray(_flight_ray).is_empty():
+			continue
+		# This is only a sight and sound cue. Nothing is added to the fire or the floor.
+		_flight_left = 0.0
+		popped_litres = fluid_left
+		fluid_left = 0.0
+		_update_fluid_gauge()
+		var fill := popped_litres / CAPACITY
+		Fire.spawn_puff(self, at, Color(0.92, 0.95, 0.98), lerpf(0.055, 0.18, fill), 0.52, 0.55)
+		Sounds.play("bottle_pop", at, lerpf(-12.0, -4.0, fill), lerpf(1.35, 1.0, fill))
+		return
 
 
 func _stop_squirt_audio(trim_short_onset: bool) -> void:
@@ -400,10 +447,16 @@ func _fires() -> Array:
 
 func _physics_process(dt: float) -> void:
 	var hand: XRController3D = carried.holder if carried != null else null
+	if _flight_left > 0.0:
+		_step_flight(dt)
+		if _droplets.is_empty() and _splashes.is_empty():
+			if _flight_left <= 0.0:
+				set_physics_process(false)
+			return
 	var squeeze := _read_bottle_squeeze(hand)
 	_smooth_squeeze = move_toward(_smooth_squeeze, squeeze, dt * (18.0 if squeeze >= _smooth_squeeze else 14.0))
 
-	var is_empty := fluid_left <= 0.0005
+	var is_empty := fluid_left <= EMPTY
 	if prop != null:
 		# Hollow empty plastic squashes a little deeper than a liquid-backed bottle and springs right back on release!
 		var max_dent := 0.24 if is_empty else 0.17
@@ -492,7 +545,7 @@ func _physics_process(dt: float) -> void:
 	_step_droplets(dt)
 	_step_splashes(dt)
 
-	if hand == null and _droplets.is_empty() and _splashes.is_empty():
+	if hand == null and _flight_left <= 0.0 and _droplets.is_empty() and _splashes.is_empty():
 		_hide_stream()
 		set_physics_process(false)
 
@@ -831,6 +884,8 @@ func _step_droplets(dt: float) -> void:
 
 
 func tidy() -> void:
+	_flight_left = 0.0
+	popped_litres = 0.0
 	fluid_left = CAPACITY
 	_stop_squirt_audio(false)
 	_peak_wet_squeeze = 0.0

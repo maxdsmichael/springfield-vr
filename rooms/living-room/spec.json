@@ -1,5 +1,22 @@
 {
   "room": "living-room",
+  "pc_edges_mm": {
+    "piano": 6,
+    "piano bench": 9,
+    "fireplace": 4,
+    "photo marge": 2,
+    "photo aunts": 2,
+    "photo lisa": 2,
+    "photo piano south": 2,
+    "photo piano north": 2,
+    "standing lamp": 2
+  },
+  "pc_meshes": {
+    "armchair": "club",
+    "moving lamp chain": "pull",
+    "moving lamp chain cord": "chain",
+    "ceiling lamp": "dome"
+  },
   "about": "The living room, the front room with the bay window: the fireplace with a mantel clock and family photos on the west wall, the piano in the front-left corner, an armchair and a standing lamp by the side window, curtains on the bay window. North to the TV room, east to the front hall. Format: docs/room-spec.md.",
   "size": [4.2, 5.0],
   "offset": [0, -5.24],

@@ -11,7 +11,7 @@ var _normal := Vector3.ZERO
 var _quiet := 0.0
 
 
-func step(space: PhysicsDirectSpaceState3D, tracking: Transform3D, knuckle: Vector3, dt: float, palm := Vector3.INF, fingers := Vector3.INF) -> void:
+func step(space: PhysicsDirectSpaceState3D, tracking: Transform3D, knuckle: Vector3, dt: float, palm := Vector3.INF, fingers := Vector3.INF, hand: XRController3D = null) -> void:
 	var points := PackedVector3Array([knuckle])
 	if palm.is_finite():
 		points.append(palm)
@@ -54,7 +54,7 @@ func step(space: PhysicsDirectSpaceState3D, tracking: Transform3D, knuckle: Vect
 		var cue := Matter.knock_on(hit.collider, hit.shape, "", hit.position)
 		if not cue.is_empty():
 			var hard := clampf((speed - Door.KNOCK_SPEED) / (Door.KNOCK_HARD - Door.KNOCK_SPEED), 0, 1)
-			Sounds.play(cue, hit.position + hit.normal * 0.015, lerpf(-20.0, -6.0, hard), randf_range(0.97, 1.03))
+			Matter.play_contact(cue, hit.collider, hand, hit.position, hit.position + hit.normal * 0.015, lerpf(-20.0, -6.0, hard))
 		return
 
 

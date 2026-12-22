@@ -157,7 +157,7 @@ func _fits() -> void:
 				panel.show_value(o.key, name)
 				var size := l.get_theme_font_size("font_size")
 				t.check(o.key + " value fits at a readable size: " + name, size >= 28 and l.get_theme_font("font").get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= l.size.x)
-		var extra := 2 if tab == "House" else (1 if tab == "Comfort" else 0)
+		var extra := 2 + int(panel.can_choose_start) if tab == "House" else (1 if tab == "Comfort" else 0)
 		t.check(tab + " only shows its own controls", buttons.size() == Menu.TABS.size() + 1 + rows * 2 + extra)
 		t.app._apply_settings()
 		panel.say("")
@@ -208,7 +208,15 @@ func _house_actions() -> void:
 	var panel: Menu = t.app.panel
 	var resets := []
 	panel.tidy.connect(func(): resets.append(true))
+	if panel.can_choose_start:
+		await _click_button(panel._next_start)
+		t.check("choosing the tavern saves the next start and leaves this session alone",
+			Settings.new().start_at_moes and not t.app.house.has_node("moes") and panel._next_start.text == "Start at 742")
+		await _click_button(panel._next_start)
+		t.check("the next launch can return to the porch", not Settings.new().start_at_moes and panel._next_start.text == "Start at Moe's")
 	await _click_button(panel._tidy)
+	if panel.can_choose_start:
+		t.check("tidy confirmation cannot also change the next destination", panel._next_start.disabled)
 	t.check("tidying needs confirmation", resets.is_empty() and panel._tidy.text == "Cancel" and panel._porch.text == "Yes, tidy the house")
 	await _click_button(panel._tidy)
 	t.check("a double click cancels the reset", resets.is_empty() and not panel._confirming)

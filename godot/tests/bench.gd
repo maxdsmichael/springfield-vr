@@ -79,6 +79,7 @@ var _fridge := false
 var _nursery := false
 var _upstairs := false
 var _bathrooms := false
+var _dry_rooms := false
 var _workbench := false
 var _crossings := false
 var _last_frame_us := 0
@@ -94,12 +95,44 @@ func _ready() -> void:
 	var flag := FileAccess.get_file_as_string(quest + "bench") if FileAccess.file_exists(quest + "bench") else ""
 	_file = FileAccess.open(dir + "bench.log", FileAccess.WRITE)
 	_levels = _wanted(flag)   # first: it also reads whether the weather pass was asked for, which _plan needs
+	var walls: SoundWalls = app.house.walls
+	_say("BENCH acoustics rooms=%d pc_detail=%s bypass=%s" % [walls.responses.size(), Settings.pc_detail, _dry_rooms])
+	if _dry_rooms:
+		# A fresh app per pass keeps the delay lines empty. Leave wall
+		# transmission and speaker volume active for both measurements.
+		for room: String in walls.responses:
+			var bus := AudioServer.get_bus_index(SoundWalls.PREFIX + room)
+			for slot in AudioServer.get_bus_effect_count(bus) - 2:
+				AudioServer.set_bus_effect_enabled(bus, slot, false)
 	_plan()
 	_base = _settings_now()
 	_then = _begin
 
 
 func _plan() -> void:
+	if app.house.has_node("moes"):
+		var table: Node = app.house.get_node("moes").find_child("pool bed", true, false).get_meta("behaviour")
+		var bed: Vector3 = table.global_position
+		var end := [bed + Vector3(-1.64, 0.75, 0), bed]
+		var rail := [bed + Vector3(0, 0.83, 1.06), bed + Vector3(0, 0.36, 0)]
+		_steps.append({"name": "pool ready", "path": end, "secs": 5.0})
+		_steps.append({"name": "pool break", "path": rail, "secs": 9.0, "action": func():
+			if table.has_method("strike"):
+				table.strike(Vector2.RIGHT, 6.0, Vector2.ZERO)})
+		_steps.append({"name": "pool turn", "path": end, "secs": 8.0, "action": func():
+			# A repeatable called eight, regardless of the result of the break.
+			if table.has_method("strike"):
+				table.tidy()
+				table.game.ai = true
+				table.game.breaking = false
+				table.game.suit = 1
+				table.table.clear()
+				table.table.place(0, Vector2.ZERO)
+				table.table.place(8, Vector2(0.28, 0))
+				table.bot.rng.seed = 15
+				table.balls.reset()
+				table._refresh()})
+		return
 	var layout: Dictionary = app.house.layout if "layout" in app.house else {}
 	if layout.is_empty():
 		var f := FileAccess.open("res://generated/house.json", FileAccess.READ)
@@ -842,7 +875,9 @@ func _wanted(flag: String) -> Array:
 	# New lines count as spaces too, so `echo weather >> bench` after `echo sweep > bench` still reads as two words.
 	for word in flag.replace(",", " ").replace("\n", " ").split(" ", false):
 		word = word.strip_edges()
-		if word == "walkthrough":
+		if word == "dry":
+			_dry_rooms = true
+		elif word == "walkthrough":
 			_walkthrough = true
 		elif word == "fridge":
 			_fridge = true

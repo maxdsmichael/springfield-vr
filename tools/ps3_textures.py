@@ -7,6 +7,9 @@ from PIL import Image
 from ps3_house import house_geometries, texture_names
 from ps3_stream import FormatError, block, child, children, resources
 
+# The fridge stock is made by Godot, so its print isn't in the furniture mesh.
+BEER_PRINT = 'spr_giantduffkeg'
+
 
 def linear_positions(width, height):
     """Morton ordering interleaves axes until the shorter axis has no bits left."""
@@ -61,6 +64,8 @@ def export(zone, hub, folder):
             for native in children(child(data, 0x16), 0x15):
                 texture = child(native, 1)
                 name = bytes(block(texture, 8, 32)).split(b'\0')[0].decode('ascii')
+                if name == BEER_PRINT and not (folder / 'beer_label.png').exists():
+                    decode(texture).save(folder / 'beer_label.png')
                 if name in wanted and name not in files:
                     filename = f'{len(files)}.png'
                     image = decode(texture)

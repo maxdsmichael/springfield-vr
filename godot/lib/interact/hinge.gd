@@ -61,6 +61,34 @@ var closing_speed := 0.0              # radians a second: how fast it came into 
 var _joint: HingeJoint3D
 var _mount: RigidBody3D
 var _mount_pose: Transform3D
+var _pull: Node3D
+
+
+# A small pull on a pair of meeting doors. A fingertip can be on the other
+# door, or even beyond the glass, while the palm is on the right knob.
+func set_pull(node: Node3D) -> void:
+	_pull = node
+	if _pull:
+		priority = int(body.freeze)
+
+
+func reach_from(points: Array) -> float:
+	var nearest := super.reach_from(points)
+	if not _pull:
+		return nearest
+	var palm := _pull.global_position.distance_to(points[0])
+	if palm < within:
+		return palm * 0.1
+	# Keep the whole frame available. Break ties at the seam by the pull.
+	return maxf(nearest, minf(palm * 0.1, 0.015))
+
+
+func grip_at(hand: Transform3D) -> Transform3D:
+	if _pull:
+		var offset := _pull.global_position - hand * Hands.GRIP
+		if offset.length() < 0.10:
+			return hand.translated(offset)
+	return hand
 
 
 # `from` and `to` are two points on the hinge line, in the part's own frame. It opens by turning
@@ -254,6 +282,8 @@ func _latch(on: bool) -> void:
 	if _mount != null and on != body.freeze:
 		_connect_mount(not on)
 	body.freeze = on
+	if _pull:
+		priority = int(on)   # the shut glass wins over the dishes just behind it
 	if _in_face:
 		body.collision_layer = (body.collision_layer | Layers.HAND_WORLD) if on else (body.collision_layer & ~Layers.HAND_WORLD)
 

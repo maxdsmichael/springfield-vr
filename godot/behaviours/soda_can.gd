@@ -142,7 +142,7 @@ func _physics_process(dt: float) -> void:
 		if sealed and thumb:
 			open_can(hand)
 
-	if not sealed and vessel != null and vessel.water > 0.001:
+	if not sealed and vessel != null and vessel.free_water() > 0.001:
 		if app != null and "head" in app and app.head != null:
 			var mouth: Vector3 = (app.head as Node3D).global_position + Vector3(0.0, -0.07, 0.0)
 			if rim_world().distance_to(mouth) < DRINK_NEAR:

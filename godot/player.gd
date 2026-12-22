@@ -53,6 +53,8 @@ var _hand_sizzle_cd := {}     # XRController3D -> cooldown between sizzle SFX & 
 var _hand_prev_pos := {}      # XRController3D -> previous world position (waving clears soot faster)
 
 var stick: Callable = func() -> Vector2: return left.get_vector2("primary")   # the walking stick. Tests swap in a fake
+var thumb: Callable = func(hand: XRController3D) -> Vector2: return hand.get_vector2("primary")
+var _reserved := {}   # hand -> true while in use, false until the stick returns to centre
 static var moved_at := -100   # the physics step you were last moved by the house, not your legs (spawn, sit, stand, a ladder): what you hold comes along, walls or none (Carried)
 var seated := false           # sitting on a seat (sit()): the body is switched off and your view is lowered
 var seat_eye := Vector3.INF   # where your eyes went when you sat
@@ -115,7 +117,7 @@ func build(ink: ShaderMaterial, the_grabber: HandGrabber = null) -> void:
 	head.add_child(load(XRT + "effects/fade.tscn").instantiate())   # sitting down and standing up fade the view (XRToolsFade)
 
 	hand_ink = ink.duplicate()
-	var skin_shader: Shader = load("res://shaders/hand_skin.gdshader")
+	var skin_shader: Shader = load("res://shaders/pc_hand.gdshader" if Settings.pc_detail else "res://shaders/hand_skin.gdshader")
 	for c in hands:   # added after the body so the hands follow it
 		var skin := ShaderMaterial.new()
 		skin.shader = skin_shader
@@ -172,6 +174,21 @@ func _controller(node_name: String, tracker_name: String) -> XRController3D:
 	c.tracker = tracker_name
 	add_child(c)
 	return c
+
+
+func reserve_stick(hand: XRController3D, active: bool) -> void:
+	if active:
+		_reserved[hand] = true
+	elif thumb.call(hand).length() > .22:
+		_reserved[hand] = false
+	else:
+		_reserved.erase(hand)
+	refresh_sticks()
+
+
+func refresh_sticks() -> void:
+	walker.enabled = not pointer.enabled and not _reserved.has(left)
+	turner.enabled = not pointer.enabled and not _reserved.has(right)
 
 
 func apply(settings: Settings, ink_width: float) -> void:
@@ -286,7 +303,7 @@ func _seated_step(dt: float) -> void:
 		return
 	var head_at := global_transform * head.position
 	var across := Vector2(head_at.x - seat_eye.x, head_at.z - seat_eye.z).length()
-	if stick.call().length() > STAND_STICK or across > STAND_WALKED:
+	if (walker.enabled and stick.call().length() > STAND_STICK) or across > STAND_WALKED:
 		stand()
 		return
 	if absf(head_at.y - seat_eye.y) < RESEAT_DROP or across > RESEAT_NEAR:
@@ -418,6 +435,9 @@ func _physics_process(dt: float) -> void:
 		return
 	var space := get_world_3d().direct_space_state
 	for c in hands:   # a hand wedged in a shelf or behind an edge would otherwise crawl or hang there
+		if not _reserved.is_empty() and not _reserved.get(c, true) and thumb.call(c).length() <= .22:
+			_reserved.erase(c)
+			refresh_sticks()
 		var seen := Hands.collision_hand(c)
 		if seen == null:
 			continue
@@ -435,7 +455,7 @@ func _physics_process(dt: float) -> void:
 			_swipe_start.erase(c)
 		if free and c.get_has_tracking_data():
 			var tip := knocks.finger.position if knocks.finger else Hands.FINGERS
-			knocks.step(space, global_transform, c.transform * Hands.KNUCKLES, dt, c.transform * Hands.PALM, c.transform * tip)
+			knocks.step(space, global_transform, c.transform * Hands.KNUCKLES, dt, c.transform * Hands.PALM, c.transform * tip, c)
 		else:
 			knocks.reset()
 		_feel_hinges(space, seen)
@@ -444,7 +464,7 @@ func _physics_process(dt: float) -> void:
 		_seated_step(dt)
 		return
 	_hold_on_stairs()
-	var walking: bool = stick.call().length() > 0.1
+	var walking: bool = walker.enabled and stick.call().length() > 0.1
 	if not walking:
 		body.collision_mask &= ~Layers.FURNITURE
 		return

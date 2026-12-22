@@ -373,8 +373,14 @@ func _tub(t: Node) -> void:
 	await t._frames(72 * 2)
 	t.check("half on, it stays there too: it only fills slower (flow %.2f, %.1f%% full)" % [tap.water.flow, tub.water / tub.holds * 100],
 			tap.water.flow < 0.6 and absf(tub.water / tub.holds - tap.BRIM) < 0.01)
-	var settles: float = tub.gain * Water.FULL / tap.overflows / tub.holds   # where the water comes to rest, running: in = out
+	var settles: float = tub.gain * Water.FULL / tap.overflows / tub.holds
 	var after: float = settles * (1.0 - exp(-tap.overflows * 25.0))
+	if Settings.pc_detail:
+		# Only water above the waste runs away before the plug is pulled.
+		settles = tub.overflow_at / tub.holds
+		after = 25.0 * tub.gain * Water.FULL / tub.holds
+		t.check("the overflow is at the marked level and fill time is unchanged",
+				is_equal_approx(settles, tap.BRIM) and is_equal_approx(after, tap.NEARLY))
 	t.check("full on from empty, it would be %.0f%% full after its 25 seconds and settle at %.0f%%, under the brim" % [after * 100, settles * 100],
 			after > 0.7 and settles < 0.9)
 	if tap.diverter != null:

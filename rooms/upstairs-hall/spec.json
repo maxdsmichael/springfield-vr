@@ -1,5 +1,16 @@
 {
   "room": "upstairs-hall",
+  "pc_edges_mm": {
+    "photo marge": 2,
+    "photo piano": 2,
+    "photo lisa": 2,
+    "wall pictures": 2,
+    "linen closet": 4
+  },
+  "pc_meshes": {
+    "ceiling lamp west": "dome",
+    "ceiling lamp east": "dome"
+  },
   "about": "Upstairs hall: runs west to east through the middle of the floor, with the stairwell's landing at its west end. A linen closet between Lisa's and Bart's doors, a red side table on a green rug at the east end, framed pictures on nails.",
   "size": [5.84, 1.4],
   "offset": [4.44, -1.04, 2.74],

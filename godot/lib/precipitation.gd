@@ -5,6 +5,7 @@ extends Node3D
 const Cover := preload("res://lib/rain_cover.gd")
 const DROPS := 1780
 const DOWNPOUR := 2700
+const SQUALL := DOWNPOUR * 5
 const RAIN_SPEED := 8.0
 const FLAKES := 980
 const SNOW_SPEED := 1.08
@@ -38,9 +39,21 @@ func setup(house: House, shelter: Cover) -> void:
 	cover = shelter
 	add_child(drive)
 	air.shader = preload("res://shaders/rain.gdshader")
+	air.set_shader_parameter("detailed", Settings.pc_detail)
 	glass.shader = preload("res://shaders/rain_glass.gdshader")
+	glass.set_shader_parameter("detailed", Settings.pc_detail)
 	glass.render_priority = 3
 	paving.shader = preload("res://shaders/rain_paving.gdshader")
+	# Read the two fixed outdoor bulbs once. The same switches that
+	# control their halos control the reflections, including power cuts.
+	for lamp in house.behaviours:
+		if lamp.get_script() != preload("res://behaviours/lamp.gd") or not house._yards.has(String(lamp.room.name)):
+			continue
+		var halo := lamp.prop.find_child("LampHalo", true, false) as MeshInstance3D
+		if halo:
+			var key := &"porch" if lamp.room.name == &"front-porch" else &"patio"
+			halo.visibility_changed.connect(_bulb_changed.bind(halo, key))
+			_bulb_changed(halo, key)
 	# A small fixed patch of noise, shared by all the paving. Sampling it
 	# is cheaper than calculating overlapping pools in each eye.
 	var noise := FastNoiseLite.new()
@@ -59,24 +72,26 @@ func setup(house: House, shelter: Cover) -> void:
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.use_custom_data = true
 	batch.mesh = QuadMesh.new()
-	batch.instance_count = DOWNPOUR
+	batch.instance_count = SQUALL if Settings.pc_detail else DOWNPOUR
 	batch.custom_aabb = AABB(Vector3(-15.4, -5.4, -15.4), Vector3(30.8, 11.8, 30.8))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 117
-	for i in DOWNPOUR:
+	for i in batch.instance_count:
 		batch.set_instance_transform(i, Transform3D.IDENTITY)
 		batch.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf()))
 	drops.multimesh = batch
 	drops.material_override = air
 	drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(drops)
-	for w: Dictionary in _view.windows:
+	for i in _view.windows.size():
+		var w: Dictionary = _view.windows[i]
 		var b: AABB = w.box
 		var n := Vector3.ZERO
 		n[w.axis] = w.out
 		var pane := _surface(Vector2(b.size[2 - w.axis], b.size.y), glass)
 		pane.transform = Transform3D(Basis.looking_at(-n, Vector3.UP), b.get_center() + n * 0.01)
 		panes.append(pane)
+		_view.add_window_effect(i, pane)
 		for sash in house.sashes:
 			if sash.room == w.room and sash.panes[0].global_position.distance_to(b.get_center()) < .1:
 				var yard := ""
@@ -113,6 +128,11 @@ func setup(house: House, shelter: Cover) -> void:
 	hide()
 
 
+func _bulb_changed(halo: MeshInstance3D, key: StringName) -> void:
+	var pos := halo.global_position
+	paving.set_shader_parameter(key, Vector4(pos.x, pos.y, pos.z, float(halo.is_visible_in_tree())))
+
+
 func _surface(size: Vector2, paint: ShaderMaterial) -> MeshInstance3D:
 	var surface := MeshInstance3D.new()
 	var quad := QuadMesh.new()
@@ -133,11 +153,14 @@ func change(mode: String) -> void:
 	frost = maxf(.12, frost) if _snow else 0.0
 	glass.set_shader_parameter("frost", frost)
 	drive.change(level)
-	visible = _snow or mode in ["rain", "storm"]
+	visible = _snow or mode in ["rain", "storm", "hurricane"]
+	air.set_shader_parameter("driving", cover.driving)
+	paving.set_shader_parameter("driving", cover.driving)
 	air.set_shader_parameter("snow", _snow)
 	for patch in patches:
 		patch.visible = visible and not _snow
-	drops.multimesh.visible_instance_count = COUNTS[level] if _snow else DOWNPOUR if mode == "storm" else DROPS
+	var count: int = COUNTS[level] if _snow else DOWNPOUR if mode == "storm" else DROPS
+	drops.multimesh.visible_instance_count = count * 3 if Settings.pc_detail else count
 	_drip.hide()
 	_until_leak = randf_range(2.0, 5.8)
 
@@ -147,6 +170,9 @@ func sunlight(hour: float) -> void:
 	air.set_shader_parameter("light", light)
 	glass.set_shader_parameter("light", light)
 	paving.set_shader_parameter("light", light)
+	# A low sun colours the sky in the puddles before the street goes dark.
+	var twilight := 1.0 - smoothstep(0.15, 1.85, minf(absf(hour - 6.0), absf(hour - 18.6)))
+	paving.set_shader_parameter("twilight", twilight)
 	drive.paint.set_shader_parameter("light", light * light)
 
 
@@ -157,6 +183,8 @@ func nearby(eye: Vector3, wind: Vector2, gust: float) -> void:
 	for pane in panes:
 		pane.visible = pane.position.distance_squared_to(eye) < 16.0 * 16.0
 	if _snow:
+		if Settings.pc_detail:
+			air.set_shader_parameter("gust", gust)
 		# Condensation forms slowly along the cold sash. The same glass
 		# pass draws either frost or rain, never both.
 		if frost != RIME[level]:
@@ -164,6 +192,10 @@ func nearby(eye: Vector3, wind: Vector2, gust: float) -> void:
 			glass.set_shader_parameter("frost", frost)
 		return
 	air.set_shader_parameter("gust", gust)
+	if cover.driving:
+		# Drawing a shorter prefix of the same drop field avoids a new
+		# random pattern every time a band of rain moves across the yard.
+		drops.multimesh.visible_instance_count = roundi(lerpf(690.0, SQUALL, smoothstep(.0, .92, gust)))
 	paving.set_shader_parameter("gust", gust)
 	glass.set_shader_parameter("gust", gust)
 	glass.set_shader_parameter("wind", wind)
@@ -176,6 +208,8 @@ func advance(eye: Vector3, wind: Vector2, dt: float) -> void:
 	_travel += Vector3(wind.x, -speed, wind.y) * dt
 	air.set_shader_parameter("travel", _travel)
 	air.set_shader_parameter("upstream", cover.upstream)
+	if cover.driving:
+		paving.set_shader_parameter("upstream", cover.upstream)
 	if cover.radius > 0.0 or _was_open:
 		var p := cover.canopy.origin
 		var disk := Vector4(p.x, p.y, p.z, cover.radius)

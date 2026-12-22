@@ -5,10 +5,13 @@ extends RefCounted
 
 func run(t: Node) -> void:
 	_glass_grip(t)
+	await _display_cabinet(t)
 	for side in ["west", "east"]:
 		var panel: Cloth = t._holdable("moving curtain " + side, "kitchen")
 		t.check("the " + side + " sink curtain carries the corn print on its moving cloth",
 				panel and not panel.rag and panel._paint.get_shader_parameter("picture") == preload("res://textures/corn.svg"))
+		if panel and side == "west":
+			_curtain_soot(t, panel)
 	for chair in ["chair south", "chair west", "chair east", "chair north"]:
 		await t._movable_chair(chair, "kitchen", 4.5, 7.0)   # a wooden kitchen chair
 	await t._movable_chair("high chair", "kitchen", 5.0, 8.0)   # a wooden high chair
@@ -74,6 +77,7 @@ func run(t: Node) -> void:
 	t.check("the fridge is stocked with six cold malt bottles and cartons",
 			fridge_beh != null and fridge_beh.bottles.size() == 6 and fridge_beh.cartons.size() >= 3)
 	if fridge_beh and fridge_beh.bottles.size() == 6:
+		_bottle_contents(t, fridge_beh.bottles[0])
 		var fdoor: Hinge = t._holdable("moving fridge door", "kitchen")
 		var freezer: Hinge = t._holdable("moving freezer door", "kitchen")
 		var frame := fridge_beh.get_node("fridge frame") as MeshInstance3D
@@ -147,6 +151,8 @@ func run(t: Node) -> void:
 		var poured_puddles := t.get_tree().get_nodes_in_group(Water.PUDDLES)
 		t.check("tipping an open bottle pours an amber puddle onto the floor (%d puddles, %.2f L left)" % [poured_puddles.size(), b1.vessel.water],
 				not poured_puddles.is_empty() and b1.vessel.water < Bottle.CAPACITY - 0.03 and poured_puddles[0].colour.r > 0.7)
+		t.check("the beer drops inside the glass as it pours, with no disc outside",
+				not b1.vessel._surface.visible and (not b1._drink.visible or b1._drink._plane.w < 0.05))
 
 		# Smashing a HELD half-full bottle leaves the jagged broken bottle neck in your hand + spawns a puddle.
 		t.get_tree().call_group(Water.PUDDLES, "free")
@@ -198,10 +204,12 @@ func run(t: Node) -> void:
 		await t._go(t.left, middle)
 		await t._grip(t.left, true)
 		t.check("a hand takes the microwave door", door.holder == t.left)
+		var latch_start := heard.size()
 		await t._swing(t.left, door, middle, 65)
 		await t._grip(t.left, false)
 		await t._frames(20)
 		t.check("the microwave door swings open and stays there (%.0f degrees)" % rad_to_deg(door.angle()), absf(rad_to_deg(door.angle()) - 65) < 8)
+		t.check("pulling the door by hand releases its latch once", heard.slice(latch_start).count("microwave_open") == 1)
 		await t._go(t.left, t.left.global_position + Vector3(-0.4, 0.3, 0))
 
 		# Door interlock: pressing Start while open refuses to run.
@@ -220,6 +228,7 @@ func run(t: Node) -> void:
 		door.body.freeze = true
 		door.shut.emit()
 		await t._frames(3)
+		t.check("the closing latch has its own recording", heard.slice(latch_start).count("microwave_shut") == 1)
 
 		var since_mw := heard.size()
 		await t._press(mw_start)
@@ -253,10 +262,15 @@ func run(t: Node) -> void:
 		mw._press_pad_key("stop")
 		var mw_open_btn: PushButton = t._button("moving microwave open", "kitchen")
 		if mw_open_btn:
+			latch_start = heard.size()
 			await t._press(mw_open_btn)
 			await t._frames(4)
 			t.check("pressing the mechanical DOOR release bar pops the microwave door open (%.0f deg)" % rad_to_deg(door.angle()),
 					mw.door_is_open())
+			mw_open_btn.press()
+			var released := heard.slice(latch_start)
+			t.check("eject releases the latch once without a dial or keypad sound, even when pressed again",
+					released.count("microwave_open") == 1 and "knob_chunk" not in released and "microwave_key" not in released)
 
 	# 5. Stove gas burner ignition, hand singeing + soot smudge, tap-water hand diversion & soot wash, range hood, and sunburst clock.
 	var stove_beh: Node = null
@@ -444,10 +458,55 @@ func run(t: Node) -> void:
 	t.get_tree().node_added.disconnect(listen)
 
 
+# Move the sealed bottle between physics ticks. The drink follows the same
+# transforms as a real pickup, without disturbing its seat or spilling any.
+func _bottle_contents(t: Node, bottle: Bottle) -> void:
+	var v := bottle.vessel
+	var drink := bottle._drink
+	var start := bottle.prop.transform
+	var dt := 1.0 / 72.0
+	t.check("the sealed beer is inside the glass, with air in the neck",
+			drink.visible and not v._surface.visible and bottle.prop.get_node_or_null("InkHull") == null
+			and drink._plane.w > 0.04 and drink._plane.w < 0.085)
+	for i in 8:
+		bottle.prop.position.x += 0.001 * (i + 1)
+		v._process(dt)
+	var trailing := drink._plane.x
+	var rebound := 0.0
+	for i in 35:
+		v._process(dt)
+		rebound = minf(rebound, drink._plane.x)
+	t.check("the surface climbs the trailing side and rebounds after a stop",
+			trailing > 0.04 and rebound < -0.03)
+	bottle.prop.basis = Basis(Vector3.RIGHT, PI * 0.5)
+	for i in 320:
+		v._process(dt)
+	t.check("sideways beer settles level with gravity, stays sealed and sleeps",
+			drink._plane.z < -0.999 and drink._plane.w > 0.015 and drink._plane.w < 0.030
+			and v._resting and v.water == Bottle.CAPACITY)
+	bottle.prop.transform = start
+	for i in 320:
+		v._process(dt)
+	t.check("the upright beer settles back to the original fill",
+			v._resting and drink._plane.y > 0.999 and drink._plane.w > 0.04)
+
+
 # Use both tracked poses and the ordinary Grabber, including the narrow lift
 # between the cardboard lip and the shelf above it.
 func _six_pack(t: Node, fridge: Node) -> void:
 	var pack: Carried = fridge.pack.carried
+	var carton := pack.looks as MeshInstance3D
+	var label := fridge.bottles[0].prop.get_node("Label").material_override as StandardMaterial3D
+	t.check("all six bottles share their label", fridge.bottles.all(func(b: Bottle) -> bool:
+		return b.prop.get_node("Label").material_override == label))
+	if FileAccess.file_exists(Bottle.GAME_LABEL):
+		var print_mat := carton.get_surface_override_material(1) as StandardMaterial3D if carton.mesh.get_surface_count() > 1 else null
+		t.check("the carrier and bottles have the local print or a custom bottle wrap",
+				print_mat != null and print_mat.albedo_texture != null and label.albedo_texture != null
+				and label.uv1_scale.y == 2.0 and (label.uv1_scale.x == 1.0 or
+				(label.uv1_scale.x == 2.0 and label.albedo_texture == print_mat.albedo_texture)))
+	else:
+		t.check("without the game print the carrier keeps its painted six", carton.mesh.get_surface_count() == 1)
 	var door: Hinge = fridge._fridge_hinge
 	var home := pack.body.global_position
 	var full := pack.body.mass
@@ -1053,6 +1112,49 @@ func _shell_checks(t: Node, dw_b: Node) -> void:
 			await t._frames(72)
 			t.check("the saucepan set down on burner %d stands level on its grate and stays (held %s, leaning %.1f degrees, %.3f m over the burner, frozen %s)" % [i + 1, held, lean, under, pan.body.freeze],
 					held and pan.body.freeze and lean < 1.0 and under > 0.0 and under < 0.04 and pan.body.global_transform.is_equal_approx(where))
+		await _burner_soot(t, stove, pan, dw_b)
+
+
+func _curtain_soot(t: Node, panel: Cloth) -> void:
+	var i := (panel._total / 2) * panel._columns + panel._columns / 2
+	var at := (panel._pt(i) + panel._pt(i + 1) + panel._pt(i + panel._columns)) / 3.0
+	var ray := PhysicsRayQueryParameters3D.create(at + panel._out * 0.09, at - panel._out * 0.09, Layers.CLOTH_SOUND)
+	var world := panel.soft.get_world_3d()
+	var hit := world.direct_space_state.intersect_ray(ray)
+	t.check("a flame can touch the actual weave of the curtain", hit.get("collider") == panel.soft)
+	if hit.is_empty():
+		return
+	Fire.scorch_mark(world, at + panel._out * 0.012)
+	t.check("a small flame leaves a spot in the curtain pattern", not panel._burns.is_empty() and panel._burns[0].z < 0.017)
+	Fire.scorch_hit(hit, ray.from, ray.to, 0.16, 0.35, 3.6)
+	t.check("a sustained jet chars the fabric and preserves its print", not panel._burns.is_empty()
+			and panel._burns[0].z > 0.15 and panel._paint.get_shader_parameter("picture") == preload("res://textures/corn.svg"))
+	Fire.clear_marks()
+	t.check("tidy also clears the cloth", panel._burns.is_empty() and panel._paint.get_shader_parameter("cloth_size") == Vector2.ZERO)
+
+
+func _burner_soot(t: Node, stove: Node, pan: Carried, washer: Node) -> void:
+	var cup := t._holdable("Loose blue mug", "kitchen") as Carried
+	var above: Vector3 = stove.burner_roots[3].global_position + Vector3.UP * 0.145
+	cup.body.freeze = true
+	cup.body.global_transform = Transform3D(Basis.IDENTITY, above - cup.box.get_center())
+	Fire.clear_marks()
+	stove.set_burner(3, 1.0)
+	await t._frames(60)
+	stove.tidy()
+	var underside := false
+	var shielded := true
+	for mark in Fire.marks:
+		if pan.looks.is_ancestor_of(mark):
+			underside = mark.global_basis.z.normalized().y < -0.8 and mark.radius > 0.055
+		if cup.looks.is_ancestor_of(mark):
+			shielded = false
+	t.check("a burner blackens the underside of the pan and the pan shields a mug above it", underside and shielded)
+	cup.tidy()
+	pan.body.global_position = washer.prop.to_global(washer.TUB.get_center())
+	washer._wash_contents()
+	t.check("the dishwasher removes the soot from the pan", underside and Fire.marks.is_empty())
+	pan.tidy()
 
 
 # Whether no part of a rack is inside a door: points all over the rack's box, in the door's own frame.
@@ -1237,6 +1339,45 @@ func _in_hand(b: RigidBody3D, hand: XRController3D, hold: Transform3D, was: Vect
 		if not what in worst.met:
 			worst.met.append(what)
 	return b.global_position
+
+
+func _display_cabinet(t: Node) -> void:
+	await t._glass_doors("kitchen", "display", Vector3.FORWARD)
+	var west: Hinge = t._holdable("moving display door west", "kitchen")
+	var glass: Carried = t._holdable("Loose display glass 1", "kitchen")
+	var drawer: Slide = t._holdable("display base drawer 1", "kitchen")
+	t.check("the breakfast cabinet has loose china, glasses and a drawer",
+			west and glass and drawer and t._holdable("Loose display plate east", "kitchen"))
+	if not (west and glass and drawer):
+		return
+	var at := glass.body.to_global(glass.box.get_center())
+	await t._go(t.left, at + Vector3.FORWARD * 0.34)
+	await t._go(t.left, at + Vector3.FORWARD * 0.10)
+	await t._grip(t.left, true)
+	t.check("the closed glass stops a hand taking the goblet through it", west.holder == t.left and not glass.holder)
+	await t._swing(t.left, west, t.left.global_position, 92)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + Vector3.FORWARD * 0.32)
+	await t._go(t.right, at + Vector3.FORWARD * 0.45)
+	await t._go(t.right, at)
+	await t._grip(t.right, true)
+	await t._go(t.right, at + Vector3.FORWARD * 0.43, 32)
+	t.check("the glass comes off the shelf through the open door",
+			glass.holder == t.right and not glass.broken and glass.body.global_position.z < at.z - 0.32)
+	await t._grip(t.right, false)
+	var box: AABB = drawer.part.global_transform * drawer.part.mesh.get_aabb()
+	var front := Vector3(box.get_center().x - 0.17, box.get_center().y, box.position.z)
+	await t._go(t.left, front + Vector3.FORWARD * 0.22)
+	await t._go(t.left, front)
+	await t._grip(t.left, true)
+	await t._pull(t.left, drawer, front, 0.18)
+	t.check("the lower drawer pulls out by its knob", drawer.holder == t.left and drawer.offset() > 0.14)
+	await t._grip(t.left, false)
+	await t._go(t.left, front + Vector3.FORWARD * 0.4)
+	t.app.house.tidy()
+	await t._frames(8)
+	t.check("tidying closes the cabinet and restocks its glass", west.body.freeze and absf(drawer.offset()) < 0.001
+			and not glass.broken and glass.body.to_global(glass.box.get_center()).distance_to(at) < 0.01)
 
 
 # A finger joint can be clear while the skin is well through a transparent glass.

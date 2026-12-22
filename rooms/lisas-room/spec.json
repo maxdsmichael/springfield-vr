@@ -1,5 +1,24 @@
 {
   "room": "lisas-room",
+  "pc_edges_mm": {
+    "bedside table": 6,
+    "bedside lamp": 2,
+    "desk stool": 6,
+    "desk": 5,
+    "bookcase": 5,
+    "sax case": 9,
+    "music stand": 2,
+    "pony picture": 2,
+    "jazz picture": 2,
+    "saxophone": 1.5
+  },
+  "pc_meshes": {
+    "bed": "single",
+    "moving pull chain": "pull",
+    "moving pull chain cord": "chain",
+    "lamp bulb": "bulb",
+    "ceiling lamp": "dome"
+  },
   "about": "Lisa's room: the bed in the north-east corner, a bookcase whose books come out on the west wall with her saxophone case beside it, the saxophone on its stand by a music stand, her desk on the west wall, a chest of drawers under the window. South to the upstairs hall. The back middle, over the kitchen. Format: docs/room-spec.md.",
   "size": [3.3, 4.0],
   "offset": [3.44, 0.6, 2.74],

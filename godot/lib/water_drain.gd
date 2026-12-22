@@ -14,7 +14,11 @@ static var total_wiped_litres := 0.0
 static var outlets: Array[WaterDrain] = []
 static var roof_rain_litres := 0.0     # rain entering the connected gutters
 static var caught_rain_litres := 0.0   # rain entering vessels, before any vessel gain
+static var window_rain_litres := 0.0   # wind-driven rain blown in through open windows
 static var steam_rain_litres := 0.0    # rain on flames, also counted in evaporation
+static var cistern_supply_litres := 0.0   # mains water admitted by the three toilet float valves
+static var urinal_supply_litres := 0.0    # metered flush valves, supplied directly from the mains
+static var urinal_transit_litres := 0.0   # washing down the porcelain, not yet through a grate
 static var roof_transit_litres := 0.0  # still en route to the street, included in falling
 static var ledger_by_drain := {}   # StringName -> Dictionary
 
@@ -37,14 +41,17 @@ static func reset_ledger() -> void:
 	# Tidying the rooms doesn't empty a pipe halfway to the street.
 	roof_rain_litres = roof_transit_litres
 	caught_rain_litres = 0.0
+	window_rain_litres = 0.0
 	steam_rain_litres = 0.0
+	cistern_supply_litres = 0.0
+	urinal_supply_litres = urinal_transit_litres
 	ledger_by_drain.clear()
 
 
 static func _mud_share(colour: Color, kind: StringName) -> float:
 	# Roof water goes straight into the pipe. The garage's colour estimate
 	# reads even the blue of clean rain as half mud.
-	if kind == &"roof_runoff" and colour == Water.COLOUR:
+	if (kind == &"roof_runoff" or kind == &"sump_pump") and colour.is_equal_approx(Water.COLOUR):
 		return 0.0
 	return clampf((colour.r - colour.b * 0.52) * 2.2, 0.0, 1.0)
 
@@ -83,9 +90,25 @@ static func record_wiped(litres: float) -> void:
 
 static func summary(tree: SceneTree = null) -> Dictionary:
 	var active_surface_l := 0.0
+	var sump_l := 0.0
+	var basement_inlet_l := 0.0
 	var active_vessel_l := 0.0
+	var frozen_vessel_l := 0.0   # a subset of active_vessel_l, never added again
+	var loose_ice_l := 0.0
+	var cloth_l := 0.0
+	var melting_l := 0.0
 	var falling_l := 0.0   # run off an edge or out of a vessel, and not yet carried down by its stream
 	if tree != null:
+		for sump in tree.get_nodes_in_group("basement_sump"):
+			sump_l += sump.stored_litres
+			basement_inlet_l += sump.inlet_litres
+		active_surface_l += sump_l   # stored here, not yet pumped out
+		for linen in tree.get_nodes_in_group("bath_linen"):
+			cloth_l += linen.litres
+		for node in tree.get_nodes_in_group("loose_ice"):
+			loose_ice_l += node.total()
+			falling_l += node.drops.total()
+			melting_l += node.snow.melting_litres()
 		for node in tree.get_nodes_in_group("puddles"):
 			if is_instance_valid(node) and "water" in node:
 				active_surface_l += maxf(float(node.get("water")), 0.0)
@@ -95,16 +118,28 @@ static func summary(tree: SceneTree = null) -> Dictionary:
 			if is_instance_valid(node) and "water" in node:
 				var g := float(node.get("gain")) if "gain" in node else 1.0
 				active_vessel_l += maxf(float(node.get("water")), 0.0) / maxf(g, 0.001)
+				if node is Vessel and node.ice:
+					frozen_vessel_l += node.ice.litres
 				if node.has_method("falling"):
 					falling_l += float(node.falling())   # as its stream will carry them: not divided by gain
 	return {
 		"active_surface_litres": active_surface_l,
+		"sump_litres": sump_l,   # included in active surface
+		"basement_inlet_litres": basement_inlet_l,   # included in roof rain
 		"active_vessel_litres": active_vessel_l,
-		"falling_litres": falling_l + roof_transit_litres,
+		"frozen_vessel_litres": frozen_vessel_l,
+		"loose_ice_litres": loose_ice_l,
+		"active_cloth_litres": cloth_l,
+		"melting_litres": melting_l,
+		"falling_litres": falling_l + roof_transit_litres + urinal_transit_litres,
+		"urinal_supply_litres": urinal_supply_litres,
+		"urinal_transit_litres": urinal_transit_litres,
 		"roof_transit_litres": roof_transit_litres,
 		"roof_rain_litres": roof_rain_litres,
 		"caught_rain_litres": caught_rain_litres,
+		"window_rain_litres": window_rain_litres,
 		"steam_rain_litres": steam_rain_litres,
+		"cistern_supply_litres": cistern_supply_litres,
 		"drained_litres": total_drained_litres,
 		"evaporated_litres": total_evaporated_litres,
 		"wiped_litres": total_wiped_litres,
@@ -139,10 +174,15 @@ func accept_runoff(litres: float, colour: Color, dt: float) -> float:
 	var taken := minf(litres, capacity_step(dt))
 	if taken <= 0.0:
 		return 0.0
+	_discharge(taken, colour, dt)
+	return taken
+
+
+# A sump can take water from the slab well before its pump sends it down the line.
+func _discharge(taken: float, colour: Color, dt: float) -> void:
 	drained_litres += taken
 	mud_drained += taken * _mud_share(colour, drain_kind)
 	last_liquid_colour = last_liquid_colour.lerp(colour, 0.35)
 	draining_rate = taken / maxf(dt, 0.01)
 	record_drain(drain_id, taken, colour, drain_kind)
 	runoff_accepted.emit(drain_id, taken, colour, dt)
-	return taken

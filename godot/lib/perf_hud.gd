@@ -50,6 +50,8 @@ var _hud_accum := 0.0
 var _sec_accum := 0.0
 var _flush_accum := 0.0
 var _sec_frames := 0
+var _over_90_budget := 0
+var _over_72_budget := 0
 var _sec_sum_dt := 0.0
 var _sec_max_dt := 0.0
 var _sec_sound_us := 0
@@ -340,6 +342,10 @@ func _process(dt: float) -> void:
 		_hud_max_dt = minf(dt, 0.025)
 
 	var frame_ms := dt * 1000.0
+	if Settings.pc_detail and _session_t > WARMUP_GRACE_S and dt > 1.0 / 90.0:
+		_over_90_budget += 1
+		if dt > 1.0 / 72.0:
+			_over_72_budget += 1
 	if _session_t > WARMUP_GRACE_S and frame_ms >= SPIKE_THRESHOLD_MS:
 		spike_count += 1
 		if dt > 1.5 / 72.0:
@@ -391,6 +397,10 @@ func _process(dt: float) -> void:
 			var menu: String = app.panel.current.replace(" ", "_") if app.menu and app.menu.visible else "off"
 			var view_info := "clock=%s rt=%dx%d menu=%s weather=%s late=%d" % [
 				Time.get_time_string_from_system(), rt.x, rt.y, menu, app.weather.mode, spike_count - _spikes_at_start]
+			if Settings.pc_detail:
+				var hz := _xr.display_refresh_rate if _xr and _xr.is_initialized() else 0.0
+				view_info += " pc_hz=%.2f physics_hz=%d over_11_11_ms=%d over_13_89_ms=%d" % [
+					hz, Engine.physics_ticks_per_second, _over_90_budget, _over_72_budget]
 			if spike_count > _spikes_at_start:
 				view_info += " late72=%d worst_t=%.3f" % [_sec_misses, _sec_worst_t]
 				if not _sec_event.is_empty():
@@ -401,6 +411,8 @@ func _process(dt: float) -> void:
 		_spikes_at_start = spike_count
 		_sec_accum = 0.0
 		_sec_frames = 0
+		_over_90_budget = 0
+		_over_72_budget = 0
 		_sec_sum_dt = 0.0
 		_sec_max_dt = 0.0
 		_sec_sound_us = 0
@@ -427,6 +439,8 @@ func _refresh_labels(peak_dt: float, avg_dt := 1.0 / 72.0) -> void:
 	var gpu_ms := gpu_time_ms()
 
 	var status_col := Color("#66E866") if fps >= 71 else (Color("#FED90F") if fps >= 60 else Color("#FF5959"))
+	if Settings.pc_detail:
+		status_col = Color("#66E866") if fps >= 89 else (Color("#FED90F") if fps >= 72 else Color("#FF5959"))
 	_accent_style.border_color = status_col
 	_line1.add_theme_color_override("font_color", status_col)
 	_line1.text = "%d FPS  %.1f ms (max %.1f)" % [fps, avg_dt * 1000.0, peak_ms]

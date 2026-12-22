@@ -53,6 +53,10 @@ var state := "empty"                # "empty", "loading_pull", "loading_drop", "
 var _anim_t := 0.0
 var _anim_tape: Dictionary = {}
 var _anim_from := Transform3D.IDENTITY
+var _powered := true
+var _autoplay := false
+var _motor: AudioStreamPlayer3D
+var _stalled_at: Transform3D
 
 var _deck_root: Node3D
 var _flap_pivot: Node3D
@@ -104,6 +108,40 @@ func setup(prop: Node3D, main: Node) -> void:
 	_blank_label_tex = _make_retro_vhs_label_texture()
 	_build_vcr_slot_and_buttons()
 	_build_walnut_tower_and_tapes()
+	if Settings.pc_detail:
+		# This deck is attached at runtime, outside the room behaviour loader.
+		app.house.appliance_power_changed.connect(supply_changed)
+		_powered = app.house.appliances_on
+
+
+func supply_changed(powered: bool) -> void:
+	_powered = powered
+	if powered:
+		if state == "empty":
+			_check_slot_insertion(true)   # don't snatch a tape already in someone's hand
+		return
+	_stop_shuttle()
+	_dry_eject_t = 0.0
+	_autoplay = false   # finish seating an interrupted tape without starting the TV
+	if not _anim_tape.is_empty():
+		_stalled_at = _slot_frame().affine_inverse() * _anim_tape.body.global_transform
+	_stop_motor()
+
+
+func _stop_motor() -> void:
+	if is_instance_valid(_motor):
+		_motor.stop()
+		_motor.queue_free()
+		_motor = null
+
+
+func _run_motor(inward: bool) -> void:
+	if Settings.pc_detail:
+		_stop_motor()   # eject can reverse the motor while it is still pulling in
+	var sfx := "vcr_insert" if inward else "vcr_eject"
+	if Sounds.stream(sfx) == null:
+		sfx = "tape_zip"
+	_motor = Sounds.play(sfx, slot_mouth_world(), -3.0 if inward else -2.5, 0.78 if inward else 0.92)
 
 
 func _slot_local() -> Transform3D:
@@ -189,7 +227,7 @@ func _build_vcr_slot_and_buttons() -> void:
 		lbl.pixel_size = 0.00018
 		lbl.modulate = Color("#F5F3EB")
 		lbl.outline_size = 0
-		lbl.shaded = false
+		lbl.shaded = true
 		lbl.position = Vector3(0.0, 0.0, 0.0049)
 		cap.add_child(lbl)
 
@@ -364,7 +402,7 @@ func _make_vhs_cassette(season_num: int, shell_col: Color, home_xf: Transform3D)
 	# 3. Custom user VHS box-art texture OR retro 1990s T-120 ruled sticker label:
 	var user_cover := _load_user_vhs_cover(season_num)
 	var face_mat := StandardMaterial3D.new()
-	face_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	face_mat.roughness = .8
 	face_mat.albedo_texture = user_cover if user_cover != null else _blank_label_tex
 
 	# Top face sticker / slipcase art panel:
@@ -385,7 +423,7 @@ func _make_vhs_cassette(season_num: int, shell_col: Color, home_xf: Transform3D)
 	sqm.size = Vector2(0.156, 0.019)
 	spine_label.mesh = sqm
 	var spine_mat := StandardMaterial3D.new()
-	spine_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	spine_mat.roughness = .8
 	spine_mat.albedo_texture = _blank_label_tex
 	spine_label.material_override = spine_mat
 	spine_label.position = Vector3(0.0, 0.0, TAPE_SIZE.z * 0.5 + 0.0006)
@@ -397,7 +435,7 @@ func _make_vhs_cassette(season_num: int, shell_col: Color, home_xf: Transform3D)
 	spine_text.pixel_size = 0.00024
 	spine_text.modulate = Color("#1B1924")
 	spine_text.outline_size = 0
-	spine_text.shaded = false
+	spine_text.shaded = true
 	spine_text.position = Vector3(0.0, -0.001, TAPE_SIZE.z * 0.5 + 0.0011)
 	visual.add_child(spine_text)
 
@@ -408,7 +446,7 @@ func _make_vhs_cassette(season_num: int, shell_col: Color, home_xf: Transform3D)
 		top_text.pixel_size = 0.00022
 		top_text.modulate = Color("#1B1924")
 		top_text.outline_size = 0
-		top_text.shaded = false
+		top_text.shaded = true
 		top_text.rotation.x = -PI * 0.5
 		top_text.position = Vector3(0.0, TAPE_SIZE.y * 0.5 + 0.0016, 0.028)
 		visual.add_child(top_text)
@@ -419,6 +457,9 @@ func _make_vhs_cassette(season_num: int, shell_col: Color, home_xf: Transform3D)
 	carried.has_place = true
 	carried.priority = 2
 	carried.within = 0.036
+	if Settings.pc_detail:
+		# The transport holds the tape even if its rollers stall halfway in.
+		carried.allowed = func(_hand): return body != _anim_tape.get("body") and body != loaded_tape.get("body")
 	body.add_child(carried)
 
 	var entry := {
@@ -488,7 +529,7 @@ func _on_tape_taken(entry: Dictionary, _hand: XRController3D) -> void:
 
 
 func insert_tape(entry: Dictionary) -> void:
-	if state != "empty" or entry.is_empty():
+	if not _powered or state != "empty" or entry.is_empty():
 		return
 	if not _ejected_must_clear.is_empty() and int(_ejected_must_clear.get("season", -1)) == int(entry.get("season", -2)):
 		_ejected_must_clear = {}
@@ -513,11 +554,13 @@ func insert_tape(entry: Dictionary) -> void:
 	_anim_from = _slot_frame().affine_inverse() * body.global_transform
 	_anim_t = 0.0
 	state = "loading_pull"
-	var sfx := "vcr_insert" if Sounds.stream("vcr_insert") != null else "tape_zip"
-	Sounds.play(sfx, slot_mouth_world(), -3.0, 0.78)
+	_autoplay = true
+	_run_motor(true)
 
 
 func eject() -> void:
+	if not _powered:
+		return
 	if state in ["loading_pull", "loading_drop"] and not _anim_tape.is_empty():
 		_stop_shuttle()
 		_ejected_must_clear = _anim_tape
@@ -526,8 +569,7 @@ func eject() -> void:
 		body_mid.freeze = true
 		_anim_t = 0.0
 		state = "ejecting_push"
-		var sfx_mid := "vcr_eject" if Sounds.stream("vcr_eject") != null else "tape_zip"
-		Sounds.play(sfx_mid, slot_mouth_world(), -2.5, 0.92)
+		_run_motor(false)
 		return
 	if state != "loaded" or loaded_tape.is_empty():
 		# Nothing in to spit out: the carriage still cycles, so it clunks and the flap kicks open and falls
@@ -554,8 +596,7 @@ func eject() -> void:
 		if tv_b.picture != null:
 			tv_b.picture.set_shader_parameter("mode", 3)   # snowy blue/static VCR screen on eject
 		tv_b._say("VCR EJECT", "")
-	var sfx := "vcr_eject" if Sounds.stream("vcr_eject") != null else "tape_zip"
-	Sounds.play(sfx, slot_mouth_world(), -2.5, 0.92)
+	_run_motor(false)
 
 
 func _finish_tape_load(entry: Dictionary) -> void:
@@ -567,7 +608,8 @@ func _finish_tape_load(entry: Dictionary) -> void:
 	body.freeze = true
 	var latch_sfx := "vcr_latch" if Sounds.stream("vcr_latch") != null else "knob_chunk"
 	Sounds.play(latch_sfx, slot_mouth_world(), -1.5, 0.86)
-	_tune_tv_to_loaded_season(int(entry.season))
+	if _autoplay:
+		_tune_tv_to_loaded_season(int(entry.season))
 
 
 func _tune_tv_to_loaded_season(wanted_season: int) -> void:
@@ -596,6 +638,8 @@ func _on_transport_pressed(which: String, hand: XRController3D = null) -> void:
 	Sounds.play("knob_click", slot_mouth_world(), -3.0, 1.08)
 	if hand != null:
 		Haptics.tap(hand, 0.45)
+	if not _powered:
+		return
 	match which:
 		"eject":
 			eject()
@@ -662,7 +706,7 @@ func _update_vcr_counter(force := false) -> void:
 	tv_b.lines[1].text = "%sE%02d %s" % [prefix, ep_num, _format_clock(pos_s)]
 
 
-func _check_slot_insertion() -> void:
+func _check_slot_insertion(restoring := false) -> void:
 	var sf := _slot_frame()
 	var sf_inv := sf.affine_inverse()
 	if not _ejected_must_clear.is_empty():
@@ -674,7 +718,7 @@ func _check_slot_insertion() -> void:
 			var at_tower := ej_body.freeze and ej_body.global_position.distance_to((_ejected_must_clear.home_xf as Transform3D).origin) < 0.025
 			if at_tower or en.z > EJECT_CLEAR_Z or absf(en.x) > 0.14 or absf(en.y) > 0.085:
 				_ejected_must_clear = {}
-	if state != "empty":
+	if not _powered or state != "empty":
 		return
 	for entry: Dictionary in tapes:
 		var c: Carried = entry.carried
@@ -694,7 +738,10 @@ func _check_slot_insertion() -> void:
 			continue
 		var nose := sf_inv * (body.global_position - body.global_basis.z * (TAPE_SIZE.z * 0.45))
 		if absf(nose.x) <= 0.034 and absf(nose.y) <= 0.024 and nose.z >= -0.015 and nose.z <= 0.058:
-			insert_tape(entry)   # held, loose, or right at the mouth (above)
+			if restoring:
+				_ejected_must_clear = entry   # pull clear and offer it again, just like a returned tape
+			else:
+				insert_tape(entry)
 			return
 
 
@@ -710,7 +757,17 @@ static func _append_tinted_box(st: SurfaceTool, bm: BoxMesh, xf: Transform3D, co
 
 
 func _process(dt: float) -> void:
-	_check_slot_insertion()
+	if _powered:
+		_check_slot_insertion()
+	elif not _anim_tape.is_empty():
+		# A stalled tape still travels with a TV lifted by hand.
+		var stalled: RigidBody3D = _anim_tape.body
+		var pose := _slot_frame() * _stalled_at
+		if not stalled.global_transform.is_equal_approx(pose):
+			stalled.global_transform = pose
+		return
+	elif state == "loaded" or (state == "empty" and _flap_angle == 0.0):
+		return
 
 	# Smoothly animate the smoked plastic dust flap:
 	var wanted_flap := 0.0
@@ -814,6 +871,8 @@ static func _spin_reels(entry: Dictionary, radians: float) -> void:
 
 func tidy() -> void:
 	_stop_shuttle()
+	if Settings.pc_detail:
+		_stop_motor()
 	loaded_tape = {}
 	perched_tape = {}
 	_ejected_must_clear = {}

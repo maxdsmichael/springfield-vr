@@ -77,7 +77,7 @@ func listen(eye: Vector3, right: Vector3, roof: bool, storm: bool, gust: float, 
 		var exposed := 0
 		for panel in 8:
 			var spot: Vector3 = _cover.umbrella.rain_point(panel * 4 + 2, 0.68)
-			if not _cover.under_roof(_cover.canopy * spot):
+			if not _cover.in_rain_shadow(_cover.canopy * spot):
 				exposed += 1
 		wet = exposed / 8.0
 	var left_ear := 0.0 if roof else _cover.shelter(eye - right * EAR, 0.095)
@@ -105,7 +105,7 @@ func _strike(gust: float) -> void:
 	var reach := sqrt(randf_range(0.10, 0.98))
 	var spot: Vector3 = _cover.umbrella.rain_point(facet, reach)
 	var at := _cover.canopy * spot
-	if _cover.under_roof(at):
+	if _cover.in_rain_shadow(at):
 		return
 	var local_wind := _cover.canopy.basis.transposed() * _cover.upstream.normalized()
 	var normal := Vector3(spot.x * 1.37, 1.0, spot.z * 1.37).normalized()

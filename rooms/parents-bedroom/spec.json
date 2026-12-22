@@ -1,5 +1,26 @@
 {
   "room": "parents-bedroom",
+  "pc_edges_mm": {
+    "bedside lamp north": 2,
+    "bedside lamp south": 2,
+    "bedside phone": 5,
+    "alarm clock": 3,
+    "hairbrush": 2,
+    "vanity mirror": 4,
+    "vanity stool": 7,
+    "perfume": 2,
+    "tissue box": 4,
+    "lipstick": 1,
+    "closet frame": 4
+  },
+  "pc_meshes": {
+    "bed": "double",
+    "moving lamp chain north": "pull",
+    "moving lamp chain north cord": "chain",
+    "moving lamp chain south": "pull",
+    "moving lamp chain south cord": "chain",
+    "ceiling lamp": "dome"
+  },
   "about": "Homer and Marge's bedroom. East to the upstairs hall, north to their bathroom. The west end of the floor, at the front, over the living room. The bed stands against the hall wall between two bedside tables with lamps, with the alarm clock on Homer's side; a double dresser under the front window, Marge's vanity on the north wall, a closet with sliding doors in the north-west corner, and cloth curtains at both windows. Format: docs/room-spec.md.",
   "size": [4.2, 5.6],
   "offset": [0, -5.24, 2.74],

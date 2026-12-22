@@ -4,6 +4,8 @@ Open `Build house.pyw`. Choose **Folder…** for your readable PS3 copy of *The 
 
 The furnished rooms use furniture and textures from your copy. The project's room specs supply the walls, layout, dimensions and interactions. Each player builds their own house. Keep the local build, textures, models and apps off GitHub.
 
+The kitchen build uses the Duff Beer print from your game's keg for the six-pack and all six bottles. Rebuild the kitchen to update an existing house. If the print is missing, the fridge keeps the plain six-pack. A personal `bottle_label.png` in the app's files folder still replaces the bottle wraps.
+
 ## What setup reads
 
 Setup finds the house and its shared colour palette in these two archives:

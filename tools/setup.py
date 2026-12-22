@@ -193,7 +193,16 @@ if __name__ == '__main__':
     parser.add_argument('--build-house', metavar='FOLDER-OR-ZIP')
     parser.add_argument('--blender')
     parser.add_argument('--godot')
+    parser.add_argument('--tavern', type=Path, help="use a local Classic tavern study for Moe's")
     args = parser.parse_args()
+    if args.tavern:
+        if not args.tavern.is_file() or args.tavern.suffix.lower() != '.blend':
+            parser.error('Choose the Classic tavern .blend file.')
+        settings = load_local()
+        settings['tavern'] = str(args.tavern.resolve())
+        save_local(settings)
+        print('Tavern set. Run python tools/build.py moes')
+        sys.exit(0)
     if args.check:
         sys.exit(check_environment())
     if args.build_house:

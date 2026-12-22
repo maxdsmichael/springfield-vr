@@ -14,6 +14,7 @@ extends Control
 
 signal changed(key: String, dir: int)   # an arrow was clicked on a row
 signal back_to_start                    # "Return to porch" was clicked
+signal change_start
 signal closed
 signal guide_opened
 signal cancel_floor
@@ -60,6 +61,9 @@ var _last_settings := "House"
 var _resume: Button
 var _tidy: Button
 var _porch: Button
+var _next_start: Button
+var can_choose_start := false
+var in_tavern := false
 var _floor: Button
 var _floor_help: Label
 var _confirming := false
@@ -201,7 +205,11 @@ func _settings_page(tab: String, options: Array) -> VBoxContainer:
 		page.add_child(actions)
 		_tidy = _button("Tidy the house", _tidy_pressed)
 		_porch = _button("Return to porch", _porch_pressed)
-		for button in [_tidy, _porch]:
+		var buttons: Array[Button] = [_tidy, _porch]
+		if can_choose_start:
+			_next_start = _button("Start at Moe's", change_start.emit)
+			buttons.append(_next_start)
+		for button in buttons:
 			button.custom_minimum_size.y = 96
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			actions.add_child(button)
@@ -271,8 +279,11 @@ func show_tab(tab: String) -> void:
 # Keep Cancel under the original button. A stray double click must not reset the house.
 func _confirm_tidy(on: bool) -> void:
 	_confirming = on
-	_tidy.text = "Cancel" if on else "Tidy the house"
-	_porch.text = "Yes, tidy the house" if on else "Return to porch"
+	_tidy.text = "Cancel" if on else ("Tidy the bar" if in_tavern else "Tidy the house")
+	var confirm := "Yes, tidy the bar" if in_tavern else "Yes, tidy the house"
+	_porch.text = confirm if on else ("Return to entry" if in_tavern else "Return to porch")
+	if _next_start:
+		_next_start.disabled = on
 
 
 func _step(key: String, dir: int) -> void:
@@ -346,7 +357,8 @@ func _build_guide() -> VBoxContainer:
 	_guide_text(_guide_box(grid, "Move & turn", TEAL), "Walk with the left stick. Turn with the right. Open Comfort to change how you move.")
 	_holding = _guide_text(_guide_box(grid, "Pick things up", PURPLE), "")
 	_guide_text(_guide_box(grid, "Use your hands", ORANGE), "Press buttons with a finger. Hold the grip to pull a drawer or turn a faucet.")
-	_guide_text(_guide_box(grid, "Find your way", PINK), "Press left Menu to change settings. Hold Y for one second to return to the porch.")
+	var start := "the entry" if in_tavern else "the porch"
+	_guide_text(_guide_box(grid, "Find your way", PINK), "Press left Menu to change settings. Hold Y for one second to return to " + start + ".")
 	return guide
 
 
@@ -381,6 +393,8 @@ func say(text: String) -> void:
 
 
 func refresh(settings: Settings) -> void:
+	if _next_start:
+		_next_start.text = "Start at 742" if settings.start_at_moes else "Start at Moe's"
 	for option: Dictionary in Settings.OPTIONS:
 		show_value(option.key, settings.shown(option.key))
 		for i in 2:
@@ -398,6 +412,8 @@ func refresh(settings: Settings) -> void:
 	values.turn_speed.modulate = Color.WHITE if smooth else Color("ffffff77")
 	_tips.season.text = "Auto uses your calendar. It’s %s here." % settings.season() if settings.value("season") == "auto" else "Changes the trees and the yard."
 	_tips.weather.text = "Snowed in? Dig out by hand." if settings.season() == "winter" else "Storms flash. Snow needs winter."
+	if settings.value("weather") == "hurricane":
+		_tips.weather.text = "The eye is calm. Wind returns."
 	match settings.value("holding"):
 		"hold_both":
 			_tips.holding.text = "Hold grip or trigger. Release to drop."

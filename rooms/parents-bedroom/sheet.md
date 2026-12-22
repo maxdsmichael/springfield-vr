@@ -84,6 +84,6 @@ The bed and lamps are fitted to real sizes. The bedside tables, dresser and vani
 | Name | What it is | Made by |
 |---|---|---|
 | `alarm_clock_buzz` | the alarm's beeper: four short beeps and a pause, one second, looped while it rings | tools/sounds/parents-bedroom.py |
-| `alarm_clock_click` | the snooze bar's plastic click | Kenney recording (godot/sounds/CREDITS.md) |
+| `alarm_clock_click` | the snooze bar pressing down | [SpliceSound, CC0](../../godot/sounds/CREDITS.md#household-recordings) |
 
 The lamps use the shared `lamp_click`, the drawers and closet doors the shared `slide_knock` and `slide_shut`, and the perfume the shared `break_glass`. The receiver has separate lift and landing sounds. Calls use the [local phone clips](../../docs/audio-and-clips.md).

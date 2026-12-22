@@ -10,6 +10,7 @@ uniform vec2 wind;
 uniform float gust;
 uniform float light = 1.0;
 uniform float frost = 0.0;
+uniform bool detailed = false;
 uniform sampler2D crystals : filter_linear_mipmap, repeat_enable;
 varying vec2 metres;
 varying vec2 half_size;
@@ -25,6 +26,13 @@ void vertex() {
 	pressure = min(1.0, 0.13 + 0.24 * gust + 0.29 * against);
 	metres = VERTEX.xy + MODEL_MATRIX[3].xy + MODEL_MATRIX[3].zz;
 	half_size = abs(VERTEX.xy);
+	if (detailed) {
+		// Raising the sash shortens the wet pane. Size the beads and
+		// the frost in real metres even while the rail moves.
+		metres.y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+		half_size.y *= length(MODEL_MATRIX[1].xyz);
+		across = clamp(across, -6.0, 6.0);
+	}
 }
 
 void fragment() {
@@ -59,6 +67,28 @@ void fragment() {
 		float cover = max(bead * 0.72, trail * 0.33) * smoothstep(0.0, 0.04, phase) * (1.0 - smoothstep(0.8, 1.0, phase)) * smoothstep(h - 0.12, h + 0.10, pressure);
 		// The dark side hides 45% of what is behind and tints it cool; the shining side hides 25% and adds pale light.
 		vec3 own = mix(vec3(0.15, 0.28, 0.40) * 0.45, vec3(0.93, 0.98, 1.0) * 0.8, shine) * light;
+		if (detailed && detail > .01) {
+			// Small drops hang until their weight breaks the meniscus.
+			// A wet windward pane also gathers longer meandering streams.
+			vec2 fine = metres * vec2(36.0, 27.0);
+			float id = fract(31.87 * fract(dot(floor(fine), vec2(.1259, .0763))));
+			float age = fract(TIME * (.23 + .39 * id) + id * 17.0);
+			vec2 pin = fract(fine) - vec2(.19 + .62 * fract(id * 41.2), .74 - .52 * smoothstep(.58, .94, age));
+			pin.x += pin.y * across * .085;
+			pin.y *= 1.26;
+			float age_weight = smoothstep(.01, .16, age) * (1.0 - smoothstep(.89, 1.0, age));
+			float beadlet = (1.0 - smoothstep(.038, .092, length(pin))) * age_weight * smoothstep(id, id + .16, pressure);
+			float route = metres.x + .009 * sin(metres.y * 29.0 + 1.6 * sin(metres.x * 8.0));
+			float line = abs(fract(route * 5.7 + .35) - .5);
+			float head = fract(metres.y * 1.7 + TIME * .56 + fract(floor(route * 5.7 + .35) * .291));
+			float runnel = (1.0 - smoothstep(.006, .024, line)) * smoothstep(.0, .03, head)
+					* (1.0 - smoothstep(.05, .64, head)) * smoothstep(.45, .97, pressure);
+			if (beadlet > cover || runnel > cover) {
+				shine = smoothstep(-.055, .055, pin.y - pin.x);
+				own = mix(vec3(.07,.13,.17), vec3(.75,.86,.91), shine) * light;
+				cover = max(cover, max(.65 * beadlet, .48 * runnel)) * (1.0 - smoothstep(.24,.68, fwidth(fine.y)));
+			}
+		}
 		cover *= detail;
 		ALBEDO = own * cover;
 		ALPHA = cover * mix(0.45, 0.25, shine);

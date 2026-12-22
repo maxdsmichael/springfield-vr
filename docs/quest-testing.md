@@ -7,6 +7,7 @@ Use the Quest export preset, your own signing key and **Export With Debug** clea
 1. Launch normally. On the first visit, wait for the porch and Controls. Check the bell, door and panel from a comfortable standing height. Point with the right hand and select **Start exploring**. Open **Left Menu → Controls** to replay the guide.
 2. Check stick motion stops while the panel is open. In **Comfort**, switch between snap and smooth turning. Check the speed arrows work only in Smooth. Start a floor check and switch to House to cancel it. Change a setting, close the panel and relaunch. The setting should persist and the welcome should stay closed. Hold Y for one second and check the porch has clear foot space.
 3. Try a slow head turn, both hands on a prop, a dropped item, a fully opened drawer and a return through a doorway. Compare hand and object knocks on different surfaces. Close a door between you and the TV. Check the voice location, level and muffling. Try **House → Tidy the house**. Click the same spot twice to cancel. Confirm once on the other side, then check **Return to porch** leaves moved objects in place.
+4. When both destinations are built, choose **House → Start at Moe's**. Check that you stay in the house until you quit and reopen the app. Check the pool table and **Return to entry**. Choose **Start at 742** and relaunch to return home. Each launch loads one location. A tour uses the house regardless of this preference unless you also select a different destination with a marker.
 
 ## Recording a walk
 
@@ -34,6 +35,8 @@ Put `upstairs base` in `bench` to look into the hall drawer and both bedside tab
 
 Put `bathrooms base` in `bench` for the parents' vanity, running sink and a view 16 cm from the mirror. The last step flicks the red lever twice during a flush in the kids' bathroom. Check the four timing lines and look for `water=true mirror=true`, `close=true` and `flips=2 usa=true` on the `BENCH bathrooms` lines.
 
+For the cost of room reflections, compare `bathrooms base dry` with `bathrooms base` in separate launches of the same release. Repeat with `base dry` and `base` for the house tour. Add a `moes` marker to repeat the last pair at the pool table. Check `BENCH acoustics` for the survey count and bypass state. The dry pass bypasses the reflection effects alone. Both runs still follow door motion and muffle sound through walls. Compare frame intervals and listen for audio breakup as well. The walk log’s `sound_us` covers script work only. The audio mixer runs separately.
+
 Put `workbench base` in `bench` for a close look at the basement. The tour switches on the task lamp, pulls out the three drawers and tips the level in a tracked hand. Check `BENCH workbench` for `lit=true drawers=3 held=true` and bubble travel close to `-1.00..1.00`. Compare the workbench, tool drawers and spirit level frames separately. The ordinary house tour views the bench from across the room.
 
 For a repeatable interaction check, put `interactions base` in `bench`. Leave `episodes/autostart` absent. The tour runs the kitchen tap and holds a glass under it. The other hand sweeps through the flow and turns the cold handle shut. Check that `BENCH stream` shows a positive `palm_frames` count and that `held`, `filled`, `turned` and `shut` are all true.
@@ -46,24 +49,26 @@ Use `base weather` for the full house and extra outdoor checks, including a walk
 
 The last two house views cover the cars. In `sedan_bay` the hood rises a second into the view. In `wagon_gate` both cars have their hoods and cargo spaces open and the garage shutter is up. Compare the earlier `view_garage` step for the original view with everything shut.
 
+Compare `water_taps` with `water_spill`. All the taps stay on while 1.5 litres spill in the kitchen. A lower peak physics time can still leave the spill active for longer. Look at late intervals across the whole step. In a manual check, leave a bath running, walk away, then return and put a hand in the stream. The level must keep rising with the plug closed. The stream should respond as soon as the hand enters.
+
+For a night lighting check, set rain at twilight and watch the porch from the lawn. Move sideways and check that the glint moves on the wet ground while the light stays under the bulb. Turn off the lamp and check that both disappear. Look back from the treehouse and walk towards the windows. Water on the glass should stay visible as the rooms behind it change detail.
+
 With the app closed and the markers in place, launch from the headset or use the commands below. The proximity override is only for an unattended tour.
 
 ```sh
 adb shell am broadcast -a com.oculus.vrpowermanager.prox_close
-adb shell monkey -p org.springfieldvr.app -c android.intent.category.LAUNCHER 1
-adb shell cat /sdcard/Android/data/org.springfieldvr.app/files/bench.log
+adb shell am start -a android.intent.action.MAIN -c com.oculus.intent.category.VR -n org.springfieldvr.app/com.godot.game.GodotAppLauncher
+adb shell pidof -s org.springfieldvr.app
 ```
 
-Wait for **BENCH done**. Save the log locally. **Even on failure**, close the app, remove the markers you created and restore proximity sensing. Leave any pre-existing files alone.
+Use the number from the last command in place of `PID` in `adb logcat --pid=PID -s godot:I VrApi:I`. Wait for **BENCH done**. Save the log locally. Check the process and tour because the shared copy of `bench.log` can still show the last run. **Even on failure**, close the app, remove only the markers you created and restore proximity sensing. Restore any saved log.
 
 ```sh
 adb shell am force-stop org.springfieldvr.app
-adb shell rm -f /sdcard/Android/data/org.springfieldvr.app/files/bench
-adb shell rm -f /sdcard/Android/data/org.springfieldvr.app/files/episodes/autostart
 adb shell am broadcast -a com.oculus.vrpowermanager.automation_disable
 ```
 
-Check the next launch goes to the porch. Keep personal filenames and tracking details out of public reports.
+For each marker you added, use `adb shell rm -f /sdcard/Android/data/org.springfieldvr.app/files/bench` with the matching name (`bench`, `moes` or `episodes/autostart`). Check the next launch goes to the saved destination. Keep personal filenames and tracking details out of public reports.
 
 ## Reading the numbers
 

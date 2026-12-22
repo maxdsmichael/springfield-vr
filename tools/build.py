@@ -7,8 +7,10 @@ Steps: check the specs, import the game house from your own game files (once, or
 changes), build each room, bake its ink outlines into godot/generated, check sizes and shots, and
 write godot/generated/house.json for the app. Run tools/setup.py first to say where things are.
 """
+import filecmp
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -19,7 +21,7 @@ import check  # noqa: E402
 import driveway
 import game_files
 import validate  # noqa: E402
-from config import GAME_BLEND, GENERATED, OUT, ROOMS, ROOT, godot, load_local, run_blender  # noqa: E402
+from config import GAME_BLEND, GENERATED, MODELS, OUT, ROOMS, ROOT, godot, load_local, run_blender  # noqa: E402
 
 FACING_YAW = {'north': 0, 'west': 90, 'south': 180, 'east': -90}   # Godot's yaw: counter-clockwise from north
 
@@ -61,6 +63,13 @@ def import_game() -> None:
                 run_blender('import_game.py', zone, staged_blend, stage)
                 stamp.unlink(missing_ok=True)
             staged_blend.replace(GAME_BLEND)
+            # Cache the optional print with this import. A different edition or
+            # a legacy FBX must never inherit the previous game's label.
+            label = stage / 'beer_label.png'
+            if label.is_file():
+                label.replace(OUT / label.name)
+            else:
+                (OUT / label.name).unlink(missing_ok=True)
             if found.kind == 'ps3':
                 stamp.write_text(key)
     except (game_files.NotFound, FormatError) as exc:
@@ -72,6 +81,22 @@ def build_room(room: str, needs_game: bool) -> bool:
     built = OUT / 'rooms' / room
     run_blender('build_room.py', ROOMS / room / 'spec.json', built, blend=GAME_BLEND if needs_game else None)
     run_blender('bake_ink.py', GENERATED / room, blend=built / 'room.blend')
+    if room == 'kitchen':
+        # The Quest preset includes each room's .bin files as raw bytes.
+        label = OUT / 'beer_label.png'
+        target = GENERATED / room / 'beer_label.bin'
+        if needs_game and label.is_file():
+            shutil.copyfile(label, target)
+        else:
+            target.unlink(missing_ok=True)
+    if room == 'moes' or room.startswith('moes-'):
+        source = load_local().get('tavern')
+        scenery = GENERATED / room / 'tavern.glb'
+        if source and Path(source).is_file():
+            run_blender('tavern.py', source, ROOMS / room / 'spec.json', scenery, built / 'report.json')
+        else:
+            scenery.unlink(missing_ok=True)
+            print('No local tavern study. Building a plain pool room.')
     return check.main(room, approve=False) == 0
 
 
@@ -285,16 +310,76 @@ def write_house_manifest(house: dict) -> None:
             spec = json.loads((ROOMS / rooms[0] / 'spec.json').read_text(encoding='utf-8'))
             at = spec['cameras'][0]['eye'][:2] if spec['cameras'] else [n / 2 for n in spec['size']]
             spawn = {'room': rooms[0], 'at': at, 'facing': 'north'}
-        elif built(gym['room']):
-            rooms, spawn = [gym['room']], gym
+        elif built(gym['room']) or built('moes'):
+            spawn = gym if built(gym['room']) else house['moes']
+            rooms = [spawn['room']]
         else:
             sys.exit('Add the room to house.json so the app can load it.')
     # Only the rooms built in this checkout are loaded, and only they are in the layout: a portal leads
     # to a room the app has. (A fresh checkout may have just the gym, or one room built without game files.)
-    manifest = {'rooms': rooms, **start(spawn), 'layout': house_layout(rooms)}
-    if built(gym['room']):
-        manifest['gym'] = {'room': gym['room'], **start(gym)}
+    manifest = {'rooms': rooms, **start(spawn), 'layout': house_layout(rooms), 'acoustics': {}}
+    surveyed = set(rooms)
+    for destination in ('gym', 'moes'):
+        entry = house.get(destination)
+        if entry and built(entry['room']):
+            manifest[destination] = {'room': entry['room'], **start(entry)}
+            group = [name for name in entry.get('rooms', [entry['room']]) if built(name)]
+            surveyed.update(group)
+            if len(group) > 1:
+                manifest[destination].update(rooms=group, layout=house_layout(group))
+    for name in sorted(surveyed):
+        report = OUT / 'rooms' / name / 'report.json'
+        if report.is_file():
+            profile = json.loads(report.read_text(encoding='utf-8')).get('acoustics')
+            if profile:
+                manifest['acoustics'][name] = profile
     (GENERATED / 'house.json').write_text(json.dumps(manifest, indent=1), encoding='utf-8')
+    build_pc_detail(rooms)
+
+
+def build_pc_detail(rooms: list[str]) -> None:
+    """Keep visual alternatives separate from the collision meshes and the Quest export."""
+    folder = GENERATED / 'pc_detail'
+    folder.mkdir(exist_ok=True)
+    models = validate.load_models()
+    props, roofs, fittings = {}, {}, {}
+    edges, floors = {}, {}
+    used = set()
+    for room in rooms:
+        spec = json.loads((ROOMS / room / 'spec.json').read_text(encoding='utf-8'))
+        if spec.get('pc_meshes'):
+            fittings[room] = spec['pc_meshes']
+            used.add('fittings')
+        if spec.get('pc_edges_mm'):
+            floors[room] = [spec.get('floor_surface', 'wood'), spec.get('floor_tiles', 0)]
+            built = OUT / 'rooms' / room
+            if (built / 'edges.json').is_file() and (built / 'edges.glb').is_file():
+                names = json.loads((built / 'edges.json').read_text(encoding='utf-8'))
+                if names:
+                    edges[room] = names
+                    target = folder / (room + '.glb')
+                    if not target.exists() or not filecmp.cmp(built / 'edges.glb', target, shallow=False):
+                        shutil.copyfile(built / 'edges.glb', target)
+        for prop in spec['props']:
+            if prop['name'] in fittings.get(room, {}):
+                continue
+            key = prop.get('source', {}).get('model')
+            if not key or 'pc_' + key not in models:
+                continue
+            # A stretched bowl can be a machine part. Only use whole, uniformly scaled props.
+            if len(prop.get('fit', {})) != 1 or any(k in prop for k in ('split', 'add', 'grow')):
+                continue
+            props.setdefault(room, {})[prop['name']] = [key, prop.get('rot', 0)]
+            used.add(key)
+        for roof in spec.get('outdoors', {}).get('roofs', []):
+            roofs.setdefault(room, []).append(roof['name'])
+    for key in sorted(used):
+        source = MODELS / models['pc_' + key]['file']
+        target = folder / (key + '.glb')
+        if not target.exists() or not filecmp.cmp(source, target, shallow=False):
+            shutil.copyfile(source, target)
+    data = {'props': props, 'roofs': roofs, 'fittings': fittings, 'edges': edges, 'floors': floors}
+    (folder / 'detail.json').write_text(json.dumps(data, indent=1), encoding='utf-8')
 
 
 def import_into_godot() -> None:
@@ -315,7 +400,9 @@ def main(rooms: list[str]) -> int:
     if '--clean' in rooms:
         sys.exit('The furnished house requires your PS3 copy. Run Build house.pyw or use "python tools/build.py gym" for the practice room.')
     house = json.loads((ROOT / 'house.json').read_text(encoding='utf-8'))
-    rooms = rooms or house['rooms'] + [house['gym']['room']]
+    rooms = rooms or house['rooms'] + [house['gym']['room'], house['moes']['room']]
+    if 'moes' in rooms:
+        rooms = list(dict.fromkeys(rooms + house['moes']['rooms']))
     if validate.main(rooms) != 0:
         return 1
     needs_game = {}

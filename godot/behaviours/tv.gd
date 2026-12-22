@@ -80,6 +80,14 @@ const REMOTE_BUTTONS := [
 	["channel down", Color("#F2D45C"), Vector2(0.018, 0.0135), "down"],
 	["volume down", Color("#80C4C9"), Vector2(0.018, -0.0135), "minus"]]
 const REMOTE_WORDS := [["POWER", Vector2(-0.046, 0.0)], ["CH", Vector2(-0.004, 0.0135)], ["VOL", Vector2(-0.004, -0.0135)]]
+# The four rubber keys mirror the stick. The long bare tail sits in the palm.
+const THUMB_BUTTONS := [
+	["power", Color("#E0402B"), Vector2(-.073, 0), "power"],
+	["channel up", Color("#F2D45C"), Vector2(-.040, 0), "up"],
+	["channel down", Color("#F2D45C"), Vector2(.004, 0), "down"],
+	["volume down", Color("#80C4C9"), Vector2(-.018, .015), "minus"],
+	["volume up", Color("#80C4C9"), Vector2(-.018, -.015), "plus"]]
+const THUMB_WORDS := [["POWER", Vector2(-.057, 0)], ["CH", Vector2(-.022, 0)], ["VOL", Vector2(-.014, 0)]]
 
 var app: Node
 var tv: Node3D
@@ -211,6 +219,12 @@ func setup(prop: Node3D, main: Node) -> void:
 		_power()
 
 
+func supply_changed(powered: bool) -> void:
+	if not powered and on:
+		on = false
+		_switch_off()
+
+
 # The middle of the picture: a couch faces it (behaviours/couch.gd).
 func screen_middle() -> Vector3:
 	return screen.global_transform * (screen as MeshInstance3D).mesh.get_aabb().get_center()
@@ -301,7 +315,7 @@ func _sound(path: String) -> AudioStreamPlayer3D:
 
 func _power() -> void:
 	click.play()
-	if not on and not plugged:   # the button clicks, and that is all
+	if not on and (not plugged or not app.house.appliances_on):   # the button clicks, and that is all
 		return
 	on = not on
 	if not on:
@@ -357,6 +371,8 @@ func _step(knob: String, by: int) -> void:
 
 
 func _tune() -> void:   # a moment of snow, then the episode
+	if not app.house.appliances_on:   # the VCR can also request a channel directly
+		return
 	cancel_tune()
 	if video.is_playing():
 		video.stop()
@@ -371,8 +387,8 @@ func _tune() -> void:   # a moment of snow, then the episode
 
 
 func _say(top: String, bottom: String) -> void:
-	lines[0].text = top
-	lines[1].text = bottom
+	lines[0].text = top if app.house.appliances_on else ""
+	lines[1].text = bottom if app.house.appliances_on else ""
 
 
 # Opening the movie and decoding up to the first picture can take several
@@ -387,14 +403,17 @@ class Cue extends RefCounted:
 		task = WorkerThreadPool.add_task(_read.bind(path, at))
 
 	func _read(path: String, at: float) -> void:
-		if not path.begins_with("res://") and not FileAccess.file_exists(path):
-			return
 		var stream: VideoStream
-		if path.begins_with("res://"):
-			stream = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as VideoStream
-		if stream == null:
+		# Give each worker its own decoder, including for built-in Ogg files.
+		# Repeated resource loads from parallel channel changes can retain
+		# the previous stream. Only a remapped export needs the loader.
+		if FileAccess.file_exists(path):
 			stream = VideoStreamTheora.new()
 			stream.file = path
+		elif path.begins_with("res://"):
+			stream = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as VideoStream
+		if stream == null:
+			return
 		player.stream = stream
 		if at < 0.0:
 			at = guess_start(path, player)
@@ -660,7 +679,11 @@ func _remote() -> void:
 	var looks := tv.get_parent().find_child("tv remote", true, false)
 	if looks == null or not looks.has_meta("carried"):
 		return
-	remote = RemoteControl.make(looks.get_meta("carried"), REMOTE_BUTTONS, app.house, REMOTE_WORDS)
+	if Settings.pc_detail:
+		remote = RemoteControl.make(looks.get_meta("carried"), THUMB_BUTTONS, app.house, THUMB_WORDS)
+		remote.thumb_controls(app.player)
+	else:
+		remote = RemoteControl.make(looks.get_meta("carried"), REMOTE_BUTTONS, app.house, REMOTE_WORDS)
 	remote.pressed.connect(_remote_pressed)
 
 

@@ -106,7 +106,21 @@ static func time_text(time: Dictionary) -> String:
 	return House.time_text(time)
 
 
+func supply_changed(powered: bool) -> void:
+	_second.paused = not powered
+	if not powered:
+		_ring.stop()
+		snoozed = false
+		_note_until = 0.0
+		_stop()
+	else:
+		_show_time()
+
+
 func _show_time() -> void:
+	if not app.house.appliances_on:
+		readout.text = ""
+		return
 	var sys: Dictionary = app.house.time_dict()
 	var now_min := int(sys.hour) * 60 + int(sys.minute)
 	if alarm_minutes >= 0 and now_min == alarm_minutes and _last_alarm_fired != now_min and not ringing and not snoozed:
@@ -120,6 +134,8 @@ func _show_time() -> void:
 
 
 func _on_alarm_dial(steps: int) -> void:
+	if not app.house.appliances_on:
+		return
 	if button.down and _finger_on_bar:   # the bar held in: the knob sets the time, to the five minutes
 		if ringing:
 			_stop()
@@ -151,6 +167,8 @@ func push() -> void:
 
 
 func ring() -> void:
+	if not app.house.appliances_on:
+		return
 	ringing = true
 	snoozed = false
 	rings += 1
@@ -161,6 +179,8 @@ func ring() -> void:
 
 
 func snooze() -> void:
+	if not app.house.appliances_on:
+		return
 	_stop()
 	snoozed = true
 	snoozes += 1

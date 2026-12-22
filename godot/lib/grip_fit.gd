@@ -269,7 +269,14 @@ func place(thing: Carried, reach: Transform3D, bends: Dictionary) -> Transform3D
 	var at := Transform3D()
 	flat = false
 	var edge := wide if half[wide] - absf(palm[wide]) < half[long] - absf(palm[long]) else long
-	if half[thin] < 0.022 and half[wide] > maxf(0.032, half[thin] * 2.5) and half[edge] - absf(palm[edge]) < 0.065:
+	if thing.grip_pose != Transform3D.IDENTITY:
+		# Rest the thumb over the top edge and curl the remaining fingers
+		# under the remote. The two hands approach opposite edges.
+		normal = Vector3(0, -.78, -.63 * _side).normalized()
+		var forward := Vector3.LEFT
+		at.basis = Basis(normal * _side, forward, normal.cross(forward) * _side)
+		at.origin = centre + Vector3.RIGHT * .049 + normal * .022 + at.basis.z * SEAT
+	elif half[thin] < 0.022 and half[wide] > maxf(0.032, half[thin] * 2.5) and half[edge] - absf(palm[edge]) < 0.065:
 		# A page or cassette. Fingers underneath, thumb on top, palm on the
 		# nearest reachable edge. Keep the hand free to pull it straight out.
 		normal[edge] = 1.0 if palm[edge] >= 0 else -1.0

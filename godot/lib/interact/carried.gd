@@ -70,6 +70,7 @@ var _seat_home = null        # the seat the room put it on, and where on it: it 
 var _home_on_seat: Transform3D
 
 var body: RigidBody3D
+var grip_pose := Transform3D.IDENTITY   # optional fixed handle in controller space
 var box := AABB()            # its size in its own frame, for measuring reach
 var kind: Dictionary = Matter.KINDS.wood   # what it is made of (lib/matter.gd)
 var looks: Node3D            # what is seen of it, where that is not under its body: a room's mesh
@@ -87,6 +88,9 @@ var _home: Transform3D
 var _spin_before_hit := Vector3.ZERO
 var _last_impact_at := Vector3.INF
 var _last_impact_frame := -1000
+var _grip_shapes := Vector2i(-1, -1)
+var _wet_spot := Vector3.ZERO
+var _wet_until_ms := 0
 var _moving := Vector3.ZERO  # last step's speed, since a collision has already slowed it when we hear of it
 var _wanted: Vector3         # where the hand had it last step
 var _hand_speed := 0.0       # metres a second: how fast the hand that holds it is moving it
@@ -108,6 +112,8 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 	var size := mesh.mesh.get_aabb()
 	if _is_open_container(mesh, info):
 		_add_hollow_container_shapes(b, mesh, size, info)
+	elif Settings.pc_detail and info.get("has_place", false) and mesh.name in [&"flat screwdriver", &"cross screwdriver"]:
+		_driver_shapes(b, size)
 	else:
 		var shape := CollisionShape3D.new()
 		shape.shape = mesh.mesh.create_convex_shape(true, false) if _corners(mesh.mesh) > 360 else mesh.mesh.create_convex_shape()
@@ -141,6 +147,23 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 	if carried.kind.has("breaks"):   # once the room is done painting it
 		carried._remember_colour.call_deferred()
 	return carried
+
+
+# On the pegboard only the slim shaft fits through the fork. A single
+# convex hull carries the width of the grip between the pins, kicking
+# the tool sideways into its neighbour as the hand lifts it out.
+static func _driver_shapes(on: RigidBody3D, size: AABB) -> void:
+	# Dimensions from the two bench tools in make_basement.driver.
+	var scale := size.size.y / .233
+	var centre := size.get_center()
+	for span: Vector3 in [Vector3(0, .13, .0035), Vector3(.13, .233, .017)]:
+		var cylinder := CylinderShape3D.new()
+		cylinder.radius = span.z * scale
+		cylinder.height = (span.y - span.x) * scale
+		var shape := CollisionShape3D.new()
+		shape.shape = cylinder
+		shape.position = Vector3(centre.x, size.position.y + (span.y + span.x) * scale * .5, centre.z)
+		on.add_child(shape)
 
 
 # How many corners its triangles have: what get_faces().size() gives. An ArrayMesh (any mesh from a
@@ -244,6 +267,12 @@ func _take_seat(other, where: Transform3D) -> void:
 	body.add_collision_exception_with(other.body)
 
 
+# The support itself can slide inside its carrier, as the toaster rack does.
+func move_seat(where: Transform3D) -> void:
+	_on_seat = where
+	_sat = false
+
+
 func _leave_seat() -> void:
 	if seat is Slide or (collide_when_lifted and seat != null):
 		body.remove_collision_exception_with(seat.body)
@@ -309,7 +338,7 @@ func _enter_tree() -> void:
 	body.freeze = true
 	body.continuous_cd = true
 	body.contact_monitor = true
-	body.max_contacts_reported = 4
+	body.max_contacts_reported = 8 if Settings.pc_detail else 4
 	body.body_entered.connect(_on_touch)
 	body.body_shape_entered.connect(_sound_contact)
 	body.sleeping_state_changed.connect(func():   # nudged awake by something else: it can press things again
@@ -553,6 +582,7 @@ func grip_at(hand: Transform3D) -> Transform3D:
 
 
 func tidy() -> void:
+	_wet_until_ms = 0
 	if kind.has("breaks"):   # once every behaviour has tidied too: a picture one painted on is read now, not as it breaks
 		_remember_colour.call_deferred()
 	if not broken and holder == null and second_holder == null and body.freeze and seat == _seat_home and body.global_transform.is_equal_approx(_home):
@@ -585,6 +615,8 @@ func _on_taken(c: XRController3D) -> void:
 	# hand has lifted it by its sag. Passed from the other hand, it already hangs that low: the grip is
 	# taken from above it, by as much, so it hangs from this hand just as it did from that one.
 	_grip = c.global_transform.affine_inverse() * (_held_pose() if _in_hand else body.global_transform)
+	if grip_pose != Transform3D.IDENTITY:
+		_grip = grip_pose
 	_in_hand = true
 	_wanted = _wanted_pose().origin
 	if seat is Slide:
@@ -666,13 +698,30 @@ func _on_touch(other: Node) -> void:
 		return
 	var hit_share := clampf(speed / 4.0, 0.1, 1.0)
 	if holder:
-		Haptics.thud(holder, clampf(0.18 + hit_share * 0.55, 0.18, 0.8))
+		var strength := 0.18 + hit_share * 0.55
+		if Settings.pc_detail:
+			_grip_impact(other, at, strength)
+		else:
+			Haptics.thud(holder, strength)
 	Holdable.strike(other, body, at, speed)
 	for rider in riders:   # what sat on it is thrown off by a hard knock, not by being put down
 		if rider.seat == self and speed > THROWS_OFF:
 			rider.hit.emit(body, body.global_position, speed)
 	if speed > kind.get("breaks", INF):
 		shatter.call_deferred()   # deferred: we are inside the physics step
+
+
+# Both ends matter. Bristles hitting tile and a handle hitting a cushion
+# should both feel softer than a wooden handle hitting the same tile.
+func _grip_impact(other: Node, at: Vector3, strength: float) -> void:
+	var target := Matter.surface(other, _grip_shapes.x, at)
+	var tip := Matter.surface(body, _grip_shapes.y, at)
+	if Matter.cushioned(Matter.contact_cue(target, tip)):
+		Haptics.pulse(holder, strength * 0.42, 0.047, 109.0)
+	elif Water.spilled_at(at) or wet_at(at):
+		Haptics.pulse(holder, strength * 0.75, 0.058, 126.0)
+	else:
+		Haptics.thud(holder, strength)
 
 
 # A fast swing can move the tip of a long prop while its centre barely moves.
@@ -701,6 +750,16 @@ func _sound_contact(_rid: RID, other: Node, other_shape: int, local_shape: int) 
 	sound_impact(other, at, speed, other_shape, local_shape)
 
 
+# A rinsed end travels with the prop. A dry handle still sounds dry.
+func mark_wet(at: Vector3) -> void:
+	_wet_spot = body.to_local(at)
+	_wet_until_ms = Time.get_ticks_msec() + Water.DAMP_MS
+
+
+func wet_at(at: Vector3) -> bool:
+	return _wet_until_ms > Time.get_ticks_msec() and body.to_local(at).distance_squared_to(_wet_spot) < 0.12 * 0.12
+
+
 func sound_impact(other: Node, at: Vector3, speed: float, other_shape := -1, local_shape := -1) -> void:
 	if other.has_meta("safety_ground"):
 		# The safety slab coincides with the ground floor. Find the real floor or rug over it.
@@ -723,7 +782,7 @@ func sound_impact(other: Node, at: Vector3, speed: float, other_shape := -1, loc
 	# Contact points can be a fraction below the kitchen tile, which sends
 	# the whole hit through the basement bus. Stay on the incoming side.
 	var source := at.move_toward(body.global_transform * box.get_center(), 0.015)
-	Sounds.play(cue, source, linear_to_db(clampf(speed / 4.0, 0.07, 1.0)), randf_range(0.97, 1.03))
+	Matter.play_contact(cue, other, self, at, source, linear_to_db(clampf(speed / 4.0, 0.07, 1.0)), striker)
 
 
 # Where it met `other`: the point of its own shape that touched, so a key or a button under that
@@ -747,7 +806,10 @@ func _met(other: Node, other_shape := -1, local_shape := -1) -> Vector3:
 			var gap := (state.get_contact_local_position(i) - at).dot(state.get_contact_local_normal(i))
 			if gap > 0.002:
 				continue
+		if holder and other_shape < 0 and Settings.pc_detail:
+			_grip_shapes = Vector2i(state.get_contact_collider_shape(i), state.get_contact_local_shape(i))
 		return at
+	_grip_shapes = Vector2i(-1, -1)
 	return Vector3.INF if lifting else body.global_position
 
 

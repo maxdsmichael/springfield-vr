@@ -95,7 +95,7 @@ func _check_water_exposure(dt: float) -> void:
 					return
 	# 3. Resting inside a basin or bathtub with standing water:
 	for v: Vessel in get_tree().get_nodes_in_group(Vessel.GROUP):
-		if v.water > 0.02 and pos.distance_to(v.surface()) < maxf(v.mouth.x, v.mouth.y) * 0.65:
+		if v.free_water() > 0.02 and pos.distance_to(v.surface()) < maxf(v.mouth.x, v.mouth.y) * 0.65:
 			wet(1.0)
 			return
 

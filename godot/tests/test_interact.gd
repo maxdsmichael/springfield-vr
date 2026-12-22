@@ -83,6 +83,11 @@ func _ready() -> void:
 	check("one piano note plays as another: four semitones up (pitch %.3f)" % (e4.pitch_scale if e4 else 0.0), e4 != null and e4.playing and absf(e4.pitch_scale - 1.26) < 0.001)
 	check("and the music box an octave down", c5 != null and is_equal_approx(c5.pitch_scale, 0.5))
 	check("a note with no sound is silent, not an error", Sounds.note("no_such_note", Vector3.ZERO, 2) == null)
+	var metal := Sounds.takes("land_sheet_metal")
+	check("a saucepan uses the three lid recordings and skips the large sheet",
+			metal.size() == 4 and Sounds.takes("pan_clang") == metal.slice(0, 3))
+	for take: AudioStream in Sounds.takes("pan_clang"):
+		check("the saucepan clip ends before the recorded lid bounces", take.get_length() < .32)
 	# A sound with takes (door_latch, door_latch_take2, ...): each play picks one, and over many plays all are heard.
 	var latches := Sounds.takes("door_latch")
 	var heard := {}
@@ -90,10 +95,16 @@ func _ready() -> void:
 		var latch := Sounds.play("door_latch", Vector3.ZERO, -80.0)
 		if latch:
 			heard[latch.stream.resource_path] = true
+			latch.stop()
 			latch.queue_free()
 	check("a door's latch has several takes (%d), and playing it picks among them (%d heard)" % [latches.size(), heard.size()],
 		latches.size() >= 2 and heard.size() == latches.size() and Sounds.stream("door_latch") == latches[0])
 	check("a sound with one take has just that one", Sounds.takes("knob_click").size() == 1 and Sounds.takes("no_such_sound").is_empty())
+	# The last water fixtures and notes can still be sounding. Give the
+	# mixer time to retire their playbacks before the audio server quits.
+	for player in find_children("*", "AudioStreamPlayer3D", true, false):
+		player.stop()
+	await get_tree().create_timer(0.6).timeout
 	print("INTERACT %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
 	get_tree().quit(1 if failed else 0)
 
@@ -663,6 +674,17 @@ func _button_checks() -> void:
 	button.stays = true
 	await tip.call(face + out * 0.05)
 	check("a button told to stay in, stays in", button.depth > button.travel * 0.8)
+	var before: int = clicks[0]
+	button.push_to_release = true
+	await tip.call(face - out * 0.02)
+	await tip.call(face - out * 0.002)
+	await tip.call(face - out * 0.02)
+	check("easing pressure on a latched switch doesn't click twice", clicks[0] == before + 1)
+	await tip.call(face + out * 0.05)
+	check("a push-to-release switch rests halfway in until pressed again",
+			not button.down and is_equal_approx(button.depth, button.travel * PushButton.SWITCH_IN))
+	await tip.call(face - out * 0.02)
+	check("a fresh push reaches the catch", clicks[0] == before + 2)
 	PushButton.fake_tips = []
 	prop.free()
 
@@ -767,6 +789,18 @@ func _press_rule_checks() -> void:
 	await _frames(40)
 	check("and it comes back out, with the thing lying on it at rest", is_zero_approx(button.depth) and not button.down)
 	check("a thing at rest is no longer on the move", not Carried.astir.has(thing))
+
+	# A wide garage plate and its button can hear the same tumbling body.
+	button.bounce_seconds = 0.5
+	button.knock(cube)
+	await get_tree().create_timer(0.3).timeout
+	check("the plate spring returns before the bounce guard ends", clicks[0] == 4 and not button.down)
+	PushButton.struck(cube, origin)
+	check("the same body coming down on the face cannot stop the motor", clicks[0] == 4 and not button.down)
+	button.knock(block)
+	check("a different object can immediately press the plate", clicks[0] == 5)
+	button.reset_knock()
+	button.bounce_seconds = 0.0
 
 	# A row of keys that are not buttons (the piano's) asks the same rule where things press on it: the
 	# block's top is the keys' tops, 2.5 cm a key, 12 keys from its west edge, the front at its south edge.
@@ -1286,7 +1320,16 @@ func _lamp_checks() -> void:
 	await _frames(3)
 	var dark := (wall.get_surface_override_material(0) as BaseMaterial3D).albedo_color
 	check("pulled down, the chain switches the lamp off and darkens the room", not lamp.on and ceiling.material_override == null and dark.v < lit_wall.v * 0.7)
-	check("and the chain goes down, cord and all (%.3f m)" % (cord_was.y - cord.global_position.y), cord_was.y - cord.global_position.y > 0.035)
+	if Settings.pc_detail:
+		var half := (cord as MeshInstance3D).get_aabb().size.y * .5
+		var anchor: Vector3 = cord.to_global(Vector3.UP * half)
+		var end: Vector3 = cord.to_global(Vector3.DOWN * half)
+		check("the socket stays fixed while the pull feeds out 45 mm",
+				anchor.distance_to(cord_was + Vector3.UP * half) < .001
+				and end.distance_to(cord_was + Vector3.DOWN * (half + .045)) < .001
+				and ball.global_position.distance_to(at_ball + Vector3.DOWN * .045) < .001)
+	else:
+		check("and the chain goes down, cord and all (%.3f m)" % (cord_was.y - cord.global_position.y), cord_was.y - cord.global_position.y > 0.035)
 	_squeeze(left_hand, at_ball + Vector3.DOWN * 0.045, false)   # let go at the bottom of the pull
 	await _frames(6)
 	check("let go, it springs back up", is_zero_approx(chain.depth) and cord.global_position.is_equal_approx(cord_was) and not lamp.on)
@@ -2023,7 +2066,13 @@ func _water_accounting_and_flow_checks() -> void:
 	check("ground water shaders declare ALPHA and depth_draw_never for true translucency",
 			"ALPHA" in Water.SHEET_SHADER and "depth_draw_never" in Water.SHEET_SHADER
 			and "ALPHA" in Water.PUDDLE_SHADER and "depth_draw_never" in Water.PUDDLE_SHADER)
-	check("granular WaterSheet uses 5 cm cells", is_equal_approx(Water.WaterSheet.CELL_M, 0.05))
+	var grid := Water.WaterSheet.new()
+	check("surface resolution preserves area, volume and nominal wave travel",
+			grid.grid_n == (288 if Settings.pc_detail else 192)
+			and is_equal_approx(grid.cell_m * grid.grid_n, 9.6)
+			and is_equal_approx(grid.cell_full_l * grid.grid_n * grid.grid_n, .011 * 192 * 192)
+			and is_equal_approx(grid.cell_m / grid.step_interval, 1.0))
+	grid.free()
 
 	# Clean slate for isolated water checks:
 	for p_old in get_tree().get_nodes_in_group(Water.PUDDLES):
@@ -2050,7 +2099,7 @@ func _water_accounting_and_flow_checks() -> void:
 		var ws := lower_sheet as Water.WaterSheet
 		var c := ws._world_to_cell(base + Vector3(2.4, 0.0, 0.5))
 		var wet_px: Color = ws._image.get_pixel(c.x, c.y)
-		var dry_px: Color = ws._image.get_pixel(mini(c.x + 8, Water.WaterSheet.GRID_N - 1), c.y)
+		var dry_px: Color = ws._image.get_pixel(mini(c.x + 8, ws.grid_n - 1), c.y)
 		check("WaterSheet stores premultiplied wet pixels and zero-RGB dry texels",
 				wet_px.a > 0.01 and wet_px.r <= wet_px.a + 0.02 and dry_px == Color(0.0, 0.0, 0.0, 0.0))
 	for p_old in get_tree().get_nodes_in_group(Water.PUDDLES):

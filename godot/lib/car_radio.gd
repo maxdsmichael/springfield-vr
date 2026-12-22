@@ -6,6 +6,7 @@ const CALLS := ["KJAZZ", "KUDD", "KBBL"]
 const MHZ := [90.5, 96.3, 102.5]
 const TRACK := 0.19
 const WIDTH := 1.72
+const Dashboard := preload("res://lib/car_dashboard.gd")
 const Trim := preload("res://lib/car_trim.gd")
 
 var volume: Knob
@@ -23,13 +24,43 @@ var _lists := {}
 var _indices := [0, 0, 0]
 var _left_at := [0.0, 0.0, 0.0]
 var _left_time := [0, 0, 0]
+var _dashboard: Dashboard
 var _lamp: MeshInstance3D
 
 
-func setup(frame: Node3D, sedan: bool) -> void:
+func setup(frame: Node3D, sedan: bool, dashboard: Dashboard = null) -> void:
 	name = "Trackstar" if sedan else "AM FM stereo"
 	position = Vector3(-0.03, 0.797, -0.485)
 	frame.add_child(self)
+	_dashboard = dashboard
+	if _dashboard:
+		_dashboard.radio_face(self)
+	else:
+		_standard_face(sedan)
+	volume = _dial("volume", -.141, 12)
+	tuning = _dial("tuning", .141, 40)
+	volume.turned.connect(func(_way): _update())
+	tuning.turned.connect(func(_way): _update())
+	for i in CALLS.size():
+		var key: MeshInstance3D
+		if _dashboard:
+			key = _dashboard.station_key(self, CALLS[i], i)
+		else:
+			key = Trim.block(self, CALLS[i], Vector3((i - 1) * .071, -.044, .023),
+					Vector3(.062,.028,.024), "#E5CC9E")
+			Trim.letter(key, CALLS[i], Vector3(0,0,.0127), .012, Color("#382938"))
+		keys.append(Trim.button(key, .009))
+		keys[i].pressed.connect(_preset.bind(i))
+	for speaker in [programme, hiss]:
+		speaker.unit_size = 1.45
+		speaker.max_distance = 24.0
+		add_child(speaker)
+	hiss.stream = Sounds.looping("tv_static")
+	programme.finished.connect(_next)
+	tidy()
+
+
+func _standard_face(sedan: bool) -> void:
 	var t := Trim.new()
 	t.cushion(Vector3(0, 0, -0.044), Vector3(.38, .16, .096), Color("#342836"))
 	t.cushion(Vector3(0, 0, .002), Vector3(.361, .147, .012), Color("#C9BBB2"))
@@ -50,26 +81,22 @@ func setup(frame: Node3D, sedan: bool) -> void:
 	Trim.letter(self, "TRACKSTAR   8" if sedan else "FM   STEREO", Vector3(0,-.011,.024), .009)
 	needle = Trim.block(self, "tuning needle", Vector3(0,.034,.024), Vector3(.003,.045,.002), "#FF6240")
 	_lamp = Trim.block(self, "stereo light", Vector3(.1,-.011,.021), Vector3(.009,.006,.003), "#7BFEC9")
-	volume = _dial("volume", -.141, 12)
-	tuning = _dial("tuning", .141, 40)
-	volume.turned.connect(func(_way): _update())
-	tuning.turned.connect(func(_way): _update())
-	for i in CALLS.size():
-		var key := Trim.block(self, CALLS[i], Vector3((i - 1) * .071, -.044, .023),
-				Vector3(.062,.028,.024), "#E5CC9E")
-		Trim.letter(key, CALLS[i], Vector3(0,0,.0127), .012, Color("#382938"))
-		keys.append(Trim.button(key, .009))
-		keys[i].pressed.connect(_preset.bind(i))
-	for speaker in [programme, hiss]:
-		speaker.unit_size = 1.45
-		speaker.max_distance = 24.0
-		add_child(speaker)
-	hiss.stream = Sounds.looping("tv_static")
-	programme.finished.connect(_next)
-	tidy()
 
 
 func _dial(title: String, x: float, ticks: int) -> Knob:
+	var dial := _dashboard.radio_dial(self, title, x) if _dashboard else _standard_dial(title, x)
+	Trim.solid(dial)
+	var knob := Knob.new()
+	knob.axis = Vector3.FORWARD if _dashboard else Vector3.DOWN
+	knob.low = 0.0
+	knob.high = deg_to_rad(264.0)
+	knob.ticks = ticks
+	dial.add_child(knob)
+	knob.within = .067
+	return knob
+
+
+func _standard_dial(title: String, x: float) -> MeshInstance3D:
 	var dial := MeshInstance3D.new()
 	dial.name = "moving radio " + title
 	var wheel := CylinderMesh.new()
@@ -83,16 +110,8 @@ func _dial(title: String, x: float, ticks: int) -> Knob:
 	dial.material_override = rubber
 	dial.transform = Transform3D(Basis(Vector3.RIGHT, PI/2), Vector3(x,.008,.033))
 	add_child(dial)
-	Trim.solid(dial)
 	Trim.block(dial, "dial index", Vector3(-.012,.022,.013), Vector3(.005,.003,.011), "#FFD694")
-	var knob := Knob.new()
-	knob.axis = Vector3.DOWN
-	knob.low = 0.0
-	knob.high = deg_to_rad(264.0)
-	knob.ticks = ticks
-	dial.add_child(knob)
-	knob.within = .067
-	return knob
+	return dial
 
 
 func _preset(_hand: XRController3D, index: int) -> void:
@@ -117,6 +136,8 @@ func set_storm(active: bool) -> void:
 func _update() -> void:
 	var powered := volume.share() > .035
 	if powered != _power:
+		if _dashboard:
+			_dashboard.radio_paint.set_shader_parameter("powered", powered)
 		Sounds.play("knob_click", global_position, -8)
 	_power = powered
 	frequency = lerpf(88, 108, tuning.share())

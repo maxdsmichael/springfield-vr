@@ -4,6 +4,9 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
+
+from PIL import Image
 
 import game_files
 import ps3_house
@@ -12,6 +15,32 @@ import ps3_textures
 
 
 class FormatTests(unittest.TestCase):
+    def test_optional_fridge_print_outside_the_furniture(self):
+        def chunk(tag, data):
+            return struct.pack('<III', tag, len(data), 0) + data
+
+        def dictionary(name):
+            header = bytearray(92)
+            header[8:8 + len(name)] = name
+            struct.pack_into('>IHH', header, 76, 0x18280186, 1, 1)
+            struct.pack_into('<I', header, 88, 4)
+            return chunk(0x16, chunk(0x15, chunk(1, header + bytes([3, 2, 1, 255]))))
+
+        for name in (b'spr_giantduffkeg', b'unrelated'):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                folder = Path(directory)
+                entry = (b'rwID_TEXDICTIONARY', b'', dictionary(name))
+                with patch.object(ps3_textures, 'house_geometries', return_value=[]), \
+                        patch.object(ps3_textures, 'resources', side_effect=[[entry], []]):
+                    ps3_textures.export('zone', 'hub', folder)
+                label = folder / 'beer_label.png'
+                self.assertEqual((folder / 'images.json').read_text(), '{}')
+                if name == b'unrelated':
+                    self.assertFalse(label.exists())
+                else:
+                    with Image.open(label) as image:
+                        self.assertEqual(image.getpixel((0, 0)), (1, 2, 3, 255))
+
     def test_refpack_overlap_and_terminal(self):
         stream = bytes.fromhex('10 fb 00 00 08  e0 61 62 63 64  04 01  fc')
         self.assertEqual(ps3_stream.refpack(stream), b'abcdcdcd')

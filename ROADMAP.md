@@ -83,12 +83,14 @@ Next door. It gets its full room list when someone writes its first sheet.
 </details>
 
 <details>
-<summary><b>Moe's Tavern</b> — 2 rooms: not started</summary>
+<summary><b>Moe's Tavern</b> — 4 rooms: 4 shells</summary>
 
 | Room | Shell | Designed | Furnished | Working | Headset-checked | Next |
 |---|:-:|:-:|:-:|:-:|:-:|---|
-| The bar |  |  |  |  |  |  |
-| The back room |  |  |  |  |  |  |
+| [The bar](rooms/moes/sheet.md) | ✅ | 🔶 | 🔶 | 🔶 |  | Try the [pool table](docs/pool.md) with both controllers. Check reach, stroke speed and sound. |
+| Landing | ✅ | 🔶 |  | 🔶 |  |  |
+| Office | ✅ | 🔶 | 🔶 | 🔶 |  |  |
+| Men's room | ✅ | 🔶 | 🔶 | 🔶 |  |  |
 
 </details>
 

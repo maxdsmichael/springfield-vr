@@ -21,6 +21,13 @@ func run(t: Node) -> void:
 	var wing := 7.12 * 5.12 - 3.28 * .68 - 1.84 * 2.32
 	t.check("five connected roofs share one footprint (%.3f m²), including overlaps and cuts" % runoff.roof_area,
 			runoff.outlets.size() == 5 and absf(runoff.roof_area - (house + garage_and_porch + wing)) < 0.01)
+	var gutters: ShaderMaterial = runoff._channels.material_override
+	var outlets: ShaderMaterial = runoff._spouts.material_override
+	var pour: ShaderMaterial = runoff._falls[0]._column.material_override
+	t.check("only a centred pour narrows, so water stays in the gutter and under the spout",
+			gutters.get_shader_parameter("taper") == false and outlets.get_shader_parameter("taper") == false
+			and pour.get_shader_parameter("taper") == true
+			and gutters.get_shader_parameter("detailed") == Settings.pc_detail)
 	var mode: String = weather.mode
 	var season: String = weather.season
 	weather.configure("clear", "summer")

@@ -59,6 +59,80 @@ func run(t: Node) -> void:
 	await _trail_to_logs(t, lighter, true)
 	await _trail_to_logs(t, lighter, false)
 	await _rain_spares_the_hearth(t)
+	await _loose_bottle(t)
+
+
+# Let the regular Grabber release the bottle and the rigid body carry it the rest of the way.
+func _drop(t: Node, coals: Vector3, litres: float) -> void:
+	if lf.carried.holder == null:
+		t.app.grabber.take(t.left, lf.carried)
+	lf.fluid_left = litres
+	lf._update_fluid_gauge()
+	var body: RigidBody3D = lf.carried.body
+	body.global_transform = Transform3D(Basis.IDENTITY, coals + Vector3.UP * 0.43 - lf.carried.box.get_center())
+	body.linear_velocity = Vector3.DOWN * 1.5
+	body.angular_velocity = Vector3.ZERO
+	t.squeezing[t.left] = false
+	t.app.grabber.release(t.left)
+
+
+# Count the pale puffs that are actually on screen, ignoring the fire's own orange ones.
+func _puff_sizes(t: Node, coals: Vector3) -> Array[float]:
+	var sizes: Array[float] = []
+	var pool: Node = t.get_tree().root.get_node_or_null("Fire puffs")
+	if pool != null:
+		for puff in pool.get_children():
+			if puff.visible and puff.global_position.distance_to(coals) < 0.7 and puff.material_override.albedo_color.is_equal_approx(Color(0.92, 0.95, 0.98)):
+				sizes.append(puff.max_radius)
+	return sizes
+
+
+func _loose_bottle(t: Node) -> void:
+	var grill: Node = t._behaviour("barbecue", "back-yard")
+	t.check("the patio has its grill", grill != null)
+	if grill == null:
+		return
+	_drop(t, c, lf.CAPACITY)
+	await t._frames(20)
+	t.check("a cold hearth leaves the loose bottle alone",
+			lf.fluid_left == lf.CAPACITY and lf.popped_litres == 0.0 and not fp.lit and _puff_sizes(t, c).is_empty())
+	fp.add_lighter_fluid(0.004)
+	fp.ignite()
+	_drop(t, c, 0.0)
+	await t._frames(20)
+	t.check("an empty bottle is quiet at the lit hearth",
+			lf.popped_litres == 0.0 and not lf.is_physics_processing() and _puff_sizes(t, c).is_empty())
+	_drop(t, c, lf.CAPACITY)
+	t.app.grabber.take(t.left, lf.carried)
+	t.check("catching the bottle cancels the toss", lf._flight_left == 0.0 and lf.carried.holder == t.left)
+	_drop(t, c, lf.CAPACITY)
+	await t._frames(20)
+	var spent: float = lf.CAPACITY if Settings.pc_detail else 0.0
+	var full := _puff_sizes(t, c)
+	t.check("only PC uses the full bottle for one cartoon puff at the hearth (%.3f L, %s)" % [lf.popped_litres, full],
+			full.size() == int(Settings.pc_detail) and lf.popped_litres == spent
+			and lf.fluid_left == lf.CAPACITY - spent and lf._gauge_mi.visible != Settings.pc_detail)
+	t.check("the puff leaves the hearth and floor alone", fp.lit and fp.fluid_litres == 0.0 and trail.nodes.is_empty())
+	await t._frames(Engine.physics_ticks_per_second)
+	t.check("the puff fades and the bottle sleeps without a repeat",
+			lf.popped_litres == spent and not lf.is_physics_processing() and _puff_sizes(t, c).is_empty())
+	lf.tidy()
+	t.check("Tidy restores the gauge and clears the toss",
+			lf.fluid_left == lf.CAPACITY and lf._gauge_mi.visible and lf.popped_litres == 0.0 and not lf.is_physics_processing())
+	grill.ignite()
+	var count: int = grill.fireball_count
+	_drop(t, grill.coals_world(), lf.CAPACITY * 0.5)
+	await t._frames(20)
+	var half := _puff_sizes(t, grill.coals_world())
+	t.check("a half bottle at the grill gives a smaller puff on PC (%.3f L, %s)" % [lf.popped_litres, half],
+			half.size() == int(Settings.pc_detail) and (half.is_empty() or (not full.is_empty() and half[0] < full[0]))
+			and lf.popped_litres == spent * 0.5 and lf.fluid_left == (lf.CAPACITY - spent) * 0.5)
+	t.check("the grill does not flare or spill",
+			grill.lit and grill.fireball_count == count and grill.fluid_litres == 0.0 and trail.nodes.is_empty())
+	grill.tidy()
+	fp.tidy()
+	lf.tidy()
+	lf.carried.tidy()
 
 
 # The playtest's twisted hand: the bottle turned itself in the hand after the fingers had shut on it, and

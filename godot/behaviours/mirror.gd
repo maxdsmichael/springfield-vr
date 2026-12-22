@@ -6,6 +6,8 @@ extends Node3D
 const GROUP := "mirrors"
 const ACTIVE_RANGE := 3.6
 const FOG_RES := 48
+const FOG_STEP := 0.10
+const WIPE_STEP := 1.0 / 36.0
 const STROKE_HALF_W := 0.0034
 const STROKE_STEP_M := 0.0016
 const MAX_DYNAMIC_PROPS := 20
@@ -135,6 +137,7 @@ render_mode unshaded, cull_disabled, blend_mix;
 
 uniform sampler2D fog_tex : filter_linear, repeat_disable;
 uniform float round_mask = 0.0;
+uniform vec2 bath_glass_m = vec2(0.0);
 
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
@@ -147,6 +150,25 @@ void fragment() {
 	}
 	ALBEDO = vec3(0.94, 0.97, 0.99);
 	ALPHA = clamp(f * 0.78, 0.0, 0.82);
+	if (bath_glass_m.x > 0.0) {
+		// The top clouds over first. Fine beads cling to the glass in
+		// both eyes and fade before they become sub-pixel speckles.
+		vec2 grid = UV * bath_glass_m * 65.0;
+		vec2 cell = floor(grid);
+		vec3 seed = fract(cell.xyx * vec3(.1031, .1030, .0973));
+		seed += dot(seed, seed.yzx + 33.33);
+		vec3 scatter = fract((seed.xxy + seed.yzz) * seed.zyx);
+		float size = .027 + .097 * scatter.z * scatter.z;
+		vec2 bead = fract(grid) - 0.5 - (scatter.xy - .5) * (.94 - 2.0 * size);
+		bead.y *= 1.0 - size * 1.8;
+		float aa = max(length(fwidth(grid)), 0.01);
+		float rim = 1.0 - smoothstep(size - aa, size + aa, length(bead));
+		float shine = 1.0 - smoothstep(.4 * size - aa, .4 * size + aa, length(bead + size * vec2(.28, .48)));
+		float close_up = (1.0 - smoothstep(.08, .24, aa)) * smoothstep(.24, .72, scatter.z);
+		float mist = f * (0.82 - 0.12 * p.y);
+		ALBEDO = mix(vec3(0.78, 0.88, 0.96), vec3(1.0), 0.35 + 0.65 * shine * close_up);
+		ALPHA = clamp(mist * (1.0 + close_up * (0.41 * shine - 0.43 * rim)), 0.0, 0.87);
+	}
 }
 """
 
@@ -209,7 +231,10 @@ var _fog_change := 0.0
 var _uniform_transform := Transform3D.IDENTITY
 var _uniform_count := 0
 var _room_taps: Array[Node] = []
-var _found_taps := false
+var _bath_steam := false
+var _humidity := 0.0
+var _wipe_time := 0.0
+var _last_wipe := PackedVector2Array([Vector2.INF, Vector2.INF])
 
 var _strokes_mesh: MeshInstance3D
 var _strokes_am: ArrayMesh
@@ -243,6 +268,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_update_mirror_plane()
 	_sync_uniforms()
 	_refl_root.visible = false
+	app.house.finished_loading.connect(_find_room_taps, CONNECT_ONE_SHOT)
 	_ensure_room_reflection.call_deferred()
 
 
@@ -805,14 +831,16 @@ func add_mist_patch(world_pt: Vector3, radius := 0.12, strength := 0.65) -> void
 	_paint_fog_circle(proj.norm_uv, radius / maxf(half_size.x * 2.0, 0.1), strength, true)
 
 
-func wipe_at(world_pt: Vector3, radius := 0.075) -> bool:
+func wipe_at(world_pt: Vector3, radius := 0.075, remaining := 0.0) -> bool:
 	var proj := project_point(world_pt)
-	if not proj.inside or absf(proj.dist) > 0.075:
+	if not proj.inside or absf(proj.dist) > 0.075 or (_bath_steam and proj.dist < -0.018):
 		return false
 	var wiped_any := false
 	if steam_level > 0.01:
-		_paint_fog_circle(proj.norm_uv, radius / maxf(half_size.x * 2.0, 0.1), 0.0, false)
+		_paint_fog_circle(proj.norm_uv, radius / maxf(half_size.x * 2.0, 0.1), remaining, false)
 		wiped_any = true
+	if _strokes.is_empty():
+		return wiped_any
 
 	var center_m: Vector2 = proj.uv_m
 	var changed_strokes := false
@@ -849,28 +877,35 @@ func _paint_fog_circle(uv_center: Vector2, uv_rad: float, target_val: float, add
 	var cx := uv_center.x * float(FOG_RES - 1)
 	var cy := uv_center.y * float(FOG_RES - 1)
 	var r_px := maxf(uv_rad * float(FOG_RES), 1.8)
+	# The mask is square even on a tall cabinet. Keep each wipe round in metres.
+	var aspect := half_size.y / maxf(half_size.x, 0.01) if _bath_steam else 1.0
 	var x0 := maxi(0, floori(cx - r_px - 1.0))
 	var x1 := mini(FOG_RES - 1, ceili(cx + r_px + 1.0))
-	var y0 := maxi(0, floori(cy - r_px - 1.0))
-	var y1 := mini(FOG_RES - 1, ceili(cy + r_px + 1.0))
+	var y0 := maxi(0, floori(cy - r_px / aspect - 1.0))
+	var y1 := mini(FOG_RES - 1, ceili(cy + r_px / aspect + 1.0))
 	var change := 0.0
 	for y in range(y0, y1 + 1):
 		for x in range(x0, x1 + 1):
-			var d := Vector2(float(x) - cx, float(y) - cy).length()
+			var d := Vector2(float(x) - cx, (float(y) - cy) * aspect).length()
 			if d <= r_px:
 				var cur := _fog_px[y * FOG_RES + x]
 				var falloff := 1.0 - smoothstep(r_px * 0.45, r_px, d)
-				var next_v := clampf(cur + target_val * falloff, 0.0, 1.0) if add_mode else lerpf(cur, target_val, falloff)
+				# A damp towel leaves some haze but can't paint fog back into a clear spot.
+				var next_v := clampf(cur + target_val * falloff, 0.0, 1.0) if add_mode else lerpf(cur, minf(cur, target_val), falloff)
 				if cur != next_v:
 					change += next_v - cur
 					_fog_px[y * FOG_RES + x] = next_v
 	if change != 0:
+		if _bath_steam:
+			set_physics_process(true)
 		_fog_is_uniform = false
 		steam_level = clampf(steam_level + change / float(FOG_RES * FOG_RES), 0.0, 1.0)
 		_fog_dirty = true
 
 
 func _fill_fog_uniformly(delta_fog: float) -> void:
+	if _bath_steam:
+		set_physics_process(true)
 	if _fog_is_uniform:
 		steam_level = clampf(steam_level + delta_fog, 0.0, 1.0)
 		_fog_px.fill(steam_level)
@@ -952,15 +987,26 @@ func _add_quad_2d(out: PackedVector3Array, a: Vector2, b: Vector2, hw: float) ->
 	out.append_array([p0, p1, p2, p0, p2, p3])
 
 
+# Some mirrors load before their taps. Connect once when the house is complete.
+func _find_room_taps() -> void:
+	var my_room := _room_root(prop)
+	for b: Node in app.house.behaviours:
+		if b.has_meta("room") and b.get_meta("room") == my_room and "handles" in b and "water" in b and b.water is Water:
+			_room_taps.append(b)
+			if Settings.pc_detail and b.diverter:
+				_bath_steam = true
+	if _bath_steam:
+		_fog_quad.material_override.set_shader_parameter("bath_glass_m", half_size * 2.0)
+		for tap in _room_taps:
+			tap.steam_changed.connect(_wake_fog)
+		set_physics_process(false)
+
+
+func _wake_fog() -> void:
+	set_physics_process(true)
+
+
 func _hot_tap_running_in_room() -> bool:
-	if app == null or app.house == null:
-		return false
-	if not _found_taps:
-		var my_room := _room_root(prop)
-		for b: Node in app.house.behaviours:
-			if b.has_meta("room") and b.get_meta("room") == my_room and "handles" in b and "water" in b and b.water is Water:
-				_room_taps.append(b)
-		_found_taps = true
 	for tap in _room_taps:
 		if tap.water.flow > 0.1:
 			for k: Knob in tap.handles:
@@ -979,13 +1025,81 @@ func _check_wipers() -> void:
 				continue
 			var palm := c.global_transform * Hands.PALM
 			wipe_at(palm, 0.075)
-	for h in get_tree().get_nodes_in_group(Water.WIPERS):
+	for h in Water._wipers:
 		if h is Cloth and (h as Cloth).rag and (h as Cloth).loose:
 			wipe_at((h as Cloth).where(), 0.095)
 		elif h is Carried and (h as Carried).holder != null:
 			var nm := String(h.part.name).to_lower()
 			if "towel" in nm or "tissue" in nm or "paper" in nm:
 				wipe_at((h as Carried).body.global_position, 0.09)
+
+
+# Warm, damp air builds up under the shower and lingers briefly after
+# the water stops. Only the two local outlets can contribute to it.
+func _condense(dt: float) -> void:
+	var vapour := 0.0
+	for tap in _room_taps:
+		vapour += (1.0 - vapour) * tap.steam_output()
+	var seconds := 1.2 if vapour > _humidity else 3.6
+	_humidity = lerpf(vapour, _humidity, exp(-dt / seconds))
+	if vapour == 0.0 and _humidity < 0.002:
+		_humidity = 0.0
+	var change := dt * (0.25 * _humidity - 0.035)
+	# A small wiped patch can mist over again even if the rest is saturated.
+	if not _fog_is_uniform or (change > 0.0 and steam_level < 1.0) or (change < 0.0 and steam_level > 0.0):
+		_fill_fog_uniformly(change)
+	if _humidity == 0.0 and steam_level == 0.0:
+		_last_wipe.fill(Vector2.INF)
+		set_physics_process(false)
+
+
+func _tick_wipers(dt: float) -> void:
+	_wipe_time += dt
+	if _wipe_time >= WIPE_STEP:
+		_bath_wipers()
+		_wipe_time = 0.0
+
+
+# A wet towel leaves a narrower, hazy trail. While carrying one, wipe at
+# the pinched fold, never at the palm behind it or the cloth's hanging centre.
+func _bath_wipers() -> void:
+	if steam_level <= 0.01 and _strokes.is_empty():
+		return
+	_update_mirror_plane()
+	for index in app.player.hands.size():
+		var hand: XRController3D = app.player.hands[index]
+		var held: Holdable = app.grabber.held(hand)
+		var point := Vector3.INF
+		var width := 0.066
+		var damp := 0.0
+		if not held:
+			var seen := Hands.collision_hand(hand)
+			point = (seen.global_transform if seen else hand.global_transform) * Hands.PALM
+		elif held is Cloth and held.rag and held.loose and held._point >= 0:
+			point = held.soft.get_point_transform(held._point)
+			damp = held.dampness()
+			width = lerpf(0.11, 0.082, damp)
+		elif held is Carried:
+			var name_lower := String(held.part.name).to_lower()
+			if "washcloth" in name_lower or (held.is_in_group(Water.WIPERS) and "mop" not in name_lower):
+				# A folded stack can be thick enough to keep its middle
+				# clear of the glass. Reach to the face touching it.
+				var pose: Transform3D = held.body.global_transform
+				var depth := (pose.basis.transposed() * _mirror_normal).abs().dot(held.box.size) * 0.5
+				point = pose * held.box.get_center() - _mirror_normal * depth
+				damp = 1.0 if held.wet_at(point) else 0.0
+				width = 0.095
+		if not point.is_finite() or point.distance_squared_to(_mirror_origin) > half_size.length_squared() + 0.01:
+			_last_wipe[index] = Vector2.INF
+			continue
+		var rel := point - _mirror_origin
+		var local := Vector2(rel.dot(_mirror_u), rel.dot(_mirror_v))
+		var dist := rel.dot(_mirror_normal)
+		if dist < -0.018 or dist > 0.075:
+			_last_wipe[index] = Vector2.INF
+		elif _last_wipe[index].distance_squared_to(local) >= 0.004 * 0.004:
+			wipe_at(point, width, damp * minf(0.34, steam_level * 0.55))
+			_last_wipe[index] = local
 
 
 func _sync_dynamic_props(refl: Transform3D) -> void:
@@ -1038,7 +1152,7 @@ func _sync_dynamic_props(refl: Transform3D) -> void:
 		for mi: MeshInstance3D in meshes:
 			if slot >= _dyn_proxies.size():
 				break
-			if mi.mesh == null or mi.mesh.get_surface_count() == 0 or not mi.is_visible_in_tree() or mi.layers == 0 or _is_auxiliary_visual(mi):
+			if mi.mesh == null or mi.mesh.get_surface_count() == 0 or not mi.is_visible_in_tree() or (mi.layers & ~RoomView.PARKED) == 0 or _is_auxiliary_visual(mi):
 				continue
 			var proxy := _dyn_proxies[slot]
 			_apply_refl_materials(proxy, mi, true)
@@ -1204,18 +1318,23 @@ func _physics_process(dt: float) -> void:
 		return
 	# Condensation changes slowly. Batch the texture work but integrate the exact tap-open time.
 	_fog_time += dt
-	if _hot_tap_running_in_room():
-		if steam_level < 0.98:
-			_fog_change += dt * 0.22
-	elif steam_level > 0.005:
-		_fog_change -= dt * 0.025
-	if _fog_time >= 0.1:
-		if not is_zero_approx(_fog_change):
-			_fill_fog_uniformly(_fog_change)
-		_fog_time = 0.0
-		_fog_change = 0.0
-
-	_check_wipers()
+	if _bath_steam:
+		if _fog_time >= FOG_STEP:
+			_condense(_fog_time)
+			_fog_time = 0.0
+		_tick_wipers(dt)
+	else:
+		if _hot_tap_running_in_room():
+			if steam_level < 0.98:
+				_fog_change += dt * 0.22
+		elif steam_level > 0.005:
+			_fog_change -= dt * 0.025
+		if _fog_time >= FOG_STEP:
+			if not is_zero_approx(_fog_change):
+				_fill_fog_uniformly(_fog_change)
+			_fog_time = 0.0
+			_fog_change = 0.0
+		_check_wipers()
 	if _fog_dirty:
 		_upload_fog()
 		_fog_quad.visible = steam_level > 0.012
@@ -1227,14 +1346,23 @@ func _upload_fog() -> void:
 	_fog_tex.update(_fog_img)
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	_sync_reflection_poses()
+	# A dry lipstick mark can stay for hours. Check for a wipe only while
+	# looking at it, without keeping the condensation clock running.
+	if _bath_steam and active_reflection and not is_physics_processing() and stroke_points_count > 0:
+		_tick_wipers(dt)
 
 
 func tidy() -> void:
 	_fog_is_uniform = true
 	_fog_time = 0.0
 	_fog_change = 0.0
+	_humidity = 0.0
+	_wipe_time = 0.0
+	_last_wipe.fill(Vector2.INF)
+	if _bath_steam:
+		set_physics_process(false)
 	_strokes.clear()
 	_fragment_id = -1
 	stroke_points_count = 0

@@ -10,6 +10,8 @@ const NECK_MASS := 0.13         # kilograms of the jagged broken neck alone
 const GLASS_COLOUR := Color("#6E3B16")
 const LABEL_CREAM := Color("#F5EDD6")
 const LABEL_RED := Color("#C93628")
+const GAME_LABEL := "res://generated/kitchen/beer_label.bin"
+const Contents := preload("res://lib/bottle_liquid.gd")
 const CAP_GOLD := Color("#E8B83A")
 const DRINK_NEAR := 0.16        # metres from the headset's mouth to sip
 const DRINK_RATE := 0.11        # litres a second while sipping
@@ -24,7 +26,9 @@ var jagged := false             # true once the bottom has been smashed off in y
 
 var _intact_parts: Array[Node3D] = []
 var _cap_mesh: MeshInstance3D
-var _liquid_gauge: MeshInstance3D
+var _drink: Contents
+static var _glass: ShaderMaterial
+static var _inside: ArrayMesh
 var _jagged_root: Node3D
 var _cap_hold: Holdable
 var _loose_cap: RigidBody3D
@@ -37,14 +41,13 @@ var _neck_shape: CollisionShape3D
 
 
 # Builds a complete cold bottle prop on a shelf (used by fridge.gd), or wires up one from a room spec.
-static func make_on_shelf(main: Node, room_scene: Node3D, solids: Node3D, bottle_name: String, at: Vector3) -> Bottle:
+static func make_on_shelf(main: Node, room_scene: Node3D, solids: Node3D, bottle_name: String, at: Vector3,
+		label: StandardMaterial3D = null) -> Bottle:
 	var root := MeshInstance3D.new()
 	root.name = bottle_name
 	root.mesh = _bottle_body_mesh()
-	root.material_override = _flat(GLASS_COLOUR)
 	room_scene.add_child(root)
 	root.global_position = at
-	main.house.outline(root)
 
 	var info := {"tag": "grabbable", "kind": "prop", "material": "glass", "mass": EMPTY_MASS + CAPACITY}
 	root.set_meta("extras", info)
@@ -56,12 +59,12 @@ static func make_on_shelf(main: Node, room_scene: Node3D, solids: Node3D, bottle
 	main.house.add_child(script)
 	root.set_meta("behaviour", script)
 	script.set_meta("room", room_scene)
-	script.setup(root, main)
+	script.setup(root, main, label)
 	main.house.behaviours.append(script)
 	return script
 
 
-func setup(the_prop: Node3D, main: Node) -> void:
+func setup(the_prop: Node3D, main: Node, label: StandardMaterial3D = null) -> void:
 	prop = the_prop
 	app = main
 	carried = prop.get_meta("carried") if prop.has_meta("carried") else null
@@ -91,17 +94,14 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	vessel.mouth = Vector2(0.013, 0.013)
 	vessel.position = Vector3(0, -0.105, 0)
 
-	_build_visuals()
-	_update_mass_and_gauge()
+	_build_visuals(label if label else label_material(game_label()))
+	_update_mass()
 
 	carried.on_break = _on_bottle_break
 	carried.taken.connect(func(hand):
 		_cap_trigger_ready = not app.grabber.pulling_trigger(hand)
 		set_process(true))
-	carried.released.connect(func(_h):
-		if vessel.water <= 0.0 or sealed:
-			set_process(false))
-	vessel.level_changed.connect(_update_mass_and_gauge)
+	carried.released.connect(func(_h): set_process(false))
 	set_process(false)
 
 
@@ -115,46 +115,56 @@ func _find_or_make_vessel() -> Vessel:
 	return v
 
 
-func _build_visuals() -> void:
+func _build_visuals(label: StandardMaterial3D) -> void:
 	if prop is MeshInstance3D:
 		_intact_parts.append(prop)
-	# Cream and crimson cartoon band round the belly (no trademarked text in git; supports optional local bottle_label.png override).
+		if not _glass:
+			_glass = ShaderMaterial.new()
+			_glass.shader = preload("res://shaders/bottle_glass.gdshader")
+			_glass.set_shader_parameter(&"glass", GLASS_COLOUR)
+		prop.set_meta(&"shard_colour", GLASS_COLOUR)
+		prop.material_override = _glass
+	# An opaque ink hull would black out the view through the glass.
+	if not _inside:
+		_inside = _lathe(Contents.PROFILE, 14)
+	_drink = Contents.new()
+	_drink.mesh = _inside
+	prop.add_child(_drink)
+	_intact_parts.append(_drink)
+	vessel.draw_contents = _show_contents
+	_drink.fill(Vector3.UP, 1.0, vessel.liquid, 0.0)
+	# A paper sleeve. Two facets per glass facet keep the glass corners under the print.
 	var band := MeshInstance3D.new()
+	band.name = "Label"
 	var band_cyl := CylinderMesh.new()
 	band_cyl.top_radius = 0.0338
 	band_cyl.bottom_radius = 0.0338
-	band_cyl.height = 0.064
-	band_cyl.radial_segments = 14
+	band_cyl.height = 0.048 if label.albedo_texture else 0.064
+	band_cyl.radial_segments = 28
+	band_cyl.cap_top = false
+	band_cyl.cap_bottom = false
 	band_cyl.rings = 0
 	band.mesh = band_cyl
-	var custom_label := _local_label_material()
-	band.material_override = custom_label if custom_label else _flat(LABEL_CREAM)
+	band.material_override = label
 	band.position = Vector3(0, -0.022, 0)
 	prop.add_child(band)
 	_intact_parts.append(band)
 
-	if custom_label == null:
+	if not label.albedo_texture:
 		var stripe := MeshInstance3D.new()
 		var stripe_cyl := CylinderMesh.new()
 		stripe_cyl.top_radius = 0.0342
 		stripe_cyl.bottom_radius = 0.0342
 		stripe_cyl.height = 0.018
-		stripe_cyl.radial_segments = 14
+		stripe_cyl.radial_segments = band_cyl.radial_segments
+		stripe_cyl.cap_top = false
+		stripe_cyl.cap_bottom = false
 		stripe_cyl.rings = 0
 		stripe.mesh = stripe_cyl
 		stripe.material_override = _flat(LABEL_RED)
 		stripe.position = Vector3(0, -0.022, 0)
 		prop.add_child(stripe)
 		_intact_parts.append(stripe)
-
-	# Vertical sight-strip on the back of the bottle showing the golden amber fill level inside.
-	_liquid_gauge = MeshInstance3D.new()
-	var gauge_box := BoxMesh.new()
-	gauge_box.size = Vector3(0.010, 0.11, 0.0685)
-	_liquid_gauge.mesh = gauge_box
-	_liquid_gauge.material_override = _flat(Water.AMBER)
-	prop.add_child(_liquid_gauge)
-	_intact_parts.append(_liquid_gauge)
 
 	# Gold crown cap on the top rim.
 	_cap_mesh = MeshInstance3D.new()
@@ -251,15 +261,13 @@ func _process(dt: float) -> void:
 			uncap(hand)
 			return
 	# Open bottle held up to your mouth and tipped: drink from it!
-	if not sealed and hand != null and vessel.water > 0.0 and app and app.head:
+	if not sealed and hand != null and vessel.free_water() > 0.0 and app and app.head:
 		var mouth_world := prop.global_transform * Vector3(0, 0.105, 0)
 		var head_mouth := (app.head as Node3D).global_transform * Vector3(0, -0.08, -0.08)
 		var up_dot := prop.global_basis.y.normalized().dot(Vector3.UP)
 		if mouth_world.distance_to(head_mouth) < DRINK_NEAR and up_dot < 0.75:
 			vessel.take(DRINK_RATE * dt, &"drunk")
-			_update_mass_and_gauge()
 			Haptics.rub(hand, 0.4, 1.0, 0.08, 120.0)
-	_update_mass_and_gauge()
 
 
 # The recording includes the brief pressure release. The metal cap flies loose.
@@ -276,7 +284,7 @@ func uncap(by_hand: XRController3D = null) -> void:
 	elif carried.holder:
 		Haptics.clack(carried.holder, 0.55)
 	_spawn_flying_cap(top)
-	set_process(true)
+	set_process(carried.holder != null)
 
 
 func _spawn_flying_cap(at: Vector3) -> void:
@@ -308,14 +316,16 @@ func _spawn_flying_cap(at: Vector3) -> void:
 	_loose_cap.angular_velocity = Vector3(randf_range(-12, 12), randf_range(-8, 8), randf_range(-12, 12))
 
 
-func _update_mass_and_gauge() -> void:
+func _show_contents(up: Vector3, share: float, colour: Color, foam: float) -> void:
+	_drink.fill(up, share, colour, foam)
+	_update_mass()
+
+
+func _update_mass() -> void:
 	if body and not jagged:
-		body.mass = EMPTY_MASS + clampf(vessel.water, 0.0, CAPACITY)
-	if _liquid_gauge:
-		var share := clampf(vessel.water / CAPACITY, 0.0, 1.0)
-		_liquid_gauge.visible = not jagged and share > 0.02
-		_liquid_gauge.scale.y = maxf(share, 0.02)
-		_liquid_gauge.position = Vector3(0, -0.095 + 0.055 * share, 0)
+		var kg := EMPTY_MASS + clampf(vessel.water, 0.0, CAPACITY)
+		if not is_equal_approx(body.mass, kg):
+			body.mass = kg
 
 
 # Intercepts Carried's shatter:
@@ -386,7 +396,7 @@ func tidy() -> void:
 	_neck_shape.disabled = true
 	carried.box = _intact_box
 	if prop is MeshInstance3D:
-		(prop as MeshInstance3D).material_override = _flat(GLASS_COLOUR)
+		(prop as MeshInstance3D).material_override = _glass
 		for child in prop.get_children():
 			if child is MeshInstance3D and String(child.name).begins_with("Ink"):
 				child.visible = app.house.ink_nodes.is_empty() or app.house.ink_nodes[0].visible
@@ -403,7 +413,8 @@ func tidy() -> void:
 	vessel.water = CAPACITY
 	vessel.set_liquid(Water.AMBER)
 	vessel.sealed = true
-	_update_mass_and_gauge()
+	_drink.fill(Vector3.UP, 1.0, vessel.liquid, 0.0)
+	_update_mass()
 	set_process(false)
 
 
@@ -439,27 +450,45 @@ static func _lathe(profile: Array, segments: int) -> ArrayMesh:
 			var p10 := Vector3(cos(a1) * r0, y0, sin(a1) * r0)
 			var p01 := Vector3(cos(a0) * r1, y1, sin(a0) * r1)
 			var p11 := Vector3(cos(a1) * r1, y1, sin(a1) * r1)
+			# Godot draws clockwise faces. The glass must face outwards so
+			# the ink hull only shows around the edge of the amber bottle.
 			if r0 > 0.0001:
 				st.add_vertex(p00)
-				st.add_vertex(p01)
 				st.add_vertex(p10)
+				st.add_vertex(p01)
 			if r1 > 0.0001:
 				st.add_vertex(p10)
-				st.add_vertex(p01)
 				st.add_vertex(p11)
+				st.add_vertex(p01)
 	st.generate_normals()
 	return st.commit()
 
 
-static func _local_label_material() -> StandardMaterial3D:
-	for path in [Media.QUEST_DIR + "bottle_label.png", "user://bottle_label.png"]:
+static func game_label() -> Texture2D:
+	if not FileAccess.file_exists(GAME_LABEL):
+		return null
+	var image := Image.new()
+	if image.load_png_from_buffer(FileAccess.get_file_as_bytes(GAME_LABEL)) != OK:
+		return null
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
+static func label_material(print_texture: Texture2D) -> StandardMaterial3D:
+	# CylinderMesh reserves the lower half of the UVs for its end caps. Repeat
+	# the game print on both sides, with the seams facing along the shelf.
+	var m := _flat(Color.WHITE)
+	m.uv1_scale = Vector3(2, 2, 1)
+	for path in [Media.quest_dir() + "bottle_label.png", "user://bottle_label.png"]:
 		if FileAccess.file_exists(path):
 			var img := Image.load_from_file(path)
 			if img and not img.is_empty():
-				var m := _flat(Color.WHITE)
+				img.generate_mipmaps()
+				m.uv1_scale.x = 1.0  # A player's own image wraps once.
 				m.albedo_texture = ImageTexture.create_from_image(img)
 				return m
-	return null
+	m.albedo_texture = print_texture
+	return m if print_texture else _flat(LABEL_CREAM)
 
 
 static func _flat(colour: Color) -> StandardMaterial3D:

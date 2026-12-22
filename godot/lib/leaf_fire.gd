@@ -26,6 +26,7 @@ var field: Node
 var sources: Array[Node] = []
 var beds: Array[Bed] = []
 var burnt := 0
+var _heat_time := 0.0
 var _house: House
 var _flames: MultiMesh
 var _smoke: MultiMesh
@@ -35,6 +36,10 @@ var _elapsed := 0.0
 var _points: Array[Vector3] = []
 var _ash_count := 0
 var _has_can_ash := false
+
+
+func _ready() -> void:
+	set_physics_process(false)
 
 
 func setup(leaves: Node, house: House) -> void:
@@ -99,6 +104,8 @@ func _batch(mesh: Mesh, size: int, kind: int) -> MultiMesh:
 
 func stop() -> void:
 	set_process(false)
+	set_physics_process(false)
+	_heat_time = 0.0
 	for bed in beds:
 		bed.going = false
 		bed.voice.stop()
@@ -164,8 +171,27 @@ func ignite(point: Vector3) -> bool:
 		free.voice.play()
 	_eat(free, leaf)
 	set_process(true)
+	set_physics_process(true)
 	Fire.changed()
 	return true
+
+
+# A pile leaves its own ash. Check only for things held above active
+# flames, and leave the can itself out when the leaves burn inside it.
+func _physics_process(dt: float) -> void:
+	_heat_time += dt
+	if _heat_time < 0.20:
+		return
+	var active := false
+	for bed in beds:
+		if bed.going and bed.quiet == 0.0:
+			active = true
+			var can := Holdable.of(field.can) as Carried if bed.in_can else null
+			var hot := bed.hot > 0
+			Fire.scorch_above(get_world_3d(), bed.point, 0.17 if hot else 0.11, 0.36 if hot else 0.19, _heat_time, can)
+	_heat_time = 0.0
+	if not active:
+		set_physics_process(false)
 
 
 func flame_points() -> Array[Vector3]:

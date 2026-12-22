@@ -90,7 +90,7 @@ func _patio_door_and_kitchen_window_sky(t: Node) -> void:
 	view.settle()
 	var dome_vis := false
 	for mi: MeshInstance3D in t.app.house.get_node(ROOM).find_children("*", "MeshInstance3D", true, false):
-		if House.extras(mi).get("dome", false) and mi.is_visible_in_tree() and mi.layers != 0:
+		if House.extras(mi).get("dome", false) and mi.is_visible_in_tree() and (mi.layers & camera.cull_mask) != 0:
 			dome_vis = true
 	t.check("from the kitchen sink, looking out the window draws the 3D back yard and distant sky dome",
 			view.drawn.has("room " + ROOM) and dome_vis)

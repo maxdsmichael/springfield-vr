@@ -20,6 +20,8 @@ var drum: Spin
 var door: Hinge
 var button: PushButton
 var running := false
+var interrupted := false
+var _powered := true
 var runs := 0                     # how many times it has started: for the room's test
 var _timer: Timer
 var _left := 0.0                  # seconds left of this run
@@ -57,6 +59,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_timer.wait_time = KICK
 	_timer.timeout.connect(_kick)
 	add_child(_timer)
+	if Settings.pc_detail:
+		main.house.tidying.connect(stop)
 	print("LAUNDRY %s: drum, %s and button" % [prop.name, door.part.name])
 
 
@@ -65,13 +69,34 @@ func is_shut() -> bool:
 	return absf(door.angle()) < deg_to_rad(3.0)
 
 
+func supply_changed(powered: bool) -> void:
+	_powered = powered
+	if not powered and running:
+		running = false
+		interrupted = true
+		_timer.paused = true   # the drum coasts without further pushes
+		if is_instance_valid(_sound):
+			_sound.stream_paused = true
+	elif powered and interrupted:
+		if not is_shut():
+			stop()
+		elif prop.name == &"washer":
+			start()   # dryer waits for a fresh push
+
+
 func start() -> void:
-	if running:
+	if running or not _powered:
 		return
 	if not is_shut():
 		Sounds.play("laundry_done", button.part.global_position, -8.0, 1.4)   # a short, cross buzz: shut it first
 		return
 	running = true
+	if interrupted:
+		interrupted = false
+		_timer.paused = false
+		if is_instance_valid(_sound):
+			_sound.stream_paused = false
+		return
 	runs += 1
 	_left = RUN
 	_sound = Sounds.play("%s_run" % prop.name, drum.part.global_position, -2.0)
@@ -81,10 +106,12 @@ func start() -> void:
 
 # The lid or door opened, or "Tidy the room": the motor stops, and the drum runs down by itself.
 func stop() -> void:
-	if not running:
+	if not running and not interrupted:
 		return
+	interrupted = false
 	running = false
 	_timer.stop()
+	_timer.paused = false
 	if is_instance_valid(_sound):
 		_sound.stop()
 		_sound.queue_free()
@@ -93,6 +120,8 @@ func stop() -> void:
 
 # Each push keeps the drum turning at its speed, against its drag. At the end of the run, the buzzer.
 func _kick() -> void:
+	if not running:
+		return
 	_left -= KICK
 	if _left <= 0.0:
 		stop()

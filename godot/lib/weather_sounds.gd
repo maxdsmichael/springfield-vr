@@ -155,11 +155,11 @@ func change(mode: String, season: String, hour: float) -> void:
 	# Spring's crickets chirp slower, and so a little lower: the nights are still cool.
 	players.crickets.pitch_scale = 0.9 if season == "spring" else 1.0
 	_bird.stop()
-	if mode not in ["rain", "storm"]:
+	if mode not in ["rain", "storm", "hurricane"]:
 		canopy.stop()
 		_at_rim = false
 		_route(_walls.yard_bus)
-	if mode != "storm":
+	if mode != "storm" and mode != "hurricane":
 		thunder.stop()
 	for cue: String in BEDS:
 		_level(cue, 0.0)
@@ -296,9 +296,13 @@ func _within(check: String, distance: float, on_off: Vector2) -> bool:
 
 # Follow the rim every frame. You can hold it over something else and
 # still hear its patter to one side without quieting the open rain.
+func _rain_level(gust: float) -> float:
+	return .18 + .82 * smoothstep(0.0, .58, gust) if _mode == "hurricane" else 1.0
+
+
 func listen(eye: Vector3, right: Vector3, storm: bool, gust: float, dt: float) -> void:
 	var disk := _cover.canopy.origin
-	var roof := _cover.under_roof(eye)
+	var roof := _cover.in_rain_shadow(eye)
 	var sheltered := canopy.listen(eye, right, roof, storm, gust, dt)
 	var near := canopy.wet > 0.0
 	if _at_rim != near:
@@ -307,6 +311,8 @@ func listen(eye: Vector3, right: Vector3, storm: bool, gust: float, dt: float) -
 	var tree := _cover.tree
 	var in_tree := roof and tree.has_volume() and eye.y < tree.position.y and tree.get_center().distance_squared_to(eye) < 5.5
 	var open := (0.66 + 0.26 * gust) * (1.0 - 0.78 * sheltered)
+	var level := _rain_level(gust)
+	open *= level
 	if in_tree:
 		open *= 0.40
 	elif roof:
@@ -316,7 +322,7 @@ func listen(eye: Vector3, right: Vector3, storm: bool, gust: float, dt: float) -
 	# The close microphone picks up the low drum of the fabric. Leave
 	# headroom for its peaks as the ambience falls away.
 	var nylon := (0.088 + 0.26 * sheltered) * (0.79 + 0.27 * gust) * canopy.wet
-	_level("rain_nylon", nylon, disk if near else Vector3.INF)
+	_level("rain_nylon", nylon * level, disk if near else Vector3.INF)
 
 
 func nearby(eye: Vector3, wind: Vector2, gust: float, outlets: PackedVector3Array) -> void:
@@ -326,10 +332,14 @@ func nearby(eye: Vector3, wind: Vector2, gust: float, outlets: PackedVector3Arra
 	roof.y = tree.position.y
 	var to_tree := eye.distance_to(roof) if tree.has_volume() else INF
 	var near_tree := 1.0 - smoothstep(2.4, 5.4, to_tree) if _within("boards", to_tree, BOARDS) else 0.0
+	near_tree *= _rain_level(gust)
 	_level("rain_wood", near_tree * (0.69 + 0.18 * gust), roof)
 	_level("rain_leaves", near_tree * (0.58 + 0.35 * gust), leaves)
 	var outdoors := not _walls._ears.is_empty() and _walls.view._yards.has(_walls._ears[0])
-	_level(_wind, 0.0 if _within("under tree", to_tree, UNDER_TREE) else (1.0 - near_tree) * (0.045 + 0.34 * gust * gust))
+	var wind_bed := .045 + .34 * gust * gust
+	if _mode == "hurricane":
+		wind_bed += .25 * gust
+	_level(_wind, 0.0 if _within("under tree", to_tree, UNDER_TREE) else (1.0 - near_tree) * wind_bed)
 	var nearest := Vector3.INF
 	var distance := GUTTER.y
 	for point in outlets:
@@ -338,7 +348,7 @@ func nearby(eye: Vector3, wind: Vector2, gust: float, outlets: PackedVector3Arra
 			nearest = point
 			distance = d
 	var gutter := _within("rain_gutter", distance if outdoors else INF, GUTTER)
-	_level("rain_gutter", (1.0 - smoothstep(1.9, 3.8, distance)) * (0.36 + gust * 0.12) if gutter else 0.0, nearest)
+	_level("rain_gutter", (1.0 - smoothstep(1.9, 3.8, distance)) * (0.36 + gust * 0.12) * _rain_level(gust) if gutter else 0.0, nearest)
 	_pane(eye, wind, gust, 2, "rain_glass", outdoors)
 	_pane(eye, wind, gust, 0, "rain_side", outdoors)
 
@@ -363,4 +373,4 @@ func _pane(eye: Vector3, wind: Vector2, gust: float, axis: int, cue: String, out
 			var into: float = -w.out * (wind.x if axis == 0 else wind.y)
 			amount = clampf(0.13 + 0.24 * gust + 0.29 * maxf(into, 0.0), 0.0, 1.0)
 	var heard := _within(cue, distance, PANE)
-	_level(cue, (0.046 + amount * 0.20) * (1.0 - smoothstep(3.3, 5.5, distance)) if heard else 0.0, near)
+	_level(cue, (0.046 + amount * 0.20) * (1.0 - smoothstep(3.3, 5.5, distance)) * _rain_level(gust) if heard else 0.0, near)

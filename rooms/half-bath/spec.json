@@ -1,5 +1,17 @@
 {
   "room": "half-bath",
+  "pc_edges_mm": {
+    "toilet": 6,
+    "sink": 5,
+    "towel ring": 2,
+    "paper holder": 2,
+    "light switch": 1.5
+  },
+  "pc_meshes": {
+    "toilet tank": "cistern",
+    "toilet tank lid": "cistern-cap",
+    "ceiling lamp": "dome"
+  },
   "about": "The half bath off the kitchen hallway: a toilet, a pedestal sink, a mirror, a towel ring and a paper roll. The bowl and sink pedestal are original porcelain models. Format: docs/room-spec.md.",
   "size": [1.8, 1.64],
   "offset": [9.08, 5.2],

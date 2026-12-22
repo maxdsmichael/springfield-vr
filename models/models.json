@@ -1,4 +1,54 @@
 {
+  "urinal": {
+    "file": "urinal.glb",
+    "title": "Wall-hung porcelain urinal with flush valve and recessed strainer",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_urinal.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "pc_fittings": {
+    "file": "pc_fittings.glb",
+    "title": "PC furniture, lighting, bathroom fixtures, electronics, toaster, sliced bread, car washer reservoir and moving controls",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_pc_fittings.py",
+    "licence": "CC0-1.0"
+  },
+  "pc_sofa": {
+    "file": "pc_sofa.glb",
+    "title": "Upholstered sofa with button tufts, rolled arms and piped cushions",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_pc_detail.py",
+    "licence": "CC0-1.0"
+  },
+  "pc_mug": {
+    "file": "pc_mug.glb",
+    "title": "Glazed mug with a rolled lip and tapered handle",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_pc_detail.py",
+    "licence": "CC0-1.0"
+  },
+  "pc_bowl": {
+    "file": "pc_bowl.glb",
+    "title": "Footed bowl with a rounded rim",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_pc_detail.py",
+    "licence": "CC0-1.0"
+  },
+  "pc_dessert_plate": {
+    "file": "pc_dessert_plate.glb",
+    "title": "Double stripe dessert plate with a recessed foot",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_pc_detail.py",
+    "licence": "CC0-1.0"
+  },
+  "pc_dessert_spoon": {
+    "file": "pc_dessert_spoon.glb",
+    "title": "Polished dessert spoon with an oval handle",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_pc_detail.py",
+    "licence": "CC0-1.0"
+  },
   "vanity_sink": {
     "file": "vanity_sink.glb",
     "title": "Porcelain vanity with an oval basin and curved spout",
