@@ -349,7 +349,8 @@ def build_saxophone() -> None:
         wire([spot(126, z, 0.0095), spot(128, z, 0.0160)], 0.0019)
     for turn, high, low in ((108, 0.366, 0.222), (126, 0.352, 0.205)):
         wire([spot(turn, 0.424, 0.0095), spot(turn, low, 0.0095)], capped=True)
-        for z in (high, low + 0.008):
+        # Support the upper ends behind the little-finger keys as well.
+        for z in (0.423, high, low + 0.008):
             post(spot(turn, z, 0.0095), wall(z))
     cup(spot(100, 0.502), around(100), 0.0135, [rail(0.513)])   # G sharp, over the bell's rim
 
