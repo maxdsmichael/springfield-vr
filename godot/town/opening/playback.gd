@@ -11,7 +11,7 @@ const TILT := 0.30         # radians the desktop view lifts toward the clouds as
 const LINGER := 2.6        # seconds the controls stay once nothing asks for them
 const LOUD := -2.0         # decibels
 const SYNC_WINDOW := 0.5 / 72.0   # half a display frame at 72 Hz
-enum Phase { REST, ENTER, RUN, LEAVE, RETURN }
+enum Phase { REST, ENTER, FIRST_PICTURE, RUN, LEAVE, RETURN }
 
 var cinema := false        # on a screen in the world, for a headset. Set before start()
 var paused := false
@@ -117,7 +117,7 @@ func _build_screen() -> void:
 
 
 func running() -> bool:
-	return _phase in [Phase.ENTER, Phase.RUN, Phase.LEAVE]
+	return _phase in [Phase.ENTER, Phase.FIRST_PICTURE, Phase.RUN, Phase.LEAVE]
 
 
 func length() -> float:
@@ -251,7 +251,7 @@ func replay() -> void:
 
 
 func skip() -> void:
-	if _phase == Phase.ENTER:
+	if _phase in [Phase.ENTER, Phase.FIRST_PICTURE]:
 		stop()   # nothing has been shown yet, so there is nothing to fade
 	elif _phase == Phase.RUN:
 		_enter(Phase.LEAVE)
@@ -269,7 +269,7 @@ func stop() -> void:
 # moved: the headset put its own centre somewhere new, which also moves you in the town.
 func recenter(moved := false) -> void:
 	_moved = _moved or moved
-	if cinema and _phase in [Phase.RUN, Phase.LEAVE]:
+	if cinema and _phase in [Phase.FIRST_PICTURE, Phase.RUN, Phase.LEAVE]:
 		_screen.recenter()
 		_wake()
 
@@ -406,12 +406,20 @@ func _take_track() -> AudioStream:
 	return audio
 
 
+# The last mix can predate play(), then the player can report a whole
+# buffer at once. Catch up by up to 125 ms over the half-second fade.
+# After that the soundtrack leads normally, including after a pause.
+static func _mix_position(position: float, since_mix: float, running_for: float) -> float:
+	var mixed := position + since_mix
+	return minf(mixed, running_for * 1.25) if running_for < LIGHTS else mixed
+
+
 # The sound leads, since the ear notices a gap before the eye does. Without it, or once it has ended,
 # the film keeps its own time. The film never steps back.
 func _advance(dt: float) -> void:
 	var next := seconds + minf(dt, 0.1)
 	if _music.playing:
-		var heard := _music.get_playback_position() + AudioServer.get_time_since_last_mix() - _late
+		var heard := _mix_position(_music.get_playback_position(), AudioServer.get_time_since_last_mix(), _age) - _late
 		var gap := heard - next
 		if _resuming:
 			# Audio pauses on a mix boundary. Rejoin it once, holding the paused
@@ -457,6 +465,12 @@ func _process(dt: float) -> void:
 				_tour.camera.global_basis = eye.basis * Basis(Vector3.RIGHT, TILT * u * u)
 			if _age >= DIM:
 				_raise_curtain()
+		Phase.FIRST_PICTURE:
+			# Frame zero has now drawn behind black. The first draw of a new
+			# viewport can take several film frames on a cold start.
+			if _music.stream:
+				_music.play()
+			_enter(Phase.RUN)
 		Phase.RUN:
 			_shade(1.0 - smoothstep(0.0, LIGHTS, _age))
 			if not paused:
@@ -512,9 +526,7 @@ func _roll() -> void:
 	_music.stop()
 	_music.stream_paused = false
 	_music.volume_db = LOUD
-	if _music.stream:
-		_music.play()
-	_enter(Phase.RUN)
+	_enter(Phase.FIRST_PICTURE)
 	_fit()
 	_wake()
 

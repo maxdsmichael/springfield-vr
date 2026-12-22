@@ -97,6 +97,11 @@ func run(app: Node) -> void:
 	_app = app
 	_pilot = app.get_node("Opening")
 	_play = _pilot.playback
+	# The mixer can still report the interval that included loading the first picture.
+	_check(_play._mix_position(.002667, .051478, 0.0) == 0.0, "the mixer clock before F9 cannot skip frame zero")
+	_check(_play._mix_position(.093333, .001654, .012497) < 1.0 / _pilot.RATE, "the first full buffer cannot jump to frame two")
+	_check(is_equal_approx(_play._mix_position(.56, .02, .5), .58), "the mix leads by the end of the fade")
+	_check(is_equal_approx(_play._mix_position(12.0, .004, 12.0), 12.004), "a running soundtrack keeps its sub-buffer timing")
 	# The window and button tests wait for the return fade. The live town
 	# has already resumed gusts by then. Use steady air for those comparisons.
 	# The storm test compares the exact hand-off before the first live tick.
@@ -270,6 +275,9 @@ func _sound() -> void:
 		return
 	var was := _state()
 	_play.start()
+	var ready := await _wait(func() -> bool: return _play._phase in [_play.Phase.FIRST_PICTURE, _play.Phase.RUN])
+	_check(ready and _play._phase == _play.Phase.FIRST_PICTURE and _play.seconds == 0.0
+			and not _play._music.playing, "the first picture draws before the soundtrack clock starts")
 	await _wait(_rolling)
 	_check(_play._music.playing, "the recording starts with the film")
 	_check(AudioServer.is_bus_mute(0) or AudioServer.is_bus_solo(_play._mix), "the film has the sound to itself")
