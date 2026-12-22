@@ -37,6 +37,13 @@ func site_of(room: String) -> int:
 	return _sites.get(room, _sites.get(room.get_slice("-", 0), _sites.home))
 
 
+# Let the water already in the connecting pipe through first. A full
+# stack then holds up both openings of a sink until the main clears.
+func drain_basin(id: StringName, litres: float) -> float:
+	var site := site_of(String(id).get_slice("/", 0))
+	return 0.0 if _waiting.has(site) else _grid.sewer(site, litres)
+
+
 func receive(id: StringName, kind: StringName, litres: float) -> void:
 	var storm := kind in [&"storm_runoff", &"roof_runoff", &"sump"] or id == &"basement/laundry sump"
 	var site := site_of(String(id).get_slice("/", 0))

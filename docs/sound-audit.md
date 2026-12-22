@@ -251,7 +251,7 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `drop_glass_3.ogg` | Glass landing on a hard counter. CC0. |
 | `doorbell_ding.ogg` | Recorded Freesound edit. CC0. |
 | `doorbell_dong.ogg` | Recorded Freesound edit. CC0. |
-| `drain_gurgle.ogg` | Keep. CC0 recording of a bath draining. |
+| `drain_gurgle.ogg` | Keep. CC0 recording of a bath draining. A backed-up sink should gurgle once when the sewer can take its water again. |
 | `drain_lever.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `drill_whir.wav` | Recorded Freesound edit. CC0. |
 | `dryer_run.ogg` | Keep. CC BY 4.0 recording of a clothes dryer running. |
