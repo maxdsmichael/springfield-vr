@@ -1598,5 +1598,101 @@
     "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_school.py",
     "licence": "CC0-1.0",
     "coloured": true
+  },
+  "coat_stand": {
+    "file": "coat_stand.glb",
+    "title": "Wooden coat stand with a coat and a hat",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_town_props.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Turned pole, four hooks, a brass umbrella hoop and a rimmed foot that works as a drip tray."
+  },
+  "water_cooler": {
+    "file": "water_cooler.glb",
+    "title": "Office water cooler with a bottle and paper cups",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_town_props.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Folded steel cabinet, two taps, a drip tray, a part-full bottle and a cup tube on the east side."
+  },
+  "record_box": {
+    "file": "record_box.glb",
+    "title": "Lidded cardboard record box",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_town_props.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "A printed paper label on the south side and a hand hole at each end."
+  },
+  "record_box_open": {
+    "file": "record_box_open.glb",
+    "title": "Open record box with folders",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_town_props.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "The same box with tabbed folders showing and its lid leaning on the east end."
+  },
+  "library_steps": {
+    "file": "library_steps.glb",
+    "title": "Three wooden library steps with a hand pole",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_town_props.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "They climb north. Baize treads and a brass-topped pole on the east side."
+  },
+  "log_basket": {
+    "file": "log_basket.glb",
+    "title": "Cane basket of split logs",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_town_props.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "fire_irons": {
+    "file": "fire_irons.glb",
+    "title": "Fireside stand with a poker, a brush and a shovel",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_town_props.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "table_lamp": {
+    "file": "table_lamp.glb",
+    "title": "Brass reading lamp with a green glass shade",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_town_props.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Unlit. The shade tips towards the south."
+  },
+  "paper_basket": {
+    "file": "paper_basket.glb",
+    "title": "Wastepaper basket with crumpled sheets",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_town_props.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "One sheet has missed and lies on the floor beside it."
+  },
+  "loose_papers": {
+    "file": "loose_papers.glb",
+    "title": "Typed sheets and a pen",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_town_props.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "side_chair": {
+    "file": "side_chair.glb",
+    "title": "Slatted wooden side chair with a seat cushion",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_town_props.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "It faces south."
   }
 }
