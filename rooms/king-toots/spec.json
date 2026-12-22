@@ -1,0 +1,53 @@
+{
+  "room": "king-toots",
+  "about": "King Toot's Music Store. A street display and a recessed entrance face Walnut Street. The instrument stands, sales counter and window plinth are solid. The loose alto uses the same playing behaviour as Lisa's.",
+  "size": [9.0, 10.0],
+  "offset": [9.92, -85, -0.34],
+  "ceiling": 3.6,
+  "wall_thickness": 0.06,
+  "skirting": {"height": 0.12, "depth": 0.018},
+  "floor_surface": "wood",
+  "colours": {
+    "wall": "#C37A6B", "skirting": "#623535", "floor": "#BC815B", "ceiling": "#F3D796",
+    "sky": "#8FC9F0", "beyond": "#52352C", "walnut": "#743632", "maple": "#D69253",
+    "counter": "#C2C3C9", "felt": "#266E6E", "plinth": "#794336", "sky blue": "#8ECEDC",
+    "stand": "#2F2737", "door": "#812936", "frame": "#8D4727", "knob": "#DDA858"
+  },
+  "openings": [
+    {"name": "street", "wall": "south", "type": "square", "from": 6.62, "width": 1.8, "height": 2.3, "open": true},
+    {"name": "instrument display", "wall": "south", "type": "window", "from": 0.76, "width": 5.34, "sill": 0.39, "height": 2.24}
+  ],
+  "props": [
+    {"name": "shop alto", "tag": "grabbable", "material": "metal", "mass": 1.5, "behaviour": "saxophone",
+     "source": {"model": "saxophone"}, "fit": {"z": 0.715}, "at": {"x": 4.26, "y": 4.12, "z": {"bottom": 0.862}}}
+  ],
+  "boxes": [
+    {"name": "display base", "colour": "walnut", "box": [[0.64,0.025,0],[6.22,1.13,0.35]]},
+    {"name": "display deck", "colour": "sky blue", "box": [[0.59,0.019,0.35],[6.27,1.18,0.39]]},
+    {"name": "entry left", "colour": "frame", "box": [[6.40,0.02,0],[6.62,0.46,2.3]]},
+    {"name": "entry right", "colour": "frame", "box": [[8.42,0.02,0],[8.64,0.46,2.3]]},
+    {"name": "entry head", "colour": "frame", "box": [[6.40,0.02,2.30],[8.64,0.46,2.46]]},
+    {"name": "counter kick", "colour": "walnut", "box": [[6.84,3.39,0],[7.60,8.29,0.15]]},
+    {"name": "counter cabinet", "colour": "plinth", "box": [[6.79,3.34,0.15],[7.65,8.34,1.00]]},
+    {"name": "counter top", "colour": "counter", "box": [[6.73,3.28,1.0],[7.71,8.4,1.064]]},
+    {"name": "register", "colour": "sky blue", "box": [[6.96,7.32,1.064],[7.52,7.85,1.37]]},
+    {"name": "alto stand", "colour": "plinth", "box": [[3.60,3.60,0],[4.56,4.64,0.74]]},
+    {"name": "alto velvet", "colour": "felt", "box": [[3.55,3.55,0.74],[4.61,4.69,0.798]]},
+    {"name": "sax stand foot", "surface": "metal", "colour": "stand", "box": [[4.125,3.997,0.798],[4.385,4.257,0.823]]},
+    {"name": "sax stand cup", "surface": "metal", "colour": "stand", "box": [[4.205,4.047,0.823],[4.305,4.247,0.86]]},
+    {"name": "sax stand post", "surface": "metal", "colour": "stand", "box": [[4.145,4.087,0.823],[4.165,4.107,1.238]]},
+    {"name": "sax stand yoke", "surface": "metal", "colour": "stand", "box": [[4.165,4.087,1.218],[4.222,4.107,1.238]]},
+    {"name": "brass stand", "colour": "plinth", "box": [[3.60,6.02,0],[4.56,8.24,0.51]]},
+    {"name": "brass velvet", "colour": "felt", "box": [[3.55,5.97,0.51],[4.61,8.29,0.57]]},
+    {"name": "woodwind case", "colour": "walnut", "box": [[0.02,2.25,0],[0.70,5.80,0.70]]},
+    {"name": "woodwind top", "colour": "maple", "box": [[0.02,2.20,0.70],[0.75,5.85,0.76]]},
+    {"name": "bass platform", "colour": "plinth", "box": [[0.02,6.34,0],[1.14,9.94,0.16]]},
+    {"name": "drum platform", "colour": "plinth", "box": [[1.22,9.03,0],[7.94,9.96,0.16]]},
+    {"name": "reed cabinet", "colour": "walnut", "box": [[8.60,3.37,0],[8.98,8.38,1.16]]}
+  ],
+  "cameras": [
+    {"name": "1-aisle", "eye": [7.52,1.22,1.58], "look": [4.8,5.8,1.26]},
+    {"name": "2-window", "eye": [2.0,7.8,1.65], "look": [4.9,1.2,1.2]}
+  ],
+  "checks": {"ceiling": [3.59,3.61], "tops": {"counter top": [1.06,1.07], "display deck": [0.38,0.40], "alto velvet": [0.79,0.80]}}
+}

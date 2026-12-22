@@ -5,7 +5,7 @@ import sys
 
 import bpy
 import bmesh
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
 from room_acoustics import Survey, finish
@@ -86,27 +86,33 @@ graph = bpy.context.evaluated_depsgraph_get()
 entrance = next((o for o in bar_spec['openings'] if o['name'] == 'street'), None)
 
 
-def clear_entrance(part):
-    """Exchange the middle booth for a walk-in entrance, including the dado behind it."""
+def refit(part, name, collection):
+    """Keep all three booths. Open the dado under the east fan instead."""
     if not bar or not entrance or not part.vertices:
         return
-    left = entrance['from'] - offset.x
+    if collection == '12':
+        part.transform(Matrix.Translation((0, -.25, 0)))
+    elif name in ('Dartboard', 'Wire') and collection == '07':
+        part.transform(Matrix.Translation((0, -4.095, 0)))
+    elif ((collection == '07' and name in ('Jukebox', 'Speaker', 'Speaker slat', 'Record window', 'Selector'))
+          or (collection == '14' and name in ('Single', 'Index', 'Speaker lattice'))):
+        part.transform(Matrix.Translation((0, -3.78, 0)))
+    elif name in ('Fan plate', 'Fan', 'Vent blade', 'Hub'):
+        for v in part.vertices:
+            v.co.z = 2.35 + (v.co.z - 2.168) * .56
+            v.co.y *= .56
+    if name not in ('Panel trim', 'Bead') or min(v.co.x for v in part.vertices) < offset.x - .12:
+        return
+    if min(v.co.z for v in part.vertices) >= entrance['height']:
+        return
+    left = entrance['from'] - offset.y
     right = left + entrance['width']
-    if min(v.co.y for v in part.vertices) > 1.2 - offset.y:
-        return
-    if max(v.co.x for v in part.vertices) <= left or min(v.co.x for v in part.vertices) >= right:
-        return
     bm = bmesh.new()
     bm.from_mesh(part)
-    for point, normal in [((left, 0, 0), (1, 0, 0)), ((right, 0, 0), (1, 0, 0)),
-                          ((0, 1.2 - offset.y, 0), (0, 1, 0)), ((0, 0, entrance['height']), (0, 0, 1))]:
-        bmesh.ops.bisect_plane(bm, geom=list(bm.verts)+list(bm.edges)+list(bm.faces),
-                               plane_co=point, plane_no=normal, dist=0.00001)
-    cut = []
-    for face in bm.faces:
-        x, y, z = face.calc_center_median()
-        if left < x < right and y < 1.2 - offset.y and z < entrance['height']:
-            cut.append(face)
+    for y in (left, right):
+        bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces),
+                               plane_co=(0, y, 0), plane_no=(0, 1, 0), dist=.00001)
+    cut = [f for f in bm.faces if left < f.calc_center_median().y < right]
     bmesh.ops.delete(bm, geom=cut, context='FACES')
     bm.to_mesh(part)
     bm.free()
@@ -128,11 +134,11 @@ for obj in scene.objects:
         evaluated.to_mesh_clear()
         continue
     part.transform(evaluated.matrix_world)
-    clear_entrance(part)
+    name = obj.name.split('.')[0]
+    refit(part, name, obj.users_collection[0].name[:2])
     if not part.polygons:
         evaluated.to_mesh_clear()
         continue
-    name = obj.name.split('.')[0]
     if name == 'Lintel':
         # Some studies contain two copies of each rail, exactly coincident.
         key = tuple(sorted(tuple(round(x, 5) for x in v.co) for v in part.vertices))
@@ -140,7 +146,9 @@ for obj in scene.objects:
             evaluated.to_mesh_clear()
             continue
         lintels.add(key)
-    glazing = bar and name in ('Window divider', 'Window frame', 'Diamond', 'Lintel')
+    glazing = bar and name in ('Window divider', 'Window frame', 'Diamond', 'Lintel',
+                             'Door', 'Door casing', 'Door knob', 'Porthole rim', 'Round glass',
+                             'Fastener', 'Glass glint')
     positions, faces, colours = windows if glazing else fixtures
     base = len(positions)
     positions.extend(v.co + offset for v in part.vertices)

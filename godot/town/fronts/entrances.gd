@@ -10,7 +10,7 @@ const INK := Color("292038")
 const CREAM := Color("ffdb8a")
 const METAL := Color("a3b3c7")
 const LEAVES := {
-	"row-03": Color("965043"),
+	"row-03": Color("965043"), "king-toots": Color("ad3036"),
 	"flanders": Color("824584"), "milhouse": Color("b53f35"),
 	"kwik": Color("858D9B"), "plant": Color("4d6381"),
 	"school": Color("396da4"), "school-commons": Color("396da4"), "mansion": Color("774132")
@@ -36,6 +36,8 @@ func setup(app: Node, lots: Array) -> void:
 			for side: int in [-1,1]:
 				_church_leaf(root,side,app.shells.paint)
 			_pews(root, app.player)
+		elif lot.id == "king-toots":
+			_music_leaf(root, app.shells.paint)
 		elif lot.id == "milhouse" or lot.id == "flanders":
 			_residential(root, lot.id, app.shells.paint)
 		else:
@@ -54,6 +56,34 @@ func setup(app: Node, lots: Array) -> void:
 		near.area_exited.connect(_swing.bind(root,sliding,false))
 		root.add_child(near)
 		opened[root.name] = false
+
+
+func _music_leaf(root: Node3D, paint: Material) -> void:
+	var leaf := Node3D.new()
+	root.add_child(leaf)
+	# Hinge against the right return so the open leaf clears the display aisle.
+	leaf.position = Vector3(.88,0,-.399)
+	var b := Batch.new()
+	b.frame.origin.x = -1.76
+	var tint: Color = LEAVES["king-toots"]
+	b.box(Vector3(.88,.344,0),Vector3(1.76,.648,.084),tint)
+	b.box(Vector3(.88,2.185,0),Vector3(1.76,.202,.084),tint)
+	for side in [-1,1]:
+		b.box(Vector3(.88+side*.793,1.376,0),Vector3(.174,1.416,.084),tint)
+		b.box(Vector3(.88,.345,side*.053),Vector3(1.49,.42,.026),Color("832236"))
+		b.box(Vector3(.88,.345,side*.072),Vector3(1.39,.336,.018),tint)
+		b.box(Vector3(.088,1.042,side*.085),Vector3(.102,.141,.114),INK)
+		b.box(Vector3(.088,1.042,side*.162),Vector3(.116,.097,.067),CREAM)
+	for side in [-1,1]:
+		b.box(Vector3(.88+side*.263,1.929,0),Vector3(.012,.323,.015),INK)
+	b.box(Vector3(.88,1.652,0),Vector3(.677,.257,.041),INK)
+	b.lettering("OPEN",Vector3(.88,1.652,.024),.55,.16,CREAM)
+	b.frame = Transform3D(Basis(Vector3.UP,PI),Vector3.ZERO)
+	b.lettering("THANK YOU",Vector3(.88,1.652,.024),.59,.14,CREAM)
+	b.bake(leaf,"Shop door",paint,96)
+	var glass := Batch.new()
+	glass.panel(-.88,1.376,0,1.412,1.416,Windows.CLEAR)
+	glass.bake(leaf,"Glass",_glass,64)
 
 
 func _leaf(root: Node3D, side: int, kind: String, sliding: bool, paint: Material) -> void:
@@ -118,9 +148,9 @@ func _swing(_sensor: Area3D, root: Node3D, sliding: bool, opening: bool) -> void
 	var time := .42 if opening else .74
 	if sliding:
 		time = .62 if opening else .8  # as long as the recorded motor runs
-	var single := root.name == &"milhouse" or root.name == &"flanders"
+	var single := root.name in [&"milhouse", &"flanders", &"king-toots"]
 	for i in (1 if single else 2):
-		var sign_x := -1 if i == 0 else 1
+		var sign_x := -1 if i == 0 and root.name != &"king-toots" else 1
 		var target := sign_x * (-1.57 if opening else 0.0)
 		if sliding:
 			target = sign_x * (1.971 if opening else .984)

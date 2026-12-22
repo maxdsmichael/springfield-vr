@@ -40,6 +40,28 @@ class TownTest(unittest.TestCase):
             self.assertAlmostEqual(abs(lot['street'] - lot['grate'][2]), 3.28)
             self.assertIn(lot['street'], self.plan['roads']['zs'])
 
+    def test_walnut_storefronts(self):
+        bar = self.index['moes']
+        shop = self.index['king-toots']
+        self.assertNotIn('row-16', self.index)
+        x, z, w, d = bar['rect']
+        tavern = json.loads((ROOMS/'moes'/'spec.json').read_text(encoding='utf8'))
+        store = json.loads((ROOMS/'king-toots'/'spec.json').read_text(encoding='utf8'))
+        # The two outer wall faces touch. Neither shop has a side entrance.
+        self.assertAlmostEqual(shop['rect'][0] - (x+w), tavern['wall_thickness'] + store['wall_thickness'])
+        self.assertAlmostEqual(z+d, shop['entry'][2])
+        town.turn_tavern(tavern)
+        for lot, spec in ((bar, tavern), (shop, store)):
+            self.assertTrue(lot['special'])
+            street, = [op for op in spec['openings'] if op.get('open') and op['wall'] != 'north']
+            self.assertEqual(street['wall'], 'south')
+            self.assertAlmostEqual(lot['entry'][0], lot['rect'][0]+street['from']+street['width']/2)
+            self.assertAlmostEqual(lot['entry'][2], z+d)
+        rear, = [op for op in tavern['openings'] if op['wall'] == 'north']
+        self.assertEqual(rear['name'], 'rest rooms')
+        self.assertAlmostEqual(x+rear['from']+rear['width']/2, bar['entry'][0])
+        self.assertEqual(sum(op['wall'] == 'west' for op in tavern['openings']), 3)
+
     def test_office_link(self):
         plant = json.loads((ROOMS/'plant'/'spec.json').read_text(encoding='utf8'))
         opening = next(op for op in plant['openings'] if op['wall'] == 'north')

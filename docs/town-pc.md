@@ -15,7 +15,7 @@ The first load builds the city and prepares the room materials. Start outside nu
 | 3 | Milhouse | Pull the duck forward off the collector shelf. |
 | 4 | Springfield Elementary | Open the upper drawer of the teacher’s desk and take the ruler. |
 | 5 | Kwik-E-Mart | Walk behind the checkout, ring up a sale and fill a mug at the Squishee machine. |
-| 6 | Moe’s Tavern | Take a shot at the existing pool table. |
+| 6 | Moe’s Tavern and King Toot’s | Play pool on the left or walk along the storefront to the right and try the alto sax inside King Toot’s. |
 | 7 | Power plant | Match the green columns to yellow with the three dials, press Start and take the runner to the office. |
 | 8 | Burns Manor | Walk through the gallery and lift a cup in the reception room. |
 | 0 | First Church | Read the sign to the right of the front walk. Press O to play the organ. |

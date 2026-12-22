@@ -10,6 +10,7 @@ const TARGETS := {
 	"school": ["foyer mail", "chalk eraser", "teacher ruler"],
 	"school-commons": ["corridor lunch box", "milk carton one", "play ball"],
 	"kwik": ["counter snack box", "coffee station mug 1", "cooler soda can 1"],
+	"king-toots": ["shop alto"],
 	"plant": ["console mug", "lunch pail", "counter mug"],
 	"plant-office": ["inbox letters", "coffee mug", "memo folder"],
 	"mansion": ["mail", "tea cup south", "berry pie"],
@@ -191,6 +192,8 @@ func _carry(room: String, item: Carried) -> void:
 		await _frames(5)
 		var rise := _centre(item).y - before.y
 		_check(_app.grabber.held(_hand) == item and rise > .13, label + " lifted %.3f m" % rise)
+		if room == "king-toots":
+			await _try_alto(item)
 		# Set down close to the support to avoid shattering a glass or mug.
 		for i in 20:
 			_hand.global_position = target + Vector3.UP * (.242 - .011*(i+1))
@@ -201,6 +204,29 @@ func _carry(room: String, item: Carried) -> void:
 	_down = false
 	await _frames(7)
 	_check(_app.grabber.held(_hand) == null and item.holder == null, label + " released")
+
+
+func _try_alto(item: Carried) -> void:
+	var alto: Node = item.looks.get_meta("behaviour")
+	var original: Callable = _app.grabber.trigger
+	var start := _hand.global_position
+	var count: int = alto.notes_played
+	_app.grabber.trigger = func(c: XRController3D) -> bool: return c == _hand
+	await _frames(4)
+	_check(alto.notes_played == count, "shop alto silent away from mouth")
+	_app.grabber.trigger = original
+	for i in 3:
+		var offset: Vector3 = _rig.head.global_transform * alto.MOUTH - alto.mouthpiece()
+		await _reach(_hand.global_position, _hand.global_position + offset, 23)
+		await _frames(6)
+	_app.grabber.trigger = func(c: XRController3D) -> bool: return c == _hand
+	await _frames(6)
+	_check(alto.at_mouth() and (alto.notes_played > count or alto.solo != null),
+			"shop alto plays at the mouth")
+	_app.grabber.trigger = original
+	await _frames(4)
+	_check(not alto._blowing, "shop alto stops on release")
+	await _reach(_hand.global_position, start, 29)
 
 
 func _pool() -> void:

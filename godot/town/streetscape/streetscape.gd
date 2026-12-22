@@ -246,9 +246,9 @@ func _apply_lantern_state() -> void:
 
 func _clear_previous_build() -> void:
 	_keep_off_rects.clear()
-	# The greenway, tavern alley and loading aprons are used by pedestrians.
+	# The greenway, booth windows and loading aprons are used by pedestrians.
 	# The last two are the drives of the houses on either side of 742.
-	for bounds: Rect2 in [Rect2(-4.7,84.8,19.7,6.6), Rect2(92,4,16,7.3),
+	for bounds: Rect2 in [Rect2(-6,84.8,25,6.6), Rect2(-6,70,8.2,15), Rect2(92,4,16,7.3),
 			Rect2(4,21,4,53), Rect2(161,156,32,10.9),
 			Rect2(-12.6,4,2.6,9.5), Rect2(44.2,4,2.6,9.5)]:
 		_keep_off_rects.append(bounds)

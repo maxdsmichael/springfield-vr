@@ -95,6 +95,7 @@ func run(app: Node) -> void:
 			print("ROUTE ", name_id, " traversal skipped after failed jump")
 		print("ROUTE STOP ", name_id, " ", "PASS" if failures == bad else "FAIL",
 				" elapsed_ms=", Time.get_ticks_msec() - before)
+	await _walnut(app)
 	var loop := SCHOOL_LOOP.keys()
 	player.spawn(Vector3(SCHOOL_LOOP.hall.x, GRADE, SCHOOL_LOOP.hall.y), 0)
 	await _frames(12)
@@ -111,6 +112,25 @@ func run(app: Node) -> void:
 			" elapsed_ms=", Time.get_ticks_msec() - start)
 	if failures:
 		push_error("ROUTE FAIL %d checks" % failures)
+
+
+# Walk from the bar to the rear door and back, then along the same
+# sidewalk and through the recessed shop entrance to the saxophone.
+func _walnut(app: Node) -> void:
+	head.rotation = Vector3.ZERO
+	player.spawn(places.moes, 0)
+	await _frames(12)
+	var shop: Vector3 = places["king-toots"]
+	var aisle := Vector3(15.225, GRADE, 80.88)
+	var waypoints := [Vector3(6.23, GRADE, 76.28), places.moes, shop,
+			Vector3(shop.x, GRADE, 82.68), aisle, Vector3(shop.x, GRADE, 82.68), shop]
+	for i in waypoints.size():
+		var walked := await _walk(waypoints[i])
+		_record("Walnut", "walk %d" % i, walked, why)
+		if not walked:
+			break
+		if i == 3:
+			_record("king-toots", "door opens", app.get_node("Entrances").opened.get("king-toots",false), why)
 
 
 func _record(place: String, leg: String, ok: bool, detail: String) -> void:

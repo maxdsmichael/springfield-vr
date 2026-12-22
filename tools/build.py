@@ -211,6 +211,9 @@ def house_layout(rooms: list[str], offsets=None) -> dict:
                 town.yard_variant(spec)
     for room, shift in (offsets or {}).items():
         spec = specs[room]
+        if len(shift) == 4:
+            assert shift[3] == -90
+            town.turn_tavern(spec)
         ox, oy, oz = (list(spec.get('offset', [0, 0])) + [0])[:3]
         spec['offset'] = [ox + shift[0], oy - shift[2], oz + shift[1]]
     floor = {}
@@ -352,7 +355,7 @@ def write_house_manifest(house: dict) -> None:
             if len(group) > 1:
                 manifest[destination].update(rooms=group, layout=house_layout(group))
     # Keep the practice room and its tests at their own origin. Only the
-    # separate PC scene uses the common street frame and translated portals.
+    # separate PC scene turns the rooms, their windows and their portals.
     if all(built(r) for r in (*house['rooms'], *town.PLACES, *house['moes']['rooms'], 'town-front-porch', 'town-back-yard')):
         shifts = {room: town.TAVERN for room in house['moes']['rooms']}
         group = rooms + list(town.PLACES) + list(shifts)

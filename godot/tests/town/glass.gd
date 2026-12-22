@@ -4,7 +4,7 @@
 extends Node
 
 const Layers = preload("res://lib/layers.gd")
-const ROOMS := ["moes", "flanders", "milhouse", "plant", "plant-office", "school", "school-commons", "kwik", "mansion"]
+const ROOMS := ["moes", "king-toots", "flanders", "milhouse", "plant", "plant-office", "school", "school-commons", "kwik", "mansion"]
 const RAYS := 35
 
 var _faces := {}
@@ -65,7 +65,8 @@ func _check_window(app: Node, block: String, room: Node3D, box: AABB) -> void:
 		var shape := body.get_child(0) as CollisionShape3D
 		var flags := Layers.WORLD | Layers.HAND_WORLD
 		if shape and shape.shape is BoxShape3D and body.collision_layer & flags == flags:
-			var size: Vector3 = shape.shape.size
+			# Compare world extents. The tavern's long wall faces west in town.
+			var size := (shape.global_transform * AABB(Vector3.ZERO, shape.shape.size)).size
 			sealed = absf(along.dot(size) - width) < .002 and absf(size.y - box.size.y) < .002
 	# A projecting bay has three colliders beyond the two wall cuts.
 	var bay: StaticBody3D = app.shells.get_node("Bay glass")

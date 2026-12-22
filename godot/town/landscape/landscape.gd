@@ -301,7 +301,7 @@ func _prepare_plan(roads: Dictionary, lots: Array) -> void:
 		Rect2(-130.0, -23.0, 4.5, 14.0),    # School playground connector path
 		Rect2(-154.5, -122.0, 56.0, 46.5),  # Burns Manor walled grounds
 		Rect2(90.5, -10.5, 19.0, 22.5),     # Kwik-E-Mart forecourt and parking
-		Rect2(-15.0, 70.5, 44.0, 20.5),     # Moe's Tavern, service lane and shop apron
+		Rect2(-15.0, 70.5, 44.0, 20.5),     # Moe's Tavern, King Toot's and shop apron
 		Rect2(-16.0, 20.0, 68.0, 51.2),     # Market Square and greenway paths
 		Rect2(143.5, 102.5, 67.0, 64.5),    # Sector 7G plant, towers and utility yard
 		Rect2(-82.0, 100.0, 54.0, 68.0),    # Rose Gardens park

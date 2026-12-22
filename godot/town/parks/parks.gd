@@ -181,10 +181,10 @@ func _flowers(x: float, z: float, width: float) -> void:
 
 
 func _market_square() -> void:
-	_path(0, -8.5, 4, 51)
+	_path(0, -10.8, 4, 46.4)
 	_path(13, 0, 64, 4.2, 0.018)
-	_path(3.2, 15.5, 8.4, 3, 0.019)
-	_path(6.4, 22.4, 2.2, 13.2)
+	_path(-3.75, 12.1, 11.5, 2.6, 0.019)
+	_path(-7.9, 13.6, 2.6, .8)
 	_path(16, 0, 21, 17, 0.022, BRICK)
 	_path(16, 0, 20, 16, 0.026, IVORY)
 	_path(16, 0, 19.5, 15.5, 0.03)
@@ -205,7 +205,7 @@ func _market_square() -> void:
 	_blossom_bed(Vector3(0, 0, -20))
 
 
-# The front door of 742 looks straight down the greenway at the door of Moe's. This bed stands between
+# The front door of 742 looks down the greenway towards the back of Moe's. This bed stands between
 # them, so the tavern appears only as you walk round. Its shape is fixed. A draw from _random here would
 # rearrange every garden after it.
 func _blossom_bed(p: Vector3) -> void:

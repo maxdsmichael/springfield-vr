@@ -756,7 +756,9 @@ func _load_room(room: String, app: Node, layout: Dictionary = {}) -> void:
 	var scene: Node3D = load(folder + "room.glb").instantiate()
 	scene.name = room
 	var shift: Array = layout.get("shifts", {}).get(room, [0, 0, 0])
-	scene.position += Vector3(shift[0], shift[1], shift[2])
+	var yaw := deg_to_rad(float(shift[3])) if shift.size() > 3 else 0.0
+	var placement := Transform3D(Basis(Vector3.UP, yaw), Vector3(shift[0], shift[1], shift[2]))
+	scene.transform = placement * scene.transform
 	add_child(scene)
 	_apply_user_models(room, scene)
 	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
@@ -765,7 +767,7 @@ func _load_room(room: String, app: Node, layout: Dictionary = {}) -> void:
 	var shell := RoomOccluder.new(scene)
 	walls.shells[room] = shell
 	var ink := _add_ink(scene, folder)
-	ink.position += Vector3(shift[0], shift[1], shift[2])
+	ink.transform = placement * ink.transform
 	_add_lines(scene, folder, "")
 	var nodes := scene.find_children("*", "Node3D", true, false)
 	for node: Node3D in nodes:   # first, so a behaviour finds its parts' hinges ready

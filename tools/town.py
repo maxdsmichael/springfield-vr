@@ -5,16 +5,35 @@ import random
 XS = [-244, -166, -88, -22, 62, 136, 218, 304]
 ZS = [-154, -68, 16.98, 95, 173, 253, 332]
 GRADE = -0.34
-# The tavern is also a practice scene with its own origin.
-TAVERN = [1.2, GRADE, 85]
-PLACES = ('flanders', 'milhouse', 'school', 'school-commons', 'kwik', 'plant', 'plant-office', 'mansion')
+# The east end of the practice room faces south on Walnut Street.
+TAVERN = [2.2, GRADE, 75.4, -90]
+PLACES = ('flanders', 'milhouse', 'school', 'school-commons', 'kwik', 'plant', 'plant-office', 'mansion',
+          'king-toots')
 NAMES = {'home': '742 Evergreen Terrace', 'flanders': 'Flanders', 'milhouse': 'Milhouse',
          'school': 'Springfield Elementary', 'school-commons': 'School commons', 'kwik': 'Kwik-E-Mart', 'moes': "Moe's Tavern",
-         'plant': 'Sector 7G', 'plant-office': 'Executive office', 'mansion': 'Burns Manor'}
+         'plant': 'Sector 7G', 'plant-office': 'Executive office', 'mansion': 'Burns Manor',
+         'king-toots': "King Toot's Music Store"}
 STREETS = ['Reservoir Drive', 'Westgate', 'Oak Avenue', 'Chestnut', 'Main Street', 'Industrial Way',
            'Foundry Road', 'Eastern Bypass']
 AVENUES = ['Summit Drive', 'Mammon Avenue', 'Evergreen Terrace', 'Walnut Street', 'Power Avenue',
            'Depot Road', 'Riverfront Drive']
+
+
+def turn_tavern(spec):
+    """Rotate the room bounds and openings into the same frame as the town mesh.
+
+    All four Classic rooms turn together. In plan (x, y) becomes (y, -x),
+    so openings running along x now measure from the opposite end.
+    """
+    x, y = spec.get('offset', [0, 0])
+    width, depth = spec['size']
+    spec['offset'] = [y, -x - width]
+    spec['size'] = [depth, width]
+    walls = {'east': 'south', 'south': 'west', 'west': 'north', 'north': 'east'}
+    for op in spec['openings']:
+        if op['wall'] in ('south', 'north'):
+            op['from'] = width - op['from'] - op['width']
+        op['wall'] = walls[op['wall']]
 
 
 def yard_variant(spec):
@@ -75,7 +94,7 @@ LANDMARKS = {
 
 
 # The church stands where this shop would.
-CLEARED = {'C2-s1'}
+CLEARED = {'C2-s1', 'row-16'}  # King Toot's replaces the old music shop.
 
 
 def street_plan(root):
@@ -89,12 +108,16 @@ def street_plan(root):
         w, d = spec['size']
         assert abs(floor-GRADE) < .001
         side = 'north' if room == 'plant-office' else 'south'
-        entrance = next(op for op in spec['openings'] if op['wall'] == 'south')
+        entrance = next(op for op in spec['openings'] if op['wall'] == 'south' and op.get('open'))
         assert entrance['open'] and entrance['width'] >= 1.8
         door = [x+entrance['from']+entrance['width']/2, floor, -y]
         lots.append(parcel(room, room, x, -y-d, w, d, spec['ceiling'], side, True, door))
-    lots.append(parcel('moes', 'moes', -3.98, 77.4, 14.78, 7.6, 2.85, special=True,
-                       entrance=[6.0, GRADE, 85]))
+    bar = json.loads((root/'moes'/'spec.json').read_text(encoding='utf8'))
+    back = json.loads((root/'moes-men'/'spec.json').read_text(encoding='utf8'))
+    depth, width = bar['size']
+    x, _, z, _ = TAVERN
+    rear = back['offset'][0]
+    lots.append(parcel('moes', 'moes', x, z + rear, width, depth - rear, bar['ceiling'], special=True))
     reserved = {'B1', 'B2', 'D2', 'E2', 'D3', 'F4', 'C4', 'G5'}
     # Lanes front on the nearest cross street. The middle stays open for back gardens.
     for i, (west, east) in enumerate(zip(XS, XS[1:])):

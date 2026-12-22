@@ -15,16 +15,25 @@ func setup(camera: Node3D, at: Vector3, material: Material) -> void:
 	add_child(leaf)
 	leaf.position = Vector3(-.744,0,.147)
 	var b := Batch.new()
-	b.box(Vector3(W/2,1.156,0),Vector3(W,2.249,.086),Color("602643"))
+	b.box(Vector3(W/2,1.156,0),Vector3(W,2.249,.086),Color("50223d"))
 	for s: float in [-1,1]:
 		b.frame = Transform3D(Basis(Vector3.UP, 0 if s > 0 else PI),Vector3(0 if s > 0 else W,0,0))
-		b.panel(W/2,1.15,.051,W-.095,2.146,Color("96365a"))
-		var handle := W/2+s*.603
-		b.box(Vector3(handle,1.04,.055),Vector3(.156,.49,.036),RIM)
-		b.box(Vector3(handle,1.04,.079),Vector3(.121,.452,.023),Color("c68a3b"))
-		for h in [.9,1.18]:
-			b.box(Vector3(handle,h,.116),Vector3(.049,.048,.09),RIM)
-		b.box(Vector3(handle,1.04,.16),Vector3(.056,.33,.049),Color("edd06f"))
+		b.panel(W/2,1.15,.051,W-.095,2.146,Color("852946"))
+		# A half-round brass push plate sits flush with the free edge.
+		var hub := Vector3(W/2+s*(W/2-.052),1.04,.071)
+		for i in 18:
+			var a := Vector3.UP.rotated(Vector3.BACK, i*PI/18)
+			var c := Vector3.UP.rotated(Vector3.BACK, (i+1)*PI/18)
+			a.x *= s
+			c.x *= s
+			if s < 0:
+				var swap := a
+				a = c
+				c = swap
+			b.face(hub,hub+a*.263,hub+c*.263,Color("e9ad54"))
+			b.face(hub+a*.263,hub+a*.28,hub+c*.28,RIM,hub+c*.263)
+			if i%3 == 1:
+				b.box(hub+(a+c)*.115, Vector3.ONE*.024, RIM)
 		b.box(Vector3(W/2,.149,.056),Vector3(W-.116,.157,.029),RIM)
 		b.panel(W/2,.149,.078,W-.146,.129,Color("ad6839"))
 		b.panel(W/2,.199,.085,W-.148,.018,Color("e5af58"))

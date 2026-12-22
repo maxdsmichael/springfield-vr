@@ -30,7 +30,7 @@ const WALLS := ["ed9f84", "ffc975", "abd4bc", "df91af", "9ebae2", "dabe97", "c6a
 const ROOFS := ["78494a", "625478", "336b74", "af5440", "735240"]
 const PAINT := {
 	"flanders": ["d99783", "78517d"], "milhouse": ["e6b4cb", "c85d3d"],
-	"moes": ["deb989", "723958"], "kwik": ["ecaa46", "7a4a36"],
+	"moes": ["e2ae99", "723958"], "king-toots": ["c66136", "984437"], "kwik": ["ecaa46", "7a4a36"],
 	"plant": ["6092ab", "575076"], "plant-office": ["96b5c8", "475474"],
 	"school": ["e8bda9", "846882"], "school-commons": ["e8bda9", "846882"], "mansion": ["f2cf92", "47726d"]
 }
@@ -112,6 +112,10 @@ func _build(lot: Dictionary) -> void:
 	var h: float = lot.height
 	if _kind == "flanders":
 		h = 5.4
+	elif _kind == "moes":
+		h = 4.18
+	elif _kind == "king-toots":
+		h = 4.48
 	_shell.eave = lot.floor + h - .12
 	_detail.eave = _shell.eave
 	var w := rect.size.x
@@ -148,7 +152,7 @@ func _build(lot: Dictionary) -> void:
 		elif _kind == "school-commons" and normal == Vector3.LEFT:
 			opening = true
 			door = .15
-		if _kind == "moes" and is_front:
+		if _kind in ["moes", "king-toots"] and is_front:
 			door = lot.entry.x - center.x
 		if lot.special:
 			_liner(lot.id, span + .086, lot.height, opening, door)
@@ -161,11 +165,9 @@ func _build(lot: Dictionary) -> void:
 			preload("res://town/fronts/neighbors.gd").new().build(_shell, _detail, lights,
 					span + inset*2, h, _kind == "flanders", self)
 			continue
-		if is_front and (_kind == "moes" or lot.id == "row-16"):
-			_shell.frame.origin.x += door
-			_detail.frame = _shell.frame
-			preload("res://town/fronts/tavern.gd").new().build(_shell, _detail, lights,
-					span + inset * 2, _kind != "moes")
+		if is_front and _kind in ["moes", "king-toots"]:
+			var shopfront := preload("res://town/fronts/tavern.gd") if _kind == "moes" else preload("res://town/fronts/king_toots.gd")
+			shopfront.new().build(_shell, _detail, lights, span + .12, h, _window_cuts(lot.id), door)
 			continue
 		_holes.clear()
 		if lot.special:
@@ -200,17 +202,24 @@ func _build(lot: Dictionary) -> void:
 func _liner(id: String, span: float, h: float, opening: bool, door: float) -> void:
 	var base := _shell.frame
 	_shell.frame = base.rotated_local(Vector3.UP, PI)
+	var cuts := _window_cuts(id)
+	if opening or (id == "plant-office" and base.basis.z == Vector3.BACK):
+		var half := 4.36 if id == "kwik" else 1.0
+		if id in ["moes", "king-toots"]:
+			half = .75 if id == "moes" else .9
+		cuts.append(Rect2(-door - half, 0, 2 * half, 2.3))
+	_shell.pierced(0, h * .5, .022, span, h, _wall.darkened(.46), cuts)
+	_shell.frame = base
+
+
+func _window_cuts(id: String) -> Array[Rect2]:
 	var local := _shell.frame.affine_inverse()
 	var cuts: Array[Rect2] = []
 	for box: AABB in _cuts.get(id, []):
 		var r := local * box
 		if absf(r.get_center().z) < .1 and r.size.z <= .14:
 			cuts.append(Rect2(r.position.x, r.position.y, r.size.x, r.size.y))
-	if opening or (id == "plant-office" and base.basis.z == Vector3.BACK):
-		var half := 4.36 if id == "kwik" else 1.0
-		cuts.append(Rect2(-door - half, 0, 2 * half, 2.3))
-	_shell.pierced(0, h * .5, .022, span, h, _wall.darkened(.46), cuts)
-	_shell.frame = base
+	return cuts
 
 
 # Match the room's cuts directly in wall space. The PC manifest has
@@ -819,7 +828,7 @@ func _hipped(half: float, depth: float, h: float, rise: float) -> float:
 func _flat(w: float, h: float, d: float) -> void:
 	# The tavern has its own raised shopfront at the roof's front edge.
 	# Stop the slab and side caps behind it, keeping the rear lip in place.
-	var inset := .06 if _kind == "moes" else 0.
+	var inset := .06 if _kind in ["moes", "king-toots"] else 0.
 	var depth := d + .2 - inset
 	_shell.box(Vector3(0, h + 0.056, -inset*.5), Vector3(w + 0.2, 0.1, depth), _roof.darkened(0.17))
 	for side in [-1, 1]:
@@ -832,7 +841,7 @@ func _flat(w: float, h: float, d: float) -> void:
 			else:
 				cut = .15
 		_shell.box(Vector3(side * w / 2, h + 0.21, -inset*.5 - (depth-run)*.5), Vector3(0.24, 0.4, run), _roof)
-		if side == 1 and _kind in ["moes", "kwik", "school", "plant"]:
+		if side == 1 and _kind in ["moes", "king-toots", "kwik", "school", "plant"]:
 			continue
 		_shell.box(Vector3(cut * .5, h + 0.2, side * d / 2), Vector3(w + 0.26 - cut, 0.38, 0.22), _roof)
 		_shell.box(Vector3(cut * .5, h + 0.45, side * d / 2), Vector3(w + 0.34 - cut, 0.14, 0.37), CREAM)
@@ -910,7 +919,7 @@ func _drain(outlet: Vector3, h: float) -> void:
 	var out: Vector3 = toward * (Grammar.EAVE - .165) if home else Vector3.ZERO
 	for side: float in [1.0, -1.0]:
 		var z := side * (outlet.z + out.z)
-		if z > 0 and _kind in ["moes", "kwik", "school", "plant"]:
+		if z > 0 and _kind in ["moes", "king-toots", "kwik", "school", "plant"]:
 			_shell.box(Vector3(0, h - 0.012, z-.155), Vector3(width, .10, .13), _roof)
 			continue
 		_shell.box(Vector3(0, h - 0.012, z), Vector3(width, 0.16, 0.17), pipe)

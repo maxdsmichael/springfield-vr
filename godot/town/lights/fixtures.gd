@@ -86,11 +86,24 @@ func setup(app: Node, lots: Array) -> void:
 	_site = app.index["E3-s2"]
 	_grocery(lots[_site], lit)
 	_site = app.index.moes
-	for x in [3.17,8.78]:
+	for x in [4.05,7.95]:
 		_light(Vector3(x,1.52,86.10),Color("ff9953"),3.53,1.56,true)
 	_light(Vector3(6,2.52,85.96),Color("ff5945"),2.79,.81,true)
-	_light(Vector3(5.76,1.96,81.92),Color("ffbc72"),3.4,1.15)
-	_light(Vector3(4.22,2,78.83),Color("ffcd81"),3.6,1.28)
+	_light(Vector3(5.06,1.68,80.20),Color("ffbc72"),3.4,1.15)
+	_light(Vector3(7.35,1.9,79.5),Color("ffcd81"),3.6,1.28)
+	_light(Vector3(6,1.59,76.96),Color("ffdfaa"),3.5,1.76)
+	_site = app.index["king-toots"]
+	var store: Dictionary = lots[_site]
+	var diffusers := Batch.new()
+	var origin := Vector3(store.rect.position.x,store.floor,store.rect.end.y)
+	for at in preload("res://town/taproom/music_store.gd").fixtures():
+		diffusers.frame = Transform3D(Basis(Vector3.RIGHT,PI/2),origin+at-Vector3.UP*.051)
+		diffusers.panel(0,0,0,1.86,.528,Color("fff6cf"))
+	diffusers.bake(self, "Music shop lights", lit, 38)
+	_register(get_child(get_child_count()-1), false)
+	_light(Vector3(13.35,2.12,84.4), Color("ffe5ad"), 4.2, 1.26)
+	for z in [78.0,81.4]:
+		_light(Vector3(14.44,2.62,z), Color("fff1ca"), 6, 1.45)
 	for id: String in ["flanders","milhouse"]:
 		_site = app.index[id]
 		_light(lots[_site].entry + Vector3(-1.18,1.98,.65),WARM,3.8,1.55,true)

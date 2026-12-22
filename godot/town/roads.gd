@@ -15,7 +15,6 @@ const ROAD_RISE: float = 0.007
 const RAMP_CURB_RISE: float = 0.0105
 const WALK_RISE: float = 0.012
 const PLAZA_RISE: float = 0.0132
-const ALLEY_RISE: float = 0.0135
 const CURB_RISE: float = 0.018
 
 const ASPHALT: Color = Color("#63668b")   # looks the same as the street at 742, across the join
@@ -250,16 +249,14 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 	_drain_trench_floors(_forecourts[0], forecourt_holes_0)
 	_drain_trench_floors(_forecourts[1], forecourt_holes_1)
 
-	# Stone gutter borders flanking parks.gd's 2.2 m alley path (x in [11.30, 13.50]) north of z = 85.0.
-	_grass_holes.append(Rect2(10.87, 73.02, 3.12, 11.98))
-	_slab(_marks, 10.87, 73.02, 11.30, 85.00, SKIRT_LOW, ALLEY_RISE, Color("#867a86"), CURB_SIDE, 5)
-	_slab(_marks, 13.50, 73.02, 13.99, 85.00, SKIRT_LOW, ALLEY_RISE, Color("#867a86"), CURB_SIDE, 9)
-
+	# The market path meets the pavement along the three booth windows.
+	_grass_holes.append(Rect2(-5.99, 70.0, 8.12, 15.0))
+	_paving(-5.99, 2.13, 70.0, 85.0, [])
 	_build_disjoint_grass(xs, zs)
 
-	# The west service wing at the tavern is set back from the main bar.
-	for z_wing: float in [78.0, 84.4]:
-		_block(Vector3(-1.39, G + 1.36, z_wing), Vector3(5.18, 2.72, 1.05))
+	# Fill the shoulders on either side of the narrower restroom wing.
+	for x_wing: float in [2.75, 9.25]:
+		_block(Vector3(x_wing, G + 1.4, 72.81), Vector3(1.1, 2.8, 5.18))
 	for x_tow: float in [166.0, 197.0]:
 		var tower: CylinderShape3D = CylinderShape3D.new()
 		tower.radius = 8.45

@@ -90,10 +90,10 @@ func _front(lot: Dictionary, variant: int) -> void:
 				_blue = side < 0
 				_display(Vector3(side * 2.31, 4.087, .651), .76, .46)
 		"moes":
-			_line(Vector3(0, 5.31, .315), 9.64)
+			_line(Vector3(0, 4.25, .259), width)
 			for side: int in [-1, 1]:
-				_line(Vector3(side * 3.13, 3.16, .272), 3.19)
-				_badge(Vector3(side * 3.73, 2.47, .035), .81)
+				_line(Vector3(side * 2.52, 3.16, .235), 2.39)
+				_badge(Vector3(side * 3.31, 2.45, .035), .66)
 		"mansion":
 			_line(Vector3(0, 3.92, .68), 4.18)
 			for side: int in [-1, 1]:
@@ -124,8 +124,8 @@ func _front(lot: Dictionary, variant: int) -> void:
 		"row-15":
 			_line(Vector3(0, 4.88, .17), width - .37)
 			_badge(Vector3(-2.22, 4.034, 0), .82)
-		"row-16":
-			_line(Vector3(0, 3.05, .184), width - .32)
+		"king-toots":
+			_line(Vector3(lot.rect.get_center().x - lot.entry.x, 2.91, .218), width - .18)
 		"row-17":
 			_line(Vector3(0, 4.24, .182), width - .56)
 			for side: int in [-1, 1]:

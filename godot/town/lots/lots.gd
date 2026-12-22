@@ -30,7 +30,7 @@ func setup(glass: Node, lots: Array) -> void:
 	_paint.vertex_color_is_srgb = true
 	_paint.roughness = 0.93
 	for lot: Dictionary in lots:
-		if lot.id not in ["kwik", "moes", "school", "row-03", "plant", "mansion", "flanders", "milhouse"]:
+		if lot.id not in ["kwik", "school", "row-03", "plant", "mansion", "flanders", "milhouse"]:
 			continue
 		_body = StaticBody3D.new()
 		_body.position = lot.entry
@@ -44,7 +44,6 @@ func setup(glass: Node, lots: Array) -> void:
 			"kwik":
 				_market()
 				preload("res://town/opening/garden.gd").new().build(self, glass)
-			"moes": _tavern()
 			"school": _school()
 			"row-03": _churchyard()
 			"plant": _plant()
@@ -176,40 +175,6 @@ func _board(x: float, z: float, slush: bool) -> void:
 		_fine.lettering("FREE ADVICE", Vector3(x, 0.72, z + 0.071), 0.84, 0.19, GOLD)
 		_fine.lettering("NO REFUNDS", Vector3(x, 0.402, z + 0.071), 0.81, 0.13, CREAM)
 
-
-
-func _tavern() -> void:
-	_board(2.69, 1.14, false)
-	var seat := Vector3(-3.63, 0, 0.68)
-	for side in [-1, 1]:
-		var leg: Vector3 = seat + Vector3.RIGHT * side * 0.89
-		_rod(leg + Vector3.BACK * 0.22, leg + Vector3(0, 0.47, 0.18), 0.066, INK)
-		_rod(leg - Vector3.BACK * 0.19, leg + Vector3(0, 0.99, -0.29), 0.057, INK)
-		_mesh.box(leg + Vector3.UP * 0.42, Vector3(0.095, 0.087, 0.58), INK)
-	for i in 4:
-		var color := WOOD.lightened(0.04 * (i % 2))
-		_mesh.box(seat + Vector3(0, 0.47, (i - 1.5) * 0.145), Vector3(2.24, 0.07, 0.133), color)
-		_mesh.box(seat + Vector3(0, 0.61 + i * 0.121, -0.22), Vector3(2.24, 0.11, 0.058), color)
-	_solid(seat + Vector3.UP * 0.25, Vector3(2.24, 0.5, 0.57))
-	_solid(seat + Vector3(0, 0.755, -0.24), Vector3(2.24, 0.51, 0.107))
-	for i in 3:
-		var p := Vector3(-7.75 + (i % 2) * 0.89, 0.42 if i == 2 else 0.0, 0.63)
-		_box(p + Vector3.UP * 0.172, Vector3(0.81, 0.34, 0.51), TEAL if i == 1 else WOOD)
-		for j in 3:
-			_fine.panel(p.x, p.y + 0.07 + j * 0.11, p.z + 0.259, 0.72, 0.025, INK)
-		for j in 8:
-			var bottle := p + Vector3((j % 4 - 1.5) * 0.18, 0.32, -0.106 if j < 4 else 0.106)
-			_rod(bottle, bottle + Vector3.UP * 0.08, 0.071, Color("#552e25"), 0.51, 7)
-			_rod(bottle + Vector3.UP * 0.08, bottle + Vector3.UP * 0.12, 0.035, INK, 1, 7)
-	for x in [-6.1, -2.1, 3.94]:
-		var p := Vector3(x, 0, 1.64)
-		_rod(p, p + Vector3.UP * 0.78, 0.11, STEEL)
-		_rod(p + Vector3.UP * 0.29, p + Vector3.UP * 0.69, 0.113, GOLD)
-		_rod(p + Vector3.UP * 0.46, p + Vector3.UP * 0.57, 0.116, INK)
-		_bud(p + Vector3.UP * 0.78, Vector3(0.11, 0.077, 0.11), STEEL)
-		for i in 3:
-			_fine.panel(x + 0.03 * i - 0.03, 0.33 + 0.045 * i, p.z + 0.116, 0.039, 0.02, WOOD)
-		_solid(p + Vector3.UP * 0.42, Vector3(0.22, 0.84, 0.22))
 
 
 func announce(season: String, mode: String, holiday: String) -> void:

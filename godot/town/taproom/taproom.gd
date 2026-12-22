@@ -8,20 +8,23 @@ const TRIM := Color("74332d")
 const LIP := Color("af5736")
 
 
-func setup(_app: Node, lots: Array) -> void:
+func setup(app: Node, lots: Array) -> void:
 	for lot: Dictionary in lots:
 		if lot.id != "moes":
 			continue
-		# The west annex is part of the lot. Measure from the street door.
-		position = lot.entry - Vector3(4.8, 0, 0)
+		global_transform = app.house.get_node("moes").global_transform
 		var b := Batch.new()
 		_cabinet(b, 2.787, 0)
 		_cabinet(b, 6.813, 2)
-		_window_trim(b, 2.70)
-		_window_trim(b, 6.90)
+		for x in [2.74, 4.80, 6.86]:
+			_window_trim(b, x)
 		b.frame = Transform3D(Basis(Vector3.UP, PI / 2), Vector3(9.6, 0, 0))
 		_window_trim(b, 1.85)
 		_window_trim(b, 5.75)
+		for side in [-1, 1]:
+			b.box(Vector3(3.8 + side*.8, 1.15, -.066), Vector3(.1, 2.3, .14), TRIM)
+		b.box(Vector3(3.8, 2.334, -.066), Vector3(1.7, .068, .14), TRIM)
+		_rear_wall(b)
 		b.frame = Transform3D.IDENTITY
 		_booths(b)
 		_tile(b)
@@ -33,16 +36,42 @@ func setup(_app: Node, lots: Array) -> void:
 		return
 
 
+# This is the landmark straight ahead from the street.
+func _rear_wall(b: Batch) -> void:
+	b.frame = Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0, 0, -3.8))
+	# Carry the wainscot behind the narrow beads, up to the door casing.
+	for s in [-1, 1]:
+		var x: float = s*2.19
+		b.box(Vector3(x, .49, .017), Vector3(3.18,.98,.034), Color("75392d"))
+		b.box(Vector3(x, .06, .036), Vector3(3.18,.12,.072), Color("552523"))
+		b.box(Vector3(x, .98, .037), Vector3(3.18,.07,.074), Color("9b4830"))
+	b.box(Vector3(0, 2.335, .063), Vector3(1.26, .338, .118), TRIM)
+	b.panel(0, 2.335, .125, 1.202, .282, Color("ffdd9d"))
+	b.lettering("REST ROOMS", Vector3(0, 2.335, .13), 1.094, .205, Color("441e28"))
+	# The cork and wire are in the study. Paint alternating scoring sectors.
+	var bull := Vector3(-2.95, 1.648, .151)
+	for i in 20:
+		var a := Vector3.UP.rotated(Vector3.BACK, (i-.5)*PI/10)
+		var c := Vector3.UP.rotated(Vector3.BACK, (i+.5)*PI/10)
+		var wedge := Color("212335") if i%2 == 0 else Color("efd5ad")
+		var ring := Color("d13a31") if i%2 == 0 else Color("27855c")
+		var start := .049
+		for radius: float in [.147, .168, .25, .273]:
+			b.face(bull + a*start, bull + a*radius, bull + c*radius,
+					ring if radius == .168 or radius == .273 else wedge, bull + c*start)
+			start = radius
+
+
 # Leave the glass to the street mesh. A single sheet is visible both ways.
 # These returns stop below the signs and above the upholstered booth caps.
 func _window_trim(b: Batch, x: float) -> void:
 	for side: float in [-1, 1]:
-		var edge := x + side * 0.982
-		b.box(Vector3(edge, 1.73, -0.044), Vector3(0.092, 1.032, 0.096), TRIM)
+		var edge := x + side * 0.979
+		b.box(Vector3(edge, 1.73, -0.044), Vector3(0.078, 1.032, 0.096), TRIM)
 		b.box(Vector3(edge - side * 0.016, 1.73, -0.103), Vector3(0.028, 1.032, 0.022), LIP)
-	b.box(Vector3(x, 2.284, -0.058), Vector3(2.09, 0.076, 0.124), TRIM)
-	b.box(Vector3(x, 1.172, -0.076), Vector3(2.10, 0.084, 0.16), TRIM)
-	b.box(Vector3(x, 1.19, -0.168), Vector3(2.08, 0.028, 0.024), LIP)
+	b.box(Vector3(x, 2.284, -0.058), Vector3(2.05, 0.076, 0.124), TRIM)
+	b.box(Vector3(x, 1.172, -0.076), Vector3(2.05, 0.084, 0.16), TRIM)
+	b.box(Vector3(x, 1.19, -0.168), Vector3(2.05, 0.028, 0.024), LIP)
 
 
 # Each display sits against a frosted panel inside its existing frame.
@@ -84,10 +113,10 @@ func _bottle(b: Batch, foot: Vector3, r: float, h: float, glass: Color, label: C
 	b.panel(foot.x, foot.y+.21*h, foot.z+r*.93+.001, r*1.1, h*.019, glass)
 
 
-# Raised piping and cloth-covered buttons on the four channelled backrests.
+# Raised piping and cloth-covered buttons on the six channelled backrests.
 func _booths(b: Batch) -> void:
-	for x: float in [1.931, 3.55, 6.051, 7.67]:
-		var facing := 1.0 if x == 1.931 or x == 6.051 else -1.0
+	for x: float in [1.931, 3.55, 3.991, 5.609, 6.051, 7.67]:
+		var facing := 1.0 if x in [1.931, 3.991, 6.051] else -1.0
 		b.box(Vector3(x, 1.024, -.582), Vector3(.012, .012, .974), Color("e49a89"))
 		for channel in 5:
 			var at := Vector3(x+facing*.002, .805, -.182-.2*channel)
@@ -104,5 +133,5 @@ func _tile(b: Batch) -> void:
 	b.panel(4.8, 3.8, 0, 9.54, 7.54, Color("142440"))
 	for column in 16:
 		for row in 13:
-			var tint := Color("304779") if (column*3+row)%7 == 0 else Color("2b4172")
+			var tint := Color("536c91") if (column*3+row)%7 == 0 else Color("4a6387")
 			b.panel(.3+column*.6, .32+row*.58, .002, .589, .569, tint)

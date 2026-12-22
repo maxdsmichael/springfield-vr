@@ -1,22 +1,23 @@
 {
   "room": "moes",
-  "about": "Standalone pool room in the Classic tavern. The bed carries the six pockets, cushions, controls, balls and lamps.",
+  "about": "The east end faces Walnut Street in town. Three booths follow the south wall and the long bar runs along the north wall. The west door leads to the restrooms.",
   "size": [9.6, 7.6],
   "ceiling": 2.85,
   "wall_thickness": 0.06,
   "floor_surface": "ceramic",
   "skirting": {"height": 0.10, "depth": 0.015},
   "colours": {
-    "wall": "#825047", "skirting": "#391F29", "floor": "#344D74", "ceiling": "#892337",
+    "wall": "#41674F", "skirting": "#391F29", "floor": "#465577", "ceiling": "#852C3C",
     "sky": "#8FC9F0", "beyond": "#52352C", "wood": "#733533", "apron": "#943B62", "rim": "#43212B",
-    "door": "#542B33", "frame": "#613433", "knob": "#DDA858"
+    "door": "#89443B", "frame": "#85442E", "knob": "#DDA858"
   },
   "openings": [
-    {"name": "street", "wall": "south", "type": "square", "from": 3.8, "width": 2.0, "height": 2.3, "open": true},
+    {"name": "street", "wall": "east", "type": "square", "from": 3.05, "width": 1.5, "height": 2.3, "open": true},
     {"name": "rest rooms", "wall": "west", "type": "square", "from": 3.298, "width": 1.004, "height": 2.04, "open": true,
      "door": {"hinge": "south", "opens": "in", "max": 92}},
-    {"name": "west booth", "wall": "south", "type": "window", "from": 1.76, "width": 1.88, "sill": 1.21, "height": 1.04},
-    {"name": "east booth", "wall": "south", "type": "window", "from": 5.96, "width": 1.88, "sill": 1.21, "height": 1.04},
+    {"name": "west booth", "wall": "south", "type": "window", "from": 1.80, "width": 1.88, "sill": 1.21, "height": 1.04},
+    {"name": "middle booth", "wall": "south", "type": "window", "from": 3.86, "width": 1.88, "sill": 1.21, "height": 1.04},
+    {"name": "east booth", "wall": "south", "type": "window", "from": 5.92, "width": 1.88, "sill": 1.21, "height": 1.04},
     {"name": "pool room side light", "wall": "east", "type": "window", "from": 0.91, "width": 1.88, "sill": 1.21, "height": 1.04},
     {"name": "bar side light", "wall": "east", "type": "window", "from": 4.81, "width": 1.88, "sill": 1.21, "height": 1.04}
   ],
