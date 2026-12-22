@@ -23,8 +23,9 @@ func _ground() -> void:
 	walk([Vector3(38, 0, 4.6), Vector3(41, 0, 4.2), Vector3(45, 0, 4.2)])
 	walk([Vector3(0, -34, 4), Vector3(0, -28, 4), Vector3(0, -20, 4), Vector3(-0.5, -13, 3.4), Vector3(-0.7, -7, 3.2), Vector3(0, 0, 4.2)])
 	# King Toot's shares a wall with Moe's. The alley through to Walnut is west of the tavern.
+	# Start the bend early so the inside edging never folds over itself.
 	# The concrete along the three booth windows begins at world z = 70.
-	walk([Vector3(0, 0, 3.8), Vector3(-0.6, 5.5, 2.8), Vector3(-3.8, 10.6, 2.4), Vector3(-7.6, 13.1, 2.2), Vector3(-7.6, 14, 2.2)])
+	walk([Vector3(0, 0, 3.8), Vector3(-1, 4.2, 2.8), Vector3(-3.4, 7.6, 2.5), Vector3(-6.5, 10.8, 2.2), Vector3(-6.5, 14, 2.2)])
 	walk([Vector3(2.4, -18.4, 2.2), Vector3(7.5, -14.8, 1.8), Vector3(15, -13.7, 1.9), Vector3(24, -13.5, 1.9), Vector3(31.0, -10.0, 1.9), Vector3(35, -4, 2.4)])
 	walk([Vector3(17, 8, 2.6), Vector3(20.5, 11.4, 1.9), Vector3(27, 12.3, 1.8), Vector3(33, 9.6, 1.9), Vector3(35, 4, 2.4)])
 	circle(16, 0, 9)

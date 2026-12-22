@@ -6,7 +6,7 @@ const Lively := preload("res://town/parks/lively.gd")
 # The ways across, as x and z in the world. The first and last points are where the streets come in.
 const WALKS := {
 	"market, east to west": [[-13, 56], [6, 56], [16, 56], [22, 56], [32, 56], [36.5, 52.2], [41, 51.9], [45.4, 56], [51, 56]],
-	"market, from the terrace": [[6, 22], [6, 32], [3.2, 36], [6, 41], [5.3, 49], [6, 56], [5.4, 61.5], [2.2, 66.6], [-1.6, 69.1], [-1.6, 70], [-2, 76], [-2, 85]],
+	"market, from the terrace": [[6, 22], [6, 32], [3.2, 36], [6, 41], [5.3, 49], [6, 56], [5, 60.2], [2.6, 63.6], [-0.5, 66.8], [-0.5, 70], [-2, 76], [-2, 85]],
 	"market, round the bandstand": [[8.4, 37.6], [21, 42.3], [30, 42.5], [37, 46.4], [41, 51.6]],
 	"roses, north to south": [[-55, 103], [-55, 122], [-55, 129.8], [-52.1, 131.1], [-50.8, 134], [-52.1, 136.9], [-55, 138.2], [-55, 150], [-55, 165]],
 	"roses, west to east": [[-80, 134], [-66, 134], [-59.2, 134], [-57.9, 131.1], [-55, 129.8], [-52.1, 131.1], [-50.8, 134], [-40, 134], [-30, 134]],
@@ -61,6 +61,16 @@ func run(app: Node) -> void:
 	get_tree().quit(1 if _bad else 0)
 
 
+func _edging(path: PackedVector3Array) -> void:
+	var edges := preload("res://town/parks/garden.gd").sides(path, .13)
+	for i in range(1, path.size()):
+		var step := path[i] - path[i - 1]
+		for edge in edges:
+			if Vector2(step.x, step.y).dot(edge[i] - edge[i - 1]) <= 0:
+				_check(false, "path edge doubles back at %s" % path[i])
+				return
+
+
 # A person walks each way at 20 cm steps, held clear of the ground by a kerb's height.
 func _walks(app: Node) -> void:
 	var space: PhysicsDirectSpaceState3D = app.get_world_3d().direct_space_state
@@ -77,6 +87,8 @@ func _walks(app: Node) -> void:
 	for park: String in app.get_node("Parks").ways:
 		var plan: Array = app.get_node("Parks").ways[park]
 		for i in plan[1].size():
+			if plan[1][i][0].z >= 1.5:
+				_edging(plan[1][i])
 			for side: float in [-1.0, 0.0, 1.0]:
 				var path: PackedVector3Array = plan[1][i]
 				var pieces := [[]]
