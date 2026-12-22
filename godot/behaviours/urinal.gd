@@ -67,6 +67,7 @@ var handle: PushButton
 var wash := MeshInstance3D.new()
 var voice := AudioStreamPlayer3D.new()
 var drain := WaterDrain.new()
+var _room := ""   # whose meter the rinse is on
 var flushes := 0
 var supplied := 0.0
 var discharged := 0.0
@@ -101,7 +102,8 @@ func setup(prop: MeshInstance3D, main: Node) -> void:
 	wash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	wash.visible = false
 	prop.add_child(wash)
-	drain.drain_id = StringName(prop.name)
+	_room = String((get_meta("room") as Node).name)
+	drain.drain_id = StringName(_room + "/" + prop.name)
 	drain.drain_kind = &"urinal"
 	drain.capture_radius = 0.044
 	drain.slope_radius = 0.14
@@ -244,7 +246,7 @@ static func _litres(t: float) -> float:
 func _start(hand: XRController3D) -> void:
 	if is_processing():
 		return
-	if is_instance_valid(WaterDrain.municipal) and WaterDrain.municipal.dry("moes"):
+	if is_instance_valid(WaterDrain.municipal) and WaterDrain.municipal.dry(_room):
 		return
 	flushes += 1
 	_elapsed = -START
@@ -263,7 +265,7 @@ func _process(dt: float) -> void:
 	var next := _elapsed + dt
 	if is_instance_valid(WaterDrain.municipal) and _elapsed < OFF:
 		var wanted := maxf(0.0, _litres(next) - supplied)
-		var volume := WaterDrain.supply(wanted,"moes")
+		var volume := WaterDrain.supply(wanted, _room)
 		if volume < wanted:
 			# The rinse film follows the admitted volume, even at low pressure.
 			var lo := _elapsed

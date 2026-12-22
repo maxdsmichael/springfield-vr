@@ -537,7 +537,7 @@ static var _puddle_shader: Shader
 static var _sheet_shader: Shader
 static var _puddle_quad: PlaneMesh
 
-var from_main := false
+var from_main := ""   # the room whose tap this is, for its water meter. Empty: not from the main.
 var flow := 0.0:
 	set(value):
 		var changed := (value > 0.0) != (flow > 0.0)
@@ -1815,7 +1815,7 @@ func advance(dt: float) -> void:
 		return
 	if from_main and is_instance_valid(WaterDrain.municipal):
 		# Meter the single feed before it splits on hands or the shower head.
-		var delivered := WaterDrain.supply(flow * FULL * dt)
+		var delivered := WaterDrain.supply(flow * FULL * dt, from_main)
 		if delivered <= 0.0:
 			_hide_unused_pool(0,0,0)
 			if _sound.playing:

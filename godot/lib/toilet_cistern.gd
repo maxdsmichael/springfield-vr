@@ -37,6 +37,7 @@ var _filling := false
 var _last_level := TRAP
 var _sent_l := 0.0
 var _drain: StringName
+var _room := ""   # whose meter the refill is on
 
 
 # Keep the toilet's oval and the whirlpool drawn by its own behaviour.
@@ -87,7 +88,8 @@ func fit(wc: Node, tank: MeshInstance3D, cap: MeshInstance3D, drawings: Dictiona
 	var pool: AABB = wc.water.global_transform * wc.water.mesh.get_aabb()
 	var base := tank.global_transform
 	var front := base.basis.z
-	_drain = StringName(String(wc.get_meta("room").name) + "/toilet")
+	_room = String(wc.get_meta("room").name)
+	_drain = StringName(_room + "/toilet")
 	# The opening begins above the glazed base, beneath the waterline.
 	mouth = Vector2(.233, .073)
 	bottom = mouth
@@ -342,7 +344,7 @@ func _feed(dt: float) -> void:
 	var incoming := 0.0 if held_up else MAIN * valve.share() * dt
 	if not held_down:
 		incoming = minf(incoming, missing)
-	incoming = WaterDrain.supply(incoming)
+	incoming = WaterDrain.supply(incoming, _room)
 	_hiss(incoming > .0000001)
 	if incoming > 0.0:
 		var into_bowl := minf(_bowl_refill, incoming * _bowl_refill / maxf(.000001, missing))
