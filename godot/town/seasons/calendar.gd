@@ -9,14 +9,14 @@ const HOLIDAYS := {
 }
 # A starting point for the four dials. Decorations can stay up in any weather.
 const PRESETS := {
-	"spring": ["Spring rain", "spring", "rain", "day", "none"],
-	"summer": ["Summer dusk", "summer", "clear", "twilight", "none"],
-	"fall": ["Fall", "autumn", "clear", "day", "none"],
+	"spring": ["Spring", "spring", "rain", "day", "none"],
+	"summer": ["Summer", "summer", "clear", "twilight", "none"],
+	"fall": ["Autumn", "autumn", "clear", "day", "none"],
 	"winter": ["Winter", "winter", "snow", "day", "none"],
 	"halloween": ["Halloween", "autumn", "clear", "twilight", "halloween"],
 	"christmas": ["Christmas", "winter", "snow", "night", "christmas"],
 	"hanukkah": ["Hanukkah", "winter", "clear", "night", "hanukkah"],
-	"holidays": ["Holidays", "winter", "flurries", "twilight", "holidays"],
+	"holidays": ["Festive", "winter", "flurries", "twilight", "holidays"],
 	"july4": ["July 4th", "summer", "clear", "night", "july4"],
 	"night": ["Night", "summer", "clear", "night", "none"],
 	"blizzard": ["Blizzard", "winter", "blizzard", "day", "none"],
@@ -32,11 +32,16 @@ var _window: Picker
 var _cursor := Input.MOUSE_MODE_VISIBLE
 var _hud_was_visible := false
 var _filming := false
-var _classic := false
+# A separate selection keeps edits on the opening out of the player's saved forecast.
+var _look := Settings.new()
+var _event := "none"
+var _borrowed := false
+var _morning: RefCounted
 
 
 func setup(town: Node) -> void:
 	_town = town
+	_morning = preload("res://town/opening/morning.gd").new(town)
 	motoring.setup(town)
 	_panel.setup(self)
 	town.panel.add_page("Seasons", _panel)
@@ -64,7 +69,7 @@ func setup(town: Node) -> void:
 func _fit() -> void:
 	var view := get_viewport().get_visible_rect().size
 	var extent := _window.custom_minimum_size
-	var factor := minf(minf((view.x - 32.0) / extent.x, (view.y - 32.0) / extent.y), 0.58)
+	var factor := minf(minf((view.x - 32.0) / extent.x, (view.y - 32.0) / extent.y), clampf(view.x / 2270.0, .51, 1.05))
 	_desktop.scale = Vector2.ONE * maxf(factor, 0.01)
 	_desktop.position = (view - extent * _desktop.scale - Vector2(20, 0)) * Vector2(1, 0.5)
 
@@ -124,7 +129,7 @@ func _house_changed(key: String, _step: int) -> void:
 # The regular House page and the shortcuts must agree with the picker. Use the same saved
 # indices and validations, even when a change came from a shortcut instead of a button.
 func _select(key: String, value: String) -> void:
-	var settings: Settings = _town.settings
+	var settings: Settings = _look if _filming else _town.settings
 	var index: int = settings._option(key).values.find(value)
 	if index >= 0:
 		settings.chosen[key] = index
@@ -143,47 +148,72 @@ func time_of_day(time: String) -> void:
 
 func choose(id: String) -> void:
 	if id == "clear":
-		holiday = "none"
+		_set_event("none")
 		_select("time", "day")
 		forecast("summer", "clear")
 	elif PRESETS.has(id):
 		var p: Array = PRESETS[id]
-		holiday = p[4]
+		_set_event(p[4])
 		_select("time", p[3])
 		forecast(p[1], p[2])
+
+
+func _set_event(id: String) -> void:
+	if _filming:
+		_event = id
+	else:
+		holiday = id
 
 
 func step(key: String, direction: int) -> void:
 	if key == "holiday":
 		var ids := HOLIDAYS.keys()
-		holiday = ids[wrapi(ids.find(holiday) + direction, 0, ids.size())]
+		var index := ids.find(_event if _filming else holiday)
+		_set_event(ids[wrapi(index + direction, 0, ids.size())])
+	elif _filming:
+		_look.step(key, direction)
+		# A paused clock cannot animate a 15 minute loop.
+		if key == "time" and _look.value(key) == "cycle":
+			_look.step(key, direction)
 	else:
 		_town.settings.step(key, direction)
 	_apply()
 
 
 func _apply() -> void:
-	_town._apply_settings()
-	# Decorations can change without a new forecast and its climate_changed signal.
-	if holiday != _town.festivals.holiday:
-		_decorate(_town.weather.season, _town.weather.mode, holiday)
+	if _filming:
+		if _look.season() != "winter" and _look.value("weather") in Settings.SNOW_LEVELS:
+			_look.reset("weather")
+		_town.squalls.end_film()
+		_preview()
+		_town.squalls.begin_film(_town.opening.camera)
+		_town.opening.playback.remix()
+	else:
+		_town._apply_settings()
+		if holiday != _town.festivals.holiday:
+			_decorate(_town.weather.season, _town.weather.mode, holiday)
 	_refresh()
 
 
 func current_preset() -> String:
+	var season: String = _look.season() if _filming else _town.weather.season
+	var mode: String = _look.value("weather") if _filming else _town.weather.mode
+	var event := _event if _filming else holiday
 	for id: String in PRESETS:
 		var p: Array = PRESETS[id]
-		if p[1] == _town.weather.season and p[2] == _town.weather.mode and p[3] == _town.house.time_of_day and p[4] == holiday:
+		if p[1] == season and p[2] == mode and p[3] == _town.house.time_of_day and p[4] == event:
 			return id
 	return ""
 
 
 func _refresh() -> void:
-	var settings: Settings = _town.settings
 	var chosen := current_preset()
-	_panel.refresh(settings, chosen, HOLIDAYS[holiday])
+	if _filming:
+		_town.opening.playback.refresh_picker(_look, chosen, HOLIDAYS[_event])
+		return
+	_panel.refresh(_town.settings, chosen, HOLIDAYS[holiday])
 	if _window:
-		_window.refresh(settings, chosen, HOLIDAYS[holiday])
+		_window.refresh(_town.settings, chosen, HOLIDAYS[holiday])
 
 
 func _decorate(season: String, mode: String, event: String) -> void:
@@ -200,13 +230,34 @@ func dress(season: String, mode: String, event: String) -> void:
 
 func begin_film(classic: bool) -> void:
 	_filming = true
-	_classic = classic
+	_look.chosen = _town.settings.chosen.duplicate()
+	_event = holiday
 	if classic:
-		dress("summer", "clear", "none")
+		_event = "none"
+		_select("season", "summer")
+		_select("weather", "clear")
+		_select("time", "day")
+		_preview()
 	else:
-		_town.opening._cards.set_sky(_town.house.solar_hour, _town.house.overcast,
-				_town.weather.season, _town.weather.mode, holiday)
+		_select("season", _town.weather.season)
+		_select("weather", _town.weather.mode)
+		_set_title()
 	_town.squalls.begin_film(_town.opening.camera)
+	_refresh()
+
+
+func _preview() -> void:
+	_borrowed = true
+	var season := _look.season()
+	var mode: String = _look.value("weather")
+	dress(season, mode, _event)
+	_morning.dress(season, mode, _look.value("time"))
+	_set_title()
+
+
+func _set_title() -> void:
+	_town.opening._cards.set_sky(_town.house.solar_hour, _town.house.overcast,
+			_look.season(), _look.value("weather"), _event)
 
 
 func end_film() -> void:
@@ -214,7 +265,9 @@ func end_film() -> void:
 		return    # skipped during the first fade
 	_filming = false
 	_town.squalls.end_film()
-	if _classic:
+	if _borrowed:
+		_borrowed = false
 		dress(_town.weather.season, _town.weather.mode, holiday)
-	else:
-		_town.opening._cards.set_sky(13.2, 0.0, "summer", "clear", "none")
+		_morning.undress()
+	_town.opening._cards.set_sky(13.2, 0.0, "summer", "clear", "none")
+	_refresh()

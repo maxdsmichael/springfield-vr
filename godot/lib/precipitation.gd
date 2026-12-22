@@ -151,6 +151,14 @@ func _surface(size: Vector2, paint: ShaderMaterial) -> MeshInstance3D:
 
 
 func change(mode: String) -> void:
+	set_picture(mode, cover.driving)
+	drive.change(level)
+	_drip.hide()
+	_until_leak = randf_range(2.0, 5.8)
+
+
+# The opening can borrow the drops without resetting tracks, leaks or snowfall.
+func set_picture(mode: String, driving: bool) -> void:
 	level = Settings.SNOW_LEVELS.get(mode, 0)
 	_snow = level > 0
 	speed = FALL_SPEEDS[level]
@@ -163,17 +171,14 @@ func change(mode: String) -> void:
 	air.set_shader_parameter("whiteout", whiteout)
 	frost = maxf(.12, frost) if _snow else 0.0
 	glass.set_shader_parameter("frost", frost)
-	drive.change(level)
 	visible = _snow or mode in ["rain", "storm", "hurricane"]
-	air.set_shader_parameter("driving", cover.driving)
-	paving.set_shader_parameter("driving", cover.driving)
+	air.set_shader_parameter("driving", driving)
+	paving.set_shader_parameter("driving", driving)
 	air.set_shader_parameter("snow", _snow)
 	for patch in patches:
 		patch.visible = visible and not _snow
 	var count: int = COUNTS[level] if _snow else DOWNPOUR if mode == "storm" else DROPS
 	drops.multimesh.visible_instance_count = SQUALL if whiteout else count * 3 if Settings.pc_detail else count
-	_drip.hide()
-	_until_leak = randf_range(2.0, 5.8)
 
 
 func sunlight(hour: float) -> void:

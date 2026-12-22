@@ -2,57 +2,94 @@ extends PanelContainer
 ## One layout for the PC window and the laser panel. Nothing animates while choosing.
 
 const Badge := preload("res://town/seasons/badge.gd")
-const FIELDS := {"season": "Season", "weather": "Weather", "time": "Time", "holiday": "Holiday"}
+const FIELDS := {"season": "Season", "weather": "Weather", "time": "Time", "holiday": "Decor"}
+const ROWS := [
+	["Seasons", "spring", "summer", "fall", "winter"],
+	["Holidays", "halloween", "christmas", "hanukkah", "july4"],
+	["Specials", "holidays", "night", "blizzard", "hurricane"]
+]
 var _buttons := {}
+var _active: Label
+var _done: Button
 var _values := {}
 
 
-func setup(calendar: Node, desktop := false) -> void:
+func setup(calendar: Node, desktop := false, film := Callable()) -> void:
 	theme = Menu.cartoon(Menu.font())
-	custom_minimum_size = Vector2(1364, 792)
+	var narrow := desktop and film.is_valid()
+	custom_minimum_size = Vector2(944, 1140) if narrow else Vector2(1364, 792)
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_theme_stylebox_override("panel", Menu._box(Menu.CREAM, 6, 36, 8, Vector2(28, 20)))
 	var page := VBoxContainer.new()
-	page.add_theme_constant_override("separation", 21)
+	page.add_theme_constant_override("separation", 17)
 	add_child(page)
 	var heading := HBoxContainer.new()
 	heading.add_theme_constant_override("separation", 20)
 	page.add_child(heading)
-	heading.add_child(_label("Town seasons", 49))
-	var note := _label("Choose winter for snow. Storms flash.", 29)
+	var title := _label("Intro seasons" if film.is_valid() else "Town seasons", 47)
+	heading.add_child(title)
+	_active = _label("", 32)
+	_active.add_theme_color_override("font_color", Menu.WHITE)
+	_active.add_theme_stylebox_override("normal", Menu._box(Menu.TEAL.darkened(.22), 4, 22, 2, Vector2(17, 4)))
+	heading.add_child(_active)
+	var note := _label("Winter unlocks snow. Storms flash.", 28)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	note.add_theme_color_override("font_color", Menu.SUBTEXT)
-	heading.add_child(note)
+	if narrow:
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		page.add_child(note)
+	else:
+		heading.add_child(note)
 	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 18)
-	grid.add_theme_constant_override("v_separation", 17)
+	grid.columns = 4 if narrow else 5
+	grid.add_theme_constant_override("h_separation", 17)
+	grid.add_theme_constant_override("v_separation", 16)
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(grid)
-	for id: String in calendar.PRESETS:
-		var name_tag: String = calendar.PRESETS[id][0]
-		var choice := _button(name_tag, calendar.choose.bind(id))
-		choice.text = ""
-		choice.accessibility_name = name_tag
-		var badge := Badge.new(id)
-		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		choice.add_child(badge)
-		badge.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-		badge.offset_left = 10
-		badge.offset_right = 82
-		var title := _label(name_tag, 31)
-		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		choice.add_child(title)
-		title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		title.offset_left = 79
-		title.offset_right = -8
-		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		choice.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		grid.add_child(choice)
-		_buttons[id] = choice
+	for row: Array in ROWS:
+		if not narrow:
+			var category := _label(row[0], 31)
+			category.add_theme_color_override("font_color", Menu.SUBTEXT)
+			category.custom_minimum_size.x = 157
+			grid.add_child(category)
+		for i in range(1, row.size()):
+			var id: String = row[i]
+			var name_tag: String = calendar.PRESETS[id][0]
+			var choice := _button("", calendar.choose.bind(id))
+			choice.accessibility_name = name_tag
+			var badge := Badge.new(id)
+			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			choice.add_child(badge)
+			badge.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+			badge.offset_left = 7
+			badge.offset_right = 83
+			var caption := _label(name_tag, 28 if name_tag.length() > 9 else 31)
+			caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			choice.add_child(caption)
+			caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			caption.offset_left = 78
+			caption.offset_right = -8
+			caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			if narrow:
+				choice.custom_minimum_size.y = 126
+				badge.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+				badge.offset_left = -38
+				badge.offset_right = 38
+				badge.offset_top = 6
+				badge.offset_bottom = 82
+				caption.offset_left = 2
+				caption.offset_right = -2
+				caption.offset_top = 74
+			choice.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			grid.add_child(choice)
+			_buttons[id] = choice
+	var divider := ColorRect.new()
+	divider.color = Menu.INK
+	divider.custom_minimum_size.y = 4
+	page.add_child(divider)
 	var dials := GridContainer.new()
-	dials.columns = 2
+	dials.columns = 1 if narrow else 2
 	dials.add_theme_constant_override("h_separation", 34)
 	dials.add_theme_constant_override("v_separation", 16)
 	page.add_child(dials)
@@ -61,11 +98,12 @@ func setup(calendar: Node, desktop := false) -> void:
 		row.add_theme_constant_override("separation", 12)
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		dials.add_child(row)
-		var caption := _label(FIELDS[key], 34)
+		var caption := _label(FIELDS[key], 32)
 		caption.custom_minimum_size.x = 160
 		row.add_child(caption)
 		row.add_child(_arrow(key, -1, calendar))
-		var value := _label("", 36)
+		var value := _label("", 34)
+		value.add_theme_stylebox_override("normal", Menu._box(Menu.WHITE, 4, 24, 0, Vector2(8, 6)))
 		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		row.add_child(value)
@@ -77,15 +115,25 @@ func setup(calendar: Node, desktop := false) -> void:
 	var clear := _button("Clear day", calendar.choose.bind("clear"))
 	clear.theme_type_variation = "TabButton"
 	actions.add_child(clear)
+	if film.is_valid():
+		if not narrow:
+			var tip := _label("Only this intro changes.", 30)
+			tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tip.size_flags_stretch_ratio = 1.7
+			tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			actions.add_child(tip)
+		_done = _button("Done", film)
+		actions.add_child(_done)
+		return
 	var classic := _button("Classic intro", calendar.play.bind(true))
 	classic.theme_type_variation = "TabButton"
 	actions.add_child(classic)
-	var walk := _button("Explore", calendar.explore)
+	var walk := _button("Walk here", calendar.explore)
 	walk.theme_type_variation = "PinkButton"
 	actions.add_child(walk)
-	var film := _button("Play remix  (F9)" if desktop else "Play remix", calendar.play.bind(false))
-	film.size_flags_stretch_ratio = 1.24
-	actions.add_child(film)
+	var play := _button("Play Intro  (F9)" if desktop else "Play Intro", calendar.play.bind(false))
+	play.size_flags_stretch_ratio = 1.24
+	actions.add_child(play)
 
 
 func _label(caption: String, font_size: int) -> Label:
@@ -118,11 +166,12 @@ func _arrow(key: String, direction: int, calendar: Node) -> Button:
 
 
 func refresh(settings: Settings, chosen: String, holiday: String) -> void:
+	_active.text = _buttons[chosen].accessibility_name if _buttons.has(chosen) else "Custom"
+	if settings.season() == "summer" and settings.value("weather") == "clear" and settings.value("time") == "day" and holiday == "None":
+		_active.text = "Clear day"
 	for key: String in _values:
 		if key == "holiday":
 			_values[key].text = holiday
-		elif key == "time" and settings.value(key) == "twilight":
-			_values[key].text = "Dusk"
 		else:
 			_values[key].text = settings.shown(key)
 	for id: String in _buttons:
@@ -131,4 +180,4 @@ func refresh(settings: Settings, chosen: String, holiday: String) -> void:
 		var text := button.get_child(1) as Label
 		text.add_theme_color_override("font_color", Menu.WHITE if id == chosen else Menu.INK)
 		text.add_theme_color_override("font_outline_color", Menu.INK)
-		text.add_theme_constant_override("outline_size", 9 if id == chosen else 0)
+		text.add_theme_constant_override("outline_size", 6 if id == chosen else 0)

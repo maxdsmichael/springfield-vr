@@ -131,6 +131,76 @@ func _visit(id: String) -> void:
 	await _frames(2)
 
 
+func _live_edit() -> void:
+	_mix.choose("winter")
+	_press(KEY_ESCAPE)
+	var selected: Dictionary = _app.settings.chosen.duplicate()
+	var drive: Node = _app.weather.fall.drive
+	var player: Transform3D = _app.head.global_transform
+	_mix.play(true)
+	await _rolling()
+	var total: float = drive.total
+	var removed: float = drive.removed
+	var litres: float = _app.grid.roof_collected_litres
+	_play.seconds = 10.2
+	_play._show_frame()
+	var camera: Camera3D = _app.opening.camera
+	var shot := camera.global_transform
+	_press(KEY_F10)
+	await _frames(3)
+	_check(_play._picker.visible and _play.paused, "live picker opens on a held shot")
+	_click(_play._picker._buttons.hurricane)
+	_check(_app.squalls._mode == "hurricane" and _app.weather.mode == "snow", "film storm leaves real snow alone")
+	_check(_play._ambience._bed.stream_paused and _app.weather.fall.visible, "paused weather sound and visible rain")
+	_click(_play._picker._buttons.christmas)
+	_check(_app._night and _app.festivals.holiday == "christmas", "holiday and time while paused")
+	_check(_play.seconds == 10.2 and camera.global_transform.is_equal_approx(shot), "live edits hold the frame")
+	await _picture("intro-picker")
+	_click(_play._picker._done)
+	_check(not _play._picking and _play.paused, "Done stays paused")
+	var down := InputEventMouseButton.new()
+	down.position = Vector2(100, 120)
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	get_viewport().push_input(down, true)
+	var drag := InputEventMouseMotion.new()
+	drag.relative = Vector2(60, -30)
+	drag.position = down.position + drag.relative
+	get_viewport().push_input(drag, true)
+	down.pressed = false
+	get_viewport().push_input(down, true)
+	_check(_play._look.moved and not camera.global_basis.is_equal_approx(shot.basis), "drag turns the frozen camera")
+	_play._look.move(camera, Vector3.FORWARD, 1.6)
+	_press(KEY_F2)
+	_check(_app.squalls._mode == "rain" and camera.global_position.distance_to(shot.origin) > 1.5,
+			"change the rain without losing the new viewpoint")
+	_check(_app.head.global_transform.is_equal_approx(player), "exploring leaves the player in place")
+	await _picture("intro-explore")
+	_press(KEY_H)
+	await _frames(2)
+	_check(not _play._bar.visible and _play.paused, "a clean view while exploring")
+	_press(KEY_H)
+	_press(KEY_SPACE)
+	_check(not _play.paused and camera.global_transform.is_equal_approx(shot), "Space restores the lens before advancing")
+	await _frames(5)
+	_click(_play._bar.seasons)
+	await _frames(2)
+	_check(_play._picking and not _play.paused, "Seasons on the bar keeps playing")
+	var time: float = _play.seconds
+	_click(_play._picker._buttons.fall)
+	await _frames(4)
+	_check(_play.seconds > time and _mix.current_preset() == "fall", "change season on the move")
+	_press(KEY_ESCAPE)
+	_check(not _play._picking and _play.running(), "Esc closes only the picker")
+	_click(_play._bar.explore)
+	_check(_play.paused, "Explore pauses playback")
+	_play.stop()
+	_check(_app.settings.chosen == selected and _mix.current_preset() == "winter", "saved selections survive live edits")
+	_check(drive.removed == removed and drive.total == total and _app.grid.roof_collected_litres == litres,
+			"tracks, snow and water are unchanged")
+	_check(_app.squalls._mode == "snow" and _app.weather.fall.visible and drive.visible, "original precipitation restored")
+
+
 func run(app: Node) -> void:
 	_app = app
 	_play = app.opening.playback
@@ -143,6 +213,13 @@ func run(app: Node) -> void:
 	if "--views" in args and DisplayServer.get_name() != "headless":
 		_folder = args[args.find("--views") + 1]
 	await _frames(14)
+	_check(app.travel._area.text.contains("742"), "first location reflects the porch after spawn")
+	if not "--seasons" in args:
+		_press(KEY_SLASH)
+		_check(app.travel._hint.text == app.travel.HELP, "open the desktop control guide")
+		await _picture("controls")
+		_press(KEY_SLASH)
+		_check(app.travel._hint.text == app.travel.GUIDE, "close the desktop control guide")
 	if "--seasons" in args:
 		_check(_mix.is_open() and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "launch directly into Seasons")
 		_press(KEY_ESCAPE)
@@ -157,6 +234,9 @@ func run(app: Node) -> void:
 	if not _mix.is_open():
 		get_tree().quit(1)
 		return
+	await _live_edit()
+	_press(KEY_F10)
+	await _frames(2)
 	for id: String in _mix.PRESETS:
 		await _visit(id)
 	_press(KEY_ESCAPE)
@@ -201,6 +281,14 @@ func run(app: Node) -> void:
 	_play.seconds = 10.7
 	_play._show_frame()
 	await _picture("season-cinema")
+	_play._left("by_button")
+	await _frames(3)
+	_check(_play._screen._panel.visible, "Y opens Seasons next to the picture")
+	_click(_play._screen.picker._buttons.blizzard)
+	_check(_app.squalls._mode == "blizzard" and _play.paused and _app.head == get_viewport().get_camera_3d(),
+			"cinema edit keeps the headset still")
+	_click(_play._screen.picker._buttons.july4)
+	_play._left("by_button")
 	_play.replay()
 	await _rolling()
 	_check(_play.seconds < 1.5 and app.festivals._fireworks.visible, "replay keeps the mix")

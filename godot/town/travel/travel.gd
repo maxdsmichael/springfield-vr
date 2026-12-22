@@ -35,6 +35,7 @@ var _label := Label3D.new()
 var _hud: CanvasLayer
 var _area: Label
 var _hint: Label
+var _help_open := false
 var _intro: Button
 var _seasons: Button
 var _choice := -1
@@ -58,7 +59,8 @@ var _bridge := false
 var _plant := Vector3.INF
 var _cue_yaw := 0.0
 var _draw := 0.0
-const HELP := "WASD walk   Shift run   Space or right click aim   1–0 travel   [ ] music / grocery   F9 Play Intro   H hide\nLeft click grab   Wheel reach   F use   Q press   Hold C bridge   Esc cursor"
+const GUIDE := "WASD   Walk      Esc   Cursor      /   Controls      H   Hide"
+const HELP := "WASD   Walk      Shift   Run      Space or right click   Aim\n1–0   Travel      [   Music room      ]   Grocery      Esc   Cursor\nLeft click   Grab      Wheel   Reach      F   Use      Q   Press      C   Pool bridge\nF9   Play Intro      F10   Seasons      /   Close controls      H   Hide"
 const BRIDGE_HELP := "Pool   Hold C on cloth behind the white. Hold left click for the back hand.\nMove sideways to aim, pull back, then stroke forward. Release both to reset."
 var _driving := false
 
@@ -134,17 +136,23 @@ func _build_hud() -> void:
 		item.add_theme_color_override("font_outline_color", Color("151627"))
 		item.add_theme_constant_override("outline_size", 6)
 		item.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_area.position = Vector2(20, 15)
-	_area.modulate = Color("ffdf59")
+	for label: Label in [_area, _hint]:
+		label.add_theme_font_override("font", Menu.font())
+		label.add_theme_color_override("font_color", Menu.INK)
+		label.add_theme_constant_override("outline_size", 0)
+		label.add_theme_stylebox_override("normal", Menu._box(Menu.CREAM, 4, 19, 4, Vector2(16, 8)))
+	_area.add_theme_font_size_override("font_size", 21)
+	_area.position = Vector2(20, 18)
+	_hint.add_theme_font_size_override("font_size", 17)
+	_hint.add_theme_constant_override("line_spacing", 6)
 	dot.text = "•"
 	dot.accessibility_name = "Aim point"
 	dot.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_hint.text = HELP
 	_area.accessibility_description = "Nearest destination"
 	_hint.accessibility_description = "Walking and interaction controls"
-	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_hint.position += Vector2(20, -16)
-	_update_area()
+	# The headset and desktop camera both start at the origin until the first spawn.
+	_app.player_positioned.connect(_update_area, CONNECT_ONE_SHOT)
+	_fit_guide()
 
 
 # The same button as on the settings panel, for a mouse. Esc frees the cursor to reach it.
@@ -158,7 +166,7 @@ func add_intro(on_press: Callable) -> void:
 	_intro.pressed.connect(on_press)
 	_hud.add_child(_intro)
 	_intro.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_intro.position = Vector2(_hud.get_viewport().get_visible_rect().size.x - _intro.custom_minimum_size.x * _intro.scale.x - 20.0, 18.0)
+	_intro.position = Vector2(_hud.get_viewport().get_visible_rect().size.x - 220, 18)
 
 
 func add_seasons(on_press: Callable) -> void:
@@ -173,6 +181,27 @@ func add_seasons(on_press: Callable) -> void:
 	_hud.add_child(_seasons)
 	_seasons.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_seasons.position = _intro.position + Vector2(0, 54)
+	_hud.get_viewport().size_changed.connect(_fit_actions)
+	_fit_actions()
+
+
+func _fit_actions() -> void:
+	var view := _hud.get_viewport().get_visible_rect().size
+	var factor := clampf(view.y / 1580.0, .42, 1.0)
+	_intro.scale = Vector2.ONE * factor
+	_seasons.scale = _intro.scale
+	_intro.position = Vector2(view.x - 400.0 * factor - 20.0, 18.0)
+	_seasons.position = _intro.position + Vector2(0, 108.0 * factor)
+	_fit_guide()
+
+
+func _fit_guide() -> void:
+	var view := _hud.get_viewport().get_visible_rect().size
+	_hint.text = BRIDGE_HELP if _bridge else (HELP if _help_open else GUIDE)
+	_hint.reset_size()
+	_hint.scale = Vector2.ONE * clampf((view.x - 40.0) / maxf(1.0, _hint.size.x), .1, maxf(1.0, view.y / 1080.0))
+	_hint.position = Vector2(20, view.y - 20.0 - _hint.size.y * _hint.scale.y)
+	_area.scale = Vector2.ONE * clampf(view.y / 1080.0, .8, 2.0)
 
 
 func _update_area() -> void:
@@ -320,6 +349,10 @@ func _input(event: InputEvent) -> void:
 		if event.echo:
 			return
 		var key: int = event.physical_keycode if event.physical_keycode else event.keycode
+		if key == KEY_SLASH and event.pressed:
+			_help_open = not _help_open
+			_fit_guide()
+			return
 		if key == KEY_H and event.pressed:
 			_hidden = not _hidden
 			_hud.visible = not _hidden
@@ -390,7 +423,7 @@ func _set_bridge(on: bool) -> void:
 	_grab = false
 	_plant = Vector3.INF
 	_draw = 0.0
-	_hint.text = BRIDGE_HELP if on else HELP
+	_fit_guide()
 
 
 func _two_hands(space: PhysicsDirectSpaceState3D) -> void:
