@@ -67,7 +67,7 @@ The clouds are our own drawings. The town's sky, the opening and the cinema use 
 
 Use the house movement, turn and grip controls. With the right hand free, hold A to aim and release to travel. B cycles through the destinations and A confirms. At the sedan use left X to get in or out. Centre the left stick, then use it to drive. Right B resets the car while driving.
 
-The PC profile requests the highest supported rate among 90, 80 and 72 Hz when the runtime allows it. Measure both eyes in the active headset mode. Check the 7G lettering, manor glass, curb runoff and car controls at close range. Check head turns, controller reach, teleport fades, the pool stance and entry and exit comfort. A desktop run cannot assess these.
+The PC profile requests the highest supported rate among 90, 80 and 72 Hz when the runtime allows it. Measure both eyes in the active headset mode. Measure the school from its hall, the playground and the commons stage, where it draws the most. Check the 7G lettering, manor glass, curb runoff and car controls at close range. Check head turns, controller reach, teleport fades, the pool stance and entry and exit comfort. A desktop run cannot assess these.
 
 ## What the town simulates
 
