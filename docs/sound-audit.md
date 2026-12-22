@@ -10,6 +10,8 @@ Tap the side with a knuckle, or aim at it and tap Q on desktop. Halfway through 
 
 Keep `cooler_glug`. It is a recording of a bubble in a water cooler. The edited take has one distinct low glug. From a full jug, tap the blue button briefly. Only the pour should sound. Hold it until a large bubble leaves the neck. Listen for the glug there, separate from the stream hitting the cup. Release the button and watch the bubble finish rising. Check the balance in the headset.
 
+On PC, pour the same stream onto tile from one inch, ten inches and ten feet. Listen for more spray as the drop gets longer. Open the tap further at a fixed height. The sound should fill out and deepen. Listen for one splash as the stream establishes itself. A trickle should tick on a dry tile, then plop when it hits standing water. Check the balance with the cooler bubble in the headset.
+
 ## Town seasons
 
 The film uses the existing outdoor recordings, including rain, winter wind
@@ -76,6 +78,12 @@ Walk in from the street and stand still. Listen for one bell over the sliding do
 | `slush_motor.ogg` | Keep. CC0. A frozen drink machine running in a gas station. A low steady note at the machine. No swell or dip at the join. |
 | `slush_pour.ogg` | Keep. CC0. A soda fountain pouring. Starts and stops with the paddle. The note rises as the cup fills. |
 | `cooler_glug.ogg` | Keep. CC BY 4.0. One bubble from a water cooler, heard at the neck of the shelter jug. |
+| `drip_pool_1.ogg` | Keep. CC0. Single drop in standing water. |
+| `drip_pool_2.ogg` | Keep. CC0. Single drop in standing water. |
+| `drip_pool_3.ogg` | Keep. CC0. Single drop in standing water. |
+| `drip_stone_1.ogg` | Keep. CC0. Drop on bare concrete. |
+| `drip_stone_2.ogg` | Keep. CC0. Drop on bare concrete. |
+| `drip_stone_3.ogg` | Keep. CC0. Drop on bare concrete. |
 | `jug_air_1.ogg` | Keep. CC0. Hollow tap on a nearly empty water jug. |
 | `jug_air_2.ogg` | Keep. CC0. Second jug knock. |
 | `jug_air_3.ogg` | Keep. CC0. Third jug knock. |
