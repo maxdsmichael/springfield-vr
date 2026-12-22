@@ -79,6 +79,12 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 	# Exclude 742 Evergreen Terrace's built front and back yard ground meshes,
 	# commercial forecourts, and thin parking/playground pads owned by sibling modules.
 	_grass_holes.append(Rect2(-2.5, -18.0, 19.5, 32.48))
+	if roads.has("stairwell"):
+		_grass_holes.append(roads.stairwell)
+		var roof: Rect2 = roads.shelter_roof
+		var centre := roof.get_center()
+		_block(Vector3(centre.x, G - roads.roof_depth * .5, centre.y),
+				Vector3(roof.size.x, roads.roof_depth, roof.size.y))
 	for fc: Rect2 in _forecourts:
 		_grass_holes.append(fc)
 	_grass_holes.append(Rect2(162.13, 156.0, 10.44, 7.93))

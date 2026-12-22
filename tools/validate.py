@@ -294,7 +294,10 @@ def check_door(p: Problems, where: str, op: dict, colours: dict) -> None:
     d = op['door']
     if not p.need(isinstance(d, dict), where, '"door" is {"hinge": ...} (docs/room-spec.md, "Doors")'):
         return
-    check_keys(p, where + ' door', d, {'hinge'}, {'opens', 'max', 'start', 'lock', 'colour', 'knob', 'frame', 'frame_beyond', 'entrance', 'peephole', 'plate'})
+    check_keys(p, where + ' door', d, {'hinge'}, {'opens', 'max', 'start', 'lock', 'colour', 'knob', 'frame', 'frame_beyond', 'entrance', 'peephole', 'plate', 'steel'})
+    if 'steel' in d:
+        p.need(d['steel'] is True and op.get('type') == 'square' and not d.get('entrance'), where,
+               'a steel door is a square opening without front door fittings')
     if 'peephole' in d:
         p.need(d.get('entrance') and d.get('opens', 'in') == 'in' and is_number(d['peephole'])
                and 1.65 <= d['peephole'] <= op.get('height', 0) - .1, where, 'a peephole goes above the knocker on an inward opening entrance')
@@ -387,7 +390,7 @@ def check_neighbours(rooms: list[str]) -> Problems:
     destinations = json.loads((ROOT / 'house.json').read_text(encoding='utf-8'))
     import town
     house = destinations['rooms']
-    # Outside the house and tavern, only the plant and office share a wall.
+    # Rooms in the PC town share their own set of doorways.
     city = list(town.PLACES)
     if any(room in city for room in rooms):
         if any(room not in city for room in rooms):
@@ -571,7 +574,13 @@ def check_room(name: str, models: dict) -> Problems:
         o = spec['outdoors']
         ow = f'{where} outdoors'
         if p.need(isinstance(o, dict), ow, 'is {"walls": [...], "sky": "<picture>", "radius": metres} (docs/room-spec.md, "Outdoors")'):
-            check_keys(p, ow, o, {'walls', 'sky', 'radius'}, {'house', 'roofs', 'view', 'also'})
+            town_sky = o.get('sky') == 'town'
+            if town_sky:
+                import town
+                check_keys(p, ow, o, {'walls', 'sky'}, set())
+                p.need(name in town.PLACES, ow, 'the town sky is only available in the PC town')
+            else:
+                check_keys(p, ow, o, {'walls', 'sky', 'radius'}, {'house', 'roofs', 'view', 'also'})
             if 'view' in o:
                 v, (w, d) = o['view'], spec.get('size', [0, 0])
                 ok = isinstance(v, list) and len(v) == 2 and all(is_point(c, 2) for c in v)
@@ -582,8 +591,9 @@ def check_room(name: str, models: dict) -> Problems:
             p.need(isinstance(o.get('also', []), list) and all(isinstance(h, list) and len(h) == 2 and all(is_point(c, 2) for c in h) and h[0][0] < h[1][0] and h[0][1] < h[1][1]
                                                               for h in o.get('also', [])), ow, '"also" is more of the yard beside the floor of the room itself: [[[x, y], [x, y]], ...], low corner first')
             p.need(isinstance(o.get('walls'), list) and all(w in WALLS for w in o.get('walls', [])), ow, f'"walls" lists the house walls seen from here: some of {WALLS}')
-            p.need(local_asset(ROOMS / name, o.get('sky'), {'.png', '.jpg', '.jpeg', '.webp'}), ow, f'"sky" is a picture in rooms/{name}/')
-            p.need(is_number(o.get('radius')) and o.get('radius', 0) > max(spec.get('size', [0, 0])), ow, '"radius" is how far off the sky is, in metres: more than the room is wide')
+            if not town_sky:
+                p.need(local_asset(ROOMS / name, o.get('sky'), {'.png', '.jpg', '.jpeg', '.webp'}), ow, f'"sky" is a picture in rooms/{name}/')
+                p.need(is_number(o.get('radius')) and o.get('radius', 0) > max(spec.get('size', [0, 0])), ow, '"radius" is how far off the sky is, in metres: more than the room is wide')
             p.need(isinstance(o.get('house', []), list) and all(isinstance(h, list) and len(h) == 2 and all(is_point(c, 2) for c in h) and h[0][0] < h[1][0] and h[0][1] < h[1][1]
                                                                for h in o.get('house', [])), ow, '"house" is where the house stands, with no ground: [[[x, y], [x, y]], ...], low corner first')
             for r in o.get('roofs', []) if isinstance(o.get('roofs', []), list) else [None]:

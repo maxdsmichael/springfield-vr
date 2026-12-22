@@ -30,6 +30,11 @@ func bake(house: House) -> void:
 		heights = Image.create_empty(cells, cells, false, Image.FORMAT_RH)
 	umbrella = house.get_tree().get_first_node_in_group(&"rain_umbrella")
 	heights.fill(Color(-1.0, 0, 0))
+	# The open steps to the shelter drop below the usual ground plane.
+	for yard: String in house.layout.get("yards", {}):
+		var area := bounds(house.layout.yards[yard])
+		if area.position.y < -1.0:
+			heights.fill_rect(_footprint(area), Color(area.position.y, 0, 0))
 	var spans := []
 	for lot: Dictionary in house.layout.get("facades", []):
 		var r: Rect2 = lot.rect

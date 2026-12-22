@@ -31,6 +31,10 @@ Walk past the umbrella stand to the hearth and sofa. The opening behind the parl
 
 Take the morning mail and pass a cocoa mug between hands. Check the pantry and kitchen drawers from both ends of the counter.
 
+## Easter eggs
+
+Walk around the garage to the back lawn. The [steps](../flanders-steps/sheet.md) beside the vent lead to the [Shelter-ini](../flanders-shelter/sheet.md) from *Bart’s Comet*.
+
 ## Checks
 
 The room has 5 inspection views in [the spec](spec.json). Model sources and licences are in the [catalogue](../../models/models.json).

@@ -1,0 +1,60 @@
+{
+  "room": "flanders-steps",
+  "about": "An open brick stairwell in the lawn behind number 744. The steel door swings away from the landing.",
+  "offset": [-7.62, 6.10, -2.86],
+  "size": [2.04, 5.42],
+  "ceiling": 2.52,
+  "floor_surface": "concrete",
+  "wall_surface": "concrete",
+  "wall_thickness": 0.12,
+  "skirting": {"height": 0.08, "depth": 0.012},
+  "outdoors": {"walls": ["west", "east", "north"], "sky": "town"},
+  "colours": {
+    "wall": "#AE694F", "skirting": "#757690", "floor": "#B2B0BB", "ceiling": "#EEE4D3",
+    "beyond": "#837788", "sky": "#8FC9F0", "coping": "#CEBBA7", "rail": "#536880",
+    "door": "#8495AE", "frame": "#3F4A61", "plate": "#535974", "knob": "#DFB051"
+  },
+  "openings": [
+    {"name": "shelter", "wall": "north", "type": "square", "from": 0.47, "width": 1.1, "height": 2.12, "open": true,
+     "door": {"hinge": "west", "opens": "out", "frame": "frame", "plate": "plate", "max": 110, "steel": true}}
+  ],
+  "stairs": [
+    {"name": "garden flight", "box": [[0, 0], [2.04, 3.90]], "up": "south", "steps": 14, "rise": 2.52, "surface": "concrete"}
+  ],
+  "boxes": [
+    {"name": "vent footing", "colour": "coping", "wall": true, "surface": "concrete", "box": [[2.30, 5.72, 2.4], [2.84, 6.26, 2.58]]},
+    {"name": "garden top riser", "colour": "skirting", "wall": true, "surface": "concrete", "box": [[0, -0.44, 2.34], [2.04, 0, 2.524]]},
+    {"name": "west coping", "colour": "coping", "wall": true, "surface": "concrete", "box": [[-0.175, -0.04, 2.52], [0.025, 5.42, 2.64]]},
+    {"name": "east coping", "colour": "coping", "wall": true, "surface": "concrete", "box": [[2.015, -0.04, 2.52], [2.215, 5.42, 2.64]]},
+    {"name": "end coping", "colour": "coping", "wall": true, "surface": "concrete", "box": [[-0.175, 5.42, 2.52], [2.215, 5.62, 2.64]]},
+    {"name": "head stone", "colour": "coping", "surface": "concrete", "box": [[0.402, 5.401, 2.2], [1.638, 5.42, 2.52]]},
+
+    {"name": "west upright 1", "colour": "rail", "batch": "garden guard", "wall": true, "surface": "metal", "box": [[-0.093, 0.047, 2.64], [-0.027, 0.113, 3.3]]},
+    {"name": "west upright 2", "colour": "rail", "batch": "garden guard", "wall": true, "surface": "metal", "box": [[-0.093, 1.847, 2.64], [-0.027, 1.913, 3.3]]},
+    {"name": "west upright 3", "colour": "rail", "batch": "garden guard", "wall": true, "surface": "metal", "box": [[-0.093, 3.647, 2.64], [-0.027, 3.713, 3.3]]},
+    {"name": "west upright 4", "colour": "rail", "batch": "garden guard", "wall": true, "surface": "metal", "box": [[-0.093, 5.447, 2.64], [-0.027, 5.513, 3.3]]},
+    {"name": "west guard 1", "colour": "rail", "batch": "garden guard", "wall": true, "surface": "metal", "box": [[-0.09, 0.04, 2.9], [-0.03, 5.52, 2.96]]},
+    {"name": "west guard 2", "colour": "rail", "batch": "garden guard", "wall": true, "surface": "metal", "box": [[-0.09, 0.04, 3.3], [-0.03, 5.52, 3.36]]},
+    {"name": "east upright 1", "colour": "rail", "batch": "garden guard", "wall": true, "surface": "metal", "box": [[2.067, 0.047, 2.64], [2.133, 0.113, 3.3]]},
+    {"name": "east upright 2", "colour": "rail", "batch": "garden guard", "wall": true, "surface": "metal", "box": [[2.067, 1.847, 2.64], [2.133, 1.913, 3.3]]},
+    {"name": "east upright 3", "colour": "rail", "batch": "garden guard", "wall": true, "surface": "metal", "box": [[2.067, 3.647, 2.64], [2.133, 3.713, 3.3]]},
+    {"name": "east upright 4", "colour": "rail", "batch": "garden guard", "wall": true, "surface": "metal", "box": [[2.067, 5.447, 2.64], [2.133, 5.513, 3.3]]},
+    {"name": "east guard 1", "colour": "rail", "batch": "garden guard", "wall": true, "surface": "metal", "box": [[2.07, 0.04, 2.9], [2.13, 5.52, 2.96]]},
+    {"name": "east guard 2", "colour": "rail", "batch": "garden guard", "wall": true, "surface": "metal", "box": [[2.07, 0.04, 3.3], [2.13, 5.52, 3.36]]},
+    {"name": "end guard 1", "colour": "rail", "batch": "garden guard", "wall": true, "surface": "metal", "box": [[-0.03, 5.45, 2.9], [2.07, 5.51, 2.96]]},
+    {"name": "end guard 2", "colour": "rail", "batch": "garden guard", "wall": true, "surface": "metal", "box": [[-0.03, 5.45, 3.3], [2.07, 5.51, 3.36]]}
+  ],
+  "props": [
+    {"name": "air intake", "source": {"model": "shelter_vent"}, "tag": "fixed", "surface": "metal", "fit": {"z": 0.9}, "at": {"x": 2.57, "y": 5.99, "z": {"bottom": 2.58}}},
+    {"name": "shelter-ini", "source": {"model": "shelter_sign"}, "tag": "fixed", "solid": false, "surface": "metal", "fit": {"x": 1.0}, "at": {"x": 1.02, "y": 5.3945, "z": {"centre": 2.36}}},
+    {"name": "west facing", "source": {"model": "shelter_bricks"}, "tag": "fixed", "solid": false, "surface": "concrete", "rot": 90, "fit": {"z": 2.52}, "at": {"flush": "west", "y": 2.704, "z": {"bottom": 0}}},
+    {"name": "east facing", "source": {"model": "shelter_bricks"}, "tag": "fixed", "solid": false, "surface": "concrete", "rot": -90, "fit": {"z": 2.52}, "at": {"flush": "east", "y": 2.704, "z": {"bottom": 0}}},
+    {"name": "west pier", "source": {"model": "shelter_pier"}, "tag": "fixed", "solid": false, "surface": "concrete", "fit": {"z": 2.52}, "at": {"x": 0.195, "flush": "north", "z": {"bottom": 0}}},
+    {"name": "east pier", "source": {"model": "shelter_pier"}, "tag": "fixed", "solid": false, "surface": "concrete", "fit": {"z": 2.52}, "at": {"x": 1.845, "flush": "north", "z": {"bottom": 0}}}
+  ],
+  "cameras": [
+    {"name": "1-lawn", "eye": [0.29, -1.46, 4.08], "look": [1.2, 2.32, 2.15]},
+    {"name": "2-landing", "eye": [1.44, 2.37, 2.63], "look": [1.02, 5.42, 1.36]}
+  ],
+  "checks": {"ceiling": [2.51, 2.53], "sizes": {"air intake": {"z": [0.89, 0.91]}, "shelter-ini": {"x": [0.99, 1.01]}}}
+}

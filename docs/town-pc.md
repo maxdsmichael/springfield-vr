@@ -11,7 +11,7 @@ The first load builds the city and prepares the room materials. Start outside nu
 | Destination key | Stop | Something to try |
 | --- | --- | --- |
 | 1 | 742 Evergreen Terrace | In a storm, check the round gauge above the basement laundry sink and listen for the sump pump. |
-| 2 | Flanders | Carry a cocoa mug from the parlour. |
+| 2 | Flanders | Carry a cocoa mug from the parlour. Look for a red vent behind the garage. |
 | 3 | Milhouse | Pull the duck forward off the collector shelf. |
 | 4 | Springfield Elementary | Open the upper drawer of the teacher’s desk and take the ruler. |
 | 5 | Kwik-E-Mart | Walk behind the checkout, ring up a sale and fill a mug at the Squishee machine. |
@@ -19,6 +19,12 @@ The first load builds the city and prepares the room materials. Start outside nu
 | 7 | Power plant | Match the green columns to yellow with the three dials, press Start and take the runner to the office. |
 | 8 | Burns Manor | Walk through the gallery and lift a cup in the reception room. |
 | 0 | First Church | Read the sign to the right of the front walk. Press O to play the organ. |
+
+## Behind number 744
+
+From the pavement, walk around the left side of the garage and turn right onto the back lawn. Follow the brick steps down to the [Shelter-ini](../rooms/flanders-shelter/sheet.md). Push the door in by the knob.
+
+Try the light switch and the little television. Reach down to either bench to sit. On desktop, stand close, aim at a seat and scroll up for extra reach. Look on the shelves for a souvenir of the comet.
 
 ## Change the signs
 
@@ -158,6 +164,7 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `travel/route.gd` | `--route-pool` | Street clearances, jumps, walk and teleport through the doors and back, then a pool shot |
 | `interact.gd` | `--walk-plant` | Simulated grips, console, plant walk, sedan and street furniture |
 | `services.gd` | | Hookups, local outages, storm runoff and water balance |
+| `shelter.gd` | | Walk from 744 to the shelter and back, open the door from each side, sit, try the supplies, lights and TV, and walk on the roof. In a window, add `--views` and an existing private folder for six inspection views. |
 | `marquees.gd` | | Glass covers, sightlines, mouse and two-hand lettering, spare type, seasonal changes, church lights and pews |
 | `organ.gd` | | Two keyboards, 32 pedals, stop grips, power, combinations, MIDI and the bench |
 | `recital.gd` | | MIDI timing, damaged files and a quiet startup. Add `--organ-play --media "<private folder>"` with a score in `organ/recital.mid` to test both pages, playing along, the pews and the final release. |
