@@ -123,7 +123,7 @@ func setup(app: Node, lots: Array) -> void:
 		l.rect = spec.get("rect", Rect2())
 		l.outlet = spec.get("outlet", Vector3.ZERO)
 		l.entry = spec.get("entry", Vector3.ZERO)
-		var kind: String = {"plant-office":"office","kwik":"shop","apartment":"apartments","warehouse":"civic"}.get(l.kind, l.kind)
+		var kind: String = {"plant-office":"office","school-commons":"school","kwik":"shop","apartment":"apartments","warehouse":"civic"}.get(l.kind, l.kind)
 		var sizes: Dictionary = SERVICE.get(kind, SERVICE["house"])
 		l.service_lps = float(sizes["service_lps"])
 		l.lateral_lps = float(sizes["lateral_lps"])

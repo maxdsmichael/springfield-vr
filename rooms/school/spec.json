@@ -78,6 +78,7 @@
     {"name": "band window 2", "wall": "west", "type": "window", "from": 9.27, "width": 2.72, "sill": 1.32, "height": 1.86},
     {"type": "window", "name": "hall north window east", "wall": "north", "sill": 1.06, "from": 12.36, "width": 0.6, "height": 1.24},
     {"name": "cubby window west", "wall": "north", "type": "window", "from": 14.6, "width": 2.4, "sill": 1.34, "height": 1.46},
+    {"name": "commons", "wall": "east", "type": "square", "from": 12.25, "width": 2.0, "height": 2.3, "open": true},
     {"name": "cubby window east", "wall": "north", "type": "window", "from": 18.4, "width": 2.4, "sill": 1.34, "height": 1.46}
   ],
   "cupboards": [
@@ -290,9 +291,10 @@
     {"name": "corridor paint east south 1", "colour": "corridor lower", "wall": true, "batch": "school partitions", "box": [[21.992, 11.6, 0], [22, 12.25, 1.1]]},
     {"name": "corridor paint east south 2", "colour": "dark oak", "wall": true, "batch": "school partitions", "box": [[21.992, 11.6, 1.1], [22, 12.25, 1.15]]},
     {"name": "corridor paint east south 3", "colour": "corridor upper", "wall": true, "batch": "school partitions", "box": [[21.992, 11.6, 1.15], [22, 12.25, 4]]},
-    {"name": "corridor paint east 1", "colour": "corridor lower", "wall": true, "batch": "school partitions", "box": [[21.992, 12.25, 0], [22, 14.25, 1.1]]},
-    {"name": "corridor paint east 2", "colour": "dark oak", "wall": true, "batch": "school partitions", "box": [[21.992, 12.25, 1.1], [22, 14.25, 1.15]]},
-    {"name": "corridor paint east 3", "colour": "corridor upper", "wall": true, "batch": "school partitions", "box": [[21.992, 12.25, 1.15], [22, 14.25, 4]]},
+    {"name": "corridor paint east over the doorway", "colour": "corridor upper", "wall": true, "batch": "school partitions", "box": [[21.992, 12.25, 2.3], [22, 14.25, 4]]},
+    {"name": "commons doorway casing 1", "colour": "dark oak", "decoration": true, "batch": "commons casing", "box": [[21.972, 12.17, 0.002], [21.992, 12.254, 2.38]]},
+    {"name": "commons doorway casing 2", "colour": "dark oak", "decoration": true, "batch": "commons casing", "box": [[21.972, 14.246, 0.002], [21.992, 14.33, 2.38]]},
+    {"name": "commons doorway casing head", "colour": "dark oak", "decoration": true, "batch": "commons casing", "box": [[21.972, 12.254, 2.296], [21.992, 14.246, 2.38]]},
     {"name": "corridor paint east north 1", "colour": "corridor lower", "wall": true, "batch": "school partitions", "box": [[21.992, 14.25, 0], [22, 15, 1.1]]},
     {"name": "corridor paint east north 2", "colour": "dark oak", "wall": true, "batch": "school partitions", "box": [[21.992, 14.25, 1.1], [22, 15, 1.15]]},
     {"name": "corridor paint east north 3", "colour": "corridor upper", "wall": true, "batch": "school partitions", "box": [[21.992, 14.25, 1.15], [22, 15, 4]]},

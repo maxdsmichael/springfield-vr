@@ -32,7 +32,7 @@ const PAINT := {
 	"flanders": ["d99783", "78517d"], "milhouse": ["e6b4cb", "c85d3d"],
 	"moes": ["deb989", "723958"], "kwik": ["ecaa46", "7a4a36"],
 	"plant": ["6092ab", "575076"], "plant-office": ["96b5c8", "475474"],
-	"school": ["e8bda9", "846882"], "mansion": ["f2cf92", "47726d"]
+	"school": ["e8bda9", "846882"], "school-commons": ["e8bda9", "846882"], "mansion": ["f2cf92", "47726d"]
 }
 const SHOPS := ["BAGELS", "ACE AUTO", "RECORDS", "BOOKS", "SUNNY LAUNDRY", "PIZZA", "FLOWERS"]
 # One accent and one goods colour per business, in SHOPS order.
@@ -134,9 +134,16 @@ func _build(lot: Dictionary) -> void:
 		_detail.frame = _shell.frame
 		var is_front := normal == front
 		var opening: bool = is_front and lot.special and _kind != "plant-office"
-		if _kind in ["school", "plant"] and normal == Vector3.FORWARD:
+		if _kind in ["school", "school-commons", "plant"] and normal == Vector3.FORWARD:
 			opening = true
 		var door := -8.0 if _kind == "plant" and not is_front else 0.0
+		# One doorway through two walls joins the school to its commons.
+		if _kind == "school" and normal == Vector3.RIGHT:
+			opening = true
+			door = 5.75
+		elif _kind == "school-commons" and normal == Vector3.LEFT:
+			opening = true
+			door = .15
 		if _kind == "moes" and is_front:
 			door = lot.entry.x - center.x
 		if lot.special:
@@ -218,8 +225,21 @@ func _room_side(id: String, span: float, h: float, opening: bool, door: float) -
 			continue
 		lights.clear(_shell.frame, center.x, center.y, r.size.x, r.size.y, center.z)
 		_surround(hole, true)
-	if opening and _kind == "school":
+	var side := _shell.frame.basis.z
+	if opening and _kind in ["school", "school-commons"] and side.x == 0:
 		_entry(door, true, span)
+	if id == "school-commons":
+		match side:
+			Vector3.BACK:
+				_canopy(1.6, _roof)
+				_sign("COMMONS", 0, 2.78, 2.1, .46, _roof, CREAM, 1.0)
+			Vector3.FORWARD:
+				_canopy(1.6, _roof)
+			Vector3.RIGHT:
+				_entry(-3.8, false, span)   # the kitchen's delivery door, always shut
+				_boats()
+			Vector3.LEFT:
+				_holes.append(Rect2(-1.6, -.1, 7.6, h + .2))   # the school stands against this part
 	if id == "flanders":
 		# The bedroom storey sits above the playable ground floor.
 		for i in 3:
@@ -227,6 +247,22 @@ func _room_side(id: String, span: float, h: float, opening: bool, door: float) -
 	if id == "plant-office" and _shell.frame.basis.z == Vector3.FORWARD and _holes.is_empty():
 		_sign("EXECUTIVE OFFICE", 0, 3, 5, 0.78, _roof, CREAM)
 	_skin(span, h, opening, door)
+
+
+# The wing's paper boats, painted high enough for Oak Avenue to see them over the yard fence.
+func _boats() -> void:
+	for i in 19:
+		var x := -2.6 + i * .43
+		_detail.face(Vector3(x, 1.86, .02), Vector3(x + .43, 1.86, .02),
+				Vector3(x + .43, 2.26 + .07 * sin(i + 1.0), .02), Color("4f8c94"), Vector3(x, 2.26 + .07 * sin(i), .02))
+	for boat: Array in [[-1.3, 1.0, "e8b23a"], [1.55, 1.3, "e06754"], [4.35, 1.08, "3f6fa8"]]:
+		var at := Vector3(boat[0], 2.16, .026)
+		var s: float = boat[1]
+		var tint := Color(boat[2])
+		_detail.face(at + Vector3(-.38, 0, 0) * s, at + Vector3(.38, 0, 0) * s, at + Vector3(.72, .36, 0) * s,
+				tint, at + Vector3(-.72, .36, 0) * s)
+		_detail.face(at + Vector3(-.36, .36, 0) * s, at + Vector3(0, .36, 0) * s, at + Vector3(0, .84, 0) * s, tint.lightened(.3))
+		_detail.face(at + Vector3(0, .36, 0) * s, at + Vector3(.36, .36, 0) * s, at + Vector3(0, .84, 0) * s, tint.darkened(.18))
 
 
 func _skin(span: float, h: float, opening: bool, door: float) -> void:
@@ -782,11 +818,19 @@ func _flat(w: float, h: float, d: float) -> void:
 	var depth := d + .2 - inset
 	_shell.box(Vector3(0, h + 0.056, -inset*.5), Vector3(w + 0.2, 0.1, depth), _roof.darkened(0.17))
 	for side in [-1, 1]:
-		_shell.box(Vector3(side * w / 2, h + 0.21, -inset*.5), Vector3(0.24, 0.4, depth), _roof)
+		var run := depth
+		var cut := 0.0
+		if _kind == "school-commons":
+			# The school's own wall ends this roof on the west. Stop short of the classroom inside it.
+			if side == -1:
+				run = d*.5 - 1.5
+			else:
+				cut = .15
+		_shell.box(Vector3(side * w / 2, h + 0.21, -inset*.5 - (depth-run)*.5), Vector3(0.24, 0.4, run), _roof)
 		if side == 1 and _kind in ["moes", "kwik", "school", "plant"]:
 			continue
-		_shell.box(Vector3(0, h + 0.2, side * d / 2), Vector3(w + 0.26, 0.38, 0.22), _roof)
-		_shell.box(Vector3(0, h + 0.45, side * d / 2), Vector3(w + 0.34, 0.14, 0.37), CREAM)
+		_shell.box(Vector3(cut * .5, h + 0.2, side * d / 2), Vector3(w + 0.26 - cut, 0.38, 0.22), _roof)
+		_shell.box(Vector3(cut * .5, h + 0.45, side * d / 2), Vector3(w + 0.34 - cut, 0.14, 0.37), CREAM)
 	var vent := Vector3(w * 0.25, h + 0.53, -d * 0.16)
 	_shell.box(vent, Vector3(1.86, 0.97, 1.4), METAL)
 	_shell.box(vent + Vector3.UP * 0.5, Vector3(2, 0.13, 1.53), METAL.lightened(0.32))
@@ -854,6 +898,8 @@ func _drain(outlet: Vector3, h: float) -> void:
 	var home := _kind in Grammar.HOMES
 	var pipe := _line if home else METAL
 	var width := (0.45 - outlet.x) * 2 + (2 * Grammar.VERGE - .06 if home else .3)
+	if _kind == "school-commons":
+		width -= .3   # it ends at the school's wall
 	var toward := Vector3.BACK * signf(outlet.z)
 	# The gutter hangs from the fascia, so it moves out as the eaves do.
 	var out: Vector3 = toward * (Grammar.EAVE - .165) if home else Vector3.ZERO

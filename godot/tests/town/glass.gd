@@ -4,7 +4,7 @@
 extends Node
 
 const Layers = preload("res://lib/layers.gd")
-const ROOMS := ["moes", "flanders", "milhouse", "plant", "plant-office", "school", "kwik", "mansion"]
+const ROOMS := ["moes", "flanders", "milhouse", "plant", "plant-office", "school", "school-commons", "kwik", "mansion"]
 const RAYS := 35
 
 var _faces := {}

@@ -62,6 +62,13 @@ func setup(app: Node, lots: Array) -> void:
 	_light(Vector3(-121.4,2.76,-4.73), Color("fff1ce"),4.85,1.73)
 	_light(Vector3(-128,2.65,1.52), WARM,4.15,1.18)
 	_light(Vector3(-128,2.9,7.11), WARM,6,1.45,true)
+	_site = app.index["school-commons"]
+	_light(Vector3(-107.2,2.95,-8.4), Color("fff0cf"),6.4,1.85)
+	_light(Vector3(-100.7,2.9,-10.7), WARM,4.7,1.35)
+	_light(Vector3(-113.6,2.25,-8.25), Color("fff1ce"),3.6,1.0)
+	_light(Vector3(-113.6,2.3,-4.7), WARM,4.3,1.4)
+	_light(Vector3(-101.1,2.3,-4.9), COOL,4.2,1.35)
+	_light(Vector3(-107.88,2.55,-1.7), WARM,4.4,1.3,true)
 	_site = app.index.kwik
 	_light(Vector3(100,2.22,.23), Color("cafff1"),4.4,1.2)
 	_light(Vector3(94.48,1.83,-.87), COOL,4.5,1.51)

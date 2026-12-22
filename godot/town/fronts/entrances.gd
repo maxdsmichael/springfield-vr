@@ -13,7 +13,7 @@ const LEAVES := {
 	"row-03": Color("965043"),
 	"flanders": Color("824584"), "milhouse": Color("b53f35"),
 	"kwik": Color("858D9B"), "plant": Color("4d6381"),
-	"school": Color("396da4"), "mansion": Color("774132")
+	"school": Color("396da4"), "school-commons": Color("396da4"), "mansion": Color("774132")
 }
 
 var motion := {}

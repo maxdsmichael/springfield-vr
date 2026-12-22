@@ -240,6 +240,12 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 	var school_walk: Rect2 = Rect2(-128.0 - 1.375, -22.0, 2.75, 11.94)
 	_grass_holes.append(school_walk)
 	_entry_walk(-128.0, -22.0, -10.06, 2.75, [])
+	# From the commons' yard doors to the corner of the nearer play pad.
+	_grass_holes.append(Rect2(-109.255, -21.4, 2.75, 7.14))
+	_entry_walk(-107.88, -21.4, -14.26, 2.75, [])
+	_grass_holes.append(Rect2(-112.0, -21.4, 2.745, 2.75))
+	_slab(_marks, -112.0, -21.4, -109.255, -18.65, SKIRT_LOW, WALK_RISE,
+			_concrete_tint(-111, -20, 71), CURB_SIDE, 3)
 
 	# Non-overlapping connectors between perimeter sidewalks and the three park path networks.
 	_park_connectors()

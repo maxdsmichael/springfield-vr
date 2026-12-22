@@ -56,8 +56,11 @@ func load_plan(plan: Dictionary) -> void:
 			facades.append(lot)
 			continue
 		_mark(markers, lot.id + " entrance", lot.entry)
-		if lot.id == "plant-office":
-			continue
+		if lot.id == "school-commons":
+			for z: float in [lot.rect.position.y - .92, lot.rect.end.y]:   # its canopies keep the rain off
+				facades.append({"rect": Rect2(lot.entry.x - 1.6, z, 3.2, .92), "floor": lot.floor, "height": 2.88})
+		if lot.id in ["plant-office", "school-commons"]:
+			continue   # part of the stop next door
 		var at: Vector3 = lot.entry + Vector3.BACK * 3.5
 		if lot.id == "home":
 			at = Vector3(6, -.34, 11)

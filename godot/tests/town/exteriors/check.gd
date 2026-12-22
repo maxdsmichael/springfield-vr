@@ -19,7 +19,7 @@ func _init() -> void:
 			return
 	var buildings := Exterior.new()
 	var lots := []
-	for kind: String in ["school", "moes", "plant", "plant-office", "mansion", "kwik",
+	for kind: String in ["school", "school-commons", "moes", "plant", "plant-office", "mansion", "kwik",
 			"milhouse", "flanders", "house", "office", "shop", "warehouse", "apartment"]:
 		var special := kind in Exterior.PAINT
 		var x := 50.0 * lots.size()

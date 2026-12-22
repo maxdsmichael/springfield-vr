@@ -118,6 +118,17 @@ const BACK_GARDENS := {
 		# These frame the manor gates from the school playground. A 12 m slot stays open in line with the gates.
 		trees = [
 			[-139.0, -55.0, 2.3, 0], [-134.4, -58.0, 2.1, 3], [-117.8, -55.5, 2.3, 0], [-113.6, -51.0, 2.1, 2],
+			# The front court, then the gap to the house on the west.
+			[-103.6, 2.2, 2.0, 0], [-98.2, 6.0, 2.2, 2], [-111.4, 7.2, 1.7, 3], [-142.1, -3.0, 1.8, 0],
+			# These keep Oak Avenue out of the playground.
+			[-104.0, -19.0, 2.2, 0], [-99.6, -25.5, 2.4, 2], [-109.7, -27.5, 2.0, 3],
+		],
+		# The kitchen's yard. Its gate opens on Oak Avenue, clear of the children's paths.
+		fences = [
+			[-98.8, -12.4, -95.9, -12.4, 1.8, CEDAR],
+			[-95.9, -3.3, -98.8, -3.3, 1.8, CEDAR],
+			[-95.9, -12.4, -95.9, -9.0, 1.8, CEDAR],
+			[-95.9, -6.0, -95.9, -3.3, 1.8, CEDAR],
 		],
 	},
 }
@@ -287,7 +298,7 @@ func _prepare_plan(roads: Dictionary, lots: Array) -> void:
 		Rect2(-3.2, -19.2, 21.8, 34.5),     # 742 Evergreen Terrace yards and driveway
 		Rect2(-13.7, -4.5, 11.7, 16.0),     # Flanders house, front garden and garage on the west
 		Rect2(33.2, -13.6, 14.5, 25.1),     # Milhouse house, front garden and garage behind
-		Rect2(-144.8, -36.8, 33.8, 42.8),   # Springfield Elementary and north playground
+		Rect2(-144.8, -36.8, 51.0, 42.8),   # Springfield Elementary, its commons and north playground
 		Rect2(-130.0, -23.0, 4.5, 14.0),    # School playground connector path
 		Rect2(-154.5, -122.0, 56.0, 46.5),  # Burns Manor walled grounds
 		Rect2(90.5, -10.5, 19.0, 22.5),     # Kwik-E-Mart forecourt and parking
