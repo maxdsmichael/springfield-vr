@@ -1,0 +1,319 @@
+extends RefCounted
+## Number 742 as one more lot on Evergreen Terrace. The house app builds it with a piece of street, a
+## lawn and paths of its own. In the town those would show as a patch in another colour, so here the
+## town's paving runs past the front, and the town's paint covers the lot and the walls.
+
+const Batch := preload("res://town/exteriors/batch.gd")
+const Verges := preload("res://lib/drive_verges.gd")
+const SNOW := preload("res://town/home/snow.gdshader")
+const G := -.34
+const LOT := Rect2(-2.5, -18.0, 20.1, 29.08)    # up to the public walk at z 11.08. The east verge ends at 17.6
+const LAWN := 17.0         # the yards' own ground stops here
+const WALK_END := 13.38    # the far edge of the public walk
+const DRIVE := Vector2(11.47, 16.37)
+const SQUARE := 1.68       # as long as the squares of a front walk next door
+const RAISED := .95        # the alpha tag of paving that is not swept: no "path" snow (outdoors.gdshader)
+
+# The house app's own street. The town has one.
+const STREET := ["street", "kerb", "sidewalk", "driveway", "street storm drain"]
+# Drawn again by grounds(). You still walk on these.
+const GROUND := ["ground", "front walk", "side garden path", "driveway slope", "patio slab", "patio path east",
+		"side path north", "side path turn"]
+# The public walk is wider here than in the house app. These stood on it.
+const PULLED_BACK := {"mailbox": .62, "west side hedge": .66, "driveway hedge": .28}
+
+
+# Before a yard gets its colliders.
+static func tuck(yard: Node3D) -> void:
+	for thing: String in PULLED_BACK:
+		var node := yard.get_node_or_null(thing) as Node3D
+		if node:
+			node.position.z -= PULLED_BACK[thing]
+	for label: String in STREET + GROUND:
+		var mesh := yard.get_node_or_null(label) as MeshInstance3D
+		if mesh:
+			mesh.visible = false
+			mesh.set_meta(&"no_ink", true)
+			mesh.set_meta(&"public", label in STREET)
+
+
+# One mesh holds the bars of every grate. Leave out the ones in the road. The PC detail brings a mesh of its
+# own, so this waits until that is in.
+static func grates(house: Node3D) -> void:
+	var bars := house.get_node_or_null("front-porch/drain covers") as MeshInstance3D
+	if bars:
+		var frame := bars.global_transform
+		bars.mesh = _sift(bars.mesh, func(p: Vector3) -> bool: return (frame * p).z < WALK_END)
+
+
+# The concrete of the steps and the landings, in the colour of the walks.
+static func concrete(yard: Node3D, tint: Color) -> void:
+	for mesh: MeshInstance3D in yard.find_children("*", "MeshInstance3D", true, false):
+		for i in mesh.get_surface_override_material_count():
+			var paint := mesh.get_surface_override_material(i) as BaseMaterial3D
+			if paint and "concrete" in paint.resource_name or paint and paint.resource_name == "shell threshold":
+				paint.albedo_color = tint
+
+
+# The outlines of what tuck() hid or moved.
+static func ink(yard: Node3D, outline: Node3D) -> void:
+	var gone: Array[AABB] = []
+	for label: String in STREET + GROUND:
+		var mesh := yard.get_node_or_null(label) as MeshInstance3D
+		if mesh and label != "ground":
+			gone.append((mesh.transform * mesh.get_aabb()).grow(.04))
+	for thing: String in PULLED_BACK:
+		# ponytail: these three go without an outline. The town draws none unless you ask for them.
+		var mesh := yard.get_node_or_null(thing) as MeshInstance3D
+		if mesh:
+			var was := mesh.transform * mesh.get_aabb()
+			was.position.z += PULLED_BACK[thing]
+			gone.append(was.grow(.04))
+	var away := func(p: Vector3) -> bool: return gone.any(func(b: AABB) -> bool: return b.has_point(p))
+	var keep := func(p: Vector3) -> bool: return not away.call(p)
+	for mesh: MeshInstance3D in outline.find_children("Ink", "MeshInstance3D", true, false):
+		mesh.mesh = _sift(mesh.mesh, keep)
+	for mesh: MeshInstance3D in yard.find_children("Lines", "MeshInstance3D", false, false):
+		mesh.mesh = _sift(mesh.mesh, keep)
+
+
+# The same mesh without the triangles that have no corner worth keeping.
+static func _sift(mesh: Mesh, keep: Callable) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for s in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(s)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var old: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var good := PackedByteArray()
+		good.resize(points.size())
+		for i in points.size():
+			good[i] = 1 if keep.call(points[i]) else 0
+		var left := PackedInt32Array()
+		for i in range(0, old.size(), 3):
+			if good[old[i]] or good[old[i + 1]] or good[old[i + 2]]:
+				left.append_array([old[i], old[i + 1], old[i + 2]])
+		if left.is_empty():
+			continue
+		arrays[Mesh.ARRAY_INDEX] = left
+		var custom: int = mesh.surface_get_format(s) & (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, custom)
+		out.surface_set_material(out.get_surface_count() - 1, mesh.surface_get_material(s))
+	return out
+
+
+# The plain painted walls and trim of the yards get the paint every other house has: wet, snow, splashes.
+static func walls(house: Node3D, paint: Material) -> void:
+	for yard: String in house.layout.get("yards", {}):
+		for batch: MeshInstance3D in house.get_node(yard).find_children("*StaticBatch*", "MeshInstance3D", true, false):
+			for i in batch.mesh.get_surface_count():
+				var plain := batch.get_active_material(i) as StandardMaterial3D
+				if plain and plain.vertex_color_use_as_albedo and plain.albedo_texture == null \
+						and plain.cull_mode == BaseMaterial3D.CULL_BACK:
+					batch.set_surface_override_material(i, paint)
+
+
+# Everything underfoot, into the same batch as the walks. `roads` is roads.gd in the middle of its setup.
+static func grounds(roads: Node3D, house: Node3D, marks: Batch) -> void:
+	var verge := PackedVector3Array()
+	for yard: String in ["front-porch", "back-yard"]:
+		var ground := house.get_node_or_null(yard + "/ground") as MeshInstance3D
+		if ground == null:
+			continue
+		# Both yards have a strip along the east side. One is enough.
+		var from := -4.84 if yard == "front-porch" else LOT.position.y
+		var frame := ground.global_transform
+		var faces := ground.mesh.get_faces()
+		for i in range(0, faces.size(), 3):
+			var shape := PackedVector3Array([frame * faces[i], frame * faces[i + 1], frame * faces[i + 2]])
+			_lawn(marks, _clip(_clip(shape, from, 1.0), LOT.end.y, -1.0), roads.GRASS)
+	_verge(marks, house, verge, roads.GRASS)
+	if not verge.is_empty():
+		var bank := ConcavePolygonShape3D.new()
+		bank.backface_collision = true
+		bank.set_faces(verge)
+		roads._shape(bank, Vector3.ZERO)
+	for label: String in GROUND:
+		for yard: String in ["front-porch", "back-yard"]:
+			var mesh := house.get_node_or_null(yard + "/" + label) as MeshInstance3D
+			if mesh and label != "ground" and label != "driveway slope":
+				_path(roads, marks, mesh.global_transform * mesh.get_aabb())
+	_drive(roads, marks)
+
+
+# Lawns lie 6 mm lower next door. Only the edge of the lot comes down to them: the walls stand on the rest.
+# Where the drive meets the walk, its verges come down with it.
+static func _level(p: Vector3) -> Vector3:
+	var edge := p.x < LOT.position.x + .001 or p.x > LAWN - .001 or p.z < LOT.position.y + .001 or p.z > LOT.end.y - .001
+	return p - Vector3.UP * (.006 * float(edge) + .0156 * _ease(p) * float(p.y > G + .001 and not edge)
+			+ .0096 * _ease(p) * float(p.y > G + .001 and edge))
+
+
+static func _ease(p: Vector3) -> float:
+	return clampf((p.z - 9.58) / (LOT.end.y - 9.58), 0.0, 1.0)
+
+
+static func _lawn(marks: Batch, shape: PackedVector3Array, tint: Color) -> void:
+	for i in range(2, shape.size()):
+		var a := _level(shape[0])
+		var b := _level(shape[i - 1])
+		var c := _level(shape[i])
+		var out := (b - a).cross(c - a)
+		if out.length_squared() < 1e-9:
+			continue
+		if out.y > 0.0:
+			marks.face(a, b, c, tint)
+		else:
+			marks.face(a, c, b, tint)
+		# Flat green, also on the banks: the light would pick out every fold.
+		for k in range(marks._normals.size() - 3, marks._normals.size()):
+			marks._normals[k] = Vector3.UP
+
+
+# Keeps the part of a flat shape on one side of a line across the lot.
+static func _clip(shape: PackedVector3Array, z: float, side: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in shape.size():
+		var a := shape[i]
+		var b := shape[(i + 1) % shape.size()]
+		var da := (a.z - z) * side
+		var db := (b.z - z) * side
+		if da >= 0.0:
+			out.append(a)
+		if da * db < 0.0:
+			out.append(a.lerp(b, da / (da - db)))
+	return out
+
+
+# The east bank of the drive runs on past the edge of the yard's own ground.
+static func _verge(marks: Batch, house: Node3D, faces: PackedVector3Array, tint: Color) -> void:
+	var bank := Verges.new()
+	bank.setup(house.layout)
+	var xs := [LAWN]
+	for stop: Array in bank.across:
+		if stop[0] > LAWN + .001:
+			xs.append(stop[0])
+	var zs := []
+	for stop: Array in bank.along:
+		if stop[0] < 9.58:
+			zs.append(stop[0])
+	zs.append_array([9.58, LOT.end.y])
+	for k in zs.size() - 1:
+		for i in xs.size() - 1:
+			var spot := func(x: float, z: float) -> Vector3: return Vector3(x, G + bank.rise(x, z), z)
+			var a: Vector3 = spot.call(xs[i], zs[k])
+			var b: Vector3 = spot.call(xs[i], zs[k + 1])
+			var c: Vector3 = spot.call(xs[i + 1], zs[k + 1])
+			var d: Vector3 = spot.call(xs[i + 1], zs[k])
+			faces.append_array([a, b, c, a, c, d])
+			_lawn(marks, PackedVector3Array([a, b, c, d]), tint)
+
+
+# Concrete squares along the longer side, like every walk in the street. All in one tint: a single darker
+# square looks like a trapdoor.
+static func _path(roads: Node3D, marks: Batch, box: AABB) -> void:
+	var area := Rect2(box.position.x, box.position.z, box.size.x, box.size.z).intersection(LOT)
+	var east := area.size.x > area.size.y
+	var long := area.size.x if east else area.size.y
+	var count := maxi(1, roundi(long / SQUARE))
+	var wide := maxi(1, roundi((area.size.y if east else area.size.x) / 2.3))
+	const J := .01
+	for i in count:
+		for j in wide:
+			var cell := Vector2(area.size.x / (count if east else wide), area.size.y / (wide if east else count))
+			var at := area.position + cell * (Vector2(i, j) if east else Vector2(j, i))
+			roads._slab(marks, at.x, at.y, at.x + cell.x, at.y + cell.y, roads.SKIRT_LOW, roads.WALK_RISE - .0008,
+					roads.WALK_JOINT, roads.CURB_SIDE, 15)
+			roads._slab(marks, at.x + J, at.y + J, at.x + cell.x - J, at.y + cell.y - J, roads.SKIRT_LOW,
+					roads.WALK_RISE, roads.PATH, roads.CURB_SIDE, 0)
+
+
+# The slope up to the garage: two squares wide, flush with the walk at its foot.
+static func _drive(roads: Node3D, marks: Batch) -> void:
+	const TOP := 3.98
+	const ROWS := 4
+	const J := .011
+	var long := LOT.end.y - TOP
+	var at := func(x: float, z: float) -> Vector3:
+		var p := Vector3(x, -.33 * (z - TOP) / 7.5, z)
+		return p - Vector3.UP * .0156 * _ease(p)
+	var quad := func(x0: float, x1: float, z0: float, z1: float, tint: Color) -> void:
+		tint.a = RAISED
+		marks.face(at.call(x0, z0), at.call(x0, z1), at.call(x1, z1), tint, at.call(x1, z0))
+	var mid := (DRIVE.x + DRIVE.y) * .5
+	for k in ROWS:
+		var z0 := TOP + long * k / ROWS
+		var z1 := TOP + long * (k + 1) / ROWS
+		for x: float in [DRIVE.x, mid]:
+			quad.call(x + (J if x == mid else 0.0), x + mid - DRIVE.x - (0.0 if x == mid else J), z0 + (J if k else 0.0), z1, roads.PATH)
+		if k:
+			quad.call(DRIVE.x, DRIVE.y, z0, z0 + J, roads.WALK_JOINT)
+		quad.call(mid - J, mid + J, z0 + (J if k else 0.0), z1, roads.WALK_JOINT)
+		for x: float in [DRIVE.x, DRIVE.y]:
+			var a: Vector3 = at.call(x, z0)
+			var b: Vector3 = at.call(x, z1)
+			var low := Vector3.DOWN * .03
+			if x == DRIVE.x:
+				marks.face(a + low, b + low, b, roads.CURB_SIDE, a)
+			else:
+				marks.face(b + low, a + low, a, roads.CURB_SIDE, b)
+
+
+# The water in the grate that used to be in the street, seen without the grate.
+static func sump(runoff: Node3D) -> void:
+	if runoff._sump:
+		runoff._sump.mesh = null
+
+
+# The town paints snow on the ground itself, and so on this lot. The blanket the shovel works on only shows
+# where it differs: ground laid bare, thrown heaps, and the drifts of a house snowed in.
+static func snow(town: Node, drive: MeshInstance3D) -> void:
+	if drive.mesh == null:
+		return
+	var roads := preload("res://town/roads.gd")
+	var paved: Array[Rect2] = [Rect2(LOT.position.x, LOT.end.y, LOT.size.x, WALK_END - LOT.end.y),
+			Rect2(DRIVE.x, 3.7, DRIVE.y - DRIVE.x, 8.0)]
+	if drive.porch.size.x > 0.0:
+		paved.append(Rect2(drive.porch.position.x, drive.porch.position.z, drive.porch.size.x, drive.porch.size.z))
+	for label: String in GROUND:
+		for yard: String in ["front-porch", "back-yard"]:
+			var mesh := town.house.get_node_or_null(yard + "/" + label) as MeshInstance3D
+			if mesh and label != "ground" and label != "driveway slope":
+				var b := mesh.global_transform * mesh.get_aabb()
+				paved.append(Rect2(b.position.x, b.position.z, b.size.x, b.size.z))
+	var reach := Rect2(LOT.position, Vector2(LOT.size.x, WALK_END - LOT.position.y))
+	var arrays := drive.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var shape: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var bare := PackedColorArray()
+	bare.resize(points.size())
+	var columns: int = drive._xs.size()
+	for i in points.size():
+		var at := Vector2(points[i].x, points[i].z)
+		var cell := Vector2i(i % columns, i / columns)
+		if not reach.has_point(at):
+			# The street has a plough. Nothing to dig there, by hand or by eye.
+			shape[i] = Vector2.ZERO
+			var ground: Color = drive._ground.get_pixelv(cell)
+			drive._ground.set_pixelv(cell, Color(ground.r, 0, 0))
+			continue
+		bare[i] = roads.GRASS
+		for area in paved:
+			if area.has_point(at):
+				bare[i] = roads.PATH
+				points[i].y = maxf(points[i].y, G + roads.WALK_RISE)
+				break
+		var inside := minf(minf(at.x - LOT.position.x, LOT.end.x - at.x), minf(at.y - LOT.position.y, LOT.end.y - at.y))
+		shape[i].y = smoothstep(0.0, 3.5, inside)    # deep drifts die away before the lot line
+	var kept := PackedInt32Array()
+	var old: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	for i in range(0, old.size(), 3):
+		if shape[old[i]].x != 0.0 or shape[old[i + 1]].x != 0.0 or shape[old[i + 2]].x != 0.0:
+			kept.append_array([old[i], old[i + 1], old[i + 2]])
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_TEX_UV2] = shape
+	arrays[Mesh.ARRAY_COLOR] = bare
+	arrays[Mesh.ARRAY_INDEX] = kept
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	drive.mesh = mesh
+	drive.paint.shader = SNOW

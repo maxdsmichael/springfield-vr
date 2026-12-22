@@ -27,6 +27,10 @@ var _paints := {}
 var _panes := PackedByteArray()
 var _last_eye := Vector3.INF
 var _last_flash := -1.0
+var _thick := 1.0      # how much of this weather's haze has gathered
+var _dawn := 0.0
+var _day := 1.0
+var _shower := false   # the wet came from rain, not from melting snow
 
 
 func setup(town: Node) -> void:
@@ -44,19 +48,71 @@ func setup(town: Node) -> void:
 func set_climate(_season: String, mode: String) -> void:
 	_mode = mode
 	_wet = mode in Settings.SNOW_LEVELS or mode in ["rain", "storm", "hurricane"]
-	_sky.set_shader_parameter("snow_air", SNOW_HAZE[Settings.SNOW_LEVELS.get(mode, 0)])
 	_blow(_weather.wind if _wet else Vector2.ZERO)
 	set_process(_wet)
 
 
+# The ground and the sky change together (landscape.gd): while a shower gathers the cloud closes in
+# and the haze thickens, and as it leaves the sun comes out on wet streets.
+func ground_changed(ground: RefCounted) -> void:
+	var full: float = ground.RAIN.get(_mode, 0.0)
+	if full > 0.0:
+		_thick = ground.rain / full
+	elif _wet:
+		_thick = minf(1.0, 3.0 * ground.snow / ground.SNOW[_mode])
+	_sky.set_shader_parameter("snow_air", SNOW_HAZE[Settings.SNOW_LEVELS.get(_mode, 0)] * _thick)
+	_sky.set_shader_parameter("showers", ground.rain)
+	# A hurricane opens and shuts its own sky (weather.gd).
+	_sky.set_shader_parameter("closed", 0.0 if _mode == "hurricane" else
+			maxf(smoothstep(0.0, 0.5, ground.rain) * 0.92, 0.8 * _thick * float(_mode in Settings.SNOW_LEVELS and _mode != "flurries")))
+	_town.landscape.air.rain(ground.rain > 0.02)
+	var house: House = _town.house
+	if _mode != "hurricane" and not is_equal_approx(house.overcast, ground.cloud):
+		house.overcast = ground.cloud
+		for sky in house.sky_materials:
+			sky.set_shader_parameter("overcast", ground.cloud)
+		_town._daylight(house.solar_hour)
+	_low_air(ground)
+
+
+# Mist lies in the hollows once the rain is over, and at dawn on a still day. A rainbow needs a
+# wet town, a clearing sky and the sun.
+func _low_air(ground: RefCounted) -> void:
+	var over := 1.0 - smoothstep(0.0, 0.35, ground.rain)
+	var haze: float = 0.85 * ground.wet * over * (1.0 - ground.snow)
+	if not _wet:
+		haze = maxf(haze, 0.9 * _dawn)
+	var tint := Color(0.62, 0.74, 0.86).lerp(Color(0.10, 0.13, 0.25), 1.0 - _day)
+	_town.landscape.air.set_mist(maxf(haze, 0.22 * ground.rain), tint.lerp(Color(0.95, 0.72, 0.62), 0.45 * _dawn))
+	if ground.rain > 0.3:
+		_shower = true
+	elif ground.wet == 0.0 or ground.snow > 0.0:
+		_shower = false
+	_sky.set_shader_parameter("rainbow", 0.0 if not _shower else smoothstep(0.25, 0.55, ground.wet) * over * _day
+			* (1.0 - smoothstep(0.05, 0.45, ground.cloud)) * (1.0 - smoothstep(0.0, 0.1, ground.snow)))
+
+
 # Called after the town has set the base light and fog for this hour.
 func set_hour(hour: float) -> void:
+	_weather.relit()
+	var part := House.time_weights(hour)
+	_dawn = part.y
+	_day = smoothstep(0.3, 0.9, part.x)
+	_town.landscape.sunlight(hour, _town.house.overcast)
+	_low_air(_town.landscape.ground)
 	if _mode in Settings.SNOW_LEVELS:
 		var light := smoothstep(5.5, 7.5, hour) * (1.0 - smoothstep(17.5, 19.7, hour))
 		_env.fog_light_color = Color("8290b6").lerp(Color("d1e3f3"), light)
 		_env.fog_light_energy = lerpf(0.21, 0.82, light)
 	if _wet:
-		_env.fog_density = _density(_weather.gust) * _exposure(_fall.drops.global_position)
+		_clear = _env.fog_density
+		_env.fog_density = _haze(_weather.gust, _fall.drops.global_position)
+
+
+var _clear := 0.0012    # the haze of a dry day at this hour
+
+func _haze(gust: float, eye: Vector3) -> float:
+	return lerpf(_clear, _density(gust) * _exposure(eye), _thick)
 
 
 func _density(gust: float) -> float:
@@ -87,21 +143,42 @@ func _exposure(eye: Vector3) -> float:
 	return 1.0 - 0.78 * inside
 
 
-func _process(_dt: float) -> void:
-	_blow(_weather.wind)
+# What stands over the listener, a few times a second while something falls.
+func _surroundings(eye: Vector3) -> void:
+	var mix: Node = _weather.sound
+	var under := _weather.cover.under_roof(eye) and _weather.sound._walls.outside()
+	var shop := under and str(_town.lots[_town.nearest_site(eye)].kind) in ["shop", "moes", "kwik"]
+	mix.awning = 1.0 if shop else 0.0
+	mix.porch = 1.0 if under and not shop else 0.0
+	mix.exposure = clampf(1.0 + 0.14 * _town.terrain.height(eye.x, eye.z), 0.8, 1.9)
+	# ponytail: only the trees in this 64 m cell. One just over its edge is not heard until you cross it.
+	var near := INF
+	for tree: Vector4 in _town.landscape.trees.get(Vector2i((Vector2(eye.x, eye.z) / 64.0).floor()), PackedVector4Array()):
+		near = minf(near, Vector2(tree.x - eye.x, tree.z - eye.z).length())
+	mix.branches = 0.0 if under else 1.0 - smoothstep(1.4, 3.6, near)
+
+
+var _look := 0.0
+
+func _process(dt: float) -> void:
+	_look -= dt
+	if _look <= 0.0:
+		_look = 0.25
+		_surroundings(_fall.drops.global_position)
+	_blow(_weather.wind, _fall._travel)
 	var eye := _fall.drops.global_position
 	_cars(eye, _town.car, null)
-	var density := _density(_weather.gust) * _exposure(eye)
+	var density := _haze(_weather.gust, eye)
 	if absf(density - _env.fog_density) > 0.00005:
 		_env.fog_density = density
 
 
-func _blow(wind: Vector2) -> void:
+func _blow(wind: Vector2, travel := Vector3.ZERO) -> void:
 	if _wind == wind:
 		return
 	_wind = wind
 	_steam.set_shader_parameter("wind", wind)
-	_town.landscape.set_wind(wind)
+	_town.landscape.set_wind(wind, Vector2(travel.x, travel.z))
 
 
 # The rain batch extends 15 m either side of the camera. Only upload
@@ -164,6 +241,7 @@ func film_frame(seconds: float) -> void:
 	if not _camera:
 		return
 	RenderingServer.global_shader_parameter_set(&"town_film_time", seconds)
+	_town.landscape.lamps_near(_camera.global_position)
 	if not _wet:
 		return
 	var eye := _camera.global_position
@@ -176,7 +254,7 @@ func film_frame(seconds: float) -> void:
 	_path.sample(_mode, _phase + seconds, _fall.wind_scale)
 	var wind := _path.wind
 	var gust := _path.gust
-	_blow(wind)
+	_blow(wind, Vector3(_path.distance.x, 0, _path.distance.y))
 	var drive: Node3D = _town.opening._drive
 	_cars(eye, drive._saloon.body if drive.visible else null, drive._wagon.body if drive.visible else null)
 	# Drop positions wrap in world space, even on a cut across town.

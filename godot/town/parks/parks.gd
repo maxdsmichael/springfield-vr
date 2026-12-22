@@ -20,10 +20,12 @@ var _mesh: Batch
 var _body: StaticBody3D
 var _random := RandomNumberGenerator.new()
 var _ground := 0.0
+var _land: RefCounted
 
 
 func setup(app: Node, roads: Dictionary, _lots: Array) -> void:
 	_ground = roads.floor
+	_land = app.terrain
 	_random.seed = 9872
 	_landscape = app.landscape
 	var paint := _landscape.outdoors
@@ -33,6 +35,7 @@ func setup(app: Node, roads: Dictionary, _lots: Array) -> void:
 	_body.collision_mask = 0
 	add_child(_body)
 	_start(0, 0)
+	_mesh.land = null    # the far bank is shaped by hand and starts at the height of the edge
 	_scenery()
 	_mesh.bake(self, "River valley", paint, 0)
 	_start(0, 0)
@@ -53,10 +56,12 @@ func setup(app: Node, roads: Dictionary, _lots: Array) -> void:
 	_depot()
 	_mesh.bake(self, "Foundry Park", paint, 275)
 	_mesh = null
+	_land.lift_children(_body)
 
 
 func _start(x: float, z: float) -> void:
 	_mesh = Batch.new()
+	_mesh.land = _land
 	_mesh.frame.origin = Vector3(x, _ground, z)
 
 
@@ -396,7 +401,7 @@ func _scenery() -> void:
 		if i == 0:
 			first = section
 		else:
-			var colors := [Color("#80ad63"), Color("#cdaf87"), Color("#429bcd"),
+			var colors := [Color("#6bad5b"), Color("#cdaf87"), Color("#429bcd"),
 					Color("#67b7da"), Color("#d3bc8c"), Color("#7cab60"), Color("#518957"),
 					Color("#567963"), Color("#8485a0"), Color("#686b90"), Color("#cedbee")]
 			if side == 1 and i < 78:
@@ -406,6 +411,18 @@ func _scenery() -> void:
 			for j in section.size() - 1:
 				if j in [0, 5, 6, 7]:
 					colors[j].a = .85
+				if j == 0:
+					# The lawn's edge bends with the hills. Tuck the bank under it all the way along, or the
+					# sky shows through the join.
+					var tuck: Vector3 = (section[0] - section[1]) * Vector3(1, 0, 1) * 0.03
+					for k in 6:
+						var a0: Vector3 = previous[0].lerp(section[0], k / 6.0)
+						var a1: Vector3 = previous[0].lerp(section[0], (k + 1) / 6.0)
+						a0.y = _land.height(a0.x, a0.z) - 0.02
+						a1.y = _land.height(a1.x, a1.z) - 0.02
+						_mesh.face(a0 + tuck, a1 + tuck, previous[1].lerp(section[1], (k + 1) / 6.0), colors[0],
+								previous[1].lerp(section[1], k / 6.0))
+					continue
 				_mesh.face(previous[j], section[j], section[j+1], colors[j], previous[j+1])
 			for k in 3:
 				var p: Vector3 = previous[5].lerp(section[5], k / 3.0)
@@ -422,11 +439,12 @@ func _scenery() -> void:
 
 func _section(edge: Vector2, i: int) -> Array:
 	var direction := (edge - LIMITS.get_center()).normalized()
-	var bank := 5 + 3.4 * sin(i * 0.46)
+	var edge_height: float = _land.height(edge.x, edge.y)
+	var bank := 5 + 3.4 * sin(i * 0.46) + 1.5 * edge_height
 	var river := 33 + 7 * sin(i * 0.29)
 	var peak := _random.randf_range(51, 115)
 	var distances := [0, bank, bank + 3, river - 3, river, river + 4, 65, 92, 114, 158, 209, 220]
-	var heights := [0, -0.2, -1.27, -1.27, -1.27, 0, 2, 13 + sin(i * 0.53) * 5,
+	var heights := [edge_height, 0.6 * edge_height - 0.2, -1.27, -1.27, -1.27, 0, 2, 13 + sin(i * 0.53) * 5,
 			14 + sin(i * 0.53) * 5, 17, peak * 0.83, peak]
 	var section := []
 	for j in distances.size():

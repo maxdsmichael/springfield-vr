@@ -1,9 +1,9 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://shaders/film_clock.gdshaderinc"
+#include "res://town/terrain/ground.gdshaderinc"
+#include "res://town/weather/weathering.gdshaderinc"
 
-uniform float rain = 0.0;
-uniform float snow = 0.0;
 uniform vec2 streets[16];
 uniform int street_count = 0;
 
@@ -12,6 +12,7 @@ varying vec2 meters;
 varying vec3 base_tint;
 varying float paint_mask;
 varying flat vec2 crossing;
+varying vec3 up_ws;
 
 vec3 srgb_to_linear(vec3 c) {
 	vec3 s = clamp(c, vec3(0.0), vec3(1.0));
@@ -36,29 +37,13 @@ float vnoise(vec2 p) {
 	);
 }
 
-// Derivative-filtered raindrop ring strictly inside its world cell, conserving energy across pixel sizes.
-float rain_ring(vec2 p, float rate, float px_cell, float time_s) {
-	vec2 cell = floor(p);
-	float spot = hash21(cell);
-	float spot2 = hash21(cell + vec2(2.2, 5.7));
-	float age = fract(time_s * (1.45 + 0.85 * spot) + 7.0 * spot);
-	vec2 center = vec2(spot, spot2) * 0.44 + 0.28;
-	float r = length(fract(p) - center);
-	float radius = 0.025 + age * 0.19;
-	float base_w = 0.016;
-	float aa_w = max(base_w, px_cell * 2.2);
-	float energy = base_w / aa_w;
-	float band = 1.0 - smoothstep(aa_w * 0.25, aa_w, abs(r - radius));
-	float active = step(spot2, 0.45 + 0.50 * rate);
-	return band * (1.0 - age) * (1.0 - smoothstep(0.22, 0.26, r)) * energy * active;
-}
-
 void vertex() {
 	vec4 wp = MODEL_MATRIX * vec4(VERTEX, 1.0);
 	world_pos = wp.xyz;
 	meters = wp.xz;
+	up_ws = MODEL_NORMAL_MATRIX * NORMAL;
 	crossing = vec2(10000.);
-	if (snow > 0.) {
+	if (snow > 0. || wet > 0.) {
 		for (int i = 0; i < street_count; i++) {
 			vec2 street = streets[i];
 			vec2 nearer = step(abs(meters - street), abs(meters - crossing));
@@ -91,44 +76,88 @@ void fragment() {
 	vec3 dry_col = base_tint * (1.0 + mix(asphalt_wear, paint_wear, paint_mask));
 	dry_col += vec3(-0.004, -0.002, 0.006) * (regional * w_broad * (1.0 - paint_mask));
 
-	// Smooth world-space storm dampness & shallow puddle variation for day/night wet readability.
-	float damp_field = vnoise(meters * 0.16 + vec2(3.7, 9.1)) * 0.65 + vnoise(meters * 0.44 - vec2(6.2, 1.8)) * 0.35;
-	float puddle = smoothstep(0.47, 0.75, damp_field) * (1.0 - 0.55 * paint_mask);
-
-	float ring = 0.0;
-	float ring_fade = 1.0 - smoothstep(6.0, 19.0, dist);
-	if (rain > 0.0 && ring_fade > 0.001) {
-		ring = rain_ring(meters * 1.45, rain, px * 1.45, film_seconds());
-		if (rain > 0.70) {
-			// F3 storm / F7 downpour adds a second staggered splash cadence.
-			ring = max(ring, 0.85 * rain_ring(meters * 2.10 + vec2(17.3, 8.9), rain, px * 2.10, film_seconds() * 1.18 + 1.7));
+	vec3 to_eye = normalize(CAMERA_POSITION_WORLD - world_pos);
+	vec3 up = normalize(up_ws);
+	float slope = length(up.xz) / max(up.y, 0.1);
+	vec3 road = dry_col;
+	vec3 shine = vec3(0.0);
+	float damp = 0.0;
+	float water = 0.0;
+	if (wet > 0.0) {
+		damp = damp_at(meters, slope);
+		road *= 1.0 - damp * mix(0.40, 0.17, paint_mask);
+		// The road is highest along its middle and dishes towards the kerb, so the water keeps to the sides.
+		vec2 offset = abs(meters - crossing);
+		float middle = 1.0 - smoothstep(0.2, 1.5, min(offset.x, offset.y));
+		// Beside the kerb the gutter carries it off (runoff/), so a puddle stops short of the pan.
+		float gutter = smoothstep(2.45, 3.0, min(offset.x, offset.y));
+		float depth = puddle_at(meters, slope, 0.07 + 0.08 * middle + 0.4 * gutter);
+		vec4 pond = water_on(world_pos, to_eye, depth, px, dist);
+		water = pond.a * step(0.02, damp);
+		// The ground stays darkest around the shore, where it was last under water.
+		road *= 1.0 - 0.22 * damp * smoothstep(-0.034, -0.028, depth) * (1.0 - water);
+		// On a grade the film runs down the hill in short thin rills that lean towards the kerbs.
+		// The two street directions keep them straight. The exact gradient would swirl them.
+		if (slope > 0.012 && water < 1.0) {
+			bool east = abs(up.x) > abs(up.z);
+			vec2 lane = east ? vec2(meters.y - crossing.y, meters.x) : vec2(meters.x - crossing.x, meters.y);
+			float way = east ? sign(up.x) : sign(up.z);
+			// Whole tiles an hour again, about a metre a second.
+			float run = lane.y * 0.13 - way * film_seconds() * 470.0 / 3600.0;
+			float thread = texture(blobs, vec2((abs(lane.x) - way * lane.y * 0.11) * 1.15, run)).r;
+			float near = (1.0 - smoothstep(9.0, 24.0, dist)) * (1.0 - smoothstep(0.02, 0.07, px));
+			float line = smoothstep(0.0, 0.03, thread - 0.70 - 0.12 * middle);
+			shine += sky_low * line * damp * near * smoothstep(0.012, 0.035, slope) * 0.16 * max(rain, 0.35 * pool);
 		}
-		ring *= ring_fade;
+		// Low light skates off a wet road. It is one flat step of sky, strongest far down the street.
+		float graze = pow(1.0 - clamp(to_eye.y, 0.0, 1.0), 6.0);
+		shine += sky_low * graze * damp * 0.34 * (1.0 - water);
+		if (rain > 0.0 && dist < 13.0) {
+			shine += sky_low * water_ring(meters * 2.3 + 5.0, px * 2.3, film_seconds()) * rain * damp
+					* (1.0 - water) * 0.16 * (1.0 - smoothstep(6.0, 13.0, dist));
+		}
+		shine = mix(shine, pond.rgb, water);
+		shine += lamps_in(world_pos, to_eye, water, 1.0) * damp;
+		road *= 1.0 - water;
 	}
-
-	float wet_darken = mix(0.28 + 0.12 * puddle, 0.15, paint_mask);
-	vec3 wet_col = dry_col * (1.0 - rain * wet_darken) + vec3(0.86, 0.92, 1.0) * (ring * rain * 0.20);
 	float snow_cover = 0.;
+	vec3 powder = vec3(0.79, 0.83, 0.97);
 	if (snow > 0.) {
 		// Two tyre tracks in either lane. Both pairs continue across
 		// junctions and over the painted stripes, even on long streets.
 		vec2 offset = abs(meters - crossing);
 		vec2 lanes = abs(offset - 1.75);
 		vec2 tyres = abs(lanes - .78 + .075 * regional);
+		// One street has the right of way at a junction. The other's tracks stop at the line, and
+		// a few cars turned at two of the corners.
+		if (max(offset.x, offset.y) < 4.9) {
+			tyres.x = max(tyres.x, .4 * smoothstep(4.9, 3.6, offset.y));
+			vec2 rel = meters - crossing;
+			if (rel.x * rel.y > 0.) {
+				tyres.x = min(tyres.x, abs(abs(length(offset - 4.9) - 3.15) - .78 + .075 * regional) + .03);
+			}
+		}
 		float track = min(tyres.x, tyres.y);
-		float rut = 1. - smoothstep(.076, .21 + px, track + .064 * binder * w_med);
-		float verge = smoothstep(2.66, 3.45, min(offset.x, offset.y));
-		float loose = .3 * regional + .21 * binder * w_med + .18 * (damp_field - .5);
-		float settled = smoothstep(.04, .99, snow + loose + .37 * verge);
-		snow_cover = settled * (1. - .24 * paint_mask);
-		snow_cover *= 1. - rut * (1. - smoothstep(.13, .58, px)) * (.84 - .32 * snow);
-		wet_col *= 1. - .18 * snow;
+		float rut = 1. - smoothstep(.13, .15 + px, track + .07 * binder * w_med);
+		float verge = smoothstep(2.3, 3.2, min(offset.x, offset.y));
+		// The plough leaves a thin packed layer. It fills in from the kerbs as the snow falls.
+		float field = texture(blobs, meters * .113).r * .9 + texture(drifts, meters * .19).r * .1;
+		float settled = smoothstep(0., .014 + px * .05, snow * 1.12 + .30 * verge - .10 - field * .74);
+		float thin = 1. - rut * (1. - smoothstep(.13, .58, px)) * (.80 - .22 * smoothstep(.8, 1., snow));
+		snow_cover = settled * thin;
+		// Beside each rut the tyres throw up a lighter ridge.
+		float ridge = (1. - smoothstep(.0, .05 + px, abs(track - .21))) * w_med;
+		powder = mix(powder, vec3(.62, .70, .87), .5 * (1. - field) * (1. - ridge));
+		powder = mix(powder, vec3(.36, .37, .46), slush * (.45 + .4 * rut));
+		road *= 1. - .26 * snow;
 	}
-
-	ALBEDO = mix(wet_col, vec3(0.79, 0.83, 0.97), snow_cover);
+	// Water stands on top of melting snow, so the puddles show through first.
+	snow_cover *= 1. - water * .9;
+	float light = cloud_light(meters);
+	ALBEDO = mix(road, powder, snow_cover) * light;
+	EMISSION = shine * (1. - snow_cover);
 	// Dry, it is as rough as the street at 742, so the join hardly shows.
 	float dry_rough = mix(1.0, 0.74, paint_mask);
-	float wet_rough = mix(0.35, 0.13, puddle);
-	ROUGHNESS = mix(mix(dry_rough, wet_rough, rain), 0.88, snow_cover);
-	SPECULAR = mix(0.50 + rain * (0.10 + 0.20 * puddle), 0.24, snow_cover);
+	ROUGHNESS = mix(mix(dry_rough, 0.42, damp), 0.9, snow_cover);
+	SPECULAR = mix(0.50, 0.24, snow_cover) * (1.0 - water);
 }

@@ -21,6 +21,7 @@ extends Node3D
 const MeshBuilder := preload("res://town/streetscape/mesh_builder.gd")
 const StreetProps := preload("res://town/streetscape/street_props.gd")
 const TactileProps := preload("res://town/streetscape/tactile_props.gd")
+const Flora := preload("res://town/flora/flora.gd")
 
 const DEFAULT_XS := [-244.0, -166.0, -88.0, -22.0, 62.0, 136.0, 218.0, 304.0]
 const DEFAULT_ZS := [-154.0, -68.0, 16.98, 95.0, 173.0, 253.0, 332.0]
@@ -39,20 +40,23 @@ const KEEP_CLEAR_742 := Rect2(-11.0, -25.0, 32.0, 48.0)
 
 # KEEP_CLEAR_742 keeps poles and wires away from the house, and it left Evergreen Terrace without one
 # street tree. These are placed by eye. Crowns start above head height, so they close the sky over the
-# road and leave every door in view. By block: x, z, species, palette, size, seed.
+# road and leave every door in view. By block: x, z, species, size, seed.
 const TERRACE_TREES := {
 	Vector2i(3, 1): [
-		[-3.7, 9.7, 4, 1, 1.0, 17],     # inside the picket fence next door
-		[33.25, 9.98, 3, 0, 1.0, 40],
+		[-3.7, 9.7, 4, 1.0, 17],     # inside the picket fence next door
+		[33.25, 9.98, 3, 1.0, 40],
 	],
 	Vector2i(3, 2): [
-		[-10.9, 24.1, 4, 2, 0.95, 26],   # low, so the clock on Town Hall shows over it from 742
-		[-0.4, 23.8, 3, 1, 1.0, 95],
-		[11.6, 24.2, 1, 2, 1.06, 63],
-		[34.1, 24.2, 4, 5, 1.0, 8],
-		[51.5, 24.4, 1, 0, 0.92, 132],
+		[-10.9, 24.1, 4, 0.95, 26],   # low, so the clock on Town Hall shows over it from 742
+		[-0.4, 23.8, 3, 1.0, 95],
+		[11.6, 24.2, 1, 1.06, 63],
+		[34.1, 24.2, 4, 1.0, 8],
+		[51.5, 24.4, 1, 0.92, 132],
 	],
 }
+# What each species number above and in _build_block plants, and how wide its crown was drawn at size 1.
+const STREET_TREES: Array[StringName] = [&"oak", &"maple", &"poplar", &"birch", &"blossom"]
+const CROWNS := [2.45, 2.2, 1.22, 2.1, 2.0]
 const TOWER_A := Vector2(166.0, 105.0)
 const TOWER_B := Vector2(197.0, 105.0)
 const TOWER_RADIUS := 9.0
@@ -79,7 +83,9 @@ var _lamp_shape: CylinderShape3D
 var _tree_slim_shape: CylinderShape3D
 var _tree_wide_shape: CylinderShape3D
 
+var _green: Flora.Planter
 var _keep_off_rects: Array[Rect2] = []
+var _sign_rects: Array[Rect2] = []     # the ground in front of a shop's sign, where no crown may hang
 var _church_sign := Vector3.INF
 var _building_rects: Array[Rect2] = []
 var _hero_mailboxes := 0
@@ -146,11 +152,16 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 		return ca.distance_squared_to(evergreen_focus) < cb.distance_squared_to(evergreen_focus)
 	)
 
+	var gardens: Node = app.get_node("Gardens")
+	_green = gardens.green    # one planter for streets and gardens halves what is drawn
 	for cell: Vector2i in block_order:
 		var idx := cell.y * cols + cell.x
 		var lots_in_block: Array = block_lots[idx]
 		var flags: Dictionary = block_flags[idx]
 		_build_block(cell.x, cell.y, lots_in_block, flags)
+	_green.finish(self, "Town plants", 0.0)
+	_green = null
+	gardens.green = null
 
 	_apply_lantern_state()
 
@@ -246,6 +257,7 @@ func _apply_lantern_state() -> void:
 
 func _clear_previous_build() -> void:
 	_keep_off_rects.clear()
+	_sign_rects.clear()
 	# The greenway, tavern alley and loading aprons are used by pedestrians.
 	# The last two are the drives of the houses on either side of 742.
 	for bounds: Rect2 in [Rect2(-4.7,84.8,19.7,6.6), Rect2(92,4,16,7.3),
@@ -370,6 +382,9 @@ func _parse_lots_and_corridors(lots: Array, cols: int, rows: int) -> Array:
 				(z_hi - z_lo) + 2.4
 			))
 
+			if kind_s in ["shop", "kwik", "moes"]:
+				_sign_rects.append(Rect2(entry_v.x - 3.0, z_lo, 6.0, z_hi - z_lo))
+
 		if d.has("outlet") and (d.get("outlet") is Vector3):
 			var outlet_v: Vector3 = d.get("outlet")
 			if not is_nan(outlet_v.x) and not is_inf(outlet_v.x) and not is_nan(outlet_v.z) and not is_inf(outlet_v.z):
@@ -422,7 +437,11 @@ static func _hash_int(a: int, b: int, salt: int) -> int:
 func _make_edge_xf(px: float, pz: float, to_road: Vector3) -> Transform3D:
 	var fwd := Vector3(to_road.x, 0.0, to_road.z).normalized()
 	var right := Vector3.UP.cross(fwd).normalized()
-	return Transform3D(Basis(right, Vector3.UP, fwd), Vector3(px, _road_floor, pz))
+	return Transform3D(Basis(right, Vector3.UP, fwd), Vector3(px, _floor_at(px, pz), pz))
+
+
+func _floor_at(x: float, z: float) -> float:
+	return _road_floor + _app.terrain.height(x, z)
 
 
 # Comprehensive clearance test for any candidate prop at `(px, pz)`:
@@ -488,6 +507,11 @@ func _is_spot_clear(
 		if prop_box.intersects(ko):
 			return false
 
+	if outer_r > 1.0:
+		for sr: Rect2 in _sign_rects:
+			if prop_box.intersects(sr):
+				return false
+
 	var ground_box := Rect2(px - wx, pz - wz, wx * 2.0, wz * 2.0)
 	for br: Rect2 in _building_rects:
 		if ground_box.intersects(br):
@@ -549,8 +573,29 @@ static func _segment_hits_rect(a: Vector2, b: Vector2, r: Rect2) -> bool:
 func _add_trunk_or_pole_collider(body: StaticBody3D, px: float, pz: float, shape: CylinderShape3D) -> void:
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
-	cs.position = Vector3(px, _road_floor + shape.height * 0.5, pz)
+	cs.position = Vector3(px, _floor_at(px, pz) + shape.height * 0.5, pz)
 	body.add_child(cs)
+
+
+# Plants a street tree with the crown width the clearances were worked out for. Returns its trunk radius.
+func _plant_tree(x: float, z: float, species: int, size: float, seed: int) -> float:
+	var plant := Flora.tree(STREET_TREES[species], seed, 1.0)
+	var grown: float = CROWNS[species] * size / plant.canopy
+	_green.add(STREET_TREES[species], Vector3(x, _floor_at(x, z), z), float(seed % 628) * 0.01, grown, seed)
+	return plant.trunk * grown
+
+
+# A clipped hedge (style 0) or a row of flowering bushes. Each piece stands at its own height on the hill.
+func _plant_hedge(x: float, z: float, to_road: Vector3, length: float, height: float, style: int, seed: int) -> void:
+	var along := Vector3.UP.cross(to_road)
+	var pieces := maxi(2, roundi(length / (0.95 if style == 0 else 0.72)))
+	for k in pieces:
+		var at := Vector3(x, 0.0, z) + along * length * ((k + 0.5) / pieces - 0.5)
+		at.y = _floor_at(at.x, at.z)
+		if style == 0:
+			_green.add(&"hedge", at, atan2(to_road.x, to_road.z), 1.0, seed, Vector3(length / pieces, height / 0.86, 0.95))
+		else:
+			_green.add(&"bloom_shrub", at, float((seed + k * 37) % 63) * 0.1, height, seed, Vector3(0.62, 1.0 + 0.12 * (k % 2), 0.46) / height)
 
 
 # Populates and batches all streetscape geometry, pole/tree trunk colliders, and tactile props for one city block.
@@ -589,6 +634,10 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 		park_gate_rects.append(Rect2(-126,-63,5,4))
 	if ix == 4 and iz == 2:
 		park_gate_rects.append(Rect2(90.5,22.8,10,9.6))
+	if ix == 3 and iz == 2:
+		# Market Square shares its block with shops, but its walk still needs both its mouths.
+		park_gate_rects.append(Rect2(-17.0, 53.4, 6.0, 5.2))
+		park_gate_rects.append(Rect2(51.0, 53.4, 6.0, 5.2))
 	if is_park_block or is_open_square:
 		var mid_x := 0.5 * (x_w + x_e)
 		var mid_z := 0.5 * (z_n + z_s)
@@ -718,7 +767,7 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 			var h_height := lerpf(0.76, 0.94, float(lot_seed % 5) / 4.0)
 			if spot_ok.call(hx, hz, l_dir, l_road, true, h_len * 0.5, h_depth * 0.5, h_depth * 0.5, h_len * 0.5 + 0.12):
 				var h_style := (lot_seed + int(h_side + 1.0)) % 2
-				StreetProps.add_hedge(mb, _make_edge_xf(hx, hz, l_dir), h_len, h_height, h_depth, h_style, lot_seed)
+				_plant_hedge(hx, hz, l_dir, h_len, h_height, h_style, lot_seed)
 				placed.append([Vector2(hx, hz), h_len * 0.5 + 0.35])
 
 		# 2c. Occasional ribbed galvanized curbside trash can near lot boundary (clear of paths & outlets).
@@ -975,31 +1024,27 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 			var jitter := float((t_hash % 21) - 10) * 0.14
 			var setback_t := lerpf(6.82, 7.18, float((t_hash / 23) % 10) / 9.0)
 
-			# Choose species & cartoon foliage palette with district cohesion + charming street variety.
+			# Choose species with district cohesion + charming street variety.
 			var species := (district_species + (1 if (t_hash % 3 == 0) else 0)) % 5
 			if not is_industrial_block and (t_hash % 7 == 0):
 				species = 4   # Compact ornamental street plum / maple
 			elif (t_hash % 6 == 2):
 				species = 2   # Tall columnar poplar / cypress accent
 
-			var pal_idx := t_hash % 4
-			if species == 4 and (t_hash % 2 == 0):
-				pal_idx = 4 if ((ix + iz) % 2 == 0) else 5
-			elif (t_hash % 11 == 0) and not is_industrial_block:
-				pal_idx = 5
-
 			var scale_f := lerpf(0.90, 1.08, float((t_hash / 71) % 12) / 11.0)
 			var crown_r := (1.35 if species == 2 else (1.75 if species == 4 else 2.25)) * scale_f
 
-			for nudge: float in [jitter, jitter + 2.2, jitter - 2.2]:
+			var nudges := [jitter, jitter + 2.2, jitter - 2.2]
+			# A tree that would hide a shop's sign may step farther aside. Any other gap was left on purpose.
+			var foot := Vector2(base_t, t_road + t_sign * setback_t) if t_ew else Vector2(t_road + t_sign * setback_t, base_t)
+			if _sign_rects.any(func(r: Rect2) -> bool: return r.grow(crown_r + 2.2).has_point(foot)):
+				nudges.append_array([jitter + 4.4, jitter - 4.4])
+			for nudge: float in nudges:
 				var along_v := clampf(base_t + nudge, t_start - 1.0, t_end + 1.0)
 				var tx := along_v if t_ew else (t_road + t_sign * setback_t)
 				var tz := (t_road + t_sign * setback_t) if t_ew else along_v
 				if spot_ok.call(tx, tz, t_dir, t_road, t_ew, 0.36, 0.36, 0.32, crown_r, 9.2):
-					var trunk_r := StreetProps.add_tree(
-						mb, _make_edge_xf(tx, tz, t_dir),
-						species, pal_idx, scale_f, t_hash
-					)
+					var trunk_r := _plant_tree(tx, tz, species, scale_f, t_hash)
 					if species != 2:
 						_app.landscape.understory.plant(Vector3(tx, _road_floor, tz),
 								(2.98 if species == 4 else 3.67) * scale_f)
@@ -1020,7 +1065,7 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 				var hx := h_t if t_ew else (t_road + t_sign * 7.14)
 				var hz := (t_road + t_sign * 7.14) if t_ew else h_t
 				if spot_ok.call(hx, hz, t_dir, t_road, t_ew, h_len * 0.5, h_depth * 0.5, h_depth * 0.5, h_len * 0.5 + 0.12):
-					StreetProps.add_hedge(mb, _make_edge_xf(hx, hz, t_dir), h_len, h_height, h_depth, h_hash % 2, h_hash)
+					_plant_hedge(hx, hz, t_dir, h_len, h_height, h_hash % 2, h_hash)
 					placed.append([Vector2(hx, hz), h_len * 0.5 + 0.45])
 
 	# Trunks obey every rule but the one for 742. Crowns may hang over a walk or a drain.
@@ -1032,7 +1077,7 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 		if not _is_spot_clear(tx, tz, t_dir, road, true, 0.36, 0.36, 0.32, 0.36, placed, 9.2, true):
 			push_warning("No room for the street tree at %.1f, %.1f" % [tx, tz])
 			continue
-		var trunk_r := StreetProps.add_tree(mb, _make_edge_xf(tx, tz, t_dir), tree[2], tree[3], tree[4], tree[5])
+		var trunk_r := _plant_tree(tx, tz, tree[2], tree[3], tree[4])
 		_add_trunk_or_pole_collider(collider_body, tx, tz, _tree_wide_shape if trunk_r >= 0.215 else _tree_slim_shape)
 
 	# Commit the entire block's procedural geometry into ONE merged ArrayMesh!

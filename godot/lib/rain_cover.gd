@@ -29,7 +29,7 @@ func bake(house: House) -> void:
 		span_m = cells * pitch
 		heights = Image.create_empty(cells, cells, false, Image.FORMAT_RH)
 	umbrella = house.get_tree().get_first_node_in_group(&"rain_umbrella")
-	heights.fill(Color(-1.0, 0, 0))
+	heights.fill(Color(-100.0, 0, 0))    # open sky, even over the lowest street
 	var spans := []
 	for lot: Dictionary in house.layout.get("facades", []):
 		var r: Rect2 = lot.rect

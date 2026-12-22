@@ -154,7 +154,9 @@ func _axis(low: float, high: float, stops: PackedFloat32Array) -> PackedFloat32A
 func _build_surface(cover: Cover) -> void:
 	# Average coverage once at boot. Snow feathers under an overhang
 	# while the middle of a roof still gives complete shelter.
-	var shade := cover.heights.duplicate() as Image
+	# The town's map covers every block. Only the 48 m around the house are wanted here.
+	var shade := cover.heights.get_region(Rect2i(
+			Vector2i(((Cover.ORIGIN - cover.origin) / cover.pitch).round()), Vector2i.ONE * Cover.SIZE))
 	shade.convert(Image.FORMAT_R8)
 	shade.resize(Cover.SIZE >> 3, Cover.SIZE >> 3, Image.INTERPOLATE_TRILINEAR)
 	shade.resize(Cover.SIZE, Cover.SIZE, Image.INTERPOLATE_BILINEAR)

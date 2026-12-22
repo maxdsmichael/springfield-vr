@@ -9,11 +9,14 @@ var paint := ShaderMaterial.new()
 var flowers := Node3D.new()
 var leaves := Node3D.new()
 var _sites := {}
+var land: RefCounted    # the hills. Callers give every spot at the common grade
 
 
 func plant(at: Vector3, canopy: float) -> void:
 	# The street grade is six millimetres higher than its turf.
 	at.y -= .006
+	if land:
+		at.y += land.height(at.x, at.z)
 	var key := Vector2i((Vector2(at.x, at.z) / CELL).floor())
 	if not _sites.has(key):
 		_sites[key] = PackedVector4Array()

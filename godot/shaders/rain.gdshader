@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 #include "res://shaders/rain_cover.gdshaderinc"
 #include "res://shaders/film_clock.gdshaderinc"
+#include "res://town/terrain/ground.gdshaderinc"
 
 uniform vec3 travel;
 uniform float gust;
@@ -59,7 +60,7 @@ void vertex() {
 		half_width *= mix(.85, 1.35, seed.z * smoothstep(2.0, 9.0, dist));
 		strength *= .67 + .25 * seed.x;
 	}
-	if (p.y < -0.34 || in_rain_shadow(p - upstream * half_len) || under_canopy(p - upstream * half_len)) {
+	if (p.y < -0.34 + ground_under(p.xz) || in_rain_shadow(p - upstream * half_len) || under_canopy(p - upstream * half_len)) {
 		strength = 0.0;
 	}
 	if (((cabins & 1) != 0 && inside_car((to_sedan * vec4(p, 1.0)).xyz, false)) ||

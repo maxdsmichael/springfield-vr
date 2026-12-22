@@ -8,6 +8,10 @@ const SIZE := Vector3(1.89, 1.34, 4.53)
 const CENTER := Vector3(0, .82, 0)
 const SOLID := Layers.WORLD | Layers.FURNITURE | Layers.STEPS | Layers.DOORS
 const MAX_SPEED := 8.0
+const WHEEL := Vector2(.781, 1.39)
+const ROLL := .7          # rounder than the tyre, so a kerb is a gentle bump
+const STEPS := [0.0, -.14, .14, -.28, .28, -.42, .42]
+const DROP := .3          # a wheel does not climb or drop further than this at once: that is a wall
 
 var driving := false
 var speed := 0.0
@@ -24,6 +28,9 @@ var _body := StaticBody3D.new()
 var _test := PhysicsShapeQueryParameters3D.new()
 var _clearance := PhysicsShapeQueryParameters3D.new()
 var _floor := PhysicsRayQueryParameters3D.new()
+var _land: RefCounted      # the hills, if there are any
+var _heights := PackedFloat32Array([0, 0, 0, 0])
+var _axle := 0.0
 var _toggle := false
 var _reset := false
 var _neutral := false
@@ -33,6 +40,7 @@ var _turn_enabled: bool
 
 func setup(app: Node, start: Vector3) -> void:
 	_app = app
+	_land = app.get("terrain")
 	_player = app.player
 	_start = Transform3D(Basis(Vector3.UP, -PI/2), start)
 	global_transform = _start
@@ -48,7 +56,11 @@ func setup(app: Node, start: Vector3) -> void:
 	_body.add_child(solid)
 	_test.shape = shape
 	_test.collision_mask = SOLID
+	_axle = _model.wheels[0].position.y
 	_test.exclude = [_body.get_rid()]
+	if _land:
+		_test.exclude = [_body.get_rid(), _land.solid]   # the wheels feel the hills themselves
+		_feel(start.x, start.z, _start.basis, _heights)
 	var space := BoxShape3D.new()
 	space.size = Vector3(.54, 1.95, .54)
 	_clearance.shape = space
@@ -121,7 +133,7 @@ func _physics_process(dt: float) -> void:
 			_neutral = false
 		if not _neutral:
 			_drive(_axis(stick.x), _axis(stick.y), dt)
-	_player.global_transform = global_transform * _seat
+	_player.global_transform = _level() * _seat
 
 
 func _axis(value: float) -> float:
@@ -156,12 +168,18 @@ func _enter() -> void:
 	_place_driver()
 
 
+# The cabin pitches and rolls with the road. Your view stays upright: a tilted horizon makes people ill.
+func _level() -> Transform3D:
+	var turned := Basis(Vector3.UP, global_rotation.y)
+	return Transform3D(turned, to_global(EYE) - turned * EYE)
+
+
 func _place_driver() -> void:
 	# Only sample the tracked offset on entry or reset. Turning and leaning stay head tracked.
 	var forward := -_player.head.basis.z
 	var yaw := Basis(Vector3.UP, -atan2(-forward.x, -forward.z))
 	_seat = Transform3D(yaw, EYE - yaw * _player.head.position)
-	_player.global_transform = global_transform * _seat
+	_player.global_transform = _level() * _seat
 	_player.reset_physics_interpolation()
 	_neutral = true
 
@@ -204,7 +222,8 @@ func _exit_point(side: float, offset: float) -> Vector3:
 		return Vector3.INF
 	spot = hit.position
 	# Include the gap to the door so a narrow wall cannot be crossed on dismount.
-	_clearance.transform = Transform3D(global_basis, spot + Vector3.UP * 1.01)
+	_clearance.transform = Transform3D(Basis(Vector3.UP, global_rotation.y),
+			spot + Vector3.UP * (1.01 + .38 * sqrt(1.0 / (hit.normal.y * hit.normal.y) - 1.0)))
 	if not world.intersect_shape(_clearance, 1).is_empty():
 		return Vector3.INF
 	_floor.from = to_global(Vector3(side * .96, .84, offset))
@@ -230,6 +249,8 @@ func _reset_pose() -> void:
 	speed = 0
 	_steer = 0
 	global_transform = _start
+	if _land:
+		_feel(_start.origin.x, _start.origin.z, _start.basis, _heights)
 	reset_physics_interpolation()
 	_instruments(0)
 	if driving:
@@ -250,9 +271,10 @@ func _drive(steer: float, pedal: float, dt: float) -> void:
 		if distance == 0:
 			break
 		var yaw := clampf(-speed * tan(_steer * .55) / 2.78, -.78, .78) * dt / steps
-		var next := global_transform.translated_local(Vector3(0, 0, 1.39))
+		var next := Transform3D(Basis(Vector3.UP, global_rotation.y), global_position).translated_local(Vector3(0, 0, 1.39))
 		next = next.rotated_local(Vector3.UP, yaw).translated_local(Vector3(0, 0, -1.39 - distance))
-		if _blocked(next):
+		next = _ride(next)
+		if not next.is_finite() or _blocked(next):
 			speed = 0
 			break
 		global_transform = next
@@ -261,9 +283,53 @@ func _drive(steer: float, pedal: float, dt: float) -> void:
 		_instruments(0)
 
 
+# How high each wheel stands: front right, front left, back right, back left.
+func _feel(x: float, z: float, turned: Basis, into: PackedFloat32Array) -> void:
+	var ahead := -turned.z
+	for i in 4:
+		var side := turned.x * (WHEEL.x if i % 2 == 0 else -WHEEL.x) + ahead * (WHEEL.y if i < 2 else -WHEEL.y)
+		var top := -INF
+		for step: float in STEPS:
+			top = maxf(top, _land.ground(x + side.x + ahead.x * step, z + side.z + ahead.z * step)
+					+ sqrt(ROLL * ROLL - step * step) - ROLL)
+		into[i] = top + _land.G
+
+
+# Set the car down on its four wheels. No answer means a wheel met a wall or an edge.
+func _ride(flat: Transform3D) -> Transform3D:
+	if not _land:
+		return flat
+	var next := PackedFloat32Array([0, 0, 0, 0])
+	_feel(flat.origin.x, flat.origin.z, flat.basis, next)
+	for i in 4:
+		if absf(next[i] - _heights[i]) > DROP:
+			return Transform3D(Basis(), Vector3.INF)
+	var rise := (next[0] + next[1] - next[2] - next[3]) / (4 * WHEEL.y)
+	var lean := (next[0] + next[2] - next[1] - next[3]) / (4 * WHEEL.x)
+	var ahead := (Vector3.UP * rise - flat.basis.z).normalized()
+	var across := (flat.basis.x + Vector3.UP * lean).normalized()
+	var up := across.cross(ahead).normalized()
+	var pose := Transform3D(Basis(ahead.cross(up), up, -ahead), flat.origin)
+	pose.origin.y = (next[0] + next[1] + next[2] + next[3]) / 4
+	# The bumpers reach well past the wheels, and meet a garden wall first.
+	for corner: Vector3 in [Vector3(-.9, .35, -2.2), Vector3(.9, .35, -2.2), Vector3(-.9, .35, 2.2), Vector3(.9, .35, 2.2)]:
+		var at := pose * corner
+		if _land.ground(at.x, at.z) + _land.G > at.y:
+			return Transform3D(Basis(), Vector3.INF)
+	_heights = next
+	return pose
+
+
 func _instruments(distance: float) -> void:
 	_model.steering.rotation.z = -_steer * 2.38
 	_model.needle.rotation.z = 2.15 - absf(speed) * 4.3 / MAX_SPEED
+	if _land:
+		# One wheel on a kerb rises by itself.
+		for i in 4:
+			var wheel := _model.wheels[i]
+			var k := (0 if wheel.position.x > 0 else 1) + (0 if wheel.position.z < 0 else 2)
+			var plane := to_global(Vector3(wheel.position.x, 0, wheel.position.z)).y
+			wheel.position.y = _axle + clampf(_heights[k] - plane, -.1, .1)
 	for wheel in _model.wheels:
 		if wheel.position.z < 0:
 			wheel.rotation.y = -_steer * .55

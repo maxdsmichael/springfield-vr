@@ -59,6 +59,13 @@ const STEPS := 10                      # how finely a door's openness is followe
 const PREFIX := "Walls "
 var yard_bus: StringName       # one continuous mix for wind, rain and distant street sounds
 var audible_yard := ""         # the garden heard most clearly, for individual bird calls
+# The town has one sky. Its streets are nobody's room, but they are as open as the garden at 742, so
+# rain, wind and thunder reach you there, and a bird over the square is not behind a wall.
+# weather_sounds.gd sets this. The standalone house never does.
+var open_air := false:
+	set(value):
+		open_air = value
+		_vent_changed = true
 
 # Indexed by room when its imported shell is loaded, before props start moving.
 var shells := {}
@@ -466,6 +473,11 @@ func _ways(ears: Array) -> void:
 	var todo := PackedInt32Array()   # rooms reached but not yet settled
 	for room: String in ears:
 		if room == OUTDOORS:
+			if open_air:
+				for yard: String in view._yards:
+					db[_number[yard]] = 0.0
+					dull[_number[yard]] = 0.0
+					todo.append(_number[yard])
 			continue
 		var r: int = _number[room]
 		var start := _outside(r, through) if outdoors else Vector2.ZERO
@@ -503,7 +515,15 @@ func _ways(ears: Array) -> void:
 			if _target[r].x < best:
 				best = _target[r].x
 				audible_yard = name
-		_aim(count, _target[_number[audible_yard]])
+		var sky := _target[_number[audible_yard]]
+		if open_air and not outdoors:
+			# Inside another building the weather comes through that building's own windows and doors.
+			for r in count:
+				if not view._yards.has(_names[r]) and _target[r].x < sky.x:
+					var through_wall := _target[r] + _outside(r, through)
+					if through_wall.x < sky.x:
+						sky = through_wall
+		_aim(count, sky)
 
 
 func _aim(r: int, want: Vector2) -> void:
@@ -553,7 +573,7 @@ func _source_moved(p: AudioStreamPlayer3D, point: Vector3) -> void:
 	if source == null or point.distance_squared_to(source.point) < MOVED * MOVED:
 		return
 	var start := Time.get_ticks_usec()
-	var room: int = _number[room_of(point)]
+	var room := _home_of(point)
 	source.point = point
 	if source.room != room:
 		_in_room[source.room].erase(p)
@@ -565,6 +585,19 @@ func _source_moved(p: AudioStreamPlayer3D, point: Vector3) -> void:
 	_local_path(p, source, true)
 	_spent += Time.get_ticks_usec() - start
 
+
+
+# The room an emitter belongs to. Out in the open town it belongs to the open air, not to the nearest shop.
+func _home_of(point: Vector3) -> int:
+	var room := room_of(point)
+	if open_air and not audible_yard.is_empty() and view.depth_in(room, point) < -.6:
+		room = audible_yard
+	return _number[room]
+
+
+# Whether the head is under the open sky.
+func outside() -> bool:
+	return not _ears.is_empty() and (view._yards.has(_ears[0]) or open_air and OUTDOORS in _ears)
 
 
 func _added(node: Node) -> void:
@@ -589,7 +622,7 @@ func _join(p) -> void:
 	if on:
 		var source := Source.new()
 		source.point = p.global_position
-		source.room = _number[room_of(source.point)]
+		source.room = _home_of(source.point)
 		_at[p] = source
 		_in_room[source.room].append(p)
 		_sounds.append(p)

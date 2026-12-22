@@ -264,7 +264,9 @@ void fragment() {
 	glass_sheen_col = mix(glass_sheen_col, sky * outdoor.rgb, reflection);
 	// The PC street has a view from both sides of the projecting bay.
 	// Keep enough contrast to read the room through both panes at once.
-	float reflective_alpha = street ? (storm ? 0.055 : 0.115) : (storm ? 0.48 : 0.82);
+	// From across the road the rooms sit in shade behind it, as they do in the houses next door.
+	float shaded = mix(0.115, 0.56, smoothstep(4.5, 11.0, cam_dist));
+	float reflective_alpha = street ? (storm ? 0.055 : shaded) : (storm ? 0.48 : 0.82);
 	glass_a = mix(glass_a, reflective_alpha, reflection);
 
 	// Layers from the back: the virtual room far off, then the glow or mirror, then the sheen.

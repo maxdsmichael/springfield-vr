@@ -34,7 +34,7 @@ var _shade: MultiMesh
 func setup(app: Node, _lots: Array) -> void:
 	set_process(false)
 	_eye = app.head
-	position = Vector3(0, app.roads.floor + 0.018, 56)
+	position = Vector3(0, app.roads.floor + app.terrain.height(0, 56) + 0.018, 56)
 	var paint: Material = app.shells.paint
 	_body = _part("Breasts and tails", _breast(), paint)
 	_head = _part("Heads", _neck(), paint)
