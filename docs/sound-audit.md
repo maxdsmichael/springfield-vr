@@ -4,6 +4,10 @@ This is a source and code inventory for the shipped sound effects. Keep means th
 
 ## Shelter water cooler
 
+For a listening check, run the PC town with `--run-shot-script res://tests/town/shelter.gd --tap-view`. Each pair of knocks hits the same two spots at 18, 9, 4.5 and 0 litres. Use `--pour-view` to hear a pour and a bubble.
+
+Tap the side with a knuckle, or aim at it and tap Q on desktop. Halfway through the jug, alternate above and below the line. Listen for the hollow ring above it, a short thud below and a blend right at the line. Keep tapping the same spot as the level falls. The ring gets lower as the air space grows. The thud gets lighter as the water drains. Lift the jug, tip it sideways and try both sides again. Check the balance and location in the headset.
+
 Keep `cooler_glug`. It is a recording of a bubble in a water cooler. The edited take has one distinct low glug. From a full jug, tap the blue button briefly. Only the pour should sound. Hold it until a large bubble leaves the neck. Listen for the glug there, separate from the stream hitting the cup. Release the button and watch the bubble finish rising. Check the balance in the headset.
 
 ## Town seasons
@@ -72,6 +76,12 @@ Walk in from the street and stand still. Listen for one bell over the sliding do
 | `slush_motor.ogg` | Keep. CC0. A frozen drink machine running in a gas station. A low steady note at the machine. No swell or dip at the join. |
 | `slush_pour.ogg` | Keep. CC0. A soda fountain pouring. Starts and stops with the paddle. The note rises as the cup fills. |
 | `cooler_glug.ogg` | Keep. CC BY 4.0. One bubble from a water cooler, heard at the neck of the shelter jug. |
+| `jug_air_1.ogg` | Keep. CC0. Hollow tap on a nearly empty water jug. |
+| `jug_air_2.ogg` | Keep. CC0. Second jug knock. |
+| `jug_air_3.ogg` | Keep. CC0. Third jug knock. |
+| `jug_water_1.ogg` | Keep. CC0. Short plastic bottle tap. |
+| `jug_water_2.ogg` | Keep. CC0. Second short bottle tap. |
+| `jug_water_3.ogg` | Keep. CC0. Third short bottle tap. |
 | `cooler_hum.ogg` | Keep. CC0. A grocery store fridge. Quiet enough to talk over. Three places start at different points. |
 | `vending_hum.ogg` | Keep. CC0. A vending machine. Only clear within a few steps of the machines. |
 

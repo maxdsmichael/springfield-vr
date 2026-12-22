@@ -16,6 +16,8 @@ Pull the door shut from the inside. Try the switch beside it. Sit on either benc
 
 The cooler faces the aisle by the door. A cup waits under the blue tap. Press and hold the blue pad with a fingertip, or aim and hold **Q** on desktop. The cup fills while you press. After about a second, look for the bubble at the neck and listen for the glug. Let go and watch it reach the surface. Move the cup to the red side for warm water. The jug holds 18 litres. Both taps work by gravity during a blackout, though the red side loses its heat. Tidy puts a fresh jug and an empty cup back.
 
+Rap the jug with a knuckle or aim and tap **Q**. The wall rings above the water and gives a short thud below it. Try the same spot as the water goes down. Lift the jug straight up with both hands. It weighs about 18.8 kg full and 800 g empty. The valve seals when you lift it. Lower the neck back into the collar and let go to use the taps again.
+
 ## References
 
 The [family shelter](https://simpsons.fandom.com/wiki/Flanders_family%27s_bomb_shelter) and [episode notes](https://simpsonswiki.com/wiki/Flanders_family_bomb_shelter) inspired the layout. All the pictures and lettering are original.

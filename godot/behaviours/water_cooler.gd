@@ -3,16 +3,24 @@
 extends Node3D
 
 const JUG := preload("res://shaders/cooler_jug.gdshader")
+const Contents := preload("res://lib/bottle_liquid.gd")
 const FULL := 18.0                   # litres in a replacement jug
 const RATE := .15                    # litres per second through one tap
 const BREATH := .19                  # litres between gulps of air
 const NECK := -.186                  # height in metres relative to the jug mesh's centre
-const SHOULDER := -.129
+const INSIDE := [Vector2(0, NECK), Vector2(.051, NECK), Vector2(.099, -.167),
+		Vector2(.140, -.129), Vector2(.140, .177), Vector2(.121, .200), Vector2(0, .200)]
+const CAPACITY := 22.14              # volume to the brim, including the air above a full jug
 const RAD := .036                    # radius of 190 mL of air
 const RISE := .53                    # terminal speed, metres per second
 static var _paint: ShaderMaterial
+static var _heights: Array[PackedFloat32Array] = []
 
 var jug: MeshInstance3D
+var bottle: Carried
+var _shell_kg: float
+var _socket: Vector3
+var _up := Vector3.UP
 var glug := AudioStreamPlayer3D.new()
 var taps: Array[PushButton] = []
 var streams: Array[Water] = []
@@ -34,6 +42,17 @@ static func bottle_paint() -> ShaderMaterial:
 
 func setup(prop: Node3D, _app: Node) -> void:
 	jug = prop.get_node("cooler jug")
+	bottle = jug.get_meta("carried")
+	_shell_kg = bottle.body.mass
+	_socket = jug.transform * (Vector3.UP * NECK)
+	bottle.has_place = false
+	bottle.body.set_meta(&"contact_voice", _knock)
+	bottle.taken.connect(_lift)
+	bottle.released.connect(_let_go)
+	bottle.put_back.connect(_seat)
+	bottle.body.sleeping_state_changed.connect(_motion)
+	if _heights.is_empty():
+		_heights = Contents.measure(INSIDE, .25)
 	# House._warm_up collects the override with the other room materials.
 	jug.material_override = bottle_paint()
 	jug.add_child(glug)
@@ -55,20 +74,78 @@ func setup(prop: Node3D, _app: Node) -> void:
 
 
 func _press(_hand: XRController3D) -> void:
-	if remaining > 0.0:
+	if bottle.secured and remaining > 0.0:
+		set_physics_process(true)
+
+
+func _lift(_hand: XRController3D) -> void:
+	# The valve seals as the neck leaves the socket. The jug keeps its contents.
+	bottle.secured = false
+	for stream in streams:
+		stream.flow = 0.0
+	_age = -1.0
+	_wave = -1.0
+	jug.set_instance_shader_parameter(&"pocket", Vector4.ZERO)
+	jug.set_instance_shader_parameter(&"wave", -1.0)
+	set_physics_process(true)
+
+
+func _let_go(hand: XRController3D) -> void:
+	# A full bottle can hang 9 cm below the hand. Line up the actual neck
+	# with the socket instead of measuring the distance from the grip.
+	var neck := jug.transform * (Vector3.UP * NECK)
+	if jug.basis.y.y > .94 and neck.distance_to(_socket) < Carried.PLACE_NEAR:
+		bottle.go_back(hand)
+
+
+func _seat() -> void:
+	bottle.secured = true
+	_level()
+	set_physics_process(remaining > 0.0 and (taps[0].down or taps[1].down))
+
+
+func _motion() -> void:
+	if not bottle.secured:
 		set_physics_process(true)
 
 
 func _level() -> void:
-	# The short tapered shoulder holds about 1.8 L. Above it the sides are straight.
-	if remaining < 1.8:
-		head = lerpf(NECK, SHOULDER, sqrt(remaining / 1.8))
-	else:
-		head = lerpf(SHOULDER, .135, (remaining - 1.8) / (FULL - 1.8))
-	jug.set_instance_shader_parameter(&"level", head)
+	# A litre adds a kilogram to the same body the Grabber lifts and throws.
+	bottle.body.mass = _shell_kg + remaining
+	_surface(Vector3.UP)
+
+
+func _surface(up: Vector3) -> void:
+	_up = up
+	head = Contents.height(up.y, remaining / CAPACITY, _heights) if remaining > 0.0 else -.30
+	jug.set_instance_shader_parameter(&"plane", Vector4(up.x, up.y, up.z, head))
+
+
+func _knock(at: Vector3, source: Vector3, loud: float) -> void:
+	# A knuckle straddling the line excites both sides. Use the same plane as
+	# the shader so the boundary stays horizontal even in a tipped jug.
+	var depth := head - _up.dot(jug.to_local(at))
+	var wet := smoothstep(-.016, .016, depth)
+	var fill := remaining / FULL
+	if wet < 1.0:
+		# The air cavity rings higher and dies sooner as it gets smaller.
+		var pitch := 1.0 / sqrt(1.0 - .69 * fill)
+		Sounds.play("jug_air", source, loud - 2.0 * fill + linear_to_db(sqrt(1.0 - wet)), pitch)
+	if wet > 0.0:
+		# Water loads the wall. The short, damped tap drops in pitch with
+		# both the total load and the amount of water above the strike.
+		var pitch := .88 / sqrt(1.0 + 1.8 * fill + 1.5 * maxf(depth, 0.0))
+		Sounds.play("jug_water", source, loud - 2.5 * fill + linear_to_db(sqrt(wet)), pitch)
 
 
 func _physics_process(dt: float) -> void:
+	if not bottle.secured:
+		var up := bottle.body.global_basis.transposed() * Vector3.UP
+		if not _up.is_equal_approx(up):
+			_surface(up)
+		if bottle.lies_still():
+			set_physics_process(false)
+		return
 	var available := minf(remaining, RATE * dt)
 	if taps[0].down and taps[1].down:
 		available = minf(remaining * .5, .10 * dt)
@@ -137,7 +214,7 @@ func tidy() -> void:
 	_drawn = 0.0
 	_age = -1.0
 	_wave = -1.0
-	_level()
+	_seat()
 	jug.set_instance_shader_parameter(&"pocket", Vector4.ZERO)
 	jug.set_instance_shader_parameter(&"wave", -1.0)
 	set_physics_process(false)

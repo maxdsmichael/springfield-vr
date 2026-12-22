@@ -57,6 +57,7 @@ static var astir := {}       # the loose things in a hand or on the move, as key
 static var seats := []       # [[what it is on, where on that, how far across], ...] (add_seat)
 
 var has_place := false       # it goes back into its place when let go near it: loose parts of a prop
+var secured := false         # locked into a socket until lifted by hand, even if something strikes it
 var place_sound := ""        # a recorded fit, e.g. a receiver landing in its cradle
 var collide_when_lifted := false   # the barbecue lid must meet the rim again on the way down
 var seat = null              # the loose thing (a Carried) or the drawer (a Slide) it rides on, until taken or knocked
@@ -674,6 +675,8 @@ func _place() -> Transform3D:   # on its seat, wherever that has gone
 
 
 func _on_hit(_by: Node3D, _at: Vector3, how_fast: float) -> void:
+	if secured:
+		return
 	body.set_deferred("freeze", false)   # knocked loose: from here physics carries it (deferred: we are inside the physics step)
 	if kind.has("impact") and how_fast > HIT_SPEED and not Holdable.of(_by) is Carried:
 		Sounds.play(kind.impact, _at, linear_to_db(clampf(how_fast / 4.0, 0.1, 1.0)))
