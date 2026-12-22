@@ -326,11 +326,11 @@ def build_pony_skeleton() -> None:
         (-0.10, 0.088, 0.23, 0.09),
     ):
         rib_pts = [
-            (-rx * 0.45, ry, rz_bot),
+            (-0.018, ry, max(0.068, min(rz_bot, 0.082))),
             (-rx,        ry, (rz_top + rz_bot) * 0.5),
             ( 0.0,       ry, rz_top),
             ( rx,        ry, (rz_top + rz_bot) * 0.5),
-            ( rx * 0.45, ry, rz_bot),
+            ( 0.018, ry, max(0.068, min(rz_bot, 0.082))),
         ]
         bone_lim(rib_pts, [0.010, 0.012, 0.013, 0.012, 0.010], sides=4)
     # Sternum keel bar connecting bottom of ribs

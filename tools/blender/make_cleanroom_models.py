@@ -295,6 +295,10 @@ def build_tp_holder():
         x0 = -0.0625 if sx < 0 else 0.0592
         x1 = -0.0592 if sx < 0 else 0.0625
         add_box(f"tp_arm_{sx}", x0, x1, -0.045, 0.056, 0.108, 0.138, mat=chrome)
+    # The axle ends inside both arms. Its end rings lie outside the split
+    # box so only the paper spins when a hand unwinds it.
+    add_cyl("tp_spindle", 0.008, 0.008, 0.122, loc=(0.0, -0.002, 0.123),
+            rot=(0.0, math.pi * 0.5, 0.0), segs=12, mat=chrome)
     # Paper roll strictly inside |X| <= 0.054 (world Y 1.026..1.134) and Z in [0.070..0.176] (world Z 0.627..0.733)
     add_cyl("tp_roll", 0.052, 0.052, 0.106, loc=(0.0, -0.002, 0.123), rot=(0.0, math.pi * 0.5, 0.0), segs=20, mat=paper)
     export_glb("tp_holder.glb")
@@ -338,7 +342,19 @@ def build_floor_lamp():
 
     add_cyl("arch_socket", 0.024, 0.020, 0.034, loc=(hx, hy, 1.358), segs=12, mat=iron)
     # Disconnected pleated bell shade island strictly inside Z:[1.08..1.341] around (hx, hy), touching socket within 1 mm
-    add_cyl("lamp_shade_island", 0.195, 0.11, 0.25, loc=(hx, hy, 1.216), segs=16, mat=shade_m)
+    # Looking up from a chair, the underside is open. The lampholder
+    # reaches down from the arch to the room's separately lit bulb.
+    shade = add_cyl("lamp_shade_island", 0.195, 0.11, 0.25, loc=(hx, hy, 1.216), segs=16, mat=shade_m)
+    bm = bmesh.new()
+    bm.from_mesh(shade.data)
+    bottom = min(bm.faces, key=lambda f: f.calc_center_median().z)
+    bm.faces.remove(bottom)
+    bm.to_mesh(shade.data)
+    bm.free()
+    shell = shade.modifiers.new("Shade lining", "SOLIDIFY")
+    shell.thickness = 0.003
+    bpy.ops.object.modifier_apply(modifier=shell.name)
+    add_cyl("lamp_holder", .017, .014, .19, loc=(hx, hy, 1.251), segs=14, mat=iron)
     export_glb("floor_lamp.glb")
 
 

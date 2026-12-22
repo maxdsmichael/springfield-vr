@@ -769,7 +769,10 @@ def pots():
         count = 5 if name == 'pencil_pot' else 4
         for i in range(count):
             a = i * math.tau / count + .3
-            foot, tip = Vector((-.012 * math.cos(a), -.012 * math.sin(a), .0115)), Vector((.024 * math.cos(a), .024 * math.sin(a), .140 + .010 * (i % 3)))
+            # Rest on the bottom and splay outwards. A negative radius
+            # made the pencils cross through each other inside the pot.
+            foot = Vector((.016 * math.cos(a), .016 * math.sin(a), .009))
+            tip = Vector((.024 * math.cos(a), .024 * math.sin(a), .140 + .010 * (i % 3)))
             way = (tip - foot).normalized()
             if name == 'pencil_pot':
                 sweep_tube(bm, [foot, tip], [.007, .007], sides=SIDES, mat_idx=3 + i % 4)

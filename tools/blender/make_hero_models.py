@@ -345,6 +345,8 @@ def build_saxophone() -> None:
         post(spot(-138, z, 0.0060), wall(z))
     for z, half in ((0.4170, 0.0135), (0.4035, 0.0115), (0.3900, 0.0115), (0.3765, 0.0115)):
         slab(spot(128, z, 0.0150), around(128), around(38), half, 0.0060, 0.0030)
+        # Each little-finger touch needs a short stem to the hinge rod below the table.
+        wire([spot(126, z, 0.0095), spot(128, z, 0.0160)], 0.0019)
     for turn, high, low in ((108, 0.366, 0.222), (126, 0.352, 0.205)):
         wire([spot(turn, 0.424, 0.0095), spot(turn, low, 0.0095)], capped=True)
         for z in (high, low + 0.008):
