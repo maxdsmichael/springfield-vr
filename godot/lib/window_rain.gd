@@ -4,6 +4,7 @@
 extends MultiMeshInstance3D
 
 const Cover := preload("res://lib/rain_cover.gd")
+const BayWindow := preload("res://lib/bay_window.gd")
 const MAX_SPRAY := 34
 const THROUGH := .42
 var openings: Array[Holdable] = []
@@ -23,14 +24,14 @@ func setup(house: Node, cover: Cover) -> void:
 	var spray := MultiMesh.new()
 	spray.transform_format = MultiMesh.TRANSFORM_3D
 	spray.use_custom_data = true
-	spray.instance_count = house.sashes.size() * MAX_SPRAY
+	spray.instance_count = house.openable_windows.size() * MAX_SPRAY
 	spray.mesh = QuadMesh.new()
 	spray.visible_instance_count = 0
 	multimesh = spray
 	material_override = material()
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	extra_cull_margin = 1.4
-	for sash: Holdable in house.sashes:
+	for sash: Holdable in house.openable_windows:
 		sash.opening_changed.connect(_opening.bind(sash))
 		_opening(sash)
 	_stream.runoff = true
@@ -39,7 +40,7 @@ func setup(house: Node, cover: Cover) -> void:
 
 
 func _opening(sash: Holdable) -> void:
-	if sash.rise > .02:
+	if sash.vent_fraction() > 0.0:
 		openings.append(sash)
 	else:
 		openings.erase(sash)
@@ -58,21 +59,35 @@ func advance(depth: float, dt: float) -> void:
 	var used := 0
 	for sash in openings:
 		var pane: MeshInstance3D = sash.panes[0]
-		var facing := pane.global_basis.z
+		var casement := sash as BayWindow.Casement
+		var plane: Transform3D = casement._rest if casement else pane.global_transform
+		var facing := plane.basis.z
+		var along := plane.basis.x
 		var into := _cover.upstream.dot(facing)
 		if into <= .08:
 			continue
 		var width: float = pane.mesh.size.x - .09
-		var gap: float = sash.rise - .02
-		var center := pane.global_position
-		center.y = sash._sill + .02 + gap * .55
+		var gap: float
+		var center := plane.origin
+		if casement:
+			# Project the free stile back onto the opening along the
+			# incoming wind. Only the exposed strip admits rain.
+			var angle := clampf(casement.angle(), 0.0, casement.high)
+			var slope := _cover.upstream.dot(along) * casement.free_side / into
+			width = casement.width * clampf(1.0 - cos(angle) + slope * sin(angle), 0.0, 1.0)
+			if width < .01:
+				continue
+			center += along * (casement.free_side * (casement.width - width) * .5)
+			gap = casement.height - .04
+		else:
+			gap = sash.rise - .02
+			center.y = sash._sill + .02 + gap * .55
 		# The roof map includes the wall itself. Start the test beyond
 		# its eaves, along the direction the rain is coming from.
 		if _cover.in_rain_shadow(center + _cover.upstream * .72) or _cover.shelter(center) > 0.0:
 			continue
 		var area := width * gap * minf(into, 1.6)
 		var litres := depth * area * THROUGH
-		var along := pane.global_basis.x
 		var reach := minf(.51, gap * .75 * into)
 		var offset := sin(float(_phase) * 2.4) * width * .28
 		_stream.global_position = center + along * offset - facing * (.14 + reach * .75)

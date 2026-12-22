@@ -688,12 +688,12 @@ func find_window(house: House, weather: Node) -> void:
 	if "shower" in part.name:
 		return
 	var closest := INF
-	for sash: Holdable in house.sashes:
+	for sash: Holdable in house.openable_windows:
 		if not house.get_node(NodePath(sash.room)).is_ancestor_of(part):
 			continue
 		for pane: MeshInstance3D in sash.panes:
 			var delta := _sheet_mid - pane.global_position
-			if _out.dot(pane.global_basis.z) > -.7 or absf(_out.dot(delta)) > .85:
+			if _out.dot(pane.global_basis.z) > -.55 or absf(_out.dot(delta)) > .85:
 				continue
 			if absf(delta.dot(pane.global_basis.x)) > (pane.mesh.size.x + _across.length())*.5 + .48:
 				continue
@@ -708,7 +708,7 @@ func find_window(house: House, weather: Node) -> void:
 
 
 func _vent() -> void:
-	_draft = _sash.rise > .02
+	_draft = _sash.vent_fraction() > 0.0
 	_air_step = 0.0
 
 
@@ -723,7 +723,7 @@ func _billow(dt: float) -> void:
 	var incoming := clampf(air.dot(_out), 0.0, 10.0)
 	var side := _across.normalized()
 	var crosswind := clampf(air.dot(side), -4.0, 4.0)
-	var open := smoothstep(.02, _sash.travel, _sash.rise)
+	var open: float = _sash.vent_fraction()
 	# Even a still day has a small draft at an open sash. In a storm the
 	# windward hem rises further and the crosswind catches the leading fold.
 	var flutter := .72 + .25*sin(3.6*_air_time) + .14*sin(6.1*_air_time)

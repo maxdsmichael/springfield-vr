@@ -72,7 +72,9 @@ func setup(home: House, app: Node) -> void:
 	if rug and not rug.has_meta("user_model"):
 		rug.material_override = _cloth(1)
 	for sash in house.sashes:
-		_window(sash)
+		_window(sash.room, sash.panes[0])
+	for bay in house.bays:
+		_window(bay.room, bay.center)
 	var fridge: Node
 	for behaviour in house.behaviours:
 		if behaviour.get_script() == LAMP:
@@ -185,9 +187,8 @@ func _window_light() -> void:
 		light.visible = light.light_energy > 0.02
 
 
-func _window(sash: Holdable) -> void:
-	var pane: MeshInstance3D = sash.panes[0]
-	for frame: MeshInstance3D in house.get_node(sash.room).find_children("*window frame*", "MeshInstance3D", true, false):
+func _window(room: String, pane: MeshInstance3D) -> void:
+	for frame: MeshInstance3D in house.get_node(room).find_children("*window frame*", "MeshInstance3D", true, false):
 		if frame.mesh and not frame.has_meta("user_model") and (frame.global_transform * frame.get_aabb()).grow(.26).has_point(pane.global_position):
 			_sliding_glints(frame, pane)
 	var light := SpotLight3D.new()
@@ -198,13 +199,13 @@ func _window(sash: Holdable) -> void:
 	light.spot_angle_attenuation = 0.7
 	light.light_specular = 0.6
 	light.shadow_blur = 2.5
-	light.shadow_enabled = sash.room in ["tv-room", "kitchen"]
+	light.shadow_enabled = room in ["tv-room", "kitchen"]
 	light.shadow_caster_mask &= ~house.view.hidden_layer
 	var inward := -pane.global_basis.z
 	pane.get_parent().add_child(light)
 	light.global_position = pane.global_position + inward * 0.13 + Vector3.UP * 0.28
 	light.look_at(light.global_position + inward + Vector3.DOWN * 0.47)
-	if sash.room == "tv-room":
+	if room == "tv-room":
 		# Direct the warm pool across the window-side arm and up the wall.
 		var couch := house.get_node_or_null("tv-room/couch") as MeshInstance3D
 		if couch:

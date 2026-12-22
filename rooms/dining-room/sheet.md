@@ -17,7 +17,7 @@ The table is set for dessert. A berry pie sits between two candles. Tea is ready
 - **Openings (unchanged):**
   - kitchen arch: north wall, 0.26 m along, 1.20 m wide, 2.10 m high
   - front hall arch: west wall, 0.05 m along, 0.80 m wide, 2.10 m high
-  - window: south wall, 0.80 m along, 1.60 m wide, sill at 0.80 m, 1.40 m high
+  - bay window on the south wall, 0.80 m along, 1.60 m wide, sill at 0.80 m, 1.40 m high. The center pane stays fixed. The two angled sides open outward.
 - **Where it sits in the house:** offset `[7.08, -5.24]` (ground floor). North to the kitchen, west to the front hall. No doors: both openings are arches, so no neighbour's spec changes.
 
 ## Layout

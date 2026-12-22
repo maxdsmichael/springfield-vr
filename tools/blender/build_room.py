@@ -1519,8 +1519,9 @@ def street_window(scene, op: dict, wall: float, M: dict) -> None:
         trim_mesh(scene, name + ' sash', bars)
         return
 
-    # The two angled lights return to the jambs. The same points locate the
-    # glazing, the rail halfway up, the projecting stool and the curved hood.
+    # Only the posts, head and sill stay put across the angled returns.
+    # Each return carries its own frame in Godot. A fixed crossbar here
+    # would remain across the hole when a casement swings out.
     depth = op['bay']
     front = wall - depth
     corner = width * .27
@@ -1530,16 +1531,32 @@ def street_window(scene, op: dict, wall: float, M: dict) -> None:
     stool = plan_mesh(name, rim, z - .085, z, trim)
     link(scene, name + ' frame sill', stool, kind='wall', solid=True, surface='wood')
     bars = [upright(px, py, .034) for px, py in path]
-    bars.append(upright(mid, front, .022))
+    for bottom in (z, top - .036):
+        bars.append(box_mesh(name, (mid - corner + .034, front - .023, bottom),
+                             (mid + corner - .034, front + .023, bottom + .036), trim))
     for i, ((a, u), (b, v)) in enumerate(zip(path, path[1:])):
         delta = Vector((b - a, v - u))
-        inset = delta.normalized() * .032
-        off = Vector((-inset.y, inset.x)) * .7
-        left, right = Vector((a, u)) + inset, Vector((b, v)) - inset
-        bars.append(plan_mesh(name, [left - off, right - off, right + off, left + off],
-                              half - .021, half + .021, trim))
+        if i != 1:
+            # A narrow rebate covers the moving frame's running clearance.
+            # Its inner lip sits 2 mm behind the leaf, clear of the pull.
+            along = delta.normalized()
+            out = Vector((along.y, -along.x))
+
+            def stop(left, right, back, face, low, high):
+                p = Vector((a, u)) + along * left
+                q = Vector((a, u)) + along * right
+                bars.append(plan_mesh(name, [p + back * out, q + back * out,
+                                             q + face * out, p + face * out], low, high, trim))
+
+            d = delta.length
+            for left, right in ((.012, .047), (d - .047, d - .012)):
+                stop(left, right, -.021, .018, z, top)
+            for left, right in ((.012, .055), (d - .055, d - .012)):
+                stop(left, right, -.038, -.021, z, top)
+            stop(.055, d - .055, -.038, -.021, z, z + .015)
+            stop(.055, d - .055, -.038, -.021, top - .015, top)
         pane = link(scene, '%s light %d' % (name, i), None, ((a + b) / 2, (u + v) / 2, half),
-                    pane=[delta.length, top - z, .012], storm=True)
+                    bay_light=[delta.length, top - z, i])
         pane.rotation_euler.z = math.atan2(v - u, b - a)
     bars.append(plan_mesh(name, rim, top, top + .075, trim))
     trim_mesh(scene, name + ' sash', bars)

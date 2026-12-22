@@ -12,7 +12,7 @@
 
 - **Room:** 4.2 m west to east by 5.0 m south to north, about 21 m².
 - **Ceiling:** 2.44 m.
-- **South wall (street side):** the bay window, 2.2 m wide and 1.5 m tall, sill at 0.6 m, with the game's bay curtains and pelmet. The bay is flat for now (an open question).
+- **South wall (street side)** has a 2.2 m wide, 1.5 m tall bay with the game's curtains and pelmet. The sill is 0.6 m up and projects 0.46 m beyond the house. The center pane stays fixed. Pulls on the angled sides open them outward.
 - **West wall:** the fireplace in the middle, the side window (1.2 m wide, sill at 0.9 m) at its north end.
 - **North wall:** the arch to the TV room, 1.8 m by 2.1 m.
 - **East wall:** the arch to the front hall, 1.8 m by 2.1 m. The light switch is just north of it.
@@ -39,7 +39,7 @@ The piano stands against the west wall in the south-west corner, beside the bay,
 | Armchair | 0.92 m wide, 0.95 m tall | fixed (`couch`) | the game's living room; pat the seat cushion to sit facing the hearth |
 | Standing lamp | 1.6 m tall | fixed | the game's lamp (the TV room's), turned round |
 | Lamp pull chain | 2.5 cm ball | moves | drawn from sizes |
-| Bay curtains and pelmet | 3.0 m wide, 2.25 m tall | opens | the game's bay, without the bay |
+| Bay curtains and pelmet | 3.0 m wide, 2.25 m tall | opens | draw aside to reach the brass pulls |
 | Ceiling lamp | 0.45 m across | fixed | the game's living room |
 | Light switch | 11.5 cm plate | moves | the game's house |
 
@@ -67,7 +67,6 @@ None yet.
 
 ## Open questions
 
-- The bay window is flat: should it bow out? The build makes only flat walls, so a real bay needs a change to the shared shell (walls at angles, and a window seat).
 - The lamp's pull chain wants a finger hooked over its ball and pulled down about 4 cm, as every pull chain in the house does. Check in the headset that this is easy to find; if not, a shorter `travel` would do it, for every chain.
 - There is no sofa. Should one go along the east wall, south of the front hall arch?
 

@@ -122,7 +122,7 @@
     {"name": "bay curtains", "tag": "opens", "cap": "#FEF3AB",
      "source": {"game": [[[-15.7, -13.19, 0.0], [-10.8, -12.8, 3.75]]]},
      "fit": {"x": 3.0, "z": 2.25}, "at": {"x": 2.1, "flush": "south", "z": {"bottom": 0.06}},
-     "note": "The game's bay curtains and pelmet, without its bay: the window is flat (an open question).",
+     "note": "The curtains hang inside the opening. The porch carries the projecting sill and hood, with a fixed center and two outward-opening casements.",
      "split": [
        {"name": "moving curtain west", "pieces": true, "cloth": "curtain", "box": [[0.62, 0.0, 0.0], [1.14, 0.07, 2.0]]},
        {"name": "moving curtain east", "pieces": true, "cloth": "curtain", "box": [[3.04, 0.0, 0.0], [3.56, 0.07, 2.0]]}]},

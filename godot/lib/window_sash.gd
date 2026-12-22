@@ -1,5 +1,4 @@
-# The lower light slides up behind the upper one. The three storm lights
-# on a projecting bay share its lift and must clear the same opening.
+# Ordinary flat windows lift. Projecting bays use hinged side lights.
 extends Holdable
 
 signal opening_changed
@@ -111,6 +110,10 @@ func set_rise(value: float) -> void:
 		Sounds.play("slide_shut" if rise == 0 else "slide_knock", part.global_position, -8)
 	if was_open != (rise > .02):
 		opening_changed.emit()
+
+
+func vent_fraction() -> float:
+	return smoothstep(.02, travel, rise)
 
 
 func tidy() -> void:

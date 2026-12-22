@@ -467,34 +467,24 @@ func _snow_play(t: Node, camera: Camera3D) -> void:
 	rail.tidy()
 	camera.position = Vector3(2.4, 1.3, 4.6)
 	await t._frames(4)
-	var bay: Holdable
 	var fitted := 0
 	for sash in app.house.sashes:
 		if sash._yard != "" and sash._shapes.size() == sash.panes.size():
 			fitted += 1
-		if sash.room == "living-room" and sash.panes.size() > 1:
-			bay = sash
-	t.check("each house window has a lift and an outdoor sound path", fitted == app.house.sashes.size() and bay != null)
+	t.check("flat windows keep their lift and outdoor sound path", fitted > 0 and fitted == app.house.sashes.size())
 	await _window_paths(t, play)
+	await _bays(t, camera, c, play)
+	camera.position = Vector3(2.4, 1.3, 4.6)
+	await t._frames(4)
+	play.marks.advance(42)
 	var start := Vector3(2.43, 1.12, 8)
 	var end := Vector3(2.43, 1.12, 4.9)
 	var throw_speed := Vector3.FORWARD * 7.1
 	play.contact(start, end, throw_speed, play.BALL, .052)
 	play.contact(start + Vector3.UP * .065, end + Vector3.UP * .065, throw_speed, play.BLOWER, .035)
-	t.check("blower and hand leave overlapping marks on real glass", play.marks.count == 2 and play.marks.spots[0].glass
-			and play.marks.spots[1].sash == bay and Sounds.stream("snow_glass") != Sounds.stream("snow_wall"))
-	if bay:
-		c.global_position = bay.part.global_position
-		app.grabber.take(c, bay)
-		c.global_position.y += bay.travel
-		bay._physics_process(1)
-		app.grabber.release(c)
-		await t._frames(2)
-		t.check("lifting the bay opens both the inner and outer glass", bay.rise > .4
-				and not play.contact(start, end, throw_speed, play.BALL, .052))
-		bay.tidy()
-		await t._frames(2)
-		t.check("closing the window blocks snow again", play.contact(start, end, throw_speed, play.BALL, .052))
+	t.check("blower and hand leave overlapping marks on the fixed picture window", play.marks.count == 2
+			and play.marks.spots[0].glass and play.marks.spots[1].glass and play.marks.spots[1].sash == null
+			and Sounds.stream("snow_glass") != Sounds.stream("snow_wall"))
 	play.contact(Vector3(3.58, 1.4, 8), Vector3(3.58, 1.4, 5), throw_speed, play.BALL, .052)
 	t.check("the wall beside the glass takes a solid hit", play.marks.count > 2 and not play.marks.spots[play.marks.count - 1].glass)
 	play.marks.advance(42)
@@ -564,8 +554,99 @@ func _rail_fits(sash: Holdable) -> bool:
 			and absf(bottom - edge) < .0001 and absf(rain.end.y - glass.end.y) < .0001
 
 
-# Find an unobstructed strip on each lower pane. Some have a centre
-# bar, some a deep sill, and the bay windows have a second glass layer.
+# Look through the clear room opening, then move each real side pane with a hand.
+func _bays(t: Node, camera: Camera3D, hand: XRController3D, play: Node) -> void:
+	var app: Node = t.app
+	var space := camera.get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.new()
+	ray.collision_mask = play.MASK
+	var home := hand.global_transform
+	var names := []
+	for bay in app.house.bays:
+		names.append(bay.room)
+		var center: Vector3 = bay.center.global_position
+		var inside: Vector3 = bay.opening.global_position
+		var front: Vector3 = bay.center.global_basis.z
+		camera.look_at_from_position(inside - front * .54, center)
+		await t._frames(5)
+		ray.from = inside - front * .19
+		ray.to = center + front * .08
+		var fixed := space.intersect_ray(ray)
+		t.check("%s bay has no inner glass, lift or crossing bars" % bay.room,
+				fixed and fixed.collider.get_meta("surface", "") == "glass"
+				and fixed.position.distance_to(center) < .01 and center.distance_to(inside) > .4
+				and not bay.opening.find_child("sash lift", true, false))
+		for leaf in bay.leaves:
+			var label: String = bay.room + " " + leaf.part.name
+			var curtain: Cloth
+			for item in t.get_tree().get_nodes_in_group(Holdable.GROUP):
+				if item is Cloth and item._sash == leaf:
+					curtain = item
+					break
+			var pull: Vector3 = leaf._pull.global_position
+			var rest: Transform3D = leaf._rest
+			var through := rest * Vector3(leaf.free_side * leaf.width * .37, .1, 0)
+			ray.from = through - rest.basis.z * .18
+			ray.to = through + rest.basis.z * .18
+			var hit := space.intersect_ray(ray)
+			t.check(label + " seals the angled opening at the glass", hit.get("collider") == leaf.body
+					and absf(through.distance_to(hit.position) - .006) < .001)
+			hand.global_position = pull
+			await t._frames(2)
+			t.check(label + " can be selected by its pull", app.grabber.nearest(hand, null, true, [pull]) == leaf)
+			app.grabber.take(hand, leaf)
+			await t._swing(hand, leaf, pull, leaf.THROW)
+			app.grabber.release(hand)
+			await t._frames(5)
+			var opened: Vector3 = leaf._pull.global_position
+			t.check(label + " swings outside and stays reachable", leaf.angle() > deg_to_rad(35)
+					and (opened - pull).dot(rest.basis.z) > .2 and absf(opened.y - pull.y) < .005
+					and space.intersect_ray(ray).is_empty() and app.house.walls._vents.has(leaf))
+			t.check(label + " lets a draft past its own curtain", curtain and curtain._draft)
+			var start := pull.lerp(inside, .25)
+			start.y = opened.y
+			start -= front * ((start - inside).dot(front) + .15)
+			var palm := PhysicsShapeQueryParameters3D.new()
+			var ball := SphereShape3D.new()
+			ball.radius = .045
+			palm.shape = ball
+			palm.collision_mask = play.MASK
+			palm.exclude = [leaf.body.get_rid()]
+			palm.transform = Transform3D(Basis.IDENTITY, start)
+			palm.motion = opened - start
+			var grip := space.intersect_ray(PhysicsRayQueryParameters3D.create(start, opened, play.MASK))
+			t.check(label + " has a clear reach from inside", grip.get("collider") == leaf.body
+					and opened.distance_to(grip.position) < .035 and space.cast_motion(palm)[0] == 1.0)
+			palm.motion = Vector3.ZERO
+			var clear := true
+			for step in 15:
+				var arc := Basis(leaf._axis, leaf.high * step / 14.0)
+				palm.transform.origin = leaf._pivot + arc * (pull - leaf._pivot)
+				if not space.intersect_shape(palm, 1).is_empty():
+					clear = false
+					break
+			t.check(label + " clears the jamb through the whole pull", clear)
+			t.check(label + " leaves the other lights fixed", bay.center.global_position.is_equal_approx(center)
+					and bay.leaves.all(func(other: Hinge) -> bool: return other == leaf or absf(other.angle()) < .001))
+			var glass: MeshInstance3D = leaf.panes[0]
+			var wet_at := glass.global_position + glass.global_basis.z * .009
+			t.check(label + " carries its rain with it", app.weather.fall.panes.any(
+					func(sheet: MeshInstance3D) -> bool: return sheet.global_position.distance_to(wet_at) < .002))
+			hand.global_position = opened
+			t.check(label + " can be taken again", app.grabber.nearest(hand, null, true, [opened]) == leaf)
+			app.grabber.take(hand, leaf)
+			await t._swing(hand, leaf, pull, 0, leaf.THROW)
+			app.grabber.release(hand)
+			await t._frames(12)
+			t.check(label + " latches and stops the draft", leaf.body.freeze and leaf.vent_fraction() == 0.0
+					and curtain and not curtain._draft and space.intersect_ray(ray).get("collider") == leaf.body)
+			leaf.tidy()
+	hand.global_transform = home
+	t.check("the living and dining rooms both have projecting bays",
+			names.size() == 2 and "living-room" in names and "dining-room" in names)
+
+
+# Find an unobstructed strip on each lower pane around bars and deep sills.
 func _window_paths(t: Node, play: Node3D) -> void:
 	var space: PhysicsDirectSpaceState3D = play.get_world_3d().direct_space_state
 	var ray := PhysicsRayQueryParameters3D.new()

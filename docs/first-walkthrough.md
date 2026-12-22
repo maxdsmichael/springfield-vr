@@ -22,12 +22,12 @@ Take a door by its knob and push it nearly shut to hear it latch. Try a bathroom
 - [ ] **Piano lid.** It lifts on a hinge. Let go below upright, it falls shut with a thud and a hum from the strings, louder for a harder fall; lifted past upright, it stays open.
 - [ ] **Standing lamp.** Hook a finger over the ball on the chain under the shade and pull it down about 4 cm: the lamp lights. Pull again: it goes out.
 - [ ] **Bay curtains.** Cloth: a hand pushes them and rests on them, and taken by the hem they draw along the rail and stay
+- [ ] **Bay windows.** Draw the curtains in the living and dining rooms. Push each brass pull outward and bring it back. The wide center pane stays fixed.
 - [ ] **Photos and poker.** All five photos and the poker can be picked up. A photo hit by something thrown tilts or falls.
 - [ ] **Light switch.** By the front hall arch: a fingertip on the plate darkens the room and the ceiling lamp, and lights them again
 - [ ] **Mantel clock.** Its hands show the real time, and it ticks softly once a second
 
 Open questions:
-- The bay window is flat: should it bow out?
 - The lamp's pull chain wants a finger hooked over its ball and pulled down about 4 cm, as every pull chain in the house does.
 - There is no sofa.
 

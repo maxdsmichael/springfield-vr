@@ -643,7 +643,7 @@ func _sort_nodes() -> void:
 			var hole: AABB = (w.box as AABB).grow(WALLS)
 			var room_root: Node3D = _scenes[w.room][0]
 			for vi in _visuals(room_root):
-				if vi.get_meta("window_pane", false) and hole.has_point(vi.global_position):
+				if vi.get_meta("window_pane", false) and hole.has_point(vi.get_meta("window_anchor", vi.global_position)):
 					var idx := _index(vi)
 					if not (idx in yard_panes):
 						yard_panes.append(idx)

@@ -77,6 +77,8 @@ func setup(house: House, shelter: Cover) -> void:
 	add_child(drops)
 	for w: Dictionary in _view.windows:
 		var b: AABB = w.box
+		if _bay_glass(house, w.room, b.get_center()):
+			continue
 		var n := Vector3.ZERO
 		n[w.axis] = w.out
 		var pane := _surface(Vector2(b.size[2 - w.axis], b.size.y), glass)
@@ -116,6 +118,24 @@ func setup(house: House, shelter: Cover) -> void:
 	_drip.hide()
 	add_child(_drip)
 	hide()
+
+
+# Keep the rain under the weather switch. Each sheet follows its own
+# light, including the angled returns when they swing open.
+func _bay_glass(house: House, room: String, at: Vector3) -> bool:
+	for bay in house.bays:
+		if bay.room != room or bay.opening.global_position.distance_squared_to(at) > .01:
+			continue
+		for light: MeshInstance3D in [bay.center, bay.leaves[0].panes[0], bay.leaves[1].panes[0]]:
+			var sheet := _surface(light.mesh.size, glass)
+			var follow := RemoteTransform3D.new()
+			follow.position.z = .009
+			light.add_child(follow)
+			follow.remote_path = follow.get_path_to(sheet)
+			sheet.global_transform = follow.global_transform
+			panes.append(sheet)
+		return true
+	return false
 
 
 func _surface(size: Vector2, paint: ShaderMaterial) -> MeshInstance3D:

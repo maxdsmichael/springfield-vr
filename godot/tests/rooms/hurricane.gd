@@ -72,6 +72,7 @@ func _crossing(t: Node, w: Node) -> void:
 	t.check("the next pass starts without a jump", last.distance_to(w.wind) < .2 and w.hurricane.time < .02)
 	w.configure("hurricane", "summer")
 	await _window(t, w)
+	await _casement(t, w, camera)
 	w.configure("clear", "winter")
 	t.check("the trees straighten in the calm", house.crown_materials.all(
 			func(m: ShaderMaterial) -> bool: return m.get_shader_parameter("wind") == Vector2.ZERO))
@@ -159,3 +160,36 @@ func _window(t: Node, w: Node) -> void:
 	await t._frames(24)
 	t.check("closing the sash stops both", WaterDrain.window_rain_litres == wet
 			and w.runoff.windows.openings.is_empty() and w.runoff.windows.multimesh.visible_instance_count == 0)
+
+
+func _casement(t: Node, w: Node, camera: Camera3D) -> void:
+	var house: House = t.app.house
+	for bay in house.bays:
+		if bay.room != "living-room":
+			continue
+		var leaf := bay.leaves[0]
+		var n := leaf._rest.basis.z
+		var along := leaf._rest.basis.x * leaf.free_side
+		var spray: Node = w.runoff.windows
+		camera.look_at_from_position(Vector3(2.1, 1.4, 4.3), leaf._rest.origin)
+		t.app.player.spawn(Vector3(2.1, 0, 4.3), 0.0)
+		var before := WaterDrain.window_rain_litres
+		# The same angled pane should block crosswind from the hinge
+		# side but admit a gust coming straight toward the opening.
+		w.wind = Vector2(along.x - n.x, along.z - n.z) * 8.0
+		w.cover.follow(w.wind, 8.0)
+		leaf.set_angle(leaf.high)
+		await t._frames(24)
+		t.check("the open casement shields the gap from a crosswind", spray.openings == [leaf]
+				and WaterDrain.window_rain_litres == before and spray.multimesh.visible_instance_count == 0)
+		w.wind = -Vector2(n.x, n.z) * 12.0
+		w.cover.follow(w.wind, 8.0)
+		await t._frames(32)
+		var wet := WaterDrain.window_rain_litres
+		t.check("rain blows through the exposed side of the bay", wet > before and spray.multimesh.visible_instance_count > 0)
+		leaf.tidy()
+		await t._frames(24)
+		t.check("closing the casement stops indoor rain", WaterDrain.window_rain_litres == wet
+				and spray.openings.is_empty() and spray.multimesh.visible_instance_count == 0)
+		return
+	t.check("the hurricane reached the living room bay", false)

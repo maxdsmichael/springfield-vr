@@ -64,7 +64,10 @@ var _paint_lists := {}          # room Node3D -> [its meshes to paint, what each
 var _user_models := -1          # whether Media.folder("models") holds any .glb: -1 not looked yet, 0 no, 1 yes
 var _repaint_queue := []           # rooms still to repaint for a change of sky, one a frame
 var _window_paints := {}          # panes seen from outside even when their room is not drawn
+const BayWindow := preload("res://lib/bay_window.gd")
+var bays: Array[BayWindow] = []
 var sashes: Array[Holdable] = []
+var openable_windows: Array[Holdable] = []
 var _ink_ranges := {}             # unscaled reach -> shared silhouette and crease paints
 var _distance_lod: Array = []      # [GeometryInstance3D, the visibility_range_end _apply_distance_lod gave it]
 # How far the small props and outlines _apply_distance_lod picks out are drawn, times the distances it gives them:
@@ -1122,7 +1125,13 @@ func _setup_window_panes(layout: Dictionary) -> void:
 	var img_cache := {}
 	var rooms_layout: Dictionary = layout.get("rooms", {})
 	var streak_idx := 0
-	var bays: Array[MeshInstance3D] = []
+	var markers: Array[Node3D] = []
+	for yard: String in _yards:
+		var exterior := get_node_or_null(NodePath(yard))
+		if exterior:
+			for marker in exterior.get_children():
+				if extras(marker).has("bay_light"):
+					markers.append(marker)
 	for child in get_children():
 		if not (child is Node3D) or child == _solids or child == view or child == walls or child in behaviours:
 			continue
@@ -1135,32 +1144,6 @@ func _setup_window_panes(layout: Dictionary) -> void:
 			# their own frames and should never acquire a sliding house sash.
 			continue
 		if _yards.has(rname):
-			# The projecting lights share the indoor sash's view through
-			# the wall. Only the latter needs to draw a distant room.
-			for light: Node3D in room_node.get_children():
-				var info := extras(light)
-				if not info.get("storm", false):
-					continue
-				var glass := MeshInstance3D.new()
-				var quad := QuadMesh.new()
-				quad.size = Vector2(info.pane[0], info.pane[1])
-				glass.mesh = quad
-				glass.name = "pane_surface"
-				glass.set_meta("no_ink", true)
-				glass.set_meta("window_pane", true)
-				var coat := ShaderMaterial.new()
-				coat.shader = window_glass_shader
-				coat.set_shader_parameter("pane_size", quad.size)
-				coat.set_shader_parameter("pane_center", light.global_position)
-				coat.set_shader_parameter("pane_outward", light.global_basis.z)
-				coat.set_shader_parameter("storm", true)
-				coat.set_shader_parameter("street", layout.has("town_rooms"))
-				coat.set_shader_parameter("draw_streaks", .26)
-				coat.set_shader_parameter("streak_seed", float(streak_idx) * 1.37)
-				glass.material_override = coat
-				light.add_child(glass)
-				bays.append(glass)
-				streak_idx += 1
 			var yard_mid := room_node.global_position
 			if rooms_layout.has(rname):
 				var yb: Array = rooms_layout[rname]
@@ -1337,17 +1320,18 @@ func _setup_window_panes(layout: Dictionary) -> void:
 			_window_paints[room_node].append(sm)
 			pnode.add_child(surf)
 			surf.global_transform = Transform3D(Basis.looking_at(-outward, Vector3.UP), pcenter)
-			var sash := preload("res://lib/window_sash.gd").new()
-			sash.build(surf, rname, walls)
-			sashes.append(sash)
+			var lights := BayWindow.lights_at(surf, markers)
+			if lights.is_empty():
+				var sash := preload("res://lib/window_sash.gd").new()
+				sash.build(surf, rname, walls)
+				sashes.append(sash)
+				openable_windows.append(sash)
+			else:
+				var bay := BayWindow.new()
+				bay.fit(surf, lights, rname, self, _window_paints[room_node])
+				bays.append(bay)
+				openable_windows.append_array(bay.leaves)
 			streak_idx += 1
-	for light in bays:
-		for sash in sashes:
-			var pane: MeshInstance3D = sash.panes[0]
-			var rel := pane.to_local(light.global_position)
-			if absf(rel.y) < .05 and absf(rel.x) < pane.mesh.size.x * .5 and rel.z > 0 and rel.z < .8:
-				sash.add_light(light)
-				break
 
 
 static func _sample_mesh_colour(mi: MeshInstance3D, img_cache: Dictionary) -> Color:
